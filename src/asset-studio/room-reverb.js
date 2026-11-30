@@ -71,8 +71,9 @@ export function endWallReturn(scene,response,ear,source,path){
     if(!hit||Math.abs(hit.t-distance)>.08)continue;
     const point=ear.clone().addScaledVector(direction,hit.t-.035);
     const mat=acousticMaterial(hit.material);
-    const gain=mat.reflect*scene.transmission(point,source)/(1+.095*length);
-    if(gain>.018&&(!best||gain>best.gain))best={direction,length,gain,cutoff:650+9500*(1-mat.damping)};
+    const a=scene.transport(ear,point),b=scene.transport(point,source);
+    const gain=mat.reflect*a.transmission*b.transmission/(1+.095*length);
+    if(gain>.018&&(!best||gain>best.gain))best={direction,length,gain,seconds:a.seconds+b.seconds,cutoff:Math.min(a.cutoff,b.cutoff,650+9500*(1-mat.damping))};
   }
   if(best)path.echoes.push(best);
 }

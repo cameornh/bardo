@@ -155,8 +155,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     result.textContent=view.camera.position.distanceTo(cue.point)>65?'Move closer to the source.':'Let the current sound finish, then try again.';
     return;
    }
-   const loss=-20*Math.log10(.06+.94*path.transmission);
-   result.textContent=label+' · '+path.direct.toFixed(1)+' m · '+loss.toFixed(1)+' dB obstruction loss · '+path.echoes.length+' early returns';
+   const loss=-20*Math.log10(Math.max(1e-12,path.transmission));
+   result.textContent=label+' · '+path.direct.toFixed(1)+' m · '+loss.toFixed(1)+' dB path loss · '+path.sourceMedium.name+' → '+path.listenerMedium.name+' · '+(path.seconds*1000).toFixed(1)+' ms · '+path.echoes.length+' early returns';
   };
  }
  $('volume').oninput=()=>sound.setVolume(Number($('volume').value)/100);

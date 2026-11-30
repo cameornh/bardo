@@ -57,7 +57,7 @@ test('the five-metre listening seats isolate wall losses in both the authored an
       assert.ok(results.every(p=>Math.abs(p.direct-Math.hypot(5,.4))<1e-5));
       assert.equal(results[0].transmission,1);
       assert.equal(results[1].transmission,1);
-      const loss=-20*Math.log10(.06+.94*results[2].transmission);
+      const loss=-20*Math.log10(results[2].transmission);
       assert.ok(loss>15&&loss<20,`wall loss ${loss} dB`);
       // At the open seat the bell can occlude its own floor return. The wall seats
       // still have audible early arrivals, and no return can precede direct sound.

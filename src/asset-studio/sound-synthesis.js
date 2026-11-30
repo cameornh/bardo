@@ -31,9 +31,23 @@ const birdPhrases={
  'sanderling':[[0,.065,2670,3630],[.12,.081,2850,3990]]
 };
 
-export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other){
+export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,loading=0){
  const random=noiseGenerator(seed), {hard}=acousticMaterial(material);
- if(kind==='impact')return impactSignal(impactResponse(material,other),size,random,rate);
+ if(kind==='impact')return impactSignal(impactResponse(material,other),size,random,rate,loading);
+ if(kind==='thunder'){
+  const out=new Float32Array(Math.ceil(rate*2.45));
+  const bassAlpha=1-Math.exp(-tau*84/rate),bodyAlpha=1-Math.exp(-tau*440/rate);
+  let low=0,body=0;
+  for(let i=0;i<out.length;i++){
+   const t=i/rate,x=random();
+   low+=bassAlpha*(x-low);
+   body+=bodyAlpha*(x-body);
+   const rumble=Math.exp(-t/.68)+.6*Math.exp(-Math.abs(t-.62)/.23)+.3*Math.exp(-Math.abs(t-1.15)/.18);
+   const crack=Math.exp(-t/.037)+.32*Math.exp(-Math.abs(t-.11)/.025);
+   out[i]=Math.tanh(5*low*rumble+crack*(body+x*.32))*Math.min(1,t/.005,(out.length-1-i)/(rate*.15));
+  }
+  return out;
+ }
  const bird=birdPhrases[kind], splash=kind==='splash'||kind==='breaker', brush=kind==='scrape'||kind==='release';
  const duration=bird?bird.at(-1)[0]+bird.at(-1)[1]:splash?(kind==='breaker'?.94:.49):brush?.15:.10;
  const out=new Float32Array(Math.ceil(duration*rate));
@@ -78,9 +92,9 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other){
  return out;
 }
 
-function impactSignal({contact,ring},size,random,rate){
- const scale=Math.sqrt(clamp(size,.04,5)),pitch=(.96+.08*(random()+1)*.5)/scale;
- const decay=.017+.24*ring*ring;
+function impactSignal({contact,ring},size,random,rate,loading){
+ const scale=Math.sqrt(clamp(size,.04,5)),pitch=(.96+.08*(random()+1)*.5)/(scale*Math.sqrt(1+loading));
+ const decay=.017+.24*ring*ring/(1+2*loading);
  const duration=Math.max(.105,6*decay);
  const samples=new Float32Array(Math.ceil(duration*rate));
  const modes=[1,2.32,3.87,5.41].map((ratio,i)=>{

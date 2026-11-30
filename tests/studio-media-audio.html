@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Studio sound through water and ground</title>
+<h1>Sound through water and ground</h1>
+<p>The same studio auditions rendered in memory. Levels include the direct signal, early reflections, and master dynamics.</p>
+<pre id="report" role="status">Rendering…</pre>
+<script type="module">
+import {Group,Vector3} from 'three';
+import {listeningTests} from '../src/asset-studio/listening-tests.js';
+import {createStudioOutput,spatialVoice,StudioSound} from '../src/asset-studio/studio-sound.js';
+const base=listeningTests.find(t=>t.id==='audio-media'),rate=24000;
+async function measure(id){
+ const test=base.selectSpace(id),library=test.create();
+ const view={library,mode:'world',camera:{position:new Vector3()},groups:new Map(),
+  groundSurface:library.materials.find(m=>m.id===id)};
+ if(id==='water'){view.waterMaterial=view.groundSurface;view.sea={seaLevel:0,height:()=>0};}
+ for(const inst of library.world.instances){
+  const g=new Group();g.userData.assetId=inst.assetId;g.position.fromArray(inst.transform.position);
+  for(const part of library.assets.find(a=>a.id===inst.assetId).parts){const o=new Group();o.userData.partId=part.id;g.add(o);}
+  g.updateMatrixWorld();view.groups.set(inst.id,g);
+ }
+ const rows=[];
+ for(const action of test.auditions){
+  const {ear,point,kind,material,size,level}=action.listen(view);
+  const ctx=new OfflineAudioContext(2,rate*3,rate),sound=new StudioSound(view),out=createStudioOutput(ctx);
+  sound.ctx=ctx;out.master.gain.value=.60**1.4;
+  view.camera.position.copy(ear);ctx.listener.positionX.value=ear.x;ctx.listener.positionY.value=ear.y;ctx.listener.positionZ.value=ear.z;
+  sound.acoustics.sync(view,null);const path=sound.acoustics.paths(ear,point);
+  const buffer=sound.buffer(kind,material??{},size,0,undefined,path.sourceMedium);
+  const voice=spatialVoice(ctx,out.medium,buffer,ear,point,path,level,1,null,kind==='thunder'?4:.5);
+  const result=await ctx.startRendering();voice.stop();
+  let power=0,high=0;
+  for(let ch=0;ch<2;ch++){
+   const x=result.getChannelData(ch);
+   for(let i=1;i<x.length;i++){power+=x[i]*x[i];high+=(x[i]-x[i-1])**2;}
+  }
+  rows.push({label:action.label,signalDb:10*Math.log10(power/(2*rate)),brightnessDb:10*Math.log10(high/power),travelMs:1000*path.seconds});
+ }
+ return rows;
+}
+try{
+ const water=await measure('water'),sand=await measure('sand'),stone=await measure('stone');
+ const pass=water[0].signalDb-water[1].signalDb>8&&water[2].signalDb-water[3].signalDb>8
+  &&water[2].travelMs<water[0].travelMs*.3&&sand[1].brightnessDb<stone[1].brightnessDb-2
+  &&Math.abs(sand[0].signalDb-stone[0].signalDb)<.5&&[...water,...sand,...stone].every(row=>Number.isFinite(row.signalDb));
+ document.querySelector('#report').textContent=JSON.stringify({pass,water,sand,stone},null,2);
+}catch(error){document.querySelector('#report').textContent=String(error.stack??error);}
+</script>

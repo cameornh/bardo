@@ -54,7 +54,7 @@ export class LooseMatter{
     .setRestitution(.015).setFriction(kind===2?.018:material.friction+.18*material.moisture);
    if(!capillary&&sim.sandTerrain&&material.id===sim.groundMaterial.id)shape.setCollisionGroups(0x0002fff9);
    if(material.phase==='gas'){shape.setSensor(true);body.setGravityScale(0,true);body.setLinearDamping(1.8);}
-   world.createCollider(shape,body);p.body=body;this.count++;
+   world.createCollider(shape,body).soundMaterial=material;p.body=body;this.count++;
   }
   return group;
  }

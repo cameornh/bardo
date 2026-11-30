@@ -38,9 +38,9 @@ function materialRoom() {
   return library;
 }
 
-function addBell(library,z=0) {
-  specimen(library,'bell','Bronze bell',[[0,0,z]],[stamp('sphere','add',[0,.91,0],[.38,.28,.38],'bronze',.025)]);
-  specimen(library,'post','Bell post',[[0,0,z]],[stamp('box','add',[0,.34,0],[.14,.34,.14],'wood',.02)]);
+function addBell(library,z=0,y=0,id='bell') {
+  specimen(library,id,'Bronze bell',[[0,y,z]],[stamp('sphere','add',[0,.91,0],[.38,.28,.38],'bronze',.025)]);
+  specimen(library,id+'-post','Bell post',[[0,y,z]],[stamp('box','add',[0,.34,0],[.14,.34,.14],'wood',.02)]);
 }
 
 function echoCourt() {
@@ -98,7 +98,7 @@ function selectListeningSpace(id){
 }
 
 // Local stamp coordinates follow the live part when the player moves a specimen.
-function strike(view, instanceId) {
+function strike(view, instanceId, axis=1) {
   const group = view.groups.get(instanceId);
   const sculpt = view.library.assets.find(a => a.id === group?.userData.assetId);
   const body = sculpt?.parts.find(p => p.id === 'body');
@@ -106,7 +106,7 @@ function strike(view, instanceId) {
   const shape = body?.stamps[0];
   if (!object?.visible || !shape) return {message:'The sound source is missing from this placement.'};
   const point = new Vector3(...shape.position);
-  point.y += shape.size[1]+.035;
+  point.setComponent(axis,point.getComponent(axis)+shape.size[axis]+.035);
   return {kind:'impact', point:object.localToWorld(point), size:.40, level:.86,
     material:view.library.materials.find(m => m.id === shape.materialId)};
 }
@@ -118,6 +118,44 @@ function bellAudition(view, offset) {
     cue.ear = cue.point.clone().add(new Vector3(...offset));
   }
   return cue;
+}
+
+const mediaSpaces=[{id:'water',name:'Waterline'},{id:'sand',name:'Sand cover'},{id:'stone',name:'Stone cover'}];
+
+function mediaTest(id){
+ const space=mediaSpaces.find(s=>s.id===id)??mediaSpaces[0],water=space.id==='water';
+ const create=()=>{
+  const lib=listeningRoom();lib.world.groundMaterialId=space.id;
+  if(water){addBell(lib,-2,.6);addBell(lib,2,-2.7,'immersed-bell');}
+  else specimen(lib,'marker','Listening marker',[[0,0,0]],[stamp('box','add',[0,.55,0],[.09,.55,.09],'wood',.01)]);
+  return lib;
+ };
+ const bellSeat=(sourceId,below)=>view=>{
+  const cue=strike(view,sourceId,0);
+  if(!cue.point)return cue;
+  const y=(view.sea?.seaLevel??0)+(below?-1.5:1.5),dy=y-cue.point.y;
+  const ear=cue.point.clone();ear.y=y;ear.x+=Math.sqrt(Math.max(0,25-dy*dy));
+  return {...cue,ear,target:cue.point};
+ };
+ const thunderSeat=buried=>view=>{
+  const ground=(x,z)=>(view.activePhysics?.sandTerrain??view.sand)?.height(x,z)??0;
+  const point=new Vector3(3,ground(3,0)+7,0);
+  const ear=new Vector3(3,point.y-9,0);
+  if(!buried){ear.y=ground(3,0)+1.5;ear.z=Math.sqrt(81-(point.y-ear.y)**2);}
+  return {kind:'thunder',point,ear,target:point,size:2,level:.94};
+ };
+ const auditions=water?[
+  {label:'Air bell · listen above',listen:bellSeat('bell',false)},
+  {label:'Air bell · listen below',listen:bellSeat('bell',true)},
+  {label:'Submerged bell · listen below',listen:bellSeat('immersed-bell',true)},
+  {label:'Submerged bell · listen above',listen:bellSeat('immersed-bell',false)}
+ ]:[
+  {label:'Thunder · above ground',listen:thunderSeat(false)},
+  {label:'Thunder · 2 m below ground',listen:thunderSeat(true)}
+ ];
+ return {spaceId:space.id,create,auditions,startSeat:auditions[0].listen,
+  guide:water?'Compare the two bronze bells from five metres away on either side of the surface.':
+   'Compare the same thunderclap at two listening positions nine metres from the source. Switch cover to hear the material difference.'};
 }
 
 function coastalStop(view, stop) {
@@ -158,6 +196,7 @@ export const listeningTests = [
     auditions:[['Open path',[-3,.40,4]],['Through doorway',[0,.40,5]],['Behind stone',[3,.40,4]],['Strike from here']]
       .map(([label,offset])=>({label,listen:view=>bellAudition(view,offset)}))
       .concat(closeBell,{label:'Clap · reference seat',listen:view=>({...bellAudition(view,[-3,.40,4]),kind:'clap'})})},
+  {id:'audio-media',name:'Sound · Water and ground',spaces:mediaSpaces,selectSpace:mediaTest,tool:'camera',...mediaTest('water')},
   {...beach,id:'audio-coast',name:'Sound · Coastal field listening',initialTransect:'beach',
     guide:'Listen at the surf and inland, or locate a living bird and hear its call. Change wind speed to hear the shore respond.',
     auditions:[

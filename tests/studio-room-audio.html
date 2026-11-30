@@ -61,7 +61,7 @@ async function render(id,distance=null){
    endWallReturn(acoustic,profile,ear,point,path);
  }
  const voice=spatialVoice(ctx,bus,buffer,ear,point,path,level,1,room);
- if(distance!==null)voice.track(ear,path.transmission,path.speed);
+ if(distance!==null)voice.track(ear,path);
  const out=await ctx.startRendering();voice.stop();room?.dispose();
  if(distance!==null){
    const start=Math.round(rate*path.direct/path.speed),end=start+Math.round(.08*rate);
@@ -86,7 +86,7 @@ async function movingListenerDifference(){
  const buffer=ctx.createBuffer(1,rate,rate),data=buffer.getChannelData(0);
  for(let i=0;i<data.length;i++)data[i]=.06*Math.sin(i*2*Math.PI*440/rate);
  const voice=spatialVoice(ctx,output.medium,buffer,ear,new Vector3(),{direct:5,transmission:1,speed:343,echoes:[]},.86);
- const update=ctx.suspend(.48).then(()=>{ear.z=.5;voice.track(ear,1,343);return ctx.resume();});
+ const update=ctx.suspend(.48).then(()=>{ear.z=.5;voice.track(ear,{transmission:1,seconds:.5/343,cutoff:15480});return ctx.resume();});
  const out=await ctx.startRendering();await update;voice.stop();
  function energy(time){
    let sum=0;
