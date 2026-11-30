@@ -1,5 +1,6 @@
 import {Vector3} from 'three';
 import {asset, newStudioLibrary, part, stamp, transform} from './model.js';
+import {listeningSpaces,roomLayout} from './listening-spaces.js';
 import {exampleWorlds} from './example-worlds.js';
 
 function listeningRoom() {
@@ -37,15 +38,62 @@ function materialRoom() {
   return library;
 }
 
+function addBell(library,z=0) {
+  specimen(library,'bell','Bronze bell',[[0,0,z]],[stamp('sphere','add',[0,.91,0],[.38,.28,.38],'bronze',.025)]);
+  specimen(library,'post','Bell post',[[0,0,z]],[stamp('box','add',[0,.34,0],[.14,.34,.14],'wood',.02)]);
+}
+
 function echoCourt() {
   const library = listeningRoom();
-  specimen(library,'bell','Bronze bell',[[0,0,0]],[stamp('sphere','add',[0,.91,0],[.38,.28,.38],'bronze',.025)]);
-  specimen(library,'post','Bell post',[[0,0,0]],[stamp('box','add',[0,.34,0],[.14,.34,.14],'wood',.02)]);
+  addBell(library);
   // Three five-metre paths go around the left end, through the opening and through the right pier.
   for (const [id,name,x,y,w,h] of [
     ['jamb','Left jamb',-.83,.88,.23,.88], ['pier','Right pier',1.73,.88,1.13,.88], ['lintel','Lintel',.9,2.04,1.96,.28]
   ]) specimen(library,id,name,[[x,y,2]],[stamp('box','add',[0,0,0],[w,h,.18],'stone',0)]);
   return library;
+}
+
+function enclosedRoom(layout){
+  const library=listeningRoom();
+  library.world.groundMaterialId=layout.space.floor;
+  for(const m of library.materials)if(m.id==='wood'||m.id==='stone'){
+    m.grainDepth*=.36;m.fleckAmount*=.48;
+  }
+  // Upholstery is stretched across panels and cushions. Keep its acoustic
+  // porosity, and render the finished cloth as a close surface at room scale.
+  library.materials.push({...library.materials.find(m=>m.id==='cotton'),id:'felt-panel',name:'Woven upholstery',
+    color:'#86584e',fiberLength:0,surfaceMode:'auto'});
+  if(layout.space.id==='concert')library.materials.push({...library.materials.find(m=>m.id==='wood'),
+    id:'varnished-wood',name:'Varnished timber',color:'#b88861',porosity:.12,roughness:.36});
+  addBell(library,layout.sourceZ);
+  const blocks=new Map();
+  for(const {id,name,material,position,size} of layout.panels){
+    let sculpt=blocks.get(name);
+    if(!sculpt){
+      sculpt=asset(name);
+      const body=part(name,[stamp('box','add',[0,0,0],[.5,.5,.5],material,0)]);
+      body.physics={fixed:true};sculpt.parts=[body];library.assets.push(sculpt);blocks.set(name,sculpt);
+    }
+    library.world.instances.push({id,assetId:sculpt.id,
+      transform:{...transform(),position:[...position],scale:[...size]}});
+  }
+  return library;
+}
+
+function selectListeningSpace(id){
+  const space=listeningSpaces.find(s=>s.id===id)??listeningSpaces[0];
+  if(!space.size)return {spaceId:space.id};
+  const layout=roomLayout(space),depth=space.size[2];
+  const near=[.65,.40,Math.sqrt(25-.65**2)],back=[0,.40,depth/2-1-layout.sourceZ];
+  return {spaceId:space.id,roomLayout:layout,create:()=>enclosedRoom(layout),
+    startSeat:view=>bellAudition(view,space.id==='concert'?back:near),
+    guide:'Strike the bell from the same five-metre seat in each room, or try a short handclap to hear the room decay on its own.',
+    auditions:[
+      {label:'Bell · reference seat',listen:view=>bellAudition(view,near)},
+      {label:'Clap · reference seat',listen:view=>({...bellAudition(view,near),kind:'clap'})},
+      {label:'Bell · back of room',listen:view=>bellAudition(view,back)},
+      {label:'Strike from here',listen:view=>bellAudition(view)}
+    ]};
 }
 
 // Local stamp coordinates follow the live part when the player moves a specimen.
@@ -102,11 +150,12 @@ export const listeningTests = [
     framing:{direction:[0,.48,1],groundMargin:.15},
     guide:'Compare the same strike on felt, wood, stone and bronze. Play physics to knock a bar off its supports and hear it land.',
     auditions:bars.map(([id,name])=>({label:'Strike '+name.toLowerCase(),listen:view=>strike(view,id)}))},
-  {id:'audio-paths', name:'Sound · Walls and echoes', create:echoCourt, tool:'camera',
+  {id:'audio-paths', name:'Sound · Walls and echoes', spaces:listeningSpaces,selectSpace:selectListeningSpace,create:echoCourt, tool:'camera',
     framing:{direction:[-1,.75,1.45],groundMargin:.35},
     guide:'Compare the same bell from three seats equally far away. Then orbit or walk and strike it again from your own position.',
     auditions:[['Open path',[-3,.40,4]],['Through doorway',[0,.40,5]],['Behind stone',[3,.40,4]],['Strike from here']]
-      .map(([label,offset])=>({label,listen:view=>bellAudition(view,offset)}))},
+      .map(([label,offset])=>({label,listen:view=>bellAudition(view,offset)}))
+      .concat({label:'Clap · reference seat',listen:view=>({...bellAudition(view,[-3,.40,4]),kind:'clap'})})},
   {...beach,id:'audio-coast',name:'Sound · Coastal field listening',initialTransect:'beach',
     guide:'Listen at the surf and inland, or locate a living bird and hear its call. Change wind speed to hear the shore respond.',
     auditions:[

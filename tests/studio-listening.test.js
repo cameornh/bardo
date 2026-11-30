@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Group, Vector3} from 'three';
+import {validateLibrary} from '../src/asset-studio/model.js';
+import {endWallReturn,makeRoomImpulse,roomResponse} from '../src/asset-studio/room-reverb.js';
 import {studioTests} from '../src/asset-studio/workbenches.js';
 import {AcousticScene} from '../src/asset-studio/sound-paths.js';
 import {synthesize} from '../src/asset-studio/sound-synthesis.js';
@@ -13,7 +15,7 @@ function authoredView(library) {
   const view = {library,groups:new Map(),camera:{position:new Vector3()},groundSurface:library.materials.find(m=>m.id===library.world.groundMaterialId)};
   for (const i of library.world.instances) {
     const group = new Group();
-    group.position.fromArray(i.transform.position);
+    group.position.fromArray(i.transform.position);group.scale.fromArray(i.transform.scale);
     group.userData.assetId = i.assetId;
     for (const part of library.assets.find(a=>a.id===i.assetId).parts) {
       const obj = new Group(); obj.userData.partId = part.id; group.add(obj);
@@ -80,4 +82,54 @@ test('coastal listening seats straddle the surf zone and every call is attached 
     for(const a of sim.agents)if(a.speciesId===cue.kind)a.alive=false;
     assert.ok(action.listen(view).message);
   }
+});
+
+test('enclosed listening rooms share one clear five-metre reference and keep the hallway end-wall slap',async()=>{
+  const base=bench('audio-paths'),profiles={};
+  assert.equal(base.selectSpace('bad-link').spaceId,'courtyard');
+  for(const space of base.spaces.slice(1)){
+    const scene=base.selectSpace(space.id),library=validateLibrary(scene.create()),view=authoredView(library);
+    const cue=scene.auditions[0].listen(view);
+    const profile=profiles[space.id]=roomResponse(scene.roomLayout,library);
+    assert.ok(Math.abs(cue.ear.distanceTo(cue.point)-Math.hypot(5,.4))<1e-5);
+    const [w,h,d]=profile.size,back=scene.auditions.find(a=>a.label==='Bell · back of room').listen(view).ear;
+    for(const p of [cue.ear,cue.point,back])assert.ok(Math.abs(p.x)<w/2&&Math.abs(p.z)<d/2&&p.y>0&&p.y<h);
+    assert.equal(cue.material.id,'bronze');
+    view.camera.position.copy(cue.ear);
+    // Check that both geometry representations hear the same end wall.
+    const physics=space.id==='hallway'?await StudioPhysics.create(library,'world'):null;
+    try{
+      if(physics)physics.step();
+      for(const sim of physics?[null,physics]:[null]){
+        const tracer=new AcousticScene();tracer.sync(view,sim);
+        const path=tracer.paths(cue.ear,cue.point);
+        assert.equal(path.transmission,1,space.id);assert.ok(path.echoes.length);
+        endWallReturn(tracer,profile,cue.ear,cue.point,path);
+        if(physics)assert.ok(path.echoes.some(e=>(e.length-path.direct)/343>.10),'missing distant hallway echo');
+      }
+    }finally{physics?.dispose();}
+    assert.ok(profile.t60[0]>profile.t60[1]&&profile.t60[1]>profile.t60[2]);
+  }
+  assert.ok(profiles.small.t60[1]<.35);
+  assert.ok(profiles.hallway.t60[1]>profiles.small.t60[1]*3);
+  assert.ok(profiles.concert.t60[1]>1.35&&profiles.concert.t60[1]<2.15);
+  assert.ok(profiles.large.t60[2]>profiles.concert.t60[2]);
+});
+
+test('room response is causal, stereo and bounded, and absorption changes its decay',()=>{
+  const s=bench('audio-paths').selectSpace('large'),lib=s.create();
+  const response=roomResponse(s.roomLayout,lib);
+  const [left,right]=makeRoomImpulse(response,12000);
+  const first=Math.round(12000*response.predelay);
+  assert.ok(left.subarray(0,first).every(v=>v===0));
+  const energy=left.reduce((sum,v)=>sum+v*v,0),correlation=left.reduce((sum,v,i)=>sum+v*right[i],0);
+  assert.ok(Math.abs(energy-1)<.001&&Math.abs(correlation)<.15);
+  const roof=s.roomLayout.panels.find(p=>p.name==='Ceiling');
+  const roofInstance=lib.world.instances.find(i=>i.id===roof.id);
+  roofInstance.transform.position[1]+=5;
+  assert.ok(roomResponse(s.roomLayout,lib).t60[1]<response.t60[1]*.70);
+  roofInstance.transform.position[1]-=5;
+  lib.materials.find(m=>m.id==='stone').porosity=.85;
+  const treated=roomResponse(s.roomLayout,lib);
+  assert.ok(treated.t60[2]<response.t60[2]*.3);
 });

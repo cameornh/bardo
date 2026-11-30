@@ -62,6 +62,9 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other){
    }
    phase+=tau*chirpFreq/rate;chirpFreq*=1.0005;chirp*=.990;
    value=env*(1.6*low+.65*(mid-low)+.18*chirp*Math.sin(phase));
+  }else if(kind==='clap'){
+   const pulse=Math.exp(-t/.011)+.48*Math.exp(-Math.abs(t-.008)/.003);
+   value=pulse*(.48*(white-low)+1.05*mid);
   }else if(kind==='crackle'){
    const ember=Math.exp(-t/.006)+.43*Math.exp(-Math.abs(t-.029)/.002)+.22*Math.exp(-Math.abs(t-.054)/.003);
    value=ember*(mid+.55*(white-low));

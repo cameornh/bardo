@@ -1,6 +1,7 @@
 import {Vector3} from 'three';
 import {AcousticScene} from './sound-paths.js';
 import {acousticMaterial,birdSounds,impactResponse,noiseGenerator,synthesize} from './sound-synthesis.js';
+import {createRoomReverb,endWallReturn,roomResponse} from './room-reverb.js';
 import {windAt} from './wind.js';
 
 const RATE=24000,MAX_VOICES=12;
@@ -16,7 +17,7 @@ function panner(ctx,p){
 }
 
 // Schedule one source and its indirect paths on the audio clock. Also used by the offline stereo check.
-export function spatialVoice(ctx,bus,buffer,ear,source,path,level,rate=1){
+export function spatialVoice(ctx,bus,buffer,ear,source,path,level,rate=1,room=null){
   const player=ctx.createBufferSource(),nodes=[player];player.buffer=buffer;
   player.playbackRate.value=rate;
   const addPath=(p,length,level,cutoff)=>{
@@ -35,6 +36,12 @@ export function spatialVoice(ctx,bus,buffer,ear,source,path,level,rate=1){
    addPath(ear.clone().addScaledVector(echo.direction,12),echo.length,amp*.36*echo.gain,echo.cutoff);
    tail=Math.max(tail,depth);
   }
+  if(room){
+   const send=ctx.createGain(),arrival=ctx.createDelay(1);
+   send.gain.value=amp*room.sendLevel(source);
+   arrival.delayTime.value=Math.min(.95,path.direct/path.speed);
+   player.connect(send).connect(arrival).connect(room.input);nodes.push(send,arrival);
+  }
   // Keep delay lines connected until their last sample reaches the listener.
   player.start();
   return {duration:buffer.duration/rate+tail,
@@ -49,7 +56,8 @@ export function spatialVoice(ctx,bus,buffer,ear,source,path,level,rate=1){
 }
 
 export class StudioSound{
- constructor(view){
+ constructor(view,layout){
+  this.roomLayout=layout;
   this.view=view;this.acoustics=new AcousticScene();this.volume=.60;
   this.voices=new Set();this.cache=new Map();this.cooldowns=new Map();this.pending=[];
   this.heardCrests=new WeakSet();this.random=noiseGenerator(315906);this.serial=0;
@@ -99,6 +107,7 @@ export class StudioSound{
   const ctx=this.ctx;if(!ctx)return;
   this.ctx=null;this.acoustics.physics=null;this.acoustics.objects.length=0;this.pending.length=0;this.cache.clear();this.cooldowns.clear();
   for(const voice of this.voices)voice.stop();
+  this.room?.dispose();this.room=null;
   this.voices.clear();this.wind?.source.stop();this.surf?.source.stop();
   void ctx.close().catch(()=>{});
  }
@@ -129,7 +138,19 @@ export class StudioSound{
   if(source.distanceToSquared(ear)>65**2)return;
   this.cooldowns.set(kind,now+(kind==='scrape'?.075:kind==='breaker'?.19:.024));
   const path=this.acoustics.paths(ear,source),buffer=this.buffer(kind,material,size,variation,other);
-  const audio=spatialVoice(ctx,this.medium,buffer,ear,source,path,level,variation===undefined?1+.055*this.random():1);
+  const indoors=this.roomLayout&&this.view.mode==='world';
+  if(indoors){
+   if(!this.room||this.roomDirty){
+    const next=roomResponse(this.roomLayout,this.view.library);
+    if(!this.room||next.t60.some((t,i)=>Math.abs(t-this.response.t60[i])>.005)){
+     const replacement=createRoomReverb(ctx,this.medium,next);
+     this.room?.dispose();this.room=replacement;this.response=next;
+    }
+    this.roomDirty=false;
+   }
+   this.room.listen(ear);endWallReturn(this.acoustics,this.response,ear,source,path);
+  }
+  const audio=spatialVoice(ctx,this.medium,buffer,ear,source,path,level,variation===undefined?1+.055*this.random():1,indoors?this.room:null);
   const voice={source,track:audio.track,stop:()=>{
    clearTimeout(voice.timer);audio.stop();this.voices.delete(voice);
   }};
@@ -158,6 +179,7 @@ export class StudioSound{
    }
   }
   if(!traceDue)return;
+  this.room?.listen(ear,view.mode==='world');
   for(const voice of this.voices){
    voice.track(ear,this.acoustics.transmission(ear,voice.source),this.acoustics.underwater?1480:343);
   }

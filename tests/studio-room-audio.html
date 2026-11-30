@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Walls and echoes listening check</title>
+<h1>Walls and echoes listening check</h1>
+<p>Renders the same five-metre handclap into stereo audio in each space.</p>
+<pre id="report" role="status">Rendering…</pre>
+<script type="module">
+import {Group,Vector3} from 'three';
+import {listeningTests} from '../src/asset-studio/listening-tests.js';
+import {AcousticScene} from '../src/asset-studio/sound-paths.js';
+import {synthesize} from '../src/asset-studio/sound-synthesis.js';
+import {createRoomReverb,endWallReturn,roomResponse} from '../src/asset-studio/room-reverb.js';
+import {spatialVoice} from '../src/asset-studio/studio-sound.js';
+const base=listeningTests.find(t=>t.id==='audio-paths'),rate=24000;
+
+// T20 from the integrated energy between -5 and -25 dB of the late
+// sound, after direct sound and discrete returns have finished.
+function t20(buffer,start,band){
+ const x=buffer.getChannelData(band),power=new Float64Array(x.length);
+ let sum=0;for(let i=x.length-1;i>=start;i--){sum+=x[i]*x[i];power[i]=sum;}
+ if(sum<1e-14)return null;
+ const t=db=>power.findIndex((v,i)=>i>=start&&v<sum*10**(db/10));
+ return 3*(t(-25)-t(-5))/rate;
+}
+async function render(id){
+ const test={...base,...base.selectSpace(id)},lib=test.create(),view={library:lib,mode:'world',camera:{position:new Vector3()},groups:new Map(),
+   groundSurface:lib.materials.find(m=>m.id===lib.world.groundMaterialId)};
+ for(const inst of lib.world.instances){
+   const group=new Group();group.userData.assetId=inst.assetId;
+   group.position.fromArray(inst.transform.position);group.scale.fromArray(inst.transform.scale);
+   for(const p of lib.assets.find(a=>a.id===inst.assetId).parts){const o=new Group();o.userData.partId=p.id;group.add(o);}
+   group.updateMatrixWorld();view.groups.set(inst.id,group);
+ }
+ const {ear,point,kind,material,size}=test.auditions.find(a=>a.label==='Clap · reference seat').listen(view);view.camera.position.copy(ear);
+ const acoustic=new AcousticScene();acoustic.sync(view,null);
+ const path=acoustic.paths(ear,point);
+ const ctx=new OfflineAudioContext(4,rate*5,rate),mix=ctx.createGain(),channels=ctx.createChannelMerger(4);
+ const stereo=ctx.createChannelSplitter(2);mix.connect(stereo);
+ stereo.connect(channels,0,0);stereo.connect(channels,1,1);
+ for(const [index,hz] of [250,4000].entries()){
+   let last=mix;
+   for(let j=0;j<3;j++){
+     const f=ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=hz;f.Q.value=1;last.connect(f);last=f;
+   }
+   last.connect(channels,0,index+2);
+ }
+ channels.connect(ctx.destination);
+ const l=ctx.listener;l.positionX.value=ear.x;l.positionY.value=ear.y;l.positionZ.value=ear.z;
+ const samples=synthesize(kind,material,size,17009,rate),buffer=ctx.createBuffer(1,samples.length,rate);buffer.copyToChannel(samples,0);
+ let room;
+ if(test.roomLayout){
+   const profile=roomResponse(test.roomLayout,lib);room=createRoomReverb(ctx,mix,profile);room.listen(ear);
+   endWallReturn(acoustic,profile,ear,point,path);
+ }
+ const voice=spatialVoice(ctx,mix,buffer,ear,point,path,.86,1,room);
+ const out=await ctx.startRendering();voice.stop();room?.dispose();
+ let total=0,tail=0;
+ for(let ch=0;ch<2;ch++)out.getChannelData(ch).forEach((v,i)=>{total+=v*v;if(i>=.30*rate)tail+=v*v;});
+ const start=Math.round((Math.max(path.direct,...path.echoes.map(e=>e.length))/343+buffer.duration+.025)*rate);
+ return {id,latePercent:100*tail/total,lowSeconds:t20(out,start,2),highSeconds:t20(out,start,3)};
+}
+try{
+ const rows=[];
+ for(const s of base.spaces)rows.push(await render(s.id));
+ const [court,small,hallway,large,concert]=rows;
+ const pass=court.latePercent<.001&&small.latePercent<hallway.latePercent&&hallway.latePercent<large.latePercent&&
+   concert.latePercent>small.latePercent*10&&rows.slice(1).every(r=>r.lowSeconds>r.highSeconds&&r.highSeconds>0);
+ document.querySelector('#report').textContent=JSON.stringify({pass,rows},null,2);
+}catch(e){document.querySelector('#report').textContent=String(e.stack||e);}
+</script>
