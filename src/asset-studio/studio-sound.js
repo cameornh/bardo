@@ -1,6 +1,6 @@
 import {Vector3} from 'three';
 import {AcousticScene} from './sound-paths.js';
-import {acousticMaterial,birdSounds,noiseGenerator,synthesize} from './sound-synthesis.js';
+import {acousticMaterial,birdSounds,impactResponse,noiseGenerator,synthesize} from './sound-synthesis.js';
 import {windAt} from './wind.js';
 
 const RATE=24000,MAX_VOICES=12;
@@ -108,26 +108,27 @@ export class StudioSound{
   if(document.hidden)void this.ctx.suspend().catch(()=>{});
   else void this.ctx.resume().catch(()=>{});
  }
- buffer(kind,mat,size,variation=this.serial++%3){
-  const tone=acousticMaterial(mat),band=Math.round(3*Math.log2(clamp(size,.04,5)));
-  const key=[kind,Math.round(tone.hard*6),Math.round(tone.ring*8),band,variation].join('/');
+ buffer(kind,mat,size,variation=this.serial++%3,other){
+  const band=Math.round(3*Math.log2(clamp(size,.04,5)));
+  const timbre=kind==='impact'?impactResponse(mat,other):{contact:acousticMaterial(mat).hard,ring:0};
+  const key=[kind,Math.round(timbre.contact*64),Math.round(timbre.ring*64),band,variation].join('/');
   let buffer=this.cache.get(key);
   if(!buffer){
-   const samples=synthesize(kind,mat,2**(band/3),17009+variation*7919,RATE);
+   const samples=synthesize(kind,mat,2**(band/3),17009+variation*7919,RATE,other);
    buffer=this.ctx.createBuffer(1,samples.length,RATE);buffer.copyToChannel(samples,0);
    if(this.cache.size>=48)this.cache.delete(this.cache.keys().next().value);
    this.cache.set(key,buffer);
   }
   return buffer;
  }
- play(kind,point,material={},level=.5,size=.4,variation){
+ play(kind,point,material={},level=.5,size=.4,variation,other){
   if(!this.active||!point||!(level>.008)||this.voices.size>=MAX_VOICES)return;
   const ctx=this.ctx,now=ctx.currentTime;
   if(now<(this.cooldowns.get(kind)??0))return;
   const ear=this.view.camera.position,source=new Vector3().copy(point);
   if(source.distanceToSquared(ear)>65**2)return;
   this.cooldowns.set(kind,now+(kind==='scrape'?.075:kind==='breaker'?.19:.024));
-  const path=this.acoustics.paths(ear,source),buffer=this.buffer(kind,material,size,variation);
+  const path=this.acoustics.paths(ear,source),buffer=this.buffer(kind,material,size,variation,other);
   const audio=spatialVoice(ctx,this.medium,buffer,ear,source,path,level,variation===undefined?1+.055*this.random():1);
   const voice={source,track:audio.track,stop:()=>{
    clearTimeout(voice.timer);audio.stop();this.voices.delete(voice);
@@ -153,8 +154,7 @@ export class StudioSound{
   if(this.pending.length){
    const impulses=this.pending.splice(0);
    for(const e of impulses){
-    const mat=acousticMaterial(e.other).ring>acousticMaterial(e.material).ring?e.other:e.material;
-    this.play(mat?.phase==='granular'?'scrape':'impact',e.point,mat,e.level,e.size);
+    this.play('impact',e.point,e.material,e.level,e.size,undefined,e.other);
    }
   }
   if(!traceDue)return;

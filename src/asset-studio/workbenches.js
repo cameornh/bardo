@@ -89,11 +89,13 @@ function sculptBench(){
  const library=seedLibrary(),[orb,arch,stem]=library.assets;
  const [base,arm]=stem.parts;
  base.physics={fixed:true};
- base.stamps.push(stamp('box','add',[-.43,1.28,0],[.10,1.10,.13],'bronze',.02),
-  stamp('box','add',[-.19,2.32,0],[.32,.10,.13],'bronze',.02));
- base.pivot=[-.43,.2,0];
+ // The bearing sits behind the swing plane. The bob can hit the upright on its return.
+ base.stamps.push(stamp('box','add',[-.58,1.28,-.12],[.10,1.10,.23],'bronze',.02),
+  stamp('box','add',[-.27,2.32,-.28],[.38,.10,.075],'bronze',.02));
+ base.pivot=[-.58,.2,0];
+ base.partBlend=0;arm.partBlend=0;
  arm.pivot=[0,2.32,0];arm.stamps[0].position=[0,1.53,0];arm.stamps.at(-1).position=[0,.74,0];
- arm.joint={...jointDefaults(),parentId:base.id,type:'hinge',anchor:arm.pivot.slice(),looseness:6,stiffness:120,damping:55};
+ arm.joint={...jointDefaults(),parentId:base.id,type:'hinge',collideWithParent:true,anchor:arm.pivot.slice(),looseness:6,stiffness:120,damping:55};
  // A light cap allows the slender stem to swing under a finite applied torque.
  arm.stamps.at(-1).materialId='wood';
  arm.stamps.at(-1).size=[.31,.17,.31];

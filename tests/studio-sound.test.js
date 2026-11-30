@@ -5,6 +5,7 @@ import {acousticMaterial,birdSounds,synthesize} from '../src/asset-studio/sound-
 import {AcousticScene,authoredProxy} from '../src/asset-studio/sound-paths.js';
 import {asset,part,seedLibrary,stamp,transform} from '../src/asset-studio/model.js';
 import {StudioPhysics} from '../src/asset-studio/physics.js';
+import {StudioSound} from '../src/asset-studio/studio-sound.js';
 
 const ear=new Vector3(-3,1,0), source=new Vector3(3,1,0);
 const metal={id:'metal',density:7850,youngModulus:2e11,metallic:.97,porosity:.02};
@@ -15,7 +16,7 @@ function scene(){
  const world=new AcousticScene();
  world.floorPoint.set(0,-100,0);return world;
 }
-function energy(samples){return samples.reduce((n,v)=>n+v*v,0)/samples.length;}
+function energy(samples){return samples.reduce((n,v)=>n+v*v,0)/Math.max(1,samples.length);}
 
 test('synthesized sources are finite, reproducible, distinct and fade to silence',()=>{
  const kinds=['impact','scrape','release','splash','breaker','crackle',...birdSounds];
@@ -43,6 +44,48 @@ test('direct rays retain carved openings and lose more energy through thicker, d
   const round=stamp(shape,'add',[0,1,0],[.3,.8,.3],'metal');
   assert.ok(measure([round])<.3);
  }
+});
+test('felt damps both a direct strike and a collision with stone, independent of collider order',()=>{
+ const library=seedLibrary(),preset=id=>library.materials.find(m=>m.id===id);
+ const [felt,stone,bronze]=['cotton','stone','bronze'].map(preset);
+ const strike=(a,b,seed)=>synthesize('impact',a,.4,seed,24000,b);
+ const power=x=>x.reduce((sum,v)=>sum+v*v,0);
+ const brightness=x=>x.reduce((sum,v,i)=>i?sum+(v-x[i-1])**2:sum,0)/power(x);
+ for(const seed of [17009,24928,32847]){
+  const rock=strike(stone,stone,seed),metal=strike(bronze,stone,seed);
+  for(const fabric of [strike(felt,undefined,seed),strike(felt,stone,seed)]){
+   assert.ok(power(fabric)<power(rock)*.04);
+   assert.ok(brightness(fabric)<brightness(rock)*.2);
+  }
+  assert.deepEqual(strike(felt,stone,seed),strike(stone,felt,seed));
+  assert.ok(power(rock.subarray(1920))<power(rock)*.001);
+  assert.ok(power(metal.subarray(1920))>power(metal)*.04);
+ }
+});
+test('a flat stone floor gives an elevated source one mirror return and a floor contact no delayed repeats',()=>{
+ const w=new AcousticScene(),ear=new Vector3(0,1.6,0),raised=new Vector3(2,1.6,0);
+ w.ground=seedLibrary().materials.find(m=>m.id==='stone');w.traceRoom(ear);
+ assert.deepEqual(w.paths(ear,new Vector3(2,.008,0)).echoes,[]);
+ const echoes=w.paths(ear,raised).echoes;
+ assert.equal(echoes.length,1);
+ assert.ok(Math.abs(echoes[0].length-Math.hypot(2,3.2))<1e-6);
+});
+test('queued collisions carry both faces into the audio buffer cache',()=>{
+ const palette=seedLibrary().materials,mat=id=>palette.find(m=>m.id===id);
+ const buffers=[];
+ class CaptureSound extends StudioSound{
+  get active(){return true;}
+  updateListener(){}
+  play(kind,point,material,level,size,variation,other){buffers.push(this.buffer(kind,material,size,0,other));}
+ }
+ const sound=new CaptureSound({camera:{position:new Vector3()}});
+ sound.ctx={currentTime:0,createBuffer:()=>({copyToChannel(samples){this.samples=samples;}})};
+ sound.nextTrace=Infinity;
+ for(const pair of [['stone','stone'],['cotton','stone'],['stone','cotton']]){
+  sound.report({point:new Vector3(),material:mat(pair[0]),other:mat(pair[1]),level:.8,size:.4});
+  sound.update(0,{},null,false,false);
+ }
+ assert.notEqual(buffers[0],buffers[1]);assert.equal(buffers[1],buffers[2]);
 });
 test('enclosure yields multi-bounce arrivals with causal delay and softer walls damp reflections',()=>{
  const measure=mat=>{

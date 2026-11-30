@@ -81,6 +81,27 @@ test('all three fracture samples break on their first drop; ordinary sculpts, fl
  });
 });
 
+test('the example pendulum swings clear of its bearing, strikes the upright and comes away intact',async()=>play('sculpts',sim=>{
+ const {child,parent,joint}=sim.joints.find(l=>l.child.instance.assetId==='stem');
+ assert.equal(joint.contactsEnabled(),true);
+ let firstHit=-1,swungOut=false,recovered=false;
+ for(let i=0;i<560;i++){
+  sim.step();
+  const angle=2*Math.asin(child.body.rotation().z);
+  if(angle>.12){swungOut=true;if(firstHit>=0)recovered=true;}
+  for(const c of child.colliders)for(const support of parent.colliders){
+   sim.world.contactPair(c,support,m=>{
+    for(let k=0;k<m.numContacts();k++)if(m.contactImpulse(k)>.001){
+     assert.ok(swungOut,'bearing jammed before free swing');
+     assert.ok(m.contactDist(k)>-.012,'frame penetrated');
+     if(firstHit<0)firstHit=i;
+    }
+   });
+  }
+ }
+ assert.ok(firstHit>0&&recovered);assert.equal(sim.broken,0);
+}));
+
 test('the notched beam supports its own end weight until the player pushes down',async()=>play('load',sim=>{
  step(sim,440);const beam=sim.get('cantilever','body');
  assert.equal(beam.structure.bodies.size,1);assert.equal(sim.broken,0);

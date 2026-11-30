@@ -23,10 +23,10 @@ function authoredView(library) {
   return view;
 }
 
-test('equal strikes follow the three material bars and bronze has a longer audible tail', () => {
+test('equal strikes follow the four material bars and bronze has a longer audible tail', () => {
   const scene = bench('audio-materials'), view = authoredView(scene.create());
   const cues = scene.auditions.map(a=>a.listen(view));
-  assert.deepEqual(cues.map(c=>c.material.id),['cotton','wood','bronze']);
+  assert.deepEqual(cues.map(c=>c.material.id),['cotton','wood','stone','bronze']);
   assert.equal(new Set(cues.map(c=>c.size)).size,1);
   assert.equal(new Set(cues.map(c=>c.level)).size,1);
   const powers = cues.map(c=>{
@@ -34,9 +34,9 @@ test('equal strikes follow the three material bars and bronze has a longer audib
     const energy = values=>values.reduce((n,v)=>n+v*v,0);
     return energy(samples.subarray(1920))/energy(samples); // Fraction after the first 80 ms at 24 kHz.
   });
-  assert.ok(powers[2] > 3*Math.max(powers[0],powers[1]));
+  assert.ok(powers[3] > 3*Math.max(...powers.slice(0,3)));
   view.groups.get('bronze').position.y+=1;
-  assert.equal(scene.auditions[2].listen(view).point.y,cues[2].point.y+1);
+  assert.equal(scene.auditions[3].listen(view).point.y,cues[3].point.y+1);
   view.groups.delete('wood'); assert.ok(scene.auditions[1].listen(view).message);
 });
 
@@ -57,7 +57,10 @@ test('the five-metre listening seats isolate wall losses in both the authored an
       assert.equal(results[1].transmission,1);
       const loss=-20*Math.log10(.06+.94*results[2].transmission);
       assert.ok(loss>15&&loss<20,`wall loss ${loss} dB`);
-      assert.ok(results.every(p=>p.echoes.length>0&&p.echoes.every(e=>e.length>=p.direct)));
+      // At the open seat the bell can occlude its own floor return. The wall seats
+      // still have audible early arrivals, and no return can precede direct sound.
+      assert.ok(results[1].echoes.length>0&&results[2].echoes.length>0);
+      assert.ok(results.every(p=>p.echoes.every(e=>e.length>=p.direct)));
     }
   }finally{physics.dispose();}
 });

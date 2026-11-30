@@ -134,7 +134,7 @@ export class AcousticScene{
   const denom=dir.dot(this.floorNormal);
   if(denom<-.00001){
    const t=this.floorPoint.clone().sub(origin).dot(this.floorNormal)/denom;
-   if(t>EPS&&t<limit)hit={t,end:limit,n:this.floorNormal,material:this.ground};
+   if(t>EPS&&t<limit)hit={t,end:limit,n:this.floorNormal,material:this.ground,floor:true};
   }
   const sim=this.physics;
   if(sim?.world){
@@ -175,7 +175,9 @@ export class AcousticScene{
     const point=origin.clone().addScaledVector(dir,hit.t);
     const response=acousticMaterial(hit.material);
     length+=hit.t;reflect*=response.reflect;highs*=1-response.damping;
-    this.probes.push({point,n:hit.n,length,reflect,highs,first:direction});
+    // A plane has one specular return. Sampling it as several diffuse sources
+    // gives even a contact on an empty floor an artificial reverb tail.
+    if(bounce||!hit.floor)this.probes.push({point,n:hit.n,length,reflect,highs,first:direction});
     dir.reflect(hit.n);origin=point.clone().addScaledVector(hit.n,EPS*2);
    }
   }
@@ -184,6 +186,18 @@ export class AcousticScene{
  paths(listener,source){
   const direct=listener.distanceTo(source),transmission=this.transmission(listener,source);
   const candidates=[];
+  const n=this.floorNormal,earHeight=listener.clone().sub(this.floorPoint).dot(n),sourceHeight=source.clone().sub(this.floorPoint).dot(n);
+  if(earHeight>EPS&&sourceHeight>EPS){
+   const image=source.clone().addScaledVector(n,-2*sourceHeight);
+   const total=listener.distanceTo(image);
+   // A coincident floor return belongs to the direct attack.
+   if(total<RANGE&&total-direct>.12){
+    const point=listener.clone().lerp(image,earHeight/(earHeight+sourceHeight));
+    const start=point.clone().addScaledVector(n,EPS*2),surface=acousticMaterial(this.ground);
+    const strength=surface.reflect*this.transmission(listener,start)/(1+.16*total);
+    candidates.push({p:{point,n,first:image.sub(listener).normalize(),highs:1-surface.damping},total,strength});
+   }
+  }
   for(const p of this.probes){
    const toward=source.clone().sub(p.point),length=toward.length();if(length<EPS)continue;
    const cosine=toward.dot(p.n)/length;if(cosine<=0)continue;

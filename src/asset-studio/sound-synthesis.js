@@ -5,9 +5,19 @@ export function acousticMaterial(m={}){
  const density=m.density??1700, porous=clamp(m.porosity??.12,0,1);
  const waveSpeed=Math.sqrt(Math.max(100,m.youngModulus??1e8)/Math.max(1,density));
  const hard=clamp((Math.log2(1+waveSpeed)-4)/8,0,1);
- const ring=clamp((.52*hard+.55*(m.metallic??0)+.16*(m.restitution??.15))*(1-porous),0,1);
- return {density,hard,ring,reflect:clamp(.15+.76*hard+.12*(m.metallic??0)-.48*porous,.06,.93),
+ const metal=clamp(m.metallic??0,0,1),solid=m.phase==='granular'?0:1;
+ // A hard surface can reflect sound well without ringing when struck.
+ const contact=Math.max(hard,.85*metal)*(1-.85*porous);
+ const ring=solid*(1-porous)**2*clamp(.04*hard+.93*metal+.26*hard*(m.restitution??.15),0,1);
+ return {density,hard,contact,ring,reflect:clamp(.15+.76*hard+.12*metal-.48*porous,.06,.93),
   damping:clamp(.2+.68*porous+.14*(1-hard),.08,.94)};
+}
+
+export function impactResponse(material,other=material){
+ const a=acousticMaterial(material),b=other===material?a:acousticMaterial(other);
+ // The more compliant face lengthens the contact pulse and damps the modes of both bodies.
+ const contact=Math.min(a.contact,b.contact);
+ return {contact,ring:Math.max(a.ring,b.ring)*contact};
 }
 
 export function noiseGenerator(seed){
@@ -21,22 +31,17 @@ const birdPhrases={
  'sanderling':[[0,.065,2670,3630],[.12,.081,2850,3990]]
 };
 
-export function synthesize(kind,material={},size=.4,seed=1,rate=24000){
- const random=noiseGenerator(seed), {hard,ring}=acousticMaterial(material);
+export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other){
+ const random=noiseGenerator(seed), {hard}=acousticMaterial(material);
+ if(kind==='impact')return impactSignal(impactResponse(material,other),size,random,rate);
  const bird=birdPhrases[kind], splash=kind==='splash'||kind==='breaker', brush=kind==='scrape'||kind==='release';
- const duration=bird?bird.at(-1)[0]+bird.at(-1)[1]:splash?(kind==='breaker'?.94:.49):brush?.15:kind==='crackle'?.10:.19+ring*.94;
+ const duration=bird?bird.at(-1)[0]+bird.at(-1)[1]:splash?(kind==='breaker'?.94:.49):brush?.15:.10;
  const out=new Float32Array(Math.ceil(duration*rate));
  const variance=1+.075*random();
- const fundamental=clamp((135+220*hard)*variance/Math.sqrt(clamp(size,.04,5)),75,1500);
- const modes=[1,1.61,2.68,4.13].map((ratio,i)=>{
-  const w=tau*Math.min(rate*.43,fundamental*ratio)/rate;
-  const decay=Math.exp(-1/(rate*(.023+ring*ring*.25)/(1+i*.36)));
-  return {a:2*Math.cos(w)*decay,b:decay*decay,previous:0,current:Math.sin(w)*decay/(1+i*.8)};
- });
- let low=0,mid=0,slow=0,phase=0,grain=0,chirp=0,chirpFreq=0,interval=0,birdIndex=0;
+ let low=0,mid=0,phase=0,grain=0,chirp=0,chirpFreq=0,interval=0,birdIndex=0;
  for(let i=0;i<out.length;i++){
   const t=i/rate,white=random();
-  low+=.085*(white-low);mid+=(.22+.35*hard)*(white-mid);slow+=.013*(white-slow);
+  low+=.085*(white-low);mid+=(.22+.35*hard)*(white-mid);
   let value=0;
   if(bird){
    if(birdIndex+1<bird.length&&t>=bird[birdIndex+1][0])birdIndex++;
@@ -64,13 +69,39 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000){
    if(--interval<=0){interval=rate*(.005+.009*(random()+1));grain=1;}
    grain*=.987;
    value=Math.sin(Math.PI*t/duration)**1.3*(.45+.55*grain)*(kind==='release'?low*1.5:1.4*mid-.95*low);
-  }else{
-   let tone=0;
-   for(const m of modes){tone+=m.current;const next=m.a*m.current-m.b*m.previous;m.previous=m.current;m.current=next;}
-   value=(.11+.18*ring)*tone+.97*(low+hard*.6*(mid-low))*Math.exp(-t/(.014+.03*(1-hard)))
-    +slow*.62*Math.exp(-t/.047);
   }
   out[i]=Math.tanh(value)*Math.min(1,i/(rate*.0015),(out.length-1-i)/(rate*.009));
  }
  return out;
+}
+
+function impactSignal({contact,ring},size,random,rate){
+ const scale=Math.sqrt(clamp(size,.04,5)),pitch=(.96+.08*(random()+1)*.5)/scale;
+ const decay=.017+.24*ring*ring;
+ const duration=Math.max(.105,6*decay);
+ const samples=new Float32Array(Math.ceil(duration*rate));
+ const modes=[1,2.32,3.87,5.41].map((ratio,i)=>{
+  const w=tau*Math.min(rate*.43,210*pitch*ratio)/rate;
+  const d=Math.exp(-(1+i*.30)/(rate*decay));
+  return {a:2*Math.cos(w)*d,b:d*d,last:0,now:Math.sin(w)*d/(1+i*.8)};
+ });
+ const cutoff=clamp((190+contact**1.5*(700+950*ring))*pitch,100,4200);
+ const filter=1-Math.exp(-tau*cutoff/rate);
+ const attack=.0008+.005*(1-contact)**2;
+ const knockDecay=.012+.009*(1-contact);
+ const gain=.12+.74*contact;
+ let low=0,knock=0;
+ for(let i=0;i<samples.length;i++){
+  const t=i/rate;
+  low+=filter*(random()-low);
+  knock+=filter*(low-knock);
+  let tone=0;
+  for(const m of modes){
+   tone+=m.now;const next=m.a*m.now-m.b*m.last;m.last=m.now;m.now=next;
+  }
+  const transient=knock*Math.exp(-t/knockDecay);
+  const value=gain*(1.65*transient+.58*ring*tone);
+  samples[i]=Math.tanh(value)*(1-Math.exp(-t/attack))*Math.min(1,(samples.length-1-i)/(.005*rate));
+ }
+ return samples;
 }

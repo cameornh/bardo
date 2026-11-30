@@ -28,10 +28,11 @@ export class ImpactContacts{
    if(!point||!Number.isFinite(mass)||impulse<.025||impulse/mass<.09)return;
    this.recent.set(key,sim.time);
    if(this.recent.size>128)this.recent.delete(this.recent.keys().next().value);
-   const material=ba.isDynamic()?ca.soundMaterial:cb.soundMaterial;
+   const sizeOf=(body,collider)=>body.isDynamic()?Math.cbrt(body.mass()/Math.max(1,collider.soundMaterial?.density??1200)):Infinity;
+   const material=(ba.isDynamic()?ca:cb).soundMaterial??sim.groundMaterial;
    const other=(ba.isDynamic()?cb:ca).soundMaterial??sim.groundMaterial;
-   this.report({point,material:material??sim.groundMaterial,other,
-    size:Math.cbrt(mass/Math.max(1,material?.density??1200)),
+   this.report({point,material,other,
+    size:Math.min(sizeOf(ba,ca),sizeOf(bb,cb)),
     level:Math.min(1,Math.log1p(impulse/Math.sqrt(mass))*.27)});
   });
  }

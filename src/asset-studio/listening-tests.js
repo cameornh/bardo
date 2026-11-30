@@ -23,15 +23,15 @@ function specimen(library, id, name, positions, stamps, fixed = true) {
   }
 }
 
-const bars = [['cotton','Felt'], ['wood','Wood'], ['bronze','Bronze']];
+const bars = [['cotton','Felt'], ['wood','Wood'], ['stone','Stone'], ['bronze','Bronze']];
 function materialRoom() {
   const library = listeningRoom();
   for (const [i,[id,label]] of bars.entries()) {
-    const x = (i-1)*1.34;
+    const x = (i-(bars.length-1)/2)*1.34;
     specimen(library, id, label+' bar', [[x,0,0]],
       [stamp('box','add',[0,.68,0],[.50,.10,.35],id,.02)], false);
   }
-  const feet = bars.flatMap((_,i)=>[-.32,.32].map(offset=>[(i-1)*1.34+offset,0,0]));
+  const feet = library.world.instances.flatMap(({transform})=>[-.32,.32].map(offset=>[transform.position[0]+offset,0,0]));
   specimen(library,'stone-foot','Stone foot',feet,[
     stamp('box','add',[0,.29,0],[.085,.29,.26],'stone',.015)]);
   return library;
@@ -100,7 +100,7 @@ const beach = exampleWorlds.find(t => t.id === 'wetland');
 export const listeningTests = [
   {id:'audio-materials', name:'Sound · Material strikes', create:materialRoom, tool:'nudge',
     framing:{direction:[0,.48,1],groundMargin:.15},
-    guide:'Strike the three equal-sized bars and listen to how long each rings. Play physics to knock a bar off its supports.',
+    guide:'Compare the same strike on felt, wood, stone and bronze. Play physics to knock a bar off its supports and hear it land.',
     auditions:bars.map(([id,name])=>({label:'Strike '+name.toLowerCase(),listen:view=>strike(view,id)}))},
   {id:'audio-paths', name:'Sound · Walls and echoes', create:echoCourt, tool:'camera',
     framing:{direction:[-1,.75,1.45],groundMargin:.35},

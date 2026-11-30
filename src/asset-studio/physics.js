@@ -187,7 +187,7 @@ export class StudioPhysics {
  rebindJoint(link){
   const {parent,child,data,frames}=link;
   link.joint=this.world.createImpulseJoint(data,parent?.body||this.ground,child.body,true);
-  link.joint.setContactsEnabled(false);
+  link.joint.setContactsEnabled(!!link.parent && link.j.collideWithParent===true);
   if(frames){link.joint.setLocalFrame1(link.anchorParent,frames[0]);link.joint.setLocalFrame2(link.anchorChild,frames[1]);}
  }
  buckle(section,parent,child){bindBuckledSection(this,section,parent,child);}
