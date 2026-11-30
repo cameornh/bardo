@@ -1,6 +1,7 @@
 // Procedural Asset Studio sculpts for all 19 St. Andrews / Shell Island coastal animal species.
 // Each fauna asset uses canonical multi-stamp SDF volumes + surface-projected Gaussian marks
 // so users can inspect, sculpt, paint, animate, and drop animals directly into Wind Garden.
+import {sculptBonnethead} from './bonnethead.js';
 import {Vector3} from 'three';
 import {material, part, stamp, LIMITS} from './model.js';
 import {randomSequence} from './family.js';
@@ -31,7 +32,8 @@ const FAUNA_MAT_DEFS = [
  ['tern-bill-orange', 'Tern orange bill', '#e85b14', {roughness: 0.24, porosity: 0.03, density: 1200, youngModulus: 2.4e9, tensileStrength: 1.0e7, yieldStress: 1.5e7, cohesion: 5e5, adhesion: 3e5}],
  ['fauna-eye-gloss', 'Glossy animal eye', '#0d0e11', {roughness: 0.10, porosity: 0.01, density: 1100, youngModulus: 1.2e8, tensileStrength: 3.0e6, yieldStress: 4.0e6, cohesion: 3e5, adhesion: 2e5}],
  ['stingray-skin', 'Atlantic stingray disc', '#8a734a', {roughness: 0.22, porosity: 0.04, density: 1090, youngModulus: 4.5e7, tensileStrength: 2.0e6, yieldStress: 3.0e6, cohesion: 3e5, adhesion: 2e5}],
- ['shark-skin', 'Bonnethead shark skin', '#666357', {roughness: 0.20, porosity: 0.03, density: 1085, youngModulus: 5.5e7, tensileStrength: 2.6e6, yieldStress: 3.8e6, cohesion: 3e5, adhesion: 2e5}],
+ ['shark-skin', 'Bonnethead shark skin', '#57645c', {roughness: 0.32, porosity: 0.03, density: 1085, youngModulus: 5.5e7, tensileStrength: 2.6e6, yieldStress: 3.8e6, cohesion: 3e5, adhesion: 2e5}],
+ ['shark-ventrum', 'Bonnethead underside', '#d6d6c7', {roughness: 0.20, porosity: 0.03, density: 1085, youngModulus: 5.5e7, tensileStrength: 2.6e6, yieldStress: 3.8e6, cohesion: 3e5, adhesion: 2e5}],
  ['coquina-pastel', 'Coquina shell pastel', '#d8a6be', {roughness: 0.18, porosity: 0.02, density: 2600, youngModulus: 6.0e10, tensileStrength: 5.0e7, yieldStress: 8.0e7, cohesion: 5e6, adhesion: 2e6}],
  ['hermit-shell', 'Hermit gastropod shell', '#b89f78', {roughness: 0.44, porosity: 0.08, density: 2500, youngModulus: 5.2e10, tensileStrength: 4.5e7, yieldStress: 7.5e7, cohesion: 4e6, adhesion: 2e6}],
  ['racerunner-stripe', 'Racerunner olive stripe', '#6f7339', {roughness: 0.34, porosity: 0.04, density: 1080, youngModulus: 3.5e7, tensileStrength: 2.0e6, yieldStress: 3.0e6, cohesion: 3e5, adhesion: 2e5}],
@@ -313,20 +315,7 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187) {
   }
   mountMark(body, 'tail', [0, 0.042, -0.20], [0, 0.02, -0.99], UP, 0.34, 0.13, 0.06, 'stingray-skin', 'ribbon', 0.9, 0.88);
  } else if (speciesId === 'bonnethead-shark') {
-  const cy = 0.098;
-  addStamp('sphere', 'add', [0, cy + 0.010, 0.02], [0.044, 0.052, 0.245], 'shark-skin', 0.03);
-  addStamp('sphere', 'add', [0, cy - 0.022, 0.02], [0.040, 0.036, 0.215], 'bird-plumage', 0.03);
-  addStamp('sphere', 'add', [0, cy + 0.008, 0.245], [0.118, 0.028, 0.050], 'shark-skin', 0.025);
-  addStamp('sphere', 'add', [0, cy, -0.225], [0.028, 0.032, 0.072], 'shark-skin', 0.025);
-  mountMark(body, 'dorsal-fin', [0, cy + 0.056, 0.02], [0, 0.82, -0.56], [0, 0, -1], 0.125, 0.42, -0.14, 'shark-skin', 'ribbon', 0.95, 0.58);
-  mountMark(body, 'dorsal-2', [0, cy + 0.030, -0.155], [0, 0.75, -0.66], [0, 0, -1], 0.058, 0.32, -0.10, 'shark-skin', 'ribbon', 0.9, 0.58);
-  mountMark(body, 'tail-up', [0, cy + 0.016, -0.265], [0, 0.56, -0.82], UP, 0.16, 0.28, -0.06, 'shark-skin', 'ribbon', 1.1, 0.48);
-  mountMark(body, 'tail-dn', [0, cy - 0.015, -0.255], [0, -0.45, -0.89], UP, 0.095, 0.24, 0.05, 'bird-plumage', 'ribbon', 1.0, 0.48);
-  for (const s of [-1, 1]) {
-   mountMark(body, `eye-${s > 0 ? 'r' : 'l'}`, [s * 0.108, cy + 0.014, 0.245], [s * 0.92, 0.15, 0.35], UP, 0.036, 0.32, 0.02, 'fauna-eye-gloss', 'dab');
-   mountMark(body, `pec-${s > 0 ? 'r' : 'l'}`, [s * 0.040, cy - 0.02, 0.07],
-    [s * 0.85, -0.16, -0.48], UP, 0.115, 0.36, 0.08, 'shark-skin', 'ribbon', 1.0, 0.45);
-  }
+  sculptBonnethead(body,addStamp,mountMark,UP);
  } else if (speciesId === 'coquina-clam') {
   const cy = 0.075;
   addStamp('sphere', 'add', [0, cy, 0.015], [0.056, 0.044, 0.092], 'coquina-pastel', 0.025);

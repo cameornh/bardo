@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><title>Bonnethead swim study</title>
+<style>body{margin:0;background:#253438;color:#e5eded;font:14px system-ui}nav{padding:10px}button{margin-right:.4em}main{width:min(100%,800px);aspect-ratio:1.7}canvas{width:100%;height:100%;display:block}output{display:block;padding:10px}</style>
+<nav aria-label="Inspection angle"><button>Three-quarter</button><button>Overhead</button><button>Profile</button><button>Tail stroke</button></nav>
+<main><canvas></canvas></main><output>Choose a view to inspect the swimming shark.</output>
+<script type="module">
+import {Scene,Vector3} from 'three';
+import {StudioView} from '../src/asset-studio/view.js';
+import {Wetland} from '../src/asset-studio/wetland.js';
+import {seedLibrary} from '../src/asset-studio/model.js';
+import {solveFishSpine} from '../src/asset-studio/coastal-kinematics.js';
+const output=document.querySelector('output');
+const angles=[[.43,.51,1.10],[0,1.35,.02],[.03,.13,1.32],[.43,.51,1.10]];
+let view,fauna,subject,land,portrait,phase=0;
+new ResizeObserver(()=>{if(portrait){view.resize();view.renderer.render(portrait,view.camera);}}).observe(document.querySelector('main'));
+function setup(){
+ view=new StudioView(document.querySelector('canvas'),()=>{},()=>{},{liveStudio:true,preserveDrawingBuffer:true});
+ land=new Wetland(2187);
+ const library=seedLibrary();library.families??=[];
+ view.setLandscape(land,library);
+ fauna=view.garden.fauna;
+ subject=fauna.agents.find(a=>a.speciesId==='bonnethead-shark');
+ subject.yaw=.12;subject.visibility=1;subject.emerged=true;
+ fauna.sim.agents=[subject];fauna.sim.step=()=>{};fauna.sim.ensureSectorsAround=()=>{};
+ view.renderer.setClearColor(0x8aa7a3);
+ portrait=new Scene();portrait.add(fauna.mesh,fauna.softMesh);
+}
+for(const [index,button] of [...document.querySelectorAll('button')].entries())button.onclick=()=>{
+ try{
+  if(!view)setup();
+  if(index===3)phase+=1.4;
+  subject.fishSpine.swimPhase=phase;
+  solveFishSpine(subject,0,.7,0,0,1,0);
+  const l=subject.len*(subject.sizeScale??1);
+  const target=new Vector3(subject.x-.12*l,subject.y,subject.z);
+  view.camera.position.copy(target).addScaledVector(new Vector3(...angles[index]),l);
+  view.camera.lookAt(target);view.camera.fov=32;view.camera.updateProjectionMatrix();
+  fauna.update(land,view.camera,null,null,0,null);
+  view.renderer.render(portrait,view.camera);
+  const gl=view.renderer.getContext();
+  output.textContent=fauna.geometry.instanceCount+' surface splats · graphics error '+gl.getError()+' · context '+(gl.isContextLost()?'lost':'ready');
+ }catch(e){output.textContent=e.stack;}
+};
+</script>

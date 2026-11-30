@@ -1,3 +1,4 @@
+import {drawBonnethead,bonnetheadPigment} from './bonnethead.js';
 import {coastalBrush} from './coastal-brush.js';
 import * as T from 'three';
 import {INLAND_DIR_X, INLAND_DIR_Z, ALONG_DIR_X, ALONG_DIR_Z} from './coastal-climate.js';
@@ -1540,7 +1541,7 @@ function pushSegment(out, x0, y0, z0, x1, y1, z1, radius, r, g, b, density, soft
 
 function pushEllipsoid(out, cx, cy, cz, ax, ay, az, sx, sy, sz, thirdRatio, r, g, b, density, soft, underwater, rough = 0.42, metal = 0.0, trans = 0.0, bedClear = 0.05) {
  if (out.length >= MAX_FAUNA_ELLIPSOIDS) return;
- out.push({
+ const row = {
   cx, cy, cz,
   ax, ay, az,
   sx, sy, sz,
@@ -1553,7 +1554,9 @@ function pushEllipsoid(out, cx, cy, cz, ax, ay, az, sx, sy, sz, thirdRatio, r, g
   metal,
   trans,
   bedClear,
- });
+ };
+ out.push(row);
+ return row;
 }
 
 // Joined lobes retain a cross-section at both anatomical endpoints. Limit the
@@ -2085,46 +2088,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   }
 
   if (a.speciesId === 'bonnethead-shark') {
-   const firstLobe=out.length;
-   const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
-   const bank = a.roll || 0;
-   const nodes = a.fishSpine?.nodes;
-   if (nodes && (!cameraPos || dist < 34)) {
-    const n0 = nodes[0], n1 = nodes[1], n2 = nodes[2], n3 = nodes[3];
-    // Shovel-rounded cephalofoil bridged cleanly into nape + lateral eyes
-    const cx = n0.x + n0.fx * hl * 0.14, cy = a.y + ht * 0.06, cz = n0.z + n0.fz * hl * 0.14;
-    pushEllipsoid(out, cx, cy, cz, n0.lx * hw * 1.54, bank * hw * 0.95, n0.lz * hw * 1.54, n0.fx * hl * 0.24, 0, n0.fz * hl * 0.24, 0.34, a.color[0], a.color[1], a.color[2], 0.98 * dens, 0.06, uw, 0.18, 0.0, 0.0, 0.08);
-    pushSpanEllipsoid(out, cx - n0.fx * hl * 0.08, cy, cz - n0.fz * hl * 0.08, n1.x, a.y + ht * 0.10, n1.z, n0.lx * hw * 0.88, bank * hw * 0.55, n0.lz * hw * 0.88, (ht * 0.92) / (hw * 0.88), a.color[0], a.color[1], a.color[2], 0.98 * dens, 0.06, uw, 0.18, 0.0, 0.0, 0.07);
-    pushSpanEllipsoid(out, cx - n0.fx * hl * 0.06, a.y - ht * 0.24, cz - n0.fz * hl * 0.06, n1.x, a.y - ht * 0.28, n1.z, n0.lx * hw * 0.78, bank * hw * 0.50, n0.lz * hw * 0.78, (ht * 0.58) / (hw * 0.78), a.accent[0], a.accent[1], a.accent[2], 0.96 * dens, 0.06, uw, 0.22, 0.0, 0.0, 0.05);
-    if (detailFull) {
-     for (const s of [-1, 1]) {
-      pushEllipsoid(out, cx + n0.lx * s * hw * 1.48 + n0.fx * hl * 0.04, cy + bank * s * hw * 0.85, cz + n0.lz * s * hw * 1.48 + n0.fz * hl * 0.04, n0.fx * hw * 0.12, 0, n0.fz * hw * 0.12, n0.lx * hw * 0.10, 0, n0.lz * hw * 0.10, 0.9, 0.03, 0.03, 0.035, 0.98 * dens, 0.06, uw, 0.12, 0.0, 0.0, 0.09);
-     }
-    }
-    // Seamless mid-trunk & caudal peduncle bridged n1 -> n2 -> n3
-    pushSpanEllipsoid(out, n1.x + n1.fx * hl * 0.12, a.y + ht * 0.06, n1.z + n1.fz * hl * 0.12, n2.x - n2.fx * hl * 0.08, a.y + ht * 0.02, n2.z - n2.fz * hl * 0.08, n1.lx * hw * 0.74, bank * hw * 0.42, n1.lz * hw * 0.74, (ht * 0.84) / (hw * 0.74), a.color[0] * 0.96, a.color[1] * 0.96, a.color[2] * 0.96, 0.97 * dens, 0.06, uw, 0.18, 0.0, 0.0, 0.07);
-    pushSpanEllipsoid(out, n1.x, a.y - ht * 0.24, n1.z, n2.x, a.y - ht * 0.20, n2.z, n1.lx * hw * 0.62, bank * hw * 0.35, n1.lz * hw * 0.62, (ht * 0.52) / (hw * 0.62), a.accent[0], a.accent[1], a.accent[2], 0.95 * dens, 0.06, uw, 0.22, 0.0, 0.0, 0.05);
-    pushSpanEllipsoid(out, n2.x + n2.fx * hl * 0.08, a.y, n2.z + n2.fz * hl * 0.08, n3.x - n3.fx * hl * 0.08, a.y, n3.z - n3.fz * hl * 0.08, n2.lx * hw * 0.44, 0, n2.lz * hw * 0.44, (ht * 0.68) / (hw * 0.44), a.color[0] * 0.92, a.color[1] * 0.92, a.color[2] * 0.92, 0.96 * dens, 0.06, uw, 0.19, 0.0, 0.0, 0.06);
-    // Fins strictly rooted inside dorsal/pectoral trunk sockets (zero detached ovals)
-    const d1rx = n1.x + n1.fx * hl * 0.06, d1rz = n1.z + n1.fz * hl * 0.06;
-    pushSpanEllipsoid(out, d1rx, a.y + ht * 0.52, d1rz, n1.x - n1.fx * hl * 0.34, a.y + ht * 2.08, n1.z - n1.fz * hl * 0.34, n1.fx * hl * 0.22, 0, n1.fz * hl * 0.22, 0.15, a.color[0] * 0.92, a.color[1] * 0.92, a.color[2] * 0.92, 0.97 * dens, 0.06, uw, 0.20, 0.0, 0.0, 0.12);
-    pushSpanEllipsoid(out, n2.x - n2.fx * hl * 0.04, a.y + ht * 0.32, n2.z - n2.fz * hl * 0.04, n2.x - n2.fx * hl * 0.24, a.y + ht * 0.96, n2.z - n2.fz * hl * 0.24, n2.fx * hl * 0.12, 0, n2.fz * hl * 0.12, 0.16, a.color[0] * 0.90, a.color[1] * 0.90, a.color[2] * 0.90, 0.95 * dens, 0.06, uw, 0.22, 0.0, 0.0, 0.10);
-    for (const s of [-1, 1]) {
-     const px0 = n1.x + n1.fx * hl * 0.12 + n1.lx * s * hw * 0.42, py0 = a.y - ht * 0.24 + bank * s * hw * 0.25, pz0 = n1.z + n1.fz * hl * 0.12 + n1.lz * s * hw * 0.42;
-     const px1 = n1.x - n1.fx * hl * 0.32 + n1.lx * s * hw * 1.96, py1 = a.y - ht * 0.46 + bank * s * hw * 0.72, pz1 = n1.z - n1.fz * hl * 0.32 + n1.lz * s * hw * 1.96;
-     pushSpanEllipsoid(out, px0, py0, pz0, px1, py1, pz1, n1.fx * hl * 0.20, 0, n1.fz * hl * 0.20, 0.17, a.color[0], a.color[1], a.color[2], 0.96 * dens, 0.06, uw, 0.20, 0.0, 0.0, 0.06);
-     if (detailFull) {
-      const pvx0 = n2.x + n2.lx * s * hw * 0.28, pvz0 = n2.z + n2.lz * s * hw * 0.28;
-      pushSpanEllipsoid(out, pvx0, a.y - ht * 0.24, pvz0, n2.x - n2.fx * hl * 0.22 + n2.lx * s * hw * 0.88, a.y - ht * 0.42, n2.z - n2.fz * hl * 0.22 + n2.lz * s * hw * 0.88, n2.fx * hl * 0.12, 0, n2.fz * hl * 0.12, 0.18, a.color[0] * 0.90, a.color[1] * 0.90, a.color[2] * 0.90, 0.94 * dens, 0.07, uw, 0.22, 0.0, 0.0, 0.05);
-     }
-    }
-    // Rooted heterocercal shark tail blades emanating from caudal peduncle n3
-    pushSpanEllipsoid(out, n3.x + n3.fx * hl * 0.04, a.y, n3.z + n3.fz * hl * 0.04, n3.x - n3.fx * hl * 0.62, a.y + ht * 1.24, n3.z - n3.fz * hl * 0.62, n3.fx * hl * 0.16, 0, n3.fz * hl * 0.16, 0.18, a.color[0] * 0.86, a.color[1] * 0.86, a.color[2] * 0.86, 0.96 * dens, 0.06, uw, 0.22, 0.0, 0.0, 0.08);
-    pushSpanEllipsoid(out, n3.x + n3.fx * hl * 0.02, a.y - ht * 0.06, n3.z + n3.fz * hl * 0.02, n3.x - n3.fx * hl * 0.34, a.y - ht * 0.62, n3.z - n3.fz * hl * 0.34, n3.fx * hl * 0.14, 0, n3.fz * hl * 0.14, 0.18, a.accent[0] * 0.90, a.accent[1] * 0.90, a.accent[2] * 0.90, 0.94 * dens, 0.07, uw, 0.24, 0.0, 0.0, 0.05);
-   } else {
-    pushEllipsoid(out, a.x, a.y, a.z, fx * hl, 0, fz * hl, lx * hw, 0, lz * hw, ht / hw, a.color[0], a.color[1], a.color[2], 0.96 * dens, 0.06, uw, 0.18, 0.0, 0.0, 0.07);
-   }
-   joinBodySkin(out,firstLobe,a,detailFull);
+   drawBonnethead(out,a,detailFull,dens,pushEllipsoid);
    continue;
   }
 
@@ -2395,6 +2359,10 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  dstProps[i4] = e.thirdRatio; dstProps[i4 + 1] = e.density; dstProps[i4 + 2] = e.soft; dstProps[i4 + 3] = e.underwater;
  const trunk=e.trunk;
  core[i4+3]=trunk?.width ?? 0;
+ if(e.nx !== undefined){
+  core[i4]=e.nx;core[i4+1]=e.ny;core[i4+2]=e.nz;core[i4+3]=e.bend?-2:-1;
+  if(e.bend)axis.set(e.bend,i4);
+ }
  if (trunk) {
   core[i4]=trunk.x;core[i4+1]=trunk.y;core[i4+2]=trunk.z;
   axis[i4]=trunk.forwardX;axis[i4+1]=trunk.forwardZ;
@@ -2534,6 +2502,12 @@ export class CoastalFaunaView {
     vec3 radii=vec3(lA,lB,lC);
     vBrush=vec4(sNorm*cutoff*radii,instTint.a);
     vCore=instCore;vFrame=instFrame;
+    if(instCore.w == -1.) vFlatN=instAxis/max(lA,.00001)*sNorm.x*cutoff;
+    if(instCore.w < -1.5){
+     vec2 uv=sNorm.xy*cutoff;
+     vFlatN=instCore.xyz + instAxis/max(.00001,lA)*dot(uv,instFrame.xz)
+                          + instSide/max(.00001,lB)*dot(uv,instFrame.wy);
+    }
     // Scale the fillet to this limb. Thin feather tips and fins cannot inflate
     // to the width of a torso, even when their Gaussian bounds overlap it.
     vJoinRadius=min(lA,min(lB,lC));
@@ -2545,7 +2519,7 @@ export class CoastalFaunaView {
    }
   `;
 
-  const makeFrag = (isOpaque) => lighting + reflectedSurfaceClip + coastalBrush + `
+  const makeFrag = (isOpaque) => lighting + reflectedSurfaceClip + coastalBrush + bonnetheadPigment + `
    float skinDistance(vec2 d,float width){
     float h=max(0.,1.-abs(d.x-d.y)/width);
     return min(d.x,d.y)-.25*width*h*h;
@@ -2628,6 +2602,7 @@ export class CoastalFaunaView {
     vec3 nRad = dot(rawRad, rawRad) > 1e-8 ? normalize(rawRad) : normalize(vFrontW);
     vec3 nSurf = normalize(mix(nRad, normalize(vFlatN), vFlatBlend));
 
+    if(vCore.w<0.) nSurf=vCore.w < -1.5 ? normalize(vFlatN) : normalize(faceforward(vCore.xyz,-vFrontW,vCore.xyz)+vFlatN*.24/max(.42,dome));
     if(vCore.w>0.){
      vec3 forward=vec3(vFrame.x,0.,vFrame.y),side=vec3(-vFrame.y,0.,vFrame.x);
      vec3 offset=pSurf-vCore.xyz;
@@ -2639,7 +2614,7 @@ export class CoastalFaunaView {
      nSurf=normalize(nSurf+blend*normal*inversesqrt(max(dot(normal,normal),.00001)));
     }
     float sunVis = sampleSunShadow(pSurf, nSurf);
-    vec3 painted=coastalDye(vTint,bristle,vBrush.w);
+    vec3 painted=coastalDye(vCore.w < -1.5 ? bonnetheadPigment(dot(nSurf,vTint)) : vTint,bristle,vBrush.w);
     vec3 lit = shadeLit(painted, nSurf, pSurf, vec4(vMat.x, vMat.y, 1.0, 0.0), sunVis);
 
     if (vMat.z > 0.01) {
