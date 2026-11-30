@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Studio stereo output check</title>
+<h1>Studio stereo output check</h1>
+<p>Renders a bronze strike into memory using the studio mixer.</p>
+<pre id="report" role="status">Rendering…</pre>
+<script type="module">
+import {Matrix4,Vector3} from 'three';
+import {AcousticScene,authoredProxy} from '../src/asset-studio/sound-paths.js';
+import {synthesize} from '../src/asset-studio/sound-synthesis.js';
+import {spatialVoice} from '../src/asset-studio/studio-sound.js';
+const mat={id:'bronze',metallic:.92,density:8800,youngModulus:1.1e11};
+const materials=new Map([[mat.id,mat]]);
+async function measure(x,wall){
+ const rate=24000,ctx=new OfflineAudioContext(2,rate*2,rate);
+ const ear=new Vector3(),source=new Vector3(x,0,-2),w=new AcousticScene();
+ w.floorPoint.y=-100;
+ if(wall)w.objects.push(authoredProxy([{mode:'add',shape:'box',size:[4,2,.15],position:[0,0,-1],materialId:'bronze'}],new Matrix4(),materials));
+ w.traceRoom(ear);
+ const path=w.paths(ear,source),samples=synthesize('impact',mat,.3,321,rate);
+ const buffer=ctx.createBuffer(1,samples.length,rate);buffer.copyToChannel(samples,0);
+ const voice=spatialVoice(ctx,ctx.destination,buffer,ear,source,path,.7);
+ const output=await ctx.startRendering();voice.stop();
+ const power=[0,1].map(ch=>output.getChannelData(ch).reduce((sum,v)=>sum+v*v,0)/output.length);
+ const first=output.getChannelData(0).findIndex(v=>Math.abs(v)>1e-6)/rate;
+ return {power,first,directDelay:path.direct/path.speed};
+}
+try{
+ const right=await measure(2,false),left=await measure(-2,false),behindWall=await measure(2,true);
+ const power=r=>r.power[0]+r.power[1];
+ const pass=right.power[1]>right.power[0]&&left.power[0]>left.power[1]&&power(behindWall)<power(right)*.16&&right.first>=right.directDelay-.001&&power(right)>1e-6;
+ document.querySelector('#report').textContent=JSON.stringify({pass,right,left,behindWall,wallLossDb:10*Math.log10(power(behindWall)/power(right))},null,2);
+}catch(e){document.querySelector('#report').textContent=String(e.stack||e);}
+</script>

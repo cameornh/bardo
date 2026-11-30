@@ -1,3 +1,4 @@
+import {ImpactContacts} from './sound-contacts.js';
 import {ReedStand,instancedReed,stemGroups,reedContactFilter} from './reed-stand.js';
 import {MaterialWorld} from './material-world.js';
 import {PaintedHinges} from './painted-hinges.js';
@@ -41,6 +42,10 @@ function flexureTorque(out, child, parent, response, matrix){
 let engine;
 export async function loadPhysics(){if(!engine)engine=import('@dimforge/rapier3d-compat').then(async m=>{const R=m.default;await R.init();return R;});return engine;}
 export class StudioPhysics {
+ setImpactListener(report){
+  this.soundContacts?.dispose();
+  this.soundContacts=report?new ImpactContacts(this,report):null;
+ }
  static async create(library,mode,assetId,gravity=9.81,sea=null,sand=null,reference=false){const R=await loadPhysics(),p=new StudioPhysics(R,gravity);p.reference=reference;p.wind=library.world.wind||{speed:0,heading:0};
  p.materialWorld=reference?null:new MaterialWorld(library.materials);
  if(p.materialWorld&&library.world.climate){
@@ -130,6 +135,7 @@ export class StudioPhysics {
       if(!shape)throw Error('Cannot build collision shape for '+p.name);
       if(reed)shape.setCollisionGroups(stemGroups(p)).setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS);
       colliders.push(this.world.createCollider(shape.setTranslation(...center.toArray()).setDensity(mat.density*densityScale).setFriction(mat.friction).setRestitution(mat.restitution),body));this.colliderCount++;
+      const collider=colliders[colliders.length-1];collider.soundMaterial=mat;this.soundContacts?.watch(collider);
      }
      const record={body,colliders,mass:body.mass(),part:p,asset,instance:i,scale,initialRotation:rotation.clone(),matrix:m.clone(),key:recordKey};if(this.sea||this.pondSea){
       const obstacle=parcelObstacle(stamps,()=>record.matrix,library.materials,true);
@@ -248,13 +254,13 @@ export class StudioPhysics {
   if(this.sand)this.sand.advance(dt,this.wind,this.groundMaterial);
   this.sandTerrain?.advance(dt,this.wind);if(this.cuts.nodes.size)this.cuts.relax(dt);
   if(!this.flatFloor&&!this.sea||this.matter.beds.size&&[...this.matter.beds.values()].some(b=>!b.liquid))this.dunes.update(this);
-  if(this.matter.parts.size||this.matter.beds.size)this.matter.update(this,dt);this.world.step(this.reedContacts?.events,this.reedContacts?.hooks);this.bearing?.advance(this,dt);if(this.sea||this.pondSea)for(const record of this.bodies.values())waveImpact(this,record);releaseOverloaded(this,loads,dt,links);if(this.structures.length)advanceFractures(this,dt);this.time+=dt;this.steps++;
+  if(this.matter.parts.size||this.matter.beds.size)this.matter.update(this,dt);this.world.step(this.soundContacts?.queue??this.reedContacts?.events,this.reedContacts?.hooks);this.soundContacts?.drain();this.bearing?.advance(this,dt);if(this.sea||this.pondSea)for(const record of this.bodies.values())waveImpact(this,record);releaseOverloaded(this,loads,dt,links);if(this.structures.length)advanceFractures(this,dt);this.time+=dt;this.steps++;
   for(const r of this.bodies.values()){const p=r.body.translation(),rot=r.body.rotation();if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.z)||!Number.isFinite(rot.x)||!Number.isFinite(rot.y)||!Number.isFinite(rot.z)||!Number.isFinite(rot.w))throw Error('Physics stopped: non-finite body state');_v1.set(p.x,p.y,p.z);_q1.set(rot.x,rot.y,rot.z,rot.w);if(r.field.scale===1)r.matrix.compose(_v1,_q1,r.scale);else r.matrix.compose(_v1,_q1,_v2.copy(r.scale).multiplyScalar(r.field.scale));}
   if(this.paintedHinges.parts.size)this.paintedHinges.step(dt,this.wind,this.world.gravity.y,this.time);
   this.materialWorld?.step(this,dt);
   (this.sea??this.pondSea)?.advance(dt,this.collideDrop);this.lastStepMs=performance.now()-start;
  }
  advance(seconds){this.accumulator=Math.min(.1,this.accumulator+Math.max(0,seconds));let n=0;while(this.accumulator>=1/120&&n<12){this.step();this.accumulator-=1/120;n++;}return n/120;}
- dispose(){this.stand?.dispose();this.stand=null;this.reedContacts?.events.free();this.reedContacts=null;this.world?.free();this.world=null;this.bodies.clear();this.structures.length=0;this.sections.length=0;this.internalLinks.length=0;this.joints.length=0;this.fractureMotion?.clear();this.matter.parts.clear();this.matter.beds.clear();}
+ dispose(){this.soundContacts?.dispose();this.soundContacts=null;this.stand?.dispose();this.stand=null;this.reedContacts?.events.free();this.reedContacts=null;this.world?.free();this.world=null;this.bodies.clear();this.structures.length=0;this.sections.length=0;this.internalLinks.length=0;this.joints.length=0;this.fractureMotion?.clear();this.matter.parts.clear();this.matter.beds.clear();}
  diagnostics(){return {backend:'CPU · Rapier WASM',materialSamples:this.materialWorld?.nodes.length??0,airCells:this.materialWorld?.air.cells.size??0,bodies:this.bodies.size,interactiveCrowns:this.stand?.active.size??0,joints:this.joints.length,broken:this.broken,brokenBonds:this.structures.reduce((n,s)=>n+s.brokenBonds,0),meltedKg:this.matter.meltedMass,fragments:this.structures.reduce((n,s)=>n+Math.max(0,s.bodies.size-1),0),colliders:this.colliderCount,steps:this.steps,seconds:this.time,looseParcels:this.matter.count,stepMs:this.lastStepMs,proxySpacing:this.maxProxySpacing,skipped:this.skipped,poses:[...this.bodies].map(([id,r])=>({id,position:r.body.translation(),rotation:r.body.rotation(),mass:r.body.mass()}))};}
 }
