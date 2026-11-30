@@ -644,7 +644,7 @@ function advanceSidewaysYaw(currentYaw, vx, vz, dt = 0) {
 export function updateAgentAI(a, dt, ctx, isPlaced = false) {
  const {
   time, land, sea, wind, ecology, stimuli, seaLevel,
-  windSpd, windX, windZ, nearList,
+  windSpd, windX, windZ,
   hoppers, moleCrabs, ghostCrabs, fiddlers, swimmingCrabs, scallops, birds, raysAndSharks,
   predatorsSea, baitPodLists, baitPods, fishSurface, shrimp, snails, dunePrey, carcasses,
   gnatClouds, swaleBasins,
@@ -654,17 +654,18 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
  if (a.energy === undefined) initAgentDrives(a);
  if (a.alive === false) return;
 
- const localHoppers = nearList ? nearList('hoppers', a) : hoppers;
- const localMoleCrabs = nearList ? nearList('moleCrabs', a) : moleCrabs;
- const localGhostCrabs = nearList ? nearList('ghostCrabs', a) : ghostCrabs;
- const localSwimmingCrabs = nearList ? nearList('swimmingCrabs', a) : swimmingCrabs;
- const localScallops = nearList ? nearList('scallops', a) : scallops;
- const localRaysSharks = nearList ? nearList('raysAndSharks', a) : raysAndSharks;
- const localPredatorsSea = nearList ? nearList('predatorsSea', a) : predatorsSea;
- const localFishSurface = nearList ? nearList('fishSurface', a) : fishSurface;
- const localShrimp = nearList ? nearList('shrimp', a) : shrimp;
- const localSnails = nearList ? nearList('snails', a) : snails;
- const localDunePrey = nearList ? nearList('dunePrey', a) : dunePrey;
+ const neighbors=ctx.neighborhoodFor?.(a) ?? ctx;
+ const localHoppers = neighbors.hoppers;
+ const localMoleCrabs = neighbors.moleCrabs;
+ const localGhostCrabs = neighbors.ghostCrabs;
+ const localSwimmingCrabs = neighbors.swimmingCrabs;
+ const localScallops = neighbors.scallops;
+ const localRaysSharks = neighbors.raysAndSharks;
+ const localPredatorsSea = neighbors.predatorsSea;
+ const localFishSurface = neighbors.fishSurface;
+ const localShrimp = neighbors.shrimp;
+ const localSnails = neighbors.snails;
+ const localDunePrey = neighbors.dunePrey;
 
  const idNum = typeof a.id === 'number' ? a.id : Math.floor((a.phase || 1) * 100);
  const prevYaw = a.yaw || 0;
@@ -2535,7 +2536,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
  if (a.speciesId === 'hermit-crab') {
   const threatPeers = localGhostCrabs || [];
   const sense = stimuli ? stimuli.senseThreat(a, threatPeers, seaLevel) : {threat: 0};
-  const birdSense = stimuli && birds?.length ? stimuli.senseThreat(a, nearList ? nearList('birds', a) : birds, seaLevel) : {threat: 0};
+  const birdSense = stimuli && birds?.length ? stimuli.senseThreat(a, neighbors.birds, seaLevel) : {threat: 0};
   const combThreat = Math.max(sense.threat, birdSense.threat);
   if (combThreat > 0.24) {
    a.fear = Math.min(1, Math.max(a.fear, combThreat * 1.15));
@@ -2596,8 +2597,8 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
 
  // ---------------- EASTERN BEACH TIGER BEETLE (Habroscelimorpha dorsalis — Stop-and-go hunter) ----------------
  if (a.speciesId === 'tiger-beetle') {
-  const localBirds = nearList ? nearList('birds', a) : birds;
-  const localLizards = nearList ? nearList('dunePredators', a) : ctx.dunePredators;
+  const localBirds = neighbors.birds;
+  const localLizards = neighbors.dunePredators;
   const peerList = localBirds && localLizards ? localBirds.concat(localLizards) : (localBirds || localLizards);
   const sense = stimuli ? stimuli.senseThreat(a, peerList, seaLevel) : {threat: 0};
   if (sense.threat > 0.30) {
@@ -2691,7 +2692,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
 
  // ---------------- SIX-LINED RACERUNNER (Aspidoscelis sexlineata — Diurnal foredune whiptail) ----------------
  if (a.speciesId === 'racerunner') {
-  const localBirds = nearList ? nearList('birds', a) : birds;
+  const localBirds = neighbors.birds;
   const sense = stimuli ? stimuli.senseThreat(a, localBirds, seaLevel) : {threat: 0};
   if (sense.threat > 0.28) {
    a.fear = Math.min(1, Math.max(a.fear, sense.threat * 1.15));
@@ -2814,7 +2815,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
 
  // ---------------- SALTMARSH PERIWINKLE (Littoraria irrorata — Tidal & predator climber) ----------------
  if (a.speciesId === 'marsh-periwinkle') {
-  const localFid = nearList ? nearList('fiddlers', a) : fiddlers;
+  const localFid = neighbors.fiddlers;
   const crabThreatList = localSwimmingCrabs && localFid ? localSwimmingCrabs.concat(localFid) : (localSwimmingCrabs || localFid);
   const sense = stimuli ? stimuli.senseThreat(a, crabThreatList, seaLevel) : {threat: 0};
   const waterY = waterHeightAtFn(sea, land, a.x, a.z);

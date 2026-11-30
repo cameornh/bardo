@@ -321,21 +321,19 @@ export class WetlandView{
      if(mAA>.02){
       vec2 mP=vec2(wSand.x*.88295+wSand.y*.46947,-wSand.x*.46947+wSand.y*.88295)*.72;
       mP+=vec2(landNoise(wSand*.19)-.5,landNoise(wSand*.21+vec2(11.3,-4.7))-.5)*.65;
-      float m0=landNoise(mP);
-      float mx=landNoise(mP+vec2(.15,0.))-m0;
-      float mz=landNoise(mP+vec2(0.,.15))-m0;
-      vec2 mGrad=vec2(.88295*mx-.46947*mz,.46947*mx+.88295*mz)/.15;
+      vec3 midGrain=landNoiseSlope(mP);
+      float m0=midGrain.x;
+      vec2 mGrad=mat2(.88295,.46947,-.46947,.88295)*midGrain.yz;
       n=normalize(n-vec3(mGrad.x,0.,mGrad.y)*(.028*mAA*(1.-Se*.65)));
       base*=1.+(m0-.5)*.028*mAA;
      }
      float fAA=(1./(1.+span*24.0))*(1./(1.+(camDist/14.0)*(camDist/14.0)));
      if(fAA>.02){
-      const float eps=.012;
-      float q0=.52*landNoise(vec2(wSand.x*.83867+wSand.y*.54464,-wSand.x*.54464+wSand.y*.83867)*5.3)+.48*landNoise(vec2(-wSand.x*.39073+wSand.y*.92050,-wSand.x*.92050-wSand.y*.39073)*17.8);
-      vec2 wX=wSand+vec2(eps,0.),wZ=wSand+vec2(0.,eps);
-      float qx=.52*landNoise(vec2(wX.x*.83867+wX.y*.54464,-wX.x*.54464+wX.y*.83867)*5.3)+.48*landNoise(vec2(-wX.x*.39073+wX.y*.92050,-wX.x*.92050-wX.y*.39073)*17.8);
-      float qz=.52*landNoise(vec2(wZ.x*.83867+wZ.y*.54464,-wZ.x*.54464+wZ.y*.83867)*5.3)+.48*landNoise(vec2(-wZ.x*.39073+wZ.y*.92050,-wZ.x*.92050-wZ.y*.39073)*17.8);
-      vec2 qSlope=vec2(qx-q0,qz-q0)*.55*fAA*(1.-Se*.45);
+      mat2 fineA=mat2(.83867,-.54464,.54464,.83867)*5.3;
+      mat2 fineB=mat2(-.39073,-.92050,.92050,-.39073)*17.8;
+      vec3 qa=landNoiseSlope(fineA*wSand),qb=landNoiseSlope(fineB*wSand);
+      float q0=.52*qa.x+.48*qb.x;
+      vec2 qSlope=(.52*(qa.yz*fineA)+.48*(qb.yz*fineB))*.0066*fAA*(1.-Se*.45);
       n=normalize(n-vec3(qSlope.x,0.,qSlope.y));
       base*=1.+(q0-.5)*.044*fAA*(1.-Se*.35);
      }

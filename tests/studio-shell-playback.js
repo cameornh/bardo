@@ -24,7 +24,7 @@ function visiblePixels(view,target,materials,draw){
   for(const material of materials)material.colorWrite=false;
   draw.call(view);
   after=image(view,target);
- }finally{view.garden.update=update;materials.forEach((mat,i)=>{mat.colorWrite=prior[i];});}
+ }finally{view.garden.update=update;materials.forEach((mat,i)=>{mat.colorWrite=prior[i];});draw.call(view);}
  let changed=0;
  for(let i=0;i<before.length;i+=4){
   if(Math.abs(before[i]-after[i])>8||Math.abs(before[i+1]-after[i+1])>8||Math.abs(before[i+2]-after[i+2])>8)changed++;
@@ -58,17 +58,24 @@ async function checkPlayback(compact){
   for(let i=0;i<600&&!view?.activePhysics;i++)await nextFrame();
   if(!view?.activePhysics)throw Error('Beach physics failed to start');
   const samples=[];
+  const wildlife=view.garden.fauna.sim,stepWildlife=wildlife.step;
+  let wildlifeMs=0;
+  wildlife.step=function(...args){
+   const start=performance.now();
+   try{return stepWildlife.apply(this,args);}finally{wildlifeMs+=performance.now()-start;}
+  };
   let terrainPixels,waterPixels,wildlifePixels;
   for(const preset of ['overview','wildlife']){
    const select=document.querySelector('#studio-transect');
    select.value=preset;select.dispatchEvent(new Event('change'));
    await waitDraws(12);
    gl.finish();
+   wildlifeMs=0;
    const start=performance.now(),t=view.activePhysics.time,first=draws;
    await waitDraws(42);
    gl.finish();
    const seconds=(performance.now()-start)/1000;
-   samples.push({preset,fps:(draws-first)/seconds,physics:(view.activePhysics.time-t)/seconds,glError:gl.getError()});
+   samples.push({preset,wildlifeMsPerFrame:wildlifeMs/(draws-first),fps:(draws-first)/seconds,physics:(view.activePhysics.time-t)/seconds,glError:gl.getError()});
    if(preset==='overview'){
     const ocean=view.oceanView;
     terrainPixels=visiblePixels(view,ocean.capture.source,[view.garden.terrain,view.garden.sandPatchTerrain],original);
@@ -80,6 +87,7 @@ async function checkPlayback(compact){
    }
    report.textContent=JSON.stringify({samples,terrainPixels,waterPixels,wildlifePixels},null,2);
   }
+  wildlife.step=stepWildlife;
   const error=gl.getError(),contextLost=gl.isContextLost();
   const pass=samples.every(s=>s.glError===0&&s.physics>0)&&error===0&&!contextLost&&!errors.size&&terrainPixels>100&&waterPixels>100&&wildlifePixels>100;
   report.textContent=JSON.stringify({pass,samples,terrainPixels,waterPixels,wildlifePixels,size:[gl.drawingBufferWidth,gl.drawingBufferHeight],errors:[...errors],error,contextLost},null,2);

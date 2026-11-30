@@ -1,4 +1,3 @@
-import {coastalBrush} from './coastal-brush.js';
 import * as T from 'three';
 import {ReedTransparency} from './reed-transparency.js';
 import {waveHeight} from './wave-surface.js';
@@ -222,7 +221,7 @@ const reedVertex=`
  attribute vec3 along,sideways,tint,foliageOptics,leafAxis,growthPose;
  attribute vec4 quadLod,skin,leafRoot,site,siteTrait,siteSlope;
  uniform vec2 viewport,clipHeights;uniform float reedWindTime,lodSpeedScale;uniform vec4 horizonWind;uniform int reedWaterSide;uniform bool reedMirrorPass;uniform sampler2D poses,angles;
- #if defined(CRISP_FOLIAGE) && !defined(REED_RANGE_ONLY) && REED_LOD < 2
+ #if defined(CRISP_FOLIAGE) && REED_LOD < 2
  varying vec3 vBrush;
  #endif
  varying vec2 gaussian;varying vec3 worldPoint;varying float coverageScale,reedDepth,vSoft;
@@ -378,6 +377,9 @@ const reedVertex=`
    float kurtC=mix(.75,.04,softC);
    float cutC=mix(.045,.018,softC);
    float gBound=sqrt((-1.+sqrt(1.-8.*kurtC*log(cutC)))/(2.*kurtC))+.04;
+   #if REED_LOD < 2
+   gBound*=1.22;
+   #endif
    gaussian=quadLod.xy*gBound;
   #else
    gaussian=quadLod.xy*2.8;
@@ -388,7 +390,7 @@ const reedVertex=`
   // pass behind a solid even when the centre of a long blade is in front.
   vec3 local=px*(gaussian.x/a)+(py-px*(b/a))*(gaussian.y/minor);
   worldPoint=world+mat3(axis,width,third)*local;
-  #if defined(CRISP_FOLIAGE) && !defined(REED_RANGE_ONLY) && REED_LOD < 2
+  #if defined(CRISP_FOLIAGE) && REED_LOD < 2
    vec2 fibreUV=position.xy*.71+position.z*.4+site.xz*.147+local.xy*vec2(length(along)*2.1,length(sideways)*6.5);
    vBrush=vec3(fibreUV,mix(.86,.48,clamp(foliageOptics.x*2.,0.,1.)));
   #endif
@@ -451,10 +453,8 @@ export class WetlandReeds{
   this.group=new T.Scene();
   const hasLightingSun=lighting.includes('sunDirection');
   this.transparency=new ReedTransparency(this.group,this.uniforms,reedVertex,waveHeight,lighting+medium+`
-   #if defined(CRISP_FOLIAGE) && !defined(REED_RANGE_ONLY) && REED_LOD < 2
-   ${coastalBrush}
-   varying vec3 vBrush;
-   vec3 botanicalDye(vec3 color){return coastalPigment(color,vBrush.xy,vBrush.z);}
+   #if defined(CRISP_FOLIAGE) && REED_LOD < 2
+   vec3 botanicalDye(vec3 color){return color*exp2(reedMark*vBrush.z*vec3(.94,.79,.66));}
    #else
    vec3 botanicalDye(vec3 color){return color;}
    #endif

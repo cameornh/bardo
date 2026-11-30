@@ -1,8 +1,10 @@
-// The alpha plane is the studio's mipmapped atlas of oriented pigment Gaussians.
-// Coordinates follow the material along and across its fibres as the animal or plant bends.
+// Mipmapped Gaussian brush marks travel in the surface's own coordinates.
 export const coastalBrush = /* glsl */`
  uniform sampler2D grainMap;
- vec3 coastalPigment(vec3 color, vec2 uv, float strength) {
-  float dab = texture2D(grainMap, uv).a * 2. - 1.;
-  return color * exp2(dab * strength * vec3(.94,.79,.66));
+ float coastalMark(vec2 uv){return texture2D(grainMap,uv).a*2.-1.;}
+ vec3 coastalDye(vec3 color,float mark,float strength){
+  return color*exp2(mark*strength*vec3(.94,.79,.66));
+ }
+ vec3 coastalPigment(vec3 color,vec2 uv,float strength){
+  return coastalDye(color,coastalMark(uv),strength);
  }`;

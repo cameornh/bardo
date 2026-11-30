@@ -19,7 +19,8 @@ export function resolveEffectiveLand(land, physics) {
  const proxy = Object.create(base);
  proxy._baseLandForSand = base;
  proxy._sandTerrainRef = st;
- proxy.height = (x, z) => base.height(x, z) + st.offset(x, z);
+ const bed=(base.faunaHeight??base.height).bind(base);
+ proxy.height = (x, z) => bed(x,z) + (st.version === 0 ? 0 : st.offset(x, z));
  return proxy;
 }
 
@@ -50,6 +51,7 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'grass-shrimp', guild: 'seagrassShrimp', commonName: 'Daggerblade Grass Shrimp', scientific: 'Palaemonetes pugio', group: 'Seagrass Caridean Shrimp', perSector: 14, baseCount: 70, scaleRangeCm: [2.2, 3.8], medium: 'submerged'},
  {id: 'marsh-periwinkle', guild: 'benthicMollusks', commonName: 'Saltmarsh Periwinkle', scientific: 'Littoraria irrorata', group: 'Intertidal Marsh Snail', perSector: 8, baseCount: 40, scaleRangeCm: [1.5, 2.4], medium: 'swale'},
 ]);
+const spPerSectorMap = new Map(FAUNA_SPECIES.map(s => [s.id, s.perSector]));
 
 function makeRng(seed) {
  let s = (seed >>> 0) || 1;
@@ -1210,11 +1212,9 @@ export class CoastalFaunaSim {
    const kinds = ['hoppers', 'moleCrabs', 'ghostCrabs', 'fiddlers', 'swimmingCrabs', 'scallops', 'birds', 'raysAndSharks', 'predatorsSea', 'fishSurface', 'shrimp', 'snails', 'dunePrey', 'dunePredators'];
    if (!this._buckets) {
     this._buckets = {};
-    this._scratch = {};
     this._flat = {};
     for (const k of kinds) {
      this._buckets[k] = new Map();
-     this._scratch[k] = [];
      this._flat[k] = [];
     }
     this._baitPodLists = new Map();
@@ -1222,7 +1222,6 @@ export class CoastalFaunaSim {
    for (const k of kinds) {
     if (!this._buckets[k]) {
      this._buckets[k] = new Map();
-     this._scratch[k] = [];
      this._flat[k] = [];
     }
     for (const arr of this._buckets[k].values()) arr.length = 0;
@@ -1262,7 +1261,6 @@ export class CoastalFaunaSim {
    }
 
    const secSpeciesCounts = new Map();
-   const spPerSectorMap = new Map(FAUNA_SPECIES.map(s => [s.id, s.perSector]));
    for (const a of this.agents) {
     if (a.alive === false) continue;
     const sk = a.sectorKey || `${a.band || 'gulf'}:${a.sectorIdx || 0}`;
@@ -1314,20 +1312,25 @@ export class CoastalFaunaSim {
      : lerp(-17, -8.0, 0.5 + 0.5 * Math.sin(t * 0.09 + pod.id * 2.1));
    }
 
-   const nearList = (kind, agent) => {
-    const out = this._scratch[kind];
-    if (!out) return null;
-    out.length = 0;
-    const bMap = this._buckets[kind];
-    const b = agent.band || 'gulf';
-    const s = agent.sectorIdx ?? Math.floor(alongFromWorld(agent.x, agent.z) / FAUNA_SECTOR_M);
-    for (let ds = -1; ds <= 1; ds++) {
-     const list = bMap.get(`${b}:${s + ds}`);
-     if (list) for (let i = 0; i < list.length; i++) out.push(list[i]);
+   // Publish one stable set of prey/predator lists per shoreline sector for this step.
+   const neighborhoods = new Map();
+   const neighborhoodFor = agent => {
+    const band = agent.band || 'gulf';
+    const sector = agent.sectorIdx ?? Math.floor(alongFromWorld(agent.x, agent.z) / FAUNA_SECTOR_M);
+    const key = agent.sectorKey ?? `${band}:${sector}`;
+    const cached = neighborhoods.get(key);
+    if (cached) return cached;
+    const neighbors = {};
+    const sectors = [`${band}:${sector-1}`, `${band}:${sector}`, `${band}:${sector+1}`, 'placed'];
+    for (const kind of kinds) {
+     const rows = neighbors[kind] = [];
+     for (const sk of sectors) {
+      const list = this._buckets[kind].get(sk);
+      if (list) for (const other of list) rows.push(other);
+     }
     }
-    const pList = bMap.get('placed');
-    if (pList) for (let i = 0; i < pList.length; i++) out.push(pList[i]);
-    return out;
+    neighborhoods.set(key,neighbors);
+    return neighbors;
    };
 
    const newBirths = [];
@@ -1385,7 +1388,7 @@ export class CoastalFaunaSim {
     time: t, land: activeLand, sea, wind, ecology,
     stimuli: this.stimuli,
     seaLevel, windSpd, windX, windZ,
-    nearList,
+    neighborhoodFor,
     hoppers: this._flat.hoppers, moleCrabs: this._flat.moleCrabs, ghostCrabs: this._flat.ghostCrabs,
     fiddlers: this._flat.fiddlers, swimmingCrabs: this._flat.swimmingCrabs, scallops: this._flat.scallops,
     birds: this._flat.birds, raysAndSharks: this._flat.raysAndSharks, predatorsSea: this._flat.predatorsSea,
@@ -1600,10 +1603,10 @@ function mantleFeathers(out,a,density,side,fx,fz,hl,hw,ht) {
  // Covert tips lie on the curved flank. Sweep and roll them across the mantle
  // so their roots stay inside the torso and just their trailing edges stand proud.
  const lx=-fz*side,lz=fx*side;
- for(let i=0;i<4;i++){
-  const t=i/3, aft=hl*(.16+.22*t), lateral=hw*(.34+.43*t);
+ for(let i=0;i<7;i++){
+  const t=i/6, aft=hl*(.14+.29*t), lateral=hw*(.32+.60*t);
   const y=a.y+ht*(.88-.40*t*t);
-  const curl=ht*(.10+.08*t),span=hl*(.45-.08*t),width=hw*(.16-.03*t);
+  const curl=ht*(.10+.08*t),span=hl*(.43-.07*t+.035*Math.cos(i*2.4)),width=hw*(.15-.062*t);
   const tint=.90+.07*Math.cos(i*2.4);
   pushEllipsoid(out,a.x-fx*aft+lx*lateral,y,a.z-fz*aft+lz*lateral,
    -fx*span-lx*hw*.06,-curl,-fz*span-lz*hw*.06,
@@ -2470,8 +2473,8 @@ export class CoastalFaunaView {
    uniform float fadeDistance;
    varying vec2 vGaussian;
    varying vec4 vCore,vFrame;
+   varying float vJoinRadius;
    varying vec4 vBrush;
-   varying vec3 vBrushFront;
    varying vec3 vTint, vCenter, vRimWorld, vViewPos, vFlatN, vFrontW;
    varying vec4 vMat;
    varying float vThick, vDensity, vSoft, vUnderwater, vFlatBlend;
@@ -2504,7 +2507,7 @@ export class CoastalFaunaView {
     float a = sqrt(xx), b = xy / a;
     float minor = sqrt(max(0.005, yy - b * b));
     float softC = clamp(instProps.z, 0.0, 1.0);
-    float cutoff = mix(1.65, 2.25, softC);
+    float cutoff = mix(1.65, 2.25, softC)+(instCore.w>0.?.40:0.);
     vGaussian = position.xy * cutoff;
     vec2 off = vec2(a * vGaussian.x, b * vGaussian.x + minor * vGaussian.y);
     vec4 clip = projectionMatrix * v;
@@ -2530,8 +2533,10 @@ export class CoastalFaunaView {
     // of the dome. They travel with each articulated lobe during flight.
     vec3 radii=vec3(lA,lB,lC);
     vBrush=vec4(sNorm*cutoff*radii,instTint.a);
-    vBrushFront=invRay*radii*vThick;
     vCore=instCore;vFrame=instFrame;
+    // Scale the fillet to this limb. Thin feather tips and fins cannot inflate
+    // to the width of a torso, even when their Gaussian bounds overlap it.
+    vJoinRadius=min(lA,min(lB,lC));
     vTint = instTint.rgb;
     vMat = instMat;
     vDensity = instProps.y * (1. - smoothstep(fadeDistance - 5.0, fadeDistance + 2.0, dist));
@@ -2541,12 +2546,16 @@ export class CoastalFaunaView {
   `;
 
   const makeFrag = (isOpaque) => lighting + reflectedSurfaceClip + coastalBrush + `
+   float skinDistance(vec2 d,float width){
+    float h=max(0.,1.-abs(d.x-d.y)/width);
+    return min(d.x,d.y)-.25*width*h*h;
+   }
    uniform vec3 hazeColor;
    uniform mat4 projectionMatrix;
    varying vec2 vGaussian;
    varying vec4 vCore,vFrame;
+   varying float vJoinRadius;
    varying vec4 vBrush;
-   varying vec3 vBrushFront;
    varying vec3 vTint, vCenter, vRimWorld, vViewPos, vFlatN, vFrontW;
    varying vec4 vMat;
    varying float vThick, vDensity, vSoft, vUnderwater, vFlatBlend;
@@ -2555,14 +2564,58 @@ export class CoastalFaunaView {
     float softC = clamp(vSoft, 0.0, 1.0);
     float g2 = dot(vGaussian, vGaussian);
     float cut = mix(1.65, 2.25, softC);
-    if (g2 > cut * cut) discard;
+    if (g2 > (cut+.4)*(cut+.4)) discard;
+    vec2 edgeUV=vec2(vBrush.x*.75+vBrush.z*.28,vBrush.y+vBrush.z*.85)*vec2(9.,23.);
+    float bristle=coastalMark(edgeUV);
+    g2/=1.+.48*bristle*vBrush.w*vBrush.w;
     float k = mix(0.84, 0.22, softC);
     float surf = exp(-0.5 * g2 - 0.5 * k * g2 * g2) * vDensity;
-    ${isOpaque
-     ? `float aa = clamp(fwidth(surf), 0.002, 0.025); if (surf < 0.24 - aa * 0.35) discard;`
-     : `float alpha = clamp(surf, 0.0, 1.0); if (alpha < 0.03) discard;`}
     float dome = sqrt(max(0.0, 1.0 - g2 / mix(1.75, cut * cut, softC)));
-    vec3 pSurf = vCenter + vRimWorld + vFrontW * (vThick * dome);
+    vec3 rim=vCenter+vRimWorld;
+    float joinWeight=0.;
+    ${isOpaque ? `
+    float aa=clamp(fwidth(surf),.002,.025);
+    bool covered=surf>=.24-aa*.35;
+    if(vCore.w>0. && vJoinRadius>.0001){
+     vec3 forward=vec3(vFrame.x,0.,vFrame.y),side=vec3(-vFrame.y,0.,vFrame.x);
+     vec3 radii=vec3(vFrame.z,vCore.w,vFrame.w),invR=1./max(radii,vec3(.0001));
+     vec3 offset=rim-vCore.xyz;
+     vec3 coreRay=vec3(dot(vFrontW,forward),dot(vFrontW,side),vFrontW.y)*invR;
+     vec3 coreBase=vec3(dot(offset,forward),dot(offset,side),offset.y)*invR;
+     float coreScale=min(radii.x,min(radii.y,radii.z));
+     float width=vJoinRadius*mix(.56,1.15,vBrush.w);
+     // Solve the two local distance fields along the viewing ray. The ordinary
+     // Gaussian supplies the rest of the limb. Only the transition can write
+     // an additional hit, including on rays beyond the old limb silhouette.
+     float iso=max(.05,(-1.+sqrt(max(1.,1.+8.*k*log(max(1.,vDensity/.24)))))/(2.*k));
+     float radial=g2/iso, reach=1.+width/vJoinRadius;
+     float top=sqrt(max(0.,reach*reach-radial));
+     float centerB=-dot(coreBase,coreRay)/max(.00001,dot(coreRay,coreRay)*vThick);
+     float inner=clamp(centerB,0.,top);
+     // A ray outside the expanded torso cannot see a joint. The first
+     // candidate is the nearest point on this ray to the torso.
+     if(radial<reach*reach && length(coreBase+coreRay*(inner*vThick)) < 1.+width/coreScale)
+     for(int i=0;i<2;i++){
+      float t=i==0?0.:inner;
+      vec2 d=vec2((sqrt(radial+t*t)-1.)*vJoinRadius,(length(coreBase+coreRay*(t*vThick))-1.)*coreScale);
+      if(skinDistance(d,width)>0. )continue;
+      float lo=t,hi=top;
+      for(int j=0;j<7;j++){
+       float m=.5*(lo+hi);
+       d=vec2((sqrt(radial+m*m)-1.)*vJoinRadius,(length(coreBase+coreRay*(m*vThick))-1.)*coreScale);
+       if(skinDistance(d,width)>0.)hi=m;else lo=m;
+      }
+      float front=.5*(hi+lo);
+      d=vec2((sqrt(radial+front*front)-1.)*vJoinRadius,(length(coreBase+coreRay*(front*vThick))-1.)*coreScale);
+      if(abs(d.x-d.y)<width && max(d.x,d.y)<width && hi<top-.0001){
+       dome=max(covered?dome:0.,front);covered=true;
+       joinWeight=clamp(.5+.5*(d.x-d.y)/width,0.,1.);break;
+      }
+     }
+    }
+    if(!covered)discard;`
+    : `float alpha=clamp(surf,0.,1.);if(alpha<.03)discard;`}
+    vec3 pSurf=rim+vFrontW*(vThick*dome);
     if (clipWaves && belowReflector(pSurf)) discard;
 
     float vz = max(0.03, -vViewPos.z);
@@ -2582,13 +2635,11 @@ export class CoastalFaunaView {
      vec3 q=vec3(dot(offset,forward),dot(offset,side),offset.y)*invAxes;
      vec3 grad=q*invAxes;
      vec3 normal=forward*grad.x+side*grad.y+vec3(0.,grad.z,0.);
-     float blend=.82*(1.-smoothstep(.12,.72,abs(length(q)-1.)));
+     float blend=max(joinWeight,.68*(1.-smoothstep(.12,.72,abs(length(q)-1.))));
      nSurf=normalize(nSurf+blend*normal*inversesqrt(max(dot(normal,normal),.00001)));
     }
     float sunVis = sampleSunShadow(pSurf, nSurf);
-    vec3 q=vBrush.xyz+vBrushFront*dome;
-    vec2 uv=vec2(q.x*.75+q.z*.28,q.y+q.z*.85)*16.;
-    vec3 painted=coastalPigment(vTint,uv,vBrush.w);
+    vec3 painted=coastalDye(vTint,bristle,vBrush.w);
     vec3 lit = shadeLit(painted, nSurf, pSurf, vec4(vMat.x, vMat.y, 1.0, 0.0), sunVis);
 
     if (vMat.z > 0.01) {

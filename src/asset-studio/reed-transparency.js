@@ -16,9 +16,16 @@ const reedCoverage = `
  uniform vec2 clipHeights;
  uniform sampler2D reedSolidDepth;
  uniform bool hasReedSolidDepth;
+ #if defined(CRISP_FOLIAGE) && REED_LOD < 2
+ varying vec3 vBrush;uniform sampler2D grainMap;float reedMark;
+ #endif
  float visibleDensity(){
   if(reedDepth<=0.)discard;
   float r2=dot(gaussian,gaussian);
+  #if defined(CRISP_FOLIAGE) && REED_LOD < 2
+   reedMark=texture2D(grainMap,vBrush.xy).a*2.-1.;
+   r2/=1.+.48*reedMark*vBrush.z;
+  #endif
   #ifdef CRISP_FOLIAGE
    float soft=clamp(vSoft,0.,1.);
    float kurt=mix(.75,.04,soft);

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {surfaceTufts} from './surface-tufts.js';
 import {markProfile,ribbonWidth,supportedMark} from './gaussian-marks.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
 
@@ -72,7 +73,7 @@ function geometry(records,materials){
 
   export class PaintedView{
    constructor(uniforms,lighting){
-    this.scene=new T.Scene();this.batches=[];
+    this.scene=new T.Scene();this.batches=[];this.tufts=[];
     this.shadowMaterial=new T.ShaderMaterial({colorWrite:false,depthWrite:true,depthTest:true,side:T.DoubleSide,
      vertexShader:`
       attribute vec2 lobe,profile;attribute vec3 root,axis,markUp;attribute vec4 style;attribute float swing;
@@ -121,7 +122,7 @@ function geometry(records,materials){
    }`,transparent:true,depthWrite:true,side:T.DoubleSide,forceSinglePass:true});
   this.material.name='Studio painted Gaussian attachments';
  }
- clear(){this.clearPreview();for(const b of this.batches)b.mesh.geometry.dispose();this.batches=[];this.scene.clear();}
+ clear(){this.clearPreview();for(const b of this.batches)b.mesh.geometry.dispose();this.batches=[];for(const b of this.tufts)b.mesh.geometry.dispose();this.tufts=[];this.scene.clear();}
  rebuild(view,sim=null){
   this.clear();this.sim=sim;this.revision=sim?.paintedHinges?.revision;
   const materials=new Map(view.library.materials.map(m=>[m.id,m]));
@@ -129,7 +130,13 @@ function geometry(records,materials){
    const asset=view.library.assets.find(a=>a.id===group.userData.assetId);
    for(const obj of group.children){
     const p=asset.parts.find(x=>x.id===obj.userData.partId);
-    if(!p?.marks?.length)continue;
+    if(!p)continue;
+    const tufts=surfaceTufts(p,view.surfaces?.get(asset.id+':'+p.id),materials);
+    if(tufts.length){
+     const mesh=new T.Mesh(geometry(tufts,materials),this.material);mesh.matrixAutoUpdate=false;
+     this.tufts.push({mesh,obj,group});this.scene.add(mesh);
+    }
+    if(!p.marks?.length)continue;
     const records=sim?sim.paintedHinges.parts.get(id+':'+p.id)||[]:
       p.marks.filter(m=>supportedMark(p,m,materials)).map(mark=>({mark}));
     const owners=new Map();
@@ -145,6 +152,10 @@ function geometry(records,materials){
  }
  update(view,sim){
   if(this.sim!==sim||this.revision!==sim?.paintedHinges?.revision)return this.rebuild(view,sim);
+  for(const {mesh,obj,group} of this.tufts){
+   mesh.visible=obj.visible&&group.visible;
+   if(mesh.visible){obj.updateWorldMatrix(true,false);mesh.matrix.copy(obj.matrixWorld);mesh.matrixWorldNeedsUpdate=true;}
+  }
   for(const {mesh,owner,rows,id} of this.batches){
    mesh.visible=view.groups.get(id)?.visible!==false;
    if(!mesh.visible)continue;

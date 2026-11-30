@@ -1211,6 +1211,8 @@ export class CoastalPropsView {
     if(clipWaves&&belowReflector(worldPos))discard;
     float r2=dot(uvG,uvG);
     if(r2>3.1684)discard;
+    float mark=coastalMark(vBrushUV),brush=mix(.18,.88,smoothstep(.25,.85,vRough));
+    r2/=1.+mark*.46*brush*brush;
     float w=exp(-.5*r2*(1.+.45*r2));
     ${isOpaque
      ? `if(vSoft>.5)discard;float aa=clamp(fwidth(w),.004,.04);if(w<.22-aa*.35)discard;`
@@ -1221,7 +1223,7 @@ export class CoastalPropsView {
     vec3 pView=vec3(vViewPos.xy*(depth/vz),-depth);
     vec4 dclip=projectionMatrix*vec4(pView,1.);
     gl_FragDepth=clamp(.5+.5*dclip.z/dclip.w,0.,1.);
-    vec3 painted=coastalPigment(vBaseCol,vBrushUV,mix(.18,.88,smoothstep(.25,.85,vRough)));
+    vec3 painted=coastalDye(vBaseCol,mark,brush);
     vec3 lit=mix(shade(painted,normalize(vSurfNorm),worldPos,vec4(vRough,0.,1.,0.)),hazeColor,vHaze);
     gl_FragColor=vec4(lit,${isOpaque ? '1.0' : 'alpha'});
     #include <tonemapping_fragment>

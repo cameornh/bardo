@@ -5,6 +5,7 @@ import {validatePhysics} from './physics-data.js';
 import {validateClimate} from './coastal-climate.js';
 // Versioned authoring data. Derived Gaussian samples are disposable caches.
 export const MAX_WIND_SPEED=100;
+export const DEFAULT_PART_BLEND=.32;
 export const MAX_LIBRARY_BYTES=8*1024*1024;
 export const VERSION=1, STORAGE_KEY='bardo.asset-studio.v1';
 export const LIMITS={assets:128,parts:24,stamps:512,instances:256,materials:128,keys:120,grid:140000,splats:24000,previewParts:32};
@@ -44,7 +45,7 @@ export function defaultScattering(m){
 }
 export function material(id,name,color,overrides={}){const m={id,name,color,phase:'solid',...Object.fromEntries(MATERIAL_FIELDS.map(f=>[f[0],f[6]])),...overrides};return {...m,fleckAmount:defaultFlecks(m),scattering:defaultScattering(m),...surfaceDefaults(m),...overrides};}
 export function stamp(shape='sphere',mode='add',position=[0,1,0],size=[.6,.6,.6],materialId='clay',blend=.12){return {shape,mode,position:[...position],size:[...size],blend,materialId};}
-export function part(name='Body',stamps=[]){return {id:uid(),name,pivot:[0,0,0],transform:transform(),stamps,keys:[]};}
+export function part(name='Body',stamps=[]){return {id:uid(),name,partBlend:DEFAULT_PART_BLEND,pivot:[0,0,0],transform:transform(),stamps,keys:[]};}
 export function asset(name='New sculpt'){return {id:uid(),name,spacing:.08,duration:3,parts:[part()]};}
 export function addStudioPresets(materials){
  const ids=new Set(materials.map(m=>m.id));
@@ -96,7 +97,7 @@ export function validateLibrary(value){
   if(m.fractureGrain===undefined)m.fractureGrain=0;
   if(m.fractureDelay===undefined)m.fractureDelay=.24;
   m.fleckAmount??=defaultFlecks(m);m.beamAngle??=180;m.initialTemperature??=293.15;m.waterContent??=m.phase==='liquid'&&Math.abs(m.boilingPoint-373.15)<.01&&Math.abs(m.meltingPoint-273.15)<.01?1:0;m.scattering??=defaultScattering(m);Object.assign(m,Object.fromEntries(Object.entries(surfaceDefaults(m)).filter(([k])=>m[k]===undefined)));m.fiberLength??=0;if(m.surfaceMode!==undefined&&!['auto','gaussian'].includes(m.surfaceMode))fail('invalid surface rendering');m.liquidity??=['liquid','gas'].includes(m.phase)?1:0;if(!/^#[0-9a-f]{6}$/i.test(m.color)||!['solid','granular','liquid','gas'].includes(m.phase))fail('material appearance/phase');for(const [k,,,min,max] of MATERIAL_FIELDS)if(!finite(m[k],min,max))fail('invalid '+k);if(m.boilingPoint<m.meltingPoint)fail('boiling temperature must be at least melting temperature');}
- for(const a of value.assets){validateVariation(a.variation);list(a.parts,LIMITS.parts,'part');ids(a.parts,'part');if(!finite(a.spacing,.05,.5)||!finite(a.duration,.1,120))fail('asset spacing/duration');for(const p of a.parts){validateMarks(p,mids);if(!checkTransform(p.transform)||!vector(p.pivot))fail('part transform');if(!Array.isArray(p.stamps)||p.stamps.length>LIMITS.stamps)fail('stamp budget');for(const s of p.stamps)if(!['sphere','box','capsule'].includes(s.shape)||!['add','subtract','paint'].includes(s.mode)||!vector(s.position,-500,500)||!vector(s.size,.025,50)||!finite(s.blend,0,2)||!mids.has(s.materialId))fail('invalid sculpt stamp');if(!Array.isArray(p.keys)||p.keys.length>LIMITS.keys)fail('keyframe count');const times=new Set();for(const k of p.keys){if(!finite(k.time,0,a.duration)||!checkTransform(k)||times.has(k.time))fail('invalid keyframe');times.add(k.time);}}}
+ for(const a of value.assets){validateVariation(a.variation);list(a.parts,LIMITS.parts,'part');ids(a.parts,'part');if(!finite(a.spacing,.05,.5)||!finite(a.duration,.1,120))fail('asset spacing/duration');for(const p of a.parts){validateMarks(p,mids);p.partBlend??=DEFAULT_PART_BLEND;if(!finite(p.partBlend,0,1))fail('part blend');if(!checkTransform(p.transform)||!vector(p.pivot))fail('part transform');if(!Array.isArray(p.stamps)||p.stamps.length>LIMITS.stamps)fail('stamp budget');for(const s of p.stamps)if(!['sphere','box','capsule'].includes(s.shape)||!['add','subtract','paint'].includes(s.mode)||!vector(s.position,-500,500)||!vector(s.size,.025,50)||!finite(s.blend,0,2)||!mids.has(s.materialId))fail('invalid sculpt stamp');if(!Array.isArray(p.keys)||p.keys.length>LIMITS.keys)fail('keyframe count');const times=new Set();for(const k of p.keys){if(!finite(k.time,0,a.duration)||!checkTransform(k)||times.has(k.time))fail('invalid keyframe');times.add(k.time);}}}
  for(const a of value.assets)validatePhysics(a);
  if(!value.world||!mids.has(value.world.groundMaterialId)||!Array.isArray(value.world.instances)||value.world.instances.length>LIMITS.instances)fail('world');
  const terrainSeed=value.world.wetlandSeed;

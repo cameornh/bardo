@@ -112,6 +112,13 @@ export const wetlandGLSL = `
   return mix(mix(landHash(i),landHash(i+ivec2(1,0)),f.x),
    mix(landHash(i+ivec2(0,1)),landHash(i+ivec2(1)),f.x),f.y);
  }
+ // Value and analytic spatial derivative from the same four lattice corners.
+ vec3 landNoiseSlope(vec2 p){
+  ivec2 i=ivec2(floor(p));vec2 f=fract(p),w=f*f*(3.-2.*f);
+  float a=landHash(i),b=landHash(i+ivec2(1,0)),c=landHash(i+ivec2(0,1)),d=landHash(i+ivec2(1));
+  vec2 grad=vec2(mix(b-a,d-c,w.y),mix(c-a,d-b,w.x))*6.*f*(1.-f);
+  return vec3(mix(mix(a,b,w.x),mix(c,d,w.x),w.y),grad);
+ }
  float landCoastCurve(float along){
   return 13.5*(landNoise(vec2(along/128.+3.1,7.7))-.5)
    +5.2*(landNoise(vec2(along/48.-1.7,19.3))-.5)
@@ -325,6 +332,28 @@ export class Wetland {
   const rad = this.climate.prevailingWindHeading * Math.PI / 180;
   this.windDirX = Math.cos(rad);
   this.windDirZ = Math.sin(rad);
+ }
+
+ // Wildlife tests several nearly coincident footholds per limb per update.
+ // Interpolate the immutable bed on a 12.5 cm lattice. Direct-mapped keys keep
+ // storage bounded as the coast streams. Edits are sampled separately at x,z.
+ faunaHeight(x,z) {
+  if(!this.faunaBed){
+   const count=32768;
+   this.faunaBed={ix:new Float64Array(count).fill(NaN),iz:new Float64Array(count),height:new Float32Array(count)};
+  }
+  const u=x*8,v=z*8,i=Math.floor(u),j=Math.floor(v),fx=u-i,fz=v-j;
+  const a=this.faunaBedNode(i,j),b=this.faunaBedNode(i+1,j);
+  const c=this.faunaBedNode(i,j+1),d=this.faunaBedNode(i+1,j+1);
+  return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz;
+ }
+
+ faunaBedNode(x,z) {
+  const bed=this.faunaBed,i=(Math.imul(x,73856093)^Math.imul(z,19349663))&(bed.height.length-1);
+  if(bed.ix[i]!==x||bed.iz[i]!==z){
+   bed.ix[i]=x;bed.iz[i]=z;bed.height[i]=this.height(x*.125,z*.125);
+  }
+  return bed.height[i];
  }
 
  height(x, z) {
