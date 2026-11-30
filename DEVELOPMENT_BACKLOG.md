@@ -1,6 +1,6 @@
 # Development backlog
 
-Updated: 2026-11-23. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
+Updated: 2026-11-30. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
 ## Constraints and preferences to preserve
 
@@ -12,6 +12,14 @@ Updated: 2026-11-23. This is working memory for future development, not a promis
 - Keep controls functional. Let the user lead feature selection; suggestions below are optional, not authorization for unrelated feature work.
 
 ## Current user-directed work — asset / material studio
+
+**Dreams-inspired sculpting (November 30).** The active part keeps its sampled distance and material field on the GPU. An appended stroke on a compatible grid only evaluates the new marks. CPU painting visits the brush bounds. Undo, changed bounds and a rewritten prefix rebuild as needed. With seven alternating edits per history, median time from request to finished surface fell from 25.8 to 18.5 ms after 32 marks and from 40.8 to 14.2 ms after 192. The full and incremental surfaces matched, including material indices after undo. In a matched one-sculpt world at 480 × 300, two 36-frame windows per history averaged 24.9 FPS and 0.92× physics at 32 marks, and 24.7 FPS and 0.90× at 192. Both drew the same 7,958 surface samples. The result supports faster editing, with no measurable playback advantage in this small scene. [Repeat both comparisons](tests/studio-sculpt-history.html)
+
+Next sculpting priorities, in order:
+
+1. Support histories beyond the current 512-mark limit with per-brick checkpoints and a compact editable tail. Measure expanding silhouettes, repeated undo across checkpoints, export/reload fidelity, memory, and bake latency at thousands of marks. Existing authored operations must remain recoverable.
+2. Time GPU readback and worker extraction separately on large sculpts. If either dominates, transfer only changed bricks, including a one-cell neighborhood for normals. Compare complete strokes on both machine profiles before changing the default.
+3. Explore artist-controlled fleck scale and density across viewing distances. Compare silhouette stability, directional response and frame time against the new per-material surface flecks. Stamp, Smear, first-contact drawing plane and replicated brush previews now have live editor coverage. [Dreams sculpt tools](https://docs.indreams.me/en/create/resources/edit-mode-guide/sculpt/tools) · [Media Molecule's rendering talk](https://advances.realtimerendering.com/s2015/AlexEvans_SIGGRAPH-2015-sml.pdf)
 
 **Shell Island playback restoration (November 23).** With zero lamps the comparison sampler had no compatible depth texture. WebGL rejected terrain and water draws with INVALID_OPERATION. A regression test now measures visible pixels contributed by each pass during actual beach playback. Distant terrain outside each shadow camera skips the terrain shader. Wildlife uploads only occupied instance ranges, and fauna sample sand edits once. Lens and mirror caustics on the coastal ground are deferred. The studio light-path bench retains focused lighting. Two 42-frame runs per camera after warm-up at 675 × 450 in the local preview gave the following mean results against the pre-optics beach at `57045ac`. Overview rose from 10.4 to 11.4 FPS and 0.89× to 0.96× physics. Wildlife rose from 9.3 to 11.3 FPS and 0.79× to 0.92× physics. Both restored runs displayed over 203,000 terrain pixels and 96,000 water pixels in the frozen overview pass checks, with zero graphics errors. At the normal full-window layout (1187 × 731), two runs per build averaged 8.54 → 8.67 FPS and 0.816× → 0.829× physics in the overview, and 9.00 → 9.82 FPS and 0.836× → 0.877× in the wildlife view. The overview difference is within run-to-run variation. Further coast lighting work should first measure a beach with multiple authored lamps. [Playback and visibility check](tests/studio-shell-playback.html)
 

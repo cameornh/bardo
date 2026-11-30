@@ -5,6 +5,7 @@ import {StudioWalk,bindWalkMouse} from './walk.js';
 import {bindMaterialHover} from './material-hover.js';
 import {bindFieldTools,fieldControls} from './material-field-controls.js';
 import {MarkBrush,strokePattern,bindBrushControls,brushControls,sculptToolbar,showBrushControls,toolOptions} from './paint-brush.js';
+import {SculptGuide,brushPlacement,onStrokePlane,strokePlane} from './sculpt-guide.js';
 import {brushCopies,strokePoints} from './gaussian-marks.js';
 import {studioTests,workbenchStore} from './workbenches.js';
 import {assemblyControls,bindAssemblyControls} from './assembly-controls.js';
@@ -53,7 +54,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  <fieldset><legend>Selected part · body / joint</legend><label>Part<select id="studio-physics-part"></select></label><label class="studio-check"><input id="studio-fixed" type="checkbox"> Anchor this part in the world</label><label>Connect to<select id="studio-joint-parent"></select></label><label>Joint type<select id="studio-joint-type"><option value="ball">Ball joint</option><option value="flexure">Elastic flexure</option><option value="hinge">Hinge</option><option value="spring">Stretchable spring</option><option value="fixed">Fixed connection</option></select></label><label>Anchor in asset coordinates (m)<span class="studio-vector"><input data-anchor="0" type="number" step=".05" aria-label="Joint anchor X"><input data-anchor="1" type="number" step=".05" aria-label="Joint anchor Y"><input data-anchor="2" type="number" step=".05" aria-label="Joint anchor Z"></span></label><button id="studio-anchor-pivot">Use part pivot</button><label>Hinge axis<span class="studio-vector"><input data-joint-axis="0" type="number" min="-1" max="1" step=".1" aria-label="Hinge axis X"><input data-joint-axis="1" type="number" min="-1" max="1" step=".1" aria-label="Hinge axis Y"><input data-joint-axis="2" type="number" min="-1" max="1" step=".1" aria-label="Hinge axis Z"></span></label><label>Angular looseness (°)<input id="studio-joint-looseness" type="number" min="0" max="180" step="1"></label><label>Angular elasticity (N·m/rad)<input id="studio-joint-stiffness" type="number" min="0" max="100000" step="10"></label><label>Angular damping (N·m·s/rad)<input id="studio-joint-damping" type="number" min="0" max="10000" step="1"></label><label>Spring extension stiffness (N/m)<input id="studio-joint-extensionStiffness" type="number" min="1" max="1000000" step="100"></label><label>Joint breaking load (N)<input id="studio-joint-breakForce" type="number" min="1" max="1000000000" step="100"></label><small id="studio-joint-note"></small></fieldset>
  <fieldset><legend>Joint force animation</legend><label>Force (N), parent-local axes<span class="studio-vector"><input data-drive="force" data-drive-axis="0" type="number" min="-100000" max="100000" step="10" value="0" aria-label="Animation force X"><input data-drive="force" data-drive-axis="1" type="number" min="-100000" max="100000" step="10" value="0" aria-label="Animation force Y"><input data-drive="force" data-drive-axis="2" type="number" min="-100000" max="100000" step="10" value="0" aria-label="Animation force Z"></span></label><label>Torque (N·m), parent-local axes<span class="studio-vector"><input data-drive="torque" data-drive-axis="0" type="number" min="-100000" max="100000" step="10" value="0" aria-label="Animation torque X"><input data-drive="torque" data-drive-axis="1" type="number" min="-100000" max="100000" step="10" value="0" aria-label="Animation torque Y"><input data-drive="torque" data-drive-axis="2" type="number" min="-100000" max="100000" step="10" value="0" aria-label="Animation torque Z"></span></label><small>Record force keys at times on the timeline. Values interpolate and loop; they never chase a target pose. Forces act equally and oppositely on connected parts. A fixed connection has no movable joint axes. Previously saved pose keys remain in the library as authoring data.</small></fieldset>
  <fieldset><legend>Material library / paint material</legend><label>Material<select id="studio-materials"></select></label><div class="studio-row"><button id="studio-new-material">New material</button><button id="studio-copy-material">Duplicate</button></div><label>Name<input id="studio-material-name" maxlength="100"></label><label>Base color<input id="studio-color" type="color"></label><label>Phase<select id="studio-phase"><option value="solid">Solid</option><option value="granular">Granular</option><option value="liquid">Liquid</option><option value="gas">Gas</option></select></label><label>Surface rendering<select id="studio-surface-mode"><option value="auto">Automatic</option><option value="gaussian">Gaussian surface</option></select></label><div id="studio-material-fields"></div><small>Color and appearance update immediately. Density, friction and rebound affect contacts. Loose sand settles into piles and liquid spreads into pools. Liquidity weakens joint support. Fracture grain runs fibres along the part’s X axis or stacks layers along Y. Overload time controls how long a stressed bond holds.</small></fieldset>
- <details><summary>Diagnostics / local files</summary><label class="studio-check"><input id="studio-cpu-shortcuts" type="checkbox" checked> Faster exact CPU sculpting / picking</label><label class="studio-check"><input id="studio-incremental" type="checkbox" checked> Reuse unchanged CPU sculpt regions</label><pre id="studio-diagnostics"></pre><p>With the local server, saves also go to <code>.local/asset-studio/library.json</code> with a previous-file backup. Export JSON to keep a portable copy or commit selected libraries later. No automatic upload.</p><button id="studio-validate">Check GPU against CPU</button><pre id="studio-validation"></pre></details>
+ <details><summary>Diagnostics / local files</summary><label class="studio-check"><input id="studio-cpu-shortcuts" type="checkbox" checked> Faster exact CPU sculpting / picking</label><label class="studio-check"><input id="studio-incremental" type="checkbox" checked> Reuse unchanged sculpt regions</label><pre id="studio-diagnostics"></pre><p>With the local server, saves also go to <code>.local/asset-studio/library.json</code> with a previous-file backup. Export JSON to keep a portable copy or commit selected libraries later. No automatic upload.</p><button id="studio-validate">Check GPU against CPU</button><pre id="studio-validation"></pre></details>
  </aside>
  <footer><button id="studio-play">Play physics</button><button id="studio-key">Record force key</button><button id="studio-delete-key">Delete key</button><label>Time <output id="studio-time-label">0.00 s</output><input id="studio-time" type="range" min="0" max="3" step=".01" value="0"></label><label>Duration (s)<input id="studio-duration" type="number" min=".1" max="120" step=".1" value="3"></label><select id="studio-keys" aria-label="Part keyframes"><option value="">No part keys</option></select></footer>
  </main>`;
@@ -70,6 +71,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   selectedKey:()=>(mode==='asset'?'editor':selectedInstance)+':'+selectedPart
  });
  const markBrush=new MarkBrush($,view,notice);
+ const ghost=new SculptGuide();view.scene.add(ghost);
  bindBrushControls($);
  const families=bindFamilyControls($,{library:()=>library,asset:currentAsset,options,begin,changed,download:downloadJSON,notice});
  const assembly=bindAssemblyControls($,{
@@ -183,10 +185,14 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  $('nudge').setAttribute('aria-pressed',String(tool==='nudge'));
  const gesture={field:'Click the material to probe or apply the selected action',camera:'Drag to orbit · pinch to zoom',select:'Click a part to select',translate:'Drag an arrow to move',rotate:'Drag a ring to rotate',scale:'Drag a handle to scale',nudge:'Play physics, then drag a body to apply force',lift:'Click to grab a sphere · wheel: held distance · click to drop',splash:'Click or drag to strike the ground',add:'Drag to add material',subtract:'Drag to carve',paint:'Drag to paint'};
  Object.assign(gesture,{insert:'Click a surface to insert the library selection · Esc to select',gaussian:'Drag from the surface toward the tip · click to grow outward',detail:'Click a painted detail to edit its shape and joint',sample:'Click a surface or painted detail to sample its material'});
+ if(mode==='asset'&&['add','subtract','paint'].includes(tool)){
+  gesture[tool]=($('stroke-mode').value==='stamp'?'Click to stamp':'Drag to smear')+' · V: stamp / smear · [ ]: size'+(tool==='paint'?'':' · Shift: reverse');
+ }else ghost.visible=false;
  showBrushControls($,mode==='asset',tool);
+ if(mode==='asset')$('stamp-count').textContent=currentPart().stamps.length+' / '+LIMITS.stamps+' stamps on this part';
  view.paintView.select(selectedPart,mode==='asset'&&tool==='detail'&&!physics?markBrush.selected:null);
  $('hint').textContent=view.firstPerson?`WASD: walk · ${document.pointerLockElement===view.canvas?'mouse: look':'right-drag to look'} · Space: jump / float · click: tool · wheel: held distance · Esc: orbit`:(gesture[tool]||'')+' · right drag: orbit · Shift + right drag: pan · wheel: zoom · WASD/QE: move (Shift: fast) · F: '+(mode==='asset'?'frame asset':'frame placements');
- if(physics||view.firstPerson){view.gizmo.detach();return;}view.attach(selectedInstance,selectedPart,mode==='asset'?$('tool').value:worldTool);}
+ if(physics||view.firstPerson){ghost.visible=false;view.gizmo.detach();return;}view.attach(selectedInstance,selectedPart,mode==='asset'?$('tool').value:worldTool);}
  function refresh(){hover.invalidate();const active=new Set(mode==='asset'?[selectedAsset]:library.world.instances.map(i=>i.assetId));for(const [key,g]of view.cache)if(!active.has(key.split(':')[0])){g.dispose();view.cache.delete(key);view.surfaces.delete(key);}view.rebuild(library,mode,selectedAsset);
  const groundKind=mode==='world'?looseKind(view.groundSurface):0;
  const landscapeSeed=library.world.wetlandSeed;
@@ -205,7 +211,13 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  async function save(){clearTimeout(saveTimer);saveTimer=null;const snapshot=clone(library);saveChain=saveChain.catch(()=>{}).then(()=>store.save(snapshot));try{notice(await saveChain);}catch(e){notice('Save warning: '+e.message);}return saveChain;}
  function changed(rebuild=true){previewPose=false;playing=false;$('play').textContent='Play physics';if(rebuild)refresh();sync();clearTimeout(saveTimer);saveTimer=setTimeout(()=>save().catch(()=>{}),400);}
  function enqueue(a=currentAsset()){for(const p of a.parts)dirty.add(a.id+':'+p.id);pump();}
- async function pump(){if(baking||validating||disposed)return;baking=true;try{while(dirty.size&&!disposed){const key=dirty.values().next().value;dirty.delete(key);const [aid,pid]=key.split(':'),a=library.assets.find(a=>a.id===aid),p=a?.parts.find(p=>p.id===pid);if(!p)continue;if(implicitStamp(p,library.materials)||supportedOptic(p,library.materials.find(m=>m.id===p.stamps[0]?.materialId))){view.cache.get(key)?.dispose();view.cache.delete(key);view.surfaces.delete(key);if(!view.dragging)refresh();continue;}const stampSnapshot=clone(p.stamps),spacing=a.spacing,signature=JSON.stringify(stampSnapshot),start=performance.now();const s=await baker.bake(stampSnapshot,spacing,$('gpu').checked,$('cpu-shortcuts').checked,{key,incremental:$('incremental').checked});bakeMs=performance.now()-start;if(disposed)break;if(library.assets.find(x=>x.id===aid)?.parts.find(x=>x.id===pid)!==p)continue;if(a.spacing!==spacing||JSON.stringify(p.stamps)!==signature){dirty.add(key);continue;}view.setSurface(key,s,library.materials,stampSnapshot);if(!view.dragging)refresh();if(s.truncated)notice('Surface sample budget reached. Increase spacing or split this sculpt into parts.');$('diagnostics').textContent=`${baker.gpu&&!baker.gpu.failed&&$('gpu').checked?baker.backend:($('cpu-shortcuts').checked?'CPU worker · exact allocation-light path':'CPU worker reference')}\nWebGL 2 Gaussian rendering · 60 FPS cap\nLast bake: ${bakeMs.toFixed(1)} ms · ${s.positions.length/3} splats\nSpacing: ${s.spacing.toFixed(3)} m\nSurface update: ${baker.lastStats?.mode||'full'}${baker.lastStats?.totalBricks?' · '+baker.lastStats.rebuiltBricks+'/'+baker.lastStats.totalBricks+' blocks rebuilt':''}\nPhysics: CPU Rapier WASM (on Play).\nSculpt grid: selected backend. Collision proxies: CPU, camera-independent.`;}}catch(e){notice('Sculpt stopped: '+e.message);}finally{baking=false;}}
+ async function pump(){if(baking||validating||disposed)return;baking=true;try{while(dirty.size&&!disposed){const key=dirty.values().next().value;dirty.delete(key);const [aid,pid]=key.split(':'),a=library.assets.find(a=>a.id===aid),p=a?.parts.find(p=>p.id===pid);if(!p)continue;if(implicitStamp(p,library.materials)||supportedOptic(p,library.materials.find(m=>m.id===p.stamps[0]?.materialId))){view.cache.get(key)?.dispose();view.cache.delete(key);view.surfaces.delete(key);if(!view.dragging)refresh();continue;}const stampSnapshot=clone(p.stamps),spacing=a.spacing,signature=JSON.stringify(stampSnapshot),start=performance.now();const s=await baker.bake(stampSnapshot,spacing,$('gpu').checked,$('cpu-shortcuts').checked,{key,incremental:$('incremental').checked,retainField:true,gpuIncremental:true});bakeMs=performance.now()-start;if(disposed)break;if(library.assets.find(x=>x.id===aid)?.parts.find(x=>x.id===pid)!==p)continue;if(a.spacing!==spacing||JSON.stringify(p.stamps)!==signature){
+  dirty.add(key);
+  // Show completed prefixes during a long smear. Discard obsolete changes
+  // after undo, a tool rewrite or a spacing change.
+  if(!stroke||a.spacing!==spacing||p.stamps.length<=stampSnapshot.length||
+     JSON.stringify(p.stamps.slice(0,stampSnapshot.length))!==signature)continue;
+ }view.setSurface(key,s,library.materials,stampSnapshot);if(!view.dragging)refresh();if(s.truncated)notice('Surface sample budget reached. Increase spacing or split this sculpt into parts.');$('diagnostics').textContent=`${baker.gpu&&!baker.gpu.failed&&$('gpu').checked?baker.backend:($('cpu-shortcuts').checked?'CPU worker · exact allocation-light path':'CPU worker reference')}\nWebGL 2 Gaussian rendering · 60 FPS cap\nLast bake: ${bakeMs.toFixed(1)} ms · ${s.positions.length/3} splats\nSpacing: ${s.spacing.toFixed(3)} m\nSurface update: ${baker.lastStats?.mode||'full'}${baker.lastStats?.totalBricks?' · '+baker.lastStats.rebuiltBricks+'/'+baker.lastStats.totalBricks+' blocks rebuilt':''}\nPhysics: CPU Rapier WASM (on Play).\nSculpt grid: selected backend. Collision proxies: CPU, camera-independent.`;}}catch(e){notice('Sculpt stopped: '+e.message);}finally{baking=false;}}
  function ensureVisible(){const ids=mode==='asset'?[selectedAsset]:[...new Set(library.world.instances.map(i=>i.assetId))];for(const id of ids){const a=library.assets.find(a=>a.id===id);if(a)for(const p of a.parts){const key=a.id+':'+p.id;if(!view.cache.has(key)&&!implicitStamp(p,library.materials)&&!supportedOptic(p,library.materials.find(m=>m.id===p.stamps[0]?.materialId)))dirty.add(key);}}pump();}
  let worldCamera=null;
  function switchMode(next){
@@ -254,6 +266,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  for(const [id,remove] of [['apply-mark',false],['erase-mark',true]])$(id).onclick=()=>{
   if(markBrush.modify(currentPart(),currentMaterial(),remove,begin))changedMarks();
  };
+ const syncStrokeMode=$('stroke-mode').onchange;
+ $('stroke-mode').onchange=()=>{syncStrokeMode();attach();};
  const setBrush=tool=>{if(mode!=='asset')return;$('tool').value=tool;$('tool').onchange();};
  for(const b of $('brush-bar').children)b.onclick=()=>setBrush(b.dataset.brush);
  $('new').onclick=()=>{if(library.assets.length>=LIMITS.assets)return notice('Asset limit reached; export a library to start a separate collection.');begin();const a=asset('Untitled sculpt');library.assets.push(a);selectedAsset=a.id;selectedPart=a.parts[0].id;switchMode('asset');changed();};
@@ -351,18 +365,20 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  document.querySelectorAll('[data-joint-axis]').forEach(e=>e.onchange=()=>{const axis=[...(currentPart().joint?.axis||[0,0,1])];axis[Number(e.dataset.jointAxis)]=Number(e.value);editJoint({axis});});$('anchor-pivot').onclick=()=>editJoint({anchor:[...currentPart().pivot]});
  $('gravity').onchange=()=>{const g=Number($('gravity').value);if(!Number.isFinite(g)||g<0||g>30){$('gravity').value=9.81;return;}if(physics)physics.world.gravity={x:0,y:-g,z:0};};
 
- let strokeEdited=false,strokeSide=null;
- function applyBrush(hit,invert){
+ let strokeEdited=false,strokeSide=null,guide=null;
+ function readBrush(hit,invert){
   let tool=$('tool').value;
-  if(invert&&['add','subtract'].includes(tool))tool=tool==='add'?'subtract':'add';
-  const a=currentAsset(),p=currentPart(),r=Number($('radius').value);
-  if(!hit||(tool!=='add'&&hit.partId!==p.id)){lastStroke=null;return;}
+  if(invert&&tool!=='paint')tool=tool==='add'?'subtract':'add';
+  const r=Number($('radius').value),repeat=strokePattern($),part=currentPart();
+  const placement=brushPlacement(hit,part.id,tool,r,Number($('aspect').value),repeat,(point,id)=>view.localPoint(point,id));
+  const object=view.groups.get('editor')?.children.find(o=>o.userData.partId===part.id);
+  ghost.update(object,$('shape').value,tool,placement);
+  return {placement,r,repeat,tool};
+ }
+ function applyBrush(hit,{placement,r,repeat,tool}){
+  if(!placement){lastStroke=null;return;}
+  const a=currentAsset(),p=currentPart(),{local,size}=placement;
   const source=hit.partId||'ground';if(source!==strokeSide)lastStroke=null;strokeSide=source;
-  const point=hit.point.clone(),height=Number($('aspect').value);
-  if(tool==='add')point.addScaledVector(hit.normal,(hit.ground?.9:.15)*r*Math.min(1,height));
-  const local=view.localPoint(point,p.id);
-  if(local.some(v=>!Number.isFinite(v)||Math.abs(v)>500))return;
-  const repeat=strokePattern($),size=[r,Math.max(.025,r*height),r];
   for(const pos of strokePoints(lastStroke,local,r,Number($('stroke-spacing').value))){
    const copies=brushCopies(pos,repeat);
    if(p.stamps.length+copies.length>LIMITS.stamps){notice('Stamp limit reached on this part.');break;}
@@ -370,7 +386,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    for(const c of copies)p.stamps.push(stamp($('shape').value,tool,c.point,size,selectedMaterial,Number($('blend').value)));
    lastStroke=pos;dirty.add(a.id+':'+p.id);
   }
-  if(strokeEdited&&!baking)pump();
+  if(strokeEdited){$('stamp-count').textContent=p.stamps.length+' / '+LIMITS.stamps+' stamps on this part';if(!baking)pump();}
  }
  const cameraPointers=new Set();
  const canvas=$('canvas'),walk=new StudioWalk(view);
@@ -479,7 +495,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   if(tool==='sample'){const id=hit?.materialId;if(id){selectedMaterial=id;sync();notice('Sampled '+currentMaterial().name+'.');}return;}
   if(hit?.mark){selectedPart=hit.partId;chooseMark(hit.mark.id);}return;
  }
- if(mode==='asset'&&['add','subtract','paint'].includes(tool)){e.stopImmediatePropagation();view.controls.enabled=false;stroke=true;strokeEdited=false;strokeSide=null;lastStroke=null;applyBrush(view.pick(e,{marks:false}),e.shiftKey);}else if(['select','translate','rotate','scale'].includes(tool)){
+ if(mode==='asset'&&['add','subtract','paint'].includes(tool)){e.stopImmediatePropagation();view.controls.enabled=false;stroke=true;strokeEdited=false;strokeSide=null;lastStroke=null;
+  const hit=view.pick(e,{marks:false});
+  guide=$('stroke-mode').value==='smear'&&$('stroke-guide').value==='plane'?strokePlane(hit,view.camera.getWorldDirection(new THREE.Vector3())):null;
+  applyBrush(hit,readBrush(hit,e.shiftKey));}else if(['select','translate','rotate','scale'].includes(tool)){
  if(tool!=='select'&&view.gizmo.object){
   view.ray(e);view.gizmo.pointerHover({x:view.pointer.x,y:view.pointer.y,button:e.button});
   if(view.gizmo.axis)return;
@@ -488,7 +507,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  canvas.addEventListener('pointermove',e=>{if(owner==='camera'||(activePointer!==null&&e.pointerId!==activePointer))return;
  if(markBrush.pending){markBrush.move(e);return;}
  if(gripCursor){gripCursor.clientX=e.clientX;gripCursor.clientY=e.clientY;return;}
- if(owner==='tool'&&activeTool()==='splash'&&mode==='world'){groundAction('splash',e);return;}if(forceDrag&&physics){const point=view.ray(e).intersectPlane(forceDrag.plane,new THREE.Vector3());if(point){forceDrag.force.copy(point).sub(forceDrag.origin).multiplyScalar(Math.max(1,Math.min(100000,Number($('force-strength').value)||1))).clampLength(0,100000);if(forceDrag.hinge)forceDrag.hinge.cursorForce.copy(forceDrag.force);if(!forceDrag.hinge||forceDrag.throughBlade)physics.setDrag(physics.drag?.key??forceDrag.key,forceDrag.localPoint,forceDrag.force,forceDrag.loose);view.showForce(forceDrag.origin,point);notice('Applied force: '+forceDrag.force.length().toFixed(0)+' N');}return;}if(physics)return;const tool=$('tool').value;if(mode==='asset'&&['add','subtract','paint'].includes(tool)){const hit=view.pick(e,{marks:false});view.showBrush(hit,Number($('radius').value));if(stroke)applyBrush(hit,e.shiftKey);}else view.showBrush(null,1);});
+ if(owner==='tool'&&activeTool()==='splash'&&mode==='world'){groundAction('splash',e);return;}if(forceDrag&&physics){const point=view.ray(e).intersectPlane(forceDrag.plane,new THREE.Vector3());if(point){forceDrag.force.copy(point).sub(forceDrag.origin).multiplyScalar(Math.max(1,Math.min(100000,Number($('force-strength').value)||1))).clampLength(0,100000);if(forceDrag.hinge)forceDrag.hinge.cursorForce.copy(forceDrag.force);if(!forceDrag.hinge||forceDrag.throughBlade)physics.setDrag(physics.drag?.key??forceDrag.key,forceDrag.localPoint,forceDrag.force,forceDrag.loose);view.showForce(forceDrag.origin,point);notice('Applied force: '+forceDrag.force.length().toFixed(0)+' N');}return;}if(physics)return;const tool=$('tool').value;if(mode==='asset'&&['add','subtract','paint'].includes(tool)){const hit=stroke&&guide?onStrokePlane(guide,view.ray(e)):view.pick(e,{marks:false});const brush=readBrush(hit,e.shiftKey);
+  if(stroke&&$('stroke-mode').value==='smear')applyBrush(hit,brush);}else view.showBrush(null,1);});
  const endStroke=e=>{if(owner==='camera'){
   if(e.pointerId==null)cameraPointers.clear();else cameraPointers.delete(e.pointerId);
   if(cameraPointers.size){activePointer=cameraPointers.values().next().value;return;}
@@ -502,11 +522,12 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   if(markBrush.finish(e.type==='pointerup',begin)){changedMarks();view.showBrush(null,1);}
   return;
  }
- if(forceDrag){if(forceDrag.hinge&&physics)forceDrag.hinge.until=physics.time+(e.type==='pointerup'?Math.max(0,Math.min(5,Number($('force-duration').value)||0)):0);if(physics&&e.type==='pointerup'&&(!forceDrag.hinge||forceDrag.throughBlade))physics.addPulse(physics.drag?.key??forceDrag.key,forceDrag.localPoint,forceDrag.force,Number($('force-duration').value)||0,forceDrag.loose);physics?.clearDrag();view.showForce(null,null);forceDrag=null;view.controls.enabled=!walk.enabled;}if(!stroke)return;stroke=false;lastStroke=null;view.controls.enabled=!walk.enabled;if(strokeEdited){pump();changed(false);}strokeEdited=false;};window.addEventListener('pointerup',endStroke);window.addEventListener('pointercancel',endStroke);canvas.addEventListener('lostpointercapture',endStroke);window.addEventListener('blur',endStroke);canvas.addEventListener('pointerleave',()=>{if(!stroke)view.showBrush(null,1);});
+ if(forceDrag){if(forceDrag.hinge&&physics)forceDrag.hinge.until=physics.time+(e.type==='pointerup'?Math.max(0,Math.min(5,Number($('force-duration').value)||0)):0);if(physics&&e.type==='pointerup'&&(!forceDrag.hinge||forceDrag.throughBlade))physics.addPulse(physics.drag?.key??forceDrag.key,forceDrag.localPoint,forceDrag.force,Number($('force-duration').value)||0,forceDrag.loose);physics?.clearDrag();view.showForce(null,null);forceDrag=null;view.controls.enabled=!walk.enabled;}if(!stroke)return;stroke=false;guide=null;lastStroke=null;view.controls.enabled=!walk.enabled;if(strokeEdited){pump();changed(false);}strokeEdited=false;};window.addEventListener('pointerup',endStroke);window.addEventListener('pointercancel',endStroke);canvas.addEventListener('lostpointercapture',endStroke);window.addEventListener('blur',endStroke);canvas.addEventListener('pointerleave',()=>{if(!stroke){view.showBrush(null,1);ghost.visible=false;}});
  const moveKeys=new Set(),flyCodes=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ShiftLeft','ShiftRight']);
  window.addEventListener('keydown',e=>{if(walk.enabled&&e.code==='Escape'){endWalk();return;}if(walk.enabled&&e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)){e.preventDefault();moveKeys.add('Space');return;}if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&flyCodes.has(e.code)){moveKeys.add(e.code);return;}if(mode==='asset'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
    if(e.key==='Escape'&&$('tool').value==='insert'){setBrush('select');return;}
    if(e.key==='Escape'&&markBrush.pending){markBrush.finish(false);return;}
+   if(activePointer===null&&e.code==='KeyV'&&['add','subtract','paint'].includes(activeTool())){const input=$('stroke-mode');input.value=input.value==='stamp'?'smear':'stamp';input.onchange();return;}
    if(activePointer===null&&/^[1-6]$/.test(e.key)){setBrush($('brush-bar').children[Number(e.key)-1].dataset.brush);return;}
    if(e.key==='['||e.key===']'){
     const input=$($('tool').value==='gaussian'?'mark-length':'radius');
@@ -526,5 +547,5 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  frame=requestAnimationFrame(tick);boot.finish();
  // Diagnostics are read-only; numerical oracle is also available from the UI.
  window.__assetStudio={get diagnostics(){return {test:test.id,mode,assets:library.assets.length,materials:library.materials.length,placements:library.world.instances.length,implicit:view.implicitCount,water:!!view.sea,waterTime:view.sea?.time,drops:view.sea?.drops.length,wind:wind(),camera:view.camera.position.toArray(),baking,backend:baker.backend,validation:baker.validation,graphicsLost:!!view.failed,splats:[...view.surfaces.values()].reduce((n,s)=>n+s.positions.length/3,0),bakeMs,physics:physics?.diagnostics()||null,physicsBuilding,ecology:view.garden?.ecology?.snapshot()??null,fauna:view.garden?.fauna?{active:view.garden.fauna.activeAgentCount,total:view.garden.fauna.agents.length,placed:view.garden.fauna.sim.placedLinks.length,stimuli:view.garden.fauna.sim.stimuli.activeCount,ellipsoids:view.garden.fauna.geometry.instanceCount,byGuild:view.garden.fauna.activeCountsByGuild(),sampleStates:view.garden.fauna.agents.filter(a=>a.speciesId==='ghost-crab'||a.speciesId==='baitfish'||a.speciesId==='fiddler-crab').slice(0,12).map(a=>({id:a.id,speciesId:a.speciesId,state:a.state,alertStage:a.alertStage,fear:+((a.fear||0).toFixed(2)),hunger:+((a.hunger||0).toFixed(2)),speed:+((a.speed||0).toFixed(2)),support:a.crabRig?.supportCount}))}:null};}};
- window.addEventListener('pagehide',()=>{disposed=true;cancelAnimationFrame(frame);clearTimeout(saveTimer);mouse.dispose();hover.dispose();physics?.dispose();baker.dispose();view.dispose();},{once:true});
+ window.addEventListener('pagehide',()=>{disposed=true;cancelAnimationFrame(frame);clearTimeout(saveTimer);mouse.dispose();hover.dispose();ghost.dispose();physics?.dispose();baker.dispose();view.dispose();},{once:true});
 }

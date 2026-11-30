@@ -12,7 +12,9 @@ export const brushControls=`
  <label>Brush material<select id="studio-brush-material"></select></label>
  <label id="studio-repeat-row">Stroke symmetry<select id="studio-repeat"><option value="1">Single stroke</option><option value="mirror">Mirror across local X</option><option value="radial">Radial around local Y</option></select></label>
  <label id="studio-repeat-count-row" hidden>Radial copies<input id="studio-repeat-count" type="number" min="2" max="32" step="1" value="6"></label>
- <div id="studio-stamp-settings">${range('stroke-spacing','Stamp spacing (radii)',.15,1,.05,.35)}${range('aspect','Vertical brush scale',.1,2,.05,1)}</div>
+ <div id="studio-stamp-settings">
+  <label>Stroke<select id="studio-stroke-mode" title="V switches stamp and smear"><option value="smear">Smear along drag</option><option value="stamp">Stamp once</option></select></label>
+  <label id="studio-guide-row">Stroke guide<select id="studio-stroke-guide"><option value="surface">Follow surface</option><option value="plane">Draw on plane at first contact</option></select></label>${range('stroke-spacing','Stamp spacing (radii)',.15,1,.05,.35)}${range('aspect','Vertical brush scale',.1,2,.05,1)}<small id="studio-stamp-count"></small></div>
  <div id="studio-gaussian-settings" hidden>
   <label>Gaussian brush<select id="studio-mark-kind"><option value="ribbon">Curved ribbon</option><option value="dab">Ellipsoid</option></select></label>
   ${range('mark-length','Length (m)',.035,4,.005,.5)}
@@ -27,6 +29,10 @@ export const brushControls=`
  </div>`;
 const value=(el)=>Number(el.value);
 export function bindBrushControls($){
+ $('stroke-mode').onchange=()=>{
+  const single=$('stroke-mode').value==='stamp';
+  $('guide-row').hidden=single;$('stroke-spacing').closest('label').hidden=single;
+ };
  $('mark-kind').onchange=()=>$('profile').hidden=$('mark-kind').value==='dab';
  $('repeat').onchange=()=>$('repeat-count-row').hidden=$('repeat-row').hidden||$('repeat').value!=='radial';
  for(const id of ['stroke-spacing','aspect','mark-bias','mark-taper','mark-length','mark-width','mark-curl','mark-roll','mark-flex'])

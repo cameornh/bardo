@@ -3,6 +3,7 @@ import {GroundFinish,groundFinishShader} from './ground-finish.js';
 import {CELL,MAX_CUTS} from './ground-tools.js';
 import * as THREE from 'three';
 import {SAND_SIDE,SAND_METRES} from './wind-sand.js';
+import {studioHorizon} from './sculpt-backdrop.js';
 import {surfaceRelief} from './surface-grain.js';
 
 const bed=`
@@ -62,7 +63,7 @@ void discardCut(vec2 point){
 export function groundSurface(view,lighting){
  const u=view.groundMaterial.uniforms,shared=view.oceanView.uniforms;
  view.finishMap=new GroundFinish();Object.assign(u,view.finishMap.uniforms,focusUniforms());
- Object.assign(u,{sandBed:{value:view.sandView.texture},granular:{value:false},grain:{value:new THREE.Vector3()},
+ Object.assign(u,{sandBed:{value:view.sandView.texture},granular:{value:false},workplane:{value:false},fleckAmount:{value:0},grain:{value:new THREE.Vector3()},
   localBed:u.localBed??{value:null},localOrigin:u.localOrigin??{value:new THREE.Vector2()},localExtent:u.localExtent??{value:new THREE.Vector4(1,1,-1,-1)},
   grainMap:view.uniforms.grainMap,mirrorColor:shared.mirrorColor,mirrorVP:shared.mirrorVP,
   sunDirection:view.uniforms.sunDirection,sunColor:view.uniforms.sunColor,hazeColor:view.uniforms.hazeColor});
@@ -80,7 +81,7 @@ export function groundSurface(view,lighting){
  #ifndef GROUND_PATCH
  ${cutMask}
  #endif
- uniform mat4 projectionMatrix;uniform vec3 color,grain,hazeColor;uniform vec4 properties;uniform sampler2D mirrorColor;uniform mat4 mirrorVP;
+ uniform mat4 projectionMatrix;uniform bool workplane;uniform float fleckAmount;uniform vec3 color,grain,hazeColor;uniform vec4 properties;uniform sampler2D mirrorColor;uniform mat4 mirrorVP;
  varying vec3 worldPosition;
  void main(){
   vec3 p=worldPosition,base=color,n=vec3(0,1,0);
@@ -97,7 +98,7 @@ export function groundSurface(view,lighting){
   #ifdef GROUND_PATCH
   n=normalize(cross(dFdx(p),dFdy(p)));if(n.y<0.)n=-n;
   #endif
-  vec3 prior=n;float lift=grainSurface(p,vec3(0,1,0),grain,n,base,cameraPosition-p);gl_FragDepth=reliefDepth(gl_FragCoord.z,p,prior,lift,projectionMatrix);vec2 finish=groundFinish(p.xz);
+  pigmentFlecks(p,vec3(0,1,0),fleckAmount,base);vec3 prior=n;float lift=grainSurface(p,vec3(0,1,0),grain,n,base,cameraPosition-p);gl_FragDepth=reliefDepth(gl_FragCoord.z,p,prior,lift,projectionMatrix);vec2 finish=groundFinish(p.xz);
   vec4 props=properties;float wet=clamp((finish.x-.92*finish.y)/.28,0.,1.);
   base*=1.-min(.93,.88*finish.y+wet*(1.-properties.y)*.28);
   props.x=mix(props.x,min(props.x,.13),wet*.84);
@@ -115,7 +116,12 @@ export function groundSurface(view,lighting){
     float amount=properties.y*(1.-properties.x*.7);lit=lit*(1.-amount*m.a)+amount*m.rgb*mix(vec3(1.),base,.65);
    }
   }
-  gl_FragColor=vec4(mix(lit,hazeColor,1.-exp(-length(cameraPosition-p)*.003)),1.);
+  vec3 groundColor=mix(lit,hazeColor,1.-exp(-length(cameraPosition-p)*.003));
+  if(workplane){
+   float facing=abs(normalize(cameraPosition-p).y);
+   groundColor=mix(${studioHorizon},lit*.78,smoothstep(0.,.65,facing));
+  }
+  gl_FragColor=vec4(groundColor,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
  }`;

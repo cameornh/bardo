@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {fleckPigment,fleckShading} from './sculpt-flecks.js';
 
 // A reusable periodic height field in surface coordinates. Each seed is a signed
 // ellipsoidal Gaussian with a height in the normal direction. Mips integrate
@@ -15,11 +16,12 @@ export function grainTexture(){
    field[(ix+size)%size+size*((iy+size)%size)]+=a*Math.exp(-.5*(u*u+v*v));
   }
  }
+ const pigment=fleckPigment(size);
  const data=new Uint8Array(size*size*4),get=(x,y)=>field[(x+size)%size+size*((y+size)%size)];
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   const i=4*(x+size*y),encode=v=>Math.round(255*Math.max(0,Math.min(1,.5+.26*v)));
   data[i]=encode(get(x,y));data[i+1]=encode((get(x+1,y)-get(x-1,y))*.5);
-  data[i+2]=encode((get(x,y+1)-get(x,y-1))*.5);data[i+3]=255;
+  data[i+2]=encode((get(x,y+1)-get(x,y-1))*.5);data[i+3]=pigment[x+size*y];
  }
  const tex=new THREE.DataTexture(data,size,size);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
  tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;return tex;
@@ -27,6 +29,7 @@ export function grainTexture(){
 export const grainParams=m=>[m.grainDepth??1.1,m.grainLength??.08,m.grainScale??2.8];
 export const surfaceRelief=/*glsl*/`
  uniform sampler2D grainMap;
+ ${fleckShading}
  float reliefDepth(float depth,vec3 p,vec3 normal,float height,mat4 projection){
   vec3 eye=cameraPosition-p;
   float viewZ=(viewMatrix*vec4(p,1.)).z;

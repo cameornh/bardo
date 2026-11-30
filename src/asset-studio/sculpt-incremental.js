@@ -1,7 +1,7 @@
 // Exact derived cache, never authoring data. A changed grid/history uses a full
 // rebuild. CPU suffix evaluation retains f64 accumulator precision; resuming
 // from the exported f32 grid would change normals and material tie decisions.
-import {gridSpec,smoothMin} from './sculpt.js';
+import {gridSpec,primitive,smoothMin} from './sculpt.js';
 import {LIMITS} from './model.js';
 const B=8,corners=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]],edges=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
 const sameGrid=(a,b)=>a&&b&&a.h===b.h&&a.count===b.count&&a.origin.every((v,i)=>v===b.origin[i])&&a.dims.every((v,i)=>v===b.dims[i]);
@@ -35,6 +35,26 @@ export class IncrementalSculpt {
    this.values[o]=value;this.values[o+1]=material;
   }return changed;
  }
+ // A paint stamp changes only the winning material inside its primitive.
+ // Geometry stamps also affect distances outside their bounds, so keep their
+ // exact full-grid evaluator. Round the box outwards, then test the primitive.
+ paintSuffix(stamps,start){
+  const g=this.grid,[nx,ny]=g.dims,point=[0,0,0];
+  let evaluations=0,changed=0;
+  for(let j=start;j<stamps.length;j++){
+   const s=stamps[j],extent=s.shape==='capsule'?[s.size[0],s.size[0]+s.size[1],s.size[0]]:s.size;
+   const lo=extent.map((r,k)=>Math.max(0,Math.floor((s.position[k]-r-g.origin[k])/g.h)));
+   const hi=extent.map((r,k)=>Math.min(g.dims[k]-1,Math.ceil((s.position[k]+r-g.origin[k])/g.h)));
+   for(let z=lo[2];z<=hi[2];z++)for(let y=lo[1];y<=hi[1];y++)for(let x=lo[0];x<=hi[0];x++){
+    point[0]=g.origin[0]+x*g.h;point[1]=g.origin[1]+y*g.h;point[2]=g.origin[2]+z*g.h;
+    evaluations++;
+    if(primitive(point,s)>0)continue;
+    const i=x+nx*(y+ny*z);this.values[2*i+1]=this.material[i]=j;
+    this.mark(x,y,z);changed++;
+   }
+  }
+  return {changed,evaluations};
+ }
  extract(){
   const g=this.grid,[nx,ny]=g.dims,[cx,cy,cz]=this.cells,[bx,by]=this.bricks,ds=new Float64Array(8),offsets=[0,2,nx*2,(nx+1)*2,nx*ny*2,(nx*ny+1)*2,(nx*ny+nx)*2,(nx*ny+nx+1)*2];let rebuilt=0,cells=0;
   for(let brick=0;brick<this.dirty.length;brick++){
@@ -60,13 +80,15 @@ export class IncrementalSculpt {
   if(sampled&&sampled.values.length!==g.count*2)throw Error('Incomplete sampled sculpt grid');
   const compatible=sameGrid(this.grid,g),prefix=compatible&&source===this.source&&this.signatures?.length<=signatures.length&&this.signatures.every((s,i)=>s===signatures[i]);
   if(!compatible)this.allocate(g);
-  const full=!prefix,start=prefix?this.signatures.length:0;let changed=0;
+  const full=!prefix,start=prefix?this.signatures.length:0;let changed=0,evaluations=sampled?0:(stamps.length-start)*g.count;
   if(full)this.dirty.fill(1);
   if(sampled){const [nx,ny]=g.dims;
    for(let i=0;i<g.count;i++){const o=i*2;if(full||!Object.is(this.values[o],sampled.values[o])||this.values[o+1]!==sampled.values[o+1]){changed++;if(!full)this.mark(i%nx,Math.floor(i/nx)%ny,Math.floor(i/(nx*ny)));}}
    this.values.set(sampled.values);
+  }else if(!full&&stamps.slice(start).every(s=>s.mode==='paint')){
+   const paint=this.paintSuffix(stamps,start);changed=paint.changed;evaluations=paint.evaluations;
   }else if(full||start<stamps.length)changed=this.sample(stamps,start,full);
-  const stats={mode:full?'full':sampled?'sampled blocks':'appended strokes',source,gridSamples:g.count,changedSamples:changed,stampEvaluations:sampled?0:(stamps.length-start)*g.count,...this.extract(),totalBricks:this.dirty.length,bytes:this.bytes};
+  const stats={mode:full?'full':sampled?'sampled blocks':'appended strokes',source,gridSamples:g.count,changedSamples:changed,stampEvaluations:evaluations,...this.extract(),totalBricks:this.dirty.length,bytes:this.bytes};
   // Restore global z/y/x order, including the original truncation policy. Brick
   // order must never change Gaussian blending order or which samples survive.
   const surface=empty();surface.spacing=g.h;

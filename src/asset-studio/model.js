@@ -15,6 +15,7 @@ export const MATERIAL_FIELDS=[
  ['roughness','Roughness','Appearance',0,1,.01,.65,'preview'],['metallic','Metalness','Appearance',0,1,.01,0,'preview'],['opacity','Opacity','Appearance',.05,1,.01,1,'preview'],['emission','Emission','Appearance',0,8,.05,0,'preview'],
  ['beamAngle','Light cone half-angle (° from local −Z)','Appearance',1,180,1,180,'preview'],
  ['grainDepth','Grain relief (mm)','Appearance',0,12,.1,1.1,'preview'],['grainLength','Grain elongation','Appearance',0,1,.01,.08,'preview'],['grainScale','Grain spacing (cm)','Appearance',.4,12,.1,2.8,'preview'],['organicLoad','Organic load','Optics',0,1,.01,0,'preview'],
+ ['fleckAmount','Painterly flecks','Appearance',0,1,.05,.65,'preview'],
  ['fiberLength','Surface fibre length (m)','Appearance',0,.6,.005,0,'preview'],
  ['ior','Refractive index','Optics',1,3,.01,1.5,'active'],['absorption','Absorption (1/m)','Optics',0,100,.1,0,'preview'],['scattering','Volume scattering (1/m)','Optics',0,8,.001,.05,'preview'],
  ['liquidity','Liquidity (0 = bound, 1 = freely flowing)','Mechanical',0,1,.01,0,'preview'],['density','Density (kg/m³)','Mechanical',.01,30000,1,1800,'active'],['friction','Friction coefficient','Mechanical',0,2,.01,.6,'active'],['restitution','Restitution','Mechanical',0,1,.01,.1,'active'],['youngModulus','Elastic modulus (Pa)','Mechanical',0,1e12,1000,1e7,'active'],['poissonRatio','Poisson ratio','Mechanical',0,.499,.001,.3,'active'],['yieldStress','Yield stress (Pa)','Mechanical',0,1e10,100,10000,'active'],['tensileStrength','Tensile strength (Pa)','Mechanical',0,1e10,100,10000,'active'],['cohesion','Cohesion (Pa)','Mechanical',0,1e8,100,1000,'active'],['adhesion','Adhesion (Pa)','Mechanical',0,1e8,100,1000,'active'],['viscosity','Dynamic viscosity (Pa·s)','Mechanical',0,1e7,.001,0,'active'],
@@ -26,6 +27,7 @@ export const MATERIAL_FIELDS=[
  ['electricalConductivity','Electrical conductivity (S/m)','Electrical',0,1e8,.01,0,'active'],['porosity','Porosity','Moisture',0,1,.01,.1,'active'],['permeability','Permeability (m²)','Moisture',0,.01,1e-12,1e-12,'active'],['waterAffinity','Water affinity','Moisture',0,1,.01,.5,'active'],['moisture','Initial water fraction','Moisture',0,1,.01,0,'active']
 ];
 // Inference supplies equivalent starting values to libraries saved before surface relief.
+function defaultFlecks(m){return m.phase==='solid'?Math.round(20*Math.max(0,Math.min(1,(m.roughness-.2)*1.45))*(1-m.metallic)*m.opacity)/20:0;}
 function surfaceDefaults(m){
  if(m.phase==='liquid')return {grainDepth:0,grainLength:0,grainScale:1,organicLoad:0};
  if(m.phase==='granular')return {grainDepth:1.7,grainLength:.04,grainScale:1.8,organicLoad:0};
@@ -40,7 +42,7 @@ export function defaultScattering(m){
  const linear=srgb<=.04045?srgb/12.92:((srgb+.055)/1.055)**2.4;
  return (.009+.14*linear)*(.3+1.6*m.opacity);
 }
-export function material(id,name,color,overrides={}){const m={id,name,color,phase:'solid',...Object.fromEntries(MATERIAL_FIELDS.map(f=>[f[0],f[6]])),...overrides};return {...m,scattering:defaultScattering(m),...surfaceDefaults(m),...overrides};}
+export function material(id,name,color,overrides={}){const m={id,name,color,phase:'solid',...Object.fromEntries(MATERIAL_FIELDS.map(f=>[f[0],f[6]])),...overrides};return {...m,fleckAmount:defaultFlecks(m),scattering:defaultScattering(m),...surfaceDefaults(m),...overrides};}
 export function stamp(shape='sphere',mode='add',position=[0,1,0],size=[.6,.6,.6],materialId='clay',blend=.12){return {shape,mode,position:[...position],size:[...size],blend,materialId};}
 export function part(name='Body',stamps=[]){return {id:uid(),name,pivot:[0,0,0],transform:transform(),stamps,keys:[]};}
 export function asset(name='New sculpt'){return {id:uid(),name,spacing:.08,duration:3,parts:[part()]};}
@@ -93,7 +95,7 @@ export function validateLibrary(value){
   // Old sculpts retain their original isotropic fracture and overload response.
   if(m.fractureGrain===undefined)m.fractureGrain=0;
   if(m.fractureDelay===undefined)m.fractureDelay=.24;
-  m.beamAngle??=180;m.initialTemperature??=293.15;m.waterContent??=m.phase==='liquid'&&Math.abs(m.boilingPoint-373.15)<.01&&Math.abs(m.meltingPoint-273.15)<.01?1:0;m.scattering??=defaultScattering(m);Object.assign(m,Object.fromEntries(Object.entries(surfaceDefaults(m)).filter(([k])=>m[k]===undefined)));m.fiberLength??=0;if(m.surfaceMode!==undefined&&!['auto','gaussian'].includes(m.surfaceMode))fail('invalid surface rendering');m.liquidity??=['liquid','gas'].includes(m.phase)?1:0;if(!/^#[0-9a-f]{6}$/i.test(m.color)||!['solid','granular','liquid','gas'].includes(m.phase))fail('material appearance/phase');for(const [k,,,min,max] of MATERIAL_FIELDS)if(!finite(m[k],min,max))fail('invalid '+k);if(m.boilingPoint<m.meltingPoint)fail('boiling temperature must be at least melting temperature');}
+  m.fleckAmount??=defaultFlecks(m);m.beamAngle??=180;m.initialTemperature??=293.15;m.waterContent??=m.phase==='liquid'&&Math.abs(m.boilingPoint-373.15)<.01&&Math.abs(m.meltingPoint-273.15)<.01?1:0;m.scattering??=defaultScattering(m);Object.assign(m,Object.fromEntries(Object.entries(surfaceDefaults(m)).filter(([k])=>m[k]===undefined)));m.fiberLength??=0;if(m.surfaceMode!==undefined&&!['auto','gaussian'].includes(m.surfaceMode))fail('invalid surface rendering');m.liquidity??=['liquid','gas'].includes(m.phase)?1:0;if(!/^#[0-9a-f]{6}$/i.test(m.color)||!['solid','granular','liquid','gas'].includes(m.phase))fail('material appearance/phase');for(const [k,,,min,max] of MATERIAL_FIELDS)if(!finite(m[k],min,max))fail('invalid '+k);if(m.boilingPoint<m.meltingPoint)fail('boiling temperature must be at least melting temperature');}
  for(const a of value.assets){validateVariation(a.variation);list(a.parts,LIMITS.parts,'part');ids(a.parts,'part');if(!finite(a.spacing,.05,.5)||!finite(a.duration,.1,120))fail('asset spacing/duration');for(const p of a.parts){validateMarks(p,mids);if(!checkTransform(p.transform)||!vector(p.pivot))fail('part transform');if(!Array.isArray(p.stamps)||p.stamps.length>LIMITS.stamps)fail('stamp budget');for(const s of p.stamps)if(!['sphere','box','capsule'].includes(s.shape)||!['add','subtract','paint'].includes(s.mode)||!vector(s.position,-500,500)||!vector(s.size,.025,50)||!finite(s.blend,0,2)||!mids.has(s.materialId))fail('invalid sculpt stamp');if(!Array.isArray(p.keys)||p.keys.length>LIMITS.keys)fail('keyframe count');const times=new Set();for(const k of p.keys){if(!finite(k.time,0,a.duration)||!checkTransform(k)||times.has(k.time))fail('invalid keyframe');times.add(k.time);}}}
  for(const a of value.assets)validatePhysics(a);
  if(!value.world||!mids.has(value.world.groundMaterialId)||!Array.isArray(value.world.instances)||value.world.instances.length>LIMITS.instances)fail('world');
