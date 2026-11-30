@@ -1,5 +1,6 @@
 import {lightPathBench,opticsBench} from './studio-equipment.js';
 import {asset, part, seedLibrary, stamp, transform} from './model.js';
+import {listeningTests} from './listening-tests.js';
 import {exampleWorlds} from './example-worlds.js';
 import {jointDefaults} from './physics-data.js';
 
@@ -125,6 +126,7 @@ function fractureBench(){
 
 export const studioTests = [
   {id:'library',name:'My library'},
+  ...listeningTests,
   ...exampleWorlds,
   {id:'light-paths',name:'Lens focus and mirror bounce',create:lightPathBench,framing:{direction:[3,2.3,5],groundMargin:.45},guide:'Select a mount and rotate it to move the light on the floor. Lamp cones point along local −Z. Change the cone angle in Materials.'},
   {id:'optics',name:'Cups, balls and lenses',create:opticsBench,tool:'lift',guide:'Inspect the open cups and curved lenses, then grab material or place another sample.'},

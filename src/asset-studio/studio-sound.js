@@ -108,8 +108,8 @@ export class StudioSound{
   if(document.hidden)void this.ctx.suspend().catch(()=>{});
   else void this.ctx.resume().catch(()=>{});
  }
- buffer(kind,mat,size){
-  const tone=acousticMaterial(mat),band=Math.round(3*Math.log2(clamp(size,.04,5))),variation=this.serial++%3;
+ buffer(kind,mat,size,variation=this.serial++%3){
+  const tone=acousticMaterial(mat),band=Math.round(3*Math.log2(clamp(size,.04,5)));
   const key=[kind,Math.round(tone.hard*6),Math.round(tone.ring*8),band,variation].join('/');
   let buffer=this.cache.get(key);
   if(!buffer){
@@ -120,29 +120,34 @@ export class StudioSound{
   }
   return buffer;
  }
- play(kind,point,material={},level=.5,size=.4){
+ play(kind,point,material={},level=.5,size=.4,variation){
   if(!this.active||!point||!(level>.008)||this.voices.size>=MAX_VOICES)return;
   const ctx=this.ctx,now=ctx.currentTime;
   if(now<(this.cooldowns.get(kind)??0))return;
   const ear=this.view.camera.position,source=new Vector3().copy(point);
   if(source.distanceToSquared(ear)>65**2)return;
   this.cooldowns.set(kind,now+(kind==='scrape'?.075:kind==='breaker'?.19:.024));
-  const path=this.acoustics.paths(ear,source),buffer=this.buffer(kind,material,size);
-  const audio=spatialVoice(ctx,this.medium,buffer,ear,source,path,level,1+.055*this.random());
+  const path=this.acoustics.paths(ear,source),buffer=this.buffer(kind,material,size,variation);
+  const audio=spatialVoice(ctx,this.medium,buffer,ear,source,path,level,variation===undefined?1+.055*this.random():1);
   const voice={source,track:audio.track,stop:()=>{
    clearTimeout(voice.timer);audio.stop();this.voices.delete(voice);
   }};
   this.voices.add(voice);voice.timer=setTimeout(voice.stop,(audio.duration+.10)*1000);
+  return path;
  }
- update(now,settings,physics,running,walking){
-  if(!this.active)return;
-  const view=this.view,camera=view.camera,ear=camera.position,t=this.ctx.currentTime;
+ updateListener(){
+  const camera=this.view.camera,ear=camera.position;
   const listener=this.ctx.listener,forward=camera.getWorldDirection(new Vector3()),up=new Vector3(0,1,0).applyQuaternion(camera.quaternion);
   position(listener,ear);
   if(listener.forwardX){
    listener.forwardX.value=forward.x;listener.forwardY.value=forward.y;listener.forwardZ.value=forward.z;
    listener.upX.value=up.x;listener.upY.value=up.y;listener.upZ.value=up.z;
   }else listener.setOrientation(...forward.toArray(),...up.toArray());
+ }
+ update(now,settings,physics,running,walking){
+  if(!this.active)return;
+  const view=this.view,ear=view.camera.position,t=this.ctx.currentTime;
+  this.updateListener();
   const traceDue=now>=this.nextTrace;
   if(traceDue){this.nextTrace=now+250;this.acoustics.sync(view,physics);}
   if(this.pending.length){

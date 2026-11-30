@@ -46,7 +46,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  <header><label class="studio-test-label">Studio test<select id="studio-test">${studioTests.map(t=>'<option value="'+t.id+'">'+t.name+'</option>').join('')}</select></label><select id="studio-mode" aria-label="Workspace"><option value="world">World · place assets</option><option value="asset">Asset · sculpt / paint / animate</option></select><button id="studio-controls" aria-expanded="true">Hide controls</button><button id="studio-undo">Undo</button><button id="studio-redo">Redo</button><button id="studio-save">Save locally</button><button id="studio-export">Export library</button><button id="studio-import">Import library</button><input id="studio-file" type="file" accept="application/json,.json" hidden></header>
  <section class="studio-viewport"><canvas id="studio-canvas" aria-label="Asset studio 3D viewport" tabindex="0"></canvas><span id="studio-crosshair" aria-hidden="true" hidden>+</span><span id="studio-hover-material" hidden></span><div id="studio-hint">Left: active tool · right drag: orbit · middle drag: pan · wheel: zoom · F: frame placements</div>${sculptToolbar}<div class="studio-readouts"><div id="studio-notice" role="status" aria-live="polite"></div><div id="studio-comparison"></div><div id="studio-rates"></div></div></section>
  <aside>
- <fieldset><legend>Sound</legend><label class="studio-check"><input id="studio-sound" type="checkbox"> Enable studio sound</label><label>Volume<input id="studio-volume" type="range" min="0" max="100" step="1" value="60"></label><output id="studio-sound-status" aria-live="polite"></output></fieldset>
+ <fieldset><legend>Sound</legend><label class="studio-check"><input id="studio-sound" type="checkbox"> Enable studio sound</label><label>Volume<input id="studio-volume" type="range" min="0" max="100" step="1" value="60"></label><output id="studio-sound-status" aria-live="polite"></output>${test.auditions?`<div id="studio-auditions"><div class="studio-audition-buttons">${test.auditions.map(({label})=>'<button type="button">'+escape(label)+'</button>').join('')}</div><output id="studio-audition-result" aria-live="polite"></output></div>`:''}</fieldset>
  <fieldset><legend>Asset library</legend><label>Asset<select id="studio-assets"></select></label><div class="studio-row"><button id="studio-new">New</button><button id="studio-copy-asset">Duplicate</button><button id="studio-edit">Edit asset</button></div><label id="studio-view-preset-row" hidden>Frame from<select id="studio-view-preset"><option value="">Current angle</option><option value="threeQuarter">Three-quarter</option><option value="front">Front</option><option value="side">Side</option><option value="top">Top</option></select></label><label>Name<input id="studio-asset-name" maxlength="100"></label><details id="studio-stage"><summary>Stage placement</summary><label>Uniform size (×)<input id="studio-stage-size" type="number" step=".05" min=".01" max="100" value="1"></label>${['offset','rotation'].map(kind=>'<label>'+(kind==='offset'?'Offset from placement point (m)':'Orientation (°)')+'<span class="studio-vector">'+['X','Y','Z'].map(axis=>'<span class="studio-stage-axis"><small>'+axis+'</small><input type="number" aria-label="Stage '+kind+' '+axis+'" id="studio-stage-'+kind+axis+'" step="'+(kind==='offset'?'.1':'1')+'" value="0"></span>').join('')+'</span></label>').join('')}</details><div class="studio-row"><button id="studio-place">Place selected asset</button><button id="studio-frame">Frame placements</button></div><div class="studio-row"><button id="studio-export-asset">Export asset</button><button id="studio-import-asset">Add from file</button><input id="studio-asset-file" type="file" accept="application/json,.json" hidden></div>${familyControls}<small id="studio-library-note">Edits update all placements of an asset. Duplicate it for an independent version.</small></fieldset>
  ${assemblyControls}
  <fieldset id="studio-world-controls"><legend>World</legend><label><input type="checkbox" id="studio-walk">First person</label>${test.seed===undefined?'':`<label>Garden seed<input id="studio-garden-seed" type="number" min="0" max="4294967295" step="1" value="${seed}" required></label><button id="studio-regrow">Regrow test</button><details open id="studio-climate-controls"><summary>Climate &amp; coastal fields</summary><label>Transect view<select id="studio-transect"><option value="overview">Coastal transect overview</option><option value="beach">Gulf beach &amp; berm pioneers</option><option value="wildlife">Shore wildlife</option><option value="nearshore">Nearshore wildlife &amp; seafloor</option><option value="foredune">Foredune crest &amp; sea oats</option><option value="swale">Interdunal swale pond &amp; reeds</option><option value="scrub">Backdune rosemary &amp; sand live oak</option></select></label><button id="studio-find-fauna" type="button">Find wildlife</button><label>Coastal field overlay<select id="studio-coastal-overlay"><option value="natural">Natural appearance</option><option value="moisture">Soil moisture &amp; water table</option><option value="saltSpray">Marine salt spray</option><option value="windExposure">Wind speedup &amp; lee shelter</option><option value="sandMobility">Aeolian sand mobility</option><option value="salinity">Groundwater salinity</option></select></label><label>Solar hour (h)<output id="studio-climate-solarHour-label"></output><input id="studio-climate-solarHour" type="range" min="0" max="24" step=".1"></label><label>Day of year<output id="studio-climate-dayOfYear-label"></output><input id="studio-climate-dayOfYear" type="range" min="1" max="365" step="1"></label><label>Tide / sea level (m)<output id="studio-climate-seaLevelOffset-label"></output><input id="studio-climate-seaLevelOffset" type="range" min="-.5" max="1" step=".02"></label><label>Annual rainfall (m/yr)<output id="studio-climate-precipitation-label"></output><input id="studio-climate-precipitation" type="range" min=".2" max="3.5" step=".05"></label><label>Cloud cover<output id="studio-climate-cloudCover-label"></output><input id="studio-climate-cloudCover" type="range" min="0" max="1" step=".02"></label><output id="studio-climate-readout" class="studio-field-readout"></output><output id="studio-ecology-readout" class="studio-field-readout"></output></details>`}<label>Ground material<select id="studio-ground"></select></label><label>Wind speed (m/s)<output id="studio-wind-speed-label"></output><input id="studio-wind-speed" type="range" min="0" max="${MAX_WIND_SPEED}" step=".5"></label><label>Wind heading (°)<output id="studio-wind-heading-label"></output><input id="studio-wind-heading" type="range" min="-180" max="180" step="1"></label><label>Wind turbulence<output id="studio-wind-turbulence-label"></output><input id="studio-wind-turbulence" type="range" min="0" max="1" step=".05"></label><button data-world-tool="splash" id="studio-splash">Ground impulse</button><button data-world-tool="lift" id="studio-lift">Grab / drop sphere</button><label>Grab radius (m)<output id="studio-grab-radius-label">0.45</output><input id="studio-grab-radius" type="range" min=".12" max="2.4" step=".01" value=".45"></label><label>Ground impulse force (N)<output id="studio-impact-label">5000</output><input id="studio-impact" type="range" min="100" max="50000" step="100" value="5000"></label><label>Placed object<select id="studio-instances"></select></label><div class="studio-row"><button id="studio-copy-instance">Duplicate placement</button><button id="studio-delete-instance">Remove</button></div><small>Wind drives waves and loose sand. Press Play to apply wind and water forces to parts and joints. Heading 0° blows toward +X, 90° toward +Z.</small></fieldset>
@@ -97,15 +97,45 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  const toggleSound=$('sound'),soundStatus=$('sound-status');
  function stopSound(message=''){
   physics?.setImpactListener(null);sound.stop();toggleSound.checked=false;soundStatus.textContent=message;
+  if(test.auditions)$('audition-result').textContent='';
  }
- toggleSound.onchange=async()=>{
-  if(!toggleSound.checked){stopSound();return;}
+ async function enableSound(){
+  toggleSound.checked=true;
   try{
-   await sound.start();if(!toggleSound.checked)return;
-   physics?.setImpactListener(sound.report);
+   if(sound.active)return true;
+   await sound.start();
+   if(!toggleSound.checked||disposed)return false;
+   if(physics&&physics.soundContacts?.report!==sound.report)physics.setImpactListener(sound.report);
    soundStatus.textContent='Spatial audio · CPU acoustic paths';
-  }catch(error){stopSound('Sound unavailable · '+error.message);}
- };
+   return true;
+  }catch(error){stopSound('Sound unavailable · '+error.message);return false;}
+ }
+ toggleSound.onchange=()=>toggleSound.checked?enableSound():stopSound();
+ if(test.auditions){
+  const result=$('audition-result');
+  for(const [i,button] of $('auditions').querySelectorAll('button').entries())button.onclick=async()=>{
+   if(!await enableSound()||mode!=='world')return;
+   const {label,listen}=test.auditions[i],cue=listen(view);
+   if(cue.message){result.textContent=cue.message;return;}
+   if(cue.ear){
+    if(walk.enabled)endWalk();
+    view.camera.position.copy(cue.ear);view.controls.target.copy(cue.target);view.controls.update();
+   }
+   if(!cue.point){
+    result.textContent=physics&&!playing?'Resume physics to hear the shore wash.':label+' · listening';
+    return;
+   }
+   // Refresh before the strike so the first sample uses the seat just selected.
+   sound.updateListener();sound.acoustics.sync(view,physics);
+   const path=sound.play(cue.kind,cue.point,cue.material,cue.level,cue.size,0);
+   if(!path){
+    result.textContent=view.camera.position.distanceTo(cue.point)>65?'Move closer to the source.':'Let the current sound finish, then try again.';
+    return;
+   }
+   const loss=-20*Math.log10(.06+.94*path.transmission);
+   result.textContent=label+' · '+path.direct.toFixed(1)+' m · '+loss.toFixed(1)+' dB direct loss · '+path.echoes.length+' early returns';
+  };
+ }
  $('volume').oninput=()=>sound.setVolume(Number($('volume').value)/100);
  const handleAudioVisibility=()=>sound.visibility();
  document.addEventListener('visibilitychange',handleAudioVisibility);
@@ -249,6 +279,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  function ensureVisible(){const ids=mode==='asset'?[selectedAsset]:[...new Set(library.world.instances.map(i=>i.assetId))];for(const id of ids){const a=library.assets.find(a=>a.id===id);if(a)for(const p of a.parts){const key=a.id+':'+p.id;if(!view.cache.has(key)&&!implicitStamp(p,library.materials)&&!supportedOptic(p,library.materials.find(m=>m.id===p.stamps[0]?.materialId)))dirty.add(key);}}pump();}
  let worldCamera=null;
  function switchMode(next){
+  if(test.auditions)$('auditions').hidden=next!=='world';
   if(markBrush.pending)markBrush.finish(false);
   if(mode==='world'&&next==='asset')worldCamera={position:view.camera.position.clone(),target:view.controls.target.clone()};
   if(mode==='asset'&&next==='world'&&worldCamera){
@@ -582,7 +613,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  $('diagnostics').textContent=`Sculpt grid: ${baker.gpu&&!baker.gpu.failed&&$('gpu').checked?baker.backend:($('cpu-shortcuts').checked?'CPU worker · exact allocation-light path':'CPU worker reference')}\nRendering & coastal fields: WebGL 2 Gaussian OIT · 60 FPS cap\nPhysics, material & microclimate fields: CPU Rapier WASM + CPU ecological solver`;
  refresh();sync();
  if(view.garden&&$('transect')){
-  $('transect').value='wildlife';$('transect').onchange();
+  $('transect').value=test.initialTransect??'wildlife';$('transect').onchange();
  }else view.frameWorld(library,test.framing);
  notice(loaded.message);boot.mark('Preparing isolated studio sculpt backend');if(cpuOnly){$('gpu').checked=false;$('gpu').disabled=true;}else await baker.init();$('validation').textContent=JSON.stringify(baker.validation,null,2);ensureVisible();
  let last=performance.now(),lastDraw=0,rateAt=last,frames=0;
