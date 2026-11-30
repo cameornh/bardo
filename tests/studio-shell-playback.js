@@ -14,13 +14,17 @@ function image(view,target){
 function visiblePixels(view,target,materials,draw){
  draw.call(view);
  const before=image(view,target);
+ // Freeze the ecological pose during the pair. A swaying reed or walking
+ // bird must not count as pixels contributed by the disabled material.
+ const update=view.garden.update;
+ view.garden.update=()=>{};
  const prior=materials.map(m=>m.colorWrite);
  let after;
  try{
   for(const material of materials)material.colorWrite=false;
   draw.call(view);
   after=image(view,target);
- }finally{materials.forEach((mat,i)=>{mat.colorWrite=prior[i];});}
+ }finally{view.garden.update=update;materials.forEach((mat,i)=>{mat.colorWrite=prior[i];});}
  let changed=0;
  for(let i=0;i<before.length;i+=4){
   if(Math.abs(before[i]-after[i])>8||Math.abs(before[i+1]-after[i+1])>8||Math.abs(before[i+2]-after[i+2])>8)changed++;
@@ -54,7 +58,7 @@ async function checkPlayback(compact){
   for(let i=0;i<600&&!view?.activePhysics;i++)await nextFrame();
   if(!view?.activePhysics)throw Error('Beach physics failed to start');
   const samples=[];
-  let terrainPixels,waterPixels;
+  let terrainPixels,waterPixels,wildlifePixels;
   for(const preset of ['overview','wildlife']){
    const select=document.querySelector('#studio-transect');
    select.value=preset;select.dispatchEvent(new Event('change'));
@@ -69,12 +73,16 @@ async function checkPlayback(compact){
     const ocean=view.oceanView;
     terrainPixels=visiblePixels(view,ocean.capture.source,[view.garden.terrain,view.garden.sandPatchTerrain],original);
     waterPixels=visiblePixels(view,ocean.capture.bulk,[ocean.mesh.material,ocean.breakingGrid.mesh.material],original);
+   }else{
+    document.querySelector('#studio-find-fauna').click();
+    const fauna=view.garden.fauna;
+    wildlifePixels=visiblePixels(view,view.oceanView.capture.source,[fauna.material,fauna.softMaterial],original);
    }
-   report.textContent=JSON.stringify({samples,terrainPixels,waterPixels},null,2);
+   report.textContent=JSON.stringify({samples,terrainPixels,waterPixels,wildlifePixels},null,2);
   }
   const error=gl.getError(),contextLost=gl.isContextLost();
-  const pass=samples.every(s=>s.glError===0&&s.physics>0)&&error===0&&!contextLost&&!errors.size&&terrainPixels>100&&waterPixels>100;
-  report.textContent=JSON.stringify({pass,samples,terrainPixels,waterPixels,size:[gl.drawingBufferWidth,gl.drawingBufferHeight],errors:[...errors],error,contextLost},null,2);
+  const pass=samples.every(s=>s.glError===0&&s.physics>0)&&error===0&&!contextLost&&!errors.size&&terrainPixels>100&&waterPixels>100&&wildlifePixels>100;
+  report.textContent=JSON.stringify({pass,samples,terrainPixels,waterPixels,wildlifePixels,size:[gl.drawingBufferWidth,gl.drawingBufferHeight],errors:[...errors],error,contextLost},null,2);
  }catch(e){document.body.append(report);report.textContent=String(e)+'\n'+[...errors].join('\n');}
  finally{window.dispatchEvent(new Event('pagehide'));StudioView.prototype.draw=original;console.error=logError;}
 }

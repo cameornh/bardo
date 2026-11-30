@@ -1,3 +1,4 @@
+import {coastalBrush} from './coastal-brush.js';
 import * as T from 'three';
 import {ReedTransparency} from './reed-transparency.js';
 import {waveHeight} from './wave-surface.js';
@@ -221,6 +222,9 @@ const reedVertex=`
  attribute vec3 along,sideways,tint,foliageOptics,leafAxis,growthPose;
  attribute vec4 quadLod,skin,leafRoot,site,siteTrait,siteSlope;
  uniform vec2 viewport,clipHeights;uniform float reedWindTime,lodSpeedScale;uniform vec4 horizonWind;uniform int reedWaterSide;uniform bool reedMirrorPass;uniform sampler2D poses,angles;
+ #if defined(CRISP_FOLIAGE) && !defined(REED_RANGE_ONLY) && REED_LOD < 2
+ varying vec3 vBrush;
+ #endif
  varying vec2 gaussian;varying vec3 worldPoint;varying float coverageScale,reedDepth,vSoft;
  #if !defined(REED_RANGE_ONLY) && !defined(REED_LIGHT_VERT)
  varying vec3 dye,normalW,vOptics;varying float haze;
@@ -382,7 +386,12 @@ const reedVertex=`
   vec2 off=vec2(a*gaussian.x,b*gaussian.x+minor*gaussian.y);
   // Conditional mean of the ellipsoid along the pixel ray. Its far end can
   // pass behind a solid even when the centre of a long blade is in front.
-  worldPoint=world+mat3(axis,width,third)*(px*(gaussian.x/a)+(py-px*(b/a))*(gaussian.y/minor));
+  vec3 local=px*(gaussian.x/a)+(py-px*(b/a))*(gaussian.y/minor);
+  worldPoint=world+mat3(axis,width,third)*local;
+  #if defined(CRISP_FOLIAGE) && !defined(REED_RANGE_ONLY) && REED_LOD < 2
+   vec2 fibreUV=position.xy*.71+position.z*.4+site.xz*.147+local.xy*vec2(length(along)*2.1,length(sideways)*6.5);
+   vBrush=vec3(fibreUV,mix(.86,.48,clamp(foliageOptics.x*2.,0.,1.)));
+  #endif
   vec4 clip=projectionMatrix*v;clip.xy+=off*2./viewport*clip.w;vec4 pointClip=projectionMatrix*viewMatrix*vec4(worldPoint,1.);
   reedDepth=pointClip.w;clip.z=pointClip.z/max(.03,reedDepth)*clip.w;gl_Position=clip;
   #ifdef CRISP_FOLIAGE
@@ -442,13 +451,21 @@ export class WetlandReeds{
   this.group=new T.Scene();
   const hasLightingSun=lighting.includes('sunDirection');
   this.transparency=new ReedTransparency(this.group,this.uniforms,reedVertex,waveHeight,lighting+medium+`
+   #if defined(CRISP_FOLIAGE) && !defined(REED_RANGE_ONLY) && REED_LOD < 2
+   ${coastalBrush}
+   varying vec3 vBrush;
+   vec3 botanicalDye(vec3 color){return coastalPigment(color,vBrush.xy,vBrush.z);}
+   #else
+   vec3 botanicalDye(vec3 color){return color;}
+   #endif
    uniform bool reedUnderwater;
    uniform vec3 hazeColor;
    ${hasLightingSun?'':'uniform vec3 sunDirection,sunColor;'}
    #ifdef REED_LIGHT_VERT
    varying vec3 vLit;
    vec3 reedLight(){
-    return reedUnderwater?inWater(vLit,length(worldPoint-cameraPosition)):vLit;
+    vec3 lit=botanicalDye(vLit);
+    return reedUnderwater?inWater(lit,length(worldPoint-cameraPosition)):lit;
    }
    #else
    varying vec3 vOptics;
@@ -465,9 +482,9 @@ export class WetlandReeds{
     float backLit=pow(max(0.,dot(viewDir,-sunD)),2.4)*trans*(.45+.55*wrapLight);
     vec3 sunSpec=sunColor*pow(max(0.,dot(nFace,normalize(sunD+viewDir))),26.)*(.04+.08*(1.-trans));
     float sunOcc=mix(.32,1.,sampleSunShadow(worldPoint,nFace));
-    vec3 lit=dye*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc)+sunSpec*sunOcc;
+    vec3 lit=botanicalDye(dye)*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc)+sunSpec*sunOcc;
     lit=mix(lit,hazeColor,haze);`:`
-    vec3 lit=dye*(.5*(env(n,1.)+env(-n,1.))+.42+.32*abs(dot(n,normalize(vec3(-.6,1.,.5)))));
+    vec3 lit=botanicalDye(dye)*(.5*(env(n,1.)+env(-n,1.))+.42+.32*abs(dot(n,normalize(vec3(-.6,1.,.5)))));
     lit=mix(lit,vec3(.38,.45,.48),haze);`}
     return reedUnderwater?inWater(lit,length(worldPoint-cameraPosition)):lit;
    }

@@ -1,3 +1,4 @@
+import {coastalBrush} from './coastal-brush.js';
 import * as T from 'three';
 import {INLAND_DIR_X, INLAND_DIR_Z, ALONG_DIR_X, ALONG_DIR_Z} from './coastal-climate.js';
 import {wrackCenter, bedPatch} from './coastal-props.js';
@@ -1518,13 +1519,14 @@ function pushSegment(out, x0, y0, z0, x1, y1, z1, radius, r, g, b, density, soft
   sx = 0; sy = -uz; sz = uy;
   sl = Math.hypot(sy, sz) || 1;
  }
+ const extent = jointExtent(len, radius);
  sx = (sx / sl) * radius;
  sy = (sy / sl) * radius;
  sz = (sz / sl) * radius;
  pushEllipsoid(
   out,
   (x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5,
-  ax, ay, az,
+  ax * extent, ay * extent, az * extent,
   sx, sy, sz,
   flatRatio,
   r, g, b,
@@ -1551,14 +1553,77 @@ function pushEllipsoid(out, cx, cy, cz, ax, ay, az, sx, sy, sz, thirdRatio, r, g
  });
 }
 
+// Joined lobes retain a cross-section at both anatomical endpoints. Limit the
+// overlap by chord width so slender toes and antennae keep their lengths.
+function jointExtent(halfLength, radius) {
+ return 1 + Math.min(.29, .56 * radius / Math.max(.00001, halfLength));
+}
+
 function pushSpanEllipsoid(out, ax, ay, az, bx, by, bz, sideX, sideY, sideZ, thirdRatio, r, g, b, density, soft, uw, rough = 0.42, metal = 0.0, trans = 0.0, bedClear = 0.05) {
+ const dx=(bx-ax)*.5, dy=(by-ay)*.5, dz=(bz-az)*.5;
+ const extent=jointExtent(Math.hypot(dx,dy,dz), Math.hypot(sideX,sideY,sideZ));
  pushEllipsoid(
   out,
   (ax + bx) * 0.5, (ay + by) * 0.5, (az + bz) * 0.5,
-  (bx - ax) * 0.5, (by - ay) * 0.5, (bz - az) * 0.5,
+  dx * extent, dy * extent, dz * extent,
   sideX, sideY, sideZ,
   thirdRatio, r, g, b, density, soft, uw, rough, metal, trans, bedClear
  );
+}
+
+// The feather mantle and fleshy fin roots share the same lighting normal where
+// they grow out of the trunk. Hard details and the free tips keep their own normal.
+function joinBodySkin(out, start, animal, nearby, plumage = false) {
+ const trunk=nearby ? {x:animal.x,y:animal.y,z:animal.z,forwardX:Math.cos(animal.yaw),
+  forwardZ:Math.sin(animal.yaw),length:animal.len*.49,width:animal.width*.5,height:animal.height*.45} : null;
+ for (let i=start;i<out.length;i++) {
+  const lobe=out[i];
+  lobe.plumage=plumage && lobe.rough>=.44 && lobe.rough<=.55;
+  if (trunk && lobe.soft<.24 && (plumage ? lobe.plumage : lobe.rough>=.15))
+   lobe.trunk=trunk;
+ }
+}
+
+function webbedFoot(out,leg,fx,fz,length,color,dens,webbed) {
+ const {footX:x,footY:y,footZ:z}=leg;
+ for(const toe of [-1,0,1]){
+  const forward=length*(1.-.28*Math.abs(toe)),spread=toe*length*.44;
+  pushSegment(out,x,y,z,x+fx*forward-fz*spread,y-length*.09,z+fz*forward+fx*spread,
+   length*.065,...color,.96*dens,.07,0,.7,.36);
+ }
+ if(webbed) pushEllipsoid(out,x+fx*length*.43,y-length*.052,z+fz*length*.43,
+  fx*length*.40,-length*.035,fz*length*.40,-fz*length*.26,0,fx*length*.26,
+  .13,...color,.96*dens,.07,0,.36);
+}
+
+function mantleFeathers(out,a,density,side,fx,fz,hl,hw,ht) {
+ // Covert tips lie on the curved flank. Sweep and roll them across the mantle
+ // so their roots stay inside the torso and just their trailing edges stand proud.
+ const lx=-fz*side,lz=fx*side;
+ for(let i=0;i<4;i++){
+  const t=i/3, aft=hl*(.16+.22*t), lateral=hw*(.34+.43*t);
+  const y=a.y+ht*(.88-.40*t*t);
+  const curl=ht*(.10+.08*t),span=hl*(.45-.08*t),width=hw*(.16-.03*t);
+  const tint=.90+.07*Math.cos(i*2.4);
+  pushEllipsoid(out,a.x-fx*aft+lx*lateral,y,a.z-fz*aft+lz*lateral,
+   -fx*span-lx*hw*.06,-curl,-fz*span-lz*hw*.06,
+   lx*width,-ht*.09*t,lz*width,.20,
+   a.color[0]*tint,a.color[1]*tint,a.color[2]*tint,.95*density,.10,0,.50);
+ }
+}
+
+function flightFeathers(out, a, dens, wx, wy, wz, tx, ty, tz, fx, fz, chord) {
+ // Imbricated vanes start under the hand wing and sweep aft. The outermost
+ // feathers extend furthest; their bases stay buried at every flap angle.
+ for (let i=0;i<5;i++) {
+  const t=i/5, base=.05+.64*t, end=.32+.67*t, sweep=chord*(.96-.45*t);
+  const tone=.70+.21*t;
+  const dark=a.speciesId==='laughing-gull'||a.speciesId==='sanderling';
+  const r=dark?.13:a.color[0], g=dark?.14:a.color[1], b=dark?.16:a.color[2];
+  pushSpanEllipsoid(out,wx+(tx-wx)*base,wy+(ty-wy)*base,wz+(tz-wz)*base,
+   wx+(tx-wx)*end-fx*sweep,wy+(ty-wy)*end-.03*chord,wz+(tz-wz)*end-fz*sweep,
+   fx*chord*.20,0,fz*chord*.20,.12,r*tone,g*tone,b*tone,.96*dens,.09,0,.5);
+ }
 }
 
 export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = []) {
@@ -1602,9 +1667,10 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const dy = cameraPos ? rawA.y - cameraPos.y : 0;
   const dz = cameraPos ? rawA.z - cameraPos.z : 0;
   const dist2 = dx * dx + dy * dy + dz * dz;
-  if (cameraPos && dist2 > maxD2) continue;
+  const reach = maxDist + (rawA.airborne ? Math.min(1.5, rawA.wingSpan || 0) * maxDist : 0);
+  if (cameraPos && dist2 > reach * reach) continue;
   const dist = Math.sqrt(dist2);
-  const fade = dist > maxDist * 0.72 ? clamp(1 - (dist - maxDist * 0.72) / (maxDist * 0.28), 0, 1) : 1;
+  const fade = clamp((reach-dist)/(reach*.28),0,1);
 
   // Excavated damp burrow rim for Ghost Crabs & Fiddler Crabs
   if ((rawA.speciesId === 'ghost-crab' || rawA.speciesId === 'fiddler-crab') && rawA.burrowX !== undefined) {
@@ -1821,6 +1887,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   }
 
   if (a.speciesId === 'sanderling') {
+   const firstLobe=out.length;
    const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
    const ws = (a.wingSpan || a.len * 1.95) * 0.5;
    const pitch = a.pitch || 0;
@@ -1847,6 +1914,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      const shX = a.x + lx * s * hw * 0.55 + fx * hl * 0.06, shY = a.y + ht * 0.22, shZ = a.z + lz * s * hw * 0.55 + fz * hl * 0.06;
      const wrX = a.x + lx * s * iw + fx * hw * 0.28, wrY = shY + flap * ws * 0.42, wrZ = a.z + lz * s * iw + fz * hw * 0.28;
      const tipX = a.x + lx * s * (iw + ow) - fx * hw * 0.88, tipY = shY + outerFlap * ws * 0.72, tipZ = a.z + lz * s * (iw + ow) - fz * hw * 0.88;
+     if (detailFull) flightFeathers(out,a,dens,wrX,wrY,wrZ,tipX,tipY,tipZ,fx,fz,hw);
      pushSpanEllipsoid(out, shX, shY, shZ, wrX, wrY, wrZ, fx * hw * 1.18, 0, fz * hw * 1.18, 0.17, a.color[0], a.color[1], a.color[2], 0.96 * dens, 0.07, 0, 0.48, 0.0, 0.0, 0.12);
      pushSpanEllipsoid(out, wrX, wrY, wrZ, tipX, tipY, tipZ, fx * hw * 0.72, 0, fz * hw * 0.72, 0.17, 0.18, 0.17, 0.16, 0.96 * dens, 0.07, 0, 0.50, 0.0, 0.0, 0.14);
     }
@@ -1855,14 +1923,17 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      pushEllipsoid(out, a.x - fx * hl * 0.22 + lx * s * hw * 0.70, a.y + ht * 0.12, a.z - fz * hl * 0.22 + lz * s * hw * 0.70, fx * hl * 0.62, -0.008, fz * hl * 0.62, lx * hw * 0.24, 0, lz * hw * 0.24, 0.55, a.color[0] * 0.76, a.color[1] * 0.74, a.color[2] * 0.72, 0.95 * dens, 0.07, 0, 0.50, 0.0, 0.0, 0.06);
     }
     for (const leg of a.bipedRig.legs) {
+     if(detailFull) webbedFoot(out,leg,fx,fz,a.len*.087,[.055,.055,.055],dens,false);
      pushSegment(out, leg.hipX, leg.hipY, leg.hipZ, leg.kneeX, leg.kneeY, leg.kneeZ, 0.0034, 0.055, 0.055, 0.055, 0.96 * dens, 0.07, 0, 0.9, 0.36, 0.0, 0.0, 0.03);
      pushSegment(out, leg.kneeX, leg.kneeY, leg.kneeZ, leg.footX, leg.footY, leg.footZ, 0.0026, 0.045, 0.045, 0.045, 0.96 * dens, 0.07, 0, 0.9, 0.38, 0.0, 0.0, 0.01);
     }
    }
+   joinBodySkin(out,firstLobe,a,detailFull,true);
    continue;
   }
 
   if (a.speciesId === 'laughing-gull' || a.speciesId === 'royal-tern') {
+   const firstLobe=out.length;
    const isTern = a.speciesId === 'royal-tern';
    const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
    const ws = (a.wingSpan || a.len * 2.75) * 0.5;
@@ -1899,9 +1970,9 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
     pushEllipsoid(out, hx + hfx * hw * 0.48, hy - hw * 0.08, hz + hfz * hw * 0.48, hfx * hw * 0.38, -hw * 0.06, hfz * hw * 0.38, hlx * hw * 0.40, 0, hlz * hw * 0.40, 0.78, headCol[0], headCol[1], headCol[2], 0.97 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.09);
     for (const s of [-1, 1]) {
      if (!isTern) {
-      pushEllipsoid(out, hx + hfx * hw * 0.12 + hlx * s * hw * 0.56, hy + hw * 0.12, hz + hfz * hw * 0.12 + hlz * s * hw * 0.56, hfx * hw * 0.22, 0, hfz * hw * 0.22, hlx * hw * 0.08, 0, hlz * hw * 0.08, 0.85, 0.95, 0.95, 0.94, 0.96 * dens, 0.07, 0, 0.45, 0.0, 0.0, 0.09);
+      pushEllipsoid(out, hx + hfx * hw * 0.12 + hlx * s * hw * 0.70, hy + hw * 0.12, hz + hfz * hw * 0.12 + hlz * s * hw * 0.70, hfx * hw * 0.22, 0, hfz * hw * 0.22, hlx * hw * 0.08, 0, hlz * hw * 0.08, 0.85, 0.95, 0.95, 0.94, 0.96 * dens, 0.07, 0, 0.45, 0.0, 0.0, 0.09);
      }
-     pushEllipsoid(out, hx + hfx * hw * 0.24 + hlx * s * hw * 0.52, hy + hw * 0.14, hz + hfz * hw * 0.24 + hlz * s * hw * 0.52, hfx * hw * 0.12, 0, hfz * hw * 0.12, hlx * hw * 0.10, 0, hlz * hw * 0.10, 0.9, 0.03, 0.03, 0.035, 0.98 * dens, 0.06, 0, 0.12, 0.0, 0.0, 0.09);
+     pushEllipsoid(out, hx + hfx * hw * 0.24 + hlx * s * hw * 0.75, hy + hw * 0.14, hz + hfz * hw * 0.24 + hlz * s * hw * 0.75, hfx * hw * 0.12, 0, hfz * hw * 0.12, hlx * hw * 0.10, 0, hlz * hw * 0.10, 0.9, 0.03, 0.03, 0.035, 0.98 * dens, 0.06, 0, 0.12, 0.0, 0.0, 0.09);
     }
    }
    if (isTern) {
@@ -1933,29 +2004,34 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      const cX = wrX + lx * s * ow * 0.22 - fx * hl * 0.10;
      const cY = wrY + (outerFlap - flap) * ws * 0.16;
      const cZ = wrZ + lz * s * ow * 0.22 - fz * hl * 0.10;
+     if (detailFull) flightFeathers(out,a,dens,wrX,wrY,wrZ,tipX,tipY,tipZ,fx,fz,hw);
      // Inner wing (secondary/coverts) + white/grey trailing edge + carpal wrist bridge + black-tipped primary blade
      pushSpanEllipsoid(out, shX, shY, shZ, wrX, wrY, wrZ, fx * hw * 1.18, 0, fz * hw * 1.18, 0.14, a.color[0], a.color[1], a.color[2], 0.97 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.16);
      pushSpanEllipsoid(out, wrX - fx * hw * 0.12, wrY, wrZ - fz * hw * 0.12, cX, cY, cZ, fx * hw * 0.96, 0, fz * hw * 0.96, 0.14, a.color[0] * 0.94, a.color[1] * 0.94, a.color[2] * 0.94, 0.97 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.16);
      pushSpanEllipsoid(out, cX, cY, cZ, tipX, tipY, tipZ, fx * hw * 0.62, 0, fz * hw * 0.62, 0.15, isTern ? a.color[0] * 0.82 : 0.05, isTern ? a.color[1] * 0.82 : 0.05, isTern ? a.color[2] * 0.84 : 0.06, 0.97 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.18);
     }
    } else if (detailMid && a.bipedRig?.legs) {
-    // Neat folded mantle wings flush against torso + crossed dark primaries resting above tail
+    // Folded mantle wings and crossed primaries above the tail.
     for (const s of [-1, 1]) {
+     if(detailFull) mantleFeathers(out,a,dens,s,fx,fz,hl,hw,ht);
      pushSpanEllipsoid(out, a.x + fx * hl * 0.20 + lx * s * hw * 0.70, a.y + ht * 0.16, a.z + fz * hl * 0.20 + lz * s * hw * 0.70, a.x - fx * hl * 0.72 + lx * s * hw * 0.56, a.y + ht * 0.08, a.z - fz * hl * 0.72 + lz * s * hw * 0.56, lx * hw * 0.26, 0, lz * hw * 0.26, 0.72, a.color[0] * 0.88, a.color[1] * 0.88, a.color[2] * 0.88, 0.97 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.06);
      pushSpanEllipsoid(out, a.x - fx * hl * 0.60 + lx * s * hw * 0.46, a.y + ht * 0.08, a.z - fz * hl * 0.60 + lz * s * hw * 0.46, a.x - fx * hl * 1.24 - lx * s * hw * 0.08, a.y + ht * 0.02, a.z - fz * hl * 1.24 - lz * s * hw * 0.08, lx * hw * 0.16, 0, lz * hw * 0.16, 0.56, isTern ? a.color[0] * 0.74 : 0.05, isTern ? a.color[1] * 0.74 : 0.05, isTern ? a.color[2] * 0.76 : 0.06, 0.96 * dens, 0.07, 0, 0.48, 0.0, 0.0, 0.06);
     }
     if (!a.tucked) {
      const legCol = isTern ? [0.06, 0.06, 0.06] : [0.22, 0.08, 0.07];
      for (const leg of a.bipedRig.legs) {
+      if(detailFull) webbedFoot(out,leg,fx,fz,a.len*.095,legCol,dens,true);
       pushSegment(out, leg.hipX, leg.hipY, leg.hipZ, leg.kneeX, leg.kneeY, leg.kneeZ, 0.0052, legCol[0], legCol[1], legCol[2], 0.96 * dens, 0.07, 0, 0.92, 0.32, 0.0, 0.0, 0.03);
       pushSegment(out, leg.kneeX, leg.kneeY, leg.kneeZ, leg.footX, leg.footY, leg.footZ, 0.0040, legCol[0], legCol[1], legCol[2], 0.96 * dens, 0.07, 0, 0.92, 0.34, 0.0, 0.0, 0.01);
      }
     }
    }
+   joinBodySkin(out,firstLobe,a,detailFull,true);
    continue;
   }
 
   if (a.speciesId === 'atlantic-stingray') {
+   const firstLobe=out.length;
    const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
    const buried = a.state === 'buried-resting';
    const dc = buried ? mixRGB(a.color, [0.54, 0.49, 0.39], 0.40) : a.color;
@@ -2001,10 +2077,12 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    } else {
     pushEllipsoid(out, a.x, a.y, a.z, fx * hl * 0.88, 0, fz * hl * 0.88, lx * hw, 0, lz * hw, ht / hw, dc[0], dc[1], dc[2], 0.95 * dens, 0.07, uw, 0.24, 0.0, 0.0, 0.03);
    }
+   joinBodySkin(out,firstLobe,a,detailFull);
    continue;
   }
 
   if (a.speciesId === 'bonnethead-shark') {
+   const firstLobe=out.length;
    const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
    const bank = a.roll || 0;
    const nodes = a.fishSpine?.nodes;
@@ -2043,6 +2121,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    } else {
     pushEllipsoid(out, a.x, a.y, a.z, fx * hl, 0, fz * hl, lx * hw, 0, lz * hw, ht / hw, a.color[0], a.color[1], a.color[2], 0.96 * dens, 0.06, uw, 0.18, 0.0, 0.0, 0.07);
    }
+   joinBodySkin(out,firstLobe,a,detailFull);
    continue;
   }
 
@@ -2171,6 +2250,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   }
 
   if (a.speciesId === 'racerunner') {
+   const firstLobe=out.length;
    // Smooth connected serpentine spine: snout -> striped trunk -> tapering whip tail
    const rawNodes = a.lizardSpine?.nodes;
    const hasValidSpine = Array.isArray(rawNodes) && rawNodes.length >= 4 && Number.isFinite(rawNodes[0]?.x) && Number.isFinite(rawNodes[rawNodes.length - 1]?.x);
@@ -2215,6 +2295,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      pushSegment(out, n2.x + fx * hl * 0.08 + lx * side * hw * 0.58, n2.y - ht * 0.06, n2.z + fz * hl * 0.08 + lz * side * hw * 0.58, n2.x - fx * fFoot - fx * hl * 0.12 + lx * side * hw * 1.72, footY, n2.z - fz * fFoot - fz * hl * 0.12 + lz * side * hw * 1.72, hw * 0.28, cB[0] * 0.88, cB[1] * 0.88, cB[2] * 0.88, 0.93 * dens, 0.06, uw, 0.88, 0.36, 0.0, 0.0, 0.0);
     }
    }
+   joinBodySkin(out,firstLobe,a,detailFull);
    continue;
   }
 
@@ -2254,6 +2335,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    continue;
   }
 
+  const firstLobe=out.length;
   // Four distinct coastal fish morphotypes: baitfish, pompano, pinfish, killifish (100% opaque underwater hulls)
   const pitch = a.pitch || 0;
   const bank = a.roll || 0;
@@ -2294,17 +2376,27 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    pushEllipsoid(out, a.x + fx * hl * 0.16, a.y, a.z + fz * hl * 0.16, fx * hl * 0.64, 0, fz * hl * 0.64, lx * hw, 0, lz * hw, ht / hw, a.color[0], a.color[1], a.color[2], 0.96 * dens, 0.06, uw, bodyRough, bodyMetal, 0.0, 0.06);
    pushEllipsoid(out, a.x + fx * hl * 0.10, a.y - ht * 0.24, a.z + fz * hl * 0.10, fx * hl * 0.52, 0, fz * hl * 0.52, lx * hw * 0.92, 0, lz * hw * 0.92, (ht * 0.62) / (hw * 0.92), a.accent[0], a.accent[1], a.accent[2], 0.95 * dens, 0.06, uw, bodyRough, bodyMetal * 0.8, 0.0, 0.04);
   }
+  joinBodySkin(out,firstLobe,a,detailFull);
  }
  return out;
 }
 
-function uploadEllipsoidInstance(dstCenter, dstAxis, dstSide, dstTint, dstProps, dstMat, idx, e) {
+function uploadEllipsoidInstance(buffers, idx, e) {
+ const {center:dstCenter, axis:dstAxis, side:dstSide, tint:dstTint, props:dstProps, mat:dstMat, core, axisFrame:axis}=buffers;
  const i3 = idx * 3, i4 = idx * 4;
  dstCenter[i3] = e.cx; dstCenter[i3 + 1] = e.cy; dstCenter[i3 + 2] = e.cz;
  dstAxis[i3] = e.ax; dstAxis[i3 + 1] = e.ay; dstAxis[i3 + 2] = e.az;
  dstSide[i3] = e.sx; dstSide[i3 + 1] = e.sy; dstSide[i3 + 2] = e.sz;
- dstTint[i3] = e.r; dstTint[i3 + 1] = e.g; dstTint[i3 + 2] = e.b;
+ dstTint[i4] = e.r; dstTint[i4 + 1] = e.g; dstTint[i4 + 2] = e.b;
+ dstTint[i4 + 3] = e.plumage ? .94 : .09 + .31 * e.rough;
  dstProps[i4] = e.thirdRatio; dstProps[i4 + 1] = e.density; dstProps[i4 + 2] = e.soft; dstProps[i4 + 3] = e.underwater;
+ const trunk=e.trunk;
+ core[i4+3]=trunk?.width ?? 0;
+ if (trunk) {
+  core[i4]=trunk.x;core[i4+1]=trunk.y;core[i4+2]=trunk.z;
+  axis[i4]=trunk.forwardX;axis[i4+1]=trunk.forwardZ;
+  axis[i4+2]=trunk.length;axis[i4+3]=trunk.height;
+ }
  dstMat[i4] = e.rough ?? 0.42; dstMat[i4 + 1] = e.metal ?? 0.0; dstMat[i4 + 2] = e.trans ?? 0.0; dstMat[i4 + 3] = e.bedClear ?? 0.05;
 }
 
@@ -2336,15 +2428,18 @@ export class CoastalFaunaView {
     center: new Float32Array(capacity * 3),
     axis: new Float32Array(capacity * 3),
     side: new Float32Array(capacity * 3),
-    tint: new Float32Array(capacity * 3),
+    tint: new Float32Array(capacity * 4),
     props: new Float32Array(capacity * 4),
     mat: new Float32Array(capacity * 4),
+    core: new Float32Array(capacity * 4), axisFrame: new Float32Array(capacity * 4),
    };
    g.setAttribute('instCenter', new T.InstancedBufferAttribute(bufs.center, 3).setUsage(T.DynamicDrawUsage));
    g.setAttribute('instAxis', new T.InstancedBufferAttribute(bufs.axis, 3).setUsage(T.DynamicDrawUsage));
    g.setAttribute('instSide', new T.InstancedBufferAttribute(bufs.side, 3).setUsage(T.DynamicDrawUsage));
-   g.setAttribute('instTint', new T.InstancedBufferAttribute(bufs.tint, 3).setUsage(T.DynamicDrawUsage));
+   g.setAttribute('instTint', new T.InstancedBufferAttribute(bufs.tint, 4).setUsage(T.DynamicDrawUsage));
    g.setAttribute('instProps', new T.InstancedBufferAttribute(bufs.props, 4).setUsage(T.DynamicDrawUsage));
+   g.setAttribute('instCore', new T.InstancedBufferAttribute(bufs.core, 4).setUsage(T.DynamicDrawUsage));
+   g.setAttribute('instFrame', new T.InstancedBufferAttribute(bufs.axisFrame, 4).setUsage(T.DynamicDrawUsage));
    g.setAttribute('instMat', new T.InstancedBufferAttribute(bufs.mat, 4).setUsage(T.DynamicDrawUsage));
    g.instanceCount = 0;
    return {g, bufs};
@@ -2353,20 +2448,9 @@ export class CoastalFaunaView {
   const opaque = initInstanced(MAX_FAUNA_ELLIPSOIDS);
   const soft = initInstanced(MAX_SOFT_FAUNA_ELLIPSOIDS);
   this.geometry = opaque.g;
-  this.instCenter = opaque.bufs.center;
-  this.instAxis = opaque.bufs.axis;
-  this.instSide = opaque.bufs.side;
-  this.instTint = opaque.bufs.tint;
-  this.instProps = opaque.bufs.props;
-  this.instMat = opaque.bufs.mat;
+  this.skinBuffers=opaque.bufs;this.softSkinBuffers=soft.bufs;
 
   this.softGeometry = soft.g;
-  this.softCenter = soft.bufs.center;
-  this.softAxis = soft.bufs.axis;
-  this.softSide = soft.bufs.side;
-  this.softTint = soft.bufs.tint;
-  this.softProps = soft.bufs.props;
-  this.softMat = soft.bufs.mat;
 
   const g = opaque.g;
 
@@ -2375,15 +2459,19 @@ export class CoastalFaunaView {
    sunDirection: view.uniforms.sunDirection ?? {value: new T.Vector3(-0.6, 1, 0.5).normalize()},
    sunColor: view.uniforms.sunColor ?? {value: new T.Color(1.1, 1.02, 0.88)},
    hazeColor: view.uniforms.hazeColor ?? {value: new T.Color(0.38, 0.45, 0.48)},
-   fadeDistance: {value: this.maxDist},
+   fadeDistance: {value: this.maxDist * 2.5},
   };
 
   const vertexShader = `
-   attribute vec3 instCenter, instAxis, instSide, instTint;
+   attribute vec3 instCenter, instAxis, instSide;
+   attribute vec4 instTint,instCore,instFrame;
    attribute vec4 instProps, instMat;
    uniform vec2 viewport;
    uniform float fadeDistance;
    varying vec2 vGaussian;
+   varying vec4 vCore,vFrame;
+   varying vec4 vBrush;
+   varying vec3 vBrushFront;
    varying vec3 vTint, vCenter, vRimWorld, vViewPos, vFlatN, vFrontW;
    varying vec4 vMat;
    varying float vThick, vDensity, vSoft, vUnderwater, vFlatBlend;
@@ -2431,25 +2519,34 @@ export class CoastalFaunaView {
     vFrontW = normalize(cameraPosition - instCenter);
     vec3 faceN = cLen > 1e-6 ? (-crossAS / cLen) : vFrontW;
     vFlatN = faceforward(faceN, -vFrontW, faceN);
-    vFlatBlend = clamp(smoothstep(0.45, 0.14, instProps.x) * 0.55, 0.0, 0.65);
+    vFlatBlend = clamp((1. - smoothstep(0.14, 0.45, instProps.x)) * 0.55, 0.0, 0.65);
     vec3 invRay = vec3(
      dot(vFrontW, instAxis) / max(1e-10, dot(instAxis, instAxis)),
      dot(vFrontW, instSide) / max(1e-10, dot(instSide, instSide)),
      dot(vFrontW, third) / max(1e-10, dot(third, third))
     );
     vThick = min(1.0 / max(1e-4, length(invRay)), max(lA, max(lB, lC)));
-    vTint = instTint;
+    // Material coordinates from the local covariance frame, including the front
+    // of the dome. They travel with each articulated lobe during flight.
+    vec3 radii=vec3(lA,lB,lC);
+    vBrush=vec4(sNorm*cutoff*radii,instTint.a);
+    vBrushFront=invRay*radii*vThick;
+    vCore=instCore;vFrame=instFrame;
+    vTint = instTint.rgb;
     vMat = instMat;
-    vDensity = instProps.y * smoothstep(fadeDistance + 2.0, fadeDistance - 5.0, dist);
+    vDensity = instProps.y * (1. - smoothstep(fadeDistance - 5.0, fadeDistance + 2.0, dist));
     vSoft = softC;
     vUnderwater = instProps.w;
    }
   `;
 
-  const makeFrag = (isOpaque) => lighting + reflectedSurfaceClip + `
+  const makeFrag = (isOpaque) => lighting + reflectedSurfaceClip + coastalBrush + `
    uniform vec3 hazeColor;
    uniform mat4 projectionMatrix;
    varying vec2 vGaussian;
+   varying vec4 vCore,vFrame;
+   varying vec4 vBrush;
+   varying vec3 vBrushFront;
    varying vec3 vTint, vCenter, vRimWorld, vViewPos, vFlatN, vFrontW;
    varying vec4 vMat;
    varying float vThick, vDensity, vSoft, vUnderwater, vFlatBlend;
@@ -2478,8 +2575,21 @@ export class CoastalFaunaView {
     vec3 nRad = dot(rawRad, rawRad) > 1e-8 ? normalize(rawRad) : normalize(vFrontW);
     vec3 nSurf = normalize(mix(nRad, normalize(vFlatN), vFlatBlend));
 
+    if(vCore.w>0.){
+     vec3 forward=vec3(vFrame.x,0.,vFrame.y),side=vec3(-vFrame.y,0.,vFrame.x);
+     vec3 offset=pSurf-vCore.xyz;
+     vec3 invAxes=1./max(vec3(.001),vec3(vFrame.z,vCore.w,vFrame.w));
+     vec3 q=vec3(dot(offset,forward),dot(offset,side),offset.y)*invAxes;
+     vec3 grad=q*invAxes;
+     vec3 normal=forward*grad.x+side*grad.y+vec3(0.,grad.z,0.);
+     float blend=.82*(1.-smoothstep(.12,.72,abs(length(q)-1.)));
+     nSurf=normalize(nSurf+blend*normal*inversesqrt(max(dot(normal,normal),.00001)));
+    }
     float sunVis = sampleSunShadow(pSurf, nSurf);
-    vec3 lit = shadeLit(vTint, nSurf, pSurf, vec4(vMat.x, vMat.y, 1.0, 0.0), sunVis);
+    vec3 q=vBrush.xyz+vBrushFront*dome;
+    vec2 uv=vec2(q.x*.75+q.z*.28,q.y+q.z*.85)*16.;
+    vec3 painted=coastalPigment(vTint,uv,vBrush.w);
+    vec3 lit = shadeLit(painted, nSurf, pSurf, vec4(vMat.x, vMat.y, 1.0, 0.0), sunVis);
 
     if (vMat.z > 0.01) {
      vec3 sunD = normalize(sunDirection);
@@ -2676,10 +2786,10 @@ export class CoastalFaunaView {
    const e = this.ellipsoids[i];
    if (e.soft >= 0.42) {
     if (sCount < MAX_SOFT_FAUNA_ELLIPSOIDS) {
-     uploadEllipsoidInstance(this.softCenter, this.softAxis, this.softSide, this.softTint, this.softProps, this.softMat, sCount++, e);
+     uploadEllipsoidInstance(this.softSkinBuffers, sCount++, e);
     }
    } else if (oCount < MAX_FAUNA_ELLIPSOIDS) {
-    uploadEllipsoidInstance(this.instCenter, this.instAxis, this.instSide, this.instTint, this.instProps, this.instMat, oCount++, e);
+    uploadEllipsoidInstance(this.skinBuffers, oCount++, e);
    }
   }
 

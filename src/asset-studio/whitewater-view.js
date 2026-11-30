@@ -17,6 +17,9 @@ export class WhitewaterView{
   geometry.instanceCount=0;
   const material=new THREE.ShaderMaterial({uniforms,depthWrite:false,transparent:true,
    vertexShader:wave+`flat varying vec3 centerView,surfaceNormal;attribute vec4 packet,style;attribute vec3 axis;uniform vec2 viewport;varying vec2 gaussian;varying vec4 appearance;
+   #ifdef COASTAL_PIGMENT
+    varying vec2 brushUV;
+   #endif
    void main(){
     vec3 p=packet.xyz;
     vec2 slope=vec2(0.);
@@ -36,12 +39,19 @@ export class WhitewaterView{
     vec3 jy=vec3(0.,1.,c.y/z)*projectionMatrix[1][1]*viewport.y*.5*packet.w/z;
     vec3 a=jx*M,b=jy*M;float xx=dot(a,a),yy=dot(b,b),xy=dot(a,b),minPixel=.17;
     float sx=sqrt(xx+minPixel),sy=xy/sx;gaussian=position.xy*2.6;
+    #ifdef COASTAL_PIGMENT
+     vec3 local=a*(gaussian.x/sx)+(b-a*(sy/sx))*(gaussian.y/sqrt(max(.001,yy+minPixel-sy*sy)));
+     brushUV=local.xy*vec2(.47,.73)+vec2(style.y*.71,style.w*.32);
+    #endif
     vec2 offset=vec2(sx*gaussian.x,sy*gaussian.x+sqrt(max(.001,yy+minPixel-sy*sy))*gaussian.y);
     vec4 clip=projectionMatrix*vec4(c,1.);clip.xy+=2.*offset*clip.w/viewport;
     gl_Position=clip;appearance=style;appearance.x*=smoothstep(.35*bound,2.*bound,z);
     appearance.x*=sqrt(max(0.,xx*yy-xy*xy)/max(.00001,(xx+minPixel)*(yy+minPixel)-xy*xy));
    }`,
    fragmentShader:lighting+`uniform mat4 projectionMatrix;uniform vec2 viewport;uniform sampler2D bulkDepth;
+   #ifdef COASTAL_PIGMENT
+    varying vec2 brushUV;uniform sampler2D grainMap;uniform vec4 coastalWater;
+   #endif
    flat varying vec3 centerView,surfaceNormal;varying vec2 gaussian;varying vec4 appearance;void main(){
     gl_FragDepth=gl_FragCoord.z;
     if(appearance.z<.5){
@@ -57,13 +67,23 @@ export class WhitewaterView{
      if(wet>=1.||z>wet+err)discard;
      gl_FragDepth=min(z,wet-.00000012);
     }
-    float alpha=appearance.x*exp(-.5*dot(gaussian,gaussian));if(alpha<.005)discard;
+    float alpha=appearance.x*exp(-.5*dot(gaussian,gaussian));
+    #ifdef COASTAL_PIGMENT
+     if(coastalWater.x>.5 && appearance.z<.5)alpha*=exp2((texture2D(grainMap,brushUV).a-.5)*.9);
+    #endif
+    if(alpha<.005)discard;
     vec3 tint=mix(vec3(.94,.98,1.),vec3(.95,.79,.48),appearance.w*.7);
     gl_FragColor=vec4((env(vec3(0,1,0),1.)+vec3(.43))*tint,alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
    }`});
   this.cloud=new THREE.Mesh(geometry,material);this.cloud.frustumCulled=false;this.cloud.renderOrder=3;scene.add(this.cloud);
+ }
+ setCoastalPigment(grainMap){
+  const material=this.cloud.material;
+  material.uniforms.grainMap=grainMap;
+  material.defines.COASTAL_PIGMENT=1;
+  material.needsUpdate=true;
  }
  update(sea,camera){
   let count=0;

@@ -269,6 +269,10 @@ export class WetlandView{
      standCover=0.;`)
     .replace('if(granular){',isPatch?'if(false){':'if(granular){'),
    fragmentShader:(isPatch?'#define SAND_PATCH\n':'')+wetlandGLSL+reflectedSurfaceClip+habitat+'varying vec2 duneSlope;\nuniform vec4 coastalClimateA,coastalClimateB;\nuniform int coastalOverlay;\nuniform float causticTime;\nuniform bool sandPatchActive;\n'+bed.fragmentShader
+    .replace('pigmentFlecks(p,vec3(0,1,0),fleckAmount,base);',`
+     vec2 bedCoord=p.xz+survey;
+     vec3 pigmentPoint=vec3(dot(bedCoord,vec2(.91,.415))*.62,0.,dot(bedCoord,vec2(-.415,.91))*1.32);
+     pigmentFlecks(pigmentPoint,vec3(0,1,0),fleckAmount*mix(1.42,.84,vCoastalA.x),base);`)
     .replace(`if(granular){\n   const float d=${sandGradD};\n   float fade=1.-smoothstep(25.,65.,length(cameraPosition.xz-p.xz));\n   vec2 sSlope=vec2(sandHeight(p.xz-vec2(d,0))-sandHeight(p.xz+vec2(d,0)),sandHeight(p.xz-vec2(0,d))-sandHeight(p.xz+vec2(0,d)))/(2.*d);\n   vec2 lSlope=localSurface(p.xz).yz;\n   n=normalize(vec3((sSlope.x+lSlope.x)*fade,1.,(sSlope.y+lSlope.y)*fade));\n  }`,`vec2 sSlope=vec2(0.);float fade=0.;
   if(granular){
    fade=1.-smoothstep(25.,65.,length(cameraPosition.xz-p.xz));
@@ -426,6 +430,7 @@ export class WetlandView{
   this.props=new CoastalPropsView(view,lighting);
   this.ecology=new CoastalEcologySim();
   this.fauna=new CoastalFaunaView(view,lighting);
+  view.oceanView?.effects?.setCoastalPigment(view.uniforms.grainMap);
   this._lastSimClock=undefined;
   this._faunaSeed=undefined;
  }

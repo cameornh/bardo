@@ -1,3 +1,4 @@
+import {coastalBrush} from './coastal-brush.js';
 // Subtle, physically deposited static coastal detritus & benthic seafloor habitat
 // for Shell Island / St. Andrews State Park:
 // - 3D sculptural weathered driftwood across 6 archetypes & 4 weathering colorways
@@ -1083,7 +1084,7 @@ const propsVertex = /* glsl */`
  attribute vec4 propCenter,propColor;
  attribute vec3 propAxisA,propAxisB,propAxisC;
  uniform vec2 viewport;
- varying vec2 uvG;
+ varying vec2 uvG,vBrushUV;
  varying vec3 worldPos,vViewPos,vBaseCol,vSurfNorm;
  varying float vThick,vFade,vSoft,vRough,vHaze;
  void main(){
@@ -1116,8 +1117,9 @@ const propsVertex = /* glsl */`
   vec2 off=vec2(a*uvG.x,b*uvG.x+minor*uvG.y);
   vec3 sCoord=px*(uvG.x/a)+(py-px*(b/a))*(uvG.y/minor);
   worldPos=centerW+M*sCoord;
+  vBrushUV=propCenter.xz*.37+sCoord.xy*vec2(length(propAxisA)*2.4,length(propAxisB)*7.);
   vec3 uHat=A/max(1e-5,lA),vHat=B/max(1e-5,lB),nHat=C/max(1e-5,lC);
-  float endCurve=smoothstep(1.45,1.05,lA/max(1e-5,lB));
+  float endCurve=(1.-smoothstep(1.05,1.45,lA/max(1e-5,lB)));
   vSurfNorm=normalize(nHat+.32*(uHat*clamp(sCoord.x,-1.2,1.2)*endCurve+vHat*clamp(sCoord.y,-1.2,1.2)));
   vBaseCol=propColor.rgb;
   vRough=propColor.a;
@@ -1197,11 +1199,11 @@ export class CoastalPropsView {
    sunColor: view.uniforms.sunColor,
    hazeColor: view.uniforms.hazeColor
   };
-  const makeFrag = (isOpaque) => lighting + reflectedSurfaceClip + `
+  const makeFrag = (isOpaque) => lighting + reflectedSurfaceClip + coastalBrush + `
    uniform vec2 viewport;
    uniform mat4 projectionMatrix;
    uniform vec3 hazeColor;
-   varying vec2 uvG;
+   varying vec2 uvG,vBrushUV;
    varying vec3 worldPos,vViewPos,vBaseCol,vSurfNorm;
    varying float vThick,vFade,vSoft,vRough,vHaze;
    void main(){
@@ -1219,7 +1221,8 @@ export class CoastalPropsView {
     vec3 pView=vec3(vViewPos.xy*(depth/vz),-depth);
     vec4 dclip=projectionMatrix*vec4(pView,1.);
     gl_FragDepth=clamp(.5+.5*dclip.z/dclip.w,0.,1.);
-    vec3 lit=mix(shade(vBaseCol,normalize(vSurfNorm),worldPos,vec4(vRough,0.,1.,0.)),hazeColor,vHaze);
+    vec3 painted=coastalPigment(vBaseCol,vBrushUV,mix(.18,.88,smoothstep(.25,.85,vRough)));
+    vec3 lit=mix(shade(painted,normalize(vSurfNorm),worldPos,vec4(vRough,0.,1.,0.)),hazeColor,vHaze);
     gl_FragColor=vec4(lit,${isOpaque ? '1.0' : 'alpha'});
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
