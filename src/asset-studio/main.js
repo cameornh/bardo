@@ -156,7 +156,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     return;
    }
    const loss=-20*Math.log10(.06+.94*path.transmission);
-   result.textContent=label+' · '+path.direct.toFixed(1)+' m · '+loss.toFixed(1)+' dB direct loss · '+path.echoes.length+' early returns';
+   result.textContent=label+' · '+path.direct.toFixed(1)+' m · '+loss.toFixed(1)+' dB obstruction loss · '+path.echoes.length+' early returns';
   };
  }
  $('volume').oninput=()=>sound.setVolume(Number($('volume').value)/100);

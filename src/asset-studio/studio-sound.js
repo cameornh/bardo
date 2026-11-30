@@ -5,6 +5,9 @@ import {createRoomReverb,endWallReturn,roomResponse} from './room-reverb.js';
 import {windAt} from './wind.js';
 
 const RATE=24000,MAX_VOICES=12;
+// Anchor the direct field at the established five-metre listening seat.
+// The half-metre core bounds the gain when the listener touches a source.
+const SOURCE_RADIUS=.5,DIRECT_LEVEL_AT_1M=5/1.7;
 const clamp=(v,low,high)=>Math.max(low,Math.min(high,v));
 function smooth(param,value,now,lag=.1){param.setTargetAtTime(value,now,lag);}
 function position(node,p){
@@ -14,6 +17,16 @@ function position(node,p){
 function panner(ctx,p){
  const node=ctx.createPanner();node.panningModel='HRTF';node.rolloffFactor=0;
  position(node,p);return node;
+}
+
+export function createStudioOutput(ctx,destination=ctx.destination){
+ const dynamics=ctx.createDynamicsCompressor();
+ dynamics.threshold.value=-14;dynamics.ratio.value=5;
+ const master=ctx.createGain();master.gain.value=0;
+ dynamics.connect(master).connect(destination);
+ const medium=ctx.createBiquadFilter();medium.type='lowpass';medium.frequency.value=15500;medium.Q.value=.6;
+ medium.connect(dynamics);
+ return {medium,master};
 }
 
 // Schedule one source and its indirect paths on the audio clock. Also used by the offline stereo check.
@@ -26,10 +39,12 @@ export function spatialVoice(ctx,bus,buffer,ear,source,path,level,rate=1,room=nu
    const delay=ctx.createDelay(1);delay.delayTime.value=Math.min(.95,length/path.speed);
    const pan=panner(ctx,p);
    player.connect(filter).connect(gain).connect(delay).connect(pan).connect(bus);
-   nodes.push(filter,gain,delay,pan);return {filter,gain,delay};
+   nodes.push(filter,gain,delay,pan);return {filter,gain,delay,pan};
   };
-  const amp=clamp(level,0,1),dry=amp*(.06+.94*path.transmission)/(1+.14*path.direct);
-  const direct=addPath(source,path.direct,dry,380+15100*path.transmission**1.2);
+  const amp=clamp(level,0,1);
+  const dryGain=transmission=>amp*(.06+.94*transmission)*DIRECT_LEVEL_AT_1M/SOURCE_RADIUS;
+  const direct=addPath(source,path.direct,dryGain(path.transmission),380+15100*path.transmission**1.2);
+  direct.pan.distanceModel='inverse';direct.pan.refDistance=SOURCE_RADIUS;direct.pan.rolloffFactor=1;
   let tail=path.direct/path.speed;
   for(const echo of path.echoes){
    const depth=echo.length/path.speed;
@@ -48,7 +63,7 @@ export function spatialVoice(ctx,bus,buffer,ear,source,path,level,rate=1,room=nu
    track(ear,transmission,speed){
     const d=source.distanceTo(ear),t=ctx.currentTime;
     smooth(direct.filter.frequency,380+15100*transmission**1.2,t,.07);
-    smooth(direct.gain.gain,amp*(.06+.94*transmission)/(1+.14*d),t,.07);
+    smooth(direct.gain.gain,dryGain(transmission),t,.07);
     smooth(direct.delay.delayTime,Math.min(.95,d/speed),t,.09);
    },
    stop(){try{player.stop();}catch{}for(const node of nodes)node.disconnect();}
@@ -74,12 +89,8 @@ export class StudioSound{
    const Audio=globalThis.AudioContext??globalThis.webkitAudioContext;
    if(!Audio)throw Error('This browser has no Web Audio output.');
    const ctx=this.ctx=new Audio({latencyHint:'interactive'});
-   this.dynamics=ctx.createDynamicsCompressor();
-   this.dynamics.threshold.value=-14;this.dynamics.ratio.value=5;
-   this.master=ctx.createGain();this.master.gain.value=0;
-   this.dynamics.connect(this.master).connect(ctx.destination);
-   this.medium=ctx.createBiquadFilter();this.medium.type='lowpass';this.medium.frequency.value=15500;this.medium.Q.value=.6;
-   this.medium.connect(this.dynamics);
+   const output=createStudioOutput(ctx);
+   this.master=output.master;this.medium=output.medium;
    this.wind=this.noiseBed('lowpass',830,false);
    this.surf=this.noiseBed('bandpass',900,true);
    this.nextTrace=-Infinity;this.nextBird=0;this.nextFire=0;this.lastStep=null;

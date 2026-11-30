@@ -90,6 +90,7 @@ function selectListeningSpace(id){
     guide:'Strike the bell from the same five-metre seat in each room, or try a short handclap to hear the room decay on its own.',
     auditions:[
       {label:'Bell · reference seat',listen:view=>bellAudition(view,near)},
+      closeBell,
       {label:'Clap · reference seat',listen:view=>({...bellAudition(view,near),kind:'clap'})},
       {label:'Bell · back of room',listen:view=>bellAudition(view,back)},
       {label:'Strike from here',listen:view=>bellAudition(view)}
@@ -144,6 +145,7 @@ function birdCall(view, species) {
   return {ear,target:point,kind:nearest.speciesId,point,size:.24,level:.67};
 }
 
+const closeBell={label:'Bell · 0.5 m',listen:view=>bellAudition(view,[0,0,.5])};
 const beach = exampleWorlds.find(t => t.id === 'wetland');
 export const listeningTests = [
   {id:'audio-materials', name:'Sound · Material strikes', create:materialRoom, tool:'nudge',
@@ -155,7 +157,7 @@ export const listeningTests = [
     guide:'Compare the same bell from three seats equally far away. Then orbit or walk and strike it again from your own position.',
     auditions:[['Open path',[-3,.40,4]],['Through doorway',[0,.40,5]],['Behind stone',[3,.40,4]],['Strike from here']]
       .map(([label,offset])=>({label,listen:view=>bellAudition(view,offset)}))
-      .concat({label:'Clap · reference seat',listen:view=>({...bellAudition(view,[-3,.40,4]),kind:'clap'})})},
+      .concat(closeBell,{label:'Clap · reference seat',listen:view=>({...bellAudition(view,[-3,.40,4]),kind:'clap'})})},
   {...beach,id:'audio-coast',name:'Sound · Coastal field listening',initialTransect:'beach',
     guide:'Listen at the surf and inland, or locate a living bird and hear its call. Change wind speed to hear the shore respond.',
     auditions:[

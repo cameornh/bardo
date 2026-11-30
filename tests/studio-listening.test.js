@@ -116,6 +116,18 @@ test('enclosed listening rooms share one clear five-metre reference and keep the
   assert.ok(profiles.large.t60[2]>profiles.concert.t60[2]);
 });
 
+test('the close bell seat uses the same source and strike half a metre away in every space',()=>{
+  const base=bench('audio-paths');
+  for(const space of base.spaces){
+    const scene={...base,...base.selectSpace(space.id)},view=authoredView(scene.create());
+    const reference=scene.auditions[0].listen(view);
+    const close=scene.auditions.find(a=>a.label==='Bell · 0.5 m').listen(view);
+    assert.ok(Math.abs(close.ear.distanceTo(close.point)-.5)<1e-8);
+    assert.ok(close.point.equals(reference.point));
+    assert.deepEqual([close.kind,close.level,close.size,close.material],[reference.kind,reference.level,reference.size,reference.material]);
+  }
+});
+
 test('room response is causal, stereo and bounded, and absorption changes its decay',()=>{
   const s=bench('audio-paths').selectSpace('large'),lib=s.create();
   const response=roomResponse(s.roomLayout,lib);

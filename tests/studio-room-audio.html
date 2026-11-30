@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <title>Walls and echoes listening check</title>
 <h1>Walls and echoes listening check</h1>
-<p>Renders the same five-metre handclap into stereo audio in each space.</p>
+<p>Compares the same handclap across five spaces and measures the concert-hall bell at different distances through the studio output mixer.</p>
 <pre id="report" role="status">Rendering…</pre>
 <script type="module">
 import {Group,Vector3} from 'three';
@@ -10,7 +10,7 @@ import {listeningTests} from '../src/asset-studio/listening-tests.js';
 import {AcousticScene} from '../src/asset-studio/sound-paths.js';
 import {synthesize} from '../src/asset-studio/sound-synthesis.js';
 import {createRoomReverb,endWallReturn,roomResponse} from '../src/asset-studio/room-reverb.js';
-import {spatialVoice} from '../src/asset-studio/studio-sound.js';
+import {createStudioOutput,spatialVoice} from '../src/asset-studio/studio-sound.js';
 const base=listeningTests.find(t=>t.id==='audio-paths'),rate=24000;
 
 // T20 from the integrated energy between -5 and -25 dB of the late
@@ -22,7 +22,7 @@ function t20(buffer,start,band){
  const t=db=>power.findIndex((v,i)=>i>=start&&v<sum*10**(db/10));
  return 3*(t(-25)-t(-5))/rate;
 }
-async function render(id){
+async function render(id,distance=null){
  const test={...base,...base.selectSpace(id)},lib=test.create(),view={library:lib,mode:'world',camera:{position:new Vector3()},groups:new Map(),
    groundSurface:lib.materials.find(m=>m.id===lib.world.groundMaterialId)};
  for(const inst of lib.world.instances){
@@ -31,10 +31,18 @@ async function render(id){
    for(const p of lib.assets.find(a=>a.id===inst.assetId).parts){const o=new Group();o.userData.partId=p.id;group.add(o);}
    group.updateMatrixWorld();view.groups.set(inst.id,group);
  }
- const {ear,point,kind,material,size}=test.auditions.find(a=>a.label==='Clap · reference seat').listen(view);view.camera.position.copy(ear);
+ const action=distance===null?'Clap · reference seat':'Bell · reference seat';
+ const {ear,point,kind,material,size,level}=test.auditions.find(a=>a.label===action).listen(view);
+ if(distance!==null)ear.copy(point).z+=distance;
+ view.camera.position.copy(ear);
  const acoustic=new AcousticScene();acoustic.sync(view,null);
  const path=acoustic.paths(ear,point);
  const ctx=new OfflineAudioContext(4,rate*5,rate),mix=ctx.createGain(),channels=ctx.createChannelMerger(4);
+ let bus=mix;
+ if(distance!==null){
+   const output=createStudioOutput(ctx,mix);
+   output.master.gain.value=.60**1.4;bus=output.medium;
+ }
  const stereo=ctx.createChannelSplitter(2);mix.connect(stereo);
  stereo.connect(channels,0,0);stereo.connect(channels,1,1);
  for(const [index,hz] of [250,4000].entries()){
@@ -49,22 +57,59 @@ async function render(id){
  const samples=synthesize(kind,material,size,17009,rate),buffer=ctx.createBuffer(1,samples.length,rate);buffer.copyToChannel(samples,0);
  let room;
  if(test.roomLayout){
-   const profile=roomResponse(test.roomLayout,lib);room=createRoomReverb(ctx,mix,profile);room.listen(ear);
+   const profile=roomResponse(test.roomLayout,lib);room=createRoomReverb(ctx,bus,profile);room.listen(ear);
    endWallReturn(acoustic,profile,ear,point,path);
  }
- const voice=spatialVoice(ctx,mix,buffer,ear,point,path,.86,1,room);
+ const voice=spatialVoice(ctx,bus,buffer,ear,point,path,level,1,room);
+ if(distance!==null)voice.track(ear,path.transmission,path.speed);
  const out=await ctx.startRendering();voice.stop();room?.dispose();
+ if(distance!==null){
+   const start=Math.round(rate*path.direct/path.speed),end=start+Math.round(.08*rate);
+   let attack=0,energy=0,peak=0;
+   for(let ch=0;ch<2;ch++)out.getChannelData(ch).forEach((v,i)=>{
+     if(i>=start&&i<end)attack+=v*v;
+     energy+=v*v;peak=Math.max(peak,Math.abs(v));
+   });
+   return {distance,attackDb:10*Math.log10(attack/(2*(end-start))),energyDb:10*Math.log10(energy/rate),peak};
+ }
  let total=0,tail=0;
  for(let ch=0;ch<2;ch++)out.getChannelData(ch).forEach((v,i)=>{total+=v*v;if(i>=.30*rate)tail+=v*v;});
  const start=Math.round((Math.max(path.direct,...path.echoes.map(e=>e.length))/343+buffer.duration+.025)*rate);
  return {id,latePercent:100*tail/total,lowSeconds:t20(out,start,2),highSeconds:t20(out,start,3)};
 }
+// Move during one sustained sound, including a normal occlusion/propagation
+// update after the move. Measure the same steady signal before and after.
+async function movingListenerDifference(){
+ const ctx=new OfflineAudioContext(2,rate,rate),output=createStudioOutput(ctx),ear=new Vector3(0,0,5);
+ output.master.gain.value=.60**1.4;
+ const z=ctx.listener.positionZ;z.setValueAtTime(5,0);z.setValueAtTime(5,.26);z.linearRampToValueAtTime(.5,.46);
+ const buffer=ctx.createBuffer(1,rate,rate),data=buffer.getChannelData(0);
+ for(let i=0;i<data.length;i++)data[i]=.06*Math.sin(i*2*Math.PI*440/rate);
+ const voice=spatialVoice(ctx,output.medium,buffer,ear,new Vector3(),{direct:5,transmission:1,speed:343,echoes:[]},.86);
+ const update=ctx.suspend(.48).then(()=>{ear.z=.5;voice.track(ear,1,343);return ctx.resume();});
+ const out=await ctx.startRendering();await update;voice.stop();
+ function energy(time){
+   let sum=0;
+   for(let ch=0;ch<2;ch++)for(const v of out.getChannelData(ch).subarray(rate*time,rate*(time+.1)))sum+=v*v;
+   return sum;
+ }
+ return 10*Math.log10(energy(.79)/energy(.14));
+}
+
 try{
  const rows=[];
  for(const s of base.spaces)rows.push(await render(s.id));
+ const proximity=[];
+ for(const d of [0,.25,.5,1,2,5,28])proximity.push(await render('concert',d));
  const [court,small,hallway,large,concert]=rows;
- const pass=court.latePercent<.001&&small.latePercent<hallway.latePercent&&hallway.latePercent<large.latePercent&&
+ const close=proximity.find(p=>p.distance===.5),reference=proximity.find(p=>p.distance===5),seats=proximity.filter(p=>p.distance>=.5);
+ const attackDifferenceDb=close.attackDb-reference.attackDb,wholeStrikeDifferenceDb=close.energyDb-reference.energyDb;
+ const movingListenerDb=await movingListenerDifference();
+ const distancePass=movingListenerDb>12&&attackDifferenceDb>14&&wholeStrikeDifferenceDb>8&&
+   seats.every((p,i)=>i===0||p.attackDb<seats[i-1].attackDb)&&
+   proximity.every(p=>Number.isFinite(p.energyDb)&&p.peak>0&&p.peak<1)&&Math.abs(proximity[1].attackDb-close.attackDb)<2;
+ const pass=distancePass&&court.latePercent<.001&&small.latePercent<hallway.latePercent&&hallway.latePercent<large.latePercent&&
    concert.latePercent>small.latePercent*10&&rows.slice(1).every(r=>r.lowSeconds>r.highSeconds&&r.highSeconds>0);
- document.querySelector('#report').textContent=JSON.stringify({pass,rows},null,2);
+ document.querySelector('#report').textContent=JSON.stringify({pass,rows,proximity,attackDifferenceDb,wholeStrikeDifferenceDb,movingListenerDb},null,2);
 }catch(e){document.querySelector('#report').textContent=String(e.stack||e);}
 </script>
