@@ -5,7 +5,7 @@ import {sampleWaveContact} from './fluid-forces.js';
 
 const stationary=new Vector3();
 export class AuthoredWaveContacts{
- constructor(){this.obstacles=[];this.collideDrop=(d,from)=>resolveParcel(this.obstacles,d,from);this.entries=[];this.cursor=0;this.at=0;}
+ constructor(){this.obstacles=[];this.collideDrop=(d,from,onHit)=>resolveParcel(this.obstacles,d,from,onHit);this.entries=[];this.cursor=0;this.at=0;}
  rebuild(view){
   this.entries=[];this.obstacles=[];this.cursor=0;this.at=0;
   for(const group of view.groups.values()){

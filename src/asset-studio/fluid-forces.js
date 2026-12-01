@@ -94,6 +94,12 @@ export function waveImpact(sim,record){
  const sea=sim.sea??sim.pondSea,entry=record.entryImpact,b=record.body;
  if(!entry&&(sea.speed<4||sea.time<(record.nextProbe||0)))return;
  const center=new Vector3().copy(record.probeCenter).applyQuaternion(b.rotation()).add(b.translation());
+ if(entry&&sim.soundContacts){
+  const fluid=sim.sea?sim.groundMaterial:sim.waterMaterial,size=Math.cbrt(record.fluidVolume);
+  const surface=sea.height(center.x,center.z);
+  sim.soundContacts.motion({x:center.x,y:surface+.006,z:center.z},record.colliders[0]?.soundMaterial,fluid,
+   size,Math.min(b.mass(),record.fluidVolume*fluid.density),Math.abs(b.linvel().y));
+ }
  sampleWaveContact(sea,record,center,record.probeRadius,b.linvel(),(origin,dir,reach)=>{
   const ray=new sim.R.Ray(origin,dir);
   const hit=sim.world.castRayAndGetNormal(ray,reach,true,undefined,undefined,undefined,undefined,c=>c.parent()?.handle===b.handle);

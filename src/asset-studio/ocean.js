@@ -261,7 +261,7 @@ export class WindSea {
   for(const {drop} of this.held||[]){drop.held=false;drop.vx=this.grip.vx;drop.vy=this.grip.vy;drop.vz=this.grip.vz;}
   this.held=null;this.grip=null;
  }
- advance(dt,collide){
+ advance(dt,collide,onHit){
   this.sampleTime(this.time+dt);
   this.advanceBreakers();
   for(let k=this.crests.length-1;k>=0;k--){
@@ -295,9 +295,11 @@ export class WindSea {
    d.vx+=(this.airX*.26-d.vx)*drag;d.vz+=(this.airZ*.26-d.vz)*drag;
    const from=collide?{x:d.x,y:d.y,z:d.z}:null;
    d.vy-=9.81*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;
-   if(from)collide(d,from);
-   if(this.bedHeight&&d.vy<0&&d.y-d.r<=this.bedHeight(d.x,d.z)&&this.bedHeight(d.x,d.z)>this.height(d.x,d.z)){this.drops.splice(i,1);this.returnDrop(d);continue;}
-   if(d.vy<0&&d.y+d.r<=this.height(d.x,d.z)){this.returnDrop(d);this.drops.splice(i,1);if(d.r>.065&&!d.windCrest&&i%3===0)this.ripple(d.x,d.z,Math.min(.023,d.r*.12));}
+   if(from)collide(d,from,onHit);
+   if(this.bedHeight&&d.vy<0&&d.y-d.r<=this.bedHeight(d.x,d.z)&&this.bedHeight(d.x,d.z)>this.height(d.x,d.z)){
+    onHit?.(d,-d.vy,true);this.drops.splice(i,1);this.returnDrop(d);continue;}
+   if(d.vy<0&&d.y+d.r<=this.height(d.x,d.z)){
+    onHit?.({x:d.x,y:this.height(d.x,d.z)+.006,z:d.z,r:d.r},-d.vy,false);this.returnDrop(d);this.drops.splice(i,1);if(d.r>.065&&!d.windCrest&&i%3===0)this.ripple(d.x,d.z,Math.min(.023,d.r*.12));}
   }
  }
 }

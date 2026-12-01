@@ -1,7 +1,8 @@
 import {Vector3} from 'three';
+import {motionSound,workLevel} from './sound-contacts.js';
 import {layerTops} from './sound-media.js';
 import {AcousticScene} from './sound-paths.js';
-import {acousticMaterial,birdSounds,impactResponse,noiseGenerator,synthesize} from './sound-synthesis.js';
+import {birdSounds,impactResponse,noiseGenerator,synthesize} from './sound-synthesis.js';
 import {createRoomReverb,endWallReturn,roomResponse} from './room-reverb.js';
 import {windAt} from './wind.js';
 
@@ -85,10 +86,36 @@ export class StudioSound{
   this.view=view;this.acoustics=new AcousticScene();this.volume=.60;
   this.voices=new Set();this.cache=new Map();this.cooldowns=new Map();this.pending=[];
   this.heardCrests=new WeakSet();this.heardBolts=new WeakSet();this.random=noiseGenerator(315906);this.serial=0;
+  this.heard={};this.tokens=5;this.tokenTime=0;
+  this.propLand=(id,point,radius,mass,speed)=>{
+   const material=view.library.materials.find(m=>m.id===id)??view.groundSurface;
+   this.report(motionSound(point,material,view.groundSurface,2*radius,mass,speed));
+  };
+  this.authoredDrop=(d,speed,bed)=>{
+   const fluid=view.waterMaterial;
+   if(!fluid)return;
+   const event=motionSound(d,fluid,bed===true?view.groundSurface:bed||fluid,2*d.r,4.189*d.r**3*fluid.density,speed);
+   if(event){event.parcel=true;this.report(event);}
+  };
   this.report=event=>{
-   if(!this.active||this.view.camera.position.distanceToSquared(event.point)>65**2)return;
-   this.pending.push(event);
-   this.pending.sort((a,b)=>b.level-a.level);
+   if(!event||!this.active)return;
+   const d=this.view.camera.position.distanceTo(event.point),extent=Math.max(.5,Math.min(5,event.size));
+   if(d>65+24*extent)return;
+   const cell=Math.max(.55,Math.min(3,extent)),p=event.point;
+   const key=[event.kind??'impact',event.material?.id,event.other?.id,
+    Math.floor(p.x/cell),Math.floor(p.y/cell),Math.floor(p.z/cell)].join('/');
+   let score=event.level*Math.sqrt(extent)/(1+d);
+   const same=this.pending.findIndex(e=>e.key===key);
+   const prior=this.pending[same];
+   if(prior?.parcel&&event.parcel){
+    const energy=prior.energy+event.energy;
+    event={...(score>prior.score?event:prior),level:workLevel(energy),energy};
+    score=event.level*Math.sqrt(extent)/(1+d);
+   }else if(prior&&prior.score>=score)return;
+   const entry={...event,key,score};
+   if(same>=0)this.pending[same]=entry;
+   else this.pending.push(entry);
+   this.pending.sort((a,b)=>b.score-a.score);
    if(this.pending.length>4)this.pending.pop();
   };
  }
@@ -125,7 +152,8 @@ export class StudioSound{
  }
  stop(){
   const ctx=this.ctx;if(!ctx)return;
-  this.ctx=null;this.acoustics.physics=null;this.acoustics.objects.length=0;this.pending.length=0;this.cache.clear();this.cooldowns.clear();
+  if(this.view.garden?.props)this.view.garden.props.onLand=null;
+  this.ctx=null;this.tokens=5;this.tokenTime=0;this.acoustics.physics=null;this.acoustics.objects.length=0;this.pending.length=0;this.cache.clear();this.cooldowns.clear();
   for(const voice of this.voices)voice.stop();
   this.room?.dispose();this.room=null;
   this.voices.clear();this.wind?.source.stop();this.surf?.source.stop();
@@ -137,30 +165,49 @@ export class StudioSound{
   if(document.hidden)void this.ctx.suspend().catch(()=>{});
   else void this.ctx.resume().catch(()=>{});
  }
- buffer(kind,mat,size,variation=this.serial++%3,other,sourceMedium){
+ buffer(kind,mat,size,variation=this.serial++%3,other,sourceMedium,speed=1){
   const band=Math.round(3*Math.log2(clamp(size,.04,5)));
-  const timbre=kind==='impact'?impactResponse(mat,other):{contact:acousticMaterial(mat).hard,ring:0};
+  const timbre=impactResponse(mat,other);
   // Added fluid mass shifts the modes of an immersed struck body and damps its ring.
   const loading=kind==='impact'&&sourceMedium?.phase==='liquid'
    ?Math.round(16*Math.min(2,sourceMedium.density/Math.max(1,mat.density??1700)*3))/16:0;
-  const key=[kind,loading,Math.round(timbre.contact*64),Math.round(timbre.ring*64),band,variation].join('/');
+  const fluid=mat.phase==='liquid'?mat:other;
+  const drag=kind==='splash'||kind==='breaker'?Math.log1p(fluid?.viscosity??0):0;
+  const drive=['scrape','splash','swish'].includes(kind)?Math.round(2*Math.log2(clamp(speed,.2,9))):0;
+  const key=[kind,loading,Math.round(drag*8),Math.round(timbre.grain*24),drive,Math.round(timbre.contact*64),Math.round(timbre.ring*64),band,variation].join('/');
   let buffer=this.cache.get(key);
   if(!buffer){
-   const samples=synthesize(kind,mat,2**(band/3),17009+variation*7919,RATE,other,loading);
+   const samples=synthesize(kind,mat,2**(band/3),17009+variation*7919,RATE,other,loading,2**(drive/2));
    buffer=this.ctx.createBuffer(1,samples.length,RATE);buffer.copyToChannel(samples,0);
    if(this.cache.size>=48)this.cache.delete(this.cache.keys().next().value);
    this.cache.set(key,buffer);
   }
   return buffer;
  }
- play(kind,point,material={},level=.5,size=.4,variation,other){
-  if(!this.active||!point||!(level>.008)||this.voices.size>=MAX_VOICES)return;
+ play(kind,point,material={},level=.5,size=.4,variation,other,event){
+  if(!this.active||!point||!(level>.008))return;
   const ctx=this.ctx,now=ctx.currentTime;
-  if(now<(this.cooldowns.get(kind)??0))return;
+  const key=event?.key??kind;
+  if(now<(this.cooldowns.get(key)??0))return;
   const ear=this.view.camera.position,source=new Vector3().copy(point);
-  if(source.distanceToSquared(ear)>(kind==='thunder'?900:65)**2)return;
-  this.cooldowns.set(kind,now+(kind==='scrape'?.075:kind==='breaker'?.19:.024));
-  const path=this.acoustics.paths(ear,source),buffer=this.buffer(kind,material,size,variation,other,path.sourceMedium);
+  const radius=kind==='thunder'?4:event?clamp(size*.75,SOURCE_RADIUS,5):SOURCE_RADIUS;
+  if(source.distanceToSquared(ear)>(kind==='thunder'?900:event?65+24*Math.max(.5,size):65)**2)return;
+  if(event){
+   this.tokens=Math.min(5,this.tokens+Math.max(0,now-this.tokenTime)*20);this.tokenTime=now;
+   // Leave an onset available when a continuing scrape or shower fills the mix.
+   if(this.tokens<(event.parcel||kind==='scrape'||kind==='swish'?2:1))return;
+  }
+  const priority=level*radius/(radius+ear.distanceTo(source));
+  if(this.voices.size>=MAX_VOICES){
+   let quiet;
+   for(const v of this.voices)if(!quiet||v.priority<quiet.priority)quiet=v;
+   if(priority<=quiet.priority*1.25)return;
+   quiet.stop();
+  }
+  if(event)this.tokens--;
+  if(this.cooldowns.size>=128)for(const [id,end] of this.cooldowns)if(end<=now)this.cooldowns.delete(id);
+  this.cooldowns.set(key,now+(kind==='scrape'?.075:kind==='breaker'?.19:.024));
+  const path=this.acoustics.paths(ear,source,event?.owners),buffer=this.buffer(kind,material,size,variation,other,path.sourceMedium,event?.speed);
   const indoors=this.roomLayout&&this.view.mode==='world';
   if(indoors){
    if(!this.room||this.roomDirty){
@@ -173,8 +220,9 @@ export class StudioSound{
    }
    this.room.listen(ear);endWallReturn(this.acoustics,this.response,ear,source,path);
   }
-  const audio=spatialVoice(ctx,this.medium,buffer,ear,source,path,level,variation===undefined?1+.055*this.random():1,indoors?this.room:null,kind==='thunder'?4:SOURCE_RADIUS);
-  const voice={source,hasEchoes:path.echoes.length>0,track:audio.track,stop:()=>{
+  const audio=spatialVoice(ctx,this.medium,buffer,ear,source,path,level,variation===undefined?1+.055*this.random():1,indoors?this.room:null,radius);
+  this.heard[kind]=(this.heard[kind]??0)+1;
+  const voice={source,priority,owners:event?.owners,hasEchoes:path.echoes.length>0,track:audio.track,stop:()=>{
    clearTimeout(voice.timer);audio.stop();this.voices.delete(voice);
   }};
   this.voices.add(voice);voice.timer=setTimeout(voice.stop,(audio.duration+.10)*1000);
@@ -192,8 +240,9 @@ export class StudioSound{
  update(now,settings,physics,running,walking){
   if(!this.active)return;
   const view=this.view,ear=view.camera.position,t=this.ctx.currentTime;
+  if(view.garden?.props)view.garden.props.onLand=this.propLand;
   this.updateListener();
-  const traceDue=now>=this.nextTrace;
+  const traceDue=now>=this.nextTrace||(this.acoustics.physics??null)!==(physics??null);
   if(traceDue){this.nextTrace=now+250;this.acoustics.sync(view,physics);}
   // Consume each flash at emission time. The transport delay is measured from
   // the current ear, independently of the delayed wildlife stimulus.
@@ -205,13 +254,13 @@ export class StudioSound{
   if(this.pending.length){
    const impulses=this.pending.splice(0);
    for(const e of impulses){
-    this.play('impact',e.point,e.material,e.level,e.size,undefined,e.other);
+    this.play(e.kind??'impact',e.point,e.material,e.level,e.size,undefined,e.other,e);
    }
   }
   if(!traceDue)return;
   this.room?.listen(ear,view.mode==='world');
   for(const voice of this.voices){
-   const route=voice.hasEchoes?this.acoustics.paths(ear,voice.source):this.acoustics.transport(ear,voice.source);
+   const route=voice.hasEchoes?this.acoustics.paths(ear,voice.source,voice.owners):this.acoustics.transport(ear,voice.source,voice.owners);
    if(voice.hasEchoes&&this.room&&view.mode==='world')endWallReturn(this.acoustics,this.response,ear,voice.source,route);
    voice.track(ear,route);
   }
@@ -275,8 +324,15 @@ export class StudioSound{
    this.nextFire=t+.24+.4*(1+this.random());
   }
   if(walking){
-   const bed=(physics?.sandTerrain??view.sand)?.height(ear.x,ear.z)??0;
-   if(this.lastStep&&this.lastStep.distanceToSquared(ear)>1.15**2&&Math.abs(ear.y-bed-1.62)<.13&&!submerged){
+   const bed=(physics?.sandTerrain??view.sand)?.height(ear.x,ear.z)??(sea?-Infinity:0);
+   const water=sea?.height(ear.x,ear.z)??-Infinity;
+   const inWater=water>bed&&ear.y-1.62<water;
+   if(this.lastStep&&inWater&&this.lastStep.distanceToSquared(ear)>1.05**2){
+    const point={x:ear.x,y:Math.min(ear.y-.24,water+.01),z:ear.z};
+    this.play(submerged?'swish':'splash',point,view.waterMaterial,.32,.20);
+    this.lastStep.copy(ear);
+   }
+   if(this.lastStep&&!inWater&&this.lastStep.distanceToSquared(ear)>1.15**2&&Math.abs(ear.y-bed-1.62)<.13){
     this.play('scrape',{x:ear.x,y:bed+.04,z:ear.z},view.groundSurface,.31,.2);this.lastStep.copy(ear);
    }else if(!this.lastStep)this.lastStep=ear.clone();
   }else this.lastStep=null;

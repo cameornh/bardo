@@ -35,7 +35,8 @@ export function selectScoop(sim,chunk,point,radius){
   const shapes=[],m=chunk.material;
   for(const cell of portion){
    const points=cell.points.flatMap(p=>p.toArray()),desc=sim.R.ColliderDesc.convexHull(Float32Array.from(points));
-   sim.world.createCollider(desc.setMass(cell.vol*m.density).setFriction(m.friction).setRestitution(m.restitution),body);
+   const collider=sim.world.createCollider(desc.setMass(cell.vol*m.density).setFriction(m.friction).setRestitution(m.restitution),body);
+   collider.soundMaterial=m;sim.soundContacts?.watch(collider);
    const bounds=new Box3().setFromArray(points);
    shapes.push({type:'box',center:bounds.getCenter(new Vector3()).toArray(),half:bounds.getSize(new Vector3()).multiplyScalar(.5).toArray(),materialId:m.id});
   }

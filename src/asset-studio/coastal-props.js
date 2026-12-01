@@ -1449,6 +1449,10 @@ export class CoastalPropsView {
    const targetRoll = Math.atan(hx);
 
    if (st.dy <= floorDy + 0.002) {
+    // Subtract the step's gravity so a supported prop never sounds like a fresh landing.
+    const arrival=-st.vy-9.81*dt;
+    if(arrival>.12)this.onLand?.(st.tile.items[g.itemIndices[0]]?.materialId,
+     {x:wx,y:groundNow+.006,z:wz},g.r,g.mass,arrival);
     st.dy = floorDy;
     st.vy = st.vy < -0.5 ? -st.vy * 0.18 : 0;
     const damp = Math.exp(-10 * dt);

@@ -56,12 +56,13 @@ export class StudioPhysics {
  const kind=mode==='world'?looseKind(p.groundMaterial):0,liquid=kind===2;p.sand=kind===1&&!reference?(sand??new WindSand(Number.isInteger(library.world.wetlandSeed)?new Wetland(library.world.wetlandSeed,library.world.climate,p.groundMaterial):null)):null;
  p.bearing=mode==='world'&&p.groundMaterial.phase==='solid'?new BearingLoad():null;
  p.sandTerrain=p.sand?new SandTerrain(p.sand,p.groundMaterial):null;
- p.pondDensity=p.sand?.landscape?library.materials.find(m=>m.id==='water')?.density:undefined;
+ p.waterMaterial=library.materials.find(m=>m.id==='water');
+ p.pondDensity=p.sand?.landscape?p.waterMaterial?.density:undefined;
  if(p.pondDensity){
   p.pondSea=sea??new WindSea(p.wind.speed,p.wind.heading,p.wind.turbulence);
   p.pondSea.seaLevel=library.world.climate?.seaLevelOffset??0;
   p.pondSea.coastal=p.sand?.landscape?{land:p.sand.landscape,waveDecayLen:p.sand.landscape.hydrology.waveDecayLen}:null;
-  p.pondSea.organicLoad=library.materials.find(m=>m.id==='water').organicLoad||0;
+  p.pondSea.organicLoad=p.waterMaterial.organicLoad||0;
   if(!sea)p.pondSea.bedHeight=(x,z)=>p.sandTerrain.height(x,z);
  }
  p.matter=new LooseMatter();p.dunes=new DuneContacts();p.sea=liquid?(sea??new WindSea(p.wind.speed,p.wind.heading,p.wind.turbulence)):null;
@@ -76,7 +77,7 @@ export class StudioPhysics {
  }catch(e){p.dispose();throw e;}
  }
 
- constructor(R,gravity){this.paintedHinges=new PaintedHinges();this.R=R;this.cuts=new GroundCuts();this.chunks=new Map();this.chunkSerial=0;this.parcelObstacles=[];this.collideDrop=(d,from)=>resolveParcel(this.parcelObstacles,d,from);this.world=new R.World({x:0,y:-gravity,z:0});this.world.timestep=1/120;this.world.numSolverIterations=8;this.bodies=new Map();this.joints=[];this.sections=[];this.structures=[];this.internalLinks=[];this.pulses=[];this.time=0;this.accumulator=0;this.steps=0;this.skipped=[];this.maxProxySpacing=0;this.motorEnabled=true;this.lastStepMs=0;this.colliderCount=0;}
+ constructor(R,gravity){this.paintedHinges=new PaintedHinges();this.R=R;this.cuts=new GroundCuts();this.chunks=new Map();this.chunkSerial=0;this.parcelObstacles=[];this.collideDrop=(d,from,onHit)=>resolveParcel(this.parcelObstacles,d,from,onHit);this.world=new R.World({x:0,y:-gravity,z:0});this.world.timestep=1/120;this.world.numSolverIterations=8;this.bodies=new Map();this.joints=[];this.sections=[];this.structures=[];this.internalLinks=[];this.pulses=[];this.time=0;this.accumulator=0;this.steps=0;this.skipped=[];this.maxProxySpacing=0;this.motorEnabled=true;this.lastStepMs=0;this.colliderCount=0;}
  async proxy(part){if(typeof Worker==='undefined')return collisionProxy(part);const worker=new Worker(new URL('./collision-worker.js',import.meta.url),{type:'module'});try{return await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Collision preparation exceeded six seconds; simplify or split this part.')),6000);worker.onmessage=({data})=>{clearTimeout(timer);data.error?reject(Error(data.error)):resolve(data.proxy);};worker.onerror=e=>{clearTimeout(timer);reject(Error(e.message));};worker.postMessage(part);});}finally{worker.terminate();}}
  async build(library,mode,assetId){
   const materials=new Map(library.materials.map(m=>[m.id,m]));
@@ -219,6 +220,7 @@ export class StudioPhysics {
     }
    }
    applyEnvironment(r,this.sea??this.pondSea,this.waterDensity,air,-this.world.gravity.y,dt,pool);
+   this.soundContacts?.wake(r);
   }
   const links=this.internalLinks.length?this.joints.concat(this.internalLinks):this.joints;
   for(const link of links){const {child,parent,j,support}=link,b=child.body,a=parent?.body||this.ground;
@@ -258,7 +260,7 @@ export class StudioPhysics {
   for(const r of this.bodies.values()){const p=r.body.translation(),rot=r.body.rotation();if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.z)||!Number.isFinite(rot.x)||!Number.isFinite(rot.y)||!Number.isFinite(rot.z)||!Number.isFinite(rot.w))throw Error('Physics stopped: non-finite body state');_v1.set(p.x,p.y,p.z);_q1.set(rot.x,rot.y,rot.z,rot.w);if(r.field.scale===1)r.matrix.compose(_v1,_q1,r.scale);else r.matrix.compose(_v1,_q1,_v2.copy(r.scale).multiplyScalar(r.field.scale));}
   if(this.paintedHinges.parts.size)this.paintedHinges.step(dt,this.wind,this.world.gravity.y,this.time);
   this.materialWorld?.step(this,dt);
-  (this.sea??this.pondSea)?.advance(dt,this.collideDrop);this.lastStepMs=performance.now()-start;
+  (this.sea??this.pondSea)?.advance(dt,this.collideDrop,this.soundContacts?.drop);this.lastStepMs=performance.now()-start;
  }
  advance(seconds){this.accumulator=Math.min(.1,this.accumulator+Math.max(0,seconds));let n=0;while(this.accumulator>=1/120&&n<12){this.step();this.accumulator-=1/120;n++;}return n/120;}
  dispose(){this.soundContacts?.dispose();this.soundContacts=null;this.stand?.dispose();this.stand=null;this.reedContacts?.events.free();this.reedContacts=null;this.world?.free();this.world=null;this.bodies.clear();this.structures.length=0;this.sections.length=0;this.internalLinks.length=0;this.joints.length=0;this.fractureMotion?.clear();this.matter.parts.clear();this.matter.beds.clear();}

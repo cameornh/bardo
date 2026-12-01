@@ -13,7 +13,8 @@ export function parcelObstacle(stamps,matrix,materials,playing=false){
  const spec=gridSpec(stamps,.25);
  if(!spec)return null;
  const lo=new Vector3(...spec.origin),hi=new Vector3(...spec.dims.map((v,i)=>lo.getComponent(i)+(v-1)*spec.h));
- return {stamps,matrix,local:new Box3(lo,hi),box:new Box3(),last:null,inverse:new Matrix4(),normal:new Matrix3()};
+ const face=materials?.find(m=>m.id===stamps.find(s=>s.mode==='add')?.materialId);
+ return {stamps,matrix,material:face,local:new Box3(lo,hi),box:new Box3(),last:null,inverse:new Matrix4(),normal:new Matrix3()};
 }
 function sync(o){
  const m=o.matrix();
@@ -69,7 +70,7 @@ function sweep(o,start,dir,length,radius){
  }
  return null;
 }
-export function resolveParcel(obstacles,drop,previous){
+export function resolveParcel(obstacles,drop,previous,onHit){
  if(!obstacles.length)return false;
  const start=new Vector3().copy(previous),target=new Vector3().copy(drop);
  const stretch=drop.held?1.30:1+Math.min(1.05,Math.hypot(drop.vx,drop.vy,drop.vz)*.16);
@@ -79,12 +80,13 @@ export function resolveParcel(obstacles,drop,previous){
   const direction=target.clone().sub(start),length=direction.length();if(length)direction.divideScalar(length);
   let hit=null;
   for(const obstacle of obstacles){
-   const next=sweep(obstacle,start,direction,hit?hit.t:length,radius);if(next&&(!hit||next.t<hit.t))hit=next;
+   const next=sweep(obstacle,start,direction,hit?hit.t:length,radius);if(next&&(!hit||next.t<hit.t)){hit=next;hit.material=obstacle.material;}
   }
   if(!hit){start.copy(target);break;}
   const {n,p,t}=hit,remaining=direction.multiplyScalar(Math.max(0,length-t));
   remaining.addScaledVector(n,-Math.min(0,remaining.dot(n)));
   const vn=drop.vx*n.x+drop.vy*n.y+drop.vz*n.z;
+  if(vn<-.12)onHit?.({x:p.x,y:p.y,z:p.z,r:drop.r},-vn,hit.material);
   if(vn<0){drop.vx=(drop.vx-1.1*vn*n.x)*.85;drop.vy=(drop.vy-1.1*vn*n.y)*.85;drop.vz=(drop.vz-1.1*vn*n.z)*.85;drop.foam=Math.min(.7,.12-vn*.075);}
   touched=true;start.copy(p);target.copy(p).add(remaining);
   // Recheck even a stationary parcel: the first correction can reveal a second contact.

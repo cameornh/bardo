@@ -181,7 +181,7 @@ export class AcousticScene{
   if(!this.profiles.has(material))this.profiles.set(material,acousticMedium(material));
   return this.profiles.get(material);
  }
- transport(from,to){
+ transport(from,to,emitters){
   const dir=to.clone().sub(from),length=dir.length(),spans=[];
   if(length>1e-7){
    dir.divideScalar(length);
@@ -193,6 +193,9 @@ export class AcousticScene{
     sim.world.intersectionsWithRay(ray,length,true,h=>{hits.push(h);return true;},
      undefined,undefined,undefined,sim.ground);
     for(const h of hits){
+     // A vibrating body radiates from its exposed skin. Its own contact-side
+     // geometry must not filter the sound as a separate intervening wall.
+     if(emitters?.includes(h.collider.parent()?.handle))continue;
      const exit=h.collider.castRay(back,length,true);
      if(exit>=0&&h.timeOfImpact<length-exit)
       spans.push({a:h.timeOfImpact,b:length-exit,material:h.collider.soundMaterial??sim.groundMaterial});
@@ -229,8 +232,8 @@ export class AcousticScene{
   }
   this.exposure=open/(probes.length/2);
  }
- paths(listener,source){
-  const route=this.transport(listener,source),direct=route.direct;
+ paths(listener,source,emitters){
+  const route=this.transport(listener,source,emitters),direct=route.direct;
   const candidates=[];
   const planes=this.floorEnabled?[{point:this.floorPoint,n:this.floorNormal,material:this.ground,response:this.floorResponse}]:[];
   if(this.ceiling)planes.push(this.ceiling);
@@ -266,7 +269,7 @@ export class AcousticScene{
     }
     c.p.prefix={seconds,gain,cutoff};
    }
-   const prefix=c.p.prefix,last=this.transport(c.p.via.at(-1),source);
+   const prefix=c.p.prefix,last=this.transport(c.p.via.at(-1),source,emitters);
    const gain=c.strength*prefix.gain*last.transmission;
    if(gain>.014)echoes.push({length:c.total,seconds:prefix.seconds+last.seconds,gain,
     polarity:c.p.polarity??1,direction:c.p.first,cutoff:Math.min(prefix.cutoff,last.cutoff)});

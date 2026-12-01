@@ -91,6 +91,11 @@ export function releaseOverloaded(sim,records,dt,links=sim.joints){
     const cols=l.child.colliders,nCols=cols?cols.length:cb.numColliders();
     for(let k=0;k<nCols;k++)(cols?cols[k]:cb.collider(k)).setCollisionGroups(0x0008ffff);
    }
+   if(sim.soundContacts){
+    const material=l.child.colliders?.[0]?.soundMaterial??sim.groundMaterial;
+    sim.soundContacts.motion(_anchor,material,l.parent?.colliders?.[0]?.soundMaterial??sim.groundMaterial,
+     lever,Math.max(.005,l.child.mass),Math.sqrt(load*lever*.012/Math.max(.005,l.child.mass)));
+   }
    l.child.jointBroken=true;sim.world.removeImpulseJoint(l.joint,true);const list=l.section?sim.internalLinks:sim.joints;list.splice(list.indexOf(l),1);if(!l.section)sim.broken++;
   }
  }

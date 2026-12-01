@@ -62,7 +62,9 @@ export function liftGround(sim,point,radius){
   const hull=R.ColliderDesc.convexHull(new Float32Array([0,0,0,0,-c.depth,0,...c.ring[i].toArray(),...c.ring[(i+1)%6].toArray()]));
   sim.world.createCollider(hull.setDensity(m.density).setRestitution(m.restitution).setFriction(m.friction),body);
  }
- for(let i=0;i<body.numColliders();i++)body.collider(i).soundMaterial=m;
+ for(let i=0;i<body.numColliders();i++){
+  const collider=body.collider(i);collider.soundMaterial=m;sim.soundContacts?.watch(collider);
+ }
  const chunk={cut:c,key,body,material:m,loose,target:c.top.clone(),offset:c.top.clone().sub(point)};
  if(sim.materialWorld){
   chunk.scale=new Vector3(1,1,1);
@@ -120,6 +122,7 @@ export function strikeGround(sim,point,force,water=sim.sea,waterMaterial=null){
  const m=tile?{...base,moisture:Math.min(1,tile.water/tile.mass),youngModulus:base.youngModulus*strength,
   yieldStress:base.yieldStress*strength,cohesion:base.cohesion*strength,adhesion:base.adhesion*strength}:base;
  const {reach,dent,recovery}=impactResponse(m,force);
+ sim.soundContacts?.impulse(point,m,Math.min(reach,CELL),force);
  // Project onto actual collision shapes so a bulk impulse only reaches things touching the ground.
  sim.stand?.around(point,Math.min(4,4*reach));
  for(const [key,r] of [...sim.bodies,...sim.chunks]){

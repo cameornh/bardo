@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Island interaction audio check</title>
+<h1>Shell Island interaction audio</h1>
+<p>Listen from three metres away. Each strike comes from a measured contact or impulse on the generated beach.</p>
+<button id="listen" disabled>Play comparison</button>
+<pre id="results" role="status">Simulating the two lens drops and ground impulses…</pre>
+<script type="module">
+import {PerspectiveCamera,Vector3} from 'three';
+import {coastalContacts} from './studio-interaction-fixture.js';
+import {AcousticScene} from '../src/asset-studio/sound-paths.js';
+import {createStudioOutput,StudioSound} from '../src/asset-studio/studio-sound.js';
+
+const status=document.querySelector('#results'),listen=document.querySelector('#listen');
+try{
+ const events=await coastalContacts((event,sim,library)=>{
+  const source=new Vector3().copy(event.point),ear=source.clone().add(new Vector3(0,1.8,2.4));
+  const acoustics=new AcousticScene();
+  const view={library,camera:{position:ear},groundSurface:sim.groundMaterial,waterMaterial:sim.waterMaterial,sea:sim.pondSea};
+  acoustics.sync(view,sim);event.path=acoustics.paths(ear,source,event.owners);
+ }),clips=[];
+ // An offline context accepts scheduled sources before startRendering().
+ class OfflineStudio extends StudioSound{get active(){return true;}}
+ async function mix(frame){
+  const rate=24000,ctx=new OfflineAudioContext(2,rate*2,rate),camera=new PerspectiveCamera();
+  camera.position.copy(frame[0].point).add(new Vector3(0,1.8,2.4));
+  const sound=new OfflineStudio({camera}),out=createStudioOutput(ctx);
+  Object.assign(sound,{ctx,medium:out.medium,nextTrace:Infinity});
+  out.master.gain.value=.60**1.4;
+  sound.acoustics.paths=(_ear,p)=>frame.find(e=>p.distanceToSquared(e.point)<1e-12).path;
+  for(const event of frame)sound.report(event);
+  sound.update(0,{},null,true,false);
+  const heard=Object.values(sound.heard).reduce((a,b)=>a+b,0);
+  const result=await ctx.startRendering();for(const v of sound.voices)v.stop();
+  return {result,heard};
+ }
+ const rows=[];
+ for(const [name,event] of Object.entries(events)){
+  if(!event)throw Error('Missing interaction: '+name);
+  const {result,heard}=await mix([event]);if(heard!==1)throw Error('Mixer discarded '+name);
+  clips.push(result);
+  let power=0;
+  for(let ch=0;ch<2;ch++)for(const v of result.getChannelData(ch))power+=v*v;
+  rows.push({interaction:name,seconds:+event.t.toFixed(3),rmsDbfs:+(10*Math.log10(power/(2*result.length))).toFixed(1)});
+ }
+ const {heard:simultaneousStrikes}=await mix([events.landing,events.clink]);
+ status.textContent=JSON.stringify({pass:simultaneousStrikes===2&&rows.every(r=>Number.isFinite(r.rmsDbfs)&&r.rmsDbfs>-72),simultaneousStrikes,rows},null,2);
+ listen.disabled=false;
+ listen.onclick=async()=>{
+  listen.disabled=true;
+  try{
+   const ctx=new AudioContext();await ctx.resume();
+   clips.forEach((buffer,i)=>{
+    const src=ctx.createBufferSource();src.buffer=buffer;src.connect(ctx.destination);src.start(ctx.currentTime+.05+i*1.35);
+    if(i===clips.length-1)src.onended=()=>{void ctx.close();listen.disabled=false;};
+   });
+  }catch(error){listen.disabled=false;status.textContent=String(error);}
+ };
+}catch(error){status.textContent=String(error.stack??error);}
+</script>

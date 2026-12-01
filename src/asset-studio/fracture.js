@@ -211,6 +211,12 @@ function evaluate(sim,r,dt){
  // Redistribute the load before breaking an alternate path. Several cracks can
  // grow in one part, and a detached fragment keeps its own surviving bonds.
  selected.char=Math.max(r.fieldChar?.get(selected.a)??0,r.fieldChar?.get(selected.b)??0);selected.broken=true;s.brokenBonds++;r.net=null;r.stressLayout=null;
+ if(sim.soundContacts){
+  const a=grid.nodes[selected.a],b=grid.nodes[selected.b],mass=Math.min(a.mass,b.mass);
+  const force=selected.area*selected.strength,elasticEnergy=force*force/(2*selected.stiffness);
+  const point=new Vector3(...selected.center).applyQuaternion(r.body.rotation()).add(r.body.translation());
+  sim.soundContacts.motion(point,a.material,b.material,Math.sqrt(selected.area),mass,Math.sqrt(2*elasticEnergy/mass));
+ }
  const groups=componentsOf(r);
  if(groups.length>1){
   separate(sim,r,groups);

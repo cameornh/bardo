@@ -54,7 +54,9 @@ export class LooseMatter{
     .setRestitution(.015).setFriction(kind===2?.018:material.friction+.18*material.moisture);
    if(!capillary&&sim.sandTerrain&&material.id===sim.groundMaterial.id)shape.setCollisionGroups(0x0002fff9);
    if(material.phase==='gas'){shape.setSensor(true);body.setGravityScale(0,true);body.setLinearDamping(1.8);}
-   world.createCollider(shape,body).soundMaterial=material;p.body=body;this.count++;
+   const collider=world.createCollider(shape,body);collider.soundMaterial=material;collider.soundGroup=id;
+   if(capillary)sim.soundContacts?.watch(collider);
+   p.body=body;this.count++;
   }
   return group;
  }
@@ -113,6 +115,14 @@ export class LooseMatter{
     }
     const level=(sea??sim.pondSea)?.height(pos.x,pos.z)??-Infinity;
     const surface=sim.pondSea&&this.groundHeight(sim,pos.x,pos.z)>=level?-Infinity:level;
+    if(sim.soundContacts){
+     const speed=Math.max(0,-v.y),arrival=Math.max(speed,p.fallSpeed??0);
+     const inWater=pos.y<=surface+r*.15;
+     if(inWater&&!p.wasInWater&&arrival>.12){
+      sim.soundContacts.motion({x:pos.x,y:surface+.006,z:pos.z},m,sea?sim.groundMaterial:sim.waterMaterial,2*r,p.volume*m.density,arrival,undefined,true);
+     }
+     p.wasInWater=inWater;p.arrival=arrival;p.fallSpeed=speed;
+    }
     if(sim.pondDensity&&m.id==='water'&&pos.y<=surface+r*.15&&v.y<=0){
      world.removeRigidBody(p.body);packets.splice(i,1);this.count--;continue;
     }
@@ -132,6 +142,9 @@ export class LooseMatter{
     // A load-bearing wet contact remains in the physical pile. Loose grains
     // return their entire volume to the terrain when their support is too weak.
     if(floorContact&&g.capillary&&p.contacts&&p.yield*26000>m.density*9.81*r)floorContact=false;
+    if(floorContact&&sim.soundContacts&&!g.capillary&&p.arrival>.12){
+     sim.soundContacts.motion({x:pos.x,y:this.groundHeight(sim,pos.x,pos.z)+.006,z:pos.z},m,sim.groundMaterial,2*r,p.volume*m.density,p.arrival,undefined,true);
+    }
     if(floorContact&&joinsGround){
      sim.sandTerrain.deposit(pos.x,pos.z,p.volume);
      world.removeRigidBody(p.body);packets.splice(i,1);this.count--;continue;

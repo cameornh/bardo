@@ -8,8 +8,11 @@ export function acousticMaterial(m={}){
  const metal=clamp(m.metallic??0,0,1),solid=m.phase==='granular'?0:1;
  // A hard surface can reflect sound well without ringing when struck.
  const contact=Math.max(hard,.85*metal)*(1-.85*porous);
- const ring=solid*(1-porous)**2*clamp(.04*hard+.93*metal+.26*hard*(m.restitution??.15),0,1);
- return {density,hard,contact,ring,reflect:clamp(.15+.76*hard+.12*metal-.48*porous,.06,.93),
+ // Dense, stiff, low-loss solids also ring without metallic reflectance.
+ const elastic=hard*hard/(1+(porous/.025)**2);
+ const grain=m.phase==='granular'?clamp(.4+.65*(m.friction??.6),0,1)*(1-.72*clamp(m.moisture??0,0,1)):0;
+ const ring=solid*(1-porous)**2*clamp(.04*hard+Math.max(.93*metal,.84*elastic)+.26*hard*(m.restitution??.15),0,1);
+ return {density,hard,contact,ring,grain,reflect:clamp(.15+.76*hard+.12*metal-.48*porous,.06,.93),
   damping:clamp(.2+.68*porous+.14*(1-hard),.08,.94)};
 }
 
@@ -17,7 +20,7 @@ export function impactResponse(material,other=material){
  const a=acousticMaterial(material),b=other===material?a:acousticMaterial(other);
  // The more compliant face lengthens the contact pulse and damps the modes of both bodies.
  const contact=Math.min(a.contact,b.contact);
- return {contact,ring:Math.max(a.ring,b.ring)*contact};
+ return {contact,ring:Math.max(a.ring,b.ring)*contact,grain:Math.max(a.grain,b.grain)};
 }
 
 export function noiseGenerator(seed){
@@ -31,7 +34,7 @@ const birdPhrases={
  'sanderling':[[0,.065,2670,3630],[.12,.081,2850,3990]]
 };
 
-export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,loading=0){
+export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,loading=0,speed=1){
  const random=noiseGenerator(seed), {hard}=acousticMaterial(material);
  if(kind==='impact')return impactSignal(impactResponse(material,other),size,random,rate,loading);
  if(kind==='thunder'){
@@ -49,7 +52,11 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
   return out;
  }
  const bird=birdPhrases[kind], splash=kind==='splash'||kind==='breaker', brush=kind==='scrape'||kind==='release';
- const duration=bird?bird.at(-1)[0]+bird.at(-1)[1]:splash?(kind==='breaker'?.94:.49):brush?.15:.10;
+ const extent=Math.sqrt(clamp(size,.035,8)),drive=clamp(Math.sqrt(speed),.45,3);
+ const fluid=material.phase==='liquid'?material:other;
+ const drag=1/(1+.27*Math.log1p(fluid?.viscosity??0));
+ const texture=brush?impactResponse(material,other):null;
+ const duration=bird?bird.at(-1)[0]+bird.at(-1)[1]:kind==='swish'?.24:splash?(kind==='breaker'?.94:clamp(.2+.34*extent,.21,.96)):brush?clamp(.105+.065*extent,.11,.27):.10;
  const out=new Float32Array(Math.ceil(duration*rate));
  const variance=1+.075*random();
  let low=0,mid=0,phase=0,grain=0,chirp=0,chirpFreq=0,interval=0,birdIndex=0;
@@ -67,15 +74,19 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
     value=arch**1.5*(.54*Math.sin(phase+rasp*Math.sin(phase*2.07))+.16*Math.sin(2*phase)+rasp*mid)
      *(.91+.09*Math.sin(t*(kind==='royal-tern'?690:310)));
    }
+  }else if(kind==='swish'){
+   const env=Math.sin(Math.PI*t/duration)**1.8;
+   value=env*(1.9*low+.25*drive*(mid-low)/Math.max(.8,extent));
   }else if(splash){
    const attack=kind==='breaker'?.075:.011;
    const env=(1-Math.exp(-t/attack))*Math.exp(-t/(duration*.23));
    if(--interval<=0){
-    interval=rate*(.012+.045*(random()+1));chirpFreq=(500+670*(1+random()))*variance;
+    interval=rate*(.009+.035*(random()+1))/(drive*drag);
+    chirpFreq=clamp((490+630*(1+random()))*variance*drag/Math.sqrt(extent),150,4300);
     chirp=1;phase=0;
    }
    phase+=tau*chirpFreq/rate;chirpFreq*=1.0005;chirp*=.990;
-   value=env*(1.6*low+.65*(mid-low)+.18*chirp*Math.sin(phase));
+   value=env*(1.6*low+(.32+.36*drive*drag)*(mid-low)+.26*drag*chirp*Math.sin(phase));
   }else if(kind==='clap'){
    const pulse=Math.exp(-t/.011)+.48*Math.exp(-Math.abs(t-.008)/.003);
    value=pulse*(.48*(white-low)+1.05*mid);
@@ -83,19 +94,19 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
    const ember=Math.exp(-t/.006)+.43*Math.exp(-Math.abs(t-.029)/.002)+.22*Math.exp(-Math.abs(t-.054)/.003);
    value=ember*(mid+.55*(white-low));
   }else if(brush){
-   if(--interval<=0){interval=rate*(.005+.009*(random()+1));grain=1;}
+   if(--interval<=0){interval=rate*(.005+.009*(random()+1))/drive;grain=1;}
    grain*=.987;
-   value=Math.sin(Math.PI*t/duration)**1.3*(.45+.55*grain)*(kind==='release'?low*1.5:1.4*mid-.95*low);
+   value=Math.sin(Math.PI*t/duration)**1.3*(.45+.55*grain)*(kind==='release'?low*1.5:(1.4*mid-.95*low)*(.26+.74*Math.max(texture.grain,texture.contact)));
   }
   out[i]=Math.tanh(value)*Math.min(1,i/(rate*.0015),(out.length-1-i)/(rate*.009));
  }
  return out;
 }
 
-function impactSignal({contact,ring},size,random,rate,loading){
+function impactSignal({contact,ring,grain},size,random,rate,loading){
  const scale=Math.sqrt(clamp(size,.04,5)),pitch=(.96+.08*(random()+1)*.5)/(scale*Math.sqrt(1+loading));
  const decay=.017+.24*ring*ring/(1+2*loading);
- const duration=Math.max(.105,6*decay);
+ const duration=Math.max(.105,6*decay,grain*(.16+.15*scale));
  const samples=new Float32Array(Math.ceil(duration*rate));
  const modes=[1,2.32,3.87,5.41].map((ratio,i)=>{
   const w=tau*Math.min(rate*.43,210*pitch*ratio)/rate;
@@ -107,17 +118,24 @@ function impactSignal({contact,ring},size,random,rate,loading){
  const attack=.0008+.005*(1-contact)**2;
  const knockDecay=.012+.009*(1-contact);
  const gain=.12+.74*contact;
- let low=0,knock=0;
+ // A granular contact first compresses the bed, then successively disturbs grains.
+ const grainDecay=.034+.035*scale;
+ let low=0,knock=0,grainNoise=0,burst=0,wait=0;
  for(let i=0;i<samples.length;i++){
   const t=i/rate;
-  low+=filter*(random()-low);
+  const white=random();low+=filter*(white-low);
   knock+=filter*(low-knock);
   let tone=0;
   for(const m of modes){
    tone+=m.now;const next=m.a*m.now-m.b*m.last;m.last=m.now;m.now=next;
   }
   const transient=knock*Math.exp(-t/knockDecay);
-  const value=gain*(1.65*transient+.58*ring*tone);
+  let value=gain*(1.65*transient+.58*ring*tone);
+  if(grain){
+   if(--wait<=0){burst=.45+.27*(1+random());wait=rate*(.002+.005*(1+random()));}
+   burst*=.975;grainNoise+=(.12+.23*grain)*(white-grainNoise);
+   value+=grain*(3.8*transient+.85*grainNoise*(.45+burst)*Math.exp(-t/grainDecay));
+  }
   samples[i]=Math.tanh(value)*(1-Math.exp(-t/attack))*Math.min(1,(samples.length-1-i)/(.005*rate));
  }
  return samples;
