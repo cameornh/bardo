@@ -79,6 +79,10 @@ test('all coastal crown species have separate flowering and fruiting or seed-bea
  }
  const berry=plantWindow('wax-myrtle','fruit-season-leaf-1');
  assert.equal(growthOnDay(berry,1),1);
+ const culm={id:'culm-0',marks:[{id:'blade-0',length:.22}]};
+ const tip=seasonalMarks('seashore-dropseed',culm).slice(1);
+ assert.equal(tip.length,2);
+ assert.ok(tip.every(m=>m.seasonHinge===0&&plantWindow('seashore-dropseed',m.id)>0));
 });
 
 test('resting wildlife chooses exposed real prop surfaces with species-appropriate widths',()=>{

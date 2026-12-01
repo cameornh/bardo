@@ -48,6 +48,16 @@ export function seasonalMarks(species,part){
  // Several petals share a flower base. Each flower gives rise to one fruit.
  const flowering=marks.filter(m=>organFor(m.id)==='flower');
  const woody=['berry','acorn','cone'].includes(form);
+ // A grass sculpt can finish with a plain culm. Its last blade axil carries the spike.
+ if(grass&&!flowering.length&&part.id.startsWith('culm-')){
+  const blade=marks.findLast(m=>m.id.startsWith('blade-'));
+  if(blade){
+   const spike={...blade,kind:'dab',axis:[0,1,0],up:[1,0,0],curl:.08,flex:.24,
+    length:blade.length*.36,width:.13,seasonHinge:marks.indexOf(blade)};
+   return [...marks,{...spike,id:'bloom-season-'+blade.id,color:'#b4ae79'},
+    {...spike,id:'fruit-season-'+blade.id,color:nutColors.grain,width:.19}];
+  }
+ }
  if(!flowering.length&&!woody)return marks;
  const anchors=flowering.length?flowering:marks.filter((m,i)=>i%4===1&&/^(leaf|twig|fascicle|needle-|spray-)/.test(m.id));
  const out=marks.slice(),seen=new Set();
