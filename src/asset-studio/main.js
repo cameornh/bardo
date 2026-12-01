@@ -27,6 +27,8 @@ import {WindSand} from './wind-sand.js';
 import {WindSea} from './ocean.js';
 import {implicitStamp} from './implicit-surface.js';
 import {asset,part,stamp,material,clone,uid,addStudioPresets,validateLibrary,History,recordKey,sampleTrack,MATERIAL_FIELDS,LIMITS,DEFAULT_PART_BLEND,MAX_LIBRARY_BYTES,MAX_WIND_SPEED,worldPartCount} from './model.js';
+import {motionSound} from './sound-contacts.js';
+import {heldMass} from './sound-work.js';
 import {StudioSound} from './studio-sound.js';
 import {StudioPhysics} from './physics.js';
 import {jointDefaults,recordForceKey,sampleForces} from './physics-data.js';
@@ -87,6 +89,12 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const result=insertSelection(library,{...selection,destinationId:selectedAsset,hostId:hit?.partId||selectedPart,
     point,normal:hit?.normal.toArray(),localPoint:hit&&view.localPoint(hit.point,hit.partId)});
    begin();library=result.library;selectedPart=result.partId;markBrush.selected=result.markId||null;
+   if(hit&&sound.active){
+    const joined=currentPart(),shape=joined.stamps.find(s=>s.materialId);
+    const mat=library.materials.find(m=>m.id===(result.markId?joined.marks?.find(m=>m.id===result.markId)?.materialId:shape?.materialId))??currentMaterial();
+    const size=Math.max(.04,shape?.size[0]??.1),host=library.materials.find(m=>m.id===hit.materialId);
+    sound.report(motionSound(hit.point,mat,host,size,size**3*mat.density,.22));
+   }
    if(!hit)$('tool').value='translate';
    changed();ensureVisible();
    notice(result.markId?'Attached one detail.':('Inserted '+result.count+(result.count===1?' part.':' parts.')));
@@ -420,8 +428,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   try{
    const next=await StudioPhysics.create(clone(library),mode,selectedAsset,Number($('gravity').value),view.sea,view.sand);
    if(generation!==physicsEpoch||disposed){next.dispose();return;}
-   physics=next;next.onGroundDisturb=(ev)=>view.garden?.onGroundDisturb?.(ev,next);fields.settings(physics);physics.wind=wind();if(mode==='world')test.start?.(physics);playing=true;previewPose=false;
    if(sound.active)next.setImpactListener(sound.report);
+   physics=next;next.onGroundDisturb=(ev)=>view.garden?.onGroundDisturb?.(ev,next);fields.settings(physics);physics.wind=wind();if(mode==='world')test.start?.(physics);playing=true;previewPose=false;
    view.gizmo.detach();$('play').textContent='Pause physics';
    notice(next.skipped.length?next.skipped.join(' · '):'Physics running. Reset restores the authored poses and ground.');
    if(pendingGround){const run=pendingGround;pendingGround=null;run();}
@@ -475,13 +483,21 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    if(p.stamps.length+copies.length>LIMITS.stamps){notice('Stamp limit reached on this part.');break;}
    if(!strokeEdited){begin();strokeEdited=true;view.controls.enabled=false;}
    for(const c of copies)p.stamps.push(stamp($('shape').value,tool,c.point,size,selectedMaterial,Number($('blend').value)));
-   if(sound.active)sound.play('scrape',hit.point,currentMaterial(),tool==='paint'?.22:.47,r);
+   if(sound.active){
+    const substrate=library.materials.find(m=>m.id===hit.materialId)??currentMaterial();
+    const size=r*Math.cbrt(copies.length),mass=(tool==='paint'?.004:.09*size)*size*size*substrate.density;
+    sound.report(motionSound(hit.point,tool==='subtract'?substrate:currentMaterial(),substrate,size,mass,.65,'scrape'));
+   }
    lastStroke=pos;dirty.add(a.id+':'+p.id);
   }
   if(strokeEdited){$('stamp-count').textContent=p.stamps.length+' / '+LIMITS.stamps+' stamps on this part';if(!baking)pump();}
  }
  const cameraPointers=new Set();
- const canvas=$('canvas'),walk=new StudioWalk(view);
+ const canvas=$('canvas'),walk=new StudioWalk(view,(point,speed,wet)=>{
+  if(!sound.active)return;
+  const mat=wet?view.waterMaterial:view.groundSurface;
+  sound.report(motionSound(point,mat,mat,.26,12,speed));
+ });
  const mouse=bindWalkMouse(canvas,walk,{onLocked:attach,onUnlocked:endWalk});
  function endWalk(){
   endStroke({type:'pointercancel'});dropSphere();moveKeys.clear();
@@ -533,7 +549,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  },{capture:true,passive:false});
  function groundAction(tool,e){
   if(tool==='lift'&&gripCursor){
-   if(sound.active)sound.play('release',view.ray(gripCursor,false).at(gripCursor.distance,new THREE.Vector3()),gripCursor.material,.28,gripCursor.radius);
+   if(sound.active&&gripCursor.mass>0){
+    const point=view.ray(gripCursor,false).at(gripCursor.distance,new THREE.Vector3());
+    sound.report(motionSound(point,gripCursor.material,undefined,gripCursor.contactSize,gripCursor.mass,.12,'release'));
+   }
    dropSphere();return;
   }
   const hit=view.pick(e,{optimized:true});
@@ -566,7 +585,11 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     if(sea.grabDrops(point,radius))grabbed++;
    }
    if(!hit.bedMaterial&&(!view.sea||view.garden)&&Math.abs(point.y-bed)<radius&&liftGround(physics,point,radius))grabbed++;
-   if(grabbed&&soundMat){gesture.material=soundMat;sound.play(surfaceWater?'splash':'scrape',point,soundMat,.34,radius);}
+   if(grabbed&&soundMat){
+    gesture.material=soundMat;gesture.mass=heldMass(physics,sea,view.garden,view.waterMaterial?.density??1000);
+    gesture.contactSize=Math.min(radius,Math.cbrt(gesture.mass/soundMat.density));
+    sound.report(motionSound(point,soundMat,undefined,gesture.contactSize,gesture.mass,.24,soundMat.phase==='liquid'?'splash':'scrape'));
+   }
    if(!grabbed){dropSphere();notice('No movable material in this sphere. Try a different spot or radius.');}
   };
   if(physics){if(!playing){playing=true;$('play').textContent='Pause physics';}run();}
@@ -577,7 +600,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  canvas.addEventListener('pointerdown',e=>{if(owner==='camera'||e.button!==0||view.dragging)return;const tool=activeTool();
  if(tool==='field'){const hit=view.pick(e);if(hit){e.stopImmediatePropagation();void fields.use(hit);}return;}
  if(mode==='world'&&(tool==='lift'||tool==='splash')){e.stopImmediatePropagation();lastSplash=null;groundAction(tool,e);return;}
- if(tool==='nudge'){const hit=view.pick(e);if(!hit||hit.ground)return;if(!physics||!playing){notice('Press Play physics before nudging.');return;}if(hit.reedSite)physics.stand?.activate(hit.reedSite);let r=hit.chunk||physics.bodies.get(hit.bodyKey)||physics.get(hit.instanceId,hit.partId);if(r?.structure&&!hit.bodyKey)r=structureBody(r,physics.localPoint(r,hit.point));if(!r&&!hit.loose)return notice('No movable material at this point.');e.stopImmediatePropagation();view.controls.enabled=false;const normal=view.camera.getWorldDirection(new THREE.Vector3());forceDrag={material:library.materials.find(m=>m.id===hit.materialId)??r?.colliders?.[0]?.soundMaterial??r?.material,throughBlade:!!hit.reedSite,key:hit.chunk?.key||hit.looseKey||r?.key||hit.instanceId+':'+hit.partId,loose:!!hit.loose,localPoint:hit.loose?hit.point.clone():physics.localPoint(r,hit.point),origin:hit.point.clone(),plane:new THREE.Plane().setFromNormalAndCoplanarPoint(normal,hit.point),force:new THREE.Vector3()};if(hit.mark)forceDrag.hinge=physics.paintedHinges.grab(hit.instanceId+':'+hit.partId,hit.mark.id,hit.point);if(hit.assetId){selectedPart=hit.partId;if(mode==='world'){selectedInstance=hit.instanceId;selectedAsset=hit.assetId;}sync();}return;}if(physics&&tool!=='select'){if(mode==='asset'&&['insert','gaussian','detail','add','subtract','paint'].includes(tool))notice('Reset physics to resume sculpting.');return;}
+ if(tool==='nudge'){const hit=view.pick(e);if(!hit||hit.ground)return;if(!physics||!playing){notice('Press Play physics before nudging.');return;}if(hit.reedSite)physics.stand?.activate(hit.reedSite);let r=hit.chunk||physics.bodies.get(hit.bodyKey)||physics.get(hit.instanceId,hit.partId);if(r?.structure&&!hit.bodyKey)r=structureBody(r,physics.localPoint(r,hit.point));if(!r&&!hit.loose)return notice('No movable material at this point.');e.stopImmediatePropagation();view.controls.enabled=false;const normal=view.camera.getWorldDirection(new THREE.Vector3());forceDrag={throughBlade:!!hit.reedSite,key:hit.chunk?.key||hit.looseKey||r?.key||hit.instanceId+':'+hit.partId,loose:!!hit.loose,localPoint:hit.loose?hit.point.clone():physics.localPoint(r,hit.point),origin:hit.point.clone(),plane:new THREE.Plane().setFromNormalAndCoplanarPoint(normal,hit.point),force:new THREE.Vector3()};if(hit.mark)forceDrag.hinge=physics.paintedHinges.grab(hit.instanceId+':'+hit.partId,hit.mark.id,hit.point);if(hit.assetId){selectedPart=hit.partId;if(mode==='world'){selectedInstance=hit.instanceId;selectedAsset=hit.assetId;}sync();}return;}if(physics&&tool!=='select'){if(mode==='asset'&&['insert','gaussian','detail','add','subtract','paint'].includes(tool))notice('Reset physics to resume sculpting.');return;}
  if(mode==='asset'&&tool==='insert'){
   e.stopImmediatePropagation();const hit=view.pick(e,{marks:false});
   if(hit&&!hit.ground)assembly.place(hit);else notice('Click the surface of a sculpted part.');
@@ -616,12 +639,16 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  queueMicrotask(()=>{if(activePointer===null){view.controls.enabled=!walk.enabled;view.gizmo.enabled=!walk.enabled;}});
  if(markBrush.pending){
   if(e.type==='pointerup')markBrush.move(e);
-  if(markBrush.finish(e.type==='pointerup',begin)){changedMarks();view.showBrush(null,1);}
+  const stroke=markBrush.pending;
+  if(markBrush.finish(e.type==='pointerup',begin)){
+   if(sound.active){
+    const mark=stroke.marks[0],size=mark.length,m=stroke.material;
+    const point=stroke.start.clone().applyMatrix4(stroke.obj.matrixWorld);
+    sound.report(motionSound(point,m,stroke.palette.get(stroke.mount.materialId),size,m.density*size**3*mark.width*.012,.55,'scrape'));
+   }
+   changedMarks();view.showBrush(null,1);
+  }
   return;
- }
- if(sound.active&&forceDrag&&e.type==='pointerup'){
-  const mat=forceDrag.material??view.groundSurface;
-  sound.play(mat.phase==='liquid'?'splash':'impact',forceDrag.origin,mat,Math.min(.65,Math.log1p(forceDrag.force.length())*.07));
  }
  if(forceDrag){if(forceDrag.hinge&&physics)forceDrag.hinge.until=physics.time+(e.type==='pointerup'?Math.max(0,Math.min(5,Number($('force-duration').value)||0)):0);if(physics&&e.type==='pointerup'&&(!forceDrag.hinge||forceDrag.throughBlade))physics.addPulse(physics.drag?.key??forceDrag.key,forceDrag.localPoint,forceDrag.force,Number($('force-duration').value)||0,forceDrag.loose);physics?.clearDrag();view.showForce(null,null);forceDrag=null;view.controls.enabled=!walk.enabled;}if(!stroke)return;stroke=false;guide=null;lastStroke=null;view.controls.enabled=!walk.enabled;if(strokeEdited){pump();changed(false);}strokeEdited=false;};window.addEventListener('pointerup',endStroke);window.addEventListener('pointercancel',endStroke);canvas.addEventListener('lostpointercapture',endStroke);window.addEventListener('blur',endStroke);canvas.addEventListener('pointerleave',()=>{if(!stroke){view.showBrush(null,1);ghost.visible=false;}});
  const moveKeys=new Set(),flyCodes=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ShiftLeft','ShiftRight']);

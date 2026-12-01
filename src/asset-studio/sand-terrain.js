@@ -1,4 +1,5 @@
 import {CELL,groundWedge} from './ground-tools.js';
+import {SurfaceWork} from './sound-work.js';
 import {bedKey} from './material-bed.js';
 import {SAND_SIDE,repose,entrainment} from './wind-sand.js';
 
@@ -8,7 +9,7 @@ const directions=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
 // cell area, so an excavation, airborne parcel and deposit use the same volume.
 export class SandTerrain{
  constructor(base,material){
-  this.base=base;this.limit=repose(material)*CELL;this.tiles=new Map();this.active=new Map();
+  this.base=base;this.material=material;this.limit=repose(material)*CELL;this.tiles=new Map();this.active=new Map();
   this.mobile=new Map();this.contactRevisions=new Map();this.windThreshold=entrainment(material);
   this.version=0;this.clock=0;this.maxOffset=0;
  }
@@ -76,10 +77,12 @@ export class SandTerrain{
    if(Math.abs(z)>1e-8)this.change(i,j+Math.sign(z),amount*Math.abs(z)/norm);
   }
  }
- advance(dt,wind){
+ advance(dt,wind,reportSound){
   this.clock+=dt;if(this.clock<.05)return;this.clock%=.05;
   this.blow(wind);
   const take=Math.min(160,this.active.size);
+  const sound=reportSound?(this.surfaceWork??=new SurfaceWork()):null;
+  if(!sound)this.surfaceWork=null;
   for(let k=0;k<take;k++){
    const [key,[i,j]]=this.active.entries().next().value;this.active.delete(key);
    let h=this.height(i*CELL,j*CELL);
@@ -89,7 +92,9 @@ export class SandTerrain{
     if(over<.0005)continue;
     const transfer=.27*Math.sign(diff)*over;
     this.change(i,j,-transfer);this.change(x,z,transfer);h-=transfer;
+    if(sound)sound.record((i+di*.5)*CELL,(j+dj*.5)*CELL,Math.abs(transfer)*area,Math.abs(diff),Math.abs(transfer)/.05);
    }
   }
+  sound?.flush(.05,(x,z)=>this.height(x,z),this.material,this.material,false,reportSound);
  }
 }

@@ -43,6 +43,7 @@ export function addWater(s,kg){
 }
 export function react(s,air,cell,dt,windSpeed){
  const m=s.material,gas=air.read(cell),mass=activeMass(s),cap=mass*m.heatCapacity;
+ let vaporized=0;
  s.burning=0;
  // A submerged surface exchanges with the contacting liquid through the graph.
  if(!s.submerged){
@@ -56,6 +57,7 @@ export function react(s,air,cell,dt,windSpeed){
  if(s.water>0&&s.t>373.15){
   const excess=mass*(s.h-enthalpyAt(m,373.15));
   const steam=Math.min(s.water,Math.max(0,excess)/WATER_LATENT);
+  vaporized+=steam;
   s.water-=steam;cell.water+=steam;heat(s,-steam*WATER_LATENT);
  }
  const roomWet=gas.water/saturation(s.t),wet=s.water/poreMass(s);
@@ -83,6 +85,7 @@ export function react(s,air,cell,dt,windSpeed){
  if(s.gas>0&&s.lost<.985){
   const fraction=Math.min(.985-s.lost,(1-s.lost)*s.gas);
   const evaporated=s.mass*fraction;
+  vaporized+=evaporated;
   const liquidH=m.heatCapacity*m.boilingPoint+m.latentHeat;
   s.h=Math.max(liquidH,(mass*s.h-evaporated*(liquidH+vaporHeat(m)))/Math.max(1e-9,mass-evaporated));
   const waterVapour=Math.min(s.bulkWater,evaporated*s.bulkWater/Math.max(.0001,mass));
@@ -103,6 +106,7 @@ export function react(s,air,cell,dt,windSpeed){
  s.finish=clamp(.92*char+.28*wetFinish,0,.96);
  s.scale=clamp(1+m.expansion*(s.t-m.initialTemperature),.86,1.18);
  s.strength=clamp((1-.97*s.melt)*(1-s.lost)*(m.fuelEnergy>0?.06+.94*s.fuel:1),.002,1);
+ return vaporized;
 }
 export function exchangePair(a,b,area,dt){
  const ma=a.material,mb=b.material;

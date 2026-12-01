@@ -2,13 +2,13 @@ import {Euler,Vector3} from 'three';
 
 const EYE=1.62;
 export class StudioWalk {
- constructor(view){this.view=view;this.angle=new Euler(0,0,0,'YXZ');this.forward=new Vector3();this.speedY=0;}
+ constructor(view,onContact){this.view=view;this.onContact=onContact;this.angle=new Euler(0,0,0,'YXZ');this.forward=new Vector3();this.speedY=0;}
  get enabled(){return !!this.saved;}
  enter(){
   if(this.enabled)return;
   const {camera,controls}=this.view;
   this.saved={position:camera.position.clone(),target:controls.target.clone()};
-  this.angle.setFromQuaternion(camera.quaternion,'YXZ');this.angle.x=Math.max(-.55,Math.min(.55,this.angle.x));this.speedY=0;this.space=false;
+  this.angle.setFromQuaternion(camera.quaternion,'YXZ');this.angle.x=Math.max(-.55,Math.min(.55,this.angle.x));this.speedY=0;this.space=false;this.waterborne=false;this.wasGrounded=false;
   const {bed,water}=this.surfaces(camera.position);
   camera.position.y=Math.max(bed+EYE,Number.isFinite(water)?water+.14:-Infinity);
   this.view.firstPerson=true;controls.enabled=false;this.aim();
@@ -40,13 +40,20 @@ export class StudioWalk {
   const step=(keys.has('ShiftLeft')||keys.has('ShiftRight')?5.4:2.6)*dt/Math.max(1,Math.hypot(strafe,ahead));
   p.x+=(Math.cos(yaw)*strafe-Math.sin(yaw)*ahead)*step;p.z+=(-Math.sin(yaw)*strafe-Math.cos(yaw)*ahead)*step;
   const {bed,water}=this.surfaces(p),jump=keys.has('Space'),waterborne=water>bed+.30&&p.y<water+.36;
+  if(waterborne&&!this.waterborne&&this.speedY<-.75)this.onContact?.({x:p.x,y:water+.006,z:p.z},-this.speedY,true);
+  this.waterborne=waterborne;
   if(waterborne){
    const target=water+(jump ? .28 : .12);
    this.speedY+=(12*(target-p.y)-6*this.speedY)*dt;
   }else if(jump&&!this.space&&p.y<=bed+EYE+.035)this.speedY=4.8;
   else this.speedY-=9.81*dt;
   p.y+=this.speedY*dt;
-  if(p.y<=bed+EYE){p.y=bed+EYE;this.speedY=Math.max(0,this.speedY);}
+  const grounded=p.y<=bed+EYE;
+  if(grounded){
+   if(!this.wasGrounded&&this.speedY<-.75)this.onContact?.({x:p.x,y:bed+.006,z:p.z},-this.speedY,false);
+   p.y=bed+EYE;this.speedY=Math.max(0,this.speedY);
+  }
+  this.wasGrounded=grounded;
   this.space=jump;this.aim();
  }
 }

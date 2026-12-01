@@ -1,4 +1,5 @@
 import {depositState,mixDeposit,takeDeposit} from './deposit-heat.js';
+import {SurfaceWork} from './sound-work.js';
 import {entrainment,repose,launchGrain,driftGrain} from './wind-sand.js';
 
 // Finite, non-repeating deposits. h is the thickness in metres over a square
@@ -49,11 +50,11 @@ export class MaterialBed{
   return BED_CELL*Math.sqrt(8*(moment/mass+1/6));
  }
  move(c,nx,nz,amount){
-  if(amount<=0||(!this.at(nx,nz)&&this.nodes.size>=MAX_BED_NODES))return;
+  if(amount<=0||(!this.at(nx,nz)&&this.nodes.size>=MAX_BED_NODES))return 0;
   const neighbour=this.node(nx,nz,c.owner);
   mixDeposit(this,neighbour,amount*area,c.thermal,BED_CELL);
   if(c.thermal)takeDeposit(c.thermal,amount*area*this.material.density);
-  neighbour.h+=amount;c.h-=amount;
+  neighbour.h+=amount;c.h-=amount;return amount;
  }
  random(){this.seed=(Math.imul(1664525,this.seed)+1013904223)>>>0;return this.seed/4294967296;}
  saltate(dt,wind,wx,wz,shear,cells,floor){
@@ -73,7 +74,7 @@ export class MaterialBed{
    c.h-=load/area;g.donor=c;this.grains.push(g);this.version++;
   }
  }
- advance(dt,wind,floor,obstructed){
+ advance(dt,wind,floor,obstructed,reportSound,substrate){
   if(!this.nodes.size)return;
   const m=this.material,angle=wind.heading*Math.PI/180,wx=Math.cos(angle),wz=Math.sin(angle);
   const threshold=this.liquid?.009:repose(m),shear=Math.max(0,wind.speed-entrainment(m));
@@ -90,6 +91,10 @@ export class MaterialBed{
    if(h===undefined){h=obstructed?.(x,z)?Infinity:floor(x*BED_CELL,z*BED_CELL);support.set(k,h);}
    return h;
   };
+  // Measure successful downhill transfers locally. A distant puddle and a
+  // nearby avalanche must retain separate source positions.
+  const sound=reportSound?(this.surfaceWork??=new SurfaceWork()):null;
+  if(!sound)this.surfaceWork=null;
   let moved=0;
   for(const c of keys){
    if(c.h<=film+.000004)continue;
@@ -106,22 +111,27 @@ export class MaterialBed{
    }
    if(!demand)continue;
    const scale=Math.min(1,(c.h-film)/demand)*(this.liquid?(c.thermal?.melt??1):1);
+   let amount=0;
    for(let k=0;k<directions.length;k++)if(flux[k]){
-    this.move(c,c.x+directions[k][0],c.z+directions[k][1],flux[k]*scale);
+    amount+=this.move(c,c.x+directions[k][0],c.z+directions[k][1],flux[k]*scale);
    }
-   moved+=demand*scale;
+   moved+=amount;
+   if(sound&&amount>.00001)sound.record(c.x*BED_CELL,c.z*BED_CELL,area*amount,
+    Math.min(BED_CELL,demand/Math.max(.001,spread)),amount/dt);
   }
   if(moved>0)this.version++;
+  sound?.flush(dt,(x,z)=>floor(x,z)+this.sample(x,z),m,substrate,this.liquid,reportSound);
  }
  push(point,force,dt){
   const size=Math.hypot(force.x,force.z);if(!size)return;
   const dx=Math.abs(force.x)>.4*size?Math.sign(force.x):0,dz=Math.abs(force.z)>.4*size?Math.sign(force.z):0;
-  let moved=false;
+  let moved=0;
   for(const c of [...this.nodes.values()]){
    const d2=(c.x*BED_CELL-point.x)**2+(c.z*BED_CELL-point.z)**2;
    if(d2>.75**2)continue;
-   this.move(c,c.x+dx,c.z+dz,Math.min(c.h*.35,size*dt/(this.material.density*area)*.07*Math.exp(-8*d2))*(this.liquid?(c.thermal?.melt??1):1));moved=true;
+   moved+=this.move(c,c.x+dx,c.z+dz,Math.min(c.h*.35,size*dt/(this.material.density*area)*.07*Math.exp(-8*d2))*(this.liquid?(c.thermal?.melt??1):1));
   }
   if(moved)this.version++;
+  return moved*area;
  }
 }

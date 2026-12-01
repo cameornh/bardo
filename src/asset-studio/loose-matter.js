@@ -212,19 +212,35 @@ export class LooseMatter{
       }
       return hit;
      };
-     bed.advance(this.bedTime,wind,floor,obstacles.length?obstructed:null);
+     bed.advance(this.bedTime,wind,floor,obstacles.length?obstructed:null,sim.soundContacts?.report,sim.groundMaterial);
     }
    }
    this.bedTime=0;
   }
  }
- nudge(key,point,force,dt){
-  for(const bed of this.beds.values())if(key==='ground:'+bed.material.id||bed.thermalAt(point.x,point.z)?.deposit.owner===key||[...this.parts.values()].some(g=>g.key===key&&g.material.id===bed.material.id))bed.push(point,force,dt);
+ nudge(key,point,force,dt,sound){
+  for(const bed of this.beds.values())if(key==='ground:'+bed.material.id||bed.thermalAt(point.x,point.z)?.deposit.owner===key||[...this.parts.values()].some(g=>g.key===key&&g.material.id===bed.material.id)){
+   const moved=bed.push(point,force,dt);
+   if(sound&&moved>0)sound.toolMotion(bed,point,bed.material,BED_CELL,
+    Math.hypot(force.x,force.z)*BED_CELL*Math.min(1,moved/BED_CELL**3),moved/(BED_CELL**2*dt));
+  }
   let total=0;const picked=[];
   for(const group of this.parts.values())if(group.key===key)for(const p of group.packets){
-   const w=Math.exp(-p.position.distanceToSquared(point)/(5*p.radius*p.radius));if(w>.01){picked.push([p,w]);total+=w;}
+   const w=Math.exp(-p.position.distanceToSquared(point)/(5*p.radius*p.radius));if(w>.01){picked.push([p,w,group]);total+=w;}
   }
-  for(const [p,w] of picked){const scale=dt*w/total;p.body.applyImpulse({x:force.x*scale,y:force.y*scale,z:force.z*scale},true);}
+  const work=sound?new Map():null;
+  for(const [p,w,group] of picked){
+   const scale=dt*w/total,impulse={x:force.x*scale,y:force.y*scale,z:force.z*scale};
+   if(work){
+    const v=p.body.linvel(),kinetic=(impulse.x**2+impulse.y**2+impulse.z**2)/(2*p.body.mass());
+    work.set(group,(work.get(group)??0)+Math.abs(impulse.x*v.x+impulse.y*v.y+impulse.z*v.z+kinetic));
+   }
+   p.body.applyImpulse(impulse,true);
+  }
+  if(work)for(const [group,joules] of work){
+   const size=2*group.radius,mass=group.material.density*size**3;
+   sound.toolMotion(group,point,group.material,size,joules,Math.sqrt(2*joules/mass));
+  }
  }
 }
 // Terrain collision tiles exist around physical bodies, independently

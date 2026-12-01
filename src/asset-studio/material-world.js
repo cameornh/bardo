@@ -2,6 +2,7 @@ import {Box3,Vector3} from 'three';
 import {CombustionPlume} from './combustion-plume.js';
 import {releaseMelt,conductInterior} from './bulk-melt.js';
 import {BED_CELL} from './material-bed.js';
+import {reactionSounds,workSound} from './sound-work.js';
 import {MaterialAir,clamp} from './material-air.js';
 import {surfaceState,heat,addWater,react,exchangePair,chargeNetwork,activeMass,phaseState} from './material-reactions.js';
 
@@ -209,7 +210,13 @@ export class MaterialWorld {
    if(g.material.phase==='gas'){
     if(!g.dispersed){
      const air=this.air.at(center);
-     if(air){const kg=volume*g.material.density;air.water+=kg*g.material.waterContent;air.vapour+=kg*(1-g.material.waterContent);air.heat+=kg*g.material.heatCapacity*(g.material.initialTemperature-this.air.temperature);g.dispersed=true;}
+     if(air){const kg=volume*g.material.density;air.water+=kg*g.material.waterContent;air.vapour+=kg*(1-g.material.waterContent);air.heat+=kg*g.material.heatCapacity*(g.material.initialTemperature-this.air.temperature);g.dispersed=true;
+      const speed=Math.sqrt(9.81*Math.cbrt(volume)*Math.abs(g.material.initialTemperature-this.air.temperature)/Math.max(1,this.air.temperature));
+      if(this.reportSound&&speed>.1){
+       const event=workSound('hiss',center,g.material,undefined,Math.cbrt(volume),kg*speed**2*.03,speed);
+       if(event)this.reportSound(event);
+      }
+     }
     }
     continue;
    }
@@ -262,7 +269,14 @@ export class MaterialWorld {
     if(site.core)heat(site.core,dose*activeMass(site.core));
    }
   }
-  else if(tool==='wet')addWater(s,level*.8*s.area);
+  else if(tool==='wet'){
+   const kg=level*.8*s.area;
+   addWater(s,kg);
+   if(this.reportSound){
+    const event=workSound('splash',s.position,this.palette.get('water'),s.material,Math.sqrt(s.area),kg*.45,1);
+    if(event)this.reportSound(event);
+   }
+  }
   else if(tool==='positive'||tool==='return'||tool==='unpin'){s.electrode=tool==='unpin'?null:tool==='return'?0:48*level;this.activeCircuit=true;}
   this.version++;return true;
  }
@@ -376,7 +390,8 @@ export class MaterialWorld {
   for(const s of nodes){
    const c=this.air.at(s.position)||{heat:0,water:0,oxygenUsed:0,smoke:0,vapour:0};
    const dt=s.deposit?Math.max(INTERVAL,sim.time-(s.lastExchange??sim.time)):INTERVAL;
-   react(s,this.air,c,dt,sim.wind.speed);
+   const vaporized=react(s,this.air,c,dt,sim.wind.speed);
+   if(this.reportSound)reactionSounds(s,vaporized,dt,this.reportSound);
    if(s.deposit){
     s.lastExchange=sim.time;
     if(s.lost){s.deposit.h=activeMass(s)/(s.material.density*BED_CELL**2);s.mass=activeMass(s);s.lost=0;sim.matter.beds.get(s.material.id).version++;}

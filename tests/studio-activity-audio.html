@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Studio interaction listening check</title>
+<h1>Studio interaction listening check</h1>
+<p>Each sound comes from the running workbench, heard from 1.44 metres away. Playback uses the studio volume and preserves differences in loudness.</p>
+<button id="listen" disabled>Listen in sequence</button>
+<pre id="results" role="status">Simulating the workbenches…</pre>
+<script type="module">
+import {PerspectiveCamera,Vector3} from 'three';
+import {activityExamples} from './studio-activity-fixture.js';
+import {StudioSound,createStudioOutput} from '../src/asset-studio/studio-sound.js';
+class OfflineStudio extends StudioSound{get active(){return true;}}
+const status=document.querySelector('#results'),listen=document.querySelector('#listen'),clips=[];
+try{
+ const rows=[];
+ for(const e of await activityExamples(true)){
+  const ctx=new OfflineAudioContext(2,24000,24000),camera=new PerspectiveCamera();
+  camera.position.copy(e.point).add(new Vector3(0,.8,1.2));
+  const sound=new OfflineStudio({camera}),out=createStudioOutput(ctx);
+  Object.assign(sound,{ctx,medium:out.medium,nextTrace:Infinity});
+  out.master.gain.value=sound.volume**1.4;sound.acoustics.paths=()=>e.path;
+  sound.report(e);sound.update(0,{},null,true,false);
+  const buffer=await ctx.startRendering();
+  for(const voice of sound.voices)voice.stop();
+  let power=0;
+  for(let ch=0;ch<2;ch++)for(const v of buffer.getChannelData(ch))power+=v*v;
+  const rmsDb=10*Math.log10(power/(2*buffer.length));
+  rows.push({scene:e.scene,sound:e.kind,rmsDbfs:+rmsDb.toFixed(1),passed:sound.heard[e.kind]===1&&Number.isFinite(rmsDb)&&rmsDb>-80});
+  clips.push(buffer);
+ }
+ status.textContent=JSON.stringify({pass:rows.every(r=>r.passed),rows},null,2);
+ listen.disabled=false;
+ listen.onclick=async()=>{
+  listen.disabled=true;
+  try{
+   const ctx=new AudioContext();await ctx.resume();
+   clips.forEach((buffer,i)=>{
+    const src=ctx.createBufferSource();src.buffer=buffer;src.connect(ctx.destination);src.start(ctx.currentTime+.05+1.1*i);
+    if(i===clips.length-1)src.onended=()=>{void ctx.close();listen.disabled=false;};
+   });
+  }catch(error){listen.disabled=false;status.textContent=String(error);}
+ };
+}catch(error){status.textContent=String(error.stack??error);}
+</script>

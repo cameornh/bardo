@@ -1,13 +1,13 @@
 // Contact force events include the solver's impulse even when it arrives a step
 // after the first intersection (common with CCD and compound convex shapes).
-export const workLevel=energy=>-Math.expm1(-.48*Math.pow(energy,.23));
+import {workLevel,workSound} from './sound-work.js';
+export {workLevel};
 
 export function motionSound(point,material,other,size,mass,speed,kind){
  if(!(speed>.075&&mass>0&&size>0))return null;
  const energy=.5*mass*speed*speed;
- const level=workLevel(energy);
- return {point:{x:point.x,y:point.y,z:point.z},material,other,size,level,speed,energy,
-  kind:kind??(material?.phase==='liquid'||other?.phase==='liquid'?'splash':'impact')};
+ return workSound(kind??(material?.phase==='liquid'||other?.phase==='liquid'?'splash':'impact'),
+  point,material,other,size,energy,speed);
 }
 
 export class ImpactContacts{
@@ -31,16 +31,62 @@ export class ImpactContacts{
   const event=motionSound(point,material,other,size,mass,speed,kind);
   if(event){event.parcel=parcel;this.report(event);}
  }
+ joint(link,angularSpeed,power,dt){
+  // Only the component doing work contributes. Integrating over the
+  // acoustic window also catches short reversals between presentations.
+  let travel=angularSpeed;
+  if(link.j.type==='spring'){
+   const {parent,child}=link,body=child.body;
+   const end=this.sim.worldPoint(child,link.anchorChild);
+   const base=parent?this.sim.worldPoint(parent,link.anchorParent):link.anchorParent;
+   const axis=end.clone().sub(base),extension=axis.length();
+   if(extension>.00001){
+    axis.multiplyScalar(1/extension);
+    const va=(parent?.body??this.sim.ground).velocityAtPoint(base),vb=body.velocityAtPoint(end);
+    const rate=axis.x*(vb.x-va.x)+axis.y*(vb.y-va.y)+axis.z*(vb.z-va.z);
+    power=Math.abs(power)+Math.abs(link.j.extensionStiffness*link.support*extension*rate);
+    travel+=Math.abs(rate)/Math.max(.04,Math.cbrt(child.fluidVolume));
+   }
+  }
+  const joules=Math.abs(power)*dt;
+  link.acousticWork=(link.acousticWork??0)+joules;
+  link.acousticTravel=(link.acousticTravel??0)+travel*dt;
+  if(this.sim.time<(link.soundAt??0))return;
+  link.soundAt=this.sim.time+.16;
+  const energy=link.acousticWork,speed=link.acousticTravel/.16;
+  link.acousticWork=link.acousticTravel=0;
+  if(speed<.045||energy<.00002)return;
+  const {child,parent}=link,material=child.colliders[0]?.soundMaterial;
+  const size=Math.cbrt(child.fluidVolume);
+  const event=workSound('creak',this.sim.worldPoint(child,link.anchorChild),material,
+   parent?.colliders[0]?.soundMaterial??this.sim.groundMaterial,size,energy*.008,speed,true);
+  if(event){event.owners=parent?[child.body.handle,parent.body.handle]:[child.body.handle];this.report(event);}
+ }
+ push(record,point,force,dt){
+  const v=record.body.velocityAtPoint(point);
+  const work=Math.abs(force.x*v.x+force.y*v.y+force.z*v.z)*dt;
+  const mat=record.colliders?.[0]?.soundMaterial??record.material;
+  this.toolMotion(record,point,mat,Math.cbrt(record.body.mass()/Math.max(1,mat?.density??1000)),work,Math.hypot(v.x,v.y,v.z));
+ }
+ toolMotion(record,point,mat,size,work,speed){
+  record.toolWork=(record.toolWork??0)+work;
+  if(this.sim.time<(record.soundPushAt??0))return;
+  record.soundPushAt=this.sim.time+.14;
+  const event=workSound(mat?.phase==='liquid'?'flow':'scrape',point,mat,mat,size,record.toolWork*.004,speed,true);
+  record.toolWork=0;
+  if(event){if(record.body)event.owners=[record.body.handle];this.report(event);}
+ }
  wake(record){
   if(this.sim.time<(record.soundWakeAt??0)||!record.body.isDynamic())return;
   record.soundWakeAt=this.sim.time+.18;
-  const v=record.body.linvel(),speed=Math.hypot(v.x,v.y,v.z),wet=record.wetFraction??0;
+  const v=record.body.linvel(),w=record.body.angvel(),wet=record.wetFraction??0;
   const size=Math.cbrt(record.fluidVolume);
+  const speed=Math.hypot(v.x,v.y,v.z,.3*size*w.x,.3*size*w.y,.3*size*w.z);
   // Radiated flow noise follows displaced medium and drag work (area × speed cubed).
   if(speed<(wet>.05?.65:4)||size*speed<.3)return;
   const fluid=this.sim.sea?this.sim.groundMaterial:this.sim.waterMaterial;
   const mass=size*size*speed*.18*(1.2+wet*(fluid?.density??1000));
-  const event=motionSound(record.body.worldCom(),record.colliders[0]?.soundMaterial,fluid,size,mass,speed,'swish');
+  const event=motionSound(record.body.worldCom(),record.colliders[0]?.soundMaterial,wet>.05?fluid:undefined,size,mass,speed,'swish');
   if(event){event.level*=wet>.05?.12:.055;event.owners=[record.body.handle];this.report(event);}
  }
  impulse(point,material,radius,force){

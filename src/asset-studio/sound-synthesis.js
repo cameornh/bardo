@@ -37,6 +37,7 @@ const birdPhrases={
 export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,loading=0,speed=1){
  const random=noiseGenerator(seed), {hard}=acousticMaterial(material);
  if(kind==='impact')return impactSignal(impactResponse(material,other),size,random,rate,loading);
+ if(activityKinds.has(kind))return activitySignal(kind,material,other,size,speed,random,rate);
  if(kind==='thunder'){
   const out=new Float32Array(Math.ceil(rate*2.45));
   const bassAlpha=1-Math.exp(-tau*84/rate),bodyAlpha=1-Math.exp(-tau*440/rate);
@@ -91,7 +92,9 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
    const pulse=Math.exp(-t/.011)+.48*Math.exp(-Math.abs(t-.008)/.003);
    value=pulse*(.48*(white-low)+1.05*mid);
   }else if(kind==='crackle'){
-   const ember=Math.exp(-t/.006)+.43*Math.exp(-Math.abs(t-.029)/.002)+.22*Math.exp(-Math.abs(t-.054)/.003);
+   if(--interval<=0){interval=rate*(.006+.028*(1+random()))/drive;grain=.28+.36*(1+random());}
+   grain*=.985;
+   const ember=Math.exp(-t/.006)+grain*Math.exp(-t/.07);
    value=ember*(mid+.55*(white-low));
   }else if(brush){
    if(--interval<=0){interval=rate*(.005+.009*(random()+1))/drive;grain=1;}
@@ -101,6 +104,49 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
   out[i]=Math.tanh(value)*Math.min(1,i/(rate*.0015),(out.length-1-i)/(rate*.009));
  }
  return out;
+}
+
+// Continuous sources overlap with a soft attack/release. The modulation rate
+// follows contact speed or the dimensions of a moving wing, channel or joint.
+export const activityKinds=new Set(['creak','rustle','flutter','flow','hiss','electric','patter']);
+function activitySignal(kind,material,other,size,speed,random,rate){
+ const {contact,grain}=impactResponse(material,other);
+ const fluid=material.phase==='liquid'?material:other;
+ const viscous=1/(1+.45*Math.log1p(fluid?.viscosity??0));
+ const drive=clamp(Math.sqrt(speed),.28,4);
+ const length=clamp(size,.006,4);
+ const duration=kind==='electric'?.065:kind==='creak'?.20:.31;
+ const samples=new Float32Array(Math.ceil(rate*duration));
+ const color=1-Math.exp(-tau*(560+2200*contact+140*drive)/rate);
+ const bass=1-Math.exp(-tau*145/rate);
+ const beat=clamp(1.15*drive/length**.86,3,280);
+ const pulseDecay=Math.exp(-1/(rate*.005));
+ let slow=0,fast=0,pulse=0,wait=0,phase=0,frequency=0;
+ for(let i=0;i<samples.length;i++){
+  const t=i/rate,x=random();
+  slow+=bass*(x-slow);fast+=color*(x-fast);
+  if(--wait<=0){
+   const spacing=kind==='creak'?.019:kind==='patter'?.014:.028;
+   wait=rate*spacing*(.7+1.2*(1+random()))/drive;
+   pulse=.65+.17*(1+random());
+   frequency=clamp((190+360*contact+140*(1+random()))/Math.sqrt(length),110,4600);
+  }
+  pulse*=pulseDecay;
+  phase+=tau*(kind==='flutter'?beat:frequency)/rate;
+  let signal;
+  switch(kind){
+   case 'creak': signal=pulse*(.8*fast+.42*contact*Math.sin(phase));break;
+   case 'rustle': signal=(.24+.92*pulse)*(1.8*(fast-slow)+.17*x);break;
+   case 'flutter': signal=(.45-.42*Math.cos(phase))*(2.2*slow+.37*fast)+.20*Math.sin(phase)*Math.min(1,beat/45);break;
+   case 'flow': signal=1.8*slow+.65*viscous*(fast-slow)+.32*viscous*pulse*Math.sin(phase);break;
+   case 'hiss': signal=(.9+.35*pulse)*(x-.68*fast);break;
+   case 'patter': signal=pulse*(1.2*slow+.88*(fast-slow)*(.3+contact+grain));break;
+   case 'electric': signal=Math.exp(-t/.008)*(x-.8*slow);break;
+  }
+  const edge=kind==='electric'?.001:.048;
+  samples[i]=Math.tanh(signal)*Math.min(1,t/edge,(samples.length-1-i)/(rate*edge));
+ }
+ return samples;
 }
 
 function impactSignal({contact,ring,grain},size,random,rate,loading){

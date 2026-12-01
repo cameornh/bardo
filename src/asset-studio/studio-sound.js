@@ -1,12 +1,15 @@
 import {Vector3} from 'three';
+import {workSound} from './sound-work.js';
 import {motionSound,workLevel} from './sound-contacts.js';
 import {layerTops} from './sound-media.js';
 import {AcousticScene} from './sound-paths.js';
-import {birdSounds,impactResponse,noiseGenerator,synthesize} from './sound-synthesis.js';
+import {StudioActivity} from './sound-activity.js';
+import {activityKinds,birdSounds,impactResponse,noiseGenerator,synthesize} from './sound-synthesis.js';
 import {createRoomReverb,endWallReturn,roomResponse} from './room-reverb.js';
 import {windAt} from './wind.js';
 
 const RATE=24000,MAX_VOICES=12;
+const sustained=e=>e.continuous||e.parcel||e.kind==='scrape'||e.kind==='swish';
 // Anchor the direct field at the established five-metre listening seat.
 // The half-metre core bounds the gain when the listener touches a source.
 const SOURCE_RADIUS=.5,DIRECT_LEVEL_AT_1M=5/1.7;
@@ -83,7 +86,7 @@ export function spatialVoice(ctx,bus,buffer,ear,source,path,level,rate=1,room=nu
 export class StudioSound{
  constructor(view,layout){
   this.roomLayout=layout;
-  this.view=view;this.acoustics=new AcousticScene();this.volume=.60;
+  this.view=view;this.activity=new StudioActivity();this.acoustics=new AcousticScene();this.volume=.60;
   this.voices=new Set();this.cache=new Map();this.cooldowns=new Map();this.pending=[];
   this.heardCrests=new WeakSet();this.heardBolts=new WeakSet();this.random=noiseGenerator(315906);this.serial=0;
   this.heard={};this.tokens=5;this.tokenTime=0;
@@ -116,7 +119,13 @@ export class StudioSound{
    if(same>=0)this.pending[same]=entry;
    else this.pending.push(entry);
    this.pending.sort((a,b)=>b.score-a.score);
-   if(this.pending.length>4)this.pending.pop();
+   if(this.pending.length>4){
+    const last=this.pending.length-1;
+    // A continuous source can fill the queue before a quiet nearby onset
+    // (e.g. a glass tap). Keep a seat for the strongest distinct onset.
+    if(!sustained(this.pending[last])&&this.pending.slice(0,last).every(sustained))this.pending.splice(last-1,1);
+    else this.pending.pop();
+   }
   };
  }
  get active(){return this.ctx?.state==='running'&&!document.hidden;}
@@ -129,7 +138,7 @@ export class StudioSound{
    this.master=output.master;this.medium=output.medium;
    this.wind=this.noiseBed('lowpass',830,false);
    this.surf=this.noiseBed('bandpass',900,true);
-   this.nextTrace=-Infinity;this.nextBird=0;this.nextFire=0;this.lastStep=null;
+   this.nextTrace=-Infinity;this.nextBird=0;this.lastStep=null;
   }
   const ctx=this.ctx;
   await ctx.resume();
@@ -166,14 +175,14 @@ export class StudioSound{
   else void this.ctx.resume().catch(()=>{});
  }
  buffer(kind,mat,size,variation=this.serial++%3,other,sourceMedium,speed=1){
-  const band=Math.round(3*Math.log2(clamp(size,.04,5)));
+  const band=Math.round(3*Math.log2(clamp(size,kind==='flutter'?.006:.04,5)));
   const timbre=impactResponse(mat,other);
   // Added fluid mass shifts the modes of an immersed struck body and damps its ring.
   const loading=kind==='impact'&&sourceMedium?.phase==='liquid'
    ?Math.round(16*Math.min(2,sourceMedium.density/Math.max(1,mat.density??1700)*3))/16:0;
   const fluid=mat.phase==='liquid'?mat:other;
-  const drag=kind==='splash'||kind==='breaker'?Math.log1p(fluid?.viscosity??0):0;
-  const drive=['scrape','splash','swish'].includes(kind)?Math.round(2*Math.log2(clamp(speed,.2,9))):0;
+  const drag=kind==='splash'||kind==='breaker'||kind==='flow'?Math.log1p(fluid?.viscosity??0):0;
+  const drive=(activityKinds.has(kind)||['scrape','splash','swish','crackle'].includes(kind))?Math.round(2*Math.log2(clamp(speed,.2,9))):0;
   const key=[kind,loading,Math.round(drag*8),Math.round(timbre.grain*24),drive,Math.round(timbre.contact*64),Math.round(timbre.ring*64),band,variation].join('/');
   let buffer=this.cache.get(key);
   if(!buffer){
@@ -195,7 +204,7 @@ export class StudioSound{
   if(event){
    this.tokens=Math.min(5,this.tokens+Math.max(0,now-this.tokenTime)*20);this.tokenTime=now;
    // Leave an onset available when a continuing scrape or shower fills the mix.
-   if(this.tokens<(event.parcel||kind==='scrape'||kind==='swish'?2:1))return;
+   if(this.tokens<(sustained(event)?2:1))return;
   }
   const priority=level*radius/(radius+ear.distanceTo(source));
   if(this.voices.size>=MAX_VOICES){
@@ -237,6 +246,25 @@ export class StudioSound{
    listener.upX.value=up.x;listener.upY.value=up.y;listener.upZ.value=up.z;
   }else listener.setOrientation(...forward.toArray(),...up.toArray());
  }
+ paintedMotion(physics){
+  // Emit as a group per moving host, even when it has hundreds of painted
+  // details. The fastest-moving blade supplies the position and material.
+  for(const hinges of physics.paintedHinges.parts.values()){
+   let peak=0,work=0,best=null,rate=0;
+   for(const h of hinges){
+    const speed=Math.abs(h.velocity)*h.mark.length,area=h.mark.length**2*h.mark.width;
+    if(!h.initialized||speed<.025)continue;
+    const e=.5*1.2*area*speed**3*.25;
+    work+=e;
+    if(e>peak){peak=e;best=h;rate=speed;}
+   }
+   if(best){
+    const mat=physics.materialWorld?.palette.get(best.mark.materialId);
+    const e=workSound('rustle',best.previous,mat,best.owner.colliders[0]?.soundMaterial,best.mark.length,work*.04,rate,true);
+    if(e){e.owners=[best.owner.body.handle];this.report(e);}
+   }
+  }
+ }
  update(now,settings,physics,running,walking){
   if(!this.active)return;
   const view=this.view,ear=view.camera.position,t=this.ctx.currentTime;
@@ -251,6 +279,10 @@ export class StudioSound{
    this.heardBolts.add(bolt);
    this.play('thunder',{x:bolt.x,y:bolt.groundY+(bolt.cloudY-bolt.groundY)*.18,z:bolt.z},{},1,2);
   }
+  if(traceDue&&running&&view.mode==='world'){
+   this.activity.sample(view,physics,ear,windAt(settings,physics?.time??view.sea?.time??t,ear.x,ear.z).speed,this.report);
+  }
+  if(traceDue&&running&&physics?.paintedHinges)this.paintedMotion(physics);
   if(this.pending.length){
    const impulses=this.pending.splice(0);
    for(const e of impulses){
@@ -314,14 +346,6 @@ export class StudioSound{
    }
    if(selected)this.play(selected.speciesId,selected,{},.67,.24);
    this.nextBird=t+(selected?3.5+2.4*(1+this.random()):1.5);
-  }
-  if(running&&physics&&t>=this.nextFire){
-   const sources=physics.materialWorld?.plume.sources;
-   if(sources?.length){
-    const {site}=sources[Math.min(sources.length-1,Math.floor((1+this.random())*.5*sources.length))];
-    this.play('crackle',site.position,site.material,.32,.045);
-   }
-   this.nextFire=t+.24+.4*(1+this.random());
   }
   if(walking){
    const bed=(physics?.sandTerrain??view.sand)?.height(ear.x,ear.z)??(sea?-Infinity:0);

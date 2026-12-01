@@ -45,6 +45,7 @@ export class StudioPhysics {
  setImpactListener(report){
   this.soundContacts?.dispose();
   this.soundContacts=report?new ImpactContacts(this,report):null;
+  if(this.materialWorld)this.materialWorld.reportSound=report;
  }
  static async create(library,mode,assetId,gravity=9.81,sea=null,sand=null,reference=false){const R=await loadPhysics(),p=new StudioPhysics(R,gravity);p.reference=reference;p.wind=library.world.wind||{speed:0,heading:0};
  p.materialWorld=reference?null:new MaterialWorld(library.materials);
@@ -198,7 +199,7 @@ export class StudioPhysics {
  addPulse(key,localPoint,force,duration,loose=false){if(this.pulses.length>=64)this.pulses.shift();this.pulses.push({key,loose,localPoint:localPoint.clone(),force:force.clone().clampLength(0,100000),until:this.time+Math.max(0,Math.min(5,duration))});}
  setDrag(key,localPoint,force,loose=false){this.drag={key,loose,localPoint:localPoint.clone(),force:force.clone().clampLength(0,100000)};}
  clearDrag(){this.drag=null;}
- applyForce(f){const r=this.bodies.get(f.key)||this.stand?.records.get(f.key)||this.chunks.get(f.key);if(r&&!f.loose){const pt=this.worldPoint(r,f.localPoint);recordLoad(r,f.force,pt);r.body.addForceAtPoint(f.force,pt,true);}else this.matter.nudge(f.key,f.localPoint,f.force,this.world.timestep);}
+ applyForce(f){const r=this.bodies.get(f.key)||this.stand?.records.get(f.key)||this.chunks.get(f.key);if(r&&!f.loose){const pt=this.worldPoint(r,f.localPoint);recordLoad(r,f.force,pt);r.body.addForceAtPoint(f.force,pt,true);this.soundContacts?.push(r,pt,f.force,this.world.timestep);}else this.matter.nudge(f.key,f.localPoint,f.force,this.world.timestep,this.soundContacts);}
  set wind(settings){this.windSettings=settings;this.airflow=settings;(this.sea??this.pondSea)?.setWind(settings.speed,settings.heading,settings.turbulence);}
  get wind(){return this.airflow;}
  step(dt=1/120){
@@ -209,7 +210,7 @@ export class StudioPhysics {
   const pool=!this.sea&&(this.pondDensity||this.matter.beds.size)?(x,z)=>this.matter.liquidColumn(this,x,z):null;
   for(const r of this.bodies.values()){
    r.body.resetForces(false);r.body.resetTorques(false);
-   if(!this.sea&&!this.wind.speed&&!pool)continue;
+   if(!this.sea&&!this.wind.speed&&!pool){this.soundContacts?.wake(r);continue;}
    let air=this.airflow;
    if((this.windSettings.turbulence||this.sand?.landscape)&&air.speed){
     const point=r.body.translation();
@@ -240,6 +241,7 @@ export class StudioPhysics {
     if(j.type==='flexure')flexureTorque(_v3,b,a,response,this.springMatrix??=new THREE.Matrix3());
     else _v3.multiplyScalar(1/(1+response/Math.max(.00001,Math.min(...Object.values(b.principalInertia())))));
     _v3.clampLength(0,100000);
+    if(this.soundContacts)this.soundContacts.joint(link,_v2.length(),_v3.dot(_v2),dt);
     if(child.forceSamples)recordLoad(child,_zero,this.worldPoint(child,link.anchorChild),_v3);
     b.addTorque(_v3,true);
     if(parent){_v3.negate();if(parent.forceSamples)recordLoad(parent,_zero,this.worldPoint(parent,link.anchorParent),_v3);a.addTorque(_v3,true);}
@@ -254,7 +256,7 @@ export class StudioPhysics {
   if(this.pulses.length){this.pulses=this.pulses.filter(f=>f.until>this.time);for(const pulse of this.pulses){const fraction=Math.min(1,(pulse.until-this.time)/dt);this.applyForce({...pulse,force:pulse.force.clone().multiplyScalar(fraction)});}}if(this.drag)this.applyForce(this.drag);
   const loads=prepareLoads(links,this.world.gravity);
   if(this.sand)this.sand.advance(dt,this.wind,this.groundMaterial);
-  this.sandTerrain?.advance(dt,this.wind);if(this.cuts.nodes.size)this.cuts.relax(dt);
+  this.sandTerrain?.advance(dt,this.wind,this.soundContacts?.report);if(this.cuts.nodes.size)this.cuts.relax(dt);
   if(!this.flatFloor&&!this.sea||this.matter.beds.size&&[...this.matter.beds.values()].some(b=>!b.liquid))this.dunes.update(this);
   if(this.matter.parts.size||this.matter.beds.size)this.matter.update(this,dt);this.world.step(this.soundContacts?.queue??this.reedContacts?.events,this.reedContacts?.hooks);this.soundContacts?.drain();this.bearing?.advance(this,dt);if(this.sea||this.pondSea)for(const record of this.bodies.values())waveImpact(this,record);releaseOverloaded(this,loads,dt,links);if(this.structures.length)advanceFractures(this,dt);this.time+=dt;this.steps++;
   for(const r of this.bodies.values()){const p=r.body.translation(),rot=r.body.rotation();if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.z)||!Number.isFinite(rot.x)||!Number.isFinite(rot.y)||!Number.isFinite(rot.z)||!Number.isFinite(rot.w))throw Error('Physics stopped: non-finite body state');_v1.set(p.x,p.y,p.z);_q1.set(rot.x,rot.y,rot.z,rot.w);if(r.field.scale===1)r.matrix.compose(_v1,_q1,r.scale);else r.matrix.compose(_v1,_q1,_v2.copy(r.scale).multiplyScalar(r.field.scale));}
