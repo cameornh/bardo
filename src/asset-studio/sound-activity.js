@@ -57,12 +57,12 @@ export class StudioActivity {
    last.travel+=displacement;
    if(last.travel<Math.max(.008,size*.35)||fauna.time<(last.nextMotion??0))continue;
    const speed=displacement/dt,kind=wet?'swish':flying?'flutter':'scrape';
-   const energy=.5*mass*speed*speed*Math.min(2,last.travel/size)*(wet?.19:flying?.065:.12);
+   const energy=.5*mass*speed*speed*Math.min(2,last.travel/size)*(wet?.035:flying?.065:.12);
    const e=workSound(kind,a,wet?water:flying?air:ground,undefined,flying?(a.wingSpan??size):size,energy,speed,true);
    if(e){
     // Airborne feathers, swimming strokes and a dragging belly each couple
     // only a small fraction of the animal's motion to the listener.
-    e.level*=Math.min(.7,Math.sqrt(size))*(wet?.42:flying?.28:.15);
+    e.level*=Math.min(.7,Math.sqrt(size))*(wet?.22:flying?.28:.15);
     report(e);
    }
    last.nextMotion=fauna.time+(flying?.24:wet?.30:.19);

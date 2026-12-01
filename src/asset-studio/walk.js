@@ -40,7 +40,7 @@ export class StudioWalk {
   const step=(keys.has('ShiftLeft')||keys.has('ShiftRight')?5.4:2.6)*dt/Math.max(1,Math.hypot(strafe,ahead));
   p.x+=(Math.cos(yaw)*strafe-Math.sin(yaw)*ahead)*step;p.z+=(-Math.sin(yaw)*strafe-Math.cos(yaw)*ahead)*step;
   const {bed,water}=this.surfaces(p),jump=keys.has('Space'),waterborne=water>bed+.30&&p.y<water+.36;
-  if(waterborne&&!this.waterborne&&this.speedY<-.75)this.onContact?.({x:p.x,y:water+.006,z:p.z},-this.speedY,true);
+  if(waterborne&&!this.waterborne&&this.speedY<-.75)this.onContact?.({x:p.x,y:water+.006,z:p.z},-this.speedY,true,'entry');
   this.waterborne=waterborne;
   if(waterborne){
    const target=water+(jump ? .28 : .12);
@@ -56,13 +56,16 @@ export class StudioWalk {
   const distance=step*Math.hypot(strafe,ahead),speed=dt>0?distance/dt:0;
   if((grounded||waterborne)&&distance>0){
    this.stride+=distance;
-   const strideLength=waterborne?1.3:.57+.085*speed;
+   const strideLength=waterborne?1.25+.40*speed:.57+.085*speed;
    if(this.stride>=strideLength){
     this.stride%=strideLength;this.footSide*=-1;
     const wet=water>bed+.025;
-    const x=p.x+.09*this.footSide*Math.cos(yaw),z=p.z-.09*this.footSide*Math.sin(yaw);
-    const y=wet?Math.min(water+.01,p.y-.22):bed+.012;
-    this.onContact?.({x,y,z},speed*(waterborne?.25:.36),wet,waterborne&&p.y<water);
+    const reach=waterborne?.27:.09;
+    const x=p.x+reach*this.footSide*Math.cos(yaw),z=p.z-reach*this.footSide*Math.sin(yaw);
+    const localWater=wet?this.view.sea.height(x,z):-Infinity;
+    const action=waterborne?(p.y<localWater-.08?'submerged-stroke':'surface-stroke'):(wet?'wade':'footfall');
+    const y=action==='submerged-stroke'?p.y-.18:wet?localWater+.018:bed+.012;
+    this.onContact?.({x,y,z},speed*(waterborne?.35:.36),wet,action);
    }
   }else if(!grounded||distance===0)this.stride=0;
   this.wasGrounded=grounded;

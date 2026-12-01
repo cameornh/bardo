@@ -1,7 +1,7 @@
 import {Vector3} from 'three';
 import {workSound} from './sound-work.js';
 import {motionSound,workLevel} from './sound-contacts.js';
-import {layerTops} from './sound-media.js';
+import {earImmersion,layerTops} from './sound-media.js';
 import {AcousticScene} from './sound-paths.js';
 import {StudioActivity} from './sound-activity.js';
 import {footContact,walkingFoot} from './sound-footfalls.js';
@@ -31,8 +31,22 @@ export function createStudioOutput(ctx,destination=ctx.destination){
  const master=ctx.createGain();master.gain.value=0;
  dynamics.connect(master).connect(destination);
  const medium=ctx.createBiquadFilter();medium.type='lowpass';medium.frequency.value=15500;medium.Q.value=.6;
- medium.connect(dynamics);
- return {medium,master};
+ // Underwater sound reaches the bare head with weaker external-ear cues.
+ // Fold part of the stereo field to its mid channel, preserving the level
+ // of a centered source and some direction for nearby underwater sources.
+ const stereo=ctx.createGain(),mid=ctx.createGain();
+ mid.channelCount=1;mid.channelCountMode='explicit';mid.gain.value=0;
+ medium.connect(stereo).connect(dynamics);medium.connect(mid).connect(dynamics);
+ const airBus=ctx.createGain();airBus.connect(medium);
+ let last=-1;
+ function setImmersion(wet){
+  if(Math.abs(wet-last)<.005)return;
+  const set=(param,value)=>last<0?param.setValueAtTime(value,ctx.currentTime):smooth(param,value,ctx.currentTime,.055);
+  set(medium.frequency,15500*(3200/15500)**wet);
+  set(mid.gain,.7*wet);set(stereo.gain,1-.7*wet);set(airBus.gain,1-.82*wet);
+  last=wet;
+ }
+ return {medium,master,airBus,setImmersion};
 }
 
 // Schedule one source and its indirect paths on the audio clock. Also used by the offline stereo check.
@@ -95,11 +109,14 @@ export class StudioSound{
    const material=view.library.materials.find(m=>m.id===id)??view.groundSurface;
    this.report(motionSound(point,material,view.groundSurface,2*radius,mass,speed));
   };
-  this.playerContact=(point,speed,wet,immersed=false)=>{
+  this.playerContact=(point,speed,wet,action='entry')=>{
    if(!this.active)return;
    if(wet){
     const water=view.waterMaterial;
-    if(water)this.report(workSound(immersed?'swish':'splash',point,water,undefined,.20,1.4*speed**2,speed));
+    if(water){
+     const entry=action==='entry';
+     this.report(workSound(entry?'splash':action,point,water,undefined,entry?.38:.20,(entry?1.4:.12)*speed**2,speed));
+    }
    }else this.report(footContact(point,view.groundSurface,walkingFoot,12,speed));
   };
   this.authoredDrop=(d,speed,bed)=>{
@@ -145,39 +162,50 @@ export class StudioSound{
   };
  }
  get active(){return this.ctx?.state==='running'&&!document.hidden;}
+ connect(ctx){
+  this.ctx=ctx;
+  this.output=createStudioOutput(ctx);
+  this.master=this.output.master;this.medium=this.output.medium;
+  this.wind=this.noiseBed('lowpass',830,false,undefined,this.output.airBus);
+  this.surf=this.noiseBed('bandpass',900,true,undefined,this.output.airBus);
+  this.localBeds={};
+  this.activity=new StudioActivity();this.nextAnimals=-Infinity;
+  this.nextTrace=-Infinity;this.nextBird=ctx.currentTime+2.6;
+ }
  async start(){
   if(!this.ctx){
    const Audio=globalThis.AudioContext??globalThis.webkitAudioContext;
    if(!Audio)throw Error('This browser has no Web Audio output.');
-   const ctx=this.ctx=new Audio({latencyHint:'interactive'});
-   const output=createStudioOutput(ctx);
-   this.master=output.master;this.medium=output.medium;
-   this.wind=this.noiseBed('lowpass',830,false);
-   this.surf=this.noiseBed('bandpass',900,true);
-   this.localBeds={};
-   this.activity=new StudioActivity();this.nextAnimals=-Infinity;
-   this.nextTrace=-Infinity;this.nextBird=ctx.currentTime+2.6;
+   this.connect(new Audio({latencyHint:'interactive'}));
   }
   const ctx=this.ctx;
   await ctx.resume();
   if(this.ctx===ctx)this.setVolume(this.volume);
  }
- noiseBed(type,frequency,spatial,texture){
-  const ctx=this.ctx,noise=noiseGenerator(texture==='foliage'?4321:texture==='saltation'?7877:spatial?215532:73621);
+ noiseBed(type,frequency,spatial,texture,bus=this.medium){
+  const ctx=this.ctx,noise=noiseGenerator(texture==='foliage'?4321:texture==='saltation'?7877:texture==='subsurf'?271939:spatial?215532:73621);
   const buffer=ctx.createBuffer(1,RATE*(texture?7:3),RATE),data=buffer.getChannelData(0);
   // A loopable, smoothly changing envelope gives each blowing patch its
   // own swells between wind updates. Individual grains have no sharp attack.
+  let slow=0,eddy=0;
   for(let start=0;start<data.length;start+=64){
    const phase=2*Math.PI*start/data.length;
    const modulation=texture==='foliage'?.60+.20*Math.sin(3*phase+.7*Math.sin(7*phase))+.13*Math.sin(11*phase):
-    texture==='saltation'?.83+.12*Math.sin(4*phase+.8*Math.sin(3*phase)):1;
-   for(let i=start;i<Math.min(start+64,data.length);i++)data[i]=noise()*modulation;
+    texture==='saltation'?.83+.12*Math.sin(4*phase+.8*Math.sin(3*phase)):
+    texture==='subsurf'?.60+.24*Math.sin(2*phase+.8*Math.sin(3*phase))+.12*Math.sin(5*phase):1;
+   for(let i=start;i<Math.min(start+64,data.length);i++){
+    const sample=noise();
+    if(texture==='subsurf'){
+     slow+=.072*(sample-slow);eddy+=.009*(slow-eddy);
+     data[i]=(slow-eddy)*2.8*modulation;
+    }else data[i]=sample*modulation;
+   }
   }
   const source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;
   const filter=ctx.createBiquadFilter();filter.type=type;filter.frequency.value=frequency;filter.Q.value=.55;
   const gain=ctx.createGain();gain.gain.value=0;source.connect(filter).connect(gain);
   const pan=spatial?panner(ctx,this.view.camera.position):null;
-  if(pan)gain.connect(pan).connect(this.medium);else gain.connect(this.medium);
+  if(pan)gain.connect(pan).connect(bus);else gain.connect(bus);
   source.start();return {source,filter,gain,pan};
  }
  setVolume(value){
@@ -190,7 +218,7 @@ export class StudioSound{
   this.ctx=null;this.tokens=5;this.tokenTime=0;this.acoustics.physics=null;this.acoustics.objects.length=0;this.pending.length=0;this.cache.clear();this.cooldowns.clear();
   for(const voice of this.voices)voice.stop();
   this.room?.dispose();this.room=null;
-  this.voices.clear();this.wind?.source.stop();this.surf?.source.stop();
+  this.voices.clear();this.wind?.source.stop();this.surf?.source.stop();this.subsurf?.source.stop();this.subsurf=null;
   for(const bed of Object.values(this.localBeds??{}))bed.source.stop();
   void ctx.close().catch(()=>{});
  }
@@ -207,10 +235,11 @@ export class StudioSound{
   const loading=kind==='impact'&&sourceMedium?.phase==='liquid'
    ?Math.round(16*Math.min(2,sourceMedium.density/Math.max(1,mat.density??1700)*3))/16:0;
   const fluid=mat.phase==='liquid'?mat:other;
-  const drag=kind==='splash'||kind==='breaker'||kind==='flow'?Math.log1p(fluid?.viscosity??0):0;
-  const drive=(activityKinds.has(kind)||['footfall','scrape','splash','swish','crackle'].includes(kind))?Math.round(2*Math.log2(clamp(speed,.2,9))):0;
+  const wetMotion=kind==='submerged-stroke'||kind==='surface-stroke'||kind==='wade'||(kind==='swish'&&fluid?.phase==='liquid');
+  const drag=wetMotion||['splash','breaker','submerged-breaker','flow'].includes(kind)?Math.log1p(fluid?.viscosity??0):0;
+  const drive=(wetMotion||activityKinds.has(kind)||['footfall','scrape','splash','swish','crackle'].includes(kind))?Math.round(2*Math.log2(clamp(speed,.2,9))):0;
   const moisture=kind==='rustle'?Math.round((mat.moisture??.3)*12):0;
-  const key=[kind,loading,Math.round(drag*8),Math.round(timbre.grain*24),drive,Math.round(timbre.contact*64),Math.round(timbre.ring*64),band,variation,moisture,foot&&Math.round(foot.pad*16),foot&&Math.round(foot.roll*16)].join('/');
+  const key=[kind,wetMotion,loading,Math.round(drag*8),Math.round(timbre.grain*24),drive,Math.round(timbre.contact*64),Math.round(timbre.ring*64),band,variation,moisture,foot&&Math.round(foot.pad*16),foot&&Math.round(foot.roll*16)].join('/');
   let buffer=this.cache.get(key);
   if(!buffer){
    const samples=synthesize(kind,mat,2**(band/3),17009+variation*7919,RATE,other,loading,2**(drive/2),foot);
@@ -256,7 +285,9 @@ export class StudioSound{
    }
    this.room.listen(ear);endWallReturn(this.acoustics,this.response,ear,source,path);
   }
-  const audio=spatialVoice(ctx,this.medium,buffer,ear,source,path,level,variation===undefined?1+.055*this.random():1,indoors?this.room:null,radius);
+  const airborne=kind==='breaker'||birdSounds.has(kind.split('/')[0]);
+  const bus=airborne&&this.output?this.output.airBus:this.medium;
+  const audio=spatialVoice(ctx,bus,buffer,ear,source,path,level,variation===undefined?1+.055*this.random():1,indoors?this.room:null,radius);
   this.heard[kind]=(this.heard[kind]??0)+1;
   const voice={source,priority,owners:event?.owners,hasEchoes:path.echoes.length>0,track:audio.track,stop:()=>{
    clearTimeout(voice.timer);audio.stop();this.voices.delete(voice);
@@ -322,6 +353,8 @@ export class StudioSound{
   this.updateListener();
   const traceDue=now>=this.nextTrace||(this.acoustics.physics??null)!==(physics??null);
   if(traceDue){this.nextTrace=now+250;this.acoustics.sync(view,physics);}
+  const immersion=earImmersion(this.acoustics.layers,ear);
+  this.output?.setImmersion(immersion);
   // Consume each flash at emission time. The transport delay is measured from
   // the current ear, independently of the delayed wildlife stimulus.
   if(running)for(const bolt of view.garden?.weather?.bolts??[]){
@@ -359,7 +392,7 @@ export class StudioSound{
   }
   const world=view.mode==='world',sea=world&&view.sea,land=world&&view.garden?.land;
   const wind=world?windAt(settings,t,ear.x,ear.z).speed:0;
-  const strength=1-Math.exp(-Math.max(0,wind)/14),submerged=this.acoustics.underwater;
+  const strength=1-Math.exp(-Math.max(0,wind)/14);
   const above=ear.clone();
   for(const top of layerTops(this.acoustics.layers,ear.x,ear.z))above.y=Math.max(above.y,top+.08);
   const windPath=this.acoustics.transport(ear,above);
@@ -371,7 +404,8 @@ export class StudioSound{
   if(sea&&land){
    const d=land.shoreDistance(ear.x,ear.z),dx=land.shoreDistance(ear.x+1,ear.z)-d,dz=land.shoreDistance(ear.x,ear.z+1)-d;
    const ds=d>135?d-270:d,norm=Math.max(.1,dx*dx+dz*dz);
-   const shore=new Vector3(ear.x-ds*dx/norm,sea.seaLevel+.15,ear.z-ds*dz/norm);
+   const x=ear.x-ds*dx/norm,z=ear.z-ds*dz/norm;
+   const shore=new Vector3(x,Math.max(sea.height(x,z),land.height(x,z))+.12,z);
    washSource=shore;
    wash=(.03+.23*strength)*Math.exp(-Math.abs(ds)/37);
   }
@@ -385,17 +419,30 @@ export class StudioSound{
    }
    if(strongest){
     const {x,z}=strongest.frame;
-    this.play('breaker',{x,y:sea.height(x,z)+.08,z},view.waterMaterial,Math.min(.86,.19+strongest.width),strongest.width);
+    const h=sea.height(x,z),width=strongest.width,level=Math.min(.86,.19+width);
+    this.play('breaker',{x,y:h+.08,z},view.waterMaterial,level,width);
+    const bottom=land?(physics?.sandTerrain??view.sand??land).height(x,z):-Infinity;
+    if(immersion>.01&&h-bottom>.06)
+     this.play('submerged-breaker',{x,y:h-Math.min(.35*width,.45*(h-bottom)),z},view.waterMaterial,level*.56,width);
    }
    if(!land&&sea.whitewater.particles.length){
     const p=sea.whitewater.particles[sea.whitewater.particles.length-1];
-    washSource=new Vector3().copy(p);wash=.16*Math.min(1,sea.whitewater.count.whitewater/24)/(1+.12*ear.distanceTo(p));
+    washSource=new Vector3(p.x,sea.height(p.x,p.z)+.10,p.z);wash=.16*Math.min(1,sea.whitewater.count.whitewater/24)/(1+.12*ear.distanceTo(p));
    }
   }
   const surfPath=washSource&&running?this.acoustics.transport(ear,washSource):null;
-  if(surfPath){position(this.surf.pan,washSource);wash*=surfPath.transmission;}
-  smooth(this.surf.gain.gain,running?wash*(.7+.3*Math.sin((sea?.time??t)*1.14)):0,t,.65);
+  if(surfPath)position(this.surf.pan,washSource);
+  smooth(this.surf.gain.gain,(surfPath?.transmission??0)*wash*(.7+.3*Math.sin((sea?.time??t)*1.14)),t,.22);
   smooth(this.surf.filter.frequency,Math.min(surfPath?.cutoff??Infinity,640+520*strength),t,.5);
+  // Breaking surf has a source on each side of the interface. Bubble-cloud
+  // noise is strongest in shallow, agitated water and falls off offshore.
+  const depth=sea?Math.max(0,sea.height(ear.x,ear.z)-ear.y):0;
+  const bubbleWash=running&&sea?immersion*wash*Math.exp(-depth/8):0;
+  if(bubbleWash>.0001&&!this.subsurf)this.subsurf=this.noiseBed('lowpass',550,false,'subsurf');
+  if(this.subsurf){
+   smooth(this.subsurf.gain.gain,.44*bubbleWash,t,.20);
+   smooth(this.subsurf.filter.frequency,190+460*Math.exp(-depth/3),t,.25);
+  }
   if(running&&view.garden?.fauna&&t>=this.nextBird){
    const sim=view.garden.fauna.sim;
    this.birdVoices??=new WeakMap();
@@ -412,7 +459,10 @@ export class StudioSound{
    if(selected){
     const voice=Math.floor(7*((selected.rank??.5)+1))%7;
     const level=selected.downy?.20:phrase.endsWith('/defend')?.50:.35;
-    this.play(phrase,selected,{},level,selected.len,voice);
+    // The call originates at the bill, including when a bird is wading.
+    const beak=new Vector3(selected.x,selected.y+.32*(selected.height??0),selected.z);
+    if(sea)beak.y=Math.max(beak.y,sea.height(beak.x,beak.z)+.03);
+    this.play(phrase,beak,{},level,selected.len,voice);
     this.birdVoices.set(selected,{call:phrase,time:t,until:t+(selected.downy?5:12)+4*(1+this.random())});
    }
    this.nextBird=t+(selected?(phrase.includes('/')?1.7:4)+1.3*(1+this.random()):.55);

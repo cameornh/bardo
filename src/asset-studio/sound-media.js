@@ -29,7 +29,7 @@ export function acousticMedium(material){
 // Relative tops handle deposits on the edited bed. Missing sea on a dry shore
 // is represented by a zero-thickness layer, including along sloping rays.
 export function worldLayers(view,sim){
- const bed=sim?.sandTerrain??view.sand,sea=view.sea, layers=[];
+ const bed=sim?.sandTerrain??view.sand??view.garden?.land,sea=view.sea, layers=[];
  if(bed||!sea)layers.push({material:view.groundSurface,
   height:(x,z)=>(bed?.height(x,z)??0)+(sim?.cuts?.offset(x,z)??0),
   variable:!!bed||!!sim?.cuts?.nodes?.size});
@@ -55,7 +55,19 @@ function clearances(layers,p){
  return layerTops(layers,p.x,p.z).map(top=>p.y-top);
 }
 
-const mobile=m=>m.phase==='liquid'||m.phase==='gas';
+// Fraction of the ears covered by liquid. Resolve thin films and the bottom
+// as well as the top, so a wave behind a dune cannot change the mix on land.
+export function earImmersion(layers,ear){
+ const tops=layerTops(layers,ear.x,ear.z),half=.045;
+ let amount=0;
+ for(let i=0;i<tops.length;i++){
+  if(layers[i].material?.phase!=='liquid')continue;
+  const top=Math.min(ear.y+half,tops[i]),bottom=Math.max(ear.y-half,tops[i-1]??-Infinity);
+  amount+=Math.max(0,top-bottom)/(2*half);
+ }
+ const u=clamp(amount,0,1);
+ return u*u*(3-2*u);
+}
 
 // Interpolate signed height, including each crossing within a sample interval.
 // Flat ground and vertical rays are exact; coastal terrain/waves use at most
@@ -85,8 +97,9 @@ export function integrateMedia(from,to,layers,objects,profile){
    const z1=previous.density*previous.speed,z2=medium.density*medium.speed;
    const coupling=4*z1*z2/(z1+z2)**2;
    // Porous and structural paths also carry a low-frequency body vibration.
-   gain*=coupling**(mobile(previous)&&mobile(medium)?.34:.124);
-   trebleLoss-=.26*Math.log(coupling);
+   const freeSurface=(previous.phase==='gas'&&medium.phase==='liquid')||(previous.phase==='liquid'&&medium.phase==='gas');
+   gain*=coupling**(freeSurface?.5:.124);
+   trebleLoss-=(freeSurface?.52:.26)*Math.log(coupling);
   }
   const metres=(right-left)*distance;
   gain*=Math.exp(-medium.loss*metres);trebleLoss+=medium.treble*metres;seconds+=metres/medium.speed;

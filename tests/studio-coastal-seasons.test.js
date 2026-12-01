@@ -6,7 +6,26 @@ import {birdCallFor,synthesize} from '../src/asset-studio/sound-synthesis.js';
 import {COASTAL_SPECIES,growCoastalSpecies} from '../src/asset-studio/coastal-flora.js';
 import {seasonalMarks,plantWindow,growthOnDay} from '../src/asset-studio/coastal-phenology.js';
 import {chooseCoastalSupport} from '../src/asset-studio/coastal-props.js';
-import {drawNurseries} from '../src/asset-studio/coastal-nurseries.js';
+import {drawNurseries,registerNursery} from '../src/asset-studio/coastal-nurseries.js';
+
+test('a laid clutch keeps the same shell and speckle poses during movement, tide and sector reload',()=>{
+ const land={climate:{seaLevelOffset:0},height:(x,z)=>2+.12*x-.04*z};
+ for(const speciesId of ['laughing-gull','royal-tern']){
+  const adult={speciesId,hasNest:true,nestX:1,nestZ:2,x:1,z:2,phase:.5,rank:.6,yaw:0};
+  const spawn=()=>{const sector={};registerNursery(sector,adult,land);sector.nurseries[0].phase='eggs';return sector;};
+  const sim={land,sectorRecords:new Map([[0,spawn()]]),time:0};
+  const collect=(distance=1)=>{
+   const out=[];drawNurseries(sim,{x:1,y:2,z:2+distance},30,out,(rows,...row)=>rows.push(row));
+   return out.filter(row=>row[10]===.59||row[10]===.17);
+  };
+  const laid=collect();assert.equal(laid.length,speciesId==='royal-tern'?7:21);
+  for(let i=0;i<60;i++){
+   sim.time+=.1;adult.x+=.14;adult.phase+=.25;adult.yaw+=.15;land.climate.seaLevelOffset=.2*Math.sin(sim.time);
+   assert.deepEqual(collect(20),laid);
+  }
+  sim.sectorRecords.set(0,spawn());assert.deepEqual(collect(),laid);
+ }
+});
 
 test('Shell Island advances existing broods, respects mortality and resets between seasons',()=>{
  const land=new Wetland(2187),sim=new CoastalFaunaSim(2187);

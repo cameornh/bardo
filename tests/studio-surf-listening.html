@@ -1,0 +1,83 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Island waterline listening check</title>
+<h1>Shell Island waterline</h1>
+<p>Hear the same gull and shoreline above water, during a dive with a swimming stroke, and after resurfacing. All three use the same volume setting.</p>
+<button id="listen" disabled>Play waterline crossing</button>
+<pre id="report" role="status">Rendering stereo comparisons…</pre>
+<script type="module">
+import {PerspectiveCamera, Vector3} from 'three';
+import {StudioSound} from '../src/asset-studio/studio-sound.js';
+import {Wetland} from '../src/asset-studio/wetland.js';
+import {WindSea} from '../src/asset-studio/ocean.js';
+import {worldAtShore} from '../src/asset-studio/coastal-fauna.js';
+import {seedLibrary} from '../src/asset-studio/model.js';
+
+const rate=24000, library=seedLibrary(),land=new Wetland(2187),sea=new WindSea(7,0);
+const water=library.materials.find(m=>m.id==='water'),ground=library.materials.find(m=>m.id==='sand');
+const [x,z]=worldAtShore(land,-16,0);
+sea.coastal={land,waveDecayLen:land.hydrology.waveDecayLen};sea.sampleTime(2);
+const h=sea.height(x,z),below=(h+land.height(x,z))/2;
+const bill=new Vector3(x+3,h+1.5,z-2),settings={speed:7,heading:0};
+class OfflineStudio extends StudioSound{get active(){return true;}}
+function setup(seconds){
+ const ctx=new OfflineAudioContext(2,rate*seconds,rate),camera=new PerspectiveCamera();
+ const view={mode:'world',camera,library,sea,waterMaterial:water,groundSurface:ground,groups:new Map(),garden:{land}};
+ const sound=new OfflineStudio(view);sound.connect(ctx);sound.master.gain.value=.60**1.4;
+ return {ctx,sound,camera};
+}
+function setSeat(s,submerged){
+ s.camera.position.set(x,submerged?below:h+.4,z);
+ s.sound.update(s.ctx.currentTime*1000,settings,null,true);
+}
+const speak=s=>s.sound.play('laughing-gull',bill,{},.35,.35,1);
+async function isolate(kind,submerged){
+ const s=setup(1.5);setSeat(s,submerged);
+ if(kind==='gull')speak(s);
+ // Solo existing mixer stems after routing, preserving the receiver and all path losses.
+ s.sound.wind.source.stop();
+ if(kind!=='surf')s.sound.surf.source.stop();
+ if(s.sound.subsurf&&kind!=='bubble wash')s.sound.subsurf.source.stop();
+ const buf=await s.ctx.startRendering();
+ for(const voice of s.sound.voices)voice.stop();
+ let power=0,high=0;
+ for(let ch=0;ch<2;ch++){
+  const data=buf.getChannelData(ch);
+  for(let i=1;i<data.length;i++){power+=data[i]**2;high+=(data[i]-data[i-1])**2;}
+ }
+ return {db:10*Math.log10(Math.max(1e-18,power/(2*buf.length))),brightness:10*Math.log10(Math.max(1e-18,high)/Math.max(1e-18,power))};
+}
+async function crossing(){
+ const s=setup(7);setSeat(s,false);
+ const moments=[.40,1.85,2.45,3.35,4.05,4.8,5.50];
+ const pauses=moments.map(t=>s.ctx.suspend(t)),rendered=s.ctx.startRendering();
+ for(let i=0;i<moments.length;i++){
+  await pauses[i];const wet=i>=1&&i<5;setSeat(s,wet);
+  if(i===0||i===2||i===6)speak(s);
+  if(i===3||i===4){
+   s.sound.playerContact({x:x+.20,y:below-.15,z},1.1,true,'submerged-stroke');
+   s.sound.update(s.ctx.currentTime*1000,settings,null,true);
+  }
+  await s.ctx.resume();
+ }
+ const clip=await rendered;for(const v of s.sound.voices)v.stop();return clip;
+}
+try{
+ const gullAir=await isolate('gull',false),gullWet=await isolate('gull',true);
+ const surfAir=await isolate('surf',false),surfWet=await isolate('surf',true);
+ const bubbleAir=await isolate('bubble wash',false),bubbleWet=await isolate('bubble wash',true);
+ const round=v=>+v.toFixed(1);
+ const pass=gullAir.db>-65&&gullAir.db-gullWet.db>28&&surfAir.db>-75&&surfAir.db-surfWet.db>20
+  &&bubbleAir.db< -150&&bubbleWet.db> -85&&bubbleWet.brightness<surfAir.brightness-4;
+ const clip=await crossing();
+ document.querySelector('#report').textContent=JSON.stringify({pass,
+  gullReductionDb:round(gullAir.db-gullWet.db),airborneSurfReductionDb:round(surfAir.db-surfWet.db),
+  submergedBubbleWashDbFS:round(bubbleWet.db),seats:[round(h+.4),round(below)],waterLevel:round(h)},null,2);
+ const listen=document.querySelector('#listen');listen.disabled=false;
+ listen.onclick=async()=>{
+  const ctx=new AudioContext();await ctx.resume();const source=ctx.createBufferSource();
+  source.buffer=clip;source.connect(ctx.destination);listen.disabled=true;source.start();
+  source.onended=()=>{void ctx.close();listen.disabled=false;};
+ };
+}catch(e){document.querySelector('#report').textContent=String(e.stack??e);}
+</script>

@@ -60,6 +60,10 @@ export function birdCallFor(a){
 
 export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,loading=0,speed=1,foot=walkingFoot){
  const random=noiseGenerator(seed), {hard}=acousticMaterial(material);
+ const fluid=material.phase==='liquid'?material:other;
+ if(kind==='submerged-breaker')return bubbleCloud(size,random,rate,fluid?.viscosity??.001);
+ if(kind==='surface-stroke'||kind==='submerged-stroke'||kind==='wade'||(kind==='swish'&&fluid?.phase==='liquid'))
+  return waterStroke(kind,size,speed,fluid,random,rate);
  if(kind==='footfall')return footSignal(impactResponse(material,other),size,foot,speed,random,rate);
  if(kind==='impact')return impactSignal(impactResponse(material,other),size,random,rate,loading);
  if(activityKinds.has(kind))return activitySignal(kind,material,other,size,speed,random,rate);
@@ -79,7 +83,6 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
  }
  const bird=birdPhrases[kind], splash=kind==='splash'||kind==='breaker', brush=kind==='scrape'||kind==='release';
  const extent=Math.sqrt(clamp(size,.035,8)),drive=clamp(Math.sqrt(speed),.45,3);
- const fluid=material.phase==='liquid'?material:other;
  const drag=1/(1+.27*Math.log1p(fluid?.viscosity??0));
  const texture=brush?impactResponse(material,other):null;
  const duration=bird?bird.at(-1)[0]+bird.at(-1)[1]:kind==='swish'?.24:splash?(kind==='breaker'?.94:clamp(.2+.34*extent,.21,.96)):brush?clamp(.105+.065*extent,.11,.27):.10;
@@ -129,6 +132,53 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
   out[i]=Math.tanh(value)*Math.min(1,i/(rate*.0015),(out.length-1-i)/(rate*.009));
  }
  return out;
+}
+
+// The hand accelerates a volume of water over the pull. Only a surface
+// recovery entrains fresh air. There is no grain contact or repeated impact.
+function waterStroke(kind,size,speed,fluid,random,rate){
+ const reach=Math.sqrt(clamp(size,.04,3)),drive=clamp(speed,.22,6);
+ const surface=kind==='surface-stroke'||kind==='wade';
+ const duration=clamp((.32+.36*reach)/drive**.22,.25,.7);
+ const cutoff=clamp((100+78*drive**.55)/(.55+reach),80,360);
+ const alpha=1-Math.exp(-tau*cutoff/rate),dc=1-Math.exp(-tau*36/rate);
+ const thin=1/(1+Math.log1p(fluid?.viscosity??0));
+ const onset=.52+.10*random(),freq=(630+180*random())*thin/(.72+.5*reach);
+ const decay=Math.exp(-1/(.021*rate)),ring=2*Math.cos(tau*freq/rate)*decay;
+ const samples=new Float32Array(Math.ceil(duration*rate));
+ let core=0,pull=0,slow=0,prev=0,bubble=0;
+ for(let i=0;i<samples.length;i++){
+  const u=i/(samples.length-1),white=random();
+  core+=alpha*(white-core);pull+=alpha*(core-pull);slow+=dc*(pull-slow);
+  const env=Math.sin(Math.PI*u)**2*(1.24-.48*u);
+  const v=(u-onset)*7;
+  const recovery=surface&&v>0&&v<1?Math.sin(Math.PI*v)**2:0;
+  const next=ring*bubble-decay*decay*prev+.006*thin*recovery*white;
+  prev=bubble;bubble=next;
+  samples[i]=Math.tanh(env*(2.4*(pull-slow)+bubble));
+ }
+ samples[samples.length-1]=0;
+ return samples;
+}
+
+// A breaking crest entrains a cloud of air. Excite a broad, damped resonance
+// under the crest, with a shorter, brighter decay for a smaller cloud.
+function bubbleCloud(width,random,rate,viscosity){
+ const scale=Math.sqrt(clamp(width,.075,4)),length=.34+.52*scale;
+ const samples=new Float32Array(Math.ceil(rate*length));
+ const pitch=(235+40*random())/(scale+.4),damp=1/(1+.3*Math.log1p(viscosity));
+ const body=1-Math.exp(-tau*pitch/rate);
+ const decay=Math.exp(-tau*pitch/(rate*3.5*damp)),phase=tau*pitch/rate;
+ const a=2*decay*Math.cos(phase),b=decay**2,excite=Math.sin(phase)*(1-decay)**.5;
+ let low=0,prev=0,bubbles=0;
+ for(let i=0;i<samples.length;i++){
+  const u=i/(samples.length-1),w=random();low+=body*(w-low);
+  const next=a*bubbles-b*prev+excite*w;prev=bubbles;bubbles=next;
+  const env=Math.sin(Math.PI*u)**1.4*(1.55-u);
+  samples[i]=Math.tanh((1.6*low+.35*bubbles)*env);
+ }
+ samples[samples.length-1]=0;
+ return samples;
 }
 
 // Continuous sources overlap with a soft attack/release. The modulation rate

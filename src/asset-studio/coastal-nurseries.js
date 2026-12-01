@@ -13,6 +13,26 @@ const broods = {
 };
 export function calendarManaged(id){return !!broods[id] || id==='sanderling'||id==='pompano';}
 
+// Store the shell and its markings in a single pose in the nest scrape. The
+// clutch can follow an edited sand bed vertically without acquiring a roll.
+function nestClutch(x,z,plan,land){
+ const seed=Math.sin(x*17.71+z*37.31)*43758.5453,angle=2*Math.PI*(seed-Math.floor(seed));
+ const shells=[],bed=land.height(x,z);
+ for(let i=0;i<plan.count;i++){
+  const t=angle+i*2.39996,r=plan.count===1?0:.045;
+  const ex=x+r*Math.cos(t),ez=z+r*Math.sin(t),w=.018;
+  const heading=t+Math.PI+.18*Math.sin(i+angle),c=Math.cos(heading),s=Math.sin(heading);
+  const ey=land.height(ex,ez)-bed+w*.71;
+  shells.push([ex,ey,ez,1.4*w*c,0,1.4*w*s,-w*s,0,w*c,.96,.59,.51,.33,.96,.1,0]);
+  for(let k=0;k<6;k++){
+   const phi=angle+k*2.39996,q=.35+.12*(k%4);
+   const u=1.4*w*q*Math.cos(phi),v=w*q*Math.sin(phi);
+   shells.push([ex+u*c-v*s,ey+w*.96*Math.sqrt(1-q*q),ez+u*s+v*c,.0023,0,0,0,0,.0015,.55,.17,.11,.06,.94,.1,0]);
+  }
+ }
+ return shells;
+}
+
 export function registerNursery(rec,a,land){
  const plan=broods[a.speciesId];
  if(!plan || (plan.type==='nest' && !a.hasNest) || (['pouch','brooding','attached','buried'].includes(plan.type) && a.sex==='M'))return;
@@ -24,6 +44,7 @@ export function registerNursery(rec,a,land){
  if(['pelagic','attached','nursery','brooding'].includes(plan.type)&&bed>=sea-.02)return;
  const y=plan.type==='attached'?bed+.013:plan.type==='pelagic'?Math.min(sea-.012,Math.max(bed+.02,a.y)):bed;
  const site={parent:a,plan,x,y,z,start:plan.start+Math.floor(Math.abs(seed)*plan.spread),phase:'inactive',children:[],cycle:-1};
+ if(plan.type==='nest')site.clutch=nestClutch(x,z,plan,land);
  sites.push(site);
  a.brood=site;
 }
@@ -107,20 +128,16 @@ export function drawNurseries(sim,camera,maxDist,out,push){
     const px=x+r*Math.cos(t),pz=z+r*Math.sin(t),tone=.83+.17*Math.cos(i);
     push(out,px,sim.land.height(px,pz)+.001,pz,length*Math.cos(angle),.003*Math.sin(i),length*Math.sin(angle),-.0024*Math.sin(angle),0,.0024*Math.cos(angle),.47,.32*tone,.22*tone,.12*tone,.79,.18,0);
    }
+   if(phase==='eggs')for(const [ex,dy,ez,...shape] of site.clutch)push(out,ex,y+dy,ez,...shape);
+   continue;
   }
   if(phase!=='eggs')continue;
   if(plan.type==='pelagic'){x+=.09*Math.sin(sim.time*.27);z+=.07*Math.sin(sim.time*.42);}
-  const n=bird?plan.count:14;
+  const n=14;
   for(let i=0;i<n;i++){
-   const t=i*2.39996+site.start+(carried?parent.yaw:0),r=Math.sqrt((i+.3)/n)*(bird?.060:carried?.006:.012);
-   const ex=x+r*Math.cos(t),ez=z+r*Math.sin(t),w=bird?.018:.0007;
-   const ey=bird?sim.land.height(ex,ez)+w*.78:y+w*Math.sin(t);
-   push(out,ex,ey,ez,w*1.4*Math.cos(t),0,w*1.4*Math.sin(t),-w*Math.sin(t),0,w*Math.cos(t),.96,bird?.59:.73,bird?.51:.67,bird?.33:.44,.96,.1,bird?0:1);
-   if(bird)for(let k=0;k<6;k++){
-    const b=t+k*2.39996,r=.35+.12*(k%4);
-    const u=1.4*w*r*Math.cos(b),v=w*r*Math.sin(b);
-    push(out,ex+u*Math.cos(t)-v*Math.sin(t),ey+w*.98*Math.sqrt(1-r*r),ez+u*Math.sin(t)+v*Math.cos(t),.0023,0,0,0,0,.0015,.55,.17,.11,.06,.94,.1,0);
-   }
+   const t=i*2.39996+site.start+(carried?parent.yaw:0),r=Math.sqrt((i+.3)/n)*(carried?.006:.012);
+   const ex=x+r*Math.cos(t),ez=z+r*Math.sin(t),w=.0007;
+   push(out,ex,y+w*Math.sin(t),ez,w*1.4*Math.cos(t),0,w*1.4*Math.sin(t),-w*Math.sin(t),0,w*Math.cos(t),.96,.73,.67,.44,.96,.1,1);
   }
  }
 }

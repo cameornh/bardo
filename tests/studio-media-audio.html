@@ -8,6 +8,7 @@
 import {Group,Vector3} from 'three';
 import {listeningTests} from '../src/asset-studio/listening-tests.js';
 import {createStudioOutput,spatialVoice,StudioSound} from '../src/asset-studio/studio-sound.js';
+import {earImmersion} from '../src/asset-studio/sound-media.js';
 const base=listeningTests.find(t=>t.id==='audio-media'),rate=24000;
 async function measure(id){
  const test=base.selectSpace(id),library=test.create();
@@ -26,6 +27,7 @@ async function measure(id){
   sound.ctx=ctx;out.master.gain.value=.60**1.4;
   view.camera.position.copy(ear);ctx.listener.positionX.value=ear.x;ctx.listener.positionY.value=ear.y;ctx.listener.positionZ.value=ear.z;
   sound.acoustics.sync(view,null);const path=sound.acoustics.paths(ear,point);
+  out.setImmersion(earImmersion(sound.acoustics.layers,ear));
   const buffer=sound.buffer(kind,material??{},size,0,undefined,path.sourceMedium);
   const voice=spatialVoice(ctx,out.medium,buffer,ear,point,path,level,1,null,kind==='thunder'?4:.5);
   const result=await ctx.startRendering();voice.stop();

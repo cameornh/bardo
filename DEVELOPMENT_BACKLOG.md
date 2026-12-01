@@ -1,6 +1,6 @@
 # Development backlog
 
-Updated: 2026-11-30. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
+Updated: 2026-12-01. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
 ## Constraints and preferences to preserve
 
@@ -12,6 +12,8 @@ Updated: 2026-11-30. This is working memory for future development, not a promis
 - Keep controls functional. Let the user lead feature selection; suggestions below are optional, not authorization for unrelated feature work.
 
 ## Current user-directed work — asset / material studio
+
+**Shell Island waterline and nests (December 1).** The [waterline listening check](tests/studio-surf-listening.html) renders a gull and the same shore across a dive and resurfacing. At seed 2187, the submerged ear measured 59.7 dB less airborne gull sound and 45.6 dB less airborne surf. Nearby breaking water has its own submerged bubble noise, while surface recovery, submerged pulls and water entry use distinct excitations. Those numbers describe the stereo fixture, not calibrated human thresholds. Preserve separate source and receiver responses when tuning other media. The distinction between airborne wash and underwater bubble sound follows the [DOSITS breaking-wave recording](https://dosits.org/galleries/audio-gallery/other-natural-sounds/waves-on-beach/). Gull and tern clutches store one pose for each shell and its markings relative to the scrape.
 
 **Shell Island seasonal ecology (November 30).** The Day of year control drives staggered gull and tern clutches, dependent chicks and fledglings, fish eggs and fry, and live-bearing shark and ray nursery cohorts. Find seasonal nursery visits active sites. Calls distinguish circumstances within a species, including adult alarms and chick begging. Prop geometry supplies resting sites and shelter. Plant buds or flowers give way to species-specific fruits, cones, pods and seed heads at both vegetation detail levels. Representative families and organs keep the simulation bounded. Future work includes adult food deliveries, egg predation and a persistent seed bank with germination and establishment after dispersal. Timing approximates a Gulf Coast season. [Florida shorebird nesting calendar](https://flshorebirdalliance.org/media/eooe1ssz/nesting-timeline.pdf) · [Bonnethead life history](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/bonnethead/) · [Sea oats](https://ask.ifas.ufl.edu/publication/SG186)
 
