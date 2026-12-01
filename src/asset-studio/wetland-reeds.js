@@ -1,3 +1,4 @@
+import {seasonalMarks,plantWindow,growthOnDay,seasonVertex} from './coastal-phenology.js';
 import * as T from 'three';
 import {ReedTransparency} from './reed-transparency.js';
 import {waveHeight} from './wave-surface.js';
@@ -46,7 +47,8 @@ function horizonQuadGeometry(){
 }
 
 function covarianceGeometry(asset,materials){
- const ellipsoids=fitCovarianceEllipsoids(asset,materials);
+ const species=asset.speciesId??asset.id?.replace(/^example-/,'');
+ const ellipsoids=fitCovarianceEllipsoids(asset,materials,id=>plantWindow(species,id));
  if(!ellipsoids.length)return emptyLobeGeometry();
  const positions=[],axes=[],sides=[],quadLods=[],colors=[],optics=[],roots=[],hingeAxes=[],skins=[],indices=[];
  for(const e of ellipsoids){
@@ -57,7 +59,7 @@ function covarianceGeometry(asset,materials){
    sides.push(...e.width);
    quadLods.push(x,y,e.densityScale??1,e.soft);
    colors.push(...e.tint);
-   optics.push(e.translucency,e.ao,e.thirdRatio);
+   optics.push(e.translucency,e.ao,e.thirdRatio,e.season??0);
    skins.push(0,0,0,0);
    roots.push(0,0,0,-1);
    hingeAxes.push(0,0,0);
@@ -65,7 +67,7 @@ function covarianceGeometry(asset,materials){
   indices.push(first,first+1,first+2,first,first+2,first+3);
  }
  const g=new T.InstancedBufferGeometry();g.setIndex(indices);
- for(const [key,data,n] of [['position',positions,3],['along',axes,3],['sideways',sides,3],['quadLod',quadLods,4],['tint',colors,3],['foliageOptics',optics,3],['skin',skins,4],['leafRoot',roots,4],['leafAxis',hingeAxes,3]])
+ for(const [key,data,n] of [['position',positions,3],['along',axes,3],['sideways',sides,3],['quadLod',quadLods,4],['tint',colors,3],['foliageOptics',optics,4],['skin',skins,4],['leafRoot',roots,4],['leafAxis',hingeAxes,3]])
   g.setAttribute(key,new T.Float32BufferAttribute(data,n));
  g.instanceCount=0;return g;
 }
@@ -74,6 +76,7 @@ function crownGeometry(asset,materials,lod){
  if(lod===3)return horizonQuadGeometry();
  const coastalCrown=asset.parts.some(p=>p.marks?.length>1);
  if(lod===2&&coastalCrown)return covarianceGeometry(asset,materials);
+ const species=asset.speciesId??asset.id?.replace(/^example-/,'');
  const coarse=lod===2;
  const positions=[],axes=[],sides=[],quadLods=[],colors=[],optics=[],roots=[],hingeAxes=[],skins=[],indices=[],secondaryIndices=[];
  const matMap=new Map(materials.map(m=>[m.id,m]));
@@ -110,7 +113,7 @@ function crownGeometry(asset,materials,lod){
     positions.push(...center.toArray());axes.push(...axis.toArray());sides.push(...across.toArray());
     roots.push(...(hinge?.root??[0,0,0]),hinge?.index??-1);hingeAxes.push(...(hinge?.side??[0,0,0]));
     skins.push(Math.max(0,neighbor),blend,atBase?index:Math.max(0,child),index);
-    quadLods.push(x,y,fadeAt,growTo);colors.push(...tint.toArray());optics.push(translucency,ao,thick);
+    quadLods.push(x,y,fadeAt,growTo);colors.push(...tint.toArray());optics.push(translucency,ao,thick,hinge?.season??0);
    }
    const target=coastalCrown&&lod===0&&fadeAt>0.005?secondaryIndices:indices;
    target.push(first,first+1,first+2,first,first+2,first+3);
@@ -132,11 +135,11 @@ function crownGeometry(asset,materials,lod){
    lobe(up.clone().multiplyScalar(Math.max(0,y-.42*r)),up.clone().multiplyScalar(y+.42*r),
     r*.72,right,cane.clone().lerp(basalTone,.35),null,0,.58,coastalCrown?0.35:0,1);
   }
-  for(const [j,mark] of p.marks.entries()){
+  for(const [j,mark] of seasonalMarks(species,p).entries()){
    const isDab=mark.kind==='dab';
    const spike=mark.id.startsWith('spikelet')||mark.id.startsWith('oat-')||mark.id.startsWith('panicle-');
    const isWoodyLeaf=mark.materialId==='oak-leaf'||mark.materialId==='pine-needle'||mark.materialId==='myrtle-leaf'||mark.materialId==='rosemary-needle';
-   const primary=isPrimaryCoastalMark(mark,j);
+   const primary=mark.seasonHinge!==undefined||isPrimaryCoastalMark(mark,j);
    if(coastalCrown){
     if(lod===1&&!primary)continue;
    }else{
@@ -144,10 +147,10 @@ function crownGeometry(asset,materials,lod){
    }
    const secondaryFade=0.14+0.80*(((j*0.381966011+0.17)%1));
    const root=new T.Vector3(...mark.root),axis=new T.Vector3(...mark.axis),normal=new T.Vector3(...mark.up);
-   const side=axis.clone().cross(normal).normalize(),profile=markProfile(mark),tint=color(mark.materialId);
+   const side=axis.clone().cross(normal).normalize(),profile=markProfile(mark),tint=mark.color?new T.Color(mark.color):color(mark.materialId);
    const markMat=matMap.get(mark.materialId);
    const rough=markMat?.roughness??0.7;
-   const hinge={index:j,mount:root.y,root:root.clone().applyMatrix4(m).toArray(),side:side.clone().transformDirection(m).toArray()};
+   const hinge={season:plantWindow(species,mark.id),index:mark.seasonHinge??j,mount:root.y,root:root.clone().applyMatrix4(m).toArray(),side:side.clone().transformDirection(m).toArray()};
    if(isDab){
     const tangent=axis.clone().addScaledVector(normal,.48*mark.curl).normalize();
     const n=side.clone().cross(tangent).normalize();
@@ -210,7 +213,7 @@ function crownGeometry(asset,materials,lod){
  const primaryCount=indices.length;
  const allIndices=secondaryIndices.length?indices.concat(secondaryIndices):indices;
  const g=new T.InstancedBufferGeometry();g.setIndex(allIndices);
- for(const [key,data,n] of [['position',positions,3],['along',axes,3],['sideways',sides,3],['quadLod',quadLods,4],['tint',colors,3],['foliageOptics',optics,3],['skin',skins,4],['leafRoot',roots,4],['leafAxis',hingeAxes,3]])
+ for(const [key,data,n] of [['position',positions,3],['along',axes,3],['sideways',sides,3],['quadLod',quadLods,4],['tint',colors,3],['foliageOptics',optics,4],['skin',skins,4],['leafRoot',roots,4],['leafAxis',hingeAxes,3]])
   g.setAttribute(key,new T.Float32BufferAttribute(data,n));
  g.userData.primaryIndexCount=coastalCrown&&lod===0?primaryCount:0;
  g.userData.fullIndexCount=allIndices.length;
@@ -218,7 +221,8 @@ function crownGeometry(asset,materials,lod){
 }
 
 const reedVertex=`
- attribute vec3 along,sideways,tint,foliageOptics,leafAxis,growthPose;
+ attribute vec3 along,sideways,tint,leafAxis,growthPose;attribute vec4 foliageOptics;
+ ${seasonVertex}
  attribute vec4 quadLod,skin,leafRoot,site,siteTrait,siteSlope;
  uniform vec2 viewport,clipHeights;uniform float reedWindTime,lodSpeedScale;uniform vec4 horizonWind;uniform int reedWaterSide;uniform bool reedMirrorPass;uniform sampler2D poses,angles;
  #if defined(CRISP_FOLIAGE) && REED_LOD < 2
@@ -289,6 +293,9 @@ const reedVertex=`
    #endif
    if(blend<=.001){gl_Position=vec4(2.,2.,2.,1.);return;}
    vec3 world=position,axis=along,width=sideways*widthGrow;float size=growthPose.x;
+   float growth=organGrowth(foliageOptics.w,site.xz);
+   if(growth<=.001){gl_Position=vec4(2.,2.,2.,1.);return;}
+   axis*=growth;width*=growth;
    float c=cos(site.w),s=sin(site.w);
    #if REED_LOD < 2
     if(growthPose.y>=0.){
@@ -301,7 +308,7 @@ const reedVertex=`
      }
      if(leafRoot.w>=0.){
       float angle=texelFetch(angles,ivec2(int(leafRoot.w),row),0).r,co=cos(angle),si=sin(angle);
-      world=leafRoot.xyz+rotateLeaf(position-leafRoot.xyz,co,si);axis=rotateLeaf(along,co,si);width=rotateLeaf(width,co,si);
+      world=leafRoot.xyz+rotateLeaf(position-leafRoot.xyz,co,si);axis=rotateLeaf(axis,co,si);width=rotateLeaf(width,co,si);
      }
      world=frame*world+shift;axis=frame*axis;width=frame*width;
     }
@@ -360,7 +367,7 @@ const reedVertex=`
     vec3 vitShift=mix(vec3(1.06,1.00,.84),vec3(.96,1.03,.97),clamp((vit-.7)/.45,0.,1.))*clamp(vit,.80,1.14);
     vec3 hueTint=vec3(1.+siteSlope.z*.55,1.+siteSlope.z*.20,1.-siteSlope.z*.60);
     dCol=tint*(abs(vit-1.)<.001?vec3(1.):vitShift)*hueTint;
-    optics=foliageOptics;
+    optics=foliageOptics.xyz;
    #endif
   #endif
   vec4 v=viewMatrix*vec4(world,1.);float z=-v.z;
@@ -438,7 +445,7 @@ export class WetlandReeds{
    sunColor:view.uniforms.sunColor??{value:new T.Color(1.1,1.02,.88)},
    hazeColor:view.uniforms.hazeColor??{value:new T.Color(.38,.45,.48)},
    coastalWater:view.oceanView.uniforms?.coastalWater??{value:new T.Vector4(0,10.5,0,0)},
-   reedWindTime:{value:0},
+   reedWindTime:{value:0},coastalDay:{value:155},
    lodSpeedScale:{value:1},
    horizonWind:{value:new T.Vector4(0,0,0,1)},
    angles:{value:this.angles},
@@ -745,6 +752,7 @@ export class WetlandReeds{
   const camera=eye.position,stand=view.activePhysics?.stand;
   const activeSand=sandTerrain!==undefined?sandTerrain:(view.activePhysics?.sandTerrain||null);
   if(!view.activePhysics&&this.disturbedSites.size>0)this.resetDisturbances();
+  this.uniforms.coastalDay.value=land.climate?.dayOfYear??155;
   this.uniforms.reedWindTime.value=(time||0)*Math.min(1.6,(wind?.speed||0)/6.8);
   const now=typeof performance!=='undefined'?performance.now():0;
   const rawDt=this.lastFrameMs!==undefined?Math.min(0.12,Math.max(0.004,(now-this.lastFrameMs)*0.001)):0.016;
@@ -1038,6 +1046,7 @@ export class WetlandReeds{
     const hinges=r?sim.paintedHinges.parts.get(r.key):sim?.stand?.parked.get(effSite.id)?.saved.get(part.id)?.hinges??sim?.stand?.windWorld?.paintedHinges.parts.get(sample?.site.id+':'+part.id);
     const transform=v=>v.applyMatrix4(matrix);
     for(const mark of part.marks){
+     if(growthOnDay(plantWindow(asset.speciesId??asset.id?.replace(/^example-/,''),mark.id),this.uniforms.coastalDay.value,effSite.x,effSite.z)<.04)continue;
      const root=new T.Vector3(...mark.root);
      if(ray.distanceSqToPoint(transform(start.copy(root)))>(1.8*mark.length*effSite.size)**2)continue;
      const angle=hinges?.find(h=>h.mark.id===mark.id)?.angle??0;
@@ -1069,7 +1078,8 @@ export class WetlandReeds{
      uniforms:this.uniforms,
      colorWrite:false,depthWrite:true,depthTest:true,side:T.DoubleSide,
      vertexShader:`
-      attribute vec3 along,sideways,foliageOptics,leafAxis,growthPose;
+      attribute vec3 along,sideways,leafAxis,growthPose;attribute vec4 foliageOptics;
+      ${seasonVertex}
       attribute vec4 quadLod,skin,leafRoot,site,siteTrait,siteSlope;
       uniform float reedWindTime;
       uniform sampler2D poses,angles;
@@ -1079,6 +1089,9 @@ export class WetlandReeds{
       mat3 basisAt(int row){return mat3(texelFetch(poses,ivec2(0,row),0).xyz,texelFetch(poses,ivec2(1,row),0).xyz,texelFetch(poses,ivec2(2,row),0).xyz);}
       void main(){
        vec3 world=position,axis=along,width=sideways;float size=growthPose.x;
+       float growth=organGrowth(foliageOptics.w,site.xz);
+       if(growth<=.001){gl_Position=vec4(2.,2.,2.,1.);return;}
+       axis*=growth;width*=growth;
        float c=cos(site.w),s=sin(site.w);
        ${withSkin?`if(growthPose.y>=0.){
         int base=int(growthPose.y),row=base+int(skin.w);
@@ -1090,7 +1103,7 @@ export class WetlandReeds{
         }
         if(leafRoot.w>=0.){
          float angle=texelFetch(angles,ivec2(int(leafRoot.w),row),0).r,co=cos(angle),si=sin(angle);
-         world=leafRoot.xyz+rotateLeaf(position-leafRoot.xyz,co,si);axis=rotateLeaf(along,co,si);width=rotateLeaf(width,co,si);
+         world=leafRoot.xyz+rotateLeaf(position-leafRoot.xyz,co,si);axis=rotateLeaf(axis,co,si);width=rotateLeaf(width,co,si);
         }
         world=frame*world+shift;axis=frame*axis;width=frame*width;
        }`:''}

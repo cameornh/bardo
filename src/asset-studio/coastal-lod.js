@@ -248,7 +248,7 @@ function sampleMarkItems(mark,partMatrix,colorOf,roughOf,weightScale=1){
 // Moment-matched 3D covariance proxy builder for Tier 2 crowns.
 // Fits per-morphological-unit proxies with Beer-Lambert optical porosity calibration
 // so LOD 2 faithfully preserves LOD 1 silhouettes, aspect ratios, and colors without bridging empty gaps.
-export function fitCovarianceEllipsoids(asset,materials){
+export function fitCovarianceEllipsoids(asset,materials,seasonFor){
  const matMap=new Map(materials.map(m=>[m.id,m]));
  const colorOf=id=>new T.Color(matMap.get(id)?.color??'#778349');
  const roughOf=id=>matMap.get(id)?.roughness??0.7;
@@ -333,10 +333,12 @@ export function fitCovarianceEllipsoids(asset,materials){
    const isPlume=mark.id.startsWith('spikelet')||mark.id.startsWith('oat-')||mark.id.startsWith('panicle-');
    const isBloom=mark.id.startsWith('bloom-')||mark.id.startsWith('ray-')||mark.id.startsWith('head-')||mark.id.startsWith('fruit-');
    if(isPlume){
+    unit.plumeSeason??=seasonFor?.(mark.id);
     unit.plumes.push(...sampleMarkItems(mark,m,colorOf,roughOf,1.0));
    }else if(isBloom){
+    unit.bloomSeason??=seasonFor?.(mark.id);
     unit.blooms.push(...sampleMarkItems(mark,m,colorOf,roughOf,0.72));
-   }else{
+   }else if(!seasonFor?.(mark.id)){
     unit.veg.push(...sampleMarkItems(mark,m,colorOf,roughOf,1.0));
    }
    const rWorld=pA.fromArray(mark.root).addScaledVector(pB.fromArray(mark.axis),mark.length).applyMatrix4(m);
@@ -359,16 +361,16 @@ export function fitCovarianceEllipsoids(asset,materials){
    const bSpread=clusterSpread(u.blooms);
    if(bSpread<0.16&&bloomArea>=vegArea*0.10&&out.length+extraElls.length+activeUnits.length<maxTotal){
     const be=fitItemCluster(u.blooms,{spreadScale:1.52,minRadius:0.048,maxRadius:0.095,soft:0.46,crownTop,densityFloor:0.42,densityCeil:1.05});
-    if(be)extraElls.push(be);
-   }else if(!u.isStolon){
+    if(be)extraElls.push({...be,season:u.bloomSeason});
+   }else if(!u.isStolon&&!u.bloomSeason){
     for(const b of u.blooms)vegItems.push({...b,w:b.w*0.35});
    }
   }
   if(u.plumes.length){
    if(out.length+extraElls.length+activeUnits.length<=maxTotal){
     const pe=fitItemCluster(u.plumes,{spreadScale:1.12,minRadius:0.036,soft:0.52,crownTop,densityFloor:0.20,densityCeil:0.92});
-    if(pe)extraElls.push(pe);
-   }else{
+    if(pe)extraElls.push({...pe,season:u.plumeSeason});
+   }else if(!u.plumeSeason){
     vegItems=[...vegItems,...u.plumes];
    }
   }

@@ -1189,6 +1189,29 @@ function uploadPropRows(mesh, rows) {
  mesh.visible = rows.length > 0;
 }
 
+// Top of the actual tilted ellipsoid, including its horizontal offset.
+function perchTop(e){
+ const h=Math.hypot(e.ay,e.by,e.ny)||.0001;
+ return {x:e.cx+(e.ax*e.ay+e.bx*e.by+e.nx*e.ny)/h,y:e.cy+h,z:e.cz+(e.az*e.ay+e.bz*e.by+e.nz*e.ny)/h};
+}
+export function chooseCoastalSupport(tile,a,land){
+ const gull=a.speciesId==='laughing-gull',crab=a.speciesId==='ghost-crab';
+ const x=a.roostX??a.burrowX??a.perchX,z=a.roostZ??a.burrowZ??a.perchZ;
+ let best=null,score=gull?14:crab?4:8;
+ for(const g of tile.groups??[]){
+  const it=tile.items[g.itemIndices[0]];
+  if(!it||!['driftwood','coquina-rock'].includes(it.materialId))continue;
+  for(const i of g.indices){
+   const e=tile.ellipsoids[i],radius=Math.hypot(e.bx,e.by,e.bz);
+   if(radius<(gull?.048:crab?.025:.006)||Math.abs(e.ay)>.60*Math.hypot(e.ax,e.az))continue;
+   const p=perchTop(e),d=Math.hypot(p.x-x,p.z-z);
+   if(d>=score||p.y<Math.max(land.height(p.x,p.z)+.015,(land.climate?.seaLevelOffset??0)+.04))continue;
+   best={...p,i,radius,material:it.materialId};score=d;
+  }
+ }
+ return best;
+}
+
 export class CoastalPropsView {
  constructor(view, lighting) {
   const g = makePropsGeometry(64);
@@ -1276,6 +1299,27 @@ export class CoastalPropsView {
   this.dynamicGroups = new Map();
   this.settledEdits = new Map();
   this._lastSandVersion = 0;
+ }
+
+ assignSupport(a,land,sectorCache){
+  if(!['laughing-gull','ghost-crab','dragonlet'].includes(a.speciesId))return;
+  const x=a.roostX??a.burrowX??a.perchX,z=a.roostZ??a.burrowZ??a.perchZ;
+  if(!Number.isFinite(x+z))return;
+  const tx=Math.floor(x/REED_TILE),tz=Math.floor(z/REED_TILE),key=tx+','+tz;
+  let tile=this.tiles.get(key)??sectorCache.get(key);
+  if(!tile){tile=coastalPropsForTile(land,tx,tz);sectorCache.set(key,tile);}
+  const p=chooseCoastalSupport(tile,a,land);if(!p)return;
+  if(a.speciesId==='ghost-crab'){
+   const e=tile.ellipsoids[p.i],width=Math.hypot(e.bx,e.bz)||1;
+   const bx=p.x+e.bx/width*(p.radius+.10),bz=p.z+e.bz/width*(p.radius+.10);
+   const by=land.height(bx,bz);
+   if(by>(land.climate?.seaLevelOffset??0)+.03){
+    a.x=a.burrowX=a.targetX=bx;a.z=a.burrowZ=a.targetZ=bz;a.burrowY=a.bedY=by;a.y=by+a.height*.7;
+   }
+  }else{
+   a.perch={...p,read:()=>{const e=this.tiles.get(key)?.ellipsoids[p.i];return e?perchTop(e):p;}};
+   if(a.speciesId==='dragonlet'){a.perchX=p.x;a.perchZ=p.z;a.perchY=p.y+.008;}
+  }
  }
 
  configure() {

@@ -33,8 +33,30 @@ export const birdSounds=new Set(['laughing-gull','royal-tern','sanderling']);
 const birdPhrases={
  'laughing-gull':[[0,.20,830,1640],[.23,.16,960,1780],[.42,.19,880,1490],[.65,.22,700,1170]],
  'royal-tern':[[0,.25,1560,2480],[.31,.18,1310,2130]],
- 'sanderling':[[0,.065,2670,3630],[.12,.081,2850,3990]]
+ 'sanderling':[[0,.065,2670,3630],[.12,.081,2850,3990]],
+ 'laughing-gull/alarm':[[0,.12,660,1780],[.16,.13,750,1910],[.33,.17,680,1540]],
+ 'laughing-gull/defend':[[0,.26,520,1260],[.29,.29,495,1110]],
+ 'laughing-gull/beg':[[0,.13,1490,2210],[.21,.12,1520,2130]],
+ 'royal-tern/alarm':[[0,.085,1420,3220],[.10,.095,1480,3120],[.22,.13,1370,2920]],
+ 'royal-tern/return':[[0,.16,1470,2280],[.20,.32,1720,2640]],
+ 'royal-tern/beg':[[0,.18,2170,3270],[.33,.15,2240,3050]],
+ 'sanderling/alarm':[[0,.046,3070,4390],[.066,.045,3340,4250],[.132,.052,3160,4540],[.21,.081,3350,4170]]
 };
+
+// Return null for quiet behaviors such as incubation and probing in the swash.
+export function birdCallFor(a){
+ if(!birdSounds.has(a.speciesId))return null;
+ const sp=a.speciesId;
+ if(a.downy)return a.state==='begging'?sp+'/beg':null;
+ if(a.fear>.32||a.state==='flushing'||a.cyber?.activeDrive==='escape'){
+  if(sp==='laughing-gull'&&['eggs','young'].includes(a.brood?.phase)&&Math.hypot(a.x-a.brood.x,a.z-a.brood.z)<6)return sp+'/defend';
+  return sp+'/alarm';
+ }
+ if(sp==='royal-tern'&&a.state==='landing'&&a.brood?.phase==='young')return sp+'/return';
+ if((a.tucked&&!a.airborne)||a.state==='incubating'||a.divePhase==='diving')return null;
+ if(sp==='sanderling')return a.airborne||a.state==='outrunning-wave'?sp:null;
+ return a.airborne||a.state==='loafing'||a.state==='roosting'?sp:null;
+}
 
 export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,loading=0,speed=1,foot=walkingFoot){
  const random=noiseGenerator(seed), {hard}=acousticMaterial(material);
@@ -74,9 +96,9 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
    if(u>=0&&u<1){
     const arch=Math.sin(Math.PI*u),frequency=(f0+(f1-f0)*arch-.17*f0*u)*variance;
     phase+=tau*frequency*(1+.016*Math.sin(t*97))/rate;
-    const rasp=kind==='sanderling'?.04:.19;
+    const rasp=kind.endsWith('/defend')?.34:kind.endsWith('/beg')?.045:kind.startsWith('sanderling')?.04:.19;
     value=arch**1.5*(.54*Math.sin(phase+rasp*Math.sin(phase*2.07))+.16*Math.sin(2*phase)+rasp*mid)
-     *(.91+.09*Math.sin(t*(kind==='royal-tern'?690:310)));
+     *(.91+.09*Math.sin(t*(kind.startsWith('royal-tern')?690:310)));
    }
   }else if(kind==='swish'){
    const env=Math.sin(Math.PI*t/duration)**1.8;

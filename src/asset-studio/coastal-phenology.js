@@ -1,0 +1,71 @@
+// Approximate Gulf Coast windows. Start dates describe visible reproductive
+// organs, not germination dates. End dates may extend into the following year.
+const plants={
+ 'coastal-reed':[170,243,337,'grain'], 'sea-oats':[146,213,310,'grain'],
+ 'bitter-panic':[142,224,306,'grain'], 'gulf-bluestem':[226,269,345,'grain'],
+ 'smooth-cordgrass':[210,256,320,'grain'], needlerush:[70,142,232,'grain'],
+ 'railroad-vine':[103,215,309,'capsule'], 'beach-elder':[181,253,319,'seed'],
+ goldenaster:[221,281,344,'seed'], 'dune-sunflower':[64,239,347,'seed'],
+ 'sea-rocket':[48,156,260,'pod'], 'sea-purslane':[116,218,307,'capsule'],
+ 'prickly-pear':[97,163,270,'fruit'], 'saw-palmetto':[85,164,276,'berry'],
+ rosemary:[38,101,211,'berry'], 'sand-live-oak':[60,241,336,'acorn'],
+ 'wax-myrtle':[44,242,410,'berry'], 'cabbage-palm':[131,214,371,'berry'],
+ 'slash-pine':[42,240,333,'cone'], 'sand-pine':[35,213,384,'cone'],
+ 'saltmeadow-cordgrass':[195,254,323,'grain'], 'seashore-dropseed':[145,226,324,'grain'],
+ 'gulf-muhly':[244,294,356,'grain'], broomsedge:[219,267,363,'grain'],
+ 'beach-pennywort':[92,195,286,'seed'], 'gulf-lupine':[45,118,196,'pod']
+};
+const nutColors={grain:'#bb9a56',seed:'#756039',pod:'#8c8460',capsule:'#998455',
+ fruit:'#a94761',berry:'#424154',acorn:'#976a42',cone:'#865c3d'};
+function organFor(id){
+ if(/^(oat-|spikelet-|panicle-|bract-|head-|bloom-|ray-|petal-|umbel-)/.test(id))return 'flower';
+ if(id.startsWith('fruit-'))return 'fruit';
+ return null;
+}
+export function plantWindow(species,id){
+ const p=plants[species],organ=organFor(id);
+ if(!p||!organ)return 0;
+ const [start,end,finish]=p;
+ return organ==='flower'?start*512+end-start:end*512+finish-end;
+}
+export function growthOnDay(code,day,x=0,z=0){
+ if(!code)return 1;
+ const offset=(x*.073+z*.113)%1;
+ const t=(day-Math.floor(code/512)+8*(offset<0?offset+1:offset)-4+365)%365;
+ return Math.max(0,Math.min(1,t/9,((code%512)-t)/12));
+}
+export const seasonVertex= `
+ uniform float coastalDay;
+ float organGrowth(float code,vec2 xz){
+  if(code<=1.)return 1.;
+  float age=mod(coastalDay-floor(code/512.)+8.*fract(dot(xz,vec2(.073,.113)))-4.,365.);
+  return clamp(min(age/9.,(mod(code,512.)-age)/12.),0.,1.);
+ }`;
+export function seasonalMarks(species,part){
+ const plan=plants[species],marks=part.marks;
+ if(!plan||!marks.length)return marks;
+ const form=plan[3],grass=form==='grain';
+ // Several petals share a flower base. Each flower gives rise to one fruit.
+ const flowering=marks.filter(m=>organFor(m.id)==='flower');
+ const woody=['berry','acorn','cone'].includes(form);
+ if(!flowering.length&&!woody)return marks;
+ const anchors=flowering.length?flowering:marks.filter((m,i)=>i%4===1&&/^(leaf|twig|fascicle|needle-|spray-)/.test(m.id));
+ const out=marks.slice(),seen=new Set();
+ for(const m of anchors){
+  const key=m.root.map(v=>Math.round(v*100)).join('/');
+  if(seen.has(key)||seen.size>=8)continue;
+  seen.add(key);
+  const common={...m,kind:'dab',curl:.08,flex:.22,seasonHinge:marks.indexOf(m)};
+  if(!flowering.length){
+   const pine=form==='cone';
+   out.push({...common,id:'bloom-season-'+m.id,color:pine?'#c8ac63':'#d2c8a2',length:pine?.044:.025,width:.30});
+  }
+  if(form==='fruit'&&marks.some(mark=>mark.id.startsWith('fruit-')))continue;
+  // Grass spikelets ripen on the same stem. Pods and fruit hang from the former flower base.
+  out.push({...common,id:'fruit-season-'+m.id,color:nutColors[form],
+   axis:grass?m.axis:[m.axis[0]*.38,-.92,m.axis[2]*.38],
+   up:grass?m.up:[.64,.12,.75],length:grass?m.length:form==='cone'?.075:form==='fruit'?.052:form==='seed'?.030:.025,
+   width:grass?m.width:form==='pod'?.18:form==='acorn'?.38:.57});
+ }
+ return out;
+}

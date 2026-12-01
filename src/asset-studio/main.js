@@ -241,6 +241,35 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    input.onchange=()=>delete input.dataset.editing;
   }
   if($('coastal-overlay'))$('coastal-overlay').onchange=()=>view.wetland?.setOverlay($('coastal-overlay').value);
+  if($('find-fauna')){
+   const find=document.createElement('button');find.textContent='Find seasonal nursery';
+   $('find-fauna').after(find);
+   let last='';
+   find.onclick=()=>{
+    const sim=view.garden?.fauna.sim;if(!sim?.land)return;
+    sim.syncCalendar();
+    const closest=new Map();
+    for(const rec of sim.sectorRecords.values())for(const site of rec.nurseries??[]){
+     if(site.phase==='inactive'||(site.phase==='eggs'&&['buried','pouch'].includes(site.plan.type)))continue;
+     const a=site.phase==='eggs'?(site.plan.type==='brooding'?site.parent:site):site.children.find(c=>c.alive!==false);
+     if(!a)continue;
+     const key=site.parent.speciesId+'/'+site.phase;
+     const distance=view.camera.position.distanceToSquared(a);
+     if(!closest.has(key)||closest.get(key).distance>distance)closest.set(key,{site,a,distance});
+    }
+    const order=key=>{const {plan,phase}=closest.get(key).site;return plan.type==='nest'?(phase==='eggs'?0:1):plan.type==='nursery'?2:3;};
+    const keys=[...closest.keys()].sort((a,b)=>order(a)-order(b)||a.localeCompare(b));
+    if(!keys.length){notice('No active nurseries nearby on this date.');return;}
+    last=keys[(keys.indexOf(last)+1)%keys.length];
+    const {site,a}=closest.get(last),eggs=site.phase==='eggs',bird=site.plan.type==='nest';
+    const reach=eggs?(bird?.50:.10):Math.max(.20,a.len*2.8);
+    const y=eggs&&bird?sim.land.height(a.x,a.z):a.y;
+    const angle=bird&&!eggs?a.yaw+1.14:.58;
+    view.controls.target.set(a.x,y,a.z);view.camera.position.set(a.x+reach*Math.cos(angle),y+reach*.58,a.z+reach*Math.sin(angle));view.controls.update();
+    const stage=eggs?(bird?'nest with '+site.plan.count+(site.plan.count===1?' egg':' eggs'):'eggs'):site.phase==='fledged'?'fledgling':bird?'downy chick':site.plan.type==='nursery'?'pup':'young';
+    notice(site.parent.commonName.replace(/^Juvenile /,'')+' · '+stage+' · day '+Math.floor(sim.land.climate?.dayOfYear??155));
+   };
+  }
   if($('find-fauna'))$('find-fauna').onclick=()=>{
    const select=$('transect');
    select.value=select.value==='nearshore'?'nearshore':'wildlife';

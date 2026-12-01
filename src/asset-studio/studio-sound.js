@@ -5,7 +5,7 @@ import {layerTops} from './sound-media.js';
 import {AcousticScene} from './sound-paths.js';
 import {StudioActivity} from './sound-activity.js';
 import {footContact,walkingFoot} from './sound-footfalls.js';
-import {activityKinds,birdSounds,impactResponse,noiseGenerator,synthesize} from './sound-synthesis.js';
+import {activityKinds,birdCallFor,birdSounds,impactResponse,noiseGenerator,synthesize} from './sound-synthesis.js';
 import {createRoomReverb,endWallReturn,roomResponse} from './room-reverb.js';
 import {windAt} from './wind.js';
 
@@ -398,15 +398,24 @@ export class StudioSound{
   smooth(this.surf.filter.frequency,Math.min(surfPath?.cutoff??Infinity,640+520*strength),t,.5);
   if(running&&view.garden?.fauna&&t>=this.nextBird){
    const sim=view.garden.fauna.sim;
-   let selected=null,total=0;
+   this.birdVoices??=new WeakMap();
+   let selected=null,phrase=null,total=0;
    for(const flock of [sim.agents,sim.placedLinks])for(const a of flock){
     if(a.alive===false||a.emerged===false||a.visibility<.1||!birdSounds.has(a.speciesId))continue;
     const d=ear.distanceToSquared(a);if(d>60**2)continue;
-    const weight=1/(12+d);total+=weight;
-    if((1+this.random())*.5*total<weight)selected=a;
+    const call=birdCallFor(a);if(!call)continue;
+    const previous=this.birdVoices.get(a);
+    if(previous&&t<previous.until&&(call===previous.call||t<previous.time+2))continue;
+    const weight=(call.includes('/')?3:1)/(12+d);total+=weight;
+    if((1+this.random())*.5*total<weight){selected=a;phrase=call;}
    }
-   if(selected)this.play(selected.speciesId,selected,{},Math.min(.55,.72*Math.sqrt(selected.len)),selected.len);
-   this.nextBird=t+(selected?3.5+2.4*(1+this.random()):1.5);
+   if(selected){
+    const voice=Math.floor(7*((selected.rank??.5)+1))%7;
+    const level=selected.downy?.20:phrase.endsWith('/defend')?.50:.35;
+    this.play(phrase,selected,{},level,selected.len,voice);
+    this.birdVoices.set(selected,{call:phrase,time:t,until:t+(selected.downy?5:12)+4*(1+this.random())});
+   }
+   this.nextBird=t+(selected?(phrase.includes('/')?1.7:4)+1.3*(1+this.random()):.55);
   }
  }
 }

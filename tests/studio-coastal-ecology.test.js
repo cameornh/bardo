@@ -587,9 +587,8 @@ test('world-wide sector streaming generates habitat-accurate fauna everywhere an
  assert.equal(testRay.state, 'evading', 'Resting stingray erupts off seabed when threatened');
 
  // 4. Laughing Gull incubation / windward loafing when full vs leaving to forage when hungry
- const gull = sEth.agents.find(a => a.speciesId === 'laughing-gull');
+ const gull = sEth.agents.find(a => a.speciesId === 'laughing-gull' && a.brood?.phase==='eggs');
  gull.emerged = true;
- gull.hasNest = true;
  gull.airborne = false;
  gull.fear = 0;
  gull.energy = 0.94;
@@ -607,7 +606,7 @@ test('world-wide sector streaming generates habitat-accurate fauna everywhere an
  assert.ok(gull.state === 'scavenging' || gull.state === 'soaring' || gull.state === 'landing', `Hungry gull leaves nest to forage (state=${gull.state})`);
 
  // 5. Royal Tern & Sanderling windward roosting when satiated
- const rTern = sEth.agents.find(a => a.speciesId === 'royal-tern');
+ const rTern = sEth.agents.find(a => a.speciesId === 'royal-tern' && !['eggs','young'].includes(a.brood?.phase) && !a.natalSite);
  rTern.emerged = true; rTern.divePhase = 'patrol'; rTern.fear = 0;
  rTern.energy = 0.94; rTern.fatigue = 0.45; rTern.cyber.activeDrive = 'rest';
  rTern.x = rTern.roostX; rTern.z = rTern.roostZ;

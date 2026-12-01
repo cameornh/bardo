@@ -1,3 +1,4 @@
+import {registerNursery, syncNurseries, calendarManaged, broodStage, walkChick, drawNurseries, drawChick} from './coastal-nurseries.js';
 import {drawBonnethead,bonnetheadPigment} from './bonnethead.js';
 import {coastalBrush} from './coastal-brush.js';
 import * as T from 'three';
@@ -256,6 +257,21 @@ export class CoastalFaunaSim {
   }
  }
 
+ syncCalendar(land=this.land){
+  syncNurseries(this,land,(site,i)=>{
+   const p=site.parent, len=site.plan.hatch, angle=p.phase+i*2.4;
+   const x=site.x+Math.cos(angle)*len,z=site.z+Math.sin(angle)*len;
+   const bed=land.height(x,z), water=land.climate?.seaLevelOffset??0;
+   const terrestrial=['nest','buried','pouch'].includes(site.plan.type);
+   const y=terrestrial?bed+len*.27:Math.min(water-.015,bed+Math.max(.025,(water-bed)*.35));
+   const a={...p,id:this.nextId++,x,y,z,bedY:bed,homeX:x,homeZ:z,len,width:len*p.width/p.len,height:len*p.height/p.len,
+    wingSpan:len*(p.wingSpan||0)/p.len, brood:null,natalSite:site,hasNest:false,perch:null,alive:true,emerged:true,visibility:1,
+    lifeStage:'juvenile',growth:0,sizeScale:1,rank:.04+i*.015,age:0,reproEnergy:0,airborne:false,
+    state:'young',stateLabel:'juvenile in nursery',yaw:angle,phase:angle,vx:0,vy:0,vz:0,carried:false,crabRig:null,bipedRig:null,fishSpine:null,rayRig:null,lizardSpine:null};
+   initAgentDrives(a);this._initAgentRig(a,land);return a;
+  });
+ }
+
  emitStimulus(x, y, z, kind = 'vibration', intensity = 1, radius = 4.5, vx = 0, vy = 0, vz = 0, ttl = 0.9, sourceId = null) {
   return this.stimuli.emit(x, y, z, kind, intensity, radius, vx, vy, vz, ttl, sourceId);
  }
@@ -469,6 +485,7 @@ export class CoastalFaunaSim {
   const spMetaMap = new Map(FAUNA_SPECIES.map(s => [s.id, s]));
   const rateFor = id => spMetaMap.get(id)?.perSector ?? 1;
 
+  const habitatTiles=new Map();
   const pushAgent = spec => {
    const a = {
     id: this.nextId++,
@@ -491,9 +508,15 @@ export class CoastalFaunaSim {
    };
    initAgentDrives(a, rng);
    const sp = a.speciesId;
+   registerNursery(this.sectorRecords.get(secKey),a,land);
+   if(calendarManaged(sp)){
+    a.lifeStage=sp==='bonnethead-shark'||sp==='pompano'?'juvenile':'adult';
+    a.growth=1;a.sizeScale=1;
+   }
+   this.assignSupport?.(a,land,habitatTiles);
    this._initAgentRig(a, land);
    if (sp === 'sanderling' || sp === 'laughing-gull' || sp === 'royal-tern') {
-    const breeding = (land.climate?.dayOfYear ?? 155) >= 105 && (land.climate?.dayOfYear ?? 155) <= 225;
+    const breeding = a.brood && broodStage(a.brood,land.climate?.dayOfYear??155).phase==='eggs';
     if (a.cyber?.activeDrive === 'rest') {
      a.airborne = false;
      if (sp === 'laughing-gull') a.tucked = !!(breeding && a.hasNest);
@@ -1007,6 +1030,7 @@ export class CoastalFaunaSim {
     color: [0.68, 0.72, 0.76], accent: [0.96, 0.96, 0.94],
     x, y: Math.max(supH, seaLevel) + lerp(3.6, 5.2, rng()), z, bedY: supH,
     homeAlong: along, podObj: baitPods[i % baitPods.length],
+    hasNest:true,nestX:nestRoost.x+1.7,nestZ:nestRoost.z+.8,
     roostX: ternRoost.x + lerp(-1.1, 1.1, rng()), roostZ: ternRoost.z + lerp(-1.1, 1.1, rng()),
     airborne: true, divePhase: 'patrol', diveCooldown: i * 2.2,
     state: 'patrolling', stateLabel: 'scanning nearshore for baitfish',
@@ -1186,6 +1210,7 @@ export class CoastalFaunaSim {
    this.land = activeLand;
    if (!this.agents.length) this.spawn(activeLand);
    const dt = clamp(dtSec || 0, 0, 0.08);
+   this.syncCalendar(activeLand);
    this.time += dt;
    const t = this.time;
    const climate = activeLand.climate;
@@ -1336,6 +1361,7 @@ export class CoastalFaunaSim {
 
    const newBirths = [];
    const spawnJuvenileClone = (parent, growInit = 0.22) => {
+    if(calendarManaged(parent.speciesId))return null;
     const sk = parent.sectorKey || `${parent.band || 'gulf'}:${parent.sectorIdx || 0}`;
     const cKey = `${sk}:${parent.speciesId}`;
     const curN = secSpeciesCounts.get(cKey) || 0;
@@ -1452,7 +1478,8 @@ export class CoastalFaunaSim {
     }
     a.visibility = Math.min(1, a.visibility + dt * 2.5);
     a.phase += dt * (2.5 + 4.0 * (a.activity ?? 1));
-    if(!a.carried)updateAgentAI(a, dt, ctx, false);
+    if(a.carried)continue;
+    if(a.downy)walkChick(a,dt,activeLand,t);else updateAgentAI(a,dt,ctx,false);
    }
 
    // Drive user-placed animal assets with the exact same AI, stimuli & IK locomotion
@@ -1636,6 +1663,8 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  out.length = 0;
  if (!sim?.agents?.length && !sim?.carcasses?.length) return out;
  const maxD2 = maxDist * maxDist;
+
+ drawNurseries(sim,cameraPos,maxDist,out,pushEllipsoid);
 
  // Terrestrial scavenged carcasses returned to detritus/wrack cycle
  if (sim.carcasses?.length) {
@@ -1948,10 +1977,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    const np = a.bipedRig?.neckPitch || 0;
    const roll = a.roll || 0;
    const pitch = a.pitch || 0;
-   if (!isTern && a.hasNest && (!cameraPos || dist < 34)) {
-    const ny = a.nestY ?? (a.bedY ?? a.y);
-    pushEllipsoid(out, a.nestX ?? a.x, ny + 0.004, a.nestZ ?? a.z, hl * 1.15, 0, 0, 0, 0, hl * 1.10, 0.14, 0.62, 0.56, 0.44, 0.85 * dens, 0.50, 0, 0.72, 0.0, 0.0, 0.01);
-   }
+   if(a.downy){drawChick(a,out,pushEllipsoid,dens);continue;}
    // Continuous streamlined coastal larid torso: deep chest keel -> mid fuselage -> grey dorsal mantle -> tapered undertail/tail
    pushEllipsoid(out, a.x + fx * hl * 0.26, a.y - ht * 0.04 - pitch * hl * 0.22, a.z + fz * hl * 0.26, fx * hl * 0.58, -pitch * hl * 0.44, fz * hl * 0.58, lx * hw * 0.96, roll * hw * 0.96, lz * hw * 0.96, (ht * 0.92) / (hw * 0.96), a.accent[0], a.accent[1], a.accent[2], 0.98 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.06);
    pushEllipsoid(out, a.x - fx * hl * 0.14, a.y - ht * 0.02 + pitch * hl * 0.08, a.z - fz * hl * 0.14, fx * hl * 0.70, -pitch * hl * 0.42, fz * hl * 0.70, lx * hw * 0.90, roll * hw * 0.90, lz * hw * 0.90, (ht * 0.80) / (hw * 0.90), a.accent[0], a.accent[1], a.accent[2], 0.97 * dens, 0.06, 0, 0.50, 0.0, 0.0, 0.06);

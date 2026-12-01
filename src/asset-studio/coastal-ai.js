@@ -1,3 +1,4 @@
+import {calendarManaged} from './coastal-nurseries.js';
 // Emergent coastal behavioral ecology, sensory StimulusField, homeostatic drives,
 // optimal foraging, and predator-escape AI for wild and user-placed Wind Garden fauna.
 //
@@ -598,7 +599,8 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
 
  // Ontogenetic growth (juvenile -> adult) & bounded energetic reproduction
  a.age = (a.age || 0) + dt;
- if (a.lifeStage === 'juvenile' && a.energy > 0.50) {
+ const nurseryResident=a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
+ if (!a.natalSite && !nurseryResident && a.lifeStage === 'juvenile' && a.energy > 0.50) {
   a.growth = clamp((a.growth ?? 0.6) + dt * 0.022 * (a.energy - 0.35), 0.2, 1.0);
   a.sizeScale = 0.60 + 0.40 * a.growth;
   if (a.growth >= 0.995) {
@@ -607,7 +609,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
    a.sizeScale = 1.0;
   }
  }
- if (!isPlaced && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
+ if (!isPlaced && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
   a.reproEnergy = (a.reproEnergy || 0) + dt * 0.065;
   if (a.reproEnergy >= 1.0 && ctx.onBirth) {
    a.reproEnergy = 0;
@@ -1337,6 +1339,10 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
  // ---------------- SEASIDE DRAGONLET (Erythrodiplax berenice) ----------------
  if (a.speciesId === 'dragonlet') {
   const sense = stimuli ? stimuli.senseThreat(a, null, seaLevel) : {threat: 0};
+  if(!isPlaced&&a.perch){
+   const p=a.perch.read();
+   if(p.y>seaLevel){a.perchX=p.x;a.perchY=p.y+.008;a.perchZ=p.z;}
+  }
   const px0 = isPlaced ? (a.anchorX ?? a.x) : (a.perchX ?? a.x);
   const pz0 = isPlaced ? (a.anchorZ ?? a.z) : (a.perchZ ?? a.z);
   const py0 = (a.perchY ?? (land.height(px0, pz0) + (a.hoverAlt ?? 0.65)));
@@ -1929,7 +1935,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   const wrackRes = ecology ? clamp(ecology.resources.wrack ?? 0.6, 0.05, 1.5) : 0.72;
   const availFood = clamp((targetCarcass ? 0.96 : 0) + (targetPrey ? 0.78 : 0) + wrackRes * 0.45, 0.25, 0.98);
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: a.energy, fatigue: a.fatigue, foodAvail: availFood, windEase}, {wSafe: 2.5, wForage: 1.25, wRest: 1.25, wExplore: 0.65, satiatedRest: 0.68, hysteresis: 0.18});
-  const breeding = (land.climate?.dayOfYear ?? 155) >= 105 && (land.climate?.dayOfYear ?? 155) <= 225;
+  const breeding = a.brood?.phase==='eggs'||a.brood?.phase==='young';
   const galeGround = localW.spd > 13.5 && a.fear < 0.30;
   const wantRest = (cyber.activeDrive === 'rest' || galeGround) && a.fear < 0.22;
 
@@ -1940,6 +1946,8 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    const targetNest = breeding && a.hasNest && !isPlaced && !galeGround;
    let rx = isPlaced ? (a.anchorX ?? a.x) : (targetNest ? (a.nestX ?? a.roostX ?? a.x) : (a.roostX ?? a.x));
    let rz = isPlaced ? (a.anchorZ ?? a.z) : (targetNest ? (a.nestZ ?? a.roostZ ?? a.z) : (a.roostZ ?? a.z));
+   const perch=!isPlaced&&!galeGround&&!targetNest&&a.perch?.read();
+   if(perch&&perch.y>seaLevel+.035){rx=perch.x;rz=perch.z;}
    if (galeGround && !isPlaced) {
     const lee = leewardShelterGradient(land, rx, rz, 5.0);
     rx += lee.gx * 4.0;
@@ -1962,10 +1970,11 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
     a.vx = 0; a.vz = 0; a.speed = 0; a.yawVel = 0; a.smoothYawRate = 0;
     a.yaw = wrapAngle(a.yaw + wrapAngle(upwindYaw - a.yaw) * Math.min(1, dt * 3.5));
     a.preening = Math.sin(time * 0.45 + idNum * 1.7) > 0.72;
+    if(perch&&perch.y>seaLevel+.035){a.x+=dx*Math.min(1,dt*8);a.z+=dz*Math.min(1,dt*8);}
     if (targetNest) {
-     a.tucked = true;
-     a.state = 'incubating';
-     a.stateLabel = 'incubating sand-shell nest scrape';
+     a.tucked = a.brood.phase==='eggs';
+     a.state = a.tucked?'incubating':'brood-guard';
+     a.stateLabel = a.tucked?'incubating nest scrape':'attending chicks';
     } else {
      a.state = 'loafing';
      a.stateLabel = galeGround ? 'sheltered low windward in storm' : (a.preening ? 'preening plumage windward' : 'loafing windward on berm');
@@ -2093,7 +2102,15 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    a.pitch = clamp(dune.slopePitch + (probing ? 0.22 * Math.max(0, Math.sin(time * 16 + idNum)) : 0), -0.38, 0.44);
    a.headYaw = a.preening ? (1.65 + 0.22 * Math.sin(time * 6.5 + idNum)) : Math.sin(time * 0.85 + idNum * 1.3) * 0.32;
   }
-  stepBipedIK(a, dt, land, a.vx, a.vz, a.speed, a.airborne, probing, time);
+  let footLand=land;
+  if(a.state==='loafing'&&a.perch){
+   const p=a.perch.read();
+   if(Math.hypot(p.x-a.x,p.z-a.z)<.13&&p.y>Math.max(seaLevel,land.height(a.x,a.z))){
+    a.bedY=p.y;a.y=p.y+legH+effH*.53;a.stateLabel='loafing on '+a.perch.material;
+    footLand={height:()=>p.y};
+   }
+  }
+  stepBipedIK(a, dt, footLand, a.vx, a.vz, a.speed, a.airborne, probing, time);
   a.yawRate = wrapAngle(a.yaw - prevYaw) / Math.max(1e-3, dt);
   return;
  }
@@ -2137,7 +2154,8 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   const galeRoost = localW.spd > 14.5 && a.fear < 0.25 && a.divePhase === 'patrol';
   const forcingFlight = isPlaced || a.divePhase === 'diving' || a.divePhase === 'rising' || cyber.activeDrive === 'escape';
   if (!forcingFlight && (cyber.activeDrive === 'rest' || galeRoost) && a.fear < 0.25 && a.roostX !== undefined) {
-   const dx = a.roostX - a.x, dz = a.roostZ - a.z;
+   const atBrood=a.brood?.phase==='eggs'||a.brood?.phase==='young';
+   const dx = (atBrood?a.nestX:a.roostX) - a.x, dz = (atBrood?a.nestZ:a.roostZ) - a.z;
    const dist = Math.hypot(dx, dz);
    if (dist > 0.65) {
     a.airborne = true;
@@ -2170,6 +2188,11 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
     a.y = ternDune.supH + legH + effH * 0.56 + ternDune.extraClear;
     a.state = 'roosting';
     a.stateLabel = galeRoost ? 'roosting low windward in gale' : 'roosting windward in tern flock';
+   }
+   if(!a.airborne&&atBrood){
+    a.x+=dx*Math.min(1,dt*4);a.z+=dz*Math.min(1,dt*4);
+    a.tucked=a.brood.phase==='eggs';a.state=a.tucked?'incubating':'brood-guard';a.stateLabel=a.tucked?'incubating a single egg':'attending chick';
+    if(a.tucked)a.y=a.bedY+a.height*.62;
    }
    stepBipedIK(a, dt, land, a.vx, a.vz, a.speed, a.airborne, false, time);
    a.yawRate = wrapAngle(a.yaw - prevYaw) / Math.max(1e-3, dt);
