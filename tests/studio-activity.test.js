@@ -71,13 +71,13 @@ test('wind in real crowns, windborne grains and rain on the exposed surface have
  const activity=new StudioActivity(),ear=new Vector3(),events=[];
  const sand={id:'sand',density:1600},water={id:'water',phase:'liquid',density:1000},leaf={id:'leaf'};
  const crown={variant:0,x:1,y:2,z:0,size:1.5},garden={
-  land:{crowns:()=>[],height:()=>2},reeds:{assets:[{parts:[{marks:[{materialId:'leaf'}]}]}],placed:[crown]},
+  land:{crowns:()=>[],height:()=>2},reeds:{assets:[{parts:[{marks:[{materialId:'leaf'},{materialId:'leaf'}]}]}],placed:[crown]},
   weather:{rainRateMmHr:20}
  };
  const view={garden,library:{materials:[leaf]},groundSurface:sand,waterMaterial:water,sea:{height:x=>x<.5?3:-1},
   sand:{height:()=>2,grains:[{x:1,y:.4,z:1,load:.001,vx:2,vy:.5,vz:1}]}};
  activity.sample(view,null,ear,8,e=>events.push(e));
- assert.deepEqual(events.map(e=>[e.kind,e.material.id]),[['rustle','leaf'],['rustle','sand'],['patter','water']]);
+ assert.deepEqual(events.map(e=>[e.kind,e.material.id]),[['foliage','leaf'],['saltation','sand'],['patter','water']]);
  assert.ok(events[2].point.y>3&&events[2].other===water);
  view.sea=null;activity.sample(view,null,ear,0,e=>events.push(e));
  assert.equal(events.at(-1).other,sand);
@@ -100,4 +100,66 @@ test('loose material directly grabbed or pushed has a mass-dependent response be
   const mass=heldMass(sim,null,null,1000);
   assert.ok(Math.abs(mass-group.packets.reduce((a,p)=>a+p.volume*group.material.density,0))<.001);
  }finally{sim.dispose();}
+});
+
+test('walking feet have different contact spectra, envelopes and energies on the same sand',async()=>{
+ const {walkingExamples}=await import('./studio-footstep-fixture.js');
+ const metrics=walkingExamples().map(({steps})=>{
+  assert.ok(steps.length>=3&&steps.every(e=>e.kind==='footfall'));
+  const e=steps[0],samples=synthesize(e.kind,e.material,e.size,287,24000,undefined,0,e.speed,e.foot);
+  let energy=0,change=0;
+  for(let i=1;i<samples.length;i++){
+   energy+=samples[i]**2;change+=(samples[i]-samples[i-1])**2;
+  }
+  assert.ok(samples[0]===0&&samples.at(-1)===0);
+  const steel=synthesize(e.kind,{density:7800,metallic:1,youngModulus:2e11},e.size,287,24000,undefined,0,e.speed,e.foot);
+  assert.notDeepEqual(samples,steel);
+  return {energy:energy*e.level**2,bright:change/energy,duration:samples.length};
+ });
+ const [gull,crab,player]=metrics;
+ assert.ok(player.energy>gull.energy*4&&gull.energy>crab.energy*4);
+ assert.ok(player.duration>gull.duration&&gull.duration>crab.duration);
+ assert.ok(crab.bright>gull.bright&&gull.bright>player.bright);
+});
+
+test('sea oats respond to exposure, touching neighbours and blade moisture; submerged and still plants are silent',async()=>{
+ const {growCoastalSpecies,installCoastalMaterials}=await import('../src/asset-studio/coastal-flora.js');
+ const lib={materials:[]};installCoastalMaterials(lib);
+ const activity=new StudioActivity(),oats=growCoastalSpecies('sea-oats',2187);
+ const crown={variant:0,x:0,y:0,z:0,size:1};
+ const garden={land:{crowns:()=>[],windExposure:()=>1},reeds:{assets:[oats],placed:[crown]}};
+ const sample=(wind,sea=null)=>{
+  const records=[];activity.foliage(garden,new Vector3(0,1,0),wind,lib.materials,sea,e=>records.push(e));
+  return records[0];
+ };
+ const lone=sample(8);
+ assert.ok(lone.level>0&&lone.level<.065);
+ garden.reeds.placed.push({...crown,x:.26});const stand=sample(8);
+ assert.ok(stand.level>lone.level&&stand.level>sample(2).level);
+ for(const mat of lib.materials)mat.moisture=.99;
+ const wet=sample(8);assert.ok(wet.level<stand.level&&wet.frequency<stand.frequency);
+ assert.equal(sample(0),undefined);assert.equal(sample(8,{height:()=>10}),undefined);
+ garden.land.windExposure=()=>0;
+ assert.equal(sample(8),undefined);
+});
+
+test('turning, jumping and spawning cannot generate a walking stride',()=>{
+ const view={camera:new PerspectiveCamera(),controls:{target:new Vector3()}};
+ const contacts=[],walk=new StudioWalk(view,(point,speed,wet)=>contacts.push({point,speed,wet}));
+ walk.enter();const idle=new Set();
+ for(let i=0;i<120;i++){walk.look(5,0);walk.step(1/120,idle);}
+ assert.equal(contacts.length,0);
+ walk.step(1/120,new Set(['Space','KeyW']));
+ for(let i=0;i<30;i++)walk.step(1/120,new Set(['KeyW']));
+ assert.equal(contacts.length,0);
+});
+
+test('rigged feet produce no spurious attacks from a translating body or old touchdowns',()=>{
+ const activity=new StudioActivity(),ear=new Vector3(),leg={footX:0,footY:.02,footZ:0,swingLift:.03,swingDur:.1,touchdownTime:0};
+ const bird={x:0,y:.12,z:0,len:.4,width:.13,height:.13,bipedRig:{legs:[leg],wingFlap:0}};
+ const sim={agents:[bird],placedLinks:[],time:0},events=[];
+ const take=time=>{sim.time=time;activity.animals(sim,ear,null,{id:'sand'},null,e=>events.push(e));};
+ take(0);bird.x=.2;take(.1);assert.equal(events.length,0);
+ leg.touchdownTime=.13;take(.16);take(.22);assert.equal(events.length,1);
+ leg.touchdownTime=.29;take(2);assert.equal(events.length,1);
 });

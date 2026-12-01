@@ -8,7 +8,7 @@ export class StudioWalk {
   if(this.enabled)return;
   const {camera,controls}=this.view;
   this.saved={position:camera.position.clone(),target:controls.target.clone()};
-  this.angle.setFromQuaternion(camera.quaternion,'YXZ');this.angle.x=Math.max(-.55,Math.min(.55,this.angle.x));this.speedY=0;this.space=false;this.waterborne=false;this.wasGrounded=false;
+  this.angle.setFromQuaternion(camera.quaternion,'YXZ');this.angle.x=Math.max(-.55,Math.min(.55,this.angle.x));this.speedY=0;this.space=false;this.waterborne=false;this.wasGrounded=false;this.stride=0;this.footSide=1;
   const {bed,water}=this.surfaces(camera.position);
   camera.position.y=Math.max(bed+EYE,Number.isFinite(water)?water+.14:-Infinity);
   this.view.firstPerson=true;controls.enabled=false;this.aim();
@@ -53,6 +53,18 @@ export class StudioWalk {
    if(!this.wasGrounded&&this.speedY<-.75)this.onContact?.({x:p.x,y:bed+.006,z:p.z},-this.speedY,false);
    p.y=bed+EYE;this.speedY=Math.max(0,this.speedY);
   }
+  const distance=step*Math.hypot(strafe,ahead),speed=dt>0?distance/dt:0;
+  if((grounded||waterborne)&&distance>0){
+   this.stride+=distance;
+   const strideLength=waterborne?1.3:.57+.085*speed;
+   if(this.stride>=strideLength){
+    this.stride%=strideLength;this.footSide*=-1;
+    const wet=water>bed+.025;
+    const x=p.x+.09*this.footSide*Math.cos(yaw),z=p.z-.09*this.footSide*Math.sin(yaw);
+    const y=wet?Math.min(water+.01,p.y-.22):bed+.012;
+    this.onContact?.({x,y,z},speed*(waterborne?.25:.36),wet,waterborne&&p.y<water);
+   }
+  }else if(!grounded||distance===0)this.stride=0;
   this.wasGrounded=grounded;
   this.space=jump;this.aim();
  }

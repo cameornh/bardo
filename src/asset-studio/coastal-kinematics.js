@@ -349,6 +349,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
    if (leg.swingT >= 1) {
     leg.inSwing = false;
     leg.swingT = 0;
+    if (swimBlend <= 0.25) leg.touchdownTime = time;
     leg.footX = ax;
     leg.footY = ay;
     leg.footZ = az;
@@ -706,6 +707,7 @@ export function stepBipedIK(agent, dt, land, vx, vz, speed, airborne, probing, t
    leg.swingT += dt / Math.max(0.04, leg.swingDur);
    if (leg.swingT >= 1) {
     leg.inSwing = false; leg.swingT = 0;
+    leg.touchdownTime = time;
     leg.footX = ax[i]; leg.footY = ay[i]; leg.footZ = az[i];
     swingCount--;
    } else {

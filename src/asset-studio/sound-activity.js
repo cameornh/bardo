@@ -1,4 +1,5 @@
 import {workSound} from './sound-work.js';
+import {footContact,rigFoot} from './sound-footfalls.js';
 import {SAND_METRES} from './wind-sand.js';
 import {isDrySandAt,REED_TILE} from './wetland.js';
 
@@ -6,7 +7,7 @@ import {isDrySandAt,REED_TILE} from './wetland.js';
 // synthesis only; it never changes where the animals, plants or grains move.
 export class StudioActivity {
  constructor(){
-  this.tracks=new WeakMap();this.crowns=new Map();
+  this.tracks=new WeakMap();this.crowns=new Map();this.blades=new WeakMap();
  }
  animals(fauna,ear,sea,ground,water,report){
   for(const flock of [fauna.agents,fauna.placedLinks])for(const a of flock){
@@ -18,13 +19,12 @@ export class StudioActivity {
    const wing=a.bipedRig?.wingFlap;
    let last=this.tracks.get(a);
    if(!last){this.tracks.set(a,{x:a.x,y:a.y,z:a.z,t:fauna.time,travel:0,wing});continue;}
-   const dt=fauna.time-last.t;
+   const previous=last.t,dt=fauna.time-previous;
    if(dt<=0)continue;
    const travel=Math.hypot(a.x-last.x,a.y-last.y,a.z-last.z);
    const stroke=wing===undefined?undefined:Math.abs(wing-(last.wing??wing))*(a.wingSpan??size)*.5;
    Object.assign(last,{x:a.x,y:a.y,z:a.z,t:fauna.time,wing});
    if(dt>.85||travel>Math.max(.8,size*28)*dt){last.travel=0;last.wet=undefined;continue;}
-   if(Math.max(travel,stroke??0)<.001)continue;
    const mass=600*size*Math.max(.002,a.width??size*.3)*Math.max(.002,a.height??size*.3);
    const surface=sea?.height(a.x,a.z)??-Infinity,wet=surface>(a.bedY??-Infinity)&&a.y<surface;
    const flying=!wet&&(a.airborne||a.wingSpan&&a.y>(a.bedY??a.baseY??a.y)+size*.75);
@@ -33,28 +33,86 @@ export class StudioActivity {
     if(crossing)report(crossing);
    }
    last.wet=wet;
+   const rig=a.crabRig??a.bipedRig;
+   if(rig?.legs?.length&&!flying&&!(wet&&(!a.crabRig||rig.pelagicSwim>.25))){
+    // Count only completed swings. A rig can re-seat a foot on spawn or
+    // after a teleport without having taken a step. Group simultaneous tips.
+    let touches=0,fastest=0,x=0,y=0,z=0;
+    for(const leg of rig.legs){
+     if(!(leg.touchdownTime>previous&&leg.touchdownTime<=fauna.time))continue;
+     touches++;x+=leg.footX;y+=leg.footY;z+=leg.footZ;
+     fastest=Math.max(fastest,leg.swingLift/Math.max(.03,leg.swingDur));
+    }
+    if(touches){
+     const e=footContact({x:x/touches,y:y/touches+.008,z:z/touches},ground,rigFoot(a),
+      mass*.16*touches/rig.legs.length,Math.min(2.4,fastest));
+     if(e)report(e);
+    }
+    last.travel=0;continue;
+   }
+   if(Math.max(travel,stroke??0)<.0001)continue;
    // Use actual wing travel for rigged animals, including a quiet glide and
    // beats while hovering. Body displacement drives unrigged locomotion.
    const displacement=flying?(stroke??travel):travel;
    last.travel+=displacement;
-   if(last.travel<Math.max(.008,size*.35))continue;
+   if(last.travel<Math.max(.008,size*.35)||fauna.time<(last.nextMotion??0))continue;
    const speed=displacement/dt,kind=wet?'swish':flying?'flutter':'scrape';
    const energy=.5*mass*speed*speed*Math.min(2,last.travel/size)*(wet?.19:flying?.065:.12);
-   const e=workSound(kind,a,wet?water:ground,undefined,size,energy,speed,true);
-   if(e)report(e);
+   const e=workSound(kind,a,wet?water:flying?air:ground,undefined,flying?(a.wingSpan??size):size,energy,speed,true);
+   if(e){
+    // Airborne feathers, swimming strokes and a dragging belly each couple
+    // only a small fraction of the animal's motion to the listener.
+    e.level*=Math.min(.7,Math.sqrt(size))*(wet?.42:flying?.28:.15);
+    report(e);
+   }
+   last.nextMotion=fauna.time+(flying?.24:wet?.30:.19);
    last.travel=0;
   }
+ }
+ bladeProfile(asset){
+  if(!asset)return null;
+  let profile=this.blades.get(asset);
+  if(profile)return profile;
+  const weights=new Map();let reach=0,height=0,count=0;
+  for(const part of asset.parts){
+   const stem=part.stamps?.[0];
+   height=Math.max(height,(part.transform?.position?.[1]??0)+(stem?.size?.[1]??.5)*2);
+   for(const m of part.marks??[]){
+    const length=m.length??.25,flex=m.flex??.5;
+    const rubbingArea=length**2*(m.width??.1)*flex;
+    weights.set(m.materialId,(weights.get(m.materialId)??0)+rubbingArea);
+    reach=Math.max(reach,length);count++;
+   }
+  }
+  profile={weights,reach,height,count};this.blades.set(asset,profile);return profile;
  }
  foliage(garden,ear,wind,palette,sea,report){
   const {land,reeds}=garden;
   if(!reeds?.assets?.length||wind<.6)return;
   const tx=Math.floor(ear.x/REED_TILE),tz=Math.floor(ear.z/REED_TILE);
-  if(this.land!==land||this.assets!==reeds.assets){this.crowns.clear();this.land=land;this.assets=reeds.assets;}
+  if(this.land!==land||this.assets!==reeds.assets){this.crowns.clear();this.blades=new WeakMap();this.land=land;this.assets=reeds.assets;}
+  const near=[];
   let best=null,bestScore=0,generated=false;
   const consider=c=>{
-   const height=c.size??1,d2=(ear.x-c.x)**2+(ear.y-c.y-height)**2+(ear.z-c.z)**2;
-   const score=height*height/(1+d2);
-   if(d2<19**2&&score>bestScore&&!(sea?.height(c.x,c.z)>c.y+height*.65)){best=c;bestScore=score;}
+   const scale=c.size??1,dx=c.x-ear.x,dz=c.z-ear.z;
+   if(dx*dx+dz*dz>16**2)return;
+   const profile=this.bladeProfile(reeds.assets[c.variant]);
+   if(!profile?.count)return;
+   const y=c.y+scale*profile.height*.72,d2=dx*dx+(ear.y-y)**2+dz*dz;
+   if(d2>16**2||sea?.height(c.x,c.z)>y)return;
+   let area=0,rough=0,largest=0,material;
+   for(const [id,weight] of profile.weights){
+    const m=palette?.find(item=>item.id===id);
+    const dry=1-Math.min(1,m?.moisture??.30);
+    const drag=weight*(.12+.88*dry*dry)*(.35+.65*(m?.roughness??.6));
+    area+=drag;rough+=drag*dry;
+    if(drag>largest){largest=drag;material=m;}
+   }
+   const strength=scale*Math.sqrt(area),score=strength/(1+d2);
+   if(!(score>0))return;
+   const site={x:c.x,y,z:c.z,reach:profile.reach*scale,strength,dry:rough/area,material,count:profile.count};
+   near.push(site);
+   if(score>bestScore){best=site;bestScore=score;}
   };
   for(const c of reeds.placed??[])consider(c);
   const keep=new Set();
@@ -66,18 +124,23 @@ export class StudioActivity {
   }
   for(const key of this.crowns.keys())if(!keep.has(key))this.crowns.delete(key);
   if(!best)return;
-  const size=best.size??1,point={x:best.x,y:best.y+size*.65,z:best.z};
-  const localWind=wind*(land.windExposure?.(point.x,point.z)??1);
-  const plant=reeds.assets[best.variant];
-  const matId=plant?.parts.find(p=>p.marks?.length)?.marks[0].materialId??plant?.parts[0]?.stamps[0]?.materialId;
-  const material=palette?.find(m=>m.id===matId);
-  const event=workSound('rustle',point,material,undefined,size,.000017*size*size*localWind**3,localWind*.2,true);
-  if(event)report(event);
+  let neighbors=0;
+  for(const site of near){
+   if(site===best)continue;
+   const separation=Math.hypot(best.x-site.x,best.y-site.y,best.z-site.z);
+   neighbors+=Math.max(0,1-separation/Math.max(.01,best.reach+site.reach));
+  }
+  const exposure=Math.max(0,land.windExposure?.(best.x,best.z)??1);
+  const bending=1-Math.exp(-Math.max(0,wind*exposure-.6)/9);
+  // Blades rub within one crown and where neighbouring crowns overlap.
+  const contact=(1-Math.exp(-Math.max(0,best.count-1)/8))+.75*Math.min(2,neighbors);
+  const level=.095*(-Math.expm1(-best.strength*contact))*bending**1.6;
+  const rubRate=Math.min(1.65,.55+.64*bending/Math.sqrt(Math.max(.16,best.reach)));
+  if(level>0)report({kind:'foliage',point:best,material:best.material,level,frequency:1250+2300*best.dry,rate:rubRate});
  }
- sample(view,physics,ear,wind,report){
+ sample(view,physics,ear,wind,report,bed=report){
   const garden=view.garden,sea=view.sea,ground=view.groundSurface,water=view.waterMaterial;
-  if(garden?.fauna?.sim)this.animals(garden.fauna.sim,ear,sea,ground,water,report);
-  if(garden)this.foliage(garden,ear,wind,view.library?.materials,sea,report);
+  if(garden)this.foliage(garden,ear,wind,view.library?.materials,sea,bed);
   const sand=physics?.sand??view.sand;
   if(sand?.grains.length){
    // The drifting bed repeats in space. Locate its real grains on the
@@ -95,8 +158,8 @@ export class StudioActivity {
    }
    if(best&&(!sand.landscape||isDrySandAt(sand.landscape,best.x,best.z,wind))){
     best.y+=sand.landscape?.height(best.x,best.z)??0;
-    const event=workSound('rustle',best,ground,undefined,.32,work*.0008,wind*.25,true);
-    if(event&&!(sea?.height(best.x,best.z)>best.y))report(event);
+    if(work>0&&!(sea?.height(best.x,best.z)>best.y))bed({kind:'saltation',point:best,material:ground,
+     level:.023*(-Math.expm1(-Math.sqrt(work)*.32)),frequency:2600+750*(ground.roughness??.65)});
    }
   }
   const rain=garden?.weather?.rainRateMmHr;
@@ -111,3 +174,4 @@ export class StudioActivity {
 }
 
 const neighborhood=[[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
+const air={id:'air',phase:'gas',density:1.2,youngModulus:142000};

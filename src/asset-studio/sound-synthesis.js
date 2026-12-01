@@ -1,3 +1,5 @@
+import {footSignal,walkingFoot} from './sound-footfalls.js';
+
 // Source signals are built in memory. All frequencies are Hz and durations are seconds.
 const clamp=(v,low,high)=>Math.max(low,Math.min(high,v));
 const tau=2*Math.PI;
@@ -34,8 +36,9 @@ const birdPhrases={
  'sanderling':[[0,.065,2670,3630],[.12,.081,2850,3990]]
 };
 
-export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,loading=0,speed=1){
+export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,loading=0,speed=1,foot=walkingFoot){
  const random=noiseGenerator(seed), {hard}=acousticMaterial(material);
+ if(kind==='footfall')return footSignal(impactResponse(material,other),size,foot,speed,random,rate);
  if(kind==='impact')return impactSignal(impactResponse(material,other),size,random,rate,loading);
  if(activityKinds.has(kind))return activitySignal(kind,material,other,size,speed,random,rate);
  if(kind==='thunder'){
@@ -136,7 +139,12 @@ function activitySignal(kind,material,other,size,speed,random,rate){
   let signal;
   switch(kind){
    case 'creak': signal=pulse*(.8*fast+.42*contact*Math.sin(phase));break;
-   case 'rustle': signal=(.24+.92*pulse)*(1.8*(fast-slow)+.17*x);break;
+   case 'rustle': {
+    const dry=1-clamp(material.moisture??.3,0,1);
+    const sweep=.65+.25*Math.sin(t*(17+11*drive)/Math.sqrt(.3+length)+.8*Math.sin(31*t));
+    signal=sweep*((.6+.7*dry)*(fast-slow)+.12*dry*x);
+    break;
+   }
    case 'flutter': signal=(.45-.42*Math.cos(phase))*(2.2*slow+.37*fast)+.20*Math.sin(phase)*Math.min(1,beat/45);break;
    case 'flow': signal=1.8*slow+.65*viscous*(fast-slow)+.32*viscous*pulse*Math.sin(phase);break;
    case 'hiss': signal=(.9+.35*pulse)*(x-.68*fast);break;

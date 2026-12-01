@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Coastal footsteps and sea oats</title>
+<h1>Coastal footsteps and sea oats</h1>
+<p>Compare a foot touching dry sand at 0.75 metres, then wind moving through two neighbouring sea oats. Each clip uses the studio volume.</p>
+<div id="clips"></div><pre id="result" role="status">Rendering audio…</pre>
+<script type="module">
+import {PerspectiveCamera} from 'three';
+import {walkingExamples} from './studio-footstep-fixture.js';
+import {seedLibrary} from '../src/asset-studio/model.js';
+import {growCoastalSpecies,installCoastalMaterials} from '../src/asset-studio/coastal-flora.js';
+import {StudioSound,createStudioOutput} from '../src/asset-studio/studio-sound.js';
+class Mixer extends StudioSound{get active(){return true;}}
+const output=document.querySelector('#result'),clips=document.querySelector('#clips');
+const rows=[];
+let playback;
+async function render(name,event){
+ const rate=24000,ctx=new OfflineAudioContext(2,(event?1:3)*rate,rate),camera=new PerspectiveCamera();
+ const sound=new Mixer({camera}),bus=createStudioOutput(ctx);
+ Object.assign(sound,{ctx,medium:bus.medium,nextTrace:Infinity,localBeds:{}});
+ bus.master.gain.value=sound.volume**1.4;
+ if(event){
+  sound.report({...event,point:{x:0,y:0,z:-.75}});sound.update(0,{},null,true);
+  // Offline rendering may start after the real-time voice cleanup timer.
+  for(const voice of sound.voices)clearTimeout(voice.timer);
+ }else{
+  const lib=seedLibrary();installCoastalMaterials(lib);
+  const asset=growCoastalSpecies('sea-oats',2187),c={x:0,y:0,z:-.75,size:1,variant:0};
+  const garden={land:{crowns:()=>[]},reeds:{assets:[asset],placed:[c,{...c,x:.36}]}};
+  const ear=camera.position;
+  sound.activity.foliage(garden,ear,9,lib.materials,null,layer=>{
+   ear.y=layer.point.y;sound.updateListener();sound.updateBed(layer.kind,layer,ear,0);
+  });
+ }
+ const buffer=await ctx.startRendering();for(const v of sound.voices)v.stop();
+ let power=0;for(let ch=0;ch<2;ch++)for(const s of buffer.getChannelData(ch))power+=s*s;
+ const db=10*Math.log10(power/(buffer.length*2));
+ if(!Number.isFinite(db))throw Error(name+' rendered '+power+' energy from '+JSON.stringify(sound.heard)+' at level '+event?.level);
+ rows.push({name,rmsDbfs:+db.toFixed(1)});
+ const b=document.createElement('button');b.textContent=name;clips.append(b);
+ b.onclick=async()=>{
+  playback??=new AudioContext();await playback.resume();
+  const src=playback.createBufferSource();src.buffer=buffer;src.connect(playback.destination);src.start();
+ };
+}
+try{
+ for(const {name,steps} of walkingExamples())await render(name,steps[0]);
+ await render('Sea oats in wind');
+ const [gull,crab,player]=rows;
+ output.textContent=JSON.stringify({pass:player.rmsDbfs>gull.rmsDbfs+6&&gull.rmsDbfs>crab.rmsDbfs+6,rows},null,2);
+}catch(error){output.textContent=String(error.stack??error);}
+</script>
