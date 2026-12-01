@@ -6,6 +6,7 @@ import {birdCallFor,synthesize} from '../src/asset-studio/sound-synthesis.js';
 import {COASTAL_SPECIES,growCoastalSpecies} from '../src/asset-studio/coastal-flora.js';
 import {seasonalMarks,plantWindow,growthOnDay} from '../src/asset-studio/coastal-phenology.js';
 import {chooseCoastalSupport} from '../src/asset-studio/coastal-props.js';
+import {drawNurseries} from '../src/asset-studio/coastal-nurseries.js';
 
 test('Shell Island advances existing broods, respects mortality and resets between seasons',()=>{
  const land=new Wetland(2187),sim=new CoastalFaunaSim(2187);
@@ -40,6 +41,13 @@ test('Shell Island advances existing broods, respects mortality and resets betwe
  }
  assert.ok(!siteFor('sanderling'));
  const residents=sim.agents.filter(a=>!a.natalSite).length;
+ const nest=siteFor('laughing-gull');visit(nest.start);
+ const nestGeometry=()=>{
+  const points=[];drawNurseries(sim,{x:nest.x,y:nest.y,z:nest.z},1,points,(out,...point)=>out.push(point));
+  return points;
+ };
+ const clutch=nestGeometry();assert.ok(clutch.length>nest.plan.count);
+ nest.parent.phase+=1.3;assert.deepEqual(nestGeometry(),clutch);
  for(let year=0;year<3;year++)for(const day of [24,145,177,255,309,365]){
   visit(day);assert.equal(new Set(sim.agents.map(a=>a.id)).size,sim.agents.length);
  }

@@ -112,7 +112,7 @@ export function drawNurseries(sim,camera,maxDist,out,push){
   if(plan.type==='pelagic'){x+=.09*Math.sin(sim.time*.27);z+=.07*Math.sin(sim.time*.42);}
   const n=bird?plan.count:14;
   for(let i=0;i<n;i++){
-   const t=i*2.39996+parent.phase,r=Math.sqrt((i+.3)/n)*(bird?.060:carried?.006:.012);
+   const t=i*2.39996+site.start+(carried?parent.yaw:0),r=Math.sqrt((i+.3)/n)*(bird?.060:carried?.006:.012);
    const ex=x+r*Math.cos(t),ez=z+r*Math.sin(t),w=bird?.018:.0007;
    const ey=bird?sim.land.height(ex,ez)+w*.78:y+w*Math.sin(t);
    push(out,ex,ey,ez,w*1.4*Math.cos(t),0,w*1.4*Math.sin(t),-w*Math.sin(t),0,w*Math.cos(t),.96,bird?.59:.73,bird?.51:.67,bird?.33:.44,.96,.1,bird?0:1);
