@@ -8,6 +8,7 @@ import {LiquidParcels} from './liquid-parcels.js';
 import {OCEAN_SIZE as N,WAVE_BANDS} from './ocean.js';
 
 import {wave} from './wave-surface.js';
+import {coastalRippleOptics} from './coastal-ripple-optics.js';
 
 function waveTexture(){
  const t=new THREE.DataTexture(new Uint8Array(4*N*N),N,N);
@@ -22,6 +23,7 @@ export class OceanView{
    sunDirection:sunDirection??{value:new THREE.Vector3(-.6,1,.5).normalize()},
    sunColor:sunColor??{value:new THREE.Color(1.1,1.02,.88)},
    ...shadowUniforms,
+   shoreRipple:{value:new THREE.Vector4(1,0,0,0)},
    seaLevel:{value:0},coastalWater:{value:new THREE.Vector4(0,10.5,0,0)},bandMix:{value:new THREE.Vector3()},ringCount:{value:0},ringAttenuation:{value:new Float32Array(12)},clipWaves:{value:false},clipHeights:{value:new THREE.Vector2()},
    rings:{value:Array.from({length:12},()=>new THREE.Vector4())},color:{value:new THREE.Color()},properties:{value:new THREE.Vector4()}};
   this.bands.forEach((b,i)=>{
@@ -56,7 +58,7 @@ export class OceanView{
     #endif
     vec4 clip=projectionMatrix*viewMatrix*vec4(surface,1.);
     gl_Position=finiteBed?clip:vec4(clip.xy,min(clip.z,clip.w*.9999997),clip.w);}`,
-   fragmentShader:wave+lighting+medium+interfaceOptics+`varying vec3 surface;
+   fragmentShader:wave+lighting+medium+interfaceOptics+coastalRippleOptics+`varying vec3 surface;
    #ifdef BREAKING_GRID
    varying vec3 dxOffset,dzOffset;
    varying vec2 referenceXZ;
@@ -74,6 +76,11 @@ export class OceanView{
     vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
     float air=0.;
     #endif
+    if(coastalWater.x>.5){
+     vec2 ripple=shoreRippleSlope(surface.xz,surface.y);
+     float span=max(length(dFdx(surface.xz)),length(dFdy(surface.xz)));
+     n=normalize(n-vec3(ripple.x,0.,ripple.y)*n.y*(1.-smoothstep(.06,.36,span)));
+    }
     vec3 radiance=opticalSurface(surface,n,-1.,air);
     if(coastalWater.x>.5){
      float swaleZone=smoothstep(24.,46.,dShore)*(1.-smoothstep(195.,235.,dShore));
@@ -112,7 +119,9 @@ export class OceanView{
    cache.height.needsUpdate=cache.slope.needsUpdate=true;cache.version=field.version;
   }
   this.lastSea=sea;
-  const u=this.uniforms;u.seaLevel.value=sea.seaLevel||0;u.color.value.set(m.color);u.properties.value.set(m.roughness,m.metallic,m.opacity,m.emission);
+  const u=this.uniforms;
+  u.shoreRipple.value.set(sea.wx,sea.wz,.14*(1-Math.exp(-sea.speed/7)),sea.time);
+  u.seaLevel.value=sea.seaLevel||0;u.color.value.set(m.color);u.properties.value.set(m.roughness,m.metallic,m.opacity,m.emission);
   if(sea.coastal?.land)u.coastalWater.value.set(1,sea.coastal.waveDecayLen||10.5,sea.coastal.land.x,sea.coastal.land.z);
   else u.coastalWater.value.set(0,10.5,0,0);
   u.opacity.value=m.opacity;u.ior.value=m.ior;u.absorption.value=m.absorption;u.scattering.value=m.scattering;

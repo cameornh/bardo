@@ -5,6 +5,7 @@ import {WetlandReeds} from './wetland-reeds.js';
 import {CoastalPropsView} from './coastal-props.js';
 import {CoastalEcologySim} from './coastal-ecology.js';
 import {CoastalFaunaView} from './coastal-fauna.js';
+import {CoastalCaustics,coastalCausticReceiver} from './coastal-caustics.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
 import {CELL} from './ground-tools.js';
 import {SAND_SIDE,SAND_METRES} from './wind-sand.js';
@@ -198,9 +199,10 @@ export class WetlandView{
    coastalClimateA:{value:new T.Vector4(0,0.44,0.42,1)},
    coastalClimateB:{value:new T.Vector4(1.2,0.422618,0.906308,1)},
    coastalOverlay:{value:0},
-   causticTime:{value:0},
    sandPatchActive:{value:false}
   };
+  this.sunCaustics=new CoastalCaustics(this.uniforms);
+  Object.assign(this.uniforms,this.sunCaustics.uniforms);
   this.skyUniforms={
    sunDirection:view.uniforms.sunDirection,
    sunColor:view.uniforms.sunColor,
@@ -268,7 +270,7 @@ export class WetlandView{
      }
      standCover=0.;`)
     .replace('if(granular){',isPatch?'if(false){':'if(granular){'),
-   fragmentShader:(isPatch?'#define SAND_PATCH\n':'')+wetlandGLSL+reflectedSurfaceClip+habitat+'varying vec2 duneSlope;\nuniform vec4 coastalClimateA,coastalClimateB;\nuniform int coastalOverlay;\nuniform float causticTime;\nuniform bool sandPatchActive;\n'+bed.fragmentShader
+   fragmentShader:(isPatch?'#define SAND_PATCH\n':'')+wetlandGLSL+reflectedSurfaceClip+coastalCausticReceiver+habitat+'varying vec2 duneSlope;\nuniform vec4 coastalClimateA,coastalClimateB;\nuniform int coastalOverlay;\nuniform bool sandPatchActive;\n'+bed.fragmentShader
     .replace('pigmentFlecks(p,vec3(0,1,0),fleckAmount,base);',`
      vec2 bedCoord=p.xz+survey;
      vec3 pigmentPoint=vec3(dot(bedCoord,vec2(.91,.415))*.62,0.,dot(bedCoord,vec2(-.415,.91))*1.32);
@@ -395,16 +397,9 @@ export class WetlandView{
     .replace('vec3 lit=shade(base,n,p,props);',`
      float sunVis=sampleSunShadow(p,n);
      vec3 lit=shadeLit(base,n,p,props,sunVis);
-     float subDepth=coastalClimateA.x-p.y;
-     if(subDepth>.01&&sunDirection.y>.05&&sunVis>.02){
-      float cFade=exp(-subDepth*.72)*smoothstep(.01,.14,subDepth)*smoothstep(32.,6.,length(cameraPosition-p));
-      if(cFade>.005){
-       vec2 uvC=p.xz*2.3+vec2(causticTime*.38,-causticTime*.27);
-       float w1=abs(sin(uvC.x+sin(uvC.y*1.4+causticTime*.8))+.55*sin(uvC.y*1.3-cos(uvC.x*1.1-causticTime*.65)));
-       float w2=abs(cos(uvC.x*1.65-uvC.y*.9+causticTime*.72)+.5*cos(uvC.y*1.8+sin(uvC.x*.85+causticTime*.5)));
-       float cBand=pow(1.-clamp(min(w1,w2)*.55,0.,1.),3.5);
-       lit+=base*sunColor*(cBand*cFade*sunVis*.42);
-      }
+     if(!clipWaves&&sunVis>.001){
+      float focus=submergedSunlight(p,span);
+      lit+=base*sunColor*(focus*.85*sunVis*max(0.,dot(n,normalize(sunDirection)))*(1.-props.y));
      }
      vec3 vDir=normalize(cameraPosition-p);
      float fWet=.02+.98*pow(1.-max(0.,dot(n,vDir)),5.);
@@ -522,7 +517,6 @@ export class WetlandView{
   if(view.camera.near!==near){view.camera.near=near;view.camera.updateProjectionMatrix();}
   this.uniforms.landEye.value.set(view.camera.position.x,view.camera.position.z);
   const simClock=view.activePhysics?view.activePhysics.time:(view.sea?.time??(typeof performance!=='undefined'?performance.now()*.001:time));
-  this.uniforms.causticTime.value=simClock;
   const rawDt=this._lastSimClock===undefined?.016:(simClock-this._lastSimClock);
   this._lastSimClock=simClock;
   const dt=rawDt>0?Math.min(.08,rawDt):.016;
@@ -536,6 +530,7 @@ export class WetlandView{
  }
 
  dispose(){
+  this.sunCaustics.dispose();
   this.sky.removeFromParent();
   this.sky.geometry.dispose();
   this.sky.material.dispose();
