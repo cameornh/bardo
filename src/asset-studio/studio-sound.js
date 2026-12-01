@@ -7,6 +7,7 @@ import {StudioActivity} from './sound-activity.js';
 import {footContact,walkingFoot} from './sound-footfalls.js';
 import {activityKinds,birdCallFor,birdSounds,impactResponse,noiseGenerator,synthesize} from './sound-synthesis.js';
 import {createRoomReverb,endWallReturn,roomResponse} from './room-reverb.js';
+import {ShoreSurf,createShoreVoices,surfCarrier} from './shore-surf.js';
 import {windAt} from './wind.js';
 
 const RATE=24000,MAX_VOICES=12;
@@ -173,7 +174,10 @@ export class StudioSound{
   this.output=createStudioOutput(ctx);
   this.master=this.output.master;this.medium=this.output.medium;
   this.wind=this.noiseBed('lowpass',140,false,'ear-wind',this.output.airBus);
-  this.surf=this.noiseBed('bandpass',900,true,undefined,this.output.airBus);
+  this.surfAir=ctx.createGain();this.surfAir.connect(this.output.airBus);
+  this.surfWater=ctx.createGain();this.surfWater.connect(this.medium);
+  this.surf=this.noiseBed('bandpass',900,true,this.view.garden?.land?'surf':undefined,this.surfAir);
+  this.shore=new ShoreSurf();this.shoreVoices=null;
   this.localBeds={};
   this.activity=new StudioActivity();this.nextAnimals=-Infinity;
   this.nextTrace=-Infinity;this.nextBird=ctx.currentTime+2.6;
@@ -190,20 +194,26 @@ export class StudioSound{
  }
  noiseBed(type,frequency,spatial,texture,bus=this.medium){
   const ctx=this.ctx,noise=noiseGenerator(texture==='foliage'?4321:texture==='saltation'?7877:texture==='subsurf'?271939:spatial?215532:73621);
-  const earWind=texture==='ear-wind';
-  const buffer=ctx.createBuffer(earWind?2:1,RATE*(texture?7:3),RATE),data=buffer.getChannelData(0);
+  const earWind=texture==='ear-wind',shoreBubbles=texture==='shore-bubbles';
+  const surf=texture==='surf';
+  const buffer=surf?surfCarrier(ctx,RATE,noise):ctx.createBuffer(earWind?2:1,RATE*(texture?7:3),RATE),data=buffer.getChannelData(0);
   const right=earWind?buffer.getChannelData(1):null;
   // A loopable, smoothly changing envelope gives each blowing patch its
   // own swells between wind updates. Individual grains have no sharp attack.
   let slow=0,eddy=0;
-  for(let start=0;start<data.length;start+=64){
+  for(let start=0;!surf&&start<data.length;start+=64){
    const phase=2*Math.PI*start/data.length;
    const modulation=texture==='foliage'?.60+.20*Math.sin(3*phase+.7*Math.sin(7*phase))+.13*Math.sin(11*phase):
     texture==='saltation'?.83+.12*Math.sin(4*phase+.8*Math.sin(3*phase)):
     texture==='subsurf'?.60+.24*Math.sin(2*phase+.8*Math.sin(3*phase))+.12*Math.sin(5*phase):1;
    for(let i=start;i<Math.min(start+64,data.length);i++){
     const sample=noise();
-    if(texture==='subsurf'){
+    if(shoreBubbles){
+     // Submerged foam on a sandy shore has a low, broad band. The wave
+     // moves its envelope; faster bubble resonances come from overturning lips.
+     slow+=.028*(sample-slow);eddy+=.0036*(slow-eddy);
+     data[i]=(slow-eddy)*4.5;
+    }else if(texture==='subsurf'){
      slow+=.072*(sample-slow);eddy+=.009*(slow-eddy);
      data[i]=(slow-eddy)*2.8*modulation;
     }else data[i]=sample*modulation;
@@ -212,11 +222,14 @@ export class StudioSound{
   }
   const source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;
   const filter=ctx.createBiquadFilter();filter.type=type;filter.frequency.value=frequency;filter.Q.value=.55;
-  const gain=ctx.createGain();gain.gain.value=0;source.connect(filter).connect(gain);
+  const gain=ctx.createGain();gain.gain.value=0;
+  const splitter=surf?ctx.createChannelSplitter(3):null;
+  if(splitter)source.connect(splitter);
+  (splitter??source).connect(filter,0);filter.connect(gain);
   const pan=spatial?panner(ctx,this.view.camera.position):null;
   const balance=earWind?ctx.createStereoPanner():null;
   if(pan||balance)gain.connect(pan??balance).connect(bus);else gain.connect(bus);
-  source.start();return {source,filter,gain,pan,balance};
+  source.start();return {source,filter,gain,pan,balance,splitter};
  }
  setVolume(value){
   this.volume=clamp(value,0,1);
@@ -296,7 +309,9 @@ export class StudioSound{
    this.room.listen(ear);endWallReturn(this.acoustics,this.response,ear,source,path);
   }
   const airborne=kind==='breaker'||kind==='wingbeat'||birdSounds.has(kind.split('/')[0]);
-  const bus=airborne&&this.output?this.output.airBus:this.medium;
+  let bus=airborne&&this.output?this.output.airBus:this.medium;
+  if(kind==='breaker'&&this.surfAir)bus=this.surfAir;
+  if(kind==='submerged-breaker'&&this.surfWater)bus=this.surfWater;
   const audio=spatialVoice(ctx,bus,buffer,ear,source,path,level,variation===undefined?1+.055*this.random():1,indoors?this.room:null,radius);
   this.heard[kind]=(this.heard[kind]??0)+1;
   const voice={source,priority,owners:event?.owners,hasEchoes:path.echoes.length>0,track:audio.track,stop:()=>{
@@ -422,18 +437,34 @@ export class StudioSound{
   smooth(this.wind.balance.pan,.32*crosswind,t,.15);
 
   let wash=0,washSource;
-  if(sea&&land){
-   const d=land.shoreDistance(ear.x,ear.z),dx=land.shoreDistance(ear.x+1,ear.z)-d,dz=land.shoreDistance(ear.x,ear.z+1)-d;
-   const ds=d>135?d-270:d,norm=Math.max(.1,dx*dx+dz*dz);
-   const x=ear.x-ds*dx/norm,z=ear.z-ds*dz/norm;
-   const shore=new Vector3(x,Math.max(sea.height(x,z),land.height(x,z))+.12,z);
-   washSource=shore;
-   wash=(.03+.23*strength)*Math.exp(-Math.abs(ds)/37);
+  let shoreBubbles=0;
+  if(sea&&land&&running){
+   if(!this.surf.splitter){
+    this.surf.source.stop();this.surf=this.noiseBed('bandpass',900,true,'surf',this.surfAir);
+   }
+   const strips=this.shore.sample(land,this.acoustics.layers[0],sea,ear);
+   this.shoreVoices??=createShoreVoices(this.ctx,this.surf.splitter,this.surfAir);
+   for(const [i,strip] of strips.entries()){
+    const v=this.shoreVoices[i];
+    const rollPath=this.acoustics.transport(ear,strip.toe),edgePath=this.acoustics.transport(ear,strip.edge);
+    position(v.toe,strip.toe);position(v.edge,strip.edge);
+    for(const [band,level,hz,path,lag] of [[v.roll,strip.breakLevel,strip.breakHz,rollPath,.09],
+     [v.wash,strip.washLevel,strip.washHz,edgePath,.14],[v.drain,strip.returnLevel,strip.returnHz,edgePath,.22]]){
+     smooth(band.gain.gain,level*path.transmission,t,lag);
+     smooth(band.band.frequency,Math.min(path.cutoff,hz),t,.22);
+    }
+    if(immersion>0&&strip.bubbleLevel>0){
+     const throughWater=this.acoustics.transport(ear,strip.cloud);
+     shoreBubbles=Math.hypot(shoreBubbles,strip.bubbleLevel*throughWater.transmission);
+    }
+   }
+  }else if(this.shoreVoices){
+   for(const v of this.shoreVoices)for(const band of [v.roll,v.wash,v.drain])smooth(band.gain.gain,0,t,.12);
   }
   if(sea&&running){
    let strongest=null,best=0;
    for(const crest of sea.crests){
-    if(this.heardCrests.has(crest))continue;
+    if(this.heardCrests.has(crest)||(land&&sea.time-crest.t<.38*crest.duration))continue;
     this.heardCrests.add(crest);
     const score=crest.width/(1+.15*Math.hypot(ear.x-crest.frame.x,ear.z-crest.frame.z));
     if(score>best){strongest=crest;best=score;}
@@ -462,11 +493,12 @@ export class StudioSound{
   // Above whitecap onset, acoustic power grows faster than linearly with wind.
   const whitecaps=Math.max(0,wind-3.3)/18;
   const surfaceNoise=.11*(-Math.expm1(-(whitecaps**1.35)));
-  const bubbleWash=running&&sea?immersion*Math.hypot(wash,surfaceNoise)*Math.exp(-depth/8):0;
-  if(bubbleWash>.0001&&!this.subsurf)this.subsurf=this.noiseBed('lowpass',550,false,'subsurf');
+  const bubbleWash=running&&sea?immersion*Math.hypot(shoreBubbles,wash,surfaceNoise)*Math.exp(-depth/8):0;
+  if(bubbleWash>.0001&&!this.subsurf)this.subsurf=this.noiseBed('lowpass',550,false,land?'shore-bubbles':'subsurf',this.surfWater);
   if(this.subsurf){
    smooth(this.subsurf.gain.gain,.44*bubbleWash,t,.20);
-   smooth(this.subsurf.filter.frequency,190+460*Math.exp(-depth/3),t,.25);
+   const cutoff=land?125+85*Math.exp(-depth/3):190+460*Math.exp(-depth/3);
+   smooth(this.subsurf.filter.frequency,cutoff,t,.25);
   }
   if(running&&view.garden?.fauna&&t>=this.nextBird){
    const sim=view.garden.fauna.sim;
