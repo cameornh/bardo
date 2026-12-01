@@ -129,11 +129,11 @@ export class StudioSound{
    if(!event||!this.active)return;
    const d=this.view.camera.position.distanceTo(event.point),extent=Math.max(.5,Math.min(5,event.size));
    if(d>65+24*extent)return;
-   // A distant pin-sized foot should not consume a voice needed by a nearby
-   // walker. Taper the last few dB before dropping it from the mix.
-   if(event.foot){
+   // Fade distant foot contacts and feathers below the listening floor
+   // before allocating voices or tracing their paths.
+   if(event.foot||event.kind==='wingbeat'){
     const received=event.level/(.5+d);
-    const audible=clamp((received-.002)/.004,0,1);
+    const audible=event.foot?clamp((received-.002)/.004,0,1):clamp((received-.0023)/.0022,0,1);
     if(!audible)return;
     if(audible<1)event={...event,level:event.level*audible};
    }
@@ -250,7 +250,7 @@ export class StudioSound{
   return buffer;
  }
  play(kind,point,material={},level=.5,size=.4,variation,other,event){
-  if(!this.active||!point||!(level>.008))return;
+  if(!this.active||!point||!(level>(kind==='wingbeat'?0:.008)))return;
   const ctx=this.ctx,now=ctx.currentTime;
   const key=event?.key??kind;
   if(now<(this.cooldowns.get(key)??0))return;
@@ -285,7 +285,7 @@ export class StudioSound{
    }
    this.room.listen(ear);endWallReturn(this.acoustics,this.response,ear,source,path);
   }
-  const airborne=kind==='breaker'||birdSounds.has(kind.split('/')[0]);
+  const airborne=kind==='breaker'||kind==='wingbeat'||birdSounds.has(kind.split('/')[0]);
   const bus=airborne&&this.output?this.output.airBus:this.medium;
   const audio=spatialVoice(ctx,bus,buffer,ear,source,path,level,variation===undefined?1+.055*this.random():1,indoors?this.room:null,radius);
   this.heard[kind]=(this.heard[kind]??0)+1;

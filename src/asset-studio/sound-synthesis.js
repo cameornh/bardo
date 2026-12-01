@@ -66,6 +66,7 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
   return waterStroke(kind,size,speed,fluid,random,rate);
  if(kind==='footfall')return footSignal(impactResponse(material,other),size,foot,speed,random,rate);
  if(kind==='impact')return impactSignal(impactResponse(material,other),size,random,rate,loading);
+ if(kind==='wingbeat')return featherStroke(size,speed,random,rate);
  if(activityKinds.has(kind))return activitySignal(kind,material,other,size,speed,random,rate);
  if(kind==='thunder'){
   const out=new Float32Array(Math.ceil(rate*2.45));
@@ -181,9 +182,28 @@ function bubbleCloud(width,random,rate,viscosity){
  return samples;
 }
 
+// One pass of air across the primaries. The wingbeat rhythm is already in
+// the animation. A short band of diffuse noise keeps grit and bass impacts
+// out of the source. Smaller, faster wings have a shorter, finer sound.
+function featherStroke(span,speed,random,rate){
+ const duration=clamp(.52*span/Math.max(.6,speed),.055,.19)*(.98+.04*random());
+ const upper=clamp(1550+240*speed/Math.sqrt(span),1200,4800);
+ const fast=1-Math.exp(-tau*upper/rate),slow=1-Math.exp(-tau*(upper*.32)/rate);
+ const samples=new Float32Array(Math.ceil(duration*rate));
+ let air=0,low=0,soft=0;
+ for(let i=1;i<samples.length-1;i++){
+  air+=fast*(random()-air);
+  low+=slow*(air-low);
+  soft+=fast*(air-low-soft);
+  const u=i/(samples.length-1),arch=Math.sin(Math.PI*u);
+  samples[i]=.55*soft*arch*arch*(1.15-.30*u);
+ }
+ return samples;
+}
+
 // Continuous sources overlap with a soft attack/release. The modulation rate
 // follows contact speed or the dimensions of a moving wing, channel or joint.
-export const activityKinds=new Set(['creak','rustle','flutter','flow','hiss','electric','patter']);
+export const activityKinds=new Set(['creak','rustle','flutter','wingbeat','flow','hiss','electric','patter']);
 function activitySignal(kind,material,other,size,speed,random,rate){
  const {contact,grain}=impactResponse(material,other);
  const fluid=material.phase==='liquid'?material:other;

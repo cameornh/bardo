@@ -1,5 +1,6 @@
 import {workSound} from './sound-work.js';
 import {footContact,rigFoot} from './sound-footfalls.js';
+import {birdSounds} from './sound-synthesis.js';
 import {SAND_METRES} from './wind-sand.js';
 import {isDrySandAt,REED_TILE} from './wetland.js';
 
@@ -22,7 +23,7 @@ export class StudioActivity {
    const previous=last.t,dt=fauna.time-previous;
    if(dt<=0)continue;
    const travel=Math.hypot(a.x-last.x,a.y-last.y,a.z-last.z);
-   const stroke=wing===undefined?undefined:Math.abs(wing-(last.wing??wing))*(a.wingSpan??size)*.5;
+   const previousWing=last.wing,climb=(a.y-last.y)/dt;
    Object.assign(last,{x:a.x,y:a.y,z:a.z,t:fauna.time,wing});
    if(dt>.85||travel>Math.max(.8,size*28)*dt){last.travel=0;last.wet=undefined;continue;}
    const mass=600*size*Math.max(.002,a.width??size*.3)*Math.max(.002,a.height??size*.3);
@@ -33,6 +34,19 @@ export class StudioActivity {
     if(crossing)report(crossing);
    }
    last.wet=wet;
+   if(flying&&(a.bipedRig||birdSounds.has(a.speciesId))){
+    // Mid-downstroke is the loaded part of this rig's beat. Translation,
+    // small balancing movements and a tern's folded plunge are quiet.
+    last.travel=0;
+    if(!(previousWing>0&&wing<=0)||a.airborne===false||a.downy||a.state==='soaring'||a.divePhase==='diving')continue;
+    const span=a.wingSpan??size*2,tipSpeed=(previousWing-wing)*span/(2*dt);
+    const loading=-Math.expm1(-(tipSpeed**2)/24);
+    const lift=1+.8*Math.min(3,Math.max(0,climb));
+    const level=Math.min(.055,.026*Math.min(1.35,span)**1.4*loading*lift);
+    if(level>0)report({kind:'wingbeat',point:{x:a.x,y:a.y,z:a.z},material:air,size:span,
+     speed:tipSpeed,level,continuous:true});
+    continue;
+   }
    const rig=a.crabRig??a.bipedRig;
    if(rig?.legs?.length&&!flying&&!(wet&&(!a.crabRig||rig.pelagicSwim>.25))){
     // Count only completed swings. A rig can re-seat a foot on spawn or
@@ -50,17 +64,14 @@ export class StudioActivity {
     }
     last.travel=0;continue;
    }
-   if(Math.max(travel,stroke??0)<.0001)continue;
-   // Use actual wing travel for rigged animals, including a quiet glide and
-   // beats while hovering. Body displacement drives unrigged locomotion.
-   const displacement=flying?(stroke??travel):travel;
-   last.travel+=displacement;
+   if(travel<.0001)continue;
+   last.travel+=travel;
    if(last.travel<Math.max(.008,size*.35)||fauna.time<(last.nextMotion??0))continue;
-   const speed=displacement/dt,kind=wet?'swish':flying?'flutter':'scrape';
+   const speed=travel/dt,kind=wet?'swish':flying?'flutter':'scrape';
    const energy=.5*mass*speed*speed*Math.min(2,last.travel/size)*(wet?.035:flying?.065:.12);
    const e=workSound(kind,a,wet?water:flying?air:ground,undefined,flying?(a.wingSpan??size):size,energy,speed,true);
    if(e){
-    // Airborne feathers, swimming strokes and a dragging belly each couple
+    // Flying insects, swimming strokes and a dragging belly each couple
     // only a small fraction of the animal's motion to the listener.
     e.level*=Math.min(.7,Math.sqrt(size))*(wet?.22:flying?.28:.15);
     report(e);

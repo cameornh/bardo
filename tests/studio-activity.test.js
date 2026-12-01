@@ -59,12 +59,18 @@ test('procedural activity signals have finite samples, quiet boundaries and depe
  }
 });
 
-test('a hover can beat its wings in place, while a translating glide stays quiet',()=>{
+test('bird flight only excites a loaded downstroke; translation, folded dives and missing wing poses stay quiet',()=>{
  const activity=new StudioActivity(),ear=new Vector3(),bird={x:0,y:.8,z:0,len:.36,wingSpan:.9,airborne:true,bipedRig:{wingFlap:0}};
- const fauna={agents:[bird],placedLinks:[],time:0},events=[];
- const sample=()=>{activity.animals(fauna,ear,null,{},null,e=>events.push(e));fauna.time+=.25;};
+ const unrigged={...bird,bipedRig:undefined,speciesId:'royal-tern'};
+ const fauna={agents:[bird],placedLinks:[unrigged],time:0},events=[];
+ const sample=()=>{activity.animals(fauna,ear,null,{},null,e=>events.push(e));fauna.time+=.05;};
  sample();bird.x+=.4;sample();assert.equal(events.length,0);
- bird.bipedRig.wingFlap=.65;sample();assert.equal(events[0]?.kind,'flutter');
+ const pose=angle=>{bird.bipedRig.wingFlap=angle;unrigged.x+=.2;sample();};
+ pose(.55);pose(.15);assert.equal(events.length,0);
+ pose(-.18);pose(-.48);assert.deepEqual(events.map(e=>e.kind),['wingbeat']);
+ pose(.15);bird.y+=.10;pose(-.18);assert.ok(events[1].level>2*events[0].level);
+ bird.divePhase='diving';pose(.2);pose(-.2);assert.equal(events.length,2);
+ bird.divePhase=null;bird.state='soaring';pose(.1);pose(-.1);assert.equal(events.length,2);
 });
 
 test('wind in real crowns, windborne grains and rain on the exposed surface have independent sources',()=>{

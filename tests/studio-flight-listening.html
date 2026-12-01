@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Island wingbeat listening check</title>
+<h1>Shell Island wingbeats</h1>
+<p>Each pass uses the gull’s flight rig and the studio’s normal mix level. Wind, surf and calls are silent so you can hear the wings alone.</p>
+<div id="clips"></div>
+<pre id="report" role="status">Rendering flybys…</pre>
+<script type="module">
+import {PerspectiveCamera} from 'three';
+import {StudioSound} from '../src/asset-studio/studio-sound.js';
+import {stepBipedIK} from '../src/asset-studio/coastal-kinematics.js';
+
+class OfflineStudio extends StudioSound{get active(){return true;}}
+async function flyby(distance,climb=0,state='patrolling'){
+ const rate=24000,ctx=new OfflineAudioContext(2,2*rate,rate),camera=new PerspectiveCamera();
+ camera.position.y=3;
+ const gull={speciesId:'laughing-gull',airborne:true,state,len:.38,width:.12,height:.13,wingSpan:1.05,
+  x:-3,y:3-climb*.75,z:-distance,bedY:0,yaw:0};
+ const sim={agents:[gull],placedLinks:[],time:0};
+ const studio=new OfflineStudio({mode:'world',camera,garden:{fauna:{sim}},groups:new Map(),
+  library:{materials:[],assets:[]},groundSurface:{id:'sand',phase:'granular'}});
+ studio.connect(ctx);studio.master.gain.value=studio.volume**1.4;
+ const times=Array.from({length:31},(_,i)=>i*.05);
+ const pauses=times.map(t=>ctx.suspend(t+.025));
+ const rendered=ctx.startRendering();
+ for(let i=0;i<times.length;i++){
+  await pauses[i];
+  const t=times[i];sim.time=t;gull.x=-3+4*t;gull.y=3+climb*(t-.75);
+  stepBipedIK(gull,.05,null,4,0,4,true,false,t);
+  studio.update(i*50,{speed:0,heading:0},null,true);
+  await ctx.resume();
+ }
+ const clip=await rendered;
+ for(const v of studio.voices)v.stop();
+ const count=(studio.heard.wingbeat??0)+(studio.heard.flutter??0);
+ let power=0;
+ for(let c=0;c<clip.numberOfChannels;c++)for(const v of clip.getChannelData(c))power+=v*v;
+ const db=power>0?10*Math.log10(power/(clip.numberOfChannels*clip.length)):null;
+ return {clip,count,db};
+}
+try{
+ const rows={};
+ const cases=[['Pass at 1 m',1,0],['Climbing at 1 m',1,2],['Pass at 8 m',8,0],['Soaring at 1 m',1,0,'soaring']];
+ for(const [name,...args] of cases){
+  const {clip,count,db}=await flyby(...args);
+  rows[name]={beats:count,stereoRmsDbFS:db===null?null:Number(db.toFixed(1))};
+  const b=document.createElement('button');b.textContent=name;
+  b.onclick=async()=>{
+   b.disabled=true;const ctx=new AudioContext();await ctx.resume();const src=ctx.createBufferSource();
+   src.buffer=clip;src.connect(ctx.destination);src.onended=()=>{void ctx.close();b.disabled=false;};src.start();
+  };
+  document.querySelector('#clips').append(b);
+ }
+ const [near,climb,far,glide]=Object.values(rows);
+ const pass=near.beats>=2&&near.stereoRmsDbFS> -85&&near.stereoRmsDbFS< -58&&climb.stereoRmsDbFS>near.stereoRmsDbFS+5
+  &&far.beats===0&&glide.beats===0&&far.stereoRmsDbFS===null&&glide.stereoRmsDbFS===null;
+ document.querySelector('#report').textContent=JSON.stringify({pass,rows},null,2);
+}catch(e){document.querySelector('#report').textContent=String(e.stack??e);}
+</script>
