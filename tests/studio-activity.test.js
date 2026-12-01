@@ -31,7 +31,7 @@ test('moving native and placed wildlife couple to air, water and ground and stay
  const sample=()=>{activity.animals(sim,ear,sea,ground,water,e=>events.push(e));sim.time+=.25;};
  sample();ear.z+=.1;sample();assert.equal(events.length,0);
  for(const a of [...agents,...placedLinks])a.x+=.2;
- sample();assert.deepEqual(events.map(e=>e.kind),['swish','scrape','flutter','swish','scrape','flutter']);
+ sample();assert.deepEqual(events.map(e=>e.kind),['swim-wake','scrape','flutter','swim-wake','scrape','flutter']);
  sample();agents[0].x+=6;sample();assert.equal(events.length,6);
 });
 test('a stable granular deposit and a frozen film are quiet',()=>{
@@ -168,4 +168,44 @@ test('rigged feet produce no spurious attacks from a translating body or old tou
  take(0);bird.x=.2;take(.1);assert.equal(events.length,0);
  leg.touchdownTime=.13;take(.16);take(.22);assert.equal(events.length,1);
  leg.touchdownTime=.29;take(2);assert.equal(events.length,1);
+});
+
+test('a swimming turn excites a low wake, while a wave washing across a resident does not sound like a plunge',()=>{
+ const sample=(len,turn)=>{
+  const a={id:'swimmer',len,x:0,y:-.1,z:0,bedY:-2},sim={agents:[a],placedLinks:[],time:0};
+  const events=[],activity=new StudioActivity(),sea={height:()=>0};
+  for(let i=0;i<25;i++){
+   sim.time=.05*i;
+   if(turn&&i>12)a.z+=.05;else a.x+=.05;
+   activity.animals(sim,new Vector3(),sea,{}, {phase:'liquid'},e=>events.push(e));
+  }
+  sea.height=()=>-.2;sim.time+=.1;a.x+=.15;
+  activity.animals(sim,new Vector3(),sea,{}, {phase:'liquid'},e=>events.push(e));
+  assert.ok(events.length>0&&!events.some(e=>e.kind==='splash'));
+  return events.filter(e=>e.kind==='swim-wake');
+ };
+ const cruise=sample(.6,false),turn=sample(.6,true),small=sample(.12,false);
+ const peak=events=>Math.max(...events.map(e=>e.level));
+ assert.ok(peak(turn)>peak(cruise)*4&&peak(small)<peak(cruise)/20);
+ const power=data=>data.reduce((p,x)=>p+x*x,0);
+ const highFraction=data=>{
+  let previous=0;
+  const high=data.map(x=>{previous+=.07*(x-previous);return x-previous;}); // ~275 Hz at 24 kHz
+  return power(high)/power(data);
+ };
+ const render=(kind,drive)=>synthesize(kind,{phase:'liquid'},.6,334,24000,undefined,0,drive);
+ assert.ok(highFraction(render('swim-wake',.2))<.002);
+ assert.ok(highFraction(render('swim-wake',5))<highFraction(render('surface-stroke',2))/2);
+});
+
+test('small footfalls couple more weakly to loose sand than to a supporting rock',()=>{
+ const a={id:'test',x:0,y:.03,z:0,len:.05,width:.05,height:.02},leg={footX:0,footY:0,footZ:0,swingLift:.023,swingDur:.08};
+ a.crabRig={legs:[leg]};const rock={id:'coquina-rock',phase:'solid'},sand={id:'sand',phase:'granular'};
+ const activity=new StudioActivity(),events=[],sim={agents:[a],placedLinks:[],time:0};
+ const sample=t=>{sim.time=t;leg.touchdownTime=t;activity.animals(sim,new Vector3(),null,sand,null,e=>events.push(e),[rock,sand]);};
+ sample(0);sample(.1);
+ a.perch={material:rock.id,radius:.3,read:()=>({x:0,y:0,z:0})};
+ sample(.2);
+ assert.equal(events.length,2);assert.equal(events[0].material,sand);assert.equal(events[1].material,rock);
+ assert.ok(events[0].level<events[1].level*.6);
 });

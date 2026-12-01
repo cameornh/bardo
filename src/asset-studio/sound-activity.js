@@ -10,7 +10,7 @@ export class StudioActivity {
  constructor(){
   this.tracks=new WeakMap();this.crowns=new Map();this.blades=new WeakMap();
  }
- animals(fauna,ear,sea,ground,water,report){
+ animals(fauna,ear,sea,ground,water,report,palette){
   for(const flock of [fauna.agents,fauna.placedLinks])for(const a of flock){
    const size=a.len;
    if(!(size>0)||a.alive===false||a.emerged===false||a.visibility<.1)continue;
@@ -22,15 +22,17 @@ export class StudioActivity {
    if(!last){this.tracks.set(a,{x:a.x,y:a.y,z:a.z,t:fauna.time,travel:0,wing});continue;}
    const previous=last.t,dt=fauna.time-previous;
    if(dt<=0)continue;
-   const travel=Math.hypot(a.x-last.x,a.y-last.y,a.z-last.z);
-   const previousWing=last.wing,climb=(a.y-last.y)/dt;
+   const vx=(a.x-last.x)/dt,climb=(a.y-last.y)/dt,vz=(a.z-last.z)/dt;
+   const speed=Math.hypot(vx,climb,vz),travel=speed*dt,previousWing=last.wing;
+   const acceleration=last.vx===undefined?0:Math.hypot(vx-last.vx,climb-last.vy,vz-last.vz)/dt;
    Object.assign(last,{x:a.x,y:a.y,z:a.z,t:fauna.time,wing});
-   if(dt>.85||travel>Math.max(.8,size*28)*dt){last.travel=0;last.wet=undefined;continue;}
+   if(dt>.85||travel>Math.max(.8,size*28)*dt){last.travel=0;last.wet=undefined;last.vx=undefined;last.drive=0;continue;}
+   Object.assign(last,{vx,vy:climb,vz});
    const mass=600*size*Math.max(.002,a.width??size*.3)*Math.max(.002,a.height??size*.3);
    const surface=sea?.height(a.x,a.z)??-Infinity,wet=surface>(a.bedY??-Infinity)&&a.y<surface;
-   const flying=!wet&&(a.airborne||a.wingSpan&&a.y>(a.bedY??a.baseY??a.y)+size*.75);
-   if(last.wet!==undefined&&wet!==last.wet){
-    const crossing=workSound('splash',{x:a.x,y:surface+.012,z:a.z},water,water,size,.07*mass*(travel/dt)**2,travel/dt);
+   const flying=!wet&&(a.airborne??(a.wingSpan&&a.state!=='perched'&&a.state!=='alighted'&&a.y>(a.bedY??a.baseY??a.y)+size*.75));
+   if(last.wet!==undefined&&wet!==last.wet&&Math.abs(climb)>.18&&(wet?climb<0:climb>0)){
+    const crossing=workSound('splash',{x:a.x,y:surface+.012,z:a.z},water,water,size,.07*mass*climb**2,Math.abs(climb));
     if(crossing)report(crossing);
    }
    last.wet=wet;
@@ -58,23 +60,51 @@ export class StudioActivity {
      fastest=Math.max(fastest,leg.swingLift/Math.max(.03,leg.swingDur));
     }
     if(touches){
-     const e=footContact({x:x/touches,y:y/touches+.008,z:z/touches},ground,rigFoot(a),
+     const point={x:x/touches,y:y/touches+.008,z:z/touches};
+     let support=ground;
+     if(a.perch){
+      const p=a.perch.read();
+      if(Math.abs(p.y-point.y)<.045&&Math.hypot(point.x-p.x,point.z-p.z)<a.perch.radius)
+       support=palette?.find(m=>m.id===a.perch.material)??ground;
+     }
+     const e=footContact(point,support,rigFoot(a),
       mass*.16*touches/rig.legs.length,Math.min(2.4,fastest));
-     if(e)report(e);
+     if(e){
+      // A pointed leg barely displaces sand. A hard contact still excites
+      // the foot tip. Use the footprint rather than a species volume preset.
+      const width=e.foot.width;
+      const coupling=width/(width+.004);
+      e.level*=support?.phase==='granular'?coupling:Math.sqrt(coupling);
+      e.movementReach=.18+45*width;
+      e.animalId=a.id;
+      report(e);
+     }
     }
     last.travel=0;continue;
    }
+   // Retain a short burst through the next stroke, independently of the
+   // acoustic sampling rate. A turn accelerates water even at steady speed.
+   last.drive=wet?Math.max((last.drive??0)*Math.exp(-dt/.22),acceleration):0;
    if(travel<.0001)continue;
    last.travel+=travel;
    if(last.travel<Math.max(.008,size*.35)||fauna.time<(last.nextMotion??0))continue;
-   const speed=travel/dt,kind=wet?'swish':flying?'flutter':'scrape';
-   const energy=.5*mass*speed*speed*Math.min(2,last.travel/size)*(wet?.035:flying?.065:.12);
-   const e=workSound(kind,a,wet?water:flying?air:ground,undefined,flying?(a.wingSpan??size):size,energy,speed,true);
-   if(e){
-    // Flying insects, swimming strokes and a dragging belly each couple
-    // only a small fraction of the animal's motion to the listener.
-    e.level*=Math.min(.7,Math.sqrt(size))*(wet?.22:flying?.28:.15);
-    report(e);
+   if(wet){
+    // Dynamic pressure scales with speed squared and loaded cross-section.
+    // The audible tail of a wake grows during abrupt manoeuvres.
+    const area=(a.width??size*.3)*(a.height??size*.3);
+    const effort=Math.min(1,last.drive/(2+4*size));
+    const level=Math.min(.035,area*speed**2*(.025+.25*effort));
+    report({kind:'swim-wake',animalId:a.id,point:{x:a.x,y:a.y,z:a.z},material:water,size,
+     speed:.2+5*effort,level,movementReach:.12+1.1*size,continuous:true});
+   }else{
+    const energy=.5*mass*speed*speed*Math.min(2,last.travel/size)*(flying?.065:.12);
+    const e=workSound(flying?'flutter':'scrape',a,flying?air:ground,undefined,flying?(a.wingSpan??size):size,energy,speed,true);
+    if(e){
+     e.level*=Math.min(.7,Math.sqrt(size))*(flying?.28:.15);
+     e.movementReach=.12+(flying?8:2)*e.size;
+     e.animalId=a.id;
+     report(e);
+    }
    }
    last.nextMotion=fauna.time+(flying?.24:wet?.30:.19);
    last.travel=0;

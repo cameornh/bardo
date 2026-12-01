@@ -131,7 +131,13 @@ export class StudioSound{
    if(d>65+24*extent)return;
    // Fade distant foot contacts and feathers below the listening floor
    // before allocating voices or tracing their paths.
-   if(event.foot||event.kind==='wingbeat'){
+   if(event.movementReach){
+    // The wake or tiny contact couples mostly to the immediate surroundings.
+    // This rolls off in addition to the normal spatial path loss.
+    const near=1/(1+(d/event.movementReach)**2),level=near*event.level;
+    if(level/(.5+d)<.000025)return;
+    event={...event,level};
+   }else if(event.foot||event.kind==='wingbeat'){
     const received=event.level/(.5+d);
     const audible=event.foot?clamp((received-.002)/.004,0,1):clamp((received-.0023)/.0022,0,1);
     if(!audible)return;
@@ -166,7 +172,7 @@ export class StudioSound{
   this.ctx=ctx;
   this.output=createStudioOutput(ctx);
   this.master=this.output.master;this.medium=this.output.medium;
-  this.wind=this.noiseBed('lowpass',830,false,undefined,this.output.airBus);
+  this.wind=this.noiseBed('lowpass',140,false,'ear-wind',this.output.airBus);
   this.surf=this.noiseBed('bandpass',900,true,undefined,this.output.airBus);
   this.localBeds={};
   this.activity=new StudioActivity();this.nextAnimals=-Infinity;
@@ -184,7 +190,9 @@ export class StudioSound{
  }
  noiseBed(type,frequency,spatial,texture,bus=this.medium){
   const ctx=this.ctx,noise=noiseGenerator(texture==='foliage'?4321:texture==='saltation'?7877:texture==='subsurf'?271939:spatial?215532:73621);
-  const buffer=ctx.createBuffer(1,RATE*(texture?7:3),RATE),data=buffer.getChannelData(0);
+  const earWind=texture==='ear-wind';
+  const buffer=ctx.createBuffer(earWind?2:1,RATE*(texture?7:3),RATE),data=buffer.getChannelData(0);
+  const right=earWind?buffer.getChannelData(1):null;
   // A loopable, smoothly changing envelope gives each blowing patch its
   // own swells between wind updates. Individual grains have no sharp attack.
   let slow=0,eddy=0;
@@ -199,14 +207,16 @@ export class StudioSound{
      slow+=.072*(sample-slow);eddy+=.009*(slow-eddy);
      data[i]=(slow-eddy)*2.8*modulation;
     }else data[i]=sample*modulation;
+    if(right)right[i]=noise(); // Local turbulence differs between ears.
    }
   }
   const source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;
   const filter=ctx.createBiquadFilter();filter.type=type;filter.frequency.value=frequency;filter.Q.value=.55;
   const gain=ctx.createGain();gain.gain.value=0;source.connect(filter).connect(gain);
   const pan=spatial?panner(ctx,this.view.camera.position):null;
-  if(pan)gain.connect(pan).connect(bus);else gain.connect(bus);
-  source.start();return {source,filter,gain,pan};
+  const balance=earWind?ctx.createStereoPanner():null;
+  if(pan||balance)gain.connect(pan??balance).connect(bus);else gain.connect(bus);
+  source.start();return {source,filter,gain,pan,balance};
  }
  setVolume(value){
   this.volume=clamp(value,0,1);
@@ -237,7 +247,7 @@ export class StudioSound{
   const fluid=mat.phase==='liquid'?mat:other;
   const wetMotion=kind==='submerged-stroke'||kind==='surface-stroke'||kind==='wade'||(kind==='swish'&&fluid?.phase==='liquid');
   const drag=wetMotion||['splash','breaker','submerged-breaker','flow'].includes(kind)?Math.log1p(fluid?.viscosity??0):0;
-  const drive=(wetMotion||activityKinds.has(kind)||['footfall','scrape','splash','swish','crackle'].includes(kind))?Math.round(2*Math.log2(clamp(speed,.2,9))):0;
+  const drive=(wetMotion||activityKinds.has(kind)||['footfall','scrape','splash','swish','swim-wake','crackle'].includes(kind))?Math.round(2*Math.log2(clamp(speed,.2,9))):0;
   const moisture=kind==='rustle'?Math.round((mat.moisture??.3)*12):0;
   const key=[kind,wetMotion,loading,Math.round(drag*8),Math.round(timbre.grain*24),drive,Math.round(timbre.contact*64),Math.round(timbre.ring*64),band,variation,moisture,foot&&Math.round(foot.pad*16),foot&&Math.round(foot.roll*16)].join('/');
   let buffer=this.cache.get(key);
@@ -250,7 +260,7 @@ export class StudioSound{
   return buffer;
  }
  play(kind,point,material={},level=.5,size=.4,variation,other,event){
-  if(!this.active||!point||!(level>(kind==='wingbeat'?0:.008)))return;
+  if(!this.active||!point||!(level>(event?.movementReach||kind==='wingbeat'?0:.008)))return;
   const ctx=this.ctx,now=ctx.currentTime;
   const key=event?.key??kind;
   if(now<(this.cooldowns.get(key)??0))return;
@@ -365,7 +375,7 @@ export class StudioSound{
   const fauna=view.mode==='world'&&view.garden?.fauna?.sim;
   if(running&&fauna&&now>=this.nextAnimals){
    this.nextAnimals=now+45;
-   this.activity.animals(fauna,ear,view.sea,view.groundSurface,view.waterMaterial,this.report);
+   this.activity.animals(fauna,ear,view.sea,view.groundSurface,view.waterMaterial,this.report,view.library?.materials);
   }
   if(traceDue){
    const layers={};
@@ -391,14 +401,25 @@ export class StudioSound{
    voice.track(ear,route);
   }
   const world=view.mode==='world',sea=world&&view.sea,land=world&&view.garden?.land;
-  const wind=world?windAt(settings,t,ear.x,ear.z).speed:0;
+  const flow=windAt(settings,physics?.time??view.sea?.time??t,ear.x,ear.z);
+  const wind=world?flow.speed:0;
   const strength=1-Math.exp(-Math.max(0,wind)/14);
   const above=ear.clone();
   for(const top of layerTops(this.acoustics.layers,ear.x,ear.z))above.y=Math.max(above.y,top+.08);
   const windPath=this.acoustics.transport(ear,above);
   const outdoors=.12+.88*this.acoustics.exposure;
-  smooth(this.wind.filter.frequency,Math.min(windPath.cutoff,220+1500*strength*outdoors),t,.4);
-  smooth(this.wind.gain.gain,outdoors*strength*.35*(.82+.18*Math.sin(t*.87))*windPath.transmission,t,.28);
+  const height=land?Math.max(0,ear.y-land.height(ear.x,ear.z)):0;
+  const shelter=1+((land?.windExposure?.(ear.x,ear.z)??1)-1)*Math.exp(-height/6);
+  const localSpeed=Math.max(0,wind)*shelter*outdoors;
+  const pressure=(localSpeed/25)**2;
+  const angle=(flow.heading??0)*Math.PI/180;
+  const right=new Vector3(1,0,0).applyQuaternion(view.camera.quaternion);
+  const crosswind=right.x*Math.cos(angle)+right.z*Math.sin(angle);
+  // Ear-local pressure fluctuations grow roughly as U²; the occupied
+  // bandwidth also grows. Bound extreme slider speeds above the reference range.
+  smooth(this.wind.filter.frequency,Math.min(windPath.cutoff,55+Math.min(780,10*localSpeed)),t,.28);
+  smooth(this.wind.gain.gain,.85*pressure/Math.hypot(1,pressure/2.6)*(1-immersion)*windPath.transmission,t,.20);
+  smooth(this.wind.balance.pan,.32*crosswind,t,.15);
 
   let wash=0,washSource;
   if(sea&&land){
@@ -437,7 +458,11 @@ export class StudioSound{
   // Breaking surf has a source on each side of the interface. Bubble-cloud
   // noise is strongest in shallow, agitated water and falls off offshore.
   const depth=sea?Math.max(0,sea.height(ear.x,ear.z)-ear.y):0;
-  const bubbleWash=running&&sea?immersion*wash*Math.exp(-depth/8):0;
+  // Wind-driven surface agitation reaches a submerged listener offshore too.
+  // Above whitecap onset, acoustic power grows faster than linearly with wind.
+  const whitecaps=Math.max(0,wind-3.3)/18;
+  const surfaceNoise=.11*(-Math.expm1(-(whitecaps**1.35)));
+  const bubbleWash=running&&sea?immersion*Math.hypot(wash,surfaceNoise)*Math.exp(-depth/8):0;
   if(bubbleWash>.0001&&!this.subsurf)this.subsurf=this.noiseBed('lowpass',550,false,'subsurf');
   if(this.subsurf){
    smooth(this.subsurf.gain.gain,.44*bubbleWash,t,.20);

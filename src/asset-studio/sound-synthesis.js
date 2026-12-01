@@ -62,6 +62,7 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
  const random=noiseGenerator(seed), {hard}=acousticMaterial(material);
  const fluid=material.phase==='liquid'?material:other;
  if(kind==='submerged-breaker')return bubbleCloud(size,random,rate,fluid?.viscosity??.001);
+ if(kind==='swim-wake')return swimWake(size,speed,random,rate);
  if(kind==='surface-stroke'||kind==='submerged-stroke'||kind==='wade'||(kind==='swish'&&fluid?.phase==='liquid'))
   return waterStroke(kind,size,speed,fluid,random,rate);
  if(kind==='footfall')return footSignal(impactResponse(material,other),size,foot,speed,random,rate);
@@ -133,6 +134,22 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
   out[i]=Math.tanh(value)*Math.min(1,i/(rate*.0015),(out.length-1-i)/(rate*.009));
  }
  return out;
+}
+
+// Smooth near-field flow pulse with a little broadband wake during turns.
+// No entrained air. The steady stroke's main lobe stays below hearing.
+function swimWake(size,drive,random,rate){
+ const effort=clamp((drive-.2)/5,0,1);
+ const duration=clamp(.25+.19*Math.sqrt(size)-.12*effort,.16,.62);
+ const samples=new Float32Array(Math.ceil(duration*rate));
+ const alpha=1-Math.exp(-tau*(17+78*effort)/rate);
+ let low=0,soft=0;
+ for(let i=1;i<samples.length-1;i++){
+  const u=i/(samples.length-1),arch=Math.sin(Math.PI*u);
+  low+=alpha*(random()-low);soft+=alpha*(low-soft);
+  samples[i]=arch**2*(.16*Math.sin(tau*u)+(.18+1.5*effort)*soft);
+ }
+ return samples;
 }
 
 // The hand accelerates a volume of water over the pull. Only a surface
