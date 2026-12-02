@@ -31,7 +31,6 @@ export function noiseGenerator(seed){
 }
 export const birdSounds=new Set(['laughing-gull','royal-tern','sanderling']);
 const birdPhrases={
- 'laughing-gull':[[0,.20,830,1640],[.23,.16,960,1780],[.42,.19,880,1490],[.65,.22,700,1170]],
  'royal-tern':[[0,.25,1560,2480],[.31,.18,1310,2130]],
  'sanderling':[[0,.065,2670,3630],[.12,.081,2850,3990]],
  'laughing-gull/alarm':[[0,.12,660,1780],[.16,.13,750,1910],[.33,.17,680,1540]],
@@ -58,9 +57,39 @@ export function birdCallFor(a){
  return a.airborne||a.state==='loafing'||a.state==='roosting'?sp:null;
 }
 
+// Florida field recording ML3301, 45–49 s: the second and third harmonics
+// carry the nasal vowel. The fundamental scoops up, holds, then hooks down.
+// The gaps, not a tremolo applied to one sustained tone, make the laugh.
+function gullLongCall(random,rate){
+ const count=9+Math.min(2,Math.floor(1.5*(1+random()))),voice=1+.065*random(),tempo=1+.09*random();
+ const notes=[];let time=0;
+ for(let j=0;j<count;j++){
+  const u=j/(count-1),length=tempo*(.43-.22*u+.032*random());
+  notes.push({on:time,length,pitch:voice*(900+65*Math.sin(Math.PI*u)-125*u+21*random()),
+   level:(.84+.15*Math.sin(Math.PI*u))*(1-.30*u*u),rasp:30+5*random()});
+  time+=length+tempo*(.085+.032*random());
+ }
+ const last=notes.at(-1),out=new Float32Array(Math.ceil((last.on+last.length)*rate));
+ for(const n of notes){
+  let phase=0,breath=0;
+  const first=Math.round(n.on*rate),samples=Math.min(out.length-first,Math.round(n.length*rate));
+  for(let i=0;i<samples;i++){
+   const u=i/Math.max(1,samples-1),t=i/rate,rasp=Math.sin(tau*n.rasp*t);
+   const f=n.pitch*(.67+.35*(1-Math.exp(-7*u))-.23*u**7)*(1+.009*rasp);
+   phase+=tau*f/rate;breath+=.31*(random()-breath);
+   const vowel=.10*Math.sin(phase)+.36*Math.sin(2*phase)+.31*Math.sin(3*phase+.35)
+    +.11*Math.sin(4*phase+.6)+.047*Math.sin(5*phase);
+   const envelope=(1-Math.exp(-18*u))*(1-Math.exp(-20*(1-u)));
+   out[first+i]=n.level*envelope*(vowel*(.93+.07*rasp)+.039*breath);
+  }
+ }
+ return out;
+}
+
 export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,loading=0,speed=1,foot=walkingFoot){
  const random=noiseGenerator(seed), {hard}=acousticMaterial(material);
  const fluid=material.phase==='liquid'?material:other;
+ if(kind==='laughing-gull')return gullLongCall(random,rate);
  if(kind==='submerged-breaker')return bubbleCloud(size,random,rate,fluid?.viscosity??.001);
  if(kind==='swim-wake')return swimWake(size,speed,random,rate);
  if(kind==='surface-stroke'||kind==='submerged-stroke'||kind==='wade'||(kind==='swish'&&fluid?.phase==='liquid'))

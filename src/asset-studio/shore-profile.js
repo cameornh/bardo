@@ -60,3 +60,28 @@ function top(node,q,push,sample){
 export function shoreTop(q,push,sample){
  const height=top(tree,q,push,sample);return Number.isFinite(height)?height:0;
 }
+
+// Rows above the parametric profile describe its upper, visible intersection
+// from overhead. Both representations use the same horizontal jet displacement.
+export const PROFILE_GAIN_STEPS=32,PROFILE_MAX_GAIN=1.5;
+let atlas;
+export function shoreProfileAtlas(){
+ if(atlas)return atlas;
+ const stride=(PROFILE_SEGMENTS+1)*4;
+ atlas=new Float32Array(stride*(PROFILE_GAIN_STEPS+2));atlas.set(shoreProfile);
+ for(let row=0;row<=PROFILE_GAIN_STEPS;row++){
+  const push=PROFILE_MAX_GAIN*row/PROFILE_GAIN_STEPS;
+  for(let i=0;i<=PROFILE_SEGMENTS;i++){
+   const q=i*step-1,idx=(row+1)*stride+i*4;
+   let upper=-Infinity,material=q;
+   shoreTop(q,push,(ref,h)=>{if(h>upper){upper=h;material=ref;}return h;});
+   const [,,dx,dy]=shoreProfilePoint(material);
+   atlas[idx]=Math.max(-3,Math.min(3,dy/Math.max(.08,1+push*dx)));
+   // The aerated roller starts behind the crown and wraps down its leading face.
+   const t=Math.max(-1,Math.min(1,(material-.16)/.41));
+   atlas[idx+1]=(1-t*t)**2;
+   atlas[idx+2]=Number.isFinite(upper)?upper:0;
+  }
+ }
+ return atlas;
+}

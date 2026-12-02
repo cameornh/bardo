@@ -649,7 +649,7 @@ export function stepBipedIK(agent, dt, land, vx, vz, speed, airborne, probing, t
  rig.wingOuterFlap = 0;
  if (agent.tucked) {
   // Sitting/incubating bird on sand-shell scrape: fold legs cleanly underneath torso above terrain
-  rig.supportCount = 2;
+  rig.supportCount = agent.state==='afloat'?0:2;
   rig.neckPitch = agent.preening
    ? 0.42 + 0.16 * Math.sin(time * 9.0 + (agent.phase || 0))
    : 0.06 * Math.sin(time * 2.2 + (agent.phase || 0));

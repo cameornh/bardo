@@ -9,7 +9,7 @@ export const breakerVertex=/*glsl*/`
  attribute vec4 cellRect,cornerSpacing;attribute float coastEdgeMask;
  uniform sampler2D breakProfile;
  uniform int crestCount;uniform vec4 crestPose[16],crestShape[16];uniform vec2 crestBend[16];
- varying float lipAir;varying vec2 referenceXZ;varying vec3 dxOffset,dzOffset;
+ varying float sheetDetail;varying vec2 referenceXZ;varying vec3 dxOffset,dzOffset;
  float cornerHeight(vec2 corner,float lod){return surfaceHeight(corner,lod);}
  void refineOcean(out vec3 surface){
   vec2 uv=position.xy,lo=cellRect.xy+modelMatrix[3].xz,hi=lo+cellRect.zw;
@@ -19,20 +19,17 @@ export const breakerVertex=/*glsl*/`
   float c=cornerHeight(vec2(lo.x,hi.y),cornerSpacing.z),d=cornerHeight(hi,cornerSpacing.w);
   float base=uv.x+uv.y<=1.?a+(b-a)*uv.x+(c-a)*uv.y:d+(c-d)*(1.-uv.x)+(b-d)*(1.-uv.y);
   surface=vec3(referenceXZ.x,base,referenceXZ.y);dxOffset=vec3(0.);dzOffset=vec3(0.);
-  foldShore(surface,dxOffset,dzOffset,lipAir);
-  // At a refinement boundary the far neighbour has only the two corner
-  // vertices. Put intermediate edge vertices exactly on that same segment.
+
+  // Taper to the undeformed parent edge over two subcells. This also covers
+  // corners and capped refinement tiles, without stretching a lip across a fan.
   int mask=int(coastEdgeMask);
-  bool ex=uv.x==0.&&(mask&1)!=0||uv.x==1.&&(mask&2)!=0;
-  bool ez=uv.y==0.&&(mask&4)!=0||uv.y==1.&&(mask&8)!=0;
-  if(surfWindow.y>0.&&((ex&&uv.y>0.&&uv.y<1.)||(ez&&uv.x>0.&&uv.x<1.))){
-   vec2 e0=ex?vec2(referenceXZ.x,lo.y):vec2(lo.x,referenceXZ.y);
-   vec2 e1=ex?vec2(referenceXZ.x,hi.y):vec2(hi.x,referenceXZ.y);
-   vec3 p0=vec3(e0.x,0.,e0.y),p1=vec3(e1.x,0.,e1.y),u0=vec3(0.),v0=vec3(0.),u1=vec3(0.),v1=vec3(0.);
-   float air0,air1;foldShore(p0,u0,v0,air0);foldShore(p1,u1,v1,air1);
-   float t=ex?uv.y:uv.x;surface=mix(p0,p1,t);surface.y+=base;lipAir=mix(air0,air1,t);
-   dxOffset=mix(u0,u1,t);dzOffset=mix(v0,v1,t);
-  }
+  float edge=1.;
+  if((mask&1)!=0)edge=min(edge,uv.x);
+  if((mask&2)!=0)edge=min(edge,1.-uv.x);
+  if((mask&4)!=0)edge=min(edge,uv.y);
+  if((mask&8)!=0)edge=min(edge,1.-uv.y);
+  float spacing=mix(mix(cornerSpacing.x,cornerSpacing.y,uv.x),mix(cornerSpacing.z,cornerSpacing.w,uv.x),uv.y);
+  foldShore(surface,dxOffset,dzOffset,spacing/${subdivisions}.,smoothstep(0.,2./${subdivisions}.,edge),sheetDetail);
   for(int i=0;i<16;i++){
    if(i>=crestCount)break;
    vec4 pose=crestPose[i],shape=crestShape[i];

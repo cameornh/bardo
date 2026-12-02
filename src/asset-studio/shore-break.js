@@ -37,7 +37,8 @@ export class ShoreBreak{
    last=h;d=next;
   }
   const start=coast+d,x=ax*a+nx*start,z=az*a+nz*start,w=band.swell[0];
-  site={start,tide,amp,x,z,wet,bedTick:tick,bedAtBreak:bed(x,z),bed:sea.bedHeight,time:NaN,phase:w.kx*x+w.kz*z+w.phase,omega:w.omega,
+  const bedSlope=Math.max(.035,(bed(x+2*nx,z+2*nz)-bed(x-2*nx,z-2*nz))*.25);
+  site={start,tide,amp,x,z,wet,bedSlope,bedTick:tick,bedAtBreak:bed(x,z),bed:sea.bedHeight,time:NaN,phase:w.kx*x+w.kz*z+w.phase,omega:w.omega,
    group:band.swell.slice(1).map(v=>({phase:v.kx*x+v.kz*z+v.phase,omega:v.omega,weight:v.weight})),rows:[null,null]};
   if(this.sites.size>=512&&!this.sites.has(i))this.sites.delete(this.sites.keys().next().value);
   this.sites.set(i,site);return site;
@@ -51,10 +52,16 @@ export class ShoreBreak{
    const phase=w.phase-w.omega*arrival;
    group+=w.weight*.7*Math.cos(phase);phaseShift+=w.weight*Math.sin(phase);
   }
-  const peak=arrival+phaseShift/(site.omega*(.7+group));
+  const speed=Math.sqrt(9.81*(.12+1.25*site.amp*group));
+  // A larger wave meets its breaking depth farther out on the same bar.
+  // Advance its breaking time by the corresponding travel time: the crest
+  // stays continuous while its white front peels at different times.
+  const reach=speed*.32;
+  const shift=reach*Math.tanh(1.48*site.amp*(1-group)/(.78*site.bedSlope*reach));
+  const peak=arrival+phaseShift/(site.omega*(.7+group))+shift/speed;
   const h=site.amp*group,width=.12+1.65*h;
-  return {peak,width,start:site.start+.65*(group-1),duration:1.85+.88*Math.sqrt(width),
-   speed:Math.sqrt(9.81*(.12+1.25*h)),strength:Number(site.wet)*1.17*smooth(.035,.34,h)*(.88+.13*group)};
+  return {peak,width,start:site.start+shift,duration:1.85+.88*Math.sqrt(width),
+   speed,strength:Number(site.wet)*1.17*smooth(.035,.34,h)*(.88+.13*group)};
  }
  at(e,time){
   const age=(time-e.peak)/e.duration+.46;

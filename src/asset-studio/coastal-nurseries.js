@@ -95,8 +95,19 @@ export function syncNurseries(sim,land,makeYoung){
  if(expired)sim.agents=sim.agents.filter(a=>!expired.has(a));
 }
 
-export function walkChick(a,dt,land,time){
+export function walkChick(a,dt,land,time,sea){
  const nest=a.natalSite, adult=nest.parent;
+ const water=sea?.height?.(a.x,a.z)??-Infinity;
+ const bed=land.height(a.x,a.z);
+ if(water-bed>a.len*.36){
+  const slopeX=land.height(a.x+.25,a.z)-land.height(a.x-.25,a.z);
+  const slopeZ=land.height(a.x,a.z+.25)-land.height(a.x,a.z-.25);
+  const dx=slopeX+.012*(nest.x-a.x),dz=slopeZ+.012*(nest.z-a.z),d=Math.max(.001,Math.hypot(dx,dz));
+  a.vx=.31*dx/d;a.vz=.31*dz/d;a.speed=Math.hypot(a.vx,a.vz);a.yaw=Math.atan2(a.vz,a.vx);
+  a.x+=dt*a.vx;a.z+=dt*a.vz;a.bedY=land.height(a.x,a.z);
+  a.y=Math.max(a.bedY+a.len*.30,sea.height(a.x,a.z)+a.len*.12);
+  a.airborne=false;a.state='seeking-dry-ground';a.stateLabel='scrambling toward higher sand';return;
+ }
  const near=adult.alive!==false&&!adult.airborne&&Math.hypot(adult.x-nest.x,adult.z-nest.z)<2;
  const hiding=adult.fear>.32&&Math.hypot(adult.x-a.x,adult.z-a.z)<8;
  const span=.10+.70*a.growth,angle=a.id*2.4+.47*Math.sin(time*.36+a.id);

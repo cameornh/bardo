@@ -117,3 +117,36 @@ test('real Rapier impact is reported with contact position, strength and materia
   assert.equal(body.collider(0).activeEvents(),0);
  }finally{p.dispose();}
 });
+
+test('gull long call has separate shortening notes and a nasal harmonic pair',()=>{
+ const rate=24000,voice=synthesize('laughing-gull',{},.4,232,rate);
+ const windows=[],step=240;
+ for(let i=0;i<voice.length;i+=step){
+  let power=0;
+  for(let j=i;j<Math.min(i+step,voice.length);j++)power+=voice[j]**2;
+  windows.push(power/step>.002);
+ }
+ const lengths=[];
+ for(let i=0;i<windows.length;i++)if(windows[i]){
+  const start=i;while(windows[i+1])i++;
+  lengths.push((i-start+1)*.01);
+ }
+ assert.ok(voice.length/rate>3&&voice.length/rate<5);
+ assert.ok(lengths.length>=9&&lengths.length<=11);
+ assert.ok(lengths.at(-1)<.75*lengths[0]);
+ function peak(lo,hi){
+  let maximum=0,at=0;
+  for(let f=lo;f<=hi;f+=10){
+   let x=0,y=0;
+   for(let j=0;j<960;j++){
+    const a=2*Math.PI*f*j/rate,v=voice[4800+j]*(1-Math.cos(2*Math.PI*j/960));
+    x+=Math.cos(a)*v;y+=Math.sin(a)*v;
+   }
+   const power=x*x+y*y;if(power>maximum){maximum=power;at=f;}
+  }
+  return [at,maximum];
+ }
+ const [fund,p1]=peak(720,1080),[second,p2]=peak(1520,2100),[third,p3]=peak(2300,3150);
+ assert.ok(Math.abs(second-2*fund)<=35&&Math.abs(third-3*fund)<=45);
+ assert.ok(p2>3*p1&&p3>3*p1);
+});

@@ -1005,13 +1005,14 @@ export class CoastalFaunaSim {
    const supH = groundSupportHeight(land, x, z, 0.08);
    const len = lerp(0.32, 0.38, rng());
    const hasNest = rng() < 0.42;
+   const [waterRestX,waterRestZ]=worldAtShore(land,-9-5*(i%3),along);
    const nx = nestRoost.x + lerp(-2.2, 2.2, rng()), nz = nestRoost.z + lerp(-2.2, 2.2, rng());
    pushAgent({
     speciesId: 'laughing-gull', guild: 'seabirds', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla',
     rank: (i + 0.15) / Math.max(1, nGull), len, width: len * 0.32, height: len * 0.34, wingSpan: len * 2.75,
     color: [0.36, 0.40, 0.45], accent: [0.94, 0.94, 0.92],
     x, y: startAir ? Math.max(supH, seaLevel) + lerp(2.8, 4.6, rng()) : supH + 0.088 + len * 0.16, z, bedY: supH,
-    homeAlong: along, hasNest, nestX: nx, nestZ: nz, nestY: groundSupportHeight(land, nx, nz, 0.12),
+    homeAlong: along, waterRestX: !hasNest && (sectorIdx+i)%2===0 ? waterRestX : undefined, waterRestZ, hasNest, nestX: nx, nestZ: nz, nestY: groundSupportHeight(land, nx, nz, 0.12),
     roostX: bermRoost.x + lerp(-1.8, 1.8, rng()), roostZ: bermRoost.z + lerp(-1.8, 1.8, rng()),
     airborne: startAir, tucked: false, state: startAir ? 'soaring' : 'loafing', stateLabel: startAir ? 'soaring coastal updrafts' : 'loafing windward on berm',
    });
@@ -1484,7 +1485,7 @@ export class CoastalFaunaSim {
     a.visibility = Math.min(1, a.visibility + dt * 2.5);
     a.phase += dt * (2.5 + 4.0 * (a.activity ?? 1));
     if(a.carried)continue;
-    if(a.downy)walkChick(a,dt,activeLand,t);else updateAgentAI(a,dt,ctx,false);
+    if(a.downy)walkChick(a,dt,activeLand,t,sea);else updateAgentAI(a,dt,ctx,false);
    }
 
    // Drive user-placed animal assets with the exact same AI, stimuli & IK locomotion
@@ -2000,14 +2001,16 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    const hlx = -hfz, hlz = hfx;
    const shBaseX = a.x + fx * hl * 0.56, shBaseY = a.y + ht * 0.20 - pitch * hl * 0.30, shBaseZ = a.z + fz * hl * 0.56;
    const hx = a.x + fx * hl * 0.86, hy = a.y + ht * (0.56 - np * 0.44) - pitch * hl * 0.40, hz = a.z + fz * hl * 0.86;
-   const headCol = isTern ? [0.96, 0.96, 0.95] : [0.06, 0.06, 0.07];
+   const hood=a.hood??1;
+   const headCol = isTern ? [0.96, 0.96, 0.95] : mixRGB([.88,.89,.88],[.055,.053,.062],hood);
    pushSpanEllipsoid(out, shBaseX, shBaseY, shBaseZ, hx - hfx * hw * 0.16, hy - hw * 0.12, hz - hfz * hw * 0.16, lx * hw * 0.62, 0, lz * hw * 0.62, 0.86, a.accent[0], a.accent[1], a.accent[2], 0.97 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.07);
    pushEllipsoid(out, hx, hy, hz, hfx * hw * 0.72, -np * hw * 0.24, hfz * hw * 0.72, hlx * hw * 0.62, 0, hlz * hw * 0.62, 0.88, headCol[0], headCol[1], headCol[2], 0.98 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.09);
    if (detailFull) {
     pushEllipsoid(out, hx + hfx * hw * 0.48, hy - hw * 0.08, hz + hfz * hw * 0.48, hfx * hw * 0.38, -hw * 0.06, hfz * hw * 0.38, hlx * hw * 0.40, 0, hlz * hw * 0.40, 0.78, headCol[0], headCol[1], headCol[2], 0.97 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.09);
     for (const s of [-1, 1]) {
      if (!isTern) {
-      pushEllipsoid(out, hx + hfx * hw * 0.12 + hlx * s * hw * 0.70, hy + hw * 0.12, hz + hfz * hw * 0.12 + hlz * s * hw * 0.70, hfx * hw * 0.22, 0, hfz * hw * 0.22, hlx * hw * 0.08, 0, hlz * hw * 0.08, 0.85, 0.95, 0.95, 0.94, 0.96 * dens, 0.07, 0, 0.45, 0.0, 0.0, 0.09);
+      if(hood<.85)pushEllipsoid(out,hx-hfx*hw*.32+hlx*s*hw*.52,hy+hw*.06,hz-hfz*hw*.32+hlz*s*hw*.52,hfx*hw*.21,0,hfz*hw*.21,hlx*hw*.11,0,hlz*hw*.11,1.45,.22,.23,.24,(1-hood)*dens,.06,0,.48,0,0,.06);
+      pushEllipsoid(out, hx + hfx * hw * 0.12 + hlx * s * hw * 0.70, hy + hw * 0.23, hz + hfz * hw * 0.12 + hlz * s * hw * 0.70, hfx * hw * 0.15, 0, hfz * hw * 0.15, hlx * hw * 0.08, 0, hlz * hw * 0.08, 0.85, 0.95, 0.95, 0.94, 0.96 * dens, 0.07, 0, 0.45, 0.0, 0.0, 0.09);
      }
      pushEllipsoid(out, hx + hfx * hw * 0.24 + hlx * s * hw * 0.75, hy + hw * 0.14, hz + hfz * hw * 0.24 + hlz * s * hw * 0.75, hfx * hw * 0.12, 0, hfz * hw * 0.12, hlx * hw * 0.10, 0, hlz * hw * 0.10, 0.9, 0.03, 0.03, 0.035, 0.98 * dens, 0.06, 0, 0.12, 0.0, 0.0, 0.09);
     }
@@ -2015,10 +2018,10 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    if (isTern) {
     pushSpanEllipsoid(out, hx + hfx * hw * 0.22, hy + hw * 0.36, hz + hfz * hw * 0.22, hx - hfx * hw * 0.92, hy + hw * 0.18, hz - hfz * hw * 0.92, hlx * hw * 0.44, 0, hlz * hw * 0.44, 0.52, 0.04, 0.04, 0.05, 0.98 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.09);
    }
-   const billCol = isTern ? [0.94, 0.36, 0.07] : [0.68, 0.14, 0.10];
+   const billCol = isTern ? [0.94, 0.36, 0.07] : mixRGB([.18,.13,.13],[.56,.074,.058],hood);
    const bx0 = hx + hfx * hw * 0.56, by0 = hy - 0.004, bz0 = hz + hfz * hw * 0.56;
    const bx1 = hx + hfx * hw * (isTern ? 1.18 : 0.96), by1 = hy - np * hl * 0.14 - 0.008, bz1 = hz + hfz * hw * (isTern ? 1.18 : 0.96);
-   const bx2 = hx + hfx * hw * (isTern ? 1.72 : 1.32), by2 = hy - np * hl * 0.28 - 0.017, bz2 = hz + hfz * hw * (isTern ? 1.72 : 1.32);
+   const bx2 = hx + hfx * hw * (isTern ? 1.72 : 1.48), by2 = hy - np * hl * 0.28 - 0.017, bz2 = hz + hfz * hw * (isTern ? 1.72 : 1.48);
    pushSegment(out, bx0, by0, bz0, bx1, by1, bz1, 0.0082, billCol[0], billCol[1], billCol[2], 0.98 * dens, 0.06, 0, 0.85, 0.24, 0.0, 0.0, 0.09);
    pushSegment(out, bx1, by1, bz1, bx2, by2, bz2, 0.0042, isTern ? billCol[0] * 0.94 : 0.32, isTern ? billCol[1] * 0.84 : 0.07, isTern ? billCol[2] * 0.80 : 0.06, 0.98 * dens, 0.06, 0, 0.88, 0.24, 0.0, 0.0, 0.09);
 
@@ -2047,14 +2050,14 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      pushSpanEllipsoid(out, wrX - fx * hw * 0.12, wrY, wrZ - fz * hw * 0.12, cX, cY, cZ, fx * hw * 0.96, 0, fz * hw * 0.96, 0.14, a.color[0] * 0.94, a.color[1] * 0.94, a.color[2] * 0.94, 0.97 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.16);
      pushSpanEllipsoid(out, cX, cY, cZ, tipX, tipY, tipZ, fx * hw * 0.62, 0, fz * hw * 0.62, 0.15, isTern ? a.color[0] * 0.82 : 0.05, isTern ? a.color[1] * 0.82 : 0.05, isTern ? a.color[2] * 0.84 : 0.06, 0.97 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.18);
     }
-   } else if (detailMid && a.bipedRig?.legs) {
+   } else {
     // Folded mantle wings and crossed primaries above the tail.
     for (const s of [-1, 1]) {
      if(detailFull) mantleFeathers(out,a,dens,s,fx,fz,hl,hw,ht);
      pushSpanEllipsoid(out, a.x + fx * hl * 0.20 + lx * s * hw * 0.70, a.y + ht * 0.16, a.z + fz * hl * 0.20 + lz * s * hw * 0.70, a.x - fx * hl * 0.72 + lx * s * hw * 0.56, a.y + ht * 0.08, a.z - fz * hl * 0.72 + lz * s * hw * 0.56, lx * hw * 0.26, 0, lz * hw * 0.26, 0.72, a.color[0] * 0.88, a.color[1] * 0.88, a.color[2] * 0.88, 0.97 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.06);
      pushSpanEllipsoid(out, a.x - fx * hl * 0.60 + lx * s * hw * 0.46, a.y + ht * 0.08, a.z - fz * hl * 0.60 + lz * s * hw * 0.46, a.x - fx * hl * 1.24 - lx * s * hw * 0.08, a.y + ht * 0.02, a.z - fz * hl * 1.24 - lz * s * hw * 0.08, lx * hw * 0.16, 0, lz * hw * 0.16, 0.56, isTern ? a.color[0] * 0.74 : 0.05, isTern ? a.color[1] * 0.74 : 0.05, isTern ? a.color[2] * 0.76 : 0.06, 0.96 * dens, 0.07, 0, 0.48, 0.0, 0.0, 0.06);
     }
-    if (!a.tucked) {
+    if (detailMid && a.bipedRig?.legs && !a.tucked) {
      const legCol = isTern ? [0.06, 0.06, 0.06] : [0.22, 0.08, 0.07];
      for (const leg of a.bipedRig.legs) {
       if(detailFull) webbedFoot(out,leg,fx,fz,a.len*.095,legCol,dens,true);

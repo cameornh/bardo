@@ -1,5 +1,6 @@
 import {PerspectiveCamera} from 'three';
 import {StudioSound,createStudioOutput} from '../src/asset-studio/studio-sound.js';
+import {synthesize} from '../src/asset-studio/sound-synthesis.js';
 import {earImmersion} from '../src/asset-studio/sound-media.js';
 
 const output=document.querySelector('#result'),round=n=>Math.round(n*10)/10;
@@ -131,3 +132,16 @@ async function visitBeach(){
  }catch(e){finish(String(e.stack??e));}
 }
 document.querySelector('#run').onclick=()=>visitBeach().catch(e=>show(String(e.stack??e)));
+
+document.querySelector('#gull').onclick=async function(){
+ this.disabled=true;
+ const ctx=new AudioContext();
+ try{
+  await ctx.resume();
+  const rate=24000,samples=synthesize('laughing-gull',{},.4,232,rate);
+  const buffer=ctx.createBuffer(1,samples.length,rate);buffer.copyToChannel(samples,0);
+  const source=ctx.createBufferSource(),volume=ctx.createGain();
+  source.buffer=buffer;volume.gain.value=.22;source.connect(volume).connect(ctx.destination);
+  await new Promise(done=>{source.onended=done;source.start();});
+ }catch(e){show(String(e));}finally{await ctx.close();this.disabled=false;}
+};

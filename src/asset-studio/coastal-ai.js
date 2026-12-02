@@ -686,7 +686,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
 
  // 1. Dynamic Energy Budget, locomotion work, aerodynamic wind cost, ontogeny & mortality
  const isResting = a.state === 'burrowed' || a.state === 'buried-resting' || a.state === 'resting' ||
-  a.state === 'incubating' || a.state === 'loafing' || a.state === 'roosting' ||
+  a.state === 'afloat' || a.state === 'incubating' || a.state === 'loafing' || a.state === 'roosting' ||
   a.state === 'perched' || a.state === 'alighted' || a.state === 'hiding' ||
   a.state === 'burrow-watching' || a.state === 'shell-retracted' || a.state === 'basking' || a.alertStage === 1;
  const isFlying = !!(a.airborne || a.speciesId === 'sand-gnat' || (a.speciesId === 'kelp-fly' && !isResting) || (a.speciesId === 'dragonlet' && !isResting));
@@ -1745,7 +1745,8 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   const inSwashBand = waterY0 - bed0 >= -0.10 && waterY0 - bed0 <= 0.04;
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: a.energy, fatigue: a.fatigue, foodAvail: inSwashBand ? 0.86 : 0.58}, {wSafe: 2.7, wForage: 1.35, wRest: 1.15, satiatedRest: 0.62, hysteresis: 0.14});
 
-  if (cyber.activeDrive === 'escape' && !a.airborne && a.fear > 0.44) {
+  const flooded = waterY0-bed0 > (a.height || .055)*1.45;
+  if ((flooded && (!a.airborne || a.flightTimer < .3)) || (cyber.activeDrive === 'escape' && !a.airborne && a.fear > 0.44)) {
    a.flightTimer = 2.6;
    a.airborne = true;
    a.flightAlt = 1.45 + detHash(idNum * 73) * 0.85;
@@ -1761,7 +1762,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   if (a.airborne && ((a.flightTimer || 0) > 0 || a.fear > 0.30)) {
    const flyAng = (a.castBias || 1) > 0 ? Math.atan2(land.alongZ || 1, land.alongX || 0) : Math.atan2(-(land.alongZ || 1), -(land.alongX || 0));
    const orbitAlong = (a.anchorAlong ?? a.homeAlong ?? alongWorldFn(land, a.anchorX ?? a.x, a.anchorZ ?? a.z)) + Math.sin(time * 0.7 + idNum) * 9.0;
-   const [tx, tz] = isPlaced ? [a.anchorX ?? a.x, a.anchorZ ?? a.z] : worldAtShoreFn(land, 0.8 + Math.sin(time * 0.5 + idNum) * 1.5, orbitAlong);
+   const [tx, tz] = isPlaced ? [a.anchorX ?? a.x, a.anchorZ ?? a.z] : worldAtShoreFn(land, flooded ? 4 : 0.8 + Math.sin(time * 0.5 + idNum) * 1.5, orbitAlong);
    const dx = tx - a.x + Math.cos(flyAng) * 0.3, dz = tz - a.z + Math.sin(flyAng) * 0.3;
    smoothSteer(a, Math.atan2(dz, dx), dt, {maxYawRate: 3.4, yawAccel: 6.5, targetSpeed: 4.6, speedRate: 3.8, rollGain: 0.18, maxRoll: 0.36});
    a.vx = Math.cos(a.yaw) * a.speed + localW.wx * 0.18;
@@ -1771,7 +1772,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    a.speed = Math.hypot(a.vx, a.vz);
    a.state = 'flushing';
    a.stateLabel = 'wheeling along surf line';
-  } else if ((cyber.activeDrive === 'rest' || localW.saltation > 0.45) && a.fear < 0.25) {
+  } else if (waterDepth < .016 && (cyber.activeDrive === 'rest' || localW.saltation > 0.45) && a.fear < 0.25) {
    a.airborne = false;
    let rx = isPlaced ? (a.anchorX ?? a.x) : (a.roostX ?? a.x);
    let rz = isPlaced ? (a.anchorZ ?? a.z) : (a.roostZ ?? a.z);
@@ -1912,7 +1913,13 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: a.energy, fatigue: a.fatigue, foodAvail: availFood, windEase}, {wSafe: 2.5, wForage: 1.25, wRest: 1.25, wExplore: 0.65, satiatedRest: 0.68, hysteresis: 0.18});
   const breeding = a.brood?.phase==='eggs'||a.brood?.phase==='young';
   const galeGround = localW.spd > 13.5 && a.fear < 0.30;
-  const wantRest = (cyber.activeDrive === 'rest' || galeGround) && a.fear < 0.22;
+  a.hood=clamp((Math.cos(2*Math.PI*((land.climate?.dayOfYear??155)-145)/365)+.32)*1.7,0,1);
+  const seaY=waterHeightAtFn(sea,land,a.x,a.z);
+  const wasAfloat=a.state==='afloat';
+  const wasWashed=!a.airborne&&!wasAfloat&&seaY>Math.max(a.bedY??bedRaw,bedRaw)+(a.height||.11)*.86;
+  const wantRest = (cyber.activeDrive === 'rest' || galeGround || wasWashed || (wasAfloat && time<a.floatUntil)) && a.fear < 0.22;
+  if(wasWashed)a.floatUntil=time+3;
+  const lastY=a.y;
 
   let probing = false;
   a.tucked = false;
@@ -1921,15 +1928,20 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    const targetNest = breeding && a.hasNest && !isPlaced && !galeGround;
    let rx = isPlaced ? (a.anchorX ?? a.x) : (targetNest ? (a.nestX ?? a.roostX ?? a.x) : (a.roostX ?? a.x));
    let rz = isPlaced ? (a.anchorZ ?? a.z) : (targetNest ? (a.nestZ ?? a.roostZ ?? a.z) : (a.roostZ ?? a.z));
-   const perch=!isPlaced&&!galeGround&&!targetNest&&a.perch?.read();
+   const stayOnWater=(wasWashed||wasAfloat)&&seaY-bedRaw>(a.height||.11)*.38;
+   const waterRest=!targetNest&&!galeGround&&!isPlaced&&a.waterRestX!==undefined;
+   if(waterRest){rx=a.waterRestX;rz=a.waterRestZ;}
+   const perch=!stayOnWater&&!waterRest&&!isPlaced&&!galeGround&&!targetNest&&a.perch?.read();
    if(perch&&perch.y>seaLevel+.035){rx=perch.x;rz=perch.z;}
    if (galeGround && !isPlaced) {
     const lee = leewardShelterGradient(land, rx, rz, 5.0);
     rx += lee.gx * 4.0;
     rz += lee.gz * 4.0;
    }
+   if(stayOnWater){rx=a.x;rz=a.z;}
    const dx = rx - a.x, dz = rz - a.z;
    const dist = Math.hypot(dx, dz);
+   a.landingRange=dist;
    if (dist > 0.55) {
     const spd = Math.min(5.2, Math.max(2.0, dist * 1.4));
     smoothSteer(a, Math.atan2(dz, dx), dt, {maxYawRate: 3.0, yawAccel: 5.5, targetSpeed: spd, speedRate: 3.2, rollGain: 0.20, maxRoll: 0.38});
@@ -2062,8 +2074,9 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   a.bedY = dune.supH;
   if (a.airborne) {
    const cruiseAlt = (cyber.activeDrive === 'escape' ? 4.8 : 3.4) + Math.sin(time * 0.65 + idNum) * 0.75;
-   const targetY = Math.max(dune.supH, seaLevel) + cruiseAlt;
-   a.y = Math.max(dune.supH + legH + 0.18, lerp(a.y || targetY, targetY, Math.min(1, dt * 2.4)));
+   const alt=a.state==='landing'&&wantRest?Math.min(cruiseAlt,.09+.23*a.landingRange):cruiseAlt;
+   const targetY = Math.max(dune.supH, seaY) + alt;
+   a.y = Math.max(dune.supH + legH, seaY+.05, lerp(a.y ?? targetY, targetY, Math.min(1, dt * 2.4)));
    a.pitch = a.state === 'landing' ? -0.24 : -0.04;
    a.headYaw = 0;
   } else if (a.tucked) {
@@ -2083,6 +2096,23 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    if(Math.hypot(p.x-a.x,p.z-a.z)<.13&&p.y>Math.max(seaLevel,land.height(a.x,a.z))){
     a.bedY=p.y;a.y=p.y+legH+effH*.53;a.stateLabel='loafing on '+a.perch.material;
     footLand={height:()=>p.y};
+   }
+  }
+  if(!a.airborne){
+   const water=waterHeightAtFn(sea,land,a.x,a.z);
+   if(water-a.bedY>effH*(wasAfloat?.38:.85)){
+    const flow=sea?.flow?.(a.x,a.z);
+    const drag=-Math.expm1(-2.4*dt);
+    a.swimVX=lerp(a.swimVX??0,(flow?.x??0)*.68+.012*localW.wx,drag);
+    a.swimVZ=lerp(a.swimVZ??0,(flow?.z??0)*.68+.012*localW.wz,drag);
+    a.vx=a.swimVX;a.vz=a.swimVZ;a.x+=dt*a.vx;a.z+=dt*a.vz;a.speed=Math.hypot(a.vx,a.vz);
+    const waterline=waterHeightAtFn(sea,land,a.x,a.z);
+    const radius=Math.max(.07,(a.len||.37)*.40),fx=Math.cos(a.yaw),fz=Math.sin(a.yaw);
+    const bow=waterHeightAtFn(sea,land,a.x+radius*fx,a.z+radius*fz);
+    const side=waterHeightAtFn(sea,land,a.x-radius*fz,a.z+radius*fx);
+    a.pitch=clamp((waterline-bow)/radius,-.40,.40);a.roll=clamp((side-waterline)/radius,-.36,.36);
+    a.y=Math.max(waterline+effH*.05,lerp(lastY??waterline,waterline+effH*.22,-Math.expm1(-9*dt)));
+    a.tucked=true;a.state='afloat';a.stateLabel='riding the swell with folded wings';
    }
   }
   stepBipedIK(a, dt, footLand, a.vx, a.vz, a.speed, a.airborne, probing, time);
@@ -2127,10 +2157,14 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   a.tucked = false;
 
   const galeRoost = localW.spd > 14.5 && a.fear < 0.25 && a.divePhase === 'patrol';
-  const forcingFlight = isPlaced || a.divePhase === 'diving' || a.divePhase === 'rising' || cyber.activeDrive === 'escape';
-  if (!forcingFlight && (cyber.activeDrive === 'rest' || galeRoost) && a.fear < 0.25 && a.roostX !== undefined) {
-   const atBrood=a.brood?.phase==='eggs'||a.brood?.phase==='young';
-   const dx = (atBrood?a.nestX:a.roostX) - a.x, dz = (atBrood?a.nestZ:a.roostZ) - a.z;
+  const atBrood=a.brood?.phase==='eggs'||a.brood?.phase==='young';
+  const rx=atBrood?a.nestX:a.roostX,rz=atBrood?a.nestZ:a.roostZ;
+  const wantsRoost=(cyber.activeDrive==='rest'||galeRoost)&&a.fear<.25&&rx!==undefined;
+  const roostFlooded=wantsRoost&&(waterHeightAtFn(sea,land,rx,rz)>land.height(rx,rz)+(a.height||.1)*.74 ||
+   (!a.airborne && waterHeightAtFn(sea,land,a.x,a.z)>land.height(a.x,a.z)+(a.height||.1)*.74));
+  const forcingFlight = roostFlooded || isPlaced || a.divePhase === 'diving' || a.divePhase === 'rising' || cyber.activeDrive === 'escape';
+  if (!forcingFlight && wantsRoost) {
+   const dx = rx-a.x, dz = rz-a.z;
    const dist = Math.hypot(dx, dz);
    if (dist > 0.65) {
     a.airborne = true;
@@ -2142,7 +2176,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
     a.speed = Math.hypot(a.vx, a.vz);
     const supH = cachedGroundSupport(a, land, 0.08);
     a.bedY = supH;
-    a.y = Math.max(supH + 0.18, lerp(a.y || supH + 1.5, Math.max(supH, seaLevel) + Math.min(2.2, dist * 0.45), Math.min(1, dt * 2.5)));
+    a.y = Math.max(supH + 0.18, waterHeightAtFn(sea,land,a.x,a.z)+.10, lerp(a.y || supH + 1.5, Math.max(supH, seaLevel) + Math.min(2.2, dist * 0.45), Math.min(1, dt * 2.5)));
     a.pitch = -0.24;
     a.headYaw = 0;
     a.state = 'landing';
@@ -2197,6 +2231,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    const tgtY = Math.max(supH, seaLevel) + 4.2 + Math.sin(time * 0.7 + idNum) * 0.65;
    a.y = lerp(a.y || tgtY, tgtY, Math.min(1, dt * 2.5));
    a.pitch = 0.08;
+   a.y=Math.max(a.y,waterHeightAtFn(sea,land,a.x,a.z)+.16);
    a.state = 'patrolling';
    a.stateLabel = localW.surfChop > 0.65 ? 'quartering rough chop for baitfish' : 'scanning nearshore for surface baitfish';
 

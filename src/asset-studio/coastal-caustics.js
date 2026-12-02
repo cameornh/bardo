@@ -44,7 +44,7 @@ function makeHeightSurface(source,breaking,uniforms){
    varying vec2 levels;
    void main(){
     vec3 surface;
-    ${breaking?'refineOcean(surface);':'surface=(modelMatrix*vec4(position,1.)).xyz;surface.y=surfaceHeight(surface.xz,spacing);vec3 u=vec3(0.),v=vec3(0.);foldShore(surface,u,v);'}
+    ${breaking?'refineOcean(surface);':'surface=(modelMatrix*vec4(position,1.)).xyz;surface.y=surfaceHeight(surface.xz,spacing);'}
     float bed=landHeight(surface.xz);
     if(granular)bed+=sandHeight(surface.xz)+localSurface(surface.xz).x;
     levels=vec2(surface.y,bed);

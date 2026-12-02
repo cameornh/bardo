@@ -2,14 +2,14 @@ import * as T from 'three';
 import {SURF_COLUMNS,SURF_STEP} from './shore-break.js';
 import {ALONG_DIR_X as ax,ALONG_DIR_Z as az,INLAND_DIR_X as nx,INLAND_DIR_Z as nz} from './coastal-climate.js';
 
-import {shoreProfile,PROFILE_SEGMENTS} from './shore-profile.js';
+import {shoreProfileAtlas,PROFILE_SEGMENTS,PROFILE_GAIN_STEPS} from './shore-profile.js';
 
 export const shoreFrameGLSL=`
  uniform sampler2D surfSections,surfProfile;
  uniform vec2 surfWindow;
  const vec2 shoreAxis=vec2(.906308,-.422618),shoreNormal=vec2(.422618,.906308);
- void foldShore(inout vec3 p,inout vec3 du,inout vec3 dv,out float aeration){
-  aeration=0.;
+ void foldShore(inout vec3 p,inout vec3 du,inout vec3 dv,float spacing,float edgeWeight,out float detail){
+  detail=0.;
   if(surfWindow.y<=0.)return;
   float column=dot(p.xz,shoreAxis)/${SURF_STEP}.-surfWindow.x;
   if(column<0.||column>=${SURF_COLUMNS-1}.)return;
@@ -24,14 +24,17 @@ export const shoreFrameGLSL=`
    if(l.y==0.)l.xy=r.xy;if(r.y==0.)r.xy=l.xy;
    vec4 s=mix(l,r,u),ds=(r-l)/${SURF_STEP}.;
    float q=(c-s.x)/s.y;if(q<=-1.||q>=2.)continue;
+   // A plunging lip doubles back within a fraction of the half-width. A cell
+   // that cannot resolve this turn hands its slope and foam to the pixel shader.
+   float weight=fade*edgeWeight*smoothstep(3.,13.,s.y/max(.0001,spacing));
+   detail=max(detail,weight);
+   if(weight<=0.)continue;
    float index=(q+1.)*${PROFILE_SEGMENTS/3}.;int tap=min(${PROFILE_SEGMENTS-1},int(index));
    vec4 curve=mix(texelFetch(surfProfile,ivec2(tap,0),0),texelFetch(surfProfile,ivec2(tap+1,0),0),index-float(tap));
    vec2 profile=curve.xy,deriv=curve.zw;
-   float collapse=1.-s.w/max(.01,s.z);
-   aeration=max(aeration,fade*smoothstep(.22,.95,s.z)*smoothstep(-.26,.18,q)*(1.-smoothstep(.40,.68,q))*(.48+.52*collapse));
-   vec2 offset=fade*s.y*s.zw*profile;
-   vec2 along=fade*((ds.y*s.zw+s.y*ds.zw)*profile-s.zw*deriv*(ds.x+q*ds.y));
-   vec2 normal=fade*s.zw*deriv;
+   vec2 offset=weight*s.y*s.zw*profile;
+   vec2 along=weight*((ds.y*s.zw+s.y*ds.zw)*profile-s.zw*deriv*(ds.x+q*ds.y));
+   vec2 normal=weight*s.zw*deriv;
    vec2 dx=shoreAxis.x*along+shoreNormal.x*normal,dz=shoreAxis.y*along+shoreNormal.y*normal;
    p+=vec3(shoreNormal.x*offset.x,offset.y,shoreNormal.y*offset.x);
    du+=vec3(shoreNormal.x*dx.x,dx.y,shoreNormal.y*dx.x);
@@ -39,7 +42,7 @@ export const shoreFrameGLSL=`
   }
  }
  void foldShore(inout vec3 p,inout vec3 du,inout vec3 dv){
-  float unused;foldShore(p,du,dv,unused);
+  float unused;foldShore(p,du,dv,0.,1.,unused);
  }`;
 
 // The texture holds coefficients along each crest, never a height map. In
@@ -50,7 +53,7 @@ export class ShoreBreakView{
   this.texture=new T.DataTexture(this.data,SURF_COLUMNS,5,T.RGBAFormat,T.FloatType);
   this.texture.needsUpdate=true;
   uniforms.surfSections={value:this.texture};
-  this.profile=new T.DataTexture(shoreProfile,PROFILE_SEGMENTS+1,1,T.RGBAFormat,T.FloatType);
+  this.profile=new T.DataTexture(shoreProfileAtlas(),PROFILE_SEGMENTS+1,PROFILE_GAIN_STEPS+2,T.RGBAFormat,T.FloatType);
   this.profile.needsUpdate=true;uniforms.surfProfile={value:this.profile};
   this.window=new T.Vector2();uniforms.surfWindow={value:this.window};
  }

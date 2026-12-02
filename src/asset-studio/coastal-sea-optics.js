@@ -2,12 +2,42 @@
 // survey and stays attached to the same clock and fields as the moving surface.
 import {SURF_COLUMNS,SURF_STEP} from './shore-break.js';
 
-export const coastalSeaCoverage = /* glsl */`
+import {PROFILE_SEGMENTS,PROFILE_GAIN_STEPS,PROFILE_MAX_GAIN} from './shore-profile.js';
+
+export const shoreRollerGLSL=/* glsl */`
+ uniform sampler2D surfSections;uniform vec2 surfWindow;
+ uniform sampler2D surfProfile;
+ vec2 projectedRoller(vec2 p,float footprint){
+  if(surfWindow.y==0.)return vec2(0.);
+  float col=dot(p,vec2(.906308,-.422618))/${SURF_STEP}.-surfWindow.x;
+  if(col<0.||col>=${SURF_COLUMNS-1}.)return vec2(0.);
+  float dist=length(cameraPosition.xz-p);
+  float visible=(1.-smoothstep(105.,150.,dist))*smoothstep(0.,4.,min(col,${SURF_COLUMNS-1}.-col));
+  if(visible<=0.)return vec2(0.);
+  int i=int(col);float across=dot(p,vec2(.422618,.906308));vec2 roller=vec2(0.);
+  for(int k=0;k<2;k++){
+   vec4 l=texelFetch(surfSections,ivec2(i,k),0),r=texelFetch(surfSections,ivec2(i+1,k),0);
+   if(max(l.z,r.z)<=0.)continue;
+   if(l.y==0.)l.xy=r.xy;if(r.y==0.)r.xy=l.xy;
+   vec4 s=mix(l,r,fract(col));
+   float q=(across-s.x)/s.y;
+   if(q<=-1.||q>=2.)continue;
+   vec2 tap=vec2((q+1.)*${PROFILE_SEGMENTS/3}.,1.+clamp(s.z/${PROFILE_MAX_GAIN},0.,1.)*${PROFILE_GAIN_STEPS}.);
+   ivec2 ij=min(ivec2(tap),ivec2(${PROFILE_SEGMENTS-1},${PROFILE_GAIN_STEPS}));vec2 t=tap-vec2(ij);
+   vec2 curve=mix(mix(texelFetch(surfProfile,ij,0).xy,texelFetch(surfProfile,ij+ivec2(1,0),0).xy,t.x),
+                  mix(texelFetch(surfProfile,ij+ivec2(0,1),0).xy,texelFetch(surfProfile,ij+ivec2(1,1),0).xy,t.x),t.y);
+   float resolved=1./(1.+footprint*footprint/(s.y*s.y));
+   roller+=visible*resolved*curve*vec2(s.w,smoothstep(.18,.93,s.z)*(.52+.48*(1.-s.w/max(.01,s.z))));
+  }
+  return roller;
+ }
+`;
+
+export const coastalSeaCoverage = shoreRollerGLSL+/* glsl */`
  uniform vec4 seaLife; // bloom, organic load, plankton food, foam history interpolation
  uniform sampler2D foamHistory,breakingCoverage;
  uniform float windWhitecaps;
  uniform vec2 surfaceDrift;
- uniform sampler2D surfSections;uniform vec2 surfWindow;
  float seaNoise(vec2 p,float footprint){
   return mix(cwNoise(p),.5,smoothstep(.35,1.4,footprint));
  }
@@ -128,7 +158,12 @@ export const coastalSeaOptics=coastalSeaCoverage+/* glsl */`
   if(shore>=22.&&shore<=240.)return light;
   float churn;
   vec2 coverage=surfCoverage(p,slope,shore,span,churn);
-  vec3 incident=env(vec3(0.,1.,0.),1.)+.42*sunColor*max(0.,sunDirection.y)*cloudBeam(p);
+  // A whitecap receives diffuse sky across its upper hemisphere. The
+  // sky probe also contains the illuminated sides of the marine cloud layer.
+  vec3 up=vec3(0.,1.,0.);
+  vec4 cloud=cloudSky(up);
+  vec3 skyIrradiance=mix(env(up,1.),cloud.rgb+cloud.a*marineZenith,.38);
+  vec3 incident=skyIrradiance+sunColor*max(0.,sunDirection.y)*cloudBeam(p);
   vec3 foamColor=mix(vec3(.86,.94,.95),vec3(.92,.84,.63),seaLife.y*coverage.y);
   vec3 waterTint=vec3(.030,.066,.040);
   float marine=max(1.-smoothstep(6.,22.,shore),smoothstep(240.,270.,shore));
@@ -146,7 +181,10 @@ export const coastalSeaOptics=coastalSeaCoverage+/* glsl */`
    vec2 film=p.xz+vec2(1.1,-.4)*p.y-surfaceDrift;
    float breakup=seaNoise(film*2.1+1.6*cwNoise(film*.51),span*2.1);
    float pores=foamGrains(film*vec2(.63,.84)+breakup,span*.84).x;
-   jet=air*(.41+1.48*smoothstep(.22,.72,breakup)+.52*pores);
+   // Aeration collects in twisting streaks across the overturning face.
+   vec2 streak=vec2(dot(film,vec2(.906308,-.422618)),dot(film,vec2(.422618,.906308)));
+   float filament=seaNoise(streak*vec2(.94,5.6)+2.6*breakup,span*5.6);
+   jet=air*(.20+1.34*smoothstep(.24,.74,breakup)+.62*filament+.48*pores);
   }
   light=mix(light,foam,clamp(coverage.x+.78*coverage.y+jet,0.,.97));
   if(seaLife.x<=0.||marine<=0.)return light;

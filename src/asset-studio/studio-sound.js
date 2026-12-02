@@ -518,7 +518,6 @@ export class StudioSound{
     const level=selected.downy?.20:phrase.endsWith('/defend')?.50:.35;
     // The call originates at the bill, including when a bird is wading.
     const beak=new Vector3(selected.x,selected.y+.32*(selected.height??0),selected.z);
-    if(sea)beak.y=Math.max(beak.y,sea.height(beak.x,beak.z)+.03);
     this.play(phrase,beak,{},level,selected.len,voice);
     this.birdVoices.set(selected,{call:phrase,time:t,until:t+(selected.downy?5:12)+4*(1+this.random())});
    }

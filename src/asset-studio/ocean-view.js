@@ -56,7 +56,7 @@ export class OceanView{
    ${breakerVertex}
    #else
    ${shoreFrameGLSL}
-   varying vec3 dxOffset,dzOffset;varying vec2 referenceXZ;varying float lipAir;
+   varying vec3 dxOffset,dzOffset;varying vec2 referenceXZ;varying float sheetDetail;
    attribute float spacing;
    #endif
    void main(){
@@ -64,13 +64,13 @@ export class OceanView{
     refineOcean(surface);
     #else
     surface=(modelMatrix*vec4(position,1.)).xyz;
-    surface.y=surfaceHeight(surface.xz,spacing);referenceXZ=surface.xz;dxOffset=vec3(0.);dzOffset=vec3(0.);foldShore(surface,dxOffset,dzOffset,lipAir);
+    surface.y=surfaceHeight(surface.xz,spacing);referenceXZ=surface.xz;dxOffset=vec3(0.);dzOffset=vec3(0.);sheetDetail=0.;
     #endif
     vec4 clip=projectionMatrix*viewMatrix*vec4(surface,1.);
     gl_Position=finiteBed?clip:vec4(clip.xy,min(clip.z,clip.w*.9999997),clip.w);}`,
    fragmentShader:'#define MARINE_ENVIRONMENT\n'+wave+lighting+medium+cloudSkyGLSL+cloudShadowGLSL+'uniform float coastalSolarY;\n'+interfaceOptics+coastalRippleOptics+coastalSeaOptics+`varying vec3 surface;
    varying vec3 dxOffset,dzOffset;
-   varying vec2 referenceXZ;varying float lipAir;
+   varying vec2 referenceXZ;varying float sheetDetail;
    void main(){
     if(finiteBed&&gl_FragCoord.z>=texelFetch(sceneDepth,ivec2(gl_FragCoord.xy),0).r)discard;
     float dShore=coastalWater.x>.5?cwShoreDist(surface.xz,coastalWater.zw):0.;
@@ -81,12 +81,16 @@ export class OceanView{
 
     float span=max(length(dFdx(surface.xz)),length(dFdy(surface.xz)));
     if(coastalWater.x>.5){
+     vec2 roller=projectedRoller(surface.xz,span);
+     vec2 face=vec2(.422618,.906308)*roller.x*(1.-sheetDetail);
+     n=normalize(n-vec3(face.x,0.,face.y)*n.y);
+     air=max(air,roller.y);
      vec2 ripple=filteredRippleSlope(surface.xz,surface.y,span);
      n=normalize(n-vec3(ripple.x,0.,ripple.y)*n.y);
     }
     vec3 radiance=opticalSurface(surface,n,-1.,air);
     if(coastalWater.x>.5){
-     radiance=seaRadiance(radiance,surface,slope,dShore,span,max(air,lipAir),n);
+     radiance=seaRadiance(radiance,surface,slope,dShore,span,air,n);
      float swaleZone=smoothstep(24.,46.,dShore)*(1.-smoothstep(195.,235.,dShore));
      radiance=mix(radiance,radiance*vec3(.86,.84,.68)+vec3(.018,.016,.008)*(1.-clamp(length(radiance),0.,1.)),swaleZone*.55);
     }
