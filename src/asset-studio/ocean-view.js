@@ -8,6 +8,8 @@ import {LiquidParcels} from './liquid-parcels.js';
 import {OCEAN_SIZE as N,WAVE_BANDS} from './ocean.js';
 
 import {wave} from './wave-surface.js';
+import {bloomConcentration,fillFoamDetail} from './coastal-sea.js';
+import {coastalSeaOptics} from './coastal-sea-optics.js';
 import {coastalRippleOptics} from './coastal-ripple-optics.js';
 
 function waveTexture(){
@@ -19,7 +21,9 @@ function waveTexture(){
 export class OceanView{
  constructor(scene,environment,lighting,sunDirection=null,sunColor=null,shadowUniforms={}) {
   this.scene=scene;this.bands=WAVE_BANDS.map(()=>({height:waveTexture(),slope:waveTexture()}));
-  this.uniforms={environment,
+  this.foamTexture=waveTexture();
+  fillFoamDetail(this.foamTexture.image.data,N);
+  this.uniforms={environment,foamHistory:{value:this.foamTexture},seaLife:{value:new THREE.Vector4()},surfaceDrift:{value:new THREE.Vector2()},
    sunDirection:sunDirection??{value:new THREE.Vector3(-.6,1,.5).normalize()},
    sunColor:sunColor??{value:new THREE.Color(1.1,1.02,.88)},
    ...shadowUniforms,
@@ -58,7 +62,7 @@ export class OceanView{
     #endif
     vec4 clip=projectionMatrix*viewMatrix*vec4(surface,1.);
     gl_Position=finiteBed?clip:vec4(clip.xy,min(clip.z,clip.w*.9999997),clip.w);}`,
-   fragmentShader:wave+lighting+medium+interfaceOptics+coastalRippleOptics+`varying vec3 surface;
+   fragmentShader:wave+lighting+medium+interfaceOptics+coastalRippleOptics+coastalSeaOptics+`varying vec3 surface;
    #ifdef BREAKING_GRID
    varying vec3 dxOffset,dzOffset;
    varying vec2 referenceXZ;
@@ -76,13 +80,14 @@ export class OceanView{
     vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
     float air=0.;
     #endif
+    float span=max(length(dFdx(surface.xz)),length(dFdy(surface.xz)));
     if(coastalWater.x>.5){
-     vec2 ripple=shoreRippleSlope(surface.xz,surface.y);
-     float span=max(length(dFdx(surface.xz)),length(dFdy(surface.xz)));
-     n=normalize(n-vec3(ripple.x,0.,ripple.y)*n.y*(1.-smoothstep(.06,.36,span)));
+     vec2 ripple=filteredRippleSlope(surface.xz,surface.y,span);
+     n=normalize(n-vec3(ripple.x,0.,ripple.y)*n.y);
     }
     vec3 radiance=opticalSurface(surface,n,-1.,air);
     if(coastalWater.x>.5){
+     radiance=seaRadiance(radiance,surface,slope,dShore,span,air);
      float swaleZone=smoothstep(24.,46.,dShore)*(1.-smoothstep(195.,235.,dShore));
      radiance=mix(radiance,radiance*vec3(.86,.84,.68)+vec3(.018,.016,.008)*(1.-clamp(length(radiance),0.,1.)),swaleZone*.55);
     }
@@ -99,7 +104,7 @@ export class OceanView{
   this.parcels=new LiquidParcels(scene,this.uniforms,wave,lighting);this.show(false);
  }
  show(on){this.mesh.visible=this.parcels.mesh.visible=on;}
- update(sea,camera,m){
+ update(sea,camera,m,resources){
   this.show(true);this.mesh.position.set(camera.position.x,0,camera.position.z);
   for(let b=0;b<sea.bands.length;b++){
    const field=sea.bands[b],cache=this.bands[b];this.uniforms.bandMix.value.setComponent(b,field.mix);
@@ -120,6 +125,20 @@ export class OceanView{
   }
   this.lastSea=sea;
   const u=this.uniforms;
+  const land=sea.coastal?.land,history=sea.foamHistory;
+  if(land&&history){
+   const climate=land.climate;
+   const concentration=bloomConcentration(land.seed,climate?.dayOfYear??155,climate?.solarHour??12);
+   u.seaLife.value.set(concentration,sea.organicLoad,resources?.plankton??1,history.mix);
+   u.surfaceDrift.value.set(sea.driftX,sea.driftZ);
+   if(this.foamSource!==history||this.foamVersion!==history.version){
+    const data=this.foamTexture.image.data;
+    for(let i=0;i<N*N;i++){
+     data[4*i]=Math.round(255*history.previous[i]);data[4*i+1]=Math.round(255*history.current[i]);
+    }
+    this.foamTexture.needsUpdate=true;this.foamSource=history;this.foamVersion=history.version;
+   }
+  }
   u.shoreRipple.value.set(sea.wx,sea.wz,.14*(1-Math.exp(-sea.speed/7)),sea.time);
   u.seaLevel.value=sea.seaLevel||0;u.color.value.set(m.color);u.properties.value.set(m.roughness,m.metallic,m.opacity,m.emission);
   if(sea.coastal?.land)u.coastalWater.value.set(1,sea.coastal.waveDecayLen||10.5,sea.coastal.land.x,sea.coastal.land.z);
@@ -136,7 +155,7 @@ export class OceanView{
    if(r.scoop){const {width2,depth}=scoopProfile(r,sea.time);u.rings.value[i].set(r.x,r.z,-width2,depth);}
    else u.rings.value[i].set(r.x,r.z,sea.time-r.t,r.a);
   });
-  this.breakingGrid.update(sea,camera.position);this.parcels.update(sea,camera);this.effects.update(sea,camera);
+  this.breakingGrid.update(sea,camera.position);this.parcels.update(sea,camera);this.effects.update(sea,camera,resources);
  }
- dispose(){this.breakingGrid.dispose();this.mesh.removeFromParent();this.mesh.geometry.dispose();this.mesh.material.dispose();this.parcels.dispose();this.capture.dispose();this.effects.dispose();for(const b of this.bands){b.height.dispose();b.slope.dispose();}}
+ dispose(){this.foamTexture.dispose();this.breakingGrid.dispose();this.mesh.removeFromParent();this.mesh.geometry.dispose();this.mesh.material.dispose();this.parcels.dispose();this.capture.dispose();this.effects.dispose();for(const b of this.bands){b.height.dispose();b.slope.dispose();}}
 }

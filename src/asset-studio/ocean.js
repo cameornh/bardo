@@ -2,6 +2,7 @@ import {LOCAL_IMPULSE_REACH} from './ground-tools.js';
 import {windAt} from './wind.js';
 import {crestFrame,crestLevel,lipPoint} from './breaking-wave.js';
 import {Whitewater} from './whitewater.js';
+import {FoamHistory} from './coastal-sea.js';
 // A multiscale deep-water wind sea. Authoring units are metres and seconds.
 export const OCEAN_SIZE = 32, TILE_METRES = 40, WAVE_HZ = 20;
 const N = OCEAN_SIZE, TAU = Math.PI * 2, cell = TILE_METRES / N;
@@ -9,6 +10,18 @@ const wrap = x => (x % N + N) % N;
 const reverse = Array.from({length:N}, (_,i) => parseInt(i.toString(2).padStart(5,'0').split('').reverse().join(''),2));
 const cosine = Array.from({length:N}, (_,i)=>Math.cos(TAU*i/N));
 const sine = Array.from({length:N}, (_,i)=>Math.sin(TAU*i/N));
+
+// Incoming Gulf wave groups. Bound harmonics travel with their parent crest,
+// giving it a steeper leading face and a longer, flatter trough. All terms
+// are non-DC Fourier coefficients, so wave shape cannot change the tide.
+const swellTrains=[[3,2,.56,.2],[3,3,.32,2.4],[4,2,.24,4.1]];
+function gulfWaves(band,seed){
+ return swellTrains.map(([x,z,weight,phase])=>{
+  const k=TAU*Math.hypot(x,z)/band.metres,dx=x*band.cos-z*band.sin,dz=x*band.sin+z*band.cos;
+  return {x,z,weight,phase:phase+TAU*((Math.imul(seed+1,x*12983+z*7447)>>>0)%65521)/65521,
+   kx:dx*TAU/band.metres,kz:dz*TAU/band.metres,dx:dx/Math.hypot(x,z),dz:dz/Math.hypot(x,z),omega:Math.sqrt(9.81*k)};
+ });
+}
 
 // Unnormalised inverse transform: coefficients below are amplitudes in metres.
 function inverseLine(real, imag, offset, stride) {
@@ -62,6 +75,15 @@ class SpectralBand {
    const t=phase+omega*time,r=a*Math.cos(t),i=a*Math.sin(t);
    out[index]=out[mirror]=r;this.imag[index]=i;this.imag[mirror]=-i;
   }
+  if(this.swell)for(const w of this.swell){
+   const phase=w.phase-w.omega*time,base=this.swellAmplitude*w.weight*.5;
+   for(let harmonic=1;harmonic<=2;harmonic++){
+    const i=wrap(harmonic*w.x)+N*wrap(harmonic*w.z),j=wrap(-harmonic*w.x)+N*wrap(-harmonic*w.z);
+    const a=harmonic===1?base:base*.27,p=harmonic===1?phase:2*phase+.62;
+    const re=a*Math.cos(p),im=a*Math.sin(p);
+    out[i]+=re;out[j]+=re;this.imag[i]+=im;this.imag[j]-=im;
+   }
+  }
   for(let i=0;i<N;i++)inverseLine(out,this.imag,N*i,1);
   for(let i=0;i<N;i++)inverseLine(out,this.imag,i,N);
  }
@@ -91,22 +113,39 @@ export function scoopProfile(r,time){
 }
 export class WindSea {
  constructor(speed=0,heading=0,turbulence=0){
-  this.bands=WAVE_BANDS.map(b=>new SpectralBand(b));
+  this.bands=WAVE_BANDS.map(b=>new SpectralBand(b));this.driftX=0;this.driftZ=0;
   this.seaLevel=0;this.coastal=null;this.whitewater=new Whitewater();this.organicLoad=0;this.crests=[];this.ripples=[];this.drops=[];this.serial=0;this.breakTick=-1;this.time=0;this.setWind(speed,heading,turbulence);
  }
  setWind(speed,heading,turbulence=0){
   const meanChanged=this.speed!==speed||this.heading!==heading;
   this.speed=speed;this.heading=heading;this.turbulence=turbulence;
   this.wx=Math.cos(heading*Math.PI/180);this.wz=Math.sin(heading*Math.PI/180);
-  if(meanChanged)for(const band of this.bands)band.setWind(speed,heading);
+  if(meanChanged)for(const band of this.bands){
+   band.swellAmplitude=.82*(1-Math.exp(-speed/10));
+   band.setWind(speed,heading);
+  }
   this.updateAir();
+ }
+ get coastal(){return this.coast;}
+ set coastal(value){
+  this.coast=value;
+  const band=this.bands[1],seed=value?.land?.seed??(value?.land?0:null);
+  if(seed===(band.swellSeed??null))return;
+  band.swellSeed=seed;band.swell=seed===null?null:gulfWaves(band,seed);
+  this.foamHistory=band.swell?new FoamHistory(N,band):null;
+  band.frame=-Infinity;band.sampleTime(this.time??0);
  }
  updateAir(){
   const air=windAt(this,this.time,0,0,this.gust??={}),angle=air.heading*Math.PI/180;
   this.airX=air.speed*Math.cos(angle);this.airZ=air.speed*Math.sin(angle);
  }
  sampleTime(t){
+  const elapsed=t-this.time;
   this.time=t;this.updateAir();for(const band of this.bands)band.sampleTime(t);
+  if(this.foamHistory){
+   this.driftX+=.019*this.airX*elapsed;this.driftZ+=.019*this.airZ*elapsed;
+   this.foamHistory.step(this,t);
+  }
   for(const c of this.crests)c.frame=crestFrame(c,t-c.t);
  }
  coastalAttenuation(x,z){
@@ -129,7 +168,15 @@ export class WindSea {
   const flow={x:0,y:0,z:0};let along=0;
   for(const band of this.bands)along+=band.sample(x,z,flow)*band.orbitalGain;
   const {waveFactor}=this.coastalAttenuation(x,z);
-  flow.x=this.wx*along*waveFactor;flow.z=this.wz*along*waveFactor;flow.y*=waveFactor;return flow;
+  flow.x=this.wx*along;flow.z=this.wz*along;
+  const band=this.bands[1];
+  if(band.swell&&band.swellAmplitude>0)for(const w of band.swell){
+   const phase=x*w.kx+z*w.kz+w.phase-w.omega*this.time;
+   const displacement=band.swellAmplitude*w.weight*(Math.cos(phase)+.27*Math.cos(2*phase+.62));
+   flow.x+=displacement*(w.omega*w.dx-band.orbitalGain*this.wx);
+   flow.z+=displacement*(w.omega*w.dz-band.orbitalGain*this.wz);
+  }
+  flow.x*=waveFactor;flow.z*=waveFactor;flow.y*=waveFactor;return flow;
  }
  height(x,z){let y=this.baseHeight(x,z);for(const c of this.crests)y+=crestLevel(c,x,z);return y;}
  baseHeight(x,z){
@@ -149,7 +196,9 @@ export class WindSea {
  }
  reset(){
   this.mergedVolume=0;
-  this.crests.length=0;this.whitewater.reset();this.release();this.breakTick=-1;this.serial=0;this.ripples.length=0;this.drops.length=0;this.sampleTime(0);
+  this.crests.length=0;this.whitewater.reset();this.release();this.breakTick=-1;this.serial=0;this.ripples.length=0;this.drops.length=0;
+  if(this.foamHistory)this.foamHistory.last=-Infinity;
+  this.sampleTime(0);this.driftX=0;this.driftZ=0;
  }
  appendDrop(drop){
   if(this.drops.length>=MAX_PARCELS){

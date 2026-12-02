@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {visitFloatingWrack,WRACK_CAPACITY} from './coastal-sea.js';
 
 // Breakers retain their physical world position as the camera moves.
 function drawLocal(p,camera,visit){
@@ -11,7 +12,7 @@ export class WhitewaterView{
   const geometry=new THREE.InstancedBufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));geometry.setIndex([0,1,2,0,2,3]);
   this.attrs={};for(const [name,n] of [['packet',4],['axis',3],['style',4]]){
-   this.attrs[name]=new THREE.InstancedBufferAttribute(new Float32Array(384*n),n);
+   this.attrs[name]=new THREE.InstancedBufferAttribute(new Float32Array((384+WRACK_CAPACITY)*n),n);
    geometry.setAttribute(name,this.attrs[name]);
   }
   geometry.instanceCount=0;
@@ -48,7 +49,7 @@ export class WhitewaterView{
     gl_Position=clip;appearance=style;appearance.x*=smoothstep(.35*bound,2.*bound,z);
     appearance.x*=sqrt(max(0.,xx*yy-xy*xy)/max(.00001,(xx+minPixel)*(yy+minPixel)-xy*xy));
    }`,
-   fragmentShader:lighting+`uniform mat4 projectionMatrix;uniform vec2 viewport;uniform sampler2D bulkDepth;
+   fragmentShader:lighting+`uniform mat4 projectionMatrix;uniform vec2 viewport;uniform sampler2D bulkDepth;uniform float submerged;
    #ifdef COASTAL_PIGMENT
     varying vec2 brushUV;uniform sampler2D grainMap;uniform vec4 coastalWater;
    #endif
@@ -68,12 +69,19 @@ export class WhitewaterView{
      gl_FragDepth=min(z,wet-.00000012);
     }
     float alpha=appearance.x*exp(-.5*dot(gaussian,gaussian));
+    if(appearance.w<0.&&submerged>.5)alpha*=exp(-.20*length(centerView));
     #ifdef COASTAL_PIGMENT
      if(coastalWater.x>.5 && appearance.z<.5)alpha*=exp2((texture2D(grainMap,brushUV).a-.5)*.9);
     #endif
     if(alpha<.005)discard;
-    vec3 tint=mix(vec3(.94,.98,1.),vec3(.95,.79,.48),appearance.w*.7);
-    gl_FragColor=vec4((env(vec3(0,1,0),1.)+vec3(.43))*tint,alpha);
+    vec3 sky=env(vec3(0,1,0),1.);
+    vec3 tint=mix(vec3(.94,.98,1.),vec3(.95,.79,.48),max(appearance.w,0.)*.7);
+    vec3 light=(sky+vec3(.43))*tint;
+    if(appearance.w<0.)light=sky*mix(vec3(.14,.15,.055),vec3(.39,.25,.09),-appearance.w-1.);
+    #ifdef COASTAL_PIGMENT
+     if(coastalWater.x>.5&&appearance.w>=0.)light=(sky+.35*sunColor*max(0.,sunDirection.y))*tint;
+    #endif
+    gl_FragColor=vec4(light,alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
    }`});
@@ -85,7 +93,7 @@ export class WhitewaterView{
   material.defines.COASTAL_PIGMENT=1;
   material.needsUpdate=true;
  }
- update(sea,camera){
+ update(sea,camera,resources){
   let count=0;
   for(const p of sea.whitewater.particles)drawLocal(p,camera,fade=>{
    const spray=p.kind==='spray',foam=p.kind==='foam',t=p.age/p.life;
@@ -93,6 +101,11 @@ export class WhitewaterView{
    this.attrs.packet.setXYZW(count,p.x,spray?p.y:(p.relief??0),p.z,size);
    this.attrs.axis.setXYZ(count,spray?p.vx:-p.dz,spray?p.vy+.001:0,spray?p.vz:p.dx);
    this.attrs.style.setXYZW(count++,alpha,spray?1.7:p.aspect,spray?1:0,foam?sea.organicLoad:0);
+  });
+  visitFloatingWrack(sea,camera.position,resources?.wrack??1,(x,z,size,angle,aspect,fade,pigment)=>{
+   this.attrs.packet.setXYZW(count,x,.006,z,size);
+   this.attrs.axis.setXYZ(count,Math.cos(angle),0,Math.sin(angle));
+   this.attrs.style.setXYZW(count++,.87*fade,aspect,0,-1-pigment);
   });
   this.cloud.geometry.instanceCount=count;
   if(count)for(const a of Object.values(this.attrs)){
