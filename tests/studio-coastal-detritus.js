@@ -1,3 +1,4 @@
+import {WebGLRenderTarget,Color} from 'three';
 import {startStudioApp} from '../src/asset-studio/main.js';
 import {StudioView} from '../src/asset-studio/view.js';
 import {coastalPropsForTile} from '../src/asset-studio/coastal-props.js';
@@ -55,9 +56,38 @@ document.querySelector('#start').onclick=async function(){
   capture('Fallen tree in the backdune',log,2.9,2.5,3.1);
   const leaves=nearest(items,i=>i.source==='sand-live-oak');
   capture('Litter beneath a scrub oak',leaves,.36,.46,.58);
+  // Draw the actual streamed vegetation in isolation so the final image
+  // comparison cannot attribute the same nearby plant to several LODs.
+  const {renderer,camera}=view;
+  camera.position.set(grass.x-3,grass.y+1.8,grass.z-7);
+  view.controls.target.set(grass.x+20,grass.y+1.6,grass.z+45);
+  view.controls.update();draw.call(view);
+  const visible=reeds.group.children.filter(mesh=>mesh.visible);
+  const target=new WebGLRenderTarget(image.width,image.height,{depthBuffer:false});
+  const previousTarget=renderer.getRenderTarget(),clearColor=renderer.getClearColor(new Color()),alpha=renderer.getClearAlpha();
+  const lodPixels=[];
+  function vegetationFrame(dust){
+   reeds.uniforms.rootDustAmount.value=dust;
+   renderer.setRenderTarget(target);renderer.setClearColor(0,0);renderer.clear();
+   reeds.draw(renderer,camera,0);
+   const pixels=new Uint8Array(4*target.width*target.height);
+   renderer.readRenderTargetPixels(target,0,0,target.width,target.height,pixels);
+   return pixels;
+  }
+  try{
+   for(let lod=0;lod<4;lod++){
+    for(const m of visible)m.visible=m.userData.lod===lod;
+    const bare=vegetationFrame(0),coated=vegetationFrame(coverage);
+    lodPixels.push(difference(bare,coated));
+   }
+  }finally{
+   for(const m of visible)m.visible=true;
+   renderer.setRenderTarget(previousTarget);renderer.setClearColor(clearColor,alpha);target.dispose();
+   reeds.uniforms.rootDustAmount.value=coverage;
+  }
   const gl=view.renderer.getContext();
-  report.textContent=JSON.stringify({pass:changed>10&&changedWood>10&&!errors.length&&!gl.isContextLost()&&gl.getError()===0,
-   changedStemViewPixels:changed,changedDriftwoodViewPixels:changedWood,viewport:[image.width,image.height],shaderErrors:errors,contextLost:gl.isContextLost()},null,2);
+  report.textContent=JSON.stringify({pass:changed>10&&changedWood>10&&lodPixels.every(n=>n>0)&&!errors.length&&!gl.isContextLost()&&gl.getError()===0,
+   changedPixelsByVegetationLOD:lodPixels,changedStemViewPixels:changed,changedDriftwoodViewPixels:changedWood,viewport:[image.width,image.height],shaderErrors:errors,contextLost:gl.isContextLost()},null,2);
  }catch(error){report.textContent=String(error.stack??error);}
  finally{window.dispatchEvent(new Event('pagehide'));StudioView.prototype.draw=draw;document.body.append(report,captures);}
 };

@@ -1231,7 +1231,8 @@ export class CoastalPropsView {
     vec4 dclip=projectionMatrix*vec4(pView,1.);
     gl_FragDepth=clamp(.5+.5*dclip.z/dclip.w,0.,1.);
     vec3 painted=coastalDye(vBaseCol,mark,brush);
-    float dust=rootDustAmount*sandDustCoverage(vDustHeight.x+dome*vDustHeight.y,mark)
+    float gap=vDustHeight.x+dome*vDustHeight.y;
+    float dust=rootDustAmount*filteredSandDust(gap,.5*fwidth(gap),mark)
      *smoothstep(.025,.38,worldPos.y-benthicDatum);
     painted=mix(painted,coastalDye(rootSandColor,mark,.38),dust*.87);
     vec3 lit=mix(shade(painted,normalize(vSurfNorm),worldPos,vec4(mix(vRough,.91,dust),0.,1.,0.)),hazeColor,vHaze);

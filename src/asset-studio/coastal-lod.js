@@ -488,33 +488,33 @@ export function horizonStandsForCell(land,hx,hz){
    const hScale=7.8+2.8*rv;
    const rCanopy=1.85+0.80*rx;
    const halfH=1.35+0.55*rz;
-   out.push({x:px,y:y+hScale*0.38,z:pz,yaw,radXZ:0.20+0.05*rz,halfH:hScale*0.38,leanX:env.windDirX*0.04,leanZ:env.windDirZ*0.04,rgb:PAL.pineBark,ao:0.80,thickRatio:0.90,density:0.85,soft:0.24});
-   out.push({x:px+env.windDirX*0.25,y:y+hScale*0.82,z:pz+env.windDirZ*0.25,yaw,radXZ:rCanopy,halfH,leanX:env.windDirX*0.06,leanZ:env.windDirZ*0.06,rgb:PAL.pineCanopy,ao:0.94,thickRatio:0.84,density:0.78,soft:0.86});
+   out.push({bedY:y,x:px,y:y+hScale*0.38,z:pz,yaw,radXZ:0.20+0.05*rz,halfH:hScale*0.38,leanX:env.windDirX*0.04,leanZ:env.windDirZ*0.04,rgb:PAL.pineBark,ao:0.80,thickRatio:0.90,density:0.85,soft:0.24});
+   out.push({bedY:y,x:px+env.windDirX*0.25,y:y+hScale*0.82,z:pz+env.windDirZ*0.25,yaw,radXZ:rCanopy,halfH,leanX:env.windDirX*0.06,leanZ:env.windDirZ*0.06,rgb:PAL.pineCanopy,ao:0.94,thickRatio:0.84,density:0.78,soft:0.86});
   }else if(guild==='sand-pine'){
    const hScale=5.2+2.4*rv;
-   out.push({x:px,y:y+hScale*0.34,z:pz,yaw,radXZ:0.17+0.04*rz,halfH:hScale*0.35,leanX:env.windDirX*0.08,leanZ:env.windDirZ*0.08,rgb:PAL.pineBark,ao:0.78,thickRatio:0.90,density:0.80,soft:0.24});
-   out.push({x:px+env.windDirX*0.3,y:y+hScale*0.66,z:pz+env.windDirZ*0.3,yaw,radXZ:1.60+0.75*rx,halfH:1.25+0.55*rz,leanX:env.windDirX*0.10,leanZ:env.windDirZ*0.10,rgb:PAL.pineCanopy,ao:0.92,thickRatio:0.84,density:0.76,soft:0.86});
+   out.push({bedY:y,x:px,y:y+hScale*0.34,z:pz,yaw,radXZ:0.17+0.04*rz,halfH:hScale*0.35,leanX:env.windDirX*0.08,leanZ:env.windDirZ*0.08,rgb:PAL.pineBark,ao:0.78,thickRatio:0.90,density:0.80,soft:0.24});
+   out.push({bedY:y,x:px+env.windDirX*0.3,y:y+hScale*0.66,z:pz+env.windDirZ*0.3,yaw,radXZ:1.60+0.75*rx,halfH:1.25+0.55*rz,leanX:env.windDirX*0.10,leanZ:env.windDirZ*0.10,rgb:PAL.pineCanopy,ao:0.92,thickRatio:0.84,density:0.76,soft:0.86});
   }else if(guild==='cabbage-palm'){
    const hScale=5.2+2.0*rv;
-   out.push({x:px,y:y+hScale*0.42,z:pz,yaw,radXZ:0.16+0.04*rz,halfH:hScale*0.42,leanX:env.windDirX*0.05,leanZ:env.windDirZ*0.05,rgb:PAL.palmBark,ao:0.82,thickRatio:0.92,density:0.84,soft:0.22});
-   out.push({x:px+env.windDirX*0.18,y:y+hScale*0.88,z:pz+env.windDirZ*0.18,yaw,radXZ:1.45+0.45*rx,halfH:0.95+0.35*rz,leanX:env.windDirX*0.08,leanZ:env.windDirZ*0.08,rgb:PAL.palmetto,ao:0.93,thickRatio:0.86,density:0.78,soft:0.84});
+   out.push({bedY:y,x:px,y:y+hScale*0.42,z:pz,yaw,radXZ:0.16+0.04*rz,halfH:hScale*0.42,leanX:env.windDirX*0.05,leanZ:env.windDirZ*0.05,rgb:PAL.palmBark,ao:0.82,thickRatio:0.92,density:0.84,soft:0.22});
+   out.push({bedY:y,x:px+env.windDirX*0.18,y:y+hScale*0.88,z:pz+env.windDirZ*0.18,yaw,radXZ:1.45+0.45*rx,halfH:0.95+0.35*rz,leanX:env.windDirX*0.08,leanZ:env.windDirZ*0.08,rgb:PAL.palmetto,ao:0.93,thickRatio:0.86,density:0.78,soft:0.84});
   }else if(guild==='oak'){
-   out.push({x:px+env.windDirX*0.3,y:y+1.65+0.75*rv,z:pz+env.windDirZ*0.3,yaw,radXZ:1.70+0.75*rx,halfH:1.15+0.48*rz,leanX:env.windDirX*0.14,leanZ:env.windDirZ*0.14,rgb:PAL.oakScrub,ao:0.90,thickRatio:0.86,density:0.76,soft:0.86});
+   out.push({bedY:y,x:px+env.windDirX*0.3,y:y+1.65+0.75*rv,z:pz+env.windDirZ*0.3,yaw,radXZ:1.70+0.75*rx,halfH:1.15+0.48*rz,leanX:env.windDirX*0.14,leanZ:env.windDirZ*0.14,rgb:PAL.oakScrub,ao:0.90,thickRatio:0.86,density:0.76,soft:0.86});
   }else if(guild==='myrtle'||guild==='rosemary'||guild==='palmetto'){
    const rgb=guild==='myrtle'?PAL.myrtle:guild==='rosemary'?PAL.rosemary:PAL.palmetto;
    const radXZ=1.05+0.55*rx;
    const halfH=0.72+0.45*rz;
-   out.push({x:px,y:y+halfH*1.05,z:pz,yaw,radXZ,halfH,leanX:env.windDirX*0.10,leanZ:env.windDirZ*0.10,rgb,ao:0.90,thickRatio:0.84,density:0.68,soft:0.86});
+   out.push({bedY:y,x:px,y:y+halfH*1.05,z:pz,yaw,radXZ,halfH,leanX:env.windDirX*0.10,leanZ:env.windDirZ*0.10,rgb,ao:0.90,thickRatio:0.84,density:0.68,soft:0.86});
   }else if(guild==='reed'||guild==='rush'||guild==='cordgrass'){
    const rgb=guild==='reed'?PAL.reed:guild==='cordgrass'?PAL.cordgrass:PAL.rush;
    const radXZ=0.95+0.50*rx;
    const halfH=0.85+0.45*rz;
-   out.push({x:px,y:y+halfH*0.95,z:pz,yaw,radXZ,halfH,leanX:env.windDirX*0.12,leanZ:env.windDirZ*0.12,rgb,ao:0.88,thickRatio:0.84,density:0.56,soft:0.88});
+   out.push({bedY:y,x:px,y:y+halfH*0.95,z:pz,yaw,radXZ,halfH,leanX:env.windDirX*0.12,leanZ:env.windDirZ*0.12,rgb,ao:0.88,thickRatio:0.84,density:0.56,soft:0.88});
   }else{
    const rgb=guild==='panic'?PAL.panic:PAL.seaOat;
    const radXZ=0.90+0.48*rx;
    const halfH=0.62+0.34*rz;
-   out.push({x:px,y:y+halfH*0.95,z:pz,yaw,radXZ,halfH,leanX:env.windDirX*0.16,leanZ:env.windDirZ*0.16,rgb,ao:0.92,thickRatio:0.86,density:0.50,soft:0.88});
+   out.push({bedY:y,x:px,y:y+halfH*0.95,z:pz,yaw,radXZ,halfH,leanX:env.windDirX*0.16,leanZ:env.windDirZ*0.16,rgb,ao:0.92,thickRatio:0.86,density:0.50,soft:0.88});
   }
  }
  return out;

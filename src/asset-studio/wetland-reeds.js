@@ -224,9 +224,9 @@ function crownGeometry(asset,materials,lod){
 const reedVertex=`
  uniform vec4 marineAir;
  attribute vec3 along,sideways,tint,leafAxis;attribute vec4 foliageOptics,growthPose;
- #if defined(REED_LIGHT_VERT) && REED_LOD < 2
+ #ifndef REED_RANGE_ONLY
   uniform vec3 rootSandColor;
-  varying vec4 vRootSand;
+  varying vec4 vRootSand;varying float vDustSpan;
  #endif
  ${seasonVertex}
  attribute vec4 quadLod,skin,leafRoot,site,siteTrait,siteSlope;
@@ -403,6 +403,24 @@ const reedVertex=`
   // pass behind a solid even when the centre of a long blade is in front.
   vec3 local=px*(gaussian.x/a)+(py-px*(b/a))*(gaussian.y/minor);
   worldPoint=world+mat3(axis,width,third)*local;
+  #ifndef REED_RANGE_ONLY
+   // The horizon geometry stores lean in siteSlope.xy. Its bed height
+   // belongs to the original stand, including its elevated canopy lobes.
+   #if REED_LOD == 3
+    vec3 bedNormal=vec3(0.,1.,0.);
+   #else
+    vec3 bedNormal=vec3(-siteSlope.x,1.,-siteSlope.y);
+   #endif
+   float bedY=growthPose.w-dot(worldPoint.xz-site.xz,bedNormal.xz);
+   vRootSand.w=worldPoint.y-bedY;
+   float dry=smoothstep(.025,.52,bedY-marineAir.w);
+   vec3 hAxes=bedNormal*mat3(axis,width,third);
+   vec2 hScreen=vec2(dot(hAxes,px)/a,dot(hAxes,py-px*(b/a))/minor);
+   float gy=hScreen.y/minor,gx=(hScreen.x-b*gy)/a;
+   float unresolved=max(0.,dot(hAxes,hAxes)-dot(hScreen,hScreen));
+   vDustSpan=sqrt(unresolved+.25*(gx*gx+gy*gy));
+   vRootSand.rgb=mix(dCol,rootSandColor,dry);
+  #endif
   #if defined(CRISP_FOLIAGE) && REED_LOD < 2
    vec2 fibreUV=position.xy*.71+position.z*.4+site.xz*.147+local.xy*vec2(length(along)*2.1,length(sideways)*6.5);
    vBrush=vec3(fibreUV,mix(.86,.48,clamp(foliageOptics.x*2.,0.,1.)));
@@ -441,15 +459,8 @@ const reedVertex=`
    float sunOcc=cloudBeam(worldPoint)*mix(.32,1.,sampleSolidShadow(worldPoint,nFace));
    vec3 lit=dCol*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc)+sunSpec*sunOcc;
    vLit=mix(lit,hazeColor,hazeV);
-   #if REED_LOD < 2
-    // Interpolate height, then evaluate the centimetre-scale falloff per pixel.
-    // Evaluating coverage at a long blade's vertices would bleach its whole length.
-    float bedY=growthPose.w+dot(worldPoint.xz-site.xz,siteSlope.xy);
-    vRootSand.w=worldPoint.y-bedY;
-    float dry=smoothstep(.025,.52,bedY-marineAir.w);
-    vec3 dustLight=rootSandColor*(diffuseEnv+sunColor*sunOcc*(.20+.51*max(0.,sunD.y)));
-    vRootSand.rgb=mix(vLit,mix(dustLight,hazeColor,hazeV),dry*(1.-smoothstep(12.,32.,distanceToRoot)));
-   #endif
+   vec3 dustLight=rootSandColor*(diffuseEnv+sunColor*sunOcc*(.20+.51*max(0.,sunD.y)));
+   vRootSand.rgb=mix(vLit,mix(dustLight,hazeColor,hazeV),dry);
   #elif !defined(REED_RANGE_ONLY)
    normalW=nW;dye=dCol;vOptics=optics;haze=hazeV;
   #endif
@@ -492,24 +503,28 @@ export class WetlandReeds{
    #endif
    uniform bool reedUnderwater;
    uniform vec3 hazeColor;
+   varying vec4 vRootSand;varying float vDustSpan;uniform float rootDustAmount;
+   float rootPigment(){
+    #if defined(CRISP_FOLIAGE) && REED_LOD < 2
+     float mark=reedMark;
+    #else
+     float mark=0.;
+    #endif
+    return rootDustAmount*filteredSandDust(vRootSand.w,vDustSpan,mark);
+   }
    ${hasLightingSun?'':'uniform vec3 sunDirection,sunColor;'}
    #ifdef REED_LIGHT_VERT
    varying vec3 vLit;
-   #if REED_LOD < 2
-    varying vec4 vRootSand;uniform float rootDustAmount;
-   #endif
    vec3 reedLight(){
     vec3 lit=botanicalDye(vLit);
-    #if REED_LOD < 2
-     float pigment=rootDustAmount*sandDustCoverage(vRootSand.w,reedMark);
-     lit=mix(lit,botanicalDye(vRootSand.rgb),pigment);
-    #endif
+    lit=mix(lit,botanicalDye(vRootSand.rgb),rootPigment());
     return reedUnderwater?inWater(lit,length(worldPoint-cameraPosition)):lit;
    }
    #else
    varying vec3 vOptics;
    vec3 reedLight(){
     vec3 n=normalize(normalW);
+    vec3 coated=botanicalDye(mix(dye,vRootSand.rgb,rootPigment()));
     ${hasLightingSun?`
     vec3 sunD=normalize(sunDirection);
     vec3 viewDir=normalize(cameraPosition-worldPoint);
@@ -521,9 +536,9 @@ export class WetlandReeds{
     float backLit=pow(max(0.,dot(viewDir,-sunD)),2.4)*trans*(.45+.55*wrapLight);
     vec3 sunSpec=sunColor*pow(max(0.,dot(nFace,normalize(sunD+viewDir))),26.)*(.04+.08*(1.-trans));
     float sunOcc=cloudBeam(worldPoint)*mix(.32,1.,sampleSolidShadow(worldPoint,nFace));
-    vec3 lit=botanicalDye(dye)*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc)+sunSpec*sunOcc;
+    vec3 lit=coated*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc)+sunSpec*sunOcc;
     lit=mix(lit,hazeColor,haze);`:`
-    vec3 lit=botanicalDye(dye)*(.5*(env(n,1.)+env(-n,1.))+.42+.32*abs(dot(n,normalize(vec3(-.6,1.,.5)))));
+    vec3 lit=coated*(.5*(env(n,1.)+env(-n,1.))+.42+.32*abs(dot(n,normalize(vec3(-.6,1.,.5)))));
     lit=mix(lit,vec3(.38,.45,.48),haze);`}
     return reedUnderwater?inWater(lit,length(worldPoint-cameraPosition)):lit;
    }
@@ -943,7 +958,8 @@ export class WetlandReeds{
     const sandVer=activeSand?.version??0;
     for(let j=0;j<rows.length;j++){
      const r=rows[j];
-     let ry=r.y+(sandVer>0?activeSand.offset(r.x,r.z):0);
+     const bedOffset=sandVer>0?activeSand.offset(r.x,r.z):0;
+     let ry=r.y+bedOffset;
      let radXZ=r.radXZ,halfH=r.halfH,dens=r.density??0.65;
      if(hasDist){
       let nearestDist=6.25,uprootSum=0,dropDy=0;
@@ -961,7 +977,7 @@ export class WetlandReeds{
      }
      if(ry<minRootY)minRootY=ry;
      g.attributes.site.setXYZW(j,r.x,ry,r.z,r.yaw);
-     g.attributes.growthPose.setXYZ(j,radXZ,halfH,dens);
+     g.attributes.growthPose.setXYZW(j,radXZ,halfH,dens,r.bedY+bedOffset);
      g.attributes.siteTrait.setXYZW(j,r.ao,r.rgb[0],r.rgb[1],r.rgb[2]);
      g.attributes.siteSlope.setXYZW(j,r.leanX,r.leanZ,r.thickRatio,r.soft??0.88);
     }

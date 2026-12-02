@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {strandWrack,shedLitter} from '../src/asset-studio/coastal-detritus.js';
 import {coastalPropsForTile,wrackCenter} from '../src/asset-studio/coastal-props.js';
+import {horizonStandsForCell} from '../src/asset-studio/coastal-lod.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
 import {randomSequence} from '../src/asset-studio/family.js';
 import {INLAND_DIR_X,INLAND_DIR_Z} from '../src/asset-studio/coastal-climate.js';
@@ -74,4 +75,21 @@ test('sand on wood follows the bed under each piece, leaving the underwater habi
   }
  }
  assert.ok(wood>20&&underwater>20);
+});
+
+test('horizon trunks and crowns retain a common sand datum across terrain elevations',()=>{
+ const coast=new Wetland(2187);
+ let elevatedCrowns=0,rooted=0;
+ for(let z=-2;z<=3;z++)for(let x=-2;x<=3;x++){
+  const lobes=horizonStandsForCell(coast,x,z);
+  for(const [index,lobe] of lobes.entries()){
+   assert.ok(Number.isFinite(lobe.bedY)&&lobe.y>=lobe.bedY);
+   const lower=lobes[index-1];
+   if(lower&&lobe.bedY===lower.bedY&&lobe.y>lower.y+1){
+    assert.ok(Math.abs(coast.height(lower.x,lower.z)-lobe.bedY)<1e-6);
+    elevatedCrowns++;
+   }else if(Math.abs(lobe.y-lobe.halfH-lobe.bedY)<.05)rooted++;
+  }
+ }
+ assert.ok(elevatedCrowns>5&&rooted>50);
 });
