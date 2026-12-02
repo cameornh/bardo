@@ -1,6 +1,7 @@
 import {wetlandGLSL,waterSurfaceHeight} from './wetland.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
 import * as THREE from 'three';
+import {driftOffsetX,driftOffsetZ} from './coastal-drift.js';
 import {SAND_CAP,SAND_SIDE,SAND_METRES} from './wind-sand.js';
 
 export class SandDriftView{
@@ -34,7 +35,13 @@ export class SandDriftView{
    void main(){
     float isDust=grain.w<0.?1.:0.;
     float rad=max(.001,abs(grain.w));
-    vec3 p=grain.xyz;${finite?'':'p.xz+=tile*(floor((cameraPosition.xz-p.xz)/tile+.5)+tileOffset);'}
+    vec3 p=grain.xyz;${finite?'':`
+    #ifdef COASTAL_DRIFT_BED
+    p.xz=coastalGrainPoint(p.xz+tile*(floor((coastalBedPoint(cameraPosition.xz)-p.xz)/tile+.5)+tileOffset));
+    #else
+    p.xz+=tile*(floor((cameraPosition.xz-p.xz)/tile+.5)+tileOffset);
+    #endif
+    `}
     vec3 v=(viewMatrix*vec4(p,1.)).xyz;float z=max(.03,-v.z);
     vec4 clip=projectionMatrix*vec4(v,1.);g=position.xy*2.5;
     // Project an isotropic 3D covariance through the perspective Jacobian.
@@ -140,11 +147,21 @@ export class SandDriftView{
   const state=this.state;
   if(this.eye){
    const wSpd=state?.lastWindSpeed||0;
+   const coastal=this.landscape&&!this.finite&&camera;
+   const bedX=coastal?camera.x+driftOffsetX(camera.z):camera?.x;
+   const bedZ=coastal?camera.z+driftOffsetZ(bedX):camera?.z;
    this.eye.visible=!!state&&!!camera&&state.grains.some(g=>{
-    let dx=g.x-camera.x,dz=g.z-camera.z;
-    if(!this.finite){dx-=Math.round(dx/SAND_METRES)*SAND_METRES;dz-=Math.round(dz/SAND_METRES)*SAND_METRES;}
+    let wx=g.x,wz=g.z;
+    if(!this.finite){
+     wx+=Math.floor((bedX-wx)/SAND_METRES+.5)*SAND_METRES;
+     wz+=Math.floor((bedZ-wz)/SAND_METRES+.5)*SAND_METRES;
+     // The two shears stretch a 14 cm eye radius by at most 0.8 m in X
+     // and 2 m in Z. Cull in bed coordinates before undoing them.
+     if(Math.abs(wx-bedX)>.8||Math.abs(wz-bedZ)>2.)return false;
+     if(coastal){wz-=driftOffsetZ(wx);wx-=driftOffsetX(wz);}
+    }
+    const dx=wx-camera.x,dz=wz-camera.z;
     if(dx*dx+dz*dz>=.14**2)return false;
-    const wx=camera.x+dx,wz=camera.z+dz;
     const bed=this.landscape?.height(wx,wz)??0;
     if(this.landscape){
      const waterSurf=waterSurfaceHeight(this.landscape,wx,wz,wSpd);
@@ -177,7 +194,7 @@ export class SandDriftView{
   }
   if(!this.finite&&(this.version!==state.version||changed)){
    for(let i=0;i<state.bed.length;i++){
-    const h=state.driftHeight(i%SAND_SIDE*SAND_METRES/SAND_SIDE,Math.floor(i/SAND_SIDE)*SAND_METRES/SAND_SIDE);
+    const h=state.transportHeight(i%SAND_SIDE*SAND_METRES/SAND_SIDE,Math.floor(i/SAND_SIDE)*SAND_METRES/SAND_SIDE);
     const encoded=Math.round(Math.max(0,Math.min(1,.5+h/4))*65535);
     this.bytes[4*i]=encoded>>8;this.bytes[4*i+1]=encoded&255;
    }

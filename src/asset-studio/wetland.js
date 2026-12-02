@@ -1,6 +1,7 @@
 // Barrier-island geomorphology, continuous coastal environmental fields and
 // travel-order-independent plant recruitment calibrated to St. Andrews State Park /
 // Shell Island, Florida. CPU samplers and GLSL functions share exact arithmetic.
+import {coastalDriftGLSL} from './coastal-drift.js';
 import {randomSequence} from './family.js';
 import {
  ALONG_DIR_X, ALONG_DIR_Z, INLAND_DIR_X, INLAND_DIR_Z,
@@ -101,6 +102,8 @@ function land(x, z) {
 // Keep wetlandGLSL self-contained (requires only `uniform vec2 survey;`) so standalone
 // elevation checks and sand-drift shaders compile without extra climate uniforms.
 export const wetlandGLSL = `
+ #define COASTAL_DRIFT_BED
+ ${coastalDriftGLSL}
  uniform vec2 survey;
  float landHash(ivec2 p){
   uint n=uint(p.x)*1597334677u ^ uint(p.y)*3812015801u;

@@ -49,6 +49,9 @@ const bed=`
   return m>.0003;
  }
  float sandHeight(vec2 q){
+  #ifdef COASTAL_DRIFT_BED
+  q=coastalBedPoint(q);
+  #endif
   vec2 h=texture2D(sandBed,q/${SAND_METRES.toFixed(1)}+.5/${SAND_SIDE.toFixed(1)}).rg;
   return (dot(h,vec2(65280.,255.))/65535.-.5)*4.;
  }`;

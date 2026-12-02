@@ -38,47 +38,72 @@ export const coastalSedimentGLSL = /* glsl */`
         +weights.z*sedimentPatch(atlas,cell+ivec2(corner.x,1-corner.y),local-stepY,dx,dy);
  }
 
+ // Isotropic gradient noise and its spatial derivative. Each corner has a
+ // circular support. There are no rows of zero slope baked into a deposit.
+ vec3 sedimentCorner(ivec2 cell,vec2 delta){
+  float h=landHash(cell)*4.;
+  vec2 gradient=vec2(abs(h-2.)-1.,abs(mod(h+3.,4.)-2.)-1.);
+  gradient=normalize(gradient);
+  float r=max(0.,.5-dot(delta,delta)),r2=r*r,r3=r2*r;
+  float g=dot(gradient,delta);
+  return vec3(r3*r*g,r3*(r*gradient-8.*g*delta));
+ }
+
+ vec3 sedimentNoise(vec2 p){
+  const float skew=.366025404,unskew=.211324865;
+  ivec2 cell=ivec2(floor(p+dot(p,vec2(skew))));
+  vec2 a=p-vec2(cell)+float(cell.x+cell.y)*unskew;
+  ivec2 stepCell=a.x>a.y?ivec2(1,0):ivec2(0,1);
+  return 70.*(sedimentCorner(cell,a)
+             +sedimentCorner(cell+stepCell,a-vec2(stepCell)+unskew)
+             +sedimentCorner(cell+ivec2(1),a-1.+2.*unskew));
+ }
+
  void shadeCoastalSediment(sampler2D atlas,vec2 world,vec2 dx,vec2 dy,float span,
                            vec2 wind,float shore,float waterDepth,float wetness,float mobility,
                            vec3 grain,float flecks,inout vec3 base,inout vec3 normal){
   const vec2 inland=vec2(.422618,.906308),alongshore=vec2(.906308,-.422618);
-  float along=dot(world,alongshore);
   float wash=smoothstep(-8.,0.,shore)*(1.-smoothstep(13.,28.,shore));
-  float broad=mix(landNoise(vec2(along*.071,shore*.116)),.5,smoothstep(1.6,8.,span));
-  float bend=mix(landNoise(world*.31+vec2(17.,-8.)),.5,smoothstep(.55,2.8,span));
-  // Water winnows pale sand and leaves discontinuous, shore-parallel dark lags.
-  // Vary their position and width over metres, retaining long bare stretches.
-  float deposit=landNoise(vec2(along*.32,shore*2.7+2.1*broad+.55*bend));
-  float lag=wash*smoothstep(.32,.69,broad)*smoothstep(.53,.86,deposit)
-           *(1.-smoothstep(.055,.35,span));
-  float mixture=.65*(broad-.5)+.35*(bend-.5)*(1.-smoothstep(.3,2.,span));
-  base*=vec3(1.)+mixture*vec3(.18,.25,.34)-lag*vec3(.22,.21,.18);
+  float broad=sedimentNoise(world*.082).x*(1.-smoothstep(1.6,8.,span));
+  vec3 bend=sedimentNoise(world*.29+vec2(17.,-8.))*(1.-smoothstep(.55,2.8,span));
+  base*=1.+(.57*broad+.28*bend.x)*vec3(.13,.17,.21);
 
+  // Swash sorts heavy grains into discontinuous lags. As the bed dries,
+  // exposed sand drifts over them. Let that transition move with the tide.
+  float swash=wash*smoothstep(.21,.80,wetness+.22*broad);
+  float dry=(1.-wetness)*smoothstep(.05,.55,mobility)*(1.-smoothstep(.08,.48,swash));
   float submerged=smoothstep(.04,.42,waterDepth)*(1.-smoothstep(-2.,9.,shore));
-  float drift=(1.-wetness)*smoothstep(.05,.55,mobility);
   float relief=clamp(grain.x/1.4,0.,2.);
-  float drape=drift*(1.-smoothstep(.09,.48,span));
+  float lag=0.;
+  if(swash>.001 && span<.55){
+   vec2 washCoords=vec2(dot(world,alongshore)*.46,shore*1.15);
+   float streak=sedimentNoise(washCoords+vec2(.72*broad,1.25*bend.x)).x;
+   lag=swash*smoothstep(.06,.58,streak)*(.52+.38*broad)*(1.-smoothstep(.09,.55,span));
+   base*=1.-lag*vec3(.22,.21,.18);
+  }
+
+  float drape=dry*(1.-smoothstep(.09,.48,span));
   if(drape>.001){
    vec2 crosswind=vec2(-wind.y,wind.x);
-   vec2 bed=vec2(dot(world,wind)*.95,dot(world,crosswind)*4.3+1.8*bend);
-   vec3 ribbon=landNoiseSlope(bed);
-   // Thin, pale drifts leave warmer coarse pockets between them. Low
-   // sun catches their crosswind relief while overhead light keeps it subtle.
-   base*=vec3(1.)+(ribbon.x-.56)*vec3(.23,.29,.37)*drape;
-   vec2 driftSlope=(wind*.95*ribbon.y+crosswind*4.3*ribbon.z)*.014;
-   normal=normalize(normal-vec3(driftSlope.x,0.,driftSlope.y)*drape*relief);
+   vec2 bed=vec2(dot(world,wind)*.86,dot(world,crosswind)*1.7);
+   vec3 drift=sedimentNoise(bed+vec2(.57*broad,.96*bend.x));
+   base*=1.+drift.x*vec3(.068,.084,.105)*drape;
+   vec2 driftSlope=.86*wind*drift.y+(1.7*crosswind+.96*.29*bend.yz)*drift.z;
+   normal=normalize(normal-vec3(driftSlope.x,0.,driftSlope.y)*(.008*drape*relief));
   }
-  float rippleCover=smoothstep(.30,.72,.62*broad+.38*bend);
-  float ripple=rippleCover*(1.-smoothstep(.014,.063,span))*relief;
-  if(ripple*(drift+submerged)>.0001){
-   // Blend two fixed phase fields by amplitude. Interpolating wavenumbers
-   // against large world coordinates would make ripples swim as the tide rises.
-   vec3 warp=landNoiseSlope(world*.92+vec2(1.7,9.3));
-   float bendPhase=6.*warp.x+2.9*bend;
-   vec2 windGrad=wind+5.52*warp.yz/32.,waveGrad=inland+5.52*warp.yz/43.;
-   float air=32.*dot(world,wind)+bendPhase,sea=43.*dot(world,inland)+bendPhase;
-   vec2 slope=.11*drift*windGrad*(cos(air)+.19*cos(2.*air))+.17*submerged*waveGrad*cos(sea);
-   normal=normalize(normal-vec3(slope.x,0.,slope.y)*ripple);
+
+  // Close ripples grow in patches. Random spacing, phase and curved crests
+  // prevent a single sinusoid from running the length of the beach.
+  float ripple=smoothstep(-.18,.46,.62*broad+.38*bend.x)*(1.-smoothstep(.014,.063,span))*relief;
+  if(ripple*(dry+submerged)>.0001){
+   vec2 axis=submerged>dry?inland:wind;
+   vec2 tangent=vec2(-axis.y,axis.x);
+   float k=submerged>dry?5.8:4.4;
+   vec3 crest=sedimentNoise(vec2(dot(world,tangent)*1.5,dot(world,axis)*k)+vec2(0.,1.3*bend.x));
+   // Only one medium has exposed ripple relief at a time. Fade through its
+   // transition so a change of direction cannot imprint two crossing trains.
+   vec2 slope=tangent*1.5*crest.y+(axis*k+1.3*.29*bend.yz)*crest.z;
+   normal=normalize(normal-vec3(slope.x,0.,slope.y)*(.008*ripple*abs(dry-submerged)));
   }
   float pitch=clamp(.17*grain.z,.12,.60);
   float resolved=1.-smoothstep(.045,.24,span/pitch);
@@ -87,7 +112,7 @@ export const coastalSedimentGLSL = /* glsl */`
    float mark=(.45*relief*g.r+flecks*1.15*g.a)*resolved;
    // Fine dark inclusions are sparse in the dune, concentrated along swash
    // lags. The filtered atlas integrates them out at viewing distance.
-   float inclusions=smoothstep(.08,.24,-g.r)*(.085+.12*bend+.22*lag)*resolved;
+   float inclusions=smoothstep(.08,.24,-g.r)*(.145+.06*bend.x+.22*lag)*resolved;
    base*=vec3(1.)+mark*vec3(.94,1.,1.07)
         -vec3(1.,.96,.84)*inclusions*min(1.,relief);
    vec2 slope=g.gb*(1.65*relief*resolved*(1.-.52*wetness));

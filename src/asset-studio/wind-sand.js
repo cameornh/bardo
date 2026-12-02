@@ -1,8 +1,9 @@
+import {DRIFT_METRES,driftOffsetX,driftOffsetZ} from './coastal-drift.js';
 import {isDrySandAt, waterSurfaceHeight} from './wetland.js';
 
 // Bed stores metres of loose material above the reference substrate. Airborne
 // load uses the same units per cell, so transfers conserve volume exactly.
-export const SAND_SIDE=32,SAND_METRES=12,SAND_CAP=320;
+export const SAND_SIDE=32,SAND_METRES=DRIFT_METRES,SAND_CAP=320;
 const N=SAND_SIDE,CELL=SAND_METRES/N,BASE=.34;
 const index=(x,z)=>(x%N+N)%N+N*((z%N+N)%N);
 const wrap=x=>x-Math.floor(x/SAND_METRES)*SAND_METRES;
@@ -33,6 +34,10 @@ export class WindSand{
  random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
  height(x,z){return this.driftHeight(x,z)+(this.landscape?.height(x,z)??0);}
  driftHeight(x,z){
+  if(this.landscape){x+=driftOffsetX(z);z+=driftOffsetZ(x);}
+  return this.transportHeight(x,z);
+ }
+ transportHeight(x,z){
   const u=x/CELL,v=z/CELL,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,h=this.bed;
   return (1-b)*((1-a)*h[index(i,j)]+a*h[index(i+1,j)])+b*((1-a)*h[index(i,j+1)]+a*h[index(i+1,j+1)])-BASE;
  }

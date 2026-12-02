@@ -119,3 +119,46 @@ test('legacy materials acquire editable physical relief from properties',()=>{
  assert.ok(wood.grainLength>sand.grainLength&&sand.grainDepth>0);wood.grainDepth=0;
  validateLibrary(legacy);assert.equal(wood.grainDepth,0);
 });
+
+test('coastal drift does not tile and the collision bed follows it across tile edges',async()=>{
+ const {driftOffsetX,driftOffsetZ}=await import('../src/asset-studio/coastal-drift.js');
+ const {DuneContacts}=await import('../src/asset-studio/loose-matter.js');
+ const sand=new WindSand({height:(x,z)=>.003*x+.005*z});
+ const samples=[],shifted=[[],[],[]];
+ for(let i=0;i<80;i++)for(let j=0;j<80;j++){
+  const x=174+i*.81,z=-263+j*.91,u=x+driftOffsetX(z),v=z+driftOffsetZ(u);
+  const worldZ=v-driftOffsetZ(u),worldX=u-driftOffsetX(worldZ);
+  assert.ok(Math.hypot(x-worldX,z-worldZ)<1e-10);
+  samples.push(sand.driftHeight(x,z));
+  shifted[0].push(sand.driftHeight(x+12,z));shifted[1].push(sand.driftHeight(x,z+12));
+  shifted[2].push(sand.driftHeight(x-24,z+12));
+ }
+ for(const field of shifted){
+  let dot=0,original=0,moved=0;
+  for(let i=0;i<samples.length;i++){
+   dot+=samples[i]*field[i];original+=samples[i]**2;moved+=field[i]**2;
+  }
+  assert.ok(Math.abs(dot/Math.sqrt(original*moved))<.5);
+ }
+ // Exercise the actual collision-tile builder at a shared x and z boundary.
+ const sim={time:0,sand,ground:{},groundMaterial:material('sand'),cuts:{nodes:new Map()},
+  bodies:new Map([[0,{body:{translation:()=>({x:180,z:-252})},probeRadius:1}]]),
+  matter:{parts:new Map(),beds:new Map()},R:await import('@dimforge/rapier3d-compat')};
+ await sim.R.init();
+ sim.world=new sim.R.World({x:0,y:-9.81,z:0});
+ try{
+  sim.ground=sim.world.createRigidBody(sim.R.RigidBodyDesc.fixed());
+  const dunes=new DuneContacts();
+  for(let step=0;step<2;step++){
+   dunes.update(sim);
+   assert.equal(dunes.tiles.size,4);
+   for(const [key,collider] of dunes.tiles){
+    const [tx,tz]=key.split(',').map(Number),h=collider.heightfieldHeights();
+    for(let i=0;i<=32;i++)for(let j=0;j<=32;j++){
+     assert.ok(Math.abs(h[i*33+j]-sand.height(tx*12+i*.375,tz*12+j*.375))<1e-5);
+    }
+   }
+   sand.transfer(.6,.8,20,material('sand'),.08);sim.time+=.2;
+  }
+ }finally{sim.world.free();}
+});

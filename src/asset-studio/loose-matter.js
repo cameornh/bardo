@@ -1,3 +1,4 @@
+import {driftOffsetX,driftOffsetZ} from './coastal-drift.js';
 import {CapillarySand} from './capillary-sand.js';
 import {takeDeposit} from './deposit-heat.js';
 import {MaterialBed,BED_CELL} from './material-bed.js';
@@ -269,20 +270,24 @@ export class DuneContacts{
    this.localVersions.set(key,revision);
    let heights;
    if(!solids.length&&!sim.cuts?.nodes.size){
-    if(!base){
+    if(!sand?.landscape&&!base){
      base=new Float32Array((n+1)**2);
      if(sand)for(let i=0;i<=n;i++)for(let j=0;j<=n;j++)base[i*(n+1)+j]=sand.driftHeight(i*L/n,j*L/n);
     }
-    heights=revision||sand?.landscape?base.slice():base;
     if(sand?.landscape){
+     heights=new Float32Array((n+1)**2);
      let substrate=this.substrates.get(key);
      if(!substrate){
-      substrate=new Float32Array((n+1)**2);
-      for(let i=0;i<=n;i++)for(let j=0;j<=n;j++)substrate[i*(n+1)+j]=sand.landscape.height(tx*L+i*L/n,tz*L+j*L/n);
+      substrate=new Float32Array(3*heights.length);
+      for(let i=0;i<=n;i++)for(let j=0;j<=n;j++){
+       const k=3*(i*(n+1)+j),x=tx*L+i*L/n,z=tz*L+j*L/n,bedX=x+driftOffsetX(z);
+       substrate[k]=sand.landscape.height(x,z);
+       substrate[k+1]=bedX%L;substrate[k+2]=(z+driftOffsetZ(bedX))%L;
+      }
       this.substrates.set(key,substrate);
      }
-     for(let i=0;i<heights.length;i++)heights[i]+=substrate[i];
-    }
+     for(let i=0;i<heights.length;i++)heights[i]=substrate[3*i]+sand.transportHeight(substrate[3*i+1],substrate[3*i+2]);
+    }else heights=revision?base.slice():base;
     if(revision)sim.sandTerrain.addTileHeights(heights,tx,tz);
    }else{
     heights=new Float32Array((n+1)**2);
