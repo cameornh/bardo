@@ -97,7 +97,7 @@ test('all coastal crown species have separate flowering and fruiting or seed-bea
   const asset=growCoastalSpecies(s.id,2187);
   const windows=new Set(asset.parts.flatMap(part=>seasonalMarks(s.id,part)).map(mark=>plantWindow(s.id,mark.id)));
   windows.delete(0);
-  assert.equal(windows.size,2,s.id);
+  assert.equal(windows.size,asset.palm?3:2,s.id);
   for(const win of windows){
    const days=Array.from({length:365},(_,i)=>growthOnDay(win,i+1));
    assert.ok(days.includes(0)&&days.includes(1),s.id);

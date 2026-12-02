@@ -6,6 +6,7 @@ import {Euler, Quaternion, Vector3} from 'three';
 import {material, part, stamp, LIMITS} from './model.js';
 import {randomSequence} from './family.js';
 import {brushFrame} from './gaussian-marks.js';
+import {buildPalm, palmProfiles} from './coastal-palms.js';
 import {jointDefaults} from './physics-data.js';
 
 const TAU = 2 * Math.PI;
@@ -689,60 +690,11 @@ function growNeedlerush(id, name, seed) {
 }
 
 // ---------------------------------------------------------------------------
-// 8. Saw Palmetto (Serenoa repens — radiating costapalmate pleated palm fans)
-//    Abrahamson (1995): 0.7–1.4 m arched petioles tipped with 12–16 stiff pleated leaflets.
-// ---------------------------------------------------------------------------
-function growSawPalmetto(id, name, seed) {
- const rng = randomSequence(seed);
- const asset = {id, name, spacing: 0.05, duration: 3, parts: []};
- const rot = rng() * TAU;
- const caudex = makeSegment('caudex', 'Palmetto caudex', new Vector3(0, 0.015, 0), axisVec(rot, 0.28), 0.24, 0.062,
-  'ground', 'scrub-bark', 2200, 12, 8500);
- asset.parts.push(caudex.section);
-
- // Basal fibrous leaf sheath bracts overlapping the caudex-petiole collar cleanly
- for (let s = 0; s < 6; s++) {
-  const phi = rot + s * TAU / 6;
-  addRibbon(caudex.section, 'husk-' + s, mountOnCapsule(caudex.section, 0.12 + 0.018 * s, phi),
-   new Vector3(Math.cos(phi) * 0.42, 0.90, Math.sin(phi) * 0.42), UP,
-   0.16, 0.34, -0.25, 0.12, 'scrub-bark', 0.75, 0.65);
- }
-
- const fronds = 4;
- const petioleStart = caudex.tip.clone().addScaledVector(caudex.dir, -0.045);
- for (let f = 0; f < fronds; f++) {
-  const yaw = rot + f * GOLDEN + 0.25 * centered(rng);
-  const elev = 0.52 + 0.42 * (f / fronds) + 0.12 * centered(rng);
-  const petioleLen = 0.46 + 0.22 * rng();
-  const petioleDir = new Vector3(Math.cos(yaw) * Math.cos(elev), Math.sin(elev), Math.sin(yaw) * Math.cos(elev)).normalize();
-  const petiole = makeSegment('petiole-' + f, 'Palmetto petiole ' + (f + 1), petioleStart, petioleDir, petioleLen, 0.032,
-   caudex.section.id, 'palmetto-frond', 165, 3.6, 2600);
-  asset.parts.push(petiole.section);
-
-  // Costapalmate fan radiating from the hastula at the tip of the petiole
-  const blades = 13;
-  const fanSpan = 3.8; // ~218° fan
-  const localForward = new Vector3(0, 1, 0);
-  const localNormal = worldDirToLocal(petioleDir, UP.clone().addScaledVector(petioleDir, 0.35).normalize());
-  const localSide = new Vector3().crossVectors(localForward, localNormal).normalize();
-  const fanPlaneUp = new Vector3().crossVectors(localSide, localForward).normalize();
-  const frondMat = f % 2 === 1 && rng() > 0.35 ? 'glaucous-blade' : 'palmetto-frond';
-
-  for (let b = 0; b < blades; b++) {
-   const u = b / (blades - 1) - 0.5;
-   const sweep = u * fanSpan;
-   const pleatTilt = (b % 2 === 0 ? 0.10 : -0.10) - 0.22 * Math.abs(u);
-   const leafDir = localForward.clone().multiplyScalar(Math.cos(sweep * 0.82))
-    .addScaledVector(localSide, Math.sin(sweep * 0.82))
-    .addScaledVector(fanPlaneUp, pleatTilt).normalize();
-   const len = (0.48 + 0.14 * (1 - Math.abs(u))) * (0.9 + 0.2 * rng());
-   const rootAz = Math.atan2(localSide.z, localSide.x) + sweep * 0.5;
-   const root = mountOnCapsule(petiole.section, petiole.length, rootAz, 0.18 + Math.abs(u) * 0.48);
-   addRibbon(petiole.section, 'leaflet-' + b, root, leafDir, fanPlaneUp,
-    len, 0.088, -0.44 - 0.24 * Math.abs(u), 0.36, frondMat, 0.72, 0.78, (b % 2 ? 0.25 : -0.25));
-  }
- }
- return asset;
+// Palms share the same editable stems and surface mounts as the other flora.
+export function growCoastalPalm(species, seed, options = {}) {
+ const profile = palmProfiles[species];
+ return buildPalm(species, options.id ?? 'example-' + species, options.name ?? profile.name,
+  seed, options, {makeSegment, mountOnCapsule, addRibbon, addDab});
 }
 
 // ---------------------------------------------------------------------------
@@ -1193,70 +1145,6 @@ function growSmoothCordgrass(id, name, seed) {
 }
 
 // ---------------------------------------------------------------------------
-// 19. Coastal Cabbage Palm (Sabal palmetto — Florida coastal hammock palm 5.5–8.5 m)
-// ---------------------------------------------------------------------------
-function growCabbagePalm(id, name, seed) {
- const rng = randomSequence(seed);
- const asset = {id, name, spacing: 0.11, duration: 3, parts: []};
- const leanAz = rng() * TAU;
-
- const t0 = makeSegment('trunk-low', 'Lower palm trunk', new Vector3(0, 0.02, 0),
-  axisVec(leanAz, 0.16 + 0.10 * rng()), 1.55 + 0.45 * rng(), 0.150, 'ground', 'palm-trunk', 72000, 240, 140000);
- const t1 = makeSegment('trunk-mid', 'Middle palm trunk', t0.tip,
-  axisVec(leanAz + 0.22 * centered(rng), 0.10 + 0.08 * rng()), 1.65 + 0.50 * rng(), 0.135, t0.section.id, 'palm-trunk', 48000, 165, 95000);
- const t2 = makeSegment('trunk-top', 'Upper palm crownshaft', t1.tip,
-  axisVec(leanAz - 0.15 * centered(rng), 0.08 + 0.06 * rng()), 1.55 + 0.45 * rng(), 0.120, t1.section.id, 'palm-trunk', 28000, 95, 65000);
- asset.parts.push(t0.section, t1.section, t2.section);
-
- // Fibrous criss-crossed persistent leaf-boot husks on upper trunk
- for (let s = 0; s < 6; s++) {
-  const phi = leanAz + s * GOLDEN;
-  const u = 0.25 + 0.65 * (s / 5);
-  addRibbon(t2.section, 'husk-' + s, mountOnCapsule(t2.section, u * t2.length, phi),
-   new Vector3(Math.cos(phi) * 0.42, 0.90, Math.sin(phi) * 0.42), UP,
-   0.28, 0.36, -0.22, 0.12, 'palm-trunk', 0.72, 0.68);
- }
-
- const fronds = 5;
- const crownBase = t2.tip.clone().addScaledVector(t2.dir, -0.08);
- for (let f = 0; f < fronds; f++) {
-  const yaw = leanAz + f * GOLDEN + 0.24 * centered(rng);
-  const elev = 0.22 + 0.58 * (f / (fronds - 1)) + 0.12 * centered(rng);
-  const pLen = 0.68 + 0.24 * rng();
-  const pDir = new Vector3(Math.cos(yaw) * Math.cos(elev), Math.sin(elev), Math.sin(yaw) * Math.cos(elev)).normalize();
-  const petiole = makeSegment('petiole-' + f, 'Palm frond ' + (f + 1), crownBase, pDir, pLen, 0.042,
-   t2.section.id, 'palmetto-frond', 380, 7.5, 4200);
-  asset.parts.push(petiole.section);
-
-  const blades = 13;
-  const fanSpan = 3.9;
-  const localForward = new Vector3(0, 1, 0);
-  const localNormal = worldDirToLocal(pDir, UP.clone().addScaledVector(pDir, 0.32).normalize());
-  const localSide = new Vector3().crossVectors(localForward, localNormal).normalize();
-  const fanPlaneUp = new Vector3().crossVectors(localSide, localForward).normalize();
-  const frondMat = f % 2 === 1 && rng() > 0.40 ? 'glaucous-blade' : 'palmetto-frond';
-
-  for (let b = 0; b < blades; b++) {
-   const u = b / (blades - 1) - 0.5;
-   const sweep = u * fanSpan;
-   const pleatTilt = (b % 2 === 0 ? 0.10 : -0.10) - 0.28 * Math.abs(u);
-   const leafDir = localForward.clone().multiplyScalar(Math.cos(sweep * 0.82))
-    .addScaledVector(localSide, Math.sin(sweep * 0.82))
-    .addScaledVector(fanPlaneUp, pleatTilt).normalize();
-   const len = (0.64 + 0.22 * (1 - Math.abs(u))) * (0.90 + 0.20 * rng());
-   const rootAz = Math.atan2(localSide.z, localSide.x) + sweep * 0.5;
-   const root = mountOnCapsule(petiole.section, petiole.length, rootAz, 0.18 + Math.abs(u) * 0.48);
-   addRibbon(petiole.section, 'leaflet-' + b, root, leafDir, fanPlaneUp,
-    len, 0.082, -0.58 - 0.22 * Math.abs(u), 0.38, frondMat, 0.72, 0.78, (b % 2 ? 0.25 : -0.25));
-  }
- }
- return asset;
-}
-
-// ---------------------------------------------------------------------------
-// Canonical Species Registry (indices 0..19) & Continuous Physiological Niche Functions
-// Calibrated to St. Andrews / Shell Island / Perdido Key FNAI transect zones.
-// ---------------------------------------------------------------------------
 export const COASTAL_SPECIES = [
  {
   id: 'coastal-reed',
@@ -1460,15 +1348,15 @@ export const COASTAL_SPECIES = [
   scientificName: 'Serenoa repens',
   guild: 'scrub',
   heightRange: [0.75, 1.45],
-  spreadRadius: 1.75,
-  ramets: [1, 3],
+  spreadRadius: 2.35,
+  ramets: [2, 4],
   minClearance: 1.10,
   allelopathic: false,
   conform: 0.0,
   maxRenderDist: 350,
   windSculpt: 0.08,
   canopyTint: [0.14, 0.26, 0.14],
-  grow: growSawPalmetto,
+  grow: (id, name, seed) => growCoastalPalm('saw-palmetto', seed, {id, name}),
   suitability(e) {
    const shore = smooth((e.shoreDistance - 48) / 8.0);
    const elev = band(e.elevation, 0.42, 5.4, 0.35);
@@ -1732,14 +1620,14 @@ export const COASTAL_SPECIES = [
   guild: 'woodland',
   heightRange: [5.4, 8.6],
   spreadRadius: 2.80,
-  ramets: [1, 2],
+  ramets: [1, 1],
   minClearance: 2.50,
   allelopathic: false,
   conform: 0.0,
   maxRenderDist: 380,
   windSculpt: 0.10,
   canopyTint: [0.14, 0.26, 0.14],
-  grow: growCabbagePalm,
+  grow: (id, name, seed) => growCoastalPalm('cabbage-palm', seed, {id, name}),
   suitability(e) {
    const shore = smooth((e.shoreDistance - 56.0) / 10.0);
    const elev = band(e.elevation, 0.45, 5.2, 0.32);

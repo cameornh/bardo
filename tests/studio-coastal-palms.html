@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8"><title>Shell Island palm survey</title>
+<style>
+ #asset-studio{display:block!important;height:auto!important}
+ #asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+ #asset-studio .studio-viewport{width:520px;height:340px}
+ body:has(#captures){overflow:auto!important;height:auto}
+ body:has(#captures) #asset-studio{display:none!important}
+ #captures{display:grid;max-width:1200px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+ figure{margin:0} img{width:100%;display:block} pre{white-space:pre-wrap}
+</style>
+<button id="start">Compare Panhandle palms</button>
+<script type="module" src="./studio-coastal-palms.js"></script>

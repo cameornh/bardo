@@ -1,5 +1,5 @@
 import {ImpactContacts} from './sound-contacts.js';
-import {ReedStand,instancedReed,stemGroups,reedContactFilter} from './reed-stand.js';
+import {ReedStand,MAX_WIND_REFERENCE_PARTS,instancedReed,stemGroups,reedContactFilter} from './reed-stand.js';
 import {MaterialWorld} from './material-world.js';
 import {PaintedHinges} from './painted-hinges.js';
 import {BearingLoad} from './bearing-load.js';
@@ -99,7 +99,7 @@ export class StudioPhysics {
     const key=asset.id+':'+p.id;
     if(!cache.has(key))cache.set(key,p.stamps.length===1?collisionProxy(p):await this.proxy(p));
     const original=cache.get(key);if(!original.shapes.length)continue;
-    if(++total>(this.reference?128:32))throw Error('Physics preview is limited to 32 parts');
+    if(++total>(this.reference?MAX_WIND_REFERENCE_PARTS:32))throw Error(this.reference?'Wind reference part limit exceeded':'Physics preview is limited to 32 parts');
     this.instantiatePart(library,materials,i,asset,p,im,original,partCount);
     await new Promise(resolve=>setTimeout(resolve,0));
    }

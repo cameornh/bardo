@@ -6,9 +6,17 @@ import {REED_TILE} from './wetland.js';
 
 const rad=Math.PI/180;
 export const MAX_ACTIVE_CROWNS=12;
+export const MAX_WIND_REFERENCE_PARTS=224;
 export function reedFamily(library){
  const members=library.families.find(f=>f.id==='example-rushes')?.members??[];
- return members.map(m=>library.assets.find(a=>a.id===m.assetId));
+ const assets=members.map(m=>library.assets.find(a=>a.id===m.assetId));
+ const local=new Set(assets.map(a=>a?.speciesId));
+ const placed=new Set(library.world.instances.map(i=>i.assetId));
+ for(const a of library.assets){
+  const role=a.ecology?.palmRole;
+  if(role && !assets.includes(a) && (placed.has(a.id) || (role==='recruit'&&local.has(a.speciesId))))assets.push(a);
+ }
+ return assets;
 }
 export function instancedReed(asset){
  return !!asset?.parts.length&&asset.parts.every(p=>p.stamps.length===1&&p.stamps[0].shape==='capsule'&&p.stamps[0].mode==='add'&&
@@ -151,7 +159,10 @@ export class ReedStand{
   const eligible=this.assets.filter(a=>instancedReed(a));
   const totalParts=eligible.reduce((n,a)=>n+a.parts.length,0);
   const count=eligible.length===1?Math.min(3,Math.floor(32/(eligible[0]?.parts.length||1))):(totalParts*2<=96?2:1);
+  let remaining=MAX_WIND_REFERENCE_PARTS;
   for(const [variant,a] of this.assets.entries())if(instancedReed(a))for(let i=0;i<count;i++){
+   if(a.parts.length>remaining)break;
+   remaining-=a.parts.length;
    const index=this.samples.length,site={id:'wind/'+index,x:index*10,y:0,z:0,yaw:2*Math.PI*i/count,size:1,variant};
    const sample={site,inverse:crownTransform(site).invert(),instance:placement(site,a)};
    this.samples.push(sample);this.exposures[variant].push(sample);

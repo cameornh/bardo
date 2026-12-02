@@ -6,7 +6,7 @@ import {randomSequence} from './family.js';
 import {DEFAULT_COASTAL_CLIMATE} from './coastal-climate.js';
 import {
  COASTAL_SPECIES, SPECIES_BY_ID, growCoastalSpecies,
- growCrown, installCoastalMaterials, speciesSuitability
+ growCrown, growCoastalPalm, installCoastalMaterials, speciesSuitability
 } from './coastal-flora.js';
 import {installCoastalFaunaAssets, installCoastalFaunaMaterials} from './coastal-fauna-assets.js';
 
@@ -25,7 +25,9 @@ const FOCAL_IDS = [
 export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOverrides = null) {
  const rng = randomSequence(seed);
  const family = library.families.find(f => f.id === 'example-rushes');
- const oldIds = family.members.map(m => m.assetId);
+ const previousPalms = library.families.find(f => f.id === 'example-panhandle-palms');
+ const oldIds = [...family.members, ...(previousPalms?.members ?? [])].map(m => m.assetId);
+ if(previousPalms)library.families = library.families.filter(f => f !== previousPalms);
  library.assets = library.assets.filter(a => !oldIds.includes(a.id));
 
  const climate = {...DEFAULT_COASTAL_CLIMATE, ...(climateOverrides || {})};
@@ -58,6 +60,24 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
   family.members.push({assetId: a.id, weight: 1});
   generated.set(spec.id, a);
  }
+ // The St. Andrews inventory records saw and cabbage palms. Dwarf and needle
+ // palms belong to wetter regional hammocks and enter this world through placement.
+ const palmMembers = ['saw-palmetto', 'cabbage-palm'].map(id=>({assetId:'example-'+id, weight:1}));
+ const addPalm = (species, suffix, label, options, role) => {
+  const id='example-'+species+suffix;
+  const asset=growCoastalPalm(species,seed ^ (0x47d42e1*(palmMembers.length+1)),{...options,id,name:label});
+  asset.ecology={...generated.get(species)?.ecology, scientificName:asset.palm.scientificName, palmRole:role, maxRenderDist:role==='recruit'?120:220};
+  library.assets.push(asset);
+  palmMembers.push({assetId:id,weight:1});
+ };
+ addPalm('saw-palmetto','-young','Young saw palmetto',{maturity:.15},'recruit');
+ addPalm('cabbage-palm','-young','Trunkless cabbage palm',{maturity:.42},'recruit');
+ addPalm('dwarf-palmetto','','Dwarf palmetto',{},'regional');
+ addPalm('needle-palm','','Needle palm · female',{sex:'female'},'regional');
+ addPalm('needle-palm','-male','Needle palm · male',{sex:'male'},'regional');
+ addPalm('dwarf-palmetto','-young','Young dwarf palmetto',{maturity:.15},'regional');
+ addPalm('needle-palm','-young','Young needle palm',{maturity:.15},'regional');
+ library.families.push({id:'example-panhandle-palms',name:'Panhandle palms',members:palmMembers});
  installCoastalFaunaAssets(library, seed);
 
  // Place a curated 6-species focal transect near the opening swale/foredune bank

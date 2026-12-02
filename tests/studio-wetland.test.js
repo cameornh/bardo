@@ -595,8 +595,8 @@ test('zone-gated Wetland terrain/balds stay continuous, windWorld skips Material
  reeds.configure(assets,lib.materials,placed);
  const fullLod0=reeds.group.children.filter(m=>m.userData.hasCoreSibling);
  const coreLod0=reeds.group.children.filter(m=>m.userData.lod0Core);
- assert.equal(fullLod0.length,COASTAL_SPECIES.length);
- assert.equal(coreLod0.length,COASTAL_SPECIES.length);
+ assert.equal(fullLod0.length,assets.length);
+ assert.equal(coreLod0.length,assets.length);
  const vp=land.transectViewpoints().swale;
  const cam=new PerspectiveCamera(48,1.0,0.03,10000);
  cam.position.set(...vp.position);cam.lookAt(...vp.target);

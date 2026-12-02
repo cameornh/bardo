@@ -74,7 +74,7 @@ export function lodBlendWeights(dist,maxRange=280,speedScale=1){
 // Uniform survival ensures flowers/accents never outlive their supporting leaves and stems.
 export function isPrimaryCoastalMark(mark,index){
  if(mark.id.startsWith('plate-')||mark.id.startsWith('buttress-')||mark.id.startsWith('areole-')||mark.id.startsWith('cladode-b-'))return false;
- if(mark.id.startsWith('cladode-')||mark.id.startsWith('husk-'))return true;
+ if(mark.id.startsWith('fan-web-')||mark.id.startsWith('cladode-')||mark.id.startsWith('husk-'))return true;
  const rank=(index*GOLDEN_FRAC)%1;
  return rank<0.56;
 }
@@ -297,6 +297,11 @@ export function fitCovarianceEllipsoids(asset,materials,seasonFor){
   const pid=part.id;
   let unitKey=pid;
   const isShoot=pid.startsWith('base-')||pid.startsWith('tip-');
+  if(asset.palm && pid.startsWith('petiole-')){
+   // Pool neighbouring fans so the bounded far crown still covers every azimuth.
+   const az=Math.atan2(pB.z-pA.z,pB.x-pA.x);
+   unitKey='fan-sector-'+(Math.round(az*5/(2*Math.PI))+5)%5;
+  }
   if(isShoot)unitKey='shoot-'+pid.slice(pid.indexOf('-')+1);
   const unit=getUnit(unitKey);
   if(isShoot)unit.isShoot=true;

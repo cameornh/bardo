@@ -477,8 +477,13 @@ export class Wetland {
  // Deterministic, travel-order-independent clonal recruitment across all active coastal species.
  crowns(tx, tz, assetsOrCount = COASTAL_SPECIES.length) {
   const speciesPool = [];
+  const recruits = new Map();
   if (Array.isArray(assetsOrCount)) {
    for (const [variant, a] of assetsOrCount.entries()) {
+    if(a?.ecology?.palmRole){
+     if(a.ecology.palmRole==='recruit')recruits.set(a.speciesId,variant);
+     continue;
+    }
     const spec = SPECIES_BY_ID.get(a?.speciesId) ?? COASTAL_SPECIES.find(s => a?.id === 'example-' + s.id || a?.name === s.name) ?? COASTAL_SPECIES[0];
     speciesPool.push({variant, spec});
    }
@@ -504,8 +509,12 @@ export class Wetland {
    const colonyScale = (denseHummock ? 0.84 : 0.78) + 0.34 * r();
    const clearScale = denseHummock ? 0.56 : 0.72;
    for (let j = 0; j < count; j++) {
-    const angle = orientation + j * 2.39996 + 0.45 * r();
-    const reach = j ? Math.sqrt(r()) * spec.spreadRadius : 0;
+    // A Serenoa colony follows creeping, occasionally forked rhizomes.
+    const azimuthJitter = r();
+    const saw = spec.id === 'saw-palmetto';
+    const angle = saw ? orientation + (j === 2 ? Math.PI : 0) + .59*(azimuthJitter-.5)
+                      : orientation + j * 2.39996 + .45*azimuthJitter;
+    const reach = !j ? 0 : spec.spreadRadius * (saw ? (j === 3 ? .87 : .50) + .13*r() : Math.sqrt(r()));
     const x = cx + reach * Math.cos(angle), z = cz + reach * Math.sin(angle);
     const y = this.height(x, z);
     const env = this.environment(x, z, y);
@@ -516,9 +525,13 @@ export class Wetland {
     const size = Math.max(0.45, Math.min(1.45, colonyScale * plast.sizeScale));
     const slopeX = (this.height(x + 0.4, z) - y) / 0.4;
     const slopeZ = (this.height(x, z + 0.4) - y) / 0.4;
+    const recruit=recruits.get(spec.id);
+    // Long-lived, trunkless Sabal establishment; a few Serenoa crowns are
+    // young seedlings among mature clonal ramets. Site age survives streaming.
+    const young=recruit!==undefined && hash(x+this.x,z+this.z)<(spec.id==='cabbage-palm'?.34:.12);
     out.push({
      id: 'stand/' + tx + '/' + tz + '/' + founderIdx + '/' + j,
-     x, y, z, yaw: r() * Math.PI * 2, size, variant, speciesId: spec.id,
+     x, y, z, yaw: r() * Math.PI * 2, size, variant:young?recruit:variant, speciesId: spec.id,
      subVariant: r() < 0.5 ? 0 : 1,
      vitality: plast.vitality, leanX: plast.leanX, leanZ: plast.leanZ,
      slopeX, slopeZ,
@@ -588,6 +601,26 @@ export class Wetland {
    emitColony(chosen, cx, cz, i, patch);
   }
   return out;
+ }
+
+ // Frame a real established crown. This local search runs only on a camera request.
+ palmView(assets, origin) {
+  const tx = Math.floor(origin[0]/REED_TILE), tz = Math.floor(origin[2]/REED_TILE);
+  let best, distance = Infinity;
+  for(let ring=0; ring<=2 && !best; ring++){
+   for(let dz=-ring; dz<=ring; dz++)for(let dx=-ring; dx<=ring; dx++){
+    if(Math.max(Math.abs(dx),Math.abs(dz))!==ring)continue;
+    for(const p of this.crowns(tx+dx,tz+dz,assets)){
+     if(p.speciesId!=='cabbage-palm' || assets[p.variant]?.ecology?.palmRole)continue;
+     const d=Math.hypot(p.x-origin[0],p.z-origin[2]);
+     if(d<distance){best=p;distance=d;}
+    }
+   }
+  }
+  if(!best)return null;
+  const {x,y,z,size}=best, reach=14.5*size;
+  const eyeX=x-INLAND_DIR_X*reach, eyeZ=z-INLAND_DIR_Z*reach;
+  return {target:[x,y+4*size,z],position:[eyeX,Math.max(y+2*size,this.height(eyeX,eyeZ)+1.7),eyeZ]};
  }
 
  // Deterministic coastal transect camera viewpoints grounded in actual survey topography.
