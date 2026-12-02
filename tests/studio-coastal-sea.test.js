@@ -60,6 +60,22 @@ test('blooms are brief, intermittent and ceiling-bounded across procedural surve
  assert.ok(bloomConcentration(2187,58,22)>.95);
  assert.equal(bloomConcentration(2187,155,22),0);
 });
+test('a skipped update advects existing foam and retains the previous breaking frame',()=>{
+ const sea=new WindSea(9,60);sea.coastal=coast;sea.organicLoad=.7;
+ for(let tick=0;tick<=18;tick++)sea.sampleTime(tick/6);
+ const field=sea.foamHistory,foam=field.current.slice(),breaking=field.breaking.slice();
+ assert.ok(Math.max(...foam)>.1);
+ sea.sampleTime(20/6);
+ assert.deepEqual(field.previous,foam);
+ for(let i=0;i<breaking.length;i+=4){
+  assert.equal(field.breaking[i],breaking[i+2]);assert.equal(field.breaking[i+1],breaking[i+3]);
+ }
+ sea.organicLoad=0;sea.sampleTime(21/6);
+ assert.equal(Math.max(...field.current),0);
+ assert.ok(Math.max(...field.breaking)>128,'clean breaking water still mechanically excites a bloom');
+ sea.setWind(0,60);sea.sampleTime(4);
+ assert.equal(Math.max(...field.breaking),0);
+});
 test('floating wrack preserves world positions across camera motion, drifts and excludes ponds',()=>{
  const sea=new WindSea(8,60);sea.coastal=coast;
  function positions(x){const hits=[];visitFloatingWrack(sea,{x,z:0},1,(px,pz)=>hits.push([px,pz].join('/')));return hits;}

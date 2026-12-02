@@ -57,20 +57,32 @@ export class WhitewaterView{
    #endif
    flat varying vec3 centerView,surfaceNormal;varying vec2 gaussian;varying vec4 appearance;flat varying vec2 brushSeed;void main(){
     gl_FragDepth=gl_FragCoord.z;
+    float contact=1.;
     if(appearance.z<.5){
      vec2 uv=gl_FragCoord.xy/viewport;
      vec3 ray=vec3((2.*uv-1.)/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.);
-     float denom=dot(surfaceNormal,ray);if(abs(denom)<.035)discard;
+     float denom=dot(surfaceNormal,ray);
+     #ifdef COASTAL_PIGMENT
+      if(abs(denom)<.004)discard;
+      contact=smoothstep(.004,.05,abs(denom));
+     #else
+      if(abs(denom)<.035)discard;
+     #endif
      float t=dot(centerView,surfaceNormal)/denom;if(t<.03)discard;
      vec4 clip=projectionMatrix*vec4(ray*t,1.);
      float z=.5+.5*clip.z/clip.w,wet=texture2D(bulkDepth,uv).r;
      float metres=clamp(.014*t,.045,.24);
      vec4 allowance=projectionMatrix*vec4(ray*(t+metres),1.);
      float err=abs(.5+.5*allowance.z/allowance.w-z);
-     if(wet>=1.||z>wet+err)discard;
+     if(wet>=1.)discard;
+     #ifdef COASTAL_PIGMENT
+      contact*=1.-smoothstep(.15,1.25,(z-wet)/max(err,1.e-9));
+     #else
+      if(z>wet+err)discard;
+     #endif
      gl_FragDepth=min(z,wet-.00000012);
     }
-    float alpha=appearance.x*exp(-.5*dot(gaussian,gaussian));
+    float alpha=contact*appearance.x*exp(-.5*dot(gaussian,gaussian));
     if(appearance.w<0.&&submerged>.5)alpha*=exp(-.20*length(centerView));
     #ifdef COASTAL_PIGMENT
      if(coastalWater.x>.5 && appearance.z<.5)alpha*=exp2((texture2D(grainMap,brushUV).a-.5)*.9);

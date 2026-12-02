@@ -14,7 +14,9 @@ export const shoreFrameGLSL=`
   float column=dot(p.xz,shoreAxis)/${SURF_STEP}.-surfWindow.x;
   if(column<0.||column>=${SURF_COLUMNS-1}.)return;
   int i=int(floor(column));float u=fract(column),c=dot(p.xz,shoreNormal);
-  float dist=length(p.xz-cameraPosition.xz),fade=1.-smoothstep(65.,135.,dist);
+  // Finish the handoff inside the refined cells. A lone folded vertex on the
+  // outer grid would otherwise spread its white lip over its entire triangle fan.
+  float dist=length(p.xz-cameraPosition.xz),fade=1.-smoothstep(34.,54.,dist);
   if(fade<=0.)return;
   for(int k=0;k<2;k++){
    vec4 l=texelFetch(surfSections,ivec2(i,k),0),r=texelFetch(surfSections,ivec2(i+1,k),0);

@@ -1,3 +1,5 @@
+import {INLAND_DIR_X,INLAND_DIR_Z} from './coastal-climate.js';
+
 // An event calendar for one procedural coast. The Florida Panhandle has confirmed
 // Noctiluca events, but no local census of nights with visible luminous surf.
 function random(seed,salt){
@@ -49,20 +51,37 @@ export class FoamHistory{
  constructor(n,band){
   this.n=n;this.band=band;this.last=-Infinity;this.mix=1;this.version=0;
   this.previous=new Float32Array(n*n);this.current=new Float32Array(n*n);
+  // Two bracketing frames, each with an open-water and shallow-water fraction.
+  // Mipmaps then average already breaking crests, including subpixel ones.
+  this.breaking=new Uint8Array(4*n*n);
  }
  step(sea,t){
   const hz=6,tick=Math.floor(t*hz),band=this.band,n=this.n;
   this.mix=t*hz-tick;
   if(this.last===tick)return;
   [this.previous,this.current]=[this.current,this.previous];
-  if(tick!==this.last+1)this.previous.fill(0);
+  const lifetime=1.1+5.4*sea.organicLoad;
+  const elapsed=(tick-this.last)/hz,reset=elapsed<=0||elapsed>6*lifetime;
+  if(reset||!sea.organicLoad)this.previous.fill(0);
   this.last=tick;this.version++;
-  if(!sea.organicLoad){this.current.fill(0);this.previous.fill(0);return;}
-  const cell=band.metres/n,dt=1/hz,retained=Math.exp(-dt/(1.1+5.4*sea.organicLoad));
+  const cell=band.metres/n,dt=reset?1/hz:elapsed,retained=Math.exp(-dt/lifetime);
+  const productionTime=lifetime*(1-retained);
+  const normalX=INLAND_DIR_X*band.cos+INLAND_DIR_Z*band.sin;
+  const normalZ=INLAND_DIR_Z*band.cos-INLAND_DIR_X*band.sin;
   const h0=band.frames[0],h1=band.frames[1],blend=band.mix;
   for(let z=0;z<n;z++)for(let x=0;x<n;x++){
    const i=x+n*z,h=h0[i]+(h1[i]-h0[i])*blend;
    const rise=(h1[i]-h0[i])*band.hz;
+   const gx=h0[((x+1)&(n-1))+z*n]-h0[((x-1)&(n-1))+z*n];
+   const gz=h0[x+((z+1)&(n-1))*n]-h0[x+((z-1)&(n-1))*n];
+   const face=-(gx*normalX+gz*normalZ)/(2*cell),drive=rise+1.7*face;
+   const crest=smooth((h-.02)/.30),ocean=crest*smooth((drive-.07)/.42);
+   const shoal=Math.max(crest*smooth((drive+.02)/.28),smooth((h-.06)/.42)*smooth((face+.30*rise+.05)/.18));
+   const activity=this.breaking,j=4*i;
+   activity[j]=activity[j+2];activity[j+1]=activity[j+3];
+   activity[j+2]=Math.round(255*ocean);activity[j+3]=Math.round(255*shoal);
+   if(reset||!sea.speed){activity[j]=activity[j+2];activity[j+1]=activity[j+3];}
+   if(!sea.organicLoad){this.current[i]=0;continue;}
    const produced=smooth((h-.09)/.32)*smooth((rise-.07)/.45);
    const vx=.019*sea.airX+.50*h, vz=.019*sea.airZ+1.05*h;
    const sx=x-dt*(band.cos*vx+band.sin*vz)/cell,sz=z-dt*(-band.sin*vx+band.cos*vz)/cell;
@@ -70,7 +89,7 @@ export class FoamHistory{
    const left=a&(n-1),right=(a+1)&(n-1),lo=(b&(n-1))*n,hi=((b+1)&(n-1))*n;
    const p=this.previous;
    const old=(1-v)*((1-u)*p[lo+left]+u*p[lo+right])+v*((1-u)*p[hi+left]+u*p[hi+right]);
-   this.current[i]=Math.min(1,old*retained+dt*1.8*produced);
+   this.current[i]=Math.min(1,old*retained+productionTime*1.8*produced);
   }
  }
 }
