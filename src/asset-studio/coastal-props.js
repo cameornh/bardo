@@ -1,3 +1,4 @@
+import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL, benthicWave} from './coastal-benthos.js';
 import {coastalBrush} from './coastal-brush.js';
 // Subtle, physically deposited static coastal detritus & benthic seafloor habitat
 // for Shell Island / St. Andrews State Park:
@@ -156,9 +157,9 @@ export function coastalPropsForTile(land, tx, tz) {
   if (sh < minH) minH = sh;
   if (sh > maxH) maxH = sh;
  }
- if (maxD < -36 || maxH < sea - 3.0) return {ellipsoids: [], items: []};
+ if (maxD < -75 || maxH < Math.min(0,sea) - 3.2) return {ellipsoids: [], items: []};
 
- const hasNearshore = minD < 2 && minH < sea - 0.14;
+ const hasNearshore = minD < 2 && minH < -.14;
  const hasBeach = maxD > 0.5 && minD < 28;
  const hasBlowout = maxD > 20 && minD < 78;
  const hasScrub = maxD > 62 && minD < 226;
@@ -542,6 +543,28 @@ export function coastalPropsForTile(land, tx, tz) {
   return {ok, sh, group: g};
  };
 
+ // A colony is admitted whole, so reaching a tile budget cannot sever a
+ // branch or leave an invisible pickup. Reserve room for shells and wrack.
+ const colony = (generate) => {
+  const first=ellipsoids.length,limit=MAX_TILE_ELLIPSOIDS-24;
+  if(first>=limit)return;
+  const previousIndices=activeGroup?.indices.length;
+  const item=generate((x,y,z,axes,color,rough,range,root,trait)=>{
+   if(pushEllipsoid(x,y,z,axes,...color,rough,range)&&trait){
+    const e=ellipsoids[ellipsoids.length-1];
+    e.benthic=[x-root[0],y-root[1],z-root[2],trait];
+   }
+  });
+  if(!item||ellipsoids.length>limit||ellipsoids.length===first){
+   ellipsoids.length=first;
+   if(activeGroup)activeGroup.indices.length=previousIndices;
+   return;
+  }
+  item.label=PROP_LABELS[item.materialId];
+  pushItem(item);
+  return item;
+ };
+
  // Helper to clamp an axis-oriented submerged shoot/tuft safely <= sea - 0.16
  const emitSubmergedBlade = (bx, bz, bh, az, tilt, maxLen, sideLen, thick, col, ceilingY, maxR) => {
   const room = ceilingY - bh;
@@ -573,120 +596,75 @@ export function coastalPropsForTile(land, tx, tz) {
  // Layer A1: Submerged Seafloor Benthic Pass (stratified 5x5 when hasNearshore || hasBay)
  // ---------------------------------------------------------------------------
  if (hasNearshore || hasBay) {
-  for (let gz = 0; gz < 5; gz++) for (let gx = 0; gx < 5; gx++) {
+  const meanSea=0;
+  const order=tileHash(tx,tz,land.seed)%25;
+  for (let i=0;i<25;i++) {
+   const site=(order+11*i)%25,gx=site%5,gz=Math.floor(site/5);
+   const rng=randomSequence(tileHash(5*tx+gx,5*tz+gz,land.seed^0x49cfda1b));
    if (ellipsoids.length >= MAX_TILE_ELLIPSOIDS) break;
    const px = (tx + (gx + 0.10 + 0.80 * rng()) / 5) * REED_TILE;
    const pz = (tz + (gz + 0.10 + 0.80 * rng()) / 5) * REED_TILE;
    const d = land.shoreDistance(px, pz);
-   if (!((d >= -34 && d <= -2.8) || d > 222)) continue;
+   if (!((d >= -72 && d <= -2.8) || d > 222)) continue;
    const h = land.height(px, pz);
-   if (h >= sea - 0.22 || h <= sea - 2.95) continue;
+   if (h >= meanSea - 0.22 || h <= meanSea - 2.95) continue;
    const {slope} = surfaceNormalAndSlope(land, px, pz, h);
    if (slope > 0.38) continue;
 
    const patch = bedPatch(px + originX, pz + originZ);
-   const depth = sea - h;
+   const depth = meanSea - h;
 
+   const habitat=benthicHabitat(depth,d,slope,patch);
    // 1. Craggy Karstic Gulf limestone reef outcrops + attached sponges & sea-whip gorgonians
-   if (d >= -32 && d <= -5.0 && depth >= 0.42 && depth <= 2.75 && patch > 0.34 && rng() < 0.36) {
+   if (d >= -66 && d <= -5.0 && depth >= 0.44 && depth <= 2.85 && smooth2((px+originX)/9,(pz+originZ)/9)>.57 && rng()<.58) {
     const boulders = 6 + Math.floor(rng() * 3);
-    let placedLedge = false;
-    let ledgeTopY = h + 0.05;
+    const perches=[];
     for (let s = 0; s < boulders; s++) {
      const rx = px + (rng() - 0.5) * 0.68, rz = pz + (rng() - 0.5) * 0.68;
      const rh = land.height(rx, rz);
-     const room = sea - 0.22 - rh;
+     const room = meanSea - 0.22 - rh;
      if (room < 0.10) continue;
      const rn = surfaceNormalAndSlope(land, rx, rz, rh);
      const yaw = rng() * Math.PI * 2;
      const tilt = (rng() - 0.5) * 0.65;
      const nrx = rn.nx + Math.cos(yaw) * tilt, nry = rn.ny, nrz = rn.nz + Math.sin(yaw) * tilt;
      const nLen = Math.hypot(nrx, nry, nrz) || 1;
-     const len = 0.11 + 0.11 * rng();
+     const len = 0.21 + 0.33 * rng();
      const wid = len * (0.45 + 0.22 * rng());
      const thk = Math.min(0.09 + 0.10 * rng(), room * 0.78);
      const axes = makeAxes(nrx / nLen, nry / nLen, nrz / nLen, Math.cos(yaw), Math.sin(yaw), len, wid * 0.5, thk * 0.5);
      const tCol = 0.78 + 0.44 * rng();
      if (pushEllipsoid(rx, rh + thk * 0.38, rz, axes, 0.048 * tCol, 0.056 * tCol, 0.036 * tCol, 0.94, 64)) {
-      placedLedge = true;
-      ledgeTopY = Math.max(ledgeTopY, rh + thk * 0.62);
+      perches.push(perchTop(ellipsoids[ellipsoids.length-1]));
      }
     }
-    if (placedLedge) {
-     items.push({x: px, y: Math.min(sea - 0.22, h + 0.06), z: pz, r: 0.54, materialId: 'limestone-ledge', label: PROP_LABELS['limestone-ledge']});
-     // Perched Gulf reef sponges
-     if (sea - ledgeTopY > 0.24) {
-      const sponges = 3 + Math.floor(rng() * 3);
-      const spRoll = rng();
-      const spCol = spRoll < 0.45 ? [0.34, 0.21, 0.075] : spRoll < 0.75 ? [0.15, 0.14, 0.075] : [0.30, 0.12, 0.078];
-      let addedSponge = false;
-      for (let k = 0; k < sponges; k++) {
-       const sx = px + (rng() - 0.5) * 0.56, sz = pz + (rng() - 0.5) * 0.56;
-       const sh = Math.max(land.height(sx, sz) + 0.04, ledgeTopY - 0.02);
-       const rad = 0.042 + 0.040 * rng();
-       const ht = Math.min(0.08 + 0.07 * rng(), (sea - 0.20 - sh) * 0.85);
-       if (ht < 0.03) continue;
-       const axes = [0, ht * 0.5, 0, rad, 0, 0, 0, 0, rad * 0.92];
-       if (pushEllipsoid(sx, sh + ht * 0.45, sz, axes, spCol[0], spCol[1], spCol[2], 0.82, 58)) addedSponge = true;
-      }
-      if (addedSponge) {
-       items.push({x: px, y: Math.min(sea - 0.20, ledgeTopY + 0.05), z: pz, r: 0.36, materialId: 'sea-sponge', label: PROP_LABELS['sea-sponge']});
-      }
+    if(perches.length){
+     perches.sort((a,b)=>b.y-a.y);
+     const high=perches[0];
+     items.push({x:high.x,y:Math.min(meanSea-.16,high.y),z:high.z,r:.46,materialId:'limestone-ledge',label:PROP_LABELS['limestone-ledge']});
+     if(rng()<.76){
+      const root=[high.x,high.y,high.z];
+      colony(emit=>seaWhip(root,meanSea-.11-high.y,habitat.scour,rng,emit));
      }
-     // Perched sea-whip gorgonians
-     if (sea - ledgeTopY > 0.28 && rng() < 0.82) {
-      const whips = 4 + Math.floor(rng() * 3);
-      const wCol = rng() < 0.6 ? [0.40, 0.26, 0.09] : [0.26, 0.11, 0.18];
-      let addedWhip = false;
-      for (let k = 0; k < whips; k++) {
-       const wx = px + (rng() - 0.5) * 0.54, wz = pz + (rng() - 0.5) * 0.54;
-       const wh = Math.max(land.height(wx, wz) + 0.04, ledgeTopY - 0.02);
-       const ok = emitSubmergedBlade(wx, wz, wh, rng() * Math.PI * 2, 0.18 + 0.28 * rng(), 0.16 + 0.18 * rng(), 0.014, 0.011, wCol, sea - 0.22, 60);
-       if (ok) addedWhip = true;
-      }
-      if (addedWhip) {
-       items.push({x: px, y: Math.min(sea - 0.22, ledgeTopY + 0.09), z: pz, r: 0.36, materialId: 'sea-whip', label: PROP_LABELS['sea-whip']});
-      }
+     const ledge=perches.find(p=>Math.hypot(p.x-high.x,p.z-high.z)>.20);
+     if(ledge&&rng()<.61){
+      colony(emit=>reefSponge([ledge.x,ledge.y,ledge.z],meanSea-.12-ledge.y,rng,emit));
      }
      continue;
     }
    }
 
-   // 2. Lush depth-zoned submerged seagrass beds (Shoal grass, Turtle grass, Manatee grass)
-   if (patch > 0.22 && rng() < (0.58 + 0.32 * (patch - 0.22))) {
-    const blades = 7 + Math.floor(rng() * 5);
-    let spMat = 'seagrass-bed';
-    let spCol = [0.045, 0.118, 0.052];
-    let bWid = 0.030 + 0.018 * rng();
-    let bMaxLen = 0.22 + 0.20 * rng();
-    if (depth < 0.75 && (depth < 0.50 || rng() < 0.65)) {
-     spMat = 'shoal-grass';
-     spCol = [0.065, 0.160, 0.058];
-     bWid = 0.014 + 0.009 * rng();
-     bMaxLen = 0.15 + 0.14 * rng();
-    } else if (depth > 0.88 && d <= -5 && rng() < 0.45) {
-     spMat = 'manatee-grass';
-     spCol = [0.080, 0.175, 0.062];
-     bWid = 0.016 + 0.008 * rng();
-     bMaxLen = 0.24 + 0.24 * rng();
-    }
-    let placedGrass = false;
-    const subClusters = patch > 0.52 ? 3 : 2;
-    for (let sc = 0; sc < subClusters && ellipsoids.length < 305; sc++) {
-     const scx = sc === 0 ? px : px + (rng() - 0.5) * 1.35;
-     const scz = sc === 0 ? pz : pz + (rng() - 0.5) * 1.35;
-     const subBlades = 5 + Math.floor(rng() * 2);
-     for (let b = 0; b < subBlades && ellipsoids.length < 305; b++) {
-      const bx = scx + (rng() - 0.5) * 0.44, bz = scz + (rng() - 0.5) * 0.44;
-      const bh = land.height(bx, bz);
-      if (bh >= sea - 0.20) continue;
-      const tone = 0.82 + 0.36 * rng();
-      const ok = emitSubmergedBlade(
-       bx, bz, bh, rng() * Math.PI * 2, 0.22 + 0.44 * rng(),
-       bMaxLen, bWid, 0.008, [spCol[0] * tone, spCol[1] * tone, spCol[2] * tone],
-       sea - 0.16, 64 + 12 * rng()
-      );
-      if (ok) placedGrass = true;
+   // Adjacent sites share suitability, while individual shoots and branches
+   // vary within the patch. Loose red algae can lodge *inside* a grass bed.
+   const placedGrass=rng()<habitat.cover*.86 &&
+    colony(emit=>meadow(land,px,pz,meanSea,habitat,rng,emit));
+   if (placedGrass) {
+    if(rng()<.08+.26*habitat.cover){
+     const ax=px+(rng()-.5)*.25,az=pz+(rng()-.5)*.25,ay=land.height(ax,az);
+     if(ay<meanSea-.20){
+      beginGroup(ax,az,.16,.25,false);
+      if(!colony(emit=>macroalga([ax,ay,az],meanSea-.12-ay,true,rng,emit)))groups.pop();
+      activeGroup=null;
      }
     }
     // Stiff pen shell clusters embedded vertically near seagrass edges
@@ -699,18 +677,15 @@ export function coastalPropsForTile(land, tx, tz) {
       const okPen = emitSubmergedBlade(
        ppx, ppz, pph, rng() * Math.PI * 2, 0.12 + 0.16 * rng(),
        0.11 + 0.06 * rng(), 0.038 + 0.018 * rng(), 0.012, [0.085, 0.070, 0.060],
-       sea - 0.18, 52
+       meanSea - 0.18, 52
       );
       if (okPen) addedPen = true;
      }
      if (addedPen) {
-      items.push({x: px, y: Math.min(sea - 0.18, h + 0.07), z: pz, r: 0.34, materialId: 'pen-shell', label: PROP_LABELS['pen-shell']});
+      items.push({x: px, y: Math.min(meanSea - 0.18, h + 0.07), z: pz, r: 0.34, materialId: 'pen-shell', label: PROP_LABELS['pen-shell']});
      }
     }
-    if (placedGrass) {
-     items.push({x: px, y: Math.min(sea - 0.16, h + 0.10), z: pz, r: 0.44, materialId: spMat, label: PROP_LABELS[spMat]});
-     continue;
-    }
+    continue;
    }
 
    // 3. Live keyhole sand dollar beds resting in shallow clear sand troughs
@@ -721,7 +696,7 @@ export function coastalPropsForTile(land, tx, tz) {
     for (let k = 0; k < dollars; k++) {
      const dxp = px + (rng() - 0.5) * 0.95, dzp = pz + (rng() - 0.5) * 0.95;
      const dh = land.height(dxp, dzp);
-     if (dh >= sea - 0.24) continue;
+     if (dh >= meanSea - 0.24) continue;
      const dg = beginGroup(dxp, dzp, 0.05, 0.14, false);
      const dn = surfaceNormalAndSlope(land, dxp, dzp, dh);
      const rad = 0.032 + 0.016 * rng();
@@ -735,33 +710,15 @@ export function coastalPropsForTile(land, tx, tz) {
     }
     if (addedDollar) {
      activeGroup = firstDG;
-     pushItem({x: px, y: Math.min(sea - 0.24, h + 0.02), z: pz, r: 0.45, materialId: 'live-sand-dollar', label: PROP_LABELS['live-sand-dollar']});
+     pushItem({x: px, y: Math.min(meanSea - 0.24, h + 0.02), z: pz, r: 0.45, materialId: 'live-sand-dollar', label: PROP_LABELS['live-sand-dollar']});
      activeGroup = null;
      continue;
     }
    }
 
-   // 4. Benthic drift macroalgae clumps (burgundy Gracilaria & green Halimeda/Caulerpa)
-   if (depth >= 0.32 && rng() < 0.32) {
-    const lobes = 3 + Math.floor(rng() * 3);
-    const isRed = rng() < 0.55;
-    const baseC = isRed ? [0.22, 0.075, 0.065] : [0.10, 0.21, 0.085];
-    let addedAlg = false;
-    beginGroup(px, pz, 0.16, 0.25, false);
-    for (let l = 0; l < lobes; l++) {
-     const ax = px + (rng() - 0.5) * 0.28, az = pz + (rng() - 0.5) * 0.28;
-     const ah = land.height(ax, az);
-     if (ah >= sea - 0.20) continue;
-     const an = surfaceNormalAndSlope(land, ax, az, ah);
-     const sz = 0.08 + 0.06 * rng();
-     const axes = makeAxes(an.nx, an.ny, an.nz, Math.cos(rng() * Math.PI * 2), Math.sin(rng() * Math.PI * 2), sz, sz * 0.42, sz * 0.28);
-     const tone = 0.85 + 0.30 * rng();
-     if (pushEllipsoid(ax, Math.min(sea - 0.18, ah + sz * 0.14), az, axes, baseC[0] * tone, baseC[1] * tone, baseC[2] * tone, 0.46, 54)) addedAlg = true;
-    }
-    if (addedAlg) {
-     pushItem({x: px, y: Math.min(sea - 0.18, h + 0.04), z: pz, r: 0.30, materialId: 'benthic-algae', label: PROP_LABELS['benthic-algae']});
-    }
-    activeGroup = null;
+   // Sediment-rooted green algae form upright strings of flattened segments.
+   if(depth>.52 && patch>.31 && rng()<.20*(1-habitat.scour)){
+    colony(emit=>macroalga([px,h,pz],depth-.14,false,rng,emit));
    }
   }
  }
@@ -1080,7 +1037,7 @@ export function coastalPropsForTile(land, tx, tz) {
  return {ellipsoids, items, groups};
 }
 
-const propsVertex = /* glsl */`
+const propsVertex = benthicPoseGLSL + /* glsl */`
  attribute vec4 propCenter,propColor;
  attribute vec3 propAxisA,propAxisB,propAxisC;
  uniform vec2 viewport;
@@ -1099,6 +1056,8 @@ const propsVertex = /* glsl */`
   float chordBias=smoothstep(9.,28.,dist)*.012*upAlign;
   vec3 centerW=propCenter.xyz+vec3(0.,chordBias,0.);
   vec3 A=propAxisA*fade,B=propAxisB*fade,C=propAxisC*fade;
+  vec3 tint=propColor.rgb;
+  if(!poseBenthos(centerW,A,B,C,tint,1.)){gl_Position=vec4(2.,2.,2.,1.);return;}
   vec4 v=viewMatrix*vec4(centerW,1.);
   float z=-v.z;
   float lA=length(A),lB=length(B),lC=length(C);
@@ -1121,7 +1080,10 @@ const propsVertex = /* glsl */`
   vec3 uHat=A/max(1e-5,lA),vHat=B/max(1e-5,lB),nHat=C/max(1e-5,lC);
   float endCurve=(1.-smoothstep(1.05,1.45,lA/max(1e-5,lB)));
   vSurfNorm=normalize(nHat+.32*(uHat*clamp(sCoord.x,-1.2,1.2)*endCurve+vHat*clamp(sCoord.y,-1.2,1.2)));
-  vBaseCol=propColor.rgb;
+  // A round living axis has continuous shading across internodes.
+  float living=step(1.,benthicStroke.w);
+  vSurfNorm=normalize(mix(vSurfNorm,vec3(0.,1.,0.),living*.45));
+  vBaseCol=tint;
   vRough=propColor.a;
   vHaze=1.-exp(-length(cameraPosition-worldPos)*.00028);
   vec3 viewDir=normalize(centerW-cameraPosition);
@@ -1136,7 +1098,7 @@ const propsVertex = /* glsl */`
   gl_Position=clip;
  }`;
 
-const propsShadowVertex = /* glsl */`
+const propsShadowVertex = benthicPoseGLSL + /* glsl */`
  attribute vec4 propCenter,propColor;
  attribute vec3 propAxisA,propAxisB,propAxisC;
  varying vec2 vG;
@@ -1146,7 +1108,10 @@ const propsShadowVertex = /* glsl */`
    vG = vec2(9.0);
    return;
   }
-  vec3 wPos = propCenter.xyz + propAxisA * position.x + propAxisB * position.y;
+  vec3 centerW=propCenter.xyz,A=propAxisA,B=propAxisB,C=propAxisC;
+  vec3 tint=propColor.rgb;
+  if(!poseBenthos(centerW,A,B,C,tint,1.)){gl_Position=vec4(2.,2.,2.,1.);vG=vec2(9.);return;}
+  vec3 wPos = centerW + A * position.x + B * position.y;
   vG = position.xy;
   gl_Position = projectionMatrix * viewMatrix * vec4(wPos, 1.0);
  }`;
@@ -1155,7 +1120,7 @@ function makePropsGeometry(cap = 64) {
  const g = new T.InstancedBufferGeometry();
  g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
  g.setIndex([0, 1, 2, 0, 2, 3]);
- for (const [k, n] of [['propCenter', 4], ['propAxisA', 3], ['propAxisB', 3], ['propAxisC', 3], ['propColor', 4]]) {
+ for (const [k, n] of [['benthicStroke', 4], ['propCenter', 4], ['propAxisA', 3], ['propAxisB', 3], ['propAxisC', 3], ['propColor', 4]]) {
   g.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(cap * n), n));
  }
  g.instanceCount = 0;
@@ -1166,6 +1131,7 @@ function uploadPropRows(mesh, rows) {
  const g = mesh.geometry;
  if (g.attributes.propCenter.count < rows.length) {
   const cap = 2 ** Math.ceil(Math.log2(Math.max(64, rows.length)));
+  g.setAttribute('benthicStroke', new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
   g.setAttribute('propCenter', new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
   g.setAttribute('propAxisA', new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
   g.setAttribute('propAxisB', new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
@@ -1176,6 +1142,8 @@ function uploadPropRows(mesh, rows) {
  const cAttr = g.attributes.propCenter, aAttr = g.attributes.propAxisA, bAttr = g.attributes.propAxisB, nAttr = g.attributes.propAxisC, colAttr = g.attributes.propColor;
  for (let idx = 0; idx < rows.length; idx++) {
   const e = rows[idx];
+  const mark=e.benthic;
+  g.attributes.benthicStroke.setXYZW(idx,mark?.[0]??0,mark?.[1]??0,mark?.[2]??0,mark?.[3]??0);
   cAttr.setXYZW(idx, e.cx, e.cy, e.cz, e.maxRange);
   aAttr.setXYZ(idx, e.ax, e.ay, e.az);
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
@@ -1183,6 +1151,7 @@ function uploadPropRows(mesh, rows) {
   colAttr.setXYZW(idx, e.r, e.g, e.b, e.rough);
  }
  if (rows.length > 0) {
+  g.attributes.benthicStroke.needsUpdate=true;
   cAttr.needsUpdate = aAttr.needsUpdate = bAttr.needsUpdate = nAttr.needsUpdate = colAttr.needsUpdate = true;
  }
  g.instanceCount = rows.length;
@@ -1214,10 +1183,13 @@ export function chooseCoastalSupport(tile,a,land){
 
 export class CoastalPropsView {
  constructor(view, lighting) {
+  this.view=view;
   const g = makePropsGeometry(64);
   const softG = makePropsGeometry(32);
   this.uniforms = {
    ...view.uniforms,
+   benthicDay:{value:155},benthicDatum:{value:0},benthicHeading:{value:new T.Vector2()},
+   benthicWaveA:{value:new T.Vector4()},benthicWaveB:{value:new T.Vector4()},
    sunDirection: view.uniforms.sunDirection,
    sunColor: view.uniforms.sunColor,
    hazeColor: view.uniforms.hazeColor
@@ -1269,6 +1241,7 @@ export class CoastalPropsView {
    fragmentShader: makeFrag(false)
   });
   this.shadowMaterial = new T.ShaderMaterial({
+   uniforms:this.uniforms,
    colorWrite: false,
    depthWrite: true,
    depthTest: true,
@@ -1299,6 +1272,27 @@ export class CoastalPropsView {
   this.dynamicGroups = new Map();
   this.settledEdits = new Map();
   this._lastSandVersion = 0;
+ }
+
+ habitatView(land, origin, key){
+  const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
+  const meadow=key==='meadow',wanted=meadow?'seagrass-bed':'sea-whip';
+  const sea=land.climate?.seaLevelOffset??0;
+  let best,score=-Infinity;
+  for(let ring=0;ring<=3&&!best;ring++)for(let dz=-ring;dz<=ring;dz++)for(let dx=-ring;dx<=ring;dx++){
+   if(Math.max(Math.abs(dx),Math.abs(dz))!==ring)continue;
+   const tile=this.tiles.get((tx+dx)+','+(tz+dz))??coastalPropsForTile(land,tx+dx,tz+dz);
+   for(const it of tile.items){
+    if(it.materialId!==wanted||it.stage==='recruit'||sea-it.y<.41)continue;
+    const quality=it.r-.001*Math.hypot(it.x-origin[0],it.z-origin[2]);
+    if(quality>score){score=quality;best=it;}
+   }
+  }
+  if(!best)return;
+  const {x,y,z}=best,angle=best.viewAngle??.65,distance=meadow?.92:Math.max(.46,best.r*4.5);
+  const px=x+distance*Math.cos(angle),pz=z+distance*Math.sin(angle);
+  const py=Math.max(land.height(px,pz)+.09,Math.min(sea-.18,y+distance*.43));
+  return {position:[px,py,pz],target:[x,y+(meadow?.025:.04),z]};
  }
 
  assignSupport(a,land,sectorCache){
@@ -1365,7 +1359,7 @@ export class CoastalPropsView {
    sleeping: false,
    origEllipsoids: g.indices.map(idx => {
     const e = tile.ellipsoids[idx];
-    return {idx, vals: {cx: e.cx, cy: e.cy, cz: e.cz, ax: e.ax, ay: e.ay, az: e.az, bx: e.bx, by: e.by, bz: e.bz, nx: e.nx, ny: e.ny, nz: e.nz}};
+    return {idx, vals: {cx: e.cx, cy: e.cy, cz: e.cz, ax: e.ax, ay: e.ay, az: e.az, bx: e.bx, by: e.by, bz: e.bz, nx: e.nx, ny: e.ny, nz: e.nz, benthic:e.benthic}};
    }),
    origItems: g.itemIndices.map(idx => {
     const it = tile.items[idx];
@@ -1399,6 +1393,7 @@ export class CoastalPropsView {
    [e.ax, e.ay, e.az] = rot(v.ax, v.ay, v.az);
    [e.bx, e.by, e.bz] = rot(v.bx, v.by, v.bz);
    [e.nx, e.ny, e.nz] = rot(v.nx, v.ny, v.nz);
+   if(v.benthic)e.benthic=[...rot(v.benthic[0],v.benthic[1],v.benthic[2]),v.benthic[3]];
   }
   for (const oi of st.origItems) {
    const it = st.tile.items[oi.idx];
@@ -1529,6 +1524,13 @@ export class CoastalPropsView {
  update(land, camera, dt = 0, sandTerrain = null) {
   if (!land) {this.mesh.visible = false; this.softMesh.visible = false; return;}
   const sea = land.climate?.seaLevelOffset ?? 0;
+  const water=this.view?.sea,u=this.uniforms;
+  if(u?.benthicDay){
+   u.benthicDay.value=land.climate?.dayOfYear??155;u.benthicDatum.value=sea;
+   u.benthicHeading.value.set(water?.wx??0,water?.wz??0);
+   benthicWave(water?.bands?.[0],water?.time??0,u.benthicWaveA.value);
+   benthicWave(water?.bands?.[1],water?.time??0,u.benthicWaveB.value);
+  }
   if (land.seed !== this.lastSeed || sea !== this.lastSea) {
    this.tiles.clear();
    this.dynamicGroups.clear();
