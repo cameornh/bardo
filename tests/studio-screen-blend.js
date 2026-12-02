@@ -13,6 +13,7 @@ document.querySelector('#start').onclick=async function(){
   StudioView.prototype.draw=function(){view=this;};
   await startStudioApp(undefined,{testId:'wetland',cpuOnly:true});
   for(let i=0;i<120&&!view;i++)await new Promise(r=>requestAnimationFrame(r));
+  view.blendSettings=null; // Capture the unprocessed scene before each explicit comparison pass.
   const {renderer,camera,controls,garden}=view, gl=renderer.getContext(), points=garden.land.transectViewpoints();
   const errors=[];
   renderer.debug.onShaderError=(g,p,v,f)=>errors.push(g.getShaderInfoLog(v),g.getShaderInfoLog(f),g.getProgramInfoLog(p));

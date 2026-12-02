@@ -62,8 +62,8 @@ test('an independent color-only grade activates and survives studio navigation a
  assert.ok(screenFinishActive({warmth:-.3}));
  assert.ok(screenFinishActive({pigment:.6}));
  assert.equal(screenFinishActive({strength:0,radius:16}),false);
- writeScreenBlendParams(params,{saturation:0,warmth:-.3,pigment:.6,compare:true});
- assert.equal(params.toString(),'seed=2187&compareBlend=1&pigment=0.6&saturation=0&warmth=-0.3');
+ writeScreenBlendParams(params,{strength:0,saturation:0,warmth:-.3,pigment:.6,compare:true});
+ assert.equal(params.toString(),'seed=2187&blend=0&compareBlend=1&pigment=0.6&saturation=0&warmth=-0.3');
  writeScreenBlendParams(params,{});
  assert.equal(params.toString(),'seed=2187');
 });
