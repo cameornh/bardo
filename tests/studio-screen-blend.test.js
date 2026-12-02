@@ -35,3 +35,35 @@ test('isolated highlights, one-pixel stems and fine patterned interiors keep the
  const shade=fixture(color);
  for(let x=12;x<56;x++)for(let y=30;y<50;y++)assert.deepEqual(shade(x,y),color(x,y));
 });
+
+import {colorPixel} from './studio-screen-blend-reference.js';
+import {writeScreenBlendParams,screenFinishActive} from '../src/asset-studio/screen-blend.js';
+
+test('neighbor color mixes across a hue boundary while preserving luminance and a one-pixel black stroke',()=>{
+ const w=40,h=20,src=new Uint8Array(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const rgb=x===11?[0,0,0]:x<20?[225,60,60]:[35,114,88];
+  src.set([...rgb,255],4*(y*w+x));
+ }
+ const settings={pigment:1,pigmentRadius:5,saturation:1,warmth:0};
+ assert.ok(colorPixel(src,w,h,19,10,settings)[0]<215);
+ const luma=rgb=>.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+ for(const grade of [settings,{...settings,saturation:2,warmth:1},{saturation:0},{warmth:-1}])
+  for(let x=0;x<w;x++){
+   const i=4*(10*w+x),result=colorPixel(src,w,h,x,10,grade);
+   assert.ok(Math.abs(luma(result)-luma(src.subarray(i,i+3)))<=.51);
+   if(x===11)assert.deepEqual(result,[0,0,0]);
+  }
+});
+
+test('an independent color-only grade activates and survives studio navigation and reset',()=>{
+ const params=new URLSearchParams('seed=2187&blend=.7&compareBlend=1');
+ assert.ok(screenFinishActive({saturation:0}));
+ assert.ok(screenFinishActive({warmth:-.3}));
+ assert.ok(screenFinishActive({pigment:.6}));
+ assert.equal(screenFinishActive({strength:0,radius:16}),false);
+ writeScreenBlendParams(params,{saturation:0,warmth:-.3,pigment:.6,compare:true});
+ assert.equal(params.toString(),'seed=2187&compareBlend=1&pigment=0.6&saturation=0&warmth=-0.3');
+ writeScreenBlendParams(params,{});
+ assert.equal(params.toString(),'seed=2187');
+});

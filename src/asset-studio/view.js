@@ -1,4 +1,4 @@
-import {ScreenBlend} from './screen-blend.js';
+import {ScreenBlend,screenFinishActive} from './screen-blend.js';
 import {PartUnions} from './part-union.js';
 import {GroundCaustics} from './ground-caustics.js';
 import {PolishedView,supportedOptic} from './polished-view.js';
@@ -545,7 +545,7 @@ export class StudioView{
    try{this.renderer.render(this.assetScene,this.camera);}finally{this.camera.layers.mask=mask;}
   }
  }
- if(this.blendSettings?.strength){
+ if(screenFinishActive(this.blendSettings)){
   this.screenBlend??=new ScreenBlend();
   this.screenBlend.draw(this.renderer,this.blendSettings);
  }else if(this.screenBlend){this.screenBlend.dispose();this.screenBlend=null;}

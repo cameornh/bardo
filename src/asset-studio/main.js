@@ -1,4 +1,4 @@
-import {bindScreenBlend,screenBlendControls} from './screen-blend.js';
+import {bindScreenBlend,screenBlendControls,writeScreenBlendParams} from './screen-blend.js';
 import {wildlifeView} from './wildlife-camera.js';
 import {supportedOptic} from './polished-view.js';
 import {installEquipment,placementPose} from './studio-equipment.js';
@@ -376,11 +376,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const url=new URL(location.href);
    url.pathname='/';url.search='';url.hash='';
    url.searchParams.set('scene','asset-studio');
-   if(view.blendSettings?.strength){
-    url.searchParams.set('blend',String(view.blendSettings.strength));
-    url.searchParams.set('brushPixels',String(view.blendSettings.radius));
-    if(view.blendSettings.compare)url.searchParams.set('compareBlend','1');
-   }
+   writeScreenBlendParams(url.searchParams,view.blendSettings);
    if(choice!=='library')url.searchParams.set('test',choice);
    location.assign(url.href);
   }catch(e){notice('Could not switch tests: '+e.message);$('test').disabled=false;$('test').value=test.id;}

@@ -57,3 +57,29 @@ export function blendPixel(pixels,width,height,x,y,radius,strength,pixelRatio=1)
  if(Math.abs(d)>Math.abs(offset)+1.25||Math.abs(offset)<.005)return original;
  return sample(scale(g,offset/Math.max(dot(g,g),.22))).map(v=>Math.round(v*255));
 }
+
+// Display-space opponent colour reference, independent of contour fitting.
+export function colorPixel(pixels,w,h,x,y,{pigment=0,pigmentRadius=3,saturation=1,warmth=0}={}){
+ const weights=[.2126,.7152,.0722],at=(i,j,c)=>pixels[4*(j*w+i)+c]/255;
+ const center=[0,1,2].map(c=>at(x,y,c)),light=dot(center,weights);
+ const chroma=center.map(v=>v-light),sum=[0,0,0];
+ let mass=0;
+ if(pigment){
+  ring.forEach(([dx,dy],i)=>{
+   const r=pigmentRadius*(i%2?1:.59),px=clamp(x+dx*r,0,w-1),py=clamp(y+dy*r,0,h-1);
+   const ix=Math.floor(px),iy=Math.floor(py),fx=px-ix,fy=py-iy,x1=Math.min(w-1,ix+1),y1=Math.min(h-1,iy+1);
+   const other=[0,1,2].map(c=>(1-fy)*((1-fx)*at(ix,iy,c)+fx*at(x1,iy,c))+fy*((1-fx)*at(ix,y1,c)+fx*at(x1,y1,c)));
+   const l=dot(other,weights),weight=1/(1+90*(l-light)**2);
+   for(let c=0;c<3;c++)sum[c]+=weight*(other[c]-l);
+   mass+=weight;
+  });
+ }
+ const tint=[.106,.008,-.145],gray=dot(tint,weights);
+ const result=chroma.map((v,c)=>{
+  const mix=pigment*Math.min(1,mass/4);
+  return saturation*((1-mix)*v+mix*sum[c]/Math.max(.00001,mass))+(tint[c]-gray)*warmth*4*light*(1-light);
+ });
+ let gamut=1;
+ for(const c of result)if(c!==0)gamut=Math.min(gamut,(c>0?1-light:light)/Math.abs(c));
+ return result.map(c=>Math.round(255*(light+gamut*c)));
+}
