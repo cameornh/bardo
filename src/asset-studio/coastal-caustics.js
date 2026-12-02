@@ -48,7 +48,8 @@ function makeHeightSurface(source,breaking,uniforms){
     float bed=landHeight(surface.xz);
     if(granular)bed+=sandHeight(surface.xz)+localSurface(surface.xz).x;
     levels=vec2(surface.y,bed);
-    gl_Position=vec4(atlasUV(surface.xz)*2.-1.,clamp(surface.y/16.,-.999,.999),1.);
+    // Sunlight enters at the upper intersection of an overturned sheet.
+    gl_Position=vec4(atlasUV(surface.xz)*2.-1.,clamp(-surface.y/16.,-.999,.999),1.);
    }`,
   fragmentShader:`varying vec2 levels;
    vec2 packHeight(float h){
