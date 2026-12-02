@@ -1,3 +1,4 @@
+import {airPathGLSL} from './coastal-clouds.js';
 import * as THREE from 'three';
 import {CoastalHeat,coastalRefractionGLSL} from './coastal-heat.js';
 import {medium} from './water-optics.js';
@@ -25,6 +26,8 @@ export class WaterCapture{
    fragmentShader:lighting+medium+`uniform float submerged;uniform sampler2D bulkDepth,bulkColor;
    #ifdef COASTAL_HEAT
    ${coastalRefractionGLSL}
+   ${airPathGLSL}
+   uniform vec3 marineHorizon;
    #endif
    void main(){vec2 uv=gl_FragCoord.xy/viewport;
     #ifdef COASTAL_HEAT
@@ -34,6 +37,14 @@ export class WaterCapture{
     vec3 c=texture2D(sceneColor,uv).rgb;
     if(submerged>.5)c=inWater(c,length(viewPoint(uv,d)));
     float wd=texture2D(bulkDepth,uv).r;if(wd<d){c=texture2D(bulkColor,uv).rgb;d=wd;}
+    #ifdef COASTAL_HEAT
+    if(d<1.){
+     vec3 v=viewPoint(uv,d);float path=length(v)*.001;
+     vec3 ray=normalize(v)*mat3(viewMatrix);
+     vec4 air=marinePath(cameraPosition*.001,ray,min(55.,path),marineHorizon,sunDirection,sunColor);
+     c=c*air.a+air.rgb;
+    }
+    #endif
     gl_FragDepth=d;gl_FragColor=vec4(c,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -89,6 +100,14 @@ export class WaterCapture{
    this.bounds.expandByPoint(this.partBounds.max.set(camera.position.x+12000,8,camera.position.z+12000));}
   if(this.bounds.isEmpty()){u.boundsMin.value.setScalar(1);u.boundsMax.value.setScalar(-1);}
   else{this.bounds.expandByScalar(.08);u.boundsMin.value.copy(this.bounds.min);u.boundsMax.value.copy(this.bounds.max);}
+  if(view.garden){
+   u.marineSky.value=view.garden.clouds.sky.texture;
+   u.marineShadow.value=view.garden.clouds.shadow.texture;
+   u.cloudDriftKm.value.copy(view.garden.clouds.uniforms.cloudDriftKm.value);
+   u.marineSkyShift.value.copy(view.garden.clouds.uniforms.marineSkyShift.value);
+   u.marineZenith.value.copy(view.garden.skyUniforms.skyZenith.value);
+   u.marineHorizon.value.copy(view.garden.skyUniforms.skyHorizon.value);
+  }
   const output=r.getRenderTarget(),alpha=r.getClearAlpha();r.getClearColor(this.clearColor);
   u.skyColor.value.copy(view.garden&&view.uniforms.hazeColor?view.uniforms.hazeColor.value:this.clearColor);
   // Wave slopes distort the reflection every presentation. The underlying view
@@ -111,6 +130,7 @@ export class WaterCapture{
    if(view.garden&&!this.mirror.depthTexture){
     this.mirror.dispose();this.mirror.depthTexture=new THREE.DepthTexture(this.mirror.width,this.mirror.height,THREE.UnsignedIntType);
    }
+   u.marineMirrorDepth.value=this.mirror.depthTexture;
    r.setRenderTarget(this.mirror);r.setClearColor(0,0);
    view.uniforms.viewport.value.set(this.mirror.width,this.mirror.height);
    view.uniforms.cameraWorld.value=c.matrixWorld;
@@ -141,6 +161,7 @@ export class WaterCapture{
   }
   this.copy.material=dryPolished?this.dryCopy:this.wetCopy;
   if(view.garden&&!u.submerged.value){
+   u.marineAir=view.garden.clouds.uniforms.marineAir;
    if(!this.heat){
     this.heat=new CoastalHeat();
     u.uThermalPaths={value:this.heat.paths.texture};u.uHeatTime={value:0};

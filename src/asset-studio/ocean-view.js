@@ -1,3 +1,4 @@
+import {cloudShadowGLSL,cloudSkyGLSL} from './coastal-clouds.js';
 import {BreakingGrid,breakerVertex} from './breaking-grid.js';
 import {scoopProfile} from './ocean.js';
 import * as THREE from 'three';
@@ -8,7 +9,7 @@ import {LiquidParcels} from './liquid-parcels.js';
 import {OCEAN_SIZE as N,WAVE_BANDS} from './ocean.js';
 
 import {wave} from './wave-surface.js';
-import {bloomConcentration,fillFoamDetail} from './coastal-sea.js';
+import {bloomConcentration,fillFoamDetail,windWhitecapFraction} from './coastal-sea.js';
 import {coastalSeaOptics} from './coastal-sea-optics.js';
 import {coastalRippleOptics} from './coastal-ripple-optics.js';
 
@@ -23,7 +24,9 @@ export class OceanView{
   this.scene=scene;this.bands=WAVE_BANDS.map(()=>({height:waveTexture(),slope:waveTexture()}));
   this.foamTexture=waveTexture();
   fillFoamDetail(this.foamTexture.image.data,N);
-  this.uniforms={environment,foamHistory:{value:this.foamTexture},seaLife:{value:new THREE.Vector4()},surfaceDrift:{value:new THREE.Vector2()},
+  this.uniforms={environment,
+   marineShadow:{value:null},cloudDriftKm:{value:new THREE.Vector2()},marineSkyShift:{value:new THREE.Vector2()},marineSky:{value:null},marineMirrorDepth:{value:null},marineHorizon:{value:new THREE.Color()},marineZenith:{value:new THREE.Color()},
+   windWhitecaps:{value:0},foamHistory:{value:this.foamTexture},seaLife:{value:new THREE.Vector4()},surfaceDrift:{value:new THREE.Vector2()},
    sunDirection:sunDirection??{value:new THREE.Vector3(-.6,1,.5).normalize()},
    sunColor:sunColor??{value:new THREE.Color(1.1,1.02,.88)},
    ...shadowUniforms,
@@ -62,7 +65,7 @@ export class OceanView{
     #endif
     vec4 clip=projectionMatrix*viewMatrix*vec4(surface,1.);
     gl_Position=finiteBed?clip:vec4(clip.xy,min(clip.z,clip.w*.9999997),clip.w);}`,
-   fragmentShader:wave+lighting+medium+interfaceOptics+coastalRippleOptics+coastalSeaOptics+`varying vec3 surface;
+   fragmentShader:'#define MARINE_ENVIRONMENT\n'+wave+lighting+medium+cloudSkyGLSL+cloudShadowGLSL+interfaceOptics+coastalRippleOptics+coastalSeaOptics+`varying vec3 surface;
    #ifdef BREAKING_GRID
    varying vec3 dxOffset,dzOffset;
    varying vec2 referenceXZ;
@@ -139,6 +142,7 @@ export class OceanView{
     this.foamTexture.needsUpdate=true;this.foamSource=history;this.foamVersion=history.version;
    }
   }
+  u.windWhitecaps.value=windWhitecapFraction(sea.speed);
   u.shoreRipple.value.set(sea.wx,sea.wz,.14*(1-Math.exp(-sea.speed/7)),sea.time);
   u.seaLevel.value=sea.seaLevel||0;u.color.value.set(m.color);u.properties.value.set(m.roughness,m.metallic,m.opacity,m.emission);
   if(sea.coastal?.land)u.coastalWater.value.set(1,sea.coastal.waveDecayLen||10.5,sea.coastal.land.x,sea.coastal.land.z);

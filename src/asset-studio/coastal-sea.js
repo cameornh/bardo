@@ -100,3 +100,9 @@ export function visitFloatingWrack(sea,eye,resource,visit){
   count++;
  }
 }
+
+// Photographic whitecap coverage rises steeply with wind. This is an areal
+// opportunity for wind-sea breaking. Local crest shape determines where it spills.
+export function windWhitecapFraction(speed){
+ return Math.min(.36,3.84e-6*Math.max(0,speed)**3.41);
+}

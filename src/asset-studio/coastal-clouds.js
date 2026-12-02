@@ -1,0 +1,204 @@
+import * as T from 'three';
+import {coastalAirColumn,makeCloudNoise,CLOUD_SIDE,CLOUD_PERIOD,CLOUD_SHADOW_STEPS} from './coastal-air.js';
+
+const period=CLOUD_PERIOD.toFixed(1);
+const vert='varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}';
+const densityGLSL=`
+ uniform highp sampler3D cloudNoise;
+ uniform vec4 cloudLayer; // base, depth, convective fraction, cover
+ uniform float cloudExtinction;
+ float condensate(vec3 p){
+  float h=(p.y-cloudLayer.x)/cloudLayer.y;
+  if(h<=0.||h>=1.||cloudLayer.w<=0.)return 0.;
+  float bank=texture(cloudNoise,vec3(p.x,1.7,p.z)/${period}).r;
+  float lobes=texture(cloudNoise,p*vec3(2.,4.,2.)/${period}).g;
+  float grain=texture(cloudNoise,p*vec3(5.,8.,5.)/${period}).b;
+  float top=.25+.47*bank+cloudLayer.z*(lobes-.18)*.90;
+  float mass=1.04*cloudLayer.w+.87*bank+.45*lobes+.15*grain-1.23;
+  float bottom=.055+.15*(1.-bank)+cloudLayer.z*.16*(1.-lobes);
+  return clamp(5.*mass,0.,1.)*clamp((h-bottom)*12.,0.,1.)*clamp((top-h)*10.,0.,1.);
+ }`;
+
+// World-space cloud shadows also determine in-scattering between the observer
+// and the first visible surface. Air and cloud use separate optical depths.
+export const cloudShadowGLSL=`
+ uniform vec2 cloudDriftKm;
+ uniform sampler2D marineShadow;
+ float cloudSun(vec2 worldKm){return texture2D(marineShadow,(worldKm-cloudDriftKm)/${period}).r;}
+`;
+export const airPathGLSL=`
+ ${cloudShadowGLSL}
+ uniform vec4 marineAir; // aerosol extinction, fog extinction, fog depth, sea level (m)
+ vec4 marinePath(vec3 origin,vec3 ray,float distanceKm,vec3 horizon,vec3 sun,vec3 sunlight){
+  vec3 scatter=vec3(0.);float trans=1.,last=0.;
+  float forward=.12+.88*pow(max(0.,dot(ray,sun)),6.);
+  float direct=smoothstep(-.012,.10,sun.y);
+  for(int j=1;j<=6;j++){
+   float f=float(j)/6.,end=distanceKm*f*f;
+   vec3 p=origin+ray*((last+end)*.5);
+   float h=max(0.,p.y-marineAir.w*.001);
+   float ext=marineAir.x*exp(-h/1.15)+marineAir.y*exp(-h/marineAir.z);
+   float stepT=exp(-ext*(end-last));
+   float beam=cloudSun(p.xz-sun.xz*h/max(.065,sun.y))*direct;
+   scatter+=trans*(1.-stepT)*(horizon*(.76+.12*beam)+sunlight*forward*.66*beam);
+   trans*=stepT;last=end;
+  }
+  return vec4(scatter,trans);
+ }`;
+
+export const cloudSkyGLSL=`
+ uniform sampler2D marineSky;
+ uniform vec2 marineSkyShift;
+ vec2 cloudDirection(vec3 d){
+  d=normalize(d+vec3(marineSkyShift.x,0.,marineSkyShift.y)*max(0.,d.y));
+  float longitude=atan(d.z,d.x)/6.2831853+.5;
+  float latitude=sqrt(asin(clamp(d.y,0.,1.))/1.57079633);
+  return vec2(longitude,latitude);
+ }
+ vec4 cloudSky(vec3 d){return textureLod(marineSky,cloudDirection(d),0.);}
+ vec3 marineSkyRadiance(vec3 d,float roughness,vec3 horizon,vec3 zenith){
+  vec3 clear=mix(horizon,zenith,pow(clamp(d.y,0.,1.),.48));
+  float mip=log2(1.+96.*roughness*roughness);
+  vec4 sky=textureLod(marineSky,cloudDirection(d),mip);
+  return sky.rgb+sky.a*clear;
+ }`;
+const shadowFragment=`varying vec2 coord;uniform vec3 sunDirection;${densityGLSL}
+ void main(){
+  float sy=max(.065,sunDirection.y),ds=cloudLayer.y/(float(${CLOUD_SHADOW_STEPS})*sy);
+  float tau=0.;
+  if(sunDirection.y>0.&&cloudLayer.w>0.)for(int i=0;i<${CLOUD_SHADOW_STEPS};i++){
+   float h=cloudLayer.x+(float(i)+.5)*ds*sy;
+   vec2 p=coord*${period}+h*sunDirection.xz/sy;
+   tau+=condensate(vec3(p.x,h,p.y))*ds;
+  }
+  gl_FragColor=vec4(vec3(exp(-cloudExtinction*tau)),1.);
+ }`;
+
+const skyFragment=`varying vec2 coord;
+ uniform vec3 skyEyeKm,sunDirection,sunColor,skyHorizon,skyZenith;
+ ${densityGLSL}
+ ${airPathGLSL}
+ // Positive intersection with a locally curved layer (Earth radius in km).
+ float layerExit(float dh,float dy){return 2.*max(0.,dh)/(sqrt(max(0.,dy*dy+2.*max(dh,0.)/6371.))+dy+.000001);}
+ float sunDepth(vec3 p){
+  float len=min(4.,max(0.,cloudLayer.x+cloudLayer.y-p.y)/max(.13,sunDirection.y));
+  float a=condensate(p+sunDirection*len*.06)*.15;
+  float b=condensate(p+sunDirection*len*.31)*.38;
+  float c=condensate(p+sunDirection*len*.76)*.47;
+  return (a+b+c)*len*cloudExtinction;
+ }
+ void main(){
+  float az=(coord.x-.5)*6.2831853,el=coord.y*coord.y*1.57079633;
+  vec3 ray=vec3(cos(el)*cos(az),sin(el),cos(el)*sin(az));
+  vec3 eye=skyEyeKm;eye.y-=marineAir.w*.001;
+  float start=layerExit(cloudLayer.x-eye.y,ray.y);
+  float end=min(90.,layerExit(cloudLayer.x+cloudLayer.y-eye.y,ray.y));
+  vec3 sum=vec3(0.);float trans=1.,airEnd=0.,hitMass=0.;
+  float light=smoothstep(-.075,.15,sunDirection.y);
+  float mu=dot(ray,sunDirection);
+  // Broad multiple scattering in the interior and a narrow forward silver lining.
+  float phase=.58+.17*(1.+mu*mu)+.16/pow(max(.095,1.49-1.4*mu),1.15);
+  if(cloudLayer.w>0.&&end>start){
+   float ds=(end-start)/36.;
+   for(int i=0;i<36;i++){
+    float t=start+(float(i)+.5)*ds;
+    vec3 p=eye+ray*t;p.y+=t*t/12742.;p.xz-=cloudDriftKm;
+    float rho=condensate(p);
+    if(rho>.0003){
+     float frac=1.-exp(-ds*cloudExtinction*rho);
+     float tau=sunDepth(p);
+     vec3 diffuse=skyHorizon*(.29+.36*exp(-.31*tau))+skyZenith*.17+light*vec3(.25,.26,.28)*exp(-.24*tau);
+     vec3 irradiance=diffuse+sunColor*light*(phase*exp(-tau)+.23*exp(-.35*tau));
+     sum+=trans*frac*irradiance;
+     airEnd+=t*trans*frac;hitMass+=trans*frac;
+     trans*=1.-frac;if(trans<.008)break;
+    }
+   }
+  }
+  // A thin, wind-stretched upper condensate layer seen through openings in the lower deck.
+  float highDist=layerExit(6.2-eye.y,ray.y);
+  if(highDist>0.&&highDist<95.&&trans>.008){
+   vec2 q=(eye.xz+ray.xz*highDist-cloudDriftKm*1.7)/${period};
+   vec3 n=texture(cloudNoise,vec3(q.x*1.7,.73,q.y*.64)).rgb;
+   float ice=cloudLayer.w*smoothstep(.44,.78,.57*n.r+.43*n.g);
+   float iceT=exp(-.24*ice/max(.13,ray.y));
+   sum+=trans*(1.-iceT)*(skyHorizon*.73+sunColor*(.44+.31*phase));
+   trans*=iceT;
+  }
+  float clearRange=24./(.55+4.*ray.y);
+  float path=airEnd+max(0.,1.-hitMass)*clearRange;
+  vec4 air=marinePath(skyEyeKm,ray,min(55.,path),skyHorizon,sunDirection,sunColor);
+  gl_FragColor=vec4(air.rgb+air.a*sum,trans*air.a);
+ }`;
+
+function target(w,h,float){
+ const rt=new T.WebGLRenderTarget(w,h,{depthBuffer:false,type:float?T.HalfFloatType:T.UnsignedByteType,
+  magFilter:T.LinearFilter,minFilter:T.LinearFilter,wrapS:T.RepeatWrapping});
+ return rt;
+}
+export class CoastalCloudVolume {
+ constructor(renderer,sky){
+  this.renderer=renderer;
+  this.shadow=target(192,192,false);this.shadow.texture.wrapT=T.RepeatWrapping;
+  this.sky=target(512,160,renderer?.extensions?.has('EXT_color_buffer_float'));
+  this.sky.texture.generateMipmaps=true;this.sky.texture.minFilter=T.LinearMipmapLinearFilter;
+  this.bakedDrift=new T.Vector2();
+  this.uniforms={marineSkyShift:{value:new T.Vector2()},marineSky:{value:this.sky.texture},marineShadow:{value:this.shadow.texture},
+   cloudDriftKm:{value:new T.Vector2()},marineAir:{value:new T.Vector4()}};
+  this.u={...sky,...this.uniforms,skyEyeKm:{value:new T.Vector3()},cloudLayer:{value:new T.Vector4()},
+   cloudExtinction:{value:0},cloudNoise:{value:null}};
+  this.shadowMaterial=new T.ShaderMaterial({name:'Marine cloud sunlight',uniforms:this.u,vertexShader:vert,fragmentShader:shadowFragment});
+  this.skyMaterial=new T.ShaderMaterial({name:'Marine sky scattering',uniforms:this.u,vertexShader:vert,fragmentShader:skyFragment});
+  this.mesh=new T.Mesh(new T.PlaneGeometry(2,2),this.shadowMaterial);this.mesh.frustumCulled=false;
+  this.scene=new T.Scene();this.scene.add(this.mesh);this.camera=new T.Camera();
+  this.lastEye=new T.Vector3(Infinity,Infinity,Infinity);
+ }
+ update(land,atmosphere,wind,weather,time,eye){
+  if(!atmosphere)return;
+  const u=this.u;
+  const active=weather?.mode==='steady'?null:weather;
+  const speed=active?.windSpeed??wind?.speed??0;
+  const angle=(wind?.heading??atmosphere.climate.prevailingWindHeading)*Math.PI/180;
+  const dt=this.lastTime===undefined?0:Math.max(0,time-this.lastTime);
+  this.lastTime=time;
+  u.cloudDriftKm.value.x=u.cloudDriftKm.value.x+(active?.wx??Math.cos(angle)*speed)*dt*.001;
+  u.cloudDriftKm.value.y=u.cloudDriftKm.value.y+(active?.wz??Math.sin(angle)*speed)*dt*.001;
+  const changedSeed=this.seed!==land.seed;
+  if(changedSeed){
+   this.seed=land.seed;
+   this.noise?.dispose();
+   this.noise=new T.Data3DTexture(makeCloudNoise(land.seed),CLOUD_SIDE,CLOUD_SIDE,CLOUD_SIDE);
+   this.noise.format=T.RGBAFormat;this.noise.minFilter=this.noise.magFilter=T.LinearFilter;
+   this.noise.wrapS=this.noise.wrapT=this.noise.wrapR=T.RepeatWrapping;
+   this.noise.needsUpdate=true;u.cloudNoise.value=this.noise;
+  }
+  const c=coastalAirColumn(atmosphere.climate,u.sunDirection.value.y,speed,weather,atmosphere.season?.waterTempC);
+  this.column=c;
+  const key=[c.base,c.depth,c.convective,c.cover,c.extinction,c.haze,c.fog,c.fogHeight,c.seaLevel,
+   ...u.sunDirection.value.toArray(),...u.sunColor.value.toArray(),...u.skyHorizon.value.toArray(),...u.skyZenith.value.toArray()].map(x=>Math.round(x*120)).join('/');
+  const relight=changedSeed||key!==this.key;
+  if(!relight){
+   const height=Math.max(.12,c.base+.35*c.depth-eye.y*.001);
+   u.marineSkyShift.value.set(((eye.x-this.lastEye.x)*.001+this.bakedDrift.x-u.cloudDriftKm.value.x)/height,
+    ((eye.z-this.lastEye.z)*.001+this.bakedDrift.y-u.cloudDriftKm.value.y)/height);
+  }
+  // Advection only translates the periodic shadow field. Looking around needs
+  // no recompute. One environment is shared by the main and reflected camera.
+  if(!relight&&this.lastEye.distanceToSquared(eye)<225&&Math.abs(time-this.lastBake)<1.25)return;
+  if(!relight&&this.lastEye.equals(eye)&&speed<.01)return;
+  this.key=key;this.lastEye.copy(eye);this.lastBake=time;
+  this.bakedDrift.copy(u.cloudDriftKm.value);u.marineSkyShift.value.set(0,0);
+  u.cloudLayer.value.set(c.base,c.depth,c.convective,c.cover);u.cloudExtinction.value=c.extinction;
+  u.marineAir.value.set(c.haze,c.fog,c.fogHeight,c.seaLevel);
+  u.skyEyeKm.value.copy(eye).multiplyScalar(.001);
+  const r=this.renderer,previous=r.getRenderTarget();
+  try{
+   if(relight){this.mesh.material=this.shadowMaterial;r.setRenderTarget(this.shadow);r.render(this.scene,this.camera);}
+   this.mesh.material=this.skyMaterial;r.setRenderTarget(this.sky);r.render(this.scene,this.camera);
+  }finally{r.setRenderTarget(previous);}
+ }
+ dispose(){
+  this.mesh.geometry.dispose();this.shadowMaterial.dispose();this.skyMaterial.dispose();
+  this.noise?.dispose();this.sky.dispose();this.shadow.dispose();
+ }
+}

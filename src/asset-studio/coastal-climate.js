@@ -3,6 +3,7 @@
 // References: Spencer (1971), Kasten & Young (1989), Priestley & Taylor (1972),
 // Ghyben-Herzberg freshwater lens theory, Simpson (1994) sea breeze dynamics.
 import * as THREE from 'three';
+import {cloudSkyGLSL} from './coastal-clouds.js';
 import {projectSH} from '../sh.js';
 
 const DEG = Math.PI / 180;
@@ -25,6 +26,7 @@ export const DEFAULT_COASTAL_CLIMATE = Object.freeze({
  precipitation: 1.55,
  seaLevelOffset: 0.0,
  cloudCover: 0.15,
+ surfacePressure: 1013.25,
  prevailingWindSpeed: 6.8,
  prevailingWindHeading: 65
 });
@@ -38,6 +40,7 @@ const CLIMATE_RANGES = [
  ['precipitation', 0.05, 5],
  ['seaLevelOffset', -1.5, 2.5],
  ['cloudCover', 0, 1],
+ ['surfacePressure', 940, 1045],
  ['prevailingWindSpeed', 0, 100],
  ['prevailingWindHeading', -180, 180]
 ];
@@ -259,16 +262,7 @@ export function coastalSkyMaterial(uniforms) {
    uniform vec3 sunDirection,sunColor,skyZenith,skyHorizon,hazeColor;
    uniform float cloudCover;
    varying vec3 worldDir;
-   float skyHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
-   float skyNoise(vec2 p){
-    vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-    return mix(mix(skyHash(i),skyHash(i+vec2(1,0)),f.x),mix(skyHash(i+vec2(0,1)),skyHash(i+vec2(1,1)),f.x),f.y);
-   }
-   float fbm(vec2 p){
-    float v=0.,a=.5;
-    for(int i=0;i<4;i++){v+=a*skyNoise(p);p=p*2.03+vec2(7.3,11.1);a*=.5;}
-    return v;
-   }
+   ${cloudSkyGLSL}
    void main(){
     vec3 d=normalize(worldDir);
     float up=clamp(d.y,0.,1.);
@@ -277,17 +271,11 @@ export function coastalSkyMaterial(uniforms) {
     float mu=max(0.,dot(d,sunD));
     float horizonWarm=pow(1.-up,4.)*pow(mu,2.2)*(1.-.5*cloudCover);
     col+=sunColor*(.28*horizonWarm+.24*pow(mu,12.)*(1.-.65*cloudCover)+.95*pow(mu,140.)*(1.-cloudCover));
-    float disk=smoothstep(.99968,.99990,mu)*smoothstep(-.04,.06,d.y)*(1.-.88*cloudCover);
+    float disk=smoothstep(.99968,.99990,mu)*smoothstep(-.04,.06,d.y);
     col+=sunColor*disk*5.5;
-    if(d.y>.02&&cloudCover>.01){
-     vec2 uv=d.xz/max(.08,d.y+.12)*1.35;
-     float n=fbm(uv);
-     float thresh=mix(.78,.28,cloudCover);
-     float puff=smoothstep(thresh,thresh+.24,n)*smoothstep(.02,.18,d.y);
-     vec3 cloudCol=mix(skyHorizon*.78,vec3(.96,.97,.99)*(.55+.45*length(sunColor)/1.5),clamp(.45+.55*mu,0.,1.));
-     col=mix(col,cloudCol,puff*(.45+.45*cloudCover));
-    }
     if(d.y<0.)col=mix(hazeColor,skyHorizon*.55,clamp(-d.y*3.,0.,1.));
+    vec4 atmosphere=cloudSky(d);
+    col=atmosphere.rgb+atmosphere.a*col;
     gl_FragColor=vec4(col,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

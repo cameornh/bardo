@@ -3,6 +3,7 @@
 export const coastalSeaOptics = /* glsl */`
  uniform vec4 seaLife; // bloom, organic load, plankton food, foam history interpolation
  uniform sampler2D foamHistory;
+ uniform float windWhitecaps;
  uniform vec2 surfaceDrift;
  vec2 surfCoverage(vec3 surface,vec2 slope,float shore,float span,out float churn){
   float gulf=1.-smoothstep(6.,22.,shore);
@@ -23,6 +24,10 @@ export const coastalSeaOptics = /* glsl */`
   float spilling=shoal*smoothstep(.44,.91,2.*max(0.,crest)/depth);
   float front=smoothstep(.02,.32,crest)*smoothstep(.07-.09*spilling,.49-.23*shoal,rise+1.7*face);
   front=max(front,spilling*smoothstep(-.05,.13,face+.30*rise));
+  float windFace=-dot(slope,shoreRipple.xy);
+  float windCrest=smoothstep(.26-windWhitecaps*.6,.72,windFace+.35*rise+.16*crest);
+  float windBreak=sqrt(windWhitecaps)*windCrest;
+  front=max(front,windBreak);
   churn=front;
   vec2 history=texture2D(foamHistory,uv1(surface.xz)).rg;
   float trail=mix(history.r,history.g,seaLife.w)*seaLife.y;
@@ -35,13 +40,14 @@ export const coastalSeaOptics = /* glsl */`
   filament=mix(filament,.24,smoothstep(.1,.65,span))*(.32+1.03*cells.x);
   float saltWater=max(gulf,.43*bay);
   float tips=front*smoothstep(.18,.62,pocket)*(.18+.49*filament+.58*cells.x);
-  return saltWater*vec2(tips*(.78+.22*shoal),trail*(.55+.57*shoal)*filament*(.35+.65*pocket));
+  float aerated=front*shoal*smoothstep(.10,.70,spilling+.48*rise)*(.5+.5*pocket);
+  return saltWater*vec2(aerated+tips*(.78+.22*shoal),trail*(.55+.57*shoal)*filament*(.35+.65*pocket));
  }
  vec3 seaRadiance(vec3 light,vec3 p,vec2 slope,float shore,float span,float air){
   if(shore>=22.&&shore<=240.)return light;
   float churn;
   vec2 coverage=surfCoverage(p,slope,shore,span,churn);
-  vec3 incident=env(vec3(0.,1.,0.),1.)+.42*sunColor*max(0.,sunDirection.y);
+  vec3 incident=env(vec3(0.,1.,0.),1.)+.42*sunColor*max(0.,sunDirection.y)*cloudSun(p.xz*.001);
   vec3 foamColor=mix(vec3(.86,.94,.95),vec3(.92,.84,.63),seaLife.y*coverage.y);
   vec3 waterTint=vec3(.030,.066,.040);
   float marine=max(1.-smoothstep(6.,22.,shore),smoothstep(240.,270.,shore));

@@ -22,6 +22,10 @@ export const medium = /* glsl */`
  }`;
 export const interfaceOptics = /* glsl */`
  uniform sampler2D mirrorColor;
+ #ifdef MARINE_ENVIRONMENT
+ uniform sampler2D marineMirrorDepth;
+ uniform vec3 marineZenith,marineHorizon;
+ #endif
  #ifdef PARCEL_OPTICS
  uniform sampler2D bulkColor,bulkDepth;
  #endif
@@ -93,12 +97,21 @@ export const interfaceOptics = /* glsl */`
   if(!under||parcel)through=inWater(through,travel);
   vec3 reflection=env(reflected,0.);
   if(!under){
+   #ifdef MARINE_ENVIRONMENT
+   if(finiteBed){
+    reflection=marineSkyRadiance(reflected,properties.x,marineHorizon,marineZenith);
+   }
+   #endif
    vec4 projected=mirrorVP*vec4(p,1.);
    vec3 planarRay=reflect(incident,vec3(0.,1.,0.));
    vec4 shifted=mirrorVP*vec4(p+(reflected-planarRay)*min(2.,.22*length(vp)),1.);
    vec2 mu=shifted.xy/max(.001,shifted.w)*.5+.5;
    if(projected.w>0.&&all(greaterThan(mu,vec2(0.)))&&all(lessThan(mu,vec2(1.)))){
-    vec4 mirrored=texture2D(mirrorColor,mu);reflection=mix(reflection,mirrored.rgb,mirrored.a);
+    vec4 mirrored=texture2D(mirrorColor,mu);
+    #ifdef MARINE_ENVIRONMENT
+    if(finiteBed&&texture2D(marineMirrorDepth,mu).r>=1.)mirrored.a=0.;
+    #endif
+    reflection=mix(reflection,mirrored.rgb,mirrored.a);
    }
   }else reflection=inWater(reflection,32.);
   reflection=mix(reflection,env(n,1.),.65*properties.x*properties.x);
@@ -124,6 +137,9 @@ export const interfaceOptics = /* glsl */`
   #endif
   vec3 radiance=mix(through,reflection,fresnel);
   float glint=pow(max(0.,dot(reflected,normalize(sunDirection))),mix(180.,14.,properties.x*properties.x))*meniscus;
+  #ifdef MARINE_ENVIRONMENT
+  if(finiteBed)glint*=cloudSun(p.xz*.001);
+  #endif
   radiance+=sunColor*vec3(.92,.91,.88)*glint*.32;
   vec3 localGlint;
   vec3 localLight=studioIrradiance(p,n,-incident,properties.x,localGlint);

@@ -1,0 +1,91 @@
+// Marine boundary layer. Distances in kilometres, extinction in inverse km.
+// Annual precipitation is a climate normal. Only instantaneous rain contributes
+// to the low-level extinction and frontal cloud terms.
+const unit = x => Math.min(1, Math.max(0, x));
+export function coastalAirColumn(c, solarElevation, windSpeed, weather, seaTemperature) {
+ const liveWeather=weather?.mode!=='steady'?weather:null;
+ const rh = unit(liveWeather?.targetRH ?? c.relativeHumidity);
+ const t = liveWeather?.targetAirTemp ?? c.airTemperature;
+ const gamma = Math.log(Math.max(.01, rh)) + 17.625*t/(243.04+t);
+ const dewPoint = 243.04*gamma/(17.625-gamma);
+ const sst = seaTemperature ?? 22.5 + 6.5*Math.cos(2*Math.PI*(c.dayOfYear-225)/365);
+ const convective = unit(.34 + .082*(sst-t) + .34*Math.max(0,solarElevation));
+ const frontal = unit((1013.25-(liveWeather?.pressureHpa ?? c.surfacePressure ?? 1013.25))/21);
+ const rain = unit((weather?.rainRateMmHr ?? 0)/12);
+ const cover = unit((liveWeather?.cloudCover ?? c.cloudCover) + .10*frontal + .08*rain);
+ const base = Math.max(.035,.125*(t-dewPoint)) / (1+.52*frontal+.6*rain);
+ const depth = .21 + 1.7*convective + .77*frontal + .74*cover + .65*rain;
+ const advectionFog = unit((dewPoint-sst+1.2)/3)*unit((rh-.74)/.24);
+ const nightCooling = unit((.19-solarElevation)/.34)*Math.exp(-windSpeed/4);
+ const radiationFog = unit((rh-.9)/.096)*nightCooling;
+ const fog = unit(Math.max(advectionFog,radiationFog,weather?.fogDensity ?? 0));
+ return {dewPoint,sst,base,depth,convective,cover,
+  haze:.010+.071*rh**4+.07*rain,
+  fog:9*fog*fog, fogHeight:.018+.095*fog+.004*Math.min(15,windSpeed),
+  extinction:4.5+2*cover+4*rain, seaLevel:c.seaLevelOffset};
+}
+
+// A seeded periodic volume with independent length scales. Smooth cubic
+// interpolation is baked once so sampling inside the light march is cheap.
+export const CLOUD_SIDE = 48;
+export const CLOUD_PERIOD = 36;
+export function makeCloudNoise(seed) {
+ let state = (seed>>>0)^0xb6a73340;
+ function lattice(n) {
+  const values = new Float32Array(n**3);
+  for(let i=0;i<values.length;i++){
+   state=(Math.imul(state,1664525)+1013904223)>>>0;
+   values[i]=state/4294967296;
+  }
+  return values;
+ }
+ const grids=[5,13,24].map(n=>({n,values:lattice(n)}));
+ const bytes=new Uint8Array(CLOUD_SIDE**3*4);
+ for(let z=0;z<CLOUD_SIDE;z++)for(let y=0;y<CLOUD_SIDE;y++)for(let x=0;x<CLOUD_SIDE;x++){
+  const o=4*(x+CLOUD_SIDE*(y+CLOUD_SIDE*z));
+  for(let ch=0;ch<3;ch++){
+   const {n,values}=grids[ch];
+   bytes[o+ch]=Math.round(255*interpolate(values,n,1,0,(x+.5)*n/CLOUD_SIDE,(y+.5)*n/CLOUD_SIDE,(z+.5)*n/CLOUD_SIDE,true));
+  }
+  bytes[o+3]=255;
+ }
+ return bytes;
+}
+function interpolate(data,n,stride,ch,x,y,z,cubic=false){
+ const ix=Math.floor(x),iy=Math.floor(y),iz=Math.floor(z);
+ let u=x-ix,v=y-iy,w=z-iz;
+ if(cubic){u=u*u*(3-2*u);v=v*v*(3-2*v);w=w*w*(3-2*w);}
+ const wrap=i=>((i%n)+n)%n;
+ const x0=wrap(ix),x1=(x0+1)%n;
+ let result=0;
+ for(let k=0;k<2;k++)for(let j=0;j<2;j++){
+  const row=n*(wrap(iy+j)+n*wrap(iz+k));
+  result+=((1-u)*data[(row+x0)*stride+ch]+u*data[(row+x1)*stride+ch])*(j?v:1-v)*(k?w:1-w);
+ }
+ return result;
+}
+export function cloudDensity(data,c,x,y,z){
+ const h=(y-c.base)/c.depth;
+ if(h<=0||h>=1||c.cover<=0)return 0;
+ function at(x,y,z,ch){
+  const scale=CLOUD_SIDE/CLOUD_PERIOD;
+  return interpolate(data,CLOUD_SIDE,4,ch,x*scale-.5,y*scale-.5,z*scale-.5)/255;
+ }
+ const bank=at(x,1.7,z,0);
+ const lobes=at(2*x,4*y,2*z,1),grain=at(5*x,8*y,5*z,2);
+ const top=.25+.47*bank+c.convective*(lobes-.18)*.90;
+ const mass=1.04*c.cover+.87*bank+.45*lobes+.15*grain-1.23;
+ const bottom=.055+.15*(1-bank)+c.convective*.16*(1-lobes);
+ return unit(5*mass)*unit((h-bottom)*12)*unit((top-h)*10);
+}
+export const CLOUD_SHADOW_STEPS=14;
+export function cloudTransmission(data,c,x,z,sun){
+ if(sun[1]<=0||c.cover<=0)return 1;
+ const sy=Math.max(.065,sun[1]),ds=c.depth/(CLOUD_SHADOW_STEPS*sy);
+ let tau=0;
+ for(let i=0;i<CLOUD_SHADOW_STEPS;i++){
+  const h=c.base+(i+.5)*ds*sy;
+  tau+=cloudDensity(data,c,x+h*sun[0]/sy,h,z+h*sun[2]/sy)*ds;
+ }
+ return Math.exp(-c.extinction*tau);
+}

@@ -221,6 +221,7 @@ function crownGeometry(asset,materials,lod){
 }
 
 const reedVertex=`
+ uniform vec4 marineAir;
  attribute vec3 along,sideways,tint,leafAxis,growthPose;attribute vec4 foliageOptics;
  ${seasonVertex}
  attribute vec4 quadLod,skin,leafRoot,site,siteTrait,siteSlope;
@@ -414,6 +415,13 @@ const reedVertex=`
     float hazeV=optics.y>.99&&optics.x<.01?1.-exp(-distanceToRoot*.0014):1.-exp(-distanceToRoot*.00065);
    #endif
   #endif
+  #ifndef REED_RANGE_ONLY
+   if(cameraPosition.y>=marineAir.w&&worldPoint.y>=marineAir.w){
+    float h=max(0.,.0005*(cameraPosition.y+worldPoint.y-2.*marineAir.w));
+    float extinction=marineAir.x+marineAir.y*exp(-h/max(.001,marineAir.z));
+    hazeV=1.-(1.-hazeV)*exp(-distanceToRoot*.001*extinction);
+   }
+  #endif
   #ifdef REED_LIGHT_VERT
    vec3 nL=normalize(nW);
    vec3 sunD=normalize(sunDirection);
@@ -443,6 +451,7 @@ export class WetlandReeds{
    ...view.uniforms,
    sunDirection:view.uniforms.sunDirection??{value:new T.Vector3(-.6,1,.5).normalize()},
    sunColor:view.uniforms.sunColor??{value:new T.Color(1.1,1.02,.88)},
+   marineAir:{value:new T.Vector4()},
    hazeColor:view.uniforms.hazeColor??{value:new T.Color(.38,.45,.48)},
    coastalWater:view.oceanView.uniforms?.coastalWater??{value:new T.Vector4(0,10.5,0,0)},
    reedWindTime:{value:0},coastalDay:{value:155},
