@@ -270,17 +270,18 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187) {
   const isTern = speciesId === 'royal-tern';
   const cy = isSander ? 0.14 : isGull ? 0.185 : 0.15;
   const bodyLen = isTern ? 0.185 : isGull ? 0.165 : 0.132;
-  const bodyWid = isSander ? 0.056 : isGull ? 0.060 : 0.066;
-  const bodyHt = isSander ? 0.052 : isGull ? 0.053 : 0.060;
+  const bodyWid = isSander ? 0.056 : isGull ? 0.043 : 0.066;
+  const bodyHt = isSander ? 0.052 : isGull ? 0.035 : 0.060;
+  const headWidth=isGull?.057:bodyWid,headZ=bodyLen*(isGull?.89:.72);
   // Smooth white underbody + clean neck taper + lifted slate dorsal saddle + species hood/crest
   addStamp('sphere', 'add', [0, cy - bodyHt * 0.16, 0], [bodyWid, bodyHt * 0.84, bodyLen], 'bird-plumage', 0.028);
   addStamp('sphere', 'add', [0, cy + bodyHt * 0.30, -0.018], [bodyWid * 0.86, bodyHt * 0.52, bodyLen * 0.82], isSander ? 'ghost-crab-shell' : 'bird-slate', 0.024);
-  addStamp('sphere', 'add', [0, cy + bodyHt * 0.44, bodyLen * 0.54], [bodyWid * 0.56, bodyHt * 0.56, bodyWid * 0.62], 'bird-plumage', 0.024);
-  addStamp('sphere', 'add', [0, cy + bodyHt * 0.68, bodyLen * 0.72], [bodyWid * 0.56, bodyWid * 0.56, bodyWid * 0.66], isGull ? 'gull-hood-black' : 'bird-plumage', 0.020);
+  addStamp('sphere', 'add', [0, cy + bodyHt * 0.44, bodyLen * (isGull?.69:.54)], [bodyWid * 0.56, bodyHt * 0.56, bodyWid * 0.62], 'bird-plumage', 0.024);
+  addStamp('sphere', 'add', [0, cy + bodyHt * 0.68, headZ], [headWidth * 0.56, headWidth * 0.56, headWidth * 0.66], isGull ? 'gull-hood-black' : 'bird-plumage', 0.020);
   if (isTern) addStamp('sphere', 'add', [0, cy + bodyHt * 1.05, bodyLen * 0.58], [0.032, 0.028, 0.058], 'gull-hood-black', 0.018);
   if (isSander) addStamp('sphere', 'add', [0, cy + bodyHt * 0.98, bodyLen * 0.70], [0.030, 0.028, 0.038], 'bird-slate', 0.018);
   const billMat = isTern ? 'tern-bill-orange' : isGull ? 'crab-claw-red' : 'fauna-eye-gloss';
-  mountMark(body, 'bill', [0, cy + bodyHt * 0.64, bodyLen * 1.02], [0, -0.14, 0.99], UP, isTern ? 0.135 : 0.095, 0.15, 0.04, billMat, 'ribbon', 0.8, 0.88);
+  mountMark(body, 'bill', [0, cy + bodyHt * 0.64, headZ+bodyLen*.30], [0, -0.14, 0.99], UP, isTern ? 0.135 : 0.095, 0.15, 0.04, billMat, 'ribbon', 0.8, 0.88);
   if (isTern) {
    for (const s of [-1, 1]) {
     mountMark(body, `tail-${s > 0 ? 'r' : 'l'}`, [s * bodyWid * 0.25, cy + 0.012, -bodyLen * 0.92], [s * 0.26, 0.10, -0.96], UP, 0.18, 0.22, -0.04, 'bird-plumage', 'ribbon', 1.0, 0.65);
@@ -289,9 +290,9 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187) {
    mountMark(body, 'tail', [0, cy + 0.012, -bodyLen * 0.94], [0, 0.10, -0.99], UP, 0.115, 0.34, -0.04, 'bird-plumage', 'ribbon', 1.0, 0.45);
   }
   for (const s of [-1, 1]) {
-   mountMark(body, `eye-${s > 0 ? 'r' : 'l'}`, [s * bodyWid * 0.50, cy + bodyHt * 0.76, bodyLen * 0.82], [s * 0.7, 0.2, 0.68], [0, 0, -1], 0.020, 0.24, 0.02, 'fauna-eye-gloss', 'dab');
+   mountMark(body, `eye-${s > 0 ? 'r' : 'l'}`, [s * headWidth * 0.50, cy + bodyHt * 0.76, headZ + bodyLen*.10], [s * 0.7, 0.2, 0.68], [0, 0, -1], 0.020, 0.24, 0.02, 'fauna-eye-gloss', 'dab');
    if (isGull) {
-    mountMark(body, `arc-${s > 0 ? 'r' : 'l'}`, [s * bodyWid * 0.52, cy + bodyHt * 0.72, bodyLen * 0.72], [s * 0.4, 0.2, 0.88], UP, 0.022, 0.16, 0.04, 'bird-plumage', 'dab');
+    mountMark(body, `arc-${s > 0 ? 'r' : 'l'}`, [s * headWidth * 0.52, cy + bodyHt * 0.72, headZ], [s * 0.4, 0.2, 0.88], UP, 0.022, 0.16, 0.04, 'bird-plumage', 'dab');
    }
    mountMark(body, `wing-${s > 0 ? 'r' : 'l'}`, [s * bodyWid * 0.84, cy + bodyHt * 0.26, 0.01],
     [s * (isTern || isGull ? 0.96 : 0.48), 0.12, -0.45], UP, isTern ? 0.38 : isGull ? 0.33 : 0.16, isTern || isGull ? 0.30 : 0.36, -0.08, 'bird-slate', 'ribbon', 1.1, 0.45);

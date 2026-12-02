@@ -1,3 +1,4 @@
+import {travelMultiplier} from './walk.js';
 import {ScreenBlend,screenFinishActive} from './screen-blend.js';
 import {PartUnions} from './part-union.js';
 import {GroundCaustics} from './ground-caustics.js';
@@ -80,7 +81,23 @@ vec3 studioIrradiance(vec3 p,vec3 n,vec3 v,float rough,out vec3 highlight){
  return sum;
 }
 #endif
-vec3 shadeLit(vec3 base,vec3 n,vec3 p,vec4 prop,float sunVis){vec3 v=normalize(cameraPosition-p),l=normalize(sunDirection);n=faceforward(n,-v,n);float rough=prop.x,metal=prop.y;vec3 highlight;vec3 diffuse=studioIrradiance(p,n,v,rough,highlight)+env(n,1.)+sunColor*max(0.,dot(n,l))*sunVis;vec3 r=reflect(-v,n);float f=pow(1.-max(0.,dot(n,v)),5.);vec3 f0=mix(vec3(.04),base,metal),fresnel=f0+(1.-f0)*f*(1.-rough*.85);float spec=pow(max(0.,dot(n,normalize(l+v))),mix(160.,3.,rough*rough))*sunVis;return base*diffuse*(1.-metal)+mix(env(r,0.),env(n,1.),rough)*fresnel*mix(.45,1.,metal)+(mix(vec3(1.),sunColor,cloudProjection.w)*spec+highlight)*mix(.7,.15,rough)*f0+base*prop.w;}
+vec3 shadeOriented(vec3 base,vec3 n,vec3 p,vec4 prop,float sunVis,float transmission){
+ vec3 v=normalize(cameraPosition-p),l=normalize(sunDirection),highlight;
+ float rough=prop.x,metal=prop.y,incidence=dot(n,l);
+ vec3 sky=env(n,1.);
+ vec3 fill=mix(sky,max(vec3(0.),.282094792*environment[0]),transmission);
+ float beam=max(incidence,0.)*(1.-.5*transmission)+max(-incidence,0.)*.5*transmission;
+ vec3 diffuse=studioIrradiance(p,n,v,rough,highlight)+fill+sunColor*beam*sunVis;
+ vec3 r=reflect(-v,n),f0=mix(vec3(.04),base,metal);
+ float grazing=pow(1.-clamp(abs(dot(n,v)),0.,1.),5.);
+ vec3 fresnel=f0+(1.-f0)*grazing*(1.-rough*.85);
+ float spec=pow(max(0.,dot(n,normalize(l+v))),mix(160.,3.,rough*rough))*sunVis;
+ return base*diffuse*(1.-metal)+mix(env(r,0.),sky,rough)*fresnel*mix(.45,1.,metal)
+       +(mix(vec3(1.),sunColor,cloudProjection.w)*spec+highlight)*mix(.7,.15,rough)*f0+base*prop.w;
+}
+vec3 shadeLit(vec3 base,vec3 n,vec3 p,vec4 prop,float sunVis){
+ return shadeOriented(base,faceforward(n,p-cameraPosition,n),p,prop,sunVis,0.);
+}
 // Chromatic emitters can exceed display white by several stops. Preserve
 // their material hue as highlights roll off, leaving neutral emitters alone.
 vec3 emissionHue(vec3 mapped,vec3 tint,float emission){
@@ -163,7 +180,7 @@ export function stepWASDCamera(cameraPos,targetPos,keys,dt,{mode='world',land=nu
  const dx=(fx*fwdN+rx*rightN)*hScale,dz=(fz*fwdN+rz*rightN)*hScale;
  const dist=Math.hypot(targetPos.x-cameraPos.x,targetPos.y-cameraPos.y,targetPos.z-cameraPos.z);
  const baseSpd=mode==='asset'?Math.max(.8,Math.min(10,dist*.9)):Math.max(1.8,Math.min(36,dist*.85));
- const fast=(keys.has('ShiftLeft')||keys.has('ShiftRight'))?2.8:1;
+ const fast=travelMultiplier(keys);
  const step=baseSpd*fast*Math.min(.1,dt);
  const mx=dx*step,my=upN*step,mz=dz*step;
  cameraPos.x+=mx;cameraPos.y+=my;cameraPos.z+=mz;

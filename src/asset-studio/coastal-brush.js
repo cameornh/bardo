@@ -1,3 +1,18 @@
+// Transform a unit-ball surface gradient by the inverse transpose of its three
+// covariance axes. Only direction matters, so the cofactors avoid a division
+// by a small determinant on thin feathers. Axes may be skew or left-handed.
+export const coastalCovarianceFrame = /* glsl */`
+ mat3 gaussianGradientFrame(mat3 axes){
+  vec3 ab=cross(axes[0],axes[1]);
+  return mat3(cross(axes[1],axes[2]),cross(axes[2],axes[0]),ab)
+        *(dot(ab,axes[2])<0.?-1.:1.);
+ }
+ vec3 gaussianFront(mat3 gradients,vec3 toEye){
+  vec3 local=toEye*gradients;
+  return local*inversesqrt(max(dot(local,local),1.e-28));
+ }
+`;
+
 // Mipmapped Gaussian brush marks travel in the surface's own coordinates.
 export const coastalDustGLSL = /* glsl */`
  const float windblownSandOpacity = 2. / 3.;

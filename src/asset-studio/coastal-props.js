@@ -2,7 +2,7 @@ import {CoastalGroundContact} from './coastal-ground-contact.js';
 import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL, benthicWave} from './coastal-benthos.js';
 import {looseGrain,bindBedload,bedloadPose,writeMovingPart,MAX_SWASH_TRAVEL} from './shore-bedload.js';
 import {strandWrack, shedLitter, litterLabels} from './coastal-detritus.js';
-import {coastalBrush,coastalDustGLSL} from './coastal-brush.js';
+import {coastalBrush,coastalDustGLSL,coastalCovarianceFrame} from './coastal-brush.js';
 // Subtle, physically deposited static coastal detritus & benthic seafloor habitat
 // for Shell Island / St. Andrews State Park:
 // - 3D sculptural weathered driftwood across 6 archetypes & 4 weathering colorways
@@ -1032,14 +1032,14 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
  return {ellipsoids, items, groups};
 }
 
-const propsVertex = benthicPoseGLSL + /* glsl */`
+const propsVertex = benthicPoseGLSL + coastalCovarianceFrame + /* glsl */`
  attribute float bedShift;attribute vec4 propCenter,propColor;
  attribute vec3 propAxisA,propAxisB,propAxisC;
  uniform vec2 viewport;
- varying vec2 uvG,vBrushUV;
+ varying vec2 uvG;varying vec4 vBrushUV;
  varying vec2 vDustHeight;
- varying vec3 worldPos,vViewPos,vBaseCol,vSurfNorm;
- varying float vThick,vFade,vSoft,vRough,vHaze;
+ varying vec3 worldPos,vFrontOffset,vBaseCol,vSurfNorm,vDomeNormal;
+ varying float vFade,vSoft,vRough,vHaze;
  void main(){
   float maxRange=abs(propCenter.w);
   float dist=length(cameraPosition-propCenter.xyz);
@@ -1068,7 +1068,11 @@ const propsVertex = benthicPoseGLSL + /* glsl */`
   vec2 off=vec2(a*uvG.x,b*uvG.x+minor*uvG.y);
   vec3 sCoord=px*(uvG.x/a)+(py-px*(b/a))*(uvG.y/minor);
   worldPos=centerW+M*sCoord;
-  vBrushUV=propCenter.xz*.37+sCoord.xy*vec2(length(propAxisA)*2.4,length(propAxisB)*7.);
+  mat3 gradients=gaussianGradientFrame(M);
+  vec3 front=gaussianFront(gradients,normalize(cameraPosition-centerW));
+  vec2 grainFrequency=vec2(length(propAxisA)*2.4,length(propAxisB)*7.);
+  vBrushUV=vec4(propCenter.xz*.37+sCoord.xy*grainFrequency,front.xy*grainFrequency);
+  vFrontOffset=M*front;
   vec3 uHat=A/max(1e-5,lA),vHat=B/max(1e-5,lB),nHat=C/max(1e-5,lC);
   float endCurve=(1.-smoothstep(1.05,1.45,lA/max(1e-5,lB)));
   vSurfNorm=normalize(nHat+.32*(uHat*clamp(sCoord.x,-1.2,1.2)*endCurve+vHat*clamp(sCoord.y,-1.2,1.2)));
@@ -1078,12 +1082,15 @@ const propsVertex = benthicPoseGLSL + /* glsl */`
   vBaseCol=tint;
   vRough=propColor.a;
   vHaze=1.-exp(-length(cameraPosition-worldPos)*.00028);
-  vec3 viewDir=normalize(centerW-cameraPosition);
-  vec3 invRay=vec3(dot(viewDir,A)/max(1e-10,dot(A,A)),dot(viewDir,B)/max(1e-10,dot(B,B)),dot(viewDir,C)/max(1e-10,dot(C,C)));
-  vThick=min(1./max(1e-4,length(invRay)),max(lA,max(lB,lC)));
-  vDustHeight=benthicStroke.w<-.5?vec2(-2.-benthicStroke.w+dot(sCoord,benthicStroke.xyz),
-   -vThick*dot(invRay,benthicStroke.xyz)):vec2(2.,0.);
-  vViewPos=(viewMatrix*vec4(worldPos,1.)).xyz;
+  bool coated=benthicStroke.w<-.5;
+  vDustHeight=coated?vec2(-2.-benthicStroke.w+dot(sCoord,benthicStroke.xyz),dot(front,benthicStroke.xyz)):vec2(2.,0.);
+  // Coated wood is solid. Evaluate its rounded surface at the same point used
+  // for pigment, depth and illumination. Other marks keep their authored normal.
+  vDomeNormal=vec3(0.);
+  if(coated){
+   vSurfNorm=gradients*sCoord;vDomeNormal=gradients*front;
+  }
+  vec3 vViewPos=(viewMatrix*vec4(worldPos,1.)).xyz;
   vFade=fade;
   vec4 clip=projectionMatrix*v;
   clip.xy+=off*2./viewport*clip.w;
@@ -1168,6 +1175,28 @@ function perchTop(e){
  const h=Math.hypot(e.ay,e.by,e.ny)||.0001;
  return {x:e.cx+(e.ax*e.ay+e.bx*e.by+e.nx*e.ny)/h,y:e.cy+h,z:e.cz+(e.az*e.ay+e.bz*e.by+e.nz*e.ny)/h};
 }
+// Vertical intersection with the opaque Gaussian envelope. Projecting the three
+// axes onto xz gives the footprint and the slope of its central plane.
+const propRadiusSquared=1.71;
+export function perchSurface(e){
+ const part=e.movingPart, pose=part?.load.pose, rolling=!!pose?.travel;
+ const v=rolling?part.rotated:null, pivot=rolling?part.load.parts[0].source:e;
+ const x=rolling?pivot.cx+pose.dx+v[0]:e.cx, y=rolling?pivot.cy+pose.dy+v[1]:e.cy, z=rolling?pivot.cz+pose.dz+v[2]:e.cz;
+ const ax=v?.[3]??e.ax,ay=v?.[4]??e.ay,az=v?.[5]??e.az;
+ const bx=v?.[6]??e.bx,by=v?.[7]??e.by,bz=v?.[8]??e.bz;
+ const cx=v?.[9]??e.nx,cy=v?.[10]??e.ny,cz=v?.[11]??e.nz;
+ const xx=ax*ax+bx*bx+cx*cx,zz=az*az+bz*bz+cz*cz,xz=ax*az+bx*bz+cx*cz;
+ const xy=ax*ay+bx*by+cx*cy,yz=ay*az+by*bz+cy*cz,yy=ay*ay+by*by+cy*cy;
+ const det=xx*zz-xz*xz;
+ if(det<1e-16||yy<1e-12)return null;
+ const slopeX=(zz*xy-xz*yz)/det,slopeZ=(xx*yz-xz*xy)/det;
+ const h=Math.sqrt(Math.max(0,yy-xy*slopeX-yz*slopeZ)),top=Math.sqrt(propRadiusSquared/yy);
+ return {x:x+xy*top,y:y+yy*top,z:z+yz*top,height(px,pz){
+  const dx=px-x,dz=pz-z;
+  const cap=propRadiusSquared-(zz*dx*dx-2*xz*dx*dz+xx*dz*dz)/det;
+  return cap<0?-Infinity:y+slopeX*dx+slopeZ*dz+h*Math.sqrt(cap);
+ }};
+}
 export function chooseCoastalSupport(tile,a,land){
  const gull=a.speciesId==='laughing-gull',crab=a.speciesId==='ghost-crab';
  const x=a.roostX??a.burrowX??a.perchX,z=a.roostZ??a.burrowZ??a.perchZ;
@@ -1177,7 +1206,7 @@ export function chooseCoastalSupport(tile,a,land){
   if(!it||!['driftwood','coquina-rock'].includes(it.materialId))continue;
   for(const i of g.indices){
    const e=tile.ellipsoids[i],radius=Math.hypot(e.bx,e.by,e.bz);
-   if(radius<(gull?.048:crab?.025:.006)||Math.abs(e.ay)>.60*Math.hypot(e.ax,e.az))continue;
+   if(e.maxRange<0||radius<(gull?.048:crab?.025:.006)||Math.abs(e.ay)>.60*Math.hypot(e.ax,e.az))continue;
    const p=perchTop(e),d=Math.hypot(p.x-x,p.z-z);
    if(d>=score||p.y<Math.max(land.height(p.x,p.z)+.015,(land.climate?.seaLevelOffset??0)+.04))continue;
    best={...p,i,radius,material:it.materialId};score=d;
@@ -1206,34 +1235,38 @@ export class CoastalPropsView {
    uniform vec2 viewport;
    uniform mat4 projectionMatrix;
    uniform vec3 hazeColor;
-   varying vec2 uvG,vBrushUV;
+   varying vec2 uvG;varying vec4 vBrushUV;
    uniform float benthicDatum,rootDustAmount;uniform vec3 rootSandColor;
    varying vec2 vDustHeight;
-   varying vec3 worldPos,vViewPos,vBaseCol,vSurfNorm;
-   varying float vThick,vFade,vSoft,vRough,vHaze;
+   varying vec3 worldPos,vFrontOffset,vBaseCol,vSurfNorm,vDomeNormal;
+   varying float vFade,vSoft,vRough,vHaze;
    void main(){
     if(vFade<=.02)discard;
-    if(clipWaves&&belowReflector(worldPos))discard;
+
     float r2=dot(uvG,uvG);
     if(r2>3.1684)discard;
-    float mark=coastalMark(vBrushUV),brush=mix(.18,.88,smoothstep(.25,.85,vRough));
+    float surfaceDepth=sqrt(max(0.,${isOpaque ? `${propRadiusSquared}-r2` : '1.-r2/3.1684'}));
+    float mark=coastalMark(vBrushUV.xy+surfaceDepth*vBrushUV.zw),brush=mix(.18,.88,smoothstep(.25,.85,vRough));
     r2/=1.+mark*.46*brush*brush;
     float w=exp(-.5*r2*(1.+.45*r2));
     ${isOpaque
      ? `if(vSoft>.5)discard;float aa=clamp(fwidth(w),.004,.04);if(w<.22-aa*.35)discard;`
      : `if(vSoft<.5)discard;float fadeAlpha=smoothstep(.02,.35,vFade);float alpha=exp(-.75*r2)*.22*fadeAlpha;if(alpha<.02)discard;`}
-    float dome=sqrt(max(0.,1.-r2/3.1684));
-    float vz=max(.03,-vViewPos.z);
-    float depth=max(.03,vz-vThick*dome);
-    vec3 pView=vec3(vViewPos.xy*(depth/vz),-depth);
-    vec4 dclip=projectionMatrix*vec4(pView,1.);
+    vec3 surface=worldPos+surfaceDepth*vFrontOffset;
+    if(clipWaves&&belowReflector(surface))discard;
+    vec4 dclip=projectionMatrix*viewMatrix*vec4(surface,1.);
     gl_FragDepth=clamp(.5+.5*dclip.z/dclip.w,0.,1.);
     vec3 painted=coastalDye(vBaseCol,mark,brush);
-    float gap=vDustHeight.x+dome*vDustHeight.y;
+    float gap=vDustHeight.x+surfaceDepth*vDustHeight.y;
     float dust=rootDustAmount*filteredSandDust(gap,.5*fwidth(gap),mark)
-     *smoothstep(.025,.38,worldPos.y-benthicDatum);
+     *smoothstep(.025,.38,surface.y-benthicDatum);
     painted=mix(painted,coastalDye(rootSandColor,mark,.38),dust*.87);
-    vec3 lit=mix(shade(painted,normalize(vSurfNorm),worldPos,vec4(mix(vRough,.91,dust),0.,1.,0.)),hazeColor,vHaze);
+    vec3 normal=normalize(vSurfNorm+vDomeNormal*surfaceDepth);
+    vec4 material=vec4(mix(vRough,.91,dust),0.,1.,0.);
+    vec3 radiance=dot(vDomeNormal,vDomeNormal)>0.
+     ?shadeOriented(painted,normal,surface,material,sampleSunShadow(surface,normal),0.)
+     :shade(painted,normal,surface,material);
+    vec3 lit=mix(radiance,hazeColor,vHaze);
     gl_FragColor=vec4(lit,${isOpaque ? '1.0' : 'alpha'});
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -1335,7 +1368,7 @@ export class CoastalPropsView {
   if(!Number.isFinite(x+z))return;
   const tx=Math.floor(x/REED_TILE),tz=Math.floor(z/REED_TILE),key=tx+','+tz;
   let tile=this.tiles.get(key)??sectorCache.get(key);
-  if(!tile){tile=coastalPropsForTile(land,tx,tz,this.crownsForTile);sectorCache.set(key,tile);}
+  if(!tile){tile=coastalPropsForTile(land._baseLandForSand??land,tx,tz,this.crownsForTile);sectorCache.set(key,tile);}
   const p=chooseCoastalSupport(tile,a,land);if(!p)return;
   if(a.speciesId==='ghost-crab'){
    const e=tile.ellipsoids[p.i],width=Math.hypot(e.bx,e.bz)||1;
@@ -1345,7 +1378,10 @@ export class CoastalPropsView {
     a.x=a.burrowX=a.targetX=bx;a.z=a.burrowZ=a.targetZ=bz;a.burrowY=a.bedY=by;a.y=by+a.height*.7;
    }
   }else{
-   a.perch={...p,read:()=>{const e=this.tiles.get(key)?.ellipsoids[p.i];return e?perchTop(e):p;}};
+   const original=tile.ellipsoids[p.i];
+   const current=()=>this.tiles.get(key)?.ellipsoids[p.i]??original;
+   a.perch={...p,read:()=>a.speciesId==='dragonlet'?perchTop(current()):perchSurface(current()),
+    displayOffset:()=>current().anchor?.shift??0};
    if(a.speciesId==='dragonlet'){a.perchX=p.x;a.perchZ=p.z;a.perchY=p.y+.008;}
   }
  }

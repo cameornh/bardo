@@ -1,13 +1,13 @@
 import {FishNeighborhood, pitchFishLobes} from './fish-swimming.js';
 import {registerNursery, syncNurseries, calendarManaged, broodStage, walkChick, drawNurseries, drawChick} from './coastal-nurseries.js';
 import {drawBonnethead,bonnetheadPigment} from './bonnethead.js';
-import {coastalBrush} from './coastal-brush.js';
+import {coastalBrush,coastalCovarianceFrame} from './coastal-brush.js';
 import * as T from 'three';
 import {INLAND_DIR_X, INLAND_DIR_Z, ALONG_DIR_X, ALONG_DIR_Z} from './coastal-climate.js';
 import {wrackCenter, bedPatch} from './coastal-props.js';
 import {waveHeight, reflectedSurfaceClip} from './wave-surface.js';
-import {groundSupportHeight, createCrabRig, createBipedRig, createRayRig, createFishSpine, solveFishSpine, solveLizardSpine, computePlacedMarkSwings} from './coastal-kinematics.js';
-import {StimulusField, initAgentDrives, updateAgentAI} from './coastal-ai.js';
+import {groundSupportHeight, createCrabRig, createBipedRig, stepBipedIK, createRayRig, createFishSpine, solveFishSpine, solveLizardSpine, computePlacedMarkSwings} from './coastal-kinematics.js';
+import {StimulusField, initAgentDrives, plantGullOnPerch, updateAgentAI} from './coastal-ai.js';
 
 export const FAUNA_SECTOR_M = 48;
 export const ACTIVE_SECTOR_RADIUS = 2;
@@ -201,6 +201,10 @@ function terrainSlope(land, x, z) {
  return {h: h0, hx, hz};
 }
 
+function gullDimensions(length){
+ return {width:length*.205,height:length*.19,wingSpan:length*2.75};
+}
+
 export class CoastalFaunaSim {
  constructor(seed = 2187) {
   this.seed = seed;
@@ -363,6 +367,7 @@ export class CoastalFaunaSim {
     len: baseLen,
     width: baseWidth,
     height: baseHt,
+    ...(sp==='laughing-gull'?gullDimensions(baseLen):{}),
     sex: sp === 'fiddler-crab' ? 'M' : 'F',
     clawRight: true,
     scale: sc,
@@ -530,6 +535,10 @@ export class CoastalFaunaSim {
      a.bedY = supH;
      a.y = a.tucked ? supH + (a.height || 0.11) * 0.54 : supH + legH + (a.height || 0.09) * 0.48;
      a.state = a.tucked ? 'incubating' : (sp === 'laughing-gull' ? 'loafing' : 'roosting');
+     const perch=sp==='laughing-gull'&&!a.tucked&&a.waterRestX===undefined&&a.perch?.read();
+     const perched=perch&&perch.y>seaLevel+.035&&plantGullOnPerch(a,perch,land,perch.x,perch.z);
+     stepBipedIK(a,0,perched?perch:land,0,0,0,false,false);
+
     } else if (sp === 'royal-tern') {
      a.airborne = true;
     }
@@ -645,7 +654,7 @@ export class CoastalFaunaSim {
      const hb = hamBasins[i % hamBasins.length];
      const sup = groundSupportHeight(land, hb.x, hb.z, 0.08);
      const len = lerp(0.32, 0.38, rng());
-     pushAgent({speciesId: 'laughing-gull', guild: 'seabirds', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla', rank: (i + 0.3) / Math.max(1, n), len, width: len * 0.29, height: len * 0.30, wingSpan: len * 2.75, color: [0.36, 0.40, 0.45], accent: [0.94, 0.94, 0.92], x: hb.x, y: sup + 3.0, z: hb.z, bedY: sup, homeAlong: hb.a, roostX: hb.x, roostZ: hb.z, airborne: true, state: 'soaring', stateLabel: 'soaring over coastal bay'});
+     pushAgent({speciesId: 'laughing-gull', guild: 'seabirds', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla', rank: (i + 0.3) / Math.max(1, n), len, ...gullDimensions(len), color: [0.36, 0.40, 0.45], accent: [0.94, 0.94, 0.92], x: hb.x, y: sup + 3.0, z: hb.z, bedY: sup, homeAlong: hb.a, roostX: hb.x, roostZ: hb.z, airborne: true, state: 'soaring', stateLabel: 'soaring over coastal bay'});
     });
    }
    addSub(Math.round(rateFor('sand-gnat') * 0.55), (i, n) => {
@@ -1009,7 +1018,7 @@ export class CoastalFaunaSim {
    const nx = nestRoost.x + lerp(-2.2, 2.2, rng()), nz = nestRoost.z + lerp(-2.2, 2.2, rng());
    pushAgent({
     speciesId: 'laughing-gull', guild: 'seabirds', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla',
-    rank: (i + 0.15) / Math.max(1, nGull), len, width: len * 0.29, height: len * 0.30, wingSpan: len * 2.75,
+    rank: (i + 0.15) / Math.max(1, nGull), len, ...gullDimensions(len),
     color: [0.36, 0.40, 0.45], accent: [0.94, 0.94, 0.92],
     x, y: startAir ? Math.max(supH, seaLevel) + lerp(2.8, 4.6, rng()) : supH + 0.088 + len * 0.16, z, bedY: supH,
     homeAlong: along, waterRestX: !hasNest && (sectorIdx+i)%2===0 ? waterRestX : undefined, waterRestZ, hasNest, nestX: nx, nestZ: nz, nestY: groundSupportHeight(land, nx, nz, 0.12),
@@ -1665,7 +1674,7 @@ function flightFeathers(out, a, dens, wx, wy, wz, tx, ty, tz, fx, fz, chord) {
  }
 }
 
-export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = []) {
+export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null) {
  out.length = 0;
  if (!sim?.agents?.length && !sim?.carcasses?.length) return out;
  const maxD2 = maxDist * maxDist;
@@ -2001,28 +2010,29 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    const hfx = Math.cos(a.yaw + hYaw), hfz = Math.sin(a.yaw + hYaw);
    const hlx = -hfz, hlz = hfx;
    const shBaseX = a.x + fx * hl * 0.56, shBaseY = a.y + ht * 0.20 - pitch * hl * 0.30, shBaseZ = a.z + fz * hl * 0.56;
-   const hx = a.x + fx * hl * 0.86, hy = a.y + ht * (0.56 - np * 0.44) - pitch * hl * 0.40, hz = a.z + fz * hl * 0.86;
+   const headReach=isTern ? .86 : 1.02,headWidth=isTern?hw:a.len*.135;
+   const hx = a.x + fx * hl * headReach, hy = a.y + ht * ((isTern ? .56 : .76) - np * 0.44) - pitch * hl * 0.40, hz = a.z + fz * hl * headReach;
    const hood=a.hood??1;
    const headCol = isTern ? [0.96, 0.96, 0.95] : mixRGB([.88,.89,.88],[.055,.053,.062],hood);
-   pushSpanEllipsoid(out, shBaseX, shBaseY, shBaseZ, hx - hfx * hw * 0.16, hy - hw * 0.12, hz - hfz * hw * 0.16, lx * hw * 0.62, 0, lz * hw * 0.62, 0.86, a.accent[0], a.accent[1], a.accent[2], 0.97 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.07);
-   pushEllipsoid(out, hx, hy, hz, hfx * hw * 0.72, -np * hw * 0.24, hfz * hw * 0.72, hlx * hw * 0.62, 0, hlz * hw * 0.62, 0.88, headCol[0], headCol[1], headCol[2], 0.98 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.09);
+   pushSpanEllipsoid(out, shBaseX, shBaseY, shBaseZ, hx - hfx * headWidth * 0.16, hy - headWidth * 0.12, hz - hfz * headWidth * 0.16, lx * headWidth * 0.62, 0, lz * headWidth * 0.62, 0.86, a.accent[0], a.accent[1], a.accent[2], 0.97 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.07);
+   pushEllipsoid(out, hx, hy, hz, hfx * headWidth * 0.72, -np * headWidth * 0.24, hfz * headWidth * 0.72, hlx * headWidth * 0.62, 0, hlz * headWidth * 0.62, 0.88, headCol[0], headCol[1], headCol[2], 0.98 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.09);
    if (detailFull) {
-    pushEllipsoid(out, hx + hfx * hw * 0.48, hy - hw * 0.08, hz + hfz * hw * 0.48, hfx * hw * 0.38, -hw * 0.06, hfz * hw * 0.38, hlx * hw * 0.40, 0, hlz * hw * 0.40, 0.78, headCol[0], headCol[1], headCol[2], 0.97 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.09);
+    pushEllipsoid(out, hx + hfx * headWidth * 0.48, hy - headWidth * 0.08, hz + hfz * headWidth * 0.48, hfx * headWidth * 0.38, -headWidth * 0.06, hfz * headWidth * 0.38, hlx * headWidth * 0.40, 0, hlz * headWidth * 0.40, 0.78, headCol[0], headCol[1], headCol[2], 0.97 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.09);
     for (const s of [-1, 1]) {
      if (!isTern) {
-      if(hood<.85)pushEllipsoid(out,hx-hfx*hw*.32+hlx*s*hw*.52,hy+hw*.06,hz-hfz*hw*.32+hlz*s*hw*.52,hfx*hw*.21,0,hfz*hw*.21,hlx*hw*.11,0,hlz*hw*.11,1.45,.22,.23,.24,(1-hood)*dens,.06,0,.48,0,0,.06);
-      pushEllipsoid(out, hx + hfx * hw * 0.12 + hlx * s * hw * 0.70, hy + hw * 0.23, hz + hfz * hw * 0.12 + hlz * s * hw * 0.70, hfx * hw * 0.15, 0, hfz * hw * 0.15, hlx * hw * 0.08, 0, hlz * hw * 0.08, 0.85, 0.95, 0.95, 0.94, 0.96 * dens, 0.07, 0, 0.45, 0.0, 0.0, 0.09);
+      if(hood<.85)pushEllipsoid(out,hx-hfx*headWidth*.32+hlx*s*headWidth*.52,hy+headWidth*.06,hz-hfz*headWidth*.32+hlz*s*headWidth*.52,hfx*headWidth*.21,0,hfz*headWidth*.21,hlx*headWidth*.11,0,hlz*headWidth*.11,1.45,.22,.23,.24,(1-hood)*dens,.06,0,.48,0,0,.06);
+      pushEllipsoid(out, hx + hfx * headWidth * 0.12 + hlx * s * headWidth * 0.70, hy + headWidth * 0.23, hz + hfz * headWidth * 0.12 + hlz * s * headWidth * 0.70, hfx * headWidth * 0.15, 0, hfz * headWidth * 0.15, hlx * headWidth * 0.08, 0, hlz * headWidth * 0.08, 0.85, 0.95, 0.95, 0.94, 0.96 * dens, 0.07, 0, 0.45, 0.0, 0.0, 0.09);
      }
-     pushEllipsoid(out, hx + hfx * hw * 0.24 + hlx * s * hw * 0.75, hy + hw * 0.14, hz + hfz * hw * 0.24 + hlz * s * hw * 0.75, hfx * hw * 0.12, 0, hfz * hw * 0.12, hlx * hw * 0.10, 0, hlz * hw * 0.10, 0.9, 0.03, 0.03, 0.035, 0.98 * dens, 0.06, 0, 0.12, 0.0, 0.0, 0.09);
+     pushEllipsoid(out, hx + hfx * headWidth * 0.24 + hlx * s * headWidth * 0.75, hy + headWidth * 0.14, hz + hfz * headWidth * 0.24 + hlz * s * headWidth * 0.75, hfx * headWidth * 0.12, 0, hfz * headWidth * 0.12, hlx * headWidth * 0.10, 0, hlz * headWidth * 0.10, 0.9, 0.03, 0.03, 0.035, 0.98 * dens, 0.06, 0, 0.12, 0.0, 0.0, 0.09);
     }
    }
    if (isTern) {
-    pushSpanEllipsoid(out, hx + hfx * hw * 0.22, hy + hw * 0.36, hz + hfz * hw * 0.22, hx - hfx * hw * 0.92, hy + hw * 0.18, hz - hfz * hw * 0.92, hlx * hw * 0.44, 0, hlz * hw * 0.44, 0.52, 0.04, 0.04, 0.05, 0.98 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.09);
+    pushSpanEllipsoid(out, hx + hfx * headWidth * 0.22, hy + headWidth * 0.36, hz + hfz * headWidth * 0.22, hx - hfx * headWidth * 0.92, hy + headWidth * 0.18, hz - hfz * headWidth * 0.92, hlx * headWidth * 0.44, 0, hlz * headWidth * 0.44, 0.52, 0.04, 0.04, 0.05, 0.98 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.09);
    }
    const billCol = isTern ? [0.94, 0.36, 0.07] : mixRGB([.18,.13,.13],[.56,.074,.058],hood);
-   const bx0 = hx + hfx * hw * 0.56, by0 = hy - 0.004, bz0 = hz + hfz * hw * 0.56;
-   const bx1 = hx + hfx * hw * (isTern ? 1.18 : 0.96), by1 = hy - np * hl * 0.14 - 0.008, bz1 = hz + hfz * hw * (isTern ? 1.18 : 0.96);
-   const bx2 = hx + hfx * hw * (isTern ? 1.72 : 1.48), by2 = hy - np * hl * 0.28 - 0.017, bz2 = hz + hfz * hw * (isTern ? 1.72 : 1.48);
+   const bx0 = hx + hfx * headWidth * 0.56, by0 = hy - 0.004, bz0 = hz + hfz * headWidth * 0.56;
+   const bx1 = hx + hfx * headWidth * (isTern ? 1.18 : 0.96), by1 = hy - np * hl * 0.14 - 0.008, bz1 = hz + hfz * headWidth * (isTern ? 1.18 : 0.96);
+   const bx2 = hx + hfx * headWidth * (isTern ? 1.72 : 1.48), by2 = hy - np * hl * 0.28 - 0.017, bz2 = hz + hfz * headWidth * (isTern ? 1.72 : 1.48);
    pushSegment(out, bx0, by0, bz0, bx1, by1, bz1, 0.0082, billCol[0], billCol[1], billCol[2], 0.98 * dens, 0.06, 0, 0.85, 0.24, 0.0, 0.0, 0.09);
    pushSegment(out, bx1, by1, bz1, bx2, by2, bz2, 0.0042, isTern ? billCol[0] * 0.94 : 0.32, isTern ? billCol[1] * 0.84 : 0.07, isTern ? billCol[2] * 0.80 : 0.06, 0.98 * dens, 0.06, 0, 0.88, 0.24, 0.0, 0.0, 0.09);
 
@@ -2045,11 +2055,12 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      const cX = wrX + lx * s * ow * 0.22 - fx * hl * 0.10;
      const cY = wrY + (outerFlap - flap) * ws * 0.16;
      const cZ = wrZ + lz * s * ow * 0.22 - fz * hl * 0.10;
-     if (featherDetail>.002) flightFeathers(out,a,dens*featherDetail,wrX,wrY,wrZ,tipX,tipY,tipZ,fx,fz,hw);
+     const chord=isTern?hw:a.len*.131;
+     if (featherDetail>.002) flightFeathers(out,a,dens*featherDetail,wrX,wrY,wrZ,tipX,tipY,tipZ,fx,fz,chord);
      // Inner wing (secondary/coverts) + white/grey trailing edge + carpal wrist bridge + black-tipped primary blade
-     pushSpanEllipsoid(out, shX, shY, shZ, wrX, wrY, wrZ, fx * hw * 1.18, 0, fz * hw * 1.18, 0.14, a.color[0], a.color[1], a.color[2], 0.97 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.16);
-     pushSpanEllipsoid(out, wrX - fx * hw * 0.12, wrY, wrZ - fz * hw * 0.12, cX, cY, cZ, fx * hw * 0.96, 0, fz * hw * 0.96, 0.14, a.color[0] * 0.94, a.color[1] * 0.94, a.color[2] * 0.94, 0.97 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.16);
-     pushSpanEllipsoid(out, cX, cY, cZ, tipX, tipY, tipZ, fx * hw * 0.62, 0, fz * hw * 0.62, 0.15, isTern ? a.color[0] * 0.82 : 0.05, isTern ? a.color[1] * 0.82 : 0.05, isTern ? a.color[2] * 0.84 : 0.06, 0.97 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.18);
+     pushSpanEllipsoid(out, shX, shY, shZ, wrX, wrY, wrZ, fx * chord * 1.18, 0, fz * chord * 1.18, 0.14, a.color[0], a.color[1], a.color[2], 0.97 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.16);
+     pushSpanEllipsoid(out, wrX - fx * chord * 0.12, wrY, wrZ - fz * chord * 0.12, cX, cY, cZ, fx * chord * 0.96, 0, fz * chord * 0.96, 0.14, a.color[0] * 0.94, a.color[1] * 0.94, a.color[2] * 0.94, 0.97 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.16);
+     pushSpanEllipsoid(out, cX, cY, cZ, tipX, tipY, tipZ, fx * chord * 0.62, 0, fz * chord * 0.62, 0.15, isTern ? a.color[0] * 0.82 : 0.05, isTern ? a.color[1] * 0.82 : 0.05, isTern ? a.color[2] * 0.84 : 0.06, 0.97 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.18);
     }
    } else {
     // Folded mantle wings and crossed primaries above the tail.
@@ -2068,6 +2079,17 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
     }
    }
    joinBodySkin(out,firstLobe,a,true,true);
+   // Match the prop/terrain correction on the draw pose only. Feet and shadow
+   // travel with the perch; camera-dependent ground LOD never enters the IK.
+   if(!a.airborne&&a.state!=='afloat'&&groundContact?.land){
+    const dy=a.onPerch?(a.perch?.displayOffset?.()??0)
+     :groundContact.height(a.x,a.z)-(sim.land?.height(a.x,a.z)??groundContact.land.height(a.x,a.z));
+    if(dy){
+     let skin;
+     for(let i=firstLobe;i<out.length;i++){out[i].cy+=dy;skin??=out[i].trunk;}
+     if(skin)skin.y+=dy;
+    }
+   }
    continue;
   }
 
@@ -2468,7 +2490,7 @@ export class CoastalFaunaView {
    fadeDistance: {value: this.maxDist * 2.5},
   };
 
-  const vertexShader = `
+  const vertexShader = coastalCovarianceFrame + `
    attribute vec3 instCenter, instAxis, instSide;
    attribute vec4 instTint,instCore,instFrame;
    attribute vec4 instProps, instMat;
@@ -2478,7 +2500,8 @@ export class CoastalFaunaView {
    varying vec4 vCore,vFrame;
    varying float vJoinRadius;
    varying vec4 vBrush;
-   varying vec3 vTint, vCenter, vRimWorld, vViewPos, vFlatN, vFrontW;
+   varying vec3 vTint, vCenter, vRimWorld, vRimNormal, vFlatN, vDomeNormal;
+   varying vec2 vBrushFront;
    varying vec4 vMat;
    varying float vThick, vDensity, vSoft, vUnderwater, vFlatBlend;
    void main() {
@@ -2521,21 +2544,18 @@ export class CoastalFaunaView {
     vec3 sWorld = M * (sNorm * cutoff);
     vCenter = instCenter;
     vRimWorld = sWorld;
-    vViewPos = v.xyz + (viewMatrix * vec4(sWorld, 0.0)).xyz;
-    vFrontW = normalize(cameraPosition - instCenter);
+    vec3 vFrontW=normalize(cameraPosition-instCenter);
+    mat3 gradients=gaussianGradientFrame(M);
+    vec3 front=gaussianFront(gradients,vFrontW);
+    vRimNormal=gradients*(sNorm*cutoff);
+    vDomeNormal=gradients*front;
     vec3 faceN = cLen > 1e-6 ? (-crossAS / cLen) : vFrontW;
     vFlatN = faceforward(faceN, -vFrontW, faceN);
     vFlatBlend = clamp((1. - smoothstep(0.14, 0.45, instProps.x)) * 0.55, 0.0, 0.65);
-    vec3 invRay = vec3(
-     dot(vFrontW, instAxis) / max(1e-10, dot(instAxis, instAxis)),
-     dot(vFrontW, instSide) / max(1e-10, dot(instSide, instSide)),
-     dot(vFrontW, third) / max(1e-10, dot(third, third))
-    );
-    vThick = min(1.0 / max(1e-4, length(invRay)), max(lA, max(lB, lC)));
-    // Material coordinates from the local covariance frame, including the front
-    // of the dome. They travel with each articulated lobe during flight.
-    vec3 radii=vec3(lA,lB,lC);
+    vThick=length(M*front);
+    vec3 radii=vec3(lA,lB,lC),localFront=front*radii;
     vBrush=vec4(sNorm*cutoff*radii,instTint.a);
+    vBrushFront=vec2(localFront.x*.75+localFront.z*.28,localFront.y+localFront.z*.85);
     vCore=instCore;vFrame=instFrame;
     if(instCore.w == -1.) vFlatN=instAxis/max(lA,.00001)*sNorm.x*cutoff;
     if(instCore.w < -1.5){
@@ -2565,7 +2585,8 @@ export class CoastalFaunaView {
    varying vec4 vCore,vFrame;
    varying float vJoinRadius;
    varying vec4 vBrush;
-   varying vec3 vTint, vCenter, vRimWorld, vViewPos, vFlatN, vFrontW;
+   varying vec3 vTint, vCenter, vRimWorld, vRimNormal, vFlatN, vDomeNormal;
+   varying vec2 vBrushFront;
    varying vec4 vMat;
    varying float vThick, vDensity, vSoft, vUnderwater, vFlatBlend;
    void main() {
@@ -2575,7 +2596,9 @@ export class CoastalFaunaView {
     float cut = mix(1.65, 2.25, softC);
     if (g2 > (cut+.4)*(cut+.4)) discard;
     vec2 edgeUV=vec2(vBrush.x*.75+vBrush.z*.28,vBrush.y+vBrush.z*.85)*vec2(9.,23.);
-    float bristle=coastalMark(edgeUV);
+    float pigmentDome=sqrt(max(0.,1.-g2/mix(1.75,cut*cut,softC)));
+    float bristle=coastalMark(edgeUV+vBrushFront*vec2(9.,23.)*pigmentDome);
+    vec3 vFrontW=normalize(cameraPosition-vCenter);
     g2/=1.+.48*bristle*vBrush.w*vBrush.w;
     float k = mix(0.84, 0.22, softC);
     float surf = exp(-0.5 * g2 - 0.5 * k * g2 * g2) * vDensity;
@@ -2627,16 +2650,15 @@ export class CoastalFaunaView {
     vec3 pSurf=rim+vFrontW*(vThick*dome);
     if (clipWaves && belowReflector(pSurf)) discard;
 
-    float vz = max(0.03, -vViewPos.z);
-    float zSurf = max(0.03, vz - vThick * dome);
-    vec3 pView = vec3(vViewPos.xy * (zSurf / vz), -zSurf);
-    vec4 dclip = projectionMatrix * vec4(pView, 1.0);
+    vec4 dclip=projectionMatrix*viewMatrix*vec4(pSurf,1.);
     gl_FragDepth = clamp(0.5 + 0.5 * dclip.z / dclip.w, 0.0, 1.0);
 
     vec3 rawRad = vRimWorld + vFrontW * (max(0.015, vThick) * dome * 0.92);
     vec3 nRad = dot(rawRad, rawRad) > 1e-8 ? normalize(rawRad) : normalize(vFrontW);
     vec3 nSurf = normalize(mix(nRad, normalize(vFlatN), vFlatBlend));
 
+    bool feathered=vBrush.w>.8;
+    if(feathered)nSurf=normalize(vRimNormal+vDomeNormal*dome);
     if(vCore.w<0.) nSurf=vCore.w < -1.5 ? normalize(vFlatN) : normalize(faceforward(vCore.xyz,-vFrontW,vCore.xyz)+vFlatN*.24/max(.42,dome));
     if(vCore.w>0.){
      vec3 forward=vec3(vFrame.x,0.,vFrame.y),side=vec3(-vFrame.y,0.,vFrame.x);
@@ -2650,7 +2672,11 @@ export class CoastalFaunaView {
     }
     float sunVis = sampleSunShadow(pSurf, nSurf);
     vec3 painted=coastalDye(vCore.w < -1.5 ? bonnetheadPigment(dot(nSurf,vTint)) : vTint,bristle,vBrush.w);
-    vec3 lit = shadeLit(painted, nSurf, pSurf, vec4(vMat.x, vMat.y, 1.0, 0.0), sunVis);
+    vec4 material=vec4(vMat.x,vMat.y,1.,0.);
+    // Thin vanes transmit broad daylight to the reverse side. Pigment stays
+    // attached as a wing turns through edge-on and reveals its underside.
+    vec3 lit=feathered?shadeOriented(painted,nSurf,pSurf,material,sunVis,vFlatBlend*1.45)
+                      :shadeLit(painted,nSurf,pSurf,material,sunVis);
 
     if (vMat.z > 0.01) {
      vec3 sunD = normalize(sunDirection);
@@ -2839,7 +2865,7 @@ export class CoastalFaunaView {
    this.sim.ensureSectorsAround(pos.x, pos.z, activeLand);
   }
   this.sim.step(dt, activeLand, wind, sea, ecology, physics);
-  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids);
+  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact);
 
   let oCount = 0;
   let sCount = 0;

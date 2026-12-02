@@ -53,6 +53,18 @@ function cachedGroundSupport(a, land, radius = 0.05, margin = 0.012) {
  return a._gSup;
 }
 
+// Test both soles at their own positions before allowing a resting pose.
+export function plantGullOnPerch(a,surface,land,x,z){
+ const stance=a.width*.28,dx=-Math.sin(a.yaw)*stance,dz=Math.cos(a.yaw)*stance;
+ const left=surface.height(x+dx,z+dz),right=surface.height(x-dx,z-dz);
+ if(left<=land.height(x+dx,z+dz)||right<=land.height(x-dx,z-dz))return false;
+ a.onPerch=true;a.x=x;a.z=z;a.bedY=(left+right)*.5;
+ a.y=a.bedY+a.bipedRig.legH+a.height*(a.sizeScale??1)*.35;
+ a.roll=clamp(Math.atan2(left-right,2*stance),-.36,.36);a.pitch=0;
+ a.stateLabel='loafing on '+a.perch.material;
+ return true;
+}
+
 function birdDuneSlope(a, land, footRadius = 0.24) {
  if (!land) return {supH: a.bedY ?? 0, slopeMag: 0, slopePitch: 0, slopeRoll: 0, downX: 0, downZ: 0};
  const supH = cachedGroundSupport(a, land, footRadius, 0.018);
@@ -1924,6 +1936,8 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   let probing = false;
   a.tucked = false;
   a.preening = false;
+  let landingSupport=null;
+  a.onPerch=false;
   if (wantRest) {
    const targetNest = breeding && a.hasNest && !isPlaced && !galeGround;
    let rx = isPlaced ? (a.anchorX ?? a.x) : (targetNest ? (a.nestX ?? a.roostX ?? a.x) : (a.roostX ?? a.x));
@@ -1932,7 +1946,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    const waterRest=!targetNest&&!galeGround&&!isPlaced&&a.waterRestX!==undefined;
    if(waterRest){rx=a.waterRestX;rz=a.waterRestZ;}
    const perch=!stayOnWater&&!waterRest&&!isPlaced&&!galeGround&&!targetNest&&a.perch?.read();
-   if(perch&&perch.y>seaLevel+.035){rx=perch.x;rz=perch.z;}
+   if(perch&&perch.y>seaLevel+.035){rx=perch.x;rz=perch.z;landingSupport=perch;}
    if (galeGround && !isPlaced) {
     const lee = leewardShelterGradient(land, rx, rz, 5.0);
     rx += lee.gx * 4.0;
@@ -1957,7 +1971,10 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
     a.vx = 0; a.vz = 0; a.speed = 0; a.yawVel = 0; a.smoothYawRate = 0;
     a.yaw = wrapAngle(a.yaw + wrapAngle(upwindYaw - a.yaw) * Math.min(1, dt * 3.5));
     a.preening = Math.sin(time * 0.45 + idNum * 1.7) > 0.72;
-    if(perch&&perch.y>seaLevel+.035){a.x+=dx*Math.min(1,dt*8);a.z+=dz*Math.min(1,dt*8);}
+    if(landingSupport){
+     a.x+=dx*Math.min(1,dt*8);a.z+=dz*Math.min(1,dt*8);
+     if(Math.hypot(rx-a.x,rz-a.z)<.006){a.x=rx;a.z=rz;}
+    }
     if (targetNest) {
      a.tucked = a.brood.phase==='eggs';
      a.state = a.tucked?'incubating':'brood-guard';
@@ -2091,11 +2108,14 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    a.headYaw = a.preening ? (1.65 + 0.22 * Math.sin(time * 6.5 + idNum)) : Math.sin(time * 0.85 + idNum * 1.3) * 0.32;
   }
   let footLand=land;
-  if(a.state==='loafing'&&a.perch){
-   const p=a.perch.read();
-   if(Math.hypot(p.x-a.x,p.z-a.z)<.13&&p.y>Math.max(seaLevel,land.height(a.x,a.z))){
-    a.bedY=p.y;a.y=p.y+legH+effH*.53;a.stateLabel='loafing on '+a.perch.material;
-    footLand={height:()=>p.y};
+  if(a.state==='loafing'&&landingSupport){
+   const support=landingSupport;
+   if(plantGullOnPerch(a,support,land,a.x,a.z)){
+    footLand=support;
+   }else if(Math.hypot(a.x-support.x,a.z-support.z)>.006){
+    a.airborne=true;a.state='landing';a.stateLabel='settling onto '+a.perch.material;
+    const approachY=Math.max(support.y,dune.supH)+legH+effH*.35;
+    a.y=lerp(lastY??approachY,approachY,-Math.expm1(-5*dt));
    }
   }
   if(!a.airborne){
@@ -2112,7 +2132,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
     const side=waterHeightAtFn(sea,land,a.x-radius*fz,a.z+radius*fx);
     a.pitch=clamp((waterline-bow)/radius,-.40,.40);a.roll=clamp((side-waterline)/radius,-.36,.36);
     a.y=Math.max(waterline+effH*.05,lerp(lastY??waterline,waterline+effH*.22,-Math.expm1(-9*dt)));
-    a.tucked=true;a.state='afloat';a.stateLabel='riding the swell with folded wings';
+    a.onPerch=false;a.tucked=true;a.state='afloat';a.stateLabel='riding the swell with folded wings';
    }
   }
   stepBipedIK(a, dt, footLand, a.vx, a.vz, a.speed, a.airborne, probing, time);

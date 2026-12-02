@@ -325,7 +325,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  showBrushControls($,mode==='asset',tool);
  if(mode==='asset')$('stamp-count').textContent=currentPart().stamps.length+' / '+LIMITS.stamps+' stamps on this part';
  view.paintView.select(selectedPart,mode==='asset'&&tool==='detail'&&!physics?markBrush.selected:null);
- $('hint').textContent=view.firstPerson?`WASD: walk · ${document.pointerLockElement===view.canvas?'mouse: look':'right-drag to look'} · Space: jump / float · click: tool · wheel: held distance · Esc: orbit`:(gesture[tool]||'')+' · right drag: orbit · Shift + right drag: pan · wheel: zoom · WASD/QE: move (Shift: fast) · F: '+(mode==='asset'?'frame asset':'frame placements');
+ $('hint').textContent=view.firstPerson?`WASD: walk · Shift: fast travel · ${document.pointerLockElement===view.canvas?'mouse: look':'right-drag to look'} · Space: jump / float · click: tool · wheel: held distance · Esc: orbit`:(gesture[tool]||'')+' · right drag: orbit · Shift + right drag: pan · wheel: zoom · WASD/QE: move (Shift: fast travel) · F: '+(mode==='asset'?'frame asset':'frame placements');
  if(physics||view.firstPerson){ghost.visible=false;view.gizmo.detach();return;}view.attach(selectedInstance,selectedPart,mode==='asset'?$('tool').value:worldTool);}
  function refresh(){hover.invalidate();const active=new Set(mode==='asset'?[selectedAsset]:library.world.instances.map(i=>i.assetId));for(const [key,g]of view.cache)if(!active.has(key.split(':')[0])){g.dispose();view.cache.delete(key);view.surfaces.delete(key);}view.rebuild(library,mode,selectedAsset);
  const groundKind=mode==='world'?looseKind(view.groundSurface):0;

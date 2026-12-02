@@ -675,10 +675,11 @@ export function stepBipedIK(agent, dt, land, vx, vz, speed, airborne, probing, t
   ? Math.max(0, Math.sin(time * 22 + (agent.phase || 0))) * 0.72
   : (agent.preening ? 0.42 + 0.16 * Math.sin(time * 9.0 + (agent.phase || 0)) : 0.08 * Math.sin(time * 2.5 + (agent.phase || 0)));
 
+ const justLanded=rig.supportCount===0;
  // Ensure feet aren't stranded if bird just landed from flight
  for (let i = 0; i < legs.length; i++) {
   const leg = legs[i];
-  if (Math.hypot(leg.footX - agent.x, leg.footZ - agent.z) > legH * 2.6) {
+  if (agent.onPerch || justLanded || Math.hypot(leg.footX - agent.x, leg.footZ - agent.z) > legH * 2.6) {
    leg.footX = agent.x + b.lx * leg.hipSide;
    leg.footZ = agent.z + b.lz * leg.hipSide;
    leg.footY = (land ? land.height(leg.footX, leg.footZ) : (agent.bedY ?? agent.y - legH)) + footClr;
@@ -740,7 +741,10 @@ export function stepBipedIK(agent, dt, land, vx, vz, speed, airborne, probing, t
  for (let i = 0; i < 2; i++) {
   const leg = legs[i];
   if (!leg.inSwing) sup++;
-  if (land) leg.footY = Math.max(leg.footY, land.height(leg.footX, leg.footZ) + footClr);
+  if (land) {
+   const sole=land.height(leg.footX, leg.footZ)+footClr;
+   leg.footY=leg.inSwing?Math.max(leg.footY,sole):sole;
+  }
   // Avian intertarsal "backward knee": pole points strongly backward (-forward) + slightly upward
   const poleX = -b.fx * 1.15 + b.ux * 0.45;
   const poleY = -b.fy * 1.15 + b.uy * 0.45;

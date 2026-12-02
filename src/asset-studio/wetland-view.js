@@ -366,6 +366,7 @@ export class WetlandView{
   this.props=new CoastalPropsView(view,lighting);
   this.ecology=new CoastalEcologySim();
   this.fauna=new CoastalFaunaView(view,lighting);
+  this.fauna.groundContact=this.props.contact;
   this.fauna.sim.assignSupport=(a,land,tiles)=>this.props.assignSupport(a,land,tiles);
   view.oceanView?.effects?.setCoastalPigment(view.uniforms.grainMap);
   this._lastSimClock=undefined;

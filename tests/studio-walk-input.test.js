@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bindWalkMouse} from '../src/asset-studio/walk.js';
+import {PerspectiveCamera,Vector3} from 'three';
+import {StudioWalk,bindWalkMouse} from '../src/asset-studio/walk.js';
 
 function emit(target,type,properties={}){
  const event=Object.assign(new Event(type,{cancelable:true}),properties);
@@ -76,4 +77,19 @@ test('an expired orbit drag cannot stop the scene',()=>{
  canvas.setPointerCapture=()=>{throw new Error('unexpected');};
  assert.throws(()=>mouse.captureToolDrag(1),/unexpected/);
  canvas.isConnected=false;assert.doesNotThrow(()=>mouse.captureToolDrag(1));mouse.dispose();
+});
+
+
+test('either Shift key multiplies walking and swimming distance by eight, including diagonals',()=>{
+ for(const swimming of [false,true]){
+  const camera=new PerspectiveCamera(),controls={target:new Vector3()};
+  const walk=new StudioWalk({camera,controls,sea:swimming?{height:()=>0}:null});walk.enter();
+  function distance(keys){
+   const before=camera.position.clone();walk.step(1/30,new Set(keys));
+   return Math.hypot(camera.position.x-before.x,camera.position.z-before.z);
+  }
+  const normal=distance(['KeyW']);
+  for(const key of ['ShiftLeft','ShiftRight'])assert.ok(Math.abs(distance(['KeyW','KeyD',key])-8*normal)<1e-9);
+  assert.ok(Math.abs(distance(['KeyD'])-normal)<1e-9);
+ }
 });

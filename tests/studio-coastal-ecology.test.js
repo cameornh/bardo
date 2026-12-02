@@ -520,7 +520,7 @@ test('ethology cybernetic loops, avian bipedal IK, new marine/shorebird fauna, a
  stepWASDCamera(camB, tgtB, new Set(['KeyW', 'ShiftLeft']), 0.05, {mode: 'world', land});
  const dNormal = 10 - camA.z;
  const dFast = 10 - camB.z;
- assert.ok(dNormal > 0.2 && Math.abs(dFast / dNormal - 2.8) < 1e-4 && tgtA.z < 0, 'W moves camera & target forward and Shift boosts 2.8x');
+ assert.ok(dNormal > 0.2 && Math.abs(dFast / dNormal - 8) < 1e-4 && tgtA.z < 0, 'W moves camera & target forward and Shift boosts 8x');
 
  const lowCam = {x: 0, y: land.height(0, 0) + 0.20, z: 0}, lowTgt = {x: 0, y: 0, z: -5};
  stepWASDCamera(lowCam, lowTgt, new Set(['KeyQ']), 0.1, {mode: 'world', land});

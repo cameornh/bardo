@@ -1,6 +1,9 @@
 import {Euler,Vector3} from 'three';
 
 const EYE=1.62;
+export function travelMultiplier(keys){
+ return keys.has('ShiftLeft')||keys.has('ShiftRight')?8:1;
+}
 export class StudioWalk {
  constructor(view,onContact){this.view=view;this.onContact=onContact;this.angle=new Euler(0,0,0,'YXZ');this.forward=new Vector3();this.speedY=0;}
  get enabled(){return !!this.saved;}
@@ -37,7 +40,7 @@ export class StudioWalk {
  step(dt,keys){
   const p=this.view.camera.position,yaw=this.angle.y;
   const strafe=Number(keys.has('KeyD'))-Number(keys.has('KeyA')),ahead=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
-  const step=(keys.has('ShiftLeft')||keys.has('ShiftRight')?5.4:2.6)*dt/Math.max(1,Math.hypot(strafe,ahead));
+  const step=2.6*travelMultiplier(keys)*dt/Math.max(1,Math.hypot(strafe,ahead));
   p.x+=(Math.cos(yaw)*strafe-Math.sin(yaw)*ahead)*step;p.z+=(-Math.sin(yaw)*strafe-Math.cos(yaw)*ahead)*step;
   const {bed,water}=this.surfaces(p),jump=keys.has('Space'),waterborne=water>bed+.30&&p.y<water+.36;
   if(waterborne&&!this.waterborne&&this.speedY<-.75)this.onContact?.({x:p.x,y:water+.006,z:p.z},-this.speedY,true,'entry');
@@ -55,8 +58,10 @@ export class StudioWalk {
   }
   const distance=step*Math.hypot(strafe,ahead),speed=dt>0?distance/dt:0;
   if((grounded||waterborne)&&distance>0){
-   this.stride+=distance;
-   const strideLength=waterborne?1.25+.40*speed:.57+.085*speed;
+   // Fast traversal covers more world distance with the same running/swimming gait.
+   const gaitSpeed=Math.min(speed,5.4);
+   this.stride+=gaitSpeed*dt;
+   const strideLength=waterborne?1.25+.40*gaitSpeed:.57+.085*gaitSpeed;
    if(this.stride>=strideLength){
     this.stride%=strideLength;this.footSide*=-1;
     const wet=water>bed+.025;
@@ -65,7 +70,7 @@ export class StudioWalk {
     const localWater=wet?this.view.sea.height(x,z):-Infinity;
     const action=waterborne?(p.y<localWater-.08?'submerged-stroke':'surface-stroke'):(wet?'wade':'footfall');
     const y=action==='submerged-stroke'?p.y-.18:wet?localWater+.018:bed+.012;
-    this.onContact?.({x,y,z},speed*(waterborne?.35:.36),wet,action);
+    this.onContact?.({x,y,z},gaitSpeed*(waterborne?.35:.36),wet,action);
    }
   }else if(!grounded||distance===0)this.stride=0;
   this.wasGrounded=grounded;

@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8"><title>Shell Island plumage and timber</title>
+<style>
+ #asset-studio{display:block!important;height:auto!important}
+ #asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+ #asset-studio .studio-viewport{width:600px;height:400px}
+ body:has(#results){overflow:auto!important;height:auto} body:has(#results) #asset-studio{display:none!important}
+ #results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:8px}
+ figure{margin:0} img{width:100%;display:block} pre{white-space:pre-wrap;grid-column:1/-1}
+</style>
+<button id="start">Compare timber lighting and gull poses</button>
+<script type="module" src="./studio-plumage-timber.js"></script>
