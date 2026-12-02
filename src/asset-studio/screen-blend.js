@@ -86,6 +86,27 @@ const fragmentShader = `
   donor=a<b?left:right;
   return vec4(mix(sampleAt(left),sampleAt(right),a/(a+b)),coverage);
  }
+ // Two centered triangular draws per knot, one for each displacement axis.
+ vec2 wanderKnot(ivec2 cell) {
+  uint h=uint(cell.x)*1597334677u ^ uint(cell.y)*3812015801u;
+  h=(h^(h>>16u))*2246822519u;
+  h^=h>>13u;
+  vec2 a=vec2(h&255u,(h>>16u)&255u);
+  vec2 b=vec2((h>>8u)&255u,h>>24u);
+  return (a-b)/255.;
+ }
+ vec2 wanderNoise(vec2 p) {
+  ivec2 cell=ivec2(floor(p));
+  vec2 w=smoothstep(0.,1.,fract(p));
+  return mix(mix(wanderKnot(cell),wanderKnot(cell+ivec2(1,0)),w.x),
+             mix(wanderKnot(cell+ivec2(0,1)),wanderKnot(cell+ivec2(1)),w.x),w.y);
+ }
+ vec2 edgeWander(vec2 p) {
+  vec2 broad=wanderNoise(mat2(.8,.6,-.6,.8)*p/18.+vec2(17.,-31.));
+  vec2 fine=wanderNoise(mat2(12.,-5.,5.,12.)*p/(13.*7.5)+vec2(-43.,59.));
+  vec2 v=2.1*broad+.85*fine;
+  return v*inversesqrt(1.+dot(v,v));
+ }
  vec3 reshape(vec3 original,out vec2 origin) {
   origin=vec2(0.);
   vec3 colors[8];
@@ -127,21 +148,26 @@ const fragmentShader = `
   float k=radius*min(1.6,1.35*(1.-alignment));
   float h=max(0.,1.-abs(da-db)/max(.0001,k));
   float roundedOffset=-turn*.25*k*h*h;
-  // A long, straight contour should have a little hand-drawn variation too.
-  // The displacement has a fixed phase, no per-frame randomness.
-  vec2 p=gl_FragCoord.xy/pixelRatio;
-  vec2 bend=vec2(sin(.116*p.y+.037*p.x+1.4*sin(.041*p.x-.025*p.y)),
-                 sin(.109*p.x-.049*p.y+1.2*sin(.033*p.y+.019*p.x)));
   float t=smoothstep(-max(.25,k),max(.25,k),turn*(da-db));
   vec2 gradient=mix(na,nb,t);
-  float offset=(roundedOffset*rounding+.31*radius*wander*dot(bend,gradient))*strength
+  vec2 normalStep=gradient/max(dot(gradient,gradient),.22);
+  float drift=0.;
+  if(wander>0.){
+   // Both sides of the stroke sample the field at the same fitted contour, in CSS pixels.
+   vec2 edge=(gl_FragCoord.xy-normalStep*distanceToEdge)/pixelRatio;
+   drift=.35*radius*wander*dot(edgeWander(edge),gradient);
+  }
+  float offset=(roundedOffset*rounding+drift)*strength
                *smoothstep(.24,.54,sharpness)*smoothstep(.12,.30,sqrt(span));
   // Beyond the original range keep the donor inside the fitted neighbourhood.
   if(strength>1.||rounding>1.||wander>1.)offset=clamp(offset,-.82*radius,.82*radius);
-  if (abs(distanceToEdge)>abs(offset)+1.25 || abs(offset)<.005) return original;
+  // Ease out across the last pixel of support so subpixel fit differences on
+  // textured edges can't switch a full displacement on or off in one frame.
+  offset*=1.-smoothstep(.25,1.25,abs(distanceToEdge)-abs(offset));
+  if (abs(offset)<.005) return original;
   // Inverse-map the new zero contour into the original image. Interior pixels
   // and their texture are copied exactly; only the contour's own AA is sampled.
-  origin=gradient*offset/max(dot(gradient,gradient),.22);
+  origin=normalStep*offset;
   return sampleAt(origin);
  }
  const vec3 luma=vec3(.2126,.7152,.0722);

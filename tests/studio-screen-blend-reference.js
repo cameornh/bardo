@@ -8,6 +8,25 @@ const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 function smooth(lo,hi,v){const t=clamp((v-lo)/(hi-lo),0,1);return t*t*(3-2*t);}
 
+function wanderNoise(x,y){
+ const ix=Math.floor(x),iy=Math.floor(y);
+ function knot(i,j){
+  let h=Math.imul(i,1597334677)^Math.imul(j,3812015801);
+  h=Math.imul(h^(h>>>16),2246822519);
+  h^=h>>>13;
+  return [((h&255)-((h>>>8)&255))/255,(((h>>>16)&255)-(h>>>24))/255];
+ }
+ const wx=smooth(0,1,x-ix),wy=smooth(0,1,y-iy);
+ return mix(mix(knot(ix,iy),knot(ix+1,iy),wx),mix(knot(ix,iy+1),knot(ix+1,iy+1),wx),wy);
+}
+
+function edgeWander(x,y){
+ const broad=wanderNoise((.8*x-.6*y)/18+17,(.6*x+.8*y)/18-31);
+ const fine=wanderNoise((12*x+5*y)/97.5-43,(-5*x+12*y)/97.5+59);
+ const v=broad.map((n,i)=>2.1*n+.85*fine[i]);
+ return scale(v,1/Math.sqrt(1+dot(v,v)));
+}
+
 export function blendPixel(pixels,width,height,x,y,radius,strength,pixelRatio=1) {
  const index=4*(y*width+x), original=Array.from(pixels.subarray(index,index+3));
  if(!strength)return original;
@@ -49,13 +68,13 @@ export function blendPixel(pixels,width,height,x,y,radius,strength,pixelRatio=1)
  const turn=dot(minus(b.p,a.p),minus(a.n,b.n))>=0?1:-1;
  const da=-dot(a.p,a.n),db=-dot(b.p,b.n),d=turn*Math.min(turn*da,turn*db);
  const k=radius*Math.min(1.6,1.35*(1-alignment)),h=Math.max(0,1-Math.abs(da-db)/Math.max(.0001,k));
- const px=(x+.5)/pixelRatio,py=(y+.5)/pixelRatio;
- const bend=[Math.sin(.116*py+.037*px+1.4*Math.sin(.041*px-.025*py)),
-             Math.sin(.109*px-.049*py+1.2*Math.sin(.033*py+.019*px))];
  const widthK=Math.max(.25,k),g=mix(a.n,b.n,smooth(-widthK,widthK,turn*(da-db)));
- const offset=(-turn*.25*k*h*h+.31*radius*dot(bend,g))*strength*smooth(.24,.54,sharpness)*smooth(.12,.30,Math.sqrt(span));
- if(Math.abs(d)>Math.abs(offset)+1.25||Math.abs(offset)<.005)return original;
- return sample(scale(g,offset/Math.max(dot(g,g),.22))).map(v=>Math.round(v*255));
+ const normalStep=scale(g,1/Math.max(dot(g,g),.22));
+ const bend=edgeWander((x+.5-normalStep[0]*d)/pixelRatio,(y+.5-normalStep[1]*d)/pixelRatio);
+ const displacement=(-turn*.25*k*h*h+.35*radius*dot(bend,g))*strength*smooth(.24,.54,sharpness)*smooth(.12,.30,Math.sqrt(span));
+ const offset=displacement*(1-smooth(.25,1.25,Math.abs(d)-Math.abs(displacement)));
+ if(Math.abs(offset)<.005)return original;
+ return sample(scale(normalStep,offset)).map(v=>Math.round(v*255));
 }
 
 // Display-space opponent colour reference, independent of contour fitting.

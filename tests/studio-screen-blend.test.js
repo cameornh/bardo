@@ -30,6 +30,28 @@ test('corners round, including inside notches, and swapping the two colours pres
  for(let x=46;x<=52;x++)for(let y=46;y<=52;y++)assert.ok(Math.abs(outer(x,y,7)[0]+inner(x,y,7)[0]-254)<=1);
 });
 
+test('wander on a long straight edge stays locally smooth without a repeating wavelength',()=>{
+ const width=32,height=2048,edge=width/2,data=new Uint8Array(width*height*4);
+ for(let y=0;y<height;y++)data.fill(255,4*(y*width+edge),4*(y+1)*width);
+ const offsets=[];
+ for(let y=8;y<height-8;y+=2){
+  let coverage=0;
+  for(let x=edge-4;x<edge+4;x++)coverage+=blendPixel(data,width,height,x,y,6,1)[0]/255;
+  offsets.push(coverage-4);
+ }
+ const mean=offsets.reduce((a,b)=>a+b,0)/offsets.length;
+ const centered=offsets.map(x=>x-mean);
+ const variance=centered.reduce((sum,x)=>sum+x*x,0)/centered.length;
+ function correlation(lag){
+  let sum=0;
+  for(let i=lag;i<centered.length;i++)sum+=centered[i]*centered[i-lag];
+  return sum/((centered.length-lag)*variance);
+ }
+ assert.ok(Math.abs(mean)<.25 && variance>.2,'the edge should wander appreciably in both directions');
+ assert.ok(correlation(1)>.85,'nearby pixels should bend together');
+ for(let lag=20;lag<=90;lag++)assert.ok(Math.abs(correlation(lag))<.32,`repeated contour at ${2*lag} px`);
+});
+
 test('isolated highlights, one-pixel stems and fine patterned interiors keep their original samples',()=>{
  const color=(x,y)=>x===40||x===18&&y===40?[228,217,202]:[34+(x+y)%2*18,61,65];
  const shade=fixture(color);
