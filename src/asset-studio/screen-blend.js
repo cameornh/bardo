@@ -253,7 +253,7 @@ const parameters=[
  {key:'strength',id:'screen-blend',query:'blend',label:'Strength',max:350,initial:3.5,fallback:0},
  {key:'radius',id:'screen-blend-radius',query:'brushPixels',label:'Contour radius',min:1,max:18,initial:10,fallback:4,pixels:true},
  {key:'rounding',query:'rounding',label:'Corner rounding',max:200,initial:1},
- {key:'wander',query:'wander',label:'Edge wander',max:200,initial:.6,fallback:1},
+ {key:'wander',query:'wander',label:'Edge wander',max:200,initial:.2,fallback:1},
  {key:'joining',query:'join',label:'Join nearby shapes',max:100,initial:.1,fallback:0},
  {key:'pigment',query:'pigment',label:'Neighbor color mix',max:100,initial:0},
  {key:'pigmentRadius',query:'mixPixels',label:'Color mix radius',min:1,max:12,initial:10.5,fallback:3,pixels:true},
