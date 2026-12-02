@@ -1,3 +1,4 @@
+import {inspectRipple, swimDepth, fishStartle} from './fish-swimming.js';
 import {calendarManaged} from './coastal-nurseries.js';
 // Emergent coastal behavioral ecology, sensory StimulusField, homeostatic drives,
 // optimal foraging, and predator-escape AI for wild and user-placed Wind Garden fauna.
@@ -172,7 +173,7 @@ export class StimulusField {
     const age = (sea.time || 0) - r.t;
     if (age >= 0 && age < 0.75) {
      const inten = clamp((r.scoop ? 0.95 : Math.abs(r.a) * 6.5) * (1 - age / 0.75), 0.18, 1.5);
-     this.emit(r.x, land.height(r.x, r.z), r.z, 'splash', inten, r.scoop ? 6.0 : 4.8, 0, 0, 0, 0.25, `ripple-${r.x.toFixed(1)}-${r.z.toFixed(1)}`);
+     this.emit(r.x, sea.height?.(r.x, r.z) ?? sea.seaLevel ?? land.climate?.seaLevelOffset ?? 0, r.z, 'splash', inten, r.scoop ? 6.0 : 4.8, 0, 0, 0, 0.25, `ripple-${r.x.toFixed(1)}-${r.z.toFixed(1)}`);
     }
    }
   }
@@ -182,7 +183,7 @@ export class StimulusField {
     const c = sea.crests[i];
     const age = (sea.time || 0) - c.t;
     if (age >= 0 && age < 0.55 && c.frame) {
-     this.emit(c.frame.x, land.height(c.frame.x, c.frame.z), c.frame.z, 'splash', 0.75 * (1 - age / 0.55), Math.max(3.5, c.span || 3.5), c.dx || 0, 0, c.dz || 0, 0.28, `crest-${i}`);
+     this.emit(c.frame.x, sea.height?.(c.frame.x, c.frame.z) ?? sea.seaLevel ?? land.climate?.seaLevelOffset ?? 0, c.frame.z, 'splash', 0.75 * (1 - age / 0.55), Math.max(3.5, c.span || 3.5), c.dx || 0, 0, c.dz || 0, 0.28, `crest-${i}`);
     }
    }
   }
@@ -219,6 +220,7 @@ export class StimulusField {
   out.threat = 0;
   out.looming = 0;
   out.nearDist = Infinity;
+  out.threatY = agent.y;
   out.threatX = agent.x;
   out.threatZ = agent.z;
   out.kind = 'none';
@@ -252,6 +254,7 @@ export class StimulusField {
     out.looming = Math.max(out.looming, loom);
     if (dist < out.nearDist) {
      out.nearDist = dist;
+     out.threatY = s.y;
      out.threatX = s.x;
      out.threatZ = s.z;
      out.kind = s.kind;
@@ -265,10 +268,11 @@ export class StimulusField {
    const h2 = horizon * horizon;
    for (let i = 0; i < predators.length; i++) {
     const p = predators[i];
-    if (p === agent || p.id === agent.id) continue;
+    if (p === agent || p.id === agent.id || p.alive === false || p.carried) continue;
     const dx = p.x - agent.x;
     const dz = p.z - agent.z;
-    const d2 = dx * dx + dz * dz;
+    const dy = isAquatic ? (p.y ?? agent.y) - agent.y : 0;
+    const d2 = dx * dx + dy * dy + dz * dz;
     if (d2 > h2) continue;
     const dist = Math.sqrt(d2);
     const rvx = (p.vx || 0) - (agent.vx || 0);
@@ -283,6 +287,7 @@ export class StimulusField {
      out.looming = Math.max(out.looming, loom);
      if (dist < out.nearDist) {
       out.nearDist = dist;
+      out.threatY = p.y;
       out.threatX = p.x;
       out.threatZ = p.z;
       out.kind = 'predator';
@@ -447,6 +452,9 @@ export function initAgentDrives(agent, rng = null) {
  agent.alertTimer = 0;
  agent.threatX = agent.x || 0;
  agent.threatZ = agent.z || 0;
+ agent.fishAlarmAt = -Infinity;
+ agent.inspectUntil = 0;
+ agent.nextInspection = 0;
  agent.cStartTimer = 0;
  agent.cStartDir = 1;
  agent.patchRichness = lerp(0.65, 1.0, r1);
@@ -1419,70 +1427,58 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
 
  // ---------------- SCHOOLING BAITFISH (Anchoa mitchilli) ----------------
  if (a.speciesId === 'baitfish') {
-  let sepX = 0, sepZ = 0, aliX = 0, aliZ = 0, cohX = 0, cohZ = 0, cohY = 0, nNbr = 0;
-  if (!isPlaced && baitPodLists) {
-   const podKey = a.podObj?.key ?? a.podId ?? 0;
-   const peers = (baitPodLists instanceof Map ? baitPodLists.get(podKey) : baitPodLists[podKey]) || [];
-   for (let i = 0; i < peers.length; i++) {
-    const o = peers[i];
-    if (o === a || o.alive === false) continue;
-    const dx = o.x - a.x, dz = o.z - a.z, d2 = dx * dx + dz * dz;
-    if (d2 < 9.0) {
-     nNbr++; cohX += o.x; cohZ += o.z; cohY += o.y; aliX += o.vx; aliZ += o.vz;
-     if (d2 < 0.0625 && d2 > 1e-6) {
-      const d = Math.sqrt(d2), inv = 1 / d;
-      sepX -= dx * inv * (0.25 - d) * 12; sepZ -= dz * inv * (0.25 - d) * 12;
-     }
-    }
-   }
-  }
-
+  const school = ctx.fishNeighborhood?.observe(a, time);
   let podX = a.anchorX ?? a.x, podZ = a.anchorZ ?? a.z;
   if (!isPlaced) {
    const pod = a.podObj || (baitPods ? baitPods[a.podId || 0] : null);
    if (pod) [podX, podZ] = worldAtShoreFn(land, pod.centerD, pod.centerAlong);
   }
-  let ax = (podX - a.x) * 0.45, az = (podZ - a.z) * 0.45, targetY = a.y;
-  if (nNbr > 0) {
-   ax += (cohX / nNbr - a.x) * 0.65 + (aliX / nNbr - a.vx) * 1.1 + sepX;
-   az += (cohZ / nNbr - a.z) * 0.65 + (aliZ / nNbr - a.vz) * 1.1 + sepZ;
-   targetY = lerp(a.y, cohY / nNbr, 0.35);
-  }
-
-  const sense = stimuli ? stimuli.senseThreat(a, localPredatorsSea, seaLevel) : {threat: 0, nearDist: Infinity};
-  let flee = sense.threat > 0.30 || sense.nearDist < 2.2;
-  let fleeDx = a.x - sense.threatX, fleeDz = a.z - sense.threatZ;
-  if (localPredatorsSea?.length) {
-   for (let i = 0; i < localPredatorsSea.length; i++) {
-    const pr = localPredatorsSea[i];
-    if (pr.alive === false) continue;
-    const dx = a.x - pr.x, dz = a.z - pr.z, d2 = dx * dx + dz * dz;
-    if (d2 < 2.2 * 2.2 && d2 > 1e-5) {
-     const inv = 1 / Math.sqrt(d2);
-     ax += dx * inv * 4.0; az += dz * inv * 4.0;
-     flee = true; fleeDx = dx; fleeDz = dz;
-    }
+  const hasNeighbors = school && school.nearest.length > 0;
+  const homeGain = hasNeighbors ? .12 : .65;
+  let ax = clamp((podX-a.x)*homeGain, -.8, .8) + (school?.x ?? 0);
+  let az = clamp((podZ-a.z)*homeGain, -.8, .8) + (school?.z ?? 0);
+  const sense = stimuli?.senseThreat(a, localPredatorsSea, seaLevel);
+  const direct = sense && (sense.threat > .36 || (sense.kind === 'predator' && sense.nearDist < 2.2));
+  const relayed = school && school.alarmAt > (a.fishAlarmAt ?? -Infinity);
+  const wasFleeing = (a.panicTimer || 0) > 0;
+  if (direct || relayed) {
+   if (direct) {
+    const dx = a.x-sense.threatX, dz = a.z-sense.threatZ;
+    const d = Math.hypot(dx,dz);
+    a.escapeY = sense.kind === 'predator' && sense.threatY < a.y-.12 ? 1 : -1;
+    a.escapeX = d > .001 ? dx/d : Math.cos(prevYaw);
+    a.escapeZ = d > .001 ? dz/d : Math.sin(prevYaw);
+   } else {
+    a.escapeX = school.escapeX; a.escapeY = school.escapeY; a.escapeZ = school.escapeZ;
    }
-  }
-  if (flee) {
-   if ((a.panicTimer || 0) <= 0.15 || (sense.kind === 'splash' && sense.threat > 0.45 && (a.cStartTimer || 0) <= 0)) {
-    a.cStartTimer = 0.24;
-    a.cStartDir = (Math.cos(prevYaw) * fleeDz - Math.sin(prevYaw) * fleeDx) >= 0 ? 1 : -1;
+   if (!wasFleeing && time - (a.lastFastStart ?? -Infinity) > 1.25) {
+    a.fishAlarmAt = direct ? time : school.alarmAt;
+    a.lastFastStart = time;
+    a.cStartTimer = .24;
+    a.cStartDir = Math.cos(prevYaw)*a.escapeZ - Math.sin(prevYaw)*a.escapeX >= 0 ? 1 : -1;
    }
-   a.fear = Math.min(1, Math.max(a.fear, 0.90));
-   const d = Math.max(0.05, Math.hypot(fleeDx, fleeDz));
-   ax += (fleeDx / d) * 3.6; az += (fleeDz / d) * 3.6;
-   a.panicTimer = 0.80; a.state = 'evading'; a.stateLabel = 'C-start flash-evading predator';
-  } else if ((a.panicTimer || 0) > 0) {
-   a.panicTimer = Math.max(0, a.panicTimer - dt);
+   a.panicTimer = direct ? .80 : Math.max(a.panicTimer || 0, .62 - (time-school.alarmAt));
+   a.fear = Math.max(a.fear || 0, .75);
+   a.inspectUntil = 0;
+  }
+  a.panicTimer = Math.max(0,(a.panicTimer || 0)-dt);
+  a.cStartTimer = Math.max(0,(a.cStartTimer || 0)-dt);
+  const inspecting = !a.panicTimer && inspectRipple(a,sense,time);
+  if (a.panicTimer > 0) {
+   ax = ax*.25 + a.escapeX*2.6; az = az*.25 + a.escapeZ*2.6;
+   a.state = 'evading'; a.stateLabel = 'breaking away from a disturbance';
+  } else if (inspecting) {
+   const dx = a.inspectX-a.x, dz = a.inspectZ-a.z, d = Math.max(.01,Math.hypot(dx,dz));
+   const approach = clamp((d-.32)*2,-.5,1.2), side = .34*(a.castBias || 1);
+   ax = ax*.4 + (approach*dx-side*dz)/d;
+   az = az*.4 + (approach*dz+side*dx)/d;
+   a.state = 'investigating'; a.stateLabel = 'inspecting a surface ripple';
   } else {
    a.state = 'schooling';
-   a.stateLabel = a.band === 'bay' ? 'schooling over bay grass flats' : 'schooling in surf trough';
-   const plRich = ecology ? clamp(ecology.resources.plankton ?? 1, 0.2, 1.5) : 1.0;
-   a.satiation = Math.min(1, (a.satiation ?? 0.4) + dt * 0.032 * plRich);
+   a.stateLabel = hasNeighbors ? 'traveling with nearby fish' : 'regrouping in the trough';
+   const food = clamp(ecology?.resources?.plankton ?? 1,.2,1.5);
+   a.satiation = Math.min(1,(a.satiation ?? .4) + dt*.032*food);
   }
-  if ((a.cStartTimer || 0) > 0) a.cStartTimer = Math.max(0, a.cStartTimer - dt);
-
   if (a.band !== 'bay') {
    const dCurr = land.shoreDistance(a.x, a.z);
    if (dCurr > -4.0) { ax -= INLAND_DIR_X * 3.2; az -= INLAND_DIR_Z * 3.2; }
@@ -1494,18 +1490,14 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   ax += av.avoidX * av.weight * 4.2;
   az += av.avoidZ * av.weight * 4.2;
 
-  const predVx = (a.vx || 0) + ax * dt, predVz = (a.vz || 0) + az * dt;
-  const tgtYaw = Math.hypot(predVx, predVz) > 1e-4 ? Math.atan2(predVz, predVx) : prevYaw;
-  const cBurst = a.cStartTimer > 0 && a.cStartTimer < 0.15 ? 1.15 : 0;
-  const targetSpd = (a.panicTimer > 0 ? 0.95 : 0.38) + cBurst;
-  smoothSteer(a, tgtYaw, dt, {
-   maxYawRate: a.cStartTimer > 0 ? 6.5 : 3.2,
-   yawAccel: a.cStartTimer > 0 ? 16.0 : 8.5,
-   targetSpeed: targetSpd,
-   speedRate: 4.5,
-   rollGain: 0.14,
-   maxRoll: 0.32,
-  });
+  // Steer toward a velocity, independent of integration step size.
+  const tgtYaw = Math.atan2(az + Math.sin(prevYaw)*.22, ax + Math.cos(prevYaw)*.22);
+  const stroke = Math.max(0, Math.sin(time*(1.8 + (a.rank ?? .5)) + (a.rank ?? .5)*13));
+  const cruise = .32 + .11*stroke*stroke + (school?.pace ?? 0);
+  const targetSpeed = a.panicTimer > 0 ? .70 + 1.15*Math.sin(Math.PI*a.cStartTimer/.24) : (inspecting ? .30 : cruise);
+  smoothSteer(a,tgtYaw,dt,{maxYawRate:a.cStartTimer > 0 ? 13 : 3.5, yawAccel:14,
+   kp:a.cStartTimer > 0 ? 12 : 3.4, targetSpeed, speedRate:a.cStartTimer > 0 ? 14 : 4.0,
+   rollGain:.14, maxRoll:.36});
   a.vx = Math.cos(a.yaw) * a.speed;
   a.vz = Math.sin(a.yaw) * a.speed;
   a.x += a.vx * dt; a.z += a.vz * dt;
@@ -1516,11 +1508,14 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   if (!isPlaced && waterY - bed < 0.11) {
    a.visibility = 0; a.y = bed + 0.015;
   } else if (waterY - bed >= 0.11) {
-   const loY = bed + 0.055;
-   const chopSink = localW.surfChop * 0.14;
-   const hiY = Math.max(loY + 0.005, seaLevel - 0.09 - chopSink * 0.4);
-   const rawTgt = clamp(targetY + Math.sin(a.phase * 0.4) * 0.012 - chopSink * 0.35, loY, hiY);
-   a.y = clamp(lerp(a.y || rawTgt, rawTgt, 1 - Math.exp(-3.2 * dt)), loY, Math.min(waterY - 0.08, hiY));
+   const top = Math.min(seaLevel,waterY) - .065;
+   const depth = Math.max(0,top-bed);
+   const band = .55 + .17*Math.sin(time*.42 + (a.podObj?.id ?? 0)*1.7)
+     + .10*Math.sin(time*.72 + (a.rank ?? .5)*7);
+   let target = bed + depth*band + (school?.y ?? 0)*.68 - localW.surfChop*.12;
+   if (inspecting) target = Math.min(top-.07, (a.inspectY ?? top)-.14);
+   if (a.panicTimer > 0) target = bed + depth*(a.escapeY > 0 ? .85 : .16);
+   swimDepth(a,dt,bed,top,target);
   } else {
    a.y = bed + 0.03;
   }
@@ -1531,16 +1526,11 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
  // ---------------- FLORIDA POMPANO (Trachinotus carolinus) ----------------
  if (a.speciesId === 'pompano') {
   const sense = stimuli ? stimuli.senseThreat(a, localRaysSharks, seaLevel) : {threat: 0, nearDist: Infinity};
-  if (sense.threat > 0.45 && (a.cStartTimer || 0) <= 0) {
-   a.fear = Math.min(1, sense.threat); a.threatX = sense.threatX; a.threatZ = sense.threatZ;
-   a.cStartTimer = 0.24;
-   a.cStartDir = (Math.cos(prevYaw) * (a.z - a.threatZ) - Math.sin(prevYaw) * (a.x - a.threatX)) >= 0 ? 1 : -1;
-  }
-  if ((a.cStartTimer || 0) > 0) a.cStartTimer = Math.max(0, a.cStartTimer - dt);
+  const burst = fishStartle(a,sense,.45,time,dt);
 
   const along = alongWorldFn(land, a.x, a.z), homeA = a.homeAlong ?? 0;
   if (!isPlaced) { if (along > homeA + 22) a.patrolSign = -1; if (along < homeA - 22) a.patrolSign = 1; }
-  let dx = 0, dz = 0, hunting = false;
+  let dx = 0, dz = 0, hunting = false, preyY;
   if (a.fear > 0.38) {
    dx = a.x - a.threatX - INLAND_DIR_X * 1.4; dz = a.z - a.threatZ - INLAND_DIR_Z * 1.4;
    a.state = 'evading'; a.stateLabel = 'C-start surf-trough escape';
@@ -1550,22 +1540,22 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    const [tx, tz] = worldAtShoreFn(land, surgeD, tgtAlong);
    dx = tx - a.x; dz = tz - a.z;
    let prey = null, bestD2 = 4.2 * 4.2;
-   const podKey = a.podObj?.key ?? a.podId ?? 0;
-   const pod = (baitPodLists instanceof Map ? baitPodLists.get(podKey) : baitPodLists?.[0]) || null;
-   const preySources = [pod, localMoleCrabs, localSnails, localShrimp];
+   const preySources = [localMoleCrabs, localSnails, localShrimp];
    if (a.hunger > 0.14) {
+    prey = ctx.fishNeighborhood?.closestBait(a,Math.sqrt(bestD2));
+    if (prey) bestD2 = (prey.x-a.x)**2 + (prey.y-a.y)**2 + (prey.z-a.z)**2;
     for (const src of preySources) {
      if (!src?.length) continue;
      for (let i = 0; i < src.length; i++) {
       const bf = src[i];
       if (bf === a || bf.alive === false || bf.isPlaced || (bf.visibility ?? 1) <= 0.1) continue;
-      const d2 = (bf.x - a.x) ** 2 + (bf.z - a.z) ** 2;
+      const d2 = (bf.x-a.x)**2 + (bf.y-a.y)**2 + (bf.z-a.z)**2;
       if (d2 < bestD2) { bestD2 = d2; prey = bf; }
      }
     }
    }
    if (prey) {
-    dx = prey.x - a.x; dz = prey.z - a.z; hunting = true;
+    dx = prey.x - a.x; dz = prey.z - a.z; hunting = true; preyY = prey.y;
     if (bestD2 < 0.25 * 0.25) consumePrey(a, prey, 0.28, ctx, 'surf catch');
    }
    a.state = hunting ? 'hunting' : 'cruising';
@@ -1577,7 +1567,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   let dirX = lerp(dx / dist, av.avoidX, av.weight * 0.85);
   let dirZ = lerp(dz / dist, av.avoidZ, av.weight * 0.85);
   const desSpd = (a.fear > 0.38 ? 1.15 : (hunting ? 0.82 : 0.54));
-  smoothSteer(a, Math.atan2(dirZ, dirX), dt, {maxYawRate: 2.5, yawAccel: 6.2, targetSpeed: desSpd, speedRate: 3.4, rollGain: 0.16, maxRoll: 0.34});
+  smoothSteer(a, Math.atan2(dirZ, dirX), dt, {maxYawRate: 2.5, yawAccel: 6.2, targetSpeed: burst + desSpd, speedRate: 3.4, rollGain: 0.16, maxRoll: 0.34});
   a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
   a.x += a.vx * dt; a.z += a.vz * dt;
 
@@ -1586,10 +1576,9 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   if (!isPlaced && waterY - bed < 0.11) {
    a.visibility = 0; a.y = bed + 0.015;
   } else if (waterY - bed >= 0.11) {
-   const loY = bed + 0.055;
-   const hiY = Math.max(loY + 0.005, seaLevel - 0.09);
-   const tgtY = clamp(lerp(bed + 0.16, seaLevel - 0.14, 0.4), loY, hiY);
-   a.y = clamp(lerp(a.y || tgtY, tgtY, 1 - Math.exp(-3.4 * dt)), loY, Math.min(waterY - 0.08, hiY));
+   const top = Math.min(waterY,seaLevel)-.065;
+   const cruiseBand = .42 + .18*Math.sin(time*.48 + idNum);
+   swimDepth(a,dt,bed,top,preyY ?? bed+(top-bed)*(a.state === 'evading' ? .2 : cruiseBand));
   } else {
    a.y = bed + 0.04;
   }
@@ -1600,14 +1589,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
  // ---------------- GULF PINFISH (Lagodon rhomboides) ----------------
  if (a.speciesId === 'pinfish') {
   const sense = stimuli ? stimuli.senseThreat(a, localRaysSharks, seaLevel) : {threat: 0};
-  if (sense.threat > 0.35) {
-   a.fear = Math.min(1, sense.threat); a.threatX = sense.threatX; a.threatZ = sense.threatZ;
-   if ((a.cStartTimer || 0) <= 0) {
-    a.cStartTimer = 0.22;
-    a.cStartDir = (Math.cos(prevYaw) * (a.z - a.threatZ) - Math.sin(prevYaw) * (a.x - a.threatX)) >= 0 ? 1 : -1;
-   }
-  }
-  if ((a.cStartTimer || 0) > 0) a.cStartTimer = Math.max(0, a.cStartTimer - dt);
+  const burst = fishStartle(a,sense,.35,time,dt);
 
   const ang = time * 0.44 + (a.phase || 0);
   const hx = isPlaced ? (a.anchorX ?? a.x) : (a.homeX ?? a.x);
@@ -1620,7 +1602,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   const dirX = lerp(dx / dm, av.avoidX, av.weight * 0.85);
   const dirZ = lerp(dz / dm, av.avoidZ, av.weight * 0.85);
   const tgtSpd = a.fear > 0.35 ? 0.62 : clamp(dm * 0.45, 0.14, 0.34);
-  smoothSteer(a, Math.atan2(dirZ, dirX), dt, {maxYawRate: 2.7, yawAccel: 6.5, targetSpeed: tgtSpd, speedRate: 3.5, rollGain: 0.15, maxRoll: 0.30});
+  smoothSteer(a, Math.atan2(dirZ, dirX), dt, {maxYawRate: 2.7, yawAccel: 6.5, targetSpeed: burst + tgtSpd, speedRate: 3.5, rollGain: 0.15, maxRoll: 0.30});
   a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
   a.x += a.vx * dt; a.z += a.vz * dt;
   a.state = a.fear > 0.35 ? 'evading' : 'browsing';
@@ -1635,14 +1617,13 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   if (!isPlaced && waterY - bed < 0.11) {
    a.visibility = 0; a.y = bed + 0.015;
   } else if (waterY - bed >= 0.11) {
-   const loY = bed + 0.065;
-   const hiY = Math.max(loY + 0.005, seaLevel - 0.095);
-   const tgtY = clamp(bed + 0.22 + Math.sin(ang * 1.7) * 0.05, loY, hiY);
-   a.y = clamp(lerp(a.y || tgtY, tgtY, 1 - Math.exp(-3.4 * dt)), loY, Math.min(waterY - 0.08, hiY));
+   const top = Math.min(waterY,seaLevel)-.065;
+   const rise = .5+.5*Math.sin(time*.73 + idNum);
+   const height = a.state === 'evading' ? .09 : .12 + .44*rise*rise;
+   swimDepth(a,dt,bed,top,bed+height, a.state === 'browsing' && rise < .35 ? .18 : 0);
   } else {
    a.y = bed + 0.04;
   }
-  a.pitch = lerp(a.pitch || 0, a.state === 'browsing' ? 0.20 + 0.10 * Math.sin(time * 4.5 + idNum) : 0, Math.min(1, dt * 6));
   solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time);
   return;
  }
@@ -1650,14 +1631,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
  // ---------------- SHEEPSHEAD MINNOW / KILLIFISH (Cyprinodon variegatus) ----------------
  if (a.speciesId === 'killifish') {
   const sense = stimuli ? stimuli.senseThreat(a, null, seaLevel) : {threat: 0};
-  if (sense.threat > 0.30) {
-   a.fear = Math.min(1, sense.threat); a.threatX = sense.threatX; a.threatZ = sense.threatZ;
-   if ((a.cStartTimer || 0) <= 0) {
-    a.cStartTimer = 0.22;
-    a.cStartDir = (Math.cos(prevYaw) * (a.z - a.threatZ) - Math.sin(prevYaw) * (a.x - a.threatX)) >= 0 ? 1 : -1;
-   }
-  }
-  if ((a.cStartTimer || 0) > 0) a.cStartTimer = Math.max(0, a.cStartTimer - dt);
+  const burst = fishStartle(a,sense,.30,time,dt);
 
   const basin = isPlaced ? {x: a.anchorX ?? a.x, z: a.anchorZ ?? a.z} : (a.basinX !== undefined ? {x: a.basinX, z: a.basinZ} : (swaleBasins[a.basinIdx || 0] || {x: a.homeX ?? a.x, z: a.homeZ ?? a.z}));
   const ang = time * 0.55 + (a.phase || 0);
@@ -1665,7 +1639,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   const tz = a.fear > 0.30 ? basin.z : (basin.z + Math.sin(ang * 1.2) * lerp(0.3, 1.3, detHash(idNum * 31)));
   const dx = tx - a.x, dz = tz - a.z, dm = Math.max(0.01, Math.hypot(dx, dz));
   const tgtSpd = a.fear > 0.30 ? 0.45 : clamp(dm * 0.42, 0.10, 0.25);
-  smoothSteer(a, Math.atan2(dz, dx), dt, {maxYawRate: 3.1, yawAccel: 7.5, targetSpeed: tgtSpd, speedRate: 4.0, rollGain: 0.14, maxRoll: 0.28});
+  smoothSteer(a, Math.atan2(dz, dx), dt, {maxYawRate: 3.1, yawAccel: 7.5, targetSpeed: burst + tgtSpd, speedRate: 4.0, rollGain: 0.14, maxRoll: 0.28});
   a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
   a.x += a.vx * dt; a.z += a.vz * dt;
   a.state = a.fear > 0.30 ? 'evading' : 'foraging';
@@ -1682,7 +1656,8 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   const bedNow = land.height(a.x, a.z); a.bedY = bedNow;
   const env = land.environment ? land.environment(a.x, a.z, bedNow) : {moisture: 0.92};
   if (!isPlaced && (bedNow >= seaLevel - 0.08 || (env.moisture ?? 0.92) < 0.84)) a.visibility = 0;
-  a.y = clamp(bedNow + 0.035 + Math.sin(a.phase * 0.5) * 0.010, bedNow + 0.025, Math.max(bedNow + 0.028, seaLevel - 0.07));
+  const swaleTop = Math.min(seaLevel,waterHeightAtFn(sea,land,a.x,a.z))-.05;
+  swimDepth(a,dt,bedNow,swaleTop,bedNow + .045 + .13*(.5+.5*Math.sin(time*.87+idNum)));
   solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time);
   return;
  }

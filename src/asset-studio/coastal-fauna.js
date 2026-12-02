@@ -1,3 +1,4 @@
+import {FishNeighborhood, pitchFishLobes} from './fish-swimming.js';
 import {registerNursery, syncNurseries, calendarManaged, broodStage, walkChick, drawNurseries, drawChick} from './coastal-nurseries.js';
 import {drawBonnethead,bonnetheadPigment} from './bonnethead.js';
 import {coastalBrush} from './coastal-brush.js';
@@ -584,8 +585,8 @@ export class CoastalFaunaSim {
 
    const addSub = (n, fn) => { for (let i = 0; i < n; i++) fn(i, n); };
    addSub(Math.round(rateFor('baitfish') * 0.55), (i, n) => {
-    const pt = baySea[i % Math.max(1, baySea.length)] || refBay;
-    const x = pt.x + lerp(-2.2, 2.2, rng()), z = pt.z + lerp(-2.2, 2.2, rng());
+    const pt = baySea[Math.floor(i/8)*7 % Math.max(1,baySea.length)] || refBay;
+    const x = pt.x + lerp(-.7,.7,rng()), z = pt.z + lerp(-.85,.85,rng());
     const bed = land.height(x, z), w = Math.max(bed + 0.24, seaLevel);
     const len = lerp(0.050, 0.076, rng());
     pushAgent({speciesId: 'baitfish', guild: 'baitfish', commonName: 'Bay Anchovy & Silverside', scientific: 'Anchoa mitchilli', rank: (i + 0.3) / n, podId: 0, podObj: pod, len, width: len * 0.17, height: len * 0.24, color: [0.05, 0.12, 0.08], accent: [0.68, 0.74, 0.78], x, y: clamp(lerp(bed + 0.09, w - 0.12, rng()), bed + 0.07, w - 0.10), z, bedY: bed, homeX: pt.x, homeZ: pt.z, state: 'schooling', stateLabel: 'schooling over bay grass flats'});
@@ -887,8 +888,8 @@ export class CoastalFaunaSim {
   const nBait = nOf('baitfish', 0.1);
   for (let i = 0; i < nBait; i++) {
    const pod = baitPods[i % baitPods.length];
-   const d = pod.centerD + lerp(-2.4, 2.4, rng());
-   const along = pod.centerAlong + lerp(-4.5, 4.5, rng());
+   const d = pod.centerD + lerp(-.56, .56, rng());
+   const along = pod.centerAlong + lerp(-1.15, 1.15, rng());
    const [x, z] = worldAtShore(land, d, along);
    const bed = land.height(x, z), water = Math.max(bed + 0.24, seaLevel);
    const len = lerp(0.050, 0.078, rng());
@@ -897,7 +898,7 @@ export class CoastalFaunaSim {
     speciesId: 'baitfish', guild: 'baitfish', commonName: 'Bay Anchovy & Silverside', scientific: 'Anchoa mitchilli',
     rank: (i + 0.25) / Math.max(1, nBait), podId: pod.id, podObj: pod,
     len, width: len * 0.17, height: len * 0.24, color: [0.05, 0.12, 0.08], accent: [0.68, 0.74, 0.78],
-    x, y: clamp(lerp(bed + 0.09, water - 0.13, rng()), bed + 0.07, water - 0.10), z, bedY: bed,
+    x, y: clamp(lerp(bed + 0.09, water - 0.13, .4+.3*rng()), bed + 0.07, water - 0.10), z, bedY: bed,
     vx: Math.cos(ang) * 0.35, vz: Math.sin(ang) * 0.35, yaw: ang, panicTimer: 0,
     state: 'schooling', stateLabel: 'schooling in surf trough',
    });
@@ -1263,6 +1264,8 @@ export class CoastalFaunaSim {
     this._flat[kind].push(agent);
    };
 
+   const fishNeighborhood = this.fishNeighborhood ??= new FishNeighborhood();
+   fishNeighborhood.clear();
    for (const pl of this.placedLinks) {
     if (pl.alive === false) continue;
     const pKey = 'placed';
@@ -1271,6 +1274,7 @@ export class CoastalFaunaSim {
      pl.band = activeLand.shoreDistance(pl.x, pl.z) > 170 ? 'bay' : 'gulf';
     }
     const sp = pl.speciesId;
+    if (sp === 'baitfish') fishNeighborhood.add(pl);
     if (sp === 'ghost-crab') pushBucket('ghostCrabs', pKey, pl);
     else if (sp === 'fiddler-crab') pushBucket('fiddlers', pKey, pl);
     else if (sp === 'blue-crab' || sp === 'speckled-crab') { pushBucket('swimmingCrabs', pKey, pl); pushBucket('predatorsSea', pKey, pl); }
@@ -1308,6 +1312,7 @@ export class CoastalFaunaSim {
     else if (sp === 'atlantic-stingray' || sp === 'bonnethead-shark') { pushBucket('raysAndSharks', sk, a); pushBucket('predatorsSea', sk, a); }
     else if (sp === 'baitfish' || sp === 'pompano' || sp === 'pinfish' || sp === 'killifish') {
      if (sp === 'baitfish') {
+      fishNeighborhood.add(a);
       const pk = a.podObj?.key ?? a.podId ?? 0;
       let pl = this._baitPodLists.get(pk);
       if (!pl) { pl = []; this._baitPodLists.set(pk, pl); }
@@ -1421,7 +1426,7 @@ export class CoastalFaunaSim {
     birds: this._flat.birds, raysAndSharks: this._flat.raysAndSharks, predatorsSea: this._flat.predatorsSea,
     fishSurface: this._flat.fishSurface, shrimp: this._flat.shrimp, snails: this._flat.snails,
     dunePrey: this._flat.dunePrey, dunePredators: this._flat.dunePredators, carcasses: this.carcasses,
-    baitPodLists: this._baitPodLists,
+    fishNeighborhood, baitPodLists: this._baitPodLists,
     baitPods: this.baitPods, gnatClouds: this.gnatClouds, swaleBasins: this.swaleBasins,
     wrackDAt, wrackCenterFn: wrackCenter, alongWorldFn: (_land, x, z) => alongFromWorld(x, z),
     worldAtShoreFn: worldAtShore, waterHeightAtFn: waterHeightAt,
@@ -2330,7 +2335,6 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
 
   const firstLobe=out.length;
   // Four distinct coastal fish morphotypes: baitfish, pompano, pinfish, killifish (100% opaque underwater hulls)
-  const pitch = a.pitch || 0;
   const bank = a.roll || 0;
   const isAnchovy = a.speciesId === 'baitfish';
   const isPompano = a.speciesId === 'pompano';
@@ -2342,8 +2346,8 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if (nodes && (!cameraPos || dist < 18)) {
    const n0 = nodes[0], n1 = nodes[1], n2 = nodes[2], n3 = nodes[3];
    // Continuous overlapping spine segments n0 -> n1 -> n2 -> n3
-   pushSpanEllipsoid(out, n0.x + n0.fx * hl * 0.14, a.y + ht * 0.05 - pitch * hl * 0.16, n0.z + n0.fz * hl * 0.14, n1.x - n1.fx * hl * 0.10, a.y + ht * 0.06, n1.z - n1.fz * hl * 0.10, n0.lx * hw, bank * hw * 0.6, n0.lz * hw, ht / hw, a.color[0], a.color[1], a.color[2], 0.97 * dens, 0.06, uw, bodyRough, bodyMetal, 0.0, 0.06);
-   pushSpanEllipsoid(out, n0.x + n0.fx * hl * 0.08, a.y - ht * 0.22 - pitch * hl * 0.12, n0.z + n0.fz * hl * 0.08, n1.x - n1.fx * hl * 0.08, a.y - ht * 0.20, n1.z - n1.fz * hl * 0.08, n0.lx * hw * 0.92, bank * hw * 0.5, n0.lz * hw * 0.92, (ht * 0.64) / (hw * 0.92), a.accent[0], a.accent[1], a.accent[2], 0.96 * dens, 0.06, uw, bodyRough, bodyMetal * 0.85, 0.0, 0.04);
+   pushSpanEllipsoid(out, n0.x + n0.fx * hl * 0.14, a.y + ht * 0.05, n0.z + n0.fz * hl * 0.14, n1.x - n1.fx * hl * 0.10, a.y + ht * 0.06, n1.z - n1.fz * hl * 0.10, n0.lx * hw, bank * hw * 0.6, n0.lz * hw, ht / hw, a.color[0], a.color[1], a.color[2], 0.97 * dens, 0.06, uw, bodyRough, bodyMetal, 0.0, 0.06);
+   pushSpanEllipsoid(out, n0.x + n0.fx * hl * 0.08, a.y - ht * 0.22, n0.z + n0.fz * hl * 0.08, n1.x - n1.fx * hl * 0.08, a.y - ht * 0.20, n1.z - n1.fz * hl * 0.08, n0.lx * hw * 0.92, bank * hw * 0.5, n0.lz * hw * 0.92, (ht * 0.64) / (hw * 0.92), a.accent[0], a.accent[1], a.accent[2], 0.96 * dens, 0.06, uw, bodyRough, bodyMetal * 0.85, 0.0, 0.04);
    pushSpanEllipsoid(out, n1.x + n1.fx * hl * 0.12, a.y + ht * 0.02, n1.z + n1.fz * hl * 0.12, n2.x - n2.fx * hl * 0.10, a.y, n2.z - n2.fz * hl * 0.10, n2.lx * hw * 0.74, bank * hw * 0.4, n2.lz * hw * 0.74, (ht * 0.80) / (hw * 0.74), a.color[0] * 0.82 + a.accent[0] * 0.18, a.color[1] * 0.82 + a.accent[1] * 0.18, a.color[2] * 0.82 + a.accent[2] * 0.18, 0.96 * dens, 0.06, uw, bodyRough + 0.02, bodyMetal * 0.7, 0.0, 0.05);
    if (detailFull) {
     for (const s of [-1, 1]) {
@@ -2369,6 +2373,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    pushEllipsoid(out, a.x + fx * hl * 0.16, a.y, a.z + fz * hl * 0.16, fx * hl * 0.64, 0, fz * hl * 0.64, lx * hw, 0, lz * hw, ht / hw, a.color[0], a.color[1], a.color[2], 0.96 * dens, 0.06, uw, bodyRough, bodyMetal, 0.0, 0.06);
    pushEllipsoid(out, a.x + fx * hl * 0.10, a.y - ht * 0.24, a.z + fz * hl * 0.10, fx * hl * 0.52, 0, fz * hl * 0.52, lx * hw * 0.92, 0, lz * hw * 0.92, (ht * 0.62) / (hw * 0.92), a.accent[0], a.accent[1], a.accent[2], 0.95 * dens, 0.06, uw, bodyRough, bodyMetal * 0.8, 0.0, 0.04);
   }
+  pitchFishLobes(out,firstLobe,a);
   joinBodySkin(out,firstLobe,a,detailFull);
  }
  return out;

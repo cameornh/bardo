@@ -1,6 +1,6 @@
 // Frame an existing resident at its real scale. The camera never moves an animal,
 // changes its visibility, or follows it once the observer has taken control.
-export function wildlifeView(agents, land, fallback, underwater = false) {
+export function wildlifeView(agents, land, fallback, underwater = false, school = false) {
  let subject, best = Infinity;
  const [tx, , tz] = fallback.target;
  for (const a of agents) {
@@ -9,6 +9,7 @@ export function wildlifeView(agents, land, fallback, underwater = false) {
   if (underwater ? a.y >= seaLevel : a.y < seaLevel) continue;
   if (!underwater && a.guild !== 'shorebirds' && a.guild !== 'seabirds' && a.guild !== 'ghostCrabs') continue;
   if (underwater && !a.fishSpine && !a.rayRig) continue;
+  if (school && a.speciesId !== 'baitfish') continue;
   const distance = Math.hypot(a.x - tx, a.z - tz);
   const score = distance + 4 / Math.max(.03, a.len * (a.sizeScale ?? 1)) + (a.airborne ? 7 : 0);
   if (score < best) { best = score; subject = a; }
@@ -16,7 +17,7 @@ export function wildlifeView(agents, land, fallback, underwater = false) {
  if (!subject) return fallback;
  const {x, y, z, yaw, len} = subject;
  const scale = len * (subject.sizeScale ?? 1);
- const reach = Math.max(.55, scale * (subject.airborne ? 3.8 : 2.9));
+ const reach = Math.max(school ? 1.65 : .55, scale * (subject.airborne ? 3.8 : 2.9));
  const angle = yaw + 1.15;
  const ex = x + reach * Math.cos(angle), ez = z + reach * Math.sin(angle);
  // Clear the actual relief on the sight line, including little ridges very near the animal.
