@@ -1,6 +1,7 @@
 import {airPathGLSL} from './coastal-clouds.js';
 import * as THREE from 'three';
 import {CoastalHeat,coastalRefractionGLSL} from './coastal-heat.js';
+import {BED_SIDE,columnGLSL,updateWaterColumn} from './coastal-water-column.js';
 import {medium} from './water-optics.js';
 
 export class WaterCapture{
@@ -13,6 +14,8 @@ export class WaterCapture{
   this.lastCamera=new THREE.Matrix4();this.lastProjection=new THREE.Matrix4();this.nextReflection=-Infinity;this.frame=0;this.mirrorFrame=-2;this.direction=new THREE.Vector3();this.clearColor=new THREE.Color();
   this.u=uniforms;this.bounds=new THREE.Box3();this.partBounds=new THREE.Box3();
   Object.assign(uniforms,{
+   columnState:{value:new THREE.Vector4()},columnBed:{value:new Float32Array(BED_SIDE**2)},columnOrigin:{value:new THREE.Vector2()},
+   columnFlux:{value:null},columnFluxOrigin:{value:new THREE.Vector2()},columnFocus:{value:0},
    boundsMin:{value:new THREE.Vector3()},boundsMax:{value:new THREE.Vector3()},skyColor:{value:new THREE.Color()},bulkDepth:{value:this.bulk.depthTexture},bulkColor:{value:this.bulk.texture},
    sceneColor:{value:this.source.texture},sceneDepth:{value:this.source.depthTexture},
    mirrorColor:{value:this.mirror.texture},mirrorVP:{value:new THREE.Matrix4()},
@@ -24,6 +27,9 @@ export class WaterCapture{
   this.copy=new THREE.Mesh(geometry,new THREE.ShaderMaterial({uniforms,depthFunc:THREE.AlwaysDepth,
    vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
    fragmentShader:lighting+medium+`uniform float submerged;uniform sampler2D bulkDepth,bulkColor;
+   #ifdef COASTAL_SUBMERGED
+   ${columnGLSL}
+   #endif
    #ifdef COASTAL_HEAT
    ${coastalRefractionGLSL}
    ${airPathGLSL}
@@ -35,8 +41,15 @@ export class WaterCapture{
     #endif
     float d=texture2D(sceneDepth,uv).r;
     vec3 c=texture2D(sceneColor,uv).rgb;
+    #ifndef COASTAL_SUBMERGED
     if(submerged>.5)c=inWater(c,length(viewPoint(uv,d)));
+    #endif
     float wd=texture2D(bulkDepth,uv).r;if(wd<d){c=texture2D(bulkColor,uv).rgb;d=wd;}
+    #ifdef COASTAL_SUBMERGED
+    vec3 v=viewPoint(uv,d),ray=normalize(v)*mat3(viewMatrix);
+    vec3 mid=cameraPosition+ray*(.5*min(24.,length(v)));
+    c=coastalSightPath(c,cameraPosition,ray,length(v),env(vec3(0,1,0),1.),sunColor,sunDirection,cloudBeam(mid));
+    #endif
     #ifdef COASTAL_HEAT
     if(d<1.){
      vec3 v=viewPoint(uv,d);float path=length(v)*.001;
@@ -69,6 +82,14 @@ export class WaterCapture{
   u.inverseProjection.value.copy(camera.projectionMatrixInverse);
   u.finiteBed.value=!!view.garden;
   u.submerged.value=Number(!!sea&&camera.position.y<sea.height(camera.position.x,camera.position.z)&&(!view.garden||camera.position.y>(view.activePhysics?.sandTerrain??view.sand).height(camera.position.x,camera.position.z)));
+  u.columnState.value.set(sea?.seaLevel??0,sea?.organicLoad??0,.85+.095*Math.min(22,sea?.speed??0),0);
+  if(sea&&view.garden)updateWaterColumn(u,view.activePhysics?.sandTerrain??view.sand,camera.position);
+  if(view.garden&&u.submerged.value){
+   u.columnState.value.w=1;
+   const caustics=view.garden.sunCaustics.uniforms;
+   u.columnFlux.value=caustics.shoreLight.value;u.columnFluxOrigin.value.copy(caustics.causticOrigin.value);
+   u.columnFocus.value=caustics.causticDaylight.value;
+  }
   // Only trace transmission where the refracted ray can reach authored geometry.
   // Sparse infinite ocean otherwise has a constant-cost deep-water solution.
   this.bounds.makeEmpty();view.assetScene.updateMatrixWorld(true);
@@ -158,6 +179,11 @@ export class WaterCapture{
    r.autoClear=true;if(sea)r.render(view.waterScene,camera);else r.clear();ocean.parcels.mesh.visible=!!sea;
   }
   this.copy.material=dryPolished?this.dryCopy:this.wetCopy;
+  if(view.garden&&u.submerged.value){
+   this.submergedCopy??=new THREE.ShaderMaterial({name:'Coastal underwater light transport',uniforms:u,defines:{COASTAL_SUBMERGED:1},
+    depthFunc:THREE.AlwaysDepth,vertexShader:this.wetCopy.vertexShader,fragmentShader:this.wetCopy.fragmentShader});
+   this.copy.material=this.submergedCopy;
+  }
   if(view.garden&&!u.submerged.value){
    u.marineAir=view.garden.clouds.uniforms.marineAir;
    if(!this.heat){
@@ -194,5 +220,5 @@ export class WaterCapture{
    finally{camera.layers.mask=mask;}
   }
  }
- dispose(){this.heat?.dispose();this.heatCopy?.dispose();this.gardenBase?.dispose();this.source.dispose();this.mirror.dispose();this.bulk.dispose();this.copy.geometry.dispose();this.wetCopy.dispose();this.dryCopy.dispose();}
+ dispose(){this.submergedCopy?.dispose();this.heat?.dispose();this.heatCopy?.dispose();this.gardenBase?.dispose();this.source.dispose();this.mirror.dispose();this.bulk.dispose();this.copy.geometry.dispose();this.wetCopy.dispose();this.dryCopy.dispose();}
 }

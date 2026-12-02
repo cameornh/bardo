@@ -209,7 +209,7 @@ export function climateAtmosphere(climate = DEFAULT_COASTAL_CLIMATE, sandMateria
  skyZenith = rgbMix(skyZenith, [0.22, 0.27, 0.33], cloud * 0.65 * day);
 
  let skyHorizon = rgbMix([0.025, 0.032, 0.062], [0.22, 0.46, 0.63], day);
- skyHorizon = rgbMix(skyHorizon, [0.68, 0.24, 0.06], twilight * 0.65 * (1 - cloud * 0.4));
+ skyHorizon = rgbMix(skyHorizon, [0.48, 0.32, 0.38], twilight * 0.24 * (1 - cloud * 0.4));
  skyHorizon = rgbMix(skyHorizon, [0.38, 0.44, 0.49], (cloud * 0.58 + humid * 0.08) * day);
 
  const hazeColor = rgbMix(skyHorizon, [0.30, 0.48, 0.58], 0.18 * day * (1 - twilight * 0.5));

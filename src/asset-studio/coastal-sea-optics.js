@@ -105,6 +105,25 @@ export const coastalSeaCoverage = /* glsl */`
  }`;
 
 export const coastalSeaOptics=coastalSeaCoverage+/* glsl */`
+ // Small trapped caps travel with the surface film. Resolve a clear centre,
+ // a dark refracting rim and a light-facing crescent before filtering them out.
+ vec3 surfaceCaps(vec3 light,vec3 p,float span,float churn,vec3 sky){
+  if(span>.055)return light;
+  vec2 film=p.xz-surfaceDrift;
+  float raft=cwNoise(film*.56+coastalWater.zw*.09);
+  float density=(.085+.26*seaLife.y+.33*churn)*smoothstep(.26,.64,raft);
+  vec2 q=film*13.;ivec2 id=ivec2(floor(q));
+  float seed=cwHash(id);
+  if(seed>=density)return light;
+  vec2 centre=.30+.40*vec2(cwHash(id+ivec2(17,5)),cwHash(id-ivec2(29,41)));
+  float radius=.085+.19*pow(cwHash(id+ivec2(3,37)),1.6);
+  vec2 cap=(fract(q)-centre)/radius;
+  float r=length(cap),aa=max(.085,13.*span/radius);
+  float resolved=1.-smoothstep(.45,1.6,aa);
+  float rim=(1.-smoothstep(.12,.12+aa,abs(r-.81)))*resolved;
+  float glint=pow(clamp(.5+.5*dot(cap,sunDirection.xz/max(.1,length(sunDirection.xz))),0.,1.),3.);
+  return mix(light,light*.51+sky*(.12+.92*glint),.77*rim);
+ }
  vec3 seaRadiance(vec3 light,vec3 p,vec2 slope,float shore,float span,float air,vec3 normal){
   if(shore>=22.&&shore<=240.)return light;
   float churn;
@@ -121,7 +140,7 @@ export const coastalSeaOptics=coastalSeaCoverage+/* glsl */`
   light+=incident*vec3(.012,.061,.052)*hollow*max(0.,-dot(normal,sunDirection));
   vec3 foam=(.82*incident+.18*dot(incident,vec3(.213,.715,.072)))*foamColor;
   float distanceInWater=submerged>.5?length(cameraPosition-p):0.;
-  if(submerged>.5)foam=inWater(foam,distanceInWater);
+  if(submerged>.5)light=surfaceCaps(light,p,span,churn,incident);
   float jet=0.;
   if(air>.001){
    vec2 film=p.xz+vec2(1.1,-.4)*p.y-surfaceDrift;

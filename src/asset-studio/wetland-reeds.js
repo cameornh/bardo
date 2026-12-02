@@ -1,3 +1,4 @@
+import {columnGLSL} from './coastal-water-column.js';
 import {seasonalMarks,plantWindow,growthOnDay,seasonVertex} from './coastal-phenology.js';
 import {coastalDustGLSL} from './coastal-brush.js';
 import * as T from 'three';
@@ -513,12 +514,20 @@ export class WetlandReeds{
     return rootDustAmount*filteredSandDust(vRootSand.w,vDustSpan,mark);
    }
    ${hasLightingSun?'':'uniform vec3 sunDirection,sunColor;'}
+   ${hasLightingSun?columnGLSL:''}
+   vec3 waterToEye(vec3 lit){
+    if(!reedUnderwater)return lit;
+    vec3 path=worldPoint-cameraPosition;
+    ${hasLightingSun?`if(columnState.w>.5)return coastalSightPath(lit,cameraPosition,normalize(path),length(path),
+     env(vec3(0,1,0),1.),sunColor,sunDirection,cloudBeam(.5*(worldPoint+cameraPosition)));`:''}
+    return inWater(lit,length(path));
+   }
    #ifdef REED_LIGHT_VERT
    varying vec3 vLit;
    vec3 reedLight(){
     vec3 lit=botanicalDye(vLit);
     lit=mix(lit,botanicalDye(vRootSand.rgb),rootPigment());
-    return reedUnderwater?inWater(lit,length(worldPoint-cameraPosition)):lit;
+    return waterToEye(lit);
    }
    #else
    varying vec3 vOptics;
@@ -540,7 +549,7 @@ export class WetlandReeds{
     lit=mix(lit,hazeColor,haze);`:`
     vec3 lit=coated*(.5*(env(n,1.)+env(-n,1.))+.42+.32*abs(dot(n,normalize(vec3(-.6,1.,.5)))));
     lit=mix(lit,vec3(.38,.45,.48),haze);`}
-    return reedUnderwater?inWater(lit,length(worldPoint-cameraPosition)):lit;
+    return waterToEye(lit);
    }
    #endif`,hasLightingSun,hasLightingSun?lighting:'');
  }

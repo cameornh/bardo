@@ -1,3 +1,4 @@
+import {bedGLSL,waterCoefficientsGLSL} from './coastal-water-column.js';
 // The interface and detached liquid use the same linear-light transport.
 // Reconstruct metres along the view ray from the original (pre-water) depth.
 export const medium = /* glsl */`
@@ -30,6 +31,17 @@ export const medium = /* glsl */`
 export const interfaceOptics = /* glsl */`
  uniform sampler2D mirrorColor;
  #ifdef MARINE_ENVIRONMENT
+ ${bedGLSL}
+ ${waterCoefficientsGLSL}
+ vec3 throughCoastalWater(vec3 incident,float run,float depth,float bedDepth,vec3 beam,float incomingY){
+  // Analytic average of an exponential suspension between surface and hit.
+  float q=max(.0001,depth/max(.1,columnState.z)),silt=(1.-exp(-q))/q;
+  silt*=exp(-max(0.,bedDepth-depth)/columnState.z);
+  vec3 scatter=coastalScattering(silt,columnState.y);
+  vec3 ext=coastalAbsorption()+scatter,t=exp(-ext*run);
+  vec3 light=env(vec3(0,1,0),1.)*.74+beam*exp(-.5*ext*depth/max(.25,incomingY));
+  return incident*t+light*(scatter/ext)*(1.-t);
+ }
  uniform sampler2D marineMirrorDepth;
  uniform vec3 marineZenith,marineHorizon;
  #endif
@@ -51,6 +63,21 @@ export const interfaceOptics = /* glsl */`
   float fresnel=f0+(1.-f0)*pow(1.-clamp(-dot(incident,n),0.,1.),5.);
   if(dot(transmitted,transmitted)<.01)fresnel=1.;
   vec3 through=skyColor;
+  #ifdef MARINE_ENVIRONMENT
+  if(finiteBed&&under&&dot(transmitted,transmitted)>.01){
+   // Exact dielectric reflectance from the dense side, including the rapid
+   // transition to internal reflection at the boundary of Snell's window.
+   float ci=clamp(-dot(incident,n),.0001,1.),ct=abs(dot(transmitted,n));
+   vec2 rs=vec2(eta*ci-ct,ci-eta*ct)/vec2(eta*ci+ct,ci+eta*ct);
+   fresnel=.5*dot(rs,rs);
+   vec4 sky=cloudSky(transmitted);
+   vec3 clear=mix(marineHorizon,marineZenith,pow(max(0.,transmitted.y),.48));
+   float sunAngle=length(transmitted-sunDirection);
+   float width=clamp(fwidth(sunAngle),.002,.018);
+   float disc=1.-smoothstep(.009-width,.009+width,sunAngle);
+   through=sky.rgb+sky.a*(clear+sunColor*(disc*4.8+.26*exp(-9.*sunAngle)));
+  }
+  #endif
   vec3 travelDir=mat3(viewMatrix)*transmitted;float travel=100.;
   bool parcel=thickness>0.;
   #ifdef PARCEL_OPTICS
@@ -78,7 +105,7 @@ export const interfaceOptics = /* glsl */`
    }
    // March the refracted ray against the source depth. A single UV offset
    // duplicates silhouettes when the original pixel straddles a depth edge.
-   if(!(finiteBed&&!under&&(length(vp)>160.||travel>6.0))){
+   if(dot(transmitted,transmitted)>.01&&!(finiteBed&&!under&&(length(vp)>160.||travel>6.0))){
     vec3 safeDir=mix(vec3(.000001),transmitted,greaterThan(abs(transmitted),vec3(.000001)));
     vec3 a=(boundsMin-p)/safeDir,b=(boundsMax-p)/safeDir,nearT=min(a,b),farT=max(a,b);
     float lo=max(.006,max(nearT.x,max(nearT.y,nearT.z))),last=min(farT.x,min(farT.y,farT.z));
@@ -88,8 +115,12 @@ export const interfaceOptics = /* glsl */`
      vec3 candidate=vp+travelDir*hi;vec4 clip=projectionMatrix*vec4(candidate,1.);
      vec2 tap=clip.xy/max(.001,clip.w)*.5+.5;
      if(clip.w<=0.||any(lessThan(tap,vec2(0.)))||any(greaterThan(tap,vec2(1.))))break;
-     float d=texture2D(sceneDepth,tap).r;float sceneZ=viewPoint(tap,d).z;
-     if(d<.999999&&sceneZ<vp.z-.001&&candidate.z<=sceneZ){
+     float d=texture2D(sceneDepth,tap).r;vec3 visiblePoint=viewPoint(tap,d);float sceneZ=visiblePoint.z;
+     bool validSide=true;
+     #ifdef MARINE_ENVIRONMENT
+     validSide=!finiteBed||!under||cameraPosition.y+dot(viewMatrix[1].xyz,visiblePoint)>=p.y-.035;
+     #endif
+     if(validSide&&d<.999999&&sceneZ<vp.z-.001&&candidate.z<=sceneZ){
       for(int j=0;j<4;j++){
        float m=.5*(lo+hi);vec3 c=vp+travelDir*m;vec4 cp=projectionMatrix*vec4(c,1.);
        vec2 mid=cp.xy/cp.w*.5+.5;float z=viewPoint(mid,texture2D(sceneDepth,mid).r).z;
@@ -110,7 +141,9 @@ export const interfaceOptics = /* glsl */`
    if(finiteBed){
     float incomingY=sqrt(max(0.,1.-(1.-sunDirection.y*sunDirection.y)/(ior*ior)));
     vec3 beam=.30*sunColor*max(0.,sunDirection.y)*beamVis;
-    through=litWaterPath(through,travel,beam,abs(transmitted.y)/max(.01,incomingY));
+    float depth=travel*abs(transmitted.y);
+    float bedDepth=mix(depth,max(0.,p.y-sampledBed(p.xz)),surveyWeight(p.xz));
+    through=throughCoastalWater(through,travel,depth,bedDepth,beam,incomingY);
    }else
    #endif
    through=inWater(through,travel);
@@ -133,7 +166,31 @@ export const interfaceOptics = /* glsl */`
     #endif
     reflection=mix(reflection,mirrored.rgb,mirrored.a);
    }
-  }else reflection=inWater(reflection,32.);
+  }else{
+   #ifdef MARINE_ENVIRONMENT
+   if(finiteBed){
+    // A grazing ray looks back into the water. Recover the reflected bed or
+    // object when visible in the source capture; use sandy bottom irradiance
+    // outside it. Clamping the UV would smear the screen edge around the eye.
+    float bed=sampledBed(p.xz);
+    float run=clamp((p.y-bed)/max(.04,-reflected.y),.04,65.);
+    vec3 hit=p+run*reflected;
+    vec4 projected=projectionMatrix*viewMatrix*vec4(hit,1.);
+    vec2 tap=projected.xy/max(.001,projected.w)*.5+.5;
+    vec3 bedLight=env(vec3(0,1,0),1.)*vec3(.44,.41,.31)+sunColor*beamVis*max(0.,sunDirection.y)*vec3(.29,.27,.20);
+    if(projected.w>0.&&all(greaterThan(tap,vec2(0.)))&&all(lessThan(tap,vec2(1.)))){
+     float d=texture2D(sceneDepth,tap).r;
+     vec3 sampleView=viewPoint(tap,d);
+     float sampleY=cameraPosition.y+dot(viewMatrix[1].xyz,sampleView);
+     float valid=(1.-smoothstep(.12,1.5,abs(-sampleView.z-projected.w)))*float(d<1.&&sampleY<p.y);
+     bedLight=mix(bedLight,texture2D(sceneColor,tap).rgb,valid);
+    }
+    float depth=max(0.,p.y-bed);
+    reflection=throughCoastalWater(bedLight,run,depth,depth,sunColor*beamVis*.24*max(0.,sunDirection.y),1.);
+   }else
+   #endif
+   reflection=inWater(reflection,32.);
+  }
   reflection=mix(reflection,env(n,1.),.65*properties.x*properties.x);
   bool shallowEdge=finiteBed&&!under&&!parcel;
   float meniscus=shallowEdge?smoothstep(0.,.065,travel):1.;
@@ -158,11 +215,17 @@ export const interfaceOptics = /* glsl */`
   vec3 radiance=mix(through,reflection,fresnel);
   float glint=pow(max(0.,dot(reflected,normalize(sunDirection))),mix(180.,14.,properties.x*properties.x))*meniscus;
   glint*=beamVis;
+  #ifdef MARINE_ENVIRONMENT
+  if(under&&finiteBed)glint=0.;
+  #endif
   radiance+=sunColor*vec3(.92,.91,.88)*glint*.32;
   vec3 localGlint;
   vec3 localLight=studioIrradiance(p,n,-incident,properties.x,localGlint);
   radiance+=meniscus*(localGlint*mix(.12,.7,properties.y)+localLight*color*.08*(1.-exp(-scattering*travel)));
   if(shallowEdge)radiance=mix(through,radiance,.22+.78*meniscus);
   radiance=mix(radiance,env(n,1.)*vec3(.93,.98,1.),bubbles);
+  #ifdef MARINE_ENVIRONMENT
+  if(finiteBed&&under)return radiance; // the final coastal sight path includes the interface
+  #endif
   return under?inWater(radiance,length(vp)):radiance;
  }`;

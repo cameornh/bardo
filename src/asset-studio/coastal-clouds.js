@@ -7,9 +7,14 @@ const densityGLSL=`
  uniform highp sampler3D cloudNoise;
  uniform vec4 cloudLayer; // base, depth, convective fraction, cover
  uniform float cloudExtinction;
+ uniform vec4 upperDecks; // middle and ice height (km), middle and ice cover
+ float middleDeck(vec2 q){
+  float n=.64*texture(cloudNoise,vec3(q.x,.25,q.x-q.y)).r+.36*texture(cloudNoise,vec3(2.*q.x+q.y,.57,q.y)).g;
+  return upperDecks.z*smoothstep(.42,.74,n);
+ }
  float iceVeil(vec2 q){
-  vec2 n=texture(cloudNoise,vec3(2.*q.x+q.y,.73,q.y)).rg;
-  return cloudLayer.w*smoothstep(.44,.78,.57*n.r+.43*n.g);
+  float n=.57*texture(cloudNoise,vec3(q.x+3.*q.y,.73,q.y)).r+.43*texture(cloudNoise,vec3(q.x+4.*q.y,.41,q.y)).g;
+  return upperDecks.w*smoothstep(.39,.75,n);
  }
  float condensate(vec3 p){
   float h=(p.y-cloudLayer.x)/cloudLayer.y;
@@ -18,8 +23,9 @@ const densityGLSL=`
   float bank=texture(cloudNoise,vec3(p.x,1.7/${CLOUD_VERTICAL_PERIOD.toFixed(1)},p.z)).r;
   float lobes=texture(cloudNoise,p*vec3(2.,4.,2.)).g;
   float grain=texture(cloudNoise,p*vec3(5.,8.,5.)).b;
-  float top=.25+.47*bank+cloudLayer.z*(lobes-.18)*.90;
-  float mass=1.04*cloudLayer.w+.87*bank+.45*lobes+.15*grain-1.23;
+  float lift=smoothstep(.40,.79,bank);
+  float top=.25+.42*bank+cloudLayer.z*(.57*lift+.24*(lobes-.5));
+  float mass=1.04*cloudLayer.w+.87*bank+.45*lobes+.15*grain-1.23+cloudLayer.z*.28*(lift-.53);
   float bottom=.055+.15*(1.-bank)+cloudLayer.z*.16*(1.-lobes);
   return clamp(5.*mass,0.,1.)*clamp((h-bottom)*12.,0.,1.)*clamp((top-h)*10.,0.,1.);
  }`;
@@ -85,23 +91,32 @@ const shadowFragment=`varying vec2 coord;uniform vec3 sunDirection;${densityGLSL
    vec2 p=coord*${period}+h*sunDirection.xz/sy;
    tau+=condensate(vec3(p.x,h,p.y))*ds;
   }
-  float ice=sunDirection.y>0.?iceVeil(coord+6.2*sunDirection.xz/(sy*${period})):0.;
-  gl_FragColor=vec4(vec3(exp(-cloudExtinction*tau-.24*ice/max(.13,sunDirection.y))),1.);
+  vec2 shift=sunDirection.xz/(sy*${period});
+  float upper=sunDirection.y>0.?.63*middleDeck(coord+upperDecks.x*shift)+.34*iceVeil(coord+upperDecks.y*shift):0.;
+  gl_FragColor=vec4(vec3(exp(-cloudExtinction*tau-upper/max(.13,sunDirection.y))),1.);
  }`;
 
 const skyFragment=`varying vec2 coord;
- uniform float solarDaylight;
+ uniform float solarDaylight;uniform vec3 solarDirection;
  uniform vec3 skyEyeKm,sunDirection,sunColor,skyHorizon,skyZenith;
  ${densityGLSL}
  ${airPathGLSL}
  // Positive intersection with a locally curved layer (Earth radius in km).
  float layerExit(float dh,float dy){return 2.*max(0.,dh)/(sqrt(max(0.,dy*dy+2.*max(dh,0.)/6371.))+dy+.000001);}
- float sunDepth(vec3 p){
-  float len=min(4.,max(0.,cloudLayer.x+cloudLayer.y-p.y)/max(.13,sunDirection.y));
-  float a=condensate(p+sunDirection*len*.06)*.15;
-  float b=condensate(p+sunDirection*len*.31)*.38;
-  float c=condensate(p+sunDirection*len*.76)*.47;
+ float sunDepth(vec3 p,vec3 lightDir){
+  float len=min(4.,max(0.,cloudLayer.x+cloudLayer.y-p.y)/max(.13,lightDir.y));
+  float a=condensate(p+lightDir*len*.06)*.15;
+  float b=condensate(p+lightDir*len*.31)*.38;
+  float c=condensate(p+lightDir*len*.76)*.47;
   return (a+b+c)*len*cloudExtinction;
+ }
+ // Horizon depression increases with altitude. The horizontal term lets a
+ // distant bank on the sunward side stay illuminated after the local sunset.
+ vec3 grazingSun(float height,vec2 offset){
+  float apparent=solarDirection.y+dot(solarDirection.xz,offset)/6371.+sqrt(2.*max(0.,height)/6371.);
+  float visible=smoothstep(-.005,.010,apparent);
+  float reddening=exp(-13.*max(0.,apparent));
+  return visible*mix(vec3(.71,.68,.66),vec3(.69,.16,.045),reddening);
  }
  void main(){
   float az=(coord.x-.5)*6.2831853,el=coord.y*coord.y*1.57079633;
@@ -112,6 +127,12 @@ const skyFragment=`varying vec2 coord;
   vec3 sum=vec3(0.);float trans=1.,airEnd=0.,hitMass=0.;
   float light=smoothstep(-.075,.15,sunDirection.y);
   float mu=dot(ray,sunDirection);
+  float solarBand=(solarDirection.y+.026)/.083;
+  float dusk=exp(-solarBand*solarBand);
+  float sunward=pow(max(0.,dot(ray.xz,solarDirection.xz)),3.);
+  float seam=exp(-10.*ray.y)*sunward;
+  vec3 glow=dusk*seam*vec3(.65,.095,.025);
+  vec3 airColor=mix(skyHorizon,skyZenith*.72+vec3(.008,.012,.032),dusk);
   // Broad multiple scattering in the interior and a narrow forward silver lining.
   float phase=.58+.17*(1.+mu*mu)+.16/pow(max(.095,1.49-1.4*mu),1.15);
   if(cloudLayer.w>0.&&end>start){
@@ -122,27 +143,40 @@ const skyFragment=`varying vec2 coord;
     float rho=condensate(p);
     if(rho>.0003){
      float frac=1.-exp(-ds*cloudExtinction*rho);
-     float tau=sunDepth(p);
+     float tau=sunDepth(p,mix(sunDirection,solarDirection,dusk));
      vec3 diffuse=skyHorizon*(.29+.36*exp(-.31*tau))+skyZenith*.17+solarDaylight*vec3(.25,.26,.28)*exp(-.24*tau);
-     vec3 irradiance=diffuse+sunColor*light*(phase*exp(-tau)+.23*exp(-.35*tau));
+     float openSky=exp(-.53*cloudExtinction*rho*max(0.,cloudLayer.x+.82*cloudLayer.y-p.y));
+     vec3 twilightAmbient=(skyZenith+vec3(.014,.022,.066))*(.13+.62*openSky);
+     diffuse=mix(diffuse,twilightAmbient,dusk);
+     vec3 direct=sunColor*light+dusk*grazingSun(p.y,ray.xz*t);
+     vec3 irradiance=diffuse+direct*(phase*exp(-tau)+.23*exp(-.35*tau));
      sum+=trans*frac*irradiance;
      airEnd+=t*trans*frac;hitMass+=trans*frac;
      trans*=1.-frac;if(trans<.008)break;
     }
    }
   }
-  // A thin, wind-stretched upper condensate layer seen through openings in the lower deck.
-  float highDist=layerExit(6.2-eye.y,ray.y);
-  if(highDist>0.&&highDist<95.&&trans>.008){
-   vec2 q=(eye.xz+ray.xz*highDist-cloudDriftKm)/${period};
-   float ice=iceVeil(q);
-   float iceT=exp(-.24*ice/max(.13,ray.y));
-   sum+=trans*(1.-iceT)*(skyHorizon*.73+sunColor*(.44+.31*phase));
-   trans*=iceT;
+  // The two thinner decks sit behind the convective volume. At a grazing
+  // angle their long optical paths resolve into layered banks on the horizon.
+  for(int deck=0;deck<2;deck++){
+   if(trans<.008)break;
+   float h=deck==0?upperDecks.x:upperDecks.y;
+   float dist=layerExit(h-eye.y,ray.y);
+   vec2 q=(eye.xz+ray.xz*dist-cloudDriftKm)/${period};
+   float amount=deck==0?.63*middleDeck(q):.34*iceVeil(q);
+   float opacity=1.-exp(-amount/max(.11,ray.y));
+   // Distant layers lose contrast through the intervening air.
+   opacity*=exp(-dist*(.003+.15*marineAir.x));
+   vec3 upperLight=mix(skyHorizon*.73,skyZenith*.88+vec3(.028,.039,.11),dusk)
+      +(sunColor+dusk*grazingSun(h,ray.xz*dist))*(.30+.23*phase);
+   sum+=trans*opacity*upperLight;trans*=1.-opacity;
   }
+  // The long sunward light path is seen through gaps and veils. Nearby
+  // opaque banks admit only the twilight scattered in front of them.
+  sum+=trans*(glow+dusk*vec3(.085,.11,.22)*exp(-1.9*ray.y));
   float clearRange=24./(.55+4.*ray.y);
   float path=airEnd+max(0.,1.-hitMass)*clearRange;
-  vec4 air=marinePath(skyEyeKm,ray,min(55.,path),skyHorizon,sunDirection,sunColor);
+  vec4 air=marinePath(skyEyeKm,ray,min(55.,path),airColor+.19*glow,sunDirection,sunColor);
   gl_FragColor=vec4(air.rgb+air.a*sum,trans*air.a);
  }`;
 
@@ -162,7 +196,7 @@ export class CoastalCloudVolume {
    cloudDriftKm:receivers.cloudDriftKm??{value:new T.Vector2()},marineAir:{value:new T.Vector4()}};
   this.uniforms.marineShadow.value=this.shadow.texture;
   this.u={...sky,...this.uniforms,sunDirection:receivers.sunDirection,sunColor:receivers.sunColor,
-   solarDaylight:{value:0},skyEyeKm:{value:new T.Vector3()},cloudLayer:{value:new T.Vector4()},
+   solarDirection:sky.sunDirection,upperDecks:{value:new T.Vector4()},solarDaylight:{value:0},skyEyeKm:{value:new T.Vector3()},cloudLayer:{value:new T.Vector4()},
    cloudExtinction:{value:0},cloudNoise:{value:null}};
   this.shadowMaterial=new T.ShaderMaterial({name:'Marine cloud sunlight',uniforms:this.u,vertexShader:vert,fragmentShader:shadowFragment});
   this.skyMaterial=new T.ShaderMaterial({name:'Marine sky scattering',uniforms:this.u,vertexShader:vert,fragmentShader:skyFragment});
@@ -195,9 +229,9 @@ export class CoastalCloudVolume {
   this.column=c;
   const sy=Math.max(.065,light.y);
   u.cloudProjection.value.set(light.x/sy,light.z/sy,c.seaLevel,1);
-  const shadowKey=[c.base,c.depth,c.convective,c.cover,c.extinction,...light.toArray()].map(x=>Math.round(x*500)).join('/');
+  const shadowKey=[c.base,c.depth,c.convective,c.cover,c.extinction,c.middleHeight,c.iceHeight,c.middleCover,c.iceCover,...light.toArray()].map(x=>Math.round(x*500)).join('/');
   const updateShadow=changedSeed||shadowKey!==this.shadowKey;
-  const key=[u.solarDaylight.value,c.base,c.depth,c.convective,c.cover,c.extinction,c.haze,c.fog,c.fogHeight,c.seaLevel,
+  const key=[...u.solarDirection.value.toArray(),u.solarDaylight.value,c.base,c.depth,c.convective,c.cover,c.extinction,c.haze,c.fog,c.fogHeight,c.seaLevel,
    ...u.sunDirection.value.toArray(),...u.sunColor.value.toArray(),...u.skyHorizon.value.toArray(),...u.skyZenith.value.toArray()].map(x=>Math.round(x*120)).join('/');
   const relight=updateShadow||key!==this.key;
   if(!relight){
@@ -211,6 +245,7 @@ export class CoastalCloudVolume {
   if(!relight&&this.lastEye.equals(eye)&&speed<.01)return;
   this.shadowKey=shadowKey;this.key=key;this.lastEye.copy(eye);this.lastBake=time;
   this.bakedDrift.copy(u.cloudDriftKm.value);u.marineSkyShift.value.set(0,0);
+  u.upperDecks.value.set(c.middleHeight,c.iceHeight,c.middleCover,c.iceCover);
   u.cloudLayer.value.set(c.base,c.depth,c.convective,c.cover);u.cloudExtinction.value=c.extinction;
   u.marineAir.value.set(c.haze,c.fog,c.fogHeight,c.seaLevel);
   u.skyEyeKm.value.copy(eye).multiplyScalar(.001);

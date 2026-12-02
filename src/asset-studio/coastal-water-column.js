@@ -1,0 +1,76 @@
+// A local survey of the actual edited bed. A fixed lattice lets adjacent
+// camera positions interpolate the same samples. Distances are in metres.
+export const BED_SPACING=6, BED_SIDE=7;
+export function updateWaterColumn(u,terrain,eye){
+ const half=(BED_SIDE-1)/2, x=(Math.floor(eye.x/BED_SPACING)-half)*BED_SPACING;
+ const z=(Math.floor(eye.z/BED_SPACING)-half)*BED_SPACING;
+ const bed=u.columnBed,origin=u.columnOrigin.value;
+ const driftRevision=terrain.base?.version;
+ if(bed.terrain!==terrain||bed.revision!==terrain.version||bed.driftRevision!==driftRevision||origin.x!==x||origin.y!==z){
+  for(let j=0;j<BED_SIDE;j++)for(let i=0;i<BED_SIDE;i++)
+   bed.value[j*BED_SIDE+i]=terrain.height(x+i*BED_SPACING,z+j*BED_SPACING);
+  bed.terrain=terrain;bed.revision=terrain.version;bed.driftRevision=driftRevision;origin.set(x,z);
+ }
+}
+
+export const bedGLSL=/* glsl */`
+ uniform vec4 columnState; // sea level, organics, suspended-bed mixing height, active
+ uniform vec2 columnOrigin;
+ uniform float columnBed[${BED_SIDE**2}];
+ float surveyWeight(vec2 p){
+  vec2 uv=(p-columnOrigin)/${(BED_SPACING*(BED_SIDE-1)).toFixed(1)}-.5;
+  return 1.-smoothstep(.40,.50,max(abs(uv.x),abs(uv.y)));
+ }
+ float sampledBed(vec2 p){
+  vec2 q=clamp((p-columnOrigin)/${BED_SPACING}.0,0.,${BED_SIDE-1}.0);
+  ivec2 cell=min(ivec2(q),ivec2(${BED_SIDE-2}));vec2 f=q-vec2(cell);
+  int k=cell.x+${BED_SIDE}*cell.y;
+  return mix(mix(columnBed[k],columnBed[k+1],f.x),mix(columnBed[k+${BED_SIDE}],columnBed[k+${BED_SIDE+1}],f.x),f.y);
+ }
+`;
+export const waterCoefficientsGLSL=/* glsl */`
+ vec3 coastalAbsorption(){
+  vec3 filterColor=color/max(.001,max(color.r,max(color.g,color.b)));
+  vec3 dissolved=columnState.y*vec3(.010,.025,.10);
+  return (vec3(.13,.036,.022)+absorption*(1.-.89*sqrt(filterColor))*.47+dissolved)*(.48+.72*opacity);
+ }
+ vec3 coastalScattering(float silt,float organics){
+  vec3 filterColor=color/max(.001,max(color.r,max(color.g,color.b)));
+  vec3 tint=mix(vec3(.76,.93,1.),sqrt(filterColor),.34);
+  return scattering*(tint*(.19+.94*organics)+vec3(1.,.93,.78)*1.25*silt);
+ }`;
+export const columnGLSL=bedGLSL+waterCoefficientsGLSL+/* glsl */`
+ uniform sampler2D columnFlux;
+ uniform vec2 columnFluxOrigin;
+ uniform float columnFocus;
+ vec3 coastalSightPath(vec3 background,vec3 start,vec3 ray,float travel,vec3 ambient,vec3 key,vec3 toLight,float cover){
+  float distanceM=min(travel,80.);
+  vec3 trans=vec3(1.),sum=vec3(0.);
+  vec3 upRay=-refract(-toLight,vec3(0,1,0),1./max(1.001,ior));
+  float forward=max(0.,dot(ray,upRay));
+  float phase=.32+1.75*pow(forward,6.);
+  vec3 absorb=coastalAbsorption();
+  float last=0.;
+  for(int i=1;i<=4;i++){
+   float f=float(i)*.25,end=distanceM*f*f,ds=end-last;
+   vec3 p=start+ray*((end+last)*.5);last=end;
+   float bed=sampledBed(p.xz),silt=exp(-max(0.,p.y-bed)/columnState.z);
+   float depth=max(0.,columnState.x-p.y);
+   vec3 scatter=coastalScattering(silt,columnState.y);
+   vec3 extinction=absorb+scatter,stepT=exp(-extinction*ds);
+   float focus=1.;
+   if(columnFocus>.001){
+    float focusDepth=clamp(columnState.x-bed,.1,4.);
+    vec2 landing=p.xz-upRay.xz*((focusDepth-depth)/max(.25,upRay.y));
+    vec2 uv=(landing-columnFluxOrigin)/36.;
+    float edge=1.-smoothstep(.32,.48,max(abs(uv.x),abs(uv.y)));
+    float gain=textureLod(columnFlux,uv+.5,1.+.15*ds).r*5.;
+    focus+=edge*columnFocus*clamp(depth/focusDepth,0.,1.)*(gain-1.);
+   }
+   vec3 downT=exp(-extinction*depth/max(.25,upRay.y));
+   vec3 source=ambient*.74*exp(-.072*depth)+key*(max(0.,toLight.y)*phase*focus*cover)*downT;
+   sum+=trans*(1.-stepT)*(scatter/extinction)*source;
+   trans*=stepT;
+  }
+  return background*trans+sum;
+ }`;

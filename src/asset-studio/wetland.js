@@ -49,7 +49,9 @@ function land(x, z) {
  // Seaward shoreface (<0): gently sloping white quartz shelf + submerged longshore sandbar at d ~ -34 m
  let surf = 0;
  if (beachFactor < 1) {
-  const shoreface = -3.7 * (1 - Math.exp(-Math.max(0, -d) / 52));
+  const offshore = Math.max(0, -d);
+  const shelf = 1 - Math.exp(-offshore / 105);
+  const shoreface = -3.7 * (1 - Math.exp(-offshore / 52)) - 6.8 * shelf * shelf * smoothstep(32,78,offshore);
   const longshoreBar = 0.72 * Math.exp(-Math.pow((d + 34) / 11, 2));
   surf = shoreface + longshoreBar;
  }
@@ -141,8 +143,10 @@ export const wetlandGLSL = `
   float beachFactor=smoothstep(-2.,4.,d);
   float surf=0.;
   if(beachFactor<1.){
-   float shoreface=-3.7*(1.-exp(-max(0.,-d)/52.));
-   float longshoreBar=.72*exp(-pow((d+34.)/11.,2.));
+   float offshore=max(0.,-d), shelf=1.-exp(-offshore/105.);
+   float shoreface=-3.7*(1.-exp(-offshore/52.))-6.8*shelf*shelf*smoothstep(32.,78.,offshore);
+   float barOffset=(d+34.)/11.;
+   float longshoreBar=.72*exp(-barOffset*barOffset);
    surf=shoreface+longshoreBar;
   }
   if(beachFactor<=0.)return surf;

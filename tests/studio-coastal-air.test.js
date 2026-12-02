@@ -62,3 +62,15 @@ test('moonlit breaks use the lunar direction, while solar forcing stays zero at 
  const beams=Array.from({length:80},(_,i)=>cloudTransmission(data,c,i*.13,0,night.keyLight.direction));
  assert.ok(Math.min(...beams)<.2&&Math.max(...beams)>.6);
 });
+
+test('middle and ice decks clear together under dry skies and thicken above frontal cloud',()=>{
+ const clear=air({cloudCover:0,surfacePressure:1015});
+ const fair=air({cloudCover:.4,surfacePressure:1015});
+ const storm=air({cloudCover:.65,surfacePressure:997},-.035,10,{rainRateMmHr:8});
+ for(const c of [clear,fair,storm]){
+  assert.ok(c.middleHeight>c.base+c.depth&&c.iceHeight>c.middleHeight);
+ }
+ assert.equal(clear.middleCover+clear.iceCover,0);
+ assert.ok(storm.middleCover>fair.middleCover&&storm.iceCover>fair.iceCover);
+ assert.ok(storm.depth>fair.depth&&storm.convective>fair.convective);
+});
