@@ -1,3 +1,4 @@
+import {bindScreenBlend,screenBlendControls} from './screen-blend.js';
 import {wildlifeView} from './wildlife-camera.js';
 import {supportedOptic} from './polished-view.js';
 import {installEquipment,placementPose} from './studio-equipment.js';
@@ -49,6 +50,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  <header><label class="studio-test-label">Studio test<select id="studio-test">${studioTests.map(t=>'<option value="'+t.id+'">'+t.name+'</option>').join('')}</select></label><select id="studio-mode" aria-label="Workspace"><option value="world">World · place assets</option><option value="asset">Asset · sculpt / paint / animate</option></select><button id="studio-controls" aria-expanded="true">Hide controls</button><button id="studio-undo">Undo</button><button id="studio-redo">Redo</button><button id="studio-save">Save locally</button><button id="studio-export">Export library</button><button id="studio-import">Import library</button><input id="studio-file" type="file" accept="application/json,.json" hidden></header>
  <section class="studio-viewport"><canvas id="studio-canvas" aria-label="Asset studio 3D viewport" tabindex="0"></canvas><span id="studio-crosshair" aria-hidden="true" hidden>+</span><span id="studio-hover-material" hidden></span><div id="studio-hint">Left: active tool · right drag: orbit · middle drag: pan · wheel: zoom · F: frame placements</div>${sculptToolbar}<div class="studio-readouts"><div id="studio-notice" role="status" aria-live="polite"></div><div id="studio-comparison"></div><div id="studio-rates"></div></div></section>
  <aside>
+ ${screenBlendControls}
  <fieldset><legend>Sound</legend><label class="studio-check"><input id="studio-sound" type="checkbox" checked> Enable studio sound</label><label>Volume<input id="studio-volume" type="range" min="0" max="100" step="1" value="60"></label><output id="studio-sound-status" aria-live="polite"></output>${test.auditions?`<div id="studio-auditions">${test.spaces?'<label>Listening space<select id="studio-space">'+test.spaces.map(s=>'<option value="'+s.id+'">'+escape(s.name)+'</option>').join('')+'</select></label>':''}<div class="studio-audition-buttons">${test.auditions.map(({label})=>'<button type="button">'+escape(label)+'</button>').join('')}</div><output id="studio-audition-result" aria-live="polite"></output></div>`:''}</fieldset>
  <fieldset><legend>Asset library</legend><label>Asset<select id="studio-assets"></select></label><div class="studio-row"><button id="studio-new">New</button><button id="studio-copy-asset">Duplicate</button><button id="studio-edit">Edit asset</button></div><label id="studio-view-preset-row" hidden>Frame from<select id="studio-view-preset"><option value="">Current angle</option><option value="threeQuarter">Three-quarter</option><option value="front">Front</option><option value="side">Side</option><option value="top">Top</option></select></label><label>Name<input id="studio-asset-name" maxlength="100"></label><details id="studio-stage"><summary>Stage placement</summary><label>Uniform size (×)<input id="studio-stage-size" type="number" step=".05" min=".01" max="100" value="1"></label>${['offset','rotation'].map(kind=>'<label>'+(kind==='offset'?'Offset from placement point (m)':'Orientation (°)')+'<span class="studio-vector">'+['X','Y','Z'].map(axis=>'<span class="studio-stage-axis"><small>'+axis+'</small><input type="number" aria-label="Stage '+kind+' '+axis+'" id="studio-stage-'+kind+axis+'" step="'+(kind==='offset'?'.1':'1')+'" value="0"></span>').join('')+'</span></label>').join('')}</details><div class="studio-row"><button id="studio-place">Place selected asset</button><button id="studio-frame">Frame placements</button></div><div class="studio-row"><button id="studio-export-asset">Export asset</button><button id="studio-import-asset">Add from file</button><input id="studio-asset-file" type="file" accept="application/json,.json" hidden></div>${familyControls}<small id="studio-library-note">Edits update all placements of an asset. Duplicate it for an independent version.</small></fieldset>
  ${assemblyControls}
@@ -69,6 +71,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(library.world.instances.length){selectedAsset=library.world.instances[0].assetId;selectedPart=currentAsset().parts[0].id;}
  const begin=()=>{resetPhysics();history.push(library);};
  const view=new StudioView($('canvas'),(object,transient)=>{if(!object)return;const pose=currentPose();if(!pose)return;if(mode==='asset'){const pivot=new THREE.Vector3(...currentPart().pivot),p=pivot.clone().multiply(object.scale).applyQuaternion(object.quaternion);pose.position=object.position.clone().sub(pivot).add(p).toArray();}else pose.position=object.position.toArray();pose.rotation=[object.rotation.x,object.rotation.y,object.rotation.z].map(x=>x*180/Math.PI);pose.scale=object.scale.toArray().map(x=>Math.max(.01,Math.min(100,x)));if(mode==='asset')object.matrix.copy(partMatrix(pose,currentPart().pivot));syncPose();if(!transient)changed(false);},begin,{liveStudio:true}),baker=new Baker(backend,{incremental:true});
+ bindScreenBlend(view,$,params);
  const hover=bindMaterialHover(view,$('hover-material'));
  const fields=bindFieldTools($,{
   physics:async()=>{if(!physics)await startPhysics();return physics;},current:()=>physics,notice,
@@ -373,6 +376,11 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const url=new URL(location.href);
    url.pathname='/';url.search='';url.hash='';
    url.searchParams.set('scene','asset-studio');
+   if(view.blendSettings?.strength){
+    url.searchParams.set('blend',String(view.blendSettings.strength));
+    url.searchParams.set('brushPixels',String(view.blendSettings.radius));
+    if(view.blendSettings.compare)url.searchParams.set('compareBlend','1');
+   }
    if(choice!=='library')url.searchParams.set('test',choice);
    location.assign(url.href);
   }catch(e){notice('Could not switch tests: '+e.message);$('test').disabled=false;$('test').value=test.id;}

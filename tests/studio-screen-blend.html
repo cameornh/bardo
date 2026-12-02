@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shell Island painterly blend</title>
+<style>
+ #asset-studio{display:block!important;height:auto!important}
+ #asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+ #asset-studio .studio-viewport{width:min(680px,100vw);height:360px}
+ body:has(#frames){height:auto!important;overflow:auto!important}
+ body:has(#frames) #asset-studio{display:none!important}
+ #frames{max-width:1000px;margin:auto;padding:12px}figure{margin:12px 0}figure img{width:50%;vertical-align:middle}
+ figcaption{margin:6px 0}pre{white-space:pre-wrap}
+</style>
+<button id="start">Compare original and blended beach views</button>
+<script type="module" src="./studio-screen-blend.js"></script></html>
