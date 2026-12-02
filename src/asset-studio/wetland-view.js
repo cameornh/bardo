@@ -1,3 +1,4 @@
+import {coastalGroundAxis,sampleSandPchip,PATCH_SUBDIVISIONS} from './coastal-ground-contact.js';
 import {CoastalCloudVolume,cloudShadowGLSL,cloudSkyGLSL} from './coastal-clouds.js';
 import * as T from 'three';
 import {REED_TILE,wetlandGLSL,coastalFieldsGLSL} from './wetland.js';
@@ -12,26 +13,6 @@ import {reflectedSurfaceClip} from './wave-surface.js';
 import {CELL} from './ground-tools.js';
 import {SAND_SIDE,SAND_METRES} from './wind-sand.js';
 import {coastalSkyMaterial,climateAtmosphere,DEFAULT_COASTAL_CLIMATE} from './coastal-climate.js';
-
-function pchip1D(p0,p1,p2,p3,t){
- const d0=p1-p0,d1=p2-p1,d2=p3-p2;
- const m1=d0*d1>0?2*d0*d1/(d0+d1):0;
- const m2=d1*d2>0?2*d1*d2/(d1+d2):0;
- const t2=t*t,omt=1-t,omt2=omt*omt;
- return (1+2*t)*omt2*p1+t*omt2*m1+t2*(3-2*t)*p2+t2*(t-1)*m2;
-}
-
-function sampleSandPchip(sandTerrain,qi,qj,fx,fz){
- if(fx===0&&fz===0)return sandTerrain.node(qi,qj);
- const row=(r)=>pchip1D(
-  sandTerrain.node(qi-1,qj+r),
-  sandTerrain.node(qi,qj+r),
-  sandTerrain.node(qi+1,qj+r),
-  sandTerrain.node(qi+2,qj+r),
-  fx
- );
- return pchip1D(row(-1),row(0),row(1),row(2),fz);
-}
 
 export function buildSandPatchGeometry(sandTerrain){
  const g=new T.BufferGeometry();
@@ -72,7 +53,7 @@ export function buildSandPatchGeometry(sandTerrain){
  }
  if(!quads.length)return g;
 
- const SUB=3;
+ const SUB=PATCH_SUBDIVISIONS;
  const vertMap=new Map();
  const positions=[];
  const indices=[];
@@ -116,14 +97,7 @@ export const COASTAL_OVERLAY_MODES = {
 // Each axis is a nested world-space lattice. Adjacent strips share their
 // actual vertices, including at changes of spacing and across the origin.
 export function groundGrid(){
- const axis=[{offset:0,step:.375}];
- let offset=0;
- for(let level=0;level<10;level++){
-  const step=.375*2**level;
-  for(let i=0;i<12;i++){offset+=step;axis.push({offset,step});}
- }
- axis.push({offset:12000,step:192});
- axis.unshift(...axis.slice(1).reverse().map(v=>({...v,offset:-v.offset})));
+ const axis=coastalGroundAxis;
  const positions=[],steps=[],indices=[],n=axis.length;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   positions.push(axis[i].offset,0,axis[j].offset);steps.push(axis[i].step,axis[j].step);

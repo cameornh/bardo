@@ -34,6 +34,10 @@ function rotate(out,index,x,y,z,ux,uz,c,s){
  out[index]=x+ux*delta;out[index+1]=c*y-s*along;out[index+2]=z+uz*delta;
 }
 
+function bedloadHeight(land,sand,x,z){
+ return sand?.height?.(x,z)??(land.faunaHeight?.(x,z)??land.height(x,z))+(sand?.offset(x,z)??0);
+}
+
 // The whole shell (including its spire) has one pivot and one bed contact.
 export function bedloadPose(load,sea,land,sand,manual){
  const {group:g,grain,parts,pose}=load;
@@ -45,7 +49,7 @@ export function bedloadPose(load,sea,land,sand,manual){
  const water=carried?0:sea.height(x,z);
  let travel=carried?manual.swashHeld.travel:swashTravel(grain,bed,water,datum);
  const {ux,uz,length,thickness}=grain;
- const heightAt=(px,pz)=>(land.faunaHeight?.(px,pz)??land.height(px,pz))+(sand?.offset(px,pz)??0);
+ const heightAt=(px,pz)=>bedloadHeight(land,sand,px,pz);
  // Keep the leading edge on the wet side of raised banks and sand edits.
  if(!carried&&travel>0&&heightAt(x+ux*travel,z+uz*travel)>water){
   let lo=0,hi=travel;
@@ -80,12 +84,13 @@ export function bedloadPose(load,sea,land,sand,manual){
     -Math.hypot(height(v[3],v[4],v[5]),height(v[6],v[7],v[8]),height(v[9],v[10],v[11])));
  }
  pose.travel=travel;pose.angle=angle;pose.dx=ux*travel;pose.dz=uz*travel;
- pose.dy=carried?manual.swashHeld.dy:heightAt(x+pose.dx,z+pose.dz)-heightAt(x,z)+restBottom-rotatedBottom;
+ pose.bedRise=carried?(manual.swashHeld.bedRise??0):heightAt(x+pose.dx,z+pose.dz)-heightAt(x,z);
+ pose.dy=carried?manual.swashHeld.dy:pose.bedRise+restBottom-rotatedBottom;
  return pose;
 }
 
 export function bindBedload(tile,g){
- const pose={travel:0,dx:0,dy:0,dz:0,angle:0,identity(){this.travel=this.dx=this.dy=this.dz=this.angle=0;return this;}};
+ const pose={travel:0,dx:0,dy:0,dz:0,angle:0,bedRise:0,identity(){this.bedRise=this.travel=this.dx=this.dy=this.dz=this.angle=0;return this;}};
  const load={group:g,grain:g.grain,pose,parts:[],stamp:-1};
  for(const i of g.indices){
   const e=tile.ellipsoids[i];

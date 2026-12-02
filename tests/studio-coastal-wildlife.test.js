@@ -41,7 +41,13 @@ test('feather silhouettes articulate and share a trunk at the roots; distant wil
  assert.ok(up.some(e=>e.rough<=.28&&!e.trunk),'bill and eyes keep separate surface response');
  const middle=pose(.8,32),far=pose(.8,85);
  assert.equal(primaries(middle).length,0);
- assert.ok(far.length>0 && far.every(e=>!e.trunk));
+ assert.ok(far.length>0 && far.length<up.length);
+ assert.equal(primaries(far).length,0);
+ for(const level of [up,middle,far]){
+  const skin=level.find(e=>e.plumage && e.trunk);
+  assert.ok(skin,'feather shading keeps its surface normal as detail recedes');
+  assert.equal(skin.trunk.width,subject.width*.5);
+ }
  assert.equal(pose(.8,210).length,0);
 });
 

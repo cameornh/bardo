@@ -270,8 +270,8 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187) {
   const isTern = speciesId === 'royal-tern';
   const cy = isSander ? 0.14 : isGull ? 0.185 : 0.15;
   const bodyLen = isTern ? 0.185 : isGull ? 0.165 : 0.132;
-  const bodyWid = isSander ? 0.056 : 0.066;
-  const bodyHt = isSander ? 0.052 : 0.060;
+  const bodyWid = isSander ? 0.056 : isGull ? 0.060 : 0.066;
+  const bodyHt = isSander ? 0.052 : isGull ? 0.053 : 0.060;
   // Smooth white underbody + clean neck taper + lifted slate dorsal saddle + species hood/crest
   addStamp('sphere', 'add', [0, cy - bodyHt * 0.16, 0], [bodyWid, bodyHt * 0.84, bodyLen], 'bird-plumage', 0.028);
   addStamp('sphere', 'add', [0, cy + bodyHt * 0.30, -0.018], [bodyWid * 0.86, bodyHt * 0.52, bodyLen * 0.82], isSander ? 'ghost-crab-shell' : 'bird-slate', 0.024);

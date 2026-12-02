@@ -29,13 +29,27 @@ export class ShoreBreak{
   const coast=-this.land.shoreDistance(ax*a,az*a);
   const bed=sea.bedHeight??((x,z)=>this.land.height(x,z));
   const target=tide-(.08+amp*1.48)/.78;
-  let d=-58,last=bed(ax*a+nx*(coast+d),az*a+nz*(coast+d));
-  let wet=false;
-  for(let next=d+3;next<=23;next+=3){
+  // Each wave packet contains a band of breaking depths. Integrate the
+  // first crossing for that band so a shoal taking up part of the load
+  // moves the front continuously between the bar and the inner beach.
+  const spread=.12+.34*amp,low=target-spread,bandwidth=2*spread;
+  let last=bed(ax*a+nx*(coast-58),az*a+nz*(coast-58));
+  let highest=last,mass=0,moment=0;
+  for(let next=-55;next<=23;next+=3){
    const h=bed(ax*a+nx*(coast+next),az*a+nz*(coast+next));
-   if(h>=target&&last<target){d=next-3+3*(target-last)/(h-last);wet=true;break;}
-   last=h;d=next;
+   const lo=Math.max(low,highest),hi=Math.min(low+bandwidth,h);
+   if(hi>lo){
+    const u=(lo-low)/bandwidth,v=(hi-low)/bandwidth;
+    // Integrals of the normalized density 6t(1-t) and its first moment.
+    const weight=v*v*(3-2*v)-u*u*(3-2*u);
+    const first=v**3*(2-1.5*v)-u**3*(2-1.5*u);
+    moment+=(next-3)*weight+3*((low-last)*weight+bandwidth*first)/(h-last);
+    mass+=weight;
+   }
+   highest=Math.max(h,highest);last=h;
+   if(highest>=low+bandwidth)break;
   }
+  const wet=mass>1e-6,d=wet?moment/mass:23;
   const start=coast+d,x=ax*a+nx*start,z=az*a+nz*start,w=band.swell[0];
   const bedSlope=Math.max(.035,(bed(x+2*nx,z+2*nz)-bed(x-2*nx,z-2*nz))*.25);
   site={start,tide,amp,x,z,wet,bedSlope,bedTick:tick,bedAtBreak:bed(x,z),bed:sea.bedHeight,time:NaN,phase:w.kx*x+w.kz*z+w.phase,omega:w.omega,

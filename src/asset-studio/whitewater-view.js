@@ -13,7 +13,7 @@ export class WhitewaterView{
   const geometry=new THREE.InstancedBufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));geometry.setIndex([0,1,2,0,2,3]);
   this.attrs={};for(const [name,n] of [['packet',4],['axis',3],['style',4]]){
-   this.attrs[name]=new THREE.InstancedBufferAttribute(new Float32Array((384+WRACK_CAPACITY+SURF_PARTICLES)*n),n);
+   this.attrs[name]=new THREE.InstancedBufferAttribute(new Float32Array((384+3*WRACK_CAPACITY+SURF_PARTICLES)*n),n);
    geometry.setAttribute(name,this.attrs[name]);
   }
   geometry.instanceCount=0;
@@ -25,7 +25,7 @@ export class WhitewaterView{
    void main(){
     vec3 p=packet.xyz;brushSeed=axis.xz+packet.w;
     vec2 slope=vec2(0.);
-    if(style.z<.5){p.y+=elevation(p.xz)+.018;slope=waterSlope(p.xz);}
+    if(style.z<.5){p.y+=elevation(p.xz)+(style.w<0.?.002:.018);slope=waterSlope(p.xz);}
     vec3 c=(viewMatrix*vec4(p,1.)).xyz;centerView=c;surfaceNormal=mat3(viewMatrix)*normalize(vec3(-slope.x,1.,-slope.y));float z=max(.03,-c.z);
     float bound=packet.w*2.6*max(1.,style.y);
     vec2 slopes=1./vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
@@ -35,7 +35,9 @@ export class WhitewaterView{
      gl_Position=vec4(2.,2.,2.,1.);appearance=vec4(0.);gaussian=vec2(0.);return;
     }
     vec3 major=normalize(axis);
-    vec3 side=normalize(cross(abs(major.y)>.95?vec3(1,0,0):vec3(0,1,0),major)),up=cross(major,side);
+    vec3 normal=abs(major.y)>.95?vec3(1,0,0):vec3(0,1,0);
+    if(style.w<0.){major=normalize(vec3(axis.x,dot(slope,axis.xz),axis.z));normal=normalize(vec3(-slope.x,1.,-slope.y));}
+    vec3 side=normalize(cross(normal,major)),up=cross(major,side);
     mat3 M=mat3(viewMatrix)*mat3(major*style.y,side,up*mix(.23,1.,style.z));
     vec3 jx=vec3(1.,0.,c.x/z)*projectionMatrix[0][0]*viewport.x*.5*packet.w/z;
     vec3 jy=vec3(0.,1.,c.y/z)*projectionMatrix[1][1]*viewport.y*.5*packet.w/z;
@@ -95,10 +97,17 @@ export class WhitewaterView{
     vec3 sky=env(vec3(0,1,0),1.);
     vec3 tint=mix(vec3(.94,.98,1.),vec3(.95,.79,.48),clamp(appearance.w>=2.?appearance.w-2.:appearance.w,0.,1.)*.7);
     vec3 light=(sky+vec3(.43))*tint;
-    if(appearance.w<0.)light=sky*mix(vec3(.14,.15,.055),vec3(.39,.25,.09),-appearance.w-1.);
+
     #ifdef COASTAL_PIGMENT
      if(coastalWater.x>.5&&appearance.w>=0.)light=(sky+.35*sunColor*max(0.,sunDirection.y)*cloudBeam(sprayWorld))*tint;
     #endif
+    if(appearance.w<0.){
+     vec3 incident=sky;
+     #ifdef COASTAL_PIGMENT
+      incident+=.35*sunColor*max(0.,sunDirection.y)*cloudBeam(sprayWorld);
+     #endif
+     light=incident*mix(vec3(.40,.43,.23),vec3(.53,.39,.22),-appearance.w-1.);
+    }
     gl_FragColor=vec4(light,alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -125,9 +134,13 @@ export class WhitewaterView{
    this.attrs.style.setXYZW(count++,alpha,aspect,airborne?1:0,pigment);
   });
   visitFloatingWrack(sea,camera.position,resources?.wrack??1,(x,z,size,angle,aspect,fade,pigment)=>{
-   this.attrs.packet.setXYZW(count,x,.006,z,size);
-   this.attrs.axis.setXYZ(count,Math.cos(angle),0,Math.sin(angle));
-   this.attrs.style.setXYZW(count++,.87*fade,aspect,0,-1-pigment);
+   const dx=Math.cos(angle),dz=Math.sin(angle),bend=.36*(2*pigment-1);
+   for(let j=-1;j<=1;j++){
+    const along=j*size*aspect*.66,side=bend*Math.abs(along)*.45,turn=angle+j*bend;
+    this.attrs.packet.setXYZW(count,x+dx*along-dz*side,0,z+dz*along+dx*side,size*(j===0?.58:.42));
+    this.attrs.axis.setXYZ(count,Math.cos(turn),0,Math.sin(turn));
+    this.attrs.style.setXYZW(count++,fade*(j===0?.46:.34),aspect,0,-1-pigment);
+   }
   });
   this.cloud.geometry.instanceCount=count;
   if(count)for(const a of Object.values(this.attrs)){

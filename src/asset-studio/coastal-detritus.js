@@ -35,7 +35,7 @@ function fragment(sink, x, z, form, yaw, size, age, rng, source) {
   for(let i=1;i<=pieces;i++){
    const t=i/pieces,dir=angle+curve*((i-.5)/pieces-.5);
    const ex=px+Math.cos(dir)*span/pieces,ez=pz+Math.sin(dir)*span/pieces;
-   const ey=sink.height(ex,ez)+.001+lift*(.22*t+Math.sin(Math.PI*t));
+   const ey=sink.height(ex,ez)+.001+lift*((form==='leaf'?.18:0)*t+Math.sin(Math.PI*t));
    sink.ribbon(px,py,pz,ex,ey,ez,w*(1-.38*t),Math.max(.0015,w*.22),color,rough);
    if(path)path.push([ex,ey,ez]);
    px=ex;pz=ez;py=ey;
@@ -55,7 +55,7 @@ function fragment(sink, x, z, form, yaw, size, age, rng, source) {
  }else{
   const bend=(rng()-.5)*1.9;
   const spine=form==='weed'?[]:undefined;
-  stroke(bx,bz,yaw,len,spine?width*.63:width,len*(.025+.10*rng()),bend,form==='leaf'?2:3,undefined,spine);
+  stroke(bx,bz,yaw,len,spine?width*.63:width,len*(.015+.055*rng()),bend,form==='leaf'?2:3,undefined,spine);
   if(spine){
    for(let i=0;i<3;i++){
     const [xx,yy,zz]=spine[i],side=i%2===0?1:-1,dir=yaw+side*(.52+.56*rng());

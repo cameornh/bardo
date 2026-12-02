@@ -150,15 +150,15 @@ export const wetlandGLSL = `
    surf=shoreface+longshoreBar;
   }
   if(beachFactor<=0.)return surf;
-  float berm=.88*smoothstep(-2.,17.,d)+.14*sin(along*.14)*exp(-pow((d-7.)/8.,2.));
-  float foreShape=exp(-pow((d-32.5)/10.5,2.));
+  float berm=.88*smoothstep(-2.,17.,d)+.14*sin(along*.14)*exp(-pow(abs(d-7.)/8.,2.));
+  float foreShape=exp(-pow(abs(d-32.5)/10.5,2.));
   float foredune=0.;
   if(foreShape>1e-6){
    float foreAsym=.65+.55*smoothstep(21.,35.,d)*(1.-.35*smoothstep(35.,48.,d));
    float blowout=.42+.58*smoothstep(.24,.76,landNoise(vec2(along/44.+4.2,13.1)));
    foredune=(2.15+1.65*landNoise(vec2(along/68.,29.7)))*foreShape*foreAsym*blowout;
   }
-  float swaleMask=exp(-pow((d-58.5)/14.5,2.));
+  float swaleMask=exp(-pow(abs(d-58.5)/14.5,2.));
   float swale=0.;
   if(swaleMask>1e-6){
    float swaleWave=-2.15+1.45*landNoise(vec2(along/32.+9.4,d/26.))+.50*landNoise(vec2(along/15.,d/14.+3.1));

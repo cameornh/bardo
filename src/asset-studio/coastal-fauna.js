@@ -645,7 +645,7 @@ export class CoastalFaunaSim {
      const hb = hamBasins[i % hamBasins.length];
      const sup = groundSupportHeight(land, hb.x, hb.z, 0.08);
      const len = lerp(0.32, 0.38, rng());
-     pushAgent({speciesId: 'laughing-gull', guild: 'seabirds', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla', rank: (i + 0.3) / Math.max(1, n), len, width: len * 0.32, height: len * 0.34, wingSpan: len * 2.75, color: [0.36, 0.40, 0.45], accent: [0.94, 0.94, 0.92], x: hb.x, y: sup + 3.0, z: hb.z, bedY: sup, homeAlong: hb.a, roostX: hb.x, roostZ: hb.z, airborne: true, state: 'soaring', stateLabel: 'soaring over coastal bay'});
+     pushAgent({speciesId: 'laughing-gull', guild: 'seabirds', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla', rank: (i + 0.3) / Math.max(1, n), len, width: len * 0.29, height: len * 0.30, wingSpan: len * 2.75, color: [0.36, 0.40, 0.45], accent: [0.94, 0.94, 0.92], x: hb.x, y: sup + 3.0, z: hb.z, bedY: sup, homeAlong: hb.a, roostX: hb.x, roostZ: hb.z, airborne: true, state: 'soaring', stateLabel: 'soaring over coastal bay'});
     });
    }
    addSub(Math.round(rateFor('sand-gnat') * 0.55), (i, n) => {
@@ -1009,7 +1009,7 @@ export class CoastalFaunaSim {
    const nx = nestRoost.x + lerp(-2.2, 2.2, rng()), nz = nestRoost.z + lerp(-2.2, 2.2, rng());
    pushAgent({
     speciesId: 'laughing-gull', guild: 'seabirds', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla',
-    rank: (i + 0.15) / Math.max(1, nGull), len, width: len * 0.32, height: len * 0.34, wingSpan: len * 2.75,
+    rank: (i + 0.15) / Math.max(1, nGull), len, width: len * 0.29, height: len * 0.30, wingSpan: len * 2.75,
     color: [0.36, 0.40, 0.45], accent: [0.94, 0.94, 0.92],
     x, y: startAir ? Math.max(supH, seaLevel) + lerp(2.8, 4.6, rng()) : supH + 0.088 + len * 0.16, z, bedY: supH,
     homeAlong: along, waterRestX: !hasNest && (sectorIdx+i)%2===0 ? waterRestX : undefined, waterRestZ, hasNest, nestX: nx, nestZ: nz, nestY: groundSupportHeight(land, nx, nz, 0.12),
@@ -1744,6 +1744,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    ? 1.0
    : (a.speciesId === 'killifish' ? 0.35 : 0.0);
   const detailFull = !cameraPos || dist < 11;
+  const featherT=clamp((18-dist)/11,0,1),featherDetail=featherT*featherT*(3-2*featherT);
   const detailMid = !cameraPos || dist < 24;
 
   if (a.speciesId === 'mole-crab') {
@@ -1955,7 +1956,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      const shX = a.x + lx * s * hw * 0.55 + fx * hl * 0.06, shY = a.y + ht * 0.22, shZ = a.z + lz * s * hw * 0.55 + fz * hl * 0.06;
      const wrX = a.x + lx * s * iw + fx * hw * 0.28, wrY = shY + flap * ws * 0.42, wrZ = a.z + lz * s * iw + fz * hw * 0.28;
      const tipX = a.x + lx * s * (iw + ow) - fx * hw * 0.88, tipY = shY + outerFlap * ws * 0.72, tipZ = a.z + lz * s * (iw + ow) - fz * hw * 0.88;
-     if (detailFull) flightFeathers(out,a,dens,wrX,wrY,wrZ,tipX,tipY,tipZ,fx,fz,hw);
+     if (featherDetail>.002) flightFeathers(out,a,dens*featherDetail,wrX,wrY,wrZ,tipX,tipY,tipZ,fx,fz,hw);
      pushSpanEllipsoid(out, shX, shY, shZ, wrX, wrY, wrZ, fx * hw * 1.18, 0, fz * hw * 1.18, 0.17, a.color[0], a.color[1], a.color[2], 0.96 * dens, 0.07, 0, 0.48, 0.0, 0.0, 0.12);
      pushSpanEllipsoid(out, wrX, wrY, wrZ, tipX, tipY, tipZ, fx * hw * 0.72, 0, fz * hw * 0.72, 0.17, 0.18, 0.17, 0.16, 0.96 * dens, 0.07, 0, 0.50, 0.0, 0.0, 0.14);
     }
@@ -1969,7 +1970,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      pushSegment(out, leg.kneeX, leg.kneeY, leg.kneeZ, leg.footX, leg.footY, leg.footZ, 0.0026, 0.045, 0.045, 0.045, 0.96 * dens, 0.07, 0, 0.9, 0.38, 0.0, 0.0, 0.01);
     }
    }
-   joinBodySkin(out,firstLobe,a,detailFull,true);
+   joinBodySkin(out,firstLobe,a,true,true);
    continue;
   }
 
@@ -2044,7 +2045,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      const cX = wrX + lx * s * ow * 0.22 - fx * hl * 0.10;
      const cY = wrY + (outerFlap - flap) * ws * 0.16;
      const cZ = wrZ + lz * s * ow * 0.22 - fz * hl * 0.10;
-     if (detailFull) flightFeathers(out,a,dens,wrX,wrY,wrZ,tipX,tipY,tipZ,fx,fz,hw);
+     if (featherDetail>.002) flightFeathers(out,a,dens*featherDetail,wrX,wrY,wrZ,tipX,tipY,tipZ,fx,fz,hw);
      // Inner wing (secondary/coverts) + white/grey trailing edge + carpal wrist bridge + black-tipped primary blade
      pushSpanEllipsoid(out, shX, shY, shZ, wrX, wrY, wrZ, fx * hw * 1.18, 0, fz * hw * 1.18, 0.14, a.color[0], a.color[1], a.color[2], 0.97 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.16);
      pushSpanEllipsoid(out, wrX - fx * hw * 0.12, wrY, wrZ - fz * hw * 0.12, cX, cY, cZ, fx * hw * 0.96, 0, fz * hw * 0.96, 0.14, a.color[0] * 0.94, a.color[1] * 0.94, a.color[2] * 0.94, 0.97 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.16);
@@ -2053,7 +2054,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    } else {
     // Folded mantle wings and crossed primaries above the tail.
     for (const s of [-1, 1]) {
-     if(detailFull) mantleFeathers(out,a,dens,s,fx,fz,hl,hw,ht);
+     if(featherDetail>.002) mantleFeathers(out,a,dens*featherDetail,s,fx,fz,hl,hw,ht);
      pushSpanEllipsoid(out, a.x + fx * hl * 0.20 + lx * s * hw * 0.70, a.y + ht * 0.16, a.z + fz * hl * 0.20 + lz * s * hw * 0.70, a.x - fx * hl * 0.72 + lx * s * hw * 0.56, a.y + ht * 0.08, a.z - fz * hl * 0.72 + lz * s * hw * 0.56, lx * hw * 0.26, 0, lz * hw * 0.26, 0.72, a.color[0] * 0.88, a.color[1] * 0.88, a.color[2] * 0.88, 0.97 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.06);
      pushSpanEllipsoid(out, a.x - fx * hl * 0.60 + lx * s * hw * 0.46, a.y + ht * 0.08, a.z - fz * hl * 0.60 + lz * s * hw * 0.46, a.x - fx * hl * 1.24 - lx * s * hw * 0.08, a.y + ht * 0.02, a.z - fz * hl * 1.24 - lz * s * hw * 0.08, lx * hw * 0.16, 0, lz * hw * 0.16, 0.56, isTern ? a.color[0] * 0.74 : 0.05, isTern ? a.color[1] * 0.74 : 0.05, isTern ? a.color[2] * 0.76 : 0.06, 0.96 * dens, 0.07, 0, 0.48, 0.0, 0.0, 0.06);
     }
@@ -2066,7 +2067,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      }
     }
    }
-   joinBodySkin(out,firstLobe,a,detailFull,true);
+   joinBodySkin(out,firstLobe,a,true,true);
    continue;
   }
 

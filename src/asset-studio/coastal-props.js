@@ -1,3 +1,4 @@
+import {CoastalGroundContact} from './coastal-ground-contact.js';
 import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL, benthicWave} from './coastal-benthos.js';
 import {looseGrain,bindBedload,bedloadPose,writeMovingPart,MAX_SWASH_TRAVEL} from './shore-bedload.js';
 import {strandWrack, shedLitter, litterLabels} from './coastal-detritus.js';
@@ -185,6 +186,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
  };
  const pushItem = (it) => {
   const idx = items.length;
+  it.anchor=activeGroup;
   items.push(it);
   if (activeGroup) activeGroup.itemIndices.push(idx);
   return idx;
@@ -198,7 +200,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
   ellipsoids.push({
    cx, cy, cz,
    ax, ay, az, bx, by, bz, nx, ny, nz,
-   r, g, b, rough, maxRange, boundR
+   r, g, b, rough, maxRange, boundR, anchor:activeGroup
   });
   if (activeGroup) activeGroup.indices.push(idx);
   return true;
@@ -501,7 +503,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
   const shade = (0.86 + 0.28 * rng()) * wet;
   const rough = gh < sea + 0.25 ? 0.24 : (isDark ? 0.62 + 0.16 * rng() : 0.56 + 0.12 * rng());
   const maxR = (largeLag ? 26 + 6 * rng() : 18 + 8 * rng()) + rangeBoost;
-  const ok = pushEllipsoid(gx, gh + halfT * 0.58 + 0.004, gz, axes, base[0] * shade, base[1] * shade, base[2] * shade, rough, maxR);
+  const ok = pushEllipsoid(gx, gh + halfT * 0.58, gz, axes, base[0] * shade, base[1] * shade, base[2] * shade, rough, maxR);
   activeGroup = prevGroup;
   return {ok, gh, isDark, group: g};
  };
@@ -525,11 +527,11 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
    const spireLen = size * 0.72;
    const spAxes = makeAxes(nx, ny, nz, dx, dz, spireLen, size * 0.18, size * 0.15);
    const tint = rng() < 0.5 ? [0.80, 0.72, 0.60] : [0.74, 0.65, 0.53];
-   const ok1 = pushEllipsoid(sx, sh + size * 0.16 + 0.004, sz, bodyAxes, tint[0] * wet, tint[1] * wet, tint[2] * wet, rough, maxRangeOver || 26);
+   const ok1 = pushEllipsoid(sx, sh + size * 0.16, sz, bodyAxes, tint[0] * wet, tint[1] * wet, tint[2] * wet, rough, maxRangeOver || 26);
    if (ok1) {
     const ox = sx - dx * size * 0.68, oz = sz - dz * size * 0.68;
     const oh = land.height(ox, oz);
-    pushEllipsoid(ox, oh + size * 0.09 + 0.003, oz, spAxes, tint[0] * 0.94 * wet, tint[1] * 0.92 * wet, tint[2] * 0.90 * wet, rough, maxRangeOver || 24);
+    pushEllipsoid(ox, oh + size * 0.09, oz, spAxes, tint[0] * 0.94 * wet, tint[1] * 0.92 * wet, tint[2] * 0.90 * wet, rough, maxRangeOver || 24);
    }
    activeGroup = prevGroup;
    return {ok: ok1, sh, group: g};
@@ -543,7 +545,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
     : pRoll < 0.68
      ? [0.80 * wet, 0.66 * wet, 0.58 * wet]
      : [0.70 * wet, 0.67 * wet, 0.65 * wet];
-  const ok = pushEllipsoid(sx, sh + size * 0.08 + 0.004, sz, axes, col[0], col[1], col[2], rough, maxRangeOver || (20 + 8 * rng()));
+  const ok = pushEllipsoid(sx, sh + size * 0.08, sz, axes, col[0], col[1], col[2], rough, maxRangeOver || (20 + 8 * rng()));
   activeGroup = prevGroup;
   return {ok, sh, group: g};
  };
@@ -570,31 +572,26 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
   return item;
  };
 
- // Helper to clamp an axis-oriented submerged shoot/tuft safely <= sea - 0.16
- const emitSubmergedBlade = (bx, bz, bh, az, tilt, maxLen, sideLen, thick, col, ceilingY, maxR) => {
-  const room = ceilingY - bh;
-  if (room < 0.06) return false;
-  const uy = Math.sqrt(Math.max(0.22, 1 - tilt * tilt));
-  const ux = Math.cos(az) * tilt, uz = Math.sin(az) * tilt;
-  const bladeLen = Math.min(maxLen, (room - 0.012) / Math.max(0.32, uy));
-  if (bladeLen < 0.055) return false;
-  const fx = -Math.sin(az), fz = Math.cos(az);
-  let nbx = uy * fz, nby = uz * fx - ux * fz, nbz = -uy * fx;
-  const nLen = Math.hypot(nbx, nby, nbz) || 1;
-  nbx /= nLen; nby /= nLen; nbz /= nLen;
-  const hl = bladeLen * 0.5;
-  const axes = [
-   ux * hl, uy * hl, uz * hl,
-   fx * sideLen, 0, fz * sideLen,
-   nbx * thick, nby * thick, nbz * thick
-  ];
-  let cy = bh + uy * hl * 0.86;
-  const topExt = Math.abs(axes[1]) + Math.abs(axes[4]) + Math.abs(axes[7]);
-  if (cy + topExt > ceilingY) {
-   cy = ceilingY - topExt;
-   if (cy < bh) return false;
+ // Pen shells grow point-first into the bed. The open posterior margin
+ // and the ends of the two ribbed valves are the exposed parts.
+ const emitPenShell=(x,z,bed,angle,height,width)=>{
+  if(height<.035||ellipsoids.length+8>MAX_TILE_ELLIPSOIDS)return;
+  beginGroup(x,z,width,.2,true);
+  const tx=Math.cos(angle),tz=Math.sin(angle),nx=-tz,nz=tx;
+  for(const face of [-1,1]){
+   const spread=face*width*.16;
+   pushEllipsoid(x+nx*spread,bed-.26*height,z+nz*spread,
+    [width*tx,0,width*tz,nx*spread*.6,1.26*height,nz*spread*.6,nx*width*.075,0,nz*width*.075],
+    .24,.115,.047,.43,46);
+   for(const rib of [-.65,0,.65]){
+    const ex=tx*rib*width,ez=tz*rib*width,lift=height*Math.sqrt(1-rib*rib);
+    const outward=1.55*spread;
+    push3DSegment(x+ex*.54+nx*spread,bed-.16*height,z+ez*.54+nz*spread,
+     x+ex+nx*outward,bed+lift*.93,z+ez+nz*outward,width*.036,[.34,.18,.069],.55,44,1.03);
+   }
   }
-  return pushEllipsoid(bx, cy, bz, axes, col[0], col[1], col[2], 0.42, maxR);
+  pushItem({x,y:bed+.38*height,z,r:Math.max(width,height),materialId:'pen-shell',label:PROP_LABELS['pen-shell']});
+  activeGroup=null;
  };
 
  // ---------------------------------------------------------------------------
@@ -675,19 +672,10 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
     // Stiff pen shell clusters embedded vertically near seagrass edges
     if (depth >= 0.34 && depth <= 2.25 && rng() < 0.36) {
      const pens = 2 + Math.floor(rng() * 3);
-     let addedPen = false;
-     for (let p = 0; p < pens; p++) {
-      const ppx = px + (rng() - 0.5) * 0.58, ppz = pz + (rng() - 0.5) * 0.58;
-      const pph = land.height(ppx, ppz);
-      const okPen = emitSubmergedBlade(
-       ppx, ppz, pph, rng() * Math.PI * 2, 0.12 + 0.16 * rng(),
-       0.11 + 0.06 * rng(), 0.038 + 0.018 * rng(), 0.012, [0.085, 0.070, 0.060],
-       meanSea - 0.18, 52
-      );
-      if (okPen) addedPen = true;
-     }
-     if (addedPen) {
-      items.push({x: px, y: Math.min(meanSea - 0.18, h + 0.07), z: pz, r: 0.34, materialId: 'pen-shell', label: PROP_LABELS['pen-shell']});
+     for(let p=0;p<pens;p++){
+      const x=px+(rng()-.5)*.58,z=pz+(rng()-.5)*.58,bed=land.height(x,z);
+      const height=Math.min(.045+.060*rng(),meanSea-.18-bed);
+      emitPenShell(x,z,bed,rng()*Math.PI*2,height,.034+.025*rng());
      }
     }
     continue;
@@ -697,28 +685,24 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
    if (d >= -22 && d <= -4.0 && depth >= 0.32 && depth <= 1.55 && rng() < 0.34) {
     const dollars = 4 + Math.floor(rng() * 4);
     let addedDollar = false;
-    let firstDG = null;
+
     for (let k = 0; k < dollars; k++) {
      const dxp = px + (rng() - 0.5) * 0.95, dzp = pz + (rng() - 0.5) * 0.95;
      const dh = land.height(dxp, dzp);
      if (dh >= meanSea - 0.24) continue;
-     const dg = beginGroup(dxp, dzp, 0.05, 0.14, false);
+     beginGroup(dxp, dzp, 0.05, 0.14, false);
      const dn = surfaceNormalAndSlope(land, dxp, dzp, dh);
      const rad = 0.032 + 0.016 * rng();
-     const axes = makeAxes(dn.nx, dn.ny, dn.nz, Math.cos(rng() * Math.PI * 2), Math.sin(rng() * Math.PI * 2), rad * 2, rad * 0.96, 0.008);
+     const yaw=rng()*Math.PI*2;
+     const axes = makeAxes(dn.nx, dn.ny, dn.nz, Math.cos(yaw), Math.sin(yaw), rad * 2, rad * 0.96, 0.008);
      const shade = 0.85 + 0.30 * rng();
-     if (pushEllipsoid(dxp, dh + 0.008, dzp, axes, 0.16 * shade, 0.13 * shade, 0.085 * shade, 0.78, 46)) {
+     if (pushEllipsoid(dxp, dh + 0.004, dzp, axes, 0.16 * shade, 0.13 * shade, 0.085 * shade, 0.78, 46)) {
       addedDollar = true;
-      if (!firstDG) firstDG = dg;
+      pushItem({x:dxp,y:dh+.004,z:dzp,r:rad,materialId:'live-sand-dollar',label:PROP_LABELS['live-sand-dollar']});
      }
      activeGroup = null;
     }
-    if (addedDollar) {
-     activeGroup = firstDG;
-     pushItem({x: px, y: Math.min(meanSea - 0.24, h + 0.02), z: pz, r: 0.45, materialId: 'live-sand-dollar', label: PROP_LABELS['live-sand-dollar']});
-     activeGroup = null;
-     continue;
-    }
+    if(addedDollar)continue;
    }
 
    // Sediment-rooted green algae form upright strings of flattened segments.
@@ -941,7 +925,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
      const shell=beginGroup(px, pz, rad * 1.4, 0.12, false);
      shell.grain=looseGrain(2*rad,.010,1.40,dn,false);
      const axes = makeAxes(dn.nx, dn.ny, dn.nz, Math.cos(yaw), Math.sin(yaw), rad * 2, rad * (0.94 + 0.06 * rng()), 0.005);
-     if (pushEllipsoid(px, dh + 0.006, pz, axes, 0.88, 0.85, 0.79, 0.72, 32)) {
+     if (pushEllipsoid(px, dh + 0.003, pz, axes, 0.88, 0.85, 0.79, 0.72, 32)) {
       pushItem({x: px, y: dh + 0.01, z: pz, r: 0.22, materialId: 'sand-dollar', label: PROP_LABELS['sand-dollar']});
      }
      activeGroup = null;
@@ -1049,7 +1033,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
 }
 
 const propsVertex = benthicPoseGLSL + /* glsl */`
- attribute vec4 propCenter,propColor;
+ attribute float bedShift;attribute vec4 propCenter,propColor;
  attribute vec3 propAxisA,propAxisB,propAxisC;
  uniform vec2 viewport;
  varying vec2 uvG,vBrushUV;
@@ -1062,11 +1046,7 @@ const propsVertex = benthicPoseGLSL + /* glsl */`
   float fade=1.-smoothstep(maxRange*.70,maxRange,dist);
   if(fade<=.015){gl_Position=vec4(2.,2.,2.,1.);return;}
   vSoft=propCenter.w<0.?1.:0.;
-  vec3 n0=propAxisC;
-  float n0Len=length(n0);
-  float upAlign=smoothstep(.50,.90,abs(n0.y)/max(1e-5,n0Len));
-  float chordBias=smoothstep(9.,28.,dist)*.012*upAlign;
-  vec3 centerW=propCenter.xyz+vec3(0.,chordBias,0.);
+  vec3 centerW=propCenter.xyz+vec3(0.,bedShift,0.);
   vec3 A=propAxisA*fade,B=propAxisB*fade,C=propAxisC*fade;
   vec3 tint=propColor.rgb;
   if(!poseBenthos(centerW,A,B,C,tint,1.)){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -1113,7 +1093,7 @@ const propsVertex = benthicPoseGLSL + /* glsl */`
  }`;
 
 const propsShadowVertex = benthicPoseGLSL + /* glsl */`
- attribute vec4 propCenter,propColor;
+ attribute float bedShift;attribute vec4 propCenter,propColor;
  attribute vec3 propAxisA,propAxisB,propAxisC;
  varying vec2 vG;
  void main(){
@@ -1122,7 +1102,7 @@ const propsShadowVertex = benthicPoseGLSL + /* glsl */`
    vG = vec2(9.0);
    return;
   }
-  vec3 centerW=propCenter.xyz,A=propAxisA,B=propAxisB,C=propAxisC;
+  vec3 centerW=propCenter.xyz+vec3(0.,bedShift,0.),A=propAxisA,B=propAxisB,C=propAxisC;
   vec3 tint=propColor.rgb;
   if(!poseBenthos(centerW,A,B,C,tint,1.)){gl_Position=vec4(2.,2.,2.,1.);vG=vec2(9.);return;}
   vec3 wPos = centerW + A * position.x + B * position.y;
@@ -1134,7 +1114,7 @@ function makePropsGeometry(cap = 64) {
  const g = new T.InstancedBufferGeometry();
  g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
  g.setIndex([0, 1, 2, 0, 2, 3]);
- for (const [k, n] of [['benthicStroke', 4], ['propCenter', 4], ['propAxisA', 3], ['propAxisB', 3], ['propAxisC', 3], ['propColor', 4]]) {
+ for (const [k, n] of [['bedShift',1], ['benthicStroke', 4], ['propCenter', 4], ['propAxisA', 3], ['propAxisB', 3], ['propAxisC', 3], ['propColor', 4]]) {
   g.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(cap * n), n));
  }
  g.instanceCount = 0;
@@ -1145,8 +1125,10 @@ const movingAttributes=['propCenter','propAxisA','propAxisB','propAxisC'];
 
 function uploadPropRows(mesh, rows) {
  const g = mesh.geometry;
+ g.userData.rows=rows;
  if (g.attributes.propCenter.count < rows.length) {
   const cap = 2 ** Math.ceil(Math.log2(Math.max(64, rows.length)));
+  g.setAttribute('bedShift',new T.InstancedBufferAttribute(new Float32Array(cap),1));
   g.setAttribute('benthicStroke', new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
   g.setAttribute('propCenter', new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
   g.setAttribute('propAxisA', new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
@@ -1207,6 +1189,7 @@ export function chooseCoastalSupport(tile,a,land){
 export class CoastalPropsView {
  constructor(view, lighting) {
   this.view=view;
+  this.contact=new CoastalGroundContact();this.contactStamp=0;
   const g = makePropsGeometry(64);
   const softG = makePropsGeometry(32);
   this.uniforms = {
@@ -1385,6 +1368,7 @@ export class CoastalPropsView {
 
  resetDisturbances() {
   for (const st of this.dynamicGroups.values()) {
+   st.g.manual=null;
    if(st.g.load)st.g.load.manual=null;
    for (const o of st.origEllipsoids) {
     Object.assign(st.tile.ellipsoids[o.idx], o.vals);
@@ -1424,6 +1408,7 @@ export class CoastalPropsView {
    st.dx = settled.dx; st.dy = settled.dy; st.dz = settled.dz; st.pitch = settled.pitch; st.roll = settled.roll;
   }
   if(g.load){st.swashHeld={...g.load.pose};g.load.manual=st;}
+  g.manual=st;
   this.dynamicGroups.set(key, st);
   return st;
  }
@@ -1543,15 +1528,18 @@ export class CoastalPropsView {
    st.roll += st.vRoll * dt;
 
    const wx = g.x + st.dx, wz = g.z + st.dz;
-   const hAt = (qx, qz) => land.height(qx, qz) + (sandTerrain ? sandTerrain.offset(qx, qz) : 0);
+   const hAt = (qx, qz) => sandTerrain?.height?.(qx,qz)??land.height(qx,qz)+(sandTerrain?.offset(qx,qz)??0);
    const groundNow = hAt(wx, wz);
    const floorDy = groundNow - g.baseH;
    const hx = (hAt(wx + eStep, wz) - hAt(wx - eStep, wz)) / (2 * eStep);
    const hz = (hAt(wx, wz + eStep) - hAt(wx, wz - eStep)) / (2 * eStep);
-   const targetPitch = -Math.atan(hz);
-   const targetRoll = Math.atan(hx);
+   st.basePitch??=-Math.atan((land.height(g.x,g.z+eStep)-land.height(g.x,g.z-eStep))/(2*eStep));
+   st.baseRoll??=Math.atan((land.height(g.x+eStep,g.z)-land.height(g.x-eStep,g.z))/(2*eStep));
+   const targetPitch = -Math.atan(hz)-st.basePitch;
+   const targetRoll = Math.atan(hx)-st.baseRoll;
 
-   if (st.dy <= floorDy + 0.002) {
+   st.supported=st.dy<=floorDy+.002;
+   if (st.supported) {
     // Subtract the step's gravity so a supported prop never sounds like a fresh landing.
     const arrival=-st.vy-9.81*dt;
     if(arrival>.12)this.onLand?.(st.tile.items[g.itemIndices[0]]?.materialId,
@@ -1620,6 +1608,41 @@ export class CoastalPropsView {
   }
  }
 
+ // The reference coast, mobile sand and camera-centred terrain triangles
+ // have different heights. Apply their difference to each resting support
+ // and its shadow together, without feeding visual LOD back into swash.
+ updateContact(land,eye,sand,full=false){
+  const changed=this.contact.update(land,eye,this.view.sand,sand);
+  const stamp=++this.contactStamp;
+  for(const mesh of [this.mesh,this.softMesh]){
+   const geometry=mesh.geometry,rows=geometry.userData.rows;
+   if(!rows?.length)continue;
+   const shift=geometry.attributes.bedShift;
+   const first=full||changed?0:rows.length-(mesh===this.mesh?this.movingRows.length:0);
+   let dirty=false;
+   for(let i=first;i<rows.length;i++){
+    const e=rows[i];
+    if(!e.anchor){
+     const x=e.cx-(e.benthic?.[0]??0),z=e.cz-(e.benthic?.[2]??0);
+     e.anchor={x,z,baseH:land.height(x,z)};
+    }
+    const root=e.anchor;
+    if(root.sampleStamp!==stamp){
+     root.sampleStamp=stamp;
+     const manual=root.manual,wash=root.load?.pose;
+     const x=root.x+(manual?.dx??0),z=root.z+(manual?.dz??0);
+     const wx=x+(wash?.dx??0),wz=z+(wash?.dz??0);
+     // The pose owns the rolling lift and the bed difference along its trip.
+     const reference=root.baseH+(manual?.dy??0)+(wash?.bedRise??0);
+     root.shift=manual&&(manual.held||(!manual.sleeping&&!manual.supported))?0:this.contact.height(wx,wz)-reference;
+    }
+    const value=Math.fround(root.shift);
+    if(value!==shift.array[i]){shift.array[i]=value;dirty=true;}
+   }
+   if(dirty)shift.needsUpdate=true;
+  }
+ }
+
  update(land, camera, dt = 0, sandTerrain = null) {
   this.land=land;this.sand=sandTerrain;
   if (!land) {this.mesh.visible = false; this.softMesh.visible = false; return;}
@@ -1648,7 +1671,11 @@ export class CoastalPropsView {
    for (const [key, tile] of this.tiles.entries()) {
     for (const g of tile.groups || []) {
      if (g.fixed) continue;
-     if (Math.abs(sandTerrain.offset(g.x, g.z)) > 0.010) {
+     const current=g.manual;
+     if(current?.held)continue;
+     const dx=current?.dx??0,dz=current?.dz??0;
+     const changed=current?.sleeping&&Math.abs((sandTerrain.height?.(g.x+dx,g.z+dz)??land.height(g.x+dx,g.z+dz)+sandTerrain.offset(g.x+dx,g.z+dz))-g.baseH-current.dy)>.006;
+     if(changed||Math.abs(sandTerrain.offset(g.x+dx,g.z+dz))>.010){
       const st = this._activateGroup(key, tile, g);
       st.sleeping = false;
      }
@@ -1668,6 +1695,7 @@ export class CoastalPropsView {
    camera.projectionMatrix.equals(this.lastCamProj)
   ) {
    this.updateWash(land,sandTerrain);
+   this.updateContact(land,camera.position,sandTerrain);
    this.mesh.visible = this.mesh.geometry.instanceCount > 0;
    this.softMesh.visible = this.softMesh.geometry.instanceCount > 0;
    return;
@@ -1711,6 +1739,7 @@ export class CoastalPropsView {
   const sig = [Math.floor(ex), Math.floor(ey), Math.floor(ez)].join(',') + '/' + dirQuant + '/' + keep.map(t => t.key).join('|') + '/' + sea + '/' + land.seed;
   if (sig === this.signature) {
    this.updateWash(land,sandTerrain);
+   this.updateContact(land,camera.position,sandTerrain);
    this.lastCamWorld.copy(camera.matrixWorld);
    this.lastCamProj.copy(camera.projectionMatrix);
    return;
@@ -1777,13 +1806,14 @@ export class CoastalPropsView {
   uploadPropRows(this.mesh, rows);
   this.updateWash(land,sandTerrain,true);
   uploadPropRows(this.softMesh, softRows);
+  this.updateContact(land,camera.position,sandTerrain,true);
  }
 
  pick(ray, nearest) {
   const p = new T.Vector3(), q = new T.Vector3();
   for (const it of this.visibleItems) {
    const wash=it.load?.pose;
-   p.set(it.x+(wash?.dx??0), it.y+(wash?.dy??0), it.z+(wash?.dz??0));
+   p.set(it.x+(wash?.dx??0), it.y+(wash?.dy??0)+(it.anchor?.shift??0), it.z+(wash?.dz??0));
    if (ray.distanceSqToPoint(p) > it.r * it.r) continue;
    ray.closestPointToPoint(p, q);
    const dist = q.distanceTo(ray.origin);
