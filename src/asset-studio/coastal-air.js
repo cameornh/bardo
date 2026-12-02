@@ -28,7 +28,10 @@ export function coastalAirColumn(c, solarElevation, windSpeed, weather, seaTempe
 // A seeded periodic volume with independent length scales. Smooth cubic
 // interpolation is baked once so sampling inside the light march is cheap.
 export const CLOUD_SIDE = 48;
-export const CLOUD_PERIOD = 36;
+// Horizontal bank, lobe and erosion scales span kilometres down to tens of
+// metres. The vertical profile remains independent of that horizontal scale.
+export const CLOUD_PERIOD = 12;
+export const CLOUD_VERTICAL_PERIOD = 36;
 export function makeCloudNoise(seed) {
  let state = (seed>>>0)^0xb6a73340;
  function lattice(n) {
@@ -69,7 +72,7 @@ export function cloudDensity(data,c,x,y,z){
  if(h<=0||h>=1||c.cover<=0)return 0;
  function at(x,y,z,ch){
   const scale=CLOUD_SIDE/CLOUD_PERIOD;
-  return interpolate(data,CLOUD_SIDE,4,ch,x*scale-.5,y*scale-.5,z*scale-.5)/255;
+  return interpolate(data,CLOUD_SIDE,4,ch,x*scale-.5,y*CLOUD_SIDE/CLOUD_VERTICAL_PERIOD-.5,z*scale-.5)/255;
  }
  const bank=at(x,1.7,z,0);
  const lobes=at(2*x,4*y,2*z,1),grain=at(5*x,8*y,5*z,2);
@@ -87,5 +90,12 @@ export function cloudTransmission(data,c,x,z,sun){
   const h=c.base+(i+.5)*ds*sy;
   tau+=cloudDensity(data,c,x+h*sun[0]/sy,h,z+h*sun[2]/sy)*ds;
  }
- return Math.exp(-c.extinction*tau);
+ const qx=(x+6.2*sun[0]/sy)/CLOUD_PERIOD, qz=(z+6.2*sun[2]/sy)/CLOUD_PERIOD;
+ const ice=iceVeil(data,c.cover,qx,qz);
+ return Math.exp(-c.extinction*tau-.24*ice/Math.max(.13,sun[1]));
+}
+function iceVeil(data,cover,x,z){
+ const sample=ch=>interpolate(data,CLOUD_SIDE,4,ch,(2*x+z)*CLOUD_SIDE-.5,.73*CLOUD_SIDE-.5,z*CLOUD_SIDE-.5)/255;
+ const f=unit((.57*sample(0)+.43*sample(1)-.44)/.34);
+ return cover*f*f*(3-2*f);
 }

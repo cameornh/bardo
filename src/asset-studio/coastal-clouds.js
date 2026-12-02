@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {coastalAirColumn,makeCloudNoise,CLOUD_SIDE,CLOUD_PERIOD,CLOUD_SHADOW_STEPS} from './coastal-air.js';
+import {coastalAirColumn,makeCloudNoise,CLOUD_SIDE,CLOUD_PERIOD,CLOUD_VERTICAL_PERIOD,CLOUD_SHADOW_STEPS} from './coastal-air.js';
 
 const period=CLOUD_PERIOD.toFixed(1);
 const vert='varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}';
@@ -7,12 +7,17 @@ const densityGLSL=`
  uniform highp sampler3D cloudNoise;
  uniform vec4 cloudLayer; // base, depth, convective fraction, cover
  uniform float cloudExtinction;
+ float iceVeil(vec2 q){
+  vec2 n=texture(cloudNoise,vec3(2.*q.x+q.y,.73,q.y)).rg;
+  return cloudLayer.w*smoothstep(.44,.78,.57*n.r+.43*n.g);
+ }
  float condensate(vec3 p){
   float h=(p.y-cloudLayer.x)/cloudLayer.y;
   if(h<=0.||h>=1.||cloudLayer.w<=0.)return 0.;
-  float bank=texture(cloudNoise,vec3(p.x,1.7,p.z)/${period}).r;
-  float lobes=texture(cloudNoise,p*vec3(2.,4.,2.)/${period}).g;
-  float grain=texture(cloudNoise,p*vec3(5.,8.,5.)/${period}).b;
+  p/=vec3(${period},${CLOUD_VERTICAL_PERIOD.toFixed(1)},${period});
+  float bank=texture(cloudNoise,vec3(p.x,1.7/${CLOUD_VERTICAL_PERIOD.toFixed(1)},p.z)).r;
+  float lobes=texture(cloudNoise,p*vec3(2.,4.,2.)).g;
+  float grain=texture(cloudNoise,p*vec3(5.,8.,5.)).b;
   float top=.25+.47*bank+cloudLayer.z*(lobes-.18)*.90;
   float mass=1.04*cloudLayer.w+.87*bank+.45*lobes+.15*grain-1.23;
   float bottom=.055+.15*(1.-bank)+cloudLayer.z*.16*(1.-lobes);
@@ -22,9 +27,18 @@ const densityGLSL=`
 // World-space cloud shadows also determine in-scattering between the observer
 // and the first visible surface. Air and cloud use separate optical depths.
 export const cloudShadowGLSL=`
+ #ifndef COASTAL_CLOUD_BEAM
+ #define COASTAL_CLOUD_BEAM
+ uniform vec4 cloudProjection; // light XZ / elevation, sea level (m), active
  uniform vec2 cloudDriftKm;
  uniform sampler2D marineShadow;
  float cloudSun(vec2 worldKm){return texture2D(marineShadow,(worldKm-cloudDriftKm)/${period}).r;}
+ float cloudBeam(vec3 world){
+  if(cloudProjection.w<.5)return 1.;
+  vec2 foot=world.xz-(world.y-cloudProjection.z)*cloudProjection.xy;
+  return cloudSun(foot*.001);
+ }
+ #endif
 `;
 export const airPathGLSL=`
  ${cloudShadowGLSL}
@@ -71,10 +85,12 @@ const shadowFragment=`varying vec2 coord;uniform vec3 sunDirection;${densityGLSL
    vec2 p=coord*${period}+h*sunDirection.xz/sy;
    tau+=condensate(vec3(p.x,h,p.y))*ds;
   }
-  gl_FragColor=vec4(vec3(exp(-cloudExtinction*tau)),1.);
+  float ice=sunDirection.y>0.?iceVeil(coord+6.2*sunDirection.xz/(sy*${period})):0.;
+  gl_FragColor=vec4(vec3(exp(-cloudExtinction*tau-.24*ice/max(.13,sunDirection.y))),1.);
  }`;
 
 const skyFragment=`varying vec2 coord;
+ uniform float solarDaylight;
  uniform vec3 skyEyeKm,sunDirection,sunColor,skyHorizon,skyZenith;
  ${densityGLSL}
  ${airPathGLSL}
@@ -107,7 +123,7 @@ const skyFragment=`varying vec2 coord;
     if(rho>.0003){
      float frac=1.-exp(-ds*cloudExtinction*rho);
      float tau=sunDepth(p);
-     vec3 diffuse=skyHorizon*(.29+.36*exp(-.31*tau))+skyZenith*.17+light*vec3(.25,.26,.28)*exp(-.24*tau);
+     vec3 diffuse=skyHorizon*(.29+.36*exp(-.31*tau))+skyZenith*.17+solarDaylight*vec3(.25,.26,.28)*exp(-.24*tau);
      vec3 irradiance=diffuse+sunColor*light*(phase*exp(-tau)+.23*exp(-.35*tau));
      sum+=trans*frac*irradiance;
      airEnd+=t*trans*frac;hitMass+=trans*frac;
@@ -118,9 +134,8 @@ const skyFragment=`varying vec2 coord;
   // A thin, wind-stretched upper condensate layer seen through openings in the lower deck.
   float highDist=layerExit(6.2-eye.y,ray.y);
   if(highDist>0.&&highDist<95.&&trans>.008){
-   vec2 q=(eye.xz+ray.xz*highDist-cloudDriftKm*1.7)/${period};
-   vec3 n=texture(cloudNoise,vec3(q.x*1.7,.73,q.y*.64)).rgb;
-   float ice=cloudLayer.w*smoothstep(.44,.78,.57*n.r+.43*n.g);
+   vec2 q=(eye.xz+ray.xz*highDist-cloudDriftKm)/${period};
+   float ice=iceVeil(q);
    float iceT=exp(-.24*ice/max(.13,ray.y));
    sum+=trans*(1.-iceT)*(skyHorizon*.73+sunColor*(.44+.31*phase));
    trans*=iceT;
@@ -137,15 +152,17 @@ function target(w,h,float){
  return rt;
 }
 export class CoastalCloudVolume {
- constructor(renderer,sky){
+ constructor(renderer,sky,receivers=sky){
   this.renderer=renderer;
-  this.shadow=target(192,192,false);this.shadow.texture.wrapT=T.RepeatWrapping;
+  this.shadow=target(384,384,false);this.shadow.texture.wrapT=T.RepeatWrapping;
   this.sky=target(512,160,renderer?.extensions?.has('EXT_color_buffer_float'));
   this.sky.texture.generateMipmaps=true;this.sky.texture.minFilter=T.LinearMipmapLinearFilter;
   this.bakedDrift=new T.Vector2();
-  this.uniforms={marineSkyShift:{value:new T.Vector2()},marineSky:{value:this.sky.texture},marineShadow:{value:this.shadow.texture},
-   cloudDriftKm:{value:new T.Vector2()},marineAir:{value:new T.Vector4()}};
-  this.u={...sky,...this.uniforms,skyEyeKm:{value:new T.Vector3()},cloudLayer:{value:new T.Vector4()},
+  this.uniforms={cloudProjection:receivers.cloudProjection??{value:new T.Vector4()},marineSkyShift:{value:new T.Vector2()},marineSky:{value:this.sky.texture},marineShadow:receivers.marineShadow??{value:null},
+   cloudDriftKm:receivers.cloudDriftKm??{value:new T.Vector2()},marineAir:{value:new T.Vector4()}};
+  this.uniforms.marineShadow.value=this.shadow.texture;
+  this.u={...sky,...this.uniforms,sunDirection:receivers.sunDirection,sunColor:receivers.sunColor,
+   solarDaylight:{value:0},skyEyeKm:{value:new T.Vector3()},cloudLayer:{value:new T.Vector4()},
    cloudExtinction:{value:0},cloudNoise:{value:null}};
   this.shadowMaterial=new T.ShaderMaterial({name:'Marine cloud sunlight',uniforms:this.u,vertexShader:vert,fragmentShader:shadowFragment});
   this.skyMaterial=new T.ShaderMaterial({name:'Marine sky scattering',uniforms:this.u,vertexShader:vert,fragmentShader:skyFragment});
@@ -172,11 +189,17 @@ export class CoastalCloudVolume {
    this.noise.wrapS=this.noise.wrapT=this.noise.wrapR=T.RepeatWrapping;
    this.noise.needsUpdate=true;u.cloudNoise.value=this.noise;
   }
-  const c=coastalAirColumn(atmosphere.climate,u.sunDirection.value.y,speed,weather,atmosphere.season?.waterTempC);
+  const solarY=atmosphere.solar.sunDirection[1], light=u.sunDirection.value;
+  u.solarDaylight.value=Math.max(0,Math.min(1,(solarY+.075)/.225));
+  const c=coastalAirColumn(atmosphere.climate,solarY,speed,weather,atmosphere.season?.waterTempC);
   this.column=c;
-  const key=[c.base,c.depth,c.convective,c.cover,c.extinction,c.haze,c.fog,c.fogHeight,c.seaLevel,
+  const sy=Math.max(.065,light.y);
+  u.cloudProjection.value.set(light.x/sy,light.z/sy,c.seaLevel,1);
+  const shadowKey=[c.base,c.depth,c.convective,c.cover,c.extinction,...light.toArray()].map(x=>Math.round(x*500)).join('/');
+  const updateShadow=changedSeed||shadowKey!==this.shadowKey;
+  const key=[u.solarDaylight.value,c.base,c.depth,c.convective,c.cover,c.extinction,c.haze,c.fog,c.fogHeight,c.seaLevel,
    ...u.sunDirection.value.toArray(),...u.sunColor.value.toArray(),...u.skyHorizon.value.toArray(),...u.skyZenith.value.toArray()].map(x=>Math.round(x*120)).join('/');
-  const relight=changedSeed||key!==this.key;
+  const relight=updateShadow||key!==this.key;
   if(!relight){
    const height=Math.max(.12,c.base+.35*c.depth-eye.y*.001);
    u.marineSkyShift.value.set(((eye.x-this.lastEye.x)*.001+this.bakedDrift.x-u.cloudDriftKm.value.x)/height,
@@ -186,14 +209,14 @@ export class CoastalCloudVolume {
   // no recompute. One environment is shared by the main and reflected camera.
   if(!relight&&this.lastEye.distanceToSquared(eye)<225&&Math.abs(time-this.lastBake)<1.25)return;
   if(!relight&&this.lastEye.equals(eye)&&speed<.01)return;
-  this.key=key;this.lastEye.copy(eye);this.lastBake=time;
+  this.shadowKey=shadowKey;this.key=key;this.lastEye.copy(eye);this.lastBake=time;
   this.bakedDrift.copy(u.cloudDriftKm.value);u.marineSkyShift.value.set(0,0);
   u.cloudLayer.value.set(c.base,c.depth,c.convective,c.cover);u.cloudExtinction.value=c.extinction;
   u.marineAir.value.set(c.haze,c.fog,c.fogHeight,c.seaLevel);
   u.skyEyeKm.value.copy(eye).multiplyScalar(.001);
   const r=this.renderer,previous=r.getRenderTarget();
   try{
-   if(relight){this.mesh.material=this.shadowMaterial;r.setRenderTarget(this.shadow);r.render(this.scene,this.camera);}
+   if(updateShadow){this.mesh.material=this.shadowMaterial;r.setRenderTarget(this.shadow);r.render(this.scene,this.camera);}
    this.mesh.material=this.skyMaterial;r.setRenderTarget(this.sky);r.render(this.scene,this.camera);
   }finally{r.setRenderTarget(previous);}
  }

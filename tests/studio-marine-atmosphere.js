@@ -2,6 +2,7 @@ import * as T from 'three';
 import {startStudioApp} from '../src/asset-studio/main.js';
 import {StudioView} from '../src/asset-studio/view.js';
 import {CLOUD_PERIOD,cloudTransmission} from '../src/asset-studio/coastal-air.js';
+import {cloudSkyGLSL,cloudShadowGLSL} from '../src/asset-studio/coastal-clouds.js';
 
 // Hold the terrain, sun, and camera fixed. Independently change incoming sky
 // radiance and direct-beam transmission, measuring only exposed film pixels.
@@ -16,7 +17,7 @@ function checkSand(view){
   const tex=new T.DataTexture(new Uint8Array([v,v,v,0]),1,1);tex.needsUpdate=true;return tex;
  }
  const dark=constant(12),bright=constant(225);
- const sky=u.marineSky.value,shadow=u.marineShadow.value,prior=r.getRenderTarget();
+ const sky=u.marineSky.value,shadow=u.marineShadow.value,prior=r.getRenderTarget(),autoClear=r.autoClear;
  function pixels(){
   const bytes=new Uint8Array(4*target.width*target.height);
   r.setRenderTarget(target);r.autoClear=true;r.render(scene,camera);
@@ -36,9 +37,52 @@ function checkSand(view){
   }
   return {wet,wetSky,wetSun,dry,drySky};
  }finally{
-  u.marineSky.value=sky;u.marineShadow.value=shadow;r.setRenderTarget(prior);
+  u.marineSky.value=sky;u.marineShadow.value=shadow;r.setRenderTarget(prior);r.autoClear=autoClear;
   bright.dispose();dark.dispose();marker.dispose();target.dispose();
  }
+}
+
+// Find a real cloud edge on the same shore, then photograph both sides from
+// above. The camera moves to the patch. Neither the weather nor the map moves.
+function inspectShadowBoundary(view,draw,results){
+ const {garden,camera,controls,renderer}=view,volume=garden.clouds;
+ const savedEye=camera.position.clone(),savedTarget=controls.target.clone();
+ const drift=volume.uniforms.cloudDriftKm.value,sun=view.uniforms.sunDirection.value.toArray();
+ const data=volume.noise.image.data,origin=garden.land.transectViewpoints().wildlife.target;
+ const beam=(x,z)=>cloudTransmission(data,volume.column,x*.001-drift.x,z*.001-drift.y,sun);
+ let best=null;
+ for(let along=-2400;along<=2400;along+=40){
+  const x=origin[0]+.9063*along,z=origin[2]-.4226*along;
+  const left=beam(x-100*.9063,z+100*.4226),right=beam(x+100*.9063,z-100*.4226);
+  const range=Math.abs(left-right);
+  if(!best||range>best.range)best={x,z,range,left,right};
+ }
+ // From each end, look straight at the light in the rendered sky. Sky alpha
+ // also contains air extinction, so compare contrast and ordering, not equality.
+ const target=new T.WebGLRenderTarget(1,1,{depthBuffer:false});
+ const probe=new T.ShaderMaterial({uniforms:volume.u,depthTest:false,depthWrite:false,
+  vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:cloudSkyGLSL+cloudShadowGLSL+`uniform vec3 sunDirection,skyEyeKm;
+   void main(){gl_FragColor=vec4(cloudSky(sunDirection).a,cloudBeam(1000.*skyEyeKm),0.,1.);}`});
+ const scene=new T.Scene(),quad=new T.Mesh(volume.mesh.geometry,probe);quad.frustumCulled=false;scene.add(quad);
+ const prior=renderer.getRenderTarget(),samples=[];
+ try{
+  for(const offset of [-100,100]){
+   const eye=new T.Vector3(best.x+offset*.9063,volume.column.seaLevel+2,best.z-offset*.4226);
+   volume.update(garden.land,garden.airClimate,view.library.world.wind,garden.weather,volume.lastTime,eye);
+   renderer.setRenderTarget(target);renderer.render(scene,volume.camera);
+   const pixel=new Uint8Array(4);renderer.readRenderTargetPixels(target,0,0,1,1,pixel);
+   samples.push({towardSun:+(pixel[0]/255).toFixed(3),atGround:+(pixel[1]/255).toFixed(3)});
+  }
+  renderer.setRenderTarget(prior);
+  controls.target.set(best.x,0,best.z);
+  camera.position.set(best.x+110,175,best.z+190);controls.update();
+  draw.call(view);
+  const figure=document.createElement('figure'),img=new Image(),cap=document.createElement('figcaption');
+  cap.textContent='Broken cover · a cloud edge crossing the coast';img.alt=cap.textContent;
+  img.src=renderer.domElement.toDataURL();figure.append(img,cap);results.append(figure);
+ }finally{renderer.setRenderTarget(prior);probe.dispose();target.dispose();camera.position.copy(savedEye);controls.target.copy(savedTarget);controls.update();}
+ return {distanceMetres:200,samples};
 }
 
 document.querySelector('#start').onclick=async function(){
@@ -50,7 +94,7 @@ document.querySelector('#start').onclick=async function(){
   StudioView.prototype.draw=function(){view=this;};
   await startStudioApp(undefined,{testId:'wetland',cpuOnly:true});
   for(let i=0;i<150&&!view;i++)await new Promise(resolve=>requestAnimationFrame(resolve));
-  const {garden,renderer,sea,camera}=view,land=garden.land,errors=[],rows=[];let wetSand;
+  const {garden,renderer,sea,camera}=view,land=garden.land,errors=[],rows=[];let wetSand,boundary;
   renderer.debug.onShaderError=(gl,p,v,f)=>errors.push(gl.getShaderInfoLog(v),gl.getShaderInfoLog(f),gl.getProgramInfoLog(p));
   const [x,,z]=land.transectViewpoints().wildlife.target;
   camera.position.set(x+2,2.25,z+3);view.controls.target.set(x-23,4.45,z-9);view.controls.update();
@@ -80,10 +124,12 @@ document.querySelector('#start').onclick=async function(){
    const fig=document.createElement('figure'),img=new Image(),cap=document.createElement('figcaption');
    img.alt=cap.textContent=label;img.src=renderer.domElement.toDataURL();fig.append(img,cap);results.append(fig);
    rows.push({label,maxTransmissionError:+maxError.toFixed(4),shadowed:dark,sunlit:lit,baseMetres:Math.round(1000*volume.column.base),fogPerKm:+volume.column.fog.toFixed(2)});
+   if(rows.length===2)boundary=inspectShadowBoundary(view,draw,results);
    await new Promise(resolve=>requestAnimationFrame(resolve));
   }
-  const pass=wetSand.wetSky>80&&wetSand.wetSun>80&&wetSand.dry>80&&wetSand.drySky===0&&!errors.length&&!renderer.getContext().isContextLost()&&rows.every(r=>r.maxTransmissionError<.055)&&rows[1].sunlit>0&&rows[1].shadowed>0&&rows[3].fogPerKm>2;
-  report.textContent=JSON.stringify({pass,backend:'WebGL 2 volume integration · CPU column and noise',rows,wetSand,errors},null,2);
+  const [a,b]=boundary.samples,groundChange=b.atGround-a.atGround,skyChange=b.towardSun-a.towardSun;
+  const pass=Math.abs(groundChange)>.35&&skyChange*Math.sign(groundChange)>.20&&wetSand.wetSky>80&&wetSand.wetSun>80&&wetSand.dry>80&&wetSand.drySky===0&&!errors.length&&!renderer.getContext().isContextLost()&&rows.every(r=>r.maxTransmissionError<.055)&&rows[1].sunlit>0&&rows[1].shadowed>0&&rows[3].fogPerKm>2;
+  report.textContent=JSON.stringify({pass,backend:'WebGL 2 volume integration · CPU column and noise',rows,wetSand,boundary,errors},null,2);
  }catch(error){report.textContent=String(error.stack||error);}
  finally{
   window.dispatchEvent(new Event('pagehide'));StudioView.prototype.draw=draw;

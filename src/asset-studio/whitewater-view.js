@@ -20,7 +20,7 @@ export class WhitewaterView{
   const material=new THREE.ShaderMaterial({uniforms,depthWrite:false,transparent:true,
    vertexShader:wave+`flat varying vec3 centerView,surfaceNormal;attribute vec4 packet,style;attribute vec3 axis;uniform vec2 viewport;varying vec2 gaussian;varying vec4 appearance;flat varying vec2 brushSeed;
    #ifdef COASTAL_PIGMENT
-    varying vec2 brushUV;
+    varying vec2 brushUV;flat varying vec3 sprayWorld;
    #endif
    void main(){
     vec3 p=packet.xyz;brushSeed=axis.xz+packet.w;
@@ -42,6 +42,7 @@ export class WhitewaterView{
     vec3 a=jx*M,b=jy*M;float xx=dot(a,a),yy=dot(b,b),xy=dot(a,b),minPixel=.17;
     float sx=sqrt(xx+minPixel),sy=xy/sx;gaussian=position.xy*2.6;
     #ifdef COASTAL_PIGMENT
+     sprayWorld=p;
      vec3 local=a*(gaussian.x/sx)+(b-a*(sy/sx))*(gaussian.y/sqrt(max(.001,yy+minPixel-sy*sy)));
      brushUV=local.xy*vec2(.47,.73)+vec2(style.y*.71,style.w*.32);
     #endif
@@ -52,7 +53,7 @@ export class WhitewaterView{
    }`,
    fragmentShader:lighting+`uniform mat4 projectionMatrix;uniform vec2 viewport;uniform sampler2D bulkDepth,foamHistory;uniform float submerged;
    #ifdef COASTAL_PIGMENT
-    varying vec2 brushUV;uniform sampler2D grainMap;uniform vec4 coastalWater;
+    varying vec2 brushUV;flat varying vec3 sprayWorld;uniform sampler2D grainMap;uniform vec4 coastalWater;
    #endif
    flat varying vec3 centerView,surfaceNormal;varying vec2 gaussian;varying vec4 appearance;flat varying vec2 brushSeed;void main(){
     gl_FragDepth=gl_FragCoord.z;
@@ -84,7 +85,7 @@ export class WhitewaterView{
     vec3 light=(sky+vec3(.43))*tint;
     if(appearance.w<0.)light=sky*mix(vec3(.14,.15,.055),vec3(.39,.25,.09),-appearance.w-1.);
     #ifdef COASTAL_PIGMENT
-     if(coastalWater.x>.5&&appearance.w>=0.)light=(sky+.35*sunColor*max(0.,sunDirection.y))*tint;
+     if(coastalWater.x>.5&&appearance.w>=0.)light=(sky+.35*sunColor*max(0.,sunDirection.y)*cloudBeam(sprayWorld))*tint;
     #endif
     gl_FragColor=vec4(light,alpha);
     #include <tonemapping_fragment>

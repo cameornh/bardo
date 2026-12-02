@@ -10,7 +10,7 @@ export const medium = /* glsl */`
   vec4 h=inverseProjection*vec4(uv*2.-1.,depth*2.-1.,1.);
   return h.xyz/h.w;
  }
- vec3 inWater(vec3 incident,float travel){
+ vec3 litWaterPath(vec3 incident,float travel,vec3 direct,float verticalCos){
   float concentration=.3+1.6*opacity;
   vec3 tint=vec3(.009)+.14*color;
   vec3 sigmaS=scattering*tint/max(tint.r,max(tint.g,tint.b));
@@ -18,7 +18,14 @@ export const medium = /* glsl */`
   vec3 extinction=sigmaS+(.06+(1.-sqrt(color))*.4+absorption*(1.-.85*filterColor))*concentration;
   vec3 transmission=exp(-extinction*min(travel,100.));
   vec3 scatter=env(vec3(0.,1.,0.),1.)*.88*sigmaS/extinction;
-  return incident*transmission+scatter*(1.-transmission);
+  // Single scattering of the direct beam below the interface. Integrate the
+  // product of incoming and outgoing transmittance along the refracted ray.
+  vec3 extinctionBoth=extinction*(1.+verticalCos);
+  vec3 beam=direct*sigmaS/extinctionBoth*(1.-exp(-extinctionBoth*min(travel,100.)));
+  return incident*transmission+scatter*(1.-transmission)+beam;
+ }
+ vec3 inWater(vec3 incident,float travel){
+  return litWaterPath(incident,travel,vec3(0.),0.);
  }`;
 export const interfaceOptics = /* glsl */`
  uniform sampler2D mirrorColor;
@@ -94,7 +101,20 @@ export const interfaceOptics = /* glsl */`
     }
    }
   }
-  if(!under||parcel)through=inWater(through,travel);
+  float beamVis=1.;
+  #ifdef COASTAL_CLOUD_BEAM
+  beamVis=cloudBeam(p);
+  #endif
+  if(!under||parcel){
+   #ifdef MARINE_ENVIRONMENT
+   if(finiteBed){
+    float incomingY=sqrt(max(0.,1.-(1.-sunDirection.y*sunDirection.y)/(ior*ior)));
+    vec3 beam=.30*sunColor*max(0.,sunDirection.y)*beamVis;
+    through=litWaterPath(through,travel,beam,abs(transmitted.y)/max(.01,incomingY));
+   }else
+   #endif
+   through=inWater(through,travel);
+  }
   vec3 reflection=env(reflected,0.);
   if(!under){
    #ifdef MARINE_ENVIRONMENT
@@ -137,9 +157,7 @@ export const interfaceOptics = /* glsl */`
   #endif
   vec3 radiance=mix(through,reflection,fresnel);
   float glint=pow(max(0.,dot(reflected,normalize(sunDirection))),mix(180.,14.,properties.x*properties.x))*meniscus;
-  #ifdef MARINE_ENVIRONMENT
-  if(finiteBed)glint*=cloudSun(p.xz*.001);
-  #endif
+  glint*=beamVis;
   radiance+=sunColor*vec3(.92,.91,.88)*glint*.32;
   vec3 localGlint;
   vec3 localLight=studioIrradiance(p,n,-incident,properties.x,localGlint);

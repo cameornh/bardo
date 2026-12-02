@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {cloudShadowGLSL} from './coastal-clouds.js';
 import {wetlandGLSL} from './wetland.js';
 import {cutMask,sandReliefShader} from './ground-surface.js';
 
@@ -13,6 +14,7 @@ export const SHADOW_ASSET_RADIUS = 1.6;
  * `uniform vec3 sunDirection;` is already declared in LIGHTING.
  */
 export const SHADOW_GLSL = /* glsl */`
+${cloudShadowGLSL}
 uniform sampler2D shadowMapNear, shadowMapFar;
 uniform mat4 shadowVP0, shadowVP1;
 uniform vec4 shadowParams;
@@ -43,7 +45,7 @@ float sampleCascadePCF(sampler2D map, mat4 vp, vec3 pBias, float depthBias, floa
  vis += step(ndc.z - r, texture2D(map, clamp(ndc.xy + o8, 0.0, 1.0)).r);
  return vis / 9.0;
 }
-float sampleSunShadow(vec3 worldPos, vec3 n){
+float sampleSolidShadow(vec3 worldPos, vec3 n){
  if(shadowParams.x < 0.5) return 1.0;
  vec3 l = normalize(sunDirection);
  if(l.y < 0.025) return 0.0;
@@ -80,9 +82,11 @@ float sampleSunShadow(vec3 worldPos, vec3 n){
    vis = mix(v1, 1.0, smoothstep(0.84, 0.98, edge1));
   }
  }
- vis = mix(vis, 1.0, shadowParams.w * 0.45);
+ // Marine receivers already get cloud fill from the diffuse irradiance budget.
+ if(cloudProjection.w<.5)vis=mix(vis,1.,shadowParams.w*.45);
  return mix(1.0, vis, horizFade);
 }
+float sampleSunShadow(vec3 p,vec3 n){return cloudBeam(p)*sampleSolidShadow(p,n);}
 `;
 
 function cross3(ax, ay, az, bx, by, bz) {
@@ -161,6 +165,7 @@ export function createDefaultShadowUniforms(fallbackTexture = null) {
   return t;
  })();
  return {
+  marineShadow:{value:tex},cloudDriftKm:{value:new T.Vector2()},cloudProjection:{value:new T.Vector4(0,0,0,0)},
   shadowMapNear: {value: tex},
   shadowMapFar: {value: tex},
   shadowVP0: {value: new T.Matrix4()},

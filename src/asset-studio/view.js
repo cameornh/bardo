@@ -46,7 +46,7 @@ void main(){
 const LIGHTING=`
 uniform vec3 environment[9],sunDirection,sunColor;
 ${SHADOW_GLSL}
-vec3 env(vec3 n,float diffuse){float b[9];b[0]=.282094792;b[1]=-.488602512*n.y;b[2]=.488602512*n.z;b[3]=-.488602512*n.x;b[4]=1.092548431*n.x*n.y;b[5]=-1.092548431*n.y*n.z;b[6]=.315391565*(2.*n.z*n.z-n.x*n.x-n.y*n.y);b[7]=-1.092548431*n.x*n.z;b[8]=.546274215*(n.x*n.x-n.y*n.y);vec3 s=vec3(0);for(int i=0;i<9;i++){float factor=i==0?1.:(i<4?.6666667:.25);s+=environment[i]*b[i]*mix(1.,factor,diffuse);}return max(vec3(.03),s);}
+vec3 env(vec3 n,float diffuse){float b[9];b[0]=.282094792;b[1]=-.488602512*n.y;b[2]=.488602512*n.z;b[3]=-.488602512*n.x;b[4]=1.092548431*n.x*n.y;b[5]=-1.092548431*n.y*n.z;b[6]=.315391565*(2.*n.z*n.z-n.x*n.x-n.y*n.y);b[7]=-1.092548431*n.x*n.z;b[8]=.546274215*(n.x*n.x-n.y*n.y);vec3 s=vec3(0);for(int i=0;i<9;i++){float factor=i==0?1.:(i<4?.6666667:.25);s+=environment[i]*b[i]*mix(1.,factor,diffuse);}return max(vec3(cloudProjection.w>.5?.001:.03),s);}
 #ifdef STUDIO_DAYLIGHT_ONLY
 vec3 studioIrradiance(vec3 p,vec3 n,vec3 v,float rough,out vec3 highlight){
  highlight=vec3(0.);
@@ -79,7 +79,7 @@ vec3 studioIrradiance(vec3 p,vec3 n,vec3 v,float rough,out vec3 highlight){
  return sum;
 }
 #endif
-vec3 shadeLit(vec3 base,vec3 n,vec3 p,vec4 prop,float sunVis){vec3 v=normalize(cameraPosition-p),l=normalize(sunDirection);n=faceforward(n,-v,n);float rough=prop.x,metal=prop.y;vec3 highlight;vec3 diffuse=studioIrradiance(p,n,v,rough,highlight)+env(n,1.)+sunColor*max(0.,dot(n,l))*sunVis;vec3 r=reflect(-v,n);float f=pow(1.-max(0.,dot(n,v)),5.);vec3 f0=mix(vec3(.04),base,metal),fresnel=f0+(1.-f0)*f*(1.-rough*.85);float spec=pow(max(0.,dot(n,normalize(l+v))),mix(160.,3.,rough*rough))*sunVis;return base*diffuse*(1.-metal)+mix(env(r,0.),env(n,1.),rough)*fresnel*mix(.45,1.,metal)+(vec3(spec)+highlight)*mix(.7,.15,rough)*f0+base*prop.w;}
+vec3 shadeLit(vec3 base,vec3 n,vec3 p,vec4 prop,float sunVis){vec3 v=normalize(cameraPosition-p),l=normalize(sunDirection);n=faceforward(n,-v,n);float rough=prop.x,metal=prop.y;vec3 highlight;vec3 diffuse=studioIrradiance(p,n,v,rough,highlight)+env(n,1.)+sunColor*max(0.,dot(n,l))*sunVis;vec3 r=reflect(-v,n);float f=pow(1.-max(0.,dot(n,v)),5.);vec3 f0=mix(vec3(.04),base,metal),fresnel=f0+(1.-f0)*f*(1.-rough*.85);float spec=pow(max(0.,dot(n,normalize(l+v))),mix(160.,3.,rough*rough))*sunVis;return base*diffuse*(1.-metal)+mix(env(r,0.),env(n,1.),rough)*fresnel*mix(.45,1.,metal)+(mix(vec3(1.),sunColor,cloudProjection.w)*spec+highlight)*mix(.7,.15,rough)*f0+base*prop.w;}
 // Chromatic emitters can exceed display white by several stops. Preserve
 // their material hue as highlights roll off, leaving neutral emitters alone.
 vec3 emissionHue(vec3 mapped,vec3 tint,float emission){
@@ -250,6 +250,7 @@ export class StudioView{
  setLandscape(land,library){
   if(land){this.wetland??=new WetlandView(this,LIGHTING);this.wetland.configure(land,library);}
   this.garden=land?this.wetland:null;
+  if(!land)this.uniforms.cloudProjection.value.w=0;
   if(!land&&this.camera.near!==.03){this.camera.near=.03;this.camera.updateProjectionMatrix();}
   if(this.wetland){this.wetland.reeds.group.visible=!!land;this.wetland.sky.visible=!!land;this.wetland.props.mesh.visible=!!land;if(this.wetland.props.softMesh)this.wetland.props.softMesh.visible=!!land&&this.wetland.props.softMesh.geometry.instanceCount>0;this.wetland.fauna.mesh.visible=!!land;if(this.wetland.fauna.softMesh)this.wetland.fauna.softMesh.visible=!!land&&this.wetland.fauna.softMesh.geometry.instanceCount>0;if(!land&&this.wetland.sandPatch)this.wetland.sandPatch.visible=false;}
   this.ground.material=this.garden?.terrain??this.groundMaterial;
@@ -267,8 +268,8 @@ export class StudioView{
   }
   const atm=climateAtmosphere(climate,sandMaterial);
   atm.environment.forEach((v,i)=>this.uniforms.environment.value[i].copy(v));
-  this.uniforms.sunDirection.value.set(...atm.sunDirection);
-  this.uniforms.sunColor.value.setRGB(...atm.sunColor);
+  this.uniforms.sunDirection.value.set(...atm.keyLight.direction);
+  this.uniforms.sunColor.value.setRGB(...atm.keyLight.color);
   this.uniforms.hazeColor.value.setRGB(...atm.hazeColor);
   this.renderer.setClearColor(new THREE.Color(...atm.skyHorizon));
   this.wetland?.setClimate(climate,atm);

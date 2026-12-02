@@ -206,14 +206,14 @@ export class WetlandView{
   this.sunCaustics=new CoastalCaustics(this.uniforms);
   Object.assign(this.uniforms,this.sunCaustics.uniforms);
   this.skyUniforms={
-   sunDirection:view.uniforms.sunDirection,
-   sunColor:view.uniforms.sunColor,
+   sunDirection:{value:new T.Vector3()},sunColor:{value:new T.Color()},
+   moonDir:{value:new T.Vector3()},moonParams:{value:new T.Vector4()},
    hazeColor:view.uniforms.hazeColor,
    skyZenith:{value:new T.Color(0.16,0.42,0.80)},
    skyHorizon:{value:new T.Color(0.58,0.76,0.85)},
    cloudCover:{value:0.15}
   };
-  this.clouds=new CoastalCloudVolume(view.renderer,this.skyUniforms);
+  this.clouds=new CoastalCloudVolume(view.renderer,this.skyUniforms,view.uniforms);
   Object.assign(this.skyUniforms,this.clouds.uniforms);
   Object.assign(this.uniforms,this.clouds.uniforms,{marineHorizon:this.skyUniforms.skyHorizon, marineZenith:this.skyUniforms.skyZenith});
   this.sky=new T.Mesh(new T.SphereGeometry(4000,32,16),coastalSkyMaterial(this.skyUniforms));
@@ -355,9 +355,8 @@ export class WetlandView{
     .replace('props.x=mix(props.x,min(props.x,.13),wet*.84);',`
      props.x=mix(props.x,min(props.x,.13),wet*.84);
      props.x=mix(props.x,.09,seepFilm*.92);`)
-    .replace('(vec3(spec)+highlight)','(sunColor*spec+highlight)')
     .replace('vec3 lit=shade(base,n,p,props);',`
-     float sunVis=sampleSunShadow(p,n)*cloudSun(p.xz*.001);
+     float sunVis=sampleSunShadow(p,n);
      vec3 lit=shadeLit(base,n,p,props,sunVis);
      if(!clipWaves&&sunVis>.001){
       float focus=submergedSunlight(p,span);
@@ -407,6 +406,12 @@ export class WetlandView{
   const a=atm??climateAtmosphere(climate);
   const c=a.climate,h=a.hydrology;
   this.airClimate=a;
+  const solarY=this.view.oceanView.uniforms.coastalSolarY;
+  if(solarY)solarY.value=a.solar.sunDirection[1];
+  this.skyUniforms.sunDirection.value.fromArray(a.solar.sunDirection);
+  this.skyUniforms.sunColor.value.setRGB(...a.sunColor);
+  this.skyUniforms.moonDir.value.fromArray(a.lunar.moonDirection);
+  this.skyUniforms.moonParams.value.set(a.lunar.illumination,a.lunar.phase,Math.min(1,Math.max(0,-a.solar.elevationDeg/6)),0);
   this.heatSunlight=Math.min(1,a.solar.globalWm2/850);
   const rad=c.prevailingWindHeading*Math.PI/180;
   this.uniforms.coastalClimateA.value.set(c.seaLevelOffset,h.lensHeight,h.capillaryFringe,h.saltScale);

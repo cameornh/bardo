@@ -4,6 +4,8 @@
 // Ghyben-Herzberg freshwater lens theory, Simpson (1994) sea breeze dynamics.
 import * as THREE from 'three';
 import {cloudSkyGLSL} from './coastal-clouds.js';
+import {coastalAirColumn} from './coastal-air.js';
+import {partitionDaylight,balanceSkylight,coastalMoon,surfaceIlluminant} from './coastal-irradiance.js';
 import {projectSH} from '../sh.js';
 
 const DEG = Math.PI / 180;
@@ -65,7 +67,7 @@ export function normalizeClimate(climate) {
 // Spencer (1971) solar declination + Kasten & Young (1989) optical air mass.
 // Geographic compass alignment: inland cross-shore (0.422618, 0.906308) points NNE
 // (~25° E of true North), so the open Gulf lies SSW.
-export function solarGeometry(climate = DEFAULT_COASTAL_CLIMATE) {
+export function solarGeometry(climate = DEFAULT_COASTAL_CLIMATE, weather = null) {
  const c = normalizeClimate(climate);
  const lat = c.latitude * DEG;
  const gamma = TAU * (c.dayOfYear - 1) / 365;
@@ -104,17 +106,20 @@ export function solarGeometry(climate = DEFAULT_COASTAL_CLIMATE) {
  const azDeg = az / DEG;
  let airMass = 38;
  let directWm2 = 0;
- let diffuseWm2 = 0;
+ let diffuseWm2 = 0, clearNormalWm2 = 0, cloudDiffuseWm2 = 0;
  if (elDeg > 0.2) {
   airMass = 1 / (sinEl + 0.50572 * Math.pow(Math.max(0.1, elDeg + 6.07995), -1.6364));
   const ecc = 1 + 0.033 * Math.cos(TAU * c.dayOfYear / 365);
   const i0 = 1361 * ecc;
   // Marine subtropical clear-sky broadband attenuation (Linke turbidity ~3.2)
   const clearBeam = i0 * Math.exp(-0.105 * 3.2 * Math.pow(airMass, 0.85));
-  const cloudTrans = 1 - 0.72 * Math.pow(c.cloudCover, 1.35);
-  directWm2 = Math.max(0, clearBeam * sinEl * cloudTrans);
+  clearNormalWm2 = clearBeam;
   const clearDiff = i0 * sinEl * (0.09 + 0.06 * (1 - Math.exp(-0.18 * airMass)));
-  diffuseWm2 = Math.max(0, clearDiff * (1 + 0.45 * c.cloudCover) * (1 - 0.48 * Math.pow(c.cloudCover, 2)));
+  const column = coastalAirColumn(c,sinEl,c.prevailingWindSpeed,weather);
+  const flux = partitionDaylight(clearBeam*sinEl,clearDiff,sinEl,column);
+  directWm2 = flux.direct;
+  diffuseWm2 = flux.diffuse;
+  cloudDiffuseWm2 = flux.scattered;
  } else if (elDeg > -8) {
   diffuseWm2 = Math.max(0, 18 * (elDeg + 8) / 8.2 * (1 - 0.4 * c.cloudCover));
  }
@@ -122,7 +127,7 @@ export function solarGeometry(climate = DEFAULT_COASTAL_CLIMATE) {
   sunDirection,
   elevationDeg: elDeg,
   azimuthDeg: azDeg,
-  airMass,
+  airMass, clearNormalWm2, cloudDiffuseWm2,
   directWm2,
   diffuseWm2,
   globalWm2: directWm2 + diffuseWm2
@@ -185,9 +190,10 @@ function rgbMix(a, b, t) {
 }
 
 // Compute physically coherent Rayleigh/Mie atmosphere, sun color, aerial haze and 9-band SH.
-export function climateAtmosphere(climate = DEFAULT_COASTAL_CLIMATE, sandMaterial = null) {
+export function climateAtmosphere(climate = DEFAULT_COASTAL_CLIMATE, sandMaterial = null, weather = null) {
  const c = normalizeClimate(climate);
- const solar = solarGeometry(c);
+ const solar = solarGeometry(c,weather);
+ const lunar = coastalMoon(c,weather?.ecoHours);
  const hydrology = climateHydrology(c, sandMaterial);
  const sunDir = solar.sunDirection;
  const el = solar.elevationDeg;
@@ -200,19 +206,19 @@ export function climateAtmosphere(climate = DEFAULT_COASTAL_CLIMATE, sandMateria
  // Gulf subtropical sky palette in linear RGB: cerulean zenith, bright humid
  // aquamarine-blue horizon, amber-peach twilight glow near low sun elevations.
  let skyZenith = rgbMix([0.008, 0.015, 0.042], [0.032, 0.175, 0.56], Math.pow(day, 0.85));
- skyZenith = rgbMix(skyZenith, [0.22, 0.27, 0.33], cloud * 0.65);
+ skyZenith = rgbMix(skyZenith, [0.22, 0.27, 0.33], cloud * 0.65 * day);
 
  let skyHorizon = rgbMix([0.025, 0.032, 0.062], [0.22, 0.46, 0.63], day);
  skyHorizon = rgbMix(skyHorizon, [0.68, 0.24, 0.06], twilight * 0.65 * (1 - cloud * 0.4));
- skyHorizon = rgbMix(skyHorizon, [0.38, 0.44, 0.49], cloud * 0.58 + humid * 0.08);
+ skyHorizon = rgbMix(skyHorizon, [0.38, 0.44, 0.49], (cloud * 0.58 + humid * 0.08) * day);
 
  const hazeColor = rgbMix(skyHorizon, [0.30, 0.48, 0.58], 0.18 * day * (1 - twilight * 0.5));
 
  // Direct sun radiance warms gently at low solar elevations via Rayleigh scattering.
- const sunIntensity = clamp(solar.directWm2 / 780, 0, 1.32);
- let sunTint = rgbMix([1.0, 0.30, 0.08], [1.04, 0.97, 0.86], clamp((el - 2) / 28, 0, 1));
- sunTint = rgbMix(sunTint, [0.85, 0.88, 0.92], cloud * 0.55);
- const sunColor = sunTint.map(v => v * (0.03 + 1.12 * sunIntensity));
+ const sunIntensity = solar.clearNormalWm2 / 900;
+ const sunTint = rgbMix([1.0, 0.30, 0.08], [1.04, 0.99, 0.94], clamp((el - 2) / 28, 0, 1));
+ const sunColor = sunTint.map(v => v * sunIntensity);
+ const keyLight = surfaceIlluminant(solar,sunColor,lunar,weather);
 
  // Ground bounce from bright Panhandle quartz sand + emerald shallows.
  const groundAlbedo = [0.34 * day + 0.01, 0.31 * day + 0.01, 0.24 * day + 0.015];
@@ -228,11 +234,12 @@ export function climateAtmosphere(climate = DEFAULT_COASTAL_CLIMATE, sandMateria
   const mie = Math.pow(mu, 8) * 0.35 * (0.4 + 0.6 * day) * (1 - 0.6 * cloud);
   return [col[0] + sunColor[0] * mie, col[1] + sunColor[1] * mie, col[2] + sunColor[2] * mie];
  });
+ balanceSkylight(sh,solar,(1-day)*(.006+.010*lunar.illumination*Math.max(0,lunar.moonDirection[1]))*(1-.6*cloud));
  const environment = Array.from({length: 9}, (_, i) => new THREE.Vector3(sh[i * 3], sh[i * 3 + 1], sh[i * 3 + 2]));
 
  return {
   climate: c,
-  solar,
+  solar, lunar, keyLight,
   hydrology,
   seaBreeze: seaBreezeTendency(c),
   sunDirection: sunDir,
@@ -260,7 +267,7 @@ export function coastalSkyMaterial(uniforms) {
    }`,
   fragmentShader: `
    uniform vec3 sunDirection,sunColor,skyZenith,skyHorizon,hazeColor;
-   uniform float cloudCover;
+   uniform float cloudCover;uniform vec3 moonDir;uniform vec4 moonParams;
    varying vec3 worldDir;
    ${cloudSkyGLSL}
    void main(){
@@ -273,6 +280,15 @@ export function coastalSkyMaterial(uniforms) {
     col+=sunColor*(.28*horizonWarm+.24*pow(mu,12.)*(1.-.65*cloudCover)+.95*pow(mu,140.)*(1.-cloudCover));
     float disk=smoothstep(.99968,.99990,mu)*smoothstep(-.04,.06,d.y);
     col+=sunColor*disk*5.5;
+    float moonDot=dot(d,moonDir);
+    if(moonParams.z>0.&&d.y>0.&&moonDot>.9998){
+     vec3 side=normalize(cross(abs(moonDir.y)>.99?vec3(1.,0.,0.):vec3(0.,1.,0.),moonDir));
+     vec2 uv=vec2(dot(d,side),dot(d,cross(moonDir,side)))/.012;
+     float r2=dot(uv,uv);
+     float angle=6.2831853*moonParams.y;
+     float phase=smoothstep(-.05,.05,uv.x*sin(angle)-sqrt(max(0.,1.-r2))*cos(angle));
+     col+=vec3(.66,.72,.79)*phase*(1.-smoothstep(.88,1.,r2))*moonParams.z;
+    }
     if(d.y<0.)col=mix(hazeColor,skyHorizon*.55,clamp(-d.y*3.,0.,1.));
     vec4 atmosphere=cloudSky(d);
     col=atmosphere.rgb+atmosphere.a*col;

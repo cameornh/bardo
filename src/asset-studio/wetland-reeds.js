@@ -433,7 +433,7 @@ const reedVertex=`
    vec3 diffuseEnv=.5*(env(nL,1.)+env(-nL,1.))*ao;
    float backLit=pow(max(0.,dot(viewDir,-sunD)),2.4)*trans*(.45+.55*wrapLight);
    vec3 sunSpec=sunColor*pow(max(0.,dot(nFace,normalize(sunD+viewDir))),26.)*(.04+.08*(1.-trans));
-   float sunOcc=mix(.32,1.,sampleSunShadow(worldPoint,nFace));
+   float sunOcc=cloudBeam(worldPoint)*mix(.32,1.,sampleSolidShadow(worldPoint,nFace));
    vec3 lit=dCol*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc)+sunSpec*sunOcc;
    vLit=mix(lit,hazeColor,hazeV);
   #elif !defined(REED_RANGE_ONLY)
@@ -497,7 +497,7 @@ export class WetlandReeds{
     vec3 diffuseEnv=.5*(env(n,1.)+env(-n,1.))*ao;
     float backLit=pow(max(0.,dot(viewDir,-sunD)),2.4)*trans*(.45+.55*wrapLight);
     vec3 sunSpec=sunColor*pow(max(0.,dot(nFace,normalize(sunD+viewDir))),26.)*(.04+.08*(1.-trans));
-    float sunOcc=mix(.32,1.,sampleSunShadow(worldPoint,nFace));
+    float sunOcc=cloudBeam(worldPoint)*mix(.32,1.,sampleSolidShadow(worldPoint,nFace));
     vec3 lit=botanicalDye(dye)*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc)+sunSpec*sunOcc;
     lit=mix(lit,hazeColor,haze);`:`
     vec3 lit=botanicalDye(dye)*(.5*(env(n,1.)+env(-n,1.))+.42+.32*abs(dot(n,normalize(vec3(-.6,1.,.5)))));

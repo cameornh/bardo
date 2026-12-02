@@ -82,7 +82,7 @@ export const coastalSeaOptics = /* glsl */`
   if(shore>=22.&&shore<=240.)return light;
   float churn;
   vec2 coverage=surfCoverage(p,slope,shore,span,churn);
-  vec3 incident=env(vec3(0.,1.,0.),1.)+.42*sunColor*max(0.,sunDirection.y)*cloudSun(p.xz*.001);
+  vec3 incident=env(vec3(0.,1.,0.),1.)+.42*sunColor*max(0.,sunDirection.y)*cloudBeam(p);
   vec3 foamColor=mix(vec3(.86,.94,.95),vec3(.92,.84,.63),seaLife.y*coverage.y);
   vec3 waterTint=vec3(.030,.066,.040);
   float marine=max(1.-smoothstep(6.,22.,shore),smoothstep(240.,270.,shore));
@@ -109,7 +109,7 @@ export const coastalSeaOptics = /* glsl */`
   vec2 q=p.xz-surfaceDrift;
   float pocket=cwNoise(q*vec2(.046,.068)+coastalWater.zw*.017);
   float density=seaLife.x*marine*smoothstep(.23,.71,pocket);
-  float dark=1.-smoothstep(-.14,-.012,sunDirection.y);
+  float dark=1.-smoothstep(-.14,-.012,coastalSolarY);
   light=mix(light,incident*vec3(.51,.23,.085),.075*density*density*(1.-dark));
   if(dark<=0.)return light;
   float stress=max(smoothstep(.14,.78,churn),air);

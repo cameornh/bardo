@@ -2648,7 +2648,7 @@ export class CoastalFaunaView {
      vec3 viewDir = normalize(cameraPosition - pSurf);
      float back = pow(max(0.0, dot(viewDir, -sunD)), 2.2);
      float wrap = 0.5 + 0.5 * dot(nSurf, sunD);
-     lit += vTint * sunColor * (back * 0.65 + wrap * 0.22) * vMat.z * (0.42 + 0.58 * sunVis);
+     lit += vTint * sunColor * (back * 0.65 + wrap * 0.22) * vMat.z * (0.42 * cloudBeam(pSurf) + 0.58 * sunVis);
     }
 
     float ao = clamp(0.66 + 0.34 * smoothstep(0.0, 0.045, vMat.w), 0.65, 1.0);

@@ -82,7 +82,7 @@ export class SandDriftView{
      if(a<.012)discard;
      float fwd=pow(max(1e-4,dot(viewDir,-sunD)),2.2);
      float sunVis=sampleSunShadow(vWorldPos,vec3(0.,1.,0.))*daySun;
-     vec3 dustCol=color*(env(vec3(0.,1.,0.),1.)*.90+sunColor*daySun*(.26+fwd*.28)*(.25+.75*sunVis));
+     vec3 dustCol=color*(env(vec3(0.,1.,0.),1.)*.90+sunColor*daySun*(.26+fwd*.28)*(.25*cloudBeam(vWorldPos)+.75*sunVis));
      gl_FragColor=vec4(mix(dustCol,hazeColor,fog),a);
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
