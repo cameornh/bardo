@@ -1,0 +1,140 @@
+// Shore deposits are sampled along the shoreline, independently of the tiles
+// used to stream them. Blades and branches in one fragment move together.
+import {randomSequence} from './family.js';
+import {ALONG_DIR_X as ax, ALONG_DIR_Z as az, INLAND_DIR_X as ix, INLAND_DIR_Z as iz} from './coastal-climate.js';
+
+const litter = {
+ grass: {id:'reed-husk', label:'Loose dune grass', length:.36, width:.011, color:[.48,.38,.21]},
+ leaf: {id:'oak-leaf', label:'Curled leaf litter', length:.10, width:.023, color:[.30,.19,.094]},
+ needle: {id:'pine-needle', label:'Fallen pine needles', length:.18, width:.0038, color:[.36,.24,.13]},
+ frond: {id:'palmetto-frond', label:'Fallen fan frond', length:.53, width:.019, color:[.43,.32,.17]},
+ grassWrack: {id:'seagrass-wrack', label:'Seagrass wrack', length:.43, width:.010, color:[.13,.145,.059]},
+ weed: {id:'sargassum-wrack', label:'Sargassum seaweed wrack', length:.31, width:.012, color:[.22,.145,.048]},
+};
+
+export const litterLabels = Object.fromEntries(Object.values(litter).map(spec => [spec.id, spec.label]));
+
+const sourceForms = new Map([
+ ...['sea-oats','bitter-panic','gulf-bluestem','coastal-reed','smooth-cordgrass','needlerush'].map(id=>[id,'grass']),
+ ...['sand-live-oak','beach-elder','wax-myrtle','dune-sunflower','railroad-vine','goldenaster'].map(id=>[id,'leaf']),
+ ['sand-pine','needle'],['slash-pine','needle'],['saw-palmetto','frond'],['cabbage-palm','frond'],
+]);
+const leafMaterials = {'beach-elder':'elder-leaf','wax-myrtle':'myrtle-leaf','goldenaster':'woolly-leaf','railroad-vine':'succulent-leaf'};
+
+// Each stroke has a lifted middle and ends sampled on the local bed. Long
+// ribbons curve in plan, and fallen leaves turn up at one end.
+function fragment(sink, x, z, form, yaw, size, age, rng, source) {
+ const spec=litter[form], len=spec.length*size;
+ const budget={weed:12,grassWrack:3,grass:3,leaf:2,needle:3,frond:8}[form];
+ if(sink.remaining()<budget)return;
+ const color=spec.color.map((c,i)=>(c*(1-age)+[.51,.42,.29][i]*age)*(.92+.12*rng()));
+ const width=spec.width*size, rough=.56+.35*age;
+ sink.begin(x,z,len*.66,Math.max(.03,len*.24));
+ const stroke=(sx,sz,angle,span,w,lift,curve=0,pieces=1,startY=sink.height(sx,sz)+.001,path)=>{
+  let px=sx,pz=sz,py=startY;
+  for(let i=1;i<=pieces;i++){
+   const t=i/pieces,dir=angle+curve*((i-.5)/pieces-.5);
+   const ex=px+Math.cos(dir)*span/pieces,ez=pz+Math.sin(dir)*span/pieces;
+   const ey=sink.height(ex,ez)+.001+lift*(.22*t+Math.sin(Math.PI*t));
+   sink.ribbon(px,py,pz,ex,ey,ez,w*(1-.38*t),Math.max(.0015,w*.22),color,rough);
+   if(path)path.push([ex,ey,ez]);
+   px=ex;pz=ez;py=ey;
+  }
+ };
+ const dx=Math.cos(yaw),dz=Math.sin(yaw);
+ const bx=x-dx*len*.45,bz=z-dz*len*.45;
+ if(form==='frond'||form==='needle'){
+  const n=form==='frond'?7:3,fan=form==='frond'?1.8:.40;
+  let sx=bx,sz=bz,sy=sink.height(sx,sz)+.001,fanLength=len;
+  if(form==='frond'){
+   const junction=[];
+   stroke(sx,sz,yaw,len*.33,width*.38,.018,0,1,sy,junction);
+   [sx,sy,sz]=junction[0];fanLength*=.67;
+  }
+  for(let i=0;i<n;i++)stroke(sx,sz,yaw+fan*(i/(n-1)-.5),fanLength*(.7+.3*rng()),width,.009,0,1,sy);
+ }else{
+  const bend=(rng()-.5)*1.9;
+  const spine=form==='weed'?[]:undefined;
+  stroke(bx,bz,yaw,len,spine?width*.63:width,len*(.025+.10*rng()),bend,form==='leaf'?2:3,undefined,spine);
+  if(spine){
+   for(let i=0;i<3;i++){
+    const [xx,yy,zz]=spine[i],side=i%2===0?1:-1,dir=yaw+side*(.52+.56*rng());
+    const reach=len*(.18+.15*rng());
+    const tip=[];
+    stroke(xx,zz,dir,reach,width*.68,.013,0,1,yy,tip);
+    const [ex,ey,ez]=tip[0];
+    stroke(ex,ez,dir+.55*side,len*(.10+.065*rng()),width*1.55,.008,0,1,ey);
+    // Small floats sit on a branch beside its flattened blade.
+    const bead=len*(.013+.012*rng());
+    sink.ribbon(ex,ey,ez,ex+bead*Math.cos(dir-side),ey+bead,ez+bead*Math.sin(dir-side),bead*.78,bead*.73,color,rough);
+   }
+  }
+ }
+ sink.end(x,z,len*.66,leafMaterials[source]??spec.id,spec.label,source);
+}
+
+export function strandWrack(land, x0,z0, tileSize, bay, sea, wrackCenter, sink) {
+ const ox=land.x??0,oz=land.z??0;
+ const a0=ax*(x0+ox)+az*(z0+oz),aMin=a0+az*tileSize,aMax=a0+ax*tileSize;
+ // Independent, overlapping throws of wrack leave clean stretches between them.
+ // Sample the identical event on either side of a tile edge, with one owner per strand.
+ for(let row=0;row<(bay?1:2);row++){
+  const interval=row===1?15:8;
+  for(let bin=Math.floor((aMin-8)/interval);bin<=Math.floor((aMax+8)/interval);bin++){
+   const seed=Math.imul(bin,1597334677)^Math.imul(1+row+(bay?2:0),2246822519)^land.seed;
+   const r=randomSequence(seed>>>0);
+   if(r()<(row===1?.50:.26))continue;
+   const center=(bin+r())*interval,span=1.4+5.4*r(),turn=r()-.5;
+   const age=row===1?.56+.32*r():.04+.34*r();
+   const n=6+Math.floor(13*r());
+   for(let i=0;i<n;i++){
+    const u=r()+r()-1,along=center+u*span;
+    const d=(bay?232+2.4*Math.sin(along*.11):row===1?18.2+sea*4:wrackCenter(along,sea))
+     + turn*u*u + (.12+.35*(1-Math.abs(u)))*(r()+r()-1);
+    const baseX=ax*along-ox,baseZ=az*along-oz;
+    const shift=d-land.shoreDistance(baseX,baseZ),x=baseX+ix*shift,z=baseZ+iz*shift;
+    const form=!bay&&r()<.48?'weed':'grassWrack';
+    const angle=Math.atan2(az,ax)+(r()<.5?Math.PI:0)+turn*u+(r()+r()-1)*1.15;
+    const size=.60+1.04*r(),pieceSeed=Math.floor(r()*4294967296);
+    if(x<x0||x>=x0+tileSize||z<z0||z>=z0+tileSize)continue;
+    const h=land.height(x,z);
+    if(h<sea+.025||h>sea+1.45)continue;
+    fragment(sink,x,z,form,angle,size,age,randomSequence(pieceSeed),row===1?'storm line':'strandline');
+   }
+  }
+ }
+}
+
+export function shedLitter(land, crowns, logs, rng, sea, sink) {
+ if(!crowns.length&&!logs.length)return;
+ const wind=Math.atan2(land.windDirZ??iz,land.windDirX??ix);
+ // Put a small lee deposit against obstacles; wood and its catch remain
+ // separate physical objects when either is picked up or uncovered.
+ for(const log of logs){
+  if(log.r<.68||sink.remaining()<9)continue;
+  const reach=Math.min(.32,log.r*.27);
+  const shore=land.shoreDistance(log.x,log.z);
+  const caught=shore<27||shore>218?'grassWrack':sourceForms.get(log.source)??'grass';
+  for(let i=0;i<3;i++){
+   const a=wind+(rng()-.5)*1.8,rad=reach+.18*rng();
+   const x=log.x+rad*Math.cos(a),z=log.z+rad*Math.sin(a);
+   if(land.height(x,z)>sea+.035)
+    fragment(sink,x,z,caught,a+(rng()-.5)*1.6,.5+.52*rng(),.48+.3*rng(),rng,'driftwood');
+  }
+ }
+ // A deterministic cyclic start samples a different portion of each colony.
+ const start=Math.floor(rng()*crowns.length);
+ for(let j=0;j<crowns.length&&sink.remaining()>=3;j++){
+  const site=crowns[(start+j)%crowns.length],form=sourceForms.get(site.speciesId);
+  if(!form||site.y<=sea+.045)continue;
+  const reach={grass:.44,leaf:.65,needle:1.05,frond:.86}[form]*(site.size??1);
+  const q=form==='frond'?1:2+Math.floor(rng()*4);
+  const lee=wind+(rng()-.5)*2.0;
+  for(let i=0;i<q;i++){
+   const angle=lee+(rng()+rng()-1)*1.9,radius=reach*(.08+.95*rng());
+   const x=site.x+radius*Math.cos(angle),z=site.z+radius*Math.sin(angle);
+   if(land.height(x,z)<=sea+.025)continue;
+   fragment(sink,x,z,form,lee+(rng()-.5)*3.4,.66+.75*rng(),.20+.57*rng(),rng,site.speciesId);
+  }
+ }
+}

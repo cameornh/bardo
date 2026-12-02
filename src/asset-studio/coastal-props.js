@@ -1,5 +1,6 @@
 import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL, benthicWave} from './coastal-benthos.js';
-import {coastalBrush} from './coastal-brush.js';
+import {strandWrack, shedLitter, litterLabels} from './coastal-detritus.js';
+import {coastalBrush,coastalDustGLSL} from './coastal-brush.js';
 // Subtle, physically deposited static coastal detritus & benthic seafloor habitat
 // for Shell Island / St. Andrews State Park:
 // - 3D sculptural weathered driftwood across 6 archetypes & 4 weathering colorways
@@ -19,13 +20,13 @@ const PROP_MAX_DIST = 86;
 const MAX_TILE_ELLIPSOIDS = 340;
 
 export const PROP_LABELS = Object.freeze({
+ ...litterLabels,
+ 'fallen-tree':'Fallen tree',
  driftwood: 'Weathered driftwood',
  'shell-calc': 'Mollusk shell hash',
  'coquina-rock': 'Coastal limestone cobble',
  'pebble-quartz': 'Quartz pebbles',
  'pebble-dark': 'Dark mineral pebbles',
- 'sargassum-wrack': 'Sargassum seaweed wrack',
- 'seagrass-wrack': 'Seagrass wrack',
  'seagrass-bed': 'Submerged turtle grass',
  'shoal-grass': 'Shoal grass (Halodule)',
  'manatee-grass': 'Manatee grass (Syringodium)',
@@ -135,7 +136,7 @@ const DRIFTWOOD_PALETTES = [
  {rgb: [0.49, 0.46, 0.41], rough: 0.92}
 ];
 
-export function coastalPropsForTile(land, tx, tz) {
+export function coastalPropsForTile(land, tx, tz, crownsForTile) {
  if (!land) return {ellipsoids: [], items: []};
  const sea = land.climate?.seaLevelOffset ?? 0;
 
@@ -815,82 +816,69 @@ export function coastalPropsForTile(land, tx, tz) {
  }
 
  // ---------------------------------------------------------------------------
- // Sinuous Alongshore Wrack-Line Pass (low wispy bronze Sargassum & olive seagrass windrows)
- // ---------------------------------------------------------------------------
- if (hasBeach || hasBay) {
-  for (let w = 0; w < 7; w++) {
-   if (ellipsoids.length >= MAX_TILE_ELLIPSOIDS) break;
-   const sx0 = (tx + (w + 0.15 + 0.70 * rng()) / 7) * REED_TILE;
-   const sz0 = (tz + (0.15 + 0.70 * rng())) * REED_TILE;
-   const d0 = land.shoreDistance(sx0, sz0);
-   const along0 = ALONG_DIR_X * (sx0 + originX) + ALONG_DIR_Z * (sz0 + originZ);
-   const onBay = hasBay && d0 > 205;
-   const isStorm = !onBay && rng() < 0.24;
-   const targetD = onBay
-    ? 232 + 2.4 * Math.sin(along0 * 0.11) + (rng() - 0.5) * 1.8
-    : isStorm
-     ? 18.2 + sea * 4.0 + (rng() - 0.5) * 2.6
-     : wrackCenter(along0, sea) + (rng() - 0.5) * 1.8;
-   const shift = targetD - d0;
-   const px = sx0 + INLAND_DIR_X * shift;
-   const pz = sz0 + INLAND_DIR_Z * shift;
-   if (px < x0 || px >= x0 + REED_TILE || pz < z0 || pz >= z0 + REED_TILE) continue;
-   const h = land.height(px, pz);
-   if (h < sea + 0.02 || h > sea + 1.45) continue;
-   const {slope} = surfaceNormalAndSlope(land, px, pz, h);
-   if (slope > 0.30) continue;
-   if (bedPatch(px + originX, pz + originZ) < 0.36) continue;
-
-   const isSargassum = !onBay && rng() < (isStorm ? 0.40 : 0.65);
-   const matId = isSargassum ? 'sargassum-wrack' : 'seagrass-wrack';
-   const yawOff = (rng() - 0.5) * 0.52;
-   const ca = Math.cos(yawOff), sa = Math.sin(yawOff);
-   const dirX = ALONG_DIR_X * ca - ALONG_DIR_Z * sa;
-   const dirZ = ALONG_DIR_X * sa + ALONG_DIR_Z * ca;
-   const patchLen = 0.34 + 0.30 * rng();
-   const segs = 4 + Math.floor(rng() * 3);
-   let placedMat = false;
-   let firstWrackG = null;
-   for (let s = 0; s < segs; s++) {
-    const t = (s + 0.5) / segs - 0.5;
-    const jitterAngle = (rng() - 0.5) * (isSargassum ? 0.95 : 1.35);
-    const sx = px + dirX * t * patchLen + (rng() - 0.5) * 0.16;
-    const sz = pz + dirZ * t * patchLen + (rng() - 0.5) * 0.16;
-    const sh = land.height(sx, sz);
-    if (sh < sea - 0.02) continue;
-    const sn = surfaceNormalAndSlope(land, sx, sz, sh);
-    const caJ = Math.cos(jitterAngle), saJ = Math.sin(jitterAngle);
-    const lx = dirX * caJ - dirZ * saJ, lz = dirX * saJ + dirZ * caJ;
-    const segLen = 0.15 + 0.14 * rng();
-    const halfW = 0.012 + 0.012 * rng();
-    const halfT = 0.005 + 0.004 * rng();
-    const wg = beginGroup(sx, sz, segLen * 0.6, 0.12, false);
-    const axes = makeAxes(sn.nx, sn.ny, sn.nz, lx, lz, segLen, halfW, halfT);
-    const shade = (0.84 + 0.30 * rng()) * (sh < sea + 0.25 ? 0.78 : 1.0);
-    const col = isSargassum
-     ? (isStorm ? [0.19 * shade, 0.14 * shade, 0.06 * shade] : [0.16 * shade, 0.11 * shade, 0.036 * shade])
-     : (isStorm ? [0.21 * shade, 0.19 * shade, 0.11 * shade] : [0.075 * shade, 0.092 * shade, 0.042 * shade]);
-    const rough = sh < sea + 0.25 ? 0.36 : (isSargassum ? 0.72 : 0.80);
-    if (pushEllipsoid(sx, sh + halfT * 0.55 + 0.004, sz, axes, col[0], col[1], col[2], rough, 48 + 14 * rng())) {
-     placedMat = true;
-     if (!firstWrackG) firstWrackG = wg;
-    }
-    activeGroup = null;
-   }
-   const trapped = 1 + (rng() < 0.5 ? 1 : 0);
-   for (let k = 0; k < trapped; k++) {
-    const ox = px + (rng() - 0.5) * 0.52, oz = pz + (rng() - 0.5) * 0.42;
-    if (rng() < 0.55) emitShell(ox, oz, true);
-    else emitDarkOrQuartzPebble(ox, oz, rng() < 0.80);
-   }
-   if (placedMat) {
-    activeGroup = firstWrackG;
-    pushItem({x: px, y: h + 0.015, z: pz, r: patchLen * 0.55, materialId: matId, label: PROP_LABELS[matId]});
-    activeGroup = null;
-   }
+ // Deposits share the existing physical groups, lighting and tile budget.
+ // Reserve room for mineral and shell deposits even at the centre of a windrow.
+ let litterLimit = Math.min(MAX_TILE_ELLIPSOIDS - 45, ellipsoids.length + 100);
+ const litterSink = {
+  remaining: () => litterLimit - ellipsoids.length,
+  height: (x,z) => land.height(x,z),
+  begin: beginGroup,
+  ribbon(x,y,z,ex,ey,ez,width,thickness,col,rough) {
+   const dx=ex-x,dy=ey-y,dz=ez-z,span=Math.hypot(dx,dy,dz),flat=Math.hypot(dx,dz);
+   if(flat<1e-6)return;
+   const nx=-dx*dy/(span*flat),ny=flat/span,nz=-dz*dy/(span*flat);
+   const axes=[dx*.55,dy*.55,dz*.55,-dz*width/flat,0,dx*width/flat,nx*thickness,ny*thickness,nz*thickness];
+   pushEllipsoid((x+ex)*.5,(y+ey)*.5,(z+ez)*.5,axes,...col,rough,38);
+  },
+  end(x,z,r,materialId,label,source){
+   pushItem({x,y:land.height(x,z)+.013,z,r,materialId,label,source});activeGroup=null;
   }
- }
+ };
+ if(hasBeach||hasBay)strandWrack(land,x0,z0,REED_TILE,hasBay,sea,wrackCenter,litterSink);
 
+ const logs=items.filter(it=>it.materialId==='driftwood'&&it.r>=.68);
+ const litterRng=randomSequence(tileHash(tx,tz,land.seed^0x7f8912a3));
+ if((hasScrub||hasBlowout||logs.length)&&litterSink.remaining()>=3){
+  const sites=(hasScrub||hasBlowout)?(crownsForTile?.(tx,tz)??land.crowns?.(tx,tz)??[]):[];
+  // A windthrow has one root plate and an asymmetric, partly buried crown.
+  // Its orientation follows the long-term wind, not the current gust.
+  const tree=sites.find(site=>['sand-live-oak','sand-pine','slash-pine'].includes(site.speciesId)&&site.y>sea+.45);
+  if(tree&&litterRng()<.12&&litterSink.remaining()>=18){
+   const angle=Math.atan2(land.windDirZ,land.windDirX)+(litterRng()-.5)*1.9;
+   const dx=Math.cos(angle),dz=Math.sin(angle),len=(2.8+1.9*litterRng())*tree.size,rad=.036*len;
+   const x=tree.x+.8*dz,z=tree.z-.8*dx,mx=x+dx*len*.5,mz=z+dz*len*.5;
+   const {col,rough}=pickWoodStyle(tree.y,land.shoreDistance(x,z));
+   const wood=beginGroup(mx,mz,len*.63,Math.max(12,400*len*rad*rad),false);
+   const bow=(litterRng()-.5)*len*.19;
+   let lastX=x,lastZ=z,lastY=land.height(x,z)+rad*.35;
+   for(let k=1;k<=4;k++){
+    const t=k/4,curve=bow*Math.sin(t*Math.PI),ex=x+dx*len*t-dz*curve,ez=z+dz*len*t+dx*curve;
+    const ey=land.height(ex,ez)+rad*(.25+.55*Math.sin(t*Math.PI));
+    push3DSegment(lastX,lastY,lastZ,ex,ey,ez,rad*(1-.88*t),col,rough,76,1.3);
+    if(k>1){
+     const f=.2+.72*litterRng(),sx=lastX+(ex-lastX)*f,sz=lastZ+(ez-lastZ)*f,sy=lastY+(ey-lastY)*f;
+     const side=k%2?1:-1,dir=angle+side*(.32+.72*litterRng()),span=len*(.17+.13*litterRng());
+     const bx=sx+Math.cos(dir)*span,bz=sz+Math.sin(dir)*span,by=land.height(bx,bz)+rad*(.6+1.2*litterRng());
+     push3DSegment(sx,sy,sz,bx,by,bz,rad*(.45-.05*k),col,rough,66,1.22);
+     for(const split of [-.36,.53]){
+      const reach=span*(.26+.57*litterRng()),tx=bx+Math.cos(dir+split)*reach,tz=bz+Math.sin(dir+split)*reach;
+      push3DSegment(bx,by,bz,tx,land.height(tx,tz)+rad*litterRng(),tz,rad*.12,col,rough,51,1.23);
+     }
+    }
+    lastX=ex;lastZ=ez;lastY=ey;
+   }
+   for(let k=0;k<5;k++){
+    const a=angle+Math.PI+(k-2)*.52,span=rad*(1.3+2*litterRng());
+    const ex=x+Math.cos(a)*span,ez=z+Math.sin(a)*span;
+    push3DSegment(x,land.height(x,z)+rad*.35,z,ex,land.height(ex,ez)+span*(.40+.58*litterRng()),ez,rad*.28,col,rough,60,1.25);
+   }
+   const fallen={x:mx,z:mz,y:wood.baseH+rad*.3,r:len*.57,materialId:'driftwood',label:'Fallen tree',source:tree.speciesId};
+   pushItem(fallen);logs.push(fallen);
+   activeGroup=null;
+  }
+  litterLimit=Math.min(litterLimit,ellipsoids.length+64);
+  shedLitter(land,sites,logs,litterRng,sea,litterSink);
+ }
  // ---------------------------------------------------------------------------
  // Layer B1: Clean 5x5 Beach / Bay Micro-Texture Pass — Small Dark Pebbles & Shell Assemblage
  // ---------------------------------------------------------------------------
@@ -1034,6 +1022,23 @@ export function coastalPropsForTile(land, tx, tz) {
   }
  }
 
+ // Record the bed plane in each resting object's own axes. Picking a log up
+ // carries its dusty underside with it. No terrain lookup is needed per frame.
+ for(const group of groups){
+  const item=items[group.itemIndices[0]];
+  if(!item||group.baseH<sea+.025)continue;
+  const loosePlant=item.source&&item.source!=='strandline'&&item.source!=='storm line';
+  if(!loosePlant&&!['driftwood','pine-cone','coquina-rock'].includes(item.materialId))continue;
+  const slopeX=(land.height(group.x+.2,group.z)-group.baseH)/.2;
+  const slopeZ=(land.height(group.x,group.z+.2)-group.baseH)/.2;
+  for(const index of group.indices){
+   const e=ellipsoids[index],bed=land.height(e.cx,e.cz);
+   const gap=Math.max(-1,Math.min(1,e.cy-bed));
+   // Negative w identifies dry surface deposits. Positive w belongs to living benthos.
+   e.deposit=[e.ay-slopeX*e.ax-slopeZ*e.az,e.by-slopeX*e.bx-slopeZ*e.bz,
+    e.ny-slopeX*e.nx-slopeZ*e.nz,-2-gap];
+  }
+ }
  return {ellipsoids, items, groups};
 }
 
@@ -1042,6 +1047,7 @@ const propsVertex = benthicPoseGLSL + /* glsl */`
  attribute vec3 propAxisA,propAxisB,propAxisC;
  uniform vec2 viewport;
  varying vec2 uvG,vBrushUV;
+ varying vec2 vDustHeight;
  varying vec3 worldPos,vViewPos,vBaseCol,vSurfNorm;
  varying float vThick,vFade,vSoft,vRough,vHaze;
  void main(){
@@ -1089,6 +1095,8 @@ const propsVertex = benthicPoseGLSL + /* glsl */`
   vec3 viewDir=normalize(centerW-cameraPosition);
   vec3 invRay=vec3(dot(viewDir,A)/max(1e-10,dot(A,A)),dot(viewDir,B)/max(1e-10,dot(B,B)),dot(viewDir,C)/max(1e-10,dot(C,C)));
   vThick=min(1./max(1e-4,length(invRay)),max(lA,max(lB,lC)));
+  vDustHeight=benthicStroke.w<-.5?vec2(-2.-benthicStroke.w+dot(sCoord,benthicStroke.xyz),
+   -vThick*dot(invRay,benthicStroke.xyz)):vec2(2.,0.);
   vViewPos=(viewMatrix*vec4(worldPos,1.)).xyz;
   vFade=fade;
   vec4 clip=projectionMatrix*v;
@@ -1142,7 +1150,7 @@ function uploadPropRows(mesh, rows) {
  const cAttr = g.attributes.propCenter, aAttr = g.attributes.propAxisA, bAttr = g.attributes.propAxisB, nAttr = g.attributes.propAxisC, colAttr = g.attributes.propColor;
  for (let idx = 0; idx < rows.length; idx++) {
   const e = rows[idx];
-  const mark=e.benthic;
+  const mark=e.benthic??e.deposit;
   g.attributes.benthicStroke.setXYZW(idx,mark?.[0]??0,mark?.[1]??0,mark?.[2]??0,mark?.[3]??0);
   cAttr.setXYZW(idx, e.cx, e.cy, e.cz, e.maxRange);
   aAttr.setXYZ(idx, e.ax, e.ay, e.az);
@@ -1194,11 +1202,15 @@ export class CoastalPropsView {
    sunColor: view.uniforms.sunColor,
    hazeColor: view.uniforms.hazeColor
   };
-  const makeFrag = (isOpaque) => lighting + reflectedSurfaceClip + coastalBrush + `
+  this.uniforms.rootDustAmount={value:1};
+  this.uniforms.rootSandColor=view.groundMaterial?.uniforms?.color??{value:new T.Color(0xe8dec8)};
+  const makeFrag = (isOpaque) => lighting + reflectedSurfaceClip + coastalBrush + coastalDustGLSL + `
    uniform vec2 viewport;
    uniform mat4 projectionMatrix;
    uniform vec3 hazeColor;
    varying vec2 uvG,vBrushUV;
+   uniform float benthicDatum,rootDustAmount;uniform vec3 rootSandColor;
+   varying vec2 vDustHeight;
    varying vec3 worldPos,vViewPos,vBaseCol,vSurfNorm;
    varying float vThick,vFade,vSoft,vRough,vHaze;
    void main(){
@@ -1219,7 +1231,10 @@ export class CoastalPropsView {
     vec4 dclip=projectionMatrix*vec4(pView,1.);
     gl_FragDepth=clamp(.5+.5*dclip.z/dclip.w,0.,1.);
     vec3 painted=coastalDye(vBaseCol,mark,brush);
-    vec3 lit=mix(shade(painted,normalize(vSurfNorm),worldPos,vec4(vRough,0.,1.,0.)),hazeColor,vHaze);
+    float dust=rootDustAmount*sandDustCoverage(vDustHeight.x+dome*vDustHeight.y,mark)
+     *smoothstep(.025,.38,worldPos.y-benthicDatum);
+    painted=mix(painted,coastalDye(rootSandColor,mark,.38),dust*.87);
+    vec3 lit=mix(shade(painted,normalize(vSurfNorm),worldPos,vec4(mix(vRough,.91,dust),0.,1.,0.)),hazeColor,vHaze);
     gl_FragColor=vec4(lit,${isOpaque ? '1.0' : 'alpha'});
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -1281,7 +1296,7 @@ export class CoastalPropsView {
   let best,score=-Infinity;
   for(let ring=0;ring<=3&&!best;ring++)for(let dz=-ring;dz<=ring;dz++)for(let dx=-ring;dx<=ring;dx++){
    if(Math.max(Math.abs(dx),Math.abs(dz))!==ring)continue;
-   const tile=this.tiles.get((tx+dx)+','+(tz+dz))??coastalPropsForTile(land,tx+dx,tz+dz);
+   const tile=this.tiles.get((tx+dx)+','+(tz+dz))??coastalPropsForTile(land,tx+dx,tz+dz,this.crownsForTile);
    for(const it of tile.items){
     if(it.materialId!==wanted||it.stage==='recruit'||sea-it.y<.41)continue;
     const quality=it.r-.001*Math.hypot(it.x-origin[0],it.z-origin[2]);
@@ -1301,7 +1316,7 @@ export class CoastalPropsView {
   if(!Number.isFinite(x+z))return;
   const tx=Math.floor(x/REED_TILE),tz=Math.floor(z/REED_TILE),key=tx+','+tz;
   let tile=this.tiles.get(key)??sectorCache.get(key);
-  if(!tile){tile=coastalPropsForTile(land,tx,tz);sectorCache.set(key,tile);}
+  if(!tile){tile=coastalPropsForTile(land,tx,tz,this.crownsForTile);sectorCache.set(key,tile);}
   const p=chooseCoastalSupport(tile,a,land);if(!p)return;
   if(a.speciesId==='ghost-crab'){
    const e=tile.ellipsoids[p.i],width=Math.hypot(e.bx,e.bz)||1;
@@ -1418,7 +1433,7 @@ export class CoastalPropsView {
   for (let tz = tz0; tz <= tz1; tz++) for (let tx = tx0; tx <= tx1; tx++) {
    const key = tx + ',' + tz;
    let tile = this.tiles.get(key);
-   if (!tile) { tile = coastalPropsForTile(land, tx, tz); this.tiles.set(key, tile); }
+   if (!tile) { tile = coastalPropsForTile(land, tx, tz,this.crownsForTile); this.tiles.set(key, tile); }
    for (const g of tile.groups || []) {
     if (g.fixed) continue;
     const dist = Math.hypot(g.x - ev.point.x, g.z - ev.point.z);
@@ -1587,7 +1602,7 @@ export class CoastalPropsView {
     const key = x + ',' + z;
     let tile = this.tiles.get(key);
     if (!tile) {
-     tile = coastalPropsForTile(land, x, z);
+     tile = coastalPropsForTile(land, x, z,this.crownsForTile);
      this.tiles.set(key, tile);
      for (const g of tile.groups || []) {
       if (g.fixed) continue;

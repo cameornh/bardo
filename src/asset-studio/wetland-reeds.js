@@ -1,4 +1,5 @@
 import {seasonalMarks,plantWindow,growthOnDay,seasonVertex} from './coastal-phenology.js';
+import {coastalDustGLSL} from './coastal-brush.js';
 import * as T from 'three';
 import {ReedTransparency} from './reed-transparency.js';
 import {waveHeight} from './wave-surface.js';
@@ -222,7 +223,11 @@ function crownGeometry(asset,materials,lod){
 
 const reedVertex=`
  uniform vec4 marineAir;
- attribute vec3 along,sideways,tint,leafAxis,growthPose;attribute vec4 foliageOptics;
+ attribute vec3 along,sideways,tint,leafAxis;attribute vec4 foliageOptics,growthPose;
+ #if defined(REED_LIGHT_VERT) && REED_LOD < 2
+  uniform vec3 rootSandColor;
+  varying vec4 vRootSand;
+ #endif
  ${seasonVertex}
  attribute vec4 quadLod,skin,leafRoot,site,siteTrait,siteSlope;
  uniform vec2 viewport,clipHeights;uniform float reedWindTime,lodSpeedScale;uniform vec4 horizonWind;uniform int reedWaterSide;uniform bool reedMirrorPass;uniform sampler2D poses,angles;
@@ -436,6 +441,15 @@ const reedVertex=`
    float sunOcc=cloudBeam(worldPoint)*mix(.32,1.,sampleSolidShadow(worldPoint,nFace));
    vec3 lit=dCol*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc)+sunSpec*sunOcc;
    vLit=mix(lit,hazeColor,hazeV);
+   #if REED_LOD < 2
+    // Interpolate height, then evaluate the centimetre-scale falloff per pixel.
+    // Evaluating coverage at a long blade's vertices would bleach its whole length.
+    float bedY=growthPose.w+dot(worldPoint.xz-site.xz,siteSlope.xy);
+    vRootSand.w=worldPoint.y-bedY;
+    float dry=smoothstep(.025,.52,bedY-marineAir.w);
+    vec3 dustLight=rootSandColor*(diffuseEnv+sunColor*sunOcc*(.20+.51*max(0.,sunD.y)));
+    vRootSand.rgb=mix(vLit,mix(dustLight,hazeColor,hazeV),dry*(1.-smoothstep(12.,32.,distanceToRoot)));
+   #endif
   #elif !defined(REED_RANGE_ONLY)
    normalW=nW;dye=dCol;vOptics=optics;haze=hazeV;
   #endif
@@ -454,6 +468,8 @@ export class WetlandReeds{
    marineAir:{value:new T.Vector4()},
    hazeColor:view.uniforms.hazeColor??{value:new T.Color(.38,.45,.48)},
    coastalWater:view.oceanView.uniforms?.coastalWater??{value:new T.Vector4(0,10.5,0,0)},
+   rootDustAmount:{value:1},
+   rootSandColor:view.groundMaterial?.uniforms?.color??{value:new T.Color(0xe8dec8)},
    reedWindTime:{value:0},coastalDay:{value:155},
    lodSpeedScale:{value:1},
    horizonWind:{value:new T.Vector4(0,0,0,1)},
@@ -468,7 +484,7 @@ export class WetlandReeds{
   this.disturbedSites=new Map();this._lastSandVersion=0;
   this.group=new T.Scene();
   const hasLightingSun=lighting.includes('sunDirection');
-  this.transparency=new ReedTransparency(this.group,this.uniforms,reedVertex,waveHeight,lighting+medium+`
+  this.transparency=new ReedTransparency(this.group,this.uniforms,reedVertex,waveHeight,lighting+medium+coastalDustGLSL+`
    #if defined(CRISP_FOLIAGE) && REED_LOD < 2
    vec3 botanicalDye(vec3 color){return color*exp2(reedMark*vBrush.z*vec3(.94,.79,.66));}
    #else
@@ -479,8 +495,15 @@ export class WetlandReeds{
    ${hasLightingSun?'':'uniform vec3 sunDirection,sunColor;'}
    #ifdef REED_LIGHT_VERT
    varying vec3 vLit;
+   #if REED_LOD < 2
+    varying vec4 vRootSand;uniform float rootDustAmount;
+   #endif
    vec3 reedLight(){
     vec3 lit=botanicalDye(vLit);
+    #if REED_LOD < 2
+     float pigment=rootDustAmount*sandDustCoverage(vRootSand.w,reedMark);
+     lit=mix(lit,botanicalDye(vRootSand.rgb),pigment);
+    #endif
     return reedUnderwater?inWater(lit,length(worldPoint-cameraPosition)):lit;
    }
    #else
@@ -791,6 +814,11 @@ export class WetlandReeds{
   for(const [i,site] of this.placed.entries()){
    const t=this.instances[i].transform,pos=t.position,yaw=t.rotation[1]*Math.PI/180;
    if(site.x!==pos[0]||site.y!==pos[1]||site.z!==pos[2]||site.yaw!==yaw||site.size!==t.scale[1]){
+    if(site.x!==pos[0]||site.z!==pos[2]){
+     site.bedY=land.height(pos[0],pos[2]);
+     site.slopeX=(land.height(pos[0]+.4,pos[2])-site.bedY)/.4;
+     site.slopeZ=(land.height(pos[0],pos[2]+.4)-site.bedY)/.4;
+    }
     [site.x,site.y,site.z]=pos;site.yaw=yaw;site.size=t.scale[1];moved=true;
    }
   }
@@ -905,7 +933,7 @@ export class WetlandReeds{
     if(!g.attributes.site||g.attributes.site.count<rows.length){
      const capacity=2**Math.ceil(Math.log2(Math.max(32,rows.length)));
      g.setAttribute('site',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
-     g.setAttribute('growthPose',new T.InstancedBufferAttribute(new Float32Array(capacity*3),3));
+     g.setAttribute('growthPose',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
      g.setAttribute('siteTrait',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
      g.setAttribute('siteSlope',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
      delete g._maxInstanceCount;
@@ -976,7 +1004,7 @@ export class WetlandReeds{
    if(!g.attributes.site||g.attributes.site.count<rows.length){
     const capacity=2**Math.ceil(Math.log2(Math.max(16,rows.length)));
     g.setAttribute('site',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
-    g.setAttribute('growthPose',new T.InstancedBufferAttribute(new Float32Array(capacity*3),3));
+    g.setAttribute('growthPose',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
     g.setAttribute('siteTrait',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
     g.setAttribute('siteSlope',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
     delete g._maxInstanceCount;
@@ -1011,6 +1039,8 @@ export class WetlandReeds{
      g.attributes.growthPose.setXYZ(j,r.size,slots.get(active?r.id:sample?.site.id)??-1,Number(active));
      g.attributes.siteTrait.setXYZW(j,r.vitality??1,(r.leanX??0)+(d?.lx??0),(r.leanZ??0)+(d?.lz??0),specMax);
     }
+    const bedY=(r.bedY??r.y)+(sandVer>0?activeSand.offset(r.x,r.z):0);
+    g.attributes.growthPose.setW(j,bedY);
     g.attributes.siteSlope.setXYZW(j,r.slopeX??0,r.slopeZ??0,r.hueShift??0,conform);
    }
    g.attributes.site.needsUpdate=g.attributes.growthPose.needsUpdate=g.attributes.siteTrait.needsUpdate=g.attributes.siteSlope.needsUpdate=true;

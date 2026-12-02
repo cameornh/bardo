@@ -1,6 +1,6 @@
 import {CoastalCloudVolume,cloudShadowGLSL,cloudSkyGLSL} from './coastal-clouds.js';
 import * as T from 'three';
-import {wetlandGLSL,coastalFieldsGLSL} from './wetland.js';
+import {REED_TILE,wetlandGLSL,coastalFieldsGLSL} from './wetland.js';
 import {reedFamily,instancedReed} from './reed-stand.js';
 import {WetlandReeds} from './wetland-reeds.js';
 import {CoastalPropsView} from './coastal-props.js';
@@ -430,9 +430,15 @@ export class WetlandView{
   this.reeds.configure(assets,library.materials,placed);
   for(const s of this.reeds.placed){
    const y=land.height(s.x,s.z);
+   s.bedY=y;
    s.slopeX=(land.height(s.x+0.4,s.z)-y)/0.4;
    s.slopeZ=(land.height(s.x,s.z+0.4)-y)/0.4;
   }
+  this.props.crownsForTile=(tx,tz)=>{
+   const nearby=this.reeds.tiles.get(tx+','+tz)??land.crowns(tx,tz,assets).filter(s=>this.reeds.placed.every(p=>Math.hypot(p.x-s.x,p.z-s.z)>1.1));
+   const placedHere=this.reeds.placed.filter(p=>Math.floor(p.x/REED_TILE)===tx&&Math.floor(p.z/REED_TILE)===tz);
+   return placedHere.length?nearby.concat(placedHere.map(p=>({...p,speciesId:assets[p.variant]?.speciesId}))):nearby;
+  };
   this.props.configure();
   if(this._faunaSeed!==land.seed){
    this.ecology.reset(land.seed);
