@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8"><title>Thermal mirage check</title>
+<style>
+ #asset-studio{display:block!important;height:auto!important}
+ #asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+ #asset-studio .studio-viewport{width:600px;height:320px}
+ body:has(#results){overflow:auto!important;height:auto}
+ body:has(#results) #asset-studio{display:none!important}
+ figure{display:inline-block;margin:0} img{width:min(600px,96vw)} pre{white-space:pre-wrap}
+</style>
+<button id="start">Check warm-air sightlines</button>
+<script type="module" src="./thermal-mirage.js"></script>

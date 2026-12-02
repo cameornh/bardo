@@ -66,6 +66,7 @@ export class LiveWaterRenderer extends WaterLabRenderer {
   this.syncFieldConsumers();
  }
  render(options){
+  this.edgeMirage.update();
   this.density.setView(this.field.camera.position.toArray(),this.nestedWaterFields&&options?.adaptive!==false&&this.lab.optimizations?.distanceDetail!==false,this.densityRevision!==this.lab.revision);this.syncFieldConsumers();
   // Intercept only this live pass, inside this render call. Historical render
   // implementations and other scenes keep their original submission path.

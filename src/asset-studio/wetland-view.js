@@ -393,6 +393,7 @@ export class WetlandView{
  setClimate(climate=DEFAULT_COASTAL_CLIMATE,atm=null){
   const a=atm??climateAtmosphere(climate);
   const c=a.climate,h=a.hydrology;
+  this.heatSunlight=Math.min(1,a.solar.globalWm2/850);
   const rad=c.prevailingWindHeading*Math.PI/180;
   this.uniforms.coastalClimateA.value.set(c.seaLevelOffset,h.lensHeight,h.capillaryFringe,h.saltScale);
   this.uniforms.coastalClimateB.value.set(h.moistureIndex,Math.cos(rad),Math.sin(rad),h.sandScale);

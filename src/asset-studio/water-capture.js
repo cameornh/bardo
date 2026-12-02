@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {CoastalHeat,coastalRefractionGLSL} from './coastal-heat.js';
 import {medium} from './water-optics.js';
 
 export class WaterCapture{
@@ -22,7 +23,14 @@ export class WaterCapture{
   this.copy=new THREE.Mesh(geometry,new THREE.ShaderMaterial({uniforms,depthFunc:THREE.AlwaysDepth,
    vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
    fragmentShader:lighting+medium+`uniform float submerged;uniform sampler2D bulkDepth,bulkColor;
-   void main(){vec2 uv=gl_FragCoord.xy/viewport;float d=texture2D(sceneDepth,uv).r;
+   #ifdef COASTAL_HEAT
+   ${coastalRefractionGLSL}
+   #endif
+   void main(){vec2 uv=gl_FragCoord.xy/viewport;
+    #ifdef COASTAL_HEAT
+    uv=coastalHeatUv(uv);
+    #endif
+    float d=texture2D(sceneDepth,uv).r;
     vec3 c=texture2D(sceneColor,uv).rgb;
     if(submerged>.5)c=inWater(c,length(viewPoint(uv,d)));
     float wd=texture2D(bulkDepth,uv).r;if(wd<d){c=texture2D(bulkColor,uv).rgb;d=wd;}
@@ -132,6 +140,17 @@ export class WaterCapture{
    r.autoClear=true;if(sea)r.render(view.waterScene,camera);else r.clear();ocean.parcels.mesh.visible=!!sea;
   }
   this.copy.material=dryPolished?this.dryCopy:this.wetCopy;
+  if(view.garden&&!u.submerged.value){
+   if(!this.heat){
+    this.heat=new CoastalHeat();
+    u.uThermalPaths={value:this.heat.paths.texture};u.uHeatTime={value:0};
+    this.heatCopy=new THREE.ShaderMaterial({name:'Coastal air refraction',uniforms:u,defines:{COASTAL_HEAT:1},
+     depthFunc:THREE.AlwaysDepth,vertexShader:this.wetCopy.vertexShader,fragmentShader:this.wetCopy.fragmentShader});
+   }
+   const now=performance.now()*.001;
+   this.heat.update(view,now);u.uHeatTime.value=now;
+   this.copy.material=this.heatCopy;
+  }
   // The reeds sample the actual opaque and parcel depth in their overlap
   // pass. Keep that depth accessible when the destination is the canvas.
   if(view.garden&&!this.gardenBase){
@@ -156,5 +175,5 @@ export class WaterCapture{
    finally{camera.layers.mask=mask;}
   }
  }
- dispose(){this.gardenBase?.dispose();this.source.dispose();this.mirror.dispose();this.bulk.dispose();this.copy.geometry.dispose();this.wetCopy.dispose();this.dryCopy.dispose();}
+ dispose(){this.heat?.dispose();this.heatCopy?.dispose();this.gardenBase?.dispose();this.source.dispose();this.mirror.dispose();this.bulk.dispose();this.copy.geometry.dispose();this.wetCopy.dispose();this.dryCopy.dispose();}
 }

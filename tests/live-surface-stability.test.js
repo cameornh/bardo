@@ -46,7 +46,7 @@ test('live mirage changes primary visibility only; physics, secondary rays, and 
  const historical=new WaterLabRenderer(field,lab),live=new LiveWaterRenderer(field,lab),source=live.backgroundScene.children[0].material.fragmentShader;
  assert.doesNotMatch(historical.backgroundScene.children[0].material.fragmentShader,/traceEdgeOpaque/);
  for(const scene of [live.waterScene,live.submergedScene,live.shellScene,live.photonScene])assert.doesNotMatch(scene.children[0].material.fragmentShader,/traceEdgeOpaque/);
- assert.match(source,/float t=uEdgeRayBudget==0\?traceOpaque\(uEye,ray\):traceEdgeOpaque\(uEye,ray\);/);
+ assert.match(source,/vec4 path=uEdgeRayBudget==0\?vec4\(0\):pathColumns\(ray\);float t=path.w<.003\?traceOpaque\(uEye,ray\):traceEdgeOpaque\(uEye,ray,path\);/);
  assert.match(source,/float h=opaque\(p\);/,'Real union tracing includes the geometry in front of a receiver');
  assert.match(source,/sandCellExit\(p,d\)/,'Carved terrain keeps conservative bin crossings');
  const positions=lab.positions.slice(),revision=lab.revision,shaderVersion=live.backgroundScene.children[0].material.version;

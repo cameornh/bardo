@@ -1,0 +1,63 @@
+import {ThermalSightlines, thermalPathGLSL, warmAir} from '../thermal-sightlines.js';
+import {AIR_CAPACITY} from './material-air.js';
+
+// The coastal weather reservoir is spatially broad. Resolve the warm layer
+// touching sunlit dry dunes, cooler marine air, and heat in active material cells.
+export class CoastalHeat{
+ constructor(){
+  this.paths=new ThermalSightlines();
+  this.heights=new Float32Array(4096);this.xs=new Float64Array(4096);this.zs=new Float64Array(4096);
+ }
+ bedNode(x,z){
+  const i=(Math.imul(x,73856093)^Math.imul(z,19349663))&4095;
+  if(this.xs[i]!==x||this.zs[i]!==z){
+   this.heights[i]=this.land.height(x*8,z*8);this.xs[i]=x;this.zs[i]=z;
+  }
+  return this.heights[i];
+ }
+ bed(x,z){
+  const u=x/8,v=z/8,i=Math.floor(u),j=Math.floor(v),fx=u-i,fz=v-j;
+  const a=this.bedNode(i,j),b=this.bedNode(i+1,j),c=this.bedNode(i,j+1),d=this.bedNode(i+1,j+1);
+  return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz;
+ }
+ update(view,now){
+  const garden=view.garden,land=garden.land,air=view.activePhysics?.materialWorld?.air;
+  if(this.land!==land){this.land=land;this.xs.fill(NaN);this.paths.state=null;}
+  const temperature=land.climate.airTemperature,sea=view.sea?.seaLevel??land.climate.seaLevelOffset;
+  const sun=Math.max(0,garden.heatSunlight),eye=view.camera.position;
+  const cells=air?.cells.size?air.cells:null;
+  // Static views reuse the path integral. A disappearing local heat source
+  // changes the state key too, so its last hot frame cannot get stuck.
+  this.paths.update(eye.x,eye.y,eye.z,now,[temperature,sea,sun,!!cells].join('/'),(x,y,z)=>{
+   if(y<sea-.1)return 0;
+   const cell=cells&&cells.get(Math.floor(x)+','+Math.floor(y)+','+Math.floor(z));
+   const anomaly=(cell?.heat??0)/AIR_CAPACITY;
+   if(y>sea+28)return .025*warmAir(temperature+anomaly);
+   const bed=this.bed(x,z),height=y-Math.max(bed,sea);
+   if(height<-.25)return 0;
+   const dry=Math.min(1,Math.max(0,(bed-sea)*1.6));
+   const layer=Math.exp(-Math.max(0,height)/3.8);
+   return warmAir(temperature+anomaly+8*sun*dry*layer)*(.025+layer*(.12+.85*dry)*(.18+.82*sun));
+  },!!cells);
+ }
+ dispose(){this.paths.dispose();}
+}
+
+export const coastalRefractionGLSL=thermalPathGLSL+`
+ uniform float uHeatTime;
+ vec2 coastalHeatUv(vec2 uv){
+  float d=min(texture2D(sceneDepth,uv).r,texture2D(bulkDepth,uv).r);
+  vec3 at=viewPoint(uv,d);float metres=length(at);
+  if(metres<=10.)return uv;
+  vec3 ray=normalize(at*mat3(viewMatrix));
+  float heat=pathWarmth(pathColumns(ray),metres)*smoothstep(10.,30.,metres);
+  if(heat<.003)return uv;
+  vec2 warp=thermalEddies(cameraPosition,ray,metres,uHeatTime)*heat*.0027;
+  // Convert angular deflection to UV with the actual field of view.
+  vec2 offset=.5*warp/vec2(inverseProjection[0][0],inverseProjection[1][1]);
+  vec2 halfPixel=.5/viewport;
+  vec2 tap=clamp(uv+offset,halfPixel,1.-halfPixel);
+  float other=min(texture2D(sceneDepth,tap).r,texture2D(bulkDepth,tap).r);
+  // A distant sample cannot pull a nearby tool, animal or rock across its edge.
+  return mix(uv,tap,smoothstep(10.,30.,length(viewPoint(tap,other))));
+ }`;
