@@ -1,9 +1,10 @@
 // Mipmapped Gaussian brush marks travel in the surface's own coordinates.
 export const coastalDustGLSL = /* glsl */`
+ const float windblownSandOpacity = 2. / 3.;
  float sandDustCoverage(float heightAboveBed,float mark){
   float heavy=1.-smoothstep(.025,.155+.025*mark,heightAboveBed);
   float veil=1.-smoothstep(.070,.47+.065*mark,heightAboveBed);
-  return clamp((.31*heavy+.69*veil)*(.92+.15*mark),0.,1.);
+  return windblownSandOpacity*clamp((.31*heavy+.69*veil)*(.92+.15*mark),0.,1.);
  }
  // Integral of 1-smoothstep. The difference of two samples gives the
  // coating averaged over the visible height interval of a coarse Gaussian.
@@ -18,7 +19,7 @@ export const coastalDustGLSL = /* glsl */`
   float heavyTop=.155+.025*mark,veilTop=.47+.065*mark;
   float heavy=dustIntegral(hi,.025,heavyTop)-dustIntegral(lo,.025,heavyTop);
   float veil=dustIntegral(hi,.070,veilTop)-dustIntegral(lo,.070,veilTop);
-  return clamp((.31*heavy+.69*veil)*(.92+.15*mark)/(hi-lo),0.,1.);
+  return windblownSandOpacity*clamp((.31*heavy+.69*veil)*(.92+.15*mark)/(hi-lo),0.,1.);
  }`;
 
 export const coastalBrush = /* glsl */`

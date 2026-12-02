@@ -1,41 +1,59 @@
-// CPU reference in display RGB. Pixels follow WebGL's bottom-left origin.
-export function blendPixel(pixels, width, height, x, y, radius, strength) {
- const weights = [.299,.587,.114];
- const clamp = (v,lo,hi) => Math.max(lo,Math.min(hi,v));
- function read(px,py) {
-  px = clamp(px,0,width-1); py = clamp(py,0,height-1);
-  const ix = Math.floor(px), iy = Math.floor(py), fx = px-ix, fy = py-iy;
-  const at = (i,j,c) => pixels[(Math.min(j,height-1)*width + Math.min(i,width-1))*4+c]/255;
-  return weights.map((_,c) => (1-fy)*((1-fx)*at(ix,iy,c)+fx*at(ix+1,iy,c))+
-   fy*((1-fx)*at(ix,iy+1,c)+fx*at(ix+1,iy+1,c)));
+// Independent pixel-space reference. Pixel centres use integer indices, bottom-left origin.
+const diagonal=Math.SQRT1_2;
+const ring=[[1,0],[diagonal,diagonal],[0,1],[-diagonal,diagonal],[-1,0],[-diagonal,-diagonal],[0,-1],[diagonal,-diagonal]];
+const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
+const minus=(a,b)=>a.map((v,i)=>v-b[i]);
+const scale=(a,s)=>a.map(v=>v*s);
+const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+function smooth(lo,hi,v){const t=clamp((v-lo)/(hi-lo),0,1);return t*t*(3-2*t);}
+
+export function blendPixel(pixels,width,height,x,y,radius,strength,pixelRatio=1) {
+ const index=4*(y*width+x), original=Array.from(pixels.subarray(index,index+3));
+ if(!strength)return original;
+ function sample([offsetX,offsetY]){
+  const px=clamp(x+offsetX,0,width-1),py=clamp(y+offsetY,0,height-1);
+  const ix=Math.floor(px),iy=Math.floor(py),nextX=Math.min(width-1,ix+1),nextY=Math.min(height-1,iy+1);
+  const read=(i,j,c)=>pixels[4*(j*width+i)+c]/255;
+  return [0,1,2].map(c=>(1-(py-iy))*((1-(px-ix))*read(ix,iy,c)+(px-ix)*read(nextX,iy,c))+
+   (py-iy)*((1-(px-ix))*read(ix,nextY,c)+(px-ix)*read(nextX,nextY,c)));
  }
- const center = read(x,y), left = read(x-1,y), below = read(x,y-1);
- const dx = read(x+1,y).map((v,c)=>v-left[c]), dy = read(x,y+1).map((v,c)=>v-below[c]);
- const dot = (a,b) => weights.reduce((sum,w,c)=>sum+w*a[c]*b[c],0);
- const xx = dot(dx,dx), yy = dot(dy,dy), xy = dot(dx,dy);
- const k = .83/(xx+yy+.003);
- const sample = (i,j) => read(x+radius*.55*((1-k*xx)*i-k*xy*j),
-  y+radius*.55*((1-k*yy)*j-k*xy*i)).map((v,c)=>v-center[c]);
- const shift = [0,0,0];
- let total = 0;
- for (const i of [-1,1]) for (const j of [-1,1]) {
-  const values = [sample(i,0),sample(0,j),sample(i,j),sample(1.65*i,1.65*j),
-   read(x+i,y).map((v,c)=>v-center[c]),read(x,y+j).map((v,c)=>v-center[c])];
-  const mean = [0,0,0];
-  let variance = 0;
-  for(let c=0;c<3;c++){
-   let second = 0;
-   for(let n=0;n<6;n++){
-    const w = (n===2?1.5:n>=4?.75:1)/7;
-    mean[c] += w*values[n][c]; second += w*values[n][c]**2;
-   }
-   variance += weights[c]*(second-mean[c]**2);
+ const sites=ring.map(p=>scale(p,radius)), colors=sites.map(sample);
+ let span=0,pair=0;
+ for(let i=0;i<4;i++){
+  const d=minus(colors[i+4],colors[i]),s=dot(d,d);
+  if(s>span){span=s;pair=i;}
+ }
+ if(span<.0144)return original;
+ const axis=scale(minus(colors[pair+4],colors[pair]),1/span), middle=mix(colors[pair],colors[pair+4],.5);
+ const signed=color=>dot(minus(color,middle),axis);
+ const mask=colors.map(c=>signed(c)>0),inside=mask.filter(Boolean).length;
+ const crossings=sites.map((_,i)=>i).filter(i=>mask[i]!==mask[(i+1)%8]);
+ if(inside<2||inside>6||crossings.length!==2)return original;
+ function fit(i){
+  let a=sites[i],b=sites[(i+1)%8],sa=signed(colors[i]),sb=signed(colors[(i+1)%8]);
+  for(let n=0;n<3;n++){
+   const p=mix(a,b,.5),s=signed(sample(p));
+   if((s>0)===(sa>0)){a=p;sa=s;}else{b=p;sb=s;}
   }
-  const w = (1+900*Math.max(0,variance))**-2;
-  total += w;
-  for(let c=0;c<3;c++) shift[c] += w*mean[c];
+  const p=mix(a,b,Math.abs(sa)/Math.max(.00001,Math.abs(sa)+Math.abs(sb)));
+  const [px,py]=p;
+  const gradient=[signed(sample([px+1,py]))-signed(sample([px-1,py])),
+                  signed(sample([px,py+1]))-signed(sample([px,py-1]))];
+  const size=Math.hypot(...gradient);
+  return {p,size,n:scale(gradient,1/(size||1))};
  }
- const contrast = Math.max(...shift.map(v=>Math.abs(v/total)));
- const t = clamp((contrast-.11)/.20,0,1);
- return center.map((v,c)=>Math.round(255*(v+strength*(1-t*t*(3-2*t))*shift[c]/total)));
+ const [a,b]=crossings.map(fit),sharpness=Math.min(a.size,b.size);
+ const alignment=clamp(dot(a.n,b.n),-1,1);
+ if(sharpness<.24||alignment<-.6)return original;
+ const turn=dot(minus(b.p,a.p),minus(a.n,b.n))>=0?1:-1;
+ const da=-dot(a.p,a.n),db=-dot(b.p,b.n),d=turn*Math.min(turn*da,turn*db);
+ const k=radius*Math.min(1.6,1.35*(1-alignment)),h=Math.max(0,1-Math.abs(da-db)/Math.max(.0001,k));
+ const px=(x+.5)/pixelRatio,py=(y+.5)/pixelRatio;
+ const bend=[Math.sin(.116*py+.037*px+1.4*Math.sin(.041*px-.025*py)),
+             Math.sin(.109*px-.049*py+1.2*Math.sin(.033*py+.019*px))];
+ const widthK=Math.max(.25,k),g=mix(a.n,b.n,smooth(-widthK,widthK,turn*(da-db)));
+ const offset=(-turn*.25*k*h*h+.31*radius*dot(bend,g))*strength*smooth(.24,.54,sharpness)*smooth(.12,.30,Math.sqrt(span));
+ if(Math.abs(d)>Math.abs(offset)+1.25||Math.abs(offset)<.005)return original;
+ return sample(scale(g,offset/Math.max(dot(g,g),.22))).map(v=>Math.round(v*255));
 }
