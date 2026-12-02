@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {SURF_PARTICLES} from './shore-break.js';
 import {visitFloatingWrack,WRACK_CAPACITY} from './coastal-sea.js';
 
 // Breakers retain their physical world position as the camera moves.
@@ -12,17 +13,17 @@ export class WhitewaterView{
   const geometry=new THREE.InstancedBufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));geometry.setIndex([0,1,2,0,2,3]);
   this.attrs={};for(const [name,n] of [['packet',4],['axis',3],['style',4]]){
-   this.attrs[name]=new THREE.InstancedBufferAttribute(new Float32Array((384+WRACK_CAPACITY)*n),n);
+   this.attrs[name]=new THREE.InstancedBufferAttribute(new Float32Array((384+WRACK_CAPACITY+SURF_PARTICLES)*n),n);
    geometry.setAttribute(name,this.attrs[name]);
   }
   geometry.instanceCount=0;
   const material=new THREE.ShaderMaterial({uniforms,depthWrite:false,transparent:true,
-   vertexShader:wave+`flat varying vec3 centerView,surfaceNormal;attribute vec4 packet,style;attribute vec3 axis;uniform vec2 viewport;varying vec2 gaussian;varying vec4 appearance;
+   vertexShader:wave+`flat varying vec3 centerView,surfaceNormal;attribute vec4 packet,style;attribute vec3 axis;uniform vec2 viewport;varying vec2 gaussian;varying vec4 appearance;flat varying vec2 brushSeed;
    #ifdef COASTAL_PIGMENT
     varying vec2 brushUV;
    #endif
    void main(){
-    vec3 p=packet.xyz;
+    vec3 p=packet.xyz;brushSeed=axis.xz+packet.w;
     vec2 slope=vec2(0.);
     if(style.z<.5){p.y+=elevation(p.xz)+.018;slope=waterSlope(p.xz);}
     vec3 c=(viewMatrix*vec4(p,1.)).xyz;centerView=c;surfaceNormal=mat3(viewMatrix)*normalize(vec3(-slope.x,1.,-slope.y));float z=max(.03,-c.z);
@@ -49,11 +50,11 @@ export class WhitewaterView{
     gl_Position=clip;appearance=style;appearance.x*=smoothstep(.35*bound,2.*bound,z);
     appearance.x*=sqrt(max(0.,xx*yy-xy*xy)/max(.00001,(xx+minPixel)*(yy+minPixel)-xy*xy));
    }`,
-   fragmentShader:lighting+`uniform mat4 projectionMatrix;uniform vec2 viewport;uniform sampler2D bulkDepth;uniform float submerged;
+   fragmentShader:lighting+`uniform mat4 projectionMatrix;uniform vec2 viewport;uniform sampler2D bulkDepth,foamHistory;uniform float submerged;
    #ifdef COASTAL_PIGMENT
     varying vec2 brushUV;uniform sampler2D grainMap;uniform vec4 coastalWater;
    #endif
-   flat varying vec3 centerView,surfaceNormal;varying vec2 gaussian;varying vec4 appearance;void main(){
+   flat varying vec3 centerView,surfaceNormal;varying vec2 gaussian;varying vec4 appearance;flat varying vec2 brushSeed;void main(){
     gl_FragDepth=gl_FragCoord.z;
     if(appearance.z<.5){
      vec2 uv=gl_FragCoord.xy/viewport;
@@ -73,9 +74,13 @@ export class WhitewaterView{
     #ifdef COASTAL_PIGMENT
      if(coastalWater.x>.5 && appearance.z<.5)alpha*=exp2((texture2D(grainMap,brushUV).a-.5)*.9);
     #endif
+    if(appearance.w>=2.){
+     float grains=texture2D(foamHistory,gaussian*vec2(.29,.43)+brushSeed).b;
+     alpha*=.20+.77*grains;
+    }
     if(alpha<.005)discard;
     vec3 sky=env(vec3(0,1,0),1.);
-    vec3 tint=mix(vec3(.94,.98,1.),vec3(.95,.79,.48),max(appearance.w,0.)*.7);
+    vec3 tint=mix(vec3(.94,.98,1.),vec3(.95,.79,.48),clamp(appearance.w>=2.?appearance.w-2.:appearance.w,0.,1.)*.7);
     vec3 light=(sky+vec3(.43))*tint;
     if(appearance.w<0.)light=sky*mix(vec3(.14,.15,.055),vec3(.39,.25,.09),-appearance.w-1.);
     #ifdef COASTAL_PIGMENT
@@ -101,6 +106,10 @@ export class WhitewaterView{
    this.attrs.packet.setXYZW(count,p.x,spray?p.y:(p.relief??0),p.z,size);
    this.attrs.axis.setXYZ(count,spray?p.vx:-p.dz,spray?p.vy+.001:0,spray?p.vz:p.dx);
    this.attrs.style.setXYZW(count++,alpha,spray?1.7:p.aspect,spray?1:0,foam?sea.organicLoad:0);
+  });
+  sea.shoreBreak?.particles(camera.position,(x,y,z,r,dx,dy,dz,aspect,alpha,airborne,pigment)=>{
+   this.attrs.packet.setXYZW(count,x,y,z,r);this.attrs.axis.setXYZ(count,dx,dy,dz);
+   this.attrs.style.setXYZW(count++,alpha,aspect,airborne?1:0,pigment);
   });
   visitFloatingWrack(sea,camera.position,resources?.wrack??1,(x,z,size,angle,aspect,fade,pigment)=>{
    this.attrs.packet.setXYZW(count,x,.006,z,size);

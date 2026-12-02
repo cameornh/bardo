@@ -1,6 +1,7 @@
 import {LOCAL_IMPULSE_REACH} from './ground-tools.js';
 import {windAt} from './wind.js';
 import {crestFrame,crestLevel,lipPoint} from './breaking-wave.js';
+import {ShoreBreak} from './shore-break.js';
 import {Whitewater} from './whitewater.js';
 import {FoamHistory} from './coastal-sea.js';
 // A multiscale deep-water wind sea. Authoring units are metres and seconds.
@@ -129,6 +130,8 @@ export class WindSea {
  get coastal(){return this.coast;}
  set coastal(value){
   this.coast=value;
+  const land=value?.land;
+  if(this.shoreBreak?.land!==land)this.shoreBreak=typeof land?.height==='function'?new ShoreBreak(this,land):null;
   const band=this.bands[1],seed=value?.land?.seed??(value?.land?0:null);
   if(seed===(band.swellSeed??null))return;
   band.swellSeed=seed;band.swell=seed===null?null:gulfWaves(band,seed);
@@ -178,7 +181,12 @@ export class WindSea {
   }
   flow.x*=waveFactor;flow.z*=waveFactor;flow.y*=waveFactor;return flow;
  }
- height(x,z){let y=this.baseHeight(x,z);for(const c of this.crests)y+=crestLevel(c,x,z);return y;}
+ height(x,z){
+  let y=this.baseHeight(x,z);
+  if(this.shoreBreak)y+=this.shoreBreak.height(x,z,y);
+  for(const c of this.crests)y+=crestLevel(c,x,z);
+  return y;
+ }
  baseHeight(x,z){
   let y=this.bulk(x,z);
   for(const p of this.ripples){const dist=Math.hypot(x-p.x,z-p.z),age=this.time-p.t,q=dist-2*age;

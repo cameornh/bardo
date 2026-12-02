@@ -1,4 +1,5 @@
 import {cloudShadowGLSL,cloudSkyGLSL} from './coastal-clouds.js';
+import {shoreFrameGLSL} from './shore-break-view.js';
 import {BreakingGrid,breakerVertex} from './breaking-grid.js';
 import {scoopProfile} from './ocean.js';
 import * as THREE from 'three';
@@ -54,6 +55,8 @@ export class OceanView{
    #ifdef BREAKING_GRID
    ${breakerVertex}
    #else
+   ${shoreFrameGLSL}
+   varying vec3 dxOffset,dzOffset;varying vec2 referenceXZ;varying float lipAir;
    attribute float spacing;
    #endif
    void main(){
@@ -61,28 +64,21 @@ export class OceanView{
     refineOcean(surface);
     #else
     surface=(modelMatrix*vec4(position,1.)).xyz;
-    surface.y=surfaceHeight(surface.xz,spacing);
+    surface.y=surfaceHeight(surface.xz,spacing);referenceXZ=surface.xz;dxOffset=vec3(0.);dzOffset=vec3(0.);foldShore(surface,dxOffset,dzOffset,lipAir);
     #endif
     vec4 clip=projectionMatrix*viewMatrix*vec4(surface,1.);
     gl_Position=finiteBed?clip:vec4(clip.xy,min(clip.z,clip.w*.9999997),clip.w);}`,
    fragmentShader:'#define MARINE_ENVIRONMENT\n'+wave+lighting+medium+cloudSkyGLSL+cloudShadowGLSL+interfaceOptics+coastalRippleOptics+coastalSeaOptics+`varying vec3 surface;
-   #ifdef BREAKING_GRID
    varying vec3 dxOffset,dzOffset;
-   varying vec2 referenceXZ;
-   #endif
+   varying vec2 referenceXZ;varying float lipAir;
    void main(){
     if(finiteBed&&gl_FragCoord.z>=texelFetch(sceneDepth,ivec2(gl_FragCoord.xy),0).r)discard;
     float dShore=coastalWater.x>.5?cwShoreDist(surface.xz,coastalWater.zw):0.;
-    #ifdef BREAKING_GRID
-    vec2 slope=waterSlopeAtShore(referenceXZ,coastalWater.x>.5?cwShoreDist(referenceXZ,coastalWater.zw):0.);
+    vec2 slope=waterSlopeAtShore(referenceXZ,dShore);
     vec3 area=cross(vec3(0.,slope.y,1.)+dzOffset,vec3(1.,slope.x,0.)+dxOffset);
     vec3 n=area*inversesqrt(max(1.e-10,dot(area,area)));
     float air=.49*smoothstep(.35,1.18,1.-area.y);
-    #else
-    vec2 slope=waterSlopeAtShore(surface.xz,dShore);
-    vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
-    float air=0.;
-    #endif
+
     float span=max(length(dFdx(surface.xz)),length(dFdy(surface.xz)));
     if(coastalWater.x>.5){
      vec2 ripple=filteredRippleSlope(surface.xz,surface.y,span);
@@ -90,7 +86,7 @@ export class OceanView{
     }
     vec3 radiance=opticalSurface(surface,n,-1.,air);
     if(coastalWater.x>.5){
-     radiance=seaRadiance(radiance,surface,slope,dShore,span,air);
+     radiance=seaRadiance(radiance,surface,slope,dShore,span,max(air,lipAir),n);
      float swaleZone=smoothstep(24.,46.,dShore)*(1.-smoothstep(195.,235.,dShore));
      radiance=mix(radiance,radiance*vec3(.86,.84,.68)+vec3(.018,.016,.008)*(1.-clamp(length(radiance),0.,1.)),swaleZone*.55);
     }

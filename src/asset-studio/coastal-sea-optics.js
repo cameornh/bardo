@@ -1,10 +1,45 @@
 // Render at the actual water intersection. The optical skin uses metres in the
 // survey and stays attached to the same clock and fields as the moving surface.
+import {SURF_COLUMNS,SURF_STEP} from './shore-break.js';
+
 export const coastalSeaOptics = /* glsl */`
  uniform vec4 seaLife; // bloom, organic load, plankton food, foam history interpolation
  uniform sampler2D foamHistory;
  uniform float windWhitecaps;
  uniform vec2 surfaceDrift;
+ uniform sampler2D surfSections;uniform vec2 surfWindow;
+ // Aerated rollers spread into bubble rafts. The wake is carried shoreward
+ // from the continuous impact line and thins into holes and connecting films.
+ float breakerWash(vec2 p,float organic,float span,float pocket,vec2 cells){
+  if(surfWindow.y==0.)return 0.;
+  float col=dot(p,vec2(.906308,-.422618))/${SURF_STEP}.-surfWindow.x;
+  float vis=1.-smoothstep(95.,145.,length(p-cameraPosition.xz));
+  if(col<0.||col>=${SURF_COLUMNS-1}.||vis==0.)return 0.;
+  int i=int(floor(col));float c=dot(p,vec2(.422618,.906308)),foam=0.;
+  for(int k=2;k<5;k++){
+   vec4 l=texelFetch(surfSections,ivec2(i,k),0),r=texelFetch(surfSections,ivec2(i+1,k),0);
+   vec4 s=mix(l,r,fract(col));
+   // Across a cycle rollover, the oldest record is already fully drained.
+   if(abs(l.y-r.y)>5.)s=fract(col)<.5?l:r;
+   float t=s.y,life=3.0+4.*organic;
+   if(t<-.45||t>=life||s.w<.01)continue;
+   float age=max(t,0.),run=sqrt(9.81*s.z)*.72;
+   float front=s.x+run*age/(1.+.15*age);
+   float broad=s.z*(.65+.93*age)+.14;
+   if(abs(c-front)>3.6*broad)continue;
+   vec2 material=vec2(dot(p,vec2(.906308,-.422618)),(c-front)/(1.+.34*age));
+   float swirl=cwNoise(material*vec2(.29,.69)+vec2(.36*age,2.1));
+   float bubbles=cwNoise(material*vec2(1.36,1.87)+vec2(2.7,-1.4)*swirl);
+   float ribbon=(c-front)/broad+(swirl-.5)*1.45+(pocket-.5)*.68;
+   float veil=exp(-ribbon*ribbon*1.35)*smoothstep(-.45,.10,t)*(1.-smoothstep(.45,life,t));
+   float films=1.-smoothstep(.045,.22,abs(bubbles-.48));
+   films=mix(films,.48,smoothstep(.12,.63,span));
+   float fresh=.77+.21*cells.x-.33*smoothstep(.60,.82,bubbles);
+   float coverage=mix(fresh,.06+.86*films+.48*cells.x*smoothstep(.18,.60,swirl),smoothstep(.24,2.6,age));
+   foam=max(foam,s.w*veil*coverage);
+  }
+  return foam*vis;
+ }
  vec2 surfCoverage(vec3 surface,vec2 slope,float shore,float span,out float churn){
   float gulf=1.-smoothstep(6.,22.,shore);
   float bay=smoothstep(240.,270.,shore);
@@ -41,9 +76,9 @@ export const coastalSeaOptics = /* glsl */`
   float saltWater=max(gulf,.43*bay);
   float tips=front*smoothstep(.18,.62,pocket)*(.18+.49*filament+.58*cells.x);
   float aerated=front*shoal*smoothstep(.10,.70,spilling+.48*rise)*(.5+.5*pocket);
-  return saltWater*vec2(aerated+tips*(.78+.22*shoal),trail*(.55+.57*shoal)*filament*(.35+.65*pocket));
+  return saltWater*vec2(breakerWash(surface.xz,seaLife.y,span,pocket,cells)+aerated+tips*(.78+.22*shoal),trail*(.55+.57*shoal)*filament*(.35+.65*pocket));
  }
- vec3 seaRadiance(vec3 light,vec3 p,vec2 slope,float shore,float span,float air){
+ vec3 seaRadiance(vec3 light,vec3 p,vec2 slope,float shore,float span,float air,vec3 normal){
   if(shore>=22.&&shore<=240.)return light;
   float churn;
   vec2 coverage=surfCoverage(p,slope,shore,span,churn);
@@ -52,10 +87,22 @@ export const coastalSeaOptics = /* glsl */`
   vec3 waterTint=vec3(.030,.066,.040);
   float marine=max(1.-smoothstep(6.,22.,shore),smoothstep(240.,270.,shore));
   light=mix(light,light*vec3(.88,.95,.87)+incident*waterTint,.12*marine*clamp(seaLife.z,0.,2.));
-  vec3 foam=incident*foamColor;
+  // The lower side of a hooked lip sees water across the hollow instead
+  // of a full sky hemisphere. A thin sunlit edge still transmits blue-green.
+  float hollow=air*(1.-smoothstep(-.72,.36,normal.y));
+  light*=1.-.53*hollow;
+  light+=incident*vec3(.012,.061,.052)*hollow*max(0.,-dot(normal,sunDirection));
+  vec3 foam=(.82*incident+.18*dot(incident,vec3(.213,.715,.072)))*foamColor;
   float distanceInWater=submerged>.5?length(cameraPosition-p):0.;
   if(submerged>.5)foam=inWater(foam,distanceInWater);
-  light=mix(light,foam,clamp(coverage.x+.78*coverage.y,0.,.89));
+  float jet=0.;
+  if(air>.001){
+   vec2 film=p.xz+vec2(1.1,-.4)*p.y-surfaceDrift;
+   float breakup=cwNoise(film*2.1+1.6*cwNoise(film*.51));
+   float pores=texture2D(foamHistory,film*vec2(.63,.84)+breakup).b;
+   jet=air*(.41+1.48*smoothstep(.22,.72,breakup)+.52*pores);
+  }
+  light=mix(light,foam,clamp(coverage.x+.78*coverage.y+jet,0.,.97));
   if(seaLife.x<=0.||marine<=0.)return light;
   // Dense surface aggregations occupy irregular streaks. Only stressed cells
   // flash. A local tool or impact can excite an otherwise perfectly quiet pocket.

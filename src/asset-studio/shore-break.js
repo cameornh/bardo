@@ -1,0 +1,151 @@
+// A crest is a continuous curve in alongshore material coordinates. Two
+// neighbouring soundings describe the SAME swell cycle, including where it
+// starts to peel. No individual breaker meshes or overlapping wave patches.
+import {ALONG_DIR_X as ax,ALONG_DIR_Z as az,INLAND_DIR_X as nx,INLAND_DIR_Z as nz} from './coastal-climate.js';
+import {shoreTop,shoreProfilePoint} from './shore-profile.js';
+const tau=2*Math.PI;
+export const SURF_STEP=2,SURF_COLUMNS=161,SURF_PARTICLES=1800;
+const smooth=(lo,hi,v)=>{const t=Math.max(0,Math.min(1,(v-lo)/(hi-lo)));return t*t*(3-2*t);};
+const along=(x,z)=>ax*x+az*z,cross=(x,z)=>nx*x+nz*z;
+const jetQ=.38,jetTip=shoreProfilePoint(jetQ),crownQ=.12,crown=shoreProfilePoint(crownQ);
+const hash=(k,n)=>{let v=Math.imul(k^n,0x45d9f3b);v=Math.imul(v^(v>>>16),0x45d9f3b);return ((v^(v>>>16))>>>0)/4294967296;};
+
+export class ShoreBreak{
+ constructor(sea,land){
+  this.sea=sea;this.land=land;this.sites=new Map();
+ }
+ site(i){
+  const sea=this.sea,band=sea.bands[1],amp=band.swellAmplitude,tide=sea.seaLevel;
+  let site=this.sites.get(i);
+  const tick=Math.floor((sea.time??0)*.5+i*.618034);
+  if(site&&site.tide===tide&&site.amp===amp&&site.bed===sea.bedHeight){
+   if(!site.bed||site.bedTick===tick)return site;
+   site.bedTick=tick;
+   if(site.wet&&Math.abs(site.bed(site.x,site.z)-site.bedAtBreak)<.025)return site;
+  }
+  // Trace the Gulf-facing bed from offshore. A wave can plunge on the bar
+  // before reaching the inner beach. A changing tide moves the break line.
+  const a=i*SURF_STEP;
+  const coast=-this.land.shoreDistance(ax*a,az*a);
+  const bed=sea.bedHeight??((x,z)=>this.land.height(x,z));
+  const target=tide-(.08+amp*1.48)/.78;
+  let d=-58,last=bed(ax*a+nx*(coast+d),az*a+nz*(coast+d));
+  let wet=false;
+  for(let next=d+3;next<=23;next+=3){
+   const h=bed(ax*a+nx*(coast+next),az*a+nz*(coast+next));
+   if(h>=target&&last<target){d=next-3+3*(target-last)/(h-last);wet=true;break;}
+   last=h;d=next;
+  }
+  const start=coast+d,x=ax*a+nx*start,z=az*a+nz*start,w=band.swell[0];
+  site={start,tide,amp,x,z,wet,bedTick:tick,bedAtBreak:bed(x,z),bed:sea.bedHeight,time:NaN,phase:w.kx*x+w.kz*z+w.phase,omega:w.omega,
+   group:band.swell.slice(1).map(v=>({phase:v.kx*x+v.kz*z+v.phase,omega:v.omega,weight:v.weight})),rows:[null,null]};
+  if(this.sites.size>=512&&!this.sites.has(i))this.sites.delete(this.sites.keys().next().value);
+  this.sites.set(i,site);return site;
+ }
+ event(site,cycle){
+  // The leading spectral train supplies the arrival time. Crossing trains
+  // modulate plunge strength and where along the same front collapse starts.
+  const arrival=(tau*cycle+site.phase)/site.omega;
+  let group=1,phaseShift=0;
+  for(const w of site.group){
+   const phase=w.phase-w.omega*arrival;
+   group+=w.weight*.7*Math.cos(phase);phaseShift+=w.weight*Math.sin(phase);
+  }
+  const peak=arrival+phaseShift/(site.omega*(.7+group));
+  const h=site.amp*group,width=.12+1.65*h;
+  return {peak,width,start:site.start+.65*(group-1),duration:1.85+.88*Math.sqrt(width),
+   speed:Math.sqrt(9.81*(.12+1.25*h)),strength:Number(site.wet)*1.17*smooth(.035,.34,h)*(.88+.13*group)};
+ }
+ at(e,time){
+  const age=(time-e.peak)/e.duration+.46;
+  const gain=e.strength*smooth(0,.43,age)*(1-smooth(.64,1,age));
+  return [e.start+(time-e.peak)*e.speed,e.width,gain,gain*(1-.86*smooth(.44,.80,age))];
+ }
+ section(i){
+  const site=this.site(i),time=this.sea.time;
+  if(site.time===time)return site;
+  const cycle=Math.floor((site.omega*time-site.phase)/tau+.5),row=cycle&1;
+  if(site.cycle!==cycle){
+   site.cycle=cycle;site.event=this.event(site,cycle);
+   site.history=[site.event,this.event(site,cycle-1),this.event(site,cycle-2)];
+  }
+  site.rows[row]=this.at(site.event,time);site.rows[1-row]=null;site.time=time;
+  return site;
+ }
+ // Piecewise linear interpolation of *coefficients*, then evaluate the curve.
+ // A disappearing cycle has zero gain at the join, never a jump in position.
+ sample(a,row){
+  const f=a/SURF_STEP,i=Math.floor(f),u=f-i,l=this.section(i).rows[row],r=this.section(i+1).rows[row];
+  if(!l&&!r)return null;
+  const x=l??r,y=r??l;
+  return [x[0]+u*(y[0]-x[0]),x[1]+u*(y[1]-x[1]),(1-u)*(l?.[2]??0)+u*(r?.[2]??0),(1-u)*(l?.[3]??0)+u*(r?.[3]??0)];
+ }
+ height(x,z,base){
+  if(this.sea.speed<.1)return 0;
+  const a=along(x,z),c=cross(x,z),i=Math.floor(a/SURF_STEP);
+  if(Math.abs(c-this.site(i).start)>14)return 0;
+  let y=0;
+  for(let row=0;row<2;row++){
+   const s=this.sample(a,row);
+   if(!s||s[2]<1e-6||Math.abs(c-s[0])>2.1*s[1])continue;
+   // Choose the upper intersection when the sheet has overturned.
+   const q=(c-s[0])/s[1],datum=base??this.sea.baseHeight(x,z);
+   y+=shoreTop(q,s[2],(ref,h)=>{
+    const shift=(ref-q)*s[1];
+    return this.sea.baseHeight(x+nx*shift,z+nz*shift)-datum+h*s[1]*s[3];
+   });
+  }
+  return y;
+ }
+ // Deterministic emission sites along a material crest. Spray is ejected at
+ // impact. Smaller droplets linger in wind; bubble rafts ride the backwash.
+ particles(eye,visit){
+  const sea=this.sea;if(sea.speed<.1||Math.abs(this.land.shoreDistance(eye.x,eye.z))>100)return;
+  const center=along(eye.x,eye.z),step=1.6;
+  let count=0;
+  for(let j=Math.floor((center-57)/step);j<=Math.ceil((center+57)/step);j++){
+   const key=Math.imul(j,73856093)^this.land.seed;
+   const a=(j+.18+.64*hash(key,37))*step;
+   const i=Math.floor(a/SURF_STEP),u=a/SURF_STEP-i,l=this.section(i),r=this.section(i+1);
+   const cycle=Math.floor((l.omega*sea.time-l.phase)/tau+.5);
+   for(let k=cycle-2;k<=cycle+1;k++){
+    // Recover prior impacts analytically even on entering the coast after a long absence.
+    const left=l.history[l.cycle-k]??this.event(l,k),right=r.history[r.cycle-k]??this.event(r,k);
+    const mix=name=>left[name]+u*(right[name]-left[name]);
+    const peak=mix('peak'),duration=mix('duration'),w=mix('width'),speed=mix('speed'),strength=mix('strength');
+    const age=sea.time-peak;
+    if(strength<.05||age<-.28*duration||age>7.5)continue;
+    const id=key^Math.imul(k,19349663);
+    for(let n=0;n<30;n++){
+     const foam=n<5,mist=n>=21,spindrift=n>=25;
+     const stripping=spindrift?smooth(6,17,sea.speed):1;
+     if(!stripping)continue;
+     const seed=id^Math.imul(n+1,83492791),r1=hash(seed,1),r2=hash(seed,2),r3=hash(seed,3);
+     const birth=duration*((spindrift?-.28:mist?.09:foam?.13:-.08)+.29*r1);
+     const t=age-birth,vy=(1.6+2.6*r3)*Math.sqrt(w);
+     const life=foam?2.6+4.1*sea.organicLoad:mist?.85+1.25*r2:2*vy/9.81;
+     if(t<=0||t>=life)continue;
+     const launch=this.at({peak,start:mix('start'),duration,width:w,speed,strength},peak+birth);
+     const tip=spindrift?crown:jetTip;
+     const c=launch[0]+w*((spindrift?crownQ:jetQ)+launch[2]*tip[0]);
+     const lipHeight=w*launch[3]*tip[1];
+     const shoreTravel=foam?.48*speed*t:mist?.27*speed*t:(.57+.72*r1)*speed*t;
+     const windTime=mist?.24*t*t:foam?.025*t:.025*t*t;
+     const lateral=a+step*(hash(seed,41)-.5)+(r3-.5)*(foam?1.1:.85)*t;
+     const x=ax*lateral+nx*(c+shoreTravel)+sea.airX*windTime,z=az*lateral+nz*(c+shoreTravel)+sea.airZ*windTime;
+     const fade=1-smooth(36,54,Math.hypot(x-eye.x,z-eye.z));if(!fade)continue;
+     const airborne=mist||!foam,portion=t/life;
+     // Return droplets to their local moving waterline. Fine aerosol stays
+     // aloft after the heavier ballistic droplets fall back through the lip.
+     const y=foam?.025:sea.baseHeight(x,z)+(mist?lipHeight+.12*w+(.45+.65*r3)*t:lipHeight*(1-portion)+vy*t-4.905*t*t);
+     const size=foam?w*(.17+.24*r2)*(1+.7*portion):mist?(.075+.12*r1+.32*t)*Math.sqrt(w):(.018+.048*r2)*Math.sqrt(w);
+     const alpha=stripping*strength*fade*smooth(0,.11,portion)*(1-smooth(.40,1,portion))*(foam?.72:mist?.16:.78);
+     if(alpha<.006)continue;
+     visit(x,y,z,size,foam?ax:mist?sea.airX+.001:nx*speed,foam?0:mist?.7:vy-9.81*t,
+      foam?az:mist?sea.airZ:nz*speed,foam?2.5+2*r3:mist?1.65:1.6,alpha,airborne,foam?2+sea.organicLoad:0);
+     if(++count===SURF_PARTICLES)return;
+    }
+   }
+  }
+ }
+}

@@ -2,6 +2,7 @@ import * as T from 'three';
 import {wetlandGLSL} from './wetland.js';
 import {sandReliefShader} from './ground-surface.js';
 import {waveHeight} from './wave-surface.js';
+import {shoreFrameGLSL} from './shore-break-view.js';
 import {breakerVertex} from './breaking-grid.js';
 import {coastalRippleOptics} from './coastal-ripple-optics.js';
 
@@ -39,11 +40,11 @@ export const coastalCausticReceiver=coordinates+/* glsl */`
 
 function makeHeightSurface(source,breaking,uniforms){
  const material=new T.ShaderMaterial({uniforms,side:T.DoubleSide,
-  vertexShader:waveHeight+wetlandGLSL+sandReliefShader+coordinates+(breaking?breakerVertex:'attribute float spacing;')+`
+  vertexShader:waveHeight+wetlandGLSL+sandReliefShader+coordinates+(breaking?breakerVertex:shoreFrameGLSL+'attribute float spacing;')+`
    varying vec2 levels;
    void main(){
     vec3 surface;
-    ${breaking?'refineOcean(surface);':'surface=(modelMatrix*vec4(position,1.)).xyz;surface.y=surfaceHeight(surface.xz,spacing);'}
+    ${breaking?'refineOcean(surface);':'surface=(modelMatrix*vec4(position,1.)).xyz;surface.y=surfaceHeight(surface.xz,spacing);vec3 u=vec3(0.),v=vec3(0.);foldShore(surface,u,v);'}
     float bed=landHeight(surface.xz);
     if(granular)bed+=sandHeight(surface.xz)+localSurface(surface.xz).x;
     levels=vec2(surface.y,bed);
