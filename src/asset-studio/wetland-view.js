@@ -6,6 +6,7 @@ import {CoastalPropsView} from './coastal-props.js';
 import {CoastalEcologySim} from './coastal-ecology.js';
 import {CoastalFaunaView} from './coastal-fauna.js';
 import {CoastalCaustics,coastalCausticReceiver} from './coastal-caustics.js';
+import {coastalSedimentGLSL} from './coastal-sediment.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
 import {CELL} from './ground-tools.js';
 import {SAND_SIDE,SAND_METRES} from './wind-sand.js';
@@ -270,11 +271,8 @@ export class WetlandView{
      }
      standCover=0.;`)
     .replace('if(granular){',isPatch?'if(false){':'if(granular){'),
-   fragmentShader:(isPatch?'#define SAND_PATCH\n':'')+wetlandGLSL+reflectedSurfaceClip+coastalCausticReceiver+habitat+'varying vec2 duneSlope;\nuniform vec4 coastalClimateA,coastalClimateB;\nuniform int coastalOverlay;\nuniform bool sandPatchActive;\n'+bed.fragmentShader
-    .replace('pigmentFlecks(p,vec3(0,1,0),fleckAmount,base);',`
-     vec2 bedCoord=p.xz+survey;
-     vec3 pigmentPoint=vec3(dot(bedCoord,vec2(.91,.415))*.62,0.,dot(bedCoord,vec2(-.415,.91))*1.32);
-     pigmentFlecks(pigmentPoint,vec3(0,1,0),fleckAmount*mix(1.42,.84,vCoastalA.x),base);`)
+   fragmentShader:(isPatch?'#define SAND_PATCH\n':'')+wetlandGLSL+reflectedSurfaceClip+coastalCausticReceiver+coastalSedimentGLSL+habitat+'varying vec2 duneSlope;\nuniform vec4 coastalClimateA,coastalClimateB;\nuniform int coastalOverlay;\nuniform bool sandPatchActive;\n'+bed.fragmentShader
+    .replace('pigmentFlecks(p,vec3(0,1,0),fleckAmount,base);','')
     .replace(`if(granular){\n   const float d=${sandGradD};\n   float fade=1.-smoothstep(25.,65.,length(cameraPosition.xz-p.xz));\n   vec2 sSlope=vec2(sandHeight(p.xz-vec2(d,0))-sandHeight(p.xz+vec2(d,0)),sandHeight(p.xz-vec2(0,d))-sandHeight(p.xz+vec2(0,d)))/(2.*d);\n   vec2 lSlope=localSurface(p.xz).yz;\n   n=normalize(vec3((sSlope.x+lSlope.x)*fade,1.,(sSlope.y+lSlope.y)*fade));\n  }`,`vec2 sSlope=vec2(0.);float fade=0.;
   if(granular){
    fade=1.-smoothstep(25.,65.,length(cameraPosition.xz-p.xz));
@@ -287,7 +285,8 @@ export class WetlandView{
   }`)
     .replace('float lift=grainSurface(p,vec3(0,1,0),grain,n,base,cameraPosition-p);gl_FragDepth=reliefDepth(gl_FragCoord.z,p,prior,lift,projectionMatrix);',
      `float lift=0.;${isPatch?'gl_FragDepth=localEdited(p.xz,0)?gl_FragCoord.z:min(1.,gl_FragCoord.z+.0006*(1.-gl_FragCoord.z));':'gl_FragDepth=gl_FragCoord.z;'}`)
-    .replace('vec3 prior=n;',`float span=clamp(max(length(dFdx(p.xz)),length(dFdy(p.xz))),0.0001,200.);
+    .replace('vec3 prior=n;',`vec2 bedDx=dFdx(p.xz),bedDy=dFdy(p.xz);
+     float span=clamp(max(length(bedDx),length(bedDy)),0.0001,200.);
      ${isPatch?'if(!granular)discard;':'if(sandPatchActive&&granular&&localEdited(p.xz,0))discard;'}
      if(clipWaves&&belowReflector(p))discard;
      float farMix=${isPatch?'0.':'smoothstep(72.,180.,length(p.xz-cameraPosition.xz))'};
@@ -315,53 +314,11 @@ export class WetlandView{
     float sMod=fade*.18*smoothstep(.05,.45,cfSandMobility)*(1.-Se*.90)/(1.+camDist*.045);
     n=normalize(n+vec3(sSlope.x,0.,sSlope.y)*sMod);
     vec2 wSand=p.xz+survey;
-    if(grain.x>0.){
-     // Aperiodic multi-scale quartz sand relief with smooth footprint & asymptotic distance falloff
-     float macroWash=.6*landNoise(wSand*.055+vec2(3.1,7.4))+.4*landNoise(vec2(wSand.x*.5+wSand.y*.866025,-wSand.x*.866025+wSand.y*.5)*.145-vec2(5.2,1.9));
-     base*=.974+.052*macroWash;
-     float mAA=1./(1.+span*2.2);
-     if(mAA>.02){
-      vec2 mP=vec2(wSand.x*.88295+wSand.y*.46947,-wSand.x*.46947+wSand.y*.88295)*.72;
-      mP+=vec2(landNoise(wSand*.19)-.5,landNoise(wSand*.21+vec2(11.3,-4.7))-.5)*.65;
-      vec3 midGrain=landNoiseSlope(mP);
-      float m0=midGrain.x;
-      vec2 mGrad=mat2(.88295,.46947,-.46947,.88295)*midGrain.yz;
-      n=normalize(n-vec3(mGrad.x,0.,mGrad.y)*(.028*mAA*(1.-Se*.65)));
-      base*=1.+(m0-.5)*.028*mAA;
-     }
-     float fAA=(1./(1.+span*24.0))*(1./(1.+(camDist/14.0)*(camDist/14.0)));
-     if(fAA>.02){
-      mat2 fineA=mat2(.83867,-.54464,.54464,.83867)*5.3;
-      mat2 fineB=mat2(-.39073,-.92050,.92050,-.39073)*17.8;
-      vec3 qa=landNoiseSlope(fineA*wSand),qb=landNoiseSlope(fineB*wSand);
-      float q0=.52*qa.x+.48*qb.x;
-      vec2 qSlope=(.52*(qa.yz*fineA)+.48*(qb.yz*fineB))*.0066*fAA*(1.-Se*.45);
-      n=normalize(n-vec3(qSlope.x,0.,qSlope.y));
-      base*=1.+(q0-.5)*.044*fAA*(1.-Se*.35);
-     }
-    }
-    // Patchy, domain-warped aeolian quartz sand ripples modulated by sand mobility and dry exposure
-    float ripPatch=smoothstep(.28,.80,landNoise(wSand*.085+vec2(4.1,-2.7)));
-    float ripFade=(1./(1.+span*18.0))*(1./(1.+(camDist/26.0)*(camDist/26.0)))*smoothstep(.06,.40,cfSandMobility)*(1.-Se*.88)*ripPatch;
-    if(ripFade>.003){
-     float wAlong=dot(p.xz,coastalClimateB.yz);
-     float ripplePhase=wAlong*22.+(landNoise(wSand*.55)-.5)*4.5;
-     float ripSlope=cos(ripplePhase)*.020*ripFade;
-     n=normalize(n+vec3(coastalClimateB.yz.x,0.,coastalClimateB.yz.y)*ripSlope);
-    }
+    shadeCoastalSediment(grainMap,wSand,bedDx,bedDy,span,coastalClimateB.yz,dShore,
+                        coastalClimateA.x*tideFactor-h,Se,cfSandMobility,grain,fleckAmount,base,n);
     // Twomey / Lekner-Dorf internal-reflection wet sand darkening
     base*=mix(vec3(1.),vec3(.47,.43,.36),pow(Se,.78)*.88);
     float seepFilm=smoothstep(.70,.96,Se);
-    // Wave-sorted & wind-deflated heavy-mineral ilmenite/rutile streaks along foreshore berm
-    float hmZone=smoothstep(-1.5,2.5,dShore)*(1.-smoothstep(22.,44.,dShore));
-    if(hmZone>.005){
-     float alongW=dot(wSand,vec2(.906308,-.422618));
-     float streak=smoothstep(.64,.90,landNoise(vec2(alongW*.18,dShore*.72+sin(alongW*.14)*.85)));
-     float fineSpeck=smoothstep(.76,.95,landNoise(wSand*15.));
-     float hmAA=1./(1.+span*26.0);
-     float microDark=hmZone*(streak*.042+hmAA*fineSpeck*.038*(.4+.6*streak+.3*cfSandMobility));
-     base*=1.-microDark;
-    }
     // Organic humus accumulation in sheltered wet swales and scrub litter
     base=mix(base,vec3(.24,.23,.16),cfOrganicMatter*.42);
     // Bleached white quartz sand in allelopathic Florida rosemary balds

@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8"><title>Shell Island sand texture check</title>
+<style>
+ #asset-studio{display:block!important;height:auto!important}
+ #asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+ #asset-studio .studio-viewport{width:600px;height:378px}
+ body:has(#captures){overflow:auto!important;height:auto}
+ body:has(#captures) #asset-studio{display:none!important}
+ #captures{display:grid;max-width:1200px;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+ figure{margin:0} figure img{width:100%;display:block} pre{white-space:pre-wrap}
+</style>
+<button id="start">Check sand texture and shoreline views</button>
+<script type="module" src="./studio-coastal-sediment.js"></script>
