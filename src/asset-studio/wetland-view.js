@@ -534,7 +534,7 @@ export class WetlandView{
   this.reeds.uniforms.marineAir.value.copy(this.clouds.uniforms.marineAir.value);
   const rawDt=simClock-(this._lastSimClock??simClock);
   this._lastSimClock=simClock;
-  const dt=Math.max(0,Math.min(.08,rawDt));
+  const dt=Math.max(0,Math.min(view.activePhysics?.islandClock ? .25 : .08,rawDt));
   const w=this.weather;
   if(w.mode==='steady'&&(w.bolts.length||w.flashes.length||w.pendingThunder.length||w.surfaceWetness>0.001)){
    w.step(dt,this.land.climate,wind,1);
@@ -569,7 +569,7 @@ export class WetlandView{
   this.land.sandMobilityMultiplier=this.ecology.sandMobilityMultiplier();
   if(view.sea?.coastal)view.sea.coastal.ecoWater=[ecoU.turbidity,ecoU.swaleEutrophy,ecoU.plankton,ecoU.swaleDO];
   if(view.oceanView?.uniforms?.weatherWater)view.oceanView.uniforms.weatherWater.value.set(w.rainIntensity,w.weatherClock,w.fogDensity,w.lightningFlash);
-  this.fauna.sim.stimuli.setPlayer(view.firstPerson?view.camera.position:null,dt);
+  if(!view.activePhysics?.islandClock)this.fauna.sim.stimuli.setPlayer(view.firstPerson?view.camera.position:null,dt);
   this.fauna.update(this.land,view.camera,wind,view.sea,dt,this.ecology,view.activePhysics,w);
   this.fauna.animatePlaced(view,this.land,view.sea,wind);
   this.weatherView?.update(w,view.camera,this.land,view.sea?.seaLevel??this.land.climate?.seaLevelOffset??0,view.oceanView?.uniforms?.submerged?.value??0);

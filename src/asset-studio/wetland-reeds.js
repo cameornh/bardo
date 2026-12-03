@@ -6,7 +6,7 @@ import {ReedTransparency} from './reed-transparency.js';
 import {waveHeight} from './wave-surface.js';
 import {medium} from './water-optics.js';
 import {REED_TILE} from './wetland.js';
-import {wetlandSurfaceGLSL,wetlandSurfaceUniforms} from './wetland-surface.js';
+import {groundGridTriangleHeight,wetlandSurfaceGLSL,wetlandSurfaceUniforms} from './wetland-surface.js';
 import {SPECIES_BY_ID} from './coastal-flora.js';
 import {
  HORIZON_TILE,
@@ -231,6 +231,7 @@ function crownGeometry(asset,materials,lod){
   varying vec4 vRootSand;varying float vDustSpan;
  #endif
  ${seasonVertex}
+ attribute float rootDelta;
  attribute vec4 quadLod,skin,leafRoot,site,siteTrait,siteSlope;
  uniform vec2 viewport,clipHeights;uniform float reedWindTime,reedWindAmp,lodSpeedScale,hazeDensity;uniform vec4 horizonWind,ecoFloraA,ecoFloraB;uniform int reedWaterSide;uniform bool reedMirrorPass;uniform sampler2D poses,angles;
  #if defined(CRISP_FOLIAGE) && REED_LOD < 2
@@ -366,14 +367,11 @@ function crownGeometry(asset,materials,lod){
       float latDist=length(world.xz-site.xz);
       float effConform=siteSlope.w;
       if(latDist>.65&&relH<.45)effConform=max(effConform,smoothstep(.65,1.35,latDist)*(1.-smoothstep(.18,.45,relH)));
-      if(effConform<=.01&&max(abs(site.x-landEye.x),abs(site.z-landEye.y))<10.5){
-       if(granular)world.y+=wetlandVertexSand(site.xz);
+      if(effConform<=.01){
+       world.y+=(sandPatchActive && granular && wetlandLocalEdited(site.xz))?wetlandVertexSand(site.xz):rootDelta;
       }else{
-       float hSite=landHeight(site.xz);
-       vec2 surfXZ=effConform>.01?world.xz:site.xz;
-       float hSurf=effConform>.01?landHeight(world.xz):hSite;
-       if(effConform>.01)world.y+=(hSurf-hSite)*effConform;
-       world.y+=wetlandSurfaceDelta(surfXZ,hSurf);
+       float hSurf=landHeight(world.xz);
+       world.y+=(hSurf-landHeight(site.xz))*effConform+wetlandSurfaceDelta(world.xz,hSurf);
       }
      }else if(siteSlope.w>.01){
       world.y+=((world.x-site.x)*siteSlope.x+(world.z-site.z)*siteSlope.y)*siteSlope.w;
@@ -397,12 +395,13 @@ function crownGeometry(asset,materials,lod){
     world=site.xyz+turn(world,c,s)*size;axis=turn(axis,c,s)*size;width=turn(width,c,s)*size;
     float relH=max(0.,world.y-site.y);
     if(useWetlandSurface){
-     float hSite=landHeight(site.xz);
      float effConform=siteSlope.w;
-     vec2 surfXZ=effConform>.01?world.xz:site.xz;
-     float hSurf=effConform>.01?landHeight(world.xz):hSite;
-     if(effConform>.01)world.y+=(hSurf-hSite)*effConform;
-     world.y+=wetlandSurfaceDelta(surfXZ,hSurf);
+      if(effConform<=.01){
+       world.y+=(sandPatchActive && granular && wetlandLocalEdited(site.xz))?wetlandVertexSand(site.xz):rootDelta;
+      }else{
+       float hSurf=landHeight(world.xz);
+       world.y+=(hSurf-landHeight(site.xz))*effConform+wetlandSurfaceDelta(world.xz,hSurf);
+      }
     }else if(siteSlope.w>.01){
      world.y+=((world.x-site.x)*siteSlope.x+(world.z-site.z)*siteSlope.y)*siteSlope.w;
     }
@@ -740,15 +739,18 @@ export class WetlandReeds{
   }
   const stand=sim.stand;
   const activeCount=stand?.active.size??0,parkedCount=stand?.parked.size??0;
-  if(this.lastPhysics===sim&&this.lastSimSteps===sim.steps&&this.lastTime===sim.time&&
+  if(this.lastPhysics===sim&&this.lastWindSteps===stand?.windWorld?.steps&&this.lastSimSteps===sim.steps&&this.lastTime===sim.time&&
     this.lastActiveCount===activeCount&&this.lastParkedCount===parkedCount&&this.cachedSlots){
    return this.cachedSlots;
   }
   if(this.lastPhysics!==sim){this.filtered=new Map();this.lastPhysics=sim;this.lastTime=undefined;}
   this.filtered??=new Map();
   const dt=Math.max(0,sim.time-(this.lastTime??sim.time));
+  const windSteps=stand?.windWorld?.steps;
+  const windDt=stand?.windRunner?.active?(windSteps-(this.lastWindSteps??windSteps))/120:dt;
+  this.lastWindSteps=windSteps;
   this.lastTime=sim.time;this.lastSimSteps=sim.steps;this.lastActiveCount=activeCount;this.lastParkedCount=parkedCount;
-  const alpha=-Math.expm1(-dt/.055);
+  const localAlpha=-Math.expm1(-dt/.055),windAlpha=-Math.expm1(-Math.max(0,windDt)/.055);
   const slots=this.slotsMap??=new Map();slots.clear();
   const mat=this.poseMat??=new T.Matrix4(),tmpMat=this.poseTmpMat??=new T.Matrix4(),liveKeys=this.liveKeys??=new Set();liveKeys.clear();
   const states=this.poseStates??=[];states.length=0;
@@ -763,6 +765,7 @@ export class WetlandReeds{
   }
   let count=0,slotsKey='';
   for(const state of states){
+   const alpha=state.inverse?windAlpha:localAlpha;
    const site=state.site,parts=this.assets[site.variant].parts,owner=state.inverse?stand.windWorld:sim;
    const sample=state.saved?stand.sample(site):null;
    slots.set(site.id,count);
@@ -927,6 +930,8 @@ export class WetlandReeds{
    }
   }
   if(moved){this.tiles.clear();this.macroTiles.clear();this.horizonTiles.clear();this.signature=undefined;}
+  // All splats on an upright plant share the same triangle under its root.
+  const rootHeight=reedRootSampler(land,view.sand,camera.x,camera.z);
   const slots=this.uploadPoses(view.activePhysics,camera);
   const windDmgByVar=stand?.windDamageByVariant?.()??null;
   const wSpd=wind?.speed??0,wRad=((wind?.heading??0)*Math.PI)/180;
@@ -940,7 +945,7 @@ export class WetlandReeds{
   this.uniforms.horizonWind.value.set(Math.cos(wRad),Math.sin(wRad),Math.min(0.45,Math.max(0,wSpd-3.5)*0.022),avgIntact);
   const speedBucket=Math.round(speedScale*10);
   const slotsKey=this.cachedSlotsKey??'';
-  const dmgSig=(activeSand?.version??0)+','+(stand?.windWorld?.broken??0)+','+(stand?.persistentDamage?.size??0)+','+Math.round(wSpd*2)+','+Math.round((wind?.heading??0)/10);
+  const dmgSig=(view.sand?.version??0)+','+(activeSand?.version??0)+','+(stand?.windWorld?.broken??0)+','+(stand?.persistentDamage?.size??0)+','+Math.round(wSpd*2)+','+Math.round((wind?.heading??0)/10);
   const climateKey=(land.climate?.precipitation??0)+','+(land.climate?.seaLevelOffset??0);
   eye.updateMatrixWorld();
   this.lastUpdateCam??=new T.Matrix4();
@@ -997,7 +1002,19 @@ export class WetlandReeds{
   }
   const dirQuant=[Math.round(this.currCamDir.x*16),Math.round(this.currCamDir.y*16),Math.round(this.currCamDir.z*16)].join(',');
   const signature=[camera.x,camera.y,camera.z].map(v=>Math.floor(v)).join(',')+'/'+dirQuant+'/'+fnvTiles(keep)+'/'+fnvTiles(macroKeep)+'/'+fnvTiles(horizonKeep)+'/'+speedBucket+'/'+slotsKey+'/'+dmgSig+'/'+climateKey;
-  if(signature===this.signature)return;this.signature=signature;
+  if(signature===this.signature){
+   // Membership is quantized to a metre, but the rendered grid slides
+   // continuously under the camera. Keep its root offsets in sync.
+   for(const mesh of this.group.children){
+    const {lod,horizon,conform}=mesh.userData,g=mesh.geometry;
+    if(!mesh.visible||horizon||conform>.01)continue;
+    const {site,rootDelta}=g.attributes;
+    for(let j=0;j<g.instanceCount;j++)rootDelta.setX(j,rootHeight({x:site.getX(j),z:site.getZ(j)},lod));
+    rootDelta.needsUpdate=true;
+   }
+   return;
+  }
+  this.signature=signature;
   for(const key of this.tiles.keys()){const [x,z]=key.split(',').map(Number);if(Math.abs(cx-x)>innerRad||Math.abs(cz-z)>innerRad)this.tiles.delete(key);}
   for(const key of this.macroTiles.keys()){const [x,z]=key.split(',').map(Number);if(Math.abs(cx-x)>outerRad||Math.abs(cz-z)>outerRad)this.macroTiles.delete(key);}
   for(const key of this.horizonTiles.keys()){const [x,z]=key.split(',').map(Number);if(Math.abs(hx0-x)>hRad||Math.abs(hz0-z)>hRad)this.horizonTiles.delete(key);}
@@ -1116,9 +1133,12 @@ export class WetlandReeds{
     g.setAttribute('siteSlope',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
     delete g._maxInstanceCount;
    }
+   if(!g.attributes.rootDelta||g.attributes.rootDelta.count<rows.length)
+    g.setAttribute('rootDelta',new T.InstancedBufferAttribute(new Float32Array(g.attributes.site.count),1));
    if(!mesh.userData.rootYs||mesh.userData.rootYs.length<rows.length){
     mesh.userData.rootYs=new Float32Array(Math.max(16,rows.length));
    }
+   g.attributes.rootDelta.needsUpdate=true;
    const rootYs=mesh.userData.rootYs;
    let minRootY=Infinity;
    const windDmg=windDmgByVar?.[variant]??null;
@@ -1128,6 +1148,7 @@ export class WetlandReeds{
     const summary=r._summary;
     const sy=r._sy;
     rootYs[j]=sy;
+    g.attributes.rootDelta.setX(j,conform>.01?0:rootHeight(r,lod));
     if(sy<minRootY)minRootY=sy;
     g.attributes.site.setXYZW(j,r.x,sy,r.z,r.yaw);
     if(lod===2){
@@ -1350,3 +1371,17 @@ export class WetlandReeds{
   }
   dispose(){this.clear();this.poses.dispose();this.angles.dispose();this.transparency.dispose();this.shadowMaterials?.forEach(m=>m.dispose());this.group.removeFromParent();}
  }
+
+// Mirror wetlandSurfaceDelta, leaving local sand edits and sprawling limbs in GLSL.
+export function reedRootSampler(land,sand,ex,ez){
+ const fade=(d,a,b)=>{const t=Math.max(0,Math.min(1,(d-a)/(b-a)));return 1-t*t*(3-2*t);};
+ const drift=(x,z)=>sand?.transportHeight?.(x,z)*fade(Math.hypot(x-ex,z-ez),25,65)||0;
+ const grid={height:(x,z)=>land.height(x,z)+drift(x,z)};
+ return ({x,z},lod)=>{
+  const d=Math.hypot(x-ex,z-ez);
+  if(d>=180)return 0;
+  const span=Math.max(Math.abs(x-ex),Math.abs(z-ez));
+  if(span<=4.5||(lod<2&&span<10.5))return drift(x,z);
+  return (groundGridTriangleHeight(grid,ex,ez,x,z)-land.height(x,z))*fade(d,72,180);
+ };
+}

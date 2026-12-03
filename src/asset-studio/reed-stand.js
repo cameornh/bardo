@@ -287,7 +287,8 @@ export class ReedStand{
  }
  step(dt){
   const sim=this.sim;
-  if(this.windWorld){this.windWorld.wind=sim.windSettings;this.windWorld.step(dt);}
+  if(this.windRunner)this.windRunner.step(dt,sim.windSettings);
+  else if(this.windWorld){this.windWorld.wind=sim.windSettings;this.windWorld.step(dt);}
   if(sim.sandTerrain&&sim.sandTerrain.version!==this._lastSandVer){
    this._lastSandVer=sim.sandTerrain.version;
    for(const state of this.active.values()){
@@ -313,5 +314,5 @@ export class ReedStand{
   for(const c of sim.chunks.values())this.around(c.body.translation(),.65);
   for(const group of sim.matter.parts.values())for(const p of group.packets)this.around(p.position,p.radius);
  }
- dispose(){this.persistentDamage.clear();this.windWorld?.dispose();}
+ dispose(){this.windRunner?.dispose();this.persistentDamage.clear();this.windWorld?.dispose();}
 }

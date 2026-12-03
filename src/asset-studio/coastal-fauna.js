@@ -2876,7 +2876,7 @@ export class CoastalFaunaView {
   }
  }
 
- update(land, camera, wind, sea, dt, ecology, physics = null, weather = null) {
+ advance(land, camera, wind, sea, dt, ecology, physics = null, weather = null) {
   if (!land) return;
   const st = physics?.sandTerrain || null;
   let activeLand = land;
@@ -2894,6 +2894,12 @@ export class CoastalFaunaView {
    this.sim.ensureSectorsAround(pos.x, pos.z, activeLand);
   }
   this.sim.step(dt, activeLand, wind, sea, ecology, physics, weather);
+ }
+
+ update(land, camera, wind, sea, dt, ecology, physics = null, weather = null) {
+  if (!land) return;
+  if (!physics?.islandClock) this.advance(land, camera, wind, sea, dt, ecology, physics, weather);
+  const pos = camera?.position ?? camera;
   collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact);
 
   let oCount = 0;

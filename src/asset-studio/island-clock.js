@@ -1,0 +1,24 @@
+// Keep physics on its own elapsed-time clock. Bound recovery after a stall,
+// and apply backpressure before queuing more than 300 ms of wind poses.
+export function advanceIsland(physics,view,wind,seconds){
+ const runner=physics.stand.windRunner,clock=physics.islandClock;
+ let remaining=Math.min(.2,seconds),advanced=0;
+ if(runner?.active)remaining=Math.min(remaining,(36-runner.queued)/120-physics.accumulator);
+ while(remaining>0){
+  // Stay below the solver's 100 ms accumulator cap even with a partial step.
+  const slice=Math.min(remaining,.075);
+  const elapsed=physics.advance(slice);
+  remaining-=slice;
+  advanced+=elapsed;
+  // Animal motion accepts at most 80 ms. Retain partial batches across draws.
+  clock.animalSteps+=Math.round(elapsed*120);
+  while(clock.animalSteps>=4){
+   const steps=Math.min(9,clock.animalSteps),dt=steps/120;
+   const {fauna,land,ecology,weather}=view.garden;
+   fauna.sim.stimuli.setPlayer(view.firstPerson?view.camera.position:null,dt);
+   fauna.advance(land,view.camera,wind,view.sea,dt,ecology,physics,weather);
+   clock.animalSteps-=steps;
+  }
+ }
+ return advanced;
+}
