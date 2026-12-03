@@ -322,9 +322,9 @@ export function seedMackerel(land,atShore,mid,rng){
  if(rng()>.34)return [];
  const route=rng()*2*PI, d=-11-6*rng();
  return Array.from({length:3+Math.floor(3*rng())},(_,i)=>{
-  const [x,z]=atShore(land,d-.55*i,mid-.87*i);
+  const [x,z]=atShore(land,d+.95*(rng()-.5),mid-.76*i+.32*(rng()-.5));
   return {speciesId:mackerel,guild:mackerel,homeX:x,homeZ:z,x,z,y:land.height(x,z)+.3,
-   rank:route/(2*PI),route,phase:rng()*2*PI,size:.22+.1*rng(),yaw:0,visibility:0,presence:0};
+   rank:route/(2*PI),route,depthOffset:.6*(rng()-.5),phase:rng()*2*PI,size:.22+.1*rng(),yaw:0,visibility:0,presence:0};
  });
 }
 
@@ -354,7 +354,7 @@ export function stepMackerel(school,dt,ctx){
   v.surface=level(ctx,v.x,v.z);
   const depth=v.surface-v.bed;
   v.visibility=clamp((depth-.32)*3,0,1);
-  const y=prey?prey.y:v.surface-min(depth*.52,1.4+.45*sin(2*v.route+v.rank));
+  const y=prey?prey.y:v.surface-min(depth*(.52+(v.depthOffset??0)*.45),1.4+.45*sin(2*v.route+v.rank)+(v.depthOffset??0));
   v.y=clamp(v.y+(y-v.y)*(1-Math.exp(-dt*3)),v.bed+.13,v.surface-.12);
   if(prey && v.visibility>.5 && hypot(prey.x-v.x,prey.z-v.z,prey.y-v.y)<v.size+.08)
    consumePrey(v,prey,.12,ctx);

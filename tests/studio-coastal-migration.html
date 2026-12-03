@@ -30,8 +30,10 @@ function draw(day,hours){
  climate.dayOfYear=day;
  ecology.step(hours,climate);
  for(let i=0;i<200;i++)stepMackerel(school,.05,{land,ecology,seaLevel:0,time:i*.05});
- const v=school[Math.floor(school.length/2)],target=new Vector3(v.x,v.y,v.z);
- view.camera.position.copy(target).addScaledVector(new Vector3(-Math.sin(v.yaw),.22,Math.cos(v.yaw)),2.6);
+ const v=school[0],target=new Vector3();
+ for(const member of school)target.add(new Vector3(member.x,member.y,member.z));
+ target.divideScalar(school.length);
+ view.camera.position.copy(target).addScaledVector(new Vector3(-Math.sin(v.yaw),.22,Math.cos(v.yaw)),3.4);
  view.camera.lookAt(target);view.camera.fov=34;view.camera.updateProjectionMatrix();
  fauna.update(land,view.camera,null,null,0,null);
  view.renderer.render(portrait,view.camera);
