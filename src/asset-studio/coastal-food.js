@@ -8,7 +8,7 @@ export const FAUNA_SECTOR_M=48;
 const mixing={wrack:.12,plankton:1.4,phytoplankton:1.6,marineNutrients:1.8,marineOxygen:2,microbes:.16,sedimentFood:.04,bedWorms:.025,epiphytes:.035,seagrassHealth:.006,benthicAlgae:.08,swaleLarvae:.16};
 // Keep each pool's solver reserve inaccessible, including at local scale.
 const reserves={seagrassHealth:.15,detritusPool:.05,duneNutrients:.08,swaleNutrients:.08,duneFloraVigor:.15,swaleFloraVigor:.15};
-// Prioritize fresh deposits over older pooled history even after long travel.
+// Keep the downstream habitat of a landing available for recycling.
 // Allocate receiving cells on events, so repeated integration cannot churn them.
 const returns={
  wrack:['detritusPool','duneNutrients','swaleNutrients','duneFloraVigor','swaleFloraVigor'],
@@ -49,11 +49,31 @@ export function localStock(eco,source,key){
  return reserve(source)+edible(regional,source)*(f.cells[key]?.weight??background(f));
 }
 
-function track(f,key,seed,wrack=false){
+// Pool the stretch whose loss would least change local food availability.
+// The deviation from pooled habitat fades through normal integration, even
+// while a stretch is unloaded. Keep adjacent exchange and outstanding meals
+// resolved, and carry the landing's importance into its receiving pools.
+function poolIndex(f,protectedKeys,driver){
+ const rest=background(f),upstream=driver?background(driver):0;
+ let best=Infinity,index=-1;
+ for(let i=0;i<f.keys.length;i++){
+  const key=f.keys[i];
+  if(protectedKeys?.includes(key))continue;
+  const c=f.cells[key];
+  const adjacent=Math.max(Math.abs((f.cells[c.left]?.weight??rest)-rest),
+                          Math.abs((f.cells[c.right]?.weight??rest)-rest));
+  const incoming=Math.abs((driver?.cells[key]?.weight??upstream)-upstream);
+  const score=(c.paid||c.hunts?.paid?PATCH_COUNT:0)+Math.max(Math.abs(c.weight-rest),.25*adjacent,incoming);
+  if(score<best-1e-12){best=score;index=i;}
+ }
+ return index;
+}
+
+function track(f,key,seed,wrack=false,protectedKeys,driver){
  let cell=f.cells[key];
  if(cell)return cell;
  if(f.keys.length>=PATCH_COUNT/2){
-  const old=f.keys.shift();
+  const [old]=f.keys.splice(poolIndex(f,protectedKeys,driver),1);
   f.sum-=f.cells[old].weight;
   delete f.cells[old];
  }
@@ -75,20 +95,14 @@ export function relocateWrack(eco,from,to,amount){
  const mean=edible(eco.resources.wrack,'wrack');
  if(!mean||localStock(eco,'wrack',from)<=reserve('wrack'))return 0;
  const f=eco.foodPatches.wrack??={keys:[],cells:{},sum:0};
- // Protect both endpoints before allocating either of them.
- for(const key of [from,to]){
-  if(f.cells[key]){
-   f.keys.splice(f.keys.indexOf(key),1);
-   f.keys.push(key);
-  }
- }
- const source=track(f,from,eco.seed,true),dest=track(f,to,eco.seed,true);
+ const ends=[from,to];
+ const source=track(f,from,eco.seed,true,ends),dest=track(f,to,eco.seed,true,ends);
  const share=Math.min(source.weight,amount/mean);
  source.weight-=share;
  dest.weight+=share;
  for(const name of returns.wrack){
   const field=eco.foodPatches[name]??={keys:[],cells:{},sum:0};
-  track(field,to,eco.seed);
+  track(field,to,eco.seed,false,ends,f);
  }
  eco.shoreBudget.relocated+=share*mean/PATCH_COUNT;
  return share*mean;
@@ -108,8 +122,8 @@ export function changeFood(eco,source,key,delta){
  // have fed there yet. Sampling alone never creates a record.
  if(!f.cells[key]?.active){
   const [band,index]=key.split(':');
-  track(f,band+':'+(Number(index)-1),eco.seed,wrack);
-  track(f,band+':'+(Number(index)+1),eco.seed,wrack);
+  const group=[band+':'+(Number(index)-1),band+':'+(Number(index)+1),key];
+  for(const k of group)track(f,k,eco.seed,wrack,group);
  }
  const target=track(f,key,eco.seed,wrack);
  target.active=true;
@@ -117,7 +131,7 @@ export function changeFood(eco,source,key,delta){
  if(!change)return 0;
  for(const to of returns[source]??[]){
   const dest=eco.foodPatches[to]??={keys:[],cells:{},sum:0};
-  track(dest,key,eco.seed);
+  track(dest,key,eco.seed,false,undefined,f);
  }
  const after=before+change;
  f.sum=0;

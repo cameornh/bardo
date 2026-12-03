@@ -155,8 +155,8 @@ export function contrasts(base,trial){
 }
 
 export function residency(seed=2187){
- // Same total and location of deposits. Change only which patch is evicted
- // first when more than 64 stretches of coastline have been touched.
+ // Same total and location of deposits. Vary whether the largest
+ // deposit arrives before or after the explicit habitat budget fills.
  const run=first=>{
   const e=world(seed,155);
   if(first)e.depositFood('wrack',site,.05);
@@ -166,5 +166,5 @@ export function residency(seed=2187){
   advance(e,155,6,6);
   return {before,after:measure(e),errors:residuals(e)};
  };
- return {evicted:run(true),retained:run(false)};
+ return {first:run(true),last:run(false)};
 }
