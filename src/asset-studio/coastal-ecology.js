@@ -13,7 +13,7 @@ import {
  INLAND_DIR_X,
  INLAND_DIR_Z,
  climateHydrology,
- gulfTideState,
+ gulfTideState,stationPressure,
  seasonalRegime,
  solarGeometry
 } from './coastal-climate.js';
@@ -174,7 +174,7 @@ export class CoastalEcologySim {
   const sol = solarGeometry(c);
   const hyd = climateHydrology(c);
   const season = seasonalRegime(c.dayOfYear, c.airTemperature);
-  const pressureHpa = Number.isFinite(weather?.pressureHpa) ? weather.pressureHpa : 1013.25;
+  const pressureHpa = stationPressure(c,weather);
   const tide = gulfTideState(c, this.liveCalendar ? 0 : ecoHoursOverride, wind, pressureHpa);
 
   const daylight = clamp(sol.globalWm2 / 820, 0.08, 1.35) * (1 - 0.35 * clamp(weather?.stormDarkness ?? 0, 0, 1));

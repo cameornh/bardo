@@ -2,6 +2,7 @@
 // precipitation hydrology, procedural 3D forked lightning + thunder stimuli,
 // and GPU WebGL 2 rain/mist/lightning rendering for Shell Island Beach (30.13°N).
 import * as T from 'three';
+import {moistureAt,moistureField} from './coastal-cloud-field.js';
 import {
  DEFAULT_COASTAL_CLIMATE,
  INLAND_DIR_X,
@@ -168,6 +169,8 @@ export class CoastalWeatherSim {
   this.phaseLabel = 'Manual steady';
   this.weatherClock = 0;
   this.synopticHours = 0;
+  this.airXKm = this.airZKm = 0;
+  this.moisture = moistureField(this.seed);
   this.regimeHours = 0;
   this._weatherRandom = makeRng(this.seed ^ 0x51f9a3);
 
@@ -215,6 +218,11 @@ export class CoastalWeatherSim {
   this._lastBoltPos = [0, 0];
 
   this.setMode(this.mode, true);
+ }
+
+ advect(seconds,wx,wz){
+  this.airXKm+=seconds*wx*.001;
+  this.airZKm+=seconds*wz*.001;
  }
 
  setMode(mode, initial = false) {
@@ -443,8 +451,8 @@ export class CoastalWeatherSim {
    this.wx = this.windSpeed * Math.cos(bRad);
    this.wz = this.windSpeed * Math.sin(bRad);
    this.cloudCover = c.cloudCover;
-   this.pressureHpa = 1013.25;
-   this.barometricSurgeM = 0;
+   this.pressureHpa = c.surfacePressure;
+   this.barometricSurgeM = clamp((1013.25-this.pressureHpa)*.010,-.14,.95);
    this.rainRateMmHr = 0;
    this.rainIntensity = 0;
    this.stormDarkness = 0;
@@ -493,7 +501,9 @@ export class CoastalWeatherSim {
    const sb = Math.sin(clamp((hr - 8) / 11, 0, 1) * Math.PI) * clamp((c.airTemperature - 15) / 14, 0, 1.1);
    const cumulusAfternoon = 0.015 + 0.19 * Math.exp(-0.5 * ((hr - 14.5) / 3.2) ** 2);
    tgtPressure = 1016.5 - 1.2 * sb;
-   tgtCloud = autoCover ?? cumulusAfternoon;
+   const anomaly=moistureAt(this.moisture,-this.airXKm,-this.airZKm)-.5;
+   tgtCloud = autoCover===null ? cumulusAfternoon : clamp(autoCover+1.1*anomaly*autoCover*(1-autoCover),0,1);
+   tgtPressure -= 2*anomaly;
    tgtRainInt = 0;
    tgtDark = 0;
    tgtFog = 0;
@@ -666,6 +676,7 @@ export class CoastalWeatherSim {
   const wetLoss = (1 - 0.85 * clamp(this.rainIntensity, 0, 1)) * 0.042 * clamp(0.65 + 0.035 * Math.max(0, c.airTemperature) + 0.03 * this.windSpeed, 0.4, 2.2);
   this.surfaceWetness = clamp(this.surfaceWetness + (wetGain - wetLoss) * dt, 0, 1);
 
+  this.advect(synDtHours*3600,this.wx,this.wz);
   this.cloudDriftX += this.wx * dt * 0.24;
   this.cloudDriftZ += this.wz * dt * 0.24;
   this.visibilityM = clamp(15000 / (1 + 42 * Math.pow(this.fogDensity, 1.5) + 14 * Math.pow(this.rainIntensity, 1.35)), 65, 15000);

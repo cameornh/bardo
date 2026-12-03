@@ -240,6 +240,10 @@ export function lunarGeometry(climate = DEFAULT_COASTAL_CLIMATE, ecoHours = 0) {
  };
 }
 
+export function stationPressure(c,weather){
+ return weather?.mode!=='steady' && Number.isFinite(weather?.pressureHpa)
+  ? weather.pressureHpa : c.surfacePressure??1013.25;
+}
 // NOAA 8729210 Panama City / St. Andrews diurnal K1+O1+M2 microtidal harmonic +
 // steric seasonal anomaly + Ekman/onshore wind setup + inverted barometer surge.
 export function gulfTideState(climate = DEFAULT_COASTAL_CLIMATE, ecoHours = 0, wind = null, pressureHpa = 1013.25) {
@@ -324,7 +328,7 @@ export function climateAtmosphere(climate = DEFAULT_COASTAL_CLIMATE, sandMateria
  const rain = clamp(weather?.rainIntensity ?? 0, 0, 1);
  const eyeClarity = clamp(weather?.eyeClarity ?? 0, 0, 1);
  const flash = clamp(weather?.lightningFlash ?? 0, 0, 1);
- const pressureHpa = Number.isFinite(weather?.pressureHpa) ? weather.pressureHpa : 1013.25;
+ const pressureHpa = stationPressure(c,weather);
 
  // Nocturnal lunar irradiance factor when sun is down and moon is above horizon
  const nightMask = clamp(1 - (el + 4) / 6, 0, 1);

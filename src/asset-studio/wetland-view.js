@@ -539,12 +539,16 @@ export class WetlandView{
   if(view.camera.near!==near){view.camera.near=near;view.camera.updateProjectionMatrix();}
   this.uniforms.landEye.value.set(view.camera.position.x,view.camera.position.z);
   const simClock=view.activePhysics?view.activePhysics.time:(view.sea?.time??(typeof performance!=='undefined'?performance.now()*.001:time));
-  this.clouds.update(this.land,this.airClimate,wind,this.weather,simClock,view.camera.position);
-  this.reeds.uniforms.marineAir.value.copy(this.clouds.uniforms.marineAir.value);
   const rawDt=simClock-(this._lastSimClock??simClock);
   this._lastSimClock=simClock;
   const dt=Math.max(0,Math.min(view.activePhysics?.islandClock ? .25 : .08,rawDt));
   const w=this.weather;
+  if(w.mode==='steady'&&rawDt>0){
+   const angle=(wind?.heading??this.land.climate.prevailingWindHeading)*Math.PI/180;
+   w.advect(rawDt,Math.cos(angle)*(wind?.speed??0),Math.sin(angle)*(wind?.speed??0));
+  }
+  this.clouds.update(this.land,this.airClimate,wind,this.weather,simClock,view.camera.position,view.sea?.seaLevel);
+  this.reeds.uniforms.marineAir.value.copy(this.clouds.uniforms.marineAir.value);
   if(w.mode==='steady'&&(w.bolts.length||w.flashes.length||w.pendingThunder.length||w.surfaceWetness>0.001)){
    w.step(dt,this.land.climate,wind,1);
   }

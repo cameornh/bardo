@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {FIELD_KM,FIELD_SIZE,moistureField} from './coastal-cloud-field.js';
 import {coastalAirColumn,makeCloudNoise,CLOUD_SIDE,CLOUD_PERIOD,CLOUD_VERTICAL_PERIOD,CLOUD_SHADOW_STEPS} from './coastal-air.js';
 
 const period=CLOUD_PERIOD.toFixed(1);
@@ -18,20 +19,21 @@ const densityGLSL=`
           +.15*texture(cloudNoise,vec3(2.*u,.62,q.y)).b;
   return upperDecks.w*smoothstep(.39,.75,n);
  }
- float condensate(vec3 p){
-  float h=(p.y-cloudLayer.x)/cloudLayer.y;
-  if(h<=0.||h>=1.||cloudLayer.w<=0.)return 0.;
+ float columnDensity(vec3 p,vec4 layer){
+  float h=(p.y-layer.x)/layer.y;
+  if(h<=0.||h>=1.||layer.w<=0.)return 0.;
   p/=vec3(${period},${CLOUD_VERTICAL_PERIOD.toFixed(1)},${period});
   float bank=texture(cloudNoise,vec3(p.x,1.7/${CLOUD_VERTICAL_PERIOD.toFixed(1)},p.z)).r;
   float lobes=texture(cloudNoise,p*vec3(2.,4.,2.)).g;
   float grain=texture(cloudNoise,p*vec3(5.,8.,5.)).b;
   float lift=smoothstep(.40,.79,bank);
-  float top=.25+.42*bank+cloudLayer.z*(.57*lift+.37*(lobes-.5))+.18*(lobes-.5)+.115*(grain-.5);
-  float scarcity=max(0.,1.-cloudLayer.w/.18);
-  float mass=1.04*cloudLayer.w-.16*scarcity*scarcity+.87*bank+.45*lobes+.15*grain-1.23+cloudLayer.z*.28*(lift-.53);
-  float bottom=.055+.15*(1.-bank)+cloudLayer.z*.16*(1.-lobes);
-  return min(1.,10.*cloudLayer.w)*clamp(5.*mass,0.,1.)*clamp((h-bottom)*12.,0.,1.)*clamp((top-h)*10.,0.,1.);
- }`;
+  float top=.25+.42*bank+layer.z*(.57*lift+.37*(lobes-.5))+.18*(lobes-.5)+.115*(grain-.5);
+  float scarcity=max(0.,1.-layer.w/.18);
+  float mass=1.04*layer.w-.16*scarcity*scarcity+.87*bank+.45*lobes+.15*grain-1.23+layer.z*.28*(lift-.53);
+  float bottom=.055+.15*(1.-bank)+layer.z*.16*(1.-lobes);
+  return min(1.,10.*layer.w)*clamp(5.*mass,0.,1.)*clamp((h-bottom)*12.,0.,1.)*clamp((top-h)*10.,0.,1.);
+  }
+ float condensate(vec3 p){return columnDensity(p,cloudLayer);}`;
 
 // World-space cloud shadows also determine in-scattering between the observer
 // and the first visible surface. Air and cloud use separate optical depths.
@@ -167,32 +169,29 @@ const skyFragment=`varying vec2 coord;
   float reddening=exp(-13.*max(0.,apparent));
   return visible*mix(vec3(.71,.68,.66),vec3(.69,.16,.045),reddening);
  }
- // Sample a separate, kilometre-scale field beyond the local shadow map.
- // Different heights share the same column, so towers have coherent bases.
- vec2 distantBank(vec2 world,float h){
-  vec2 q=world-cloudDriftKm;
+ // Sample the weather surrounding the station along each azimuth. Only
+ // the spatial anomaly grows with distance. The station owns local cover.
+ uniform sampler2D humidityMap;
+ vec4 weatherColumn(vec2 world,vec2 advected,float range){
+  float regional=smoothstep(24.,74.,range);
+  if(regional<=0.)return cloudLayer;
   float track=regionalWeather.y,radius=regionalWeather.z;
   float offset=radius>0.?length(world-vec2(.52992,.84805)*track)-radius
                          :dot(world,vec2(.422618,.906308))+track;
   float storm=regionalWeather.w*exp(-.014*offset*offset);
-  vec3 n=texture(cloudNoise,vec3(q.x/47.,.051,q.y/47.)).rgb;
-  float cell=.46*n.r+.54*n.g;
-  float lift=smoothstep(.46,.81,cell+.26*storm);
-  float base=.34+.49*(1.-regionalWeather.x)+.22*n.r-.21*storm;
-  float depth=.68+lift*(1.4+3.2*regionalWeather.x+2.2*cloudLayer.z+4.*storm);
-  float z=(h-base)/depth;
-  vec3 detail=texture(cloudNoise,vec3(q.x,h*.81,q.y)/16.).rgb;
-  float cap=z+.36*(.5-detail.g)+.16*(.5-detail.b);
-  float edge=cell+.19*(n.b-.5)+.23*(detail.r-.5)+.065*(detail.b-.5);
-  float mass=smoothstep(.59,.68,edge+.145*regionalWeather.x+.26*storm-.105*z*z);
-  return vec2(mass*smoothstep(-.04,.09,z)*(1.-smoothstep(.81,1.,cap)),clamp(cap,0.,1.));
+  float moisture=texture2D(humidityMap,advected/${FIELD_KM.toFixed(1)}+.5/${FIELD_SIZE.toFixed(1)}).r;
+  float lift=smoothstep(.48,.86,moisture)*regionalWeather.x;
+  float cover=clamp(cloudLayer.w+regionalWeather.x*(moisture-.49)*1.65+.58*storm,0.,1.);
+  float base=mix(cloudLayer.x,.32,clamp(.77*lift+.64*storm,0.,1.));
+  float depth=cloudLayer.y+lift*(.6+1.2*cloudLayer.z)+2.6*storm;
+  return mix(cloudLayer,vec4(base,depth,min(1.,cloudLayer.z+.36*lift+.4*storm),cover),regional);
  }
  void main(){
   float az=(coord.x-.5)*6.2831853,el=coord.y*coord.y*1.57079633;
   vec3 ray=vec3(cos(el)*cos(az),sin(el),cos(el)*sin(az));
   vec3 eye=skyEyeKm;eye.y-=marineAir.w*.001;
   float start=layerExit(cloudLayer.x-eye.y,ray.y);
-  float end=min(90.,layerExit(cloudLayer.x+cloudLayer.y-eye.y,ray.y));
+  float end=min(24.,layerExit(cloudLayer.x+cloudLayer.y-eye.y,ray.y));
   vec3 sum=vec3(0.);float trans=1.,airEnd=0.,hitMass=0.;
   float light=smoothstep(-.075,.15,sunDirection.y);
   float mu=dot(ray,sunDirection);
@@ -272,25 +271,34 @@ const skyFragment=`varying vec2 coord;
     }
    }
   }
-  // Resolve distant silhouettes in the cached sky, shared with sea and sand.
-  // Perspective and Earth curvature lower the base of more distant cells.
-  float potential=max(regionalWeather.x,regionalWeather.w);
+  // Continue the same volume beyond the fine march. Fixed world ranges
+  // keep adjacent rays coherent. A cloud at 100 km loses 785 m of apparent
+  // height to curvature, so the sea naturally hides its lower portion.
   float bankShadow=0.;
-  if(ray.y<.52 && potential>.001 && trans>.008){
-   for(int i=0;i<7;i++){
-    float r=22.+float(i)*(5.1+.52*float(i));
+  if(max(cloudLayer.w,max(regionalWeather.x,regionalWeather.w))>.001 && trans>.008){
+   for(int i=0;i<28;i++){
+    float ds=2.1+.18*float(i);
+    float r=24.+float(i)*(2.01+.09*float(i))+.5*ds;
     float h=eye.y+r*ray.y+r*r/12742.;
-    if(h>13.)break;
-    vec2 bank=distantBank(eye.xz+ray.xz*r,h);
-    float a=bank.x*smoothstep(0.,.36,potential)*(1.-smoothstep(.38,.52,ray.y));
-    if(a<.001)continue;
-    float rim=bank.y*bank.y*(1.-.74*a);
-    vec3 ambient=skyHorizon*(.33+.32*bank.y)+skyZenith*.12;
-    vec3 lit=ambient+sunColor*light*(.14+.82*rim);
+    if(h>cloudLayer.x+cloudLayer.y+4.5)break;
+    vec2 world=eye.xz+ray.xz*r,q=world-cloudDriftKm;
+    vec4 layer=weatherColumn(world,q,r);
+    if(h<layer.x||h>layer.x+layer.y||layer.w<.001)continue;
+    vec3 p=vec3(q.x,h,q.y);
+    // Resolve broad updrafts as the ray spacing outgrows small lobes.
+    // Both frequencies travel with the same parcel of air.
+    float broad=smoothstep(24.,63.,r);
+    float rho=columnDensity(vec3(.39*q.x,h,.39*q.y),layer);
+    if(broad<1.)rho=mix(columnDensity(p,layer),rho,broad);
+    rho*=mix(.23,1.,smoothstep(24.,45.,r));
+    if(rho<.001)continue;
+    float crown=clamp((h-layer.x)/layer.y,0.,1.);
+    float tau=cloudExtinction*rho*min(1.8,layer.y*(1.-crown));
+    float opacity=(1.-exp(-cloudExtinction*rho*min(ds,1.4)))*(1.-smoothstep(112.,150.,r));
+    float rim=crown*crown*exp(-tau);
+    vec3 lit=skyHorizon*(.33+.32*crown)+skyZenith*.12+sunColor*light*(.14+.82*rim);
     vec3 shadow=mix(skyZenith*.28,vec3(.068,.031,.092),sunward*.68);
-    vec3 edge=grazingSun(h,ray.xz*r)*beamColor*(.11+1.55*rim);
-    lit=mix(lit,shadow+edge,dusk);
-    float opacity=.96*a;
+    lit=mix(lit,shadow+grazingSun(h,ray.xz*r)*beamColor*(.11+1.55*rim),dusk);
     bankShadow+=trans*opacity*(1.-rim);
     sum+=trans*opacity*lit;
     airEnd+=r*trans*opacity;hitMass+=trans*opacity;
@@ -340,7 +348,7 @@ export class CoastalCloudVolume {
  constructor(renderer,sky,receivers=sky){
   this.renderer=renderer;
   this.shadow=target(384,384,false);this.shadow.texture.wrapT=T.RepeatWrapping;
-  this.sky=target(512,160,renderer?.extensions?.has('EXT_color_buffer_float'));
+  this.sky=target(1024,144,renderer?.extensions?.has('EXT_color_buffer_float'));
   this.sky.texture.generateMipmaps=true;this.sky.texture.minFilter=T.LinearMipmapLinearFilter;
   this.bakedDrift=new T.Vector2();
   this.uniforms={moonDir:sky.moonDir,moonParams:sky.moonParams,marineSun:sky.sunDirection,cloudProjection:receivers.cloudProjection??{value:new T.Vector4()},marineSkyShift:{value:new T.Vector2()},marineSky:{value:this.sky.texture},marineShadow:receivers.marineShadow??{value:null},
@@ -348,26 +356,40 @@ export class CoastalCloudVolume {
   this.uniforms.marineShadow.value=this.shadow.texture;
   this.u={...sky,...this.uniforms,sunDirection:receivers.sunDirection,sunColor:receivers.sunColor,
    solarDirection:sky.sunDirection,upperDecks:{value:new T.Vector4()},solarDaylight:{value:0},skyEyeKm:{value:new T.Vector3()},cloudLayer:{value:new T.Vector4()},
-   regionalWeather:{value:new T.Vector4()},cloudExtinction:{value:0},cloudNoise:{value:null}};
+   humidityMap:{value:null},regionalWeather:{value:new T.Vector4()},cloudExtinction:{value:0},cloudNoise:{value:null}};
   this.shadowMaterial=new T.ShaderMaterial({name:'Marine cloud sunlight',uniforms:this.u,vertexShader:vert,fragmentShader:shadowFragment});
   this.skyMaterial=new T.ShaderMaterial({name:'Marine sky scattering',uniforms:this.u,vertexShader:vert,fragmentShader:skyFragment});
   this.mesh=new T.Mesh(new T.PlaneGeometry(2,2),this.shadowMaterial);this.mesh.frustumCulled=false;
   this.scene=new T.Scene();this.scene.add(this.mesh);this.camera=new T.Camera();
   this.lastEye=new T.Vector3(Infinity,Infinity,Infinity);
  }
- update(land,atmosphere,wind,weather,time,eye){
+ update(land,atmosphere,wind,weather,time,eye,seaLevel){
   if(!atmosphere)return;
   const u=this.u;
   const active=weather?.mode==='steady'?null:weather;
   const speed=active?.windSpeed??wind?.speed??0;
   const angle=(wind?.heading??atmosphere.climate.prevailingWindHeading)*Math.PI/180;
-  const dt=this.lastTime===undefined?0:Math.max(0,time-this.lastTime);
+  // The weather clock continues while the rigid-body preview is idle.
+  // Integrate its displacement once, including frames skipped by the viewer.
+  const drift=u.cloudDriftKm.value;
+  if(this.seed!==land.seed)drift.set(0,0);
+  if(Number.isFinite(weather?.airXKm)){
+   drift.set(weather.airXKm,weather.airZKm);
+  }else{
+   const dt=Math.max(0,time-(this.lastTime??time));
+   drift.x+=Math.cos(angle)*speed*dt*.001;
+   drift.y+=Math.sin(angle)*speed*dt*.001;
+  }
   this.lastTime=time;
-  u.cloudDriftKm.value.x=u.cloudDriftKm.value.x+(active?.wx??Math.cos(angle)*speed)*dt*.001;
-  u.cloudDriftKm.value.y=u.cloudDriftKm.value.y+(active?.wz??Math.sin(angle)*speed)*dt*.001;
   const changedSeed=this.seed!==land.seed;
   if(changedSeed){
    this.seed=land.seed;
+   this.humidity?.dispose();
+   const data=weather?.seed===land.seed&&weather.moisture||moistureField(land.seed);
+   this.humidity=new T.DataTexture(data,FIELD_SIZE,FIELD_SIZE,T.RedFormat);
+   this.humidity.wrapS=this.humidity.wrapT=T.RepeatWrapping;
+   this.humidity.minFilter=this.humidity.magFilter=T.LinearFilter;
+   this.humidity.needsUpdate=true;u.humidityMap.value=this.humidity;
    this.noise?.dispose();
    this.noise=new T.Data3DTexture(makeCloudNoise(land.seed),CLOUD_SIDE,CLOUD_SIDE,CLOUD_SIDE);
    this.noise.format=T.RGBAFormat;this.noise.minFilter=this.noise.magFilter=T.LinearFilter;
@@ -377,6 +399,7 @@ export class CoastalCloudVolume {
   const solarY=atmosphere.solar.sunDirection[1], light=u.sunDirection.value;
   u.solarDaylight.value=Math.max(0,Math.min(1,(solarY+.075)/.225));
   const c=coastalAirColumn(atmosphere.climate,solarY,speed,weather,atmosphere.season?.waterTempC);
+  if(Number.isFinite(seaLevel))c.seaLevel=seaLevel;
   this.column=c;
   const sy=Math.max(.065,light.y);
   u.cloudProjection.value.set(light.x/sy,light.z/sy,c.seaLevel,1);
@@ -392,8 +415,8 @@ export class CoastalCloudVolume {
   }
   // Advection only translates the periodic shadow field. Looking around needs
   // no recompute. One environment is shared by the main and reflected camera.
-  if(!relight&&this.lastEye.distanceToSquared(eye)<225&&Math.abs(time-this.lastBake)<1.25)return;
-  if(!relight&&this.lastEye.equals(eye)&&speed<.01)return;
+  if(!relight&&this.lastEye.distanceToSquared(eye)<225&&this.bakedDrift.distanceToSquared(drift)<.0004&&Math.abs(time-this.lastBake)<1.25)return;
+  if(!relight&&this.lastEye.equals(eye)&&this.bakedDrift.equals(drift)&&speed<.01)return;
   this.shadowKey=shadowKey;this.key=key;this.lastEye.copy(eye);this.lastBake=time;
   this.bakedDrift.copy(u.cloudDriftKm.value);u.marineSkyShift.value.set(0,0);
   u.upperDecks.value.set(c.middleHeight,c.iceHeight,c.middleCover,c.iceCover);
@@ -409,6 +432,6 @@ export class CoastalCloudVolume {
  }
  dispose(){
   this.mesh.geometry.dispose();this.shadowMaterial.dispose();this.skyMaterial.dispose();
-  this.noise?.dispose();this.sky.dispose();this.shadow.dispose();
+  this.humidity?.dispose();this.noise?.dispose();this.sky.dispose();this.shadow.dispose();
  }
 }
