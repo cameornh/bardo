@@ -1,3 +1,4 @@
+import {prepareSuccession,growPatch,recordSuccession} from './coastal-succession.js';
 import {advanceHabitat,stageKeys,remainingLoss,takeStage,changeFood,recycleStage,localStock,PATCH_COUNT} from './coastal-food.js';
 import {plantWindow,growthOnDay} from './coastal-phenology.js';
 
@@ -54,8 +55,17 @@ export function advanceDunes(eco,h,f){
  const warm=sat((f.airTemperature-10)/15),sun=sat(f.marineLight*4);
  const flight=warm*sun*sat((12-f.windSpeed)/7)*sat(1-f.overwashFlux);
  const disturbance=sat(f.overwashFlux+eco.externalState.sandDisturbance);
+ const state=eco.succession;
+ let drift;
  advanceHabitat(eco,sources,(r,key,share)=>{
-  let debris=0;
+  const p=key===null?state.background:state.patches[key];
+  r[seeds]=Math.max(0,r[seeds]+(drift.get(key)??0));
+  const {dead,sprouts}=growPatch(p,dt,f,eco.cycles.soilSalinity,Math.max(0,r[cover]-.15),
+   Math.min(r[seeds]*mass[seeds],Math.max(0,1.85-r[cover])),warm);
+  let debris=dead;
+  r[seeds]-=sprouts/mass[seeds];r[cover]+=sprouts-dead;
+  eco.energyFlow.germination+=sprouts*share;
+  for(const name in state.cover)state.cover[name]+=share*p[name];
   function allocate(to,demand){
    const amount=Math.min(Math.max(0,r[cover]-.15),demand);
    r[cover]-=amount;r[to]+=amount/mass[to];
@@ -71,15 +81,12 @@ export function advanceDunes(eco,h,f){
    return amount;
   }
   const green=sat(r[cover]-.15);
-  allocate(nectar,dt*.0028*green*bloom*sun*sat(1-r[nectar]));
-  allocate(fruit,dt*.0011*green*grain*sat(1-r[fruit]/1.6));
+  allocate(nectar,dt*.0028*green*bloom*sun*Math.min(1.6,p.pioneer/.22)*sat(1-r[nectar]));
+  allocate(fruit,dt*.0011*green*grain*Math.min(1.6,p.foredune/.46)*sat(1-r[fruit]/1.6));
   const visits=feed('bees',dt*.58*flight*r[bees]*sat(3*r[nectar]));
   allocate(fruit,fertilize(r,visits,bloom));
   const ripe=r[fruit]*mass[fruit]*dt*.048;
   r[fruit]-=ripe/mass[fruit];r[seeds]+=ripe/mass[seeds];
-  const sprouts=Math.min(Math.max(0,1.85-r[cover]),dt*.013*r[seeds]*mass[seeds]*warm*sat(f.rainRecharge)*(1-disturbance));
-  r[seeds]-=sprouts/mass[seeds];r[cover]+=sprouts;
-  eco.energyFlow.germination+=sprouts*share;
   feed('mice',dt*.054*(1-.94*sun)*r[mice]*sat(r[seeds]*4));
   feed('spiders',dt*.018*flight*r[spiders]*sat(2*r[bees]));
   feed('cricket',dt*.009*(1-.8*sun)*r[spiders]*sat(2*r[adults]));
@@ -87,9 +94,10 @@ export function advanceDunes(eco,h,f){
   // Overwintering cohorts persist through short gaps in food supply.
   const loss=[.35,.003,.003,.002+.009*bloom,.005,.005,.002];
   for(let i=0;i<pools.length;i++){
-   const dead=r[i]*sat(dt*(loss[i]+.08*disturbance));
+   const dead=Math.max(i===seeds?r[i]-5:0,r[i]*sat(dt*(loss[i]+.08*disturbance)));
    r[i]-=dead;debris+=dead*mass[i];
   }
   r[litter]=recycleStage(eco,r[litter],debris,share);
- });
+ },(keys,columns)=>{drift=prepareSuccession(state,keys,columns[seeds],dt,f.alongWind);});
+ recordSuccession(state,dt);
 }

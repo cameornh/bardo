@@ -188,7 +188,7 @@ export function mixFood(eco,h,flux){
 // Run each life cycle on disjoint stretches and the untracked remainder.
 // The weighted mean replaces the regional calculation. Running both would
 // charge the same food twice. Group writes avoid renormalizing per bite.
-export function advanceHabitat(eco,sources,step){
+export function advanceHabitat(eco,sources,step,prepare){
  const fields=eco.foodPatches,keys=new Set();
  // Resolve recent observed losses first, then food gradients and older history.
  for(const source of sources){
@@ -213,6 +213,7 @@ export function advanceHabitat(eco,sources,step){
   const rest=mean*Math.max(0,left)/(PATCH_COUNT-keys.size);
   return {pool,name,floor,mean,f,bg,rest,sum:0};
  });
+ prepare?.(keys,columns);
  const row=[];
  for(const key of keys){
   for(let i=0;i<columns.length;i++){

@@ -9,6 +9,7 @@ import {medium} from './water-optics.js';
 import {CanopyStream} from './canopy-stream.js';
 import {REED_TILE} from './wetland.js';
 import {groundGridTriangleHeight,wetlandSurfaceGLSL,wetlandSurfaceUniforms} from './wetland-surface.js';
+import {crownScale} from './coastal-succession.js';
 import {COASTAL_SPECIES,SPECIES_BY_ID} from './coastal-flora.js';
 import {
  HORIZON_TILE,
@@ -1092,7 +1093,7 @@ export class WetlandReeds{
   const windKey=Math.round(wSpd*2)+','+Math.round((wind?.heading??0)/10);
   const windChanged=this.lastWindKey!==windKey;
   this.lastWindKey=windKey;
-  const climateKey=(land.climate?.precipitation??0)+','+(land.climate?.seaLevelOffset??0);
+  const climateKey=(land.climate?.precipitation??0)+','+(land.climate?.seaLevelOffset??0)+','+(this.succession?.revision??0);
   eye.updateMatrixWorld();
   this.lastUpdateCam??=new T.Matrix4();
   this.lastUpdateProj??=new T.Matrix4();
@@ -1275,6 +1276,7 @@ export class WetlandReeds{
     else{if(eff<=ranges.d12Lo-2.5||d>=specMax+2.5)return;}
     if(!this.placedSet.has(s)&&!inView(s.x,s.y+meta.halfH*s.size,s.z,meta.radius*s.size,d))return;
     if(d<minDist)minDist=d;
+    s._successionScale=this.placedSet.has(s)?1:crownScale(this.succession,SPECIES_BY_ID.get(s.speciesId)?.guild,s.x,s.z);
     rows.push(s);
    };
    for(const s of nearByVar[variant])visit(s);
@@ -1320,7 +1322,7 @@ export class WetlandReeds{
      writeCanopyPose(g,j,r,land,windDmg,specMax);
     }else{
      const active=slots.has(r.id),sample=active?null:stand?.sample(r);
-     g.attributes.growthPose.setXYZ(j,r.size,slots.get(active?r.id:sample?.site.id)??-1,Number(active));
+     g.attributes.growthPose.setXYZ(j,r.size*(r._successionScale??1),slots.get(active?r.id:sample?.site.id)??-1,Number(active));
      g.attributes.siteTrait.setXYZW(j,r.vitality??1,(r.leanX??0)+(d?.lx??0),(r.leanZ??0)+(d?.lz??0),specMax);
     }
     const bedY=(r.bedY??r.y)+(sandVer>0?activeSand.offset(r.x,r.z):0);
@@ -1541,7 +1543,7 @@ function writeCanopyPose(g,j,r,land,windDmg,specMax){
  const heightScale=Math.max(0.22,Math.min(1.0,(summary?.heightScale??1)*(d?.uprooted?0.72:1)*wHeight));
  const lx=(r.leanX??0)+(d?.lx??0)+(summary?.tiltX??0)+(windDmg?.leanX??0)*expW;
  const lz=(r.leanZ??0)+(d?.lz??0)+(summary?.tiltZ??0)+(windDmg?.leanZ??0)*expW;
- g.attributes.growthPose.setXYZ(j,r.size,intactFrac,heightScale);
+ g.attributes.growthPose.setXYZ(j,r.size*(r._successionScale??1),intactFrac,heightScale);
  g.attributes.siteTrait.setXYZW(j,r.vitality??1,lx,lz,specMax);
 }
 

@@ -2,6 +2,7 @@ import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal
 import {changeFood,localStock,mixFood,takeStage} from './coastal-food.js';
 import {dietFor,feedingRates} from './coastal-diets.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
+import {initialSuccession} from './coastal-succession.js';
 import {advanceDunes,initialDunes} from './coastal-dunes.js';
 import {advanceInsects,initialInsects} from './coastal-insects.js';
 // Self-balancing macroscopic Gulf Coast barrier-island ecosystem solver calibrated to
@@ -16,7 +17,7 @@ import {advanceInsects,initialInsects} from './coastal-insects.js';
 // - Seasonal phenology & 19-guild multi-trophic food web integrated via bounded RK2.
 import {
  DEFAULT_COASTAL_CLIMATE,
- INLAND_DIR_X,
+ ALONG_DIR_X, ALONG_DIR_Z, INLAND_DIR_X,
  INLAND_DIR_Z,
  climateHydrology,
  gulfTideState,stationPressure,
@@ -69,6 +70,7 @@ export class CoastalEcologySim {
   const day=climate?.dayOfYear??DEFAULT_COASTAL_CLIMATE.dayOfYear;
   this.insects=initialInsects(day);
   this.dunes=initialDunes(day);
+  this.succession=initialSuccession();
   this.drifters=initialDrifters(day);
   this.foodPatches={};
   this.mealCredits={};
@@ -240,6 +242,7 @@ export class CoastalEcologySim {
 
   return {
    windSpeed: wSpeed,
+   alongWind:wSpeed*(Math.cos(wRad)*ALONG_DIR_X+Math.sin(wRad)*ALONG_DIR_Z),
    onshoreWindMs,
    solarHour: c.solarHour,
    airTemperature: c.airTemperature,
@@ -406,7 +409,7 @@ export class CoastalEcologySim {
   const swaleGrowth = 0.32 * seasonGrowth * h2(C.swaleNutrients, 0.65) * clamp(0.35 + 0.75 * C.freshwaterLens, 0.3, 1.3);
   const swaleLoss = 0.11 + 0.22 * Math.max(0, C.swaleSalinity - 0.32) + 0.14 * C.swaleFloraVigor;
   const stabTarget = clamp(
-   0.28 + 0.76 * C.duneFloraVigor * f.canopyIntact - 0.12 * Math.max(0, f.waveEnergy - 1.5) - 0.22 * f.overwashFlux - 0.25 * f.sandDisturbance,
+   0.28 + 0.76 * C.duneFloraVigor * f.canopyIntact * (.54+this.succession.cover.foredune) - 0.12 * Math.max(0, f.waveEnergy - 1.5) - 0.22 * f.overwashFlux - 0.25 * f.sandDisturbance,
    0.18, 1.45
   );
 
@@ -866,6 +869,7 @@ export class CoastalEcologySim {
    seed: this.seed, externalState: {...this.externalState},
    ecoHours: this.ecoHours,grazerExposure:this.grazerExposure,
    dunes: {...this.dunes},
+   succession: structuredClone(this.succession),
    insects: structuredClone(this.insects),
    drifters: structuredClone(this.drifters),
    waterTempC: this.waterTempC,
@@ -889,6 +893,7 @@ export class CoastalEcologySim {
   const tideSign = this.tide.tideHeightM >= 0 ? '+' : '';
   const birds = 0.5 * ((this.guilds.shorebirds ?? 1) + (this.guilds.seabirds ?? 1));
   return `${this.season.seasonName} (${this.ecoHours.toFixed(1)} h) · Tide ${tideSign}${this.tide.tideHeightM.toFixed(2)} m ${this.tide.phaseLabel} · Clarity ${clarityPct}% · Swale DO ${Math.round(this.cycles.swaleDO * 100)}%\n`
+   + `Dune cover · ${Object.entries(this.succession.cover).map(([k,v])=>k+" "+Math.round(100*v)+"%").join(" · ")} · bare ${Math.round(100*(1-Object.values(this.succession.cover).reduce((a,b)=>a+b,0)))}%\n`
    + `Dunes · ${Object.entries(this.dunes).map(([k,v])=>k+" "+v.toFixed(2)).join(" · ")}\n`
    + `Wrack ${this.resources.wrack.toFixed(2)} -> Dune N ${this.cycles.duneNutrients.toFixed(2)} · Flora ${this.cycles.duneFloraVigor.toFixed(2)} · Seagrass ${this.cycles.seagrassHealth.toFixed(2)} · Stab ${this.cycles.duneStability.toFixed(2)}\n`
    + `Phyto/Zoo ${this.resources.phytoplankton.toFixed(2)}/${this.resources.plankton.toFixed(2)} · Microbes ${this.resources.microbes.toFixed(2)} · Sediment food ${this.resources.sedimentFood.toFixed(2)} · Marine DO ${Math.round(this.resources.marineOxygen*100)}%\n`

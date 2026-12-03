@@ -587,6 +587,7 @@ export class WetlandView{
   const ecoU=this.ecology.renderUniforms();
   this.uniforms.ecoStateA.value.set(ecoU.waterClarity,ecoU.duneNutrients,ecoU.swaleNutrients,ecoU.duneVigor);
   this.uniforms.ecoStateB.value.set(ecoU.autumnFlush,ecoU.winterDormancy,ecoU.springFlush,ecoU.seagrassScale);
+  this.reeds.succession=this.ecology.succession;
   this.reeds.uniforms.ecoFloraA.value.set(ecoU.duneVigor,ecoU.swaleVigor,ecoU.saltBurn,ecoU.waterStress);
   this.reeds.uniforms.ecoFloraB.value.set(ecoU.springFlush,ecoU.summerPeak,ecoU.autumnFlush,ecoU.winterDormancy);
   this.props.uniforms.ecoProps.value.set(ecoU.wrackScale,ecoU.seagrassScale,ecoU.algaeScale,ecoU.wrackSupply);
