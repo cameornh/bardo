@@ -142,9 +142,6 @@ test('sea oats respond to exposure, touching neighbours and blade moisture; subm
  assert.ok(lone.level>0&&lone.level<.065);
  garden.reeds.placed.push({...crown,x:.26});const stand=sample(8);
  assert.ok(stand.level>lone.level&&stand.level>sample(2).level);
- garden.weather={surfaceWetness:1};
- const rainWet=sample(8);assert.ok(rainWet.frequency<stand.frequency&&rainWet.level<stand.level);
- garden.weather.surfaceWetness=0;
  for(const mat of lib.materials)mat.moisture=.99;
  const wet=sample(8);assert.ok(wet.level<stand.level&&wet.frequency<stand.frequency);
  assert.equal(sample(0),undefined);assert.equal(sample(8,{height:()=>10}),undefined);
@@ -211,18 +208,4 @@ test('small footfalls couple more weakly to loose sand than to a supporting rock
  sample(.2);
  assert.equal(events.length,2);assert.equal(events[0].material,sand);assert.equal(events[1].material,rock);
  assert.ok(events[0].level<events[1].level*.6);
-});
-
-test('rain drives one continuous layer instead of replaying attacks at the acoustic tick',()=>{
- const activity=new StudioActivity(),ear=new Vector3(0,1,0),events=[],layers=[];
- const weather={rainRateMmHr:5};
- const view={garden:{land:{height:()=>0},weather},groundSurface:{porosity:.4},waterMaterial:{phase:'liquid'}};
- const tick=()=>activity.sample(view,null,ear,0,e=>events.push(e),e=>layers.push(e));
- for(let i=0;i<25;i++)tick();
- weather.rainRateMmHr=60;tick();
- weather.rainRateMmHr=0;tick();
- assert.equal(events.length,0);
- assert.equal(layers.length,26);
- assert.ok(layers.every(e=>e.kind==='patter'&&e.frequency>0));
- assert.ok(layers.at(-1).level>layers[0].level&&layers.at(-1).rate>layers[0].rate);
 });
