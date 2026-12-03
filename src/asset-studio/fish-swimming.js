@@ -3,16 +3,22 @@
 const CELL = 2;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
+function fishReach(length){
+ return Math.min(CELL,Math.max(1.1,length*24));
+}
+
 export class FishNeighborhood {
  constructor() {
   this.cells = new Map();
   this.rows = [];
+  this.index = new WeakMap();
   this.sense = {nearest: [], distances: []};
   this.count = 0;
  }
 
  clear() {
-  this.cells.clear();
+  this.indexed=false;
+  this.prepared = null;
   this.count = 0;
  }
 
@@ -20,17 +26,54 @@ export class FishNeighborhood {
   if (a.carried || a.gizmoDragged || a.alive === false) return;
   const i = this.count++;
   const row = this.rows[i] ??= {};
-  const key = Math.floor(a.x / CELL) + ':' + Math.floor(a.z / CELL);
+  this.index.set(a,i);
   row.agent = a;
+  row.reach = fishReach(clamp((a.len||.07)*(a.sizeScale??1),.035,.35));
   row.x = a.x; row.y = a.y; row.z = a.z;
   row.vx = a.vx || 0; row.vy = a.vy || 0; row.vz = a.vz || 0;
   row.escape = a.fishAlarmAt ?? -Infinity;
   row.escapeX = a.escapeX || 0; row.escapeY = a.escapeY ?? -1; row.escapeZ = a.escapeZ || 0;
-  row.next = this.cells.get(key);
-  this.cells.set(key, i);
+  this.indexed=false;
+ }
+
+ // Build the JS grid only when a hunting predator or fallback search needs it.
+ ensureCells(){
+  if(this.indexed)return;
+  this.cells.clear();
+  for(let i=0;i<this.count;i++){
+   const row=this.rows[i];
+   const key=Math.floor(row.x/CELL)+':'+Math.floor(row.z/CELL);
+   row.next=this.cells.get(key);
+   this.cells.set(key,i);
+  }
+  this.indexed=true;
+ }
+
+ // A predator can consume a neighbor earlier in this same step. In that
+ // case the reference search also finds a replacement for the missing fish.
+ readPrepared(a,reach) {
+  const i=this.index.get(a);
+  if(i===undefined||i>=this.count)return false;
+  const row=this.rows[i];
+  if(row.agent!==a||a.x!==row.x||a.y!==row.y||a.z!==row.z||reach!==row.reach)return false;
+  const {nearest,distances}=this.sense;
+  for(let k=5*i;k<5*i+5;k++){
+   const id=this.prepared[k];
+   if(id<0)break;
+   const p=this.rows[id];
+   if(p.agent.alive===false||p.agent.speciesId!==a.speciesId){
+    nearest.length=distances.length=0;
+    return false;
+   }
+   nearest.push(p);
+   const dx=p.x-a.x,dy=p.y-a.y,dz=p.z-a.z;
+   distances.push(dx*dx+dy*dy+dz*dz);
+  }
+  return true;
  }
 
  closestBait(predator, range) {
+  this.ensureCells();
   let found, best = range*range;
   for (let x = Math.floor((predator.x-range)/CELL); x <= Math.floor((predator.x+range)/CELL); x++) {
    for (let z = Math.floor((predator.z-range)/CELL); z <= Math.floor((predator.z+range)/CELL); z++) {
@@ -53,22 +96,25 @@ export class FishNeighborhood {
   const {nearest, distances} = out;
   nearest.length = distances.length = 0;
   const length = clamp((a.len || .07) * (a.sizeScale ?? 1), .035, .35);
-  const reach = Math.min(CELL, Math.max(1.1, length * 24));
+  const reach = fishReach(length);
   const headingX = Math.cos(a.yaw), headingZ = Math.sin(a.yaw);
-  for (let x = Math.floor((a.x - reach) / CELL); x <= Math.floor((a.x + reach) / CELL); x++) {
-   for (let z = Math.floor((a.z - reach) / CELL); z <= Math.floor((a.z + reach) / CELL); z++) {
-    let i = this.cells.get(x + ':' + z);
-    while (i !== undefined) {
-     const p = this.rows[i];
-     i = p.next;
-     if (p.agent === a || p.agent.speciesId !== a.speciesId || p.agent.alive === false) continue;
-     const dx = p.x-a.x, dy = p.y-a.y, dz = p.z-a.z;
-     const d2 = dx*dx + dy*dy + dz*dz;
-     if (d2 >= reach*reach || (nearest.length === 5 && d2 >= distances[4])) continue;
-     let j = 0;
-     while (j < nearest.length && distances[j] <= d2) j++;
-     nearest.splice(j, 0, p); distances.splice(j, 0, d2);
-     if (nearest.length > 5) { nearest.pop(); distances.pop(); }
+  if (!this.prepared || !this.readPrepared(a,reach)) {
+   this.ensureCells();
+   for (let x = Math.floor((a.x - reach) / CELL); x <= Math.floor((a.x + reach) / CELL); x++) {
+    for (let z = Math.floor((a.z - reach) / CELL); z <= Math.floor((a.z + reach) / CELL); z++) {
+     let i = this.cells.get(x + ':' + z);
+     while (i !== undefined) {
+      const p = this.rows[i];
+      i = p.next;
+      if (p.agent === a || p.agent.speciesId !== a.speciesId || p.agent.alive === false) continue;
+      const dx = p.x-a.x, dy = p.y-a.y, dz = p.z-a.z;
+      const d2 = dx*dx + dy*dy + dz*dz;
+      if (d2 >= reach*reach || (nearest.length === 5 && d2 >= distances[4])) continue;
+      let j = 0;
+      while (j < nearest.length && distances[j] <= d2) j++;
+      nearest.splice(j, 0, p); distances.splice(j, 0, d2);
+      if (nearest.length > 5) { nearest.pop(); distances.pop(); }
+     }
     }
    }
   }

@@ -214,7 +214,7 @@ export class StimulusField {
  }
 
  clear() {
-  this.player=null;this.time=0;
+  this.player=null;this.time=0;this.eventsDirty=true;
   for (let i = 0; i < this.slots.length; i++) this.slots[i].active = false;
  }
 
@@ -255,6 +255,7 @@ export class StimulusField {
   slot.maxTtl = Math.max(0.12, ttl);
   slot.ttl = slot.maxTtl;
   slot.sourceId = sourceId;
+  this.eventsDirty=true;
   return slot;
  }
 
@@ -264,6 +265,7 @@ export class StimulusField {
 
  step(dt,time=this.time+dt) {
   this.time=time;
+  this.eventsDirty=true;
   for (let i = 0; i < this.slots.length; i++) {
    const s = this.slots[i];
    if (!s.active) continue;
@@ -341,9 +343,15 @@ export class StimulusField {
   const isAerial = agent.speciesId === 'sand-gnat' || agent.speciesId === 'kelp-fly' || agent.speciesId === 'dragonlet' || agent.speciesId === 'royal-tern' || ((agent.speciesId === 'sanderling' || agent.speciesId === 'laughing-gull' || agent.speciesId === 'tiger-beetle') && agent.airborne);
   const R = 0.22; // nominal threat visual half-radius for Hemmi (2005) retinal rate
 
-  // Active StimulusField events
-  for (let i = 0; i < this.slots.length; i++) {
-   const s = this.slots[i];
+  // Keep same-step alarms and player interactions synchronous.
+  const queries=this.perception;
+  if(queries && this.eventsDirty){
+   queries.refresh(this.slots);
+   this.eventsDirty=false;
+  }
+  const count=queries ? queries.kernel.audible(queries.events.length,agent.x,agent.y,agent.z) : this.slots.length;
+  for (let i = 0; i < count; i++) {
+   const s = queries ? queries.events[queries.hits[i]] : this.slots[i];
    if (!s.active) continue;
    if (s.sourceId != null && (s.sourceId === agent.id || s.sourceId === agent.anchorId)) continue;
    if (s.kind === 'alarm' && agent.speciesId !== 'fiddler-crab') continue;

@@ -1292,6 +1292,8 @@ export class CoastalFaunaSim {
    const windX = wind?.x ?? (-INLAND_DIR_X * windSpd * 0.7);
    const windZ = wind?.z ?? (-INLAND_DIR_Z * windSpd * 0.7);
 
+   const perception=physics?.islandClock?.perception;
+   this.stimuli.perception=perception;
    this.stimuli.land=activeLand;
    this.stimuli.step(dt,t);
    this.stimuli.harvestWorld(activeLand, sea, physics, this.placedLinks, dt);
@@ -1424,6 +1426,8 @@ export class CoastalFaunaSim {
      pushBucket('dunePredators', sk, a);
     }
    }
+
+   fishNeighborhood.prepared=perception?.school(fishNeighborhood.rows,fishNeighborhood.count);
 
    // Preassemble read-only 3-sector + placed neighborhood arrays ONCE per sector per step (zero per-agent string/copy overhead)
    const sectorMeta = this._sectorMetaScratch ??= new Map();
@@ -1660,6 +1664,7 @@ export class CoastalFaunaSim {
     }
    }
 
+   fishNeighborhood.prepared=null;
    // Prune dead agents, append births, decay carcasses, and run open-coast larval recruitment
    let hadDead = false;
    for (let i = 0; i < this.agents.length; i++) {

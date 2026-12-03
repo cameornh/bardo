@@ -73,6 +73,8 @@ async function checkPlayback(compact){
    gl.finish();
    const seconds=(performance.now()-start)/1000;
    samples.push({reason:p.stand.workerError??p.stand.windWorld.workerError,worker:p.diagnostics().windBackend,animals:(wildlife.time-animalStart)/seconds,lag:p.steps-p.stand.windWorld.steps,preset,wildlifeMsPerFrame:wildlifeMs/(draws-first),fps:(draws-first)/seconds,physics:(view.activePhysics.time-t)/seconds,glError:gl.getError()});
+   const queries=p.islandClock?.perception;
+   samples.at(-1).perception=queries?{backend:'Rust/WASM',batches:queries.batches}:{backend:'JS'};
    const gpu={},disjoint=timer&&gl.getParameter(timer.GPU_DISJOINT_EXT);
    for(const [k,q] of qs){if(!disjoint&&gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE)){
     const v=gpu[k]??=[0,0];v[0]++;v[1]+=gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6;
