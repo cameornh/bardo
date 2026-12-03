@@ -1,3 +1,4 @@
+import {notice} from './animal-attention.js';
 import {createBipedRig,stepBipedIK} from './coastal-kinematics.js';
 
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
@@ -80,7 +81,7 @@ export function walkChick(a,dt,land,time,sea,threat=0){
  }
  if(state==='following'&&!attending)state='resting';
  if(state==='following'||state==='begging'){
-  x=adult.x;z=adult.z;
+  x=adult.x;z=adult.z;notice(a,adult.id,'parent',x,adult.y,z,.74,time,.9);
   if(state==='following')speed=.13+.28*age;
   else{
    // Solicitation has an energetic outcome only when the attending adult has food.
@@ -92,6 +93,7 @@ export function walkChick(a,dt,land,time,sea,threat=0){
   }
  }else if(state==='gathering'||state==='exploring'){
   const target=state==='gathering'?a.companion:null;
+  if(target)notice(a,target.id,'broodmate',target.x,target.y,target.z,.48,time,.8);
   x=target?.x??a.boutX??a.x;z=target?.z??a.boutZ??a.z;
   if(Math.hypot(x-a.x,z-a.z)<a.len*(target?1.15:.4)){
    a.bout=state=target?'resting':'pecking';a.boutTime=1.6+2*choose(a);

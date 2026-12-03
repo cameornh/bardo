@@ -367,6 +367,7 @@ export class WetlandView{
   this.ecology=new CoastalEcologySim();
   this.fauna=new CoastalFaunaView(view,lighting);
   this.fauna.groundContact=this.props.contact;
+  this.fauna.sim.movingGrainNear=(a,land,sea,time)=>this.props.movingGrainNear(a,land,sea,time);
   this.fauna.sim.assignSupport=(a,land,tiles)=>this.props.assignSupport(a,land,tiles);
   view.oceanView?.effects?.setCoastalPigment(view.uniforms.grainMap);
   this._lastSimClock=undefined;
@@ -485,6 +486,7 @@ export class WetlandView{
   this.reeds.update(this.land,view.camera,wind,time,view,dt,sandTerrain);
   this.props.update(this.land,view.camera,dt,sandTerrain);
   this.ecology.advanceRealSeconds(dt,this.land.climate,wind);
+  this.fauna.sim.stimuli.setPlayer(view.firstPerson?view.camera.position:null,dt);
   this.fauna.update(this.land,view.camera,wind,view.sea,dt,this.ecology,view.activePhysics);
   this.fauna.animatePlaced(view,this.land,view.sea,wind);
  }

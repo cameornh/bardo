@@ -38,17 +38,18 @@ function bedloadHeight(land,sand,x,z){
  return sand?.height?.(x,z)??(land.faunaHeight?.(x,z)??land.height(x,z))+(sand?.offset(x,z)??0);
 }
 
-// The whole shell (including its spire) has one pivot and one bed contact.
-export function bedloadPose(load,sea,land,sand,manual){
- const {group:g,grain,parts,pose}=load;
+// Use the same excursion for the rolled geometry and animals sensing its motion.
+export function grainTravel(g,sea,land,sand,manual,recordRelease=false){
+ const grain=g.grain;
  const x=g.x+(manual?.dx??0),z=g.z+(manual?.dz??0);
  const bed=g.baseH+(manual?.dy??0);
- if(!sea)return pose.identity();
+ if(!sea)return 0;
  const carried=manual?.swashHeld&&(manual.held||!manual.sleeping);
- const datum=sea.seaLevel===0?0:sea.seaLevel*sea.coastalAttenuation(x,z).tideFactor;
+ const tide=sea.seaLevel??0;
+ const datum=tide===0?0:tide*(sea.coastalAttenuation?.(x,z)?.tideFactor??1);
  const water=carried?0:sea.height(x,z);
  let travel=carried?manual.swashHeld.travel:swashTravel(grain,bed,water,datum);
- const {ux,uz,length,thickness}=grain;
+ const {ux,uz}=grain;
  const heightAt=(px,pz)=>bedloadHeight(land,sand,px,pz);
  // Keep the leading edge on the wet side of raised banks and sand edits.
  if(!carried&&travel>0&&heightAt(x+ux*travel,z+uz*travel)>water){
@@ -61,11 +62,22 @@ export function bedloadPose(load,sea,land,sand,manual){
  }
  // When a handled piece comes to rest, take up its new wash continuously.
  if(!carried&&manual?.swashHeld){
-  manual.swashReleaseTime??=sea.time;
-  const t=Math.min(1,Math.max(0,(sea.time-manual.swashReleaseTime)/.45));
+  if(recordRelease)manual.swashReleaseTime??=sea.time;
+  const t=Math.min(1,Math.max(0,(sea.time-(manual.swashReleaseTime??sea.time))/.45));
   travel+=(manual.swashHeld.travel-travel)*(1-t*t*(3-2*t));
-  if(t===1){delete manual.swashHeld;delete manual.swashReleaseTime;}
+  if(recordRelease&&t===1){delete manual.swashHeld;delete manual.swashReleaseTime;}
  }
+ return travel;
+}
+
+// The whole shell (including its spire) has one pivot and one bed contact.
+export function bedloadPose(load,sea,land,sand,manual){
+ const {group:g,grain,parts,pose}=load;
+ const x=g.x+(manual?.dx??0),z=g.z+(manual?.dz??0);
+ const {ux,uz,length,thickness}=grain;
+ const carried=manual?.swashHeld&&(manual.held||!manual.sleeping);
+ const heightAt=(px,pz)=>bedloadHeight(land,sand,px,pz);
+ const travel=grainTravel(g,sea,land,sand,manual,true);
  if(!travel)return pose.identity();
  const rollFraction=Math.min(1,2.1*(thickness/length)**1.3);
  const angle=travel*rollFraction/(.5*Math.sqrt(length*thickness));

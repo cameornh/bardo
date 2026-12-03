@@ -48,14 +48,15 @@ export function renderShorebird(a,out,tools,density,full,mid,detail){
  const hood=juv?0:(a.hood??1);
  const head=juv?tint(buff,tern?chalk:[.65,.60,.54],p.face):tern||sander?chalk:tint(chalk,soot,hood);
  const bill=juv?tint([.15,.12,.10],tern?[.61,.39,.17]:[.16,.13,.12],p.face):tern?[.90,.295,.025]:sander?soot:tint([.17,.12,.11],[.48,.046,.031],hood);
- const poseYaw=a.headYaw||0, hfx=Math.cos(a.yaw+poseYaw),hfz=Math.sin(a.yaw+poseYaw);
+ const look=(a.gazeWeight||0)*(1-ramp(.30,.84,probing))*(1-.85*(a.begPose||0));
+ const poseYaw=mix(a.headYaw||0,a.gazeYaw||0,look), hfx=Math.cos(a.yaw+poseYaw),hfz=Math.sin(a.yaw+poseYaw);
  const point=(f,y,s)=>[a.x+L*(fx*f-fz*s),a.y+L*(y-pitch*f+roll*s),a.z+L*(fz*f+fx*s)];
  const vector=(f,y,s)=>[L*(fx*f-fz*s),L*(y-pitch*f+roll*s),L*(fz*f+fx*s)];
  function lobe(f,y,s,long,wide,high,color){
   ellipsoid(out,...point(f,y,s),...vector(long,0,0),...vector(0,0,wide),high/wide,...color,density,.078,0,.48);
  }
  trunk(p,(f,y,s,l,w,h,key)=>lobe(f,y,s,l,w,h,key==='belly'?belly:back));
- const beg=a.begPose||0,tilt=beg*.74-probing*1.10-(tern||sander?.025:.13);
+ const beg=a.begPose||0,tilt=(a.gazePitch||0)*look+beg*.74-probing*1.10-(tern||sander?.025:.13);
  const peck=a.state==='pecking'||a.state==='probing';
  const contact=peck&&Number.isFinite(a.bedY)?ramp(.12,.72,probing):0;
  const neutral=p.crown+beg*.075-probing*.10;

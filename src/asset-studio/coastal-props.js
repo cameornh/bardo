@@ -1,6 +1,6 @@
 import {CoastalGroundContact} from './coastal-ground-contact.js';
 import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL, benthicWave} from './coastal-benthos.js';
-import {looseGrain,bindBedload,bedloadPose,writeMovingPart,MAX_SWASH_TRAVEL} from './shore-bedload.js';
+import {looseGrain,bindBedload,bedloadPose,writeMovingPart,grainTravel,MAX_SWASH_TRAVEL} from './shore-bedload.js';
 import {strandWrack, shedLitter, litterLabels} from './coastal-detritus.js';
 import {coastalBrush,coastalDustGLSL,coastalCovarianceFrame} from './coastal-brush.js';
 // Subtle, physically deposited static coastal detritus & benthic seafloor habitat
@@ -1362,6 +1362,46 @@ export class CoastalPropsView {
   return {position:[px,py,pz],target:[x,y+(meadow?.025:.04),z]};
  }
 
+ // Sample physical grain positions regardless of which tiles the renderer drew.
+ movingGrainNear(a,land,sea,time){
+  if(!sea||Math.abs(a.y-(a.bedY??a.y))>1.15||Math.abs((a.bedY??a.y)-sea.seaLevel)>1.35)return null;
+  const range=1.2,pad=range+MAX_SWASH_TRAVEL;
+  const sand=this.view.activePhysics?.sandTerrain;
+  const cache=this.sensoryGrains??=new Map();
+  // Spread discovery over simulation steps when a school reaches new tiles.
+  if(time!==this.grainDiscoveryTime){this.grainDiscoveryTime=time;this.newGrainTiles=2;}
+  let best=null,nearest=range*range;
+  for(let tx=Math.floor((a.x-pad)/REED_TILE);tx<=Math.floor((a.x+pad)/REED_TILE);tx++){
+   for(let tz=Math.floor((a.z-pad)/REED_TILE);tz<=Math.floor((a.z+pad)/REED_TILE);tz++){
+    const key=tx+','+tz;
+    let grains=cache.get(key);
+    if(!grains){
+     if(this.newGrainTiles<=0)continue;
+     this.newGrainTiles--;
+     const tile=this.tiles.get(key)??coastalPropsForTile(land._baseLandForSand??land,tx,tz,this.crownsForTile);
+     grains=(tile.groups??[]).filter(g=>g.grain).map(g=>({group:{x:g.x,z:g.z,grain:g.grain,baseH:g.baseH},id:key+':'+g.id,t:-Infinity}));
+     if(cache.size>=96)cache.delete(cache.keys().next().value);
+     cache.set(key,grains);
+    }
+    for(const cue of grains){
+     const g=cue.group,manual=this.dynamicGroups.get(cue.id)??this.settledEdits.get(cue.id);
+     const cx=g.x+(manual?.dx??0),cz=g.z+(manual?.dz??0);
+     if(Math.abs(a.x-cx)>pad||Math.abs(a.z-cz)>pad)continue;
+     if(time-cue.t>=.12){
+      const travel=grainTravel(g,sea,land,sand,manual);
+      const x=cx+travel*g.grain.ux,z=cz+travel*g.grain.uz,elapsed=time-cue.t;
+      cue.speed=elapsed<1?Math.hypot(x-cue.x,z-cue.z)/elapsed:0;
+      cue.x=x;cue.z=z;cue.y=sand?.height?.(x,z)??(land.faunaHeight?.(x,z)??land.height(x,z));
+      cue.wet=sea.height(x,z)>cue.y+.012;cue.t=time;
+     }
+     const d=(a.x-cue.x)**2+(a.y-cue.y)**2+(a.z-cue.z)**2;
+     if(cue.wet&&cue.speed>.025&&d<nearest){best=cue;nearest=d;}
+    }
+   }
+  }
+  return best;
+ }
+
  assignSupport(a,land,sectorCache){
   if(!['laughing-gull','ghost-crab','dragonlet'].includes(a.speciesId))return;
   const x=a.roostX??a.burrowX??a.perchX,z=a.roostZ??a.burrowZ??a.perchZ;
@@ -1387,6 +1427,7 @@ export class CoastalPropsView {
  }
 
  configure() {
+  this.sensoryGrains?.clear();
   this.movingRows=[];
   this.tiles.clear();
   this.visibleItems = [];

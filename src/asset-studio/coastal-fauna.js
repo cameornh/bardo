@@ -1,3 +1,4 @@
+import {advanceGaze} from './animal-attention.js';
 import {renderShorebird,shorebirdForms} from './shorebird-form.js';
 import {growNestling} from './shorebird-brood.js';
 import {FishNeighborhood, pitchFishLobes} from './fish-swimming.js';
@@ -1233,7 +1234,8 @@ export class CoastalFaunaSim {
    const windX = wind?.x ?? (-INLAND_DIR_X * windSpd * 0.7);
    const windZ = wind?.z ?? (-INLAND_DIR_Z * windSpd * 0.7);
 
-   this.stimuli.step(dt);
+   this.stimuli.land=activeLand;
+   this.stimuli.step(dt,t);
    this.stimuli.harvestWorld(activeLand, sea, physics, this.placedLinks, dt);
 
    const guildFraction = new Map();
@@ -1431,7 +1433,7 @@ export class CoastalFaunaSim {
 
    const ctx = {
     time: t, land: activeLand, sea, wind, ecology,
-    stimuli: this.stimuli,
+    stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
     seaLevel, windSpd, windX, windZ,
     neighborhoodFor,
     hoppers: this._flat.hoppers, moleCrabs: this._flat.moleCrabs, ghostCrabs: this._flat.ghostCrabs,
@@ -1502,9 +1504,10 @@ export class CoastalFaunaSim {
      growNestling(a,Math.abs(gap)<.005?a.targetAge:a.plumageAge-gap*Math.expm1(-3*dt));
     }
     const dependent=a.downy||(a.targetAge!==undefined&&a.plumageAge<a.natalSite.plan.young-.05);
-    if(dependent)
+    if(dependent){
      walkChick(a,dt,activeLand,t,sea,this.stimuli.senseThreat(a,null,seaLevel).threat);
-    else {
+     advanceGaze(a,dt,t);
+    }else {
      if(a.targetAge!==undefined){
       a.wingPractice=(a.wingPractice||0)*Math.exp(-4*dt);
       a.begPose=(a.begPose||0)*Math.exp(-6*dt);
@@ -1828,12 +1831,13 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      pushSegment(out, cl.elX, cl.elY, cl.elZ, cl.tipX, cl.tipY - openLift * 0.25, cl.tipZ, isMaj ? cr * 1.18 : cr * 0.90, a.accent[0], a.accent[1], a.accent[2], 0.98 * dens, 0.07, 0, 0.68, 0.24, 0.0, 0.02, 0.05);
      pushSegment(out, cl.elX + dx * 0.35, cl.elY + dy * 0.35 + cr * 0.32, cl.elZ + dz * 0.35, cl.tipX + dx * 0.08, cl.tipY + openLift, cl.tipZ + dz * 0.08, isMaj ? cr * 0.56 : cr * 0.44, 0.94, 0.91, 0.84, 0.97 * dens, 0.08, 0, 0.75, 0.22, 0.0, 0.02, 0.06);
     }
-    const eyeRaise = a.alertStage === 1 ? 1.55 : 1.22;
+    const eyeRaise = a.alertStage === 1 ? 1.55 : 1.22+.24*(a.gazeWeight||0);
+    const lean=Math.sin(a.gazeYaw||0)*(a.gazeWeight||0)*hw*.15;
     for (const s of [-1, 1]) {
      const ex = a.x + fx * hl * 0.68 + lx * s * hw * 0.38;
      const ez = a.z + fz * hl * 0.68 + lz * s * hw * 0.38;
-     pushEllipsoid(out, ex, a.y + ht * (eyeRaise * 0.78), ez, 0, ht * 0.50, 0, lx * hw * 0.10, 0, lz * hw * 0.10, 0.9, a.color[0] * 0.85, a.color[1] * 0.82, a.color[2] * 0.78, 0.96 * dens, 0.08, 0, 0.26, 0.0, 0.0, 0.07);
-     pushEllipsoid(out, ex, a.y + ht * (eyeRaise * 1.12), ez, 0, ht * 0.24, 0, lx * hw * 0.15, 0, lz * hw * 0.15, 0.95, 0.03, 0.03, 0.04, 0.98 * dens, 0.07, 0, 0.10, 0.0, 0.0, 0.09);
+     pushEllipsoid(out, ex+lx*lean*.5, a.y + ht * (eyeRaise * 0.78), ez+lz*lean*.5, lx*lean*.5, ht * 0.50, lz*lean*.5, lx * hw * 0.10, 0, lz * hw * 0.10, 0.9, a.color[0] * 0.85, a.color[1] * 0.82, a.color[2] * 0.78, 0.96 * dens, 0.08, 0, 0.26, 0.0, 0.0, 0.07);
+     pushEllipsoid(out, ex+lx*lean, a.y + ht * (eyeRaise * 1.12), ez+lz*lean, 0, ht * 0.24, 0, lx * hw * 0.15, 0, lz * hw * 0.15, 0.95, 0.03, 0.03, 0.04, 0.98 * dens, 0.07, 0, 0.10, 0.0, 0.0, 0.09);
     }
    } else if (detailMid) {
     for (const s of [-1, 1]) {
@@ -2199,10 +2203,11 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    pushSegment(out, a.x + fx * hl * 0.02, a.y + ht * 0.12, a.z + fz * hl * 0.02, a.x - fx * hl * 0.42, midY, a.z - fz * hl * 0.42, hw * 0.72, cB[0], cB[1], cB[2], 0.58 * dens, 0.12, uw, 0.88, 0.14, 0.02, 0.25, 0.02);
    pushSegment(out, a.x - fx * hl * 0.42, midY, a.z - fz * hl * 0.42, a.x + fx * tailFwd, tailY, a.z + fz * tailFwd, hw * 0.52, cA[0], cA[1], cA[2], 0.60 * dens, 0.14, uw, 0.45, 0.16, 0.02, 0.22, 0.02);
    if (detailFull) {
+    const sweep=Math.sin(a.gazeYaw||0)*(a.gazeWeight||0)*.85;
     // Dark stalked eyes (`soft: 0.06` crisp sphere) + delicate swept-back antennae
     for (const side of [-1, 1]) {
      pushEllipsoid(out, a.x + fx * hl * 0.56 + lx * side * hw * 0.42, a.y + ht * 0.26, a.z + fz * hl * 0.56 + lz * side * hw * 0.42, fx * hw * 0.26, 0, fz * hw * 0.26, lx * hw * 0.26, 0, lz * hw * 0.26, 1.0, 0.09, 0.09, 0.10, 0.94 * dens, 0.06, uw, 0.12, 0.10, 0.0, 0.02);
-     pushSegment(out, a.x + fx * hl * 0.58, a.y + ht * 0.15, a.z + fz * hl * 0.58, a.x - fx * hl * 0.65 + lx * side * hw * 1.9, a.y + ht * 0.42, a.z - fz * hl * 0.65 + lz * side * hw * 1.9, hw * 0.10, cA[0], cA[1], cA[2], 0.45 * dens, 0.14, uw, 0.9, 0.18, 0.0, 0.20, 0.02);
+     pushSegment(out, a.x + fx * hl * 0.58, a.y + ht * 0.15, a.z + fz * hl * 0.58, a.x - fx * hl * 0.65 + lx * (side+sweep) * hw * 1.9, a.y + ht * 0.42, a.z - fz * hl * 0.65 + lz * (side+sweep) * hw * 1.9, hw * 0.10, cA[0], cA[1], cA[2], 0.45 * dens, 0.14, uw, 0.9, 0.18, 0.0, 0.20, 0.02);
     }
    }
    continue;
@@ -2791,7 +2796,7 @@ export class CoastalFaunaView {
     normal: closest.clone().sub(p).normalize(),
     distance,
     materialId: this.sim.materialByGuild[a.guild] ?? 'crab-chitin',
-    propLabel: `${a.commonName} (${a.scientific}) · ${a.stateLabel}${(a.fear || 0) > 0.25 ? ` · fear ${Math.round(a.fear * 100)}%` : ''}`,
+    propLabel: `${a.commonName} (${a.scientific}) · ${a.stateLabel}${a.attention&&a.gazeWeight>.35?' · attending to '+a.attention.kind:''}${(a.fear || 0) > 0.25 ? ` · fear ${Math.round(a.fear * 100)}%` : ''}`,
    };
   }
   return nearest;

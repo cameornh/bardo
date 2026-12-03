@@ -1,3 +1,4 @@
+import {advanceGaze,findMeal,notice,perceivePlayer,rememberMeal} from './animal-attention.js';
 import {inspectRipple, swimDepth, fishStartle} from './fish-swimming.js';
 import {calendarManaged} from './coastal-nurseries.js';
 // Emergent coastal behavioral ecology, sensory StimulusField, homeostatic drives,
@@ -108,7 +109,18 @@ export class StimulusField {
    maxTtl: 1,
    sourceId: null,
   }));
+  this.time=0;
+  this.playerRevision=0;
   this._senseOut = {threat: 0, looming: 0, nearDist: Infinity, threatX: 0, threatZ: 0, kind: 'none'};
+ }
+
+ setPlayer(position,dt){
+  if(!position){this.player=null;return;}
+  const {x,y,z}=position,old=this.player;
+  const vx=old&&dt>0?(x-old.x)/dt:0,vz=old&&dt>0?(z-old.z)/dt:0;
+  const p=old??{revision:++this.playerRevision};
+  p.x=x;p.y=y;p.z=z;p.vx=vx;p.vz=vz;p.speed=Math.hypot(vx,vz);
+  this.player=p;
  }
 
  get activeCount() {
@@ -118,6 +130,7 @@ export class StimulusField {
  }
 
  clear() {
+  this.player=null;this.time=0;
   for (let i = 0; i < this.slots.length; i++) this.slots[i].active = false;
  }
 
@@ -134,8 +147,9 @@ export class StimulusField {
     break;
    }
    if (!s.active) {
-    chosen = s;
-    break;
+    chosen ??= s;
+    if(sourceId===null)break;
+    continue;
    }
    const score = s.intensity * (s.ttl / Math.max(0.05, s.maxTtl));
    if (score < weakestScore) {
@@ -164,7 +178,8 @@ export class StimulusField {
   return this.emit(x, y, z, 'alarm', 0.85, 1.35, 0, 0, 0, 0.45, sourceId);
  }
 
- step(dt) {
+ step(dt,time=this.time+dt) {
+  this.time=time;
   for (let i = 0; i < this.slots.length; i++) {
    const s = this.slots[i];
    if (!s.active) continue;
@@ -236,6 +251,7 @@ export class StimulusField {
   out.threatX = agent.x;
   out.threatZ = agent.z;
   out.kind = 'none';
+  out.sourceId=null;let strongest=0;
 
   const isAquatic = agent.speciesId === 'baitfish' || agent.speciesId === 'pompano' || agent.speciesId === 'pinfish' || agent.speciesId === 'killifish' || agent.speciesId === 'blue-crab' || agent.speciesId === 'speckled-crab' || agent.speciesId === 'bay-scallop' || agent.speciesId === 'atlantic-stingray' || agent.speciesId === 'bonnethead-shark' || agent.speciesId === 'grass-shrimp';
   const isAerial = agent.speciesId === 'sand-gnat' || agent.speciesId === 'kelp-fly' || agent.speciesId === 'dragonlet' || agent.speciesId === 'royal-tern' || ((agent.speciesId === 'sanderling' || agent.speciesId === 'laughing-gull' || agent.speciesId === 'tiger-beetle') && agent.airborne);
@@ -245,7 +261,7 @@ export class StimulusField {
   for (let i = 0; i < this.slots.length; i++) {
    const s = this.slots[i];
    if (!s.active) continue;
-   if (s.sourceId === agent.id || s.sourceId === agent.anchorId) continue;
+   if (s.sourceId != null && (s.sourceId === agent.id || s.sourceId === agent.anchorId)) continue;
    if (s.kind === 'alarm' && agent.speciesId !== 'fiddler-crab') continue;
    if (isAerial && s.kind === 'vibration') continue;
 
@@ -264,12 +280,13 @@ export class StimulusField {
    if (score > 0.05) {
     out.threat += score;
     out.looming = Math.max(out.looming, loom);
-    if (dist < out.nearDist) {
+    if (score > strongest) {
+     strongest=score;
      out.nearDist = dist;
      out.threatY = s.y;
      out.threatX = s.x;
      out.threatZ = s.z;
-     out.kind = s.kind;
+     out.kind = s.kind;out.sourceId=s.sourceId;
     }
    }
   }
@@ -297,15 +314,24 @@ export class StimulusField {
     if (score > 0.08) {
      out.threat += score;
      out.looming = Math.max(out.looming, loom);
-     if (dist < out.nearDist) {
+     if (score > strongest) {
+      strongest=score;
       out.nearDist = dist;
       out.threatY = p.y;
       out.threatX = p.x;
       out.threatZ = p.z;
-      out.kind = 'predator';
+      out.kind = 'predator';out.sourceId=p.id;
      }
     }
    }
+  }
+  if(out.kind!=='none')notice(agent,out.sourceId??out.kind,out.kind,out.threatX,out.threatY??agent.y,out.threatZ,
+   .45+out.threat,this.time,1.2);
+  const danger=perceivePlayer(agent,this,seaLevel);
+  if(danger>.04){
+   if(danger>strongest){const p=this.player;out.sourceId='player';out.threatX=p.x;out.threatY=p.y;out.threatZ=p.z;
+    out.kind='player';out.nearDist=Math.hypot(p.x-agent.x,p.z-agent.z);}
+   out.threat+=danger;
   }
   return out;
  }
@@ -671,7 +697,24 @@ function chickToProvision(adult) {
  * Update one animal's behavioral AI + IK/spine locomotion. Works identically for
  * wild ecosystem agents and placed Asset Studio animals (`isPlaced = true`).
  */
-export function updateAgentAI(a, dt, ctx, isPlaced = false) {
+export function updateAgentAI(a,dt,ctx,isPlaced=false){
+ runAgentAI(a,dt,ctx,isPlaced);
+ advanceGaze(a,dt,ctx.time);
+}
+
+function investigateGrain(a,ctx){
+ if((a.fear||0)>.30||a.panicTimer>0||!ctx.movingGrainNear)return null;
+ const time=ctx.time;
+ if(time>=(a.nextGrainCheck??0)){
+  a.nextGrainCheck=time+.24+.10*(a.rank??.5);
+  const g=ctx.movingGrainNear(a,ctx.land,ctx.sea,time);
+  if(g)notice(a,g.id,'rolling grain',g.x,g.y,g.z,.54+Math.min(.18,g.speed*.15),time,.85);
+ }
+ const f=a.attention;
+ return f?.kind==='rolling grain'&&time<f.until?f:null;
+}
+
+function runAgentAI(a, dt, ctx, isPlaced) {
  const {
   time, land, sea, wind, ecology, stimuli, seaLevel,
   windSpd, windX, windZ,
@@ -989,6 +1032,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
      a.state = 'burrow-watching'; a.stateLabel = 'resting sentinel beside burrow';
     }
    } else if (best && a.hunger > 0.14 && distBurrow < (isPlaced ? 4.5 : 12.5)) {
+    notice(a,best.id,'food',best.x,best.y??bedRaw,best.z,.6,time,.8);
     const dx = best.x - a.x, dz = best.z - a.z;
     const d = Math.max(0.01, Math.hypot(dx, dz));
     if (d < 0.26) {
@@ -1191,6 +1235,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    }
 
    if (preyTarget && a.hunger > 0.20) {
+    notice(a,preyTarget.id,'food',preyTarget.x,preyTarget.y??bedRaw,preyTarget.z,.6,time,.8);
     const dx = preyTarget.x - a.x, dz = preyTarget.z - a.z;
     const d = Math.max(0.04, Math.hypot(dx, dz));
     if (d < 0.22 && consumePrey(a, preyTarget, 0.30, ctx, 'crab capture')) {
@@ -1319,21 +1364,20 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
 
   const lee = localW.spd > 3.5 && !isPlaced ? leewardShelterGradient(land, a.x, a.z, 3.0) : {gx: 0, gz: 0};
   let tx, tz;
-  if (carcasses?.length && !isPlaced) {
-   let nearC = null, bestD2 = 25;
-   for (let i = 0; i < carcasses.length; i++) {
-    const c = carcasses[i];
-    if (c.nutrition <= 0.02) continue;
-    const d2 = (c.x - a.x) ** 2 + (c.z - a.z) ** 2;
-    if (d2 < bestD2) { bestD2 = d2; nearC = c; }
-   }
-   if (nearC) {
-    tx = nearC.x + Math.cos(time * 2.2 + idNum) * 0.22;
-    tz = nearC.z + Math.sin(time * 2.2 + idNum) * 0.22;
-    if (bestD2 < 0.4) {
-     a.satiation = Math.min(1, (a.satiation ?? 0.4) + dt * 0.09);
-     nearC.nutrition = Math.max(0, nearC.nutrition - dt * 0.012);
-    }
+  const flushing=sense.threat>.3||a.fear>.33;
+  const meal=isPlaced?null:findMeal(a,carcasses,time,dt,!flushing,5);
+  if(flushing){
+   if(sense.threat>.3){a.threatX=sense.threatX;a.threatZ=sense.threatZ;}
+   const away=Math.atan2(a.z-(a.threatZ??a.z),a.x-(a.threatX??a.x));
+   tx=a.x+.65*Math.cos(away);tz=a.z+.65*Math.sin(away);
+  }else if(meal){
+   tx=meal.x+Math.cos(time*2.2+idNum)*.18;
+   tz=meal.z+Math.sin(time*2.2+idNum)*.18;
+   if(meal!==a.mealMemory&&Math.hypot(meal.x-a.x,meal.z-a.z)<.4){
+    rememberMeal(a,meal,time,8);
+    notice(a,'meal','food',meal.x,meal.y??a.y,meal.z,.42,time,.5);
+    a.satiation=Math.min(1,(a.satiation??.4)+dt*.09);
+    meal.nutrition=Math.max(0,meal.nutrition-dt*.012);
    }
   }
   if (tx === undefined) {
@@ -1357,9 +1401,9 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   a.y = Math.max(ground, seaLevel) + buzz;
   if (a.speed > 0.02) a.yaw = Math.atan2(a.vz, a.vx);
   const wrackRich = ecology ? clamp(ecology.resources.wrack ?? 1, 0.2, 1.5) : 1.0;
-  a.satiation = Math.min(1, (a.satiation ?? 0.4) + dt * 0.035 * wrackRich);
-  a.state = sense.threat > 0.3 ? 'evading' : 'hovering';
-  a.stateLabel = sense.threat > 0.3 ? 'flushing above wrack' : 'foraging wrack surface';
+  if(!flushing&&!meal)a.satiation = Math.min(1, (a.satiation ?? 0.4) + dt * 0.035 * wrackRich);
+  a.state = flushing ? 'evading' : 'hovering';
+  a.stateLabel = flushing ? 'flushing above wrack' : meal===a.mealMemory&&meal?'checking the feeding site':'foraging wrack surface';
   a.yawRate = wrapAngle(a.yaw - prevYaw) / Math.max(1e-3, dt);
   return;
  }
@@ -1401,6 +1445,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
     a.x = px0; a.y = py0; a.z = pz0; a.vx = 0; a.vz = 0; a.speed = 0;
     a.bedY = land.height(px0, pz0);
     a.state = 'perched'; a.stateLabel = localW.spd > 10.5 ? 'perched sheltered against high wind' : 'perched lookout scanning for gnats';
+    if(a.attention&&time<a.attention.until)a.yaw+=wrapAngle(Math.atan2(a.attention.z-a.z,a.attention.x-a.x)-a.yaw)*(-Math.expm1(-2.5*dt));
     a.wingFore = -0.18; a.wingHind = -0.26; a.pitch = 0.22; a.yawRate = 0;
     return;
    }
@@ -1415,6 +1460,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    tx = a.x + (dx / d) * 1.8; tz = a.z + (dz / d) * 1.8; ty = land.height(tx, tz) + 1.15;
   } else if (a.state === 'hawking') {
    if (prey) {
+    notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.63,time,.7);
     tx = prey.x; tz = prey.z; ty = Math.max(land.height(tx, tz) + 0.22, prey.y);
     a.stateLabel = `sallying on ${prey.commonName || 'midge'}`;
     if (bestPreyD2 < 0.16 * 0.16 && consumePrey(a, prey, 0.26, ctx, 'aerial insect hawked')) {
@@ -1483,16 +1529,17 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   }
   a.panicTimer = Math.max(0,(a.panicTimer || 0)-dt);
   a.cStartTimer = Math.max(0,(a.cStartTimer || 0)-dt);
-  const inspecting = !a.panicTimer && inspectRipple(a,sense,time);
+  const grain=investigateGrain(a,ctx);
+  const inspecting = !a.panicTimer && (grain||inspectRipple(a,sense,time));
   if (a.panicTimer > 0) {
    ax = ax*.25 + a.escapeX*2.6; az = az*.25 + a.escapeZ*2.6;
    a.state = 'evading'; a.stateLabel = 'breaking away from a disturbance';
   } else if (inspecting) {
-   const dx = a.inspectX-a.x, dz = a.inspectZ-a.z, d = Math.max(.01,Math.hypot(dx,dz));
-   const approach = clamp((d-.32)*2,-.5,1.2), side = .34*(a.castBias || 1);
+   const dx = (grain?.x??a.inspectX)-a.x, dz = (grain?.z??a.inspectZ)-a.z, d = Math.max(.01,Math.hypot(dx,dz));
+   const approach = clamp((d-.32)*2,-.5,1.2), side = grain?0:.34*(a.castBias || 1);
    ax = ax*.4 + (approach*dx-side*dz)/d;
    az = az*.4 + (approach*dz+side*dx)/d;
-   a.state = 'investigating'; a.stateLabel = 'inspecting a surface ripple';
+   a.state = 'investigating'; a.stateLabel = grain?'watching a rolling grain':'inspecting a surface ripple';
   } else {
    a.state = 'schooling';
    a.stateLabel = hasNeighbors ? 'traveling with nearby fish' : 'regrouping in the trough';
@@ -1533,7 +1580,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    const band = .55 + .17*Math.sin(time*.42 + (a.podObj?.id ?? 0)*1.7)
      + .10*Math.sin(time*.72 + (a.rank ?? .5)*7);
    let target = bed + depth*band + (school?.y ?? 0)*.68 - localW.surfChop*.12;
-   if (inspecting) target = Math.min(top-.07, (a.inspectY ?? top)-.14);
+   if (inspecting) target = Math.min(top-.07,grain?grain.y+.12:(a.inspectY ?? top)-.14);
    if (a.panicTimer > 0) target = bed + depth*(a.escapeY > 0 ? .85 : .16);
    swimDepth(a,dt,bed,top,target);
   } else {
@@ -1575,6 +1622,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
     }
    }
    if (prey) {
+    notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.63,time,.7);
     dx = prey.x - a.x; dz = prey.z - a.z; hunting = true; preyY = prey.y;
     if (bestD2 < 0.25 * 0.25) consumePrey(a, prey, 0.28, ctx, 'surf catch');
    }
@@ -1611,22 +1659,23 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   const sense = stimuli ? stimuli.senseThreat(a, localRaysSharks, seaLevel) : {threat: 0};
   const burst = fishStartle(a,sense,.35,time,dt);
 
+  const grain=investigateGrain(a,ctx);
   const ang = time * 0.44 + (a.phase || 0);
   const hx = isPlaced ? (a.anchorX ?? a.x) : (a.homeX ?? a.x);
   const hz = isPlaced ? (a.anchorZ ?? a.z) : (a.homeZ ?? a.z);
-  const tx = a.fear > 0.35 ? hx : (hx + Math.cos(ang) * 1.4 + Math.sin(ang * 0.5) * 0.5);
-  const tz = a.fear > 0.35 ? hz : (hz + Math.sin(ang * 0.85) * 1.4);
+  const tx = grain?grain.x:a.fear > 0.35 ? hx : (hx + Math.cos(ang) * 1.4 + Math.sin(ang * 0.5) * 0.5);
+  const tz = grain?grain.z:a.fear > 0.35 ? hz : (hz + Math.sin(ang * 0.85) * 1.4);
   const waterY0 = waterHeightAtFn(sea, land, a.x, a.z);
   const av = avoidShallowGradient(a, land, seaLevel, waterY0, 0.25, 0.95, dt, isPlaced);
   const dx = tx - a.x, dz = tz - a.z, dm = Math.max(0.01, Math.hypot(dx, dz));
   const dirX = lerp(dx / dm, av.avoidX, av.weight * 0.85);
   const dirZ = lerp(dz / dm, av.avoidZ, av.weight * 0.85);
-  const tgtSpd = a.fear > 0.35 ? 0.62 : clamp(dm * 0.45, 0.14, 0.34);
+  const tgtSpd = grain?clamp((dm-.16)*.7,0,.30):a.fear > 0.35 ? 0.62 : clamp(dm * 0.45, 0.14, 0.34);
   smoothSteer(a, Math.atan2(dirZ, dirX), dt, {maxYawRate: 2.7, yawAccel: 6.5, targetSpeed: burst + tgtSpd, speedRate: 3.5, rollGain: 0.15, maxRoll: 0.30});
   a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
   a.x += a.vx * dt; a.z += a.vz * dt;
-  a.state = a.fear > 0.35 ? 'evading' : 'browsing';
-  a.stateLabel = a.fear > 0.35 ? 'darting into seagrass shelter' : 'browsing seagrass & reef';
+  a.state = grain?'investigating':a.fear > 0.35 ? 'evading' : 'browsing';
+  a.stateLabel = grain?'watching a rolling grain':a.fear > 0.35 ? 'darting into seagrass shelter' : 'browsing seagrass & reef';
   if (a.state === 'browsing') {
    const algRich = ecology ? clamp(ecology.resources.benthicAlgae ?? 1, 0.2, 1.5) : 1.0;
    a.satiation = Math.min(1, (a.satiation ?? 0.4) + dt * 0.032 * algRich);
@@ -1640,7 +1689,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    const top = Math.min(waterY,seaLevel)-.065;
    const rise = .5+.5*Math.sin(time*.73 + idNum);
    const height = a.state === 'evading' ? .09 : .12 + .44*rise*rise;
-   swimDepth(a,dt,bed,top,bed+height, a.state === 'browsing' && rise < .35 ? .18 : 0);
+   swimDepth(a,dt,bed,top,grain?grain.y+.09:bed+height, a.state === 'browsing' && rise < .35 ? .18 : 0);
   } else {
    a.y = bed + 0.04;
   }
@@ -1654,16 +1703,17 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   const burst = fishStartle(a,sense,.30,time,dt);
 
   const basin = isPlaced ? {x: a.anchorX ?? a.x, z: a.anchorZ ?? a.z} : (a.basinX !== undefined ? {x: a.basinX, z: a.basinZ} : (swaleBasins[a.basinIdx || 0] || {x: a.homeX ?? a.x, z: a.homeZ ?? a.z}));
+  const grain=investigateGrain(a,ctx);
   const ang = time * 0.55 + (a.phase || 0);
-  const tx = a.fear > 0.30 ? basin.x : (basin.x + Math.cos(ang) * lerp(0.3, 1.5, detHash(idNum * 47)));
-  const tz = a.fear > 0.30 ? basin.z : (basin.z + Math.sin(ang * 1.2) * lerp(0.3, 1.3, detHash(idNum * 31)));
+  const tx = grain?grain.x:a.fear > 0.30 ? basin.x : (basin.x + Math.cos(ang) * lerp(0.3, 1.5, detHash(idNum * 47)));
+  const tz = grain?grain.z:a.fear > 0.30 ? basin.z : (basin.z + Math.sin(ang * 1.2) * lerp(0.3, 1.3, detHash(idNum * 31)));
   const dx = tx - a.x, dz = tz - a.z, dm = Math.max(0.01, Math.hypot(dx, dz));
-  const tgtSpd = a.fear > 0.30 ? 0.45 : clamp(dm * 0.42, 0.10, 0.25);
+  const tgtSpd = grain?clamp((dm-.16)*.7,0,.30):a.fear > 0.30 ? 0.45 : clamp(dm * 0.42, 0.10, 0.25);
   smoothSteer(a, Math.atan2(dz, dx), dt, {maxYawRate: 3.1, yawAccel: 7.5, targetSpeed: burst + tgtSpd, speedRate: 4.0, rollGain: 0.14, maxRoll: 0.28});
   a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
   a.x += a.vx * dt; a.z += a.vz * dt;
-  a.state = a.fear > 0.30 ? 'evading' : 'foraging';
-  a.stateLabel = a.fear > 0.30 ? 'darting to deep pool center' : 'foraging swale pool';
+  a.state = grain?'investigating':a.fear > 0.30 ? 'evading' : 'foraging';
+  a.stateLabel = grain?'watching a rolling grain':a.fear > 0.30 ? 'darting to deep pool center' : 'foraging swale pool';
   if (a.state === 'foraging') {
    const larvRich = ecology ? clamp(ecology.resources.swaleLarvae ?? 1, 0.2, 1.5) : 1.0;
    a.satiation = Math.min(1, (a.satiation ?? 0.4) + dt * 0.036 * larvRich);
@@ -1677,7 +1727,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   const env = land.environment ? land.environment(a.x, a.z, bedNow) : {moisture: 0.92};
   if (!isPlaced && (bedNow >= seaLevel - 0.08 || (env.moisture ?? 0.92) < 0.84)) a.visibility = 0;
   const swaleTop = Math.min(seaLevel,waterHeightAtFn(sea,land,a.x,a.z))-.05;
-  swimDepth(a,dt,bedNow,swaleTop,bedNow + .045 + .13*(.5+.5*Math.sin(time*.87+idNum)));
+  swimDepth(a,dt,bedNow,swaleTop,grain?grain.y+.08:bedNow + .045 + .13*(.5+.5*Math.sin(time*.87+idNum)));
   solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time);
   return;
  }
@@ -1728,10 +1778,12 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    a.state = 'jet-swimming'; a.stateLabel = 'valve-clap jet escape';
   } else {
    a.vx = 0; a.vz = 0;
+   const wary=a.attention?.kind==='player'&&time<a.attention.until;
+   if(wary)a.valveGape+=((.06-a.valveGape)*(a.gazeWeight||0))*(-Math.expm1(-18*dt));
    a.state = 'filter-feeding';
-   a.stateLabel = (a.fatigue || 0) > 0.55 ? 'recovering shell-clamped on grass bed' : 'filter-feeding on seagrass bed';
+   a.stateLabel = wary?'drawing valves together':(a.fatigue || 0) > 0.55 ? 'recovering shell-clamped on grass bed' : 'filter-feeding on seagrass bed';
    const plRich = ecology ? clamp(ecology.resources.plankton ?? 1, 0.2, 1.5) : 1.0;
-   a.satiation = Math.min(1, (a.satiation ?? 0.4) + dt * 0.042 * plRich);
+   a.satiation = Math.min(1, (a.satiation ?? 0.4) + dt * 0.042 * plRich*(wary?.45:1));
   }
 
   const waterY0 = waterHeightAtFn(sea, land, a.x, a.z);
@@ -1853,6 +1905,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    } else {
     const stitchOsc = Math.sin(time * 2.4 + idNum * 3.1);
     probing = !!nearPrey || stitchOsc > -0.15;
+    if(nearPrey)notice(a,nearPrey.id,'prey',nearPrey.x,nearPrey.y,nearPrey.z,.65,time,.55);
     if (nearPrey && bestPD2 > 0.08 * 0.08) {
      dirX = nearPrey.x - a.x; dirZ = nearPrey.z - a.z;
      tgtSpd = 0.62;
@@ -1909,15 +1962,9 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    a.threatZ = sense.threatZ;
   }
   const windEase = clamp(1 - localW.spd / 11, 0, 1);
-  let targetCarcass = null, bestCarD2 = 22 * 22;
-  if (carcasses?.length && !isPlaced) {
-   for (let i = 0; i < carcasses.length; i++) {
-    const c = carcasses[i];
-    if (!c || c.nutrition <= 0.02) continue;
-    const d2 = (c.x - a.x) ** 2 + (c.z - a.z) ** 2;
-    if (d2 < bestCarD2) { bestCarD2 = d2; targetCarcass = c; }
-   }
-  }
+  const meal=isPlaced?null:findMeal(a,carcasses,time,dt,a.state==='searching'&&a.fear<.22);
+  const checkingSite=meal&&meal===a.mealMemory;
+  const targetCarcass=checkingSite?null:meal;
   let targetPrey = null, bestPrD2 = 12 * 12;
   for (const arr of [localHoppers, localMoleCrabs, localSnails]) {
    if (!arr?.length || isPlaced) continue;
@@ -1929,7 +1976,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    }
   }
   const wrackRes = ecology ? clamp(ecology.resources.wrack ?? 0.6, 0.05, 1.5) : 0.72;
-  const availFood = clamp((targetCarcass ? 0.96 : 0) + (targetPrey ? 0.78 : 0) + wrackRes * 0.45, 0.25, 0.98);
+  const availFood = clamp((meal ? 0.96 : 0) + (targetPrey ? 0.78 : 0) + wrackRes * 0.45, 0.25, 0.98);
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: a.energy, fatigue: a.fatigue, foodAvail: availFood, windEase}, {wSafe: 2.5, wForage: 1.25, wRest: 1.25, wExplore: 0.65, satiatedRest: 0.68, hysteresis: 0.18});
   const breeding = a.brood?.phase==='eggs'||a.brood?.phase==='young';
   const galeGround = localW.spd > 13.5 && a.fear < 0.30;
@@ -1938,7 +1985,9 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   const wasAfloat=a.state==='afloat';
   const wasWashed=!a.airborne&&!wasAfloat&&seaY>Math.max(a.bedY??bedRaw,bedRaw)+(a.height||.11)*.86;
   const hungryChick=!isPlaced&&chickToProvision(a);
-  const wantRest = (cyber.activeDrive === 'rest' || hungryChick || galeGround || wasWashed || (wasAfloat && time<a.floatUntil)) && a.fear < 0.22;
+  const nearMeal=meal&&!a.airborne&&Math.hypot(meal.x-a.x,meal.z-a.z)<4;
+  const resumeMeal=a.mealMemory&&meal&&(a.satiation??1)<.72&&(nearMeal||a.stamina>.20)&&cyber.activeDrive!=='escape';
+  const wantRest = ((cyber.activeDrive === 'rest'&&!resumeMeal) || hungryChick || galeGround || wasWashed || (wasAfloat && time<a.floatUntil)) && a.fear < 0.22;
   if(wasWashed)a.floatUntil=time+3;
   const lastY=a.y;
 
@@ -1954,31 +2003,46 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    const stayOnWater=(wasWashed||wasAfloat)&&seaY-bedRaw>(a.height||.11)*.38;
    const waterRest=!targetNest&&!galeGround&&!isPlaced&&a.waterRestX!==undefined;
    if(waterRest){rx=a.waterRestX;rz=a.waterRestZ;}
-   const perch=!stayOnWater&&!waterRest&&!isPlaced&&!galeGround&&!targetNest&&a.perch?.read();
-   if(perch&&perch.y>seaLevel+.035){rx=perch.x;rz=perch.z;landingSupport=perch;}
+   let goAround=false;
+   const perch=!waterRest&&!isPlaced&&!galeGround&&!targetNest&&a.perch?.read();
+   if(perch){
+    const wet=waterHeightAtFn(sea,land,perch.x,perch.z)>perch.y-.025;
+    if(wet)a.perchRetryAt=time+.85;
+    goAround=a.airborne&&(wet||time<(a.perchRetryAt??0));
+    if(!wet&&time>=(a.perchRetryAt??0)){
+     rx=perch.x;rz=perch.z;landingSupport=perch;
+     notice(a,'roost','perch',rx,perch.y,rz,.43,time,.65);
+    }
+   }
    if (galeGround && !isPlaced) {
     const lee = leewardShelterGradient(land, rx, rz, 5.0);
     rx += lee.gx * 4.0;
     rz += lee.gz * 4.0;
    }
-   if(stayOnWater){rx=a.x;rz=a.z;}
+   if(goAround){
+    // Fly past the flooded touchdown point with enough room to turn back.
+    rx=perch.x+Math.cos(upwindYaw+Math.PI*.5)*3;
+    rz=perch.z+Math.sin(upwindYaw+Math.PI*.5)*3;
+    notice(a,'roost','perch',perch.x,perch.y,perch.z,.48,time,.7);
+   }
+   if(stayOnWater&&!landingSupport){rx=a.x;rz=a.z;}
    const dx = rx - a.x, dz = rz - a.z;
    const dist = Math.hypot(dx, dz);
    a.landingRange=dist;
-   if (dist > 0.55) {
-    const spd = Math.min(5.2, Math.max(2.0, dist * 1.4));
+   if (goAround || dist > (landingSupport ? .18 : .55)) {
+    const spd = Math.min(5.2, Math.max(landingSupport ? .35 : 2.0, dist * 1.4));
     smoothSteer(a, Math.atan2(dz, dx), dt, {maxYawRate: 3.0, yawAccel: 5.5, targetSpeed: spd, speedRate: 3.2, rollGain: 0.20, maxRoll: 0.38});
     a.vx = Math.cos(a.yaw) * a.speed + localW.wx * 0.20;
     a.vz = Math.sin(a.yaw) * a.speed + localW.wz * 0.20;
     a.x += a.vx * dt; a.z += a.vz * dt;
     a.speed = Math.hypot(a.vx, a.vz);
     a.airborne = true;
-    a.state = 'landing';
-    a.stateLabel = galeGround ? 'dropping to lee shelter in gale' : (targetNest ? 'flying back to nest scrape' : 'gliding down toward roost');
+    a.state = goAround?'circling':'landing';
+    a.stateLabel = goAround?'circling the flooded perch':galeGround ? 'dropping to lee shelter in gale' : (targetNest ? 'flying back to nest scrape' : 'gliding down toward roost');
    } else {
     a.airborne = false;
     a.vx = 0; a.vz = 0; a.speed = 0; a.yawVel = 0; a.smoothYawRate = 0;
-    a.yaw = wrapAngle(a.yaw + wrapAngle(upwindYaw - a.yaw) * Math.min(1, dt * 3.5));
+    a.yaw = wrapAngle(a.yaw + wrapAngle((landingSupport&&dist>.045?Math.atan2(dz,dx):upwindYaw) - a.yaw) * Math.min(1, dt * 3.5));
     a.preening = Math.sin(time * 0.45 + idNum * 1.7) > 0.72;
     if(landingSupport){
      a.x+=dx*Math.min(1,dt*8);a.z+=dz*Math.min(1,dt*8);
@@ -1993,10 +2057,10 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
      a.stateLabel = galeGround ? 'sheltered low windward in storm' : (a.preening ? 'preening plumage windward' : 'loafing windward on berm');
     }
    }
-  } else if (cyber.activeDrive === 'forage' && a.fear < 0.22 && (idNum % 2 === 0 || isPlaced || targetCarcass || targetPrey)) {
+  } else if ((resumeMeal||cyber.activeDrive === 'forage') && a.fear < 0.22 && (idNum % 2 === 0 || isPlaced || meal || targetPrey)) {
    let rx, rz;
-   if (targetCarcass) {
-    rx = targetCarcass.x; rz = targetCarcass.z;
+   if (meal) {
+    rx = meal.x; rz = meal.z;
    } else if (targetPrey) {
     rx = targetPrey.x; rz = targetPrey.z;
    } else if (isPlaced) {
@@ -2007,7 +2071,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
     [rx, rz] = worldAtShoreFn(land, wrD + lerp(-0.8, 1.4, detHash(idNum * 43)), along);
    }
    const dist = Math.hypot(rx - a.x, rz - a.z);
-   if (dist > 3.5 && a.airborne) {
+   if (dist > (meal ? 1.2 : 3.5) && a.airborne) {
     const spd = Math.min(5.2, dist * 1.2);
     smoothSteer(a, Math.atan2(rz - a.z, rx - a.x), dt, {maxYawRate: 3.0, yawAccel: 5.5, targetSpeed: spd, speedRate: 3.2, rollGain: 0.20, maxRoll: 0.38});
     a.vx = Math.cos(a.yaw) * a.speed + localW.wx * 0.20;
@@ -2017,9 +2081,13 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
     a.state = 'landing';
     a.stateLabel = targetCarcass ? 'descending to beach carcass' : 'gliding down to wrack line';
    } else {
+    if(a.airborne){
+     const braking=Math.min(1,.36/Math.max(.01,Math.hypot(a.vx||0,a.vz||0)));
+     a.vx=(a.vx||0)*braking;a.vz=(a.vz||0)*braking;
+    }
     a.airborne = false;
-    const tx = (targetCarcass || targetPrey) ? rx : rx + Math.cos(time * 0.42 + idNum * 2.1) * (isPlaced ? 0.85 : 1.6);
-    const tz = (targetCarcass || targetPrey) ? rz : rz + Math.sin(time * 0.42 + idNum * 2.1) * (isPlaced ? 0.85 : 1.6);
+    const tx = (meal || targetPrey) ? rx : rx + Math.cos(time * 0.42 + idNum * 2.1) * (isPlaced ? 0.85 : 1.6);
+    const tz = (meal || targetPrey) ? rz : rz + Math.sin(time * 0.42 + idNum * 2.1) * (isPlaced ? 0.85 : 1.6);
     const ldx = tx - a.x, ldz = tz - a.z;
     const ld = Math.max(0.04, Math.hypot(ldx, ldz));
     const walkSlope = birdDuneSlope(a, land, Math.max(0.24, (a.len || 0.40) * 0.65));
@@ -2032,23 +2100,38 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
      const sNorm = Math.hypot(steerX, steerZ) || 1;
      steerX /= sNorm; steerZ /= sNorm;
     }
-    a.vx = lerp(a.vx || 0, steerX * 0.34, Math.min(1, dt * 4));
-    a.vz = lerp(a.vz || 0, steerZ * 0.34, Math.min(1, dt * 4));
+    const pace=.34*(meal?clamp((ld-.12)/.36,0,1):1);
+    a.vx = lerp(a.vx || 0, steerX * pace, Math.min(1, dt * 4));
+    a.vz = lerp(a.vz || 0, steerZ * pace, Math.min(1, dt * 4));
     a.x += a.vx * dt; a.z += a.vz * dt;
     a.speed = Math.hypot(a.vx, a.vz);
     if (a.speed > 0.03) a.yaw = Math.atan2(a.vz, a.vx);
-    if (targetCarcass && ld < 0.48) {
-     probing = true;
-     a.feedTimer = 0.45;
-     if (ctx.scavengeCarcass) ctx.scavengeCarcass(a, targetCarcass, dt);
-     else {
-      const bite = Math.min(targetCarcass.nutrition, dt * 0.22);
-      targetCarcass.nutrition -= bite;
-      a.satiation = Math.min(1, (a.satiation ?? 0.3) + bite);
-      a.energy = Math.min(1, a.energy + bite * 0.35);
+    if(checkingSite){
+     a.state='searching';a.stateLabel=ld>.65?'returning to the last feeding site':'checking the feeding site';
+    } else if (targetCarcass && ld < 0.48) {
+     rememberMeal(a,targetCarcass,time);
+     const watch=a.attention;
+     if(watch?.kind==='player'&&time<watch.until&&watch.score>.56&&time>=(a.nextFoodScan??0)){
+      a.pauseBiteUntil=time+.7;a.nextFoodScan=time+2.6+(a.rank??.5);
      }
-     a.state = 'scavenging';
-     a.stateLabel = 'scavenging beach carrion';
+     if(time<(a.pauseBiteUntil??0)){
+      a.state='watching';a.stateLabel='watching beside the meal';
+     }else{
+      notice(a,'meal','food',targetCarcass.x,bedRaw,targetCarcass.z,.38,time,.5);
+      probing = true;
+      a.feedTimer = 0.45;
+      if (ctx.scavengeCarcass) ctx.scavengeCarcass(a, targetCarcass, dt);
+      else {
+       const bite = Math.min(targetCarcass.nutrition, dt * 0.22);
+       targetCarcass.nutrition -= bite;
+       a.satiation = Math.min(1, (a.satiation ?? 0.3) + bite);
+       a.energy = Math.min(1, a.energy + bite * 0.35);
+      }
+      a.state = 'scavenging';
+      a.stateLabel = 'scavenging beach carrion';
+     }
+    } else if (targetCarcass) {
+     a.state='approaching';a.stateLabel='walking back to food';
     } else if (targetPrey && ld < 0.55) {
      probing = true;
      consumePrey(a, targetPrey, 0.30, ctx, 'shore-prey');
@@ -2079,8 +2162,9 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
     const soarAlong = (a.homeAlong ?? 0) + Math.sin(ang * 0.7) * 16.0;
     [tx, tz] = worldAtShoreFn(land, soarD, soarAlong);
    }
-   const dx = tx - a.x, dz = tz - a.z;
-   const d = Math.max(0.05, Math.hypot(dx, dz));
+   if(cyber.activeDrive==='escape'&&Number.isFinite(a.threatX)){
+    tx=a.x+(a.x-a.threatX);tz=a.z+(a.z-a.threatZ);
+   }
    const flySpd = cyber.activeDrive === 'escape' ? 7.4 : 5.8;
    smoothSteer(a, Math.atan2(tz - a.z, tx - a.x), dt, {maxYawRate: 2.6, yawAccel: 4.8, targetSpeed: flySpd, speedRate: 3.0, rollGain: 0.24, maxRoll: 0.42});
    a.vx = Math.cos(a.yaw) * a.speed + localW.wx * 0.22;
@@ -2266,6 +2350,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    a.state = 'patrolling';
    a.stateLabel = localW.surfChop > 0.65 ? 'quartering rough chop for baitfish' : 'scanning nearshore for surface baitfish';
 
+   if(detectedPrey)notice(a,detectedPrey.id,'prey',detectedPrey.x,detectedPrey.y,detectedPrey.z,.75,time,.6);
    // Strictly prey-gated dive trigger: zero empty-water swoops!
    if (detectedPrey && cyber.activeDrive === 'forage' && a.diveCooldown <= 0 && a.fear < 0.25 && localW.spd < 15.0) {
     a.preyTarget = detectedPrey;
@@ -2284,6 +2369,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
      a.state = 'climbing';
      a.stateLabel = 'aborting dive — prey sounded';
     } else {
+     notice(a,p.id,'prey',p.x,p.y,p.z,.82,time,.5);
      a.diveTargetX = p.x;
      a.diveTargetZ = p.z;
     }
@@ -2413,6 +2499,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
     }
     let tx, tz;
     if (prey) {
+    notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.63,time,.7);
      tx = prey.x; tz = prey.z;
      if (bestD2 < 0.36 * 0.36) consumePrey(a, prey, 0.28, ctx, 'benthic-prey');
     } else {
@@ -2502,6 +2589,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    a.state = 'darting';
    a.stateLabel = 'burst swimming seaward';
   } else if (prey) {
+    notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.63,time,.7);
    tgtYaw = Math.atan2(prey.z - a.z, prey.x - a.x);
    desSpd = bestD2 < 2.2 * 2.2 ? 1.15 : 0.86;
    if (bestD2 < 0.48 * 0.48 && a.strikeCooldown <= 0) {
@@ -2600,12 +2688,13 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
  if (a.speciesId === 'hermit-crab') {
   const threatPeers = localGhostCrabs || [];
   const sense = stimuli ? stimuli.senseThreat(a, threatPeers, seaLevel) : {threat: 0};
+  const groundThreat=sense.threat,groundX=sense.threatX,groundZ=sense.threatZ;
   const birdSense = stimuli && birds?.length ? stimuli.senseThreat(a, neighbors.birds, seaLevel) : {threat: 0};
-  const combThreat = Math.max(sense.threat, birdSense.threat);
+  const combThreat = Math.max(groundThreat, birdSense.threat);
   if (combThreat > 0.24) {
    a.fear = Math.min(1, Math.max(a.fear, combThreat * 1.15));
-   a.threatX = birdSense.threat > sense.threat ? birdSense.threatX : sense.threatX;
-   a.threatZ = birdSense.threat > sense.threat ? birdSense.threatZ : sense.threatZ;
+   a.threatX = birdSense.threat > groundThreat ? birdSense.threatX : groundX;
+   a.threatZ = birdSense.threat > groundThreat ? birdSense.threatZ : groundZ;
   }
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: a.energy, fatigue: a.fatigue, foodAvail: 0.75}, {wSafe: 2.8, wForage: 1.15, wRest: 1.10, satiatedRest: 0.70, hysteresis: 0.16});
 
@@ -2724,12 +2813,18 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
 
    if (a.runPhase === 'pause') {
     a.vx = 0; a.vz = 0; a.speed = 0;
-    if (prey) a.yaw = Math.atan2(prey.z - a.z, prey.x - a.x);
+    if(prey)notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.63,time,.7);
+    const focus=a.attention;
+    if(focus&&time<focus.until){
+     const turn=wrapAngle(Math.atan2(focus.z-a.z,focus.x-a.x)-a.yaw);
+     a.yaw=wrapAngle(a.yaw+clamp(turn,-8*dt,8*dt));
+    }
     a.state = 're-acquiring';
     a.stateLabel = 'pausing to visually re-acquire prey';
    } else {
     let tx, tz;
     if (prey) {
+    notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.63,time,.7);
      tx = prey.x; tz = prey.z;
      if (bestD2 < 0.15 * 0.15) consumePrey(a, prey, 0.32, ctx, 'tiger-beetle-strike');
     } else {
@@ -2797,6 +2892,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
    }
    let tx, tz;
    if (prey) {
+    notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.63,time,.7);
     tx = prey.x; tz = prey.z;
     if (bestD2 < 0.25 * 0.25) consumePrey(a, prey, 0.30, ctx, 'racerunner-strike');
    } else {

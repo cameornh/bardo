@@ -1,0 +1,101 @@
+// Ranges and retention times are behavioral tuning in world metres and seconds.
+// One short-lived focus per animal. Goal memory survives changes of focus.
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const wrap=x=>Math.atan2(Math.sin(x),Math.cos(x));
+const profiles=new Map();
+function register(names,medium,range,alarmRange,retention){
+ for(const name of names.split(' '))profiles.set(name,{medium,range,alarmRange,retention});
+}
+register('laughing-gull royal-tern sanderling','air',10,2.7,2.4);
+register('racerunner dragonlet tiger-beetle','air',3.2,1.0,1.0);
+register('ghost-crab fiddler-crab hermit-crab','shore',2.8,.85,1.2);
+register('kelp-fly sand-gnat beach-hopper','air',.85,.35,.45);
+register('pinfish baitfish killifish pompano','water',2.4,.85,1.3);
+register('bonnethead-shark atlantic-stingray','water',3.6,1.4,1.7);
+register('blue-crab speckled-crab grass-shrimp bay-scallop','water',1.2,.55,.8);
+register('mole-crab coquina-clam marsh-periwinkle','substrate',.65,.36,.7);
+export const attentionProfile=id=>profiles.get(id);
+
+export function notice(a,id,kind,x,y,z,score,time,retention=1){
+ if(score<=.08||!Number.isFinite(x+y+z+time))return;
+ const old=a.attention;
+ if(old&&(old.id!==id||old.kind!==kind)&&time<old.until&&score<old.score*Math.max(0,(old.until-time)/old.duration)+.09)return;
+ const f=old??(a.attention={});
+ Object.assign(f,{id,kind,x,y,z,score,until:time+retention,duration:retention});
+}
+
+export function advanceGaze(a,dt,time){
+ const f=a.attention;
+ if(!f)return;
+ const dx=f.x-a.x,dz=f.z-a.z,dist=Math.hypot(dx,dz);
+ const delta=wrap(Math.atan2(dz,dx)-(a.yaw||0));
+ // Birds inspect a large nearby animal using a lateral eye. Feeding and landing
+ // line up the bill with a point ahead instead.
+ const aside=f.kind==='player'&&Math.abs(delta)>.42?Math.sign(delta)*.46:0;
+ const gain=-Math.expm1(-7*dt);
+ a.gazeYaw=(a.gazeYaw||0)+gain*(clamp(delta-aside,-1.40,1.40)-(a.gazeYaw||0));
+ a.gazePitch=(a.gazePitch||0)+gain*(clamp(Math.atan2(f.y-a.y,Math.max(.04,dist)),-.62,.68)-(a.gazePitch||0));
+ const confidence=clamp((f.until-time)/f.duration*2,0,1)*clamp(f.score*1.8,0,1);
+ a.gazeWeight=(a.gazeWeight||0)+gain*(confidence-(a.gazeWeight||0));
+ if(time>=f.until&&a.gazeWeight<.015){a.attention=null;a.gazeWeight=0;}
+}
+
+export function perceivePlayer(a,field,seaLevel){
+ const p=field.player, profile=profiles.get(a.speciesId);
+ if(!p||!profile)return 0;
+ const dx=p.x-a.x,dz=p.z-a.z,h2=dx*dx+dz*dz;
+ if(h2>profile.range**2)return 0;
+ const foot=p.y-1.62;
+ const aquatic=profile.medium==='water';
+ if(aquatic&&foot>seaLevel+.05)return 0;
+ if(!aquatic&&p.y<seaLevel-.10&&a.y>seaLevel+.05)return 0;
+ const nearestY=clamp(a.y,foot,p.y);
+ const dist=Math.hypot(dx,dz,nearestY-a.y);
+ if(dist>=profile.range)return 0;
+ const footSense=profile.medium==='substrate';
+ if(footSense&&(p.speed<.18||Math.abs(foot-a.y)>.48))return 0;
+ const aimY=footSense?foot:aquatic?Math.min(seaLevel-.03,p.y):p.y;
+ if(!footSense&&field.land?.height){
+  if(field.time>=(a.nextSightCheck??-Infinity)||a.sightRevision!==p.revision){
+   a.nextSightCheck=field.time+.18;
+   a.sightRevision=p.revision;
+   a.sightBlocked=false;
+   for(const fraction of [.33,.67]){
+    if(field.land.height(a.x+dx*fraction,a.z+dz*fraction)>a.y+.035+(aimY-a.y)*fraction){a.sightBlocked=true;break;}
+   }
+  }
+  if(a.sightBlocked)return 0;
+ }
+ const closing=Math.max(0,-(dx*p.vx+dz*p.vz)/Math.max(.1,Math.sqrt(h2)));
+ // A resting observer earns a glance. Rapid approach increases the flight distance.
+ const danger=clamp(1-dist/(profile.alarmRange*(1+Math.min(1,closing*.24))),0,1);
+ const score=.22+.56*(1-dist/profile.range)+.25*danger;
+ notice(a,'player','player',p.x,aimY,p.z,score,field.time,profile.retention);
+ return danger*danger*(.8+Math.min(.65,closing*.20));
+}
+
+// Record food only at actual contact. Return to the last observed site first;
+// reacquire by sight locally, then abandon an empty site after a short search.
+export function rememberMeal(a,food,time,retention=35){
+ const m=a.mealMemory??(a.mealMemory={});
+ Object.assign(m,{food,x:food.x,z:food.z,until:time+retention,search:0});
+}
+export function findMeal(a,carcasses,time,dt,canSearch,discoveryRange=a.airborne?15:6){
+ let memory=a.mealMemory;
+ if(memory&&time>memory.until){a.mealMemory=null;memory=null;}
+ if(memory){
+  const range=Math.hypot(a.x-memory.x,a.z-memory.z);
+  if(range>1.5)return memory;
+  if(carcasses?.includes(memory.food)&&memory.food.nutrition>.02&&Math.hypot(memory.food.x-a.x,memory.food.z-a.z)<1.8)return memory.food;
+  if(canSearch&&range<.65)memory.search+=dt;
+  if(memory.search<1.5)return memory;
+  a.mealMemory=null;
+ }
+ let best=null,nearest=discoveryRange**2;
+ for(const c of carcasses??[]){
+  if(!c||c.nutrition<=.02)continue;
+  const d=(a.x-c.x)**2+(a.z-c.z)**2;
+  if(d<nearest){best=c;nearest=d;}
+ }
+ return best;
+}
