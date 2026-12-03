@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {Wetland, waterSurfaceHeight, isDrySandAt} from '../src/asset-studio/wetland.js';
-import {DEFAULT_COASTAL_CLIMATE} from '../src/asset-studio/coastal-climate.js';
-import {CoastalEcologySim, GUILD_KEYS, RESOURCE_KEYS} from '../src/asset-studio/coastal-ecology.js';
+import {DEFAULT_COASTAL_CLIMATE, gulfTideState, seasonalRegime} from '../src/asset-studio/coastal-climate.js';
+import {CoastalEcologySim, CYCLE_KEYS, GUILD_KEYS, RESOURCE_KEYS} from '../src/asset-studio/coastal-ecology.js';
 import {bedPatch, coastalPropsForTile, CoastalPropsView} from '../src/asset-studio/coastal-props.js';
-import {buildSandPatchGeometry, WetlandView} from '../src/asset-studio/wetland-view.js';
+import {buildSandPatchGeometry, COASTAL_OVERLAY_MODES, WetlandView} from '../src/asset-studio/wetland-view.js';
 import {groundSurface} from '../src/asset-studio/ground-surface.js';
 import {GroundFinish, groundFinishShader} from '../src/asset-studio/ground-finish.js';
 import {createImpactSandSpray, MatterView} from '../src/asset-studio/matter-view.js';
@@ -1275,6 +1275,248 @@ test('wildlife samples an edited beach height exactly once across view and simul
  const next = resolveEffectiveLand(shown, {sandTerrain: {offset: () => -2}});
  assert.equal(next.height(3, 7), 2);
  assert.equal(calls, 1);
+});
+
+test('crab burrows follow live terrain height, align flush with sloped dune normals, and suppress floating shadows', () => {
+ const slopeLand = {
+  height: (x, z) => 1.5 + 0.32 * x - 0.18 * z,
+  climate: DEFAULT_COASTAL_CLIMATE
+ };
+ const ghost = {
+  speciesId: 'ghost-crab',
+  x: 4.0, y: slopeLand.height(4.0, -2.5), z: -2.5,
+  burrowX: 4.0, burrowZ: -2.5, burrowY: 9.99, burrowRadius: 0.04,
+  yaw: 0.3, len: 0.04, width: 0.045, height: 0.022,
+  visibility: 1, color: [0.3, 0.2, 0.1], accent: [0.3, 0.25, 0.15]
+ };
+ const simMock = {land: slopeLand, agents: [ghost], time: 0};
+ const ells = collectFaunaEllipsoids(simMock, null, 68, []);
+ // First two ellipsoids are burrow collar + burrow opening
+ assert.ok(ells.length >= 2);
+ const nLen = Math.hypot(-0.32, 1, 0.18);
+ const nx = -0.32 / nLen, ny = 1 / nLen, nz = 0.18 / nLen;
+ const expectedH = slopeLand.height(4.0, -2.5);
+ for (let k = 0; k < 2; k++) {
+  const b = ells[k];
+  assert.ok(Math.abs(b.cy - expectedH) < 0.01, `Burrow tracks live sim.land.height (${b.cy.toFixed(4)} vs ${expectedH.toFixed(4)})`);
+  const dotAxis = b.ax * nx + b.ay * ny + b.az * nz;
+  const dotSide = b.sx * nx + b.sy * ny + b.sz * nz;
+  assert.ok(Math.abs(dotAxis) < 1e-4 && Math.abs(dotSide) < 1e-4, `Burrow axes lie tangent to sloped sand (dots=${dotAxis.toFixed(6)}, ${dotSide.toFixed(6)})`);
+  assert.ok(b.bedClear < -0.5, `Burrow marks bedClear < -0.5 to skip floating shadow cast (got ${b.bedClear})`);
+ }
+});
+
+test('Gulf diurnal/spring-neap tides, wind setup, and St. Andrews seasonal phenology behave physically', () => {
+ // 1. Diurnal K1+O1 tidal swing across 25 hours and 15-day spring-neap beat
+ const dailyRanges = [];
+ for (let day = 1; day <= 15; day++) {
+  let lo = Infinity, hi = -Infinity, springSum = 0;
+  for (let h = 0; h < 25; h++) {
+   const t = gulfTideState({...DEFAULT_COASTAL_CLIMATE, dayOfYear: day, solarHour: 0}, h, {speed: 0, heading: 65});
+   lo = Math.min(lo, t.astroTideM);
+   hi = Math.max(hi, t.astroTideM);
+   springSum += t.springNeap;
+  }
+  dailyRanges.push({day, range: hi - lo, springMean: springSum / 25});
+ }
+ const maxRange = Math.max(...dailyRanges.map(r => r.range));
+ const minRange = Math.min(...dailyRanges.map(r => r.range));
+ assert.ok(maxRange > 0.42 && maxRange < 0.65, `Spring diurnal tide span fits Gulf ~0.45 m range (${maxRange.toFixed(3)} m)`);
+ assert.ok(maxRange > minRange * 1.5, `Tropic spring tide exceeds neap tide clearly (${maxRange.toFixed(3)} vs ${minRange.toFixed(3)} m)`);
+
+ // 2. Onshore vs offshore wind setup & storm overwash risk
+ const calmT = gulfTideState(DEFAULT_COASTAL_CLIMATE, 0, {speed: 2, heading: 65});
+ const galeOnT = gulfTideState(DEFAULT_COASTAL_CLIMATE, 0, {speed: 20, heading: 65});
+ const galeOffT = gulfTideState(DEFAULT_COASTAL_CLIMATE, 0, {speed: 20, heading: -115});
+ assert.ok(galeOnT.windSetupM > 0.30 && galeOffT.windSetupM < -0.15, `Onshore/offshore wind setups diverge (${galeOnT.windSetupM.toFixed(3)} vs ${galeOffT.windSetupM.toFixed(3)} m)`);
+ assert.ok(galeOnT.overwashRisk > calmT.overwashRisk + 0.15, 'Strong onshore gale elevates wave-runup overwash risk');
+
+ // 3. Seasonal phenology & lagged Gulf shelf water temperature
+ const winter = seasonalRegime(20, 14);
+ const spring = seasonalRegime(115, 22);
+ const summer = seasonalRegime(200, 31);
+ const autumn = seasonalRegime(290, 23);
+ assert.equal(winter.seasonName, 'Winter');
+ assert.equal(spring.seasonName, 'Spring');
+ assert.equal(summer.seasonName, 'Summer');
+ assert.equal(autumn.seasonName, 'Autumn');
+ assert.ok(winter.winterDormancy > 0.85 && spring.springFlush > 0.85 && summer.summerPeak > 0.85 && autumn.autumnFlush > 0.85, 'All 4 phenology curves peak cleanly in their seasons');
+ assert.ok(summer.sargassumFlux > winter.sargassumFlux * 1.8, 'Summer pelagic Sargassum influx doubles winter baseline');
+ const earlySpringSea = seasonalRegime(105, 22).waterTempC;
+ const earlyAutumnSea = seasonalRegime(255, 22).waterTempC;
+ assert.ok(earlyAutumnSea > earlySpringSea + 4.0, `Gulf thermal inertia keeps September warmer than April (${earlyAutumnSea.toFixed(1)} vs ${earlySpringSea.toFixed(1)}°C)`);
+});
+
+test('macroscopic biogeochemical, turbidity-bivalve, DO, salinity, and sand-stabilization feedbacks operate cleanly', () => {
+ // 1. Marine wrack -> detritivore mineralization -> dune nutrients & avian guano transfer
+ const simFed = new CoastalEcologySim();
+ const simStarved = new CoastalEcologySim();
+ simStarved.resources.wrack = 0.05;
+ simStarved.cycles.detritusPool = 0.05;
+ for (let i = 0; i < 48; i++) {
+  simFed.step(1.5, {...DEFAULT_COASTAL_CLIMATE, dayOfYear: 185}, {speed: 9.0, heading: 65});
+  simStarved.resources.wrack = 0.05;
+  simStarved.guilds.beachHoppers = 0.12;
+  simStarved.guilds.kelpFlies = 0.12;
+  simStarved.step(1.5, {...DEFAULT_COASTAL_CLIMATE, dayOfYear: 20, seaLevelOffset: -0.3}, {speed: 0.5, heading: 65});
+ }
+ assert.ok(simFed.fluxes.wrackMineralization > simStarved.fluxes.wrackMineralization * 2.5, 'Allochthonous wrack fuels detritivore mineralization');
+ assert.ok(simFed.cycles.duneNutrients > simStarved.cycles.duneNutrients + 0.20, `Mineralized wrack transfers N into dune nutrients (${simFed.cycles.duneNutrients.toFixed(3)} vs ${simStarved.cycles.duneNutrients.toFixed(3)})`);
+ const nBeforeGuano = simFed.cycles.duneNutrients;
+ for (let k = 0; k < 8; k++) simFed.recordPredation('seabirds', 'baitfish', 0.4);
+ simFed.step(4, DEFAULT_COASTAL_CLIMATE, {speed: 6.8, heading: 65});
+ assert.ok(simFed.cycles.duneNutrients > nBeforeGuano, 'Avian foraging transfers marine nitrogen into dune soil nutrients');
+
+ // Rainfall leaches dune nutrients into swale lens
+ const wetLeach = new CoastalEcologySim();
+ wetLeach.cycles.duneNutrients = 1.6;
+ wetLeach.cycles.swaleNutrients = 0.5;
+ wetLeach.step(20, {...DEFAULT_COASTAL_CLIMATE, precipitation: 3.3}, {speed: 4, heading: 65});
+ assert.ok(wetLeach.cycles.swaleNutrients > 0.72, `Rainfall leaches dune nutrients into swale water (${wetLeach.cycles.swaleNutrients.toFixed(3)})`);
+
+ // 2. Nearshore storm turbidity & seagrass shear vs benthic mollusk + seagrass filtration clearance
+ const simStorm = new CoastalEcologySim();
+ const wrackPreStorm = simStorm.resources.wrack;
+ simStorm.step(40, {...DEFAULT_COASTAL_CLIMATE, seaLevelOffset: 0.4}, {speed: 21, heading: 65});
+ assert.ok(simStorm.cycles.waterTurbidity > 0.50, `Gale resuspends sediment raising turbidity (${simStorm.cycles.waterTurbidity.toFixed(3)})`);
+ assert.ok(simStorm.fluxes.seagrassShear > 0.05 && simStorm.resources.wrack > wrackPreStorm, 'High wave energy shears seagrass blades into wrack');
+
+ const simClearRich = new CoastalEcologySim();
+ const simClearPoor = new CoastalEcologySim();
+ simClearRich.cycles.waterTurbidity = 0.72;
+ simClearPoor.cycles.waterTurbidity = 0.72;
+ simClearRich.guilds.benthicMollusks = 1.65;
+ simClearRich.cycles.seagrassHealth = 1.25;
+ simClearPoor.guilds.benthicMollusks = 0.18;
+ simClearPoor.cycles.seagrassHealth = 0.25;
+ for (let i = 0; i < 4; i++) {
+  simClearRich.step(1, DEFAULT_COASTAL_CLIMATE, {speed: 2.0, heading: 65});
+  simClearPoor.step(1, DEFAULT_COASTAL_CLIMATE, {speed: 2.0, heading: 65});
+ }
+ assert.ok(simClearRich.cycles.waterTurbidity < simClearPoor.cycles.waterTurbidity - 0.18,
+  `Bivalve + seagrass filtration clears water faster (${simClearRich.cycles.waterTurbidity.toFixed(3)} vs ${simClearPoor.cycles.waterTurbidity.toFixed(3)})`);
+
+ // 3. Storm overwash salinity & rain flushing + swale daytime/night DO hypoxia cycle
+ const simSalt = new CoastalEcologySim();
+ simSalt.step(40, {...DEFAULT_COASTAL_CLIMATE, seaLevelOffset: 0.85, precipitation: 0.3}, {speed: 19, heading: 65});
+ const peakSwaleSal = simSalt.cycles.swaleSalinity;
+ const lowLens = simSalt.cycles.freshwaterLens;
+ assert.ok(peakSwaleSal > 0.35 && lowLens < 0.90, `Overwash elevates swale salinity (${peakSwaleSal.toFixed(3)}) and shrinks lens (${lowLens.toFixed(3)})`);
+ simSalt.step(50, {...DEFAULT_COASTAL_CLIMATE, seaLevelOffset: 0.0, precipitation: 3.2}, {speed: 4.5, heading: 65});
+ assert.ok(simSalt.cycles.swaleSalinity < peakSwaleSal - 0.14 && simSalt.cycles.freshwaterLens > lowLens + 0.15,
+  'Heavy rainfall flushes swale salinity and recharges freshwater lens');
+
+ const simHypoxia = new CoastalEcologySim();
+ simHypoxia.cycles.swaleNutrients = 2.4;
+ simHypoxia.resources.benthicAlgae = 1.55;
+ simHypoxia.resources.swaleLarvae = 1.5;
+ simHypoxia.step(48, {...DEFAULT_COASTAL_CLIMATE, solarHour: 2.0, airTemperature: 33, cloudCover: 0.9}, {speed: 0.4, heading: 65});
+ const simOxygen = new CoastalEcologySim();
+ simOxygen.step(48, {...DEFAULT_COASTAL_CLIMATE, solarHour: 13.0, airTemperature: 22, cloudCover: 0.05}, {speed: 8.0, heading: 65});
+ assert.ok(simHypoxia.cycles.swaleDO < 0.55 && simOxygen.cycles.swaleDO > simHypoxia.cycles.swaleDO + 0.30,
+  `Warm calm nutrient-rich night sags swale DO (${simHypoxia.cycles.swaleDO.toFixed(3)} vs sunny breezy ${simOxygen.cycles.swaleDO.toFixed(3)})`);
+
+ // 4. Moderate sand burial stimulates dune flora & vegetation stability damps WindSand flux
+ const simZeroSand = new CoastalEcologySim();
+ const simModSand = new CoastalEcologySim();
+ simZeroSand.step(80, DEFAULT_COASTAL_CLIMATE, {speed: 0.2, heading: 65});
+ simModSand.step(80, DEFAULT_COASTAL_CLIMATE, {speed: 6.8, heading: 65});
+ assert.ok(simModSand.cycles.duneFloraVigor > simZeroSand.cycles.duneFloraVigor + 0.12,
+  `Moderate aeolian sand flux stimulates sea-oat dune vigor (${simModSand.cycles.duneFloraVigor.toFixed(3)} vs ${simZeroSand.cycles.duneFloraVigor.toFixed(3)})`);
+
+ const simDamaged = new CoastalEcologySim();
+ simDamaged.setCanopyState(0.35);
+ simDamaged.step(40, DEFAULT_COASTAL_CLIMATE, {speed: 6.8, heading: 65});
+ assert.ok(simDamaged.sandMobilityMultiplier() > 1.05, `Damaged dune canopy amplifies sand mobility (${simDamaged.sandMobilityMultiplier().toFixed(3)})`);
+ const landStab = new Wetland(2187, DEFAULT_COASTAL_CLIMATE);
+ const landMob = new Wetland(2187, DEFAULT_COASTAL_CLIMATE);
+ landStab.sandMobilityMultiplier = 0.55;
+ landMob.sandMobilityMultiplier = 1.55;
+ const wsStab = new WindSand(landStab), wsMob = new WindSand(landMob);
+ const drySand = {density: 1600, moisture: 0.01, friction: 0.65, cohesion: 0, adhesion: 0};
+ const wStabTest = {speed: 14.5, heading: 65};
+ for (let i = 0; i < 30; i++) { wsStab.advance(0.05, wStabTest, drySand); wsMob.advance(0.05, wStabTest, drySand); }
+ let deltaDiff = 0;
+ for (let k = 0; k < wsMob.bed.length; k++) deltaDiff += Math.abs(wsMob.bed[k] - wsMob.depositedBed[k]);
+ let stabDiff = 0;
+ for (let k = 0; k < wsStab.bed.length; k++) stabDiff += Math.abs(wsStab.bed[k] - wsStab.depositedBed[k]);
+ assert.ok(deltaDiff > stabDiff * 1.25, `Higher blowout sandMobilityMultiplier increases WindSand bed transport (${deltaDiff.toFixed(4)} vs ${stabDiff.toFixed(4)})`);
+
+ // 5. Disturbance pulses & multi-year bounded attractor invariance
+ simModSand.recordDisturbance('water', 1.4);
+ assert.ok(simModSand.cycles.waterTurbidity > 0.25, 'Aquatic impulse spikes nearshore turbidity');
+ const simYear = new CoastalEcologySim();
+ for (let d = 1; d <= 365; d += 5) {
+  simYear.step(30, {...DEFAULT_COASTAL_CLIMATE, dayOfYear: d, solarHour: (d * 3) % 24, airTemperature: seasonalRegime(d).meanAirTempC}, {speed: 5 + 8 * Math.sin(d * 0.2) ** 2, heading: 65});
+ }
+ for (const k of RESOURCE_KEYS) assert.ok(Number.isFinite(simYear.resources[k]) && simYear.resources[k] >= 0.02 && simYear.resources[k] <= 5.0);
+ for (const k of GUILD_KEYS) assert.ok(Number.isFinite(simYear.guilds[k]) && simYear.guilds[k] >= 0.02 && simYear.guilds[k] <= 5.0);
+ for (const k of CYCLE_KEYS) assert.ok(Number.isFinite(simYear.cycles[k]) && simYear.cycles[k] > 0 && simYear.cycles[k] <= 3.5);
+});
+
+test('individual fauna AI responds to turbidity, swale DO hypoxia, and tides, and shaders wire eco uniforms cleanly', () => {
+ const land = new Wetland(2187, DEFAULT_COASTAL_CLIMATE);
+ const sea = {seaLevel: 0, height: () => 0};
+ const wind = {speed: 2.0, x: -1.4, z: -1.4};
+
+ // 1. Turbid surf degrades visual Royal Tern dive radius while electroreceptive Atlantic Stingray adapts
+ const simTurbid = new CoastalFaunaSim(2187);
+ simTurbid.spawn(land);
+ for (const ag of simTurbid.agents) {
+  if (['baitfish', 'pinfish', 'pompano', 'grass-shrimp'].includes(ag.speciesId)) {
+   ag.alive = false; ag.visibility = 0;
+  }
+ }
+ const targetBait = simTurbid.agents.find(a => a.speciesId === 'baitfish');
+ targetBait.alive = true; targetBait.visibility = 1;
+ targetBait.y = -0.25;
+ const tern = simTurbid.agents.find(a => a.speciesId === 'royal-tern');
+ tern.emerged = true; tern.airborne = true; tern.divePhase = 'patrol'; tern.diveCooldown = 0;
+ tern.energy = 0.22; tern.satiation = 0.05;
+ tern.x = targetBait.x + 3.6; tern.z = targetBait.z; tern.y = 3.6;
+ const ecoTurbid = new CoastalEcologySim();
+ ecoTurbid.cycles.waterTurbidity = 0.90;
+ simTurbid.step(0.03, land, wind, sea, ecoTurbid);
+ assert.equal(tern.divePhase, 'patrol', 'High water turbidity shrinks Royal Tern visual detection range');
+ assert.ok(tern.stateLabel.includes('turbid'), `Turbid patrol updates tern foraging label (${tern.stateLabel})`);
+
+ // 2. Hypoxic swale pond drives killifish aquatic surface respiration while keeping strictly submerged
+ const killi = simTurbid.agents.find(a => a.speciesId === 'killifish' && a.emerged && land.height(a.x, a.z) < sea.seaLevel - 0.11)
+  ?? simTurbid.agents.find(a => a.speciesId === 'killifish' && a.emerged);
+ killi.fear = 0;
+ ecoTurbid.cycles.swaleDO = 0.25;
+ simTurbid.step(0.03, land, wind, sea, ecoTurbid);
+ assert.equal(killi.state, 'surface-gulping', `Hypoxic swale DO triggers killifish surface gulping (state=${killi.state})`);
+ const killiBed = land.height(killi.x, killi.z);
+ const killiMaxY = Math.max(killiBed + 0.03, sea.seaLevel - 0.068);
+ assert.ok(killi.y <= killiMaxY, `Surface-gulping killifish stays below meniscus ceiling (${killi.y.toFixed(4)} <= ${killiMaxY.toFixed(4)})`);
+
+ // 3. Rising high flood tide draws undisturbed fiddler crab back toward burrow
+ const fid = simTurbid.agents.find(a => a.speciesId === 'fiddler-crab' && a.emerged);
+ fid.fear = 0; fid.alertStage = 0;
+ fid.x = fid.burrowX + 0.35; fid.z = fid.burrowZ;
+ ecoTurbid.tide = {astroTideM: 0.22, phaseLabel: 'flood', springNeap: 0.85};
+ simTurbid.step(0.03, land, wind, sea, ecoTurbid);
+ assert.equal(fid.state, 'returning', `Rising flood tide sends fiddler crab toward burrow (${fid.stateLabel})`);
+
+ // 4. Shader / overlay wiring checks across WetlandReeds & WetlandView
+ assert.equal(COASTAL_OVERLAY_MODES.nutrients, 6);
+ assert.equal(COASTAL_OVERLAY_MODES.primaryProd, 7);
+ const mockLighting = 'uniform vec3 sunDirection,sunColor;float sampleSunShadow(vec3 p,vec3 n){return 1.;}vec3 shadeLit(vec3 b,vec3 n,vec3 p,vec4 pr,float v){return b;}vec3 shade(vec3 b,vec3 n,vec3 p,vec4 pr){return b;}vec3 env(vec3 r,float rough){return vec3(.5);}';
+ const mockHost = {
+  uniforms: {sunDirection: {value: new T.Vector3(0, 1, 0)}, sunColor: {value: new T.Color()}, hazeColor: {value: new T.Color()}, grainMap: {value: null}, height0: {value: null}, height1: {value: null}, height2: {value: null}, bandMix: {value: new T.Vector3()}, rings: {value: []}, ringCount: {value: 0}, ringAttenuation: {value: new Float32Array(12)}, clipWaves: {value: false}, clipHeights: {value: new T.Vector2()}, clipFloor: {value: 0}, seaLevel: {value: 0}, coastalWater: {value: new T.Vector4()}},
+  oceanView: {uniforms: {mirrorColor: {value: null}, mirrorVP: {value: new T.Matrix4()}}},
+  sandView: {texture: null},
+  scene: new T.Scene(),
+  groundMaterial: new T.ShaderMaterial({uniforms: {color: {value: new T.Color()}, properties: {value: new T.Vector4()}}}),
+ };
+ groundSurface(mockHost, mockLighting);
+ const wv = new WetlandView(mockHost, mockLighting);
+ assert.ok(wv.reeds.uniforms.ecoFloraA && wv.reeds.uniforms.ecoFloraB, 'WetlandReeds exposes seasonal & nutrient uniforms');
+ assert.ok(wv.props.uniforms.ecoProps && wv.props.mesh.geometry.attributes.propEco, 'CoastalPropsView exposes propEco attribute & ecoProps uniform');
+ assert.ok(wv.terrain.fragmentShader.includes('ecoStateA') && wv.terrain.fragmentShader.includes('ecoStateB'), 'WetlandView terrain shader wires ecology & phenology uniforms');
+ wv.dispose();
+ mockHost.finishMap?.dispose();
 });
 
 test('generated food supplies follow the selected calendar phase before the first live hour',()=>{

@@ -506,12 +506,13 @@ export class Wetland {
   const emitColony = (entry, cx, cz, founderIdx, patchVal = 0.5) => {
    const {variant, spec} = entry;
    const [rMin, rMax] = spec.ramets;
-   const denseHummock = patchVal > 0.46 && (spec.guild === 'foredune' || spec.guild === 'wetland' || spec.id === 'beach-elder');
+   const denseHummock = patchVal > 0.42 && (spec.guild === 'foredune' || spec.guild === 'wetland' || spec.id === 'beach-elder');
    const maxRamets = denseHummock ? rMax + 1 : rMax;
    const count = rMin + Math.floor(r() * (maxRamets - rMin + 1));
    const orientation = r() * Math.PI * 2;
    const colonyScale = (denseHummock ? 0.84 : 0.78) + 0.34 * r();
-   const clearScale = denseHummock ? 0.56 : 0.72;
+   const isSward = typeof founderIdx === 'string' && founderIdx.startsWith('sward-');
+   const clearScale = isSward ? 0.46 : (denseHummock ? 0.56 : 0.72);
    for (let j = 0; j < count; j++) {
     // A Serenoa colony follows creeping, occasionally forked rhizomes.
     const azimuthJitter = r();
@@ -577,15 +578,19 @@ export class Wetland {
    for (const entry of speciesPool) {
     const sid = entry.spec.id;
     let w = speciesSuitability(entry.spec, env);
-    if (sid === 'sea-oats' || sid === 'bitter-panic' || sid === 'beach-elder' || sid === 'gulf-bluestem') {
-     w *= 0.22 + 1.35 * patch;
-    } else if (sid === 'railroad-vine' || sid === 'goldenaster' || sid === 'prickly-pear' || sid === 'sea-rocket' || sid === 'dune-sunflower' || sid === 'sea-purslane') {
+    if (sid === 'sea-oats' || sid === 'bitter-panic' || sid === 'beach-elder' || sid === 'gulf-bluestem' ||
+        sid === 'saltmeadow-cordgrass' || sid === 'seashore-dropseed' || sid === 'broomsedge') {
+     w *= 0.28 + 1.45 * patch;
+    } else if (sid === 'railroad-vine' || sid === 'goldenaster' || sid === 'prickly-pear' || sid === 'sea-rocket' ||
+               sid === 'dune-sunflower' || sid === 'sea-purslane' || sid === 'gulf-lupine') {
      // Edge / blowout colonists skirt hummocks and advance across open quartz sand
      w *= 0.35 + 0.65 * (1 - 0.55 * patch);
     } else if (sid === 'rosemary') {
      w *= 0.28;
     } else if (entry.spec.guild === 'wetland') {
-     w *= 0.55 + 0.75 * patch;
+     w *= 0.55 + 0.78 * patch;
+    } else if (sid === 'beach-pennywort') {
+     w *= 0.45 + 0.85 * patch;
     } else if (sid === 'slash-pine' || sid === 'sand-pine' || sid === 'sand-live-oak' || sid === 'cabbage-palm') {
      w *= 0.85 + 1.65 * patch;
     } else {
@@ -603,6 +608,39 @@ export class Wetland {
     if (pick <= 0) { chosen = speciesPool[k]; break; }
    }
    emitColony(chosen, cx, cz, i, patch);
+  }
+
+  // Pass 3: High-density FNAI dune & coastal grassland sward recruitment.
+  if (speciesPool.length > 1) {
+   const grassIds = new Set([
+    'sea-oats', 'bitter-panic', 'gulf-bluestem', 'saltmeadow-cordgrass',
+    'seashore-dropseed', 'gulf-muhly', 'broomsedge', 'smooth-cordgrass', 'needlerush'
+   ]);
+   const grassPool = speciesPool.filter(e => grassIds.has(e.spec.id));
+   if (grassPool.length) {
+    for (let i = 0; i < 42; i++) {
+     const cx = (tx + r()) * REED_TILE, cz = (tz + r()) * REED_TILE;
+     const y = this.height(cx, cz);
+     const env = this.environment(cx, cz, y);
+     if (y < this.climate.seaLevelOffset - 0.58 || env.shoreDistance < 12.5) continue;
+     const patch = this.nebkhaPatch(cx, cz);
+     const gWeights = [];
+     let gTotal = 0, gMax = 0;
+     for (const entry of grassPool) {
+      const w = speciesSuitability(entry.spec, env) * (0.28 + 1.52 * patch);
+      gWeights.push(w);
+      gTotal += w;
+      if (w > gMax) gMax = w;
+     }
+     if (gTotal <= 1e-4 || r() >= Math.min(0.96, gMax * 1.25)) continue;
+     let pick = r() * gTotal, chosen = grassPool[0];
+     for (let k = 0; k < grassPool.length; k++) {
+      pick -= gWeights[k];
+      if (pick <= 0) { chosen = grassPool[k]; break; }
+     }
+     emitColony(chosen, cx, cz, 'sward-' + i, Math.max(patch, 0.56));
+    }
+   }
   }
   return out;
  }

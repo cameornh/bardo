@@ -7,9 +7,11 @@ import {WetlandReeds} from './wetland-reeds.js';
 import {CoastalPropsView} from './coastal-props.js';
 import {CoastalEcologySim} from './coastal-ecology.js';
 import {CoastalFaunaView} from './coastal-fauna.js';
+import {CoastalWeatherSim, CoastalWeatherView} from './coastal-weather.js';
 import {CoastalCaustics,coastalCausticReceiver} from './coastal-caustics.js';
 import {coastalSedimentGLSL} from './coastal-sediment.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
+import {bindWetlandSurfaceUniforms} from './wetland-surface.js';
 import {CELL} from './ground-tools.js';
 import {SAND_SIDE,SAND_METRES} from './wind-sand.js';
 import {coastalSkyMaterial,climateAtmosphere,DEFAULT_COASTAL_CLIMATE} from './coastal-climate.js';
@@ -91,7 +93,9 @@ export const COASTAL_OVERLAY_MODES = {
  saltSpray: 2,
  windExposure: 3,
  sandMobility: 4,
- salinity: 5
+ salinity: 5,
+ nutrients: 6,
+ primaryProd: 7
 };
 
 // Each axis is a nested world-space lattice. Adjacent strips share their
@@ -167,25 +171,45 @@ const lattice=`attribute vec2 gridStep;
 export class WetlandView{
  constructor(view,lighting){
   this.view=view;this.geometry=groundGrid();
+  const oceanU=view.oceanView?.uniforms;
+  const slopeFallback=()=>{
+   if(!this._fallbackSlopeTex){
+    const tex=new T.DataTexture(new Uint8Array([128,128,128,128]),1,1);
+    tex.needsUpdate=true;
+    this._fallbackSlopeTex=tex;
+   }
+   return {value:this._fallbackSlopeTex};
+  };
   this.uniforms={
    ...view.groundMaterial.uniforms,
    ...Object.fromEntries(['height0','height1','height2','bandMix','rings','ringCount','ringAttenuation','clipWaves','clipHeights','clipFloor','seaLevel','coastalWater'].map(k=>[k,view.uniforms[k]])),
+   ...Object.fromEntries(['slope0','slope1','slope2'].map(k=>[k,oceanU?.[k]??slopeFallback()])),
    survey:{value:new T.Vector2()},
    landEye:{value:new T.Vector2()},
    coastalClimateA:{value:new T.Vector4(0,0.44,0.42,1)},
    coastalClimateB:{value:new T.Vector4(1.2,0.422618,0.906308,1)},
    coastalOverlay:{value:0},
+   ecoStateA:{value:new T.Vector4(0.82,1,1,1)},
+   ecoStateB:{value:new T.Vector4(0,0,0,1)},
+   weatherA:{value:new T.Vector4(0,0,0,1)},
+   hazeDensity:view.uniforms.hazeDensity??{value:1},
    sandPatchActive:{value:false}
   };
   this.sunCaustics=new CoastalCaustics(this.uniforms);
   Object.assign(this.uniforms,this.sunCaustics.uniforms);
   this.skyUniforms={
    sunDirection:{value:new T.Vector3()},sunColor:{value:new T.Color()},
-   moonDir:{value:new T.Vector3()},moonParams:{value:new T.Vector4()},
    hazeColor:view.uniforms.hazeColor,
    skyZenith:{value:new T.Color(0.16,0.42,0.80)},
    skyHorizon:{value:new T.Color(0.58,0.76,0.85)},
-   cloudCover:{value:0.15}
+   cloudCover:{value:0.15},
+   skyTime:{value:0},
+   cloudDrift:{value:new T.Vector2()},
+   stormParams:{value:new T.Vector4()},
+   moonDir:{value:new T.Vector3(0,1,0)},
+   moonParams:{value:new T.Vector4()},
+   lightningDir:{value:new T.Vector3(0,1,0)},
+   lightningFlash:{value:0}
   };
   this.clouds=new CoastalCloudVolume(view.renderer,this.skyUniforms,view.uniforms);
   Object.assign(this.skyUniforms,this.clouds.uniforms);
@@ -249,7 +273,7 @@ export class WetlandView{
      }
      standCover=0.;`)
     .replace('if(granular){',isPatch?'if(false){':'if(granular){'),
-   fragmentShader:(isPatch?'#define SAND_PATCH\n':'')+wetlandGLSL+reflectedSurfaceClip+cloudShadowGLSL+cloudSkyGLSL+'uniform vec3 marineHorizon,marineZenith;\n'+coastalCausticReceiver+coastalSedimentGLSL+habitat+'varying vec2 duneSlope;\nuniform vec4 coastalClimateA,coastalClimateB;\nuniform int coastalOverlay;\nuniform bool sandPatchActive;\n'+bed.fragmentShader
+   fragmentShader:(isPatch?'#define SAND_PATCH\n':'')+wetlandGLSL+reflectedSurfaceClip+cloudShadowGLSL+cloudSkyGLSL+'uniform vec3 marineHorizon,marineZenith;\n'+coastalCausticReceiver+coastalSedimentGLSL+habitat+'varying vec2 duneSlope;\nuniform vec4 coastalClimateA,coastalClimateB,ecoStateA,ecoStateB,weatherA;\nuniform int coastalOverlay;\nuniform float hazeDensity;\nuniform bool sandPatchActive;\n'+bed.fragmentShader
     .replace('pigmentFlecks(p,vec3(0,1,0),fleckAmount,base);','')
     .replace(`if(granular){\n   const float d=${sandGradD};\n   float fade=1.-smoothstep(25.,65.,length(cameraPosition.xz-p.xz));\n   vec2 sSlope=vec2(sandHeight(p.xz-vec2(d,0))-sandHeight(p.xz+vec2(d,0)),sandHeight(p.xz-vec2(0,d))-sandHeight(p.xz+vec2(0,d)))/(2.*d);\n   vec2 lSlope=localSurface(p.xz).yz;\n   n=normalize(vec3((sSlope.x+lSlope.x)*fade,1.,(sSlope.y+lSlope.y)*fade));\n  }`,`vec2 sSlope=vec2(0.);float fade=0.;
   if(granular){
@@ -287,16 +311,19 @@ export class WetlandView{
     float swashMargin=.22*exp(-max(0.,dShore)/14.);
     float psi=max(0.,h-max(coastalClimateA.x*tideFactor+swashMargin,localWT));
     float alphaVG=1.65/max(.15,coastalClimateA.z);
-    float Se=h<=coastalClimateA.x*tideFactor+.02?1.:pow(1.+pow(max(1e-6,alphaVG*psi),3.2),-.6875);
-    // Gentle dry-only wind-drift wave bed contribution (never applied to submerged seafloor/swash)
-    float sMod=fade*.18*smoothstep(.05,.45,cfSandMobility)*(1.-Se*.90)/(1.+camDist*.045);
-    n=normalize(n+vec3(sSlope.x,0.,sSlope.y)*sMod);
     vec2 wSand=p.xz+survey;
+    float Se=h<=coastalClimateA.x*tideFactor+.02?1.:pow(1.+pow(max(1e-6,alphaVG*psi),3.2),-.6875);
+    float rainWet=clamp(weatherA.x,0.,1.);
+    float rainPatch=rainWet>.002?(.82+.18*landNoise(wSand*.18)):0.;
+    float SeEff=max(Se,rainWet*rainPatch*.88);
+    // Gentle dry-only wind-drift wave bed contribution (never applied to submerged seafloor/swash)
+    float sMod=fade*.18*smoothstep(.05,.45,cfSandMobility)*(1.-SeEff*.90)/(1.+camDist*.045);
+    n=normalize(n+vec3(sSlope.x,0.,sSlope.y)*sMod);
     shadeCoastalSediment(grainMap,wSand,bedDx,bedDy,span,coastalClimateB.yz,dShore,
-                        coastalClimateA.x*tideFactor-h,Se,cfSandMobility,grain,fleckAmount,base,n);
-    // Twomey / Lekner-Dorf internal-reflection wet sand darkening
-    base*=mix(vec3(1.),vec3(.47,.43,.36),pow(Se,.78)*.88);
-    float seepFilm=smoothstep(.70,.96,Se);
+                        coastalClimateA.x*tideFactor-h,SeEff,cfSandMobility,grain,fleckAmount,base,n);
+    // Twomey / Lekner-Dorf internal-reflection wet sand darkening (groundwater capillary + storm rain wetting)
+    base*=mix(vec3(1.),vec3(.47,.43,.36),pow(SeEff,.78)*.88);
+    float seepFilm=max(smoothstep(.70,.96,Se),smoothstep(.42,.95,rainWet*rainPatch)*.55);
     // Organic humus accumulation in sheltered wet swales and scrub litter
     base=mix(base,vec3(.24,.23,.16),cfOrganicMatter*.42);
     // Bleached white quartz sand in allelopathic Florida rosemary balds
@@ -311,6 +338,11 @@ export class WetlandView{
      float foreduneCover=smoothstep(16.,22.,dShore)*smoothstep(.45,1.25,h)*(1.-smoothstep(4.5,6.2,h))*smoothstep(.12,.55,cfSaltSpray)*(1.-cfRosemaryInhibition*.8)*(.35+1.15*farPatch);
      float scrubCover=smoothstep(48.,64.,dShore)*smoothstep(.65,1.55,h)*(1.-smoothstep(.18,.52,cfSandMobility))*(1.-smoothstep(.25,.52,cfSaltSpray))*(.70+.85*farPatch);
      vec3 guildTint=(vec3(.15,.20,.08)*reedCover+vec3(.34,.36,.18)*foreduneCover+vec3(.12,.20,.10)*scrubCover)/max(.001,reedCover+foreduneCover+scrubCover);
+     float herbRem=clamp((reedCover+foreduneCover)/max(.001,reedCover+foreduneCover+scrubCover),0.,1.);
+     guildTint=mix(guildTint,guildTint*vec3(1.18,.95,.82),clamp(ecoStateB.x,0.,1.)*herbRem*.45);
+     vec3 strawRem=vec3(dot(guildTint,vec3(.38,.44,.18)))*vec3(1.18,1.04,.72);
+     guildTint=mix(guildTint,strawRem,clamp(ecoStateB.y,0.,1.)*herbRem*.52);
+     guildTint=mix(guildTint,guildTint*vec3(.92,1.10,.94),clamp(ecoStateB.z,0.,1.)*herbRem*.28);
      float canopyTex=landNoise(wCoord/3.5);
      float totalCover=clamp((reedCover*.78+foreduneCover*.56+scrubCover*.88)*smoothstep(.14,.70,landNoise(wCoord/9.))*(.74+.42*canopyTex),0.,1.);
      base=mix(base,guildTint*(.82+.34*canopyTex),totalCover*.90*remote);
@@ -334,7 +366,7 @@ export class WetlandView{
      vec3 lit=shadeLit(base,n,p,props,sunVis);
      if(!clipWaves&&sunVis>.001){
       float focus=submergedSunlight(p,span);
-      lit+=base*sunColor*(focus*.85*sunVis*max(0.,dot(n,normalize(sunDirection)))*(1.-props.y));
+      lit+=base*sunColor*(focus*.85*clamp(.25+.90*ecoStateA.x,.15,1.15)*sunVis*max(0.,dot(n,normalize(sunDirection)))*(1.-props.y));
      }
      vec3 vDir=normalize(cameraPosition-p);
      float fWet=.02+.98*pow(1.-max(0.,dot(n,vDir)),5.);
@@ -349,7 +381,9 @@ export class WetlandView{
      }`)
     .replace('vec3 groundColor=mix(lit,hazeColor,1.-exp(-length(cameraPosition-p)*.003));',`
      if(coastalOverlay>0){
-      float v=coastalOverlay==1?cfMoisture:coastalOverlay==2?clamp(cfSaltSpray/1.3,0.,1.):coastalOverlay==3?clamp((cfWindExposure-.28)/1.3,0.,1.):coastalOverlay==4?clamp(cfSandMobility/1.4,0.,1.):cfSalinity;
+      float cfNutrients=clamp((smoothstep(5.5,13.5,dShore)*(1.-smoothstep(14.5,28.,dShore))*.55*ecoStateA.y+cfOrganicMatter*.90*mix(ecoStateA.y,ecoStateA.z,smoothstep(32.,58.,dShore)))*(1.-.80*cfRosemaryInhibition),0.,1.);
+      float cfProd=clamp((h<coastalClimateA.x-.15?smoothstep(-34.,-3.,dShore)*.85*clamp(ecoStateB.w,.2,1.4):smoothstep(12.,22.,dShore)*(1.-cfRosemaryInhibition*.85)*.78*ecoStateA.w*mix(cfMoisture*1.4+.25,1.,.4)),0.,1.);
+      float v=coastalOverlay==1?cfMoisture:coastalOverlay==2?clamp(cfSaltSpray/1.3,0.,1.):coastalOverlay==3?clamp((cfWindExposure-.28)/1.3,0.,1.):coastalOverlay==4?clamp(cfSandMobility/1.4,0.,1.):coastalOverlay==6?cfNutrients:coastalOverlay==7?cfProd:cfSalinity;
       float contour=1.-smoothstep(.015,.045,abs(fract(h*2.)-.5));
       lit=mix(lit,coastalFieldRamp(v)*(.85-.32*contour),.82);
      }
@@ -365,7 +399,13 @@ export class WetlandView{
   this.reeds=new WetlandReeds(view,lighting);
   this.props=new CoastalPropsView(view,lighting);
   this.ecology=new CoastalEcologySim();
+  this.weather=new CoastalWeatherSim(2187);
   this.fauna=new CoastalFaunaView(view,lighting);
+  this.weatherView=new CoastalWeatherView(view.oceanView?.effectsScene??view.scene,view.oceanView?.uniforms??view.uniforms,this.uniforms,lighting);
+  bindWetlandSurfaceUniforms(this.reeds.uniforms,this.uniforms);
+  bindWetlandSurfaceUniforms(this.props.uniforms,this.uniforms);
+  bindWetlandSurfaceUniforms(this.fauna.uniforms,this.uniforms);
+  this.ecoTimeScale=1;
   this.fauna.groundContact=this.props.contact;
   this.fauna.sim.movingGrainNear=(a,land,sea,time)=>this.props.movingGrainNear(a,land,sea,time);
   this.fauna.sim.assignSupport=(a,land,tiles)=>this.props.assignSupport(a,land,tiles);
@@ -378,29 +418,39 @@ export class WetlandView{
   this.uniforms.coastalOverlay.value=COASTAL_OVERLAY_MODES[mode]??0;
  }
 
- setClimate(climate=DEFAULT_COASTAL_CLIMATE,atm=null){
-  const a=atm??climateAtmosphere(climate);
+ setClimate(climate=DEFAULT_COASTAL_CLIMATE,atm=null,weather=null){
+  const a=atm??climateAtmosphere(climate,null,weather);
   const c=a.climate,h=a.hydrology;
   this.airClimate=a;
   const solarY=this.view.oceanView.uniforms.coastalSolarY;
   if(solarY)solarY.value=a.solar.sunDirection[1];
   this.skyUniforms.sunDirection.value.fromArray(a.solar.sunDirection);
   this.skyUniforms.sunColor.value.setRGB(...a.sunColor);
-  this.skyUniforms.moonDir.value.fromArray(a.lunar.moonDirection);
-  this.skyUniforms.moonParams.value.set(a.lunar.illumination,a.lunar.phase,Math.min(1,Math.max(0,-a.solar.elevationDeg/6)),0);
   this.heatSunlight=Math.min(1,a.solar.globalWm2/850);
   const rad=c.prevailingWindHeading*Math.PI/180;
   this.uniforms.coastalClimateA.value.set(c.seaLevelOffset,h.lensHeight,h.capillaryFringe,h.saltScale);
   this.uniforms.coastalClimateB.value.set(h.moistureIndex,Math.cos(rad),Math.sin(rad),h.sandScale);
   this.skyUniforms.skyZenith.value.setRGB(...a.skyZenith);
   this.skyUniforms.skyHorizon.value.setRGB(...a.skyHorizon);
-  this.skyUniforms.cloudCover.value=c.cloudCover;
+  this.skyUniforms.cloudCover.value=weather?.cloudCover??c.cloudCover;
+  this.skyUniforms.stormParams.value.set(
+   weather?.stormDarkness??0,
+   weather?.fogDensity??0,
+   weather?.rainIntensity??0,
+   weather?.eyeClarity??0
+  );
+  if(a.lunar?.moonDirection){
+   this.skyUniforms.moonDir.value.set(...a.lunar.moonDirection);
+   this.skyUniforms.moonParams.value.set(a.lunar.illumination,a.lunar.phase,a.nightVis??0,0);
+  }
+  this.skyUniforms.lightningDir.value.set(...(weather?.lightningDir??[0,1,0]));
+  this.skyUniforms.lightningFlash.value=weather?.lightningFlash??0;
  }
 
  configure(land,library){
   this.land=land;this.uniforms.survey.value.set(land.x,land.z);
   const climate=library.world.climate??land.climate;
-  this.setClimate(climate,climateAtmosphere(climate,land.sandMaterial));
+  this.setClimate(climate,climateAtmosphere(climate,land.sandMaterial,this.weather),this.weather);
   const assets=reedFamily(library);
   const placed=library.world.instances.filter(i=>assets.some(a=>instancedReed(a)&&a.id===i.assetId));
   this.reeds.configure(assets,library.materials,placed);
@@ -418,6 +468,7 @@ export class WetlandView{
   this.props.configure();
   if(this._faunaSeed!==land.seed){
    this.ecology.reset(land.seed,climate);
+   this.weather.reset(land.seed,this.weather.mode);
    this.fauna.configure(land);
    this._lastSimClock=undefined;
    this._faunaSeed=land.seed;
@@ -462,7 +513,10 @@ export class WetlandView{
   this.props.disturb?.(ev,this.land,st);
   this.reeds.disturb?.(ev,this.land,st);
   const intens=ev.kind==='impulse'?Math.min(1.6,0.55+(ev.force||0)/3500):0.85;
-  this.disturbFauna(ev.point.x,ev.point.y,ev.point.z,'vibration',intens,Math.max(4.5,(ev.reach||1.4)*2.2));
+  const seaDatum=this.view?.sea?.seaLevel??this.land.climate?.seaLevelOffset??0;
+  const isWater=ev.point.y<seaDatum+0.25;
+  this.ecology.recordDisturbance(isWater?'water':'sand',intens);
+  this.disturbFauna(ev.point.x,ev.point.y,ev.point.z,isWater?'splash':'vibration',intens,Math.max(4.5,(ev.reach||1.4)*2.2));
  }
 
  resetDisturbances(){
@@ -481,23 +535,50 @@ export class WetlandView{
   const rawDt=simClock-(this._lastSimClock??simClock);
   this._lastSimClock=simClock;
   const dt=Math.max(0,Math.min(.08,rawDt));
+  const w=this.weather;
+  if(w.mode==='steady'&&(w.bolts.length||w.flashes.length||w.pendingThunder.length||w.surfaceWetness>0.001)){
+   w.step(dt,this.land.climate,wind,1);
+  }
+  this.skyUniforms.skyTime.value=w.weatherClock;
+  this.skyUniforms.cloudDrift.value.set(w.cloudDriftX,w.cloudDriftZ);
+  this.skyUniforms.lightningDir.value.set(...w.lightningDir);
+  this.skyUniforms.lightningFlash.value=w.lightningFlash;
+  this.uniforms.weatherA.value.set(w.surfaceWetness,w.fogDensity,w.rainIntensity,w.lightningFlash);
+  view.applyLightningFlash?.(w.lightningFlash);
+  for(const ev of w.drainThunderEvents()){
+   this.fauna.sim.emitStimulus(ev.x,ev.y,ev.z,'thunder',ev.intensity,ev.radius,0,0,0,1.35);
+  }
+  this.land.surfaceWetness=w.surfaceWetness;
   const sandTerrain=view.activePhysics?.sandTerrain||null;
   this.updateSandPatch(sandTerrain,!!view.groundMaterial.uniforms.granular?.value);
   this.reeds.update(this.land,view.camera,wind,time,view,dt,sandTerrain);
   this.props.update(this.land,view.camera,dt,sandTerrain);
-  this.ecology.advanceRealSeconds(dt,this.land.climate,wind);
+  this.ecology.setCanopyState(this.reeds.avgCanopyIntact??1.0);
+  this.ecology.advanceRealSeconds(dt*(this.ecoTimeScale||1),this.land.climate,wind,w);
+  const ecoU=this.ecology.renderUniforms();
+  this.uniforms.ecoStateA.value.set(ecoU.waterClarity,ecoU.duneNutrients,ecoU.swaleNutrients,ecoU.duneVigor);
+  this.uniforms.ecoStateB.value.set(ecoU.autumnFlush,ecoU.winterDormancy,ecoU.springFlush,ecoU.seagrassScale);
+  this.reeds.uniforms.ecoFloraA.value.set(ecoU.duneVigor,ecoU.swaleVigor,ecoU.saltBurn,ecoU.waterStress);
+  this.reeds.uniforms.ecoFloraB.value.set(ecoU.springFlush,ecoU.summerPeak,ecoU.autumnFlush,ecoU.winterDormancy);
+  this.props.uniforms.ecoProps.value.set(ecoU.wrackScale,ecoU.seagrassScale,ecoU.algaeScale,0);
+  this.land.sandMobilityMultiplier=this.ecology.sandMobilityMultiplier();
+  if(view.sea?.coastal)view.sea.coastal.ecoWater=[ecoU.turbidity,ecoU.swaleEutrophy,ecoU.plankton,ecoU.swaleDO];
+  if(view.oceanView?.uniforms?.weatherWater)view.oceanView.uniforms.weatherWater.value.set(w.rainIntensity,w.weatherClock,w.fogDensity,w.lightningFlash);
   this.fauna.sim.stimuli.setPlayer(view.firstPerson?view.camera.position:null,dt);
-  this.fauna.update(this.land,view.camera,wind,view.sea,dt,this.ecology,view.activePhysics);
+  this.fauna.update(this.land,view.camera,wind,view.sea,dt,this.ecology,view.activePhysics,w);
   this.fauna.animatePlaced(view,this.land,view.sea,wind);
+  this.weatherView?.update(w,view.camera,this.land,view.sea?.seaLevel??this.land.climate?.seaLevelOffset??0,view.oceanView?.uniforms?.submerged?.value??0);
  }
 
  dispose(){
+  this.weatherView?.dispose();
   this.clouds.dispose();
   this.sunCaustics.dispose();
   this.sky.removeFromParent();
   this.sky.geometry.dispose();
   this.sky.material.dispose();
   this.shadowGrid?.dispose();
+  this._fallbackSlopeTex?.dispose();
   this.geometry.dispose();
   this.terrain.dispose();
   this.sandPatch.removeFromParent();

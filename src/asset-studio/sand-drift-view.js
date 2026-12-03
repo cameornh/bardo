@@ -24,6 +24,7 @@ export class SandDriftView{
    sunDirection:uniforms.sunDirection??{value:new THREE.Vector3(-.6,1,.5).normalize()},
    sunColor:uniforms.sunColor??{value:new THREE.Color(1.1,1.02,.88)},
    hazeColor:uniforms.hazeColor??{value:new THREE.Color(.38,.45,.48)},
+   hazeDensity:uniforms.hazeDensity??{value:1},
    color:{value:new THREE.Color()},
    coverage:{value:1}
   };
@@ -70,13 +71,13 @@ export class SandDriftView{
     gl_Position=v.z<-.03&&!belowReflector(p)?clip:vec4(2.,2.,2.,1.);
     #endif
    }`,
-   fragmentShader:lighting+`${hasLightingSun?'':'uniform vec3 sunDirection,sunColor;'}uniform vec3 hazeColor;varying vec2 g;varying vec3 vWorldPos;varying float fade,tint,vDust,vSeed,vAlpha;uniform vec3 color;uniform float coverage;
+   fragmentShader:lighting+`${hasLightingSun?'':'uniform vec3 sunDirection,sunColor;'}uniform vec3 hazeColor;uniform float hazeDensity;varying vec2 g;varying vec3 vWorldPos;varying float fade,tint,vDust,vSeed,vAlpha;uniform vec3 color;uniform float coverage;
    void main(){
     float r2=dot(g,g);
     vec3 sunD=normalize(sunDirection);
     vec3 viewDir=normalize(cameraPosition-vWorldPos);
     float daySun=smoothstep(-.04,.09,sunD.y);
-    float fog=1.-exp(-length(cameraPosition-vWorldPos)*.00028);
+    float fog=1.-exp(-length(cameraPosition-vWorldPos)*.00028*max(1.,hazeDensity));
     if(vDust>.5||coverage<.98){
      float a=coverage*fade*vAlpha*exp(-.44*r2)*(vDust>.5?.10:.72);
      if(a<.012)discard;

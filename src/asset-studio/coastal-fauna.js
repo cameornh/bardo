@@ -11,6 +11,7 @@ import {wrackCenter, bedPatch} from './coastal-props.js';
 import {waveHeight, reflectedSurfaceClip} from './wave-surface.js';
 import {groundSupportHeight, createCrabRig, createBipedRig, stepBipedIK, createRayRig, createFishSpine, solveFishSpine, solveLizardSpine, computePlacedMarkSwings} from './coastal-kinematics.js';
 import {StimulusField, initAgentDrives, plantGullOnPerch, updateAgentAI} from './coastal-ai.js';
+import {wetlandSurfaceGLSL, wetlandSurfaceUniforms} from './wetland-surface.js';
 
 export const FAUNA_SECTOR_M = 48;
 export const ACTIVE_SECTOR_RADIUS = 2;
@@ -57,7 +58,9 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'grass-shrimp', guild: 'seagrassShrimp', commonName: 'Daggerblade Grass Shrimp', scientific: 'Palaemonetes pugio', group: 'Seagrass Caridean Shrimp', perSector: 14, baseCount: 70, scaleRangeCm: [2.2, 3.8], medium: 'submerged'},
  {id: 'marsh-periwinkle', guild: 'benthicMollusks', commonName: 'Saltmarsh Periwinkle', scientific: 'Littoraria irrorata', group: 'Intertidal Marsh Snail', perSector: 8, baseCount: 40, scaleRangeCm: [1.5, 2.4], medium: 'swale'},
 ]);
-const spPerSectorMap = new Map(FAUNA_SPECIES.map(s => [s.id, s.perSector]));
+
+export const SP_META_MAP = new Map(FAUNA_SPECIES.map(s => [s.id, s]));
+export const SP_PER_SECTOR_MAP = new Map(FAUNA_SPECIES.map(s => [s.id, s.perSector]));
 
 function makeRng(seed) {
  let s = (seed >>> 0) || 1;
@@ -492,8 +495,7 @@ export class CoastalFaunaSim {
   const aEnd = aStart + FAUNA_SECTOR_M;
   const aMid = (aStart + aEnd) * 0.5;
 
-  const spMetaMap = new Map(FAUNA_SPECIES.map(s => [s.id, s]));
-  const rateFor = id => spMetaMap.get(id)?.perSector ?? 1;
+  const rateFor = id => SP_META_MAP.get(id)?.perSector ?? 1;
 
   const habitatTiles=new Map();
   const pushAgent = spec => {
@@ -514,6 +516,9 @@ export class CoastalFaunaSim {
     airY: 0,
     burrowDepth: 0,
     yaw: rng() * Math.PI * 2,
+    _chLand: null, _chSandVer: 0, _chx: 1e9, _chz: 1e9, _ch: 0,
+    _gLand: null, _gSandVer: 0, _gx: 1e9, _gz: 1e9, _gRad: 0, _gMargin: 0, _gRaw: 0, _gSup: 0,
+    _wLand: null, _wSandVer: 0, _wDirX: 0, _wDirZ: 0, _wx: 1e9, _wz: 1e9, _wExp: 1,
     ...spec,
    };
    initAgentDrives(a, rng);
@@ -1210,7 +1215,7 @@ export class CoastalFaunaSim {
    return true;
   }
 
-  step(dtSec, land = this.land, wind = null, sea = null, ecology = null, physics = null) {
+  step(dtSec, land = this.land, wind = null, sea = null, ecology = null, physics = null, weather = null) {
    if (!land) return;
    const sandTerrain = physics?.sandTerrain || null;
    let activeLand = land;
@@ -1238,14 +1243,17 @@ export class CoastalFaunaSim {
    this.stimuli.step(dt,t);
    this.stimuli.harvestWorld(activeLand, sea, physics, this.placedLinks, dt);
 
-   const guildFraction = new Map();
-   const guildActivity = new Map();
+   const guildFraction = this._guildFraction ??= new Map();
+   const guildActivity = this._guildActivity ??= new Map();
+   guildFraction.clear();
+   guildActivity.clear();
    if (ecology) {
-    for (const sp of FAUNA_SPECIES) {
-     if (!guildFraction.has(sp.guild)) {
-      const tgt = ecology.targetCount(sp.guild, 100, climate, wind);
-      guildFraction.set(sp.guild, clamp(tgt / 100, 0.05, 1.0));
-      guildActivity.set(sp.guild, ecology.activity(sp.guild, climate, wind));
+    for (let i = 0; i < FAUNA_SPECIES.length; i++) {
+     const guild = FAUNA_SPECIES[i].guild;
+     if (!guildFraction.has(guild)) {
+      const tgt = ecology.targetCount(guild, 100, climate, wind, weather);
+      guildFraction.set(guild, clamp(tgt / 100, 0.05, 1.0));
+      guildActivity.set(guild, ecology.activity(guild, climate, wind, weather));
      }
     }
    }
@@ -1255,18 +1263,26 @@ export class CoastalFaunaSim {
    if (!this._buckets) {
     this._buckets = {};
     this._flat = {};
+    this._nearBySector = {};
     for (const k of kinds) {
      this._buckets[k] = new Map();
      this._flat[k] = [];
+     this._nearBySector[k] = new Map();
     }
     this._baitPodLists = new Map();
+   }
+   if (!this._nearBySector) {
+    this._nearBySector = {};
+    for (const k of kinds) this._nearBySector[k] = new Map();
    }
    for (const k of kinds) {
     if (!this._buckets[k]) {
      this._buckets[k] = new Map();
      this._flat[k] = [];
+     this._nearBySector[k] = new Map();
     }
     for (const arr of this._buckets[k].values()) arr.length = 0;
+    for (const arr of this._nearBySector[k].values()) arr.length = 0;
     this._flat[k].length = 0;
    }
    for (const arr of this._baitPodLists.values()) arr.length = 0;
@@ -1279,6 +1295,9 @@ export class CoastalFaunaSim {
     this._flat[kind].push(agent);
    };
 
+   const maxWaveMargin = sea ? Math.max(0.28, (sea.speed || 0) * 0.08) : 0;
+   const checkFishSurface = (a) => ((seaLevel - maxWaveMargin) - a.y < 0.78) ? (waterHeightAt(sea, activeLand, a.x, a.z) - a.y < 0.75) : false;
+
    const fishNeighborhood = this.fishNeighborhood ??= new FishNeighborhood();
    fishNeighborhood.clear();
    for (const pl of this.placedLinks) {
@@ -1288,6 +1307,7 @@ export class CoastalFaunaSim {
      pl.sectorIdx = Math.floor(alongFromWorld(pl.x, pl.z) / FAUNA_SECTOR_M);
      pl.band = activeLand.shoreDistance(pl.x, pl.z) > 170 ? 'bay' : 'gulf';
     }
+    if (!pl.sectorKey) pl.sectorKey = `${pl.band}:${pl.sectorIdx}`;
     const sp = pl.speciesId;
     if (sp === 'baitfish') fishNeighborhood.add(pl);
     if (sp === 'ghost-crab') pushBucket('ghostCrabs', pKey, pl);
@@ -1305,10 +1325,13 @@ export class CoastalFaunaSim {
     else if (sp === 'grass-shrimp') pushBucket('shrimp', pKey, pl);
    }
 
-   const secSpeciesCounts = new Map();
-   for (const a of this.agents) {
+   const secSpeciesCounts = this._secSpeciesCounts ??= new Map();
+   secSpeciesCounts.clear();
+   for (let i = 0; i < this.agents.length; i++) {
+    const a = this.agents[i];
     if (a.alive === false) continue;
     const sk = a.sectorKey || `${a.band || 'gulf'}:${a.sectorIdx || 0}`;
+    if (!a.sectorKey) a.sectorKey = sk;
     const cKey = `${sk}:${a.speciesId}`;
     secSpeciesCounts.set(cKey, (secSpeciesCounts.get(cKey) || 0) + 1);
 
@@ -1334,10 +1357,10 @@ export class CoastalFaunaSim {
       pl.push(a);
      }
      if (sp === 'pompano' || sp === 'pinfish') pushBucket('predatorsSea', sk, a);
-     if (waterHeightAt(sea, activeLand, a.x, a.z) - a.y < 0.75) pushBucket('fishSurface', sk, a);
+     if (checkFishSurface(a)) pushBucket('fishSurface', sk, a);
     } else if (sp === 'grass-shrimp') {
      pushBucket('shrimp', sk, a);
-     if (waterHeightAt(sea, activeLand, a.x, a.z) - a.y < 0.75) pushBucket('fishSurface', sk, a);
+     if (checkFishSurface(a)) pushBucket('fishSurface', sk, a);
     } else if (sp === 'coquina-clam') {
      if ((a.burrowDepth || 0) < 0.014) pushBucket('snails', sk, a);
     } else if (sp === 'hermit-crab' || sp === 'marsh-periwinkle') {
@@ -1349,6 +1372,32 @@ export class CoastalFaunaSim {
     }
    }
 
+   // Preassemble read-only 3-sector + placed neighborhood arrays ONCE per sector per step (zero per-agent string/copy overhead)
+   const sectorMeta = this._sectorMetaScratch ??= new Map();
+   sectorMeta.clear();
+   for (const rec of this.sectorRecords.values()) {
+    sectorMeta.set(`${rec.band}:${rec.sectorIdx}`, {band: rec.band, s: rec.sectorIdx});
+   }
+   for (const pl of this.placedLinks) {
+    if (pl.sectorKey && !sectorMeta.has(pl.sectorKey)) sectorMeta.set(pl.sectorKey, {band: pl.band || 'gulf', s: pl.sectorIdx || 0});
+   }
+   for (let ki = 0; ki < kinds.length; ki++) {
+    const kind = kinds[ki];
+    const bMap = this._buckets[kind];
+    const nMap = this._nearBySector[kind];
+    const pList = bMap.get('placed');
+    for (const [sk, info] of sectorMeta) {
+     let out = nMap.get(sk);
+     if (!out) { out = []; nMap.set(sk, out); }
+     else out.length = 0;
+     for (let ds = -1; ds <= 1; ds++) {
+      const list = bMap.get(`${info.band}:${info.s + ds}`);
+      if (list) for (let i = 0; i < list.length; i++) out.push(list[i]);
+     }
+     if (pList) for (let i = 0; i < pList.length; i++) out.push(pList[i]);
+    }
+   }
+
    for (const pod of this.baitPodsMap.values()) {
     pod.centerAlong += pod.driftSign * 0.24 * dt;
     if (pod.centerAlong > pod.aEnd - 2) pod.driftSign = -1;
@@ -1356,36 +1405,41 @@ export class CoastalFaunaSim {
     pod.centerD = pod.band === 'bay'
      ? lerp(pod.minD ?? 232, pod.maxD ?? 276, 0.5 + 0.5 * Math.sin(t * 0.08 + pod.id * 2.1))
      : lerp(-17, -8.0, 0.5 + 0.5 * Math.sin(t * 0.09 + pod.id * 2.1));
+    const [wx, wz] = worldAtShore(activeLand, pod.centerD, pod.centerAlong);
+    pod.worldX = wx;
+    pod.worldZ = wz;
    }
 
-   // Publish one stable set of prey/predator lists per shoreline sector for this step.
-   const neighborhoods = new Map();
-   const neighborhoodFor = agent => {
-    const band = agent.band || 'gulf';
-    const sector = agent.sectorIdx ?? Math.floor(alongFromWorld(agent.x, agent.z) / FAUNA_SECTOR_M);
-    const key = agent.sectorKey ?? `${band}:${sector}`;
-    const cached = neighborhoods.get(key);
-    if (cached) return cached;
-    const neighbors = {};
-    const sectors = [`${band}:${sector-1}`, `${band}:${sector}`, `${band}:${sector+1}`, 'placed'];
-    for (const kind of kinds) {
-     const rows = neighbors[kind] = [];
-     for (const sk of sectors) {
-      const list = this._buckets[kind].get(sk);
-      if (list) for (const other of list) rows.push(other);
-     }
+   const nearList = (kind, agent) => {
+    const sk = agent.sectorKey;
+    const nMap = this._nearBySector[kind];
+    if (nMap && sk) {
+     const cached = nMap.get(sk);
+     if (cached) return cached;
     }
-    neighborhoods.set(key,neighbors);
-    return neighbors;
+    const out = this._scratch[kind];
+    if (!out) return null;
+    out.length = 0;
+    const bMap = this._buckets[kind];
+    const b = agent.band || 'gulf';
+    const s = agent.sectorIdx ?? Math.floor(alongFromWorld(agent.x, agent.z) / FAUNA_SECTOR_M);
+    for (let ds = -1; ds <= 1; ds++) {
+     const list = bMap.get(`${b}:${s + ds}`);
+     if (list) for (let i = 0; i < list.length; i++) out.push(list[i]);
+    }
+    const pList = bMap.get('placed');
+    if (pList) for (let i = 0; i < pList.length; i++) out.push(pList[i]);
+    return out;
    };
 
-   const newBirths = [];
+   const newBirths = this._newBirths ??= [];
+   newBirths.length = 0;
    const spawnJuvenileClone = (parent, growInit = 0.22) => {
     if(calendarManaged(parent.speciesId))return null;
     const sk = parent.sectorKey || `${parent.band || 'gulf'}:${parent.sectorIdx || 0}`;
     const cKey = `${sk}:${parent.speciesId}`;
     const curN = secSpeciesCounts.get(cKey) || 0;
-    const rate = spPerSectorMap.get(parent.speciesId) ?? 2;
+    const rate = SP_PER_SECTOR_MAP.get(parent.speciesId) ?? 2;
     if (curN >= Math.max(2, Math.ceil(rate * 1.45)) || (this.agents.length + newBirths.length) >= 1800) return null;
     secSpeciesCounts.set(cKey, curN + 1);
     const id = this.nextId++;
@@ -1432,10 +1486,10 @@ export class CoastalFaunaSim {
    };
 
    const ctx = {
-    time: t, land: activeLand, sea, wind, ecology,
+    time: t, land: activeLand, sea, wind, ecology, weather,
     stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
     seaLevel, windSpd, windX, windZ,
-    neighborhoodFor,
+    nearList,
     hoppers: this._flat.hoppers, moleCrabs: this._flat.moleCrabs, ghostCrabs: this._flat.ghostCrabs,
     fiddlers: this._flat.fiddlers, swimmingCrabs: this._flat.swimmingCrabs, scallops: this._flat.scallops,
     birds: this._flat.birds, raysAndSharks: this._flat.raysAndSharks, predatorsSea: this._flat.predatorsSea,
@@ -1490,7 +1544,8 @@ export class CoastalFaunaSim {
     },
    };
 
-   for (const a of this.agents) {
+   for (let i = 0; i < this.agents.length; i++) {
+    const a = this.agents[i];
     if (a.alive === false) continue;
     if (!a.emerged) {
      a.visibility = Math.max(0, a.visibility - dt * 2.5);
@@ -1514,6 +1569,23 @@ export class CoastalFaunaSim {
      }
      updateAgentAI(a,dt,ctx,false);
     }
+   }
+
+   if (ecology?.setFaunaFeedback) {
+    let bioCount = 0;
+    let roostCount = 0;
+    for (let i = 0; i < this.agents.length; i++) {
+     const a = this.agents[i];
+     if (!a.emerged || a.alive === false || (a.visibility ?? 0) <= 0.15) continue;
+     const sp = a.speciesId;
+     if (sp === 'beach-hopper' || sp === 'ghost-crab' || sp === 'fiddler-crab' || sp === 'kelp-fly' || sp === 'hermit-crab') bioCount++;
+     else if ((sp === 'laughing-gull' || sp === 'royal-tern' || sp === 'sanderling') && !a.airborne) roostCount++;
+    }
+    const sectors = Math.max(1, this.loadedSectors.size || 5);
+    ecology.setFaunaFeedback({
+     bioturbation: clamp(bioCount / (sectors * 36), 0, 1.5),
+     avianRoost: clamp(roostCount / (sectors * 3), 0, 1.5),
+    });
    }
 
    // Drive user-placed animal assets with the exact same AI, stimuli & IK locomotion
@@ -1551,11 +1623,13 @@ export class CoastalFaunaSim {
     this._recruitClock -= 6.0;
     for (const secKey of this.loadedSectors) {
      if (!secKey.startsWith('gulf:')) continue;
-     const templateMap = new Map();
-     for (const a of this.agents) {
+     const templateMap = this._recruitTemplates ??= new Map();
+     templateMap.clear();
+     for (let i = 0; i < this.agents.length; i++) {
+      const a = this.agents[i];
       if (a.sectorKey === secKey && !templateMap.has(a.speciesId)) templateMap.set(a.speciesId, a);
      }
-     for (const [spId, rate] of spPerSectorMap) {
+     for (const [spId, rate] of SP_PER_SECTOR_MAP) {
       const cKey = `${secKey}:${spId}`;
       const curN = secSpeciesCounts.get(cKey) || 0;
       const minFloor = Math.max(1, Math.floor(rate * 0.4));
@@ -1638,6 +1712,25 @@ function pushSpanEllipsoid(out, ax, ay, az, bx, by, bz, sideX, sideY, sideZ, thi
  );
 }
 
+function terrainBasis(land, x, z, dx = 1, dz = 0) {
+ if (!land?.height) return {h: 0, nx: 0, ny: 1, nz: 0, t1x: dx, t1y: 0, t1z: dz, t2x: -dz, t2y: 0, t2z: dx};
+ const e = 0.16;
+ const h = land.height(x, z);
+ const dhx = (land.height(x + e, z) - land.height(x - e, z)) / (2 * e);
+ const dhz = (land.height(x, z + e) - land.height(x, z - e)) / (2 * e);
+ const invN = 1 / Math.hypot(-dhx, 1, -dhz);
+ const nx = -dhx * invN, ny = invN, nz = -dhz * invN;
+ const dot = dx * nx + dz * nz;
+ let t1x = dx - nx * dot, t1y = -ny * dot, t1z = dz - nz * dot;
+ let t1L = Math.hypot(t1x, t1y, t1z);
+ if (t1L < 1e-5) { t1x = 1 - nx * nx; t1y = -ny * nx; t1z = -nz * nx; t1L = Math.hypot(t1x, t1y, t1z) || 1; }
+ t1x /= t1L; t1y /= t1L; t1z /= t1L;
+ const t2x = ny * t1z - nz * t1y;
+ const t2y = nz * t1x - nx * t1z;
+ const t2z = nx * t1y - ny * t1x;
+ return {h, nx, ny, nz, t1x, t1y, t1z, t2x, t2y, t2z};
+}
+
 // The feather mantle and fleshy fin roots share the same lighting normal where
 // they grow out of the trunk. Hard details and the free tips keep their own normal.
 function joinBodySkin(out, start, animal, nearby, plumage = false) {
@@ -1705,9 +1798,11 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    const col = car.color || [0.56, 0.52, 0.48];
    const yaw = car.yaw || 0;
    const cY = Math.cos(yaw), sY = Math.sin(yaw);
-   pushEllipsoid(out, car.x, car.y + ht * 0.45, car.z, cY * hl, 0, sY * hl, -sY * hw, 0, cY * hw, ht / Math.max(1e-4, hw), col[0] * 0.82, col[1] * 0.78, col[2] * 0.74, (0.72 + 0.20 * nut) * fade, 0.22, 0.0, 0.78, 0.0, 0.0, 0.04);
+   const tb = terrainBasis(sim.land, car.x, car.z, cY, sY);
+   const cy = sim.land ? tb.h : car.y;
+   pushEllipsoid(out, car.x + tb.nx * ht * 0.25, cy + tb.ny * ht * 0.25, car.z + tb.nz * ht * 0.25, tb.t1x * hl, tb.t1y * hl, tb.t1z * hl, tb.t2x * hw, tb.t2y * hw, tb.t2z * hw, ht / Math.max(1e-4, hw), col[0] * 0.82, col[1] * 0.78, col[2] * 0.74, (0.72 + 0.20 * nut) * fade, 0.22, 0.0, 0.78, 0.0, 0.0, 0.04);
    if (dist < 14) {
-    pushEllipsoid(out, car.x - cY * hl * 0.25, car.y + ht * 0.65, car.z - sY * hl * 0.25, cY * hl * 0.45, 0, sY * hl * 0.45, -sY * hw * 0.55, 0, cY * hw * 0.55, 0.65, col[0] * 0.65, col[1] * 0.58, col[2] * 0.54, 0.68 * fade, 0.22, 0.0, 0.82, 0.0, 0.0, 0.02);
+    pushEllipsoid(out, car.x - tb.t1x * hl * 0.25 + tb.nx * ht * 0.42, cy + tb.ny * ht * 0.42 - tb.t1y * hl * 0.25, car.z - tb.t1z * hl * 0.25 + tb.nz * ht * 0.42, tb.t1x * hl * 0.45, tb.t1y * hl * 0.45, tb.t1z * hl * 0.45, tb.t2x * hw * 0.55, tb.t2y * hw * 0.55, tb.t2z * hw * 0.55, 0.65, col[0] * 0.65, col[1] * 0.58, col[2] * 0.54, 0.68 * fade, 0.22, 0.0, 0.82, 0.0, 0.0, 0.02);
    }
   }
  }
@@ -1727,15 +1822,18 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const dist = Math.sqrt(dist2);
   const fade = clamp((reach-dist)/(reach*.28),0,1);
 
-  // Excavated damp burrow rim for Ghost Crabs & Fiddler Crabs
+  // Excavated damp burrow rim for Ghost Crabs & Fiddler Crabs (slope-aligned, flush, non-shadow-casting)
   if ((rawA.speciesId === 'ghost-crab' || rawA.speciesId === 'fiddler-crab') && rawA.burrowX !== undefined) {
    const bdx = cameraPos ? rawA.burrowX - cameraPos.x : 0;
    const bdz = cameraPos ? rawA.burrowZ - cameraPos.z : 0;
    if (!cameraPos || (bdx * bdx + bdz * bdz) < (maxDist * 0.85) ** 2) {
     const br = rawA.burrowRadius || 0.03;
-    const by = (rawA.burrowY ?? rawA.y) + 0.004;
-    pushEllipsoid(out, rawA.burrowX, by, rawA.burrowZ, br * 1.32, 0, 0, 0, 0, br * 1.24, 0.14, 0.56, 0.49, 0.37, 0.72 * fade, 0.48, 0, 0.80, 0.0, 0.0, 0.02);
-    pushEllipsoid(out, rawA.burrowX, by + 0.002, rawA.burrowZ, br * 0.72, 0, 0, 0, 0, br * 0.68, 0.18, 0.05, 0.04, 0.03, 0.92 * fade, 0.28, 0, 0.85, 0.0, 0.0, 0.01);
+    const tb = terrainBasis(sim.land, rawA.burrowX, rawA.burrowZ, 1, 0);
+    const by = sim.land ? tb.h : (rawA.burrowY ?? rawA.y);
+    const rCol = br * 1.32, wCol = br * 1.24;
+    const rHole = br * 0.72, wHole = br * 0.68;
+    pushEllipsoid(out, rawA.burrowX - tb.nx * 0.001, by - tb.ny * 0.001, rawA.burrowZ - tb.nz * 0.001, tb.t1x * rCol, tb.t1y * rCol, tb.t1z * rCol, tb.t2x * wCol, tb.t2y * wCol, tb.t2z * wCol, 0.26, 0.56, 0.49, 0.37, 0.72 * fade, 0.48, 0, 0.80, 0.0, 0.0, -1.0);
+    pushEllipsoid(out, rawA.burrowX + tb.nx * 0.002, by + tb.ny * 0.002, rawA.burrowZ + tb.nz * 0.002, tb.t1x * rHole, tb.t1y * rHole, tb.t1z * rHole, tb.t2x * wHole, tb.t2y * wHole, tb.t2z * wHole, 0.22, 0.05, 0.04, 0.03, 0.92 * fade, 0.28, 0, 0.85, 0.0, 0.0, -1.0);
    }
   }
 
@@ -1952,6 +2050,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    if(!a.airborne&&a.state!=='afloat'&&groundContact?.land){
     const dy=a.onPerch?(a.perch?.displayOffset?.()??0)
      :groundContact.height(a.x,a.z)-(sim.land?.height(a.x,a.z)??groundContact.land.height(a.x,a.z));
+    for(let i=firstLobe;i<out.length;i++)out[i].bedAligned=true;
     if(dy){
      let skin;
      for(let i=firstLobe;i<out.length;i++){out[i].cy+=dy;skin??=out[i].trunk;}
@@ -2282,7 +2381,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  dstSide[i3] = e.sx; dstSide[i3 + 1] = e.sy; dstSide[i3 + 2] = e.sz;
  dstTint[i4] = e.r; dstTint[i4 + 1] = e.g; dstTint[i4 + 2] = e.b;
  dstTint[i4 + 3] = e.plumage ? .94 : .09 + .31 * e.rough;
- dstProps[i4] = e.thirdRatio; dstProps[i4 + 1] = e.density; dstProps[i4 + 2] = e.soft; dstProps[i4 + 3] = e.underwater;
+ dstProps[i4] = e.thirdRatio; dstProps[i4 + 1] = e.density; dstProps[i4 + 2] = e.soft; dstProps[i4 + 3] = e.bedAligned ? -1 : e.underwater;
  const trunk=e.trunk;
  core[i4+3]=trunk?.width ?? 0;
  if(e.nx !== undefined){
@@ -2352,14 +2451,16 @@ export class CoastalFaunaView {
   const g = opaque.g;
 
   this.uniforms = {
+   ...wetlandSurfaceUniforms(),
    ...view.uniforms,
    sunDirection: view.uniforms.sunDirection ?? {value: new T.Vector3(-0.6, 1, 0.5).normalize()},
    sunColor: view.uniforms.sunColor ?? {value: new T.Color(1.1, 1.02, 0.88)},
    hazeColor: view.uniforms.hazeColor ?? {value: new T.Color(0.38, 0.45, 0.48)},
+   hazeDensity: view.uniforms.hazeDensity ?? {value: 1},
    fadeDistance: {value: this.maxDist * 2.5},
   };
 
-  const vertexShader = coastalCovarianceFrame + `
+  const vertexShader = wetlandSurfaceGLSL + coastalCovarianceFrame + `
    attribute vec3 instCenter, instAxis, instSide;
    attribute vec4 instTint,instCore,instFrame;
    attribute vec4 instProps, instMat;
@@ -2374,7 +2475,15 @@ export class CoastalFaunaView {
    varying vec4 vMat;
    varying float vThick, vDensity, vSoft, vUnderwater, vFlatBlend;
    void main() {
-    float dist = length(cameraPosition - instCenter);
+    vec3 centerW = instCenter;
+    if (useWetlandSurface && instProps.w >= 0.) {
+     float hBase = landHeight(centerW.xz);
+     float groundSeat = 1.0 - smoothstep(0.32, 0.90, centerW.y - hBase);
+     if (groundSeat > 0.001) {
+      centerW.y += wetlandSurfaceDelta(centerW.xz, hBase) * groundSeat;
+     }
+    }
+    float dist = length(cameraPosition - centerW);
     if (instProps.y <= 0.002 || dist > fadeDistance + 4.0) {
      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
      vDensity = 0.0;
@@ -2387,7 +2496,7 @@ export class CoastalFaunaView {
     float lC = max(1e-4, lB * max(0.05, instProps.x));
     vec3 third = thirdDir * lC;
     float reach = 2.6 * (lA + lB + lC);
-    vec4 v = viewMatrix * vec4(instCenter, 1.0);
+    vec4 v = viewMatrix * vec4(centerW, 1.0);
     float z = -v.z;
     if (z < 0.03 || any(greaterThan(abs(v.xy), (z + reach) / vec2(projectionMatrix[0][0], projectionMatrix[1][1]) + reach))) {
      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -2411,9 +2520,9 @@ export class CoastalFaunaView {
 
     vec3 sNorm = px * (position.x / a) + (py - px * (b / a)) * (position.y / minor);
     vec3 sWorld = M * (sNorm * cutoff);
-    vCenter = instCenter;
+    vCenter = centerW;
     vRimWorld = sWorld;
-    vec3 vFrontW=normalize(cameraPosition-instCenter);
+    vec3 vFrontW=normalize(cameraPosition-centerW);
     mat3 gradients=gaussianGradientFrame(M);
     vec3 front=gaussianFront(gradients,vFrontW);
     vRimNormal=gradients*(sNorm*cutoff);
@@ -2439,7 +2548,7 @@ export class CoastalFaunaView {
     vMat = instMat;
     vDensity = instProps.y * (1. - smoothstep(fadeDistance - 5.0, fadeDistance + 2.0, dist));
     vSoft = softC;
-    vUnderwater = instProps.w;
+    vUnderwater = max(0., instProps.w);
    }
   `;
 
@@ -2449,6 +2558,7 @@ export class CoastalFaunaView {
     return min(d.x,d.y)-.25*width*h*h;
    }
    uniform vec3 hazeColor;
+   uniform float hazeDensity;
    uniform mat4 projectionMatrix;
    varying vec2 vGaussian;
    varying vec4 vCore,vFrame;
@@ -2563,7 +2673,7 @@ export class CoastalFaunaView {
      lit *= mix(vec3(1.0), vec3(0.84, 0.96, 0.98), subTone);
     }
 
-    float hazeV = 1.0 - exp(-length(cameraPosition - pSurf) * 0.00028);
+    float hazeV = 1.0 - exp(-length(cameraPosition - pSurf) * 0.00028 * max(1.0, hazeDensity));
     lit = mix(lit, hazeColor, hazeV);
     gl_FragColor = vec4(lit, ${isOpaque ? '1.0' : 'alpha'});
     #include <tonemapping_fragment>
@@ -2592,26 +2702,31 @@ export class CoastalFaunaView {
   });
 
   this.shadowMaterial = new T.ShaderMaterial({
+   uniforms: this.uniforms,
    colorWrite: false,
    depthWrite: true,
    depthTest: true,
    side: T.DoubleSide,
-   vertexShader: `
+   vertexShader: wetlandSurfaceGLSL + `
     attribute vec3 instCenter, instAxis, instSide;
-    attribute vec4 instProps;
+    attribute vec4 instProps, instMat;
     varying vec2 vG;
     void main() {
-     if (instProps.y <= 0.05 || instProps.z >= 0.42) {
+     if (instProps.y <= 0.05 || instProps.z >= 0.42 || instMat.w < -0.5) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       vG = vec2(9.0);
       return;
+     }
+     vec3 centerW = instCenter;
+     if (useWetlandSurface && granular && instProps.w >= 0.) {
+      centerW.y += wetlandVertexSand(centerW.xz);
      }
      vec3 crossAS = cross(instAxis, instSide);
      float cLen = length(crossAS);
      vec3 thirdDir = cLen > 1e-6 ? (crossAS / cLen) : vec3(0.0, 1.0, 0.0);
      float lB = length(instSide);
      vec3 third = thirdDir * max(1e-4, lB * max(0.05, instProps.x));
-     vec3 cV = (modelViewMatrix * vec4(instCenter, 1.0)).xyz;
+     vec3 cV = (modelViewMatrix * vec4(centerW, 1.0)).xyz;
      vec3 av = mat3(modelViewMatrix) * instAxis;
      vec3 bv = mat3(modelViewMatrix) * instSide;
      vec3 cv = mat3(modelViewMatrix) * third;
@@ -2716,7 +2831,7 @@ export class CoastalFaunaView {
   }
  }
 
- update(land, camera, wind, sea, dt, ecology, physics = null) {
+ update(land, camera, wind, sea, dt, ecology, physics = null, weather = null) {
   if (!land) return;
   const st = physics?.sandTerrain || null;
   let activeLand = land;
@@ -2733,7 +2848,7 @@ export class CoastalFaunaView {
   if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.z)) {
    this.sim.ensureSectorsAround(pos.x, pos.z, activeLand);
   }
-  this.sim.step(dt, activeLand, wind, sea, ecology, physics);
+  this.sim.step(dt, activeLand, wind, sea, ecology, physics, weather);
   collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact);
 
   let oCount = 0;

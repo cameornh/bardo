@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Euler,Matrix4,Quaternion,Vector3} from 'three';
 import {validateLibrary,worldPartCount,LIMITS} from '../src/asset-studio/model.js';
 import {supportedMark} from '../src/asset-studio/gaussian-marks.js';
-import {instancedReed} from '../src/asset-studio/reed-stand.js';
+import {instancedReed,reedPartMatrix} from '../src/asset-studio/reed-stand.js';
 import {COASTAL_SPECIES} from '../src/asset-studio/coastal-flora.js';
 import {exampleWorlds} from '../src/asset-studio/example-worlds.js';
 import {StudioPhysics} from '../src/asset-studio/physics.js';
@@ -16,7 +16,7 @@ test('one seeded architecture grows 14 editable, supported coastal species with 
  assert.deepEqual(plants(first),plants(same));
  assert.deepEqual(first.world,same.world);
  assert.notDeepEqual(plants(first),plants(other));
- assert.equal(COASTAL_SPECIES.length,20);
+ assert.equal(COASTAL_SPECIES.length,26);
 
  for(const seed of [0,1,2,2026,garden.seed,4294967295]){
   const l=garden.create(null,seed),palette=new Map(l.materials.map(m=>[m.id,m]));
@@ -159,7 +159,7 @@ test('six added Shell Island species build valid hierarchical morphologies acros
  const lib = garden.create(null, 2187);
  const matMap = new Map(lib.materials.map(m => [m.id, m]));
  const newIds = ['sea-rocket', 'gulf-bluestem', 'dune-sunflower', 'sea-purslane', 'smooth-cordgrass', 'cabbage-palm'];
- assertMod.equal(COASTAL_SPECIES.length, 20, 'COASTAL_SPECIES contains all 20 coastal plant species');
+ assertMod.equal(COASTAL_SPECIES.length, 26, 'COASTAL_SPECIES contains all 26 coastal plant species');
  const pt = new THREE.Vector3(), ax = new THREE.Vector3();
  for (const id of newIds) {
   const sp = COASTAL_SPECIES.find(s => s.id === id);
@@ -196,4 +196,106 @@ test('six added Shell Island species build valid hierarchical morphologies acros
    assertMod.ok(asset.parts.some(p => p.marks?.some(m => m.materialId === 'cordgrass-blade')), 'smooth-cordgrass uses cordgrass-blade material');
   }
  }
+});
+
+test('six added dune grassland and wildflower species pass structural, mark, and part-budget invariants',()=>{
+ const lib=garden.create(null,2187),matMap=new Map(lib.materials.map(m=>[m.id,m]));
+ const addedIds=['saltmeadow-cordgrass','seashore-dropseed','gulf-muhly','broomsedge','beach-pennywort','gulf-lupine'];
+ const pt=new Vector3(),ax=new Vector3();
+ for(const id of addedIds){
+  const sp=COASTAL_SPECIES.find(s=>s.id===id);
+  const asset=lib.assets.find(a=>a.speciesId===id);
+  assert.ok(sp&&asset,`Missing species or asset for ${id}`);
+  assert.ok(instancedReed(asset),`${id} must satisfy instancedReed`);
+  assert.ok(asset.parts.length>=2,`${id} has jointed botanical parts`);
+  let maxY=-Infinity,minY=Infinity,maxR=0,markCount=0;
+  for(const p of asset.parts){
+   const m=reedPartMatrix(p);
+   pt.set(0,0,0).applyMatrix4(m);
+   maxY=Math.max(maxY,pt.y);minY=Math.min(minY,pt.y);maxR=Math.max(maxR,Math.hypot(pt.x,pt.z));
+   pt.set(0,2*p.stamps[0].size[1],0).applyMatrix4(m);
+   maxY=Math.max(maxY,pt.y);minY=Math.min(minY,pt.y);maxR=Math.max(maxR,Math.hypot(pt.x,pt.z));
+   for(const mk of p.marks||[]){
+    assert.ok(supportedMark(p,mk,matMap),`${id}:${p.id}:${mk.id} unsupported mark`);
+    pt.set(...mk.root).addScaledVector(ax.set(...mk.axis),mk.length).applyMatrix4(m);
+    maxY=Math.max(maxY,pt.y);minY=Math.min(minY,pt.y);maxR=Math.max(maxR,Math.hypot(pt.x,pt.z));
+    markCount++;
+   }
+  }
+  assert.ok(markCount>=12,`${id} expected >= 12 marks (got ${markCount})`);
+  assert.ok(Number.isFinite(maxY)&&Number.isFinite(minY)&&maxY>minY);
+  if(id==='saltmeadow-cordgrass')assert.ok(asset.parts.some(p=>p.marks?.some(m=>m.materialId==='cordgrass-blade')));
+  if(id==='seashore-dropseed')assert.ok(asset.parts.some(p=>p.marks?.some(m=>m.materialId==='glaucous-blade'||m.materialId==='dune-culm'))&&maxY<0.7);
+  if(id==='gulf-muhly')assert.ok(asset.parts.some(p=>p.marks?.some(m=>m.materialId==='muhly-plume'&&m.id.startsWith('panicle-'))));
+  if(id==='broomsedge')assert.ok(asset.parts.some(p=>p.marks?.some(m=>m.materialId==='broomsedge-straw'&&m.id.startsWith('panicle-'))));
+  if(id==='beach-pennywort')assert.ok(asset.parts.some(p=>p.marks?.some(m=>m.materialId==='pennywort-green'&&m.id.startsWith('parasol-')))&&sp.conform>0.7&&maxR>0.25);
+  if(id==='gulf-lupine')assert.ok(asset.parts.some(p=>p.marks?.some(m=>m.materialId==='lupine-blue'&&m.id.startsWith('petal-'))));
+ }
+ const floraParts=COASTAL_SPECIES.reduce((n,s)=>n+lib.assets.find(a=>a.speciesId===s.id).parts.length,0);
+ assert.ok(floraParts<=128,`windWorld total flora parts (${floraParts}) must stay within 128`);
+});
+
+test('trees sway strongly in high wind without breaking and settle calmly when wind stops',async()=>{
+ const lib=garden.create(null,2187);
+ const sim=await StudioPhysics.create(lib,'world');
+ try{
+  const ww=sim.stand.windWorld;
+  const woodyWatch=['slash-pine','sand-pine','sand-live-oak','cabbage-palm','wax-myrtle','rosemary','saw-palmetto'];
+  const q0=new Quaternion(),q1=new Quaternion(),dq=new Quaternion();
+  const measure=()=>{
+   const bySp=new Map();
+   for(const r of ww.bodies.values()){
+    const pos=r.body.translation(),rot=r.body.rotation(),av=r.body.angvel();
+    assert.ok(Number.isFinite(pos.x)&&Number.isFinite(pos.y)&&Number.isFinite(pos.z),'Finite body translation');
+    assert.ok(Number.isFinite(rot.x)&&Number.isFinite(rot.y)&&Number.isFinite(rot.z)&&Number.isFinite(rot.w),'Finite body rotation');
+    assert.ok(Number.isFinite(av.x)&&Number.isFinite(av.y)&&Number.isFinite(av.z),'Finite body angular velocity');
+    const w=Math.hypot(av.x,av.y,av.z);
+    q0.copy(r.initialRotation);q1.set(rot.x,rot.y,rot.z,rot.w);
+    dq.copy(q0).invert().multiply(q1);
+    const tiltDeg=2*Math.acos(Math.min(1,Math.abs(dq.w)))*180/Math.PI;
+    const sp=r.asset.speciesId,cur=bySp.get(sp)||{maxW:0,maxTilt:0,broken:0};
+    cur.maxW=Math.max(cur.maxW,w);
+    cur.maxTilt=Math.max(cur.maxTilt,tiltDeg);
+    if(r.jointBroken)cur.broken++;
+    bySp.set(sp,cur);
+   }
+   return bySp;
+  };
+
+  sim.wind={speed:28,heading:65,turbulence:.7};
+  for(let i=0;i<480;i++)sim.step();
+  const windy=measure();
+  for(const sp of ['slash-pine','sand-live-oak','cabbage-palm']){
+   const m=windy.get(sp);
+   assert.ok(m.maxTilt>5.0,`${sp} should visibly sway under 28 m/s wind (got ${m.maxTilt.toFixed(2)} deg)`);
+   assert.equal(m.broken,0,`${sp} should not break joints at 28 m/s`);
+  }
+
+  sim.wind={speed:0,heading:65,turbulence:0};
+  for(let i=0;i<720;i++)sim.step();
+  const calm=measure();
+  for(const sp of woodyWatch){
+   const m=calm.get(sp);
+   assert.ok(m.maxW<0.05,`${sp} must settle after wind stops (maxAngVel=${m.maxW.toFixed(4)} rad/s)`);
+  }
+  let worstW=0,worstSp='';
+  for(const [sp,m] of calm)if(m.maxW>worstW){worstW=m.maxW;worstSp=sp;}
+  assert.ok(worstW<0.06,`Worst residual plant angular velocity must stay settled (${worstSp}=${worstW.toFixed(4)} rad/s)`);
+
+  // Prostrate railroad-vine stays intact at 32 m/s, and broken windWorld parts stay bounded near roots even at 100 m/s
+  sim.wind={speed:32,heading:65,turbulence:.7};
+  for(let i=0;i<360;i++)sim.step();
+  const gale32=measure();
+  assert.equal(gale32.get('railroad-vine').broken,0,'Railroad vine stolons stay intact at 32 m/s');
+
+  sim.wind={speed:100,heading:65,turbulence:.8};
+  for(let i=0;i<240;i++)sim.step();
+  assert.ok(ww.broken>0,'100 m/s hurricane breaks sample joints');
+  for(const r of ww.bodies.values()){
+   const p=r.body.translation(),ox=r.instance.transform.position[0],oz=r.instance.transform.position[2];
+   const distXZ=Math.hypot(p.x-ox,p.z-oz);
+   if(r.jointBroken)assert.ok(distXZ<=1.50,`Broken windWorld part drifted too far from anchor (${r.asset.speciesId}:${r.part.id} dist=${distXZ.toFixed(2)} m)`);
+   assert.ok(distXZ<=2.85,`Any windWorld part stays bounded near sample origin (${r.asset.speciesId}:${r.part.id} dist=${distXZ.toFixed(2)} m)`);
+  }
+ }finally{sim.dispose();}
 });

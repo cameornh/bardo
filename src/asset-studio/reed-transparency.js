@@ -16,6 +16,7 @@ const reedCoverage = `
  uniform vec2 clipHeights;
  uniform sampler2D reedSolidDepth;
  uniform bool hasReedSolidDepth;
+ uniform vec2 reedSolidDepthScale;
  #if defined(CRISP_FOLIAGE) && REED_LOD < 2
  varying vec3 vBrush;uniform sampler2D grainMap;float reedMark;
  #endif
@@ -41,7 +42,8 @@ const reedCoverage = `
   #endif
   if(hasReedSolidDepth){
    float depth=.5+.5*(-projectionMatrix[2][2]+projectionMatrix[3][2]/reedDepth);
-   if(depth>texelFetch(reedSolidDepth,ivec2(gl_FragCoord.xy),0).r)discard;
+   ivec2 sdCoord=clamp(ivec2(floor(gl_FragCoord.xy*reedSolidDepthScale)),ivec2(0),textureSize(reedSolidDepth,0)-1);
+   if(depth>texelFetch(reedSolidDepth,sdCoord,0).r)discard;
   }
   if(reedWaterSide!=0 && (reedWaterSide<0)!=(worldPoint.y<clipHeights.x||
     (worldPoint.y<=clipHeights.y && worldPoint.y<elevation(worldPoint.xz))))discard;
@@ -94,8 +96,10 @@ const depthBands = `
 `;
 
 const resolveFragment=`
- uniform sampler2D layer0,layer1,layer2,layer3,baseColor,baseDepth;
- uniform bool presentBase;
+ uniform sampler2D layer0,layer1,layer2,layer3,baseColor,baseDepth,reedRange;
+ uniform bool presentBase,writeReedDepth;
+ uniform vec2 baseScale;
+ uniform mat4 projectionMatrix;
  #ifdef BYTE_LAYERS
  uniform sampler2D fine0,fine1,fine2,fine3;
  #define DENSITY(coarse,fine) ((32.*texelFetch(coarse,p,0)+texelFetch(fine,p,0))*(255./512.))
@@ -109,13 +113,30 @@ const resolveFragment=`
  }
  void main(){
   ivec2 p=ivec2(gl_FragCoord.xy);
-  vec4 accum=presentBase?vec4(texelFetch(baseColor,p,0).rgb,1.):vec4(0.);
-  accum=overLayer(accum,DENSITY(layer3,fine3));
-  accum=overLayer(accum,DENSITY(layer2,fine2));
-  accum=overLayer(accum,DENSITY(layer1,fine1));
-  accum=overLayer(accum,DENSITY(layer0,fine0));
+  ivec2 bp=presentBase?clamp(ivec2(floor(gl_FragCoord.xy*baseScale)),ivec2(0),textureSize(baseColor,0)-1):p;
+  vec4 accum=presentBase?vec4(texelFetch(baseColor,bp,0).rgb,1.):vec4(0.);
+  vec4 d3=DENSITY(layer3,fine3),d2=DENSITY(layer2,fine2),d1=DENSITY(layer1,fine1),d0=DENSITY(layer0,fine0);
+  accum=overLayer(accum,d3);
+  accum=overLayer(accum,d2);
+  accum=overLayer(accum,d1);
+  accum=overLayer(accum,d0);
   if(accum.a==0.)discard;
-  gl_FragDepth=presentBase?texelFetch(baseDepth,p,0).r:0.;
+  float outDepth=presentBase?texelFetch(baseDepth,bp,0).r:0.;
+  if(writeReedDepth){
+   float totalDensity=d0.a+d1.a+d2.a+d3.a;
+   float reedAlpha=1.-exp(-totalDensity);
+   if(reedAlpha>.18){
+    #ifdef BYTE_LAYERS
+     float rd=texelFetch(reedRange,p,0).r;
+    #else
+     float rx=texelFetch(reedRange,p,0).r;
+     float nearZ=256.*rx/max(1e-5,1.-rx);
+     float rd=clamp(.5+.5*(-projectionMatrix[2][2]+projectionMatrix[3][2]/max(.01,nearZ)),0.,1.);
+    #endif
+    outDepth=presentBase?min(outDepth,rd):rd;
+   }
+  }
+  gl_FragDepth=outDepth;
   gl_FragColor=vec4(accum.rgb/accum.a,accum.a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -125,7 +146,7 @@ export class ReedTransparency{
  constructor(group,uniforms,vertex,waves,shading,crisp=false,vertexLighting=''){
   this.group=group;this.uniforms=uniforms;this.vertex=vertex;this.waves=waves;this.shading=shading;this.crisp=crisp;this.vertexLighting=vertexLighting;
   this.targets=new Map();this.size=new T.Vector2();this.clearColor=new T.Color();
-  Object.assign(uniforms,{reedRange:{value:null},reedFar:{value:null},reverseReedDepth:{value:false},lowDigit:{value:false},reedSolidDepth:{value:null},hasReedSolidDepth:{value:false}});
+  Object.assign(uniforms,{reedRange:{value:null},reedFar:{value:null},reverseReedDepth:{value:false},lowDigit:{value:false},reedSolidDepth:{value:null},hasReedSolidDepth:{value:false},reedSolidDepthScale:{value:new T.Vector2(1,1)}});
  }
  init(renderer){
   const bytes=!renderer.extensions.has('EXT_color_buffer_float');
@@ -161,30 +182,46 @@ export class ReedTransparency{
     storeLayer(gl_FragColor,value,weights.x);storeLayer(band1,value,weights.y);
     storeLayer(band2,value,weights.z);storeLayer(band3,value,weights.w);
    }`,hasVertLight?{REED_LIGHT_VERT:1}:{},layerVert,{blendSrc:T.OneFactor,blendDst:T.OneFactor});
-  const uniforms=Object.fromEntries(['baseColor','baseDepth','layer0','layer1','layer2','layer3','fine0','fine1','fine2','fine3','presentBase'].map(k=>[k,{value:null}]));
+  const uniforms=Object.fromEntries(['baseColor','baseDepth','layer0','layer1','layer2','layer3','fine0','fine1','fine2','fine3','presentBase','writeReedDepth','reedRange'].map(k=>[k,{value:null}]));
+  uniforms.baseScale={value:new T.Vector2(1,1)};
   this.resolve=new T.ShaderMaterial({uniforms,defines,transparent:true,depthTest:true,depthFunc:T.AlwaysDepth,depthWrite:false,
    vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:resolveFragment});
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   this.quad=new T.Mesh(g,this.resolve);this.quad.frustumCulled=false;
   this.screen=new T.Scene();this.screen.add(this.quad);
  }
- draw(renderer,camera,side,underwater,base){
+ draw(renderer,camera,side,underwater,base,writeReedDepth=false){
   if(!this.resolve)this.init(renderer);
   const out=renderer.getRenderTarget(),u=this.uniforms,clear=renderer.autoClear;
   const w=out?.width??renderer.getDrawingBufferSize(this.size).x,h=out?.height??this.size.y;
-  // Full-size transmission and presentation share storage. The reflection
-  // keeps its own half-size pair, avoiding reallocations between passes.
-  let targets=this.targets.get(camera);
-  if(!targets){
+  // Key OIT targets by camera + dimensions so half-res optics passes never reallocate
+  // the full-res targets across passes (LRU cap 8).
+  const key=`${camera.uuid}:${w}x${h}`;
+  let targets=this.targets.get(key);
+  if(targets){
+   this.targets.delete(key);
+   this.targets.set(key,targets);
+  }else{
+   if(this.targets.size>=8){
+    const oldestKey=this.targets.keys().next().value;
+    const old=this.targets.get(oldestKey);
+    this.targets.delete(oldestKey);
+    old.range.depthTexture?.dispose();old.range.dispose();
+    old.far?.depthTexture?.dispose();old.far?.dispose();
+    old.layers.dispose();old.fine?.dispose();
+   }
    const opts={depthBuffer:false,type:this.bytes?T.UnsignedByteType:T.HalfFloatType,minFilter:T.NearestFilter,magFilter:T.NearestFilter};
    const depthTarget=()=>new T.WebGLRenderTarget(w,h,{depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)});
    targets={range:this.bytes?depthTarget():new T.WebGLRenderTarget(w,h,{...opts,format:T.RGFormat}),
     far:this.bytes?depthTarget():null,fine:this.bytes?new T.WebGLRenderTarget(w,h,{...opts,count:4}):null,layers:new T.WebGLRenderTarget(w,h,{...opts,count:4})};
-   this.targets.set(camera,targets);
+   this.targets.set(key,targets);
   }
-  const {range,far,layers,fine}=targets;range.setSize(w,h);far?.setSize(w,h);layers.setSize(w,h);fine?.setSize(w,h);
+  const {range,far,layers,fine}=targets;
   u.reedWaterSide.value=side;u.reedUnderwater.value=underwater;
-  u.reedSolidDepth.value=(base??out)?.depthTexture??null;u.hasReedSolidDepth.value=!!u.reedSolidDepth.value;
+  const solidSrc=base??out;
+  u.reedSolidDepth.value=solidSrc?.depthTexture??null;u.hasReedSolidDepth.value=!!u.reedSolidDepth.value;
+  if(solidSrc?.depthTexture)u.reedSolidDepthScale.value.set(solidSrc.width/w,solidSrc.height/h);
+  else u.reedSolidDepthScale.value.set(1,1);
   const alpha=renderer.getClearAlpha();renderer.getClearColor(this.clearColor);
   const clearTarget=(target,color,opacity)=>{
    renderer.setRenderTarget(target);renderer.setClearColor(color,opacity);renderer.clear(true,target.depthBuffer,false);
@@ -223,11 +260,15 @@ export class ReedTransparency{
   const ru=this.resolve.uniforms;
   for(let i=0;i<4;i++){ru['layer'+i].value=layers.textures[i];if(fine)ru['fine'+i].value=fine.textures[i];}
   ru.presentBase.value=!!base;ru.baseColor.value=base?.texture??null;ru.baseDepth.value=base?.depthTexture??null;
+  if(base)ru.baseScale.value.set(base.width/w,base.height/h);
+  else ru.baseScale.value.set(1,1);
+  ru.writeReedDepth.value=!!writeReedDepth;ru.reedRange.value=far?range.depthTexture:range.texture;
   this.resolve.depthWrite=!!base;
+  this.resolve.blending=base?T.NoBlending:T.NormalBlending;
   renderer.render(this.screen,camera);renderer.autoClear=clear;
  }
  dispose(){
-  for(const {range,far,layers,fine} of this.targets.values()){range.dispose();far?.dispose();layers.dispose();fine?.dispose();}
+  for(const {range,far,layers,fine} of this.targets.values()){range.depthTexture?.dispose();range.dispose();far?.depthTexture?.dispose();far?.dispose();layers.dispose();fine?.dispose();}
   for(const m of [...this.rangeMaterials??[],...this.layerMaterials??[]])m.dispose();
   this.resolve?.dispose();this.quad?.geometry.dispose();
  }

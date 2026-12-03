@@ -9,10 +9,10 @@ function angularMomentum(body,out=new Vector3()){
 }
 // Rapier JS doesn't expose joint impulses. Balance momentum over the bodies on
 // the child side of each cut. Internal joint reactions cancel in that sum.
-export function prepareLoads(links,gravity){
- const records=new Map();
- for(const {child} of links){
-  const b=child.body;if(!b.isDynamic())continue;
+export function prepareLoads(links,gravity,records=new Map()){
+ records.clear();
+ for(let i=0;i<links.length;i++){
+  const child=links[i].child,b=child.body;if(!b.isDynamic())continue;
   const rec=child._loadBefore??={velocity:new Vector3(),angular:new Vector3(),force:new Vector3(),torque:new Vector3()};
   rec.velocity.copy(b.linvel());
   angularMomentum(b,rec.angular);
@@ -25,7 +25,8 @@ export function prepareLoads(links,gravity){
 }
 export function releaseOverloaded(sim,records,dt,links=sim.joints){
  if(!records.size)return;
- const loads=new Map(),invDt=1/dt;
+ const loads=sim._loadsMap??=new Map(),invDt=1/dt;
+ loads.clear();
  for(const [r,before] of records){
   const b=r.body,mass=(r.field?.scale===1&&r.mass!==undefined)?r.mass:b.mass();
   _com.copy(b.worldCom());
@@ -69,11 +70,16 @@ export function releaseOverloaded(sim,records,dt,links=sim.joints){
   out.moment.copy(_com).cross(force).add(torque);
   loads.set(r,out);
  }
- const children=new Map();
- for(const l of links){let list=children.get(l.parent);if(!list){list=[];children.set(l.parent,list);}list.push(l.child);}
+ const children=sim._childrenMap??=new Map();
+ for(const arr of children.values())arr.length=0;
+ for(let i=0;i<links.length;i++){const l=links[i];let list=children.get(l.parent);if(!list){list=[];children.set(l.parent,list);}list.push(l.child);}
  const total=r=>{
   const w=loads.get(r);if(!w)return null;
-  if(!w.summed){for(const c of children.get(r)||[]){const b=total(c);if(b){w.force.add(b.force);w.moment.add(b.moment);}}w.summed=true;}
+  if(!w.summed){
+   const cl=children.get(r);
+   if(cl)for(let i=0;i<cl.length;i++){const b=total(cl[i]);if(b){w.force.add(b.force);w.moment.add(b.moment);}}
+   w.summed=true;
+  }
   return w;
  };
  for(let i=links.length-1;i>=0;i--){
@@ -91,6 +97,7 @@ export function releaseOverloaded(sim,records,dt,links=sim.joints){
     const cols=l.child.colliders,nCols=cols?cols.length:cb.numColliders();
     for(let k=0;k<nCols;k++)(cols?cols[k]:cb.collider(k)).setCollisionGroups(0x0008ffff);
    }
+   if(sim.reference){cb.setLinearDamping(8.0);cb.setAngularDamping(6.0);}
    if(sim.soundContacts){
     const material=l.child.colliders?.[0]?.soundMaterial??sim.groundMaterial;
     sim.soundContacts.motion(_anchor,material,l.parent?.colliders?.[0]?.soundMaterial??sim.groundMaterial,

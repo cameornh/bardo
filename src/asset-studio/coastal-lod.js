@@ -42,11 +42,11 @@ export function lodRangesForMaxDist(maxRange=280){
  const treeF=clamp((maxRange-195)/175,0,1);
  return {
   treeF,
-  dFineStart:7+5*treeF,
-  d01Lo:14+10*treeF,
-  d01Hi:24+16*treeF,
-  d12Lo:38+26*treeF,
-  d12Hi:64+40*treeF,
+  dFineStart:6.5+5.5*treeF,
+  d01Lo:11.5+11.5*treeF,
+  d01Hi:19+19*treeF,
+  d12Lo:28+30*treeF,
+  d12Hi:46+48*treeF,
   tOutLo:maxRange*0.68,
   tOutHi:maxRange
  };
@@ -270,7 +270,7 @@ export function fitCovarianceEllipsoids(asset,materials,seasonFor){
   crownTop=Math.max(crownTop,pA.y,pB.y);
   const isWoody=stem.materialId==='pine-bark'||stem.materialId==='scrub-bark'||stem.materialId==='palm-trunk';
 
-  if(isWoody&&rStem>=0.085){
+  if(isWoody&&(rStem>=0.085||(part.joint?.parentId==='ground'&&!part.marks.length))){
    mid.copy(pA).add(pB).multiplyScalar(0.5);
    dir.copy(pB).sub(pA);
    const span=Math.max(0.05,dir.length());
@@ -417,6 +417,9 @@ const PAL={
  cordgrass:LIN('#63823d'),
  seaOat:[0.62*LIN('#7c8f52')[0]+0.38*LIN('#dcc27e')[0],0.62*LIN('#7c8f52')[1]+0.38*LIN('#dcc27e')[1],0.62*LIN('#7c8f52')[2]+0.38*LIN('#dcc27e')[2]],
  panic:LIN('#5a867b'),
+ saltmeadow:[0.72*LIN('#63823d')[0]+0.28*LIN('#c4a86e')[0],0.72*LIN('#63823d')[1]+0.28*LIN('#c4a86e')[1],0.72*LIN('#63823d')[2]+0.28*LIN('#c4a86e')[2]],
+ muhly:[0.48*LIN('#5a867b')[0]+0.52*LIN('#b8688c')[0],0.48*LIN('#5a867b')[1]+0.52*LIN('#b8688c')[1],0.48*LIN('#5a867b')[2]+0.52*LIN('#b8688c')[2]],
+ broomsedge:[0.65*LIN('#c89c56')[0]+0.35*LIN('#a86544')[0],0.65*LIN('#c89c56')[1]+0.35*LIN('#a86544')[1],0.65*LIN('#c89c56')[2]+0.35*LIN('#a86544')[2]],
  reed:[0.70*LIN('#527839')[0]+0.30*LIN('#c4a86e')[0],0.70*LIN('#527839')[1]+0.30*LIN('#c4a86e')[1],0.70*LIN('#527839')[2]+0.30*LIN('#c4a86e')[2]],
  rush:LIN('#42543a')
 };
@@ -446,6 +449,9 @@ export function horizonStandsForCell(land,hx,hz){
  const rushSpec=SPECIES_BY_ID.get('needlerush');
  const oatSpec=SPECIES_BY_ID.get('sea-oats');
  const panicSpec=SPECIES_BY_ID.get('bitter-panic');
+ const saltmeadowSpec=SPECIES_BY_ID.get('saltmeadow-cordgrass');
+ const muhlySpec=SPECIES_BY_ID.get('gulf-muhly');
+ const broomsedgeSpec=SPECIES_BY_ID.get('broomsedge');
 
  const sub=9,step=HORIZON_TILE/sub;
  for(let sz=0;sz<sub;sz++)for(let sx=0;sx<sub;sx++){
@@ -476,11 +482,14 @@ export function horizonStandsForCell(land,hx,hz){
   const wRush=speciesSuitability(rushSpec,env)*(0.55+0.75*patch);
   const wOat=speciesSuitability(oatSpec,env)*(0.25+1.35*patch);
   const wPanic=speciesSuitability(panicSpec,env)*(0.25+1.35*patch);
+  const wSalt=saltmeadowSpec?speciesSuitability(saltmeadowSpec,env)*(0.28+1.45*patch):0;
+  const wMuhly=muhlySpec?speciesSuitability(muhlySpec,env)*(0.55+0.78*patch):0;
+  const wBroom=broomsedgeSpec?speciesSuitability(broomsedgeSpec,env)*(0.28+1.45*patch):0;
 
   const cands=[
    ['slash',wSlash],['sand-pine',wSandPine],['cabbage-palm',wPalm],['oak',wOak],['myrtle',wMyrtle],
    ['rosemary',wRose],['palmetto',wPalmScrub],['reed',wReed],['cordgrass',wCord],['rush',wRush],
-   ['oat',wOat],['panic',wPanic]
+   ['oat',wOat],['panic',wPanic],['saltmeadow',wSalt],['muhly',wMuhly],['broomsedge',wBroom]
   ];
   let total=0,bestW=0;
   for(const [,w] of cands){total+=w;if(w>bestW)bestW=w;}
@@ -516,10 +525,10 @@ export function horizonStandsForCell(land,hx,hz){
    const halfH=0.85+0.45*rz;
    out.push({bedY:y,x:px,y:y+halfH*0.95,z:pz,yaw,radXZ,halfH,leanX:env.windDirX*0.12,leanZ:env.windDirZ*0.12,rgb,ao:0.88,thickRatio:0.84,density:0.56,soft:0.88});
   }else{
-   const rgb=guild==='panic'?PAL.panic:PAL.seaOat;
-   const radXZ=0.90+0.48*rx;
-   const halfH=0.62+0.34*rz;
-   out.push({bedY:y,x:px,y:y+halfH*0.95,z:pz,yaw,radXZ,halfH,leanX:env.windDirX*0.16,leanZ:env.windDirZ*0.16,rgb,ao:0.92,thickRatio:0.86,density:0.50,soft:0.88});
+   const rgb=guild==='panic'?PAL.panic:guild==='saltmeadow'?PAL.saltmeadow:guild==='muhly'?PAL.muhly:guild==='broomsedge'?PAL.broomsedge:PAL.seaOat;
+   const radXZ=(guild==='saltmeadow'?0.94:0.92)+0.44*rx;
+   const halfH=(guild==='saltmeadow'?0.58:guild==='broomsedge'?0.68:0.62)+0.30*rz;
+   out.push({bedY:y,x:px,y:y+halfH*0.95,z:pz,yaw,radXZ,halfH,leanX:env.windDirX*0.16,leanZ:env.windDirZ*0.16,rgb,ao:0.92,thickRatio:0.86,density:0.54,soft:0.88});
   }
  }
  return out;

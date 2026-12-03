@@ -1,4 +1,4 @@
-import {reflectedSurfaceClip} from './wave-surface.js';
+import {reflectedSurfaceClip,waveHeight} from './wave-surface.js';
 import {waterSurfaceHeight} from './wetland.js';
 import * as THREE from 'three';
 import {MarchingCubes} from 'three/examples/jsm/objects/MarchingCubes.js';
@@ -113,14 +113,14 @@ export class MatterView{
   const uniforms=liquidUniforms(this.view.oceanView.uniforms,m);
   uniforms.clipFloor=this.view.uniforms.clipFloor;uniforms.grainMap=this.view.uniforms.grainMap;uniforms.grain={value:new THREE.Vector3(...grainParams(m))};uniforms.thickness={value:2*radius};uniforms.parcelClouded={value:0};
   const shader=new THREE.ShaderMaterial({uniforms,transparent:deposit,side:deposit?THREE.FrontSide:THREE.DoubleSide,defines:{...(water?{PARCEL_OPTICS:1}:{}),...(deposit?{DEPOSIT:1}:{})},
-   vertexShader:vertex,fragmentShader:this.lighting+(water?medium+interfaceOptics:reflectedSurfaceClip+surfaceRelief)+`
+   vertexShader:vertex,fragmentShader:this.lighting+(water?waveHeight+medium+interfaceOptics:reflectedSurfaceClip+surfaceRelief)+`
     varying vec3 p,n;uniform float thickness,parcelClouded;uniform vec3 grain;
-    ${water?'':'uniform mat4 projectionMatrix;uniform vec3 color;uniform vec4 properties;'}
+    ${water?'uniform int opticsWaterSide;uniform vec2 clipHeights;':'uniform mat4 projectionMatrix;uniform vec3 color;uniform vec4 properties;'}
     #ifdef DEPOSIT
      varying float depthMetres,clouded;
     #endif
     void main(){
-     ${water?'':'if(belowReflector(p))discard;'}
+     ${water?'if(opticsWaterSide!=0){float wY=p.y<clipHeights.x-.02?p.y+1.:(p.y>clipHeights.y+.02?p.y-1.:elevation(p.xz));if(opticsWaterSide<0&&p.y>wY+.015)discard;if(opticsWaterSide>0&&p.y<wY-.002)discard;}':'if(belowReflector(p))discard;'}
      vec3 norm=normalize(n),base=color;float travel=thickness,inclusions=parcelClouded;
      #ifdef DEPOSIT
       if(depthMetres<.0006)discard;

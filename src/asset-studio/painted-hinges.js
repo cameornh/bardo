@@ -31,6 +31,7 @@ export class PaintedHinges {
         freq2,damp:1.25*freq,
         targetScale:mark.flex/(freq2*Math.max(.1,mark.length)*.52),
         isFlexure:body.part.joint?.type==='flexure',
+        unitScale:Math.abs(body.scale.x-1)+Math.abs(body.scale.y-1)+Math.abs(body.scale.z-1)<1e-5,
         fastNormal:Math.abs(body.scale.x-body.scale.y)<1e-6&&Math.abs(body.scale.x-body.scale.z)<1e-6&&Math.abs(ux*ax+uy*ay+uz*az)<1e-5,
         prevX:0,prevY:0,prevZ:0,spdX:0,spdY:0,spdZ:0});
     }
@@ -68,9 +69,9 @@ export class PaintedHinges {
       let nx=e[0]*h.ux+e[4]*h.uy+e[8]*h.uz;
       let ny=e[1]*h.ux+e[5]*h.uy+e[9]*h.uz;
       let nz=e[2]*h.ux+e[6]*h.uy+e[10]*h.uz;
-      let nLen=Math.hypot(nx,ny,nz);
-      if(nLen>0){const inv=1/nLen;nx*=inv;ny*=inv;nz*=inv;}
       if(!h.fastNormal){
+        let nLen=Math.hypot(nx,ny,nz);
+        if(nLen>0){const inv=1/nLen;nx*=inv;ny*=inv;nz*=inv;}
         let lx=e[0]*h.ax+e[4]*h.ay+e[8]*h.az;
         let ly=e[1]*h.ax+e[5]*h.ay+e[9]*h.az;
         let lz=e[2]*h.ax+e[6]*h.ay+e[10]*h.az;
@@ -79,6 +80,9 @@ export class PaintedHinges {
         const d=nx*lx+ny*ly+nz*lz;
         nx-=d*lx;ny-=d*ly;nz-=d*lz;
         nLen=Math.hypot(nx,ny,nz);
+        if(nLen>0){const inv=1/nLen;nx*=inv;ny*=inv;nz*=inv;}
+      }else if(!h.unitScale){
+        const nLen=Math.hypot(nx,ny,nz);
         if(nLen>0){const inv=1/nLen;nx*=inv;ny*=inv;nz*=inv;}
       }
       let acceleration=0;

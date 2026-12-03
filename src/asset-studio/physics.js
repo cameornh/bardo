@@ -29,15 +29,20 @@ function partTransform(p){const m=compose({...p.transform,position:p.transform.p
 // An elastic flexure has three rotational modes. A slender member can bend
 // easily yet have orders of magnitude less inertia about its long axis.
 // Implicitly damp each mode with the relative inverse inertia of both bodies.
-function flexureTorque(out, child, parent, response, matrix){
+function flexureTorquePair(outA, outB, child, parent, respA, respB, matrix, degChild = 1, degParent = 1){
  // Rapier returns a view of shared WASM scratch space. Copy the child
  // tensor before asking for the parent's, even when the parent is fixed.
  const b=child.effectiveWorldInvInertia();
- const xx=b.m11,yy=b.m22,zz=b.m33,xy=b.m12,xz=b.m13,yz=b.m23;
+ const b11=b.m11*degChild,b22=b.m22*degChild,b33=b.m33*degChild,b12=b.m12*degChild,b13=b.m13*degChild,b23=b.m23*degChild;
  const a=parent.effectiveWorldInvInertia();
- matrix.set(xx+a.m11,xy+a.m12,xz+a.m13,xy+a.m12,yy+a.m22,yz+a.m23,xz+a.m13,yz+a.m23,zz+a.m33).multiplyScalar(response);
+ const c11=b11+a.m11*degParent,c12=b12+a.m12*degParent,c13=b13+a.m13*degParent;
+ const c22=b22+a.m22*degParent,c23=b23+a.m23*degParent,c33=b33+a.m33*degParent;
+ matrix.set(c11,c12,c13,c12,c22,c23,c13,c23,c33).multiplyScalar(respA);
  matrix.elements[0]++;matrix.elements[4]++;matrix.elements[8]++;
- out.applyMatrix3(matrix.invert());
+ outA.applyMatrix3(matrix.invert());
+ matrix.set(c11,c12,c13,c12,c22,c23,c13,c23,c33).multiplyScalar(respB);
+ matrix.elements[0]++;matrix.elements[4]++;matrix.elements[8]++;
+ outB.applyMatrix3(matrix.invert());
 }
 let engine;
 export async function loadPhysics(){if(!engine)engine=import('@dimforge/rapier3d-compat').then(async m=>{const R=m.default;await R.init();return R;});return engine;}
@@ -47,7 +52,7 @@ export class StudioPhysics {
   this.soundContacts=report?new ImpactContacts(this,report):null;
   if(this.materialWorld)this.materialWorld.reportSound=report;
  }
- static async create(library,mode,assetId,gravity=9.81,sea=null,sand=null,reference=false){const R=await loadPhysics(),p=new StudioPhysics(R,gravity);p.reference=reference;p.wind=library.world.wind||{speed:0,heading:0};
+ static async create(library,mode,assetId,gravity=9.81,sea=null,sand=null,reference=false){const R=await loadPhysics(),p=new StudioPhysics(R,gravity);p.reference=reference;if(reference)p.world.numSolverIterations=4;p.wind=library.world.wind||{speed:0,heading:0};
  p.materialWorld=reference?null:new MaterialWorld(library.materials);
  if(p.materialWorld&&library.world.climate){
   p.materialWorld.air.temperature=273.15+library.world.climate.airTemperature;
@@ -139,7 +144,12 @@ export class StudioPhysics {
       colliders.push(this.world.createCollider(shape.setTranslation(...center.toArray()).setDensity(mat.density*densityScale).setFriction(mat.friction).setRestitution(mat.restitution),body));this.colliderCount++;
       const collider=colliders[colliders.length-1];collider.soundMaterial=mat;this.soundContacts?.watch(collider);
      }
-     const record={body,colliders,mass:body.mass(),part:p,asset,instance:i,scale,initialRotation:rotation.clone(),matrix:m.clone(),key:recordKey};if(this.sea||this.pondSea){
+     if(reed){
+      const woody=mat.density>=620||body.mass()>=8;
+      body.setLinearDamping(woody?2.2:1.2);
+      body.setAngularDamping(woody?2.6:1.5);
+     }
+     const record={body,colliders,mass:body.mass(),isPlant:reed,part:p,asset,instance:i,scale,initialRotation:rotation.clone(),matrix:m.clone(),key:recordKey};if(this.sea||this.pondSea){
       const obstacle=parcelObstacle(stamps,()=>record.matrix,library.materials,true);
       if(obstacle){record.obstacle=obstacle;this.parcelObstacles.push(obstacle);}
      }
@@ -208,23 +218,43 @@ export class StudioPhysics {
   this.stand?.step(dt);
   if(this.structures.length)beforeFractureStep(this);
   const pool=!this.sea&&(this.pondDensity||this.matter.beds.size)?(x,z)=>this.matter.liquidColumn(this,x,z):null;
+  const bodyAir=this._bodyAir??={speed:0,heading:0,turbulence:0};
+  const bodyGust=this.bodyGust??={};
+  const hasTurb=!!this.windSettings.turbulence,hasLandExp=!!(this.sand?.landscape?.windExposure&&!this.reference);
   for(const r of this.bodies.values()){
    r.body.resetForces(false);r.body.resetTorques(false);
-   if(!this.sea&&!this.wind.speed&&!pool){this.soundContacts?.wake(r);continue;}
+   if(!this.sea&&!this.wind.speed&&!pool&&!r.isPlant){this.soundContacts?.wake(r);continue;}
    let air=this.airflow;
-   if((this.windSettings.turbulence||this.sand?.landscape)&&air.speed){
+   if((hasTurb||hasLandExp)&&air.speed){
     const point=r.body.translation();
-    air=this.windSettings.turbulence?windAt(this.windSettings,this.time,point.x,point.z,this.bodyGust??={}):{...this.airflow};
-    if(this.sand?.landscape?.windExposure&&!this.reference){
+    if(hasTurb){
+     air=windAt(this.windSettings,this.time,point.x,point.z,bodyGust);
+    }else{
+     bodyAir.speed=air.speed;bodyAir.heading=air.heading;bodyAir.turbulence=air.turbulence;
+     air=bodyAir;
+    }
+    if(hasLandExp){
      const topo=this.sand.landscape.windExposure(point.x,point.z);
-     air={speed:air.speed*topo,heading:air.heading};
+     bodyAir.speed=air.speed*topo;bodyAir.heading=air.heading;bodyAir.turbulence=0;
+     air=bodyAir;
     }
    }
    applyEnvironment(r,this.sea??this.pondSea,this.waterDensity,air,-this.world.gravity.y,dt,pool,this.soundContacts);
    this.soundContacts?.wake(r);
   }
   const links=this.internalLinks.length?this.joints.concat(this.internalLinks):this.joints;
-  for(const link of links){const {child,parent,j,support}=link,b=child.body,a=parent?.body||this.ground;
+  const deg=this._flexDeg??=new Map();
+  if(this._flexDegLen!==links.length||this._flexDegBroken!==this.broken||this._flexDegInternal!==this.internalLinks.length){
+   deg.clear();
+   for(let i=0;i<links.length;i++){
+    const link=links[i];
+    if(link.j.type!=='flexure')continue;
+    const ch=link.child.body.handle;deg.set(ch,(deg.get(ch)||0)+1);
+    if(link.parent){const ph=link.parent.body.handle;deg.set(ph,(deg.get(ph)||0)+1);}
+   }
+   this._flexDegLen=links.length;this._flexDegBroken=this.broken;this._flexDegInternal=this.internalLinks.length;
+  }
+  for(let i=0;i<links.length;i++){const link=links[i],{child,parent,j,support}=link,b=child.body,a=parent?.body||this.ground;
    if(j.type!=='fixed'){
     const restInv=link.restInv??=link.rest.clone().invert();
     _q1.copy(a.rotation());_q2.copy(b.rotation());
@@ -236,11 +266,19 @@ export class StudioPhysics {
     _v2.set(vb.x-va.x,vb.y-va.y,vb.z-va.z);
     // Passive elastic rest is distinct from the open-loop animation. No pose motor is used.
     const k=j.stiffness*support,d=j.damping*support;
-    _v3.copy(_v1).multiplyScalar(-Math.max(0,angle-j.looseness*rad)*k).addScaledVector(_v2,-d);
-    const response=dt*(d+dt*k);
-    if(j.type==='flexure')flexureTorque(_v3,b,a,response,this.springMatrix??=new THREE.Matrix3());
-    else _v3.multiplyScalar(1/(1+response/Math.max(.00001,Math.min(...Object.values(b.principalInertia())))));
-    _v3.clampLength(0,100000);
+    const degB=deg.get(b.handle)||1,degA=parent?(deg.get(a.handle)||1):1;
+    _v3.copy(_v1).multiplyScalar(-Math.max(0,angle-j.looseness*rad)*k);
+    _v4.copy(_v2).multiplyScalar(-d);
+    if(j.type==='flexure'){
+     const mx=this.springMatrix??=new THREE.Matrix3();
+     flexureTorquePair(_v3,_v4,b,a,dt*dt*k,dt*d,mx,degB,degA);
+    }else{
+     const pi=b.principalInertia();
+     const invI=1/Math.max(.00001,Math.min(pi.x,pi.y,pi.z));
+     _v3.multiplyScalar(1/(1+dt*dt*k*invI));
+     _v4.multiplyScalar(1/(1+dt*d*invI));
+    }
+    _v3.add(_v4).clampLength(0,j.type==='flexure'?450000:100000);
     if(this.soundContacts)this.soundContacts.joint(link,_v2.length(),_v3.dot(_v2),dt);
     if(child.forceSamples)recordLoad(child,_zero,this.worldPoint(child,link.anchorChild),_v3);
     b.addTorque(_v3,true);
@@ -254,13 +292,24 @@ export class StudioPhysics {
   if(this.sphereGrip)advanceGrip(this,dt);
   if(this.chunks.size)stepChunks(this,dt);
   if(this.pulses.length){this.pulses=this.pulses.filter(f=>f.until>this.time);for(const pulse of this.pulses){const fraction=Math.min(1,(pulse.until-this.time)/dt);this.applyForce({...pulse,force:pulse.force.clone().multiplyScalar(fraction)});}}if(this.drag)this.applyForce(this.drag);
-  const loads=prepareLoads(links,this.world.gravity);
+  const loads=prepareLoads(links,this.world.gravity,this._loadRecords??=new Map());
   if(this.sand)this.sand.advance(dt,this.wind,this.groundMaterial);
   this.sandTerrain?.advance(dt,this.wind,this.soundContacts?.report);if(this.cuts.nodes.size)this.cuts.relax(dt);
   if(!this.flatFloor&&!this.sea||this.matter.beds.size&&[...this.matter.beds.values()].some(b=>!b.liquid))this.dunes.update(this);
   if(this.matter.parts.size||this.matter.beds.size)this.matter.update(this,dt);this.world.step(this.soundContacts?.queue??this.reedContacts?.events,this.reedContacts?.hooks);this.soundContacts?.drain();this.bearing?.advance(this,dt);if(this.sea||this.pondSea)for(const record of this.bodies.values())waveImpact(this,record);releaseOverloaded(this,loads,dt,links);if(this.structures.length)advanceFractures(this,dt);this.time+=dt;this.steps++;
-  for(const r of this.bodies.values()){const p=r.body.translation(),rot=r.body.rotation();if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.z)||!Number.isFinite(rot.x)||!Number.isFinite(rot.y)||!Number.isFinite(rot.z)||!Number.isFinite(rot.w))throw Error('Physics stopped: non-finite body state');_v1.set(p.x,p.y,p.z);_q1.set(rot.x,rot.y,rot.z,rot.w);if(r.field.scale===1)r.matrix.compose(_v1,_q1,r.scale);else r.matrix.compose(_v1,_q1,_v2.copy(r.scale).multiplyScalar(r.field.scale));}
-  if(this.paintedHinges.parts.size)this.paintedHinges.step(dt,this.wind,this.world.gravity.y,this.time);
+  for(const r of this.bodies.values()){const p=r.body.translation(),rot=r.body.rotation();if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.z)||!Number.isFinite(rot.x)||!Number.isFinite(rot.y)||!Number.isFinite(rot.z)||!Number.isFinite(rot.w))throw Error('Physics stopped: non-finite body state');if(this.reference&&this.broken>0){const ox=r.instance.transform.position[0],oz=r.instance.transform.position[2],dx=p.x-ox,dz=p.z-oz,radXZ=Math.hypot(dx,dz);if((r.jointBroken&&radXZ>1.45)||radXZ>2.8){const nx=dx/radXZ,nz=dz/radXZ;p.x=ox+nx*1.45;p.z=oz+nz*1.45;r.body.setTranslation(p,false);const lv=r.body.linvel(),vr=lv.x*nx+lv.z*nz;if(vr>0)r.body.setLinvel({x:lv.x-vr*nx,y:lv.y,z:lv.z-vr*nz},false);}}_v1.set(p.x,p.y,p.z);_q1.set(rot.x,rot.y,rot.z,rot.w);if(r.field.scale===1)r.matrix.compose(_v1,_q1,r.scale);else r.matrix.compose(_v1,_q1,_v2.copy(r.scale).multiplyScalar(r.field.scale));}
+  if(this.paintedHinges.parts.size){
+   if(!this.reference||dt>=1/75||!this._hingesStepped){
+    this.paintedHinges.step(dt,this.wind,this.world.gravity.y,this.time);
+    this._hingesStepped=true;this._hingeAccum=0;
+   }else{
+    this._hingeAccum=(this._hingeAccum||0)+dt;
+    if(this._hingeAccum>=1/60-1e-6){
+     this.paintedHinges.step(this._hingeAccum,this.wind,this.world.gravity.y,this.time);
+     this._hingeAccum=0;
+    }
+   }
+  }
   this.materialWorld?.step(this,dt);
   (this.sea??this.pondSea)?.advance(dt,this.collideDrop,this.soundContacts?.drop);this.lastStepMs=performance.now()-start;
  }

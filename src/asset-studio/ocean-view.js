@@ -32,7 +32,7 @@ export class OceanView{
    sunColor:sunColor??{value:new THREE.Color(1.1,1.02,.88)},
    ...shadowUniforms,
    shoreRipple:{value:new THREE.Vector4(1,0,0,0)},
-   seaLevel:{value:0},coastalWater:{value:new THREE.Vector4(0,10.5,0,0)},bandMix:{value:new THREE.Vector3()},ringCount:{value:0},ringAttenuation:{value:new Float32Array(12)},clipWaves:{value:false},clipHeights:{value:new THREE.Vector2()},
+   seaLevel:{value:0},coastalWater:{value:new THREE.Vector4(0,10.5,0,0)},ecoWater:{value:new THREE.Vector4(0.18,0.10,1.0,0.96)},weatherWater:{value:new THREE.Vector4(0,0,0,0)},hazeDensity:{value:1},bandMix:{value:new THREE.Vector3()},ringCount:{value:0},ringAttenuation:{value:new Float32Array(12)},clipWaves:{value:false},clipHeights:{value:new THREE.Vector2()},
    rings:{value:Array.from({length:12},()=>new THREE.Vector4())},color:{value:new THREE.Color()},properties:{value:new THREE.Vector4()}};
   this.bands.forEach((b,i)=>{
    this.uniforms['height'+i]={value:b.height};this.uniforms['slope'+i]={value:b.slope};
@@ -69,6 +69,8 @@ export class OceanView{
     vec4 clip=projectionMatrix*viewMatrix*vec4(surface,1.);
     gl_Position=finiteBed?clip:vec4(clip.xy,min(clip.z,clip.w*.9999997),clip.w);}`,
    fragmentShader:'#define MARINE_ENVIRONMENT\n'+wave+lighting+medium+cloudSkyGLSL+cloudShadowGLSL+'uniform float coastalSolarY;\n'+interfaceOptics+coastalRippleOptics+coastalSeaOptics+`varying vec3 surface;
+   uniform vec4 ecoWater,weatherWater;
+   uniform float hazeDensity;
    varying vec3 dxOffset,dzOffset;
    varying vec2 referenceXZ;varying float sheetDetail;
    void main(){
@@ -79,6 +81,30 @@ export class OceanView{
     vec3 n=area*inversesqrt(max(1.e-10,dot(area,area)));
     float air=.49*smoothstep(.35,1.18,1.-area.y);
 
+    float path=length(surface-cameraPosition);
+    if(coastalWater.x>.5&&weatherWater.x>.01){
+     float ripFade=1./(1.+path*.048);
+     if(ripFade>.015){
+      vec2 pA=surface.xz*3.8,cellA=floor(pA),fA=fract(pA)-.5;
+      vec2 rA=vec2(fract(sin(dot(cellA,vec2(127.1,311.7)))*43758.5453),fract(sin(dot(cellA,vec2(269.5,183.3)))*43758.5453));
+      float phA=fract(weatherWater.y*2.4+rA.x*7.3);
+      vec2 dA=fA-(rA-.5)*.45;
+      float distA=length(dA);
+      float ringA=sin((distA-phA*.45)*46.)*exp(-abs(distA-phA*.45)*18.)*(1.-phA)*smoothstep(0.,.06,phA);
+      vec2 gA=distA>.002?(dA/distA)*ringA:vec2(0.);
+
+      vec2 pB=surface.xz*6.1+vec2(4.7,-3.1),cellB=floor(pB),fB=fract(pB)-.5;
+      vec2 rB=vec2(fract(sin(dot(cellB,vec2(113.5,271.9)))*43758.5453),fract(sin(dot(cellB,vec2(197.3,341.7)))*43758.5453));
+      float phB=fract(weatherWater.y*3.1+rB.y*9.1+.37);
+      vec2 dB=fB-(rB-.5)*.45;
+      float distB=length(dB);
+      float ringB=sin((distB-phB*.45)*42.)*exp(-abs(distB-phB*.45)*16.)*(1.-phB)*smoothstep(0.,.06,phB);
+      vec2 gB=distB>.002?(dB/distB)*ringB:vec2(0.);
+
+      vec2 rainSlope=(gA*.7+gB*.5)*weatherWater.x*ripFade*.14;
+      n=normalize(n+vec3(-rainSlope.x,0.,-rainSlope.y));
+     }
+    }
     float span=max(length(dFdx(surface.xz)),length(dFdy(surface.xz)));
     if(coastalWater.x>.5){
      vec2 roller=projectedRoller(surface.xz,span);
@@ -92,11 +118,13 @@ export class OceanView{
     if(coastalWater.x>.5){
      radiance=seaRadiance(radiance,surface,slope,dShore,span,air,n);
      float swaleZone=smoothstep(24.,46.,dShore)*(1.-smoothstep(195.,235.,dShore));
-     radiance=mix(radiance,radiance*vec3(.86,.84,.68)+vec3(.018,.016,.008)*(1.-clamp(length(radiance),0.,1.)),swaleZone*.55);
+     float eut=clamp(ecoWater.y,0.,1.);
+     vec3 swaleCol=mix(vec3(.86,.84,.68),vec3(.74,.86,.58),eut);
+     vec3 swaleGlow=mix(vec3(.018,.016,.008),vec3(.012,.026,.010),eut);
+     radiance=mix(radiance,radiance*swaleCol+swaleGlow*(1.-clamp(length(radiance),0.,1.)),swaleZone*(.52+.16*eut));
     }
     // Blend only the very long atmospheric sight paths into the sky at the horizon.
-    float path=length(surface-cameraPosition);
-    float haze=1.-exp(-path*(coastalWater.x>.5?.00020:.000085));
+    float haze=1.-exp(-path*(coastalWater.x>.5?.00020*max(1.,hazeDensity):.000085));
     gl_FragColor=vec4(mix(radiance,skyColor,haze),1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
@@ -148,7 +176,18 @@ export class OceanView{
   u.seaLevel.value=sea.seaLevel||0;u.color.value.set(m.color);u.properties.value.set(m.roughness,m.metallic,m.opacity,m.emission);
   if(sea.coastal?.land)u.coastalWater.value.set(1,sea.coastal.waveDecayLen||10.5,sea.coastal.land.x,sea.coastal.land.z);
   else u.coastalWater.value.set(0,10.5,0,0);
-  u.opacity.value=m.opacity;u.ior.value=m.ior;u.absorption.value=m.absorption;u.scattering.value=m.scattering;
+  if(sea.coastal?.ecoWater){
+   const [turb,eut,plank,sdo]=sea.coastal.ecoWater;
+   u.ecoWater.value.set(turb,eut,plank,sdo);
+   const turbShift=Math.max(-0.08,Math.min(0.65,(turb-0.18)/0.70));
+   u.scattering.value=Math.max(0.02,m.scattering+turbShift*0.20+Math.max(0,plank-1)*0.02);
+   u.absorption.value=Math.max(0.05,m.absorption+Math.max(0,turb-0.18)*0.22);
+   if(turbShift>0)u.color.value.lerp(new THREE.Color(0.32,0.52,0.44),Math.min(0.45,turbShift*0.55));
+  }else{
+   u.ecoWater.value.set(0.18,0.10,1.0,0.96);
+   u.absorption.value=m.absorption;u.scattering.value=m.scattering;
+  }
+  u.opacity.value=m.opacity;u.ior.value=m.ior;
   // The interpolated wave cannot leave the sum of its individual band ranges.
   // Include the signed ripple envelope and the packed texture interpolation error.
   const margin=sea.ripples.reduce((a,r)=>a+(r.scoop?scoopProfile(r,sea.time).depth:Math.abs(r.a)*Math.exp(-1.3*(sea.time-r.t))),.01);

@@ -20,7 +20,9 @@ export class WaterCapture{
    sceneColor:{value:this.source.texture},sceneDepth:{value:this.source.depthTexture},
    mirrorColor:{value:this.mirror.texture},mirrorVP:{value:new THREE.Matrix4()},
    viewport:{value:new THREE.Vector2()},inverseProjection:{value:new THREE.Matrix4()},
-   submerged:{value:0},finiteBed:{value:false},absorption:{value:0},scattering:{value:.05},ior:{value:1.333},opacity:{value:.45}
+   submerged:{value:0},finiteBed:{value:false},absorption:{value:0},scattering:{value:.05},ior:{value:1.333},opacity:{value:.45},
+   opticsWaterSide:{value:0},opticsHasBulk:{value:false},hasOpticsBounce:{value:false},forceOpticsFallback:{value:false},
+   bounceColor:{value:null},bounceDepth:{value:null}
   });
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
@@ -71,9 +73,36 @@ export class WaterCapture{
     #include <colorspace_fragment>
    }`});
   this.copy.frustumCulled=false;this.copyScene=new THREE.Scene();this.copyScene.add(this.copy);
+  this.copyDepthMat=new THREE.ShaderMaterial({
+   uniforms:{copyColor:{value:null},copyDepth:{value:null}},
+   depthTest:true,depthFunc:THREE.AlwaysDepth,depthWrite:true,blending:THREE.NoBlending,toneMapped:false,
+   vertexShader:this.wetCopy.vertexShader,
+   fragmentShader:`uniform sampler2D copyColor,copyDepth;
+   void main(){ivec2 p=ivec2(gl_FragCoord.xy);gl_FragDepth=texelFetch(copyDepth,p,0).r;gl_FragColor=texelFetch(copyColor,p,0);}`
+  });
+  this.copyDepthMesh=new THREE.Mesh(geometry,this.copyDepthMat);this.copyDepthMesh.frustumCulled=false;
+  this.copyDepthScene=new THREE.Scene();this.copyDepthScene.add(this.copyDepthMesh);
+ }
+ _ensureTarget(key,w,h,preferFloat=true){
+  if(!this[key]){
+   const type=preferFloat&&this.hasFloatBuffer?THREE.HalfFloatType:THREE.UnsignedByteType;
+   this[key]=new THREE.WebGLRenderTarget(w,h,{type,depthTexture:new THREE.DepthTexture(w,h,THREE.UnsignedIntType)});
+  }else if(this[key].width!==w||this[key].height!==h){
+   this[key].setSize(w,h);
+  }
+  return this[key];
+ }
+ _copyWithDepth(r,camera,fromTarget,toTarget){
+  const mu=this.copyDepthMat.uniforms;
+  mu.copyColor.value=fromTarget.texture;mu.copyDepth.value=fromTarget.depthTexture;
+  const prevAutoClear=r.autoClear;
+  r.setRenderTarget(toTarget);r.autoClear=true;r.render(this.copyDepthScene,camera);
+  r.autoClear=prevAutoClear;
+  mu.copyColor.value=null;mu.copyDepth.value=null;
  }
  render(view,mirrorOnly=false){
   const {renderer:r,camera,sea}=view,u=this.u;
+  this.hasFloatBuffer??=r.extensions.has('EXT_color_buffer_float');
   camera.updateMatrixWorld();r.getDrawingBufferSize(u.viewport.value);
   const {x:w,y:h}=u.viewport.value;
   const resized=this.mirror.width!==Math.ceil(w*.5)||this.mirror.height!==Math.ceil(h*.5);
@@ -161,8 +190,14 @@ export class WaterCapture{
    const faunaSoft=view.garden?.fauna?.softMesh,hadFaunaSoft=faunaSoft?.visible;if(faunaSoft)faunaSoft.visible=false;
    const floor=view.ground.visible;view.ground.visible=!!view.garden;
    // Even an untaken metallic branch must not bind the current render target.
-   if(view.garden)u.mirrorColor.value=null;
+   u.mirrorColor.value=null;
    view.drawObjects(c);view.garden?.reeds.draw(r,c,1,false,null,true);
+   if(view.visibleLiquid&&sea){
+    u.forceOpticsFallback.value=true;u.opticsWaterSide.value=1;
+    const mask=c.layers.mask;c.layers.set(1);
+    try{r.render(view.assetScene,c);}
+    finally{c.layers.mask=mask;u.forceOpticsFallback.value=false;u.opticsWaterSide.value=0;}
+   }
    u.mirrorColor.value=this.mirror.texture;view.ground.visible=floor;if(patch)patch.visible=hadPatch;if(propsMesh)propsMesh.visible=hadProps;if(propsSoft)propsSoft.visible=hadPropsSoft;if(faunaMesh)faunaMesh.visible=hadFauna;if(faunaSoft)faunaSoft.visible=hadFaunaSoft;
   }
   r.setClearColor(this.clearColor,alpha);r.setRenderTarget(mirrorOnly?output:this.source);
@@ -174,6 +209,17 @@ export class WaterCapture{
   view.garden?.reeds.draw(r,camera,u.submerged.value?1:-1);
   const ocean=view.oceanView;
   const dryPolished=!sea&&!view.garden&&!view.nonPolishedLiquid;
+  if(sea&&view.visibleLiquid){
+   const bg=this._ensureTarget('opticsBg',w,h,false);
+   this._copyWithDepth(r,camera,this.source,bg);
+   u.sceneColor.value=bg.texture;u.sceneDepth.value=bg.depthTexture;
+   u.opticsHasBulk.value=false;u.hasOpticsBounce.value=false;
+   u.opticsWaterSide.value=u.submerged.value?1:-1;
+   r.setRenderTarget(this.source);r.autoClear=false;
+   const mask=camera.layers.mask;camera.layers.set(1);
+   try{r.render(view.scene,camera);r.render(view.assetScene,camera);}
+   finally{camera.layers.mask=mask;u.opticsWaterSide.value=0;u.sceneColor.value=this.source.texture;u.sceneDepth.value=this.source.depthTexture;}
+  }
   if(!dryPolished){
    r.setRenderTarget(this.bulk);ocean.parcels.mesh.visible=false;
    r.autoClear=true;if(sea)r.render(view.waterScene,camera);else r.clear();ocean.parcels.mesh.visible=!!sea;
@@ -199,7 +245,7 @@ export class WaterCapture{
   // The reeds sample the actual opaque and parcel depth in their overlap
   // pass. Keep that depth accessible when the destination is the canvas.
   if(view.garden&&!this.gardenBase){
-   const type=r.extensions.has('EXT_color_buffer_float')?THREE.HalfFloatType:THREE.UnsignedByteType;
+   const type=this.hasFloatBuffer?THREE.HalfFloatType:THREE.UnsignedByteType;
    this.gardenBase=new THREE.WebGLRenderTarget(w,h,{type,depthTexture:new THREE.DepthTexture(w,h,THREE.UnsignedIntType)});
   }
   if(view.garden)this.gardenBase.setSize(w,h);
@@ -207,18 +253,85 @@ export class WaterCapture{
   if(sea&&ocean.parcels.mesh.count){
    ocean.mesh.visible=false;r.render(view.waterScene,camera);ocean.mesh.visible=true;
   }
-  // Composite the near-side reeds against finished solid and water depth.
-  // Submerged reeds already contributed to the refracted source above.
+  // Composite near-side reeds and optics in true per-pixel depth order:
+  // when glass/mirrors are visible in the beach, resolve near-side reeds into
+  // opticsSource first so optics reflect/refract plants, then draw optics into
+  // gardenBase so foreground plants accurately occlude glass/mirrors behind them.
   if(view.garden){
+   const nearSide=u.submerged.value?-1:1;
+   if(view.visibleLiquid){
+    const ow=Math.max(1,Math.ceil(w*.5)),oh=Math.max(1,Math.ceil(h*.5));
+    const src=this._ensureTarget('opticsSource',ow,oh,true);
+    const useBounce=(view.polished?.visibleCount??0)>=2;
+    const mask=camera.layers.mask;
+    try{
+     view.uniforms.viewport.value.set(ow,oh);
+     u.viewport.value.set(ow,oh);
+     r.setRenderTarget(src);
+     view.garden.reeds.draw(r,camera,nearSide,!!u.submerged.value,this.gardenBase,true,true);
+     u.sceneColor.value=src.texture;u.sceneDepth.value=src.depthTexture;
+     u.opticsHasBulk.value=false;
+     u.opticsWaterSide.value=sea?(u.submerged.value?-1:1):0;
+     camera.layers.set(1);
+     if(useBounce){
+      const bounce=this._ensureTarget('opticsBounce',ow,oh,true);
+      this._copyWithDepth(r,camera,src,bounce);
+      r.setRenderTarget(bounce);r.autoClear=false;
+      u.hasOpticsBounce.value=false;
+      if(!dryPolished)r.render(view.scene,camera);
+      r.render(view.assetScene,camera);
+      u.bounceColor.value=bounce.texture;u.bounceDepth.value=bounce.depthTexture;u.hasOpticsBounce.value=true;
+     }else{
+      u.hasOpticsBounce.value=false;
+     }
+     view.uniforms.viewport.value.set(w,h);
+     u.viewport.value.set(w,h);
+     r.setRenderTarget(this.gardenBase);r.autoClear=false;
+     if(!dryPolished)r.render(view.scene,camera);
+     r.render(view.assetScene,camera);
+    }finally{
+     camera.layers.mask=mask;
+     view.uniforms.viewport.value.set(w,h);
+     u.viewport.value.set(w,h);
+     u.opticsWaterSide.value=0;u.opticsHasBulk.value=false;u.hasOpticsBounce.value=false;
+     u.bounceColor.value=null;u.bounceDepth.value=null;
+     u.sceneColor.value=this.source.texture;u.sceneDepth.value=this.source.depthTexture;
+    }
+   }
    r.setRenderTarget(output);
-   view.garden.reeds.draw(r,camera,u.submerged.value?-1:1,!!u.submerged.value,this.gardenBase);
-  }
-  if(sea)r.render(ocean.effectsScene,camera);
-  if(view.visibleLiquid){
-   const mask=camera.layers.mask;camera.layers.set(1);
-   try{if(!dryPolished)r.render(view.scene,camera);r.render(view.assetScene,camera);}
-   finally{camera.layers.mask=mask;}
+   view.garden.reeds.draw(r,camera,nearSide,!!u.submerged.value,this.gardenBase);
+   if(sea)r.render(ocean.effectsScene,camera);
+  }else{
+   if(sea)r.render(ocean.effectsScene,camera);
+   if(view.visibleLiquid){
+    u.opticsHasBulk.value=!dryPolished&&!!sea;
+    u.opticsWaterSide.value=sea?(u.submerged.value?-1:1):0;
+    const useBounce=(view.polished?.visibleCount??0)>=2;
+    const mask=camera.layers.mask;camera.layers.set(1);
+    try{
+     if(useBounce){
+      const bounce=this._ensureTarget('opticsBounce',w,h,true);
+      if(dryPolished){
+       this._copyWithDepth(r,camera,this.source,bounce);
+      }else{
+       r.setRenderTarget(bounce);r.autoClear=true;r.render(this.copyScene,camera);r.autoClear=false;
+      }
+      r.setRenderTarget(bounce);r.autoClear=false;
+      u.hasOpticsBounce.value=false;
+      if(!dryPolished)r.render(view.scene,camera);
+      r.render(view.assetScene,camera);
+      u.bounceColor.value=bounce.texture;u.bounceDepth.value=bounce.depthTexture;u.hasOpticsBounce.value=true;
+     }
+     r.setRenderTarget(output);r.autoClear=false;
+     if(!dryPolished)r.render(view.scene,camera);
+     r.render(view.assetScene,camera);
+    }finally{
+     camera.layers.mask=mask;
+     u.opticsWaterSide.value=0;u.opticsHasBulk.value=false;u.hasOpticsBounce.value=false;
+     u.bounceColor.value=null;u.bounceDepth.value=null;
+    }
+   }
   }
  }
- dispose(){this.submergedCopy?.dispose();this.heat?.dispose();this.heatCopy?.dispose();this.gardenBase?.dispose();this.source.dispose();this.mirror.dispose();this.bulk.dispose();this.copy.geometry.dispose();this.wetCopy.dispose();this.dryCopy.dispose();}
+ dispose(){this.submergedCopy?.dispose();this.heat?.dispose();this.heatCopy?.dispose();this.opticsBg?.dispose();this.opticsSource?.dispose();this.opticsBounce?.dispose();this.copyDepthMat?.dispose();this.gardenBase?.dispose();this.source.dispose();this.mirror.dispose();this.bulk.dispose();this.copy.geometry.dispose();this.wetCopy.dispose();this.dryCopy.dispose();}
 }

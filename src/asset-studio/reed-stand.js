@@ -305,7 +305,8 @@ export class ReedStand{
   this.nextSurvey=sim.time+.12;
   for(const r of sim.bodies.values())if(!this.records.has(r.key)){
    const center=r.probeCenter.clone().applyQuaternion(r.body.rotation()).add(r.body.translation());
-   this.around(center,Math.min(6,r.probeRadius+.12*Math.hypot(...Object.values(r.body.linvel()))));
+   const lv=r.body.linvel();
+   this.around(center,Math.min(6,r.probeRadius+.12*Math.hypot(lv.x,lv.y,lv.z)));
   }
   if(sim.pondSea.grip)this.around(sim.pondSea.grip,.5);
   for(const d of sim.pondSea.drops)if(!d.held&&d.scoop)this.around(d,d.r);

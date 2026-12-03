@@ -86,6 +86,52 @@ float sampleSolidShadow(vec3 worldPos, vec3 n){
  if(cloudProjection.w<.5)vis=mix(vis,1.,shadowParams.w*.45);
  return mix(1.0, vis, horizFade);
 }
+float sampleCascadeFast(sampler2D map, mat4 vp, vec3 pBias, float depthBias){
+ vec4 sc = vp * vec4(pBias, 1.0);
+ vec3 ndc = sc.xyz / sc.w * 0.5 + 0.5;
+ if(ndc.z <= 0.0 || ndc.z >= 1.0 || any(lessThan(ndc.xy, vec2(0.0))) || any(greaterThan(ndc.xy, vec2(1.0)))) return 1.0;
+ return step(ndc.z - depthBias, texture2D(map, clamp(ndc.xy, 0.0, 1.0)).r);
+}
+float sampleSolidShadowFast(vec3 worldPos, vec3 n){
+ if(shadowParams.x < 0.5) return 1.0;
+ vec3 l = normalize(sunDirection);
+ if(l.y < 0.025) return 0.0;
+ float horizFade = smoothstep(0.025, 0.12, l.y);
+ float ndl = max(0.0, dot(n, l));
+ float slopeScale = 1.0 - ndl;
+ vec3 pBias0 = worldPos + n * (shadowTexel.x * (0.9 + 1.5 * slopeScale)) + l * (shadowTexel.x * 0.45);
+ vec4 sc0 = shadowVP0 * vec4(pBias0, 1.0);
+ vec2 ndc0 = sc0.xy / sc0.w;
+ float edge0 = max(abs(ndc0.x), abs(ndc0.y));
+ bool hasFar = shadowParams.z > shadowParams.y + 1.0;
+ float vis = 1.0;
+ if(!hasFar){
+  if(edge0 < 0.98){
+   float v0 = sampleCascadeFast(shadowMapNear, shadowVP0, pBias0, 0.0005 + 0.001 * slopeScale);
+   vis = mix(v0, 1.0, smoothstep(0.82, 0.98, edge0));
+  }
+ } else if(edge0 < 0.95){
+  float v0 = sampleCascadeFast(shadowMapNear, shadowVP0, pBias0, 0.0005 + 0.001 * slopeScale);
+  if(edge0 > 0.78){
+   vec3 pBias1 = worldPos + n * (shadowTexel.y * (1.0 + 1.8 * slopeScale)) + l * (shadowTexel.y * 0.55);
+   float v1 = sampleCascadeFast(shadowMapFar, shadowVP1, pBias1, 0.0006 + 0.0012 * slopeScale);
+   vis = mix(v0, v1, smoothstep(0.78, 0.95, edge0));
+  } else {
+   vis = v0;
+  }
+ } else {
+  vec3 pBias1 = worldPos + n * (shadowTexel.y * (1.0 + 1.8 * slopeScale)) + l * (shadowTexel.y * 0.55);
+  vec4 sc1 = shadowVP1 * vec4(pBias1, 1.0);
+  vec2 ndc1 = sc1.xy / sc1.w;
+  float edge1 = max(abs(ndc1.x), abs(ndc1.y));
+  if(edge1 < 0.98){
+   float v1 = sampleCascadeFast(shadowMapFar, shadowVP1, pBias1, 0.0006 + 0.0012 * slopeScale);
+   vis = mix(v1, 1.0, smoothstep(0.84, 0.98, edge1));
+  }
+ }
+ if(cloudProjection.w<.5)vis=mix(vis,1.,shadowParams.w*.45);
+ return mix(1.0, vis, horizFade);
+}
 float sampleSunShadow(vec3 p,vec3 n){return cloudBeam(p)*sampleSolidShadow(p,n);}
 `;
 
@@ -206,9 +252,20 @@ export class CoastalShadowSystem {
   this.farCamera = new T.OrthographicCamera();
 
   this._frameIdx = 0;
+  this._nearFrameIdx = 0;
+  this._hasNear = false;
   this._hasFar = false;
+  this._lastNearCam = new T.Matrix4();
+  this._lastNearCenter = new T.Vector3(Infinity, Infinity, Infinity);
+  this._lastNearSun = new T.Vector3(Infinity, Infinity, Infinity);
+  this._lastNearSandVer = -1;
+  this._lastNearPlacedSig = NaN;
   this._lastFarPos = new T.Vector3(Infinity, Infinity, Infinity);
   this._lastFarSun = new T.Vector3(Infinity, Infinity, Infinity);
+  this._lastFarSandVer = -1;
+  this._lastFarPlacedSig = NaN;
+  this._lastPhysTime = NaN;
+  this._lastMode = '';
   this._fwd = new T.Vector3();
   this._savedClear = new T.Color();
   this._savedViewport = new T.Vector2();
@@ -474,10 +531,38 @@ export class CoastalShadowSystem {
    nearCY = Math.max(-2.5, Math.min(8.0, view.garden.land?.height?.(nearCX, nearCZ) ?? camera.position.y * 0.5));
   }
 
-  const res0 = computeCascadeMatrix(nearCX, nearCY, nearCZ, sun, nearRadius, SHADOW_MAP_SIZE, this.nearCamera);
-  u.shadowVP0.value.copy(res0.viewProjection);
-  view.uniforms.cameraWorld.value = this.nearCamera.matrixWorld;
-  this._renderCascade(view, this.nearCamera, this.nearTarget, isWorld, 18.0);
+  const physTime = view.activePhysics?.time ?? -1;
+  const isPhysicsActive = Boolean(view.activePhysics) && Math.abs(physTime - this._lastPhysTime) > 1e-6;
+  this._lastPhysTime = physTime;
+  const sandVer = (view.activePhysics?.sandTerrain?.version ?? 0) + (view.sand?.version ?? 0) + (view.groundEdits?.meshes?.size ?? 0) * 1e4 + (view.activePhysics?.cuts?.nodes?.size ?? 0) * 1e6;
+  let placedSig = (view.groups?.size ?? 0) * 131 + (view.stagingGizmo?.object ? 7919 : 0) + (view.gizmo?.object ? 3571 : 0) + (view.paintView?.batches?.length ?? 0) * 101;
+  if (view.groups?.size) {
+   for (const g of view.groups.values()) {
+    placedSig += g.position.x * 3.1 + g.position.y * 7.3 + g.position.z * 11.7 + g.quaternion.x * 17.9 + g.quaternion.y * 23.3 + g.scale.x * 31.1;
+   }
+  }
+  const modeChanged = view.mode !== this._lastMode;
+  this._lastMode = view.mode;
+
+  this._nearFrameIdx++;
+  const nearCamMoved = !this._hasNear || !camera.matrixWorldInverse.equals(this._lastNearCam);
+  const nearCenterMoved = Math.hypot(nearCX - this._lastNearCenter.x, nearCY - this._lastNearCenter.y, nearCZ - this._lastNearCenter.z) > 0.02;
+  const nearSunChanged = Math.hypot(sun.x - this._lastNearSun.x, sun.y - this._lastNearSun.y, sun.z - this._lastNearSun.z) > 1e-4;
+  const nearSandChanged = sandVer !== this._lastNearSandVer;
+  const nearPlacedChanged = placedSig !== this._lastNearPlacedSig;
+  const nearStaticPaused = !isPhysicsActive && !nearCamMoved && !nearCenterMoved && !nearSunChanged && !nearSandChanged && !nearPlacedChanged && !modeChanged;
+  if (!nearStaticPaused || (this._nearFrameIdx % 3) === 0) {
+   const res0 = computeCascadeMatrix(nearCX, nearCY, nearCZ, sun, nearRadius, SHADOW_MAP_SIZE, this.nearCamera);
+   u.shadowVP0.value.copy(res0.viewProjection);
+   view.uniforms.cameraWorld.value = this.nearCamera.matrixWorld;
+   this._renderCascade(view, this.nearCamera, this.nearTarget, isWorld, 18.0);
+   this._lastNearCam.copy(camera.matrixWorldInverse);
+   this._lastNearCenter.set(nearCX, nearCY, nearCZ);
+   this._lastNearSun.copy(sun);
+   this._lastNearSandVer = sandVer;
+   this._lastNearPlacedSig = placedSig;
+   this._hasNear = true;
+  }
 
   if (isWorld) {
    camera.getWorldDirection(this._fwd);
@@ -491,13 +576,18 @@ export class CoastalShadowSystem {
    this._frameIdx++;
    const movedFar = Math.hypot(camera.position.x - this._lastFarPos.x, camera.position.y - this._lastFarPos.y, camera.position.z - this._lastFarPos.z) > 0.35;
    const sunChanged = Math.hypot(sun.x - this._lastFarSun.x, sun.y - this._lastFarSun.y, sun.z - this._lastFarSun.z) > 1e-4;
-   if (!this._hasFar || movedFar || sunChanged || (this._frameIdx % 4) === 0) {
+   const farSandChanged = sandVer !== this._lastFarSandVer;
+   const farPlacedChanged = placedSig !== this._lastFarPlacedSig;
+   const farPeriod = isPhysicsActive ? 8 : 16;
+   if (!this._hasFar || movedFar || sunChanged || farSandChanged || farPlacedChanged || modeChanged || (this._frameIdx % farPeriod) === 0) {
     const res1 = computeCascadeMatrix(farCX, farCY, farCZ, sun, farRadius, SHADOW_MAP_SIZE, this.farCamera);
     u.shadowVP1.value.copy(res1.viewProjection);
     view.uniforms.cameraWorld.value = this.farCamera.matrixWorld;
     this._renderCascade(view, this.farCamera, this.farTarget, true, 62.0);
     this._lastFarPos.copy(camera.position);
     this._lastFarSun.copy(sun);
+    this._lastFarSandVer = sandVer;
+    this._lastFarPlacedSig = placedSig;
     this._hasFar = true;
    }
   } else {
@@ -511,7 +601,10 @@ export class CoastalShadowSystem {
   view.uniforms.viewport.value.copy(this._savedViewport);
   view.uniforms.cameraWorld.value = prevCamWorld;
 
-  const cloudSoft = view.garden?.land?.climate?.cloudCover ?? view.library?.world?.climate?.cloudCover ?? 0.15;
+  const cloudSoft = Math.max(
+   view.garden?.land?.climate?.cloudCover ?? view.library?.world?.climate?.cloudCover ?? 0.15,
+   view.garden?.weather?.shadowSoftness ?? 0
+  );
   u.shadowMapNear.value = this.nearTarget.depthTexture;
   u.shadowMapFar.value = isWorld ? this.farTarget.depthTexture : this.fallbackTex;
   u.shadowParams.value.set(1, nearRadius, farRadius, cloudSoft);

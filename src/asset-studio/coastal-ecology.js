@@ -1,9 +1,22 @@
-// Self-balancing multi-trophic sandy-beach, wrack, nearshore, and interdunal swale
-// ecology solver calibrated to St. Andrews State Park / Shell Island, Florida.
-// Integrates Dugan & McLachlan allochthonous wrack subsidies & swash-zone channel
-// coupling, adaptive prey switching, Culicoides 2.5 m/s flight thresholds, and
-// temperature/solar/hydrology forcing using bounded RK2 midpoint sub-steps.
-import {DEFAULT_COASTAL_CLIMATE, climateHydrology, solarGeometry} from './coastal-climate.js';
+// Self-balancing macroscopic Gulf Coast barrier-island ecosystem solver calibrated to
+// St. Andrews State Park / Shell Island, Florida (30.13°N, 85.73°W).
+// Couples:
+// - NOAA diurnal microtidal harmonics, Ekman wind setup & wave-runup overwash pulses
+// - Marine-to-terrestrial allochthonous wrack, seabird guano & lupine N fixation -> soil nutrients
+// - Ghyben-Herzberg freshwater lens recharge vs storm overwash salinity
+// - Nearshore wave resuspension <-> benthic bivalve & seagrass clarity feedback
+// - Interdunal swale photosynthesis / reaeration / warm-night respiration dissolved oxygen (DO)
+// - Aeolian sand mobility <-> dune grass stabilization & moderate burial stimulation
+// - Seasonal phenology & 19-guild multi-trophic food web integrated via bounded RK2.
+import {
+ DEFAULT_COASTAL_CLIMATE,
+ INLAND_DIR_X,
+ INLAND_DIR_Z,
+ climateHydrology,
+ gulfTideState,
+ seasonalRegime,
+ solarGeometry
+} from './coastal-climate.js';
 
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
@@ -14,6 +27,27 @@ export const GUILD_KEYS = [
  'sandGnats', 'kelpFlies', 'dragonlets', 'baitfish', 'surfFish', 'reefSwaleFish',
  'benthicMollusks', 'shorebirds', 'seabirds', 'rays', 'coastalSharks'
 ];
+export const CYCLE_KEYS = [
+ 'detritusPool', 'duneNutrients', 'swaleNutrients',
+ 'freshwaterLens', 'swaleSalinity', 'soilSalinity',
+ 'waterTurbidity', 'seagrassHealth', 'swaleDO',
+ 'duneFloraVigor', 'swaleFloraVigor', 'duneStability'
+];
+
+const CYCLE_BOUNDS = {
+ detritusPool: [0.05, 3.2],
+ duneNutrients: [0.08, 3.2],
+ swaleNutrients: [0.08, 3.2],
+ freshwaterLens: [0.15, 2.0],
+ swaleSalinity: [0.02, 0.98],
+ soilSalinity: [0.02, 0.98],
+ waterTurbidity: [0.04, 0.96],
+ seagrassHealth: [0.15, 1.85],
+ swaleDO: [0.08, 1.38],
+ duneFloraVigor: [0.15, 1.85],
+ swaleFloraVigor: [0.15, 1.85],
+ duneStability: [0.15, 1.65]
+};
 
 const h2 = (res, halfSat = 1.0) => Math.max(0, res) / (halfSat + Math.max(0, res));
 
@@ -53,6 +87,46 @@ export class CoastalEcologySim {
    rays: 1.0,
    coastalSharks: 1.0
   };
+  this.cycles = {
+   detritusPool: 1.0,
+   duneNutrients: 1.0,
+   swaleNutrients: 1.0,
+   freshwaterLens: 1.0,
+   swaleSalinity: 0.12,
+   soilSalinity: 0.16,
+   waterTurbidity: 0.18,
+   seagrassHealth: 1.0,
+   swaleDO: 0.96,
+   duneFloraVigor: 1.0,
+   swaleFloraVigor: 1.0,
+   duneStability: 1.0
+  };
+  this.fluxes = {
+   wrackStranding: 0.62,
+   wrackMineralization: 0.34,
+   guanoInput: 0.12,
+   lupineFixation: 0.08,
+   nutrientLeaching: 0.15,
+   overwashFlux: 0.0,
+   bioFiltration: 0.12,
+   resuspension: 0.07,
+   swaleNetO2: 0.05,
+   sandFlux: 0.9,
+   seagrassShear: 0.0
+  };
+  this.externalState = {
+   canopyIntact: 1.0,
+   sandDisturbance: 0,
+   waterDisturbance: 0,
+   bioturbationBoost: 0,
+   avianRoostBoost: 0,
+   guanoPulse: 0
+  };
+  this.season = seasonalRegime(DEFAULT_COASTAL_CLIMATE.dayOfYear, DEFAULT_COASTAL_CLIMATE.airTemperature);
+  this.tide = gulfTideState(DEFAULT_COASTAL_CLIMATE, 0);
+  this.waterTempC = this.season.waterTempC;
+  this.airTempC = DEFAULT_COASTAL_CLIMATE.airTemperature;
+  this.sandTempC = 30.0;
   if(climate){
    // Evaluate the food web over preceding light/dark cycles, finishing at
    // the selected season and solar hour without advancing the player clock.
@@ -67,23 +141,90 @@ export class CoastalEcologySim {
   }
  }
 
- forcing(climate = DEFAULT_COASTAL_CLIMATE, wind = null) {
+ setCanopyState(canopyIntact = 1.0) {
+  if (Number.isFinite(canopyIntact)) {
+   this.externalState.canopyIntact = clamp(canopyIntact, 0.18, 1.0);
+  }
+ }
+
+ setFaunaFeedback({bioturbation = 0, avianRoost = 0} = {}) {
+  if (Number.isFinite(bioturbation)) this.externalState.bioturbationBoost = clamp(bioturbation, 0, 1.5);
+  if (Number.isFinite(avianRoost)) this.externalState.avianRoostBoost = clamp(avianRoost, 0, 1.5);
+ }
+
+ recordDisturbance(kind = 'sand', intensity = 0.5) {
+  const amt = clamp(Number(intensity) || 0.5, 0.05, 2.5);
+  if (kind === 'water') {
+   this.externalState.waterDisturbance = clamp(this.externalState.waterDisturbance + amt * 0.45, 0, 1.6);
+   this.cycles.waterTurbidity = clamp(this.cycles.waterTurbidity + amt * 0.08, 0.04, 0.96);
+  } else {
+   this.externalState.sandDisturbance = clamp(this.externalState.sandDisturbance + amt * 0.45, 0, 1.6);
+   this.cycles.duneStability = clamp(this.cycles.duneStability - amt * 0.025, 0.15, 1.65);
+  }
+ }
+
+ forcing(climate = DEFAULT_COASTAL_CLIMATE, wind = null, ecoHoursOverride = this.ecoHours, weather = null) {
   const c = {...DEFAULT_COASTAL_CLIMATE, ...(climate || {})};
   const wSpeed = wind?.speed ?? c.prevailingWindSpeed ?? 6.8;
+  const wHdg = wind?.heading ?? c.prevailingWindHeading ?? 65;
+  const wRad = wHdg * Math.PI / 180;
+  const onshoreWindMs = wSpeed * (Math.cos(wRad) * INLAND_DIR_X + Math.sin(wRad) * INLAND_DIR_Z);
   const sol = solarGeometry(c);
   const hyd = climateHydrology(c);
-  const daylight = clamp(sol.globalWm2 / 820, 0.08, 1.35);
+  const season = seasonalRegime(c.dayOfYear, c.airTemperature);
+  const pressureHpa = Number.isFinite(weather?.pressureHpa) ? weather.pressureHpa : 1013.25;
+  const tide = gulfTideState(c, ecoHoursOverride, wind, pressureHpa);
+
+  const daylight = clamp(sol.globalWm2 / 820, 0.08, 1.35) * (1 - 0.35 * clamp(weather?.stormDarkness ?? 0, 0, 1));
   const tempFactor = clamp(Math.pow(1.55, (c.airTemperature - 27) / 10), 0.45, 1.65);
+  const waterTempC = season.waterTempC;
+  const waterTempFactor = clamp(Math.pow(1.45, (waterTempC - 24.5) / 10), 0.50, 1.45);
+  const rainWet = clamp(weather?.surfaceWetness ?? 0, 0, 1);
+  const liveRain = weather ? clamp((weather.rainRateMmHr || 0) / 18, 0, 3.2) : 0;
+  const sandTempC = c.airTemperature + clamp(sol.directWm2 / 85, 0, 12.5) * (1 - 0.55 * clamp(hyd.moistureIndex / 2.2, 0, 1)) * (1 - 0.65 * rainWet);
+  const doSaturation = clamp(1.34 - 0.0155 * waterTempC + 0.06 * clamp(weather?.rainIntensity ?? 0, 0, 1), 0.72, 1.28);
+
   const sea = c.seaLevelOffset ?? 0;
+  const waveEnergy = clamp(
+   Math.pow(Math.max(0.2, wSpeed) / 6.8, 1.75) * (0.70 + 0.45 * clamp(tide.overwashRisk + Math.max(0, tide.stormSurgeM ?? tide.windSetupM), 0, 1.4)),
+   0.04, 8.5
+  );
+  const overwashFlux = clamp(
+   tide.overwashRisk * (0.45 + 0.55 * clamp(waveEnergy / 2.2, 0, 1.5)) + Math.max(0, sea + (tide.barometricSurgeM ?? 0) - 0.35) * 0.48,
+   0, 2.8
+  );
+  const rainRecharge = clamp(c.precipitation / 1.55 + liveRain, 0.12, 4.2);
+  const evapDemand = clamp(hyd.petMPerYr / 1.45, 0.35, 2.2);
+  const sandPotential = clamp(hyd.sandScale * Math.pow(Math.max(0.15, wSpeed / 6.8), 1.25) * (1 - 0.85 * rainWet), 0.04, 3.8);
 
   return {
    windSpeed: wSpeed,
+   onshoreWindMs,
    solarHour: c.solarHour,
+   airTemperature: c.airTemperature,
+   waterTempC,
+   sandTempC,
    cloudCover: c.cloudCover,
    tempFactor,
+   waterTempFactor,
+   doSaturation,
    daylight,
    humidity: c.relativeHumidity,
    moistureIndex: hyd.moistureIndex,
+   saltScale: hyd.saltScale,
+   rainRecharge,
+   evapDemand,
+   sandPotential,
+   waveEnergy,
+   overwashFlux,
+   season,
+   tide,
+   canopyIntact: this.externalState.canopyIntact,
+   sandDisturbance: this.externalState.sandDisturbance,
+   waterDisturbance: this.externalState.waterDisturbance,
+   bioturbationBoost: this.externalState.bioturbationBoost,
+   avianRoostBoost: this.externalState.avianRoostBoost,
+   guanoPulse: this.externalState.guanoPulse,
    wrackSubsidy: clamp(0.62 + 0.056 * wSpeed + Math.max(0, sea) * 0.42, 0.42, 2.2),
    planktonProd: clamp(0.45 + 0.55 * daylight + 0.015 * wSpeed, 0.35, 1.6),
    algaeProd: clamp(0.35 + 0.65 * daylight, 0.28, 1.5),
@@ -91,17 +232,22 @@ export class CoastalEcologySim {
   };
  }
 
- activity(guild, climate = DEFAULT_COASTAL_CLIMATE, wind = null) {
+ activity(guild, climate = DEFAULT_COASTAL_CLIMATE, wind = null, weather = null) {
   const c = {...DEFAULT_COASTAL_CLIMATE, ...(climate || {})};
   const wSpeed = wind?.speed ?? c.prevailingWindSpeed ?? 6.8;
   const hour = c.solarHour ?? 9.8;
-  const cloud = c.cloudCover ?? 0.15;
+  const cloud = weather?.cloudCover ?? c.cloudCover ?? 0.15;
+  const rain = clamp(weather?.rainIntensity ?? 0, 0, 1);
+  const rainInsectGate = 1 / (1 + Math.pow(rain / 0.35, 2.4));
+  const rainAvianGate = 1 / (1 + Math.pow(rain / 0.55, 2.0));
   const sol = solarGeometry(c);
+  const season = seasonalRegime(c.dayOfYear, c.airTemperature);
   const dawn = Math.exp(-0.5 * ((hour - 6.3) / 1.8) ** 2);
   const dusk = Math.exp(-0.5 * ((hour - 18.8) / 1.9) ** 2);
   const crepuscular = clamp(0.28 + 0.85 * Math.max(dawn, dusk) + 0.22 * cloud, 0.22, 1.0);
   const middayPeak = Math.exp(-0.5 * ((hour - 12.2) / 4.2) ** 2);
   const nightCool = clamp(1.0 - 0.66 * Math.exp(-0.5 * ((hour - 13.0) / 3.3) ** 2) + 0.22 * cloud, 0.24, 1.0);
+  const winterEcto = 1 - 0.55 * season.winterDormancy;
 
   switch (guild) {
    case 'sandGnats': {
@@ -109,32 +255,32 @@ export class CoastalEcologySim {
     const shelteredWind = wSpeed * 0.38;
     const windGate = 1 / (1 + Math.pow(shelteredWind / 2.5, 3.0));
     const rhGate = clamp(0.45 + 0.70 * (c.relativeHumidity ?? 0.72), 0.35, 1.1);
-    return clamp(crepuscular * windGate * rhGate, 0.08, 1.0);
+    return clamp(crepuscular * windGate * rainInsectGate * rhGate * (0.45 + 0.55 * winterEcto), 0.06, 1.0);
    }
    case 'kelpFlies': {
     const boundaryGate = 1 / (1 + Math.pow(wSpeed / 9.2, 2.4));
-    return clamp((0.35 + 0.65 * clamp(sol.elevationDeg / 35 + 0.35, 0.2, 1.0)) * boundaryGate, 0.15, 1.0);
+    return clamp((0.35 + 0.65 * clamp(sol.elevationDeg / 35 + 0.35, 0.2, 1.0)) * boundaryGate * rainInsectGate * (0.55 + 0.45 * winterEcto), 0.10, 1.0);
    }
    case 'dragonlets': {
     const warmAir = clamp(sol.globalWm2 / 550, 0.18, 1.0);
     const windGate = 1 / (1 + Math.pow(wSpeed / 10.5, 2.2));
-    return clamp(warmAir * windGate, 0.14, 1.0);
+    return clamp(warmAir * windGate * rainInsectGate * (0.40 + 0.60 * winterEcto), 0.10, 1.0);
    }
    case 'ghostCrabs':
-    return nightCool;
+    return clamp(nightCool * (0.42 + 0.58 * clamp((c.airTemperature - 14) / 13, 0.2, 1.0)) * (1 - 0.45 * rain), 0.18, 1.0);
    case 'beachHoppers':
-    return clamp(0.22 + 0.78 * nightCool, 0.20, 1.0);
+    return clamp((0.22 + 0.78 * nightCool) * (0.55 + 0.45 * winterEcto), 0.20, 1.0);
    case 'fiddlerCrabs':
-    return clamp(0.22 + 0.78 * middayPeak, 0.22, 1.0);
+    return clamp((0.22 + 0.78 * middayPeak) * clamp((c.airTemperature - 13) / 14, 0.25, 1.0) * (1 - 0.55 * rain), 0.16, 1.0);
    case 'hermitCrabs':
     return clamp(0.40 + 0.60 * clamp(sol.elevationDeg / 28 + 0.45, 0.2, 1.0) / (1 + Math.pow(wSpeed / 13, 2.2)), 0.28, 1.0);
    case 'dunePredators': {
     const warmSun = clamp(sol.globalWm2 / 520, 0.08, 1.0) * clamp((c.airTemperature - 13) / 15, 0.14, 1.15);
     const windGate = 1 / (1 + Math.pow(wSpeed / 12.5, 2.4));
-    return clamp(warmSun * windGate, 0.08, 1.0);
+    return clamp(warmSun * windGate * rainInsectGate * (0.45 + 0.55 * winterEcto), 0.06, 1.0);
    }
    case 'seagrassShrimp':
-    return clamp((0.60 + 0.40 * nightCool) * clamp((c.airTemperature - 12) / 18, 0.35, 1.0), 0.38, 1.0);
+    return clamp((0.60 + 0.40 * nightCool) * clamp((season.waterTempC - 12) / 16, 0.35, 1.0), 0.38, 1.0);
    case 'moleCrabs':
     return clamp(0.72 + 0.28 * clamp(wSpeed / 9, 0, 1), 0.65, 1.0);
    case 'swimmingCrabs':
@@ -144,20 +290,24 @@ export class CoastalEcologySim {
    case 'benthicMollusks':
    case 'rays':
    case 'coastalSharks':
-    return clamp(0.65 + 0.35 * clamp((c.airTemperature - 14) / 16, 0, 1), 0.45, 1.0);
+    return clamp(0.62 + 0.38 * clamp((season.waterTempC - 13) / 16, 0, 1), 0.45, 1.0);
    case 'shorebirds':
    case 'seabirds': {
     const day = clamp(sol.elevationDeg / 25 + 0.35, 0.2, 1.0);
     const gale = 1 / (1 + Math.pow(wSpeed / 14.5, 2.2));
-    return clamp((0.28 + 0.72 * day) * gale, 0.22, 1.0);
+    return clamp((0.28 + 0.72 * day) * gale * rainAvianGate, 0.16, 1.0);
    }
    default:
     return 1.0;
   }
  }
 
- _derivatives(R, N, f) {
+ _derivatives(R, N, C, f) {
   const tf = f.tempFactor;
+  const wtf = f.waterTempFactor;
+  const clarity = clamp(1 - C.waterTurbidity, 0.04, 0.98);
+  const benthicLight = f.daylight * Math.exp(-1.55 * C.waterTurbidity);
+
   // Adaptive ghost crab prey-switching across beachHoppers, moleCrabs, and wrack (Dugan/McLachlan)
   const wHop = 0.45 * N.beachHoppers + 1e-4;
   const wMole = 0.38 * N.moleCrabs + 1e-4;
@@ -167,19 +317,90 @@ export class CoastalEcologySim {
   const ghostToMole = wMole / wSum;
   const ghostToWrk = wWrk / wSum;
 
-  // Generalized resource dynamics (normalized equilibrium near ~1.0 under baseline forcing)
+  // 1. Marine wrack stranding (Sargassum season + falling spring-tide pulse + storm-sheared seagrass)
+  const seagrassShear = 0.065 * Math.max(0, f.waveEnergy - 1.35) * C.seagrassHealth;
+  const wrackStranding =
+   0.60 * f.wrackSubsidy * (0.72 + 0.28 * f.season.sargassumFlux) * (0.86 + 0.28 * f.tide.strandingPulse)
+   + 0.65 * seagrassShear;
+  const wrackGrazed = (R.wrack / (0.9 + R.wrack))
+   * (0.48 * N.beachHoppers + 0.36 * N.kelpFlies + 0.25 * N.fiddlerCrabs + 0.22 * N.hermitCrabs + 0.32 * ghostToWrk * N.ghostCrabs);
+
+  // 2. Biogeochemical detritus shredding & microbial mineralization -> dune & swale nutrients
+  const bioturb = clamp(
+   0.45 + 0.28 * N.beachHoppers + 0.22 * N.ghostCrabs + 0.20 * N.fiddlerCrabs + 0.14 * N.kelpFlies + 0.18 * f.bioturbationBoost,
+   0.35, 2.3
+  );
+  const microbeRate = 0.34 * tf * clamp(0.45 + 0.65 * f.humidity, 0.35, 1.15) * bioturb;
+  const wrackMineralization = microbeRate * C.detritusPool;
+  const guanoInput = 0.12 * (0.55 * N.seabirds + 0.45 * N.shorebirds) + 0.08 * f.avianRoostBoost + 0.35 * f.guanoPulse;
+  const lupineFixation = 0.08 * (0.65 + 0.70 * f.season.springFlush) * clamp(C.duneFloraVigor, 0.3, 1.5);
+  const nutrientLeaching = 0.15 * f.rainRecharge * C.duneNutrients;
+  const duneUptake = 0.36 * C.duneFloraVigor * h2(C.duneNutrients, 0.75);
+  const swaleUptake = 0.30 * (0.55 * R.benthicAlgae + 0.45 * C.swaleFloraVigor) * h2(C.swaleNutrients, 0.75);
+
+  // 3. Freshwater lens recharge vs overwash salinity intrusion
+  const lensTarget = clamp(0.28 + 0.72 * Math.pow(f.rainRecharge / f.evapDemand, 0.65) - 0.22 * f.overwashFlux, 0.18, 1.75);
+  const swaleSalTarget = clamp(0.08 + 0.42 * f.overwashFlux + 0.18 * clamp(1 - C.freshwaterLens, 0, 0.85) - 0.06 * Math.max(0, f.rainRecharge - 1), 0.03, 0.95);
+  const soilSalTarget = clamp(0.06 + 0.12 * f.saltScale + 0.36 * f.overwashFlux - 0.09 * f.rainRecharge, 0.03, 0.95);
+
+  // 4. Nearshore turbidity <-> bivalve/seagrass filtration & baffling feedback
+  const resuspension = 0.095 * f.waveEnergy * (1.18 - 0.52 * clamp(C.seagrassHealth, 0.15, 1.5)) + 0.30 * f.waterDisturbance;
+  const bioFiltration = (0.16 * N.benthicMollusks + 0.12 * C.seagrassHealth + 0.05) * C.waterTurbidity;
+  const seagrassGrowth = 0.30 * wtf * h2(benthicLight, 0.42) * (0.75 + 0.25 * h2(C.swaleNutrients, 0.8));
+  const seagrassLoss = 0.10 + seagrassShear + 0.045 * (N.reefSwaleFish + 0.4 * N.seagrassShrimp) / (1.0 + C.seagrassHealth) + 0.11 * C.seagrassHealth;
+
+  // 5. Interdunal swale dissolved oxygen (photosynthesis + wind reaeration - warm nutrient respiration)
+  const swalePhotosyn = 0.24 * f.daylight * R.benthicAlgae * (0.65 + 0.35 * C.swaleFloraVigor);
+  const reaeration = (0.18 + 0.085 * f.windSpeed) * (f.doSaturation - C.swaleDO);
+  const swaleResp = 0.17 * wtf * (0.34 * R.benthicAlgae + 0.24 * R.swaleLarvae + 0.18 * N.reefSwaleFish + 0.30 * C.swaleNutrients) * h2(C.swaleDO, 0.18);
+  const swaleNetO2 = swalePhotosyn + reaeration - swaleResp;
+
+  // 6. Aeolian geomorphology <-> vegetation trapping & Uniola burial stimulation
+  const sandMobMult = clamp(1.38 - 0.50 * C.duneStability, 0.45, 1.85);
+  const sandFlux = f.sandPotential * sandMobMult + 0.45 * f.sandDisturbance;
+  const burialStim = 0.07 * Math.exp(-0.5 * ((sandFlux - 1.05) / 0.72) ** 2) - 0.14 * Math.max(0, sandFlux - 2.35);
+  const seasonGrowth = 0.80 + 0.24 * f.season.springFlush + 0.18 * f.season.summerPeak - 0.20 * f.season.winterDormancy;
+  const duneGrowth = 0.34 * seasonGrowth * h2(C.duneNutrients, 0.65) * clamp(0.45 + 0.65 * C.freshwaterLens, 0.35, 1.25) + burialStim;
+  const duneLoss = 0.10 + 0.16 * Math.max(0, C.soilSalinity - 0.25) + 0.18 * (1 - f.canopyIntact) + 0.14 * C.duneFloraVigor;
+  const swaleGrowth = 0.32 * seasonGrowth * h2(C.swaleNutrients, 0.65) * clamp(0.35 + 0.75 * C.freshwaterLens, 0.3, 1.3);
+  const swaleLoss = 0.11 + 0.22 * Math.max(0, C.swaleSalinity - 0.32) + 0.14 * C.swaleFloraVigor;
+  const stabTarget = clamp(
+   0.28 + 0.76 * C.duneFloraVigor * f.canopyIntact - 0.12 * Math.max(0, f.waveEnergy - 1.5) - 0.22 * f.overwashFlux - 0.25 * f.sandDisturbance,
+   0.18, 1.45
+  );
+
+  const dC = {
+   detritusPool: 0.22 * wrackGrazed + 0.16 * R.wrack + 0.03 * C.duneFloraVigor - wrackMineralization - 0.04 * C.detritusPool,
+   duneNutrients: 0.52 * wrackMineralization + guanoInput + lupineFixation - nutrientLeaching - duneUptake - 0.04 * (C.duneNutrients - 0.65),
+   swaleNutrients: nutrientLeaching + 0.22 * wrackMineralization + 0.06 * f.overwashFlux - swaleUptake - 0.06 * (C.swaleNutrients - 0.55),
+   freshwaterLens: 0.14 * (lensTarget - C.freshwaterLens),
+   swaleSalinity: 0.20 * (swaleSalTarget - C.swaleSalinity),
+   soilSalinity: 0.18 * (soilSalTarget - C.soilSalinity),
+   waterTurbidity: resuspension - bioFiltration,
+   seagrassHealth: C.seagrassHealth * (seagrassGrowth - seagrassLoss) + (C.seagrassHealth < 0.35 ? 0.025 * (0.35 - C.seagrassHealth) : 0),
+   swaleDO: swaleNetO2,
+   duneFloraVigor: C.duneFloraVigor * (duneGrowth - duneLoss),
+   swaleFloraVigor: C.swaleFloraVigor * (swaleGrowth - swaleLoss),
+   duneStability: 0.16 * (stabTarget - C.duneStability)
+  };
+
+  // Coupled primary resources
+  const lightMod = 0.78 + 0.28 * clarity;
+  const swaleOutwell = 0.86 + 0.14 * h2(C.swaleNutrients, 0.8);
+  const benthicMod = (0.72 + 0.34 * h2(benthicLight, 0.45)) * (0.74 + 0.28 * h2(C.swaleNutrients, 0.75));
+  const swaleHabMod = clamp(0.65 + 0.38 * C.freshwaterLens, 0.4, 1.35) * (0.78 + 0.24 * h2(C.swaleNutrients, 0.75)) * (1 - 0.28 * Math.max(0, C.swaleSalinity - 0.45));
+
   const dR = {
    wrack:
-    0.66 * f.wrackSubsidy + 0.32 * R.wrack * (1 - R.wrack / 1.8)
-    - R.wrack / (0.9 + R.wrack) * (0.50 * N.beachHoppers + 0.38 * N.kelpFlies + 0.26 * N.fiddlerCrabs + 0.22 * N.hermitCrabs + 0.32 * ghostToWrk * N.ghostCrabs),
+    wrackStranding + 0.28 * R.wrack * (1 - R.wrack / 1.85) - wrackGrazed,
    plankton:
-    0.62 * f.planktonProd + 0.65 * R.plankton * (1 - R.plankton / 1.7)
+    0.62 * f.planktonProd * lightMod * swaleOutwell + 0.65 * R.plankton * (1 - R.plankton / 1.7)
     - R.plankton / (0.85 + R.plankton) * (0.72 * N.moleCrabs + 0.74 * N.baitfish + 0.20 * N.benthicMollusks + 0.22 * N.seagrassShrimp),
    benthicAlgae:
-    0.52 * f.algaeProd + 0.56 * R.benthicAlgae * (1 - R.benthicAlgae / 1.7)
+    0.52 * f.algaeProd * benthicMod + 0.56 * R.benthicAlgae * (1 - R.benthicAlgae / 1.7)
     - R.benthicAlgae / (0.90 + R.benthicAlgae) * (0.44 * N.fiddlerCrabs + 0.40 * N.swimmingCrabs + 0.38 * N.reefSwaleFish + 0.24 * N.hermitCrabs + 0.30 * N.seagrassShrimp),
    swaleLarvae:
-    0.48 * f.swaleLarvaeProd + 0.50 * R.swaleLarvae * (1 - R.swaleLarvae / 1.7)
+    0.48 * f.swaleLarvaeProd * swaleHabMod + 0.50 * R.swaleLarvae * (1 - R.swaleLarvae / 1.7)
     - R.swaleLarvae / (0.90 + R.swaleLarvae) * (0.64 * N.sandGnats + 0.62 * N.reefSwaleFish)
   };
 
@@ -187,10 +408,16 @@ export class CoastalEcologySim {
   const stepGuild = (val, growth, loss, quad = 0.24, mig = 0.018) =>
    val * (growth - loss - quad * val) + (val < 0.45 ? mig * (0.45 - val) : 0);
 
+  const grassHab = 0.78 + 0.22 * clamp(C.seagrassHealth, 0.2, 1.4);
+  const hypoxiaLoss = C.swaleDO < 0.38 ? 0.08 * (0.38 - C.swaleDO) / 0.38 : 0;
+  const shoreMig = 0.72 + 0.28 * f.season.shorebirdMigration;
+  const seaBreed = 0.78 + 0.22 * f.season.seabirdBreeding;
+  const warmSea = 0.75 + 0.25 * f.season.pelagicWarmth;
+
   const dN = {
    moleCrabs: stepGuild(
     N.moleCrabs,
-    0.84 * tf * h2(R.plankton, 0.85),
+    0.84 * wtf * h2(R.plankton, 0.85),
     0.10 + 0.14 * tf * (ghostToMole * 1.45 * N.ghostCrabs + N.surfFish * 1.05 + N.swimmingCrabs * 0.70 + N.shorebirds * 0.45) / (0.85 + N.moleCrabs),
     0.16
    ),
@@ -220,8 +447,8 @@ export class CoastalEcologySim {
    ),
    seagrassShrimp: stepGuild(
     N.seagrassShrimp,
-    0.86 * tf * (0.60 * h2(R.benthicAlgae, 0.82) + 0.40 * h2(R.plankton, 0.85)),
-    0.13 + 0.14 * tf * (N.baitfish * 0.65 + N.reefSwaleFish * 0.60 + N.swimmingCrabs * 0.55) / (0.95 + N.seagrassShrimp),
+    0.86 * wtf * grassHab * (0.60 * h2(R.benthicAlgae, 0.82) + 0.40 * h2(R.plankton, 0.85)),
+    0.13 + 0.14 * wtf * (N.baitfish * 0.65 + N.reefSwaleFish * 0.60 + N.swimmingCrabs * 0.55) / (0.95 + N.seagrassShrimp),
     0.18
    ),
    dunePredators: stepGuild(
@@ -232,7 +459,7 @@ export class CoastalEcologySim {
    ),
    swimmingCrabs: stepGuild(
     N.swimmingCrabs,
-    0.68 * tf * (0.30 * h2(N.moleCrabs, 0.85) + 0.22 * h2(R.benthicAlgae, 0.85) + 0.18 * h2(N.fiddlerCrabs, 0.90) + 0.16 * h2(N.benthicMollusks, 0.85) + 0.14 * h2(N.seagrassShrimp, 0.85)),
+    0.68 * wtf * (0.30 * h2(N.moleCrabs, 0.85) + 0.22 * h2(R.benthicAlgae, 0.85) + 0.18 * h2(N.fiddlerCrabs, 0.90) + 0.16 * h2(N.benthicMollusks, 0.85) + 0.14 * h2(N.seagrassShrimp, 0.85)),
     0.16 + 0.08 * (N.surfFish + N.rays * 0.45 + N.coastalSharks * 0.45) / (1.1 + N.swimmingCrabs),
     0.18
    ),
@@ -256,85 +483,161 @@ export class CoastalEcologySim {
    ),
    baitfish: stepGuild(
     N.baitfish,
-    0.86 * tf * h2(R.plankton, 0.80),
-    0.12 + 0.19 * tf * (N.surfFish * 1.1 + N.swimmingCrabs * 0.45 + N.seabirds * 0.25 + N.coastalSharks * 0.18) / (0.9 + N.baitfish),
+    0.86 * wtf * h2(R.plankton, 0.80),
+    0.12 + 0.19 * wtf * (N.surfFish * 1.1 + N.swimmingCrabs * 0.45 + N.seabirds * 0.25 + N.coastalSharks * 0.18) / (0.9 + N.baitfish),
     0.18,
     0.024
    ),
    surfFish: stepGuild(
     N.surfFish,
-    0.70 * tf * (0.55 * h2(N.baitfish, 0.80) + 0.45 * h2(N.moleCrabs, 0.85)),
+    0.70 * wtf * warmSea * (0.55 * h2(N.baitfish, 0.80) + 0.45 * h2(N.moleCrabs, 0.85)),
     0.16,
     0.20
    ),
    reefSwaleFish: stepGuild(
     N.reefSwaleFish,
-    0.74 * tf * (0.50 * h2(R.benthicAlgae, 0.85) + 0.50 * h2(R.swaleLarvae, 0.85)),
-    0.16,
+    0.74 * wtf * (0.50 * h2(R.benthicAlgae, 0.85) + 0.50 * h2(R.swaleLarvae, 0.85)),
+    0.16 + hypoxiaLoss,
     0.20
    ),
    benthicMollusks: stepGuild(
     N.benthicMollusks,
-    0.84 * tf * h2(R.plankton, 0.85),
-    0.11 + 0.10 * tf * (N.swimmingCrabs * 0.65 + N.rays * 0.80 + N.coastalSharks * 0.35) / (0.9 + N.benthicMollusks),
+    0.84 * wtf * grassHab * h2(R.plankton, 0.85),
+    0.11 + 0.10 * wtf * (N.swimmingCrabs * 0.65 + N.rays * 0.80 + N.coastalSharks * 0.35) / (0.9 + N.benthicMollusks),
     0.18
    ),
    shorebirds: stepGuild(
     N.shorebirds,
-    0.68 * tf * (0.55 * h2(N.moleCrabs, 0.80) + 0.45 * h2(N.beachHoppers, 0.80)),
+    0.68 * tf * shoreMig * (0.55 * h2(N.moleCrabs, 0.80) + 0.45 * h2(N.beachHoppers, 0.80)),
     0.16,
     0.20
    ),
    seabirds: stepGuild(
     N.seabirds,
-    0.66 * tf * (0.60 * h2(N.baitfish, 0.80) + 0.25 * h2(N.ghostCrabs, 0.85) + 0.15 * h2(R.wrack, 0.90)),
+    0.66 * tf * seaBreed * (0.78 + 0.22 * clarity) * (0.60 * h2(N.baitfish, 0.80) + 0.25 * h2(N.ghostCrabs, 0.85) + 0.15 * h2(R.wrack, 0.90)),
     0.16,
     0.20
    ),
    rays: stepGuild(
     N.rays,
-    0.68 * tf * (0.45 * h2(N.benthicMollusks, 0.85) + 0.30 * h2(N.swimmingCrabs, 0.85) + 0.25 * h2(N.moleCrabs, 0.85)),
+    0.68 * wtf * warmSea * (0.45 * h2(N.benthicMollusks, 0.85) + 0.30 * h2(N.swimmingCrabs, 0.85) + 0.25 * h2(N.moleCrabs, 0.85)),
     0.16 + 0.04 * N.coastalSharks / (1.0 + N.rays),
     0.20
    ),
    coastalSharks: stepGuild(
     N.coastalSharks,
-    0.64 * tf * (0.45 * h2(N.swimmingCrabs, 0.85) + 0.35 * h2(N.baitfish, 0.85) + 0.20 * h2(N.benthicMollusks, 0.90)),
+    0.64 * wtf * warmSea * (0.45 * h2(N.swimmingCrabs, 0.85) + 0.35 * h2(N.baitfish, 0.85) + 0.20 * h2(N.benthicMollusks, 0.90)),
     0.17,
     0.22
    )
   };
 
-  return {dR, dN};
+  return {
+   dR,
+   dN,
+   dC,
+   fluxes: {
+    wrackStranding,
+    wrackMineralization,
+    guanoInput,
+    lupineFixation,
+    nutrientLeaching,
+    overwashFlux: f.overwashFlux,
+    bioFiltration,
+    resuspension,
+    swaleNetO2,
+    sandFlux,
+    seagrassShear
+   }
+  };
  }
 
- step(dtHours, climate = DEFAULT_COASTAL_CLIMATE, wind = null) {
+ step(dtHours, climate = DEFAULT_COASTAL_CLIMATE, wind = null, weather = null) {
   if (!(dtHours > 0)) return;
-  const f = this.forcing(climate, wind);
   let remaining = Math.min(200, dtHours);
+  let lastForcing = null;
+  let lastFlux = null;
   while (remaining > 1e-6) {
    const h = Math.min(0.25, remaining);
-   const k1 = this._derivatives(this.resources, this.guilds, f);
+   const f1 = this.forcing(climate, wind, this.ecoHours, weather);
+   const f2 = this.forcing(climate, wind, this.ecoHours + 0.5 * h, weather);
+   const k1 = this._derivatives(this.resources, this.guilds, this.cycles, f1);
    const midR = {};
    const midN = {};
+   const midC = {};
    for (const k of RESOURCE_KEYS) midR[k] = clamp(this.resources[k] + 0.5 * h * k1.dR[k], 0.02, 5.0);
    for (const k of GUILD_KEYS) midN[k] = clamp(this.guilds[k] + 0.5 * h * k1.dN[k], 0.02, 5.0);
-   const k2 = this._derivatives(midR, midN, f);
+   for (const k of CYCLE_KEYS) {
+    const [lo, hi] = CYCLE_BOUNDS[k];
+    midC[k] = clamp(this.cycles[k] + 0.5 * h * k1.dC[k], lo, hi);
+   }
+   const k2 = this._derivatives(midR, midN, midC, f2);
    for (const k of RESOURCE_KEYS) this.resources[k] = clamp(this.resources[k] + h * k2.dR[k], 0.02, 5.0);
    for (const k of GUILD_KEYS) this.guilds[k] = clamp(this.guilds[k] + h * k2.dN[k], 0.02, 5.0);
+   for (const k of CYCLE_KEYS) {
+    const [lo, hi] = CYCLE_BOUNDS[k];
+    this.cycles[k] = clamp(this.cycles[k] + h * k2.dC[k], lo, hi);
+   }
+   const pulseDecay = Math.exp(-0.45 * h);
+   this.externalState.sandDisturbance *= pulseDecay;
+   this.externalState.waterDisturbance *= pulseDecay;
+   this.externalState.guanoPulse *= pulseDecay;
    this.ecoHours += h;
    remaining -= h;
+   lastForcing = f2;
+   lastFlux = k2.fluxes;
+  }
+  if (lastFlux) this.fluxes = lastFlux;
+  if (lastForcing) {
+   this.tide = this.forcing(climate, wind, this.ecoHours, weather).tide;
+   this.season = lastForcing.season;
+   this.waterTempC = lastForcing.waterTempC;
+   this.airTempC = lastForcing.airTemperature;
+   this.sandTempC = lastForcing.sandTempC;
   }
  }
 
- advanceRealSeconds(dtSec, climate = DEFAULT_COASTAL_CLIMATE, wind = null) {
+ advanceRealSeconds(dtSec, climate = DEFAULT_COASTAL_CLIMATE, wind = null, weather = null) {
   if (!(dtSec > 0)) return;
-  this.step(Math.min(0.15, dtSec) * 0.08, climate, wind);
+  this.step(Math.min(0.25, dtSec) * 0.08, climate, wind, weather);
  }
 
- targetCount(guild, baseCount, climate = DEFAULT_COASTAL_CLIMATE, wind = null) {
+ sandMobilityMultiplier() {
+  return clamp(1.38 - 0.50 * this.cycles.duneStability, 0.48, 1.75);
+ }
+
+ renderUniforms() {
+  const c = this.cycles;
+  const s = this.season;
+  const clarity = clamp(1 - c.waterTurbidity, 0.04, 0.96);
+  const swaleEutrophy = clamp(0.18 * (c.swaleNutrients - 0.6) + 0.25 * (this.resources.benthicAlgae - 0.8), 0, 1);
+  const saltBurn = clamp((c.soilSalinity - 0.24) / 0.65, 0, 1);
+  const waterStress = clamp((0.68 - c.freshwaterLens) / 0.55, 0, 1);
+  return {
+   waterClarity: clarity,
+   turbidity: c.waterTurbidity,
+   swaleEutrophy,
+   swaleDO: c.swaleDO,
+   plankton: this.resources.plankton,
+   duneNutrients: c.duneNutrients,
+   swaleNutrients: c.swaleNutrients,
+   duneVigor: clamp(c.duneFloraVigor, 0.35, 1.45),
+   swaleVigor: clamp(c.swaleFloraVigor, 0.35, 1.45),
+   saltBurn,
+   waterStress,
+   wrackScale: clamp(0.45 + 0.55 * this.resources.wrack, 0.38, 1.65),
+   seagrassScale: clamp(0.42 + 0.58 * c.seagrassHealth, 0.42, 1.42),
+   algaeScale: clamp(0.48 + 0.52 * this.resources.benthicAlgae, 0.45, 1.48),
+   springFlush: s.springFlush,
+   summerPeak: s.summerPeak,
+   autumnFlush: s.autumnFlush,
+   winterDormancy: s.winterDormancy
+  };
+ }
+
+ targetCount(guild, baseCount, climate = DEFAULT_COASTAL_CLIMATE, wind = null, weather = null) {
   const biomass = this.guilds[guild] ?? 1.0;
-  const act = this.activity(guild, climate, wind);
+  const act = this.activity(guild, climate, wind, weather);
   const raw = Math.round(baseCount * clamp(0.35 + 0.65 * biomass, 0.25, 1.5) * clamp(0.25 + 0.75 * act, 0.20, 1.0));
   return Math.max(1, Math.min(baseCount * 2, raw));
  }
@@ -346,6 +649,9 @@ export class CoastalEcologySim {
   }
   if (preyGuild && this.guilds[preyGuild] !== undefined) {
    this.guilds[preyGuild] = clamp(this.guilds[preyGuild] - flux * 0.018, 0.08, 3.5);
+  }
+  if (predGuild === 'seabirds' || predGuild === 'shorebirds') {
+   this.externalState.guanoPulse = clamp(this.externalState.guanoPulse + flux * 0.18, 0, 1.5);
   }
  }
 
@@ -364,6 +670,7 @@ export class CoastalEcologySim {
   if (terrestrial) {
    this.energyFlow.carcassRecycle++;
    this.resources.wrack = clamp(this.resources.wrack + 0.008, 0.05, 3.5);
+   this.cycles.detritusPool = clamp(this.cycles.detritusPool + 0.008, 0.05, 3.2);
   }
  }
 
@@ -375,15 +682,26 @@ export class CoastalEcologySim {
  snapshot() {
   return {
    ecoHours: this.ecoHours,
+   waterTempC: this.waterTempC,
+   airTempC: this.airTempC,
+   sandTempC: this.sandTempC,
    energyFlow: {...this.energyFlow},
    resources: {...this.resources},
-   guilds: {...this.guilds}
+   guilds: {...this.guilds},
+   cycles: {...this.cycles},
+   fluxes: {...this.fluxes},
+   tide: {...this.tide},
+   season: {...this.season}
   };
  }
 
  formatSummary(fauna = null) {
   const activeTxt = fauna ? ` · ${fauna.activeAgentCount ?? fauna.agents?.length ?? 0} fauna` : '';
+  const clarityPct = Math.round((1 - this.cycles.waterTurbidity) * 100);
+  const tideSign = this.tide.tideHeightM >= 0 ? '+' : '';
   const birds = 0.5 * ((this.guilds.shorebirds ?? 1) + (this.guilds.seabirds ?? 1));
-  return `Trophic (${this.ecoHours.toFixed(1)} h) · Wrack ${this.resources.wrack.toFixed(2)} · Mole/Bait ${this.guilds.moleCrabs.toFixed(2)}/${this.guilds.baitfish.toFixed(2)} · Birds ${birds.toFixed(2)} · Cap ${this.energyFlow.captures} / Birth ${this.energyFlow.births}${activeTxt}`;
+  return `${this.season.seasonName} (${this.ecoHours.toFixed(1)} h) · Tide ${tideSign}${this.tide.tideHeightM.toFixed(2)} m ${this.tide.phaseLabel} · Clarity ${clarityPct}% · Swale DO ${Math.round(this.cycles.swaleDO * 100)}%\n`
+   + `Wrack ${this.resources.wrack.toFixed(2)} -> Dune N ${this.cycles.duneNutrients.toFixed(2)} · Flora ${this.cycles.duneFloraVigor.toFixed(2)} · Seagrass ${this.cycles.seagrassHealth.toFixed(2)} · Stab ${this.cycles.duneStability.toFixed(2)}\n`
+   + `Mole/Bait ${this.guilds.moleCrabs.toFixed(2)}/${this.guilds.baitfish.toFixed(2)} · Birds ${birds.toFixed(2)} · Cap ${this.energyFlow.captures} / Birth ${this.energyFlow.births}${activeTxt}`;
  }
 }

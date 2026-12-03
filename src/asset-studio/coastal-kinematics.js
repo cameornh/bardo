@@ -158,6 +158,30 @@ function buildBodyBasis(agent, out) {
 
 const _basis = {};
 const _ik = {};
+const _crabDrifts = new Float32Array(8);
+const _crabTargetX = new Float32Array(8);
+const _crabTargetY = new Float32Array(8);
+const _crabTargetZ = new Float32Array(8);
+const _bipedAX = new Float32Array(2);
+const _bipedAY = new Float32Array(2);
+const _bipedAZ = new Float32Array(2);
+const _bipedDrifts = new Float32Array(2);
+
+function cachedHeightAt(cache, land, x, z, thresh = 0.02) {
+ const sandVer = land._sandTerrainRef?.version ?? 0;
+ const dx = x - (cache._hx ?? 1e9);
+ const dz = z - (cache._hz ?? 1e9);
+ if (cache._hLand === land && cache._hSandVer === sandVer && dx * dx + dz * dz < thresh * thresh) {
+  return cache._hy;
+ }
+ const h = land.height(x, z);
+ cache._hLand = land;
+ cache._hSandVer = sandVer;
+ cache._hx = x;
+ cache._hz = z;
+ cache._hy = h;
+ return h;
+}
 
 /**
  * Create zero-allocation 8-leg + 2-claw kinematic rig for a crab agent or placed crab link.
@@ -297,6 +321,80 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
 
  const swimBlend = clamp(agent.pelagicSwim || 0, 0, 1);
  rig.pelagicSwim = swimBlend;
+ const sandVer = land ? (land._sandTerrainRef?.version ?? 0) : -1;
+ const isFiddler = agent.speciesId === 'fiddler-crab';
+ const isMaleFiddler = isFiddler && agent.sex === 'M';
+ const state = agent.state || 'active';
+
+ // Fast path for completely stationary, already-seated terrestrial crabs
+ const staticPose =
+  speed < 0.002 &&
+  swimBlend <= 0.25 &&
+  alertStage !== 3 &&
+  rig.supportCount === legs.length &&
+  Math.abs(bodyX - (rig._lastBX ?? 1e9)) +
+   Math.abs(bodyY - (rig._lastBY ?? 1e9)) +
+   Math.abs(bodyZ - (rig._lastBZ ?? 1e9)) +
+   Math.abs((agent.yaw || 0) - (rig._lastYaw ?? 1e9)) < 1e-4 &&
+  rig._lastSandVer === sandVer &&
+  rig._lastLand === land;
+ if (staticPose) {
+  rig.comHeave = 0;
+  // Still animate chelipeds when stationary (e.g. fiddler-crab waving)
+  const groundedClampStatic = !!(land && swimBlend <= 0.25 && alertStage !== 3 && (agent.burrowDepth || 0) <= 0.001);
+  for (let c = 0; c < 2; c++) {
+   const claw = rig.claws[c];
+   const s = claw.side;
+   const isMajorFiddler = isMaleFiddler && ((agent.clawRight ? 1 : -1) === s);
+   const meralSpread = state === 'threat-display' ? 1 : 0;
+   const strike = state === 'hunting' || state === 'lunging' ? 0.5 + 0.5 * Math.sin(time * 8 + agent.phase) : 0;
+   let lift = meralSpread * 0.85 + strike * 0.35;
+   let spread = 1 + meralSpread * 0.52;
+   let sweepFwd = 0;
+   let clawOpen = 0.14;
+   if (isMajorFiddler) {
+    const wArg = time * 4.8 + agent.id;
+    const wavePhase = 0.5 + 0.5 * Math.sin(wArg);
+    lift = state === 'waving' ? 0.45 + 0.88 * wavePhase : 0.18;
+    spread = state === 'waving' ? 1.24 + 0.18 * Math.cos(wArg) : 1.05;
+    sweepFwd = state === 'waving' ? 0.24 * Math.cos(wArg) : 0;
+    clawOpen = state === 'waving' ? 0.25 + 0.65 * wavePhase : 0.16;
+   } else if (state === 'threat-display') {
+    clawOpen = 0.72;
+   } else if (state === 'hunting' || state === 'lunging') {
+    clawOpen = 0.55;
+   } else if (state === 'feeding' || state === 'deposit-feeding') {
+    const scoop = 0.5 + 0.5 * Math.sin(time * 6.2 + c * 2.1 + agent.phase);
+    lift = -0.35 + scoop * 0.42;
+    clawOpen = 0.12 + scoop * 0.28;
+   }
+   claw.waveAngle = lift;
+   claw.open = clawOpen;
+   const shS = s * hw * 0.72, shF = hl * 0.82, shU = -ht * 0.05;
+   const elS = s * hw * 1.18 * spread, elF = hl * (1.12 + sweepFwd), elU = ht * (0.1 + lift * 0.65);
+   const tpS = s * hw * (isMajorFiddler ? 0.68 * (0.9 + spread * 0.12) : 0.72 * spread);
+   const tpF = hl * (isMajorFiddler ? 1.48 + sweepFwd : 1.38 + strike * 0.38);
+   const tpU = ht * (0.05 + lift * 1.15);
+
+   claw.shX = bodyX + b.lx * shS + b.fx * shF + b.ux * shU;
+   claw.shY = bodyY + b.ly * shS + b.fy * shF + b.uy * shU;
+   claw.shZ = bodyZ + b.lz * shS + b.fz * shF + b.uz * shU;
+   claw.elX = bodyX + b.lx * elS + b.fx * elF + b.ux * elU;
+   claw.elY = bodyY + b.ly * elS + b.fy * elF + b.uy * elU;
+   claw.elZ = bodyZ + b.lz * elS + b.fz * elF + b.uz * elU;
+   claw.tipX = bodyX + b.lx * tpS + b.fx * tpF + b.ux * tpU;
+   claw.tipY = bodyY + b.ly * tpS + b.fy * tpF + b.uy * tpU;
+   claw.tipZ = bodyZ + b.lz * tpS + b.fz * tpF + b.uz * tpU;
+   if (groundedClampStatic) {
+    const cClr = Math.max(0.002, hw * 0.22);
+    const elG = cachedHeightAt(claw._elCache ??= {}, land, claw.elX, claw.elZ, 0.02);
+    const tpG = cachedHeightAt(claw._tpCache ??= {}, land, claw.tipX, claw.tipZ, 0.02);
+    claw.elY = Math.max(claw.elY, elG + cClr);
+    claw.tipY = Math.max(claw.tipY, tpG + cClr);
+   }
+  }
+  return rig;
+ }
 
  // First pass: check if body moved far from feet (e.g., teleport/spawn) and re-seat cleanly
  let maxFootErr = 0;
@@ -310,7 +408,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
    const leg = legs[i];
    const rx = bodyX + b.lx * leg.restSide + b.fx * leg.restFwd;
    const rz = bodyZ + b.lz * leg.restSide + b.fz * leg.restFwd;
-   const ry = land ? land.height(rx, rz) : (agent.bedY ?? bodyY - ht);
+   const ry = land ? cachedHeightAt(leg._tCache ??= {}, land, rx, rz, 0.015) : (agent.bedY ?? bodyY - ht);
    leg.footX = leg.startX = leg.targetX = rx;
    leg.footY = leg.startY = leg.targetY = ry;
    leg.footZ = leg.startZ = leg.targetZ = rz;
@@ -320,10 +418,10 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
  }
 
  // Advance active swings and evaluate PEP drift for stance legs
- const drifts = new Float32Array(legs.length);
- const targetsX = new Float32Array(legs.length);
- const targetsY = new Float32Array(legs.length);
- const targetsZ = new Float32Array(legs.length);
+ const drifts = _crabDrifts;
+ const targetsX = _crabTargetX;
+ const targetsY = _crabTargetY;
+ const targetsZ = _crabTargetZ;
 
  for (let i = 0; i < legs.length; i++) {
   const leg = legs[i];
@@ -335,7 +433,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
   const az = bodyZ + b.lz * leg.restSide + b.fz * leg.restFwd + vz * velLead;
   const ay = swimBlend > 0.25
    ? bodyY - ht * 0.35
-   : (land ? land.height(ax, az) + Math.max(0.002, hw * 0.16) : (agent.bedY ?? bodyY - ht));
+   : (land ? cachedHeightAt(leg._tCache ??= {}, land, ax, az, Math.max(0.012, hw * 0.2)) + Math.max(0.002, hw * 0.16) : (agent.bedY ?? bodyY - ht));
 
   targetsX[i] = ax;
   targetsY[i] = ay;
@@ -407,7 +505,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
     } else {
      leg.footX = lerp(leg.footX, targetsX[i], 0.45);
      leg.footZ = lerp(leg.footZ, targetsZ[i], 0.45);
-     leg.footY = land ? land.height(leg.footX, leg.footZ) : targetsY[i];
+     leg.footY = land ? cachedHeightAt(leg._fCache ??= {}, land, leg.footX, leg.footZ, 0.012) : targetsY[i];
     }
    }
   }
@@ -464,7 +562,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
   const leg = legs[i];
   if (!leg.inSwing) supportCount++;
   if (groundedClamp) {
-   leg.footY = Math.max(leg.footY, land.height(leg.footX, leg.footZ) + footClear);
+   leg.footY = Math.max(leg.footY, cachedHeightAt(leg._fCache ??= {}, land, leg.footX, leg.footZ, 0.012) + footClear);
   }
   const poleX = b.ux * 1.45 + b.lx * (leg.side * 0.45);
   const poleY = b.uy * 1.45 + b.ly * (leg.side * 0.45);
@@ -506,9 +604,6 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
  rig.comHeave = swimBlend > 0.25 ? 0 : (walkHeave + bounceHeave);
 
  // Articulated 2-segment chelipeds (claws)
- const isFiddler = agent.speciesId === 'fiddler-crab';
- const isMaleFiddler = isFiddler && agent.sex === 'M';
- const state = agent.state || 'active';
  for (let c = 0; c < 2; c++) {
   const claw = rig.claws[c];
   const s = claw.side;
@@ -554,10 +649,16 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
   claw.tipZ = bodyZ + b.lz * tpS + b.fz * tpF + b.uz * tpU;
   if (groundedClamp) {
    const cClr = Math.max(0.002, hw * 0.22);
-   claw.elY = Math.max(claw.elY, land.height(claw.elX, claw.elZ) + cClr);
-   claw.tipY = Math.max(claw.tipY, land.height(claw.tipX, claw.tipZ) + cClr);
+   claw.elY = Math.max(claw.elY, cachedHeightAt(claw._elCache ??= {}, land, claw.elX, claw.elZ, 0.015) + cClr);
+   claw.tipY = Math.max(claw.tipY, cachedHeightAt(claw._tpCache ??= {}, land, claw.tipX, claw.tipZ, 0.015) + cClr);
   }
  }
+ rig._lastBX = bodyX;
+ rig._lastBY = bodyY;
+ rig._lastBZ = bodyZ;
+ rig._lastYaw = agent.yaw || 0;
+ rig._lastSandVer = sandVer;
+ rig._lastLand = land;
  return rig;
 }
 
@@ -693,7 +794,8 @@ export function stepBipedIK(agent, dt, land, vx, vz, speed, airborne, probing, t
  const velLead = restingQuiet ? 0 : Math.min(swingDur * 0.65, (legH * 0.55) / Math.max(0.08, speed));
  const pepDist = restingQuiet ? legH * 1.15 : legH * 0.36;
 
- const ax = new Float32Array(2), ay = new Float32Array(2), az = new Float32Array(2), drifts = new Float32Array(2);
+ const ax = _bipedAX, ay = _bipedAY, az = _bipedAZ, drifts = _bipedDrifts;
+ ax.fill(0); ay.fill(0); az.fill(0); drifts.fill(0);
  let swingCount = 0;
  for (let i = 0; i < 2; i++) {
   const leg = legs[i];
@@ -702,7 +804,7 @@ export function stepBipedIK(agent, dt, land, vx, vz, speed, airborne, probing, t
   leg.hipZ = agent.z + b.lz * leg.hipSide + b.fz * leg.hipFwd;
   ax[i] = agent.x + b.lx * leg.hipSide + vx * velLead;
   az[i] = agent.z + b.lz * leg.hipSide + vz * velLead;
-  ay[i] = (land ? land.height(ax[i], az[i]) : (agent.bedY ?? agent.y - legH)) + footClr;
+  ay[i] = (land ? cachedHeightAt(leg._tCache ??= {}, land, ax[i], az[i], 0.015) : (agent.bedY ?? agent.y - legH)) + footClr;
   if (leg.inSwing) {
    swingCount++;
    leg.swingT += dt / Math.max(0.04, leg.swingDur);
@@ -715,7 +817,7 @@ export function stepBipedIK(agent, dt, land, vx, vz, speed, airborne, probing, t
     const u = smoothstep(leg.swingT);
     leg.footX = lerp(leg.startX, ax[i], u);
     leg.footZ = lerp(leg.startZ, az[i], u);
-    const swingGround = land ? land.height(leg.footX, leg.footZ) + footClr : leg.startY;
+    const swingGround = land ? cachedHeightAt(leg._sCache ??= {}, land, leg.footX, leg.footZ, 0.015) + footClr : leg.startY;
     leg.footY = Math.max(swingGround, lerp(leg.startY, ay[i], u) + Math.sin(Math.PI * leg.swingT) * leg.swingLift);
    }
   } else {
@@ -742,7 +844,7 @@ export function stepBipedIK(agent, dt, land, vx, vz, speed, airborne, probing, t
   const leg = legs[i];
   if (!leg.inSwing) sup++;
   if (land) {
-   const sole=land.height(leg.footX, leg.footZ)+footClr;
+   const sole=(agent.onPerch?land.height(leg.footX,leg.footZ):cachedHeightAt(leg._fCache ??= {},land,leg.footX,leg.footZ,.015))+footClr;
    leg.footY=leg.inSwing?Math.max(leg.footY,sole):sole;
   }
   // Avian intertarsal "backward knee": pole points strongly backward (-forward) + slightly upward
@@ -950,7 +1052,19 @@ export function solveLizardSpine(agent, dt, speed, turnRate, land = null) {
   node.offset = lat;
   node.x = agent.x + fx * alongOffset + lx * lat;
   node.z = agent.z + fz * alongOffset + lz * lat;
-  const gh = land ? groundSupportHeight(land, node.x, node.z, 0.015) : (agent.bedY ?? agent.y);
+  const sandVer = land ? (land._sandTerrainRef?.version ?? 0) : 0;
+  let gh;
+  if (land) {
+   const ndx = node.x - (node._gx ?? 1e9), ndz = node.z - (node._gz ?? 1e9);
+   if (node._gLand === land && node._gSandVer === sandVer && ndx * ndx + ndz * ndz < 0.02 * 0.02) {
+    gh = node._gh;
+   } else {
+    gh = groundSupportHeight(land, node.x, node.z, 0.015);
+    node._gLand = land; node._gSandVer = sandVer; node._gx = node.x; node._gz = node.z; node._gh = gh;
+   }
+  } else {
+   gh = agent.bedY ?? agent.y;
+  }
   node.y = Math.max(gh + (agent.height || 0.014) * sz * (0.48 - 0.18 * s), agent.y - (s > 0.45 ? 0.004 * s : 0));
  }
  for (let i = 0; i < nodes.length; i++) {

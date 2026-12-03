@@ -2,6 +2,7 @@ import {polishedShell} from './polished-shell.js';
 import * as T from 'three';
 import {solidOptics,opticalIce} from './material-reactions.js';
 import {polishedShape} from './polished-shapes.js';
+import {waveHeight} from './wave-surface.js';
 
 export function supportedOptic(part,material){
  return material&&solidOptics(material)&&!opticalIce(material)&&!material.fiberLength&&material.surfaceMode!=='gaussian'&&polishedShape(part.stamps);
@@ -51,40 +52,101 @@ const boundary=`
   if(centres[owner].w>.5){vec3 a=abs(q);q=a.x>=max(a.y,a.z)?vec3(sign(q.x),0.,0.):a.y>=a.z?vec3(0.,sign(q.y),0.):vec3(0.,0.,sign(q.z));}
   normal=normalize(transpose(mat3(localFromWorld))*(q/radii[owner]))*(owner==0?1.:-1.);return true;
  }
+ bool insideSelf(vec3 worldP){
+  vec3 lp=(localFromWorld*vec4(worldP,1.)).xyz;
+  vec3 d0=abs(lp-centres[0].xyz)/radii[0];
+  bool inOuter=centres[0].w>.5?max(d0.x,max(d0.y,d0.z))<1.06:dot(d0,d0)<1.12;
+  if(!inOuter)return false;
+  for(int j=1;j<4;j++){
+   if(j>=count)break;
+   vec3 dj=abs(lp-centres[j].xyz)/radii[j];
+   bool inVoid=centres[j].w>.5?max(dj.x,max(dj.y,dj.z))<.94:dot(dj,dj)<.88;
+   if(inVoid)return false;
+  }
+  return true;
+ }
 `;
 const optics=`
  uniform vec3 tint,skyColor,floorColor;uniform vec4 finish;uniform vec2 coating;
- uniform float underwater,traceWeight;uniform bool hasWater;
- uniform sampler2D sceneColor,sceneDepth,bulkColor,bulkDepth;
+ uniform float underwater,traceWeight;uniform bool hasWater,opticsHasBulk,hasOpticsBounce,forceOpticsFallback;
+ uniform int opticsWaterSide;
+ uniform vec2 clipHeights;
+ uniform mat4 inverseProjection,cameraWorld;
+ uniform sampler2D sceneColor,sceneDepth,bulkColor,bulkDepth,bounceColor,bounceDepth;
 
  vec3 radiance(vec3 p,vec3 ray){
   vec3 fallback=mix(floorColor*env(vec3(0.,1.,0.),1.),env(ray,0.),smoothstep(-.06,.04,ray.y));
-  if(traceWeight<=0.)return fallback;
+  if(traceWeight<=0.||forceOpticsFallback)return fallback;
   vec3 vp=(viewMatrix*vec4(p,1.)).xyz,dir=mat3(viewMatrix)*ray;
   // Project the origin and direction once. clip(t) is linear in t, and
   // perspective depth can be compared directly before reconstructing view Z.
   vec4 start=projectionMatrix*vec4(vp,1.),stepClip=projectionMatrix*vec4(dir,0.);
-  float t=.018,last=0.;
-  for(int i=0;i<12;i++){
+  float t=.015,last=0.;
+  bool away=stepClip.w>=0.;
+  for(int i=0;i<24;i++){
    vec4 clip=start+stepClip*t;
    vec2 uv=clip.xy/max(.001,clip.w)*.5+.5;
    if(clip.w<=0.||any(lessThanEqual(uv,vec2(0.)))||any(greaterThanEqual(uv,vec2(1.))))break;
-   float d=texture2D(sceneDepth,uv).r,w=hasWater?texture2D(bulkDepth,uv).r:1.;
-   float depth=min(d,w);
+   float d=texture2D(sceneDepth,uv).r;
+   float w=opticsHasBulk&&hasWater?texture2D(bulkDepth,uv).r:1.;
+   float bd=hasOpticsBounce?texture2D(bounceDepth,uv).r:1.;
+   float depth=min(d,min(w,bd));
    if(depth<1.){
     float surfaceZ=-projectionMatrix[3][2]/(2.*depth-1.+projectionMatrix[2][2]);
     float delta=surfaceZ+clip.w;
-    if(delta>=-.001&&delta<.035+t-last)return mix(fallback,w<d?texture2D(bulkColor,uv).rgb:texture2D(sceneColor,uv).rgb,traceWeight);
+    float tol=.045+t-last;
+    bool hit=away?(delta>=-.002&&delta<tol):(delta<=.004&&delta>-tol&&surfaceZ+start.w>.005);
+    if(hit){
+     bool isBounce=hasOpticsBounce&&bd<d&&bd<w;
+     if(isBounce){
+      vec4 hView=inverseProjection*vec4(uv*2.-1.,depth*2.-1.,1.);
+      vec3 bWorld=(cameraWorld*vec4(hView.xyz/hView.w,1.)).xyz;
+      if(insideSelf(bWorld)){
+       depth=min(d,w);
+       isBounce=false;
+       if(depth<1.){
+        surfaceZ=-projectionMatrix[3][2]/(2.*depth-1.+projectionMatrix[2][2]);
+        delta=surfaceZ+clip.w;
+        hit=away?(delta>=-.002&&delta<tol):(delta<=.004&&delta>-tol&&surfaceZ+start.w>.005);
+       }else hit=false;
+      }
+     }
+     if(hit){
+      float lo=last,hi=t;vec2 bestUv=uv;
+      for(int j=0;j<3;j++){
+       float mid=.5*(lo+hi);vec4 mClip=start+stepClip*mid;
+       vec2 mUv=mClip.xy/max(.001,mClip.w)*.5+.5;
+       if(mClip.w<=0.||any(lessThanEqual(mUv,vec2(0.)))||any(greaterThanEqual(mUv,vec2(1.))))break;
+       float md=isBounce?texture2D(bounceDepth,mUv).r:min(texture2D(sceneDepth,mUv).r,opticsHasBulk&&hasWater?texture2D(bulkDepth,mUv).r:1.);
+       if(md<1.){
+        float mZ=-projectionMatrix[3][2]/(2.*md-1.+projectionMatrix[2][2]);
+        float mDelta=mZ+mClip.w;
+        if(away?mDelta>=-.002:mDelta<=.004){hi=mid;bestUv=mUv;}else lo=mid;
+       }else lo=mid;
+      }
+      float bestD=texture2D(sceneDepth,bestUv).r,bestW=opticsHasBulk&&hasWater?texture2D(bulkDepth,bestUv).r:1.;
+      float bestBd=isBounce?texture2D(bounceDepth,bestUv).r:1.;
+      vec3 sampleCol=(isBounce&&bestBd<1.)?texture2D(bounceColor,bestUv).rgb:(bestW<bestD?texture2D(bulkColor,bestUv).rgb:texture2D(sceneColor,bestUv).rgb);
+      return mix(fallback,sampleCol,traceWeight);
+     }
+    }
    }
-   last=t;t=t*1.77+.042;
+   last=t;t=t*1.28+.022;
   }
   return fallback;
  }
  void main(){
   vec3 p=hull,ray=normalize(p-cameraPosition),n=normalize(worldNormal);
+  bool fragBelowWater=false;
+  if(hasWater){
+   float wY=p.y<clipHeights.x-.02?p.y+1.:(p.y>clipHeights.y+.02?p.y-1.:elevation(p.xz));
+   fragBelowWater=p.y<wY;
+   if(opticsWaterSide<0&&p.y>wY+.015)discard;
+   if(opticsWaterSide>0&&p.y<wY-.002)discard;
+  }
   bool inside=dot(ray,n)>0.;if(inside)n=-n;
   vec3 reflected=reflect(ray,n),result=radiance(p,reflected);
-  float ior=finish.y/(underwater>.5?1.333:1.);
+  float ior=finish.y/(fragBelowWater?1.333:1.);
   float F0=pow(abs(1.-ior)/(1.+ior),2.),F=F0+(1.-F0)*pow(1.+clamp(dot(ray,n),-1.,0.),5.);
   if(finish.x>.98){result=mix(result,env(n,1.),coating.x*coating.x)*tint;F=1.;}
   else{
@@ -100,7 +162,7 @@ const optics=`
   }
   vec3 spec;studioIrradiance(p,n,-ray,coating.x,spec);
   result+=F*(spec+sunColor*pow(max(0.,dot(reflected,normalize(sunDirection))),mix(420.,6.,coating.x*coating.x))*sampleSunShadow(p,n));
-  if(underwater>.5)result=mix(result,skyColor*vec3(.15,.52,.66),1.-exp(-.085*length(p-cameraPosition)));
+  if(underwater>.5&&fragBelowWater)result=mix(result,skyColor*vec3(.15,.52,.66),1.-exp(-.085*length(p-cameraPosition)));
   gl_FragColor=vec4(result,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -111,21 +173,25 @@ export class PolishedView{
  constructor(view,lighting){
   this.view=view;this.geometries=new Map();this.frustum=new T.Frustum();this.vp=new T.Matrix4();this.bound=new T.Sphere();
   const u=view.oceanView.uniforms;
-  this.material=new T.ShaderMaterial({side:T.FrontSide,vertexShader:vertex,fragmentShader:lighting+boundary+optics,
+  this.material=new T.ShaderMaterial({side:T.FrontSide,vertexShader:vertex,fragmentShader:lighting+waveHeight+boundary+optics,
    uniforms:{...view.uniforms,...uniforms(),sceneColor:u.sceneColor,sceneDepth:u.sceneDepth,bulkColor:u.bulkColor,bulkDepth:u.bulkDepth,
+    bounceColor:u.bounceColor??{value:null},bounceDepth:u.bounceDepth??{value:null},
+    opticsWaterSide:u.opticsWaterSide??{value:0},opticsHasBulk:u.opticsHasBulk??{value:false},
+    hasOpticsBounce:u.hasOpticsBounce??{value:false},forceOpticsFallback:u.forceOpticsFallback??{value:false},
+    inverseProjection:u.inverseProjection??{value:new T.Matrix4()},
     skyColor:u.skyColor,underwater:u.submerged,traceWeight:{value:1},hasWater:{value:false},
     tint:{value:new T.Color()},finish:{value:new T.Vector4()},coating:{value:new T.Vector2()},floorColor:{value:new T.Color()}}});
  }
  updateVisibility(camera,height,meshes=[]){
   camera.updateMatrixWorld();this.vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-  this.frustum.setFromProjectionMatrix(this.vp);this.visible=false;this.needsBackground=false;
+  this.frustum.setFromProjectionMatrix(this.vp);this.visible=false;this.needsBackground=false;this.visibleCount=0;
   for(const mesh of meshes){
    if(!mesh.parent.visible||!mesh.parent.parent.visible)continue;
    mesh.updateWorldMatrix(true,false);
    const g=mesh.geometry;if(!g.boundingSphere)g.computeBoundingSphere();
    this.bound.copy(g.boundingSphere).applyMatrix4(mesh.matrixWorld);
    if(!this.frustum.intersectsSphere(this.bound))continue;
-   this.visible=true;
+   this.visible=true;this.visibleCount++;
    const depth=-this.bound.center.applyMatrix4(camera.matrixWorldInverse).z;
    const pixels=height*camera.projectionMatrix.elements[5]*this.bound.radius/(2*Math.max(camera.near,depth-this.bound.radius));
    mesh.userData.traceWeight=T.MathUtils.smoothstep(pixels,3,10);

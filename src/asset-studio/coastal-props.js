@@ -17,6 +17,7 @@ import {randomSequence} from './family.js';
 import {REED_TILE} from './wetland.js';
 import {ALONG_DIR_X, ALONG_DIR_Z, INLAND_DIR_X, INLAND_DIR_Z} from './coastal-climate.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
+import {wetlandSurfaceUniforms} from './wetland-surface.js';
 
 const PROP_MAX_DIST = 86;
 const MAX_TILE_ELLIPSOIDS = 340;
@@ -193,7 +194,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
   return idx;
  };
 
- const pushEllipsoid = (cx, cy, cz, axes, r, g, b, rough, maxRange) => {
+ const pushEllipsoid = (cx, cy, cz, axes, r, g, b, rough, maxRange, ecoKind = 0) => {
   if (ellipsoids.length >= MAX_TILE_ELLIPSOIDS) return false;
   const [ax, ay, az, bx, by, bz, nx, ny, nz] = axes;
   const boundR = Math.hypot(ax, ay, az) + Math.hypot(bx, by, bz) + Math.hypot(nx, ny, nz);
@@ -201,7 +202,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
   ellipsoids.push({
    cx, cy, cz,
    ax, ay, az, bx, by, bz, nx, ny, nz,
-   r, g, b, rough, maxRange, boundR, anchor:activeGroup
+   r, g, b, rough, maxRange, ecoKind, boundR, anchor:activeGroup
   });
   if (activeGroup) activeGroup.indices.push(idx);
   return true;
@@ -281,7 +282,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
    const hx = px + dx * stickLen * 0.5, hz = pz + dz * stickLen * 0.5;
    const xA = px - dx * stickLen * 0.5, zA = pz - dz * stickLen * 0.5;
    const hA = land.height(xA, zA), hB = land.height(hx, hz);
-   const ok = push3DSegment(xA, hA + rad * 0.75, zA, hx, hB + rad * 0.75 + 0.04 * rng(), hz, rad, col, rough, 34);
+   const ok = push3DSegment(xA, hA + rad * 0.38, zA, hx, hB + rad * 0.38 + 0.015 * rng(), hz, rad, col, rough, 34);
    if (ok) {
     pushItem({x: px, y: h + rad * 0.8, z: pz, r: stickLen * 0.55, materialId: 'driftwood', label: PROP_LABELS.driftwood});
     return done(true);
@@ -296,10 +297,10 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
    const baseRad = 0.09 + 0.07 * rng();
    const segs = 5;
    let px0 = px - dx * logLen * 0.5, pz0 = pz - dz * logLen * 0.5;
-   let py0 = land.height(px0, pz0) + baseRad * 0.68;
+   let py0 = land.height(px0, pz0) + baseRad * 0.38;
    let curDx = dx, curDz = dz;
    let placed = false;
-   const archPeak = 0.04 + 0.14 * rng();
+   const archPeak = 0.02 + 0.06 * rng();
    for (let s = 0; s < segs; s++) {
     const u = (s + 1) / segs;
     const stepLen = logLen / segs;
@@ -310,7 +311,8 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
     const px1 = px0 + curDx * stepLen, pz1 = pz0 + curDz * stepLen;
     const rad = baseRad * (1.0 - 0.36 * u);
     const archLift = Math.sin(u * Math.PI) * archPeak;
-    const py1 = land.height(px1, pz1) + rad * 0.68 + archLift;
+    const midLogH = land.height((px0 + px1) * 0.5, (pz0 + pz1) * 0.5);
+    const py1 = Math.min(land.height(px1, pz1) + rad * 0.38 + archLift, midLogH + rad * 0.42 + archLift);
     const segTone = 0.82 + 0.22 * u;
     const segCol = [col[0] * segTone, col[1] * segTone, col[2] * segTone];
     if (push3DSegment(px0, py0, pz0, px1, py1, pz1, rad, segCol, rough, 128, 1.58)) placed = true;
@@ -386,7 +388,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
    const bLen = 1.1 + 1.2 * rng();
    const bRad = 0.045 + 0.040 * rng();
    let bx0 = px - dx * bLen * 0.45, bz0 = pz - dz * bLen * 0.45;
-   let by0 = land.height(bx0, bz0) + bRad * 0.68;
+   let by0 = land.height(bx0, bz0) + bRad * 0.38;
    let cdx = dx, cdz = dz;
    let placed = false;
    for (let s = 0; s < 3; s++) {
@@ -397,7 +399,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
     cdx = ndx; cdz = ndz;
     const bx1 = bx0 + cdx * step, bz1 = bz0 + cdz * step;
     const rad = bRad * (1 - 0.18 * s);
-    const by1 = land.height(bx1, bz1) + rad * 0.70 + (s === 1 ? 0.06 + 0.09 * rng() : 0.03 * rng());
+    const by1 = land.height(bx1, bz1) + rad * 0.40 + (s === 1 ? 0.03 + 0.045 * rng() : 0.015 * rng());
     const segTone = 0.86 + 0.16 * (s / 2);
     const segCol = [col[0] * segTone, col[1] * segTone, col[2] * segTone];
     if (push3DSegment(bx0, by0, bz0, bx1, by1, bz1, rad, segCol, rough, 98, 1.56)) placed = true;
@@ -418,11 +420,11 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
    }
   }
 
-  // Archetype 4: Arched sun-warped bow-limb (0.75–1.55 m, 8–22 cm clear arch above sand at midpoint)
+  // Archetype 4: Arched sun-warped bow-limb (0.75–1.55 m, settled with subtle arch)
   if ((inLogWrack || inBay || (d >= 8 && d <= 25 && h >= sea + 0.20)) && archRoll < 0.76) {
    const len = 0.75 + 0.80 * rng();
    const rad = 0.032 + 0.028 * rng();
-   const bowH = 0.08 + 0.14 * rng();
+   const bowH = 0.04 + 0.07 * rng();
    const sideYaw = yaw + Math.PI * 0.5;
    const xA = px - dx * len * 0.5, zA = pz - dz * len * 0.5;
    const xM1 = px - dx * len * 0.16 + Math.cos(sideYaw) * 0.08 * (rng() - 0.5);
@@ -430,10 +432,10 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
    const xM2 = px + dx * len * 0.16 + Math.cos(sideYaw) * 0.08 * (rng() - 0.5);
    const zM2 = pz + dz * len * 0.16 + Math.sin(sideYaw) * 0.08 * (rng() - 0.5);
    const xB = px + dx * len * 0.5, zB = pz + dz * len * 0.5;
-   const yA = land.height(xA, zA) + rad * 0.62;
+   const yA = land.height(xA, zA) + rad * 0.36;
    const yM1 = land.height(xM1, zM1) + bowH;
    const yM2 = land.height(xM2, zM2) + bowH * 0.92;
-   const yB = land.height(xB, zB) + rad * 0.62;
+   const yB = land.height(xB, zB) + rad * 0.36;
    const ok = push3DSegment(xA, yA, zA, xM1, yM1, zM1, rad, col, rough, 82, 1.56);
    push3DSegment(xM1, yM1, zM1, xM2, yM2, zM2, rad * 0.95, col, rough, 82, 1.56);
    push3DSegment(xM2, yM2, zM2, xB, yB, zB, rad * 0.82, col, rough, 82, 1.56);
@@ -450,9 +452,9 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
    const xA = px - dx * sLen * 0.5, zA = pz - dz * sLen * 0.5;
    const xM = px, zM = pz;
    const xB = px + dx * sLen * 0.5, zB = pz + dz * sLen * 0.5;
-   const yA = land.height(xA, zA) + kRad * 0.65;
-   const yM = land.height(xM, zM) + kRad * 0.95 + 0.04 * rng();
-   const yB = land.height(xB, zB) + kRad * 1.15 + 0.08 * rng();
+   const yA = land.height(xA, zA) + kRad * 0.36;
+   const yM = land.height(xM, zM) + kRad * 0.58 + 0.02 * rng();
+   const yB = land.height(xB, zB) + kRad * 0.75 + 0.04 * rng();
    const ok = push3DSegment(xA, yA, zA, xM, yM, zM, kRad, col, rough, 74, 1.50);
    push3DSegment(xM, yM, zM, xB, yB, zB, kRad * 0.72, col, rough, 74, 1.50);
    if (ok) {
@@ -460,7 +462,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
     const spLen = sLen * 0.62;
     push3DSegment(
      xM, yM - kRad * 0.20, zM,
-     xM + Math.cos(spAng) * spLen, land.height(xM + Math.cos(spAng) * spLen, zM + Math.sin(spAng) * spLen) + kRad * 0.45, zM + Math.sin(spAng) * spLen,
+     xM + Math.cos(spAng) * spLen, land.height(xM + Math.cos(spAng) * spLen, zM + Math.sin(spAng) * spLen) + kRad * 0.32, zM + Math.sin(spAng) * spLen,
      kRad * 0.52, crevice, rough, 68, 1.38
     );
     pushItem({x: px, y: h + kRad * 1.1, z: pz, r: sLen * 0.55, materialId: 'driftwood', label: PROP_LABELS.driftwood});
@@ -474,8 +476,8 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
   const x0t = px - Math.cos(yaw) * stickLen * 0.5, z0t = pz - Math.sin(yaw) * stickLen * 0.5;
   const x1t = px + Math.cos(yaw) * stickLen * 0.5, z1t = pz + Math.sin(yaw) * stickLen * 0.5;
   const ok = push3DSegment(
-   x0t, land.height(x0t, z0t) + rad * 0.72, z0t,
-   x1t, land.height(x1t, z1t) + rad * 0.72 + (0.02 + 0.05 * rng()), z1t,
+   x0t, land.height(x0t, z0t) + rad * 0.38, z0t,
+   x1t, land.height(x1t, z1t) + rad * 0.38 + (0.005 + 0.018 * rng()), z1t,
    rad, col, rough, 46, 1.32
   );
   if (ok) {
@@ -495,7 +497,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
   const largeLag = isDark && rng() < 0.12;
   const len = (isDark ? (largeLag ? 0.045 + 0.030 * rng() : 0.014 + 0.024 * rng()) : 0.018 + 0.024 * rng()) * sizeScale;
   const halfW = len * (0.34 + 0.14 * rng());
-  const halfT = len * (0.22 + 0.11 * rng());
+  const halfT = len * (0.28 + 0.12 * rng());
   g.grain=looseGrain(len,2*halfT,isDark?3.05:2.65,{nx,ny,nz},land.shoreDistance(gx,gz)>135);
   const axes = makeAxes(nx, ny, nz, Math.cos(yaw), Math.sin(yaw), len, halfW, halfT);
   const wet = gh < sea + 0.25 ? 0.72 : 1.0;
@@ -504,7 +506,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
   const shade = (0.86 + 0.28 * rng()) * wet;
   const rough = gh < sea + 0.25 ? 0.24 : (isDark ? 0.62 + 0.16 * rng() : 0.56 + 0.12 * rng());
   const maxR = (largeLag ? 26 + 6 * rng() : 18 + 8 * rng()) + rangeBoost;
-  const ok = pushEllipsoid(gx, gh + halfT * 0.58, gz, axes, base[0] * shade, base[1] * shade, base[2] * shade, rough, maxR);
+  const ok = pushEllipsoid(gx, gh + halfT * 0.12, gz, axes, base[0] * shade, base[1] * shade, base[2] * shade, rough, maxR);
   activeGroup = prevGroup;
   return {ok, gh, isDark, group: g};
  };
@@ -528,16 +530,16 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
    const spireLen = size * 0.72;
    const spAxes = makeAxes(nx, ny, nz, dx, dz, spireLen, size * 0.18, size * 0.15);
    const tint = rng() < 0.5 ? [0.80, 0.72, 0.60] : [0.74, 0.65, 0.53];
-   const ok1 = pushEllipsoid(sx, sh + size * 0.16, sz, bodyAxes, tint[0] * wet, tint[1] * wet, tint[2] * wet, rough, maxRangeOver || 26);
+   const ok1 = pushEllipsoid(sx, sh + size * 0.05, sz, bodyAxes, tint[0] * wet, tint[1] * wet, tint[2] * wet, rough, maxRangeOver || 26);
    if (ok1) {
     const ox = sx - dx * size * 0.68, oz = sz - dz * size * 0.68;
     const oh = land.height(ox, oz);
-    pushEllipsoid(ox, oh + size * 0.09, oz, spAxes, tint[0] * 0.94 * wet, tint[1] * 0.92 * wet, tint[2] * 0.90 * wet, rough, maxRangeOver || 24);
+    pushEllipsoid(ox, oh + size * 0.025, oz, spAxes, tint[0] * 0.94 * wet, tint[1] * 0.92 * wet, tint[2] * 0.90 * wet, rough, maxRangeOver || 24);
    }
    activeGroup = prevGroup;
    return {ok: ok1, sh, group: g};
   }
-  const axes = makeAxes(nx, ny, nz, dx, dz, size * (0.95 + 0.22 * rng()), size * 0.45, size * 0.14);
+  const axes = makeAxes(nx, ny, nz, dx, dz, size * (0.95 + 0.22 * rng()), size * 0.45, size * 0.18);
   const pRoll = rng();
   const col = allowBlackened && pRoll > 0.84
    ? [0.22 * wet, 0.22 * wet, 0.21 * wet]
@@ -546,7 +548,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
     : pRoll < 0.68
      ? [0.80 * wet, 0.66 * wet, 0.58 * wet]
      : [0.70 * wet, 0.67 * wet, 0.65 * wet];
-  const ok = pushEllipsoid(sx, sh + size * 0.08, sz, axes, col[0], col[1], col[2], rough, maxRangeOver || (20 + 8 * rng()));
+  const ok = pushEllipsoid(sx, sh + size * 0.015, sz, axes, col[0], col[1], col[2], rough, maxRangeOver || (20 + 8 * rng()));
   activeGroup = prevGroup;
   return {ok, sh, group: g};
  };
@@ -756,18 +758,26 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
     const len = (k === 0 ? 0.14 + 0.14 * rng() : 0.075 + 0.10 * rng());
     const wid = len * (0.54 + 0.26 * rng());
     const thk = len * (0.26 + 0.16 * rng());
+    const eOff = len * 0.42;
+    const minEdgeH = Math.min(
+     land.height(rx - eOff, rz),
+     land.height(rx + eOff, rz),
+     land.height(rx, rz - eOff),
+     land.height(rx, rz + eOff)
+    );
+    const seatH = Math.min(rh, 0.55 * rh + 0.45 * minEdgeH);
     const cobble=beginGroup(rx, rz, len * 0.65, Math.max(0.45, len * 12), false);
-    cobble.grain=looseGrain(len,thk,2.35,rn,false);
-    const axes = makeAxes(rn.nx, rn.ny, rn.nz, Math.cos(yaw), Math.sin(yaw), len, wid * 0.5, thk * 0.5);
+    cobble.grain=looseGrain(len,thk*1.3,2.35,rn,false);
+    const axes = makeAxes(rn.nx, rn.ny, rn.nz, Math.cos(yaw), Math.sin(yaw), len, wid * 0.5, thk * 0.65);
     const isSub = rh < sea - 0.04;
     const wet = rh < sea + 0.28 ? 0.68 : 1.0;
     const tone = (0.86 + 0.24 * rng()) * wet;
     const col = isSub
      ? [0.32 * (0.85 + 0.25 * rng()), 0.35 * (0.85 + 0.25 * rng()), 0.25 * (0.85 + 0.25 * rng())]
      : [0.47 * tone, 0.43 * tone, 0.35 * tone];
-    const ok = pushEllipsoid(rx, rh + thk * 0.22 + 0.004, rz, axes, col[0], col[1], col[2], rh < sea + 0.28 ? 0.34 : 0.88, 58 + 14 * rng());
+    const ok = pushEllipsoid(rx, seatH + thk * 0.08, rz, axes, col[0], col[1], col[2], rh < sea + 0.28 ? 0.34 : 0.88, 58 + 14 * rng());
     if (ok && !placedCobble) {
-     pushItem({x: rx, y: rh + thk * 0.25, z: rz, r: Math.max(0.28, len * 0.7), materialId: 'coquina-rock', label: PROP_LABELS['coquina-rock']});
+     pushItem({x: rx, y: seatH + thk * 0.16, z: rz, r: Math.max(0.28, len * 0.7), materialId: 'coquina-rock', label: PROP_LABELS['coquina-rock']});
      placedCobble = true;
     }
     activeGroup = null;
@@ -795,9 +805,9 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
     beginGroup(cx, cz, len * 0.6, 0.14, false);
     const axes = makeAxes(cn.nx, cn.ny, cn.nz, Math.cos(yaw), Math.sin(yaw), len, rad, rad * 0.94);
     const tone = 0.82 + 0.32 * rng();
-    const ok = pushEllipsoid(cx, ch + rad * 0.62 + 0.004, cz, axes, 0.19 * tone, 0.125 * tone, 0.075 * tone, 0.88, 22 + 6 * rng());
+    const ok = pushEllipsoid(cx, ch + rad * 0.28, cz, axes, 0.19 * tone, 0.125 * tone, 0.075 * tone, 0.88, 22 + 6 * rng());
     if (ok && !addedCone) {
-     pushItem({x: cx, y: ch + rad * 0.6, z: cz, r: 0.28, materialId: 'pine-cone', label: PROP_LABELS['pine-cone']});
+     pushItem({x: cx, y: ch + rad * 0.35, z: cz, r: 0.28, materialId: 'pine-cone', label: PROP_LABELS['pine-cone']});
      addedCone = true;
     }
     activeGroup = null;
@@ -809,6 +819,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
  // Deposits share the existing physical groups, lighting and tile budget.
  // Reserve room for mineral and shell deposits even at the centre of a windrow.
  let litterLimit = Math.min(MAX_TILE_ELLIPSOIDS - 45, ellipsoids.length + 100);
+ let shoreLitter=false;
  const litterSink = {
   remaining: () => litterLimit - ellipsoids.length,
   height: (x,z) => land.height(x,z),
@@ -818,7 +829,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
    if(flat<1e-6)return;
    const nx=-dx*dy/(span*flat),ny=flat/span,nz=-dz*dy/(span*flat);
    const axes=[dx*.55,dy*.55,dz*.55,-dz*width/flat,0,dx*width/flat,nx*thickness,ny*thickness,nz*thickness];
-   pushEllipsoid((x+ex)*.5,(y+ey)*.5,(z+ez)*.5,axes,...col,rough,38);
+   pushEllipsoid((x+ex)*.5,(y+ey)*.5,(z+ez)*.5,axes,...col,rough,38,shoreLitter?1:0);
   },
   end(x,z,r,materialId,label,source){
    if(source==='strandline'||source==='storm line'){
@@ -830,7 +841,9 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
    pushItem({x,y:land.height(x,z)+.013,z,r,materialId,label,source});activeGroup=null;
   }
  };
- if(hasBeach||hasBay)strandWrack(land,x0,z0,REED_TILE,hasBay,sea,wrackCenter,litterSink);
+ if(hasBeach||hasBay){
+  shoreLitter=true;strandWrack(land,x0,z0,REED_TILE,hasBay,sea,wrackCenter,litterSink);shoreLitter=false;
+ }
 
  const logs=items.filter(it=>it.materialId==='driftwood'&&it.r>=.68);
  const litterRng=randomSequence(tileHash(tx,tz,land.seed^0x7f8912a3));
@@ -949,8 +962,8 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
       const adx = Math.cos(ang), adz = Math.sin(ang);
       const ax = px + adx * armSpan * 0.42, az = pz + adz * armSpan * 0.42;
       const ah = land.height(ax, az);
-      const axes = makeAxes(sn.nx, sn.ny, sn.nz, adx, adz, armSpan, 0.0085, 0.0055);
-      if (pushEllipsoid(ax, ah + 0.006, az, axes, 0.46, 0.31, 0.19, 0.78, 30)) okStar = true;
+      const axes = makeAxes(sn.nx, sn.ny, sn.nz, adx, adz, armSpan, 0.0085, 0.008);
+      if (pushEllipsoid(ax, ah + 0.001, az, axes, 0.46, 0.31, 0.19, 0.78, 30)) okStar = true;
      }
      if (okStar) {
       pushItem({x: px, y: sh + 0.012, z: pz, r: 0.22, materialId: 'sea-star', label: PROP_LABELS['sea-star']});
@@ -1039,10 +1052,32 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
  return {ellipsoids, items, groups};
 }
 
-const propsVertex = benthicPoseGLSL + coastalCovarianceFrame + /* glsl */`
+const propEcoGLSL = /* glsl */`
+ attribute float propEco;
+ uniform vec4 ecoProps;
+ void applyPropEco(inout vec3 centerW, inout vec3 A, inout vec3 B, inout vec3 C, float rawC){
+  if(propEco > 0.5 && propEco < 1.5){
+   float s = clamp(ecoProps.x, 0.38, 1.65);
+   A *= s; B *= s; C *= s;
+   centerW.y += (s - 1.0) * rawC * 0.45;
+  }else if(propEco >= 1.5 && propEco < 2.5){
+   float s = clamp(ecoProps.y, 0.42, 1.32);
+   float oldLen = max(1e-4, length(A));
+   vec3 u = A / oldLen;
+   A *= s;
+   centerW += u * ((s - 1.0) * oldLen * 0.55);
+  }else if(propEco >= 2.5){
+   float s = clamp(ecoProps.z, 0.45, 1.48);
+   A *= s; B *= s; C *= s;
+   centerW.y += (s - 1.0) * rawC * 0.35;
+  }
+ }`;
+
+const propsVertex = benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* glsl */`
  attribute float bedShift;attribute vec4 propCenter,propColor;
  attribute vec3 propAxisA,propAxisB,propAxisC;
  uniform vec2 viewport;
+ uniform float hazeDensity;
  varying vec2 uvG;varying vec4 vBrushUV;
  varying vec2 vDustHeight;
   varying vec4 vEyeLocal;varying vec3 vRayLocal;
@@ -1055,9 +1090,11 @@ const propsVertex = benthicPoseGLSL + coastalCovarianceFrame + /* glsl */`
   if(fade<=.015){gl_Position=vec4(2.,2.,2.,1.);return;}
   vSoft=propCenter.w<0.?1.:0.;
   vec3 centerW=propCenter.xyz+vec3(0.,bedShift,0.);
-  vec3 A=propAxisA*fade,B=propAxisB*fade,C=propAxisC*fade;
+  vec3 A=propAxisA,B=propAxisB,C=propAxisC;
+  applyPropEco(centerW,A,B,C,length(propAxisC));
+  A*=fade;B*=fade;C*=fade;
   vec3 tint=propColor.rgb;
-  if(!poseBenthos(centerW,A,B,C,tint,1.)){gl_Position=vec4(2.,2.,2.,1.);return;}
+  if(!poseBenthos(centerW,A,B,C,tint,(floor(benthicStroke.w)==1.?ecoProps.y:(floor(benthicStroke.w)==4.?ecoProps.z:1.)))){gl_Position=vec4(2.,2.,2.,1.);return;}
   vec4 v=viewMatrix*vec4(centerW,1.);
   float z=-v.z;
   float lA=length(A),lB=length(B),lC=length(C);
@@ -1100,7 +1137,7 @@ const propsVertex = benthicPoseGLSL + coastalCovarianceFrame + /* glsl */`
    vDustHeight=coated?vec2(-2.-benthicStroke.w+dot(vEyeLocal.xyz,benthicStroke.xyz),dot(vRayLocal,benthicStroke.xyz)):vec2(2.,0.);
    vSurfNorm=coated?gradients*vEyeLocal.xyz:C/max(1.e-9,lC);
    vDomeNormal=coated?gradients*vRayLocal:vec3(0.);
-   vHaze=1.-exp(-dist*.00028);
+   vHaze=1.-exp(-dist*.00028*max(1.,hazeDensity));
    uvG=vec2(0.);vFrontOffset=vec3(0.);
    gl_Position=vec4(ndc,0.,1.);return;
   }
@@ -1123,7 +1160,7 @@ const propsVertex = benthicPoseGLSL + coastalCovarianceFrame + /* glsl */`
   // A round living axis has continuous shading across internodes.
   float living=step(1.,benthicStroke.w);
   vSurfNorm=normalize(mix(vSurfNorm,vec3(0.,1.,0.),living*.45));
-  vHaze=1.-exp(-length(cameraPosition-worldPos)*.00028);
+  vHaze=1.-exp(-length(cameraPosition-worldPos)*.00028*max(1.,hazeDensity));
   vDustHeight=coated?vec2(-2.-benthicStroke.w+dot(sCoord,benthicStroke.xyz),dot(front,benthicStroke.xyz)):vec2(2.,0.);
   // Coated wood is solid. Evaluate its rounded surface at the same point used
   // for pigment, depth and illumination. Other marks keep their authored normal.
@@ -1139,19 +1176,21 @@ const propsVertex = benthicPoseGLSL + coastalCovarianceFrame + /* glsl */`
   gl_Position=clip;
  }`;
 
-const propsShadowVertex = benthicPoseGLSL + /* glsl */`
+const propsShadowVertex = benthicPoseGLSL + propEcoGLSL + /* glsl */`
  attribute float bedShift;attribute vec4 propCenter,propColor;
  attribute vec3 propAxisA,propAxisB,propAxisC;
  varying vec2 vG;
  void main(){
-  if(propCenter.w < 0.0){
+  if(propCenter.w < 0.0 || length(propAxisC) < 0.014){
    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
    vG = vec2(9.0);
    return;
   }
-  vec3 centerW=propCenter.xyz+vec3(0.,bedShift,0.),A=propAxisA,B=propAxisB,C=propAxisC;
+  vec3 centerW=propCenter.xyz+vec3(0.,bedShift,0.);
+  vec3 A = propAxisA, B = propAxisB, C = propAxisC;
+  applyPropEco(centerW, A, B, C, length(propAxisC));
   vec3 tint=propColor.rgb;
-  if(!poseBenthos(centerW,A,B,C,tint,1.)){gl_Position=vec4(2.,2.,2.,1.);vG=vec2(9.);return;}
+  if(!poseBenthos(centerW,A,B,C,tint,(floor(benthicStroke.w)==1.?ecoProps.y:(floor(benthicStroke.w)==4.?ecoProps.z:1.)))){gl_Position=vec4(2.,2.,2.,1.);vG=vec2(9.);return;}
   vec3 wPos = centerW + A * position.x + B * position.y;
   vG = position.xy;
   gl_Position = projectionMatrix * viewMatrix * vec4(wPos, 1.0);
@@ -1161,7 +1200,7 @@ function makePropsGeometry(cap = 64) {
  const g = new T.InstancedBufferGeometry();
  g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
  g.setIndex([0, 1, 2, 0, 2, 3]);
- for (const [k, n] of [['bedShift',1], ['benthicStroke', 4], ['propCenter', 4], ['propAxisA', 3], ['propAxisB', 3], ['propAxisC', 3], ['propColor', 4]]) {
+ for (const [k, n] of [['bedShift',1], ['benthicStroke', 4], ['propCenter', 4], ['propAxisA', 3], ['propAxisB', 3], ['propAxisC', 3], ['propColor', 4], ['propEco', 1]]) {
   g.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(cap * n), n));
  }
  g.instanceCount = 0;
@@ -1182,9 +1221,10 @@ function uploadPropRows(mesh, rows) {
   g.setAttribute('propAxisB', new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
   g.setAttribute('propAxisC', new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
   g.setAttribute('propColor', new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
+  g.setAttribute('propEco', new T.InstancedBufferAttribute(new Float32Array(cap), 1));
   delete g._maxInstanceCount;
  }
- const cAttr = g.attributes.propCenter, aAttr = g.attributes.propAxisA, bAttr = g.attributes.propAxisB, nAttr = g.attributes.propAxisC, colAttr = g.attributes.propColor;
+ const cAttr = g.attributes.propCenter, aAttr = g.attributes.propAxisA, bAttr = g.attributes.propAxisB, nAttr = g.attributes.propAxisC, colAttr = g.attributes.propColor, ecoAttr = g.attributes.propEco;
  for (let idx = 0; idx < rows.length; idx++) {
   const e = rows[idx];
   const mark=e.benthic??e.deposit;
@@ -1194,11 +1234,12 @@ function uploadPropRows(mesh, rows) {
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
   nAttr.setXYZ(idx, e.nx, e.ny, e.nz);
   colAttr.setXYZW(idx, e.r, e.g, e.b, e.rough);
+  ecoAttr.setX(idx, e.ecoKind ?? 0);
  }
  if (rows.length > 0) {
   for(const name of movingAttributes)g.attributes[name].clearUpdateRanges();
   g.attributes.benthicStroke.needsUpdate=true;
-  cAttr.needsUpdate = aAttr.needsUpdate = bAttr.needsUpdate = nAttr.needsUpdate = colAttr.needsUpdate = true;
+  cAttr.needsUpdate = aAttr.needsUpdate = bAttr.needsUpdate = nAttr.needsUpdate = colAttr.needsUpdate = ecoAttr.needsUpdate = true;
  }
  g.instanceCount = rows.length;
  mesh.visible = rows.length > 0;
@@ -1262,9 +1303,12 @@ export class CoastalPropsView {
   const g = makePropsGeometry(64);
   const softG = makePropsGeometry(32);
   this.uniforms = {
+   ...wetlandSurfaceUniforms(),
    ...view.uniforms,
    benthicDay:{value:155},benthicDatum:{value:0},benthicHeading:{value:new T.Vector2()},
    benthicWaveA:{value:new T.Vector4()},benthicWaveB:{value:new T.Vector4()},
+   ecoProps: {value: new T.Vector4(1, 1, 1, 0)},
+   hazeDensity: view.uniforms.hazeDensity ?? {value: 1},
    sunDirection: view.uniforms.sunDirection,
    sunColor: view.uniforms.sunColor,
    hazeColor: view.uniforms.hazeColor
@@ -1341,7 +1385,7 @@ export class CoastalPropsView {
    fragmentShader: makeFrag(false)
   });
   this.shadowMaterial = new T.ShaderMaterial({
-   uniforms:this.uniforms,
+   uniforms: this.uniforms,
    colorWrite: false,
    depthWrite: true,
    depthTest: true,

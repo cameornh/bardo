@@ -6,6 +6,7 @@ import {ReedTransparency} from './reed-transparency.js';
 import {waveHeight} from './wave-surface.js';
 import {medium} from './water-optics.js';
 import {REED_TILE} from './wetland.js';
+import {wetlandSurfaceGLSL,wetlandSurfaceUniforms} from './wetland-surface.js';
 import {SPECIES_BY_ID} from './coastal-flora.js';
 import {
  HORIZON_TILE,
@@ -222,7 +223,7 @@ function crownGeometry(asset,materials,lod){
  g.instanceCount=0;return g;
 }
 
-const reedVertex=`
+ const reedVertex=wetlandSurfaceGLSL+`
  uniform vec4 marineAir;
  attribute vec3 along,sideways,tint,leafAxis;attribute vec4 foliageOptics,growthPose;
  #ifndef REED_RANGE_ONLY
@@ -231,7 +232,7 @@ const reedVertex=`
  #endif
  ${seasonVertex}
  attribute vec4 quadLod,skin,leafRoot,site,siteTrait,siteSlope;
- uniform vec2 viewport,clipHeights;uniform float reedWindTime,lodSpeedScale;uniform vec4 horizonWind;uniform int reedWaterSide;uniform bool reedMirrorPass;uniform sampler2D poses,angles;
+ uniform vec2 viewport,clipHeights;uniform float reedWindTime,reedWindAmp,lodSpeedScale,hazeDensity;uniform vec4 horizonWind,ecoFloraA,ecoFloraB;uniform int reedWaterSide;uniform bool reedMirrorPass;uniform sampler2D poses,angles;
  #if defined(CRISP_FOLIAGE) && REED_LOD < 2
  varying vec3 vBrush;
  #endif
@@ -246,6 +247,28 @@ const reedVertex=`
  vec3 rotateLeaf(vec3 v,float c,float s){return c*v+cross(leafAxis,v)*s+leafAxis*dot(leafAxis,v)*(1.-c);}
  mat3 basisAt(int row){return mat3(texelFetch(poses,ivec2(0,row),0).xyz,texelFetch(poses,ivec2(1,row),0).xyz,texelFetch(poses,ivec2(2,row),0).xyz);}
  float perceptualFade(float t){return t<=0.?0.:-log(max(.045,1.-.95*clamp(t,0.,1.)))/2.9957323;}
+ vec3 applyEcoFlora(vec3 col,vec3 sitePos){
+  if(abs(ecoFloraA.x-1.)<.001&&abs(ecoFloraA.y-1.)<.001&&ecoFloraA.z<.001&&ecoFloraA.w<.001&&dot(ecoFloraB,ecoFloraB)<.0001)return col;
+  float lum=dot(col,vec3(.299,.587,.114));
+  float isEvergreen=smoothstep(.26,.11,lum)*smoothstep(-.01,.04,col.g-col.r*.85);
+  float isRosy=smoothstep(.015,.08,min(col.r-col.g,col.b-col.g*.72));
+  float isBloom=clamp(smoothstep(.04,.16,col.b-col.g)+smoothstep(.08,.22,col.r-col.b)*smoothstep(.16,.38,lum),0.,1.);
+  float herb=clamp(1.-isEvergreen-isRosy*.65,0.,1.);
+  float vigor=mix(ecoFloraA.x,ecoFloraA.y,smoothstep(.55,-.15,sitePos.y));
+  float stress=clamp(ecoFloraA.z*.62+ecoFloraA.w*.68,0.,1.)*herb;
+  vec3 outC=col*(.88+.14*clamp(vigor,.45,1.45));
+  vec3 cured=vec3(dot(outC,vec3(.36,.42,.22)))*vec3(1.18,1.04,.74);
+  outC=mix(outC,cured,stress*.42);
+  float springF=clamp(ecoFloraB.x,0.,1.),autumnF=clamp(ecoFloraB.z,0.,1.),winterF=clamp(ecoFloraB.w,0.,1.);
+  outC=mix(outC,outC*vec3(.92,1.12,.94),springF*herb*.32);
+  outC=mix(outC,outC*vec3(1.16,1.02,1.14)+vec3(.025,.005,.04),springF*isBloom*.45);
+  outC=mix(outC,outC*vec3(1.12,.96,.78),autumnF*herb*.34);
+  outC=mix(outC,outC*vec3(1.24,.82,1.18)+vec3(.035,0.,.025),autumnF*isRosy*.65);
+  vec3 straw=vec3(dot(outC,vec3(.38,.44,.18)))*vec3(1.22,1.08,.76);
+  outC=mix(outC,straw,winterF*herb*.58);
+  outC=mix(outC,outC*.78,winterF*isBloom*.45);
+  return clamp(outC,vec3(0.),vec3(1.5));
+ }
  void main(){
   float distanceToRoot=length(cameraPosition-site.xyz);
   #ifndef REED_RANGE_ONLY
@@ -269,7 +292,7 @@ const reedVertex=`
    vSoft=clamp(siteSlope.w,.20,.94);
    #ifndef REED_RANGE_ONLY
     nW=normalize(mix(normalize(cross(width,axis)),vec3(0.,1.,0.),.35*vSoft));
-    dCol=siteTrait.yzw;
+    dCol=applyEcoFlora(siteTrait.yzw,site.xyz);
     optics=vec3(.26,siteTrait.x,siteSlope.z);
    #endif
   #else
@@ -277,9 +300,9 @@ const reedVertex=`
    float maxRange=siteTrait.w>1.?siteTrait.w:${farEnd.toFixed(1)};
    float treeF=clamp((maxRange-195.)/175.,0.,1.);
    float effDist=distanceToRoot*max(1.,lodSpeedScale);
-   float dFine=mix(7.,12.,treeF);
-   float d01Lo=mix(14.,24.,treeF),d01Hi=mix(24.,40.,treeF);
-   float d12Lo=mix(38.,64.,treeF),d12Hi=mix(64.,104.,treeF);
+   float dFine=mix(6.5,12.,treeF);
+   float d01Lo=mix(11.5,23.,treeF),d01Hi=mix(19.,38.,treeF);
+   float d12Lo=mix(28.,58.,treeF),d12Hi=mix(46.,94.,treeF);
    float t01=smoothstep(d01Lo,d01Hi,effDist);
    float t12=smoothstep(d12Lo,d12Hi,effDist);
    float tOut=perceptualFade(1.-smoothstep(maxRange*.68,maxRange,distanceToRoot));
@@ -300,6 +323,16 @@ const reedVertex=`
    #endif
    if(blend<=.001){gl_Position=vec4(2.,2.,2.,1.);return;}
    vec3 world=position,axis=along,width=sideways*widthGrow;float size=growthPose.x;
+   if(projectionMatrix[3][3]<.5&&abs(projectionMatrix[0][2])<.01&&abs(projectionMatrix[1][2])<.01){
+    vec4 siteV=viewMatrix*vec4(site.xyz,1.);
+    float siteRad=4.2*size+1.8;
+    float siteZ=-siteV.z;
+    if(siteZ<-siteRad){gl_Position=vec4(2.,2.,2.,1.);return;}
+    float effDepth=max(0.,siteZ);
+    if(any(greaterThan(abs(siteV.xy),(effDepth+siteRad)/abs(vec2(projectionMatrix[0][0],projectionMatrix[1][1]))+siteRad))){
+     gl_Position=vec4(2.,2.,2.,1.);return;
+    }
+   }
    float growth=organGrowth(foliageOptics.w,site.xz);
    if(growth<=.001){gl_Position=vec4(2.,2.,2.,1.);return;}
    axis*=growth;width*=growth;
@@ -329,10 +362,23 @@ const reedVertex=`
      }
      world=site.xyz+turn(world,c,s)*size;axis=turn(axis,c,s)*size;width=turn(width,c,s)*size;
      float relH=max(0.,world.y-site.y);
-     if(siteSlope.w>.01){
+     if(useWetlandSurface){
+      float latDist=length(world.xz-site.xz);
+      float effConform=siteSlope.w;
+      if(latDist>.65&&relH<.45)effConform=max(effConform,smoothstep(.65,1.35,latDist)*(1.-smoothstep(.18,.45,relH)));
+      if(effConform<=.01&&max(abs(site.x-landEye.x),abs(site.z-landEye.y))<10.5){
+       if(granular)world.y+=wetlandVertexSand(site.xz);
+      }else{
+       float hSite=landHeight(site.xz);
+       vec2 surfXZ=effConform>.01?world.xz:site.xz;
+       float hSurf=effConform>.01?landHeight(world.xz):hSite;
+       if(effConform>.01)world.y+=(hSurf-hSite)*effConform;
+       world.y+=wetlandSurfaceDelta(surfXZ,hSurf);
+      }
+     }else if(siteSlope.w>.01){
       world.y+=((world.x-site.x)*siteSlope.x+(world.z-site.z)*siteSlope.y)*siteSlope.w;
      }
-     float sway=.05*sin(reedWindTime*2.1+site.x*.45+site.z*.37);
+     float sway=.05*reedWindAmp*sin(reedWindTime*2.1+site.x*.45+site.z*.37);
      world.xz+=siteTrait.yz*(relH*relH*.13+relH*sway);
     }
    #else
@@ -350,10 +396,17 @@ const reedVertex=`
     width.xz*=radialF;axis.xz*=radialF;
     world=site.xyz+turn(world,c,s)*size;axis=turn(axis,c,s)*size;width=turn(width,c,s)*size;
     float relH=max(0.,world.y-site.y);
-    if(siteSlope.w>.01){
+    if(useWetlandSurface){
+     float hSite=landHeight(site.xz);
+     float effConform=siteSlope.w;
+     vec2 surfXZ=effConform>.01?world.xz:site.xz;
+     float hSurf=effConform>.01?landHeight(world.xz):hSite;
+     if(effConform>.01)world.y+=(hSurf-hSite)*effConform;
+     world.y+=wetlandSurfaceDelta(surfXZ,hSurf);
+    }else if(siteSlope.w>.01){
      world.y+=((world.x-site.x)*siteSlope.x+(world.z-site.z)*siteSlope.y)*siteSlope.w;
     }
-    float sway=.05*sin(reedWindTime*2.1+site.x*.45+site.z*.37);
+    float sway=.05*reedWindAmp*sin(reedWindTime*2.1+site.x*.45+site.z*.37);
     world.xz+=siteTrait.yz*(relH*relH*.13+relH*(.22+sway));
     axis.xz+=siteTrait.yz*(.24*length(axis));
     blend*=mix(.34,1.,intactF);
@@ -373,7 +426,7 @@ const reedVertex=`
     float vit=siteTrait.x>0.?siteTrait.x:1.;
     vec3 vitShift=mix(vec3(1.06,1.00,.84),vec3(.96,1.03,.97),clamp((vit-.7)/.45,0.,1.))*clamp(vit,.80,1.14);
     vec3 hueTint=vec3(1.+siteSlope.z*.55,1.+siteSlope.z*.20,1.-siteSlope.z*.60);
-    dCol=tint*(abs(vit-1.)<.001?vec3(1.):vitShift)*hueTint;
+    dCol=applyEcoFlora(tint*(abs(vit-1.)<.001?vec3(1.):vitShift)*hueTint,site.xyz);
     optics=foliageOptics.xyz;
    #endif
   #endif
@@ -431,12 +484,12 @@ const reedVertex=`
   #ifdef CRISP_FOLIAGE
    float ewa=clamp(sqrt(max(0.,xx*yy-xy*xy)/max(.0001,(xx+.24)*(yy+.24)-xy*xy)),.07,1.);
    #ifndef REED_RANGE_ONLY
-    float hazeV=1.-exp(-distanceToRoot*.00028);
+    float hazeV=1.-exp(-distanceToRoot*.00028*max(1.,hazeDensity));
    #endif
   #else
    float ewa=clamp(sqrt(max(0.,xx*yy-xy*xy)/max(.0001,(xx+.24)*(yy+.24)-xy*xy)),.16,1.);
    #ifndef REED_RANGE_ONLY
-    float hazeV=optics.y>.99&&optics.x<.01?1.-exp(-distanceToRoot*.0014):1.-exp(-distanceToRoot*.00065);
+    float hazeV=optics.y>.99&&optics.x<.01?1.-exp(-distanceToRoot*.0014*max(1.,hazeDensity)):1.-exp(-distanceToRoot*.00065*max(1.,hazeDensity));
    #endif
   #endif
   #ifndef REED_RANGE_ONLY
@@ -457,7 +510,14 @@ const reedVertex=`
    vec3 diffuseEnv=.5*(env(nL,1.)+env(-nL,1.))*ao;
    float backLit=pow(max(0.,dot(viewDir,-sunD)),2.4)*trans*(.45+.55*wrapLight);
    vec3 sunSpec=sunColor*pow(max(0.,dot(nFace,normalize(sunD+viewDir))),26.)*(.04+.08*(1.-trans));
-   float sunOcc=cloudBeam(worldPoint)*mix(.32,1.,sampleSolidShadow(worldPoint,nFace));
+   #if REED_LOD == 3
+    float sunOcc=1.;
+   #elif defined(HAS_FAST_SUN_SHADOW)
+    float sunOcc=distanceToRoot>max(shadowParams.y,shadowParams.z)+18.?1.:mix(.32,1.,sampleSolidShadowFast(worldPoint,nFace));
+   #else
+    float sunOcc=mix(.32,1.,sampleSolidShadow(worldPoint,nFace));
+   #endif
+    sunOcc*=cloudBeam(worldPoint);
    vec3 lit=dCol*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc)+sunSpec*sunOcc;
    vLit=mix(lit,hazeColor,hazeV);
    vec3 dustLight=rootSandColor*(diffuseEnv+sunColor*sunOcc*(.20+.51*max(0.,sunD.y)));
@@ -473,18 +533,24 @@ export class WetlandReeds{
   this.poses=new T.DataTexture(new Float32Array(16),4,1,T.RGBAFormat,T.FloatType);
   this.angles=new T.DataTexture(new Float32Array(1),1,1,T.RedFormat,T.FloatType);
   this.uniforms={
+   ...wetlandSurfaceUniforms(),
    ...view.oceanView.uniforms,
    ...view.uniforms,
    sunDirection:view.uniforms.sunDirection??{value:new T.Vector3(-.6,1,.5).normalize()},
    sunColor:view.uniforms.sunColor??{value:new T.Color(1.1,1.02,.88)},
    marineAir:{value:new T.Vector4()},
    hazeColor:view.uniforms.hazeColor??{value:new T.Color(.38,.45,.48)},
+   hazeDensity:view.uniforms.hazeDensity??{value:1},
    coastalWater:view.oceanView.uniforms?.coastalWater??{value:new T.Vector4(0,10.5,0,0)},
    rootDustAmount:{value:1},
    rootSandColor:view.groundMaterial?.uniforms?.color??{value:new T.Color(0xe8dec8)},
-   reedWindTime:{value:0},coastalDay:{value:155},
+   reedWindTime:{value:0},
+   reedWindAmp:{value:0},
+   coastalDay:{value:155},
    lodSpeedScale:{value:1},
    horizonWind:{value:new T.Vector4(0,0,0,1)},
+   ecoFloraA:{value:new T.Vector4(1,1,0,0)},
+   ecoFloraB:{value:new T.Vector4(0,0,0,0)},
    angles:{value:this.angles},
    poses:{value:this.poses},
    reedWaterSide:{value:0},
@@ -496,7 +562,9 @@ export class WetlandReeds{
   this.disturbedSites=new Map();this._lastSandVersion=0;
   this.group=new T.Scene();
   const hasLightingSun=lighting.includes('sunDirection');
-  this.transparency=new ReedTransparency(this.group,this.uniforms,reedVertex,waveHeight,lighting+medium+coastalDustGLSL+`
+  const hasFastShadow=hasLightingSun&&lighting.includes('sampleSolidShadowFast');
+  const fastDefine=hasFastShadow?'#define HAS_FAST_SUN_SHADOW 1\n':'';
+  this.transparency=new ReedTransparency(this.group,this.uniforms,reedVertex,waveHeight,fastDefine+lighting+medium+coastalDustGLSL+`
    #if defined(CRISP_FOLIAGE) && REED_LOD < 2
    vec3 botanicalDye(vec3 color){return color*exp2(reedMark*vBrush.z*vec3(.94,.79,.66));}
    #else
@@ -544,16 +612,23 @@ export class WetlandReeds{
     vec3 diffuseEnv=.5*(env(n,1.)+env(-n,1.))*ao;
     float backLit=pow(max(0.,dot(viewDir,-sunD)),2.4)*trans*(.45+.55*wrapLight);
     vec3 sunSpec=sunColor*pow(max(0.,dot(nFace,normalize(sunD+viewDir))),26.)*(.04+.08*(1.-trans));
-    float sunOcc=cloudBeam(worldPoint)*mix(.32,1.,sampleSolidShadow(worldPoint,nFace));
+    #if REED_LOD == 3
+     float sunOcc=1.;
+    #elif defined(HAS_FAST_SUN_SHADOW)
+     float sunOcc=length(worldPoint-cameraPosition)>max(shadowParams.y,shadowParams.z)+18.?1.:mix(.32,1.,sampleSolidShadowFast(worldPoint,nFace));
+    #else
+     float sunOcc=mix(.32,1.,sampleSolidShadow(worldPoint,nFace));
+    #endif
+    sunOcc*=cloudBeam(worldPoint);
     vec3 lit=coated*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc)+sunSpec*sunOcc;
     lit=mix(lit,hazeColor,haze);`:`
     vec3 lit=coated*(.5*(env(n,1.)+env(-n,1.))+.42+.32*abs(dot(n,normalize(vec3(-.6,1.,.5)))));
     lit=mix(lit,vec3(.38,.45,.48),haze);`}
     return waterToEye(lit);
    }
-   #endif`,hasLightingSun,hasLightingSun?lighting:'');
+   #endif`,hasLightingSun,hasLightingSun?(fastDefine+lighting):'');
  }
- draw(renderer,camera,side,underwater=false,base=null,skipHorizon=false){
+ draw(renderer,camera,side,underwater=false,base=null,skipHorizon=false,writeReedDepth=false){
   this.uniforms.reedMirrorPass.value=!!skipHorizon;
   const saved=(side<0||skipHorizon)?[]:null;
   if(saved){
@@ -588,7 +663,7 @@ export class WetlandReeds{
    }
   }
   try{
-   this.transparency.draw(renderer,camera,side,underwater,base);
+   this.transparency.draw(renderer,camera,side,underwater,base,writeReedDepth);
   }finally{
    this.uniforms.reedMirrorPass.value=false;
    if(saved){
@@ -809,11 +884,16 @@ export class WetlandReeds{
   const activeSand=sandTerrain!==undefined?sandTerrain:(view.activePhysics?.sandTerrain||null);
   if(!view.activePhysics&&this.disturbedSites.size>0)this.resetDisturbances();
   this.uniforms.coastalDay.value=land.climate?.dayOfYear??155;
-  this.uniforms.reedWindTime.value=(time||0)*Math.min(1.6,(wind?.speed||0)/6.8);
   const now=typeof performance!=='undefined'?performance.now():0;
   const rawDt=this.lastFrameMs!==undefined?Math.min(0.12,Math.max(0.004,(now-this.lastFrameMs)*0.001)):0.016;
   const dt=extDt!==undefined?extDt:rawDt;
   this.lastFrameMs=now;
+  const wSpdNow=Math.max(0,wind?.speed||0);
+  const clockDt=this._lastWindClock!==undefined&&time>=this._lastWindClock?Math.min(0.12,time-this._lastWindClock):0;
+  this._lastWindClock=time;
+  this._windPhase=(this._windPhase??0)+clockDt*Math.min(1.6,wSpdNow/6.8);
+  this.uniforms.reedWindTime.value=this._windPhase;
+  this.uniforms.reedWindAmp.value=Math.min(1,wSpdNow/5.5);
   if(this.stepDisturbed(dt,land,activeSand))this.signature=undefined;
   let instSpeed=0;
   if(this.prevCamPos){
@@ -856,6 +936,7 @@ export class WetlandReeds{
    for(const wd of windDmgByVar){if(wd){sumInt+=0.5*(wd.intactFrac+wd.heightScale);nInt++;}}
    if(nInt>0)avgIntact=Math.max(0.22,Math.min(1,sumInt/nInt));
   }
+  this.avgCanopyIntact=avgIntact;
   this.uniforms.horizonWind.value.set(Math.cos(wRad),Math.sin(wRad),Math.min(0.45,Math.max(0,wSpd-3.5)*0.022),avgIntact);
   const speedBucket=Math.round(speedScale*10);
   const slotsKey=this.cachedSlotsKey??'';
@@ -925,9 +1006,10 @@ export class WetlandReeds{
   const sp=this.cullSphere??=new T.Sphere();
   const inView=(x,y,z,r,d)=>{
    if(d<15.)return true;
-   const pad=r+Math.max(2.5,d*0.12);
+   const pad=r+Math.max(1.5,d*0.045);
    sp.center.set(x,y,z);sp.radius=pad;
    if(this.frustum.intersectsSphere(sp))return true;
+   if(y>=waterDatum+16.)return false;
    sp.center.set(x,2*waterDatum-y,z);
    return this.frustum.intersectsSphere(sp);
   };
@@ -1080,6 +1162,7 @@ export class WetlandReeds{
    }
    mesh.userData.activeVisible=rows.length>0;
    mesh.userData.minRootY=minRootY;
+   mesh.userData.minDist=minDist;
    mesh.visible=rows.length>0;
   }
  }
@@ -1135,24 +1218,32 @@ export class WetlandReeds{
   return nearest;
  }
   clear(){for(const mesh of this.group.children)mesh.geometry.dispose();this.group.clear();this.tiles.clear();this.macroTiles?.clear();this.horizonTiles?.clear();this.visible=[];this.filtered?.clear();this.disturbedSites?.clear();this._lastSandVersion=0;this.signature=undefined;}
-  drawShadows(renderer,shadowCamera){
+  drawShadows(renderer,shadowCamera,maxDistWorld=Infinity){
    if(!this.group.children.length)return;
    if(!this.shadowMaterials){
     const mkShadow=(withSkin)=>new T.ShaderMaterial({
      uniforms:this.uniforms,
      colorWrite:false,depthWrite:true,depthTest:true,side:T.DoubleSide,
-     vertexShader:`
+     vertexShader:wetlandSurfaceGLSL+`
       attribute vec3 along,sideways,leafAxis,growthPose;attribute vec4 foliageOptics;
       ${seasonVertex}
       attribute vec4 quadLod,skin,leafRoot,site,siteTrait,siteSlope;
-      uniform float reedWindTime;
+      uniform float reedWindTime,reedWindAmp;
       uniform sampler2D poses,angles;
       varying vec2 vG;
       vec3 turn(vec3 v,float c,float s){return vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);}
       vec3 rotateLeaf(vec3 v,float c,float s){return c*v+cross(leafAxis,v)*s+leafAxis*dot(leafAxis,v)*(1.-c);}
       mat3 basisAt(int row){return mat3(texelFetch(poses,ivec2(0,row),0).xyz,texelFetch(poses,ivec2(1,row),0).xyz,texelFetch(poses,ivec2(2,row),0).xyz);}
       void main(){
-       vec3 world=position,axis=along,width=sideways;float size=growthPose.x;
+       float size=growthPose.x;
+       if(projectionMatrix[3][3]>.5){
+        vec4 sClip=projectionMatrix*viewMatrix*vec4(site.xyz,1.);
+        vec2 padClip=vec2(abs(projectionMatrix[0][0]),abs(projectionMatrix[1][1]))*(4.2*size+2.5);
+        if(any(greaterThan(abs(sClip.xy),vec2(1.)+padClip))){
+         gl_Position=vec4(2.,2.,2.,1.);vG=vec2(9.);return;
+        }
+       }
+       vec3 world=position,axis=along,width=sideways;
        float growth=organGrowth(foliageOptics.w,site.xz);
        if(growth<=.001){gl_Position=vec4(2.,2.,2.,1.);return;}
        axis*=growth;width*=growth;
@@ -1170,7 +1261,7 @@ export class WetlandReeds{
          world=leafRoot.xyz+rotateLeaf(position-leafRoot.xyz,co,si);axis=rotateLeaf(axis,co,si);width=rotateLeaf(width,co,si);
         }
         world=frame*world+shift;axis=frame*axis;width=frame*width;
-       }`:''}
+       }
        if(growthPose.z<.5){
         if(foliageOptics.y<.98){
          float seedA=fract(sin(dot(site.xz,vec2(127.1,311.7)))*43758.5453);
@@ -1184,9 +1275,35 @@ export class WetlandReeds{
         if(siteSlope.w>.01){
          world.y+=((world.x-site.x)*siteSlope.x+(world.z-site.z)*siteSlope.y)*siteSlope.w;
         }
-        float sway=.05*sin(reedWindTime*2.1+site.x*.45+site.z*.37);
+        if(useWetlandSurface&&granular){
+         world.y+=wetlandVertexSand(site.xz);
+        }
+        float sway=.05*reedWindAmp*sin(reedWindTime*2.1+site.x*.45+site.z*.37);
         world.xz+=siteTrait.yz*(relH*relH*.13+relH*sway);
+       }`:`
+       float intactF=clamp(growthPose.y,.14,1.);
+       float hCollapse=clamp(growthPose.z,.22,1.);
+       if(foliageOptics.y<.98){
+        float seedA=fract(sin(dot(site.xz,vec2(127.1,311.7)))*43758.5453);
+        float seedB=fract(seedA*17.31);
+        float scaleXZ=.88+.24*seedA,scaleY=.90+.20*seedB;
+        world.xz*=scaleXZ;axis.xz*=scaleXZ;width.xz*=scaleXZ;
+        world.y*=scaleY;axis.y*=scaleY;width.y*=scaleY;
        }
+       world.y*=hCollapse;axis.y*=hCollapse;width.y*=hCollapse;
+       float radialF=mix(.52,1.,intactF);
+       width.xz*=radialF;axis.xz*=radialF;
+       world=site.xyz+turn(world,c,s)*size;axis=turn(axis,c,s)*size;width=turn(width,c,s)*size;
+       float relH=max(0.,world.y-site.y);
+       if(siteSlope.w>.01){
+        world.y+=((world.x-site.x)*siteSlope.x+(world.z-site.z)*siteSlope.y)*siteSlope.w;
+       }
+       if(useWetlandSurface&&granular){
+        world.y+=wetlandVertexSand(site.xz);
+       }
+       float sway=.05*reedWindAmp*sin(reedWindTime*2.1+site.x*.45+site.z*.37);
+       world.xz+=siteTrait.yz*(relH*relH*.13+relH*(.22+sway));
+       axis.xz+=siteTrait.yz*(.24*length(axis));`}
        vG=quadLod.xy*1.35;
        vec3 wPos=world+axis*vG.x+width*vG.y;
        gl_Position=projectionMatrix*viewMatrix*vec4(wPos,1.);
@@ -1195,21 +1312,40 @@ export class WetlandReeds{
     });
     this.shadowMaterials=[mkShadow(true),mkShadow(false)];
    }
+   const nearShadow=maxDistWorld<=22.0;
    const saved=[];
    for(const mesh of this.group.children){
     if(!mesh.visible)continue;
     if(mesh.userData.horizon){
      mesh.visible=false;saved.push({mesh,visible:true});
-    }else if(mesh.geometry.instanceCount>0){
+     continue;
+    }
+    const minDist=mesh.userData.minDist??0;
+    if(minDist>maxDistWorld+6.0||(nearShadow&&mesh.userData.lod===2)){
+     mesh.visible=false;saved.push({mesh,visible:true});
+     continue;
+    }
+    const g=mesh.geometry;
+    if(g.instanceCount>0){
      const origMat=mesh.material;
-     saved.push({mesh,mat:origMat});
+     const entry={mesh,mat:origMat};
+     if(mesh.userData.lod===0&&g.userData.primaryIndexCount&&g.drawRange.count!==g.userData.primaryIndexCount){
+      entry.drawStart=g.drawRange.start;
+      entry.drawCount=g.drawRange.count;
+      g.setDrawRange(0,g.userData.primaryIndexCount);
+     }
+     saved.push(entry);
      mesh.material=this.shadowMaterials[mesh.userData.lod<2?0:1];
     }
    }
-   if(saved.some(s=>s.mat))renderer.render(this.group,shadowCamera);
-   for(const s of saved){
-    if(s.visible)s.mesh.visible=true;
-    if(s.mat!==undefined)s.mesh.material=s.mat;
+   try{
+    if(saved.some(s=>s.mat))renderer.render(this.group,shadowCamera);
+   }finally{
+    for(const s of saved){
+     if(s.visible)s.mesh.visible=true;
+     if(s.mat!==undefined)s.mesh.material=s.mat;
+     if(s.drawCount!==undefined)s.mesh.geometry.setDrawRange(s.drawStart,s.drawCount);
+    }
    }
   }
   dispose(){this.clear();this.poses.dispose();this.angles.dispose();this.transparency.dispose();this.shadowMaterials?.forEach(m=>m.dispose());this.group.removeFromParent();}

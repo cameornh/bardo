@@ -94,7 +94,11 @@ export function installCoastalMaterials(library) {
   ['pen-shell', 'Stiff pen shell (Atrina)', '#302824', {porosity: 0.03, density: 2620, youngModulus: 5.5e10, tensileStrength: 4.5e6, roughness: 0.38, moisture: 0.20, fuelEnergy: 0, burnRate: 0}],
   ['crab-chitin', 'Crustacean carapace', '#b8a991', {porosity: 0.06, density: 1420, youngModulus: 2.8e9, tensileStrength: 1.2e7, roughness: 0.36, moisture: 0.28, fuelEnergy: 6e6, burnRate: 0.008}],
   ['fish-scale', 'Pelagic fish scales', '#9fb4bd', {porosity: 0.04, density: 1060, youngModulus: 6.5e7, roughness: 0.20, moisture: 0.72, waterContent: 0.68, fuelEnergy: 5e6, burnRate: 0.004}],
-  ['insect-chitin', 'Coastal insect chitin', '#383630', {porosity: 0.08, density: 1180, youngModulus: 3.5e9, tensileStrength: 1.5e7, roughness: 0.38, moisture: 0.18, fuelEnergy: 9e6, burnRate: 0.02}]
+  ['insect-chitin', 'Coastal insect chitin', '#383630', {porosity: 0.08, density: 1180, youngModulus: 3.5e9, tensileStrength: 1.5e7, roughness: 0.38, moisture: 0.18, fuelEnergy: 9e6, burnRate: 0.02}],
+  ['muhly-plume', 'Gulf muhly plume', '#b8688c', {...baseHerb, density: 260, roughness: 0.84, moisture: 0.10, burnRate: 0.044, fuelEnergy: 1.55e7}],
+  ['broomsedge-straw', 'Broomsedge straw', '#c89c56', {...baseHerb, density: 310, roughness: 0.85, moisture: 0.08, burnRate: 0.046, fuelEnergy: 1.65e7}],
+  ['pennywort-green', 'Dune pennywort leaf', '#4e8a3c', {...baseHerb, density: 680, youngModulus: 5.0e7, roughness: 0.32, porosity: 0.56, moisture: 0.68, waterContent: 0.64, burnRate: 0.005, fuelEnergy: 5.5e6}],
+  ['lupine-blue', 'Gulf lupine petal', '#6e78c8', {...baseHerb, density: 290, roughness: 0.50, moisture: 0.48, burnRate: 0.010, fuelEnergy: 6.2e6}]
  ];
 
  for (const [id, name, color, opts] of defs) {
@@ -124,8 +128,8 @@ function makeSegment(id, name, start, direction, length, radius, parentId, mater
   anchor: start.toArray(),
   type: 'flexure',
   looseness: 0,
-  stiffness: clamp(stiffness, 1.5, 95000),
-  damping: clamp(damping, 0.15, 9000),
+  stiffness: clamp(stiffness, 1.5, 450000),
+  damping: clamp(damping, 0.15, 65000),
   breakForce: clamp(breakForce, 18, 1e8)
  };
  section.marks = [];
@@ -297,10 +301,19 @@ function growSeaOats(id, name, seed) {
   const stiffness = weightMoment * 3.0 + 24 * Math.pow(radius / 0.035, 4) / height;
 
   const basal = makeSegment('base-' + t, 'Culm base ' + (t + 1), base, lowerDir, height * split, radius,
-   'ground', 'dune-culm', stiffness * 1.45, 2.2 * height, 1250);
+   'ground', 'dune-culm', stiffness * 1.45, 3.2 * height, 1250);
   const upper = makeSegment('tip-' + t, 'Panicle culm ' + (t + 1), basal.tip, upperDir, height * (1 - split), 0.025,
-   basal.section.id, 'dune-culm', stiffness * 0.38, 0.95 * height, 920);
+   basal.section.id, 'dune-culm', stiffness * 0.38, 1.4 * height, 920);
   asset.parts.push(basal.section, upper.section);
+
+  // Dense basal bunchgrass skirt framing each sea-oat clump
+  for (let s = 0; s < 6; s++) {
+   const phi = heading + s * GOLDEN + 0.3 * centered(rng);
+   const el = 0.22 + 0.42 * (s / 5);
+   addRibbon(basal.section, 'skirt-' + s, mountOnCapsule(basal.section, (0.04 + 0.16 * (s / 5)) * basal.length, phi),
+    new Vector3(Math.cos(phi) * Math.cos(el), Math.sin(el), Math.sin(phi) * Math.cos(el)),
+    UP, 0.34 + 0.20 * rng(), 0.050, -0.82, 0.80, s < 2 ? 'sea-oat-plume' : 'dune-culm', 0.78, 0.82);
+  }
 
   const leaves = 6 + Math.floor(3 * maturity);
   let az = heading + 0.6 * centered(rng);
@@ -369,9 +382,9 @@ function growBitterPanic(id, name, seed) {
   const stiffness = weightMoment * 3.0 + 24 * Math.pow(radius / 0.035, 4) / height;
 
   const basal = makeSegment('base-' + t, 'Glaucous stem ' + (t + 1), base, lowerDir, height * split, radius,
-   'ground', 'glaucous-blade', stiffness * 1.4, 2.0 * height, 1300);
+   'ground', 'glaucous-blade', stiffness * 1.4, 2.8 * height, 1300);
   const upper = makeSegment('tip-' + t, 'Panicle stem ' + (t + 1), basal.tip, upperDir, height * (1 - split), 0.025,
-   basal.section.id, 'glaucous-blade', stiffness * 0.38, 0.92 * height, 950);
+   basal.section.id, 'glaucous-blade', stiffness * 0.38, 1.3 * height, 950);
   asset.parts.push(basal.section, upper.section);
 
   const leaves = 7 + Math.floor(3 * maturity);
@@ -465,7 +478,7 @@ function growRailroadVine(id, name, seed) {
   const lenA = 0.88 + 0.24 * rng();
   const dirA = new Vector3(Math.cos(yawA), 0.022 + 0.016 * rng(), Math.sin(yawA)).normalize();
   const segA = makeSegment(`stolon-${r}a`, `Trailing stolon ${r + 1}A`, crown.tip, dirA, lenA, 0.026,
-   crown.section.id, 'vine-stem', 58, 3.6, 850);
+   crown.section.id, 'vine-stem', 58, 4.8, 2600);
   asset.parts.push(segA.section);
   dressStolon(segA, r, 'a', yawA, 5, true);
 
@@ -473,7 +486,7 @@ function growRailroadVine(id, name, seed) {
   const lenB = 0.82 + 0.28 * rng();
   const dirB = new Vector3(Math.cos(yawB), 0.016 + 0.014 * rng(), Math.sin(yawB)).normalize();
   const segB = makeSegment(`stolon-${r}b`, `Trailing stolon ${r + 1}B`, segA.tip, dirB, lenB, 0.025,
-   segA.section.id, 'vine-stem', 44, 3.0, 720);
+   segA.section.id, 'vine-stem', 44, 4.0, 2200);
   asset.parts.push(segB.section);
   dressStolon(segB, r, 'b', yawB, 5, true);
  }
@@ -667,7 +680,7 @@ function growNeedlerush(id, name, seed) {
   const coreLen = 0.38 + 0.10 * rng();
   const coreDir = axisVec(yaw, 0.14 + 0.10 * rng());
   const core = makeSegment('tussock-' + b, 'Rush bundle ' + (b + 1), base, coreDir, coreLen, 0.032,
-   'ground', 'rush-stem', 260, 3.0, 2200);
+   'ground', 'rush-stem', 260, 4.2, 2200);
   asset.parts.push(core.section);
 
   const culms = 14;
@@ -706,7 +719,7 @@ function growRosemary(id, name, seed) {
  const asset = {id, name, spacing: 0.055, duration: 3, parts: []};
  const rot = rng() * TAU;
  const trunk = makeSegment('trunk', 'Rosemary trunk', new Vector3(0, 0.015, 0), axisVec(rot, 0.16), 0.34 + 0.08 * rng(), 0.040,
-  'ground', 'scrub-bark', 1250, 9.5, 5800);
+  'ground', 'scrub-bark', 1650, 145, 7200);
  asset.parts.push(trunk.section);
 
  for (let b = 0; b < 3; b++) {
@@ -714,7 +727,7 @@ function growRosemary(id, name, seed) {
   const bLen = 0.52 + 0.18 * rng();
   const bDir = axisVec(yaw, 0.58 + 0.24 * rng());
   const branch = makeSegment('bough-' + b, 'Rosemary bough ' + (b + 1), trunk.tip, bDir, bLen, 0.028,
-   trunk.section.id, 'scrub-bark', 340, 4.2, 3200);
+   trunk.section.id, 'scrub-bark', 520, 48, 3800);
   asset.parts.push(branch.section);
 
   const tufts = 22;
@@ -743,10 +756,10 @@ function growSandLiveOak(id, name, seed) {
  const asset = {id, name, spacing: 0.09, duration: 3, parts: []};
  const leanAz = rng() * TAU;
  const lowerTrunk = makeSegment('trunk-base', 'Gnarled oak trunk', new Vector3(0, 0.02, 0), axisVec(leanAz, 0.28 + 0.12 * rng()),
-  1.25 + 0.35 * rng(), 0.160, 'ground', 'scrub-bark', 28000, 110, 82000);
+  1.25 + 0.35 * rng(), 0.160, 'ground', 'scrub-bark', 96000, 12000, 165000);
  const midStart = lowerTrunk.tip.clone().addScaledVector(lowerTrunk.dir, -0.20);
  const upperTrunk = makeSegment('trunk-mid', 'Upper oak trunk', midStart, axisVec(leanAz + 0.35 * centered(rng), 0.38 + 0.14 * rng()),
-  1.15 + 0.35 * rng(), 0.130, lowerTrunk.section.id, 'scrub-bark', 16500, 68, 52000);
+  1.15 + 0.35 * rng(), 0.130, lowerTrunk.section.id, 'scrub-bark', 58000, 7200, 105000);
  asset.parts.push(lowerTrunk.section, upperTrunk.section);
 
  // Basal flared buttress ribs around trunk foot
@@ -762,7 +775,7 @@ function growSandLiveOak(id, name, seed) {
   const bLen = (1.65 + 0.55 * rng()) * (b === 1 ? 1.15 : 0.94);
   const bDir = axisVec(yaw, 1.15 + 0.55 * rng());
   const bough = makeSegment('bough-' + b, 'Oak canopy bough ' + (b + 1), boughStart, bDir, bLen, 0.078,
-   upperTrunk.section.id, 'scrub-bark', 7200, 32, 26000);
+   upperTrunk.section.id, 'scrub-bark', 21000, 2500, 52000);
   asset.parts.push(bough.section);
 
   const clusters = 30;
@@ -793,15 +806,15 @@ function growSlashPine(id, name, seed) {
 
  const t0 = makeSegment('trunk-0', 'Lower pine trunk', new Vector3(0, 0.02, 0),
   axisVec(leanAz, 0.06 + 0.04 * rng()), 3.15 + 0.55 * rng(), 0.185,
-  'ground', 'pine-bark', 75000, 260, 150000);
+  'ground', 'pine-bark', 240000, 32000, 320000);
  const t1Start = t0.tip.clone().addScaledVector(t0.dir, -0.24);
  const t1 = makeSegment('trunk-1', 'Mid pine trunk', t1Start,
   axisVec(leanAz + 0.4 * centered(rng), 0.08 + 0.04 * rng()), 2.75 + 0.55 * rng(), 0.155,
-  t0.section.id, 'pine-bark', 48000, 175, 110000);
+  t0.section.id, 'pine-bark', 150000, 19500, 220000);
  const t2Start = t1.tip.clone().addScaledVector(t1.dir, -0.20);
  const t2 = makeSegment('trunk-2', 'Upper pine trunk', t2Start,
   axisVec(leanAz + 0.6 * centered(rng), 0.09 + 0.05 * rng()), 2.15 + 0.45 * rng(), 0.125,
-  t1.section.id, 'pine-bark', 26000, 95, 72000);
+  t1.section.id, 'pine-bark', 82000, 10500, 140000);
  asset.parts.push(t0.section, t1.section, t2.section);
 
  // Furrowed lower bark plates
@@ -840,7 +853,7 @@ function growSlashPine(id, name, seed) {
  for (const cfg of boughConfigs) {
   const boughStart = cfg.parent.tip.clone().addScaledVector(cfg.parent.dir, -cfg.startBack);
   const bough = makeSegment(cfg.id, cfg.label, boughStart,
-   axisVec(cfg.yaw, cfg.slope), cfg.len, cfg.rad, cfg.parent.section.id, 'pine-bark', 8500, 36, 28000);
+   axisVec(cfg.yaw, cfg.slope), cfg.len, cfg.rad, cfg.parent.section.id, 'pine-bark', 22000, 2600, 56000);
   asset.parts.push(bough.section);
 
   const tufts = 26;
@@ -871,11 +884,11 @@ function growSandPine(id, name, seed) {
 
  const t0 = makeSegment('trunk-0', 'Crooked sand-pine trunk', new Vector3(0, 0.02, 0),
   axisVec(leanAz, 0.22 + 0.08 * rng()), 2.55 + 0.65 * rng(), 0.155,
-  'ground', 'pine-bark', 48000, 170, 105000);
+  'ground', 'pine-bark', 145000, 18500, 210000);
  const t1Start = t0.tip.clone().addScaledVector(t0.dir, -0.20);
  const t1 = makeSegment('trunk-1', 'Upper crooked trunk', t1Start,
   axisVec(leanAz + 0.65 * centered(rng), 0.28 + 0.12 * rng()), 2.45 + 0.65 * rng(), 0.125,
-  t0.section.id, 'pine-bark', 26000, 95, 68000);
+  t0.section.id, 'pine-bark', 76000, 9600, 130000);
  asset.parts.push(t0.section, t1.section);
 
  // Persistent low lateral branch from lower trunk junction + two upper crown limbs
@@ -896,7 +909,7 @@ function growSandPine(id, name, seed) {
  for (const [lIdx, spec] of limbSpecs.entries()) {
   const limbStart = spec.parent.tip.clone().addScaledVector(spec.parent.dir, -0.16);
   const limb = makeSegment('limb-' + lIdx, 'Sand-pine limb ' + (lIdx + 1), limbStart,
-   axisVec(spec.yaw, spec.slope), spec.len, spec.rad, spec.parent.section.id, 'pine-bark', 7200, 30, 24000);
+   axisVec(spec.yaw, spec.slope), spec.len, spec.rad, spec.parent.section.id, 'pine-bark', 16500, 2000, 46000);
   asset.parts.push(limb.section);
   const sprays = 26;
   for (let i = 0; i < sprays; i++) {
@@ -930,7 +943,7 @@ function growWaxMyrtle(id, name, seed) {
   const base = new Vector3(reach * Math.cos(yaw), 0.015, reach * Math.sin(yaw));
   const len = 1.85 + 0.75 * rng();
   const stem = makeSegment('stem-' + s, 'Myrtle stem ' + (s + 1), base,
-   axisVec(yaw, 0.26 + 0.18 * rng()), len, 0.048, 'ground', 'scrub-bark', 2600, 26, 6500);
+   axisVec(yaw, 0.26 + 0.18 * rng()), len, 0.048, 'ground', 'scrub-bark', 3600, 380, 9200);
   asset.parts.push(stem.section);
 
   const sprays = 24;
@@ -1001,18 +1014,18 @@ function growGulfBluestem(id, name, seed) {
   const tipDir = axisVec(heading + 0.28 * centered(rng), 0.36 + 0.22 * rng());
 
   const basal = makeSegment('base-' + t, 'Bluestem culm ' + (t + 1), basePos, baseDir, height * 0.54, radius,
-   'ground', 'glaucous-blade', 78, 1.4, 620);
+   'ground', 'glaucous-blade', 78, 2.0, 620);
   const upper = makeSegment('tip-' + t, 'Bluestem plume ' + (t + 1), basal.tip, tipDir, height * 0.46, radius,
-   basal.section.id, 'bluestem-copper', 34, 0.8, 380);
+   basal.section.id, 'bluestem-copper', 34, 1.15, 380);
   asset.parts.push(basal.section, upper.section);
 
-  for (let i = 0; i < 6; i++) {
-   const u = 0.14 + 0.80 * (i / 5);
+  for (let i = 0; i < 11; i++) {
+   const u = 0.08 + 0.86 * (i / 10);
    const phi = heading + i * GOLDEN;
-   const el = 0.25 + 0.48 * u;
+   const el = 0.20 + 0.50 * u;
    addRibbon(basal.section, 'leaf-' + i, mountOnCapsule(basal.section, u * basal.length, phi),
     new Vector3(Math.cos(phi) * Math.cos(el), Math.sin(el), Math.sin(phi) * Math.cos(el)),
-    UP, 0.22 + 0.14 * rng(), 0.072, -0.58, 0.72, 'glaucous-blade', 0.68, 0.82);
+    UP, 0.24 + 0.16 * rng(), 0.068, -0.62, 0.72, i % 3 === 0 ? 'broomsedge-straw' : 'glaucous-blade', 0.68, 0.82);
   }
   for (let b = 0; b < 5; b++) {
    const u = 0.25 + 0.75 * (b / 4);
@@ -1117,18 +1130,18 @@ function growSmoothCordgrass(id, name, seed) {
   const height = (0.88 + 0.52 * (0.65 + 0.35 * rng()));
   const radius = 0.028;
   const basal = makeSegment('base-' + t, 'Cordgrass culm ' + (t + 1), basePos, axisVec(heading, 0.08 + 0.12 * rng()),
-   height * 0.58, radius, 'ground', 'cordgrass-blade', 180, 2.2, 1100);
+   height * 0.58, radius, 'ground', 'cordgrass-blade', 180, 3.1, 1100);
   const upper = makeSegment('tip-' + t, 'Cordgrass spike ' + (t + 1), basal.tip, axisVec(heading + 0.3 * centered(rng), 0.18 + 0.12 * rng()),
-   height * 0.42, radius * 0.90, basal.section.id, 'cordgrass-blade', 64, 1.1, 680);
+   height * 0.42, radius * 0.90, basal.section.id, 'cordgrass-blade', 64, 1.55, 680);
   asset.parts.push(basal.section, upper.section);
 
-  for (let i = 0; i < 5; i++) {
-   const u = 0.16 + 0.78 * (i / 4);
+  for (let i = 0; i < 9; i++) {
+   const u = 0.08 + 0.86 * (i / 8);
    const phi = heading + i * GOLDEN;
-   const el = 0.35 + 0.42 * u;
+   const el = 0.28 + 0.46 * u;
    addRibbon(basal.section, 'leaf-' + i, mountOnCapsule(basal.section, u * basal.length, phi),
     new Vector3(Math.cos(phi) * Math.cos(el), Math.sin(el), Math.sin(phi) * Math.cos(el)),
-    UP, 0.38 + 0.24 * rng(), 0.068, -0.68, 0.76, 'cordgrass-blade', 0.72, 0.78);
+    UP, 0.40 + 0.24 * rng(), 0.066, -0.70, 0.76, 'cordgrass-blade', 0.72, 0.78);
   }
   for (let i = 0; i < 2; i++) {
    const u = 0.22 + 0.60 * i;
@@ -1144,6 +1157,237 @@ function growSmoothCordgrass(id, name, seed) {
  return asset;
 }
 
+// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// 20. Saltmeadow Cordgrass (Spartina patens — dense swirling cowlick dune-flat grass)
+//     Lonard et al. (2010), FNAI Coastal Grassland / Dune Flat codominant.
+// ---------------------------------------------------------------------------
+function growSaltmeadowCordgrass(id, name, seed) {
+ const rng = randomSequence(seed);
+ const asset = {id, name, spacing: 0.05, duration: 3, parts: []};
+ const rot = rng() * TAU;
+
+ for (let t = 0; t < 3; t++) {
+  const heading = rot + t * TAU / 3 + 0.34 * centered(rng);
+  const reach = 0.035 + 0.035 * rng();
+  const basePos = new Vector3(reach * Math.cos(heading), 0.015, reach * Math.sin(heading));
+  const len = 0.40 + 0.22 * rng();
+  const culm = makeSegment('culm-' + t, 'Saltmeadow tuft ' + (t + 1), basePos,
+   axisVec(heading, 0.45 + 0.32 * rng()), len, 0.025, 'ground', 'cordgrass-blade', 44, 1.35, 520);
+  asset.parts.push(culm.section);
+
+  const blades = 22;
+  for (let i = 0; i < blades; i++) {
+   const u = 0.06 + 0.90 * (i / (blades - 1));
+   const swirlPhi = heading + 0.45 + i * GOLDEN * 0.45 + 0.22 * centered(rng);
+   const el = 0.14 + 0.44 * (1 - u * 0.45) + 0.12 * centered(rng);
+   const mat = (i >= 18) ? 'reed-husk' : (i % 4 === 0 ? 'dune-culm' : 'cordgrass-blade');
+   addRibbon(culm.section, 'blade-' + i, mountOnCapsule(culm.section, u * culm.length, swirlPhi),
+    new Vector3(Math.cos(swirlPhi) * Math.cos(el), Math.sin(el), Math.sin(swirlPhi) * Math.cos(el)),
+    UP, 0.28 + 0.20 * rng(), 0.056, -0.88, 0.84, mat, 0.72, 0.86);
+  }
+ }
+ return asset;
+}
+
+// ---------------------------------------------------------------------------
+// 21. Seashore Dropseed (Sporobolus virginicus — low creeping dune-toe turf grass)
+//     Lonard et al. (2013), FNAI Beach Dune & Coastal Grassland carpet species.
+// ---------------------------------------------------------------------------
+function growSeashoreDropseed(id, name, seed) {
+ const rng = randomSequence(seed);
+ const asset = {id, name, spacing: 0.05, duration: 3, parts: []};
+ const rot = rng() * TAU;
+
+ for (let t = 0; t < 3; t++) {
+  const heading = rot + t * TAU / 3 + 0.38 * centered(rng);
+  const reach = 0.03 + 0.04 * rng();
+  const basePos = new Vector3(reach * Math.cos(heading), 0.015, reach * Math.sin(heading));
+  const len = 0.26 + 0.12 * rng();
+  const culm = makeSegment('culm-' + t, 'Dropseed runner ' + (t + 1), basePos,
+   axisVec(heading, 0.72 + 0.35 * rng()), len, 0.025, 'ground', 'dune-culm', 36, 1.15, 480);
+  asset.parts.push(culm.section);
+
+  const blades = 14;
+  for (let i = 0; i < blades; i++) {
+   const u = 0.08 + 0.88 * (i / (blades - 1));
+   const phi = heading + i * GOLDEN;
+   const el = 0.26 + 0.62 * (1 - u * 0.3) + 0.12 * centered(rng);
+   const mat = i % 3 === 0 ? 'glaucous-blade' : 'dune-culm';
+   addRibbon(culm.section, 'blade-' + i, mountOnCapsule(culm.section, u * culm.length, phi),
+    new Vector3(Math.cos(phi) * Math.cos(el), Math.sin(el), Math.sin(phi) * Math.cos(el)),
+    UP, 0.18 + 0.12 * rng(), 0.068, -0.64, 0.76, mat, 0.74, 0.82);
+  }
+ }
+ return asset;
+}
+
+// ---------------------------------------------------------------------------
+// 22. Gulf Muhly Grass (Muhlenbergia capillaris — rosy-purple plumed coastal fountain grass)
+//     FNAI Coastal Grassland & Swale margin ornamental graminoid.
+// ---------------------------------------------------------------------------
+function growGulfMuhly(id, name, seed) {
+ const rng = randomSequence(seed);
+ const asset = {id, name, spacing: 0.05, duration: 3, parts: []};
+ const rot = rng() * TAU;
+
+ for (let t = 0; t < 3; t++) {
+  const heading = rot + t * TAU / 3 + 0.32 * centered(rng);
+  const reach = 0.04 + 0.04 * rng();
+  const basePos = new Vector3(reach * Math.cos(heading), 0.015, reach * Math.sin(heading));
+  const len = 0.38 + 0.16 * rng();
+  const base = makeSegment('base-' + t, 'Muhly tussock ' + (t + 1), basePos,
+   axisVec(heading, 0.28 + 0.16 * rng()), len, 0.027, 'ground', 'glaucous-blade', 62, 1.65, 560);
+  asset.parts.push(base.section);
+
+  for (let i = 0; i < 14; i++) {
+   const u = 0.06 + 0.65 * (i / 13);
+   const phi = heading + i * GOLDEN;
+   const el = 0.24 + 0.62 * u;
+   addRibbon(base.section, 'leaf-' + i, mountOnCapsule(base.section, u * base.length, phi),
+    new Vector3(Math.cos(phi) * Math.cos(el), Math.sin(el), Math.sin(phi) * Math.cos(el)),
+    UP, 0.34 + 0.20 * rng(), 0.045, -0.86, 0.80, i % 3 === 0 ? 'dune-culm' : 'glaucous-blade', 0.68, 0.88);
+  }
+  for (let p = 0; p < 12; p++) {
+   const u = 0.56 + 0.42 * (p / 11);
+   const phi = heading + p * GOLDEN + 0.2 * centered(rng);
+   const el = 0.62 + 0.52 * ((p % 4) / 3);
+   const root = mountOnCapsule(base.section, u * base.length, phi, p === 11 ? 0.22 : null);
+   addRibbon(base.section, 'panicle-' + p, root,
+    new Vector3(Math.cos(phi) * Math.cos(el), Math.sin(el), Math.sin(phi) * Math.cos(el)),
+    UP, 0.32 + 0.18 * rng(), 0.26, -0.45, 0.66, 'muhly-plume', 0.84, 0.70, (p % 2 ? 0.32 : -0.32));
+  }
+ }
+ return asset;
+}
+
+// ---------------------------------------------------------------------------
+// 23. Bushy Broomsedge (Andropogon glomeratus — golden-straw coastal grassland bunchgrass)
+//     FNAI Coastal Grassland & Moist Dune Swale thicket grass.
+// ---------------------------------------------------------------------------
+function growBroomsedge(id, name, seed) {
+ const rng = randomSequence(seed);
+ const asset = {id, name, spacing: 0.05, duration: 3, parts: []};
+ const rot = rng() * TAU;
+
+ for (let t = 0; t < 2; t++) {
+  const heading = rot + t * Math.PI + 0.42 * centered(rng);
+  const reach = 0.045 + 0.04 * rng();
+  const basePos = new Vector3(reach * Math.cos(heading), 0.015, reach * Math.sin(heading));
+  const height = 0.72 + 0.38 * rng();
+  const radius = 0.026;
+  const basal = makeSegment('base-' + t, 'Broomsedge culm ' + (t + 1), basePos, axisVec(heading, 0.14 + 0.12 * rng()),
+   height * 0.54, radius, 'ground', 'broomsedge-straw', 96, 2.2, 740);
+  const upper = makeSegment('tip-' + t, 'Broomsedge broom ' + (t + 1), basal.tip, axisVec(heading + 0.22 * centered(rng), 0.16 + 0.12 * rng()),
+   height * 0.46, 0.025, basal.section.id, 'bluestem-copper', 42, 1.15, 460);
+  asset.parts.push(basal.section, upper.section);
+
+  for (let i = 0; i < 12; i++) {
+   const u = 0.06 + 0.88 * (i / 11);
+   const phi = heading + i * GOLDEN;
+   const el = 0.24 + 0.56 * u;
+   addRibbon(basal.section, 'leaf-' + i, mountOnCapsule(basal.section, u * basal.length, phi),
+    new Vector3(Math.cos(phi) * Math.cos(el), Math.sin(el), Math.sin(phi) * Math.cos(el)),
+    UP, 0.28 + 0.18 * rng(), 0.060, -0.66, 0.74, i % 3 === 0 ? 'glaucous-blade' : 'broomsedge-straw', 0.70, 0.82);
+  }
+  for (let p = 0; p < 10; p++) {
+   const u = 0.16 + 0.82 * (p / 9);
+   const phi = heading + p * GOLDEN;
+   const brDir = new Vector3(Math.cos(phi) * 0.42, 0.90, Math.sin(phi) * 0.42).normalize();
+   addRibbon(upper.section, 'panicle-' + p, mountOnCapsule(upper.section, u * upper.length, phi, p === 9 ? 0.20 : null),
+    brDir, UP, 0.18 + 0.10 * rng(), 0.20, -0.26, 0.52, p % 2 === 0 ? 'broomsedge-straw' : 'bluestem-copper', 0.80, 0.72);
+  }
+ }
+ return asset;
+}
+
+// ---------------------------------------------------------------------------
+// 24. Beach Pennywort (Hydrocotyle bonariensis — creeping sand/swale umbrella-leaf herb)
+//     FNAI Beach Dune & Coastal Swale groundcover with glossy peltate parasols.
+// ---------------------------------------------------------------------------
+function growBeachPennywort(id, name, seed) {
+ const rng = randomSequence(seed);
+ const asset = {id, name, spacing: 0.05, duration: 3, parts: []};
+ const rot = rng() * TAU;
+
+ for (let s = 0; s < 3; s++) {
+  const yaw = rot + s * TAU / 3 + 0.36 * centered(rng);
+  const base = new Vector3(0.03 * Math.cos(yaw), 0.015, 0.03 * Math.sin(yaw));
+  const len = 0.38 + 0.20 * rng();
+  const dir = new Vector3(Math.cos(yaw), 0.03 + 0.03 * rng(), Math.sin(yaw)).normalize();
+  const stolon = makeSegment('stolon-' + s, 'Pennywort stolon ' + (s + 1), base, dir, len, 0.025,
+   'ground', 'vine-stem', 40, 2.4, 580);
+  asset.parts.push(stolon.section);
+
+  const localUp = worldDirToLocal(stolon.dir, UP);
+  const localSide = worldDirToLocal(stolon.dir, new Vector3(-Math.sin(yaw), 0, Math.cos(yaw)));
+  const upAz = Math.atan2(localUp.z, localUp.x);
+  for (let i = 0; i < 5; i++) {
+   const u = 0.16 + 0.80 * (i / 4);
+   const root = mountOnCapsule(stolon.section, u * stolon.length, upAz + (i % 2 ? 0.28 : -0.28));
+   const petDir = localUp.clone().multiplyScalar(0.92).addScaledVector(localSide, (i % 2 ? 0.32 : -0.32)).normalize();
+   addRibbon(stolon.section, `petiole-${s}-${i}`, root, petDir, localSide,
+    0.10 + 0.05 * rng(), 0.06, -0.10, 0.34, 'pennywort-green', 0.65, 0.60);
+   addDab(stolon.section, `parasol-${s}-${i}`, root, localUp, localSide,
+    0.056 + 0.018 * rng(), 0.86, 0.04, 0.22, 'pennywort-green');
+   if (i === 2 || i === 4) {
+    addDab(stolon.section, `umbel-${s}-${i}`, root, petDir, localSide, 0.038, 0.56, 0.06, 0.24, 'sea-oat-plume');
+   }
+  }
+ }
+ return asset;
+}
+
+// ---------------------------------------------------------------------------
+// 25. Gulf Coast Lupine (Lupinus westianus — Panhandle endemic indigo-spiked dune herb)
+//     FNAI Florida Panhandle Beach Dune / Scrub endemic (30.1°N Bay County dunes).
+// ---------------------------------------------------------------------------
+function growGulfLupine(id, name, seed) {
+ const rng = randomSequence(seed);
+ const asset = {id, name, spacing: 0.05, duration: 3, parts: []};
+ const rot = rng() * TAU;
+
+ const rosette = makeSegment('rosette', 'Silvery lupine crown', new Vector3(0, 0.015, 0), UP, 0.18, 0.028,
+  'ground', 'woolly-leaf', 140, 4.2, 920);
+ asset.parts.push(rosette.section);
+
+ for (let i = 0; i < 12; i++) {
+  const phi = rot + i * GOLDEN;
+  const el = 0.16 + 0.42 * (i / 11);
+  addRibbon(rosette.section, 'leaf-' + i, mountOnCapsule(rosette.section, 0.02 + 0.14 * (i / 11), phi),
+   new Vector3(Math.cos(phi) * Math.cos(el), Math.sin(el), Math.sin(phi) * Math.cos(el)),
+   UP, 0.16 + 0.06 * rng(), 0.26, -0.24, 0.42, 'woolly-leaf', 1.1, 0.36);
+ }
+
+ for (let r = 0; r < 2; r++) {
+  const yaw = rot + r * Math.PI * 0.92 + 0.4 * centered(rng);
+  const len = (r === 0 ? 0.38 : 0.30) + 0.12 * rng();
+  const raceme = makeSegment('raceme-' + r, 'Lupine flower spike ' + (r + 1), rosette.tip,
+   axisVec(yaw, 0.18 + 0.16 * rng()), len, 0.025, rosette.section.id, 'woolly-leaf', 56, 2.4, 560);
+  asset.parts.push(raceme.section);
+
+  for (let i = 0; i < 4; i++) {
+   const u = 0.06 + 0.28 * (i / 3);
+   const phi = yaw + i * GOLDEN;
+   addRibbon(raceme.section, 'bract-' + i, mountOnCapsule(raceme.section, u * raceme.length, phi),
+    new Vector3(Math.cos(phi) * 0.72, 0.68, Math.sin(phi) * 0.72), UP,
+    0.11, 0.26, -0.22, 0.40, 'woolly-leaf', 1.0, 0.45);
+  }
+  for (let f = 0; f < 12; f++) {
+   const u = 0.38 + 0.60 * (f / 11);
+   const phi = yaw + f * GOLDEN;
+   const flDir = new Vector3(Math.cos(phi) * 0.76, 0.65, Math.sin(phi) * 0.76).normalize();
+   const root = mountOnCapsule(raceme.section, u * raceme.length, phi, f === 11 ? 0.20 : null);
+   addRibbon(raceme.section, 'petal-' + f, root, flDir, UP,
+    0.062 + 0.014 * (1 - u * 0.4), 0.46, 0.12, 0.34, f % 4 === 1 ? 'dune-bloom-rose' : 'lupine-blue', 1.15, 0.32);
+  }
+ }
+ return asset;
+}
+
+// ---------------------------------------------------------------------------
+// Canonical Species Registry (indices 0..25) & Continuous Physiological Niche Functions
+// Calibrated to St. Andrews / Shell Island / Perdido Key FNAI transect zones.
 // ---------------------------------------------------------------------------
 export const COASTAL_SPECIES = [
  {
@@ -1178,8 +1422,8 @@ export const COASTAL_SPECIES = [
   guild: 'foredune',
   heightRange: [0.95, 1.9],
   spreadRadius: 1.9,
-  ramets: [2, 5],
-  minClearance: 0.68,
+  ramets: [3, 6],
+  minClearance: 0.50,
   allelopathic: false,
   conform: 0.0,
   maxRenderDist: 340,
@@ -1203,8 +1447,8 @@ export const COASTAL_SPECIES = [
   guild: 'foredune',
   heightRange: [0.85, 1.65],
   spreadRadius: 1.55,
-  ramets: [2, 4],
-  minClearance: 0.65,
+  ramets: [2, 5],
+  minClearance: 0.50,
   allelopathic: false,
   conform: 0.0,
   maxRenderDist: 330,
@@ -1524,8 +1768,8 @@ export const COASTAL_SPECIES = [
   guild: 'foredune',
   heightRange: [0.48, 0.88],
   spreadRadius: 1.30,
-  ramets: [2, 4],
-  minClearance: 0.55,
+  ramets: [3, 6],
+  minClearance: 0.44,
   allelopathic: false,
   conform: 0.0,
   maxRenderDist: 280,
@@ -1636,6 +1880,150 @@ export const COASTAL_SPECIES = [
    const stable = 1 - smooth((e.sandMobility - 0.26) / 0.16);
    const salt = 1 - smooth((e.salinity - 0.30) / 0.18);
    return shore * elev * moist * spray * stable * salt * (1 - 0.60 * e.rosemaryInhibition);
+  }
+ },
+ {
+  id: 'saltmeadow-cordgrass',
+  name: 'Saltmeadow cordgrass',
+  scientificName: 'Spartina patens',
+  guild: 'foredune',
+  heightRange: [0.35, 0.72],
+  spreadRadius: 1.45,
+  ramets: [3, 6],
+  minClearance: 0.42,
+  allelopathic: false,
+  conform: 0.0,
+  maxRenderDist: 245,
+  windSculpt: 0.16,
+  canopyTint: [0.30, 0.38, 0.16],
+  grow: growSaltmeadowCordgrass,
+  suitability(e) {
+   const shore = smooth((e.shoreDistance - 18.0) / 3.5);
+   const elev = band(e.elevation, 0.28, 4.6, 0.30);
+   const moist = band(e.moisture, 0.06, 0.68, 0.18);
+   const spray = 0.25 + 0.75 * band(e.saltSpray, 0.08, 1.05, 0.20);
+   const salt = 1 - smooth((e.salinity - 0.56) / 0.26);
+   return shore * elev * moist * spray * salt * (1 - 0.88 * e.rosemaryInhibition);
+  }
+ },
+ {
+  id: 'seashore-dropseed',
+  name: 'Seashore dropseed',
+  scientificName: 'Sporobolus virginicus',
+  guild: 'foredune',
+  heightRange: [0.18, 0.38],
+  spreadRadius: 1.30,
+  ramets: [3, 6],
+  minClearance: 0.40,
+  allelopathic: false,
+  conform: 0.45,
+  maxRenderDist: 175,
+  windSculpt: 0.08,
+  canopyTint: [0.32, 0.40, 0.20],
+  grow: growSeashoreDropseed,
+  suitability(e) {
+   const shore = smooth((e.shoreDistance - 14.5) / 2.6);
+   const elev = band(e.elevation, 0.45, 3.8, 0.28);
+   const moist = band(e.moisture, 0.02, 0.52, 0.18);
+   const spray = 0.30 + 0.70 * band(e.saltSpray, 0.16, 1.25, 0.22);
+   const mob = 0.35 + 0.65 * smooth((e.sandMobility - 0.05) / 0.28);
+   return shore * elev * moist * spray * mob * (1 - 0.90 * e.rosemaryInhibition);
+  }
+ },
+ {
+  id: 'gulf-muhly',
+  name: 'Gulf muhly grass',
+  scientificName: 'Muhlenbergia capillaris',
+  guild: 'wetland',
+  heightRange: [0.55, 1.05],
+  spreadRadius: 1.35,
+  ramets: [2, 5],
+  minClearance: 0.54,
+  allelopathic: false,
+  conform: 0.0,
+  maxRenderDist: 255,
+  windSculpt: 0.12,
+  canopyTint: [0.46, 0.28, 0.36],
+  grow: growGulfMuhly,
+  suitability(e) {
+   const shore = smooth((e.shoreDistance - 28.0) / 4.5);
+   const elev = band(e.elevation, 0.05, 2.8, 0.28);
+   const moist = band(e.moisture, 0.22, 0.76, 0.18);
+   const salt = 1 - smooth((e.salinity - 0.44) / 0.24);
+   const burial = 1 - smooth((e.sandMobility - 0.32) / 0.20);
+   return shore * elev * moist * salt * burial * (1 - 0.85 * e.rosemaryInhibition);
+  }
+ },
+ {
+  id: 'broomsedge',
+  name: 'Bushy broomsedge',
+  scientificName: 'Andropogon glomeratus',
+  guild: 'foredune',
+  heightRange: [0.70, 1.30],
+  spreadRadius: 1.40,
+  ramets: [2, 5],
+  minClearance: 0.50,
+  allelopathic: false,
+  conform: 0.0,
+  maxRenderDist: 285,
+  windSculpt: 0.12,
+  canopyTint: [0.44, 0.34, 0.18],
+  grow: growBroomsedge,
+  suitability(e) {
+   const shore = smooth((e.shoreDistance - 26.0) / 4.5);
+   const elev = band(e.elevation, 0.30, 4.5, 0.32);
+   const moist = band(e.moisture, 0.08, 0.64, 0.18);
+   const spray = 1 - smooth((e.saltSpray - 0.72) / 0.25);
+   const stable = 1 - smooth((e.sandMobility - 0.42) / 0.22);
+   return shore * elev * moist * spray * stable * (1 - 0.86 * e.rosemaryInhibition);
+  }
+ },
+ {
+  id: 'beach-pennywort',
+  name: 'Beach pennywort',
+  scientificName: 'Hydrocotyle bonariensis',
+  guild: 'pioneer',
+  heightRange: [0.12, 0.24],
+  spreadRadius: 1.35,
+  ramets: [2, 4],
+  minClearance: 0.56,
+  allelopathic: false,
+  conform: 0.90,
+  maxRenderDist: 165,
+  windSculpt: 0.0,
+  canopyTint: [0.22, 0.42, 0.16],
+  grow: growBeachPennywort,
+  suitability(e) {
+   const shore = smooth((e.shoreDistance - 16.0) / 3.0);
+   const elev = band(e.elevation, 0.15, 2.6, 0.26);
+   const moist = band(e.moisture, 0.18, 0.72, 0.18);
+   const flat = 1 - smooth((e.slope - 0.36) / 0.16);
+   const salt = 1 - smooth((e.salinity - 0.48) / 0.24);
+   return shore * elev * moist * flat * salt * (1 - 0.88 * e.rosemaryInhibition);
+  }
+ },
+ {
+  id: 'gulf-lupine',
+  name: 'Gulf Coast lupine',
+  scientificName: 'Lupinus westianus',
+  guild: 'foredune',
+  heightRange: [0.42, 0.85],
+  spreadRadius: 1.15,
+  ramets: [1, 3],
+  minClearance: 0.62,
+  allelopathic: false,
+  conform: 0.0,
+  maxRenderDist: 210,
+  windSculpt: 0.08,
+  canopyTint: [0.30, 0.34, 0.48],
+  grow: growGulfLupine,
+  suitability(e) {
+   const shore = smooth((e.shoreDistance - 22.0) / 3.5);
+   const elev = band(e.elevation, 0.85, 5.6, 0.36);
+   const dry = 1 - smooth((e.moisture - 0.36) / 0.18);
+   const spray = band(e.saltSpray, 0.08, 0.85, 0.20);
+   const mob = band(e.sandMobility, 0.03, 0.72, 0.18);
+   return shore * elev * dry * spray * mob * (1 - 0.88 * e.rosemaryInhibition);
   }
  }
 ];

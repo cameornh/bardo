@@ -85,9 +85,13 @@ export class WindSand{
   this.prepareCoast(material);
   this.lastWindSpeed=wind?.speed||0;
   const angle=wind.heading*Math.PI/180,wx=Math.cos(angle),wz=Math.sin(angle);
-  const excess=Math.min(70,Math.max(0,wind.speed-entrainment(material)));
+  const rainWet=Math.max(0,Math.min(1,this.landscape?.surfaceWetness??0));
+  const effMaterial=rainWet>0.01?{...material,moisture:Math.min(1,(material.moisture||0)+rainWet*0.42)}:material;
+  const rawExcess=Math.max(0,wind.speed-entrainment(effMaterial));
+  const stabMult=Number.isFinite(this.landscape?.sandMobilityMultiplier)?Math.max(0.5,Math.min(1.6,this.landscape.sandMobilityMultiplier)):1.0;
+  const excess=Math.min(70,rawExcess*stabMult*(1-0.82*rainWet));
   this.clock+=dt;
-  if(this.clock>=.08){if(excess||this.grains.length)this.transfer(wx,wz,excess,material,Math.min(.15,this.clock));this.clock%=.08;}
+  if(this.clock>=.08){if(excess||this.grains.length)this.transfer(wx,wz,excess,effMaterial,Math.min(.15,this.clock));this.clock%=.08;}
   this.credit=excess?Math.min(24,this.credit+dt*excess*11):0;
   for(let i=this.grains.length-1;i>=0;i--){
    const g=this.grains[i];driftGrain(g,dt,wind,wx,wz);g.x=wrap(g.x);g.z=wrap(g.z);

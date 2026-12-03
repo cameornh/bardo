@@ -23,7 +23,7 @@ import {AuthoredWaveContacts} from './authored-wave-contacts.js';
 import {looseKind} from './loose-matter.js';
 import {windAt} from './wind.js';
 import {Wetland} from './wetland.js';
-import {DEFAULT_COASTAL_CLIMATE,climateAtmosphere} from './coastal-climate.js';
+import {DEFAULT_COASTAL_CLIMATE,climateAtmosphere,gulfTideState,lunarGeometry,seasonalRegime} from './coastal-climate.js';
 import {WindSand} from './wind-sand.js';
 import {WindSea} from './ocean.js';
 import {implicitStamp} from './implicit-surface.js';
@@ -54,9 +54,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  <fieldset><legend>Sound</legend><label class="studio-check"><input id="studio-sound" type="checkbox" checked> Enable studio sound</label><label>Volume<input id="studio-volume" type="range" min="0" max="100" step="1" value="60"></label><output id="studio-sound-status" aria-live="polite"></output>${test.auditions?`<div id="studio-auditions">${test.spaces?'<label>Listening space<select id="studio-space">'+test.spaces.map(s=>'<option value="'+s.id+'">'+escape(s.name)+'</option>').join('')+'</select></label>':''}<div class="studio-audition-buttons">${test.auditions.map(({label})=>'<button type="button">'+escape(label)+'</button>').join('')}</div><output id="studio-audition-result" aria-live="polite"></output></div>`:''}</fieldset>
  <fieldset><legend>Asset library</legend><label>Asset<select id="studio-assets"></select></label><div class="studio-row"><button id="studio-new">New</button><button id="studio-copy-asset">Duplicate</button><button id="studio-edit">Edit asset</button></div><label id="studio-view-preset-row" hidden>Frame from<select id="studio-view-preset"><option value="">Current angle</option><option value="threeQuarter">Three-quarter</option><option value="front">Front</option><option value="side">Side</option><option value="top">Top</option></select></label><label>Name<input id="studio-asset-name" maxlength="100"></label><details id="studio-stage"><summary>Stage placement</summary><label>Uniform size (×)<input id="studio-stage-size" type="number" step=".05" min=".01" max="100" value="1"></label>${['offset','rotation'].map(kind=>'<label>'+(kind==='offset'?'Offset from placement point (m)':'Orientation (°)')+'<span class="studio-vector">'+['X','Y','Z'].map(axis=>'<span class="studio-stage-axis"><small>'+axis+'</small><input type="number" aria-label="Stage '+kind+' '+axis+'" id="studio-stage-'+kind+axis+'" step="'+(kind==='offset'?'.1':'1')+'" value="0"></span>').join('')+'</span></label>').join('')}</details><div class="studio-row"><button id="studio-place">Place selected asset</button><button id="studio-frame">Frame placements</button></div><div class="studio-row"><button id="studio-export-asset">Export asset</button><button id="studio-import-asset">Add from file</button><input id="studio-asset-file" type="file" accept="application/json,.json" hidden></div>${familyControls}<small id="studio-library-note">Edits update all placements of an asset. Duplicate it for an independent version.</small></fieldset>
  ${assemblyControls}
- <fieldset id="studio-world-controls"><legend>World</legend><label><input type="checkbox" id="studio-walk">First person</label>${test.seed===undefined?'':`<label>Garden seed<input id="studio-garden-seed" type="number" min="0" max="4294967295" step="1" value="${seed}" required></label><button id="studio-regrow">Regrow test</button><details open id="studio-climate-controls"><summary>Climate &amp; coastal fields</summary><label>Transect view<select id="studio-transect"><option value="overview">Coastal transect overview</option><option value="beach">Gulf beach &amp; berm pioneers</option><option value="wash">Pebbles and shells at the wash line</option><option value="wildlife">Shore wildlife</option><option value="nearshore">Nearshore wildlife &amp; seafloor</option><option value="school">Baitfish school</option><option value="meadow">Turtle grass meadow</option><option value="ledge">Sea-whip ledge</option><option value="foredune">Foredune crest &amp; sea oats</option><option value="swale">Interdunal swale pond &amp; reeds</option><option value="scrub">Backdune rosemary &amp; sand live oak</option><option value="palms">Maritime palm hammock</option></select></label><button id="studio-find-fauna" type="button">Find wildlife</button><label>Coastal field overlay<select id="studio-coastal-overlay"><option value="natural">Natural appearance</option><option value="moisture">Soil moisture &amp; water table</option><option value="saltSpray">Marine salt spray</option><option value="windExposure">Wind speedup &amp; lee shelter</option><option value="sandMobility">Aeolian sand mobility</option><option value="salinity">Groundwater salinity</option></select></label><label>Solar hour (h)<output id="studio-climate-solarHour-label"></output><input id="studio-climate-solarHour" type="range" min="0" max="24" step=".1"></label><label>Day of year<output id="studio-climate-dayOfYear-label"></output><input id="studio-climate-dayOfYear" type="range" min="1" max="365" step="1"></label><label>Tide / sea level (m)<output id="studio-climate-seaLevelOffset-label"></output><input id="studio-climate-seaLevelOffset" type="range" min="-.5" max="1" step=".02"></label><label>Annual rainfall (m/yr)<output id="studio-climate-precipitation-label"></output><input id="studio-climate-precipitation" type="range" min=".2" max="3.5" step=".05"></label><label>Cloud cover<output id="studio-climate-cloudCover-label"></output><input id="studio-climate-cloudCover" type="range" min="0" max="1" step=".02"></label><label>Surface pressure (hPa)<output id="studio-climate-surfacePressure-label"></output><input id="studio-climate-surfacePressure" type="range" min="940" max="1045" step="1"></label><output id="studio-climate-readout" class="studio-field-readout"></output><output id="studio-ecology-readout" class="studio-field-readout"></output></details>`}<label>Ground material<select id="studio-ground"></select></label><label>Wind speed (m/s)<output id="studio-wind-speed-label"></output><input id="studio-wind-speed" type="range" min="0" max="${MAX_WIND_SPEED}" step=".5"></label><label>Wind heading (°)<output id="studio-wind-heading-label"></output><input id="studio-wind-heading" type="range" min="-180" max="180" step="1"></label><label>Wind turbulence<output id="studio-wind-turbulence-label"></output><input id="studio-wind-turbulence" type="range" min="0" max="1" step=".05"></label><button data-world-tool="splash" id="studio-splash">Ground impulse</button><button data-world-tool="lift" id="studio-lift">Grab / drop sphere</button><label>Grab radius (m)<output id="studio-grab-radius-label">0.45</output><input id="studio-grab-radius" type="range" min=".12" max="2.4" step=".01" value=".45"></label><label>Ground impulse force (N)<output id="studio-impact-label">5000</output><input id="studio-impact" type="range" min="100" max="50000" step="100" value="5000"></label><label>Placed object<select id="studio-instances"></select></label><div class="studio-row"><button id="studio-copy-instance">Duplicate placement</button><button id="studio-delete-instance">Remove</button></div><small>Wind drives waves and loose sand. Press Play to apply wind and water forces to parts and joints. Heading 0° blows toward +X, 90° toward +Z.</small></fieldset>
+ <fieldset id="studio-world-controls"><legend>World</legend><label><input type="checkbox" id="studio-walk">First person</label>${test.seed===undefined?'':`<label>Garden seed<input id="studio-garden-seed" type="number" min="0" max="4294967295" step="1" value="${seed}" required></label><button id="studio-regrow">Regrow test</button><details open id="studio-climate-controls"><summary>Climate &amp; coastal fields</summary><label>Transect view<select id="studio-transect"><option value="overview">Coastal transect overview</option><option value="beach">Gulf beach &amp; berm pioneers</option><option value="wash">Pebbles and shells at the wash line</option><option value="wildlife">Shore wildlife</option><option value="nearshore">Nearshore wildlife &amp; seafloor</option><option value="school">Baitfish school</option><option value="meadow">Turtle grass meadow</option><option value="ledge">Sea-whip ledge</option><option value="foredune">Foredune crest &amp; sea oats</option><option value="swale">Interdunal swale pond &amp; reeds</option><option value="scrub">Backdune rosemary &amp; sand live oak</option><option value="palms">Maritime palm hammock</option></select></label><button id="studio-find-fauna" type="button">Find wildlife</button><label>Coastal field overlay<select id="studio-coastal-overlay"><option value="natural">Natural appearance</option><option value="moisture">Soil moisture &amp; water table</option><option value="saltSpray">Marine salt spray</option><option value="windExposure">Wind speedup &amp; lee shelter</option><option value="sandMobility">Aeolian sand mobility</option><option value="salinity">Groundwater salinity</option><option value="nutrients">Marine-to-dune nutrient flux</option><option value="primaryProd">Primary productivity &amp; vigor</option></select></label><label>Ecosystem cycle<select id="studio-eco-cycle"><option value="manual">Manual climate (steady)</option><option value="realtime">Live diurnal &amp; tide (1×)</option><option value="diurnal">Diurnal &amp; tidal cycle (240×)</option><option value="seasonal">Seasonal phenology (1 yr / 90 s)</option></select></label><label>Weather regime<select id="studio-weather-regime"><option value="steady">Manual sliders (steady)</option><option value="auto">Auto Gulf synoptic cycle</option><option value="fair">Fair · Gulf sea breeze</option><option value="fog">Coastal marine fog</option><option value="cold-front">Passing cold front</option><option value="thunderstorm">Subtropical thunderstorm</option><option value="tropical-storm">Gulf tropical storm</option><option value="hurricane">Major Gulf hurricane</option></select></label><div class="studio-row"><button id="studio-lightning-btn" type="button">Trigger lightning</button></div><label>Solar hour (h)<output id="studio-climate-solarHour-label"></output><input id="studio-climate-solarHour" type="range" min="0" max="24" step=".1"></label><label>Day of year<output id="studio-climate-dayOfYear-label"></output><input id="studio-climate-dayOfYear" type="range" min="1" max="365" step="1"></label><label>Tide / sea level (m)<output id="studio-climate-seaLevelOffset-label"></output><input id="studio-climate-seaLevelOffset" type="range" min="-.5" max="1" step=".02"></label><label>Annual rainfall (m/yr)<output id="studio-climate-precipitation-label"></output><input id="studio-climate-precipitation" type="range" min=".2" max="3.5" step=".05"></label><label>Cloud cover<output id="studio-climate-cloudCover-label"></output><input id="studio-climate-cloudCover" type="range" min="0" max="1" step=".02"></label><label>Surface pressure (hPa)<output id="studio-climate-surfacePressure-label"></output><input id="studio-climate-surfacePressure" type="range" min="940" max="1045" step="1"></label><output id="studio-climate-readout" class="studio-field-readout"></output><output id="studio-ecology-readout" class="studio-field-readout"></output></details>`}<label>Ground material<select id="studio-ground"></select></label><label>Wind speed (m/s)<output id="studio-wind-speed-label"></output><input id="studio-wind-speed" type="range" min="0" max="${MAX_WIND_SPEED}" step=".5"></label><label>Wind heading (°)<output id="studio-wind-heading-label"></output><input id="studio-wind-heading" type="range" min="-180" max="180" step="1"></label><label>Wind turbulence<output id="studio-wind-turbulence-label"></output><input id="studio-wind-turbulence" type="range" min="0" max="1" step=".05"></label><button data-world-tool="splash" id="studio-splash">Ground impulse</button><button data-world-tool="lift" id="studio-lift">Grab / drop sphere</button><label>Grab radius (m)<output id="studio-grab-radius-label">0.45</output><input id="studio-grab-radius" type="range" min=".12" max="2.4" step=".01" value=".45"></label><label>Ground impulse force (N)<output id="studio-impact-label">5000</output><input id="studio-impact" type="range" min="100" max="50000" step="100" value="5000"></label><label>Placed object<select id="studio-instances"></select></label><div class="studio-row"><button id="studio-copy-instance">Duplicate placement</button><button id="studio-delete-instance">Remove</button></div><small>Wind drives waves and loose sand. Press Play to apply wind and water forces to parts and joints. Heading 0° blows toward +X, 90° toward +Z.</small></fieldset>
  <fieldset id="studio-asset-controls" hidden><legend>Sculpt / paint</legend><label>Part<select id="studio-parts"></select></label><div class="studio-row"><button id="studio-add-part">Add part</button><button id="studio-delete-part">Remove part</button></div><label>Part name<input id="studio-part-name" maxlength="100"></label><label>Blend with adjacent parts<output id="studio-part-blend-label"></output><input id="studio-part-blend" aria-label="Blend with adjacent parts" type="range" min="0" max="1" step=".01"></label><label>Tool<select id="studio-tool"><option value="camera">Camera</option><option value="select" selected>Select</option><option value="nudge">Nudge with force</option><option value="field">Material interaction</option><option value="add">Add volume</option><option value="subtract">Carve</option><option value="paint">Paint material</option>${toolOptions}<option value="insert">Place library selection</option><option value="translate">Move</option><option value="rotate">Rotate</option><option value="scale">Scale</option></select></label><label>Brush shape<select id="studio-shape"><option value="sphere">Sphere / ellipsoid</option><option value="box">Box</option><option value="capsule">Capsule</option></select></label><label>Brush radius (m)<output id="studio-radius-label">0.35</output><input id="studio-radius" type="range" min=".05" max="2" step=".01" value=".35"></label><label>Soft blend (m)<input id="studio-blend" type="range" min="0" max=".6" step=".01" value=".12"></label>${brushControls}<label>Surface spacing (m)<input id="studio-spacing" type="number" min=".05" max=".5" step=".01"></label><label class="studio-check"><input id="studio-gpu" type="checkbox" checked> GPU sculpt sampling, when validated</label><small>Brushes use the selected part’s local axes. Hold Shift to swap Add and Carve. Use [ and ] to resize the brush.</small></fieldset>
- <fieldset><legend id="studio-pose-title">Placement transform</legend><div id="studio-world-tools" class="studio-row"><button data-world-tool="camera">Camera</button><button data-world-tool="translate">Move</button><button data-world-tool="rotate">Rotate</button><button data-world-tool="scale">Scale</button><button data-world-tool="select">Select</button><button data-world-tool="nudge">Nudge</button></div>${poseInputs()}<div id="studio-pivot-controls" hidden><label>Part pivot (m)<span class="studio-vector">${['X','Y','Z'].map((axis,i)=>`<input type="number" step=".05" aria-label="Pivot ${axis}" data-pivot="${i}">`).join('')}</span></label><small>Pivot is in the asset's local coordinates. Part animation rotates and scales around it.</small></div></fieldset>
+ <fieldset><legend id="studio-pose-title">Placement transform</legend><div id="studio-world-tools" class="studio-row"><button data-world-tool="stage">Stage</button><button data-world-tool="camera">Camera</button><button data-world-tool="translate">Move</button><button data-world-tool="rotate">Rotate</button><button data-world-tool="scale">Scale</button><button data-world-tool="select">Select</button><button data-world-tool="nudge">Nudge</button></div>${poseInputs()}<div id="studio-pivot-controls" hidden><label>Part pivot (m)<span class="studio-vector">${['X','Y','Z'].map((axis,i)=>`<input type="number" step=".05" aria-label="Pivot ${axis}" data-pivot="${i}">`).join('')}</span></label><small>Pivot is in the asset's local coordinates. Part animation rotates and scales around it.</small></div></fieldset>
  ${fieldControls}
  <fieldset><legend>Physics preview</legend><div class="studio-row"><button id="studio-physics-reset">Reset physics</button><button id="studio-nudge">Nudge tool</button></div><label>Gravity (m/s²)<input id="studio-gravity" type="number" min="0" max="30" step=".1" value="9.81"></label><label>Drag strength (N per metre)<input id="studio-force-strength" type="number" min="1" max="100000" step="100" value="5000"></label><label>Force continues after release (s)<input id="studio-force-duration" type="number" min="0" max="5" step=".05" value=".25"></label><label class="studio-check"><input id="studio-motors" type="checkbox" checked> Apply joint animation forces</label><small>Press Play physics, then drag a surface to apply force there. Longer drags apply more force, up to 100,000 N. Holding sustains it; off-centre forces also turn the part. Reset returns to the authored arrangement.</small><pre id="studio-physics-status">Physics is stopped. Authoring poses are preserved.</pre></fieldset>
  <fieldset><legend>Selected part · body / joint</legend><label>Part<select id="studio-physics-part"></select></label><label class="studio-check"><input id="studio-fixed" type="checkbox"> Anchor this part in the world</label><label>Connect to<select id="studio-joint-parent"></select></label><label>Joint type<select id="studio-joint-type"><option value="ball">Ball joint</option><option value="flexure">Elastic flexure</option><option value="hinge">Hinge</option><option value="spring">Stretchable spring</option><option value="fixed">Fixed connection</option></select></label><label class="studio-check"><input id="studio-joint-contacts" type="checkbox"> Collide with parent part</label><label>Anchor in asset coordinates (m)<span class="studio-vector"><input data-anchor="0" type="number" step=".05" aria-label="Joint anchor X"><input data-anchor="1" type="number" step=".05" aria-label="Joint anchor Y"><input data-anchor="2" type="number" step=".05" aria-label="Joint anchor Z"></span></label><button id="studio-anchor-pivot">Use part pivot</button><label>Hinge axis<span class="studio-vector"><input data-joint-axis="0" type="number" min="-1" max="1" step=".1" aria-label="Hinge axis X"><input data-joint-axis="1" type="number" min="-1" max="1" step=".1" aria-label="Hinge axis Y"><input data-joint-axis="2" type="number" min="-1" max="1" step=".1" aria-label="Hinge axis Z"></span></label><label>Angular looseness (°)<input id="studio-joint-looseness" type="number" min="0" max="180" step="1"></label><label>Angular elasticity (N·m/rad)<input id="studio-joint-stiffness" type="number" min="0" max="100000" step="10"></label><label>Angular damping (N·m·s/rad)<input id="studio-joint-damping" type="number" min="0" max="10000" step="1"></label><label>Spring extension stiffness (N/m)<input id="studio-joint-extensionStiffness" type="number" min="1" max="1000000" step="100"></label><label>Joint breaking load (N)<input id="studio-joint-breakForce" type="number" min="1" max="1000000000" step="100"></label><small id="studio-joint-note"></small></fieldset>
@@ -104,7 +104,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   }
  });
  const sea=new WindSea(),sand=new WindSand(),authoredWater=new AuthoredWaveContacts();
- let sandTime=0;
+ let sandTime=0,ecoCycleMode='manual',weatherMode='steady',autoEngagedWeather=false,baseSeaLevelOffset=0,baseClimateSnap=null,baseWindSnap=null,ecoDayCarry=0,lastAtmSyncMs=0,lastSeaWindMs=0,lastSeaWindSpd=-1,lastSeaWindHdg=999,lastSeaWindTurb=-1;
  const sound=new StudioSound(view,test.roomLayout);
  const toggleSound=$('sound'),soundStatus=$('sound-status');
  try{toggleSound.checked=sessionStorage.getItem('studio-sound-muted')!=='yes';}catch{}
@@ -176,10 +176,18 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  window.addEventListener('pagehide',()=>{for(const type of ['pointerdown','click','keydown'])document.removeEventListener(type,unlockAudio,true);document.removeEventListener('visibilitychange',handleAudioVisibility);sound.stop();},{once:true});
  const wind=()=>library.world.wind||{speed:0,heading:0};
  const climate=()=>library.world.climate;
+ function captureBaseWeather(){
+  const c=climate();
+  if(!c)return;
+  baseSeaLevelOffset=c.seaLevelOffset??0;
+  baseClimateSnap={...c};
+  baseWindSnap={...wind()};
+ }
  function syncClimateUI(atm=null){
   const c=climate();
   if(!c)return;
-  const info=atm??climateAtmosphere(c);
+  const w=view.wetland?.weather??null;
+  const info=atm??climateAtmosphere(c,view.groundSurface,w);
   for(const k of ['solarHour','dayOfYear','seaLevelOffset','precipitation','cloudCover','surfacePressure']){
    const el=$('climate-'+k),lbl=$('climate-'+k+'-label');
    if(el){el.value=c[k]??DEFAULT_COASTAL_CLIMATE[k];}
@@ -187,8 +195,18 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   }
   const readout=$('climate-readout');
   if(readout){
-   const {solar,hydrology,seaBreeze}=info;
-   readout.textContent=`Sun ${solar.elevationDeg.toFixed(1)}° · ${solar.globalWm2.toFixed(0)} W/m² · VPD ${hydrology.vpdKpa.toFixed(2)} kPa\nFreshwater lens +${hydrology.lensHeight.toFixed(2)} m · ${seaBreeze.label}`;
+   const {solar,lunar,hydrology,seaBreeze}=info;
+   const eco=view.garden?.ecology;
+   const seas=eco?.season??info.season??seasonalRegime(c.dayOfYear,c.airTemperature);
+   const pHpa=w?.pressureHpa??1013.25;
+   const tide=gulfTideState(c,eco?.ecoHours??0,wind(),pHpa);
+   const tideSign=tide.tideHeightM>=0?'+':'';
+   const surgeSign=tide.stormSurgeM>=0?'+':'';
+   const moonPct=Math.round((lunar?.illumination??0)*100);
+   const wLine=w&&w.mode!=='steady'
+    ? `\nWeather: ${w.phaseLabel} · ${w.pressureHpa.toFixed(0)} hPa · Rain ${w.rainRateMmHr.toFixed(0)} mm/h · Wet ${Math.round(w.surfaceWetness*100)}% · Vis ${w.visibilityM>=1000?(w.visibilityM/1000).toFixed(1)+' km':w.visibilityM+' m'}`
+    : `\n${seaBreeze.label} · ${pHpa.toFixed(0)} hPa · Moon ${lunar?.phaseLabel??'—'} (${moonPct}%)`;
+   readout.textContent=`Sun ${solar.elevationDeg.toFixed(1)}° · ${solar.globalWm2.toFixed(0)} W/m² · Air ${c.airTemperature.toFixed(0)}°C / Gulf ${seas.waterTempC.toFixed(1)}°C\n${seas.seasonName} · Tide ${tideSign}${tide.tideHeightM.toFixed(2)} m (Surge ${surgeSign}${tide.stormSurgeM.toFixed(2)} m · ${tide.phaseLabel} · ${tide.regimeLabel}) · Lens +${hydrology.lensHeight.toFixed(2)} m${wLine}`;
   }
   const ecoReadout=$('ecology-readout');
   if(ecoReadout)ecoReadout.textContent=view.garden?.ecology?.formatSummary(view.garden.fauna)??'';
@@ -200,14 +218,21 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  function updateClimateField(key,value){
   if(!library.world.climate)return;
   library.world.climate={...library.world.climate,[key]:value};
+  if(key==='seaLevelOffset')baseSeaLevelOffset=value;
+  if(baseClimateSnap&&['airTemperature','relativeHumidity','cloudCover','seaLevelOffset'].includes(key))baseClimateSnap[key]=value;
   if(key==='prevailingWindSpeed')library.world.wind={...wind(),speed:value};
   if(key==='prevailingWindHeading')library.world.wind={...wind(),heading:value};
   sand.landscape?.setClimate(library.world.climate,view.groundSurface);
-  sea.seaLevel=library.world.climate.seaLevelOffset??0;
-  if(sand.landscape)sea.coastal={land:sand.landscape,waveDecayLen:sand.landscape.hydrology.waveDecayLen};
+  const w=view.wetland?.weather??null;
+  const liveTide=gulfTideState(library.world.climate,0,wind(),w?.pressureHpa??1013.25);
+  const effSea=w&&w.mode!=='steady'
+   ? Math.max(-0.65,Math.min(1.85,baseSeaLevelOffset+liveTide.tideHeightM+liveTide.stormSurgeM))
+   : (library.world.climate.seaLevelOffset??0);
+  sea.seaLevel=effSea;
+  if(sand.landscape)sea.coastal={land:sand.landscape,waveDecayLen:sand.landscape.hydrology.waveDecayLen,ecoWater:sea.coastal?.ecoWater};
   if(physics?.pondSea){
    physics.pondSea.seaLevel=sea.seaLevel;
-   if(physics.sand?.landscape)physics.pondSea.coastal={land:physics.sand.landscape,waveDecayLen:physics.sand.landscape.hydrology.waveDecayLen};
+   if(physics.sand?.landscape)physics.pondSea.coastal={land:physics.sand.landscape,waveDecayLen:physics.sand.landscape.hydrology.waveDecayLen,ecoWater:physics.pondSea.coastal?.ecoWater};
   }
   if(physics?.sand?.landscape){
    physics.sand.landscape.setClimate(library.world.climate,physics.groundMaterial);
@@ -219,19 +244,46 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   }
   if(key==='precipitation'||key==='seaLevelOffset')view.wetland?.reeds.tiles.clear();
   if(view.wetland?.reeds)view.wetland.reeds.signature=undefined;
-  const atm=view.applyClimate(library.world.climate,view.groundSurface);
+  const atm=view.applyClimate(library.world.climate,view.groundSurface,w);
   syncClimateUI(atm);
   clearTimeout(saveTimer);saveTimer=setTimeout(()=>save().catch(()=>{}),400);
  }
  function updateWind(){
   const w=wind();sea.setWind(w.speed,w.heading,w.turbulence);if(physics)physics.wind=w;
+  if(baseWindSnap&&weatherMode==='steady')baseWindSnap={...w};
   if(library.world.climate){
    library.world.climate={...library.world.climate,prevailingWindSpeed:w.speed,prevailingWindHeading:w.heading};
    sand.landscape?.setClimate(library.world.climate,view.groundSurface);
    physics?.sand?.landscape?.setClimate(library.world.climate,physics.groundMaterial);
-   const atm=view.applyClimate(library.world.climate,view.groundSurface);syncClimateUI(atm);
+   const atm=view.applyClimate(library.world.climate,view.groundSurface,view.wetland?.weather??null);syncClimateUI(atm);
   }
   for(const k of ['speed','heading','turbulence']){$('wind-'+k).value=w[k]??0;$('wind-'+k+'-label').value=w[k]??0;}
+ }
+ function applyWeatherRegime(nextWeather){
+  const prev=weatherMode;
+  weatherMode=nextWeather;
+  if(prev==='steady'&&nextWeather!=='steady'){
+   captureBaseWeather();
+  }
+  view.wetland?.weather.setMode(nextWeather);
+  if($('weather-regime'))$('weather-regime').value=nextWeather;
+  if(nextWeather==='steady'&&library.world.climate&&baseClimateSnap&&baseWindSnap){
+   library.world.climate={
+    ...library.world.climate,
+    cloudCover:baseClimateSnap.cloudCover,
+    relativeHumidity:baseClimateSnap.relativeHumidity,
+    seaLevelOffset:baseSeaLevelOffset,
+    ...(ecoCycleMode==='manual'?{airTemperature:baseClimateSnap.airTemperature}:{})
+   };
+   library.world.wind={...baseWindSnap};
+   sea.seaLevel=baseSeaLevelOffset;
+   if(physics?.pondSea)physics.pondSea.seaLevel=sea.seaLevel;
+   if(view.wetland)view.wetland.uniforms.coastalClimateA.value.x=sea.seaLevel;
+   updateWind();
+   view.wetland?.weather.step(0.016,library.world.climate,baseWindSnap,1);
+   const atm=view.applyClimate(library.world.climate,view.groundSurface,view.wetland?.weather??null);
+   syncClimateUI(atm);
+  }
  }
  if(test.seed!==undefined){
   for(const k of ['solarHour','dayOfYear','seaLevelOffset','precipitation','cloudCover','surfacePressure']){
@@ -244,6 +296,49 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    input.onchange=()=>delete input.dataset.editing;
   }
   if($('coastal-overlay'))$('coastal-overlay').onchange=()=>view.wetland?.setOverlay($('coastal-overlay').value);
+  if($('weather-regime'))$('weather-regime').onchange=()=>{
+   autoEngagedWeather=false;
+   applyWeatherRegime($('weather-regime').value);
+  };
+  if($('lightning-btn'))$('lightning-btn').onclick=()=>{
+   const wSim=view.wetland?.weather;
+   if(!wSim)return;
+   const dir=new THREE.Vector3();
+   view.camera.getWorldDirection(dir);
+   const hLen=Math.hypot(dir.x,dir.z)||1;
+   const dist=115;
+   const tx=view.camera.position.x+(dir.x/hLen)*dist;
+   const tz=view.camera.position.z+(dir.z/hLen)*dist;
+   const gy=Math.max(sea.seaLevel||0,sand.landscape?.height(tx,tz)??0);
+   wSim.triggerLightning(tx,tz,gy);
+   view.applyLightningFlash?.(1.0);
+  };
+  if($('eco-cycle'))$('eco-cycle').onchange=()=>{
+   const nextMode=$('eco-cycle').value;
+   if(ecoCycleMode==='manual'&&nextMode!=='manual'){
+    captureBaseWeather();
+    ecoDayCarry=0;
+    if(weatherMode==='steady'){
+     autoEngagedWeather=true;
+     applyWeatherRegime('auto');
+    }
+   }
+   ecoCycleMode=nextMode;
+   if(view.wetland)view.wetland.ecoTimeScale=nextMode==='realtime'?1:nextMode==='diurnal'?15:nextMode==='seasonal'?30:1;
+   if(nextMode==='manual'&&library.world.climate){
+    if(autoEngagedWeather){
+     autoEngagedWeather=false;
+     applyWeatherRegime('steady');
+    }else{
+     library.world.climate={...library.world.climate,seaLevelOffset:baseSeaLevelOffset};
+     sea.seaLevel=baseSeaLevelOffset;
+     if(physics?.pondSea)physics.pondSea.seaLevel=sea.seaLevel;
+     sand.landscape?.setClimate(library.world.climate,view.groundSurface);
+     const atm=view.applyClimate(library.world.climate,view.groundSurface,view.wetland?.weather??null);
+     syncClimateUI(atm);
+    }
+   }
+  };
   if($('find-fauna')){
    const find=document.createElement('button');find.textContent='Find seasonal nursery';
    $('find-fauna').after(find);
@@ -318,7 +413,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  function attach(){const tool=mode==='world'?worldTool:$('tool').value;
  document.querySelectorAll('[data-world-tool]').forEach(e=>e.setAttribute('aria-pressed',String(mode==='world'&&tool===e.dataset.worldTool)));
  $('nudge').setAttribute('aria-pressed',String(tool==='nudge'));
- const gesture={field:'Click the material to probe or apply the selected action',camera:'Drag to orbit · pinch to zoom',select:'Click a part to select',translate:'Drag an arrow to move',rotate:'Drag a ring to rotate',scale:'Drag a handle to scale',nudge:'Play physics, then drag a body to apply force',lift:'Click to grab a sphere · wheel: held distance · click to drop',splash:'Click or drag to strike the ground',add:'Drag to add material',subtract:'Drag to carve',paint:'Drag to paint'};
+ const gesture={field:'Click the material to probe or apply the selected action',camera:'Drag to orbit · pinch to zoom',select:'Click a part to select',stage:'Staging: drag straight arrows to move · curved arrows to rotate · diagonal arrow to scale · Esc to finish',translate:'Drag an arrow to move',rotate:'Drag a ring to rotate',scale:'Drag a handle to scale',nudge:'Play physics, then drag a body to apply force',lift:'Click to grab a sphere · wheel: held distance · click to drop',splash:'Click or drag to strike the ground',add:'Drag to add material',subtract:'Drag to carve',paint:'Drag to paint'};
  Object.assign(gesture,{insert:'Click a surface to insert the library selection · Esc to select',gaussian:'Drag from the surface toward the tip · click to grow outward',detail:'Click a painted detail to edit its shape and joint',sample:'Click a surface or painted detail to sample its material'});
  if(mode==='asset'&&['add','subtract','paint'].includes(tool)){
   gesture[tool]=($('stroke-mode').value==='stamp'?'Click to stamp':'Drag to smear')+' · V: stamp / smear · [ ]: size'+(tool==='paint'?'':' · Shift: reverse');
@@ -335,12 +430,14 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  else sand.landscape?.setClimate(library.world.climate,view.groundSurface);
  if(groundKind===1)sand.prepareCoast(view.groundSurface);
  view.setLandscape(groundKind===1?sand.landscape:null,library);
- const atm=view.applyClimate(mode==='world'&&groundKind===1?library.world.climate:null,view.groundSurface);
+ view.wetland?.weather.setMode(weatherMode);
+ const atm=view.applyClimate(mode==='world'&&groundKind===1?library.world.climate:null,view.groundSurface,view.wetland?.weather??null);
  syncClimateUI(atm);
  view.sand=groundKind===1?sand:null;view.sea=groundKind===2||view.garden?sea:null;
  view.waterMaterial=view.garden?library.materials.find(m=>m.id==='water'):view.groundSurface;
  sea.seaLevel=view.garden?(library.world.climate?.seaLevelOffset??0):0;
- sea.coastal=view.garden&&sand.landscape?{land:sand.landscape,waveDecayLen:sand.landscape.hydrology.waveDecayLen}:null;
+ baseSeaLevelOffset=sea.seaLevel;
+ sea.coastal=view.garden&&sand.landscape?{land:sand.landscape,waveDecayLen:sand.landscape.hydrology.waveDecayLen,ecoWater:sea.coastal?.ecoWater}:null;
  sea.bedHeight=view.garden?(x,z)=>(physics?.sandTerrain??sand).height(x,z):null;
  if(view.sea){sea.organicLoad=view.waterMaterial.organicLoad||0;authoredWater.rebuild(view);}
  $('splash').disabled=$('lift').disabled=mode!=='world';updateWind();attach();}
@@ -418,7 +515,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  $('place').onclick=()=>{if(library.world.instances.length>=LIMITS.instances||worldPartCount(library)+currentAsset().parts.length>LIMITS.previewParts)return notice('World preview limit reached (32 placed parts). Additional assets stay in the library.');let n;try{n=assembly.seed();}catch(e){return notice(e.message);}const fauna=currentAsset().fauna;const variant=familySampler(currentAsset().variation,n);begin();const p=(mode==='asset'&&worldCamera?worldCamera.target:view.controls.target).clone();const seaY=library.world.climate?.seaLevelOffset??0;if(fauna&&sand.landscape){const bedY=sand.height(p.x,p.z),hover=fauna.hoverHeight??0;if(fauna.medium==='air')p.y=Math.max(seaY,bedY)+hover;else if((fauna.medium==='submerged'||fauna.medium==='swale-water')&&bedY<seaY-0.14)p.y=Math.min(seaY-0.10,bedY+hover);else p.y=bedY;}else{p.y=sand.landscape&&looseKind(library.materials.find(m=>m.id===library.world.groundMaterialId))===1?Math.max(0,sand.height(p.x,p.z)):0;}const vector=kind=>['X','Y','Z'].map(axis=>Number($('stage-'+kind+axis).value));
  const rotation=vector('rotation'),offset=vector('offset'),size=$('stage-size').valueAsNumber;
  if(!(size>=.01&&size<=100)||rotation.some(x=>!Number.isFinite(x)||Math.abs(x)>3600)||offset.some(x=>!Number.isFinite(x)||Math.abs(x)>10000))return notice('Check placement size, offset and orientation.');
- const i={id:uid(),assetId:selectedAsset,transform:placementPose(p.toArray(),variant,fauna?.defaultScale??1,offset,rotation,size)};assembly.advance(n);library.world.instances.push(i);selectedInstance=i.id;worldTool='translate';switchMode('world');changed(false);if(fauna)view.garden?.disturbFauna(p.x,p.y,p.z,(fauna.medium==='submerged'||fauna.medium==='swale-water')?'splash':'vibration',0.75,3.2);notice(`Placed ${currentAsset().name}. Use the placement controls to adjust it.`);};
+ const i={id:uid(),assetId:selectedAsset,transform:placementPose(p.toArray(),variant,fauna?.defaultScale??1,offset,rotation,size)};assembly.advance(n);library.world.instances.push(i);selectedInstance=i.id;worldTool='stage';switchMode('world');changed(false);if(fauna)view.garden?.disturbFauna(p.x,p.y,p.z,(fauna.medium==='submerged'||fauna.medium==='swale-water')?'splash':'vibration',0.75,3.2);notice(`Placed ${currentAsset().name}. Drag straight arrows to move, curved arrows to rotate, or diagonal arrow to scale.`);};
  $('copy-instance').onclick=()=>{const i=currentInstance();if(!i)return;if(worldPartCount(library)+library.assets.find(a=>a.id===i.assetId).parts.length>LIMITS.previewParts)return notice('World preview limit reached (32 placed parts).');begin();const copy=clone(i);copy.id=uid();copy.transform.position[0]+=2;library.world.instances.push(copy);selectedInstance=copy.id;changed();};$('delete-instance').onclick=()=>{if(!currentInstance())return;begin();library.world.instances=library.world.instances.filter(i=>i.id!==selectedInstance);changed();};
  $('tool').onchange=()=>{if(previewPose&&['translate','rotate','scale'].includes($('tool').value)){begin();currentPart().transform=sampleTrack(currentPart(),time);previewPose=false;playing=false;refresh();syncPose();}view.controls.enabled=true;attach();view.showBrush(null,1);};document.querySelectorAll('[data-world-tool]').forEach(e=>e.onclick=()=>{dropSphere();worldTool=e.dataset.worldTool;view.showBrush(null,1);attach();});$('radius').oninput=()=>{$('radius-label').textContent=Number($('radius').value).toFixed(2);};
  $('spacing').onchange=()=>{const v=Number($('spacing').value);if(!Number.isFinite(v)||v<.05||v>.5)return sync();begin();currentAsset().spacing=v;enqueue();changed(false);};$('gpu').onchange=()=>{enqueue();};
@@ -662,7 +759,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(mode==='asset'&&['add','subtract','paint'].includes(tool)){e.stopImmediatePropagation();view.controls.enabled=false;stroke=true;strokeEdited=false;strokeSide=null;lastStroke=null;
   const hit=view.pick(e,{marks:false});
   guide=$('stroke-mode').value==='smear'&&$('stroke-guide').value==='plane'?strokePlane(hit,view.camera.getWorldDirection(new THREE.Vector3())):null;
-  applyBrush(hit,readBrush(hit,e.shiftKey));}else if(['select','translate','rotate','scale'].includes(tool)){
+  applyBrush(hit,readBrush(hit,e.shiftKey));}else if(['select','stage','translate','rotate','scale'].includes(tool)){
  if(tool!=='select'&&view.gizmo.object){
   view.ray(e);view.gizmo.pointerHover({x:view.pointer.x,y:view.pointer.y,button:e.button});
   if(view.gizmo.axis)return;
@@ -696,7 +793,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  }
  if(forceDrag){if(forceDrag.hinge&&physics)forceDrag.hinge.until=physics.time+(e.type==='pointerup'?Math.max(0,Math.min(5,Number($('force-duration').value)||0)):0);if(physics&&e.type==='pointerup'&&(!forceDrag.hinge||forceDrag.throughBlade))physics.addPulse(physics.drag?.key??forceDrag.key,forceDrag.localPoint,forceDrag.force,Number($('force-duration').value)||0,forceDrag.loose);physics?.clearDrag();view.showForce(null,null);forceDrag=null;view.controls.enabled=!walk.enabled;}if(!stroke)return;stroke=false;guide=null;lastStroke=null;view.controls.enabled=!walk.enabled;if(strokeEdited){pump();changed(false);}strokeEdited=false;};window.addEventListener('pointerup',endStroke);window.addEventListener('pointercancel',endStroke);canvas.addEventListener('lostpointercapture',endStroke);window.addEventListener('blur',endStroke);canvas.addEventListener('pointerleave',()=>{if(!stroke){view.showBrush(null,1);ghost.visible=false;}});
  const moveKeys=new Set(),flyCodes=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ShiftLeft','ShiftRight']);
- window.addEventListener('keydown',e=>{if(walk.enabled&&e.code==='Escape'){endWalk();return;}if(walk.enabled&&e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)){e.preventDefault();moveKeys.add('Space');return;}if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&flyCodes.has(e.code)){moveKeys.add(e.code);return;}if(mode==='asset'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+ window.addEventListener('keydown',e=>{if(walk.enabled&&e.code==='Escape'){endWalk();return;}if(walk.enabled&&e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)){e.preventDefault();moveKeys.add('Space');return;}if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&flyCodes.has(e.code)){moveKeys.add(e.code);return;}if(mode==='world'&&worldTool==='stage'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key==='Escape'){worldTool='select';attach();notice('Finished staging.');return;}if(mode==='asset'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
    if(e.key==='Escape'&&$('tool').value==='insert'){setBrush('select');return;}
    if(e.key==='Escape'&&markBrush.pending){markBrush.finish(false);return;}
    if(activePointer===null&&e.code==='KeyV'&&['add','subtract','paint'].includes(activeTool())){const input=$('stroke-mode');input.value=input.value==='stamp'?'smear':'stamp';input.onchange();return;}
@@ -721,9 +818,79 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  }else frameWorldTest();
  notice(loaded.message);boot.mark('Preparing isolated studio sculpt backend');if(cpuOnly){$('gpu').checked=false;$('gpu').disabled=true;}else await baker.init();$('validation').textContent=JSON.stringify(baker.validation,null,2);ensureVisible();
  let last=performance.now(),lastDraw=0,rateAt=last,frames=0;
- function tick(now){if(disposed||stop)return;frame=requestAnimationFrame(tick);if(now-lastDraw<1000/60-.3)return;lastDraw=now;const dt=Math.min(.1,(now-last)/1000);last=now;if(walk.enabled)walk.step(dt,moveKeys);else if(moveKeys.size&&!view.dragging)view.stepFly(dt,moveKeys,mode==='world'?view.garden?.land:null);if(gripCursor)updateSphere();if(physics){physics.motorEnabled=$('motors').checked;try{if(playing){const elapsed=physics.advance(dt);simulationTotal+=elapsed;}view.applyPhysics(physics);}catch(e){playing=false;notice(e.message);}$('physics-status').textContent=`CPU · Rapier WASM · ${physics.bodies.size} bodies / ${physics.matter.count} loose parcels / ${physics.joints.length} body joints (${physics.broken} broken) / ${physics.structures.reduce((n,s)=>n+s.brokenBonds,0)} broken bonds / ${physics.structures.reduce((n,s)=>n+Math.max(0,s.bodies.size-1),0)} separated pieces / ${physics.colliderCount} colliders · ${physics.paintedHinges.count} painted hinges${physics.stand?.windWorld?' · wind samples: '+physics.stand.windWorld.joints.length+' joints ('+physics.stand.windWorld.broken+' broken)':''}${physics.matter.meltedMass?' · '+physics.matter.meltedMass.toFixed(2)+' kg melted':''}\n${physics.time.toFixed(2)} s simulated · ${physics.lastStepMs.toFixed(2)} ms last step\nCarved proxy spacing ≤ ${physics.maxProxySpacing.toFixed(3)} m`;if(playing){time=physics.time%currentAsset().duration;$('time').value=time;$('time-label').textContent=time.toFixed(2)+' s';}}else {view.animate(0,false);if(view.sea){authoredWater.advance(sea);sea.advance(dt,authoredWater.collideDrop,sound.active?sound.authoredDrop:undefined);}if(view.sand){sandTime+=dt;view.sand.advance(dt,windAt(wind(),sandTime),view.groundSurface)};}try{view.draw();}catch(e){stop=true;cancelAnimationFrame(frame);notice(e.message);return;}hover.update(now,playing||view.sea||view.sand);if(sound.active){try{sound.update(now,wind(),physics,!physics||playing);}catch(error){stopSound('Sound paused · '+error.message);}}frames++;if(now-rateAt>1000){fields.read(physics);$('comparison').textContent=physics&&test.readout?test.readout(physics):'';const ecoReadout=$('ecology-readout');if(ecoReadout)ecoReadout.textContent=view.garden?.ecology?.formatSummary(view.garden.fauna)??'';$('rates').textContent=`${(frames*1000/(now-rateAt)).toFixed(1)} FPS · ${mode==='asset'?'Asset editor':'World preview'} · ${Math.min(1,simulationTotal*1000/(now-rateAt)).toFixed(2)}× physics · ${view.gaussianCount} surface splats · ${view.paintView.batches.reduce((n,b)=>n+b.rows.length,0)} painted details · ${view.implicitCount} implicit parts${baking?' · rebuilding surface':''}`;frames=0;simulationTotal=0;rateAt=now;}}
+ function stepEcoCycle(dt,now){
+  if(mode!=='world'||!library.world.climate)return;
+  const c=library.world.climate;
+  const wSim=view.wetland?.weather??null;
+  const cycleActive=ecoCycleMode!=='manual';
+  const weatherActive=weatherMode!=='steady'&&!!wSim;
+  if(!cycleActive&&!weatherActive)return;
+
+  if(cycleActive){
+   const dHours=ecoCycleMode==='realtime'?(dt/3600):ecoCycleMode==='diurnal'?(dt*(24/360)):(dt*0.4);
+   const dDays=ecoCycleMode==='seasonal'?(dt*(365/90)):(dHours/24);
+   const nextHour=((c.solarHour+dHours)%24+24)%24;
+   ecoDayCarry+=dDays;
+   const wholeDays=Math.floor(ecoDayCarry);
+   ecoDayCarry-=wholeDays;
+   const nextDay=((c.dayOfYear-1+wholeDays)%365+365)%365+1;
+   const seas=seasonalRegime(nextDay);
+   const diurnalT=-2.2*Math.cos(((nextHour-2.5)/24)*Math.PI*2);
+   c.solarHour=nextHour;
+   c.dayOfYear=nextDay;
+   c.airTemperature=Math.max(4,Math.min(37,seas.meanAirTempC+diurnalT));
+  }
+
+  if(weatherActive){
+   const wScale=ecoCycleMode==='diurnal'?240:ecoCycleMode==='seasonal'?1440:ecoCycleMode==='realtime'?1:24;
+   const baseAnchor=cycleActive
+    ? {...c,airTemperature:Math.max(4,Math.min(37,seasonalRegime(c.dayOfYear).meanAirTempC-2.2*Math.cos(((c.solarHour-2.5)/24)*Math.PI*2)))}
+    : (baseClimateSnap??c);
+   wSim.step(dt,baseAnchor,baseWindSnap??wind(),wScale);
+   c.cloudCover=wSim.cloudCover;
+   c.relativeHumidity=wSim.targetRH;
+   c.airTemperature=Math.max(4,Math.min(38,baseAnchor.airTemperature+wSim.tempDeltaC));
+   c.prevailingWindSpeed=wSim.windSpeed;
+   c.prevailingWindHeading=wSim.windHeading;
+   library.world.wind={speed:wSim.windSpeed,heading:wSim.windHeading,turbulence:wSim.windTurbulence};
+   if(physics)physics.wind=library.world.wind;
+   if(physics?.materialWorld){
+    physics.materialWorld.air.temperature=273.15+c.airTemperature;
+    physics.materialWorld.air.humidity=c.relativeHumidity;
+   }
+   const spdDiff=Math.abs(wSim.windSpeed-lastSeaWindSpd);
+   const hdgDiff=Math.abs(((wSim.windHeading-lastSeaWindHdg+540)%360)-180);
+   const turbDiff=Math.abs(wSim.windTurbulence-lastSeaWindTurb);
+   if((now-lastSeaWindMs>=250)&&(spdDiff>=0.35||hdgDiff>=3.0||turbDiff>=0.08)){
+    lastSeaWindMs=now;
+    lastSeaWindSpd=wSim.windSpeed;
+    lastSeaWindHdg=wSim.windHeading;
+    lastSeaWindTurb=wSim.windTurbulence;
+    sea.setWind(wSim.windSpeed,wSim.windHeading,wSim.windTurbulence);
+    for(const k of ['speed','heading','turbulence']){
+     const v=library.world.wind[k]??0;
+     $('wind-'+k).value=v;
+     $('wind-'+k+'-label').value=k==='heading'?Math.round(v):Number(v).toFixed(1);
+    }
+   }
+  }
+
+  const tide=gulfTideState(c,0,wind(),wSim?.pressureHpa??1013.25);
+  const liveSea=Math.max(-0.65,Math.min(1.85,baseSeaLevelOffset+tide.tideHeightM+tide.stormSurgeM));
+  sea.seaLevel=liveSea;
+  if(physics?.pondSea)physics.pondSea.seaLevel=liveSea;
+  if(view.wetland)view.wetland.uniforms.coastalClimateA.value.x=liveSea;
+  if(now-lastAtmSyncMs>=100){
+   lastAtmSyncMs=now;
+   sand.landscape?.setClimate(c,view.groundSurface);
+   const atm=view.applyClimate(c,view.groundSurface,wSim);
+   if(view.wetland)view.wetland.uniforms.coastalClimateA.value.x=liveSea;
+   syncClimateUI(atm);
+  }
+ }
+ function tick(now){if(disposed||stop)return;frame=requestAnimationFrame(tick);if(now-lastDraw<1000/60-.3)return;lastDraw=now;const dt=Math.min(.1,(now-last)/1000);last=now;stepEcoCycle(dt,now);if(walk.enabled)walk.step(dt,moveKeys);else if(moveKeys.size&&!view.dragging)view.stepFly(dt,moveKeys,mode==='world'?view.garden?.land:null);if(gripCursor)updateSphere();if(physics){physics.motorEnabled=$('motors').checked;try{if(playing){const elapsed=physics.advance(dt);simulationTotal+=elapsed;}view.applyPhysics(physics);}catch(e){playing=false;notice(e.message);}$('physics-status').textContent=`CPU · Rapier WASM · ${physics.bodies.size} bodies / ${physics.matter.count} loose parcels / ${physics.joints.length} body joints (${physics.broken} broken) / ${physics.structures.reduce((n,s)=>n+s.brokenBonds,0)} broken bonds / ${physics.structures.reduce((n,s)=>n+Math.max(0,s.bodies.size-1),0)} separated pieces / ${physics.colliderCount} colliders · ${physics.paintedHinges.count} painted hinges${physics.stand?.windWorld?' · wind samples: '+physics.stand.windWorld.joints.length+' joints ('+physics.stand.windWorld.broken+' broken)':''}${physics.matter.meltedMass?' · '+physics.matter.meltedMass.toFixed(2)+' kg melted':''}\n${physics.time.toFixed(2)} s simulated · ${physics.lastStepMs.toFixed(2)} ms last step\nCarved proxy spacing ≤ ${physics.maxProxySpacing.toFixed(3)} m`;if(playing){time=physics.time%currentAsset().duration;$('time').value=time;$('time-label').textContent=time.toFixed(2)+' s';}}else {view.animate(0,false);if(view.sea){authoredWater.advance(sea);sea.advance(dt,authoredWater.collideDrop,sound.active?sound.authoredDrop:undefined);}if(view.sand){sandTime+=dt;view.sand.advance(dt,windAt(wind(),sandTime),view.groundSurface)};}try{view.draw();}catch(e){stop=true;cancelAnimationFrame(frame);notice(e.message);return;}hover.update(now,playing||view.sea||view.sand);if(sound.active){try{sound.update(now,wind(),physics,!physics||playing);}catch(error){stopSound('Sound paused · '+error.message);}}frames++;if(now-rateAt>1000){fields.read(physics);$('comparison').textContent=physics&&test.readout?test.readout(physics):'';if(library.world.climate)syncClimateUI();$('rates').textContent=`${(frames*1000/(now-rateAt)).toFixed(1)} FPS · ${mode==='asset'?'Asset editor':'World preview'} · ${Math.min(1,simulationTotal*1000/(now-rateAt)).toFixed(2)}× physics · ${view.gaussianCount} surface splats · ${view.paintView.batches.reduce((n,b)=>n+b.rows.length,0)} painted details · ${view.implicitCount} implicit parts${baking?' · rebuilding surface':''}`;frames=0;simulationTotal=0;rateAt=now;}}
  frame=requestAnimationFrame(tick);boot.finish();
  // Diagnostics are read-only; numerical oracle is also available from the UI.
- window.__assetStudio={get diagnostics(){return {test:test.id,mode,soundsPlayed:{...sound.heard},assets:library.assets.length,materials:library.materials.length,placements:library.world.instances.length,implicit:view.implicitCount,water:!!view.sea,waterTime:view.sea?.time,drops:view.sea?.drops.length,wind:wind(),camera:view.camera.position.toArray(),baking,backend:baker.backend,validation:baker.validation,graphicsLost:!!view.failed,splats:[...view.surfaces.values()].reduce((n,s)=>n+s.positions.length/3,0),bakeMs,physics:physics?.diagnostics()||null,physicsBuilding,ecology:view.garden?.ecology?.snapshot()??null,fauna:view.garden?.fauna?{active:view.garden.fauna.activeAgentCount,total:view.garden.fauna.agents.length,placed:view.garden.fauna.sim.placedLinks.length,stimuli:view.garden.fauna.sim.stimuli.activeCount,ellipsoids:view.garden.fauna.geometry.instanceCount,byGuild:view.garden.fauna.activeCountsByGuild(),sampleStates:view.garden.fauna.agents.filter(a=>a.speciesId==='ghost-crab'||a.speciesId==='baitfish'||a.speciesId==='fiddler-crab').slice(0,12).map(a=>({id:a.id,speciesId:a.speciesId,state:a.state,alertStage:a.alertStage,fear:+((a.fear||0).toFixed(2)),hunger:+((a.hunger||0).toFixed(2)),speed:+((a.speed||0).toFixed(2)),support:a.crabRig?.supportCount}))}:null};}};
+ window.__assetStudio={get diagnostics(){return {test:test.id,mode,soundsPlayed:{...sound.heard},assets:library.assets.length,materials:library.materials.length,placements:library.world.instances.length,implicit:view.implicitCount,water:!!view.sea,waterTime:view.sea?.time,drops:view.sea?.drops.length,wind:wind(),camera:view.camera.position.toArray(),baking,backend:baker.backend,validation:baker.validation,graphicsLost:!!view.failed,splats:[...view.surfaces.values()].reduce((n,s)=>n+s.positions.length/3,0),bakeMs,physics:physics?.diagnostics()||null,physicsBuilding,weather:view.garden?.weather?.snapshot()??null,ecology:view.garden?.ecology?.snapshot()??null,fauna:view.garden?.fauna?{active:view.garden.fauna.activeAgentCount,total:view.garden.fauna.agents.length,placed:view.garden.fauna.sim.placedLinks.length,stimuli:view.garden.fauna.sim.stimuli.activeCount,ellipsoids:view.garden.fauna.geometry.instanceCount,byGuild:view.garden.fauna.activeCountsByGuild(),sampleStates:view.garden.fauna.agents.filter(a=>a.speciesId==='ghost-crab'||a.speciesId==='baitfish'||a.speciesId==='fiddler-crab').slice(0,12).map(a=>({id:a.id,speciesId:a.speciesId,state:a.state,alertStage:a.alertStage,fear:+((a.fear||0).toFixed(2)),hunger:+((a.hunger||0).toFixed(2)),speed:+((a.speed||0).toFixed(2)),support:a.crabRig?.supportCount}))}:null};}};
  window.addEventListener('pagehide',()=>{disposed=true;cancelAnimationFrame(frame);clearTimeout(saveTimer);mouse.dispose();hover.dispose();ghost.dispose();physics?.dispose();baker.dispose();view.dispose();},{once:true});
 }

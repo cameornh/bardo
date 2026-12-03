@@ -30,20 +30,52 @@ export function flotationSamples(shapes,scale){
 }
 
 export function applyEnvironment(record,sea,waterDensity,wind,gravity,dt,column,soundContacts){
- if(!sea&&!column&&!wind.speed){record.wetFraction=0;return;}
+ if(!sea&&!column&&!wind.speed&&!record.isPlant){record.wetFraction=0;return;}
  const b=record.body;
  if(!b.isDynamic()&&!record.structure)return;
- _center.copy(b.translation());_rot.copy(b.rotation());
- _inv.copy(_rot).invert();_up.set(0,1,0).applyQuaternion(_inv);
- const angle=wind.heading*Math.PI/180,wx=Math.cos(angle),wz=Math.sin(angle);
- const needsSamples=!!record.forceSamples,dynamic=b.isDynamic();
+ const dynamic=b.isDynamic(),needsSamples=!!record.forceSamples;
  const mass=(record.field?.scale===1&&record.mass!==undefined)?record.mass:b.mass();
  if(!needsSamples){
-  _com.copy(b.worldCom());
   _linvel.copy(b.linvel());
   _angvel.copy(b.angvel());
+  if(!sea&&!column&&wind.speed<1e-4&&_linvel.lengthSq()+_angvel.lengthSq()<1e-8){
+   record.wetFraction=0;return;
+  }
+  _com.copy(b.worldCom());
   _netForce.set(0,0,0);_netTorque.set(0,0,0);
  }
+ _center.copy(b.translation());_rot.copy(b.rotation());
+ _inv.copy(_rot).invert();
+ const angle=wind.heading*Math.PI/180,wx=Math.cos(angle),wz=Math.sin(angle);
+ if(!sea&&!column&&!needsSamples){
+  record.wetFraction=0;
+  const wSpd=wind.speed,invFluidVol=1/record.fluidVolume,windScaleX=wSpd*wx,windScaleZ=wSpd*wz;
+  const floats=record.floats;
+  for(let i=0;i<floats.length;i++){
+   const sample=floats[i],e=sample.extent;
+   _pt.copy(sample.p).applyQuaternion(_rot).add(_center);
+   _vel.crossVectors(_angvel,_arm.subVectors(_pt,_com)).add(_linvel);
+   const speed=wSpd*(.72+.28*Math.min(1,Math.max(0,_pt.y)/2));
+   _dir.set(speed*wx,0,speed*wz).sub(_vel);
+   const relative=_dir.length();
+   if(relative>1e-5){
+    const portion=sample.volume*invFluidVol,limit=mass*portion*.38/dt;
+    _dir.divideScalar(relative).applyQuaternion(_inv);
+    const area=4*(Math.abs(_dir.x)*e.y*e.z+Math.abs(_dir.y)*e.x*e.z+Math.abs(_dir.z)*e.x*e.y)*portion/(.55*.55);
+    const magnitude=relative*Math.min(limit,.61*area*relative);
+    _force.copy(_dir.applyQuaternion(_rot)).multiplyScalar(magnitude);
+    _netForce.add(_force);
+    _cross.crossVectors(_arm,_force);
+    _netTorque.add(_cross);
+   }
+  }
+  if(dynamic&&(_netForce.lengthSq()||_netTorque.lengthSq())){
+   b.addForce(_netForce,true);
+   b.addTorque(_netTorque,true);
+  }
+  return;
+ }
+ _up.set(0,1,0).applyQuaternion(_inv);
  let wetVolume=0;
  let entryX=0,entryY=0,entryZ=0,entryMaterial,largestWetSample=0;
  const locatingEntry=soundContacts&&dynamic&&record.entryArmed;
@@ -55,7 +87,7 @@ export function applyEnvironment(record,sea,waterDensity,wind,gravity,dt,column,
   const level=pool?.top??(!column&&sea?sea.height(_pt.x,_pt.z):-Infinity);
   const wet=pool?Math.max(0,Math.min(_pt.y+r,level)-Math.max(_pt.y-r,pool.bottom))/(2*r):
    Math.max(0,Math.min(1,.5+(level-_pt.y)/(2*r)));
-  if(!wet&&!wind.speed)continue;
+  if(!wet&&!wind.speed&&!record.isPlant)continue;
   const portion=sample.volume/record.fluidVolume,limit=mass*portion*.38/dt;
   if(needsSamples)_vel.copy(b.velocityAtPoint(_pt));
   else _vel.crossVectors(_angvel,_arm.subVectors(_pt,_com)).add(_linvel);
@@ -71,7 +103,7 @@ export function applyEnvironment(record,sea,waterDensity,wind,gravity,dt,column,
    if(flow)_dir.copy(flow);else _dir.set(0,0,0);_dir.sub(_vel);
    _force.copy(_dir).multiplyScalar(Math.min(wMass*(2+.45*_dir.length()),limit));_force.y+=wMass*gravity;
   }
-  if(wind.speed>0&&wet<1){
+  if((wind.speed>0||record.isPlant)&&wet<1){
    // Integrate air pressure over exposed faces. Off-centre pressure loads the joint.
    const speed=wind.speed*(.72+.28*Math.min(1,Math.max(0,_pt.y)/2));
    _dir.set(speed*wx,0,speed*wz).sub(_vel);const relative=_dir.length();
@@ -112,7 +144,7 @@ export function applyEnvironment(record,sea,waterDensity,wind,gravity,dt,column,
    }
   }
  }
- if(sea&&record.wetFraction!==undefined&&record.wetFraction<.1&&wet>=.1&&b.linvel().y<-.9){
+ if(sea&&record.wetFraction!==undefined&&record.wetFraction<.1&&wet>=.1&&b.linvel().y<-.55){
   record.entryImpact=true;
  }
  record.wetFraction=wet;
@@ -134,7 +166,7 @@ export function sampleWaveContact(sea,record,center,radius,velocity,probe){
  record.entryImpact=false;record.nextProbe=sea.time+.18;
  const level=sea.height(center.x,center.z);
  if(sea.bedHeight&&sea.bedHeight(center.x,center.z)>=level)return;
- if(Math.abs(center.y-level)>radius+.08)return;
+ if(Math.abs(center.y-level)>radius+(entry?.45:.08))return;
  const flow=sea.flow(center.x,center.z),relative=(flow.x-velocity.x)*sea.wx+(flow.z-velocity.z)*sea.wz;
  if(!entry&&(flow.y<.12||relative<.23||sea.time<(record.nextBreaker||0)))return;
  record.probes=(record.probes||0)+1;
@@ -142,9 +174,16 @@ export function sampleWaveContact(sea,record,center,radius,velocity,probe){
  const x=center.x-sea.wz*lateral,z=center.z+sea.wx*lateral;
  const hit=probe({x:x-sea.wx*(radius+.12),y:sea.height(x,z),z:z-sea.wz*(radius+.12)},
   {x:sea.wx,y:0,z:sea.wz},2*radius+.24);
- if(!hit)return;
+ if(!hit){
+  if(entry){
+   const splashReach=Math.max(0.75,Math.min(2.8,0.85+radius*1.8));
+   sea.splash(center.x,center.z,Math.min(2.4,.45+Math.abs(velocity.y)*.16,Math.max(.45,radius*2)),0,0,splashReach);
+   record.nextBreaker=sea.time+.38;
+  }
+  return;
+ }
  const {point,normal}=hit,sx=point.x+.06*normal.x,sz=point.z+.06*normal.z;
- if(entry){sea.splash(sx,sz,Math.min(2.4,.4+Math.abs(velocity.y)*.13,radius*2),normal.x*.5,normal.z*.5);}
+ if(entry){const splashReach=Math.max(0.75,Math.min(2.8,0.85+radius*1.8));sea.splash(sx,sz,Math.min(2.4,.4+Math.abs(velocity.y)*.13,Math.max(.45,radius*2)),normal.x*.5,normal.z*.5,splashReach);}
  else{
   const length=Math.hypot(normal.x,normal.z)||1;
   sea.breakCrest(sx,sz,Math.min(2.5,relative*.7+flow.y*.4),normal.x/length,normal.z/length,false,radius);

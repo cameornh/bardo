@@ -50,7 +50,8 @@ export const interfaceOptics = /* glsl */`
  uniform vec3 marineZenith,marineHorizon;
  #endif
  #ifdef PARCEL_OPTICS
- uniform sampler2D bulkColor,bulkDepth;
+ uniform sampler2D bulkColor,bulkDepth,bounceColor,bounceDepth;
+ uniform bool opticsHasBulk,hasOpticsBounce;
  #endif
  uniform vec3 skyColor,boundsMin,boundsMax;
  uniform vec4 properties;
@@ -89,8 +90,8 @@ export const interfaceOptics = /* glsl */`
    // See the already shaded moving ocean through both sides of a detached drop.
    vec4 bent=projectionMatrix*vec4(vp+travelDir*thickness,1.);
    vec2 tap=clamp(bent.xy/max(.001,bent.w)*.5+.5,vec2(0.),vec2(1.));
-   float z=texture2D(sceneDepth,tap).r,wz=texture2D(bulkDepth,tap).r;
-   if(viewPoint(tap,min(z,wz)).z>vp.z+.004){tap=uv;z=texture2D(sceneDepth,tap).r;wz=texture2D(bulkDepth,tap).r;}
+   float z=texture2D(sceneDepth,tap).r,wz=opticsHasBulk?texture2D(bulkDepth,tap).r:1.;
+   if(viewPoint(tap,min(z,wz)).z>vp.z+.004){tap=uv;z=texture2D(sceneDepth,tap).r;wz=opticsHasBulk?texture2D(bulkDepth,tap).r:1.;}
    through=wz<z?texture2D(bulkColor,tap).rgb:texture2D(sceneColor,tap).rgb;
    travel=thickness;
   }else
@@ -200,16 +201,16 @@ export const interfaceOptics = /* glsl */`
   float meniscus=shallowEdge?smoothstep(0.,.065,travel):1.;
   #ifdef PARCEL_OPTICS
   if(parcel&&properties.y>.98){
-   // Trace a curved mirror's reflected ray through the same opaque scene capture.
+   // Trace a curved mirror's reflected ray through the same scene capture.
    reflection=env(reflected,0.);vec3 dir=mat3(viewMatrix)*reflected;
    float t=.025,prior=t;
    for(int i=0;i<24;i++){
     vec3 q=vp+dir*t;vec4 clip=projectionMatrix*vec4(q,1.);
     vec2 tap=clip.xy/max(.001,clip.w)*.5+.5;
     if(clip.w<=0.||any(lessThan(tap,vec2(0.)))||any(greaterThan(tap,vec2(1.))))break;
-    float depth=texture2D(sceneDepth,tap).r,delta=viewPoint(tap,depth).z-q.z;
-    if(depth<.999999&&delta>=0.&&delta<.08+t-prior){
-     reflection=texture2D(sceneColor,tap).rgb;break;
+    float depth=texture2D(sceneDepth,tap).r,bd=hasOpticsBounce?texture2D(bounceDepth,tap).r:1.,pickD=min(depth,bd),delta=viewPoint(tap,pickD).z-q.z;
+    if(pickD<.999999&&delta>=0.&&delta<.08+t-prior){
+     reflection=bd<depth?texture2D(bounceColor,tap).rgb:texture2D(sceneColor,tap).rgb;break;
     }
     prior=t;t=t*1.37+.035;
    }

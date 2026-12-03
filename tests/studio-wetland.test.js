@@ -9,6 +9,8 @@ import {coastalPropsForTile,PROP_LABELS} from '../src/asset-studio/coastal-props
 import {markProfile,ribbonWidth} from '../src/asset-studio/gaussian-marks.js';
 import {reedPartMatrix,reedFamily,instancedReed} from '../src/asset-studio/reed-stand.js';
 import {WetlandReeds} from '../src/asset-studio/wetland-reeds.js';
+import {groundGridTriangleHeight} from '../src/asset-studio/wetland-surface.js';
+import {groundGrid} from '../src/asset-studio/wetland-view.js';
 import {
  cameraCoarseningFactor,
  eigenSymmetric3,
@@ -608,4 +610,120 @@ test('zone-gated Wetland terrain/balds stay continuous, windWorld skips Material
   }
  }
  reeds.dispose();
+});
+
+test('high-density dune grassland swards populate dune belts while sparing foreshore and rosemary balds',()=>{
+ const land=new Wetland(2187);
+ const duneGraminoids=new Set([
+  'sea-oats','bitter-panic','gulf-bluestem','saltmeadow-cordgrass',
+  'seashore-dropseed','gulf-muhly','broomsedge','smooth-cordgrass','needlerush'
+ ]);
+ let totalCrowns=0,duneAreaCrowns=0,duneGrassCrowns=0,foreshoreCrowns=0;
+ let insideBaldHerbs=0,insideBaldPts=0,outsideDuneHerbs=0,outsideDunePts=0;
+ const newGrassSeen=new Set();
+ for(let tx=-4;tx<=6;tx++)for(let tz=-4;tz<=6;tz++){
+  const crowns=land.crowns(tx,tz,COASTAL_SPECIES.length);
+  totalCrowns+=crowns.length;
+  for(const c of crowns){
+   const d=land.shoreDistance(c.x,c.z);
+   if(d<11.0)foreshoreCrowns++;
+   if(d>=18&&d<=68){
+    duneAreaCrowns++;
+    if(duneGraminoids.has(c.speciesId)){
+     duneGrassCrowns++;
+     if(c.speciesId==='saltmeadow-cordgrass'||c.speciesId==='seashore-dropseed'||c.speciesId==='gulf-muhly'||c.speciesId==='broomsedge'){
+      newGrassSeen.add(c.speciesId);
+     }
+    }
+   }
+   const inh=land.rosemaryInhibition(c.x,c.z);
+   if(inh>0.55&&c.speciesId!=='rosemary')insideBaldHerbs++;
+   if(d>=40&&d<=75&&inh<0.05&&duneGraminoids.has(c.speciesId))outsideDuneHerbs++;
+  }
+  const cx=(tx+0.5)*REED_TILE,cz=(tz+0.5)*REED_TILE;
+  if(land.rosemaryInhibition(cx,cz)>0.55)insideBaldPts++;
+  else if(land.shoreDistance(cx,cz)>=40&&land.shoreDistance(cx,cz)<=75)outsideDunePts++;
+ }
+ assert.equal(foreshoreCrowns,0,'High-density dune swards still exclude active wave-washed foreshore');
+ assert.ok(duneGrassCrowns>1500&&duneGrassCrowns/duneAreaCrowns>0.55,`Dune belt carries dense graminoid sward (${duneGrassCrowns}/${duneAreaCrowns})`);
+ assert.ok(newGrassSeen.size===4,`All four new dune/grassland graminoids recruit into dune tiles (${[...newGrassSeen].join(',')})`);
+ if(insideBaldPts>0&&outsideDunePts>0){
+  assert.ok(insideBaldHerbs/Math.max(1,insideBaldPts)<outsideDuneHerbs/Math.max(1,outsideDunePts));
+ }
+ assert.ok(totalCrowns>3000);
+});
+
+test('rendered terrain grid triangle matcher, small coastal props, and rosemary LOD 2 sit flush without floating gaps',()=>{
+ const land=new Wetland(2187);
+ const g=groundGrid(),pos=g.getAttribute('position'),stepAttr=g.getAttribute('gridStep');
+ const eyeX=12.37,eyeZ=-28.64,n=Math.round(Math.sqrt(pos.count));
+ const smoothstep01=t=>{const c=Math.max(0,Math.min(1,t));return c*c*(3-2*c);};
+ const snap=(eye,s)=>{const c=eye/s;return (Math.floor(c)+smoothstep01(c-Math.floor(c)))*s;};
+ const vx=new Float64Array(n),vz=new Float64Array(n);
+ for(let i=0;i<n;i++){
+  vx[i]=snap(eyeX,stepAttr.getX(i))+pos.getX(i);
+  vz[i]=snap(eyeZ,stepAttr.getY(i*n))+pos.getZ(i*n);
+ }
+ const exactTriH=(px,pz)=>{
+  let ix=0,iz=0;
+  while(ix+1<n-1&&vx[ix+1]<px)ix++;
+  while(iz+1<n-1&&vz[iz+1]<pz)iz++;
+  const x0=vx[ix],x1=vx[ix+1],z0=vz[iz],z1=vz[iz+1];
+  const fx=(px-x0)/(x1-x0),fz=(pz-z0)/(z1-z0);
+  const h10=land.height(x1,z0),h01=land.height(x0,z1);
+  if(fx+fz<=1){const h00=land.height(x0,z0);return h00+fx*(h10-h00)+fz*(h01-h00);}
+  const h11=land.height(x1,z1);return h11+(1-fx)*(h01-h11)+(1-fz)*(h10-h11);
+ };
+ let maxTriErr=0;
+ for(let i=0;i<2000;i++){
+  const u=((i*0.6180339887)%1-0.5)*200,v=((i*0.3819660113+0.13)%1-0.5)*200;
+  maxTriErr=Math.max(maxTriErr,Math.abs(groundGridTriangleHeight(land,eyeX,eyeZ,eyeX+u,eyeZ+v)-exactTriH(eyeX+u,eyeZ+v)));
+ }
+ assert.ok(maxTriErr<1e-5,`groundGridTriangleHeight deviates from groundGrid triangles by ${maxTriErr} m`);
+
+ // Check all small non-driftwood terrestrial props embed cleanly into terrain without hovering
+ const smallMats=new Set(['pebble-dark','pebble-quartz','coquina-rock','shell-calc','pine-cone','sargassum-wrack','seagrass-wrack','sand-dollar','sea-star']);
+ let checkedSmall=0;
+ for(let tx=-2;tx<=5;tx++)for(let tz=-2;tz<=5;tz++){
+  const tile=coastalPropsForTile(land,tx,tz);
+  const articulated=new Set();
+  for(const gr of tile.groups||[]){
+   const mat=gr.itemIndices.length?tile.items[gr.itemIndices[0]]?.materialId:null;
+   const item=tile.items[gr.itemIndices[0]];
+   if(mat==='driftwood'||item?.source){
+    for(const idx of gr.indices)articulated.add(idx);
+    if(mat!=='driftwood'){
+     // The first ribbon starts on the bed. The connected curl and bladderlets can rise above it.
+     const e=tile.ellipsoids[gr.indices[0]],t=.5/.55;
+     const gap=e.cy-t*e.ay-land.height(e.cx-t*e.ax,e.cz-t*e.az);
+     assert.ok(Math.abs(gap)<.003,`Unsupported ${mat} strand (${gap} m)`);
+     checkedSmall++;
+    }
+   }
+  }
+  tile.ellipsoids.forEach((e,idx)=>{
+   if(e.maxRange<0||articulated.has(idx))return;
+   const h=land.height(e.cx,e.cz);
+   if(h<0.02||land.shoreDistance(e.cx,e.cz)<1.5)return;
+   const reachY=Math.hypot(e.ay,e.by,e.ny);
+   const bot=e.cy-reachY;
+   assert.ok(bot<=h+0.003,`Small prop floats above ground: cy=${e.cy.toFixed(4)} reachY=${reachY.toFixed(4)} ground=${h.toFixed(4)}`);
+   checkedSmall++;
+  });
+  for(const it of tile.items)if(smallMats.has(it.materialId))checkedSmall++;
+ }
+ assert.ok(checkedSmall>100,`Checked ${checkedSmall} small terrestrial props for flush ground contact`);
+ g.dispose();
+
+ // Verify rosemary LOD 2 covariance proxy includes its basal trunk reaching down near y = 0
+ const lib=garden.create(null,2187);
+ const roseProx=fitCovarianceEllipsoids(lib.assets.find(a=>a.speciesId==='rosemary'),lib.materials);
+ let roseMinVisY=Infinity;
+ for(const e of roseProx){
+  const ax=new Vector3(...e.axis),wd=new Vector3(...e.width),th=new Vector3().crossVectors(ax,wd);
+  if(th.length()>1e-8)th.normalize().multiplyScalar(wd.length()*e.thirdRatio);
+  const sy=Math.sqrt(ax.y*ax.y+wd.y*wd.y+th.y*th.y);
+  roseMinVisY=Math.min(roseMinVisY,e.center[1]-1.5*sy);
+ }
+ assert.ok(roseMinVisY<0.08,`Rosemary LOD 2 proxy must touch the ground via basal trunk (minVisY=${roseMinVisY.toFixed(3)})`);
 });
