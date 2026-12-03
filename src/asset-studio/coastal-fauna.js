@@ -1,3 +1,4 @@
+import {chickMetabolism} from './coastal-reproduction.js';
 import {seedDuneSites,stepDuneSites,drawDunes} from './coastal-dune-fauna.js';
 import {drawStingray,seatOnBed} from './coastal-rays.js';
 import {predators,hunterSpecies,patrolDistance} from './coastal-predators.js';
@@ -1634,8 +1635,12 @@ export class CoastalFaunaSim {
     return child;
    };
 
+   const nests=[];
+   for(const rec of this.sectorRecords.values())for(const site of rec.nurseries??[]){
+    if(site.plan.type==='nest'&&(site.phase==='eggs'||site.phase==='young'))nests.push(site);
+   }
    const ctx = {
-    time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
+    nests,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
     stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
     seaLevel, windSpd, windX, windZ,
     nearList,
@@ -1652,6 +1657,7 @@ export class CoastalFaunaSim {
     onBirth: (parent) => {
      const ch = spawnJuvenileClone(parent, 0.22);
      if (ch) ecology?.recordBirth?.(parent.guild);
+     return !!ch;
     },
     onDeath: (dead, cause) => {
      const bedAtDead = activeLand.height(dead.x, dead.z);
@@ -1706,7 +1712,9 @@ export class CoastalFaunaSim {
     }
     const dependent=a.downy||(a.targetAge!==undefined&&a.plumageAge<a.natalSite.plan.young-.05);
     if(dependent){
-     walkChick(a,dt,activeLand,t,sea,this.stimuli.senseThreat(a,null,seaLevel).threat);
+     chickMetabolism(a,dt,ctx);
+     if(!a.alive)continue;
+     walkChick(a,dt,activeLand,t,sea,this.stimuli.senseThreat(a,null,seaLevel).threat,ecology);
      advanceGaze(a,dt,t);
     }else {
      if(a.targetAge!==undefined){

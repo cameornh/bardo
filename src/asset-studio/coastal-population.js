@@ -1,3 +1,4 @@
+import {spendReserve,activeNest} from './coastal-reproduction.js';
 import {foodSupply} from './coastal-diets.js';
 import {calendarManaged, registerNursery} from './coastal-nurseries.js';
 // Each species draws immigrants from the regional stock into suitable habitat.
@@ -12,7 +13,7 @@ export function rememberSector(sim, key) {
    a.len,a.width,a.height,a.wingSpan,a.natalSite?.cycle,a.natalIndex,a.sizeScale,a.rank]);
  }
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
-  [s.parent.speciesId,s.start,s.cycle,s.hatched,s.phase]);
+  [s.parent.speciesId,s.start,s.cycle,s.hatched,s.phase,s.remaining]);
  return {hour:sim.bioHours, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
@@ -51,10 +52,10 @@ export function openSector(sim,key,habitat,create,random) {
   if (cycle!=null) dependent.push({a,cycle,natalIndex});
  }
  if (elapsed<24*90) {
-  for(const [id,start,cycle,hatched,phase] of saved.sites){
+  for(const [id,start,cycle,hatched,phase,remaining] of saved.sites){
    const site=rec.nurseries.find(s=>s.parent.speciesId===id);
    if (!site) continue;
-   Object.assign(site,{start,cycle,hatched,phase});
+   Object.assign(site,{start,cycle,hatched,phase,remaining:remaining??site.plan.count});
    for(const child of dependent){
     if(child.a.speciesId!==id || child.cycle!==cycle)continue;
     Object.assign(child.a,{natalSite:site,natalIndex:child.natalIndex});
@@ -98,7 +99,7 @@ export function exchange(sim,key,rec,hours) {
    const probability=chance*(1-capacity*1.35/n);
    for(const a of residents){
     if(!a.carried &&
-       !a.brood?.children.length && rec.random()<probability) departures.add(a);
+       !activeNest(a.brood) && !a.brood?.children.length && rec.random()<probability) departures.add(a);
    }
   }else if(n<capacity){
    // Integrate short-lived cohorts between AI ticks. Only independent,
@@ -114,6 +115,9 @@ export function exchange(sim,key,rec,hours) {
     if(roll>=arrival+birth)continue;
     const spec=sites[Math.floor(rec.random()*sites.length)];
     if(roll<birth){
+     const parent=adults.find(a=>a.energy>.45);
+     if(!parent)continue;
+     spendReserve(parent,.28,sim.ecology);
      rec.create({...spec,rank:rec.random(),age:0,lifeStage:'juvenile',growth:.3},true);
      sim.ecology?.recordBirth(spec.guild);
     }else{

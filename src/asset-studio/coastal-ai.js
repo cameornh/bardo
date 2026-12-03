@@ -1,3 +1,4 @@
+import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduction.js';
 import {predators as hunterProfiles,patrolDistance} from './coastal-predators.js';
 import {bedExposure,availability,canHunt,dietFor} from './coastal-diets.js';
 const lifespanDays = {
@@ -840,6 +841,11 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
  const bmr = clamp(0.0022 * Math.pow(0.08 / massProxy, 0.22), 0.0014, 0.0048);
  const burn = bmr * (0.45 + 0.90 * workFactor * windPowerMult) * q10Scale * dt;
  a.energy = clamp((a.energy ?? 0.7) - burn, 0, 1);
+ if(!isPlaced && (a.state==='incubating'||a.state==='brood-guard') && activeNest(a.brood)){
+  const cost=Math.min(a.energy,dt*(a.state==='incubating'?.00065:.0009));
+  a.energy-=cost;
+  if(ctx.ecology?.energyFlow)ctx.ecology.energyFlow.careCost+=cost;
+ }
  if (isPlaced) a.energy = Math.max(0.08, a.energy);
 
  // Stamina & anaerobic recovery (sync with any external fatigue override first)
@@ -871,8 +877,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
   a.reproEnergy = (a.reproEnergy || 0) + dt * 0.065;
   if (a.reproEnergy >= 1.0 && ctx.onBirth) {
    a.reproEnergy = 0;
-   a.energy = Math.max(0.42, a.energy - 0.28);
-   ctx.onBirth(a);
+   if(ctx.onBirth(a)!==false)spendReserve(a,.28,ctx.ecology);
   }
  }
  if (!isPlaced && (a.energy <= 0.0005 || a.age >= (a.maxAge || 900))) {
@@ -1197,6 +1202,8 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
     }
    }
 
+   const raid=!isPlaced&&!wantBurrowRest&&!bestIsCarcass&&broodTarget(a,ctx,bestD2);
+   if(raid)best=raid;
    if (wantBurrowRest) {
     const dx = bx - a.x, dz = bz - a.z, d = Math.hypot(dx, dz);
     if (d > 0.18) {
@@ -1218,7 +1225,9 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
     const dx = best.x - a.x, dz = best.z - a.z;
     const d = Math.max(0.01, Math.hypot(dx, dz));
     if (d < 0.26) {
-     if (bestIsCarcass) {
+     if(raid){
+      raidBrood(a,raid,ctx);
+     } else if (bestIsCarcass) {
       scavenge(ctx,a,best,dt);
       a.feedTimer = 0.8; a.state = 'feeding'; a.stateLabel = 'scavenging beach carcass';
      } else if (consumePrey(a, best, 0.36, ctx, 'consumed beach prey')) {
@@ -1232,7 +1241,7 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
      a.vz = lerp(a.vz, (dz / d) * walkSpd, Math.min(1, dt * 4.5));
      a.yaw = advanceSidewaysYaw(a.yaw, a.vx, a.vz, dt);
      a.state = d < 0.9 ? 'lunging' : 'foraging';
-     a.stateLabel = bestIsCarcass ? 'approaching stranded carcass' : (preferMole ? 'stalking swash mole crabs' : 'foraging wrack hoppers');
+     a.stateLabel = raid?'approaching exposed brood':bestIsCarcass ? 'approaching stranded carcass' : (preferMole ? 'stalking swash mole crabs' : 'foraging wrack hoppers');
     }
    } else {
     if (a.stateTimer <= 0) {
@@ -1737,7 +1746,11 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
    } else {
     a.escapeX = school.escapeX; a.escapeY = school.escapeY; a.escapeZ = school.escapeZ;
    }
-   if (!wasFleeing && time - (a.lastFastStart ?? -Infinity) > 1.25) {
+   // An indirect alarm may finish early. A new first-hand threat can then
+   // trigger a start once the bend has finished, without looping one splash.
+   const recovered=direct&&a.lastStartRelayed ? .24 : 1.25;
+   if (!wasFleeing && time - (a.lastFastStart ?? -Infinity) > recovered) {
+    a.lastStartRelayed=!direct;
     a.fishAlarmAt = direct ? time : school.alarmAt;
     a.lastFastStart = time;
     a.cStartTimer = .24;
@@ -2302,7 +2315,7 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
   const wrackRes = ecology ? clamp((ecology.foodAt?.("wrack",a.foodSector)??ecology.resources.wrack) ?? 0.6, 0.05, 1.5) : 0.72;
   const availFood = clamp((meal ? 0.96 : 0) + (targetPrey ? 0.78 : 0) + wrackRes * 0.45, 0.25, 0.98);
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: a.energy, fatigue: a.fatigue, foodAvail: availFood, windEase}, {wSafe: 2.5, wForage: 1.25, wRest: 1.25, wExplore: 0.65, satiatedRest: 0.68, hysteresis: 0.18});
-  const breeding = a.brood?.phase==='eggs'||a.brood?.phase==='young';
+  const breeding = activeNest(a.brood);
   const galeGround = (localW.spd > 13.5 || rainInt > 0.46) && a.fear < 0.30;
   a.hood=clamp((Math.cos(2*Math.PI*((land.climate?.dayOfYear??155)-145)/365)+.32)*1.7,0,1);
   const seaY=waterHeightAtFn(sea,land,a.x,a.z);
@@ -2593,7 +2606,7 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
   a.tucked = false;
 
   const galeRoost = (localW.spd > 14.5 || rainInt > 0.48) && a.fear < 0.25 && a.divePhase === 'patrol';
-  const atBrood=a.brood?.phase==='eggs'||a.brood?.phase==='young';
+  const atBrood=activeNest(a.brood);
   const hungryChick=!isPlaced&&chickToProvision(a);
   const rx=atBrood?(hungryChick?.x??a.nestX):a.roostX,rz=atBrood?(hungryChick?.z??a.nestZ):a.roostZ;
   const wantsRoost=(cyber.activeDrive==='rest'||hungryChick||galeRoost)&&a.fear<.25&&rx!==undefined;

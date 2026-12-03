@@ -1,3 +1,4 @@
+import {fundBrood} from './coastal-reproduction.js';
 import {foodSupply} from './coastal-diets.js';
 import {growNestling} from './shorebird-brood.js';
 export {walkChick} from './shorebird-brood.js';
@@ -93,6 +94,7 @@ export function syncNurseries(sim,land,makeYoung){
     s.hatched=false;
     s.children=[];
    }
+   if(phase!=='inactive'&&cycle!==s.cycle)s.remaining=fundBrood(s,sim.ecology);
    const hatching=s.phase==='eggs'&&s.cycle===cycle&&age>=0&&age<1;
    s.phase=phase;s.cycle=cycle;
    if(phase!=='young'&&phase!=='fledged')continue;
@@ -102,7 +104,7 @@ export function syncNurseries(sim,land,makeYoung){
     const parent=s.parent;
     const supply=foodSupply(sim.ecology,parent.guild,parent.speciesId,parent.sectorKey);
     const survival=Math.min(1,supply/.65,(parent.energy??1)/.36);
-    const survivors=Math.floor(s.plan.count*survival+(parent.rank??.5)%1);
+    const survivors=Math.floor((s.remaining??s.plan.count)*survival+(parent.rank??.5)%1);
     for(let i=0;i<survivors && sim.agents.length<1800;i++){
      const a=makeYoung(s,i);
      sim.ecology?.recordBirth(a.guild,true);
@@ -153,7 +155,7 @@ export function drawNurseries(sim,camera,maxDist,out,push){
     const px=x+r*Math.cos(t),pz=z+r*Math.sin(t),tone=.83+.17*Math.cos(i);
     push(out,px,sim.land.height(px,pz)+.001,pz,length*Math.cos(angle),.003*Math.sin(i),length*Math.sin(angle),-.0024*Math.sin(angle),0,.0024*Math.cos(angle),.47,.32*tone,.22*tone,.12*tone,.79,.18,0);
    }
-   if(phase==='eggs')for(const [ex,dy,ez,...shape] of site.clutch)push(out,ex,y+dy,ez,...shape);
+   if(phase==='eggs')for(const [ex,dy,ez,...shape] of site.clutch.slice(0,7*(site.remaining??plan.count)))push(out,ex,y+dy,ez,...shape);
    for(const chick of site.children){
     const t=chick.hatchProgress;
     if(t>=1||t===undefined)continue;
@@ -169,7 +171,7 @@ export function drawNurseries(sim,camera,maxDist,out,push){
   }
   if(phase!=='eggs')continue;
   if(plan.type==='pelagic'){x+=.09*Math.sin(sim.time*.27);z+=.07*Math.sin(sim.time*.42);}
-  const n=14;
+  const n=Math.round(14*(site.remaining??plan.count)/plan.count);
   for(let i=0;i<n;i++){
    const t=i*2.39996+site.start+(carried?parent.yaw:0),r=Math.sqrt((i+.3)/n)*(carried?.006:.012);
    const ex=x+r*Math.cos(t),ez=z+r*Math.sin(t),w=.0007;
