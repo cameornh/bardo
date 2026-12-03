@@ -1,0 +1,74 @@
+<!doctype html><meta charset="utf-8"><title>Shell Island · Ray study</title>
+<style>body{background:#203035;color:white;font:14px system-ui}main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:920px;gap:10px}aside{position:absolute;left:-700px;width:440px;height:330px}img{display:block;width:100%}figure{margin:0}button,figcaption{margin:6px 0}</style>
+<button>Advance swimming poses</button> <output>Each click advances the swimming poses.</output>
+<aside><canvas></canvas></aside><main></main>
+<script type="module">
+import {Scene,Vector3,Mesh,PlaneGeometry,MeshBasicMaterial} from 'three';
+import {StudioView} from '../src/asset-studio/view.js';
+import {Wetland} from '../src/asset-studio/wetland.js';
+import {seedLibrary} from '../src/asset-studio/model.js';
+import {stepRayUndulation} from '../src/asset-studio/coastal-kinematics.js';
+const canvas=document.querySelector('canvas'),output=document.querySelector('output'),main=document.querySelector('main');
+let view,fauna,land,portrait,subjects,sand;
+function setup(){
+ view=new StudioView(canvas,()=>{},()=>{},{liveStudio:true,preserveDrawingBuffer:true});
+ land=new Wetland(2187);
+ const library=seedLibrary();library.families??=[];
+ view.setLandscape(land,library);
+ fauna=view.garden.fauna;
+ const sim=fauna.sim;
+ fauna.groundContact=null;
+ sim.land={height:()=>-1.4};
+ subjects=[
+  {speciesId:'atlantic-stingray',len:.368,width:.32,height:.0416,state:'foraging',color:[.42,.34,.2],accent:[.76,.72,.6]},
+  {speciesId:'cownose-ray',size:.46,state:'cruising'}
+ ].map(v=>({...v,x:0,y:-1,z:0,bedY:-1.4,bed:-1.4,visibility:1,phase:1,yaw:0}));
+ sim.agents=[];sim.carcasses=[];sim.step=()=>{};sim.ensureSectorsAround=()=>{};
+ view.renderer.setClearColor(0x377989);
+ sand=new Mesh(new PlaneGeometry(4,4),new MeshBasicMaterial({color:0xb0aa84}));
+ sand.rotation.x=-Math.PI/2;sand.rotation.y=-.12;sand.position.y=-1.4;
+ portrait=new Scene();portrait.add(sand);portrait.add(fauna.mesh,fauna.softMesh);
+}
+document.querySelector('button').onclick=()=>{
+ try{
+  if(!view)setup();
+  main.replaceChildren();
+  sand.visible=false;
+  fauna.sim.land={height:()=>-1.4};
+  for(const elevation of [1.46,.29])for(const v of subjects){
+   const name=v.speciesId,cow=name==='cownose-ray';
+   if(elevation>1){
+    if(cow)v.phase+=.85;
+    else stepRayUndulation(v,.12,.54);
+   }
+   const target=new Vector3(cow?-.13:-.12,v.y,0);
+   view.camera.position.copy(target).addScaledVector(new Vector3(elevation<1&&cow?2.7:.31,Math.tan(elevation),1).normalize(),cow?2.52:1.36);
+   view.camera.lookAt(target);view.camera.fov=34;view.camera.updateProjectionMatrix();
+   fauna.sim.agents=cow?[]:[v];
+   fauna.sim.sectorRecords=new Map([['study',{visitors:cow?[v]:[]}]]);
+   fauna.update(land,view.camera,null,null,0,null);
+   view.renderer.render(portrait,view.camera);
+   const fig=document.createElement('figure'),caption=document.createElement('figcaption'),image=new Image();
+   caption.textContent=name.replaceAll('-',' ')+' · '+fauna.ellipsoids.length+' splats';
+   image.src=canvas.toDataURL();fig.append(image,caption);main.append(fig);
+  }
+  sand.visible=true;
+  const bed=fauna.sim.land={height:x=>-1.4+Math.tan(.12)*x};
+  fauna.sim.sectorRecords.clear();
+  for(const a of [{...subjects[0],rayRig:null,y:-1.387,state:'buried-resting'},
+   {...subjects[0],speciesId:'bay-scallop',state:'filter-feeding',y:-1.39,len:.07,width:.073,height:.0266}]){
+   if(a.speciesId==='atlantic-stingray')stepRayUndulation(a,.04,0,bed);
+   fauna.sim.agents=[a];
+   view.camera.position.set(.1*a.width,-1.4+.92*a.width,3*a.width);
+   view.camera.lookAt(0,-1.4+.12*a.width,0);
+   fauna.update(land,view.camera,null,null,0,null);
+   view.renderer.render(portrait,view.camera);
+   const fig=document.createElement('figure'),caption=document.createElement('figcaption'),image=new Image();
+   caption.textContent=a.state.replaceAll('-',' ')+' · sloped bed';
+   image.src=canvas.toDataURL();fig.append(image,caption);main.append(fig);
+  }
+  const gl=view.renderer.getContext();
+  output.textContent='Graphics error '+gl.getError()+' · context '+(gl.isContextLost()?'lost':'ready');
+ }catch(e){output.textContent=e.stack;}
+};
+</script>

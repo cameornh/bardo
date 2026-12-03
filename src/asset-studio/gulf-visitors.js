@@ -47,7 +47,8 @@ function place(v,ctx,dt){
  if(v.speciesId===ray){
   v.state='cruising';
   const cruising=bed+max(0,depth)*(.5+.13*sin(v.route*2+v.phase*.12));
-  v.y=cruising+(min(cruising,bed+r*.18)-cruising)*(v.dive??0);
+  const dive=v.dive??0;
+  v.y=cruising+(min(cruising,bed+r*.126)-cruising)*dive*dive*(3-2*dive);
   v.visibility=clamp((depth-.34)/.55,0,1);
   return;
  }
@@ -159,6 +160,8 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span){
   const fx=cos(v.yaw),fz=sin(v.yaw), p=v.phase;
   const dry=v.state==='stranded', uw=dry?0:1;
   const bed=dry&&land?land.height(v.x,v.z):v.bed;
+  const feeding=v.speciesId===ray?clamp(1-(v.y-v.bed-r*.126)/r,0,1):0;
+  const first=out.length;
   function point(a,h,b){
    return [v.x+r*(fx*a-fz*b),(dry?bed+.079*r:v.y)+r*h,v.z+r*(fz*a+fx*b)];
   }
@@ -175,22 +178,45 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span){
    span(out,...from,...to,r*width,...color,opacity*fade,min(.35,soft),uw,1,.32,0,soft>=.42?.3:0);
   }
   if(v.speciesId===ray){
-   const back=[.235,.178,.116], edge=[.185,.145,.098],n=detail?12:6;
-   lobe(0,0,0,.49,.128,.34,back);
+   // Broad oscillating wings. Near the sand the downstroke shallows
+   // and the tips cup upward while the cephalic lobes unfold to feed.
+   const back=[.258,.175,.102], edge=[.169,.108,.062],n=detail?15:8;
+   lobe(-.025,0,0,.465,.117,.295,back);
+   lobe(.225,.019,0,.224,.122,.218,back);
+   lobe(.015,-.066,0,.398,.061,.244,[.76,.7,.565]);
+   lobe(-.407,.065,0,.112,.088,.022,edge);
    for(const side of [-1,1]){
-    lobe(.41,-.022,.108*side,.185,.073,.138,back);
-    if(detail)lobe(.335,.072,.185*side,.038,.033,.032,[.026,.019,.01]);
+    lobe(.411,-.009,.113*side,.156,.086,.113,back);
+    lobe(.438,-.049-.046*feeding,.088*side,.105,.038,.076,[.52,.396,.249]);
+    if(detail){
+     lobe(.332,.06,.193*side,.071,.049,.043,back);
+     lobe(.349,.079,.214*side,.031,.027,.026,[.023,.016,.011]);
+     lobe(.272,.079,.184*side,.044,.016,.028,edge);
+    }
     for(let i=1;i<=n;i++){
-     const t=i/n, u=t*t, wave=p-1.85*t;
-     const h=.39*u*sin(wave), slope=.39*(2*t*sin(wave)-1.85*u*cos(wave));
-     lobe(.055-.25*t+.07*u,h,t*side,.475*(1-t**1.3)+.026,.097*(1-.88*t),1.55/n,
-      i===n?edge:back,1,.13,side*slope);
+     const t=i/n, wave=p-1.38*t;
+     const beat=.42*(1-.76*feeding),bend=.21*feeding+beat*sin(wave);
+     const h=t*t*bend, slope=2*t*bend-1.38*t*t*beat*cos(wave);
+     const leading=.418-.32*t-.315*t*t;
+     const trailing=-.425+.09*t+.10*t*t;
+     lobe((leading+trailing)*.5,h,t*side*.965,(leading-trailing)*.49+.011,
+      .092*(1-.92*t),Math.min(1.42/n,.043+.58*(1-t)),i===n?edge:back,1,.13,side*slope);
     }
    }
-   let last=point(-.35,0,0);
-   for(let i=1;i<=8;i++){
-    const t=i/8,next=point(-.35-t*1.38,-.055*t,.135*t*sin(p*.46-4*t));
-    line(last,next,.031*(1-.8*t),edge);last=next;
+   let last=point(-.37,0,0);
+   for(let i=1;i<=10;i++){
+    const t=i/10,next=point(-.37-t*1.55,-.041*t,.089*t*t*sin(p*.46-4*t));
+    const before=out.length;
+    line(last,next,.006+.022*(1-t)**3,edge);
+    if(out.length>before)Object.assign(out[before],{nx:0,ny:1,nz:0});
+    last=next;
+   }
+   if(feeding>0&&land){
+    for(let i=first;i<out.length;i++){
+     const e=out[i];
+     e.cy+=feeding*(land.height(e.cx,e.cz)-v.bed);
+     e.bedAligned=true;
+    }
    }
    continue;
   }

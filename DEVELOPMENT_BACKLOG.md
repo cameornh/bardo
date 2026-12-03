@@ -2,6 +2,8 @@
 
 Updated: 2026-12-03. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
+**2026-12-03 · Seafloor contact.** Atlantic stingrays track clearance over local sand and follow the slope when resting. Cownose schools keep open-water cruising and descend to feed. Scallops retain escape jets. Check swimming silhouettes and the resting poses on a slope in `tests/studio-ray-study.html`. The numerical checks in `tests/studio-coastal-rays.test.js` include a 12 cm mismatch between physical and displayed sand. Future checks should include rough terrain during detail transitions.
+
 ## Shell Island ecology shortlist — active, in order
 
 Build each link in both directions. A visible meal should consume available food exactly once, and scarcity should change foraging, survival and recruitment. Work in measured stages. Keep each stage testable against the previous one.

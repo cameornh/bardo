@@ -881,8 +881,8 @@ export function stepRayUndulation(agent, dt, speed, land = null) {
  const freq = isSettling ? 13.5 : isBuried ? 0.65 : (3.6 + speed * 7.5);
  rig.phase += dt * freq;
 
- const hw = (agent.width || 0.36) * 0.5;
- const hl = (agent.len || 0.36) * 0.5;
+ const hw = (agent.width || 0.36) * 0.5 * (agent.sizeScale ?? 1);
+ const hl = (agent.len || 0.36) * 0.5 * (agent.sizeScale ?? 1);
  const cosY = Math.cos(agent.yaw || 0), sinY = Math.sin(agent.yaw || 0);
  const fx = cosY, fz = sinY, lx = -sinY, lz = cosY;
  const amp = isSettling
@@ -890,7 +890,14 @@ export function stepRayUndulation(agent, dt, speed, land = null) {
   : isBuried
    ? hw * 0.015
    : hw * clamp(0.14 + speed * 0.16, 0.14, 0.28);
- const floorClear = (agent.bedY ?? (land ? land.height(agent.x, agent.z) : agent.y)) + (isBuried ? 0.010 : 0.014);
+ const bed = agent.bedY ?? agent.y;
+ const follow = clamp(1-(agent.y-bed)/hw*3,0,1);
+ function lift(node,dy){
+  const floor=land ? land.height(node.x,node.z) : bed;
+  node.y=Math.max(floor+hw*.012,agent.y+dy+follow*(floor-bed));
+  node.floor=floor;
+ }
+ rig.ready=true;
 
  const stations = [0.16, 0.36, 0.56, 0.76, 0.94];
  const profiles = [0.54, 0.86, 0.98, 0.76, 0.38];
@@ -903,17 +910,17 @@ export function stepRayUndulation(agent, dt, speed, land = null) {
    const node = side < 0 ? rig.left[i] : rig.right[i];
    node.x = agent.x + fx * fwd + lx * side * lat;
    node.z = agent.z + fz * fwd + lz * side * lat;
-   node.y = Math.max(floorClear, agent.y + wave);
+   lift(node, wave);
   }
  }
  for (let tIdx = 0; tIdx < 3; tIdx++) {
   const u = (tIdx + 1) / 3;
-  const back = hl * (0.85 + u * 1.35);
+  const back = hl * (0.78 + u * 2.6);
   const whip = Math.sin(rig.phase * 0.7 - u * 2.2) * hw * 0.10 * u * (active ? 1 : 0.2);
   const tn = rig.tail[tIdx];
   tn.x = agent.x - fx * back + lx * whip;
   tn.z = agent.z - fz * back + lz * whip;
-  tn.y = Math.max(floorClear, agent.y + Math.sin(rig.phase - u * 1.5) * amp * 0.15);
+  lift(tn, Math.sin(rig.phase - u * 1.5) * amp * 0.15 - hw*.044*u);
  }
  return rig;
 }

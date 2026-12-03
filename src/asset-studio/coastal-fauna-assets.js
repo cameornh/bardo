@@ -260,7 +260,7 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187) {
     [s * 0.62, -0.76, 0.08], UP, 0.064, 0.12, -0.22, 'insect-chitin', 'ribbon', 0.9, 0.82);
   }
  } else if (speciesId === 'bay-scallop') {
-  addStamp('sphere', 'add', [0, 0.032, 0.008], [0.132, 0.028, 0.126], 'bird-plumage', 0.024);
+  addStamp('sphere', 'add', [0, 0.032, 0.008], [0.132, 0.028, 0.126], 'scallop-shell', 0.024);
   addStamp('sphere', 'add', [0, 0.060, 0.014], [0.126, 0.028, 0.122], 'scallop-shell', 0.024);
   addStamp('sphere', 'add', [0, 0.045, -0.108], [0.095, 0.028, 0.034], 'scallop-shell', 0.02);
   mountMark(body, 'valve-top', [0, 0.082, 0.015], [0, 0.20, 0.98], UP, 0.14, 0.62, 0.08, 'scallop-shell', 'dab', 1.0, 0.45);
@@ -275,15 +275,16 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187) {
  } else if (speciesId === 'atlantic-stingray') {
   addStamp('sphere', 'add', [0, 0.048, 0.015], [0.225, 0.030, 0.205], 'stingray-skin', 0.035);
   addStamp('sphere', 'add', [0, 0.052, 0.125], [0.110, 0.028, 0.125], 'stingray-skin', 0.03);
+  addStamp('sphere', 'add', [0, 0.043, 0.224], [0.052, 0.016, 0.073], 'stingray-skin', 0.018);
   addStamp('sphere', 'add', [0, 0.066, 0.065], [0.086, 0.030, 0.120], 'stingray-skin', 0.03);
-  addStamp('sphere', 'add', [0, 0.032, 0.010], [0.195, 0.028, 0.185], 'bird-plumage', 0.03);
+  addStamp('sphere', 'add', [0, 0.032, 0.010], [0.195, 0.028, 0.185], 'crab-speckle-cream', 0.03);
   mountMark(body, 'spine', [0, 0.064, -0.185], [0, 0.28, -0.96], UP, 0.095, 0.12, 0.10, 'crab-speckle-cream', 'ribbon', 0.85, 0.85);
   for (const s of [-1, 1]) {
    mountMark(body, `eye-${s > 0 ? 'r' : 'l'}`, [s * 0.042, 0.088, 0.105], [s * 0.2, 0.92, 0.32], [0, 0, -1], 0.038, 0.34, 0.02, 'fauna-eye-gloss', 'dab');
    mountMark(body, `wing-${s > 0 ? 'r' : 'l'}`, [s * 0.14, 0.048, 0.015],
     [s * 0.96, 0.04, -0.22], UP, 0.23, 0.74, 0.08, 'stingray-skin', 'ribbon', 1.0, 0.42);
   }
-  mountMark(body, 'tail', [0, 0.042, -0.20], [0, 0.02, -0.99], UP, 0.34, 0.13, 0.06, 'stingray-skin', 'ribbon', 0.9, 0.88);
+  mountMark(body, 'tail', [0, 0.042, -0.20], [0, 0.02, -0.99], UP, 0.58, 0.046, 0.04, 'stingray-skin', 'ribbon', 0.9, 0.88);
  } else if (speciesId === 'bonnethead-shark') {
   sculptBonnethead(body,addStamp,mountMark,UP);
  } else if (speciesId === 'coquina-clam') {

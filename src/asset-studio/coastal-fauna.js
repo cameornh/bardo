@@ -1,3 +1,4 @@
+import {drawStingray,seatOnBed} from './coastal-rays.js';
 import {predators,hunterSpecies,patrolDistance} from './coastal-predators.js';
 import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {foodSupply} from './coastal-diets.js';
@@ -650,9 +651,9 @@ export class CoastalFaunaSim {
      a.state = 'buried-resting';
      a.stateLabel = 'resting cryptically covered in sand beside seagrass';
      if (a.shelterX !== undefined) { a.x = a.shelterX; a.z = a.shelterZ; }
-     const supBed = groundSupportHeight(land, a.x, a.z, Math.max(0.12, (a.width || 0.34) * 0.65));
+     const supBed = land.height(a.x,a.z);
      a.bedY = supBed;
-     a.y = supBed + (a.height || 0.045) * 0.44 + 0.008;
+     a.y = supBed + Math.max(.01,a.height*(a.sizeScale??1)*.31);
     }
    } else if (sp === 'dragonlet' && a.cyber?.activeDrive === 'rest') {
     a.state = 'perched';
@@ -706,9 +707,9 @@ export class CoastalFaunaSim {
    addSub(Math.round(rateFor('bay-scallop') * 1.1), (i, n) => {
     const pt = baySea[i % Math.max(1, baySea.length)] || refBay;
     const x = pt.x + lerp(-1.6, 1.6, rng()), z = pt.z + lerp(-1.6, 1.6, rng());
-    const sup = groundSupportHeight(land, x, z, 0.05);
+    const sup = land.height(x,z);
     const sz = lerp(0.056, 0.082, rng());
-    pushAgent({speciesId: 'bay-scallop', guild: 'benthicMollusks', commonName: 'Bay Scallop', scientific: 'Argopecten irradians', rank: (i + 0.3) / n, len: sz, width: sz * 1.04, height: sz * 0.38, color: [0.18, 0.14, 0.10], accent: [0.74, 0.68, 0.56], x, y: sup + sz * 0.24, z, bedY: sup, homeX: pt.x, homeZ: pt.z, valveGape: 0.18, state: 'filter-feeding', stateLabel: 'filter-feeding on bay seagrass'});
+    pushAgent({speciesId: 'bay-scallop', guild: 'benthicMollusks', commonName: 'Bay Scallop', scientific: 'Argopecten irradians', rank: (i + 0.3) / n, len: sz, width: sz * 1.04, height: sz * 0.38, color: [0.18, 0.14, 0.10], accent: [0.74, 0.68, 0.56], x, y: sup + Math.max(.01,sz*.38*.39), z, bedY: sup, homeX: pt.x, homeZ: pt.z, valveGape: 0.18, state: 'filter-feeding', stateLabel: 'filter-feeding on bay seagrass'});
    });
    addSub(Math.round(rateFor('grass-shrimp') * 0.8), (i, n) => {
     const pt = baySea[i % Math.max(1, baySea.length)] || refBay;
@@ -727,9 +728,9 @@ export class CoastalFaunaSim {
    addSub(stratifiedCount(sectorIdx, rateFor('atlantic-stingray'), 0.4), (i, n) => {
     const pt = baySea[i % Math.max(1, baySea.length)] || refBay;
     const x = pt.x + lerp(-1.5, 1.5, rng()), z = pt.z + lerp(-1.5, 1.5, rng());
-    const sup = groundSupportHeight(land, x, z, 0.22);
+    const sup = land.height(x,z);
     const disc = lerp(0.26, 0.36, rng());
-    pushAgent({speciesId: 'atlantic-stingray', guild: 'rays', commonName: 'Atlantic Stingray', scientific: 'Hypanus sabinus', rank: (i + 0.3) / Math.max(1, n), len: disc * 1.15, width: disc, height: disc * 0.13, color: [0.42, 0.34, 0.20], accent: [0.76, 0.72, 0.60], x, y: sup + disc * 0.07, z, bedY: sup, homeX: pt.x, homeZ: pt.z, shelterX: pt.x, shelterZ: pt.z, homeAlong: aMid, state: 'buried-resting', stateLabel: 'resting on bay sand pocket'});
+    pushAgent({speciesId: 'atlantic-stingray', guild: 'rays', commonName: 'Atlantic Stingray', scientific: 'Hypanus sabinus', rank: (i + 0.3) / Math.max(1, n), len: disc * 1.15, width: disc, height: disc * 0.13, color: [0.42, 0.34, 0.20], accent: [0.76, 0.72, 0.60], x, y: sup + disc * .13*.31, z, bedY: sup, homeX: pt.x, homeZ: pt.z, shelterX: pt.x, shelterZ: pt.z, homeAlong: aMid, state: 'buried-resting', stateLabel: 'resting on bay sand pocket'});
    });
    if (hamBasins.length) {
     addSub(Math.round(rateFor('fiddler-crab') * 0.6), (i, n) => {
@@ -1079,13 +1080,13 @@ export class CoastalFaunaSim {
   for (let i = 0; i < nScal; i++) {
    const pt = seagrass[i % seagrass.length];
    const [x, z] = pt ? [pt.x + lerp(-0.85, 0.85, rng()), pt.z + lerp(-0.85, 0.85, rng())] : worldAtShore(land, lerp(-18.5, -8.5, rng()), lerp(aStart + 2, aEnd - 2, rng()));
-   const sup = groundSupportHeight(land, x, z, 0.05);
+   const sup = land.height(x,z);
    const sz = lerp(0.056, 0.082, rng());
    pushAgent({
     speciesId: 'bay-scallop', guild: 'benthicMollusks', commonName: 'Bay Scallop', scientific: 'Argopecten irradians',
     rank: (i + 0.25) / Math.max(1, nScal), len: sz, width: sz * 1.04, height: sz * 0.38,
     color: [0.18, 0.14, 0.10], accent: [0.74, 0.68, 0.56],
-    x, y: sup + sz * 0.24, z, bedY: sup, valveGape: 0.18,
+    x, y: sup + Math.max(.01,sz*.38*.39), z, bedY: sup, valveGape: 0.18,
     state: 'filter-feeding', stateLabel: 'filter-feeding on seagrass bed',
    });
   }
@@ -1159,14 +1160,14 @@ export class CoastalFaunaSim {
    const along = pt ? pt.a : lerp(aStart + 6, aEnd - 6, rng());
    const d = pt ? clamp(pt.d + 1.2, -17.5, -7.2) : lerp(-16.5, -7.8, rng());
    const [x, z] = pt ? [pt.x + lerp(-1.4, 1.4, rng()), pt.z + lerp(-1.4, 1.4, rng())] : worldAtShore(land, d, along);
-   const supBed = groundSupportHeight(land, x, z, 0.24);
+   const supBed = land.height(x,z);
    const water = Math.max(supBed + 0.30, seaLevel);
    const disc = lerp(0.26, 0.36, rng());
    pushAgent({
     speciesId: 'atlantic-stingray', guild: 'rays', commonName: 'Atlantic Stingray', scientific: 'Hypanus sabinus',
     rank: (i + 0.3) / Math.max(1, nRay), len: disc * 1.15, width: disc, height: disc * 0.13,
     color: [0.42, 0.34, 0.20], accent: [0.76, 0.72, 0.60],
-    x, y: clamp(supBed + 0.09, supBed + 0.05, water - 0.12), z, bedY: supBed,
+    x, y: Math.min(supBed+disc*.11,water-.12), z, bedY: supBed,
     homeAlong: along, shelterX: x, shelterZ: z,
     state: 'foraging', stateLabel: 'gliding over seabed hunting invertebrates',
    });
@@ -1953,6 +1954,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  out.length = 0;
  if (!sim?.agents?.length && !sim?.carcasses?.length && !sim?.sectorRecords?.size) return out;
  const maxD2 = maxDist * maxDist;
+ const displayBed=groundContact?.land?groundContact:sim.land;
 
  drawNurseries(sim,cameraPos,maxDist,out,pushEllipsoid);
  for(const rec of sim.sectorRecords?.values()??[]){
@@ -2128,6 +2130,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   }
 
   if (a.speciesId === 'blue-crab' || a.speciesId === 'speckled-crab') {
+   const startCrab=out.length;
    const isBlue = a.speciesId === 'blue-crab';
    const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
    const tiltP = a.pitch || 0, tiltR = a.roll || 0;
@@ -2169,6 +2172,15 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      pushEllipsoid(out, a.x + lx * s * hw * 0.72 + fx * hl * 0.92, a.y, a.z + lz * s * hw * 0.72 + fz * hl * 0.92, fx * hl * 0.65 + lx * s * hl * 0.35, 0, fz * hl * 0.65 + lz * s * hl * 0.35, lx * hw * 0.14, 0, lz * hw * 0.14, 0.8, a.accent[0], a.accent[1], a.accent[2], 0.96 * dens, 0.07, uw, 0.24, 0.0, 0.0, 0.04);
     }
    }
+   // The articulated feet already solve against local slope. Only transfer
+   // their residual offset between the physical bed and displayed sand.
+   if(displayBed && sim.land && (a.pelagicSwim||0)<.25){
+    const dy=displayBed.height(a.x,a.z)-sim.land.height(a.x,a.z);
+    for(let i=startCrab;i<out.length;i++){
+     out[i].cy+=dy;
+     out[i].bedAligned=true;
+    }
+   }
    continue;
   }
 
@@ -2199,11 +2211,12 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   }
 
   if (a.speciesId === 'bay-scallop') {
+   const first=out.length;
    const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
    const gape = a.valveGape ?? 0.18;
    const lift = Math.sin(clamp(gape, 0.03, 0.58) * 0.95) * hl * 0.72;
    // Posterior hinge ears + cupped lower cream valve + upper valve hinged strictly at -fx * hl * 0.68
-   pushEllipsoid(out, a.x - fx * hl * 0.72, a.y - ht * 0.08, a.z - fz * hl * 0.72, fx * hl * 0.20, 0, fz * hl * 0.20, lx * hw * 0.68, 0, lz * hw * 0.68, 0.58, a.accent[0] * 0.92, a.accent[1] * 0.90, a.accent[2] * 0.85, 0.97 * dens, 0.06, uw, 0.34, 0.0, 0.0, 0.02);
+   pushEllipsoid(out, a.x - fx * hl * 0.72, a.y - ht * 0.08, a.z - fz * hl * 0.72, fx * hl * 0.20, 0, fz * hl * 0.20, lx * hw * 0.68, 0, lz * hw * 0.68, 0.21, a.accent[0] * 0.92, a.accent[1] * 0.90, a.accent[2] * 0.85, 0.97 * dens, 0.06, uw, 0.34, 0.0, 0.0, 0.02);
    pushEllipsoid(out, a.x + fx * hl * 0.06, a.y - ht * 0.16, a.z + fz * hl * 0.06, fx * hl * 0.92, 0, fz * hl * 0.92, lx * hw, 0, lz * hw, (ht * 0.62) / hw, a.accent[0], a.accent[1], a.accent[2], 0.97 * dens, 0.06, uw, 0.34, 0.0, 0.0, 0.02);
    // Upper valve pivots smoothly from posterior hinge (-0.72*hl) so hinge stays seated even when swimming
    pushSpanEllipsoid(out, a.x - fx * hl * 0.76, a.y + ht * 0.06, a.z - fz * hl * 0.76, a.x + fx * hl * 0.94, a.y + ht * 0.18 + lift, a.z + fz * hl * 0.94, lx * hw, 0, lz * hw, (ht * 0.56) / hw, a.color[0], a.color[1], a.color[2], 0.98 * dens, 0.06, uw, 0.36, 0.0, 0.0, 0.04);
@@ -2219,6 +2232,8 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      }
     }
    }
+   const jump=a.jetLift??0;
+   seatOnBed(out,first,a,displayBed,.37*a.height+jump,Math.max(0,1-jump/.15));
    continue;
   }
 
@@ -2242,53 +2257,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   }
 
   if (a.speciesId === 'atlantic-stingray') {
-   const firstLobe=out.length;
-   const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
-   const buried = a.state === 'buried-resting';
-   const dc = buried ? mixRGB(a.color, [0.54, 0.49, 0.39], 0.40) : a.color;
-   // Sculpted diamond batoid spine: tapered spade snout -> interorbital cranium ridge -> central keel + pale ventral underdisc
-   pushEllipsoid(out, a.x + fx * hl * 0.56, a.y + ht * 0.14, a.z + fz * hl * 0.56, fx * hl * 0.48, -ht * 0.08, fz * hl * 0.48, lx * hw * 0.34, 0, lz * hw * 0.34, (ht * 0.72) / (hw * 0.34), dc[0], dc[1], dc[2], 0.97 * dens, 0.06, uw, 0.22, 0.0, 0.0, 0.03);
-   pushEllipsoid(out, a.x + fx * hl * 0.02, a.y + ht * 0.22, a.z + fz * hl * 0.02, fx * hl * 0.86, 0, fz * hl * 0.86, lx * hw * 0.52, 0, lz * hw * 0.52, (ht * 0.88) / (hw * 0.52), dc[0], dc[1], dc[2], 0.97 * dens, 0.06, uw, 0.22, 0.0, 0.0, 0.03);
-   pushEllipsoid(out, a.x + fx * hl * 0.06, a.y - ht * 0.22, a.z + fz * hl * 0.06, fx * hl * 0.78, 0, fz * hl * 0.78, lx * hw * 0.56, 0, lz * hw * 0.56, (ht * 0.52) / (hw * 0.56), a.accent[0], a.accent[1], a.accent[2], 0.95 * dens, 0.06, uw, 0.24, 0.0, 0.0, 0.02);
-   if (detailFull) {
-    for (const s of [-1, 1]) {
-     pushEllipsoid(out, a.x + fx * hl * 0.44 + lx * s * hw * 0.15, a.y + ht * 0.78, a.z + fz * hl * 0.44 + lz * s * hw * 0.15, fx * hw * 0.06, 0, fz * hw * 0.06, lx * hw * 0.06, 0, lz * hw * 0.06, 0.85, 0.05, 0.045, 0.04, 0.97 * dens, 0.06, uw, 0.12, 0.0, 0.0, 0.05);
-    }
-   }
-   if (a.rayRig && detailMid) {
-    const finChord = hl * 0.34;
-    const stationFwd = [0.46, 0.22, -0.02, -0.26, -0.48];
-    const stations = a.rayRig.left.length;
-    // Continuous pectoral radial sheets anchored from vertebral keel to left/right undulating fin tips
-    for (let i = 0; i < stations; i++) {
-     const nl = a.rayRig.left[i], nr = a.rayRig.right[i];
-     const fwdS = hl * stationFwd[Math.min(i, stationFwd.length - 1)];
-     const sx0 = a.x + fx * fwdS, sy0 = a.y + ht * 0.12, sz0 = a.z + fz * fwdS;
-     const wCol = dc[0] * 1.03, wG = dc[1] * 1.01, wB = dc[2] * 0.94;
-     pushSpanEllipsoid(out, sx0, sy0, sz0, nl.x, nl.y, nl.z, fx * finChord, 0, fz * finChord, clamp((ht * 0.42) / finChord, 0.08, 0.22), wCol, wG, wB, 0.96 * dens, 0.06, uw, 0.22, 0.0, 0.0, 0.03);
-     pushSpanEllipsoid(out, sx0, sy0, sz0, nr.x, nr.y, nr.z, fx * finChord, 0, fz * finChord, clamp((ht * 0.42) / finChord, 0.08, 0.22), wCol, wG, wB, 0.96 * dens, 0.06, uw, 0.22, 0.0, 0.0, 0.03);
-    }
-    if (detailFull) {
-     // Continuous outer pectoral wing margin ribbon eliminating scalloped oval separation
-     for (let i = 0; i < stations - 1; i++) {
-      const l0 = a.rayRig.left[i], l1 = a.rayRig.left[i + 1];
-      const r0 = a.rayRig.right[i], r1 = a.rayRig.right[i + 1];
-      pushSpanEllipsoid(out, l0.x, l0.y, l0.z, l1.x, l1.y, l1.z, lx * (-hw * 0.18), 0, lz * (-hw * 0.18), 0.24, dc[0] * 1.05, dc[1] * 1.03, dc[2] * 0.96, 0.95 * dens, 0.06, uw, 0.22, 0.0, 0.0, 0.03);
-      pushSpanEllipsoid(out, r0.x, r0.y, r0.z, r1.x, r1.y, r1.z, lx * (hw * 0.18), 0, lz * (hw * 0.18), 0.24, dc[0] * 1.05, dc[1] * 1.03, dc[2] * 0.96, 0.95 * dens, 0.06, uw, 0.22, 0.0, 0.0, 0.03);
-     }
-     for (const s of [-1, 1]) {
-      pushEllipsoid(out, a.x - fx * hl * 0.70 + lx * s * hw * 0.22, a.y - ht * 0.02, a.z - fz * hl * 0.70 + lz * s * hw * 0.22, fx * hl * 0.22, 0, fz * hl * 0.22, lx * hw * 0.16, 0, lz * hw * 0.16, 0.26, dc[0] * 0.94, dc[1] * 0.92, dc[2] * 0.88, 0.94 * dens, 0.06, uw, 0.24, 0.0, 0.0, 0.03);
-     }
-    }
-    const tr = a.rayRig.tail;
-    pushSegment(out, a.x - fx * hl * 0.64, a.y, a.z - fz * hl * 0.64, tr[0].x, tr[0].y, tr[0].z, ht * 0.50, dc[0] * 0.86, dc[1] * 0.82, dc[2] * 0.78, 0.95 * dens, 0.07, uw, 0.9, 0.24, 0.0, 0.0, 0.03);
-    pushSegment(out, tr[0].x, tr[0].y + ht * 0.35, tr[0].z, tr[0].x - fx * hl * 0.28, tr[0].y + ht * 0.82, tr[0].z - fz * hl * 0.28, ht * 0.14, 0.88, 0.86, 0.78, 0.95 * dens, 0.07, uw, 0.8, 0.28, 0.0, 0.0, 0.05);
-    pushSegment(out, tr[0].x, tr[0].y, tr[0].z, tr[1].x, tr[1].y, tr[1].z, ht * 0.32, dc[0] * 0.74, dc[1] * 0.70, dc[2] * 0.66, 0.93 * dens, 0.07, uw, 0.9, 0.26, 0.0, 0.0, 0.03);
-    pushSegment(out, tr[1].x, tr[1].y, tr[1].z, tr[2].x, tr[2].y, tr[2].z, ht * 0.18, dc[0] * 0.62, dc[1] * 0.60, dc[2] * 0.56, 0.92 * dens, 0.08, uw, 0.9, 0.28, 0.0, 0.0, 0.03);
-   } else {
-    pushEllipsoid(out, a.x, a.y, a.z, fx * hl * 0.88, 0, fz * hl * 0.88, lx * hw, 0, lz * hw, ht / hw, dc[0], dc[1], dc[2], 0.95 * dens, 0.07, uw, 0.24, 0.0, 0.0, 0.03);
-   }
-   joinBodySkin(out,firstLobe,a,detailFull);
+   drawStingray(out,a,displayBed,detailFull,detailMid,dens,pushEllipsoid,pushSegment);
    continue;
   }
 
@@ -2513,6 +2482,10 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if(predators[a.speciesId] && a.fishSpine && detailMid){
    drawInshoreFish(out,a,dens,detailFull);
    pitchFishLobes(out,firstLobe,a);
+   if(a.speciesId==='southern-flounder'&&a.state==='ambushing'){
+    const lift=Math.max(0,a.y-a.bedY-Math.max(.01,.46*a.height));
+    seatOnBed(out,firstLobe,a,displayBed,.4*a.height+lift,Math.max(0,1-lift/.12));
+   }
    continue;
   }
   const bank = a.roll || 0;
@@ -2567,7 +2540,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  dstSide[i3] = e.sx; dstSide[i3 + 1] = e.sy; dstSide[i3 + 2] = e.sz;
  dstTint[i4] = e.r; dstTint[i4 + 1] = e.g; dstTint[i4 + 2] = e.b;
  dstTint[i4 + 3] = e.plumage ? .94 : .09 + .31 * e.rough;
- dstProps[i4] = e.thirdRatio; dstProps[i4 + 1] = e.density; dstProps[i4 + 2] = e.soft; dstProps[i4 + 3] = e.bedAligned ? -1 : e.underwater;
+ dstProps[i4] = e.thirdRatio; dstProps[i4 + 1] = e.density; dstProps[i4 + 2] = e.soft; dstProps[i4 + 3] = e.bedAligned ? -1-e.underwater : e.underwater;
  const trunk=e.trunk;
  core[i4+3]=trunk?.width ?? 0;
  if(e.nx !== undefined){
@@ -2734,7 +2707,7 @@ export class CoastalFaunaView {
     vMat = instMat;
     vDensity = instProps.y * (1. - smoothstep(fadeDistance - 5.0, fadeDistance + 2.0, dist));
     vSoft = softC;
-    vUnderwater = max(0., instProps.w);
+    vUnderwater = instProps.w<0. ? -1.-instProps.w : instProps.w;
    }
   `;
 
@@ -3011,6 +2984,12 @@ export class CoastalFaunaView {
    if (link.medium === 'air' || link.airborne) {
     const groundY = groundSupportHeight(land, link.x, link.z, 0.06);
     py = Math.max(groundY + 0.14, link.y);
+   } else if (link.speciesId==='bay-scallop'||link.speciesId==='atlantic-stingray'){
+    // Library sculpt origins are at the sole, wild agents use body centres.
+    const floor=this.groundContact?.land?this.groundContact:land;
+    const lift=link.speciesId==='bay-scallop' ? link.jetLift??0
+     : Math.max(0,link.y-(link.bedY??link.y)-Math.max(.01,link.height*.31));
+    py=floor.height(link.x,link.z)+lift;
    } else if (link.medium === 'submerged' || link.medium === 'swale-water') {
     const bed = groundSupportHeight(land, link.x, link.z, Math.max(0.05, (link.width || 0.08) * 0.65));
     const wy = waterHeightAt(sea, land, link.x, link.z);

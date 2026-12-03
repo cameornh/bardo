@@ -1474,8 +1474,8 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
   a.x += a.vx * dt; a.z += a.vz * dt;
   a.speed = Math.hypot(a.vx, a.vz);
 
-  const supBed = cachedGroundSupport(a, land, (a.width || 0.11) * (a.sizeScale ?? 1) * 0.75);
-  const bedNow = a._gRaw ?? land.height(a.x, a.z);
+  const bedNow = land.height(a.x,a.z);
+  const supBed = bedNow;
   a.bedY = supBed;
   const waterNow = waterHeightAtFn(sea, land, a.x, a.z);
   const effH = (a.height || 0.03) * (a.sizeScale ?? 1);
@@ -2098,16 +2098,16 @@ function aiBayScallop(a, dt, ctx, isPlaced, s) {
   const waterY0 = waterHeightAtFn(sea, land, a.x, a.z);
   const av = avoidShallowGradient(a, land, seaLevel, waterY0, 0.20, 0.65, dt, isPlaced);
   if (swimming && av.weight > 0.1) { a.vx += av.avoidX * 0.35 * dt; a.vz += av.avoidZ * 0.35 * dt; }
-  const supBed = cachedGroundSupport(a, land, Math.max(0.04, (a.width || 0.065) * (a.sizeScale ?? 1) * 0.75));
-  const bedNow = a._gRaw ?? land.height(a.x, a.z);
+  const bedNow = land.height(a.x,a.z);
   const waterNow = waterHeightAtFn(sea, land, a.x, a.z);
-  a.bedY = supBed;
+  a.bedY = bedNow;
   a.speed = Math.hypot(a.vx || 0, a.vz || 0);
   if (!isPlaced && waterNow - bedNow < 0.08) a.visibility = 0;
   const effH = (a.height || 0.024) * (a.sizeScale ?? 1);
-  const minCenterY = supBed + effH * 0.58;
+  const minCenterY = bedNow + Math.max(.01,effH * .39);
   const maxCenterY = waterNow - bedNow > 0.12 ? Math.max(minCenterY + 0.01, waterNow - 0.07) : minCenterY + 0.25;
   a.y = clamp(minCenterY + jetAlt, minCenterY, maxCenterY);
+  a.jetLift = a.y - minCenterY;
   a.pitch = swimming ? -0.18 - 0.12 * Math.sin(time * 22 + idNum) : 0.04;
   a.yawRate = wrapAngle(a.yaw - prevYaw) / Math.max(1e-3, dt);
 }
@@ -2829,7 +2829,7 @@ function aiStingray(a, dt, ctx, isPlaced, s) {
     if (prey) {
     notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.63,time,.7);
      tx = prey.x; tz = prey.z;
-     if (bestD2 < 0.36 * 0.36) consumePrey(a, prey, 0.28, ctx, 'benthic-prey');
+     if (bestD2 < 0.36 * 0.36 && Math.abs(a.y-prey.y)<a.width*.38) consumePrey(a, prey, 0.28, ctx, 'benthic-prey');
     } else {
      const ang = time * 0.22 + (a.phase || 0);
      if (isPlaced) {
@@ -2868,19 +2868,18 @@ function aiStingray(a, dt, ctx, isPlaced, s) {
   }
 
   const scSz = a.sizeScale ?? 1;
-  const supBed = cachedGroundSupport(a, land, Math.max(0.12, (a.width || 0.38) * scSz * 0.65));
-  const bedNow = a._gRaw ?? land.height(a.x, a.z);
-  const waterNow = waterHeightAtFn(sea, land, a.x, a.z);
-  a.bedY = supBed;
-  if (!isPlaced && waterNow - bedNow < 0.12) a.visibility = 0;
-
-  const restY = supBed + (a.height || 0.045) * scSz * 0.44 + 0.008;
-  const glideY = (a.state === 'buried-resting' || a.state === 'settling' || a.state === 'excavating')
-   ? restY
-   : (supBed + 0.095 + Math.sin(time * 1.15 + idNum) * 0.032);
-  const maxWaterY = waterNow - bedNow > 0.16 ? Math.max(restY + 0.01, waterNow - 0.10) : restY + 0.08;
-  const targetY = clamp(glideY, restY, maxWaterY);
-  a.y = clamp(lerp(a.y ?? targetY, targetY, 1 - Math.exp(-4.5 * Math.max(dt, 0.001))), restY, maxWaterY);
+  // Follow clearance above the moving bed. Filtering world height leaves
+  // the ray hanging in space as it crosses a descending sand ripple.
+  const bed = land.height(a.x,a.z);
+  const depth = waterHeightAtFn(sea,land,a.x,a.z)-bed;
+  if (!isPlaced && depth < .12) a.visibility = 0;
+  const height = (a.height || .045)*scSz;
+  const down = ['buried-resting','resting','settling','excavating'].includes(a.state);
+  const lift = down ? 0 : a.state==='evading' ? 3.1 : .48+.24*Math.sin(time*1.15+idNum);
+  const rest = Math.max(.01,height*.31);
+  const prior = a.bedY==null ? rest : a.y-a.bedY;
+  a.bedY = bed;
+  a.y = bed + clamp(lerp(prior,rest+lift*height,-Math.expm1(-6*dt)),rest,Math.max(rest,depth-.06));
   stepRayUndulation(a, dt, a.speed, land);
 }
 

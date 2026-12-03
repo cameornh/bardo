@@ -147,7 +147,8 @@ export class FishNeighborhood {
 }
 
 export function swimDepth(a, dt, bed, surface, target, feedTilt = 0) {
- const clearance = Math.min(Math.max(.025, (a.height || .03) * (a.sizeScale ?? 1) * .75), Math.max(0,(surface-bed)*.33));
+ const h = (a.height || .03) * (a.sizeScale ?? 1);
+ const clearance = Math.min(a.speciesId==='southern-flounder' ? Math.max(.01,h*.46) : Math.max(.025,h*.75), Math.max(0,(surface-bed)*.33));
  const low = bed + clearance, high = Math.max(low, surface-clearance);
  const limit = Math.min(.85, .06 + .72*(a.speed || 0));
  const desired = clamp(1.7*(clamp(target,low,high)-a.y), -limit, limit);
