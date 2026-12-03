@@ -72,7 +72,6 @@ export const airPathGLSL=`
   return vec4(scatter,trans);
  }`;
 
-export const moonRadius=.009; // radians, shared with stellar occultation
 export const cloudSkyGLSL=`
  uniform sampler2D marineSky;
  uniform vec2 marineSkyShift;
@@ -94,22 +93,18 @@ export const cloudSkyGLSL=`
   float night=moonParams.z;
   float lit=moonParams.x;
   vec3 halo=vec3(.36,.62,1.)*(.14*pow(mu,112.)+.42*pow(mu,740.))*night*lit;
-  // A crisp lunar limb in bright air, retaining the broader night bloom.
-  float brightAir=smoothstep(-.14,-.035,marineSun.y);
-  const float radius=${moonRadius};
-  halo*=1.-.88*brightAir;
-  float disc=(1.-smoothstep(.82*radius,1.13*radius,length(d-moonDir)))*smoothstep(0.,.023,d.y);
+  float disc=smoothstep(.99955,.99966,mu)*smoothstep(0.,.023,d.y);
   if(disc<=0.)return stars+halo;
   vec3 tangent=normalize(cross(abs(moonDir.x)>.95?vec3(0.,1.,0.):vec3(1.,0.,0.),moonDir));
   vec3 up=cross(moonDir,tangent);
-  vec2 uv=vec2(dot(d,tangent),dot(d,up))/radius;
+  vec2 uv=vec2(dot(d,tangent),dot(d,up))/.0285;
   vec2 light=vec2(dot(marineSun,tangent),dot(marineSun,up));
   float rim=dot(uv,light)/max(.0001,length(light));
   float incidence=(2.*lit-1.)*sqrt(max(0.,1.-dot(uv,uv)))+2.*sqrt(max(0.,lit*(1.-lit)))*rim;
   float sunlight=smoothstep(-.065,.095,incidence)*smoothstep(0.,.005,lit);
   float mare=.82+.18*skyNoise(uv*6.5);
   float daylight=smoothstep(-.08,.18,marineSun.y);
-  vec3 face=sky+halo+mix(vec3(.82,.87,.96),vec3(1.,.84,.52),brightAir)*mare*mix(1.42,.57,daylight)*sunlight;
+  vec3 face=sky+halo+vec3(.82,.87,.96)*mare*mix(1.42,.57,daylight)*sunlight;
   return mix(stars+halo,face,disc*(1.-smoothstep(.12,.56,roughness)));
  }
  // Resolve the solar core separately from the coarser moving cloud map.

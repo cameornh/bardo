@@ -58,3 +58,26 @@ test('catalogue and planets track the sky and fade in daylight',()=>{
  stars.dispose();
  assert.equal(scene.children.length,0);
 });
+
+test('all seven planets follow local horizon coordinates and apparent magnitudes across seasons',async()=>{
+ const {Equator,Horizon,Illumination,Observer}=await import('astronomy-engine');
+ const observer=new Observer(30.13,-85.73,0);
+ const sky=new CoastalStars(new T.Scene(),{equatorToSky:{value:new T.Matrix3()},moonParams:{value:new T.Vector4()}});
+ const a=sky.planets.geometry.attributes;
+ for(const dayOfYear of [15,105,195,285])for(const solarHour of [0,4,21]){
+  const atmosphere=climateAtmosphere({solarHour,dayOfYear,cloudCover:0,latitude:30.13});
+  sky.update(atmosphere.climate,atmosphere);
+  assert.ok(sky.planets.visible);
+  const date=skyDate((dayOfYear-1)*24+solarHour);
+  for(const [i,name] of ['Mercury','Venus','Mars','Jupiter','Saturn','Uranus','Neptune'].entries()){
+   const {ra,dec}=Equator(name,date,observer,true,true);
+   const {altitude,azimuth}=Horizon(date,observer,ra,dec);
+   const dir=new T.Vector3().fromBufferAttribute(a.equatorial,i).applyMatrix3(sky.u.equatorToSky.value);
+   const alt=altitude*Math.PI/180,angle=northAngle-azimuth*Math.PI/180;
+   const expected=new T.Vector3(Math.cos(alt)*Math.sin(angle),Math.sin(alt),Math.cos(alt)*Math.cos(angle));
+   assert.ok(dir.angleTo(expected)<1e-5,name+' horizon direction');
+   assert.ok(Math.abs(a.magnitude.getX(i)-Illumination(name,date).mag)<1e-5,name+' magnitude');
+  }
+ }
+ sky.dispose();
+});

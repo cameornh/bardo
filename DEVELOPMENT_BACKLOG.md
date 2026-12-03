@@ -2,6 +2,8 @@
 
 Updated: 2026-12-03. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
+**2026-12-03 · Planet visibility.** Restored the larger, cooler moon and matching star mask by preference. Keep that stylized size. All seven planet directions and magnitudes agree with Astronomy Engine at 12 times across four seasons. The shared night fade still hides bright planets at solar elevations above −2°. Test visibility against local sky brightness and angular distance from the Sun before claiming realistic twilight visibility.
+
 **2026-12-03 · Twilight.** Use `tests/studio-twilight.html` to compare the rose belt over open water, sunward high clouds, late twilight and noon. Four rendered color checks and 32 numerical checks passed. The directional gradient is an artistic approximation. Check cool troughs in calm water and high cloud detail against the references again when revisiting ocean roughness and sky resolution.
 
 **2026-12-03 · Seafloor contact.** Atlantic stingrays track clearance over local sand and follow the slope when resting. Cownose schools keep open-water cruising and descend to feed. Scallops retain escape jets. Check swimming silhouettes and the resting poses on a slope in `tests/studio-ray-study.html`. The numerical checks in `tests/studio-coastal-rays.test.js` include a 12 cm mismatch between physical and displayed sand. Future checks should include rough terrain during detail transitions.
