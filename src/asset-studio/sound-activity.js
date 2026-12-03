@@ -205,11 +205,14 @@ export class StudioActivity {
   }
   const rain=garden?.weather?.rainRateMmHr;
   if(rain>0){
-   const bed=(physics?.sandTerrain??view.sand??garden.land).height(ear.x,ear.z);
+   const floor=(physics?.sandTerrain??view.sand??garden.land).height(ear.x,ear.z);
    const surface=sea?.height(ear.x,ear.z)??-Infinity;
-   const e=workSound('patter',{x:ear.x,y:Math.max(bed,surface)+.02,z:ear.z},
-    water,surface>bed?water:ground,.8,rain*.002,Math.sqrt(rain),true);
-   if(e)report(e);
+   const e=workSound('patter',{x:ear.x,y:Math.max(floor,surface)+.02,z:ear.z},
+    water,surface>floor?water:ground,.8,rain*.002,Math.sqrt(rain),true);
+   // The weather sampler controls a continuous rain field. Re-triggering a
+   // short attack on every acoustic update makes the update clock audible.
+   if(e)bed({...e,frequency:surface>floor?1250:950+850*(1-(ground?.porosity??.4)),
+    rate:.72+.52*rain/(rain+15),level:.48*e.level*Math.sqrt(rain/(rain+5))});
   }
  }
 }

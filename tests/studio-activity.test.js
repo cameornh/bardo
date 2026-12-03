@@ -7,7 +7,7 @@ import {reactionSounds,workSound} from '../src/asset-studio/sound-work.js';
 import {StudioWalk} from '../src/asset-studio/walk.js';
 import {material} from '../src/asset-studio/model.js';
 import {MaterialBed} from '../src/asset-studio/material-bed.js';
-import {activityKinds,synthesize} from '../src/asset-studio/sound-synthesis.js';
+import {fillRain,activityKinds,synthesize} from '../src/asset-studio/sound-synthesis.js';
 
 test('animated joints, chemical reactions, circuit transients and flowing deposits excite the mixer from real physics',async()=>{
  const events=await activityExamples();
@@ -208,4 +208,40 @@ test('small footfalls couple more weakly to loose sand than to a supporting rock
  sample(.2);
  assert.equal(events.length,2);assert.equal(events[0].material,sand);assert.equal(events[1].material,rock);
  assert.ok(events[0].level<events[1].level*.6);
+});
+
+test('rain drives one continuous layer instead of replaying attacks at the acoustic tick',()=>{
+ const activity=new StudioActivity(),ear=new Vector3(0,1,0),events=[],layers=[];
+ const weather={rainRateMmHr:5};
+ const view={garden:{land:{height:()=>0},weather},groundSurface:{porosity:.4},waterMaterial:{phase:'liquid'}};
+ const tick=()=>activity.sample(view,null,ear,0,e=>events.push(e),e=>layers.push(e));
+ for(let i=0;i<25;i++)tick();
+ weather.rainRateMmHr=60;tick();
+ weather.rainRateMmHr=0;tick();
+ assert.equal(events.length,0);
+ assert.equal(layers.length,26);
+ assert.ok(layers.every(e=>e.kind==='patter'&&e.frequency>0));
+ assert.ok(layers.at(-1).level>layers[0].level&&layers.at(-1).rate>layers[0].rate);
+});
+
+test('storm noise stays continuous and uncorrelated at the recorded rain cadence',()=>{
+ const rate=24000,data=new Float32Array(rate*7);
+ fillRain(data,rate);
+ const levels=[];
+ for(let i=0;i<data.length;i+=480){
+  let energy=0;
+  for(let j=i;j<i+480;j++)energy+=data[j]**2;
+  levels.push(Math.sqrt(energy/480));
+ }
+ const mean=levels.reduce((a,b)=>a+b)/levels.length;
+ assert.ok(mean>.1&&Math.min(...levels)>mean*.5);
+ // The old three alternating attacks repeated every ~0.84 s at 7 FPS.
+ for(const lag of [14,42]){
+  let corr=0,power=0;
+  for(let i=0;i<levels.length;i++){
+   corr+=(levels[i]-mean)*(levels[(i+lag)%levels.length]-mean);
+   power+=(levels[i]-mean)**2;
+  }
+  assert.ok(Math.abs(corr/power)<.2);
+ }
 });

@@ -345,3 +345,19 @@ function impactSignal({contact,ring,grain},size,random,rate,loading){
  }
  return samples;
 }
+
+// A diffuse wash with overlapping, independently timed impacts. Carry the
+// decay across the loop boundary so the storm never restarts from silence.
+export function fillRain(data,rate){
+ const noise=noiseGenerator(90347),decay=Math.exp(-1/(.006*rate));
+ const threshold=1-2*155/rate;
+ let tail=0;
+ for(let i=0;i<data.length;i++){
+  data[i]=noise()>threshold?.14+.11*noise():0;
+  tail=tail*decay+data[i];
+ }
+ for(let i=0;i<data.length;i++){
+  tail=tail*decay+data[i];
+  data[i]=noise()*(.32+Math.min(.72,tail));
+ }
+}

@@ -5,7 +5,7 @@ import {earImmersion,layerTops} from './sound-media.js';
 import {AcousticScene} from './sound-paths.js';
 import {StudioActivity} from './sound-activity.js';
 import {footContact,walkingFoot} from './sound-footfalls.js';
-import {activityKinds,birdCallFor,birdSounds,impactResponse,noiseGenerator,synthesize} from './sound-synthesis.js';
+import {fillRain,activityKinds,birdCallFor,birdSounds,impactResponse,noiseGenerator,synthesize} from './sound-synthesis.js';
 import {createRoomReverb,endWallReturn,roomResponse} from './room-reverb.js';
 import {ShoreSurf,createShoreVoices,surfCarrier} from './shore-surf.js';
 import {windAt} from './wind.js';
@@ -204,7 +204,7 @@ export class StudioSound{
  noiseBed(type,frequency,spatial,texture,bus=this.medium){
   const ctx=this.ctx,noise=noiseGenerator(texture==='foliage'?4321:texture==='saltation'?7877:texture==='subsurf'?271939:spatial?215532:73621);
   const earWind=texture==='ear-wind',shoreBubbles=texture==='shore-bubbles';
-  const surf=texture==='surf';
+  const surf=texture==='surf',rain=texture==='patter';
   const buffer=surf?surfCarrier(ctx,RATE,noise):ctx.createBuffer(earWind?2:1,RATE*(texture?7:3),RATE),data=buffer.getChannelData(0);
   const right=earWind?buffer.getChannelData(1):null;
   // A loopable, smoothly changing envelope gives each blowing patch its
@@ -212,7 +212,8 @@ export class StudioSound{
   const rustle=texture==='foliage'||texture==='saltation';
   const swells=rustle?Array.from({length:17},noise):null;
   let slow=0,eddy=0;
-  for(let start=0;!surf&&start<data.length;start+=64){
+  if(rain)fillRain(data,RATE);
+  for(let start=0;!surf&&!rain&&start<data.length;start+=64){
    const phase=2*Math.PI*start/data.length;
    let modulation=1;
    if(swells){
@@ -399,7 +400,7 @@ export class StudioSound{
   let gain=0;
   if(source){
    const point=new Vector3().copy(source.point),path=this.acoustics.transport(ear,point);
-   const reach=kind==='foliage'?2:.8;
+   const reach=kind==='patter'?4:kind==='foliage'?2:.8;
    gain=source.level*path.transmission/(1+ear.distanceTo(point)/reach);
    if(source.rate)smooth(bed.source.playbackRate,source.rate,t,.5);
    smooth(bed.filter.frequency,Math.min(path.cutoff,source.frequency),t,.35);
@@ -438,6 +439,7 @@ export class StudioSound{
    }
    this.updateBed('foliage',layers.foliage,ear,t);
    this.updateBed('saltation',layers.saltation,ear,t);
+   this.updateBed('patter',layers.patter,ear,t);
   }
   if(traceDue&&running&&physics?.paintedHinges)this.paintedMotion(physics);
   if(this.pending.length){
