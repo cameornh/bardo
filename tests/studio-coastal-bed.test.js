@@ -94,8 +94,9 @@ test('paired storm, bed loss and recovery follow light, shelter and clearing',t=
   if(hour===95)assert.ok(a.guilds.seagrassShrimp<b.guilds.seagrassShrimp*.75);
  }
  t.diagnostic(JSON.stringify(checkpoints));
- assert.ok(Math.abs(a.cycles.seagrassHealth-b.cycles.seagrassHealth)<.03);
- assert.ok(Math.abs(a.guilds.seagrassShrimp-b.guilds.seagrassShrimp)<.05);
+ assert.ok(a.cycles.waterTurbidity<b.cycles.waterTurbidity+.05);
+ assert.ok(a.meadowCover<.95 && a.cycles.seagrassHealth<b.cycles.seagrassHealth*.96);
+ assert.ok(a.guilds.seagrassShrimp<b.guilds.seagrassShrimp*.97);
 });
 
 test('older marine saves keep the local food history and rebase the expanded budget',()=>{

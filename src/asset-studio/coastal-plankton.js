@@ -27,6 +27,13 @@ export function advancePlankton(eco,h,f,washedOut){
  const light=f.marineLight*Math.exp(-1.45*eco.cycles.waterTurbidity);
  const exchange=-Math.expm1(-h*(.12+.025*Math.min(5,f.waveEnergy)));
  const temp=f.waterTempFactor;
+ // Occupied rooting area relative to the intact meadow. Strong waves
+ // can uproot shoots. The existing clipping flux accounts for lost mass.
+ // Keep wind stress distinct above the wave-energy cap.
+ const scour=Math.max(0,f.waveEnergy-3)/5.5*Math.max(0,(f.windSpeed-14)/22)**2;
+ const rooted=eco.meadowCover*Math.exp(-h*.044*scour);
+ const capacity=1.7*rooted;
+ let spread=0;
  const air=-Math.expm1(-h*(.15+.095*f.waveEnergy));
  // The mixed layer trades animals with deeper water. More grazers
  // enter at night, then retreat as irradiance increases.
@@ -46,10 +53,13 @@ export function advancePlankton(eco,h,f,washedOut){
   const bedLight=light*Math.exp(-.32*p);
   const bladeLight=bedLight*Math.exp(-1.35*film/(.4+grass));
   const nutrients=n/(.32+n);
-  const leaf=Math.min(n-growth,Math.max(0,1.7-grass),
-   h*.54*temp*(.15+grass)*Math.max(0,1-grass/1.7)*bladeLight/(.21+bladeLight)*nutrients);
+  const suitability=temp*bladeLight/(.21+bladeLight)*nutrients;
+  spread+=share*suitability;
+  const density=grass/Math.max(1e-6,rooted);
+  const leaf=Math.min(n-growth,Math.max(0,capacity-grass),
+   h*.54*(.15*rooted+grass)*Math.max(0,1-density/1.7)*suitability);
   const coat=Math.min(n-growth-leaf,h*.95*temp*grass*bedLight/(.25+bedLight)*nutrients/(1+film));
-  const shed=h*(.019+.032*grass+.052*(1-aerobic))*grass;
+  const shed=Math.min(1,h*(.019+.032*density+.052*(1-aerobic)))*grass;
   const slough=h*(.11+.06*f.waveEnergy+.18/(1+grass))*film;
   const settling=h*.12*p;
   const grazing=Math.min(p-settling,h*.95*temp*z*p/(.42+p)*aerobic);
@@ -99,6 +109,8 @@ export function advancePlankton(eco,h,f,washedOut){
   b.oxygenUse+=share*respiration;
   b.oxygenGain+=share*.38*(growth+leaf+coat);
  });
+ // Recolonize open substrate over seasons, including from offshore seed.
+ eco.meadowCover=rooted+(1-rooted)*-Math.expm1(-h/24*.026*spread);
  // The cap applies to regional means. Local deposits may exceed it.
  for(const k of marineStocks){
   if(eco.resources[k]>5){

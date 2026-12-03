@@ -61,7 +61,7 @@ export function advanceDunes(eco,h,f){
   const p=key===null?state.background:state.patches[key];
   r[seeds]=Math.max(0,r[seeds]+(drift.get(key)??0));
   const {dead,sprouts}=growPatch(p,dt,f,eco.cycles.soilSalinity,Math.max(0,r[cover]-.15),
-   Math.min(r[seeds]*mass[seeds],Math.max(0,1.85-r[cover])),warm);
+   Math.min(r[seeds]*mass[seeds],Math.max(0,1.85-r[cover])),warm,Math.max(0,r[litter]-.05));
   let debris=dead;
   r[seeds]-=sprouts/mass[seeds];r[cover]+=sprouts-dead;
   eco.energyFlow.germination+=sprouts*share;

@@ -1,6 +1,7 @@
 // CPU reference experiments only. Use the production clock and food web without
 // rendering or advancing the user's world. All stock units are normalized.
 import {CoastalEcologySim,GUILD_KEYS} from '../src/asset-studio/coastal-ecology.js';
+import {changeFood} from '../src/asset-studio/coastal-food.js';
 import {seasonalRegime} from '../src/asset-studio/coastal-climate.js';
 import {feedingRates,foodSupply} from '../src/asset-studio/coastal-diets.js';
 
@@ -10,10 +11,11 @@ export function world(seed=2187,day=1){
  e.reset(seed,{dayOfYear:day,airTemperature:seasonalRegime(day).meanAirTempC});
  return e;
 }
-export function advance(e,day,hour,h,storm=false){
+export function advance(e,day,hour,h,storm=0){
+ const speed=storm===true?36:storm;
  const airTemperature=seasonalRegime(day).meanAirTempC;
  e.step(h,{dayOfYear:day,solarHour:hour+h/2,airTemperature},
-  {speed:storm?36:5+1.5*Math.cos(day*.12),heading:65},
+  {speed:speed||5+1.5*Math.cos(day*.12),heading:65},
   storm?{pressureHpa:965,surfaceWetness:1,stormDarkness:.85,rainRateMmHr:32,rainIntensity:1}:null);
 }
 export function residuals(e){
@@ -29,7 +31,7 @@ export function census(e){
   const p=e.guilds[k]/total;
   if(p>0)entropy-=p*Math.log(p);
  }
- return {grass:e.cycles.seagrassHealth,shrimp:e.guilds.seagrassShrimp,
+ return {meadow:e.meadowCover,grass:e.cycles.seagrassHealth,shrimp:e.guilds.seagrassShrimp,
   turbidity:e.cycles.waterTurbidity,cover:Object.values(e.succession.cover).reduce((a,b)=>a+b,0),
   scrub:e.succession.cover.scrub,diversity:Math.exp(entropy),
   passages:Object.values(e.migration).reduce((sum,c)=>sum+c.visits,0)};
@@ -86,7 +88,7 @@ export function compareYears(control,trial){
  for(let year=0;year<trial.years;year+=5){
   const start=(365*year+244)*4,end=Math.min(trial.samples.length,start+5*365*4);
   const row={year:year+1};
-  for(const key of ['grass','shrimp','turbidity','cover','scrub','diversity'])
+  for(const key of ['meadow','grass','shrimp','turbidity','cover','scrub','diversity'])
    row[key]=recovery(control.samples,trial.samples,key,start,end);
   events.push(row);
  }
@@ -167,4 +169,40 @@ export function residency(seed=2187){
   return {before,after:measure(e),errors:residuals(e)};
  };
  return {first:run(true),last:run(false)};
+}
+
+// Vary wind while holding rain and pressure fixed between storm arms.
+export function meadowTrial(seed,startDay,speed){
+ const e=world(seed,startDay),samples=[],errors={};
+ for(let d=0;d<365;d++){
+  const day=(startDay-1+d)%365+1;
+  for(let hour=0;hour<24;hour+=6){
+   advance(e,day,hour,6,d===0 && hour<12?speed:0);
+   if([12,96,336,2160,8760].includes(d*24+hour+6))
+    samples.push({hours:d*24+hour+6,...census(e)});
+  }
+  for(const [key,v] of Object.entries(residuals(e)))errors[key]=Math.max(errors[key]??0,v);
+ }
+ return {seed,startDay,speed,samples,errors};
+}
+
+// Repeat the same seeded stretch under each treatment. Comparing neighbouring
+// stretches directly confounds the treatment with natural wrack retention.
+export function duneTrial(seed,treatment){
+ const e=world(seed),samples=[],errors={};
+ e.depositFood('wrack',site,.0001);
+ for(let d=0;d<480;d++){
+  if(treatment==='added')e.depositFood('wrack',site,.05);
+  if(treatment==='removed'){
+   const exported=-changeFood(e,'wrack',site,-e.resources.wrack);
+   e.shoreBudget.remobilized+=exported;
+  }
+  for(let hour=0;hour<24;hour+=6)advance(e,d%365+1,hour,6);
+  if((d+1)%90===0||d===479){
+   const {pioneer,foredune,scrub}=e.succession.patches[site];
+   samples.push({day:d+1,foredune,total:pioneer+foredune+scrub});
+  }
+  for(const [key,v] of Object.entries(residuals(e)))errors[key]=Math.max(errors[key]??0,v);
+ }
+ return {seed,treatment,samples,errors};
 }

@@ -18,7 +18,7 @@ export function prepareSuccession(state,keys,c,dt,wind=0){
  let count=PATCH_COUNT-Object.keys(patches).length;
  for(const k in patches)if(!keys.has(k)){
   count++;
-  for(const name in background)background[name]+=(patches[k][name]-background[name])/count;
+  for(const name in background)background[name]+=((patches[k][name]??background[name])-background[name])/count;
   delete patches[k];
  }
  const delta=new Map();
@@ -40,7 +40,7 @@ export function prepareSuccession(state,keys,c,dt,wind=0){
 
 // Effective rates per day, calibrated for relative responses rather than a
 // particular storm. Burial integrates deposition and relaxes as shoots emerge.
-export function growPatch(p,dt,f,salinity,green,availableSeed,warm){
+export function growPatch(p,dt,f,salinity,green,availableSeed,warm,litter=.65){
  const wash=sat((f.overwashFlux-.35)*1.2),salt=sat((salinity-.18)*1.55);
  const load=Math.max(0,(f.sandPotential??0)-.45)*.31+wash+.6*(f.sandDisturbance??0);
  p.burial+=(load-p.burial)*fraction(dt*(load>p.burial ? .38 : .085));
@@ -66,8 +66,12 @@ export function growPatch(p,dt,f,salinity,green,availableSeed,warm){
  const sprouts=Math.min(open*.12,availableSeed*fraction(dt*.038*growing*open*(a+b+c)));
  const area=sprouts/.12/Math.max(1e-9,a+b+c);
  p.pioneer+=area*a;p.foredune+=area*b;p.scrub+=area*c;
+ // Sustained litter cover shelters advancing runners. Integrate over
+ // a week so a single tide cannot immediately expand the grass canopy.
+ const mulch=p.mulch??1;
+ p.mulch=mulch+(.5+litter/(.65+litter)-mulch)*fraction(dt/7);
  const growth=growing*sat((green-dead)*2);
- p.foredune+=(open-sprouts/.12)*fraction(dt*.022*growth*p.foredune*(1+moderate)*(1-salt)*ridge);
+ p.foredune+=(open-sprouts/.12)*fraction(dt*.022*mulch*growth*p.foredune*(1+moderate)*(1-salt)*ridge);
  // Established canopies displace neighbours, returning the displaced
  // biomass to litter. Only occupied area can change hands.
  const grass=p.pioneer*fraction(dt*.004*growth*p.foredune*(1+moderate)*ridge);

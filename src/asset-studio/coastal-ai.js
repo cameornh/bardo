@@ -783,14 +783,19 @@ function graze(a, ctx, source, ration) {
  a.satiation += meal * available;
 }
 
+// Blades screen prey near the bed during both search and the final strike.
+function preyExposure(prey,ecology){
+ if(prey.guild!=='seagrassShrimp'||!(prey.y-prey.bedY<.18))return 1;
+ return bedExposure(ecology?.foodAt?.('seagrassHealth',prey.foodSector)??1);
+}
+
 export function consumePrey(predator, prey, energyGain, ctx) {
  const {ecology,time=0,bioHours=0}=ctx;
  if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
      !canHunt(predator,prey,ecology) || (prey.visibility??1)<=.05) return false;
  // Shrimp near the bottom can hide between blades until a closer strike.
  if(prey.guild==='seagrassShrimp' && prey.y-prey.bedY<.18){
-  const cover=ecology?.foodAt?.('seagrassHealth',prey.foodSector)??1;
-  if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>.32*bedExposure(cover))return false;
+  if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>.32*preyExposure(prey,ecology))return false;
  }
  const insect=ecology?.insects?.[prey.kind];
  const stage=insect ? (prey.adult?'adults':'nymphs') : undefined;
@@ -1437,7 +1442,10 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
      const p = list[i];
      if (p === a || !canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1) continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
-     if (d2 < bestD2) { bestD2 = d2; preyTarget = p; }
+     if (d2 >= bestD2) continue;
+     const exposure = preyExposure(p, ecology);
+     const searchCost = d2 / (exposure * exposure);
+     if (searchCost < bestD2) { bestD2 = searchCost; preyTarget = p; }
     }
    }
 

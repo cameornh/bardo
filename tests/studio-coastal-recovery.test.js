@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {GUILD_KEYS} from '../src/asset-studio/coastal-ecology.js';
+import {CoastalEcologySim,GUILD_KEYS} from '../src/asset-studio/coastal-ecology.js';
 import {PATCH_COUNT} from '../src/asset-studio/coastal-food.js';
-import {site,residuals,advance,census,compareYears,contrasts,endurance,recovery,residency,shoreTrial,world} from '../tools/coastal-recovery.mjs';
+import {Wetland} from '../src/asset-studio/wetland.js';
+import {CoastalFaunaSim} from '../src/asset-studio/coastal-fauna.js';
+import {duneTrial,meadowTrial,site,residuals,advance,census,compareYears,contrasts,endurance,recovery,residency,shoreTrial,world} from '../tools/coastal-recovery.mjs';
 
 function balanced(run){
  for(const [key,error] of Object.entries(run.errors))assert.ok(error<1e-7,key+' residual '+error);
@@ -112,3 +114,73 @@ if(process.env.BARDO_COASTAL_ENDURANCE==='1')test('paired twenty-year hurricane 
  }
  t.diagnostic(JSON.stringify(result));
 });
+
+
+test('meadow damage survives a reload and changes a live crab’s catch',()=>{
+ for(const [seed,start] of [[2187,245],[8527,283]]){
+  const land=new Wetland(seed);
+  for(const storm of [false,true]){
+   const e=world(seed,start);
+   for(let day=0;day<14;day++){
+    for(let hour=0;hour<24;hour+=6)advance(e,start+day,hour,6,storm&&day===0&&hour<12);
+   }
+   const save=e.snapshot();
+   const copy=new CoastalEcologySim();
+   copy.restore(save);
+   assert.equal(copy.meadowCover,e.meadowCover);
+   delete save.meadowCover;
+   copy.restore(save);
+   assert.equal(copy.meadowCover,1);
+
+   // Same near-bottom choice in both arms. Let the ordinary AI select,
+   // strike and debit the catch before either prey can move.
+   const sim=new CoastalFaunaSim(seed);
+   sim.spawnSector(0,land,'bay');
+   const [crab,shrimp,scallop]=['blue-crab','grass-shrimp','bay-scallop']
+    .map(id=>sim.agents.find(a=>a.speciesId===id));
+   sim.agents=[crab,shrimp,scallop];
+   for(const [i,a] of sim.agents.entries()){
+    Object.assign(a,{x:crab.x+[0,.15,.215][i],y:crab.y,z:crab.z,bedY:crab.bedY,
+     visibility:1,rank:0,fear:0,energy:.6,satiation:.1,fatigue:0});
+   }
+   const meal=storm?shrimp:scallop;
+   const before=e.foodAt(meal.guild,'bay:0');
+   sim.step(.05,land,null,null,e);
+   assert.equal(crab.captures,1);
+   assert.equal(meal.deathCause,'predation');
+   assert.ok((storm?scallop:shrimp).alive);
+   assert.ok(e.foodAt(meal.guild,'bay:0')<before);
+   balanced({errors:residuals(e)});
+  }
+ }
+});
+
+if(process.env.BARDO_COASTAL_SEASONS==='1'){
+ for(const [seed,day] of [[2187,245],[8527,283]]){
+  test('storm intensity and seasonal meadow recovery '+seed,t=>{
+   const runs=[0,24,36].map(speed=>meadowTrial(seed,day,speed));
+   for(const run of runs)balanced(run);
+   const [control,moderate,severe]=runs.map(run=>run.samples);
+   for(const [i,row] of severe.entries()){
+    assert.ok(row.meadow<moderate[i].meadow && moderate[i].meadow<control[i].meadow);
+    if(i)assert.ok(row.meadow>severe[i-1].meadow);
+   }
+   assert.ok(severe[1].turbidity-control[1].turbidity < .2*(severe[0].turbidity-control[0].turbidity));
+   assert.ok(severe[2].meadow>.55 && severe[2].meadow<.7);
+   assert.ok(severe.at(-1).meadow>.85 && severe.at(-1).meadow<.98);
+   t.diagnostic(JSON.stringify(runs));
+  });
+
+  test('six seasonal cover surveys under repeated wrack treatments '+seed,t=>{
+   const runs=['added','control','removed'].map(name=>duneTrial(seed,name));
+   for(const run of runs)balanced(run);
+   const [added,control,removed]=runs.map(run=>run.samples);
+   for(const [i,row] of control.entries()){
+    for(const key of ['foredune','total']){
+     assert.ok(added[i][key]>row[key] && row[key]>removed[i][key],key+' day '+row.day);
+    }
+   }
+   t.diagnostic(JSON.stringify(runs));
+  });
+ }
+}
