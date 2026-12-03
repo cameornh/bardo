@@ -1,3 +1,4 @@
+import {localStock} from './coastal-food.js';
 // Relative diet shares. Species sharing a regional stock can use different foods.
 // Each species in a shared group contributes equally to the regional average.
 const diets = {
@@ -38,32 +39,47 @@ export const availability=stock=>response(edible(stock))/response(.98);
 
 // Same saturating response for regional production and local habitat supply.
 // Ghost crabs switch effort toward abundant alternatives.
-function feed(R,N,guild,diet,removed){
+function feed(R,N,guild,diet,removed,eco,sector,h,settle){
+ const credits=removed && eco?.mealCredits?.[guild];
  let intake=0, total=0;
- if(guild==='ghostCrabs')for(const key in diet)total+=diet[key]*edible(R[key]??N[key]);
+ if(guild==='ghostCrabs')for(const key in diet)total+=diet[key]*edible((sector?localStock(eco,key,sector):R[key])??N[key]);
  for(const key in diet){
-  const x=edible(R[key]??N[key]);
+  const x=edible((sector?localStock(eco,key,sector):R[key])??N[key]);
   const share=diet[key]*(total>0?x/total:1);
-  const rate=share*response(x);
-  intake+=rate;
+  let rate=share*response(x);
   if(removed){
    // Stocks are normalized indices with different turnover rates.
    const turnover=key==='plankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
+   const demand=N[guild]*rate*turnover;
+   const credit=credits?.[key];
+   if(credit && h>0){
+    // Offset only the same predator-food pair. Both RK stages see the
+    // same balance, but only the accepted midpoint spends it.
+    const paid=Math.min(credit.amount,h*demand);
+    if(demand>0)rate*=1-paid/(h*demand);
+    if(settle){
+     eco.energyFlow.replacedFeeding+=paid;
+     credit.amount-=paid;
+     credit.remaining-=h;
+     if(credit.amount<=1e-14||credit.remaining<=0)delete credits[key];
+    }
+   }
    removed[key]=(removed[key]??0)+N[guild]*rate*turnover;
   }
+  intake+=rate;
  }
  return intake;
 }
 
-export function feedingRates(R,N){
+export function feedingRates(R,N,eco,h,settle=false){
  const intake={},removed={};
- for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed);
+ for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed,eco,null,h,settle);
  return {intake,removed};
 }
 
-export function foodSupply(eco,guild,id){
+export function foodSupply(eco,guild,id,sector){
  if(!eco)return 1;
- const supply=feed(eco.resources,eco.guilds,guild,dietFor(guild,id))/response(.98);
+ const supply=feed(eco.resources,eco.guilds,guild,dietFor(guild,id),null,eco,sector)/response(.98);
  // Separate stage stocks already pay for background predation in advanceInsects.
  if(guild!=='dunePredators'||!eco.insects)return supply;
  const cricket=eco.insects['sand-field-cricket'],cone=eco.insects['marsh-conehead'];

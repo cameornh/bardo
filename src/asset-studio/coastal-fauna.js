@@ -1,3 +1,4 @@
+import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects} from './coastal-insects.js';
 import {seedVisitors,stepVisitors,drawVisitors} from './gulf-visitors.js';
@@ -17,7 +18,7 @@ import {groundSupportHeight, createCrabRig, createBipedRig, stepBipedIK, createR
 import {StimulusField, initAgentDrives, plantGullOnPerch, updateAgentAI} from './coastal-ai.js';
 import {wetlandSurfaceGLSL, wetlandSurfaceUniforms} from './wetland-surface.js';
 
-export const FAUNA_SECTOR_M = 48;
+export {FAUNA_SECTOR_M};
 export const ACTIVE_SECTOR_RADIUS = 2;
 export const MAX_FAUNA_ELLIPSOIDS = 16384;
 export const MAX_SOFT_FAUNA_ELLIPSOIDS = 2048;
@@ -1634,7 +1635,6 @@ export class CoastalFaunaSim {
     },
    };
 
-   const supply={};
    if(dt>0)for(const sector of this.sectorRecords.values()){
     if(sector.visitors)stepVisitors(sector.visitors,dt,ctx);
    }
@@ -1673,7 +1673,10 @@ export class CoastalFaunaSim {
       a.wingPractice=(a.wingPractice||0)*Math.exp(-4*dt);
       a.begPose=(a.begPose||0)*Math.exp(-6*dt);
      }
-     a.foodSupply=supply[a.speciesId]??=foodSupply(ecology,a.guild,a.speciesId);
+     // A forager can cross a sector boundary while retaining its home.
+     const feedingIndex=Math.floor(alongFromWorld(a.x,a.z)/FAUNA_SECTOR_M);
+     a.foodSector=(a.band||'gulf')+':'+feedingIndex;
+     a.foodSupply=foodSupply(ecology,a.guild,a.speciesId,a.foodSector);
      updateAgentAI(a,dt,ctx,false);
     }
    }

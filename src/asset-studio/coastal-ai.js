@@ -769,10 +769,10 @@ function grazeDiet(a,ctx,ration){
 
 function graze(a, ctx, source, ration) {
  const eco=ctx.ecology;
- const stock=eco?.resources?.[source]??eco?.guilds?.[source]??1;
+ const stock=eco?.foodAt?.(source,a.foodSector)??eco?.resources?.[source]??eco?.guilds?.[source]??1;
  const meal = Math.min(1 - a.satiation, ration * availability(stock));
  if (!(meal > 0) || a.isPlaced) return;
- const available = eco?.transfer?.(source, a.guild, meal * .001, .28) ?? 1;
+ const available = eco?.transfer?.(source, a.guild, meal * .001, .28, undefined, a.foodSector) ?? 1;
  a.satiation += meal * available;
 }
 
@@ -1161,7 +1161,7 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
    const rainShelter = !isPlaced && rainInt > 0.52;
    const wantBurrowRest = !isPlaced && (cyberGhost.activeDrive === 'rest' || localW.saltation > 0.58 || thermalShelter || rainShelter || ((a.activity ?? 1) < 0.55 && a.energy > 0.58));
    a.stateTimer -= dt;
-   const wrackWeight = ecology ? clamp(1.15 - ecology.resources.wrack * 0.55, 0.2, 1.0) : 0.45;
+   const wrackWeight = ecology ? clamp(1.15 - (ecology.foodAt?.("wrack",a.foodSector)??ecology.resources.wrack) * 0.55, 0.2, 1.0) : 0.45;
    const preferMole = wrackWeight > 0.68;
    let best = null, bestD2 = isPlaced ? 36 : 120, bestIsCarcass = false;
    if (!wantBurrowRest && carcasses?.length) {
@@ -1242,7 +1242,7 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
      a.vz = lerp(a.vz, (dz / d) * spd, Math.min(1, dt * 4));
      a.yaw = advanceSidewaysYaw(a.yaw, a.vx, a.vz, dt);
      a.state = 'foraging'; a.stateLabel = 'patrolling berm patch';
-     if (ecology && ecology.resources.wrack > 0.25 && distBurrow < 8 && Math.abs(land.shoreDistance(a.x, a.z) - wrackDAt(land, alongWorldFn(land, a.x, a.z), seaLevel)) < 2.2) {
+     if (ecology && (ecology.foodAt?.("wrack",a.foodSector)??ecology.resources.wrack) > 0.25 && distBurrow < 8 && Math.abs(land.shoreDistance(a.x, a.z) - wrackDAt(land, alongWorldFn(land, a.x, a.z), seaLevel)) < 2.2) {
       graze(a, ctx, 'wrack', dt * 0.025);
      }
     }
@@ -1445,7 +1445,7 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
     desVz = (dz / d) * spd + crossZ * castOsc;
     a.state = 'foraging';
     a.stateLabel = a.speciesId === 'blue-crab' ? 'casting across seagrass bed' : 'foraging surf trough';
-    if (ecology && (ecology.resources.benthicAlgae ?? 1) > 0.3 && d < 1.2) {
+    if (ecology && (ecology.foodAt?.("benthicAlgae",a.foodSector)??ecology.resources.benthicAlgae ?? 1) > 0.3 && d < 1.2) {
      graze(a, ctx, 'benthicAlgae', dt * 0.022);
     }
    }
@@ -2209,7 +2209,7 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
     if (d2 < bestPrD2) { bestPrD2 = d2; targetPrey = p; }
    }
   }
-  const wrackRes = ecology ? clamp(ecology.resources.wrack ?? 0.6, 0.05, 1.5) : 0.72;
+  const wrackRes = ecology ? clamp((ecology.foodAt?.("wrack",a.foodSector)??ecology.resources.wrack) ?? 0.6, 0.05, 1.5) : 0.72;
   const availFood = clamp((meal ? 0.96 : 0) + (targetPrey ? 0.78 : 0) + wrackRes * 0.45, 0.25, 0.98);
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: a.energy, fatigue: a.fatigue, foodAvail: availFood, windEase}, {wSafe: 2.5, wForage: 1.25, wRest: 1.25, wExplore: 0.65, satiatedRest: 0.68, hysteresis: 0.18});
   const breeding = a.brood?.phase==='eggs'||a.brood?.phase==='young';

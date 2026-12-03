@@ -73,18 +73,22 @@ function fragment(sink, x, z, form, yaw, size, age, rng, source) {
  sink.end(x,z,len*.66,leafMaterials[source]??spec.id,spec.label,source);
 }
 
+export function wrackLoad(seed,along){
+ const supply=i=>randomSequence((Math.imul(i,0x9e3779b1)^seed^0x42dcbe1)>>>0)();
+ const u=along/24,k=Math.floor(u),t=u-k,left=supply(k);
+ return left+(supply(k+1)-left)*t*t*(3-2*t);
+}
+
 // A heavy landing leaves a ridge of tangled rafts. Interpolate the supply
 // over tens of metres, then let small gaps open towards the ends of the ridge.
 // Sample in alongshore metres so streaming order cannot move the rafts.
 export function wrackBanks(land,x0,z0,tileSize,sea,wrackCenter,sink){
  const ox=land.x??0,oz=land.z??0;
  const a0=ax*(x0+ox)+az*(z0+oz),step=.71;
- const supply=i=>randomSequence((Math.imul(i,0x9e3779b1)^land.seed^0x42dcbe1)>>>0)();
  for(let i=Math.floor((a0+az*tileSize)/step);i<=Math.floor((a0+ax*tileSize)/step);i++){
   const rng=randomSequence((Math.imul(i,0x4f1bbcdc)^land.seed^0xd389ab)>>>0);
   const along=(i+.18+.64*rng())*step;
-  const u=along/24,k=Math.floor(u),t=u-k;
-  const left=supply(k),load=left+(supply(k+1)-left)*t*t*(3-2*t);
+  const load=wrackLoad(land.seed,along);
   const fill=Math.max(0,(load-.35)/.65);
   if(rng()>fill*1.65)continue;
   const d=wrackCenter(along,sea)+.16*Math.sin(along*.91)+(.14+.52*fill)*(rng()+rng()-1);

@@ -100,7 +100,7 @@ export function syncNurseries(sim,land,makeYoung){
     s.hatched=true;
     // Resolve survival once per clutch. Restoring food cannot re-hatch a failed brood.
     const parent=s.parent;
-    const supply=foodSupply(sim.ecology,parent.guild,parent.speciesId);
+    const supply=foodSupply(sim.ecology,parent.guild,parent.speciesId,parent.sectorKey);
     const survival=Math.min(1,supply/.65,(parent.energy??1)/.36);
     const survivors=Math.floor(s.plan.count*survival+(parent.rank??.5)%1);
     for(let i=0;i<survivors && sim.agents.length<1800;i++){

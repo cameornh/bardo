@@ -1,4 +1,5 @@
-import {feedingRates} from './coastal-diets.js';
+import {changeFood,localStock,mixFood} from './coastal-food.js';
+import {dietFor,feedingRates} from './coastal-diets.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
 import {advanceInsects,initialInsects} from './coastal-insects.js';
 // Self-balancing macroscopic Gulf Coast barrier-island ecosystem solver calibrated to
@@ -65,7 +66,9 @@ export class CoastalEcologySim {
   const day=climate?.dayOfYear??DEFAULT_COASTAL_CLIMATE.dayOfYear;
   this.insects=initialInsects(day);
   this.drifters=initialDrifters(day);
-  this.energyFlow = {captures: 0, births: 0, deaths: 0, carcassRecycle: 0, hatchlings: 0, immigrants: 0, emigrants: 0,
+  this.foodPatches={};
+  this.mealCredits={};
+  this.energyFlow = {replacedFeeding:0, deposited:0, captures: 0, births: 0, deaths: 0, carcassRecycle: 0, hatchlings: 0, immigrants: 0, emigrants: 0,
    withdrawn: 0, assimilated: 0, recycled: 0, exported: 0, stranded: 0, litter: 0, mineralized: 0, washedOut: 0};
   this.resources = {
    wrack: 1.0,
@@ -310,13 +313,13 @@ export class CoastalEcologySim {
   }
  }
 
- _derivatives(R, N, C, f) {
+ _derivatives(R, N, C, f, h, settle=false) {
   const tf = f.tempFactor;
   const wtf = f.waterTempFactor;
   const clarity = clamp(1 - C.waterTurbidity, 0.04, 0.98);
   const benthicLight = f.daylight * Math.exp(-1.55 * C.waterTurbidity);
 
-  const {intake,removed}=feedingRates(R,N);
+  const {intake,removed}=feedingRates(R,N,this,h,settle);
 
   // 1. Marine wrack stranding (Sargassum season + falling spring-tide pulse + storm-sheared seagrass)
   const seagrassShear = 0.065 * Math.max(0, f.waveEnergy - 1.35) * C.seagrassHealth;
@@ -564,7 +567,7 @@ export class CoastalEcologySim {
    const h = Math.min(0.25, remaining);
    const f1 = this.forcing(climate, wind, this.ecoHours, weather);
    const f2 = this.forcing(climate, wind, this.ecoHours + 0.5 * h, weather);
-   const k1 = this._derivatives(this.resources, this.guilds, this.cycles, f1);
+   const k1 = this._derivatives(this.resources, this.guilds, this.cycles, f1, h);
    const midR = {};
    const midN = {};
    const midC = {};
@@ -574,13 +577,14 @@ export class CoastalEcologySim {
     const [lo, hi] = CYCLE_BOUNDS[k];
     midC[k] = clamp(this.cycles[k] + 0.5 * h * k1.dC[k], lo, hi);
    }
-   const k2 = this._derivatives(midR, midN, midC, f2);
+   const k2 = this._derivatives(midR, midN, midC, f2, h, true);
    for (const k of RESOURCE_KEYS) this.resources[k] = clamp(this.resources[k] + h * k2.dR[k], 0.02, 5.0);
    for (const k of GUILD_KEYS) this.guilds[k] = clamp(this.guilds[k] + h * k2.dN[k], 0.02, 5.0);
    for (const k of CYCLE_KEYS) {
     const [lo, hi] = CYCLE_BOUNDS[k];
     this.cycles[k] = clamp(this.cycles[k] + h * k2.dC[k], lo, hi);
    }
+   mixFood(this,h,k2.fluxes.wrackStranding);
    advanceInsects(this,h,f2.season.day,f2);
    advanceDrifters(this,h,f2);
    const pulseDecay = Math.exp(-0.45 * h);
@@ -652,17 +656,35 @@ export class CoastalEcologySim {
   return Math.max(1, Math.min(baseCount * 2, raw));
  }
 
+ foodAt(source,sector){
+  return localStock(this,source,sector)??this.guilds[source];
+ }
+
+ depositFood(source,sector,amount){
+  if(!(amount>0) || !Number.isFinite(amount))return 0;
+  const added=changeFood(this,source,sector,amount);
+  this.energyFlow.deposited+=added;
+  return added;
+ }
+
  // Events use the solver's stock units and lower bounds. Only biomass
  // actually withdrawn can become tissue or litter. Overflow leaves the patch.
- transfer(source, consumer, requested, efficiency, stage) {
+ transfer(source, consumer, requested, efficiency, stage, sector) {
   const carrion = source === 'detritusPool';
   const insect = stage && this.insects[source];
   const units = insect ? .025 : 1;
   const pool = insect || (carrion ? this.cycles : Object.hasOwn(this.resources,source) ? this.resources : this.guilds);
   if(insect)source=stage;
   if (!Object.hasOwn(pool,source) || !(requested > 0)) return 0;
-  const amount = Math.min(requested, Math.max(0,pool[source]*units - (insect ? 0 : carrion ? .05 : .02)));
-  pool[source] -= amount/units;
+  let amount = Math.min(requested, Math.max(0,pool[source]*units - (insect ? 0 : carrion ? .05 : .02)));
+  if(sector && pool===this.resources)amount=-changeFood(this,source,sector,-amount);
+  else pool[source] -= amount/units;
+  if(!(amount>0))return 0;
+  if(dietFor(consumer)?.[source]){
+   const meals=this.mealCredits[consumer]??={};
+   const credit=meals[source]??={amount:0,remaining:.25};
+   credit.amount+=amount;
+  }
   let gain = 0;
   if (Object.hasOwn(this.guilds,consumer)) {
    gain = Math.min(amount * efficiency, 5 - this.guilds[consumer]);
@@ -708,9 +730,11 @@ export class CoastalEcologySim {
 
  restore(snapshot) {
   this.reset(snapshot.seed);
+  const defaults=this.energyFlow;
   for (const key of Object.keys(this.snapshot())) {
    if (snapshot[key] !== undefined) this[key] = structuredClone(snapshot[key]);
   }
+  this.energyFlow={...defaults,...this.energyFlow};
  }
 
  snapshot() {
@@ -723,6 +747,7 @@ export class CoastalEcologySim {
    airTempC: this.airTempC,
    sandTempC: this.sandTempC,
    energyFlow: {...this.energyFlow},
+   foodPatches:structuredClone(this.foodPatches),mealCredits:structuredClone(this.mealCredits),
    resources: {...this.resources},
    guilds: {...this.guilds},
    cycles: {...this.cycles},
