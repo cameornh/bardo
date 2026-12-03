@@ -10,19 +10,24 @@ const along=(x,z)=>ax*x+az*z,cross=(x,z)=>nx*x+nz*z;
 const jetQ=.38,jetTip=shoreProfilePoint(jetQ),crownQ=.12,crown=shoreProfilePoint(crownQ);
 const hash=(k,n)=>{let v=Math.imul(k^n,0x45d9f3b);v=Math.imul(v^(v>>>16),0x45d9f3b);return ((v^(v>>>16))>>>0)/4294967296;};
 
+// Average the breaking-depth crossings over one incident wavelength of crest.
+// A raised cosine gives the central sounding most of the weight and tapers
+// smoothly to zero at half a wavelength on either side.
+function crestFootprint(wave){
+ const radius=Math.PI/Math.hypot(wave.kx,wave.kz),width=Math.ceil(radius/SURF_STEP)-1;
+ const weights=Array.from({length:2*width+1},(_,j)=>1+Math.cos(Math.PI*(j-width)*SURF_STEP/radius));
+ const total=weights.reduce((a,b)=>a+b,0);
+ return weights.map(w=>w/total);
+}
+
 export class ShoreBreak{
  constructor(sea,land){
-  this.sea=sea;this.land=land;this.sites=new Map();
+  this.sea=sea;this.land=land;this.sites=new Map();this.soundings=new Map();
  }
- site(i){
+ sounding(i){
+  const cached=this.soundings.get(i);
+  if(cached)return cached;
   const sea=this.sea,band=sea.bands[1],amp=band.swellAmplitude,tide=sea.seaLevel;
-  let site=this.sites.get(i);
-  const tick=Math.floor((sea.time??0)*.5+i*.618034);
-  if(site&&site.tide===tide&&site.amp===amp&&site.bed===sea.bedHeight){
-   if(!site.bed||site.bedTick===tick)return site;
-   site.bedTick=tick;
-   if(site.wet&&Math.abs(site.bed(site.x,site.z)-site.bedAtBreak)<.025)return site;
-  }
   // Trace the Gulf-facing bed from offshore. A wave can plunge on the bar
   // before reaching the inner beach. A changing tide moves the break line.
   const a=i*SURF_STEP;
@@ -50,11 +55,34 @@ export class ShoreBreak{
    if(highest>=low+bandwidth)break;
   }
   const wet=mass>1e-6,d=wet?moment/mass:23;
-  const start=coast+d,x=ax*a+nx*start,z=az*a+nz*start,w=band.swell[0];
+  const start=coast+d,x=ax*a+nx*start,z=az*a+nz*start;
   const bedSlope=Math.max(.035,(bed(x+2*nx,z+2*nz)-bed(x-2*nx,z-2*nz))*.25);
-  site={start,tide,amp,x,z,wet,bedSlope,bedTick:tick,bedAtBreak:bed(x,z),bed:sea.bedHeight,time:NaN,phase:w.kx*x+w.kz*z+w.phase,omega:w.omega,
+  const result={start,mass,bedSlope};
+  if(this.soundings.size>=544)this.soundings.delete(this.soundings.keys().next().value);
+  this.soundings.set(i,result);return result;
+ }
+ site(i){
+  const sea=this.sea,band=sea.bands[1],amp=band.swellAmplitude,tide=sea.seaLevel,w=band.swell[0];
+  // Refresh the whole footprint together. A moving bar offshore can change
+  // the first crossing even when the depth at yesterday's crest is identical.
+  const epoch=sea.bedHeight?Math.floor(sea.time):0;
+  if(this.epoch!==epoch||this.tide!==tide||this.amp!==amp||this.bed!==sea.bedHeight){
+   this.soundings.clear();this.sites.clear();
+   this.epoch=epoch;this.tide=tide;this.amp=amp;this.bed=sea.bedHeight;
+  }
+  const cached=this.sites.get(i);
+  if(cached)return cached;
+  const weights=this.weights??=crestFootprint(w),half=(weights.length-1)/2;
+  let mass=0,moment=0,slope=0;
+  for(let j=0;j<weights.length;j++){
+   const probe=this.sounding(i+j-half),weight=weights[j]*probe.mass;
+   mass+=weight;moment+=weight*probe.start;slope+=weight*probe.bedSlope;
+  }
+  const start=mass>1e-6?moment/mass:this.sounding(i).start;
+  const bedSlope=mass>1e-6?slope/mass:.035,a=i*SURF_STEP,x=ax*a+nx*start,z=az*a+nz*start;
+  const site={start,amp,bedSlope,breakingFraction:mass,time:NaN,phase:w.kx*x+w.kz*z+w.phase,omega:w.omega,
    group:band.swell.slice(1).map(v=>({phase:v.kx*x+v.kz*z+v.phase,omega:v.omega,weight:v.weight})),rows:[null,null]};
-  if(this.sites.size>=512&&!this.sites.has(i))this.sites.delete(this.sites.keys().next().value);
+  if(this.sites.size>=512)this.sites.delete(this.sites.keys().next().value);
   this.sites.set(i,site);return site;
  }
  event(site,cycle){
@@ -75,7 +103,7 @@ export class ShoreBreak{
   const peak=arrival+phaseShift/(site.omega*(.7+group))+shift/speed;
   const h=site.amp*group,width=.12+1.65*h;
   return {peak,width,start:site.start+shift,duration:1.85+.88*Math.sqrt(width),
-   speed,strength:Number(site.wet)*1.17*smooth(.035,.34,h)*(.88+.13*group)};
+   speed,strength:site.breakingFraction*1.17*smooth(.035,.34,h)*(.88+.13*group)};
  }
  at(e,time){
   const age=(time-e.peak)/e.duration+.46;

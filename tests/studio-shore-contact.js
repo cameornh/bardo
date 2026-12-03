@@ -1,6 +1,7 @@
 import {startStudioApp} from '../src/asset-studio/main.js';
 import {StudioView} from '../src/asset-studio/view.js';
 import {coastalPropsForTile} from '../src/asset-studio/coastal-props.js';
+import {entrainment} from '../src/asset-studio/wind-sand.js';
 import {ALONG_DIR_X as ax,ALONG_DIR_Z as az,INLAND_DIR_X as nx,INLAND_DIR_Z as nz} from '../src/asset-studio/coastal-climate.js';
 
 // Replay a measured sharp bend and its neighbouring phases with the full
@@ -28,6 +29,13 @@ document.querySelector('#start').onclick=async function(){
    camera.position.set(x+nx*5,22,z+nz*5);view.controls.target.set(x,0,z);view.controls.update();
    frame('Alongshore '+along+' m, '+t.toFixed(2)+' s');
   }
+  if(new URLSearchParams(location.search).get('bed')==='aged'){
+   const {sand,groundSurface}=view;
+   sand.reset();
+   for(let tick=0;tick<1440;tick++)sand.transfer(nx,nz,Math.max(0,sea.speed-entrainment(groundSurface)),groundSurface,1/12);
+   overhead(36,-77,121.2655);overhead(36,-77,125.41);overhead(-446,-81,120.5491);
+   return;
+  }
   overhead(5,-74,136.78);overhead(5,-74,137.98);overhead(5,-74,139.18);
   const far=field.section(-61),event=field.event(far,far.cycle+4);
   overhead(-122,-76,event.peak);
@@ -44,7 +52,9 @@ document.querySelector('#start').onclick=async function(){
    camera.position.set(site.x+distance,site.y+distance*.55,site.z+distance);
    view.controls.target.set(site.x,site.y,site.z);view.controls.update();frame(label);
   }
-  report.textContent=JSON.stringify({views:results.children.length,errors,contextLost:renderer.getContext().isContextLost()});
  }catch(e){report.textContent=String(e.stack??e);}
- finally{window.dispatchEvent(new Event('pagehide'));StudioView.prototype.draw=draw;results.append(report);document.body.append(results);}
+ finally{
+  if(!report.textContent)report.textContent=JSON.stringify({views:results.children.length,errors,contextLost:view.renderer.getContext().isContextLost()});
+  window.dispatchEvent(new Event('pagehide'));StudioView.prototype.draw=draw;results.append(report);document.body.append(results);
+ }
 };
