@@ -62,7 +62,7 @@ export function broodStage(site,day){
 
 export function syncNurseries(sim,land,makeYoung){
  const day=land.climate?.dayOfYear??155;
- let expired, present;
+ let present, lost=false;
  for(const rec of sim.sectorRecords.values()){
   if(rec.broodDay===day)continue;
   rec.broodDay=day;
@@ -73,15 +73,33 @@ export function syncNurseries(sim,land,makeYoung){
     if(!present.has(s.parent)||s.parent.alive===false){phase='inactive';cycle=-1;}
    }
    if(cycle!==s.cycle||phase==='eggs'||phase==='inactive'){
-    for(const a of s.children)(expired??=new Set()).add(a);
+    // A nursery stops providing care. Its survivors now forage independently.
+    for(const a of s.children){
+     if(a.alive===false){lost=true;continue;}
+     if(s.plan.type==='nest')growNestling(a,s.plan.young+20);
+     else {
+      a.len=s.plan.grown;
+      a.width=a.len*s.parent.width/s.parent.len;
+      a.height=a.len*s.parent.height/s.parent.len;
+     }
+     a.natalSite=null;
+     a.downy=false;
+     a.targetAge=undefined;
+     a.growth=1;
+     a.state='foraging';
+     a.stateLabel='independent juvenile';
+    }
+    s.hatched=false;
     s.children=[];
    }
    const hatching=s.phase==='eggs'&&s.cycle===cycle&&age>=0&&age<1;
    s.phase=phase;s.cycle=cycle;
    if(phase!=='young'&&phase!=='fledged')continue;
-   if(!s.children.length){
+   if(!s.hatched){
+    s.hatched=true;
     for(let i=0;i<s.plan.count && sim.agents.length<1800;i++){
      const a=makeYoung(s,i);
+     sim.ecology?.recordBirth(a.guild,true);
      if(s.plan.type==='nest'){
       a.natalIndex=i;a.hatchProgress=hatching?-i*.13:1;
       if(hatching){const shell=s.clutch[i*7];a.x=shell[0];a.z=shell[2];}
@@ -107,7 +125,8 @@ export function syncNurseries(sim,land,makeYoung){
    }
   }
  }
- if(expired)sim.agents=sim.agents.filter(a=>!expired.has(a));
+
+ if(lost)sim.agents=sim.agents.filter(a=>a.alive!==false);
 }
 
 export function drawNurseries(sim,camera,maxDist,out,push){

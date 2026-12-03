@@ -1,3 +1,4 @@
+import {archiveSector, exchange, openSector, rememberSector} from './coastal-population.js';
 import {advanceGaze} from './animal-attention.js';
 import {renderShorebird,shorebirdForms} from './shorebird-form.js';
 import {growNestling} from './shorebird-brood.js';
@@ -64,12 +65,15 @@ export const SP_PER_SECTOR_MAP = new Map(FAUNA_SPECIES.map(s => [s.id, s.perSect
 
 function makeRng(seed) {
  let s = (seed >>> 0) || 1;
- return () => {
+ const random = () => {
   s = (s + 0x6D2B79F5) | 0;
   let t = Math.imul(s ^ (s >>> 15), 1 | s);
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
  };
+ random.state=()=>s;
+ random.restore=value=>{s=value;};
+ return random;
 }
 
 function clamp(v, lo, hi) {
@@ -227,6 +231,9 @@ export class CoastalFaunaSim {
   this.placedLinks = [];
   this.carcasses = [];
   this._recruitClock = 0;
+  this.bioHours = 0;
+  this.archive = new Map();
+  this.ecology = null;
   this.stimuli = new StimulusField();
   this._lastStreamKey = '';
   this.materialByGuild = {
@@ -266,6 +273,30 @@ export class CoastalFaunaSim {
   } else if (sp === 'atlantic-stingray') {
    agent.rayRig = createRayRig();
   }
+ }
+
+ populationSnapshot() {
+  return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,
+   ecology:this.ecology?.snapshot(),climate:this.land?.climate,archive:[...this.archive],
+   active:[...this.loadedSectors].map(key=>[key,rememberSector(this,key)])});
+ }
+
+ restorePopulation(state,land,ecology) {
+  if(state.seed!==land.seed) throw new Error('Population belongs to a different island');
+  land.setClimate(state.climate);
+  this.seed=state.seed;
+  this.resetPopulation(land);
+  this.time=state.time;
+  this.bioHours=state.hour;
+  this._recruitClock=state.recruit;
+  this.ecology=ecology;
+  if(state.ecology)ecology.restore(state.ecology);
+  this.archive=new Map([...state.archive,...state.active]);
+  for(const [key] of state.active){
+   const [band,index]=key.split(':');
+   this.spawnSector(Number(index),land,band);
+  }
+  this.syncCalendar(land);
  }
 
  syncCalendar(land=this.land){
@@ -402,13 +433,16 @@ export class CoastalFaunaSim {
   }
  }
 
- spawn(land) {
+ resetPopulation(land) {
   this.land = land;
   this.time = 0;
   this.nextId = 1;
   this.agents.length = 0;
   this.carcasses.length = 0;
   this._recruitClock = 0;
+  this.bioHours = 0;
+  this.archive = new Map();
+  this.ecology = null;
   this.loadedSectors.clear();
   this.sectorRecords.clear();
   this.baitPodsMap.clear();
@@ -417,6 +451,10 @@ export class CoastalFaunaSim {
   this.baitPods.length = 0;
   this.stimuli.clear();
   this._lastStreamKey = '';
+ }
+
+ spawn(land) {
+  this.resetPopulation(land);
   for (let s = -ACTIVE_SECTOR_RADIUS; s <= ACTIVE_SECTOR_RADIUS; s++) {
    this.spawnSector(s, land, 'gulf');
   }
@@ -457,6 +495,7 @@ export class CoastalFaunaSim {
    const outAlong = Math.abs(rec.sectorIdx - centerS) > keepEvictRad;
    const outBand = (rec.band === 'gulf' && !wantGulf && d > 195) || (rec.band === 'bay' && !wantBay && d < 120);
    if (outAlong || outBand) {
+    archiveSector(this,key);
     this.loadedSectors.delete(key);
     this.sectorRecords.delete(key);
     for (const p of rec.baitPods || []) this.baitPodsMap.delete(p.key);
@@ -484,6 +523,7 @@ export class CoastalFaunaSim {
 
  spawnSector(sectorIdx, land = this.land, band = 'gulf') {
   if (!land) return false;
+  this.land=land;
   const secKey = `${band}:${sectorIdx}`;
   if (this.loadedSectors.has(secKey)) return false;
   this.loadedSectors.add(secKey);
@@ -498,7 +538,15 @@ export class CoastalFaunaSim {
   const rateFor = id => SP_META_MAP.get(id)?.perSector ?? 1;
 
   const habitatTiles=new Map();
-  const pushAgent = spec => {
+  const habitat = new Map();
+  const finishSector = () => openSector(this,secKey,habitat,pushAgent,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1)));
+  const pushAgent = (spec, returning=false) => {
+   if(!returning){
+    let sites=habitat.get(spec.speciesId);
+    if(!sites)habitat.set(spec.speciesId,sites=[]);
+    spec.slot=sites.length;
+    sites.push(spec);
+   }
    const a = {
     id: this.nextId++,
     band,
@@ -523,7 +571,7 @@ export class CoastalFaunaSim {
    };
    initAgentDrives(a, rng);
    const sp = a.speciesId;
-   registerNursery(this.sectorRecords.get(secKey),a,land);
+   if(!returning || spec.lifeStage!=='juvenile')registerNursery(this.sectorRecords.get(secKey),a,land);
    if(calendarManaged(sp)){
     a.lifeStage=sp==='bonnethead-shark'||sp==='pompano'?'juvenile':'adult';
     a.growth=1;a.sizeScale=1;
@@ -671,6 +719,7 @@ export class CoastalFaunaSim {
     const len = lerp(0.0046, 0.0074, rng());
     pushAgent({speciesId: 'sand-gnat', guild: 'sandGnats', commonName: 'Saltmarsh Sand Gnat', scientific: 'Culicoides furens', rank: (i + 0.3) / n, sex: rng() < 0.7 ? 'M' : 'F', len, width: len * 0.48, height: len * 0.48, wingSpan: len * 2.3, color: [0.025, 0.022, 0.018], accent: [0.62, 0.56, 0.42], x: cloud.x, y: cloud.h + 0.5, z: cloud.z, bedY: cloud.h, cloudX: cloud.x, cloudZ: cloud.z, orbitR: lerp(0.28, 1.05, rng()), orbitH: lerp(0.24, 0.88, rng()), orbitFreq: lerp(2.4, 4.8, rng()), state: 'zipping', stateLabel: 'zipping marsh swarm'});
    });
+   finishSector();
    return true;
   }
 
@@ -1212,6 +1261,7 @@ export class CoastalFaunaSim {
      state: 'grazing', stateLabel: 'grazing microfungi along swale rim',
     });
    }
+   finishSector();
    return true;
   }
 
@@ -1228,8 +1278,11 @@ export class CoastalFaunaSim {
     activeLand = this._proxyLand;
    }
    this.land = activeLand;
-   if (!this.agents.length) this.spawn(activeLand);
+   if (!this.agents.length && !this.loadedSectors.size) this.spawn(activeLand);
    const dt = clamp(dtSec || 0, 0, 0.08);
+   this.ecology=ecology;
+   const elapsedHours=ecology ? Math.max(0,ecology.ecoHours-this.bioHours) : dt*.08;
+   this.bioHours+=elapsedHours;
    this.syncCalendar(activeLand);
    this.time += dt;
    const t = this.time;
@@ -1486,7 +1539,7 @@ export class CoastalFaunaSim {
    };
 
    const ctx = {
-    time: t, land: activeLand, sea, wind, ecology, weather,
+    time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
     stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
     seaLevel, windSpd, windX, windZ,
     nearList,
@@ -1501,6 +1554,9 @@ export class CoastalFaunaSim {
     worldAtShoreFn: worldAtShore, waterHeightAtFn: waterHeightAt,
     consumePrey: (predator, prey, energyGain = 0.28) => {
      if (!prey || prey.isPlaced || prey.alive === false || (prey.visibility ?? 1) <= 0.05) return false;
+     if(t < (predator.digestUntil??0))return false;
+     predator.digestUntil=t+2+energyGain*12;
+     energyGain *= ecology?.recordPredation?.(predator.guild,prey.guild,energyGain) ?? 1;
      prey.alive = false;
      prey.visibility = 0;
      prey.deathCause = 'predation';
@@ -1508,18 +1564,7 @@ export class CoastalFaunaSim {
      predator.energy = Math.min(1, predator.energy + energyGain * 0.35);
      predator.feedTimer = 1.05;
      predator.captures = (predator.captures || 0) + 1;
-     ecology?.recordPredation?.(predator.guild, prey.guild, energyGain);
      return true;
-    },
-    scavengeCarcass: (scavenger, car, dtStep) => {
-     if (!car || car.nutrition <= 0.01) return 0;
-     const bite = Math.min(car.nutrition, dtStep * 0.22);
-     car.nutrition = Math.max(0, car.nutrition - bite);
-     scavenger.satiation = Math.min(1, (scavenger.satiation ?? 0.3) + bite);
-     scavenger.energy = Math.min(1, scavenger.energy + bite * 0.35);
-     scavenger.feedTimer = 0.5;
-     ecology?.recordCarcassScavenge?.(bite);
-     return bite;
     },
     onBirth: (parent) => {
      const ch = spawnJuvenileClone(parent, 0.22);
@@ -1547,6 +1592,18 @@ export class CoastalFaunaSim {
    for (let i = 0; i < this.agents.length; i++) {
     const a = this.agents[i];
     if (a.alive === false) continue;
+    a.age=(a.age??0)+elapsedHours;
+    if(a.lifeStage==='juvenile' && !a.natalSite && a.growth<1 && a.energy>.5){
+     a.growth=Math.min(1,a.growth+elapsedHours/(.15*a.maxAge));
+     a.sizeScale=.6+.4*a.growth;
+     if(a.growth===1)a.lifeStage='adult';
+    }
+    if(a.age>=a.maxAge){
+     a.alive=false;
+     a.deathCause='senescence';
+     ctx.onDeath(a,a.deathCause);
+     continue;
+    }
     if (!a.emerged) {
      a.visibility = Math.max(0, a.visibility - dt * 2.5);
      continue;
@@ -1614,33 +1671,21 @@ export class CoastalFaunaSim {
    }
    for (let i = this.carcasses.length - 1; i >= 0; i--) {
     const car = this.carcasses[i];
-    car.ttl -= dt;
-    car.nutrition -= dt * 0.004;
+    const decayTime=Math.max(dt,elapsedHours/.08);
+    car.ttl -= decayTime;
+    car.nutrition -= decayTime * 0.004;
     if (car.nutrition <= 0.01 || car.ttl <= 0) this.carcasses.splice(i, 1);
    }
-   this._recruitClock += dt;
-   if (this._recruitClock >= 6.0 && this.agents.length < 1800) {
-    this._recruitClock -= 6.0;
-    for (const secKey of this.loadedSectors) {
-     if (!secKey.startsWith('gulf:')) continue;
-     const templateMap = this._recruitTemplates ??= new Map();
-     templateMap.clear();
-     for (let i = 0; i < this.agents.length; i++) {
-      const a = this.agents[i];
-      if (a.sectorKey === secKey && !templateMap.has(a.speciesId)) templateMap.set(a.speciesId, a);
+   this._recruitClock += elapsedHours;
+   if(this._recruitClock>=.5){
+    const hours=this._recruitClock;
+    this._recruitClock=0;
+    const present=new Set(this.agents);
+    for(const [key,rec] of this.sectorRecords){
+     if(rec.nurseries){
+      rec.nurseries=rec.nurseries.filter(site=>present.has(site.parent)||site.children.length);
      }
-     for (const [spId, rate] of SP_PER_SECTOR_MAP) {
-      const cKey = `${secKey}:${spId}`;
-      const curN = secSpeciesCounts.get(cKey) || 0;
-      const minFloor = Math.max(1, Math.floor(rate * 0.4));
-      if (curN > 0 && curN < minFloor && templateMap.has(spId)) {
-       const ch = spawnJuvenileClone(templateMap.get(spId), 0.35);
-       if (ch) ecology?.recordBirth?.(ch.guild);
-      }
-     }
-    }
-    for (let i = 0; i < newBirths.length; i++) {
-     if (!this.agents.includes(newBirths[i])) this.agents.push(newBirths[i]);
+     exchange(this,key,rec,hours);
     }
    }
   }

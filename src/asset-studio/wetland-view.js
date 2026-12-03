@@ -405,7 +405,7 @@ export class WetlandView{
   bindWetlandSurfaceUniforms(this.reeds.uniforms,this.uniforms);
   bindWetlandSurfaceUniforms(this.props.uniforms,this.uniforms);
   bindWetlandSurfaceUniforms(this.fauna.uniforms,this.uniforms);
-  this.ecoTimeScale=1;
+  this.calendarHours=null;
   this.fauna.groundContact=this.props.contact;
   this.fauna.sim.movingGrainNear=(a,land,sea,time)=>this.props.movingGrainNear(a,land,sea,time);
   this.fauna.sim.assignSupport=(a,land,tiles)=>this.props.assignSupport(a,land,tiles);
@@ -554,7 +554,12 @@ export class WetlandView{
   this.reeds.update(this.land,view.camera,wind,time,view,dt,sandTerrain);
   this.props.update(this.land,view.camera,dt,sandTerrain);
   this.ecology.setCanopyState(this.reeds.avgCanopyIntact??1.0);
-  this.ecology.advanceRealSeconds(dt*(this.ecoTimeScale||1),this.land.climate,wind,w);
+  this.ecology.liveCalendar=this.calendarHours!==null;
+  if(this.calendarHours===null)this.ecology.advanceRealSeconds(dt,this.land.climate,wind,w);
+  else {
+   this.ecology.step(this.calendarHours,this.land.climate,wind,w);
+   this.calendarHours=0;
+  }
   const ecoU=this.ecology.renderUniforms();
   this.uniforms.ecoStateA.value.set(ecoU.waterClarity,ecoU.duneNutrients,ecoU.swaleNutrients,ecoU.duneVigor);
   this.uniforms.ecoStateB.value.set(ecoU.autumnFlush,ecoU.winterDormancy,ecoU.springFlush,ecoU.seagrassScale);

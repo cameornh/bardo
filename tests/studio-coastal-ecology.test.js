@@ -103,6 +103,7 @@ test('CoastalFaunaSim spawns 25 biological morphotypes deterministically, preven
 
  const simA = new CoastalFaunaSim(2187);
  const simB = new CoastalFaunaSim(2187);
+ const secondFoodWeb = new CoastalEcologySim();
  simA.spawn(land);
  simB.spawn(land);
 
@@ -124,7 +125,7 @@ test('CoastalFaunaSim spawns 25 biological morphotypes deterministically, preven
 
  for (let i = 0; i < 120; i++) {
   simA.step(0.03, land, wind, sea, eco);
-  simB.step(0.03, land, wind, sea, eco);
+  simB.step(0.03, land, wind, sea, secondFoodWeb);
   if (i % 10 === 0) {
    for (const a of simA.agents) {
     if (a.alive === false || (a.visibility ?? 1) <= 0.05) continue;
@@ -1197,14 +1198,14 @@ test('Pillar 4 & 5: wind physics, emergent shelter, prey-gated dives, soaring en
  mom.energy = 0.96; mom.satiation = 0.92; mom.stamina = 0.95; mom.reproEnergy = 0.985;
  const starvedCrab = simCycle.agents.find(a => a.speciesId === 'ghost-crab' && a !== mom);
  starvedCrab.energy = 0.0001; starvedCrab.satiation = 0;
- const wrackBefore = ecoCycle.resources.wrack;
+ const detritusBefore = ecoCycle.cycles.detritusPool;
  for (let i = 0; i < 20; i++) simCycle.step(0.05, land, {speed: 2.0, x: -2, z: 0}, sea, ecoCycle);
  assert.ok(juv.sizeScale > scale0, `Juvenile sizeScale grows cleanly (${scale0.toFixed(3)} -> ${juv.sizeScale.toFixed(3)})`);
  assert.equal(juv.len, juvLenBefore, 'Juvenile ontogeny preserves base adult len metric while scaling sizeScale');
  assert.ok(juvEllSmall.length >= 2, 'Juvenile racerunner renders scaled Gaussians cleanly');
  assert.ok(ecoCycle.energyFlow.births >= 1 && simCycle.agents.some(a => a !== juv && a.speciesId === 'hermit-crab' && a.lifeStage === 'juvenile'), 'High-energy adult triggers bounded biological reproduction');
  assert.ok(starvedCrab.alive === false && ecoCycle.energyFlow.deaths >= 1 && simCycle.carcasses.length >= 1, 'Starved terrestrial animal emits scavengeable carcass');
- assert.ok(ecoCycle.resources.wrack > wrackBefore, 'Terrestrial mortality recycles organic carcass nutrients into wrack');
+ assert.ok(ecoCycle.cycles.detritusPool > detritusBefore, 'Terrestrial mortality returns organic matter to the detritus pool');
  const carEll = collectFaunaEllipsoids({agents: [], carcasses: simCycle.carcasses, time: simCycle.time}, null, 200, []);
  assert.ok(carEll.length >= 1 && carEll.every(e => e.soft < 0.3 && e.underwater === 0), 'Carcasses render with crisp non-pancake ellipsoids');
 });

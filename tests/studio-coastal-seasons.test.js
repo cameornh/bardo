@@ -27,7 +27,7 @@ test('a laid clutch keeps the same shell and speckle poses during movement, tide
  }
 });
 
-test('Shell Island advances existing broods, respects mortality and resets between seasons',()=>{
+test('Shell Island advances existing broods, respects mortality and retains independent survivors between seasons',()=>{
  const land=new Wetland(2187),sim=new CoastalFaunaSim(2187);
  sim.spawn(land);
  const sites=[...sim.sectorRecords.values()].flatMap(sector=>sector.nurseries);
@@ -70,7 +70,8 @@ test('Shell Island advances existing broods, respects mortality and resets betwe
  for(let year=0;year<3;year++)for(const day of [24,145,177,255,309,365]){
   visit(day);assert.equal(new Set(sim.agents.map(a=>a.id)).size,sim.agents.length);
  }
- assert.equal(sim.agents.length,residents);
+ assert.ok(sim.agents.length>residents && sim.agents.length<=1800);
+ assert.ok(sim.agents.every(a=>!a.natalSite));
 });
 
 test('one bird changes its synthesized phrase as its behavior changes',()=>{

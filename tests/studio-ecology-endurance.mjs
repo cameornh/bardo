@@ -62,17 +62,18 @@ function local(seasonal){
   animals:sim.agents.length,original:sim.agents.filter(a=>original.has(a)).length,
   species:species().size,absent:[...initial].filter(id=>!species().has(id)),peak,maxCarcasses,...eco.energyFlow});
  report();
+ eco.liveCalendar=seasonal;
  const {dayOfYear,solarHour}=land.climate;
  const steps=Math.ceil(seconds/.08);
  for(let i=1;i<=steps;i++){
   const elapsed=Math.min(i*.08,seconds),dt=i===steps?seconds-(steps-1)*.08:.08;
   if(seasonal){
-   // Accelerate calendar cues independently to exercise nursery handoffs.
+   // Use the same elapsed biological time for the calendar and food web.
    const day=1+(dayOfYear-1+Math.floor(elapsed*365/90))%365;
    land.setClimate({...land.climate,dayOfYear:day,solarHour:(solarHour+.4*elapsed)%24,
     airTemperature:25+7*Math.cos(2*Math.PI*(day-200)/365)});
   }
-  eco.advanceRealSeconds(seasonal?dt*30:dt,land.climate,wind);
+  eco.step(dt*(seasonal?365*24/90:.08),land.climate,wind);
   sim.step(dt,land,wind,sea,eco);
   peak=Math.max(peak,sim.agents.length);
   maxCarcasses=Math.max(maxCarcasses,sim.carcasses.length);
@@ -99,7 +100,7 @@ function eventChecks(){
    if((pool[key]-start)*sign<0)violations.push({event,start,end:pool[key]});
   }
  }
- console.log({reversedEvents:violations});
+ assert.deepEqual(violations,[]);
 }
 eventChecks();
 
@@ -124,6 +125,7 @@ function broodCheck(){
  visit(hatch+site.plan.young);
  const fledged=remaining();
  visit(365);
+ assert.equal(remaining(),brood.length);
  console.log({hatched:brood.length,fledged,stillPresent:remaining()});
 }
 broodCheck();
