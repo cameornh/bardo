@@ -82,14 +82,15 @@ export function foodSupply(eco,guild,id,sector){
  const supply=feed(eco.resources,eco.guilds,guild,dietFor(guild,id),null,eco,sector)/response(.98);
  // Separate stage stocks already pay for background predation in advanceInsects.
  if(guild!=='dunePredators'||!eco.insects)return supply;
- const cricket=eco.insects['sand-field-cricket'],cone=eco.insects['marsh-conehead'];
- return .9*supply+.1*response(cricket.adults+cricket.nymphs+cone.nymphs)/response(.98);
+ const prey=localStock(eco,'sand-field-cricket.adults',sector)+localStock(eco,'sand-field-cricket.nymphs',sector)
+  +localStock(eco,'marsh-conehead.nymphs',sector);
+ return .9*supply+.1*response(prey)/response(.98);
 }
 
 export function canHunt(a,p,eco){
  if(p.isPlaced||p.carried||p.alive===false)return false;
  if(p.kind && eco?.insects?.[p.kind])
-  return a.guild==='dunePredators' && p.present && p.y-p.bed<.09 && eco.insects[p.kind][p.adult?'adults':'nymphs']>0;
+  return a.guild==='dunePredators' && p.present && p.y-p.bed<.09 && localStock(eco,p.kind+(p.adult?'.adults':'.nymphs'),p.foodSector)>0;
  if(!p.guild || !a.guild)return true;
  const stock=eco?.foodAt?.(p.guild,p.foodSector??p.sectorKey)??eco?.guilds?.[p.guild]??1;
  // Racerunners can also take beetles within their own regional guild.

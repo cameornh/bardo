@@ -15,9 +15,26 @@ const returns={
  detritusPool:['duneNutrients','swaleNutrients','duneFloraVigor','swaleFloraVigor'],
  duneNutrients:['swaleNutrients','duneFloraVigor','swaleFloraVigor']
 };
-const reserve=source=>reserves[source]??.02;
+const stages=new Map();
+export function stageKeys(id,names,exchange,drivers){
+ const keys=names.map(name=>{
+  const key=id+'.'+name;
+  stages.set(key,{id,name});
+  mixing[key]=exchange;
+  return key;
+ });
+ // Reserve the new event's location in dependent cohorts even when older
+ // observations have filled their caches. Background steps never evict it.
+ for(const driver of drivers)(returns[driver]??=[]).push(...keys);
+ return keys;
+}
+export const reserve=source=>reserves[source]??(stages.has(source)?0:.02);
 const edible=(x,source)=>Math.max(0,x-reserve(source));
 function poolFor(eco,source){
+ if(stages.has(source)){
+  const {id}=stages.get(source);
+  return eco.insects[id]??eco.drifters[id];
+ }
  if(Object.hasOwn(eco.resources,source))return eco.resources;
  if(Object.hasOwn(eco.guilds,source))return eco.guilds;
  if(Object.hasOwn(reserves,source))return eco.cycles;
@@ -25,7 +42,7 @@ function poolFor(eco,source){
 const background=f=>Math.max(0,(PATCH_COUNT-f.sum)/(PATCH_COUNT-f.keys.length));
 
 export function localStock(eco,source,key){
- const regional=poolFor(eco,source)?.[source];
+ const regional=poolFor(eco,source)?.[stages.get(source)?.name??source];
  const f=eco.foodPatches?.[source];
  if(!key||!f)return regional;
  return reserve(source)+edible(regional,source)*(f.cells[key]?.weight??background(f));
@@ -55,7 +72,8 @@ function track(f,key,seed,wrack=false){
 export function changeFood(eco,source,key,delta){
  const pool=poolFor(eco,source);
  if(!key||!delta||!pool)return 0;
- const before=edible(pool[source],source);
+ const name=stages.get(source)?.name??source;
+ const before=edible(pool[name],source);
  const limit=pool===eco.cycles?3.2:5;
  const wrack=source==='wrack';
  const f=eco.foodPatches[source]??={keys:[],cells:{},sum:0};
@@ -68,7 +86,7 @@ export function changeFood(eco,source,key,delta){
  }
  const target=track(f,key,eco.seed,wrack);
  target.active=true;
- const change=Math.max(-before*target.weight/PATCH_COUNT,Math.min(delta,limit-pool[source]));
+ const change=Math.max(-before*target.weight/PATCH_COUNT,Math.min(delta,limit-pool[name]));
  if(!change)return 0;
  for(const to of returns[source]??[]){
   const dest=eco.foodPatches[to]??={keys:[],cells:{},sum:0};
@@ -81,7 +99,7 @@ export function changeFood(eco,source,key,delta){
   c.weight=after>0?Math.max(0,(before*c.weight+(c===target?change*PATCH_COUNT:0))/after):1;
   f.sum+=c.weight;
  }
- pool[source]=reserve(source)+after;
+ pool[name]=reserve(source)+after;
  return change;
 }
 
@@ -137,4 +155,99 @@ export function mixFood(eco,h,flux){
    f.sum+=c.weight;
   }
  }
+}
+
+// Run each life cycle on disjoint stretches and the untracked remainder.
+// The weighted mean replaces the regional calculation. Running both would
+// charge the same food twice. Group writes avoid renormalizing per bite.
+export function advanceHabitat(eco,sources,step){
+ const fields=eco.foodPatches,keys=new Set();
+ // Resolve recent observed losses first, then food gradients and older history.
+ for(const source of sources){
+  const f=fields[source];
+  if(f && stages.has(source))for(const k of f.keys)if(f.cells[k].paid && keys.size<PATCH_COUNT/2)keys.add(k);
+ }
+ for(const source of sources){
+  const f=fields[source];
+  if(f)for(const k of f.keys)if(keys.size<PATCH_COUNT/2)keys.add(k);
+ }
+ const columns=sources.map(source=>{
+  const pool=poolFor(eco,source),name=stages.get(source)?.name??source;
+  const floor=reserve(source),mean=edible(pool[name],source);
+  if(!keys.size)return {pool,name,floor,rest:mean};
+  const f=fields[source]??={keys:[],cells:{},sum:0};
+  // Never evict a deposit in one resource just to sample another. At
+  // capacity integrate unselected cells as part of the pooled remainder.
+  for(const k of keys)if(!f.cells[k] && f.keys.length<PATCH_COUNT/2)track(f,k,eco.seed);
+  const bg=background(f);
+  let left=PATCH_COUNT;
+  for(const k of keys)left-=f.cells[k]?.weight??bg;
+  const rest=mean*Math.max(0,left)/(PATCH_COUNT-keys.size);
+  return {pool,name,floor,mean,f,bg,rest,sum:0};
+ });
+ const row=[];
+ for(const key of keys){
+  for(let i=0;i<columns.length;i++){
+   const c=columns[i];
+   row[i]=c.floor+c.mean*(c.f.cells[key]?.weight??c.bg);
+  }
+  step(row,key,1/PATCH_COUNT);
+  for(let i=0;i<columns.length;i++){
+   const c=columns[i],cell=c.f.cells[key];
+   const stock=Math.max(0,row[i]-c.floor);
+   if(cell)cell.weight=stock;
+   c.sum+=stock;
+  }
+ }
+ const share=(PATCH_COUNT-keys.size)/PATCH_COUNT;
+ for(let i=0;i<columns.length;i++)row[i]=columns[i].floor+columns[i].rest;
+ step(row,null,share);
+ for(let i=0;i<columns.length;i++){
+  const {pool,name,floor,f,sum}=columns[i];
+  const mean=Math.max(0,row[i]-floor)*share+(sum??0)/PATCH_COUNT;
+  pool[name]=floor+mean;
+  if(!f)continue;
+  f.sum=0;
+  const c=columns[i];
+  for(const key of f.keys){
+   const cell=f.cells[key];
+   if(!keys.has(key)){
+    const relative=c.rest>0?cell.weight*c.mean/c.rest:1;
+    cell.weight=relative*Math.max(0,row[i]-floor);
+   }
+   cell.weight=mean>0?cell.weight/mean:1;
+   f.sum+=cell.weight;
+  }
+ }
+}
+
+// A real capture or fatal stranding substitutes for the matching modeled
+// hazard during the next quarter-hour in that sector and stage only.
+export function takeStage(eco,source,key,amount,units){
+ const taken=-changeFood(eco,source,key,-amount/units)*units;
+ if(taken>0){
+  const cell=eco.foodPatches[source].cells[key];
+  cell.paid=(cell.paid??0)+taken*PATCH_COUNT/units;
+  cell.remaining=.25;
+ }
+ return taken;
+}
+export function remainingLoss(eco,source,key,h,demand,units){
+ const cell=key && eco.foodPatches[source].cells[key];
+ if(!cell?.paid)return demand;
+ const paid=Math.min(cell.paid,demand);
+ cell.remaining-=h;
+ cell.paid=cell.remaining>0?cell.paid-paid:0;
+ const metric=eco.drifters[stages.get(source).id]?'replacedStranding':'replacedFeeding';
+ eco.energyFlow[metric]+=paid*units/PATCH_COUNT;
+ return demand-paid;
+}
+
+// Background mortality and unassimilated prey use the same local capacity
+// as observed carcasses, with separate counters for these modeled fluxes.
+export function recycleStage(eco,litter,debris,share){
+ const returned=Math.min(debris,Math.max(0,3.2-litter));
+ eco.energyFlow.stageRecycled+=share*returned;
+ eco.energyFlow.stageExported+=share*(debris-returned);
+ return litter+returned;
 }

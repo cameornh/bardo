@@ -1,3 +1,4 @@
+import {advanceHabitat,localStock,recycleStage,remainingLoss,stageKeys} from './coastal-food.js';
 import {solarGeometry} from './coastal-climate.js';
 
 const sat=x=>Math.max(0,Math.min(1,x));
@@ -17,31 +18,45 @@ export function initialInsects(day){
  };
 }
 
+const cohorts=new Map([...insectSounds].map(kind=>[kind,
+ stageKeys(kind,['eggs','nymphs','adults'],.015,
+  kind===cone?['swaleFloraVigor','wrack','dunePredators']:['duneFloraVigor','wrack','detritusPool','dunePredators'])]));
 export function advanceInsects(eco,hours,day,f){
- const C=eco.cycles,N=eco.guilds,dt=hours/24;
- const heat=sat((f.airTemperature-10)/16);
- for(const kind of insectSounds){
-  const p=eco.insects[kind],marsh=kind===cone;
-  const plants=marsh?'swaleFloraVigor':'duneFloraVigor';
-  const habitat=marsh?sat(1.3-2.4*C.swaleSalinity):sat(1-.55*eco.externalState.sandDisturbance);
-  const food=sat((marsh?C[plants]:.62*C[plants]+.38*C.detritusPool)*1.7)*habitat;
-  const hatch=p.eggs*heat*(marsh?windowAt(day,78,172,20)/24:1/18);
-  const molt=p.nymphs*heat*food*(marsh?windowAt(day,155,275,28)/33:1/39);
-  const lay=p.adults*food*heat*(marsh?summer(day)/9:1/12);
-  const hunt=.007*N.dunePredators;
-  const loss=.004+.018*(1-food);
+ const dt=hours/24,heat=sat((f.airTemperature-10)/16);
+ for(const [kind,stages] of cohorts){
+  const marsh=kind===cone,plants=marsh?'swaleFloraVigor':'duneFloraVigor';
+  const habitat=marsh?sat(1.3-2.4*eco.cycles.swaleSalinity):sat(1-.55*eco.externalState.sandDisturbance);
   const senescence=marsh?.012+.17*(1-windowAt(day,148,318,20)):.023;
-  // Exchange small stock equivalents with the larger vegetation and predator pools.
-  const feeding=dt*.0015*(p.nymphs+p.adults)*food;
-  const captured=dt*.025*hunt*(p.nymphs+p.adults);
-  const litter=dt*.025*(loss*(p.nymphs+p.adults)+senescence*p.adults+.001*p.eggs);
-  C[plants]=Math.max(.15,C[plants]-feeding*(marsh?1:.62));
-  C.detritusPool=Math.min(3.2,Math.max(.05,C.detritusPool+litter+.6*captured-(marsh?0:.38*feeding)));
-  N.dunePredators=Math.min(5,N.dunePredators+.4*captured);
-  // Low immigration from neighbouring patches permits recolonisation after flooding.
-  p.eggs=sat(p.eggs+dt*((lay+.0009*habitat)*(1-p.eggs)-hatch-.001*p.eggs));
-  p.nymphs=sat(p.nymphs+dt*(hatch-molt-(loss+hunt)*p.nymphs));
-  p.adults=sat(p.adults+dt*(molt-(senescence+loss+hunt)*p.adults));
+  const leaf=marsh?1:.62;
+  advanceHabitat(eco,[plants,'detritusPool','dunePredators',...stages],(row,key,share)=>{
+   const [cover,litter,predators,eggs,nymphs,adults]=row;
+   const green=Math.max(0,cover-.15),dead=Math.max(0,litter-.05);
+   const available=leaf*green+(1-leaf)*dead;
+   // Only mobile stages graze. Nymphs spend more of their intake on growth.
+   const demand=dt*(.0018*nymphs+.0012*adults);
+   const feeding=Math.min(available,demand*sat(available*1.7)*habitat);
+   const food=demand>0?feeding/demand:0;
+   const leaves=available>0?feeding*leaf*green/available:0;
+   const hatch=eggs*heat*(marsh?windowAt(day,78,172,20)/24:1/18);
+   const molt=nymphs*heat*food*(marsh?windowAt(day,155,275,28)/33:1/39);
+   const lay=adults*food*heat*(marsh?summer(day)/9:1/12);
+   const hunt=dt*.007*predators,loss=.004+.018*(1-food);
+   const youngTaken=remainingLoss(eco,stages[1],key,hours,hunt*nymphs,.025);
+   const adultTaken=remainingLoss(eco,stages[2],key,hours,hunt*adults,.025);
+   const captured=.025*(youngTaken+adultTaken);
+   const gain=Math.min(Math.max(0,5-predators),.4*captured);
+   const deaths=dt*.025*(loss*(nymphs+adults)+senescence*adults+.001*eggs);
+   const debris=deaths+captured-gain;
+   row[0]-=leaves;
+   row[1]-=feeding-leaves;
+   row[1]=recycleStage(eco,row[1],debris,share);
+   row[2]+=gain;
+   row[3]=sat(eggs+dt*((lay+.0009*habitat)*(1-eggs)-hatch-.001*eggs));
+   row[4]=sat(nymphs+dt*(hatch-molt-loss*nymphs)-youngTaken);
+   row[5]=sat(adults+dt*(molt-(senescence+loss)*adults)-adultTaken);
+   eco.energyFlow.insectGrazing+=feeding*share;
+   eco.energyFlow.insectPredation+=captured*share;
+  });
  }
 }
 
@@ -89,15 +104,15 @@ export function stepInsects(sites,dt,ctx){
    a.alive=true;a.visibility=1;a.hop=a.travel=a.alarm=0;
    delete a.deathCause;
   }
-  const marsh=a.kind===cone,stock=ecology.insects[a.kind];
+  const marsh=a.kind===cone,stages=cohorts.get(a.kind);
   a.foodSector=ctx.foodSector;
   // Local vegetation modifies how many sites the regional cohort occupies.
   const plant=marsh?'swaleFloraVigor':'duneFloraVigor';
   const habitat=ecology.foodPatches?.[plant]
    ? Math.sqrt(ecology.foodAt(plant,a.foodSector)/ecology.cycles[plant]) : 1;
-  const adults=sat(stock.adults*(marsh?2:1.8)*habitat);
+  const adults=sat(localStock(ecology,stages[2],a.foodSector)*(marsh?2:1.8)*habitat);
   a.adult=a.rank<adults;
-  a.present=a.adult||a.rank<adults+(1-adults)*stock.nymphs*habitat;
+  a.present=a.adult||a.rank<adults+(1-adults)*localStock(ecology,stages[1],a.foodSector)*habitat;
   if(!a.present||a.carried)continue;
   const dx=player?a.x-player.x:0,dz=player?a.z-player.z:0;
   const distance=player&&Math.abs(a.y-player.y)<2.3?Math.hypot(dx,dz):Infinity;

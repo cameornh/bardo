@@ -5,7 +5,10 @@ import assert from 'node:assert/strict';
 import {CoastalEcologySim,RESOURCE_KEYS} from '../src/asset-studio/coastal-ecology.js';
 import {CoastalFaunaSim} from '../src/asset-studio/coastal-fauna.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
-import {PATCH_COUNT} from '../src/asset-studio/coastal-food.js';
+import {advanceInsects,stepInsects} from '../src/asset-studio/coastal-insects.js';
+import {advanceDrifters} from '../src/asset-studio/gulf-recruitment.js';
+import {stepVisitors} from '../src/asset-studio/gulf-visitors.js';
+import {PATCH_COUNT,changeFood,reserve} from '../src/asset-studio/coastal-food.js';
 import {feedingRates,foodSupply} from '../src/asset-studio/coastal-diets.js';
 
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-10,a+' vs '+b);
@@ -15,7 +18,7 @@ function balance(eco,key){
  assert.ok(f.keys.length<=PATCH_COUNT/2);
  let total=(PATCH_COUNT-f.keys.length)*eco.foodAt(key,'bay:99999');
  for(const k of f.keys){
-  assert.ok(eco.foodAt(key,k)>=.02);
+  assert.ok(eco.foodAt(key,k)>=reserve(key));
   total+=eco.foodAt(key,k);
  }
  close(total/PATCH_COUNT,eco.foodAt(key));
@@ -171,6 +174,8 @@ test('scavenging, save and decay spend one carcass even without resident animals
 
 test('unloaded sectors pass a wrack pulse through decay, nutrients and plant growth in order',()=>{
  const eco=new CoastalEcologySim();
+ // Isolate nutrient transport from crickets switching from plants to litter.
+ eco.insects[cricket]={eggs:0,nymphs:0,adults:0};
  for(let i=100;i<180;i++)eco.depositFood('wrack','gulf:'+i,.0001);
  eco.depositFood('wrack',here,.015);
  const contrast=k=>eco.foodAt(k,here)-eco.foodAt(k,bay);
@@ -189,4 +194,105 @@ test('saturated recycling pools export overflow and leave a finite food budget',
  eco.recordPredation('seabirds','baitfish',.2,undefined,here);
  close(eco.energyFlow.exported,.018*.2);
  checkMeals(eco);
+});
+
+const cricket='sand-field-cricket',moon='moon-jelly';
+const summer={season:{day:220},daylight:1,airTemperature:26,onshoreWindMs:6};
+function island(dayOfYear=220){
+ const eco=new CoastalEcologySim();
+ eco.reset(2187,{dayOfYear});
+ return eco;
+}
+
+test('a local cricket catch replaces only adult predation and survives restore',()=>{
+ const eco=island(),adult=cricket+'.adults',before=eco.foodAt(adult);
+ const amount=.04*.00045;
+ close(eco.recordPredation('dunePredators',cricket,.04,'adults',here),1);
+ close(eco.foodAt(adult,here),before-amount*PATCH_COUNT/.025);
+ close(eco.foodAt(adult,next),before);
+ close(eco.foodAt(cricket+'.nymphs',here),eco.foodAt(cricket+'.nymphs',bay));
+ const unpaid=island();
+ unpaid.restore(eco.snapshot());
+ unpaid.foodPatches[adult].cells[here].paid=0;
+ for(const e of [eco,unpaid])advanceInsects(e,.25,220,summer);
+ const saved=eco.energyFlow.replacedFeeding;
+ assert.ok(saved>0 && saved<=amount);
+ close(eco.foodAt(adult)-unpaid.foodAt(adult),saved/.025);
+ close(unpaid.energyFlow.insectPredation-eco.energyFlow.insectPredation,saved);
+ close(eco.foodAt(cricket+'.nymphs'),unpaid.foodAt(cricket+'.nymphs'));
+ advanceInsects(eco,.25,220,summer);
+ close(eco.energyFlow.replacedFeeding,saved);
+ checkMeals(eco);
+});
+
+test('local plant loss reduces summer occupancy and recruitment, winter eggs do not graze',()=>{
+ const eco=island(),winter=island(12);
+ function present(e,foodSector){
+  const site={kind:'marsh-conehead',rank:.8,bed:.2,y:.3,alarm:0,phase:0,voice:0,perch:.2};
+  stepInsects([site],.05,{land:{height:()=>.2},ecology:e,seaLevel:0,time:1,stimuli:{},foodSector});
+  return site.present;
+ }
+ changeFood(eco,'swaleFloraVigor',here,-1);
+ assert.ok(!present(eco,here)&&present(eco,bay)&&!present(winter,bay));
+ advanceInsects(eco,.25,220,summer);
+ assert.ok(eco.foodAt('marsh-conehead.eggs',here)<eco.foodAt('marsh-conehead.eggs',bay));
+ const before=winter.cycles.swaleFloraVigor;
+ advanceInsects(winter,.25,12,summer);
+ close(winter.cycles.swaleFloraVigor,before);
+ checkMeals(eco);
+});
+
+test('drifter recruitment follows local prey and spends the weighted demand once',()=>{
+ const eco=island();
+ eco.depositFood('plankton',here,.01);
+ const initial=eco.resources.plankton+eco.guilds.baitfish;
+ advanceDrifters(eco,.25,summer);
+ close(initial-eco.resources.plankton-eco.guilds.baitfish,eco.energyFlow.drifterFeeding);
+ assert.ok(eco.foodAt(moon+'.adult',here)>eco.foodAt(moon+'.adult',bay));
+ close(eco.foodAt('portuguese-man-o-war.adult',here),eco.foodAt('portuguese-man-o-war.adult',bay));
+ checkMeals(eco);
+});
+
+test('a bell can refloat for free, but terminal drying pays for local litter and offsets modeled losses',()=>{
+ const eco=island(),ctx={ecology:eco,land:{height:()=>1},seaLevel:0,windX:0,windZ:0};
+ const v={speciesId:moon,x:0,z:0,homeX:0,homeZ:0,size:.1,phase:0,visibility:1,rank:0,presence:1,
+  hand:1,dry:179,state:'stranded',surface:0,bed:1,vx:0,vz:0};
+ const litter=eco.cycles.detritusPool;
+ const start=eco.foodAt(moon+'.adult'),young=eco.foodAt(moon+'.young');
+ stepVisitors([v],1,{...ctx,seaLevel:2});
+ close(v.dry,0);
+ close(eco.energyFlow.withdrawn,0);
+ stepVisitors([v],1,ctx);
+ v.dry=179;
+ stepVisitors([v],1,ctx);
+ close(eco.energyFlow.withdrawn,.00002);
+ close(eco.foodAt('detritusPool',here),litter+.00002*PATCH_COUNT);
+ close(eco.foodAt(moon+'.adult',here),start-.001*PATCH_COUNT);
+ close(eco.foodAt(moon+'.adult',next),start);
+ close(eco.foodAt(moon+'.young',here),young);
+ advanceDrifters(eco,.25,summer);
+ assert.ok(eco.energyFlow.replacedStranding>0 && eco.energyFlow.replacedStranding<=.00002);
+ checkMeals(eco);
+});
+
+test('new prey patches still recruit after long travel without erasing distant litter',()=>{
+ const eco=island();
+ for(let i=100;i<190;i++)eco.depositFood('plankton','gulf:'+i,.0001);
+ advanceDrifters(eco,.25,summer);
+ changeFood(eco,'detritusPool',bay,.005);
+ eco.depositFood('plankton',here,.008);
+ advanceDrifters(eco,.25,summer);
+ assert.ok(eco.foodAt(moon+'.adult',here)>eco.foodAt(moon+'.adult',next));
+ assert.ok(eco.foodAt('detritusPool',bay)>eco.foodAt('detritusPool',here));
+ checkMeals(eco);
+});
+
+test('background drifter mortality exports the excess when the litter pool is full',()=>{
+ const full=island(),open=island();
+ full.cycles.detritusPool=3.2;
+ for(const eco of [full,open])advanceDrifters(eco,.25,summer);
+ close(full.cycles.detritusPool,3.2);
+ close(full.energyFlow.stageRecycled,0);
+ assert.ok(full.energyFlow.stageExported>0);
+ close(full.energyFlow.stageExported,open.energyFlow.stageRecycled);
 });

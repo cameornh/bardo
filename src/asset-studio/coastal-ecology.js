@@ -1,4 +1,4 @@
-import {changeFood,localStock,mixFood} from './coastal-food.js';
+import {changeFood,localStock,mixFood,takeStage} from './coastal-food.js';
 import {dietFor,feedingRates} from './coastal-diets.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
 import {advanceInsects,initialInsects} from './coastal-insects.js';
@@ -68,7 +68,8 @@ export class CoastalEcologySim {
   this.drifters=initialDrifters(day);
   this.foodPatches={};
   this.mealCredits={};
-  this.energyFlow = {replacedFeeding:0, deposited:0, carrion:0, guano:0, captures: 0, births: 0, deaths: 0, carcassRecycle: 0, hatchlings: 0, immigrants: 0, emigrants: 0,
+  this.energyFlow = {stageRecycled:0,stageExported:0,
+   insectGrazing:0,insectPredation:0,drifterFeeding:0,drifterStranding:0,replacedStranding:0,replacedFeeding:0, deposited:0, carrion:0, guano:0, captures: 0, births: 0, deaths: 0, carcassRecycle: 0, hatchlings: 0, immigrants: 0, emigrants: 0,
    withdrawn: 0, assimilated: 0, recycled: 0, exported: 0, stranded: 0, litter: 0, mineralized: 0, washedOut: 0};
   this.resources = {
    wrack: 1.0,
@@ -693,12 +694,14 @@ export class CoastalEcologySim {
  transfer(source, consumer, requested, efficiency, stage, sector, reserveFraction=0) {
   const carrion = source === 'detritusPool';
   const insect = stage && this.insects[source];
+  const stageKey=insect && source+'.'+stage;
   const units = insect ? .025 : 1;
   const pool = insect || (carrion ? this.cycles : Object.hasOwn(this.resources,source) ? this.resources : this.guilds);
   if(insect)source=stage;
   if (!Object.hasOwn(pool,source) || !(requested > 0)) return 0;
   let amount = Math.min(requested, Math.max(0,pool[source]*units - (insect ? 0 : carrion ? .05 : .02)));
-  if(sector && !insect)amount=-changeFood(this,source,sector,-amount);
+  if(sector && insect)amount=takeStage(this,stageKey,sector,amount,units);
+  else if(sector)amount=-changeFood(this,source,sector,-amount);
   else pool[source] -= amount/units;
   if(!(amount>0))return 0;
   if(dietFor(consumer)?.[source]){
@@ -711,6 +714,17 @@ export class CoastalEcologySim {
   this.energyFlow.carrion+=reserved;
   this._distribute(amount,consumer,efficiency,sector,reserved);
   return amount / requested;
+ }
+
+ // Only terminal drying spends stock. A live animal can refloat repeatedly.
+ recordStranding(id,stage,sector,presence){
+  if(!this.drifters[id] || !['young','adult'].includes(stage) || !(presence>0))return 0;
+  const units=stage==='young'?.006:.02;
+  const amount=takeStage(this,id+'.'+stage,sector,units*.001*Math.min(1,presence),units);
+  this.energyFlow.drifterStranding+=amount;
+  this.energyFlow.withdrawn+=amount;
+  this._distribute(amount,null,0,sector);
+  return amount;
  }
 
  recordPredation(predGuild, preyGuild, flux = .02, stage, sector) {

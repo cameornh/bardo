@@ -1,3 +1,4 @@
+import {FAUNA_SECTOR_M,localStock} from './coastal-food.js';
 import {canHunt,foodSupply} from './coastal-diets.js';
 import {consumePrey} from './coastal-ai.js';
 import {INLAND_DIR_X as ix, INLAND_DIR_Z as iz, ALONG_DIR_X as ax, ALONG_DIR_Z as az} from './coastal-climate.js';
@@ -91,15 +92,19 @@ export function stepVisitors(visitors,dt,ctx){
   // A school arrives together. Individual drifters occupy independent slots.
   if(eco?.drifters){
    const stock=eco.drifters[v.speciesId];
-   const supply=stock?stock.adult+.55*stock.young:
-    clamp((eco.waterTempC-14)/6,0,1)*Math.sqrt(eco.guilds.rays*foodSupply(eco,'rays',ray));
+   v.foodSector='gulf:'+Math.floor((ax*v.x+az*v.z)/FAUNA_SECTOR_M);
+   const adult=stock && localStock(eco,v.speciesId+'.adult',v.foodSector);
+   const young=stock && localStock(eco,v.speciesId+'.young',v.foodSector);
+   const supply=stock?adult+.55*young:
+    clamp((eco.waterTempC-14)/6,0,1)*Math.sqrt(eco.guilds.rays*foodSupply(eco,'rays',ray,v.foodSector));
    v.rank??=v.speciesId===ray?v.route/(2*PI):v.phase/(2*PI);
    const target=clamp((supply-v.rank)*10+.5,0,1);
    v.presence??=target;
    v.presence+=(target-v.presence)*(1-Math.exp(-dt*.7));
    if(stock){
     v.fullSize??=v.size;
-    v.size=v.fullSize*(.68+.32*stock.adult/(stock.adult+stock.young+.001));
+    v.stage=v.rank<adult?'adult':'young';
+    v.size=v.fullSize*(.68+.32*adult/(adult+young+.001));
    }
   }
   if(v.speciesId===ray){
@@ -133,6 +138,7 @@ export function stepVisitors(visitors,dt,ctx){
   const range=hypot(v.x-v.homeX,v.z-v.homeZ);
   v.visibility=min(1,v.visibility+dt*.4,(46-range)/6,(180-v.dry)/22);
   if(v.visibility<=0){
+   if(v.dry>=180)eco?.recordStranding?.(v.speciesId,v.stage,v.foodSector,v.presence);
    v.x=v.homeX-ix*6; v.z=v.homeZ-iz*6;
    v.vx=v.vz=v.dry=v.visibility=0;
    place(v,ctx,0);
