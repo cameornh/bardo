@@ -122,7 +122,7 @@ export function strikeGround(sim,point,force,water=sim.sea,waterMaterial=null){
  const m=tile?{...base,moisture:Math.min(1,tile.water/tile.mass),youngModulus:base.youngModulus*strength,
   yieldStress:base.yieldStress*strength,cohesion:base.cohesion*strength,adhesion:base.adhesion*strength}:base;
  const {reach,dent,recovery}=impactResponse(m,force);
- sim.soundContacts?.impulse(point,m,Math.min(reach,CELL),force);
+ if(!water)sim.soundContacts?.impulse(point,m,Math.min(reach,CELL),force);
  // Project onto actual collision shapes so a bulk impulse only reaches things touching the ground.
  sim.stand?.around(point,Math.min(4,4*reach));
  for(const [key,r] of [...sim.bodies,...sim.chunks]){
@@ -145,7 +145,11 @@ export function strikeGround(sim,point,force,water=sim.sea,waterMaterial=null){
   if(r.part)sim.addPulse(key,sim.localPoint(r,new Vector3().copy(best)),pulse,.075);
   else b.applyImpulseAtPoint(pulse.multiplyScalar(.075),best,true);
  }
- if(water){water.splash(point.x,point.z,Math.min(3,Math.sqrt(force/5000)),0,0,reach);return true;}
+ if(water){
+  const launch=water.splash(point.x,point.z,Math.min(3,Math.sqrt(force/5000)),0,0,reach,!!sim.soundContacts);
+  if(launch)sim.soundContacts?.impulse(point,m,reach,force,launch);
+  return true;
+ }
  if(looseKind(m)===1||m.phase==='gas'){
   if(force<=CELL*CELL*m.cohesion)return true;
   if(sim.matter.count+(sim.sandTerrain?8:18)*(sim.heldChunk?.loose?2:1)>768)return false;

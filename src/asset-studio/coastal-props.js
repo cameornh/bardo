@@ -1607,6 +1607,11 @@ export class CoastalPropsView {
    const wx = g.x + st.dx, wz = g.z + st.dz;
    const hAt = (qx, qz) => sandTerrain?.height?.(qx,qz)??land.height(qx,qz)+(sandTerrain?.offset(qx,qz)??0);
    const groundNow = hAt(wx, wz);
+   if(!st.supported&&this.onWaterEntry&&this.view?.sea&&st.vy<-.12){
+    const level=this.view.sea.height(wx,wz),bottom=g.baseH+st.dy;
+    if(level>groundNow+.01&&bottom<=level&&bottom-st.vy*dt>level)
+     this.onWaterEntry(st.tile.items[g.itemIndices[0]]?.materialId,{x:wx,y:level,z:wz},g.r,g.mass,-st.vy);
+   }
    const floorDy = groundNow - g.baseH;
    const hx = (hAt(wx + eStep, wz) - hAt(wx - eStep, wz)) / (2 * eStep);
    const hz = (hAt(wx, wz + eStep) - hAt(wx, wz - eStep)) / (2 * eStep);

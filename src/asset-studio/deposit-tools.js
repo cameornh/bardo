@@ -44,8 +44,8 @@ export function disturbDeposit(sim,bed,point,force=null,radius=1.65*BED_CELL){
  if(force===null){
   group.grip={target:point.clone()};sim.heldDeposit=group;
  }else{
-  sim.soundContacts?.impulse(point,m,radius,force);
   const speed=Math.min(4,force*.045/(total*m.density));
+  sim.soundContacts?.impulse(point,m,radius,force,bed.liquid?{volume:total,speed}:undefined);
   for(const {packet} of samples){
    const v=packet.gripOffset.clone();v.y=0;v.multiplyScalar(.7*speed/radius);v.y=speed;
    packet.body.setLinvel(v,true);

@@ -1,6 +1,6 @@
 import {Vector3} from 'three';
 import {workSound} from './sound-work.js';
-import {motionSound,workLevel} from './sound-contacts.js';
+import {motionSound,surfaceSound,workLevel} from './sound-contacts.js';
 import {earImmersion,layerTops} from './sound-media.js';
 import {AcousticScene} from './sound-paths.js';
 import {StudioActivity} from './sound-activity.js';
@@ -110,20 +110,28 @@ export class StudioSound{
    const material=view.library.materials.find(m=>m.id===id)??view.groundSurface;
    this.report(motionSound(point,material,view.groundSurface,2*radius,mass,speed));
   };
+  this.propEntry=(id,point,radius,mass,speed)=>{
+   const water=view.waterMaterial,material=view.library.materials.find(m=>m.id===id);
+   if(water)this.report(surfaceSound('entry',point,material??water,water,2*radius,
+    Math.min(mass,4*Math.PI/3*radius**3*water.density),speed));
+  };
   this.playerContact=(point,speed,wet,action='entry')=>{
    if(!this.active)return;
    if(wet){
     const water=view.waterMaterial;
     if(water){
      const entry=action==='entry';
-     this.report(workSound(entry?'splash':action,point,water,undefined,entry?.38:.20,(entry?1.4:.12)*speed**2,speed));
+     this.report(entry?surfaceSound('entry',point,water,water,.38,6.7,speed):
+      workSound(action,point,water,undefined,.20,.12*speed**2,speed));
     }
    }else this.report(footContact(point,view.groundSurface,walkingFoot,12,speed));
   };
   this.authoredDrop=(d,speed,bed)=>{
    const fluid=view.waterMaterial;
    if(!fluid)return;
-   const event=motionSound(d,fluid,bed===true?view.groundSurface:bed||fluid,2*d.r,4.189*d.r**3*fluid.density,speed);
+   const mass=4.189*d.r**3*fluid.density;
+   const event=bed===false?surfaceSound('return',d,fluid,fluid,2*d.r,mass,speed):
+    motionSound(d,fluid,bed===true?view.groundSurface:bed||fluid,2*d.r,mass,speed);
    if(event){event.parcel=true;this.report(event);}
   };
   this.report=event=>{
@@ -145,7 +153,7 @@ export class StudioSound{
     if(audible<1)event={...event,level:event.level*audible};
    }
    const cell=Math.max(.55,Math.min(3,extent)),p=event.point;
-   const key=[event.kind??'impact',event.material?.id,event.other?.id,event.foot?.pad,
+   const key=[event.kind??'impact',event.splashType,event.material?.id,event.other?.id,event.foot?.pad,
     Math.floor(p.x/cell),Math.floor(p.y/cell),Math.floor(p.z/cell)].join('/');
    let score=event.level*Math.sqrt(extent)/(1+d);
    const same=this.pending.findIndex(e=>e.key===key);
@@ -237,7 +245,7 @@ export class StudioSound{
  }
  stop(){
   const ctx=this.ctx;if(!ctx)return;
-  if(this.view.garden?.props)this.view.garden.props.onLand=null;
+  if(this.view.garden?.props){this.view.garden.props.onLand=null;this.view.garden.props.onWaterEntry=null;}
   this.ctx=null;this.tokens=5;this.tokenTime=0;this.acoustics.physics=null;this.acoustics.objects.length=0;this.pending.length=0;this.cache.clear();this.cooldowns.clear();
   for(const voice of this.voices)voice.stop();
   this.room?.dispose();this.room=null;
@@ -252,15 +260,16 @@ export class StudioSound{
   else void this.ctx.resume().catch(()=>{});
  }
  buffer(kind,mat,size,variation=this.serial++%3,other,sourceMedium,speed=1,foot){
-  const band=Math.round(3*Math.log2(clamp(size,kind==='footfall'?.001:kind==='flutter'?.006:.04,5)));
+  const splash=kind==='splash'||kind.startsWith('splash/');
+  const band=Math.round(3*Math.log2(clamp(size,kind==='footfall'?.001:kind==='flutter'?.006:splash?.012:.04,5)));
   const timbre=impactResponse(mat,other);
   // Added fluid mass shifts the modes of an immersed struck body and damps its ring.
   const loading=kind==='impact'&&sourceMedium?.phase==='liquid'
    ?Math.round(16*Math.min(2,sourceMedium.density/Math.max(1,mat.density??1700)*3))/16:0;
   const fluid=mat.phase==='liquid'?mat:other;
   const wetMotion=kind==='submerged-stroke'||kind==='surface-stroke'||kind==='wade'||(kind==='swish'&&fluid?.phase==='liquid');
-  const drag=wetMotion||['splash','breaker','submerged-breaker','flow'].includes(kind)?Math.log1p(fluid?.viscosity??0):0;
-  const drive=(wetMotion||activityKinds.has(kind)||['footfall','scrape','splash','swish','swim-wake','crackle'].includes(kind))?Math.round(2*Math.log2(clamp(speed,.2,9))):0;
+  const drag=splash||wetMotion||['breaker','submerged-breaker','flow'].includes(kind)?Math.log1p(fluid?.viscosity??0):0;
+  const drive=(splash||wetMotion||activityKinds.has(kind)||['footfall','scrape','swish','swim-wake','crackle'].includes(kind))?Math.round(2*Math.log2(clamp(speed,.2,splash?18:9))):0;
   const moisture=kind==='rustle'?Math.round((mat.moisture??.3)*12):0;
   const key=[kind,wetMotion,loading,Math.round(drag*8),Math.round(timbre.grain*24),drive,Math.round(timbre.contact*64),Math.round(timbre.ring*64),band,variation,moisture,foot&&Math.round(foot.pad*16),foot&&Math.round(foot.roll*16)].join('/');
   let buffer=this.cache.get(key);
@@ -295,7 +304,20 @@ export class StudioSound{
   if(event)this.tokens--;
   if(this.cooldowns.size>=128)for(const [id,end] of this.cooldowns)if(end<=now)this.cooldowns.delete(id);
   this.cooldowns.set(key,now+(kind==='scrape'?.075:kind==='breaker'?.19:.024));
-  const path=this.acoustics.paths(ear,source,event?.owners),buffer=this.buffer(kind,material,size,variation,other,path.sourceMedium,event?.speed,event?.foot);
+  let submerged;
+  const signal=event?.splashType?'splash/'+event.splashType:kind;
+  if(event?.splashType){
+   const layers=this.acoustics.layers,tops=layerTops(layers,source.x,source.z);
+   for(let i=tops.length-1;i>=0;i--){
+    const depth=tops[i]-(tops[i-1]??-Infinity);
+    if(layers[i].material?.phase!=='liquid'||depth<=.002||Math.abs(tops[i]-source.y)>.35)continue;
+    submerged=source.clone();submerged.y=tops[i]-Math.min(.45*depth,clamp(.17*size,.025,.45));
+    source.y=tops[i]+.015;
+    break;
+   }
+  }
+  const variant=variation??this.serial++%3;
+  const path=this.acoustics.paths(ear,source,event?.owners),buffer=this.buffer(signal,material,size,variant,other,path.sourceMedium,event?.speed,event?.foot);
   const indoors=this.roomLayout&&this.view.mode==='world';
   if(indoors){
    if(!this.room||this.roomDirty){
@@ -308,16 +330,26 @@ export class StudioSound{
    }
    this.room.listen(ear);endWallReturn(this.acoustics,this.response,ear,source,path);
   }
-  const airborne=kind==='breaker'||kind==='wingbeat'||birdSounds.has(kind.split('/')[0]);
+  const airborne=!!submerged||kind==='breaker'||kind==='wingbeat'||birdSounds.has(kind.split('/')[0]);
   let bus=airborne&&this.output?this.output.airBus:this.medium;
   if(kind==='breaker'&&this.surfAir)bus=this.surfAir;
   if(kind==='submerged-breaker'&&this.surfWater)bus=this.surfWater;
-  const audio=spatialVoice(ctx,bus,buffer,ear,source,path,level,variation===undefined?1+.055*this.random():1,indoors?this.room:null,radius);
+  const pitch=variation===undefined?1+.055*this.random():1;
+  const audio=spatialVoice(ctx,bus,buffer,ear,source,path,level,pitch,indoors?this.room:null,radius);
+  let bubbles;
+  if(submerged){
+   const route=this.acoustics.transport(ear,submerged,event.owners);
+   const signalBelow=this.buffer(signal+'/below',material,size,variant,other,route.sourceMedium,event.speed);
+   bubbles=spatialVoice(ctx,this.medium,signalBelow,ear,submerged,{...route,echoes:[]},level*.78,pitch,null,radius);
+  }
   this.heard[kind]=(this.heard[kind]??0)+1;
-  const voice={source,priority,owners:event?.owners,hasEchoes:path.echoes.length>0,track:audio.track,stop:()=>{
-   clearTimeout(voice.timer);audio.stop();this.voices.delete(voice);
+  const voice={source,priority,owners:event?.owners,hasEchoes:path.echoes.length>0,track:(listener,route)=>{
+   audio.track(listener,route);
+   if(bubbles)bubbles.track(listener,this.acoustics.transport(listener,submerged,event.owners));
+  },stop:()=>{
+   clearTimeout(voice.timer);audio.stop();bubbles?.stop();this.voices.delete(voice);
   }};
-  this.voices.add(voice);voice.timer=setTimeout(voice.stop,(audio.duration+.10)*1000);
+  this.voices.add(voice);voice.timer=setTimeout(voice.stop,(Math.max(audio.duration,bubbles?.duration??0)+.10)*1000);
   return path;
  }
  updateListener(){
@@ -374,7 +406,7 @@ export class StudioSound{
  update(now,settings,physics,running){
   if(!this.active)return;
   const view=this.view,ear=view.camera.position,t=this.ctx.currentTime;
-  if(view.garden?.props)view.garden.props.onLand=this.propLand;
+  if(view.garden?.props){view.garden.props.onLand=this.propLand;view.garden.props.onWaterEntry=this.propEntry;}
   this.updateListener();
   const traceDue=now>=this.nextTrace||(this.acoustics.physics??null)!==(physics??null);
   if(traceDue){this.nextTrace=now+250;this.acoustics.sync(view,physics);}

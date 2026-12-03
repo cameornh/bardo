@@ -214,20 +214,26 @@ export class WindSea {
    if(index<0)return;
    this.returnDrop(this.drops[index]);this.drops.splice(index,1);
   }
-  this.drops.push(drop);
+  this.drops.push(drop);return true;
  }
  random(){
   const a=Math.sin(++this.serial*127.1)*43758.5453;
   return a-Math.floor(a);
  }
- splash(x,z,strength=1,dx=0,dz=0,reach=LOCAL_IMPULSE_REACH){
+ splash(x,z,strength=1,dx=0,dz=0,reach=LOCAL_IMPULSE_REACH,measure=false){
+  if(!(strength>0))return;
   const y=this.height(x,z);this.ripple(x,z,.14*Math.min(1.8,strength),false,reach);
+  let volume=0,work=0;
   for(let i=0;i<8;i++){
    const a=this.random()*TAU,spread=(.16+.7*this.random())*Math.sqrt(strength);
    const vx=spread*Math.cos(a)+dx,vz=spread*Math.sin(a)+dz;
-   this.appendDrop({x:x+vx*.018,y:y+.035,z:z+vz*.018,vx,vz,
-    vy:(1.35+2*this.random())*Math.sqrt(strength),r:(.029+.058*this.random())*Math.sqrt(strength),foam:.25});
+   const vy=(1.35+2*this.random())*Math.sqrt(strength),r=(.029+.058*this.random())*Math.sqrt(strength);
+   if(this.appendDrop({x:x+vx*.018,y:y+.035,z:z+vz*.018,vx,vz,vy,r,foam:.25})&&measure){
+    const v=4*Math.PI/3*r**3;
+    volume+=v;work+=v*(vx*vx+vy*vy+vz*vz);
+   }
   }
+  if(volume>0)return {volume,speed:Math.sqrt(work/volume)};
  }
  breakCrest(x,z,energy,dx,dz,windCrest=false,radius=Infinity){
   if(this.bedHeight&&this.bedHeight(x,z)>=this.height(x,z))return;

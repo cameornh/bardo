@@ -10,6 +10,15 @@ export function motionSound(point,material,other,size,mass,speed,kind){
   point,material,other,size,energy,speed);
 }
 
+export function surfaceSound(type,point,material,other,width,mass,speed){
+ // Only a share of the displaced water's work radiates sound. A scattered
+ // return has a much smaller coherent pressure front than the initial hit.
+ const share=type==='return'?.035:type==='impulse'?.22:.42;
+ const event=motionSound(point,material,other,width,mass*share,speed,'splash');
+ if(event){event.splashType=type;event.parcel=type==='return';}
+ return event;
+}
+
 export class ImpactContacts{
  constructor(sim,report){
   this.sim=sim;this.report=report;this.queue=new sim.R.EventQueue(true);
@@ -19,7 +28,11 @@ export class ImpactContacts{
   for(const g of sim.matter.parts.values())if(g.capillary)for(const p of g.packets)this.watch(p.body.collider(0));
   this.drop=(d,speed,bed)=>{
    const fluid=sim.sea?sim.groundMaterial:sim.waterMaterial;
-   this.motion(d,fluid,bed===true?sim.groundMaterial:bed||fluid,2*d.r,4.189*d.r**3*fluid.density,speed,undefined,true);
+   const mass=4.189*d.r**3*fluid.density;
+   if(bed===false){
+    const event=surfaceSound('return',d,fluid,fluid,2*d.r,mass,speed);
+    if(event)this.report(event);
+   }else this.motion(d,fluid,bed===true?sim.groundMaterial:bed||fluid,2*d.r,mass,speed,undefined,true);
   };
  }
  watch(c){
@@ -30,6 +43,14 @@ export class ImpactContacts{
  motion(point,material,other,size,mass,speed,kind,parcel=false){
   const event=motionSound(point,material,other,size,mass,speed,kind);
   if(event){event.parcel=parcel;this.report(event);}
+ }
+ waterEntry(point,material,fluid,width,mass,speed,owner,parcel=false){
+  const type=parcel&&material?.phase==='liquid'?'return':'entry';
+  const event=surfaceSound(type,point,material,fluid,width,mass,speed);
+  if(!event)return;
+  event.parcel=parcel;
+  if(owner!==undefined)event.owners=[owner];
+  this.report(event);
  }
  joint(link,angularSpeed,power,dt){
   // Only the component doing work contributes. Integrating over the
@@ -89,7 +110,12 @@ export class ImpactContacts{
   const event=motionSound(record.body.worldCom(),record.colliders[0]?.soundMaterial,wet>.05?fluid:undefined,size,mass,speed,'swish');
   if(event){event.level*=wet>.05?.12:.055;event.owners=[record.body.handle];this.report(event);}
  }
- impulse(point,material,radius,force){
+ impulse(point,material,radius,force,launch){
+  if(launch){
+   const event=surfaceSound('impulse',point,material,material,2*radius,launch.volume*material.density,launch.speed);
+   if(event)this.report(event);
+   return;
+  }
   const mass=Math.max(.001,material.density*radius**3*.35);
   this.motion(point,material,material,radius,mass,Math.min(18,Math.abs(force)*.075/mass));
  }

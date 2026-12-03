@@ -29,7 +29,7 @@ export function flotationSamples(shapes,scale){
  return [...bins.values()];
 }
 
-export function applyEnvironment(record,sea,waterDensity,wind,gravity,dt,column){
+export function applyEnvironment(record,sea,waterDensity,wind,gravity,dt,column,soundContacts){
  if(!sea&&!column&&!wind.speed){record.wetFraction=0;return;}
  const b=record.body;
  if(!b.isDynamic()&&!record.structure)return;
@@ -45,19 +45,28 @@ export function applyEnvironment(record,sea,waterDensity,wind,gravity,dt,column)
   _netForce.set(0,0,0);_netTorque.set(0,0,0);
  }
  let wetVolume=0;
+ let entryX=0,entryY=0,entryZ=0,entryMaterial,largestWetSample=0;
+ const locatingEntry=soundContacts&&dynamic&&record.entryArmed;
  const flow=sea?.flow(_center.x,_center.z);
  for(const sample of record.floats){
   _pt.copy(sample.p).applyQuaternion(_rot).add(_center);
   const e=sample.extent,r=Math.max(.01,Math.abs(_up.x)*e.x+Math.abs(_up.y)*e.y+Math.abs(_up.z)*e.z);
   const pool=column?.(_pt.x,_pt.z);
-  const wet=sea&&!column?Math.max(0,Math.min(1,.5+(sea.height(_pt.x,_pt.z)-_pt.y)/(2*r))):pool?Math.max(0,Math.min(_pt.y+r,pool.top)-Math.max(_pt.y-r,pool.bottom))/(2*r):0;
+  const level=pool?.top??(!column&&sea?sea.height(_pt.x,_pt.z):-Infinity);
+  const wet=pool?Math.max(0,Math.min(_pt.y+r,level)-Math.max(_pt.y-r,pool.bottom))/(2*r):
+   Math.max(0,Math.min(1,.5+(level-_pt.y)/(2*r)));
   if(!wet&&!wind.speed)continue;
   const portion=sample.volume/record.fluidVolume,limit=mass*portion*.38/dt;
   if(needsSamples)_vel.copy(b.velocityAtPoint(_pt));
   else _vel.crossVectors(_angvel,_arm.subVectors(_pt,_com)).add(_linvel);
   _force.set(0,0,0);
   if(wet){
-   wetVolume+=wet*sample.volume;
+   const displaced=wet*sample.volume;
+   wetVolume+=displaced;
+   if(locatingEntry){
+    entryX+=displaced*_pt.x;entryY+=displaced*level;entryZ+=displaced*_pt.z;
+    if(displaced>largestWetSample){largestWetSample=displaced;entryMaterial=pool?.material;}
+   }
    const wMass=sample.volume*(pool?.density??waterDensity)*wet;
    if(flow)_dir.copy(flow);else _dir.set(0,0,0);_dir.sub(_vel);
    _force.copy(_dir).multiplyScalar(Math.min(wMass*(2+.45*_dir.length()),limit));_force.y+=wMass*gravity;
@@ -83,6 +92,26 @@ export function applyEnvironment(record,sea,waterDensity,wind,gravity,dt,column)
   b.addTorque(_netTorque,true);
  }
  const wet=wetVolume/record.fluidVolume;
+ if(soundContacts&&dynamic){
+  if(wet<.015)record.entryArmed=true;
+  else if(record.entryArmed&&wet>=.06){
+   record.entryArmed=false;
+   const vy=b.linvel().y,speed=(flow?.y??0)-vy;
+   if(vy<-.08&&speed>.12){
+    const {sim}=soundContacts,fluid=entryMaterial??(sim.sea?sim.groundMaterial:sim.waterMaterial);
+    const x=entryX/wetVolume,y=entryY/wetVolume,z=entryZ/wetVolume;
+    if(fluid&&(!sea?.bedHeight||y>sea.bedHeight(x,z))){
+     // d(displaced volume)/d(penetration) estimates the wetted footprint,
+     // so an edge-first entry excites a different transient from a flat slap.
+     const width=Math.cbrt(record.fluidVolume);
+     const area=Math.max(0,wet-(record.wetFraction??0))*record.fluidVolume/(dt*speed);
+     const footprint=Math.max(.25*width,Math.min(3*width,2*Math.sqrt(area/Math.PI)));
+     soundContacts.waterEntry({x,y,z},record.colliders[0]?.soundMaterial,fluid,
+      footprint,Math.min(mass,record.fluidVolume*fluid.density),speed,b.handle);
+    }
+   }
+  }
+ }
  if(sea&&record.wetFraction!==undefined&&record.wetFraction<.1&&wet>=.1&&b.linvel().y<-.9){
   record.entryImpact=true;
  }
@@ -94,12 +123,6 @@ export function waveImpact(sim,record){
  const sea=sim.sea??sim.pondSea,entry=record.entryImpact,b=record.body;
  if(!entry&&(sea.speed<4||sea.time<(record.nextProbe||0)))return;
  const center=new Vector3().copy(record.probeCenter).applyQuaternion(b.rotation()).add(b.translation());
- if(entry&&sim.soundContacts){
-  const fluid=sim.sea?sim.groundMaterial:sim.waterMaterial,size=Math.cbrt(record.fluidVolume);
-  const surface=sea.height(center.x,center.z);
-  sim.soundContacts.motion({x:center.x,y:surface+.006,z:center.z},record.colliders[0]?.soundMaterial,fluid,
-   size,Math.min(b.mass(),record.fluidVolume*fluid.density),Math.abs(b.linvel().y));
- }
  sampleWaveContact(sea,record,center,record.probeRadius,b.linvel(),(origin,dir,reach)=>{
   const ray=new sim.R.Ray(origin,dir);
   const hit=sim.world.castRayAndGetNormal(ray,reach,true,undefined,undefined,undefined,undefined,c=>c.parent()?.handle===b.handle);

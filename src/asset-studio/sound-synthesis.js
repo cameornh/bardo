@@ -1,4 +1,5 @@
 import {footSignal,walkingFoot} from './sound-footfalls.js';
+import {waterImpactSignal} from './water-impact-sound.js';
 
 // Source signals are built in memory. All frequencies are Hz and durations are seconds.
 const clamp=(v,low,high)=>Math.max(low,Math.min(high,v));
@@ -89,6 +90,10 @@ function gullLongCall(random,rate){
 export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,loading=0,speed=1,foot=walkingFoot){
  const random=noiseGenerator(seed), {hard}=acousticMaterial(material);
  const fluid=material.phase==='liquid'?material:other;
+ if(kind==='splash'||kind.startsWith('splash/')){
+  const [,type='entry',medium]=kind.split('/');
+  return waterImpactSignal(type,medium==='below',size,speed,fluid?.viscosity??.001,random,rate);
+ }
  if(kind==='laughing-gull')return gullLongCall(random,rate);
  if(kind==='submerged-breaker')return bubbleCloud(size,random,rate,fluid?.viscosity??.001);
  if(kind==='swim-wake')return swimWake(size,speed,random,rate);
@@ -112,11 +117,11 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
   }
   return out;
  }
- const bird=birdPhrases[kind], splash=kind==='splash'||kind==='breaker', brush=kind==='scrape'||kind==='release';
+ const bird=birdPhrases[kind], breaker=kind==='breaker', brush=kind==='scrape'||kind==='release';
  const extent=Math.sqrt(clamp(size,.035,8)),drive=clamp(Math.sqrt(speed),.45,3);
  const drag=1/(1+.27*Math.log1p(fluid?.viscosity??0));
  const texture=brush?impactResponse(material,other):null;
- const duration=bird?bird.at(-1)[0]+bird.at(-1)[1]:kind==='swish'?.24:splash?(kind==='breaker'?.94:clamp(.2+.34*extent,.21,.96)):brush?clamp(.105+.065*extent,.11,.27):.10;
+ const duration=bird?bird.at(-1)[0]+bird.at(-1)[1]:kind==='swish'?.24:breaker?.94:brush?clamp(.105+.065*extent,.11,.27):.10;
  const out=new Float32Array(Math.ceil(duration*rate));
  const variance=1+.075*random();
  let low=0,mid=0,phase=0,grain=0,chirp=0,chirpFreq=0,interval=0,birdIndex=0;
@@ -137,9 +142,8 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
   }else if(kind==='swish'){
    const env=Math.sin(Math.PI*t/duration)**1.8;
    value=env*(1.9*low+.25*drive*(mid-low)/Math.max(.8,extent));
-  }else if(splash){
-   const attack=kind==='breaker'?.075:.011;
-   const env=(1-Math.exp(-t/attack))*Math.exp(-t/(duration*.23));
+  }else if(breaker){
+   const env=(1-Math.exp(-t/.075))*Math.exp(-t/(duration*.23));
    if(--interval<=0){
     interval=rate*(.009+.035*(random()+1))/(drive*drag);
     chirpFreq=clamp((490+630*(1+random()))*variance*drag/Math.sqrt(extent),150,4300);

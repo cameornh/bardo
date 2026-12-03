@@ -62,18 +62,20 @@ export class LooseMatter{
   return group;
  }
  liquidColumn(sim,x,z){
-  let depth=0,densityMass=0;
+  let depth=0,densityMass=0,largest=0,material;
   for(const bed of this.beds.values())if(bed.liquid){
    const h=bed.sample(x,z);depth+=h;densityMass+=h*bed.material.density;
+   if(h>largest){material=bed.material;largest=h;}
   }
   if(!sim.pondDensity&&depth<.001)return null;
   const bottom=this.groundHeight(sim,x,z);
   if(sim.pondDensity){
    const water=Math.max(0,(sim.pondSea?.height(x,z)??0)-bottom);
    depth+=water;densityMass+=water*sim.pondDensity;
+   if(water>largest)material=sim.waterMaterial;
   }
   if(depth<.001)return null;
-  return {top:bottom+depth,bottom,density:densityMass/depth};
+  return {top:bottom+depth,bottom,density:densityMass/depth,material};
  }
  groundHeight(sim,x,z){
   let y=(sim.sandTerrain?.height(x,z)??sim.sand?.height(x,z)??0)+(sim.cuts?.offset(x,z)||0);
@@ -120,7 +122,7 @@ export class LooseMatter{
      const speed=Math.max(0,-v.y),arrival=Math.max(speed,p.fallSpeed??0);
      const inWater=pos.y<=surface+r*.15;
      if(inWater&&!p.wasInWater&&arrival>.12){
-      sim.soundContacts.motion({x:pos.x,y:surface+.006,z:pos.z},m,sea?sim.groundMaterial:sim.waterMaterial,2*r,p.volume*m.density,arrival,undefined,true);
+      sim.soundContacts.waterEntry({x:pos.x,y:surface,z:pos.z},m,sea?sim.groundMaterial:sim.waterMaterial,2*r,p.volume*m.density,arrival,p.body.handle,true);
      }
      p.wasInWater=inWater;p.arrival=arrival;p.fallSpeed=speed;
     }

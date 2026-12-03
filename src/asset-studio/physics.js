@@ -220,7 +220,7 @@ export class StudioPhysics {
      air={speed:air.speed*topo,heading:air.heading};
     }
    }
-   applyEnvironment(r,this.sea??this.pondSea,this.waterDensity,air,-this.world.gravity.y,dt,pool);
+   applyEnvironment(r,this.sea??this.pondSea,this.waterDensity,air,-this.world.gravity.y,dt,pool,this.soundContacts);
    this.soundContacts?.wake(r);
   }
   const links=this.internalLinks.length?this.joints.concat(this.internalLinks):this.joints;
