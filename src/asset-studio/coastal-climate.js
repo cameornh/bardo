@@ -529,6 +529,7 @@ export function coastalSkyMaterial(uniforms = {}) {
     // Night starfield & synodic phase-shaded Moon disc
     float nightVis=clamp(moonParams.z,0.,1.);
     if(d.y>.02&&nightVis>.02){
+     vec3 skyBeforeStars=col;
      float clearNight=nightVis;
      if(clearNight>.02){
       vec2 starUV=d.xz/max(.12,d.y+.18)*48.;
@@ -543,8 +544,8 @@ export function coastalSkyMaterial(uniforms = {}) {
      vec3 mD=normalize(moonDir);
      if(mD.y>-.02){
       float mMu=max(0.,dot(d,mD));
-      float haloClear=nightVis;
-      col+=vec3(.55,.68,.92)*pow(mMu,120.)*haloClear*(.08+.22*moonParams.x);
+      vec3 halo=vec3(.55,.68,.92)*pow(mMu,120.)*nightVis*(.08+.22*moonParams.x);
+      col+=halo;
       float mDisc=smoothstep(.99955,.99966,mMu)*smoothstep(-.01,.05,d.y);
       if(mDisc>.001){
        vec3 mRef=abs(mD.y)>.92?vec3(1.,0.,0.):vec3(0.,1.,0.);
@@ -553,9 +554,11 @@ export function coastalSkyMaterial(uniforms = {}) {
        float mR2=clamp(dot(mOff,mOff),0.,1.);
        vec3 sphereN=normalize(-mD*sqrt(max(0.,1.-mR2))+mT*mOff.x+mB*mOff.y);
        float sunlit=smoothstep(-.12,.22,dot(sphereN,sunD));
-       float phaseLum=mix(.04,.98,max(sunlit,moonParams.x*.10));
        float mare=.82+.18*skyNoise(mOff*6.5);
-       col=mix(col,vec3(.82,.87,.96)*phaseLum*mare*1.45,mDisc);
+       // The Moon occludes stars across its entire disc. Atmospheric
+       // light and the local halo still reach us over the unlit face.
+       vec3 litFace=vec3(.82,.87,.96)*.98*mare*1.45;
+       col=mix(col,mix(skyBeforeStars+halo,litFace,sunlit),mDisc);
       }
      }
     }
