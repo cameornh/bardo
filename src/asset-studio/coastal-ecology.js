@@ -25,7 +25,7 @@ import {
 
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
-export const RESOURCE_KEYS = ['wrack', 'plankton','phytoplankton','microbes','sedimentFood', 'benthicAlgae', 'swaleLarvae'];
+export const RESOURCE_KEYS = ['wrack', 'plankton','phytoplankton','microbes','sedimentFood','bedWorms','epiphytes', 'benthicAlgae', 'swaleLarvae'];
 const integratedResources=[...RESOURCE_KEYS,'marineNutrients','marineOxygen'];
 export const GUILD_KEYS = [
  'moleCrabs', 'beachHoppers', 'ghostCrabs', 'fiddlerCrabs', 'swimmingCrabs',
@@ -76,7 +76,7 @@ export class CoastalEcologySim {
    withdrawn: 0, assimilated: 0, recycled: 0, exported: 0, stranded: 0, litter: 0, mineralized: 0, washedOut: 0};
   this.resources = {
    wrack: 1.0,
-   plankton: 1.0, phytoplankton:1, marineNutrients:1, microbes:1, sedimentFood:1, marineOxygen:1,
+   plankton: 1.0, phytoplankton:1, marineNutrients:1, microbes:1, sedimentFood:1, bedWorms:1, epiphytes:1, marineOxygen:1,
    benthicAlgae: 1.0,
    swaleLarvae: 1.0
   };
@@ -346,16 +346,18 @@ export class CoastalEcologySim {
   const clarity = clamp(1 - C.waterTurbidity, 0.04, 0.98);
   const benthicLight = f.daylight * Math.exp(-1.55 * C.waterTurbidity);
 
-  const {intake,removed}=feedingRates(R,N,this,h,settle);
+  const {intake,removed,filtered}=feedingRates(R,N,this,h,settle,C.seagrassHealth);
 
   // 1. Marine wrack stranding (Sargassum season + falling spring-tide pulse + storm-sheared seagrass)
   const seagrassShear = 0.065 * Math.max(0, f.waveEnergy - 1.35) * C.seagrassHealth;
+  // Shear is potential exposure. The protected root stock cannot strand.
+  const clipped=seagrassShear*Math.max(0,C.seagrassHealth-.15)/C.seagrassHealth;
   const offshore =
    0.60 * f.wrackSubsidy * (0.72 + 0.28 * f.season.sargassumFlux) * (0.86 + 0.28 * f.tide.strandingPulse)
    * (1 + .55 * R.wrack / (1 + R.wrack));
   // Existing mats intercept incoming drift. Without supply they cannot
   // grow. Crowded strandlines lose loose material back to the surf.
-  const wrackStranding=offshore+.65*seagrassShear;
+  const wrackStranding=offshore+.65*clipped;
   const remobilized=.095*Math.max(0,R.wrack-.02)**2;
   const wrackGrazed = removed.wrack;
 
@@ -379,9 +381,11 @@ export class CoastalEcologySim {
 
   // 4. Nearshore turbidity <-> bivalve/seagrass filtration & baffling feedback
   const resuspension = 0.095 * f.waveEnergy * (1.18 - 0.52 * clamp(C.seagrassHealth, 0.15, 1.5)) + 0.30 * f.waterDisturbance;
-  const bioFiltration = (0.16 * N.benthicMollusks + 0.12 * C.seagrassHealth + 0.05) * C.waterTurbidity;
-  const seagrassGrowth = 0.30 * wtf * h2(benthicLight, 0.42) * (0.75 + 0.25 * h2(C.swaleNutrients, 0.8));
-  const seagrassLoss = 0.10 + seagrassShear + 0.045 * (N.reefSwaleFish + 0.4 * N.seagrassShrimp) / (1.0 + C.seagrassHealth) + 0.11 * C.seagrassHealth;
+  const bioFiltration = (.72*filtered + .12*C.seagrassHealth + .05)*C.waterTurbidity;
+  const bedMeals=removed.sedimentFood+removed.bedWorms+removed.epiphytes;
+  // Feces and rejected particles stay available to the decomposer community.
+  const biodeposits=.32*filtered+.36*bedMeals;
+  const excretion=.26*bedMeals;
 
   // 5. Interdunal swale dissolved oxygen (photosynthesis + wind reaeration - warm nutrient respiration)
   const swalePhotosyn = 0.24 * f.daylight * R.benthicAlgae * (0.65 + 0.35 * C.swaleFloraVigor);
@@ -414,7 +418,7 @@ export class CoastalEcologySim {
    swaleSalinity: 0.20 * (swaleSalTarget - C.swaleSalinity),
    soilSalinity: 0.18 * (soilSalTarget - C.soilSalinity),
    waterTurbidity: resuspension - bioFiltration,
-   seagrassHealth: C.seagrassHealth * (seagrassGrowth - seagrassLoss) + (C.seagrassHealth < 0.35 ? 0.025 * (0.35 - C.seagrassHealth) : 0),
+   seagrassHealth: -clipped,
    swaleDO: swaleNetO2,
    duneFloraVigor: C.duneFloraVigor * (duneGrowth - duneLoss),
    swaleFloraVigor: C.swaleFloraVigor * (swaleGrowth - swaleLoss),
@@ -430,7 +434,9 @@ export class CoastalEcologySim {
     wrackStranding - remobilized - wrackGrazed - fragmentation,
    phytoplankton:-removed.phytoplankton,
    plankton:-removed.plankton,
-   marineNutrients:0,marineOxygen:0,microbes:0,sedimentFood:0,
+   marineNutrients:excretion,marineOxygen:0,microbes:0,
+   sedimentFood:biodeposits+.35*clipped-removed.sedimentFood,
+   bedWorms:-removed.bedWorms,epiphytes:-removed.epiphytes,
    benthicAlgae:
     0.52 * f.algaeProd * benthicMod + 0.56 * R.benthicAlgae * (1 - R.benthicAlgae / 1.7)
     - removed.benthicAlgae,
@@ -572,6 +578,7 @@ export class CoastalEcologySim {
    dN,
    dC,
    fluxes: {
+    clipped,biodeposits,excretion,filtered,bedMeals,
     filterFeeding:removed.phytoplankton+removed.plankton,
     offshore, remobilized, wrackGrazed, fragmentation, wrackStranding, litter, washedOut, duneUptake, swaleUptake,
     wrackReturn:fragmentation+.22*wrackGrazed,
@@ -613,7 +620,7 @@ export class CoastalEcologySim {
    // system. A lower-bound correction will show up as a balance error.
    const b=this.shoreBudget,q=k2.fluxes;
    b.offshore+=h*q.offshore;
-   b.seagrass+=h*.65*q.seagrassShear;
+   b.seagrass+=h*.65*q.clipped;
    b.remobilized+=h*q.remobilized;
    b.grazed+=h*q.wrackGrazed;
    b.grazerWaste+=h*.22*q.wrackGrazed;
@@ -623,12 +630,17 @@ export class CoastalEcologySim {
    b.washedOut+=h*q.washedOut;
    b.wrackOverflow+=Math.max(0,this.resources.wrack+h*k2.dR.wrack-5);
    b.litterOverflow+=Math.max(0,this.cycles.detritusPool+h*k2.dC.detritusPool-3.2);
+   for(const k of ['sedimentFood','marineNutrients'])this.marineBudget.exports+=Math.max(0,this.resources[k]+h*k2.dR[k]-5);
    for (const k of integratedResources) this.resources[k] = clamp(this.resources[k] + h * k2.dR[k], 0.02, 5.0);
    for (const k of GUILD_KEYS) this.guilds[k] = clamp(this.guilds[k] + h * k2.dN[k], 0.02, 5.0);
    for (const k of CYCLE_KEYS) {
     const [lo, hi] = CYCLE_BOUNDS[k];
     this.cycles[k] = clamp(this.cycles[k] + h * k2.dC[k], lo, hi);
    }
+   this.marineBudget.grassStranded+=h*.65*q.clipped;
+   this.marineBudget.biodeposits+=h*q.biodeposits;
+   this.marineBudget.excretion+=h*q.excretion;
+   this.marineBudget.bedMeals+=h*q.bedMeals;
    this.marineBudget.filterFeeding+=h*q.filterFeeding;
    advancePlankton(this,h,f2,q.washedOut);
    mixFood(this,h,k2.fluxes);
@@ -726,19 +738,21 @@ export class CoastalEcologySim {
   return accepted;
  }
 
- _distribute(amount,consumer,efficiency,sector,reserved=0){
+ _distribute(amount,consumer,efficiency,sector,reserved=0,marine=false){
   const flow=this.energyFlow;
   const gain=Object.hasOwn(this.guilds,consumer)
    ?this._credit(this.guilds,consumer,amount*efficiency,sector):0;
   const waste=amount-gain-reserved;
   const bird=consumer==='seabirds'||consumer==='shorebirds';
   const guano=bird?this._credit(this.cycles,'duneNutrients',waste*.45,sector):0;
-  const litter=this._credit(this.cycles,'detritusPool',waste-guano,sector);
+  const bed=marine?this._credit(this.resources,'sedimentFood',waste-guano,sector):0;
+  this.marineBudget.biodeposits+=bed;
+  const litter=marine?0:this._credit(this.cycles,'detritusPool',waste-guano,sector);
   this.shoreBudget.mealWaste+=litter;
   flow.guano+=guano;
   flow.assimilated+=gain;
-  flow.recycled+=litter+guano;
-  flow.exported+=waste-guano-litter;
+  flow.recycled+=litter+guano+bed;
+  flow.exported+=waste-guano-litter-bed;
  }
 
  // Events use the solver's stock units and lower bounds. Only biomass
@@ -765,10 +779,17 @@ export class CoastalEcologySim {
   if(marineStocks.includes(source))this.marineBudget.meals+=amount;
   if(source==='wrack')this.shoreBudget.wrackMeals+=amount;
   if(carrion)this.shoreBudget.litterMeals+=amount;
+  // The credited part of filtration is absent from the midpoint flux.
+  // Apply its clearing here, alongside the observed withdrawal.
+  if(consumer==='benthicMollusks' && source==='phytoplankton'){
+   this.cycles.waterTurbidity=Math.max(.04,this.cycles.waterTurbidity*Math.exp(-.72*amount));
+  }
   const reserved=amount*reserveFraction;
   this.energyFlow.withdrawn+=amount;
   this.energyFlow.carrion+=reserved;
-  this._distribute(amount,consumer,efficiency,sector,reserved);
+  const marine=['benthicMollusks','seagrassShrimp','reefSwaleFish','rays','swimmingCrabs','surfFish','coastalSharks'].includes(consumer)
+   && (marineStocks.includes(source)||source==='seagrassShrimp'||source==='benthicMollusks');
+  this._distribute(amount,consumer,efficiency,sector,reserved,marine);
   return amount / requested;
  }
 
@@ -828,7 +849,7 @@ export class CoastalEcologySim {
   }
   this.energyFlow={...defaults,...this.energyFlow};
   this.resources={...resources,...this.resources};
-  if(!snapshot.marineBudget)this.marineBudget=marineBudget(this);
+  if(snapshot.marineBudget?.bedMeals===undefined)this.marineBudget=marineBudget(this);
   if(!snapshot.shoreBudget)this.startShoreBudget();
  }
 
@@ -861,6 +882,7 @@ export class CoastalEcologySim {
   return `${this.season.seasonName} (${this.ecoHours.toFixed(1)} h) · Tide ${tideSign}${this.tide.tideHeightM.toFixed(2)} m ${this.tide.phaseLabel} · Clarity ${clarityPct}% · Swale DO ${Math.round(this.cycles.swaleDO * 100)}%\n`
    + `Wrack ${this.resources.wrack.toFixed(2)} -> Dune N ${this.cycles.duneNutrients.toFixed(2)} · Flora ${this.cycles.duneFloraVigor.toFixed(2)} · Seagrass ${this.cycles.seagrassHealth.toFixed(2)} · Stab ${this.cycles.duneStability.toFixed(2)}\n`
    + `Phyto/Zoo ${this.resources.phytoplankton.toFixed(2)}/${this.resources.plankton.toFixed(2)} · Microbes ${this.resources.microbes.toFixed(2)} · Sediment food ${this.resources.sedimentFood.toFixed(2)} · Marine DO ${Math.round(this.resources.marineOxygen*100)}%\n`
+   + `Bed worms ${this.resources.bedWorms.toFixed(2)} · Blade algae ${this.resources.epiphytes.toFixed(2)} · Filtered/h ${(this.fluxes.filtered??0).toFixed(2)}\n`
    + `Mole/Bait ${this.guilds.moleCrabs.toFixed(2)}/${this.guilds.baitfish.toFixed(2)} · Birds ${birds.toFixed(2)} · Cap ${this.energyFlow.captures} / Birth ${this.energyFlow.births}${activeTxt}\nHatched ${this.energyFlow.hatchlings} · Other deaths ${this.energyFlow.deaths} · Arrivals ${this.energyFlow.immigrants} · Departures ${this.energyFlow.emigrants}`;
  }
 }

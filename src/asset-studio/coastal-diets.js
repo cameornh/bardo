@@ -6,20 +6,20 @@ const diets = {
  ghostCrabs:{beachHoppers:.40,moleCrabs:.35,wrack:.17,kelpFlies:.04,sandGnats:.02,dunePredators:.02},
  fiddlerCrabs:{benthicAlgae:.55,wrack:.45},
  hermitCrabs:{wrack:.52,benthicAlgae:.48},
- seagrassShrimp:{benthicAlgae:.60,plankton:.40},
+ seagrassShrimp:{epiphytes:.65,sedimentFood:.15,plankton:.20},
  dunePredators:{beachHoppers:.45,kelpFlies:.35,sandGnats:.20},
  swimmingCrabs:{moleCrabs:.28,benthicAlgae:.22,fiddlerCrabs:.14,benthicMollusks:.16,seagrassShrimp:.14,hermitCrabs:.06},
  sandGnats:{swaleLarvae:1}, kelpFlies:{wrack:1},
  dragonlets:{sandGnats:.6,kelpFlies:.4}, baitfish:{plankton:1},
  surfFish:{baitfish:.43,moleCrabs:.32,benthicMollusks:.11,hermitCrabs:.04,seagrassShrimp:.10},
- shorebirds:{moleCrabs:.46,beachHoppers:.39,benthicMollusks:.15},
+ shorebirds:{moleCrabs:.36,bedWorms:.10,beachHoppers:.39,benthicMollusks:.15},
 
  coastalSharks:{swimmingCrabs:.8,seagrassShrimp:.2}
 };
 const specialists = {
- rays:{'atlantic-stingray':{benthicMollusks:.45,swimmingCrabs:.30,seagrassShrimp:.25},
+ rays:{'atlantic-stingray':{benthicMollusks:.30,bedWorms:.15,swimmingCrabs:.30,seagrassShrimp:.25},
        'cownose-ray':{benthicMollusks:1}},
- reefSwaleFish:{pinfish:{benthicAlgae:1},killifish:{swaleLarvae:1}},
+ reefSwaleFish:{pinfish:{benthicAlgae:.45,epiphytes:.35,bedWorms:.20},killifish:{swaleLarvae:1}},
  benthicMollusks:{'bay-scallop':{phytoplankton:1},'coquina-clam':{phytoplankton:1},'marsh-periwinkle':{benthicAlgae:1}},
  seabirds:{
   'laughing-gull':{beachHoppers:.19,moleCrabs:.18,benthicMollusks:.16,hermitCrabs:.07,ghostCrabs:.15,wrack:.25},
@@ -37,9 +37,11 @@ const edible=stock=>Math.max(0,stock-.02);
 const response=x=>x/(.82+x);
 export const availability=stock=>response(edible(stock))/response(.98);
 
-// Same saturating response for regional production and local habitat supply.
+export function bedExposure(grass){
+ return 1/(1+.85*Math.max(0,grass-.15));
+}
 // Ghost crabs switch effort toward abundant alternatives.
-function feed(R,N,guild,diet,removed,eco,sector,h,settle){
+function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows){
  const credits=removed && eco?.mealCredits?.[guild];
  let intake=0, total=0;
  if(guild==='ghostCrabs')for(const key in diet)total+=diet[key]*edible((sector?localStock(eco,key,sector):R[key])??N[key]);
@@ -47,6 +49,11 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle){
   const x=edible((sector?localStock(eco,key,sector):R[key])??N[key]);
   const share=diet[key]*(total>0?x/total:1);
   let rate=share*response(x);
+  if(key==='seagrassShrimp')rate*=bedExposure(grass);
+  if(key==='phytoplankton' && guild==='benthicMollusks'){
+   const oxygen=(sector?localStock(eco,'marineOxygen',sector):R.marineOxygen)??1;
+   rate*=Math.min(1,edible(oxygen)/.42);
+  }
   if(removed){
    // Stocks are normalized indices with different turnover rates.
    const turnover=key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
@@ -64,6 +71,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle){
      if(credit.amount<=1e-14||credit.remaining<=0)delete credits[key];
     }
    }
+   if(key==='phytoplankton' && guild==='benthicMollusks')flows.filtered=N[guild]*rate*turnover;
    removed[key]=(removed[key]??0)+N[guild]*rate*turnover;
   }
   intake+=rate;
@@ -71,15 +79,17 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle){
  return intake;
 }
 
-export function feedingRates(R,N,eco,h,settle=false){
- const intake={},removed={};
- for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed,eco,null,h,settle);
- return {intake,removed};
+export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassHealth??1){
+ const intake={},removed={},flows={filtered:0};
+ for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed,eco,null,h,settle,grass,flows);
+ return {intake,removed,filtered:flows.filtered};
 }
 
 export function foodSupply(eco,guild,id,sector){
  if(!eco)return 1;
- const supply=feed(eco.resources,eco.guilds,guild,dietFor(guild,id),null,eco,sector)/response(.98);
+ const grass=eco.cycles?localStock(eco,'seagrassHealth',sector)??1:1;
+ const supply=feed(eco.resources,eco.guilds,guild,dietFor(guild,id),null,eco,sector,0,false,grass)/response(.98);
+ if(guild==='seagrassShrimp'||id==='bay-scallop'||id==='pinfish')return supply*Math.min(1.08,.55+.45*grass);
  // Separate stage stocks already pay for background predation in advanceInsects.
  if(guild!=='dunePredators'||!eco.insects)return supply;
  const prey=localStock(eco,'sand-field-cricket.adults',sector)+localStock(eco,'sand-field-cricket.nymphs',sector)

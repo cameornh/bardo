@@ -1,21 +1,22 @@
 import {advanceHabitat} from './coastal-food.js';
 
 // Keep the original plankton key for zooplankton, including saved food
-// patches, baitfish meals and jelly cohorts. All five stocks use the same
+// patches, baitfish meals and jelly cohorts. All food stocks use the same
 // normalized nutrient equivalent. Oxygen is a separate saturation index.
 // Accelerated ecological rates, not calibrated concentrations or hours.
 // Gulf shelf oxygen coupling: doi:10.5194/bg-12-2063-2015.
-export const marineStocks=['marineNutrients','phytoplankton','plankton','microbes','sedimentFood'];
-const columns=[...marineStocks,'marineOxygen'];
-const total=eco=>marineStocks.reduce((v,k)=>v+eco.resources[k],0);
+export const marineStocks=['marineNutrients','phytoplankton','plankton','microbes','sedimentFood','bedWorms','epiphytes'];
+const columns=[...marineStocks,'marineOxygen','seagrassHealth'];
+const total=eco=>marineStocks.reduce((v,k)=>v+eco.resources[k],eco.cycles.seagrassHealth);
 export function marineBudget(eco){
- return {opening:total(eco),deposits:0,meals:0,filterFeeding:0,drifterIntake:0,
+ return {opening:total(eco),bedMeals:0,excretion:0,biodeposits:0,grassStranded:0,grassGrowth:0,
+  leafFall:0,filmGrowth:0,wormFeeding:0,deposits:0,meals:0,filterFeeding:0,drifterIntake:0,
   imports:0,exports:0,runoff:0,burial:0,production:0,grazing:0,settling:0,
   decomposition:0,recycling:0,oxygenUse:0,oxygenGain:0};
 }
 export function marineBalance(eco){
  const b=eco.marineBudget;
- return total(eco)-(b.opening+b.imports+b.runoff+b.deposits-b.exports-b.burial-b.meals-b.filterFeeding-b.drifterIntake);
+ return total(eco)-(b.opening+b.excretion+b.biodeposits-b.bedMeals-b.grassStranded+b.imports+b.runoff+b.deposits-b.exports-b.burial-b.meals-b.filterFeeding-b.drifterIntake);
 }
 
 // Split off the local water-column reactions after the guild midpoint.
@@ -36,27 +37,50 @@ export function advancePlankton(eco,h,f,washedOut){
  const runoff=h*washedOut;
  b.runoff+=runoff;
  advanceHabitat(eco,columns,(row,key,share)=>{
-  const n=row[0]-.02,p=row[1]-.02,z=row[2]-.02,m=row[3]-.02,s=row[4]-.02,o=row[5]-.02;
+  const n=row[0]-.02,p=row[1]-.02,z=row[2]-.02,m=row[3]-.02,s=row[4]-.02,o=row[7]-.02;
+  const worms=row[5]-.02,film=row[6]-.02,grass=row[8]-.15;
   const aerobic=o/(.16+o);
   const growth=Math.min(n,h*1.55*temp*p*light/(.32+light)*n/(.42+n)/(1+.42*p));
+  // Light reaching the blades falls with suspended cells and attached algae.
+  // Colonization from surviving rhizomes still requires light and nutrients.
+  const bedLight=light*Math.exp(-.32*p);
+  const bladeLight=bedLight*Math.exp(-1.35*film/(.4+grass));
+  const nutrients=n/(.32+n);
+  const leaf=Math.min(n-growth,Math.max(0,1.7-grass),
+   h*.54*temp*(.15+grass)*Math.max(0,1-grass/1.7)*bladeLight/(.21+bladeLight)*nutrients);
+  const coat=Math.min(n-growth-leaf,h*.95*temp*grass*bedLight/(.25+bedLight)*nutrients/(1+film));
+  const shed=h*(.019+.032*grass+.052*(1-aerobic))*grass;
+  const slough=h*(.11+.06*f.waveEnergy+.18/(1+grass))*film;
   const settling=h*.12*p;
   const grazing=Math.min(p-settling,h*.95*temp*z*p/(.42+p)*aerobic);
   const loss=h*(.085+.045*z/(1+z))*z;
-  const decay=Math.min(.8*s,h*.78*temp*m*s/(.5+s)*aerobic);
+  // Deposit feeders ingest organic sediment and expose more to microbes.
+  // Unassimilated material stays in the bed. Death returns tissue there too.
+  const ingestion=Math.min(.35*s,h*.85*temp*worms*s/(.34+s)*aerobic/(1+.24*Math.max(0,worms-1.8)));
+  const tissue=.36*ingestion;
+  const mortality=h*(.046+.11*worms/(1+worms)+.24*(1-aerobic))*worms;
+  const decay=Math.min(.8*s,h*.65*temp*m*s/(.5+s)*aerobic*(1+.65*worms/(.6+worms)));
   const turnover=h*.18*temp*m;
-  const burial=h*.055*s;
+  const burial=h*Math.min(.15,.055+.015*Math.max(0,s-2))*s;
   const recycled=.68*decay+.55*turnover+.35*loss;
-  const demand=.42*recycled+.07*grazing;
+  const demand=.42*recycled+.07*grazing+.12*ingestion+.026*h*grass;
   const respiration=Math.min(o,demand);
-  const oxygen=.38*growth+air*(f.doSaturation-row[5]);
+  const oxygen=.38*(growth+leaf+coat)+air*(f.doSaturation-row[7]);
   // Oxygen limitation also throttles mineralization at the anoxic limit.
   const mineral=demand>0?recycled*respiration/demand:0;
-  row[0]+=mineral-growth;
+  row[0]+=mineral-growth-leaf-coat;
   row[1]+=growth-grazing-settling;
   row[2]+=.48*grazing-loss;
   row[3]+=.32*decay-turnover;
-  row[4]+=runoff+settling+.52*grazing+.45*turnover+.65*loss+recycled-mineral-decay-burial;
-  row[5]=Math.min(1.8,row[5]+oxygen-respiration);
+  row[4]+=shed+slough+mortality-tissue+runoff+settling+.52*grazing+.45*turnover+.65*loss+recycled-mineral-decay-burial;
+  row[5]+=tissue-mortality;
+  row[6]+=coat-slough;
+  row[7]=Math.min(1.8,row[7]+oxygen-respiration);
+  row[8]+=leaf-shed;
+  b.grassGrowth+=share*leaf;
+  b.leafFall+=share*shed;
+  b.filmGrowth+=share*coat;
+  b.wormFeeding+=share*ingestion;
   // Exchange with offshore water keeps recruitment possible in darkness.
   // The bed remains local. Record actual flux through the open boundary.
 
@@ -73,7 +97,7 @@ export function advancePlankton(eco,h,f,washedOut){
   b.burial+=share*burial;
   b.recycling+=share*mineral;
   b.oxygenUse+=share*respiration;
-  b.oxygenGain+=share*.38*growth;
+  b.oxygenGain+=share*.38*(growth+leaf+coat);
  });
  // The cap applies to regional means. Local deposits may exceed it.
  for(const k of marineStocks){

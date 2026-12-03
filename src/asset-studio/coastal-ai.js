@@ -1,4 +1,4 @@
-import {availability,canHunt,dietFor} from './coastal-diets.js';
+import {bedExposure,availability,canHunt,dietFor} from './coastal-diets.js';
 const lifespanDays = {
  'sand-gnat': 22, 'kelp-fly': 32, dragonlet: 105, 'beach-hopper': 270,
  'tiger-beetle': 480, 'coquina-clam': 680, 'mole-crab': 650, 'marsh-periwinkle': 1200,
@@ -770,6 +770,10 @@ function grazeDiet(a,ctx,ration){
 function graze(a, ctx, source, ration) {
  const eco=ctx.ecology;
  const stock=eco?.foodAt?.(source,a.foodSector)??eco?.resources?.[source]??eco?.guilds?.[source]??1;
+ if(source==='phytoplankton' && a.guild==='benthicMollusks'){
+  const oxygen=eco?.foodAt?.('marineOxygen',a.foodSector)??1;
+  ration*=clamp((oxygen-.02)/.42,0,1);
+ }
  const meal = Math.min(1 - a.satiation, ration * availability(stock));
  if (!(meal > 0) || a.isPlaced) return;
  const available = eco?.transfer?.(source, a.guild, meal * .001, .28, undefined, a.foodSector) ?? 1;
@@ -780,6 +784,11 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  const {ecology,time=0,bioHours=0}=ctx;
  if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
      !canHunt(predator,prey,ecology) || (prey.visibility??1)<=.05) return false;
+ // Shrimp near the bottom can hide between blades until a closer strike.
+ if(prey.guild==='seagrassShrimp' && prey.y-prey.bedY<.18){
+  const cover=ecology?.foodAt?.('seagrassHealth',prey.foodSector)??1;
+  if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>.32*bedExposure(cover))return false;
+ }
  const insect=ecology?.insects?.[prey.kind];
  const stage=insect ? (prey.adult?'adults':'nymphs') : undefined;
  const fraction=ecology?.recordPredation?.(predator.guild,insect?prey.kind:prey.guild,energyGain,stage,prey.foodSector??prey.sectorKey??predator.foodSector)??1;
@@ -1894,7 +1903,7 @@ function aiPinfish(a, dt, ctx, isPlaced, s) {
   a.state = grain?'investigating':a.fear > 0.35 ? 'evading' : 'browsing';
   a.stateLabel = grain?'watching a rolling grain':a.fear > 0.35 ? 'darting into seagrass shelter' : (waterClarity < 0.55 ? 'browsing seagrass shelter in turbid water' : 'browsing seagrass & reef');
   if (a.state === 'browsing') {
-   graze(a, ctx, 'benthicAlgae', dt * 0.032);
+   grazeDiet(a, ctx, dt * 0.032);
   }
 
   const bed = cachedLandHeight(a, land); a.bedY = bed;
@@ -2150,7 +2159,8 @@ function aiSanderling(a, dt, ctx, isPlaced, s) {
      if (nearPrey && bestPD2 < 0.24 * 0.24 && consumePrey(a, nearPrey, 0.28, ctx, 'swash-probe')) {
       a.stateLabel = `captured ${nearPrey.commonName || 'swash invertebrate'}`;
      } else if (waterDepth >= -0.08 && waterDepth <= 0.03) {
-      graze(a, ctx, 'moleCrabs', dt * 0.015);
+      graze(a, ctx, 'moleCrabs', dt * 0.011);
+      graze(a, ctx, 'bedWorms', dt * 0.004);
       a.feedTimer = Math.max(a.feedTimer || 0, 0.18);
      }
     }
@@ -2718,7 +2728,8 @@ function aiStingray(a, dt, ctx, isPlaced, s) {
    if (bout > 3.9) {
     a.vx = 0; a.vz = 0;
     a.feedTimer = 0.35;
-    graze(a, ctx, 'benthicMollusks', dt * 0.025);
+    graze(a, ctx, 'benthicMollusks', dt * 0.017);
+    graze(a, ctx, 'bedWorms', dt * 0.008);
     a.state = 'excavating';
     a.stateLabel = 'electro-sensing & excavating benthic infauna';
    } else {
