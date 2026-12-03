@@ -1,3 +1,4 @@
+import {seedDuneSites,stepDuneSites,drawDunes} from './coastal-dune-fauna.js';
 import {drawStingray,seatOnBed} from './coastal-rays.js';
 import {predators,hunterSpecies,patrolDistance} from './coastal-predators.js';
 import {FAUNA_SECTOR_M} from './coastal-food.js';
@@ -1331,6 +1332,8 @@ export class CoastalFaunaSim {
     });
    }
    const saved=this.archive.get(secKey);
+   this.sectorRecords.get(secKey).duneSites=(saved && this.bioHours-saved.hour<24 ? saved.duneSites : null)
+    ??seedDuneSites(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,941)));
    this.sectorRecords.get(secKey).callSites=(saved && this.bioHours-saved.hour<24 ? saved.callSites : null)
     ??seedCallSites(land,worldAtShore,aMid,swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,822)));
    this.sectorRecords.get(secKey).visitors=(saved && this.bioHours-saved.hour<24 ? saved.visitors : null)
@@ -1509,11 +1512,12 @@ export class CoastalFaunaSim {
    }
 
    // Insert reachable insects before building the sector prey lists.
-   const insectCtx={land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
+   const insectCtx={windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
    for(const [key,sector] of this.sectorRecords){
     if(!sector.callSites)continue;
     insectCtx.foodSector=key;
     if(dt>0)stepInsects(sector.callSites,dt,insectCtx);
+    if(sector.duneSites)stepDuneSites(sector.duneSites,dt,insectCtx,sector.callSites);
     for(const a of sector.callSites)if(a.present&&!a.carried&&a.y-a.bed<.09)pushBucket('dunePrey',key,a);
    }
    fishNeighborhood.prepared=perception?.school(fishNeighborhood.rows,fishNeighborhood.count);
@@ -1958,6 +1962,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
 
  drawNurseries(sim,cameraPos,maxDist,out,pushEllipsoid);
  for(const rec of sim.sectorRecords?.values()??[]){
+  if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment);
   if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment);
   if(rec.visitors)drawVisitors(rec.visitors,cameraPos,maxDist,out,groundContact?.land?groundContact:sim.land,pushEllipsoid,pushSegment);
  }
@@ -3083,15 +3088,15 @@ export class CoastalFaunaView {
  pick(ray, nearest) {
   const p = new T.Vector3();
   const closest = new T.Vector3();
-  for(const sector of this.sim.sectorRecords.values())for(const a of sector.callSites??[]){
+  for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.duneSites])for(const a of residents??[]){
    if(!a.present)continue;
    p.set(a.x,a.y,a.z);
-   if(p.distanceToSquared(ray.origin)>225||ray.distanceSqToPoint(p)>.026**2)continue;
+   if(p.distanceToSquared(ray.origin)>225||ray.distanceSqToPoint(p)>(a.kind==='mice'?.05:.026)**2)continue;
    ray.closestPointToPoint(p,closest);
    const distance=closest.distanceTo(ray.origin);
    if(nearest&&nearest.distance<=distance)continue;
    nearest={point:closest.clone(),normal:closest.clone().sub(p).normalize(),distance,
-    materialId:'insect-chitin',propLabel:a.commonName+' ('+a.scientific+') · '+(a.adult?'':'nymph · ')+(singingInsects.has(a)?'calling':a.state)};
+    materialId:a.kind==='mice'||a.kind==='snakes'?'animal-hide':'insect-chitin',propLabel:a.commonName+' ('+a.scientific+') · '+(a.adult===false?'nymph · ':'')+(singingInsects.has(a)?'calling':a.state)};
   }
   for (const a of this.sim.agents) {
    if (!a.emerged || a.visibility < 0.15) continue;

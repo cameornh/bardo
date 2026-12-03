@@ -33,6 +33,7 @@ const edible=(x,source)=>Math.max(0,x-reserve(source));
 function poolFor(eco,source){
  if(stages.has(source)){
   const {id}=stages.get(source);
+  if(id==='dune')return eco.dunes;
   return eco.insects[id]??eco.drifters[id];
  }
  if(Object.hasOwn(eco.resources,source))return eco.resources;
@@ -192,7 +193,7 @@ export function advanceHabitat(eco,sources,step){
  // Resolve recent observed losses first, then food gradients and older history.
  for(const source of sources){
   const f=fields[source];
-  if(f && stages.has(source))for(const k of f.keys)if(f.cells[k].paid && keys.size<PATCH_COUNT/2)keys.add(k);
+  if(f && stages.has(source))for(const k of f.keys)if((f.cells[k].paid||f.cells[k].hunts?.paid) && keys.size<PATCH_COUNT/2)keys.add(k);
  }
  for(const source of sources){
   const f=fields[source];
@@ -250,17 +251,19 @@ export function advanceHabitat(eco,sources,step){
 
 // A real capture or fatal stranding substitutes for the matching modeled
 // hazard during the next quarter-hour in that sector and stage only.
-export function takeStage(eco,source,key,amount,units){
+export function takeStage(eco,source,key,amount,units,separateHunt=false){
  const taken=-changeFood(eco,source,key,-amount/units)*units;
  if(taken>0){
-  const cell=eco.foodPatches[source].cells[key];
+  const stock=eco.foodPatches[source].cells[key];
+  const cell=separateHunt?(stock.hunts??={}):stock;
   cell.paid=(cell.paid??0)+taken*PATCH_COUNT/units;
   cell.remaining=.25;
  }
  return taken;
 }
-export function remainingLoss(eco,source,key,h,demand,units){
- const cell=key && eco.foodPatches[source].cells[key];
+export function remainingLoss(eco,source,key,h,demand,units,separateHunt=false){
+ const stock=key && eco.foodPatches[source].cells[key];
+ const cell=separateHunt?stock?.hunts:stock;
  if(!cell?.paid)return demand;
  const paid=Math.min(cell.paid,demand);
  cell.remaining-=h;

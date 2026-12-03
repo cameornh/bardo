@@ -1,0 +1,51 @@
+<!doctype html><meta charset="utf-8"><title>Shell Island · Dune wildlife</title>
+<style>body{background:#203035;color:white;font:14px system-ui}main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:920px;gap:10px}aside{position:absolute;left:-700px;width:440px;height:330px}img{display:block;width:100%}figure{margin:0}button,figcaption{margin:6px 0}</style>
+<button>Show dune wildlife</button> <output>Four close views from the live animal renderer.</output>
+<aside><canvas></canvas></aside><main></main>
+<script type="module">
+import {Scene,Vector3,Mesh,PlaneGeometry,MeshBasicMaterial} from 'three';
+import {StudioView} from '../src/asset-studio/view.js';
+import {Wetland} from '../src/asset-studio/wetland.js';
+import {seedLibrary} from '../src/asset-studio/model.js';
+import {seedDuneSites} from '../src/asset-studio/coastal-dune-fauna.js';
+const canvas=document.querySelector('canvas'),output=document.querySelector('output'),main=document.querySelector('main');
+let view,fauna,land,portrait,subjects,sand;
+function setup(){
+ view=new StudioView(canvas,()=>{},()=>{},{liveStudio:true,preserveDrawingBuffer:true});
+ land=new Wetland(2187);
+ const library=seedLibrary();library.families??=[];
+ view.setLandscape(land,library);
+ fauna=view.garden.fauna;
+ const sim=fauna.sim;
+ fauna.groundContact=null;
+ sim.land={height:()=>0};
+ subjects=seedDuneSites({environment:()=>({}),height:()=>1,crowns:()=>[{x:0,z:0,size:1,speciesId:'railroad-vine'}]},()=>[0,0],0,()=>.4);
+ sim.agents=[];sim.carcasses=[];sim.step=()=>{};sim.ensureSectorsAround=()=>{};
+ view.renderer.setClearColor(0x99bac5);
+ sand=new Mesh(new PlaneGeometry(14,14),new MeshBasicMaterial({color:0xb0aa84}));
+ sand.rotation.x=-Math.PI/2;sand.rotation.y=-.12;sand.position.y=0;
+ portrait=new Scene();portrait.add(sand);portrait.add(fauna.mesh,fauna.softMesh);
+}
+document.querySelector('button').onclick=()=>{
+ try{
+  if(!view)setup();
+  main.replaceChildren();
+  for(const kind of ['mice','spiders','bees','snakes']){
+   const a=subjects.find(v=>v.kind===kind);
+   Object.assign(a,{x:0,z:0,y:kind==='bees'?.004:0,bed:0,yaw:0,present:true});
+   a.phase+=.8;
+   const target=new Vector3(kind==='snakes'?-.51:kind==='mice'?-.023:0,a.y+a.size*(kind==='snakes'?.02:.23),0);
+   view.camera.position.copy(target).addScaledVector(new Vector3(.48,kind==='snakes'?1.2:.48,1).normalize(),a.size*(kind==='mice'?2.8:kind==='snakes'?1.44:2.3));
+   view.camera.lookAt(target);view.camera.near=.001;view.camera.fov=34;view.camera.updateProjectionMatrix();
+   fauna.sim.sectorRecords=new Map([['study',{duneSites:[a]}]]);
+   fauna.update(land,view.camera,null,null,0,null);
+   view.renderer.render(portrait,view.camera);
+   const fig=document.createElement('figure'),caption=document.createElement('figcaption'),image=new Image();
+   caption.textContent=a.commonName;
+   image.src=canvas.toDataURL();fig.append(image,caption);main.append(fig);
+  }
+  const gl=view.renderer.getContext();
+  output.textContent='Graphics error '+gl.getError()+' · context '+(gl.isContextLost()?'lost':'ready');
+ }catch(e){output.textContent=e.stack;}
+};
+</script>

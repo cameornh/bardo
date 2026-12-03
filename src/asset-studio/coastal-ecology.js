@@ -2,6 +2,7 @@ import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal
 import {changeFood,localStock,mixFood,takeStage} from './coastal-food.js';
 import {dietFor,feedingRates} from './coastal-diets.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
+import {advanceDunes,initialDunes} from './coastal-dunes.js';
 import {advanceInsects,initialInsects} from './coastal-insects.js';
 // Self-balancing macroscopic Gulf Coast barrier-island ecosystem solver calibrated to
 // St. Andrews State Park / Shell Island, Florida (30.13°N, 85.73°W).
@@ -67,11 +68,12 @@ export class CoastalEcologySim {
   this.ecoHours = 0;
   const day=climate?.dayOfYear??DEFAULT_COASTAL_CLIMATE.dayOfYear;
   this.insects=initialInsects(day);
+  this.dunes=initialDunes(day);
   this.drifters=initialDrifters(day);
   this.foodPatches={};
   this.mealCredits={};
   this.grazerExposure=0;
-  this.energyFlow = {stageRecycled:0,stageExported:0,
+  this.energyFlow = {pollination:0,seedMeals:0,spiderMeals:0,snakeMeals:0,germination:0,stageRecycled:0,stageExported:0,
    insectGrazing:0,insectPredation:0,drifterFeeding:0,drifterStranding:0,replacedStranding:0,replacedFeeding:0, deposited:0, carrion:0, guano:0, captures: 0, births: 0, deaths: 0, carcassRecycle: 0, hatchlings: 0, immigrants: 0, emigrants: 0,
    withdrawn: 0, assimilated: 0, recycled: 0, exported: 0, stranded: 0, litter: 0, mineralized: 0, washedOut: 0};
   this.resources = {
@@ -649,6 +651,7 @@ export class CoastalEcologySim {
    advancePlankton(this,h,f2,q.washedOut);
    mixFood(this,h,k2.fluxes);
    advanceInsects(this,h,f2.season.day,f2);
+   advanceDunes(this,h,f2);
    advanceDrifters(this,h,f2);
    const pulseDecay = Math.exp(-0.45 * h);
    this.externalState.sandDisturbance *= pulseDecay;
@@ -862,6 +865,7 @@ export class CoastalEcologySim {
   return {
    seed: this.seed, externalState: {...this.externalState},
    ecoHours: this.ecoHours,grazerExposure:this.grazerExposure,
+   dunes: {...this.dunes},
    insects: structuredClone(this.insects),
    drifters: structuredClone(this.drifters),
    waterTempC: this.waterTempC,
@@ -885,6 +889,7 @@ export class CoastalEcologySim {
   const tideSign = this.tide.tideHeightM >= 0 ? '+' : '';
   const birds = 0.5 * ((this.guilds.shorebirds ?? 1) + (this.guilds.seabirds ?? 1));
   return `${this.season.seasonName} (${this.ecoHours.toFixed(1)} h) · Tide ${tideSign}${this.tide.tideHeightM.toFixed(2)} m ${this.tide.phaseLabel} · Clarity ${clarityPct}% · Swale DO ${Math.round(this.cycles.swaleDO * 100)}%\n`
+   + `Dunes · ${Object.entries(this.dunes).map(([k,v])=>k+" "+v.toFixed(2)).join(" · ")}\n`
    + `Wrack ${this.resources.wrack.toFixed(2)} -> Dune N ${this.cycles.duneNutrients.toFixed(2)} · Flora ${this.cycles.duneFloraVigor.toFixed(2)} · Seagrass ${this.cycles.seagrassHealth.toFixed(2)} · Stab ${this.cycles.duneStability.toFixed(2)}\n`
    + `Phyto/Zoo ${this.resources.phytoplankton.toFixed(2)}/${this.resources.plankton.toFixed(2)} · Microbes ${this.resources.microbes.toFixed(2)} · Sediment food ${this.resources.sedimentFood.toFixed(2)} · Marine DO ${Math.round(this.resources.marineOxygen*100)}%\n`
    + `Bed worms ${this.resources.bedWorms.toFixed(2)} · Blade algae ${this.resources.epiphytes.toFixed(2)} · Filtered/h ${(this.fluxes.filtered??0).toFixed(2)}\n`

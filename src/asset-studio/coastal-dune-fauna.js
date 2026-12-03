@@ -1,0 +1,172 @@
+import {localStock} from './coastal-food.js';
+import {duneMeal} from './coastal-dunes.js';
+import {plantWindow,growthOnDay} from './coastal-phenology.js';
+import {REED_TILE} from './wetland.js';
+
+const profiles={
+ bees:['Leafcutter bee','Megachile sp.',5,.32,.013],
+ mice:['Beach mouse','Peromyscus polionotus',5,.24,.09],
+ spiders:['Dune wolf spider','Arctosa sp.',5,.08,.027],
+ snakes:['Eastern coachwhip','Masticophis flagellum',1,.38,1.1]
+};
+const heights={'dune-sunflower':.34,'railroad-vine':.09,goldenaster:.42,'sea-rocket':.28,'gulf-lupine':.33};
+export function seedDuneSites(land,atShore,mid,rng){
+ if(!land.environment)return [];
+ const sites=[],flowers=[];
+ // Sample two deterministic vegetation tiles independently of rendered LOD.
+ for(const offset of [-12,12]){
+  const [x,z]=atShore(land,22+rng()*16,mid+offset);
+  for(const c of land.crowns?.(Math.floor(x/REED_TILE),Math.floor(z/REED_TILE))??[]){
+   if(heights[c.speciesId])flowers.push({x:c.x,z:c.z,height:c.size*heights[c.speciesId],window:plantWindow(c.speciesId,'bloom-')});
+  }
+ }
+ for(const [kind,[commonName,scientific,count,,size]] of Object.entries(profiles)){
+  for(let i=0;i<count;i++){
+   const flower=flowers[Math.floor(rng()*flowers.length)];
+   // Hunt along rodent runs and at low blossoms rather than random open sand.
+   const near=kind==='snakes'?sites.find(v=>v.kind==='mice'&&v.rank<.7):
+    kind==='spiders'?sites.find(v=>v.kind==='bees'&&v.flowers[v.index].height<.12):null;
+   const offset=kind==='snakes'?1.6:.19;
+   const [x,z]=near&&i===0?[near.x+offset,near.z]:kind==='bees'&&flower?[flower.x+.25*Math.cos(i*2.4),flower.z+.25*Math.sin(i*2.4)]:atShore(land,17+31*rng(),mid+47*(rng()-.5));
+   const bed=land.height(x,z),e=land.environment(x,z,bed);
+   if(bed<(land.climate?.seaLevelOffset??0)+.28||e.moisture>.62||e.salinity>.46)continue;
+   if(kind==='bees'&&!flower)continue;
+   sites.push({kind,commonName,scientific,size,x,z,homeX:x,homeZ:z,bed,y:bed,
+    flowers:kind==='bees'?flowers:null,index:flowers.indexOf(flower),phase:rng()*6.28,
+    yaw:rng()*6.28,rank:rng(),rest:0,visits:0,vacantUntil:0,present:false});
+  }
+ }
+ return sites;
+}
+
+export function stepDuneSites(sites,dt,ctx,crickets=[]){
+ const {land,ecology:eco,seaLevel,foodSector:key,stimuli,bioHours}=ctx;
+ if(!eco?.dunes)return;
+ const {solarHour:hour=12,airTemperature:temp=23,dayOfYear:day=155}=land.climate??{};
+ const sun=hour>=6&&hour<19;
+ for(const a of sites){
+  const bee=a.kind==='bees',mouse=a.kind==='mice',snake=a.kind==='snakes';
+  const active=bee?sun&&temp>12&&ctx.windSpeed<12:mouse?hour<7||hour>18:snake?sun&&temp>15:true;
+  a.present=active&&bioHours>=a.vacantUntil&&a.rank<localStock(eco,'dune.'+a.kind,key)*1.5&&a.bed>seaLevel;
+  if(!a.present)continue;
+  const player=stimuli?.player;
+  const flee=player&&Math.hypot(player.x-a.x,player.y-a.y,player.z-a.z)<(mouse||snake?3:.55);
+  const reach=bee?.38:mouse?1.9:snake?4:.32;
+  if(a.rest>0&&!flee){a.rest-=dt;continue;}
+  if(bee){
+   for(let i=0;i<a.flowers.length;i++){
+    const f=a.flowers[a.index];
+    if(growthOnDay(f.window,day,f.x,f.z)>.05)break;
+    a.index=(a.index+1)%a.flowers.length;
+   }
+   const f=a.flowers[a.index];
+   if(!growthOnDay(f.window,day,f.x,f.z)){a.present=false;continue;}
+   a.homeX=f.x;a.homeZ=f.z;
+   if(a.height===undefined)a.y=a.bed+f.height+.012;
+   a.height=f.height;
+  }
+  if(flee)a.rest=0;
+  const prey=snake?'mice':a.kind==='spiders'?'bees':null;
+  let target=null,best=reach;
+  if(prey)for(const b of sites){
+   if(!b.present||b.kind!==prey||b.y-b.bed>.12)continue;
+   const d=Math.hypot(a.x-b.x,a.z-b.z);
+   if(d<best){best=d;target=b;}
+  }
+  if(a.kind==='spiders')for(const b of crickets){
+   if(b.kind!=='sand-field-cricket'||!b.present||!b.adult||b.carried||b.y-b.bed>.025)continue;
+   const d=Math.hypot(a.x-b.x,a.z-b.z);
+   if(d<best){best=d;target=b;}
+  }
+  const theta=a.rank*19+2.4*a.visits;
+  const dx=flee?a.x-player.x:target?target.x-a.x:a.homeX-a.x+(bee?0:Math.cos(theta)*reach);
+  const dz=flee?a.z-player.z:target?target.z-a.z:a.homeZ-a.z+(bee?0:Math.sin(theta)*reach);
+  const dist=Math.hypot(dx,dz),speed=profiles[a.kind][3]*(flee||target?3:1);
+  if(dt>0&&!flee&&dist<(snake?.12:.022)){
+   a.state='resting';
+   if(target||bee||mouse){
+    const eaten=duneMeal(eco,key,target?.kind==='sand-field-cricket'?'cricket':a.kind,day);
+    if(eaten){
+     a.state=bee?'pollinating':mouse?'eating seeds':'feeding';
+     if(target){target.present=false;target.vacantUntil=bioHours+6;}
+    }
+   }
+   a.visits++;a.rest=1.6+3*a.rank;
+   if(bee)a.index=(a.index+1)%a.flowers.length;
+   continue;
+  }
+  a.state=flee?'escaping':target?'stalking':bee?'visiting flowers':'searching';
+  const step=Math.min(dt*speed,dist),angle=Math.atan2(dz,dx);
+  a.yaw+=Math.atan2(Math.sin(angle-a.yaw),Math.cos(angle-a.yaw))*Math.min(1,dt*12);
+  const x=a.x+step*Math.cos(a.yaw),z=a.z+step*Math.sin(a.yaw),bed=land.height(x,z);
+  if(bed<=seaLevel+.08){a.visits++;if(bee)a.index=(a.index+1)%a.flowers.length;continue;}
+  a.x=x;a.z=z;a.bed=bed;a.phase+=step*(snake?9:mouse?68:130);
+  const goal=bed+(bee?a.height+.012+.07*Math.min(1,dist*3)*(1+.38*Math.sin(a.phase)):0);
+  a.y=bee?Math.max(bed+.01,a.y+(goal-a.y)*Math.min(1,dt*8)):bed;
+ }
+}
+
+export function drawDunes(sites,camera,limit,out,land,oval,span){
+ for(const a of sites){
+  if(!a.present)continue;
+  const d=camera?Math.hypot(camera.x-a.x,camera.y-a.y,camera.z-a.z):0;
+  const range=Math.min(limit,Math.max(3,Math.min(32,a.size*170)));
+  if(d>=range)continue;
+  const first=out.length,c=Math.cos(a.yaw),s=Math.sin(a.yaw),alpha=Math.min(1,5*(1-d/range));
+  const base=(land?.height(a.x,a.z)??a.bed)+(a.y-a.bed);
+  const point=(x,y,z)=>[a.x+c*x-s*z,base+y,a.z+s*x+c*z];
+  const body=(x,y,z,l,h,w,col,opacity=1)=>oval(out,...point(x,y,z),l*c,0,l*s,-s*w,0,c*w,h/w,...col,alpha*opacity,0,0);
+  const line=(p,q,r,col)=>span(out,...point(...p),...point(...q),r,...col,alpha,0,0);
+  const dark=[.045,.031,.021],tan=[.55,.36,.19],cream=[.89,.78,.6],pink=[.68,.39,.3];
+  if(a.kind==='snakes'){
+   let prev;
+   for(let i=0;i<=24;i++){
+    const t=i/24,p=point(-t*1.1,0,.078*Math.sin(t*11)*Math.sin(t*12+a.phase));
+    const r=.018*(1-.91*t*t);
+    p[1]=(land?.height(p[0],p[2])??a.bed)+r;
+    if(i){
+     const [dx,dy,dz]=p.map((n,j)=>(n-prev[j])*.42);
+     span(out,prev[0]-dx,prev[1]-dy,prev[2]-dz,p[0]+dx,p[1]+dy,p[2]+dz,r,.06+.5*t,.046+.31*t,.033+.15*t,alpha,0,0);
+    }
+    prev=p;
+   }
+   body(.014,.019,0,.034,.017,.021,dark);
+   for(const k of [-1,1])body(.026,.026,k*.016,.004,.004,.004,tan);
+  }else if(a.kind==='mice'){
+   body(-.009,.025,0,.045,.025,.024,tan);
+   body(.004,.017,0,.038,.016,.0245,cream);
+   body(.033,.034,0,.025,.019,.018,tan);
+   body(.052,.029,0,.013,.009,.011,cream);
+   body(.064,.031,0,.003,.003,.004,dark);
+   for(const k of [-1,1]){
+    body(.022,.05,k*.013,.009,.012,.006,pink);
+    body(.044,.04,k*.014,.004,.004,.004,dark);
+    for(const x of [-.03,.026])body(x+k*.007*Math.sin(a.phase+x*55),.005,k*.014,.013,.005,.005,pink);
+   }
+   line([-.04,.023,0],[-.078,.009,.013],.003,pink);
+   line([-.078,.009,.013],[-.12,.004,.009*Math.sin(a.phase)],.002,pink);
+  }else if(a.kind==='bees'){
+   body(-.002,0,0,.005,.0026,.0025,dark);
+   body(.002,0,0,.003,.003,.003,tan);
+   body(.0055,0,0,.002,.002,.002,dark);
+   for(const k of [-1,1]){
+    body(.006,.0004,k*.0015,.001,.0013,.0007,[.015,.014,.012]);
+    for(let i=-1;i<=1;i++)line([.001+i*.0015,0,0],[.001+i*.003,-.003,k*.003],.00028,dark);
+    line([.006,.001,k*.001],[.008,.003,k*.002],.00019,dark);
+   }
+   for(const k of [-1,1])body(-.001,.0025+.001*Math.sin(a.phase),k*.0036,.005,.00055,.0023,[.72,.81,.83],.55);
+   for(const x of [-.005,-.003])body(x,0,0,.00055,.0026,.0025,cream);
+  }else{
+   body(-.004,.005,0,.007,.0045,.005,tan);
+   body(.005,.005,0,.005,.004,.004,cream);
+   body(-.004,.009,0,.005,.0008,.0015,dark);
+   for(const k of [-1,1])body(.008,.007,k*.002,.001,.001,.001,dark);
+   for(const k of [-1,1])for(let i=0;i<4;i++){
+    const x=(i-1.5)*.004,knee=[x*1.65,.008,k*.009];
+    line([x,.005,0],knee,.0011,tan);
+    line(knee,[x*2.4+.002*Math.sin(a.phase+i*3)*k,.0005,k*.014],.00075,dark);
+   }
+  }
+  for(let i=first;i<out.length;i++)out[i].bedAligned=true;
+ }
+}
