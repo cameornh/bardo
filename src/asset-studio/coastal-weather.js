@@ -185,6 +185,7 @@ export class CoastalWeatherSim {
   this.rainRateMmHr = 0;
   this.rainIntensity = 0;
   this.surfaceWetness = 0;
+  this.fuelWetness = 0;
   this.cloudCover = DEFAULT_COASTAL_CLIMATE.cloudCover;
   this.stormDarkness = 0;
   this.fogDensity = 0;
@@ -312,19 +313,21 @@ export class CoastalWeatherSim {
   let bx = targetX, bz = targetZ;
   if (!Number.isFinite(bx) || !Number.isFinite(bz)) {
    const along = (this._rng() - 0.5) * 160;
-   const d = -45 + (this._rng() - 0.5) * 110;
+   const d = -100 + this._rng() * 160;
    bx = d * INLAND_DIR_X + along * ALONG_DIR_X;
    bz = d * INLAND_DIR_Z + along * ALONG_DIR_Z;
   }
   const cloudY = 140 + this._rng() * 65;
   const duration = 0.22 + this._rng() * 0.14;
+  const intensity = 0.92 + this._rng() * 0.28;
+  groundY = this.onGroundStrike?.(bx,bz,intensity) ?? groundY;
   const segments = buildLightningBolt(bx, bz, groundY, cloudY, this._rng);
   const bolt = {
    x: bx, z: bz, groundY, cloudY,
    segments,
    age: 0,
    duration,
-   intensity: 0.92 + this._rng() * 0.28,
+   intensity,
    forked: true
   };
   this.bolts.push(bolt);
@@ -371,7 +374,10 @@ export class CoastalWeatherSim {
   return out;
  }
 
- _stepLightingAndThunder(dt) {
+ _stepFuelAndLightning(dt) {
+  // Fine fuels take time to soak through and dry more slowly than exposed sand.
+  const tau = this.surfaceWetness > this.fuelWetness ? 8 : 45;
+  this.fuelWetness += (this.surfaceWetness - this.fuelWetness) * -Math.expm1(-dt/tau);
   let maxFlash = 0;
   let flashX = 0, flashY = 140, flashZ = -60;
 
@@ -469,7 +475,7 @@ export class CoastalWeatherSim {
    this.visibilityM = clamp(15000 - 3500 * this.cloudCover, 4000, 16000);
    this.shadowSoftness = clamp(this.cloudCover, 0, 1);
    this.phaseLabel = 'Manual steady';
-   this._stepLightingAndThunder(dt);
+   this._stepFuelAndLightning(dt);
    return this;
   }
 
@@ -682,7 +688,7 @@ export class CoastalWeatherSim {
   this.visibilityM = clamp(15000 / (1 + 42 * Math.pow(this.fogDensity, 1.5) + 14 * Math.pow(this.rainIntensity, 1.35)), 65, 15000);
   this.shadowSoftness = clamp(Math.max(this.cloudCover, 0.94 * this.stormDarkness, 0.88 * this.fogDensity) * (1 - 0.55 * this.eyeClarity), 0, 1);
 
-  this._stepLightingAndThunder(dt);
+  this._stepFuelAndLightning(dt);
   return this;
  }
 

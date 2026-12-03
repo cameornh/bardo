@@ -1,0 +1,130 @@
+import {Vector3} from 'three';
+import {REED_TILE} from './wetland.js';
+import {coastalPropsForTile} from './coastal-props.js';
+import {AIR_CAPACITY,clamp} from './material-air.js';
+import {surfaceState,activeMass,heat,addWater} from './material-reactions.js';
+
+// A strike is a single unresolved heat pulse. The visible return strokes
+// share that budget. Only material near the contact needs a thermal state.
+const reach=1.25, maxSites=48;
+const bed=(sim,x,z)=>sim.matter.groundHeight(sim,x,z);
+const water=(sim,x,z)=>sim.pondSea?.height(x,z)??-Infinity;
+
+function nearbyFuel(sim,x,z){
+ const land=sim.sand.landscape,stand=sim.stand,found=[];
+ const collect=(key,p,id,r,offset)=>{
+  const material=sim.materialWorld.palette.get(id);
+  if(!material?.fuelEnergy||!Number.isFinite(r)||Math.hypot(p.x-x,p.z-z)>reach+r)return;
+  const y=bed(sim,p.x,p.z)+offset;
+  if(y<=water(sim,p.x,p.z))return;
+  found.push({key,position:new Vector3(p.x,y,p.z),material,r,offset});
+ };
+ function plant(p){
+  if(stand.active.has(p.id)||Math.hypot(p.x-x,p.z-z)>reach+.4)return;
+  const parts=stand.assets[p.variant]?.parts??[];
+  // Represent exposed basal fibres with the authored stem or dry sheath.
+  const burns=m=>sim.materialWorld.palette.get(m.materialId)?.fuelEnergy;
+  const id=parts[0]?.stamps.find(burns)?.materialId??parts[0]?.marks?.find(burns)?.materialId;
+  collect('crown/'+p.id,p,id,clamp(p.size*.25,.08,.4),.12*p.size);
+ }
+ for(const p of stand.planted.values())plant(p);
+ const pad=reach+.8;
+ for(let i=Math.floor((x-pad)/REED_TILE);i<=Math.floor((x+pad)/REED_TILE);i++)
+ for(let j=Math.floor((z-pad)/REED_TILE);j<=Math.floor((z+pad)/REED_TILE);j++){
+  // Sample the same world seeds even outside the visible tiles.
+  const crowns=land.crowns(i,j,stand.assets).filter(p=>stand.eligible(p));
+  for(const p of crowns)plant(p);
+  const {items}=coastalPropsForTile(land,i,j,()=>crowns);
+  for(const p of items)collect('litter/'+p.materialId+'/'+p.x+'/'+p.z,p,p.materialId,
+   clamp(p.r,.035,.8),clamp(p.y-land.height(p.x,p.z),.015,.32));
+ }
+ return found;
+}
+
+export class LightningHeat {
+ constructor(weather){this.weather=weather;this.sites=new Map();}
+ strike(sim,x,z,intensity){
+  const world=sim.materialWorld,land=sim.sand.landscape;
+  const floor=bed(sim,x,z),sea=water(sim,x,z);
+  let y=Math.max(floor,sea),direct=null;
+  // Cast against the actual colliders, including objects above water.
+  const ray=new sim.R.Ray({x,y:250,z},{x:0,y:-1,z:0});
+  for(const records of [sim.bodies,sim.chunks])for(const r of records.values()){
+   if(!r.field)continue;
+   world.positionBody(r);
+   for(let i=0;i<r.body.numColliders();i++){
+    const t=r.body.collider(i).castRay(ray,250-y,true);
+    if(!Number.isFinite(t)||t<0||t>=250-y)continue;
+    const hit=new Vector3(x,250-t,z);
+    const sites=r.field.mapping[i]??r.field.sites;
+    if(!sites.length)continue;
+    direct=sites.reduce((a,b)=>a.position.distanceToSquared(hit)<b.position.distanceToSquared(hit)?a:b);
+    y=hit.y;
+   }
+  }
+  const fuel=direct||sea>=floor?[]:nearbyFuel(sim,x,z);
+  for(const p of fuel)if(Math.hypot(x-p.position.x,z-p.position.z)<p.r)y=Math.max(y,p.position.y);
+  const point=new Vector3(x,y,z);
+  const air=world.air.at(point);
+  if(air)air.heat+=AIR_CAPACITY*1450*intensity;
+  if(!direct&&sea>=floor)return y;
+  const targets=[];
+  const add=(s,d)=>{
+   if(d>=reach)return;
+   const {x:sx,z:sz}=s.position;
+   const soil=land.environment(sx,sz).moisture;
+   const exposed=clamp(1-Math.max(0,s.position.y-bed(sim,sx,sz))/.6,0,1);
+   const wet=Math.max(s.material.fuelEnergy?this.weather.fuelWetness:this.weather.surfaceWetness,soil*exposed);
+   // Account for water already on the surface once. The reaction solver
+   // must pay its latent heat before this site can reach ignition.
+   const mass=activeMass(s);
+   addWater(s,Math.max(0,wet*mass*.4-s.water));
+   const dose=Math.min(7.2e5*mass,3.15e6*s.area)*intensity*Math.exp(-4*d*d);
+   targets.push({s,dose});
+  };
+  if(direct)add(direct,0);
+  else {
+   const ground=world.ground(sim,x,z,true,true);
+   if(ground)add(ground,0);
+  }
+  for(const records of [sim.bodies,sim.chunks])for(const r of records.values())
+   for(const s of r.field?.sites??[])if(s!==direct&&s.position.y>water(sim,s.position.x,s.position.z))add(s,s.position.distanceTo(point));
+  for(const p of fuel){
+   const d=Math.max(0,p.position.distanceTo(point)-p.r);
+   if(d>=reach)continue;
+   let s=this.sites.get(p.key);
+   if(!s){
+    if(this.sites.size>=maxSites){
+     const cold=[...this.sites.values()].find(a=>!a.burning&&a.t<400);
+     if(!cold)continue;
+     this.sites.delete(cold.key);
+    }
+    s=surfaceState(p.material,p.key,p.position,Math.PI*p.r*p.r);
+    s.radius=p.r;s.offset=p.offset;this.sites.set(p.key,s);
+   }
+   add(s,d);
+  }
+  const total=targets.reduce((sum,a)=>sum+a.dose,0);
+  const scale=total>0?Math.min(1,4e6*intensity/total):0;
+  for(const {s,dose} of targets)heat(s,dose*scale);
+  return y;
+ }
+ update(sim,nodes,dt){
+  for(const s of this.sites.values()){
+   const {x,z}=s.position;
+   s.position.y=bed(sim,x,z)+s.offset;
+   s.submerged=s.position.y<=water(sim,x,z);
+   nodes.push(s);
+  }
+  for(const s of nodes){
+   if(!s.material.fuelEnergy||s.t<350)continue;
+   const {x,y,z}=s.position;
+   if(y<=water(sim,x,z)){
+    addWater(s,s.area*2);
+    heat(s,(sim.materialWorld.air.temperature-s.t)*activeMass(s)*s.material.heatCapacity);
+   }else if(this.weather.rainRateMmHr>0){
+    addWater(s,s.area*this.weather.rainRateMmHr*dt/3600);
+   }
+  }
+ }
+}

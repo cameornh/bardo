@@ -1,3 +1,4 @@
+import {LightningHeat} from './lightning-heat.js';
 import {lunarClockHours} from './coastal-irradiance.js';
 import {startPerception} from './perception.js';
 import {advanceIsland} from './island-clock.js';
@@ -318,18 +319,20 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    autoEngagedWeather=false;
    applyWeatherRegime($('weather-regime').value);
   };
-  if($('lightning-btn'))$('lightning-btn').onclick=()=>{
-   const wSim=view.wetland?.weather;
-   if(!wSim)return;
-   const dir=new THREE.Vector3();
-   view.camera.getWorldDirection(dir);
-   const hLen=Math.hypot(dir.x,dir.z)||1;
-   const dist=115;
-   const tx=view.camera.position.x+(dir.x/hLen)*dist;
-   const tz=view.camera.position.z+(dir.z/hLen)*dist;
-   const gy=Math.max(sea.seaLevel||0,sand.landscape?.height(tx,tz)??0);
-   wSim.triggerLightning(tx,tz,gy);
+  if($('lightning-btn'))$('lightning-btn').onclick=async()=>{
+   if(!view.garden||physicsBuilding)return;
+   if(!physics)await startPhysics();
+   if(!physics?.materialWorld?.lightning)return;
+   if(!playing){notice('Resume physics to trigger lightning.');return;}
+   const rect=view.canvas.getBoundingClientRect();
+   const hit=view.pick({clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2});
+   const dir=view.camera.getWorldDirection(new THREE.Vector3());
+   const dist=115/(Math.hypot(dir.x,dir.z)||1);
+   const tx=hit?.reedSite?.x??hit?.point.x??view.camera.position.x+dir.x*dist;
+   const tz=hit?.reedSite?.z??hit?.point.z??view.camera.position.z+dir.z*dist;
+   view.garden.weather.triggerLightning(tx,tz);
    view.applyLightningFlash?.(1.0);
+   notice(hit?'Lightning struck the target. Dry fuel can ignite.':'Lightning struck ahead. Aim at the ground or an object to target it.');
   };
   $('link-sky').onchange=()=>{if($('link-sky').checked)updateClimateField('solarHour',climate().solarHour);};
   if($('eco-cycle'))$('eco-cycle').onchange=()=>{
@@ -686,6 +689,11 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    if(generation!==physicsEpoch||disposed){next.dispose();return;}
    if(sound.active)next.setImpactListener(sound.report);
    if(next.islandClock){
+    const weather=view.garden.weather;
+    next.materialWorld.lightning=new LightningHeat(weather);
+    weather.onGroundStrike=(x,z,intensity)=>playing&&physics===next
+     ?next.materialWorld.lightning.strike(next,x,z,intensity)
+     :Math.max(sea.height(x,z),sand.height(x,z));
     islandTimer=setInterval(stepIsland,25);
    }
    physicsClock=performance.now();physics=next;next.onGroundDisturb=(ev)=>view.garden?.onGroundDisturb?.(ev,next);fields.settings(physics);physics.wind=wind();if(mode==='world')test.start?.(physics);playing=true;previewPose=false;
@@ -700,7 +708,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   }
  }
  let islandTimer,physicsClock;
- function resetPhysics(){clearInterval(islandTimer);pendingGround=null;dropSphere();sea.release();physicsEpoch++;playing=false;forceDrag=null;view?.controls&&(view.controls.enabled=true);physics?.dispose();physics=null;if(view?.firstPerson)view.controls.enabled=false;fields.read(null);time=0;previewPose=false;$('play').textContent='Play physics';$('physics-status').textContent='Physics is stopped. Authoring poses are preserved.';view?.showForce(null,null);view?.garden?.resetDisturbances?.();view?.animate(0,false);}
+ function resetPhysics(){clearInterval(islandTimer);if(view?.wetland?.weather)view.wetland.weather.onGroundStrike=null;pendingGround=null;dropSphere();sea.release();physicsEpoch++;playing=false;forceDrag=null;view?.controls&&(view.controls.enabled=true);physics?.dispose();physics=null;if(view?.firstPerson)view.controls.enabled=false;fields.read(null);time=0;previewPose=false;$('play').textContent='Play physics';$('physics-status').textContent='Physics is stopped. Authoring poses are preserved.';view?.showForce(null,null);view?.garden?.resetDisturbances?.();view?.animate(0,false);}
  $('play').onclick=()=>{if(!physics)return startPhysics();physicsClock=performance.now();playing=!playing;$('play').textContent=playing?'Pause physics':'Resume physics';notice(playing?'Physics running.':'Physics paused. You can orbit or probe the scene.');};
  $('physics-reset').onclick=()=>{resetPhysics();sea.reset();sand.reset();refresh();sync();};$('nudge').onclick=()=>{if(mode==='asset')$('tool').value='nudge';else worldTool='nudge';attach();notice('Drag on an object while physics runs. Drag direction and length set the applied force.');};
  $('time').oninput=()=>{if(physics){playing=false;$('play').textContent='Play physics';}time=Number($('time').value);$('time-label').textContent=time.toFixed(2)+' s';syncDrive();};

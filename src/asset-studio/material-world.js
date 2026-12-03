@@ -382,6 +382,7 @@ export class MaterialWorld {
    s.position.y=sim.matter.groundHeight(sim,s.position.x,s.position.z)+s.deposit.h;
    nodes.push(s);
   }
+  this.lightning?.update(sim,nodes,INTERVAL);
   for(const {a,b,area} of edges)exchangePair(a,b,area,INTERVAL);
   if(this.activeCircuit){
    chargeNetwork(nodes,edges,INTERVAL);
