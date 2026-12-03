@@ -1,6 +1,7 @@
 import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
 import {changeFood,localStock,mixFood,takeStage} from './coastal-food.js';
 import {dietFor,feedingRates} from './coastal-diets.js';
+import {advanceMigration,initialMigration,visitorMeal} from './coastal-migration.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
 import {initialSuccession} from './coastal-succession.js';
 import {advanceDunes,initialDunes} from './coastal-dunes.js';
@@ -146,6 +147,8 @@ export class CoastalEcologySim {
   this.sandTempC = 30.0;
   this.startShoreBudget();
   this.marineBudget=marineBudget(this);
+  this.migration=initialMigration();
+  if(!climate)advanceMigration(this,0,this);
   if(climate){
    // Evaluate the food web over preceding light/dark cycles, finishing at
    // the selected season and solar hour without advancing the player clock.
@@ -656,6 +659,7 @@ export class CoastalEcologySim {
    advanceInsects(this,h,f2.season.day,f2);
    advanceDunes(this,h,f2);
    advanceDrifters(this,h,f2);
+   advanceMigration(this,h,f2);
    const pulseDecay = Math.exp(-0.45 * h);
    this.externalState.sandDisturbance *= pulseDecay;
    this.externalState.waterDisturbance *= pulseDecay;
@@ -815,7 +819,9 @@ export class CoastalEcologySim {
  }
 
  recordPredation(predGuild, preyGuild, flux = .02, stage, sector) {
-  const fraction = this.transfer(preyGuild,predGuild,flux * (stage ? .00045 : .018),stage ? .4 : .35,stage,sector);
+  const fraction = Object.hasOwn(this.migration,predGuild)
+   ?visitorMeal(this,predGuild,preyGuild,flux*.018,sector)
+   :this.transfer(preyGuild,predGuild,flux * (stage ? .00045 : .018),stage ? .4 : .35,stage,sector);
   if(!fraction)return 0;
   this.energyFlow.captures++;
   return fraction;
@@ -871,6 +877,7 @@ export class CoastalEcologySim {
    dunes: {...this.dunes},
    succession: structuredClone(this.succession),
    insects: structuredClone(this.insects),
+   migration: structuredClone(this.migration),
    drifters: structuredClone(this.drifters),
    waterTempC: this.waterTempC,
    airTempC: this.airTempC,
@@ -893,6 +900,7 @@ export class CoastalEcologySim {
   const tideSign = this.tide.tideHeightM >= 0 ? '+' : '';
   const birds = 0.5 * ((this.guilds.shorebirds ?? 1) + (this.guilds.seabirds ?? 1));
   return `${this.season.seasonName} (${this.ecoHours.toFixed(1)} h) · Tide ${tideSign}${this.tide.tideHeightM.toFixed(2)} m ${this.tide.phaseLabel} · Clarity ${clarityPct}% · Swale DO ${Math.round(this.cycles.swaleDO * 100)}%\n`
+   + Object.entries(this.migration).map(([id,c])=>id+' · '+(c.mass?Math.ceil(c.stay-c.age)+' h left':'away')+' · mass '+c.mass.toFixed(3)+' · in/out '+c.imports.toFixed(3)+'/'+c.exports.toFixed(3)+'\n').join('')
    + `Dune cover · ${Object.entries(this.succession.cover).map(([k,v])=>k+" "+Math.round(100*v)+"%").join(" · ")} · bare ${Math.round(100*(1-Object.values(this.succession.cover).reduce((a,b)=>a+b,0)))}%\n`
    + `Dunes · ${Object.entries(this.dunes).map(([k,v])=>k+" "+v.toFixed(2)).join(" · ")}\n`
    + `Wrack ${this.resources.wrack.toFixed(2)} -> Dune N ${this.cycles.duneNutrients.toFixed(2)} · Flora ${this.cycles.duneFloraVigor.toFixed(2)} · Seagrass ${this.cycles.seagrassHealth.toFixed(2)} · Stab ${this.cycles.duneStability.toFixed(2)}\n`

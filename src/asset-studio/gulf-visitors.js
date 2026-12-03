@@ -1,5 +1,6 @@
 import {FAUNA_SECTOR_M,localStock} from './coastal-food.js';
-import {canHunt,foodSupply} from './coastal-diets.js';
+import {passages} from './coastal-migration.js';
+import {canHunt} from './coastal-diets.js';
 import {consumePrey} from './coastal-ai.js';
 import {INLAND_DIR_X as ix, INLAND_DIR_Z as iz, ALONG_DIR_X as ax, ALONG_DIR_Z as az} from './coastal-climate.js';
 
@@ -65,7 +66,7 @@ function place(v,ctx,dt){
 // No target pointers survive a step or get serialized into the sector archive.
 function forageRay(v,dt,ctx){
  if(!ctx.ecology||!ctx.scallops)return;
- v.guild='rays';
+ v.guild=ray;
  v.energy=Math.max(0,(v.energy??.65)-dt*.003);
  v.satiation=Math.max(0,(v.satiation??.4)-dt*.012);
  let prey=null, nearest=2.5**2;
@@ -97,9 +98,9 @@ export function stepVisitors(visitors,dt,ctx){
    const adult=stock && localStock(eco,v.speciesId+'.adult',v.foodSector);
    const young=stock && localStock(eco,v.speciesId+'.young',v.foodSector);
    const supply=stock?adult+.55*young:
-    clamp((eco.waterTempC-14)/6,0,1)*Math.sqrt(eco.guilds.rays*foodSupply(eco,'rays',ray,v.foodSector));
+    visitorSupply(eco,v,'benthicMollusks');
    v.rank??=v.speciesId===ray?v.route/(2*PI):v.phase/(2*PI);
-   const target=clamp((supply-v.rank)*10+.5,0,1);
+   const target=supply<=0?0:clamp((supply-v.rank)*10+.5,0,1);
    v.presence??=target;
    v.presence+=(target-v.presence)*(1-Math.exp(-dt*.7));
    if(stock){
@@ -113,7 +114,7 @@ export function stepVisitors(visitors,dt,ctx){
    v.phase+=dt*4.2;
    swim(v);
    place(v,ctx,dt);
-   forageRay(v,dt,ctx);
+   if(eco?.migration?.[ray]?.mass)forageRay(v,dt,ctx);
    continue;
   }
   const dtWet=v.state==='stranded'?0:dt;
@@ -176,6 +177,24 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span){
   }
   function line(from,to,width,color,opacity=.9,soft=.2){
    span(out,...from,...to,r*width,...color,opacity*fade,min(.35,soft),uw,1,.32,0,soft>=.42?.3:0);
+  }
+  if(v.speciesId===mackerel){
+   const steel=[.06,.21,.26],silver=[.55,.68,.71],beat=.15*sin(p);
+   lobe(.1,0,0,.84,.166,.11,silver);
+   lobe(.06,.073,0,.76,.11,.098,steel);
+   lobe(.18,-.063,0,.64,.111,.1,[.76,.82,.83]);
+   line(point(-.37,0,0),point(-.85,0,beat),.068,silver);
+   for(const side of [-1,1]){
+    line(point(-.8,0,beat),point(-1.08,.24*side,beat*1.3),.047,steel);
+    if(!detail)continue;
+    lobe(.64,.027,.078*side,.035,.035,.018,[.01,.02,.025]);
+    line(point(.31,0,.093*side),point(.01,-.09,.18*side),.032,steel);
+    for(let i=0;i<7;i++){
+     const a=.36-i*.105;
+     lobe(a,.033+.023*sin(i*4),side*.11*Math.sqrt(1-((a-.1)/.84)**2),.035,.022,.009,[.81,.51,.08]);
+    }
+   }
+   continue;
   }
   if(v.speciesId===ray){
    // Broad oscillating wings. Near the sand the downstroke shallows
@@ -281,5 +300,63 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span){
     last=next;
    }
   }
+ }
+}
+
+function visitorSupply(eco,v,prey){
+ const c=eco.migration?.[v.speciesId];
+ if(!c?.mass)return 0;
+ if(v.visit!==c.visits){
+  v.visit=c.visits;
+  v.digestUntil=0;
+  v.satiation=.4;
+  v.energy=.65;
+  v.dive=0;
+ }
+ const route=passages[v.speciesId];
+ return Math.sqrt(max(0,localStock(eco,prey,v.foodSector)-.02)/route.typical)*min(1,c.mass/route.size);
+}
+
+const mackerel='spanish-mackerel';
+export function seedMackerel(land,atShore,mid,rng){
+ if(rng()>.34)return [];
+ const route=rng()*2*PI, d=-11-6*rng();
+ return Array.from({length:3+Math.floor(3*rng())},(_,i)=>{
+  const [x,z]=atShore(land,d-.55*i,mid-.87*i);
+  return {speciesId:mackerel,guild:mackerel,homeX:x,homeZ:z,x,z,y:land.height(x,z)+.3,
+   rank:route/(2*PI),route,phase:rng()*2*PI,size:.22+.1*rng(),yaw:0,visibility:0,presence:0};
+ });
+}
+
+export function stepMackerel(school,dt,ctx){
+ const eco=ctx.ecology;
+ for(const v of school){
+  v.foodSector='gulf:'+Math.floor((ax*v.x+az*v.z)/FAUNA_SECTOR_M);
+  const supply=eco?visitorSupply(eco,v,'baitfish'):0;
+  const target=supply>0?clamp((supply-v.rank)*10+.5,0,1):0;
+  v.presence+=(target-v.presence)*(1-Math.exp(-dt*.7));
+  if(v.presence<.001 && !target)continue;
+  v.route+=dt*.085;
+  v.satiation=max(0,v.satiation-.016*dt);
+  const hunting=target && v.presence>.5 && v.visibility>.5 && v.satiation<.8 &&
+   ctx.time>=v.digestUntil && hypot(v.x-v.homeX,v.z-v.homeZ)<19;
+  const prey=hunting && ctx.fishNeighborhood?.closestBait(v,3.2);
+  const u=16*sin(v.route),w=3*cos(v.route);
+  const dx=(prey?prey.x:v.homeX+ax*u+ix*w)-v.x;
+  const dz=(prey?prey.z:v.homeZ+az*u+iz*w)-v.z;
+  const turn=Math.atan2(dz,dx)-v.yaw;
+  v.yaw+=Math.atan2(sin(turn),cos(turn))*(1-Math.exp(-dt*5));
+  const travel=min(hypot(dx,dz),dt*(prey?3.6:1.8));
+  v.x+=travel*cos(v.yaw);
+  v.z+=travel*sin(v.yaw);
+  v.phase+=dt*8+travel*4;
+  v.bed=ctx.land.height(v.x,v.z);
+  v.surface=level(ctx,v.x,v.z);
+  const depth=v.surface-v.bed;
+  v.visibility=clamp((depth-.32)*3,0,1);
+  const y=prey?prey.y:v.surface-min(depth*.52,1.4+.45*sin(2*v.route+v.rank));
+  v.y=clamp(v.y+(y-v.y)*(1-Math.exp(-dt*3)),v.bed+.13,v.surface-.12);
+  if(prey && v.visibility>.5 && hypot(prey.x-v.x,prey.z-v.z,prey.y-v.y)<v.size+.08)
+   consumePrey(v,prey,.12,ctx);
  }
 }

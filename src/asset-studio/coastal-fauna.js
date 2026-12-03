@@ -5,7 +5,7 @@ import {predators,hunterSpecies,patrolDistance} from './coastal-predators.js';
 import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects} from './coastal-insects.js';
-import {seedVisitors,stepVisitors,drawVisitors} from './gulf-visitors.js';
+import {seedMackerel,stepMackerel,seedVisitors,stepVisitors,drawVisitors} from './gulf-visitors.js';
 import {archiveSector, exchange, openSector, rememberSector} from './coastal-population.js';
 import {advanceGaze} from './animal-attention.js';
 import {renderShorebird,shorebirdForms} from './shorebird-form.js';
@@ -1339,6 +1339,8 @@ export class CoastalFaunaSim {
     ??seedCallSites(land,worldAtShore,aMid,swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,822)));
    this.sectorRecords.get(secKey).visitors=(saved && this.bioHours-saved.hour<24 ? saved.visitors : null)
     ??seedVisitors(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,727)));
+   this.sectorRecords.get(secKey).mackerel=(saved && this.bioHours-saved.hour<24 ? saved.mackerel : null)
+    ??seedMackerel(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,765)));
    finishSector();
    return true;
   }
@@ -1682,6 +1684,7 @@ export class CoastalFaunaSim {
    };
 
    if(dt>0)for(const sector of this.sectorRecords.values()){
+    if(sector.mackerel)stepMackerel(sector.mackerel,dt,ctx);
     if(sector.visitors)stepVisitors(sector.visitors,dt,ctx);
    }
    for (let i = 0; i < this.agents.length; i++) {
@@ -1972,6 +1975,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  for(const rec of sim.sectorRecords?.values()??[]){
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment);
   if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment);
+  if(rec.mackerel)drawVisitors(rec.mackerel,cameraPos,maxDist,out,sim.land,pushEllipsoid,pushSegment);
   if(rec.visitors)drawVisitors(rec.visitors,cameraPos,maxDist,out,groundContact?.land?groundContact:sim.land,pushEllipsoid,pushSegment);
  }
 

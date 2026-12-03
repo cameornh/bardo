@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><title>Shell Island · Seasonal visitors</title>
+<style>body{background:#203035;color:white;font:15px system-ui}canvas{width:min(600px,100%);height:300px;display:block;margin:12px 0}output{white-space:pre-wrap}button{padding:6px}</style>
+<button>Advance one day</button> <button>Winter</button> <button>Reset summer</button>
+<canvas></canvas><output></output>
+<script type="module">
+import {Scene,Vector3} from 'three';
+import {StudioView} from '../src/asset-studio/view.js';
+import {Wetland} from '../src/asset-studio/wetland.js';
+import {seedLibrary} from '../src/asset-studio/model.js';
+import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
+import {DEFAULT_COASTAL_CLIMATE} from '../src/asset-studio/coastal-climate.js';
+import {stepMackerel} from '../src/asset-studio/gulf-visitors.js';
+const canvas=document.querySelector('canvas'),output=document.querySelector('output');
+const land=new Wetland(2187),ecology=new CoastalEcologySim(),climate={...DEFAULT_COASTAL_CLIMATE};
+const view=new StudioView(canvas,()=>{},()=>{},{liveStudio:true,preserveDrawingBuffer:true});
+const library=seedLibrary();library.families??=[];
+view.setLandscape(land,library);
+const fauna=view.garden.fauna,sim=fauna.sim,portrait=new Scene();
+portrait.add(fauna.mesh,fauna.softMesh);
+view.renderer.setClearColor(0x377989);
+let school;
+for(let i=0;i<50&&!school;i++){
+ sim.spawnSector(i,land,'gulf');
+ const group=sim.sectorRecords.get('gulf:'+i).mackerel;
+ if(group.length && group[0].rank<.45)school=group;
+}
+sim.agents=[];sim.carcasses=[];sim.step=()=>{};sim.ensureSectorsAround=()=>{};
+sim.sectorRecords=new Map([['study',{mackerel:school}]]);
+function draw(day,hours){
+ climate.dayOfYear=day;
+ ecology.step(hours,climate);
+ for(let i=0;i<200;i++)stepMackerel(school,.05,{land,ecology,seaLevel:0,time:i*.05});
+ const v=school[Math.floor(school.length/2)],target=new Vector3(v.x,v.y,v.z);
+ view.camera.position.copy(target).addScaledVector(new Vector3(-Math.sin(v.yaw),.22,Math.cos(v.yaw)),2.6);
+ view.camera.lookAt(target);view.camera.fov=34;view.camera.updateProjectionMatrix();
+ fauna.update(land,view.camera,null,null,0,null);
+ view.renderer.render(portrait,view.camera);
+ output.textContent='Spanish mackerel study · day '+day+' · '+fauna.ellipsoids.length+' splats\n'+ecology.formatSummary();
+}
+const buttons=document.querySelectorAll('button');
+buttons[0].onclick=()=>draw(climate.dayOfYear%365+1,24);
+buttons[1].onclick=()=>draw(12,24);
+buttons[2].onclick=()=>{ecology.reset();draw(155,1);};
+draw(155,1);
+</script>

@@ -20,8 +20,7 @@ const diets = {
  coastalSharks:{swimmingCrabs:.8,seagrassShrimp:.2}
 };
 const specialists = {
- rays:{'atlantic-stingray':{benthicMollusks:.30,bedWorms:.15,swimmingCrabs:.30,seagrassShrimp:.25},
-       'cownose-ray':{benthicMollusks:1}},
+ rays:{'atlantic-stingray':{benthicMollusks:.40,bedWorms:.15,swimmingCrabs:.25,seagrassShrimp:.20}},
  reefSwaleFish:{pinfish:{benthicAlgae:.45,epiphytes:.35,bedWorms:.20},killifish:{swaleLarvae:1}},
  benthicMollusks:{'bay-scallop':{phytoplankton:1},'coquina-clam':{phytoplankton:1},'marsh-periwinkle':{benthicAlgae:1}},
  seabirds:{
@@ -35,6 +34,9 @@ for(const [guild,group] of Object.entries(specialists)){
   mean[source]=(mean[source]??0)+weight/members.length;
 }
 const regional=Object.entries(diets);
+// Passage meals are settled separately from resident feeding rates.
+diets['cownose-ray']={benthicMollusks:1};
+diets['spanish-mackerel']={baitfish:1};
 export const dietFor=(guild,id)=>specialists[guild]?.[id]??diets[guild];
 const edible=stock=>Math.max(0,stock-.02);
 const response=x=>x/(.82+x);
