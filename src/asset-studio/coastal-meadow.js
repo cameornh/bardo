@@ -14,8 +14,10 @@ export const initialMeadow=(cover=1)=>habitats.map(()=>cover);
 
 export function scourMeadow(eco,h,f){
  const scour=Math.max(0,f.waveEnergy-3)/5.5*Math.max(0,(f.windSpeed-14)/22)**2;
- if(!scour)return eco.meadowCover;
- const onshore=f.onshoreWindMs/f.windSpeed;
+ // Mobile mineral fraction of each bottom, separate from organic sediment.
+ // Solve lift*(1-suspended) - settling*suspended over this interval.
+ const onshore=f.onshoreWindMs/Math.max(.01,f.windSpeed);
+ const energy=Math.max(0,f.waveEnergy-1.35);
  let sum=0;
  for(const [i,bed] of habitats.entries()){
   // Shorter fetch in the bay, with offshore winds reversing the lee.
@@ -23,6 +25,10 @@ export function scourMeadow(eco,h,f){
   const fetch=bed.bay ? .77-.18*onshore : 1.23+.18*onshore;
   const depth=Math.max(.1,bed.depth+f.tide.effectiveDatumM);
   const stress=fetch*(1.3-.6*bed.retention)*Math.exp(.17*(3-depth));
+  const lift=.085*energy*stress*(1-.65*eco.meadowBeds[i]);
+  const settling=.095+.085*bed.retention;
+  const rate=lift+settling;
+  eco.suspendedBed[i]+=(lift/rate-eco.suspendedBed[i])*-Math.expm1(-rate*h);
   eco.meadowBeds[i]*=Math.exp(-h*.052*scour*stress);
   sum+=eco.meadowBeds[i];
  }
@@ -33,7 +39,7 @@ export function regrowMeadow(eco,h,spread){
  let sum=0;
  for(const [i,bed] of habitats.entries()){
   // Dimmer deep beds spread more slowly. Retention helps fragments settle.
-  const rate=spread*(1.2-.4*(bed.depth-.5)/3.5)*(.88+.24*bed.retention);
+  const rate=spread*Math.exp(-eco.suspendedBed[i]*(.98-eco.cycles.waterTurbidity)*.35*bed.depth)*(1.2-.4*(bed.depth-.5)/3.5)*(.88+.24*bed.retention);
   const gain=-Math.expm1(-h/24*.026*rate);
   eco.meadowBeds[i]+=(1-eco.meadowBeds[i])*gain;
   sum+=eco.meadowBeds[i];
@@ -42,15 +48,22 @@ export function regrowMeadow(eco,h,spread){
 }
 
 export function meadowAt(eco,sector,bedY,along,waveFactor){
- if(typeof sector!=='string'||!eco.meadowBeds||eco.meadowCover===1)return eco.meadowCover;
+ return sample(eco,eco.meadowBeds,eco.meadowCover,sector,bedY,along,waveFactor);
+}
+
+export function suspensionAt(eco,sector,bedY,along,waveFactor){
+ return sample(eco,eco.suspendedBed,undefined,sector,bedY,along,waveFactor);
+}
+
+function sample(eco,b,fallback,sector,bedY,along,waveFactor){
+ const positionKnown=typeof sector==='string';
+ const position=along??(positionKnown?(Number(sector.split(':')[1])+.5)*FAUNA_SECTOR_M:NaN);
+ if(!positionKnown||!Number.isFinite(position))return fallback??b.reduce((a,v)=>a+v,0)/b.length;
  const bay=sector.startsWith('bay:');
- const position=along??(Number(sector.split(':')[1])+.5)*FAUNA_SECTOR_M;
- if(!Number.isFinite(position))return eco.meadowCover;
  // Use the existing alongshore deposition pattern as a retention proxy.
  const r=wrackLoad(eco.seed,position);
  const deep=Number.isFinite(bedY)?unit((-bedY-.5)/3.5):.5;
  const shelter=Number.isFinite(waveFactor)?unit((1-waveFactor)/.35):Number(bay);
- const b=eco.meadowBeds;
  const gulf=mix(mix(b[0],b[1],r),mix(b[2],b[3],r),deep);
  const lagoon=mix(mix(b[4],b[5],r),mix(b[6],b[7],r),deep);
  return mix(gulf,lagoon,shelter);

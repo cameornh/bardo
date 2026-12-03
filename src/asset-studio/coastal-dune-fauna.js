@@ -1,11 +1,11 @@
 import {localStock} from './coastal-food.js';
-import {duneMeal} from './coastal-dunes.js';
+import {duneMeal,mouseHunt} from './coastal-dunes.js';
 import {plantWindow,growthOnDay} from './coastal-phenology.js';
 import {REED_TILE} from './wetland.js';
 
 const profiles={
  bees:['Leafcutter bee','Megachile sp.',5,.32,.013],
- mice:['Beach mouse','Peromyscus polionotus',5,.24,.09],
+ mice:['Choctawhatchee beach mouse','Peromyscus polionotus allophrys',5,.24,.09],
  spiders:['Dune wolf spider','Arctosa sp.',5,.08,.027],
  snakes:['Eastern coachwhip','Masticophis flagellum',1,.38,1.1]
 };
@@ -73,7 +73,9 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
    const d=Math.hypot(a.x-b.x,a.z-b.z);
    if(d<best){best=d;target=b;}
   }
-  if(a.kind==='spiders')for(const b of crickets){
+  const hunt=mouse && (a.rank+.618*a.visits)%1<mouseHunt(day,temp,
+   localStock(eco,'dune.seeds',key),localStock(eco,'sand-field-cricket.adults',key));
+  if(a.kind==='spiders'||hunt)for(const b of crickets){
    if(b.kind!=='sand-field-cricket'||!b.present||!b.adult||b.carried||b.y-b.bed>.025)continue;
    const d=Math.hypot(a.x-b.x,a.z-b.z);
    if(d<best){best=d;target=b;}
@@ -85,9 +87,9 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   if(dt>0&&!flee&&dist<(snake?.12:.022)){
    a.state='resting';
    if(target||bee||mouse){
-    const eaten=duneMeal(eco,key,target?.kind==='sand-field-cricket'?'cricket':a.kind,day);
+    const eaten=duneMeal(eco,key,target?.kind==='sand-field-cricket'?(mouse?'mouseCricket':'cricket'):a.kind,day);
     if(eaten){
-     a.state=bee?'pollinating':mouse?'eating seeds':'feeding';
+     a.state=bee?'pollinating':mouse?(target?'eating cricket':'eating seeds'):'feeding';
      if(target){target.present=false;target.vacantUntil=bioHours+6;}
     }
    }

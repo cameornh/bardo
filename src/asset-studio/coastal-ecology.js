@@ -1,4 +1,4 @@
-import {initialMeadow,meadowAt} from './coastal-meadow.js';
+import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
 import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
 import {changeFood,localStock,mixFood,takeStage} from './coastal-food.js';
 import {dietFor,feedingRates} from './coastal-diets.js';
@@ -29,7 +29,7 @@ import {
 
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
-export const RESOURCE_KEYS = ['wrack', 'plankton','phytoplankton','microbes','sedimentFood','bedWorms','epiphytes', 'benthicAlgae', 'swaleLarvae'];
+export const RESOURCE_KEYS = ['wrack', 'plankton','phytoplankton','microbes','dissolvedOrganics','protozoa','meiofauna','sedimentFood','bedWorms','epiphytes', 'benthicAlgae', 'swaleLarvae'];
 const integratedResources=[...RESOURCE_KEYS,'marineNutrients','marineOxygen'];
 export const GUILD_KEYS = [
  'moleCrabs', 'beachHoppers', 'ghostCrabs', 'fiddlerCrabs', 'swimmingCrabs',
@@ -77,14 +77,15 @@ export class CoastalEcologySim {
   this.foodPatches={};
   this.meadowCover=1;
   this.meadowBeds=initialMeadow();
+  this.suspendedBed=initialMeadow(0);
   this.mealCredits={};
   this.grazerExposure=0;
-  this.energyFlow = {nestEggs:0,eggsTaken:0,chicksTaken:0,breedingCost:0,careCost:0,provisioned:0,pollination:0,seedMeals:0,spiderMeals:0,snakeMeals:0,germination:0,stageRecycled:0,stageExported:0,
+  this.energyFlow = {nestEggs:0,eggsTaken:0,chicksTaken:0,breedingCost:0,careCost:0,provisioned:0,pollination:0,mouseInsects:0,seedMeals:0,spiderMeals:0,snakeMeals:0,germination:0,stageRecycled:0,stageExported:0,
    insectGrazing:0,insectPredation:0,drifterFeeding:0,drifterStranding:0,replacedStranding:0,replacedFeeding:0, deposited:0, carrion:0, guano:0, captures: 0, births: 0, deaths: 0, carcassRecycle: 0, hatchlings: 0, immigrants: 0, emigrants: 0,
    withdrawn: 0, assimilated: 0, recycled: 0, exported: 0, stranded: 0, litter: 0, mineralized: 0, washedOut: 0};
   this.resources = {
    wrack: 1.0,
-   plankton: 1.0, phytoplankton:1, marineNutrients:1, microbes:1, sedimentFood:1, bedWorms:1, epiphytes:1, marineOxygen:1,
+   plankton: 1.0, phytoplankton:1, marineNutrients:1, microbes:1, dissolvedOrganics:1, protozoa:1, meiofauna:1, sedimentFood:1, bedWorms:1, epiphytes:1, marineOxygen:1,
    benthicAlgae: 1.0,
    swaleLarvae: 1.0
   };
@@ -446,7 +447,7 @@ export class CoastalEcologySim {
     wrackStranding - remobilized - wrackGrazed - fragmentation,
    phytoplankton:-removed.phytoplankton,
    plankton:-removed.plankton,
-   marineNutrients:excretion,marineOxygen:0,microbes:0,
+   marineNutrients:excretion,marineOxygen:0,microbes:0,dissolvedOrganics:0,protozoa:0,meiofauna:0,
    sedimentFood:biodeposits+.35*clipped-removed.sedimentFood,
    bedWorms:-removed.bedWorms,epiphytes:-removed.epiphytes,
    benthicAlgae:
@@ -731,6 +732,11 @@ export class CoastalEcologySim {
   return Math.max(1, Math.min(baseCount * 2, raw));
  }
 
+ turbidityAt(sector,bedY,along,waveFactor){
+  const base=this.cycles.waterTurbidity;
+  return base+(.98-base)*suspensionAt(this,sector,bedY,along,waveFactor);
+ }
+
  marineBalance(){return marineBalance(this);}
 
  // Weight structural shelter by the local share of surviving roots.
@@ -880,13 +886,24 @@ export class CoastalEcologySim {
   this.energyFlow={...defaults,...this.energyFlow};
   this.resources={...resources,...this.resources};
   if(snapshot.marineBudget?.bedMeals===undefined)this.marineBudget=marineBudget(this);
+  else {
+   // Old saves pooled these organisms with the detritus and microbes.
+   // Count only the newly introduced reserve floors as opening stock.
+   for(const [key,from,share] of [['dissolvedOrganics','sedimentFood',.08],['protozoa','microbes',.04],['meiofauna','sedimentFood',.04]]){
+    if(snapshot.resources[key]!==undefined)continue;
+    const split=share*Math.max(0,this.resources[from]-.02);
+    this.resources[from]-=split;
+    this.resources[key]=split+.02;
+    this.marineBudget.opening+=.02;
+   }
+  }
   if(!snapshot.shoreBudget)this.startShoreBudget();
  }
 
  snapshot() {
   return {
    seed: this.seed, externalState: {...this.externalState},
-   ecoHours: this.ecoHours,grazerExposure:this.grazerExposure,meadowCover:this.meadowCover,meadowBeds:[...this.meadowBeds],
+   ecoHours: this.ecoHours,grazerExposure:this.grazerExposure,meadowCover:this.meadowCover,meadowBeds:[...this.meadowBeds],suspendedBed:[...this.suspendedBed],
    dunes: {...this.dunes},
    succession: structuredClone(this.succession),
    insects: structuredClone(this.insects),
@@ -917,7 +934,7 @@ export class CoastalEcologySim {
    + `Dune cover · ${Object.entries(this.succession.cover).map(([k,v])=>k+" "+Math.round(100*v)+"%").join(" · ")} · bare ${Math.round(100*(1-Object.values(this.succession.cover).reduce((a,b)=>a+b,0)))}%\n`
    + `Dunes · ${Object.entries(this.dunes).map(([k,v])=>k+" "+v.toFixed(2)).join(" · ")}\n`
    + `Wrack ${this.resources.wrack.toFixed(2)} -> Dune N ${this.cycles.duneNutrients.toFixed(2)} · Flora ${this.cycles.duneFloraVigor.toFixed(2)} · Seagrass ${this.cycles.seagrassHealth.toFixed(2)} · Meadow ${Math.round(this.meadowCover*100)}% · Stab ${this.cycles.duneStability.toFixed(2)}\n`
-   + `Phyto/Zoo ${this.resources.phytoplankton.toFixed(2)}/${this.resources.plankton.toFixed(2)} · Microbes ${this.resources.microbes.toFixed(2)} · Sediment food ${this.resources.sedimentFood.toFixed(2)} · Marine DO ${Math.round(this.resources.marineOxygen*100)}%\n`
+   + `Phyto/Zoo ${this.resources.phytoplankton.toFixed(2)}/${this.resources.plankton.toFixed(2)} · Microbes ${this.resources.microbes.toFixed(2)} · Dissolved organics ${this.resources.dissolvedOrganics.toFixed(2)} · Protozoa ${this.resources.protozoa.toFixed(2)} · Meiofauna ${this.resources.meiofauna.toFixed(2)} · Sediment food ${this.resources.sedimentFood.toFixed(2)} · Marine DO ${Math.round(this.resources.marineOxygen*100)}%\n`
    + `Bed worms ${this.resources.bedWorms.toFixed(2)} · Blade algae ${this.resources.epiphytes.toFixed(2)} · Filtered/h ${(this.fluxes.filtered??0).toFixed(2)}\n`
    + `Mole/Bait ${this.guilds.moleCrabs.toFixed(2)}/${this.guilds.baitfish.toFixed(2)} · Birds ${birds.toFixed(2)} · Cap ${this.energyFlow.captures} / Birth ${this.energyFlow.births}${activeTxt}\nHatched ${this.energyFlow.hatchlings} · Other deaths ${this.energyFlow.deaths} · Arrivals ${this.energyFlow.immigrants} · Departures ${this.energyFlow.emigrants}\nNest eggs laid ${this.energyFlow.nestEggs} · Taken ${this.energyFlow.eggsTaken} eggs / ${this.energyFlow.chicksTaken} chicks · Food shared ${this.energyFlow.provisioned.toFixed(2)}`;
  }

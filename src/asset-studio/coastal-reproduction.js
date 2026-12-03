@@ -33,21 +33,22 @@ export function chickMetabolism(a,dt,ctx){
 
 // Only a nearby, unguarded scrape or a very young chick is accessible.
 // Shelter shortens discovery distance. The adult has to actually be there.
-export function broodTarget(crab,ctx,limit2){
- if(!ctx.nests||ctx.paused||crab.isPlaced||crab.hunger<.34||ctx.time<(crab.digestUntil??0))return;
+export function broodTarget(raider,ctx,limit2){
+ if(!ctx.nests||ctx.paused||raider.isPlaced||raider.hunger<.34||ctx.time<(raider.digestUntil??0))return;
  let best;
  for(const site of ctx.nests){
   const eggs=site.phase==='eggs';
   if(!activeNest(site))continue;
   const adult=site.parent;
+  if(adult===raider||raider.brood===site||(!eggs&&raider.speciesId==='laughing-gull'))continue;
   for(const p of eggs?[site]:site.children){
-   if(!eggs&&(!p.downy||p.alive===false||p.carried||p.growth>.25||p.len>crab.len*3))continue;
-   const d2=(crab.x-p.x)**2+(crab.z-p.z)**2;
+   if(!eggs&&(!p.downy||p.alive===false||p.carried||p.growth>.25||p.len>raider.len*3))continue;
+   const d2=(raider.x-p.x)**2+(raider.z-p.z)**2;
    if(d2>=limit2||d2>36)continue;
    if(adult.alive!==false&&!adult.carried&&!adult.airborne&&adult.state!=='afloat'&&
       Math.hypot(adult.x-p.x,adult.z-p.z)<1.25)continue;
    const cover=ctx.ecology?.foodAt?.('duneFloraVigor',adult.sectorKey)??1;
-   const reach=(.6+5.4*crab.hunger)*Math.exp(-.78*cover)*(eggs?1:1-3*p.growth);
+   const reach=(.6+5.4*raider.hunger)*Math.exp(-.78*cover)*(eggs?1:1-3*p.growth);
    if(d2>=reach*reach)continue;
    const bed=ctx.land.height(p.x,p.z);
    if(bed<(ctx.sea?.height?.(p.x,p.z)??ctx.seaLevel)-.02)continue;
@@ -57,20 +58,20 @@ export function broodTarget(crab,ctx,limit2){
  return best;
 }
 
-export function raidBrood(crab,target,ctx){
- if(ctx.paused||crab.isPlaced||ctx.time<(crab.digestUntil??0)||Math.hypot(crab.x-target.x,crab.z-target.z)>.26)return false;
+export function raidBrood(raider,target,ctx){
+ if(ctx.paused||raider.isPlaced||ctx.time<(raider.digestUntil??0)||Math.hypot(raider.x-target.x,raider.z-target.z)>.26)return false;
  const egg=target.phase==='eggs',site=egg?target:target.natalSite;
- if(!site||!activeNest(site)||target.alive===false)return false;
+ if(!site||site.parent===raider||raider.brood===site||!activeNest(site)||target.alive===false)return false;
  const gain=egg?.32:.48,eco=ctx.ecology;
- const fraction=eco?.recordPredation?.(crab.guild,site.parent.guild,gain,undefined,site.parent.sectorKey)??1;
+ const fraction=eco?.recordPredation?.(raider.guild,site.parent.guild,gain,undefined,site.parent.sectorKey)??1;
  if(!(fraction>0))return false;
  if(egg)site.remaining--;
  else {target.alive=false;target.visibility=0;target.deathCause='predation';}
  if(eco?.energyFlow)eco.energyFlow[egg?'eggsTaken':'chicksTaken']++;
- crab.digestUntil=ctx.time+9+gain*12;
- crab.satiation=Math.min(1,crab.satiation+gain*fraction);
- crab.energy=Math.min(1,crab.energy+.35*gain*fraction);
- crab.captures=(crab.captures??0)+1;
- crab.feedTimer=1.3;crab.state='feeding';crab.stateLabel=egg?'feeding on a nest egg':'feeding on a hatchling';
+ raider.digestUntil=ctx.time+9+gain*12;
+ raider.satiation=Math.min(1,raider.satiation+gain*fraction);
+ raider.energy=Math.min(1,raider.energy+.35*gain*fraction);
+ raider.captures=(raider.captures??0)+1;
+ raider.feedTimer=1.3;raider.state='feeding';raider.stateLabel=egg?'feeding on a nest egg':'feeding on a hatchling';
  return true;
 }

@@ -17,7 +17,12 @@ const sources=[...pools,plants,cricket,'detritusPool'];
 // Biomass per unit of local stock. These are relative model weights, not counts.
 const mass=[.004,.02,.03,.004,.015,.003,.005,1,.025,1];
 const [nectar,fruit,seeds,bees,mice,spiders,snakes,cover,adults,litter]=mass.keys();
+// Warm nights and scarce grain favor hunting. Search effort competes with seed gathering.
+export function mouseHunt(day,temp,seeds,crickets){
+ return sat((day-55)/35)*sat((275-day)/40)*sat((temp-11)/14)*sat(crickets*4)*(.12+.38*sat(1-seeds*2));
+}
 const meals={
+ mouseCricket:[adults,mice,.25,'mouseInsects'],
  bees:[nectar,bees,.22,'pollination'],mice:[seeds,mice,.23,'seedMeals'],
  spiders:[bees,spiders,.28,'spiderMeals'],snakes:[mice,snakes,.23,'snakeMeals'],
  cricket:[adults,spiders,.28,'spiderMeals']
@@ -35,7 +40,7 @@ export function duneMeal(eco,key,kind,day){
  const meal=meals[kind], [food,consumer,,metric]=meal;
  const row=sources.map(k=>localStock(eco,k,key));
  if(!row[consumer]||!row[food]||(food===nectar&&!bloomAt(day)))return 0;
- const eaten=takeStage(eco,sources[food],key,(food===seeds?.00025:.002)*mass[food]/PATCH_COUNT,mass[food],food===adults);
+ const eaten=takeStage(eco,sources[food],key,(food===seeds?.00025:.002)*mass[food]/PATCH_COUNT,mass[food],kind==='mouseCricket'?'mouse':food===adults);
  if(!eaten)return 0;
  const gain=changeFood(eco,sources[consumer],key,assimilate(row,meal,eaten)/mass[consumer])*mass[consumer];
  if(food===nectar){
@@ -73,7 +78,7 @@ export function advanceDunes(eco,h,f){
   function feed(kind,demand){
    const meal=meals[kind],[food,consumer,,metric]=meal;
    // A spider catch offsets spider demand, leaving racerunner demand intact.
-   const loss=remainingLoss(eco,sources[food],key,h,demand,mass[food],food===adults);
+   const loss=remainingLoss(eco,sources[food],key,h,demand,mass[food],kind==='mouseCricket'?'mouse':food===adults);
    const amount=Math.min(r[food],loss)*mass[food],gain=assimilate(r,meal,amount);
    r[food]=Math.max(0,r[food]-amount/mass[food]);r[consumer]+=gain/mass[consumer];
    debris+=amount-gain;
@@ -87,7 +92,9 @@ export function advanceDunes(eco,h,f){
   allocate(fruit,fertilize(r,visits,bloom));
   const ripe=r[fruit]*mass[fruit]*dt*.048;
   r[fruit]-=ripe/mass[fruit];r[seeds]+=ripe/mass[seeds];
-  feed('mice',dt*.054*(1-.94*sun)*r[mice]*sat(r[seeds]*4));
+  const search=dt*(1-.94*sun)*r[mice],hunt=mouseHunt(day,f.airTemperature,r[seeds],r[adults]);
+  feed('mice',.054*search*(1-hunt)*sat(r[seeds]*4));
+  feed('mouseCricket',.018*search*hunt);
   feed('spiders',dt*.018*flight*r[spiders]*sat(2*r[bees]));
   feed('cricket',dt*.009*(1-.8*sun)*r[spiders]*sat(2*r[adults]));
   feed('snakes',dt*.041*warm*sun*r[snakes]*sat(2*r[mice])*(1-.48*green));

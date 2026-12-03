@@ -5,7 +5,7 @@ import {wrackLoad} from './coastal-detritus.js';
 // is a multiple of mean edible stock. Regional growth scales all shares.
 export const PATCH_COUNT=128;
 export const FAUNA_SECTOR_M=48;
-const mixing={wrack:.12,plankton:1.4,phytoplankton:1.6,marineNutrients:1.8,marineOxygen:2,microbes:.16,sedimentFood:.04,bedWorms:.025,epiphytes:.035,seagrassHealth:.006,benthicAlgae:.08,swaleLarvae:.16};
+const mixing={wrack:.12,plankton:1.4,phytoplankton:1.6,marineNutrients:1.8,marineOxygen:2,microbes:.16,dissolvedOrganics:1.15,protozoa:.74,meiofauna:.035,sedimentFood:.04,bedWorms:.025,epiphytes:.035,seagrassHealth:.006,benthicAlgae:.08,swaleLarvae:.16};
 // Keep each pool's solver reserve inaccessible, including at local scale.
 const reserves={seagrassHealth:.15,detritusPool:.05,duneNutrients:.08,swaleNutrients:.08,duneFloraVigor:.15,swaleFloraVigor:.15};
 // Keep the downstream habitat of a landing available for recycling.
@@ -63,7 +63,7 @@ function poolIndex(f,protectedKeys,driver){
   const adjacent=Math.max(Math.abs((f.cells[c.left]?.weight??rest)-rest),
                           Math.abs((f.cells[c.right]?.weight??rest)-rest));
   const incoming=Math.abs((driver?.cells[key]?.weight??upstream)-upstream);
-  const score=(c.paid||c.hunts?.paid?PATCH_COUNT:0)+Math.max(Math.abs(c.weight-rest),.25*adjacent,incoming);
+  const score=(c.paid||c.hunts?.paid||c.mouseHunts?.paid?PATCH_COUNT:0)+Math.max(Math.abs(c.weight-rest),.25*adjacent,incoming);
   if(score<best-1e-12){best=score;index=i;}
  }
  return index;
@@ -207,7 +207,7 @@ export function advanceHabitat(eco,sources,step,prepare){
  // Resolve recent observed losses first, then food gradients and older history.
  for(const source of sources){
   const f=fields[source];
-  if(f && stages.has(source))for(const k of f.keys)if((f.cells[k].paid||f.cells[k].hunts?.paid) && keys.size<PATCH_COUNT/2)keys.add(k);
+  if(f && stages.has(source))for(const k of f.keys)if((f.cells[k].paid||f.cells[k].hunts?.paid||f.cells[k].mouseHunts?.paid) && keys.size<PATCH_COUNT/2)keys.add(k);
  }
  for(const source of sources){
   const f=fields[source];
@@ -270,7 +270,7 @@ export function takeStage(eco,source,key,amount,units,separateHunt=false){
  const taken=-changeFood(eco,source,key,-amount/units)*units;
  if(taken>0){
   const stock=eco.foodPatches[source].cells[key];
-  const cell=separateHunt?(stock.hunts??={}):stock;
+  const cell=separateHunt==='mouse'?(stock.mouseHunts??={}):separateHunt?(stock.hunts??={}):stock;
   cell.paid=(cell.paid??0)+taken*PATCH_COUNT/units;
   cell.remaining=.25;
  }
@@ -278,7 +278,7 @@ export function takeStage(eco,source,key,amount,units,separateHunt=false){
 }
 export function remainingLoss(eco,source,key,h,demand,units,separateHunt=false){
  const stock=key && eco.foodPatches[source].cells[key];
- const cell=separateHunt?stock?.hunts:stock;
+ const cell=separateHunt==='mouse'?stock?.mouseHunts:separateHunt?stock?.hunts:stock;
  if(!cell?.paid)return demand;
  const paid=Math.min(cell.paid,demand);
  cell.remaining-=h;

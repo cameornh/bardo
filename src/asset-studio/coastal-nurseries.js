@@ -62,6 +62,15 @@ export function broodStage(site,day){
  return {phase:age<p.eggs?'eggs':age<p.eggs+p.young?'young':'fledged',cycle,age:age-p.eggs};
 }
 
+// First feeding depends on small prey and dissolved oxygen at the hatch site.
+export function hatchSupply(eco,parent){
+ const sector=parent.sectorKey;
+ if(parent.speciesId!=='baitfish'||!eco?.foodAt)return foodSupply(eco,parent.guild,parent.speciesId,sector);
+ const prey=Math.max(0,eco.foodAt('plankton',sector)-.02);
+ const oxygen=Math.max(0,eco.foodAt('marineOxygen',sector)-.02);
+ return Math.min(1,1.5*prey/(.42+prey))*Math.min(1,oxygen/.42);
+}
+
 export function syncNurseries(sim,land,makeYoung){
  const day=land.climate?.dayOfYear??155;
  let present, lost=false;
@@ -102,7 +111,7 @@ export function syncNurseries(sim,land,makeYoung){
     s.hatched=true;
     // Resolve survival once per clutch. Restoring food cannot re-hatch a failed brood.
     const parent=s.parent;
-    const supply=foodSupply(sim.ecology,parent.guild,parent.speciesId,parent.sectorKey);
+    const supply=hatchSupply(sim.ecology,parent);
     const survival=Math.min(1,supply/.65,(parent.energy??1)/.36);
     const survivors=Math.floor((s.remaining??s.plan.count)*survival+(parent.rank??.5)%1);
     for(let i=0;i<survivors && sim.agents.length<1800;i++){

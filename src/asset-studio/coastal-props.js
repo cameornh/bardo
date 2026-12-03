@@ -570,6 +570,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
    if(pushEllipsoid(x,y,z,axes,...color,rough,range)&&trait){
     const e=ellipsoids[ellipsoids.length-1];
     e.benthic=[x-root[0],y-root[1],z-root[2],trait];
+    if(Math.floor(trait)===1)e.grassRoot=root;
    }
   });
   if(!item||ellipsoids.length>limit||ellipsoids.length===first){
@@ -1247,7 +1248,7 @@ const propsVertex = benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* 
   vec3 tint=propColor.rgb;
   if(propEco>1.2&&propEco<1.5)tint*=1.+.16*(1.-smoothstep(.45,1.3,ecoProps.w));
   float rootY=centerW.y-benthicStroke.y;
-  if(!poseBenthos(centerW,A,B,C,tint,(floor(benthicStroke.w)==1.?ecoProps.y:(floor(benthicStroke.w)==4.?ecoProps.z:1.)))){gl_Position=vec4(2.,2.,2.,1.);return;}
+  if(!poseBenthos(centerW,A,B,C,tint,(floor(benthicStroke.w)==1.?(propEco<0.?-propEco:ecoProps.y):(floor(benthicStroke.w)==4.?ecoProps.z:1.)))){gl_Position=vec4(2.,2.,2.,1.);return;}
   vec4 v=viewMatrix*vec4(centerW,1.);
   float z=-v.z;
   float lA=length(A),lB=length(B),lC=length(C);
@@ -1347,7 +1348,7 @@ const propsShadowVertex = benthicPoseGLSL + propEcoGLSL + /* glsl */`
   vec3 A = propAxisA, B = propAxisB, C = propAxisC;
   applyPropEco(centerW, A, B, C, length(propAxisC));
   vec3 tint=propColor.rgb;
-  if(!poseBenthos(centerW,A,B,C,tint,(floor(benthicStroke.w)==1.?ecoProps.y:(floor(benthicStroke.w)==4.?ecoProps.z:1.)))){gl_Position=vec4(2.,2.,2.,1.);vG=vec2(9.);return;}
+  if(!poseBenthos(centerW,A,B,C,tint,(floor(benthicStroke.w)==1.?(propEco<0.?-propEco:ecoProps.y):(floor(benthicStroke.w)==4.?ecoProps.z:1.)))){gl_Position=vec4(2.,2.,2.,1.);vG=vec2(9.);return;}
   vec3 wPos = centerW + A * position.x + B * position.y;
   vG = position.xy;
   gl_Position = projectionMatrix * viewMatrix * vec4(wPos, 1.0);
@@ -1366,7 +1367,29 @@ function makePropsGeometry(cap = 64) {
 
 const movingAttributes=['propCenter','propAxisA','propAxisB','propAxisC'];
 
+// Only refresh the per-shoot scale as ecological time advances. Geometry,
+// including root positions, stays resident for both color and shadow passes.
+function refreshGrass(mesh,eco,land,sea){
+ const shoots=mesh.userData.shoots;
+ if(!shoots?.length||!eco?.canopyAt)return;
+ const tick=Math.floor(eco.ecoHours*4);
+ if(mesh.userData.grassTick===tick)return;
+ mesh.userData.grassTick=tick;
+ const attr=mesh.geometry.attributes.propEco;
+ for(const shoot of shoots){
+  const [x,y,z]=shoot.root;
+  const along=x*ALONG_DIR_X+z*ALONG_DIR_Z;
+  const key=(land.shoreDistance(x,z)>225?'bay:':'gulf:')+Math.floor(along/FAUNA_SECTOR_M);
+  const wave=sea?.coastal?.land?sea.coastalAttenuation(x,z).waveFactor:undefined;
+  const scale=Math.min(1.42,.42+.58*eco.canopyAt(key,y,along,wave));
+  attr.array.fill(-scale,shoot.start,shoot.end);
+ }
+ attr.needsUpdate=true;
+}
+
 function uploadPropRows(mesh, rows) {
+ const shoots=mesh.userData.shoots=[];
+ mesh.userData.grassTick=undefined;
  const g = mesh.geometry;
  g.userData.rows=rows;
  if (g.attributes.propCenter.count < rows.length) {
@@ -1384,6 +1407,11 @@ function uploadPropRows(mesh, rows) {
  const cAttr = g.attributes.propCenter, aAttr = g.attributes.propAxisA, bAttr = g.attributes.propAxisB, nAttr = g.attributes.propAxisC, colAttr = g.attributes.propColor, ecoAttr = g.attributes.propEco;
  for (let idx = 0; idx < rows.length; idx++) {
   const e = rows[idx];
+  if(e.grassRoot){
+   const last=shoots.at(-1);
+   if(last?.root===e.grassRoot&&last.end===idx)last.end++;
+   else shoots.push({root:e.grassRoot,start:idx,end:idx+1});
+  }
   const mark=e.benthic??e.deposit;
   g.attributes.benthicStroke.setXYZW(idx,mark?.[0]??0,mark?.[1]??0,mark?.[2]??0,mark?.[3]??0);
   cAttr.setXYZW(idx, e.cx, e.cy, e.cz, e.maxRange);
@@ -2137,6 +2165,8 @@ export class CoastalPropsView {
    camera.matrixWorld.equals(this.lastCamWorld) &&
    camera.projectionMatrix.equals(this.lastCamProj)
   ) {
+   refreshGrass(this.mesh,this.ecology,land,water);
+   refreshGrass(this.softMesh,this.ecology,land,water);
    this.updateWash(land,sandTerrain);
    this.updateContact(land,camera.position,sandTerrain);
    this.mesh.visible = this.mesh.geometry.instanceCount > 0;
@@ -2179,6 +2209,8 @@ export class CoastalPropsView {
   const dirQuant = [Math.round(this.camDir.x * 16), Math.round(this.camDir.y * 16), Math.round(this.camDir.z * 16)].join(',');
   const sig = [Math.floor(ex), Math.floor(ey), Math.floor(ez)].join(',') + '/' + dirQuant + '/' + keep.map(t => t.key).join('|') + '/' + land.seed;
   if (sig === this.signature) {
+   refreshGrass(this.mesh,this.ecology,land,water);
+   refreshGrass(this.softMesh,this.ecology,land,water);
    this.updateWash(land,sandTerrain);
    this.updateContact(land,camera.position,sandTerrain);
    this.lastCamWorld.copy(camera.matrixWorld);
@@ -2255,6 +2287,8 @@ export class CoastalPropsView {
   uploadPropRows(this.mesh, rows);
   this.updateWash(land,sandTerrain,true);
   uploadPropRows(this.softMesh, softRows);
+  refreshGrass(this.mesh,this.ecology,land,water);
+  refreshGrass(this.softMesh,this.ecology,land,water);
   this.updateContact(land,camera.position,sandTerrain,true);
  }
 

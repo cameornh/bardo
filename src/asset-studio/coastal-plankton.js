@@ -6,8 +6,9 @@ import {advanceHabitat} from './coastal-food.js';
 // normalized nutrient equivalent. Oxygen is a separate saturation index.
 // Accelerated ecological rates, not calibrated concentrations or hours.
 // Gulf shelf oxygen coupling: doi:10.5194/bg-12-2063-2015.
-export const marineStocks=['marineNutrients','phytoplankton','plankton','microbes','sedimentFood','bedWorms','epiphytes'];
+export const marineStocks=['marineNutrients','phytoplankton','plankton','microbes','sedimentFood','bedWorms','epiphytes','dissolvedOrganics','protozoa','meiofauna'];
 const columns=[...marineStocks,'marineOxygen','seagrassHealth'];
+const oxygenIndex=columns.indexOf('marineOxygen'),grassIndex=columns.indexOf('seagrassHealth');
 const total=eco=>marineStocks.reduce((v,k)=>v+eco.resources[k],eco.cycles.seagrassHealth);
 export function marineBudget(eco){
  return {opening:total(eco),bedMeals:0,excretion:0,biodeposits:0,grassStranded:0,grassGrowth:0,
@@ -44,13 +45,14 @@ export function advancePlankton(eco,h,f,washedOut){
  const runoff=h*washedOut;
  b.runoff+=runoff;
  advanceHabitat(eco,columns,(row,key,share)=>{
-  const n=row[0]-.02,p=row[1]-.02,z=row[2]-.02,m=row[3]-.02,s=row[4]-.02,o=row[7]-.02;
-  const worms=row[5]-.02,film=row[6]-.02,grass=row[8]-.15;
+  const n=row[0]-.02,p=row[1]-.02,z=row[2]-.02,m=row[3]-.02,s=row[4]-.02,o=row[oxygenIndex]-.02;
+  const worms=row[5]-.02,film=row[6]-.02,grass=row[grassIndex]-.15;
+  const dissolved=row[7]-.02,proto=row[8]-.02,meio=row[9]-.02;
   const aerobic=o/(.16+o);
   const growth=Math.min(n,h*1.55*temp*p*light/(.32+light)*n/(.42+n)/(1+.42*p));
   // Light reaching the blades falls with suspended cells and attached algae.
   // Colonization from surviving rhizomes still requires light and nutrients.
-  const bedLight=light*Math.exp(-.32*p);
+  const bedLight=f.marineLight*Math.exp(-.32*p-1.45*eco.turbidityAt(key));
   const bladeLight=bedLight*Math.exp(-1.35*film/(.4+grass));
   const nutrients=n/(.32+n);
   const suitability=temp*bladeLight/(.21+bladeLight)*nutrients;
@@ -72,21 +74,36 @@ export function advancePlankton(eco,h,f,washedOut){
   const decay=Math.min(.8*s,h*.65*temp*m*s/(.5+s)*aerobic*(1+.65*worms/(.6+worms)));
   const turnover=h*.18*temp*m;
   const burial=h*Math.min(.15,.055+.015*Math.max(0,s-2))*s;
-  const recycled=.68*decay+.55*turnover+.35*loss;
+  // Leachate and sloppy feeding supply dissolved material. Route bacterial
+  // production through protists to larger plankton, and sediment through
+  // meiofauna to worms. Return unassimilated grazing to the bottom.
+  const leach=.12*settling+.1*shed+.08*slough+.16*grazing;
+  const uptake=Math.min(dissolved,h*.82*temp*m*dissolved/(.25+dissolved)*aerobic);
+  const bacterialGrazing=Math.min(m-turnover,h*1.25*temp*proto*m/(.22+m)/(1+proto)*aerobic);
+  const protoLoss=h*.09*proto;
+  const capture=Math.min(proto-protoLoss,h*.12*z*proto/(.35+proto)*proto/(.04+proto)*aerobic);
+  const browse=Math.min(s-tissue-decay-burial,h*.78*temp*meio*s/(.3+s)/(1+1.4*meio)*aerobic);
+  const meioLoss=h*(.07+.18*(1-aerobic))*meio;
+  const sift=Math.min(meio-meioLoss,h*.031*worms*meio/(.55+meio)*meio/(.09+meio)*aerobic);
+  const recycled=.68*decay+.55*turnover+.35*loss+.64*uptake+.3*(bacterialGrazing+capture+browse+sift);
   const demand=.42*recycled+.07*grazing+.12*ingestion+.026*h*grass;
   const respiration=Math.min(o,demand);
-  const oxygen=.38*(growth+leaf+coat)+air*(f.doSaturation-row[7]);
+  const oxygen=.38*(growth+leaf+coat)+air*(f.doSaturation-row[oxygenIndex]);
   // Oxygen limitation also throttles mineralization at the anoxic limit.
   const mineral=demand>0?recycled*respiration/demand:0;
   row[0]+=mineral-growth-leaf-coat;
   row[1]+=growth-grazing-settling;
-  row[2]+=.48*grazing-loss;
-  row[3]+=.32*decay-turnover;
+  row[2]+=.48*grazing-loss+.42*capture;
+  row[7]+=leach-uptake;
+  row[8]+=.4*bacterialGrazing-capture-protoLoss;
+  row[9]+=.34*browse-sift-meioLoss;
+  row[3]+=.32*decay-turnover+.36*uptake-bacterialGrazing;
   row[4]+=shed+slough+mortality-tissue+runoff+settling+.52*grazing+.45*turnover+.65*loss+recycled-mineral-decay-burial;
-  row[5]+=tissue-mortality;
+  row[4]+=protoLoss+meioLoss-leach+.3*bacterialGrazing+.28*capture-.64*browse+.32*sift;
+  row[5]+=tissue-mortality+.38*sift;
   row[6]+=coat-slough;
-  row[7]=Math.min(1.8,row[7]+oxygen-respiration);
-  row[8]+=leaf-shed;
+  row[oxygenIndex]=Math.min(1.8,row[oxygenIndex]+oxygen-respiration);
+  row[grassIndex]+=leaf-shed;
   b.grassGrowth+=share*leaf;
   b.leafFall+=share*shed;
   b.filmGrowth+=share*coat;

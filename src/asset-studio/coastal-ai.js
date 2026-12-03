@@ -803,6 +803,10 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  if(!(fraction>0))return false;
  energyGain*=fraction;
  predator.digestUntil=time+2+energyGain*12;
+ if(hunterProfiles[predator.speciesId]){
+  predator.lastCatchGuild=prey.guild;
+  predator.lastCatchTime=time;
+ }
  if(insect){
   prey.present=false;
   prey.vacantUntil=bioHours+6+12*prey.rank;
@@ -1868,7 +1872,8 @@ function aiInshoreHunter(a,dt,ctx,isPlaced,s){
      const dist2=(p.x-a.x)**2+(p.z-a.z)**2+(p.y-a.y)**2;
      if(dist2>reach*reach || (flat && p.y-a.y>.75))continue;
      const preference=juvenile && p.guild==='seagrassShrimp'?2.5:1;
-     const cost=dist2/(weight*preference);
+     const learned=a.lastCatchGuild===p.guild ? .35*Math.exp(-Math.max(0,time-a.lastCatchTime)/45) : 0;
+     const cost=dist2/(weight*preference*preyExposure(p,ecology)*(1+learned));
      if(cost<best){best=cost;prey=p;}
     }
    }
@@ -2320,6 +2325,8 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
     if (d2 < bestPrD2) { bestPrD2 = d2; targetPrey = p; }
    }
   }
+  const egg=!isPlaced&&!meal&&!a.airborne&&broodTarget(a,ctx,bestPrD2);
+  if(egg)targetPrey=egg;
   const wrackRes = ecology ? clamp((ecology.foodAt?.("wrack",a.foodSector)??ecology.resources.wrack) ?? 0.6, 0.05, 1.5) : 0.72;
   const availFood = clamp((meal ? 0.96 : 0) + (targetPrey ? 0.78 : 0) + wrackRes * 0.45, 0.25, 0.98);
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: a.energy, fatigue: a.fatigue, foodAvail: availFood, windEase}, {wSafe: 2.5, wForage: 1.25, wRest: 1.25, wExplore: 0.65, satiatedRest: 0.68, hysteresis: 0.18});
@@ -2471,11 +2478,13 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
      }
     } else if (targetCarcass) {
      a.state='approaching';a.stateLabel='walking back to food';
+    } else if (egg) {
+     a.state='approaching';a.stateLabel='investigating an unattended scrape';
+     probing=raidBrood(a,egg,ctx);
     } else if (targetPrey && ld < 0.55) {
-     probing = true;
-     consumePrey(a, targetPrey, 0.30, ctx, 'shore-prey');
+     probing = consumePrey(a, targetPrey, 0.30, ctx, 'shore-prey');
      a.state = 'scavenging';
-     a.stateLabel = `seized ${targetPrey.commonName || 'shore prey'}`;
+     a.stateLabel = probing ? `seized ${targetPrey.commonName || 'shore prey'}` : 'watching shore prey';
     } else {
      const onWrack = wrackCenterFn ? Math.abs(land.shoreDistance(a.x, a.z) - wrackCenterFn(alongWorldFn(land, a.x, a.z), seaLevel)) < 2.4 : true;
      probing = onWrack && wrackRes > 0.12 && Math.sin(time * 2.0 + idNum) > 0.25;
@@ -3467,7 +3476,12 @@ function runAgentAI(a, dt, ctx, isPlaced) {
  s.bedRaw = bedRaw;
  s.upwindYaw = upwindYaw;
  s.ecoTide = ecology?.tide;
- s.waterClarity = ecoC ? clamp(1 - ecoC.waterTurbidity, 0.08, 0.98) : 0.85;
+ const localVision=hunterProfiles[sp]||sp==='pompano'||sp==='royal-tern'||sp==='pinfish';
+ const haze=localVision && ecology?.turbidityAt
+  ? ecology.turbidityAt(a.foodSector,bedRaw,ctx.alongWorldFn(land,a.x,a.z),
+    ctx.sea?.coastal?.land?ctx.sea.coastalAttenuation?.(a.x,a.z)?.waveFactor:undefined)
+  : ecoC?.waterTurbidity;
+ s.waterClarity = clamp(1 - (haze??.15), .08, .98);
  s.swaleDO = ecoC?.swaleDO ?? 0.96;
  s.duneStab = ecoC?.duneStability ?? 1.0;
  s.rainInt = clamp(ctx.weather?.rainIntensity ?? 0, 0, 1);
