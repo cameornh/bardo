@@ -2,6 +2,7 @@
 // come from the actual overlapping lobes, including their tilt and current pose.
 // A centimetre between two crossing leaves can therefore span the full range.
 import * as T from 'three';
+import {PlantProjection} from './plant-projection.js';
 
 const reedCoverage = `
  varying vec2 gaussian;
@@ -235,9 +236,12 @@ export class ReedTransparency{
   // The half-float range uses MIN(z,-z). A positive high value in both
   // channels is the identity, including negative far-depth values.
   if(hasVisible){
+   if(this.shareProjection&&!this.bytes&&!this.projection)this.projection=new PlantProjection(this);
+   const cached=this.shareProjection&&this.projection?.prepare(renderer,camera,this.group);
    u.reverseReedDepth.value=false;
    clearTarget(range,0xffff00,1);
    for(const mesh of this.group.children)if(mesh.visible)mesh.material=this.rangeMaterials[mesh.userData.lod];
+   if(cached)this.projection.bind(this.group,true);
    renderer.render(this.group,camera);
    if(far){
     // A 24-bit depth attachment keeps nearby blades distinct even when float
@@ -248,7 +252,9 @@ export class ReedTransparency{
    u.lowDigit.value=false;clearTarget(layers,0,0);
    u.reedRange.value=far?range.depthTexture:range.texture;
    for(const mesh of this.group.children)if(mesh.visible)mesh.material=this.layerMaterials[mesh.userData.lod];
+   if(cached)this.projection.bind(this.group,false);
    renderer.render(this.group,camera);
+   if(cached)this.projection.restore();
    if(fine){
     clearTarget(fine,0,0);u.lowDigit.value=true;renderer.render(this.group,camera);
    }
@@ -268,6 +274,7 @@ export class ReedTransparency{
   renderer.render(this.screen,camera);renderer.autoClear=clear;
  }
  dispose(){
+  this.projection?.dispose();
   for(const {range,far,layers,fine} of this.targets.values()){range.depthTexture?.dispose();range.dispose();far?.depthTexture?.dispose();far?.dispose();layers.dispose();fine?.dispose();}
   for(const m of [...this.rangeMaterials??[],...this.layerMaterials??[]])m.dispose();
   this.resolve?.dispose();this.quad?.geometry.dispose();

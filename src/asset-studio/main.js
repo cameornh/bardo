@@ -849,9 +849,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  $('validate').onclick=async()=>{if(baking)return notice('Wait for the current sculpt bake to finish.');$('validate').disabled=true;validating=true;try{if(!baker.gpu)await baker.init();else baker.validation=await baker.gpu.validate();$('validation').textContent=JSON.stringify(baker.validation,null,2);}catch(e){notice(e.message);}finally{$('validate').disabled=false;validating=false;pump();}};
  $('air-temp')&&($('air-temp').addEventListener('change',()=>{if(library.world.climate)updateClimateField('airTemperature',Number($('air-temp').value));}));
  $('air-rh')&&($('air-rh').addEventListener('change',()=>{if(library.world.climate)updateClimateField('relativeHumidity',Number($('air-rh').value)/100);}));
- $('diagnostics').textContent=`Sculpt grid: ${baker.gpu&&!baker.gpu.failed&&$('gpu').checked?baker.backend:($('cpu-shortcuts').checked?'CPU worker · exact allocation-light path':'CPU worker reference')}\nRendering & coastal fields: WebGL 2 Gaussian OIT · 60 FPS cap\nPhysics, material & microclimate fields: CPU Rapier WASM + CPU ecological solver`;
+ $('diagnostics').textContent=`Sculpt grid: ${baker.gpu&&!baker.gpu.failed&&$('gpu').checked?baker.backend:($('cpu-shortcuts').checked?'CPU worker · exact allocation-light path':'CPU worker reference')}\nRendering & coastal fields: WebGL 2 Gaussian OIT · 60 FPS cap${view.garden&&params.get('plants')==='shared'?' · shared plant projection requested':''}\nPhysics, material & microclimate fields: CPU Rapier WASM + CPU ecological solver`;
  refresh();sync();
  if(view.garden&&$('transect')){
+  view.garden.reeds.transparency.shareProjection=params.get('plants')==='shared';
   const requested=params.get('transect'),select=$('transect');
   select.value=Array.from(select.options).some(o=>o.value===requested)?requested:(test.initialTransect??'wildlife');
   select.onchange();

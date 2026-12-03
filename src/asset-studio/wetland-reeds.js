@@ -224,6 +224,20 @@ function crownGeometry(asset,materials,lod){
 }
 
  const reedVertex=wetlandSurfaceGLSL+`
+ #if defined(WRITE_PROJECTION) || defined(READ_PROJECTION)
+ uniform ivec2 projectionSpan;
+ ivec2 projectionCell(){
+  int i=projectionSpan.x+gl_InstanceID*projectionSpan.y+gl_VertexID/4;
+  return ivec2(i%1024,i/1024);
+ }
+ #endif
+ #ifdef WRITE_PROJECTION
+ uniform vec2 projectionSize;
+ flat out vec4 centerBlend,axisSoft,widthRatio,conic;
+ #endif
+ #ifdef READ_PROJECTION
+ uniform highp sampler2D projectedCenter,projectedAxis,projectedWidth,projectedShape;
+ #endif
  uniform vec4 marineAir;
  attribute vec3 along,sideways,tint,leafAxis;attribute vec4 foliageOptics,growthPose;
  #ifndef REED_RANGE_ONLY
@@ -298,6 +312,15 @@ function crownGeometry(asset,materials,lod){
    #endif
   #else
    if(reedWaterSide<0 && site.y>clipHeights.y+.65){gl_Position=vec4(2.,2.,2.,1.);return;}
+   #ifdef READ_PROJECTION
+    ivec2 cell=projectionCell();
+    vec4 mark=texelFetch(projectedCenter,cell,0);
+    float blend=mark.w;
+    if(blend<=.001){gl_Position=vec4(2.,2.,2.,1.);return;}
+    vec4 majorAxis=texelFetch(projectedAxis,cell,0);
+    vec3 world=mark.xyz,axis=majorAxis.xyz,width=texelFetch(projectedWidth,cell,0).xyz;
+    vSoft=majorAxis.w;
+   #else
    float maxRange=siteTrait.w>1.?siteTrait.w:${farEnd.toFixed(1)};
    float treeF=clamp((maxRange-195.)/175.,0.,1.);
    float effDist=distanceToRoot*max(1.,lodSpeedScale);
@@ -410,6 +433,7 @@ function crownGeometry(asset,materials,lod){
     axis.xz+=siteTrait.yz*(.24*length(axis));
     blend*=mix(.34,1.,intactF);
    #endif
+   #endif
    vec3 third=normalize(cross(axis,width))*length(width)*foliageOptics.z;
    float reach=3.*(length(axis)+length(width));
    if(reedWaterSide<0 && world.y-reach>clipHeights.y){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -436,8 +460,29 @@ function crownGeometry(asset,materials,lod){
   mat3 basis=mat3(viewMatrix)*mat3(axis,width,third);
   vec3 px=vec3(1.,0.,v.x/z)*basis*(.5*projectionMatrix[0][0]*viewport.x/z);
   vec3 py=vec3(0.,1.,v.y/z)*basis*(.5*projectionMatrix[1][1]*viewport.y/z);
-  float xx=dot(px,px),yy=dot(py,py),xy=dot(px,py);
-  float a=sqrt(xx+.24),b=xy/a;
+  #ifdef READ_PROJECTION
+   vec4 shape=texelFetch(projectedShape,cell,0);
+   float a=shape.x,b=shape.y,minor=shape.z,ewa=shape.w;
+  #else
+   float xx=dot(px,px),yy=dot(py,py),xy=dot(px,py);
+   float a=sqrt(xx+.24),b=xy/a;
+   float minor=sqrt(max(.005,yy+.24-b*b));
+   #ifdef CRISP_FOLIAGE
+    float minCoverage=.07;
+   #else
+    float minCoverage=.16;
+   #endif
+   float ewa=clamp(sqrt(max(0.,xx*yy-xy*xy)/max(.0001,(xx+.24)*(yy+.24)-xy*xy)),minCoverage,1.);
+  #endif
+  #ifdef WRITE_PROJECTION
+   centerBlend=vec4(world,blend);
+   axisSoft=vec4(axis,vSoft);
+   widthRatio=vec4(width,foliageOptics.z);
+   conic=vec4(a,b,minor,ewa);
+   gl_Position=vec4((vec2(projectionCell())+.5)*2./projectionSize-1.,0.,1.);
+   gl_PointSize=1.;
+   return;
+  #endif
   #ifdef CRISP_FOLIAGE
    float softC=clamp(vSoft,0.,1.);
    float kurtC=mix(.75,.04,softC);
@@ -450,7 +495,6 @@ function crownGeometry(asset,materials,lod){
   #else
    gaussian=quadLod.xy*2.8;
   #endif
-  float minor=sqrt(max(.005,yy+.24-b*b));
   vec2 off=vec2(a*gaussian.x,b*gaussian.x+minor*gaussian.y);
   // Conditional mean of the ellipsoid along the pixel ray. Its far end can
   // pass behind a solid even when the centre of a long blade is in front.
@@ -481,12 +525,10 @@ function crownGeometry(asset,materials,lod){
   vec4 clip=projectionMatrix*v;clip.xy+=off*2./viewport*clip.w;vec4 pointClip=projectionMatrix*viewMatrix*vec4(worldPoint,1.);
   reedDepth=pointClip.w;clip.z=pointClip.z/max(.03,reedDepth)*clip.w;gl_Position=clip;
   #ifdef CRISP_FOLIAGE
-   float ewa=clamp(sqrt(max(0.,xx*yy-xy*xy)/max(.0001,(xx+.24)*(yy+.24)-xy*xy)),.07,1.);
    #ifndef REED_RANGE_ONLY
     float hazeV=1.-exp(-distanceToRoot*.00028*max(1.,hazeDensity));
    #endif
   #else
-   float ewa=clamp(sqrt(max(0.,xx*yy-xy*xy)/max(.0001,(xx+.24)*(yy+.24)-xy*xy)),.16,1.);
    #ifndef REED_RANGE_ONLY
     float hazeV=optics.y>.99&&optics.x<.01?1.-exp(-distanceToRoot*.0014*max(1.,hazeDensity)):1.-exp(-distanceToRoot*.00065*max(1.,hazeDensity));
    #endif
@@ -1238,7 +1280,7 @@ export class WetlandReeds{
   }
   return nearest;
  }
-  clear(){for(const mesh of this.group.children)mesh.geometry.dispose();this.group.clear();this.tiles.clear();this.macroTiles?.clear();this.horizonTiles?.clear();this.visible=[];this.filtered?.clear();this.disturbedSites?.clear();this._lastSandVersion=0;this.signature=undefined;}
+  clear(){this.transparency.projection?.dispose();this.transparency.projection=null;for(const mesh of this.group.children)mesh.geometry.dispose();this.group.clear();this.tiles.clear();this.macroTiles?.clear();this.horizonTiles?.clear();this.visible=[];this.filtered?.clear();this.disturbedSites?.clear();this._lastSandVersion=0;this.signature=undefined;}
   drawShadows(renderer,shadowCamera,maxDistWorld=Infinity){
    if(!this.group.children.length)return;
    if(!this.shadowMaterials){

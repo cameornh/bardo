@@ -49,7 +49,8 @@ async function checkPlayback(compact){
    const key=Object.keys(cap).find(k=>cap[k]===t&&t)??(t?'other':'screen');
    const reeds=view.garden.reeds;
    let label;
-   if(scene===reeds.group){
+   if(scene===reeds.transparency.projection?.scene)label='plants projection';
+   else if(scene===reeds.group){
     const pass=camera.isOrthographicCamera?'shadow':camera===cap.camera?'mirror':reeds.uniforms.reedWaterSide.value<0?'submerged':'above';
     const depth=scene.children.find(m=>m.visible)?.material.defines.REED_RANGE_ONLY;
     label='plants '+pass+(depth?' depth':' color');
@@ -62,6 +63,49 @@ async function checkPlayback(compact){
    gl.beginQuery(timer.TIME_ELAPSED_EXT,q);qs.push([label,q]);
    try{return render.call(this,scene,camera)}finally{gl.endQuery(timer.TIME_ELAPSED_EXT);}
   };
+  if(new URLSearchParams(location.search).has('compare')){
+   const oit=view.garden.reeds.transparency,draw=oit.draw;
+   const checks={};
+   const read=()=>{
+    const {layers}=Array.from(oit.targets.values()).at(-1);
+    return layers.textures.map((_,i)=>{
+     const data=new Uint16Array(layers.width*layers.height*4);
+     view.renderer.readRenderTargetPixels(layers,0,0,layers.width,layers.height,data,undefined,i);
+     return data;
+    });
+   };
+   oit.draw=function(renderer,camera,side,...args){
+    const key=camera===view.oceanView.capture.camera?'mirror':side<0?'submerged':'above';
+    if(checks[key])return draw.call(this,renderer,camera,side,...args);
+    const render=renderer.render;
+    // Compare identical inputs, suppressing only the first resolve into the scene.
+    try{
+     renderer.render=(scene,cam)=>{if(scene!==oit.screen)render.call(renderer,scene,cam);};
+     oit.shareProjection=false;
+     draw.call(this,renderer,camera,side,...args);
+    }finally{renderer.render=render;oit.shareProjection=true;}
+    const a=read(),before=oit.projection?.passes??0;
+    draw.call(this,renderer,camera,side,...args);
+    const b=read();
+    let active=0,different=0,coverageMismatch=0;
+    for(let j=0;j<4;j++)for(let i=0;i<a[j].length;i++){
+     if(a[j][i])active++;
+     if(a[j][i]!==b[j][i])different++;
+     if(i%4===3&&!!a[j][i]!==!!b[j][i])coverageMismatch++;
+    }
+    checks[key]={cached:oit.projection?.passes>before,active,different,coverageMismatch};
+   };
+   const select=document.querySelector('#studio-transect');
+   select.value='overview';select.dispatchEvent(new Event('change'));
+   try{await waitDraws(8);}finally{oit.draw=draw;}
+   const glError=gl.getError();
+   const pass=!glError&&!errors.size&&!gl.isContextLost()&&['mirror','submerged','above'].every(key=>{
+    const c=checks[key];
+    return c?.cached&&c.active>0&&!c.coverageMismatch&&c.different<c.active*.005;
+   });
+   report.textContent=JSON.stringify({pass,checks,errors:[...errors],glError},null,2);
+   return;
+  }
   for(const preset of ['overview','wildlife']){
    const select=document.querySelector('#studio-transect');
    select.value=preset;select.dispatchEvent(new Event('change'));
@@ -73,6 +117,7 @@ async function checkPlayback(compact){
    gl.finish();
    const seconds=(performance.now()-start)/1000;
    samples.push({reason:p.stand.workerError??p.stand.windWorld.workerError,worker:p.diagnostics().windBackend,animals:(wildlife.time-animalStart)/seconds,lag:p.steps-p.stand.windWorld.steps,preset,wildlifeMsPerFrame:wildlifeMs/(draws-first),fps:(draws-first)/seconds,physics:(view.activePhysics.time-t)/seconds,glError:gl.getError()});
+   samples.at(-1).projectionPasses=view.garden.reeds.transparency.projection?.passes??0;
    const queries=p.islandClock?.perception;
    samples.at(-1).perception=queries?{backend:'Rust/WASM',batches:queries.batches}:{backend:'JS'};
    const gpu={},disjoint=timer&&gl.getParameter(timer.GPU_DISJOINT_EXT);
