@@ -6,6 +6,7 @@ import * as T from 'three';
 import {ReedTransparency} from './reed-transparency.js';
 import {waveHeight} from './wave-surface.js';
 import {medium} from './water-optics.js';
+import {CanopyStream} from './canopy-stream.js';
 import {REED_TILE} from './wetland.js';
 import {groundGridTriangleHeight,wetlandSurfaceGLSL,wetlandSurfaceUniforms} from './wetland-surface.js';
 import {COASTAL_SPECIES,SPECIES_BY_ID} from './coastal-flora.js';
@@ -638,6 +639,7 @@ function invalidatePlacement(reeds,x,z){
 
 export class WetlandReeds{
  constructor(view,lighting){
+  this.streamCanopy=view.streamCanopy;
   this.curves=view.coastalCurves?coastalStudy('coastal'):null;
   this.poses=new T.DataTexture(new Float32Array(16),4,1,T.RGBAFormat,T.FloatType);
   this.angles=new T.DataTexture(new Float32Array(1),1,1,T.RedFormat,T.FloatType);
@@ -784,8 +786,34 @@ export class WetlandReeds{
    }
   }
  }
+ macroSites(full){
+  return full.filter(c=>(this.assets[c.variant]?.ecology?.maxRenderDist??farEnd)>=150&&
+   this.placed.every(p=>Math.hypot(p.x-c.x,p.z-c.z)>1.1));
+ }
+
+ startCanopy(){
+  let worker;
+  try{
+   worker=new Worker(new URL('./canopy-worker.js',import.meta.url),{type:'module'});
+   this.canopy=new CanopyStream(worker,this.assets,({horizon,key},rows)=>{
+    if(horizon)this.horizonTiles.set(key,rows);
+    else this.macroTiles.set(key,this.macroSites(rows));
+    this.canopyReady++;
+   },()=>{
+    this.canopy=null;
+    this.canopyReady=1;
+    this.streamCanopy=false;
+    this.signature=undefined;
+   });
+  }catch{
+   worker?.terminate();
+   this.streamCanopy=false;
+  }
+ }
+
  configure(assets,materials,placements){
   this.clear();this.instances=placements;this.assets=assets;this.placed=placements.map(p=>plantedCrown(p,assets.findIndex(a=>a?.id===p.assetId)));
+  if(this.streamCanopy)this.startCanopy();
   this.placedSet=new Set(this.placed);
   this.markIndices=assets.map(a=>a?.parts.map(p=>new Map(p.marks.map((mark,i)=>[mark.id,i]))));
   const columns=Math.max(1,...assets.flatMap(a=>a?.parts.map(p=>p.marks.length)??[]));
@@ -1068,8 +1096,11 @@ export class WetlandReeds{
   eye.updateMatrixWorld();
   this.lastUpdateCam??=new T.Matrix4();
   this.lastUpdateProj??=new T.Matrix4();
-  if(!moved&&this.signature!==undefined&&this.lastSpeedBucket===speedBucket&&this.lastSlotsKey===slotsKey&&
-    this.lastDmgSig===dmgSig&&this.lastClimateKey===climateKey&&eye.matrixWorld.equals(this.lastUpdateCam)&&eye.projectionMatrix.equals(this.lastUpdateProj)){
+  // Accumulate small deliveries while stationary to amortize instance uploads.
+  const publish=this.canopyReady>0&&(this.canopyReady>=96||!this.canopy?.pending.size);
+  const sameView=!moved&&this.signature!==undefined&&this.lastSpeedBucket===speedBucket&&this.lastSlotsKey===slotsKey&&
+    this.lastDmgSig===dmgSig&&this.lastClimateKey===climateKey&&eye.matrixWorld.equals(this.lastUpdateCam)&&eye.projectionMatrix.equals(this.lastUpdateProj);
+  if(!publish&&sameView){
    // Transport changes root offsets only. Local excavations, damage and
    // camera motion still use the ordinary visibility and pose checks.
    if(windChanged)refreshCanopy(this,land,windDmgByVar,stand);
@@ -1082,6 +1113,8 @@ export class WetlandReeds{
 
   const cx=Math.floor(camera.x/REED_TILE),cz=Math.floor(camera.z/REED_TILE);
   this.frustum.setFromProjectionMatrix(this.vp.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse));
+  this.canopyReady=0;
+  const missing=[];
   const keep=[],macroKeep=[],horizonKeep=[],innerMax=120,macroMax=395,horizonMax=1180;
   const innerRad=Math.ceil((innerMax+6)/REED_TILE),outerRad=Math.ceil((macroMax+6)/REED_TILE);
   const hasMacro=this.assets.some(a=>(a?.ecology?.maxRenderDist??farEnd)>=150);
@@ -1099,8 +1132,9 @@ export class WetlandReeds{
    }else{
     let tile=this.macroTiles.get(key);
     if(!tile){
-     const full=this.tiles.get(key)??land.crowns(x,z,this.assets);
-     tile=full.filter(c=>(this.assets[c.variant]?.ecology?.maxRenderDist??farEnd)>=150&&this.placed.every(p=>Math.hypot(p.x-c.x,p.z-c.z)>1.1));
+     const full=this.tiles.get(key);
+     if(!full&&this.canopy){missing.push({x,z,key,dist,horizon:false});continue;}
+     tile=this.macroSites(full??land.crowns(x,z,this.assets));
      this.macroTiles.set(key,tile);
     }
     macroKeep.push({x,z,key,tile});
@@ -1118,12 +1152,15 @@ export class WetlandReeds{
     if(dist>horizonMax||farCorner<210||!this.frustum.intersectsBox(this.bounds))continue;
     const key=x+','+z;
     let tile=this.horizonTiles.get(key);
+    if(!tile&&this.canopy){missing.push({x,z,key,dist,horizon:true});continue;}
     if(!tile){tile=horizonStandsForCell(land,x,z);this.horizonTiles.set(key,tile);}
     horizonKeep.push({x,z,key,tile});
    }
   }
+  this.canopy?.request(missing,land);
   const dirQuant=[Math.round(this.currCamDir.x*16),Math.round(this.currCamDir.y*16),Math.round(this.currCamDir.z*16)].join(',');
-  const signature=[camera.x,camera.y,camera.z].map(v=>Math.floor(v)).join(',')+'/'+dirQuant+'/'+fnvTiles(keep)+'/'+fnvTiles(macroKeep)+'/'+fnvTiles(horizonKeep)+'/'+speedBucket+'/'+slotsKey+'/'+dmgSig+'/'+climateKey;
+  const macroHash=fnvTiles(macroKeep),horizonHash=fnvTiles(horizonKeep);
+  const signature=[camera.x,camera.y,camera.z].map(v=>Math.floor(v)).join(',')+'/'+dirQuant+'/'+fnvTiles(keep)+'/'+macroHash+'/'+horizonHash+'/'+speedBucket+'/'+slotsKey+'/'+dmgSig+'/'+climateKey;
   if(signature===this.signature){
    // Membership is quantized to a metre, but the rendered grid slides
    // continuously under the camera. Keep its root offsets in sync.
@@ -1131,7 +1168,16 @@ export class WetlandReeds{
    refreshReedRoots(this.group.children,rootHeight,false);
    return;
   }
+  const onlyDelivery=sameView&&publish&&!!this.canopy;
+  const updateMacro=!onlyDelivery||this.macroHash!==macroHash;
+  const updateHorizon=!onlyDelivery||this.horizonHash!==horizonHash;
+  this.macroHash=macroHash;
+  this.horizonHash=horizonHash;
   this.signature=signature;
+  if(onlyDelivery){
+   if(windChanged&&!updateMacro)refreshCanopy(this,land,windDmgByVar,stand);
+   if(driftChanged)refreshReedRoots(this.group.children,rootHeight,true);
+  }
   for(const key of this.tiles.keys()){const [x,z]=key.split(',').map(Number);if(Math.abs(cx-x)>innerRad||Math.abs(cz-z)>innerRad)this.tiles.delete(key);}
   for(const key of this.macroTiles.keys()){const [x,z]=key.split(',').map(Number);if(Math.abs(cx-x)>outerRad||Math.abs(cz-z)>outerRad)this.macroTiles.delete(key);}
   for(const key of this.horizonTiles.keys()){const [x,z]=key.split(',').map(Number);if(Math.abs(hx0-x)>hRad||Math.abs(hz0-z)>hRad)this.horizonTiles.delete(key);}
@@ -1157,13 +1203,14 @@ export class WetlandReeds{
    nearVisible.push(s);
    if(nearByVar[s.variant])nearByVar[s.variant].push(s);
   }
-  for(const t of macroKeep)for(const s of t.tile){
+  if(updateMacro)for(const t of macroKeep)for(const s of t.tile){
    if(macroByVar[s.variant])macroByVar[s.variant].push(s);
   }
   this.visible=nearVisible;
 
   for(const mesh of this.group.children){
    const {lod,variant,horizon,hasCoreSibling,lod0Core}=mesh.userData,g=mesh.geometry;
+   if(onlyDelivery&&(horizon?!updateHorizon:lod!==2||!updateMacro))continue;
    if(horizon){
     const rows=[];
     for(const t of horizonKeep)for(const r of t.tile){
@@ -1347,7 +1394,9 @@ export class WetlandReeds{
   }
   return nearest;
  }
-  clear(){this.transparency.projection?.dispose();this.transparency.projection=null;for(const mesh of this.group.children)mesh.geometry.dispose();this.group.clear();this.tiles.clear();this.macroTiles?.clear();this.horizonTiles?.clear();this.visible=[];this.filtered?.clear();this.disturbedSites?.clear();this._lastSandVersion=0;this.signature=undefined;}
+  clear(){
+   this.canopy?.dispose();this.canopy=null;this.canopyReady=0;
+   this.transparency.projection?.dispose();this.transparency.projection=null;for(const mesh of this.group.children)mesh.geometry.dispose();this.group.clear();this.tiles.clear();this.macroTiles?.clear();this.horizonTiles?.clear();this.visible=[];this.filtered?.clear();this.disturbedSites?.clear();this._lastSandVersion=0;this.signature=undefined;}
   drawShadows(renderer,shadowCamera,maxDistWorld=Infinity){
    if(!this.group.children.length)return;
    if(!this.shadowMaterials){

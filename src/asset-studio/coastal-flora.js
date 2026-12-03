@@ -101,6 +101,18 @@ export function installCoastalMaterials(library) {
   ['lupine-blue', 'Gulf lupine petal', '#6e78c8', {...baseHerb, density: 290, roughness: 0.50, moisture: 0.48, burnRate: 0.010, fuelEnergy: 6.2e6}]
  ];
 
+ // The small seafloor forms share the physical properties of their parent material.
+ for (const [id,name,parent] of [
+  ['reef-chip','Eroded limestone','limestone-ledge'],
+  ['pore-sponge','Porous reef sponge','sea-sponge'],
+  ['algal-crust','Encrusting algae','benthic-algae'],
+  ['ribbed-valve','Ribbed shell valve','shell-calc'],
+  ['shell-grit','Broken shell gravel','shell-calc']
+ ]) {
+  const [, ,color,opts]=defs.find(([key])=>key===parent);
+  defs.push([id,name,color,opts]);
+ }
+
  for (const [id, name, color, opts] of defs) {
   const idx = library.materials.findIndex(m => m.id === id);
   if (idx >= 0) {
