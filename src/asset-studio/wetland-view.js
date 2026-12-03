@@ -483,7 +483,14 @@ export class WetlandView{
    this._faunaSeed=land.seed;
   }
   this.fauna.syncPlaced(library,land);
-  for(const i of placed)this.view.groups.get(i.id).visible=false;
+  this.bindPlantGroups();
+ }
+
+ bindPlantGroups(){
+  for(const i of this.reeds.instances){
+   const group=this.view.groups.get(i.id);
+   if(group)group.visible=false;
+  }
  }
 
  syncPlacedFauna(library){

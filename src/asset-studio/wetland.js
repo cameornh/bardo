@@ -428,7 +428,8 @@ export class Wetland {
 
  environment(x, z, h = this.height(x, z)) {
   const d = this.shoreDistance(x, z);
-  const slope = this.slope(x, z, h);
+  const slopeX=(this.height(x+.4,z)-h)/.4, slopeZ=(this.height(x,z+.4)-h)/.4;
+  const slope = Math.hypot(slopeX, slopeZ);
   const {seaLevelOffset} = this.climate;
   const {lensHeight, capillaryFringe, moistureIndex, saltScale, sandScale} = this.hydrology;
   const tideFactor = Math.max(0.74 + 0.26 * Math.exp(-Math.max(0, d) / 24), smoothstep(225, 270, d));
@@ -454,7 +455,7 @@ export class Wetland {
   const scrubOrg = smoothstep(0.95, 2.2, h) * (1 - smoothstep(0.15, 0.45, sandMobility)) * smoothstep(65, 115, d);
   const organicMatter = clamp((0.62 * swaleOrg + 0.34 * scrubOrg) * (1 - 0.85 * rosemaryInhibition), 0, 1);
   return {
-   elevation: h, shoreDistance: d, slope, waterTable, depthToWater,
+   elevation: h, shoreDistance: d, slope, slopeX, slopeZ, waterTable, depthToWater,
    moisture, salinity, windExposure, saltSpray, sandMobility,
    organicMatter, rosemaryInhibition, windDirX: this.windDirX, windDirZ: this.windDirZ
   };
@@ -501,9 +502,9 @@ export class Wetland {
   const salt = (Math.floor(hash(tx, tz) * 4294967296) ^ this.seed) >>> 0;
   const r = randomSequence(salt);
   const out = [];
-  const nearSame = (x, z, clearance) => out.some(p => Math.hypot(p.x - x, p.z - z) < clearance);
+  const nearSame = (x, z, clearance) => out.some(p => (p.x-x)**2+(p.z-z)**2 < clearance*clearance);
 
-  const emitColony = (entry, cx, cz, founderIdx, patchVal = 0.5) => {
+  const emitColony = (entry, cx, cz, founderIdx, patchVal = 0.5, founderEnv) => {
    const {variant, spec} = entry;
    const [rMin, rMax] = spec.ramets;
    const denseHummock = patchVal > 0.42 && (spec.guild === 'foredune' || spec.guild === 'wetland' || spec.id === 'beach-elder');
@@ -521,22 +522,21 @@ export class Wetland {
                       : orientation + j * 2.39996 + .45*azimuthJitter;
     const reach = !j ? 0 : spec.spreadRadius * (saw ? (j === 3 ? .87 : .50) + .13*r() : Math.sqrt(r()));
     const x = cx + reach * Math.cos(angle), z = cz + reach * Math.sin(angle);
-    const y = this.height(x, z);
-    const env = this.environment(x, z, y);
+    const env = j===0 && founderEnv ? founderEnv : this.environment(x, z);
+    const {elevation:y,slopeX,slopeZ}=env;
     const suit = speciesSuitability(spec, env);
     if (suit < 0.07) continue;
     if (nearSame(x, z, spec.minClearance * clearScale)) continue;
     const plast = phenotypicPlasticity(spec, env, r);
     const size = Math.max(0.45, Math.min(1.45, colonyScale * plast.sizeScale));
-    const slopeX = (this.height(x + 0.4, z) - y) / 0.4;
-    const slopeZ = (this.height(x, z + 0.4) - y) / 0.4;
+
     const recruit=recruits.get(spec.id);
     // Long-lived, trunkless Sabal establishment; a few Serenoa crowns are
     // young seedlings among mature clonal ramets. Site age survives streaming.
     const young=recruit!==undefined && hash(x+this.x,z+this.z)<(spec.id==='cabbage-palm'?.34:.12);
     out.push({
      id: 'stand/' + tx + '/' + tz + '/' + founderIdx + '/' + j,
-     x, y, z, yaw: r() * Math.PI * 2, size, variant:young?recruit:variant, speciesId: spec.id,
+     x, y, z, terrainY:y, yaw: r() * Math.PI * 2, size, variant:young?recruit:variant, speciesId: spec.id,
      subVariant: r() < 0.5 ? 0 : 1,
      vitality: plast.vitality, leanX: plast.leanX, leanZ: plast.leanZ,
      slopeX, slopeZ,
@@ -569,8 +569,8 @@ export class Wetland {
   for (let i = 0; i < attempts; i++) {
    const cx = (tx + r()) * REED_TILE, cz = (tz + r()) * REED_TILE;
    const y = this.height(cx, cz);
-   const env = this.environment(cx, cz, y);
    if (y < this.climate.seaLevelOffset - 0.62) continue;
+   const env = this.environment(cx, cz, y);
 
    const patch = this.nebkhaPatch(cx, cz);
    const weights = [];
@@ -607,7 +607,7 @@ export class Wetland {
     pick -= weights[k];
     if (pick <= 0) { chosen = speciesPool[k]; break; }
    }
-   emitColony(chosen, cx, cz, i, patch);
+   emitColony(chosen, cx, cz, i, patch, env);
   }
 
   // Pass 3: High-density FNAI dune & coastal grassland sward recruitment.
@@ -621,8 +621,8 @@ export class Wetland {
     for (let i = 0; i < 42; i++) {
      const cx = (tx + r()) * REED_TILE, cz = (tz + r()) * REED_TILE;
      const y = this.height(cx, cz);
+     if (y < this.climate.seaLevelOffset - 0.58 || this.shoreDistance(cx,cz) < 12.5) continue;
      const env = this.environment(cx, cz, y);
-     if (y < this.climate.seaLevelOffset - 0.58 || env.shoreDistance < 12.5) continue;
      const patch = this.nebkhaPatch(cx, cz);
      const gWeights = [];
      let gTotal = 0, gMax = 0;
@@ -638,7 +638,7 @@ export class Wetland {
       pick -= gWeights[k];
       if (pick <= 0) { chosen = grassPool[k]; break; }
      }
-     emitColony(chosen, cx, cz, 'sward-' + i, Math.max(patch, 0.56));
+     emitColony(chosen, cx, cz, 'sward-' + i, Math.max(patch, 0.56), env);
     }
    }
   }

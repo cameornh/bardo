@@ -8,7 +8,7 @@ import {waveHeight} from './wave-surface.js';
 import {medium} from './water-optics.js';
 import {REED_TILE} from './wetland.js';
 import {groundGridTriangleHeight,wetlandSurfaceGLSL,wetlandSurfaceUniforms} from './wetland-surface.js';
-import {SPECIES_BY_ID} from './coastal-flora.js';
+import {COASTAL_SPECIES,SPECIES_BY_ID} from './coastal-flora.js';
 import {
  HORIZON_TILE,
  cameraCoarseningFactor,
@@ -625,6 +625,17 @@ export function crownGeometry(asset,materials,lod,study=null){
   coverageScale=blend*smoothstep(.035,.08+reach,z)*ewa;
  }`;
 
+// A colony may extend beyond the tile containing its founder.
+const placementReach=1.1+Math.max(...COASTAL_SPECIES.map(s=>s.spreadRadius));
+function invalidatePlacement(reeds,x,z){
+ for(let i=Math.floor((x-placementReach)/REED_TILE);i<=Math.floor((x+placementReach)/REED_TILE);i++)
+  for(let j=Math.floor((z-placementReach)/REED_TILE);j<=Math.floor((z+placementReach)/REED_TILE);j++){
+   const key=i+','+j;
+   reeds.tiles.delete(key);
+   reeds.macroTiles.delete(key);
+  }
+}
+
 export class WetlandReeds{
  constructor(view,lighting){
   this.curves=view.coastalCurves?coastalStudy('coastal'):null;
@@ -1022,6 +1033,8 @@ export class WetlandReeds{
    const t=this.instances[i].transform,pos=t.position,yaw=t.rotation[1]*Math.PI/180;
    if(site.x!==pos[0]||site.y!==pos[1]||site.z!==pos[2]||site.yaw!==yaw||site.size!==t.scale[1]){
     if(site.x!==pos[0]||site.z!==pos[2]){
+     invalidatePlacement(this,site.x,site.z);
+     invalidatePlacement(this,pos[0],pos[2]);
      site.bedY=land.height(pos[0],pos[2]);
      site.slopeX=(land.height(pos[0]+.4,pos[2])-site.bedY)/.4;
      site.slopeZ=(land.height(pos[0],pos[2]+.4)-site.bedY)/.4;
@@ -1029,9 +1042,11 @@ export class WetlandReeds{
     [site.x,site.y,site.z]=pos;site.yaw=yaw;site.size=t.scale[1];moved=true;
    }
   }
-  if(moved){this.tiles.clear();this.macroTiles.clear();this.horizonTiles.clear();this.signature=undefined;}
+  if(moved)this.signature=undefined;
   // All splats on an upright plant share the same triangle under its root.
   const rootHeight=reedRootSampler(land,view.sand,camera.x,camera.z);
+  const driftChanged=this.lastDrift!==view.sand||this.lastDriftVersion!==view.sand?.version;
+  this.lastDrift=view.sand;this.lastDriftVersion=view.sand?.version;
   const slots=this.uploadPoses(view.activePhysics,camera);
   const windDmgByVar=stand?.windDamageByVariant?.()??null;
   const wSpd=wind?.speed??0,wRad=((wind?.heading??0)*Math.PI)/180;
@@ -1045,13 +1060,20 @@ export class WetlandReeds{
   this.uniforms.horizonWind.value.set(Math.cos(wRad),Math.sin(wRad),Math.min(0.45,Math.max(0,wSpd-3.5)*0.022),avgIntact);
   const speedBucket=Math.round(speedScale*10);
   const slotsKey=this.cachedSlotsKey??'';
-  const dmgSig=(view.sand?.version??0)+','+(activeSand?.version??0)+','+(stand?.windWorld?.broken??0)+','+(stand?.persistentDamage?.size??0)+','+Math.round(wSpd*2)+','+Math.round((wind?.heading??0)/10);
+  const dmgSig=(activeSand?.version??0)+','+(stand?.windWorld?.broken??0)+','+(stand?.persistentDamage?.size??0);
+  const windKey=Math.round(wSpd*2)+','+Math.round((wind?.heading??0)/10);
+  const windChanged=this.lastWindKey!==windKey;
+  this.lastWindKey=windKey;
   const climateKey=(land.climate?.precipitation??0)+','+(land.climate?.seaLevelOffset??0);
   eye.updateMatrixWorld();
   this.lastUpdateCam??=new T.Matrix4();
   this.lastUpdateProj??=new T.Matrix4();
   if(!moved&&this.signature!==undefined&&this.lastSpeedBucket===speedBucket&&this.lastSlotsKey===slotsKey&&
     this.lastDmgSig===dmgSig&&this.lastClimateKey===climateKey&&eye.matrixWorld.equals(this.lastUpdateCam)&&eye.projectionMatrix.equals(this.lastUpdateProj)){
+   // Transport changes root offsets only. Local excavations, damage and
+   // camera motion still use the ordinary visibility and pose checks.
+   if(windChanged)refreshCanopy(this,land,windDmgByVar,stand);
+   if(driftChanged)refreshReedRoots(this.group.children,rootHeight,true);
    return;
   }
   this.lastUpdateCam.copy(eye.matrixWorld);
@@ -1105,13 +1127,8 @@ export class WetlandReeds{
   if(signature===this.signature){
    // Membership is quantized to a metre, but the rendered grid slides
    // continuously under the camera. Keep its root offsets in sync.
-   for(const mesh of this.group.children){
-    const {lod,horizon,conform}=mesh.userData,g=mesh.geometry;
-    if(!mesh.visible||horizon||conform>.01)continue;
-    const {site,rootDelta}=g.attributes;
-    for(let j=0;j<g.instanceCount;j++)rootDelta.setX(j,rootHeight({x:site.getX(j),z:site.getZ(j)},lod));
-    rootDelta.needsUpdate=true;
-   }
+   if(windChanged)refreshCanopy(this,land,windDmgByVar,stand);
+   refreshReedRoots(this.group.children,rootHeight,false);
    return;
   }
   this.signature=signature;
@@ -1239,6 +1256,7 @@ export class WetlandReeds{
     mesh.userData.rootYs=new Float32Array(Math.max(16,rows.length));
    }
    g.attributes.rootDelta.needsUpdate=true;
+   mesh.userData.rootSites=rows;
    const rootYs=mesh.userData.rootYs;
    let minRootY=Infinity;
    const windDmg=windDmgByVar?.[variant]??null;
@@ -1252,16 +1270,7 @@ export class WetlandReeds{
     if(sy<minRootY)minRootY=sy;
     g.attributes.site.setXYZW(j,r.x,sy,r.z,r.yaw);
     if(lod===2){
-     const wExp=r._windExp??(r._windExp=(land.windExposure?land.windExposure(r.x,r.z):1.0));
-     const expW=Math.max(0.35,Math.min(1.35,wExp));
-     const wIntact=windDmg?1-(1-windDmg.intactFrac)*expW:1;
-     const wHeight=windDmg?1-(1-windDmg.heightScale)*expW:1;
-     const intactFrac=Math.max(0.14,Math.min(1.0,(summary?.intactFrac??1)*(d?.uprooted?0.65:1)*wIntact));
-     const heightScale=Math.max(0.22,Math.min(1.0,(summary?.heightScale??1)*(d?.uprooted?0.72:1)*wHeight));
-     const lx=(r.leanX??0)+(d?.lx??0)+(summary?.tiltX??0)+(windDmg?.leanX??0)*expW;
-     const lz=(r.leanZ??0)+(d?.lz??0)+(summary?.tiltZ??0)+(windDmg?.leanZ??0)*expW;
-     g.attributes.growthPose.setXYZ(j,r.size,intactFrac,heightScale);
-     g.attributes.siteTrait.setXYZW(j,r.vitality??1,lx,lz,specMax);
+     writeCanopyPose(g,j,r,land,windDmg,specMax);
     }else{
      const active=slots.has(r.id),sample=active?null:stand?.sample(r);
      g.attributes.growthPose.setXYZ(j,r.size,slots.get(active?r.id:sample?.site.id)??-1,Number(active));
@@ -1473,16 +1482,73 @@ export class WetlandReeds{
   dispose(){this.clear();this.poses.dispose();this.angles.dispose();this.transparency.dispose();this.shadowMaterials?.forEach(m=>m.dispose());this.group.removeFromParent();}
  }
 
-// Mirror wetlandSurfaceDelta, leaving local sand edits and sprawling limbs in GLSL.
+function writeCanopyPose(g,j,r,land,windDmg,specMax){
+ const summary=r._summary,d=r._disturbed;
+ const wExp=r._windExp??(r._windExp=(land.windExposure?land.windExposure(r.x,r.z):1.0));
+ const expW=Math.max(0.35,Math.min(1.35,wExp));
+ const wIntact=windDmg?1-(1-windDmg.intactFrac)*expW:1;
+ const wHeight=windDmg?1-(1-windDmg.heightScale)*expW:1;
+ const intactFrac=Math.max(0.14,Math.min(1.0,(summary?.intactFrac??1)*(d?.uprooted?0.65:1)*wIntact));
+ const heightScale=Math.max(0.22,Math.min(1.0,(summary?.heightScale??1)*(d?.uprooted?0.72:1)*wHeight));
+ const lx=(r.leanX??0)+(d?.lx??0)+(summary?.tiltX??0)+(windDmg?.leanX??0)*expW;
+ const lz=(r.leanZ??0)+(d?.lz??0)+(summary?.tiltZ??0)+(windDmg?.leanZ??0)*expW;
+ g.attributes.growthPose.setXYZ(j,r.size,intactFrac,heightScale);
+ g.attributes.siteTrait.setXYZW(j,r.vitality??1,lx,lz,specMax);
+}
+
+function refreshCanopy(reeds,land,damage,stand){
+ for(const mesh of reeds.group.children){
+  const {rootSites,lod,variant}=mesh.userData;
+  if(lod!==2||!rootSites?.length)continue;
+  const g=mesh.geometry,limit=reeds.speciesMeta[variant].specMax;
+  for(let j=0;j<rootSites.length;j++){
+   const r=rootSites[j];
+   r._summary=stand?.crownSummary?.(r.id);
+   writeCanopyPose(g,j,r,land,damage?.[variant],limit);
+  }
+  g.attributes.growthPose.needsUpdate=g.attributes.siteTrait.needsUpdate=true;
+ }
+}
+
+function refreshReedRoots(meshes,sample,driftOnly){
+ for(const mesh of meshes){
+  const {rootSites,lod}=mesh.userData;
+  if(!rootSites?.length||mesh.userData.conform>.01)continue;
+  const delta=mesh.geometry.attributes.rootDelta;
+  let dirty=false;
+  for(let j=0;j<rootSites.length;j++){
+   const site=rootSites[j];
+   // The last ring sampling wind transport ends at 67.5 m plus
+   // half a grid cell of snap. Beyond it all three vertices are dry.
+   if(driftOnly&&sample.outsideDrift(site))continue;
+   const value=Math.fround(sample(site,lod));
+   if(value!==delta.array[j]){delta.setX(j,value);dirty=true;}
+  }
+  if(dirty)delta.needsUpdate=true;
+ }
+}
+
 export function reedRootSampler(land,sand,ex,ez){
  const fade=(d,a,b)=>{const t=Math.max(0,Math.min(1,(d-a)/(b-a)));return 1-t*t*(3-2*t);};
  const drift=(x,z)=>sand?.transportHeight?.(x,z)*fade(Math.hypot(x-ex,z-ez),25,65)||0;
- const grid={height:(x,z)=>land.height(x,z)+drift(x,z)};
- return ({x,z},lod)=>{
+ // Adjacent roots share grid vertices. Keep exact coordinates and discard
+ // the cache at the end of this update, including when the grid slides.
+ const columns=new Map();
+ const grid={height(x,z){
+  let column=columns.get(x);
+  if(!column)columns.set(x,column=new Map());
+  let h=column.get(z);
+  if(h===undefined){h=land.height(x,z)+drift(x,z);column.set(z,h);}
+  return h;
+ }};
+ const sample=({x,z,terrainY},lod)=>{
   const d=Math.hypot(x-ex,z-ez);
   if(d>=180)return 0;
   const span=Math.max(Math.abs(x-ex),Math.abs(z-ez));
   if(span<=4.5||(lod<2&&span<10.5))return drift(x,z);
-  return (groundGridTriangleHeight(grid,ex,ez,x,z)-land.height(x,z))*fade(d,72,180);
+  const base=terrainY??land.height(x,z);
+  return (groundGridTriangleHeight(grid,ex,ez,x,z)-base)*fade(d,72,180);
  };
+ sample.outsideDrift=({x,z})=>Math.abs(x-ex)>75||Math.abs(z-ez)>75;
+ return sample;
 }
