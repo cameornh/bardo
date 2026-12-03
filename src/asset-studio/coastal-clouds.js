@@ -90,7 +90,7 @@ export const cloudSkyGLSL=`
   if(mu<.9)return stars;
   float night=moonParams.z;
   float lit=moonParams.x;
-  vec3 halo=vec3(.55,.68,.92)*pow(mu,120.)*night*.30*lit;
+  vec3 halo=vec3(.36,.62,1.)*(.14*pow(mu,112.)+.42*pow(mu,740.))*night*lit;
   float disc=smoothstep(.99955,.99966,mu)*smoothstep(0.,.023,d.y);
   if(disc<=0.)return stars+halo;
   vec3 tangent=normalize(cross(abs(moonDir.x)>.95?vec3(0.,1.,0.):vec3(1.,0.,0.),moonDir));
@@ -195,6 +195,10 @@ const skyFragment=`varying vec2 coord;
   vec3 sum=vec3(0.);float trans=1.,airEnd=0.,hitMass=0.;
   float light=smoothstep(-.075,.15,sunDirection.y);
   float mu=dot(ray,sunDirection);
+  // At night the surface illuminant tracks the moon, including phase and elevation.
+  float lunar=(1.-smoothstep(-.09,0.,solarDirection.y))*smoothstep(0.,.10,sunDirection.y)*clamp(sunColor.b/.04,0.,1.);
+  float corona=lunar*exp(-64.*max(0.,1.-mu));
+  vec3 silver=vec3(.29,.53,.94)*corona;
   float solarBand=(solarDirection.y+.026)/.083;
   float dusk=exp(-solarBand*solarBand);
   float sunward=pow(max(0.,dot(ray.xz,solarDirection.xz)),3.);
@@ -233,6 +237,12 @@ const skyFragment=`varying vec2 coord;
   vec3 beamColor=mix(vec3(1.,.61,.24),vec3(1.,.14,.026),ember);
   airColor=mix(airColor,mix(lowAir,beamColor*.59,exp(-6.*ray.y)*(.18+.77*forwardGlow)),warm);
   airColor=(airColor+warm*forwardGlow*vec3(.48,.055,.006))*(1.-shade);
+  // Residual twilight through the long, damp marine air column. Keep
+  // this behind the low banks and let it die away at astronomical night.
+  float lowLight=lunar*opening*smoothstep(-.30,-.13,solarDirection.y)
+                *(.35+.65*moist)*exp(-3.2*ray.y)*(.32+.68*max(0.,mu));
+  vec3 amber=lowLight*vec3(.25,.132,.023);
+  airColor+=amber;
   // Broad multiple scattering in the interior and a narrow forward silver lining.
   float phase=.58+.17*(1.+mu*mu)+.16/pow(max(.095,1.49-1.4*mu),1.15);
   if(cloudLayer.w>0.&&end>start){
@@ -260,6 +270,7 @@ const skyFragment=`varying vec2 coord;
      diffuse=mix(diffuse,twilightAmbient,dusk);
      vec3 direct=sunColor*light+dusk*grazingSun(p.y,ray.xz*t);
      vec3 irradiance=diffuse+direct*(phase*exp(-tau)+.23*exp(-.35*tau));
+     irradiance+=silver*exp(-1.3*tau)+amber*vec3(.16,.08,.22)*openSky;
      float crown=smoothstep(.12,.85,(p.y-cloudLayer.x)/cloudLayer.y);
      vec3 bankLight=mix(vec3(.088,.059,.141),vec3(.32,.19,.275),.49*openSky+.51*crown);
      float rim=exp(-.78*tau)*smoothstep(-.024,.012,solarDirection.y+.016*crown);
@@ -323,6 +334,7 @@ const skyFragment=`varying vec2 coord;
    vec3 sunsetLight=mix(vec3(.08,.055,.145),vec3(.085,.12,.25),float(deck))
                     +highSun*mix(vec3(1.5,.92,.70),vec3(1.65,.48,.82),ember);
    upperLight=mix(upperLight,sunsetLight+.12*upperLight,dusk*sunward*opening);
+   upperLight+=.44*silver+.38*amber;
    sum+=trans*opacity*upperLight;trans*=1.-opacity;
   }
   // The long sunward light path is seen through gaps and veils. Nearby
@@ -330,12 +342,12 @@ const skyFragment=`varying vec2 coord;
   vec3 twilight=glow+dusk*vec3(.085,.11,.22)*exp(-1.9*ray.y);
   vec3 veil=mix(vec3(.24,.055,.057),vec3(.55,.34,.27),smoothstep(.03,.22,ray.y));
   veil=mix(veil,beamColor*(.49+.21*sunward),exp(-5.*ray.y)*(.36+.64*forwardGlow));
-  sum+=trans*mix(twilight,veil+beamColor*aureole,warm)*(1.-shade);
+  sum+=trans*(mix(twilight,veil+beamColor*aureole,warm)*(1.-shade)+amber);
   float clearRange=24./(.55+4.*ray.y);
   float path=airEnd+max(0.,1.-hitMass)*clearRange;
   // Backlit towers shade the aerosol column along the view to the sun.
   float beamShade=1.-.74*bankShadow*warm*forwardGlow;
-  vec4 air=marinePath(skyEyeKm,ray,min(55.,path),(airColor+.19*glow)*beamShade,sunDirection,sunColor*beamShade);
+  vec4 air=marinePath(skyEyeKm,ray,min(55.,path),(airColor+.19*glow)*beamShade,sunDirection,(sunColor+.24*silver)*beamShade);
   gl_FragColor=vec4(air.rgb+air.a*sum,trans*air.a);
  }`;
 

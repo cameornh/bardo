@@ -14,6 +14,8 @@ Updated: 2026-12-03. This is working memory for future development, not a promis
 
 ## Current user-directed work — asset / material studio
 
+- **Moonlit twilight, Dec 3.** [Moonlit water comparison](tests/studio-moonlit-water.html) checks four cloud amounts with the same low moon, wind and camera. The wetland sky integrates cool forward scattering and warm twilight haze into the cloud map. The water broadens the lunar reflection across wave slopes using the existing cloud shadow. Center versus flank brightness was 107/37 at 38% cover and 14/15 at 90% in the local preview. These are display values. Check temporal continuity in moving cloud gaps and rough seas in a future lighting pass.
+
 - **Shell Island lightning heat, Dec 3.** [Dry sea-oat strike](tests/studio-lightning-heat.html?seed=2187) exercises centre-view targeting and the ordinary combustion plume. Storm bolts and manual strikes deposit a local CPU heat pulse once per bolt. Rain takes time to soak fine fuels. Dry oats and placed wood ignited in tests, saturated oats steamed, and flooding extinguished fire. Generated vegetation and litter use up to 48 local thermal sites. Future work includes persistent scorch, regrowth and fire spread between generated stands.
 
 - **Shell Island curve comparison, Dec 3.** Open `tests/studio-island-curves.html?seed=2187` for the full wetland scene. Compare stills pauses physics and captures one view sequentially. Time all four runs CPU physics and GPU rendering in both orders. Only nearby sea oats and railroad vines change. CPU templates encode variable-width quadratic paths, GPU vertices expand the sections after wind and joint motion. The original comparison retains its four experimental modes. Use `&live=1` for the production comparison below.

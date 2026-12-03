@@ -158,6 +158,15 @@ export const interfaceOptics = /* glsl */`
    #ifdef MARINE_ENVIRONMENT
    if(finiteBed){
     reflection=marineSkyRadiance(reflected,properties.x,marineHorizon,marineZenith);
+    // Unresolved wave slopes spread the lunar image mostly in elevation
+    // at grazing incidence. Resolved normals still break it into glints.
+    float alignment=dot(reflected,moonDir);
+    if(marineSun.y<0.&&moonDir.y>0.&&alignment>.86){
+     float across=dot(reflected.xz,vec2(-moonDir.z,moonDir.x));
+     float spread=1.+18.*properties.x*properties.x;
+     float streak=exp(-(94.*max(0.,1.-alignment)+1600.*across*across)/spread)/spread;
+     reflection+=sunColor*(14.*beamVis*streak*smoothstep(.86,.94,alignment)*(1.-smoothstep(.28,.84,moonDir.y)));
+    }
    }
    #endif
    vec4 projected=mirrorVP*vec4(p,1.);
