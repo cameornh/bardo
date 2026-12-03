@@ -1,3 +1,4 @@
+import {initialMeadow,meadowAt} from './coastal-meadow.js';
 import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
 import {changeFood,localStock,mixFood,takeStage} from './coastal-food.js';
 import {dietFor,feedingRates} from './coastal-diets.js';
@@ -75,6 +76,7 @@ export class CoastalEcologySim {
   this.drifters=initialDrifters(day);
   this.foodPatches={};
   this.meadowCover=1;
+  this.meadowBeds=initialMeadow();
   this.mealCredits={};
   this.grazerExposure=0;
   this.energyFlow = {nestEggs:0,eggsTaken:0,chicksTaken:0,breedingCost:0,careCost:0,provisioned:0,pollination:0,seedMeals:0,spiderMeals:0,snakeMeals:0,germination:0,stageRecycled:0,stageExported:0,
@@ -731,6 +733,15 @@ export class CoastalEcologySim {
 
  marineBalance(){return marineBalance(this);}
 
+ // Weight structural shelter by the local share of surviving roots.
+ // The underlying blade stock remains available for nutrient accounting.
+ canopyAt(sector,bedY,along,waveFactor){
+  const grass=localStock(this,'seagrassHealth',sector);
+  if(!sector||this.meadowCover===1)return grass;
+  const cover=meadowAt(this,sector,bedY,along,waveFactor);
+  return .15+(grass-.15)*cover/Math.max(1e-6,this.meadowCover);
+ }
+
  foodAt(source,sector){
   return localStock(this,source,sector)??this.guilds[source];
  }
@@ -864,6 +875,7 @@ export class CoastalEcologySim {
   for (const key of Object.keys(this.snapshot())) {
    if (snapshot[key] !== undefined) this[key] = structuredClone(snapshot[key]);
   }
+  if(!snapshot.meadowBeds||snapshot.meadowCover===undefined)this.meadowBeds=initialMeadow(this.meadowCover);
   this.guilds={...guilds,...this.guilds};
   this.energyFlow={...defaults,...this.energyFlow};
   this.resources={...resources,...this.resources};
@@ -874,7 +886,7 @@ export class CoastalEcologySim {
  snapshot() {
   return {
    seed: this.seed, externalState: {...this.externalState},
-   ecoHours: this.ecoHours,grazerExposure:this.grazerExposure,meadowCover:this.meadowCover,
+   ecoHours: this.ecoHours,grazerExposure:this.grazerExposure,meadowCover:this.meadowCover,meadowBeds:[...this.meadowBeds],
    dunes: {...this.dunes},
    succession: structuredClone(this.succession),
    insects: structuredClone(this.insects),

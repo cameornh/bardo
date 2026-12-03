@@ -1472,6 +1472,10 @@ export class CoastalFaunaSim {
     // Establish prey locations before any animal gets its turn to hunt.
     const feedingIndex=Math.floor(alongFromWorld(a.x,a.z)/FAUNA_SECTOR_M);
     a.foodSector=feedingIndex===a.sectorIdx?sk:(a.band||'gulf')+':'+feedingIndex;
+    if(a.guild==='seagrassShrimp'){
+     const wave=ecology?.meadowCover<1 && sea?.coastal?.land ? sea.coastalAttenuation?.(a.x,a.z)?.waveFactor : undefined;
+     a.bedCanopy=ecology?.canopyAt?.(a.foodSector,a.bedY,alongFromWorld(a.x,a.z),wave);
+    }
     let counts = secSpeciesCounts.get(a.speciesId);
     if (!counts) secSpeciesCounts.set(a.speciesId, counts = new Map());
     counts.set(sk, (counts.get(sk) || 0) + 1);
@@ -1724,7 +1728,7 @@ export class CoastalFaunaSim {
       a.wingPractice=(a.wingPractice||0)*Math.exp(-4*dt);
       a.begPose=(a.begPose||0)*Math.exp(-6*dt);
      }
-     a.foodSupply=foodSupply(ecology,a.guild,a.speciesId,a.foodSector);
+     a.foodSupply=foodSupply(ecology,a.guild,a.speciesId,a.foodSector,a.bedCanopy);
      updateAgentAI(a,dt,ctx,false);
     }
    }

@@ -786,7 +786,7 @@ function graze(a, ctx, source, ration) {
 // Blades screen prey near the bed during both search and the final strike.
 function preyExposure(prey,ecology){
  if(prey.guild!=='seagrassShrimp'||!(prey.y-prey.bedY<.18))return 1;
- return bedExposure(ecology?.foodAt?.('seagrassHealth',prey.foodSector)??1);
+ return bedExposure(prey.bedCanopy??ecology?.canopyAt?.(prey.foodSector,prey.bedY)??ecology?.foodAt?.('seagrassHealth',prey.foodSector)??1);
 }
 
 export function consumePrey(predator, prey, energyGain, ctx) {

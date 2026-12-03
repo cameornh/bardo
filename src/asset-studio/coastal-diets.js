@@ -91,11 +91,14 @@ export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassH
  return {intake,removed,filtered:flows.filtered};
 }
 
-export function foodSupply(eco,guild,id,sector){
+export function foodSupply(eco,guild,id,sector,canopy){
  if(!eco)return 1;
- const grass=eco.cycles?localStock(eco,'seagrassHealth',sector)??1:1;
- const supply=feed(eco.resources,eco.guilds,guild,dietFor(guild,id),null,eco,sector,0,false,grass)/response(.98);
- if(guild==='seagrassShrimp'||id==='bay-scallop'||id==='pinfish')return supply*Math.min(1.08,.55+.45*grass);
+ const diet=dietFor(guild,id);
+ const resident=guild==='seagrassShrimp'||id==='bay-scallop'||id==='pinfish';
+ const needsCover=resident||diet?.seagrassShrimp;
+ const grass=needsCover && eco.cycles ? canopy??eco.canopyAt?.(sector)??localStock(eco,'seagrassHealth',sector)??1 : 1;
+ const supply=feed(eco.resources,eco.guilds,guild,diet,null,eco,sector,0,false,grass)/response(.98);
+ if(resident)return supply*Math.min(1.08,.55+.45*grass);
  // Separate stage stocks already pay for background predation in advanceInsects.
  if(guild!=='dunePredators'||!eco.insects)return supply;
  const prey=localStock(eco,'sand-field-cricket.adults',sector)+localStock(eco,'sand-field-cricket.nymphs',sector)

@@ -1,3 +1,4 @@
+import {scourMeadow,regrowMeadow} from './coastal-meadow.js';
 import {advanceHabitat} from './coastal-food.js';
 
 // Keep the original plankton key for zooplankton, including saved food
@@ -30,8 +31,7 @@ export function advancePlankton(eco,h,f,washedOut){
  // Occupied rooting area relative to the intact meadow. Strong waves
  // can uproot shoots. The existing clipping flux accounts for lost mass.
  // Keep wind stress distinct above the wave-energy cap.
- const scour=Math.max(0,f.waveEnergy-3)/5.5*Math.max(0,(f.windSpeed-14)/22)**2;
- const rooted=eco.meadowCover*Math.exp(-h*.044*scour);
+ const rooted=scourMeadow(eco,h,f);
  const capacity=1.7*rooted;
  let spread=0;
  const air=-Math.expm1(-h*(.15+.095*f.waveEnergy));
@@ -110,7 +110,7 @@ export function advancePlankton(eco,h,f,washedOut){
   b.oxygenGain+=share*.38*(growth+leaf+coat);
  });
  // Recolonize open substrate over seasons, including from offshore seed.
- eco.meadowCover=rooted+(1-rooted)*-Math.expm1(-h/24*.026*spread);
+ regrowMeadow(eco,h,spread);
  // The cap applies to regional means. Local deposits may exceed it.
  for(const k of marineStocks){
   if(eco.resources[k]>5){

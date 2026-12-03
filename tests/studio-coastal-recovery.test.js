@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CoastalEcologySim,GUILD_KEYS} from '../src/asset-studio/coastal-ecology.js';
+import {meadowAt} from '../src/asset-studio/coastal-meadow.js';
 import {PATCH_COUNT} from '../src/asset-studio/coastal-food.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
 import {CoastalFaunaSim} from '../src/asset-studio/coastal-fauna.js';
@@ -128,28 +129,38 @@ test('meadow damage survives a reload and changes a live crab’s catch',()=>{
    const copy=new CoastalEcologySim();
    copy.restore(save);
    assert.equal(copy.meadowCover,e.meadowCover);
+   assert.deepEqual(copy.meadowBeds,e.meadowBeds);
+   delete save.meadowBeds;
+   copy.restore(save);
+   assert.ok(copy.meadowBeds.every(value=>value===e.meadowCover));
    delete save.meadowCover;
    copy.restore(save);
    assert.equal(copy.meadowCover,1);
 
    // Same near-bottom choice in both arms. Let the ordinary AI select,
    // strike and debit the catch before either prey can move.
-   const sim=new CoastalFaunaSim(seed);
-   sim.spawnSector(0,land,'bay');
-   const [crab,shrimp,scallop]=['blue-crab','grass-shrimp','bay-scallop']
-    .map(id=>sim.agents.find(a=>a.speciesId===id));
-   sim.agents=[crab,shrimp,scallop];
-   for(const [i,a] of sim.agents.entries()){
-    Object.assign(a,{x:crab.x+[0,.15,.215][i],y:crab.y,z:crab.z,bedY:crab.bedY,
-     visibility:1,rank:0,fear:0,energy:.6,satiation:.1,fatigue:0});
+   for(const band of ['bay','gulf'])for(const distance of [.15,.16]){
+    const trial=new CoastalEcologySim();
+    trial.restore(e.snapshot());
+    const sim=new CoastalFaunaSim(seed);
+    sim.spawnSector(0,land,band);
+    const [crab,shrimp,scallop]=['blue-crab','grass-shrimp','bay-scallop']
+     .map(id=>sim.agents.find(a=>a.speciesId===id));
+    sim.agents=[crab,shrimp,scallop];
+    for(const [i,a] of sim.agents.entries()){
+     Object.assign(a,{x:crab.x+[0,distance,.215][i],y:crab.y,z:crab.z,bedY:crab.bedY,
+      visibility:1,rank:0,fear:0,energy:.6,satiation:.1,fatigue:0});
+    }
+    const exposed=storm && (distance===.15||band==='gulf');
+    const meal=exposed?shrimp:scallop;
+    const before=e.foodAt(meal.guild,band+':0');
+    sim.step(.05,land,null,null,trial);
+    assert.equal(crab.captures,1);
+    assert.equal(meal.deathCause,'predation',JSON.stringify({seed,storm,band,distance,canopy:shrimp.bedCanopy}));
+    assert.ok((exposed?scallop:shrimp).alive);
+    assert.ok(trial.foodAt(meal.guild,band+':0')<before);
+    balanced({errors:residuals(trial)});
    }
-   const meal=storm?shrimp:scallop;
-   const before=e.foodAt(meal.guild,'bay:0');
-   sim.step(.05,land,null,null,e);
-   assert.equal(crab.captures,1);
-   assert.equal(meal.deathCause,'predation');
-   assert.ok((storm?scallop:shrimp).alive);
-   assert.ok(e.foodAt(meal.guild,'bay:0')<before);
    balanced({errors:residuals(e)});
   }
  }
@@ -184,3 +195,62 @@ if(process.env.BARDO_COASTAL_SEASONS==='1'){
   });
  }
 }
+
+test('storm refuges persist through travel and recover without a loaded sector',t=>{
+ const e=world(2187,245);
+ const sample=eco=>['gulf','bay'].flatMap(band=>[-.5,-4].map(y=>meadowAt(eco,band+':0',y,24)));
+ advance(e,245,0,6,true);
+ advance(e,245,6,6,true);
+ const damaged=sample(e);
+ const [shoal,deep,lagoon,channel]=damaged;
+ assert.ok(shoal<deep && shoal<lagoon && lagoon<channel);
+ assert.ok(meadowAt(e,'bay:0',-.5,24,.8)>shoal && meadowAt(e,'bay:0',-.5,24,.8)<lagoon);
+ const beds=e.meadowBeds;
+ assert.ok(beds[0]<beds[1] && beds[4]<beds[5]);
+ assert.ok(Math.abs(beds.reduce((a,b)=>a+b)/beds.length-e.meadowCover)<1e-12);
+ const copy=new CoastalEcologySim();
+ copy.restore(JSON.parse(JSON.stringify(e.snapshot())));
+ for(let i=-100;i<100;i++)copy.depositFood('sedimentFood','gulf:'+i,.00001);
+ assert.deepEqual(sample(copy),damaged);
+ balanced({errors:residuals(copy)});
+ const before=e.snapshot();
+ for(let i=-500;i<500;i++)e.canopyAt('bay:'+i,-1);
+ assert.deepEqual(e.snapshot(),before);
+ for(let hour=12;hour<24*30;hour+=6)advance(e,245+Math.floor(hour/24),hour%24,6);
+ const recovered=sample(e);
+ assert.ok(recovered.every((v,i)=>v>damaged[i] && v<1));
+ assert.ok(recovered[0]<recovered[2]);
+ balanced({errors:residuals(e)});
+ t.diagnostic(JSON.stringify({damaged,recovered}));
+});
+
+if(process.env.BARDO_COASTAL_FORAGING==='1')test('free crab hunts in matched Gulf and bay sectors after a storm',t=>{
+ for(const seed of [2187,8527])for(const storm of [false,true]){
+  const base=world(seed,245);
+  const shelter={};
+  for(let h=0;h<336;h+=6)advance(base,245+Math.floor(h/24),h%24,6,storm && h<12);
+  for(const band of ['bay','gulf']){
+   const e=new CoastalEcologySim();
+   e.restore(base.snapshot());
+   const land=new Wetland(seed),sim=new CoastalFaunaSim(seed);
+   for(let i=-2;i<=2;i++)sim.spawnSector(i,land,band);
+   // Keep natural positions, hunger, prey motion and population limits.
+   // Isolate swimming crabs and their prey from competing predators.
+   sim.agents=sim.agents.filter(a=>['swimmingCrabs','seagrassShrimp','benthicMollusks','moleCrabs'].includes(a.guild));
+   const residents=sim.agents.slice();
+   sim.bioHours=e.ecoHours;
+   for(let frame=0;frame<600;frame++)sim.step(.075,land,null,null,e);
+   const prey=residents.filter(a=>a.deathCause==='predation');
+   const captures=residents.reduce((sum,a)=>sum+(a.captures||0),0);
+   assert.equal(captures,prey.length);
+   const shrimp=residents.filter(a=>a.guild==='seagrassShrimp' && a.bedCanopy!==undefined);
+   const canopy=shrimp.reduce((sum,a)=>sum+a.bedCanopy,0)/shrimp.length;
+   shelter[band]=canopy;
+   assert.ok(canopy>0 && residents.some(a=>a.state==='prowling'||a.captures));
+   balanced({errors:residuals(e)});
+   t.diagnostic(JSON.stringify({seed,storm,band,canopy,captures,shrimpTaken:prey.filter(a=>a.guild==='seagrassShrimp').length}));
+  }
+  if(storm)assert.ok(shelter.bay>shelter.gulf);
+  else assert.ok(Math.abs(shelter.bay-shelter.gulf)<1e-10);
+ }
+});
