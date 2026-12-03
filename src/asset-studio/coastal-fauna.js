@@ -215,6 +215,44 @@ function gullDimensions(length){
  return {width:length*.205,height:length*.19,wingSpan:length*2.75};
 }
 
+// Use one stable layout in the mixed-species update loop. Optional slots
+// must start undefined so each species keeps its own initialization rules.
+// Only references are reserved here. Rigs and memories are still built on demand.
+class Resident {
+ id; band; sectorIdx; sectorKey; slot; speciesId; guild; commonName; scientific; rank; sex;
+ len; width; height; color; accent; wingSpan; emerged; visibility; alive; isPlaced; carried;
+ x; y; z; vx; vy; vz; speed; phase; yaw; pitch; roll; yawVel; yawRate; smoothYawRate;
+ bedY; airY; homeAlong; homeD; dOffset; homeX; homeZ; targetX; targetZ; stateTimer; state; stateLabel;
+ // Terrain, ground support, wind exposure and shelter caches
+ _chLand; _chSandVer; _chx; _chz; _ch;
+ _gLand; _gSandVer; _gx; _gz; _gRad; _gMargin; _gRaw; _gSup;
+ _wLand; _wSandVer; _wDirX; _wDirZ; _wx; _wz; _wExp;
+ _lLand; _lSandVer; _lDirX; _lDirZ; _lx; _lz; _lgx; _lgz; _lexp;
+ // Drives and attention
+ energy; satiation; stamina; lifeStage; growth; sizeScale; maxAge; age; reproEnergy; hunger; _calcHunger;
+ fear; fatigue; alertStage; alertTimer; threatX; threatZ; _hxThreatX; _hxThreatZ;
+ inspectUntil; nextInspection; patchRichness; patchTime; forageX; forageZ; feedTimer; preyTarget;
+ castBias; cyber; activity; attention; gazeYaw; gazePitch; gazeWeight; digestUntil; captures;
+ // Burrowers, shore invertebrates and reptiles
+ jumpCooldown; airPitch; clawRight; burrowX; burrowZ; burrowY; burrowRadius; burrowDepth;
+ crabRig; waveTimer; clawTip; retracted; runPhase; runPauseTimer; lizardSpine; shelterX; shelterZ;
+ // Aerial insects
+ cloudX; cloudZ; orbitR; orbitH; orbitFreq; zipTimer; zipSeed; zipTargetX; zipTargetZ; zipAltOff;
+ hoverAlt; perchX; perchZ; perchY; wingFore; wingHind; flightTimer; flightAlt;
+ // Swimming, schooling and escape
+ podObj; podId; panicTimer; fishSpine; escapeY; escapeX; escapeZ; lastFastStart; fishAlarmAt;
+ patrolSign; startleLatched; nextFastStart; basinX; basinZ; valveGape; jetCooldown; jetTimer;
+ anchorAlong; rayRig; flipCooldown; tailFlipTimer; tailFlex; swimVX; swimVZ; strikeCooldown;
+ headSweep; pelagicSwim; cStartTimer; cStartDir;
+ // Birds and nurseries
+ roostX; roostZ; airborne; bipedRig; preening; waterRestX; waterRestZ; hasNest; nestX; nestY; nestZ;
+ tucked; hood; onPerch; headYaw; landingRange; divePhase; diveCooldown; perch;
+ _bLand; _bSandVer; _bx; _bz; _bYaw; _bSurfMax; _bSlopeMag; _bSlopePitch; _bSlopeRoll;
+ _bDownX; _bDownZ; _bExtraClear;
+ brood; natalSite; downy; natalIndex; hatchProgress; targetAge; plumageAge; boutTime; broodSeed;
+ bout; boutX; boutZ; turnVelocity; sitPose; begTime; begPose; wingPractice;
+}
+
 export class CoastalFaunaSim {
  constructor(seed = 2187) {
   this.seed = seed;
@@ -306,11 +344,11 @@ export class CoastalFaunaSim {
    const bed=land.height(x,z), water=land.climate?.seaLevelOffset??0;
    const terrestrial=['nest','buried','pouch'].includes(site.plan.type);
    const y=terrestrial?bed+len*.27:Math.min(water-.015,bed+Math.max(.025,(water-bed)*.35));
-   const a={...p,id:this.nextId++,x,y,z,bedY:bed,homeX:x,homeZ:z,len,width:len*p.width/p.len,height:len*p.height/p.len,
+   const a=Object.assign(new Resident(),p,{id:this.nextId++,x,y,z,bedY:bed,homeX:x,homeZ:z,len,width:len*p.width/p.len,height:len*p.height/p.len,
     wingSpan:len*(p.wingSpan||0)/p.len, brood:null,natalSite:site,hasNest:false,perch:null,alive:true,emerged:true,visibility:1,
     lifeStage:'juvenile',growth:0,sizeScale:1,rank:.04+i*.015,age:0,reproEnergy:0,airborne:false,
     roostX:x,roostZ:z,onPerch:false,tucked:false,headYaw:0,pitch:0,roll:0,speed:0,preening:false,
-    state:'young',stateLabel:'juvenile in nursery',yaw:angle,phase:angle,vx:0,vy:0,vz:0,carried:false,crabRig:null,bipedRig:null,fishSpine:null,rayRig:null,lizardSpine:null};
+    state:'young',stateLabel:'juvenile in nursery',yaw:angle,phase:angle,vx:0,vy:0,vz:0,carried:false,crabRig:null,bipedRig:null,fishSpine:null,rayRig:null,lizardSpine:null});
    initAgentDrives(a);this._initAgentRig(a,land);return a;
   });
  }
@@ -547,7 +585,7 @@ export class CoastalFaunaSim {
     spec.slot=sites.length;
     sites.push(spec);
    }
-   const a = {
+   const a = Object.assign(new Resident(), {
     id: this.nextId++,
     band,
     sectorIdx,
@@ -567,8 +605,7 @@ export class CoastalFaunaSim {
     _chLand: null, _chSandVer: 0, _chx: 1e9, _chz: 1e9, _ch: 0,
     _gLand: null, _gSandVer: 0, _gx: 1e9, _gz: 1e9, _gRad: 0, _gMargin: 0, _gRaw: 0, _gSup: 0,
     _wLand: null, _wSandVer: 0, _wDirX: 0, _wDirZ: 0, _wx: 1e9, _wz: 1e9, _wExp: 1,
-    ...spec,
-   };
+   }, spec);
    initAgentDrives(a, rng);
    const sp = a.speciesId;
    if(!returning || spec.lifeStage!=='juvenile')registerNursery(this.sectorRecords.get(secKey),a,land);
@@ -1381,14 +1418,17 @@ export class CoastalFaunaSim {
    }
 
    const secSpeciesCounts = this._secSpeciesCounts ??= new Map();
-   secSpeciesCounts.clear();
+   // Keep the start-of-step birth limit even if prey die during this tick.
+   // Reuse the species maps and drop old sector keys as the coast streams.
+   for (const counts of secSpeciesCounts.values()) counts.clear();
    for (let i = 0; i < this.agents.length; i++) {
     const a = this.agents[i];
     if (a.alive === false) continue;
     const sk = a.sectorKey || `${a.band || 'gulf'}:${a.sectorIdx || 0}`;
     if (!a.sectorKey) a.sectorKey = sk;
-    const cKey = `${sk}:${a.speciesId}`;
-    secSpeciesCounts.set(cKey, (secSpeciesCounts.get(cKey) || 0) + 1);
+    let counts = secSpeciesCounts.get(a.speciesId);
+    if (!counts) secSpeciesCounts.set(a.speciesId, counts = new Map());
+    counts.set(sk, (counts.get(sk) || 0) + 1);
 
     const frac = guildFraction.get(a.guild) ?? 1.0;
     a.emerged = a.rank <= frac;
@@ -1494,16 +1534,15 @@ export class CoastalFaunaSim {
    const spawnJuvenileClone = (parent, growInit = 0.22) => {
     if(calendarManaged(parent.speciesId))return null;
     const sk = parent.sectorKey || `${parent.band || 'gulf'}:${parent.sectorIdx || 0}`;
-    const cKey = `${sk}:${parent.speciesId}`;
-    const curN = secSpeciesCounts.get(cKey) || 0;
+    const counts = secSpeciesCounts.get(parent.speciesId);
+    const curN = counts.get(sk) || 0;
     const rate = SP_PER_SECTOR_MAP.get(parent.speciesId) ?? 2;
     if (curN >= Math.max(2, Math.ceil(rate * 1.45)) || (this.agents.length + newBirths.length) >= 1800) return null;
-    secSpeciesCounts.set(cKey, curN + 1);
+    counts.set(sk, curN + 1);
     const id = this.nextId++;
     const ang = ((id * 2.39996) % (Math.PI * 2));
     const rad = Math.min(0.45, Math.max(0.08, (parent.len || 0.06) * 2.2));
-    const child = {
-     ...parent,
+    const child = Object.assign(new Resident(), parent, {
      id,
      isPlaced: false,
      alive: true,
@@ -1528,7 +1567,7 @@ export class CoastalFaunaSim {
      reproEnergy: 0,
      fear: 0,
      captures: 0,
-    };
+    });
     initAgentDrives(child);
     child.lifeStage = 'juvenile';
     child.growth = growInit;
