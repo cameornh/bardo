@@ -1,0 +1,211 @@
+import {INLAND_DIR_X as ix, INLAND_DIR_Z as iz, ALONG_DIR_X as ax, ALONG_DIR_Z as az} from './coastal-climate.js';
+
+const {sin,cos,max,min,hypot,PI}=Math;
+const clamp=(x,lo,hi)=>max(lo,min(hi,x));
+const ray='cownose-ray', sail='portuguese-man-o-war', moon='moon-jelly';
+const level=(ctx,x,z)=>ctx.sea?.height?.(x,z)??ctx.seaLevel;
+
+// A finite visiting cohort per stretch of open Gulf, separate from resident
+// breeding slots. Each school shares a sweeping route across the shelf.
+export function seedVisitors(land,atShore,mid,rng){
+ const visitors=[], seaLevel=land.climate?.seaLevelOffset??0;
+ function add(speciesId,d,along,size,route=0){
+  const [x,z]=atShore(land,d,along);
+  const v={speciesId,x,z,size,homeX:x,homeZ:z,route,phase:rng()*2*PI,
+   yaw:rng()*2*PI,hand:rng()<.5?-1:1,dry:0,visibility:1,vx:0,vz:0};
+  if(speciesId===ray)swim(v);
+  place(v,{land,seaLevel},0);
+  visitors.push(v);
+ }
+ if(rng()<.32){
+  const route=rng()*2*PI, d=-30-rng()*16, count=2+Math.floor(3*rng());
+  for(let i=0;i<count;i++)add(ray,d-i*1.22,mid-1.65*i,.38+.17*rng(),route);
+ }
+ const cluster=mid+30*(rng()-.5);
+ for(let i=0,n=1+Math.floor(rng()*4);i<n;i++)
+  add(moon,-1-rng()*13,cluster+10*(rng()-.5),.065+.103*rng());
+ if(rng()<.62)add('sea-nettle',-2-rng()*16,mid+38*(rng()-.5),.065+.065*rng());
+ if(rng()<.22)add(sail,-.6-rng()*8,mid+36*(rng()-.5),.063+.066*rng());
+ return visitors;
+}
+
+function swim(v){
+ const u=16*sin(v.route), w=7*cos(v.route);
+ v.x=v.homeX+ax*u+ix*w;
+ v.z=v.homeZ+az*u+iz*w;
+ v.yaw=Math.atan2(az*16*cos(v.route)-iz*7*sin(v.route),ax*16*cos(v.route)-ix*7*sin(v.route));
+}
+
+function place(v,ctx,dt){
+ const bed=ctx.land.height(v.x,v.z), surface=level(ctx,v.x,v.z);
+ const depth=surface-bed, r=v.size;
+ v.bed=bed;
+ v.surface=surface;
+ if(v.speciesId===ray){
+  v.state='cruising';
+  v.y=bed+max(0,depth)*(.5+.13*sin(v.route*2+v.phase*.12));
+  v.visibility=clamp((depth-.34)/.55,0,1);
+  return;
+ }
+ // Two different clearances keep thin films from repeatedly lifting a bell.
+ const afloat=depth>r*(v.state==='stranded'?.57:.19);
+ v.state=afloat?'drifting':'stranded';
+ v.dry=afloat?0:v.dry+dt;
+ const sailUp=v.speciesId===sail;
+ v.y=afloat?(sailUp?surface+.045*r:bed+min(depth*.64,max(.05*r,depth-r*(1.55+.83*sin(v.phase*.43))))):bed+.079*r;
+ if(!afloat)v.vx=v.vz=0;
+}
+
+export function stepVisitors(visitors,dt,ctx){
+ if(!(dt>0))return;
+ const heading=ctx.wind?.heading*PI/180;
+ const windX=Number.isFinite(heading)?cos(heading)*ctx.wind.speed:ctx.windX;
+ const windZ=Number.isFinite(heading)?sin(heading)*ctx.wind.speed:ctx.windZ;
+ for(const v of visitors){
+  if(v.speciesId===ray){
+   v.route+=dt*.047;
+   v.phase+=dt*4.2;
+   swim(v);
+   place(v,ctx,dt);
+   continue;
+  }
+  const dtWet=v.state==='stranded'?0:dt;
+  const sailing=v.speciesId===sail;
+  v.phase+=dtWet*(sailing?1.4:3.7+.25*v.hand);
+  if(dtWet){
+   const flow=ctx.sea?.flow?.(v.x,v.z);
+   const shallow=clamp(1-(v.surface-v.bed)/.75,0,1);
+   const rise=clamp((level(ctx,v.x,v.z)-v.surface)/dt,-1,1);
+   const wash=shallow*rise*(rise>0?2.6:1.35);
+   const drag=sailing?.036:.009, slip=sailing?v.hand*.011:0;
+   const response=1-Math.exp(-dt*(3+shallow*7));
+   v.vx+=response*(.65*(flow?.x??0)+windX*drag-windZ*slip+ix*wash-v.vx);
+   v.vz+=response*(.65*(flow?.z??0)+windZ*drag+windX*slip+iz*wash-v.vz);
+   v.x+=dt*v.vx; v.z+=dt*v.vz;
+   if(hypot(v.vx,v.vz)>.025){
+    const delta=Math.atan2(v.vz,v.vx)-v.yaw;
+    v.yaw+=Math.atan2(sin(delta),cos(delta))*dt*1.6;
+   }
+  }
+  place(v,ctx,dt);
+  // Retire exported or desiccated visitors before admitting a new arrival.
+  const range=hypot(v.x-v.homeX,v.z-v.homeZ);
+  v.visibility=min(1,v.visibility+dt*.4,(46-range)/6,(180-v.dry)/22);
+  if(v.visibility<=0){
+   v.x=v.homeX-ix*6; v.z=v.homeZ-iz*6;
+   v.vx=v.vz=v.dry=v.visibility=0;
+   place(v,ctx,0);
+  }
+ }
+}
+
+// Local axes are forward, vertical and across. Keep a continuous disc profile
+// on the ray and use backlighting with depth writes to avoid underwater halos.
+export function drawVisitors(visitors,camera,limit,out,land,oval,span){
+ for(const v of visitors){
+  const r=v.size, distance=camera?hypot(camera.x-v.x,camera.y-v.y,camera.z-v.z):0;
+  const reach=min(limit, r*185);
+  if(distance>=reach||v.visibility<=0)continue;
+  const fade=v.visibility*min(1,(reach-distance)/(.22*reach));
+  const detail=distance<r*52, close=distance<r*23;
+  const fx=cos(v.yaw),fz=sin(v.yaw), p=v.phase;
+  const dry=v.state==='stranded', uw=dry?0:1;
+  const bed=dry&&land?land.height(v.x,v.z):v.bed;
+  function point(a,h,b){
+   return [v.x+r*(fx*a-fz*b),(dry?bed+.079*r:v.y)+r*h,v.z+r*(fz*a+fx*b)];
+  }
+  function lobe(a,h,b,length,height,width,color,opacity=1,soft=.14,slope=0){
+   const row=oval(out,...point(a,h,b),fx*r*length,0,fz*r*length,-fz*r*width,slope*r*width,fx*r*width,
+    height/(width*hypot(1,slope)),...color,opacity*fade,min(.38,soft),uw,.3,0,soft>=.42?.52:0);
+   if(row&&v.speciesId===ray&&color[0]>.1){
+    // Continuous normal across overlapping fin sections.
+    const ny=1/hypot(1,slope);
+    Object.assign(row,{nx:fz*slope*ny,ny,nz:-fx*slope*ny});
+   }
+  }
+  function line(from,to,width,color,opacity=.9,soft=.2){
+   span(out,...from,...to,r*width,...color,opacity*fade,min(.35,soft),uw,1,.32,0,soft>=.42?.3:0);
+  }
+  if(v.speciesId===ray){
+   const back=[.235,.178,.116], edge=[.185,.145,.098],n=detail?12:6;
+   lobe(0,0,0,.49,.128,.34,back);
+   for(const side of [-1,1]){
+    lobe(.41,-.022,.108*side,.185,.073,.138,back);
+    if(detail)lobe(.335,.072,.185*side,.038,.033,.032,[.026,.019,.01]);
+    for(let i=1;i<=n;i++){
+     const t=i/n, u=t*t, wave=p-1.85*t;
+     const h=.39*u*sin(wave), slope=.39*(2*t*sin(wave)-1.85*u*cos(wave));
+     lobe(.055-.25*t+.07*u,h,t*side,.475*(1-t**1.3)+.026,.097*(1-.88*t),1.55/n,
+      i===n?edge:back,1,.13,side*slope);
+    }
+   }
+   let last=point(-.35,0,0);
+   for(let i=1;i<=8;i++){
+    const t=i/8,next=point(-.35-t*1.38,-.055*t,.135*t*sin(p*.46-4*t));
+    line(last,next,.031*(1-.8*t),edge);last=next;
+   }
+   continue;
+  }
+  const sailing=v.speciesId===sail, lunar=v.speciesId===moon;
+  const pigment=sailing?[.12,.08,.51]:lunar?[.67,.49,.78]:[.73,.238,.059];
+  const body=sailing?[.07,.47,.85]:lunar?[.69,.89,.95]:[.98,.67,.335];
+  const pulse=dry?0:sin(p), w=1-.12*pulse, h=dry?.09:(lunar?.29:.52)+.092*pulse;
+  if(sailing){
+   lobe(0,0,0,1,.25,.265,body,.81,.48);
+   lobe(0,-.09,0,.96,.13,.29,pigment,.79,.48);
+   for(let i=-5;i<=5;i++){
+    const t=i/5;
+    lobe(.79*t,(.2+.21*(1-t*t))*(dry?.32:1),0,.135,(.08+.245*(1-t*t))*(dry?.3:1),.062,
+     i%2?pigment:[.55,.24,.75],.57,.53);
+   }
+  }else{
+   lobe(0,h*.18,0,w*.89,h*.74,w*.89,body,.68,.45);
+   lobe(0,h*.64,0,w*.7,h*.45,w*.7,body,.39,.56);
+   const n=detail?22:10;
+   for(let i=0;i<n;i++){
+    const t=2*PI*i/n, t2=t+2*PI/n;
+    const rim=a=>point(.94*w*cos(a),-.06*h+.029*sin(8*a),.94*w*sin(a));
+    line(rim(t),rim(t2),.047,body,.68,.48);
+    if(!lunar&&detail&&i%2===0){
+     let last=point(.11*w*cos(t),1.24*h,.11*w*sin(t));
+     for(let j=1;j<=5;j++){
+      const q=j*PI/10, u=1.04*w*sin(q);
+      const next=point(u*cos(t),1.24*h*cos(q),u*sin(t));
+      line(last,next,.034,pigment,.67,.39);
+      last=next;
+     }
+    }
+   }
+   if(lunar&&detail)for(let i=0;i<4;i++){
+    const t=i*PI/2;
+    const ring=a=>point(w*(.335*cos(t)+.147*cos(a+t)),1.16*h,w*(.335*sin(t)+.147*sin(a+t)));
+    for(let j=0;j<7;j++)line(ring(.41+j*.78),ring(.41+(j+1)*.78),.042,pigment,.76,.5);
+   }
+  }
+  // The submerged trail streams aft. On contact it fans over the actual
+  // terrain instead of penetrating the beach or hanging vertically in air.
+  const count=sailing?6:lunar?4:11, n=close?13:detail?8:4;
+  const drag=min(.85,hypot(v.vx,v.vz)*1.9);
+  const clearance=max(.01,(v.y-v.bed)/r);
+  for(let i=0;i<(detail?count:3);i++){
+   const a=i*2.4, spread=sailing?.17:lunar?.23:.66;
+   const len=(sailing?7:lunar?1.2:3.9)*(.76+.24*cos(i*9));
+   let last=point(spread*cos(a),0,spread*sin(a));
+   for(let j=1;j<=n;j++){
+    const t=j/n, bend=sin(a+p-7*t)*t*.19;
+    const drop=t*len*(1-.38*drag);
+    const vertical=clearance*Math.tanh(drop/clearance);
+    const aft=dry?len*t*.91:len*t*drag+(drop-vertical)*(.8+.19*cos(a));
+    const next=point(spread*cos(a)-aft+bend,dry?-.079:-vertical,
+     spread*sin(a)+t*(.42*sin(a)+.14*sin(p-6*t+i))+.19*aft*sin(a));
+    if(dry||next[1]<v.bed+.12){
+     const floor=land?.height(next[0],next[2])??v.bed;
+     next[1]=dry?floor:max(floor,next[1]);
+    }
+    next[1]+=r*.024;
+    line(last,next,(lunar?.11:i%3===0?.054:.029)*(1-.6*t),i%3===0?body:pigment,.71,.47);
+    last=next;
+   }
+  }
+ }
+}

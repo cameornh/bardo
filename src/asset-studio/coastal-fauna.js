@@ -1,3 +1,4 @@
+import {seedVisitors,stepVisitors,drawVisitors} from './gulf-visitors.js';
 import {archiveSector, exchange, openSector, rememberSector} from './coastal-population.js';
 import {advanceGaze} from './animal-attention.js';
 import {renderShorebird,shorebirdForms} from './shorebird-form.js';
@@ -1298,6 +1299,9 @@ export class CoastalFaunaSim {
      state: 'grazing', stateLabel: 'grazing microfungi along swale rim',
     });
    }
+   const saved=this.archive.get(secKey);
+   this.sectorRecords.get(secKey).visitors=(saved && this.bioHours-saved.hour<24 ? saved.visitors : null)
+    ??seedVisitors(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,727)));
    finishSector();
    return true;
   }
@@ -1632,6 +1636,9 @@ export class CoastalFaunaSim {
     },
    };
 
+   if(dt>0)for(const sector of this.sectorRecords.values()){
+    if(sector.visitors)stepVisitors(sector.visitors,dt,ctx);
+   }
    for (let i = 0; i < this.agents.length; i++) {
     const a = this.agents[i];
     if (a.alive === false) continue;
@@ -1863,10 +1870,13 @@ const birdPrimitives={ellipsoid:pushEllipsoid,span:pushSpanEllipsoid,segment:pus
 
 export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null) {
  out.length = 0;
- if (!sim?.agents?.length && !sim?.carcasses?.length) return out;
+ if (!sim?.agents?.length && !sim?.carcasses?.length && !sim?.sectorRecords?.size) return out;
  const maxD2 = maxDist * maxDist;
 
  drawNurseries(sim,cameraPos,maxDist,out,pushEllipsoid);
+ for(const rec of sim.sectorRecords?.values()??[]){
+  if(rec.visitors)drawVisitors(rec.visitors,cameraPos,maxDist,out,groundContact?.land?groundContact:sim.land,pushEllipsoid,pushSegment);
+ }
 
  // Terrestrial scavenged carcasses returned to detritus/wrack cycle
  if (sim.carcasses?.length) {

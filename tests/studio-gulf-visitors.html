@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8"><title>Shell Island · Gulf visitors</title>
+<style>body{background:#203035;color:white;font:14px system-ui}main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:920px;gap:10px}aside{position:absolute;left:-700px;width:440px;height:330px}img{display:block;width:100%}figure{margin:0}button,figcaption{margin:6px 0}</style>
+<button>Inspect Gulf visitors</button> <output>Each click advances the swimming poses.</output>
+<aside><canvas></canvas></aside><main></main>
+<script type="module">
+import {Scene,Vector3} from 'three';
+import {StudioView} from '../src/asset-studio/view.js';
+import {Wetland} from '../src/asset-studio/wetland.js';
+import {seedLibrary} from '../src/asset-studio/model.js';
+import {stepVisitors} from '../src/asset-studio/gulf-visitors.js';
+const canvas=document.querySelector('canvas'),output=document.querySelector('output'),main=document.querySelector('main');
+let view,fauna,land,portrait,subjects;
+function setup(){
+ view=new StudioView(canvas,()=>{},()=>{},{liveStudio:true,preserveDrawingBuffer:true});
+ land=new Wetland(2187);
+ const library=seedLibrary();library.families??=[];
+ view.setLandscape(land,library);
+ fauna=view.garden.fauna;
+ const sim=fauna.sim;
+ subjects=new Map();
+ for(let i=0;i<40&&subjects.size<4;i++){
+  sim.spawnSector(i,land,'gulf');
+  for(const v of sim.sectorRecords.get('gulf:'+i).visitors)subjects.set(v.speciesId,v);
+ }
+ sim.agents=[];sim.carcasses=[];sim.step=()=>{};sim.ensureSectorsAround=()=>{};
+ view.renderer.setClearColor(0x377989);
+ portrait=new Scene();portrait.add(fauna.mesh,fauna.softMesh);
+}
+document.querySelector('button').onclick=()=>{
+ try{
+  if(!view)setup();
+  main.replaceChildren();
+  for(const [name,v] of subjects){
+   for(let i=0;i<8;i++)stepVisitors([v],.05,{land,windX:4,windZ:0,seaLevel:0});
+   const ray=name==='cownose-ray',sail=name==='portuguese-man-o-war';
+   const target=new Vector3(v.x,v.y-v.size*(ray?0:sail?1.65:name==='moon-jelly'?.3:1.35),v.z);
+   view.camera.position.copy(target).addScaledVector(new Vector3(Math.cos(v.yaw+(sail?1.43:1.1)),ray?1.55:name==='moon-jelly'?.94:.28,Math.sin(v.yaw+(sail?1.43:1.1))).normalize(),v.size*(sail?10:ray?5:8));
+   view.camera.lookAt(target);view.camera.fov=34;view.camera.updateProjectionMatrix();
+   fauna.sim.sectorRecords=new Map([['study',{visitors:[v]}]]);
+   fauna.update(land,view.camera,null,null,0,null);
+   view.renderer.render(portrait,view.camera);
+   const fig=document.createElement('figure'),caption=document.createElement('figcaption'),image=new Image();
+   caption.textContent=name.replaceAll('-',' ')+' · '+fauna.ellipsoids.length+' splats';
+   image.src=canvas.toDataURL();fig.append(image,caption);main.append(fig);
+  }
+  const gl=view.renderer.getContext();
+  output.textContent='Graphics error '+gl.getError()+' · context '+(gl.isContextLost()?'lost':'ready');
+ }catch(e){output.textContent=e.stack;}
+};
+</script>
