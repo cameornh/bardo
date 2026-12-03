@@ -4,6 +4,7 @@ const sat=x=>Math.max(0,Math.min(1,x));
 const windowAt=(day,start,end,ramp)=>sat((day-start)/ramp)*sat((end-day)/ramp);
 const summer=day=>windowAt(day,171,310,19);
 const cricket='sand-field-cricket', cone='marsh-conehead';
+export const singingInsects=new WeakSet();
 export const insectSounds=new Set([cricket,cone]);
 
 // Relative stage abundance across the island. The cricket has overlapping
@@ -56,7 +57,11 @@ export function seedCallSites(land,atShore,mid,swales,rng){
   if(marsh?(clearance<-.22||clearance>.55||e.moisture<.55||e.salinity>.29):
    (clearance<.28||e.moisture>.62||e.salinity>.46||e.sandMobility>1.8))return;
   if(sites.some(s=>(s.x-x)**2+(s.z-z)**2<12))return;
-  sites.push({kind,x,z,y:bed+(marsh?.55+.45*rng():.04),rank:rng(),voice:Math.floor(3*rng())});
+  const perch=marsh?.55+.45*rng():0,rank=rng(),voice=Math.floor(3*rng());
+  sites.push({kind,x,z,bed,y:bed+(perch||.007),rank,voice,homeX:x,homeZ:z,perch,
+   yaw:rank*31,phase:rank*57,alarm:0,hop:0,rest:3+rank*8,travel:0,
+   commonName:marsh?'Marsh conehead':'Sand field cricket',
+   scientific:marsh?'Neoconocephalus palustris':'Gryllus firmus'});
  }
  for(let i=0;i<32;i++)candidate(cricket,17+31*rng(),mid+47*(rng()-.5));
  for(const b of swales)for(let i=0;i<9;i++)candidate(cone,b.d+18*(rng()-.5),b.a+8*(rng()-.5));
@@ -73,28 +78,166 @@ export function chorus(eco,climate,wind,rain){
  };
 }
 
-// Four separated pulses per chirp around 3.6 kHz (G. firmus). The conehead
-// produces a sustained noisy band near 10 kHz with a slow attack.
+// Sites double as the individuals representing each sector's population.
+// Only the physical player disturbs them. Moving the editor camera is silent.
+export function stepInsects(sites,dt,ctx){
+ const {land,ecology,seaLevel,time}=ctx,player=ctx.stimuli.player;
+ if(!ecology?.insects)return;
+ for(const a of sites){
+  const marsh=a.kind===cone,stock=ecology.insects[a.kind];
+  const adults=sat(stock.adults*(marsh?2:1.8));
+  a.adult=a.rank<adults;
+  a.present=a.adult||a.rank<adults+(1-adults)*stock.nymphs;
+  if(!a.present||a.carried)continue;
+  const dx=player?a.x-player.x:0,dz=player?a.z-player.z:0;
+  const distance=player&&Math.abs(a.y-player.y)<2.3?Math.hypot(dx,dz):Infinity;
+  const startle=.84+.32*a.rank+.09*Math.min(6,player?.speed??0);
+  a.alarm=Math.max(0,a.alarm-dt);
+  if(distance<startle){
+   a.alarm=3+5*a.rank;
+   a.travel=0;
+   if(!marsh&&distance<startle*.53&&a.hop<=0){
+    a.yaw=Math.atan2(dz,dx)+.42*Math.sin(a.phase);
+    a.hop=.32;
+   }
+  }
+  a.phase=(a.phase+dt*(2+a.voice*.35))%(2*Math.PI);
+  if(marsh){
+   // Retreat down the sheltered side of the same stem, above the flood line.
+   const target=Math.max(seaLevel+.055,a.bed+a.perch*(a.alarm>0?.42:1));
+   const delta=Math.max(-dt*.85,Math.min(dt*.13,target-a.y));
+   a.y+=delta;
+   a.travel=Math.abs(delta)>.00001?1:0;
+   if(a.travel)a.gait=((a.gait??0)+delta*190)%(2*Math.PI);
+   a.state=a.travel?'climbing':a.alarm?'hiding':'perched';
+  }else{
+   a.rest-=dt;
+   if(!a.alarm&&a.rest<=0){
+    a.rest=8+5*Math.sin(a.phase);
+    a.travel=.55+.35*a.rank;
+    const homeward=(a.x-a.homeX)**2+(a.z-a.homeZ)**2>.25;
+    a.yaw=homeward?Math.atan2(a.homeZ-a.z,a.homeX-a.x):a.phase;
+   }
+   const stride=a.hop>0?Math.min(dt,a.hop)*1.22:Math.min(dt,a.travel)*.084;
+   a.travel=Math.max(0,a.travel-dt);
+   a.hop=Math.max(0,a.hop-dt);
+   if(stride){
+    const x=a.x+stride*Math.cos(a.yaw),z=a.z+stride*Math.sin(a.yaw);
+    const bed=land.height(x,z);
+    if(bed>seaLevel+.015){a.x=x;a.z=z;a.bed=bed;}
+    a.gait=((a.gait??0)+stride*270)%(2*Math.PI);
+   }
+   a.y=a.bed+.007+.105*Math.sin(Math.PI*a.hop/.32);
+   a.state=a.hop?'jumping':a.alarm?'still and alert':a.travel?'foraging':'resting';
+  }
+  // Refresh stationary terrain samples in staggered batches after sculpting.
+  if(Math.floor(time*3+a.rank)!==Math.floor((time-dt)*3+a.rank))a.bed=land.height(a.x,a.z);
+  a.present=a.bed>seaLevel-(marsh?.22:0);
+ }
+}
+
+export function canSing(a){
+ return a.present&&a.adult&&!a.carried&&!a.alarm&&!a.travel&&!a.hop;
+}
+
+// SINA 481ss2 (24.8 C): ~22 ms half-widths, widening pulse intervals.
+// 186ss (26 C): noisy high band with a strong ~279 Hz envelope and harmonic.
 export function insectSignal(kind,random,rate,variant){
  const marsh=kind===cone,heat=Math.floor(variant/3),tau=2*Math.PI;
- const period=.57-.058*heat+.016*random();
+ const period=.51*Math.pow(.87,heat-2)+.009*random();
  const length=marsh?3.7+.6*random():period*(3+variant%3);
  const samples=new Float32Array(Math.ceil(rate*length));
- const hz=Math.min(rate*.42,(marsh?9900:3590)+65*random()+22*(heat-2));
- let phase=0,wander=0,x=0,y=0;
- const decay=Math.exp(-tau*360/rate),pole=2*decay*Math.cos(tau*hz/rate);
- for(let i=0;i<samples.length;i++){
-  const t=i/rate;
-  if(marsh){
+ if(marsh){
+  const hz=Math.min(rate*.41,9570+135*random()+35*(heat-2));
+  const decay=Math.exp(-tau*720/rate),pole=2*decay*Math.cos(tau*hz/rate);
+  const pulses=279+24*(heat-2)+3*random();
+  let x=0,y=0,stroke=0;
+  for(let i=0;i<samples.length;i++){
+   const t=i/rate;
    const z=pole*x-decay*decay*y+(1-decay)*random();
    y=x;x=z;
-   samples[i]=.42*z*sat(t/1.25)*sat((length-t)/.09)*(.88+.12*Math.sin(t*14));
-  }else{
-   const pulse=(t%period)/(period*.154),u=pulse%1;
-   wander=.987*wander+random();
-   phase+=tau*(hz+2*wander+24*u)/rate;
-   if(pulse<4&&u<.55)samples[i]=.21*(pulse<1?.56:1)*Math.sin(Math.PI*u/.55)**2*Math.sin(phase);
+   stroke+=(pulses+3*Math.sin(13*t)+6*random())/rate;
+   const envelope=.18+.82*(.5+.5*Math.cos(tau*stroke))**2;
+   samples[i]=.34*z*sat(t/1.05)*sat((length-t)/.045)*envelope;
+  }
+ }else{
+  const hz=3618+32*random()+18*(heat-2);
+  for(let start=0;start<length-.5*period;start+=period*(1+.038*random())){
+   const offsets=[0,.060,.126,.203],width=.045*period/.51;
+   for(let j=0;j<offsets.length;j++){
+    const first=Math.round((start+offsets[j]*period/.51)*rate);
+    const amp=.21*([.75,.92,1,.91][j]+.06*random());
+    let phase=0;
+    for(let k=0;k<width*rate&&first+k<samples.length;k++){
+     const u=k/(width*rate);
+     phase+=tau*(hz+70*(.5-u)+16*random())/rate;
+     samples[first+k]=amp*Math.sin(Math.PI*u)**2*Math.sin(phase);
+    }
+   }
   }
  }
  return samples;
+}
+
+// Body coordinates in millimetres, along the spine, lateral and dorsal.
+// Coneheads grip an emergent blade with the cone pointing up the stem.
+export function drawInsects(sites,camera,limit,out,span){
+ for(const a of sites){
+  if(!a.present)continue;
+  const distance=camera?Math.hypot(a.x-camera.x,a.y-camera.y,a.z-camera.z):0;
+  if(distance>Math.min(limit,15))continue;
+  const marsh=a.kind===cone,scale=.001*(a.adult?1:.62)*(.96+.04*a.voice);
+  const fx=Math.cos(a.yaw),fz=Math.sin(a.yaw);
+  const body=marsh?[.32,.48,.085]:[.048,.028,.021];
+  const wing=marsh?[.45,.61,.12]:[.14,.072,.032];
+  const edge=marsh?[.72,.75,.26]:[.36,.19,.079];
+  const dark=[.022,.014,.012];
+  function point(u,v,h){
+   const forward=scale*(marsh?h:u),side=v*scale;
+   return [a.x+fx*forward-fz*side,a.y+scale*(marsh?u:h),a.z+fz*forward+fx*side];
+  }
+  function line(from,to,width,color,flat=1){
+   span(out,...point(...from),...point(...to),scale*width,...color,1,.09,0,flat,.48,0,0,marsh?-.01:.01);
+  }
+  if(marsh){
+   // Keep stem segments short enough that a macro view cannot cull the
+   // entire perch when the midpoint of a tall blade passes behind the eye.
+   const root=(a.bed-a.y)/scale,tip=(a.bed+a.perch+.16-a.y)/scale;
+   const count=Math.ceil((tip-root)*scale/.13);
+   for(let i=0;i<count;i++){
+    const u=root+(tip-root)*i/count,v=root+(tip-root)*(i+1)/count;
+    line([u-6,-.7,-8],[v+6,-.7,-8],3.7,[.24,.36,.055]);
+   }
+   line([root+.31*(tip-root),0,-8],[tip-115,98,-55],4,body,.34);
+  }
+  const tail=marsh?-21:-14;
+  line([tail,0,0],[7,0,0],marsh?3.2:4.5,body,.89);
+  line([3,0,0],[11,0,0],4.2,body);
+  line([9,0,0],[16,0,0],3.7,body);
+  if(marsh)line([13,0,0],[22,0,1],2.3,wing);
+  for(const side of [-1,1]){
+   const lift=singingInsects.has(a)?3+1.1*Math.sin(a.phase*34):0;
+   const back=a.adult?tail-(marsh?9:0):-5;
+   line([6,side*2,3],[back,side,1+lift],2.55,wing,.55);
+   if(distance>4)continue;
+   line([12,side*3,1],[14,side*3,1],1.42,dark);
+   line([13,side*4.2,1.35],[13.4,side*4.2,1.35],.31,[.84,.78,.55]);
+   line([5,side*3,4],[back,side,1.6+lift],.37,edge);
+   const sweep=side*(15+5*Math.sin(a.phase+side));
+   line([14,side*2,2],[27,sweep*.42,10],.39,edge);
+   const bend=[marsh?44:36,sweep*.8,11+2*Math.cos(a.phase)];
+   line([27,sweep*.42,10],bend,.31,body);
+   line(bend,[marsh?65:44,sweep,7+4*Math.cos(a.phase)],.24,body);
+   if(!marsh)line([-11,side*2,0],[-21,side*5,2],.55,edge);
+   for(let j=0;j<3;j++){
+    const stride=a.travel?side*Math.sin(a.gait+j*Math.PI):0;
+    const hip=8-5*j,rear=j===2;
+    const knee=[rear?tail:hip+4-3*j,side*(rear?8:7),rear?10:1];
+    const foot=[(rear?(a.hop?-30:-6):15-14*j)+stride*3,side*(marsh?2.5:12),-7+Math.max(0,stride)*2];
+    line([hip,side*2,0],knee,rear?1.75:.67,rear?wing:body);
+    line(knee,foot,rear?.69:.48,body);
+    line(foot,[foot[0]+4,foot[1]*.8,-7],.4,edge);
+   }
+  }
+ }
 }

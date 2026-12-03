@@ -1,4 +1,4 @@
-import {chorus,insectSounds} from './coastal-insects.js';
+import {singingInsects,canSing,chorus,insectSounds} from './coastal-insects.js';
 import {Vector3} from 'three';
 import {workSound} from './sound-work.js';
 import {motionSound,surfaceSound,workLevel} from './sound-contacts.js';
@@ -352,10 +352,13 @@ export class StudioSound{
    bubbles=spatialVoice(ctx,this.medium,signalBelow,ear,submerged,{...route,echoes:[]},level*.78,pitch,null,radius);
   }
   this.heard[kind]=(this.heard[kind]??0)+1;
-  const voice={source,priority,owners:event?.owners,hasEchoes:path.echoes.length>0,track:(listener,route)=>{
+  const caller=insectSounds.has(kind)?point:null;
+  if(caller)singingInsects.add(caller);
+  const voice={source,priority,caller,owners:event?.owners,hasEchoes:path.echoes.length>0,track:(listener,route)=>{
    audio.track(listener,route);
    if(bubbles)bubbles.track(listener,this.acoustics.transport(listener,submerged,event.owners));
   },stop:()=>{
+   if(caller)singingInsects.delete(caller);
    clearTimeout(voice.timer);audio.stop();bubbles?.stop();this.voices.delete(voice);
   }};
   this.voices.add(voice);voice.timer=setTimeout(voice.stop,(Math.max(audio.duration,bubbles?.duration??0)+.10)*1000);
@@ -429,6 +432,9 @@ export class StudioSound{
    this.play('thunder',{x:bolt.x,y:bolt.groundY+(bolt.cloudY-bolt.groundY)*.18,z:bolt.z},{},1,2);
   }
   const fauna=view.mode==='world'&&view.garden?.fauna?.sim;
+  for(const voice of this.voices){
+   if(voice.caller&&(!running||!fauna||!canSing(voice.caller)))voice.stop();
+  }
   if(running&&fauna&&now>=this.nextAnimals){
    this.nextAnimals=now+45;
    this.activity.animals(fauna,ear,view.sea,view.groundSurface,view.waterMaterial,this.report,view.library?.materials);
@@ -550,11 +556,14 @@ export class StudioSound{
   const climate=sim.land?.climate,eco=sim.ecology;
   if(!climate||!eco?.insects||!sim.sectorRecords)return;
   const activity=chorus(eco,climate,speed,this.view.garden.weather?.rainIntensity??0);
+  for(const voice of this.voices??[]){
+   if(voice.caller&&activity[voice.caller.kind]<=voice.caller.rank)voice.stop();
+  }
   if(!Object.values(activity).some(Boolean))return;
   let chosen,level=0,best=0;
   for(const sector of sim.sectorRecords.values())for(const s of sector.callSites??[]){
    const availability=activity[s.kind]-s.rank;
-   if(availability<=0||t<(this.callTimes.get(s)??0))continue;
+   if(!canSing(s)||availability<=0||t<(this.callTimes.get(s)??0))continue;
    const d=ear.distanceTo(s);
    if(d>=15)continue;
    const bed=sim.land.height(s.x,s.z),marsh=s.kind==='marsh-conehead';
@@ -564,9 +573,10 @@ export class StudioSound{
    if(gain>.008&&gain/(1+d)>best){chosen=s;level=gain;best=gain/(1+d);}
   }
   if(!chosen)return;
-  const variant=chosen.voice+3*clamp(Math.round((climate.airTemperature-16)/4),0,4);
-  this.play(chosen.kind,chosen,{},level,.04,variant);
-  this.callTimes.set(chosen,t+7+4*(1+this.random()));
+  const reference=chosen.kind==='marsh-conehead'?26:24.8;
+  const variant=chosen.voice+3*clamp(2+Math.round((climate.airTemperature-reference)/4),0,4);
+  if(!this.play(chosen.kind,chosen,{},level,.04,variant))return;
+  this.callTimes.set(chosen,t+5.3+1.6*(1+this.random()));
   this.nextInsect=t+2.8+1.2*(1+this.random());
  }
  updateBirds(sim,ear,t,localSpeed){

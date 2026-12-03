@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Vector3} from 'three';
 import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
-import {CoastalFaunaSim} from '../src/asset-studio/coastal-fauna.js';
+import {CoastalFaunaSim,collectFaunaEllipsoids} from '../src/asset-studio/coastal-fauna.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
-import {advanceInsects,chorus} from '../src/asset-studio/coastal-insects.js';
+import {advanceInsects,canSing,chorus,stepInsects} from '../src/asset-studio/coastal-insects.js';
 import {advanceDrifters} from '../src/asset-studio/gulf-recruitment.js';
 import {StudioSound} from '../src/asset-studio/studio-sound.js';
 import {synthesize} from '../src/asset-studio/sound-synthesis.js';
@@ -91,4 +91,52 @@ test('two annual cycles retain a winter egg bank, summer singers and alternating
   if(day===210)assert.ok(p.adults>.04&&nettle.adult>moon.adult);
   if(day===320)assert.ok(moon.adult>nettle.adult);
  }
+});
+
+test('individual singers render, hush, retreat and recover independently of camera position',()=>{
+ const land=new Wetland(2187),sim=new CoastalFaunaSim(2187),ecology=habitat();
+ land.climate={...land.climate,...night};
+ sim.spawn(land);sim.step(.04,land,null,null,ecology);
+ const sites=[...sim.sectorRecords.values()].flatMap(s=>s.callSites);
+ for(const kind of [cricket,cone]){
+  const a=sites.find(s=>s.kind===kind&&canSing(s)),before={...a};
+  const fixture={sectorRecords:new Map([[0,{callSites:[a]}]]),land,agents:[]};
+  const rows=collectFaunaEllipsoids(fixture,new Vector3(a.x,a.y+.2,a.z));
+  assert.ok(rows.length>=25&&rows.every(row=>Object.values(row).every(Number.isFinite)));
+  assert.deepEqual(a,before);
+  const ctx={land,ecology,seaLevel:0,stimuli:sim.stimuli,time:0};
+  const advance=n=>{for(let i=0;i<n;i++){ctx.time+=.04;stepInsects([a],.04,ctx);}};
+  sim.stimuli.setPlayer({x:a.x+.12,y:a.y+1.5,z:a.z},.04);
+  advance(4);
+  assert.equal(canSing(a),false);
+  if(kind===cricket)assert.ok(a.y>before.y+.06&&a.x<before.x);
+  else assert.ok(a.y<before.y-.08&&a.x===before.x);
+  sim.stimuli.setPlayer(null,.04);
+  advance(260);
+  assert.ok(canSing(a));
+  if(kind===cone)assert.ok(Math.abs(a.y-before.y)<.001);
+  else assert.ok(Math.abs(a.y-land.height(a.x,a.z)-.007)<.001);
+  a.adult=false;
+  assert.equal(canSing(a),false);
+ }
+});
+
+test('recorded cricket pulse spacing widens and the conehead buzz has rapid wing strokes',()=>{
+ const render=id=>synthesize(id,{},.04,72442,24000,undefined,0,1,undefined,7);
+ const chirp=render(cricket),starts=[];
+ for(let i=0;i<10000;i++)if(Math.abs(chirp[i])>.035&&(!starts.length||i-starts.at(-1)>1100))starts.push(i);
+ assert.equal(starts.length,4);
+ const intervals=starts.slice(1).map((s,i)=>(s-starts[i])/24);
+ assert.ok(intervals[0]>55&&intervals[2]<84&&intervals[0]<intervals[1]&&intervals[1]<intervals[2]);
+ const buzz=render(cone);
+ function modulation(hz){
+  let re=0,im=0;
+  for(let i=24000;i<48000;i++){
+   const angle=2*Math.PI*hz*i/24000;
+   re+=Math.cos(angle)*buzz[i]**2;im+=Math.sin(angle)*buzz[i]**2;
+  }
+  return Math.hypot(re,im);
+ }
+ const peak=Math.max(...Array.from({length:15},(_,i)=>modulation(272+i)));
+ assert.ok(peak>4*Math.max(modulation(230),modulation(320)));
 });

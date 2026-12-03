@@ -1,0 +1,67 @@
+<!doctype html><meta charset="utf-8"><title>Shell Island · Night insects</title>
+<style>body{background:#203035;color:white;font:14px system-ui}main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:920px;gap:10px}aside{position:absolute;left:-700px;width:440px;height:330px}img{display:block;width:100%}figure{margin:0}button,figcaption{margin:6px 0}</style>
+<button>Inspect night insects</button> <output>Select a species to hear its synthesized call.</output>
+<aside><canvas></canvas></aside><main></main>
+<script type="module">
+import {Scene,Vector3} from 'three';
+import {StudioView} from '../src/asset-studio/view.js';
+import {Wetland} from '../src/asset-studio/wetland.js';
+import {seedLibrary} from '../src/asset-studio/model.js';
+import {synthesize} from '../src/asset-studio/sound-synthesis.js';
+import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
+let audio,source;
+function listen(kind){
+ audio??=new AudioContext();
+ audio.resume();source?.stop();
+ const samples=synthesize(kind,{},.04,91,24000,undefined,0,1,undefined,7);
+ source=audio.createBufferSource();
+ source.buffer=audio.createBuffer(1,samples.length,24000);
+ source.buffer.copyToChannel(samples,0);
+ source.connect(audio.destination);source.start();
+}
+const canvas=document.querySelector('canvas'),output=document.querySelector('output'),main=document.querySelector('main');
+let view,fauna,land,portrait,subjects;
+function setup(){
+ view=new StudioView(canvas,()=>{},()=>{},{liveStudio:true,preserveDrawingBuffer:true});
+ land=new Wetland(2187);
+ const library=seedLibrary();library.families??=[];
+ view.setLandscape(land,library);
+ fauna=view.garden.fauna;
+ const sim=fauna.sim;
+ subjects=new Map();
+ land.climate={...land.climate,dayOfYear:220,solarHour:23,airTemperature:24};
+ const ecology=new CoastalEcologySim();
+ ecology.reset(2187,land.climate);
+ sim.spawn(land);sim.step(.04,land,null,null,ecology);
+ for(const sector of sim.sectorRecords.values())for(const a of sector.callSites??[]){
+  if(a.present&&a.adult)subjects.set(a.commonName,a);
+ }
+ sim.agents=[];sim.carcasses=[];sim.step=()=>{};sim.ensureSectorsAround=()=>{};
+ view.renderer.setClearColor(0x377989);
+ portrait=new Scene();portrait.add(fauna.mesh,fauna.softMesh);
+}
+document.querySelector('button').onclick=()=>{
+ try{
+  if(!view)setup();
+  main.replaceChildren();
+  for(const [name,v] of subjects){
+   const target=new Vector3(v.x,v.y+(v.perch?.016:0),v.z);
+   const angle=v.yaw+1.36;
+   view.camera.position.copy(target).addScaledVector(new Vector3(Math.cos(angle),.36,Math.sin(angle)),v.perch?.19:.125);
+   view.camera.near=.005;
+   view.camera.lookAt(target);view.camera.fov=34;view.camera.updateProjectionMatrix();
+   fauna.sim.sectorRecords=new Map([['study',{callSites:[v]}]]);
+   fauna.update(land,view.camera,null,null,0,null);
+   view.renderer.render(portrait,view.camera);
+   const fig=document.createElement('figure'),caption=document.createElement('figcaption'),image=new Image();
+   const button=document.createElement('button');
+   button.textContent='Listen to '+name.toLowerCase();
+   button.onclick=()=>listen(v.kind);
+   caption.append(button);
+   image.src=canvas.toDataURL();fig.append(image,caption);main.append(fig);
+  }
+  const gl=view.renderer.getContext();
+  output.textContent='Graphics error '+gl.getError()+' · context '+(gl.isContextLost()?'lost':'ready');
+ }catch(e){output.textContent=e.stack;}
+};
+</script>

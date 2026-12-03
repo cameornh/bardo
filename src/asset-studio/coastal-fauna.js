@@ -1,4 +1,4 @@
-import {seedCallSites} from './coastal-insects.js';
+import {singingInsects,seedCallSites,stepInsects,drawInsects} from './coastal-insects.js';
 import {seedVisitors,stepVisitors,drawVisitors} from './gulf-visitors.js';
 import {archiveSector, exchange, openSector, rememberSector} from './coastal-population.js';
 import {advanceGaze} from './animal-attention.js';
@@ -1301,7 +1301,8 @@ export class CoastalFaunaSim {
     });
    }
    const saved=this.archive.get(secKey);
-   this.sectorRecords.get(secKey).callSites=seedCallSites(land,worldAtShore,aMid,swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,822)));
+   this.sectorRecords.get(secKey).callSites=(saved && this.bioHours-saved.hour<24 ? saved.callSites : null)
+    ??seedCallSites(land,worldAtShore,aMid,swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,822)));
    this.sectorRecords.get(secKey).visitors=(saved && this.bioHours-saved.hour<24 ? saved.visitors : null)
     ??seedVisitors(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,727)));
    finishSector();
@@ -1639,6 +1640,7 @@ export class CoastalFaunaSim {
    };
 
    if(dt>0)for(const sector of this.sectorRecords.values()){
+    if(sector.callSites)stepInsects(sector.callSites,dt,ctx);
     if(sector.visitors)stepVisitors(sector.visitors,dt,ctx);
    }
    for (let i = 0; i < this.agents.length; i++) {
@@ -1877,6 +1879,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
 
  drawNurseries(sim,cameraPos,maxDist,out,pushEllipsoid);
  for(const rec of sim.sectorRecords?.values()??[]){
+  if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment);
   if(rec.visitors)drawVisitors(rec.visitors,cameraPos,maxDist,out,groundContact?.land?groundContact:sim.land,pushEllipsoid,pushSegment);
  }
 
@@ -3019,6 +3022,16 @@ export class CoastalFaunaView {
  pick(ray, nearest) {
   const p = new T.Vector3();
   const closest = new T.Vector3();
+  for(const sector of this.sim.sectorRecords.values())for(const a of sector.callSites??[]){
+   if(!a.present)continue;
+   p.set(a.x,a.y,a.z);
+   if(p.distanceToSquared(ray.origin)>225||ray.distanceSqToPoint(p)>.026**2)continue;
+   ray.closestPointToPoint(p,closest);
+   const distance=closest.distanceTo(ray.origin);
+   if(nearest&&nearest.distance<=distance)continue;
+   nearest={point:closest.clone(),normal:closest.clone().sub(p).normalize(),distance,
+    materialId:'insect-chitin',propLabel:a.commonName+' ('+a.scientific+') · '+(a.adult?'':'nymph · ')+(singingInsects.has(a)?'calling':a.state)};
+  }
   for (const a of this.sim.agents) {
    if (!a.emerged || a.visibility < 0.15) continue;
    p.set(a.x, a.y, a.z);
