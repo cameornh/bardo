@@ -1038,6 +1038,7 @@ const propsVertex = benthicPoseGLSL + coastalCovarianceFrame + /* glsl */`
  uniform vec2 viewport;
  varying vec2 uvG;varying vec4 vBrushUV;
  varying vec2 vDustHeight;
+  varying vec4 vEyeLocal;varying vec3 vRayLocal;
  varying vec3 worldPos,vFrontOffset,vBaseCol,vSurfNorm,vDomeNormal;
  varying float vFade,vSoft,vRough,vHaze;
  void main(){
@@ -1054,11 +1055,49 @@ const propsVertex = benthicPoseGLSL + coastalCovarianceFrame + /* glsl */`
   float z=-v.z;
   float lA=length(A),lB=length(B),lC=length(C);
   float reach=1.78*(lA+lB+lC);
-  if(z<.03||any(greaterThan(abs(v.xy),(z+reach)/vec2(projectionMatrix[0][0],projectionMatrix[1][1])+reach))){
-   gl_Position=vec4(2.,2.,2.,1.);return;
-  }
+  vec2 focal=vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
+  float nearDepth=projectionMatrix[3][2]/(projectionMatrix[2][2]-1.);
   mat3 M=mat3(A,B,C);
   mat3 basis=mat3(viewMatrix)*M;
+  vec3 depthAxes=vec3(basis[0].z,basis[1].z,basis[2].z);
+  float depthExtent=1.78*length(depthAxes);
+  if(z+depthExtent<=nearDepth||any(greaterThan(abs(v.xy),(z+reach)/focal+reach))){
+   gl_Position=vec4(2.,2.,2.,1.);return;
+  }
+  vBaseCol=tint;
+  vRough=propColor.a;
+  vFade=fade;
+  bool coated=benthicStroke.w<-.5;
+  vec2 grainFrequency=vec2(length(propAxisA)*2.4,length(propAxisB)*7.);
+  mat3 gradients=gaussianGradientFrame(M);
+  // A single tangent projection can expand without bound when the camera
+  // grazes a long Gaussian. Bound the visible volume first, then intersect
+  // each pixel ray in its unit covariance space.
+  if(z<nearDepth+8.*depthExtent){
+   if(abs(determinant(basis))<=max(1.e-28,1.e-7*lA*lB*lC)){
+    gl_Position=vec4(2.,2.,2.,1.);return;
+   }
+   vec2 halfXY=1.78*sqrt(basis[0].xy*basis[0].xy+basis[1].xy*basis[1].xy+basis[2].xy*basis[2].xy);
+   float frontZ=max(nearDepth,z-depthExtent),backZ=z+depthExtent;
+   vec2 low=v.xy-halfXY,high=v.xy+halfXY,shift=projectionMatrix[2].xy;
+   vec2 lo=max(vec2(-1.),min(low/frontZ,low/backZ)*focal-shift);
+   vec2 hi=min(vec2(1.),max(high/frontZ,high/backZ)*focal-shift);
+   if(any(greaterThanEqual(lo,hi))){gl_Position=vec4(2.,2.,2.,1.);return;}
+   vec2 ndc=mix(lo,hi,position.xy*.5+.5);
+   vec3 rayView=vec3((ndc+shift)/focal,-1.);
+   mat3 toLocal=inverse(basis);
+   vEyeLocal=vec4(toLocal*(-v.xyz),1.);
+   vRayLocal=toLocal*rayView;
+   worldPos=rayView*mat3(viewMatrix);
+   vBrushUV=vec4(propCenter.xz*.37,grainFrequency);
+   vDustHeight=coated?vec2(-2.-benthicStroke.w+dot(vEyeLocal.xyz,benthicStroke.xyz),dot(vRayLocal,benthicStroke.xyz)):vec2(2.,0.);
+   vSurfNorm=coated?gradients*vEyeLocal.xyz:C/max(1.e-9,lC);
+   vDomeNormal=coated?gradients*vRayLocal:vec3(0.);
+   vHaze=1.-exp(-dist*.00028);
+   uvG=vec2(0.);vFrontOffset=vec3(0.);
+   gl_Position=vec4(ndc,0.,1.);return;
+  }
+  vEyeLocal=vec4(0.);vRayLocal=vec3(0.);
   vec3 px=vec3(1.,0.,v.x/z)*basis*(.5*projectionMatrix[0][0]*viewport.x/z);
   vec3 py=vec3(0.,1.,v.y/z)*basis*(.5*projectionMatrix[1][1]*viewport.y/z);
   float xx=dot(px,px)+.20,yy=dot(py,py)+.20,xy=dot(px,py);
@@ -1068,9 +1107,7 @@ const propsVertex = benthicPoseGLSL + coastalCovarianceFrame + /* glsl */`
   vec2 off=vec2(a*uvG.x,b*uvG.x+minor*uvG.y);
   vec3 sCoord=px*(uvG.x/a)+(py-px*(b/a))*(uvG.y/minor);
   worldPos=centerW+M*sCoord;
-  mat3 gradients=gaussianGradientFrame(M);
   vec3 front=gaussianFront(gradients,normalize(cameraPosition-centerW));
-  vec2 grainFrequency=vec2(length(propAxisA)*2.4,length(propAxisB)*7.);
   vBrushUV=vec4(propCenter.xz*.37+sCoord.xy*grainFrequency,front.xy*grainFrequency);
   vFrontOffset=M*front;
   vec3 uHat=A/max(1e-5,lA),vHat=B/max(1e-5,lB),nHat=C/max(1e-5,lC);
@@ -1079,10 +1116,7 @@ const propsVertex = benthicPoseGLSL + coastalCovarianceFrame + /* glsl */`
   // A round living axis has continuous shading across internodes.
   float living=step(1.,benthicStroke.w);
   vSurfNorm=normalize(mix(vSurfNorm,vec3(0.,1.,0.),living*.45));
-  vBaseCol=tint;
-  vRough=propColor.a;
   vHaze=1.-exp(-length(cameraPosition-worldPos)*.00028);
-  bool coated=benthicStroke.w<-.5;
   vDustHeight=coated?vec2(-2.-benthicStroke.w+dot(sCoord,benthicStroke.xyz),dot(front,benthicStroke.xyz)):vec2(2.,0.);
   // Coated wood is solid. Evaluate its rounded surface at the same point used
   // for pigment, depth and illumination. Other marks keep their authored normal.
@@ -1091,7 +1125,6 @@ const propsVertex = benthicPoseGLSL + coastalCovarianceFrame + /* glsl */`
    vSurfNorm=gradients*sCoord;vDomeNormal=gradients*front;
   }
   vec3 vViewPos=(viewMatrix*vec4(worldPos,1.)).xyz;
-  vFade=fade;
   vec4 clip=projectionMatrix*v;
   clip.xy+=off*2./viewport*clip.w;
   vec4 pointClip=projectionMatrix*vec4(vViewPos,1.);
@@ -1238,30 +1271,43 @@ export class CoastalPropsView {
    varying vec2 uvG;varying vec4 vBrushUV;
    uniform float benthicDatum,rootDustAmount;uniform vec3 rootSandColor;
    varying vec2 vDustHeight;
+  varying vec4 vEyeLocal;varying vec3 vRayLocal;
    varying vec3 worldPos,vFrontOffset,vBaseCol,vSurfNorm,vDomeNormal;
    varying float vFade,vSoft,vRough,vHaze;
    void main(){
     if(vFade<=.02)discard;
 
-    float r2=dot(uvG,uvG);
+    bool closeView=vEyeLocal.w>.5;
+    float r2=dot(uvG,uvG),along=0.,rayLength=1.;
+    vec3 toEye=vec3(0.),closest=vec3(0.);
+    if(closeView){
+     rayLength=length(vRayLocal);
+     toEye=-vRayLocal/rayLength;
+     along=dot(toEye,vEyeLocal.xyz);
+     closest=vEyeLocal.xyz-toEye*along;
+     r2=dot(closest,closest);
+    }
     if(r2>3.1684)discard;
     float surfaceDepth=sqrt(max(0.,${isOpaque ? `${propRadiusSquared}-r2` : '1.-r2/3.1684'}));
-    float mark=coastalMark(vBrushUV.xy+surfaceDepth*vBrushUV.zw),brush=mix(.18,.88,smoothstep(.25,.85,vRough));
+    vec2 grainOffset=closeView?(closest.xy+surfaceDepth*toEye.xy):vec2(surfaceDepth);
+    float mark=coastalMark(vBrushUV.xy+grainOffset*vBrushUV.zw),brush=mix(.18,.88,smoothstep(.25,.85,vRough));
     r2/=1.+mark*.46*brush*brush;
     float w=exp(-.5*r2*(1.+.45*r2));
     ${isOpaque
      ? `if(vSoft>.5)discard;float aa=clamp(fwidth(w),.004,.04);if(w<.22-aa*.35)discard;`
      : `if(vSoft<.5)discard;float fadeAlpha=smoothstep(.02,.35,vFade);float alpha=exp(-.75*r2)*.22*fadeAlpha;if(alpha<.02)discard;`}
-    vec3 surface=worldPos+surfaceDepth*vFrontOffset;
+    float hit=closeView?(along-surfaceDepth)/rayLength:surfaceDepth;
+    vec3 surface=closeView?cameraPosition+hit*worldPos:worldPos+hit*vFrontOffset;
     if(clipWaves&&belowReflector(surface))discard;
     vec4 dclip=projectionMatrix*viewMatrix*vec4(surface,1.);
-    gl_FragDepth=clamp(.5+.5*dclip.z/dclip.w,0.,1.);
+    if(dclip.w<=0.||abs(dclip.z)>dclip.w)discard;
+    gl_FragDepth=.5+.5*dclip.z/dclip.w;
     vec3 painted=coastalDye(vBaseCol,mark,brush);
-    float gap=vDustHeight.x+surfaceDepth*vDustHeight.y;
+    float gap=vDustHeight.x+hit*vDustHeight.y;
     float dust=rootDustAmount*filteredSandDust(gap,.5*fwidth(gap),mark)
      *smoothstep(.025,.38,surface.y-benthicDatum);
     painted=mix(painted,coastalDye(rootSandColor,mark,.38),dust*.87);
-    vec3 normal=normalize(vSurfNorm+vDomeNormal*surfaceDepth);
+    vec3 normal=normalize(vSurfNorm+vDomeNormal*hit);
     vec4 material=vec4(mix(vRough,.91,dust),0.,1.,0.);
     vec3 radiance=dot(vDomeNormal,vDomeNormal)>0.
      ?shadeOriented(painted,normal,surface,material,sampleSunShadow(surface,normal),0.)

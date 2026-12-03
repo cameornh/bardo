@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Close passes along driftwood</title>
+<style>
+ body{font:16px system-ui}
+ #frames{display:flex;flex-wrap:wrap;gap:.65em}
+ figure{margin:0} canvas{width:192px;background:#b6cddd}
+ pre{white-space:pre-wrap}
+</style>
+<button id="run">Check close passes along driftwood</button>
+<pre id="result" role="status"></pre>
+<div id="frames"></div>
+<details><summary>Pixel counts per view</summary><pre id="counts"></pre></details>
+<script type="module" src="./studio-driftwood-bounds.js"></script>
