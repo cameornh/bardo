@@ -18,14 +18,16 @@ export function bladePath(mark){
 // Each section is shared by adjacent faces. The GPU expands it after skinning.
 // A closed section wraps the last face back onto the first without a seam.
 export function sweep(path,steps,sides,vertex,indices){
+ // A three-lane sheet uses the middle lane as a raised midrib.
+ const sheet=sides<=3;
  let previous;
  for(let i=0;i<=steps;i++){
   const t=i/steps,frame=path(t),ring=[];
   for(let j=0;j<sides;j++){
    const a=2*Math.PI*j/sides;
-   ring.push(vertex(frame,t,sides===2?2*j-1:Math.cos(a),sides===2?0:Math.sin(a)));
+   ring.push(vertex(frame,t,sheet?2*j/(sides-1)-1:Math.cos(a),sheet?(sides===3&&j===1?.18:0):Math.sin(a)));
   }
-  if(previous)for(let j=0;j<(sides===2?1:sides);j++){
+  if(previous)for(let j=0;j<(sheet?sides-1:sides);j++){
    const k=(j+1)%sides;
    indices.push(previous[j],ring[j],ring[k],previous[j],ring[k],previous[k]);
   }
@@ -35,18 +37,24 @@ export function sweep(path,steps,sides,vertex,indices){
 
 export function coastalStudy(mode){
  if(mode==='original')return null;
- if(!['chain','ribbon','hybrid'].includes(mode))throw Error('Unknown curve mode');
+ if(!['chain','ribbon','hybrid','coastal'].includes(mode))throw Error('Unknown curve mode');
  return {
   sweep,
   stem({length,right,up,radius,emit}){
    if(mode==='chain')return false;
-   emit(t=>({point:up.clone().multiplyScalar(length*t),tangent:up,side:right,radius:radius*(.85-.18*t)}),3,5);
+   emit(t=>({point:up.clone().multiplyScalar(length*t),tangent:up,side:right,radius:radius*(.85-.18*t)}),mode==='coastal'?(length<.24?1:2):3,5);
    return true;
   },
   leaf({mark,emit,stroke}){
    const path=bladePath(mark);
    if(!path)return false;
    const spans=Math.min(8,3+Math.ceil(3*Math.abs(mark.curl)));
+   if(mode==='coastal'){
+    const broad=mark.width>.12;
+    const segments=(broad?4:2)+Math.ceil(Math.abs(mark.curl)*2);
+    emit(path,segments,mark.materialId.endsWith('-stem')?5:broad?3:2);
+    return true;
+   }
    if(mode!=='chain')emit(path,spans,mark.materialId.endsWith('-stem')?5:2);
    if(mode!=='ribbon'){
     const grain=mode==='hybrid',count=grain?3:spans;
@@ -63,3 +71,7 @@ export function coastalStudy(mode){
   }
  };
 }
+
+const grasses=new Set(['coastal-reed','sea-oats','bitter-panic','railroad-vine','needlerush',
+ 'gulf-bluestem','smooth-cordgrass','saltmeadow-cordgrass','seashore-dropseed','gulf-muhly','broomsedge']);
+export const usesCoastalCurves=asset=>grasses.has(asset?.speciesId);

@@ -1,3 +1,4 @@
+import {coastalStudy,usesCoastalCurves} from './coastal-curves.js';
 import {columnGLSL} from './coastal-water-column.js';
 import {seasonalMarks,plantWindow,growthOnDay,seasonVertex} from './coastal-phenology.js';
 import {coastalDustGLSL} from './coastal-brush.js';
@@ -138,8 +139,8 @@ export function crownGeometry(asset,materials,lod,study=null){
      roots.push(...(hinge?.root??[0,0,0]),hinge?.index??-1);hingeAxes.push(...(hinge?.side??[0,0,0]));
      skins.push(Math.max(0,other),blend,base?index:Math.max(0,child),index);
      quadLods.push(x,z,fade,1.18);
-     colors.push(...tint.clone().multiplyScalar(.82+.18*t+(ringSize===2?.06*x:0)).toArray());
-     optics.push(trans,.72+.24*T.MathUtils.clamp(center.y/crownTop,0,1),ringSize===2?-1:-2,hinge?.season??0);
+     colors.push(...tint.clone().multiplyScalar(.82+.18*t+(ringSize<=3?.06*x:0)).toArray());
+     optics.push(trans,.72+.24*T.MathUtils.clamp(center.y/crownTop,0,1),ringSize<=3?-1:-2,hinge?.season??0);
      return id;
     },target);
    };
@@ -503,12 +504,25 @@ export function crownGeometry(asset,materials,lod,study=null){
   else if(z<.035||any(greaterThan(abs(v.xy),(z+reach)/vec2(projectionMatrix[0][0],projectionMatrix[1][1])+reach))){
    gl_Position=vec4(2.,2.,2.,1.);return;
   }
+  vec2 off=vec2(0.);
+  vec3 local=vec3(0.);
+  float ewa=1.;
+  gaussian=vec2(0.);
+  #ifndef REED_RANGE_ONLY
+   #if REED_LOD == 3
+    vec3 bedNormal=vec3(0.,1.,0.);
+   #else
+    vec3 bedNormal=vec3(-siteSlope.x,1.,-siteSlope.y);
+   #endif
+   vDustSpan=0.;
+  #endif
+  if(!swept){
   mat3 basis=mat3(viewMatrix)*mat3(axis,width,third);
   vec3 px=vec3(1.,0.,v.x/z)*basis*(.5*projectionMatrix[0][0]*viewport.x/z);
   vec3 py=vec3(0.,1.,v.y/z)*basis*(.5*projectionMatrix[1][1]*viewport.y/z);
   #ifdef READ_PROJECTION
    vec4 shape=texelFetch(projectedShape,cell,0);
-   float a=shape.x,b=shape.y,minor=shape.z,ewa=shape.w;
+   float a=shape.x,b=shape.y,minor=shape.z;ewa=shape.w;
   #else
    float xx=dot(px,px),yy=dot(py,py),xy=dot(px,py);
    float a=sqrt(xx+.24),b=xy/a;
@@ -518,7 +532,7 @@ export function crownGeometry(asset,materials,lod,study=null){
    #else
     float minCoverage=.16;
    #endif
-   float ewa=clamp(sqrt(max(0.,xx*yy-xy*xy)/max(.0001,(xx+.24)*(yy+.24)-xy*xy)),minCoverage,1.);
+   ewa=clamp(sqrt(max(0.,xx*yy-xy*xy)/max(.0001,(xx+.24)*(yy+.24)-xy*xy)),minCoverage,1.);
   #endif
   #ifdef WRITE_PROJECTION
    centerBlend=vec4(world,blend);
@@ -541,28 +555,23 @@ export function crownGeometry(asset,materials,lod,study=null){
   #else
    gaussian=quadLod.xy*2.8;
   #endif
-  if(swept){gaussian=vec2(0.);ewa=1.;}
-  vec2 off=vec2(a*gaussian.x,b*gaussian.x+minor*gaussian.y);
+  off=vec2(a*gaussian.x,b*gaussian.x+minor*gaussian.y);
   // Conditional mean of the ellipsoid along the pixel ray. Its far end can
   // pass behind a solid even when the centre of a long blade is in front.
-  vec3 local=px*(gaussian.x/a)+(py-px*(b/a))*(gaussian.y/minor);
-  worldPoint=world+mat3(axis,width,third)*local;
+  local=px*(gaussian.x/a)+(py-px*(b/a))*(gaussian.y/minor);
   #ifndef REED_RANGE_ONLY
-   // The horizon geometry stores lean in siteSlope.xy. Its bed height
-   // belongs to the original stand, including its elevated canopy lobes.
-   #if REED_LOD == 3
-    vec3 bedNormal=vec3(0.,1.,0.);
-   #else
-    vec3 bedNormal=vec3(-siteSlope.x,1.,-siteSlope.y);
-   #endif
-   float bedY=growthPose.w-dot(worldPoint.xz-site.xz,bedNormal.xz);
-   vRootSand.w=worldPoint.y-bedY;
-   float dry=smoothstep(.025,.52,bedY-marineAir.w);
    vec3 hAxes=bedNormal*mat3(axis,width,third);
    vec2 hScreen=vec2(dot(hAxes,px)/a,dot(hAxes,py-px*(b/a))/minor);
    float gy=hScreen.y/minor,gx=(hScreen.x-b*gy)/a;
    float unresolved=max(0.,dot(hAxes,hAxes)-dot(hScreen,hScreen));
    vDustSpan=sqrt(unresolved+.25*(gx*gx+gy*gy));
+  #endif
+  }
+  worldPoint=world+mat3(axis,width,third)*local;
+  #ifndef REED_RANGE_ONLY
+   float bedY=growthPose.w-dot(worldPoint.xz-site.xz,bedNormal.xz);
+   vRootSand.w=worldPoint.y-bedY;
+   float dry=smoothstep(.025,.52,bedY-marineAir.w);
    vRootSand.rgb=mix(dCol,rootSandColor,dry);
   #endif
   #if defined(CRISP_FOLIAGE) && REED_LOD < 2
@@ -618,6 +627,7 @@ export function crownGeometry(asset,materials,lod,study=null){
 
 export class WetlandReeds{
  constructor(view,lighting){
+  this.curves=view.coastalCurves?coastalStudy('coastal'):null;
   this.poses=new T.DataTexture(new Float32Array(16),4,1,T.RGBAFormat,T.FloatType);
   this.angles=new T.DataTexture(new Float32Array(1),1,1,T.RedFormat,T.FloatType);
   this.uniforms={
@@ -652,7 +662,7 @@ export class WetlandReeds{
   const hasLightingSun=lighting.includes('sunDirection');
   const hasFastShadow=hasLightingSun&&lighting.includes('sampleSolidShadowFast');
   const fastDefine=hasFastShadow?'#define HAS_FAST_SUN_SHADOW 1\n':'';
-  this.transparency=new ReedTransparency(this.group,this.uniforms,reedVertex,waveHeight,fastDefine+lighting+medium+coastalDustGLSL+`
+  this.transparency=new ReedTransparency(this.group,this.uniforms,this.curves?'#define CURVE_STUDY 1\n'+reedVertex:reedVertex,waveHeight,fastDefine+lighting+medium+coastalDustGLSL+`
    #if defined(CRISP_FOLIAGE) && REED_LOD < 2
    vec3 botanicalDye(vec3 color){return color*exp2(reedMark*vBrush.z*vec3(.94,.79,.66));}
    #else
@@ -799,13 +809,14 @@ export class WetlandReeds{
    if(!instancedReed(a))continue;
    const meta=this.speciesMeta[variant];
    for(let lod=0;lod<3;lod++){
-    const geo=crownGeometry(a,materials,lod);
+    const geo=crownGeometry(a,materials,lod,this.curves&&usesCoastalCurves(a)?this.curves:null);
     const hasCoreSibling=lod===0&&geo.userData.primaryIndexCount>0&&geo.userData.primaryIndexCount<geo.userData.fullIndexCount;
     const mesh=new T.Mesh(geo,null);
     mesh.userData={variant,subVariant:0,hasSub:false,lod,hasCoreSibling,conform:meta.conform,activeVisible:true,minRootY:-Infinity,fullCount:0,rootYs:null};
     mesh.frustumCulled=false;this.group.add(mesh);
     if(hasCoreSibling){
      const coreGeo=geo.clone();
+     if(geo.userData.curves)coreGeo.userData={...geo.userData};
      coreGeo.setDrawRange(0,geo.userData.primaryIndexCount);
      coreGeo.userData.primaryIndexCount=geo.userData.primaryIndexCount;
      coreGeo.userData.fullIndexCount=geo.userData.primaryIndexCount;

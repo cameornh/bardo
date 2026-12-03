@@ -1,10 +1,13 @@
 import {startStudioApp} from '../src/asset-studio/main.js';
 import {StudioView} from '../src/asset-studio/view.js';
 import {crownGeometry} from '../src/asset-studio/wetland-reeds.js';
-import {coastalStudy} from '../src/asset-studio/coastal-curves.js';
+import {coastalStudy,usesCoastalCurves} from '../src/asset-studio/coastal-curves.js';
 
 const $=id=>document.getElementById(id),panel=$('study'),out=$('readout');
 const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+const live=new URLSearchParams(location.search).get('live')==='1';
+if(live)out.textContent='Nearby grasses, rushes and railroad vines. Drag to orbit, scroll to zoom.';
+if(live)$('mode').querySelector('[value="hybrid"]').replaceWith(new Option('Coastal ribbons and tubes','coastal'));
 let view,draws=0,items=[],playing=false,gl;
 async function wait(n){
  const target=draws+n,start=performance.now();
@@ -21,7 +24,7 @@ function switchMode(mode){
    // Match the live scene's effective draw policy, including templates
    // whose core sibling shares its draw counts with the full geometry.
    const base=cache.get('original').userData;
-   if(mesh.userData.lod0Core||base.fullIndexCount===base.primaryIndexCount){
+   if(mesh.userData.lod0Core||(mode!=='coastal'&&base.fullIndexCount===base.primaryIndexCount)){
     g.userData.fullIndexCount=g.userData.primaryIndexCount;
     g.setDrawRange(0,g.userData.primaryIndexCount);
    }
@@ -152,7 +155,7 @@ $('load').onclick=async()=>{
    const reeds=this.garden.reeds;
    for(const mesh of reeds.group.children){
     const asset=reeds.assets[mesh.userData.variant];
-    if(mesh.userData.lod===0&&['sea-oats','railroad-vine'].includes(asset?.speciesId))
+    if(mesh.userData.lod===0&&(live?usesCoastalCurves(asset):['sea-oats','railroad-vine'].includes(asset?.speciesId)))
      items.push({mesh,asset,cache:new Map([['original',mesh.geometry]])});
    }
    if(items.length&&!reeds.transparency.vertex.startsWith('#define CURVE_STUDY'))reeds.transparency.vertex='#define CURVE_STUDY 1\n'+reeds.transparency.vertex;
@@ -167,7 +170,7 @@ $('load').onclick=async()=>{
   }
  };
  try{
-  await startStudioApp(undefined,{testId:'wetland'});
+  await startStudioApp(undefined,{testId:'wetland',curves:false});
   document.body.prepend(panel);
   const select=$('studio-transect');select.value='foredune';select.dispatchEvent(new Event('change'));
   await wait(4);gl=view.renderer.getContext();

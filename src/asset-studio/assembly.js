@@ -18,7 +18,7 @@ export function reusableContents(source) {
   for (const p of source.parts) {
     entries.push({id:'part:'+p.id,name:'Part · '+p.name});
     for (const [i,m] of (p.marks||[]).entries()) entries.push({
-      id:'detail:'+p.id+':'+m.id,name:p.name+' · '+(m.kind==='dab'?'ellipsoid':'ribbon')+' '+(i+1)
+      id:'detail:'+p.id+':'+m.id,name:p.name+' · '+(m.kind==='dab'?'ellipsoid':m.kind)+' '+(i+1)
     });
   }
   return entries;
@@ -68,6 +68,11 @@ function copyDetail(sourcePart,sourceMark,host,localPoint,library,sample,reach) 
   mark.id=uid();mark.root=site.root;
   mark.axis=v(mark.axis).applyQuaternion(rotation).normalize().toArray();
   mark.up=v(mark.up).applyQuaternion(rotation).normalize().toArray();
+  if(mark.kind==='curve'){
+    const scale=Math.min(sample.size,8/Math.max(.001,...mark.points.flatMap(p=>p.slice(0,3).map(Math.abs))));
+    for(const point of mark.points)for(let k=0;k<3;k++)point[k]*=scale;
+    mark.radius=Math.max(.001,Math.min(1,mark.radius*scale));
+  }
   mark.length=Math.min(4,Math.max(.035,mark.length*sample.size));
   sample.varyMark(mark);
   if (!supportedMark(host,mark,new Map(library.materials.map(m=>[m.id,m])))) throw Error('These materials cannot retain a detail joint.');

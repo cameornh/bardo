@@ -24,10 +24,16 @@ export function validateMarks(part, materials) {
       m.kind = 'ribbon';
     }
     if (!m || typeof m.id !== 'string' || !/^[\w-]{1,100}$/.test(m.id) || ids.has(m.id)
-      || !materials.has(m.materialId) || !['ribbon','dab'].includes(m.kind) || !within(m.bias ?? 1,.25,4) || !within(m.taper ?? 0,0,1) || !triples(m.root,500)
+      || !materials.has(m.materialId) || !['ribbon','dab','curve'].includes(m.kind) || !within(m.bias ?? 1,.25,4) || !within(m.taper ?? 0,0,1) || !triples(m.root,500)
       || !triples(m.axis,1.001) || !triples(m.up,1.001) || !within(m.length,.035,4)
       || !within(m.width,.04,.9) || !within(m.curl,-1,1) || !within(m.flex,0,1))
       throw Error('Invalid Gaussian brush attachment.');
+    if(m.kind==='curve'){
+      if(!['tube','sheet','soft'].includes(m.section)||!within(m.radius,.001,1)||!within(m.twist,-360,360)
+        ||!within(m.flatten,0,1)||!within(m.taper,0,1)||!Array.isArray(m.points)||m.points.length<2||m.points.length>64
+        ||!m.points.every(p=>Array.isArray(p)&&p.length===4&&triples(p.slice(0,3),8)&&within(p[3],.05,4))
+        ||m.points[0].slice(0,3).some(x=>x!==0))throw Error('Invalid curve stroke.');
+    }
     const a=vector(m.axis), u=vector(m.up);
     if (Math.abs(a.lengthSq()-1)>.002 || Math.abs(u.lengthSq()-1)>.002 || Math.abs(a.dot(u))>.002)
       throw Error('Invalid Gaussian brush axes.');

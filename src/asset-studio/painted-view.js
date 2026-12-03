@@ -1,3 +1,4 @@
+import {curveSurface,hitCurve} from './curve-stroke.js';
 import * as T from 'three';
 import {surfaceTufts} from './surface-tufts.js';
 import {markProfile,ribbonWidth,supportedMark} from './gaussian-marks.js';
@@ -12,6 +13,17 @@ void main(){
  float t=lobe.x, lane=lobe.y, len=style.x, kind=style.w;
  vec3 side=normalize(cross(axis,markUp));
  vec3 dir=axis*cos(swing)+markUp*sin(swing),up=normalize(cross(side,dir));
+ if(kind>1.5){
+  mat3 basis=mat3(dir,up,side);
+  vec4 point=vec4(root+basis*position,1.);
+  gl_Position=projectionMatrix*modelViewMatrix*point;
+  world=(modelMatrix*point).xyz;
+  norm=normalize(transpose(inverse(mat3(modelMatrix)))*basis*normal);
+  base=mix(tint,vec3(.15,.72,.84),.45*highlight);
+  finish=props;extent=0.;softDab=step(2.5,kind);
+  uvG=vec2(softDab*lane*2.2,0.);
+  return;
+ }
  float form=mix(sin(3.14159*pow(t,profile.x)),1.-t,profile.y);
  float width=len*style.y*(.07+.93*max(0.,form));
  float rise=style.z*t*t*.48;
@@ -45,7 +57,12 @@ void main(){
 }`;
 function geometry(records,materials){
  const g=new T.InstancedBufferGeometry(),positions=[],lobes=[],indices=[];
- const dab=records[0].mark.kind==='dab',count=dab?1:sections;
+ const firstMark=records[0].mark,dab=firstMark.kind==='dab',count=dab?1:sections;
+ if(firstMark.kind==='curve'){
+  const surface=curveSurface(firstMark);
+  positions.push(...surface.positions);lobes.push(...surface.lobes);indices.push(...surface.indices);
+  g.setAttribute('normal',new T.Float32BufferAttribute(surface.normals,3));
+ }else
  for(let i=0;i<count;i++)for(const lane of dab?[0]:lanes){
    const first=positions.length/3;
    for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){positions.push(x,y,0);lobes.push((i+.5)/count,lane);}
@@ -57,18 +74,29 @@ function geometry(records,materials){
  const marks=records.map(r=>r.mark);
  for(const [name,key] of [['axis','axis'],['markUp','up'],['root','root']])add(name,3,marks.flatMap(m=>m[key]));
  add('profile',2,marks.flatMap(markProfile));
- add('style',4,marks.flatMap(m=>[m.length,m.width,m.curl,Number(m.kind==='dab')]));
+ add('style',4,marks.flatMap(m=>[m.length,m.width,m.curl,m.kind==='curve'?(m.section==='soft'?3:2):Number(m.kind==='dab')]));
  add('tint',3,marks.flatMap(m=>new T.Color(materials.get(m.materialId).color).toArray()));
  add('props',4,marks.flatMap(m=>{const p=materials.get(m.materialId);return [p.roughness,p.metallic,p.opacity,p.emission];}));
  add('highlight',1,records.map(()=>0));
  add('swing',1,records.map(r=>r.angle||0));g.attributes.swing.setUsage(T.DynamicDrawUsage);
  g.instanceCount=marks.length;g.boundingBox=new T.Box3();
  for(const m of marks){
-   const root=new T.Vector3(...m.root),radius=1.8*m.length;
+   const root=new T.Vector3(...m.root),radius=m.kind==='curve'?Math.max(...positions.map(Math.abs))*Math.sqrt(3):1.8*m.length;
    g.boundingBox.union(new T.Box3(root.clone().addScalar(-radius),root.addScalar(radius)));
  }
  g.boundingSphere=g.boundingBox.getBoundingSphere(new T.Sphere());
  return g;
+}
+
+function* strokeBatches(owned){
+ const ribbons=[],dabs=[];
+ for(const row of owned){
+  if(row.mark.kind==='curve')yield [row];
+  else if(row.mark.kind==='dab')dabs.push(row);
+  else ribbons.push(row);
+ }
+ if(ribbons.length)yield ribbons;
+ if(dabs.length)yield dabs;
 }
 
   export class PaintedView{
@@ -82,6 +110,11 @@ function geometry(records,materials){
        float t=lobe.x, lane=lobe.y, len=style.x, kind=style.w;
        vec3 side=normalize(cross(axis,markUp));
        vec3 dir=axis*cos(swing)+markUp*sin(swing),up=normalize(cross(side,dir));
+       if(kind>1.5){
+        vG=vec2(kind>2.5?lane*2.:0.,0.);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(root+mat3(dir,up,side)*position,1.);
+        return;
+       }
        float form=mix(sin(3.14159*pow(t,profile.x)),1.-t,profile.y);
        float width=len*style.y*(.07+.93*max(0.,form));
        float rise=style.z*t*t*.48;
@@ -141,8 +174,7 @@ function geometry(records,materials){
       p.marks.filter(m=>supportedMark(p,m,materials)).map(mark=>({mark}));
     const owners=new Map();
     for(const r of records){const key=r.owner||obj;if(!owners.has(key))owners.set(key,[]);owners.get(key).push(r);}
-    for(const [owner,owned] of owners)for(const dab of [false,true]){
-     const rows=owned.filter(r=>(r.mark.kind==='dab')===dab);if(!rows.length)continue;
+    for(const [owner,owned] of owners)for(const rows of strokeBatches(owned)){
      const mesh=new T.Mesh(geometry(rows,materials),this.material);mesh.matrixAutoUpdate=false;
      this.batches.push({mesh,owner,rows,id,part:p,assetId:asset.id});this.scene.add(mesh);
     }
@@ -199,9 +231,14 @@ function geometry(records,materials){
    if(!local.intersectsBox(b.mesh.geometry.boundingBox))continue;
    for(const {mark:m,angle=0,owner} of b.rows){
     const root=new T.Vector3(...m.root);
-    if(local.distanceSqToPoint(root)>(1.8*m.length)**2)continue;
+    if(m.kind!=='curve'&&local.distanceSqToPoint(root)>(1.8*m.length)**2)continue;
     const dir=new T.Vector3(...m.axis),up=new T.Vector3(...m.up),side=dir.clone().cross(up);
     dir.applyAxisAngle(side,angle);up.applyAxisAngle(side,angle);
+    if(m.kind==='curve'){
+     const hit=hitCurve(ray,b.mesh.geometry,matrix,root,dir,up,side);
+     if(hit&&(!nearest||hit.distance<nearest.distance))nearest={...hit,mark:m,materialId:m.materialId,partId:b.part.id,assetId:b.assetId,instanceId:b.id,bodyKey:owner?.key};
+     continue;
+    }
     if(m.kind==='dab'){
      const tangent=dir.clone().addScaledVector(up,.48*m.curl).normalize(),n=side.clone().cross(tangent);
      const center=root.clone().addScaledVector(tangent,m.length*.5);
@@ -233,7 +270,7 @@ function geometry(records,materials){
  }
  preview(marks,object,materials){
   if(!marks?.length){this.clearPreview();return;}
-  if(this.ghost?.geometry.instanceCount!==marks.length || this.ghostDab!==(marks[0].kind==='dab')){
+  if(marks[0].kind==='curve'||this.ghost?.geometry.instanceCount!==marks.length || this.ghostDab!==(marks[0].kind==='dab')){
    this.clearPreview();
    this.ghostDab=marks[0].kind==='dab';
    this.ghost=new T.Mesh(geometry(marks.map(mark=>({mark})),materials),this.material);

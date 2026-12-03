@@ -37,7 +37,9 @@ export function familySampler(recipe=defaultVariation,seed=0) {
     size:1+recipe.size*signed(), twist:recipe.twist*signed(),
     member:count=>Math.floor(unit()*count),
     varyMark(mark) {
-      mark.width=Math.max(.04,Math.min(.9,mark.width*(1+recipe.width*signed())));
+      const widthScale=1+recipe.width*signed();
+      if(mark.kind==='curve')mark.radius=Math.max(.001,Math.min(1,mark.radius*widthScale));
+      mark.width=Math.max(.04,Math.min(.9,mark.width*widthScale));
       mark.curl=Math.max(-1,Math.min(1,mark.curl+recipe.curl*signed()));
     }
   };

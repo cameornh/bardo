@@ -17,18 +17,18 @@ test('growth-plane frame is stable through straight, upturned and drooping secti
  }
 });
 test('sections share vertices and tubular seams close',()=>{
- for(const sides of [2,5]){
+ for(const sides of [2,3,5]){
   let count=0;const indices=[];
   sweep(t=>t,4,sides,()=>count++,indices);
   assert.equal(count,5*sides);
-  assert.equal(indices.length,4*6*(sides===2?1:sides));
+  assert.equal(indices.length,4*6*(sides<=3?sides-1:sides));
   if(sides===5)assert.deepEqual(indices.slice(-6),[19,24,20,19,20,15]);
  }
 });
 for(const id of ['sea-oats','railroad-vine'])test(id+' keeps authored poses and distant coverage across switches',()=>{
  const asset=growCoastalSpecies(id,2187),original=structuredClone(asset);
  const base=crownGeometry(asset,[],0),far=crownGeometry(asset,[],1);
- for(const mode of ['chain','ribbon','hybrid']){
+ for(const mode of ['chain','ribbon','hybrid','coastal']){
   const study=coastalStudy(mode),g=crownGeometry(asset,[],0,study);
   assert.ok(g.userData.curves>0);
   assert.ok(g.attributes.position.count<base.attributes.position.count);

@@ -1,6 +1,7 @@
+import {curveSurface, hitCurve, shapePoints, updateCurveSize} from '../src/asset-studio/curve-stroke.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Group, Matrix4, PerspectiveCamera, Ray, Vector3} from 'three';
+import {BufferGeometry, Float32BufferAttribute, Group, Matrix4, PerspectiveCamera, Ray, Vector3} from 'three';
 import {PaintedView} from '../src/asset-studio/painted-view.js';
 import {MarkBrush} from '../src/asset-studio/paint-brush.js';
 import {clone, part, seedLibrary, stamp, validateLibrary} from '../src/asset-studio/model.js';
@@ -175,4 +176,40 @@ test('a hinge follows its supporting fragment when the part separates', () => {
   paint.step(1/120,{},-9.81,1/120);
   assert.equal(h.owner,detached);assert.ok(paint.revision>0);
   assert.ok(h.previous.distanceTo(h.probe.clone().applyMatrix4(detached.matrix))<1e-10);
+});
+
+test('authored curves preserve pressure, sections and control points through asset exchange', () => {
+  const {library, sculpt, stem} = flower();
+  const stroke = {...stem.marks[0], kind:'curve', section:'tube', radius:.05, twist:125, flatten:.3,
+    points:[[0,0,0,1],[.3,.1,0,1.5],[.6,0,.2,.7],[.9,.1,.3,1]], taper:.3};
+  updateCurveSize(stroke);
+  stem.marks = [stroke];
+  validateLibrary(library);
+  const file = JSON.parse(JSON.stringify(exportAsset(library, sculpt.id)));
+  const copy = importAsset(seedLibrary(), file).asset.parts[0].marks[0];
+  assert.deepEqual(copy.points, stroke.points);
+  for (const simplify of [false, true]) {
+    const result = shapePoints(copy.points, simplify);
+    assert.deepEqual(result[0], stroke.points[0]);
+    assert.deepEqual(result.at(-1), stroke.points.at(-1));
+  }
+  for (const section of ['tube','sheet','soft']) {
+    const g = curveSurface({...copy, section});
+    assert.ok(g.positions.every(Number.isFinite) && g.normals.every(Number.isFinite));
+    assert.ok(g.indices.every(i => i >= 0 && i < g.positions.length/3));
+  }
+  stroke.points[0][0] = .5;
+  assert.throws(() => validateLibrary(library), /curve stroke/);
+});
+
+test('tube rings stay centered and the picking ray meets the painted surface', () => {
+  const stroke = {section:'tube', points:[[0,0,0,1],[1,0,0,1]], radius:.05, twist:0, flatten:0, taper:0};
+  const {positions, indices} = curveSurface(stroke);
+  for (let i=0; i<positions.length; i+=3) {
+    assert.ok(Math.abs(Math.hypot(positions[i+1],positions[i+2]) - stroke.radius) < 1e-6);
+  }
+  const g = new BufferGeometry().setAttribute('position',new Float32BufferAttribute(positions,3)).setIndex(indices);
+  const ray = new Ray(new Vector3(.5,0,1),new Vector3(0,0,-1));
+  const hit = hitCurve(ray,g,new Matrix4(),new Vector3(),new Vector3(1,0,0),new Vector3(0,1,0),new Vector3(0,0,1));
+  assert.ok(Math.abs(hit.distance - .95) < 1e-6);
 });

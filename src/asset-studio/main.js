@@ -44,7 +44,7 @@ import * as THREE from 'three';
 import './style.css';
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const poseInputs=()=>['position','rotation','scale'].map((key)=>`<label>${key==='rotation'?'Rotation (°)':key==='position'?'Position (m)':'Scale'}<span class="studio-vector">${['X','Y','Z'].map((axis,i)=>`<input aria-label="${key} ${axis}" data-pose="${key}" data-axis="${i}" type="number" step="${key==='rotation'?1:.05}" ${key==='scale'?'min=".01" max="100"':''}>`).join('')}</span></label>`).join('');
-export async function startStudioApp(boot={mark(){},finish(){},fail:console.error},{store,cpuOnly=false,testId=new URLSearchParams(location.search).get('test')}={}){
+export async function startStudioApp(boot={mark(){},finish(){},fail:console.error},{store,cpuOnly=false,curves=true,testId=new URLSearchParams(location.search).get('test')}={}){
  const baseTest=studioTests.find(t=>t.id===testId)||studioTests[0];
  const params=new URLSearchParams(location.search),rawSeed=params.get('seed');
  const test=baseTest.selectSpace?{...baseTest,...baseTest.selectSpace(params.get('space'))}:baseTest;
@@ -83,6 +83,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   display:mode=>{view.fieldDisplay=mode;},
   selectedKey:()=>(mode==='asset'?'editor':selectedInstance)+':'+selectedPart
  });
+ view.coastalCurves=curves&&test.id==='wetland'&&params.get('plants')!=='shared'&&params.get('curves')!=='off';
  const markBrush=new MarkBrush($,view,notice);
  const ghost=new SculptGuide();view.scene.add(ghost);
  bindBrushControls($);
@@ -449,7 +450,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  document.querySelectorAll('[data-world-tool]').forEach(e=>e.setAttribute('aria-pressed',String(mode==='world'&&tool===e.dataset.worldTool)));
  $('nudge').setAttribute('aria-pressed',String(tool==='nudge'));
  const gesture={field:'Click the material to probe or apply the selected action',camera:'Drag to orbit · pinch to zoom',select:'Click a part to select',stage:'Staging: drag straight arrows to move · curved arrows to rotate · diagonal arrow to scale · Esc to finish',translate:'Drag an arrow to move',rotate:'Drag a ring to rotate',scale:'Drag a handle to scale',nudge:'Play physics, then drag a body to apply force',lift:'Click to grab a sphere · wheel: held distance · click to drop',splash:'Click or drag to strike the ground',add:'Drag to add material',subtract:'Drag to carve',paint:'Drag to paint'};
- Object.assign(gesture,{insert:'Click a surface to insert the library selection · Esc to select',gaussian:'Drag from the surface toward the tip · click to grow outward',detail:'Click a painted detail to edit its shape and joint',sample:'Click a surface or painted detail to sample its material'});
+ Object.assign(gesture,{curve:'Drag from the sculpt · wheel adjusts depth · [ ] change width · Edit detail reshapes points',insert:'Click a surface to insert the library selection · Esc to select',gaussian:'Drag from the surface toward the tip · click to grow outward',detail:'Click a painted detail to edit its shape and joint',sample:'Click a surface or painted detail to sample its material'});
  if(mode==='asset'&&['add','subtract','paint'].includes(tool)){
   gesture[tool]=($('stroke-mode').value==='stamp'?'Click to stamp':'Drag to smear')+' · V: stamp / smear · [ ]: size'+(tool==='paint'?'':' · Shift: reverse');
  }else ghost.visible=false;
@@ -557,6 +558,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  for(const [id,remove] of [['apply-mark',false],['erase-mark',true]])$(id).onclick=()=>{
   if(markBrush.modify(currentPart(),currentMaterial(),remove,begin))changedMarks();
  };
+ for(const action of ['smooth','simplify'])$('curve-'+action).onclick=()=>{
+  if(markBrush.modify(currentPart(),currentMaterial(),false,begin,action))changedMarks();
+ };
  const syncStrokeMode=$('stroke-mode').onchange;
  $('stroke-mode').onchange=()=>{syncStrokeMode();attach();};
  const setBrush=tool=>{if(mode!=='asset')return;$('tool').value=tool;$('tool').onchange();};
@@ -573,7 +577,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(!(size>=.01&&size<=100)||rotation.some(x=>!Number.isFinite(x)||Math.abs(x)>3600)||offset.some(x=>!Number.isFinite(x)||Math.abs(x)>10000))return notice('Check placement size, offset and orientation.');
  const i={id:uid(),assetId:selectedAsset,transform:placementPose(p.toArray(),variant,fauna?.defaultScale??1,offset,rotation,size)};assembly.advance(n);library.world.instances.push(i);selectedInstance=i.id;worldTool='stage';switchMode('world');changed(false);if(fauna)view.garden?.disturbFauna(p.x,p.y,p.z,(fauna.medium==='submerged'||fauna.medium==='swale-water')?'splash':'vibration',0.75,3.2);notice(`Placed ${currentAsset().name}. Drag straight arrows to move, curved arrows to rotate, or diagonal arrow to scale.`);};
  $('copy-instance').onclick=()=>{const i=currentInstance();if(!i)return;if(worldPartCount(library)+library.assets.find(a=>a.id===i.assetId).parts.length>LIMITS.previewParts)return notice('World preview limit reached (32 placed parts).');begin();const copy=clone(i);copy.id=uid();copy.transform.position[0]+=2;library.world.instances.push(copy);selectedInstance=copy.id;changed();};$('delete-instance').onclick=()=>{if(!currentInstance())return;begin();library.world.instances=library.world.instances.filter(i=>i.id!==selectedInstance);changed();};
- $('tool').onchange=()=>{if(previewPose&&['translate','rotate','scale'].includes($('tool').value)){begin();currentPart().transform=sampleTrack(currentPart(),time);previewPose=false;playing=false;refresh();syncPose();}view.controls.enabled=true;attach();view.showBrush(null,1);};document.querySelectorAll('[data-world-tool]').forEach(e=>e.onclick=()=>{dropSphere();worldTool=e.dataset.worldTool;view.showBrush(null,1);attach();});$('radius').oninput=()=>{$('radius-label').textContent=Number($('radius').value).toFixed(2);};
+ $('tool').onchange=()=>{
+  if($('tool').value==='detail'&&markBrush.selected)chooseMark(markBrush.selected);
+  if(previewPose&&['translate','rotate','scale'].includes($('tool').value)){begin();currentPart().transform=sampleTrack(currentPart(),time);previewPose=false;playing=false;refresh();syncPose();}view.controls.enabled=true;attach();view.showBrush(null,1);};document.querySelectorAll('[data-world-tool]').forEach(e=>e.onclick=()=>{dropSphere();worldTool=e.dataset.worldTool;view.showBrush(null,1);attach();});$('radius').oninput=()=>{$('radius-label').textContent=Number($('radius').value).toFixed(2);};
  $('spacing').onchange=()=>{const v=Number($('spacing').value);if(!Number.isFinite(v)||v<.05||v>.5)return sync();begin();currentAsset().spacing=v;enqueue();changed(false);};$('gpu').onchange=()=>{enqueue();};
  document.querySelectorAll('[data-pose]').forEach(e=>e.onchange=()=>{let p=currentPose();const v=Number(e.value),field=e.dataset.pose;if(!p||!Number.isFinite(v)||Math.abs(v)>10000||(field==='scale'&&(v<.01||v>100)))return syncPose();begin();if(mode==='asset'&&previewPose){currentPart().transform=sampleTrack(currentPart(),time);p=currentPart().transform;}p[field][Number(e.dataset.axis)]=v;changed();});document.querySelectorAll('[data-pivot]').forEach(e=>e.onchange=()=>{const v=Number(e.value);if(!Number.isFinite(v)||Math.abs(v)>1e4)return syncPose();begin();currentPart().pivot[Number(e.dataset.pivot)]=v;changed();});
  $('new-material').onclick=()=>{if(library.materials.length>=LIMITS.materials)return;begin();const m=material(uid(),'New material','#aab7bd');library.materials.push(m);selectedMaterial=m.id;changed();};$('copy-material').onclick=()=>{if(library.materials.length>=LIMITS.materials)return;begin();const m=clone(currentMaterial());m.id=uid();m.name=m.name.slice(0,95)+' copy';library.materials.push(m);selectedMaterial=m.id;changed();};
@@ -747,6 +753,12 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   view.garden?.props?.moveGrab?.(target);view.garden?.fauna?.moveGrab?.(target);
  }
  canvas.addEventListener('wheel',e=>{
+  if(markBrush.pending?.points){
+   e.preventDefault();e.stopImmediatePropagation();
+   const p=markBrush.pending;
+   p.plane.constant-=Math.sign(e.deltaY)*Math.max(.01,p.section.radius);
+   markBrush.move(e);return;
+  }
   if(!gripCursor)return;
   e.preventDefault();e.stopImmediatePropagation();
   const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
@@ -812,7 +824,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   if(hit&&!hit.ground)assembly.place(hit);else notice('Click the surface of a sculpted part.');
   return;
  }
- if(mode==='asset'&&tool==='gaussian'){
+ if(mode==='asset'&&(tool==='gaussian'||tool==='curve')){
   e.stopImmediatePropagation();view.showBrush(null,1);
   markBrush.start(e,view.pick(e,{marks:false}),currentPart(),library.materials,currentMaterial(),currentAsset().spacing);return;
  }
@@ -852,6 +864,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     const point=stroke.start.clone().applyMatrix4(stroke.obj.matrixWorld);
     sound.report(motionSound(point,m,stroke.palette.get(stroke.mount.materialId),size,m.density*size**3*mark.width*.012,.55,'scrape'));
    }
+   if(stroke.points)markBrush.choose(currentPart(),markBrush.selected);
    changedMarks();view.showBrush(null,1);
   }
   return;
@@ -862,9 +875,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    if(e.key==='Escape'&&$('tool').value==='insert'){setBrush('select');return;}
    if(e.key==='Escape'&&markBrush.pending){markBrush.finish(false);return;}
    if(activePointer===null&&e.code==='KeyV'&&['add','subtract','paint'].includes(activeTool())){const input=$('stroke-mode');input.value=input.value==='stamp'?'smear':'stamp';input.onchange();return;}
-   if(activePointer===null&&/^[1-6]$/.test(e.key)){setBrush($('brush-bar').children[Number(e.key)-1].dataset.brush);return;}
+   if(activePointer===null&&/^[1-7]$/.test(e.key)){setBrush($('brush-bar').children[Number(e.key)-1].dataset.brush);return;}
    if(e.key==='['||e.key===']'){
-    const input=$($('tool').value==='gaussian'?'mark-length':'radius');
+    const input=$(activeTool()==='curve'?'curve-radius':activeTool()==='gaussian'?'mark-length':'radius');
     input.value=Math.min(Number(input.max),Math.max(Number(input.min),Number(input.value)*(e.key===']'?1.2:1/1.2)));input.oninput();return;
    }
   }
