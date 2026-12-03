@@ -75,7 +75,9 @@ function covarianceGeometry(asset,materials){
  g.instanceCount=0;return g;
 }
 
-function crownGeometry(asset,materials,lod){
+export function crownGeometry(asset,materials,lod,study=null){
+ if(lod!==0)study=null;
+ let curves=0;
  if(lod===3)return horizonQuadGeometry();
  const coastalCrown=asset.parts.some(p=>p.marks?.length>1);
  if(lod===2&&coastalCrown)return covarianceGeometry(asset,materials);
@@ -121,13 +123,34 @@ function crownGeometry(asset,materials,lod){
    const target=coastalCrown&&lod===0&&fadeAt>0.005?secondaryIndices:indices;
    target.push(first,first+1,first+2,first,first+2,first+3);
   }
+  // Negative thickness identifies a cross-section. Its two quad coordinates
+  // carry the radial offset instead of a Gaussian support corner.
+  function surface(tint,hinge,trans,fade){
+   return (path,steps,ringSize)=>{
+    const target=fade>.005?secondaryIndices:indices;
+    study.sweep(path,steps,ringSize,({point,tangent,side,radius},t,x,z)=>{
+     const y=hinge?.mount??point.y,base=parent>=0&&(child<0||y<length*.5),other=base?parent:child;
+     const blend=other<0?0:.5*(1-T.MathUtils.clamp((base?y:length-y)/(.36*length),0,1))**2;
+     const center=point.clone().applyMatrix4(m),id=positions.length/3;
+     positions.push(...center.toArray());
+     axes.push(...tangent.clone().transformDirection(m).multiplyScalar(.01).toArray());
+     sides.push(...side.clone().transformDirection(m).multiplyScalar(radius).toArray());
+     roots.push(...(hinge?.root??[0,0,0]),hinge?.index??-1);hingeAxes.push(...(hinge?.side??[0,0,0]));
+     skins.push(Math.max(0,other),blend,base?index:Math.max(0,child),index);
+     quadLods.push(x,z,fade,1.18);
+     colors.push(...tint.clone().multiplyScalar(.82+.18*t+(ringSize===2?.06*x:0)).toArray());
+     optics.push(trans,.72+.24*T.MathUtils.clamp(center.y/crownTop,0,1),ringSize===2?-1:-2,hinge?.season??0);
+     return id;
+    },target);
+   };
+  }
   const right=new T.Vector3(1,0,0),up=new T.Vector3(0,1,0);
   const cane=color(stem.materialId),basalTone=useTint?cane.clone().multiplyScalar(.82):cane;
   const isWoody=stem.materialId==='pine-bark'||stem.materialId==='scrub-bark'||stem.materialId==='palm-trunk';
   const sections=coastalCrown?(lod===1?(isWoody?2:3):(isWoody?4:5)):(coarse?2:lod===1?4:10);
   const stemBaseW=coastalCrown&&lod===1?(isWoody?1.06:1.18):1.0;
   const stemGrow=coastalCrown?(lod===0?(isWoody?1.06:1.18):lod===1?1.12:1.0):1.0;
-  for(let k=0;k<sections;k++){
+  if(!study?.stem({length,right,up,radius:stem.size[0],emit:surface(cane,null,0,0)}))for(let k=0;k<sections;k++){
    const t=(k+.5)/sections;
    lobe(up.clone().multiplyScalar(length*k/sections),up.clone().multiplyScalar(length*(k+1)/sections),
     stem.size[0]*(isWoody?(.64-.05*t):(.57-.13*t))*stemBaseW,right,cane.clone().lerp(basalTone,(1-t)*.55),null,0,.56,0,stemGrow);
@@ -178,6 +201,13 @@ function crownGeometry(asset,materials,lod){
     return curve(t).addScaledVector(side,lane*.56*w).addScaledVector(normal,Math.abs(lane)*.14*w);
    };
    const trans=coastalCrown?(spike?0.52:(rough<0.60?0.36:0.46)):0.0;
+   if(study&&!spike){
+    const fade=primary?0:secondaryFade;
+    if(study.leaf({mark,emit:surface(tint,hinge,trans,fade),
+     stroke:(a,b,w,side,value)=>lobe(a,b,w,side,tint.clone().multiplyScalar(value),hinge,trans,.56,fade,1.18)})){
+     curves++;continue;
+    }
+   }
    if(spike&&!lod){
     const grain=curve(.77),tip=curve(1);
     const spFade=coastalCrown?(primary?0.55:secondaryFade):0;
@@ -220,9 +250,15 @@ function crownGeometry(asset,materials,lod){
   g.setAttribute(key,new T.Float32BufferAttribute(data,n));
  g.userData.primaryIndexCount=coastalCrown&&lod===0?primaryCount:0;
  g.userData.fullIndexCount=allIndices.length;
+ if(study)g.userData.curves=curves;
  g.instanceCount=0;return g;
 }
 
+ const expandSection=`
+  vec3 radial=normalize(cross(width,axis))*length(width);
+  world+=width*quadLod.x+radial*quadLod.y;
+  if(foliageOptics.z< -1.5)width=width*quadLod.y-radial*quadLod.x;
+ `;
  const reedVertex=wetlandSurfaceGLSL+`
  #if defined(WRITE_PROJECTION) || defined(READ_PROJECTION)
  uniform ivec2 projectionSpan;
@@ -285,6 +321,12 @@ function crownGeometry(asset,materials,lod){
   return clamp(outC,vec3(0.),vec3(1.5));
  }
  void main(){
+  #if defined(CURVE_STUDY) && REED_LOD == 0
+   bool swept=foliageOptics.z<0.;
+  #else
+   const bool swept=false;
+  #endif
+
   float distanceToRoot=length(cameraPosition-site.xyz);
   #ifndef REED_RANGE_ONLY
    vec3 nW,dCol,optics;
@@ -434,10 +476,13 @@ function crownGeometry(asset,materials,lod){
     blend*=mix(.34,1.,intactF);
    #endif
    #endif
+   #if defined(CURVE_STUDY) && REED_LOD == 0
+    if(swept){${expandSection}}
+   #endif
    vec3 third=normalize(cross(axis,width))*length(width)*foliageOptics.z;
    float reach=3.*(length(axis)+length(width));
-   if(reedWaterSide<0 && world.y-reach>clipHeights.y){gl_Position=vec4(2.,2.,2.,1.);return;}
-   if(reedMirrorPass && world.y+reach<clipHeights.x-.012){gl_Position=vec4(2.,2.,2.,1.);return;}
+   if(!swept && reedWaterSide<0 && world.y-reach>clipHeights.y){gl_Position=vec4(2.,2.,2.,1.);return;}
+   if(!swept && reedMirrorPass && world.y+reach<clipHeights.x-.012){gl_Position=vec4(2.,2.,2.,1.);return;}
    #ifndef REED_RANGE_ONLY
     nW=normalize(cross(width,axis));
     #if REED_LOD == 2
@@ -454,7 +499,8 @@ function crownGeometry(asset,materials,lod){
    #endif
   #endif
   vec4 v=viewMatrix*vec4(world,1.);float z=-v.z;
-  if(z<.035||any(greaterThan(abs(v.xy),(z+reach)/vec2(projectionMatrix[0][0],projectionMatrix[1][1])+reach))){
+  if(swept)z=max(.035,z);
+  else if(z<.035||any(greaterThan(abs(v.xy),(z+reach)/vec2(projectionMatrix[0][0],projectionMatrix[1][1])+reach))){
    gl_Position=vec4(2.,2.,2.,1.);return;
   }
   mat3 basis=mat3(viewMatrix)*mat3(axis,width,third);
@@ -495,6 +541,7 @@ function crownGeometry(asset,materials,lod){
   #else
    gaussian=quadLod.xy*2.8;
   #endif
+  if(swept){gaussian=vec2(0.);ewa=1.;}
   vec2 off=vec2(a*gaussian.x,b*gaussian.x+minor*gaussian.y);
   // Conditional mean of the ellipsoid along the pixel ray. Its far end can
   // pass behind a solid even when the centre of a long blade is in front.
@@ -523,7 +570,7 @@ function crownGeometry(asset,materials,lod){
    vBrush=vec3(fibreUV,mix(.86,.48,clamp(foliageOptics.x*2.,0.,1.)));
   #endif
   vec4 clip=projectionMatrix*v;clip.xy+=off*2./viewport*clip.w;vec4 pointClip=projectionMatrix*viewMatrix*vec4(worldPoint,1.);
-  reedDepth=pointClip.w;clip.z=pointClip.z/max(.03,reedDepth)*clip.w;gl_Position=clip;
+  reedDepth=pointClip.w;clip.z=pointClip.z/max(.03,reedDepth)*clip.w;gl_Position=swept?projectionMatrix*v:clip;
   #ifdef CRISP_FOLIAGE
    #ifndef REED_RANGE_ONLY
     float hazeV=1.-exp(-distanceToRoot*.00028*max(1.,hazeDensity));
@@ -1368,6 +1415,7 @@ export class WetlandReeds{
        world.xz+=siteTrait.yz*(relH*relH*.13+relH*(.22+sway));
        axis.xz+=siteTrait.yz*(.24*length(axis));`}
        vG=quadLod.xy*1.35;
+       if(foliageOptics.z<0.){${expandSection} vG=vec2(0.);}
        vec3 wPos=world+axis*vG.x+width*vG.y;
        gl_Position=projectionMatrix*viewMatrix*vec4(wPos,1.);
       }`,

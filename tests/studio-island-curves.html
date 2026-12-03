@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Island · vegetation curves</title>
+<style>
+html,body{overflow:auto!important;height:auto!important;background:#162027;color:#edf4f5;font:14px system-ui}
+#asset-studio{display:block!important;height:auto!important}
+#asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+#asset-studio .studio-viewport{width:min(720px,100vw);height:min(450px,62vw)}
+#study{padding:10px;max-width:720px} #study button,#study select{font:inherit;color:inherit;background:#283943;padding:5px;border:1px solid #789;margin:3px}
+#study button:disabled,#study select:disabled{opacity:.5}
+#stills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:1440px;gap:6px} @media(max-width:700px){#stills{grid-template-columns:100%}} #stills canvas{width:100%;display:block} #stills figure{margin:0} #stills figcaption{padding:5px}
+#readout,#results{white-space:pre-wrap;font:13px/1.5 monospace;margin:6px 0}
+</style>
+<section id="study">
+<button id="load">Load Shell Island</button>
+<span id="tools" hidden>
+<select id="mode" aria-label="Curve rendering"><option value="original">Original Gaussians</option><option value="chain">Single Gaussian chain</option><option value="ribbon">Ribbons and tubes</option><option value="hybrid">Ribbons with edge strokes</option></select>
+<select id="place" aria-label="Camera"><option value="sea-oats">Sea oats</option><option value="railroad-vine">Railroad vine</option><option value="wide">Foredune</option></select>
+<button id="play">Play</button><button id="compare">Compare stills</button><button id="run">Time all four</button>
+</span>
+<div id="readout">Near sea oats and railroad vines only. Drag to orbit, scroll to zoom.</div>
+<div id="results"></div></section>
+<script type="module" src="./studio-island-curves.js"></script>
