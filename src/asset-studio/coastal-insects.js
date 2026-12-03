@@ -49,6 +49,7 @@ export function advanceInsects(eco,hours,day,f){
    const debris=deaths+captured-gain;
    row[0]-=leaves;
    row[1]-=feeding-leaves;
+   eco.shoreBudget.insectMeals+=(feeding-leaves)*share;
    row[1]=recycleStage(eco,row[1],debris,share);
    row[2]+=gain;
    row[3]=sat(eggs+dt*((lay+.0009*habitat)*(1-eggs)-hatch-.001*eggs));

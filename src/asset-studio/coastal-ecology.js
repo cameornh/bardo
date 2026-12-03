@@ -137,6 +137,7 @@ export class CoastalEcologySim {
   this.waterTempC = this.season.waterTempC;
   this.airTempC = DEFAULT_COASTAL_CLIMATE.airTemperature;
   this.sandTempC = 30.0;
+  this.startShoreBudget();
   if(climate){
    // Evaluate the food web over preceding light/dark cycles, finishing at
    // the selected season and solar hour without advancing the player clock.
@@ -149,7 +150,29 @@ export class CoastalEcologySim {
    }
    this.ecoHours=0;
    for(const key in this.energyFlow)this.energyFlow[key]=0;
+   this.startShoreBudget();
   }
+ }
+
+ // Regional mean stock units. Rebase after spin-up or importing legacy
+ // snapshots. Internal transfers appear on opposite sides of the two books.
+ startShoreBudget(){
+  this.shoreBudget={
+   openingWrack:this.resources.wrack,openingLitter:this.cycles.detritusPool,
+   offshore:0,seagrass:0,deposits:0,relocated:0,remobilized:0,
+   grazed:0,grazerWaste:0,fragmented:0,wrackMeals:0,wrackOverflow:0,
+   plantLitter:0,stageReturns:0,mealWaste:0,insectMeals:0,litterMeals:0,
+   mineralized:0,washedOut:0,litterOverflow:0
+  };
+ }
+
+ shoreBalance(){
+  const b=this.shoreBudget;
+  const wrack=b.openingWrack+b.offshore+b.seagrass+b.deposits
+   -b.remobilized-b.grazed-b.fragmented-b.wrackMeals-b.wrackOverflow;
+  const litter=b.openingLitter+b.fragmented+b.grazerWaste+b.plantLitter+b.stageReturns+b.mealWaste
+   -b.insectMeals-b.litterMeals-b.mineralized-b.washedOut-b.litterOverflow;
+  return {wrackError:this.resources.wrack-wrack,litterError:this.cycles.detritusPool-litter};
  }
 
  setCanopyState(canopyIntact = 1.0) {
@@ -322,9 +345,13 @@ export class CoastalEcologySim {
 
   // 1. Marine wrack stranding (Sargassum season + falling spring-tide pulse + storm-sheared seagrass)
   const seagrassShear = 0.065 * Math.max(0, f.waveEnergy - 1.35) * C.seagrassHealth;
-  const wrackStranding =
+  const offshore =
    0.60 * f.wrackSubsidy * (0.72 + 0.28 * f.season.sargassumFlux) * (0.86 + 0.28 * f.tide.strandingPulse)
-   + 0.65 * seagrassShear;
+   * (1 + .55 * R.wrack / (1 + R.wrack));
+  // Existing mats intercept incoming drift. Without supply they cannot
+  // grow. Crowded strandlines lose loose material back to the surf.
+  const wrackStranding=offshore+.65*seagrassShear;
+  const remobilized=.095*Math.max(0,R.wrack-.02)**2;
   const wrackGrazed = removed.wrack;
 
   // 2. Biogeochemical detritus shredding & microbial mineralization -> dune & swale nutrients
@@ -333,7 +360,7 @@ export class CoastalEcologySim {
    0.35, 2.3
   );
   const microbeRate = 0.34 * tf * clamp(0.45 + 0.65 * f.humidity, 0.35, 1.15) * bioturb;
-  const wrackMineralization = microbeRate * C.detritusPool;
+  const wrackMineralization = microbeRate * Math.max(0,C.detritusPool-.05);
   const guanoInput = 0.12 * (0.55 * N.seabirds + 0.45 * N.shorebirds) + 0.08 * f.avianRoostBoost;
   const lupineFixation = 0.08 * (0.65 + 0.70 * f.season.springFlush) * clamp(C.duneFloraVigor, 0.3, 1.5);
   const nutrientLeaching = 0.15 * f.rainRecharge * C.duneNutrients;
@@ -372,8 +399,8 @@ export class CoastalEcologySim {
   );
 
   const litter = .12 * duneLoss * C.duneFloraVigor + .08 * swaleLoss * C.swaleFloraVigor;
-  const fragmentation = .16 * R.wrack;
-  const washedOut = (.04 + .06 * f.overwashFlux) * C.detritusPool;
+  const fragmentation = .16 * Math.max(0,R.wrack-.02);
+  const washedOut = (.04 + .06 * f.overwashFlux) * Math.max(0,C.detritusPool-.05);
   const dC = {
    detritusPool: 0.22 * wrackGrazed + fragmentation + litter - wrackMineralization - washedOut,
    duneNutrients: 0.52 * wrackMineralization + guanoInput + lupineFixation - nutrientLeaching - duneUptake - 0.04 * (C.duneNutrients - 0.65),
@@ -397,7 +424,7 @@ export class CoastalEcologySim {
 
   const dR = {
    wrack:
-    wrackStranding + 0.28 * R.wrack * (1 - R.wrack / 1.85) - wrackGrazed - fragmentation,
+    wrackStranding - remobilized - wrackGrazed - fragmentation,
    plankton:
     0.62 * f.planktonProd * lightMod * swaleOutwell + 0.65 * R.plankton * (1 - R.plankton / 1.7)
     - removed.plankton,
@@ -542,7 +569,7 @@ export class CoastalEcologySim {
    dN,
    dC,
    fluxes: {
-    wrackStranding, litter, washedOut, duneUptake, swaleUptake,
+    offshore, remobilized, wrackGrazed, fragmentation, wrackStranding, litter, washedOut, duneUptake, swaleUptake,
     wrackReturn:fragmentation+.22*wrackGrazed,
     wrackMineralization,
     guanoInput,
@@ -578,6 +605,20 @@ export class CoastalEcologySim {
     midC[k] = clamp(this.cycles[k] + 0.5 * h * k1.dC[k], lo, hi);
    }
    const k2 = this._derivatives(midR, midN, midC, f2, h, true);
+   // Count only the accepted midpoint. Excess above capacity leaves the
+   // system. A lower-bound correction will show up as a balance error.
+   const b=this.shoreBudget,q=k2.fluxes;
+   b.offshore+=h*q.offshore;
+   b.seagrass+=h*.65*q.seagrassShear;
+   b.remobilized+=h*q.remobilized;
+   b.grazed+=h*q.wrackGrazed;
+   b.grazerWaste+=h*.22*q.wrackGrazed;
+   b.fragmented+=h*q.fragmentation;
+   b.plantLitter+=h*q.litter;
+   b.mineralized+=h*q.wrackMineralization;
+   b.washedOut+=h*q.washedOut;
+   b.wrackOverflow+=Math.max(0,this.resources.wrack+h*k2.dR.wrack-5);
+   b.litterOverflow+=Math.max(0,this.cycles.detritusPool+h*k2.dC.detritusPool-3.2);
    for (const k of RESOURCE_KEYS) this.resources[k] = clamp(this.resources[k] + h * k2.dR[k], 0.02, 5.0);
    for (const k of GUILD_KEYS) this.guilds[k] = clamp(this.guilds[k] + h * k2.dN[k], 0.02, 5.0);
    for (const k of CYCLE_KEYS) {
@@ -663,6 +704,7 @@ export class CoastalEcologySim {
   if(!Object.hasOwn(this.resources,source) || !(amount>0) || !Number.isFinite(amount))return 0;
   const added=changeFood(this,source,sector,amount);
   this.energyFlow.deposited+=added;
+  if(source==='wrack')this.shoreBudget.deposits+=added;
   return added;
  }
 
@@ -683,6 +725,7 @@ export class CoastalEcologySim {
   const bird=consumer==='seabirds'||consumer==='shorebirds';
   const guano=bird?this._credit(this.cycles,'duneNutrients',waste*.45,sector):0;
   const litter=this._credit(this.cycles,'detritusPool',waste-guano,sector);
+  this.shoreBudget.mealWaste+=litter;
   flow.guano+=guano;
   flow.assimilated+=gain;
   flow.recycled+=litter+guano;
@@ -709,6 +752,8 @@ export class CoastalEcologySim {
    const credit=meals[source]??={amount:0,remaining:.25};
    credit.amount+=amount;
   }
+  if(source==='wrack')this.shoreBudget.wrackMeals+=amount;
+  if(carrion)this.shoreBudget.litterMeals+=amount;
   const reserved=amount*reserveFraction;
   this.energyFlow.withdrawn+=amount;
   this.energyFlow.carrion+=reserved;
@@ -771,6 +816,7 @@ export class CoastalEcologySim {
    if (snapshot[key] !== undefined) this[key] = structuredClone(snapshot[key]);
   }
   this.energyFlow={...defaults,...this.energyFlow};
+  if(!snapshot.shoreBudget)this.startShoreBudget();
  }
 
  snapshot() {
@@ -783,6 +829,7 @@ export class CoastalEcologySim {
    airTempC: this.airTempC,
    sandTempC: this.sandTempC,
    energyFlow: {...this.energyFlow},
+   shoreBudget:{...this.shoreBudget},
    foodPatches:structuredClone(this.foodPatches),mealCredits:structuredClone(this.mealCredits),
    resources: {...this.resources},
    guilds: {...this.guilds},

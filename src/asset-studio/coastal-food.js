@@ -67,6 +67,32 @@ function track(f,key,seed,wrack=false){
  return cell;
 }
 
+// Transfer in local units, even at the regional capacity. Two independent
+// changeFood calls could lose a source record on eviction or count a landing.
+export function relocateWrack(eco,from,to,amount){
+ if(!from||!to||from===to||!Number.isFinite(amount)||amount<=0)return 0;
+ const mean=edible(eco.resources.wrack,'wrack');
+ if(!mean||localStock(eco,'wrack',from)<=reserve('wrack'))return 0;
+ const f=eco.foodPatches.wrack??={keys:[],cells:{},sum:0};
+ // Protect both endpoints before allocating either of them.
+ for(const key of [from,to]){
+  if(f.cells[key]){
+   f.keys.splice(f.keys.indexOf(key),1);
+   f.keys.push(key);
+  }
+ }
+ const source=track(f,from,eco.seed,true),dest=track(f,to,eco.seed,true);
+ const share=Math.min(source.weight,amount/mean);
+ source.weight-=share;
+ dest.weight+=share;
+ for(const name of returns.wrack){
+  const field=eco.foodPatches[name]??={keys:[],cells:{},sum:0};
+  track(field,to,eco.seed);
+ }
+ eco.shoreBudget.relocated+=share*mean/PATCH_COUNT;
+ return share*mean;
+}
+
 // Signed regional units. Change only this cell's absolute balance, then
 // renormalize its neighbours so a meal cannot reduce their food as well.
 export function changeFood(eco,source,key,delta){
@@ -248,6 +274,7 @@ export function remainingLoss(eco,source,key,h,demand,units){
 export function recycleStage(eco,litter,debris,share){
  const returned=Math.min(debris,Math.max(0,3.2-litter));
  eco.energyFlow.stageRecycled+=share*returned;
+ eco.shoreBudget.stageReturns+=share*returned;
  eco.energyFlow.stageExported+=share*(debris-returned);
  return litter+returned;
 }
