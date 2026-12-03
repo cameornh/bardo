@@ -36,3 +36,27 @@ test('cool marine layers favour sheets, warm humid afternoons favour vertical gr
  assert.ok(cool.middleCover>warm.middleCover);
  assert.ok(warm.convective>cool.convective && warm.depth>air(225,29,.04).depth);
 });
+
+test('regional clouds can pass a clear beach without changing local weather',()=>{
+ const climate={dayOfYear:215,airTemperature:28,relativeHumidity:.78,cloudCover:0};
+ const auto=Object.freeze({mode:'auto',regime:'fair',cloudCover:0});
+ const air=coastalAirColumn(climate,.3,4,auto);
+ assert.equal(air.cover,0);
+ assert.ok(air.regional[0]>.6);
+ assert.equal(air.regional[3],0);
+ assert.deepEqual(coastalAirColumn(climate,.3,4,{mode:'steady'}).regional,[0,0,0,0]);
+ assert.equal(coastalAirColumn({...climate,relativeHumidity:.24},.3,4,auto,14).regional[0],0);
+});
+
+test('the regional bank tracks the passing front or eyewall and fades after passage',()=>{
+ const air=w=>coastalAirColumn({dayOfYear:127,airTemperature:25,relativeHumidity:.7,cloudCover:.2},.2,6,{mode:'auto',...w}).regional.slice(1);
+ const front=frontPhaseHours=>air({regime:'cold-front',frontPhaseHours});
+ assert.ok(front(.25)[0]<0 && front(1.5)[0]>0);
+ assert.deepEqual(front(5),[0,0,0]);
+ for(const regime of ['hurricane','tropical-storm']){
+  const storm=stormTrackKm=>air({regime,stormRMaxKm:26,stormTrackKm});
+  assert.deepEqual(storm(-32),[-32,26,1]);
+  assert.deepEqual(storm(32),[32,26,1]);
+  assert.deepEqual(storm(95),[0,0,0]);
+ }
+});

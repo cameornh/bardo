@@ -502,6 +502,27 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  $('controls').onclick=()=>{const hidden=document.getElementById('asset-studio').classList.toggle('hide-controls');$('controls').textContent=hidden?'Show controls':'Hide controls';$('controls').setAttribute('aria-expanded',String(!hidden));};
  $('mode').onchange=()=>switchMode($('mode').value);$('edit').onclick=()=>switchMode('asset');$('assets').onchange=()=>{resetPhysics();selectedAsset=$('assets').value;if(mode==='world')selectedInstance=library.world.instances.find(i=>i.assetId===selectedAsset)?.id;selectedPart=currentAsset().parts[0].id;time=0;refresh();sync();ensureVisible();if(mode==='asset')view.frameAuthoredAsset(currentAsset());};$('parts').onchange=()=>{selectedPart=$('parts').value;sync();};$('materials').onchange=()=>{selectedMaterial=$('materials').value;syncMaterial();};$('instances').onchange=()=>{selectedInstance=$('instances').value;selectedAsset=currentInstance()?.assetId||selectedAsset;selectedPart=currentAsset().parts[0].id;sync();};$('ground').onchange=()=>{begin();sea.reset();sand.reset();library.world.groundMaterialId=$('ground').value;changed();};
  $('test').value=test.id;
+ if(typeof __STUDIO_TEST_PAGES__!=='undefined'){
+  const pages=document.createElement('select'),link=document.createElement('a');
+  pages.id='studio-html-tests';
+  pages.setAttribute('aria-label','HTML tests and reports');
+  pages.add(new Option('HTML tests and reports…',''));
+  for(const name of ['Asset studio','Beach and sand','Water','Other experiments','Saved reports']){
+   const group=document.createElement('optgroup');
+   group.label=name;
+   for(const page of __STUDIO_TEST_PAGES__){
+    if(page.group!==name)continue;
+    const label=page.label.replace(/^studio-/,'').replaceAll('-',' ').replace(/\bgpu\b/g,'GPU');
+    const option=new Option(label[0].toUpperCase()+label.slice(1),'/'+page.path);
+    option.title=page.title||page.path;
+    group.append(option);
+   }
+   if(group.childElementCount)pages.append(group);
+  }
+  link.textContent='Open in new tab';link.target='_blank';link.rel='noopener';link.hidden=true;
+  pages.onchange=()=>{link.hidden=!pages.value;link.href=pages.value;};
+  $('test').parentElement.after(pages,link);
+ }
  $('test').onchange=async()=>{
   const choice=$('test').value;
   $('test').disabled=true;

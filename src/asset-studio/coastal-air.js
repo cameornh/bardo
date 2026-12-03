@@ -2,6 +2,25 @@
 // Annual precipitation is a climate normal. Only instantaneous rain contributes
 // to the low-level extinction and frontal cloud terms.
 const unit = x => Math.min(1, Math.max(0, x));
+// Regional convection can be visible across the Gulf even under a local
+// clearing. The two tracked systems move independently of surface gusts.
+// Distance is signed along the track in km. A positive radius denotes a ring.
+export function horizonWeather(weather,moisture,warmth,cover){
+ const regime=weather?.mode==='steady'?null:weather?.regime;
+ const potential=unit((moisture-.36)*1.4+.24*warmth+.23*cover);
+ const amount=potential*(weather?.mode==='auto'?1:unit(cover/.08));
+ if((regime==='hurricane'||regime==='tropical-storm')&&Number.isFinite(weather.stormTrackKm)&&weather.stormRMaxKm>0){
+  const radius=weather.stormRMaxKm;
+  const strength=unit((2.55*radius-Math.abs(weather.stormTrackKm))/12);
+  if(strength)return [amount,weather.stormTrackKm,radius,strength];
+ }
+ if(regime==='cold-front'){
+  const distance=(weather.frontPhaseHours-.8)*32;
+  const strength=unit((distance+26)/9)*unit((96-distance)/32);
+  if(strength)return [amount,distance,0,strength];
+ }
+ return [amount,0,0,0];
+}
 export function coastalAirColumn(c, solarElevation, windSpeed, weather, seaTemperature) {
  const liveWeather=weather?.mode!=='steady'?weather:null;
  const rh = unit(liveWeather?.targetRH ?? c.relativeHumidity);
@@ -27,6 +46,7 @@ export function coastalAirColumn(c, solarElevation, windSpeed, weather, seaTempe
  const middleCover=cover*unit(.15+.32*(1-warm)+.48*frontal+.19*rain+.25*rh);
  const iceCover=cover*unit(.33+.55*convective+.34*frontal);
  return {dewPoint,sst,base,depth,convective,cover,middleHeight,iceHeight,middleCover,iceCover,
+  regional:horizonWeather(weather,rh,warm,liveWeather?cover:c.cloudCover),
   haze:.010+.071*rh**4+.07*rain,
   fog:9*fog*fog, fogHeight:.018+.095*fog+.004*Math.min(15,windSpeed),
   extinction:4.5+2*cover+4*rain, seaLevel:c.seaLevelOffset};

@@ -145,6 +145,7 @@ const shadowFragment=`varying vec2 coord;uniform vec3 sunDirection;${densityGLSL
  }`;
 
 const skyFragment=`varying vec2 coord;
+ uniform vec4 regionalWeather;
  uniform float solarDaylight;uniform vec3 solarDirection;
  uniform vec3 skyEyeKm,sunDirection,sunColor,skyHorizon,skyZenith;
  ${densityGLSL}
@@ -165,6 +166,26 @@ const skyFragment=`varying vec2 coord;
   float visible=smoothstep(-.005,.010,apparent);
   float reddening=exp(-13.*max(0.,apparent));
   return visible*mix(vec3(.71,.68,.66),vec3(.69,.16,.045),reddening);
+ }
+ // Sample a separate, kilometre-scale field beyond the local shadow map.
+ // Different heights share the same column, so towers have coherent bases.
+ vec2 distantBank(vec2 world,float h){
+  vec2 q=world-cloudDriftKm;
+  float track=regionalWeather.y,radius=regionalWeather.z;
+  float offset=radius>0.?length(world-vec2(.52992,.84805)*track)-radius
+                         :dot(world,vec2(.422618,.906308))+track;
+  float storm=regionalWeather.w*exp(-.014*offset*offset);
+  vec3 n=texture(cloudNoise,vec3(q.x/47.,.051,q.y/47.)).rgb;
+  float cell=.46*n.r+.54*n.g;
+  float lift=smoothstep(.46,.81,cell+.26*storm);
+  float base=.34+.49*(1.-regionalWeather.x)+.22*n.r-.21*storm;
+  float depth=.68+lift*(1.4+3.2*regionalWeather.x+2.2*cloudLayer.z+4.*storm);
+  float z=(h-base)/depth;
+  vec3 detail=texture(cloudNoise,vec3(q.x,h*.81,q.y)/16.).rgb;
+  float cap=z+.36*(.5-detail.g)+.16*(.5-detail.b);
+  float edge=cell+.19*(n.b-.5)+.23*(detail.r-.5)+.065*(detail.b-.5);
+  float mass=smoothstep(.59,.68,edge+.145*regionalWeather.x+.26*storm-.105*z*z);
+  return vec2(mass*smoothstep(-.04,.09,z)*(1.-smoothstep(.81,1.,cap)),clamp(cap,0.,1.));
  }
  void main(){
   float az=(coord.x-.5)*6.2831853,el=coord.y*coord.y*1.57079633;
@@ -251,6 +272,32 @@ const skyFragment=`varying vec2 coord;
     }
    }
   }
+  // Resolve distant silhouettes in the cached sky, shared with sea and sand.
+  // Perspective and Earth curvature lower the base of more distant cells.
+  float potential=max(regionalWeather.x,regionalWeather.w);
+  float bankShadow=0.;
+  if(ray.y<.52 && potential>.001 && trans>.008){
+   for(int i=0;i<7;i++){
+    float r=22.+float(i)*(5.1+.52*float(i));
+    float h=eye.y+r*ray.y+r*r/12742.;
+    if(h>13.)break;
+    vec2 bank=distantBank(eye.xz+ray.xz*r,h);
+    float a=bank.x*smoothstep(0.,.36,potential)*(1.-smoothstep(.38,.52,ray.y));
+    if(a<.001)continue;
+    float rim=bank.y*bank.y*(1.-.74*a);
+    vec3 ambient=skyHorizon*(.33+.32*bank.y)+skyZenith*.12;
+    vec3 lit=ambient+sunColor*light*(.14+.82*rim);
+    vec3 shadow=mix(skyZenith*.28,vec3(.068,.031,.092),sunward*.68);
+    vec3 edge=grazingSun(h,ray.xz*r)*beamColor*(.11+1.55*rim);
+    lit=mix(lit,shadow+edge,dusk);
+    float opacity=.96*a;
+    bankShadow+=trans*opacity*(1.-rim);
+    sum+=trans*opacity*lit;
+    airEnd+=r*trans*opacity;hitMass+=trans*opacity;
+    trans*=1.-opacity;
+    if(trans<.008)break;
+   }
+  }
   // The two thinner decks sit behind the convective volume. At a grazing
   // angle their long optical paths resolve into layered banks on the horizon.
   for(int deck=0;deck<2;deck++){
@@ -278,7 +325,9 @@ const skyFragment=`varying vec2 coord;
   sum+=trans*mix(twilight,veil+beamColor*aureole,warm)*(1.-shade);
   float clearRange=24./(.55+4.*ray.y);
   float path=airEnd+max(0.,1.-hitMass)*clearRange;
-  vec4 air=marinePath(skyEyeKm,ray,min(55.,path),airColor+.19*glow,sunDirection,sunColor);
+  // Backlit towers shade the aerosol column along the view to the sun.
+  float beamShade=1.-.74*bankShadow*warm*forwardGlow;
+  vec4 air=marinePath(skyEyeKm,ray,min(55.,path),(airColor+.19*glow)*beamShade,sunDirection,sunColor*beamShade);
   gl_FragColor=vec4(air.rgb+air.a*sum,trans*air.a);
  }`;
 
@@ -299,7 +348,7 @@ export class CoastalCloudVolume {
   this.uniforms.marineShadow.value=this.shadow.texture;
   this.u={...sky,...this.uniforms,sunDirection:receivers.sunDirection,sunColor:receivers.sunColor,
    solarDirection:sky.sunDirection,upperDecks:{value:new T.Vector4()},solarDaylight:{value:0},skyEyeKm:{value:new T.Vector3()},cloudLayer:{value:new T.Vector4()},
-   cloudExtinction:{value:0},cloudNoise:{value:null}};
+   regionalWeather:{value:new T.Vector4()},cloudExtinction:{value:0},cloudNoise:{value:null}};
   this.shadowMaterial=new T.ShaderMaterial({name:'Marine cloud sunlight',uniforms:this.u,vertexShader:vert,fragmentShader:shadowFragment});
   this.skyMaterial=new T.ShaderMaterial({name:'Marine sky scattering',uniforms:this.u,vertexShader:vert,fragmentShader:skyFragment});
   this.mesh=new T.Mesh(new T.PlaneGeometry(2,2),this.shadowMaterial);this.mesh.frustumCulled=false;
@@ -333,7 +382,7 @@ export class CoastalCloudVolume {
   u.cloudProjection.value.set(light.x/sy,light.z/sy,c.seaLevel,1);
   const shadowKey=[c.base,c.depth,c.convective,c.cover,c.extinction,c.middleHeight,c.iceHeight,c.middleCover,c.iceCover,...light.toArray()].map(x=>Math.round(x*500)).join('/');
   const updateShadow=changedSeed||shadowKey!==this.shadowKey;
-  const key=[...u.solarDirection.value.toArray(),u.solarDaylight.value,c.base,c.depth,c.convective,c.cover,c.extinction,c.haze,c.fog,c.fogHeight,c.seaLevel,
+  const key=[...c.regional,...u.solarDirection.value.toArray(),u.solarDaylight.value,c.base,c.depth,c.convective,c.cover,c.extinction,c.haze,c.fog,c.fogHeight,c.seaLevel,
    ...u.sunDirection.value.toArray(),...u.sunColor.value.toArray(),...u.skyHorizon.value.toArray(),...u.skyZenith.value.toArray()].map(x=>Math.round(x*120)).join('/');
   const relight=updateShadow||key!==this.key;
   if(!relight){
@@ -348,6 +397,7 @@ export class CoastalCloudVolume {
   this.shadowKey=shadowKey;this.key=key;this.lastEye.copy(eye);this.lastBake=time;
   this.bakedDrift.copy(u.cloudDriftKm.value);u.marineSkyShift.value.set(0,0);
   u.upperDecks.value.set(c.middleHeight,c.iceHeight,c.middleCover,c.iceCover);
+  u.regionalWeather.value.fromArray(c.regional);
   u.cloudLayer.value.set(c.base,c.depth,c.convective,c.cover);u.cloudExtinction.value=c.extinction;
   u.marineAir.value.set(c.haze,c.fog,c.fogHeight,c.seaLevel);
   u.skyEyeKm.value.copy(eye).multiplyScalar(.001);
