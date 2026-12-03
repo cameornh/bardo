@@ -152,6 +152,7 @@ export class WaterCapture{
   else{this.bounds.expandByScalar(.08);u.boundsMin.value.copy(this.bounds.min);u.boundsMax.value.copy(this.bounds.max);}
   if(view.garden){
    u.marineSky.value=view.garden.clouds.sky.texture;
+   u.marineSun.value.copy(view.garden.skyUniforms.sunDirection.value);
    u.marineSkyShift.value.copy(view.garden.clouds.uniforms.marineSkyShift.value);
    u.marineZenith.value.copy(view.garden.skyUniforms.skyZenith.value);
    u.marineHorizon.value.copy(view.garden.skyUniforms.skyHorizon.value);

@@ -83,7 +83,7 @@ export function cloudDensity(data,c,x,y,z){
  // Anchor each updraft to a broad horizontal footprint. The same column
  // stays coherent from base to head while the finer lobes shape its edges.
  let lift=unit((bank-.40)/.39);lift=lift*lift*(3-2*lift);
- const top=.25+.42*bank+c.convective*(.57*lift+.24*(lobes-.5));
+ const top=.25+.42*bank+c.convective*(.57*lift+.37*(lobes-.5))+.18*(lobes-.5)+.115*(grain-.5);
  const mass=1.04*c.cover+.87*bank+.45*lobes+.15*grain-1.23+c.convective*.28*(lift-.53);
  const bottom=.055+.15*(1-bank)+c.convective*.16*(1-lobes);
  return unit(5*mass)*unit((h-bottom)*12)*unit((top-h)*10);

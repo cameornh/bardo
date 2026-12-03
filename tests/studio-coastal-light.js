@@ -58,6 +58,39 @@ document.querySelector('#start').onclick=async function(){
    img.src=canvas.toDataURL();figure.append(img,caption);results.append(figure);
    return pix;
   }
+  if(new URLSearchParams(location.search).has('lowSun')){
+   sea.setWind(1.8,48);sea.sampleTime(5);
+   camera.fov=23;camera.updateProjectionMatrix();
+   for(const [elevation,cover,rh] of [[2,.42,.77],[2,.64,.84],[.5,.53,.77],[-2,.61,.83],[32,.42,.77]]){
+    Object.assign(climate,{relativeHumidity:rh,cloudCover:cover,surfacePressure:1012});
+    let lo=12,hi=21;
+    for(let k=0;k<16;k++){
+     climate.solarHour=(lo+hi)/2;
+     if(solarGeometry(climate).elevationDeg>elevation)lo=climate.solarHour;else hi=climate.solarHour;
+    }
+    setClimate();
+    const sun=solarGeometry(climate).sunDirection;
+    camera.position.set(x-180,sea.seaLevel+5,z-360);
+    controls.target.copy(camera.position).addScaledVector(camera.up,.68);
+    controls.target.x+=sun[0]*6;controls.target.z+=sun[2]*6;
+    const pixels=capture(elevation+'° · '+Math.round(cover*100)+'% cloud · '+Math.round(rh*100)+'% humidity');
+    // Compare the sunward strip with both flanks at the same elevation.
+    const {width,height}=renderer.domElement;
+    function warmth(top,bottom,offset){
+     let total=0,count=0;
+     for(let y=Math.floor(height*top);y<height*bottom;y++)for(let x=0;x<width;x++){
+      if(Math.abs(Math.abs((x+.5)/width-.5)-offset)>.04)continue;
+      const i=4*(y*width+x);total+=pixels[i]-pixels[i+2];count++;
+     }
+     return total/count;
+    }
+    const contrast=(a,b)=>Math.round(warmth(a,b,0)-warmth(a,b,.35));
+    Object.assign(rows.at(-1),{skyWarmth:contrast(.65,.76),waterWarmth:contrast(.8,.93)});
+   }
+   const reflected=rows.slice(0,3).some(row=>row.skyWarmth>20&&row.waterWarmth>12);
+   report.textContent=JSON.stringify({pass:reflected&&!errors.length&&!renderer.getContext().isContextLost()&&rows.every(r=>r.high-r.low>12),rows,errors},null,2);
+   return;
+  }
   setClimate();sea.setWind(2.5,48);
   for(let j=0;j<=60;j++)sea.sampleTime(j/12);
   const [lx,,lz]=solarGeometry(climate).sunDirection;

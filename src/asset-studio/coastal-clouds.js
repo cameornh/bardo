@@ -24,7 +24,7 @@ const densityGLSL=`
   float lobes=texture(cloudNoise,p*vec3(2.,4.,2.)).g;
   float grain=texture(cloudNoise,p*vec3(5.,8.,5.)).b;
   float lift=smoothstep(.40,.79,bank);
-  float top=.25+.42*bank+cloudLayer.z*(.57*lift+.24*(lobes-.5));
+  float top=.25+.42*bank+cloudLayer.z*(.57*lift+.37*(lobes-.5))+.18*(lobes-.5)+.115*(grain-.5);
   float mass=1.04*cloudLayer.w+.87*bank+.45*lobes+.15*grain-1.23+cloudLayer.z*.28*(lift-.53);
   float bottom=.055+.15*(1.-bank)+cloudLayer.z*.16*(1.-lobes);
   return clamp(5.*mass,0.,1.)*clamp((h-bottom)*12.,0.,1.)*clamp((top-h)*10.,0.,1.);
@@ -69,6 +69,21 @@ export const airPathGLSL=`
 export const cloudSkyGLSL=`
  uniform sampler2D marineSky;
  uniform vec2 marineSkyShift;
+ uniform vec3 marineSun;
+ // Resolve the solar core separately from the coarser moving cloud map.
+ // Its apparent brightness survives long after direct irradiance weakens.
+ vec3 lowSunDisc(vec3 d,float roughness,float visibility){
+  float low=smoothstep(-.006,.007,marineSun.y)*(1.-smoothstep(.055,.17,marineSun.y));
+  if(low<=0.||d.y<0.)return vec3(0.);
+  vec3 delta=d-marineSun;
+  // Integrate unresolved ripples around the reflected direction. They
+  // broaden the highlight along the water without moving the solar core.
+  float width=.005+.095*roughness*roughness;
+  float r2=dot(delta,delta)/(width*width);
+  float core=(1.-smoothstep(.38,1.65,r2)+.27*exp(-.13*r2))*(.005/width);
+  float streak=smoothstep(0.,.08,roughness)*exp(-1300.*dot(delta.xz,delta.xz)-4000.*delta.y*delta.y);
+  return vec3(8.,3.3,.74)*low*visibility*(core+.62*streak);
+ }
  vec2 cloudDirection(vec3 d){
   d=normalize(d+vec3(marineSkyShift.x,0.,marineSkyShift.y)*max(0.,d.y));
   float longitude=atan(d.z,d.x)/6.2831853+.5;
@@ -80,7 +95,7 @@ export const cloudSkyGLSL=`
   vec3 clear=mix(horizon,zenith,pow(clamp(d.y,0.,1.),.48));
   float mip=log2(1.+96.*roughness*roughness);
   vec4 sky=textureLod(marineSky,cloudDirection(d),mip);
-  return sky.rgb+sky.a*clear;
+  return sky.rgb+sky.a*clear+lowSunDisc(d,roughness,sky.a);
  }`;
 const shadowFragment=`varying vec2 coord;uniform vec3 sunDirection;${densityGLSL}
  void main(){
@@ -130,9 +145,19 @@ const skyFragment=`varying vec2 coord;
   float solarBand=(solarDirection.y+.026)/.083;
   float dusk=exp(-solarBand*solarBand);
   float sunward=pow(max(0.,dot(ray.xz,solarDirection.xz)),3.);
+  // The lower atmosphere goes into shadow before the upper decks.
+  float afterglow=smoothstep(-.065,.004,solarDirection.y)*(1.-smoothstep(.046,.18,solarDirection.y));
+  float opening=1.-smoothstep(.68,.99,cloudLayer.w);
+  float warm=afterglow*sunward*(.35+.65*opening);
+  float hazeRange=1./max(.016,marineAir.x);
   float seam=exp(-10.*ray.y)*sunward;
   vec3 glow=dusk*seam*vec3(.65,.095,.025);
   vec3 airColor=mix(skyHorizon,skyZenith*.72+vec3(.008,.012,.032),dusk);
+  vec3 separation=ray-solarDirection;
+  float angle2=dot(separation,separation);
+  float aureole=exp(-95.*angle2)+2.1*exp(-1050.*angle2);
+  vec3 lowAir=mix(vec3(.184,.094,.17),vec3(.44,.12,.107),exp(-76.*angle2));
+  airColor=mix(airColor,lowAir,warm);
   // Broad multiple scattering in the interior and a narrow forward silver lining.
   float phase=.58+.17*(1.+mu*mu)+.16/pow(max(.095,1.49-1.4*mu),1.15);
   if(cloudLayer.w>0.&&end>start){
@@ -142,7 +167,10 @@ const skyFragment=`varying vec2 coord;
     vec3 p=eye+ray*t;p.y+=t*t/12742.;p.xz-=cloudDriftKm;
     float rho=condensate(p);
     if(rho>.0003){
-     float frac=1.-exp(-ds*cloudExtinction*rho);
+     // Beyond the haze range, distant repeated banks merge into
+     // the air column. Fade density before integrating optical depth.
+     float resolved=1.-smoothstep(.32,1.,t/hazeRange);
+     float frac=1.-exp(-ds*cloudExtinction*rho*mix(1.,resolved,afterglow*opening));
      float tau=sunDepth(p,mix(sunDirection,solarDirection,dusk));
      vec3 diffuse=skyHorizon*(.29+.36*exp(-.31*tau))+skyZenith*.17+solarDaylight*vec3(.25,.26,.28)*exp(-.24*tau);
      float openSky=exp(-.53*cloudExtinction*rho*max(0.,cloudLayer.x+.82*cloudLayer.y-p.y));
@@ -150,6 +178,9 @@ const skyFragment=`varying vec2 coord;
      diffuse=mix(diffuse,twilightAmbient,dusk);
      vec3 direct=sunColor*light+dusk*grazingSun(p.y,ray.xz*t);
      vec3 irradiance=diffuse+direct*(phase*exp(-tau)+.23*exp(-.35*tau));
+     float crown=smoothstep(.12,.85,(p.y-cloudLayer.x)/cloudLayer.y);
+     vec3 bankLight=mix(vec3(.088,.059,.141),vec3(.32,.19,.275),.49*openSky+.51*crown);
+     irradiance=mix(irradiance,bankLight+.24*irradiance,warm*.92);
      sum+=trans*frac*irradiance;
      airEnd+=t*trans*frac;hitMass+=trans*frac;
      trans*=1.-frac;if(trans<.008)break;
@@ -169,11 +200,14 @@ const skyFragment=`varying vec2 coord;
    opacity*=exp(-dist*(.003+.15*marineAir.x));
    vec3 upperLight=mix(skyHorizon*.73,skyZenith*.88+vec3(.028,.039,.11),dusk)
       +(sunColor+dusk*grazingSun(h,ray.xz*dist))*(.30+.23*phase);
+   upperLight=mix(upperLight,vec3(.27,.168,.26)+.25*upperLight,warm);
    sum+=trans*opacity*upperLight;trans*=1.-opacity;
   }
   // The long sunward light path is seen through gaps and veils. Nearby
   // opaque banks admit only the twilight scattered in front of them.
-  sum+=trans*(glow+dusk*vec3(.085,.11,.22)*exp(-1.9*ray.y));
+  vec3 twilight=glow+dusk*vec3(.085,.11,.22)*exp(-1.9*ray.y);
+  vec3 veil=mix(vec3(.24,.055,.057),vec3(.74,.45,.31),smoothstep(.03,.22,ray.y));
+  sum+=trans*mix(twilight,veil+vec3(.65,.15,.027)*aureole,warm);
   float clearRange=24./(.55+4.*ray.y);
   float path=airEnd+max(0.,1.-hitMass)*clearRange;
   vec4 air=marinePath(skyEyeKm,ray,min(55.,path),airColor+.19*glow,sunDirection,sunColor);
@@ -192,7 +226,7 @@ export class CoastalCloudVolume {
   this.sky=target(512,160,renderer?.extensions?.has('EXT_color_buffer_float'));
   this.sky.texture.generateMipmaps=true;this.sky.texture.minFilter=T.LinearMipmapLinearFilter;
   this.bakedDrift=new T.Vector2();
-  this.uniforms={cloudProjection:receivers.cloudProjection??{value:new T.Vector4()},marineSkyShift:{value:new T.Vector2()},marineSky:{value:this.sky.texture},marineShadow:receivers.marineShadow??{value:null},
+  this.uniforms={marineSun:sky.sunDirection,cloudProjection:receivers.cloudProjection??{value:new T.Vector4()},marineSkyShift:{value:new T.Vector2()},marineSky:{value:this.sky.texture},marineShadow:receivers.marineShadow??{value:null},
    cloudDriftKm:receivers.cloudDriftKm??{value:new T.Vector2()},marineAir:{value:new T.Vector4()}};
   this.uniforms.marineShadow.value=this.shadow.texture;
   this.u={...sky,...this.uniforms,sunDirection:receivers.sunDirection,sunColor:receivers.sunColor,
