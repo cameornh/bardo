@@ -2,7 +2,7 @@ import {localStock} from './coastal-food.js';
 // Relative diet shares. Species sharing a regional stock can use different foods.
 // Each species in a shared group contributes equally to the regional average.
 const diets = {
- moleCrabs:{plankton:1}, beachHoppers:{wrack:1},
+ moleCrabs:{phytoplankton:.75,plankton:.25}, beachHoppers:{wrack:1},
  ghostCrabs:{beachHoppers:.40,moleCrabs:.35,wrack:.17,kelpFlies:.04,sandGnats:.02,dunePredators:.02},
  fiddlerCrabs:{benthicAlgae:.55,wrack:.45},
  hermitCrabs:{wrack:.52,benthicAlgae:.48},
@@ -20,7 +20,7 @@ const specialists = {
  rays:{'atlantic-stingray':{benthicMollusks:.45,swimmingCrabs:.30,seagrassShrimp:.25},
        'cownose-ray':{benthicMollusks:1}},
  reefSwaleFish:{pinfish:{benthicAlgae:1},killifish:{swaleLarvae:1}},
- benthicMollusks:{'bay-scallop':{plankton:1},'coquina-clam':{plankton:1},'marsh-periwinkle':{benthicAlgae:1}},
+ benthicMollusks:{'bay-scallop':{phytoplankton:1},'coquina-clam':{phytoplankton:1},'marsh-periwinkle':{benthicAlgae:1}},
  seabirds:{
   'laughing-gull':{beachHoppers:.19,moleCrabs:.18,benthicMollusks:.16,hermitCrabs:.07,ghostCrabs:.15,wrack:.25},
   'royal-tern':{baitfish:.70,surfFish:.10,reefSwaleFish:.12,seagrassShrimp:.08}
@@ -49,7 +49,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle){
   let rate=share*response(x);
   if(removed){
    // Stocks are normalized indices with different turnover rates.
-   const turnover=key==='plankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
+   const turnover=key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
    const demand=N[guild]*rate*turnover;
    const credit=credits?.[key];
    if(credit && h>0){

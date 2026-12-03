@@ -962,7 +962,7 @@ function aiMoleCrab(a, dt, ctx, isPlaced, s) {
   a.state = 'filter-feeding';
   a.stateLabel = 'filter-feeding in backwash';
   a.burrowDepth = lerp(a.burrowDepth || 0, (a.height || 0.015) * 0.40, Math.min(1, dt * 3.0));
-  if (inWash) graze(a, ctx, 'plankton', dt * 0.045);
+  if (inWash) grazeDiet(a, ctx, dt * 0.045);
  }
  const burFrac = clamp((a.burrowDepth || 0) / Math.max(0.004, a.height || 0.015), 0, 1);
  const supH = a.state === 'swash-riding' ? cachedGroundSupport(a, land, Math.max(0.025, (a.width || 0.02) * 0.8)) : bed;
@@ -2003,7 +2003,7 @@ function aiBayScallop(a, dt, ctx, isPlaced, s) {
    if(wary)a.valveGape+=((.06-a.valveGape)*(a.gazeWeight||0))*(-Math.expm1(-18*dt));
    a.state = 'filter-feeding';
    a.stateLabel = wary?'drawing valves together':(a.fatigue || 0) > 0.55 ? 'recovering shell-clamped on grass bed' : 'filter-feeding on seagrass bed';
-   graze(a, ctx, 'plankton', dt * 0.042*(wary?.45:1));
+   grazeDiet(a, ctx, dt * 0.042*(wary?.45:1));
   }
 
   const waterY0 = waterHeightAtFn(sea, land, a.x, a.z);
@@ -2908,7 +2908,7 @@ function aiCoquinaClam(a, dt, ctx, isPlaced, s) {
    a.burrowDepth = lerp(a.burrowDepth || 0, 0, Math.min(1, dt * 4.5));
    a.state = 'swash-emerging';
    a.stateLabel = 'tumbling cleanly in thin swash';
-   graze(a, ctx, 'plankton', dt * 0.035);
+   grazeDiet(a, ctx, dt * 0.035);
    a.pitch = lerp(a.pitch || 0, 0.15, Math.min(1, dt * 5));
   } else {
    a.vx = 0; a.vz = 0;

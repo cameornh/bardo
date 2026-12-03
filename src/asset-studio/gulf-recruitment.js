@@ -39,6 +39,7 @@ export function advanceDrifters(eco,h,f){
    row[1]=Math.max(0,Math.min(1,young+dt*(.06*arrivals*(1-young)-growth-deaths*young)-small));
    row[2]=Math.max(0,Math.min(1,adult+dt*(growth+.035*arrivals-(deaths+.038)*adult)-large));
    row[3]=recycleStage(eco,litter,debris,share);
+   if(!sailing)eco.marineBudget.drifterIntake+=share*intake;
    eco.energyFlow.drifterFeeding+=share*intake;
    eco.energyFlow.drifterStranding+=share*beached;
   });

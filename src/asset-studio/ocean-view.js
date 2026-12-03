@@ -160,7 +160,7 @@ export class OceanView{
   if(land&&history){
    const climate=land.climate;
    const concentration=bloomConcentration(land.seed,climate?.dayOfYear??155,climate?.solarHour??12);
-   u.seaLife.value.set(concentration,sea.organicLoad,resources?.plankton??1,history.mix);
+   u.seaLife.value.set(concentration,sea.organicLoad,resources?.phytoplankton??resources?.plankton??1,history.mix);
    u.surfaceDrift.value.set(sea.driftX,sea.driftZ);
    if(this.foamSource!==history||this.foamVersion!==history.version){
     const data=this.foamTexture.image.data;

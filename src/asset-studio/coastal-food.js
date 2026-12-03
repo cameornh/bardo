@@ -5,14 +5,14 @@ import {wrackLoad} from './coastal-detritus.js';
 // is a multiple of mean edible stock. Regional growth scales all shares.
 export const PATCH_COUNT=128;
 export const FAUNA_SECTOR_M=48;
-const mixing={wrack:.12,plankton:1.4,benthicAlgae:.08,swaleLarvae:.16};
+const mixing={wrack:.12,plankton:1.4,phytoplankton:1.6,marineNutrients:1.8,marineOxygen:2,microbes:.16,sedimentFood:.04,benthicAlgae:.08,swaleLarvae:.16};
 // Keep each pool's solver reserve inaccessible, including at local scale.
 const reserves={detritusPool:.05,duneNutrients:.08,swaleNutrients:.08,duneFloraVigor:.15,swaleFloraVigor:.15};
 // Prioritize fresh deposits over older pooled history even after long travel.
 // Allocate receiving cells on events, so repeated integration cannot churn them.
 const returns={
  wrack:['detritusPool','duneNutrients','swaleNutrients','duneFloraVigor','swaleFloraVigor'],
- detritusPool:['duneNutrients','swaleNutrients','duneFloraVigor','swaleFloraVigor'],
+ detritusPool:['sedimentFood','duneNutrients','swaleNutrients','duneFloraVigor','swaleFloraVigor'],
  duneNutrients:['swaleNutrients','duneFloraVigor','swaleFloraVigor']
 };
 const stages=new Map();
@@ -137,7 +137,7 @@ function route(eco,from,to,amount){
  const src=eco.foodPatches[from];
  if(!src || !(amount>0))return;
  const dest=eco.foodPatches[to]??={keys:[],cells:{},sum:0};
- const fraction=Math.min(1,amount/Math.max(1e-9,edible(eco.cycles[to],to)));
+ const fraction=Math.min(1,amount/Math.max(1e-9,edible(poolFor(eco,to)[to],to)));
  for(const key of src.keys){
   if(!dest.cells[key] && dest.keys.length<PATCH_COUNT/2)track(dest,key,eco.seed);
  }
@@ -152,6 +152,7 @@ function route(eco,from,to,amount){
 
 export function mixFood(eco,h,flux){
  const stranding=flux.wrackStranding;
+ route(eco,'detritusPool','sedimentFood',h*flux.washedOut);
  route(eco,'duneNutrients','duneFloraVigor',h*flux.duneUptake);
  route(eco,'swaleNutrients','swaleFloraVigor',h*flux.swaleUptake);
  route(eco,'duneNutrients','swaleNutrients',h*flux.nutrientLeaching);

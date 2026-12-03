@@ -1,3 +1,4 @@
+import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
 import {changeFood,localStock,mixFood,takeStage} from './coastal-food.js';
 import {dietFor,feedingRates} from './coastal-diets.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
@@ -24,7 +25,8 @@ import {
 
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
-export const RESOURCE_KEYS = ['wrack', 'plankton', 'benthicAlgae', 'swaleLarvae'];
+export const RESOURCE_KEYS = ['wrack', 'plankton','phytoplankton','microbes','sedimentFood', 'benthicAlgae', 'swaleLarvae'];
+const integratedResources=[...RESOURCE_KEYS,'marineNutrients','marineOxygen'];
 export const GUILD_KEYS = [
  'moleCrabs', 'beachHoppers', 'ghostCrabs', 'fiddlerCrabs', 'swimmingCrabs',
  'hermitCrabs', 'seagrassShrimp', 'dunePredators',
@@ -68,12 +70,13 @@ export class CoastalEcologySim {
   this.drifters=initialDrifters(day);
   this.foodPatches={};
   this.mealCredits={};
+  this.grazerExposure=0;
   this.energyFlow = {stageRecycled:0,stageExported:0,
    insectGrazing:0,insectPredation:0,drifterFeeding:0,drifterStranding:0,replacedStranding:0,replacedFeeding:0, deposited:0, carrion:0, guano:0, captures: 0, births: 0, deaths: 0, carcassRecycle: 0, hatchlings: 0, immigrants: 0, emigrants: 0,
    withdrawn: 0, assimilated: 0, recycled: 0, exported: 0, stranded: 0, litter: 0, mineralized: 0, washedOut: 0};
   this.resources = {
    wrack: 1.0,
-   plankton: 1.0,
+   plankton: 1.0, phytoplankton:1, marineNutrients:1, microbes:1, sedimentFood:1, marineOxygen:1,
    benthicAlgae: 1.0,
    swaleLarvae: 1.0
   };
@@ -138,6 +141,7 @@ export class CoastalEcologySim {
   this.airTempC = DEFAULT_COASTAL_CLIMATE.airTemperature;
   this.sandTempC = 30.0;
   this.startShoreBudget();
+  this.marineBudget=marineBudget(this);
   if(climate){
    // Evaluate the food web over preceding light/dark cycles, finishing at
    // the selected season and solar hour without advancing the player clock.
@@ -151,6 +155,7 @@ export class CoastalEcologySim {
    this.ecoHours=0;
    for(const key in this.energyFlow)this.energyFlow[key]=0;
    this.startShoreBudget();
+   this.marineBudget=marineBudget(this);
   }
  }
 
@@ -259,7 +264,7 @@ export class CoastalEcologySim {
    bioturbationBoost: this.externalState.bioturbationBoost,
    avianRoostBoost: this.externalState.avianRoostBoost,
    wrackSubsidy: clamp(0.62 + 0.056 * wSpeed + Math.max(0, sea) * 0.42, 0.42, 2.2),
-   planktonProd: clamp(0.45 + 0.55 * daylight + 0.015 * wSpeed, 0.35, 1.6),
+   marineLight: sol.elevationDeg>0 ? Math.max(0,sol.globalWm2/820)*(1-.35*clamp(weather?.stormDarkness??0,0,1)) : 0,
    algaeProd: clamp(0.35 + 0.65 * daylight, 0.28, 1.5),
    swaleLarvaeProd: clamp(0.42 + 0.38 * (c.precipitation / 1.55) + 0.28 * c.relativeHumidity - 0.16 * Math.max(0, sea - 0.35), 0.25, 1.7)
   };
@@ -417,17 +422,15 @@ export class CoastalEcologySim {
   };
 
   // Coupled primary resources
-  const lightMod = 0.78 + 0.28 * clarity;
-  const swaleOutwell = 0.86 + 0.14 * h2(C.swaleNutrients, 0.8);
   const benthicMod = (0.72 + 0.34 * h2(benthicLight, 0.45)) * (0.74 + 0.28 * h2(C.swaleNutrients, 0.75));
   const swaleHabMod = clamp(0.65 + 0.38 * C.freshwaterLens, 0.4, 1.35) * (0.78 + 0.24 * h2(C.swaleNutrients, 0.75)) * (1 - 0.28 * Math.max(0, C.swaleSalinity - 0.45));
 
   const dR = {
    wrack:
     wrackStranding - remobilized - wrackGrazed - fragmentation,
-   plankton:
-    0.62 * f.planktonProd * lightMod * swaleOutwell + 0.65 * R.plankton * (1 - R.plankton / 1.7)
-    - removed.plankton,
+   phytoplankton:-removed.phytoplankton,
+   plankton:-removed.plankton,
+   marineNutrients:0,marineOxygen:0,microbes:0,sedimentFood:0,
    benthicAlgae:
     0.52 * f.algaeProd * benthicMod + 0.56 * R.benthicAlgae * (1 - R.benthicAlgae / 1.7)
     - removed.benthicAlgae,
@@ -569,6 +572,7 @@ export class CoastalEcologySim {
    dN,
    dC,
    fluxes: {
+    filterFeeding:removed.phytoplankton+removed.plankton,
     offshore, remobilized, wrackGrazed, fragmentation, wrackStranding, litter, washedOut, duneUptake, swaleUptake,
     wrackReturn:fragmentation+.22*wrackGrazed,
     wrackMineralization,
@@ -598,7 +602,7 @@ export class CoastalEcologySim {
    const midR = {};
    const midN = {};
    const midC = {};
-   for (const k of RESOURCE_KEYS) midR[k] = clamp(this.resources[k] + 0.5 * h * k1.dR[k], 0.02, 5.0);
+   for (const k of integratedResources) midR[k] = clamp(this.resources[k] + 0.5 * h * k1.dR[k], 0.02, 5.0);
    for (const k of GUILD_KEYS) midN[k] = clamp(this.guilds[k] + 0.5 * h * k1.dN[k], 0.02, 5.0);
    for (const k of CYCLE_KEYS) {
     const [lo, hi] = CYCLE_BOUNDS[k];
@@ -619,12 +623,14 @@ export class CoastalEcologySim {
    b.washedOut+=h*q.washedOut;
    b.wrackOverflow+=Math.max(0,this.resources.wrack+h*k2.dR.wrack-5);
    b.litterOverflow+=Math.max(0,this.cycles.detritusPool+h*k2.dC.detritusPool-3.2);
-   for (const k of RESOURCE_KEYS) this.resources[k] = clamp(this.resources[k] + h * k2.dR[k], 0.02, 5.0);
+   for (const k of integratedResources) this.resources[k] = clamp(this.resources[k] + h * k2.dR[k], 0.02, 5.0);
    for (const k of GUILD_KEYS) this.guilds[k] = clamp(this.guilds[k] + h * k2.dN[k], 0.02, 5.0);
    for (const k of CYCLE_KEYS) {
     const [lo, hi] = CYCLE_BOUNDS[k];
     this.cycles[k] = clamp(this.cycles[k] + h * k2.dC[k], lo, hi);
    }
+   this.marineBudget.filterFeeding+=h*q.filterFeeding;
+   advancePlankton(this,h,f2,q.washedOut);
    mixFood(this,h,k2.fluxes);
    advanceInsects(this,h,f2.season.day,f2);
    advanceDrifters(this,h,f2);
@@ -671,7 +677,7 @@ export class CoastalEcologySim {
    turbidity: c.waterTurbidity,
    swaleEutrophy,
    swaleDO: c.swaleDO,
-   plankton: this.resources.plankton,
+   plankton: this.resources.phytoplankton,
    duneNutrients: c.duneNutrients,
    swaleNutrients: c.swaleNutrients,
    duneVigor: clamp(c.duneFloraVigor, 0.35, 1.45),
@@ -696,6 +702,8 @@ export class CoastalEcologySim {
   return Math.max(1, Math.min(baseCount * 2, raw));
  }
 
+ marineBalance(){return marineBalance(this);}
+
  foodAt(source,sector){
   return localStock(this,source,sector)??this.guilds[source];
  }
@@ -703,6 +711,7 @@ export class CoastalEcologySim {
  depositFood(source,sector,amount){
   if(!Object.hasOwn(this.resources,source) || !(amount>0) || !Number.isFinite(amount))return 0;
   const added=changeFood(this,source,sector,amount);
+  if(marineStocks.includes(source))this.marineBudget.deposits+=added;
   this.energyFlow.deposited+=added;
   if(source==='wrack')this.shoreBudget.deposits+=added;
   return added;
@@ -735,6 +744,7 @@ export class CoastalEcologySim {
  // Events use the solver's stock units and lower bounds. Only biomass
  // actually withdrawn can become tissue or litter. Overflow leaves the patch.
  transfer(source, consumer, requested, efficiency, stage, sector, reserveFraction=0) {
+  if(source==='marineOxygen'||source==='marineNutrients')return 0;
   const carrion = source === 'detritusPool';
   const insect = stage && this.insects[source];
   const stageKey=insect && source+'.'+stage;
@@ -752,6 +762,7 @@ export class CoastalEcologySim {
    const credit=meals[source]??={amount:0,remaining:.25};
    credit.amount+=amount;
   }
+  if(marineStocks.includes(source))this.marineBudget.meals+=amount;
   if(source==='wrack')this.shoreBudget.wrackMeals+=amount;
   if(carrion)this.shoreBudget.litterMeals+=amount;
   const reserved=amount*reserveFraction;
@@ -811,25 +822,27 @@ export class CoastalEcologySim {
 
  restore(snapshot) {
   this.reset(snapshot.seed);
-  const defaults=this.energyFlow;
+  const defaults=this.energyFlow,resources=this.resources;
   for (const key of Object.keys(this.snapshot())) {
    if (snapshot[key] !== undefined) this[key] = structuredClone(snapshot[key]);
   }
   this.energyFlow={...defaults,...this.energyFlow};
+  this.resources={...resources,...this.resources};
+  if(!snapshot.marineBudget)this.marineBudget=marineBudget(this);
   if(!snapshot.shoreBudget)this.startShoreBudget();
  }
 
  snapshot() {
   return {
    seed: this.seed, externalState: {...this.externalState},
-   ecoHours: this.ecoHours,
+   ecoHours: this.ecoHours,grazerExposure:this.grazerExposure,
    insects: structuredClone(this.insects),
    drifters: structuredClone(this.drifters),
    waterTempC: this.waterTempC,
    airTempC: this.airTempC,
    sandTempC: this.sandTempC,
    energyFlow: {...this.energyFlow},
-   shoreBudget:{...this.shoreBudget},
+   shoreBudget:{...this.shoreBudget},marineBudget:{...this.marineBudget},
    foodPatches:structuredClone(this.foodPatches),mealCredits:structuredClone(this.mealCredits),
    resources: {...this.resources},
    guilds: {...this.guilds},
@@ -847,6 +860,7 @@ export class CoastalEcologySim {
   const birds = 0.5 * ((this.guilds.shorebirds ?? 1) + (this.guilds.seabirds ?? 1));
   return `${this.season.seasonName} (${this.ecoHours.toFixed(1)} h) · Tide ${tideSign}${this.tide.tideHeightM.toFixed(2)} m ${this.tide.phaseLabel} · Clarity ${clarityPct}% · Swale DO ${Math.round(this.cycles.swaleDO * 100)}%\n`
    + `Wrack ${this.resources.wrack.toFixed(2)} -> Dune N ${this.cycles.duneNutrients.toFixed(2)} · Flora ${this.cycles.duneFloraVigor.toFixed(2)} · Seagrass ${this.cycles.seagrassHealth.toFixed(2)} · Stab ${this.cycles.duneStability.toFixed(2)}\n`
+   + `Phyto/Zoo ${this.resources.phytoplankton.toFixed(2)}/${this.resources.plankton.toFixed(2)} · Microbes ${this.resources.microbes.toFixed(2)} · Sediment food ${this.resources.sedimentFood.toFixed(2)} · Marine DO ${Math.round(this.resources.marineOxygen*100)}%\n`
    + `Mole/Bait ${this.guilds.moleCrabs.toFixed(2)}/${this.guilds.baitfish.toFixed(2)} · Birds ${birds.toFixed(2)} · Cap ${this.energyFlow.captures} / Birth ${this.energyFlow.births}${activeTxt}\nHatched ${this.energyFlow.hatchlings} · Other deaths ${this.energyFlow.deaths} · Arrivals ${this.energyFlow.immigrants} · Departures ${this.energyFlow.emigrants}`;
  }
 }
