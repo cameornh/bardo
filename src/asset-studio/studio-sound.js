@@ -189,6 +189,7 @@ export class StudioSound{
   this.localBeds={};
   this.activity=new StudioActivity();this.nextAnimals=-Infinity;
   this.nextTrace=-Infinity;this.nextBird=ctx.currentTime+2.6;
+  this.birdVoices=new WeakMap();this.phraseTimes=new Map();
  }
  async start(){
   if(!this.ctx){
@@ -208,12 +209,17 @@ export class StudioSound{
   const right=earWind?buffer.getChannelData(1):null;
   // A loopable, smoothly changing envelope gives each blowing patch its
   // own swells between wind updates. Individual grains have no sharp attack.
+  const rustle=texture==='foliage'||texture==='saltation';
+  const swells=rustle?Array.from({length:17},noise):null;
   let slow=0,eddy=0;
   for(let start=0;!surf&&start<data.length;start+=64){
    const phase=2*Math.PI*start/data.length;
-   const modulation=texture==='foliage'?.60+.20*Math.sin(3*phase+.7*Math.sin(7*phase))+.13*Math.sin(11*phase):
-    texture==='saltation'?.83+.12*Math.sin(4*phase+.8*Math.sin(3*phase)):
-    texture==='subsurf'?.60+.24*Math.sin(2*phase+.8*Math.sin(3*phase))+.12*Math.sin(5*phase):1;
+   let modulation=1;
+   if(swells){
+    const u=start/data.length*swells.length,index=Math.floor(u),f=u-index;
+    const drift=swells[index]+(swells[(index+1)%swells.length]-swells[index])*f*f*(3-2*f);
+    modulation=texture==='foliage'?.60+.14*drift:.83+.08*drift;
+   }else if(texture==='subsurf')modulation=.60+.24*Math.sin(2*phase+.8*Math.sin(3*phase))+.12*Math.sin(5*phase);
    for(let i=start;i<Math.min(start+64,data.length);i++){
     const sample=noise();
     if(shoreBubbles){
@@ -532,28 +538,34 @@ export class StudioSound{
    const cutoff=land?125+85*Math.exp(-depth/3):190+460*Math.exp(-depth/3);
    smooth(this.subsurf.filter.frequency,cutoff,t,.25);
   }
-  if(running&&view.garden?.fauna&&t>=this.nextBird){
-   const sim=view.garden.fauna.sim;
-   this.birdVoices??=new WeakMap();
-   let selected=null,phrase=null,total=0;
-   for(const flock of [sim.agents,sim.placedLinks])for(const a of flock){
-    if(a.alive===false||a.emerged===false||a.visibility<.1||!birdSounds.has(a.speciesId))continue;
-    const d=ear.distanceToSquared(a);if(d>60**2)continue;
-    const call=birdCallFor(a);if(!call)continue;
-    const previous=this.birdVoices.get(a);
-    if(previous&&t<previous.until&&(call===previous.call||t<previous.time+2))continue;
-    const weight=(call.includes('/')?3:1)/(12+d);total+=weight;
-    if((1+this.random())*.5*total<weight){selected=a;phrase=call;}
-   }
-   if(selected){
-    const voice=Math.floor(7*((selected.rank??.5)+1))%7;
-    const level=selected.downy?.20:phrase.endsWith('/defend')?.50:.35;
-    // The call originates at the bill, including when a bird is wading.
-    const beak=new Vector3(selected.x,selected.y+.32*(selected.height??0),selected.z);
-    this.play(phrase,beak,{},level,selected.len,voice);
-    this.birdVoices.set(selected,{call:phrase,time:t,until:t+(selected.downy?5:12)+4*(1+this.random())});
-   }
-   this.nextBird=t+(selected?(phrase.includes('/')?1.7:4)+1.3*(1+this.random()):.55);
+  if(running&&view.garden?.fauna&&t>=this.nextBird)this.updateBirds(view.garden.fauna.sim,ear,t,localSpeed);
+ }
+ updateBirds(sim,ear,t,localSpeed){
+  // Neighbouring birds often enter escape together. Space the same
+  // phrase across the flock, while letting a new behaviour speak at once.
+  const gust=clamp((localSpeed-7)/20,0,1);
+  let selected=null,phrase=null,total=0;
+  for(const flock of [sim.agents,sim.placedLinks])for(const a of flock){
+   if(a.alive===false||a.emerged===false||a.visibility<.1||!birdSounds.has(a.speciesId))continue;
+   const d=ear.distanceToSquared(a);if(d>60**2)continue;
+   const call=birdCallFor(a);if(!call)continue;
+   if(t<(this.phraseTimes.get(call)??0))continue;
+   const previous=this.birdVoices.get(a);
+   if(previous&&t<previous.until&&(call===previous.call||t<previous.time+2))continue;
+   const weight=(call.includes('/')?3:1)/(12+d);total+=weight;
+   if((1+this.random())*.5*total<weight){selected=a;phrase=call;}
   }
+  if(selected){
+   const voice=Math.floor(7*((selected.rank??.5)+1))%7;
+   const level=selected.downy?.20:phrase.endsWith('/defend')?.50:.35;
+   // The call originates at the bill, including when a bird is wading.
+   const beak=new Vector3(selected.x,selected.y+.32*(selected.height??0),selected.z);
+   const distance=ear.distanceTo(beak);
+   const audible=1/(1+gust*distance/(phrase.startsWith('sanderling')?6:18));
+   this.play(phrase,beak,{},level*audible,selected.len,voice);
+   this.phraseTimes.set(phrase,t+3+gust*(8+3*this.random()));
+   this.birdVoices.set(selected,{call:phrase,time:t,until:t+(selected.downy?5:12)+4*(1+this.random())});
+  }
+  this.nextBird=t+(selected?(phrase.includes('/')?1.7:4)+1.3*(1+this.random()):.55);
  }
 }

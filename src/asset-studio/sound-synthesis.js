@@ -40,7 +40,7 @@ const birdPhrases={
  'royal-tern/alarm':[[0,.085,1420,3220],[.10,.095,1480,3120],[.22,.13,1370,2920]],
  'royal-tern/return':[[0,.16,1470,2280],[.20,.32,1720,2640]],
  'royal-tern/beg':[[0,.18,2170,3270],[.33,.15,2240,3050]],
- 'sanderling/alarm':[[0,.046,3070,4390],[.066,.045,3340,4250],[.132,.052,3160,4540],[.21,.081,3350,4170]]
+ 'sanderling/alarm':[[0,.071,3050,4100],[.107,.052,3220,4220],[.191,.093,2960,3790]]
 };
 
 // Return null for quiet behaviors such as incubation and probing in the swash.
@@ -124,6 +124,10 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
  const duration=bird?bird.at(-1)[0]+bird.at(-1)[1]:kind==='swish'?.24:breaker?.94:brush?clamp(.105+.065*extent,.11,.27):.10;
  const out=new Float32Array(Math.ceil(duration*rate));
  const variance=1+.075*random();
+ const smallBird=kind.startsWith('sanderling');
+ // Short, breath-shaped whistles. Vary articulation per voice without a
+ // periodic amplitude or pitch oscillator locking all the notes together.
+ const accents=smallBird?bird.map((_,i)=>i===0?1:.67+.18*random()):null;
  let low=0,mid=0,phase=0,grain=0,chirp=0,chirpFreq=0,interval=0,birdIndex=0;
  for(let i=0;i<out.length;i++){
   const t=i/rate,white=random();
@@ -134,10 +138,15 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
    const [on,length,f0,f1]=bird[birdIndex],u=(t-on)/length;
    if(u>=0&&u<1){
     const arch=Math.sin(Math.PI*u),frequency=(f0+(f1-f0)*arch-.17*f0*u)*variance;
-    phase+=tau*frequency*(1+.016*Math.sin(t*97))/rate;
-    const rasp=kind.endsWith('/defend')?.34:kind.endsWith('/beg')?.045:kind.startsWith('sanderling')?.04:.19;
-    value=arch**1.5*(.54*Math.sin(phase+rasp*Math.sin(phase*2.07))+.16*Math.sin(2*phase)+rasp*mid)
-     *(.91+.09*Math.sin(t*(kind.startsWith('royal-tern')?690:310)));
+    if(smallBird){
+     phase+=tau*frequency*(1+.003*low)/rate;
+     value=accents[birdIndex]*arch**1.6*(1-.35*u)*(.38*Math.sin(phase)+.038*Math.sin(2*phase)+.09*mid);
+    }else{
+     phase+=tau*frequency*(1+.016*Math.sin(t*97))/rate;
+     const rasp=kind.endsWith('/defend')?.34:kind.endsWith('/beg')?.045:.19;
+     value=arch**1.5*(.54*Math.sin(phase+rasp*Math.sin(phase*2.07))+.16*Math.sin(2*phase)+rasp*mid)
+      *(.91+.09*Math.sin(t*(kind.startsWith('royal-tern')?690:310)));
+    }
    }
   }else if(kind==='swish'){
    const env=Math.sin(Math.PI*t/duration)**1.8;

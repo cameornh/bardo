@@ -150,3 +150,29 @@ test('gull long call has separate shortening notes and a nasal harmonic pair',()
  assert.ok(Math.abs(second-2*fund)<=35&&Math.abs(third-3*fund)<=45);
  assert.ok(p2>3*p1&&p3>3*p1);
 });
+
+test('a gust does not turn a flushing flock into repeated pairs of loud alarms',()=>{
+ const agents=Array.from({length:10},()=>({speciesId:'sanderling',fear:.8,x:15,y:1,z:0,len:.2}));
+ const calls=[];
+ class Capture extends StudioSound{
+  play(kind,point,mat,level){calls.push({kind,level});}
+ }
+ const mix=new Capture({camera:{position:new Vector3(0,1,0)}});
+ mix.birdVoices=new WeakMap();mix.phraseTimes=new Map();mix.nextBird=0;
+ for(let t=0;t<60;t+=.25){
+  if(t<mix.nextBird)continue;
+  const before=calls.length;
+  mix.updateBirds({agents,placedLinks:[]},mix.view.camera.position,t,38);
+  if(calls.length>before)calls.at(-1).t=t;
+ }
+ assert.ok(calls.length>=3);
+ for(const [i,call] of calls.entries()){
+  assert.equal(call.kind,'sanderling/alarm');
+  assert.ok(call.level>.04&&call.level<.14);
+  if(i)assert.ok(call.t-calls[i-1].t>=8);
+ }
+ for(let i=0;i<7;i++){
+  const samples=synthesize('sanderling/alarm',{},.2,17009+i*7919);
+  assert.ok(energy(samples)>.003&&energy(samples)<.018);
+ }
+});
