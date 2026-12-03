@@ -1,3 +1,4 @@
+import {feedingRates} from './coastal-diets.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
 import {advanceInsects,initialInsects} from './coastal-insects.js';
 // Self-balancing macroscopic Gulf Coast barrier-island ecosystem solver calibrated to
@@ -315,22 +316,14 @@ export class CoastalEcologySim {
   const clarity = clamp(1 - C.waterTurbidity, 0.04, 0.98);
   const benthicLight = f.daylight * Math.exp(-1.55 * C.waterTurbidity);
 
-  // Adaptive ghost crab prey-switching across beachHoppers, moleCrabs, and wrack (Dugan/McLachlan)
-  const wHop = 0.45 * N.beachHoppers + 1e-4;
-  const wMole = 0.38 * N.moleCrabs + 1e-4;
-  const wWrk = 0.17 * R.wrack + 1e-4;
-  const wSum = wHop + wMole + wWrk;
-  const ghostToHop = wHop / wSum;
-  const ghostToMole = wMole / wSum;
-  const ghostToWrk = wWrk / wSum;
+  const {intake,removed}=feedingRates(R,N);
 
   // 1. Marine wrack stranding (Sargassum season + falling spring-tide pulse + storm-sheared seagrass)
   const seagrassShear = 0.065 * Math.max(0, f.waveEnergy - 1.35) * C.seagrassHealth;
   const wrackStranding =
    0.60 * f.wrackSubsidy * (0.72 + 0.28 * f.season.sargassumFlux) * (0.86 + 0.28 * f.tide.strandingPulse)
    + 0.65 * seagrassShear;
-  const wrackGrazed = (R.wrack / (0.9 + R.wrack))
-   * (0.48 * N.beachHoppers + 0.36 * N.kelpFlies + 0.25 * N.fiddlerCrabs + 0.22 * N.hermitCrabs + 0.32 * ghostToWrk * N.ghostCrabs);
+  const wrackGrazed = removed.wrack;
 
   // 2. Biogeochemical detritus shredding & microbial mineralization -> dune & swale nutrients
   const bioturb = clamp(
@@ -405,13 +398,13 @@ export class CoastalEcologySim {
     wrackStranding + 0.28 * R.wrack * (1 - R.wrack / 1.85) - wrackGrazed - fragmentation,
    plankton:
     0.62 * f.planktonProd * lightMod * swaleOutwell + 0.65 * R.plankton * (1 - R.plankton / 1.7)
-    - R.plankton / (0.85 + R.plankton) * (0.72 * N.moleCrabs + 0.74 * N.baitfish + 0.20 * N.benthicMollusks + 0.22 * N.seagrassShrimp),
+    - removed.plankton,
    benthicAlgae:
     0.52 * f.algaeProd * benthicMod + 0.56 * R.benthicAlgae * (1 - R.benthicAlgae / 1.7)
-    - R.benthicAlgae / (0.90 + R.benthicAlgae) * (0.44 * N.fiddlerCrabs + 0.40 * N.swimmingCrabs + 0.38 * N.reefSwaleFish + 0.24 * N.hermitCrabs + 0.30 * N.seagrassShrimp),
+    - removed.benthicAlgae,
    swaleLarvae:
     0.48 * f.swaleLarvaeProd * swaleHabMod + 0.50 * R.swaleLarvae * (1 - R.swaleLarvae / 1.7)
-    - R.swaleLarvae / (0.90 + R.swaleLarvae) * (0.64 * N.sandGnats + 0.62 * N.reefSwaleFish)
+    - removed.swaleLarvae
   };
 
   // Generalized trophic guild equations with Holling Type II + quadratic top-predator damping + migration refuge
@@ -427,121 +420,121 @@ export class CoastalEcologySim {
   const dN = {
    moleCrabs: stepGuild(
     N.moleCrabs,
-    0.84 * wtf * h2(R.plankton, 0.85),
-    0.10 + 0.14 * tf * (ghostToMole * 1.45 * N.ghostCrabs + N.surfFish * 1.05 + N.swimmingCrabs * 0.70 + N.shorebirds * 0.45) / (0.85 + N.moleCrabs),
+    0.84 * wtf * intake.moleCrabs,
+    0.10,
     0.16
    ),
    beachHoppers: stepGuild(
     N.beachHoppers,
-    0.94 * tf * h2(R.wrack, 0.85),
-    0.12 + 0.22 * tf * (ghostToHop * 1.45 * N.ghostCrabs + N.shorebirds * 0.30 + N.dunePredators * 0.32) / (0.80 + N.beachHoppers),
+    0.94 * tf * intake.beachHoppers,
+    0.12,
     0.18
    ),
    ghostCrabs: stepGuild(
     N.ghostCrabs,
-    0.66 * tf * (ghostToHop * h2(N.beachHoppers, 0.75) + ghostToMole * h2(N.moleCrabs, 0.75) + ghostToWrk * h2(R.wrack, 0.85)),
-    0.15 + 0.03 * N.seabirds / (1.0 + N.ghostCrabs),
+    0.66 * tf * intake.ghostCrabs,
+    0.15,
     0.20
    ),
    fiddlerCrabs: stepGuild(
     N.fiddlerCrabs,
-    0.76 * tf * (0.55 * h2(R.benthicAlgae, 0.85) + 0.45 * h2(R.wrack, 0.90)),
-    0.14 + 0.08 * (N.swimmingCrabs + N.reefSwaleFish) / (1.0 + N.fiddlerCrabs),
+    0.76 * tf * intake.fiddlerCrabs,
+    0.14,
     0.18
    ),
    hermitCrabs: stepGuild(
     N.hermitCrabs,
-    0.76 * tf * (0.52 * h2(R.wrack, 0.85) + 0.48 * h2(R.benthicAlgae, 0.85)),
-    0.14 + 0.06 * (N.swimmingCrabs + N.seabirds + N.rays * 0.5) / (1.0 + N.hermitCrabs),
+    0.76 * tf * intake.hermitCrabs,
+    0.14,
     0.18
    ),
    seagrassShrimp: stepGuild(
     N.seagrassShrimp,
-    0.86 * wtf * grassHab * (0.60 * h2(R.benthicAlgae, 0.82) + 0.40 * h2(R.plankton, 0.85)),
-    0.13 + 0.14 * wtf * (N.baitfish * 0.65 + N.reefSwaleFish * 0.60 + N.swimmingCrabs * 0.55) / (0.95 + N.seagrassShrimp),
+    0.86 * wtf * grassHab * intake.seagrassShrimp,
+    0.13,
     0.18
    ),
    dunePredators: stepGuild(
     N.dunePredators,
-    0.74 * tf * (0.45 * h2(N.beachHoppers, 0.80) + 0.35 * h2(N.kelpFlies, 0.85) + 0.20 * h2(N.sandGnats, 0.85)),
-    0.17 + 0.05 * N.ghostCrabs / (1.0 + N.dunePredators),
+    0.74 * tf * intake.dunePredators,
+    0.17,
     0.20
    ),
    swimmingCrabs: stepGuild(
     N.swimmingCrabs,
-    0.68 * wtf * (0.30 * h2(N.moleCrabs, 0.85) + 0.22 * h2(R.benthicAlgae, 0.85) + 0.18 * h2(N.fiddlerCrabs, 0.90) + 0.16 * h2(N.benthicMollusks, 0.85) + 0.14 * h2(N.seagrassShrimp, 0.85)),
-    0.16 + 0.08 * (N.surfFish + N.rays * 0.45 + N.coastalSharks * 0.45) / (1.1 + N.swimmingCrabs),
+    0.68 * wtf * intake.swimmingCrabs,
+    0.16,
     0.18
    ),
    sandGnats: stepGuild(
     N.sandGnats,
-    0.95 * tf * h2(R.swaleLarvae, 0.80),
-    0.16 + 0.20 * tf * (N.dragonlets + N.dunePredators * 0.2) / (0.85 + N.sandGnats) + 0.06 * Math.max(0, f.windSpeed - 8) * 0.08,
+    0.95 * tf * intake.sandGnats,
+    0.16 + .0048 * Math.max(0,f.windSpeed-8),
     0.22
    ),
    kelpFlies: stepGuild(
     N.kelpFlies,
-    0.90 * tf * h2(R.wrack, 0.80),
-    0.16 + 0.18 * tf * (N.dragonlets + N.dunePredators * 0.2) / (0.85 + N.kelpFlies),
+    0.90 * tf * intake.kelpFlies,
+    0.16,
     0.20
    ),
    dragonlets: stepGuild(
     N.dragonlets,
-    0.72 * tf * (0.60 * h2(N.sandGnats, 0.80) + 0.40 * h2(N.kelpFlies, 0.85)),
+    0.72 * tf * intake.dragonlets,
     0.18,
     0.22
    ),
    baitfish: stepGuild(
     N.baitfish,
-    0.86 * wtf * h2(R.plankton, 0.80),
-    0.12 + 0.19 * wtf * (N.surfFish * 1.1 + N.swimmingCrabs * 0.45 + N.seabirds * 0.25 + N.coastalSharks * 0.18) / (0.9 + N.baitfish),
+    0.86 * wtf * intake.baitfish,
+    0.12,
     0.18,
     0.024
    ),
    surfFish: stepGuild(
     N.surfFish,
-    0.70 * wtf * warmSea * (0.55 * h2(N.baitfish, 0.80) + 0.45 * h2(N.moleCrabs, 0.85)),
+    0.70 * wtf * warmSea * intake.surfFish,
     0.16,
     0.20
    ),
    reefSwaleFish: stepGuild(
     N.reefSwaleFish,
-    0.74 * wtf * (0.50 * h2(R.benthicAlgae, 0.85) + 0.50 * h2(R.swaleLarvae, 0.85)),
+    0.74 * wtf * intake.reefSwaleFish,
     0.16 + hypoxiaLoss,
     0.20
    ),
    benthicMollusks: stepGuild(
     N.benthicMollusks,
-    0.84 * wtf * grassHab * h2(R.plankton, 0.85),
-    0.11 + 0.10 * wtf * (N.swimmingCrabs * 0.65 + N.rays * 0.80 + N.coastalSharks * 0.35) / (0.9 + N.benthicMollusks),
+    0.84 * wtf * grassHab * intake.benthicMollusks,
+    0.11,
     0.18
    ),
    shorebirds: stepGuild(
     N.shorebirds,
-    0.68 * tf * shoreMig * (0.55 * h2(N.moleCrabs, 0.80) + 0.45 * h2(N.beachHoppers, 0.80)),
+    0.68 * tf * shoreMig * intake.shorebirds,
     0.16,
     0.20
    ),
    seabirds: stepGuild(
     N.seabirds,
-    0.66 * tf * seaBreed * (0.78 + 0.22 * clarity) * (0.60 * h2(N.baitfish, 0.80) + 0.25 * h2(N.ghostCrabs, 0.85) + 0.15 * h2(R.wrack, 0.90)),
+    0.66 * tf * seaBreed * (0.78 + 0.22 * clarity) * intake.seabirds,
     0.16,
     0.20
    ),
    rays: stepGuild(
     N.rays,
-    0.68 * wtf * warmSea * (0.45 * h2(N.benthicMollusks, 0.85) + 0.30 * h2(N.swimmingCrabs, 0.85) + 0.25 * h2(N.moleCrabs, 0.85)),
-    0.16 + 0.04 * N.coastalSharks / (1.0 + N.rays),
+    0.68 * wtf * warmSea * intake.rays,
+    0.16,
     0.20
    ),
    coastalSharks: stepGuild(
     N.coastalSharks,
-    0.64 * wtf * warmSea * (0.45 * h2(N.swimmingCrabs, 0.85) + 0.35 * h2(N.baitfish, 0.85) + 0.20 * h2(N.benthicMollusks, 0.90)),
+    0.64 * wtf * warmSea * intake.coastalSharks,
     0.17,
     0.22
    )
   };
-
+  for(const guild in dN)dN[guild]-=removed[guild]??0;
   return {
    dR,
    dN,
@@ -661,12 +654,15 @@ export class CoastalEcologySim {
 
  // Events use the solver's stock units and lower bounds. Only biomass
  // actually withdrawn can become tissue or litter. Overflow leaves the patch.
- transfer(source, consumer, requested, efficiency) {
+ transfer(source, consumer, requested, efficiency, stage) {
   const carrion = source === 'detritusPool';
-  const pool = carrion ? this.cycles : Object.hasOwn(this.resources,source) ? this.resources : this.guilds;
+  const insect = stage && this.insects[source];
+  const units = insect ? .025 : 1;
+  const pool = insect || (carrion ? this.cycles : Object.hasOwn(this.resources,source) ? this.resources : this.guilds);
+  if(insect)source=stage;
   if (!Object.hasOwn(pool,source) || !(requested > 0)) return 0;
-  const amount = Math.min(requested, Math.max(0,pool[source] - (carrion ? .05 : .02)));
-  pool[source] -= amount;
+  const amount = Math.min(requested, Math.max(0,pool[source]*units - (insect ? 0 : carrion ? .05 : .02)));
+  pool[source] -= amount/units;
   let gain = 0;
   if (Object.hasOwn(this.guilds,consumer)) {
    gain = Math.min(amount * efficiency, 5 - this.guilds[consumer]);
@@ -683,9 +679,10 @@ export class CoastalEcologySim {
   return amount / requested;
  }
 
- recordPredation(predGuild, preyGuild, flux = .02) {
+ recordPredation(predGuild, preyGuild, flux = .02, stage) {
+  const fraction = this.transfer(preyGuild,predGuild,flux * (stage ? .00045 : .018),stage ? .4 : .35,stage);
+  if(!fraction)return 0;
   this.energyFlow.captures++;
-  const fraction = this.transfer(preyGuild,predGuild,flux * .018,.35);
   if (predGuild === 'seabirds' || predGuild === 'shorebirds') {
    this.externalState.guanoPulse = clamp(this.externalState.guanoPulse + flux * fraction * .18, 0, 1.5);
   }

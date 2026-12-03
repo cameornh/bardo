@@ -1,3 +1,4 @@
+import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects} from './coastal-insects.js';
 import {seedVisitors,stepVisitors,drawVisitors} from './gulf-visitors.js';
 import {archiveSector, exchange, openSector, rememberSector} from './coastal-population.js';
@@ -1474,6 +1475,13 @@ export class CoastalFaunaSim {
     }
    }
 
+   // Insert reachable insects before building the sector prey lists.
+   const insectCtx={land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
+   for(const [key,sector] of this.sectorRecords){
+    if(!sector.callSites)continue;
+    if(dt>0)stepInsects(sector.callSites,dt,insectCtx);
+    for(const a of sector.callSites)if(a.present&&!a.carried&&a.y-a.bed<.09)pushBucket('dunePrey',key,a);
+   }
    fishNeighborhood.prepared=perception?.school(fishNeighborhood.rows,fishNeighborhood.count);
 
    // Preassemble read-only 3-sector + placed neighborhood arrays ONCE per sector per step (zero per-agent string/copy overhead)
@@ -1602,20 +1610,7 @@ export class CoastalFaunaSim {
     baitPods: this.baitPods, gnatClouds: this.gnatClouds, swaleBasins: this.swaleBasins,
     wrackDAt, wrackCenterFn: wrackCenter, alongWorldFn: (_land, x, z) => alongFromWorld(x, z),
     worldAtShoreFn: worldAtShore, waterHeightAtFn: waterHeightAt,
-    consumePrey: (predator, prey, energyGain = 0.28) => {
-     if (!prey || prey.isPlaced || prey.alive === false || (prey.visibility ?? 1) <= 0.05) return false;
-     if(t < (predator.digestUntil??0))return false;
-     predator.digestUntil=t+2+energyGain*12;
-     energyGain *= ecology?.recordPredation?.(predator.guild,prey.guild,energyGain) ?? 1;
-     prey.alive = false;
-     prey.visibility = 0;
-     prey.deathCause = 'predation';
-     predator.satiation = Math.min(1, (predator.satiation ?? 0.3) + energyGain);
-     predator.energy = Math.min(1, predator.energy + energyGain * 0.35);
-     predator.feedTimer = 1.05;
-     predator.captures = (predator.captures || 0) + 1;
-     return true;
-    },
+    paused:dt<=0,bioHours:this.bioHours,
     onBirth: (parent) => {
      const ch = spawnJuvenileClone(parent, 0.22);
      if (ch) ecology?.recordBirth?.(parent.guild);
@@ -1639,8 +1634,8 @@ export class CoastalFaunaSim {
     },
    };
 
+   const supply={};
    if(dt>0)for(const sector of this.sectorRecords.values()){
-    if(sector.callSites)stepInsects(sector.callSites,dt,ctx);
     if(sector.visitors)stepVisitors(sector.visitors,dt,ctx);
    }
    for (let i = 0; i < this.agents.length; i++) {
@@ -1678,6 +1673,7 @@ export class CoastalFaunaSim {
       a.wingPractice=(a.wingPractice||0)*Math.exp(-4*dt);
       a.begPose=(a.begPose||0)*Math.exp(-6*dt);
      }
+     a.foodSupply=supply[a.speciesId]??=foodSupply(ecology,a.guild,a.speciesId);
      updateAgentAI(a,dt,ctx,false);
     }
    }

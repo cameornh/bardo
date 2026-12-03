@@ -1,22 +1,7 @@
+import {foodSupply} from './coastal-diets.js';
 import {calendarManaged, registerNursery} from './coastal-nurseries.js';
 // Each species draws immigrants from the regional stock into suitable habitat.
 // The generated sites describe habitat area, not a minimum resident count.
-const diets = {
- moleCrabs:'plankton', beachHoppers:'wrack', ghostCrabs:'beachHoppers',
- fiddlerCrabs:'benthicAlgae', swimmingCrabs:'benthicMollusks', hermitCrabs:'wrack',
- seagrassShrimp:'benthicAlgae', dunePredators:'kelpFlies', sandGnats:'swaleLarvae',
- kelpFlies:'wrack', dragonlets:'sandGnats', baitfish:'plankton', surfFish:'moleCrabs',
- reefSwaleFish:'benthicAlgae', benthicMollusks:'plankton', shorebirds:'moleCrabs',
- seabirds:'baitfish', rays:'benthicMollusks', coastalSharks:'swimmingCrabs'
-};
-
-function supply(eco, guild) {
- const source = diets[guild];
- const food = eco?.resources[source] ?? eco?.guilds[source] ?? 1;
- const stock = eco?.guilds[guild] ?? 1;
- return Math.min(1.4, Math.sqrt(Math.max(0,stock-.02)) * 2*Math.max(0,food-.02)/(1+food));
-}
-
 // The ledger stores demographic state, never rigs, meshes or target references.
 // The regional reservoir takes over beyond the most recent 64 visited sectors.
 export function rememberSector(sim, key) {
@@ -90,7 +75,9 @@ export function exchange(sim,key,rec,hours) {
  const flow=sim.ecology?.energyFlow;
  const departures=new Set();
  for(const [id,sites] of rec.habitat){
-  const quality=supply(sim.ecology,sites[0].guild);
+  const guild=sites[0].guild;
+  const stock=sim.ecology?.guilds[guild]??1;
+  const quality=Math.min(1.4,Math.sqrt(Math.max(0,stock-.02))*foodSupply(sim.ecology,guild,id));
   const capacity=sites.length * Math.min(1.35,Math.sqrt(quality));
   const residents=groups.get(id)??[];
   const n=residents.length;

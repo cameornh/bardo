@@ -1,0 +1,81 @@
+// Relative diet shares. Species sharing a regional stock can use different foods.
+// Each species in a shared group contributes equally to the regional average.
+const diets = {
+ moleCrabs:{plankton:1}, beachHoppers:{wrack:1},
+ ghostCrabs:{beachHoppers:.40,moleCrabs:.35,wrack:.17,kelpFlies:.04,sandGnats:.02,dunePredators:.02},
+ fiddlerCrabs:{benthicAlgae:.55,wrack:.45},
+ hermitCrabs:{wrack:.52,benthicAlgae:.48},
+ seagrassShrimp:{benthicAlgae:.60,plankton:.40},
+ dunePredators:{beachHoppers:.45,kelpFlies:.35,sandGnats:.20},
+ swimmingCrabs:{moleCrabs:.28,benthicAlgae:.22,fiddlerCrabs:.14,benthicMollusks:.16,seagrassShrimp:.14,hermitCrabs:.06},
+ sandGnats:{swaleLarvae:1}, kelpFlies:{wrack:1},
+ dragonlets:{sandGnats:.6,kelpFlies:.4}, baitfish:{plankton:1},
+ surfFish:{baitfish:.43,moleCrabs:.32,benthicMollusks:.11,hermitCrabs:.04,seagrassShrimp:.10},
+ shorebirds:{moleCrabs:.46,beachHoppers:.39,benthicMollusks:.15},
+
+ coastalSharks:{swimmingCrabs:.8,seagrassShrimp:.2}
+};
+const specialists = {
+ rays:{'atlantic-stingray':{benthicMollusks:.45,swimmingCrabs:.30,seagrassShrimp:.25},
+       'cownose-ray':{benthicMollusks:1}},
+ reefSwaleFish:{pinfish:{benthicAlgae:1},killifish:{swaleLarvae:1}},
+ benthicMollusks:{'bay-scallop':{plankton:1},'coquina-clam':{plankton:1},'marsh-periwinkle':{benthicAlgae:1}},
+ seabirds:{
+  'laughing-gull':{beachHoppers:.19,moleCrabs:.18,benthicMollusks:.16,hermitCrabs:.07,ghostCrabs:.15,wrack:.25},
+  'royal-tern':{baitfish:.70,surfFish:.10,reefSwaleFish:.12,seagrassShrimp:.08}
+ }
+};
+for(const [guild,group] of Object.entries(specialists)){
+ const mean=diets[guild]={}, members=Object.values(group);
+ for(const member of members)for(const [source,weight] of Object.entries(member))
+  mean[source]=(mean[source]??0)+weight/members.length;
+}
+const regional=Object.entries(diets);
+export const dietFor=(guild,id)=>specialists[guild]?.[id]??diets[guild];
+const edible=stock=>Math.max(0,stock-.02);
+const response=x=>x/(.82+x);
+export const availability=stock=>response(edible(stock))/response(.98);
+
+// Same saturating response for regional production and local habitat supply.
+// Ghost crabs switch effort toward abundant alternatives.
+function feed(R,N,guild,diet,removed){
+ let intake=0, total=0;
+ if(guild==='ghostCrabs')for(const key in diet)total+=diet[key]*edible(R[key]??N[key]);
+ for(const key in diet){
+  const x=edible(R[key]??N[key]);
+  const share=diet[key]*(total>0?x/total:1);
+  const rate=share*response(x);
+  intake+=rate;
+  if(removed){
+   // Stocks are normalized indices with different turnover rates.
+   const turnover=key==='plankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
+   removed[key]=(removed[key]??0)+N[guild]*rate*turnover;
+  }
+ }
+ return intake;
+}
+
+export function feedingRates(R,N){
+ const intake={},removed={};
+ for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed);
+ return {intake,removed};
+}
+
+export function foodSupply(eco,guild,id){
+ if(!eco)return 1;
+ const supply=feed(eco.resources,eco.guilds,guild,dietFor(guild,id))/response(.98);
+ // Separate stage stocks already pay for background predation in advanceInsects.
+ if(guild!=='dunePredators'||!eco.insects)return supply;
+ const cricket=eco.insects['sand-field-cricket'],cone=eco.insects['marsh-conehead'];
+ return .9*supply+.1*response(cricket.adults+cricket.nymphs+cone.nymphs)/response(.98);
+}
+
+export function canHunt(a,p,eco){
+ if(p.isPlaced||p.carried||p.alive===false)return false;
+ if(p.kind && eco?.insects?.[p.kind])
+  return a.guild==='dunePredators' && p.present && p.y-p.bed<.09 && eco.insects[p.kind][p.adult?'adults':'nymphs']>0;
+ if(!p.guild || !a.guild)return true;
+ // Racerunners can also take beetles within their own regional guild.
+ if(a.speciesId==='racerunner' && p.speciesId==='tiger-beetle')return (eco?.guilds?.dunePredators??1)>.02;
+ return !!dietFor(a.guild,a.speciesId)?.[p.guild] && (eco?.guilds?.[p.guild]??1)>.02;
+}

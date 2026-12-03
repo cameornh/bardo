@@ -84,6 +84,11 @@ export function stepInsects(sites,dt,ctx){
  const {land,ecology,seaLevel,time}=ctx,player=ctx.stimuli.player;
  if(!ecology?.insects)return;
  for(const a of sites){
+  if((ctx.bioHours??0)<a.vacantUntil){a.present=false;continue;}
+  if(a.alive===false){
+   a.alive=true;a.visibility=1;a.hop=a.travel=a.alarm=0;
+   delete a.deathCause;
+  }
   const marsh=a.kind===cone,stock=ecology.insects[a.kind];
   const adults=sat(stock.adults*(marsh?2:1.8));
   a.adult=a.rank<adults;
@@ -104,7 +109,7 @@ export function stepInsects(sites,dt,ctx){
   a.phase=(a.phase+dt*(2+a.voice*.35))%(2*Math.PI);
   if(marsh){
    // Retreat down the sheltered side of the same stem, above the flood line.
-   const target=Math.max(seaLevel+.055,a.bed+a.perch*(a.alarm>0?.42:1));
+   const target=Math.max(seaLevel+.055,a.bed+(a.adult?a.perch*(a.alarm>0?.42:1):.065));
    const delta=Math.max(-dt*.85,Math.min(dt*.13,target-a.y));
    a.y+=delta;
    a.travel=Math.abs(delta)>.00001?1:0;

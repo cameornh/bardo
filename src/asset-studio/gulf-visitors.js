@@ -1,3 +1,5 @@
+import {canHunt,foodSupply} from './coastal-diets.js';
+import {consumePrey} from './coastal-ai.js';
 import {INLAND_DIR_X as ix, INLAND_DIR_Z as iz, ALONG_DIR_X as ax, ALONG_DIR_Z as az} from './coastal-climate.js';
 
 const {sin,cos,max,min,hypot,PI}=Math;
@@ -43,7 +45,8 @@ function place(v,ctx,dt){
  v.surface=surface;
  if(v.speciesId===ray){
   v.state='cruising';
-  v.y=bed+max(0,depth)*(.5+.13*sin(v.route*2+v.phase*.12));
+  const cruising=bed+max(0,depth)*(.5+.13*sin(v.route*2+v.phase*.12));
+  v.y=cruising+(min(cruising,bed+r*.18)-cruising)*(v.dive??0);
   v.visibility=clamp((depth-.34)/.55,0,1);
   return;
  }
@@ -54,6 +57,28 @@ function place(v,ctx,dt){
  const sailUp=v.speciesId===sail;
  v.y=afloat?(sailUp?surface+.045*r:bed+min(depth*.64,max(.05*r,depth-r*(1.55+.83*sin(v.phase*.43))))):bed+.079*r;
  if(!afloat)v.vx=v.vz=0;
+}
+
+// Keep the school moving together, dipping to feed over a passing shell bed.
+// No target pointers survive a step or get serialized into the sector archive.
+function forageRay(v,dt,ctx){
+ if(!ctx.ecology||!ctx.scallops)return;
+ v.guild='rays';
+ v.energy=Math.max(0,(v.energy??.65)-dt*.003);
+ v.satiation=Math.max(0,(v.satiation??.4)-dt*.012);
+ let prey=null, nearest=2.5**2;
+ if(v.presence>.5 && v.visibility>.5 && v.satiation<.8 && ctx.time>=(v.digestUntil??0)){
+  for(const p of ctx.scallops){
+   const d2=(p.x-v.x)**2+(p.z-v.z)**2;
+   if(d2<nearest && p.y<v.surface && canHunt(v,p,ctx.ecology)){
+    prey=p;nearest=d2;
+   }
+  }
+ }
+ v.dive=((v.dive??0)+(prey?dt*1.3:-dt*.6));
+ v.dive=clamp(v.dive,0,1);
+ if(v.dive>0)v.state='foraging';
+ if(prey && nearest<v.size**2 && Math.abs(v.y-prey.y)<.22)consumePrey(v,prey,.25,ctx);
 }
 
 export function stepVisitors(visitors,dt,ctx){
@@ -67,7 +92,7 @@ export function stepVisitors(visitors,dt,ctx){
   if(eco?.drifters){
    const stock=eco.drifters[v.speciesId];
    const supply=stock?stock.adult+.55*stock.young:
-    clamp((eco.waterTempC-14)/6,0,1)*Math.sqrt(eco.guilds.rays);
+    clamp((eco.waterTempC-14)/6,0,1)*Math.sqrt(eco.guilds.rays*foodSupply(eco,'rays',ray));
    v.rank??=v.speciesId===ray?v.route/(2*PI):v.phase/(2*PI);
    const target=clamp((supply-v.rank)*10+.5,0,1);
    v.presence??=target;
@@ -82,6 +107,7 @@ export function stepVisitors(visitors,dt,ctx){
    v.phase+=dt*4.2;
    swim(v);
    place(v,ctx,dt);
+   forageRay(v,dt,ctx);
    continue;
   }
   const dtWet=v.state==='stranded'?0:dt;

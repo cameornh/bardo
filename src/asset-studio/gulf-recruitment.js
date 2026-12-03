@@ -20,7 +20,8 @@ export function advanceDrifters(eco,h,f){
   const p=eco.drifters[id],sailing=id==='portuguese-man-o-war';
   const pool=sailing?eco.guilds:eco.resources,key=sailing?'baitfish':'plankton';
   // Availability of plankton in the upper water column rises after dusk.
-  const food=pool[key]/(.4+pool[key])*(sailing?1:1.12-.24*f.daylight);
+  const edible=Math.max(0,pool[key]-.02);
+  const food=edible/(.4+edible)*(sailing?1:1.12-.24*f.daylight);
   const arrivals=supply(id,f.season.day,f.onshoreWindMs);
   const growth=.11*food*p.young;
   const stranding=Math.max(0,f.onshoreWindMs)*(sailing?.008:.002);

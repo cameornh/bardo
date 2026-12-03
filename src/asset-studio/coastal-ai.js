@@ -1,3 +1,4 @@
+import {availability,canHunt,dietFor} from './coastal-diets.js';
 const lifespanDays = {
  'sand-gnat': 22, 'kelp-fly': 32, dragonlet: 105, 'beach-hopper': 270,
  'tiger-beetle': 480, 'coquina-clam': 680, 'mole-crab': 650, 'marsh-periwinkle': 1200,
@@ -479,7 +480,7 @@ export function stepCyberneticLoop(agent, dt, percepts = {}, profile = {}) {
  const wRest = profile.wRest ?? 1.05;
  const wExplore = profile.wExplore ?? 0.36;
 
- const foodAvail = percepts.foodAvail ?? (agent.patchRichness ?? 0.7);
+ const foodAvail = (percepts.foodAvail ?? agent.patchRichness ?? 0.7) * (agent.foodSupply ?? 1);
  const windEase = percepts.windEase ?? 1.0;
  const satRest = clamp((pSat - 0.62) / 0.30, 0, 1) * (profile.satiatedRest ?? 0.55);
  const restDemand = Math.max(eRest, satRest);
@@ -761,16 +762,34 @@ function scavenge(ctx, scavenger, car, dtStep) {
  return bite;
 }
 
+function grazeDiet(a,ctx,ration){
+ const diet=dietFor(a.guild,a.speciesId);
+ for(const key in diet)graze(a,ctx,key,ration*diet[key]);
+}
+
 function graze(a, ctx, source, ration) {
- const meal = Math.min(1 - a.satiation, ration);
- if (!(meal > 0)) return;
- const available = ctx.ecology?.transfer?.(source, a.guild, meal * .001, .28) ?? 1;
+ const eco=ctx.ecology;
+ const stock=eco?.resources?.[source]??eco?.guilds?.[source]??1;
+ const meal = Math.min(1 - a.satiation, ration * availability(stock));
+ if (!(meal > 0) || a.isPlaced) return;
+ const available = eco?.transfer?.(source, a.guild, meal * .001, .28) ?? 1;
  a.satiation += meal * available;
 }
 
-function consumePrey(predator, prey, energyGain, ctx, label = '') {
- if (!prey || prey.isPlaced || prey.alive === false || (prey.visibility ?? 1) <= 0.05) return false;
- if (ctx.consumePrey) return ctx.consumePrey(predator, prey, energyGain, label);
+export function consumePrey(predator, prey, energyGain, ctx) {
+ const {ecology,time=0,bioHours=0}=ctx;
+ if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
+     !canHunt(predator,prey,ecology) || (prey.visibility??1)<=.05) return false;
+ const insect=ecology?.insects?.[prey.kind];
+ const stage=insect ? (prey.adult?'adults':'nymphs') : undefined;
+ const fraction=ecology?.recordPredation?.(predator.guild,insect?prey.kind:prey.guild,energyGain,stage)??1;
+ if(!(fraction>0))return false;
+ energyGain*=fraction;
+ predator.digestUntil=time+2+energyGain*12;
+ if(insect){
+  prey.present=false;
+  prey.vacantUntil=bioHours+6+12*prey.rank;
+ }
  prey.alive = false;
  prey.visibility = 0;
  prey.deathCause = 'predation';
@@ -943,8 +962,7 @@ function aiMoleCrab(a, dt, ctx, isPlaced, s) {
   a.state = 'filter-feeding';
   a.stateLabel = 'filter-feeding in backwash';
   a.burrowDepth = lerp(a.burrowDepth || 0, (a.height || 0.015) * 0.40, Math.min(1, dt * 3.0));
-  const planktonRich = ecology ? clamp(ecology.resources.plankton ?? 1, 0.2, 1.5) : 1.0;
-  if (inWash) graze(a, ctx, 'plankton', dt * 0.045 * planktonRich);
+  if (inWash) graze(a, ctx, 'plankton', dt * 0.045);
  }
  const burFrac = clamp((a.burrowDepth || 0) / Math.max(0.004, a.height || 0.015), 0, 1);
  const supH = a.state === 'swash-riding' ? cachedGroundSupport(a, land, Math.max(0.025, (a.width || 0.02) * 0.8)) : bed;
@@ -1035,8 +1053,7 @@ function aiBeachHopper(a, dt, ctx, isPlaced, s) {
     a.speed = Math.hypot(a.vx, a.vz);
     a.state = 'feeding';
     a.stateLabel = localW.saltation > 0.55 ? 'sheltering under sand wrack' : 'grazing wrack biofilm';
-    const wrackRich = ecology ? clamp(ecology.resources.wrack ?? 1, 0.15, 1.5) : 1.0;
-    graze(a, ctx, 'wrack', dt * 0.055 * wrackRich);
+    graze(a, ctx, 'wrack', dt * 0.055);
     if (carcasses?.length) {
      for (let i = 0; i < carcasses.length; i++) {
       const c = carcasses[i];
@@ -1162,7 +1179,7 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
      if (!list?.length) continue;
      for (let i = 0; i < list.length; i++) {
       const p = list[i];
-      if (p === a || p.alive === false || p.isPlaced || (p.airY || 0) > 0.08) continue;
+      if (p === a || !canHunt(a, p, ctx.ecology) || (p.airY || 0) > 0.08) continue;
       const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
       if (d2 < bestD2) { bestD2 = d2; best = p; }
      }
@@ -1226,7 +1243,7 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
      a.yaw = advanceSidewaysYaw(a.yaw, a.vx, a.vz, dt);
      a.state = 'foraging'; a.stateLabel = 'patrolling berm patch';
      if (ecology && ecology.resources.wrack > 0.25 && distBurrow < 8 && Math.abs(land.shoreDistance(a.x, a.z) - wrackDAt(land, alongWorldFn(land, a.x, a.z), seaLevel)) < 2.2) {
-      graze(a, ctx, 'wrack', dt * 0.025 * clamp(ecology.resources.wrack, 0.2, 1.3));
+      graze(a, ctx, 'wrack', dt * 0.025);
      }
     }
    }
@@ -1325,8 +1342,7 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
     const spd = d > 0.04 ? Math.min(0.14, d * 1.4) : 0;
     a.vx = d > 1e-4 ? (dx / d) * spd : 0; a.vz = d > 1e-4 ? (dz / d) * spd : 0;
     if (spd > 0.02) a.yaw = advanceSidewaysYaw(a.yaw, a.vx, a.vz, dt);
-    const algRich = ecology ? clamp(0.6 * (ecology.resources.benthicAlgae ?? 1) + 0.4 * (ecology.resources.wrack ?? 1), 0.2, 1.5) : 1.0;
-    graze(a, ctx, 'benthicAlgae', dt * 0.038 * algRich);
+    grazeDiet(a, ctx, dt * 0.038);
    } else {
     a.vx = lerp(a.vx, 0, Math.min(1, dt * 6)); a.vz = lerp(a.vz, 0, Math.min(1, dt * 6));
     a.yaw = Math.atan2(a.z - bz, a.x - bx) + Math.sin(time * 1.4 + idNum) * 0.35;
@@ -1394,12 +1410,12 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
    const crossX = -fuz, crossZ = fux;
 
    let preyTarget = null, bestD2 = 36;
-   const lists = a.speciesId === 'blue-crab' ? [localScallops, localShrimp, localSnails, localMoleCrabs] : [localMoleCrabs, localSnails, localShrimp];
+   const lists = a.speciesId === 'blue-crab' ? [ctx.nearList?.('fiddlers',a)??ctx.fiddlers, localScallops, localShrimp, localSnails, localMoleCrabs] : [localMoleCrabs, localSnails, localShrimp];
    for (const list of lists) {
     if (!list?.length) continue;
     for (let i = 0; i < list.length; i++) {
      const p = list[i];
-     if (p === a || p.alive === false || p.isPlaced || (p.visibility ?? 1) <= 0.1) continue;
+     if (p === a || !canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1) continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
      if (d2 < bestD2) { bestD2 = d2; preyTarget = p; }
     }
@@ -1585,8 +1601,7 @@ function aiKelpFly(a, dt, ctx, isPlaced, s) {
   const buzz = (a.hoverAlt ?? 0.22) * (0.45 + 0.55 * (a.activity ?? 1)) * clamp(1 - localW.spd * 0.04, 0.35, 1) + (sense.threat > 0.3 ? 0.28 : Math.abs(Math.sin(time * 5.2 + a.phase)) * 0.08);
   a.y = Math.max(ground, seaLevel) + buzz;
   if (a.speed > 0.02) a.yaw = Math.atan2(a.vz, a.vx);
-  const wrackRich = ecology ? clamp(ecology.resources.wrack ?? 1, 0.2, 1.5) : 1.0;
-  if(!flushing&&!meal)graze(a, ctx, 'wrack', dt * 0.035 * wrackRich);
+  if(!flushing&&!meal)graze(a, ctx, 'wrack', dt * 0.035);
   a.state = flushing ? 'evading' : 'hovering';
   a.stateLabel = flushing ? 'flushing above wrack' : meal===a.mealMemory&&meal?'checking the feeding site':'foraging wrack surface';
   a.yawRate = wrapAngle(a.yaw - prevYaw) / Math.max(1e-3, dt);
@@ -1617,7 +1632,7 @@ function aiDragonlet(a, dt, ctx, isPlaced, s) {
   if (localDunePrey?.length && a.hunger > 0.14) {
    for (let i = 0; i < localDunePrey.length; i++) {
     const p = localDunePrey[i];
-    if ((p.speciesId !== 'sand-gnat' && p.speciesId !== 'kelp-fly') || p.alive === false || p.isPlaced || (p.visibility ?? 1) <= 0.1) continue;
+    if ((p.speciesId !== 'sand-gnat' && p.speciesId !== 'kelp-fly') || !canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1) continue;
     const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
     if (d2 < bestPreyD2) { bestPreyD2 = d2; prey = p; }
    }
@@ -1737,8 +1752,7 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
   } else {
    a.state = 'schooling';
    a.stateLabel = hasNeighbors ? 'traveling with nearby fish' : 'regrouping in the trough';
-   const food = clamp(ecology?.resources?.plankton ?? 1,.2,1.5);
-   graze(a, ctx, 'plankton', dt*.032*food);
+   graze(a, ctx, 'plankton', dt*.032);
   }
   if (a.band !== 'bay') {
    const dCurr = land.shoreDistance(a.x, a.z);
@@ -1810,12 +1824,13 @@ function aiPompano(a, dt, ctx, isPlaced, s) {
    const preySources = [localMoleCrabs, localSnails, localShrimp];
    if (a.hunger > 0.14) {
     prey = ctx.fishNeighborhood?.closestBait(a,Math.sqrt(bestD2));
+    if(prey && !canHunt(a,prey,ctx.ecology))prey=null;
     if (prey) bestD2 = (prey.x-a.x)**2 + (prey.y-a.y)**2 + (prey.z-a.z)**2;
     for (const src of preySources) {
      if (!src?.length) continue;
      for (let i = 0; i < src.length; i++) {
       const bf = src[i];
-      if (bf === a || bf.alive === false || bf.isPlaced || (bf.visibility ?? 1) <= 0.1) continue;
+      if (bf === a || !canHunt(a, bf, ctx.ecology) || (bf.visibility ?? 1) <= 0.1) continue;
       const d2 = (bf.x-a.x)**2 + (bf.y-a.y)**2 + (bf.z-a.z)**2;
       if (d2 < bestD2) { bestD2 = d2; prey = bf; }
      }
@@ -1879,8 +1894,7 @@ function aiPinfish(a, dt, ctx, isPlaced, s) {
   a.state = grain?'investigating':a.fear > 0.35 ? 'evading' : 'browsing';
   a.stateLabel = grain?'watching a rolling grain':a.fear > 0.35 ? 'darting into seagrass shelter' : (waterClarity < 0.55 ? 'browsing seagrass shelter in turbid water' : 'browsing seagrass & reef');
   if (a.state === 'browsing') {
-   const algRich = ecology ? clamp(ecology.resources.benthicAlgae ?? 1, 0.2, 1.5) : 1.0;
-   graze(a, ctx, 'benthicAlgae', dt * 0.032 * algRich);
+   graze(a, ctx, 'benthicAlgae', dt * 0.032);
   }
 
   const bed = cachedLandHeight(a, land); a.bedY = bed;
@@ -1919,8 +1933,7 @@ function aiKillifish(a, dt, ctx, isPlaced, s) {
   a.state = grain?'investigating':a.fear > 0.30 ? 'evading' : (hypoxic ? 'surface-gulping' : 'foraging');
   a.stateLabel = grain?'watching a rolling grain':a.fear > 0.30 ? 'darting to deep pool center' : (hypoxic ? 'aquatic surface respiration (low swale O2)' : 'foraging swale pool');
   if (a.state === 'foraging') {
-   const larvRich = ecology ? clamp(ecology.resources.swaleLarvae ?? 1, 0.2, 1.5) : 1.0;
-   graze(a, ctx, 'swaleLarvae', dt * 0.036 * larvRich);
+   graze(a, ctx, 'swaleLarvae', dt * 0.036);
   }
 
   let bedNow = cachedLandHeight(a, land);
@@ -1990,8 +2003,7 @@ function aiBayScallop(a, dt, ctx, isPlaced, s) {
    if(wary)a.valveGape+=((.06-a.valveGape)*(a.gazeWeight||0))*(-Math.expm1(-18*dt));
    a.state = 'filter-feeding';
    a.stateLabel = wary?'drawing valves together':(a.fatigue || 0) > 0.55 ? 'recovering shell-clamped on grass bed' : 'filter-feeding on seagrass bed';
-   const plRich = ecology ? clamp(ecology.resources.plankton ?? 1, 0.2, 1.5) : 1.0;
-   graze(a, ctx, 'plankton', dt * 0.042 * plRich*(wary?.45:1));
+   graze(a, ctx, 'plankton', dt * 0.042*(wary?.45:1));
   }
 
   const waterY0 = waterHeightAtFn(sea, land, a.x, a.z);
@@ -2100,7 +2112,7 @@ function aiSanderling(a, dt, ctx, isPlaced, s) {
     if (!arr?.length) continue;
     for (let i = 0; i < arr.length; i++) {
      const p = arr[i];
-     if (p.alive === false || p.isPlaced || (p.visibility ?? 1) <= 0.1) continue;
+     if (!canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1) continue;
      if (p.speciesId === 'marsh-periwinkle' || p.speciesId === 'hermit-crab') continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
      if (d2 < bestPD2) { bestPD2 = d2; nearPrey = p; }
@@ -2188,11 +2200,11 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
   const checkingSite=meal&&meal===a.mealMemory;
   const targetCarcass=checkingSite?null:meal;
   let targetPrey = null, bestPrD2 = 12 * 12;
-  for (const arr of [localHoppers, localMoleCrabs, localSnails]) {
+  for (const arr of [localHoppers, localMoleCrabs, localSnails,ctx.nearList?.('ghostCrabs',a)??ctx.ghostCrabs]) {
    if (!arr?.length || isPlaced) continue;
    for (let i = 0; i < arr.length; i++) {
     const p = arr[i];
-    if (p.alive === false || p.isPlaced || (p.visibility ?? 1) <= 0.12) continue;
+    if (!canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.12) continue;
     const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
     if (d2 < bestPrD2) { bestPrD2 = d2; targetPrey = p; }
    }
@@ -2358,7 +2370,7 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
      probing = onWrack && wrackRes > 0.12 && Math.sin(time * 2.0 + idNum) > 0.25;
      if (probing) {
       a.feedTimer = 0.25;
-      graze(a, ctx, 'wrack', dt * 0.045 * wrackRes);
+      graze(a, ctx, 'wrack', dt * 0.045);
      }
      a.state = 'scavenging';
      a.stateLabel = 'scavenging wrack line';
@@ -2470,7 +2482,7 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
     if (!arr?.length) continue;
     for (let i = 0; i < arr.length; i++) {
      const p = arr[i];
-     if (p.alive === false || p.isPlaced || (p.visibility ?? 1) <= 0.08) continue;
+     if (!canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.08) continue;
      const dx = p.x - a.x, dz = p.z - a.z;
      const d2 = dx * dx + dz * dz;
      if (d2 > detR2) continue;
@@ -2582,7 +2594,7 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
    if (a.preyTarget) {
     const p = a.preyTarget;
     const surfPrey = waterHeightAtFn(sea, land, p.x, p.z);
-    if (p.alive === false || (p.visibility ?? 1) <= 0.05 || (surfPrey - p.y > 0.72 && a.y > surfPrey + 0.9)) {
+    if (!canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.05 || (surfPrey - p.y > 0.72 && a.y > surfPrey + 0.9)) {
      a.preyTarget = null;
      a.divePhase = 'rising';
      a.diveCooldown = 2.0;
@@ -2716,7 +2728,7 @@ function aiStingray(a, dt, ctx, isPlaced, s) {
       if (!arr?.length) continue;
       for (let i = 0; i < arr.length; i++) {
        const c = arr[i];
-       if (c.alive === false || c.isPlaced || (c.visibility ?? 1) <= 0.1) continue;
+       if (!canHunt(a, c, ctx.ecology) || (c.visibility ?? 1) <= 0.1) continue;
        const d2 = (c.x - a.x) * (c.x - a.x) + (c.z - a.z) * (c.z - a.z);
        if (d2 < bestD2) { bestD2 = d2; prey = c; }
       }
@@ -2802,7 +2814,7 @@ function aiBonnetheadShark(a, dt, ctx, isPlaced, s) {
     if (!arr?.length) continue;
     for (let i = 0; i < arr.length; i++) {
      const c = arr[i];
-     if (c.alive === false || c.isPlaced || (c.visibility ?? 1) <= 0.08) continue;
+     if (!canHunt(a, c, ctx.ecology) || (c.visibility ?? 1) <= 0.08) continue;
      const d2 = (c.x - a.x) * (c.x - a.x) + (c.z - a.z) * (c.z - a.z);
      if (d2 < bestD2) { bestD2 = d2; prey = c; }
     }
@@ -2970,7 +2982,7 @@ function aiHermitCrab(a, dt, ctx, isPlaced, s) {
    a.vx = Math.cos(a.yaw) * a.speed;
    a.vz = Math.sin(a.yaw) * a.speed;
    a.x += a.vx * dt; a.z += a.vz * dt;
-   graze(a, ctx, 'wrack', dt * 0.022);
+   grazeDiet(a, ctx, dt * 0.022);
    a.state = 'foraging';
    a.stateLabel = car ? 'scavenging carrion along foreshore' : 'crawling slowly carrying striped shell';
   }
@@ -3045,7 +3057,7 @@ function aiTigerBeetle(a, dt, ctx, isPlaced, s) {
    if (!isPlaced && localDunePrey?.length) {
     for (let i = 0; i < localDunePrey.length; i++) {
      const p = localDunePrey[i];
-     if (p === a || p.alive === false || p.isPlaced || (p.visibility ?? 1) <= 0.1 || p.speciesId === 'tiger-beetle' || p.speciesId === 'racerunner') continue;
+     if (p === a || !canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1 || p.speciesId === 'tiger-beetle' || p.speciesId === 'racerunner') continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
      if (d2 < bestD2) { bestD2 = d2; prey = p; }
     }
@@ -3131,7 +3143,7 @@ function aiRacerunner(a, dt, ctx, isPlaced, s) {
    if (!isPlaced && localDunePrey?.length) {
     for (let i = 0; i < localDunePrey.length; i++) {
      const p = localDunePrey[i];
-     if (p === a || p.alive === false || p.isPlaced || (p.visibility ?? 1) <= 0.1 || p.speciesId === 'racerunner') continue;
+     if (p === a || !canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1 || p.speciesId === 'racerunner') continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
      if (d2 < bestD2) { bestD2 = d2; prey = p; }
     }
@@ -3201,8 +3213,7 @@ function aiGrassShrimp(a, dt, ctx, isPlaced, s) {
    smoothSteer(a, tgtYaw, dt, {maxYawRate: 3.5, yawAccel: 7.0, targetSpeed: 0.12, speedRate: 4.5, rollGain: 0.04});
    a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
    a.x += a.vx * dt; a.z += a.vz * dt;
-   const algRich = ecology ? clamp(ecology.resources.benthicAlgae ?? 1, 0.2, 1.5) : 1.0;
-   graze(a, ctx, 'benthicAlgae', dt * 0.032 * algRich);
+   grazeDiet(a, ctx, dt * 0.032);
    a.state = 'grazing';
    a.stateLabel = 'grazing epiphytes inside seagrass canopy';
   }
@@ -3254,8 +3265,7 @@ function aiMarshPeriwinkle(a, dt, ctx, isPlaced, s) {
    smoothSteer(a, a.yaw + Math.sin(ang) * 0.35, dt, {maxYawRate: 1.2, yawAccel: 3.0, targetSpeed: 0.012, speedRate: 4.0});
    a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
    a.x += a.vx * dt; a.z += a.vz * dt;
-   const algRich = ecology ? clamp(ecology.resources.benthicAlgae ?? 1, 0.2, 1.5) : 1.0;
-   graze(a, ctx, 'benthicAlgae', dt * 0.025 * algRich);
+   graze(a, ctx, 'benthicAlgae', dt * 0.025);
    a.state = 'grazing';
    a.stateLabel = 'grazing microfungi along swale rim';
   }
