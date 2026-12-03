@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Shell Island shorebird checks</title>
+<style>
+ #asset-studio{display:block!important;height:auto!important}
+ #asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+ #asset-studio .studio-viewport{width:560px;height:340px}
+ body:has(#plates){overflow:auto!important;height:auto} body:has(#plates) #asset-studio{display:none!important}
+ #plates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:8px}
+ figure{margin:0} img{width:100%;display:block} pre{white-space:pre-wrap;grid-column:1/-1}
+</style>
+<button id="start">Check shorebird growth and poses</button>
+<script type="module" src="./studio-shorebirds.js"></script>

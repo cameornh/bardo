@@ -269,7 +269,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     const y=eggs&&bird?sim.land.height(a.x,a.z):a.y;
     const angle=bird&&!eggs?a.yaw+1.14:.58;
     view.controls.target.set(a.x,y,a.z);view.camera.position.set(a.x+reach*Math.cos(angle),y+reach*.58,a.z+reach*Math.sin(angle));view.controls.update();
-    const stage=eggs?(bird?'nest with '+site.plan.count+(site.plan.count===1?' egg':' eggs'):'eggs'):site.phase==='fledged'?'fledgling':bird?'downy chick':site.plan.type==='nursery'?'pup':'young';
+    const chickStage=a.hatchProgress<1?'hatching':a.plumageAge<8?'downy chick':'feathering chick';
+    const stage=eggs?(bird?'nest with '+site.plan.count+(site.plan.count===1?' egg':' eggs'):'eggs'):site.phase==='fledged'?'fledgling':bird?chickStage:site.plan.type==='nursery'?'pup':'young';
     notice(site.parent.commonName.replace(/^Juvenile /,'')+' · '+stage+' · day '+Math.floor(sim.land.climate?.dayOfYear??155));
    };
   }

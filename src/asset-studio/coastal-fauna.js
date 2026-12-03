@@ -1,5 +1,7 @@
+import {renderShorebird,shorebirdForms} from './shorebird-form.js';
+import {growNestling} from './shorebird-brood.js';
 import {FishNeighborhood, pitchFishLobes} from './fish-swimming.js';
-import {registerNursery, syncNurseries, calendarManaged, broodStage, walkChick, drawNurseries, drawChick} from './coastal-nurseries.js';
+import {registerNursery, syncNurseries, calendarManaged, broodStage, walkChick, drawNurseries} from './coastal-nurseries.js';
 import {drawBonnethead,bonnetheadPigment} from './bonnethead.js';
 import {coastalBrush,coastalCovarianceFrame} from './coastal-brush.js';
 import * as T from 'three';
@@ -272,6 +274,7 @@ export class CoastalFaunaSim {
    const a={...p,id:this.nextId++,x,y,z,bedY:bed,homeX:x,homeZ:z,len,width:len*p.width/p.len,height:len*p.height/p.len,
     wingSpan:len*(p.wingSpan||0)/p.len, brood:null,natalSite:site,hasNest:false,perch:null,alive:true,emerged:true,visibility:1,
     lifeStage:'juvenile',growth:0,sizeScale:1,rank:.04+i*.015,age:0,reproEnergy:0,airborne:false,
+    roostX:x,roostZ:z,onPerch:false,tucked:false,headYaw:0,pitch:0,roll:0,speed:0,preening:false,
     state:'young',stateLabel:'juvenile in nursery',yaw:angle,phase:angle,vx:0,vy:0,vz:0,carried:false,crabRig:null,bipedRig:null,fishSpine:null,rayRig:null,lizardSpine:null};
    initAgentDrives(a);this._initAgentRig(a,land);return a;
   });
@@ -1494,7 +1497,20 @@ export class CoastalFaunaSim {
     a.visibility = Math.min(1, a.visibility + dt * 2.5);
     a.phase += dt * (2.5 + 4.0 * (a.activity ?? 1));
     if(a.carried)continue;
-    if(a.downy)walkChick(a,dt,activeLand,t,sea);else updateAgentAI(a,dt,ctx,false);
+    if(a.targetAge!==undefined&&a.plumageAge!==a.targetAge){
+     const gap=a.targetAge-a.plumageAge;
+     growNestling(a,Math.abs(gap)<.005?a.targetAge:a.plumageAge-gap*Math.expm1(-3*dt));
+    }
+    const dependent=a.downy||(a.targetAge!==undefined&&a.plumageAge<a.natalSite.plan.young-.05);
+    if(dependent)
+     walkChick(a,dt,activeLand,t,sea,this.stimuli.senseThreat(a,null,seaLevel).threat);
+    else {
+     if(a.targetAge!==undefined){
+      a.wingPractice=(a.wingPractice||0)*Math.exp(-4*dt);
+      a.begPose=(a.begPose||0)*Math.exp(-6*dt);
+     }
+     updateAgentAI(a,dt,ctx,false);
+    }
    }
 
    // Drive user-placed animal assets with the exact same AI, stimuli & IK locomotion
@@ -1623,7 +1639,7 @@ function pushSpanEllipsoid(out, ax, ay, az, bx, by, bz, sideX, sideY, sideZ, thi
 // they grow out of the trunk. Hard details and the free tips keep their own normal.
 function joinBodySkin(out, start, animal, nearby, plumage = false) {
  const trunk=nearby ? {x:animal.x,y:animal.y,z:animal.z,forwardX:Math.cos(animal.yaw),
-  forwardZ:Math.sin(animal.yaw),length:animal.len*.49,width:animal.width*.5,height:animal.height*.45} : null;
+  forwardZ:Math.sin(animal.yaw),length:animal.len*(plumage?.245:.49),width:animal.width*.5,height:animal.height*.45} : null;
  for (let i=start;i<out.length;i++) {
   const lobe=out[i];
   lobe.plumage=plumage && lobe.rough>=.44 && lobe.rough<=.55;
@@ -1644,22 +1660,6 @@ function webbedFoot(out,leg,fx,fz,length,color,dens,webbed) {
   .13,...color,.96*dens,.07,0,.36);
 }
 
-function mantleFeathers(out,a,density,side,fx,fz,hl,hw,ht) {
- // Covert tips lie on the curved flank. Sweep and roll them across the mantle
- // so their roots stay inside the torso and just their trailing edges stand proud.
- const lx=-fz*side,lz=fx*side;
- for(let i=0;i<7;i++){
-  const t=i/6, aft=hl*(.14+.29*t), lateral=hw*(.32+.60*t);
-  const y=a.y+ht*(.88-.40*t*t);
-  const curl=ht*(.10+.08*t),span=hl*(.43-.07*t+.035*Math.cos(i*2.4)),width=hw*(.15-.062*t);
-  const tint=.90+.07*Math.cos(i*2.4);
-  pushEllipsoid(out,a.x-fx*aft+lx*lateral,y,a.z-fz*aft+lz*lateral,
-   -fx*span-lx*hw*.06,-curl,-fz*span-lz*hw*.06,
-   lx*width,-ht*.09*t,lz*width,.20,
-   a.color[0]*tint,a.color[1]*tint,a.color[2]*tint,.95*density,.10,0,.50);
- }
-}
-
 function flightFeathers(out, a, dens, wx, wy, wz, tx, ty, tz, fx, fz, chord) {
  // Imbricated vanes start under the hand wing and sweep aft. The outermost
  // feathers extend furthest; their bases stay buried at every flap angle.
@@ -1673,6 +1673,8 @@ function flightFeathers(out, a, dens, wx, wy, wz, tx, ty, tz, fx, fz, chord) {
    fx*chord*.20,0,fz*chord*.20,.12,r*tone,g*tone,b*tone,.96*dens,.09,0,.5);
  }
 }
+
+const birdPrimitives={ellipsoid:pushEllipsoid,span:pushSpanEllipsoid,segment:pushSegment,foot:webbedFoot,primaries:flightFeathers};
 
 export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null) {
  out.length = 0;
@@ -1937,147 +1939,9 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    continue;
   }
 
-  if (a.speciesId === 'sanderling') {
+  if (shorebirdForms[a.speciesId]) {
    const firstLobe=out.length;
-   const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
-   const ws = (a.wingSpan || a.len * 1.95) * 0.5;
-   const pitch = a.pitch || 0;
-   const np = a.bipedRig?.neckPitch || 0;
-   const flap = a.bipedRig?.wingFlap || 0;
-   const outerFlap = a.bipedRig?.wingOuterFlap ?? flap;
-   // Teardrop breast + back + neck bridge + rump + tail + head + bill
-   pushEllipsoid(out, a.x + fx * hl * 0.14, a.y - ht * 0.04 - pitch * hl * 0.12, a.z + fz * hl * 0.14, fx * hl * 0.72, -pitch * hl * 0.32, fz * hl * 0.72, lx * hw, 0, lz * hw, (ht * 0.88) / hw, a.accent[0], a.accent[1], a.accent[2], 0.97 * dens, 0.07, 0, 0.52, 0.0, 0.0, 0.05);
-   pushEllipsoid(out, a.x - fx * hl * 0.08, a.y + ht * 0.26, a.z - fz * hl * 0.08, fx * hl * 0.72, -pitch * hl * 0.24, fz * hl * 0.72, lx * hw * 0.92, 0, lz * hw * 0.92, (ht * 0.68) / (hw * 0.92), a.color[0], a.color[1], a.color[2], 0.97 * dens, 0.07, 0, 0.50, 0.0, 0.0, 0.06);
-   pushEllipsoid(out, a.x - fx * hl * 0.80, a.y + ht * 0.10 + pitch * hl * 0.22, a.z - fz * hl * 0.80, fx * hl * 0.36, 0, fz * hl * 0.36, lx * hw * 0.44, 0, lz * hw * 0.44, 0.38, a.accent[0], a.accent[1], a.accent[2], 0.95 * dens, 0.08, 0, 0.52, 0.0, 0.0, 0.05);
-   const hx = a.x + fx * hl * 0.70, hy = a.y + ht * (0.48 - np * 0.52) - pitch * hl * 0.34, hz = a.z + fz * hl * 0.70;
-   pushSpanEllipsoid(out, a.x + fx * hl * 0.42, a.y + ht * 0.18 - pitch * hl * 0.20, a.z + fz * hl * 0.42, hx, hy, hz, lx * hw * 0.58, 0, lz * hw * 0.58, 0.85, a.accent[0] * 0.95, a.accent[1] * 0.93, a.accent[2] * 0.90, 0.97 * dens, 0.07, 0, 0.52, 0.0, 0.0, 0.07);
-   pushEllipsoid(out, hx, hy, hz, fx * hw * 0.72, -np * hw * 0.35, fz * hw * 0.72, lx * hw * 0.65, 0, lz * hw * 0.65, 0.92, a.accent[0] * 0.94, a.accent[1] * 0.92, a.accent[2] * 0.88, 0.97 * dens, 0.07, 0, 0.52, 0.0, 0.0, 0.07);
-   if (detailFull) {
-    pushEllipsoid(out, hx - fx * hw * 0.04, hy + hw * 0.36, hz - fz * hw * 0.04, fx * hw * 0.56, 0, fz * hw * 0.56, lx * hw * 0.44, 0, lz * hw * 0.44, 0.52, a.color[0] * 0.88, a.color[1] * 0.86, a.color[2] * 0.82, 0.95 * dens, 0.08, 0, 0.50, 0.0, 0.0, 0.08);
-    for (const s of [-1, 1]) {
-     pushEllipsoid(out, hx + fx * hw * 0.24 + lx * s * hw * 0.46, hy + hw * 0.14, hz + fz * hw * 0.24 + lz * s * hw * 0.46, fx * hw * 0.12, 0, fz * hw * 0.12, lx * hw * 0.12, 0, lz * hw * 0.12, 0.9, 0.03, 0.03, 0.03, 0.98 * dens, 0.06, 0, 0.12, 0.0, 0.0, 0.08);
-    }
-   }
-   pushSegment(out, hx + fx * hw * 0.48, hy - 0.003, hz + fz * hw * 0.48, hx + fx * hw * 1.50, hy - np * hl * 0.40 - 0.005, hz + fz * hw * 1.50, 0.0030, 0.05, 0.05, 0.05, 0.97 * dens, 0.06, 0, 0.88, 0.28, 0.0, 0.0, 0.06);
-   if (a.airborne) {
-    const iw = ws * 0.50, ow = ws * 0.48;
-    for (const s of [-1, 1]) {
-     const shX = a.x + lx * s * hw * 0.55 + fx * hl * 0.06, shY = a.y + ht * 0.22, shZ = a.z + lz * s * hw * 0.55 + fz * hl * 0.06;
-     const wrX = a.x + lx * s * iw + fx * hw * 0.28, wrY = shY + flap * ws * 0.42, wrZ = a.z + lz * s * iw + fz * hw * 0.28;
-     const tipX = a.x + lx * s * (iw + ow) - fx * hw * 0.88, tipY = shY + outerFlap * ws * 0.72, tipZ = a.z + lz * s * (iw + ow) - fz * hw * 0.88;
-     if (featherDetail>.002) flightFeathers(out,a,dens*featherDetail,wrX,wrY,wrZ,tipX,tipY,tipZ,fx,fz,hw);
-     pushSpanEllipsoid(out, shX, shY, shZ, wrX, wrY, wrZ, fx * hw * 1.18, 0, fz * hw * 1.18, 0.17, a.color[0], a.color[1], a.color[2], 0.96 * dens, 0.07, 0, 0.48, 0.0, 0.0, 0.12);
-     pushSpanEllipsoid(out, wrX, wrY, wrZ, tipX, tipY, tipZ, fx * hw * 0.72, 0, fz * hw * 0.72, 0.17, 0.18, 0.17, 0.16, 0.96 * dens, 0.07, 0, 0.50, 0.0, 0.0, 0.14);
-    }
-   } else if (detailMid && a.bipedRig?.legs) {
-    for (const s of [-1, 1]) {
-     pushEllipsoid(out, a.x - fx * hl * 0.22 + lx * s * hw * 0.70, a.y + ht * 0.12, a.z - fz * hl * 0.22 + lz * s * hw * 0.70, fx * hl * 0.62, -0.008, fz * hl * 0.62, lx * hw * 0.24, 0, lz * hw * 0.24, 0.55, a.color[0] * 0.76, a.color[1] * 0.74, a.color[2] * 0.72, 0.95 * dens, 0.07, 0, 0.50, 0.0, 0.0, 0.06);
-    }
-    for (const leg of a.bipedRig.legs) {
-     if(detailFull) webbedFoot(out,leg,fx,fz,a.len*.087,[.055,.055,.055],dens,false);
-     pushSegment(out, leg.hipX, leg.hipY, leg.hipZ, leg.kneeX, leg.kneeY, leg.kneeZ, 0.0034, 0.055, 0.055, 0.055, 0.96 * dens, 0.07, 0, 0.9, 0.36, 0.0, 0.0, 0.03);
-     pushSegment(out, leg.kneeX, leg.kneeY, leg.kneeZ, leg.footX, leg.footY, leg.footZ, 0.0026, 0.045, 0.045, 0.045, 0.96 * dens, 0.07, 0, 0.9, 0.38, 0.0, 0.0, 0.01);
-    }
-   }
-   joinBodySkin(out,firstLobe,a,true,true);
-   continue;
-  }
-
-  if (a.speciesId === 'laughing-gull' || a.speciesId === 'royal-tern') {
-   const firstLobe=out.length;
-   const isTern = a.speciesId === 'royal-tern';
-   const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
-   const ws = (a.wingSpan || a.len * 2.75) * 0.5;
-   const flap = a.bipedRig?.wingFlap || 0;
-   const outerFlap = a.bipedRig?.wingOuterFlap ?? flap;
-   const np = a.bipedRig?.neckPitch || 0;
-   const roll = a.roll || 0;
-   const pitch = a.pitch || 0;
-   if(a.downy){drawChick(a,out,pushEllipsoid,dens);continue;}
-   // Continuous streamlined coastal larid torso: deep chest keel -> mid fuselage -> grey dorsal mantle -> tapered undertail/tail
-   pushEllipsoid(out, a.x + fx * hl * 0.26, a.y - ht * 0.04 - pitch * hl * 0.22, a.z + fz * hl * 0.26, fx * hl * 0.58, -pitch * hl * 0.44, fz * hl * 0.58, lx * hw * 0.96, roll * hw * 0.96, lz * hw * 0.96, (ht * 0.92) / (hw * 0.96), a.accent[0], a.accent[1], a.accent[2], 0.98 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.06);
-   pushEllipsoid(out, a.x - fx * hl * 0.14, a.y - ht * 0.02 + pitch * hl * 0.08, a.z - fz * hl * 0.14, fx * hl * 0.70, -pitch * hl * 0.42, fz * hl * 0.70, lx * hw * 0.90, roll * hw * 0.90, lz * hw * 0.90, (ht * 0.80) / (hw * 0.90), a.accent[0], a.accent[1], a.accent[2], 0.97 * dens, 0.06, 0, 0.50, 0.0, 0.0, 0.06);
-   pushEllipsoid(out, a.x - fx * hl * 0.04, a.y + ht * 0.28 - pitch * hl * 0.04, a.z - fz * hl * 0.04, fx * hl * 0.72, -pitch * hl * 0.36, fz * hl * 0.72, lx * hw * 0.90, roll * hw * 0.90, lz * hw * 0.90, (ht * 0.60) / (hw * 0.90), a.color[0], a.color[1], a.color[2], 0.97 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.08);
-   if (isTern) {
-    for (const s of [-1, 1]) {
-     pushSpanEllipsoid(out, a.x - fx * hl * 0.68, a.y + ht * 0.06 + pitch * hl * 0.28, a.z - fz * hl * 0.68, a.x - fx * hl * 1.54 + lx * s * hw * 0.46, a.y + ht * 0.10 + pitch * hl * 0.42, a.z - fz * hl * 1.54 + lz * s * hw * 0.46, lx * hw * 0.18, 0, lz * hw * 0.18, 0.32, a.accent[0], a.accent[1], a.accent[2], 0.96 * dens, 0.07, 0, 0.50, 0.0, 0.0, 0.07);
-    }
-   } else {
-    pushSpanEllipsoid(out, a.x - fx * hl * 0.58, a.y + ht * 0.05 + pitch * hl * 0.22, a.z - fz * hl * 0.58, a.x - fx * hl * 1.28, a.y + ht * 0.07 + pitch * hl * 0.36, a.z - fz * hl * 1.28, lx * hw * 0.66, roll * hw * 0.4, lz * hw * 0.66, 0.24, a.accent[0], a.accent[1], a.accent[2], 0.96 * dens, 0.07, 0, 0.50, 0.0, 0.0, 0.07);
-   }
-   // Continuous S-curved neck bridging chest/mantle smoothly to head + facial bridge + two-segment tapered bill
-   const hYaw = a.headYaw || 0;
-   const hfx = Math.cos(a.yaw + hYaw), hfz = Math.sin(a.yaw + hYaw);
-   const hlx = -hfz, hlz = hfx;
-   const shBaseX = a.x + fx * hl * 0.56, shBaseY = a.y + ht * 0.20 - pitch * hl * 0.30, shBaseZ = a.z + fz * hl * 0.56;
-   const headReach=isTern ? .86 : 1.02,headWidth=isTern?hw:a.len*.135;
-   const hx = a.x + fx * hl * headReach, hy = a.y + ht * ((isTern ? .56 : .76) - np * 0.44) - pitch * hl * 0.40, hz = a.z + fz * hl * headReach;
-   const hood=a.hood??1;
-   const headCol = isTern ? [0.96, 0.96, 0.95] : mixRGB([.88,.89,.88],[.055,.053,.062],hood);
-   pushSpanEllipsoid(out, shBaseX, shBaseY, shBaseZ, hx - hfx * headWidth * 0.16, hy - headWidth * 0.12, hz - hfz * headWidth * 0.16, lx * headWidth * 0.62, 0, lz * headWidth * 0.62, 0.86, a.accent[0], a.accent[1], a.accent[2], 0.97 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.07);
-   pushEllipsoid(out, hx, hy, hz, hfx * headWidth * 0.72, -np * headWidth * 0.24, hfz * headWidth * 0.72, hlx * headWidth * 0.62, 0, hlz * headWidth * 0.62, 0.88, headCol[0], headCol[1], headCol[2], 0.98 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.09);
-   if (detailFull) {
-    pushEllipsoid(out, hx + hfx * headWidth * 0.48, hy - headWidth * 0.08, hz + hfz * headWidth * 0.48, hfx * headWidth * 0.38, -headWidth * 0.06, hfz * headWidth * 0.38, hlx * headWidth * 0.40, 0, hlz * headWidth * 0.40, 0.78, headCol[0], headCol[1], headCol[2], 0.97 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.09);
-    for (const s of [-1, 1]) {
-     if (!isTern) {
-      if(hood<.85)pushEllipsoid(out,hx-hfx*headWidth*.32+hlx*s*headWidth*.52,hy+headWidth*.06,hz-hfz*headWidth*.32+hlz*s*headWidth*.52,hfx*headWidth*.21,0,hfz*headWidth*.21,hlx*headWidth*.11,0,hlz*headWidth*.11,1.45,.22,.23,.24,(1-hood)*dens,.06,0,.48,0,0,.06);
-      pushEllipsoid(out, hx + hfx * headWidth * 0.12 + hlx * s * headWidth * 0.70, hy + headWidth * 0.23, hz + hfz * headWidth * 0.12 + hlz * s * headWidth * 0.70, hfx * headWidth * 0.15, 0, hfz * headWidth * 0.15, hlx * headWidth * 0.08, 0, hlz * headWidth * 0.08, 0.85, 0.95, 0.95, 0.94, 0.96 * dens, 0.07, 0, 0.45, 0.0, 0.0, 0.09);
-     }
-     pushEllipsoid(out, hx + hfx * headWidth * 0.24 + hlx * s * headWidth * 0.75, hy + headWidth * 0.14, hz + hfz * headWidth * 0.24 + hlz * s * headWidth * 0.75, hfx * headWidth * 0.12, 0, hfz * headWidth * 0.12, hlx * headWidth * 0.10, 0, hlz * headWidth * 0.10, 0.9, 0.03, 0.03, 0.035, 0.98 * dens, 0.06, 0, 0.12, 0.0, 0.0, 0.09);
-    }
-   }
-   if (isTern) {
-    pushSpanEllipsoid(out, hx + hfx * headWidth * 0.22, hy + headWidth * 0.36, hz + hfz * headWidth * 0.22, hx - hfx * headWidth * 0.92, hy + headWidth * 0.18, hz - hfz * headWidth * 0.92, hlx * headWidth * 0.44, 0, hlz * headWidth * 0.44, 0.52, 0.04, 0.04, 0.05, 0.98 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.09);
-   }
-   const billCol = isTern ? [0.94, 0.36, 0.07] : mixRGB([.18,.13,.13],[.56,.074,.058],hood);
-   const bx0 = hx + hfx * headWidth * 0.56, by0 = hy - 0.004, bz0 = hz + hfz * headWidth * 0.56;
-   const bx1 = hx + hfx * headWidth * (isTern ? 1.18 : 0.96), by1 = hy - np * hl * 0.14 - 0.008, bz1 = hz + hfz * headWidth * (isTern ? 1.18 : 0.96);
-   const bx2 = hx + hfx * headWidth * (isTern ? 1.72 : 1.48), by2 = hy - np * hl * 0.28 - 0.017, bz2 = hz + hfz * headWidth * (isTern ? 1.72 : 1.48);
-   pushSegment(out, bx0, by0, bz0, bx1, by1, bz1, 0.0082, billCol[0], billCol[1], billCol[2], 0.98 * dens, 0.06, 0, 0.85, 0.24, 0.0, 0.0, 0.09);
-   pushSegment(out, bx1, by1, bz1, bx2, by2, bz2, 0.0042, isTern ? billCol[0] * 0.94 : 0.32, isTern ? billCol[1] * 0.84 : 0.07, isTern ? billCol[2] * 0.80 : 0.06, 0.98 * dens, 0.06, 0, 0.88, 0.24, 0.0, 0.0, 0.09);
-
-   if (a.airborne) {
-    // Symmetric crooked W/M gull & tern wing kinematics: explicit shoulder -> carpal wrist -> swept wingtip
-    const dive = a.divePhase === 'diving';
-    const foldSweep = dive ? 0.44 : 1.0;
-    const iw = ws * 0.46 * foldSweep;
-    const ow = ws * 0.54 * foldSweep;
-    for (const s of [-1, 1]) {
-     const shX = a.x + fx * hl * 0.12 + lx * s * hw * 0.62;
-     const shY = a.y + ht * 0.24 + roll * s * hw * 0.80;
-     const shZ = a.z + fz * hl * 0.12 + lz * s * hw * 0.62;
-     const wrX = shX + fx * hl * 0.16 * foldSweep + lx * s * iw;
-     const wrY = shY + flap * ws * 0.42 + roll * s * iw * 0.38;
-     const wrZ = shZ + fz * hl * 0.16 * foldSweep + lz * s * iw;
-     const tipX = wrX - fx * hl * (dive ? 0.82 : 0.48) + lx * s * ow;
-     const tipY = shY + outerFlap * ws * 0.72 + roll * s * (iw + ow) * 0.38;
-     const tipZ = wrZ - fz * hl * (dive ? 0.82 : 0.48) + lz * s * ow;
-     const cX = wrX + lx * s * ow * 0.22 - fx * hl * 0.10;
-     const cY = wrY + (outerFlap - flap) * ws * 0.16;
-     const cZ = wrZ + lz * s * ow * 0.22 - fz * hl * 0.10;
-     const chord=isTern?hw:a.len*.131;
-     if (featherDetail>.002) flightFeathers(out,a,dens*featherDetail,wrX,wrY,wrZ,tipX,tipY,tipZ,fx,fz,chord);
-     // Inner wing (secondary/coverts) + white/grey trailing edge + carpal wrist bridge + black-tipped primary blade
-     pushSpanEllipsoid(out, shX, shY, shZ, wrX, wrY, wrZ, fx * chord * 1.18, 0, fz * chord * 1.18, 0.14, a.color[0], a.color[1], a.color[2], 0.97 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.16);
-     pushSpanEllipsoid(out, wrX - fx * chord * 0.12, wrY, wrZ - fz * chord * 0.12, cX, cY, cZ, fx * chord * 0.96, 0, fz * chord * 0.96, 0.14, a.color[0] * 0.94, a.color[1] * 0.94, a.color[2] * 0.94, 0.97 * dens, 0.06, 0, 0.46, 0.0, 0.0, 0.16);
-     pushSpanEllipsoid(out, cX, cY, cZ, tipX, tipY, tipZ, fx * chord * 0.62, 0, fz * chord * 0.62, 0.15, isTern ? a.color[0] * 0.82 : 0.05, isTern ? a.color[1] * 0.82 : 0.05, isTern ? a.color[2] * 0.84 : 0.06, 0.97 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.18);
-    }
-   } else {
-    // Folded mantle wings and crossed primaries above the tail.
-    for (const s of [-1, 1]) {
-     if(featherDetail>.002) mantleFeathers(out,a,dens*featherDetail,s,fx,fz,hl,hw,ht);
-     pushSpanEllipsoid(out, a.x + fx * hl * 0.20 + lx * s * hw * 0.70, a.y + ht * 0.16, a.z + fz * hl * 0.20 + lz * s * hw * 0.70, a.x - fx * hl * 0.72 + lx * s * hw * 0.56, a.y + ht * 0.08, a.z - fz * hl * 0.72 + lz * s * hw * 0.56, lx * hw * 0.26, 0, lz * hw * 0.26, 0.72, a.color[0] * 0.88, a.color[1] * 0.88, a.color[2] * 0.88, 0.97 * dens, 0.06, 0, 0.48, 0.0, 0.0, 0.06);
-     pushSpanEllipsoid(out, a.x - fx * hl * 0.60 + lx * s * hw * 0.46, a.y + ht * 0.08, a.z - fz * hl * 0.60 + lz * s * hw * 0.46, a.x - fx * hl * 1.24 - lx * s * hw * 0.08, a.y + ht * 0.02, a.z - fz * hl * 1.24 - lz * s * hw * 0.08, lx * hw * 0.16, 0, lz * hw * 0.16, 0.56, isTern ? a.color[0] * 0.74 : 0.05, isTern ? a.color[1] * 0.74 : 0.05, isTern ? a.color[2] * 0.76 : 0.06, 0.96 * dens, 0.07, 0, 0.48, 0.0, 0.0, 0.06);
-    }
-    if (detailMid && a.bipedRig?.legs && !a.tucked) {
-     const legCol = isTern ? [0.06, 0.06, 0.06] : [0.22, 0.08, 0.07];
-     for (const leg of a.bipedRig.legs) {
-      if(detailFull) webbedFoot(out,leg,fx,fz,a.len*.095,legCol,dens,true);
-      pushSegment(out, leg.hipX, leg.hipY, leg.hipZ, leg.kneeX, leg.kneeY, leg.kneeZ, 0.0052, legCol[0], legCol[1], legCol[2], 0.96 * dens, 0.07, 0, 0.92, 0.32, 0.0, 0.0, 0.03);
-      pushSegment(out, leg.kneeX, leg.kneeY, leg.kneeZ, leg.footX, leg.footY, leg.footZ, 0.0040, legCol[0], legCol[1], legCol[2], 0.96 * dens, 0.07, 0, 0.92, 0.34, 0.0, 0.0, 0.01);
-     }
-    }
-   }
+   renderShorebird(a,out,birdPrimitives,dens,detailFull,detailMid,featherDetail);
    joinBodySkin(out,firstLobe,a,true,true);
    // Match the prop/terrain correction on the draw pose only. Feet and shadow
    // travel with the perch; camera-dependent ground LOD never enters the IK.

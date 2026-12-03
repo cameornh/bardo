@@ -1,7 +1,9 @@
+import {growNestling} from './shorebird-brood.js';
+export {walkChick} from './shorebird-brood.js';
 // Representative broods in a streamed sector. Dates are Gulf Coast seasonal
 // windows, staggered by territory, not elapsed seconds or the camera position.
 const broods = {
- 'laughing-gull':    {type:'nest', start:120, spread:31, eggs:24, young:36, count:3, hatch:.075, grown:.30},
+ 'laughing-gull':    {type:'nest', start:120, spread:31, eggs:24, young:43, count:3, hatch:.075, grown:.30},
  'royal-tern':       {type:'nest', start:132, spread:26, eggs:30, young:31, count:1, hatch:.084, grown:.34},
  'killifish':        {type:'attached', start:89, spread:15, eggs:7, young:19, repeat:29, last:249, count:2, hatch:.0045, grown:.022},
  'baitfish':         {type:'pelagic', start:113, spread:20, eggs:1, young:17, repeat:21, last:251, count:3, hatch:.0027, grown:.019},
@@ -50,7 +52,7 @@ export function registerNursery(rec,a,land){
 }
 
 export function broodStage(site,day){
- const p=site.plan,elapsed=Math.floor(day)-site.start;
+ const p=site.plan,elapsed=(p.type==='nest'?day:Math.floor(day))-site.start;
  if(elapsed<0)return {phase:'inactive',cycle:-1,age:0};
  const cycle=p.repeat?Math.floor(elapsed/p.repeat):0;
  const age=elapsed-cycle*(p.repeat||0);
@@ -59,7 +61,7 @@ export function broodStage(site,day){
 }
 
 export function syncNurseries(sim,land,makeYoung){
- const day=Math.floor(land.climate?.dayOfYear??155);
+ const day=land.climate?.dayOfYear??155;
  let expired, present;
  for(const rec of sim.sectorRecords.values()){
   if(rec.broodDay===day)continue;
@@ -74,51 +76,38 @@ export function syncNurseries(sim,land,makeYoung){
     for(const a of s.children)(expired??=new Set()).add(a);
     s.children=[];
    }
+   const hatching=s.phase==='eggs'&&s.cycle===cycle&&age>=0&&age<1;
    s.phase=phase;s.cycle=cycle;
    if(phase!=='young'&&phase!=='fledged')continue;
    if(!s.children.length){
     for(let i=0;i<s.plan.count && sim.agents.length<1800;i++){
-     const a=makeYoung(s,i);s.children.push(a);sim.agents.push(a);
+     const a=makeYoung(s,i);
+     if(s.plan.type==='nest'){
+      a.natalIndex=i;a.hatchProgress=hatching?-i*.13:1;
+      if(hatching){const shell=s.clutch[i*7];a.x=shell[0];a.z=shell[2];}
+     }
+     s.children.push(a);sim.agents.push(a);
     }
    }
    for(const a of s.children){
+    if(s.plan.type==='nest'){
+     a.targetAge=age;
+     if(a.plumageAge===undefined||a.alive===false)growNestling(a,age);
+     a.downy=phase==='young';a.sizeScale=1;
+     if(a.downy&&!a.carried)a.y=land.height(a.x,a.z)+a.len*.31;
+     continue;
+    }
     a.growth=Math.min(1,age/s.plan.young);
     const length=s.plan.hatch+(s.plan.grown-s.plan.hatch)*a.growth;
     a.len=length;a.width=length*s.parent.width/s.parent.len;a.height=length*s.parent.height/s.parent.len;
     a.wingSpan=s.parent.wingSpan?length*s.parent.wingSpan/s.parent.len:0;
-    a.downy=s.plan.type==='nest'&&phase==='young';
+    a.downy=false;
     a.lifeStage='juvenile';a.sizeScale=1;
-    if(a.downy&&!a.carried)a.y=land.height(a.x,a.z)+length*.34;
+
    }
   }
  }
  if(expired)sim.agents=sim.agents.filter(a=>!expired.has(a));
-}
-
-export function walkChick(a,dt,land,time,sea){
- const nest=a.natalSite, adult=nest.parent;
- const water=sea?.height?.(a.x,a.z)??-Infinity;
- const bed=land.height(a.x,a.z);
- if(water-bed>a.len*.36){
-  const slopeX=land.height(a.x+.25,a.z)-land.height(a.x-.25,a.z);
-  const slopeZ=land.height(a.x,a.z+.25)-land.height(a.x,a.z-.25);
-  const dx=slopeX+.012*(nest.x-a.x),dz=slopeZ+.012*(nest.z-a.z),d=Math.max(.001,Math.hypot(dx,dz));
-  a.vx=.31*dx/d;a.vz=.31*dz/d;a.speed=Math.hypot(a.vx,a.vz);a.yaw=Math.atan2(a.vz,a.vx);
-  a.x+=dt*a.vx;a.z+=dt*a.vz;a.bedY=land.height(a.x,a.z);
-  a.y=Math.max(a.bedY+a.len*.30,sea.height(a.x,a.z)+a.len*.12);
-  a.airborne=false;a.state='seeking-dry-ground';a.stateLabel='scrambling toward higher sand';return;
- }
- const near=adult.alive!==false&&!adult.airborne&&Math.hypot(adult.x-nest.x,adult.z-nest.z)<2;
- const hiding=adult.fear>.32&&Math.hypot(adult.x-a.x,adult.z-a.z)<8;
- const span=.10+.70*a.growth,angle=a.id*2.4+.47*Math.sin(time*.36+a.id);
- const x=(near?adult.x:nest.x)+span*Math.cos(angle),z=(near?adult.z:nest.z)+span*Math.sin(angle);
- const dx=x-a.x,dz=z-a.z,dist=Math.hypot(dx,dz),speed=hiding?0:Math.min(.18,dist*2);
- a.vx=dx/Math.max(.001,dist)*speed;a.vz=dz/Math.max(.001,dist)*speed;
- a.x+=dt*a.vx;a.z+=dt*a.vz;a.speed=speed;
- if(speed>.01)a.yaw=Math.atan2(dz,dx);
- a.bedY=land.height(a.x,a.z);a.y=a.bedY+a.len*(hiding?.18:.34);
- a.airborne=false;a.state=hiding?'crouching':near?'begging':'brood-rest';
- a.stateLabel=hiding?'crouching at parent alarm':near?'soliciting food beside parent':'sheltering near the nest scrape';
 }
 
 export function drawNurseries(sim,camera,maxDist,out,push){
@@ -140,6 +129,17 @@ export function drawNurseries(sim,camera,maxDist,out,push){
     push(out,px,sim.land.height(px,pz)+.001,pz,length*Math.cos(angle),.003*Math.sin(i),length*Math.sin(angle),-.0024*Math.sin(angle),0,.0024*Math.cos(angle),.47,.32*tone,.22*tone,.12*tone,.79,.18,0);
    }
    if(phase==='eggs')for(const [ex,dy,ez,...shape] of site.clutch)push(out,ex,y+dy,ez,...shape);
+   for(const chick of site.children){
+    const t=chick.hatchProgress;
+    if(t>=1||t===undefined)continue;
+    const shell=site.clutch[chick.natalIndex*7],progress=Math.max(0,t);
+    const [ex,dy,ez,ax,ay,az,sx,sy,sz]=shell;
+    for(const sign of [-1,1]){
+     const spread=sign*(.38+progress*.94);
+     push(out,ex+spread*ax,y+dy-progress*.008,ez+spread*az,ax*.65,ay+sign*progress*.009,az*.65,
+      sx,sy,sz,.91,.59,.51,.33,.96*(1-progress*progress),.10,0);
+    }
+   }
    continue;
   }
   if(phase!=='eggs')continue;
@@ -151,20 +151,4 @@ export function drawNurseries(sim,camera,maxDist,out,push){
    push(out,ex,y+w*Math.sin(t),ez,w*1.4*Math.cos(t),0,w*1.4*Math.sin(t),-w*Math.sin(t),0,w*Math.cos(t),.96,.73,.67,.44,.96,.1,1);
   }
  }
-}
-
-export function drawChick(a,out,push,den){
- const l=a.len,fx=Math.cos(a.yaw),fz=Math.sin(a.yaw);
- const lobe=(forward,up,side,long,wide,high,col)=>{
-  push(out,a.x+l*(forward*fx-side*fz),a.y+l*up,a.z+l*(forward*fz+side*fx),l*long*fx,0,l*long*fz,-l*wide*fz,0,l*wide*fx,high/wide,...col,den,.18,0);
- };
- const down=[.39,.31,.20],light=[.63,.55,.39],dark=[.068,.045,.029];
- lobe(0,0,0,.30,.20,.20,down);lobe(.25,.21,0,.19,.16,.17,light);
- lobe(.50,.20,0,.125,.048,.041,dark);lobe(.58,.185,0,.07,.028,.024,dark);
- for(const side of [-1,1]){
-  lobe(.35,.26,side*.202,.029,.022,.029,dark);lobe(-.04,.05,side*.20,.16,.062,.093,light);
-  lobe(.025,-.22,side*.11,.022,.020,.11,dark);lobe(.075,-.31,side*.11,.061,.023,.018,dark);
-  for(let k=0;k<5;k++)lobe(-.22+.065*k,.15+.032*Math.sin(k*1.2),side*(.11+.025*Math.sin(k)),.035,.03,.027,dark);
- }
- for(let k=0;k<4;k++)lobe(.15+.065*k,.40-.020*Math.abs(k-2),Math.sin(k*2.4)*.07,.034,.025,.018,down);
 }

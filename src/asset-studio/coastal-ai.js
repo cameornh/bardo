@@ -659,6 +659,14 @@ function advanceSidewaysYaw(currentYaw, vx, vz, dt = 0) {
  return tgt;
 }
 
+// A returning adult can locate a hungry chick that has walked away from the scrape.
+function chickToProvision(adult) {
+ if(adult.brood?.phase!=='young'||adult.satiation<.38)return;
+ return adult.brood.children?.find(chick=>chick.alive!==false&&!chick.carried&&
+  (chick.hatchProgress??1)>=1&&(chick.satiation<.42||chick.state==='begging')&&
+  Math.hypot(chick.x-adult.brood.x,chick.z-adult.brood.z)<3.5);
+}
+
 /**
  * Update one animal's behavioral AI + IK/spine locomotion. Works identically for
  * wild ecosystem agents and placed Asset Studio animals (`isPlaced = true`).
@@ -1929,7 +1937,8 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   const seaY=waterHeightAtFn(sea,land,a.x,a.z);
   const wasAfloat=a.state==='afloat';
   const wasWashed=!a.airborne&&!wasAfloat&&seaY>Math.max(a.bedY??bedRaw,bedRaw)+(a.height||.11)*.86;
-  const wantRest = (cyber.activeDrive === 'rest' || galeGround || wasWashed || (wasAfloat && time<a.floatUntil)) && a.fear < 0.22;
+  const hungryChick=!isPlaced&&chickToProvision(a);
+  const wantRest = (cyber.activeDrive === 'rest' || hungryChick || galeGround || wasWashed || (wasAfloat && time<a.floatUntil)) && a.fear < 0.22;
   if(wasWashed)a.floatUntil=time+3;
   const lastY=a.y;
 
@@ -1940,8 +1949,8 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
   a.onPerch=false;
   if (wantRest) {
    const targetNest = breeding && a.hasNest && !isPlaced && !galeGround;
-   let rx = isPlaced ? (a.anchorX ?? a.x) : (targetNest ? (a.nestX ?? a.roostX ?? a.x) : (a.roostX ?? a.x));
-   let rz = isPlaced ? (a.anchorZ ?? a.z) : (targetNest ? (a.nestZ ?? a.roostZ ?? a.z) : (a.roostZ ?? a.z));
+   let rx = isPlaced ? (a.anchorX ?? a.x) : (targetNest ? (hungryChick?.x ?? a.nestX ?? a.roostX ?? a.x) : (a.roostX ?? a.x));
+   let rz = isPlaced ? (a.anchorZ ?? a.z) : (targetNest ? (hungryChick?.z ?? a.nestZ ?? a.roostZ ?? a.z) : (a.roostZ ?? a.z));
    const stayOnWater=(wasWashed||wasAfloat)&&seaY-bedRaw>(a.height||.11)*.38;
    const waterRest=!targetNest&&!galeGround&&!isPlaced&&a.waterRestX!==undefined;
    if(waterRest){rx=a.waterRestX;rz=a.waterRestZ;}
@@ -2142,6 +2151,7 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
 
  // ---------------- ROYAL TERN (Thalasseus maximus — Prey-gated plunge-diving & roosting) ----------------
  if (a.speciesId === 'royal-tern') {
+  a.hood=clamp((Math.cos(2*Math.PI*((land.climate?.dayOfYear??155)-130)/365)+.12)*1.8,0,1);
   const sense = stimuli ? stimuli.senseThreat(a, null, seaLevel) : {threat: 0};
   if (sense.threat > 0.28) a.fear = Math.min(1, Math.max(a.fear, sense.threat));
   const windEase = clamp(1 - localW.spd / 12, 0, 1);
@@ -2178,8 +2188,9 @@ export function updateAgentAI(a, dt, ctx, isPlaced = false) {
 
   const galeRoost = localW.spd > 14.5 && a.fear < 0.25 && a.divePhase === 'patrol';
   const atBrood=a.brood?.phase==='eggs'||a.brood?.phase==='young';
-  const rx=atBrood?a.nestX:a.roostX,rz=atBrood?a.nestZ:a.roostZ;
-  const wantsRoost=(cyber.activeDrive==='rest'||galeRoost)&&a.fear<.25&&rx!==undefined;
+  const hungryChick=!isPlaced&&chickToProvision(a);
+  const rx=atBrood?(hungryChick?.x??a.nestX):a.roostX,rz=atBrood?(hungryChick?.z??a.nestZ):a.roostZ;
+  const wantsRoost=(cyber.activeDrive==='rest'||hungryChick||galeRoost)&&a.fear<.25&&rx!==undefined;
   const roostFlooded=wantsRoost&&(waterHeightAtFn(sea,land,rx,rz)>land.height(rx,rz)+(a.height||.1)*.74 ||
    (!a.airborne && waterHeightAtFn(sea,land,a.x,a.z)>land.height(a.x,a.z)+(a.height||.1)*.74));
   const forcingFlight = roostFlooded || isPlaced || a.divePhase === 'diving' || a.divePhase === 'rising' || cyber.activeDrive === 'escape';

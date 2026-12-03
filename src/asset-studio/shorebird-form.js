@@ -1,0 +1,166 @@
+// Distances are fractions of bill-to-tail length. The same anatomical landmarks
+// drive the editable sculpt and the live, articulated covariance primitives.
+export const shorebirdForms = {
+ 'laughing-gull': {width:.102, keel:.093, head:.083, neck:.253, crown:.165, bill:.123, tail:.47, chord:.125, wrist:.49, sweep:.27},
+ 'royal-tern':    {width:.106, keel:.09, head:.078, neck:.292, crown:.151, bill:.158, tail:.50, chord:.097, wrist:.45, sweep:.37},
+ 'sanderling':    {width:.148, keel:.142, head:.096, neck:.235, crown:.195, bill:.131, tail:.36, chord:.139, wrist:.55, sweep:.23}
+};
+const mix=(a,b,t)=>a+(b-a)*t;
+const ramp=(lo,hi,t)=>{const x=Math.max(0,Math.min(1,(t-lo)/(hi-lo)));return x*x*(3-2*x);};
+const tint=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)];
+const chalk=[.92,.916,.885], ash=[.41,.45,.49], soot=[.034,.036,.043], buff=[.67,.55,.38], umber=[.30,.24,.17];
+export function featherGrowth(age,fledge=43){
+ // Schreiber & Schreiber's Florida series: remiges first, then rectrices;
+ // patches of head and belly down persist after the mantle is feathered.
+ const d=age*43/fledge;
+ return {wing:ramp(8,42,d),tail:ramp(13,43,d),body:ramp(12,34,d),face:ramp(19,41,d)};
+}
+const fullyFeathered={wing:1,tail:1,body:1,face:1};
+
+export function birdAnatomy(id,age=Infinity,fledge=43){
+ const adult=shorebirdForms[id],growth=age===Infinity?fullyFeathered:featherGrowth(age,fledge);
+ return {...adult,...growth,width:mix(.162,adult.width,growth.body),keel:mix(.157,adult.keel,growth.body),
+  head:mix(.125,adult.head,growth.face),neck:mix(.196,adult.neck,growth.body),
+  crown:mix(.224,adult.crown,growth.face),bill:mix(.077,adult.bill,.35*growth.body+.65*growth.face),
+  tailLength:mix(.208,adult.tail,growth.tail)};
+}
+
+// One convex breast leads into a shallower rear body, with the rump carried
+// above the keel. The throat overlaps the breast throughout head movements.
+function trunk(p,emit){
+ emit(.027,-.006,0,mix(.15,.193,p.body),p.width,p.keel,'belly');
+ emit(-.093,.021,0,mix(.139,.188,p.body),p.width*.83,p.keel*.72,'belly');
+ emit(-.052,p.keel*.47,0,mix(.152,.196,p.body),p.width*.91,p.keel*.61,'back');
+}
+
+export function renderShorebird(a,out,tools,density,full,mid,detail){
+ const {ellipsoid,span,segment,foot,primaries}=tools;
+ const tern=a.speciesId==='royal-tern',sander=a.speciesId==='sanderling';
+ const age=a.plumageAge??Infinity, juv=Number.isFinite(age);
+ const p=birdAnatomy(a.speciesId,age,a.natalSite?.plan.young);
+ const fx=Math.cos(a.yaw),fz=Math.sin(a.yaw),L=a.len;
+ const rig=a.bipedRig, probing=rig?.neckPitch||0, pitch=a.pitch||0,roll=a.roll||0;
+ const emerge=ramp(0,.88,a.hatchProgress??1);
+ density*=emerge;
+ if(density<.002)return;
+ const back=juv?tint(buff,tern?[.57,.55,.49]:[.38,.32,.27],p.body):sander?[.63,.63,.60]:tern?[.69,.72,.74]:ash;
+ const belly=juv?tint([.79,.69,.50],tern?chalk:[.82,.80,.74],p.body):chalk;
+ const hood=juv?0:(a.hood??1);
+ const head=juv?tint(buff,tern?chalk:[.65,.60,.54],p.face):tern||sander?chalk:tint(chalk,soot,hood);
+ const bill=juv?tint([.15,.12,.10],tern?[.61,.39,.17]:[.16,.13,.12],p.face):tern?[.90,.295,.025]:sander?soot:tint([.17,.12,.11],[.48,.046,.031],hood);
+ const poseYaw=a.headYaw||0, hfx=Math.cos(a.yaw+poseYaw),hfz=Math.sin(a.yaw+poseYaw);
+ const point=(f,y,s)=>[a.x+L*(fx*f-fz*s),a.y+L*(y-pitch*f+roll*s),a.z+L*(fz*f+fx*s)];
+ const vector=(f,y,s)=>[L*(fx*f-fz*s),L*(y-pitch*f+roll*s),L*(fz*f+fx*s)];
+ function lobe(f,y,s,long,wide,high,color){
+  ellipsoid(out,...point(f,y,s),...vector(long,0,0),...vector(0,0,wide),high/wide,...color,density,.078,0,.48);
+ }
+ trunk(p,(f,y,s,l,w,h,key)=>lobe(f,y,s,l,w,h,key==='belly'?belly:back));
+ const beg=a.begPose||0,tilt=beg*.74-probing*1.10-(tern||sander?.025:.13);
+ const peck=a.state==='pecking'||a.state==='probing';
+ const contact=peck&&Number.isFinite(a.bedY)?ramp(.12,.72,probing):0;
+ const neutral=p.crown+beg*.075-probing*.10;
+ const headLift=contact?mix(neutral,(a.bedY-a.y)/L+.014-p.bill*tilt,contact):neutral;
+ const faceAt=p.neck+probing*.09;
+ const origin=point(faceAt,headLift,0);
+ const headPoint=(f,y,s)=>[origin[0]+L*(hfx*f-hfz*s),origin[1]+L*y,origin[2]+L*(hfz*f+hfx*s)];
+ function face(f,y,s,long,wide,high,col,slope=0,rough=.48){
+  ellipsoid(out,...headPoint(f,y,s),L*hfx*long,L*slope,L*hfz*long,-L*hfz*wide,0,L*hfx*wide,high/wide,...col,density,.068,0,rough);
+ }
+ span(out,...point(.115,.022,0),...headPoint(-p.head*.26,-p.head*.13,0),...vector(0,0,p.head*.83),1.05,...belly,density,.065,0,.49);
+ face(0,0,0,p.head*1.14,p.head*.88,p.head,head);
+ if(tern||sander){
+  const cap=juv?tint(umber,tern?soot:back,p.face):tern?soot:back;
+  const extent=tern&&!juv?.64+.36*hood:1;
+  face(-p.head*(.16+1-extent),p.head*(.35+.14*extent),0,p.head*1.05*extent,p.head*.85,p.head*.54,cap);
+  if(tern&&full)for(let i=-1;i<=1;i++)face(-p.head*(1.14-.12*Math.abs(i)),p.head*.23,i*p.head*.28,p.head*.54,p.head*.21,p.head*.10,cap,p.head*.15);
+ }
+ const billBase=.90*p.head;
+ face(billBase+p.bill*.31,-.01+p.bill*.30*tilt,0,p.bill*.46,p.head*(sander?.135:.23),p.head*(sander?.145:.215),bill,p.bill*.46*tilt,.24);
+ face(billBase+p.bill*.72,-.011+p.bill*.72*tilt,0,p.bill*.32,p.head*.12,p.head*.105,bill,p.bill*.32*(tilt-(tern||sander?0:.17)),.24);
+ if(beg>.08)face(billBase+p.bill*.41,-.018+p.bill*.40*(tilt-beg*.60),0,p.bill*.51,p.head*.14,p.head*.09,bill,p.bill*.51*(tilt-beg*.60),.25);
+ if(full)for(const s of [-1,1]){
+  if(!sander&&!tern&&!juv){
+   for(const edge of [-1,1])face(p.head*.27,p.head*(.13+edge*.19),s*p.head*.818,p.head*.17,p.head*.084,p.head*.047,chalk);
+  }
+  face(p.head*.27,p.head*.14,s*p.head*.84,p.head*(juv?.154:.126),p.head*.072,p.head*(juv?.152:.122),[.010,.009,.009],0,.12);
+ }
+ // Natal mottling is registered to the surface of the crown and scapulars.
+ if(full&&juv&&p.face<.998){
+  const seed=(a.natalIndex??0)*.91+(a.natalSite?.start??0)*.15;
+  for(let i=0;i<14;i++){
+   const u=.25+.70*((i+.5)/14),az=i*2.39996+seed,r=Math.sqrt(1-u*u);
+   lobe(-.052+mix(.152,.196,p.body)*r*Math.cos(az)*1.13,
+    p.keel*(.47+.68*u),p.width*r*Math.sin(az),.026,.018,.012,tint(umber,back,p.body));
+  }
+  for(let i=0;i<10;i++){
+   const u=.28+.68*((i+.5)/10),az=i*2.39996+seed,r=Math.sqrt(1-u*u),c=Math.cos(az),s=Math.sin(az);
+   face(r*c*p.head*1.13,u*p.head,r*s*p.head*.86,p.head*.215,p.head*.125,p.head*.09,tint(umber,head,p.face));
+  }
+ }
+ for(const s of [-1,1]){
+  const tailSpread=tern?.106:sander?.033:.064;
+  const rear=p.tailLength-(tern?0:sander?.012:.02);
+  span(out,...point(-.155,.025,s*.018),...point(-rear,.038,s*tailSpread*p.tail),...vector(0,0,tern?.026:.045),.24,...(juv?tint(buff,back,p.tail):chalk),density,.068,0,.48);
+  if(juv&&!tern&&p.tail>.05)lobe(-rear+.022,.042,s*tailSpread*p.tail,.029,.039,.008,tint(back,soot,p.tail));
+  const exercise=a.wingPractice||0;
+  if(a.airborne||exercise>.02){
+   const half=(a.wingSpan||L*2.6)*.5/L*(a.divePhase==='diving'?.45:1);
+   const spread=a.airborne?1:exercise;
+   const flap=rig?.wingFlap||0,outer=rig?.wingOuterFlap??flap;
+   const sh=point(.05,.045,s*p.width*.72);
+   const wrist=point(mix(-.19,.12,spread),.05+flap*.47*half*spread,s*(p.width*.70+half*p.wrist*spread));
+   const tip=point(mix(-.43,-p.sweep,spread),.045+outer*.81*half*spread,s*(p.width*.6+half*spread));
+   const hand=wrist.map((x,i)=>mix(x,tip[i],.49));
+   span(out,...sh,...wrist,...vector(p.chord,0,0),.18,...back,density,.065,0,.48);
+   span(out,...wrist,...hand,...vector(p.chord*.83,0,0),.15,...back,density,.065,0,.48);
+   span(out,...hand,...tip,...vector(p.chord*.47,0,0),.15,...(tern?back:soot),density,.065,0,.48);
+   if(sander)span(out,...[sh[0]-fx*.055*L,sh[1]+.012*L,sh[2]-fz*.055*L],...hand,...vector(.039,0,0),.17,...chalk,density,.067,0,.49);
+   if(detail>.002)primaries(out,a,density*detail,...wrist,...tip,fx,fz,L*p.chord);
+  }else{
+   const tip=mix(.065,tern?.55:sander?.32:.49,p.wing);
+   const shoulder=point(.10,p.keel*.56,s*p.width*.61),wrist=point(-tip*.41,p.keel*.51,s*p.width*.83);
+   span(out,...shoulder,...wrist,...vector(0,-.045,s*.040),.85,...back,density,.068,0,.48);
+   span(out,...wrist,...point(-tip,p.keel*.26,s*.021),...vector(0,-.029,s*.032),.64,...tint(back,tern?ash:soot,p.wing*.90),density,.068,0,.48);
+   if(detail>.002)for(let i=0;i<4;i++){
+    const k=i/3, q=mix(.03,-tip*.40,k), y=p.keel*(.92-k*.41),side=s*p.width*(.55+k*.40);
+    span(out,...point(q,y,side),...point(q-.07-p.wing*.072,y-.012,side*.93),...vector(0,.012,s*.018),.48,
+     ...tint(back,juv?umber:belly,juv?.48:k*.12),density*detail,.10,0,.50);
+   }
+   if(sander)lobe(.082,.036,s*p.width*.87,.052,.021,.052,ash);
+  }
+ }
+ if(mid&&!a.tucked&&!a.airborne&&rig?.legs){
+  const legs=sander||tern?soot:juv?[.235,.185,.14]:[.23,.083,.07];
+  for(const leg of rig.legs){
+   const r=L*(sander?.012:.010);
+   segment(out,leg.hipX,leg.hipY,leg.hipZ,leg.kneeX,leg.kneeY,leg.kneeZ,r,...legs,density,.07,0,.96,.33);
+   segment(out,leg.kneeX,leg.kneeY,leg.kneeZ,leg.footX,leg.footY,leg.footZ,r*.79,...legs,density,.07,0,.96,.33);
+   if(full)foot(out,leg,fx,fz,L*(sander?.088:.094),legs,density,!sander);
+  }
+ }
+}
+
+export function sculptShorebird(id,body,stamp,mark,up){
+ const p=birdAnatomy(id),tern=id==='royal-tern',sander=id==='sanderling',gull=!tern&&!sander;
+ const L=sander?.29:tern?.46:.40,stand=L*(sander?.33:.32);
+ const pt=(f,y,s)=>[s*L,stand+y*L,f*L];
+ function volume(f,y,s,l,w,h,material){
+  stamp('sphere','add',pt(f,y,s),[w*L,h*L,l*L],material,.019*L);
+ }
+ trunk(p,(f,y,s,l,w,h,key)=>volume(f,y,s,l,w,h,key==='belly'?'bird-plumage':'bird-slate'));
+ volume(p.neck*.65,p.crown*.48,0,.105,p.head*.80,p.crown*.65,'bird-plumage');
+ volume(p.neck,p.crown,0,p.head*1.14,p.head*.88,p.head,gull?'gull-hood-black':'bird-plumage');
+ if(!gull)volume(p.neck-p.head*.16,p.crown+p.head*.49,0,p.head*1.05,p.head*.85,p.head*.54,tern?'gull-hood-black':'bird-slate');
+ const mount=(name,at,dir,length,width,color,kind='ribbon',curl=0)=>mark(body,name,at,dir,up,length*L,width,curl,color,kind,1,.73);
+ mount('bill',pt(p.neck+p.head,p.crown-.01,0),[0,gull?-.13:-.025,1],p.bill,.22,tern?'tern-bill-orange':gull?'crab-claw-red':'fauna-eye-gloss');
+ for(const s of [-1,1]){
+  const suffix=s>0?'r':'l',w=p.width*s;
+  mount('eye-'+suffix,pt(p.neck+p.head*.27,p.crown+p.head*.14,s*p.head*.84),[s,.15,.25],.030,.51,'fauna-eye-gloss','dab');
+  if(gull)mount('arc-'+suffix,pt(p.neck+p.head*.27,p.crown+p.head*.35,s*p.head*.8),[s,.1,.7],.034,.19,'bird-plumage');
+  if(tern)mount('crest-'+suffix,pt(p.neck-p.head*.75,p.crown+p.head*.46,s*p.head*.28),[s*.14,-.23,-1],.09,.27,'gull-hood-black');
+  mount('tail-'+suffix,pt(-.27,.033,s*.034),[s*(tern?.38:.14),.04,-1],p.tailLength-.25,tern?.23:.42,'bird-plumage');
+  mount('wing-'+suffix,pt(.015,.046,w*.8),[s,.14,.09],sander?.55:.67,p.chord*2.3,'bird-slate','ribbon',-.09);
+  mount('wing-tip-'+suffix,pt(-.04,.031,w*.82),[s*.96,.10,-p.sweep],sander?.91:1.26,p.chord*1.2,tern?'bird-slate':'gull-hood-black','ribbon',-.09);
+  mount('leg-'+suffix,pt(.012,-p.keel*.88,w*.43),[0,-1,.08],stand/L-p.keel*.88,.086,gull?'crab-claw-red':'fauna-eye-gloss');
+ }
+}
