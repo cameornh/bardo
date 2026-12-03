@@ -32,11 +32,11 @@ export const waterCoefficientsGLSL=/* glsl */`
  vec3 coastalAbsorption(){
   vec3 filterColor=color/max(.001,max(color.r,max(color.g,color.b)));
   vec3 dissolved=columnState.y*vec3(.010,.025,.10);
-  return (vec3(.13,.036,.022)+absorption*(1.-.89*sqrt(filterColor))*.47+dissolved)*(.48+.72*opacity);
+  return (vec3(.175,.039,.026)+absorption*(1.-.89*sqrt(filterColor))*.47+dissolved)*(.48+.72*opacity);
  }
  vec3 coastalScattering(float silt,float organics){
   vec3 filterColor=color/max(.001,max(color.r,max(color.g,color.b)));
-  vec3 tint=mix(vec3(.76,.93,1.),sqrt(filterColor),.34);
+  vec3 tint=mix(vec3(.53,1.,.98),sqrt(filterColor),.34);
   return scattering*(tint*(.19+.94*organics)+vec3(1.,.93,.78)*1.25*silt);
  }`;
 export const columnGLSL=bedGLSL+waterCoefficientsGLSL+/* glsl */`
@@ -68,7 +68,7 @@ export const columnGLSL=bedGLSL+waterCoefficientsGLSL+/* glsl */`
     focus+=edge*columnFocus*clamp(depth/focusDepth,0.,1.)*(gain-1.);
    }
    vec3 downT=exp(-extinction*depth/max(.25,upRay.y));
-   vec3 source=ambient*.74*exp(-.072*depth)+key*(max(0.,toLight.y)*phase*focus*cover)*downT;
+   vec3 source=ambient*vec3(.56,1.,.78)*exp(-vec3(.16,.074,.06)*depth)+key*(max(0.,toLight.y)*phase*focus*cover)*downT;
    sum+=trans*(1.-stepT)*(scatter/extinction)*source;
    trans*=stepT;
   }

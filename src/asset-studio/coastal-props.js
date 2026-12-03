@@ -24,6 +24,11 @@ const MAX_TILE_ELLIPSOIDS = 340;
 
 export const PROP_LABELS = Object.freeze({
  ...litterLabels,
+ 'shell-grit':'Broken shell gravel',
+ 'reef-chip':'Eroded limestone',
+ 'algal-crust':'Algae on limestone',
+ 'pore-sponge':'Porous mound sponge',
+ 'ribbed-valve':'Ribbed shell valve',
  'fallen-tree':'Fallen tree',
  driftwood: 'Weathered driftwood',
  'shell-calc': 'Mollusk shell hash',
@@ -162,7 +167,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
   if (sh < minH) minH = sh;
   if (sh > maxH) maxH = sh;
  }
- if (maxD < -75 || maxH < Math.min(0,sea) - 3.2) return {ellipsoids: [], items: []};
+ if (maxD < -125 || maxH < Math.min(0,sea) - 6.6) return {ellipsoids: [], items: []};
 
  const hasNearshore = minD < 2 && minH < -.14;
  const hasBeach = maxD > 0.5 && minD < 28;
@@ -1032,19 +1037,99 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
   }
  }
 
+ // Use an independent stream so a seam of gravel never changes a meadow,
+ // wrack line or existing pick ID. Each patch trails off into smaller chips.
+ if (hasNearshore || hasBay) {
+  const random=randomSequence(tileHash(tx,tz,land.seed^0x357ba91));
+  const room=()=>MAX_TILE_ELLIPSOIDS-ellipsoids.length;
+  const outcrops=items.filter(item=>item.materialId==='limestone-ledge');
+  for(let site=0;site<78 && room()>0;site++){
+   const cx=x0+random()*REED_TILE,cz=z0+random()*REED_TILE;
+   const wx=cx+originX,wz=cz+originZ;
+   const hard=.68*bedPatch(wx,wz)+.32*smooth2(wx*.41,wz*.41);
+   if(random()>.11+Math.max(0,hard-.31)*1.55)continue;
+   const orientation=2.8*bedPatch(wx+11,wz-17)+.7*random();
+   const reach=.98+random()*1.85;
+   const count=5+Math.floor(12*hard*random());
+   for(let i=0;i<count && room()>0;i++){
+    const spread=i/count,angle=random()*Math.PI*2;
+    const along=reach*spread*Math.cos(angle),across=.43*reach*spread*Math.sin(angle);
+    const x=cx+along*Math.cos(orientation)-across*Math.sin(orientation);
+    const z=cz+along*Math.sin(orientation)+across*Math.cos(orientation);
+    const bed=land.height(x,z),depth=sea-bed;
+    if(depth<.26 || depth>6.5 || random()<(depth-4)*.38)continue;
+    const {nx,ny,nz,slope}=surfaceNormalAndSlope(land,x,z,bed);
+    if(slope>.52)continue;
+    const yaw=orientation+random()*3.14;
+    const radius=.014+(.066+.18*hard)*(1-spread)**1.55*(.35+random());
+    const stone=radius>.076,roll=random();
+    if(stone && outcrops.some(other=>(other.x-x)**2+(other.z-z)**2<(other.r+radius)**2))continue;
+    if(stone)outcrops.push({x,z,r:radius});
+    const sponge=stone && hard>.47 && roll<.18 && room()>=3;
+    const algae=stone && !sponge && roll<.55 && room()>=4;
+    const valve=!stone && radius>.035 && roll<.28 && room()>=6;
+    const materialId=sponge?'pore-sponge':algae?'algal-crust':stone?'reef-chip':valve?'ribbed-valve':'shell-grit';
+    const group=beginGroup(x,z,radius,2200*radius**3,true);
+    group.seafloor=true;
+    const axes=(a,b,c,dir=yaw)=>makeAxes(nx,ny,nz,Math.cos(dir),Math.sin(dir),2*a,b,c);
+    const base=axes(radius,radius*(.45+.42*random()),radius*(sponge ? .16 : stone ? .31 : .24));
+    const shade=stone ? .22+random()*.21 : .24+random()*.55;
+    const y=bed+radius*(sponge ? -.025 : .075);
+    pushEllipsoid(x,y,z,base,shade,shade*.91,shade*.73,.84,stone?38:16);
+    // Offsets in the local bed frame keep encrustations seated on slopes.
+    function detail(a,b,h,shape,color){
+     pushEllipsoid(x+a*base[0]+b*base[3]+nx*h,y+a*base[1]+b*base[4]+ny*h,
+      z+a*base[2]+b*base[5]+nz*h,shape,...color,.81,stone?34:14);
+    }
+    if(sponge){
+     const r=.64*radius;
+     detail(.12,-.1,r*.56,axes(r*1.08,r*.9,r*.84),[.60,.39,.18]);
+     ellipsoids.at(-1).porous=true;
+     detail(-.46,.16,r*.55,axes(r*.68,r*.73,r*.58),[.54,.33,.15]);
+     ellipsoids.at(-1).porous=true;
+    }else if(algae){
+     for(let k=0;k<3;k++){
+      const r=radius*(.23+.21*random());
+      detail((k-1)*.48,.6*random()-.3,.30*radius,axes(r,.75*r,.55*r,yaw+k),
+       [.105+.07*random(),.16+.09*random(),.058]);
+     }
+    }else if(stone && room()){
+     detail(.61,-.42,radius*.11,axes(radius*.66,radius*.53,radius*.25,yaw+.7),
+      [shade*.82,shade*.76,shade*.59]);
+    }else if(valve){
+     for(let k=-2;k<=2;k++){
+      detail(.08,k*.24,radius*.19,axes(radius*.78,radius*.094,radius*.10,yaw-k*.15),[.84,.71,.55]);
+     }
+    }
+    if(sponge || (algae && radius>.13)){
+     // Broken rims grade into loose fragments on the surrounding sand.
+     for(let k=0;k<6 && room();k++){
+      const angle=k*2.4+roll,dist=radius*(1.02+k*.29);
+      const px=x+dist*Math.cos(angle),pz=z+dist*Math.sin(angle);
+      const r=radius*(.43-k*.043);
+      pushEllipsoid(px,land.height(px,pz)+r*.14,pz,axes(r,r*.69,r*.54,angle+.6),
+       shade*.77,shade*.73,shade*.53,.86,20);
+     }
+    }
+    pushItem({x,y,z,r:radius,materialId,label:PROP_LABELS[materialId]});
+    activeGroup=null;
+   }
+  }
+ }
+
  // Record the bed plane in each resting object's own axes. Picking a log up
  // carries its dusty underside with it. No terrain lookup is needed per frame.
  for(const group of groups){
   const item=items[group.itemIndices[0]];
-  if(!item||group.baseH<sea+.025)continue;
+  if(!item||(!group.seafloor&&group.baseH<sea+.025))continue;
   const loosePlant=item.source&&item.source!=='strandline'&&item.source!=='storm line';
-  if(!loosePlant&&!['driftwood','pine-cone','coquina-rock'].includes(item.materialId))continue;
+  if(!group.seafloor&&!loosePlant&&!['driftwood','pine-cone','coquina-rock'].includes(item.materialId))continue;
   const slopeX=(land.height(group.x+.2,group.z)-group.baseH)/.2;
   const slopeZ=(land.height(group.x,group.z+.2)-group.baseH)/.2;
   for(const index of group.indices){
    const e=ellipsoids[index],bed=land.height(e.cx,e.cz);
    const gap=Math.max(-1,Math.min(1,e.cy-bed));
-   // Negative w identifies dry surface deposits. Positive w belongs to living benthos.
+   // Negative w identifies sediment deposits. Positive w belongs to living benthos.
    e.deposit=[e.ay-slopeX*e.ax-slopeZ*e.az,e.by-slopeX*e.bx-slopeZ*e.bz,
     e.ny-slopeX*e.nx-slopeZ*e.nz,-2-gap];
   }
@@ -1082,7 +1167,7 @@ const propsVertex = benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* 
  varying vec2 vDustHeight;
   varying vec4 vEyeLocal;varying vec3 vRayLocal;
  varying vec3 worldPos,vFrontOffset,vBaseCol,vSurfNorm,vDomeNormal;
- varying float vFade,vSoft,vRough,vHaze;
+ varying float vFade,vSoft,vRough,vHaze,vPorous;
  void main(){
   float maxRange=abs(propCenter.w);
   float dist=length(cameraPosition-propCenter.xyz);
@@ -1109,7 +1194,8 @@ const propsVertex = benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* 
    gl_Position=vec4(2.,2.,2.,1.);return;
   }
   vBaseCol=tint;
-  vRough=propColor.a;
+  vRough=abs(propColor.a);
+  vPorous=propColor.a<0.?1.:0.;
   vFade=fade;
   bool coated=benthicStroke.w<-.5;
   vec2 grainFrequency=vec2(length(propAxisA)*2.4,length(propAxisB)*7.);
@@ -1233,7 +1319,7 @@ function uploadPropRows(mesh, rows) {
   aAttr.setXYZ(idx, e.ax, e.ay, e.az);
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
   nAttr.setXYZ(idx, e.nx, e.ny, e.nz);
-  colAttr.setXYZW(idx, e.r, e.g, e.b, e.rough);
+  colAttr.setXYZW(idx, e.r, e.g, e.b, e.porous ? -e.rough : e.rough);
   ecoAttr.setX(idx, e.ecoKind ?? 0);
  }
  if (rows.length > 0) {
@@ -1324,7 +1410,7 @@ export class CoastalPropsView {
    varying vec2 vDustHeight;
   varying vec4 vEyeLocal;varying vec3 vRayLocal;
    varying vec3 worldPos,vFrontOffset,vBaseCol,vSurfNorm,vDomeNormal;
-   varying float vFade,vSoft,vRough,vHaze;
+   varying float vFade,vSoft,vRough,vHaze,vPorous;
    void main(){
     if(vFade<=.02)discard;
 
@@ -1353,16 +1439,46 @@ export class CoastalPropsView {
     vec4 dclip=projectionMatrix*viewMatrix*vec4(surface,1.);
     if(dclip.w<=0.||abs(dclip.z)>dclip.w)discard;
     gl_FragDepth=.5+.5*dclip.z/dclip.w;
-    vec3 painted=coastalDye(vBaseCol,mark,brush);
     float gap=vDustHeight.x+hit*vDustHeight.y;
+    if(surface.y<benthicDatum && gap<1.){
+     mark=coastalMark(surface.xz*.83+surface.y*vec2(.47,-.42));
+     brush=.70;
+    }
+    vec3 painted=coastalDye(vBaseCol,mark,brush);
+    // Stationary encrusting lobes share one field across their overlap.
+    if(vPorous>.5){
+     vec3 q=surface*65.;
+     q+=.46*sin(q.zxy*.84+sin(q.yzx*.64));
+     vec3 rnd=fract(floor(q)*.1031);
+     rnd+=dot(rnd,rnd.yzx+33.33);
+     rnd=fract((rnd.xxy+rnd.yzz)*rnd.zyx);
+     vec3 delta=fract(q)-.5+.26*(rnd-.5);
+     float aa=clamp(length(fwidth(q))*.28,.02,.38);
+     float pore=1.-smoothstep(.29-aa,.29+aa,length(delta));
+     painted*=1.-.86*pore;
+    }
+    if(gap<1. && surface.y<benthicDatum && vPorous<.5){
+     vec2 mineral=surface.xz+surface.y*vec2(-.67,.87);
+     float fleck=coastalMark(mineral*3.7+mark*.012);
+     painted*=.78+.38*mark+.36*fleck;
+    }
     float dust=rootDustAmount*filteredSandDust(gap,.5*fwidth(gap),mark)
      *smoothstep(.025,.38,surface.y-benthicDatum);
+    float silt=(1.-smoothstep(.002,.045,gap))*(1.-smoothstep(-.24,.02,surface.y-benthicDatum));
+    dust+=silt*(.38+.21*mark);
     painted=mix(painted,coastalDye(rootSandColor,mark,.38),dust*.87);
     vec3 normal=normalize(vSurfNorm+vDomeNormal*hit);
     vec4 material=vec4(mix(vRough,.91,dust),0.,1.,0.);
     vec3 radiance=dot(vDomeNormal,vDomeNormal)>0.
      ?shadeOriented(painted,normal,surface,material,sampleSunShadow(surface,normal),0.)
      :shade(painted,normal,surface,material);
+    #ifdef COASTAL_FOCUS
+    float footprint=length(fwidth(surface));
+    if(!clipWaves && surface.y<benthicDatum+1.){
+     float focus=suspendedSunlight(surface,footprint,sunDirection);
+     radiance+=painted*sunColor*max(-.58,focus*1.24)*max(0.,dot(normal,normalize(sunDirection)))*sampleSunShadow(surface,normal);
+    }
+    #endif
     vec3 lit=mix(radiance,hazeColor,vHaze);
     gl_FragColor=vec4(lit,${isOpaque ? '1.0' : 'alpha'});
     #include <tonemapping_fragment>
@@ -1893,7 +2009,7 @@ export class CoastalPropsView {
   if (ey < 140 && ey > -40) {
    for (let j = -rad; j <= rad; j++) for (let i = -rad; i <= rad; i++) {
     const x = cx + i, z = cz + j;
-    this.bounds.min.set(x * REED_TILE - tilePad, -4, z * REED_TILE - tilePad);
+    this.bounds.min.set(x * REED_TILE - tilePad, -7, z * REED_TILE - tilePad);
     this.bounds.max.set((x + 1) * REED_TILE + tilePad, 8, (z + 1) * REED_TILE + tilePad);
     if (this.bounds.distanceToPoint(eye) > PROP_MAX_DIST || !this.frustum.intersectsBox(this.bounds)) continue;
     const key = x + ',' + z;

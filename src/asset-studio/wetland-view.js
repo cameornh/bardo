@@ -325,7 +325,8 @@ export class WetlandView{
     shadeCoastalSediment(grainMap,wSand,bedDx,bedDy,span,coastalClimateB.yz,dShore,
                         coastalClimateA.x*tideFactor-h,SeEff,cfSandMobility,grain,fleckAmount,base,n);
     // Twomey / Lekner-Dorf internal-reflection wet sand darkening (groundwater capillary + storm rain wetting)
-    base*=mix(vec3(1.),vec3(.47,.43,.36),pow(SeEff,.78)*.88);
+    float flooded=smoothstep(.03,.38,coastalClimateA.x*tideFactor-h);
+    base*=mix(vec3(1.),mix(vec3(.47,.43,.36),vec3(.65,.66,.59),flooded),pow(SeEff,.78)*.88);
     float seepFilm=max(smoothstep(.70,.96,Se),smoothstep(.42,.95,rainWet*rainPatch)*.55);
     // Organic humus accumulation in sheltered wet swales and scrub litter
     base=mix(base,vec3(.24,.23,.16),cfOrganicMatter*.42);
@@ -369,7 +370,7 @@ export class WetlandView{
      vec3 lit=shadeLit(base,n,p,props,sunVis);
      if(!clipWaves&&sunVis>.001){
       float focus=submergedSunlight(p,span);
-      lit+=base*sunColor*(focus*.85*clamp(.25+.90*ecoStateA.x,.15,1.15)*sunVis*max(0.,dot(n,normalize(sunDirection)))*(1.-props.y));
+      lit+=base*sunColor*(max(-.65,focus*1.36)*clamp(.78+.4*ecoStateA.x,.65,1.12)*sunVis*max(0.,dot(n,normalize(sunDirection)))*(1.-props.y));
      }
      vec3 vDir=normalize(cameraPosition-p);
      float fWet=.02+.98*pow(1.-max(0.,dot(n,vDir)),5.);
@@ -405,10 +406,12 @@ export class WetlandView{
   this._sandPatchVersion=-1;
   view.scene.add(this.sandPatch);
   this.reeds=new WetlandReeds(view,lighting);
-  this.props=new CoastalPropsView(view,lighting);
+  this.props=new CoastalPropsView(view,lighting+coastalCausticReceiver);
+  Object.assign(this.props.uniforms,this.sunCaustics.uniforms);
   this.ecology=new CoastalEcologySim();
   this.weather=new CoastalWeatherSim(2187);
-  this.fauna=new CoastalFaunaView(view,lighting);
+  this.fauna=new CoastalFaunaView(view,lighting+coastalCausticReceiver);
+  Object.assign(this.fauna.uniforms,this.sunCaustics.uniforms);
   this.weatherView=new CoastalWeatherView(view.oceanView?.effectsScene??view.scene,view.oceanView?.uniforms??view.uniforms,this.uniforms,lighting);
   bindWetlandSurfaceUniforms(this.reeds.uniforms,this.uniforms);
   bindWetlandSurfaceUniforms(this.props.uniforms,this.uniforms);

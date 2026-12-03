@@ -2718,6 +2718,21 @@ export class CoastalFaunaView {
     float ao = clamp(0.66 + 0.34 * smoothstep(0.0, 0.045, vMat.w), 0.65, 1.0);
     lit = lit * ao + vTint * vec3(0.86, 0.80, 0.68) * max(0.0, -nSurf.y) * 0.14 * ao;
 
+    #ifdef COASTAL_FOCUS
+    float footprint=length(fwidth(pSurf));
+    if(!clipWaves && vUnderwater>.005){
+     vec3 sun=normalize(sunDirection);
+     float focus=suspendedSunlight(pSurf,footprint,sun);
+     float wrap=max(0.,.32+.68*dot(nSurf,sun));
+     vec3 eye=normalize(cameraPosition-pSurf);
+     float scales=smoothstep(.015,.22,vMat.y);
+     float skyFacing=smoothstep(-.5,.58,reflect(-eye,nSurf).y);
+     lit+=sunColor*sunVis*vec3(.52,.78,.98)*scales*(.17+.42*skyFacing)*(.7+max(-.45,focus));
+     float silver=vMat.y*pow(max(0.,dot(reflect(-eye,nSurf),sun)*.5+.5),5.);
+     lit+=sunColor*sunVis*(painted*wrap*max(-.48,focus*1.38)
+       +vec3(.65,.91,1.)*silver*(.62+max(0.,focus)*1.8));
+    }
+    #endif
     if (vUnderwater > 0.005) {
      float subTone = clamp(vUnderwater * 0.16, 0.0, 0.16);
      lit *= mix(vec3(1.0), vec3(0.84, 0.96, 0.98), subTone);

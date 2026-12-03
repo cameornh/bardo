@@ -72,7 +72,7 @@ export const coastalSedimentGLSL = /* glsl */`
   // exposed sand drifts over them. Let that transition move with the tide.
   float swash=wash*smoothstep(.21,.80,wetness+.22*broad);
   float dry=(1.-wetness)*smoothstep(.05,.55,mobility)*(1.-smoothstep(.08,.48,swash));
-  float submerged=smoothstep(.04,.42,waterDepth)*(1.-smoothstep(-2.,9.,shore));
+  float submerged=smoothstep(.04,.42,waterDepth);
   float relief=clamp(grain.x/1.4,0.,2.);
   float lag=0.;
   if(swash>.001 && span<.55){
@@ -82,6 +82,24 @@ export const coastalSedimentGLSL = /* glsl */`
    base*=1.-lag*vec3(.22,.21,.18);
   }
 
+  if(submerged>.001 && span<.40){
+   // Mineral streaks and trapped organic fines gather in low pockets.
+   float mottling=sedimentNoise(world*1.24+bend.x).x;
+   vec3 grit=sedimentNoise(world*6.7+vec2(mottling,broad));
+   float fine=1.-smoothstep(.018,.095,span);
+   float pockets=smoothstep(.06,.68,.46*broad+.64*mottling+.45*grit.x*fine);
+   base*=1.-submerged*(1.-smoothstep(.14,.40,span))*
+    (pockets*vec3(.34,.28,.32)+fine*grit.x*.13);
+   // Resolve embedded chips only where the bed can support their scale.
+   float crust=pockets*fine*submerged;
+   if(crust>.001){
+    vec3 chips=sedimentNoise(world*21.+grit.x*.53);
+    float shells=smoothstep(.17,.54,chips.x);
+    base*=1.-crust*(.16+.61*shells)*vec3(.95,.89,1.);
+    normal=normalize(normal-vec3(chips.y,0.,chips.z)*(.052*crust*relief));
+   }
+   normal=normalize(normal-vec3(grit.y,0.,grit.z)*(.023*fine*submerged*relief));
+  }
   float drape=dry*(1.-smoothstep(.09,.48,span));
   if(drape>.001){
    vec2 crosswind=vec2(-wind.y,wind.x);
@@ -112,7 +130,7 @@ export const coastalSedimentGLSL = /* glsl */`
    float mark=(.45*relief*g.r+flecks*1.15*g.a)*resolved;
    // Fine dark inclusions are sparse in the dune, concentrated along swash
    // lags. The filtered atlas integrates them out at viewing distance.
-   float inclusions=smoothstep(.08,.24,-g.r)*(.145+.06*bend.x+.22*lag)*resolved;
+   float inclusions=smoothstep(.08,.24,-g.r)*(.145+.06*bend.x+.22*lag+.38*submerged)*resolved;
    base*=vec3(1.)+mark*vec3(.94,1.,1.07)
         -vec3(1.,.96,.84)*inclusions*min(1.,relief);
    vec2 slope=g.gb*(1.65*relief*resolved*(1.-.52*wetness));
