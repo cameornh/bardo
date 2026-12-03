@@ -135,8 +135,11 @@ export const cloudSkyGLSL=`
     float arc=1.-smoothstep(.53,1.22,dot(cusp,cusp));
     // Replace the broadband aureole within the resolved limb.
     float coverage=arc*flash*(.00465/width);
-    background*=1.-coverage;
-    light=light*(1.-flash)+vec3(.18,6.,1.05)*coverage;
+    // The narrow green band outlasts the red limb. Suppress residual
+    // sunset glare in the core while keeping the subpixel fringe soft.
+    float core=smoothstep(0.,.65,coverage);
+    background*=1.-mix(coverage,1.,core*.86);
+    light=light*(1.-flash)*(1.-core)+vec3(.045,6.,.24)*coverage;
    }
    refracted=light*visibility;
    if(marineSun.y<.005)return background+refracted;
