@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><title>Shell Island · Seasonal visitors</title>
-<style>body{background:#203035;color:white;font:15px system-ui}canvas{width:min(600px,100%);height:300px;display:block;margin:12px 0}output{white-space:pre-wrap}button{padding:6px}</style>
+<style>body{background:#203035;color:white;font:15px system-ui}div{width:min(600px,100%);aspect-ratio:2;margin:12px 0}canvas{width:100%;height:100%}output{white-space:pre-wrap}button{padding:6px}</style>
 <button>Advance one day</button> <button>Winter</button> <button>Reset summer</button>
-<canvas></canvas><output></output>
+<div><canvas></canvas></div><output></output>
 <script type="module">
 import {Scene,Vector3} from 'three';
 import {StudioView} from '../src/asset-studio/view.js';
@@ -41,5 +41,7 @@ const buttons=document.querySelectorAll('button');
 buttons[0].onclick=()=>draw(climate.dayOfYear%365+1,24);
 buttons[1].onclick=()=>draw(12,24);
 buttons[2].onclick=()=>{ecology.reset();draw(155,1);};
+view.resizeObserver.disconnect();
+new ResizeObserver(()=>{view.resize();view.renderer.render(portrait,view.camera);}).observe(canvas.parentElement);
 draw(155,1);
 </script>
