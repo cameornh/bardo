@@ -306,6 +306,7 @@ export class WetlandView{
     .replace('vec3 prior=n;',`
     float camDist=length(cameraPosition-p);
     n=normalize(vec3(slope.x+n.x/n.y,1.,slope.y+n.z/n.y));
+    vec3 bedNormal=n;
     // Porous beach-sand van Genuchten (1980) capillary retention + wave-runup swash margin
     float dShore=vCoastalB.w;
     float tideFactor=max(.74+.26*exp(-max(0.,dShore)/24.),smoothstep(225.,270.,dShore));
@@ -377,9 +378,14 @@ export class WetlandView{
       // Flooded grains receive transmitted light from the water renderer.
       // Only an exposed film has an air/water interface here.
       wetFilm*=smoothstep(-.018,.04,h-elevation(p.xz));
-      vec3 reflected=reflect(-vDir,n);
+      // Water left in grain depressions smooths the grain normals but
+      // follows the slope of the beach. Damp porous sand stays diffuse.
+      float film=smoothstep(.76,1.,wetFilm);
+      vec3 surface=normalize(mix(n,bedNormal,film*.64));
+      vec3 reflected=reflect(-vDir,surface);
       vec3 sky=marineSkyRadiance(reflected,props.x+.08*(1.-wetFilm),marineHorizon,marineZenith);
-      lit=mix(lit,sky,wetFilm*fWet);
+      float shine=.02+.98*pow(1.-clamp(dot(surface,vDir),0.,1.),4.);
+      lit=mix(lit,sky,wetFilm*mix(fWet,shine,film));
      }`)
     .replace('vec3 groundColor=mix(lit,hazeColor,1.-exp(-length(cameraPosition-p)*.003));',`
      if(coastalOverlay>0){

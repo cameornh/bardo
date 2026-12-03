@@ -906,7 +906,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const wScale=ecoCycleMode==='diurnal'?240:ecoCycleMode==='seasonal'?1440:ecoCycleMode==='realtime'?1:24;
    const baseAnchor=cycleActive
     ? {...c,airTemperature:Math.max(4,Math.min(37,seasonalRegime(c.dayOfYear).meanAirTempC-2.2*Math.cos(((c.solarHour-2.5)/24)*Math.PI*2)))}
-    : (baseClimateSnap??c);
+    : {...(baseClimateSnap??c),solarHour:c.solarHour,dayOfYear:c.dayOfYear};
    wSim.step(dt,baseAnchor,baseWindSnap??wind(),wScale);
    c.cloudCover=wSim.cloudCover;
    c.relativeHumidity=wSim.targetRH;

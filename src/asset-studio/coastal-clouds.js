@@ -13,7 +13,9 @@ const densityGLSL=`
   return upperDecks.z*smoothstep(.42,.74,n);
  }
  float iceVeil(vec2 q){
-  float n=.57*texture(cloudNoise,vec3(q.x+3.*q.y,.73,q.y)).r+.43*texture(cloudNoise,vec3(q.x+4.*q.y,.41,q.y)).g;
+  float u=q.x+3.*q.y+.18*(texture(cloudNoise,vec3(q.x,.31,q.y)).r-.5);
+  float n=.55*texture(cloudNoise,vec3(u,.73,q.y)).r+.30*texture(cloudNoise,vec3(u,.41,q.y)).g
+          +.15*texture(cloudNoise,vec3(2.*u,.62,q.y)).b;
   return upperDecks.w*smoothstep(.39,.75,n);
  }
  float condensate(vec3 p){
@@ -25,9 +27,10 @@ const densityGLSL=`
   float grain=texture(cloudNoise,p*vec3(5.,8.,5.)).b;
   float lift=smoothstep(.40,.79,bank);
   float top=.25+.42*bank+cloudLayer.z*(.57*lift+.37*(lobes-.5))+.18*(lobes-.5)+.115*(grain-.5);
-  float mass=1.04*cloudLayer.w+.87*bank+.45*lobes+.15*grain-1.23+cloudLayer.z*.28*(lift-.53);
+  float scarcity=max(0.,1.-cloudLayer.w/.18);
+  float mass=1.04*cloudLayer.w-.16*scarcity*scarcity+.87*bank+.45*lobes+.15*grain-1.23+cloudLayer.z*.28*(lift-.53);
   float bottom=.055+.15*(1.-bank)+cloudLayer.z*.16*(1.-lobes);
-  return clamp(5.*mass,0.,1.)*clamp((h-bottom)*12.,0.,1.)*clamp((top-h)*10.,0.,1.);
+  return min(1.,10.*cloudLayer.w)*clamp(5.*mass,0.,1.)*clamp((h-bottom)*12.,0.,1.)*clamp((top-h)*10.,0.,1.);
  }`;
 
 // World-space cloud shadows also determine in-scattering between the observer
@@ -111,7 +114,7 @@ export const cloudSkyGLSL=`
   float width=.005+.095*roughness*roughness;
   float r2=dot(delta,delta)/(width*width);
   float core=(1.-smoothstep(.38,1.65,r2)+.27*exp(-.13*r2))*(.005/width);
-  float streak=smoothstep(0.,.08,roughness)*exp(-1300.*dot(delta.xz,delta.xz)-4000.*delta.y*delta.y);
+  float streak=smoothstep(0.,.08,roughness)*exp(-2300.*dot(delta.xz,delta.xz)-540.*delta.y*delta.y);
   return vec3(8.,3.3,.74)*low*visibility*(core+.62*streak);
  }
  vec2 cloudDirection(vec3 d){
@@ -179,15 +182,37 @@ const skyFragment=`varying vec2 coord;
   float afterglow=smoothstep(-.065,.004,solarDirection.y)*(1.-smoothstep(.046,.18,solarDirection.y));
   float opening=1.-smoothstep(.68,.99,cloudLayer.w);
   float warm=afterglow*sunward*(.35+.65*opening);
+  // Project sight lines across the same low banks along parallel solar
+  // rays. The apparent fan is perspective, with no angular stripe texture.
+  float shaft=0.;
+  float moist=smoothstep(.014,.066,marineAir.x);
+  if(warm>.001 && cloudLayer.w>.001){
+   vec3 lateral=ray-solarDirection*dot(ray,solarDirection);
+   for(int i=0;i<4;i++){
+    float reach=6.+float(i)*4.;
+    float height=cloudLayer.x+cloudLayer.y*(.23+.08*float(i));
+    float rise=height-eye.y-reach*solarDirection.y-reach*reach/12742.;
+    float t=rise/max(.012,lateral.y);
+    vec3 q=eye+reach*solarDirection+lateral*clamp(t,0.,reach);
+    q.xz-=cloudDriftKm;
+    q.y+=reach*reach/12742.;
+    shaft+=condensate(q)*smoothstep(0.,.04,lateral.y)*(1.-smoothstep(.78,1.,t/reach));
+   }
+  }
+  float shade=warm*(.25+.55*moist)*(1.-exp(-1.1*shaft));
+  float ember=(1.-smoothstep(.0,.085,solarDirection.y))*(.34+.66*moist);
   float hazeRange=1./max(.016,marineAir.x);
   float seam=exp(-10.*ray.y)*sunward;
   vec3 glow=dusk*seam*vec3(.65,.095,.025);
   vec3 airColor=mix(skyHorizon,skyZenith*.72+vec3(.008,.012,.032),dusk);
   vec3 separation=ray-solarDirection;
   float angle2=dot(separation,separation);
+  float forwardGlow=exp(-65.*angle2);
   float aureole=exp(-95.*angle2)+2.1*exp(-1050.*angle2);
-  vec3 lowAir=mix(vec3(.184,.094,.17),vec3(.44,.12,.107),exp(-76.*angle2));
-  airColor=mix(airColor,lowAir,warm);
+  vec3 lowAir=mix(vec3(.125,.062,.137),vec3(.49,.105,.037),exp(-76.*angle2));
+  vec3 beamColor=mix(vec3(1.,.61,.24),vec3(1.,.14,.026),ember);
+  airColor=mix(airColor,mix(lowAir,beamColor*.59,exp(-6.*ray.y)*(.18+.77*forwardGlow)),warm);
+  airColor=(airColor+warm*forwardGlow*vec3(.48,.055,.006))*(1.-shade);
   // Broad multiple scattering in the interior and a narrow forward silver lining.
   float phase=.58+.17*(1.+mu*mu)+.16/pow(max(.095,1.49-1.4*mu),1.15);
   if(cloudLayer.w>0.&&end>start){
@@ -196,6 +221,13 @@ const skyFragment=`varying vec2 coord;
     float t=start+(float(i)+.5)*ds;
     vec3 p=eye+ray*t;p.y+=t*t/12742.;p.xz-=cloudDriftKm;
     float rho=condensate(p);
+    // Fade repeated banks into haze as the view crosses multiple weather
+    // cells. A second, broader scale breaks up distant lines of fair cumulus.
+    if(t>9. && rho>.0003){
+     float regional=texture(cloudNoise,vec3(p.x*.029,.38,p.z*.029)).r;
+     float farBank=smoothstep(9.,29.,t)*(1.-smoothstep(.46,.86,cloudLayer.w));
+     rho*=mix(1.,smoothstep(.35,.76,regional)*exp(-.044*(t-9.)),farBank);
+    }
     if(rho>.0003){
      // Beyond the haze range, distant repeated banks merge into
      // the air column. Fade density before integrating optical depth.
@@ -210,7 +242,9 @@ const skyFragment=`varying vec2 coord;
      vec3 irradiance=diffuse+direct*(phase*exp(-tau)+.23*exp(-.35*tau));
      float crown=smoothstep(.12,.85,(p.y-cloudLayer.x)/cloudLayer.y);
      vec3 bankLight=mix(vec3(.088,.059,.141),vec3(.32,.19,.275),.49*openSky+.51*crown);
-     irradiance=mix(irradiance,bankLight+.24*irradiance,warm*.92);
+     float rim=exp(-.78*tau)*smoothstep(-.024,.012,solarDirection.y+.016*crown);
+     vec3 bank=mix(bankLight*.44,beamColor*(.35+.42*crown),rim);
+     irradiance=mix(irradiance,bank+.19*irradiance,warm*.94);
      sum+=trans*frac*irradiance;
      airEnd+=t*trans*frac;hitMass+=trans*frac;
      trans*=1.-frac;if(trans<.008)break;
@@ -230,14 +264,18 @@ const skyFragment=`varying vec2 coord;
    opacity*=exp(-dist*(.003+.15*marineAir.x));
    vec3 upperLight=mix(skyHorizon*.73,skyZenith*.88+vec3(.028,.039,.11),dusk)
       +(sunColor+dusk*grazingSun(h,ray.xz*dist))*(.30+.23*phase);
-   upperLight=mix(upperLight,vec3(.27,.168,.26)+.25*upperLight,warm);
+   vec3 highSun=grazingSun(h,ray.xz*dist);
+   vec3 sunsetLight=mix(vec3(.08,.055,.145),vec3(.085,.12,.25),float(deck))
+                    +highSun*mix(vec3(1.5,.92,.70),vec3(1.65,.48,.82),ember);
+   upperLight=mix(upperLight,sunsetLight+.12*upperLight,dusk*sunward*opening);
    sum+=trans*opacity*upperLight;trans*=1.-opacity;
   }
   // The long sunward light path is seen through gaps and veils. Nearby
   // opaque banks admit only the twilight scattered in front of them.
   vec3 twilight=glow+dusk*vec3(.085,.11,.22)*exp(-1.9*ray.y);
-  vec3 veil=mix(vec3(.24,.055,.057),vec3(.74,.45,.31),smoothstep(.03,.22,ray.y));
-  sum+=trans*mix(twilight,veil+vec3(.65,.15,.027)*aureole,warm);
+  vec3 veil=mix(vec3(.24,.055,.057),vec3(.55,.34,.27),smoothstep(.03,.22,ray.y));
+  veil=mix(veil,beamColor*(.49+.21*sunward),exp(-5.*ray.y)*(.36+.64*forwardGlow));
+  sum+=trans*mix(twilight,veil+beamColor*aureole,warm)*(1.-shade);
   float clearRange=24./(.55+4.*ray.y);
   float path=airEnd+max(0.,1.-hitMass)*clearRange;
   vec4 air=marinePath(skyEyeKm,ray,min(55.,path),airColor+.19*glow,sunDirection,sunColor);

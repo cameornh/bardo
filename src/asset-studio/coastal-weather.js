@@ -33,6 +33,15 @@ const RAIN_TOTAL_COUNT = RAIN_NEAR_COUNT + RAIN_FAR_COUNT;
 const MIST_COUNT = 84;
 const MAX_BOLT_SEGMENTS = 128;
 
+// Florida Climate Center, Pensacola daylight cloudiness (29 years).
+// https://climatecenter.fsu.edu/products-services/data/other-normals/cloudiness
+// Clear, partly cloudy, cloudy. Normalize each row because days are rounded.
+const cloudDays = [
+ [8,7,16],[9,7,13],[9,8,14],[10,9,11],[9,11,11],[7,15,8],
+ [4,17,10],[6,15,10],[10,11,9],[13,9,9],[11,8,11],[9,7,16]
+];
+const monthEnds = [31,59,90,120,151,181,212,243,273,304,334,365];
+
 function makeRng(seed) {
  let s = (seed >>> 0) || 1;
  return () => {
@@ -160,7 +169,7 @@ export class CoastalWeatherSim {
   this.weatherClock = 0;
   this.synopticHours = 0;
   this.regimeHours = 0;
-  this.regimeDurationHours = 18;
+  this._weatherRandom = makeRng(this.seed ^ 0x51f9a3);
 
   // Tropical cyclone / front kinematic track state
   this.stormTrackKm = -40;
@@ -222,7 +231,8 @@ export class CoastalWeatherSim {
   }
   if (m === 'auto') {
    this.regime = 'fair';
-   this.regimeDurationHours = 12;
+   this._weatherDay = null;
+   this._autoStart = this.weatherClock;
    this.phaseLabel = 'Auto Gulf synoptic';
    return;
   }
@@ -247,58 +257,47 @@ export class CoastalWeatherSim {
   }
  }
 
- _pickNextAutoRegime(climate) {
-  const day = climate?.dayOfYear ?? 155;
-  const hour = climate?.solarHour ?? 12;
-  const isSummer = day >= 145 && day <= 265;
-  const isPeakHurricane = day >= 218 && day <= 298;
-  const isAfternoon = hour >= 12.5 && hour <= 19.5;
-  const isDawnMorning = hour >= 3.5 && hour <= 9.5;
-  const r = this._rng();
-
-  if (isPeakHurricane && r < 0.14) {
-   this.regime = 'hurricane';
-   this.stormRMaxKm = 26;
+ _autoSky(c, dtHours) {
+  // Keep a single cloud class through the daylight hours. Lightning draws
+  // and frame rate must never re-roll the weather. Accelerated phenology
+  // can cross several months during one solar day, so reuse its quantile.
+  const day = clamp(c.dayOfYear,1,365);
+  const month = monthEnds.findIndex(end => day <= end);
+  if (!this._weatherDay || this._weatherDay.hour >= 24) {
+   const hour = this._weatherDay ? this._weatherDay.hour % 24 : c.solarHour % 24;
+   const rand = this._weatherRandom;
+   this._weatherDay = {hour, quantile:rand(), event:rand(), detail:rand(), onset:rand()};
+  }
+  const w = this._weatherDay;
+  w.hour += dtHours;
+  const [clear,partly,cloudy] = cloudDays[month];
+  const rank = w.quantile * (clear+partly+cloudy);
+  const open = rank < clear, deck = rank >= clear+partly;
+  const summer = .5-.5*Math.cos(2*Math.PI*(day-18)/365);
+  const afternoon = Math.exp(-.5*((c.solarHour-15)/2.9)**2);
+  // Event odds conditional on the daily cloud class are model choices.
+  const start = 12.5+3*w.onset;
+  let regime = 'fair';
+  if (!open) {
+   if (deck && day>=152 && day<=334 && w.event<.008) {
+    regime = w.event<.0015 ? 'hurricane' : 'tropical-storm';
+   } else if (w.event<.48*summer**2 && w.hour>=start && w.hour<start+2.8) {
+    regime = 'thunderstorm';
+   } else if (deck && w.event>.99-.32*(1-summer) && w.hour>=start && w.hour<start+6) {
+    regime = 'cold-front';
+   } else if (w.event>.52 && w.event<.62 && w.hour>=4 && w.hour<8) {
+    regime = 'fog';
+   }
+  }
+  if (regime!==this.regime) {
+   this.regime = regime;
+   this.regimeHours = this.frontPhaseHours = 0;
    this.stormTrackKm = -56;
-   this.regimeDurationHours = 22;
-   return;
-  }
-  if (isPeakHurricane && r < 0.30) {
-   this.regime = 'tropical-storm';
-   this.stormRMaxKm = 36;
-   this.stormTrackKm = -58;
-   this.regimeDurationHours = 20;
-   return;
-  }
-  if (isSummer && isAfternoon && r < 0.68) {
-   this.regime = 'thunderstorm';
-   this.regimeDurationHours = 3.5 + this._rng() * 3.0;
    this.lightningCooldown = 1.4;
-   return;
   }
-  if (!isSummer && r < 0.44) {
-   this.regime = 'cold-front';
-   this.frontPhaseHours = 0;
-   this.regimeDurationHours = 14;
-   return;
-  }
-  if (isDawnMorning && r < (isSummer ? 0.80 : 0.72)) {
-   this.regime = 'fog';
-   this.regimeDurationHours = 4.5 + this._rng() * 2.5;
-   return;
-  }
-  if (r < 0.62) {
-   this.regime = 'fair';
-   this.regimeDurationHours = 8 + this._rng() * 8;
-  } else if (r < 0.82) {
-   this.regime = 'thunderstorm';
-   this.regimeDurationHours = 3.5 + this._rng() * 2.5;
-   this.lightningCooldown = 1.6;
-  } else {
-   this.regime = isSummer ? 'fog' : 'cold-front';
-   this.frontPhaseHours = 0;
-   this.regimeDurationHours = isSummer ? 5 : 12;
-  }
+  if (open) return Math.max(0,w.detail-.24)*(.22+.10*summer*afternoon);
+  if (deck) return .83+.15*w.detail;
+  return .38+.14*w.detail+(.06+.21*summer)*afternoon;
  }
 
  triggerLightning(targetX = null, targetZ = null, groundY = 0) {
@@ -471,10 +470,7 @@ export class CoastalWeatherSim {
   this.synopticHours += synDtHours;
   this.regimeHours += synDtHours;
 
-  if (this.mode === 'auto' && this.regimeHours >= this.regimeDurationHours) {
-   this.regimeHours = 0;
-   this._pickNextAutoRegime(c);
-  }
+  const autoCover = this.mode==='auto' ? this._autoSky(c,synDtHours) : null;
 
   let tgtPressure = 1014.5;
   let tgtRainInt = 0;
@@ -495,9 +491,9 @@ export class CoastalWeatherSim {
   if (this.regime === 'fair') {
    const hr = c.solarHour ?? 10;
    const sb = Math.sin(clamp((hr - 8) / 11, 0, 1) * Math.PI) * clamp((c.airTemperature - 15) / 14, 0, 1.1);
-   const cumulusAfternoon = 0.14 + 0.24 * Math.exp(-0.5 * ((hr - 14.5) / 3.2) ** 2);
+   const cumulusAfternoon = 0.015 + 0.19 * Math.exp(-0.5 * ((hr - 14.5) / 3.2) ** 2);
    tgtPressure = 1016.5 - 1.2 * sb;
-   tgtCloud = clamp(cumulusAfternoon, 0.08, 0.48);
+   tgtCloud = autoCover ?? cumulusAfternoon;
    tgtRainInt = 0;
    tgtDark = 0;
    tgtFog = 0;
@@ -507,7 +503,9 @@ export class CoastalWeatherSim {
    tgtWz = spd * Math.sin(hdg * DEG);
    tgtTurb = 0.20 + 0.10 * sb;
    tgtRH = clamp(0.68 - 0.10 * sb, 0.45, 0.85);
-   phaseLabel = sb > 0.35 ? 'Gulf sea breeze' : 'Fair high pressure';
+   tgtRH += .16*tgtCloud;
+   tgtPressure -= 4*tgtCloud;
+   phaseLabel = tgtCloud>.75 ? 'Cloud deck' : sb > 0.35 ? 'Gulf sea breeze' : 'Fair high pressure';
   } else if (this.regime === 'fog') {
    tgtPressure = 1015.8;
    tgtCloud = 0.72;
@@ -525,7 +523,7 @@ export class CoastalWeatherSim {
   } else if (this.regime === 'cold-front') {
    // Progress continuously through: 0..0.8h pre-frontal SW squall -> 0.8..3.5h sharp NNW cold surge & blowout low tide -> post-frontal clear high
    const fRateKm = Math.max(dt * 0.14, synDtHours * 18); // advance clearly in real time while scaling with cycle
-   this.frontPhaseHours = (this.frontPhaseHours + fRateKm * 0.22) % 6.0;
+   this.frontPhaseHours = this.mode==='auto' ? this.regimeHours : (this.frontPhaseHours + fRateKm * 0.22) % 6.0;
    const f = this.frontPhaseHours;
    if (f < 1.1) {
     // Pre-frontal squall line
@@ -601,7 +599,7 @@ export class CoastalWeatherSim {
    this.stormRMaxKm = rMax;
    // Move track continuously so a live viewer observes eyewall -> eye -> back eyewall smoothly
    const trackRateKmPerSec = Math.min(2.2, Math.max(0.28, scale * 0.015));
-   this.stormTrackKm += trackRateKmPerSec * dt;
+   this.stormTrackKm += this.mode==='auto' ? 5.5*synDtHours : trackRateKmPerSec * dt;
    const maxTrack = rMax * 2.55;
    if (this.stormTrackKm > maxTrack) this.stormTrackKm = -maxTrack;
 
@@ -642,7 +640,12 @@ export class CoastalWeatherSim {
   this.barometricSurgeM = clamp((1013.25 - this.pressureHpa) * 0.010, -0.14, 0.95);
   this.rainIntensity = lerp(this.rainIntensity, tgtRainInt, resp);
   this.rainRateMmHr = clamp(Math.pow(this.rainIntensity, 1.35) * 98, 0, 110);
-  this.cloudCover = lerp(this.cloudCover, tgtCloud, resp);
+  if (autoCover!==null && this.regime==='cold-front') tgtCloud = Math.max(tgtCloud,autoCover-.18);
+  // Ease daily changes over the weather clock, including when the player
+  // runs at real time. Explicit test regimes still respond immediately.
+  const skyResponse = autoCover===null || this.weatherClock-this._autoStart<5 || this.regime!=='fair' ? resp : Math.min(resp,1-Math.exp(-synDtHours*2));
+  this.cloudCover = lerp(this.cloudCover, tgtCloud, skyResponse);
+  if (tgtCloud===0 && this.cloudCover<.0001) this.cloudCover=0;
   this.stormDarkness = lerp(this.stormDarkness, tgtDark, resp);
   this.fogDensity = lerp(this.fogDensity, tgtFog, resp);
   this.eyeClarity = lerp(this.eyeClarity, tgtEye, resp);

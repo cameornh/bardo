@@ -11,7 +11,10 @@ export function coastalAirColumn(c, solarElevation, windSpeed, weather, seaTempe
  const sst = seaTemperature ?? 22.5 + 6.5*Math.cos(2*Math.PI*(c.dayOfYear-225)/365);
  const frontal = unit((1013.25-(liveWeather?.pressureHpa ?? c.surfacePressure ?? 1013.25))/21);
  const rain = unit((weather?.rainRateMmHr ?? 0)/12);
- const convective = unit(.34 + .082*(sst-t) + .34*Math.max(0,solarElevation) + .26*frontal + .23*rain);
+ // Marine cold-air overturning and moist daytime convection are distinct.
+ const warm = unit((sst-17)/11);
+ const convective = unit(.14 + .043*(sst-t) + (.16+.54*warm*rh)*Math.max(0,solarElevation)
+                         + .19*warm*rh + .26*frontal + .23*rain);
  const cover = unit((liveWeather?.cloudCover ?? c.cloudCover) + .10*frontal + .08*rain);
  const base = Math.max(.035,.125*(t-dewPoint)) / (1+.52*frontal+.6*rain);
  const depth = .21 + 1.7*convective + .77*frontal + .74*cover + .65*rain;
@@ -21,7 +24,7 @@ export function coastalAirColumn(c, solarElevation, windSpeed, weather, seaTempe
  const fog = unit(Math.max(advectionFog,radiationFog,weather?.fogDensity ?? 0));
  const middleHeight=Math.max(3.3,base+depth+.35);
  const iceHeight=Math.max(7.6,middleHeight+2.7);
- const middleCover=cover*unit(.18+.48*frontal+.19*rain+.25*rh);
+ const middleCover=cover*unit(.15+.32*(1-warm)+.48*frontal+.19*rain+.25*rh);
  const iceCover=cover*unit(.33+.55*convective+.34*frontal);
  return {dewPoint,sst,base,depth,convective,cover,middleHeight,iceHeight,middleCover,iceCover,
   haze:.010+.071*rh**4+.07*rain,
@@ -84,9 +87,9 @@ export function cloudDensity(data,c,x,y,z){
  // stays coherent from base to head while the finer lobes shape its edges.
  let lift=unit((bank-.40)/.39);lift=lift*lift*(3-2*lift);
  const top=.25+.42*bank+c.convective*(.57*lift+.37*(lobes-.5))+.18*(lobes-.5)+.115*(grain-.5);
- const mass=1.04*c.cover+.87*bank+.45*lobes+.15*grain-1.23+c.convective*.28*(lift-.53);
+ const mass=1.04*c.cover-.16*unit(1-c.cover/.18)**2+.87*bank+.45*lobes+.15*grain-1.23+c.convective*.28*(lift-.53);
  const bottom=.055+.15*(1-bank)+c.convective*.16*(1-lobes);
- return unit(5*mass)*unit((h-bottom)*12)*unit((top-h)*10);
+ return unit(c.cover*10)*unit(5*mass)*unit((h-bottom)*12)*unit((top-h)*10);
 }
 export const CLOUD_SHADOW_STEPS=14;
 export function cloudTransmission(data,c,x,z,sun){
@@ -106,7 +109,9 @@ export function cloudTransmission(data,c,x,z,sun){
 // across its borders while giving the decks independent shapes and directions.
 function upperDeck(data,c,x,z,ice){
  const sample=(u,v,w,ch)=>interpolate(data,CLOUD_SIDE,4,ch,u*CLOUD_SIDE-.5,v*CLOUD_SIDE-.5,w*CLOUD_SIDE-.5)/255;
- const shape=ice?.57*sample(x+3*z,.73,z,0)+.43*sample(x+4*z,.41,z,1)
+ // Sheared ice filaments follow a slowly bending crosswind coordinate.
+ const u=ice ? x+3*z+.18*(sample(x,.31,z,0)-.5) : 0;
+ const shape=ice?.55*sample(u,.73,z,0)+.30*sample(u,.41,z,1)+.15*sample(2*u,.62,z,2)
   :.64*sample(x,.25,x-z,0)+.36*sample(2*x+z,.57,z,1);
  const f=unit((shape-(ice?.39:.42))/(ice?.36:.32));
  return (ice?c.iceCover:c.middleCover)*f*f*(3-2*f);
