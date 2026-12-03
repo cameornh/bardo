@@ -91,7 +91,8 @@ export function canHunt(a,p,eco){
  if(p.kind && eco?.insects?.[p.kind])
   return a.guild==='dunePredators' && p.present && p.y-p.bed<.09 && eco.insects[p.kind][p.adult?'adults':'nymphs']>0;
  if(!p.guild || !a.guild)return true;
+ const stock=eco?.foodAt?.(p.guild,p.foodSector??p.sectorKey)??eco?.guilds?.[p.guild]??1;
  // Racerunners can also take beetles within their own regional guild.
- if(a.speciesId==='racerunner' && p.speciesId==='tiger-beetle')return (eco?.guilds?.dunePredators??1)>.02;
- return !!dietFor(a.guild,a.speciesId)?.[p.guild] && (eco?.guilds?.[p.guild]??1)>.02;
+ if(a.speciesId==='racerunner' && p.speciesId==='tiger-beetle')return stock>.02;
+ return !!dietFor(a.guild,a.speciesId)?.[p.guild] && stock>.02;
 }

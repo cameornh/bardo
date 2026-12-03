@@ -319,7 +319,7 @@ export class CoastalFaunaSim {
 
  populationSnapshot() {
   return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,
-   ecology:this.ecology?.snapshot(),climate:this.land?.climate,archive:[...this.archive],
+   ecology:this.ecology?.snapshot(),carcasses:this.carcasses,climate:this.land?.climate,archive:[...this.archive],
    active:[...this.loadedSectors].map(key=>[key,rememberSector(this,key)])});
  }
 
@@ -333,6 +333,7 @@ export class CoastalFaunaSim {
   this._recruitClock=state.recruit;
   this.ecology=ecology;
   if(state.ecology)ecology.restore(state.ecology);
+  this.carcasses=structuredClone(state.carcasses??[]);
   this.archive=new Map([...state.archive,...state.active]);
   for(const [key] of state.active){
    const [band,index]=key.split(':');
@@ -504,7 +505,7 @@ export class CoastalFaunaSim {
 
  ensureSectorsAround(x, z, land = this.land) {
   if (!land) return false;
-  if (!this.loadedSectors.size) {
+  if (!this.loadedSectors.size && !this.archive.size && !this.carcasses.length) {
    this.spawn(land);
    return true;
   }
@@ -1324,7 +1325,7 @@ export class CoastalFaunaSim {
     activeLand = this._proxyLand;
    }
    this.land = activeLand;
-   if (!this.agents.length && !this.loadedSectors.size) this.spawn(activeLand);
+   if (!this.agents.length && !this.loadedSectors.size && !this.archive.size && !this.carcasses.length && !this.time) this.spawn(activeLand);
    const dt = clamp(dtSec || 0, 0, 0.08);
    this.ecology=ecology;
    const elapsedHours=ecology ? Math.max(0,ecology.ecoHours-this.bioHours) : dt*.08;
@@ -1435,6 +1436,9 @@ export class CoastalFaunaSim {
     if (a.alive === false) continue;
     const sk = a.sectorKey || `${a.band || 'gulf'}:${a.sectorIdx || 0}`;
     if (!a.sectorKey) a.sectorKey = sk;
+    // Establish prey locations before any animal gets its turn to hunt.
+    const feedingIndex=Math.floor(alongFromWorld(a.x,a.z)/FAUNA_SECTOR_M);
+    a.foodSector=feedingIndex===a.sectorIdx?sk:(a.band||'gulf')+':'+feedingIndex;
     let counts = secSpeciesCounts.get(a.speciesId);
     if (!counts) secSpeciesCounts.set(a.speciesId, counts = new Map());
     counts.set(sk, (counts.get(sk) || 0) + 1);
@@ -1480,6 +1484,7 @@ export class CoastalFaunaSim {
    const insectCtx={land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
    for(const [key,sector] of this.sectorRecords){
     if(!sector.callSites)continue;
+    insectCtx.foodSector=key;
     if(dt>0)stepInsects(sector.callSites,dt,insectCtx);
     for(const a of sector.callSites)if(a.present&&!a.carried&&a.y-a.bed<.09)pushBucket('dunePrey',key,a);
    }
@@ -1619,15 +1624,18 @@ export class CoastalFaunaSim {
     onDeath: (dead, cause) => {
      const bedAtDead = activeLand.height(dead.x, dead.z);
      const terrestrial = bedAtDead >= seaLevel - 0.02;
-     ecology?.recordDeath?.(dead.guild, cause, terrestrial);
-     if (terrestrial && cause !== 'predation' && this.carcasses.length < 24) {
+     const sector=dead.foodSector??dead.sectorKey;
+     const request=terrestrial && cause!=='predation' && this.carcasses.length<24
+      ?clamp((dead.len||.08)*3.5,.25,.8):0;
+     const nutrition=ecology?.recordDeath?.(dead.guild,cause,terrestrial,sector,request)??request;
+     if (nutrition>0) {
       const supY = groundSupportHeight(activeLand, dead.x, dead.z, 0.04);
       this.carcasses.push({
        x: dead.x,
        y: supY + 0.008,
        z: dead.z,
        radius: clamp((dead.len || 0.08) * 0.55, 0.015, 0.18),
-       nutrition: clamp((dead.len || 0.08) * 3.5, 0.25, 1.0),
+       nutrition, foodSector:sector,
        ttl: 120,
        color: dead.color ? [...dead.color] : [0.48, 0.42, 0.34],
       });
@@ -1673,9 +1681,6 @@ export class CoastalFaunaSim {
       a.wingPractice=(a.wingPractice||0)*Math.exp(-4*dt);
       a.begPose=(a.begPose||0)*Math.exp(-6*dt);
      }
-     // A forager can cross a sector boundary while retaining its home.
-     const feedingIndex=Math.floor(alongFromWorld(a.x,a.z)/FAUNA_SECTOR_M);
-     a.foodSector=(a.band||'gulf')+':'+feedingIndex;
      a.foodSupply=foodSupply(ecology,a.guild,a.speciesId,a.foodSector);
      updateAgentAI(a,dt,ctx,false);
     }
@@ -1727,7 +1732,10 @@ export class CoastalFaunaSim {
     const car = this.carcasses[i];
     const decayTime=Math.max(dt,elapsedHours/.08);
     car.ttl -= decayTime;
-    car.nutrition -= decayTime * 0.004;
+    const decay=decayTime*.004;
+    const loss=car.ttl<=0 || car.nutrition-decay<=.01 ? car.nutrition : decay;
+    if(ecology?.consumeRemains)ecology.consumeRemains(car,loss);
+    else car.nutrition-=loss;
     if (car.nutrition <= 0.01 || car.ttl <= 0) this.carcasses.splice(i, 1);
    }
    this._recruitClock += elapsedHours;

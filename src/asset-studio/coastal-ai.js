@@ -754,8 +754,8 @@ function scavenge(ctx, scavenger, car, dtStep) {
  if (ctx.scavengeCarcass) return ctx.scavengeCarcass(scavenger, car, dtStep);
  if (!car || car.nutrition <= 0.01) return 0;
  const request = Math.min(car.nutrition,dtStep*.22);
- const bite = request * (ctx.ecology?.recordCarcassScavenge?.(request,scavenger.guild) ?? 1);
- car.nutrition = Math.max(0, car.nutrition - bite);
+ const bite=ctx.ecology?.consumeRemains?.(car,request,scavenger.guild)??request;
+ if(!ctx.ecology?.consumeRemains)car.nutrition-=bite;
  scavenger.satiation = Math.min(1, (scavenger.satiation ?? 0.3) + bite);
  scavenger.energy = Math.min(1, scavenger.energy + bite * 0.35);
  scavenger.feedTimer = 0.5;
@@ -782,7 +782,7 @@ export function consumePrey(predator, prey, energyGain, ctx) {
      !canHunt(predator,prey,ecology) || (prey.visibility??1)<=.05) return false;
  const insect=ecology?.insects?.[prey.kind];
  const stage=insect ? (prey.adult?'adults':'nymphs') : undefined;
- const fraction=ecology?.recordPredation?.(predator.guild,insect?prey.kind:prey.guild,energyGain,stage)??1;
+ const fraction=ecology?.recordPredation?.(predator.guild,insect?prey.kind:prey.guild,energyGain,stage,prey.foodSector??prey.sectorKey??predator.foodSector)??1;
  if(!(fraction>0))return false;
  energyGain*=fraction;
  predator.digestUntil=time+2+energyGain*12;

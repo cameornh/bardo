@@ -90,9 +90,14 @@ export function stepInsects(sites,dt,ctx){
    delete a.deathCause;
   }
   const marsh=a.kind===cone,stock=ecology.insects[a.kind];
-  const adults=sat(stock.adults*(marsh?2:1.8));
+  a.foodSector=ctx.foodSector;
+  // Local vegetation modifies how many sites the regional cohort occupies.
+  const plant=marsh?'swaleFloraVigor':'duneFloraVigor';
+  const habitat=ecology.foodPatches?.[plant]
+   ? Math.sqrt(ecology.foodAt(plant,a.foodSector)/ecology.cycles[plant]) : 1;
+  const adults=sat(stock.adults*(marsh?2:1.8)*habitat);
   a.adult=a.rank<adults;
-  a.present=a.adult||a.rank<adults+(1-adults)*stock.nymphs;
+  a.present=a.adult||a.rank<adults+(1-adults)*stock.nymphs*habitat;
   if(!a.present||a.carried)continue;
   const dx=player?a.x-player.x:0,dz=player?a.z-player.z:0;
   const distance=player&&Math.abs(a.y-player.y)<2.3?Math.hypot(dx,dz):Infinity;

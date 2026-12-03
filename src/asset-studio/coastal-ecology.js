@@ -68,7 +68,7 @@ export class CoastalEcologySim {
   this.drifters=initialDrifters(day);
   this.foodPatches={};
   this.mealCredits={};
-  this.energyFlow = {replacedFeeding:0, deposited:0, captures: 0, births: 0, deaths: 0, carcassRecycle: 0, hatchlings: 0, immigrants: 0, emigrants: 0,
+  this.energyFlow = {replacedFeeding:0, deposited:0, carrion:0, guano:0, captures: 0, births: 0, deaths: 0, carcassRecycle: 0, hatchlings: 0, immigrants: 0, emigrants: 0,
    withdrawn: 0, assimilated: 0, recycled: 0, exported: 0, stranded: 0, litter: 0, mineralized: 0, washedOut: 0};
   this.resources = {
    wrack: 1.0,
@@ -129,8 +129,7 @@ export class CoastalEcologySim {
    sandDisturbance: 0,
    waterDisturbance: 0,
    bioturbationBoost: 0,
-   avianRoostBoost: 0,
-   guanoPulse: 0
+   avianRoostBoost: 0
   };
   this.season = seasonalRegime(DEFAULT_COASTAL_CLIMATE.dayOfYear, DEFAULT_COASTAL_CLIMATE.airTemperature);
   this.tide = gulfTideState(DEFAULT_COASTAL_CLIMATE, 0);
@@ -235,7 +234,6 @@ export class CoastalEcologySim {
    waterDisturbance: this.externalState.waterDisturbance,
    bioturbationBoost: this.externalState.bioturbationBoost,
    avianRoostBoost: this.externalState.avianRoostBoost,
-   guanoPulse: this.externalState.guanoPulse,
    wrackSubsidy: clamp(0.62 + 0.056 * wSpeed + Math.max(0, sea) * 0.42, 0.42, 2.2),
    planktonProd: clamp(0.45 + 0.55 * daylight + 0.015 * wSpeed, 0.35, 1.6),
    algaeProd: clamp(0.35 + 0.65 * daylight, 0.28, 1.5),
@@ -335,7 +333,7 @@ export class CoastalEcologySim {
   );
   const microbeRate = 0.34 * tf * clamp(0.45 + 0.65 * f.humidity, 0.35, 1.15) * bioturb;
   const wrackMineralization = microbeRate * C.detritusPool;
-  const guanoInput = 0.12 * (0.55 * N.seabirds + 0.45 * N.shorebirds) + 0.08 * f.avianRoostBoost + 0.35 * f.guanoPulse;
+  const guanoInput = 0.12 * (0.55 * N.seabirds + 0.45 * N.shorebirds) + 0.08 * f.avianRoostBoost;
   const lupineFixation = 0.08 * (0.65 + 0.70 * f.season.springFlush) * clamp(C.duneFloraVigor, 0.3, 1.5);
   const nutrientLeaching = 0.15 * f.rainRecharge * C.duneNutrients;
   const duneUptake = 0.36 * C.duneFloraVigor * h2(C.duneNutrients, 0.75);
@@ -543,7 +541,8 @@ export class CoastalEcologySim {
    dN,
    dC,
    fluxes: {
-    wrackStranding, litter, washedOut,
+    wrackStranding, litter, washedOut, duneUptake, swaleUptake,
+    wrackReturn:fragmentation+.22*wrackGrazed,
     wrackMineralization,
     guanoInput,
     lupineFixation,
@@ -584,13 +583,12 @@ export class CoastalEcologySim {
     const [lo, hi] = CYCLE_BOUNDS[k];
     this.cycles[k] = clamp(this.cycles[k] + h * k2.dC[k], lo, hi);
    }
-   mixFood(this,h,k2.fluxes.wrackStranding);
+   mixFood(this,h,k2.fluxes);
    advanceInsects(this,h,f2.season.day,f2);
    advanceDrifters(this,h,f2);
    const pulseDecay = Math.exp(-0.45 * h);
    this.externalState.sandDisturbance *= pulseDecay;
    this.externalState.waterDisturbance *= pulseDecay;
-   this.externalState.guanoPulse *= pulseDecay;
    this.energyFlow.stranded += h * k2.fluxes.wrackStranding;
    this.energyFlow.litter += h * k2.fluxes.litter;
    this.energyFlow.mineralized += h * k2.fluxes.wrackMineralization;
@@ -661,15 +659,38 @@ export class CoastalEcologySim {
  }
 
  depositFood(source,sector,amount){
-  if(!(amount>0) || !Number.isFinite(amount))return 0;
+  if(!Object.hasOwn(this.resources,source) || !(amount>0) || !Number.isFinite(amount))return 0;
   const added=changeFood(this,source,sector,amount);
   this.energyFlow.deposited+=added;
   return added;
  }
 
+ // Keep a meal's tissue, excretion and detritus at the feeding site.
+ // Conversion fractions are model parameters in normalized stock units.
+ _credit(pool,key,amount,sector){
+  if(sector)return changeFood(this,key,sector,amount);
+  const accepted=Math.min(amount,(pool===this.cycles?3.2:5)-pool[key]);
+  pool[key]+=accepted;
+  return accepted;
+ }
+
+ _distribute(amount,consumer,efficiency,sector,reserved=0){
+  const flow=this.energyFlow;
+  const gain=Object.hasOwn(this.guilds,consumer)
+   ?this._credit(this.guilds,consumer,amount*efficiency,sector):0;
+  const waste=amount-gain-reserved;
+  const bird=consumer==='seabirds'||consumer==='shorebirds';
+  const guano=bird?this._credit(this.cycles,'duneNutrients',waste*.45,sector):0;
+  const litter=this._credit(this.cycles,'detritusPool',waste-guano,sector);
+  flow.guano+=guano;
+  flow.assimilated+=gain;
+  flow.recycled+=litter+guano;
+  flow.exported+=waste-guano-litter;
+ }
+
  // Events use the solver's stock units and lower bounds. Only biomass
  // actually withdrawn can become tissue or litter. Overflow leaves the patch.
- transfer(source, consumer, requested, efficiency, stage, sector) {
+ transfer(source, consumer, requested, efficiency, stage, sector, reserveFraction=0) {
   const carrion = source === 'detritusPool';
   const insect = stage && this.insects[source];
   const units = insect ? .025 : 1;
@@ -677,7 +698,7 @@ export class CoastalEcologySim {
   if(insect)source=stage;
   if (!Object.hasOwn(pool,source) || !(requested > 0)) return 0;
   let amount = Math.min(requested, Math.max(0,pool[source]*units - (insect ? 0 : carrion ? .05 : .02)));
-  if(sector && pool===this.resources)amount=-changeFood(this,source,sector,-amount);
+  if(sector && !insect)amount=-changeFood(this,source,sector,-amount);
   else pool[source] -= amount/units;
   if(!(amount>0))return 0;
   if(dietFor(consumer)?.[source]){
@@ -685,29 +706,17 @@ export class CoastalEcologySim {
    const credit=meals[source]??={amount:0,remaining:.25};
    credit.amount+=amount;
   }
-  let gain = 0;
-  if (Object.hasOwn(this.guilds,consumer)) {
-   gain = Math.min(amount * efficiency, 5 - this.guilds[consumer]);
-   this.guilds[consumer] += gain;
-  }
-  const waste = amount - gain;
-  const returned = carrion ? 0 : Math.min(waste, 3.2 - this.cycles.detritusPool);
-  this.cycles.detritusPool += returned;
-  const flow = this.energyFlow;
-  flow.withdrawn += amount;
-  flow.assimilated += gain;
-  flow.recycled += returned;
-  flow.exported += waste - returned;
+  const reserved=amount*reserveFraction;
+  this.energyFlow.withdrawn+=amount;
+  this.energyFlow.carrion+=reserved;
+  this._distribute(amount,consumer,efficiency,sector,reserved);
   return amount / requested;
  }
 
- recordPredation(predGuild, preyGuild, flux = .02, stage) {
-  const fraction = this.transfer(preyGuild,predGuild,flux * (stage ? .00045 : .018),stage ? .4 : .35,stage);
+ recordPredation(predGuild, preyGuild, flux = .02, stage, sector) {
+  const fraction = this.transfer(preyGuild,predGuild,flux * (stage ? .00045 : .018),stage ? .4 : .35,stage,sector);
   if(!fraction)return 0;
   this.energyFlow.captures++;
-  if (predGuild === 'seabirds' || predGuild === 'shorebirds') {
-   this.externalState.guanoPulse = clamp(this.externalState.guanoPulse + flux * fraction * .18, 0, 1.5);
-  }
   return fraction;
  }
 
@@ -717,15 +726,28 @@ export class CoastalEcologySim {
   if (hatch) this.energyFlow.hatchlings++;
  }
 
- recordDeath(guild, cause = 'starvation', terrestrial = false) {
+ recordDeath(guild, cause = 'starvation', terrestrial = false, sector, nutrition=0) {
   this.energyFlow.deaths++;
-  if (terrestrial) this.energyFlow.carcassRecycle++;
-  this.transfer(guild,null,.008,0);
+  // A corpse is a finite store. Soft tissue starts decomposing immediately.
+  const share=terrestrial?Math.min(.8,Math.max(0,nutrition)):0;
+  const fraction=this.transfer(guild,null,.008,0,undefined,sector,share);
+  if(share && fraction)this.energyFlow.carcassRecycle++;
+  return share*fraction;
  }
 
- recordCarcassScavenge(flux = .006, guild) {
-  this.energyFlow.carcassRecycle++;
-  return this.transfer('detritusPool',guild,flux * .008,.32);
+ consumeRemains(car,request,guild){
+  const bite=Math.min(car.nutrition,request,this.energyFlow.carrion/.008);
+  if(!(bite>0))return 0;
+  car.nutrition-=bite;
+  const amount=bite*.008;
+  this.energyFlow.carrion=Math.max(0,this.energyFlow.carrion-amount);
+  this._distribute(amount,guild,guild ? .32 : 0,car.foodSector);
+  return bite;
+ }
+
+ recordCarcassScavenge(flux = .006, guild, sector) {
+  // Diffuse detritus feeding without an individual carcass.
+  return this.transfer('detritusPool',guild,flux * .008,.32,undefined,sector);
  }
 
  restore(snapshot) {

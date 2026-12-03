@@ -1,3 +1,4 @@
+import {consumePrey} from '../src/asset-studio/coastal-ai.js';
 import {exchange} from '../src/asset-studio/coastal-population.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +18,7 @@ function balance(eco,key){
   assert.ok(eco.foodAt(key,k)>=.02);
   total+=eco.foodAt(key,k);
  }
- close(total/PATCH_COUNT,eco.resources[key]);
+ close(total/PATCH_COUNT,eco.foodAt(key));
 }
 
 test('local depletion, finite recycling, isolated coasts and recovery',()=>{
@@ -117,4 +118,75 @@ test('moving the same wrack pulse between coasts changes recolonization of a vac
  const gulf=count(here),across=count(bay);
  t.diagnostic(JSON.stringify({gulf,across}));
  assert.ok(gulf>across,gulf+' vs '+across);
+});
+
+function checkMeals(eco){
+ const f=eco.energyFlow;
+ close(f.withdrawn,f.assimilated+f.recycled+f.exported+f.carrion);
+ for(const source in eco.foodPatches)balance(eco,source);
+}
+
+test('a tern spends the prey patch once and leaves nutrients at the feeding site',()=>{
+ const eco=new CoastalEcologySim();
+ const hunt=sector=>consumePrey({guild:'seabirds',speciesId:'royal-tern',foodSector:next,energy:.5},
+  {guild:'baitfish',foodSector:sector,sectorKey:next},.2,{ecology:eco});
+ assert.ok(hunt(here));
+ close(eco.foodAt('baitfish',here),1-.018*.2*PATCH_COUNT);
+ close(eco.foodAt('seabirds',here),1+.35*.018*.2*PATCH_COUNT);
+ close(eco.foodAt('duneNutrients',here),1+eco.energyFlow.guano*PATCH_COUNT);
+ for(const key of ['baitfish','seabirds','duneNutrients','detritusPool'])close(eco.foodAt(key,bay),1);
+ assert.ok(eco.energyFlow.guano>0);
+ assert.ok(hunt(here)&&hunt(here));
+ assert.equal(hunt(here),false);
+ assert.ok(hunt(bay));
+ checkMeals(eco);
+ eco.step(.25);
+ assert.ok(hunt(here));
+ checkMeals(eco);
+});
+
+test('scavenging, save and decay spend one carcass even without resident animals',()=>{
+ const eco=new CoastalEcologySim(),land=new Wetland(2187),sim=new CoastalFaunaSim(2187);
+ sim.ecology=eco;
+ sim.land=land;
+ const car={foodSector:here,nutrition:eco.recordDeath('ghostCrabs','senescence',true,here,.8),ttl:.01};
+ sim.carcasses.push(car);
+ close(eco.energyFlow.carrion,.008*car.nutrition);
+ close(eco.consumeRemains(car,.15,'hermitCrabs'),.15);
+ close(eco.foodAt('hermitCrabs',bay),1);
+ close(eco.foodAt('hermitCrabs',here),1+.15*.008*.32*PATCH_COUNT);
+ checkMeals(eco);
+ const copy=new CoastalFaunaSim(2187),restored=new CoastalEcologySim();
+ copy.restorePopulation(JSON.parse(JSON.stringify(sim.populationSnapshot())),land,restored);
+ const saved=copy.carcasses[0];
+ close(saved.nutrition,car.nutrition);
+ copy.step(.05,land,null,null,restored);
+ assert.equal(copy.carcasses.length,0);
+ close(restored.energyFlow.carrion,0);
+ close(restored.consumeRemains(saved,1,'hermitCrabs'),0);
+ close(restored.foodAt('detritusPool',bay),1);
+ close(restored.cycles.detritusPool-1,restored.energyFlow.recycled);
+ checkMeals(restored);
+});
+
+test('unloaded sectors pass a wrack pulse through decay, nutrients and plant growth in order',()=>{
+ const eco=new CoastalEcologySim();
+ for(let i=100;i<180;i++)eco.depositFood('wrack','gulf:'+i,.0001);
+ eco.depositFood('wrack',here,.015);
+ const contrast=k=>eco.foodAt(k,here)-eco.foodAt(k,bay);
+ for(const key of ['detritusPool','duneNutrients','duneFloraVigor']){
+  close(contrast(key),0);
+  eco.step(.25);
+  assert.ok(contrast(key)>0,key);
+  checkMeals(eco);
+ }
+});
+
+test('saturated recycling pools export overflow and leave a finite food budget',()=>{
+ const eco=new CoastalEcologySim();
+ eco.cycles.detritusPool=eco.cycles.duneNutrients=3.2;
+ eco.guilds.seabirds=5;
+ eco.recordPredation('seabirds','baitfish',.2,undefined,here);
+ close(eco.energyFlow.exported,.018*.2);
+ checkMeals(eco);
 });

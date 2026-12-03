@@ -48,9 +48,9 @@ function local(seasonal){
  const sea={seaLevel:0,height:()=>0};
  const causes={};
  const record=eco.recordDeath.bind(eco);
- eco.recordDeath=(guild,cause,land)=>{
+ eco.recordDeath=(guild,cause,...args)=>{
   causes[cause]=(causes[cause]??0)+1;
-  record(guild,cause,land);
+  return record(guild,cause,...args);
  };
  const species=()=>new Set(sim.agents.map(a=>a.speciesId));
  const initial=species(),original=new Set(sim.agents);
@@ -78,6 +78,9 @@ function local(seasonal){
   peak=Math.max(peak,sim.agents.length);
   maxCarcasses=Math.max(maxCarcasses,sim.carcasses.length);
   assert.ok(sim.agents.length<=1800 && sim.carcasses.length<=24);
+  const f=eco.energyFlow;
+  assert.ok(Math.abs(sim.carcasses.reduce((sum,c)=>sum+c.nutrition*.008,0)-f.carrion)<1e-10);
+  assert.ok(Math.abs(f.withdrawn-f.assimilated-f.recycled-f.exported-f.carrion)<1e-10);
   if(i%(seasonal?5625:3750)===0||i===steps)report();
  }
 }
@@ -92,12 +95,12 @@ function eventChecks(){
    ['capture','baitfish',-1,e=>e.recordPredation('seabirds','baitfish')],
    ['death','baitfish',-1,e=>e.recordDeath('baitfish')],
    ['birth','baitfish',1,e=>e.recordBirth('baitfish')],
-   ['scavenging','wrack',-1,e=>e.recordCarcassScavenge()]
+   ['scavenging','detritusPool',-1,e=>e.recordCarcassScavenge()]
   ]){
-   const eco=new CoastalEcologySim(),pool=key==='wrack'?eco.resources:eco.guilds;
-   pool[key]=start;
+   const eco=new CoastalEcologySim(),pool=key==='detritusPool'?eco.cycles:eco.guilds;
+   const before=pool[key]=pool===eco.cycles?Math.min(3.2,Math.max(.05,start)):start;
    apply(eco);
-   if((pool[key]-start)*sign<0)violations.push({event,start,end:pool[key]});
+   if((pool[key]-before)*sign<0)violations.push({event,start,end:pool[key]});
   }
  }
  assert.deepEqual(violations,[]);

@@ -40,7 +40,7 @@ export function openSector(sim,key,habitat,create,random) {
   const sites=habitat.get(id);
   if (!sites?.length)continue;
   if(age+elapsed>=maxAge){
-   sim.ecology?.recordDeath(sites[0].guild,'senescence');
+   sim.ecology?.recordDeath(sites[0].guild,'senescence',false,key);
    continue;
   }
   const spec=sites[(slot??0)%sites.length];
@@ -76,7 +76,7 @@ export function exchange(sim,key,rec,hours) {
  const departures=new Set();
  for(const [id,sites] of rec.habitat){
   const guild=sites[0].guild;
-  const stock=sim.ecology?.guilds[guild]??1;
+  const stock=sim.ecology?.foodAt?.(guild,key)??sim.ecology?.guilds[guild]??1;
   const quality=Math.min(1.4,Math.sqrt(Math.max(0,stock-.02))*foodSupply(sim.ecology,guild,id,key));
   const capacity=sites.length * Math.min(1.35,Math.sqrt(quality));
   const residents=groups.get(id)??[];
