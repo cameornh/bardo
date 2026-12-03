@@ -52,7 +52,11 @@ function copyParts(parts,source,destination,point,normal,sample,mount) {
           anchorRetention(mount.host,mount.materials,mount.localPoint)<1e-4) throw Error('Choose a free placement for a material that cannot hold a joint.');
       p.joint={...jointDefaults(),parentId:mount.host.id,type:mount.type,anchor:point.toArray(),axis:normal.toArray()};
     } else if (p.joint) p.joint=null;
-    for (const m of p.marks||[]) {m.id=uid();sample.varyMark(m);}
+    const remap=new Map((p.marks||[]).map(m=>[m.id,uid()]));
+    for (const m of p.marks||[]) {
+      if(m.parentCurve)m.parentCurve=remap.get(m.parentCurve);
+      m.id=remap.get(m.id);sample.varyMark(m);
+    }
     return p;
   });
   destination.parts.push(...copies);
@@ -65,7 +69,7 @@ function copyDetail(sourcePart,sourceMark,host,localPoint,library,sample,reach) 
   if (!oldSite || !site) throw Error('Place the detail on a sculpted surface that can hold it.');
   const mark=clone(sourceMark);
   const rotation=orientation(oldSite.normal,site.normal,sample.twist);
-  mark.id=uid();mark.root=site.root;
+  mark.id=uid();mark.root=site.root;delete mark.parentCurve;delete mark.at;
   mark.axis=v(mark.axis).applyQuaternion(rotation).normalize().toArray();
   mark.up=v(mark.up).applyQuaternion(rotation).normalize().toArray();
   if(mark.kind==='curve'){
@@ -81,7 +85,7 @@ function copyDetail(sourcePart,sourceMark,host,localPoint,library,sample,reach) 
 }
 
 // Work on an independent snapshot, including self-insertion. A failed validation leaves history and source untouched.
-export function insertSelection(library,{sourceId,destinationId,hostId,content='whole',point,normal=[0,1,0],localPoint,seed,jointType}) {
+export function insertSelection(library,{sourceId,destinationId,hostId,content='whole',point,normal=[0,1,0],localPoint,seed,jointType,placementScale=1}) {
   if(sourceId.startsWith('family:')){
     const family=library.families?.find(f=>'family:'+f.id===sourceId);
     if(!family)throw Error('Choose an existing family.');
@@ -92,6 +96,7 @@ export function insertSelection(library,{sourceId,destinationId,hostId,content='
   const next=clone(library),destination=next.assets.find(a=>a.id===destinationId);
   if (!source||!destination) throw Error('Choose a source and a destination asset.');
   const sample=familySampler(source.variation,seed);
+  sample.size*=placementScale;
   if(content==='sampleDetail'){
     const details=reusableContents(source).filter(entry=>entry.id.startsWith('detail:'));
     if(!details.length)throw Error('This source has no painted details.');

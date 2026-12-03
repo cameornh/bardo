@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><title>Curve intersection and density check</title>
+<button>Compare CPU and GPU</button>
+<pre>Two 192 × 96 views. No work until clicked.</pre>
+<script type="module">
+import * as T from 'three';
+import {curveProxy,traceCurve} from '../src/asset-studio/curve-ray.js';
+const out=document.querySelector('pre');
+document.querySelector('button').onclick=()=>{
+ document.querySelector('button').disabled=true;
+ const w=192,h=96,renderer=new T.WebGLRenderer({alpha:true}),camera=new T.PerspectiveCamera(35,2,.01,10);
+ renderer.setSize(w,h);camera.position.z=2;camera.updateMatrixWorld();
+ const target=new T.WebGLRenderTarget(w,h),pixels=new Uint8Array(w*h*4),cast=new T.Raycaster();
+ const results=[];
+ for(const section of ['analytic','volume']){
+  const mark={section,root:[-.85,0,0],axis:[1,0,0],up:[0,1,0],points:[[0,0,0,1],[.5,.3,.1,1],[1,-.2,-.1,1.4],[1.7,.15,0,1]],radius:.14,taper:.55};
+  const proxy=curveProxy(mark,{color:'#3388dd',roughness:.7,metallic:0,opacity:1,emission:0},{clipFloor:{value:-10}},
+   'vec3 shade(vec3 c,vec3 n,vec3 p,vec4 f){return c*(.65+.35*n.z);}');
+  proxy.update(mark.points);
+  const scene=new T.Scene();scene.add(new T.Mesh(proxy.geometry,proxy.shader));
+  renderer.setRenderTarget(target);renderer.render(scene,camera);renderer.readRenderTargetPixels(target,0,0,w,h,pixels);
+  renderer.setRenderTarget(null);renderer.render(scene,camera);
+  const image=document.createElement('canvas');image.width=w;image.height=h;image.style.background='#161e28';
+  image.getContext('2d').drawImage(renderer.domElement,0,0);document.body.append(image);
+  let mismatches=0,hits=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   cast.setFromCamera({x:2*(x+.5)/w-1,y:2*(y+.5)/h-1},camera);
+   cast.ray.origin.x-=mark.root[0];
+   const hit=traceCurve(cast.ray,proxy.geometry.userData.nodes);
+   const alpha=hit?(section==='volume'?hit.opacity:1):0;
+   if(alpha>.015)hits++;
+   if(Math.abs(pixels[4*(x+y*w)+3]/255-alpha)>.025)mismatches++;
+  }
+  results.push({section,hits,mismatches,pass:hits>500&&mismatches<10});
+  proxy.shader.dispose();proxy.geometry.dispose();
+ }
+ target.dispose();renderer.dispose();out.textContent=JSON.stringify(results,null,2);
+};
+</script>

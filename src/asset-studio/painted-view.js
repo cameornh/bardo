@@ -1,3 +1,5 @@
+import {bindCurves} from './curve-tree.js';
+import {curveProxy,pickVolume} from './curve-ray.js';
 import {curveSurface,hitCurve} from './curve-stroke.js';
 import * as T from 'three';
 import {surfaceTufts} from './surface-tufts.js';
@@ -55,11 +57,23 @@ void main(){
  base=tint*(.72+.28*t+.08*(1.-abs(lane)));
  base=mix(base,vec3(.15,.72,.84),.45*highlight);finish=props;
 }`;
+function sectionMark(m,points=m.points){
+ return ['analytic','volume'].includes(m.section)?{...m,points,section:'tube',flatten:0}:{...m,points};
+}
+function refreshSweep(g,mark,points){
+ const surface=curveSurface(sectionMark(mark,points));
+ const {position,normal}=g.attributes;
+ position.array.set(surface.positions);normal.array.set(surface.normals);
+ position.needsUpdate=normal.needsUpdate=true;
+ const radius=Math.sqrt(3)*Math.max(...surface.positions.map(Math.abs));
+ g.boundingSphere.center.fromArray(mark.root);g.boundingSphere.radius=radius;
+ g.boundingSphere.getBoundingBox(g.boundingBox);
+}
 function geometry(records,materials){
  const g=new T.InstancedBufferGeometry(),positions=[],lobes=[],indices=[];
  const firstMark=records[0].mark,dab=firstMark.kind==='dab',count=dab?1:sections;
  if(firstMark.kind==='curve'){
-  const surface=curveSurface(firstMark);
+  const surface=curveSurface(sectionMark(firstMark,records[0].points));
   positions.push(...surface.positions);lobes.push(...surface.lobes);indices.push(...surface.indices);
   g.setAttribute('normal',new T.Float32BufferAttribute(surface.normals,3));
  }else
@@ -101,7 +115,7 @@ function* strokeBatches(owned){
 
   export class PaintedView{
    constructor(uniforms,lighting){
-    this.scene=new T.Scene();this.batches=[];this.tufts=[];
+    this.lighting=lighting;this.scene=new T.Scene();this.batches=[];this.tufts=[];
     this.shadowMaterial=new T.ShaderMaterial({colorWrite:false,depthWrite:true,depthTest:true,side:T.DoubleSide,
      vertexShader:`
       attribute vec2 lobe,profile;attribute vec3 root,axis,markUp;attribute vec4 style;attribute float swing;
@@ -155,7 +169,9 @@ function* strokeBatches(owned){
    }`,transparent:true,depthWrite:true,side:T.DoubleSide,forceSinglePass:true});
   this.material.name='Studio painted Gaussian attachments';
  }
- clear(){this.clearPreview();for(const b of this.batches)b.mesh.geometry.dispose();this.batches=[];for(const b of this.tufts)b.mesh.geometry.dispose();this.tufts=[];this.scene.clear();}
+ clear(){this.clearPreview();for(const b of this.batches){
+  b.sweep.dispose();b.proxy?.geometry.dispose();b.proxy?.shader.dispose();
+ }this.batches=[];for(const b of this.tufts)b.mesh.geometry.dispose();this.tufts=[];this.scene.clear();}
  rebuild(view,sim=null){
   this.clear();this.sim=sim;this.revision=sim?.paintedHinges?.revision;
   const materials=new Map(view.library.materials.map(m=>[m.id,m]));
@@ -172,11 +188,15 @@ function* strokeBatches(owned){
     if(!p.marks?.length)continue;
     const records=sim?sim.paintedHinges.parts.get(id+':'+p.id)||[]:
       p.marks.filter(m=>supportedMark(p,m,materials)).map(mark=>({mark}));
+    if(!sim)bindCurves(records);
     const owners=new Map();
-    for(const r of records){const key=r.owner||obj;if(!owners.has(key))owners.set(key,[]);owners.get(key).push(r);}
+    for(const r of records){if(r.hidden)continue;const key=r.owner||obj;if(!owners.has(key))owners.set(key,[]);owners.get(key).push(r);}
     for(const [owner,owned] of owners)for(const rows of strokeBatches(owned)){
-     const mesh=new T.Mesh(geometry(rows,materials),this.material);mesh.matrixAutoUpdate=false;
-     this.batches.push({mesh,owner,rows,id,part:p,assetId:asset.id});this.scene.add(mesh);
+     const row=rows[0],m=row.mark,sweep=geometry(rows,materials);
+     const proxy=['analytic','volume'].includes(m.section)?curveProxy(m,materials.get(m.materialId),this.material.uniforms,this.lighting):null;
+     proxy?.update(row.points);
+     const mesh=new T.Mesh(proxy?.geometry??sweep,proxy?.shader??this.material);mesh.matrixAutoUpdate=false;
+     this.batches.push({mesh,sweep,proxy,owner,rows,id,part:p,assetId:asset.id});this.scene.add(mesh);
     }
    }
   }
@@ -188,11 +208,18 @@ function* strokeBatches(owned){
    mesh.visible=obj.visible&&group.visible;
    if(mesh.visible){obj.updateWorldMatrix(true,false);mesh.matrix.copy(obj.matrixWorld);mesh.matrixWorldNeedsUpdate=true;}
   }
-  for(const {mesh,owner,rows,id} of this.batches){
+  for(const b of this.batches){
+   const {mesh,owner,rows,id,sweep,proxy}=b,row=rows[0];
    mesh.visible=view.groups.get(id)?.visible!==false;
    if(!mesh.visible)continue;
    if(!sim)owner.updateWorldMatrix(true,false);
-   mesh.matrix.copy(sim?owner.matrix:owner.matrixWorld);mesh.matrixWorldNeedsUpdate=true;
+   mesh.matrix.copy(row.fallen??row.detached??(sim?owner.matrix:owner.matrixWorld));mesh.matrixWorldNeedsUpdate=true;
+   if(row.points){
+    if(row.version!==b.version){
+     refreshSweep(sweep,row.mark,row.points);proxy?.update(row.points);b.version=row.version;
+    }
+    continue;
+   }
    const attr=mesh.geometry.attributes.swing;let dirty=false;
    for(let i=0;i<rows.length;i++){const v=Math.fround(rows[i].angle||0);if(attr.array[i]!==v){attr.array[i]=v;dirty=true;}}
    if(dirty)attr.needsUpdate=true;
@@ -214,9 +241,10 @@ function* strokeBatches(owned){
  }
  highlightSelection(){
   for(const b of this.batches){
-   const a=b.mesh.geometry.attributes.highlight;
+   const a=b.sweep.attributes.highlight;
    for(let i=0;i<b.rows.length;i++){
     const selected=Number(!this.sim&&b.id==='editor'&&b.part.id===this.selectedPart&&b.rows[i].mark.id===this.selectedMark);
+    if(b.proxy)b.proxy.shader.uniforms.selectedStroke.value=selected;
     if(a.array[i]!==selected){a.array[i]=selected;a.needsUpdate=true;}
    }
   }
@@ -226,7 +254,7 @@ function* strokeBatches(owned){
  pick(ray,nearest=null){
   const inverse=new T.Matrix4(),local=new T.Ray();
   for(const b of this.batches){
-   if(!b.mesh.visible)continue;
+   if(!b.mesh.visible||b.rows[0].fallen||b.rows[0].detached)continue;
    const matrix=b.mesh.matrix;local.copy(ray).applyMatrix4(inverse.copy(matrix).invert());
    if(!local.intersectsBox(b.mesh.geometry.boundingBox))continue;
    for(const {mark:m,angle=0,owner} of b.rows){
@@ -235,7 +263,7 @@ function* strokeBatches(owned){
     const dir=new T.Vector3(...m.axis),up=new T.Vector3(...m.up),side=dir.clone().cross(up);
     dir.applyAxisAngle(side,angle);up.applyAxisAngle(side,angle);
     if(m.kind==='curve'){
-     const hit=hitCurve(ray,b.mesh.geometry,matrix,root,dir,up,side);
+     const hit=b.proxy?pickVolume(ray,b.mesh.geometry,matrix):hitCurve(ray,b.mesh.geometry,matrix,root,dir,up,side);
      if(hit&&(!nearest||hit.distance<nearest.distance))nearest={...hit,mark:m,materialId:m.materialId,partId:b.part.id,assetId:b.assetId,instanceId:b.id,bodyKey:owner?.key};
      continue;
     }
@@ -290,9 +318,9 @@ function* strokeBatches(owned){
   drawShadows(renderer,shadowCamera){
    if(!this.batches.length)return;
    let any=false;
-   for(const b of this.batches)if(b.mesh.visible){b.mesh.material=this.shadowMaterial;any=true;}
+   for(const b of this.batches)if(b.mesh.visible){b.mesh.geometry=b.sweep;b.mesh.material=this.shadowMaterial;any=true;}
    if(any)renderer.render(this.scene,shadowCamera);
-   for(const b of this.batches)b.mesh.material=this.material;
+   for(const b of this.batches){b.mesh.geometry=b.proxy?.geometry??b.sweep;b.mesh.material=b.proxy?.shader??this.material;}
   }
   dispose(){this.clearPreview();this.clear();this.material.dispose();this.shadowMaterial.dispose();}
  }

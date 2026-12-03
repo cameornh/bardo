@@ -300,12 +300,12 @@ export class StudioPhysics {
   for(const r of this.bodies.values()){const p=r.body.translation(),rot=r.body.rotation();if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.z)||!Number.isFinite(rot.x)||!Number.isFinite(rot.y)||!Number.isFinite(rot.z)||!Number.isFinite(rot.w))throw Error('Physics stopped: non-finite body state');if(this.reference&&this.broken>0){const ox=r.instance.transform.position[0],oz=r.instance.transform.position[2],dx=p.x-ox,dz=p.z-oz,radXZ=Math.hypot(dx,dz);if((r.jointBroken&&radXZ>1.45)||radXZ>2.8){const nx=dx/radXZ,nz=dz/radXZ;p.x=ox+nx*1.45;p.z=oz+nz*1.45;r.body.setTranslation(p,false);const lv=r.body.linvel(),vr=lv.x*nx+lv.z*nz;if(vr>0)r.body.setLinvel({x:lv.x-vr*nx,y:lv.y,z:lv.z-vr*nz},false);}}_v1.set(p.x,p.y,p.z);_q1.set(rot.x,rot.y,rot.z,rot.w);if(r.field.scale===1)r.matrix.compose(_v1,_q1,r.scale);else r.matrix.compose(_v1,_q1,_v2.copy(r.scale).multiplyScalar(r.field.scale));}
   if(this.paintedHinges.parts.size){
    if(!this.reference||dt>=1/75||!this._hingesStepped){
-    this.paintedHinges.step(dt,this.wind,this.world.gravity.y,this.time);
+    this.paintedHinges.step(dt,this.wind,this.world.gravity.y,this.time,this.sandTerrain);
     this._hingesStepped=true;this._hingeAccum=0;
    }else{
     this._hingeAccum=(this._hingeAccum||0)+dt;
     if(this._hingeAccum>=1/60-1e-6){
-     this.paintedHinges.step(this._hingeAccum,this.wind,this.world.gravity.y,this.time);
+     this.paintedHinges.step(this._hingeAccum,this.wind,this.world.gravity.y,this.time,this.sandTerrain);
      this._hingeAccum=0;
     }
    }

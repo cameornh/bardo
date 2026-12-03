@@ -16,9 +16,9 @@ export function shapePoints(points,simplify,limit=64){
     leastChange=bend+widthError;
     leastIndex=i;
    }
-   if(i%2===0||bend>.18||widthError>.12)result.push(points[i]);
+   if(points[i].slice(4).some((v,k)=>v!==(points[i-1][4+k]??1)||v!==(points[i+1][4+k]??1))||i%2===0||bend>.18||widthError>.12)result.push(points[i]);
   }else{
-   result.push(points[i].map((v,k)=>k===3?v:.5*v+.25*(points[i-1][k]+points[i+1][k])));
+   result.push(points[i].map((v,k)=>k>=3?v:.5*v+.25*(points[i-1][k]+points[i+1][k])));
   }
  }
  result.push(points.at(-1));
@@ -102,7 +102,7 @@ export function editPoints($,mark){
  list.value=String(Math.min(mark.points.length-1,+prev||1));
  list.onchange=()=>{
   const point=mark.points[+list.value];
-  for(const [i,name] of ['x','y','z','width'].entries())$('curve-'+name).value=Number(point[i].toFixed(5));
+  for(const [i,name] of ['x','y','z','width','bend','strength'].entries())$('curve-'+name).value=Number((point[i]??1).toFixed(5));
  };
  list.onchange();
  for(const key of ['section','radius','twist','flatten','taper']){
@@ -114,7 +114,7 @@ export function editPoints($,mark){
 export function editCurve($,mark,action){
  const points=mark.points.map(p=>p.slice()),index=+$('curve-point').value;
  if(!index||!points[index])return null;
- for(const [i,key] of ['x','y','z','width'].entries()){
+ for(const [i,key] of ['x','y','z','width','bend','strength'].entries()){
   const el=$('curve-'+key);
   if(!el.reportValidity())return null;
   points[index][i]=+el.value;

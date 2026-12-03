@@ -1,3 +1,4 @@
+import {removeTree} from './curve-tree.js';
 import {editCurve,editPoints,readSection,shapePoints,updateCurveSize} from './curve-stroke.js';
 import {Matrix4,Plane,Vector3} from 'three';
 import {brushCopies,brushFrame,MAX_MARKS,markProfile,projectMount} from './gaussian-marks.js';
@@ -26,7 +27,7 @@ export const brushControls=`
   ${range('mark-roll','Twist (°)',-180,180,1,0)}
   </div>
   <div id="studio-curve-settings" hidden>
-   <label>Cross-section<select id="studio-curve-section"><option value="tube">Tube</option><option value="sheet">Folded ribbon</option><option value="soft">Soft stroke</option></select></label>
+   <label>Cross-section<select id="studio-curve-section"><option value="tube">Tube</option><option value="sheet">Folded ribbon</option><option value="soft">Soft stroke</option><option value="analytic">Analytic tube · experimental</option><option value="volume">Gaussian volume · experimental</option></select></label>
    ${range('curve-radius','Radius (m)',.001,1,.001,.05)}
    ${range('curve-twist','Twist (°)',-360,360,1,0)}
    ${range('curve-flatten','Flatten',0,1,.01,0)}
@@ -35,7 +36,19 @@ export const brushControls=`
     <label>Control point<select id="studio-curve-point"></select></label>
     <small>Offsets from the root in metres</small>
     ${['x','y','z','width'].map((key,i)=>'<label>'+['Along','Up','Across','Width ×'][i]+'<input id="studio-curve-'+key+'" type="number" step="any" required min="'+(i===3?.05:-8)+'" max="'+(i===3?4:8)+'"></label>').join('')}
+    <label>Bend ×<input id="studio-curve-bend" type="number" required min="0" max="2" step="any"></label>
+    <label>Strength ×<input id="studio-curve-strength" type="number" required min=".01" max="5" step="any"></label>
     <div class="studio-row"><button id="studio-curve-smooth">Smooth</button><button id="studio-curve-simplify">Simplify</button></div>
+    <details><summary>Branch or place assets</summary>
+     ${range('curve-at','Start along curve (%)',0,100,1,50)}
+     ${range('curve-roll','Branch angle (°)',-180,180,1,0)}
+     <button id="studio-curve-branch">Grow branch</button>
+     <label>Source asset<select id="studio-curve-asset"></select></label>
+     <label>Copies<input id="studio-curve-count" type="number" required min="1" max="12" value="1"></label>
+     <label>Scale ×<input id="studio-curve-scale" type="number" required min=".01" max="10" step="any" value=".2"></label>
+     <small>Copies follow the tangent from start to tip and become independent parts.</small>
+     <button id="studio-curve-place">Place along curve</button>
+    </details>
    </div>
   </div>
   ${range('mark-flex','Joint flexibility',0,1,.02,.6)}
@@ -51,7 +64,7 @@ export function bindBrushControls($){
  };
  $('mark-kind').onchange=()=>$('profile').hidden=$('mark-kind').value==='dab';
  $('repeat').onchange=()=>$('repeat-count-row').hidden=$('repeat-row').hidden||$('repeat').value!=='radial';
- for(const id of ['curve-radius','curve-twist','curve-flatten','curve-taper','stroke-spacing','aspect','mark-bias','mark-taper','mark-length','mark-width','mark-curl','mark-roll','mark-flex'])
+ for(const id of ['curve-at','curve-roll','curve-radius','curve-twist','curve-flatten','curve-taper','stroke-spacing','aspect','mark-bias','mark-taper','mark-length','mark-width','mark-curl','mark-roll','mark-flex'])
   $(id).oninput=()=>$(id+'-value').value=$(id).value;
 }
 export function showBrushControls($,active,tool){
@@ -95,6 +108,9 @@ export class MarkBrush{
  }
  modify(part,material,remove,before,action){
   const i=part.marks?.findIndex(m=>m.id===this.selected)??-1;if(i<0)return false;
+  if(remove&&part.marks.some(m=>m.parentCurve===this.selected)){
+   this.notice('Removed the curve and its branches. Undo restores the tree.');
+  }
   if(!remove&&retention(material)<=1e-4){this.notice('Choose a material that can hold a joint.');return false;}
   if(!remove&&part.marks[i].kind==='curve'){
    const edited=editCurve(this.$,part.marks[i],action);
@@ -102,7 +118,7 @@ export class MarkBrush{
    before();edited.materialId=material.id;part.marks[i]=edited;this.choose(part,edited.id);return true;
   }
   before();
-  if(remove){part.marks.splice(i,1);this.selected=null;}
+  if(remove){part.marks=removeTree(part.marks,this.selected);this.selected=null;}
   else{
    const m=part.marks[i];
    Object.assign(m,readSettings(this.$),brushFrame(new Vector3(...m.axis),new Vector3(...m.up),value(this.$('mark-roll'))*Math.PI/180),{materialId:material.id});

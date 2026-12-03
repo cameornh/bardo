@@ -12,7 +12,8 @@ import {bindMaterialHover} from './material-hover.js';
 import {bindFieldTools,fieldControls} from './material-field-controls.js';
 import {MarkBrush,strokePattern,bindBrushControls,brushControls,sculptToolbar,showBrushControls,toolOptions} from './paint-brush.js';
 import {SculptGuide,brushPlacement,onStrokePlane,strokePlane} from './sculpt-guide.js';
-import {brushCopies,strokePoints} from './gaussian-marks.js';
+import {branch,placements} from './curve-tree.js';
+import {MAX_MARKS,brushCopies,strokePoints} from './gaussian-marks.js';
 import {studioTests,workbenchStore} from './workbenches.js';
 import {assemblyControls,bindAssemblyControls} from './assembly-controls.js';
 import {insertSelection} from './assembly.js';
@@ -445,7 +446,12 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  function syncPose(){const pose=mode==='asset'&&previewPose?sampleTrack(currentPart(),time):currentPose();document.querySelectorAll('[data-pose]').forEach(e=>{e.disabled=!pose;e.value=pose?Number(pose[e.dataset.pose][Number(e.dataset.axis)].toFixed(3)):'';});document.querySelectorAll('[data-pivot]').forEach(e=>e.value=currentPart().pivot[Number(e.dataset.pivot)]);}
  function syncMaterial(){const m=currentMaterial();options('brush-material',library.materials,selectedMaterial);$('surface-mode').value=m.surfaceMode||'auto';$('material-name').value=m.name;$('color').value=m.color;$('phase').value=m.phase;for(const [key] of MATERIAL_FIELDS)$('mat-'+key).value=key==='scattering'?m[key].toFixed(3):m[key];}
  function syncTimeline(){const a=currentAsset(),p=currentPart();$('time').max=a.duration;$('duration').value=a.duration;$('time').value=Math.min(time,a.duration);$('time-label').textContent=time.toFixed(2)+' s';$('keys').innerHTML='<option value="">Select part key</option>'+(p.forceKeys||[]).map(k=>`<option value="${k.time}">${k.time.toFixed(2)} s</option>`).join('');$('key').disabled=mode!=='asset'||!p.joint;$('delete-key').disabled=mode!=='asset';}
- function sync(){hover.invalidate();selectionValid();families.sync();assembly.sync(mode==='asset');markBrush.sync(currentPart());$('view-preset-row').hidden=mode!=='asset';options('assets',library.assets,selectedAsset);options('materials',library.materials,selectedMaterial);options('ground',library.materials,library.world.groundMaterialId);options('parts',currentAsset().parts,selectedPart);options('instances',library.world.instances.map((i,n)=>({id:i.id,name:(library.assets.find(a=>a.id===i.assetId)?.name||'Object')+' · '+(n+1)})),selectedInstance);$('asset-name').value=currentAsset().name;$('part-name').value=currentPart().name;$('part-blend').value=currentPart().partBlend??DEFAULT_PART_BLEND;$('part-blend-label').value=Number($('part-blend').value).toFixed(2);$('spacing').value=currentAsset().spacing;$('mode').value=mode;$('world-controls').hidden=mode==='asset';$('asset-controls').hidden=mode!=='asset';$('world-tools').hidden=mode==='asset';$('pivot-controls').hidden=mode!=='asset';$('pose-title').textContent=mode==='asset'?'Part transform':'Placement transform';$('copy-instance').disabled=$('delete-instance').disabled=!currentInstance();$('undo').disabled=!history.past.length;$('redo').disabled=!history.future.length;$('frame').textContent=mode==='asset'?'Frame authored asset':'Frame placements';syncPose();syncMaterial();syncTimeline();syncPhysics();attach();}
+ function sync(){hover.invalidate();selectionValid();families.sync();assembly.sync(mode==='asset');markBrush.sync(currentPart());
+ const sources=library.assets.filter(a=>a.id!==selectedAsset);
+ for(const f of library.families||[])if(f.members.every(m=>m.assetId!==selectedAsset))sources.push({id:'family:'+f.id,name:'Family · '+f.name});
+ options('curve-asset',sources,sources.find(a=>a.id===$('curve-asset').value)?.id??sources[0]?.id);
+ $('curve-place').disabled=!sources.length;
+ $('view-preset-row').hidden=mode!=='asset';options('assets',library.assets,selectedAsset);options('materials',library.materials,selectedMaterial);options('ground',library.materials,library.world.groundMaterialId);options('parts',currentAsset().parts,selectedPart);options('instances',library.world.instances.map((i,n)=>({id:i.id,name:(library.assets.find(a=>a.id===i.assetId)?.name||'Object')+' · '+(n+1)})),selectedInstance);$('asset-name').value=currentAsset().name;$('part-name').value=currentPart().name;$('part-blend').value=currentPart().partBlend??DEFAULT_PART_BLEND;$('part-blend-label').value=Number($('part-blend').value).toFixed(2);$('spacing').value=currentAsset().spacing;$('mode').value=mode;$('world-controls').hidden=mode==='asset';$('asset-controls').hidden=mode!=='asset';$('world-tools').hidden=mode==='asset';$('pivot-controls').hidden=mode!=='asset';$('pose-title').textContent=mode==='asset'?'Part transform':'Placement transform';$('copy-instance').disabled=$('delete-instance').disabled=!currentInstance();$('undo').disabled=!history.past.length;$('redo').disabled=!history.future.length;$('frame').textContent=mode==='asset'?'Frame authored asset':'Frame placements';syncPose();syncMaterial();syncTimeline();syncPhysics();attach();}
  function attach(){const tool=mode==='world'?worldTool:$('tool').value;
  document.querySelectorAll('[data-world-tool]').forEach(e=>e.setAttribute('aria-pressed',String(mode==='world'&&tool===e.dataset.worldTool)));
  $('nudge').setAttribute('aria-pressed',String(tool==='nudge'));
@@ -560,6 +566,31 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  };
  for(const action of ['smooth','simplify'])$('curve-'+action).onclick=()=>{
   if(markBrush.modify(currentPart(),currentMaterial(),false,begin,action))changedMarks();
+ };
+ const selectedCurve=()=>currentPart().marks?.find(m=>m.kind==='curve'&&m.id===markBrush.selected);
+ $('curve-branch').onclick=()=>{
+  const m=selectedCurve();if(!m||physics)return notice('Reset physics and select a curve.');
+  if(currentPart().marks.length>=MAX_MARKS)return notice('Detail limit reached.');
+  const child=branch(m,uid(),+$('curve-at').value/100,+$('curve-roll').value);
+  begin();currentPart().marks.push(child);chooseMark(child.id);changedMarks();
+  notice('Branch selected. Edit its points in the frame of the parent tangent.');
+ };
+ $('curve-place').onclick=()=>{
+  const m=selectedCurve(),host=currentPart();if(!m||physics)return notice('Reset physics and select a curve.');
+  if(!$('curve-count').reportValidity()||!$('curve-scale').reportValidity())return;
+  const count=+$('curve-count').value,start=+$('curve-at').value/100;
+  if(count>1&&start===1)return notice('Start before the tip to space multiple copies.');
+  try{
+   const sites=placements(host.marks,m.id,partMatrix(host.transform,host.pivot),start,count);
+   const seed=assembly.seed();
+   let next=library;
+   for(const [i,site] of sites.entries()){
+    next=insertSelection(next,{sourceId:$('curve-asset').value,destinationId:selectedAsset,
+     ...site,placementScale:+$('curve-scale').value,seed:seed+i}).library;
+   }
+   begin();library=next;assembly.advance((seed+count-1)>>>0);changed();ensureVisible();
+   notice('Placed '+count+(count===1?' independent copy.':' independent copies.')+' Undo removes the set.');
+  }catch(e){notice(e.message);}
  };
  const syncStrokeMode=$('stroke-mode').onchange;
  $('stroke-mode').onchange=()=>{syncStrokeMode();attach();};
@@ -845,7 +876,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  canvas.addEventListener('pointermove',e=>{if(owner==='camera'||(activePointer!==null&&e.pointerId!==activePointer))return;
  if(markBrush.pending){markBrush.move(e);return;}
  if(gripCursor){gripCursor.clientX=e.clientX;gripCursor.clientY=e.clientY;return;}
- if(owner==='tool'&&activeTool()==='splash'&&mode==='world'){groundAction('splash',e);return;}if(forceDrag&&physics){const point=view.ray(e).intersectPlane(forceDrag.plane,new THREE.Vector3());if(point){forceDrag.force.copy(point).sub(forceDrag.origin).multiplyScalar(Math.max(1,Math.min(100000,Number($('force-strength').value)||1))).clampLength(0,100000);if(forceDrag.hinge)forceDrag.hinge.cursorForce.copy(forceDrag.force);if(!forceDrag.hinge||forceDrag.throughBlade)physics.setDrag(physics.drag?.key??forceDrag.key,forceDrag.localPoint,forceDrag.force,forceDrag.loose);view.showForce(forceDrag.origin,point);notice('Applied force: '+forceDrag.force.length().toFixed(0)+' N');}return;}if(physics)return;const tool=$('tool').value;if(mode==='asset'&&['add','subtract','paint'].includes(tool)){const hit=stroke&&guide?onStrokePlane(guide,view.ray(e)):view.pick(e,{marks:false});const brush=readBrush(hit,e.shiftKey);
+ if(owner==='tool'&&activeTool()==='splash'&&mode==='world'){groundAction('splash',e);return;}if(forceDrag&&physics){const point=view.ray(e).intersectPlane(forceDrag.plane,new THREE.Vector3());if(point){forceDrag.force.copy(point).sub(forceDrag.origin).multiplyScalar(Math.max(1,Math.min(100000,Number($('force-strength').value)||1))).clampLength(0,100000);if(forceDrag.hinge)forceDrag.hinge.cursorForce?.copy(forceDrag.force);if(!forceDrag.hinge||forceDrag.throughBlade)physics.setDrag(physics.drag?.key??forceDrag.key,forceDrag.localPoint,forceDrag.force,forceDrag.loose);view.showForce(forceDrag.origin,point);notice('Applied force: '+forceDrag.force.length().toFixed(0)+' N');}return;}if(physics)return;const tool=$('tool').value;if(mode==='asset'&&['add','subtract','paint'].includes(tool)){const hit=stroke&&guide?onStrokePlane(guide,view.ray(e)):view.pick(e,{marks:false});const brush=readBrush(hit,e.shiftKey);
   if(stroke&&$('stroke-mode').value==='smear')applyBrush(hit,brush);}else view.showBrush(null,1);});
  const endStroke=e=>{if(owner==='camera'){
   if(e.pointerId==null)cameraPointers.clear();else cameraPointers.delete(e.pointerId);

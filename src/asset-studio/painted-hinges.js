@@ -1,3 +1,5 @@
+import {bindCurves} from './curve-tree.js';
+import {bendRod,fallRod,fractureRod,grabRod} from './curve-rod.js';
 import {Vector3} from 'three';
 import {structureBody} from './fracture.js';
 import {supportedMark} from './gaussian-marks.js';
@@ -22,7 +24,7 @@ export class PaintedHinges {
       const ux=mark.up[0],uy=mark.up[1],uz=mark.up[2];
       const ax=mark.axis[0],ay=mark.axis[1],az=mark.axis[2];
       const freq=5+15*(1-mark.flex),freq2=freq*freq;
-      hinges.push({mark,body,owner:body,regionCount:0, angle:0,velocity:0,
+      hinges.push({mark,paint,body,owner:body,regionCount:0, angle:0,velocity:0,
         anchor:v(mark.root).multiply(body.scale),probe,
         previous:new Vector3(),speed:new Vector3(),initialized:false,
         // A thinner, lighter lamina has less mass per unit of exposed area.
@@ -35,23 +37,34 @@ export class PaintedHinges {
         fastNormal:Math.abs(body.scale.x-body.scale.y)<1e-6&&Math.abs(body.scale.x-body.scale.z)<1e-6&&Math.abs(ux*ax+uy*ay+uz*az)<1e-5,
         prevX:0,prevY:0,prevZ:0,spdX:0,spdY:0,spdZ:0});
     }
+    if(hinges.some(h=>h.mark.kind==='curve')){
+      for(const h of hinges)if(h.mark.points?.length===2){
+        const [a,b]=h.mark.points;
+        h.mark={...h.mark,points:[a,b.map((x,i)=>i<4?(x+a[i])*.5:x),b]};
+      }
+      bindCurves(hinges);
+    }
     if(hinges.length){this.parts.set(body.key,hinges);this.count+=hinges.length;}
   }
   // Cursor force is measured at the point grabbed. Near-root grabs have
   // proportionally less leverage, and released forces expire on simulation time.
   grab(key,id,worldPoint){
     const hinge=this.parts.get(key)?.find(h=>h.mark.id===id);
-    if(!hinge||hinge.mark.flex===0)return null;
+    if(!hinge||hinge.detached)return null;
+    if(hinge.points)return grabRod(hinge,worldPoint);
+    if(hinge.mark.flex===0)return null;
     const tipDistance=worldPoint.clone().applyMatrix4(hinge.owner.matrix.clone().invert())
       .sub(v(hinge.mark.root)).dot(v(hinge.mark.axis));
     hinge.lever=Math.max(0,Math.min(1,tipDistance/hinge.mark.length));
     hinge.cursorForce=new Vector3();hinge.until=Infinity;
     return hinge;
   }
-  step(dt,wind,gravity,time){
+  step(dt,wind,gravity,time,terrain){
     const heading=(wind?.heading||0)*Math.PI/180,wx=Math.cos(heading)*(wind?.speed||0),wz=Math.sin(heading)*(wind?.speed||0);
     const windSpeed=Math.hypot(wx,wz),invDt=1/dt,flexAlpha=-Math.expm1(-dt/.055);
     for(const hinges of this.parts.values())for(const h of hinges){
+      if(h.hidden)continue;
+      if(h.fallen){fallRod(h,dt,gravity,terrain);continue;}
       if(h.body.structure){
         const count=h.body.structure.bodies.size||1;
         if(h.regionCount!==count){
@@ -61,6 +74,13 @@ export class PaintedHinges {
         }
       }
       const m=h.mark;
+      if(h.points){
+        h.detached=h.parent?.fallen||h.parent?.detached;
+        if(h.detached)continue;
+        const cut=bendRod(h,dt,new Vector3(wx,0,wz),gravity,time);
+        if(cut){fractureRod(h,cut,hinges);this.revision++;}
+        continue;
+      }
       if(m.flex===0)continue;
       const e=h.owner.matrix.elements;
       const prx=e[0]*h.px+e[4]*h.py+e[8]*h.pz+e[12];
