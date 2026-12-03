@@ -489,7 +489,7 @@ export function coastalSkyMaterial(uniforms = {}) {
     col=marineMoon(d,col,col,0.);
     if(d.y<0.)col=mix(hazeColor,skyHorizon*.55,clamp(-d.y*3.,0.,1.));
     vec4 atmosphere=cloudSky(d);
-    col=atmosphere.rgb+atmosphere.a*col+lowSunDisc(d,0.,atmosphere.a);
+    col=lowSunDisc(atmosphere.rgb+atmosphere.a*col,d,0.,atmosphere.a,fwidth(d.y));
     col+=vec3(.58,.72,1.10)*lightningFlash*(.25+.85*pow(max(0.,dot(d,normalize(lightningDir))),2.6))*(1.-atmosphere.a);
     gl_FragColor=vec4(col,1.);
     #include <tonemapping_fragment>

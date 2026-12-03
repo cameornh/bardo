@@ -155,6 +155,7 @@ export class WaterCapture{
    u.moonDir.value.copy(view.garden.skyUniforms.moonDir.value);
    u.moonParams.value.copy(view.garden.skyUniforms.moonParams.value);
    u.marineSun.value.copy(view.garden.skyUniforms.sunDirection.value);
+   u.marineFlash.value=view.garden.clouds.uniforms.marineFlash.value;
    u.marineSkyShift.value.copy(view.garden.clouds.uniforms.marineSkyShift.value);
    u.marineZenith.value.copy(view.garden.skyUniforms.skyZenith.value);
    u.marineHorizon.value.copy(view.garden.skyUniforms.skyHorizon.value);

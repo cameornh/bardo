@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Island · Green flash</title>
+<style>
+ body{background:#121820;color:#eee;font:15px system-ui;padding:1rem}
+ figure{margin:0 0 1em}canvas{display:block;max-width:100%}
+</style>
+<h1>Gulf sunset · magnified horizon</h1>
+<main></main>
+<output></output>
+<script type="module">
+import * as T from 'three';
+import {Wetland} from '../src/asset-studio/wetland.js';
+import {CoastalCloudVolume} from '../src/asset-studio/coastal-clouds.js';
+import {solarContact} from '../src/asset-studio/coastal-air.js';
+import {coastalSkyMaterial,climateAtmosphere,solarGeometry,DEFAULT_COASTAL_CLIMATE} from '../src/asset-studio/coastal-climate.js';
+
+const renderer=new T.WebGLRenderer();
+renderer.setSize(560,108);
+renderer.debug.onShaderError=(gl,p,v,f)=>{throw Error(gl.getShaderInfoLog(v)+gl.getShaderInfoLog(f))};
+const camera=new T.PerspectiveCamera(1.2,560/108,.1,1000);
+camera.position.set(0,1.6,0);
+const scene=new T.Scene(),land=new Wetland(2187);
+const vector=()=>({value:new T.Vector3()});
+const u={sunDirection:vector(),sunColor:vector(),skyZenith:vector(),skyHorizon:vector(),hazeColor:vector(),
+ cloudCover:{value:0},moonDir:vector(),moonParams:{value:new T.Vector4()}};
+const clouds=new CoastalCloudVolume(renderer,u);
+const sky=new T.Mesh(new T.SphereGeometry(500,32,16),coastalSkyMaterial({...u,...clouds.uniforms}));
+scene.add(sky);
+const climate={...DEFAULT_COASTAL_CLIMATE,dayOfYear:320,airTemperature:14,cloudCover:0,relativeHumidity:.47,prevailingWindSpeed:2};
+let lo=15,hi=20;
+for(let i=0;i<32;i++){
+ const solarHour=(lo+hi)/2;
+ if(solarGeometry({...climate,solarHour}).sunDirection[1]>solarContact+.0000525)lo=solarHour;
+ else hi=solarHour;
+}
+function capture(label,seconds,changes={}){
+ const a=climateAtmosphere({...climate,solarHour:lo+seconds/3600,...changes});
+ for(const k of ['sunColor','skyHorizon','skyZenith','hazeColor'])u[k].value.fromArray(a[k]);
+ const sun=u.sunDirection.value.fromArray(a.solar.sunDirection);
+ camera.lookAt(sun.x,camera.position.y+.005,sun.z);
+ u.cloudCover.value=a.climate.cloudCover;
+ clouds.update(land,a,{speed:2},null,0,camera.position,0);
+ renderer.render(scene,camera);
+ const canvas=document.createElement('canvas'),fig=document.createElement('figure');
+ canvas.width=560;canvas.height=80;
+ const ctx=canvas.getContext('2d');
+ ctx.drawImage(renderer.domElement,0,0);
+ fig.append(label,canvas);
+ document.querySelector('main').append(fig);
+ const pixels=ctx.getImageData(250,70,60,10).data;
+ let green=0;
+ for(let i=0;i<pixels.length;i+=4)if(pixels[i+1]>pixels[i]+30 && pixels[i+1]>pixels[i+2]+8)green++;
+ return green;
+}
+try{
+ const counts=[capture('40 seconds before contact',-40),capture('Last visible limb',0),capture('3 seconds later',3),
+  capture('Same contact · warm air over cooler water',0,{airTemperature:29}),capture('Same contact · humid haze',0,{relativeHumidity:.96}),
+  capture('Same contact · overcast',0,{cloudCover:1})];
+ document.querySelector('output').value=JSON.stringify({pass:counts.every((n,i)=>i===1?n>0:n===0),greenPixels:counts});
+}finally{clouds.dispose();sky.geometry.dispose();sky.material.dispose();renderer.dispose();}
+</script>

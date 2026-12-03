@@ -558,7 +558,7 @@ export class WetlandView{
    const angle=(wind?.heading??this.land.climate.prevailingWindHeading)*Math.PI/180;
    w.advect(rawDt,Math.cos(angle)*(wind?.speed??0),Math.sin(angle)*(wind?.speed??0));
   }
-  this.clouds.update(this.land,this.airClimate,wind,this.weather,simClock,view.camera.position,view.sea?.seaLevel);
+  this.clouds.update(this.land,this.airClimate,wind,this.weather,simClock,view.camera.position,view.sea?.seaLevel,this.calendarHours!==null);
   this.reeds.uniforms.marineAir.value.copy(this.clouds.uniforms.marineAir.value);
   if(w.mode==='steady'&&(w.bolts.length||w.flashes.length||w.pendingThunder.length||w.surfaceWetness>0.001)){
    w.step(dt,this.land.climate,wind,1);

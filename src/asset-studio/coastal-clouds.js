@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {FIELD_KM,FIELD_SIZE,moistureField} from './coastal-cloud-field.js';
-import {coastalAirColumn,makeCloudNoise,CLOUD_SIDE,CLOUD_PERIOD,CLOUD_VERTICAL_PERIOD,CLOUD_SHADOW_STEPS} from './coastal-air.js';
+import {greenFlash,solarContact,coastalAirColumn,makeCloudNoise,CLOUD_SIDE,CLOUD_PERIOD,CLOUD_VERTICAL_PERIOD,CLOUD_SHADOW_STEPS} from './coastal-air.js';
 
 const period=CLOUD_PERIOD.toFixed(1);
 const vert='varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}';
@@ -75,6 +75,7 @@ export const cloudSkyGLSL=`
  uniform sampler2D marineSky;
  uniform vec2 marineSkyShift;
  uniform vec3 marineSun,moonDir;
+ uniform float marineFlash;
  uniform vec4 moonParams;
    float skyHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
    float skyNoise(vec2 p){
@@ -107,9 +108,41 @@ export const cloudSkyGLSL=`
  }
  // Resolve the solar core separately from the coarser moving cloud map.
  // Its apparent brightness survives long after direct irradiance weakens.
- vec3 lowSunDisc(vec3 d,float roughness,float visibility){
+ vec3 lowSunDisc(vec3 background,vec3 d,float roughness,float visibility,float pixel){
+  // The final sliver is much smaller than the halo. Resolve the flattened
+  // disc against the sea before applying glare or rough reflection.
+  const float contact=${solarContact};
+  if(d.y<0.)return background;
+  vec3 refracted=vec3(0.);
+  if(marineSun.y<.025){
+   if(marineSun.y<contact && marineFlash<=0.)return background;
+   float flash=marineFlash*smoothstep(.065,.32,visibility);
+   float limb=mix((marineSun.y-contact)*.83,marineSun.y+.00386,smoothstep(-.006,.005,marineSun.y));
+   if(limb<=0. && flash<=0.)return background;
+   vec2 offset=d.xz-normalize(marineSun.xz);
+   limb=mix(limb,.000044,flash);
+   float width=.00465+.095*roughness*roughness;
+   float height=.83*width;
+   vec2 uv=vec2(length(offset)/width,(d.y-limb+.00386)/height);
+   float edge=clamp(pixel/height,.055,.65);
+   float disc=(1.-smoothstep(1.-edge,1.+edge,length(uv)))*smoothstep(0.,.00035,limb);
+   float glow=.15*exp(-.16*dot(uv,uv))*smoothstep(0.,.005,limb);
+   vec3 light=vec3(6.,1.92,.35)*(disc+glow)*(.00465/width);
+   if(flash>0.){
+    // A mirage widens the last green cusp vertically. Filter its footprint
+    // at normal viewing distances so it survives between pixel centres.
+    vec2 cusp=vec2(length(offset)/(.00155+.48*pixel),(d.y-.00028)/(.00048+.69*pixel));
+    float arc=1.-smoothstep(.53,1.22,dot(cusp,cusp));
+    // Replace the broadband aureole within the resolved limb.
+    float coverage=arc*flash*(.00465/width);
+    background*=1.-coverage;
+    light=light*(1.-flash)+vec3(.18,6.,1.05)*coverage;
+   }
+   refracted=light*visibility;
+   if(marineSun.y<.005)return background+refracted;
+  }
   float low=smoothstep(-.006,.007,marineSun.y)*(1.-smoothstep(.055,.17,marineSun.y));
-  if(low<=0.||d.y<0.)return vec3(0.);
+  if(low<=0.)return background;
   vec3 delta=d-marineSun;
   // Integrate unresolved ripples around the reflected direction. They
   // broaden the highlight along the water without moving the solar core.
@@ -117,7 +150,7 @@ export const cloudSkyGLSL=`
   float r2=dot(delta,delta)/(width*width);
   float core=(1.-smoothstep(.38,1.65,r2)+.27*exp(-.13*r2))*(.005/width);
   float streak=smoothstep(0.,.08,roughness)*exp(-2300.*dot(delta.xz,delta.xz)-540.*delta.y*delta.y);
-  return vec3(8.,3.3,.74)*low*visibility*(core+.62*streak);
+  return background+mix(refracted,vec3(8.,3.3,.74)*low*visibility*(core+.62*streak),smoothstep(.005,.025,marineSun.y));
  }
  vec2 cloudDirection(vec3 d){
   d=normalize(d+vec3(marineSkyShift.x,0.,marineSkyShift.y)*max(0.,d.y));
@@ -130,7 +163,7 @@ export const cloudSkyGLSL=`
   vec3 clear=mix(horizon,zenith,pow(clamp(d.y,0.,1.),.48));
   float mip=log2(1.+96.*roughness*roughness);
   vec4 sky=textureLod(marineSky,cloudDirection(d),mip);
-  return sky.rgb+sky.a*marineMoon(d,clear,clear,roughness)+lowSunDisc(d,roughness,sky.a);
+  return lowSunDisc(sky.rgb+sky.a*marineMoon(d,clear,clear,roughness),d,roughness,sky.a,0.);
  }`;
 const shadowFragment=`varying vec2 coord;uniform vec3 sunDirection;${densityGLSL}
  void main(){
@@ -363,7 +396,7 @@ export class CoastalCloudVolume {
   this.sky=target(1024,144,renderer?.extensions?.has('EXT_color_buffer_float'));
   this.sky.texture.generateMipmaps=true;this.sky.texture.minFilter=T.LinearMipmapLinearFilter;
   this.bakedDrift=new T.Vector2();
-  this.uniforms={moonDir:sky.moonDir,moonParams:sky.moonParams,marineSun:sky.sunDirection,cloudProjection:receivers.cloudProjection??{value:new T.Vector4()},marineSkyShift:{value:new T.Vector2()},marineSky:{value:this.sky.texture},marineShadow:receivers.marineShadow??{value:null},
+  this.uniforms={moonDir:sky.moonDir,moonParams:sky.moonParams,marineSun:sky.sunDirection,marineFlash:{value:0},cloudProjection:receivers.cloudProjection??{value:new T.Vector4()},marineSkyShift:{value:new T.Vector2()},marineSky:{value:this.sky.texture},marineShadow:receivers.marineShadow??{value:null},
    cloudDriftKm:receivers.cloudDriftKm??{value:new T.Vector2()},marineAir:{value:new T.Vector4()}};
   this.uniforms.marineShadow.value=this.shadow.texture;
   this.u={...sky,...this.uniforms,sunDirection:receivers.sunDirection,sunColor:receivers.sunColor,
@@ -375,7 +408,7 @@ export class CoastalCloudVolume {
   this.scene=new T.Scene();this.scene.add(this.mesh);this.camera=new T.Camera();
   this.lastEye=new T.Vector3(Infinity,Infinity,Infinity);
  }
- update(land,atmosphere,wind,weather,time,eye,seaLevel){
+ update(land,atmosphere,wind,weather,time,eye,seaLevel,cycling=false){
   if(!atmosphere)return;
   const u=this.u;
   const active=weather?.mode==='steady'?null:weather;
@@ -413,6 +446,16 @@ export class CoastalCloudVolume {
   const c=coastalAirColumn(atmosphere.climate,solarY,speed,weather,atmosphere.season?.waterTempC);
   if(Number.isFinite(seaLevel))c.seaLevel=seaLevel;
   this.column=c;
+  if(changedSeed || !cycling)this.previousSolarY=solarY;
+  if(this.lastSolarY!==solarY && cycling && !changedSeed)this.previousSolarY=this.lastSolarY;
+  this.lastSolarY=solarY;
+  u.marineFlash.value=0;
+  if(Math.abs(solarY-solarContact)<.012 && land.shoreDistance){
+   const [sx,,sz]=atmosphere.solar.sunDirection;
+   const fetch=-land.shoreDistance(eye.x+2000*sx,eye.z+2000*sz);
+   const airTemp=active?.targetAirTemp??atmosphere.climate.airTemperature;
+   u.marineFlash.value=greenFlash(solarY,this.previousSolarY,eye.y-c.seaLevel,fetch,c.sst-airTemp,speed,c);
+  }
   const sy=Math.max(.065,light.y);
   u.cloudProjection.value.set(light.x/sy,light.z/sy,c.seaLevel,1);
   const shadowKey=[c.base,c.depth,c.convective,c.cover,c.extinction,c.middleHeight,c.iceHeight,c.middleCover,c.iceCover,...light.toArray()].map(x=>Math.round(x*500)).join('/');

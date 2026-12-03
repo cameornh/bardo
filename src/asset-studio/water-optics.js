@@ -80,7 +80,7 @@ export const interfaceOptics = /* glsl */`
    float sunAngle=length(transmitted-sunDirection);
    float width=clamp(fwidth(sunAngle),.002,.018);
    float disc=1.-smoothstep(.009-width,.009+width,sunAngle);
-   through=sky.rgb+lowSunDisc(transmitted,0.,sky.a)+sky.a*(marineMoon(transmitted,clear,clear,0.)+sunColor*(disc*4.8+.26*exp(-9.*sunAngle)));
+   through=lowSunDisc(sky.rgb,transmitted,0.,sky.a,0.)+sky.a*(marineMoon(transmitted,clear,clear,0.)+sunColor*(disc*4.8+.26*exp(-9.*sunAngle)));
   }
   #endif
   vec3 travelDir=mat3(viewMatrix)*transmitted;float travel=100.;

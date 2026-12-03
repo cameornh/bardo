@@ -136,3 +136,31 @@ function upperDeck(data,c,x,z,ice){
  const f=unit((shape-(ice?.39:.42))/(ice?.36:.32));
  return (ice?c.iceCover:c.middleCover)*f*f*(3-2*f);
 }
+
+// Inferior mirage over warm water. The geometric solar centre at last
+// contact includes 34 arcminutes of refraction and 16 of solar radius.
+// Separated red and green contacts span ~1–2 seconds at Gulf latitudes.
+// The weather thresholds approximate the unresolved surface layer.
+// https://aty.sdsu.edu/papers/Zenit/glance.html
+export const solarContact = -Math.sin(50 / 60 * Math.PI / 180);
+const dispersion = .000105;
+function ramp(x) {
+ const t = unit(x);
+ return t*t*(3-2*t);
+}
+
+export function greenFlash(sunY, previousY, height, seaFetch, airDelta, wind, column) {
+ const contact = sunY - solarContact;
+ const prior = previousY - solarContact;
+ // The fast calendar samples the sky at 10 Hz. Resolve a skipped limb
+ // once, while rejecting discontinuous clock edits and day changes.
+ const crossed = Math.min(contact,prior)<=0 && Math.max(contact,prior)>=dispersion && Math.abs(contact-prior)<.012;
+ const phase = crossed ? .5 : contact/dispersion;
+ if (!(phase>0 && phase<1)) return 0;
+ const mirage = ramp((airDelta-.3)/2.2) * (1-ramp((wind-3)/7));
+ // The volume resolves local gaps. Account for unresolved extinction
+ // along the grazing path under a nearly closed deck as well.
+ const clear = (1-ramp((column.haze+column.fog-.021)/.032)) * (1-ramp(((column.cover??0)-.72)/.26));
+ const observer = ramp(height/.4)*(1-ramp((height-3)/14));
+ return 4*phase*(1-phase)*mirage*clear*observer*ramp(seaFetch/250);
+}
