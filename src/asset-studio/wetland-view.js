@@ -588,7 +588,7 @@ export class WetlandView{
   this.uniforms.ecoStateB.value.set(ecoU.autumnFlush,ecoU.winterDormancy,ecoU.springFlush,ecoU.seagrassScale);
   this.reeds.uniforms.ecoFloraA.value.set(ecoU.duneVigor,ecoU.swaleVigor,ecoU.saltBurn,ecoU.waterStress);
   this.reeds.uniforms.ecoFloraB.value.set(ecoU.springFlush,ecoU.summerPeak,ecoU.autumnFlush,ecoU.winterDormancy);
-  this.props.uniforms.ecoProps.value.set(ecoU.wrackScale,ecoU.seagrassScale,ecoU.algaeScale,0);
+  this.props.uniforms.ecoProps.value.set(ecoU.wrackScale,ecoU.seagrassScale,ecoU.algaeScale,ecoU.wrackSupply);
   this.land.sandMobilityMultiplier=this.ecology.sandMobilityMultiplier();
   if(view.sea?.coastal)view.sea.coastal.ecoWater=[ecoU.turbidity,ecoU.swaleEutrophy,ecoU.plankton,ecoU.swaleDO];
   if(view.oceanView?.uniforms?.weatherWater)view.oceanView.uniforms.weatherWater.value.set(w.rainIntensity,w.weatherClock,w.fogDensity,w.lightningFlash);

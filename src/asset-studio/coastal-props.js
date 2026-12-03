@@ -13,6 +13,7 @@ import {coastalBrush,coastalDustGLSL,coastalCovarianceFrame} from './coastal-bru
 //   hardbottom ledges, loggerhead sponges, sea-whip gorgonians, benthic macroalgae,
 //   live keyhole sand dollar beds, and stiff pen shell clusters.
 import * as T from 'three';
+import {wrackFronds,FROND_RANGE} from './strandline-fronds.js';
 import {randomSequence} from './family.js';
 import {REED_TILE} from './wetland.js';
 import {ALONG_DIR_X, ALONG_DIR_Z, INLAND_DIR_X, INLAND_DIR_Z} from './coastal-climate.js';
@@ -1164,8 +1165,16 @@ const propEcoGLSL = /* glsl */`
  void applyPropEco(inout vec3 centerW, inout vec3 A, inout vec3 B, inout vec3 C, float rawC){
   if(propEco > 0.5 && propEco < 1.5){
    float s = clamp(ecoProps.x, 0.38, 1.65);
+   if(propEco>1.2){
+    s=clamp(s*mix(.73,1.04,smoothstep(.45,1.50,ecoProps.w)),.38,1.24);
+    if(propEco>1.3)centerW+=(s-1.)*benthicStroke.xyz;
+    else{
+     centerW.y+=(s-1.)*rawC*.45;
+     float farMat=smoothstep(2.,12.,distance(cameraPosition,centerW));
+     A*=mix(.76,.94,farMat); B*=mix(.61,.84,farMat); C*=mix(.45,.71,farMat);
+    }
+   }else centerW.y += (s - 1.0) * rawC * 0.45;
    A *= s; B *= s; C *= s;
-   centerW.y += (s - 1.0) * rawC * 0.45;
   }else if(propEco >= 1.5 && propEco < 2.5){
    float s = clamp(ecoProps.y, 0.42, 1.32);
    float oldLen = max(1e-4, length(A));
@@ -1192,14 +1201,17 @@ const propsVertex = benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* 
  void main(){
   float maxRange=abs(propCenter.w);
   float dist=length(cameraPosition-propCenter.xyz);
-  float fade=1.-smoothstep(maxRange*.70,maxRange,dist);
+  bool frond=propEco==1.375;
+  float fade=1.-smoothstep(maxRange*(frond?.44:.70),maxRange,dist);
   if(fade<=.015){gl_Position=vec4(2.,2.,2.,1.);return;}
   vSoft=propCenter.w<0.?1.:0.;
   vec3 centerW=propCenter.xyz+vec3(0.,bedShift,0.);
   vec3 A=propAxisA,B=propAxisB,C=propAxisC;
   applyPropEco(centerW,A,B,C,length(propAxisC));
-  A*=fade;B*=fade;C*=fade;
+  if(!frond)A*=fade;
+  B*=fade;C*=fade;
   vec3 tint=propColor.rgb;
+  if(propEco>1.2&&propEco<1.5)tint*=1.+.16*(1.-smoothstep(.45,1.3,ecoProps.w));
   float rootY=centerW.y-benthicStroke.y;
   if(!poseBenthos(centerW,A,B,C,tint,(floor(benthicStroke.w)==1.?ecoProps.y:(floor(benthicStroke.w)==4.?ecoProps.z:1.)))){gl_Position=vec4(2.,2.,2.,1.);return;}
   vec4 v=viewMatrix*vec4(centerW,1.);
@@ -1418,7 +1430,7 @@ export class CoastalPropsView {
    ...view.uniforms,
    benthicDay:{value:155},benthicDatum:{value:0},benthicHeading:{value:new T.Vector2()},
    benthicWaveA:{value:new T.Vector4()},benthicWaveB:{value:new T.Vector4()},
-   ecoProps: {value: new T.Vector4(1, 1, 1, 0)},
+   ecoProps: {value: new T.Vector4(1, 1, 1, 1)},
    hazeDensity: view.uniforms.hazeDensity ?? {value: 1},
    sunDirection: view.uniforms.sunDirection,
    sunColor: view.uniforms.sunColor,
@@ -1458,7 +1470,8 @@ export class CoastalPropsView {
      // Cross the two brush directions so lobes read as a loose tangle.
      raftUV*=vec2(1.8,.62);
      mark=coastalMark(raftUV)*.74+coastalMark(raftUV.yx*1.37)*.56;
-     r2*=1.14;
+     float gaps=coastalMark(raftUV*.21+mark*.011);
+     r2=r2*1.24+smoothstep(.03,.48,-gaps-.34*mark)*1.92;
     }
     r2/=1.+mark*.46*brush*brush;
     float w=exp(-.5*r2*(1.+.45*r2));
@@ -1933,7 +1946,11 @@ export class CoastalPropsView {
     load.stamp=stamp;
    }
    if(!fullUpload&&!load.changed)continue;
-   writeMovingPart(geometry,first+i,load,part);
+   if(part.frond){
+    // Flat mats have zero roll. All branches share the parent translation.
+    const e=part.source,p=load.pose;
+    geometry.attributes.propCenter.setXYZ(first+i,e.cx+p.dx,e.cy+p.dy,e.cz+p.dz);
+   }else writeMovingPart(geometry,first+i,load,part);
    dirtyStart=Math.min(dirtyStart,first+i);dirtyEnd=first+i+1;
   }
   if(!fullUpload&&dirtyEnd)for(const name of movingAttributes){
@@ -2134,7 +2151,14 @@ export class CoastalPropsView {
      n4x * e.cx + n4y * e.cy + n4z * e.cz + c4 < -pad ||
      n5x * e.cx + n5y * e.cy + n5z * e.cz + c5 < -pad
     ) continue;
-    if(e.movingPart)this.movingRows.push(e.movingPart);
+    if(e.movingPart){
+     this.movingRows.push(e.movingPart);
+     if(e.anchor?.wrackBank&&d2<(FROND_RANGE+motionPad+2)**2){
+      for(const part of wrackFronds(e)){
+       if(d2<(part.source.maxRange+motionPad+2)**2)this.movingRows.push(part);
+      }
+     }
+    }
     else if (e.maxRange < 0) softRows.push(e);
     else rows.push(e);
    }

@@ -634,6 +634,7 @@ export class CoastalEcologySim {
    swaleVigor: clamp(c.swaleFloraVigor, 0.35, 1.45),
    saltBurn,
    waterStress,
+   wrackSupply: s.sargassumFlux,
    wrackScale: clamp(0.35 + 0.5 * this.resources.wrack + .15 * c.detritusPool, 0.38, 1.65),
    seagrassScale: clamp(0.42 + 0.58 * c.seagrassHealth, 0.42, 1.42),
    algaeScale: clamp(0.48 + 0.52 * this.resources.benthicAlgae, 0.45, 1.48),
