@@ -1,7 +1,7 @@
 // Posed Gaussian records in world space. The fourth input vector holds linear
 // albedo times ambient occlusion and translucency. Project once per camera, then draw only survivors.
 const code=`
-struct Camera { view:mat4x4f, proj:mat4x4f, size:vec4f, sun:vec4f, light:vec4f, sh:array<vec4f,9> }
+struct Camera { view:mat4x4f, proj:mat4x4f, size:vec4f, sun:vec4f, light:vec4f, sh:array<vec4f,9>, grid:vec4f }
 struct Mark { center:vec4f, axis:vec4f, width:vec4f, color:vec4f }
 struct Projected { center:vec4f, dx:vec4f, dy:vec4f, shape:vec4f, lit:vec4f }
 struct Args { vertices:u32, count:atomic<u32>, first:u32, base:u32 }
@@ -10,6 +10,52 @@ struct Args { vertices:u32, count:atomic<u32>, first:u32, base:u32 }
 @group(0) @binding(2) var<storage,read_write> outBuf:array<Projected>;
 @group(0) @binding(3) var<storage,read_write> args:Args;
 @group(0) @binding(4) var<storage,read_write> ids:array<u32>;
+// Water and bed use the same interpolated world point in both raster passes.
+@group(0) @binding(12) var<storage,read> field:array<vec4f>;
+@group(0) @binding(13) var<storage,read_write> blockers:array<atomic<u32>>;
+fn surface(xz:vec2f)->vec4f{
+ let q=(xz-cam.grid.xy)*cam.grid.z;
+ if(any(q<vec2f(0))||any(q>=vec2f(128))){return vec4f(cam.light.w,-1e5,1,0);}
+ let i=u32(q.x)+129u*u32(q.y);let uv=fract(q);
+ return mix(mix(field[i],field[i+1u],uv.x),mix(field[i+129u],field[i+130u],uv.x),uv.y);
+}
+fn shadowCoord(p:vec3f)->vec2f{
+ return (p.xz-p.y*cam.sun.xz/max(.025,cam.sun.y)-cam.grid.xy)*cam.grid.z*8.;
+}
+fn elevation(y:f32)->u32{return u32(clamp((y+256.)*4096.,1.,16777215.));}
+@compute @workgroup_size(64) fn castPlants(@builtin(global_invocation_id) tid:vec3u){
+ if(tid.x>=u32(cam.size.z)){return;}
+ let m=marks[tid.x];
+ if(m.center.w<.15){return;}
+ let a=shadowCoord(m.center.xyz-m.axis.xyz);
+ let b=shadowCoord(m.center.xyz+m.axis.xyz);
+ let steps=u32(clamp(ceil(length(a-b)),1.,12.));
+ for(var i=0u;i<=steps;i++){
+  let f=f32(i)/f32(steps);
+  let q=mix(a,b,f);
+  if(all(q>=vec2f(0))&&all(q<vec2f(1024))){
+   atomicMax(&blockers[u32(q.x)+1024u*u32(q.y)],elevation(m.center.y+(2.*f-1.)*m.axis.y));
+  }
+ }
+}
+fn transmission(p:vec3f,sun:vec3f)->f32{
+ if(cam.grid.w==0.){return 1.;}
+ let cloud=surface(p.xz).z;
+ if(sun.y<.025){return 0.;}
+ var vis=1.;
+ let q=shadowCoord(p)-.5;
+ if(all(q>=vec2f(0))&&all(q<vec2f(1023))){
+  let i=u32(q.x)+1024u*u32(q.y);let f=fract(q);
+  let h=elevation(p.y+.09);
+  vis=mix(mix(f32(atomicLoad(&blockers[i])<=h),f32(atomicLoad(&blockers[i+1u])<=h),f.x),
+          mix(f32(atomicLoad(&blockers[i+1024u])<=h),f32(atomicLoad(&blockers[i+1025u])<=h),f.x),f.y);
+ }
+ for(var d=.4;d<24.;d*=1.85){
+  let r=p+sun*d;
+  vis=min(vis,smoothstep(-.08,.08,r.y-surface(r.xz).y));
+ }
+ return cloud*mix(.32,1.,vis);
+}
 fn ambient(n:vec3f)->vec3f{
  let b=array<f32,9>(.282094792,-.488602512*n.y,.488602512*n.z,-.488602512*n.x,
    1.092548431*n.x*n.y,-1.092548431*n.y*n.z,.315391565*(3.*n.z*n.z-1.),
@@ -25,7 +71,8 @@ fn lighting(m:Mark,n:vec3f,eye:vec3f)->vec4f{
  let back=pow(max(0.,dot(eye,-sun)),2.4)*m.color.w*(.45+.55*wrap);
  let spec=pow(max(0.,dot(face,normalize(sun+eye))),26.)*(.04+.08*(1.-m.color.w));
  let direct=max(0.,dot(face,sun))*(.34+.28*wrap)+back*.52;
- return vec4f(m.color.xyz*(.5*(ambient(n)+ambient(-n))+cam.light.xyz*direct)+cam.light.xyz*spec,1);
+ let beam=cam.light.xyz*transmission(m.center.xyz,sun);
+ return vec4f(m.color.xyz*(.5*(ambient(n)+ambient(-n))+beam*direct)+beam*spec,1);
 }
 fn projectMark(i:u32)->Projected{
  if(i>=u32(cam.size.z)){return Projected();}
@@ -74,7 +121,7 @@ var<workgroup> start:u32;
 
 @group(0) @binding(7) var ranges:texture_2d<f32>;
 struct V { @builtin(position) pos:vec4f, @location(0) g:vec2f, @location(1) z:f32,
- @location(2) optical:vec2f, @location(3) color:vec3f }
+ @location(2) optical:vec2f, @location(3) color:vec3f, @location(4) world:vec3f }
 @vertex fn vertex(@builtin(vertex_index) j:u32,@builtin(instance_index) i:u32)->V{
  let p=projected[i];let s=p.shape;
  let g=(vec2f(f32(j&1u),f32(j>>1u))*2.-1.)*p.dx.w;
@@ -84,7 +131,7 @@ struct V { @builtin(position) pos:vec4f, @location(0) g:vec2f, @location(1) z:f3
  let q=cam.proj*vec4f(point,1);
  let ndcZ=.5+.5*q.z/max(.03,q.w);
  return V(vec4f(clip.xy+offset*2./cam.size.xy*clip.w,ndcZ*clip.w,clip.w),g,-point.z,
-  vec2f(p.center.w*s.w,p.dy.w),p.lit.xyz);
+  vec2f(p.center.w*s.w,p.dy.w),p.lit.xyz,(point-cam.view[3].xyz)*mat3x3f(cam.view[0].xyz,cam.view[1].xyz,cam.view[2].xyz));
 }
 fn density(v:V)->f32{
  let r=dot(v.g,v.g);let soft=v.optical.y;
@@ -94,6 +141,11 @@ fn density(v:V)->f32{
  let d=mix(4.2,1.85,soft)*v.optical.x*smoothstep(cut,mix(.28,.72,soft),w);
  // Do not write a depth extremum for contributions below half float precision.
  if(d<.00000024){discard;}
+ if(cam.grid.z>0.){
+  let env=surface(v.world.xz);
+  if(v.world.y<env.y-.015){discard;}
+  if(cam.size.w!=0. && (v.world.y>=env.x)!=(cam.size.w>0.)){discard;}
+ }
  return d;
 }
 @fragment fn depth(v:V)->@location(0) vec4f{
@@ -142,7 +194,7 @@ export function plantPass(device,width,height,capacity){
   resources.push(b);return b;
  }
  const storage=GPUBufferUsage.STORAGE;
- const camera=buffer(320,GPUBufferUsage.UNIFORM),marks=buffer(capacity*64,storage);
+ const camera=buffer(336,GPUBufferUsage.UNIFORM),marks=buffer(capacity*64,storage);
  const output=buffer(capacity*80,storage),ids=buffer(capacity*4,storage);
  const args=buffer(16,storage|GPUBufferUsage.INDIRECT);
  device.queue.writeBuffer(args,0,new Uint32Array([4,0,0,0]));
@@ -154,10 +206,14 @@ export function plantPass(device,width,height,capacity){
   resources.push(t);return t;
  }
  const range=target(),layers=Array.from({length:4},target);
+ const field=buffer(129*129*16,storage),blockers=buffer(1024*1024*4,storage);
  const bindings=[camera,marks,output,args,ids,output,ids,range.createView()];
+ bindings[12]=field;bindings[13]=blockers;
  const group=(pipe,list)=>device.createBindGroup({layout:pipe.getBindGroupLayout(0),
   entries:list.map(binding=>({binding,resource:binding===7?bindings[binding]:{buffer:bindings[binding]}}))});
- const inputs=group(compute,[0,1,2,3,4]);
+ const inputs=group(compute,[0,1,2,3,4,12,13]);
+ const cast=device.createComputePipeline({layout:'auto',compute:{module,entryPoint:'castPlants'}});
+ const casters=group(cast,[0,1,13]);
  function raster(name,targets,operation,list){
   const blend={operation,srcFactor:'one',dstFactor:'one'};
   const pipe=device.createRenderPipeline({layout:'auto',vertex:{module,entryPoint:'vertex'},primitive:{topology:'triangle-strip'},
@@ -169,22 +225,31 @@ export function plantPass(device,width,height,capacity){
    pass.setPipeline(pipe);pass.setBindGroup(0,bind);pass.drawIndirect(args,0);pass.end();
   };
  }
- const depth=raster('depth',[range],'min',[0,5]),color=raster('color',layers,'add',[0,5,7]);
+ const depth=raster('depth',[range],'min',[0,5,12]),color=raster('color',layers,'add',[0,5,7,12]);
  const resolved=target();
  const combine=device.createRenderPipeline({layout:'auto',vertex:{module,entryPoint:'screen'},
   fragment:{module,entryPoint:'resolve',targets:[{format}]}});
  const bands=device.createBindGroup({layout:combine.getBindGroupLayout(0),
   entries:layers.map((t,i)=>({binding:8+i,resource:t.createView()}))});
  const viewOut=resolved.createView();
- return {marks,output,args,ids,layers,range,resolved,
-  encode(encoder,view,projection,count,{sun,light,sh}){
+ return {capacity,marks,output,args,ids,layers,range,resolved,
+  encode(encoder,view,projection,count,{sun,light,sh,environment,side=0,shadows=true}){
    if(!Number.isInteger(count)||count<0||count>capacity)throw RangeError('Plant count');
-   const params=new Float32Array([...view,...projection,width,height,count,0,...sun,0,...light,0]);
-   const uniforms=new Float32Array(80);
+   const params=new Float32Array([...view,...projection,width,height,count,side,...sun,0,...light,environment?.seaLevel??0]);
+   const uniforms=new Float32Array(84);
+   if(environment){
+    uniforms.set([...environment.grid,Number(shadows)],80);
+    device.queue.writeBuffer(field,0,environment.data);
+   }
    uniforms.set(params);
    for(let k=0;k<9;k++)uniforms.set(sh.subarray(k*3,k*3+3),44+k*4);
    device.queue.writeBuffer(camera,0,uniforms);
    encoder.clearBuffer(args,4,4);
+   if(environment&&shadows){
+    encoder.clearBuffer(blockers);
+    const shadow=encoder.beginComputePass();
+    shadow.setPipeline(cast);shadow.setBindGroup(0,casters);shadow.dispatchWorkgroups(Math.ceil(count/64));shadow.end();
+   }
    const pass=encoder.beginComputePass();
    pass.setPipeline(compute);pass.setBindGroup(0,inputs);pass.dispatchWorkgroups(Math.ceil(count/64));pass.end();
    depth(encoder);color(encoder);
