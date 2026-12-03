@@ -39,8 +39,12 @@ export const interfaceOptics = /* glsl */`
   silt*=exp(-max(0.,bedDepth-depth)/columnState.z);
   vec3 scatter=coastalScattering(silt,columnState.y);
   vec3 ext=coastalAbsorption()+scatter,t=exp(-ext*run);
-  vec3 light=env(vec3(0,1,0),1.)*.74+beam*exp(-.5*ext*depth/max(.25,incomingY));
-  return incident*t+light*(scatter/ext)*(1.-t);
+  // Integrate the beam down to each scattering point and back to the
+  // surface. A midpoint sample loses the entire sunlit layer over deep water.
+  float pathScale=1.+depth/max(.0001,run*max(.25,incomingY));
+  vec3 direct=beam*(1.-exp(-ext*(run*pathScale)))/pathScale;
+  vec3 diffuse=env(vec3(0,1,0),1.)*.60*(1.-t);
+  return incident*t+(diffuse+direct)*(scatter/ext);
  }
  uniform sampler2D marineMirrorDepth;
  uniform vec3 marineZenith,marineHorizon;
@@ -140,7 +144,7 @@ export const interfaceOptics = /* glsl */`
    #ifdef MARINE_ENVIRONMENT
    if(finiteBed){
     float incomingY=sqrt(max(0.,1.-(1.-sunDirection.y*sunDirection.y)/(ior*ior)));
-    vec3 beam=.30*sunColor*max(0.,sunDirection.y)*beamVis;
+    vec3 beam=.72*sunColor*max(0.,sunDirection.y)*beamVis;
     float depth=travel*abs(transmitted.y);
     float bedDepth=mix(depth,max(0.,p.y-sampledBed(p.xz)),surveyWeight(p.xz));
     through=throughCoastalWater(through,travel,depth,bedDepth,beam,incomingY);
@@ -223,7 +227,11 @@ export const interfaceOptics = /* glsl */`
   vec3 localLight=studioIrradiance(p,n,-incident,properties.x,localGlint);
   radiance+=meniscus*(localGlint*mix(.12,.7,properties.y)+localLight*color*.08*(1.-exp(-scattering*travel)));
   if(shallowEdge)radiance=mix(through,radiance,.22+.78*meniscus);
-  radiance=mix(radiance,env(n,1.)*vec3(.93,.98,1.),bubbles);
+  vec3 bubbleLight=env(n,1.);
+  #ifdef MARINE_ENVIRONMENT
+  if(finiteBed)bubbleLight+=sunColor*max(0.,sunDirection.y)*beamVis;
+  #endif
+  radiance=mix(radiance,bubbleLight*vec3(.93,.98,1.),bubbles);
   #ifdef MARINE_ENVIRONMENT
   if(finiteBed&&under)return radiance; // the final coastal sight path includes the interface
   #endif

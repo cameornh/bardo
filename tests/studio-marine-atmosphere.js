@@ -4,6 +4,38 @@ import {StudioView} from '../src/asset-studio/view.js';
 import {CLOUD_PERIOD,cloudTransmission} from '../src/asset-studio/coastal-air.js';
 import {cloudSkyGLSL,cloudShadowGLSL} from '../src/asset-studio/coastal-clouds.js';
 
+function constant(v){
+ const tex=new T.DataTexture(new Uint8Array([v,v,v,0]),1,1);tex.needsUpdate=true;return tex;
+}
+
+// Keep the bed capture and reflected sky fixed. Only the direct beam changes.
+function checkOcean({oceanView,renderer,camera}){
+ const u=oceanView.uniforms,{x:w,y:h}=u.viewport.value;
+ const scene=new T.Scene(),mesh=new T.Mesh(oceanView.mesh.geometry,oceanView.mesh.material);
+ mesh.position.copy(oceanView.mesh.position);mesh.frustumCulled=false;scene.add(mesh);
+ const target=new T.WebGLRenderTarget(w,h),dark=constant(12),bright=constant(225);
+ const prior=renderer.getRenderTarget(),shadow=u.marineShadow.value;
+ function pixels(map){
+  u.marineShadow.value=map;
+  renderer.setRenderTarget(target);renderer.clear();renderer.render(scene,camera);
+  const bytes=new Uint8Array(w*h*4);
+  renderer.readRenderTargetPixels(target,0,0,w,h,bytes);return bytes;
+ }
+ try{
+  const shade=pixels(dark),sun=pixels(bright);
+  let brighter=0,gain=0;
+  for(let i=0;i<sun.length;i+=4){
+   const delta=sun[i+1]-shade[i+1];
+   gain+=delta;
+   if(delta>=4)brighter++;
+  }
+  return {litFraction:brighter/(w*h),meanGreenGain:gain/(w*h)};
+ }finally{
+  u.marineShadow.value=shadow;renderer.setRenderTarget(prior);
+  target.dispose();dark.dispose();bright.dispose();
+ }
+}
+
 // Hold the terrain, sun, and camera fixed. Independently change incoming sky
 // radiance and direct-beam transmission, measuring only exposed film pixels.
 function checkSand(view){
@@ -13,9 +45,6 @@ function checkSand(view){
  const marker=new T.ShaderMaterial({vertexShader:garden.terrain.vertexShader,
   fragmentShader:garden.terrain.fragmentShader.replace('vec3 groundColor=lit;', 'vec3 groundColor=vec3(wetFilm,0.,1.);'),
   defines:garden.terrain.defines,uniforms:u});
- function constant(v){
-  const tex=new T.DataTexture(new Uint8Array([v,v,v,0]),1,1);tex.needsUpdate=true;return tex;
- }
  const dark=constant(12),bright=constant(225);
  const sky=u.marineSky.value,shadow=u.marineShadow.value,prior=r.getRenderTarget(),autoClear=r.autoClear;
  function pixels(){
@@ -81,8 +110,11 @@ function inspectShadowBoundary(view,draw,results){
   const figure=document.createElement('figure'),img=new Image(),cap=document.createElement('figcaption');
   cap.textContent='Broken cover · a cloud edge crossing the coast';img.alt=cap.textContent;
   img.src=renderer.domElement.toDataURL();figure.append(img,cap);results.append(figure);
+  controls.target.set(best.x-170,0,best.z-360);
+  camera.position.copy(controls.target).add(new T.Vector3(12,80,25));controls.update();
+  draw.call(view);
+  return {distanceMetres:200,samples,ocean:checkOcean(view)};
  }finally{renderer.setRenderTarget(prior);probe.dispose();target.dispose();camera.position.copy(savedEye);controls.target.copy(savedTarget);controls.update();}
- return {distanceMetres:200,samples};
 }
 
 document.querySelector('#start').onclick=async function(){
@@ -129,7 +161,8 @@ document.querySelector('#start').onclick=async function(){
   }
   const [a,b]=boundary.samples,groundChange=b.atGround-a.atGround,skyChange=b.towardSun-a.towardSun;
   const pass=Math.abs(groundChange)>.35&&skyChange*Math.sign(groundChange)>.20&&wetSand.wetSky>80&&wetSand.wetSun>80&&wetSand.dry>80&&wetSand.drySky===0&&!errors.length&&!renderer.getContext().isContextLost()&&rows.every(r=>r.maxTransmissionError<.055)&&rows[1].sunlit>0&&rows[1].shadowed>0&&rows[3].fogPerKm>2;
-  report.textContent=JSON.stringify({pass,backend:'WebGL 2 volume integration · CPU column and noise',rows,wetSand,boundary,errors},null,2);
+  const oceanPass=boundary.ocean.litFraction>.8&&boundary.ocean.meanGreenGain>20;
+  report.textContent=JSON.stringify({pass:pass&&oceanPass,backend:'WebGL 2 volume integration · CPU column and noise',rows,wetSand,boundary,errors},null,2);
  }catch(error){report.textContent=String(error.stack||error);}
  finally{
   window.dispatchEvent(new Event('pagehide'));StudioView.prototype.draw=draw;
