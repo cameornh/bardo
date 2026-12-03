@@ -203,7 +203,7 @@ export class StudioSound{
  }
  noiseBed(type,frequency,spatial,texture,bus=this.medium){
   const ctx=this.ctx,noise=noiseGenerator(texture==='foliage'?4321:texture==='saltation'?7877:texture==='subsurf'?271939:spatial?215532:73621);
-  const earWind=texture==='ear-wind',shoreBubbles=texture==='shore-bubbles';
+  const rain=texture==='patter',earWind=texture==='ear-wind',shoreBubbles=texture==='shore-bubbles';
   const surf=texture==='surf';
   const buffer=surf?surfCarrier(ctx,RATE,noise):ctx.createBuffer(earWind?2:1,RATE*(texture?7:3),RATE),data=buffer.getChannelData(0);
   const right=earWind?buffer.getChannelData(1):null;
@@ -211,7 +211,7 @@ export class StudioSound{
   // own swells between wind updates. Individual grains have no sharp attack.
   const rustle=texture==='foliage'||texture==='saltation';
   const swells=rustle?Array.from({length:17},noise):null;
-  let slow=0,eddy=0;
+  let slow=0,eddy=0,drop=0;
   for(let start=0;!surf&&start<data.length;start+=64){
    const phase=2*Math.PI*start/data.length;
    let modulation=1;
@@ -222,7 +222,12 @@ export class StudioSound{
    }else if(texture==='subsurf')modulation=.60+.24*Math.sin(2*phase+.8*Math.sin(3*phase))+.12*Math.sin(5*phase);
    for(let i=start;i<Math.min(start+64,data.length);i++){
     const sample=noise();
-    if(shoreBubbles){
+    if(rain){
+     // Uncorrelated, overlapping tap tails over a continuous diffuse wash.
+     drop*=.993;
+     if(noise()>.987)drop+=.14+.11*noise();
+     data[i]=sample*(.32+Math.min(.72,drop));
+    }else if(shoreBubbles){
      // Submerged foam on a sandy shore has a low, broad band. The wave
      // moves its envelope; faster bubble resonances come from overturning lips.
      slow+=.028*(sample-slow);eddy+=.0036*(slow-eddy);
@@ -399,7 +404,7 @@ export class StudioSound{
   let gain=0;
   if(source){
    const point=new Vector3().copy(source.point),path=this.acoustics.transport(ear,point);
-   const reach=kind==='foliage'?2:.8;
+   const reach=kind==='patter'?4:kind==='foliage'?2:.8;
    gain=source.level*path.transmission/(1+ear.distanceTo(point)/reach);
    if(source.rate)smooth(bed.source.playbackRate,source.rate,t,.5);
    smooth(bed.filter.frequency,Math.min(path.cutoff,source.frequency),t,.35);
@@ -438,6 +443,7 @@ export class StudioSound{
    }
    this.updateBed('foliage',layers.foliage,ear,t);
    this.updateBed('saltation',layers.saltation,ear,t);
+   this.updateBed('patter',layers.patter,ear,t);
   }
   if(traceDue&&running&&physics?.paintedHinges)this.paintedMotion(physics);
   if(this.pending.length){
@@ -557,7 +563,7 @@ export class StudioSound{
   }
   if(selected){
    const voice=Math.floor(7*((selected.rank??.5)+1))%7;
-   const level=selected.downy?.20:phrase.endsWith('/defend')?.50:.35;
+   const level=selected.downy?.20:phrase.endsWith('/defend')?.50:phrase.startsWith('sanderling')?.19:.35;
    // The call originates at the bill, including when a bird is wading.
    const beak=new Vector3(selected.x,selected.y+.32*(selected.height??0),selected.z);
    const distance=ear.distanceTo(beak);

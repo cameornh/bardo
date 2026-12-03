@@ -144,7 +144,7 @@ export class StudioActivity {
    let area=0,rough=0,largest=0,material;
    for(const [id,weight] of profile.weights){
     const m=palette?.find(item=>item.id===id);
-    const dry=1-Math.min(1,m?.moisture??.30);
+    const dry=(1-Math.min(1,m?.moisture??.30))*(1-.8*(garden.weather?.surfaceWetness??0));
     const drag=weight*(.12+.88*dry*dry)*(.35+.65*(m?.roughness??.6));
     area+=drag;rough+=drag*dry;
     if(drag>largest){largest=drag;material=m;}
@@ -175,9 +175,9 @@ export class StudioActivity {
   const bending=1-Math.exp(-Math.max(0,wind*exposure-.6)/9);
   // Blades rub within one crown and where neighbouring crowns overlap.
   const contact=(1-Math.exp(-Math.max(0,best.count-1)/8))+.75*Math.min(2,neighbors);
-  const level=.095*(-Math.expm1(-best.strength*contact))*bending**1.6;
+  const level=.066*(-Math.expm1(-best.strength*contact))*bending**1.6;
   const rubRate=Math.min(1.65,.55+.64*bending/Math.sqrt(Math.max(.16,best.reach)));
-  if(level>0)report({kind:'foliage',point:best,material:best.material,level,frequency:1250+2300*best.dry,rate:rubRate});
+  if(level>0)report({kind:'foliage',point:best,material:best.material,level,frequency:850+1650*best.dry,rate:rubRate});
  }
  sample(view,physics,ear,wind,report,bed=report){
   const garden=view.garden,sea=view.sea,ground=view.groundSurface,water=view.waterMaterial;
@@ -205,11 +205,14 @@ export class StudioActivity {
   }
   const rain=garden?.weather?.rainRateMmHr;
   if(rain>0){
-   const bed=(physics?.sandTerrain??view.sand??garden.land).height(ear.x,ear.z);
+   const floor=(physics?.sandTerrain??view.sand??garden.land).height(ear.x,ear.z);
    const surface=sea?.height(ear.x,ear.z)??-Infinity;
-   const e=workSound('patter',{x:ear.x,y:Math.max(bed,surface)+.02,z:ear.z},
-    water,surface>bed?water:ground,.8,rain*.002,Math.sqrt(rain),true);
-   if(e)report(e);
+   const e=workSound('patter',{x:ear.x,y:Math.max(floor,surface)+.02,z:ear.z},
+    water,surface>floor?water:ground,.8,rain*.002,Math.sqrt(rain),true);
+   // The weather sampler controls a continuous rain field. Re-triggering a
+   // short attack on every acoustic update makes the update clock audible.
+   if(e)bed({...e,frequency:surface>floor?1250:950+850*(1-(ground?.porosity??.4)),
+    rate:.72+.52*rain/(rain+15),level:.48*e.level*Math.sqrt(rain/(rain+5))});
   }
  }
 }

@@ -124,7 +124,7 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
  const duration=bird?bird.at(-1)[0]+bird.at(-1)[1]:kind==='swish'?.24:breaker?.94:brush?clamp(.105+.065*extent,.11,.27):.10;
  const out=new Float32Array(Math.ceil(duration*rate));
  const variance=1+.075*random();
- const smallBird=kind.startsWith('sanderling');
+ const smallBird=kind.startsWith('sanderling'),tern=kind.startsWith('royal-tern');
  // Short, breath-shaped whistles. Vary articulation per voice without a
  // periodic amplitude or pitch oscillator locking all the notes together.
  const accents=smallBird?bird.map((_,i)=>i===0?1:.67+.18*random()):null;
@@ -141,11 +141,16 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
     if(smallBird){
      phase+=tau*frequency*(1+.003*low)/rate;
      value=accents[birdIndex]*arch**1.6*(1-.35*u)*(.38*Math.sin(phase)+.038*Math.sin(2*phase)+.09*mid);
+    }else if(tern){
+     // Let noisy breath roughen the note without a periodic buzz on both syllables.
+     phase+=tau*frequency*(1+.012*low)/rate;
+     const breath=kind.endsWith('/beg')?.05:.16;
+     value=arch**1.45*(1-.32*u)*(.32*Math.sin(phase)+.052*Math.sin(2*phase)+breath*mid);
     }else{
      phase+=tau*frequency*(1+.016*Math.sin(t*97))/rate;
      const rasp=kind.endsWith('/defend')?.34:kind.endsWith('/beg')?.045:.19;
      value=arch**1.5*(.54*Math.sin(phase+rasp*Math.sin(phase*2.07))+.16*Math.sin(2*phase)+rasp*mid)
-      *(.91+.09*Math.sin(t*(kind.startsWith('royal-tern')?690:310)));
+      *(.91+.09*Math.sin(t*310));
     }
    }
   }else if(kind==='swish'){
@@ -296,7 +301,12 @@ function activitySignal(kind,material,other,size,speed,random,rate){
     signal=sweep*((.6+.7*dry)*(fast-slow)+.12*dry*x);
     break;
    }
-   case 'flutter': signal=(.45-.42*Math.cos(phase))*(2.2*slow+.37*fast)+.20*Math.sin(phase)*Math.min(1,beat/45);break;
+   case 'flutter': {
+    // Small wings blend into a soft, irregular air movement at high beat rates.
+    const depth=.26/(1+(beat/32)**2);
+    signal=(.34-depth*Math.cos(phase))*(1.65*slow+.23*fast);
+    break;
+   }
    case 'flow': signal=1.8*slow+.65*viscous*(fast-slow)+.32*viscous*pulse*Math.sin(phase);break;
    case 'hiss': signal=(.9+.35*pulse)*(x-.68*fast);break;
    case 'patter': signal=pulse*(1.2*slow+.88*(fast-slow)*(.3+contact+grain));break;

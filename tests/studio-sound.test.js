@@ -176,3 +176,19 @@ test('a gust does not turn a flushing flock into repeated pairs of loud alarms',
   assert.ok(energy(samples)>.003&&energy(samples)<.018);
  }
 });
+
+test('small wings have no sustained pitch at the beat rate and paired tern calls stay soft',()=>{
+ const size=.017,speed=2,rate=24000,hz=1.15*Math.sqrt(speed)/size**.86;
+ for(let i=0;i<7;i++){
+  const seed=17009+7919*i;
+  const x=synthesize('flutter',{},size,seed,rate,undefined,0,speed);
+  let re=0,im=0;
+  for(let j=0;j<x.length;j++){
+   const a=2*Math.PI*hz*j/rate;
+   re+=x[j]*Math.cos(a);im+=x[j]*Math.sin(a);
+  }
+  assert.ok(energy(x)>1e-5&&2*(re*re+im*im)/(x.length**2*energy(x))<.08);
+  const call=synthesize('royal-tern',{},.45,seed);
+  assert.ok(energy(call)>.004&&energy(call)<.024);
+ }
+});
