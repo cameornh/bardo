@@ -1,3 +1,5 @@
+import {galaxyGLSL} from './coastal-stars.js';
+import {northAngle,lunarClockHours,panamaTide,utcHours} from './coastal-astronomy.js';
 // Coastal climate forcing, solar geometry, atmospheric optics and barrier-island
 // hydrology calibrated to St. Andrews State Park / Shell Island, Florida (30.13°N, 85.73°W).
 // References: Spencer (1971), Kasten & Young (1989), Priestley & Taylor (1972),
@@ -38,6 +40,7 @@ const CLIMATE_RANGES = [
  ['dayOfYear', 1, 366],
  ['solarHour', 0, 24],
  ['lunarHours', 0, Number.MAX_SAFE_INTEGER],
+ ['spinOffset', -24, 24],
  ['airTemperature', -30, 55],
  ['relativeHumidity', 0.02, 1],
  ['precipitation', 0.05, 5],
@@ -83,23 +86,9 @@ export function solarGeometry(climate = DEFAULT_COASTAL_CLIMATE, weather = null)
  let az = Math.acos(cosAz);
  if (Math.sin(hourAngle) > 0) az = TAU - az;
 
- // True geographic East = +X rotated so North aligns with NNW (-25° from +Z? Wait:
- // inland vector = (sin 25°, cos 25°) = NNE = +25° E of North -> True North is
- // (-sin 25°, cos 25°) rotated? Check: cross(North, East) -> in world XZ:
- // NNE = (0.422618, 0.906308). Rotating 25° CCW from NNE gives True North:
- // North = (0, 0, 1) rotated +25°? Wait: cos(25)*0 + sin(25)*1 = 0.4226 is NNE (+25° E of N).
- // So True North = (0, 0, 1) -> True East = (1, 0, 0)? Wait:
- // If +Z is North (0) and +X is East (90°), then azimuth +25° is (sin 25°, cos 25°) = (0.422618, 0.906308)!
- // Yes! Wait: in Three.js, +X is East, -Z is North OR +Z is North? Either way, what matters is:
- // When azimuth az = 0 (North), dir = (-sin 0, cos 0) or (+X=East, +Z=North?):
- // If inland NNE (+25° E of N) = (0.422618, 0.906308) = (sin 25°, cos 25°), then True North = (0, 1), True East = (1, 0),
- // and azimuth az clockwise from North gives horizontal direction (sin(az), cos(az))!
- // Wait: at az = 180° (South, Gulf side!), (sin 180°, cos 180°) = (0, -1), pointing toward -Z (Gulf side)!
- // At az = 90° (morning East!), (sin 90°, cos 90°) = (+1, 0) (Eastern alongshore sun catching foredune flanks!).
- // At az = 270° (afternoon West!), (sin 270°, cos 270°) = (-1, 0) (Western sun glowing over the Gulf!).
  const horiz = Math.cos(Math.max(-0.18, el));
  const sunY = Math.max(-0.18, sinEl);
- const rawDir = [horiz * Math.sin(az), sunY, horiz * Math.cos(az)];
+ const rawDir = [horiz * Math.sin(northAngle-az), sunY, horiz * Math.cos(northAngle-az)];
  const norm = Math.hypot(...rawDir) || 1;
  const sunDirection = rawDir.map(v => v / norm);
 
@@ -232,13 +221,13 @@ export function seasonalRegime(dayOfYear = 155, airTemperature = null) {
 
 const MOON_PHASE_LABELS = ['New', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous', 'Full', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
 
-// Synodic lunar astronomy matched to the St. Andrews world compass (+X East, +Z North)
+// Synodic lunar astronomy matched to the St. Andrews world compass
 // and spring-neap beat alignment.
 export function lunarGeometry(climate = DEFAULT_COASTAL_CLIMATE, ecoHours = 0) {
  const {moonDirection,phase,illumination}=coastalMoon(normalizeClimate(climate),ecoHours);
  const springNeap = clamp(0.5 + 0.5 * Math.cos(2 * TAU * phase), 0, 1);
  const el=Math.asin(clamp(moonDirection[1],-1,1));
- const az=(Math.atan2(moonDirection[0],moonDirection[2])+TAU)%TAU;
+ const az=(northAngle-Math.atan2(moonDirection[0],moonDirection[2])+TAU)%TAU;
  const phaseIdx = Math.floor((phase * 8 + 0.5) % 8);
  return {
   moonDirection,
@@ -255,20 +244,7 @@ export function lunarGeometry(climate = DEFAULT_COASTAL_CLIMATE, ecoHours = 0) {
 // steric seasonal anomaly + Ekman/onshore wind setup + inverted barometer surge.
 export function gulfTideState(climate = DEFAULT_COASTAL_CLIMATE, ecoHours = 0, wind = null, pressureHpa = 1013.25) {
  const c = normalizeClimate(climate);
- const totalHours = (c.dayOfYear - 1) * 24 + c.solarHour + (ecoHours || 0);
- const omegaK1 = TAU / 23.9344696;
- const omegaO1 = TAU / 25.8193417;
- const omegaM2 = TAU / 12.4206012;
-
- const phK1 = omegaK1 * totalHours + 0.4;
- const phO1 = omegaO1 * totalHours - 0.7;
- const phM2 = omegaM2 * totalHours + 1.1;
-
- const astroTideM = 0.135 * Math.sin(phK1) + 0.115 * Math.sin(phO1) + 0.028 * Math.sin(phM2);
- const tideRateMPerHr = 0.135 * omegaK1 * Math.cos(phK1) + 0.115 * omegaO1 * Math.cos(phO1) + 0.028 * omegaM2 * Math.cos(phM2);
-
- const beatPhase = (omegaK1 - omegaO1) * totalHours + 1.1;
- const springNeap = clamp(0.5 + 0.5 * Math.cos(beatPhase), 0, 1);
+ const {astroTideM,tideRateMPerHr,springNeap,stericM}=panamaTide(utcHours(lunarClockHours(c)+ecoHours),c.spinOffset??0);
 
  const wSpeed = wind?.speed ?? c.prevailingWindSpeed;
  const wRad = (wind?.heading ?? c.prevailingWindHeading) * DEG;
@@ -278,7 +254,6 @@ export function gulfTideState(climate = DEFAULT_COASTAL_CLIMATE, ecoHours = 0, w
  const barometricSurgeM = clamp((1013.25 - pHpa) * 0.010, -0.14, 0.95);
  const stormSurgeM = windSetupM + barometricSurgeM;
 
- const stericM = seasonalRegime(c.dayOfYear, c.airTemperature).stericSeaOffset;
  const tideHeightM = astroTideM + stericM;
  const effectiveDatumM = c.seaLevelOffset + tideHeightM + stormSurgeM;
  const waveRunupM = clamp(0.08 + 0.018 * Math.max(0, wSpeed - 3.0) * (0.55 + 0.45 * clamp(onshoreMs / Math.max(1, wSpeed), -0.3, 1)), 0.06, 1.10);
@@ -287,7 +262,7 @@ export function gulfTideState(climate = DEFAULT_COASTAL_CLIMATE, ecoHours = 0, w
  const phaseLabel = Math.abs(tideRateMPerHr) < 0.012
   ? (astroTideM >= 0 ? 'high slack' : 'low slack')
   : (tideRateMPerHr > 0 ? 'flood' : 'ebb');
- const regimeLabel = springNeap > 0.65 ? 'Spring' : springNeap < 0.35 ? 'Neap' : 'Mid';
+ const regimeLabel = springNeap > 0.65 ? 'Tropic' : springNeap < 0.35 ? 'Equatorial' : 'Mid';
  const strandingPulse = clamp((astroTideM > 0 && tideRateMPerHr < 0 ? 0.35 + 0.65 * springNeap : 0.25 * springNeap) + 0.45 * overwashRisk, 0, 1.6);
 
  return {
@@ -457,7 +432,7 @@ export function climateAtmosphere(climate = DEFAULT_COASTAL_CLIMATE, sandMateria
 
 export function coastalSkyMaterial(uniforms = {}) {
  const matUniforms = {
-  skyTime: {value: 0},
+  equatorToSky: {value:new THREE.Matrix3()},
   cloudDrift: {value: new THREE.Vector2()},
   stormParams: {value: new THREE.Vector4()},
   moonDir: {value: new THREE.Vector3(0, 1, 0)},
@@ -482,9 +457,10 @@ export function coastalSkyMaterial(uniforms = {}) {
    uniform vec3 sunDirection,sunColor,skyZenith,skyHorizon,hazeColor,lightningDir;
    uniform vec4 stormParams;
    uniform vec2 cloudDrift;
-   uniform float cloudCover,skyTime,lightningFlash;
+   uniform float cloudCover,lightningFlash;
    varying vec3 worldDir;
    ${cloudSkyGLSL}
+   ${galaxyGLSL}
    void main(){
     vec3 d=normalize(worldDir);
     float up=clamp(d.y,0.,1.);
@@ -505,21 +481,8 @@ export function coastalSkyMaterial(uniforms = {}) {
     float disk=smoothstep(.99968,.99990,mu)*smoothstep(-.04,.06,d.y);
     col+=sunColor*disk*5.5;
 
-    // Night starfield & synodic phase-shaded Moon disc
-    float nightVis=clamp(moonParams.z,0.,1.);
-    vec3 skyBeforeStars=col;
-    if(d.y>.02&&nightVis>.02){
-      vec2 starUV=d.xz/max(.12,d.y+.18)*48.;
-      vec2 sc=floor(starUV),sf=fract(starUV)-.5;
-      float sr=skyHash(sc);
-      if(sr>.965){
-       float twinkle=.75+.25*sin(skyTime*2.1+sr*120.);
-       float star=smoothstep(.22,.02,length(sf))*pow((sr-.965)/.035,1.5)*twinkle;
-       col+=vec3(.78,.86,1.02)*star*nightVis*.52*smoothstep(.04,.35,d.y);
-      }
-    }
-    col=marineMoon(d,skyBeforeStars,col,0.);
-
+    if(d.y>0.&&moonParams.z>.001)col+=galaxy(d)*moonParams.z;
+    col=marineMoon(d,col,col,0.);
     if(d.y<0.)col=mix(hazeColor,skyHorizon*.55,clamp(-d.y*3.,0.,1.));
     vec4 atmosphere=cloudSky(d);
     col=atmosphere.rgb+atmosphere.a*col+lowSunDisc(d,0.,atmosphere.a);

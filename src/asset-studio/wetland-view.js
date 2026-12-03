@@ -1,3 +1,4 @@
+import {CoastalStars} from './coastal-stars.js';
 import {coastalGroundAxis,sampleSandPchip,PATCH_SUBDIVISIONS} from './coastal-ground-contact.js';
 import {CoastalCloudVolume,cloudShadowGLSL,cloudSkyGLSL} from './coastal-clouds.js';
 import * as T from 'three';
@@ -203,7 +204,7 @@ export class WetlandView{
    skyZenith:{value:new T.Color(0.16,0.42,0.80)},
    skyHorizon:{value:new T.Color(0.58,0.76,0.85)},
    cloudCover:{value:0.15},
-   skyTime:{value:0},
+   equatorToSky:{value:new T.Matrix3()},
    cloudDrift:{value:new T.Vector2()},
    stormParams:{value:new T.Vector4()},
    moonDir:{value:new T.Vector3(0,1,0)},
@@ -215,6 +216,7 @@ export class WetlandView{
   Object.assign(this.skyUniforms,this.clouds.uniforms);
   Object.assign(this.uniforms,this.clouds.uniforms,{marineHorizon:this.skyUniforms.skyHorizon, marineZenith:this.skyUniforms.skyZenith});
   this.sky=new T.Mesh(new T.SphereGeometry(4000,32,16),coastalSkyMaterial(this.skyUniforms));
+  this.starlight=new CoastalStars(this.sky,this.skyUniforms);
   this.sky.renderOrder=-1000;
   this.sky.frustumCulled=false;
   this.sky.visible=false;
@@ -443,6 +445,7 @@ export class WetlandView{
    this.skyUniforms.moonDir.value.set(...a.lunar.moonDirection);
    this.skyUniforms.moonParams.value.set(a.lunar.illumination,a.lunar.phase,a.nightVis??0,0);
   }
+  this.starlight.update(c,a);
   this.skyUniforms.lightningDir.value.set(...(weather?.lightningDir??[0,1,0]));
   this.skyUniforms.lightningFlash.value=weather?.lightningFlash??0;
  }
@@ -539,7 +542,7 @@ export class WetlandView{
   if(w.mode==='steady'&&(w.bolts.length||w.flashes.length||w.pendingThunder.length||w.surfaceWetness>0.001)){
    w.step(dt,this.land.climate,wind,1);
   }
-  this.skyUniforms.skyTime.value=w.weatherClock;
+  this.starlight.u.seconds.value=simClock;
   this.skyUniforms.cloudDrift.value.set(w.cloudDriftX,w.cloudDriftZ);
   this.skyUniforms.lightningDir.value.set(...w.lightningDir);
   this.skyUniforms.lightningFlash.value=w.lightningFlash;
@@ -554,7 +557,7 @@ export class WetlandView{
   this.reeds.update(this.land,view.camera,wind,time,view,dt,sandTerrain);
   this.props.update(this.land,view.camera,dt,sandTerrain);
   this.ecology.setCanopyState(this.reeds.avgCanopyIntact??1.0);
-  this.ecology.liveCalendar=this.calendarHours!==null;
+  this.ecology.liveCalendar=true;
   if(this.calendarHours===null)this.ecology.advanceRealSeconds(dt,this.land.climate,wind,w);
   else {
    this.ecology.step(this.calendarHours,this.land.climate,wind,w);
@@ -579,6 +582,7 @@ export class WetlandView{
   this.weatherView?.dispose();
   this.clouds.dispose();
   this.sunCaustics.dispose();
+  this.starlight.dispose();
   this.sky.removeFromParent();
   this.sky.geometry.dispose();
   this.sky.material.dispose();

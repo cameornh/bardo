@@ -36,24 +36,7 @@ export function balanceSkylight(sh,solar,nightFill=0){
  }
 }
 
-// Approximate synodic phase and local sky direction in the studio's east/up/north frame.
-// Anchor old saves to the calendar once. Solar lighting edits and the
-// annual calendar wrap must never teleport a running orbit.
-export function lunarClockHours(c){
- return c.lunarHours??((c.dayOfYear-1)*24+c.solarHour);
-}
-export function coastalMoon(c,ecoHours=0){
- const rad=Math.PI/180,turn=2*Math.PI;
- const days=(lunarClockHours(c)+ecoHours)/24;
- const phase=((days+4.2)/29.530588%1+1)%1;
- const latitude=c.latitude*rad,decl=23.4*rad*Math.sin(turn*(days+1.5)/27.32166);
- const hourAngle=turn*(days%1-.5-phase);
- const meridian=Math.cos(decl)*Math.cos(hourAngle);
- const y=Math.sin(latitude)*Math.sin(decl)+Math.cos(latitude)*meridian;
- return {moonDirection:[-Math.cos(decl)*Math.sin(hourAngle),y,
-  Math.cos(latitude)*Math.sin(decl)-Math.sin(latitude)*meridian],
-  illumination:.5-.5*Math.cos(turn*phase),phase};
-}
+export {coastalMoon,lunarClockHours} from './coastal-astronomy.js';
 
 export function surfaceIlluminant(solar,sunColor,lunar,weather){
  const moon=lunar.moonDirection;

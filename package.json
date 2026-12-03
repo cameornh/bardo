@@ -19,6 +19,7 @@
     "@babylonjs/core": "9.35.0",
     "@dimforge/rapier3d-compat": "0.21.0",
     "@webgpu/glslang": "0.0.15",
+    "astronomy-engine": "^2.1.19",
     "three": "^0.180.0"
   },
   "devDependencies": {

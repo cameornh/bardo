@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Island clear sky check</title>
+<body style="background:#111;color:#ddd;font:16px system-ui">
+<canvas width="960" height="540" style="max-width:100%"></canvas>
+<p>Shell Island · facing south · clear sky · local solar midnight</p>
+<button id="summer">June 15</button> <button id="winter">December 9</button> <button id="full">June 30</button>
+<output></output> <label><input type="checkbox" id="motion"> Animate twinkle</label>
+<script type="module">
+import * as T from 'three';
+import {coastalSkyMaterial,climateAtmosphere} from '../src/asset-studio/coastal-climate.js';
+import {CoastalStars} from '../src/asset-studio/coastal-stars.js';
+const renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas')});
+renderer.debug.onShaderError=(gl,p,v,f)=>{throw Error(gl.getShaderInfoLog(v)+gl.getShaderInfoLog(f))};
+const camera=new T.PerspectiveCamera(74,960/540,.1,5000);
+import {northAngle} from '../src/asset-studio/coastal-astronomy.js';
+camera.lookAt(-Math.sin(northAngle),.76,-Math.cos(northAngle));
+const scene=new T.Scene(),clear=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);
+clear.needsUpdate=true;
+const mat=coastalSkyMaterial({marineSky:{value:clear},marineSkyShift:{value:new T.Vector2()}});
+const sky=new T.Mesh(new T.SphereGeometry(4000,32,16),mat);
+sky.renderOrder=-1000;sky.frustumCulled=false;scene.add(sky);
+const u=mat.uniforms,stars=new CoastalStars(sky,u);
+function show(dayOfYear){
+ const a=climateAtmosphere({dayOfYear,solarHour:0,cloudCover:0});
+ for(const name of ['skyZenith','skyHorizon','sunColor','hazeColor'])u[name]={value:new T.Vector3(...(a[name]??a.skyHorizon))};
+ u.marineSun=u.sunDirection={value:new T.Vector3(...a.solar.sunDirection)};
+ u.moonDir.value.fromArray(a.lunar.moonDirection);
+ u.moonParams.value.set(a.lunar.illumination,a.lunar.phase,a.nightVis,0);
+ stars.update(a.climate,a);
+ renderer.render(scene,camera);
+ document.querySelector('output').value=a.lunar.phaseLabel+' · '+Math.round(a.lunar.elevationDeg)+'° altitude';
+}
+for(const [id,day] of Object.entries({summer:166,winter:343,full:181}))document.getElementById(id).onclick=()=>show(day);
+show(166);
+const motion=document.querySelector('#motion');
+let timer;
+motion.onchange=()=>{
+ clearInterval(timer);
+ if(motion.checked)timer=setInterval(()=>{
+  stars.u.seconds.value=performance.now()*.001;
+  renderer.render(scene,camera);
+ },1000/30);
+};
+</script>

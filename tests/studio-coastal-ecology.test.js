@@ -1322,7 +1322,7 @@ test('Gulf diurnal/spring-neap tides, wind setup, and St. Andrews seasonal pheno
  }
  const maxRange = Math.max(...dailyRanges.map(r => r.range));
  const minRange = Math.min(...dailyRanges.map(r => r.range));
- assert.ok(maxRange > 0.42 && maxRange < 0.65, `Spring diurnal tide span fits Gulf ~0.45 m range (${maxRange.toFixed(3)} m)`);
+ assert.ok(Math.abs(maxRange-.816)<.045, `January 2026 tropic range matches NOAA 8729210 (${maxRange.toFixed(3)} m)`);
  assert.ok(maxRange > minRange * 1.5, `Tropic spring tide exceeds neap tide clearly (${maxRange.toFixed(3)} vs ${minRange.toFixed(3)} m)`);
 
  // 2. Onshore vs offshore wind setup & storm overwash risk
