@@ -179,7 +179,7 @@ export function stepWASDCamera(cameraPos,targetPos,keys,dt,{mode='world',land=nu
  const hScale=horizLen>1?1/horizLen:1;
  const dx=(fx*fwdN+rx*rightN)*hScale,dz=(fz*fwdN+rz*rightN)*hScale;
  const dist=Math.hypot(targetPos.x-cameraPos.x,targetPos.y-cameraPos.y,targetPos.z-cameraPos.z);
- const baseSpd=mode==='asset'?Math.max(.8,Math.min(10,dist*.9)):Math.max(1.8,Math.min(36,dist*.85));
+ const baseSpd=1.15*(mode==='asset'?Math.max(.8,Math.min(10,dist*.9)):Math.max(1.8,Math.min(36,dist*.85)));
  const fast=travelMultiplier(keys);
  const step=baseSpd*fast*Math.min(.1,dt);
  const mx=dx*step,my=upN*step,mz=dz*step;
