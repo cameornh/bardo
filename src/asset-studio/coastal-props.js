@@ -1,7 +1,7 @@
 import {CoastalGroundContact} from './coastal-ground-contact.js';
 import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL, benthicWave} from './coastal-benthos.js';
 import {looseGrain,bindBedload,bedloadPose,writeMovingPart,grainTravel,MAX_SWASH_TRAVEL} from './shore-bedload.js';
-import {strandWrack, shedLitter, litterLabels} from './coastal-detritus.js';
+import {wrackBanks,strandWrack, shedLitter, litterLabels} from './coastal-detritus.js';
 import {coastalBrush,coastalDustGLSL,coastalCovarianceFrame} from './coastal-brush.js';
 // Subtle, physically deposited static coastal detritus & benthic seafloor habitat
 // for Shell Island / St. Andrews State Park:
@@ -824,7 +824,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
  // Deposits share the existing physical groups, lighting and tile budget.
  // Reserve room for mineral and shell deposits even at the centre of a windrow.
  let litterLimit = Math.min(MAX_TILE_ELLIPSOIDS - 45, ellipsoids.length + 100);
- let shoreLitter=false;
+ let shoreLitter=false,bank=false;
  const litterSink = {
   remaining: () => litterLimit - ellipsoids.length,
   height: (x,z) => land.height(x,z),
@@ -834,19 +834,30 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
    if(flat<1e-6)return;
    const nx=-dx*dy/(span*flat),ny=flat/span,nz=-dz*dy/(span*flat);
    const axes=[dx*.55,dy*.55,dz*.55,-dz*width/flat,0,dx*width/flat,nx*thickness,ny*thickness,nz*thickness];
-   pushEllipsoid((x+ex)*.5,(y+ey)*.5,(z+ez)*.5,axes,...col,rough,38,shoreLitter?1:0);
+   pushEllipsoid((x+ex)*.5,(y+ey)*.5,(z+ez)*.5,axes,...col,rough,bank?68:38,bank?1.25:shoreLitter?1:0);
   },
   end(x,z,r,materialId,label,source){
+   const mat=bank&&materialId==='sargassum-wrack';
+   if(mat)activeGroup.wrackBank=true;
    if(source==='strandline'||source==='storm line'){
     // Waterlogged strands slide as a whole. Their thin profile gives little
     // leverage to roll them; intact logs and rooted plants stay anchored.
     const normal=surfaceNormalAndSlope(land,x,z,activeGroup.baseH);
-    activeGroup.grain=looseGrain(2*r,Math.max(.004,r*.07),1.12,normal,land.shoreDistance(x,z)>135);
+    activeGroup.grain=looseGrain(2*r,Math.max(.004,r*(mat?.23:.07)),1.12,normal,land.shoreDistance(x,z)>135);
+    activeGroup.grain.roll=0;
+    if(mat)activeGroup.grain.mobility=1/(1+6*r);
    }
    pushItem({x,y:land.height(x,z)+.013,z,r,materialId,label,source});activeGroup=null;
   }
  };
  if(hasBeach||hasBay){
+  if(hasBeach&&!hasBay){
+   bank=true;
+   litterLimit=Math.min(MAX_TILE_ELLIPSOIDS-90,ellipsoids.length+222);
+   wrackBanks(land,x0,z0,REED_TILE,sea,wrackCenter,litterSink);
+   litterLimit=Math.min(MAX_TILE_ELLIPSOIDS-45,ellipsoids.length+100);
+   bank=false;
+  }
   shoreLitter=true;strandWrack(land,x0,z0,REED_TILE,hasBay,sea,wrackCenter,litterSink);shoreLitter=false;
  }
 
@@ -1121,18 +1132,28 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
  // carries its dusty underside with it. No terrain lookup is needed per frame.
  for(const group of groups){
   const item=items[group.itemIndices[0]];
-  if(!item||(!group.seafloor&&group.baseH<sea+.025))continue;
+  if(!item)continue;
   const loosePlant=item.source&&item.source!=='strandline'&&item.source!=='storm line';
-  if(!group.seafloor&&!loosePlant&&!['driftwood','pine-cone','coquina-rock'].includes(item.materialId))continue;
+  if(group.baseH>=sea+.025&&!group.seafloor&&!loosePlant&&!['driftwood','pine-cone','coquina-rock'].includes(item.materialId))continue;
   const slopeX=(land.height(group.x+.2,group.z)-group.baseH)/.2;
   const slopeZ=(land.height(group.x,group.z+.2)-group.baseH)/.2;
   for(const index of group.indices){
-   const e=ellipsoids[index],bed=land.height(e.cx,e.cz);
+   const e=ellipsoids[index];
+   if(e.benthic)continue;
+   const bed=land.height(e.cx,e.cz);
    const gap=Math.max(-1,Math.min(1,e.cy-bed));
    // Negative w identifies sediment deposits. Positive w belongs to living benthos.
    e.deposit=[e.ay-slopeX*e.ax-slopeZ*e.az,e.by-slopeX*e.bx-slopeZ*e.bz,
     e.ny-slopeX*e.nx-slopeZ*e.nz,-2-gap];
   }
+ }
+ // Ungrouped ledges, pen shells and sand dollars also touch the bed.
+ for(const e of ellipsoids){
+  if(e.cy>=sea||e.benthic||e.deposit)continue;
+  const h=land.height(e.cx,e.cz),gap=e.cy-h;
+  if(gap>.4)continue;
+  const sx=(land.height(e.cx+.1,e.cz)-h)*10,sz=(land.height(e.cx,e.cz+.1)-h)*10;
+  e.deposit=[e.ay-sx*e.ax-sz*e.az,e.by-sx*e.bx-sz*e.bz,e.ny-sx*e.nx-sz*e.nz,-2-Math.max(-1,gap)];
  }
  return {ellipsoids, items, groups};
 }
@@ -1167,7 +1188,7 @@ const propsVertex = benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* 
  varying vec2 vDustHeight;
   varying vec4 vEyeLocal;varying vec3 vRayLocal;
  varying vec3 worldPos,vFrontOffset,vBaseCol,vSurfNorm,vDomeNormal;
- varying float vFade,vSoft,vRough,vHaze,vPorous;
+ varying float vFade,vSoft,vRough,vHaze,vFinish;
  void main(){
   float maxRange=abs(propCenter.w);
   float dist=length(cameraPosition-propCenter.xyz);
@@ -1179,6 +1200,7 @@ const propsVertex = benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* 
   applyPropEco(centerW,A,B,C,length(propAxisC));
   A*=fade;B*=fade;C*=fade;
   vec3 tint=propColor.rgb;
+  float rootY=centerW.y-benthicStroke.y;
   if(!poseBenthos(centerW,A,B,C,tint,(floor(benthicStroke.w)==1.?ecoProps.y:(floor(benthicStroke.w)==4.?ecoProps.z:1.)))){gl_Position=vec4(2.,2.,2.,1.);return;}
   vec4 v=viewMatrix*vec4(centerW,1.);
   float z=-v.z;
@@ -1195,9 +1217,12 @@ const propsVertex = benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* 
   }
   vBaseCol=tint;
   vRough=abs(propColor.a);
-  vPorous=propColor.a<0.?1.:0.;
+  // -1 living, 0 mineral or litter, 1 porous, 2 tangled wrack.
+  vFinish=propEco==1.25?2.:propColor.a<0.?1.:benthicStroke.w>=1.?-1.:0.;
   vFade=fade;
   bool coated=benthicStroke.w<-.5;
+  vec3 bedAxes=coated?benthicStroke.xyz:vec3(A.y,B.y,C.y);
+  float bedGap=coated?-2.-benthicStroke.w:centerW.y-rootY;
   vec2 grainFrequency=vec2(length(propAxisA)*2.4,length(propAxisB)*7.);
   mat3 gradients=gaussianGradientFrame(M);
   // A single tangent projection can expand without bound when the camera
@@ -1220,7 +1245,7 @@ const propsVertex = benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* 
    vRayLocal=toLocal*rayView;
    worldPos=rayView*mat3(viewMatrix);
    vBrushUV=vec4(propCenter.xz*.37,grainFrequency);
-   vDustHeight=coated?vec2(-2.-benthicStroke.w+dot(vEyeLocal.xyz,benthicStroke.xyz),dot(vRayLocal,benthicStroke.xyz)):vec2(2.,0.);
+   vDustHeight=(coated||vFinish<0.)?vec2(bedGap+dot(vEyeLocal.xyz,bedAxes),dot(vRayLocal,bedAxes)):vec2(2.,0.);
    vSurfNorm=coated?gradients*vEyeLocal.xyz:C/max(1.e-9,lC);
    vDomeNormal=coated?gradients*vRayLocal:vec3(0.);
    vHaze=1.-exp(-dist*.00028*max(1.,hazeDensity));
@@ -1247,7 +1272,7 @@ const propsVertex = benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* 
   float living=step(1.,benthicStroke.w);
   vSurfNorm=normalize(mix(vSurfNorm,vec3(0.,1.,0.),living*.45));
   vHaze=1.-exp(-length(cameraPosition-worldPos)*.00028*max(1.,hazeDensity));
-  vDustHeight=coated?vec2(-2.-benthicStroke.w+dot(sCoord,benthicStroke.xyz),dot(front,benthicStroke.xyz)):vec2(2.,0.);
+  vDustHeight=(coated||vFinish<0.)?vec2(bedGap+dot(sCoord,bedAxes),dot(front,bedAxes)):vec2(2.,0.);
   // Coated wood is solid. Evaluate its rounded surface at the same point used
   // for pigment, depth and illumination. Other marks keep their authored normal.
   vDomeNormal=vec3(0.);
@@ -1410,7 +1435,7 @@ export class CoastalPropsView {
    varying vec2 vDustHeight;
   varying vec4 vEyeLocal;varying vec3 vRayLocal;
    varying vec3 worldPos,vFrontOffset,vBaseCol,vSurfNorm,vDomeNormal;
-   varying float vFade,vSoft,vRough,vHaze,vPorous;
+   varying float vFade,vSoft,vRough,vHaze,vFinish;
    void main(){
     if(vFade<=.02)discard;
 
@@ -1428,6 +1453,13 @@ export class CoastalPropsView {
     float surfaceDepth=sqrt(max(0.,${isOpaque ? `${propRadiusSquared}-r2` : '1.-r2/3.1684'}));
     vec2 grainOffset=closeView?(closest.xy+surfaceDepth*toEye.xy):vec2(surfaceDepth);
     float mark=coastalMark(vBrushUV.xy+grainOffset*vBrushUV.zw),brush=mix(.18,.88,smoothstep(.25,.85,vRough));
+    vec2 raftUV=vBrushUV.xy+grainOffset*vBrushUV.zw;
+    if(vFinish>1.5){
+     // Cross the two brush directions so lobes read as a loose tangle.
+     raftUV*=vec2(1.8,.62);
+     mark=coastalMark(raftUV)*.74+coastalMark(raftUV.yx*1.37)*.56;
+     r2*=1.14;
+    }
     r2/=1.+mark*.46*brush*brush;
     float w=exp(-.5*r2*(1.+.45*r2));
     ${isOpaque
@@ -1440,13 +1472,17 @@ export class CoastalPropsView {
     if(dclip.w<=0.||abs(dclip.z)>dclip.w)discard;
     gl_FragDepth=.5+.5*dclip.z/dclip.w;
     float gap=vDustHeight.x+hit*vDustHeight.y;
-    if(surface.y<benthicDatum && gap<1.){
+    if(surface.y<benthicDatum && gap<1. && vFinish>=0.){
      mark=coastalMark(surface.xz*.83+surface.y*vec2(.47,-.42));
      brush=.70;
     }
     vec3 painted=coastalDye(vBaseCol,mark,brush);
     // Stationary encrusting lobes share one field across their overlap.
-    if(vPorous>.5){
+    if(vFinish>1.5){
+     float tangle=coastalMark(raftUV.yx*4.6+mark*.024);
+     painted*=clamp(.86+1.35*mark+1.85*tangle,.19,2.7);
+     painted+=vec3(.22,.143,.03)*smoothstep(.32,.74,tangle+.42*mark);
+    }else if(vFinish>.5){
      vec3 q=surface*65.;
      q+=.46*sin(q.zxy*.84+sin(q.yzx*.64));
      vec3 rnd=fract(floor(q)*.1031);
@@ -1457,17 +1493,22 @@ export class CoastalPropsView {
      float pore=1.-smoothstep(.29-aa,.29+aa,length(delta));
      painted*=1.-.86*pore;
     }
-    if(gap<1. && surface.y<benthicDatum && vPorous<.5){
+    if(gap<1. && surface.y<benthicDatum && vFinish==0.){
      vec2 mineral=surface.xz+surface.y*vec2(-.67,.87);
      float fleck=coastalMark(mineral*3.7+mark*.012);
      painted*=.78+.38*mark+.36*fleck;
     }
-    float dust=rootDustAmount*filteredSandDust(gap,.5*fwidth(gap),mark)
-     *smoothstep(.025,.38,surface.y-benthicDatum);
-    float silt=(1.-smoothstep(.002,.045,gap))*(1.-smoothstep(-.24,.02,surface.y-benthicDatum));
-    dust+=silt*(.38+.21*mark);
-    painted=mix(painted,coastalDye(rootSandColor,mark,.38),dust*.87);
     vec3 normal=normalize(vSurfNorm+vDomeNormal*hit);
+    float dust=filteredSandDust(gap,.5*fwidth(gap),mark)*smoothstep(.025,.38,surface.y-benthicDatum);
+    // Sediment gathers against the bed and catches on upper ledges. Keep
+    // the coating thin on flexible shoots and preserve sponge openings.
+    float wet=1.-smoothstep(-.18,.03,surface.y-benthicDatum);
+    float up=smoothstep(.22,.94,normal.y);
+    float skirt=1.-smoothstep(.004,.115+.045*mark,gap);
+    float cap=up*(1.-smoothstep(.06,.36,gap));
+    float silt=vFinish<0.? .16*skirt : (.43*skirt+.19*cap)*(vFinish>.5?.58:1.);
+    dust=rootDustAmount*clamp(dust+wet*silt*clamp(.92+.75*mark,.25,1.4),0.,1.);
+    painted=mix(painted,coastalDye(rootSandColor,mark,.38),dust*.87);
     vec4 material=vec4(mix(vRough,.91,dust),0.,1.,0.);
     vec3 radiance=dot(vDomeNormal,vDomeNormal)>0.
      ?shadeOriented(painted,normal,surface,material,sampleSunShadow(surface,normal),0.)

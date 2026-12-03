@@ -73,6 +73,63 @@ function fragment(sink, x, z, form, yaw, size, age, rng, source) {
  sink.end(x,z,len*.66,leafMaterials[source]??spec.id,spec.label,source);
 }
 
+// A heavy landing leaves a ridge of tangled rafts. Interpolate the supply
+// over tens of metres, then let small gaps open towards the ends of the ridge.
+// Sample in alongshore metres so streaming order cannot move the rafts.
+export function wrackBanks(land,x0,z0,tileSize,sea,wrackCenter,sink){
+ const ox=land.x??0,oz=land.z??0;
+ const a0=ax*(x0+ox)+az*(z0+oz),step=.71;
+ const supply=i=>randomSequence((Math.imul(i,0x9e3779b1)^land.seed^0x42dcbe1)>>>0)();
+ for(let i=Math.floor((a0+az*tileSize)/step);i<=Math.floor((a0+ax*tileSize)/step);i++){
+  const rng=randomSequence((Math.imul(i,0x4f1bbcdc)^land.seed^0xd389ab)>>>0);
+  const along=(i+.18+.64*rng())*step;
+  const u=along/24,k=Math.floor(u),t=u-k;
+  const left=supply(k),load=left+(supply(k+1)-left)*t*t*(3-2*t);
+  const fill=Math.max(0,(load-.35)/.65);
+  if(rng()>fill*1.65)continue;
+  const d=wrackCenter(along,sea)+.16*Math.sin(along*.91)+(.14+.52*fill)*(rng()+rng()-1);
+  const bx=ax*along-ox,bz=az*along-oz,shift=d-land.shoreDistance(bx,bz);
+  // Follow the upper wash on the actual slope. Keep yesterday's higher,
+  // drier strandline for the individual blades and storm fragments.
+  let x=bx+ix*shift,z=bz+iz*shift;
+  const target=sea+.37+.095*Math.sin(along*.32)+.065*(rng()+rng()-1);
+  for(let pass=0;pass<2;pass++){
+   const delta=Math.max(-4,Math.min(4,(target-land.height(x,z))*7));
+   x+=ix*delta;z+=iz*delta;
+  }
+  if(x<x0||x>=x0+tileSize||z<z0||z>=z0+tileSize)continue;
+  const h=land.height(x,z);
+  if(h<sea+.025||h>sea+1.45)continue;
+  const size=(.24+.85*fill)*(.73+.45*rng()),count=4+Math.floor(size*4);
+  if(sink.remaining()<count)continue;
+  const angle=Math.atan2(az,ax)+Math.atan(wrackCenter(along+.5,sea)-wrackCenter(along-.5,sea));
+  const brown=.08+.075*rng(),gold=.46+.19*rng();
+  sink.begin(x,z,.62*size,.9*size*size);
+  for(let j=0;j<count;j++){
+   const core=j===0,twig=j>=5;
+   const a=angle+(rng()-.5)*(core?.4:3.1);
+   const span=size*(core?.43:twig?.12+.16*rng():.15+.21*rng());
+   const dx=Math.cos(a)*span,dz=Math.sin(a)*span;
+   const lateral=core?0:(rng()-.5)*size*.81,offset=core?0:(rng()-.5)*size*.77;
+   const px=x+ix*lateral+ax*offset,pz=z+iz*lateral+az*offset;
+   const width=size*(core?.235:twig?.013+.025*rng():.09+.11*rng());
+   const depth=size*(core?.066:twig?.013:.044+.062*rng());
+   const value=brown*(core?.66:twig?1.6+.75*rng():.85+.63*rng());
+   const base=twig?.004:depth*.46;
+   sink.ribbon(px-dx,land.height(px-dx,pz-dz)+base,pz-dz,
+    px+dx,land.height(px+dx,pz+dz)+base+(twig?.10*size:0),pz+dz,
+    width,depth,[value,gold*value,.166*value],.93);
+  }
+  sink.end(x,z,.62*size,litter.weed.id,litter.weed.label,'strandline');
+  // Loose blades trail off either side of the compacted centre.
+  if(rng()<.47 && sink.remaining()>=3){
+   const off=(rng()<.5?-1:1)*(.46+.71*rng())*size;
+   const sx=x+ix*off,sz=z+iz*off;
+   fragment(sink,sx,sz,'grassWrack',angle+2*rng()-1,.52+.58*rng(),.13,rng,'strandline');
+  }
+ }
+}
+
 export function strandWrack(land, x0,z0, tileSize, bay, sea, wrackCenter, sink) {
  const ox=land.x??0,oz=land.z??0;
  const a0=ax*(x0+ox)+az*(z0+oz),aMin=a0+az*tileSize,aMax=a0+ax*tileSize;

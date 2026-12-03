@@ -63,7 +63,7 @@ export function grainTravel(g,sea,land,sand,manual,recordRelease=false){
   g.exposureX=rx;g.exposureZ=rz;g.exposureDecay=decay;g.exposureLand=coast?.land;
  }
  const datum=(sea.seaLevel??0)*(g.exposure?.tideFactor??1);
- const cumulative=sea.shoreDeposits?.displacement(anchorBed,thickness*(relativeDensity-1),g.exposure?.waveFactor??1,slopeX*ux+slopeZ*uz)??0;
+ const cumulative=(grain.mobility??1)*(sea.shoreDeposits?.displacement(anchorBed,thickness*(relativeDensity-1),g.exposure?.waveFactor??1,slopeX*ux+slopeZ*uz)??0);
  if(releasing&&recordRelease){
   manual.depositOrigin=origin;manual.depositAtRelease=cumulative;
   manual.swashReleaseTime=sea.time;
@@ -71,7 +71,7 @@ export function grainTravel(g,sea,land,sand,manual,recordRelease=false){
  const rest=manual?Math.max(-DEPOSIT_REACH,Math.min(DEPOSIT_REACH,origin+cumulative-(releasing?cumulative:(manual.depositAtRelease??0)))):cumulative;
  const px=x+ux*rest,pz=z+uz*rest;
  const bed=heightAt(px,pz),water=sea.height(px,pz);
- let stroke=swashTravel(grain,bed,water,datum);
+ let stroke=(grain.mobility??1)*swashTravel(grain,bed,water,datum);
  if(stroke>0&&heightAt(px+ux*stroke,pz+uz*stroke)>water){
   let lo=0,hi=stroke;
   for(let i=0;i<6;i++){
@@ -99,7 +99,7 @@ export function bedloadPose(load,sea,land,sand,manual){
  const heightAt=(px,pz)=>bedloadHeight(land,sand,px,pz);
  const travel=grainTravel(g,sea,land,sand,manual,true);
  if(!travel)return pose.identity();
- const rollFraction=Math.min(1,2.1*(thickness/length)**1.3);
+ const rollFraction=grain.roll??Math.min(1,2.1*(thickness/length)**1.3);
  const angle=travel*rollFraction/(.5*Math.sqrt(length*thickness));
  const c=Math.cos(angle),s=Math.sin(angle),pivot=parts[0].source;
  let restBottom=Infinity,rotatedBottom=Infinity;
