@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coastal playback endurance</title>
+<style>
+ body{background:#15222a;color:#e0ebef;font:15px system-ui;margin:1rem}
+ main{max-width:940px;margin:auto}button,select{font:inherit;padding:.45em;margin:3px}
+ iframe{border:0;width:540px;height:360px;max-width:100%}
+ pre{font-size:13px;tab-size:6;white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer}
+ #status{font-weight:600}#rows{overflow:auto;white-space:pre}
+</style>
+<main>
+<h2>Coastal playback endurance</h2>
+<p>One scene per run. The first lap includes first-use costs. Later laps compare each view with lap two. Keep this tab visible. Reloading keeps the last checkpoint for each scene in this tab.</p>
+<label>Run length <select id="length"><option value="2">Quick · 2 × 48 frames</option><option value="4">Comparison · 4 × 96 frames</option><option value="6">Repeated · 6 × 240 frames</option><option value="20">Extended · 20 × 480 frames</option></select></label>
+<button id="studio">Shell Island Beach</button><button id="sand">Sand Lab</button><button id="stop" disabled>Stop</button>
+<p id="status" role="status">Idle. No graphics work on load.</p>
+<div id="preview"></div><pre id="rows"></pre>
+<details><summary>Shell Island checkpoints</summary><pre id="studioLog"></pre></details>
+<details><summary>Sand Lab checkpoints</summary><pre id="sandLog"></pre></details>
+</main>
+<script type="module" src="./coastal-endurance.js"></script>
