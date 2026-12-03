@@ -85,3 +85,12 @@ test('floating wrack preserves world positions across camera motion, drifts and 
  sea.coastal={land:{...coast.land,shoreDistance:()=>52}};
  assert.equal(positions(0).length,0);
 });
+
+test('an organic coast opens with a wake of preceding crests without changing live wave heights',()=>{
+ const sea=new WindSea(8,65),clean=new WindSea(8,65);
+ sea.coastal=clean.coastal=coast;sea.organicLoad=.65;
+ sea.sampleTime(0);clean.sampleTime(0);
+ for(const frame of [sea.foamHistory.current,sea.foamHistory.previous])assert.ok(Math.max(...frame)>.15);
+ assert.equal(Math.max(...clean.foamHistory.current),0);
+ for(const [x,z] of [[0,0],[3,-7],[-13,44]])assert.equal(sea.height(x,z),clean.height(x,z));
+});

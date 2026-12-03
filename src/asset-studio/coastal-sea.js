@@ -55,12 +55,24 @@ export class FoamHistory{
   // Mipmaps then average already breaking crests, including subpixel ones.
   this.breaking=new Uint8Array(4*n*n);
  }
- step(sea,t){
-  const hz=6,tick=Math.floor(t*hz),band=this.band,n=this.n;
+ step(sea,t,band=this.band){
+  const hz=6,tick=Math.floor(t*hz),n=this.n;
+  const lifetime=1.1+5.4*sea.organicLoad;
+  if(band===this.band&&sea.organicLoad>0&&sea.speed>0&&
+    (tick<this.last||tick-this.last>6*lifetime*hz)){
+   // Replay recent crests into the foam buffers, without stepping the world
+   // or replacing the two live spectrum frames used by rendering and physics.
+   const past=Object.create(band);
+   past.frames=band.frames.map(a=>new Float32Array(a.length));
+   past.imag=new Float32Array(band.imag.length);past.frame=-Infinity;
+   this.last=-Infinity;
+   for(let k=tick-Math.ceil(4*lifetime*hz);k<tick;k+=3){
+    past.sampleTime(k/hz);this.step(sea,k/hz,past);
+   }
+  }
   this.mix=t*hz-tick;
   if(this.last===tick)return;
   [this.previous,this.current]=[this.current,this.previous];
-  const lifetime=1.1+5.4*sea.organicLoad;
   const elapsed=(tick-this.last)/hz,reset=elapsed<=0||elapsed>6*lifetime;
   if(reset||!sea.organicLoad)this.previous.fill(0);
   this.last=tick;this.version++;

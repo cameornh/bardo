@@ -820,7 +820,7 @@ export class WetlandReeds{
    const moveDist=this.prevCamPos.distanceTo(camera);
    eye.getWorldDirection(this.currCamDir);
    const angCos=Math.max(-1,Math.min(1,this.prevCamDir.dot(this.currCamDir)));
-   instSpeed=moveDist/dt+2.5*(Math.acos(angCos)/dt);
+   instSpeed=(moveDist+2.5*Math.acos(angCos))/rawDt;
    this.prevCamDir.copy(this.currCamDir);
   }else{
    this.prevCamPos=new T.Vector3();
@@ -830,7 +830,7 @@ export class WetlandReeds{
    this.currCamDir.copy(this.prevCamDir);
   }
   this.prevCamPos.copy(camera);
-  this.smoothSpeed=(this.smoothSpeed??0)+(instSpeed-(this.smoothSpeed??0))*(1-Math.exp(-dt/0.14));
+  this.smoothSpeed=(this.smoothSpeed??0)+(instSpeed-(this.smoothSpeed??0))*(1-Math.exp(-rawDt/0.14));
   const speedScale=cameraCoarseningFactor(this.smoothSpeed);
   this.uniforms.lodSpeedScale.value=speedScale;
 

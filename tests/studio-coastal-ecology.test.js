@@ -1276,3 +1276,16 @@ test('wildlife samples an edited beach height exactly once across view and simul
  assert.equal(next.height(3, 7), 2);
  assert.equal(calls, 1);
 });
+
+test('generated food supplies follow the selected calendar phase before the first live hour',()=>{
+ const start=solarHour=>{
+  const sim=new CoastalEcologySim();
+  sim.reset(2187,{...DEFAULT_COASTAL_CLIMATE,dayOfYear:1,solarHour});
+  return sim.snapshot();
+ };
+ const dawn=start(6),evening=start(18);
+ assert.deepEqual(dawn,start(6));
+ assert.equal(dawn.ecoHours,0);assert.equal(dawn.energyFlow.births,0);
+ assert.ok(Math.abs(dawn.resources.plankton-evening.resources.plankton)>.1);
+ assert.ok(Object.values(dawn.guilds).every(v=>v>0&&Number.isFinite(v)));
+});

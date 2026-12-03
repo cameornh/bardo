@@ -295,6 +295,10 @@ export class Wetland {
   this.seed = seed >>> 0;
   this.sandMaterial = sandMaterial;
   this.setClimate(climate, sandMaterial);
+  // Loose shoreline objects inherit the habitat at world generation. A tide
+  // changes their transport, not the identity of the contents of a tile.
+  this.depositionHabitat=Object.create(this);
+  this.depositionHabitat.setClimate(this.climate,sandMaterial);
   const rng = randomSequence(this.seed);
   const along0 = (rng() - 0.5) * 16000;
   const cross0 = 50;

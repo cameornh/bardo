@@ -22,7 +22,7 @@ export class CoastalEcologySim {
   this.reset();
  }
 
- reset(seed = 2187) {
+ reset(seed = 2187, climate = null) {
   this.seed = seed >>> 0;
   this.ecoHours = 0;
   this.energyFlow = {captures: 0, births: 0, deaths: 0, carcassRecycle: 0};
@@ -53,6 +53,18 @@ export class CoastalEcologySim {
    rays: 1.0,
    coastalSharks: 1.0
   };
+  if(climate){
+   // Evaluate the food web over preceding light/dark cycles, finishing at
+   // the selected season and solar hour without advancing the player clock.
+   const past={...DEFAULT_COASTAL_CLIMATE,...climate},day=past.dayOfYear,hour=past.solarHour;
+   for(let back=96;back>0;back--){
+    const h=hour-back+.5;
+    past.solarHour=(h%24+24)%24;
+    past.dayOfYear=1+((day-1+Math.floor(h/24))%366+366)%366;
+    this.step(1,past);
+   }
+   this.ecoHours=0;
+  }
  }
 
  forcing(climate = DEFAULT_COASTAL_CLIMATE, wind = null) {

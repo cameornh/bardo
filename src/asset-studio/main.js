@@ -333,6 +333,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  const landscapeSeed=library.world.wetlandSeed;
  if(sand.landscape?.seed!==landscapeSeed)sand.landscape=Number.isInteger(landscapeSeed)?new Wetland(landscapeSeed,library.world.climate,view.groundSurface):null;
  else sand.landscape?.setClimate(library.world.climate,view.groundSurface);
+ if(groundKind===1)sand.prepareCoast(view.groundSurface);
  view.setLandscape(groundKind===1?sand.landscape:null,library);
  const atm=view.applyClimate(mode==='world'&&groundKind===1?library.world.climate:null,view.groundSurface);
  syncClimateUI(atm);

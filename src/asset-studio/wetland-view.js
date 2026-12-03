@@ -410,14 +410,14 @@ export class WetlandView{
    s.slopeX=(land.height(s.x+0.4,s.z)-y)/0.4;
    s.slopeZ=(land.height(s.x,s.z+0.4)-y)/0.4;
   }
-  this.props.crownsForTile=(tx,tz)=>{
-   const nearby=this.reeds.tiles.get(tx+','+tz)??land.crowns(tx,tz,assets).filter(s=>this.reeds.placed.every(p=>Math.hypot(p.x-s.x,p.z-s.z)>1.1));
+  this.props.crownsForTile=(tx,tz,habitat=land)=>{
+   const nearby=habitat.crowns(tx,tz,assets).filter(s=>this.reeds.placed.every(p=>Math.hypot(p.x-s.x,p.z-s.z)>1.1));
    const placedHere=this.reeds.placed.filter(p=>Math.floor(p.x/REED_TILE)===tx&&Math.floor(p.z/REED_TILE)===tz);
    return placedHere.length?nearby.concat(placedHere.map(p=>({...p,speciesId:assets[p.variant]?.speciesId}))):nearby;
   };
   this.props.configure();
   if(this._faunaSeed!==land.seed){
-   this.ecology.reset(land.seed);
+   this.ecology.reset(land.seed,climate);
    this.fauna.configure(land);
    this._lastSimClock=undefined;
    this._faunaSeed=land.seed;
@@ -478,9 +478,9 @@ export class WetlandView{
   const simClock=view.activePhysics?view.activePhysics.time:(view.sea?.time??(typeof performance!=='undefined'?performance.now()*.001:time));
   this.clouds.update(this.land,this.airClimate,wind,this.weather,simClock,view.camera.position);
   this.reeds.uniforms.marineAir.value.copy(this.clouds.uniforms.marineAir.value);
-  const rawDt=this._lastSimClock===undefined?.016:(simClock-this._lastSimClock);
+  const rawDt=simClock-(this._lastSimClock??simClock);
   this._lastSimClock=simClock;
-  const dt=rawDt>0?Math.min(.08,rawDt):.016;
+  const dt=Math.max(0,Math.min(.08,rawDt));
   const sandTerrain=view.activePhysics?.sandTerrain||null;
   this.updateSandPatch(sandTerrain,!!view.groundMaterial.uniforms.granular?.value);
   this.reeds.update(this.land,view.camera,wind,time,view,dt,sandTerrain);

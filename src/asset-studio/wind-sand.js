@@ -30,15 +30,33 @@ export class WindSand{
    this.bed[index(x,z)]=BASE+.011*rough;
   }
   this.grains=[];this.credit=0;this.seed=1733;this.version=0;this.clock=0;this.lastWindSpeed=0;
+  this.depositionSeed=null;this.depositedBed=null;
+ }
+ prepareCoast(material){
+  const land=this.landscape,climate=land?.depositionHabitat?.climate;
+  if(!climate||!material||land.seed===this.depositionSeed)return;
+  this.depositionSeed=land.seed;
+  if(climate.prevailingWindSpeed<=entrainment(material))return;
+  // Start near a steady flux of sand across the windward and sheltered faces.
+  // Under a given flux, faster-eroding patches carry a thinner mobile layer.
+  let total=0;
+  for(let i=0;i<this.bed.length;i++)total+=this.bed[i]=1/(1+.86*this.substrate[i]);
+  const scale=BASE*this.bed.length/total;
+  for(let i=0;i<this.bed.length;i++)this.bed[i]*=scale;
+  // Include slope, lee shelter and diffusion using the ordinary conservative
+  // transfer. Its advective and diffusive fluxes share the same excess factor.
+  const heading=climate.prevailingWindHeading*Math.PI/180,wx=Math.cos(heading),wz=Math.sin(heading);
+  for(let i=0;i<240;i++)this.transfer(wx,wz,1,material,5);
+  this.depositedBed=this.bed.slice();
  }
  random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
  height(x,z){return this.driftHeight(x,z)+(this.landscape?.height(x,z)??0);}
- driftHeight(x,z){
+ driftHeight(x,z,bed=this.bed){
   if(this.landscape){x+=driftOffsetX(z);z+=driftOffsetZ(x);}
-  return this.transportHeight(x,z);
+  return this.transportHeight(x,z,bed);
  }
- transportHeight(x,z){
-  const u=x/CELL,v=z/CELL,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,h=this.bed;
+ transportHeight(x,z,h=this.bed){
+  const u=x/CELL,v=z/CELL,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
   return (1-b)*((1-a)*h[index(i,j)]+a*h[index(i+1,j)])+b*((1-a)*h[index(i,j+1)]+a*h[index(i+1,j+1)])-BASE;
  }
  transfer(windX,windZ,excess,mat,dt){
@@ -64,6 +82,7 @@ export class WindSand{
  }
  advance(dt,wind,material){
   if(dt<=0)return;
+  this.prepareCoast(material);
   this.lastWindSpeed=wind?.speed||0;
   const angle=wind.heading*Math.PI/180,wx=Math.cos(angle),wz=Math.sin(angle);
   const excess=Math.min(70,Math.max(0,wind.speed-entrainment(material)));

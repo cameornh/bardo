@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {seedLibrary,stamp,transform,validateLibrary,MAX_WIND_SPEED} from '../src/asset-studio/model.js';
 import {WindSea,MAX_PARCELS} from '../src/asset-studio/ocean.js';
-import {WindSand,SAND_CAP} from '../src/asset-studio/wind-sand.js';
+import {WindSand,SAND_CAP,entrainment} from '../src/asset-studio/wind-sand.js';
+import {Wetland} from '../src/asset-studio/wetland.js';
 import {StudioPhysics} from '../src/asset-studio/physics.js';
 import {jointDefaults} from '../src/asset-studio/physics-data.js';
 
@@ -75,4 +76,21 @@ test('authoring preview can generate spray on a placed part before physics start
  let contact=false;
  for(let i=0;i<480;i++){preview.advance(sea);sea.advance(dt);contact||=sea.drops.some(d=>!d.windCrest&&d.x<-.5);}
  assert.ok(contact);
+});
+
+test('coastal sand opens in balance with its prevailing wind and conserves its mobile bed',()=>{
+ const land=new Wetland(2187),mat=seedLibrary().materials.find(m=>m.id==='sand');
+ const warm=new WindSand(land),cold=new WindSand(land);
+ const total=a=>a.reduce((sum,x)=>sum+x,0);
+ warm.prepareCoast(mat);
+ const start=warm.bed.slice();warm.prepareCoast(mat);
+ assert.deepEqual(warm.bed,start);
+ assert.ok(Math.abs(total(warm.bed)-total(cold.bed))<1e-8);
+ const angle=land.climate.prevailingWindHeading*Math.PI/180,excess=land.climate.prevailingWindSpeed-entrainment(mat);
+ const change=sand=>{
+  const initial=sand.bed.slice();
+  for(let i=0;i<600;i++)sand.transfer(Math.cos(angle),Math.sin(angle),excess,mat,.1);
+  return Math.sqrt(sand.bed.reduce((sum,h,i)=>sum+(h-initial[i])**2,0)/initial.length);
+ };
+ assert.ok(change(warm)<.35*change(cold),'the first minute no longer builds the bed from almost flat');
 });

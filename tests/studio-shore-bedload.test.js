@@ -40,7 +40,7 @@ test('natural Shell Island swash rolls a complete shell, including its shadow ge
   if(p.groups?.[g.id]?.x===g.x)return (tx+dx)+','+(tz+dz);
  }})();
  assert.ok(actualKey);
- props.tiles.set(actualKey,tile);props.lastSeed=land.seed;props.lastSea=0;
+ props.tiles.set(actualKey,tile);props.lastSeed=land.seed;
  let peak=0,peakTime,returned=false,changedAxes=false,prev;
  for(let i=0;i<=180;i++){
   sea.sampleTime(i/12);props.update(land,camera,0);
@@ -60,8 +60,9 @@ test('natural Shell Island swash rolls a complete shell, including its shadow ge
  sea.sampleTime(peakTime);props.update(land,camera,0);
  const before={...g.load.pose},local=g.load.parts[0].source;
  const item=tile.items[g.itemIndices[0]];
- const above=new T.Vector3(item.x+before.dx,item.y+before.dy+.2,item.z+before.dz);
- const hit=props.pick(new T.Ray(above,new T.Vector3(0,-1,0)));
+ // A strand of wrack overhangs this deposited shell. Aim through its exposed side.
+ const side=new T.Vector3(item.x+before.dx,item.y+before.dy+(g.shift??0),item.z+before.dz-.2);
+ const hit=props.pick(new T.Ray(side,new T.Vector3(0,0,1)));
  assert.ok(hit&&hit.materialId==='shell-calc');
  // Leaving and revisiting the site at the same ocean time has no effect.
  camera.position.addScalar(600);camera.updateMatrixWorld();props.update(land,camera,0);
@@ -78,4 +79,41 @@ test('natural Shell Island swash rolls a complete shell, including its shadow ge
  assert.equal(loaded.load.pose.travel,before.travel);
  assert.ok(loaded.load.parts[0].source.cy>local.cy+.9);
  props.endGrab();props.dispose();
+});
+
+test('successive waves sort and retain deposits through flood, ebb, a pause and a calm spell',()=>{
+ const sea=new WindSea(7,65);sea.coastal={land:new Wetland(2187)};
+ const rest=weight=>sea.shoreDeposits.displacement(.04,weight,.82,.11);
+ const sample=(t,level)=>{sea.seaLevel=level;sea.shoreDeposits.advance(t,level);};
+ sample(0,0);
+ const start=rest(.01),heavyStart=rest(.24);
+ assert.ok(start>.2,'shoreline is already sorted at the first sample');
+ for(let t=1;t<=160;t++)sample(t,.18*Math.min(1,t/40));
+ const high=rest(.01);
+ assert.ok(high-start>1);
+ assert.ok(Math.abs(rest(.24)-heavyStart)<(high-start)*.65);
+ for(let i=0;i<30;i++)sample(160,.18);
+ assert.equal(rest(.01),high);
+ for(let t=161;t<=320;t++)sample(t,.18-.30*Math.min(1,(t-160)/80));
+ const low=rest(.01);
+ assert.ok(high-low>.5&&low-start>.15);
+ assert.equal(sea.shoreDeposits.displacement(2,.01,.82,.11),0,'dry berm does not creep');
+ sea.setWind(0,65);
+ for(let t=321;t<=540;t++)sample(t,-.12);
+ assert.ok(Math.abs(rest(.01)-low)<1e-6,'calm water leaves the sorted material in place');
+});
+
+test('tidal changes preserve the identities and source beds of newly streamed shoreline pieces',()=>{
+ const land=new Wetland(2187);
+ const identify=(x,z)=>(coastalPropsForTile(land,x,z).groups??[]).filter(g=>g.grain)
+  .map(({id,x,z,baseH,grain})=>[id,x,z,baseH,grain.thickness]);
+ const tiles=[];
+ for(let z=-4;z<=4&&tiles.length<3;z++)for(let x=-4;x<=4&&tiles.length<3;x++){
+  const grains=identify(x,z);if(grains.length)tiles.push({x,z,grains});
+ }
+ assert.equal(tiles.length,3);
+ for(const seaLevelOffset of [.45,-.37]){
+  land.setClimate({...land.climate,seaLevelOffset});
+  for(const tile of tiles)assert.deepEqual(identify(tile.x,tile.z),tile.grains);
+ }
 });

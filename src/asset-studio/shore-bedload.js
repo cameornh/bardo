@@ -1,9 +1,9 @@
-// A shallow swash sheet displaces loose bed material as it climbs the beach.
-// Solve its local excursion from the live water head. Evaluating an absolute
-// pose lets an infinite procedural coast keep moving through tile evictions.
+// Roll the whole piece about its deposited position under the current wave.
 import {INLAND_DIR_X,INLAND_DIR_Z} from './coastal-climate.js';
+import {DEPOSIT_REACH} from './shore-deposits.js';
 
-export const MAX_SWASH_TRAVEL=1.35;
+const STROKE_REACH=1.35;
+export const MAX_SWASH_TRAVEL=DEPOSIT_REACH+STROKE_REACH;
 
 export function looseGrain(length, thickness, relativeDensity, normal, bay) {
  const side=bay?-1:1;
@@ -25,7 +25,7 @@ export function swashTravel(grain, bed, water, stillWater) {
  const bedSlope=Math.max(0,grain.slopeX*grain.ux+grain.slopeZ*grain.uz);
  const mobility=1/(1+4.8*length*(relativeDensity-1));
  const run=mobility*excess/(.17+bedSlope)/(1+1.6*Math.max(0,meanDepth));
- return Math.sign(stroke)*MAX_SWASH_TRAVEL*Math.tanh(run/MAX_SWASH_TRAVEL);
+ return Math.sign(stroke)*STROKE_REACH*Math.tanh(run/STROKE_REACH);
 }
 
 function rotate(out,index,x,y,z,ux,uz,c,s){
@@ -35,34 +35,54 @@ function rotate(out,index,x,y,z,ux,uz,c,s){
 }
 
 function bedloadHeight(land,sand,x,z){
- return sand?.height?.(x,z)??(land.faunaHeight?.(x,z)??land.height(x,z))+(sand?.offset(x,z)??0);
+ const base=sand?.base??sand,substrate=land._baseLandForSand??land;
+ if(base?.driftHeight&&substrate.faunaHeight)return substrate.faunaHeight(x,z)+base.driftHeight(x,z)+(sand.offset?.(x,z)??0);
+ return sand?.height?.(x,z)??(land.faunaHeight?.(x,z)??land.height(x,z))+(sand?.offset?.(x,z)??0);
 }
 
 // Use the same excursion for the rolled geometry and animals sensing its motion.
 export function grainTravel(g,sea,land,sand,manual,recordRelease=false){
  const grain=g.grain;
  const x=g.x+(manual?.dx??0),z=g.z+(manual?.dz??0);
- const bed=g.baseH+(manual?.dy??0);
  if(!sea)return 0;
  const carried=manual?.swashHeld&&(manual.held||!manual.sleeping);
- const tide=sea.seaLevel??0;
- const datum=tide===0?0:tide*(sea.coastalAttenuation?.(x,z)?.tideFactor??1);
- const water=carried?0:sea.height(x,z);
- let travel=carried?manual.swashHeld.travel:swashTravel(grain,bed,water,datum);
- const {ux,uz}=grain;
+ if(carried)return manual.swashHeld.travel;
+ const {ux,uz,slopeX,slopeZ,thickness,relativeDensity}=grain;
  const heightAt=(px,pz)=>bedloadHeight(land,sand,px,pz);
- // Keep the leading edge on the wet side of raised banks and sand edits.
- if(!carried&&travel>0&&heightAt(x+ux*travel,z+uz*travel)>water){
-  let lo=0,hi=travel;
+ const releasing=manual?.swashHeld&&manual.swashReleaseTime===undefined;
+ const origin=releasing?manual.swashHeld.travel:(manual?.depositOrigin??0);
+ const rx=x+ux*origin,rz=z+uz*origin;
+ // A moved grain starts a new transport history on its new patch of bed.
+ // Ordinary dry grains use their immutable substrate elevation, so camera
+ // movement or an idle render cannot change a previous deposit.
+ const base=sand?.base??sand;
+ const anchorBed=manual?heightAt(rx,rz):g.baseH+(base?.depositedBed?base.driftHeight(rx,rz,base.depositedBed):0);
+ const coast=sea.coastal,decay=coast?.waveDecayLen;
+ if(g.exposureX!==rx||g.exposureZ!==rz||g.exposureDecay!==decay||g.exposureLand!==coast?.land){
+  g.exposure=sea.coastalAttenuation?.(rx,rz);
+  g.exposureX=rx;g.exposureZ=rz;g.exposureDecay=decay;g.exposureLand=coast?.land;
+ }
+ const datum=(sea.seaLevel??0)*(g.exposure?.tideFactor??1);
+ const cumulative=sea.shoreDeposits?.displacement(anchorBed,thickness*(relativeDensity-1),g.exposure?.waveFactor??1,slopeX*ux+slopeZ*uz)??0;
+ if(releasing&&recordRelease){
+  manual.depositOrigin=origin;manual.depositAtRelease=cumulative;
+  manual.swashReleaseTime=sea.time;
+ }
+ const rest=manual?Math.max(-DEPOSIT_REACH,Math.min(DEPOSIT_REACH,origin+cumulative-(releasing?cumulative:(manual.depositAtRelease??0)))):cumulative;
+ const px=x+ux*rest,pz=z+uz*rest;
+ const bed=heightAt(px,pz),water=sea.height(px,pz);
+ let stroke=swashTravel(grain,bed,water,datum);
+ if(stroke>0&&heightAt(px+ux*stroke,pz+uz*stroke)>water){
+  let lo=0,hi=stroke;
   for(let i=0;i<6;i++){
    const m=(lo+hi)/2;
-   if(heightAt(x+ux*m,z+uz*m)<=water)lo=m;else hi=m;
+   if(heightAt(px+ux*m,pz+uz*m)<=water)lo=m;else hi=m;
   }
-  travel=lo;
+  stroke=lo;
  }
+ let travel=rest+stroke;
  // When a handled piece comes to rest, take up its new wash continuously.
- if(!carried&&manual?.swashHeld){
-  if(recordRelease)manual.swashReleaseTime??=sea.time;
+ if(manual?.swashHeld){
   const t=Math.min(1,Math.max(0,(sea.time-(manual.swashReleaseTime??sea.time))/.45));
   travel+=(manual.swashHeld.travel-travel)*(1-t*t*(3-2*t));
   if(recordRelease&&t===1){delete manual.swashHeld;delete manual.swashReleaseTime;}

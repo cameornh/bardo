@@ -3,6 +3,7 @@ import {windAt} from './wind.js';
 import {crestFrame,crestLevel,lipPoint} from './breaking-wave.js';
 import {ShoreBreak} from './shore-break.js';
 import {Whitewater} from './whitewater.js';
+import {ShoreDeposits} from './shore-deposits.js';
 import {FoamHistory} from './coastal-sea.js';
 // A multiscale deep-water wind sea. Authoring units are metres and seconds.
 export const OCEAN_SIZE = 32, TILE_METRES = 40, WAVE_HZ = 20;
@@ -135,6 +136,7 @@ export class WindSea {
   const band=this.bands[1],seed=value?.land?.seed??(value?.land?0:null);
   if(seed===(band.swellSeed??null))return;
   band.swellSeed=seed;band.swell=seed===null?null:gulfWaves(band,seed);
+  this.shoreDeposits=band.swell?new ShoreDeposits(band):null;
   this.foamHistory=band.swell?new FoamHistory(N,band):null;
   band.frame=-Infinity;band.sampleTime(this.time??0);
  }
@@ -145,6 +147,7 @@ export class WindSea {
  sampleTime(t){
   const elapsed=t-this.time;
   this.time=t;this.updateAir();for(const band of this.bands)band.sampleTime(t);
+  this.shoreDeposits?.advance(t,this.seaLevel);
   if(this.foamHistory){
    this.driftX+=.019*this.airX*elapsed;this.driftZ+=.019*this.airZ*elapsed;
    this.foamHistory.step(this,t);
@@ -205,6 +208,7 @@ export class WindSea {
  reset(){
   this.mergedVolume=0;
   this.crests.length=0;this.whitewater.reset();this.release();this.breakTick=-1;this.serial=0;this.ripples.length=0;this.drops.length=0;
+  if(this.shoreDeposits)this.shoreDeposits.tick=null;
   if(this.foamHistory)this.foamHistory.last=-Infinity;
   this.sampleTime(0);this.driftX=0;this.driftZ=0;
  }
