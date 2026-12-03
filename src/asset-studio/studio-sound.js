@@ -1,3 +1,4 @@
+import {chorus,insectSounds} from './coastal-insects.js';
 import {Vector3} from 'three';
 import {workSound} from './sound-work.js';
 import {motionSound,surfaceSound,workLevel} from './sound-contacts.js';
@@ -189,6 +190,7 @@ export class StudioSound{
   this.localBeds={};
   this.activity=new StudioActivity();this.nextAnimals=-Infinity;
   this.nextTrace=-Infinity;this.nextBird=ctx.currentTime+2.6;
+  this.nextInsect=0;this.callTimes=new WeakMap();
   this.birdVoices=new WeakMap();this.phraseTimes=new Map();
  }
  async start(){
@@ -281,7 +283,7 @@ export class StudioSound{
   const key=[kind,wetMotion,loading,Math.round(drag*8),Math.round(timbre.grain*24),drive,Math.round(timbre.contact*64),Math.round(timbre.ring*64),band,variation,moisture,foot&&Math.round(foot.pad*16),foot&&Math.round(foot.roll*16)].join('/');
   let buffer=this.cache.get(key);
   if(!buffer){
-   const samples=synthesize(kind,mat,2**(band/3),17009+variation*7919,RATE,other,loading,2**(drive/2),foot);
+   const samples=synthesize(kind,mat,2**(band/3),17009+variation*7919,RATE,other,loading,2**(drive/2),foot,variation);
    buffer=this.ctx.createBuffer(1,samples.length,RATE);buffer.copyToChannel(samples,0);
    if(this.cache.size>=48)this.cache.delete(this.cache.keys().next().value);
    this.cache.set(key,buffer);
@@ -337,7 +339,7 @@ export class StudioSound{
    }
    this.room.listen(ear);endWallReturn(this.acoustics,this.response,ear,source,path);
   }
-  const airborne=!!submerged||kind==='breaker'||kind==='wingbeat'||birdSounds.has(kind.split('/')[0]);
+  const airborne=!!submerged||kind==='breaker'||kind==='wingbeat'||insectSounds.has(kind)||birdSounds.has(kind.split('/')[0]);
   let bus=airborne&&this.output?this.output.airBus:this.medium;
   if(kind==='breaker'&&this.surfAir)bus=this.surfAir;
   if(kind==='submerged-breaker'&&this.surfWater)bus=this.surfWater;
@@ -540,7 +542,32 @@ export class StudioSound{
    const cutoff=land?125+85*Math.exp(-depth/3):190+460*Math.exp(-depth/3);
    smooth(this.subsurf.filter.frequency,cutoff,t,.25);
   }
+  if(running&&fauna&&t>=this.nextInsect)this.updateInsects(fauna,ear,t,localSpeed);
   if(running&&view.garden?.fauna&&t>=this.nextBird)this.updateBirds(view.garden.fauna.sim,ear,t,localSpeed);
+ }
+ updateInsects(sim,ear,t,speed){
+  this.nextInsect=t+.55;
+  const climate=sim.land?.climate,eco=sim.ecology;
+  if(!climate||!eco?.insects||!sim.sectorRecords)return;
+  const activity=chorus(eco,climate,speed,this.view.garden.weather?.rainIntensity??0);
+  if(!Object.values(activity).some(Boolean))return;
+  let chosen,level=0,best=0;
+  for(const sector of sim.sectorRecords.values())for(const s of sector.callSites??[]){
+   const availability=activity[s.kind]-s.rank;
+   if(availability<=0||t<(this.callTimes.get(s)??0))continue;
+   const d=ear.distanceTo(s);
+   if(d>=15)continue;
+   const bed=sim.land.height(s.x,s.z),marsh=s.kind==='marsh-conehead';
+   const above=bed-(this.view.sea?.seaLevel??climate.seaLevelOffset??0);
+   if(above<(marsh?-.22:.03)||Math.abs(s.y-bed)>(marsh?1.1:.15))continue;
+   const gain=(marsh?.076:.055)*Math.min(1,availability*5)*clamp((15-d)/7,0,1);
+   if(gain>.008&&gain/(1+d)>best){chosen=s;level=gain;best=gain/(1+d);}
+  }
+  if(!chosen)return;
+  const variant=chosen.voice+3*clamp(Math.round((climate.airTemperature-16)/4),0,4);
+  this.play(chosen.kind,chosen,{},level,.04,variant);
+  this.callTimes.set(chosen,t+7+4*(1+this.random()));
+  this.nextInsect=t+2.8+1.2*(1+this.random());
  }
  updateBirds(sim,ear,t,localSpeed){
   // Neighbouring birds often enter escape together. Space the same

@@ -61,7 +61,22 @@ export function stepVisitors(visitors,dt,ctx){
  const heading=ctx.wind?.heading*PI/180;
  const windX=Number.isFinite(heading)?cos(heading)*ctx.wind.speed:ctx.windX;
  const windZ=Number.isFinite(heading)?sin(heading)*ctx.wind.speed:ctx.windZ;
+ const eco=ctx.ecology;
  for(const v of visitors){
+  // A school arrives together. Individual drifters occupy independent slots.
+  if(eco?.drifters){
+   const stock=eco.drifters[v.speciesId];
+   const supply=stock?stock.adult+.55*stock.young:
+    clamp((eco.waterTempC-14)/6,0,1)*Math.sqrt(eco.guilds.rays);
+   v.rank??=v.speciesId===ray?v.route/(2*PI):v.phase/(2*PI);
+   const target=clamp((supply-v.rank)*10+.5,0,1);
+   v.presence??=target;
+   v.presence+=(target-v.presence)*(1-Math.exp(-dt*.7));
+   if(stock){
+    v.fullSize??=v.size;
+    v.size=v.fullSize*(.68+.32*stock.adult/(stock.adult+stock.young+.001));
+   }
+  }
   if(v.speciesId===ray){
    v.route+=dt*.047;
    v.phase+=dt*4.2;
@@ -106,7 +121,8 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span){
   const r=v.size, distance=camera?hypot(camera.x-v.x,camera.y-v.y,camera.z-v.z):0;
   const reach=min(limit, r*185);
   if(distance>=reach||v.visibility<=0)continue;
-  const fade=v.visibility*min(1,(reach-distance)/(.22*reach));
+  const fade=v.visibility*(v.presence??1)*min(1,(reach-distance)/(.22*reach));
+  if(fade<.001)continue;
   const detail=distance<r*52, close=distance<r*23;
   const fx=cos(v.yaw),fz=sin(v.yaw), p=v.phase;
   const dry=v.state==='stranded', uw=dry?0:1;

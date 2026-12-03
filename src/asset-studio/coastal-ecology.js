@@ -1,3 +1,5 @@
+import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
+import {advanceInsects,initialInsects} from './coastal-insects.js';
 // Self-balancing macroscopic Gulf Coast barrier-island ecosystem solver calibrated to
 // St. Andrews State Park / Shell Island, Florida (30.13°N, 85.73°W).
 // Couples:
@@ -59,6 +61,9 @@ export class CoastalEcologySim {
  reset(seed = 2187, climate = null) {
   this.seed = seed >>> 0;
   this.ecoHours = 0;
+  const day=climate?.dayOfYear??DEFAULT_COASTAL_CLIMATE.dayOfYear;
+  this.insects=initialInsects(day);
+  this.drifters=initialDrifters(day);
   this.energyFlow = {captures: 0, births: 0, deaths: 0, carcassRecycle: 0, hatchlings: 0, immigrants: 0, emigrants: 0,
    withdrawn: 0, assimilated: 0, recycled: 0, exported: 0, stranded: 0, litter: 0, mineralized: 0, washedOut: 0};
   this.resources = {
@@ -583,6 +588,8 @@ export class CoastalEcologySim {
     const [lo, hi] = CYCLE_BOUNDS[k];
     this.cycles[k] = clamp(this.cycles[k] + h * k2.dC[k], lo, hi);
    }
+   advanceInsects(this,h,f2.season.day,f2);
+   advanceDrifters(this,h,f2);
    const pulseDecay = Math.exp(-0.45 * h);
    this.externalState.sandDisturbance *= pulseDecay;
    this.externalState.waterDisturbance *= pulseDecay;
@@ -713,6 +720,8 @@ export class CoastalEcologySim {
   return {
    seed: this.seed, externalState: {...this.externalState},
    ecoHours: this.ecoHours,
+   insects: structuredClone(this.insects),
+   drifters: structuredClone(this.drifters),
    waterTempC: this.waterTempC,
    airTempC: this.airTempC,
    sandTempC: this.sandTempC,

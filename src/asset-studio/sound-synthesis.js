@@ -1,3 +1,4 @@
+import {insectSignal,insectSounds} from './coastal-insects.js';
 import {footSignal,walkingFoot} from './sound-footfalls.js';
 import {waterImpactSignal} from './water-impact-sound.js';
 
@@ -87,8 +88,9 @@ function gullLongCall(random,rate){
  return out;
 }
 
-export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,loading=0,speed=1,foot=walkingFoot){
+export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,loading=0,speed=1,foot=walkingFoot,variant=0){
  const random=noiseGenerator(seed), {hard}=acousticMaterial(material);
+ if(insectSounds.has(kind))return insectSignal(kind,random,rate,variant);
  const fluid=material.phase==='liquid'?material:other;
  if(kind==='splash'||kind.startsWith('splash/')){
   const [,type='entry',medium]=kind.split('/');

@@ -1,3 +1,4 @@
+import {seedCallSites} from './coastal-insects.js';
 import {seedVisitors,stepVisitors,drawVisitors} from './gulf-visitors.js';
 import {archiveSector, exchange, openSector, rememberSector} from './coastal-population.js';
 import {advanceGaze} from './animal-attention.js';
@@ -1300,6 +1301,7 @@ export class CoastalFaunaSim {
     });
    }
    const saved=this.archive.get(secKey);
+   this.sectorRecords.get(secKey).callSites=seedCallSites(land,worldAtShore,aMid,swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,822)));
    this.sectorRecords.get(secKey).visitors=(saved && this.bioHours-saved.hour<24 ? saved.visitors : null)
     ??seedVisitors(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,727)));
    finishSector();
