@@ -26,7 +26,7 @@ export class OceanView{
   this.foamTexture=waveTexture();this.breakingTexture=waveTexture();
   fillFoamDetail(this.foamTexture.image.data,N);
   this.uniforms={environment,
-   coastalSolarY:{value:1},marineShadow:{value:null},cloudDriftKm:{value:new THREE.Vector2()},marineSun:{value:new THREE.Vector3()},marineSkyShift:{value:new THREE.Vector2()},marineSky:{value:null},marineMirrorDepth:{value:null},marineHorizon:{value:new THREE.Color()},marineZenith:{value:new THREE.Color()},
+   coastalSolarY:{value:1},marineShadow:{value:null},cloudDriftKm:{value:new THREE.Vector2()},moonDir:{value:new THREE.Vector3()},moonParams:{value:new THREE.Vector4()},marineSun:{value:new THREE.Vector3()},marineSkyShift:{value:new THREE.Vector2()},marineSky:{value:null},marineMirrorDepth:{value:null},marineHorizon:{value:new THREE.Color()},marineZenith:{value:new THREE.Color()},
    windWhitecaps:{value:0},foamHistory:{value:this.foamTexture},breakingCoverage:{value:this.breakingTexture},seaLife:{value:new THREE.Vector4()},surfaceDrift:{value:new THREE.Vector2()},
    sunDirection:sunDirection??{value:new THREE.Vector3(-.6,1,.5).normalize()},
    sunColor:sunColor??{value:new THREE.Color(1.1,1.02,.88)},

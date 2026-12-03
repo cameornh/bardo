@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {cloudSkyGLSL} from './coastal-clouds.js';
 import {coastalAirColumn} from './coastal-air.js';
-import {partitionDaylight,balanceSkylight,surfaceIlluminant} from './coastal-irradiance.js';
+import {coastalMoon,partitionDaylight,balanceSkylight,surfaceIlluminant} from './coastal-irradiance.js';
 import {projectSH} from '../sh.js';
 
 const DEG = Math.PI / 180;
@@ -37,6 +37,7 @@ const CLIMATE_RANGES = [
  ['latitude', -89, 89],
  ['dayOfYear', 1, 366],
  ['solarHour', 0, 24],
+ ['lunarHours', 0, Number.MAX_SAFE_INTEGER],
  ['airTemperature', -30, 55],
  ['relativeHumidity', 0.02, 1],
  ['precipitation', 0.05, 5],
@@ -229,35 +230,18 @@ export function seasonalRegime(dayOfYear = 155, airTemperature = null) {
  };
 }
 
-const MOON_SYNODIC_DAYS = 29.530588;
-const MOON_TROPICAL_DAYS = 27.32166;
 const MOON_PHASE_LABELS = ['New', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous', 'Full', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
 
 // Synodic lunar astronomy matched to the St. Andrews world compass (+X East, +Z North)
 // and spring-neap beat alignment.
 export function lunarGeometry(climate = DEFAULT_COASTAL_CLIMATE, ecoHours = 0) {
- const c = normalizeClimate(climate);
- const totalHours = (c.dayOfYear - 1) * 24 + c.solarHour + (ecoHours || 0);
- const totalDays = totalHours / 24;
- const phase = (((totalDays + 4.2) % MOON_SYNODIC_DAYS) + MOON_SYNODIC_DAYS) % MOON_SYNODIC_DAYS / MOON_SYNODIC_DAYS;
- const illumination = clamp(0.5 * (1 - Math.cos(TAU * phase)), 0, 1);
+ const {moonDirection,phase,illumination}=coastalMoon(normalizeClimate(climate),ecoHours);
  const springNeap = clamp(0.5 + 0.5 * Math.cos(2 * TAU * phase), 0, 1);
- const lat = c.latitude * DEG;
- const moonDecl = 23.4 * DEG * Math.sin(TAU * (totalDays + 1.5) / MOON_TROPICAL_DAYS);
- const solarHourAngle = 15 * (c.solarHour - 12) * DEG;
- const lunarHourAngle = solarHourAngle - TAU * phase;
- const sinEl = clamp(Math.sin(lat) * Math.sin(moonDecl) + Math.cos(lat) * Math.cos(moonDecl) * Math.cos(lunarHourAngle), -1, 1);
- const el = Math.asin(sinEl);
- const cosEl = Math.max(1e-5, Math.cos(el));
- const cosAz = clamp((Math.sin(moonDecl) - Math.sin(lat) * sinEl) / (Math.cos(lat) * cosEl), -1, 1);
- let az = Math.acos(cosAz);
- if (Math.sin(lunarHourAngle) > 0) az = TAU - az;
- const horiz = Math.cos(el);
- const rawDir = [horiz * Math.sin(az), sinEl, horiz * Math.cos(az)];
- const norm = Math.hypot(rawDir[0], rawDir[1], rawDir[2]) || 1;
+ const el=Math.asin(clamp(moonDirection[1],-1,1));
+ const az=(Math.atan2(moonDirection[0],moonDirection[2])+TAU)%TAU;
  const phaseIdx = Math.floor((phase * 8 + 0.5) % 8);
  return {
-  moonDirection: [rawDir[0] / norm, rawDir[1] / norm, rawDir[2] / norm],
+  moonDirection,
   elevationDeg: el / DEG,
   azimuthDeg: az / DEG,
   phase,
@@ -495,16 +479,11 @@ export function coastalSkyMaterial(uniforms = {}) {
     gl_Position=vec4(clip.xy,min(clip.z,clip.w*.999999),clip.w);
    }`,
   fragmentShader: `
-   uniform vec3 sunDirection,sunColor,skyZenith,skyHorizon,hazeColor,moonDir,lightningDir;
-   uniform vec4 stormParams,moonParams;
+   uniform vec3 sunDirection,sunColor,skyZenith,skyHorizon,hazeColor,lightningDir;
+   uniform vec4 stormParams;
    uniform vec2 cloudDrift;
    uniform float cloudCover,skyTime,lightningFlash;
    varying vec3 worldDir;
-   float skyHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
-   float skyNoise(vec2 p){
-    vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-    return mix(mix(skyHash(i),skyHash(i+vec2(1,0)),f.x),mix(skyHash(i+vec2(0,1)),skyHash(i+vec2(1,1)),f.x),f.y);
-   }
    ${cloudSkyGLSL}
    void main(){
     vec3 d=normalize(worldDir);
@@ -528,40 +507,18 @@ export function coastalSkyMaterial(uniforms = {}) {
 
     // Night starfield & synodic phase-shaded Moon disc
     float nightVis=clamp(moonParams.z,0.,1.);
+    vec3 skyBeforeStars=col;
     if(d.y>.02&&nightVis>.02){
-     vec3 skyBeforeStars=col;
-     float clearNight=nightVis;
-     if(clearNight>.02){
       vec2 starUV=d.xz/max(.12,d.y+.18)*48.;
       vec2 sc=floor(starUV),sf=fract(starUV)-.5;
       float sr=skyHash(sc);
       if(sr>.965){
        float twinkle=.75+.25*sin(skyTime*2.1+sr*120.);
        float star=smoothstep(.22,.02,length(sf))*pow((sr-.965)/.035,1.5)*twinkle;
-       col+=vec3(.78,.86,1.02)*star*clearNight*.52*smoothstep(.04,.35,d.y);
+       col+=vec3(.78,.86,1.02)*star*nightVis*.52*smoothstep(.04,.35,d.y);
       }
-     }
-     vec3 mD=normalize(moonDir);
-     if(mD.y>-.02){
-      float mMu=max(0.,dot(d,mD));
-      vec3 halo=vec3(.55,.68,.92)*pow(mMu,120.)*nightVis*(.08+.22*moonParams.x);
-      col+=halo;
-      float mDisc=smoothstep(.99955,.99966,mMu)*smoothstep(-.01,.05,d.y);
-      if(mDisc>.001){
-       vec3 mRef=abs(mD.y)>.92?vec3(1.,0.,0.):vec3(0.,1.,0.);
-       vec3 mT=normalize(cross(mRef,mD)),mB=cross(mD,mT);
-       vec2 mOff=vec2(dot(d,mT),dot(d,mB))/.0285;
-       float mR2=clamp(dot(mOff,mOff),0.,1.);
-       vec3 sphereN=normalize(-mD*sqrt(max(0.,1.-mR2))+mT*mOff.x+mB*mOff.y);
-       float sunlit=smoothstep(-.12,.22,dot(sphereN,sunD));
-       float mare=.82+.18*skyNoise(mOff*6.5);
-       // The Moon occludes stars across its entire disc. Atmospheric
-       // light and the local halo still reach us over the unlit face.
-       vec3 litFace=vec3(.82,.87,.96)*.98*mare*1.45;
-       col=mix(col,mix(skyBeforeStars+halo,litFace,sunlit),mDisc);
-      }
-     }
     }
+    col=marineMoon(d,skyBeforeStars,col,0.);
 
     if(d.y<0.)col=mix(hazeColor,skyHorizon*.55,clamp(-d.y*3.,0.,1.));
     vec4 atmosphere=cloudSky(d);

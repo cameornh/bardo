@@ -69,7 +69,37 @@ export const airPathGLSL=`
 export const cloudSkyGLSL=`
  uniform sampler2D marineSky;
  uniform vec2 marineSkyShift;
- uniform vec3 marineSun;
+ uniform vec3 marineSun,moonDir;
+ uniform vec4 moonParams;
+   float skyHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
+   float skyNoise(vec2 p){
+    vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+    return mix(mix(skyHash(i),skyHash(i+vec2(1,0)),f.x),mix(skyHash(i+vec2(0,1)),skyHash(i+vec2(1,1)),f.x),f.y);
+   }
+
+ // The sun sets the direction of the bright limb. The lunar clock sets
+ // the illuminated fraction even when the solar hour is edited manually.
+ vec3 marineMoon(vec3 d,vec3 sky,vec3 stars,float roughness){
+  if(d.y<=0.||moonDir.y<-.03)return stars;
+  float mu=clamp(dot(d,moonDir),0.,1.);
+  if(mu<.9)return stars;
+  float night=moonParams.z;
+  float lit=moonParams.x;
+  vec3 halo=vec3(.55,.68,.92)*pow(mu,120.)*night*.30*lit;
+  float disc=smoothstep(.99955,.99966,mu)*smoothstep(0.,.023,d.y);
+  if(disc<=0.)return stars+halo;
+  vec3 tangent=normalize(cross(abs(moonDir.x)>.95?vec3(0.,1.,0.):vec3(1.,0.,0.),moonDir));
+  vec3 up=cross(moonDir,tangent);
+  vec2 uv=vec2(dot(d,tangent),dot(d,up))/.0285;
+  vec2 light=vec2(dot(marineSun,tangent),dot(marineSun,up));
+  float rim=dot(uv,light)/max(.0001,length(light));
+  float incidence=(2.*lit-1.)*sqrt(max(0.,1.-dot(uv,uv)))+2.*sqrt(max(0.,lit*(1.-lit)))*rim;
+  float sunlight=smoothstep(-.065,.095,incidence)*smoothstep(0.,.005,lit);
+  float mare=.82+.18*skyNoise(uv*6.5);
+  float daylight=smoothstep(-.08,.18,marineSun.y);
+  vec3 face=sky+halo+vec3(.82,.87,.96)*mare*mix(1.42,.57,daylight)*sunlight;
+  return mix(stars+halo,face,disc*(1.-smoothstep(.12,.56,roughness)));
+ }
  // Resolve the solar core separately from the coarser moving cloud map.
  // Its apparent brightness survives long after direct irradiance weakens.
  vec3 lowSunDisc(vec3 d,float roughness,float visibility){
@@ -95,7 +125,7 @@ export const cloudSkyGLSL=`
   vec3 clear=mix(horizon,zenith,pow(clamp(d.y,0.,1.),.48));
   float mip=log2(1.+96.*roughness*roughness);
   vec4 sky=textureLod(marineSky,cloudDirection(d),mip);
-  return sky.rgb+sky.a*clear+lowSunDisc(d,roughness,sky.a);
+  return sky.rgb+sky.a*marineMoon(d,clear,clear,roughness)+lowSunDisc(d,roughness,sky.a);
  }`;
 const shadowFragment=`varying vec2 coord;uniform vec3 sunDirection;${densityGLSL}
  void main(){
@@ -226,7 +256,7 @@ export class CoastalCloudVolume {
   this.sky=target(512,160,renderer?.extensions?.has('EXT_color_buffer_float'));
   this.sky.texture.generateMipmaps=true;this.sky.texture.minFilter=T.LinearMipmapLinearFilter;
   this.bakedDrift=new T.Vector2();
-  this.uniforms={marineSun:sky.sunDirection,cloudProjection:receivers.cloudProjection??{value:new T.Vector4()},marineSkyShift:{value:new T.Vector2()},marineSky:{value:this.sky.texture},marineShadow:receivers.marineShadow??{value:null},
+  this.uniforms={moonDir:sky.moonDir,moonParams:sky.moonParams,marineSun:sky.sunDirection,cloudProjection:receivers.cloudProjection??{value:new T.Vector4()},marineSkyShift:{value:new T.Vector2()},marineSky:{value:this.sky.texture},marineShadow:receivers.marineShadow??{value:null},
    cloudDriftKm:receivers.cloudDriftKm??{value:new T.Vector2()},marineAir:{value:new T.Vector4()}};
   this.uniforms.marineShadow.value=this.shadow.texture;
   this.u={...sky,...this.uniforms,sunDirection:receivers.sunDirection,sunColor:receivers.sunColor,

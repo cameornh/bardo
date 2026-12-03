@@ -222,3 +222,18 @@ test('Weather couples wet WindSand suppression, ecology hydrology, fauna thunder
  wv.dispose();
  mockHost.finishMap?.dispose();
 });
+
+test('lunar transit drifts relative to noon and survives a solar edit or year wrap',()=>{
+ const c={...DEFAULT_COASTAL_CLIMATE,dayOfYear:22,solarHour:9};
+ assert.ok(lunarGeometry(c).elevationDeg>30);
+ assert.ok(lunarGeometry({...c,solarHour:0}).elevationDeg<0);
+ const start={...c,lunarHours:365*24-1};
+ const end={...start,dayOfYear:1,solarHour:1,lunarHours:start.lunarHours+2};
+ assert.deepEqual(lunarGeometry(start,2),lunarGeometry(end));
+ assert.deepEqual(lunarGeometry(start),lunarGeometry({...start,solarHour:19}));
+ const dot=(a,b)=>a.moonDirection.reduce((sum,v,i)=>sum+v*b.moonDirection[i],0);
+ const now=lunarGeometry(c);
+ assert.ok(dot(now,lunarGeometry(c,12))<-.5);
+ assert.ok(dot(now,lunarGeometry(c,24.84))>dot(now,lunarGeometry(c,24)));
+ assert.ok(Math.abs(now.illumination+lunarGeometry(c,29.530588*12).illumination-1)<1e-8);
+});

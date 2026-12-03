@@ -1,3 +1,4 @@
+import {lunarClockHours} from './coastal-irradiance.js';
 import {startPerception} from './perception.js';
 import {advanceIsland} from './island-clock.js';
 import {startWindWorker} from './wind-runner.js';
@@ -208,8 +209,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const moonPct=Math.round((lunar?.illumination??0)*100);
    const wLine=w&&w.mode!=='steady'
     ? `\nWeather: ${w.phaseLabel} · ${w.pressureHpa.toFixed(0)} hPa · Rain ${w.rainRateMmHr.toFixed(0)} mm/h · Wet ${Math.round(w.surfaceWetness*100)}% · Vis ${w.visibilityM>=1000?(w.visibilityM/1000).toFixed(1)+' km':w.visibilityM+' m'}`
-    : `\n${seaBreeze.label} · ${pHpa.toFixed(0)} hPa · Moon ${lunar?.phaseLabel??'—'} (${moonPct}%)`;
-   readout.textContent=`Sun ${solar.elevationDeg.toFixed(1)}° · ${solar.globalWm2.toFixed(0)} W/m² · Air ${c.airTemperature.toFixed(0)}°C / Gulf ${seas.waterTempC.toFixed(1)}°C\n${seas.seasonName} · Tide ${tideSign}${tide.tideHeightM.toFixed(2)} m (Surge ${surgeSign}${tide.stormSurgeM.toFixed(2)} m · ${tide.phaseLabel} · ${tide.regimeLabel}) · Lens +${hydrology.lensHeight.toFixed(2)} m${wLine}`;
+    : `\n${seaBreeze.label} · ${pHpa.toFixed(0)} hPa`;
+   const moonLine=lunar?`Moon ${lunar.phaseLabel} (${moonPct}%) · ${lunar.elevationDeg.toFixed(1)}° altitude · ${Math.round(lunar.azimuthDeg)%360}° bearing`:'';
+   readout.textContent=`Sun ${solar.elevationDeg.toFixed(1)}° · ${solar.globalWm2.toFixed(0)} W/m² · Air ${c.airTemperature.toFixed(0)}°C / Gulf ${seas.waterTempC.toFixed(1)}°C\n${seas.seasonName} · Tide ${tideSign}${tide.tideHeightM.toFixed(2)} m (Surge ${surgeSign}${tide.stormSurgeM.toFixed(2)} m · ${tide.phaseLabel} · ${tide.regimeLabel}) · Lens +${hydrology.lensHeight.toFixed(2)} m${wLine}\n${moonLine}`;
   }
   const ecoReadout=$('ecology-readout');
   if(ecoReadout)ecoReadout.textContent=view.garden?.ecology?.formatSummary(view.garden.fauna)??'';
@@ -220,7 +222,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  }
  function updateClimateField(key,value){
   if(!library.world.climate)return;
-  library.world.climate={...library.world.climate,[key]:value};
+  const climate=library.world.climate;
+  if(key==='solarHour')climate.lunarHours=lunarClockHours(climate);
+  if(key==='dayOfYear')delete climate.lunarHours;
+  library.world.climate={...climate,[key]:value};
   if(key==='seaLevelOffset')baseSeaLevelOffset=value;
   if(baseClimateSnap&&['airTemperature','relativeHumidity','cloudCover','seaLevelOffset'].includes(key))baseClimateSnap[key]=value;
   if(key==='prevailingWindSpeed')library.world.wind={...wind(),speed:value};
@@ -870,6 +875,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   if(cycleActive){
    const dHours=ecoCycleMode==='realtime'?(dt/3600):ecoCycleMode==='diurnal'?(dt*(24/360)):(dt*0.4);
    const dDays=ecoCycleMode==='seasonal'?(dt*(365/90)):(dHours/24);
+   // Use the continuous sky clock even in the accelerated season preview.
+   c.lunarHours=lunarClockHours(c)+dHours;
    const nextHour=((c.solarHour+dHours)%24+24)%24;
    if(view.wetland)view.wetland.calendarHours=(view.wetland.calendarHours??0)+24*dDays;
    ecoDayCarry+=dDays;

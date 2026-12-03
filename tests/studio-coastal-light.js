@@ -1,6 +1,6 @@
 import {startStudioApp} from '../src/asset-studio/main.js';
 import {StudioView} from '../src/asset-studio/view.js';
-import {solarGeometry} from '../src/asset-studio/coastal-climate.js';
+import {solarGeometry,lunarGeometry} from '../src/asset-studio/coastal-climate.js';
 import {WebGLRenderTarget} from 'three';
 
 // Freeze both incoming images. Only the wave-focused beam in the water
@@ -57,6 +57,30 @@ document.querySelector('#start').onclick=async function(){
    const img=new Image(),caption=document.createElement('figcaption');caption.textContent=img.alt=label;
    img.src=canvas.toDataURL();figure.append(img,caption);results.append(figure);
    return pix;
+  }
+  if(new URLSearchParams(location.search).has('moon')){
+   camera.fov=18;camera.updateProjectionMatrix();
+   camera.position.set(x,sea.seaLevel+4,z);
+   for(const [dayOfYear,solarHour] of [[3,15],[22,9],[11,0],[22,0]]){
+    Object.assign(climate,{dayOfYear,solarHour,cloudCover:0,relativeHumidity:.45});
+    delete climate.lunarHours;
+    setClimate();
+    const moon=lunarGeometry(climate),[dx,dy,dz]=moon.moonDirection;
+    controls.target.set(x+6*dx,camera.position.y+6*Math.abs(dy),z+6*dz);
+    const pixels=capture(moon.phaseLabel+' · '+solarHour+':00 · '+moon.elevationDeg.toFixed(1)+'° altitude');
+    const {width,height}=renderer.domElement;
+    // A bright star can beat a crescent in peak intensity but covers very few pixels.
+    const row=rows.at(-1);let bright=0,samples=0;
+    for(let y=Math.floor(height*.39);y<height*.61;y++)for(let x=Math.floor(width*.44);x<width*.56;x++){
+     const i=4*(y*width+x);
+     if(.213*pixels[i]+.715*pixels[i+1]+.072*pixels[i+2]>row.mean+30)bright++;
+     samples++;
+    }
+    row.brightFraction=+(bright/samples).toFixed(4);
+   }
+   const pass=rows.slice(0,3).every(r=>r.brightFraction>.045)&&rows[3].brightFraction<.01;
+   report.textContent=JSON.stringify({pass:pass&&!errors.length&&!renderer.getContext().isContextLost(),rows,errors},null,2);
+   return;
   }
   if(new URLSearchParams(location.search).has('lowSun')){
    sea.setWind(1.8,48);sea.sampleTime(5);
