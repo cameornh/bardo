@@ -1,7 +1,10 @@
+import {predators,hunterSpecies} from './coastal-predators.js';
 import {localStock} from './coastal-food.js';
 // Relative diet shares. Species sharing a regional stock can use different foods.
 // Each species in a shared group contributes equally to the regional average.
+const hunterGuilds=new Set(hunterSpecies.map(p=>p.guild));
 const diets = {
+ ...Object.fromEntries(hunterSpecies.map(p=>[p.guild,p.diet])),
  moleCrabs:{phytoplankton:.75,plankton:.25}, beachHoppers:{wrack:1},
  ghostCrabs:{beachHoppers:.40,moleCrabs:.35,wrack:.17,kelpFlies:.04,sandGnats:.02,dunePredators:.02},
  fiddlerCrabs:{benthicAlgae:.55,wrack:.45},
@@ -56,7 +59,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows){
   }
   if(removed){
    // Stocks are normalized indices with different turnover rates.
-   const turnover=key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
+   // These sparse predators represent fewer mouths per stock unit.
+   const turnover=hunterGuilds.has(guild)?.04:key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
    const demand=N[guild]*rate*turnover;
    const credit=credits?.[key];
    if(credit && h>0){
@@ -98,6 +102,11 @@ export function foodSupply(eco,guild,id,sector){
 }
 
 export function canHunt(a,p,eco){
+ const profile=predators[a.speciesId];
+ if(profile){
+  const span=Math.max(p.len??0,p.width??0)*(p.sizeScale??1);
+  if(!p.guild || span>profile.gape*a.len*(a.sizeScale??1))return false;
+ }
  if(p.isPlaced||p.carried||p.alive===false)return false;
  if(p.kind && eco?.insects?.[p.kind])
   return a.guild==='dunePredators' && p.present && p.y-p.bed<.09 && localStock(eco,p.kind+(p.adult?'.adults':'.nymphs'),p.foodSector)>0;

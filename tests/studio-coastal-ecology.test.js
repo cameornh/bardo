@@ -95,7 +95,7 @@ test('CoastalEcologySim converges cleanly, obeys Culicoides wind gate, prey-swit
  assert.ok(wrackStarved.guilds.ghostCrabs > 0.25, 'Ghost crabs buffer wrack scarcity via swash mole crab prey switching');
 });
 
-test('CoastalFaunaSim spawns 25 biological morphotypes deterministically, prevents ground clipping, and limits gnat Gaussians', () => {
+test('CoastalFaunaSim spawns 28 biological morphotypes deterministically, prevents ground clipping, and limits gnat Gaussians', () => {
  const land = new Wetland(2187, DEFAULT_COASTAL_CLIMATE);
  const eco = new CoastalEcologySim();
  const wind = {speed: 3.5, x: -2.0, z: -2.0};
@@ -113,7 +113,7 @@ test('CoastalFaunaSim spawns 25 biological morphotypes deterministically, preven
   if (!initialBySpecies.has(a.speciesId)) initialBySpecies.set(a.speciesId, []);
   initialBySpecies.get(a.speciesId).push(a);
  }
- assert.equal(initialBySpecies.size, 25, 'All 25 coastal fauna morphotypes spawn');
+ assert.equal(initialBySpecies.size, 28, 'All 28 coastal fauna morphotypes spawn');
  for (const meta of FAUNA_SPECIES) {
   const list = initialBySpecies.get(meta.id);
   assert.ok(list && list.length === meta.baseCount, `${meta.id} spawned expected count ${meta.baseCount}`);
@@ -168,17 +168,17 @@ test('CoastalFaunaSim spawns 25 biological morphotypes deterministically, preven
   assert.equal(simA.agents[i].z, simB.agents[i].z);
  }
 
- // Verify all 25 morphotypes remain represented and Florida Gulf trophic biomass pyramid holds
+ // Verify all 28 morphotypes remain represented and Florida Gulf trophic biomass pyramid holds
  const bySpecies = new Map();
  for (const a of simA.agents) {
   if (!bySpecies.has(a.speciesId)) bySpecies.set(a.speciesId, []);
   bySpecies.get(a.speciesId).push(a);
  }
- assert.equal(bySpecies.size, 25, 'All 25 coastal fauna morphotypes remain represented after stepping');
+ assert.equal(bySpecies.size, 28, 'All 28 coastal fauna morphotypes remain represented after stepping');
 
  const sumSpecies = ids => ids.reduce((s, id) => s + (bySpecies.get(id)?.length || 0), 0);
  const forageN = sumSpecies(['baitfish', 'sand-gnat', 'mole-crab', 'beach-hopper', 'fiddler-crab', 'kelp-fly', 'killifish', 'pinfish', 'coquina-clam', 'marsh-periwinkle', 'grass-shrimp', 'hermit-crab']);
- const consumerN = sumSpecies(['bay-scallop', 'ghost-crab', 'pompano', 'dragonlet', 'blue-crab', 'speckled-crab', 'tiger-beetle', 'racerunner']);
+ const consumerN = sumSpecies(['bay-scallop', 'ghost-crab', 'pompano', 'red-drum', 'spotted-seatrout', 'southern-flounder', 'dragonlet', 'blue-crab', 'speckled-crab', 'tiger-beetle', 'racerunner']);
  const birdsN = sumSpecies(['sanderling', 'laughing-gull', 'royal-tern']);
  const sharksRaysN = sumSpecies(['atlantic-stingray', 'bonnethead-shark']);
  assert.ok(forageN > consumerN && consumerN > birdsN && birdsN > sharksRaysN, `Ecological biomass pyramid holds (${forageN} > ${consumerN} > ${birdsN} > ${sharksRaysN})`);
@@ -192,7 +192,7 @@ test('CoastalFaunaSim spawns 25 biological morphotypes deterministically, preven
  const seaLevel = sea.seaLevel;
  for (const a of simA.agents) {
   const bed = land.height(a.x, a.z);
-  if (['blue-crab', 'speckled-crab', 'bay-scallop', 'baitfish', 'pompano', 'pinfish', 'atlantic-stingray', 'bonnethead-shark', 'grass-shrimp'].includes(a.speciesId)) {
+  if (['blue-crab', 'speckled-crab', 'bay-scallop', 'baitfish', 'pompano', 'red-drum', 'spotted-seatrout', 'southern-flounder', 'pinfish', 'atlantic-stingray', 'bonnethead-shark', 'grass-shrimp'].includes(a.speciesId)) {
    assert.ok(a.y >= bed + 0.01 && a.y <= seaLevel - 0.065, `${a.speciesId} stays submerged (y=${a.y.toFixed(3)}, bed=${bed.toFixed(3)}, sea=${seaLevel.toFixed(3)})`);
    if (a.speciesId === 'baitfish') {
     assert.ok(land.shoreDistance(a.x, a.z) < -2.5, 'Baitfish schools remain strictly offshore');
@@ -250,14 +250,14 @@ test('CoastalFaunaSim spawns 25 biological morphotypes deterministically, preven
  }
 });
 
-test('all 25 coastal animal species register as valid, editable, drop-in Asset Studio assets coupled to wild fauna', () => {
+test('all 28 coastal animal species register as valid, editable, drop-in Asset Studio assets coupled to wild fauna', () => {
  const garden = exampleWorlds.find(t => t.id === 'wetland');
  const lib = garden.create(null, 2187);
  validateLibrary(lib);
  assert.ok(worldPartCount(lib) <= 18, `Opening placements leave generous user drop budget (used ${worldPartCount(lib)} / 32)`);
 
  const faunaFam = lib.families.find(f => f.id === 'example-coastal-fauna');
- assert.ok(faunaFam && faunaFam.members.length === 25, 'Coastal fauna asset family contains all 25 animal species');
+ assert.ok(faunaFam && faunaFam.members.length === 28, 'Coastal fauna asset family contains all 28 animal species');
  const matMap = new Map(lib.materials.map(m => [m.id, m]));
 
  for (const meta of FAUNA_SPECIES) {

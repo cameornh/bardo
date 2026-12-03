@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
 import {CoastalFaunaSim,FAUNA_SPECIES} from '../src/asset-studio/coastal-fauna.js';
-import {dietFor,feedingRates,foodSupply} from '../src/asset-studio/coastal-diets.js';
+import {hunterSpecies,patrolDistance} from '../src/asset-studio/coastal-predators.js';
+import {canHunt,dietFor,feedingRates,foodSupply} from '../src/asset-studio/coastal-diets.js';
 import {consumePrey} from '../src/asset-studio/coastal-ai.js';
 import {stepVisitors} from '../src/asset-studio/gulf-visitors.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
@@ -116,4 +117,48 @@ test('a shortage at hatching limits the brood once, even if the food returns',()
  visit(1);
  visit(day);
  assert.ok(site.children.length>0);
+});
+
+test('inshore predators follow flood tides and move offshore in winter while juveniles stay in nursery cover',()=>{
+ const eco=new CoastalEcologySim(),legacy=eco.snapshot();
+ for(const p of hunterSpecies){
+  delete legacy.guilds[p.guild];
+  const distance=(day,tide,juvenile=false)=>patrolDistance(p,day,tide,-9,juvenile);
+  assert.ok(distance(10,0)<distance(190,0));
+  assert.ok(distance(190,.35)>distance(190,-.35));
+  assert.equal(distance(10,0,true),-9);
+  assert.equal(distance(190,0,true),-9);
+ }
+ legacy.guilds.baitfish=.33;
+ eco.restore(legacy);
+ assert.equal(eco.guilds.baitfish,.33);
+ for(const p of hunterSpecies)assert.equal(eco.guilds[p.guild],1);
+});
+
+test('each inshore predator takes one reachable meal from its local population and respects prey size',()=>{
+ const land=new Wetland(2187);
+ for(const profile of hunterSpecies){
+  const sim=new CoastalFaunaSim(2187),eco=new CoastalEcologySim();
+  sim.spawnSector(0,land,'gulf');
+  const fish=sim.agents.find(a=>a.speciesId===profile.id);
+  const prey=sim.agents.find(a=>a.speciesId==='baitfish');
+  Object.assign(fish,{energy:.3,satiation:.1,hunger:.9,fear:0});
+  Object.assign(prey,{x:fish.x+.02,z:fish.z,y:fish.y,len:.04,width:.009,rank:.01});
+  sim.agents=[fish,prey];
+  assert.equal(canHunt(fish,{...prey,len:fish.len},eco),false);
+  assert.ok(canHunt(fish,prey,eco));
+  const local=()=>eco.foodAt('baitfish',prey.sectorKey);
+  const stock=local();
+  sim.step(.04,land,null,null,eco);
+  assert.equal(fish.captures,1,profile.id);
+  assert.equal(prey.alive,false);
+  assert.ok(local()<stock && local()<eco.guilds.baitfish);
+  assert.ok(eco.guilds[profile.guild]>1);
+  const captures=eco.energyFlow.captures;
+  sim.step(.04,land,null,null,eco);
+  assert.equal(eco.energyFlow.captures,captures);
+  assert.equal(fish.captures,1);
+  eco.guilds.baitfish=.02;
+  assert.equal(canHunt(fish,{...prey,alive:true},eco),false);
+ }
 });

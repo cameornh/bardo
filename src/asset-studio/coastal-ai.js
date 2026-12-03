@@ -1,5 +1,7 @@
+import {predators as hunterProfiles,patrolDistance} from './coastal-predators.js';
 import {bedExposure,availability,canHunt,dietFor} from './coastal-diets.js';
 const lifespanDays = {
+ ...Object.fromEntries(Object.values(hunterProfiles).map(p=>[p.id,p.lifespan])),
  'sand-gnat': 22, 'kelp-fly': 32, dragonlet: 105, 'beach-hopper': 270,
  'tiger-beetle': 480, 'coquina-clam': 680, 'mole-crab': 650, 'marsh-periwinkle': 1200,
  'grass-shrimp': 390, 'fiddler-crab': 780, 'hermit-crab': 1400, 'ghost-crab': 920,
@@ -49,7 +51,7 @@ const _avoidZero = Object.freeze({avoidX: 0, avoidZ: 0, weight: 0});
 const _avoidOut = {avoidX: 0, avoidZ: 0, weight: 0};
 const _senseEmpty = Object.freeze({threat: 0, looming: 0, nearDist: Infinity, threatX: 0, threatZ: 0, kind: 'none'});
 const AQUATIC_SPECIES = new Set([
- 'baitfish', 'pompano', 'pinfish', 'killifish',
+ ...Object.keys(hunterProfiles), 'baitfish', 'pompano', 'pinfish', 'killifish',
  'blue-crab', 'speckled-crab', 'bay-scallop',
  'atlantic-stingray', 'bonnethead-shark', 'grass-shrimp',
 ]);
@@ -340,7 +342,7 @@ export class StimulusField {
   out.kind = 'none';
   out.sourceId=null;let strongest=0;
 
-  const isAquatic = agent.speciesId === 'baitfish' || agent.speciesId === 'pompano' || agent.speciesId === 'pinfish' || agent.speciesId === 'killifish' || agent.speciesId === 'blue-crab' || agent.speciesId === 'speckled-crab' || agent.speciesId === 'bay-scallop' || agent.speciesId === 'atlantic-stingray' || agent.speciesId === 'bonnethead-shark' || agent.speciesId === 'grass-shrimp';
+  const isAquatic = !!hunterProfiles[agent.speciesId] || agent.speciesId === 'baitfish' || agent.speciesId === 'pompano' || agent.speciesId === 'pinfish' || agent.speciesId === 'killifish' || agent.speciesId === 'blue-crab' || agent.speciesId === 'speckled-crab' || agent.speciesId === 'bay-scallop' || agent.speciesId === 'atlantic-stingray' || agent.speciesId === 'bonnethead-shark' || agent.speciesId === 'grass-shrimp';
   const isAerial = agent.speciesId === 'sand-gnat' || agent.speciesId === 'kelp-fly' || agent.speciesId === 'dragonlet' || agent.speciesId === 'royal-tern' || ((agent.speciesId === 'sanderling' || agent.speciesId === 'laughing-gull' || agent.speciesId === 'tiger-beetle') && agent.airborne);
   const R = 0.22; // nominal threat visual half-radius for Hemmi (2005) retinal rate
 
@@ -818,7 +820,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
  // Thermal Q10 scaling across aquatic ectotherms, terrestrial ectotherms, and endothermic shore/seabirds
  const sp = a.speciesId;
  const isEndotherm = sp === 'sanderling' || sp === 'laughing-gull' || sp === 'royal-tern';
- const isAquatic = sp === 'baitfish' || sp === 'pompano' || sp === 'pinfish' || sp === 'killifish' || sp === 'blue-crab' || sp === 'speckled-crab' || sp === 'bay-scallop' || sp === 'atlantic-stingray' || sp === 'bonnethead-shark' || sp === 'grass-shrimp';
+ const isAquatic = !!hunterProfiles[sp] || sp === 'baitfish' || sp === 'pompano' || sp === 'pinfish' || sp === 'killifish' || sp === 'blue-crab' || sp === 'speckled-crab' || sp === 'bay-scallop' || sp === 'atlantic-stingray' || sp === 'bonnethead-shark' || sp === 'grass-shrimp';
  const eco = ctx?.ecology;
  const airT = ctx?.land?.climate?.airTemperature ?? eco?.airTempC ?? 27;
  const watT = eco?.waterTempC ?? 25;
@@ -855,7 +857,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
 
  // Ontogenetic growth (juvenile -> adult) & bounded energetic reproduction
  if (ctx.elapsedHours === undefined) a.age = (a.age || 0) + dt / 3600;
- const nurseryResident=a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
+ const nurseryResident=!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
  if (!a.natalSite && !nurseryResident && a.lifeStage === 'juvenile' && a.energy > 0.50) {
   a.growth = clamp((a.growth ?? 0.6) + dt * 0.022 * (a.energy - 0.35), 0.2, 1.0);
   a.sizeScale = 0.60 + 0.40 * a.growth;
@@ -1804,6 +1806,84 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
    a.y = bed + 0.03;
   }
   solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time);
+}
+
+const huntingGrounds=['forageFish','shrimp','swimmingCrabs','moleCrabs'];
+function aiInshoreHunter(a,dt,ctx,isPlaced,s){
+ const {land,sea,seaLevel,time,ecology,waterHeightAtFn,alongWorldFn,worldAtShoreFn}=ctx;
+ const profile=hunterProfiles[a.speciesId];
+ const flat=a.speciesId==='southern-flounder';
+ const trout=a.speciesId==='spotted-seatrout';
+ const juvenile=a.lifeStage==='juvenile';
+ const nearby=kind=>ctx.nearList?.(kind,a)??ctx[kind]??[];
+ const sense=ctx.stimuli?.senseThreat(a,nearby('raysAndSharks'),seaLevel)??{threat:0};
+ const burst=fishStartle(a,sense,.45,time,dt);
+ const along=alongWorldFn(land,a.x,a.z);
+ const home=isPlaced ? alongWorldFn(land,a.anchorX,a.anchorZ) : a.homeAlong??along;
+ const radius=isPlaced?3:juvenile?4:18;
+ if(Math.abs(along-home)>radius)a.patrolSign=Math.sign(home-along);
+ const tide=s.ecoTide?.tideHeightM??0;
+ const d=isPlaced ? land.shoreDistance(a.anchorX,a.anchorZ)
+  : patrolDistance(profile,land.climate?.dayOfYear??155,tide,a.homeD??-9,juvenile);
+ const [tx,tz]=worldAtShoreFn(land,d,along+(a.patrolSign||1)*2);
+ let dx=tx-a.x,dz=tz-a.z;
+ const relocating=Math.abs(land.shoreDistance(a.x,a.z)-d)>2 || Math.abs(along-home)>radius;
+ const offset=(a.rank??.5)*2*Math.PI;
+ const waiting=flat && !relocating && Math.sin(time*.39+offset)<.72;
+ let speed=waiting?0:profile.cruise;
+ let prey=null;
+ if(a.fear>.38){
+  dx=a.x-a.threatX; dz=a.z-a.threatZ;
+  speed=1.35;
+  a.state='evading'; a.stateLabel='escaping into deeper water';
+ }else{
+  const reach=profile.reach*(.46+.62*s.waterClarity);
+  let best=Infinity;
+  if(!isPlaced && a.hunger>.14 && time>=(a.digestUntil??0)){
+   for(const kind of huntingGrounds){
+    for(const p of nearby(kind)){
+     const weight=profile.diet[p.guild];
+     if(!weight || p.visibility<=.05 || p.y>seaLevel || !canHunt(a,p,ecology))continue;
+     const dist2=(p.x-a.x)**2+(p.z-a.z)**2+(p.y-a.y)**2;
+     if(dist2>reach*reach || (flat && p.y-a.y>.75))continue;
+     const preference=juvenile && p.guild==='seagrassShrimp'?2.5:1;
+     const cost=dist2/(weight*preference);
+     if(cost<best){best=cost;prey=p;}
+    }
+   }
+  }
+  if(prey){
+   dx=prey.x-a.x; dz=prey.z-a.z;
+   const gap=Math.hypot(dx,dz,prey.y-a.y);
+   notice(a,prey.id,'food',prey.x,prey.y,prey.z,.68,time,.6);
+   a.state='hunting'; a.stateLabel='striking at '+prey.commonName;
+   speed=Math.min(flat?1.9:trout?1.55:1.02,gap*3);
+   if(gap<.04+a.len*a.sizeScale*.38 && consumePrey(a,prey,.28,ctx))speed=.1;
+  }else{
+   a.state=waiting?'ambushing':'cruising';
+   a.stateLabel=waiting?'lying in wait on sand':juvenile?'patrolling nursery cover':trout?'searching the water column':'searching the bed';
+  }
+ }
+ const water=waterHeightAtFn(sea,land,a.x,a.z);
+ const av=avoidShallowGradient(a,land,seaLevel,water,.29,1.12,dt,isPlaced);
+ const distance=Math.max(.01,Math.hypot(dx,dz));
+ const yaw=Math.atan2(lerp(dz/distance,av.avoidZ,av.weight),lerp(dx/distance,av.avoidX,av.weight));
+ smoothSteer(a,speed===0 && !av.weight?a.yaw:yaw,dt,{maxYawRate:flat?4:2.8,yawAccel:9,
+  targetSpeed:burst+Math.max(speed,av.weight*.4),speedRate:flat?7:4,rollGain:flat?0:.13,maxRoll:.28});
+ a.vx=Math.cos(a.yaw)*a.speed; a.vz=Math.sin(a.yaw)*a.speed;
+ const x=a.x+a.vx*dt,z=a.z+a.vz*dt;
+ let top=Math.min(seaLevel,waterHeightAtFn(sea,land,x,z))-.065;
+ const bed=land.height(x,z);
+ if(top-bed>.06 || bed<a.bedY || isPlaced){a.x=x;a.z=z;a.bedY=bed;}
+ else {
+  a.vx=a.vz=0;
+  a.patrolSign=-(a.patrolSign||1);
+  a.bedY=land.height(a.x,a.z);
+  top=Math.min(seaLevel,water)-.065;
+ }
+ const cruise=trout ? (top-a.bedY)*(.44+.14*Math.sin(time*.6+offset)) : flat ? .01 : .14;
+ swimDepth(a,dt,a.bedY,top,prey?.y??a.bedY+cruise);
+ solveFishSpine(a,dt,a.speed,a.smoothYawRate,a.cStartTimer,a.cStartDir,time);
 }
 
 // ---------------- FLORIDA POMPANO (Trachinotus carolinus) ----------------
@@ -3300,6 +3380,7 @@ const SPECIES_HANDLERS = {
  'kelp-fly': aiKelpFly,
  'dragonlet': aiDragonlet,
  'baitfish': aiBaitfish,
+ ...Object.fromEntries(Object.keys(hunterProfiles).map(id=>[id,aiInshoreHunter])),
  'pompano': aiPompano,
  'pinfish': aiPinfish,
  'killifish': aiKillifish,
@@ -3341,7 +3422,7 @@ function runAgentAI(a, dt, ctx, isPlaced) {
 
  // 1. Dynamic Energy Budget, locomotion work, aerodynamic wind cost, ontogeny & mortality
  const st = a.state;
- const isResting = st === 'afloat' || st === 'burrowed' || st === 'buried-resting' || st === 'resting' ||
+ const isResting = st === 'ambushing' || st === 'afloat' || st === 'burrowed' || st === 'buried-resting' || st === 'resting' ||
   st === 'incubating' || st === 'loafing' || st === 'roosting' ||
   st === 'perched' || st === 'alighted' || st === 'hiding' ||
   st === 'burrow-watching' || st === 'shell-retracted' || st === 'basking' || a.alertStage === 1;
@@ -3352,7 +3433,7 @@ function runAgentAI(a, dt, ctx, isPlaced) {
   const headFrac = clamp(-cosAlign, 0, 1);
   windPowerMult = 1.0 + 0.45 * headFrac * clamp(localW.spd / 6.0, 0, 1.5) + 0.04 * localW.spd;
  }
- const refCruise = a.airborne ? 5.2 : (sp === 'ghost-crab' || sp === 'bonnethead-shark' || sp === 'pompano' ? 0.65 : 0.25);
+ const refCruise = a.airborne ? 5.2 : hunterProfiles[sp]?.cruise ?? (sp === 'ghost-crab' || sp === 'bonnethead-shark' || sp === 'pompano' ? 0.65 : 0.25);
  const workFactor = isResting ? 0.35 : clamp(0.65 + (prevSpd / refCruise) * 0.95 + (a.alertStage === 2 ? 0.65 : 0), 0.5, 2.4);
  if (a.feedTimer > 0) a.feedTimer = Math.max(0, a.feedTimer - dt);
  stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced);
@@ -3382,6 +3463,7 @@ function runAgentAI(a, dt, ctx, isPlaced) {
   case 'kelp-fly': aiKelpFly(a, dt, ctx, isPlaced, s); break;
   case 'dragonlet': aiDragonlet(a, dt, ctx, isPlaced, s); break;
   case 'baitfish': aiBaitfish(a, dt, ctx, isPlaced, s); break;
+  case 'red-drum': case 'spotted-seatrout': case 'southern-flounder': aiInshoreHunter(a,dt,ctx,isPlaced,s); break;
   case 'pompano': aiPompano(a, dt, ctx, isPlaced, s); break;
   case 'pinfish': aiPinfish(a, dt, ctx, isPlaced, s); break;
   case 'killifish': aiKillifish(a, dt, ctx, isPlaced, s); break;

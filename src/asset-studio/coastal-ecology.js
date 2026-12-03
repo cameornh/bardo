@@ -30,7 +30,7 @@ const integratedResources=[...RESOURCE_KEYS,'marineNutrients','marineOxygen'];
 export const GUILD_KEYS = [
  'moleCrabs', 'beachHoppers', 'ghostCrabs', 'fiddlerCrabs', 'swimmingCrabs',
  'hermitCrabs', 'seagrassShrimp', 'dunePredators',
- 'sandGnats', 'kelpFlies', 'dragonlets', 'baitfish', 'surfFish', 'reefSwaleFish',
+ 'sandGnats', 'kelpFlies', 'dragonlets', 'baitfish', 'surfFish', 'redDrum', 'spottedSeatrout', 'southernFlounder', 'reefSwaleFish',
  'benthicMollusks', 'shorebirds', 'seabirds', 'rays', 'coastalSharks'
 ];
 export const CYCLE_KEYS = [
@@ -93,7 +93,7 @@ export class CoastalEcologySim {
    kelpFlies: 1.0,
    dragonlets: 1.0,
    baitfish: 1.0,
-   surfFish: 1.0,
+   surfFish: 1.0, redDrum: 1, spottedSeatrout: 1, southernFlounder: 1,
    reefSwaleFish: 1.0,
    benthicMollusks: 1.0,
    shorebirds: 1.0,
@@ -323,6 +323,7 @@ export class CoastalEcologySim {
     return clamp(0.72 + 0.28 * clamp(wSpeed / 9, 0, 1), 0.65, 1.0);
    case 'swimmingCrabs':
    case 'baitfish':
+   case 'redDrum': case 'spottedSeatrout': case 'southernFlounder':
    case 'surfFish':
    case 'reefSwaleFish':
    case 'benthicMollusks':
@@ -529,6 +530,9 @@ export class CoastalEcologySim {
     0.18,
     0.024
    ),
+   redDrum: stepGuild(N.redDrum, .76 * wtf * intake.redDrum, .12, .20),
+   spottedSeatrout: stepGuild(N.spottedSeatrout, .73 * wtf * grassHab * intake.spottedSeatrout, .14, .21),
+   southernFlounder: stepGuild(N.southernFlounder, .71 * wtf * intake.southernFlounder, .13, .20),
    surfFish: stepGuild(
     N.surfFish,
     0.70 * wtf * warmSea * intake.surfFish,
@@ -787,7 +791,7 @@ export class CoastalEcologySim {
   const reserved=amount*reserveFraction;
   this.energyFlow.withdrawn+=amount;
   this.energyFlow.carrion+=reserved;
-  const marine=['benthicMollusks','seagrassShrimp','reefSwaleFish','rays','swimmingCrabs','surfFish','coastalSharks'].includes(consumer)
+  const marine=['benthicMollusks','seagrassShrimp','reefSwaleFish','rays','swimmingCrabs','surfFish','redDrum','spottedSeatrout','southernFlounder','coastalSharks'].includes(consumer)
    && (marineStocks.includes(source)||source==='seagrassShrimp'||source==='benthicMollusks');
   this._distribute(amount,consumer,efficiency,sector,reserved,marine);
   return amount / requested;
@@ -843,10 +847,11 @@ export class CoastalEcologySim {
 
  restore(snapshot) {
   this.reset(snapshot.seed);
-  const defaults=this.energyFlow,resources=this.resources;
+  const defaults=this.energyFlow,resources=this.resources,guilds=this.guilds;
   for (const key of Object.keys(this.snapshot())) {
    if (snapshot[key] !== undefined) this[key] = structuredClone(snapshot[key]);
   }
+  this.guilds={...guilds,...this.guilds};
   this.energyFlow={...defaults,...this.energyFlow};
   this.resources={...resources,...this.resources};
   if(snapshot.marineBudget?.bedMeals===undefined)this.marineBudget=marineBudget(this);

@@ -955,7 +955,7 @@ export function solveFishSpine(agent, dt, speed, turnRate, cStartTimer, cStartDi
  const spine = agent.fishSpine || (agent.fishSpine = createFishSpine());
  const len = (agent.len || 0.07) * (agent.sizeScale ?? 1);
  const isShark = agent.speciesId === 'bonnethead-shark';
- const isCarangiform = agent.speciesId === 'pompano' || agent.speciesId === 'pinfish' || isShark;
+ const isCarangiform = agent.speciesId === 'red-drum' || agent.speciesId === 'spotted-seatrout' || agent.speciesId === 'pompano' || agent.speciesId === 'pinfish' || isShark;
  const safeDt = Math.max(0, dt || 0);
  spine.smoothSpeed = spine.smoothSpeed === undefined ? speed : lerp(spine.smoothSpeed, speed, Math.min(1, safeDt * 5.0));
  spine.smoothTurn = spine.smoothTurn === undefined ? clamp(turnRate || 0, -2.5, 2.5) : lerp(spine.smoothTurn, clamp(turnRate || 0, -2.5, 2.5), Math.min(1, safeDt * 6.0));
@@ -1001,7 +1001,8 @@ export function solveFishSpine(agent, dt, speed, turnRate, cStartTimer, cStartDi
    : isCarangiform
     ? (0.08 + 0.14 * s + 0.78 * s * s)
     : (0.16 + 0.28 * s + 0.56 * s * s);
-  const travel = Math.sin(waveK * s - spine.swimPhase) * env * ampScale;
+  const tailDrive = agent.speciesId === 'southern-flounder' ? Math.min(1, spine.smoothSpeed * 2) : 1;
+  const travel = Math.sin(waveK * s - spine.swimPhase) * env * ampScale * tailDrive;
   const cCurve = Math.sin(s * Math.PI) * len * 0.36 * cBend;
   const bendTurn = s * s * turnCurve;
   const lat = travel + cCurve - bendTurn;

@@ -1,3 +1,4 @@
+import {predators} from './coastal-predators.js';
 // Procedural Asset Studio sculpts for all 19 St. Andrews / Shell Island coastal animal species.
 // Each fauna asset uses canonical multi-stamp SDF volumes + surface-projected Gaussian marks
 // so users can inspect, sculpt, paint, animate, and drop animals directly into Wind Garden.
@@ -24,6 +25,7 @@ const FAUNA_MAT_DEFS = [
  ['fish-dorsum', 'Fish dorsal scales', '#42624c', {roughness: 0.20, metallic: 0.18, porosity: 0.03, density: 1050, youngModulus: 6.5e7, tensileStrength: 2.5e6, yieldStress: 3.5e6, cohesion: 3e5, adhesion: 2e5}],
  ['fish-silver', 'Fish silver flank', '#d4e0e6', {roughness: 0.16, metallic: 0.42, porosity: 0.03, density: 1055, youngModulus: 6.5e7, tensileStrength: 2.5e6, yieldStress: 3.5e6, cohesion: 3e5, adhesion: 2e5}],
  ['pompano-gold', 'Pompano golden fin', '#dfb446', {roughness: 0.20, metallic: 0.24, porosity: 0.03, density: 1055, youngModulus: 6.5e7, tensileStrength: 2.5e6, yieldStress: 3.5e6, cohesion: 3e5, adhesion: 2e5}],
+ ['drum-copper', 'Drum copper scales', '#b6774c', {roughness: 0.20, metallic: 0.24, porosity: 0.03, density: 1055, youngModulus: 6.5e7, tensileStrength: 2.5e6, yieldStress: 3.5e6, cohesion: 3e5, adhesion: 2e5}],
  ['killifish-blue', 'Killifish blue nape', '#3b698a', {roughness: 0.22, metallic: 0.18, porosity: 0.03, density: 1050, youngModulus: 6.5e7, tensileStrength: 2.5e6, yieldStress: 3.5e6, cohesion: 3e5, adhesion: 2e5}],
  ['scallop-shell', 'Scallop mottled valve', '#6b5642', {roughness: 0.34, porosity: 0.04, density: 1850, youngModulus: 3.8e9, tensileStrength: 1.8e7, yieldStress: 2.5e7, cohesion: 9e5, adhesion: 6e5}],
  ['scallop-mantle', 'Scallop sapphire & mantle', '#2876d8', {roughness: 0.18, metallic: 0.24, porosity: 0.03, density: 1120, youngModulus: 1.2e8, tensileStrength: 2.5e6, yieldStress: 3.5e6, cohesion: 3e5, adhesion: 2e5}],
@@ -56,6 +58,9 @@ export const FAUNA_DROP_PROFILE = Object.freeze({
  'laughing-gull': {defaultScale: 0.20, sculptScale: 2.6, medium: 'beach', hoverHeight: 0.0},
  'royal-tern': {defaultScale: 0.22, sculptScale: 2.6, medium: 'air', hoverHeight: 2.4},
  'baitfish': {defaultScale: 0.08, sculptScale: 3.0, medium: 'submerged', hoverHeight: 0.24},
+ 'red-drum': {defaultScale:.6, sculptScale:2.6, medium:'submerged', hoverHeight:.14},
+ 'spotted-seatrout': {defaultScale:.48, sculptScale:2.6, medium:'submerged', hoverHeight:.35},
+ 'southern-flounder': {defaultScale:.42, sculptScale:2.6, medium:'submerged', hoverHeight:.03},
  'pompano': {defaultScale: 0.18, sculptScale: 2.6, medium: 'submerged', hoverHeight: 0.22},
  'pinfish': {defaultScale: 0.15, sculptScale: 2.6, medium: 'submerged', hoverHeight: 0.26},
  'killifish': {defaultScale: 0.073, sculptScale: 3.0, medium: 'swale-water', hoverHeight: 0.05},
@@ -347,31 +352,46 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187) {
    mountMark(body, `tentacle-${side}`, [s * 0.028, cy - 0.028, 0.068], [s * 0.48, 0.32, 0.82], UP, 0.064, 0.20, 0.10, 'racerunner-stripe', 'ribbon', 0.88, 0.60);
   }
  } else {
-  // Fish morphotypes: baitfish, pompano, pinfish, killifish
+  const profile=predators[speciesId];
+  const flat=speciesId==='southern-flounder';
   const isPompano = speciesId === 'pompano';
   const isKillifish = speciesId === 'killifish';
   const isPinfish = speciesId === 'pinfish';
   const bodyLen = isPompano ? 0.165 : isPinfish ? 0.155 : isKillifish ? 0.142 : 0.172;
-  const bodyHt = isPompano ? 0.086 : isPinfish ? 0.068 : isKillifish ? 0.050 : 0.036;
-  const bodyWid = isKillifish ? 0.036 : isPompano ? 0.032 : 0.030;
-  const topMat = isKillifish ? 'killifish-blue' : 'fish-dorsum';
+  const bodyHt = profile ? profile.height*bodyLen : isPompano ? 0.086 : isPinfish ? 0.068 : isKillifish ? 0.050 : 0.036;
+  const bodyWid = profile ? profile.width*bodyLen : isKillifish ? 0.036 : isPompano ? 0.032 : 0.030;
+  const topMat = flat?'hermit-shell':speciesId==='red-drum'?'drum-copper':isKillifish ? 'killifish-blue' : 'fish-dorsum';
   const bellyMat = isPompano ? 'pompano-gold' : 'fish-silver';
   const cy = bodyHt + 0.026;
   addStamp('sphere', 'add', [0, cy + bodyHt * 0.16, 0.015], [bodyWid, bodyHt * 0.86, bodyLen], topMat, 0.03);
   addStamp('sphere', 'add', [0, cy - bodyHt * 0.20, 0.010], [bodyWid * 0.94, bodyHt * 0.72, bodyLen * 0.90], bellyMat, 0.03);
   addStamp('sphere', 'add', [0, cy, -bodyLen * 0.76], [0.028, Math.max(0.028, bodyHt * 0.42), 0.056], bellyMat, 0.024);
   const tailMat = isPompano || isPinfish ? 'pompano-gold' : bellyMat;
-  if (isKillifish) {
+  if(flat){
+   mountMark(body,'tail-fan',[0,cy,-bodyLen*.92],[0,0,-1],[1,0,0],.096,.75,0,topMat,'ribbon',1,.15);
+   for(const side of [-1,1]){
+    mountMark(body,'eye-'+side,[side*.013,cy+bodyHt*.84,.088],UP,[0,0,-1],.023,.5,0,'fauna-eye-gloss','dab');
+    mountMark(body,'fin-'+side,[side*bodyWid*.85,cy,.062],[0,0,-1],[side,0,0],.17,.25,.05,topMat,'ribbon',.88,.42);
+   }
+  }else if (isKillifish) {
    mountMark(body, 'tail-mid', [0, cy, -bodyLen * 1.02], [0, 0.0, -1.0], UP, 0.095, 0.68, 0.02, tailMat, 'ribbon', 1.05, 0.12);
   } else {
    mountMark(body, 'tail-up', [0, cy + 0.015, -bodyLen * 1.05], [0, 0.46, -0.88], UP, 0.108, 0.34, -0.05, tailMat, 'ribbon', 1.1, 0.26);
    mountMark(body, 'tail-dn', [0, cy - 0.015, -bodyLen * 1.05], [0, -0.46, -0.88], UP, 0.108, 0.34, 0.05, tailMat, 'ribbon', 1.1, 0.26);
   }
-  mountMark(body, 'dorsal-fin', [0, cy + bodyHt * 0.92, isKillifish ? -0.045 : -0.01], [0, 0.74, -0.67], [0, 0, -1], isPompano ? 0.105 : 0.078, 0.56, -0.15, topMat, 'ribbon', 0.95, 0.45);
+  if(!flat)mountMark(body, 'dorsal-fin', [0, cy + bodyHt * 0.92, isKillifish ? -0.045 : -0.01], [0, 0.74, -0.67], [0, 0, -1], isPompano ? 0.105 : 0.078, 0.56, -0.15, topMat, 'ribbon', 0.95, 0.45);
   if (isPompano) {
    mountMark(body, 'anal-fin', [0, cy - bodyHt * 0.78, -0.03], [0, -0.72, -0.69], [0, 0, -1], 0.092, 0.42, 0.14, 'pompano-gold', 'ribbon', 0.95, 0.48);
   }
   for (const s of [-1, 1]) {
+   if(flat)continue;
+   if(profile){
+    const drum=speciesId==='red-drum';
+    for(let i=0;i<(drum?1:6);i++){
+     const z=drum?-.13:.076-.034*i;
+     mountMark(body,'mark-'+s+'-'+i,[s*bodyWid*.88,cy+bodyHt*(.36+.18*Math.sin(i*4)),z],[s,0,0],UP,drum?.028:.015,.55,0,'gull-hood-black','dab');
+    }
+   }
    mountMark(body, `eye-${s > 0 ? 'r' : 'l'}`, [s * bodyWid * 0.84, cy + bodyHt * 0.18, bodyLen * 0.68], [s * 0.75, 0.15, 0.64], [0, 0, -1], 0.036, 0.34, 0.02, 'fauna-eye-gloss', 'dab');
    if (isPinfish) {
     mountMark(body, `spot-${s > 0 ? 'r' : 'l'}`, [s * bodyWid * 0.96, cy + bodyHt * 0.24, bodyLen * 0.24], [s * 0.9, 0.1, 0.42], UP, 0.042, 0.56, 0.04, 'gull-hood-black', 'dab', 1.0, 0.4);

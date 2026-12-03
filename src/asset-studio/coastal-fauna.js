@@ -1,3 +1,4 @@
+import {predators,hunterSpecies,patrolDistance} from './coastal-predators.js';
 import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects} from './coastal-insects.js';
@@ -51,6 +52,7 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'laughing-gull', guild: 'seabirds', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla', group: 'Coastal Larid Gull', perSector: 2.0, baseCount: 10, scaleRangeCm: [37.0, 42.0], medium: 'beach'},
  {id: 'royal-tern', guild: 'seabirds', commonName: 'Royal Tern', scientific: 'Thalasseus maximus', group: 'Plunge-Diving Tern', perSector: 1.0, baseCount: 5, scaleRangeCm: [45.0, 51.0], medium: 'air'},
  {id: 'baitfish', guild: 'baitfish', commonName: 'Bay Anchovy & Silverside', scientific: 'Anchoa mitchilli', group: 'Schooling Baitfish', perSector: 24, baseCount: 120, scaleRangeCm: [4.8, 7.8], medium: 'submerged'},
+ ...hunterSpecies,
  {id: 'pompano', guild: 'surfFish', commonName: 'Juvenile Florida Pompano', scientific: 'Trachinotus carolinus', group: 'Surf-Zone Predator', perSector: 4, baseCount: 20, scaleRangeCm: [10.5, 15.8], medium: 'submerged'},
  {id: 'pinfish', guild: 'reefSwaleFish', commonName: 'Gulf Pinfish', scientific: 'Lagodon rhomboides', group: 'Seagrass & Reef Bream', perSector: 9, baseCount: 45, scaleRangeCm: [8.0, 12.6], medium: 'submerged'},
  {id: 'killifish', guild: 'reefSwaleFish', commonName: 'Sheepshead Minnow', scientific: 'Cyprinodon variegatus', group: 'Swale Pond Minnow', perSector: 10, baseCount: 50, scaleRangeCm: [4.0, 6.4], medium: 'swale-water'},
@@ -294,6 +296,7 @@ export class CoastalFaunaSim {
    shorebirds: 'bird-plumage',
    seabirds: 'bird-plumage',
    baitfish: 'fish-scale',
+   redDrum:'fish-scale', spottedSeatrout:'fish-scale', southernFlounder:'fish-scale',
    surfFish: 'fish-scale',
    reefSwaleFish: 'fish-scale',
    rays: 'stingray-skin',
@@ -305,7 +308,7 @@ export class CoastalFaunaSim {
   const sp = agent.speciesId;
   if (sp === 'ghost-crab' || sp === 'fiddler-crab' || sp === 'blue-crab' || sp === 'speckled-crab' || sp === 'hermit-crab') {
    createCrabRig(agent, land);
-  } else if (sp === 'baitfish' || sp === 'pompano' || sp === 'pinfish' || sp === 'killifish' || sp === 'bonnethead-shark') {
+  } else if (sp === 'baitfish' || !!predators[sp] || sp === 'pompano' || sp === 'pinfish' || sp === 'killifish' || sp === 'bonnethead-shark') {
    agent.fishSpine = createFishSpine();
    solveFishSpine(agent, 0, sp === 'bonnethead-shark' ? 0.72 : 0.35, 0, 0, 1, 0);
   } else if (sp === 'racerunner') {
@@ -380,7 +383,7 @@ export class CoastalFaunaSim {
    const sc = (inst.transform.scale?.[0] || asset.fauna.defaultScale || 0.24) * (asset.fauna.sculptScale || 1);
    const sp = asset.fauna.speciesId;
    const isCrab = sp === 'ghost-crab' || sp === 'fiddler-crab' || sp === 'blue-crab' || sp === 'speckled-crab' || sp === 'hermit-crab';
-   const isFish = sp === 'baitfish' || sp === 'pompano' || sp === 'pinfish' || sp === 'killifish' || sp === 'bonnethead-shark';
+   const isFish = sp === 'baitfish' || !!predators[sp] || sp === 'pompano' || sp === 'pinfish' || sp === 'killifish' || sp === 'bonnethead-shark';
    const isBird = sp === 'sanderling' || sp === 'laughing-gull' || sp === 'royal-tern';
    const isRay = sp === 'atlantic-stingray';
    const isScallop = sp === 'bay-scallop';
@@ -449,6 +452,7 @@ export class CoastalFaunaSim {
     width: baseWidth,
     height: baseHt,
     ...(sp==='laughing-gull'?gullDimensions(baseLen):{}),
+    ...(predators[sp] ? {width:baseLen*predators[sp].width,height:baseLen*predators[sp].height} : {}),
     sex: sp === 'fiddler-crab' ? 'M' : 'F',
     clawRight: true,
     scale: sc,
@@ -1303,6 +1307,28 @@ export class CoastalFaunaSim {
      state: 'grazing', stateLabel: 'grazing microfungi along swale rim',
     });
    }
+   for(const profile of hunterSpecies){
+    const juvenile=rng()<.34;
+    const patch=seagrass[Math.floor(rng()*seagrass.length)];
+    const nurseryD=patch?.d??-9;
+    const along=juvenile && patch ? patch.a : lerp(aStart+3,aEnd-3,rng());
+    let d=patrolDistance(profile,land.climate?.dayOfYear??155,this.ecology?.tide?.tideHeightM??0,nurseryD,juvenile);
+    let [x,z]=worldAtShore(land,d,along);
+    while(land.height(x,z)>seaLevel-.36 && d>-45){
+     d-=2;
+     [x,z]=worldAtShore(land,d,along);
+    }
+    const bed=land.height(x,z);
+    const [min,max]=profile.scaleRangeCm;
+    const len=lerp(min,max,rng())*.01;
+    const y=bed+(profile.id==='spotted-seatrout' ? .48*(seaLevel-bed) : len*profile.height);
+    pushAgent({
+     speciesId:profile.id,guild:profile.guild,commonName:profile.commonName,scientific:profile.scientific,
+     rank:.15+.7*rng(),len,width:len*profile.width,height:len*profile.height,
+     color:profile.color,accent:profile.accent,x,y,z,bedY:bed,homeAlong:along,homeD:nurseryD,
+     patrolSign:rng()<.5?-1:1,lifeStage:juvenile?'juvenile':'adult'
+    });
+   }
    const saved=this.archive.get(secKey);
    this.sectorRecords.get(secKey).callSites=(saved && this.bioHours-saved.hour<24 ? saved.callSites : null)
     ??seedCallSites(land,worldAtShore,aMid,swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,822)));
@@ -1361,7 +1387,7 @@ export class CoastalFaunaSim {
    }
 
    // Zero-allocation sector-bucketed spatial lists for O(1) per-agent neighbor lookups across 240+ m coastlines
-   const kinds = ['hoppers', 'moleCrabs', 'ghostCrabs', 'fiddlers', 'swimmingCrabs', 'scallops', 'birds', 'raysAndSharks', 'predatorsSea', 'fishSurface', 'shrimp', 'snails', 'dunePrey', 'dunePredators'];
+   const kinds = ['forageFish','hoppers', 'moleCrabs', 'ghostCrabs', 'fiddlers', 'swimmingCrabs', 'scallops', 'birds', 'raysAndSharks', 'predatorsSea', 'fishSurface', 'shrimp', 'snails', 'dunePrey', 'dunePredators'];
    if (!this._buckets) {
     this._buckets = {};
     this._flat = {};
@@ -1418,7 +1444,7 @@ export class CoastalFaunaSim {
     else if (sp === 'bay-scallop') pushBucket('scallops', pKey, pl);
     else if (sp === 'sanderling' || sp === 'laughing-gull' || sp === 'royal-tern') pushBucket('birds', pKey, pl);
     else if (sp === 'atlantic-stingray' || sp === 'bonnethead-shark') { pushBucket('raysAndSharks', pKey, pl); pushBucket('predatorsSea', pKey, pl); }
-    else if (sp === 'pompano' || sp === 'pinfish') pushBucket('predatorsSea', pKey, pl);
+    else if (!!predators[sp] || sp === 'pompano' || sp === 'pinfish') pushBucket('predatorsSea', pKey, pl);
     else if (sp === 'beach-hopper') { pushBucket('hoppers', pKey, pl); pushBucket('dunePrey', pKey, pl); }
     else if (sp === 'mole-crab') pushBucket('moleCrabs', pKey, pl);
     else if (sp === 'kelp-fly' || sp === 'sand-gnat' || sp === 'tiger-beetle') pushBucket('dunePrey', pKey, pl);
@@ -1456,7 +1482,7 @@ export class CoastalFaunaSim {
     else if (sp === 'bay-scallop') pushBucket('scallops', sk, a);
     else if (sp === 'sanderling' || sp === 'laughing-gull' || sp === 'royal-tern') pushBucket('birds', sk, a);
     else if (sp === 'atlantic-stingray' || sp === 'bonnethead-shark') { pushBucket('raysAndSharks', sk, a); pushBucket('predatorsSea', sk, a); }
-    else if (sp === 'baitfish' || sp === 'pompano' || sp === 'pinfish' || sp === 'killifish') {
+    else if (sp === 'baitfish' || !!predators[sp] || sp === 'pompano' || sp === 'pinfish' || sp === 'killifish') {
      if (sp === 'baitfish') {
       fishNeighborhood.add(a);
       const pk = a.podObj?.key ?? a.podId ?? 0;
@@ -1464,7 +1490,8 @@ export class CoastalFaunaSim {
       if (!pl) { pl = []; this._baitPodLists.set(pk, pl); }
       pl.push(a);
      }
-     if (sp === 'pompano' || sp === 'pinfish') pushBucket('predatorsSea', sk, a);
+     if (sp==='baitfish'||sp==='pinfish') pushBucket('forageFish',sk,a);
+     if (predators[sp] || sp === 'pompano' || sp === 'pinfish') pushBucket('predatorsSea', sk, a);
      if (checkFishSurface(a)) pushBucket('fishSurface', sk, a);
     } else if (sp === 'grass-shrimp') {
      pushBucket('shrimp', sk, a);
@@ -1819,6 +1846,49 @@ function pushSpanEllipsoid(out, ax, ay, az, bx, by, bz, sideX, sideY, sideZ, thi
  );
 }
 
+// A single trunk follows the spine chord. Place field marks directly on its
+// elliptical cross sections so they stay on the skin throughout a turn.
+function drawInshoreFish(out,a,density,detail){
+ const [head,,stem,tail]=a.fishSpine.nodes;
+ const flat=a.speciesId==='southern-flounder', drum=a.speciesId==='red-drum';
+ const angle=Math.atan2(head.z-stem.z,head.x-stem.x);
+ const fx=Math.cos(angle),fz=Math.sin(angle);
+ const x=(head.x+stem.x)*.5,z=(head.z+stem.z)*.5;
+ const length=a.len*.405, width=a.width*.5, height=a.height*.5;
+ const lobe=(along,side,up,longRadius,sideRadius,verticalRadius,color,rough=.28)=>{
+  pushEllipsoid(out,x+fx*along-fz*side,a.y+up,z+fz*along+fx*side,
+   fx*longRadius,0,fz*longRadius,-fz*sideRadius,0,fx*sideRadius,verticalRadius/sideRadius,
+   ...color,.98*density,.055,1,rough,flat?0:.11,0,.02);
+ };
+ lobe(0,0,0,length,width,height,a.color,flat?.64:.24);
+ if(flat){
+  lobe(-.02*length,0,0,length*.94,width*1.12,height*.44,a.accent,.65);
+ }else{
+  lobe(.05*length,0,-height*.39,length*.87,width*.92,height*.67,a.accent);
+  lobe(-.17*length,0,height*.79,length*.49,width*.09,height*.37,a.color);
+ }
+ const finWidth=width*(flat?.39:.15);
+ pushSpanEllipsoid(out,stem.x,a.y,stem.z,tail.x,a.y,tail.z,tail.lx*finWidth,0,tail.lz*finWidth,
+  height*(flat?.44:.64)/finWidth,...a.color,.95*density,.06,1,.36,0,0,.02);
+ if(!detail)return;
+ const dark=[.025,.021,.014];
+ for(const side of [-1,1]){
+  const eye=a.len*.021;
+  lobe(.72*length,side*width*(flat?.14:.695),height*(flat?.66:.18),eye,eye,eye,dark,.09);
+  if(!flat)lobe(.23*length,side*width*.89,-height*.18,.17*length,width*.14,height*.17,a.accent);
+  if(drum){
+   lobe(-.82*length,side*width*.53,.21*height,.07*length,.11*width,.2*height,dark);
+  }else{
+   for(let i=0;i<9;i++){
+    const u=.52-.154*i, v=.39+.27*Math.sin(i*4.1+side);
+    const w=Math.sqrt(Math.max(0,1-u*u-v*v));
+    const r=a.len*(flat?.023:.012);
+    lobe(length*u,side*width*(flat?v:w),height*(flat?w:v),r,r,flat?r*.26:r,flat?[.107,.083,.042]:dark);
+   }
+  }
+ }
+}
+
 function terrainBasis(land, x, z, dx = 1, dz = 0) {
  if (!land?.height) return {h: 0, nx: 0, ny: 1, nz: 0, t1x: dx, t1y: 0, t1z: dz, t2x: -dz, t2y: 0, t2z: dx};
  const e = 0.16;
@@ -1963,7 +2033,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const fx = cosY, fz = sinY;
   const lx = -sinY, lz = cosY;
   const dens = vis * fade;
-  const uw = (a.speciesId === 'blue-crab' || a.speciesId === 'speckled-crab' || a.speciesId === 'bay-scallop' || a.speciesId === 'atlantic-stingray' || a.speciesId === 'bonnethead-shark' || a.speciesId === 'baitfish' || a.speciesId === 'pompano' || a.speciesId === 'pinfish' || a.speciesId === 'grass-shrimp')
+  const uw = (predators[a.speciesId] || a.speciesId === 'blue-crab' || a.speciesId === 'speckled-crab' || a.speciesId === 'bay-scallop' || a.speciesId === 'atlantic-stingray' || a.speciesId === 'bonnethead-shark' || a.speciesId === 'baitfish' || a.speciesId === 'pompano' || a.speciesId === 'pinfish' || a.speciesId === 'grass-shrimp')
    ? 1.0
    : (a.speciesId === 'killifish' ? 0.35 : 0.0);
   const detailFull = !cameraPos || dist < 11;
@@ -2439,7 +2509,12 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   }
 
   const firstLobe=out.length;
-  // Four distinct coastal fish morphotypes: baitfish, pompano, pinfish, killifish (100% opaque underwater hulls)
+  // Fish share articulated spine segments and species-specific proportions.
+  if(predators[a.speciesId] && a.fishSpine && detailMid){
+   drawInshoreFish(out,a,dens,detailFull);
+   pitchFishLobes(out,firstLobe,a);
+   continue;
+  }
   const bank = a.roll || 0;
   const isAnchovy = a.speciesId === 'baitfish';
   const isPompano = a.speciesId === 'pompano';
