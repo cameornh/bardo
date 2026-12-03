@@ -4,6 +4,7 @@ export function advanceIsland(physics,view,wind,seconds){
  const runner=physics.stand.windRunner,clock=physics.islandClock;
  let remaining=Math.min(.2,seconds),advanced=0;
  if(runner?.active)remaining=Math.min(remaining,(36-runner.queued)/120-physics.accumulator);
+ clock.observeBudget?.(seconds,Math.max(0,remaining));
  while(remaining>0){
   // Stay below the solver's 100 ms accumulator cap even with a partial step.
   const slice=Math.min(remaining,.075);

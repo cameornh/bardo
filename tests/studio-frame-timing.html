@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Island frame timing</title>
+<style>
+body{font:14px system-ui;margin:1rem}iframe{display:block;border:0;width:540px;height:360px}
+pre{overflow:auto}table{font:13px monospace;border-collapse:collapse}td,th{text-align:right;padding:4px 6px;border-bottom:1px solid #9995}
+td:first-child,th:first-child{text-align:left}section{overflow:auto}
+#asset-studio{display:block!important}#asset-studio > :not(.studio-viewport),.studio-viewport > :not(canvas){display:none!important}#asset-studio .studio-viewport{width:100vw;height:100vh}
+</style>
+<button id="run">Measure Shell Island</button> <button id="stop" disabled>Stop</button>
+<label><input type="checkbox" id="graphics" checked> Measure GPU time and completion</label>
+<p role="status">Idle. Two laps of six views, 12 frames each at 540 × 360.</p>
+<div id="preview"></div>
+<p id="backend"></p>
+<p id="limits"></p>
+<section><table><thead><tr><th>View</th><th>FPS</th><th>Speed</th><th>Peak</th><th>Draw</th><th>Physics</th><th>Animals</th><th>Other</th><th>GPU</th><th>Samples</th><th>Busy</th><th>Wind</th><th>Limited</th></tr></thead><tbody></tbody></table></section>
+<p>Times in ms. Draw includes submission and any driver stalls. Other includes scheduling gaps, camera changes and untracked work. GPU elapsed time overlaps CPU work. Busy counts unfinished previous draws. Wind shows peak queued steps. Limited counts physics updates constrained by the wind queue.</p>
+<details><summary>Frame records and peak breakdowns</summary><pre></pre></details>
+<script type="module" src="./studio-frame-report.js"></script>

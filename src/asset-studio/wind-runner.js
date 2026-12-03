@@ -26,6 +26,7 @@ export async function startWindWorker(stand){
 }
 
 export function windQueue(worker,sim,size){
+ let observe,sent;
  let pending=[],flight=null,buffer=new Float64Array(size),timer,closed=false,queued=0;
  function dispose(){
   closed=true;clearTimeout(timer);worker.terminate();
@@ -42,19 +43,22 @@ export function windQueue(worker,sim,size){
   if(closed||flight||!pending.length)return;
   flight=pending;pending=[];
   timer=setTimeout(fallback,2500);
-  try{worker.postMessage({batch:flight,buffer},[buffer.buffer]);}catch{fallback();}
+  const message={batch:flight,buffer};
+  if(observe){message.timed=true;sent=performance.now();}
+  try{worker.postMessage(message,[buffer.buffer]);}catch{fallback();}
  }
  worker.onerror=worker.onmessageerror=e=>{e.preventDefault();fallback(e.message??"worker error");};
  worker.onmessage=({data})=>{
   if(closed)return;
   if(data.error||data.data?.length!==size||!flight)return fallback(data.error??"bad frame");
   clearTimeout(timer);
+  if(observe&&Number.isFinite(data.computeMs))observe(data.computeMs,performance.now()-sent);
   applyWind(sim,data);
   buffer=data.data;
   for(const job of flight)queued-=job.count;
   flight=null;flush();
  };
- return {dispose,get active(){return !closed;},get queued(){return queued;},
+ return {dispose,set observeBatch(fn){observe=fn;},get active(){return !closed;},get queued(){return queued;},
   step(dt,wind){
    if(queued>=40)fallback("overload");
    if(closed){sim.wind=wind;sim.step(dt);return;}
