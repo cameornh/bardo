@@ -384,7 +384,7 @@ export class WetlandView{
       float film=smoothstep(.76,1.,wetFilm);
       vec3 surface=normalize(mix(n,bedNormal,film*.64));
       vec3 reflected=reflect(-vDir,surface);
-      vec3 sky=marineSkyRadiance(reflected,props.x+.08*(1.-wetFilm),marineHorizon,marineZenith);
+      vec3 sky=marineSkyRadiance(reflected,mix(props.x+.08*(1.-wetFilm),.11,film),marineHorizon,marineZenith);
       float shine=.02+.98*pow(1.-clamp(dot(surface,vDir),0.,1.),4.);
       lit=mix(lit,sky,wetFilm*mix(fWet,shine,film));
      }`)

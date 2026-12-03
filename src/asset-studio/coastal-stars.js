@@ -4,7 +4,7 @@ import stars from '../sand-lab/bright-stars.json' with {type:'json'};
 import {starColor} from '../sand-lab/night-sky-model.js';
 import {STAR_COVARIANCE_GLSL} from '../sand-lab/star-gaussians.js';
 import {equatorial,skyDate,skyFrame,lunarClockHours} from './coastal-astronomy.js';
-import {cloudSkyGLSL} from './coastal-clouds.js';
+import {cloudSkyGLSL,moonRadius} from './coastal-clouds.js';
 
 const planets={Mercury:.7,Venus:.48,Mars:1.36,Jupiter:.82,Saturn:1.04,Uranus:.04,Neptune:-.22};
 export function starVector(ra,dec){
@@ -49,7 +49,7 @@ const vertexShader=`
  void main(){
   dir=equatorToSky*equatorial;
   vec3 d=mat3(viewMatrix)*dir;
-  if(d.z>=-.01||dir.y<=0.||dot(dir,moonDir)>.99955){
+  if(d.z>=-.01||dir.y<=0.||dot(dir,moonDir)>${Math.cos(moonRadius)}){
    gl_Position=vec4(2.,2.,2.,1.);return;
   }
   float air=1./(dir.y+.025);

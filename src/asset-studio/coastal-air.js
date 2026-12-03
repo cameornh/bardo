@@ -121,7 +121,7 @@ export function cloudTransmission(data,c,x,z,sun){
   tau+=cloudDensity(data,c,x+h*sun[0]/sy,h,z+h*sun[2]/sy)*ds;
  }
  const sheet=(h,kind)=>upperDeck(data,c,(x+h*sun[0]/sy)/CLOUD_PERIOD,(z+h*sun[2]/sy)/CLOUD_PERIOD,kind);
- const upper=.63*sheet(c.middleHeight,0)+.34*sheet(c.iceHeight,1);
+ const upper=.63*sheet(c.middleHeight,0)+.68*sheet(c.iceHeight,1);
  return Math.exp(-c.extinction*tau-upper/Math.max(.13,sun[1]));
 }
 
@@ -130,10 +130,10 @@ export function cloudTransmission(data,c,x,z,sun){
 function upperDeck(data,c,x,z,ice){
  const sample=(u,v,w,ch)=>interpolate(data,CLOUD_SIDE,4,ch,u*CLOUD_SIDE-.5,v*CLOUD_SIDE-.5,w*CLOUD_SIDE-.5)/255;
  // Sheared ice filaments follow a slowly bending crosswind coordinate.
- const u=ice ? x+3*z+.18*(sample(x,.31,z,0)-.5) : 0;
- const shape=ice?.55*sample(u,.73,z,0)+.30*sample(u,.41,z,1)+.15*sample(2*u,.62,z,2)
+ const u=ice ? x+2*z+.42*(sample(x,.31,z,0)-.5) : 0;
+ const shape=ice?.72*(.55*sample(u,.73,z,0)+.30*sample(u,.41,z,1)+.15*sample(2*u,.62,z,2))+.28*sample(x,.17,z,0)
   :.64*sample(x,.25,x-z,0)+.36*sample(2*x+z,.57,z,1);
- const f=unit((shape-(ice?.39:.42))/(ice?.36:.32));
+ const f=unit((shape-(ice?.44:.42))/(ice?.21:.32));
  return (ice?c.iceCover:c.middleCover)*f*f*(3-2*f);
 }
 

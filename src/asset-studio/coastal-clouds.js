@@ -14,10 +14,11 @@ const densityGLSL=`
   return upperDecks.z*smoothstep(.42,.74,n);
  }
  float iceVeil(vec2 q){
-  float u=q.x+3.*q.y+.18*(texture(cloudNoise,vec3(q.x,.31,q.y)).r-.5);
+  float u=q.x+2.*q.y+.42*(texture(cloudNoise,vec3(q.x,.31,q.y)).r-.5);
   float n=.55*texture(cloudNoise,vec3(u,.73,q.y)).r+.30*texture(cloudNoise,vec3(u,.41,q.y)).g
           +.15*texture(cloudNoise,vec3(2.*u,.62,q.y)).b;
-  return upperDecks.w*smoothstep(.39,.75,n);
+  n=mix(n,texture(cloudNoise,vec3(q.x,.17,q.y)).r,.28);
+  return upperDecks.w*smoothstep(.44,.65,n);
  }
  float columnDensity(vec3 p,vec4 layer){
   float h=(p.y-layer.x)/layer.y;
@@ -71,6 +72,7 @@ export const airPathGLSL=`
   return vec4(scatter,trans);
  }`;
 
+export const moonRadius=.009; // radians, shared with stellar occultation
 export const cloudSkyGLSL=`
  uniform sampler2D marineSky;
  uniform vec2 marineSkyShift;
@@ -92,18 +94,22 @@ export const cloudSkyGLSL=`
   float night=moonParams.z;
   float lit=moonParams.x;
   vec3 halo=vec3(.36,.62,1.)*(.14*pow(mu,112.)+.42*pow(mu,740.))*night*lit;
-  float disc=smoothstep(.99955,.99966,mu)*smoothstep(0.,.023,d.y);
+  // A crisp lunar limb in bright air, retaining the broader night bloom.
+  float brightAir=smoothstep(-.14,-.035,marineSun.y);
+  const float radius=${moonRadius};
+  halo*=1.-.88*brightAir;
+  float disc=(1.-smoothstep(.82*radius,1.13*radius,length(d-moonDir)))*smoothstep(0.,.023,d.y);
   if(disc<=0.)return stars+halo;
   vec3 tangent=normalize(cross(abs(moonDir.x)>.95?vec3(0.,1.,0.):vec3(1.,0.,0.),moonDir));
   vec3 up=cross(moonDir,tangent);
-  vec2 uv=vec2(dot(d,tangent),dot(d,up))/.0285;
+  vec2 uv=vec2(dot(d,tangent),dot(d,up))/radius;
   vec2 light=vec2(dot(marineSun,tangent),dot(marineSun,up));
   float rim=dot(uv,light)/max(.0001,length(light));
   float incidence=(2.*lit-1.)*sqrt(max(0.,1.-dot(uv,uv)))+2.*sqrt(max(0.,lit*(1.-lit)))*rim;
   float sunlight=smoothstep(-.065,.095,incidence)*smoothstep(0.,.005,lit);
   float mare=.82+.18*skyNoise(uv*6.5);
   float daylight=smoothstep(-.08,.18,marineSun.y);
-  vec3 face=sky+halo+vec3(.82,.87,.96)*mare*mix(1.42,.57,daylight)*sunlight;
+  vec3 face=sky+halo+mix(vec3(.82,.87,.96),vec3(1.,.84,.52),brightAir)*mare*mix(1.42,.57,daylight)*sunlight;
   return mix(stars+halo,face,disc*(1.-smoothstep(.12,.56,roughness)));
  }
  // Resolve the solar core separately from the coarser moving cloud map.
@@ -178,7 +184,7 @@ const shadowFragment=`varying vec2 coord;uniform vec3 sunDirection;${densityGLSL
    tau+=condensate(vec3(p.x,h,p.y))*ds;
   }
   vec2 shift=sunDirection.xz/(sy*${period});
-  float upper=sunDirection.y>0.?.63*middleDeck(coord+upperDecks.x*shift)+.34*iceVeil(coord+upperDecks.y*shift):0.;
+  float upper=sunDirection.y>0.?.63*middleDeck(coord+upperDecks.x*shift)+.68*iceVeil(coord+upperDecks.y*shift):0.;
   gl_FragColor=vec4(vec3(exp(-cloudExtinction*tau-upper/max(.13,sunDirection.y))),1.);
  }`;
 
@@ -261,6 +267,17 @@ const skyFragment=`varying vec2 coord;
   }
   float shade=warm*(.25+.55*moist)*(1.-exp(-1.1*shaft));
   float ember=(1.-smoothstep(.0,.085,solarDirection.y))*(.34+.66*moist);
+  // Earth's shadow climbs opposite the sun. The sunlit aerosol belt
+  // above it spreads laterally, then fades as the upper air goes dark.
+  float clearDusk=opening*smoothstep(-.095,-.038,solarDirection.y)
+    *(1.-smoothstep(-.01,.082,solarDirection.y))/(1.+marineAir.y);
+  float bearing=dot(ray.xz,solarDirection.xz);
+  float lateralGlow=clearDusk*(1.-smoothstep(-.25,.82,bearing));
+  float shadowHeight=max(0.,-solarDirection.y)*1.32;
+  float litAir=smoothstep(shadowHeight-.035,shadowHeight+.065,ray.y);
+  float belt=(ray.y-shadowHeight-.13)/(.34+.22*moist);
+  vec3 rose=mix(vec3(.27,.12,.16),vec3(.91,.32,.18),litAir);
+  rose=mix(rose,vec3(.73,.34,.405),smoothstep(.12,.4,ray.y));
   float hazeRange=1./max(.016,marineAir.x);
   float seam=exp(-10.*ray.y)*sunward;
   vec3 glow=dusk*seam*vec3(.65,.095,.025);
@@ -273,6 +290,7 @@ const skyFragment=`varying vec2 coord;
   vec3 beamColor=mix(vec3(1.,.61,.24),vec3(1.,.14,.026),ember);
   airColor=mix(airColor,mix(lowAir,beamColor*.59,exp(-6.*ray.y)*(.18+.77*forwardGlow)),warm);
   airColor=(airColor+warm*forwardGlow*vec3(.48,.055,.006))*(1.-shade);
+  airColor=mix(airColor,rose,lateralGlow);
   // Residual twilight through the long, damp marine air column. Keep
   // this behind the low banks and let it die away at astronomical night.
   float lowLight=lunar*opening*smoothstep(-.30,-.13,solarDirection.y)
@@ -360,16 +378,19 @@ const skyFragment=`varying vec2 coord;
    float h=deck==0?upperDecks.x:upperDecks.y;
    float dist=layerExit(h-eye.y,ray.y);
    vec2 q=(eye.xz+ray.xz*dist-cloudDriftKm)/${period};
-   float amount=deck==0?.63*middleDeck(q):.34*iceVeil(q);
+   float amount=deck==0?.63*middleDeck(q):.68*iceVeil(q);
    float opacity=1.-exp(-amount/max(.11,ray.y));
    // Distant layers lose contrast through the intervening air.
    opacity*=exp(-dist*(.003+.15*marineAir.x));
-   vec3 upperLight=mix(skyHorizon*.73,skyZenith*.88+vec3(.028,.039,.11),dusk)
-      +(sunColor+dusk*grazingSun(h,ray.xz*dist))*(.30+.23*phase);
    vec3 highSun=grazingSun(h,ray.xz*dist);
+   vec3 upperLight=mix(skyHorizon*.73,skyZenith*.88+vec3(.028,.039,.11),dusk)
+      +(sunColor+dusk*highSun)*(.30+.23*phase);
    vec3 sunsetLight=mix(vec3(.08,.055,.145),vec3(.085,.12,.25),float(deck))
                     +highSun*mix(vec3(1.5,.92,.70),vec3(1.65,.48,.82),ember);
    upperLight=mix(upperLight,sunsetLight+.12*upperLight,dusk*sunward*opening);
+   // High ice still sees the sun when the lower deck is shaded.
+   float sideLight=clearDusk*highSun.r*(.68+.32*sunward);
+   upperLight=mix(upperLight,vec3(.31,.12,.16)+highSun*vec3(2.6,.47,.39),sideLight);
    upperLight+=.44*silver+.38*amber;
    sum+=trans*opacity*upperLight;trans*=1.-opacity;
   }
@@ -378,7 +399,12 @@ const skyFragment=`varying vec2 coord;
   vec3 twilight=glow+dusk*vec3(.085,.11,.22)*exp(-1.9*ray.y);
   vec3 veil=mix(vec3(.24,.055,.057),vec3(.55,.34,.27),smoothstep(.03,.22,ray.y));
   veil=mix(veil,beamColor*(.49+.21*sunward),exp(-5.*ray.y)*(.36+.64*forwardGlow));
-  sum+=trans*(mix(twilight,veil+beamColor*aureole,warm)*(1.-shade)+amber);
+  vec3 scattering=mix(twilight,veil+beamColor*aureole,warm);
+  vec3 gold=mix(vec3(.86,.22,.025),vec3(1.28,.76,.17),smoothstep(.01,.15,ray.y));
+  gold=mix(gold,vec3(.008,.108,.28),smoothstep(.12,.34,ray.y));
+  scattering=mix(scattering,gold+beamColor*aureole,clearDusk*smoothstep(.39,.92,bearing));
+  scattering=mix(scattering,rose*exp(-belt*belt),lateralGlow);
+  sum+=trans*(scattering*(1.-shade)+amber);
   float clearRange=24./(.55+4.*ray.y);
   float path=airEnd+max(0.,1.-hitMass)*clearRange;
   // Backlit towers shade the aerosol column along the view to the sun.
