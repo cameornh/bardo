@@ -168,7 +168,7 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span){
   }
   function lobe(a,h,b,length,height,width,color,opacity=1,soft=.14,slope=0){
    const row=oval(out,...point(a,h,b),fx*r*length,0,fz*r*length,-fz*r*width,slope*r*width,fx*r*width,
-    height/(width*hypot(1,slope)),...color,opacity*fade,min(.38,soft),uw,.3,0,soft>=.42?.52:0);
+    height/(width*hypot(1,slope)),...color,opacity*fade,soft,uw,.3,0,soft>=.42?.52:0);
    if(row&&v.speciesId===ray&&color[0]>.1){
     // Continuous normal across overlapping fin sections.
     const ny=1/hypot(1,slope);
@@ -176,7 +176,7 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span){
    }
   }
   function line(from,to,width,color,opacity=.9,soft=.2){
-   span(out,...from,...to,r*width,...color,opacity*fade,min(.35,soft),uw,1,.32,0,soft>=.42?.3:0);
+   span(out,...from,...to,r*width,...color,opacity*fade,soft,uw,1,.32,0,soft>=.42?.3:0);
   }
   if(v.speciesId===mackerel){
    const steel=[.06,.21,.26],silver=[.55,.68,.71],beat=.15*sin(p);
@@ -239,66 +239,99 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span){
    }
    continue;
   }
-  const sailing=v.speciesId===sail, lunar=v.speciesId===moon;
-  const pigment=sailing?[.12,.08,.51]:lunar?[.67,.49,.78]:[.73,.238,.059];
-  const body=sailing?[.07,.47,.85]:lunar?[.69,.89,.95]:[.98,.67,.335];
-  const pulse=dry?0:sin(p), w=1-.12*pulse, h=dry?.09:(lunar?.29:.52)+.092*pulse;
-  if(sailing){
-   lobe(0,0,0,1,.25,.265,body,.81,.48);
-   lobe(0,-.09,0,.96,.13,.29,pigment,.79,.48);
-   for(let i=-5;i<=5;i++){
-    const t=i/5;
-    lobe(.79*t,(.2+.21*(1-t*t))*(dry?.32:1),0,.135,(.08+.245*(1-t*t))*(dry?.3:1),.062,
-     i%2?pigment:[.55,.24,.75],.57,.53);
+  drawDrifter(v,land,point,lobe,line,detail,close);
+ }
+}
+
+// Bell, canals and fringe all follow the same contracting meridian.
+// Thin, overlapping strokes leave the water and internal folds visible.
+function drawDrifter(v,land,point,lobe,line,detail,close){
+ const lunar=v.speciesId===moon, sailing=v.speciesId===sail;
+ const dry=v.state==='stranded', p=v.phase, r=v.size;
+ const pulse=dry?0:sin(p), radius=.96-.115*pulse;
+ const rise=dry?.085:(lunar?.34:.64)+.115*pulse;
+ const milk=[.82,.95,1], lilac=[.62,.32,.84], blue=[.025,.09,.57];
+ const tissue=sailing?[.13,.56,.98]:lunar?[.55,.86,.98]:[1,.72,.39];
+ const pigment=sailing?blue:lunar?lilac:[.67,.135,.046];
+ const stroke=(a,b,w,c,alpha)=>line(a,b,w,c,alpha,.56);
+ const meridian=(a,t)=>{
+  const q=t*PI*.5, fringe=t**6;
+  const d=radius*sin(q)*(1+.023*fringe*cos(16*a));
+  const h=rise*cos(q)+fringe*(.028*sin(8*a+p)+.019*cos(16*a)-.04*pulse);
+  return point(d*cos(a),h,d*sin(a));
+ };
+ const drag=min(.8,hypot(v.vx,v.vz)*1.55);
+ const clearance=max(.01,(v.y-v.bed)/r);
+ // The oral arms are folded ribbons inside a separate curtain of fine filaments.
+ function trail(i,count,arm){
+  const a=i*2*PI/count, seed=2.4*i+.6*v.hand;
+  const length=(sailing?6.3:lunar?.92:arm?2.55:3.75)*(.78+.22*cos(seed));
+  const steps=close?arm?20:16:detail?9:4;
+  const spread=sailing?.16:arm?.15:radius;
+  const x=sailing?-.32+.33*cos(a):spread*cos(a), z=spread*sin(a);
+  let prev=arm||sailing?point(x,0,z):meridian(a,1);
+  for(let j=1;j<=steps;j++){
+   const t=j/steps, phase=p*.78+seed-7*t;
+   const drop=t*length*(1-.32*drag), vertical=clearance*Math.tanh(drop/clearance);
+   const aft=dry?length*t*.93:length*t*drag+(drop-vertical)*(.8+.16*cos(a));
+   const flare=t*(sailing?.37:arm?.23:.14)+.085*sin(phase)*sin(t*PI);
+   const curl=arm?.058*sin(phase*3):0;
+   const next=point(x-aft+flare*cos(a)+.11*t*sin(phase)+curl,
+    dry?-.079:-vertical,z+flare*sin(a)+.21*t*cos(phase)+.15*aft*sin(a)+curl*cos(a));
+   if(dry||next[1]<v.bed+.12){
+    const floor=land?.height(next[0],next[2])??v.bed;
+    next[1]=(dry?floor:max(floor,next[1]))+.012*r;
    }
-  }else{
-   lobe(0,h*.18,0,w*.89,h*.74,w*.89,body,.68,.45);
-   lobe(0,h*.64,0,w*.7,h*.45,w*.7,body,.39,.56);
-   const n=detail?22:10;
-   for(let i=0;i<n;i++){
-    const t=2*PI*i/n, t2=t+2*PI/n;
-    const rim=a=>point(.94*w*cos(a),-.06*h+.029*sin(8*a),.94*w*sin(a));
-    line(rim(t),rim(t2),.047,body,.68,.48);
-    if(!lunar&&detail&&i%2===0){
-     let last=point(.11*w*cos(t),1.24*h,.11*w*sin(t));
-     for(let j=1;j<=5;j++){
-      const q=j*PI/10, u=1.04*w*sin(q);
-      const next=point(u*cos(t),1.24*h*cos(q),u*sin(t));
-      line(last,next,.034,pigment,.67,.39);
-      last=next;
-     }
-    }
-   }
-   if(lunar&&detail)for(let i=0;i<4;i++){
-    const t=i*PI/2;
-    const ring=a=>point(w*(.335*cos(t)+.147*cos(a+t)),1.16*h,w*(.335*sin(t)+.147*sin(a+t)));
-    for(let j=0;j<7;j++)line(ring(.41+j*.78),ring(.41+(j+1)*.78),.042,pigment,.76,.5);
-   }
+   const width=arm?.123+.046*cos(phase*2):sailing?.021:.012;
+   stroke(prev,next,width*(1-.63*t),arm?milk:i%3?pigment:tissue,arm?.47:.65);
+   if(arm&&detail)stroke(prev,next,.025*(1-.55*t),lunar?lilac:tissue,.43);
+   prev=next;
   }
-  // The submerged trail streams aft. On contact it fans over the actual
-  // terrain instead of penetrating the beach or hanging vertically in air.
-  const count=sailing?6:lunar?4:11, n=close?13:detail?8:4;
-  const drag=min(.85,hypot(v.vx,v.vz)*1.9);
-  const clearance=max(.01,(v.y-v.bed)/r);
-  for(let i=0;i<(detail?count:3);i++){
-   const a=i*2.4, spread=sailing?.17:lunar?.23:.66;
-   const len=(sailing?7:lunar?1.2:3.9)*(.76+.24*cos(i*9));
-   let last=point(spread*cos(a),0,spread*sin(a));
-   for(let j=1;j<=n;j++){
-    const t=j/n, bend=sin(a+p-7*t)*t*.19;
-    const drop=t*len*(1-.38*drag);
-    const vertical=clearance*Math.tanh(drop/clearance);
-    const aft=dry?len*t*.91:len*t*drag+(drop-vertical)*(.8+.19*cos(a));
-    const next=point(spread*cos(a)-aft+bend,dry?-.079:-vertical,
-     spread*sin(a)+t*(.42*sin(a)+.14*sin(p-6*t+i))+.19*aft*sin(a));
-    if(dry||next[1]<v.bed+.12){
-     const floor=land?.height(next[0],next[2])??v.bed;
-     next[1]=dry?floor:max(floor,next[1]);
-    }
-    next[1]+=r*.024;
-    line(last,next,(lunar?.11:i%3===0?.054:.029)*(1-.6*t),i%3===0?body:pigment,.71,.47);
-    last=next;
-   }
+ }
+ if(sailing){
+  const n=close?22:detail?14:7, lift=dry?.45:1;
+  const crest=t=>point(.95*t,lift*(.11+.51*(1-t*t)*(1-.36*t)+.016*cos(38*t)),
+   v.hand*.105*(1-t*t));
+  for(let i=0;i<(detail?8:3);i++)trail(i,detail?8:3,false);
+  // Taper the gas bladder towards the trailing end and pleat the sail.
+  lobe(-.16,.065*lift,0,.61,.214*lift,.24,tissue,.58,.54);
+  lobe(.48,.036*lift,0,.39,.14*lift,.17,milk,.29,.57);
+  for(let i=0;i<n;i++){
+   const t=(i+.5)*2/n-1, u=1-t*t;
+   const root=point(.91*t,.04*lift,0);
+   stroke(root,crest(t),1.05/n,i%2?lilac:tissue,.32);
+   stroke(crest(t-1/n),crest(t+1/n),.037,[1,.32,.62],.79);
+   lobe(.9*t,-.024,0,1.22/n,.066*u+.021,.14*u+.026,blue,.55,.52);
+   if(detail&&t<.24)lobe(.63*t,-.1-.047*sin(23*t),.067*cos(18*t),.059,.105*u,.054,
+    i%2?blue:lilac,.63,.55);
+  }
+  return;
+ }
+ if(!lunar)for(let i=0;i<(detail?12:4);i++)trail(i,detail?12:4,false);
+ for(let i=0;i<4;i++)trail(i,4,true);
+ const n=close?48:detail?24:12;
+ // A clear mantle over the canals, with a brighter scalloped margin.
+ lobe(0,rise*.36,0,radius*.79,rise*.45,radius*.79,tissue,.45,.53);
+ lobe(0,rise*.69,0,radius*.58,rise*.285,radius*.58,milk,.27,.53);
+ for(let i=0;i<n;i++){
+  const a=i*2*PI/n,b=(i+1)*2*PI/n;
+  stroke(meridian(a,1),meridian(b,1),.036,milk,.44);
+  if(detail)for(let j=2;j<=4;j++)
+   stroke(meridian(a,(j-1)/4),meridian(a,j/4),.103,tissue,.14*24/n);
+  if(close&&lunar)stroke(meridian(a,1),point(radius*cos(a)*1.025,-.09+.029*sin(7*a+p),radius*sin(a)*1.025),.013,milk,.43);
+  if(detail&&i%(n/12)===0){
+   for(let j=1;j<=6;j++)stroke(meridian(a,(j-1)/6),meridian(a,j/6),
+    lunar?.009:.014+.014*sin(j*.49),lunar?milk:pigment,lunar?.35:.51);
+  }
+ }
+ if(lunar){
+  for(let i=0;i<4;i++){
+   const a=i*PI*.5, ring=t=>{
+    const q=.33-.155*cos(t), b=.126*sin(t);
+    return point(radius*(q*cos(a)-b*sin(a)),rise*.8,radius*(q*sin(a)+b*cos(a)));
+   };
+   if(detail)for(let j=0;j<10;j++)stroke(ring(.55+j*.518),ring(.55+(j+1)*.518),.033,lilac,.67);
+   else lobe(.31*cos(a),.8*rise,.31*sin(a),.13,.052,.13,lilac,.48,.56);
   }
  }
 }

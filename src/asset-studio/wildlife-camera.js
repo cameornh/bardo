@@ -3,29 +3,57 @@
 export function wildlifeView(agents, land, fallback, underwater = false, school = false) {
  let subject, best = Infinity;
  const [tx, , tz] = fallback.target;
- for (const a of agents) {
+ const seaLevel = land.climate?.seaLevelOffset ?? 0;
+ // Score the local cluster only when a viewpoint is requested.
+ const subjects = school ? agents.filter(a=>a.speciesId==='baitfish' && a.alive!==false &&
+  a.emerged!==false && (a.visibility??1)>=.55 && a.y<seaLevel-.05 && a.y>land.height(a.x,a.z)+.035) : agents;
+ for (const a of subjects) {
   if (a.alive === false || a.emerged === false || (a.visibility ?? 1) < .55 || !a.len) continue;
-  const seaLevel = land.climate?.seaLevelOffset ?? 0;
+
   if (underwater ? a.y >= seaLevel : a.y < seaLevel) continue;
   if (!underwater && a.guild !== 'shorebirds' && a.guild !== 'seabirds' && a.guild !== 'ghostCrabs') continue;
   if (underwater && !a.fishSpine && !a.rayRig) continue;
-  if (school && a.speciesId !== 'baitfish') continue;
+  let nearby=0;
+  if(school) for(const b of subjects){
+   if(a.podObj!==b.podObj)continue;
+   nearby+=Math.max(0,1-((a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2)/.49);
+  }
   const distance = Math.hypot(a.x - tx, a.z - tz);
-  const score = distance + 4 / Math.max(.03, a.len * (a.sizeScale ?? 1)) + (a.airborne ? 7 : 0);
+  const score = school ? distance*.05-nearby : distance + 4 / Math.max(.03, a.len * (a.sizeScale ?? 1)) + (a.airborne ? 7 : 0);
   if (score < best) { best = score; subject = a; }
  }
  if (!subject) return fallback;
  const {x, y, z, yaw, len} = subject;
  const scale = len * (subject.sizeScale ?? 1);
- const reach = Math.max(school ? 1.65 : .55, scale * (subject.airborne ? 3.8 : 2.9));
+ const reach = Math.max(school ? .86 : .55, scale * (subject.airborne ? 3.8 : 2.9));
  const angle = yaw + 1.15;
  const ex = x + reach * Math.cos(angle), ez = z + reach * Math.sin(angle);
  // Clear the actual relief on the sight line, including little ridges very near the animal.
- let eyeY = y + reach * (underwater ? .12 : .29);
+ let eyeY = y + reach * (school ? .028 : underwater ? .12 : .29);
  for (let i = 1; i <= 6; i++) {
   const t = i / 6;
   const floor = land.height(x+(ex-x)*t, z+(ez-z)*t);
   eyeY = Math.max(eyeY, y + (floor + Math.min(.10, t*.12) - y)/t);
  }
  return {...fallback, target:[x,y,z], position:[ex,eyeY,ez]};
+}
+
+// Only frame residents that are currently out. Selecting a view never spawns wildlife.
+export function smallWildlifeView(sim,land,key,origin){
+ const drifter=key==='drifters', gnat=key==='gnats';
+ const candidates=drifter?[...sim.sectorRecords.values()].flatMap(r=>r.visitors??[]):sim.agents;
+ let subject,best=Infinity;
+ for(const a of candidates){
+  if(drifter?!['moon-jelly','sea-nettle','portuguese-man-o-war'].includes(a.speciesId):
+   a.speciesId!==(gnat?'sand-gnat':'killifish'))continue;
+  if(a.alive===false||a.emerged===false||(a.visibility??1)*(a.presence??1)<.15)continue;
+  const score=Math.hypot(a.x-origin.x,a.z-origin.z);
+  if(score<best){best=score;subject=a;}
+ }
+ if(!subject)return null;
+ const {x,y,z,yaw,size}=subject;
+ const reach=drifter?size*4.4:gnat?.36:.79;
+ const ex=x-Math.sin(yaw)*reach,ez=z+Math.cos(yaw)*reach;
+ const lift=gnat?.045:drifter?.18*reach:.57;
+ return {target:[x,y,z],position:[ex,Math.max(y+lift,land.height(ex,ez)+.06),ez]};
 }

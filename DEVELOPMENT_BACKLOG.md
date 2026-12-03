@@ -2,6 +2,8 @@
 
 Updated: 2026-12-03. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
+**2026-12-03 · Shell Island wildlife.** Rebuilt the three translucent Gulf drifters. One baitfish school per Gulf sector tracks shallow water with the tide, another stays offshore. Minnows gather in wet swales. Keep gnat emergence weather dependent. Use the school, minnows, drifters and gnats transects for inspection. The 15 coastal wildlife, swimming and visitor checks cover tide response, framing and translucent geometry. Follow up on dense overlapping translucent animals and camera framing during rough surf.
+
 **2026-12-03 · Planet visibility.** Restored the larger, cooler moon and matching star mask by preference. Keep that stylized size. All seven planet directions and magnitudes agree with Astronomy Engine at 12 times across four seasons. The shared night fade still hides bright planets at solar elevations above −2°. Test visibility against local sky brightness and angular distance from the Sun before claiming realistic twilight visibility.
 
 **2026-12-03 · Twilight.** Use `tests/studio-twilight.html` to compare the rose belt over open water, sunward high clouds, late twilight and noon. Four rendered color checks and 32 numerical checks passed. The directional gradient is an artistic approximation. Check cool troughs in calm water and high cloud detail against the references again when revisiting ocean roughness and sky resolution.

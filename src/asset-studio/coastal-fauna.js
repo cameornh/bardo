@@ -25,7 +25,7 @@ import {wetlandSurfaceGLSL, wetlandSurfaceUniforms} from './wetland-surface.js';
 export {FAUNA_SECTOR_M};
 export const ACTIVE_SECTOR_RADIUS = 2;
 export const MAX_FAUNA_ELLIPSOIDS = 16384;
-export const MAX_SOFT_FAUNA_ELLIPSOIDS = 2048;
+export const MAX_SOFT_FAUNA_ELLIPSOIDS = 4096;
 
 export function resolveEffectiveLand(land, physics) {
  const st = physics?.sandTerrain;
@@ -110,6 +110,19 @@ export function worldAtShore(land, dTarget, alongTarget) {
   z += err * INLAND_DIR_Z;
  }
  return [x, z];
+}
+
+// Track a shallow feeding lane with the tide, independent of individual wave crests.
+function surfLane(land, along, seaLevel, time) {
+ const depth = .36 + .08 * Math.sin(time*.13 + along*.17);
+ let d = clamp((seaLevel-depth)*15,-23,2);
+ for (let i=0;i<4;i++) {
+  const [x,z] = worldAtShore(land,d,along);
+  const error = seaLevel-land.height(x,z)-depth;
+  if (Math.abs(error)<.025) break;
+  d = clamp(d+error*12,-24,2);
+ }
+ return d;
 }
 
 function alongFromWorld(x, z) {
@@ -794,7 +807,8 @@ export class CoastalFaunaSim {
    sectorKey: secKey,
    sectorIdx,
    band: 'gulf',
-   centerD: p === 0 ? -10.5 : -15.5,
+   centerD: p === 0 ? -10.5 : surfLane(land, lerp(aStart+6,aEnd-6,.75), seaLevel, this.time),
+   inSurf: p === 1,
    centerAlong: lerp(aStart + 6, aEnd - 6, (p + 0.5) / 2),
    aStart,
    aEnd,
@@ -1004,8 +1018,8 @@ export class CoastalFaunaSim {
   const nBait = nOf('baitfish', 0.1);
   for (let i = 0; i < nBait; i++) {
    const pod = baitPods[i % baitPods.length];
-   const d = pod.centerD + lerp(-.56, .56, rng());
-   const along = pod.centerAlong + lerp(-1.15, 1.15, rng());
+   const d = pod.centerD + lerp(-.32, .32, rng());
+   const along = pod.centerAlong + lerp(-.56, .56, rng());
    const [x, z] = worldAtShore(land, d, along);
    const bed = land.height(x, z), water = Math.max(bed + 0.24, seaLevel);
    const len = lerp(0.050, 0.078, rng());
@@ -1058,12 +1072,13 @@ export class CoastalFaunaSim {
 
   // 13. Sheepshead Minnow / Killifish (Cyprinodon variegatus)
   const nKilli = nOf('killifish', 0.3);
+  const pools = swales.filter(b=>land.height(b.x,b.z)<seaLevel-.12).slice(0,2);
   for (let i = 0; i < nKilli; i++) {
-   const basin = swales[i % swales.length];
+   const basin = pools.length ? pools[i % pools.length] : swales[i % swales.length];
    const isMale = rng() < 0.48;
    const len = lerp(0.042, 0.062, rng());
    const ang = rng() * Math.PI * 2;
-   let r = lerp(0.15, 2.2, rng());
+   let r = lerp(0.09, .55, rng());
    let x = basin.x + Math.cos(ang) * r, z = basin.z + Math.sin(ang) * r, bed = land.height(x, z);
    for (let s = 0; s < 8 && bed >= seaLevel - 0.12; s++) { r *= 0.65; x = basin.x + Math.cos(ang) * r; z = basin.z + Math.sin(ang) * r; bed = land.height(x, z); }
    if (bed >= seaLevel - 0.10) { x = basin.x; z = basin.z; bed = land.height(x, z); }
@@ -1559,7 +1574,14 @@ export class CoastalFaunaSim {
     pod.centerAlong += pod.driftSign * 0.24 * dt;
     if (pod.centerAlong > pod.aEnd - 2) pod.driftSign = -1;
     if (pod.centerAlong < pod.aStart + 2) pod.driftSign = 1;
-    pod.centerD = pod.band === 'bay'
+    if (pod.inSurf) {
+     if (!(t < pod.nextSounding) || Math.abs(seaLevel-pod.lastLevel)>.04) {
+      pod.lane = surfLane(activeLand,pod.centerAlong,seaLevel,t);
+      pod.nextSounding = t+.75;
+      pod.lastLevel = seaLevel;
+     }
+     pod.centerD += (pod.lane-pod.centerD)*(1-Math.exp(-dt*.65));
+    } else pod.centerD = pod.band === 'bay'
      ? lerp(pod.minD ?? 232, pod.maxD ?? 276, 0.5 + 0.5 * Math.sin(t * 0.08 + pod.id * 2.1))
      : lerp(-17, -8.0, 0.5 + 0.5 * Math.sin(t * 0.09 + pod.id * 2.1));
     const [wx, wz] = worldAtShore(activeLand, pod.centerD, pod.centerAlong);

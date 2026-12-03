@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {CoastalFaunaSim} from '../src/asset-studio/coastal-fauna.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
 import {FishNeighborhood, pitchFishLobes} from '../src/asset-studio/fish-swimming.js';
-import {wildlifeView} from '../src/asset-studio/wildlife-camera.js';
+import {wildlifeView,smallWildlifeView} from '../src/asset-studio/wildlife-camera.js';
 
 const fish = (id,x,y,z) => ({id, speciesId:'baitfish', x,y,z, yaw:0, len:.07, vx:.4});
 
@@ -100,4 +100,20 @@ test('a startled school expands, dives, and recovers its spacing',()=>{
  assert.ok(spread>initialSpacing*1.1 && mean(a=>a.y)<initialY-.08);
  step(100);
  assert.ok(spacing()<spread*.9 && Math.abs(mean(a=>a.speed)-cruise)<.15);
+});
+
+test('surf schools track a rising tide while offshore schools remain and close views use existing animals',()=>{
+ const land=new Wetland(2187),sim=new CoastalFaunaSim(2187);
+ sim.spawn(land);
+ const pods=[...new Set(sim.agents.filter(a=>a.speciesId==='baitfish').map(a=>a.podObj))];
+ const surf=pods.filter(p=>p.inSurf);
+ assert.ok(surf.length && pods.some(p=>!p.inSurf && p.centerD<=-10));
+ const before=surf.map(p=>p.centerD);
+ for(const key of ['minnows','gnats','drifters']){
+  const v=smallWildlifeView(sim,land,key,{x:0,z:0});
+  assert.ok(v && [...v.position,...v.target].every(Number.isFinite),key);
+ }
+ sim.agents=sim.agents.filter(a=>a.speciesId==='baitfish');
+ for(let i=0;i<40;i++)sim.step(.05,land,{speed:2},{seaLevel:.2,height:()=>.2});
+ assert.ok(surf.filter((p,i)=>p.centerD>before[i]+.5).length>surf.length/2);
 });

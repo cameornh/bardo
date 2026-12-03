@@ -24,6 +24,7 @@ test('Gulf visitors persist across population snapshots and rendering does not a
   const study={agents:[],land,sectorRecords:new Map([['test',{visitors:[v]}]])};
   const rows=collectFaunaEllipsoids(study,v);
   assert.ok(rows.length>20);
+  if(v.speciesId!=='cownose-ray')assert.ok(rows.every(e=>e.soft>=.42 && e.density<1),v.speciesId);
   assert.ok(rows.every(row=>Object.values(row).every(Number.isFinite)));
   assert.equal(collectFaunaEllipsoids(study,{...v,x:v.x+100}).length,0);
  }

@@ -1792,7 +1792,7 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
   }
   if (a.band !== 'bay') {
    const dCurr = land.shoreDistance(a.x, a.z);
-   if (dCurr > -4.0) { ax -= INLAND_DIR_X * 3.2; az -= INLAND_DIR_Z * 3.2; }
+   if (dCurr > (a.podObj?.inSurf ? 2.5 : -4.0)) { ax -= INLAND_DIR_X * 3.2; az -= INLAND_DIR_Z * 3.2; }
    else if (dCurr < -26.5) { ax += INLAND_DIR_X * 2.2; az += INLAND_DIR_Z * 2.2; }
   }
 
@@ -2038,8 +2038,8 @@ function aiKillifish(a, dt, ctx, isPlaced, s) {
   const hypoxic = swaleDO < 0.45 && a.fear <= 0.30;
   const grain=hypoxic?null:investigateGrain(a,ctx);
   const ang = time * 0.55 + (a.phase || 0);
-  const tx = grain?grain.x:a.fear > 0.30 ? basin.x : (basin.x + Math.cos(ang) * lerp(0.3, 1.5, detHash(idNum * 47)));
-  const tz = grain?grain.z:a.fear > 0.30 ? basin.z : (basin.z + Math.sin(ang * 1.2) * lerp(0.3, 1.3, detHash(idNum * 31)));
+  const tx = grain?grain.x:a.fear > 0.30 ? basin.x : (basin.x + Math.cos(ang) * lerp(.16, .68, detHash(idNum * 47)));
+  const tz = grain?grain.z:a.fear > 0.30 ? basin.z : (basin.z + Math.sin(ang * 1.2) * lerp(.16, .59, detHash(idNum * 31)));
   const dx = tx - a.x, dz = tz - a.z, dm = Math.max(0.01, Math.hypot(dx, dz));
   const tgtSpd = grain?clamp((dm-.16)*.7,0,.30):a.fear > 0.30 ? 0.45 : (hypoxic ? 0.14 : clamp(dm * 0.42, 0.10, 0.25));
   smoothSteer(a, Math.atan2(dz, dx), dt, {maxYawRate: 3.1, yawAccel: 7.5, targetSpeed: burst + tgtSpd, speedRate: 4.0, rollGain: 0.14, maxRoll: 0.28});
