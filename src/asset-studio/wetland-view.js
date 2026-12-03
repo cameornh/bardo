@@ -409,6 +409,7 @@ export class WetlandView{
   this.props=new CoastalPropsView(view,lighting+coastalCausticReceiver);
   Object.assign(this.props.uniforms,this.sunCaustics.uniforms);
   this.ecology=new CoastalEcologySim();
+  this.props.ecology=this.ecology;
   this.weather=new CoastalWeatherSim(2187);
   this.fauna=new CoastalFaunaView(view,lighting+coastalCausticReceiver);
   Object.assign(this.fauna.uniforms,this.sunCaustics.uniforms);
@@ -575,7 +576,6 @@ export class WetlandView{
   const sandTerrain=view.activePhysics?.sandTerrain||null;
   this.updateSandPatch(sandTerrain,!!view.groundMaterial.uniforms.granular?.value);
   this.reeds.update(this.land,view.camera,wind,time,view,dt,sandTerrain);
-  this.props.update(this.land,view.camera,dt,sandTerrain);
   this.ecology.setCanopyState(this.reeds.avgCanopyIntact??1.0);
   this.ecology.liveCalendar=true;
   if(this.calendarHours===null)this.ecology.advanceRealSeconds(dt,this.land.climate,wind,w);
@@ -583,6 +583,7 @@ export class WetlandView{
    this.ecology.step(this.calendarHours,this.land.climate,wind,w);
    this.calendarHours=0;
   }
+  this.props.update(this.land,view.camera,dt,sandTerrain);
   const ecoU=this.ecology.renderUniforms();
   this.uniforms.ecoStateA.value.set(ecoU.waterClarity,ecoU.duneNutrients,ecoU.swaleNutrients,ecoU.duneVigor);
   this.uniforms.ecoStateB.value.set(ecoU.autumnFlush,ecoU.winterDormancy,ecoU.springFlush,ecoU.seagrassScale);

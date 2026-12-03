@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8"><title>Shell Island wrack supply</title>
+<style>
+ #asset-studio{display:block!important;height:auto!important}
+ #asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+ #asset-studio .studio-viewport{width:560px;height:345px}
+ body:has(#captures){overflow:auto!important;height:auto}
+ body:has(#captures) #asset-studio{display:none!important}
+ #captures{display:grid;max-width:1120px;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+ figure{margin:0} img{width:100%;display:block}pre{white-space:pre-wrap}
+</style>
+<button id="start">Check shoreline seaweed recovery</button>
+<script type="module">
+import {startStudioApp} from '../src/asset-studio/main.js';
+import {StudioView} from '../src/asset-studio/view.js';
+import {coastalPropsForTile,wrackSize} from '../src/asset-studio/coastal-props.js';
+
+document.querySelector('#start').onclick=async function(){
+ this.disabled=true;
+ const draw=StudioView.prototype.draw,report=document.createElement('pre'),captures=document.createElement('div');
+ captures.id='captures';
+ let view;
+ try{
+  StudioView.prototype.draw=function(){view=this;};
+  await startStudioApp(undefined,{testId:'wetland',cpuOnly:true});
+  for(let i=0;i<120&&!view;i++)await new Promise(resolve=>requestAnimationFrame(resolve));
+  const {land,ecology}=view.garden;
+  const sites=[];
+  for(let z=-4;z<=4;z++)for(let x=-4;x<=4;x++)
+   sites.push(...(coastalPropsForTile(land,x,z).groups??[]).filter(g=>g.wrackBank));
+  const count=g=>sites.filter(p=>p.wrackSector===g.wrackSector&&Math.hypot(p.x-g.x,p.z-g.z)<2).length;
+  const site=sites.sort((a,b)=>count(b)-count(a))[0];
+  if(!site)throw Error('No nearby wrack bank. Try seed 2187.');
+  const {x,baseH:y,z,wrackSector:key}=site;
+  view.camera.position.set(x+.75,y+2,z+2);
+  view.controls.target.set(x,y,z);view.controls.update();
+  const rows=[];
+  function capture(label){
+   draw.call(view);
+   const img=new Image(),figure=document.createElement('figure'),caption=document.createElement('figcaption');
+   img.src=view.renderer.domElement.toDataURL();
+   const stock=ecology.foodAt('wrack',key),size=wrackSize(site,ecology);
+   rows.push({label,stock,size});
+   img.alt=caption.textContent=label+' · local stock '+stock.toFixed(2);
+   figure.append(img,caption);captures.append(figure);
+  }
+  capture('Initial');
+  ecology.transfer('wrack','beachHoppers',1,.28,undefined,key);
+  capture('Depleted');
+  for(let i=0;i<4;i++)ecology.step(.25,land.climate);
+  capture('One ecological hour later');
+  ecology.depositFood('wrack',key,.015);
+  capture('Fresh landing');
+  const gl=view.renderer.getContext();
+  report.textContent=JSON.stringify({key,rows,contextLost:gl.isContextLost(),error:gl.getError()},null,2);
+ }catch(error){report.textContent=String(error.stack??error);}
+ finally{window.dispatchEvent(new Event('pagehide'));StudioView.prototype.draw=draw;document.body.append(captures,report);}
+};
+</script>
