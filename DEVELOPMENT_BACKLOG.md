@@ -4,6 +4,8 @@ Updated: 2026-12-04. This is working memory for future development, not a promis
 
 **Next under item 14**, trace mortality that occurs entirely offscreen. Compare regional losses against deaths of active individuals for the same local stocks. Check which background deaths bypass scavengers, how much ends up in litter versus sediment, and whether crediting a visible loss also removes its matching background waste.
 
+**2026-12-04 · Wet sand contact.** The studio now blends supported damp piles into the sampled sand bed during surface extraction. This leaves grab physics and conserved sand volumes alone. The isolated stacked-pile comparison showed a softer base. Recheck the material seam under full beach lighting when the studio preview can complete its initial graphics work.
+
 **2026-12-04 · Lunar phase.** Shell Island’s climate slider offsets lunar longitude and the lunar tide terms together while preserving the calendar and star positions. Match phase to date clears the offset. The manual override approximates illumination from phase. See `tests/studio-lunar-slider.test.js`.
 
 **2026-12-04 · Coastal light and suspension.** Compare sunset cloud openings and underwater light at two phytoplankton levels in `tests/studio-light-column.html?seed=2187`. The CPU places drifting particles and rising bubbles in world space, and the GPU draws them with the whitewater splats. Pigment follows relative phytoplankton abundance. Calibration to measured chlorophyll and underwater visibility remains open. Run `node --test tests/studio-light-column.test.js` for distribution, motion and pigment checks.

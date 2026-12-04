@@ -1,3 +1,4 @@
+import {joinSandBed} from './damp-sand-union.js';
 import {reflectedSurfaceClip,waveHeight} from './wave-surface.js';
 import {waterSurfaceHeight} from './wetland.js';
 import * as THREE from 'three';
@@ -307,6 +308,10 @@ export class MatterView{
        const d=yz+((i-ix)*sx)**2;if(d<3.24)mesh.field[i+size*(j+size*k)]+=gain*(Math.exp(-1.5*d)-.00775);
       }
      }
+   }
+   if(packets[0].group?.capillary&&sim.sandTerrain&&g.material.id===sim.groundMaterial.id){
+    const contact=this.view.garden?.props?.contact;
+    joinSandBed(mesh,g,origin,cell,contact?.land&&contact.edits===sim.sandTerrain?contact:sim.sandTerrain);
    }
    mesh.update();
   }
