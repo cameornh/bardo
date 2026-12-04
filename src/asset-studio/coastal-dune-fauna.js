@@ -1,5 +1,5 @@
 import {localStock} from './coastal-food.js';
-import {duneActivity,duneExposure,duneMeal,mouseHunt,flowerHeights as heights,huntingHeight} from './coastal-dunes.js';
+import {coachwhipReady,duneActivity,duneExposure,duneMeal,mouseHunt,flowerHeights as heights,huntingHeight} from './coastal-dunes.js';
 import {plantWindow,growthOnDay} from './coastal-phenology.js';
 import {SPECIES_BY_ID} from './coastal-flora.js';
 import {REED_TILE} from './wetland.js';
@@ -169,7 +169,9 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
    a.height=f.height;
   }
   if(flee)a.rest=0;
-  const prey=snake?'mice':a.kind==='spiders'?'bees':null;
+  // A fed snake still travels and can startle mice. Gate acquisition
+  // before the chase, never undo a successful strike.
+  const prey=snake&&coachwhipReady(eco,key)?'mice':a.kind==='spiders'?'bees':null;
   let target=null,best=reach;
   if(prey)for(const b of sites){
    if(!b.present||b.kind!==prey||b.y-b.bed>huntingHeight)continue;

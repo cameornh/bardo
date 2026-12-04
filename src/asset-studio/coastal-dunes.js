@@ -138,6 +138,15 @@ function huntOffset(cell,potential,activity,h,hour,duration,temp){
  return used;
 }
 
+// One resident coachwhip per stretch. Its outstanding meal is exactly the
+// surplus over maintenance: visible + background intake minus integrated
+// hunting demand. Background feeding covers only the unpaid remainder.
+// Once even, it can hunt again, but time away never banks extra strikes.
+// Keeping this on the food cell also survives recreation of the visible site.
+export function coachwhipReady(eco,key){
+ return !(eco.foodPatches?.[sources[mice]]?.cells[key]?.paid>0);
+}
+
 function ageMouseCatches(field,h){
  // Even a sector pooled at the active patch limit must age its old meals.
  if(!field)return;

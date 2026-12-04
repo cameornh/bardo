@@ -140,6 +140,14 @@ test('a week of resident and intermittent coachwhip hunts followed by three days
     s.remainingGap=s.weekGap?(r.total-control)/s.weekGap:0;
     s.afterRatio=r.total/control;
     s.replaced=r.observed?r.offset/r.observed:0;
+    // In the sustained summer benchmark, a final catch can still be
+    // outstanding on day seven. Give it its full two days to clear.
+    if(seed===788&&s.mode!=='unloaded'){
+     assert.ok(s.repeat>0);
+     assert.ok(Math.abs(s.weekRatio-1)<.15,'excess weekly predation');
+     assert.ok(Math.abs(s.afterRatio-1)<.08,'persistent observer bias');
+     assert.ok(s.replaced>.95,'repeat meals outran local demand');
+    }
     a.after=r;
    }else{
     close(r.offset,a.after.offset);
