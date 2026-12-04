@@ -3,13 +3,13 @@ import {isFlier,gnatsPerSector,fliesPerSector} from './coastal-fliers.js';
 import {isResidentFish,fishYield,feedingCapacity} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,molluskYield} from './coastal-mollusks.js';
 import {hunterYield,isHunter} from './coastal-hunter-budget.js';
-import {shoreYield,shoreMouths,isShoreCrab,shrimpYield,swimmerYield} from './coastal-crab-budget.js';
+import {shoreYield,shoreMouths,bedMouths,isShoreCrab,shrimpYield,swimmerYield} from './coastal-crab-budget.js';
 import {bedRevision,digging} from './fauna-contact.js';
 import {moleYield} from './coastal-mole-crabs.js';
 import {hopperYield,strandMouths} from './coastal-hoppers.js';
 import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduction.js';
 import {predators as hunterProfiles,patrolDistance} from './coastal-predators.js';
-import {bedExposure,swimmerExposure,availability,canHunt,dietFor} from './coastal-diets.js';
+import {bedExposure,swimmerExposure,availability,canHunt,dietFor,bedMeal} from './coastal-diets.js';
 const lifespanDays = {
  ...Object.fromEntries(Object.values(hunterProfiles).map(p=>[p.id,p.lifespan])),
  'sand-gnat': 22, 'kelp-fly': 32, dragonlet: 105, 'beach-hopper': 270,
@@ -780,7 +780,7 @@ function grazingEffort(ctx,dt,mouths){
 }
 function grazeDiet(a,ctx,ration,dt){
  const diet=dietFor(a.guild,a.speciesId);
- const mouths=shoreMouths[a.guild]??strandMouths[a.guild];
+ const mouths=shoreMouths[a.guild]??strandMouths[a.guild]??bedMouths[a.guild];
  const effort=mouths?grazingEffort(ctx,dt,mouths):undefined;
  for(const key in diet)graze(a,ctx,key,ration*diet[key],effort);
 }
@@ -836,7 +836,9 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  // A probe samples a quarter-hour share of the flock's feeding.
  // Ghost crabs make larger strikes against their hourly ration.
  const effort=predator.guild==='shorebirds'?.25/strandMouths.shorebirds
-  :predator.guild==='ghostCrabs'?1/strandMouths.ghostCrabs:undefined;
+  :predator.guild==='ghostCrabs'?1/strandMouths.ghostCrabs
+  :predator.guild==='swimmingCrabs'?.25/bedMouths.swimmingCrabs
+  :bedMeal(predator.guild,prey.guild)?.1:undefined;
  const fraction=ecology?.recordPredation?.(predator.guild,insect?prey.kind:prey.guild,energyGain,stage,prey.foodSector??prey.sectorKey??predator.foodSector,effort)??1;
  if(!(fraction>0))return false;
  energyGain*=fraction;
@@ -1545,8 +1547,8 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
     desVz = (dz / d) * spd + crossZ * castOsc;
     a.state = 'foraging';
     a.stateLabel = a.speciesId === 'blue-crab' ? 'casting across seagrass bed' : 'foraging surf trough';
-    if (ecology && (ecology.foodAt?.("benthicAlgae",a.foodSector)??ecology.resources.benthicAlgae ?? 1) > 0.3 && d < 1.2) {
-     graze(a, ctx, 'benthicAlgae', dt * 0.022);
+    if (time >= (a.digestUntil??0) && ecology && (ecology.foodAt?.("benthicAlgae",a.foodSector)??ecology.resources.benthicAlgae ?? 1) > 0.3 && d < 1.2) {
+     graze(a, ctx, 'benthicAlgae', dt * 0.022,grazingEffort(ctx,dt,bedMouths.swimmingCrabs));
     }
    }
    a.yaw = advanceSidewaysYaw(a.yaw, desVx, desVz, dt);
@@ -3431,7 +3433,7 @@ function aiGrassShrimp(a, dt, ctx, isPlaced, s) {
    smoothSteer(a, tgtYaw, dt, {maxYawRate: 3.5, yawAccel: 7.0, targetSpeed: 0.12, speedRate: 4.5, rollGain: 0.04});
    a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
    a.x += a.vx * dt; a.z += a.vz * dt;
-   grazeDiet(a, ctx, dt * 0.032);
+   grazeDiet(a, ctx, dt * 0.032,dt);
    a.state = 'grazing';
    a.stateLabel = 'grazing epiphytes inside seagrass canopy';
   }

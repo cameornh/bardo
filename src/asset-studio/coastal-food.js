@@ -182,7 +182,11 @@ export function mixFood(eco,h,flux){
  route(eco,'ghostCrabs','detritusPool',h*(flux.crabs.mortality+flux.crabs.waste));
  for(const key in flux.crabs.tissue)route(eco,key,'ghostCrabs',h*flux.crabs.tissue[key],flux.unseenMeals?.ghostCrabs?.[key]);
  route(eco,'swimmingCrabs','sedimentFood',h*(flux.swimmers.mortality+flux.swimmers.waste));
- for(const key in flux.swimmers.meals)route(eco,key,'swimmingCrabs',h*flux.swimmers.meals[key]*flux.swimmers.yield);
+ for(const key in flux.swimmers.meals)route(eco,key,'swimmingCrabs',h*flux.swimmers.meals[key]*flux.swimmers.yield,flux.unseenMeals?.swimmingCrabs?.[key]);
+ const shrimp=flux.shrimp;
+ route(eco,'seagrassShrimp','sedimentFood',h*(shrimp.mortality+shrimp.waste-shrimp.dissolved));
+ route(eco,'seagrassShrimp','marineNutrients',h*shrimp.dissolved);
+ for(const key in shrimp.meals)route(eco,key,'seagrassShrimp',h*shrimp.meals[key]*shrimp.yield,flux.unseenMeals?.seagrassShrimp?.[key]);
  for(const k in flux.flight.rates){
   const q=flux.flight.rates[k];
   route(eco,k,'detritusPool',h*(q.mortality+q.waste));
@@ -293,7 +297,10 @@ export function advanceHabitat(eco,sources,step,prepare){
 // Wrack is shared by flies and both shore crabs. Preserve the original
 // flier field in snapshots and keep each grazer's prepayment independent.
 const channels={beachHoppers:'hopperMeal',ghostCrabs:'ghostMeal',fiddlerCrabs:'fiddlerMeal',
- hermitCrabs:'hermitMeal',moleCrabs:'moleMeal',shorebirds:'sanderlingMeal'};
+ hermitCrabs:'hermitMeal',moleCrabs:'moleMeal',shorebirds:'sanderlingMeal',
+ seagrassShrimp:'shrimpMeal',swimmingCrabs:'swimmerMeal',redDrum:'drumMeal',
+ spottedSeatrout:'troutMeal',southernFlounder:'flounderMeal',surfFish:'surfMeal',
+ rays:'rayMeal',coastalSharks:'sharkMeal'};
 const localChannels=Object.values(channels);
 export const mealChannel=guild=>channels[guild]??'meal';
 export function creditMeal(eco,source,key,amount,remaining=.25,channel='meal'){

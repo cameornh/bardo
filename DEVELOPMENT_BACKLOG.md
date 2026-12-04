@@ -2,7 +2,11 @@
 
 Updated: 2026-12-04. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, compare grass shrimp and swimming crab feeding across unloaded, twice-daily and continuously watched bay beds. Vary seagrass cover separately from food supply. Track shrimp losses to crabs and fish, dissolved nutrients and sediment returns after departure.
+**Next under item 14**, compare pinfish and bay scallop feeding across unloaded, twice-daily and continuously watched seagrass beds. Vary oxygen separately from food supply. Track grazing, filtration, oxygen consumption and recovery after departure.
+
+**2026-12-04 · Bay shrimp and swimming crabs.** Visible feeding now replaces background demand in the same stretch. A crab strike represents one blue crab’s quarter-hour share of a three-crab bed, and a fish strike represents a tenth of its group’s hourly local demand. These are model assumptions. Shrimp tissue follows remaining food intake, with waste split equally between dissolved nutrients and sediment.
+
+Run `node --test tests/studio-bay-residency.test.js` at 240× and with `DUNE_CLOCK=60`. Seed 788, day 245, one generated 48 m bay stretch at 20 Hz, one day unloaded, visited twice or continuously watched, then two days away. With intact cover at 240×, watching raised regional shrimp losses to crabs to 6.82 times unloaded before the fix. Across both clocks, intact beds, 35% cover and hourly epiphyte removal, regional grazing and catch differences stayed below 0.001% after the fix. Peak local deviations stayed below 0.018% for shrimp and 0.27% for nutrients and sediment. Thinning cover raised crab and fish catches, while food removal lowered both. Fish catches in the schedule comparison are regional. A separate controlled encounter checks visible seatrout, drum and crab catches through save and restore. CPU model evidence for one site.
 
 **2026-12-04 · Mole crab filtering and swash predation.** Live filtering and sanderling probes now share local demand with background feeding. A sanderling strike draws up to one bird’s quarter-hour share, a ghost crab strike up to one crab’s hourly share. These are model assumptions. A bird pursuing a visible animal or digesting a catch cannot also bill an unseen probe. Filtered tissue from the remaining meals follows the stretches where feeding occurred.
 

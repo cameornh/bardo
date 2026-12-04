@@ -1,7 +1,7 @@
 import {isDuneHunter} from './coastal-dune-hunters.js';
 import {isFlier} from './coastal-fliers.js';
 import {strandMouths} from './coastal-hoppers.js';
-import {isShoreCrab} from './coastal-crab-budget.js';
+import {isShoreCrab,bedMouths} from './coastal-crab-budget.js';
 import {isResidentFish,feedingCapacity} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,mollusks} from './coastal-mollusks.js';
 import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
@@ -83,11 +83,28 @@ function swashAccess(guild,key,x){
  if(key==='moleCrabs')return x/(x+(guild==='shorebirds'?.015:.075));
  return 1;
 }
+export function bedMeal(guild,source){
+ return !!bedMouths[guild] || (isHunter(guild) && (source==='seagrassShrimp'||source==='swimmingCrabs'));
+}
+function preyAccess(guild,key,stock,grass){
+ if(key==='seagrassShrimp')return shrimpExposure(stock,grass);
+ if(key==='swimmingCrabs')return swimmerExposure(stock,grass);
+ const x=edible(stock);
+ if(isShoreCrab(key)||key==='ghostCrabs'||isMollusk(key))return x/(x+.06);
+ return swashAccess(guild,key,x);
+}
+function aquaticTurnover(guild,key){
+ if(guild==='surfFish')return .105;
+ if(isHunter(guild))return hunterTurnover(guild);
+ if(key==='plankton'||key==='phytoplankton')return .65;
+ return key==='swaleLarvae'?.66:shoreTurnover[key]??.19;
+}
 export function hourlyLocalMeal(eco,guild,source,key){
  const adults=edible(localStock(eco,guild,key)),x=edible(localStock(eco,source,key));
- if(guild==='moleCrabs'||guild==='shorebirds'){
-  const access=isMollusk(source)?x/(x+.06):swashAccess(guild,source,x);
-  return adults*(guild==='moleCrabs'?.65:.19)*diets[guild][source]*response(x)*access/PATCH_COUNT;
+ if(guild==='moleCrabs'||guild==='shorebirds'||bedMeal(guild,source)){
+  const grass=bedMouths[source]?eco.canopyAt(key):1;
+  const access=preyAccess(guild,source,x+.02,grass);
+  return adults*aquaticTurnover(guild,source)*diets[guild][source]*response(x)*access/PATCH_COUNT;
  }
  if(guild==='beachHoppers')return adults*.62*response(x)/PATCH_COUNT;
  if(guild==='ghostCrabs'){
@@ -119,7 +136,7 @@ function localOffset(eco,guild,source,h,demand,settle,flows){
   if(settle&&used>0){
    // The visible consumer already grew here. Route only the unobserved
    // share of each stretch's feeding when the regional step adds tissue.
-   if(guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'){
+   if(guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||bedMouths[guild]){
     const routes=(flows.unseenMeals??={})[guild]??={};
     const pending=routes[source]??={weights:{}};
     pending.weights[key]=local-used;
@@ -224,14 +241,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   // Sparse hoppers can shelter beneath stranded vegetation between encounters.
   // Ghost crabs already reduce search effort in proportion to abundance.
   // Probing sanderlings can still reach shallow burrows in sparse beds.
-  rate*=swashAccess(guild,key,x);
-  // At low densities more crabs can shelter among seagrass between encounters.
-  if(key==='swimmingCrabs')rate*=swimmerExposure(stock,grass);
-  if(isShoreCrab(key))rate*=x/(x+.06);
-  if(key==='ghostCrabs')rate*=x/(x+.06);
+  rate*=preyAccess(guild,key,stock,grass);
   if(guild==='royalTerns')rate*=1-.22*turbidity;
-  if(key==='seagrassShrimp')rate*=shrimpExposure(stock,grass);
-  if(isMollusk(key))rate*=x/(x+.06);
   if(key==='phytoplankton' && (isBivalve(guild)||guild==='benthicMollusks')){
    const oxygen=(sector?localStock(eco,'marineOxygen',sector):R.marineOxygen)??1;
    rate*=Math.min(1,edible(oxygen)/.42);
@@ -239,13 +250,13 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   if(removed){
    // Stocks are normalized indices with different turnover rates.
    // These sparse predators represent fewer mouths per stock unit.
-   const turnover=isDuneHunter(guild)?.55:nectar?gnatTurnover:flightTurnover[guild]??(guild==='beachHoppers'?.62:guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?hunterTurnover(guild):key==='plankton'||key==='phytoplankton'?.65:key==='swaleLarvae'?.66:shoreTurnover[key]??.19);
+   const turnover=isDuneHunter(guild)?.55:nectar?gnatTurnover:flightTurnover[guild]??(guild==='beachHoppers'?.62:guild==='baitfish'?.75:aquaticTurnover(guild,key));
    const mouths=isDuneHunter(guild)||isFlier(guild)||isShoreCrab(guild)||isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
    // Old saves may still have a short-lived regional credit.
    if(nectar&&h>0&&eco?.foodPatches?.[key]&&!credits?.[key]){
     rate=gnatRate(eco,mouths,flows.duneActivity?.[guild]??1,h,settle);
    }
-   if((flightTurnover[guild]||isShoreCrab(guild)||strandMouths[guild])&&h>0&&eco){
+   if((flightTurnover[guild]||isShoreCrab(guild)||strandMouths[guild]||bedMeal(guild,key))&&h>0&&eco){
     const gross=h*mouths*rate*turnover;
     const paid=localOffset(eco,guild,key,h,gross,settle,flows);
     if(gross>0)rate*=Math.max(0,1-paid/gross);
