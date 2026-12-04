@@ -3,6 +3,7 @@ import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal
 import {changeFood,creditMeal,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
 import {dietFor,feedingRates} from './coastal-diets.js';
 import {advanceMigration,initialMigration,visitorMeal} from './coastal-migration.js';
+import {initialOffshore} from './gulf-offshore.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
 import {initialSuccession} from './coastal-succession.js';
 import {advanceDunes,initialDunes} from './coastal-dunes.js';
@@ -74,6 +75,7 @@ export class CoastalEcologySim {
   this.dunes=initialDunes(day);
   this.succession=initialSuccession();
   this.drifters=initialDrifters(day);
+  this.offshore=initialOffshore(day);
   this.foodPatches={};
   this.meadowCover=1;
   this.meadowBeds=initialMeadow();
@@ -934,6 +936,7 @@ export class CoastalEcologySim {
   for (const key of Object.keys(this.snapshot())) {
    if (snapshot[key] !== undefined) this[key] = structuredClone(snapshot[key]);
   }
+  if(!snapshot.offshore)this.offshore=initialOffshore(this.season.day);
   if(!snapshot.meadowBeds||snapshot.meadowCover===undefined)this.meadowBeds=initialMeadow(this.meadowCover);
   this.guilds={...guilds,...this.guilds};
   this.energyFlow={...defaults,...this.energyFlow};
@@ -962,6 +965,7 @@ export class CoastalEcologySim {
    insects: structuredClone(this.insects),
    migration: structuredClone(this.migration),
    drifters: structuredClone(this.drifters),
+   offshore: structuredClone(this.offshore),
    waterTempC: this.waterTempC,
    airTempC: this.airTempC,
    sandTempC: this.sandTempC,
