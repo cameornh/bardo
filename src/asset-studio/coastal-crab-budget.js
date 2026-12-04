@@ -1,0 +1,37 @@
+import {reserve} from './coastal-food.js';
+
+// Model coefficients in normalized biomass per accelerated hour. The live
+// capture and regional feeding paths use the same tissue and respiration shares.
+export const swimmerYield=.45, swimmerFeedingCost=.16;
+export function swimmingCrabRates(N,temperature,meals,catches){
+ return crabRates('swimmingCrabs',N,temperature,meals,catches,swimmerYield,swimmerFeedingCost,.012,.105);
+}
+
+export function crabRates(guild,N,temperature,meals,catches,efficiency,cost,maintenance,crowding){
+ const stock=Math.max(0,N[guild]-reserve(guild));
+ let intake=0;
+ for(const key in meals)intake+=meals[key];
+ const waste=intake*(1-efficiency-cost);
+ const respiration=cost*intake+maintenance*temperature*stock;
+ const mortality=crowding*stock*stock;
+ // The common prey loop already deducts all background catches.
+ return {meals,catches,yield:efficiency,waste,respiration,mortality,growth:intake-waste-respiration-mortality};
+}
+
+export function startCrabBudget(eco,guild){
+ return {opening:eco.guilds[guild]-reserve(guild),background:{},observed:{},catches:{},predators:{},
+  waste:0,respiration:0,mortality:0,exports:0};
+}
+
+export function settleCrabs(b,h,q){
+ for(const k in q.meals)b.background[k]=(b.background[k]??0)+h*q.meals[k];
+ for(const k in q.catches)b.catches[k]=(b.catches[k]??0)+h*q.catches[k];
+ for(const k of ['waste','respiration','mortality'])b[k]+=h*q[k];
+}
+
+export function crabBalance(eco,guild,b){
+ let remaining=b.opening-b.waste-b.respiration-b.mortality-b.exports;
+ for(const meals of [b.background,b.observed])for(const k in meals)remaining+=meals[k];
+ for(const losses of [b.catches,b.predators])for(const k in losses)remaining-=losses[k];
+ return eco.guilds[guild]-reserve(guild)-remaining;
+}

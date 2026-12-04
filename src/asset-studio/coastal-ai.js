@@ -1,9 +1,10 @@
+import {swimmerYield} from './coastal-crab-budget.js';
 import {bedRevision,digging} from './fauna-contact.js';
 import {moleYield} from './coastal-mole-crabs.js';
 import {hopperYield} from './coastal-hoppers.js';
 import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduction.js';
 import {predators as hunterProfiles,patrolDistance} from './coastal-predators.js';
-import {bedExposure,availability,canHunt,dietFor} from './coastal-diets.js';
+import {bedExposure,swimmerExposure,availability,canHunt,dietFor} from './coastal-diets.js';
 const lifespanDays = {
  ...Object.fromEntries(Object.values(hunterProfiles).map(p=>[p.id,p.lifespan])),
  'sand-gnat': 22, 'kelp-fly': 32, dragonlet: 105, 'beach-hopper': 270,
@@ -780,21 +781,30 @@ function graze(a, ctx, source, ration) {
  }
  const meal = Math.min(1 - a.satiation, ration * availability(stock));
  if (!(meal > 0) || a.isPlaced) return;
- const available = eco?.transfer?.(source, a.guild, meal * .001, a.guild==='moleCrabs'?moleYield:a.guild==='beachHoppers'?hopperYield:.28, undefined, a.foodSector) ?? 1;
+ const available = eco?.transfer?.(source, a.guild, meal * .001, a.guild==='swimmingCrabs'?swimmerYield:a.guild==='moleCrabs'?moleYield:a.guild==='beachHoppers'?hopperYield:.28, undefined, a.foodSector) ?? 1;
  a.satiation += meal * available;
 }
 
 // Blades screen prey near the bed during both search and the final strike.
 function preyExposure(prey,ecology){
- if(prey.guild!=='seagrassShrimp'||!(prey.y-prey.bedY<.18))return 1;
- return bedExposure(prey.bedCanopy??ecology?.canopyAt?.(prey.foodSector,prey.bedY)??ecology?.foodAt?.('seagrassHealth',prey.foodSector)??1);
+ if(!(prey.y-prey.bedY<.18) || (prey.guild!=='seagrassShrimp' && prey.guild!=='swimmingCrabs'))return 1;
+ const grass=prey.bedCanopy??ecology?.canopyAt?.(prey.foodSector,prey.bedY)??ecology?.foodAt?.('seagrassHealth',prey.foodSector)??1;
+ if(prey.guild==='swimmingCrabs'){
+  const stock=ecology?.foodAt?.(prey.guild,prey.foodSector)??ecology?.guilds?.swimmingCrabs??1;
+  return swimmerExposure(stock,grass);
+ }
+ return bedExposure(grass);
 }
 
 export function consumePrey(predator, prey, energyGain, ctx) {
  const {ecology,time=0,bioHours=0}=ctx;
  if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
      !canHunt(predator,prey,ecology) || (prey.visibility??1)<=.05) return false;
- // Shrimp near the bottom can hide between blades until a closer strike.
+ // An encounter area scales with the square of the strike radius.
+ if(prey.guild==='swimmingCrabs' && prey.y-prey.bedY<.18){
+  const reach=predator.guild==='rays'?.36:.48;
+  if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>reach*Math.sqrt(preyExposure(prey,ecology)))return false;
+ }
  if(prey.guild==='seagrassShrimp' && prey.y-prey.bedY<.18){
   if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>.32*preyExposure(prey,ecology))return false;
  }
@@ -1473,7 +1483,12 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
      if (d2 >= bestD2) continue;
      const exposure = preyExposure(p, ecology);
-     const searchCost = d2 / (exposure * exposure);
+     const stock = ecology?.foodAt?.(p.guild,p.foodSector??a.foodSector)??1;
+     // Scarcity shortens the search range. Within reach the crab has
+     // already found this individual, though blades can still shelter it.
+     const access = d2 < .22**2 ? 1 : Math.min(1, availability(stock));
+     if (!access) continue;
+     const searchCost = d2 / (exposure * exposure * access);
      if (searchCost < bestD2) { bestD2 = searchCost; preyTarget = p; }
     }
    }

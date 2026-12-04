@@ -1,4 +1,5 @@
-import {swashClearing,moleFeedingCost,startMoleCrabs,moleCrabRates,settleMoleCrabs,moleCrabBalance} from './coastal-mole-crabs.js';
+import {startCrabBudget,settleCrabs,crabBalance,swimmingCrabRates,swimmerYield,swimmerFeedingCost} from './coastal-crab-budget.js';
+import {swashClearing,moleFeedingCost,moleCrabRates} from './coastal-mole-crabs.js';
 import {crabFeedingCost,crabYield,startGhostCrabs,ghostCrabRates,settleGhostCrabs,ghostCrabBalance} from './coastal-ghost-crabs.js';
 import {feedingCost,startHoppers,hopperRates,settleHoppers,hopperBalance} from './coastal-hoppers.js';
 import {isSeabird,legacyConsumer,linkSeabirds,seabirdBalance,seabirdRates,settleSeabirds,startSeabirds} from './coastal-seabirds.js';
@@ -193,7 +194,8 @@ export class CoastalEcologySim {
  // snapshots. Internal transfers appear on opposite sides of the two books.
  startShoreBudget(){
   this.hopperBudget=startHoppers(this);
-  this.moleCrabBudget=startMoleCrabs(this);
+  this.swimmingCrabBudget=startCrabBudget(this,'swimmingCrabs');
+  this.moleCrabBudget=startCrabBudget(this,'moleCrabs');
   this.ghostCrabBudget=startGhostCrabs(this);
   this.shoreBudget={
    openingWrack:this.resources.wrack,openingLitter:this.cycles.detritusPool,
@@ -380,7 +382,7 @@ export class CoastalEcologySim {
   const wtf = f.waterTempFactor;
   const benthicLight = f.daylight * Math.exp(-1.55 * C.waterTurbidity);
 
-  const {intake,removed,filtered,baitIntake,hunterMeals,birdMeals,moleMeals,moleCatches,crabMeals,hopperIntake,hopperCatches}=feedingRates(R,N,this,h,settle,C.seagrassHealth,C.waterTurbidity);
+  const {intake,removed,filtered,baitIntake,hunterMeals,birdMeals,swimmerMeals,swimmerCatches,moleMeals,moleCatches,crabMeals,hopperIntake,hopperCatches}=feedingRates(R,N,this,h,settle,C.seagrassHealth,C.waterTurbidity);
 
   // 1. Marine wrack stranding (Sargassum season + falling spring-tide pulse + storm-sheared seagrass)
   const seagrassShear = 0.065 * Math.max(0, f.waveEnergy - 1.35) * C.seagrassHealth;
@@ -396,6 +398,7 @@ export class CoastalEcologySim {
   const wrackGrazed = removed.wrack;
   // Gull waste is returned separately with the rest of their diet.
   const hoppers=hopperRates(N,tf,hopperIntake,hopperCatches);
+  const swimmers=swimmingCrabRates(N,wtf,swimmerMeals,swimmerCatches);
   const moles=moleCrabRates(N,wtf,moleMeals,moleCatches);
   const crabs=ghostCrabRates(N,tf,crabMeals,birdMeals.laughingGulls.ghostCrabs);
   const grazerWaste=.22*(wrackGrazed-birdMeals.laughingGulls.wrack-hopperIntake-crabMeals.wrack)+hoppers.waste;
@@ -425,7 +428,7 @@ export class CoastalEcologySim {
   // Worms carried ashore are already debited in bedMeals. Their waste
   // goes to the dune and litter pools during bird settlement.
   const marineMeals=bedMeals-birdMeals.shorebirds.bedWorms;
-  const biodeposits=.32*filtered+.36*marineMeals+moles.waste+moles.mortality;
+  const biodeposits=.32*filtered+.36*marineMeals+moles.waste+moles.mortality+swimmers.waste+swimmers.mortality;
   const excretion=.26*marineMeals;
 
   // 5. Interdunal swale dissolved oxygen (photosynthesis + wind reaeration - warm nutrient respiration)
@@ -531,12 +534,7 @@ export class CoastalEcologySim {
     0.17,
     0.20
    ),
-   swimmingCrabs: stepGuild(
-    N.swimmingCrabs,
-    0.68 * wtf * intake.swimmingCrabs,
-    0.16,
-    0.18
-   ),
+   swimmingCrabs: swimmers.growth,
    sandGnats: stepGuild(
     N.sandGnats,
     0.95 * tf * intake.sandGnats,
@@ -594,7 +592,7 @@ export class CoastalEcologySim {
    dN,
    dC,
    fluxes: {
-    birds,hoppers,crabs,moles,grazerWaste,hunters,bait,clipped,biodeposits,excretion,filtered,bedMeals,
+    birds,hoppers,crabs,moles,swimmers,grazerWaste,hunters,bait,clipped,biodeposits,excretion,filtered,bedMeals,
     filterFeeding:removed.phytoplankton+removed.plankton,
     offshore, remobilized, wrackGrazed, fragmentation, wrackStranding, litter, washedOut, duneUptake, swaleUptake,
     wrackReturn:fragmentation+grazerWaste,
@@ -640,7 +638,8 @@ export class CoastalEcologySim {
    b.remobilized+=h*q.remobilized;
    settleHoppers(this,h,q.hoppers);
    settleGhostCrabs(this,h,q.crabs);
-   settleMoleCrabs(this,h,q.moles);
+   settleCrabs(this.moleCrabBudget,h,q.moles);
+   settleCrabs(this.swimmingCrabBudget,h,q.swimmers);
    b.crabReturns=(b.crabReturns??0)+h*(q.crabs.mortality+q.crabs.waste);
    b.hopperDeaths=(b.hopperDeaths??0)+h*q.hoppers.mortality;
    b.grazed+=h*q.wrackGrazed;
@@ -655,6 +654,7 @@ export class CoastalEcologySim {
    for (const k of integratedResources) this.resources[k] = clamp(this.resources[k] + h * k2.dR[k], 0.02, 5.0);
    for (const k of GUILD_KEYS) {
     const next=this.guilds[k]+h*k2.dN[k];
+    if(k==='swimmingCrabs')this.swimmingCrabBudget.exports+=Math.max(0,next-5);
     if(k==='moleCrabs')this.moleCrabBudget.exports+=Math.max(0,next-5);
     if(k==='ghostCrabs')this.ghostCrabBudget.exports+=Math.max(0,next-5);
     this.guilds[k]=k==='baitfish'||isHunter(k)?next:clamp(next,.02,5);
@@ -744,7 +744,7 @@ export class CoastalEcologySim {
   const raw = Math.round(baseCount * clamp(0.35 + 0.65 * biomass, 0.25, 1.5) * clamp(0.25 + 0.75 * act, 0.20, 1.0));
   if(guild==='shorebirds')return Math.round(baseCount*clamp((biomass-.02)/.65,0,1.5)*(.25+.75*act));
   if(isSeabird(guild))return Math.round(baseCount*clamp((biomass-.02)/.49,0,1.5)*(.25+.75*act));
-  if(guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||guild==='baitfish'||isHunter(guild))return Math.round(raw*clamp((biomass-.02)/.15,0,1));
+  if(guild==='beachHoppers'||guild==='ghostCrabs'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='baitfish'||isHunter(guild))return Math.round(raw*clamp((biomass-.02)/.15,0,1));
   return Math.max(1, Math.min(baseCount * 2, raw));
  }
 
@@ -755,7 +755,8 @@ export class CoastalEcologySim {
 
  seabirdBalance(guild){return seabirdBalance(this,guild);}
  hunterBalance(guild){return hunterBalance(this,guild);}
- moleCrabBalance(){return moleCrabBalance(this);}
+ moleCrabBalance(){return crabBalance(this,'moleCrabs',this.moleCrabBudget);}
+ swimmingCrabBalance(){return crabBalance(this,'swimmingCrabs',this.swimmingCrabBudget);}
  ghostCrabBalance(){return ghostCrabBalance(this);}
  hopperBalance(){return hopperBalance(this);}
  baitfishBalance(){return baitfishBalance(this);}
@@ -799,7 +800,7 @@ export class CoastalEcologySim {
   const gain=Object.hasOwn(this.guilds,consumer)
    ?this._credit(this.guilds,consumer,amount*efficiency,sector):0;
   // Respired biomass leaves the local food pools, even for visible meals.
-  const cost=consumer==='moleCrabs'?moleFeedingCost:consumer==='ghostCrabs'?crabFeedingCost:consumer==='beachHoppers'?feedingCost:0;
+  const cost=consumer==='swimmingCrabs'?swimmerFeedingCost:consumer==='moleCrabs'?moleFeedingCost:consumer==='ghostCrabs'?crabFeedingCost:consumer==='beachHoppers'?feedingCost:0;
   const respired=Math.min(Math.max(0,amount-gain-reserved),amount*cost);
   const waste=amount-gain-reserved-respired;
   if(isHunter(consumer)){
@@ -808,9 +809,9 @@ export class CoastalEcologySim {
    b.waste+=waste;
    marine=true;
   }
-  if(consumer==='moleCrabs'||consumer==='ghostCrabs'){
-   const b=consumer==='moleCrabs'?this.moleCrabBudget:this.ghostCrabBudget;
-   if(consumer==='moleCrabs')marine=true;
+  if(consumer==='swimmingCrabs'||consumer==='moleCrabs'||consumer==='ghostCrabs'){
+   const b=consumer==='swimmingCrabs'?this.swimmingCrabBudget:consumer==='moleCrabs'?this.moleCrabBudget:this.ghostCrabBudget;
+   if(consumer==='moleCrabs'||consumer==='swimmingCrabs')marine=true;
    b.observed[source]=(b.observed[source]??0)+amount;
    b.respiration+=respired;
    b.waste+=waste;
@@ -850,7 +851,7 @@ export class CoastalEcologySim {
    consumer=legacyConsumer(source);
    if(this.guilds.seabirds>=5)efficiency=0;
   }
-  if((consumer==='moleCrabs'||consumer==='ghostCrabs'||consumer==='beachHoppers'||isHunter(consumer)||this.seabirdBudgets[consumer]) && this.guilds[consumer]<=.02)return 0;
+  if((consumer==='rays'||consumer==='coastalSharks'||consumer==='swimmingCrabs'||consumer==='moleCrabs'||consumer==='ghostCrabs'||consumer==='beachHoppers'||isHunter(consumer)||this.seabirdBudgets[consumer]) && this.guilds[consumer]<=.02)return 0;
   if(source==='marineOxygen'||source==='marineNutrients')return 0;
   const carrion = source === 'detritusPool';
   const insect = stage && this.insects[source];
@@ -862,7 +863,7 @@ export class CoastalEcologySim {
   let amount = Math.min(requested, Math.max(0,pool[source]*units - (insect ? 0 : carrion ? .05 : .02)));
   if(sector && insect)amount=takeStage(this,stageKey,sector,amount,units);
   else if(sector)amount=-changeFood(this,source,sector,-amount);
-  else if((source==='moleCrabs'||source==='ghostCrabs'||source==='beachHoppers'||this.seabirdBudgets[source]) && amount===pool[source]-.02)pool[source]=.02;
+  else if((source==='swimmingCrabs'||source==='moleCrabs'||source==='ghostCrabs'||source==='beachHoppers'||this.seabirdBudgets[source]) && amount===pool[source]-.02)pool[source]=.02;
   else pool[source] -= amount/units;
   if(!(amount>0))return 0;
   if(dietFor(consumer)?.[source]){
@@ -871,8 +872,8 @@ export class CoastalEcologySim {
    credit.amount+=amount;
   }
   if(this.seabirdBudgets[source])this.seabirdBudgets[source][consumer?'predation':'mortality']+=amount;
-  if(source==='moleCrabs'||source==='ghostCrabs'){
-   const b=source==='moleCrabs'?this.moleCrabBudget:this.ghostCrabBudget;
+  if(source==='swimmingCrabs'||source==='moleCrabs'||source==='ghostCrabs'){
+   const b=source==='swimmingCrabs'?this.swimmingCrabBudget:source==='moleCrabs'?this.moleCrabBudget:this.ghostCrabBudget;
    if(consumer)b.predators[consumer]=(b.predators[consumer]??0)+amount;
    else b.mortality+=amount;
   }
@@ -899,7 +900,7 @@ export class CoastalEcologySim {
   const reserved=amount*reserveFraction;
   this.energyFlow.withdrawn+=amount;
   this.energyFlow.carrion+=reserved;
-  const marine=(source==='moleCrabs' && (!consumer||consumer==='swimmingCrabs')) || (!consumer && (source==='baitfish'||isHunter(source))) || ['benthicMollusks','seagrassShrimp','reefSwaleFish','rays','swimmingCrabs','surfFish','redDrum','spottedSeatrout','southernFlounder','coastalSharks'].includes(consumer)
+  const marine=source==='swimmingCrabs'||(source==='moleCrabs' && (!consumer||consumer==='swimmingCrabs')) || (!consumer && (source==='baitfish'||isHunter(source))) || ['benthicMollusks','seagrassShrimp','reefSwaleFish','rays','swimmingCrabs','surfFish','redDrum','spottedSeatrout','southernFlounder','coastalSharks'].includes(consumer)
    && (marineStocks.includes(source)||source==='baitfish'||source==='seagrassShrimp'||source==='benthicMollusks');
   this._distribute(amount,consumer,efficiency,sector,reserved,marine,source);
   return amount / requested;
@@ -993,7 +994,7 @@ export class CoastalEcologySim {
  recordPredation(predGuild, preyGuild, flux = .02, stage, sector) {
   const fraction = Object.hasOwn(this.migration,predGuild)
    ?visitorMeal(this,predGuild,preyGuild,flux*.018,sector)
-   :this.transfer(preyGuild,predGuild,flux * (stage ? .00045 : .018),predGuild==='ghostCrabs'?crabYield(preyGuild):stage ? .4 : isHunter(predGuild)?hunterYield:.35,stage,sector);
+   :this.transfer(preyGuild,predGuild,flux * (stage ? .00045 : .018),predGuild==='swimmingCrabs'?swimmerYield:predGuild==='ghostCrabs'?crabYield(preyGuild):stage ? .4 : isHunter(predGuild)?hunterYield:.35,stage,sector);
   if(!fraction)return 0;
   this.energyFlow.captures++;
   return fraction;
@@ -1063,7 +1064,8 @@ export class CoastalEcologySim {
   }
   if(!snapshot.baitfishBudget)this.baitfishBudget=startBaitfish(this);
   if(!snapshot.shoreBudget)this.startShoreBudget();
-  if(!snapshot.moleCrabBudget)this.moleCrabBudget=startMoleCrabs(this);
+  if(!snapshot.swimmingCrabBudget)this.swimmingCrabBudget=startCrabBudget(this,'swimmingCrabs');
+  if(!snapshot.moleCrabBudget)this.moleCrabBudget=startCrabBudget(this,'moleCrabs');
   if(!snapshot.ghostCrabBudget)this.ghostCrabBudget=startGhostCrabs(this);
   if(!snapshot.hopperBudget)this.hopperBudget=startHoppers(this);
  }
@@ -1085,6 +1087,7 @@ export class CoastalEcologySim {
    seabirdBudgets:structuredClone(this.seabirdBudgets),
    hunterBudgets:structuredClone(this.hunterBudgets),
    baitfishBudget:{...this.baitfishBudget},
+   swimmingCrabBudget:structuredClone(this.swimmingCrabBudget),
    moleCrabBudget:structuredClone(this.moleCrabBudget),
    ghostCrabBudget:structuredClone(this.ghostCrabBudget),
    hopperBudget:structuredClone(this.hopperBudget),

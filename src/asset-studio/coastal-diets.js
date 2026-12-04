@@ -47,13 +47,18 @@ export const availability=stock=>response(edible(stock))/response(.98);
 export function bedExposure(grass){
  return 1/(1+.85*Math.max(0,grass-.15));
 }
+export function swimmerExposure(stock,grass){
+ const x=edible(stock);
+ return x/(x+.025+.055*grass);
+}
 // Ghost crabs switch effort toward abundant alternatives.
 function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0){
  const credits=removed && eco?.mealCredits?.[guild];
  let intake=0, total=0;
  if(guild==='ghostCrabs')for(const key in diet)total+=diet[key]*edible((sector?localStock(eco,key,sector):R[key])??N[key]);
  for(const key in diet){
-  const x=edible((sector?localStock(eco,key,sector):R[key])??N[key]);
+  const stock=(sector?localStock(eco,key,sector):R[key])??N[key];
+  const x=edible(stock);
   const share=diet[key]*(total>0?x/total:1);
   let rate=share*response(x);
   // Sparse hoppers can shelter beneath stranded vegetation between encounters.
@@ -62,6 +67,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   // Buried mole crabs become difficult to encounter in sparse swash beds.
   // Probing sanderlings can still reach shallow burrows.
   if(key==='moleCrabs' && guild!=='ghostCrabs')rate*=x/(x+(guild==='shorebirds'?.015:.075));
+  // At low densities more crabs can shelter among seagrass between encounters.
+  if(key==='swimmingCrabs')rate*=swimmerExposure(stock,grass);
   if(key==='ghostCrabs')rate*=x/(x+.06);
   if(guild==='royalTerns')rate*=1-.22*turbidity;
   if(key==='seagrassShrimp')rate*=bedExposure(grass);
@@ -73,7 +80,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
    // Stocks are normalized indices with different turnover rates.
    // These sparse predators represent fewer mouths per stock unit.
    const turnover=guild==='beachHoppers'?.62:guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?.04:key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
-   const mouths=guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
+   const mouths=guild==='rays'||guild==='coastalSharks'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
    const demand=mouths*rate*turnover;
    const credit=credits?.[key];
    if(credit && h>0){
@@ -90,6 +97,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
    }
    if(key==='phytoplankton' && guild==='benthicMollusks')flows.filtered=N[guild]*rate*turnover;
    const meal=mouths*rate*turnover;
+   if(guild==='swimmingCrabs')flows.swimmerMeals[key]=meal;
+   if(key==='swimmingCrabs')flows.swimmerCatches[guild]=meal;
    if(guild==='moleCrabs')flows.moleMeals[key]=meal;
    if(key==='moleCrabs')flows.moleCatches[guild]=meal;
    if(guild==='ghostCrabs')flows.crabMeals[key]=meal;
@@ -106,7 +115,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
 }
 
 export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassHealth??1,turbidity=eco?.cycles?.waterTurbidity??0){
- const intake={},removed={},flows={moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
+ const intake={},removed={},flows={swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
  for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed,eco,null,h,settle,grass,flows,turbidity);
  return {intake,removed,...flows};
 }
