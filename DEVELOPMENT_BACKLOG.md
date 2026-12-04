@@ -2,7 +2,11 @@
 
 Updated: 2026-12-04. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, compare pinfish and bay scallop feeding across unloaded, twice-daily and continuously watched seagrass beds. Vary oxygen separately from food supply. Track grazing, filtration, oxygen consumption and recovery after departure.
+**Next under item 14**, compare coquina clam filtration and marsh periwinkle grazing across unloaded, twice-daily and continuously watched stretches. Vary immersion separately from food availability. Check that filtration, grazing and predator losses stay local and settle once, including when animals change stretches.
+
+**2026-12-04 · Seagrass feeding and oxygen.** Pinfish and bay scallops now share the background feeding allowance for their current stretch, using elapsed ecological hours. The model assumes nine pinfish and six scallops per stretch, with denser groups dividing the same allowance. Both spend oxygen on respiration. Observed meals pay once through save and restore.
+
+Run `node --test tests/studio-seagrass-residency.test.js` at 240× and with `DUNE_CLOCK=60`. Seed 788, day 245, 20 Hz, one day under three observation schedules followed by two days away. In an intact Gulf bed at 240×, peak local pinfish and scallop biomass differences under continuous observation fell from 93.55% and 237.63% to 0.18% each. Across both clocks, an intact bay bed and Gulf runs with normal conditions, low oxygen or hourly food removal, peak biomass differences stayed below 0.2%. Regional feeding and respiration differed by less than 0.015%. Low oxygen stopped pinfish grazing and cut scallop filtration by 87%. Feeding increased after each shortage ended. Local oxygen and epiphyte differences reached 1.64% and 2.73% respectively. These are CPU comparisons for two stretches of one seed, with the two focal species running live and the rest of the web simulated regionally.
 
 **2026-12-04 · Bay shrimp and swimming crabs.** Visible feeding now replaces background demand in the same stretch. A crab strike represents one blue crab’s quarter-hour share of a three-crab bed, and a fish strike represents a tenth of its group’s hourly local demand. These are model assumptions. Shrimp tissue follows remaining food intake, with waste split equally between dissolved nutrients and sediment.
 

@@ -1,7 +1,7 @@
 import {duneHunters,isDuneHunter,startDuneHunters,duneRates,duneCost,duneYield,migrateDuneHunters} from './coastal-dune-hunters.js';
 import {isFlier,startFliers,flightRates,settleFliers,flightCost,flightYield,flightBalance} from './coastal-fliers.js';
-import {residentFish,isResidentFish,linkResidentFish,startFish,residentFishRates,fishCost} from './coastal-resident-fish.js';
-import {isBivalve,isMollusk,linkMollusks,mollusks,molluskRates,molluskCost,startMollusks} from './coastal-mollusks.js';
+import {residentFish,isResidentFish,linkResidentFish,startFish,residentFishRates,fishCost,fishYield} from './coastal-resident-fish.js';
+import {isBivalve,isMollusk,linkMollusks,mollusks,molluskRates,molluskCost,molluskYield,startMollusks} from './coastal-mollusks.js';
 import {shoreCrabs,isShoreCrab,shoreYield,startShoreCrabs,shoreCrabRates,shoreCost,grassShrimpRates,shrimpYield,shrimpDissolvedShare,shrimpFeedingCost,startCrabBudget,settleCrabs,crabBalance,swimmingCrabRates,swimmerYield,swimmerFeedingCost} from './coastal-crab-budget.js';
 import {swashClearing,moleYield,moleFeedingCost,moleCrabRates} from './coastal-mole-crabs.js';
 import {crabFeedingCost,crabYield,startGhostCrabs,ghostCrabRates,settleGhostCrabs,ghostCrabBalance} from './coastal-ghost-crabs.js';
@@ -519,7 +519,7 @@ export class CoastalEcologySim {
     wrackStranding - remobilized - wrackGrazed - fragmentation,
    phytoplankton:-removed.phytoplankton,
    plankton:-removed.plankton,
-   marineNutrients:excretion,marineOxygen:-pin.respiration,microbes:0,dissolvedOrganics:0,protozoa:0,meiofauna:0,
+   marineNutrients:excretion,marineOxygen:-pin.respiration-shellfish.bayScallops.respiration,microbes:0,dissolvedOrganics:0,protozoa:0,meiofauna:0,
    sedimentFood:biodeposits+.35*clipped-removed.sedimentFood,
    bedWorms:-removed.bedWorms,epiphytes:-removed.epiphytes,
    benthicAlgae:
@@ -644,6 +644,7 @@ export class CoastalEcologySim {
    b.wrackOverflow+=Math.max(0,this.resources.wrack+h*k2.dR.wrack-5);
    b.litterOverflow+=Math.max(0,this.cycles.detritusPool+h*k2.dC.detritusPool-3.2);
    for(const k of ['sedimentFood','marineNutrients'])this.marineBudget.exports+=Math.max(0,this.resources[k]+h*k2.dR[k]-5);
+   this.marineBudget.oxygenUse+=Math.min(Math.max(0,this.resources.marineOxygen-.02),-h*k2.dR.marineOxygen);
    for (const k of integratedResources) this.resources[k] = clamp(this.resources[k] + h * k2.dR[k], 0.02, 5.0);
    for (const k of GUILD_KEYS) {
     const next=this.guilds[k]+h*k2.dN[k];
@@ -779,7 +780,8 @@ export class CoastalEcologySim {
   const bite=Math.min(requested,hourly*effort);
   const amount=Math.min(bite,limit-(meal?.paid??0)/PATCH_COUNT);
   if(!(amount>0))return 0;
-  const efficiency=guild==='seagrassShrimp'?shrimpYield:guild==='swimmingCrabs'?swimmerYield:isHunter(guild)?hunterYield:
+  const efficiency=guild==='pinfish'?fishYield:guild==='bayScallops'?molluskYield:
+   guild==='seagrassShrimp'?shrimpYield:guild==='swimmingCrabs'?swimmerYield:isHunter(guild)?hunterYield:
    guild==='moleCrabs'?moleYield:guild==='shorebirds'?.35:
    guild==='beachHoppers'?hopperYield:guild==='ghostCrabs'?crabYield(source):isShoreCrab(guild)?shoreYield:flightYield(guild);
   const fraction=this.transfer(source,guild,amount,efficiency,undefined,sector,0,true);
@@ -870,9 +872,11 @@ export class CoastalEcologySim {
   const respired=Math.min(Math.max(0,amount-gain-reserved),amount*cost);
   // Visible meals replace background feeding, including its oxygen demand.
   if(consumer==='sheepsheadMinnows')this.cycles.swaleDO=Math.max(.08,this.cycles.swaleDO-respired);
-  if(consumer==='pinfish'){
+  if(consumer==='pinfish'||consumer==='bayScallops'){
+   const before=this.resources.marineOxygen;
    if(sector)changeFood(this,'marineOxygen',sector,-respired);
    else this.resources.marineOxygen=Math.max(.02,this.resources.marineOxygen-respired);
+   this.marineBudget.oxygenUse+=before-this.resources.marineOxygen;
   }
   const waste=amount-gain-reserved-respired;
   if(isHunter(consumer)){

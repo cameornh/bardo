@@ -4,6 +4,7 @@ import {crabRates,startCrabBudget} from './coastal-crab-budget.js';
 export const mollusks=['bayScallops','coquinaClams','marshPeriwinkles'];
 export const isMollusk=k=>mollusks.includes(k);
 export const isBivalve=k=>k==='bayScallops'||k==='coquinaClams';
+export const filtrationCapacity=oxygen=>Math.min(1,Math.max(0,oxygen-.02)/.42);
 export const molluskYield=.52;
 export const molluskCost=.16;
 export const startMollusks=eco=>Object.fromEntries(mollusks.map(k=>[k,startCrabBudget(eco,k)]));

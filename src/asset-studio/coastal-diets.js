@@ -3,7 +3,7 @@ import {isFlier} from './coastal-fliers.js';
 import {strandMouths} from './coastal-hoppers.js';
 import {isShoreCrab,bedMouths} from './coastal-crab-budget.js';
 import {isResidentFish,feedingCapacity} from './coastal-resident-fish.js';
-import {isBivalve,isMollusk,mollusks} from './coastal-mollusks.js';
+import {filtrationCapacity,isBivalve,isMollusk,mollusks} from './coastal-mollusks.js';
 import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
 import {isHunter,hunterTurnover} from './coastal-hunter-budget.js';
 import {predators,hunterSpecies} from './coastal-predators.js';
@@ -103,7 +103,9 @@ export function hourlyLocalMeal(eco,guild,source,key){
  const adults=edible(localStock(eco,guild,key)),x=edible(localStock(eco,source,key));
  if(guild==='moleCrabs'||guild==='shorebirds'||bedMeal(guild,source)){
   const grass=bedMouths[source]?eco.canopyAt(key):1;
-  const access=preyAccess(guild,source,x+.02,grass);
+  let access=preyAccess(guild,source,x+.02,grass);
+  if(guild==='pinfish')access*=feedingCapacity(guild,localStock(eco,'marineOxygen',key));
+  if(isBivalve(guild))access*=filtrationCapacity(localStock(eco,'marineOxygen',key));
   return adults*aquaticTurnover(guild,source)*diets[guild][source]*response(x)*access/PATCH_COUNT;
  }
  if(guild==='beachHoppers')return adults*.62*response(x)/PATCH_COUNT;
@@ -245,7 +247,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   if(guild==='royalTerns')rate*=1-.22*turbidity;
   if(key==='phytoplankton' && (isBivalve(guild)||guild==='benthicMollusks')){
    const oxygen=(sector?localStock(eco,'marineOxygen',sector):R.marineOxygen)??1;
-   rate*=Math.min(1,edible(oxygen)/.42);
+   rate*=filtrationCapacity(oxygen);
   }
   if(removed){
    // Stocks are normalized indices with different turnover rates.

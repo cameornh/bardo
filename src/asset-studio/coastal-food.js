@@ -183,6 +183,13 @@ export function mixFood(eco,h,flux){
  for(const key in flux.crabs.tissue)route(eco,key,'ghostCrabs',h*flux.crabs.tissue[key],flux.unseenMeals?.ghostCrabs?.[key]);
  route(eco,'swimmingCrabs','sedimentFood',h*(flux.swimmers.mortality+flux.swimmers.waste));
  for(const key in flux.swimmers.meals)route(eco,key,'swimmingCrabs',h*flux.swimmers.meals[key]*flux.swimmers.yield,flux.unseenMeals?.swimmingCrabs?.[key]);
+ for(const guild of ['pinfish','bayScallops']){
+  const q=guild==='pinfish'?flux.fish.pinfish:flux.shellfish.bayScallops;
+  const dissolved=guild==='pinfish'?.5*q.waste:0;
+  route(eco,guild,'sedimentFood',h*(q.mortality+q.waste-dissolved));
+  route(eco,guild,'marineNutrients',h*dissolved);
+  for(const key in q.meals)route(eco,key,guild,h*q.meals[key]*q.yield,flux.unseenMeals?.[guild]?.[key]);
+ }
  const shrimp=flux.shrimp;
  route(eco,'seagrassShrimp','sedimentFood',h*(shrimp.mortality+shrimp.waste-shrimp.dissolved));
  route(eco,'seagrassShrimp','marineNutrients',h*shrimp.dissolved);
@@ -298,6 +305,7 @@ export function advanceHabitat(eco,sources,step,prepare){
 // flier field in snapshots and keep each grazer's prepayment independent.
 const channels={beachHoppers:'hopperMeal',ghostCrabs:'ghostMeal',fiddlerCrabs:'fiddlerMeal',
  hermitCrabs:'hermitMeal',moleCrabs:'moleMeal',shorebirds:'sanderlingMeal',
+ pinfish:'pinfishMeal',bayScallops:'scallopMeal',
  seagrassShrimp:'shrimpMeal',swimmingCrabs:'swimmerMeal',redDrum:'drumMeal',
  spottedSeatrout:'troutMeal',southernFlounder:'flounderMeal',surfFish:'surfMeal',
  rays:'rayMeal',coastalSharks:'sharkMeal'};

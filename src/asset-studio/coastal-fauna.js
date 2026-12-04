@@ -1,5 +1,5 @@
 import {strandMouths} from './coastal-hoppers.js';
-import {shoreMouths,bedMouths} from './coastal-crab-budget.js';
+import {shoreMouths,bedMouths,countBedGrazer} from './coastal-crab-budget.js';
 import {gnatsPerSector,fliesPerSector} from './coastal-fliers.js';
 import {isResidentFish} from './coastal-resident-fish.js';
 import {isMollusk} from './coastal-mollusks.js';
@@ -55,7 +55,7 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'fiddler-crab', guild: 'fiddlerCrabs', commonName: 'Sand Fiddler Crab', scientific: 'Leptuca pugilator', group: 'Intertidal Swale Crab', perSector: shoreMouths.fiddlerCrabs, baseCount: 80, scaleRangeCm: [1.6, 2.6], medium: 'swale'},
  {id: 'blue-crab', guild: 'swimmingCrabs', commonName: 'Atlantic Blue Crab', scientific: 'Callinectes sapidus', group: 'Swimming Crab', perSector: bedMouths.swimmingCrabs, baseCount: 15, scaleRangeCm: [9.5, 14.5], medium: 'submerged'},
  {id: 'speckled-crab', guild: 'swimmingCrabs', commonName: 'Speckled Swimming Crab', scientific: 'Arenaeus cribrarius', group: 'Surf Swimming Crab', perSector: 2, baseCount: 10, scaleRangeCm: [7.5, 11.5], medium: 'submerged'},
- {id: 'bay-scallop', guild: 'bayScallops', commonName: 'Bay Scallop', scientific: 'Argopecten irradians', group: 'Benthic Bivalve', perSector: 6, baseCount: 30, scaleRangeCm: [5.5, 8.2], medium: 'submerged'},
+ {id: 'bay-scallop', guild: 'bayScallops', commonName: 'Bay Scallop', scientific: 'Argopecten irradians', group: 'Benthic Bivalve', perSector: bedMouths.bayScallops, baseCount: 30, scaleRangeCm: [5.5, 8.2], medium: 'submerged'},
  {id: 'sand-gnat', guild: 'sandGnats', commonName: 'Saltmarsh Sand Gnat', scientific: 'Culicoides furens', group: 'Biting Midge / Gnat', perSector: gnatsPerSector, baseCount: 110, scaleRangeCm: [0.4, 0.7], medium: 'air'},
  {id: 'kelp-fly', guild: 'kelpFlies', commonName: 'Wrack Kelp Fly', scientific: 'Coelopa / Ephydridae', group: 'Wrack Shore Fly', perSector: fliesPerSector, baseCount: 60, scaleRangeCm: [0.6, 1.0], medium: 'air'},
  {id: 'dragonlet', guild: 'dragonlets', commonName: 'Seaside Dragonlet', scientific: 'Erythrodiplax berenice', group: 'Aerial Insect Predator', perSector: 4, baseCount: 20, scaleRangeCm: [3.1, 3.8], medium: 'air'},
@@ -65,7 +65,7 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'baitfish', guild: 'baitfish', commonName: 'Bay Anchovy & Silverside', scientific: 'Anchoa mitchilli', group: 'Schooling Baitfish', perSector: 24, baseCount: 120, scaleRangeCm: [4.8, 7.8], medium: 'submerged'},
  ...hunterSpecies,
  {id: 'pompano', guild: 'surfFish', commonName: 'Juvenile Florida Pompano', scientific: 'Trachinotus carolinus', group: 'Surf-Zone Predator', perSector: 4, baseCount: 20, scaleRangeCm: [10.5, 15.8], medium: 'submerged'},
- {id: 'pinfish', guild: 'pinfish', commonName: 'Gulf Pinfish', scientific: 'Lagodon rhomboides', group: 'Seagrass & Reef Bream', perSector: 9, baseCount: 45, scaleRangeCm: [8.0, 12.6], medium: 'submerged'},
+ {id: 'pinfish', guild: 'pinfish', commonName: 'Gulf Pinfish', scientific: 'Lagodon rhomboides', group: 'Seagrass & Reef Bream', perSector: bedMouths.pinfish, baseCount: 45, scaleRangeCm: [8.0, 12.6], medium: 'submerged'},
  {id: 'killifish', guild: 'sheepsheadMinnows', commonName: 'Sheepshead Minnow', scientific: 'Cyprinodon variegatus', group: 'Swale Pond Minnow', perSector: 10, baseCount: 50, scaleRangeCm: [4.0, 6.4], medium: 'swale-water'},
  {id: 'atlantic-stingray', guild: 'rays', commonName: 'Atlantic Stingray', scientific: 'Hypanus sabinus', group: 'Rajiform Batoid', perSector: 0.8, baseCount: 4, scaleRangeCm: [26.0, 38.0], medium: 'submerged'},
  {id: 'bonnethead-shark', guild: 'coastalSharks', commonName: 'Juvenile Bonnethead Shark', scientific: 'Sphyrna tiburo', group: 'Coastal Hammerhead', perSector: 0.4, baseCount: 2, scaleRangeCm: [48.0, 68.0], medium: 'submerged'},
@@ -1499,6 +1499,8 @@ export class CoastalFaunaSim {
     else if (sp === 'grass-shrimp') pushBucket('shrimp', pKey, pl);
    }
 
+   const bedCounts=this._bedCounts??=new Map();
+   bedCounts.clear();
    const secSpeciesCounts = this._secSpeciesCounts ??= new Map();
    // Keep the start-of-step birth limit even if prey die during this tick.
    // Reuse the species maps and drop old sector keys as the coast streams.
@@ -1511,6 +1513,7 @@ export class CoastalFaunaSim {
     // Establish prey locations before any animal gets its turn to hunt.
     const feedingIndex=Math.floor(alongFromWorld(a.x,a.z)/FAUNA_SECTOR_M);
     a.foodSector=feedingIndex===a.sectorIdx?sk:(a.band||'gulf')+':'+feedingIndex;
+    countBedGrazer(bedCounts,a);
     if(a.guild==='seagrassShrimp'){
      const wave=ecology?.meadowCover<1 && sea?.coastal?.land ? sea.coastalAttenuation?.(a.x,a.z)?.waveFactor : undefined;
      a.bedCanopy=ecology?.canopyAt?.(a.foodSector,a.bedY,alongFromWorld(a.x,a.z),wave);
@@ -1715,7 +1718,7 @@ export class CoastalFaunaSim {
     if(site.plan.type==='nest'&&(site.phase==='eggs'||site.phase==='young'))nests.push(site);
    }
    const ctx = {
-    nests,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
+    bedCounts,nests,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
     stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
     seaLevel, windSpd, windX, windZ,
     nearList,

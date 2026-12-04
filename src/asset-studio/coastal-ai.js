@@ -1,7 +1,7 @@
 import {insectMass} from './coastal-insects.js';
 import {isFlier,gnatsPerSector,fliesPerSector} from './coastal-fliers.js';
 import {isResidentFish,fishYield,feedingCapacity} from './coastal-resident-fish.js';
-import {isBivalve,isMollusk,molluskYield} from './coastal-mollusks.js';
+import {filtrationCapacity,isBivalve,isMollusk,molluskYield} from './coastal-mollusks.js';
 import {hunterYield,isHunter} from './coastal-hunter-budget.js';
 import {shoreYield,shoreMouths,bedMouths,isShoreCrab,shrimpYield,swimmerYield} from './coastal-crab-budget.js';
 import {bedRevision,digging} from './fauna-contact.js';
@@ -781,7 +781,9 @@ function grazingEffort(ctx,dt,mouths){
 function grazeDiet(a,ctx,ration,dt){
  const diet=dietFor(a.guild,a.speciesId);
  const mouths=shoreMouths[a.guild]??strandMouths[a.guild]??bedMouths[a.guild];
- const effort=mouths?grazingEffort(ctx,dt,mouths):undefined;
+ // A dense group shares the same local demand even after crossing a sector boundary.
+ const present=ctx.bedCounts?.get(a.foodSector)?.[a.guild]??0;
+ const effort=mouths?grazingEffort(ctx,dt,Math.max(mouths,present)):undefined;
  for(const key in diet)graze(a,ctx,key,ration*diet[key],effort);
 }
 
@@ -791,7 +793,7 @@ function graze(a, ctx, source, ration, effort) {
  if(isResidentFish(a.guild))ration*=feedingCapacity(a.guild,a.guild==='pinfish'?marineOxygen(a,eco):eco?.cycles?.swaleDO??1);
  if(source==='phytoplankton' && isBivalve(a.guild)){
   const oxygen=eco?.foodAt?.('marineOxygen',a.foodSector)??1;
-  ration*=clamp((oxygen-.02)/.42,0,1);
+  ration*=filtrationCapacity(oxygen);
  }
  const meal = Math.min(1 - a.satiation, ration * availability(stock));
  if (!(meal > 0) || a.isPlaced) return;
@@ -2108,7 +2110,7 @@ function aiPinfish(a, dt, ctx, isPlaced, s) {
   a.state = hypoxic?'surface-gulping':grain?'investigating':a.fear > 0.35 ? 'evading' : 'browsing';
   a.stateLabel = hypoxic?'rising for oxygen above the seagrass':grain?'watching a rolling grain':a.fear > 0.35 ? 'darting into seagrass shelter' : (waterClarity < 0.55 ? 'browsing seagrass shelter in turbid water' : 'browsing seagrass & reef');
   if (a.state === 'browsing') {
-   grazeDiet(a, ctx, dt * 0.032);
+   grazeDiet(a, ctx, dt * 0.032,dt);
   }
 
   const bed = cachedLandHeight(a, land); a.bedY = bed;
@@ -2217,7 +2219,7 @@ function aiBayScallop(a, dt, ctx, isPlaced, s) {
    if(wary)a.valveGape+=((.06-a.valveGape)*(a.gazeWeight||0))*(-Math.expm1(-18*dt));
    a.state = 'filter-feeding';
    a.stateLabel = wary?'drawing valves together':(a.fatigue || 0) > 0.55 ? 'recovering shell-clamped on grass bed' : 'filter-feeding on seagrass bed';
-   grazeDiet(a, ctx, dt * 0.042*(wary?.45:1));
+   grazeDiet(a, ctx, dt * 0.042*(wary?.45:1),dt);
   }
 
   const waterY0 = waterHeightAtFn(sea, land, a.x, a.z);
