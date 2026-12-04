@@ -5,7 +5,7 @@ import {predators,hunterSpecies,patrolDistance} from './coastal-predators.js';
 import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects} from './coastal-insects.js';
-import {seedMackerel,stepMackerel,seedVisitors,stepVisitors,resolveDrifterMeals,drawVisitors} from './gulf-visitors.js';
+import {seedMackerel,stepMackerel,seedVisitors,stepVisitors,interceptFish,resolveDrifterMeals,drawVisitors} from './gulf-visitors.js';
 import {archiveSector, exchange, openSector, rememberSector} from './coastal-population.js';
 import {advanceGaze} from './animal-attention.js';
 import {renderShorebird,shorebirdForms} from './shorebird-form.js';
@@ -83,6 +83,15 @@ function makeRng(seed) {
  random.state=()=>s;
  random.restore=value=>{s=value;};
  return random;
+}
+
+// Evaluate the route at world time, including when streaming a sector back in.
+function locateSchool(pod,t) {
+ const span=pod.aEnd-pod.aStart-4;
+ const u=(pod.travelPhase+t*pod.cruise/span)%2;
+ pod.centerAlong=pod.aStart+2+span*(1-Math.abs(u-1));
+ pod.driftSign=u<1?1:-1;
+ if(!pod.inSurf)pod.centerD=-12.5+4.5*Math.sin(t*pod.crossRate+pod.crossPhase);
 }
 
 function clamp(v, lo, hi) {
@@ -801,19 +810,19 @@ export class CoastalFaunaSim {
    gnatClouds.push({x: cx, z: cz, h: Math.max(land.height(cx, cz), seaLevel), phase: rng() * Math.PI * 2});
   }
 
-  const baitPods = [0, 1].map(p => ({
-   key: `${secKey}:${p}`,
-   id: p,
-   sectorKey: secKey,
-   sectorIdx,
-   band: 'gulf',
-   centerD: p === 0 ? -10.5 : surfLane(land, lerp(aStart+6,aEnd-6,.75), seaLevel, this.time),
-   inSurf: p === 1,
-   centerAlong: lerp(aStart + 6, aEnd - 6, (p + 0.5) / 2),
-   aStart,
-   aEnd,
-   driftSign: p % 2 ? -1 : 1,
-  }));
+  // A separate random stream keeps the rest of the sector unchanged.
+  const routes = makeRng(sectorHash(this.seed,land.seed || 7,sectorIdx,8317));
+  const baitPods = [0, 1].map(id => {
+   const pod = {
+    key: `${secKey}:${id}`, id, sectorKey: secKey, sectorIdx, band: 'gulf',
+    inSurf: id === 1, aStart, aEnd, travelPhase: routes()*2,
+    cruise: lerp(.19,.29,routes()), crossPhase: routes()*2*Math.PI,
+    crossRate: lerp(.07,.11,routes()),
+   };
+   locateSchool(pod,this.time);
+   if(pod.inSurf)pod.centerD=surfLane(land,pod.centerAlong,seaLevel,this.time);
+   return pod;
+  });
   for (const pod of baitPods) this.baitPodsMap.set(pod.key, pod);
 
   this.sectorRecords.set(secKey, {band: 'gulf', sectorIdx, swales, gnatClouds, baitPods, seagrass});
@@ -1023,7 +1032,10 @@ export class CoastalFaunaSim {
    const [x, z] = worldAtShore(land, d, along);
    const bed = land.height(x, z), water = Math.max(bed + 0.24, seaLevel);
    const len = lerp(0.050, 0.078, rng());
-   const ang = (pod.driftSign > 0 ? 0.1 : Math.PI - 0.1) + lerp(-0.4, 0.4, rng());
+   const cross = pod.inSurf ? 0 : 4.5*pod.crossRate*Math.cos(this.time*pod.crossRate+pod.crossPhase);
+   const alongSpeed = pod.cruise*pod.driftSign;
+   const ang = Math.atan2(ALONG_DIR_Z*alongSpeed+INLAND_DIR_Z*cross,
+    ALONG_DIR_X*alongSpeed+INLAND_DIR_X*cross) + lerp(-0.4, 0.4, rng());
    pushAgent({
     speciesId: 'baitfish', guild: 'baitfish', commonName: 'Bay Anchovy & Silverside', scientific: 'Anchoa mitchilli',
     rank: (i + 0.25) / Math.max(1, nBait), podId: pod.id, podObj: pod,
@@ -1574,9 +1586,12 @@ export class CoastalFaunaSim {
    }
 
    for (const pod of this.baitPodsMap.values()) {
-    pod.centerAlong += pod.driftSign * 0.24 * dt;
-    if (pod.centerAlong > pod.aEnd - 2) pod.driftSign = -1;
-    if (pod.centerAlong < pod.aStart + 2) pod.driftSign = 1;
+    if(pod.band==='bay'){
+     pod.centerAlong += pod.driftSign * 0.24 * dt;
+     if (pod.centerAlong > pod.aEnd - 2) pod.driftSign = -1;
+     if (pod.centerAlong < pod.aStart + 2) pod.driftSign = 1;
+     pod.centerD=lerp(pod.minD ?? 232, pod.maxD ?? 276, 0.5 + 0.5 * Math.sin(t * 0.08 + pod.id * 2.1));
+    }else locateSchool(pod,t);
     if (pod.inSurf) {
      if (!(t < pod.nextSounding) || Math.abs(seaLevel-pod.lastLevel)>.04) {
       pod.lane = surfLane(activeLand,pod.centerAlong,seaLevel,t);
@@ -1584,9 +1599,7 @@ export class CoastalFaunaSim {
       pod.lastLevel = seaLevel;
      }
      pod.centerD += (pod.lane-pod.centerD)*(1-Math.exp(-dt*.65));
-    } else pod.centerD = pod.band === 'bay'
-     ? lerp(pod.minD ?? 232, pod.maxD ?? 276, 0.5 + 0.5 * Math.sin(t * 0.08 + pod.id * 2.1))
-     : lerp(-17, -8.0, 0.5 + 0.5 * Math.sin(t * 0.09 + pod.id * 2.1));
+    }
     const [wx, wz] = worldAtShore(activeLand, pod.centerD, pod.centerAlong);
     pod.worldX = wx;
     pod.worldZ = wz;
@@ -1714,7 +1727,7 @@ export class CoastalFaunaSim {
 
    if(dt>0)for(const sector of this.sectorRecords.values()){
     if(sector.mackerel)stepMackerel(sector.mackerel,dt,ctx);
-    if(sector.visitors)stepVisitors(sector.visitors,dt,ctx);
+    if(sector.visitors)stepVisitors(sector.visitors,dt,ctx,true);
    }
    if(dt>0)resolveDrifterMeals(this._flat.drifters,ctx);
    for (let i = 0; i < this.agents.length; i++) {
@@ -1761,6 +1774,9 @@ export class CoastalFaunaSim {
      updateAgentAI(a,dt,ctx,false);
     }
    }
+
+   // Both paths now span the same step. Avoidance feeds the next swim update.
+   if(dt>0)for(const v of this._flat.drifters)interceptFish(v,ctx);
 
    if (ecology?.setFaunaFeedback) {
     let bioCount = 0;

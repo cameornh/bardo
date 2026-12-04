@@ -1827,7 +1827,8 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
   // Steer toward a velocity, independent of integration step size.
   const tgtYaw = Math.atan2(az + Math.sin(prevYaw)*.22, ax + Math.cos(prevYaw)*.22);
   const stroke = Math.max(0, Math.sin(time*(1.8 + (a.rank ?? .5)) + (a.rank ?? .5)*13));
-  const cruise = .32 + .11*stroke*stroke + (school?.pace ?? 0);
+  // Keep normal following speed below the sustained escape pace.
+  const cruise = Math.min(.64,.32 + .11*stroke*stroke + (school?.pace ?? 0));
   const pace=a.panicTimer>0 ? .70+1.15*Math.sin(Math.PI*a.cStartTimer/.24) : (inspecting?.30:cruise+.4*warning);
   const targetSpeed=pace*(1-.65*sting);
   smoothSteer(a,tgtYaw,dt,{maxYawRate:a.cStartTimer > 0 ? 13 : 3.5, yawAccel:14,

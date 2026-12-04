@@ -88,7 +88,7 @@ function forageRay(v,dt,ctx){
  if(prey && nearest<v.size**2 && Math.abs(v.y-prey.y)<.22)consumePrey(v,prey,.25,ctx);
 }
 
-export function stepVisitors(visitors,dt,ctx){
+export function stepVisitors(visitors,dt,ctx,deferFish=false){
  if(!(dt>0))return;
  const heading=ctx.wind?.heading*PI/180;
  const windX=Number.isFinite(heading)?cos(heading)*ctx.wind.speed:ctx.windX??0;
@@ -127,6 +127,7 @@ export function stepVisitors(visitors,dt,ctx){
    if(eco?.migration?.[ray]?.mass)forageRay(v,dt,ctx);
    continue;
   }
+  const fromX=v.x,fromY=v.y,fromZ=v.z;
   const dtWet=v.state==='stranded'?0:dt;
   const sailing=v.speciesId===sail;
   v.phase+=dtWet*(sailing?1.4:3.7+.25*v.hand);
@@ -170,7 +171,12 @@ export function stepVisitors(visitors,dt,ctx){
    v.x=v.homeX-ix*6; v.z=v.homeZ-iz*6;
    v.vx=v.vz=v.dry=v.visibility=0;
    place(v,ctx,0);
-  }else interceptFish(v,ctx);
+  }
+  const sweep=dtWet && v.visibility>0 && Number.isFinite(fromY);
+  v.stepX=sweep?v.x-fromX:0;
+  v.stepY=sweep?v.y-fromY:0;
+  v.stepZ=sweep?v.z-fromZ:0;
+  if(!deferFish)interceptFish(v,ctx);
  }
 }
 
@@ -357,7 +363,7 @@ export function resolveDrifterMeals(drifters,ctx){
  }
 }
 
-function interceptFish(v,ctx){
+export function interceptFish(v,ctx){
  const {ecology:eco,time=0,land}=ctx;
  if(!eco?.recordDrifterCapture||ctx.paused||v.state!=='drifting'||v.visibility<=0||v.presence<.05)return;
  const sailing=v.speciesId===sail,lunar=v.speciesId===moon,r=v.size;
@@ -369,6 +375,9 @@ function interceptFish(v,ctx){
      f.visibility<=.05||!(f.len>0))continue;
   let dx=(f.swimFromX??f.x)-f.x,dy=(f.swimFromY??f.y)-f.y,dz=(f.swimFromZ??f.z)-f.z;
   if(dx*dx+dy*dy+dz*dz>1)dx=dy=dz=0;
+  // Translate the old fish position into the current bell frame. This
+  // sweeps the strands with the swell without counting shared drift twice.
+  dx+=v.stepX; dy+=v.stepY; dz+=v.stepZ;
   const maturity=clamp(f.len/.045,0,1), notice=.025+.28*maturity, range=reach+notice;
   if(Math.abs(f.x-v.x)>range+Math.abs(dx)||Math.abs(f.z-v.z)>range+Math.abs(dz)||
      Math.abs(f.y-v.y)>range+Math.abs(dy)||f.y>level(ctx,f.x,f.z)||f.y<land.height(f.x,f.z))continue;
@@ -396,6 +405,8 @@ function interceptFish(v,ctx){
   if(!contact)continue;
   if(f.len>limit||time<(v.digestUntil??0)){
    if(!(time<(f.stingUntil??0))){
+    f.state='evading';
+    f.stateLabel='recoiling from a sting';
     f.stingUntil=time+1.6;
     f.stingDose=potency;
     f.energy=max(0,(f.energy??.7)-.025*potency);
