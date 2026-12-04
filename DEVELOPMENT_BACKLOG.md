@@ -2,7 +2,11 @@
 
 Updated: 2026-12-04. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, compare wrack consumption by kelp flies and aerial catches by dragonlets across unloaded, repeatedly visited and continuously visible stretches. Include a wrack shortage and check immature recruitment after departure.
+**Next under item 14**, compare fiddler and hermit crab feeding on wrack and benthic algae across unloaded, intermittently visited and continuously visible stretches. Include a shortage of one food at a time and follow litter returns after departure.
+
+**2026-12-04 · Kelp flies and dragonlets.** Kelp flies share grazing by elapsed ecological time across 12 potential flies per stretch. Aerial strikes and wrack feeding can each prepay up to one active hour of local demand per food for up to 24 biological hours. These limits are modeling choices. A meal reduces only the matching stretch's background demand and survives a reload.
+
+Run `DUNE_CLOCK=60 node --test tests/studio-flier-residency.test.js` and repeat at 240×. Seed 788, four Gulf stretches, 20 Hz, three days unloaded, visited twice daily or watched continuously, then three days away. Compare normal supply with hourly removal of edible wrack for the first three days. The CPU test uses generated grazing flies and controlled close encounters with exposed adults to isolate catch accounting from patrol paths. Emergence is still regional. In the 240× normal continuous arm, excess kelp fly biomass eaten by dragonlets fell from +130.87% to +0.006%, and subsequent kelp fly emergence shifted from −15.57% to +0.008% relative to unloaded.
 
 **2026-12-04 · Gnat and bee competition.** Visible sand gnats now share one active hour of local nectar demand. Sips replace background feeding in the same stretch for up to 24 biological hours, independently of bee pollination. The hour cap and division among 22 potential swarm members are modeling choices.
 

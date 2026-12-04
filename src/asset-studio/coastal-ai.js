@@ -1,5 +1,5 @@
 import {insectMass} from './coastal-insects.js';
-import {isFlier,gnatsPerSector} from './coastal-fliers.js';
+import {isFlier,gnatsPerSector,fliesPerSector} from './coastal-fliers.js';
 import {isResidentFish,fishYield,feedingCapacity} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,molluskYield} from './coastal-mollusks.js';
 import {hunterYield,isHunter} from './coastal-hunter-budget.js';
@@ -1691,7 +1691,13 @@ function aiKelpFly(a, dt, ctx, isPlaced, s) {
   const buzz = (a.hoverAlt ?? 0.22) * (0.45 + 0.55 * (a.activity ?? 1)) * clamp(1 - localW.spd * 0.04, 0.35, 1) + (sense.threat > 0.3 ? 0.28 : Math.abs(Math.sin(time * 5.2 + a.phase)) * 0.08);
   a.y = Math.max(ground, seaLevel) + buzz;
   if (a.speed > 0.02) a.yaw = Math.atan2(a.vz, a.vx);
-  if(!flushing&&!meal)graze(a, ctx, 'wrack', dt * 0.035);
+  if(!flushing&&!meal&&!isPlaced&&a.satiation<1){
+   const site=a.foodSector??a.sectorKey;
+   const bite=Math.min(1-a.satiation,dt*.035*availability(ecology?.foodAt?.('wrack',site)??1));
+   const effort=(ctx.elapsedHours??dt*.08)*(a.activity??1)/fliesPerSector;
+   const fraction=ecology?.feedFlier?.('kelpFlies','wrack',site,bite*.001,effort)??1;
+   a.satiation+=bite*fraction;
+  }
   a.state = flushing ? 'evading' : 'hovering';
   a.stateLabel = flushing ? 'flushing above wrack' : meal===a.mealMemory&&meal?'checking the feeding site':'foraging wrack surface';
   a.yawRate = wrapAngle(a.yaw - prevYaw) / Math.max(1e-3, dt);

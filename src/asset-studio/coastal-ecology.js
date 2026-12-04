@@ -12,7 +12,7 @@ import {baitfishBalance,baitfishRates,settleBaitfish,startBaitfish} from './coas
 import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
 import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
 import {changeFood,creditMeal,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
-import {dietFor,feedingRates,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
+import {dietFor,feedingRates,hourlyFlightMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
 import {advanceMigration,initialMigration,visitorMeal} from './coastal-migration.js';
 import {initialOffshore} from './gulf-offshore.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
@@ -764,6 +764,22 @@ export class CoastalEcologySim {
  shrimpBalance(){return crabBalance(this,'seagrassShrimp',this.shrimpBudget);}
  molluskBalance(k){return crabBalance(this,k,this.molluskBudgets[k]);}
  flierBalance(k){return flightBalance(this,k);}
+ feedFlier(guild,source,sector,requested,effort=1){
+  if(!sector||!(requested>0)||!(effort>0))return 0;
+  const hourly=hourlyFlightMeal(this,guild,source,sector);
+  const meal=this.foodPatches[source]?.cells[sector]?.meal;
+  // Assimilating the meal increases local consumer biomass immediately.
+  // Freeze the opening ceiling so that gain cannot fund another bite.
+  const limit=Math.min(hourly,meal?.limit??hourly);
+  // A visible meal represents a fraction of local demand. The agent's
+  // hunger and the regional biomass indices have different units.
+  const bite=Math.min(requested,hourly*effort);
+  const amount=Math.min(bite,limit-(meal?.paid??0)/PATCH_COUNT);
+  if(!(amount>0))return 0;
+  const fraction=this.transfer(source,guild,amount,flightYield(guild),undefined,sector);
+  if(fraction>0)this.foodPatches[source].cells[sector].meal.limit??=limit;
+  return amount/bite*fraction;
+ }
  sipNectar(sector,requested,effort){
   if(!sector || !(requested>0))return 0;
   const hourly=hourlyNectar(this,sector);
@@ -941,7 +957,10 @@ export class CoastalEcologySim {
   else pool[source] -= amount/units;
   if(!(amount>0))return 0;
   if(insect)insectCatch(singerBudget,consumer,amount,true);
-  if(dietFor(consumer)?.[source]){
+  if(sector&&((consumer==='kelpFlies'&&source==='wrack')||
+     (consumer==='dragonlets'&&dietFor(consumer)[source]))){
+   creditMeal(this,source,sector,amount,24);
+  }else if(dietFor(consumer)?.[source]){
    const meals=this.mealCredits[consumer]??={};
    const credit=meals[source]??={amount:0,remaining:.25};
    credit.amount+=amount;
@@ -1070,7 +1089,9 @@ export class CoastalEcologySim {
  recordPredation(predGuild, preyGuild, flux = .02, stage, sector) {
   if(preyGuild==='benthicMollusks' && predGuild==='cownose-ray')preyGuild='bayScallops';
   if(isMollusk(preyGuild) && !dietFor(predGuild)?.[preyGuild])return 0;
-  const fraction = Object.hasOwn(this.migration,predGuild)
+  const fraction = predGuild==='dragonlets'&&sector&&dietFor(predGuild)[preyGuild]
+   ?this.feedFlier(predGuild,preyGuild,sector,flux*.018)
+   :Object.hasOwn(this.migration,predGuild)
    ?visitorMeal(this,predGuild,preyGuild,flux*.018,sector)
    :this.transfer(preyGuild,predGuild,flux * (stage ? .00045 : .018),predGuild==='swimmingCrabs'?swimmerYield:predGuild==='ghostCrabs'?crabYield(preyGuild):stage ? .4 : isHunter(predGuild)?hunterYield:.35,stage,sector);
   if(!fraction)return 0;
