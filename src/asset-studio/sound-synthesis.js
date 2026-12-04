@@ -88,8 +88,33 @@ function gullLongCall(random,rate){
  return out;
 }
 
+// Short, irregular friction envelopes. Damp grains lose the high rustle,
+// liquid gathers in a soft swell, and releasing tails off more quickly.
+function handlingSignal(kind,material,size,speed,random,rate){
+ const liquid=material.phase==='liquid',sand=material.phase==='granular';
+ const wet=sand?clamp(material.moisture??0,0,1):0;
+ const impact=kind==='impact',release=kind==='release';
+ const duration=(release?.085:impact?.13:liquid?.29:.19)*clamp(.88+.33*Math.sqrt(size),.9,1.55);
+ const out=new Float32Array(Math.ceil(rate*duration));
+ const cutoff=liquid?1150:sand?3900-3100*wet:700+1100*acousticMaterial(material).contact;
+ const alpha=f=>1-Math.exp(-tau*f/rate);
+ const hi=alpha(cutoff),lo=alpha(270/(.8+Math.sqrt(size))),flutter=alpha(34);
+ let high=0,low=0,variation=0;
+ for(let i=0;i<out.length;i++){
+  const t=i/(out.length-1),n=random();
+  high+=hi*(n-high);low+=lo*(high-low);variation+=flutter*(random()-variation);
+  const shape=impact?(1-Math.exp(-55*t))*Math.exp(-6*t):Math.sin(Math.PI*t)**1.55*(release?1-t:.55+t);
+  const grain=(high-low)*(sand?.31-.22*wet:liquid?.19:.15);
+  const body=low*(liquid?.96:impact?.94:.52);
+  out[i]=(body+grain)*shape*clamp(.8+variation*5,.22,1.3)*Math.min(1,(1-t)*25)*clamp(.65+.15*speed,.65,1);
+ }
+ return out;
+}
+
 export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,loading=0,speed=1,foot=walkingFoot,variant=0){
  const random=noiseGenerator(seed), {hard}=acousticMaterial(material);
+ if(kind==='pickup'||kind==='release'||(material.phase==='granular'&&(kind==='impact'||kind==='scrape')))
+  return handlingSignal(kind,material,size,speed,random,rate);
  if(insectSounds.has(kind))return insectSignal(kind,random,rate,variant);
  const fluid=material.phase==='liquid'?material:other;
  if(kind==='splash'||kind.startsWith('splash/')){
@@ -119,7 +144,7 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
   }
   return out;
  }
- const bird=birdPhrases[kind], breaker=kind==='breaker', brush=kind==='scrape'||kind==='release';
+ const bird=birdPhrases[kind], breaker=kind==='breaker', brush=kind==='scrape';
  const extent=Math.sqrt(clamp(size,.035,8)),drive=clamp(Math.sqrt(speed),.45,3);
  const drag=1/(1+.27*Math.log1p(fluid?.viscosity??0));
  const texture=brush?impactResponse(material,other):null;
@@ -173,7 +198,7 @@ export function synthesize(kind,material={},size=.4,seed=1,rate=24000,other,load
   }else if(brush){
    if(--interval<=0){interval=rate*(.005+.009*(random()+1))/drive;grain=1;}
    grain*=.987;
-   value=Math.sin(Math.PI*t/duration)**1.3*(.45+.55*grain)*(kind==='release'?low*1.5:(1.4*mid-.95*low)*(.26+.74*Math.max(texture.grain,texture.contact)));
+   value=Math.sin(Math.PI*t/duration)**1.3*(.45+.55*grain)*(1.4*mid-.95*low)*(.26+.74*Math.max(texture.grain,texture.contact));
   }
   out[i]=Math.tanh(value)*Math.min(1,i/(rate*.0015),(out.length-1-i)/(rate*.009));
  }

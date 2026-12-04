@@ -458,14 +458,15 @@ export class CoastalShadowSystem {
   }
   this._drawAssetScene(view, shadowCamera);
   view.implicit?.drawShadows?.(renderer, shadowCamera,emitter);
-  if(emitter){
-   for(const collection of [view.groundEdits?.meshes,view.matterView?.meshes]){
+  // Loose piles sit above the terrain heightfield. Include their actual
+  // joined surface in both directional cascades and local light maps.
+  for(const collection of [emitter&&view.groundEdits?.meshes,view.matterView?.meshes]){
+    if(!collection)continue;
     for(const mesh of collection?.values()??[]){
      if(!mesh.visible||!mesh.layers.test(shadowCamera.layers))continue;
      const original=mesh.material;mesh.material=this.plainShadowMat;
      try{renderer.render(mesh,shadowCamera);}finally{mesh.material=original;}
     }
-   }
   }
   view.paintView?.drawShadows?.(renderer, shadowCamera);
 
@@ -480,7 +481,7 @@ export class CoastalShadowSystem {
   const u = this.uniforms;
   const active = Boolean(
    view?.liveStudio &&
-   (view.garden || (view.mode === 'asset' && Number.isInteger(view.library?.world?.wetlandSeed)))
+   (view.garden || view.activePhysics?.matter?.capillary?.islands.length || (view.mode === 'asset' && Number.isInteger(view.library?.world?.wetlandSeed)))
   );
   if (!active) {
    u.shadowParams.value.set(0, SHADOW_NEAR_RADIUS, SHADOW_FAR_RADIUS, 0);
@@ -514,7 +515,7 @@ export class CoastalShadowSystem {
   this._savedViewport.copy(view.uniforms.viewport.value);
   view.uniforms.viewport.value.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
 
-  const isWorld = view.mode === 'world' && !!view.garden;
+  const isWorld = view.mode === 'world';
   const nearRadius = isWorld ? SHADOW_NEAR_RADIUS : SHADOW_ASSET_RADIUS;
   const farRadius = isWorld ? SHADOW_FAR_RADIUS : 0;
 
@@ -535,7 +536,7 @@ export class CoastalShadowSystem {
     nearCX = camera.position.x + fx * reach;
     nearCZ = camera.position.z + fz * reach;
    }
-   nearCY = Math.max(-2.5, Math.min(8.0, view.garden.land?.height?.(nearCX, nearCZ) ?? camera.position.y * 0.5));
+   nearCY = Math.max(-2.5, Math.min(8.0, view.garden?.land?.height?.(nearCX, nearCZ) ?? camera.position.y * 0.5));
   }
 
   const physTime = view.activePhysics?.time ?? -1;

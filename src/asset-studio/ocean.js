@@ -327,7 +327,8 @@ export class WindSea {
   }
  }
  release(){
-  for(const {drop} of this.held||[]){drop.held=false;drop.vx=this.grip.vx;drop.vy=this.grip.vy;drop.vz=this.grip.vz;}
+  if(this.held?.length)this.releaseSerial=(this.releaseSerial??0)+1;
+  for(const {drop} of this.held||[]){drop.releaseId=this.releaseSerial;drop.held=false;drop.vx=this.grip.vx;drop.vy=this.grip.vy;drop.vz=this.grip.vz;}
   this.held=null;this.grip=null;
  }
  advance(dt,collide,onHit){
@@ -369,7 +370,7 @@ export class WindSea {
     onHit?.(d,-d.vy,true);this.drops.splice(i,1);this.returnDrop(d);continue;}
    if(d.vy<0&&d.y+d.r<=this.height(d.x,d.z)){
     if(d.r>.045)entrain(this,d.x,d.z,Math.min(.24,-d.vy*d.r*.45),.14*d.vx,.14*d.vz,true);
-    onHit?.({x:d.x,y:this.height(d.x,d.z)+.006,z:d.z,r:d.r},-d.vy,false);this.returnDrop(d);this.drops.splice(i,1);if(d.r>.065&&!d.windCrest&&i%3===0)this.ripple(d.x,d.z,Math.min(.023,d.r*.12));}
+    onHit?.({x:d.x,y:this.height(d.x,d.z)+.006,z:d.z,r:d.r,releaseId:d.releaseId},-d.vy,false);this.returnDrop(d);this.drops.splice(i,1);if(d.r>.065&&!d.windCrest&&i%3===0)this.ripple(d.x,d.z,Math.min(.023,d.r*.12));}
   }
  }
 }

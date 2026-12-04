@@ -10,12 +10,20 @@ export function motionSound(point,material,other,size,mass,speed,kind){
   point,material,other,size,energy,speed);
 }
 
+// Grip friction is a small cue. The subsequent landing has its own energy.
+export function handlingSound(kind,point,material,size,mass){
+ const pickup=kind==='pickup';
+ const event=motionSound(point,material,undefined,size,mass,pickup?.18:.10,kind);
+ if(event)event.level*=pickup?.38:.21;
+ return event;
+}
+
 export function surfaceSound(type,point,material,other,width,mass,speed){
  // Only a share of the displaced water's work radiates sound. A scattered
  // return has a much smaller coherent pressure front than the initial hit.
  const share=type==='return'?.035:type==='impulse'?.22:.42;
  const event=motionSound(point,material,other,width,mass*share,speed,'splash');
- if(event){event.splashType=type;event.parcel=type==='return';}
+ if(event){event.splashType=type;event.parcel=type==='return';if(event.parcel)event.releaseId=point.releaseId;}
  return event;
 }
 
@@ -127,6 +135,15 @@ export class ImpactContacts{
    if(!ca||!cb||ca.isSensor()||cb.isSensor())return;
    const ba=ca.parent(),bb=cb.parent();
    if(!ba||!bb||ba===bb||ca.soundGroup&&ca.soundGroup===cb.soundGroup)return;
+   // Solver support impulses and shear within a bonded pile do no
+   // audible impact work. Keep genuine arrivals and strikes by objects.
+   const pa=ca.sandPacket,pb=cb.sandPacket;
+   if(pa||pb){
+    if(pa?.held||pb?.held)return;
+    const sandPair=pa&&pb;
+    if(sandPair&&pa.island===pb.island)return;
+    if((sandPair||ba===sim.ground||bb===sim.ground)&&Math.max(pa?.speed2??0,pb?.speed2??0)<.28**2)return;
+   }
    const key=ba.handle<bb.handle?ba.handle+'/'+bb.handle:bb.handle+'/'+ba.handle;
    const impulse=event.totalForceMagnitude()*dt;
    const prev=pairs.get(key);

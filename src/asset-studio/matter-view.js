@@ -139,9 +139,15 @@ export class MatterView{
   return shader;
  }
  surface(key,g){
-  let mesh=this.meshes.get(key);if(mesh)return mesh;
+  let mesh=this.meshes.get(key);
+  const joined=g.packets[0]?.group?.capillary&&g.packets.length>1;
+  if(mesh){
+   if(!joined||mesh.size===26)return mesh;
+   // Upgrade a single grain when it joins a pile under the same key.
+   mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();
+  }
   const water=usesLiquidOptics(g.material,g.kind===2);
-  const resolution=Math.min(26,8+Math.ceil(4.5*Math.cbrt(g.packets.length)));
+  const resolution=joined?26:Math.min(26,8+Math.ceil(4.5*Math.cbrt(g.packets.length)));
   mesh=new MarchingCubes(resolution,this.material(g.material,water,g.radius),false,false,Math.min(14000,5*(resolution-3)**3));mesh.isolation=.23;mesh.frustumCulled=false;
   if(water)mesh.layers.set(1);
   this.view.scene.add(mesh);this.meshes.set(key,mesh);return mesh;
@@ -278,21 +284,27 @@ export class MatterView{
    for(const p of packets){lo.min(p.position);hi.max(p.position);}
    // Compact Gaussians blend to a common isosurface. Anisotropic grids retain
    // vertical resolution for shallow pools and broad piles.
-   lo.addScalar(-2.3*r);hi.addScalar(2.3*r);
+   const pad=(packets[0].group?.capillary?2.8:2.3)*r;
+   lo.addScalar(-pad);hi.addScalar(pad);
    const span=hi.clone().sub(lo).multiplyScalar(size/(size-4)),center=lo.clone().add(hi).multiplyScalar(.5);
    mesh.scale.copy(span).multiplyScalar(.5);mesh.position.copy(center);
    const origin=center.clone().addScaledVector(span,-.5),cell=span.clone().divideScalar(size);
    mesh.field.fill(0);mesh.normal_cache.fill(0);
    for(const p of packets){
     const {x,y,z}=p.position,settled=g.kind===2&&y-r<(sim.sand?.height(x,z)||0)+r*.18;
-    const rx=p.radius*(settled?1.65:1.24),ry=p.radius*(settled?.64:1.24),cy=y-(settled?.38*r:0);
+    // Spread damp grains across their neighbors. Normalize at the
+    // original isolated radius so a lone grain doesn't inflate as it wets.
+    const wet=p.group?.capillary?(p.group.surfaceMoisture??p.group.wet):0;
+    const width=1.24+.55*wet*(2-wet);
+    const gain=wet?(Math.exp(-1.5)-.00775)/(Math.exp(-1.5*(1.24/width)**2)-.00775):1;
+    const rx=p.radius*(settled?1.65:width),ry=p.radius*(settled?.64:width),cy=y-(settled?.38*r:0);
     const ix=(x-origin.x)/cell.x,iy=(cy-origin.y)/cell.y,iz=(z-origin.z)/cell.z;
     const sx=cell.x/rx,sy=cell.y/ry,sz=cell.z/rx;
     for(let k=Math.max(1,Math.ceil(iz-1.8/sz));k<=Math.min(size-2,iz+1.8/sz);k++)
      for(let j=Math.max(1,Math.ceil(iy-1.8/sy));j<=Math.min(size-2,iy+1.8/sy);j++){
       const yz=((j-iy)*sy)**2+((k-iz)*sz)**2;
       for(let i=Math.max(1,Math.ceil(ix-1.8/sx));i<=Math.min(size-2,ix+1.8/sx);i++){
-       const d=yz+((i-ix)*sx)**2;if(d<3.24)mesh.field[i+size*(j+size*k)]+=Math.exp(-1.5*d)-.00775;
+       const d=yz+((i-ix)*sx)**2;if(d<3.24)mesh.field[i+size*(j+size*k)]+=gain*(Math.exp(-1.5*d)-.00775);
       }
      }
    }

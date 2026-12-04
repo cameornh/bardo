@@ -102,6 +102,7 @@ test('a second wet handful settles onto the first and stays joined above the gro
  lib.materials.find(m=>m.id==='sand').moisture=1;
  const sim=await StudioPhysics.create(lib,'world','arch');
  try{
+  const events=[];sim.setImpactListener(e=>events.push(e));
   function place(x,radius,target){
    const at=new Vector3(x,sim.sandTerrain.height(x,2),2);
    assert.ok(liftGround(sim,at,radius));const group=sim.heldDeposit;
@@ -115,5 +116,14 @@ test('a second wet handful settles onto the first and stays joined above the gro
   assert.ok([...sim.matter.capillary.links.values()].some(({a,b})=>a.group!==b.group),'handfuls join across the original boundary');
   assert.ok(sim.matter.capillary.islands.some(g=>g.packets.some(p=>p.group===base)&&g.packets.some(p=>p.group===top)));
   assert.ok(center(top).y>center(base).y+.08);
+  const before=top.packets.map(p=>p.position.clone());
+  assert.ok(events.length>0);
+  events.length=0;step(sim,480);
+  assert.equal(events.length,0);
+  assert.ok(top.packets.every((p,i)=>p.position.distanceTo(before[i])<.001));
+  const y=center(top).y;
+  for(const p of [...base.packets,...top.packets])p.body.setTranslation(p.position.clone().add(new Vector3(0,1,0)),false);
+  step(sim,24);
+  assert.ok(center(top).y<y+.92,'unsupported pile wakes and falls');
  }finally{sim.dispose();}
 });

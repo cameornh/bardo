@@ -34,7 +34,7 @@ import {WindSand} from './wind-sand.js';
 import {WindSea} from './ocean.js';
 import {implicitStamp} from './implicit-surface.js';
 import {asset,part,stamp,material,clone,uid,addStudioPresets,validateLibrary,History,recordKey,sampleTrack,MATERIAL_FIELDS,LIMITS,DEFAULT_PART_BLEND,MAX_LIBRARY_BYTES,MAX_WIND_SPEED,worldPartCount} from './model.js';
-import {motionSound} from './sound-contacts.js';
+import {motionSound,handlingSound} from './sound-contacts.js';
 import {heldMass} from './sound-work.js';
 import {StudioSound} from './studio-sound.js';
 import {StudioPhysics} from './physics.js';
@@ -825,7 +825,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   if(tool==='lift'&&gripCursor){
    if(sound.active&&gripCursor.mass>0){
     const point=view.ray(gripCursor,false).at(gripCursor.distance,new THREE.Vector3());
-    sound.report(motionSound(point,gripCursor.material,undefined,gripCursor.contactSize,gripCursor.mass,.12,'release'));
+    sound.report(handlingSound('release',point,gripCursor.material,gripCursor.contactSize,gripCursor.mass));
    }
    dropSphere();return;
   }
@@ -860,9 +860,11 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    }
    if(!hit.bedMaterial&&(!view.sea||view.garden)&&Math.abs(point.y-bed)<radius&&liftGround(physics,point,radius))grabbed++;
    if(grabbed&&soundMat){
-    gesture.material=soundMat;gesture.mass=heldMass(physics,sea,view.garden,view.waterMaterial?.density??1000);
+    gesture.material=soundMat.phase==='granular'&&physics.heldDeposit?
+     {...soundMat,moisture:physics.heldDeposit.wet}:soundMat;
+    gesture.mass=heldMass(physics,sea,view.garden,view.waterMaterial?.density??1000);
     gesture.contactSize=Math.min(radius,Math.cbrt(gesture.mass/soundMat.density));
-    sound.report(motionSound(point,soundMat,undefined,gesture.contactSize,gesture.mass,.24,soundMat.phase==='liquid'?'splash':'scrape'));
+    sound.report(handlingSound('pickup',point,gesture.material,gesture.contactSize,gesture.mass));
    }
    if(!grabbed){dropSphere();notice('No movable material in this sphere. Try a different spot or radius.');}
   };

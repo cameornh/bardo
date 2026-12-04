@@ -1,9 +1,10 @@
+import {WindSea} from '../src/asset-studio/ocean.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {Vector3} from 'three';
 import {coastalContacts} from './studio-interaction-fixture.js';
 import {synthesize} from '../src/asset-studio/sound-synthesis.js';
-import {motionSound} from '../src/asset-studio/sound-contacts.js';
+import {motionSound,handlingSound} from '../src/asset-studio/sound-contacts.js';
 import {StudioSound} from '../src/asset-studio/studio-sound.js';
 import {StudioPhysics} from '../src/asset-studio/physics.js';
 import {CoastalPropsView} from '../src/asset-studio/coastal-props.js';
@@ -57,11 +58,33 @@ test('loose coastal props report their material and arrival speed only on landin
  const prop={g,tile:{items:[{materialId:'driftwood'}]},key:'log',dx:0,dy:1,dz:0,
   vx:0,vy:0,vz:0,pitch:0,roll:0,vPitch:0,vRoll:0};
  const events=[],scene={dynamicGroups:new Map([[prop.key,prop]]),settledEdits:new Map(),
-  _applyGroupTransform(){},onLand(...event){events.push(event);}};
+  _savePose(){},_placeWrack(){},_applyGroupTransform(){},onLand(...event){events.push(event);}};
  const step=()=>CoastalPropsView.prototype.stepDynamic.call(scene,1/60,{height:()=>0});
  for(let i=0;i<180;i++)step();
  const [material,point,radius,mass,speed]=events[0];
  assert.equal(material,'driftwood');assert.equal(radius,g.r);assert.equal(mass,g.mass);
  assert.ok(speed>4&&speed<5&&point.y<.01&&prop.sleeping);
  const count=events.length;for(let i=0;i<120;i++)step();assert.equal(events.length,count);
+});
+
+test('a scoop makes subdued handling sounds and a single grouped sea return',()=>{
+ const water={phase:'liquid',density:1000,id:'water',viscosity:.001},p=new Vector3();
+ class Capture extends StudioSound{get active(){return true;}}
+ const sound=new Capture({camera:{position:p},waterMaterial:water});
+ const sea=new WindSea();
+ sea.lift(0,0,.45);
+ for(let i=0;i<2;i++)sea.moveLift(new Vector3(0,1,0));
+ sea.release();
+ let hits=0;
+ for(let i=0;i<90;i++)sea.advance(1/60,undefined,(d,v,bed)=>{
+  if(bed===false){hits++;sound.authoredDrop(d,v,bed);}
+ });
+ assert.equal(hits,10);
+ assert.equal(sound.pending.length,1);
+ const pickup=handlingSound('pickup',p,water,.45,180),release=handlingSound('release',p,water,.45,180);
+ assert.ok(release.level>0&&release.level<pickup.level&&pickup.level<sound.pending[0].level);
+ const energy=(kind,mat)=>synthesize(kind,mat,.45,321).reduce((sum,v)=>sum+v*v,0);
+ const sand=moisture=>({phase:'granular',moisture});
+ assert.ok(energy('release',water)<energy('pickup',water));
+ assert.ok(energy('impact',sand(1))<energy('impact',sand(.5))&&energy('impact',sand(.5))<energy('impact',sand(0)));
 });

@@ -154,7 +154,8 @@ export class StudioSound{
     if(audible<1)event={...event,level:event.level*audible};
    }
    const cell=Math.max(.55,Math.min(3,extent)),p=event.point;
-   const key=[event.kind??'impact',event.splashType,event.material?.id,event.other?.id,event.foot?.pad,
+   // One handful may straddle several spatial buckets on re-entry.
+   const key=event.releaseId?'scoop/'+event.releaseId:[event.kind??'impact',event.splashType,event.material?.id,event.other?.id,event.foot?.pad,
     Math.floor(p.x/cell),Math.floor(p.y/cell),Math.floor(p.z/cell)].join('/');
    let score=event.level*Math.sqrt(extent)/(1+d);
    const same=this.pending.findIndex(e=>e.key===key);
@@ -279,8 +280,8 @@ export class StudioSound{
   const wetMotion=kind==='submerged-stroke'||kind==='surface-stroke'||kind==='wade'||(kind==='swish'&&fluid?.phase==='liquid');
   const drag=splash||wetMotion||['breaker','submerged-breaker','flow'].includes(kind)?Math.log1p(fluid?.viscosity??0):0;
   const drive=(splash||wetMotion||activityKinds.has(kind)||['footfall','scrape','swish','swim-wake','crackle'].includes(kind))?Math.round(2*Math.log2(clamp(speed,.2,splash?18:9))):0;
-  const moisture=kind==='rustle'?Math.round((mat.moisture??.3)*12):0;
-  const key=[kind,wetMotion,loading,Math.round(drag*8),Math.round(timbre.grain*24),drive,Math.round(timbre.contact*64),Math.round(timbre.ring*64),band,variation,moisture,foot&&Math.round(foot.pad*16),foot&&Math.round(foot.roll*16)].join('/');
+  const moisture=kind==='rustle'||mat.phase==='granular'?Math.round((mat.moisture??.3)*12):0;
+  const key=[kind,mat.phase,wetMotion,loading,Math.round(drag*8),Math.round(timbre.grain*24),drive,Math.round(timbre.contact*64),Math.round(timbre.ring*64),band,variation,moisture,foot&&Math.round(foot.pad*16),foot&&Math.round(foot.roll*16)].join('/');
   let buffer=this.cache.get(key);
   if(!buffer){
    const samples=synthesize(kind,mat,2**(band/3),17009+variation*7919,RATE,other,loading,2**(drive/2),foot,variation);
@@ -312,7 +313,7 @@ export class StudioSound{
   }
   if(event)this.tokens--;
   if(this.cooldowns.size>=128)for(const [id,end] of this.cooldowns)if(end<=now)this.cooldowns.delete(id);
-  this.cooldowns.set(key,now+(kind==='scrape'?.075:kind==='breaker'?.19:.024));
+  this.cooldowns.set(key,now+(event?.releaseId ? .16 : kind==='scrape'?.075:kind==='breaker'?.19:.024));
   let submerged;
   const signal=event?.splashType?'splash/'+event.splashType:kind;
   if(event?.splashType){

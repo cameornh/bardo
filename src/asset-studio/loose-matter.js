@@ -56,7 +56,7 @@ export class LooseMatter{
    if(!capillary&&sim.sandTerrain&&material.id===sim.groundMaterial.id)shape.setCollisionGroups(0x0002fff9);
    if(material.phase==='gas'){shape.setSensor(true);body.setGravityScale(0,true);body.setLinearDamping(1.8);}
    const collider=world.createCollider(shape,body);collider.soundMaterial=material;collider.soundGroup=id;
-   if(capillary)sim.soundContacts?.watch(collider);
+   if(capillary){collider.sandPacket=p;sim.soundContacts?.watch(collider);}
    p.body=body;this.count++;
   }
   return group;
@@ -85,7 +85,7 @@ export class LooseMatter{
  update(sim,dt){
   const {world,sea,wind}=sim;
   const countBefore=this.count;
-  this.capillary.step(this.parts.values(),dt);
+  this.capillary.step(this.parts.values(),dt,(x,z)=>this.groundHeight(sim,x,z));
   const wx=Math.cos(wind.heading*Math.PI/180),wz=Math.sin(wind.heading*Math.PI/180);
   for(const [id,g] of this.parts){
    g.age+=dt;
@@ -144,7 +144,7 @@ export class LooseMatter{
     }
     // A load-bearing wet contact remains in the physical pile. Loose grains
     // return their entire volume to the terrain when their support is too weak.
-    if(floorContact&&g.capillary&&p.contacts&&p.yield*26000>m.density*9.81*r)floorContact=false;
+    if(floorContact&&g.capillary&&p.contacts&&p.yield*26000*(p.contacts/(2+p.contacts))>m.density*9.81*r)floorContact=false;
     if(floorContact&&sim.soundContacts&&!g.capillary&&p.arrival>.12){
      sim.soundContacts.motion({x:pos.x,y:this.groundHeight(sim,pos.x,pos.z)+.006,z:pos.z},m,sim.groundMaterial,2*r,p.volume*m.density,p.arrival,undefined,true);
     }
