@@ -780,9 +780,9 @@ export class CoastalEcologySim {
   const bite=Math.min(requested,hourly*effort);
   const amount=Math.min(bite,limit-(meal?.paid??0)/PATCH_COUNT);
   if(!(amount>0))return 0;
-  const efficiency=guild==='pinfish'?fishYield:isMollusk(guild)?molluskYield:
+  const efficiency=isResidentFish(guild)?fishYield:isMollusk(guild)?molluskYield:
    guild==='seagrassShrimp'?shrimpYield:guild==='swimmingCrabs'?swimmerYield:isHunter(guild)?hunterYield:
-   guild==='moleCrabs'?moleYield:(guild==='shorebirds'||guild==='laughingGulls')?.35:
+   guild==='moleCrabs'?moleYield:(guild==='shorebirds'||isSeabird(guild))?.35:
    guild==='beachHoppers'?hopperYield:guild==='ghostCrabs'?crabYield(source):isShoreCrab(guild)?shoreYield:flightYield(guild);
   const fraction=this.transfer(source,guild,amount,efficiency,undefined,sector,0,true);
   if(fraction>0)this.foodPatches[source].cells[sector][channel].limit??=limit;

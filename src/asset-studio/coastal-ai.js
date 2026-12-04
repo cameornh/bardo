@@ -2148,9 +2148,6 @@ function aiKillifish(a, dt, ctx, isPlaced, s) {
   a.x += a.vx * dt; a.z += a.vz * dt;
   a.state = grain?'investigating':a.fear > 0.30 ? 'evading' : (hypoxic ? 'surface-gulping' : 'foraging');
   a.stateLabel = grain?'watching a rolling grain':a.fear > 0.30 ? 'darting to deep pool center' : (hypoxic ? 'aquatic surface respiration (low swale O2)' : 'foraging swale pool');
-  if (a.state === 'foraging') {
-   graze(a, ctx, 'swaleLarvae', dt * 0.036);
-  }
 
   let bedNow = cachedLandHeight(a, land);
   if (!isPlaced && bedNow >= seaLevel - 0.11) {
@@ -2158,8 +2155,10 @@ function aiKillifish(a, dt, ctx, isPlaced, s) {
    bedNow = cachedLandHeight(a, land);
   }
   a.bedY = bedNow;
-  if (!isPlaced && (bedNow >= seaLevel - 0.08 || (land.environment && (bedNow > seaLevel - 0.16) && (land.environment(a.x, a.z, bedNow).moisture ?? 0.92) < 0.84))) a.visibility = 0;
   const swaleTop = Math.min(seaLevel,ctx.waterHeightAtFn(ctx.sea,land,a.x,a.z))-.05;
+  const wet=bedNow<seaLevel-.08 && (bedNow<=seaLevel-.16 || (land.environment?.(a.x,a.z,bedNow)?.moisture??.92)>=.84);
+  if(!isPlaced && !wet)a.visibility=0;
+  if(wet && swaleTop>bedNow+.03 && a.state==='foraging')grazeDiet(a,ctx,dt*.036,dt);
   swimDepth(a,dt,bedNow,swaleTop,hypoxic ? swaleTop : grain?grain.y+.08:bedNow + .045 + .13*(.5+.5*Math.sin(time*.87+idNum)));
   solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time);
 }

@@ -66,7 +66,7 @@ export const FAUNA_SPECIES = Object.freeze([
  ...hunterSpecies,
  {id: 'pompano', guild: 'surfFish', commonName: 'Juvenile Florida Pompano', scientific: 'Trachinotus carolinus', group: 'Surf-Zone Predator', perSector: 4, baseCount: 20, scaleRangeCm: [10.5, 15.8], medium: 'submerged'},
  {id: 'pinfish', guild: 'pinfish', commonName: 'Gulf Pinfish', scientific: 'Lagodon rhomboides', group: 'Seagrass & Reef Bream', perSector: bedMouths.pinfish, baseCount: 45, scaleRangeCm: [8.0, 12.6], medium: 'submerged'},
- {id: 'killifish', guild: 'sheepsheadMinnows', commonName: 'Sheepshead Minnow', scientific: 'Cyprinodon variegatus', group: 'Swale Pond Minnow', perSector: 10, baseCount: 50, scaleRangeCm: [4.0, 6.4], medium: 'swale-water'},
+ {id: 'killifish', guild: 'sheepsheadMinnows', commonName: 'Sheepshead Minnow', scientific: 'Cyprinodon variegatus', group: 'Swale Pond Minnow', perSector: bedMouths.sheepsheadMinnows, baseCount: 50, scaleRangeCm: [4.0, 6.4], medium: 'swale-water'},
  {id: 'atlantic-stingray', guild: 'rays', commonName: 'Atlantic Stingray', scientific: 'Hypanus sabinus', group: 'Rajiform Batoid', perSector: 0.8, baseCount: 4, scaleRangeCm: [26.0, 38.0], medium: 'submerged'},
  {id: 'bonnethead-shark', guild: 'coastalSharks', commonName: 'Juvenile Bonnethead Shark', scientific: 'Sphyrna tiburo', group: 'Coastal Hammerhead', perSector: 0.4, baseCount: 2, scaleRangeCm: [48.0, 68.0], medium: 'submerged'},
  {id: 'coquina-clam', guild: 'coquinaClams', commonName: 'Variable Coquina Clam', scientific: 'Donax variabilis', group: 'Swash Bivalve', perSector: bedMouths.coquinaClams, baseCount: 70, scaleRangeCm: [1.2, 2.2], medium: 'swash'},

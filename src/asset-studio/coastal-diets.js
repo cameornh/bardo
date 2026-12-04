@@ -84,13 +84,15 @@ function swashAccess(guild,key,x){
  return 1;
 }
 export function bedMeal(guild,source){
- return !!bedMouths[guild] || (isHunter(guild) && (source==='seagrassShrimp'||source==='swimmingCrabs'))
+ return !!bedMouths[guild] || (guild==='royalTerns' && source==='sheepsheadMinnows')
+  || (isHunter(guild) && (source==='seagrassShrimp'||source==='swimmingCrabs'))
   || ((guild==='laughingGulls'||isHunter(guild)) && (source==='coquinaClams'||source==='marshPeriwinkles'));
 }
 function preyAccess(guild,key,stock,grass){
  if(key==='seagrassShrimp')return shrimpExposure(stock,grass);
  if(key==='swimmingCrabs')return swimmerExposure(stock,grass);
  const x=edible(stock);
+ if(key==='sheepsheadMinnows')return x/(x+.04);
  if(isShoreCrab(key)||key==='ghostCrabs'||isMollusk(key))return x/(x+.06);
  return swashAccess(guild,key,x);
 }
@@ -105,7 +107,8 @@ export function hourlyLocalMeal(eco,guild,source,key){
  if(guild==='moleCrabs'||guild==='shorebirds'||bedMeal(guild,source)){
   const grass=bedMouths[source]?eco.canopyAt(key):1;
   let access=preyAccess(guild,source,x+.02,grass)*intertidalAccess(guild,eco.tide);
-  if(guild==='pinfish')access*=feedingCapacity(guild,localStock(eco,'marineOxygen',key));
+  if(isResidentFish(guild))access*=feedingCapacity(guild,guild==='pinfish'?localStock(eco,'marineOxygen',key):eco.cycles.swaleDO);
+  if(guild==='royalTerns')access*=1-.22*eco.cycles.waterTurbidity;
   if(isBivalve(guild))access*=filtrationCapacity(localStock(eco,'marineOxygen',key));
   return adults*aquaticTurnover(guild,source)*diets[guild][source]*response(x)*access/PATCH_COUNT;
  }
@@ -236,7 +239,6 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   if((isDuneHunter(guild)||nectar) && flows)rate*=flows.duneActivity?.[guild]??1;
   if(key==='tigerBeetles')rate*=x/(x+.17);
   if(key==='pinfish')rate*=bedExposure(grass)*x/(x+.04);
-  if(key==='sheepsheadMinnows')rate*=x/(x+.04);
   // Sparse hoppers can shelter beneath stranded vegetation between encounters.
   // Ghost crabs already reduce search effort in proportion to abundance.
   // Probing sanderlings can still reach shallow burrows in sparse beds.

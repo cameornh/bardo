@@ -12,7 +12,7 @@ const reserves={seagrassHealth:.15,detritusPool:.05,duneNutrients:.08,swaleNutri
 // Allocate receiving cells on events, so repeated integration cannot churn them.
 const returns={
  benthicAlgae:['fiddlerCrabs','hermitCrabs','detritusPool'],
- swaleLarvae:['sandGnats','dragonlets'],
+ swaleLarvae:['sandGnats','dragonlets','sheepsheadMinnows','swaleNutrients'],
  sandGnats:['dragonlets','detritusPool'],
  kelpFlies:['dragonlets','detritusPool'],
  dragonlets:['detritusPool'],
@@ -183,6 +183,13 @@ export function mixFood(eco,h,flux){
  for(const key in flux.crabs.tissue)route(eco,key,'ghostCrabs',h*flux.crabs.tissue[key],flux.unseenMeals?.ghostCrabs?.[key]);
  route(eco,'swimmingCrabs','sedimentFood',h*(flux.swimmers.mortality+flux.swimmers.waste));
  for(const key in flux.swimmers.meals)route(eco,key,'swimmingCrabs',h*flux.swimmers.meals[key]*flux.swimmers.yield,flux.unseenMeals?.swimmingCrabs?.[key]);
+ const minnows=flux.fish.sheepsheadMinnows;
+ const unseen=flux.unseenMeals?.sheepsheadMinnows?.swaleLarvae;
+ route(eco,'swaleLarvae','sheepsheadMinnows',h*minnows.meals.swaleLarvae*minnows.yield,unseen);
+ // A saturated swale exports excess waste. Excluding paid meals from
+ // its spatial weights would create a deficit where none was retained.
+ if(eco.cycles.swaleNutrients<3.2)route(eco,'swaleLarvae','swaleNutrients',h*minnows.waste,unseen);
+ route(eco,'sheepsheadMinnows','swaleNutrients',h*minnows.mortality);
  for(const guild of ['pinfish','bayScallops','coquinaClams','marshPeriwinkles']){
   const q=guild==='pinfish'?flux.fish.pinfish:flux.shellfish[guild];
   const dissolved=guild==='pinfish'?.5*q.waste:0;
@@ -305,6 +312,7 @@ export function advanceHabitat(eco,sources,step,prepare){
 // flier field in snapshots and keep each grazer's prepayment independent.
 const channels={beachHoppers:'hopperMeal',ghostCrabs:'ghostMeal',fiddlerCrabs:'fiddlerMeal',
  hermitCrabs:'hermitMeal',moleCrabs:'moleMeal',shorebirds:'sanderlingMeal',laughingGulls:'gullMeal',
+ sheepsheadMinnows:'minnowMeal',royalTerns:'ternMeal',
  pinfish:'pinfishMeal',bayScallops:'scallopMeal',coquinaClams:'coquinaMeal',marshPeriwinkles:'periwinkleMeal',
  seagrassShrimp:'shrimpMeal',swimmingCrabs:'swimmerMeal',redDrum:'drumMeal',
  spottedSeatrout:'troutMeal',southernFlounder:'flounderMeal',surfFish:'surfMeal',

@@ -2,7 +2,7 @@ import {reserve} from './coastal-food.js';
 
 // Model coefficients in normalized biomass per accelerated hour. The live
 // capture and regional feeding paths use the same tissue and respiration shares.
-export const bedMouths={seagrassShrimp:14,swimmingCrabs:3,pinfish:9,bayScallops:6,coquinaClams:14,marshPeriwinkles:8};
+export const bedMouths={seagrassShrimp:14,swimmingCrabs:3,pinfish:9,sheepsheadMinnows:10,bayScallops:6,coquinaClams:14,marshPeriwinkles:8};
 export function countBedGrazer(counts,a){
  if(!bedMouths[a.guild]||a.guild==='swimmingCrabs'||a.guild==='seagrassShrimp')return;
  let bed=counts.get(a.foodSector);
