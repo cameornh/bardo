@@ -1509,7 +1509,7 @@ export class CoastalFaunaSim {
 
     const frac = guildFraction.get(a.guild) ?? 1.0;
     a.emerged = a.rank <= frac;
-    if((a.guild==='baitfish'||predators[a.speciesId]) && ecology?.foodAt && !a.isPlaced){
+    if((a.guild==='baitfish'||ecology?.hunterBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
      a.emerged=a.emerged && frac>0 && ecology.foodAt(a.guild,a.foodSector)>.02;
     }
     a.activity = guildActivity.get(a.guild) ?? 1.0;

@@ -1,8 +1,8 @@
+import {isHunter} from './coastal-hunter-budget.js';
 import {predators,hunterSpecies} from './coastal-predators.js';
 import {localStock} from './coastal-food.js';
 // Relative diet shares. Species sharing a regional stock can use different foods.
 // Each species in a shared group contributes equally to the regional average.
-const hunterGuilds=new Set(hunterSpecies.map(p=>p.guild));
 const diets = {
  ...Object.fromEntries(hunterSpecies.map(p=>[p.guild,p.diet])),
  moleCrabs:{phytoplankton:.75,plankton:.25}, beachHoppers:{wrack:1},
@@ -14,7 +14,7 @@ const diets = {
  swimmingCrabs:{moleCrabs:.28,benthicAlgae:.22,fiddlerCrabs:.14,benthicMollusks:.16,seagrassShrimp:.14,hermitCrabs:.06},
  sandGnats:{swaleLarvae:1}, kelpFlies:{wrack:1},
  dragonlets:{sandGnats:.6,kelpFlies:.4}, baitfish:{plankton:1},
- surfFish:{baitfish:.43,moleCrabs:.32,benthicMollusks:.11,hermitCrabs:.04,seagrassShrimp:.10},
+ surfFish:{baitfish:.075,moleCrabs:.55,benthicMollusks:.225,hermitCrabs:.05,seagrassShrimp:.10},
  shorebirds:{moleCrabs:.36,bedWorms:.10,beachHoppers:.39,benthicMollusks:.15},
 
  coastalSharks:{swimmingCrabs:.8,seagrassShrimp:.2}
@@ -62,8 +62,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows){
   if(removed){
    // Stocks are normalized indices with different turnover rates.
    // These sparse predators represent fewer mouths per stock unit.
-   const turnover=guild==='baitfish'?.75:hunterGuilds.has(guild)?.04:key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
-   const mouths=guild==='baitfish'||hunterGuilds.has(guild)?edible(N[guild]):N[guild];
+   const turnover=guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?.04:key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
+   const mouths=guild==='baitfish'||isHunter(guild)?edible(N[guild]):N[guild];
    const demand=mouths*rate*turnover;
    const credit=credits?.[key];
    if(credit && h>0){
@@ -81,7 +81,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows){
    if(key==='phytoplankton' && guild==='benthicMollusks')flows.filtered=N[guild]*rate*turnover;
    const meal=mouths*rate*turnover;
    if(guild==='baitfish')flows.baitIntake+=meal;
-   if(hunterGuilds.has(guild))(flows.hunterMeals[guild]??={})[key]=meal;
+   if(isHunter(guild))(flows.hunterMeals[guild]??={})[key]=meal;
    removed[key]=(removed[key]??0)+meal;
   }
   intake+=rate;

@@ -117,3 +117,16 @@ test('surf schools track a rising tide while offshore schools remain and close v
  for(let i=0;i<40;i++)sim.step(.05,land,{speed:2},{seaLevel:.2,height:()=>.2});
  assert.ok(surf.filter((p,i)=>p.centerD>before[i]+.5).length>surf.length/2);
 });
+
+test('juvenile pompano favor an accessible mole crab over nearby baitfish',()=>{
+ const sim=new CoastalFaunaSim(2187),land=new Wetland(2187);
+ sim.spawn(land);
+ const [hunter,bait,crab]=['pompano','baitfish','mole-crab'].map(id=>sim.agents.find(a=>a.speciesId===id));
+ sim.agents=[hunter,bait,crab];
+ hunter.rank=.01; hunter.satiation=.05; hunter.energy=.4;
+ hunter.y=land.height(hunter.x,hunter.z)+.09;
+ for(const prey of [bait,crab])Object.assign(prey,{rank:.01,x:hunter.x+.14,y:hunter.y,z:hunter.z,visibility:1});
+ sim.step(.01,land,{speed:2},{seaLevel:0,height:()=>0});
+ assert.equal(crab.alive,false);
+ assert.equal(bait.alive,true);
+});

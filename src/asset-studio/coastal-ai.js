@@ -1966,13 +1966,18 @@ function aiPompano(a, dt, ctx, isPlaced, s) {
     prey = ctx.fishNeighborhood?.closestBait(a,Math.sqrt(bestD2));
     if(prey && !canHunt(a,prey,ctx.ecology))prey=null;
     if (prey) bestD2 = (prey.x-a.x)**2 + (prey.y-a.y)**2 + (prey.z-a.z)**2;
+    // Prefer benthic food at comparable range. Always test contact in metres.
+    const diet=dietFor('surfFish');
+    let bestScore=prey?bestD2/(.25+diet.baitfish):Infinity;
     for (const src of preySources) {
      if (!src?.length) continue;
      for (let i = 0; i < src.length; i++) {
       const bf = src[i];
       if (bf === a || !canHunt(a, bf, ctx.ecology) || (bf.visibility ?? 1) <= 0.1) continue;
       const d2 = (bf.x-a.x)**2 + (bf.y-a.y)**2 + (bf.z-a.z)**2;
-      if (d2 < bestD2) { bestD2 = d2; prey = bf; }
+      if(d2>visRange*visRange)continue;
+      const score=d2/(.25+(diet[bf.guild]??0));
+      if(score<bestScore && bf.y<=waterHeightAtFn(sea,land,bf.x,bf.z)){bestScore=score;bestD2=d2;prey=bf;}
      }
     }
    }

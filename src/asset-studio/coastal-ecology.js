@@ -477,7 +477,10 @@ export class CoastalEcologySim {
   const warmSea = 0.75 + 0.25 * f.season.pelagicWarmth;
 
   const hunters={};
-  for(const guild in hunterMeals)hunters[guild]=hunterRates(guild,N,f,grassHab,hunterMeals[guild]);
+  for(const guild in hunterMeals){
+   hunters[guild]=hunterRates(guild,N,f,grassHab,hunterMeals[guild]);
+   hunters[guild].predation=removed[guild]??0;
+  }
   const bait=baitfishRates(N,f,baitIntake);
   bait.predation=removed.baitfish;
   const dN = {
@@ -551,12 +554,7 @@ export class CoastalEcologySim {
    redDrum: hunters.redDrum.growth,
    spottedSeatrout: hunters.spottedSeatrout.growth,
    southernFlounder: hunters.southernFlounder.growth,
-   surfFish: stepGuild(
-    N.surfFish,
-    0.70 * wtf * warmSea * intake.surfFish,
-    0.16,
-    0.20
-   ),
+   surfFish: hunters.surfFish.growth,
    reefSwaleFish: stepGuild(
     N.reefSwaleFish,
     0.74 * wtf * intake.reefSwaleFish,
@@ -985,7 +983,12 @@ export class CoastalEcologySim {
     this.marineBudget.opening+=.02;
    }
   }
-  if(!snapshot.hunterBudgets)this.hunterBudgets=startHunters(this);
+  this.hunterBudgets={...startHunters(this),...snapshot.hunterBudgets};
+  for(const b of Object.values(this.hunterBudgets)){
+   b.recruits??=b.hatch;
+   b.larvae??=0;
+   b.openingLarvae??=0;
+  }
   if(!snapshot.baitfishBudget)this.baitfishBudget=startBaitfish(this);
   if(!snapshot.shoreBudget)this.startShoreBudget();
  }
