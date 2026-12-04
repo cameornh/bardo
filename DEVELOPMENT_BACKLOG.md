@@ -2,7 +2,24 @@
 
 Updated: 2026-12-04. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, test sustained residency across a week of consecutive hunting windows. Compare continuous observation, intermittent visits and unloaded controls at matched biological times. Check whether slower clocks change pursuit opportunities per mouse, whether repeat catches outrun local demand and whether losses converge after departure. Keep actual witnessed catches and the six-hour vacancy intact.
+**Next under item 14**, make local hunger influence whether a coachwhip starts another pursuit. Use feeding demand integrated in biological time, account for both background and visible meals, and bound any appetite carried across absences. Keep actual catches and the six-hour vacancy intact. Compare against the week below and the shorter seasonal watches. Check that underfed snakes can still hunt, that losses converge and that reloading a sector cannot reset hunger.
+
+**2026-12-04 · Sustained coachwhip hunting.** Run `node --test tests/studio-coastal-residency.test.js` with optional `DUNE_CLOCK`, `DUNE_HZ` and `DUNE_SEED`. This CPU test starts on day 200 and selects Gulf stretches −7 through 7 with a generated coachwhip meeting the initial abundance threshold. It follows the same residents continuously or during daily 05–07 and 17–19 visits, alongside an unloaded control. All three receive identical six-minute ecology updates for seven days plus three days away. Visits retain dormant animals between windows. This isolates dune and insect activity without player disturbance or rendering. These are selected hunting grounds, so the results cannot estimate island-wide mortality.
+
+Seed 788, six stretches. Pursuits count entries into stalking per biological hour of mouse and snake co-presence. Loss compares combined observed and background mouse tissue taken by snakes to the same stretches unloaded. Gap left measures the fraction of the original absolute excess still outstanding after 48 hours. Day ten compares only the final day's losses.
+
+| Clock / Hz | Presence | Pursuits per mouse-hour | Catches | Week loss | Gap left | Day ten |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 240× / 20 | visits | 0.87 | 49 | 1.410× | 57.0% | 1.002× |
+| 240× / 20 | resident | 0.93 | 64 | 1.736× | 73.1% | 1.007× |
+| 240× / 40 | visits | 0.84 | 49 | 1.408× | 62.3% | 1.002× |
+| 240× / 40 | resident | 1.11 | 48 | 1.362× | 67.3% | 1.006× |
+| 120× / 20 | visits | 1.56 | 68 | 1.700× | 74.1% | 1.005× |
+| 120× / 20 | resident | 1.85 | 63 | 1.593× | 75.3% | 1.019× |
+| 60× / 20 | visits | 2.32 | 84 | 2.093× | 84.3% | 1.013× |
+| 60× / 20 | resident | 2.81 | 73 | 1.819× | 80.2% | 1.051× |
+
+At 240× and 20 Hz, 58 of 64 continuous catches were repeat captures in the same stretch. Observed intake alone exceeded modeled demand in five of six stretches, still three after two days away. Just 66.8% of observed tissue replaced later hunts. Continuous week losses also rose on seeds 2187 (+13%) and 511 (+22%), each with two eligible stretches. Slower clocks give the animals more movement time per hunting window. The resulting rise in pursuit opportunities does not translate proportionally to captures. Daily hunting rates approach the control after departure while much of the accumulated excess remains.
 
 **2026-12-04 · Shared coachwhip meals.** The live CPU simulation immediately transfers captured mouse tissue and deducts only outstanding amounts from later coachwhip hunts in that sector, oldest first. Each catch expires independently after 48 ecological hours, a modeling choice allowing four dawn/dusk windows. Cold periods still age the balance. Checks cover fixed sunlight, partial expiry, repeat catches, resumed hunting, older saves and a JSON round trip.
 
