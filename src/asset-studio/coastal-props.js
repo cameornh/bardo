@@ -1,3 +1,4 @@
+import {sandGrip,sandSupport} from './sand-support.js';
 import {entrain} from './coastal-bubbles.js';
 import {FAUNA_SECTOR_M,reserve,relocateWrack} from './coastal-food.js';
 import {CoastalGroundContact} from './coastal-ground-contact.js';
@@ -1817,6 +1818,8 @@ export class CoastalPropsView {
   const settled = this.settledEdits.get(key);
   if (settled) {
    st.parcel=settled.parcel;
+   st.onSand=settled.onSand;
+   if(st.onSand&&g.grain)st.swashHeld={travel:0,dx:0,dy:0,dz:0};
    st.depositOrigin=settled.depositOrigin;st.depositAtRelease=settled.depositAtRelease;
    st.dx = settled.dx; st.dy = settled.dy; st.dz = settled.dz; st.pitch = settled.pitch; st.roll = settled.roll;
   }
@@ -1891,7 +1894,7 @@ export class CoastalPropsView {
   const nearby=new Set();
   for(let tz=tz0;tz<=tz1;tz++)for(let tx=tx0;tx<=tx1;tx++)nearby.add(tx+','+tz);
   for(const [id,edit] of this.settledEdits){
-   if(edit.wrack&&Math.hypot(edit.x-ev.point.x,edit.z-ev.point.z)<=rad)nearby.add(id.split(':')[0]);
+   if((edit.wrack||edit.onSand)&&Math.hypot(edit.x-ev.point.x,edit.z-ev.point.z)<=rad)nearby.add(id.split(':')[0]);
   }
   for(const key of nearby){
    const tile=this._loadTile(key,land,sandTerrain);
@@ -1936,7 +1939,7 @@ export class CoastalPropsView {
    const p=this.land?this.grainPose(g,tile,this.land,this.sand):null;
    if(Math.hypot(center.x+(p?.dx??0)-point.x,center.y+(p?.dy??0)-point.y,
      center.z+(p?.dz??0)-point.z)>radius+g.r*size)continue;
-   const st=this._activateGroup(key,tile,g);st.sleeping=false;st.held=true;
+   const st=this._activateGroup(key,tile,g);st.sleeping=false;st.held=true;st.onSand=false;
    if(p){st.swashHeld={...p};delete st.swashReleaseTime;}
    this.hand.push({st,offset:center.sub(point),size});
   }
@@ -1968,14 +1971,15 @@ export class CoastalPropsView {
  }
  _savePose(st){
   this.settledEdits.set(st.key,{dx:st.dx,dy:st.dy,dz:st.dz,pitch:st.pitch,roll:st.roll,
-   depositOrigin:st.depositOrigin,depositAtRelease:st.depositAtRelease,parcel:st.parcel,
+   onSand:st.onSand,depositOrigin:st.depositOrigin,depositAtRelease:st.depositAtRelease,parcel:st.parcel,
    wrack:!!st.g.wrackSector,x:st.g.x+st.dx,z:st.g.z+st.dz});
  }
  stepDynamic(dt, land, sandTerrain = null) {
   let anyMoved = false;
   const eStep = 0.24;
   for (const st of this.dynamicGroups.values()) {
-   if (st.sleeping || st.held) continue;
+   if (st.held || (st.sleeping&&!st.onSand)) continue;
+   const before=st.g.baseH+st.dy;
    const {g} = st;
    st.vy -= 9.81 * dt;
    st.dx += st.vx * dt;
@@ -1984,9 +1988,39 @@ export class CoastalPropsView {
    st.pitch += st.vPitch * dt;
    st.roll += st.vRoll * dt;
 
-   const wx = g.x + st.dx, wz = g.z + st.dz;
+   let wx = g.x + st.dx, wz = g.z + st.dz;
    const hAt = (qx, qz) => sandTerrain?.height?.(qx,qz)??land.height(qx,qz)+(sandTerrain?.offset(qx,qz)??0);
-   const groundNow = hAt(wx, wz);
+   const sim=this.view?.activePhysics,islands=sim?.matter?.capillary?.islands;
+   let pile=null,grip=0;
+   if(islands?.length){
+    // A wave may already have carried the shell several metres from its origin.
+    const x=wx+(st.swashHeld?.dx??0),z=wz+(st.swashHeld?.dz??0);
+    const allowance=st.onSand ? .08 : Math.min(.08,.012+g.r*.45);
+    pile=sandSupport(islands,x,z,hAt(x,z),hAt,before+allowance,sim.groundMaterial?.id);
+    if(pile&&g.baseH+st.dy<=pile.height+.002){
+     const id=st.tile.items[g.itemIndices[0]]?.materialId;
+     const mat=this.view.library?.materials.find(m=>m.id===id);
+     const scale=wrackSize(g,this.ecology);
+     grip=sandGrip(pile,g.r*scale,g.mass*scale**3,mat?.roughness);
+     // Bake travel into the new resting point. Resume wave transport only
+     // after returning to the beach, with a fresh local deposition history.
+     if(g.grain&&!st.onSand){
+      st.dx=x-g.x;st.dz=z-g.z;wx=x;wz=z;
+      st.swashHeld={travel:0,dx:0,dy:0,dz:0};
+      delete st.swashReleaseTime;
+     }
+    }else pile=null;
+   }
+   const groundNow=pile?.height??hAt(wx,wz);
+   const hx = pile?.hx??(hAt(wx + eStep, wz) - hAt(wx - eStep, wz)) / (2 * eStep);
+   const hz = pile?.hz??(hAt(wx, wz + eStep) - hAt(wx, wz - eStep)) / (2 * eStep);
+   const slopeMag=Math.hypot(hx,hz),sliding=slopeMag>.34+2.8*grip;
+   if(st.sleeping&&pile&&!sliding&&Math.abs(before-groundNow)<.001){
+    st.dy=before-g.baseH;st.vy=0;
+    continue;
+   }
+   st.sleeping=false;
+   st.onSand=!!pile;
    if(!st.supported&&this.view?.sea&&(this.onWaterEntry||this.view.sea.shoreBreak)&&st.vy<-.12&&wrackSize(g,this.ecology)){
     const level=this.view.sea.height(wx,wz),bottom=g.baseH+st.dy;
     if(level>groundNow+.01&&bottom<=level&&bottom-st.vy*dt>level){
@@ -1995,8 +2029,6 @@ export class CoastalPropsView {
     }
    }
    const floorDy = groundNow - g.baseH;
-   const hx = (hAt(wx + eStep, wz) - hAt(wx - eStep, wz)) / (2 * eStep);
-   const hz = (hAt(wx, wz + eStep) - hAt(wx, wz - eStep)) / (2 * eStep);
    st.basePitch??=-Math.atan((land.height(g.x,g.z+eStep)-land.height(g.x,g.z-eStep))/(2*eStep));
    st.baseRoll??=Math.atan((land.height(g.x+eStep,g.z)-land.height(g.x-eStep,g.z))/(2*eStep));
    const targetPitch = -Math.atan(hz)-st.basePitch;
@@ -2009,12 +2041,13 @@ export class CoastalPropsView {
     if(arrival>.12&&wrackSize(g,this.ecology))this.onLand?.(st.tile.items[g.itemIndices[0]]?.materialId,
      {x:wx,y:groundNow+.006,z:wz},g.r,g.mass,arrival);
     st.dy = floorDy;
-    st.vy = st.vy < -0.5 ? -st.vy * 0.18 : 0;
-    const damp = Math.exp(-10 * dt);
+    // A long frame can add more than the bounce threshold in gravity alone.
+    const impact=pile?arrival:-st.vy;
+    st.vy = impact>.5 ? impact*.18*(1-grip) : 0;
+    const damp = Math.exp(-(10+45*grip) * dt);
     st.vx *= damp;
     st.vz *= damp;
-    const slopeMag = Math.hypot(hx, hz);
-    if (slopeMag > 0.34) {
+    if (sliding) {
      st.vx -= hx * 2.2 * dt;
      st.vz -= hz * 2.2 * dt;
     }
@@ -2023,12 +2056,12 @@ export class CoastalPropsView {
     st.roll += (targetRoll - st.roll) * rotBlend;
     st.vPitch *= Math.exp(-12 * dt);
     st.vRoll *= Math.exp(-12 * dt);
-    if (st.vy === 0 && Math.hypot(st.vx, st.vz) < 0.025 && Math.abs(st.pitch - targetPitch) < 0.015 && Math.abs(st.roll - targetRoll) < 0.015) {
+    if ((!pile||!sliding) && st.vy === 0 && Math.hypot(st.vx, st.vz) < 0.025 && Math.abs(st.pitch - targetPitch) < 0.015 && Math.abs(st.roll - targetRoll) < 0.015) {
      st.pitch = targetPitch;
      st.roll = targetRoll;
      st.vx = 0; st.vz = 0; st.vPitch = 0; st.vRoll = 0;
      st.sleeping = true;
-     if(g.grain&&st.swashHeld)grainTravel(g,this.view.sea,land,sandTerrain,st,true);
+     if(!pile&&g.grain&&st.swashHeld)grainTravel(g,this.view.sea,land,sandTerrain,st,true);
     }
    }
    this._applyGroupTransform(st);
@@ -2108,7 +2141,7 @@ export class CoastalPropsView {
      const wx=x+(wash?.dx??0),wz=z+(wash?.dz??0);
      // The pose owns the rolling lift and the bed difference along its trip.
      const reference=root.baseH+(manual?.dy??0)+(wash?.bedRise??0);
-     root.shift=manual&&(manual.held||(!manual.sleeping&&!manual.supported))?0:this.contact.height(wx,wz)-reference;
+     root.shift=manual&&(manual.onSand||manual.held||(!manual.sleeping&&!manual.supported))?0:this.contact.height(wx,wz)-reference;
     }
     const value=Math.fround(root.shift);
     if(value!==shift.array[i]){shift.array[i]=value;dirty=true;}
@@ -2188,10 +2221,10 @@ export class CoastalPropsView {
   // by the new position as well, including when returning from far away.
   const displaced=new Set();
   for(const [id,edit] of this.settledEdits){
-   if(edit.wrack&&Math.hypot(edit.x-ex,edit.z-ez)<PROP_MAX_DIST+tilePad)displaced.add(id.split(':')[0]);
+   if((edit.wrack||edit.onSand)&&Math.hypot(edit.x-ex,edit.z-ez)<PROP_MAX_DIST+tilePad)displaced.add(id.split(':')[0]);
   }
   for(const st of this.dynamicGroups.values()){
-   if(st.g.wrackSector&&!st.sleeping)displaced.add(st.key.split(':')[0]);
+   if((st.g.wrackSector||st.onSand)&&!st.sleeping)displaced.add(st.key.split(':')[0]);
   }
   const includeTile=(x,z)=>{
     const key=x+','+z;

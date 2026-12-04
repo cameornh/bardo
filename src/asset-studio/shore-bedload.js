@@ -44,7 +44,7 @@ function bedloadHeight(land,sand,x,z){
 export function grainTravel(g,sea,land,sand,manual,recordRelease=false){
  const grain=g.grain;
  const x=g.x+(manual?.dx??0),z=g.z+(manual?.dz??0);
- if(!sea)return 0;
+ if(!sea||manual?.onSand)return 0;
  const carried=manual?.swashHeld&&(manual.held||!manual.sleeping);
  if(carried)return manual.swashHeld.travel;
  const {ux,uz,slopeX,slopeZ,thickness,relativeDensity}=grain;

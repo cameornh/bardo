@@ -1,4 +1,4 @@
-import {joinSandBed} from './damp-sand-union.js';
+import {joinSandBed,packetKernel,SAND_ISO} from './damp-sand-union.js';
 import {reflectedSurfaceClip,waveHeight} from './wave-surface.js';
 import {waterSurfaceHeight} from './wetland.js';
 import * as THREE from 'three';
@@ -149,7 +149,7 @@ export class MatterView{
   }
   const water=usesLiquidOptics(g.material,g.kind===2);
   const resolution=joined?26:Math.min(26,8+Math.ceil(4.5*Math.cbrt(g.packets.length)));
-  mesh=new MarchingCubes(resolution,this.material(g.material,water,g.radius),false,false,Math.min(14000,5*(resolution-3)**3));mesh.isolation=.23;mesh.frustumCulled=false;
+  mesh=new MarchingCubes(resolution,this.material(g.material,water,g.radius),false,false,Math.min(14000,5*(resolution-3)**3));mesh.isolation=g.kind===1?SAND_ISO:.23;mesh.frustumCulled=false;
   if(water)mesh.layers.set(1);
   this.view.scene.add(mesh);this.meshes.set(key,mesh);return mesh;
  }
@@ -296,8 +296,7 @@ export class MatterView{
     // Spread damp grains across their neighbors. Normalize at the
     // original isolated radius so a lone grain doesn't inflate as it wets.
     const wet=p.group?.capillary?(p.group.surfaceMoisture??p.group.wet):0;
-    const width=1.24+.55*wet*(2-wet);
-    const gain=wet?(Math.exp(-1.5)-.00775)/(Math.exp(-1.5*(1.24/width)**2)-.00775):1;
+    const {width,gain}=packetKernel(wet);
     const rx=p.radius*(settled?1.65:width),ry=p.radius*(settled?.64:width),cy=y-(settled?.38*r:0);
     const ix=(x-origin.x)/cell.x,iy=(cy-origin.y)/cell.y,iz=(z-origin.z)/cell.z;
     const sx=cell.x/rx,sy=cell.y/ry,sz=cell.z/rx;
