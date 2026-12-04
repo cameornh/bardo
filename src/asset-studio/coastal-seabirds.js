@@ -90,7 +90,9 @@ export function settleSeabirds(eco,h,f,fluxes){
   if(k==='shorebirds')moveSanderlings(eco,b,h,f.season.shorebirdMigration);
   else q.provision=food;
   const guano=eco._credit(eco.cycles,'duneNutrients',h*q.waste*guanoShare(f.avianRoostBoost));
-  const debris=h*(q.waste+q.mortality)-guano;
+  const diverted=h*(q.carrionRate??0);
+  b.carcasses+=diverted;
+  const debris=h*(q.waste+q.mortality)-guano-diverted;
   const litter=eco._credit(eco.cycles,'detritusPool',debris);
   q.retained=debris>0?litter/debris:0;
   q.guano=guano;

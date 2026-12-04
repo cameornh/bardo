@@ -1,3 +1,10 @@
+import {advanceHabitat,carrionBins,routeFood} from './coastal-food.js';
+import {guanoShare} from './coastal-seabirds.js';
+import {crabFeedingCost} from './coastal-ghost-crabs.js';
+import {feedingCost} from './coastal-hoppers.js';
+import {shoreCost} from './coastal-crab-budget.js';
+import {flightCost} from './coastal-fliers.js';
+
 // One second of fauna time is .08 ecological hours. Allocate each interval
 // once, so a crowd of visible mouths can't also eat the offscreen ration.
 const rates={ghostCrabs:.0014,beachHoppers:.0008,hermitCrabs:.0007,kelpFlies:.00035,laughingGulls:.0011};
@@ -9,13 +16,17 @@ export function carcassPortions(request,paid){
  return {nutrition:request,unitMass:.008*paid/request};
 }
 
+function demand(guild,available){
+ const stock=Math.max(0,available-.02);
+ return rates[guild]*2*stock/(.98+stock);
+}
+
 function portions(car,eco){
  if(car.portions)return car.portions;
  const shares={};
  let total=.004; // microbial loss in portions per second
  for(const guild of scavengers){
-  const stock=Math.max(0,eco.foodAt(guild,car.foodSector)-.02);
-  shares[guild]=rates[guild]*2*stock/(.98+stock);
+  shares[guild]=demand(guild,eco.foodAt(guild,car.foodSector));
   total+=shares[guild];
  }
  const scale=Math.min(1,car.nutrition/total);
@@ -107,5 +118,104 @@ export function advanceRemains(sim,dt,hours){
  if(reserve.length && visible.length<visibleLimit){
   while(reserve.length && visible.length<visibleLimit)visible.push(reserve.shift());
   prioritizeRemains(sim);
+ }
+}
+
+// Four age classes keep regional memory bounded even during mass losses.
+// The visible carcass clock runs for 120 seconds (9.6 ecological hours).
+const interval=120*.08/carrionBins.length;
+const stock=b=>carrionBins.reduce((sum,k)=>sum+b[k],0);
+export function startCarrion(old){
+ const b={cursor:old?.cursor??0,elapsed:old?.elapsed??0,input:0,eaten:0,decayed:0,expired:0,overflow:0};
+ for(const k of carrionBins)b[k]=old?.[k]??0;
+ b.opening=stock(b);
+ return b;
+}
+export function carrionBalance(b){
+ return stock(b)-(b.opening+b.input-b.eaten-b.decayed-b.expired);
+}
+
+// Only the accepted, unpaid mortality enters these bins. Exposed fractions
+// are model estimates. Small bodies are more readily buried or dispersed.
+export function reserveCarrion(eco,h,flux){
+ const b=eco.carrionBudget,bin=carrionBins[b.cursor];
+ function deposit(k,q,exposure){
+  q.carrionRate=q.mortality*exposure;
+  const amount=h*q.carrionRate;
+  b[bin]+=amount;
+  b.input+=amount;
+  routeFood(eco,k,bin,amount,q.unseenLoss);
+  return q.carrionRate;
+ }
+ let diverted=deposit('beachHoppers',flux.hoppers,.25)+deposit('ghostCrabs',flux.crabs,.3);
+ for(const k in flux.intertidal)diverted+=deposit(k,flux.intertidal[k],.3);
+ // Birds settle their own litter separately.
+ for(const k in flux.birds)deposit(k,flux.birds[k],.8);
+ return diverted;
+}
+
+const fields=[...carrionBins,...scavengers,'detritusPool','duneNutrients'];
+const first=carrionBins.length,litter=fields.indexOf('detritusPool'),nutrients=fields.indexOf('duneNutrients');
+const costs={ghostCrabs:crabFeedingCost,beachHoppers:feedingCost,hermitCrabs:shoreCost,kelpFlies:flightCost,laughingGulls:0};
+
+export function advanceCarrion(eco,h,roost){
+ const b=eco.carrionBudget;
+ b.elapsed+=h;
+ // Ecology substeps are at most a quarter hour.
+ const retiring=b.elapsed>=interval-1e-10?(b.cursor+1)%first:-1;
+ const budgets={ghostCrabs:eco.ghostCrabBudget,beachHoppers:eco.hopperBudget,
+  hermitCrabs:eco.shoreCrabBudgets.hermitCrabs,kelpFlies:eco.flierBudgets.kelpFlies,laughingGulls:eco.seabirdBudgets.laughingGulls};
+ const requests=[];
+ advanceHabitat(eco,fields,(row,key,share)=>{
+  // Competing hazards against a representative .6-portion carcass. All
+  // mouths see the same initial stock and none can draw past exhaustion.
+  const microbial=.004;
+  let rate=microbial;
+  for(let i=0;i<scavengers.length;i++)rate+=(requests[i]=demand(scavengers[i],row[first+i]));
+  const fraction=-Math.expm1(-h*rate/(.08*.6));
+  let loss=0;
+  for(let i=0;i<first;i++){
+   const removed=row[i]*fraction;
+   row[i]-=removed;
+   loss+=removed;
+  }
+  const expired=retiring<0?0:row[retiring];
+  if(retiring>=0)row[retiring]=0;
+  const decay=loss*microbial/rate;
+  b.expired+=share*expired;
+  b.decayed+=share*decay;
+  b.eaten+=share*(loss-decay);
+  function recycle(amount){
+   const kept=Math.min(amount,Math.max(0,3.2-row[litter]));
+   row[litter]+=kept;
+   eco.shoreBudget.mealWaste+=share*kept;
+   b.overflow+=share*(amount-kept);
+   return kept;
+  }
+  recycle(expired+decay);
+  for(let i=0;i<scavengers.length;i++){
+   const guild=scavengers[i],budget=budgets[guild],meal=loss*requests[i]/rate;
+   if(!(meal>0))continue;
+   const gain=Math.min(.32*meal,Math.max(0,5-row[first+i]));
+   row[first+i]+=gain;
+   const respiration=meal*costs[guild],waste=meal-gain-respiration;
+   budget.respiration+=share*respiration;
+   budget.waste+=share*waste;
+   if(guild==='beachHoppers')budget.backgroundScavenged=(budget.backgroundScavenged??0)+share*meal;
+   else budget.background.carrion=(budget.background.carrion??0)+share*meal;
+   if(guild==='laughingGulls'){
+    const guano=Math.min(waste*guanoShare(roost),Math.max(0,3.2-row[nutrients]));
+    row[nutrients]+=guano;
+    const kept=recycle(waste-guano);
+    budget.pending+=share*meal;
+    budget.guano+=share*guano;
+    budget.litter+=share*kept;
+    budget.overflow+=share*(waste-guano-kept);
+   }else recycle(waste);
+  }
+ });
+ if(retiring>=0){
+  b.cursor=retiring;
+  b.elapsed=Math.max(0,b.elapsed-interval);
  }
 }

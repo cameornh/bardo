@@ -30,7 +30,7 @@ export function settleHoppers(eco,h,q){
 
 export function hopperBalance(eco){
  const b=eco.hopperBudget;
- let remaining=b.opening+b.wrack+b.observedFood+(b.scavenged??0)-b.waste-b.respiration-b.mortality-b.exports;
+ let remaining=b.opening+b.wrack+b.observedFood+(b.scavenged??0)+(b.backgroundScavenged??0)-b.waste-b.respiration-b.mortality-b.exports;
  for(const meals of [b.background,b.observed])for(const k in meals)remaining-=meals[k];
  return eco.guilds.beachHoppers-floor-remaining;
 }

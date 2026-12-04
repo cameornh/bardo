@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CoastalEcologySim,GUILD_KEYS} from '../src/asset-studio/coastal-ecology.js';
+import {advanceCarrion,reserveCarrion} from '../src/asset-studio/coastal-carrion.js';
+import {changeFood,carrionBins} from '../src/asset-studio/coastal-food.js';
 import {openSector} from '../src/asset-studio/coastal-population.js';
 import {world,advance,residuals,site} from '../tools/coastal-recovery.mjs';
 
@@ -15,7 +17,7 @@ function mortality(e,k){
  return budget.mortality;
 }
 
-test('regional mortality over an unattended day goes directly to recycling',t=>{
+test('regional deaths feed scavengers before recycling without creating visible remains',t=>{
  const e=world(788,145);
  const opening=GUILD_KEYS.map(k=>mortality(e,k));
  for(let hour=0;hour<24;hour++)advance(e,145,hour,1);
@@ -24,7 +26,11 @@ test('regional mortality over an unattended day goes directly to recycling',t=>{
  for(const mass of Object.values(gross))assert.ok(mass>0);
  assert.equal(e.energyFlow.carrion,0);
  for(const [key,error] of Object.entries(residuals(e)))close(error,0,key);
- t.diagnostic(JSON.stringify(gross));
+ const b=e.carrionBudget;
+ assert.ok(b.input>0 && b.input<gross.detritusPool);
+ assert.ok(b.eaten>0 && b.decayed>0 && b.expired>0);
+ close(meals(e),b.eaten,'total intake');
+ t.diagnostic(JSON.stringify({gross,...b}));
 });
 
 // Compare identical stocks after a local death. Remove only the prepayment
@@ -58,6 +64,15 @@ test('a local death replaces both the background loss and its deposit after relo
   assert.ok(offset>0 && offset<=mass+1e-12,k);
   close(.25*(paid.dN[k]-control.dN[k]),offset,k);
   close(.25*(returns(control,k)-returns(paid,k)),offset,k);
+  if(litter.has(k)){
+   const physical=copy.energyFlow.carrion;
+   reserveCarrion(e,.25,control.fluxes);
+   reserveCarrion(copy,.25,paid.fluxes);
+   const exposure=copy.seabirdBudgets[k] ? .8 : k==='beachHoppers'?.25:
+    ['ghostCrabs','hermitCrabs','fiddlerCrabs'].includes(k)?.3:0;
+   close(e.carrionBudget.input-copy.carrionBudget.input,offset*exposure,k);
+   close(copy.energyFlow.carrion,physical,k);
+  }
   copy.restore(JSON.parse(saved));
   copy.step(2);
   close(copy.energyFlow.replacedMortality,mass,k);
@@ -76,4 +91,65 @@ test('returning to expired archived animals does not debit their populations aga
  assert.equal(sim.agents.length,0);
  assert.deepEqual(ecology.guilds,before.guilds);
  assert.deepEqual(ecology.energyFlow,before.energyFlow);
+});
+
+function meals(e){
+ return (e.hopperBudget.backgroundScavenged??0)+[e.ghostCrabBudget,e.shoreCrabBudgets.hermitCrabs,
+  e.flierBudgets.kelpFlies,e.seabirdBudgets.laughingGulls].reduce((s,b)=>s+(b.background.carrion??0),0);
+}
+
+test('competition stays local, survives reload and stops when tissue runs out',()=>{
+ const e=new CoastalEcologySim(),other='bay:4',bin=carrionBins[0];
+ changeFood(e,'ghostCrabs',site,-1);
+ const remote=e.foodAt('ghostCrabs',other),hopper=e.foodAt('beachHoppers',other);
+ e.carrionBudget.input=changeFood(e,bin,site,.001);
+ for(let i=0;i<13;i++)advanceCarrion(e,.25,0);
+ close(e.foodAt('ghostCrabs',other),remote,'remote crabs');
+ close(e.foodAt('beachHoppers',other),hopper,'remote hoppers');
+ close(e.ghostCrabBudget.background.carrion??0,0,'absent crabs');
+ assert.ok(e.hopperBudget.backgroundScavenged>0);
+ assert.ok(e.foodAt(bin,site)>0);
+ close(e.foodAt(bin,other),0,'remote remains');
+ const copy=new CoastalEcologySim();
+ copy.restore(JSON.parse(JSON.stringify(e.snapshot())));
+ for(const sim of [e,copy]){
+  for(let i=0;i<27;i++)advanceCarrion(sim,.25,0);
+  close(sim.carrionBudget[bin],0,'expiry');
+  const before=meals(sim);
+  advanceCarrion(sim,.25,0);
+  close(meals(sim),before,'empty patch');
+  close(sim.carrionBudget.eaten,before,'intake');
+  close(sim.shoreBalance().carrionError,0,'mass');
+ }
+ assert.deepEqual(copy.carrionBudget,e.carrionBudget);
+});
+
+test('without scavengers even the last scraps recycle or leave a saturated patch',()=>{
+ const e=new CoastalEcologySim();
+ for(const g of ['ghostCrabs','beachHoppers','kelpFlies','hermitCrabs','laughingGulls'])e.guilds[g]=.02;
+ e.cycles.detritusPool=3.2;
+ const b=e.carrionBudget;
+ b.input=b[carrionBins[0]]=.1;
+ for(let i=0;i<40;i++)advanceCarrion(e,.25,0);
+ close(b.eaten,0,'no consumers');
+ close(b.overflow,.1,'export');
+ assert.ok(b.decayed>0 && b.expired>0);
+ close(e.shoreBalance().carrionError,0,'mass');
+});
+
+test('a month of shoreline turnover balances through storms and a restart',t=>{
+ let e=world(788,145),peak=0;
+ for(let day=0;day<30;day++){
+  if(day===15){
+   const saved=JSON.parse(JSON.stringify(e.snapshot()));
+   e=new CoastalEcologySim();
+   e.restore(saved);
+  }
+  advance(e,145+day,0,24,day===9);
+  const errors=Object.values(residuals(e));
+  for(const k in e.seabirdBudgets)errors.push(...Object.values(e.seabirdBalance(k)));
+  peak=Math.max(peak,...errors.map(Math.abs),Math.abs(meals(e)-e.carrionBudget.eaten));
+ }
+ assert.ok(peak<1e-9,String(peak));
+ t.diagnostic(JSON.stringify({peak,...e.carrionBudget}));
 });

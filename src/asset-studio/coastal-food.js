@@ -34,9 +34,13 @@ export function stageKeys(id,names,exchange,drivers){
  for(const driver of drivers)(returns[driver]??=[]).push(...keys);
  return keys;
 }
+// Uncollected remains stay where the animal died, with no protected floor.
+export const carrionBins=Array.from({length:4},(_,i)=>'shoreCarrion'+i);
+for(const k of carrionBins){reserves[k]=0;mixing[k]=0;}
 export const reserve=source=>reserves[source]??(stages.has(source)?0:.02);
 const edible=(x,source)=>Math.max(0,x-reserve(source));
 function poolFor(eco,source){
+ if(carrionBins.includes(source))return eco.carrionBudget;
  if(stages.has(source)){
   const {id}=stages.get(source);
   if(id==='dune')return eco.dunes;
@@ -155,8 +159,10 @@ export function changeFood(eco,source,key,delta){
 // Iterate downstream first so a deposit cannot traverse the entire chain
 // in one step. Unresolved shares remain in the regional remainder.
 function route(eco,from,to,amount,pending){
- const src=eco.foodPatches[from];
- if(!src || !(amount>0))return;
+ if(!(amount>0))return;
+ // Uniform arrivals still dilute an earlier localized deposit in this cohort.
+ const src=eco.foodPatches[from]??(carrionBins.includes(to)&&eco.foodPatches[to]?{keys:[],cells:{},sum:0}:null);
+ if(!src)return;
  const dest=eco.foodPatches[to]??={keys:[],cells:{},sum:0};
  const fraction=Math.min(1,amount/Math.max(1e-9,edible(poolFor(eco,to)[to],to)));
  for(const key of src.keys){
@@ -197,7 +203,7 @@ export function mixFood(eco,h,flux){
   // Only redistribute accepted deposits. Visible catches already paid into
   // their own stretch, and brood losses stay with the nesting population.
   const q=flux.birds[k],{retained,guano}=q;
-  route(eco,k,'detritusPool',retained*h*q.mortality,q.unseenLoss);
+  route(eco,k,'detritusPool',retained*h*(q.mortality-q.carrionRate),q.unseenLoss);
   if(q.feeding>0)for(const prey in q.meals){
    const share=q.meals[prey]/q.feeding,pending=flux.unseenMeals?.[k]?.[prey];
    route(eco,prey,k,h*q.meals[prey]*q.yield,pending);
@@ -206,7 +212,7 @@ export function mixFood(eco,h,flux){
   }
  }
  for(const k in flux.dune)route(eco,k,'detritusPool',h*flux.dune[k].mortality,flux.dune[k].unseenLoss);
- route(eco,'ghostCrabs','detritusPool',h*flux.crabs.mortality,flux.crabs.unseenLoss);
+ route(eco,'ghostCrabs','detritusPool',h*(flux.crabs.mortality-flux.crabs.carrionRate),flux.crabs.unseenLoss);
  route(eco,'ghostCrabs','detritusPool',h*flux.crabs.waste);
  for(const key in flux.crabs.tissue)route(eco,key,'ghostCrabs',h*flux.crabs.tissue[key],flux.unseenMeals?.ghostCrabs?.[key]);
  route(eco,'swimmingCrabs','sedimentFood',h*flux.swimmers.mortality,flux.swimmers.unseenLoss);
@@ -245,14 +251,14 @@ export function mixFood(eco,h,flux){
  }
  for(const k in flux.intertidal){
   const crab=flux.intertidal[k];
-  route(eco,k,'detritusPool',h*crab.mortality,crab.unseenLoss);
+  route(eco,k,'detritusPool',h*(crab.mortality-crab.carrionRate),crab.unseenLoss);
   route(eco,k,'detritusPool',h*crab.waste);
   for(const key in crab.meals)route(eco,key,k,h*crab.meals[key]*crab.yield);
  }
  route(eco,'moleCrabs','sedimentFood',h*flux.moles.mortality,flux.moles.unseenLoss);
  route(eco,'moleCrabs','sedimentFood',h*flux.moles.waste);
  for(const key in flux.moles.meals)route(eco,key,'moleCrabs',h*flux.moles.meals[key]*flux.moles.yield,flux.unseenMeals?.moleCrabs?.[key]);
- route(eco,'beachHoppers','detritusPool',h*flux.hoppers.mortality,flux.hoppers.unseenLoss);
+ route(eco,'beachHoppers','detritusPool',h*(flux.hoppers.mortality-flux.hoppers.carrionRate),flux.hoppers.unseenLoss);
  route(eco,'wrack','detritusPool',h*flux.wrackReturn);
  route(eco,'wrack','beachHoppers',h*flux.hoppers.assimilation,flux.unseenMeals?.beachHoppers?.wrack);
  for(const source in eco.foodPatches){

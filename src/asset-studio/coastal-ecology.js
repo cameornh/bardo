@@ -11,6 +11,7 @@ import {hunterBalance,hunterMortality,hunterRates,hunterYield,isHunter,settleHun
 import {baitMortality,baitFeedingCost,baitYield,baitfishBalance,baitfishRates,settleBaitfish,startBaitfish} from './coastal-baitfish.js';
 import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
 import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
+import {startCarrion,reserveCarrion,advanceCarrion,carrionBalance} from './coastal-carrion.js';
 import {changeFood,creditMeal,mealChannel,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
 import {localOffset,bedMeal,dietFor,feedingRates,hourlyLocalMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
 import {advanceMigration,initialMigration,visitorStrike} from './coastal-migration.js';
@@ -98,6 +99,7 @@ export class CoastalEcologySim {
   this.drifters=initialDrifters(day);
   this.offshore=initialOffshore(day);
   this.foodPatches={};
+  this.carrionBudget=startCarrion();
   this.meadowCover=1;
   this.meadowBeds=initialMeadow();
   this.suspendedBed=initialMeadow(0);
@@ -198,6 +200,7 @@ export class CoastalEcologySim {
     this.step(1,past);
    }
    this.ecoHours=0;
+   this.carrionBudget=startCarrion(this.carrionBudget);
    for(const key in this.energyFlow)this.energyFlow[key]=0;
    this.seabirdBudgets=startSeabirds(this,this.seabirdBudgets);
    this.hunterBudgets=startHunters(this,this.hunterBudgets);
@@ -236,8 +239,8 @@ export class CoastalEcologySim {
   const wrack=b.openingWrack+b.offshore+b.seagrass+b.deposits
    -b.remobilized-b.grazed-b.fragmented-b.wrackMeals-b.wrackOverflow;
   const litter=b.openingLitter+b.fragmented+b.grazerWaste+b.plantLitter+(b.hopperDeaths??0)+(b.crabReturns??0)+b.stageReturns+b.mealWaste
-   -b.insectMeals-b.litterMeals-b.mineralized-b.washedOut-b.litterOverflow;
-  return {wrackError:this.resources.wrack-wrack,litterError:this.cycles.detritusPool-litter};
+   -b.insectMeals-b.litterMeals-b.mineralized-b.washedOut-b.litterOverflow-(b.diverted??0);
+  return {carrionError:carrionBalance(this.carrionBudget),wrackError:this.resources.wrack-wrack,litterError:this.cycles.detritusPool-litter};
  }
 
  setCanopyState(canopyIntact = 1.0) {
@@ -655,6 +658,9 @@ export class CoastalEcologySim {
    // Count only the accepted midpoint. Excess above capacity leaves the
    // system. A lower-bound correction will show up as a balance error.
    const b=this.shoreBudget,q=k2.fluxes;
+   const diverted=reserveCarrion(this,h,q);
+   k2.dC.detritusPool-=diverted;
+   b.diverted=(b.diverted??0)+h*diverted;
    b.offshore+=h*q.offshore;
    b.seagrass+=h*.65*q.clipped;
    b.remobilized+=h*q.remobilized;
@@ -712,6 +718,7 @@ export class CoastalEcologySim {
    this.marineBudget.filterFeeding+=h*q.filterFeeding;
    advancePlankton(this,h,f2,q.washedOut);
    mixFood(this,h,k2.fluxes);
+   advanceCarrion(this,h,f2.avianRoostBoost);
    advanceInsects(this,h,f2.season.day,f2);
    // Recovery trials pass midpoint weather. Live cycles supply the end of
    // the elapsed interval, while manual playback holds the chosen hour.
@@ -1337,6 +1344,7 @@ export class CoastalEcologySim {
    ghostCrabBudget:structuredClone(this.ghostCrabBudget),
    hopperBudget:structuredClone(this.hopperBudget),
    shoreBudget:{...this.shoreBudget},marineBudget:{...this.marineBudget},
+   carrionBudget:{...this.carrionBudget},
    foodPatches:structuredClone(this.foodPatches),mealCredits:structuredClone(this.mealCredits),
    resources: {...this.resources},
    guilds: {...this.guilds},

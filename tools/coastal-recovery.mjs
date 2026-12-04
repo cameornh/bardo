@@ -19,8 +19,8 @@ export function advance(e,day,hour,h,storm=0){
   storm?{pressureHpa:965,surfaceWetness:1,stormDarkness:.85,rainRateMmHr:32,rainIntensity:1}:null);
 }
 export function residuals(e){
- const {wrackError,litterError}=e.shoreBalance();
- return {insects:Math.max(...Object.keys(e.insectBudgets).map(k=>Math.abs(e.insectBalance(k)))),
+ const {wrackError,litterError,carrionError}=e.shoreBalance();
+ return {carrion:Math.abs(carrionError),insects:Math.max(...Object.keys(e.insectBudgets).map(k=>Math.abs(e.insectBalance(k)))),
   dunes:Math.max(...Object.keys(e.duneBudgets).map(k=>Math.abs(e.duneBalance(k)))),
   duneHunters:Math.max(...Object.keys(e.duneHunterBudgets).map(k=>Math.abs(e.duneHunterBalance(k)))),
   fliers:Math.max(...Object.keys(e.flierBudgets).map(k=>Math.abs(e.flierBalance(k)))),

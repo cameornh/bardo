@@ -87,7 +87,9 @@ function compare(t,shortage){
   assert.ok(worst<1e-9,String(worst));
   if(mode!=='unloaded'){
    assert.ok(crossings.every(n=>n>0));
-   assert.ok(meals[0].coquinaClams>0 && meals[0].bedWorms>0 && meals[0].seagrassShrimp>0);
+   // A successful mobile catch can fill the ray before it encounters shrimp.
+   assert.ok(meals[0].coquinaClams>0 && meals[0].bedWorms>0);
+   assert.ok(meals[0].seagrassShrimp>0 || meals[0].swimmingCrabs>0);
    for(const [key,value] of Object.entries(peak)){
     const limit=shortage?.035:hunters.includes(key)?.015:.003;
     assert.ok(value<limit,key+' '+value);
@@ -106,6 +108,8 @@ test('rare patrols across two stretches with mobile prey and temporary crab loss
   if(i){
    const crabs=a=>hunters.reduce((s,k)=>s+(a.e.hunterBudgets[k].observed.swimmingCrabs??0),0);
    assert.ok(crabs(arm)<crabs(control));
+   const shrimp=a=>a.e.hunterBudgets.rays.observed.seagrassShrimp??0;
+   assert.ok(shrimp(arm)>0 && shrimp(arm)>=shrimp(control));
   }
  }
 });

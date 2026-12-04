@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {world,advance,residuals} from '../tools/coastal-recovery.mjs';
+import {carrionBins} from '../src/asset-studio/coastal-food.js';
 import {CoastalFaunaSim} from '../src/asset-studio/coastal-fauna.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
 import {addRemains,advanceRemains,prioritizeRemains,takeBite} from '../src/asset-studio/coastal-carrion.js';
@@ -68,7 +69,10 @@ test('visible, occasional and absent scavengers share the same local food and de
    e.flierBudgets.kelpFlies.observed.carrion,e.shoreCrabBudgets.hermitCrabs.observed.carrion];
   assert.ok(eaten.every(x=>x>0));
   t.diagnostic(`visit interval ${period}, scavenged fraction ${eaten.reduce((a,b)=>a+b,0)/before}`);
-  return [...eaten,e.cycles.detritusPool,...[site,other].flatMap(k=>guilds.map(g=>e.foodAt(g,k)))];
+  const b=e.carrionBudget;
+  assert.ok(b.input>0 && b.eaten>0);
+  return [...eaten,b.input,b.eaten,b.expired,b.decayed,e.cycles.detritusPool,
+   ...[site,other].flatMap(k=>[...guilds,...carrionBins].map(g=>e.foodAt(g,k)))];
  }
  const absent=run(0);
  for(const period of [8,1])run(period).forEach((x,i)=>close(x,absent[i]));
