@@ -23,6 +23,7 @@ const life={
 const stocks=[...hunterSpecies,{guild:'surfFish'},...Object.keys(residents).map(guild=>({guild,winter:residents[guild].winter}))];
 export const hunterTurnover=guild=>Object.hasOwn(residents,guild)?.19:.04;
 export const isHunter=guild=>Object.hasOwn(life,guild);
+export const hunterMortality=(guild,stock)=>life[guild].crowding*stock*stock;
 export const hunterYield=.35;
 
 export function startHunters(eco,prior,restoring=false){
@@ -55,11 +56,11 @@ export function hunterRates(guild,N,f,grassHab,meals){
  const p=life[guild];
  const cover=guild==='spottedSeatrout'?grassHab:1;
  const respiration=p.maintenance*f.waterTempFactor*stock/cover;
- const mortality=p.crowding*stock*stock;
+ const mortality=hunterMortality(guild,stock);
  let feeding=0;
  for(const prey in meals)feeding+=meals[prey];
  const waste=feeding*(1-hunterYield);
- return {meals,feeding,waste,respiration,mortality,growth:feeding-waste-respiration-mortality};
+ return {meals,feeding,yield:hunterYield,waste,respiration,mortality,growth:feeding-waste-respiration-mortality};
 }
 
 export function settleHunters(eco,h,f,rates){
@@ -78,7 +79,7 @@ export function settleHunters(eco,h,f,rates){
   const season=p.start!==undefined && (p.start<=p.end?day>=p.start && day<=p.end:day>=p.start || day<=p.end);
   // Shore juvenile meals cannot pay for offshore adult reproduction.
   const potential=season?(p.offshore?b.shelf:stock)*.002*dt:0;
-  const spawn=p.nurseryDays?potential:Math.min(potential,h*q.feeding*.04);
+  const spawn=p.nurseryDays?potential:Math.min(potential,(h*q.feeding+(q.paid??0))*.04);
   const ready=b.eggs*-Math.expm1(-dt/2),hatch=ready*survival;
   b.spawn+=spawn;
   b.eggs+=spawn-ready;

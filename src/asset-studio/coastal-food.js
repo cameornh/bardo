@@ -180,6 +180,17 @@ export function mixFood(eco,h,flux){
  route(eco,'duneNutrients','swaleNutrients',h*flux.nutrientLeaching);
  route(eco,'detritusPool','duneNutrients',h*.52*flux.wrackMineralization);
  route(eco,'detritusPool','swaleNutrients',h*.22*flux.wrackMineralization);
+ // A strike transfers tissue and waste at the catch site. Only spread
+ // the part of regional feeding that visible hunters have yet to claim.
+ for(const guild in flux.hunters){
+  const q=flux.hunters[guild];
+  for(const prey in q.meals){
+   const pending=flux.unseenMeals?.[guild]?.[prey],amount=h*q.meals[prey];
+   route(eco,prey,guild,amount*q.yield,pending);
+   if(eco.resources.sedimentFood<5)route(eco,prey,'sedimentFood',amount*(1-q.yield),pending);
+  }
+  route(eco,guild,'sedimentFood',h*q.mortality,q.unseenLoss);
+ }
  route(eco,'ghostCrabs','detritusPool',h*(flux.crabs.mortality+flux.crabs.waste));
  for(const key in flux.crabs.tissue)route(eco,key,'ghostCrabs',h*flux.crabs.tissue[key],flux.unseenMeals?.ghostCrabs?.[key]);
  route(eco,'swimmingCrabs','sedimentFood',h*(flux.swimmers.mortality+flux.swimmers.waste));
@@ -322,7 +333,7 @@ const channels={baitfish:'baitMeal',beachHoppers:'hopperMeal',ghostCrabs:'ghostM
  seagrassShrimp:'shrimpMeal',swimmingCrabs:'swimmerMeal',redDrum:'drumMeal',
  spottedSeatrout:'troutMeal',southernFlounder:'flounderMeal',surfFish:'surfMeal',
  rays:'rayMeal',coastalSharks:'sharkMeal'};
-const localChannels=[...Object.values(channels),'baitLoss'];
+const localChannels=[...Object.values(channels),'baitLoss','hunterLoss'];
 export const mealChannel=guild=>channels[guild]??'meal';
 export function creditMeal(eco,source,key,amount,remaining=.25,channel='meal'){
  const f=eco.foodPatches[source]??={keys:[],cells:{},sum:0};
@@ -337,7 +348,7 @@ export function paidIntake(eco,source,key,h,demand,channel='meal'){
  meal.paid-=paid;
  meal.remaining-=h;
  if(meal.remaining<=0||meal.paid<=0)delete cell[channel];
- if(channel==='baitLoss')eco.energyFlow.replacedMortality+=paid/PATCH_COUNT;
+ if(channel==='baitLoss'||channel==='hunterLoss')eco.energyFlow.replacedMortality+=paid/PATCH_COUNT;
  else eco.energyFlow.replacedFeeding+=paid/PATCH_COUNT;
  return paid;
 }

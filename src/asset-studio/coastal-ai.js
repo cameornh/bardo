@@ -2032,7 +2032,7 @@ function aiPompano(a, dt, ctx, isPlaced, s) {
    const visRange = 4.2 * clamp(0.55 + 0.55 * waterClarity, 0.45, 1.10);
    let prey = null, bestD2 = visRange * visRange;
    const preySources = [localMoleCrabs, localSnails, localShrimp];
-   if (a.hunger > 0.14) {
+   if (!isPlaced && a.hunger > 0.14 && time >= (a.digestUntil??0)) {
     prey = ctx.fishNeighborhood?.closestBait(a,Math.sqrt(bestD2));
     if(prey && !canHunt(a,prey,ctx.ecology))prey=null;
     if (prey) bestD2 = (prey.x-a.x)**2 + (prey.y-a.y)**2 + (prey.z-a.z)**2;

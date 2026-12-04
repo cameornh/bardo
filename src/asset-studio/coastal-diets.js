@@ -84,15 +84,15 @@ function swashAccess(guild,key,x){
  return 1;
 }
 export function bedMeal(guild,source){
- return !!bedMouths[guild] || (source==='baitfish' && (guild==='royalTerns'||isHunter(guild)))
-  || (guild==='royalTerns' && source==='sheepsheadMinnows')
-  || (isHunter(guild) && (source==='seagrassShrimp'||source==='swimmingCrabs'))
-  || ((guild==='laughingGulls'||isHunter(guild)) && (source==='coquinaClams'||source==='marshPeriwinkles'));
+ return !!bedMouths[guild] || (isHunter(guild) && !!diets[guild]?.[source])
+  || (guild==='royalTerns' && (source==='baitfish'||source==='sheepsheadMinnows'))
+  || (guild==='laughingGulls' && (source==='coquinaClams'||source==='marshPeriwinkles'));
 }
 function preyAccess(guild,key,stock,grass){
  if(key==='seagrassShrimp')return shrimpExposure(stock,grass);
  if(key==='swimmingCrabs')return swimmerExposure(stock,grass);
  const x=edible(stock);
+ if(key==='pinfish')return bedExposure(grass)*x/(x+.04);
  if(key==='sheepsheadMinnows')return x/(x+.04);
  if(isShoreCrab(key)||key==='ghostCrabs'||isMollusk(key))return x/(x+.06);
  return swashAccess(guild,key,x);
@@ -145,7 +145,7 @@ export function localOffset(eco,guild,source,h,demand,settle,flows,channel=mealC
   if(settle&&used>0){
    // The visible consumer already grew here. Route only the unobserved
    // share of each stretch's feeding when the regional step adds tissue.
-   if(guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||bedMouths[guild]){
+   if(guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||bedMouths[guild]||isHunter(guild)){
     const routes=(flows.unseenMeals??={})[guild]??={};
     const pending=routes[source]??={weights:{}};
     pending.weights[key]=used;
@@ -239,7 +239,6 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   if(guild==='dragonlets' && flows)rate*=flows.flightActivity;
   if((isDuneHunter(guild)||nectar) && flows)rate*=flows.duneActivity?.[guild]??1;
   if(key==='tigerBeetles')rate*=x/(x+.17);
-  if(key==='pinfish')rate*=bedExposure(grass)*x/(x+.04);
   // Sparse hoppers can shelter beneath stranded vegetation between encounters.
   // Ghost crabs already reduce search effort in proportion to abundance.
   // Probing sanderlings can still reach shallow burrows in sparse beds.
@@ -263,6 +262,10 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
     const gross=h*mouths*rate*turnover;
     const paid=localOffset(eco,guild,key,h,gross,settle,flows);
     if(guild==='baitfish')flows.baitPaid=paid;
+    if(isHunter(guild)&&paid>0){
+     const totals=flows.hunterPaid??={};
+     totals[guild]=(totals[guild]??0)+paid;
+    }
     if(gross>0)rate*=Math.max(0,1-paid/gross);
    }
    const demand=mouths*rate*turnover;
