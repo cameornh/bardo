@@ -334,3 +334,80 @@ test('open runs permit a chase, cover shortens it and ridges block it',()=>{
  assert.equal(noon.snake.state,'searching');
  assert.equal(noon.caught,0);
 });
+
+test('mouse shelter blocks pursuit, survives a reload and fails under flooding',()=>{
+ const eco=new CoastalEcologySim();
+ const ctx={land:{height:()=>1,climate:{solarHour:6.5}},seaLevel:0,foodSector:patch,ecology:eco,bioHours:1};
+ const base={rank:0,z:0,homeZ:0,bed:1,y:1,visits:0,yaw:0,phase:0,vacantUntil:0,rest:0};
+ const mouse={...base,kind:'mice',x:0,homeX:.2,burrow:{x:.2,z:0},cover:[{x:-.4,z:0,radius:.2}]};
+ const snake={...base,kind:'snakes',x:-.8,homeX:-.8};
+ stepDuneSites([mouse,snake],0,ctx);
+ assert.equal(snake.state,'searching');
+ mouse.cover[0].z=.5;
+ stepDuneSites([mouse,snake],.05,ctx);
+ assert.equal(snake.state,'stalking');
+ assert.ok(mouse.x>0&&mouse.x<.2);
+ for(let i=0;i<8;i++)stepDuneSites([mouse,snake],.05,ctx);
+ assert.equal(mouse.state,'sheltering');
+ assert.equal(mouse.present,false);
+ assert.equal(eco.energyFlow.snakeMeals,0);
+ const saved=JSON.parse(JSON.stringify(mouse));
+ for(let i=0;i<50;i++)stepDuneSites([saved],.05,ctx);
+ assert.ok(saved.present);
+ ctx.land.height=x=>x>.1?0:1;
+ stepDuneSites([mouse],.05,ctx);
+ assert.equal(mouse.hidden,0);
+ assert.equal(mouse.present,false);
+ const stranded={...mouse,x:0,bed:1,y:1,retreat:0,yaw:Math.PI/2};
+ ctx.stimuli={player:{x:0,y:1,z:-.5}};
+ stepDuneSites([stranded],.05,ctx);
+ assert.ok(stranded.z>0&&stranded.present);
+ close(stranded.x,0);
+});
+
+test('seeded coachwhip encounters compare patch estimates, plant screening and burrows',t=>{
+ for(const seed of [2187,511,788]){
+  const land=new Wetland(seed),sim=new CoastalFaunaSim(seed);
+  land.climate={...land.climate,dayOfYear:150,solarHour:6.5,airTemperature:26};
+  for(let i=-3;i<=3;i++)sim.spawnSector(i,land,'gulf');
+  const results={};
+  for(const mode of ['estimate','plants','refuge']){
+   let trials=0,seen=0,caught=0,hidden=0;
+
+   for(const [foodSector,r] of sim.sectorRecords)for(const m of r.duneSites.filter(a=>a.kind==='mice')){
+    const template=r.duneSites.find(a=>a.kind==='snakes');
+    if(!template)continue;
+    // Same starting positions and eight approach bearings per home in every treatment.
+    for(let i=0;i<8;i++){
+     const theta=i*Math.PI/4,dx=Math.cos(theta),dz=Math.sin(theta);
+     const radius=.3+1.5*m.rank,angle=m.phase;
+     const mouse={...m,rank:0,yaw:angle,x:m.x+radius*Math.cos(angle),z:m.z+radius*Math.sin(angle)};
+     if(mode!=='refuge')delete mouse.burrow;
+     if(mode==='estimate')delete mouse.cover;
+     const range=.6+3*((template.rank+i*.618034)%1);
+     const snake={...template,rank:0,x:mouse.x+range*dx,z:mouse.z+range*dz,yaw:theta+Math.PI};
+     snake.homeX=snake.x;snake.homeZ=snake.z;
+     for(const a of [mouse,snake])a.bed=a.y=land.height(a.x,a.z);
+     if(Math.min(mouse.bed,snake.bed)<=.08)continue;
+     trials++;
+     const ctx={land,ecology:new CoastalEcologySim(),seaLevel:0,foodSector,bioHours:1};
+     stepDuneSites([mouse,snake],0,ctx);
+     if(snake.state==='stalking')seen++;
+     for(let j=0;j<120;j++){
+      stepDuneSites([mouse,snake],.05,ctx);
+      if(mouse.hidden>0){hidden++;break;}
+      if(mouse.vacantUntil>1){caught++;break;}
+     }
+    }
+   }
+   results[mode]={trials,seen,caught,hidden};
+  }
+
+  t.diagnostic(JSON.stringify({seed,...results}));
+  const {estimate,plants,refuge}=results;
+  assert.ok(estimate.trials>100&&estimate.trials===refuge.trials);
+  assert.equal(plants.seen,refuge.seen);
+  assert.ok(plants.seen>0&&plants.seen<plants.trials);
+  assert.ok(refuge.hidden>0&&refuge.caught>0&&refuge.caught<plants.caught);
+ }
+});
