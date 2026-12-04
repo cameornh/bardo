@@ -2,7 +2,11 @@
 
 Updated: 2026-12-04. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, test baitfish school feeding and predator losses across visits, continuous observation and unloaded stretches. Live baitfish still graze plankton per frame without an elapsed ecosystem time allowance. Check both shallow and offshore schools, including crossing between stretches, depleted plankton, school size, predation and recovery.
+**Next under item 14**, let pompano, red drum, spotted seatrout and southern flounder hunt freely across stretches. Compare prey switching, hunter growth, catches and recovery with continuous observation, visits and unloaded habitat. Check where predator tissue and waste land when hunter and prey cross a boundary.
+
+**2026-12-04 · Baitfish schools.** Schooling fish share plankton demand by elapsed ecosystem time in their current stretch. Visible feeding, reproductive allowance, local waste, deaths and predator catches reconcile with background activity. The model assumes 24 fish per 48 m stretch, one fish's share of hourly mortality per natural death, and a tenth of an hour of predator demand per strike.
+
+Run `node --test tests/studio-baitfish-residency.test.js` at 240× and with `DUNE_CLOCK=60`. CPU comparison of one Gulf stretch, seed 788, day 245, at 20 Hz for one day followed by two days away. Real surf and offshore school behavior with five scripted predator strikes at each of two visits. Peak local baitfish biomass difference from unloaded habitat fell from 92.14% to 0.28% under normal visits at 240× and from 90.62% to 0.59% under continuous observation with hourly plankton depletion at 60×. Across both speeds, peak differences stayed below 0.84% for plankton and 0.07% for sediment food. Depletion cut feeding about 90% and stock recovered after release. Separate checks cover crowding, movement between stretches and save restoration.
 
 **2026-12-04 · Swale minnows.** Ten sheepshead minnows per stretch share local larval demand by elapsed ecosystem time. Dry pools and surface respiration interrupt live feeding. Tissue, nutrient returns and royal tern catches now reconcile locally with background demand. Swale oxygen remains a shared regional index. The ten-fish reference and a tenth of an hour of tern demand per strike are modeling assumptions.
 

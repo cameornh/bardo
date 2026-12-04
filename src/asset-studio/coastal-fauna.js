@@ -62,7 +62,7 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'sanderling', guild: 'shorebirds', commonName: 'Sanderling', scientific: 'Calidris alba', group: 'Swash Shorebird', perSector: strandMouths.shorebirds, baseCount: 11, scaleRangeCm: [18.0, 21.0], medium: 'beach'},
  {id: 'laughing-gull', guild: 'laughingGulls', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla', group: 'Coastal Larid Gull', perSector: 2.0, baseCount: 10, scaleRangeCm: [37.0, 42.0], medium: 'beach'},
  {id: 'royal-tern', guild: 'royalTerns', commonName: 'Royal Tern', scientific: 'Thalasseus maximus', group: 'Plunge-Diving Tern', perSector: 1.0, baseCount: 5, scaleRangeCm: [45.0, 51.0], medium: 'air'},
- {id: 'baitfish', guild: 'baitfish', commonName: 'Bay Anchovy & Silverside', scientific: 'Anchoa mitchilli', group: 'Schooling Baitfish', perSector: 24, baseCount: 120, scaleRangeCm: [4.8, 7.8], medium: 'submerged'},
+ {id: 'baitfish', guild: 'baitfish', commonName: 'Bay Anchovy & Silverside', scientific: 'Anchoa mitchilli', group: 'Schooling Baitfish', perSector: bedMouths.baitfish, baseCount: 120, scaleRangeCm: [4.8, 7.8], medium: 'submerged'},
  ...hunterSpecies,
  {id: 'pompano', guild: 'surfFish', commonName: 'Juvenile Florida Pompano', scientific: 'Trachinotus carolinus', group: 'Surf-Zone Predator', perSector: 4, baseCount: 20, scaleRangeCm: [10.5, 15.8], medium: 'submerged'},
  {id: 'pinfish', guild: 'pinfish', commonName: 'Gulf Pinfish', scientific: 'Lagodon rhomboides', group: 'Seagrass & Reef Bream', perSector: bedMouths.pinfish, baseCount: 45, scaleRangeCm: [8.0, 12.6], medium: 'submerged'},

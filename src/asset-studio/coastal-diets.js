@@ -84,7 +84,8 @@ function swashAccess(guild,key,x){
  return 1;
 }
 export function bedMeal(guild,source){
- return !!bedMouths[guild] || (guild==='royalTerns' && source==='sheepsheadMinnows')
+ return !!bedMouths[guild] || (source==='baitfish' && (guild==='royalTerns'||isHunter(guild)))
+  || (guild==='royalTerns' && source==='sheepsheadMinnows')
   || (isHunter(guild) && (source==='seagrassShrimp'||source==='swimmingCrabs'))
   || ((guild==='laughingGulls'||isHunter(guild)) && (source==='coquinaClams'||source==='marshPeriwinkles'));
 }
@@ -97,6 +98,7 @@ function preyAccess(guild,key,stock,grass){
  return swashAccess(guild,key,x);
 }
 function aquaticTurnover(guild,key){
+ if(guild==='baitfish')return .75;
  if(guild==='surfFish')return .105;
  if(isHunter(guild))return hunterTurnover(guild);
  if(key==='plankton'||key==='phytoplankton')return .65;
@@ -126,8 +128,7 @@ export function hourlyLocalMeal(eco,guild,source,key){
 
 // The background debit normally scales every stretch by its share of the
 // food. Restore the prepaid part only where the animal already took it.
-function localOffset(eco,guild,source,h,demand,settle,flows){
- const channel=mealChannel(guild);
+export function localOffset(eco,guild,source,h,demand,settle,flows,channel=mealChannel(guild)){
  const field=eco.foodPatches?.[source];
  if(!field)return 0;
  const mean=edible(localStock(eco,source));
@@ -252,7 +253,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   if(removed){
    // Stocks are normalized indices with different turnover rates.
    // These sparse predators represent fewer mouths per stock unit.
-   const turnover=isDuneHunter(guild)?.55:nectar?gnatTurnover:flightTurnover[guild]??(guild==='beachHoppers'?.62:guild==='baitfish'?.75:aquaticTurnover(guild,key));
+   const turnover=isDuneHunter(guild)?.55:nectar?gnatTurnover:flightTurnover[guild]??(guild==='beachHoppers'?.62:aquaticTurnover(guild,key));
    const mouths=isDuneHunter(guild)||isFlier(guild)||isShoreCrab(guild)||isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
    // Old saves may still have a short-lived regional credit.
    if(nectar&&h>0&&eco?.foodPatches?.[key]&&!credits?.[key]){
@@ -261,6 +262,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
    if((flightTurnover[guild]||isShoreCrab(guild)||strandMouths[guild]||bedMeal(guild,key))&&h>0&&eco){
     const gross=h*mouths*rate*turnover;
     const paid=localOffset(eco,guild,key,h,gross,settle,flows);
+    if(guild==='baitfish')flows.baitPaid=paid;
     if(gross>0)rate*=Math.max(0,1-paid/gross);
    }
    const demand=mouths*rate*turnover;

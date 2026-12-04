@@ -11,6 +11,7 @@ const reserves={seagrassHealth:.15,detritusPool:.05,duneNutrients:.08,swaleNutri
 // Keep the downstream habitat of a landing available for recycling.
 // Allocate receiving cells on events, so repeated integration cannot churn them.
 const returns={
+ plankton:['baitfish','sedimentFood'],
  benthicAlgae:['fiddlerCrabs','hermitCrabs','detritusPool'],
  swaleLarvae:['sandGnats','dragonlets','sheepsheadMinnows','swaleNutrients'],
  sandGnats:['dragonlets','detritusPool'],
@@ -183,6 +184,10 @@ export function mixFood(eco,h,flux){
  for(const key in flux.crabs.tissue)route(eco,key,'ghostCrabs',h*flux.crabs.tissue[key],flux.unseenMeals?.ghostCrabs?.[key]);
  route(eco,'swimmingCrabs','sedimentFood',h*(flux.swimmers.mortality+flux.swimmers.waste));
  for(const key in flux.swimmers.meals)route(eco,key,'swimmingCrabs',h*flux.swimmers.meals[key]*flux.swimmers.yield,flux.unseenMeals?.swimmingCrabs?.[key]);
+ const school=flux.unseenMeals?.baitfish?.plankton;
+ route(eco,'plankton','baitfish',h*flux.bait.feeding*flux.bait.yield,school);
+ if(eco.resources.sedimentFood<5)route(eco,'plankton','sedimentFood',h*flux.bait.waste,school);
+ route(eco,'baitfish','sedimentFood',h*flux.bait.mortality,flux.bait.unseenLoss);
  const minnows=flux.fish.sheepsheadMinnows;
  const unseen=flux.unseenMeals?.sheepsheadMinnows?.swaleLarvae;
  route(eco,'swaleLarvae','sheepsheadMinnows',h*minnows.meals.swaleLarvae*minnows.yield,unseen);
@@ -310,14 +315,14 @@ export function advanceHabitat(eco,sources,step,prepare){
 // A local meal reduces appetite independently of hazards such as drying.
 // Wrack is shared by flies and both shore crabs. Preserve the original
 // flier field in snapshots and keep each grazer's prepayment independent.
-const channels={beachHoppers:'hopperMeal',ghostCrabs:'ghostMeal',fiddlerCrabs:'fiddlerMeal',
+const channels={baitfish:'baitMeal',beachHoppers:'hopperMeal',ghostCrabs:'ghostMeal',fiddlerCrabs:'fiddlerMeal',
  hermitCrabs:'hermitMeal',moleCrabs:'moleMeal',shorebirds:'sanderlingMeal',laughingGulls:'gullMeal',
  sheepsheadMinnows:'minnowMeal',royalTerns:'ternMeal',
  pinfish:'pinfishMeal',bayScallops:'scallopMeal',coquinaClams:'coquinaMeal',marshPeriwinkles:'periwinkleMeal',
  seagrassShrimp:'shrimpMeal',swimmingCrabs:'swimmerMeal',redDrum:'drumMeal',
  spottedSeatrout:'troutMeal',southernFlounder:'flounderMeal',surfFish:'surfMeal',
  rays:'rayMeal',coastalSharks:'sharkMeal'};
-const localChannels=Object.values(channels);
+const localChannels=[...Object.values(channels),'baitLoss'];
 export const mealChannel=guild=>channels[guild]??'meal';
 export function creditMeal(eco,source,key,amount,remaining=.25,channel='meal'){
  const f=eco.foodPatches[source]??={keys:[],cells:{},sum:0};
@@ -332,7 +337,8 @@ export function paidIntake(eco,source,key,h,demand,channel='meal'){
  meal.paid-=paid;
  meal.remaining-=h;
  if(meal.remaining<=0||meal.paid<=0)delete cell[channel];
- eco.energyFlow.replacedFeeding+=paid/PATCH_COUNT;
+ if(channel==='baitLoss')eco.energyFlow.replacedMortality+=paid/PATCH_COUNT;
+ else eco.energyFlow.replacedFeeding+=paid/PATCH_COUNT;
  return paid;
 }
 

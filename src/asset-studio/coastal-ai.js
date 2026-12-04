@@ -1,5 +1,6 @@
 import {insectMass} from './coastal-insects.js';
 import {isFlier,gnatsPerSector,fliesPerSector} from './coastal-fliers.js';
+import {baitYield} from './coastal-baitfish.js';
 import {isResidentFish,fishYield,feedingCapacity} from './coastal-resident-fish.js';
 import {filtrationCapacity,isBivalve,isMollusk,molluskYield} from './coastal-mollusks.js';
 import {hunterYield,isHunter} from './coastal-hunter-budget.js';
@@ -802,7 +803,7 @@ function graze(a, ctx, source, ration, effort) {
   a.satiation+=meal*eco.feedLocal(a.guild,source,site,meal*.001,effort);
   return;
  }
- const available = eco?.transfer?.(source, a.guild, meal * .001, isShoreCrab(a.guild)?shoreYield:isResidentFish(a.guild)?fishYield:isMollusk(a.guild)?molluskYield:a.guild==='seagrassShrimp'?shrimpYield:a.guild==='swimmingCrabs'?swimmerYield:a.guild==='moleCrabs'?moleYield:a.guild==='beachHoppers'?hopperYield:isHunter(a.guild)?hunterYield:.28, undefined, a.foodSector) ?? 1;
+ const available = eco?.transfer?.(source, a.guild, meal * .001, a.guild==='baitfish'?baitYield:isShoreCrab(a.guild)?shoreYield:isResidentFish(a.guild)?fishYield:isMollusk(a.guild)?molluskYield:a.guild==='seagrassShrimp'?shrimpYield:a.guild==='swimmingCrabs'?swimmerYield:a.guild==='moleCrabs'?moleYield:a.guild==='beachHoppers'?hopperYield:isHunter(a.guild)?hunterYield:.28, undefined, a.foodSector) ?? 1;
  a.satiation += meal * available;
 }
 
@@ -1880,7 +1881,6 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
   } else {
    a.state = 'schooling';
    a.stateLabel = hasNeighbors ? 'traveling with nearby fish' : 'regrouping in the trough';
-   graze(a, ctx, 'plankton', dt*.032);
   }
   if (a.band !== 'bay') {
    const dCurr = land.shoreDistance(a.x, a.z);
@@ -1889,6 +1889,7 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
   }
 
   const waterY0 = waterHeightAtFn(sea, land, a.x, a.z);
+  if(a.state==='schooling' && waterY0-a.bedY>=.11)grazeDiet(a,ctx,dt*.032,dt);
   const av = avoidShallowGradient(a, land, seaLevel, waterY0, 0.24, 0.95, dt, isPlaced);
   ax += av.avoidX * av.weight * 4.2;
   az += av.avoidZ * av.weight * 4.2;

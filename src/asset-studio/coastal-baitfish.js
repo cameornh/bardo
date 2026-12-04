@@ -1,10 +1,12 @@
 // Regional nutrient equivalents. The .02 solver reserve is never a fish.
 // Rates are accelerated model parameters, shared by all streamed sectors.
 import {reserve} from './coastal-food.js';
+export const baitFeedingCost=.18,baitYield=.67;
+export const baitMortality=stock=>.08*stock*stock;
 const floor=reserve('baitfish');
 export function startBaitfish(eco,shelf=1,eggs=0){
  return {opening:eco.guilds.baitfish-floor,openingShelf:shelf,openingEggs:eggs,
-  shelf,eggs,feeding:0,waste:0,overflow:0,respiration:0,mortality:0,spawn:0,hatch:0,failed:0,
+  shelf,eggs,observed:0,feeding:0,waste:0,overflow:0,respiration:0,mortality:0,spawn:0,hatch:0,failed:0,
   residentMeals:0,visibleMeals:0,visitorMeals:0,drifterMeals:0,arrivals:0,departures:0};
 }
 
@@ -24,10 +26,10 @@ export function firstFeeding(plankton,oxygen){
 // Evaluate both midpoint stages without posting either to the ledger.
 export function baitfishRates(N,f,feeding){
  const stock=Math.max(0,N.baitfish-floor);
- const respiration=.18*feeding+.033*f.waterTempFactor*stock;
- const mortality=.08*stock*stock;
- const waste=.15*feeding;
- return {feeding,respiration,mortality,waste,growth:feeding-respiration-mortality-waste};
+ const respiration=baitFeedingCost*feeding+.033*f.waterTempFactor*stock;
+ const mortality=baitMortality(stock);
+ const waste=(1-baitFeedingCost-baitYield)*feeding;
+ return {yield:baitYield,feeding,respiration,mortality,waste,growth:feeding-respiration-mortality-waste};
 }
 
 export function settleBaitfish(eco,h,f,q){
@@ -40,7 +42,7 @@ export function settleBaitfish(eco,h,f,q){
  const ready=b.eggs*-Math.expm1(-dt);
  const hatch=ready*firstFeeding(eco.resources.plankton,eco.resources.marineOxygen);
  const stock=eco.guilds.baitfish-floor;
- const spawn=day>=113 && day<=251 ? Math.min(stock*.003*dt,h*q.feeding*.04) : 0;
+ const spawn=day>=113 && day<=251 ? Math.min(stock*.003*dt,(h*q.feeding+(q.paid??0))*.04) : 0;
  b.spawn+=spawn;
  b.hatch+=hatch;
  b.failed+=ready-hatch;
