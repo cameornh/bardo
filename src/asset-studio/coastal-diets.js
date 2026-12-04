@@ -1,5 +1,6 @@
 import {isDuneHunter} from './coastal-dune-hunters.js';
 import {isFlier} from './coastal-fliers.js';
+import {strandMouths} from './coastal-hoppers.js';
 import {isShoreCrab} from './coastal-crab-budget.js';
 import {isResidentFish,feedingCapacity} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,mollusks} from './coastal-mollusks.js';
@@ -76,8 +77,18 @@ const flightTurnover={kelpFlies:.12,dragonlets:.32};
 const shoreTurnover={wrack:.44,benthicAlgae:.57};
 const dietShare=(diet,key,x,total)=>diet[key]*(total>0 && key!=='tigerBeetles'?.05+.95*(1-diet.tigerBeetles)*x/total:1);
 export {hourlyLocalMeal as hourlyFlightMeal};
+function swashAccess(guild,key,x){
+ if(guild==='ghostCrabs')return 1;
+ if(key==='beachHoppers')return x/(x+.12);
+ if(key==='moleCrabs')return x/(x+(guild==='shorebirds'?.015:.075));
+ return 1;
+}
 export function hourlyLocalMeal(eco,guild,source,key){
  const adults=edible(localStock(eco,guild,key)),x=edible(localStock(eco,source,key));
+ if(guild==='moleCrabs'||guild==='shorebirds'){
+  const access=isMollusk(source)?x/(x+.06):swashAccess(guild,source,x);
+  return adults*(guild==='moleCrabs'?.65:.19)*diets[guild][source]*response(x)*access/PATCH_COUNT;
+ }
  if(guild==='beachHoppers')return adults*.62*response(x)/PATCH_COUNT;
  if(guild==='ghostCrabs'){
   const diet=diets[guild];
@@ -108,7 +119,7 @@ function localOffset(eco,guild,source,h,demand,settle,flows){
   if(settle&&used>0){
    // The visible consumer already grew here. Route only the unobserved
    // share of each stretch's feeding when the regional step adds tissue.
-   if(guild==='beachHoppers'||guild==='ghostCrabs'){
+   if(guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'){
     const routes=(flows.unseenMeals??={})[guild]??={};
     const pending=routes[source]??={weights:{}};
     pending.weights[key]=local-used;
@@ -212,10 +223,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   if(key==='sheepsheadMinnows')rate*=x/(x+.04);
   // Sparse hoppers can shelter beneath stranded vegetation between encounters.
   // Ghost crabs already reduce search effort in proportion to abundance.
-  if(key==='beachHoppers' && guild!=='ghostCrabs')rate*=x/(x+.12);
-  // Buried mole crabs become difficult to encounter in sparse swash beds.
-  // Probing sanderlings can still reach shallow burrows.
-  if(key==='moleCrabs' && guild!=='ghostCrabs')rate*=x/(x+(guild==='shorebirds'?.015:.075));
+  // Probing sanderlings can still reach shallow burrows in sparse beds.
+  rate*=swashAccess(guild,key,x);
   // At low densities more crabs can shelter among seagrass between encounters.
   if(key==='swimmingCrabs')rate*=swimmerExposure(stock,grass);
   if(isShoreCrab(key))rate*=x/(x+.06);
@@ -236,7 +245,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
    if(nectar&&h>0&&eco?.foodPatches?.[key]&&!credits?.[key]){
     rate=gnatRate(eco,mouths,flows.duneActivity?.[guild]??1,h,settle);
    }
-   if((flightTurnover[guild]||isShoreCrab(guild)||guild==='beachHoppers'||guild==='ghostCrabs')&&h>0&&eco){
+   if((flightTurnover[guild]||isShoreCrab(guild)||strandMouths[guild])&&h>0&&eco){
     const gross=h*mouths*rate*turnover;
     const paid=localOffset(eco,guild,key,h,gross,settle,flows);
     if(gross>0)rate*=Math.max(0,1-paid/gross);

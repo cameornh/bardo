@@ -49,7 +49,7 @@ export function resolveEffectiveLand(land, physics) {
 }
 
 export const FAUNA_SPECIES = Object.freeze([
- {id: 'mole-crab', guild: 'moleCrabs', commonName: 'Atlantic Mole Crab', scientific: 'Emerita talpoida', group: 'Sand Flea / Anomura', perSector: 18, baseCount: 90, scaleRangeCm: [1.1, 3.2], medium: 'swash'},
+ {id: 'mole-crab', guild: 'moleCrabs', commonName: 'Atlantic Mole Crab', scientific: 'Emerita talpoida', group: 'Sand Flea / Anomura', perSector: strandMouths.moleCrabs, baseCount: 90, scaleRangeCm: [1.1, 3.2], medium: 'swash'},
  {id: 'beach-hopper', guild: 'beachHoppers', commonName: 'Atlantic Beach Hopper', scientific: 'Americorchestia megalophthalma', group: 'Sand Flea / Amphipod', perSector: strandMouths.beachHoppers, baseCount: 90, scaleRangeCm: [1.3, 2.2], medium: 'wrack'},
  {id: 'ghost-crab', guild: 'ghostCrabs', commonName: 'Atlantic Ghost Crab', scientific: 'Ocypode quadrata', group: 'Terrestrial Crab', perSector: strandMouths.ghostCrabs, baseCount: 30, scaleRangeCm: [3.2, 5.0], medium: 'beach'},
  {id: 'fiddler-crab', guild: 'fiddlerCrabs', commonName: 'Sand Fiddler Crab', scientific: 'Leptuca pugilator', group: 'Intertidal Swale Crab', perSector: shoreMouths.fiddlerCrabs, baseCount: 80, scaleRangeCm: [1.6, 2.6], medium: 'swale'},
@@ -59,7 +59,7 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'sand-gnat', guild: 'sandGnats', commonName: 'Saltmarsh Sand Gnat', scientific: 'Culicoides furens', group: 'Biting Midge / Gnat', perSector: gnatsPerSector, baseCount: 110, scaleRangeCm: [0.4, 0.7], medium: 'air'},
  {id: 'kelp-fly', guild: 'kelpFlies', commonName: 'Wrack Kelp Fly', scientific: 'Coelopa / Ephydridae', group: 'Wrack Shore Fly', perSector: fliesPerSector, baseCount: 60, scaleRangeCm: [0.6, 1.0], medium: 'air'},
  {id: 'dragonlet', guild: 'dragonlets', commonName: 'Seaside Dragonlet', scientific: 'Erythrodiplax berenice', group: 'Aerial Insect Predator', perSector: 4, baseCount: 20, scaleRangeCm: [3.1, 3.8], medium: 'air'},
- {id: 'sanderling', guild: 'shorebirds', commonName: 'Sanderling', scientific: 'Calidris alba', group: 'Swash Shorebird', perSector: 2.2, baseCount: 11, scaleRangeCm: [18.0, 21.0], medium: 'beach'},
+ {id: 'sanderling', guild: 'shorebirds', commonName: 'Sanderling', scientific: 'Calidris alba', group: 'Swash Shorebird', perSector: strandMouths.shorebirds, baseCount: 11, scaleRangeCm: [18.0, 21.0], medium: 'beach'},
  {id: 'laughing-gull', guild: 'laughingGulls', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla', group: 'Coastal Larid Gull', perSector: 2.0, baseCount: 10, scaleRangeCm: [37.0, 42.0], medium: 'beach'},
  {id: 'royal-tern', guild: 'royalTerns', commonName: 'Royal Tern', scientific: 'Thalasseus maximus', group: 'Plunge-Diving Tern', perSector: 1.0, baseCount: 5, scaleRangeCm: [45.0, 51.0], medium: 'air'},
  {id: 'baitfish', guild: 'baitfish', commonName: 'Bay Anchovy & Silverside', scientific: 'Anchoa mitchilli', group: 'Schooling Baitfish', perSector: 24, baseCount: 120, scaleRangeCm: [4.8, 7.8], medium: 'submerged'},

@@ -68,7 +68,7 @@ function poolIndex(f,protectedKeys,driver){
   const adjacent=Math.max(Math.abs((f.cells[c.left]?.weight??rest)-rest),
                           Math.abs((f.cells[c.right]?.weight??rest)-rest));
   const incoming=Math.abs((driver?.cells[key]?.weight??upstream)-upstream);
-  const score=(c.meal?.paid||c.hopperMeal?.paid||c.ghostMeal?.paid||c.fiddlerMeal?.paid||c.hermitMeal?.paid||c.paid||c.hunts?.paid||c.mouseHunts?.paid?PATCH_COUNT:0)+Math.max(Math.abs(c.weight-rest),.25*adjacent,incoming);
+  const score=(c.meal?.paid||localChannels.some(channel=>c[channel]?.paid)||c.paid||c.hunts?.paid||c.mouseHunts?.paid?PATCH_COUNT:0)+Math.max(Math.abs(c.weight-rest),.25*adjacent,incoming);
   if(score<best-1e-12){best=score;index=i;}
  }
  return index;
@@ -195,7 +195,7 @@ export function mixFood(eco,h,flux){
   for(const key in crab.meals)route(eco,key,k,h*crab.meals[key]*crab.yield);
  }
  route(eco,'moleCrabs','sedimentFood',h*(flux.moles.mortality+flux.moles.waste));
- for(const key in flux.moles.meals)route(eco,key,'moleCrabs',h*flux.moles.meals[key]*flux.moles.yield);
+ for(const key in flux.moles.meals)route(eco,key,'moleCrabs',h*flux.moles.meals[key]*flux.moles.yield,flux.unseenMeals?.moleCrabs?.[key]);
  route(eco,'beachHoppers','detritusPool',h*flux.hoppers.mortality);
  route(eco,'wrack','detritusPool',h*flux.wrackReturn);
  route(eco,'wrack','beachHoppers',h*flux.hoppers.assimilation,flux.unseenMeals?.beachHoppers?.wrack);
@@ -292,7 +292,10 @@ export function advanceHabitat(eco,sources,step,prepare){
 // A local meal reduces appetite independently of hazards such as drying.
 // Wrack is shared by flies and both shore crabs. Preserve the original
 // flier field in snapshots and keep each grazer's prepayment independent.
-export const mealChannel=guild=>guild==='beachHoppers'?'hopperMeal':guild==='ghostCrabs'?'ghostMeal':guild==='fiddlerCrabs'?'fiddlerMeal':guild==='hermitCrabs'?'hermitMeal':'meal';
+const channels={beachHoppers:'hopperMeal',ghostCrabs:'ghostMeal',fiddlerCrabs:'fiddlerMeal',
+ hermitCrabs:'hermitMeal',moleCrabs:'moleMeal',shorebirds:'sanderlingMeal'};
+const localChannels=Object.values(channels);
+export const mealChannel=guild=>channels[guild]??'meal';
 export function creditMeal(eco,source,key,amount,remaining=.25,channel='meal'){
  const f=eco.foodPatches[source]??={keys:[],cells:{},sum:0};
  const cell=track(f,key,eco.seed);

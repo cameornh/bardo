@@ -3,9 +3,9 @@ import {isFlier,startFliers,flightRates,settleFliers,flightCost,flightYield,flig
 import {residentFish,isResidentFish,linkResidentFish,startFish,residentFishRates,fishCost} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,linkMollusks,mollusks,molluskRates,molluskCost,startMollusks} from './coastal-mollusks.js';
 import {shoreCrabs,isShoreCrab,shoreYield,startShoreCrabs,shoreCrabRates,shoreCost,grassShrimpRates,shrimpDissolvedShare,shrimpFeedingCost,startCrabBudget,settleCrabs,crabBalance,swimmingCrabRates,swimmerYield,swimmerFeedingCost} from './coastal-crab-budget.js';
-import {swashClearing,moleFeedingCost,moleCrabRates} from './coastal-mole-crabs.js';
+import {swashClearing,moleYield,moleFeedingCost,moleCrabRates} from './coastal-mole-crabs.js';
 import {crabFeedingCost,crabYield,startGhostCrabs,ghostCrabRates,settleGhostCrabs,ghostCrabBalance} from './coastal-ghost-crabs.js';
-import {hopperYield,feedingCost,startHoppers,hopperRates,settleHoppers,hopperBalance} from './coastal-hoppers.js';
+import {strandMouths,hopperYield,feedingCost,startHoppers,hopperRates,settleHoppers,hopperBalance} from './coastal-hoppers.js';
 import {isSeabird,legacyConsumer,linkSeabirds,seabirdBalance,seabirdRates,settleSeabirds,startSeabirds} from './coastal-seabirds.js';
 import {hunterBalance,hunterRates,hunterYield,isHunter,settleHunters,startHunters} from './coastal-hunter-budget.js';
 import {baitfishBalance,baitfishRates,settleBaitfish,startBaitfish} from './coastal-baitfish.js';
@@ -766,7 +766,7 @@ export class CoastalEcologySim {
  flierBalance(k){return flightBalance(this,k);}
  feedFlier(...args){return this.feedLocal(...args);}
  feedLocal(guild,source,sector,requested,effort=1){
-  if(!(isShoreCrab(guild)||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='kelpFlies'||guild==='dragonlets')||!dietFor(guild)?.[source])return 0;
+  if(!(isShoreCrab(guild)||strandMouths[guild]||guild==='kelpFlies'||guild==='dragonlets')||!dietFor(guild)?.[source])return 0;
   const channel=mealChannel(guild);
   if(!sector||!(requested>0)||!(effort>0))return 0;
   const hourly=hourlyLocalMeal(this,guild,source,sector);
@@ -779,7 +779,8 @@ export class CoastalEcologySim {
   const bite=Math.min(requested,hourly*effort);
   const amount=Math.min(bite,limit-(meal?.paid??0)/PATCH_COUNT);
   if(!(amount>0))return 0;
-  const efficiency=guild==='beachHoppers'?hopperYield:guild==='ghostCrabs'?crabYield(source):isShoreCrab(guild)?shoreYield:flightYield(guild);
+  const efficiency=guild==='moleCrabs'?moleYield:guild==='shorebirds'?.35:
+   guild==='beachHoppers'?hopperYield:guild==='ghostCrabs'?crabYield(source):isShoreCrab(guild)?shoreYield:flightYield(guild);
   const fraction=this.transfer(source,guild,amount,efficiency,undefined,sector,0,true);
   if(fraction>0)this.foodPatches[source].cells[sector][channel].limit??=limit;
   return amount/bite*fraction;
@@ -1093,7 +1094,7 @@ export class CoastalEcologySim {
  recordPredation(predGuild, preyGuild, flux = .02, stage, sector, effort) {
   if(preyGuild==='benthicMollusks' && predGuild==='cownose-ray')preyGuild='bayScallops';
   if(isMollusk(preyGuild) && !dietFor(predGuild)?.[preyGuild])return 0;
-  const fraction = predGuild==='ghostCrabs'&&sector&&effort!==undefined&&dietFor(predGuild)[preyGuild]
+  const fraction = strandMouths[predGuild]&&sector&&effort!==undefined&&dietFor(predGuild)[preyGuild]
    ?this.feedLocal(predGuild,preyGuild,sector,flux*.018,effort)
    :predGuild==='dragonlets'&&sector&&dietFor(predGuild)[preyGuild]
    ?this.feedFlier(predGuild,preyGuild,sector,flux*.018)

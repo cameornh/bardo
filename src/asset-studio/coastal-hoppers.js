@@ -2,7 +2,7 @@
 // reserve is bookkeeping only. No recruitment without surviving consumers.
 import {reserve} from './coastal-food.js';
 const floor=reserve('beachHoppers');
-export const strandMouths={beachHoppers:18,ghostCrabs:6};
+export const strandMouths={beachHoppers:18,ghostCrabs:6,moleCrabs:18,shorebirds:2.2};
 export const hopperYield=.55,feedingCost=.15;
 
 export function startHoppers(eco){

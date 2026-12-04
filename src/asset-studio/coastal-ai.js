@@ -780,7 +780,8 @@ function grazingEffort(ctx,dt,mouths){
 }
 function grazeDiet(a,ctx,ration,dt){
  const diet=dietFor(a.guild,a.speciesId);
- const effort=isShoreCrab(a.guild)?grazingEffort(ctx,dt,shoreMouths[a.guild]):undefined;
+ const mouths=shoreMouths[a.guild]??strandMouths[a.guild];
+ const effort=mouths?grazingEffort(ctx,dt,mouths):undefined;
  for(const key in diet)graze(a,ctx,key,ration*diet[key],effort);
 }
 
@@ -832,8 +833,11 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  const insect=ecology?.insects?.[prey.kind];
  const stage=insect ? (prey.adult?'adults':'nymphs') : undefined;
  if(insect)energyGain*=insectMass[stage]/insectMass.adults;
- const fraction=ecology?.recordPredation?.(predator.guild,insect?prey.kind:prey.guild,energyGain,stage,prey.foodSector??prey.sectorKey??predator.foodSector,
-  predator.guild==='ghostCrabs'?1/strandMouths.ghostCrabs:undefined)??1;
+ // A probe samples a quarter-hour share of the flock's feeding.
+ // Ghost crabs make larger strikes against their hourly ration.
+ const effort=predator.guild==='shorebirds'?.25/strandMouths.shorebirds
+  :predator.guild==='ghostCrabs'?1/strandMouths.ghostCrabs:undefined;
+ const fraction=ecology?.recordPredation?.(predator.guild,insect?prey.kind:prey.guild,energyGain,stage,prey.foodSector??prey.sectorKey??predator.foodSector,effort)??1;
  if(!(fraction>0))return false;
  energyGain*=fraction;
  predator.digestUntil=time+2+energyGain*12;
@@ -1021,7 +1025,7 @@ function aiMoleCrab(a, dt, ctx, isPlaced, s) {
   a.state = 'filter-feeding';
   a.stateLabel = 'filter-feeding in backwash';
   a.burrowDepth = lerp(a.burrowDepth || 0, (a.height || 0.015) * 0.40, Math.min(1, dt * 3.0));
-  if (inWash) grazeDiet(a, ctx, dt * 0.045);
+  if (inWash) grazeDiet(a, ctx, dt * 0.045,dt);
  }
  const burFrac = clamp((a.burrowDepth || 0) / Math.max(0.004, a.height || 0.015), 0, 1);
  const tgtPitch = a.state === 'burrowing' ? 0.58 : a.state === 'filter-feeding' ? 0.28 : -0.06;
@@ -2357,9 +2361,10 @@ function aiSanderling(a, dt, ctx, isPlaced, s) {
     if (probing) {
      if (nearPrey && bestPD2 < 0.24 * 0.24 && consumePrey(a, nearPrey, 0.28, ctx, 'swash-probe')) {
       a.stateLabel = `captured ${nearPrey.commonName || 'swash invertebrate'}`;
-     } else if (waterDepth >= -0.08 && waterDepth <= 0.03) {
-      graze(a, ctx, 'moleCrabs', dt * 0.011);
-      graze(a, ctx, 'bedWorms', dt * 0.004);
+     } else if (!nearPrey && time >= (a.digestUntil??0) && waterDepth >= -0.08) {
+      const effort=grazingEffort(ctx,dt,strandMouths.shorebirds);
+      graze(a, ctx, 'moleCrabs', dt * 0.011,effort);
+      graze(a, ctx, 'bedWorms', dt * 0.004,effort);
       a.feedTimer = Math.max(a.feedTimer || 0, 0.18);
      }
     }
