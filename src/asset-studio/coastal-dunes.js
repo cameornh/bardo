@@ -99,11 +99,73 @@ function assimilate(row,meal,amount){
 function fertilize(row,amount,bloom){
  return Math.min(Math.max(0,row[cover]-.15),amount*4*bloom*sat(1-row[fruit]/1.6));
 }
+// Two daily cycles give a late catch four more dawn/dusk opportunities.
+// This is a model horizon, independent of the animal's visible rest timer.
+const huntingHours=48;
+function huntQueue(cell){
+ // Older saves carry a single quarter-hour credit. Preserve its own deadline.
+ return cell.catches??=cell.paid?[{paid:cell.paid,remaining:cell.remaining}]:[];
+}
+function catchMouse(eco,key,portion){
+ const source=sources[mice];
+ const eaten=-changeFood(eco,source,key,-portion);
+ if(eaten<=0)return 0;
+ const cell=eco.foodPatches[source].cells[key],queue=huntQueue(cell);
+ const paid=eaten*PATCH_COUNT;
+ const last=queue.at(-1);
+ if(last?.remaining===huntingHours)last.paid+=paid;
+ else queue.push({paid,remaining:huntingHours});
+ cell.paid=(cell.paid??0)+paid;
+ return eaten*mass[mice];
+}
+
+function huntOffset(cell,potential,activity,h,hour,duration,temp){
+ if(!cell?.paid||!activity.overlap)return 0;
+ let used=0;
+ for(const meal of huntQueue(cell)){
+  // Each deadline covers a prefix of the same interval. Earlier catches
+  // have first claim on that prefix, even if expiry cuts through a hunt.
+  let eligible=activity.overlap;
+  if(meal.remaining<h){
+   const fraction=meal.remaining/h;
+   const midpoint=hour-duration*(1-fraction)/2;
+   eligible=Math.min(eligible,fraction*duneActivity(midpoint,temp,duration*fraction).overlap);
+  }
+  const paid=Math.min(meal.paid,Math.max(0,potential*eligible-used));
+  meal.paid-=paid;
+  used+=paid;
+ }
+ return used;
+}
+
+function ageMouseCatches(field,h){
+ // Even a sector pooled at the active patch limit must age its old meals.
+ if(!field)return;
+ for(const key of field.keys){
+  const cell=field.cells[key];
+  if(!cell.paid)continue;
+  const queue=huntQueue(cell);
+  let count=0;
+  cell.paid=0;
+  for(const meal of queue){
+   meal.remaining-=h;
+   if(meal.remaining<=1e-12||meal.paid<=0)continue;
+   queue[count++]=meal;
+   cell.paid+=meal.paid;
+  }
+  queue.length=count;
+  if(!count)delete cell.catches;
+  delete cell.remaining;
+ }
+}
+
 export function duneMeal(eco,key,kind,day){
  const meal=meals[kind], [food,consumer]=meal;
  const row=sources.map(k=>localStock(eco,k,key));
  if(!row[consumer]||!row[food]||(food===nectar&&!bloomAt(day)))return 0;
- const eaten=takeStage(eco,sources[food],key,(food===seeds?.00025:.002)*mass[food]/PATCH_COUNT,mass[food],kind==='mouseCricket'?'mouse':food===adults);
+ const portion=(food===seeds?.00025:.002)/PATCH_COUNT;
+ const eaten=kind==='snakes'?catchMouse(eco,key,portion):
+  takeStage(eco,sources[food],key,portion*mass[food],mass[food],kind==='mouseCricket'?'mouse':food===adults);
  if(!eaten)return 0;
  const growth=assimilate(row,meal,eaten*PATCH_COUNT)/PATCH_COUNT;
  const gain=changeFood(eco,sources[consumer],key,growth/mass[consumer])*mass[consumer];
@@ -163,11 +225,12 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
    r[cover]-=amount;r[to]+=amount/mass[to];
    budgets[names[to]].allocated+=amount*share;
   }
-  function feed(kind,demand,eligible=demand){
+  function feed(kind,demand,offset){
    const meal=meals[kind],[food,consumer]=meal;
    // A spider catch offsets spider demand, leaving racerunner demand intact.
-   const unpaid=remainingLoss(eco,sources[food],key,h,eligible,mass[food],kind==='mouseCricket'?'mouse':food===adults);
-   const offset=eligible-unpaid;
+   if(offset===undefined){
+    offset=demand-remainingLoss(eco,sources[food],key,h,demand,mass[food],kind==='mouseCricket'?'mouse':food===adults);
+   }else eco.energyFlow.replacedFeeding+=offset*mass[food]*share;
    const loss=demand-offset;
    const amount=Math.min(r[food],loss)*mass[food],gain=assimilate(r,meal,amount);
    r[food]=Math.max(0,r[food]-amount/mass[food]);r[consumer]+=gain/mass[consumer];
@@ -203,15 +266,8 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   // into two hours of potential encounters. Actual catches depend on cover.
   const potential=dt*.205*warm*r[snakes]*sat(2*r[mice])*duneExposure(p,r[cover]);
   const credit=key && eco.foodPatches[sources[mice]].cells[key];
-  let eligible=activity.overlap;
-  if(credit?.paid && credit.remaining<h){
-   // Only the leading part of this step precedes expiry. It can contain
-   // all or none of the active minutes when a hunt straddles dawn or dusk.
-   const fraction=credit.remaining/h;
-   const midpoint=hour-duration*(1-fraction)/2;
-   eligible=Math.min(eligible,fraction*duneActivity(midpoint,f.airTemperature,duration*fraction).overlap);
-  }
-  feed('snakes',potential*activity.overlap,potential*eligible);
+  const offset=huntOffset(credit,potential,activity,h,hour,duration,f.airTemperature);
+  feed('snakes',potential*activity.overlap,offset);
   // Overwintering cohorts persist through short gaps in food supply.
   const loss=[.35,.003,.003,.002+.009*open.bloom,.005,.005,.002];
   for(let i=0;i<pools.length;i++){
@@ -221,5 +277,6 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   }
   r[litter]=recycleStage(eco,r[litter],debris,share);
  },(keys,columns)=>{drift=prepareSuccession(state,keys,columns[seeds],dt,f.alongWind);});
+ ageMouseCatches(eco.foodPatches[sources[mice]],h);
  recordSuccession(state,dt);
 }

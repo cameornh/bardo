@@ -2,7 +2,20 @@
 
 Updated: 2026-12-04. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**2026-12-04 · Coachwhip meal accounting.** The CPU seasonal watches now track background withdrawals in each watched sector, including its share of the regional remainder before it becomes individually tracked. Occupancy means a coachwhip was active at least once during that hour. Compare the same sectors in the control. Each observed mouse loss reconciles with snake intake, but the two hunting paths still overlap.
+**Next under item 14**, test sustained residency across a week of consecutive hunting windows. Compare continuous observation, intermittent visits and unloaded controls at matched biological times. Check whether slower clocks change pursuit opportunities per mouse, whether repeat catches outrun local demand and whether losses converge after departure. Keep actual witnessed catches and the six-hour vacancy intact.
+
+**2026-12-04 · Shared coachwhip meals.** The live CPU simulation immediately transfers captured mouse tissue and deducts only outstanding amounts from later coachwhip hunts in that sector, oldest first. Each catch expires independently after 48 ecological hours, a modeling choice allowing four dawn/dusk windows. Cold periods still age the balance. Checks cover fixed sunlight, partial expiry, repeat catches, resumed hunting, older saves and a JSON round trip.
+
+Run `node --test tests/studio-coastal-encounters.test.js` with optional `DUNE_LEGACY=1` for the previous deadline. After each one-hour watch with catches, both populations ran for 48 hours without visible agents. The table shows the fraction of observed tissue replacing modeled hunting and the excess mouse loss versus the unloaded control divided by observed tissue. The latter includes changes in population and feeding rates.
+
+| Clock and update rate | Previous offset | New offset | Previous excess | New excess |
+| --- | ---: | ---: | ---: | ---: |
+| 240× at 20 Hz | 10.17% | 98.37% | 90.95% | 2.65% |
+| 240× at 40 Hz | 9.43% | 98.08% | 91.69% | 2.94% |
+| 120× at 20 Hz | 9.83% | 98.01% | 91.44% | 3.15% |
+| 60× at 20 Hz | 10.02% | 100% | 92.60% | 2.51% |
+
+**2026-12-04 · Previous quarter-hour baseline.** The CPU seasonal watches now track background withdrawals in each watched sector, including its share of the regional remainder before it becomes individually tracked. Occupancy means a coachwhip was active at least once during that hour. Compare the same sectors in the control. Each observed mouse loss reconciles with snake intake, but the two hunting paths still overlap.
 
 The quarter-hour credit used to cover 18 minutes at six-minute steps and sometimes 16 at one-minute steps. A partial final step now counts only hunting time before expiry. With a warm evening catch, the fraction of captured tissue offset against background demand was 13.46% at 18:00, 5.39% at 18:54 and 0.90% at 18:59. One-, three-, six- and fifteen-minute steps agreed within 1% across six capture times. Watches batch visible meals into six-minute intervals, so the controlled timing test starts each catch at an exact step boundary.
 
@@ -14,8 +27,6 @@ Across the watches below, 53 of 360 sector-hours had active snakes in each run. 
 | 240× at 40 Hz | 9.43% | 1.71× | 1.14× |
 | 120× at 20 Hz | 9.83% | 2.70× | 1.34× |
 | 60× at 20 Hz | 10.02% | 2.45× | 1.29× |
-
-**Next under item 14**, test a shared local hunting budget across successive dawn and dusk windows. Count a visible catch immediately and carry only its unused replacement forward against future modeled hunting in that same sector. Compare against the current 15-minute rule across clock speeds, repeat captures, unloading and reload. Bound the carryover by realistic feeding intervals and check for suppressed hunting after a long absence before adopting it.
 
 **2026-12-04 · Unforced coachwhip encounters.** Run `node --test tests/studio-coastal-encounters.test.js`. Each CPU run samples 360 sector-hours across seeds 2187, 511 and 788, Gulf sectors −7 through 7 and days 20, 115, 200 and 290. Independent watches start an hour before 06–07 and 18–19 with generated residents, insects, seasonal temperatures and tide. The matched regional control gets the same six-minute climate steps without visible meals. Compare normalized tissue taken by individual snakes with regional snake meals scaled to the sampled area, including empty sectors.
 

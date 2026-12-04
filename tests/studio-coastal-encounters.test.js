@@ -48,6 +48,14 @@ function auditHunts(model,keys){
  };
 }
 
+// Reproduce the previous save format and its reset-on-capture deadline.
+function quarterHour(model,key){
+ const cell=model.foodPatches['dune.mice'].cells[key];
+ delete cell.catches;
+ cell.remaining=.25;
+}
+const legacy=process.env.DUNE_LEGACY==='1';
+
 function watch(seed,dayOfYear,start){
  const season=seasonalRegime(dayOfYear);
  const temperature=h=>season.meanAirTempC-2.2*Math.cos((h-2.5)*Math.PI/12);
@@ -90,6 +98,7 @@ function watch(seed,dayOfYear,start){
    if(ecology.energyFlow.snakeMeals>before){
     assert.ok(snake?.present);
     stats.captures++;
+    if(legacy)quarterHour(ecology,key);
    }
    for(const a of duneSites)if(a.kind==='mice'){
     if(a.hidden>0){
@@ -127,6 +136,21 @@ function watch(seed,dayOfYear,start){
  // The unstimulated control aggregates 128 equivalent sectors. Compare
  // tissue per equal area, including all stretches with no active hunter.
  stats.expected=(background.energyFlow.snakeMeals-opening)*stats.sectors/PATCH_COUNT;
+ // Let the regional solver run alone for two days after the observer leaves.
+ // Only watches with catches can have outstanding hunting credits.
+ if(stats.captures){
+  for(let i=0;i<48;i++){
+   const hour=(start+1.5+i)%24;
+   const climate={...c,solarHour:hour,airTemperature:temperature(hour)};
+   ecology.step(1,climate);
+   background.step(1,climate);
+  }
+  const after=live(occupied);
+  stats.afterOffset=after.offset;
+  stats.afterExcess=after.allTaken+stats.observed-unloaded(occupied).allTaken;
+  assert.ok(after.offset<=stats.observed+1e-14);
+  for(const cell of Object.values(ecology.foodPatches['dune.mice'].cells))assert.ok(!cell.paid);
+ }
  for(const model of [ecology,background])for(const name of ['mice','snakes']){
   assert.ok(Math.abs(model.duneBalance(name))<1e-10);
  }
@@ -160,10 +184,12 @@ test('unforced seasonal coachwhip watches compare resident catches with regional
  const replaced=total.offset/total.observed,combinedRatio=total.combined/total.control;
  const allRatio=total.allCombined/total.allControl;
  assert.ok(replaced>0&&replaced<=1&&Number.isFinite(combinedRatio)&&Number.isFinite(allRatio));
- t.diagnostic(JSON.stringify({speed,hz,...total,awayMetres,shelteredFraction,rateRatio,replaced,combinedRatio,allRatio}));
+ const afterReplaced=total.afterOffset/total.observed,excess=total.afterExcess/total.observed;
+ assert.ok(legacy?afterReplaced<.2:afterReplaced>.5);
+ t.diagnostic(JSON.stringify({speed,hz,legacy,afterReplaced,excess,...total,awayMetres,shelteredFraction,rateRatio,replaced,combinedRatio,allRatio}));
 });
 
-test('coachwhip credit expires after fifteen minutes and only offsets overlapping hunting time',t=>{
+test('legacy coachwhip credit expires after fifteen minutes and only offsets overlapping hunting time',t=>{
  const forcing={season:{day:120},airTemperature:26,windSpeed:3,marineLight:.8,overwashFlux:0,rainRecharge:.8};
  const key='gulf:2';
  let fullWindow;
@@ -174,6 +200,7 @@ test('coachwhip credit expires after fifteen minutes and only offsets overlappin
    const audit=auditHunts(model,[key]);
    const eaten=duneMeal(model,key,'snakes',120);
    assert.ok(eaten>0);
+   quarterHour(model,key);
    for(let m=0;m<15;m+=step)advanceDunes(model,step/60,forcing,18+(minute+m+step/2)/60);
    const {offset}=audit(new Set([key]));
    assert.equal(model.foodPatches['dune.mice'].cells[key].paid,0);
@@ -185,4 +212,75 @@ test('coachwhip credit expires after fifteen minutes and only offsets overlappin
   t.diagnostic(JSON.stringify({minute,results}));
   for(const fraction of results)assert.ok(Math.abs(fraction/expected-1)<.01);
  }
+});
+
+const warm={season:{day:120},airTemperature:26,windSpeed:3,marineLight:.8,overwashFlux:0,rainRecharge:.8};
+const cold={...warm,airTemperature:10};
+const sector='gulf:2';
+const mouseCell=model=>model.foodPatches['dune.mice'].cells[sector];
+
+test('a late catch offsets local dawn and dusk hunts once, including after reload',()=>{
+ const original=new CoastalEcologySim();
+ const eaten=duneMeal(original,sector,'snakes',120);
+ advanceDunes(original,.25,warm,19.125);
+ const copy=new CoastalEcologySim();
+ copy.restore(JSON.parse(JSON.stringify(original.snapshot())));
+ for(const model of [original,copy]){
+  const audit=auditHunts(model,[sector,'gulf:3']);
+  const occupied=new Set([sector]);
+  let previous=0;
+  for(let i=0;i<3;i++){
+   for(let j=0;j<48;j++)advanceDunes(model,.25,warm,19.375+12*i+j*.25);
+   const {offset,taken}=audit(occupied);
+   assert.ok(offset>=previous&&offset<=eaten+1e-14);
+   if(i===0){assert.equal(taken,0);assert.ok(offset>0&&offset<eaten);}
+   previous=offset;
+  }
+  assert.ok(Math.abs(previous-eaten)<1e-14);
+  assert.ok(audit(occupied).taken>0);
+  assert.equal(mouseCell(model).paid,0);
+  assert.ok(!mouseCell(model).catches);
+  assert.ok(Math.abs(model.duneBalance('mice'))<1e-12);
+  assert.ok(Math.abs(model.duneBalance('snakes'))<1e-12);
+ }
+ assert.deepEqual(copy.duneBudgets,original.duneBudgets);
+});
+
+test('repeat catches keep independent deadlines through cold spells and fixed daylight',()=>{
+ const model=new CoastalEcologySim();
+ const audit=auditHunts(model,[sector]);
+ const occupied=new Set([sector]);
+ const eaten=duneMeal(model,sector,'snakes',120);
+ for(let i=0;i<48;i++)advanceDunes(model,.25,cold,12,0);
+ duneMeal(model,sector,'snakes',120);
+ for(let i=0;i<144;i++)advanceDunes(model,.25,cold,12,0);
+ assert.equal(mouseCell(model).catches.length,1);
+ assert.equal(mouseCell(model).catches[0].remaining,12);
+ assert.equal(audit(occupied).offset,0);
+ advanceDunes(model,.25,warm,6.5,0);
+ const partial=audit(occupied);
+ assert.ok(partial.offset>0&&partial.offset<eaten);
+ assert.equal(partial.taken,0);
+ for(let i=0;i<96;i++)advanceDunes(model,.25,cold,12,0);
+ advanceDunes(model,.25,warm,6.5,0);
+ assert.ok(audit(occupied).taken>0);
+ assert.equal(audit(occupied).offset,partial.offset);
+ assert.equal(mouseCell(model).paid,0);
+});
+
+test('two catches sharing an expiry step cannot both replace the same minutes',()=>{
+ const model=new CoastalEcologySim();
+ const audit=auditHunts(model,[sector]);
+ const first=duneMeal(model,sector,'snakes',120);
+ quarterHour(model,sector);
+ advanceDunes(model,.125,cold,12);
+ const second=duneMeal(model,sector,'snakes',120);
+ advanceDunes(model,.25,warm,6.5);
+ const {offset,taken}=audit(new Set([sector]));
+ assert.equal(taken,0);
+ assert.ok(offset>0&&offset<first);
+ const cell=mouseCell(model);
+ assert.equal(cell.catches.length,1);
+ // The old credit covers the first half, the fresh one only the second.
+ assert.ok(Math.abs(cell.paid*.015/PATCH_COUNT-(second-offset/2))<1e-14);
 });
