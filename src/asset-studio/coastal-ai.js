@@ -1,3 +1,4 @@
+import {bedRevision,digging} from './fauna-contact.js';
 import {moleYield} from './coastal-mole-crabs.js';
 import {hopperYield} from './coastal-hoppers.js';
 import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduction.js';
@@ -61,11 +62,11 @@ const AQUATIC_SPECIES = new Set([
 
 function cachedLandHeight(a, land) {
  if (!land) return a.bedY ?? 0;
- const sandVer = land._sandTerrainRef?.version ?? 0;
+ const sandVer = bedRevision(land);
  if (land._sandTerrainRef || typeof land.shoreDistance === 'function') {
   const dx = a.x - (a._chx ?? 1e9);
   const dz = a.z - (a._chz ?? 1e9);
-  if (a._chLand === land && a._chSandVer === sandVer && dx * dx + dz * dz < 0.025 * 0.025) {
+  if (a._chLand === land && a._chSandVer === sandVer && dx === 0 && dz === 0) {
    return a._ch;
   }
  }
@@ -80,16 +81,14 @@ function cachedLandHeight(a, land) {
 
 function cachedGroundSupport(a, land, radius = 0.05, margin = 0.012) {
  if (!land) return a.bedY ?? 0;
- const sandVer = land._sandTerrainRef?.version ?? 0;
+ const sandVer = bedRevision(land);
  const dx = a.x - (a._gx ?? 1e9);
  const dz = a.z - (a._gz ?? 1e9);
- const thresh = Math.max(0.025, radius * 0.45);
+
  if (
   a._gLand === land &&
   a._gSandVer === sandVer &&
-  dx * dx + dz * dz < thresh * thresh &&
-  (a._gRad || 0) >= radius * 0.99 &&
-  (a._gMargin || 0) >= margin * 0.99
+  dx === 0 && dz === 0 && a._gRad === radius && a._gMargin === margin
  ) {
   if (land._sandTerrainRef || typeof land.shoreDistance === 'function') {
    return a._gSup;
@@ -130,7 +129,7 @@ function birdDuneSlope(a, land, footRadius = 0.24) {
   return out;
  }
  const supH = cachedGroundSupport(a, land, footRadius, 0.018);
- const sandVer = land._sandTerrainRef?.version ?? 0;
+ const sandVer = bedRevision(land);
  const yaw = a.yaw || 0;
  const dx = a.x - (a._bx ?? 1e9), dz = a.z - (a._bz ?? 1e9);
  if (
@@ -984,7 +983,7 @@ function aiMoleCrab(a, dt, ctx, isPlaced, s) {
  } else if (Math.abs(waveSurge) > 1.05 && inWash) {
   a.state = 'swash-riding';
   a.stateLabel = 'surfing swash wave';
-  a.burrowDepth = lerp(a.burrowDepth || 0, -0.004, Math.min(1, dt * 4.2));
+  a.burrowDepth = 0;
  } else {
   a.state = 'filter-feeding';
   a.stateLabel = 'filter-feeding in backwash';
@@ -992,11 +991,13 @@ function aiMoleCrab(a, dt, ctx, isPlaced, s) {
   if (inWash) grazeDiet(a, ctx, dt * 0.045);
  }
  const burFrac = clamp((a.burrowDepth || 0) / Math.max(0.004, a.height || 0.015), 0, 1);
- const supH = a.state === 'swash-riding' ? cachedGroundSupport(a, land, Math.max(0.025, (a.width || 0.02) * 0.8)) : bed;
- a.bedY = supH;
- a.y = (a.state === 'swash-riding' ? Math.max(bed, supH) : bed) + (a.height || 0.015) * (0.48 - 0.42 * burFrac);
  const tgtPitch = a.state === 'burrowing' ? 0.58 : a.state === 'filter-feeding' ? 0.28 : -0.06;
  a.pitch = lerp(a.pitch || 0, tgtPitch, Math.min(1, dt * 6));
+ const scale=a.sizeScale??1, height=(a.height||.015)*scale;
+ if(a.state==='swash-riding'){
+  const radius=.5*scale*Math.max(a.len||.02,a.width||.02);
+  a.y=cachedGroundSupport(a,land,radius,.0005)+.5*Math.hypot(height*Math.cos(a.pitch),scale*(a.len||.02)*Math.sin(a.pitch));
+ }else a.y=bed+height*(.48-.42*burFrac);
  a.yaw = Math.atan2(-INLAND_DIR_Z, -INLAND_DIR_X) + Math.sin(a.phase * 0.2) * 0.2;
  a.yawRate = wrapAngle(a.yaw - prevYaw) / Math.max(1e-3, dt);
 }
@@ -1305,10 +1306,12 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
   const supGh = cachedGroundSupport(a, land, (a.width || 0.04) * (a.sizeScale ?? 1) * 1.25);
   const rawGh = a._gRaw ?? land.height(a.x, a.z);
   a.bedY = (!isPlaced && a.alertStage === 3) ? rawGh : supGh;
+  const stance = (!isPlaced && a.alertStage === 3)
+   ? (rawGh - a.burrowDepth + (a.height || 0.025) * (a.sizeScale ?? 1) * 0.60)
+   : (supGh + (a.height || 0.025) * (a.sizeScale ?? 1) * 0.92);
+  a.y = stance + (a.crabRig?.comHeave || 0);
   stepCrabIK(a, dt, land, a.vx, a.vz, a.speed, a.alertStage === 2, a.alertStage, time);
-  a.y = (!isPlaced && a.alertStage === 3)
-   ? (rawGh - a.burrowDepth + (a.height || 0.025) * (a.sizeScale ?? 1) * 0.60 + (a.crabRig?.comHeave || 0))
-   : (supGh + (a.height || 0.025) * (a.sizeScale ?? 1) * 0.92 + (a.crabRig?.comHeave || 0));
+  a.y = stance + (a.crabRig?.comHeave || 0);
   a.yawRate = wrapAngle(a.yaw - prevYaw) / Math.max(1e-3, dt);
 }
 
@@ -1408,10 +1411,12 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
   const supGh = cachedGroundSupport(a, land, (a.width || 0.024) * (a.sizeScale ?? 1) * 1.25);
   const rawGh = a._gRaw ?? cachedLandHeight(a, land);
   a.bedY = (!isPlaced && a.alertStage === 3) ? rawGh : supGh;
+  const stance = (!isPlaced && a.alertStage === 3)
+   ? (rawGh - a.burrowDepth + (a.height || 0.014) * (a.sizeScale ?? 1) * 0.52)
+   : (supGh + (a.height || 0.014) * (a.sizeScale ?? 1) * 0.92);
+  a.y = stance + (a.crabRig?.comHeave || 0);
   stepCrabIK(a, dt, land, a.vx, a.vz, a.speed, a.alertStage === 2, a.alertStage, time);
-  a.y = (!isPlaced && a.alertStage === 3)
-   ? (rawGh - a.burrowDepth + (a.height || 0.014) * (a.sizeScale ?? 1) * 0.52 + (a.crabRig?.comHeave || 0))
-   : (supGh + (a.height || 0.014) * (a.sizeScale ?? 1) * 0.92 + (a.crabRig?.comHeave || 0));
+  a.y = stance + (a.crabRig?.comHeave || 0);
   a.yawRate = wrapAngle(a.yaw - prevYaw) / Math.max(1e-3, dt);
 }
 
@@ -1526,7 +1531,7 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
    const swimLift = a.pelagicSwim * 0.14;
    const targetY = a.state === 'hiding' ? supBed + effH * 0.68 : supBed + effH * 0.92 + swimLift;
    const clY = Math.min(waterNow - 0.08, Math.max(supBed + effH * 0.65, targetY));
-   a.y = lerp(a.y || clY, clY, 1 - Math.exp(-5.0 * dt));
+   a.y = Math.max(supBed+effH*.65,lerp(a.y || clY, clY, 1 - Math.exp(-5.0 * dt)));
   } else {
    a.y = supBed + effH * 0.90;
   }
@@ -3467,6 +3472,10 @@ const SPECIES_HANDLERS = {
  */
 export function updateAgentAI(a,dt,ctx,isPlaced=false){
  runAgentAI(a,dt,ctx,isPlaced);
+ // Movement and smoothing can finish on the uphill side of the starting sample.
+ if(ctx.land && a.alive!==false && !digging(a) && Number.isFinite(a.y)){
+  a.y=Math.max(a.y,cachedLandHeight(a,ctx.land)+.5*(a.height||0)*(a.sizeScale??1));
+ }
  advanceGaze(a,dt,ctx.time);
 }
 

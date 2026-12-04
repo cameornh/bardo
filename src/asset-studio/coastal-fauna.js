@@ -1,3 +1,4 @@
+import {digging,seatPose} from './fauna-contact.js';
 import {seabirdGuild} from './coastal-seabirds.js';
 import {chickMetabolism} from './coastal-reproduction.js';
 import {seedDuneSites,stepDuneSites,drawDunes} from './coastal-dune-fauna.js';
@@ -37,7 +38,7 @@ export function resolveEffectiveLand(land, physics) {
  proxy._baseLandForSand = base;
  proxy._sandTerrainRef = st;
  const bed=(base.faunaHeight??base.height).bind(base);
- proxy.height = (x, z) => bed(x,z) + (st.version === 0 ? 0 : st.offset(x, z));
+ proxy.height = (x, z) => bed(x,z) + (st.base?.driftHeight?.(x,z)??0) + (st.version === 0 ? 0 : st.offset(x, z));
  return proxy;
 }
 
@@ -2032,8 +2033,8 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  for(const rec of sim.sectorRecords?.values()??[]){
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment);
   if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment);
-  if(rec.mackerel)drawVisitors(rec.mackerel,cameraPos,maxDist,out,sim.land,pushEllipsoid,pushSegment);
-  if(rec.visitors)drawVisitors(rec.visitors,cameraPos,maxDist,out,groundContact?.land?groundContact:sim.land,pushEllipsoid,pushSegment);
+  if(rec.mackerel)drawVisitors(rec.mackerel,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null);
+  if(rec.visitors)drawVisitors(rec.visitors,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null);
  }
 
  // Terrestrial scavenged carcasses returned to detritus/wrack cycle
@@ -2055,12 +2056,14 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    const col = car.color || [0.56, 0.52, 0.48];
    const yaw = car.yaw || 0;
    const cY = Math.cos(yaw), sY = Math.sin(yaw);
-   const tb = terrainBasis(sim.land, car.x, car.z, cY, sY);
+   const first=out.length;
+   const tb = terrainBasis(displayBed, car.x, car.z, cY, sY);
    const cy = sim.land ? tb.h : car.y;
    pushEllipsoid(out, car.x + tb.nx * ht * 0.25, cy + tb.ny * ht * 0.25, car.z + tb.nz * ht * 0.25, tb.t1x * hl, tb.t1y * hl, tb.t1z * hl, tb.t2x * hw, tb.t2y * hw, tb.t2z * hw, ht / Math.max(1e-4, hw), col[0] * 0.82, col[1] * 0.78, col[2] * 0.74, (0.72 + 0.20 * nut) * fade, 0.22, 0.0, 0.78, 0.0, 0.0, 0.04);
    if (dist < 14) {
     pushEllipsoid(out, car.x - tb.t1x * hl * 0.25 + tb.nx * ht * 0.42, cy + tb.ny * ht * 0.42 - tb.t1y * hl * 0.25, car.z - tb.t1z * hl * 0.25 + tb.nz * ht * 0.42, tb.t1x * hl * 0.45, tb.t1y * hl * 0.45, tb.t1z * hl * 0.45, tb.t2x * hw * 0.55, tb.t2y * hw * 0.55, tb.t2z * hw * 0.55, 0.65, col[0] * 0.65, col[1] * 0.58, col[2] * 0.54, 0.68 * fade, 0.22, 0.0, 0.82, 0.0, 0.0, 0.02);
    }
+   if(groundContact?.land)seatPose(out,first,{...car,y:cy},displayBed,displayBed);
   }
  }
 
@@ -2085,12 +2088,14 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    const bdz = cameraPos ? rawA.burrowZ - cameraPos.z : 0;
    if (!cameraPos || (bdx * bdx + bdz * bdz) < (maxDist * 0.85) ** 2) {
     const br = rawA.burrowRadius || 0.03;
-    const tb = terrainBasis(sim.land, rawA.burrowX, rawA.burrowZ, 1, 0);
+    const tb = terrainBasis(displayBed, rawA.burrowX, rawA.burrowZ, 1, 0);
     const by = sim.land ? tb.h : (rawA.burrowY ?? rawA.y);
+    const rimStart=out.length;
     const rCol = br * 1.32, wCol = br * 1.24;
     const rHole = br * 0.72, wHole = br * 0.68;
     pushEllipsoid(out, rawA.burrowX - tb.nx * 0.001, by - tb.ny * 0.001, rawA.burrowZ - tb.nz * 0.001, tb.t1x * rCol, tb.t1y * rCol, tb.t1z * rCol, tb.t2x * wCol, tb.t2y * wCol, tb.t2z * wCol, 0.26, 0.56, 0.49, 0.37, 0.72 * fade, 0.48, 0, 0.80, 0.0, 0.0, -1.0);
     pushEllipsoid(out, rawA.burrowX + tb.nx * 0.002, by + tb.ny * 0.002, rawA.burrowZ + tb.nz * 0.002, tb.t1x * rHole, tb.t1y * rHole, tb.t1z * rHole, tb.t2x * wHole, tb.t2y * wHole, tb.t2z * wHole, 0.22, 0.05, 0.04, 0.03, 0.92 * fade, 0.28, 0, 0.85, 0.0, 0.0, -1.0);
+    if(groundContact?.land)for(let i=rimStart;i<out.length;i++)out[i].bedAligned=true;
    }
   }
 
@@ -2105,6 +2110,14 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
       wingSpan: (rawA.wingSpan || 0) * sc,
      }
    : rawA;
+  const first=out.length;
+  drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact);
+  if(groundContact?.land)seatPose(out,first,a,sim.land,displayBed);
+ }
+ return out;
+}
+
+function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
   const cosY = Math.cos(a.yaw), sinY = Math.sin(a.yaw);
   const fx = cosY, fz = sinY;
   const lx = -sinY, lz = cosY;
@@ -2134,7 +2147,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      pushSegment(out, a.x + pfx * hl * 0.82 + lx * s * hw * 0.22, a.y + pfy * hl * 0.82 + uy * ht * 0.25, a.z + pfz * hl * 0.82 + lz * s * hw * 0.22, a.x + pfx * (hl + antLen * 0.85) + lx * s * hw * 0.76, a.y + pfy * (hl + antLen) + uy * antLen * 0.62, a.z + pfz * (hl + antLen * 0.85) + lz * s * hw * 0.76, hw * 0.16, 0.82, 0.78, 0.66, 0.82 * dens, 0.24, 0, 0.55, 0.40, 0.0, 0.30, 0.06);
     }
    }
-   continue;
+   return;
   }
 
   if (a.speciesId === 'beach-hopper') {
@@ -2151,7 +2164,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      pushSegment(out, a.x + fx * hl * 0.72 + lx * s * hw * 0.30, a.y + ht * 0.30, a.z + fz * hl * 0.72 + lz * s * hw * 0.30, a.x + fx * hl * 1.46 + lx * s * hw * 0.92, a.y + ht * 0.88 + bp * hl * 0.42, a.z + fz * hl * 1.46 + lz * s * hw * 0.92, hw * 0.15, 0.68, 0.36, 0.24, 0.86 * dens, 0.18, 0, 0.7, 0.30, 0.0, 0.08, 0.05);
     }
    }
-   continue;
+   return;
   }
 
   if (a.speciesId === 'ghost-crab' || a.speciesId === 'fiddler-crab') {
@@ -2200,11 +2213,10 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      pushEllipsoid(out, a.x + lx * s * (hw + legSpan * 0.42), a.y - ht * 0.22, a.z + lz * s * (hw + legSpan * 0.42), lx * s * legSpan * 0.5, -ht * 0.45, lz * s * legSpan * 0.5, fx * hl * 0.68, 0, fz * hl * 0.68, 0.25, a.color[0] * 0.85, a.color[1] * 0.82, a.color[2] * 0.78, 0.92 * dens, 0.10, 0, 0.32, 0.0, shellTrans, 0.03);
     }
    }
-   continue;
+   return;
   }
 
   if (a.speciesId === 'blue-crab' || a.speciesId === 'speckled-crab') {
-   const startCrab=out.length;
    const isBlue = a.speciesId === 'blue-crab';
    const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
    const tiltP = a.pitch || 0, tiltR = a.roll || 0;
@@ -2246,16 +2258,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      pushEllipsoid(out, a.x + lx * s * hw * 0.72 + fx * hl * 0.92, a.y, a.z + lz * s * hw * 0.72 + fz * hl * 0.92, fx * hl * 0.65 + lx * s * hl * 0.35, 0, fz * hl * 0.65 + lz * s * hl * 0.35, lx * hw * 0.14, 0, lz * hw * 0.14, 0.8, a.accent[0], a.accent[1], a.accent[2], 0.96 * dens, 0.07, uw, 0.24, 0.0, 0.0, 0.04);
     }
    }
-   // The articulated feet already solve against local slope. Only transfer
-   // their residual offset between the physical bed and displayed sand.
-   if(displayBed && sim.land && (a.pelagicSwim||0)<.25){
-    const dy=displayBed.height(a.x,a.z)-sim.land.height(a.x,a.z);
-    for(let i=startCrab;i<out.length;i++){
-     out[i].cy+=dy;
-     out[i].bedAligned=true;
-    }
-   }
-   continue;
+   return;
   }
 
   if (a.speciesId === 'sand-gnat') {
@@ -2266,7 +2269,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
     const flutter = Math.sin(a.phase * 18.0 + a.id) * 0.42;
     pushEllipsoid(out, a.x, a.y + ht * 0.75, a.z, lx * ws, ws * flutter, lz * ws, fx * hl * 0.68, 0, fz * hl * 0.68, 0.22, a.accent[0], a.accent[1], a.accent[2], 0.58 * dens, 0.56, 0, 0.22, 0.08, 0.62, 0.10);
    }
-   continue;
+   return;
   }
 
   if (a.speciesId === 'kelp-fly') {
@@ -2281,7 +2284,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    for (const s of [-1, 1]) {
     pushSpanEllipsoid(out, a.x + fx * hl * 0.10, a.y + ht * 0.65, a.z + fz * hl * 0.10, a.x - fx * hl * 0.42 + lx * s * ws, a.y + ht * 0.65 + ws * flutter, a.z - fz * hl * 0.42 + lz * s * ws, fx * hl * 0.64, 0, fz * hl * 0.64, 0.20, a.accent[0], a.accent[1], a.accent[2], 0.62 * dens, 0.56, 0, 0.20, 0.10, 0.58, 0.10);
    }
-   continue;
+   return;
   }
 
   if (a.speciesId === 'bay-scallop') {
@@ -2308,7 +2311,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    }
    const jump=a.jetLift??0;
    seatOnBed(out,first,a,displayBed,.37*a.height+jump,Math.max(0,1-jump/.15));
-   continue;
+   return;
   }
 
   if (shorebirdForms[a.speciesId]) {
@@ -2327,17 +2330,17 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      if(skin)skin.y+=dy;
     }
    }
-   continue;
+   return;
   }
 
   if (a.speciesId === 'atlantic-stingray') {
    drawStingray(out,a,displayBed,detailFull,detailMid,dens,pushEllipsoid,pushSegment);
-   continue;
+   return;
   }
 
   if (a.speciesId === 'bonnethead-shark') {
    drawBonnethead(out,a,detailFull,dens,pushEllipsoid);
-   continue;
+   return;
   }
 
   if (a.speciesId === 'dragonlet') {
@@ -2358,7 +2361,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
     pushSpanEllipsoid(out, rfx, rfy, rfz, rfx + lx * s * ws * 1.04 + fx * hw * 0.25, rfy + fore * ws * 0.62, rfz + lz * s * ws * 1.04 + fz * hw * 0.25, fx * hw * 1.48, 0, fz * hw * 1.48, 0.14, 0.76, 0.82, 0.84, 0.60 * dens, 0.50, 0, 0.18, 0.10, 0.62, 0.12);
     pushSpanEllipsoid(out, rhx, rhy, rhz, rhx + lx * s * ws * 0.94 - fx * hw * 0.68, rhy + hind * ws * 0.58, rhz + lz * s * ws * 0.94 - fz * hw * 0.68, fx * hw * 1.68, 0, fz * hw * 1.68, 0.14, 0.74, 0.80, 0.82, 0.58 * dens, 0.52, 0, 0.18, 0.10, 0.62, 0.12);
    }
-   continue;
+   return;
   }
 
   // Size-scaled half-extents for juvenile -> adult growth & new small coastal fauna
@@ -2391,7 +2394,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
     pushSegment(out, a.x + fx * hl * 0.45, cy - ht * 0.15, a.z + fz * hl * 0.45, a.x + fx * hl * 0.92, cy - ht * 0.68, a.z + fz * hl * 0.92, hw * 0.26, 0.86, 0.81, 0.72, 0.86 * dens, 0.10, uw, 0.85, 0.28, 0.0, 0.0, 0.0);
     pushSegment(out, a.x - fx * hl * 0.45, cy + ht * 0.12, a.z - fz * hl * 0.45, a.x - fx * hl * 0.78, cy + ht * 0.55, a.z - fz * hl * 0.78, hw * 0.14, 0.88, 0.84, 0.76, 0.82 * dens, 0.12, uw, 0.9, 0.25, 0.0, 0.0, 0.01);
    }
-   continue;
+   return;
   }
 
   if (a.speciesId === 'hermit-crab') {
@@ -2432,7 +2435,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      }
     }
    }
-   continue;
+   return;
   }
 
   if (a.speciesId === 'tiger-beetle') {
@@ -2461,7 +2464,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      pushSegment(out, a.x + fx * hl * 0.82 + lx * side * hw * 0.25, by - ht * 0.02, a.z + fz * hl * 0.82 + lz * side * hw * 0.25, a.x + fx * hl * 1.12 + lx * side * hw * 0.05, by - ht * 0.08, a.z + fz * hl * 1.12 + lz * side * hw * 0.05, hw * 0.08, 0.88, 0.85, 0.72, 0.90 * dens, 0.06, uw, 0.85, 0.26, 0.05, 0.0, 0.02);
     }
    }
-   continue;
+   return;
   }
 
   if (a.speciesId === 'racerunner') {
@@ -2511,7 +2514,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
     }
    }
    joinBodySkin(out,firstLobe,a,detailFull);
-   continue;
+   return;
   }
 
   if (a.speciesId === 'grass-shrimp') {
@@ -2533,7 +2536,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      pushSegment(out, a.x + fx * hl * 0.58, a.y + ht * 0.15, a.z + fz * hl * 0.58, a.x - fx * hl * 0.65 + lx * (side+sweep) * hw * 1.9, a.y + ht * 0.42, a.z - fz * hl * 0.65 + lz * (side+sweep) * hw * 1.9, hw * 0.10, cA[0], cA[1], cA[2], 0.45 * dens, 0.14, uw, 0.9, 0.18, 0.0, 0.20, 0.02);
     }
    }
-   continue;
+   return;
   }
 
   if (a.speciesId === 'marsh-periwinkle') {
@@ -2548,7 +2551,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
      pushSegment(out, a.x + fx * hl * 0.42 + lx * side * hw * 0.22, by - ht * 0.45, a.z + fz * hl * 0.42 + lz * side * hw * 0.22, a.x + fx * hl * 0.78 + lx * side * hw * 0.46, by - ht * 0.15, a.z + fz * hl * 0.78 + lz * side * hw * 0.46, hw * 0.09, 0.66, 0.62, 0.54, 0.86 * dens, 0.10, uw, 0.9, 0.34, 0.0, 0.0, 0.0);
     }
    }
-   continue;
+   return;
   }
 
   const firstLobe=out.length;
@@ -2560,7 +2563,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
     const lift=Math.max(0,a.y-a.bedY-Math.max(.01,.46*a.height));
     seatOnBed(out,firstLobe,a,displayBed,.4*a.height+lift,Math.max(0,1-lift/.12));
    }
-   continue;
+   return;
   }
   const bank = a.roll || 0;
   const isAnchovy = a.speciesId === 'baitfish';
@@ -2602,8 +2605,6 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   }
   pitchFishLobes(out,firstLobe,a);
   joinBodySkin(out,firstLobe,a,detailFull);
- }
- return out;
 }
 
 function uploadEllipsoidInstance(buffers, idx, e) {
@@ -3054,23 +3055,23 @@ export class CoastalFaunaView {
     continue;
    }
    // Ground/water seat compensation so canonical bottom aligns nicely on terrain/water
+   const floor=this.groundContact?.land?this.groundContact:land;
    let py = link.y;
    if (link.medium === 'air' || link.airborne) {
-    const groundY = groundSupportHeight(land, link.x, link.z, 0.06);
+    const groundY = groundSupportHeight(floor, link.x, link.z, 0.06);
     py = Math.max(groundY + 0.14, link.y);
    } else if (link.speciesId==='bay-scallop'||link.speciesId==='atlantic-stingray'){
     // Library sculpt origins are at the sole, wild agents use body centres.
-    const floor=this.groundContact?.land?this.groundContact:land;
     const lift=link.speciesId==='bay-scallop' ? link.jetLift??0
      : Math.max(0,link.y-(link.bedY??link.y)-Math.max(.01,link.height*.31));
     py=floor.height(link.x,link.z)+lift;
    } else if (link.medium === 'submerged' || link.medium === 'swale-water') {
-    const bed = groundSupportHeight(land, link.x, link.z, Math.max(0.05, (link.width || 0.08) * 0.65));
+    const bed = groundSupportHeight(floor, link.x, link.z, Math.max(0.05, (link.width || 0.08) * 0.65));
     const wy = waterHeightAt(sea, land, link.x, link.z);
     py = wy - bed > 0.12 ? clamp(link.y, bed + 0.015, wy - 0.08) : bed + 0.014;
    } else {
-    const groundY = groundSupportHeight(land, link.x, link.z, Math.max(0.04, (link.width || 0.08) * 0.75));
-    py = groundY - (link.burrowDepth || 0) + (link.crabRig?.comHeave || 0);
+    const groundY = groundSupportHeight(floor, link.x, link.z, Math.max(0.04, (link.width || 0.08) * 0.75));
+    py = groundY - (digging(link)?link.burrowDepth || 0:0) + (link.crabRig?.comHeave || 0);
    }
    group.position.set(link.x, py, link.z);
    group.rotation.order = 'YXZ';

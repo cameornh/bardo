@@ -1,3 +1,4 @@
+import {seatPose} from './fauna-contact.js';
 import {FAUNA_SECTOR_M,localStock} from './coastal-food.js';
 import {passages} from './coastal-migration.js';
 import {canHunt} from './coastal-diets.js';
@@ -182,7 +183,7 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
 
 // Local axes are forward, vertical and across. Keep a continuous disc profile
 // on the ray and use backlighting with depth writes to avoid underwater halos.
-export function drawVisitors(visitors,camera,limit,out,land,oval,span){
+export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=null){
  for(const v of visitors){
   const r=v.size, distance=camera?hypot(camera.x-v.x,camera.y-v.y,camera.z-v.z):0;
   const reach=min(limit, r*185);
@@ -226,9 +227,7 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span){
      lobe(a,.033+.023*sin(i*4),side*.11*Math.sqrt(1-((a-.1)/.84)**2),.035,.022,.009,[.81,.51,.08]);
     }
    }
-   continue;
-  }
-  if(v.speciesId===ray){
+  }else if(v.speciesId===ray){
    // Broad oscillating wings. Near the sand the downstroke shallows
    // and the tips cup upward while the cephalic lobes unfold to feed.
    const back=[.258,.175,.102], edge=[.169,.108,.062],n=detail?15:8;
@@ -269,9 +268,10 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span){
      e.bedAligned=true;
     }
    }
-   continue;
+  }else{
+   drawDrifter(v,land,point,lobe,line,detail,close);
   }
-  drawDrifter(v,land,point,lobe,line,detail,close);
+  if(physical)seatPose(out,first,v,dry?land:physical,land);
  }
 }
 

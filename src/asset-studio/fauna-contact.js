@@ -1,0 +1,58 @@
+// Both sculpting and wind transport can move a stationary animal's foothold.
+export function bedRevision(land){
+ const sand=land?._sandTerrainRef;
+ return (sand?.version??0)+(sand?.base?.version??0);
+}
+
+export function digging(a){
+ if(a.carried)return false;
+ return a.state==='burrowing'||a.state==='burrowed'||a.state==='buried-resting'||a.state==='excavating'||
+  (a.speciesId==='mole-crab'&&a.state==='filter-feeding')||
+  (a.speciesId==='coquina-clam'&&a.state==='resting'&&a.burrowDepth>0);
+}
+
+// Project the three covariance axes used by the fauna shader onto the bed
+// normal. Check the actual support point too, in case it crosses a mesh seam.
+function penetration(e,bed,gx,gz){
+ const {ax,ay,az,sx,sy,sz,cx,cy,cz}=e;
+ let x=ay*sz-az*sy,y=az*sx-ax*sz,z=ax*sy-ay*sx;
+ const len=Math.sqrt(x*x+y*y+z*z);
+ const r=Math.max(.0001,Math.sqrt(sx*sx+sy*sy+sz*sz)*Math.max(.05,e.thirdRatio));
+ if(len>1e-6){const k=r/len;x*=k;y*=k;z*=k;}
+ else{x=z=0;y=r;}
+ const a=ay-gx*ax-gz*az,b=sy-gx*sx-gz*sz,c=y-gx*x-gz*z;
+ const h=Math.sqrt(a*a+b*b+c*c);
+ if(h<1e-9)return bed.height(cx,cz)-cy;
+ const dx=(ax*a+sx*b+x*c)/h,dz=(az*a+sz*b+z*c)/h;
+ return Math.max(bed.height(cx,cz)+h,bed.height(cx-dx,cz-dz)+(ay*a+sy*b+y*c)/h)-cy;
+}
+
+export function seatPose(out,start,a,physical,bed){
+ if(start===out.length||!bed||!physical)return;
+ const floor=bed.height(a.x,a.z);
+ const gap=a.y-physical.height(a.x,a.z);
+ const radius=Math.max(.004,a.size||0,.5*Math.max(a.width||0,a.len||0));
+ const near=a.y-floor<radius*2+.1||gap<radius*2+.1;
+ const weight=Math.min(1,Math.max(0,1-(gap-radius)/.14));
+ let shift=near&&!out[start].bedAligned?(floor-a.y+gap)*weight:0;
+ if(near&&!digging(a)){
+  // Walkers with no jump or swim phase need a planted contact even when
+  // the physical envelope includes a safety margin wider than their legs.
+  if(!a.carried&&!a.airborne&&(a.speciesId==='ghost-crab'||a.speciesId==='fiddler-crab'||a.speciesId==='hermit-crab'))shift=-Infinity;
+  const d=Math.min(.05,radius);
+  const gx=(bed.height(a.x+d,a.z)-bed.height(a.x-d,a.z))/(2*d);
+  const gz=(bed.height(a.x,a.z+d)-bed.height(a.x,a.z-d))/(2*d);
+  for(let i=start;i<out.length;i++){
+   shift=Math.max(shift,penetration(out[i],bed,gx,gz));
+  }
+ }
+ // One translation preserves joints. Never feed display LOD back into AI.
+ let skin;
+ for(let i=start;i<out.length;i++){
+  const e=out[i];
+  e.bedAligned=true;
+  e.cy+=shift;
+  skin??=e.trunk;
+ }
+ if(skin)skin.y+=shift;
+}

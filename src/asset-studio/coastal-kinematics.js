@@ -1,3 +1,4 @@
+import {bedRevision} from './fauna-contact.js';
 // Analytical inverse kinematics, decentralized arthropod gait coordination,
 // and Lighthill / C-start aquatic propulsion for St. Andrews / Shell Island fauna.
 //
@@ -167,11 +168,11 @@ const _bipedAY = new Float32Array(2);
 const _bipedAZ = new Float32Array(2);
 const _bipedDrifts = new Float32Array(2);
 
-function cachedHeightAt(cache, land, x, z, thresh = 0.02) {
- const sandVer = land._sandTerrainRef?.version ?? 0;
+function cachedHeightAt(cache, land, x, z) {
+ const sandVer = bedRevision(land);
  const dx = x - (cache._hx ?? 1e9);
  const dz = z - (cache._hz ?? 1e9);
- if (cache._hLand === land && cache._hSandVer === sandVer && dx * dx + dz * dz < thresh * thresh) {
+ if (cache._hLand === land && cache._hSandVer === sandVer && dx === 0 && dz === 0) {
   return cache._hy;
  }
  const h = land.height(x, z);
@@ -321,7 +322,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
 
  const swimBlend = clamp(agent.pelagicSwim || 0, 0, 1);
  rig.pelagicSwim = swimBlend;
- const sandVer = land ? (land._sandTerrainRef?.version ?? 0) : -1;
+ const sandVer = land ? (bedRevision(land)) : -1;
  const isFiddler = agent.speciesId === 'fiddler-crab';
  const isMaleFiddler = isFiddler && agent.sex === 'M';
  const state = agent.state || 'active';
@@ -387,8 +388,8 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
    claw.tipZ = bodyZ + b.lz * tpS + b.fz * tpF + b.uz * tpU;
    if (groundedClampStatic) {
     const cClr = Math.max(0.002, hw * 0.22);
-    const elG = cachedHeightAt(claw._elCache ??= {}, land, claw.elX, claw.elZ, 0.02);
-    const tpG = cachedHeightAt(claw._tpCache ??= {}, land, claw.tipX, claw.tipZ, 0.02);
+    const elG = cachedHeightAt(claw._elCache ??= {}, land, claw.elX, claw.elZ);
+    const tpG = cachedHeightAt(claw._tpCache ??= {}, land, claw.tipX, claw.tipZ);
     claw.elY = Math.max(claw.elY, elG + cClr);
     claw.tipY = Math.max(claw.tipY, tpG + cClr);
    }
@@ -408,7 +409,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
    const leg = legs[i];
    const rx = bodyX + b.lx * leg.restSide + b.fx * leg.restFwd;
    const rz = bodyZ + b.lz * leg.restSide + b.fz * leg.restFwd;
-   const ry = land ? cachedHeightAt(leg._tCache ??= {}, land, rx, rz, 0.015) : (agent.bedY ?? bodyY - ht);
+   const ry = land ? cachedHeightAt(leg._tCache ??= {}, land, rx, rz) : (agent.bedY ?? bodyY - ht);
    leg.footX = leg.startX = leg.targetX = rx;
    leg.footY = leg.startY = leg.targetY = ry;
    leg.footZ = leg.startZ = leg.targetZ = rz;
@@ -433,7 +434,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
   const az = bodyZ + b.lz * leg.restSide + b.fz * leg.restFwd + vz * velLead;
   const ay = swimBlend > 0.25
    ? bodyY - ht * 0.35
-   : (land ? cachedHeightAt(leg._tCache ??= {}, land, ax, az, Math.max(0.012, hw * 0.2)) + Math.max(0.002, hw * 0.16) : (agent.bedY ?? bodyY - ht));
+   : (land ? cachedHeightAt(leg._tCache ??= {}, land, ax, az) + Math.max(0.002, hw * 0.16) : (agent.bedY ?? bodyY - ht));
 
   targetsX[i] = ax;
   targetsY[i] = ay;
@@ -505,7 +506,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
     } else {
      leg.footX = lerp(leg.footX, targetsX[i], 0.45);
      leg.footZ = lerp(leg.footZ, targetsZ[i], 0.45);
-     leg.footY = land ? cachedHeightAt(leg._fCache ??= {}, land, leg.footX, leg.footZ, 0.012) : targetsY[i];
+     leg.footY = land ? cachedHeightAt(leg._fCache ??= {}, land, leg.footX, leg.footZ) : targetsY[i];
     }
    }
   }
@@ -562,19 +563,29 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
   const leg = legs[i];
   if (!leg.inSwing) supportCount++;
   if (groundedClamp) {
-   leg.footY = Math.max(leg.footY, cachedHeightAt(leg._fCache ??= {}, land, leg.footX, leg.footZ, 0.012) + footClear);
+   leg.footY = Math.max(leg.footY, cachedHeightAt(leg._fCache ??= {}, land, leg.footX, leg.footZ) + footClear);
   }
   const poleX = b.ux * 1.45 + b.lx * (leg.side * 0.45);
   const poleY = b.uy * 1.45 + b.ly * (leg.side * 0.45);
   const poleZ = b.uz * 1.45 + b.lz * (leg.side * 0.45);
   solveTwoLinkIK(leg.hipX, leg.hipY, leg.hipZ, leg.footX, leg.footY, leg.footZ, leg.L1, leg.L2, poleX, poleY, poleZ, _ik);
+  // Reach limiting can move the foot uphill. Shorten the stride and solve
+  // both links together so a corrected contact never stretches a limb.
+  if (groundedClamp) {
+   for (let retry=0; retry<3; retry++) {
+    const floor=cachedHeightAt(leg._fCache,land,_ik.fx,_ik.fz);
+    if (_ik.fy>=floor && _ik.ky>=land.height(_ik.kx,_ik.kz)) break;
+    const x=lerp(_ik.fx,leg.hipX,.35), z=lerp(_ik.fz,leg.hipZ,.35);
+    const y=Math.max(_ik.fy,land.height(x,z)+footClear);
+    solveTwoLinkIK(leg.hipX,leg.hipY,leg.hipZ,x,y,z,leg.L1,leg.L2,0,1,0,_ik);
+   }
+  }
   leg.kneeX = _ik.kx;
   leg.kneeY = _ik.ky;
   leg.kneeZ = _ik.kz;
   leg.footX = _ik.fx;
   leg.footY = _ik.fy;
   leg.footZ = _ik.fz;
-
   if (!leg.inSwing && swimBlend <= 0.25) {
    if (leg.side < 0) { leftY += leg.footY; leftN++; }
    else { rightY += leg.footY; rightN++; }
@@ -649,8 +660,8 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
   claw.tipZ = bodyZ + b.lz * tpS + b.fz * tpF + b.uz * tpU;
   if (groundedClamp) {
    const cClr = Math.max(0.002, hw * 0.22);
-   claw.elY = Math.max(claw.elY, cachedHeightAt(claw._elCache ??= {}, land, claw.elX, claw.elZ, 0.015) + cClr);
-   claw.tipY = Math.max(claw.tipY, cachedHeightAt(claw._tpCache ??= {}, land, claw.tipX, claw.tipZ, 0.015) + cClr);
+   claw.elY = Math.max(claw.elY, cachedHeightAt(claw._elCache ??= {}, land, claw.elX, claw.elZ) + cClr);
+   claw.tipY = Math.max(claw.tipY, cachedHeightAt(claw._tpCache ??= {}, land, claw.tipX, claw.tipZ) + cClr);
   }
  }
  rig._lastBX = bodyX;
@@ -804,7 +815,7 @@ export function stepBipedIK(agent, dt, land, vx, vz, speed, airborne, probing, t
   leg.hipZ = agent.z + b.lz * leg.hipSide + b.fz * leg.hipFwd;
   ax[i] = agent.x + b.lx * leg.hipSide + vx * velLead;
   az[i] = agent.z + b.lz * leg.hipSide + vz * velLead;
-  ay[i] = (land ? cachedHeightAt(leg._tCache ??= {}, land, ax[i], az[i], 0.015) : (agent.bedY ?? agent.y - legH)) + footClr;
+  ay[i] = (land ? cachedHeightAt(leg._tCache ??= {}, land, ax[i], az[i]) : (agent.bedY ?? agent.y - legH)) + footClr;
   if (leg.inSwing) {
    swingCount++;
    leg.swingT += dt / Math.max(0.04, leg.swingDur);
@@ -817,7 +828,7 @@ export function stepBipedIK(agent, dt, land, vx, vz, speed, airborne, probing, t
     const u = smoothstep(leg.swingT);
     leg.footX = lerp(leg.startX, ax[i], u);
     leg.footZ = lerp(leg.startZ, az[i], u);
-    const swingGround = land ? cachedHeightAt(leg._sCache ??= {}, land, leg.footX, leg.footZ, 0.015) + footClr : leg.startY;
+    const swingGround = land ? cachedHeightAt(leg._sCache ??= {}, land, leg.footX, leg.footZ) + footClr : leg.startY;
     leg.footY = Math.max(swingGround, lerp(leg.startY, ay[i], u) + Math.sin(Math.PI * leg.swingT) * leg.swingLift);
    }
   } else {
@@ -844,7 +855,7 @@ export function stepBipedIK(agent, dt, land, vx, vz, speed, airborne, probing, t
   const leg = legs[i];
   if (!leg.inSwing) sup++;
   if (land) {
-   const sole=(agent.onPerch?land.height(leg.footX,leg.footZ):cachedHeightAt(leg._fCache ??= {},land,leg.footX,leg.footZ,.015))+footClr;
+   const sole=(agent.onPerch?land.height(leg.footX,leg.footZ):cachedHeightAt(leg._fCache ??= {},land,leg.footX,leg.footZ))+footClr;
    leg.footY=leg.inSwing?Math.max(leg.footY,sole):sole;
   }
   // Avian intertarsal "backward knee": pole points strongly backward (-forward) + slightly upward
@@ -1060,7 +1071,7 @@ export function solveLizardSpine(agent, dt, speed, turnRate, land = null) {
   node.offset = lat;
   node.x = agent.x + fx * alongOffset + lx * lat;
   node.z = agent.z + fz * alongOffset + lz * lat;
-  const sandVer = land ? (land._sandTerrainRef?.version ?? 0) : 0;
+  const sandVer = land ? (bedRevision(land)) : 0;
   let gh;
   if (land) {
    const ndx = node.x - (node._gx ?? 1e9), ndz = node.z - (node._gz ?? 1e9);
