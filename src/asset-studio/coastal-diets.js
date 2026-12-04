@@ -1,5 +1,5 @@
 import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
-import {isHunter} from './coastal-hunter-budget.js';
+import {isHunter,hunterTurnover} from './coastal-hunter-budget.js';
 import {predators,hunterSpecies} from './coastal-predators.js';
 import {localStock} from './coastal-food.js';
 // Relative diet shares. Species sharing a regional stock can use different foods.
@@ -79,8 +79,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   if(removed){
    // Stocks are normalized indices with different turnover rates.
    // These sparse predators represent fewer mouths per stock unit.
-   const turnover=guild==='beachHoppers'?.62:guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?.04:key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
-   const mouths=guild==='rays'||guild==='coastalSharks'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
+   const turnover=guild==='beachHoppers'?.62:guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?hunterTurnover(guild):key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
+   const mouths=guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
    const demand=mouths*rate*turnover;
    const credit=credits?.[key];
    if(credit && h>0){

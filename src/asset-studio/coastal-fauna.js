@@ -605,6 +605,10 @@ export class CoastalFaunaSim {
   const seaLevel = land.climate?.seaLevelOffset ?? 0;
   const salt = band === 'bay' ? 911 : 101;
   const rng = makeRng(sectorHash(this.seed, land.seed || 7, sectorIdx, salt));
+  // Sparse patrols often have one candidate. Stagger their stock thresholds
+  // across sectors without consuming the stream used for positions and sizes.
+  const patrolRank = (i,count,offset) =>
+   (i + makeRng(sectorHash(this.seed, land.seed || 7, sectorIdx, salt + offset))()) / count;
   const aStart = sectorIdx * FAUNA_SECTOR_M;
   const aEnd = aStart + FAUNA_SECTOR_M;
   const aMid = (aStart + aEnd) * 0.5;
@@ -756,7 +760,7 @@ export class CoastalFaunaSim {
     const x = pt.x + lerp(-1.5, 1.5, rng()), z = pt.z + lerp(-1.5, 1.5, rng());
     const sup = land.height(x,z);
     const disc = lerp(0.26, 0.36, rng());
-    pushAgent({speciesId: 'atlantic-stingray', guild: 'rays', commonName: 'Atlantic Stingray', scientific: 'Hypanus sabinus', rank: (i + 0.3) / Math.max(1, n), len: disc * 1.15, width: disc, height: disc * 0.13, color: [0.42, 0.34, 0.20], accent: [0.76, 0.72, 0.60], x, y: sup + disc * .13*.31, z, bedY: sup, homeX: pt.x, homeZ: pt.z, shelterX: pt.x, shelterZ: pt.z, homeAlong: aMid, state: 'buried-resting', stateLabel: 'resting on bay sand pocket'});
+    pushAgent({speciesId: 'atlantic-stingray', guild: 'rays', commonName: 'Atlantic Stingray', scientific: 'Hypanus sabinus', rank: patrolRank(i,n,2), len: disc * 1.15, width: disc, height: disc * 0.13, color: [0.42, 0.34, 0.20], accent: [0.76, 0.72, 0.60], x, y: sup + disc * .13*.31, z, bedY: sup, homeX: pt.x, homeZ: pt.z, shelterX: pt.x, shelterZ: pt.z, homeAlong: aMid, state: 'buried-resting', stateLabel: 'resting on bay sand pocket'});
    });
    if (hamBasins.length) {
     addSub(Math.round(rateFor('fiddler-crab') * 0.6), (i, n) => {
@@ -1196,7 +1200,7 @@ export class CoastalFaunaSim {
    const disc = lerp(0.26, 0.36, rng());
    pushAgent({
     speciesId: 'atlantic-stingray', guild: 'rays', commonName: 'Atlantic Stingray', scientific: 'Hypanus sabinus',
-    rank: (i + 0.3) / Math.max(1, nRay), len: disc * 1.15, width: disc, height: disc * 0.13,
+    rank: patrolRank(i,nRay,2), len: disc * 1.15, width: disc, height: disc * 0.13,
     color: [0.42, 0.34, 0.20], accent: [0.76, 0.72, 0.60],
     x, y: Math.min(supBed+disc*.11,water-.12), z, bedY: supBed,
     homeAlong: along, shelterX: x, shelterZ: z,
@@ -1215,7 +1219,7 @@ export class CoastalFaunaSim {
     const len = lerp(0.48, 0.62, rng());
     pushAgent({
      speciesId: 'bonnethead-shark', guild: 'coastalSharks', commonName: 'Juvenile Bonnethead Shark', scientific: 'Sphyrna tiburo',
-     rank: (i + 0.3) / Math.max(1, nShark), len, width: len * 0.24, height: len * 0.20,
+     rank: patrolRank(i,nShark,3), len, width: len * 0.24, height: len * 0.20,
      color: [0.32, 0.31, 0.27], accent: [0.78, 0.78, 0.74],
      x, y: clamp(lerp(supBed + 0.22, water - 0.18, 0.5), supBed + 0.14, water - 0.16), z, bedY: supBed,
      homeAlong: along, speed: 0.74, state: 'cruising', stateLabel: 'ram-ventilating coastal cruise',

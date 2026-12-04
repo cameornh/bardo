@@ -427,7 +427,8 @@ export class CoastalEcologySim {
   // Feces and rejected particles stay available to the decomposer community.
   // Worms carried ashore are already debited in bedMeals. Their waste
   // goes to the dune and litter pools during bird settlement.
-  const marineMeals=bedMeals-birdMeals.shorebirds.bedWorms;
+  // Resident ray waste is deposited once by settleHunters.
+  const marineMeals=bedMeals-birdMeals.shorebirds.bedWorms-hunterMeals.rays.bedWorms;
   const biodeposits=.32*filtered+.36*marineMeals+moles.waste+moles.mortality+swimmers.waste+swimmers.mortality;
   const excretion=.26*marineMeals;
 
@@ -497,7 +498,6 @@ export class CoastalEcologySim {
   const hypoxiaLoss = C.swaleDO < 0.38 ? 0.08 * (0.38 - C.swaleDO) / 0.38 : 0;
   const birds={};
   for(const k in birdMeals)birds[k]=seabirdRates(k,N,birdMeals[k]);
-  const warmSea = 0.75 + 0.25 * f.season.pelagicWarmth;
 
   const hunters={};
   for(const guild in hunterMeals){
@@ -573,18 +573,8 @@ export class CoastalEcologySim {
    shorebirds: birds.shorebirds.growth,
    laughingGulls: birds.laughingGulls.growth,
    royalTerns: birds.royalTerns.growth,
-   rays: stepGuild(
-    N.rays,
-    0.68 * wtf * warmSea * intake.rays,
-    0.16,
-    0.20
-   ),
-   coastalSharks: stepGuild(
-    N.coastalSharks,
-    0.64 * wtf * warmSea * intake.coastalSharks,
-    0.17,
-    0.22
-   )
+   rays: hunters.rays.growth,
+   coastalSharks: hunters.coastalSharks.growth
   };
   for(const guild in dN)dN[guild]-=removed[guild]??0;
   return {
@@ -851,7 +841,7 @@ export class CoastalEcologySim {
    consumer=legacyConsumer(source);
    if(this.guilds.seabirds>=5)efficiency=0;
   }
-  if((consumer==='rays'||consumer==='coastalSharks'||consumer==='swimmingCrabs'||consumer==='moleCrabs'||consumer==='ghostCrabs'||consumer==='beachHoppers'||isHunter(consumer)||this.seabirdBudgets[consumer]) && this.guilds[consumer]<=.02)return 0;
+  if((consumer==='swimmingCrabs'||consumer==='moleCrabs'||consumer==='ghostCrabs'||consumer==='beachHoppers'||isHunter(consumer)||this.seabirdBudgets[consumer]) && this.guilds[consumer]<=.02)return 0;
   if(source==='marineOxygen'||source==='marineNutrients')return 0;
   const carrion = source === 'detritusPool';
   const insect = stage && this.insects[source];
@@ -863,7 +853,7 @@ export class CoastalEcologySim {
   let amount = Math.min(requested, Math.max(0,pool[source]*units - (insect ? 0 : carrion ? .05 : .02)));
   if(sector && insect)amount=takeStage(this,stageKey,sector,amount,units);
   else if(sector)amount=-changeFood(this,source,sector,-amount);
-  else if((source==='swimmingCrabs'||source==='moleCrabs'||source==='ghostCrabs'||source==='beachHoppers'||this.seabirdBudgets[source]) && amount===pool[source]-.02)pool[source]=.02;
+  else if((isHunter(source)||source==='swimmingCrabs'||source==='moleCrabs'||source==='ghostCrabs'||source==='beachHoppers'||this.seabirdBudgets[source]) && amount===pool[source]-.02)pool[source]=.02;
   else pool[source] -= amount/units;
   if(!(amount>0))return 0;
   if(dietFor(consumer)?.[source]){
@@ -1056,7 +1046,7 @@ export class CoastalEcologySim {
     this.marineBudget.opening+=.02;
    }
   }
-  this.hunterBudgets={...startHunters(this),...snapshot.hunterBudgets};
+  this.hunterBudgets={...startHunters(this,undefined,true),...snapshot.hunterBudgets};
   for(const b of Object.values(this.hunterBudgets)){
    b.recruits??=b.hatch;
    b.larvae??=0;

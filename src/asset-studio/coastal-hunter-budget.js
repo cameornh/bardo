@@ -5,7 +5,14 @@ import {reserve} from './coastal-food.js';
 // Approximate spawning windows from FWC Regional Holistic Fisheries Management
 // and TPWD Southern Flounder. Accelerated rates in normalized stock units.
 // The offshore compartment covers seasonal movement, not a second food web.
+// These two stocks exchange residents with adjacent waters. No egg or
+// plankton-dependent larval stage. Keep their existing crab encounter rate.
+const residents={
+ rays:{maintenance:.006,crowding:.024,winter:3},
+ coastalSharks:{maintenance:.005,crowding:.022,winter:16}
+};
 const life={
+ ...residents,
  redDrum:{start:213,end:365,maintenance:.0021,crowding:.0042},
  spottedSeatrout:{start:60,end:334,maintenance:.0024,crowding:.0044},
  // Juveniles forage in the surf. Offshore adults supply eggs and a delayed
@@ -13,17 +20,18 @@ const life={
  surfFish:{start:121,end:304,maintenance:.0022,crowding:.007,offshore:true,nurseryDays:28},
  southernFlounder:{start:305,end:59,maintenance:.0023,crowding:.0042,offshore:true}
 };
-const stocks=[...hunterSpecies,{guild:'surfFish'}];
+const stocks=[...hunterSpecies,{guild:'surfFish'},...Object.keys(residents).map(guild=>({guild,winter:residents[guild].winter}))];
+export const hunterTurnover=guild=>Object.hasOwn(residents,guild)?.19:.04;
 export const isHunter=guild=>Object.hasOwn(life,guild);
 export const hunterYield=.35;
 
-export function startHunters(eco,prior){
+export function startHunters(eco,prior,restoring=false){
  const budgets={};
  for(const {guild} of stocks){
-  const shelf=prior?.[guild]?.shelf??.45,eggs=prior?.[guild]?.eggs??0;
+  const shelf=prior?.[guild]?.shelf??(restoring && Object.hasOwn(residents,guild)?0:.45),eggs=prior?.[guild]?.eggs??0;
   const larvae=prior?.[guild]?.larvae??0;
   budgets[guild]={opening:eco.guilds[guild]-reserve(guild),openingShelf:shelf,openingEggs:eggs,
-   shelf,eggs,larvae,openingLarvae:larvae,recruits:0,background:{},observed:{},respiration:0,mortality:0,predation:0,waste:0,
+   shelf,eggs,larvae,openingLarvae:larvae,recruits:0,background:{baitfish:0},observed:{baitfish:0},respiration:0,mortality:0,predation:0,waste:0,
    arrivals:0,departures:0,spawn:0,hatch:0,failed:0,overflow:0};
  }
  return budgets;
@@ -67,7 +75,7 @@ export function settleHunters(eco,h,f,rates){
   b.mortality+=h*q.mortality;
   b.waste+=h*q.waste;
   const floor=reserve(guild),stock=eco.guilds[guild]-floor;
-  const season=p.start<=p.end?day>=p.start && day<=p.end:day>=p.start || day<=p.end;
+  const season=p.start!==undefined && (p.start<=p.end?day>=p.start && day<=p.end:day>=p.start || day<=p.end);
   // Shore juvenile meals cannot pay for offshore adult reproduction.
   const potential=season?(p.offshore?b.shelf:stock)*.002*dt:0;
   const spawn=p.nurseryDays?potential:Math.min(potential,h*q.feeding*.04);
