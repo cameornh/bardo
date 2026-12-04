@@ -1,7 +1,7 @@
 import {airPathGLSL} from './coastal-clouds.js';
 import * as THREE from 'three';
 import {CoastalHeat,coastalRefractionGLSL} from './coastal-heat.js';
-import {BED_SIDE,columnGLSL,updateWaterColumn} from './coastal-water-column.js';
+import {BED_SIDE,planktonPigment,columnGLSL,updateWaterColumn} from './coastal-water-column.js';
 import {medium} from './water-optics.js';
 
 export class WaterCapture{
@@ -14,7 +14,7 @@ export class WaterCapture{
   this.lastCamera=new THREE.Matrix4();this.lastProjection=new THREE.Matrix4();this.nextReflection=-Infinity;this.frame=0;this.mirrorFrame=-2;this.direction=new THREE.Vector3();this.clearColor=new THREE.Color();
   this.u=uniforms;this.bounds=new THREE.Box3();this.partBounds=new THREE.Box3();
   Object.assign(uniforms,{
-   columnState:{value:new THREE.Vector4()},columnBed:{value:new Float32Array(BED_SIDE**2)},columnOrigin:{value:new THREE.Vector2()},
+   columnPigment:{value:0},columnState:{value:new THREE.Vector4()},columnBed:{value:new Float32Array(BED_SIDE**2)},columnOrigin:{value:new THREE.Vector2()},
    columnFlux:{value:null},columnFluxOrigin:{value:new THREE.Vector2()},columnFocus:{value:0},
    boundsMin:{value:new THREE.Vector3()},boundsMax:{value:new THREE.Vector3()},skyColor:{value:new THREE.Color()},bulkDepth:{value:this.bulk.depthTexture},bulkColor:{value:this.bulk.texture},
    sceneColor:{value:this.source.texture},sceneDepth:{value:this.source.depthTexture},
@@ -111,6 +111,7 @@ export class WaterCapture{
   u.inverseProjection.value.copy(camera.projectionMatrixInverse);
   u.finiteBed.value=!!view.garden;
   u.submerged.value=Number(!!sea&&camera.position.y<sea.height(camera.position.x,camera.position.z)&&(!view.garden||camera.position.y>(view.activePhysics?.sandTerrain??view.sand).height(camera.position.x,camera.position.z)));
+  u.columnPigment.value=planktonPigment(view.garden?.ecology?.resources?.phytoplankton);
   u.columnState.value.set(sea?.seaLevel??0,sea?.organicLoad??0,.85+.095*Math.min(22,sea?.speed??0),0);
   if(sea&&view.garden)updateWaterColumn(u,view.activePhysics?.sandTerrain??view.sand,camera.position);
   if(view.garden&&u.submerged.value){

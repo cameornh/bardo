@@ -28,16 +28,24 @@ export const bedGLSL=/* glsl */`
   return mix(mix(columnBed[k],columnBed[k+1],f.x),mix(columnBed[k+${BED_SIDE}],columnBed[k+${BED_SIDE+1}],f.x),f.y);
  }
 `;
+// Ecology reports relative biomass, with one representing the reference stock.
+// This is an optical response curve, not a conversion to chlorophyll units.
+export function planktonPigment(stock=1){
+ const t=Math.min(1,Math.max(0,(stock-1)/1.25));
+ return t*t*(3-2*t);
+}
+
 export const waterCoefficientsGLSL=/* glsl */`
+ uniform float columnPigment;
  vec3 coastalAbsorption(){
   vec3 filterColor=color/max(.001,max(color.r,max(color.g,color.b)));
   vec3 dissolved=columnState.y*vec3(.010,.025,.10);
-  return (vec3(.175,.039,.026)+absorption*(1.-.89*sqrt(filterColor))*.47+dissolved)*(.48+.72*opacity);
+  return (vec3(.175,.039,.026)+absorption*(1.-.89*sqrt(filterColor))*.47+dissolved+columnPigment*vec3(.42,.045,.44))*(.48+.72*opacity);
  }
  vec3 coastalScattering(float silt,float organics){
   vec3 filterColor=color/max(.001,max(color.r,max(color.g,color.b)));
   vec3 tint=mix(vec3(.53,1.,.98),sqrt(filterColor),.34);
-  return scattering*(tint*(.19+.94*organics)+vec3(1.,.93,.78)*1.25*silt);
+  return scattering*(columnPigment*vec3(.33,1.28,.83)+tint*(.19+.94*organics)+vec3(1.,.93,.78)*1.25*silt);
  }`;
 export const columnGLSL=bedGLSL+waterCoefficientsGLSL+/* glsl */`
  uniform sampler2D columnFlux;
@@ -47,8 +55,12 @@ export const columnGLSL=bedGLSL+waterCoefficientsGLSL+/* glsl */`
   float distanceM=min(travel,80.);
   vec3 trans=vec3(1.),sum=vec3(0.);
   vec3 upRay=-refract(-toLight,vec3(0,1,0),1./max(1.001,ior));
-  float forward=max(0.,dot(ray,upRay));
-  float phase=.32+1.75*pow(forward,6.);
+  float forward=clamp(dot(ray,upRay),0.,1.);
+  // Forward scatter around the refracted beam. The long sight lines
+  // outside the window lose contrast as suspended biomass increases.
+  float phase=mix(.32,.085,columnPigment)+1.75*pow(forward,6.)
+              +(1.3+5.5*columnPigment)*pow(forward,40.)
+              +(2.+12.*columnPigment)*pow(forward,105.);
   vec3 absorb=coastalAbsorption();
   float last=0.;
   for(int i=1;i<=4;i++){
@@ -68,7 +80,7 @@ export const columnGLSL=bedGLSL+waterCoefficientsGLSL+/* glsl */`
     focus+=edge*columnFocus*clamp(depth/focusDepth,0.,1.)*(gain-1.);
    }
    vec3 downT=exp(-extinction*depth/max(.25,upRay.y));
-   vec3 source=ambient*vec3(.56,1.,.78)*exp(-vec3(.16,.074,.06)*depth)+key*(max(0.,toLight.y)*phase*focus*cover)*downT;
+   vec3 source=ambient*(1.-.62*columnPigment)*vec3(.56,1.,.78)*exp(-vec3(.16,.074,.06)*depth)+key*(max(0.,toLight.y)*phase*focus*cover)*downT;
    sum+=trans*(1.-stepT)*(scatter/extinction)*source;
    trans*=stepT;
   }

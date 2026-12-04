@@ -57,3 +57,31 @@ export function bubbleEmitter(sea,eye,write){
  }
  return plume;
 }
+
+// Two advected populations, evaluated in a moving coordinate system.
+// Only enumerate the cells near the eye. The extra margin accommodates
+// lateral sway and makes particles invisible before a cell drops out.
+export const MAX_SUSPENSION=2*11**3;
+export function visitSuspension(sea,eye,pigment,write){
+ const t=sea.time,wind=clamp(sea.speed/12),organic=clamp(sea.organicLoad??0);
+ for(let kind=0;kind<2;kind++){
+  const ox=.028*t+.12*Math.sin(.52*t),oz=.017*t+.09*Math.sin(.43*t);
+  const oy=(kind?.092:-.012)*t;
+  const cx=Math.floor(eye.x-ox),cy=Math.floor(eye.y-oy),cz=Math.floor(eye.z-oz);
+  for(let i=cx-5;i<=cx+5;i++)for(let j=cy-5;j<=cy+5;j++)for(let k=cz-5;k<=cz+5;k++){
+   // Mix coordinates in sequence so opposite octants do not repeat.
+   const row=Math.imul(Math.imul(i+31,73856093)+j,19349663);
+   const id=Math.imul(row+k,83492791)+Math.imul(kind,2654435761);
+   const weight=clamp(6*((kind?.18+.60*wind:.47+.41*pigment+.12*organic)-random(id)));
+   if(!weight)continue;
+   const x=i+random(id+1)+ox,y=j+random(id+2)+oy,z=k+random(id+3)+oz;
+   const size=random(id+4),sway=.09*Math.sin(t*.72+size*32);
+   const d2=(x+sway-eye.x)**2+(y-eye.y)**2+(z-.6*sway-eye.z)**2;
+   if(d2>=22||d2<.0144)continue;
+   const d=Math.sqrt(d2),fade=clamp((22-d2)/11)*clamp((d-.12)/.32);
+   // Most grains stay fine, with a long tail of larger flocs.
+   const radius=(kind?.003:.0025)+(kind?.007:.0075)*size**3;
+   write(x+sway,y,z-.6*sway,radius,weight*fade*(kind?.56:.27+.14*pigment),!!kind);
+  }
+ }
+}

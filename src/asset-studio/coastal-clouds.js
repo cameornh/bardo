@@ -405,7 +405,17 @@ const skyFragment=`varying vec2 coord;
   // Backlit towers shade the aerosol column along the view to the sun.
   float beamShade=1.-.74*bankShadow*warm*forwardGlow;
   vec4 air=marinePath(skyEyeKm,ray,min(55.,path),(airColor+.19*glow)*beamShade,sunDirection,(sunColor+.24*silver)*beamShade);
-  gl_FragColor=vec4(air.rgb+air.a*sum,trans*air.a);
+  // Clouds with intermediate optical depth scatter grazing sunlight at
+  // their edges. Thick banks shade the foreground haze as well as the sky.
+  float bankDusk=afterglow*smoothstep(.34,.78,cloudLayer.w);
+  float edgeLight=4.*trans*(1.-trans);
+  float gap=exp(-32.*angle2);
+  float backlit=bankDusk*sunward*(1.-shade)*(.4+.6*opening);
+  vec3 horizonLight=air.rgb+air.a*sum;
+  horizonLight*=mix(vec3(1.),vec3(.33,.27,.31),bankDusk*(1.-trans)*(1.-gap));
+  horizonLight+=backlit*(edgeLight*vec3(.66,.17,.025)*(.12+.88*gap)
+                  +gap*sqrt(max(0.,trans))*vec3(1.25,.52,.14));
+  gl_FragColor=vec4(horizonLight,trans*air.a);
  }`;
 
 function target(w,h,float){
