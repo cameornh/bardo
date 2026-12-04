@@ -35,10 +35,10 @@ test('worms consume deposits locally, work sediment for decomposers and become e
 test('filtering depends on food and oxygen and deposits waste where the animal fed',()=>{
  const e=new CoastalEcologySim();
  const before=e.cycles.waterTurbidity;
- e.transfer('phytoplankton','benthicMollusks',.001,.28,undefined,site);
+ e.transfer('phytoplankton','bayScallops',.001,.52,undefined,site);
  assert.ok(e.cycles.waterTurbidity<before);
  close(e.foodAt('sedimentFood',away),1);
- close(e.foodAt('sedimentFood',site),1+.00072*PATCH_COUNT);
+ close(e.foodAt('sedimentFood',site),1+.00032*PATCH_COUNT);
  close(e.shoreBudget.mealWaste);
  e.step(.25);
  close(e.energyFlow.replacedFeeding,.001);

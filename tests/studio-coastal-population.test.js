@@ -30,7 +30,7 @@ for(const [seed,band] of [[2187,'gulf'],[723,'bay']]){
   const key=band+':0';
   sim.spawnSector(0,land,band);
   sim.ecology=eco;
-  const target=sim.agents.find(a=>a.guild==='baitfish'||a.guild==='benthicMollusks');
+  const target=sim.agents.find(a=>a.guild==='baitfish'||a.guild==='bayScallops');
   assert.ok(target);
   const here=a=>a.sectorKey===key && a.speciesId===target.speciesId;
   sim.agents=sim.agents.filter(a=>!here(a));

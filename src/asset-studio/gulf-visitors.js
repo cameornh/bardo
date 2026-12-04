@@ -113,7 +113,7 @@ export function syncVisitorPresence(v,eco,dt){
   const adult=stock && localStock(eco,v.speciesId+'.adult',v.foodSector);
   const young=stock && localStock(eco,v.speciesId+'.young',v.foodSector);
   const supply=stock?adult+.55*young:
-   visitorSupply(eco,v,'benthicMollusks');
+   visitorSupply(eco,v,passages[v.speciesId].prey);
   v.rank??=v.speciesId===ray?v.route/(2*PI):v.phase/(2*PI);
   const target=supply<=0?0:clamp((supply-v.rank)*10+.5,0,1);
   v.presence??=target;

@@ -50,8 +50,12 @@ test('two days of prey shortage and predator removal have opposite effects on sw
  const stock=e=>e.guilds.swimmingCrabs-.02;
  for(let i=0;i<240;i++){
   if(i<48){
-   // Leave mole crabs available. All other food can replenish between removals.
-   for(const k of foods)if(k!=='moleCrabs')short.transfer(k,null,5,0);
+   // Keep a breeding remnant of each finite prey population. Removing
+   // every mollusk permanently changes the food web after the shortage.
+   for(const k of foods)if(k!=='moleCrabs'){
+    const amount=short.molluskBudgets[k]?short.guilds[k]-.02-.1*(control.guilds[k]-.02):5;
+    short.transfer(k,null,amount,0);
+   }
    for(const k of predators)release.transfer(k,null,5,0);
   }
   for(const e of [control,short,release])advance(e,60+Math.floor(i/24),i%24,1);

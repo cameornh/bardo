@@ -243,7 +243,7 @@ if(process.env.BARDO_COASTAL_FORAGING==='1')test('free crab hunts in matched Gul
    for(let i=-2;i<=2;i++)sim.spawnSector(i,land,band);
    // Keep natural positions, hunger, prey motion and population limits.
    // Isolate swimming crabs and their prey from competing predators.
-   sim.agents=sim.agents.filter(a=>['swimmingCrabs','seagrassShrimp','benthicMollusks','moleCrabs'].includes(a.guild));
+   sim.agents=sim.agents.filter(a=>['swimmingCrabs','seagrassShrimp','bayScallops','coquinaClams','marshPeriwinkles','moleCrabs'].includes(a.guild));
    const residents=sim.agents.slice();
    sim.bioHours=e.ecoHours;
    for(let frame=0;frame<600;frame++)sim.step(.075,land,null,null,e);

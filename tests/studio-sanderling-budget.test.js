@@ -65,7 +65,7 @@ test('visible swash meals offset only matching prey and transfer worm waste asho
  assert.equal(prey.alive,false);
  e.transfer('bedWorms','shorebirds',.0001,.28,undefined,'gulf:1');
  const full=feedingRates(e.resources,e.guilds),paid=feedingRates(e.resources,e.guilds,e,.25);
- for(const k of ['bedWorms','beachHoppers','moleCrabs','benthicMollusks']){
+ for(const k of ['bedWorms','beachHoppers','moleCrabs','coquinaClams']){
   close(.25*(full.removed[k]-paid.removed[k]),b.observed[k]??0);
  }
  assert.ok(b.guano>0 && b.litter>0);
@@ -83,7 +83,7 @@ test('visible swash meals offset only matching prey and transfer worm waste asho
 
 test('no available invertebrates means no sanderling guano even with live birds',()=>{
  const e=new CoastalEcologySim();
- for(const k of ['moleCrabs','beachHoppers','benthicMollusks'])e.guilds[k]=.02;
+ for(const k of ['moleCrabs','beachHoppers','coquinaClams'])e.guilds[k]=.02;
  e.resources.bedWorms=.02;
  const b=e.seabirdBudgets.shorebirds;
  // Isolate settlement before prey can regrow during the midpoint step.

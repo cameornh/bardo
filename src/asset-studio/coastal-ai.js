@@ -1,3 +1,4 @@
+import {isBivalve,isMollusk,molluskYield} from './coastal-mollusks.js';
 import {hunterYield,isHunter} from './coastal-hunter-budget.js';
 import {shrimpYield,swimmerYield} from './coastal-crab-budget.js';
 import {bedRevision,digging} from './fauna-contact.js';
@@ -776,13 +777,13 @@ function grazeDiet(a,ctx,ration){
 function graze(a, ctx, source, ration) {
  const eco=ctx.ecology;
  const stock=eco?.foodAt?.(source,a.foodSector)??eco?.resources?.[source]??eco?.guilds?.[source]??1;
- if(source==='phytoplankton' && a.guild==='benthicMollusks'){
+ if(source==='phytoplankton' && isBivalve(a.guild)){
   const oxygen=eco?.foodAt?.('marineOxygen',a.foodSector)??1;
   ration*=clamp((oxygen-.02)/.42,0,1);
  }
  const meal = Math.min(1 - a.satiation, ration * availability(stock));
  if (!(meal > 0) || a.isPlaced) return;
- const available = eco?.transfer?.(source, a.guild, meal * .001, a.guild==='seagrassShrimp'?shrimpYield:a.guild==='swimmingCrabs'?swimmerYield:a.guild==='moleCrabs'?moleYield:a.guild==='beachHoppers'?hopperYield:isHunter(a.guild)?hunterYield:.28, undefined, a.foodSector) ?? 1;
+ const available = eco?.transfer?.(source, a.guild, meal * .001, isMollusk(a.guild)?molluskYield:a.guild==='seagrassShrimp'?shrimpYield:a.guild==='swimmingCrabs'?swimmerYield:a.guild==='moleCrabs'?moleYield:a.guild==='beachHoppers'?hopperYield:isHunter(a.guild)?hunterYield:.28, undefined, a.foodSector) ?? 1;
  a.satiation += meal * available;
 }
 
@@ -2895,7 +2896,7 @@ function aiStingray(a, dt, ctx, isPlaced, s) {
    if (bout > 3.9) {
     a.vx = 0; a.vz = 0;
     a.feedTimer = 0.35;
-    graze(a, ctx, 'benthicMollusks', dt * 0.017);
+    graze(a, ctx, a.band==='bay'?'bayScallops':'coquinaClams', dt * 0.017);
     graze(a, ctx, 'bedWorms', dt * 0.008);
     a.state = 'excavating';
     a.stateLabel = 'electro-sensing & excavating benthic infauna';

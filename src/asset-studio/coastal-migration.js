@@ -3,7 +3,7 @@ import {changeFood} from './coastal-food.js';
 // Open Gulf boundary. Mass uses the same normalized units as regional prey.
 // Passage durations and fluxes are simulation parameters, not census estimates.
 export const passages={
- 'cownose-ray':{prey:'benthicMollusks',start:72,end:311,temp:18,stay:156,gap:95,size:.065,typical:.8},
+ 'cownose-ray':{prey:'bayScallops',start:72,end:311,temp:18,stay:156,gap:95,size:.065,typical:.8/3},
  'spanish-mackerel':{prey:'baitfish',start:64,end:324,temp:21,stay:126,gap:138,size:.045,typical:.25}
 };
 const routes=Object.entries(passages);
@@ -23,6 +23,11 @@ export function visitorMeal(eco,id,prey,request,sector,observed=true){
  if(sector)amount=-changeFood(eco,prey,sector,-amount);
  else eco.guilds[prey]-=amount;
  if(!(amount>0))return 0;
+ if(prey==='bayScallops'){
+  const ledger=eco.molluskBudgets[prey];
+  const losses=observed?ledger.predators:ledger.catches;
+  losses[id]=(losses[id]??0)+amount;
+ }
  if(prey==='baitfish')eco.baitfishBudget.visitorMeals+=amount;
  const gain=.24*amount;
  c.mass+=gain;

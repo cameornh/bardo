@@ -1,3 +1,4 @@
+import {isMollusk} from './coastal-mollusks.js';
 import {WildlifeHover} from './wildlife-hover.js';
 import {digging,seatPose} from './fauna-contact.js';
 import {seabirdGuild} from './coastal-seabirds.js';
@@ -50,7 +51,7 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'fiddler-crab', guild: 'fiddlerCrabs', commonName: 'Sand Fiddler Crab', scientific: 'Leptuca pugilator', group: 'Intertidal Swale Crab', perSector: 16, baseCount: 80, scaleRangeCm: [1.6, 2.6], medium: 'swale'},
  {id: 'blue-crab', guild: 'swimmingCrabs', commonName: 'Atlantic Blue Crab', scientific: 'Callinectes sapidus', group: 'Swimming Crab', perSector: 3, baseCount: 15, scaleRangeCm: [9.5, 14.5], medium: 'submerged'},
  {id: 'speckled-crab', guild: 'swimmingCrabs', commonName: 'Speckled Swimming Crab', scientific: 'Arenaeus cribrarius', group: 'Surf Swimming Crab', perSector: 2, baseCount: 10, scaleRangeCm: [7.5, 11.5], medium: 'submerged'},
- {id: 'bay-scallop', guild: 'benthicMollusks', commonName: 'Bay Scallop', scientific: 'Argopecten irradians', group: 'Benthic Bivalve', perSector: 6, baseCount: 30, scaleRangeCm: [5.5, 8.2], medium: 'submerged'},
+ {id: 'bay-scallop', guild: 'bayScallops', commonName: 'Bay Scallop', scientific: 'Argopecten irradians', group: 'Benthic Bivalve', perSector: 6, baseCount: 30, scaleRangeCm: [5.5, 8.2], medium: 'submerged'},
  {id: 'sand-gnat', guild: 'sandGnats', commonName: 'Saltmarsh Sand Gnat', scientific: 'Culicoides furens', group: 'Biting Midge / Gnat', perSector: 22, baseCount: 110, scaleRangeCm: [0.4, 0.7], medium: 'air'},
  {id: 'kelp-fly', guild: 'kelpFlies', commonName: 'Wrack Kelp Fly', scientific: 'Coelopa / Ephydridae', group: 'Wrack Shore Fly', perSector: 12, baseCount: 60, scaleRangeCm: [0.6, 1.0], medium: 'air'},
  {id: 'dragonlet', guild: 'dragonlets', commonName: 'Seaside Dragonlet', scientific: 'Erythrodiplax berenice', group: 'Aerial Insect Predator', perSector: 4, baseCount: 20, scaleRangeCm: [3.1, 3.8], medium: 'air'},
@@ -64,12 +65,12 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'killifish', guild: 'reefSwaleFish', commonName: 'Sheepshead Minnow', scientific: 'Cyprinodon variegatus', group: 'Swale Pond Minnow', perSector: 10, baseCount: 50, scaleRangeCm: [4.0, 6.4], medium: 'swale-water'},
  {id: 'atlantic-stingray', guild: 'rays', commonName: 'Atlantic Stingray', scientific: 'Hypanus sabinus', group: 'Rajiform Batoid', perSector: 0.8, baseCount: 4, scaleRangeCm: [26.0, 38.0], medium: 'submerged'},
  {id: 'bonnethead-shark', guild: 'coastalSharks', commonName: 'Juvenile Bonnethead Shark', scientific: 'Sphyrna tiburo', group: 'Coastal Hammerhead', perSector: 0.4, baseCount: 2, scaleRangeCm: [48.0, 68.0], medium: 'submerged'},
- {id: 'coquina-clam', guild: 'benthicMollusks', commonName: 'Variable Coquina Clam', scientific: 'Donax variabilis', group: 'Swash Bivalve', perSector: 14, baseCount: 70, scaleRangeCm: [1.2, 2.2], medium: 'swash'},
+ {id: 'coquina-clam', guild: 'coquinaClams', commonName: 'Variable Coquina Clam', scientific: 'Donax variabilis', group: 'Swash Bivalve', perSector: 14, baseCount: 70, scaleRangeCm: [1.2, 2.2], medium: 'swash'},
  {id: 'hermit-crab', guild: 'hermitCrabs', commonName: 'Thin-Striped Hermit Crab', scientific: 'Clibanarius vittatus', group: 'Shell-Carrying Crab', perSector: 7, baseCount: 35, scaleRangeCm: [2.0, 3.6], medium: 'beach'},
  {id: 'tiger-beetle', guild: 'dunePredators', commonName: 'Eastern Beach Tiger Beetle', scientific: 'Habroscelimorpha dorsalis', group: 'Cursorial Beach Beetle', perSector: 5, baseCount: 25, scaleRangeCm: [1.2, 1.6], medium: 'beach'},
  {id: 'racerunner', guild: 'dunePredators', commonName: 'Six-Lined Racerunner', scientific: 'Aspidoscelis sexlineata', group: 'Foredune Whiptail Lizard', perSector: 2, baseCount: 10, scaleRangeCm: [14.0, 20.0], medium: 'beach'},
  {id: 'grass-shrimp', guild: 'seagrassShrimp', commonName: 'Daggerblade Grass Shrimp', scientific: 'Palaemonetes pugio', group: 'Seagrass Caridean Shrimp', perSector: 14, baseCount: 70, scaleRangeCm: [2.2, 3.8], medium: 'submerged'},
- {id: 'marsh-periwinkle', guild: 'benthicMollusks', commonName: 'Saltmarsh Periwinkle', scientific: 'Littoraria irrorata', group: 'Intertidal Marsh Snail', perSector: 8, baseCount: 40, scaleRangeCm: [1.5, 2.4], medium: 'swale'},
+ {id: 'marsh-periwinkle', guild: 'marshPeriwinkles', commonName: 'Saltmarsh Periwinkle', scientific: 'Littoraria irrorata', group: 'Intertidal Marsh Snail', perSector: 8, baseCount: 40, scaleRangeCm: [1.5, 2.4], medium: 'swale'},
 ]);
 
 export const SP_META_MAP = new Map(FAUNA_SPECIES.map(s => [s.id, s]));
@@ -317,7 +318,7 @@ export class CoastalFaunaSim {
    hermitCrabs: 'crab-chitin',
    seagrassShrimp: 'fish-scale',
    dunePredators: 'insect-chitin',
-   benthicMollusks: 'scallop-shell',
+   bayScallops: 'scallop-shell', coquinaClams: 'scallop-shell', marshPeriwinkles: 'scallop-shell',
    sandGnats: 'insect-chitin',
    kelpFlies: 'insect-chitin',
    dragonlets: 'insect-chitin',
@@ -740,7 +741,7 @@ export class CoastalFaunaSim {
     const x = pt.x + lerp(-1.6, 1.6, rng()), z = pt.z + lerp(-1.6, 1.6, rng());
     const sup = land.height(x,z);
     const sz = lerp(0.056, 0.082, rng());
-    pushAgent({speciesId: 'bay-scallop', guild: 'benthicMollusks', commonName: 'Bay Scallop', scientific: 'Argopecten irradians', rank: (i + 0.3) / n, len: sz, width: sz * 1.04, height: sz * 0.38, color: [0.18, 0.14, 0.10], accent: [0.74, 0.68, 0.56], x, y: sup + Math.max(.01,sz*.38*.39), z, bedY: sup, homeX: pt.x, homeZ: pt.z, valveGape: 0.18, state: 'filter-feeding', stateLabel: 'filter-feeding on bay seagrass'});
+    pushAgent({speciesId: 'bay-scallop', guild: 'bayScallops', commonName: 'Bay Scallop', scientific: 'Argopecten irradians', rank: (i + 0.3) / n, len: sz, width: sz * 1.04, height: sz * 0.38, color: [0.18, 0.14, 0.10], accent: [0.74, 0.68, 0.56], x, y: sup + Math.max(.01,sz*.38*.39), z, bedY: sup, homeX: pt.x, homeZ: pt.z, valveGape: 0.18, state: 'filter-feeding', stateLabel: 'filter-feeding on bay seagrass'});
    });
    addSub(Math.round(rateFor('grass-shrimp') * 0.8), (i, n) => {
     const pt = baySea[i % Math.max(1, baySea.length)] || refBay;
@@ -783,7 +784,7 @@ export class CoastalFaunaSim {
      const px = hb.x + lerp(-1.1, 1.1, rng()), pz = hb.z + lerp(-1.1, 1.1, rng());
      const len = lerp(0.015, 0.024, rng());
      const sup = groundSupportHeight(land, px, pz, Math.max(0.03, len * 1.4));
-     pushAgent({speciesId: 'marsh-periwinkle', guild: 'benthicMollusks', commonName: 'Saltmarsh Periwinkle', scientific: 'Littoraria irrorata', rank: (i + 0.3) / n, len, width: len * 0.68, height: len * 0.78, color: [0.52, 0.48, 0.42], accent: [0.70, 0.64, 0.56], x: px, y: sup + Math.max(0.007, len * 0.48), z: pz, bedY: sup, state: 'grazing', stateLabel: 'grazing bay cordgrass edge'});
+     pushAgent({speciesId: 'marsh-periwinkle', guild: 'marshPeriwinkles', commonName: 'Saltmarsh Periwinkle', scientific: 'Littoraria irrorata', rank: (i + 0.3) / n, len, width: len * 0.68, height: len * 0.78, color: [0.52, 0.48, 0.42], accent: [0.70, 0.64, 0.56], x: px, y: sup + Math.max(0.007, len * 0.48), z: pz, bedY: sup, state: 'grazing', stateLabel: 'grazing bay cordgrass edge'});
     });
     addSub(stratifiedCount(sectorIdx, rateFor('laughing-gull') * 0.6, 0.2), (i, n) => {
      const hb = hamBasins[i % hamBasins.length];
@@ -1119,7 +1120,7 @@ export class CoastalFaunaSim {
    const sup = land.height(x,z);
    const sz = lerp(0.056, 0.082, rng());
    pushAgent({
-    speciesId: 'bay-scallop', guild: 'benthicMollusks', commonName: 'Bay Scallop', scientific: 'Argopecten irradians',
+    speciesId: 'bay-scallop', guild: 'bayScallops', commonName: 'Bay Scallop', scientific: 'Argopecten irradians',
     rank: (i + 0.25) / Math.max(1, nScal), len: sz, width: sz * 1.04, height: sz * 0.38,
     color: [0.18, 0.14, 0.10], accent: [0.74, 0.68, 0.56],
     x, y: sup + Math.max(.01,sz*.38*.39), z, bedY: sup, valveGape: 0.18,
@@ -1238,7 +1239,7 @@ export class CoastalFaunaSim {
     const y = land.height(x, z);
     const col = coqPal[Math.floor(rng() * coqPal.length)];
     pushAgent({
-     speciesId: 'coquina-clam', guild: 'benthicMollusks', commonName: 'Variable Coquina Clam', scientific: 'Donax variabilis',
+     speciesId: 'coquina-clam', guild: 'coquinaClams', commonName: 'Variable Coquina Clam', scientific: 'Donax variabilis',
      rank: (i + 0.25) / Math.max(1, nCoq), len, width: len * 0.68, height: len * 0.44,
      color: col, accent: [0.92, 0.88, 0.80],
      x, y: y + Math.max(0.0055, len * 0.36), z, bedY: y, homeAlong: along, dOffset: d,
@@ -1337,7 +1338,7 @@ export class CoastalFaunaSim {
     const len = lerp(0.015, 0.024, rng());
     const sup = groundSupportHeight(land, bx, bz, Math.max(0.03, len * 1.4));
     pushAgent({
-     speciesId: 'marsh-periwinkle', guild: 'benthicMollusks', commonName: 'Saltmarsh Periwinkle', scientific: 'Littoraria irrorata',
+     speciesId: 'marsh-periwinkle', guild: 'marshPeriwinkles', commonName: 'Saltmarsh Periwinkle', scientific: 'Littoraria irrorata',
      rank: (i + 0.3) / Math.max(1, nPeri), len, width: len * 0.68, height: len * 0.78,
      color: [0.52, 0.48, 0.42], accent: [0.70, 0.64, 0.56],
      x: bx, y: sup + Math.max(0.007, len * 0.48), z: bz, bedY: sup,
@@ -1421,7 +1422,7 @@ export class CoastalFaunaSim {
      const guild = FAUNA_SPECIES[i].guild;
      if (!guildFraction.has(guild)) {
       const tgt = ecology.targetCount(guild, 100, climate, wind, weather);
-      guildFraction.set(guild, clamp(tgt / 100, guild==='beachHoppers'||guild==='ghostCrabs'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='baitfish'||ecology.hunterBudgets?.[guild]||ecology.seabirdBudgets?.[guild]?0:.05, 1.0));
+      guildFraction.set(guild, clamp(tgt / 100, isMollusk(guild)||guild==='seagrassShrimp'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='baitfish'||ecology.hunterBudgets?.[guild]||ecology.seabirdBudgets?.[guild]?0:.05, 1.0));
       guildActivity.set(guild, ecology.activity(guild, climate, wind, weather));
      }
     }
@@ -1520,7 +1521,7 @@ export class CoastalFaunaSim {
     const slots = a.guild==='shorebirds' && this.sectorRecords.get(sk)?.habitat?.get(a.speciesId)?.length;
     const rank = slots ? (counts.get(sk)-.7)/slots : a.rank;
     a.emerged = rank <= frac;
-    if((a.guild==='beachHoppers'||a.guild==='ghostCrabs'||a.guild==='swimmingCrabs'||a.guild==='moleCrabs'||a.guild==='baitfish'||ecology?.hunterBudgets?.[a.guild]||ecology?.seabirdBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
+    if((isMollusk(a.guild)||a.guild==='seagrassShrimp'||a.guild==='beachHoppers'||a.guild==='ghostCrabs'||a.guild==='swimmingCrabs'||a.guild==='moleCrabs'||a.guild==='baitfish'||ecology?.hunterBudgets?.[a.guild]||ecology?.seabirdBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
      a.emerged=a.emerged && frac>0 && ecology.foodAt(a.guild,a.foodSector)>.02;
     }
     a.activity = guildActivity.get(a.guild) ?? 1.0;

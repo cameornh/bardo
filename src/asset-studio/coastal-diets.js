@@ -1,3 +1,4 @@
+import {isBivalve,isMollusk,mollusks} from './coastal-mollusks.js';
 import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
 import {isHunter,hunterTurnover} from './coastal-hunter-budget.js';
 import {predators,hunterSpecies} from './coastal-predators.js';
@@ -12,20 +13,20 @@ const diets = {
  hermitCrabs:{wrack:.52,benthicAlgae:.48},
  seagrassShrimp:{epiphytes:.65,sedimentFood:.15,plankton:.20},
  dunePredators:{beachHoppers:.45,kelpFlies:.35,sandGnats:.20},
- swimmingCrabs:{moleCrabs:.28,benthicAlgae:.22,fiddlerCrabs:.14,benthicMollusks:.16,seagrassShrimp:.14,hermitCrabs:.06},
+ swimmingCrabs:{moleCrabs:.28,benthicAlgae:.22,fiddlerCrabs:.14,bayScallops:.08,coquinaClams:.04,marshPeriwinkles:.04,seagrassShrimp:.14,hermitCrabs:.06},
  sandGnats:{swaleLarvae:1}, kelpFlies:{wrack:1},
  dragonlets:{sandGnats:.6,kelpFlies:.4}, baitfish:{plankton:1},
- surfFish:{baitfish:.075,moleCrabs:.55,benthicMollusks:.225,hermitCrabs:.05,seagrassShrimp:.10},
- shorebirds:{moleCrabs:.36,bedWorms:.10,beachHoppers:.39,benthicMollusks:.15},
+ surfFish:{baitfish:.075,moleCrabs:.55,coquinaClams:.225,hermitCrabs:.05,seagrassShrimp:.10},
+ shorebirds:{moleCrabs:.36,bedWorms:.10,beachHoppers:.39,coquinaClams:.15},
 
  coastalSharks:{swimmingCrabs:.8,seagrassShrimp:.2}
 };
 const specialists = {
- rays:{'atlantic-stingray':{benthicMollusks:.40,bedWorms:.15,swimmingCrabs:.25,seagrassShrimp:.20}},
+ rays:{'atlantic-stingray':{bayScallops:.30,coquinaClams:.10,bedWorms:.15,swimmingCrabs:.25,seagrassShrimp:.20}},
  reefSwaleFish:{pinfish:{benthicAlgae:.45,epiphytes:.35,bedWorms:.20},killifish:{swaleLarvae:1}},
  benthicMollusks:{'bay-scallop':{phytoplankton:1},'coquina-clam':{phytoplankton:1},'marsh-periwinkle':{benthicAlgae:1}},
  seabirds:{
-  'laughing-gull':{beachHoppers:.19,moleCrabs:.18,benthicMollusks:.16,hermitCrabs:.07,ghostCrabs:.15,wrack:.25},
+  'laughing-gull':{beachHoppers:.19,moleCrabs:.18,coquinaClams:.12,marshPeriwinkles:.04,hermitCrabs:.07,ghostCrabs:.15,wrack:.25},
   'royal-tern':{baitfish:.70,surfFish:.10,reefSwaleFish:.12,seagrassShrimp:.08}
  }
 };
@@ -35,9 +36,21 @@ for(const [guild,group] of Object.entries(specialists)){
   mean[source]=(mean[source]??0)+weight/members.length;
 }
 for(const [guild,id] of Object.entries(seabirdSpecies))diets[guild]=specialists.seabirds[id];
-const regional=Object.entries(diets).filter(([guild])=>guild!=='seabirds');
+diets.bayScallops=specialists.benthicMollusks['bay-scallop'];
+diets.coquinaClams=specialists.benthicMollusks['coquina-clam'];
+diets.marshPeriwinkles=specialists.benthicMollusks['marsh-periwinkle'];
+export function splitPreyCredits(eco){
+ for(const [consumer,meals] of Object.entries(eco.mealCredits)){
+  const c=meals.benthicMollusks;
+  if(!c)continue;
+  const diet=diets[consumer],total=mollusks.reduce((sum,k)=>sum+(diet?.[k]??0),0);
+  for(const k of mollusks)if(diet?.[k])meals[k]={...c,amount:c.amount*diet[k]/total};
+  delete meals.benthicMollusks;
+ }
+}
+const regional=Object.entries(diets).filter(([guild])=>guild!=='seabirds' && guild!=='benthicMollusks');
 // Passage meals are settled separately from resident feeding rates.
-diets['cownose-ray']={benthicMollusks:1};
+diets['cownose-ray']={bayScallops:1};
 diets['spanish-mackerel']={baitfish:1};
 export const dietFor=(guild,id)=>specialists[guild]?.[id]??diets[guild];
 const edible=stock=>Math.max(0,stock-.02);
@@ -76,7 +89,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   if(key==='ghostCrabs')rate*=x/(x+.06);
   if(guild==='royalTerns')rate*=1-.22*turbidity;
   if(key==='seagrassShrimp')rate*=shrimpExposure(stock,grass);
-  if(key==='phytoplankton' && guild==='benthicMollusks'){
+  if(isMollusk(key))rate*=x/(x+.06);
+  if(key==='phytoplankton' && (isBivalve(guild)||guild==='benthicMollusks')){
    const oxygen=(sector?localStock(eco,'marineOxygen',sector):R.marineOxygen)??1;
    rate*=Math.min(1,edible(oxygen)/.42);
   }
@@ -84,7 +98,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
    // Stocks are normalized indices with different turnover rates.
    // These sparse predators represent fewer mouths per stock unit.
    const turnover=guild==='beachHoppers'?.62:guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?hunterTurnover(guild):key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
-   const mouths=guild==='seagrassShrimp'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
+   const mouths=isMollusk(guild)||guild==='seagrassShrimp'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
    const demand=mouths*rate*turnover;
    const credit=credits?.[key];
    if(credit && h>0){
@@ -99,8 +113,10 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
      if(credit.amount<=1e-14||credit.remaining<=0)delete credits[key];
     }
    }
-   if(key==='phytoplankton' && guild==='benthicMollusks')flows.filtered=N[guild]*rate*turnover;
    const meal=mouths*rate*turnover;
+   if(isBivalve(guild))flows.filtered+=meal;
+   if(isMollusk(guild))(flows.molluskMeals[guild]??={})[key]=meal;
+   if(isMollusk(key))(flows.molluskCatches[key]??={})[guild]=meal;
    if(guild==='seagrassShrimp')flows.shrimpMeals[key]=meal;
    if(key==='seagrassShrimp')flows.shrimpCatches[guild]=meal;
    if(guild==='swimmingCrabs')flows.swimmerMeals[key]=meal;
@@ -121,7 +137,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
 }
 
 export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassHealth??1,turbidity=eco?.cycles?.waterTurbidity??0){
- const intake={},removed={},flows={shrimpMeals:{},shrimpCatches:{},swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
+ const intake={},removed={},flows={molluskMeals:{},molluskCatches:{},shrimpMeals:{},shrimpCatches:{},swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
  for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed,eco,null,h,settle,grass,flows,turbidity);
  return {intake,removed,...flows};
 }
@@ -151,8 +167,9 @@ export function canHunt(a,p,eco){
  if(p.kind && eco?.insects?.[p.kind])
   return a.guild==='dunePredators' && p.present && p.y-p.bed<.09 && localStock(eco,p.kind+(p.adult?'.adults':'.nymphs'),p.foodSector)>0;
  if(!p.guild || !a.guild)return true;
- const stock=eco?.foodAt?.(p.guild,p.foodSector??p.sectorKey)??eco?.guilds?.[p.guild]??1;
+ const prey=p.guild==='benthicMollusks'?'bayScallops':p.guild;
+ const stock=eco?.foodAt?.(prey,p.foodSector??p.sectorKey)??eco?.guilds?.[prey]??1;
  // Racerunners can also take beetles within their own regional guild.
  if(a.speciesId==='racerunner' && p.speciesId==='tiger-beetle')return stock>.02;
- return !!dietFor(a.guild,a.speciesId)?.[p.guild] && stock>.02;
+ return !!dietFor(a.guild,a.speciesId)?.[prey] && stock>.02;
 }
