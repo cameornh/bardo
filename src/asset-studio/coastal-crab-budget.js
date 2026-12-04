@@ -42,3 +42,12 @@ export function crabBalance(eco,guild,b){
  for(const losses of [b.catches,b.predators])for(const k in losses)remaining-=losses[k];
  return eco.guilds[guild]-reserve(guild)-remaining;
 }
+
+export const shoreCrabs=['fiddlerCrabs','hermitCrabs'];
+export const isShoreCrab=k=>k==='fiddlerCrabs'||k==='hermitCrabs';
+export const shoreYield=.32, shoreCost=.15;
+export const startShoreCrabs=eco=>Object.fromEntries(shoreCrabs.map(k=>[k,startCrabBudget(eco,k)]));
+export function shoreCrabRates(k,N,temp,meals,catches){
+ // Burrow space limits dense colonies. Hermits compete for shells.
+ return crabRates(k,N,temp,meals,catches,shoreYield,shoreCost,.014,k==='fiddlerCrabs'?.078:.065);
+}

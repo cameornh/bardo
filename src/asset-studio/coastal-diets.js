@@ -1,3 +1,4 @@
+import {isShoreCrab} from './coastal-crab-budget.js';
 import {isResidentFish,feedingCapacity} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,mollusks} from './coastal-mollusks.js';
 import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
@@ -101,6 +102,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   if(key==='moleCrabs' && guild!=='ghostCrabs')rate*=x/(x+(guild==='shorebirds'?.015:.075));
   // At low densities more crabs can shelter among seagrass between encounters.
   if(key==='swimmingCrabs')rate*=swimmerExposure(stock,grass);
+  if(isShoreCrab(key))rate*=x/(x+.06);
   if(key==='ghostCrabs')rate*=x/(x+.06);
   if(guild==='royalTerns')rate*=1-.22*turbidity;
   if(key==='seagrassShrimp')rate*=shrimpExposure(stock,grass);
@@ -113,7 +115,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
    // Stocks are normalized indices with different turnover rates.
    // These sparse predators represent fewer mouths per stock unit.
    const turnover=guild==='beachHoppers'?.62:guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?hunterTurnover(guild):key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
-   const mouths=isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
+   const mouths=isShoreCrab(guild)||isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
    const demand=mouths*rate*turnover;
    const credit=credits?.[key];
    if(credit && h>0){
@@ -129,6 +131,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
     }
    }
    const meal=mouths*rate*turnover;
+   if(isShoreCrab(guild))(flows.shoreMeals[guild]??={})[key]=meal;
+   if(isShoreCrab(key))(flows.shoreCatches[key]??={})[guild]=meal;
    if(isResidentFish(guild))(flows.fishMeals[guild]??={})[key]=meal;
    if(isResidentFish(key))(flows.fishCatches[key]??={})[guild]=meal;
    if(isBivalve(guild))flows.filtered+=meal;
@@ -154,7 +158,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
 }
 
 export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassHealth??1,turbidity=eco?.cycles?.waterTurbidity??0,swaleDO=eco?.cycles?.swaleDO??1){
- const intake={},removed={},flows={fishMeals:{},fishCatches:{},molluskMeals:{},molluskCatches:{},shrimpMeals:{},shrimpCatches:{},swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
+ const intake={},removed={},flows={shoreMeals:{},shoreCatches:{},fishMeals:{},fishCatches:{},molluskMeals:{},molluskCatches:{},shrimpMeals:{},shrimpCatches:{},swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
  for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed,eco,null,h,settle,grass,flows,turbidity,swaleDO);
  return {intake,removed,...flows};
 }
@@ -180,7 +184,7 @@ export function canHunt(a,p,eco){
   const span=Math.max(p.len??0,p.width??0)*(p.sizeScale??1);
   if(!p.guild || span>profile.gape*a.len*(a.sizeScale??1))return false;
  }
- if(p.isPlaced||p.carried||p.alive===false)return false;
+ if((p.guild==='fiddlerCrabs' && p.state==='burrowed')||p.isPlaced||p.carried||p.alive===false)return false;
  if(p.kind && eco?.insects?.[p.kind])
   return a.guild==='dunePredators' && p.present && p.y-p.bed<.09 && localStock(eco,p.kind+(p.adult?'.adults':'.nymphs'),p.foodSector)>0;
  if(!p.guild || !a.guild)return true;

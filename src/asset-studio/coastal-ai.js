@@ -1,7 +1,7 @@
 import {isResidentFish,fishYield,feedingCapacity} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,molluskYield} from './coastal-mollusks.js';
 import {hunterYield,isHunter} from './coastal-hunter-budget.js';
-import {shrimpYield,swimmerYield} from './coastal-crab-budget.js';
+import {shoreYield,isShoreCrab,shrimpYield,swimmerYield} from './coastal-crab-budget.js';
 import {bedRevision,digging} from './fauna-contact.js';
 import {moleYield} from './coastal-mole-crabs.js';
 import {hopperYield} from './coastal-hoppers.js';
@@ -785,7 +785,7 @@ function graze(a, ctx, source, ration) {
  }
  const meal = Math.min(1 - a.satiation, ration * availability(stock));
  if (!(meal > 0) || a.isPlaced) return;
- const available = eco?.transfer?.(source, a.guild, meal * .001, isResidentFish(a.guild)?fishYield:isMollusk(a.guild)?molluskYield:a.guild==='seagrassShrimp'?shrimpYield:a.guild==='swimmingCrabs'?swimmerYield:a.guild==='moleCrabs'?moleYield:a.guild==='beachHoppers'?hopperYield:isHunter(a.guild)?hunterYield:.28, undefined, a.foodSector) ?? 1;
+ const available = eco?.transfer?.(source, a.guild, meal * .001, isShoreCrab(a.guild)?shoreYield:isResidentFish(a.guild)?fishYield:isMollusk(a.guild)?molluskYield:a.guild==='seagrassShrimp'?shrimpYield:a.guild==='swimmingCrabs'?swimmerYield:a.guild==='moleCrabs'?moleYield:a.guild==='beachHoppers'?hopperYield:isHunter(a.guild)?hunterYield:.28, undefined, a.foodSector) ?? 1;
  a.satiation += meal * available;
 }
 
@@ -1410,6 +1410,7 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
     const spd = d > 0.04 ? Math.min(0.14, d * 1.4) : 0;
     a.vx = d > 1e-4 ? (dx / d) * spd : 0; a.vz = d > 1e-4 ? (dz / d) * spd : 0;
     if (spd > 0.02) a.yaw = advanceSidewaysYaw(a.yaw, a.vx, a.vz, dt);
+    a.state = 'feeding'; a.stateLabel = 'deposit-feeding on mud rim';
     grazeDiet(a, ctx, dt * 0.038);
    } else {
     a.vx = lerp(a.vx, 0, Math.min(1, dt * 6)); a.vz = lerp(a.vz, 0, Math.min(1, dt * 6));
@@ -3164,7 +3165,7 @@ function aiHermitCrab(a, dt, ctx, isPlaced, s) {
    a.vx = Math.cos(a.yaw) * a.speed;
    a.vz = Math.sin(a.yaw) * a.speed;
    a.x += a.vx * dt; a.z += a.vz * dt;
-   grazeDiet(a, ctx, dt * 0.022);
+   if (!car) grazeDiet(a, ctx, dt * 0.022);
    a.state = 'foraging';
    a.stateLabel = car ? 'scavenging carrion along foreshore' : 'crawling slowly carrying striped shell';
   }
