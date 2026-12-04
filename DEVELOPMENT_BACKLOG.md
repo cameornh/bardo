@@ -2,7 +2,11 @@
 
 Updated: 2026-12-04. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, compare nectar consumption, pollination and dune spider catches of bees and crickets in occupied and unloaded stretches. Check whether repeated visits change seed production after departure before adjusting any feeding rates.
+**Next under item 14**, repeat the dune comparison with sand gnats feeding alongside bees. Check whether their competing nectar withdrawals under repeated visits change pollination and later seed production. Include a nectar shortage control.
+
+**2026-12-04 · Dune pollination and spider feeding.** Visible bee visits and wolf spider catches now use the same local flowers, prey exposure and feeding rates as background activity. Each bout covers up to one productive hour per stretch and food source, a modeling assumption. The credit expires after 24 biological hours. Spiders can still switch prey.
+
+Run `DUNE_CLOCK=60 node --test tests/studio-dune-pollination.test.js` and repeat at 240×. Seed 788, four Gulf stretches, 20 Hz, three days unloaded, visited twice daily or continuously observed, then three days away. At 60×, continuous observation changed nectar intake by +0.19% (previously +148%), bee tissue eaten by spiders by +1.17% (previously +289%) and cricket tissue by +0.003% (previously +67%). Seed production during the following three days differed by −0.005% (previously +7.68%). Across both clocks and visit schedules, the post-departure difference stayed below 0.01%. These paired CPU runs isolate bees, spiders and crickets in the visible simulation.
 
 **2026-12-04 · Beach mouse feeding.** Visible meals now use the local background diet and temperature. Each bout takes at most one active hour of demand, a modeling choice. Seeds and crickets count separately against future feeding for up to 24 hours through daytime rest and reload. Run `DUNE_DIET=1 DUNE_CLOCK=60 node --test tests/studio-coastal-residency.test.js` and repeat at 240×. The extra pair removes coachwhips from both runs.
 

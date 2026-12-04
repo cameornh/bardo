@@ -1,5 +1,5 @@
 import {localStock} from './coastal-food.js';
-import {coachwhipReady,duneActivity,duneExposure,duneMeal,mouseCricketReady,mouseHunt,flowerHeights as heights,huntingHeight} from './coastal-dunes.js';
+import {coachwhipReady,duneActivity,duneExposure,duneMeal,mouseCricketReady,mouseHunt,spiderReady,flowerHeights as heights,huntingHeight} from './coastal-dunes.js';
 import {plantWindow,growthOnDay} from './coastal-phenology.js';
 import {SPECIES_BY_ID} from './coastal-flora.js';
 import {REED_TILE} from './wetland.js';
@@ -171,7 +171,8 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   if(flee)a.rest=0;
   // A fed snake still travels and can startle mice. Gate acquisition
   // before the chase, never undo a successful strike.
-  const prey=snake&&coachwhipReady(eco,key)?'mice':a.kind==='spiders'?'bees':null;
+  const spider=a.kind==='spiders';
+  const prey=snake&&coachwhipReady(eco,key)?'mice':spider&&spiderReady(eco,key,'spiders')?'bees':null;
   let target=null,best=reach;
   if(prey)for(const b of sites){
    if(!b.present||b.kind!==prey||b.y-b.bed>huntingHeight)continue;
@@ -180,7 +181,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   }
   const hunt=mouse && mouseCricketReady(eco,key) && (a.rank+.618*a.visits)%1<mouseHunt(day,temp,
    localStock(eco,'dune.seeds',key),localStock(eco,'sand-field-cricket.adults',key));
-  if(a.kind==='spiders'||hunt)for(const b of crickets){
+  if(hunt||(spider&&spiderReady(eco,key,'cricket')))for(const b of crickets){
    if(b.kind!=='sand-field-cricket'||!b.present||!b.adult||b.carried||b.y-b.bed>.025)continue;
    const d=Math.hypot(a.x-b.x,a.z-b.z);
    if(d<best){best=d;target=b;}

@@ -177,8 +177,29 @@ function mouseDemand(food,effort,grain,hunt){
 export function mouseCricketReady(eco,key){
  return !(eco.foodPatches?.[cricket]?.cells[key]?.mouseHunts?.paid>0);
 }
+function localFlowers(open,p){
+ const pioneer=Math.min(1.6,p.pioneer/initialCover.pioneer);
+ const foredune=Math.min(1.6,p.foredune/initialCover.foredune);
+ const blossoms=open.pioneer*pioneer+open.foredune*foredune;
+ const low=open.lowPioneer*pioneer+open.lowForedune*foredune;
+ return {foredune,blossoms,exposure:blossoms?low/blossoms:0};
+}
+function nectarDemand(row,effort){
+ return effort*.58*row[bees]*row[nectar]/(row[nectar]+.075);
+}
+function spiderDemand(row,food,effort){
+ const rate=food===bees?.018:.009;
+ return effort*rate*row[spiders]*sat(2*row[food]);
+}
+export function spiderReady(eco,key,kind){
+ const food=meals[kind][0];
+ const cell=eco.foodPatches?.[sources[food]]?.cells[key];
+ return !(food===adults?cell?.hunts?.paid:cell?.paid);
+}
 export function duneMeal(eco,key,kind,day,temp=26){
  const meal=meals[kind], [food,consumer]=meal;
+ if(consumer===spiders&&!spiderReady(eco,key,kind))return 0;
+ if(consumer===bees&&eco.foodPatches?.[sources[nectar]]?.cells[key]?.paid>0)return 0;
  if(consumer===mice){
   const fed=food===seeds?eco.foodPatches?.[sources[seeds]]?.cells[key]?.paid>0:!mouseCricketReady(eco,key);
   if(fed)return 0;
@@ -189,10 +210,19 @@ export function duneMeal(eco,key,kind,day,temp=26){
  if(consumer===mice){
   const hunt=mouseHunt(day,temp,row[seeds],row[adults]);
   portion=Math.min(portion,mouseDemand(food,row[mice]/24,row[seeds],hunt)/PATCH_COUNT);
-  if(!portion)return 0;
+ }else if(consumer===bees||consumer===spiders){
+  // Bound an encounter by one productive hour. Actual light, weather and
+  // prey activity determine how quickly background demand absorbs it.
+  const p=eco.succession.patches[key]??eco.succession.background;
+  const {blossoms,exposure}=localFlowers(flowering(day),p);
+  const visits=sat(blossoms)*sat((temp-10)/15);
+  const hourly=consumer===bees?nectarDemand(row,visits/24):
+   spiderDemand(row,food,food===bees?visits*exposure/24:1/24);
+  portion=Math.min(portion,hourly/PATCH_COUNT);
  }
+ if(!portion)return 0;
  const eaten=kind==='snakes'?catchMouse(eco,key,portion):
-  takeStage(eco,sources[food],key,portion*mass[food],mass[food],kind==='mouseCricket'?'mouse':food===adults,consumer===mice?24:undefined);
+  takeStage(eco,sources[food],key,portion*mass[food],mass[food],kind==='mouseCricket'?'mouse':food===adults,24);
  if(!eaten)return 0;
  const growth=assimilate(row,meal,eaten*PATCH_COUNT)/PATCH_COUNT;
  const gain=changeFood(eco,sources[consumer],key,growth/mass[consumer])*mass[consumer];
@@ -268,27 +298,24 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   }
   const green=sat(r[cover]-.15);
   // Open flowers track the vegetation that actually occupies this patch.
-  const pioneer=Math.min(1.6,p.pioneer/initialCover.pioneer);
-  const foredune=Math.min(1.6,p.foredune/initialCover.foredune);
-  const blossoms=open.pioneer*pioneer+open.foredune*foredune;
-  const low=open.lowPioneer*pioneer+open.lowForedune*foredune;
-  const exposure=blossoms?low/blossoms:0;
+  const {foredune,blossoms,exposure}=localFlowers(open,p);
   const visitsPossible=flight*sat(blossoms);
   allocate(nectar,dt*.0028*green*sun*blossoms/flowers.length*sat(1-r[nectar]));
   allocate(fruit,dt*.0011*green*grain*foredune*sat(1-r[fruit]/1.6));
   // Bees concentrate on open flowers. Half the potential visits succeed
   // at an estimated 0.075 nectar stock, falling to zero at depletion.
-  const visits=feed('bees',dt*.58*visitsPossible*r[bees]*r[nectar]/(r[nectar]+.075));
+  const visits=feed('bees',nectarDemand(r,dt*visitsPossible));
   allocate(fruit,fertilize(r,visits,open.bloom));
   const ripe=r[fruit]*mass[fruit]*dt*.048;
+  eco.onDuneRipening?.(key,share,ripe*share);
   r[fruit]-=ripe/mass[fruit];r[seeds]+=ripe/mass[seeds];
   budgets.fruit.ripened+=ripe*share;
   budgets.seeds.ripened+=ripe*share;
   const search=dt*activity.mice*r[mice],hunt=mouseHunt(day,f.airTemperature,r[seeds],r[adults]);
   feed('mice',mouseDemand(seeds,search,r[seeds],hunt));
   feed('mouseCricket',mouseDemand(adults,search,r[seeds],hunt));
-  feed('spiders',dt*.018*visitsPossible*exposure*r[spiders]*sat(2*r[bees]));
-  feed('cricket',dt*.009*(1-.8*sun)*r[spiders]*sat(2*r[adults]));
+  feed('spiders',spiderDemand(r,bees,dt*visitsPossible*exposure));
+  feed('cricket',spiderDemand(r,adults,dt*(1-.8*sun)));
   // Concentrate the former ~10 daylight hours of estimated search effort
   // into two hours of potential encounters. Actual catches depend on cover.
   const potential=dt*.205*warm*r[snakes]*sat(2*r[mice])*duneExposure(p,r[cover]);
