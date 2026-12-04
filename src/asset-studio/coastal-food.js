@@ -193,7 +193,8 @@ export function mixFood(eco,h,flux){
  }
  route(eco,'ghostCrabs','detritusPool',h*(flux.crabs.mortality+flux.crabs.waste));
  for(const key in flux.crabs.tissue)route(eco,key,'ghostCrabs',h*flux.crabs.tissue[key],flux.unseenMeals?.ghostCrabs?.[key]);
- route(eco,'swimmingCrabs','sedimentFood',h*(flux.swimmers.mortality+flux.swimmers.waste));
+ route(eco,'swimmingCrabs','sedimentFood',h*flux.swimmers.mortality,flux.swimmers.unseenLoss);
+ route(eco,'swimmingCrabs','sedimentFood',h*flux.swimmers.waste);
  for(const key in flux.swimmers.meals)route(eco,key,'swimmingCrabs',h*flux.swimmers.meals[key]*flux.swimmers.yield,flux.unseenMeals?.swimmingCrabs?.[key]);
  const school=flux.unseenMeals?.baitfish?.plankton;
  route(eco,'plankton','baitfish',h*flux.bait.feeding*flux.bait.yield,school);
@@ -214,7 +215,8 @@ export function mixFood(eco,h,flux){
   for(const key in q.meals)route(eco,key,guild,h*q.meals[key]*q.yield,flux.unseenMeals?.[guild]?.[key]);
  }
  const shrimp=flux.shrimp;
- route(eco,'seagrassShrimp','sedimentFood',h*(shrimp.mortality+shrimp.waste-shrimp.dissolved));
+ route(eco,'seagrassShrimp','sedimentFood',h*shrimp.mortality,shrimp.unseenLoss);
+ route(eco,'seagrassShrimp','sedimentFood',h*(shrimp.waste-shrimp.dissolved));
  route(eco,'seagrassShrimp','marineNutrients',h*shrimp.dissolved);
  for(const key in shrimp.meals)route(eco,key,'seagrassShrimp',h*shrimp.meals[key]*shrimp.yield,flux.unseenMeals?.seagrassShrimp?.[key]);
  for(const k in flux.flight.rates){
@@ -333,7 +335,7 @@ const channels={baitfish:'baitMeal',beachHoppers:'hopperMeal',ghostCrabs:'ghostM
  seagrassShrimp:'shrimpMeal',swimmingCrabs:'swimmerMeal',redDrum:'drumMeal',
  spottedSeatrout:'troutMeal',southernFlounder:'flounderMeal',surfFish:'surfMeal',
  rays:'rayMeal',coastalSharks:'sharkMeal'};
-const localChannels=[...Object.values(channels),'baitLoss','hunterLoss'];
+const localChannels=[...Object.values(channels),'baitLoss','hunterLoss','bedLoss'];
 export const mealChannel=guild=>channels[guild]??'meal';
 export function creditMeal(eco,source,key,amount,remaining=.25,channel='meal'){
  const f=eco.foodPatches[source]??={keys:[],cells:{},sum:0};
@@ -348,7 +350,7 @@ export function paidIntake(eco,source,key,h,demand,channel='meal'){
  meal.paid-=paid;
  meal.remaining-=h;
  if(meal.remaining<=0||meal.paid<=0)delete cell[channel];
- if(channel==='baitLoss'||channel==='hunterLoss')eco.energyFlow.replacedMortality+=paid/PATCH_COUNT;
+ if(channel==='baitLoss'||channel==='hunterLoss'||channel==='bedLoss')eco.energyFlow.replacedMortality+=paid/PATCH_COUNT;
  else eco.energyFlow.replacedFeeding+=paid/PATCH_COUNT;
  return paid;
 }

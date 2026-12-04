@@ -10,17 +10,19 @@ export function countBedGrazer(counts,a){
  bed[a.guild]=(bed[a.guild]??0)+1;
 }
 export const shrimpYield=.45, shrimpFeedingCost=.16, shrimpDissolvedShare=.5;
+export function bedCrowding(guild,grass){
+ return guild==='swimmingCrabs'?.105:.026/(.18+.82*Math.max(0,grass-.15));
+}
 export function grassShrimpRates(N,temperature,grass,meals,catches){
  // Fewer blades concentrate the same animals in less nursery space.
- const space=.18+.82*Math.max(0,grass-.15);
- const rates=crabRates('seagrassShrimp',N,temperature,meals,catches,shrimpYield,shrimpFeedingCost,.009,.026/space);
+ const rates=crabRates('seagrassShrimp',N,temperature,meals,catches,shrimpYield,shrimpFeedingCost,.009,bedCrowding('seagrassShrimp',grass));
  rates.dissolved=rates.waste*shrimpDissolvedShare;
  return rates;
 }
 
 export const swimmerYield=.45, swimmerFeedingCost=.16;
 export function swimmingCrabRates(N,temperature,meals,catches){
- return crabRates('swimmingCrabs',N,temperature,meals,catches,swimmerYield,swimmerFeedingCost,.012,.105);
+ return crabRates('swimmingCrabs',N,temperature,meals,catches,swimmerYield,swimmerFeedingCost,.012,bedCrowding('swimmingCrabs'));
 }
 
 export function crabRates(guild,N,temperature,meals,catches,efficiency,cost,maintenance,crowding){

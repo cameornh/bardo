@@ -2882,6 +2882,25 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
 }
 
 // ---------------- ATLANTIC STINGRAY (Hypanus sabinus — Cryptic burial & saltatory benthic foraging) ----------------
+// Benthic hunters share the same canopy screening during search and strike.
+// A ray follows the bottom. A cruising bonnethead can descend toward prey.
+function bedTarget(a,groups,ctx,radius,clearance){
+ if(a.isPlaced || ctx.time<(a.digestUntil??0))return null;
+ let best=null,cost=radius*radius;
+ for(const group of groups){
+  if(!group)continue;
+  for(const p of group){
+   if((p.visibility??1)<=.1 || !canHunt(a,p,ctx.ecology))continue;
+   const d2=(p.x-a.x)**2+(p.z-a.z)**2;
+   if(d2>=cost || p.y-p.bedY>clearance)continue;
+   if(p.y>ctx.waterHeightAtFn(ctx.sea,ctx.land,p.x,p.z))continue;
+   const score=(d2+(p.y-a.y)**2)/Math.max(.001,preyExposure(p,ctx.ecology));
+   if(score<cost){cost=score;best=p;}
+  }
+ }
+ return best;
+}
+
 function aiStingray(a, dt, ctx, isPlaced, s) {
  const {time, land, sea, stimuli, seaLevel, waterHeightAtFn} = ctx;
  const {idNum, waterClarity} = s;
@@ -2937,31 +2956,21 @@ function aiStingray(a, dt, ctx, isPlaced, s) {
   } else {
    // Saltatory benthic electroreceptive foraging: short glides + benthic prey capture / sediment excavating
    const bout = (time + (a.phase || 0)) % 6.0;
-   if (bout > 3.9) {
+   if (bout > 3.9 && time>=(a.digestUntil??0) && !isPlaced && waterHeightAtFn(sea,land,a.x,a.z)>a.y) {
     a.vx = 0; a.vz = 0;
     a.feedTimer = 0.35;
-    graze(a, ctx, a.band==='bay'?'bayScallops':'coquinaClams', dt * 0.017);
-    graze(a, ctx, 'bedWorms', dt * 0.008);
+    const effort=grazingEffort(ctx,dt,1);
+    graze(a, ctx, a.band==='bay'?'bayScallops':'coquinaClams', dt * 0.017,effort);
+    graze(a, ctx, 'bedWorms', dt * 0.008,effort);
     a.state = 'excavating';
     a.stateLabel = 'electro-sensing & excavating benthic infauna';
    } else {
-    let prey = null, bestD2 = 6.5 * 6.5;
-    if (!isPlaced) {
-     for (const arr of [localScallops, localSwimmingCrabs, localShrimp]) {
-      if (!arr?.length) continue;
-      for (let i = 0; i < arr.length; i++) {
-       const c = arr[i];
-       if (!canHunt(a, c, ctx.ecology) || (c.visibility ?? 1) <= 0.1) continue;
-       const d2 = (c.x - a.x) * (c.x - a.x) + (c.z - a.z) * (c.z - a.z);
-       if (d2 < bestD2) { bestD2 = d2; prey = c; }
-      }
-     }
-    }
+    const prey=isPlaced?null:bedTarget(a,[localScallops,localSwimmingCrabs,localShrimp],ctx,6.5,a.width*.38+.04);
     let tx, tz;
     if (prey) {
     notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.63,time,.7);
      tx = prey.x; tz = prey.z;
-     if (bestD2 < 0.36 * 0.36 && Math.abs(a.y-prey.y)<a.width*.38) consumePrey(a, prey, 0.28, ctx, 'benthic-prey');
+     if (Math.hypot(a.x-prey.x,a.z-prey.z) < .36 && Math.abs(a.y-prey.y)<a.width*.38) consumePrey(a, prey, 0.28, ctx, 'benthic-prey');
     } else {
      const ang = time * 0.22 + (a.phase || 0);
      if (isPlaced) {
@@ -3030,18 +3039,9 @@ function aiBonnetheadShark(a, dt, ctx, isPlaced, s) {
   }
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: a.energy, fatigue: 0, foodAvail: 0.80}, {wSafe: 2.0, wForage: 1.45, wRest: 0, satiatedRest: 0, wExplore: 0.85, hysteresis: 0.15});
 
-  let prey = null, bestD2 = 8.5 * 8.5;
-  if (!isPlaced && cyber.activeDrive === 'forage') {
-   for (const arr of [localSwimmingCrabs, localShrimp]) {
-    if (!arr?.length) continue;
-    for (let i = 0; i < arr.length; i++) {
-     const c = arr[i];
-     if (!canHunt(a, c, ctx.ecology) || (c.visibility ?? 1) <= 0.08) continue;
-     const d2 = (c.x - a.x) * (c.x - a.x) + (c.z - a.z) * (c.z - a.z);
-     if (d2 < bestD2) { bestD2 = d2; prey = c; }
-    }
-   }
-  }
+  const prey=!isPlaced && cyber.activeDrive==='forage' && a.fear<=.38
+   ?bedTarget(a,[localSwimmingCrabs,localShrimp],ctx,8.5,Infinity):null;
+  const range=prey?Math.hypot(prey.x-a.x,prey.z-a.z):Infinity;
 
   let desSpd = 0.64;
   let tgtYaw = a.yaw;
@@ -3053,8 +3053,8 @@ function aiBonnetheadShark(a, dt, ctx, isPlaced, s) {
   } else if (prey) {
     notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.63,time,.7);
    tgtYaw = Math.atan2(prey.z - a.z, prey.x - a.x);
-   desSpd = bestD2 < 2.2 * 2.2 ? 1.15 : 0.86;
-   if (bestD2 < 0.48 * 0.48 && a.strikeCooldown <= 0) {
+   desSpd = range < 2.2 ? 1.15 : 0.86;
+   if (range < .48 && Math.abs(a.y-prey.y)<.18 && a.strikeCooldown <= 0) {
     if (consumePrey(a, prey, 0.34, ctx, 'shark-strike')) a.strikeCooldown = 2.8;
    }
    a.state = 'hunting';
@@ -3094,7 +3094,8 @@ function aiBonnetheadShark(a, dt, ctx, isPlaced, s) {
   if (!isPlaced && waterNow - bedNow < 0.24) a.visibility = 0;
   const minSubY = supBed + (a.height || 0.11) * scSz * 0.78 + 0.05;
   const maxSubY = waterNow - bedNow > 0.28 ? Math.max(minSubY + 0.02, waterNow - 0.16) : minSubY + 0.15;
-  const targetY = clamp(lerp(minSubY + 0.18, maxSubY, 0.5) + Math.sin(time * 0.65 + idNum) * 0.035, minSubY, maxSubY);
+  const cruiseY = clamp(lerp(minSubY + 0.18, maxSubY, 0.5) + Math.sin(time * 0.65 + idNum) * 0.035, minSubY, maxSubY);
+  const targetY=prey?lerp(cruiseY,clamp(prey.y+.075,minSubY,maxSubY),clamp((4-range)/2,0,1)):cruiseY;
   a.y = clamp(lerp(a.y ?? targetY, targetY, 1 - Math.exp(-3.2 * Math.max(dt, 0.001))), minSubY, maxSubY);
   a.headSweep = Math.sin((a.fishSpine?.swimPhase || 0) - 0.8) * 0.055;
   solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time);

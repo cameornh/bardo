@@ -1514,7 +1514,7 @@ export class CoastalFaunaSim {
     const feedingIndex=Math.floor(alongFromWorld(a.x,a.z)/FAUNA_SECTOR_M);
     a.foodSector=feedingIndex===a.sectorIdx?sk:(a.band||'gulf')+':'+feedingIndex;
     countBedGrazer(bedCounts,a);
-    if(a.guild==='seagrassShrimp'){
+    if(a.guild==='seagrassShrimp'||a.guild==='swimmingCrabs'){
      const wave=ecology?.meadowCover<1 && sea?.coastal?.land ? sea.coastalAttenuation?.(a.x,a.z)?.waveFactor : undefined;
      a.bedCanopy=ecology?.canopyAt?.(a.foodSector,a.bedY,alongFromWorld(a.x,a.z),wave);
     }
