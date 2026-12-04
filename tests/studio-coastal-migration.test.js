@@ -50,9 +50,12 @@ test('a mackerel catches a nearby fish, depletes its patch and offsets backgroun
  stepMackerel([v],.04,{land,ecology,time:1,seaLevel:0,fishNeighborhood:{closestBait:()=>prey}});
  assert.equal(prey.alive,false);
  assert.ok(ecology.foodAt('baitfish','gulf:0')<ecology.foodAt('baitfish','gulf:1'));
- const left=ecology.guilds.baitfish;
+ const left=ecology.guilds.baitfish,paid=ecology.energyFlow.replacedFeeding;
+ const neighbor=ecology.foodAt('baitfish','gulf:1');
  advanceMigration(ecology,.25,summer);
- assert.equal(ecology.guilds.baitfish,left);
+ assert.ok(ecology.energyFlow.replacedFeeding>paid);
+ assert.ok(ecology.guilds.baitfish<left);
+ assert.ok(ecology.foodAt('baitfish','gulf:1')<neighbor);
  balance(ecology.migration[fish]);
  const study={agents:[],land,sectorRecords:new Map([['test',{mackerel:[v]}]])};
  assert.ok(collectFaunaEllipsoids(study,v).length>15);

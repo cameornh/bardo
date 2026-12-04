@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
 import {mollusks,molluskYield} from '../src/asset-studio/coastal-mollusks.js';
 import {feedingRates,canHunt} from '../src/asset-studio/coastal-diets.js';
-import {advanceMigration} from '../src/asset-studio/coastal-migration.js';
+import {advanceMigration,visitorMeal} from '../src/asset-studio/coastal-migration.js';
 import {site,residuals,world,advance} from '../tools/coastal-recovery.mjs';
 
 const close=(a,b=0)=>assert.ok(Math.abs(a-b)<1e-9,a+' vs '+b);
@@ -73,7 +73,11 @@ test('passing rays exhaust a local scallop bed without taking snails or coquinas
  const e=new CoastalEcologySim(),ray='cownose-ray';
  const before=e.guilds.coquinaClams;
  close(e.recordPredation(ray,'marshPeriwinkles',1,undefined,site));
+ const opening=e.foodAt('bayScallops',site);
  assert.ok(e.recordPredation(ray,'bayScallops',1,undefined,site)>0);
+ assert.ok(e.foodAt('bayScallops',site)<opening && e.foodAt('bayScallops',site)>.02);
+ // Force a whole-school removal to exercise the stock floor separately.
+ assert.ok(visitorMeal(e,ray,'bayScallops',.018,site)>0);
  close(e.foodAt('bayScallops',site),.02);
  close(e.transfer('phytoplankton','bayScallops',.001,molluskYield,undefined,site));
  close(e.guilds.coquinaClams,before);

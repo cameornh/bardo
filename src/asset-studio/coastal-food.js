@@ -172,6 +172,8 @@ function route(eco,from,to,amount,pending){
  }
 }
 
+export {route as routeFood};
+
 export function mixFood(eco,h,flux){
  const stranding=flux.wrackStranding;
  route(eco,'detritusPool','sedimentFood',h*flux.washedOut);
@@ -334,7 +336,7 @@ const channels={baitfish:'baitMeal',beachHoppers:'hopperMeal',ghostCrabs:'ghostM
  pinfish:'pinfishMeal',bayScallops:'scallopMeal',coquinaClams:'coquinaMeal',marshPeriwinkles:'periwinkleMeal',
  seagrassShrimp:'shrimpMeal',swimmingCrabs:'swimmerMeal',redDrum:'drumMeal',
  spottedSeatrout:'troutMeal',southernFlounder:'flounderMeal',surfFish:'surfMeal',
- rays:'rayMeal',coastalSharks:'sharkMeal'};
+ rays:'rayMeal',coastalSharks:'sharkMeal','cownose-ray':'cownoseMeal','spanish-mackerel':'mackerelMeal'};
 const localChannels=[...Object.values(channels),'baitLoss','hunterLoss','bedLoss'];
 export const mealChannel=guild=>channels[guild]??'meal';
 export function creditMeal(eco,source,key,amount,remaining=.25,channel='meal'){

@@ -2,7 +2,11 @@
 
 Updated: 2026-12-04. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, compare seasonal cownose rays and Spanish mackerel arriving and departing across neighboring stretches with and without continuous observation. Check competition with resident hunters, local shellfish and baitfish depletion, waste and the biomass leaving the coast.
+**Next under item 14**, compare laughing gull and royal tern feeding across neighboring stretches under intermittent and continuous observation. Check where catches, guano and litter land, and whether nesting costs and chick survival respond consistently to shortages.
+
+**2026-12-04 · Seasonal visitors.** Visible cownose ray and Spanish mackerel catches now replace feeding by their own school in the prey's stretch. The food model returns waste to the feeding location and clears outstanding meals on departure. Each strike represents six minutes of local demand, with at most half an hour outstanding. These are modeling assumptions.
+
+Run `node --test tests/studio-visitor-residency.test.js`. The eight-day CPU comparison on seed 788, day 245, starts a new passage after a cold interruption. It offers catches every quarter hour on alternating Gulf stretches. Under continuous observation peak scallop and baitfish differences from unloaded habitat fell from 77.26% and 84.89% to below 0.002% each. Resident stingrays and red drum ate less of the shared prey than when visitors were excluded. Waste, departing tissue and food balances closed within 1e-9. This isolates feeding and competition with scripted encounters. Free patrol encounter rates remain uncalibrated.
 
 **2026-12-04 · Stingrays and bonnetheads.** Seagrass screens bottom prey during search and capture. Bonnetheads descend into reach and still steer out of shallows. Stingray excavation now spends local food by elapsed ecosystem time. A swimming crab or grass shrimp death replaces a share of local background mortality, including across reloads. Assumed hourly shares use three swimming crabs and fourteen shrimp per stretch.
 

@@ -13,7 +13,7 @@ import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
 import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
 import {changeFood,creditMeal,mealChannel,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
 import {localOffset,bedMeal,dietFor,feedingRates,hourlyLocalMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
-import {advanceMigration,initialMigration,visitorMeal} from './coastal-migration.js';
+import {advanceMigration,initialMigration,visitorStrike} from './coastal-migration.js';
 import {initialOffshore} from './gulf-offshore.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
 import {initialSuccession} from './coastal-succession.js';
@@ -1125,7 +1125,7 @@ export class CoastalEcologySim {
    :predGuild==='dragonlets'&&sector&&dietFor(predGuild)[preyGuild]
    ?this.feedFlier(predGuild,preyGuild,sector,flux*.018)
    :Object.hasOwn(this.migration,predGuild)
-   ?visitorMeal(this,predGuild,preyGuild,flux*.018,sector)
+   ?visitorStrike(this,predGuild,preyGuild,flux*.018,sector)
    :this.transfer(preyGuild,predGuild,flux * (stage ? .00045 : .018),predGuild==='swimmingCrabs'?swimmerYield:predGuild==='ghostCrabs'?crabYield(preyGuild):stage ? .4 : isHunter(predGuild)?hunterYield:.35,stage,sector);
   if(!fraction)return 0;
   this.energyFlow.captures++;
