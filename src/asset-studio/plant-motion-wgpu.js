@@ -1,3 +1,5 @@
+import {windblownSandOpacity} from './coastal-brush.js';
+
 // The two articulated LODs share one copy of each prototype. A workgroup
 // handles up to 64 consecutive marks on one plant, including detached joints.
 const code=`
@@ -21,7 +23,7 @@ fn coating(h:f32,span:f32)->f32{
  let lo=max(0.,h-span);let hi=max(lo+.001,h+span);
  let heavy=dustIntegral(hi,.025,.155)-dustIntegral(lo,.025,.155);
  let veil=dustIntegral(hi,.070,.47)-dustIntegral(lo,.070,.47);
- return (2./3.)*clamp(.92*(.31*heavy+.69*veil)/(hi-lo),0.,1.);
+ return ${windblownSandOpacity}*clamp(.92*(.31*heavy+.69*veil)/(hi-lo),0.,1.);
 }
 fn rotate(v:vec3f,n:vec3f,t:f32)->vec3f{
  return v*cos(t)+cross(n,v)*sin(t)+n*dot(n,v)*(1.-cos(t));

@@ -14,8 +14,9 @@ export const coastalCovarianceFrame = /* glsl */`
 `;
 
 // Mipmapped Gaussian brush marks travel in the surface's own coordinates.
+export const windblownSandOpacity = 1 / 3;
 export const coastalDustGLSL = /* glsl */`
- const float windblownSandOpacity = 2. / 3.;
+ const float windblownSandOpacity = ${windblownSandOpacity};
  float sandDustCoverage(float heightAboveBed,float mark){
   float heavy=1.-smoothstep(.025,.155+.025*mark,heightAboveBed);
   float veil=1.-smoothstep(.070,.47+.065*mark,heightAboveBed);
