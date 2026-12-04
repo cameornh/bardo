@@ -7,7 +7,7 @@ import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
 import {isHunter,hunterTurnover} from './coastal-hunter-budget.js';
 import {predators,hunterSpecies} from './coastal-predators.js';
 import {nectarMass} from './coastal-dunes.js';
-import {localStock,paidIntake,PATCH_COUNT} from './coastal-food.js';
+import {localStock,mealChannel,paidIntake,PATCH_COUNT} from './coastal-food.js';
 // Relative diet shares. Species sharing a regional stock can use different foods.
 // Each species in a shared group contributes equally to the regional average.
 const diets = {
@@ -73,17 +73,18 @@ const edible=stock=>Math.max(0,stock-.02);
 const response=x=>x/(.82+x);
 const gnatTurnover=.0005;
 const flightTurnover={kelpFlies:.12,dragonlets:.32};
-export function hourlyFlightMeal(eco,guild,source,key){
+const shoreTurnover={wrack:.44,benthicAlgae:.57};
+export {hourlyLocalMeal as hourlyFlightMeal};
+export function hourlyLocalMeal(eco,guild,source,key){
  const adults=edible(localStock(eco,guild,key)),x=edible(localStock(eco,source,key));
  const access=isFlier(source)?x/(x+.35):1;
- return adults*flightTurnover[guild]*(diets[guild][source]??0)*response(x)*access/PATCH_COUNT;
+ return adults*(flightTurnover[guild]??shoreTurnover[source])*(diets[guild][source]??0)*response(x)*access/PATCH_COUNT;
 }
 
 // The background debit normally scales every stretch by its share of the
 // food. Restore the prepaid part only where the animal already took it.
-// Each of these sources has one local flier consumer. Regional credits for
-// other hunters are accounted for separately.
-function flightOffset(eco,source,h,demand,settle){
+function localOffset(eco,guild,source,h,demand,settle){
+ const channel=mealChannel(guild);
  const field=eco.foodPatches?.[source];
  if(!field)return 0;
  const mean=edible(localStock(eco,source));
@@ -91,9 +92,9 @@ function flightOffset(eco,source,h,demand,settle){
  let paid=0;
  for(const key of field.keys){
   const cell=field.cells[key];
-  if(!cell.meal)continue;
+  if(!cell[channel])continue;
   const local=demand*cell.weight;
-  const used=settle?paidIntake(eco,source,key,h,local):Math.min(local,cell.meal.paid);
+  const used=settle?paidIntake(eco,source,key,h,local,channel):Math.min(local,cell[channel].paid);
   paid+=used/PATCH_COUNT;
   if(settle&&used>0)cell.weight+=used/left;
  }
@@ -200,15 +201,15 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   if(removed){
    // Stocks are normalized indices with different turnover rates.
    // These sparse predators represent fewer mouths per stock unit.
-   const turnover=isDuneHunter(guild)?.55:nectar?gnatTurnover:flightTurnover[guild]??(guild==='beachHoppers'?.62:guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?hunterTurnover(guild):key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19);
+   const turnover=isDuneHunter(guild)?.55:nectar?gnatTurnover:flightTurnover[guild]??(guild==='beachHoppers'?.62:guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?hunterTurnover(guild):key==='plankton'||key==='phytoplankton'?.65:key==='swaleLarvae'?.66:shoreTurnover[key]??.19);
    const mouths=isDuneHunter(guild)||isFlier(guild)||isShoreCrab(guild)||isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
    // Old saves may still have a short-lived regional credit.
    if(nectar&&h>0&&eco?.foodPatches?.[key]&&!credits?.[key]){
     rate=gnatRate(eco,mouths,flows.duneActivity?.[guild]??1,h,settle);
    }
-   if(flightTurnover[guild]&&h>0&&eco){
+   if((flightTurnover[guild]||isShoreCrab(guild))&&h>0&&eco){
     const gross=h*mouths*rate*turnover;
-    const paid=flightOffset(eco,key,h,gross,settle);
+    const paid=localOffset(eco,guild,key,h,gross,settle);
     if(gross>0)rate*=Math.max(0,1-paid/gross);
    }
    const demand=mouths*rate*turnover;

@@ -2,7 +2,11 @@
 
 Updated: 2026-12-04. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, compare fiddler and hermit crab feeding on wrack and benthic algae across unloaded, intermittently visited and continuously visible stretches. Include a shortage of one food at a time and follow litter returns after departure.
+**Next under item 14**, compare beach hopper grazing and ghost crab foraging across unloaded, twice-daily and continuously watched Gulf stretches. Follow an isolated seaweed landing through hopper tissue, ghost crab catches and litter after departure. Separate live catches from scavenging.
+
+**2026-12-04 · Fiddler and hermit crabs.** Local bites now replace background feeding for the same species, food and stretch. Kelp flies and both crabs compete for the same wrack while keeping separate records across reloads. Each species can prepay one hour of demand for up to 24 biological hours. Sharing effort across 16 potential fiddlers or seven hermits per stretch is a modeling choice. Hermits still scavenge separately.
+
+Run `DUNE_CLOCK=60 node --test tests/studio-shore-crab-residency.test.js` and repeat at 240×. Set `CRAB_TERRAIN=1` for generated terrain instead of the exposed test flat. Seed 788, 56 generated crabs across four bay stretches at 20 Hz. Three days unloaded, visited twice daily or watched continuously, then three days away. Remove edible wrack or benthic algae hourly during the first three days in separate runs. With generated terrain at 240×, the largest change versus unloaded fell from 0.04054% to 0.01000% for meals and from 0.00450% to 0.00105% for later litter returns. At 60× on generated terrain, the largest differences were 0.01036% and 0.00105% respectively. Wrack removal reduced wrack intake by 65–67% and algae removal reduced algae intake by about 85%. These are regional CPU totals. The separate local checks cover shared supply, settlement and reload.
 
 **2026-12-04 · Kelp flies and dragonlets.** Kelp flies share grazing by elapsed ecological time across 12 potential flies per stretch. Aerial strikes and wrack feeding can each prepay up to one active hour of local demand per food for up to 24 biological hours. These limits are modeling choices. A meal reduces only the matching stretch's background demand and survives a reload.
 

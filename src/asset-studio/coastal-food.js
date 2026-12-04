@@ -68,7 +68,7 @@ function poolIndex(f,protectedKeys,driver){
   const adjacent=Math.max(Math.abs((f.cells[c.left]?.weight??rest)-rest),
                           Math.abs((f.cells[c.right]?.weight??rest)-rest));
   const incoming=Math.abs((driver?.cells[key]?.weight??upstream)-upstream);
-  const score=(c.meal?.paid||c.paid||c.hunts?.paid||c.mouseHunts?.paid?PATCH_COUNT:0)+Math.max(Math.abs(c.weight-rest),.25*adjacent,incoming);
+  const score=(c.meal?.paid||c.fiddlerMeal?.paid||c.hermitMeal?.paid||c.paid||c.hunts?.paid||c.mouseHunts?.paid?PATCH_COUNT:0)+Math.max(Math.abs(c.weight-rest),.25*adjacent,incoming);
   if(score<best-1e-12){best=score;index=i;}
  }
  return index;
@@ -289,19 +289,22 @@ export function advanceHabitat(eco,sources,step,prepare){
 }
 
 // A local meal reduces appetite independently of hazards such as drying.
-export function creditMeal(eco,source,key,amount,remaining=.25){
+// Wrack is shared by flies and both shore crabs. Preserve the original
+// flier field in snapshots and keep each grazer's prepayment independent.
+export const mealChannel=guild=>guild==='fiddlerCrabs'?'fiddlerMeal':guild==='hermitCrabs'?'hermitMeal':'meal';
+export function creditMeal(eco,source,key,amount,remaining=.25,channel='meal'){
  const f=eco.foodPatches[source]??={keys:[],cells:{},sum:0};
  const cell=track(f,key,eco.seed);
- const meal=cell.meal??={paid:0,remaining};
+ const meal=cell[channel]??={paid:0,remaining};
  meal.paid+=amount*PATCH_COUNT;
 }
-export function paidIntake(eco,source,key,h,demand){
+export function paidIntake(eco,source,key,h,demand,channel='meal'){
  const cell=key && eco.foodPatches[source].cells[key];
- if(!cell?.meal)return 0;
- const meal=cell.meal, paid=Math.min(meal.paid,demand);
+ if(!cell?.[channel])return 0;
+ const meal=cell[channel], paid=Math.min(meal.paid,demand);
  meal.paid-=paid;
  meal.remaining-=h;
- if(meal.remaining<=0||meal.paid<=0)delete cell.meal;
+ if(meal.remaining<=0||meal.paid<=0)delete cell[channel];
  eco.energyFlow.replacedFeeding+=paid/PATCH_COUNT;
  return paid;
 }

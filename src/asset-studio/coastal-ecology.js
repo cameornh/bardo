@@ -2,7 +2,7 @@ import {duneHunters,isDuneHunter,startDuneHunters,duneRates,duneCost,duneYield,m
 import {isFlier,startFliers,flightRates,settleFliers,flightCost,flightYield,flightBalance} from './coastal-fliers.js';
 import {residentFish,isResidentFish,linkResidentFish,startFish,residentFishRates,fishCost} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,linkMollusks,mollusks,molluskRates,molluskCost,startMollusks} from './coastal-mollusks.js';
-import {shoreCrabs,isShoreCrab,startShoreCrabs,shoreCrabRates,shoreCost,grassShrimpRates,shrimpDissolvedShare,shrimpFeedingCost,startCrabBudget,settleCrabs,crabBalance,swimmingCrabRates,swimmerYield,swimmerFeedingCost} from './coastal-crab-budget.js';
+import {shoreCrabs,isShoreCrab,shoreYield,startShoreCrabs,shoreCrabRates,shoreCost,grassShrimpRates,shrimpDissolvedShare,shrimpFeedingCost,startCrabBudget,settleCrabs,crabBalance,swimmingCrabRates,swimmerYield,swimmerFeedingCost} from './coastal-crab-budget.js';
 import {swashClearing,moleFeedingCost,moleCrabRates} from './coastal-mole-crabs.js';
 import {crabFeedingCost,crabYield,startGhostCrabs,ghostCrabRates,settleGhostCrabs,ghostCrabBalance} from './coastal-ghost-crabs.js';
 import {feedingCost,startHoppers,hopperRates,settleHoppers,hopperBalance} from './coastal-hoppers.js';
@@ -11,8 +11,8 @@ import {hunterBalance,hunterRates,hunterYield,isHunter,settleHunters,startHunter
 import {baitfishBalance,baitfishRates,settleBaitfish,startBaitfish} from './coastal-baitfish.js';
 import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
 import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
-import {changeFood,creditMeal,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
-import {dietFor,feedingRates,hourlyFlightMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
+import {changeFood,creditMeal,mealChannel,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
+import {dietFor,feedingRates,hourlyLocalMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
 import {advanceMigration,initialMigration,visitorMeal} from './coastal-migration.js';
 import {initialOffshore} from './gulf-offshore.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
@@ -764,10 +764,13 @@ export class CoastalEcologySim {
  shrimpBalance(){return crabBalance(this,'seagrassShrimp',this.shrimpBudget);}
  molluskBalance(k){return crabBalance(this,k,this.molluskBudgets[k]);}
  flierBalance(k){return flightBalance(this,k);}
- feedFlier(guild,source,sector,requested,effort=1){
+ feedFlier(...args){return this.feedLocal(...args);}
+ feedLocal(guild,source,sector,requested,effort=1){
+  if(!(isShoreCrab(guild)||guild==='kelpFlies'||guild==='dragonlets')||!dietFor(guild)?.[source])return 0;
+  const channel=mealChannel(guild);
   if(!sector||!(requested>0)||!(effort>0))return 0;
-  const hourly=hourlyFlightMeal(this,guild,source,sector);
-  const meal=this.foodPatches[source]?.cells[sector]?.meal;
+  const hourly=hourlyLocalMeal(this,guild,source,sector);
+  const meal=this.foodPatches[source]?.cells[sector]?.[channel];
   // Assimilating the meal increases local consumer biomass immediately.
   // Freeze the opening ceiling so that gain cannot fund another bite.
   const limit=Math.min(hourly,meal?.limit??hourly);
@@ -776,8 +779,8 @@ export class CoastalEcologySim {
   const bite=Math.min(requested,hourly*effort);
   const amount=Math.min(bite,limit-(meal?.paid??0)/PATCH_COUNT);
   if(!(amount>0))return 0;
-  const fraction=this.transfer(source,guild,amount,flightYield(guild),undefined,sector);
-  if(fraction>0)this.foodPatches[source].cells[sector].meal.limit??=limit;
+  const fraction=this.transfer(source,guild,amount,isShoreCrab(guild)?shoreYield:flightYield(guild),undefined,sector);
+  if(fraction>0)this.foodPatches[source].cells[sector][channel].limit??=limit;
   return amount/bite*fraction;
  }
  sipNectar(sector,requested,effort){
@@ -957,9 +960,8 @@ export class CoastalEcologySim {
   else pool[source] -= amount/units;
   if(!(amount>0))return 0;
   if(insect)insectCatch(singerBudget,consumer,amount,true);
-  if(sector&&((consumer==='kelpFlies'&&source==='wrack')||
-     (consumer==='dragonlets'&&dietFor(consumer)[source]))){
-   creditMeal(this,source,sector,amount,24);
+  if(sector&&(consumer==='kelpFlies'||consumer==='dragonlets'||isShoreCrab(consumer))&&dietFor(consumer)[source]){
+   creditMeal(this,source,sector,amount,24,mealChannel(consumer));
   }else if(dietFor(consumer)?.[source]){
    const meals=this.mealCredits[consumer]??={};
    const credit=meals[source]??={amount:0,remaining:.25};

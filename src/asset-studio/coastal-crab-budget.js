@@ -43,6 +43,7 @@ export function crabBalance(eco,guild,b){
  return eco.guilds[guild]-reserve(guild)-remaining;
 }
 
+export const shoreMouths={fiddlerCrabs:16,hermitCrabs:7};
 export const shoreCrabs=['fiddlerCrabs','hermitCrabs'];
 export const isShoreCrab=k=>k==='fiddlerCrabs'||k==='hermitCrabs';
 export const shoreYield=.32, shoreCost=.15;

@@ -3,7 +3,7 @@ import {isFlier,gnatsPerSector,fliesPerSector} from './coastal-fliers.js';
 import {isResidentFish,fishYield,feedingCapacity} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,molluskYield} from './coastal-mollusks.js';
 import {hunterYield,isHunter} from './coastal-hunter-budget.js';
-import {shoreYield,isShoreCrab,shrimpYield,swimmerYield} from './coastal-crab-budget.js';
+import {shoreYield,shoreMouths,isShoreCrab,shrimpYield,swimmerYield} from './coastal-crab-budget.js';
 import {bedRevision,digging} from './fauna-contact.js';
 import {moleYield} from './coastal-mole-crabs.js';
 import {hopperYield} from './coastal-hoppers.js';
@@ -772,12 +772,19 @@ function scavenge(ctx, scavenger, car, dtStep) {
  return bite;
 }
 
-function grazeDiet(a,ctx,ration){
+function grazeDiet(a,ctx,ration,dt){
  const diet=dietFor(a.guild,a.speciesId);
- for(const key in diet)graze(a,ctx,key,ration*diet[key]);
+ // The first fauna step can precede the first ecosystem tick. Advance
+ // one bite against future demand, then wait for the biological clock.
+ let effort;
+ if(isShoreCrab(a.guild)){
+  const hours=ctx.elapsedHours===0&&ctx.time===dt?dt*.08:ctx.elapsedHours??dt*.08;
+  effort=hours/shoreMouths[a.guild];
+ }
+ for(const key in diet)graze(a,ctx,key,ration*diet[key],effort);
 }
 
-function graze(a, ctx, source, ration) {
+function graze(a, ctx, source, ration, effort) {
  const eco=ctx.ecology;
  const stock=eco?.foodAt?.(source,a.foodSector)??eco?.resources?.[source]??eco?.guilds?.[source]??1;
  if(isResidentFish(a.guild))ration*=feedingCapacity(a.guild,a.guild==='pinfish'?marineOxygen(a,eco):eco?.cycles?.swaleDO??1);
@@ -787,6 +794,11 @@ function graze(a, ctx, source, ration) {
  }
  const meal = Math.min(1 - a.satiation, ration * availability(stock));
  if (!(meal > 0) || a.isPlaced) return;
+ const site=a.foodSector??a.sectorKey;
+ if(effort!==undefined&&site&&eco?.feedLocal){
+  a.satiation+=meal*eco.feedLocal(a.guild,source,site,meal*.001,effort);
+  return;
+ }
  const available = eco?.transfer?.(source, a.guild, meal * .001, isShoreCrab(a.guild)?shoreYield:isResidentFish(a.guild)?fishYield:isMollusk(a.guild)?molluskYield:a.guild==='seagrassShrimp'?shrimpYield:a.guild==='swimmingCrabs'?swimmerYield:a.guild==='moleCrabs'?moleYield:a.guild==='beachHoppers'?hopperYield:isHunter(a.guild)?hunterYield:.28, undefined, a.foodSector) ?? 1;
  a.satiation += meal * available;
 }
@@ -1415,7 +1427,7 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
     a.vx = d > 1e-4 ? (dx / d) * spd : 0; a.vz = d > 1e-4 ? (dz / d) * spd : 0;
     if (spd > 0.02) a.yaw = advanceSidewaysYaw(a.yaw, a.vx, a.vz, dt);
     a.state = 'feeding'; a.stateLabel = 'deposit-feeding on mud rim';
-    grazeDiet(a, ctx, dt * 0.038);
+    grazeDiet(a, ctx, dt * 0.038,dt);
    } else {
     a.vx = lerp(a.vx, 0, Math.min(1, dt * 6)); a.vz = lerp(a.vz, 0, Math.min(1, dt * 6));
     a.yaw = Math.atan2(a.z - bz, a.x - bx) + Math.sin(time * 1.4 + idNum) * 0.35;
@@ -3182,7 +3194,7 @@ function aiHermitCrab(a, dt, ctx, isPlaced, s) {
    a.vx = Math.cos(a.yaw) * a.speed;
    a.vz = Math.sin(a.yaw) * a.speed;
    a.x += a.vx * dt; a.z += a.vz * dt;
-   if (!car) grazeDiet(a, ctx, dt * 0.022);
+   if (!car) grazeDiet(a, ctx, dt * 0.022,dt);
    a.state = 'foraging';
    a.stateLabel = car ? 'scavenging carrion along foreshore' : 'crawling slowly carrying striped shell';
   }

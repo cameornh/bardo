@@ -1,3 +1,4 @@
+import {shoreMouths} from './coastal-crab-budget.js';
 import {gnatsPerSector,fliesPerSector} from './coastal-fliers.js';
 import {isResidentFish} from './coastal-resident-fish.js';
 import {isMollusk} from './coastal-mollusks.js';
@@ -50,7 +51,7 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'mole-crab', guild: 'moleCrabs', commonName: 'Atlantic Mole Crab', scientific: 'Emerita talpoida', group: 'Sand Flea / Anomura', perSector: 18, baseCount: 90, scaleRangeCm: [1.1, 3.2], medium: 'swash'},
  {id: 'beach-hopper', guild: 'beachHoppers', commonName: 'Atlantic Beach Hopper', scientific: 'Americorchestia megalophthalma', group: 'Sand Flea / Amphipod', perSector: 18, baseCount: 90, scaleRangeCm: [1.3, 2.2], medium: 'wrack'},
  {id: 'ghost-crab', guild: 'ghostCrabs', commonName: 'Atlantic Ghost Crab', scientific: 'Ocypode quadrata', group: 'Terrestrial Crab', perSector: 6, baseCount: 30, scaleRangeCm: [3.2, 5.0], medium: 'beach'},
- {id: 'fiddler-crab', guild: 'fiddlerCrabs', commonName: 'Sand Fiddler Crab', scientific: 'Leptuca pugilator', group: 'Intertidal Swale Crab', perSector: 16, baseCount: 80, scaleRangeCm: [1.6, 2.6], medium: 'swale'},
+ {id: 'fiddler-crab', guild: 'fiddlerCrabs', commonName: 'Sand Fiddler Crab', scientific: 'Leptuca pugilator', group: 'Intertidal Swale Crab', perSector: shoreMouths.fiddlerCrabs, baseCount: 80, scaleRangeCm: [1.6, 2.6], medium: 'swale'},
  {id: 'blue-crab', guild: 'swimmingCrabs', commonName: 'Atlantic Blue Crab', scientific: 'Callinectes sapidus', group: 'Swimming Crab', perSector: 3, baseCount: 15, scaleRangeCm: [9.5, 14.5], medium: 'submerged'},
  {id: 'speckled-crab', guild: 'swimmingCrabs', commonName: 'Speckled Swimming Crab', scientific: 'Arenaeus cribrarius', group: 'Surf Swimming Crab', perSector: 2, baseCount: 10, scaleRangeCm: [7.5, 11.5], medium: 'submerged'},
  {id: 'bay-scallop', guild: 'bayScallops', commonName: 'Bay Scallop', scientific: 'Argopecten irradians', group: 'Benthic Bivalve', perSector: 6, baseCount: 30, scaleRangeCm: [5.5, 8.2], medium: 'submerged'},
@@ -68,7 +69,7 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'atlantic-stingray', guild: 'rays', commonName: 'Atlantic Stingray', scientific: 'Hypanus sabinus', group: 'Rajiform Batoid', perSector: 0.8, baseCount: 4, scaleRangeCm: [26.0, 38.0], medium: 'submerged'},
  {id: 'bonnethead-shark', guild: 'coastalSharks', commonName: 'Juvenile Bonnethead Shark', scientific: 'Sphyrna tiburo', group: 'Coastal Hammerhead', perSector: 0.4, baseCount: 2, scaleRangeCm: [48.0, 68.0], medium: 'submerged'},
  {id: 'coquina-clam', guild: 'coquinaClams', commonName: 'Variable Coquina Clam', scientific: 'Donax variabilis', group: 'Swash Bivalve', perSector: 14, baseCount: 70, scaleRangeCm: [1.2, 2.2], medium: 'swash'},
- {id: 'hermit-crab', guild: 'hermitCrabs', commonName: 'Thin-Striped Hermit Crab', scientific: 'Clibanarius vittatus', group: 'Shell-Carrying Crab', perSector: 7, baseCount: 35, scaleRangeCm: [2.0, 3.6], medium: 'beach'},
+ {id: 'hermit-crab', guild: 'hermitCrabs', commonName: 'Thin-Striped Hermit Crab', scientific: 'Clibanarius vittatus', group: 'Shell-Carrying Crab', perSector: shoreMouths.hermitCrabs, baseCount: 35, scaleRangeCm: [2.0, 3.6], medium: 'beach'},
  {id: 'tiger-beetle', guild: 'tigerBeetles', commonName: 'Eastern Beach Tiger Beetle', scientific: 'Habroscelimorpha dorsalis', group: 'Cursorial Beach Beetle', perSector: 5, baseCount: 25, scaleRangeCm: [1.2, 1.6], medium: 'beach'},
  {id: 'racerunner', guild: 'racerunners', commonName: 'Six-Lined Racerunner', scientific: 'Aspidoscelis sexlineata', group: 'Foredune Whiptail Lizard', perSector: 2, baseCount: 10, scaleRangeCm: [14.0, 20.0], medium: 'beach'},
  {id: 'grass-shrimp', guild: 'seagrassShrimp', commonName: 'Daggerblade Grass Shrimp', scientific: 'Palaemonetes pugio', group: 'Seagrass Caridean Shrimp', perSector: 14, baseCount: 70, scaleRangeCm: [2.2, 3.8], medium: 'submerged'},
