@@ -163,13 +163,17 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
    r[cover]-=amount;r[to]+=amount/mass[to];
    budgets[names[to]].allocated+=amount*share;
   }
-  function feed(kind,demand){
+  function feed(kind,demand,eligible=demand){
    const meal=meals[kind],[food,consumer]=meal;
    // A spider catch offsets spider demand, leaving racerunner demand intact.
-   const loss=remainingLoss(eco,sources[food],key,h,demand,mass[food],kind==='mouseCricket'?'mouse':food===adults);
+   const unpaid=remainingLoss(eco,sources[food],key,h,eligible,mass[food],kind==='mouseCricket'?'mouse':food===adults);
+   const offset=eligible-unpaid;
+   const loss=demand-offset;
    const amount=Math.min(r[food],loss)*mass[food],gain=assimilate(r,meal,amount);
    r[food]=Math.max(0,r[food]-amount/mass[food]);r[consumer]+=gain/mass[consumer];
    debris+=settleMeal(eco,meal,amount,gain,share,false);
+   // Optional sector audit. The null key closes a step with the pooled remainder.
+   eco.onDuneFeeding?.(kind,key,share,amount*share,offset*mass[food]*share);
    return amount;
   }
   const green=sat(r[cover]-.15);
@@ -197,7 +201,17 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   feed('cricket',dt*.009*(1-.8*sun)*r[spiders]*sat(2*r[adults]));
   // Concentrate the former ~10 daylight hours of estimated search effort
   // into two hours of potential encounters. Actual catches depend on cover.
-  feed('snakes',dt*.205*warm*activity.overlap*r[snakes]*sat(2*r[mice])*duneExposure(p,r[cover]));
+  const potential=dt*.205*warm*r[snakes]*sat(2*r[mice])*duneExposure(p,r[cover]);
+  const credit=key && eco.foodPatches[sources[mice]].cells[key];
+  let eligible=activity.overlap;
+  if(credit?.paid && credit.remaining<h){
+   // Only the leading part of this step precedes expiry. It can contain
+   // all or none of the active minutes when a hunt straddles dawn or dusk.
+   const fraction=credit.remaining/h;
+   const midpoint=hour-duration*(1-fraction)/2;
+   eligible=Math.min(eligible,fraction*duneActivity(midpoint,f.airTemperature,duration*fraction).overlap);
+  }
+  feed('snakes',potential*activity.overlap,potential*eligible);
   // Overwintering cohorts persist through short gaps in food supply.
   const loss=[.35,.003,.003,.002+.009*open.bloom,.005,.005,.002];
   for(let i=0;i<pools.length;i++){

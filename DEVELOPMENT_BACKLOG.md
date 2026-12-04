@@ -2,11 +2,24 @@
 
 Updated: 2026-12-04. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
+**2026-12-04 · Coachwhip meal accounting.** The CPU seasonal watches now track background withdrawals in each watched sector, including its share of the regional remainder before it becomes individually tracked. Occupancy means a coachwhip was active at least once during that hour. Compare the same sectors in the control. Each observed mouse loss reconciles with snake intake, but the two hunting paths still overlap.
+
+The quarter-hour credit used to cover 18 minutes at six-minute steps and sometimes 16 at one-minute steps. A partial final step now counts only hunting time before expiry. With a warm evening catch, the fraction of captured tissue offset against background demand was 13.46% at 18:00, 5.39% at 18:54 and 0.90% at 18:59. One-, three-, six- and fifteen-minute steps agreed within 1% across six capture times. Watches batch visible meals into six-minute intervals, so the controlled timing test starts each catch at an exact step boundary.
+
+Across the watches below, 53 of 360 sector-hours had active snakes in each run. The offset is the share of observed mouse tissue credited against modeled demand. The ratios compare combined observed and background withdrawals with the matched unloaded control. Occupied sectors are selected by activity, so use the full sample to estimate the effect of loading the beach.
+
+| Clock and update rate | Offset | Occupied sectors | All sectors |
+| --- | ---: | ---: | ---: |
+| 240× at 20 Hz | 10.17% | 1.83× | 1.17× |
+| 240× at 40 Hz | 9.43% | 1.71× | 1.14× |
+| 120× at 20 Hz | 9.83% | 2.70× | 1.34× |
+| 60× at 20 Hz | 10.02% | 2.45× | 1.29× |
+
+**Next under item 14**, test a shared local hunting budget across successive dawn and dusk windows. Count a visible catch immediately and carry only its unused replacement forward against future modeled hunting in that same sector. Compare against the current 15-minute rule across clock speeds, repeat captures, unloading and reload. Bound the carryover by realistic feeding intervals and check for suppressed hunting after a long absence before adopting it.
+
 **2026-12-04 · Unforced coachwhip encounters.** Run `node --test tests/studio-coastal-encounters.test.js`. Each CPU run samples 360 sector-hours across seeds 2187, 511 and 788, Gulf sectors −7 through 7 and days 20, 115, 200 and 290. Independent watches start an hour before 06–07 and 18–19 with generated residents, insects, seasonal temperatures and tide. The matched regional control gets the same six-minute climate steps without visible meals. Compare normalized tissue taken by individual snakes with regional snake meals scaled to the sampled area, including empty sectors.
 
 At 240× diurnal speed and 20 Hz, 53 sector-hours had active snakes. There were 163 starts or resumptions of pursuit, 91 burrow entries and 20 captures (14 dawn, 6 dusk, none in winter). Mice spent 1.67% of tracked time underground and averaged 1.26 m from home above ground. Background demand was 5.40× observed intake. With `DUNE_HZ=40` there were 17 captures (6.36×). At 20 Hz with `DUNE_CLOCK=120` or `60` there were 41 and 35 captures (2.64× and 3.09×). Both mouse and snake tissue balances closed within 1e-10. These are model comparisons with repeat visits to the same sites, not field mortality estimates. Live rates unchanged.
-
-**Next under item 14**, measure combined observed and background withdrawals in occupied sectors versus unloaded controls. Check how much visible feeding actually replaces background demand as the quarter-hour credit expires. Test across clock speeds and meal timing before tuning rates or population balance.
 
 **2026-12-04 · Beach mouse refuges.** The live CPU model samples nearby plant bases from the two existing vegetation tiles per sector. Mice can return to a dry entrance, stay underground while threatened and emerge afterward. Home placement, plant screening radii and retreat times are estimates. Entrances are simulation locations only. Older residents without these fields use patch cover until reseeded.
 

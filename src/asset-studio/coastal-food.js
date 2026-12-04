@@ -333,7 +333,8 @@ export function remainingLoss(eco,source,key,h,demand,units,separateHunt=false){
  if(!cell?.paid)return demand;
  const paid=Math.min(cell.paid,demand);
  cell.remaining-=h;
- cell.paid=cell.remaining>0?cell.paid-paid:0;
+ // Repeated minute-sized steps can leave a rounding residue at expiry.
+ cell.paid=cell.remaining>1e-12?cell.paid-paid:0;
  const metric=eco.drifters[stages.get(source).id]?'replacedStranding':'replacedFeeding';
  eco.energyFlow[metric]+=paid*units/PATCH_COUNT;
  return demand-paid;
