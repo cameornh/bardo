@@ -5,7 +5,7 @@ import {predators,hunterSpecies,patrolDistance} from './coastal-predators.js';
 import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects} from './coastal-insects.js';
-import {seedMackerel,stepMackerel,seedVisitors,stepVisitors,drawVisitors} from './gulf-visitors.js';
+import {seedMackerel,stepMackerel,seedVisitors,stepVisitors,resolveDrifterMeals,drawVisitors} from './gulf-visitors.js';
 import {archiveSector, exchange, openSector, rememberSector} from './coastal-population.js';
 import {advanceGaze} from './animal-attention.js';
 import {renderShorebird,shorebirdForms} from './shorebird-form.js';
@@ -1409,7 +1409,7 @@ export class CoastalFaunaSim {
    }
 
    // Zero-allocation sector-bucketed spatial lists for O(1) per-agent neighbor lookups across 240+ m coastlines
-   const kinds = ['forageFish','hoppers', 'moleCrabs', 'ghostCrabs', 'fiddlers', 'swimmingCrabs', 'scallops', 'birds', 'raysAndSharks', 'predatorsSea', 'fishSurface', 'shrimp', 'snails', 'dunePrey', 'dunePredators'];
+   const kinds = ['drifters','forageFish','hoppers', 'moleCrabs', 'ghostCrabs', 'fiddlers', 'swimmingCrabs', 'scallops', 'birds', 'raysAndSharks', 'predatorsSea', 'fishSurface', 'shrimp', 'snails', 'dunePrey', 'dunePredators'];
    if (!this._buckets) {
     this._buckets = {};
     this._flat = {};
@@ -1536,6 +1536,9 @@ export class CoastalFaunaSim {
    // Insert reachable insects before building the sector prey lists.
    const insectCtx={windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
    for(const [key,sector] of this.sectorRecords){
+    for(const v of sector.visitors??[]){
+     if(v.speciesId!=='cownose-ray')pushBucket('drifters','gulf:'+Math.floor(alongFromWorld(v.x,v.z)/FAUNA_SECTOR_M),v);
+    }
     if(!sector.callSites)continue;
     insectCtx.foodSector=key;
     if(dt>0)stepInsects(sector.callSites,dt,insectCtx);
@@ -1713,6 +1716,7 @@ export class CoastalFaunaSim {
     if(sector.mackerel)stepMackerel(sector.mackerel,dt,ctx);
     if(sector.visitors)stepVisitors(sector.visitors,dt,ctx);
    }
+   if(dt>0)resolveDrifterMeals(this._flat.drifters,ctx);
    for (let i = 0; i < this.agents.length; i++) {
     const a = this.agents[i];
     if (a.alive === false) continue;

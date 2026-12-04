@@ -81,7 +81,7 @@ export class CoastalEcologySim {
   this.mealCredits={};
   this.grazerExposure=0;
   this.energyFlow = {nestEggs:0,eggsTaken:0,chicksTaken:0,breedingCost:0,careCost:0,provisioned:0,pollination:0,mouseInsects:0,seedMeals:0,spiderMeals:0,snakeMeals:0,germination:0,stageRecycled:0,stageExported:0,
-   insectGrazing:0,insectPredation:0,drifterFeeding:0,drifterStranding:0,drifterArrivals:0,drifterEmigration:0,drifterRespiration:0,replacedStranding:0,replacedFeeding:0, deposited:0, carrion:0, guano:0, captures: 0, births: 0, deaths: 0, carcassRecycle: 0, hatchlings: 0, immigrants: 0, emigrants: 0,
+   insectGrazing:0,insectPredation:0,drifterPredation:0,drifterFeeding:0,drifterStranding:0,drifterArrivals:0,drifterEmigration:0,drifterRespiration:0,replacedStranding:0,replacedFeeding:0, deposited:0, carrion:0, guano:0, captures: 0, births: 0, deaths: 0, carcassRecycle: 0, hatchlings: 0, immigrants: 0, emigrants: 0,
    withdrawn: 0, assimilated: 0, recycled: 0, exported: 0, stranded: 0, litter: 0, mineralized: 0, washedOut: 0};
   this.resources = {
    wrack: 1.0,
@@ -842,6 +842,41 @@ export class CoastalEcologySim {
   if(!(stock>0))return 0;
   const amount=-changeFood(this,'baitfish',sector,-requested);
   if(!(amount>0))return 0;
+  return this._feedDrifter(source,stage,sector,stock,amount);
+ }
+
+ // An encounter spends the same fraction of the represented cohort as
+ // terminal drying. No stranding credit or second carcass is due.
+ consumeDrifter(prey,hunter){
+  const {speciesId:id,stage,foodSector:sector,presence,state}=prey;
+  if(!this.drifters[id]||!sector||!(presence>.05)||!['adult','young'].includes(stage))return 0;
+  const crab=hunter.speciesId==='ghost-crab';
+  const source=hunter.speciesId+'.'+hunter.stage;
+  let stock;
+  if(crab){
+   if(state!=='stranded'||id!=='portuguese-man-o-war')return 0;
+  }else{
+   if(state!=='drifting'||id!=='moon-jelly'||hunter.speciesId!=='sea-nettle'||
+      !['adult','young'].includes(hunter.stage))return 0;
+   stock=localStock(this,source,hunter.foodSector);
+   if(!(stock>0))return 0;
+  }
+  const units=stage==='young'?.006:.02;
+  const amount=-units*changeFood(this,id+'.'+stage,sector,-.001*Math.min(1,presence));
+  if(!(amount>0))return 0;
+  prey.state='consumed';
+  prey.visibility=prey.presence=0;
+  prey.consumedUntil=this.ecoHours+6;
+  this.energyFlow.drifterPredation+=amount;
+  if(crab){
+   this.energyFlow.captures++;
+   this.energyFlow.withdrawn+=amount;
+   this._distribute(amount,'ghostCrabs',.32,sector);
+  }else this._feedDrifter(source,hunter.stage,hunter.foodSector,stock,amount);
+  return amount;
+ }
+
+ _feedDrifter(source,stage,sector,stock,amount){
   // Stage equivalents match stranding. Recycle any surplus at saturation.
   const units=stage==='adult'?.02:.006;
   const gain=units*changeFood(this,source,sector,Math.min(.35*amount/units,Math.max(0,1-stock)/PATCH_COUNT));

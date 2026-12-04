@@ -1197,6 +1197,14 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
      if (d2 < bestD2) { bestD2 = d2; best = c; bestIsCarcass = true; }
     }
    }
+   let stranded=null;
+   if(dt>0&&!ctx.paused&&!isPlaced&&!wantBurrowRest&&a.hunger>.14&&ecology?.consumeDrifter){
+    for(const v of ctx.nearList?.('drifters',a)??[]){
+     if(v.state!=='stranded'||v.visibility<=0||v.speciesId!=='portuguese-man-o-war'||!(v.presence>.05))continue;
+     const d2=(v.x-a.x)**2+(v.z-a.z)**2;
+     if(d2<Math.min(9,bestD2)){bestD2=d2;best=stranded=v;bestIsCarcass=false;}
+    }
+   }
    const preyLists = preferMole ? [localMoleCrabs, localHoppers, localDunePrey] : [localHoppers, localMoleCrabs, localDunePrey];
    if (!wantBurrowRest && !best) {
     for (let li = 0; li < preyLists.length; li++) {
@@ -1212,7 +1220,7 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
    }
 
    const raid=!isPlaced&&!wantBurrowRest&&!bestIsCarcass&&broodTarget(a,ctx,bestD2);
-   if(raid)best=raid;
+   if(raid){best=raid;stranded=null;}
    if (wantBurrowRest) {
     const dx = bx - a.x, dz = bz - a.z, d = Math.hypot(dx, dz);
     if (d > 0.18) {
@@ -1233,8 +1241,16 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
     notice(a,best.id,'food',best.x,best.y??bedRaw,best.z,.6,time,.8);
     const dx = best.x - a.x, dz = best.z - a.z;
     const d = Math.max(0.01, Math.hypot(dx, dz));
-    if (d < 0.26) {
-     if(raid){
+    if (d < (stranded ? stranded.size+.04 : .26)) {
+     if(stranded){
+      const amount=ecology?.consumeDrifter?.(stranded,a);
+      if(amount>0){
+       const bite=Math.min(.35,amount*17500);
+       a.satiation=Math.min(1,(a.satiation??0)+bite);
+       a.energy=Math.min(1,a.energy+.35*bite);
+       a.feedTimer=.8; a.state='feeding'; a.stateLabel='scavenging stranded man o’ war';
+      }
+     }else if(raid){
       raidBrood(a,raid,ctx);
      } else if (bestIsCarcass) {
       scavenge(ctx,a,best,dt);
@@ -1250,7 +1266,7 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
      a.vz = lerp(a.vz, (dz / d) * walkSpd, Math.min(1, dt * 4.5));
      a.yaw = advanceSidewaysYaw(a.yaw, a.vx, a.vz, dt);
      a.state = d < 0.9 ? 'lunging' : 'foraging';
-     a.stateLabel = raid?'approaching exposed brood':bestIsCarcass ? 'approaching stranded carcass' : (preferMole ? 'stalking swash mole crabs' : 'foraging wrack hoppers');
+     a.stateLabel = stranded?'approaching stranded man o’ war':raid?'approaching exposed brood':bestIsCarcass ? 'approaching stranded carcass' : (preferMole ? 'stalking swash mole crabs' : 'foraging wrack hoppers');
     }
    } else {
     if (a.stateTimer <= 0) {
@@ -1775,10 +1791,17 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
   a.panicTimer = Math.max(0,(a.panicTimer || 0)-dt);
   a.cStartTimer = Math.max(0,(a.cStartTimer || 0)-dt);
   const grain=investigateGrain(a,ctx);
-  const inspecting = !a.panicTimer && (grain||inspectRipple(a,sense,time));
+  const warning=a.jellyUntil>time?a.jellyRisk*Math.min(1,(a.jellyUntil-time)/.2):0;
+  const sting=a.stingUntil>time?a.stingDose*(a.stingUntil-time)/1.6:0;
+  const inspecting = !a.panicTimer && !warning && (grain||inspectRipple(a,sense,time));
   if (a.panicTimer > 0) {
    ax = ax*.25 + a.escapeX*2.6; az = az*.25 + a.escapeZ*2.6;
    a.state = 'evading'; a.stateLabel = 'breaking away from a disturbance';
+  } else if (warning) {
+   ax+=a.jellyX*warning*3;
+   az+=a.jellyZ*warning*3;
+   a.state='evading';
+   a.stateLabel=sting?'recoiling from a sting':'steering clear of tentacles';
   } else if (inspecting) {
    const dx = (grain?.x??a.inspectX)-a.x, dz = (grain?.z??a.inspectZ)-a.z, d = Math.max(.01,Math.hypot(dx,dz));
    const approach = clamp((d-.32)*2,-.5,1.2), side = grain?0:.34*(a.castBias || 1);
@@ -1805,7 +1828,8 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
   const tgtYaw = Math.atan2(az + Math.sin(prevYaw)*.22, ax + Math.cos(prevYaw)*.22);
   const stroke = Math.max(0, Math.sin(time*(1.8 + (a.rank ?? .5)) + (a.rank ?? .5)*13));
   const cruise = .32 + .11*stroke*stroke + (school?.pace ?? 0);
-  const targetSpeed = a.panicTimer > 0 ? .70 + 1.15*Math.sin(Math.PI*a.cStartTimer/.24) : (inspecting ? .30 : cruise);
+  const pace=a.panicTimer>0 ? .70+1.15*Math.sin(Math.PI*a.cStartTimer/.24) : (inspecting?.30:cruise+.4*warning);
+  const targetSpeed=pace*(1-.65*sting);
   smoothSteer(a,tgtYaw,dt,{maxYawRate:a.cStartTimer > 0 ? 13 : 3.5, yawAccel:14,
    kp:a.cStartTimer > 0 ? 12 : 3.4, targetSpeed, speedRate:a.cStartTimer > 0 ? 14 : 4.0,
    rollGain:.14, maxRoll:.36});

@@ -95,6 +95,12 @@ export function stepVisitors(visitors,dt,ctx){
  const windZ=Number.isFinite(heading)?sin(heading)*ctx.wind.speed:ctx.windZ??0;
  const eco=ctx.ecology;
  for(const v of visitors){
+  if(v.state==='consumed'){
+   if(!(eco?.ecoHours>=v.consumedUntil))continue;
+   v.x=v.homeX; v.z=v.homeZ;
+   v.dry=v.vx=v.vz=v.digestUntil=v.captures=0;
+   place(v,ctx,0);
+  }
   // A school arrives together. Individual drifters occupy independent slots.
   if(eco?.drifters){
    const stock=eco.drifters[v.speciesId];
@@ -307,7 +313,7 @@ function filaments(v,land,point,meridian){
 
 // Closest separation of a finite strand segment and the fish's last swim.
 // Clamp both ends, including for parallel paths and fish holding still.
-function touches(a,b,f,dx,dy,dz,r){
+function separationSquared(a,b,f,dx,dy,dz){
  const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2];
  const u=a[0]-f.x,w=a[1]-f.y,q=a[2]-f.z;
  const aa=x*x+y*y+z*z, bb=x*dx+y*dy+z*dz, cc=dx*dx+dy*dy+dz*dz;
@@ -315,36 +321,87 @@ function touches(a,b,f,dx,dy,dz,r){
  const s=den>1e-18?clamp((bb*e-cc*d)/den,0,1):0;
  const t=cc>0?clamp((bb*s+e)/cc,0,1):0;
  const h=aa>0?clamp((bb*t-d)/aa,0,1):0;
- return (u+x*h-dx*t)**2+(w+y*h-dy*t)**2+(q+z*h-dz*t)**2<=r*r;
+ return (u+x*h-dx*t)**2+(w+y*h-dy*t)**2+(q+z*h-dz*t)**2;
+}
+
+function makeTrace(v,land){
+ const fx=cos(v.yaw),fz=sin(v.yaw),pulse=sin(v.phase),r=v.size;
+ const point=(a,h,b)=>[v.x+r*(fx*a-fz*b),v.y+r*h,v.z+r*(fz*a+fx*b)];
+ return filaments(v,land,point,bellProfile(point,v.phase,.96-.115*pulse,(v.speciesId===moon?.34:.64)+.115*pulse,pulse));
+}
+
+function intersects(v,trace,hit){
+ const sailing=v.speciesId===sail,count=sailing?8:v.speciesId===moon?0:12;
+ for(let i=0;i<count;i++)if(trace(i,count,false,16,hit))return true;
+ if(!sailing)for(let i=0;i<4;i++)if(trace(i,4,true,20,hit))return true;
+ return false;
+}
+
+// Test once all sectors have moved, including animals crossing sector edges.
+export function resolveDrifterMeals(drifters,ctx){
+ if(ctx.paused||!ctx.ecology?.consumeDrifter)return;
+ for(const v of drifters){
+  if(v.speciesId!=='sea-nettle'||v.state!=='drifting'||v.visibility<=0||v.presence<.05||
+     ctx.time<(v.digestUntil??0))continue;
+  let trace;
+  for(const m of ctx.nearList?.('drifters',v)??drifters){
+   if(m.speciesId!==moon||m.state!=='drifting'||m.visibility<=0||m.presence<=.05||m.size>.8*v.size||
+      Math.abs(m.x-v.x)>6*v.size||Math.abs(m.z-v.z)>6*v.size||Math.abs(m.y-v.y)>6*v.size)continue;
+   trace??=makeTrace(v,ctx.land);
+   if(!intersects(v,trace,(a,b,w)=>separationSquared(a,b,m,0,0,0)<=(w*v.size+.7*m.size)**2))continue;
+   if(!ctx.ecology.consumeDrifter(m,v))continue;
+   v.digestUntil=ctx.time+20;
+   v.captures=(v.captures??0)+1;
+   break;
+  }
+ }
 }
 
 function interceptFish(v,ctx){
  const {ecology:eco,time=0,land}=ctx;
- if(!eco?.recordDrifterCapture||ctx.paused||v.state!=='drifting'||v.presence<.05||
-    time<(v.digestUntil??0))return;
+ if(!eco?.recordDrifterCapture||ctx.paused||v.state!=='drifting'||v.visibility<=0||v.presence<.05)return;
  const sailing=v.speciesId===sail,lunar=v.speciesId===moon,r=v.size;
- // Illustrative handling limits, scaled to the current bell or float.
+ const potency=sailing?1:lunar?.18:.65;
  const limit=r*(sailing?.78:lunar?.09:.24), reach=r*(sailing?9:lunar?2:6);
  let trace;
  for(const f of ctx.nearList?.('forageFish',v)??[]){
   if(f.speciesId!=='baitfish'||f.isPlaced||f.alive===false||!f.emerged||
-     f.visibility<=.05||!(f.len>0&&f.len<=limit))continue;
+     f.visibility<=.05||!(f.len>0))continue;
   let dx=(f.swimFromX??f.x)-f.x,dy=(f.swimFromY??f.y)-f.y,dz=(f.swimFromZ??f.z)-f.z;
-  // A relocated school has no continuous path through the intervening sea.
   if(dx*dx+dy*dy+dz*dz>1)dx=dy=dz=0;
-  if(Math.abs(f.x-v.x)>reach+Math.abs(dx)||Math.abs(f.z-v.z)>reach+Math.abs(dz)||
-     Math.abs(f.y-v.y)>reach+Math.abs(dy)||f.y>level(ctx,f.x,f.z)||f.y<land.height(f.x,f.z))continue;
-  if(!trace){
-   const fx=cos(v.yaw),fz=sin(v.yaw),pulse=sin(v.phase);
-   const point=(a,h,b)=>[v.x+r*(fx*a-fz*b),v.y+r*h,v.z+r*(fz*a+fx*b)];
-   trace=filaments(v,land,point,bellProfile(point,v.phase,.96-.115*pulse,(lunar?.34:.64)+.115*pulse,pulse));
+  const maturity=clamp(f.len/.045,0,1), notice=.025+.28*maturity, range=reach+notice;
+  if(Math.abs(f.x-v.x)>range+Math.abs(dx)||Math.abs(f.z-v.z)>range+Math.abs(dz)||
+     Math.abs(f.y-v.y)>range+Math.abs(dy)||f.y>level(ctx,f.x,f.z)||f.y<land.height(f.x,f.z))continue;
+  trace??=makeTrace(v,land);
+  let nearest=Infinity,awayX,awayZ;
+  const contact=intersects(v,trace,(a,b,width)=>{
+   const d2=separationSquared(a,b,f,dx,dy,dz),radius=width*r+.15*f.len;
+   if(d2<nearest||d2<=radius*radius){
+    nearest=d2;
+    awayX=f.x-(a[0]+b[0])*.5;
+    awayZ=f.z-(a[2]+b[2])*.5;
+   }
+   return d2<=radius*radius;
+  });
+  if(contact||nearest<notice*notice){
+   const strength=contact?1:(1-Math.sqrt(nearest)/notice)*maturity*(.5+.5*potency);
+   if(!(f.jellyUntil>time)||strength>=f.jellyRisk){
+    const d=hypot(awayX,awayZ);
+    f.jellyX=d>.0001?awayX/d:cos(f.yaw??0);
+    f.jellyZ=d>.0001?awayZ/d:sin(f.yaw??0);
+    f.jellyRisk=strength;
+    f.jellyUntil=time+.32;
+   }
   }
-  const hit=(a,b,width)=>touches(a,b,f,dx,dy,dz,width*r+.15*f.len);
-  const count=sailing?8:lunar?0:12;
-  let contact=false;
-  for(let i=0;i<count&&!contact;i++)contact=trace(i,count,false,16,hit);
-  if(!sailing)for(let i=0;i<4&&!contact;i++)contact=trace(i,4,true,20,hit);
   if(!contact)continue;
+  if(f.len>limit||time<(v.digestUntil??0)){
+   if(!(time<(f.stingUntil??0))){
+    f.stingUntil=time+1.6;
+    f.stingDose=potency;
+    f.energy=max(0,(f.energy??.7)-.025*potency);
+   }
+   continue;
+  }
   const sector=f.foodSector??v.foodSector;
   const meal=.00012*(f.len/.065)**3;
   if(!eco.recordDrifterCapture(v.speciesId,v.stage,sector,meal))continue;
@@ -353,7 +410,6 @@ function interceptFish(v,ctx){
   f.deathCause='predation';
   v.digestUntil=time+2+10*f.len/limit;
   v.captures=(v.captures??0)+1;
-  return;
  }
 }
 
