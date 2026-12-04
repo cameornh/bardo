@@ -1,5 +1,5 @@
 import {localStock} from './coastal-food.js';
-import {duneMeal,mouseHunt} from './coastal-dunes.js';
+import {duneMeal,mouseHunt,flowerHeights as heights,huntingHeight} from './coastal-dunes.js';
 import {plantWindow,growthOnDay} from './coastal-phenology.js';
 import {REED_TILE} from './wetland.js';
 
@@ -9,7 +9,6 @@ const profiles={
  spiders:['Dune wolf spider','Arctosa sp.',5,.08,.027],
  snakes:['Eastern coachwhip','Masticophis flagellum',1,.38,1.1]
 };
-const heights={'dune-sunflower':.34,'railroad-vine':.09,goldenaster:.42,'sea-rocket':.28,'gulf-lupine':.33};
 export function seedDuneSites(land,atShore,mid,rng){
  if(!land.environment)return [];
  const sites=[],flowers=[];
@@ -25,7 +24,7 @@ export function seedDuneSites(land,atShore,mid,rng){
    const flower=flowers[Math.floor(rng()*flowers.length)];
    // Hunt along rodent runs and at low blossoms rather than random open sand.
    const near=kind==='snakes'?sites.find(v=>v.kind==='mice'&&v.rank<.7):
-    kind==='spiders'?sites.find(v=>v.kind==='bees'&&v.flowers[v.index].height<.12):null;
+    kind==='spiders'?sites.find(v=>v.kind==='bees'&&v.flowers[v.index].height<huntingHeight):null;
    const offset=kind==='snakes'?1.6:.19;
    const [x,z]=near&&i===0?[near.x+offset,near.z]:kind==='bees'&&flower?[flower.x+.25*Math.cos(i*2.4),flower.z+.25*Math.sin(i*2.4)]:atShore(land,17+31*rng(),mid+47*(rng()-.5));
    const bed=land.height(x,z),e=land.environment(x,z,bed);
@@ -69,7 +68,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   const prey=snake?'mice':a.kind==='spiders'?'bees':null;
   let target=null,best=reach;
   if(prey)for(const b of sites){
-   if(!b.present||b.kind!==prey||b.y-b.bed>.12)continue;
+   if(!b.present||b.kind!==prey||b.y-b.bed>huntingHeight)continue;
    const d=Math.hypot(a.x-b.x,a.z-b.z);
    if(d<best){best=d;target=b;}
   }

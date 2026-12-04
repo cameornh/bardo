@@ -317,7 +317,7 @@ export class CoastalEcologySim {
    wrackSubsidy: clamp(0.62 + 0.056 * wSpeed + Math.max(0, sea) * 0.42, 0.42, 2.2),
    marineLight: sol.elevationDeg>0 ? Math.max(0,sol.globalWm2/820)*(1-.35*clamp(weather?.stormDarkness??0,0,1)) : 0,
    algaeProd: clamp(0.35 + 0.65 * daylight, 0.28, 1.5),
-   duneActivity:{tigerBeetles:this.activity('tigerBeetles',c,wind,weather),racerunners:this.activity('racerunners',c,wind,weather)},
+   duneActivity:{sandGnats:this.activity('sandGnats',c,wind,weather),tigerBeetles:this.activity('tigerBeetles',c,wind,weather),racerunners:this.activity('racerunners',c,wind,weather)},
    flightActivity:this.activity('dragonlets',c,wind,weather),
    swaleLarvaeProd: clamp(0.42 + 0.38 * (c.precipitation / 1.55) + 0.28 * c.relativeHumidity - 0.16 * Math.max(0, sea - 0.35), 0.25, 1.7)
   };

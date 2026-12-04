@@ -261,3 +261,33 @@ if(process.env.BARDO_COASTAL_FORAGING==='1')test('free crab hunts in matched Gul
   else assert.ok(Math.abs(shelter.bay-shelter.gulf)<1e-10);
  }
 });
+
+if(process.env.BARDO_POLLINATORS==='1')test('seasonal pollination sustains seed production without recreating lost bees',t=>{
+ const run=(seed,start,storm=false,exclude=false)=>{
+  const e=world(seed,start),years=[];
+  if(exclude){
+   e.dunes.bees=0;
+   e.startShoreBudget();
+  }
+  let visits=0,ripe=0;
+  for(let d=0;d<3*365;d++){
+   for(let h=0;h<24;h+=6)advance(e,1+(start-1+d)%365,h,6,storm && !d && h<12);
+   const errors=residuals(e);
+   assert.ok(errors.dunes<1e-9 && errors.fliers<1e-9);
+   if(exclude)assert.equal(e.dunes.bees,0);
+   if((d+1)%365)continue;
+   years.push({bees:e.dunes.bees,visits:e.energyFlow.pollination-visits,seeds:e.duneBudgets.fruit.ripened-ripe});
+   visits=e.energyFlow.pollination;
+   ripe=e.duneBudgets.fruit.ripened;
+  }
+  t.diagnostic(JSON.stringify({seed,start,storm,exclude,years}));
+  return years;
+ };
+ const absent=run(2187,245,false,true);
+ for(const year of absent)assert.equal(year.visits,0);
+ const control=run(2187,245);
+ for(const [i,year] of control.entries())assert.ok(year.seeds>absent[i].seeds);
+ for(const years of [control,run(511,245,true),run(788,1)]){
+  for(const year of years)assert.ok(year.bees>.05 && year.visits>.001 && year.seeds>0);
+ }
+});

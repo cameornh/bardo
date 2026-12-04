@@ -183,3 +183,52 @@ test('wolf spider catches debit local adults without replacing unrelated cricket
  advanceDunes(eco,.25,night);
  assert.ok(eco.energyFlow.replacedFeeding>0);
 });
+
+test('bee encounters follow flowering height and stop outside the bloom season',()=>{
+ const run=seasonDay=>{
+  const e=new CoastalEcologySim();
+  e.dunes.nectar=.05;
+  e.startShoreBudget();
+  advanceDunes(e,1,{...day,season:{day:seasonDay}});
+  checkDunes(e);
+  return {visits:e.energyFlow.pollination,caught:e.duneBudgets.bees.catches.spiders??0};
+ };
+ assert.deepEqual(run(1),{visits:0,caught:0});
+ const early=run(60),summer=run(150);
+ assert.ok(early.visits>0 && summer.visits>0);
+ assert.equal(early.caught,0);
+ assert.ok(summer.caught>0);
+});
+
+test('wind shelter and time of day limit gnat competition for the same nectar',()=>{
+ const meal=(solarHour,speed)=>{
+  const e=new CoastalEcologySim();
+  e.reset(2187,{dayOfYear:150,airTemperature:25});
+  e.step(.25,{dayOfYear:150,solarHour,airTemperature:25},{speed,heading:65});
+  checkDunes(e);
+  return e.duneBudgets.nectar.catches.sandGnats;
+ };
+ const dawn=meal(6.3,2);
+ assert.ok(dawn>meal(12,2)*2 && dawn>meal(6.3,16)*3);
+});
+
+test('seeded dune residents pollinate nearby flowers only where bees survive',()=>{
+ for(const seed of [2187,511,788]){
+  const land=new Wetland(seed),sim=new CoastalFaunaSim(seed),eco=new CoastalEcologySim();
+  land.climate={...land.climate,dayOfYear:150,solarHour:12,airTemperature:26};
+  eco.reset(seed,land.climate);
+  for(let i=-3;i<=3;i++)sim.spawnSector(i,land,'gulf');
+  const sites=[...sim.sectorRecords.values()].filter(r=>r.duneSites?.some(a=>a.kind==='bees'));
+  assert.ok(sites.length>1);
+  const start=eco.energyFlow.pollination;
+  changeFood(eco,'dune.bees','gulf:0',-1);
+  eco.startShoreBudget();
+  for(let i=0;i<120;i++)for(const [key,record] of sim.sectorRecords){
+   stepDuneSites(record.duneSites,.05,{land,windSpeed:3,ecology:eco,seaLevel:0,foodSector:key,bioHours:1});
+  }
+  assert.ok(eco.energyFlow.pollination>start);
+  assert.equal(localStock(eco,'dune.bees','gulf:0'),0);
+  assert.equal(duneMeal(eco,'gulf:0','bees',150),0);
+  checkDunes(eco);
+ }
+});

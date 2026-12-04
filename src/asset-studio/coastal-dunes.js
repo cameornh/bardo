@@ -4,9 +4,20 @@ import {advanceHabitat,stageKeys,remainingLoss,takeStage,changeFood,recycleStage
 import {plantWindow,growthOnDay} from './coastal-phenology.js';
 
 const sat=x=>Math.max(0,Math.min(1,x));
-const flowers=['dune-sunflower','railroad-vine','goldenaster','sea-rocket','gulf-lupine'].map(s=>plantWindow(s,'bloom-'));
+export const flowerHeights={'dune-sunflower':.34,'railroad-vine':.09,goldenaster:.42,'sea-rocket':.28,'gulf-lupine':.33};
+export const huntingHeight=.12;
+const flowers=Object.keys(flowerHeights).map(s=>({height:flowerHeights[s],window:plantWindow(s,'bloom-')}));
 const oats=plantWindow('sea-oats','spikelet-');
-export const bloomAt=day=>flowers.reduce((n,w)=>n+growthOnDay(w,day),0)/flowers.length;
+function flowering(day){
+ let total=0,low=0;
+ for(const f of flowers){
+  const open=growthOnDay(f.window,day);
+  total+=open;
+  if(f.height<=huntingHeight)low+=open;
+ }
+ return {bloom:total/flowers.length,exposure:total?low/total:0};
+}
+export const bloomAt=day=>flowering(day).bloom;
 export function initialDunes(day){
  const bloom=bloomAt(day);
  return {nectar:.45*bloom,fruit:.12+.45*bloom,seeds:.64,bees:.45,mice:.47,spiders:.41,snakes:.22};
@@ -99,9 +110,9 @@ export function duneMeal(eco,key,kind,day){
 }
 
 export function advanceDunes(eco,h,f){
- const dt=h/24,day=f.season.day,bloom=bloomAt(day),grain=growthOnDay(oats,day);
+ const dt=h/24,day=f.season.day,{bloom,exposure}=flowering(day),grain=growthOnDay(oats,day);
  const warm=sat((f.airTemperature-10)/15),sun=sat(f.marineLight*4);
- const flight=warm*sun*sat((12-f.windSpeed)/7)*sat(1-f.overwashFlux);
+ const flight=sat(bloom*flowers.length)*warm*sun*sat((12-f.windSpeed)/7)*sat(1-f.overwashFlux);
  const disturbance=sat(f.overwashFlux+eco.externalState.sandDisturbance);
  const state=eco.succession,budgets=eco.duneBudgets;
  let drift;
@@ -132,7 +143,9 @@ export function advanceDunes(eco,h,f){
   const green=sat(r[cover]-.15);
   allocate(nectar,dt*.0028*green*bloom*sun*Math.min(1.6,p.pioneer/.22)*sat(1-r[nectar]));
   allocate(fruit,dt*.0011*green*grain*Math.min(1.6,p.foredune/.46)*sat(1-r[fruit]/1.6));
-  const visits=feed('bees',dt*.58*flight*r[bees]*sat(3*r[nectar]));
+  // Bees concentrate on open flowers. Half the potential visits succeed
+  // at an estimated 0.075 nectar stock, falling to zero at depletion.
+  const visits=feed('bees',dt*.58*flight*r[bees]*r[nectar]/(r[nectar]+.075));
   allocate(fruit,fertilize(r,visits,bloom));
   const ripe=r[fruit]*mass[fruit]*dt*.048;
   r[fruit]-=ripe/mass[fruit];r[seeds]+=ripe/mass[seeds];
@@ -141,7 +154,7 @@ export function advanceDunes(eco,h,f){
   const search=dt*(1-.94*sun)*r[mice],hunt=mouseHunt(day,f.airTemperature,r[seeds],r[adults]);
   feed('mice',.054*search*(1-hunt)*sat(r[seeds]*4));
   feed('mouseCricket',.018*search*hunt);
-  feed('spiders',dt*.018*flight*r[spiders]*sat(2*r[bees]));
+  feed('spiders',dt*.018*flight*exposure*r[spiders]*sat(2*r[bees]));
   feed('cricket',dt*.009*(1-.8*sun)*r[spiders]*sat(2*r[adults]));
   feed('snakes',dt*.041*warm*sun*r[snakes]*sat(2*r[mice])*(1-.48*green));
   // Overwintering cohorts persist through short gaps in food supply.

@@ -99,7 +99,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   let rate=share*response(x)*capacity;
   if(isFlier(key) && guild!=='ghostCrabs')rate*=x/(x+.35);
   if(guild==='dragonlets' && flows)rate*=flows.flightActivity;
-  if(isDuneHunter(guild) && flows)rate*=flows.duneActivity?.[guild]??1;
+  if((isDuneHunter(guild)||nectar) && flows)rate*=flows.duneActivity?.[guild]??1;
   if(key==='tigerBeetles')rate*=x/(x+.17);
   if(key==='pinfish')rate*=bedExposure(grass)*x/(x+.04);
   if(key==='sheepsheadMinnows')rate*=x/(x+.04);
