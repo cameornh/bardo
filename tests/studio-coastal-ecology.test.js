@@ -50,6 +50,8 @@ test('CoastalEcologySim converges cleanly, obeys Culicoides wind gate, prey-swit
  a.reset(2187);
  b.reset(2187);
 
+ // In June the sanderling population is away on migration.
+ const population=(sim,k)=>sim.guilds[k]+(sim.seabirdBudgets[k]?.away??0);
  // 1500 eco-hour baseline run stays bounded inside self-balancing positive attractor
  for (let i = 0; i < 60; i++) {
   a.step(25, DEFAULT_COASTAL_CLIMATE, {speed: 4.5, heading: -145});
@@ -60,7 +62,7 @@ test('CoastalEcologySim converges cleanly, obeys Culicoides wind gate, prey-swit
   assert.ok(Number.isFinite(a.resources[k]) && a.resources[k] > 0.08 && a.resources[k] < 3.5, `Resource ${k} converged cleanly (${a.resources[k]})`);
  }
  for (const k of GUILD_KEYS) {
-  assert.ok(Number.isFinite(a.guilds[k]) && a.guilds[k] > 0.08 && a.guilds[k] < 3.5, `Guild ${k} converged cleanly (${a.guilds[k]})`);
+  assert.ok(Number.isFinite(population(a,k)) && population(a,k) > 0.08 && population(a,k) < 3.5, `Guild ${k} converged cleanly (${population(a,k)})`);
  }
 
  // Extreme weather / sea-level forcing must remain bounded without NaN, explosion, or collapse
@@ -72,7 +74,7 @@ test('CoastalEcologySim converges cleanly, obeys Culicoides wind gate, prey-swit
   const sim = new CoastalEcologySim();
   sim.step(600, clim, w);
   for (const k of RESOURCE_KEYS) assert.ok(sim.resources[k] > 0.05 && sim.resources[k] < 4.5);
-  for (const k of GUILD_KEYS) assert.ok(sim.guilds[k] > 0.05 && sim.guilds[k] < 4.5);
+  for (const k of GUILD_KEYS) assert.ok(population(sim,k) > 0.05 && population(sim,k) < 4.5);
  }
 
  // Culicoides 2.5 m/s sheltered wind gate: calm dusk vs strong gale

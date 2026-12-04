@@ -35,14 +35,18 @@ export function linkSeabirds(eco){
  }
 }
 
+const birdGuilds=[...Object.keys(seabirdSpecies),'shorebirds'];
+
 export function startSeabirds(eco,prior){
  const budgets={};
- for(const k in seabirdSpecies){
+ for(const k of birdGuilds){
   const eggs=prior?.[k]?.eggs??0,chicks=prior?.[k]?.chicks??0;
   budgets[k]={opening:eco.guilds[k]-.02,openingEggs:eggs,openingChicks:chicks,
    eggs,chicks,observed:{},background:{},pending:0,laid:0,hatched:0,fledged:0,
    eggsTaken:0,chicksTaken:0,eggLoss:0,chickLoss:0,respiration:0,mortality:0,predation:0,waste:0,guano:0,litter:0,overflow:0};
  }
+ const away=prior?.shorebirds?.away??0;
+ Object.assign(budgets.shorebirds,{openingAway:away,away,arrivals:0,departures:0,awayLoss:0});
  return budgets;
 }
 
@@ -57,15 +61,46 @@ export function seabirdRates(k,N,meals){
 // Only settle the accepted midpoint. The individual parent's reserve is a
 // condition signal, so loading a visible nest never charges regional mass twice.
 export function settleSeabirds(eco,h,f,fluxes){
- for(const k in seabirdSpecies){
+ for(const k of birdGuilds){
   const b=eco.seabirdBudgets[k],q=fluxes.birds[k],plan=nests[seabirdSpecies[k]];
   for(const prey in q.meals)b.background[prey]=(b.background[prey]??0)+h*q.meals[prey];
   b.mortality+=h*q.mortality;
   b.respiration+=h*q.respiration;
   b.waste+=h*q.waste;
-  const stock=eco.guilds[k]-.02,days=h/24,age=f.season.day-plan.start;
   const food=h*q.feeding+b.pending;
   b.pending=0;
+  let broodLoss=0;
+  if(k==='shorebirds')moveSanderlings(eco,b,h,f.season.shorebirdMigration);
+  else broodLoss=settleBrood(eco,k,b,h,f,food,plan);
+  const guano=eco._credit(eco.cycles,'duneNutrients',h*q.waste*(.45+.08*f.avianRoostBoost));
+  const debris=h*(q.waste+q.mortality)+broodLoss-guano;
+  const litter=eco._credit(eco.cycles,'detritusPool',debris);
+  b.guano+=guano;b.litter+=litter;b.overflow+=debris-litter;
+  eco.shoreBudget.mealWaste+=litter;
+  fluxes.guanoInput+=guano/h;
+ }
+}
+
+// Away is a finite flyway reserve. Outside the island we track only
+// exchange and attrition, without simulating distant food or nests. Travel rates
+// use the accelerated food-web clock. No local nests or automatic recruits.
+function moveSanderlings(eco,b,h,winter){
+ const local=eco.guilds.shorebirds-.02;
+ // Compare shares of the surviving stock so a stationary calendar cannot
+ // continuously export a fixed fraction into an ever-growing reserve.
+ const excess=local-winter*(local+b.away);
+ const out=winter===0 && local<1e-14 ? local : Math.max(0,excess)*-Math.expm1(-h*.055);
+ const back=Math.max(0,-excess)*-Math.expm1(-h*.003);
+ const loss=(b.away-back)*-Math.expm1(-h*(.00006+.00012*b.away));
+ b.awayLoss+=loss;
+ b.departures+=out;
+ b.arrivals+=back;
+ b.away+=out-back-loss;
+ eco.guilds.shorebirds+=back-out;
+}
+
+function settleBrood(eco,k,b,h,f,food,plan){
+  const stock=eco.guilds[k]-.02,days=h/24,age=f.season.day-plan.start;
   const provision=Math.min(1,food/Math.max(1e-12,.06*h*stock));
   const laid=age>=0 && age<plan.spread ?
    Math.min(.1*food,stock*.059*plan.count*days/plan.spread)*provision:0;
@@ -79,20 +114,15 @@ export function settleSeabirds(eco,h,f,fluxes){
   b.chicks+=hatched-loss-fledged;
   eco.guilds[k]+=fledged-laid;
 
-  const guano=eco._credit(eco.cycles,'duneNutrients',h*q.waste*(.45+.08*f.avianRoostBoost));
-  const debris=h*(q.waste+q.mortality)+ready-hatched+loss-guano;
-  const litter=eco._credit(eco.cycles,'detritusPool',debris);
-  b.guano+=guano;b.litter+=litter;b.overflow+=debris-litter;
-  eco.shoreBudget.mealWaste+=litter;
-  fluxes.guanoInput+=guano/h;
- }
+  return ready-hatched+loss;
 }
 
 export function seabirdBalance(eco,k){
  const b=eco.seabirdBudgets[k];
  const meals=[...Object.values(b.background),...Object.values(b.observed)].reduce((a,v)=>a+v,0);
  return {
-  adults:eco.guilds[k]-.02-(b.opening+meals-b.waste-b.respiration-b.mortality-b.predation-b.laid+b.fledged),
+  ...(k==='shorebirds'?{away:b.away-(b.openingAway+b.departures-b.arrivals-b.awayLoss)}:{}),
+  adults:eco.guilds[k]-.02-(b.opening+(b.arrivals??0)-(b.departures??0)+meals-b.waste-b.respiration-b.mortality-b.predation-b.laid+b.fledged),
   eggs:b.eggs-(b.openingEggs+b.laid-b.hatched-b.eggLoss-b.eggsTaken),
   chicks:b.chicks-(b.openingChicks+b.hatched-b.fledged-b.chickLoss-b.chicksTaken)
  };

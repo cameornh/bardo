@@ -198,7 +198,13 @@ export function seasonalRegime(dayOfYear = 155, airTemperature = null) {
  const waterTempC = clamp(baseWater + airNudge, 10, 33);
  const stericSeaOffset = 0.072 * Math.sin(TAU * (day - 165) / 365);
  const sargassumFlux = clamp(0.45 + 1.05 * Math.exp(-0.5 * (circDayDist(day, 185) / 56) ** 2), 0.40, 1.55);
- const shorebirdMigration = clamp(0.55 + 0.85 * (1 - Math.exp(-0.5 * (circDayDist(day, 175) / 40) ** 2)), 0.55, 1.45);
+ // Gulf wintering window. Stagger northbound departures and the longer
+ // southbound passage. This controls travel, never a multiplier on growth.
+ const passage=(start,length)=>{
+  const t=clamp((day-start)/length,0,1);
+  return t*t*(3-2*t);
+ };
+ const shorebirdMigration = 1-passage(112,36)+passage(201,68);
  const seabirdBreeding = clamp(0.65 + 0.65 * Math.exp(-0.5 * (circDayDist(day, 165) / 62) ** 2), 0.60, 1.35);
  const pelagicWarmth = clamp((waterTempC - 13.5) / 14.5, 0.25, 1.20);
 

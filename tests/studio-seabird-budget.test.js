@@ -101,13 +101,17 @@ test('annual seabird balances close through breeding, food competition and storm
  for(let day=1;day<=365;day++){
   for(const hour of [0,12])advance(e,day,hour,12,day===145);
   for(const k in e.seabirdBudgets){
-   assert.ok(e.guilds[k]>.02 && e.guilds[k]<5);
+   assert.ok((k==='shorebirds'?e.guilds[k]>=.02:e.guilds[k]>.02) && e.guilds[k]<5);
    for(const v of Object.values(e.seabirdBalance(k)))max=Math.max(max,Math.abs(v));
   }
  }
  t.diagnostic('Maximum daily residual '+max);
  close(max);
- for(const b of Object.values(e.seabirdBudgets)){
+ const {shorebirds,...breeders}=e.seabirdBudgets;
+ assert.ok(shorebirds.departures>0 && shorebirds.arrivals>0 && shorebirds.awayLoss>0);
+ close(shorebirds.laid);
+ close(shorebirds.guano+shorebirds.litter+shorebirds.overflow,shorebirds.waste+shorebirds.mortality);
+ for(const b of Object.values(breeders)){
   for(const k of ['laid','hatched','fledged','respiration','mortality','guano','litter'])assert.ok(b[k]>0,k);
   close(b.guano+b.litter+b.overflow,b.waste+b.mortality+b.eggLoss+b.chickLoss);
  }

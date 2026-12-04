@@ -102,19 +102,20 @@ function measure(e){
  const {intake}=feedingRates(e.resources,e.guilds,e,.25);
  const effort=k=>e.guilds[k]*foodSupply(e,k,undefined,site);
  return {wrack:e.foodAt('wrack',site),regionalWrack:e.resources.wrack,
-  crabIntake:intake.ghostCrabs*e.guilds.ghostCrabs,birdIntake:intake.shorebirds*e.guilds.shorebirds,
+  crabIntake:intake.ghostCrabs*e.guilds.ghostCrabs,birdIntake:intake.shorebirds*(e.guilds.shorebirds-.02),
   mineralization:e.fluxes.wrackMineralization,
   hoppers:e.guilds.beachHoppers,crabForaging:effort('ghostCrabs'),
-  birdForaging:effort('shorebirds'),guano:e.fluxes.guanoInput,
+  birdForaging:(e.guilds.shorebirds-.02)*foodSupply(e,'shorebirds',undefined,site),guano:e.fluxes.guanoInput,
   nutrients:e.foodAt('duneNutrients',site),vigor:e.foodAt('duneFloraVigor',site),
   cover:census(e).cover};
 }
 
 export function shoreTrial({seed=2187,pulse=0,exclude=false,shortage=false}={}){
- const e=world(seed,155),samples=[],errors={};
+ // Run the swash-feeding contrast while sanderlings winter on the Gulf.
+ const day=60,e=world(seed,day),samples=[],errors={};
  // Give both arms the same patch history before the experimental landing.
  e.depositFood('wrack',site,.0001);
- e.step(1,{dayOfYear:155,solarHour:5});
+ e.step(1,{dayOfYear:day,solarHour:5});
  if(pulse)e.depositFood('wrack',site,pulse);
  let removed=0,exported=0;
  for(let i=0;i<=96*4;i++){
@@ -135,7 +136,7 @@ export function shoreTrial({seed=2187,pulse=0,exclude=false,shortage=false}={}){
   }
   samples.push({hour,...measure(e)});
   for(const [k,v] of Object.entries(residuals(e)))errors[k]=Math.max(errors[k]??0,v);
-  if(hour<96)advance(e,155+Math.floor((hour+6)/24),(hour+6)%24,.25);
+  if(hour<96)advance(e,day+Math.floor((hour+6)/24),(hour+6)%24,.25);
  }
  return {samples,errors,removed,exported};
 }

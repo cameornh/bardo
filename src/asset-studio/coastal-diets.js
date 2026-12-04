@@ -66,7 +66,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
    // Stocks are normalized indices with different turnover rates.
    // These sparse predators represent fewer mouths per stock unit.
    const turnover=guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?.04:key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
-   const mouths=guild==='baitfish'||isHunter(guild)||isSeabird(guild)?edible(N[guild]):N[guild];
+   const mouths=guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
    const demand=mouths*rate*turnover;
    const credit=credits?.[key];
    if(credit && h>0){
@@ -84,7 +84,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
    if(key==='phytoplankton' && guild==='benthicMollusks')flows.filtered=N[guild]*rate*turnover;
    const meal=mouths*rate*turnover;
    if(guild==='baitfish')flows.baitIntake+=meal;
-   if(isSeabird(guild))(flows.birdMeals[guild]??={})[key]=meal;
+   if(isSeabird(guild)||guild==='shorebirds')(flows.birdMeals[guild]??={})[key]=meal;
    if(isHunter(guild))(flows.hunterMeals[guild]??={})[key]=meal;
    removed[key]=(removed[key]??0)+meal;
   }

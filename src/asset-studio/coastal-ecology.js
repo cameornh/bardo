@@ -132,7 +132,7 @@ export class CoastalEcologySim {
   this.fluxes = {
    wrackStranding: 0.62,
    wrackMineralization: 0.34,
-   guanoInput: 0.12,
+   guanoInput: 0,
    lupineFixation: 0.08,
    nutrientLeaching: 0.15,
    overwashFlux: 0.0,
@@ -158,7 +158,11 @@ export class CoastalEcologySim {
   this.marineBudget=marineBudget(this);
   this.baitfishBudget=startBaitfish(this);
   linkSeabirds(this);
-  this.seabirdBudgets=startSeabirds(this);
+  // Start a new world partway through migration. Legacy saves keep their
+  // existing local stock and start without an invented external population.
+  const away=climate?.dayOfYear ? .98*(1-seasonalRegime(day).shorebirdMigration) : 0;
+  this.guilds.shorebirds=.02+(.98-away);
+  this.seabirdBudgets=startSeabirds(this,{shorebirds:{away}});
   this.hunterBudgets=startHunters(this);
   this.migration=initialMigration();
   if(!climate)advanceMigration(this,0,this);
@@ -394,7 +398,6 @@ export class CoastalEcologySim {
   );
   const microbeRate = 0.34 * tf * clamp(0.45 + 0.65 * f.humidity, 0.35, 1.15) * bioturb;
   const wrackMineralization = microbeRate * Math.max(0,C.detritusPool-.05);
-  const guanoInput = 0.054 * N.shorebirds;
   const lupineFixation = 0.08 * (0.65 + 0.70 * f.season.springFlush) * clamp(C.duneFloraVigor, 0.3, 1.5);
   const nutrientLeaching = 0.15 * f.rainRecharge * C.duneNutrients;
   const duneUptake = 0.36 * C.duneFloraVigor * h2(C.duneNutrients, 0.75);
@@ -410,8 +413,11 @@ export class CoastalEcologySim {
   const bioFiltration = (.72*filtered + .12*C.seagrassHealth + .05)*C.waterTurbidity;
   const bedMeals=removed.sedimentFood+removed.bedWorms+removed.epiphytes;
   // Feces and rejected particles stay available to the decomposer community.
-  const biodeposits=.32*filtered+.36*bedMeals;
-  const excretion=.26*bedMeals;
+  // Worms carried ashore are already debited in bedMeals. Their waste
+  // goes to the dune and litter pools during bird settlement.
+  const marineMeals=bedMeals-birdMeals.shorebirds.bedWorms;
+  const biodeposits=.32*filtered+.36*marineMeals;
+  const excretion=.26*marineMeals;
 
   // 5. Interdunal swale dissolved oxygen (photosynthesis + wind reaeration - warm nutrient respiration)
   const swalePhotosyn = 0.24 * f.daylight * R.benthicAlgae * (0.65 + 0.35 * C.swaleFloraVigor);
@@ -438,7 +444,7 @@ export class CoastalEcologySim {
   const washedOut = (.04 + .06 * f.overwashFlux) * Math.max(0,C.detritusPool-.05);
   const dC = {
    detritusPool: grazerWaste + fragmentation + litter - wrackMineralization - washedOut,
-   duneNutrients: 0.52 * wrackMineralization + guanoInput + lupineFixation - nutrientLeaching - duneUptake - 0.04 * (C.duneNutrients - 0.65),
+   duneNutrients: 0.52 * wrackMineralization + lupineFixation - nutrientLeaching - duneUptake - 0.04 * (C.duneNutrients - 0.65),
    swaleNutrients: nutrientLeaching + 0.22 * wrackMineralization + 0.06 * f.overwashFlux - swaleUptake - 0.06 * (C.swaleNutrients - 0.55),
    freshwaterLens: 0.14 * (lensTarget - C.freshwaterLens),
    swaleSalinity: 0.20 * (swaleSalTarget - C.swaleSalinity),
@@ -477,7 +483,6 @@ export class CoastalEcologySim {
 
   const grassHab = 0.78 + 0.22 * clamp(C.seagrassHealth, 0.2, 1.4);
   const hypoxiaLoss = C.swaleDO < 0.38 ? 0.08 * (0.38 - C.swaleDO) / 0.38 : 0;
-  const shoreMig = 0.72 + 0.28 * f.season.shorebirdMigration;
   const birds={};
   for(const k in birdMeals)birds[k]=seabirdRates(k,N,birdMeals[k]);
   const warmSea = 0.75 + 0.25 * f.season.pelagicWarmth;
@@ -573,12 +578,7 @@ export class CoastalEcologySim {
     0.11,
     0.18
    ),
-   shorebirds: stepGuild(
-    N.shorebirds,
-    0.68 * tf * shoreMig * intake.shorebirds,
-    0.16,
-    0.20
-   ),
+   shorebirds: birds.shorebirds.growth,
    laughingGulls: birds.laughingGulls.growth,
    royalTerns: birds.royalTerns.growth,
    rays: stepGuild(
@@ -605,7 +605,7 @@ export class CoastalEcologySim {
     offshore, remobilized, wrackGrazed, fragmentation, wrackStranding, litter, washedOut, duneUptake, swaleUptake,
     wrackReturn:fragmentation+grazerWaste,
     wrackMineralization,
-    guanoInput,
+    guanoInput:0,
     lupineFixation,
     nutrientLeaching,
     overwashFlux: f.overwashFlux,
@@ -741,6 +741,7 @@ export class CoastalEcologySim {
   const biomass = this.guilds[guild] ?? 1.0;
   const act = this.activity(guild, climate, wind, weather);
   const raw = Math.round(baseCount * clamp(0.35 + 0.65 * biomass, 0.25, 1.5) * clamp(0.25 + 0.75 * act, 0.20, 1.0));
+  if(guild==='shorebirds')return Math.round(baseCount*clamp((biomass-.02)/.65,0,1.5)*(.25+.75*act));
   if(isSeabird(guild))return Math.round(baseCount*clamp((biomass-.02)/.49,0,1.5)*(.25+.75*act));
   if(guild==='baitfish'||isHunter(guild))return Math.round(raw*clamp((biomass-.02)/.15,0,1));
   return Math.max(1, Math.min(baseCount * 2, raw));
@@ -811,7 +812,7 @@ export class CoastalEcologySim {
   this.marineBudget.biodeposits+=bed;
   const litter=marine?0:this._credit(this.cycles,'detritusPool',waste-guano,sector);
   this.shoreBudget.mealWaste+=litter;
-  if(isSeabird(consumer)){
+  if(bird){
    const b=this.seabirdBudgets[consumer];
    b.observed[source]=(b.observed[source]??0)+amount;
    b.pending+=amount;b.waste+=waste;b.guano+=guano;b.litter+=litter;b.overflow+=waste-guano-litter;
@@ -830,7 +831,7 @@ export class CoastalEcologySim {
    consumer=legacyConsumer(source);
    if(this.guilds.seabirds>=5)efficiency=0;
   }
-  if((isHunter(consumer)||isSeabird(consumer)) && this.guilds[consumer]<=.02)return 0;
+  if((isHunter(consumer)||this.seabirdBudgets[consumer]) && this.guilds[consumer]<=.02)return 0;
   if(source==='marineOxygen'||source==='marineNutrients')return 0;
   const carrion = source === 'detritusPool';
   const insect = stage && this.insects[source];
@@ -842,6 +843,7 @@ export class CoastalEcologySim {
   let amount = Math.min(requested, Math.max(0,pool[source]*units - (insect ? 0 : carrion ? .05 : .02)));
   if(sector && insect)amount=takeStage(this,stageKey,sector,amount,units);
   else if(sector)amount=-changeFood(this,source,sector,-amount);
+  else if(this.seabirdBudgets[source] && amount===pool[source]-.02)pool[source]=.02;
   else pool[source] -= amount/units;
   if(!(amount>0))return 0;
   if(dietFor(consumer)?.[source]){
@@ -849,7 +851,7 @@ export class CoastalEcologySim {
    const credit=meals[source]??={amount:0,remaining:.25};
    credit.amount+=amount;
   }
-  if(isSeabird(source))this.seabirdBudgets[source][consumer?'predation':'mortality']+=amount;
+  if(this.seabirdBudgets[source])this.seabirdBudgets[source][consumer?'predation':'mortality']+=amount;
   if(isHunter(source)){
    this.hunterBudgets[source][consumer?'predation':'mortality']+=amount;
   }
