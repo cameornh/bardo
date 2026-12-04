@@ -1,3 +1,4 @@
+import {moleYield} from './coastal-mole-crabs.js';
 import {hopperYield} from './coastal-hoppers.js';
 import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduction.js';
 import {predators as hunterProfiles,patrolDistance} from './coastal-predators.js';
@@ -780,7 +781,7 @@ function graze(a, ctx, source, ration) {
  }
  const meal = Math.min(1 - a.satiation, ration * availability(stock));
  if (!(meal > 0) || a.isPlaced) return;
- const available = eco?.transfer?.(source, a.guild, meal * .001, a.guild==='beachHoppers'?hopperYield:.28, undefined, a.foodSector) ?? 1;
+ const available = eco?.transfer?.(source, a.guild, meal * .001, a.guild==='moleCrabs'?moleYield:a.guild==='beachHoppers'?hopperYield:.28, undefined, a.foodSector) ?? 1;
  a.satiation += meal * available;
 }
 

@@ -93,3 +93,19 @@ test('no available invertebrates means no sanderling guano even with live birds'
  assert.ok(e.guilds.shorebirds>.02 && b.respiration>0);
  close(b.guano);
 });
+
+test('a surviving sanderling can occupy a vacant swash slot only while the regional flock is present',()=>{
+ const e=world(2187,60),land=new Wetland(2187),sim=new CoastalFaunaSim(2187);
+ land.setClimate({...land.climate,dayOfYear:60,solarHour:12});
+ sim.spawnSector(0,land,'gulf');
+ const birds=sim.agents.filter(a=>a.speciesId==='sanderling');
+ assert.ok(birds.length>=2);
+ const survivor=birds.at(-1);
+ sim.agents=[survivor];
+ sim.step(0,land,null,null,e);
+ assert.ok(survivor.rank>sim._guildFraction.get('shorebirds'));
+ assert.equal(survivor.emerged,true);
+ e.transfer('shorebirds',null,5,0);
+ sim.step(0,land,null,null,e);
+ assert.equal(survivor.emerged,false);
+});

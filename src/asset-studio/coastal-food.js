@@ -175,6 +175,8 @@ export function mixFood(eco,h,flux){
  route(eco,'detritusPool','swaleNutrients',h*.22*flux.wrackMineralization);
  route(eco,'ghostCrabs','detritusPool',h*(flux.crabs.mortality+flux.crabs.waste));
  for(const key in flux.crabs.tissue)route(eco,key,'ghostCrabs',h*flux.crabs.tissue[key]);
+ route(eco,'moleCrabs','sedimentFood',h*(flux.moles.mortality+flux.moles.waste));
+ for(const key in flux.moles.meals)route(eco,key,'moleCrabs',h*flux.moles.meals[key]*flux.moles.yield);
  route(eco,'beachHoppers','detritusPool',h*flux.hoppers.mortality);
  route(eco,'wrack','detritusPool',h*flux.wrackReturn);
  route(eco,'wrack','beachHoppers',h*flux.hoppers.assimilation);

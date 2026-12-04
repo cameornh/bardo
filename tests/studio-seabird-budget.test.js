@@ -97,9 +97,11 @@ test('save and reload preserve cohorts, local shares and prepaid meals including
 
 test('annual seabird balances close through breeding, food competition and storms',t=>{
  const e=world();
- let max=0,maxHopper=0,maxCrab=0;
+ let max=0,maxHopper=0,maxCrab=0,maxMole=0;
  for(let day=1;day<=365;day++){
   for(const hour of [0,12])advance(e,day,hour,12,day===145);
+  maxMole=Math.max(maxMole,Math.abs(e.moleCrabBalance()));
+  assert.ok(e.guilds.moleCrabs>.02 && e.guilds.moleCrabs<5);
   maxCrab=Math.max(maxCrab,Math.abs(e.ghostCrabBalance()));
   assert.ok(e.guilds.ghostCrabs>.02 && e.guilds.ghostCrabs<5);
   maxHopper=Math.max(maxHopper,Math.abs(e.hopperBalance()));
@@ -108,9 +110,15 @@ test('annual seabird balances close through breeding, food competition and storm
    for(const v of Object.values(e.seabirdBalance(k)))max=Math.max(max,Math.abs(v));
   }
  }
- t.diagnostic('Maximum daily residual '+max+', hoppers '+maxHopper+', ghost crabs '+maxCrab);
+ t.diagnostic('Maximum daily residual '+max+', hoppers '+maxHopper+', ghost crabs '+maxCrab+', mole crabs '+maxMole);
  close(maxHopper);
  close(maxCrab);
+ close(maxMole);
+ const catches=e.moleCrabBudget.catches;
+ for(const k of ['swimmingCrabs','ghostCrabs','shorebirds','laughingGulls','surfFish','redDrum'])assert.ok(catches[k]>0,k);
+ close(catches.ghostCrabs,e.ghostCrabBudget.background.moleCrabs);
+ for(const k of ['surfFish','redDrum'])close(catches[k],e.hunterBudgets[k].background.moleCrabs);
+ for(const k of ['shorebirds','laughingGulls'])close(catches[k],e.seabirdBudgets[k].background.moleCrabs);
  close(e.ghostCrabBudget.background.beachHoppers,e.hopperBudget.background.ghostCrabs);
  close(e.ghostCrabBudget.gullCatches,e.seabirdBudgets.laughingGulls.background.ghostCrabs);
  assert.ok(e.ghostCrabBudget.gullCatches>0);

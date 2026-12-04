@@ -1415,7 +1415,7 @@ export class CoastalFaunaSim {
      const guild = FAUNA_SPECIES[i].guild;
      if (!guildFraction.has(guild)) {
       const tgt = ecology.targetCount(guild, 100, climate, wind, weather);
-      guildFraction.set(guild, clamp(tgt / 100, guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||ecology.hunterBudgets?.[guild]||ecology.seabirdBudgets?.[guild]?0:.05, 1.0));
+      guildFraction.set(guild, clamp(tgt / 100, guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||guild==='baitfish'||ecology.hunterBudgets?.[guild]||ecology.seabirdBudgets?.[guild]?0:.05, 1.0));
       guildActivity.set(guild, ecology.activity(guild, climate, wind, weather));
      }
     }
@@ -1509,8 +1509,12 @@ export class CoastalFaunaSim {
     counts.set(sk, (counts.get(sk) || 0) + 1);
 
     const frac = guildFraction.get(a.guild) ?? 1.0;
-    a.emerged = a.rank <= frac;
-    if((a.guild==='beachHoppers'||a.guild==='ghostCrabs'||a.guild==='baitfish'||ecology?.hunterBudgets?.[a.guild]||ecology?.seabirdBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
+    // Migrants leave actual vacancies. Fill the occupied slots in order so
+    // a lone returning bird is not hidden behind a departed flockmate.
+    const slots = a.guild==='shorebirds' && this.sectorRecords.get(sk)?.habitat?.get(a.speciesId)?.length;
+    const rank = slots ? (counts.get(sk)-.7)/slots : a.rank;
+    a.emerged = rank <= frac;
+    if((a.guild==='beachHoppers'||a.guild==='ghostCrabs'||a.guild==='moleCrabs'||a.guild==='baitfish'||ecology?.hunterBudgets?.[a.guild]||ecology?.seabirdBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
      a.emerged=a.emerged && frac>0 && ecology.foodAt(a.guild,a.foodSector)>.02;
     }
     a.activity = guildActivity.get(a.guild) ?? 1.0;
