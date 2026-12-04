@@ -47,6 +47,10 @@ export const availability=stock=>response(edible(stock))/response(.98);
 export function bedExposure(grass){
  return 1/(1+.85*Math.max(0,grass-.15));
 }
+export function shrimpExposure(stock,grass){
+ const x=edible(stock);
+ return bedExposure(grass)*x/(x+.025+.09*Math.max(0,grass-.15));
+}
 export function swimmerExposure(stock,grass){
  const x=edible(stock);
  return x/(x+.025+.055*grass);
@@ -71,7 +75,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   if(key==='swimmingCrabs')rate*=swimmerExposure(stock,grass);
   if(key==='ghostCrabs')rate*=x/(x+.06);
   if(guild==='royalTerns')rate*=1-.22*turbidity;
-  if(key==='seagrassShrimp')rate*=bedExposure(grass);
+  if(key==='seagrassShrimp')rate*=shrimpExposure(stock,grass);
   if(key==='phytoplankton' && guild==='benthicMollusks'){
    const oxygen=(sector?localStock(eco,'marineOxygen',sector):R.marineOxygen)??1;
    rate*=Math.min(1,edible(oxygen)/.42);
@@ -80,7 +84,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
    // Stocks are normalized indices with different turnover rates.
    // These sparse predators represent fewer mouths per stock unit.
    const turnover=guild==='beachHoppers'?.62:guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?hunterTurnover(guild):key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
-   const mouths=guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
+   const mouths=guild==='seagrassShrimp'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
    const demand=mouths*rate*turnover;
    const credit=credits?.[key];
    if(credit && h>0){
@@ -97,6 +101,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
    }
    if(key==='phytoplankton' && guild==='benthicMollusks')flows.filtered=N[guild]*rate*turnover;
    const meal=mouths*rate*turnover;
+   if(guild==='seagrassShrimp')flows.shrimpMeals[key]=meal;
+   if(key==='seagrassShrimp')flows.shrimpCatches[guild]=meal;
    if(guild==='swimmingCrabs')flows.swimmerMeals[key]=meal;
    if(key==='swimmingCrabs')flows.swimmerCatches[guild]=meal;
    if(guild==='moleCrabs')flows.moleMeals[key]=meal;
@@ -115,7 +121,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
 }
 
 export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassHealth??1,turbidity=eco?.cycles?.waterTurbidity??0){
- const intake={},removed={},flows={swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
+ const intake={},removed={},flows={shrimpMeals:{},shrimpCatches:{},swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
  for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed,eco,null,h,settle,grass,flows,turbidity);
  return {intake,removed,...flows};
 }

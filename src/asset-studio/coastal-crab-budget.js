@@ -2,6 +2,13 @@ import {reserve} from './coastal-food.js';
 
 // Model coefficients in normalized biomass per accelerated hour. The live
 // capture and regional feeding paths use the same tissue and respiration shares.
+export const shrimpYield=.45, shrimpFeedingCost=.16, shrimpDissolvedShare=.5;
+export function grassShrimpRates(N,temperature,grass,meals,catches){
+ // Fewer blades concentrate the same animals in less nursery space.
+ const space=.18+.82*Math.max(0,grass-.15);
+ return crabRates('seagrassShrimp',N,temperature,meals,catches,shrimpYield,shrimpFeedingCost,.009,.026/space);
+}
+
 export const swimmerYield=.45, swimmerFeedingCost=.16;
 export function swimmingCrabRates(N,temperature,meals,catches){
  return crabRates('swimmingCrabs',N,temperature,meals,catches,swimmerYield,swimmerFeedingCost,.012,.105);

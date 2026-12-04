@@ -1,5 +1,5 @@
 import {hunterYield,isHunter} from './coastal-hunter-budget.js';
-import {swimmerYield} from './coastal-crab-budget.js';
+import {shrimpYield,swimmerYield} from './coastal-crab-budget.js';
 import {bedRevision,digging} from './fauna-contact.js';
 import {moleYield} from './coastal-mole-crabs.js';
 import {hopperYield} from './coastal-hoppers.js';
@@ -782,7 +782,7 @@ function graze(a, ctx, source, ration) {
  }
  const meal = Math.min(1 - a.satiation, ration * availability(stock));
  if (!(meal > 0) || a.isPlaced) return;
- const available = eco?.transfer?.(source, a.guild, meal * .001, a.guild==='swimmingCrabs'?swimmerYield:a.guild==='moleCrabs'?moleYield:a.guild==='beachHoppers'?hopperYield:isHunter(a.guild)?hunterYield:.28, undefined, a.foodSector) ?? 1;
+ const available = eco?.transfer?.(source, a.guild, meal * .001, a.guild==='seagrassShrimp'?shrimpYield:a.guild==='swimmingCrabs'?swimmerYield:a.guild==='moleCrabs'?moleYield:a.guild==='beachHoppers'?hopperYield:isHunter(a.guild)?hunterYield:.28, undefined, a.foodSector) ?? 1;
  a.satiation += meal * available;
 }
 
@@ -794,6 +794,8 @@ function preyExposure(prey,ecology){
   const stock=ecology?.foodAt?.(prey.guild,prey.foodSector)??ecology?.guilds?.swimmingCrabs??1;
   return swimmerExposure(stock,grass);
  }
+ // The live predator has already located an individual. Only the blades
+ // between it and the shrimp affect the final strike.
  return bedExposure(grass);
 }
 

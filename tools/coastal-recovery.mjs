@@ -20,7 +20,7 @@ export function advance(e,day,hour,h,storm=0){
 }
 export function residuals(e){
  const {wrackError,litterError}=e.shoreBalance();
- return {swimmingCrabs:Math.abs(e.swimmingCrabBalance()),moleCrabs:Math.abs(e.moleCrabBalance()),ghostCrabs:Math.abs(e.ghostCrabBalance()),hoppers:Math.abs(e.hopperBalance()),wrack:Math.abs(wrackError),litter:Math.abs(litterError),marine:Math.abs(e.marineBalance()),
+ return {shrimp:Math.abs(e.shrimpBalance()),swimmingCrabs:Math.abs(e.swimmingCrabBalance()),moleCrabs:Math.abs(e.moleCrabBalance()),ghostCrabs:Math.abs(e.ghostCrabBalance()),hoppers:Math.abs(e.hopperBalance()),wrack:Math.abs(wrackError),litter:Math.abs(litterError),marine:Math.abs(e.marineBalance()),
   migration:Math.max(...Object.values(e.migration).map(c=>Math.abs(c.mass+c.exports+c.waste-c.imports-c.meals)))};
 }
 export function census(e){
