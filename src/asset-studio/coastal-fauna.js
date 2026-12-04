@@ -3126,9 +3126,9 @@ export class CoastalFaunaView {
   this.sim.step(dt, activeLand, wind, sea, ecology, physics, weather);
  }
 
- update(land, camera, wind, sea, dt, ecology, physics = null, weather = null) {
+ update(land, camera, wind, sea, dt, ecology, physics = null, weather = null, paused = false) {
   if (!land) return;
-  if (!physics?.islandClock) this.advance(land, camera, wind, sea, dt, ecology, physics, weather);
+  if (!paused && !physics?.islandClock) this.advance(land, camera, wind, sea, dt, ecology, physics, weather);
   const pos = camera?.position ?? camera;
   this.hover.reset();
   collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record);

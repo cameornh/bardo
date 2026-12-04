@@ -1,3 +1,4 @@
+import {StudioClock} from './studio-clock.js';
 import {LightningHeat} from './lightning-heat.js';
 import {lunarClockHours} from './coastal-irradiance.js';
 import {startPerception} from './perception.js';
@@ -53,7 +54,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  const seed=test.seed===undefined?undefined:(/^\d{1,10}$/.test(rawSeed)&&Number(rawSeed)<=0xffffffff?Number(rawSeed):test.seed);
  store??=test.create?workbenchStore(test,params.get('ground'),seed):new LibraryStore();
  document.title='Asset / material studio';document.body.innerHTML=`<main id="asset-studio">
- <header><label class="studio-test-label">Studio test<select id="studio-test">${studioTests.map(t=>'<option value="'+t.id+'">'+t.name+'</option>').join('')}</select></label><select id="studio-mode" aria-label="Workspace"><option value="world">World · place assets</option><option value="asset">Asset · sculpt / paint / animate</option></select><button id="studio-controls" aria-expanded="true">Hide controls</button><button id="studio-undo">Undo</button><button id="studio-redo">Redo</button><button id="studio-save">Save locally</button><button id="studio-export">Export library</button><button id="studio-import">Import library</button><input id="studio-file" type="file" accept="application/json,.json" hidden></header>
+ <header><label class="studio-test-label">Studio test<select id="studio-test">${studioTests.map(t=>'<option value="'+t.id+'">'+t.name+'</option>').join('')}</select></label><select id="studio-mode" aria-label="Workspace"><option value="world">World · place assets</option><option value="asset">Asset · sculpt / paint / animate</option></select><button id="studio-full-pause" aria-pressed="false" aria-keyshortcuts="P" title="Freeze or resume the entire scene (P)">Pause all</button><button id="studio-controls" aria-expanded="true">Hide controls</button><button id="studio-undo">Undo</button><button id="studio-redo">Redo</button><button id="studio-save">Save locally</button><button id="studio-export">Export library</button><button id="studio-import">Import library</button><input id="studio-file" type="file" accept="application/json,.json" hidden></header>
  <section class="studio-viewport"><canvas id="studio-canvas" aria-label="Asset studio 3D viewport" tabindex="0"></canvas><span id="studio-crosshair" aria-hidden="true" hidden>+</span><span id="studio-hover-material" hidden></span><div id="studio-hint">Left: active tool · right drag: orbit · middle drag: pan · wheel: zoom · F: frame placements</div>${sculptToolbar}<div class="studio-readouts"><div id="studio-notice" role="status" aria-live="polite"></div><div id="studio-comparison"></div><div id="studio-rates"></div></div></section>
  <aside>
  ${screenBlendControls}
@@ -114,6 +115,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  const sea=new WindSea(),sand=new WindSand(),authoredWater=new AuthoredWaveContacts();
  let sandTime=0,ecoCycleMode='manual',weatherMode='steady',autoEngagedWeather=false,baseSeaLevelOffset=0,baseClimateSnap=null,baseWindSnap=null,ecoDayCarry=0,lastAtmSyncMs=0,lastSeaWindMs=0,lastSeaWindSpd=-1,lastSeaWindHdg=999,lastSeaWindTurb=-1;
  const sound=new StudioSound(view,test.roomLayout);
+ const clock=view.studioClock=new StudioClock(performance.now());
  const toggleSound=$('sound'),soundStatus=$('sound-status');
  try{toggleSound.checked=sessionStorage.getItem('studio-sound-muted')!=='yes';}catch{}
  let soundGeneration=0;
@@ -122,7 +124,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   if(test.auditions)$('audition-result').textContent='';
  }
  async function enableSound(){
-  if(!toggleSound.checked||disposed)return false;
+  if(clock.paused||!toggleSound.checked||disposed)return false;
   const generation=soundGeneration;
   try{
    if(!sound.active)await sound.start();
@@ -700,7 +702,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
      :Math.max(sea.height(x,z),sand.height(x,z));
     islandTimer=setInterval(stepIsland,25);
    }
-   physicsClock=performance.now();physics=next;next.onGroundDisturb=(ev)=>view.garden?.onGroundDisturb?.(ev,next);fields.settings(physics);physics.wind=wind();if(mode==='world')test.start?.(physics);playing=true;previewPose=false;
+   clock.islandAt=performance.now();physics=next;next.onGroundDisturb=(ev)=>view.garden?.onGroundDisturb?.(ev,next);fields.settings(physics);physics.wind=wind();if(mode==='world')test.start?.(physics);playing=true;previewPose=false;
    view.gizmo.detach();$('play').textContent='Pause physics';
    notice(next.skipped.length?next.skipped.join(' · '):'Physics running. Reset restores the authored poses and ground.');
    if(pendingGround){const run=pendingGround;pendingGround=null;run();}
@@ -711,9 +713,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    if(!disposed&&!physics&&pendingGround&&generation!==physicsEpoch)void startPhysics();
   }
  }
- let islandTimer,physicsClock;
+ let islandTimer;
  function resetPhysics(){clearInterval(islandTimer);if(view?.wetland?.weather)view.wetland.weather.onGroundStrike=null;pendingGround=null;dropSphere();sea.release();physicsEpoch++;playing=false;forceDrag=null;view?.controls&&(view.controls.enabled=true);physics?.dispose();physics=null;if(view?.firstPerson)view.controls.enabled=false;fields.read(null);time=0;previewPose=false;$('play').textContent='Play physics';$('physics-status').textContent='Physics is stopped. Authoring poses are preserved.';view?.showForce(null,null);view?.garden?.resetDisturbances?.();view?.animate(0,false);}
- $('play').onclick=()=>{if(!physics)return startPhysics();physicsClock=performance.now();playing=!playing;$('play').textContent=playing?'Pause physics':'Resume physics';notice(playing?'Physics running.':'Physics paused. You can orbit or probe the scene.');};
+ $('play').onclick=()=>{if(!physics)return startPhysics();clock.islandAt=performance.now();playing=!playing;$('play').textContent=playing?'Pause physics':'Resume physics';notice(playing?'Physics running.':'Physics paused. You can orbit or probe the scene.');};
  $('physics-reset').onclick=()=>{resetPhysics();sea.reset();sand.reset();refresh();sync();};$('nudge').onclick=()=>{if(mode==='asset')$('tool').value='nudge';else worldTool='nudge';attach();notice('Drag on an object while physics runs. Drag direction and length set the applied force.');};
  $('time').oninput=()=>{if(physics){playing=false;$('play').textContent='Play physics';}time=Number($('time').value);$('time-label').textContent=time.toFixed(2)+' s';syncDrive();};
  $('key').onclick=()=>{if(mode!=='asset'||!currentPart().joint)return notice('Attach this part to a joint first.');const t=time,drive=readDrive();begin();recordForceKey(currentPart(),t,drive.force,drive.torque);time=t;changed(false);notice('Recorded force / torque key at '+t.toFixed(2)+' s.');};
@@ -782,7 +784,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    e.stopImmediatePropagation();return;
   }
   activePointer=e.pointerId;
-  owner=(e.button===1||e.button===2||activeTool()==='camera')?'camera':'tool';
+  owner=(clock.paused||e.button===1||e.button===2||activeTool()==='camera')?'camera':'tool';
   if(owner==='camera')cameraPointers.add(e.pointerId);
   view.controls.mouseButtons.LEFT=owner==='camera'?THREE.MOUSE.ROTATE:null;
   const orbit=!walk.enabled&&!document.pointerLockElement;
@@ -822,6 +824,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   updateSphere();
  },{capture:true,passive:false});
  function groundAction(tool,e){
+  if(clock.paused)return;
   if(tool==='lift'&&gripCursor){
    if(sound.active&&gripCursor.mass>0){
     const point=view.ray(gripCursor,false).at(gripCursor.distance,new THREE.Vector3());
@@ -929,7 +932,12 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  }
  if(forceDrag){if(forceDrag.hinge&&physics)forceDrag.hinge.until=physics.time+(e.type==='pointerup'?Math.max(0,Math.min(5,Number($('force-duration').value)||0)):0);if(physics&&e.type==='pointerup'&&(!forceDrag.hinge||forceDrag.throughBlade))physics.addPulse(physics.drag?.key??forceDrag.key,forceDrag.localPoint,forceDrag.force,Number($('force-duration').value)||0,forceDrag.loose);physics?.clearDrag();view.showForce(null,null);forceDrag=null;view.controls.enabled=!walk.enabled;}if(!stroke)return;stroke=false;guide=null;lastStroke=null;view.controls.enabled=!walk.enabled;if(strokeEdited){pump();changed(false);}strokeEdited=false;};window.addEventListener('pointerup',endStroke);window.addEventListener('pointercancel',endStroke);canvas.addEventListener('lostpointercapture',endStroke);window.addEventListener('blur',endStroke);canvas.addEventListener('pointerleave',()=>{if(!stroke){view.showBrush(null,1);ghost.visible=false;}});
  const moveKeys=new Set(),flyCodes=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ShiftLeft','ShiftRight']);
- window.addEventListener('keydown',e=>{if(walk.enabled&&e.code==='Escape'){endWalk();return;}if(walk.enabled&&e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)){e.preventDefault();moveKeys.add('Space');return;}if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&flyCodes.has(e.code)){moveKeys.add(e.code);return;}if(mode==='world'&&worldTool==='stage'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key==='Escape'){worldTool='select';attach();notice('Finished staging.');return;}if(mode==='asset'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+ window.addEventListener('keydown',e=>{
+  if(e.code==='KeyP'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)&&!e.target?.isContentEditable){
+   if(!e.repeat)pauseButton.click();
+   return;
+  }
+  if(walk.enabled&&e.code==='Escape'){endWalk();return;}if(walk.enabled&&e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)){e.preventDefault();moveKeys.add('Space');return;}if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&flyCodes.has(e.code)){moveKeys.add(e.code);return;}if(mode==='world'&&worldTool==='stage'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key==='Escape'){worldTool='select';attach();notice('Finished staging.');return;}if(mode==='asset'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
    if(e.key==='Escape'&&$('tool').value==='insert'){setBrush('select');return;}
    if(e.key==='Escape'&&markBrush.pending){markBrush.finish(false);return;}
    if(activePointer===null&&e.code==='KeyV'&&['add','subtract','paint'].includes(activeTool())){const input=$('stroke-mode');input.value=input.value==='stamp'?'smear':'stamp';input.onchange();return;}
@@ -954,7 +962,20 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   select.onchange();
  }else frameWorldTest();
  notice(loaded.message);boot.mark('Preparing isolated studio sculpt backend');if(cpuOnly){$('gpu').checked=false;$('gpu').disabled=true;}else await baker.init();$('validation').textContent=JSON.stringify(baker.validation,null,2);ensureVisible();
- let last=performance.now(),lastDraw=0,rateAt=last,frames=0;
+ let lastDraw=0,rateAt=performance.now(),frames=0;
+ const pauseButton=$('full-pause');
+ pauseButton.onclick=()=>{
+  const paused=clock.toggle(performance.now());
+  pauseButton.textContent=paused?'Resume all':'Pause all';
+  pauseButton.setAttribute('aria-pressed',String(paused));
+  $('play').disabled=paused;
+  sound.paused=paused;
+  if(paused)sound.visibility();
+  else void enableSound();
+  simulationTotal=frames=0;
+  rateAt=performance.now();
+  notice(paused?'All paused · P to resume':'Full pause off');
+ };
  function syncSeaDatum(c,wSim){
   const tide=gulfTideState(c,0,wind(),stationPressure(c,wSim));
   sea.seaLevel=Math.max(-.65,Math.min(1.85,tide.effectiveDatumM));
@@ -1039,21 +1060,26 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  }
  // Run the island clock independently of presentation. Limit recovery after a
  // stall and leave the other studio tests on their original preview clock.
- const resetClock=()=>{physicsClock=performance.now();};
+ const resetClock=()=>{clock.islandAt=performance.now();};
  document.addEventListener('visibilitychange',resetClock);
  function stepIsland(){
-  const now=performance.now();
-  const remaining=(now-physicsClock)/1000;
-  physicsClock=now;
-  if(disposed||stop||document.hidden||!playing||!physics?.islandClock)return;
+  const remaining=clock.island(performance.now());
+  if(!remaining||disposed||stop||document.hidden||!playing||!physics?.islandClock)return;
   try{
    physics.motorEnabled=$('motors').checked;
    simulationTotal+=advanceIsland(physics,view,library.world.wind,remaining);
   }catch(e){playing=false;notice(e.message);}
  }
- function tick(now){if(disposed||stop)return;frame=requestAnimationFrame(tick);if(now-lastDraw<1000/60-.3)return;lastDraw=now;const dt=Math.min(.1,(now-last)/1000);last=now;stepEcoCycle(dt,now);if(walk.enabled)walk.step(dt,moveKeys);else if(moveKeys.size&&!view.dragging)view.stepFly(dt,moveKeys,mode==='world'?view.garden?.land:null);if(gripCursor)updateSphere();if(physics){physics.motorEnabled=$('motors').checked;try{if(playing&&!physics.islandClock)simulationTotal+=physics.advance(dt);view.applyPhysics(physics);}catch(e){playing=false;notice(e.message);}$('physics-status').textContent=`CPU · Rapier WASM · ${view.garden?(view.garden.reeds.canopy?'canopy worker · ':'local canopy · '):''}${physics.islandClock?(physics.islandClock.perception?'Rust/WASM wildlife · ':'JS wildlife · '):''}${physics.bodies.size} bodies / ${physics.matter.count} loose parcels / ${physics.joints.length} body joints (${physics.broken} broken) / ${physics.structures.reduce((n,s)=>n+s.brokenBonds,0)} broken bonds / ${physics.structures.reduce((n,s)=>n+Math.max(0,s.bodies.size-1),0)} separated pieces / ${physics.colliderCount} colliders · ${physics.paintedHinges.count} painted hinges${physics.stand?.windWorld?' · wind samples ('+(physics.stand.windRunner?.active?'CPU worker':'CPU local')+'): '+physics.stand.windWorld.joints.length+' joints ('+physics.stand.windWorld.broken+' broken)':''}${physics.matter.meltedMass?' · '+physics.matter.meltedMass.toFixed(2)+' kg melted':''}\n${physics.time.toFixed(2)} s simulated · ${physics.lastStepMs.toFixed(2)} ms last step\nCarved proxy spacing ≤ ${physics.maxProxySpacing.toFixed(3)} m`;if(playing){time=physics.time%currentAsset().duration;$('time').value=time;$('time-label').textContent=time.toFixed(2)+' s';}}else {view.animate(0,false);if(view.sea){authoredWater.advance(sea);sea.advance(dt,authoredWater.collideDrop,sound.active?sound.authoredDrop:undefined);}if(view.sand){sandTime+=dt;view.sand.advance(dt,windAt(wind(),sandTime),view.groundSurface)};}try{view.draw();}catch(e){stop=true;cancelAnimationFrame(frame);notice(e.message);return;}hover.update(now,playing||view.sea||view.sand);if(sound.active){try{sound.update(now,wind(),physics,!physics||playing);}catch(error){stopSound('Sound paused · '+error.message);}}frames++;if(now-rateAt>1000){fields.read(physics);$('comparison').textContent=physics&&test.readout?test.readout(physics):'';if(library.world.climate)syncClimateUI();$('rates').textContent=`${(frames*1000/(now-rateAt)).toFixed(1)} FPS · ${mode==='asset'?'Asset editor':'World preview'} · ${Math.min(1,simulationTotal*1000/(now-rateAt)).toFixed(2)}× physics · ${view.gaussianCount} surface splats · ${view.paintView.batches.reduce((n,b)=>n+b.rows.length,0)} painted details · ${view.implicitCount} implicit parts${baking?' · rebuilding surface':''}`;frames=0;simulationTotal=0;rateAt=now;}}
+ function tick(now){if(disposed||stop)return;frame=requestAnimationFrame(tick);if(now-lastDraw<1000/60-.3)return;lastDraw=now;const dt=clock.frame(now);
+ if(!clock.paused)stepEcoCycle(dt,now);
+ if(walk.enabled){if(!clock.paused)walk.step(dt,moveKeys);}
+ else if(moveKeys.size&&!view.dragging)view.stepFly(dt,moveKeys,mode==='world'?view.garden?.land:null);
+ if(!clock.paused){
+ if(gripCursor)updateSphere();if(physics){physics.motorEnabled=$('motors').checked;try{if(playing&&!physics.islandClock)simulationTotal+=physics.advance(dt);view.applyPhysics(physics);}catch(e){playing=false;notice(e.message);}$('physics-status').textContent=`CPU · Rapier WASM · ${view.garden?(view.garden.reeds.canopy?'canopy worker · ':'local canopy · '):''}${physics.islandClock?(physics.islandClock.perception?'Rust/WASM wildlife · ':'JS wildlife · '):''}${physics.bodies.size} bodies / ${physics.matter.count} loose parcels / ${physics.joints.length} body joints (${physics.broken} broken) / ${physics.structures.reduce((n,s)=>n+s.brokenBonds,0)} broken bonds / ${physics.structures.reduce((n,s)=>n+Math.max(0,s.bodies.size-1),0)} separated pieces / ${physics.colliderCount} colliders · ${physics.paintedHinges.count} painted hinges${physics.stand?.windWorld?' · wind samples ('+(physics.stand.windRunner?.active?'CPU worker':'CPU local')+'): '+physics.stand.windWorld.joints.length+' joints ('+physics.stand.windWorld.broken+' broken)':''}${physics.matter.meltedMass?' · '+physics.matter.meltedMass.toFixed(2)+' kg melted':''}\n${physics.time.toFixed(2)} s simulated · ${physics.lastStepMs.toFixed(2)} ms last step\nCarved proxy spacing ≤ ${physics.maxProxySpacing.toFixed(3)} m`;if(playing){time=physics.time%currentAsset().duration;$('time').value=time;$('time-label').textContent=time.toFixed(2)+' s';}}else {view.animate(0,false);if(view.sea){authoredWater.advance(sea);sea.advance(dt,authoredWater.collideDrop,sound.active?sound.authoredDrop:undefined);}if(view.sand){sandTime+=dt;view.sand.advance(dt,windAt(wind(),sandTime),view.groundSurface)};}
+ }
+ try{view.draw();}catch(e){stop=true;cancelAnimationFrame(frame);notice(e.message);return;}hover.update(now,playing||view.sea||view.sand);if(sound.active){try{sound.update(now,wind(),physics,!physics||playing);}catch(error){stopSound('Sound paused · '+error.message);}}frames++;if(now-rateAt>1000){fields.read(physics);$('comparison').textContent=physics&&test.readout?test.readout(physics):'';if(library.world.climate)syncClimateUI();$('rates').textContent=`${(frames*1000/(now-rateAt)).toFixed(1)} FPS · ${mode==='asset'?'Asset editor':'World preview'} · ${clock.paused?'All paused':Math.min(1,simulationTotal*1000/(now-rateAt)).toFixed(2)+'× physics'} · ${view.gaussianCount} surface splats · ${view.paintView.batches.reduce((n,b)=>n+b.rows.length,0)} painted details · ${view.implicitCount} implicit parts${baking?' · rebuilding surface':''}`;frames=0;simulationTotal=0;rateAt=now;}}
  frame=requestAnimationFrame(tick);boot.finish();
  // Diagnostics are read-only; numerical oracle is also available from the UI.
- window.__assetStudio={get diagnostics(){return {test:test.id,mode,soundsPlayed:{...sound.heard},assets:library.assets.length,materials:library.materials.length,placements:library.world.instances.length,implicit:view.implicitCount,water:!!view.sea,waterTime:view.sea?.time,drops:view.sea?.drops.length,wind:wind(),camera:view.camera.position.toArray(),baking,backend:baker.backend,validation:baker.validation,graphicsLost:!!view.failed,splats:[...view.surfaces.values()].reduce((n,s)=>n+s.positions.length/3,0),bakeMs,physics:physics?.diagnostics()||null,physicsBuilding,weather:view.garden?.weather?.snapshot()??null,ecology:view.garden?.ecology?.snapshot()??null,fauna:view.garden?.fauna?{active:view.garden.fauna.activeAgentCount,total:view.garden.fauna.agents.length,placed:view.garden.fauna.sim.placedLinks.length,stimuli:view.garden.fauna.sim.stimuli.activeCount,ellipsoids:view.garden.fauna.geometry.instanceCount,byGuild:view.garden.fauna.activeCountsByGuild(),sampleStates:view.garden.fauna.agents.filter(a=>a.speciesId==='ghost-crab'||a.speciesId==='baitfish'||a.speciesId==='fiddler-crab').slice(0,12).map(a=>({id:a.id,speciesId:a.speciesId,state:a.state,alertStage:a.alertStage,fear:+((a.fear||0).toFixed(2)),hunger:+((a.hunger||0).toFixed(2)),speed:+((a.speed||0).toFixed(2)),support:a.crabRig?.supportCount}))}:null};}};
+ window.__assetStudio={get diagnostics(){return {test:test.id,mode,paused:clock.paused,visualSeconds:clock.visualSeconds,animalTime:view.garden?.fauna.sim.time,soundsPlayed:{...sound.heard},assets:library.assets.length,materials:library.materials.length,placements:library.world.instances.length,implicit:view.implicitCount,water:!!view.sea,waterTime:view.sea?.time,drops:view.sea?.drops.length,wind:wind(),camera:view.camera.position.toArray(),baking,backend:baker.backend,validation:baker.validation,graphicsLost:!!view.failed,splats:[...view.surfaces.values()].reduce((n,s)=>n+s.positions.length/3,0),bakeMs,physics:physics?.diagnostics()||null,physicsBuilding,weather:view.garden?.weather?.snapshot()??null,ecology:view.garden?.ecology?.snapshot()??null,fauna:view.garden?.fauna?{active:view.garden.fauna.activeAgentCount,total:view.garden.fauna.agents.length,placed:view.garden.fauna.sim.placedLinks.length,stimuli:view.garden.fauna.sim.stimuli.activeCount,ellipsoids:view.garden.fauna.geometry.instanceCount,byGuild:view.garden.fauna.activeCountsByGuild(),sampleStates:view.garden.fauna.agents.filter(a=>a.speciesId==='ghost-crab'||a.speciesId==='baitfish'||a.speciesId==='fiddler-crab').slice(0,12).map(a=>({id:a.id,speciesId:a.speciesId,state:a.state,alertStage:a.alertStage,fear:+((a.fear||0).toFixed(2)),hunger:+((a.hunger||0).toFixed(2)),speed:+((a.speed||0).toFixed(2)),support:a.crabRig?.supportCount}))}:null};}};
  window.addEventListener('pagehide',()=>{disposed=true;clearInterval(islandTimer);document.removeEventListener('visibilitychange',resetClock);cancelAnimationFrame(frame);clearTimeout(saveTimer);mouse.dispose();hover.dispose();ghost.dispose();physics?.dispose();baker.dispose();view.dispose();},{once:true});
 }

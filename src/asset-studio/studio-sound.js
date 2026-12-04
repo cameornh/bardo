@@ -178,7 +178,7 @@ export class StudioSound{
    }
   };
  }
- get active(){return this.ctx?.state==='running'&&!document.hidden;}
+ get active(){return !this.paused&&this.ctx?.state==='running'&&!document.hidden;}
  connect(ctx){
   this.ctx=ctx;
   this.output=createStudioOutput(ctx);
@@ -266,7 +266,7 @@ export class StudioSound{
  visibility(){
   this.pending.length=0;this.nextTrace=-Infinity;
   if(!this.ctx)return;
-  if(document.hidden)void this.ctx.suspend().catch(()=>{});
+  if(this.paused||document.hidden)void this.ctx.suspend().catch(()=>{});
   else void this.ctx.resume().catch(()=>{});
  }
  buffer(kind,mat,size,variation=this.serial++%3,other,sourceMedium,speed=1,foot){

@@ -242,7 +242,7 @@ export class WaterCapture{
     this.heatCopy=new THREE.ShaderMaterial({name:'Coastal air refraction',uniforms:u,defines:{COASTAL_HEAT:1},
      depthFunc:THREE.AlwaysDepth,vertexShader:this.wetCopy.vertexShader,fragmentShader:this.wetCopy.fragmentShader});
    }
-   const now=performance.now()*.001;
+   const now=view.studioClock?.visualSeconds??performance.now()*.001;
    this.heat.update(view,now);u.uHeatTime.value=now;
    this.copy.material=this.heatCopy;
   }
