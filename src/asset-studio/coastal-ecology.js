@@ -593,7 +593,7 @@ export class CoastalEcologySim {
   };
  }
 
- step(dtHours, climate = DEFAULT_COASTAL_CLIMATE, wind = null, weather = null) {
+ step(dtHours, climate = DEFAULT_COASTAL_CLIMATE, wind = null, weather = null, duneClock = {}) {
   if (!(dtHours > 0)) return;
   let remaining = Math.min(200, dtHours);
   let lastForcing = null;
@@ -673,7 +673,11 @@ export class CoastalEcologySim {
    advancePlankton(this,h,f2,q.washedOut);
    mixFood(this,h,k2.fluxes);
    advanceInsects(this,h,f2.season.day,f2);
-   advanceDunes(this,h,f2);
+   // Recovery trials pass midpoint weather. Live cycles supply the end of
+   // the elapsed interval, while manual playback holds the chosen hour.
+   const end=duneClock.endHour??(f2.solarHour+Math.min(200,dtHours)/2);
+   if(duneClock.fixed)advanceDunes(this,h,f2,f2.solarHour,0);
+   else advanceDunes(this,h,f2,end-remaining+h/2);
    advanceDrifters(this,h,f2);
    advanceMigration(this,h,f2);
    const pulseDecay = Math.exp(-0.45 * h);
@@ -700,7 +704,7 @@ export class CoastalEcologySim {
 
  advanceRealSeconds(dtSec, climate = DEFAULT_COASTAL_CLIMATE, wind = null, weather = null) {
   if (!(dtSec > 0)) return;
-  this.step(dtSec * 0.08, climate, wind, weather);
+  this.step(dtSec * 0.08, climate, wind, weather, {fixed:true});
  }
 
  sandMobilityMultiplier() {

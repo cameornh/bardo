@@ -325,3 +325,20 @@ if(process.env.BARDO_POLLINATORS==='1')test('seasonal pollination sustains seed 
   for(const year of years)assert.ok(year.bees>.05 && year.visits>.001 && year.seeds>0);
  }
 });
+
+test('coachwhip catches remain stable when the weather sampling interval changes',t=>{
+ const trials=[6,1,.25].map(step=>{
+  const e=world(2187,150);
+  for(let day=150;day<180;day++)for(let hour=0;hour<24;hour+=step)advance(e,day,hour,step);
+  assert.ok(residuals(e).dunes<1e-9);
+  const {mice,snakes}=e.dunes;
+  const result={step,meals:e.energyFlow.snakeMeals,mice,snakes};
+  t.diagnostic(JSON.stringify(result));
+  return result;
+ });
+ for(const key of ['meals','mice','snakes']){
+  const reference=trials[2][key];
+  assert.ok(reference>0);
+  for(const row of trials)assert.ok(Math.abs(row[key]/reference-1)<.01,key);
+ }
+});

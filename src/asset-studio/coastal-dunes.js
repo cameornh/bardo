@@ -121,7 +121,27 @@ export function duneMeal(eco,key,kind,day){
  return eaten;
 }
 
-export function advanceDunes(eco,h,f){
+// Integrate the same daily windows for a snapshot or a midpoint-sampled
+// interval. Cumulative hours handle midnight and multi-day steps alike.
+function elapsed(t,start,end){
+ const days=Math.floor(t/24);
+ return days*(end-start)+Math.max(0,Math.min(end-start,t-days*24-start));
+}
+export function duneActivity(hour,temp,h=0){
+ const t=hour-24*Math.floor(hour/24);
+ const fraction=(start,end)=>h>0?sat((elapsed(t+h/2,start,end)-elapsed(t-h/2,start,end))/h):Number(t>=start&&t<end);
+ const mice=1-fraction(7,18);
+ const snakes=temp>15?fraction(6,19):0;
+ // The entire mouse rest interval lies within the warm snake window.
+ return {mice,snakes,overlap:temp>15?sat(snakes+mice-1):0};
+}
+
+export function duneExposure(p,vigor){
+ return 1-.7*sat(vigor-.15)*sat(.3*p.pioneer+.85*p.foredune+p.scrub);
+}
+
+export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),duration=h){
+ const activity=duneActivity(hour,f.airTemperature,duration);
  const dt=h/24,day=f.season.day,open=flowering(day),grain=growthOnDay(oats,day);
  const warm=sat((f.airTemperature-10)/15),sun=sat(f.marineLight*4);
  const flight=warm*sun*sat((12-f.windSpeed)/7)*sat(1-f.overwashFlux);
@@ -170,12 +190,14 @@ export function advanceDunes(eco,h,f){
   r[fruit]-=ripe/mass[fruit];r[seeds]+=ripe/mass[seeds];
   budgets.fruit.ripened+=ripe*share;
   budgets.seeds.ripened+=ripe*share;
-  const search=dt*(1-.94*sun)*r[mice],hunt=mouseHunt(day,f.airTemperature,r[seeds],r[adults]);
+  const search=dt*activity.mice*r[mice],hunt=mouseHunt(day,f.airTemperature,r[seeds],r[adults]);
   feed('mice',seedRate*search*(1-hunt)*sat(r[seeds]*4));
   feed('mouseCricket',cricketRate*search*hunt);
   feed('spiders',dt*.018*visitsPossible*exposure*r[spiders]*sat(2*r[bees]));
   feed('cricket',dt*.009*(1-.8*sun)*r[spiders]*sat(2*r[adults]));
-  feed('snakes',dt*.041*warm*sun*r[snakes]*sat(2*r[mice])*(1-.48*green));
+  // Concentrate the former ~10 daylight hours of estimated search effort
+  // into two hours of potential encounters. Actual catches depend on cover.
+  feed('snakes',dt*.205*warm*activity.overlap*r[snakes]*sat(2*r[mice])*duneExposure(p,r[cover]));
   // Overwintering cohorts persist through short gaps in food supply.
   const loss=[.35,.003,.003,.002+.009*open.bloom,.005,.005,.002];
   for(let i=0;i<pools.length;i++){

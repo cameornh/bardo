@@ -582,7 +582,7 @@ export class WetlandView{
    this.ecology.liveCalendar=true;
    if(this.calendarHours===null)this.ecology.advanceRealSeconds(dt,this.land.climate,wind,w);
    else {
-    this.ecology.step(this.calendarHours,this.land.climate,wind,w);
+    this.ecology.step(this.calendarHours,this.land.climate,wind,w,{endHour:this.duneEndHour});
     this.calendarHours=0;
    }
   }

@@ -1003,7 +1003,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    c.lunarHours=lunarClockHours(c)+24*dDays;
    if(ecoCycleMode==='seasonal')c.spinOffset=((c.spinOffset??0)+dHours-24*dDays)%24;
    const nextHour=((c.solarHour+dHours)%24+24)%24;
-   if(view.wetland)view.wetland.calendarHours=(view.wetland.calendarHours??0)+24*dDays;
+   if(view.wetland){
+    view.wetland.calendarHours=(view.wetland.calendarHours??0)+24*dDays;
+    view.wetland.duneEndHour=nextHour-(ecoCycleMode==='seasonal'?c.spinOffset:0);
+   }
    ecoDayCarry+=dDays;
    const wholeDays=ecoCycleMode==='seasonal'?Math.floor(ecoDayCarry):Math.floor((c.solarHour+dHours)/24);
    ecoDayCarry=ecoCycleMode==='seasonal'?ecoDayCarry-wholeDays:0;

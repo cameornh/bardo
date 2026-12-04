@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
-import {advanceDunes,duneMeal} from '../src/asset-studio/coastal-dunes.js';
+import {advanceDunes,duneMeal,duneActivity} from '../src/asset-studio/coastal-dunes.js';
 import {localStock,changeFood} from '../src/asset-studio/coastal-food.js';
 import {CoastalFaunaSim,collectFaunaEllipsoids} from '../src/asset-studio/coastal-fauna.js';
 import {stepDuneSites} from '../src/asset-studio/coastal-dune-fauna.js';
@@ -63,7 +63,7 @@ test('visible and background meals agree with prey losses across a reload',()=>{
  const saved=JSON.parse(JSON.stringify(e.snapshot())),copy=new CoastalEcologySim();
  copy.restore(saved);
  for(const sim of [e,copy]){
-  for(const solarHour of [12,23])sim.step(1,{dayOfYear:150,solarHour,airTemperature:26},{speed:3,heading:65});
+  for(const solarHour of [6.5,12,23])sim.step(1,{dayOfYear:150,solarHour,airTemperature:26},{speed:3,heading:65});
   checkDunes(sim);
   const d=sim.duneBudgets;
   assert.ok(d.fruit.ripened>0 && d.seeds.germinated>0);
@@ -271,4 +271,66 @@ test('seeded dune residents pollinate nearby flowers only where bees survive',()
   assert.equal(duneMeal(eco,'gulf:0','bees',150),0);
   checkDunes(eco);
  }
+});
+
+test('coachwhip search integrates only warm dawn and dusk even across midnight',()=>{
+ for(const step of [.25,1,6,24,48]){
+  let search=0,mouse=0;
+  for(let t=-4;t<44;t+=step){
+   const a=duneActivity(t+step/2,26,step);
+   search+=step*a.overlap;
+   mouse+=step*a.mice;
+  }
+  close(search,4);
+  close(mouse,26);
+ }
+ const meals=(solarHour,airTemperature=26,h=1,clock)=>{
+  const e=new CoastalEcologySim();
+  e.step(h,{dayOfYear:150,solarHour,airTemperature},null,null,clock);
+  checkDunes(e);
+  return e.energyFlow.snakeMeals;
+ };
+ for(const hour of [6.5,18.5]){
+  assert.ok(meals(hour)>0);
+  assert.equal(meals(hour,15),0);
+ }
+ for(const hour of [0,4,12,21])assert.equal(meals(hour),0);
+ assert.ok(meals(9,26,6)>0);
+ assert.equal(meals(9,26,6,{fixed:true}),0);
+ assert.equal(meals(9,26,6,{endHour:6}),0);
+ assert.ok(meals(9,26,6,{endHour:7})>0);
+});
+
+test('open runs permit a chase, cover shortens it and ridges block it',()=>{
+ function encounter(distance,cover,height=()=>1,hour=18.5){
+  const e=new CoastalEcologySim();
+  Object.assign(e.succession.background,{foredune:0,pioneer:0,scrub:cover});
+  e.cycles.duneFloraVigor=1.15;
+  e.startShoreBudget();
+  const site=(kind,x)=>({kind,x,z:0,homeX:x,homeZ:0,bed:1,y:1,rank:0,phase:0,yaw:0,
+   visits:0,rest:0,present:true,vacantUntil:0});
+  const snake=site('snakes',0),mouse=site('mice',distance);
+  mouse.rest=2;
+  const ctx={ecology:e,land:{climate:{solarHour:hour,airTemperature:26},height},seaLevel:0,foodSector:patch,bioHours:1};
+  stepDuneSites([snake,mouse],.02,ctx);
+  advanceDunes(e,.25,{...day,solarHour:hour});
+  checkDunes(e);
+  return {snake,mouse,caught:e.energyFlow.snakeMeals};
+ }
+ const open=encounter(2,0),covered=encounter(2,1);
+ assert.equal(open.snake.state,'stalking');
+ assert.equal(covered.snake.state,'searching');
+ assert.ok(open.caught>covered.caught && covered.caught>0);
+ const fleeing=encounter(.8,0);
+ assert.equal(fleeing.mouse.state,'escaping');
+ assert.ok(fleeing.mouse.x>.8);
+ for(const bed of [1.2,0]){
+  const blocked=encounter(.8,0,x=>Math.abs(x-.4)<.1?bed:1);
+  assert.equal(blocked.snake.state,'searching');
+  assert.equal(blocked.mouse.rest,1.98);
+ }
+ const noon=encounter(.01,0,()=>1,12);
+ assert.equal(noon.mouse.present,false);
+ assert.equal(noon.snake.state,'searching');
+ assert.equal(noon.caught,0);
 });

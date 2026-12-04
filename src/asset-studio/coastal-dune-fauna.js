@@ -1,5 +1,5 @@
 import {localStock} from './coastal-food.js';
-import {duneMeal,mouseHunt,flowerHeights as heights,huntingHeight} from './coastal-dunes.js';
+import {duneActivity,duneExposure,duneMeal,mouseHunt,flowerHeights as heights,huntingHeight} from './coastal-dunes.js';
 import {plantWindow,growthOnDay} from './coastal-phenology.js';
 import {REED_TILE} from './wetland.js';
 
@@ -38,18 +38,41 @@ export function seedDuneSites(land,atShore,mid,rng){
  return sites;
 }
 
+// Short ground-level sight lines only. A dune crest or flooded run cuts
+// off pursuit even in an otherwise open sector.
+function clearRun(a,b,d,land,seaLevel){
+ if(Math.abs(a.bed-b.bed)>d+.04)return false;
+ const n=Math.max(2,Math.ceil(d/.25));
+ for(let i=1;i<n;i++){
+  const t=i/n,bed=land.height(a.x+t*(b.x-a.x),a.z+t*(b.z-a.z));
+  if(bed<=seaLevel+.08||bed>a.bed+t*(b.bed-a.bed)+.04)return false;
+ }
+ return true;
+}
+
 export function stepDuneSites(sites,dt,ctx,crickets=[]){
  const {land,ecology:eco,seaLevel,foodSector:key,stimuli,bioHours}=ctx;
  if(!eco?.dunes)return;
  const {solarHour:hour=12,airTemperature:temp=23,dayOfYear:day=155}=land.climate??{};
- const sun=hour>=6&&hour<19;
+ const sun=hour>=6&&hour<19,activity=duneActivity(hour,temp);
+ const exposure=activity.overlap?duneExposure(eco.succession.patches[key]??eco.succession.background,
+  localStock(eco,'duneFloraVigor',key)):1;
  for(const a of sites){
   const bee=a.kind==='bees',mouse=a.kind==='mice',snake=a.kind==='snakes';
-  const active=bee?sun&&temp>12&&ctx.windSpeed<12:mouse?hour<7||hour>18:snake?sun&&temp>15:true;
+  const active=bee?sun&&temp>12&&ctx.windSpeed<12:mouse?activity.mice>0:snake?activity.snakes>0:true;
   a.present=active&&bioHours>=a.vacantUntil&&a.rank<localStock(eco,'dune.'+a.kind,key)*1.5&&a.bed>seaLevel;
+ }
+ for(const a of sites){
   if(!a.present)continue;
+  const bee=a.kind==='bees',mouse=a.kind==='mice',snake=a.kind==='snakes';
   const player=stimuli?.player;
-  const flee=player&&Math.hypot(player.x-a.x,player.y-a.y,player.z-a.z)<(mouse||snake?3:.55);
+  let threat=player&&Math.hypot(player.x-a.x,player.y-a.y,player.z-a.z)<(mouse||snake?3:.55)?player:null;
+  if(mouse&&!threat&&activity.overlap)for(const b of sites){
+   if(!b.present||b.kind!=='snakes')continue;
+   const d=Math.hypot(a.x-b.x,a.z-b.z);
+   if(d<1.2*exposure&&clearRun(a,b,d,land,seaLevel)){threat=b;break;}
+  }
+  const flee=!!threat;
   const reach=bee?.38:mouse?1.9:snake?4:.32;
   if(a.rest>0&&!flee){a.rest-=dt;continue;}
   if(bee){
@@ -66,11 +89,11 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   }
   if(flee)a.rest=0;
   const prey=snake?'mice':a.kind==='spiders'?'bees':null;
-  let target=null,best=reach;
+  let target=null,best=snake?reach*exposure:reach;
   if(prey)for(const b of sites){
    if(!b.present||b.kind!==prey||b.y-b.bed>huntingHeight)continue;
    const d=Math.hypot(a.x-b.x,a.z-b.z);
-   if(d<best){best=d;target=b;}
+   if(d<best&&(!snake||clearRun(a,b,d,land,seaLevel))){best=d;target=b;}
   }
   const hunt=mouse && (a.rank+.618*a.visits)%1<mouseHunt(day,temp,
    localStock(eco,'dune.seeds',key),localStock(eco,'sand-field-cricket.adults',key));
@@ -80,8 +103,8 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
    if(d<best){best=d;target=b;}
   }
   const theta=a.rank*19+2.4*a.visits;
-  const dx=flee?a.x-player.x:target?target.x-a.x:a.homeX-a.x+(bee?0:Math.cos(theta)*reach);
-  const dz=flee?a.z-player.z:target?target.z-a.z:a.homeZ-a.z+(bee?0:Math.sin(theta)*reach);
+  const dx=flee?a.x-threat.x:target?target.x-a.x:a.homeX-a.x+(bee?0:Math.cos(theta)*reach);
+  const dz=flee?a.z-threat.z:target?target.z-a.z:a.homeZ-a.z+(bee?0:Math.sin(theta)*reach);
   const dist=Math.hypot(dx,dz),speed=profiles[a.kind][3]*(flee||target?3:1);
   if(dt>0&&!flee&&dist<(snake?.12:.022)){
    a.state='resting';
