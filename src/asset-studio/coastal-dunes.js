@@ -19,6 +19,44 @@ const sources=[...pools,plants,cricket,'detritusPool'];
 export const nectarMass=.004;
 const mass=[nectarMass,.02,.03,.004,.015,.003,.005,1,insectMass.adults,1];
 const [nectar,fruit,seeds,bees,mice,spiders,snakes,cover,adults,litter]=mass.keys();
+
+export function startDuneBudgets(eco){
+ return Object.fromEntries(names.map((name,i)=>[name,{
+  opening:eco.dunes[name]*mass[i],allocated:0,ripened:0,germinated:0,mortality:0,
+  observed:{},background:{},predators:{},catches:{},respiration:0,waste:0
+ }]));
+}
+export function duneBalance(eco,name){
+ const b=eco.duneBudgets[name];
+ const sum=entries=>Object.values(entries).reduce((n,v)=>n+v,0);
+ const incoming=b.opening+b.allocated+sum(b.observed)+sum(b.background);
+ const outgoing=b.germinated+b.mortality+b.respiration+b.waste+sum(b.predators)+sum(b.catches);
+ const ripening=name==='fruit'?-b.ripened:b.ripened;
+ return eco.dunes[name]*mass[names.indexOf(name)]-incoming-ripening+outgoing;
+}
+
+export function duneWithdrawal(budget,consumer,amount,observed){
+ const losses=observed?budget.predators:budget.catches;
+ losses[consumer]=(losses[consumer]??0)+amount;
+}
+
+// Estimated fraction of each meal spent on metabolism. The remainder after
+// tissue growth and respiration is the only part available to decomposers.
+const feedingCost={bees:.34,mice:.32,spiders:.16,snakes:.14};
+function settleMeal(eco,meal,amount,gain,share,observed){
+ if(!amount)return 0;
+ const [food,consumer,,metric]=meal;
+ const name=names[consumer],budget=eco.duneBudgets[name],source=sources[food];
+ const intake=observed?budget.observed:budget.background;
+ intake[source]=(intake[source]??0)+amount*share;
+ if(food===adults)insectCatch(eco.insectBudgets['sand-field-cricket'],name,amount*share,observed);
+ else duneWithdrawal(eco.duneBudgets[names[food]],name,amount*share,observed);
+ const respired=amount*feedingCost[name],waste=amount-gain-respired;
+ budget.respiration+=respired*share;
+ budget.waste+=waste*share;
+ eco.energyFlow[metric]+=amount*share;
+ return waste;
+}
 // Warm nights and scarce grain favor hunting. Search effort competes with seed gathering.
 export function mouseHunt(day,temp,seeds,crickets){
  return sat((day-55)/35)*sat((275-day)/40)*sat((temp-11)/14)*sat(crickets*4)*(.12+.38*sat(1-seeds*2));
@@ -39,22 +77,24 @@ function fertilize(row,amount,bloom){
  return Math.min(Math.max(0,row[cover]-.15),amount*4*bloom*sat(1-row[fruit]/1.6));
 }
 export function duneMeal(eco,key,kind,day){
- const meal=meals[kind], [food,consumer,,metric]=meal;
+ const meal=meals[kind], [food,consumer]=meal;
  const row=sources.map(k=>localStock(eco,k,key));
  if(!row[consumer]||!row[food]||(food===nectar&&!bloomAt(day)))return 0;
  const eaten=takeStage(eco,sources[food],key,(food===seeds?.00025:.002)*mass[food]/PATCH_COUNT,mass[food],kind==='mouseCricket'?'mouse':food===adults);
  if(!eaten)return 0;
- if(food===adults)insectCatch(eco.insectBudgets['sand-field-cricket'],names[consumer],eaten,true);
- const gain=changeFood(eco,sources[consumer],key,assimilate(row,meal,eaten)/mass[consumer])*mass[consumer];
+ const growth=assimilate(row,meal,eaten*PATCH_COUNT)/PATCH_COUNT;
+ const gain=changeFood(eco,sources[consumer],key,growth/mass[consumer])*mass[consumer];
  if(food===nectar){
-  const set=-changeFood(eco,plants,key,-fertilize(row,eaten*PATCH_COUNT,bloomAt(day))/PATCH_COUNT);
+  const demand=fertilize(row,eaten*PATCH_COUNT,bloomAt(day))/PATCH_COUNT;
+  const set=-changeFood(eco,plants,key,-Math.min(demand,Math.max(0,5-eco.dunes.fruit)*mass[fruit]));
   changeFood(eco,sources[fruit],key,set/mass[fruit]);
+  eco.duneBudgets.fruit.allocated+=set;
  }
- const returned=changeFood(eco,'detritusPool',key,eaten-gain);
+ const waste=settleMeal(eco,meal,eaten,gain,1,true);
+ const returned=changeFood(eco,'detritusPool',key,waste);
  eco.shoreBudget.stageReturns+=returned;
  eco.energyFlow.stageRecycled+=returned;
- eco.energyFlow.stageExported+=eaten-gain-returned;
- eco.energyFlow[metric]+=eaten;
+ eco.energyFlow.stageExported+=waste-returned;
  return eaten;
 }
 
@@ -63,7 +103,7 @@ export function advanceDunes(eco,h,f){
  const warm=sat((f.airTemperature-10)/15),sun=sat(f.marineLight*4);
  const flight=warm*sun*sat((12-f.windSpeed)/7)*sat(1-f.overwashFlux);
  const disturbance=sat(f.overwashFlux+eco.externalState.sandDisturbance);
- const state=eco.succession;
+ const state=eco.succession,budgets=eco.duneBudgets;
  let drift;
  advanceHabitat(eco,sources,(r,key,share)=>{
   const p=key===null?state.background:state.patches[key];
@@ -73,20 +113,20 @@ export function advanceDunes(eco,h,f){
   let debris=dead;
   r[seeds]-=sprouts/mass[seeds];r[cover]+=sprouts-dead;
   eco.energyFlow.germination+=sprouts*share;
+  budgets.seeds.germinated+=sprouts*share;
   for(const name in state.cover)state.cover[name]+=share*p[name];
   function allocate(to,demand){
    const amount=Math.min(Math.max(0,r[cover]-.15),demand);
    r[cover]-=amount;r[to]+=amount/mass[to];
+   budgets[names[to]].allocated+=amount*share;
   }
   function feed(kind,demand){
-   const meal=meals[kind],[food,consumer,,metric]=meal;
+   const meal=meals[kind],[food,consumer]=meal;
    // A spider catch offsets spider demand, leaving racerunner demand intact.
    const loss=remainingLoss(eco,sources[food],key,h,demand,mass[food],kind==='mouseCricket'?'mouse':food===adults);
    const amount=Math.min(r[food],loss)*mass[food],gain=assimilate(r,meal,amount);
    r[food]=Math.max(0,r[food]-amount/mass[food]);r[consumer]+=gain/mass[consumer];
-   debris+=amount-gain;
-   if(food===adults)insectCatch(eco.insectBudgets['sand-field-cricket'],names[consumer],amount*share,false);
-   eco.energyFlow[metric]+=amount*share;
+   debris+=settleMeal(eco,meal,amount,gain,share,false);
    return amount;
   }
   const green=sat(r[cover]-.15);
@@ -96,6 +136,8 @@ export function advanceDunes(eco,h,f){
   allocate(fruit,fertilize(r,visits,bloom));
   const ripe=r[fruit]*mass[fruit]*dt*.048;
   r[fruit]-=ripe/mass[fruit];r[seeds]+=ripe/mass[seeds];
+  budgets.fruit.ripened+=ripe*share;
+  budgets.seeds.ripened+=ripe*share;
   const search=dt*(1-.94*sun)*r[mice],hunt=mouseHunt(day,f.airTemperature,r[seeds],r[adults]);
   feed('mice',.054*search*(1-hunt)*sat(r[seeds]*4));
   feed('mouseCricket',.018*search*hunt);
@@ -107,6 +149,7 @@ export function advanceDunes(eco,h,f){
   for(let i=0;i<pools.length;i++){
    const dead=Math.max(i===seeds?r[i]-5:0,r[i]*sat(dt*(loss[i]+.08*disturbance)));
    r[i]-=dead;debris+=dead*mass[i];
+   budgets[names[i]].mortality+=dead*mass[i]*share;
   }
   r[litter]=recycleStage(eco,r[litter],debris,share);
  },(keys,columns)=>{drift=prepareSuccession(state,keys,columns[seeds],dt,f.alongWind);});

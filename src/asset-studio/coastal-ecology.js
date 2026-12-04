@@ -17,7 +17,7 @@ import {advanceMigration,initialMigration,visitorMeal} from './coastal-migration
 import {initialOffshore} from './gulf-offshore.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
 import {initialSuccession} from './coastal-succession.js';
-import {advanceDunes,initialDunes,nectarMass} from './coastal-dunes.js';
+import {advanceDunes,initialDunes,nectarMass,startDuneBudgets,duneBalance,duneWithdrawal} from './coastal-dunes.js';
 import {advanceInsects,initialInsects,insectMass,insectCatch,startInsectBudgets,insectBalance} from './coastal-insects.js';
 // Self-balancing macroscopic Gulf Coast barrier-island ecosystem solver calibrated to
 // St. Andrews State Park / Shell Island, Florida (30.13°N, 85.73°W).
@@ -201,6 +201,7 @@ export class CoastalEcologySim {
  // Regional mean stock units. Rebase after spin-up or importing legacy
  // snapshots. Internal transfers appear on opposite sides of the two books.
  startShoreBudget(){
+  this.duneBudgets=startDuneBudgets(this);
   this.insectBudgets=startInsectBudgets(this);
   this.duneHunterBudgets=startDuneHunters(this);
   this.hopperBudget=startHoppers(this);
@@ -618,7 +619,9 @@ export class CoastalEcologySim {
    b.offshore+=h*q.offshore;
    b.seagrass+=h*.65*q.clipped;
    b.remobilized+=h*q.remobilized;
-   this.dunes.nectar-=h*q.flight.rates.sandGnats.meals['dune.nectar']/nectarMass;
+   const nectarTaken=h*q.flight.rates.sandGnats.meals['dune.nectar'];
+   this.dunes.nectar-=nectarTaken/nectarMass;
+   duneWithdrawal(this.duneBudgets.nectar,'sandGnats',nectarTaken,false);
    settleFliers(this.flierBudgets,h,q.flight);
    b.stageReturns+=h*(q.duneReturns+q.flight.returns);
    settleHoppers(this,h,q.hoppers);
@@ -761,6 +764,7 @@ export class CoastalEcologySim {
   if(!sector || !(requested>0) || this.foodAt('sandGnats',sector)<=.02)return 0;
   const amount=-changeFood(this,'dune.nectar',sector,-requested/nectarMass)*nectarMass;
   if(!(amount>0))return 0;
+  duneWithdrawal(this.duneBudgets.nectar,'sandGnats',amount,true);
   this.energyFlow.withdrawn+=amount;
   const meals=this.mealCredits.sandGnats??={};
   const credit=meals['dune.nectar']??={amount:0,remaining:.25};
@@ -769,6 +773,7 @@ export class CoastalEcologySim {
   return amount/requested;
  }
  insectBalance(k){return insectBalance(this,k);}
+ duneBalance(k){return duneBalance(this,k);}
  duneHunterBalance(k){return crabBalance(this,k,this.duneHunterBudgets[k]);}
  shoreCrabBalance(k){return crabBalance(this,k,this.shoreCrabBudgets[k]);}
  fishBalance(k){return crabBalance(this,k,this.fishBudgets[k]);}
@@ -1112,6 +1117,7 @@ export class CoastalEcologySim {
   linkResidentFish(this);
   migrateDuneHunters(this);
   if(!snapshot.insectBudgets)this.insectBudgets=startInsectBudgets(this);
+  if(!snapshot.duneBudgets)this.duneBudgets=startDuneBudgets(this);
   if(!snapshot.duneHunterBudgets)this.duneHunterBudgets=startDuneHunters(this);
   splitPreyCredits(this);
   if(!snapshot.flierBudgets)this.flierBudgets=startFliers(this);
@@ -1153,6 +1159,7 @@ export class CoastalEcologySim {
    seed: this.seed, externalState: {...this.externalState},
    ecoHours: this.ecoHours,grazerExposure:this.grazerExposure,meadowCover:this.meadowCover,meadowBeds:[...this.meadowBeds],suspendedBed:[...this.suspendedBed],
    dunes: {...this.dunes},
+   duneBudgets:structuredClone(this.duneBudgets),
    succession: structuredClone(this.succession),
    insects: structuredClone(this.insects),
    migration: structuredClone(this.migration),

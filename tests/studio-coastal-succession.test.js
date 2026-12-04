@@ -8,6 +8,7 @@ import {localStock,changeFood} from '../src/asset-studio/coastal-food.js';
 const calm={season:{day:120},windSpeed:3,marineLight:.8,airTemperature:26,rainRecharge:.55,overwashFlux:0,sandPotential:0};
 const sum=p=>p.pioneer+p.foredune+p.scrub;
 const total=e=>e.cycles.duneFloraVigor+e.cycles.detritusPool+e.energyFlow.stageExported+
+ Object.values(e.duneBudgets).reduce((sum,b)=>sum+b.respiration,0)+
  e.insects['sand-field-cricket'].adults*.025+e.dunes.nectar*.004+e.dunes.fruit*.02+
  e.dunes.seeds*.03+e.dunes.bees*.004+e.dunes.mice*.015+e.dunes.spiders*.003+e.dunes.snakes*.005;
 

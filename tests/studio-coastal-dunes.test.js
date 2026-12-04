@@ -11,6 +11,7 @@ const day={season:{day:120},windSpeed:3,marineLight:.8,airTemperature:26,rainRec
 const night={...day,marineLight:0};
 const patch='gulf:2';
 const total=e=>e.cycles.duneFloraVigor+e.cycles.detritusPool+e.energyFlow.stageExported+
+ Object.values(e.duneBudgets).reduce((sum,b)=>sum+b.respiration,0)+
  e.insects['sand-field-cricket'].adults*.025+e.dunes.nectar*.004+e.dunes.fruit*.02+
  e.dunes.seeds*.03+e.dunes.bees*.004+e.dunes.mice*.015+e.dunes.spiders*.003+e.dunes.snakes*.005;
 
@@ -18,11 +19,13 @@ test('removal experiments separate pollination, seed predation, grazing insects 
  const run=without=>{
   const e=new CoastalEcologySim();
   if(without)e.dunes[without]=0;
+  e.startShoreBudget();
   const start=total(e);
   for(let i=0;i<60;i++){
    advanceDunes(e,12,day);advanceDunes(e,12,night);
   }
   assert.ok(Math.abs(total(e)-start)<1e-11);
+  checkDunes(e);
   if(without)assert.equal(e.dunes[without],0);
   return e;
  };
@@ -35,6 +38,71 @@ test('removal experiments separate pollination, seed predation, grazing insects 
  assert.ok(noSpiders.dunes.bees>intact.dunes.bees);
  assert.ok(noSpiders.insects['sand-field-cricket'].adults>intact.insects['sand-field-cricket'].adults);
 
+});
+
+const close=(a,b=0)=>assert.ok(Math.abs(a-b)<1e-10,a+' vs '+b);
+function checkDunes(e){
+ for(const name of Object.keys(e.dunes))close(e.duneBalance(name));
+ close(e.shoreBalance().litterError);
+ close(e.insectBalance('sand-field-cricket'));
+}
+
+test('visible and background meals agree with prey losses across a reload',()=>{
+ const e=new CoastalEcologySim();
+ e.reset(2187,{dayOfYear:150,airTemperature:26});
+ const before=e.cycles.detritusPool;
+ for(const kind of ['bees','mice','mouseCricket','spiders','cricket','snakes']){
+  assert.ok(duneMeal(e,patch,kind,150)>0);
+ }
+ const b=e.duneBudgets;
+ close(e.cycles.detritusPool-before,Object.values(b).reduce((s,v)=>s+v.waste,0));
+ for(const animal of [b.bees,b.mice,b.spiders,b.snakes])assert.ok(animal.respiration>0 && animal.waste>0);
+ assert.ok(b.fruit.allocated>0);
+ assert.equal(e.sipNectar(patch,1e-8),1);
+ checkDunes(e);
+ const saved=JSON.parse(JSON.stringify(e.snapshot())),copy=new CoastalEcologySim();
+ copy.restore(saved);
+ for(const sim of [e,copy]){
+  for(const solarHour of [12,23])sim.step(1,{dayOfYear:150,solarHour,airTemperature:26},{speed:3,heading:65});
+  checkDunes(sim);
+  const d=sim.duneBudgets;
+  assert.ok(d.fruit.ripened>0 && d.seeds.germinated>0);
+  close(d.fruit.ripened,d.seeds.ripened);
+  close(d.seeds.germinated,sim.energyFlow.germination);
+  for(const [income,loss] of [['observed','predators'],['background','catches']]){
+   for(const [source,hunter] of [['nectar','bees'],['seeds','mice'],['bees','spiders'],['mice','snakes']]){
+    assert.ok(d[source][loss][hunter]>0);
+    close(d[source][loss][hunter],d[hunter][income]['dune.'+source]);
+   }
+   close(d.nectar[loss].sandGnats,sim.flierBudgets.sandGnats[income]['dune.nectar']);
+   for(const hunter of ['mice','spiders']){
+    const caught=sim.insectBudgets['sand-field-cricket'][income][hunter];
+    assert.ok(caught>0);
+    close(caught,d[hunter][income]['sand-field-cricket.adults']);
+   }
+  }
+ }
+ assert.deepEqual(copy.duneBudgets,e.duneBudgets);
+ delete saved.duneBudgets;
+ copy.restore(saved);
+ assert.deepEqual(copy.dunes,saved.dunes);
+ checkDunes(copy);
+ advanceDunes(copy,.25,day);
+ checkDunes(copy);
+});
+
+test('a depleted seed bank and a full litter bed limit local feeding and recycling',()=>{
+ const e=new CoastalEcologySim();
+ e.cycles.detritusPool=3.2;
+ changeFood(e,'dune.seeds',patch,-1);
+ e.startShoreBudget();
+ assert.equal(duneMeal(e,patch,'mice',120),0);
+ assert.ok(duneMeal(e,'gulf:3','mice',120)>0);
+ const b=e.duneBudgets.mice;
+ close(e.energyFlow.stageExported,b.waste);
+ close(e.energyFlow.stageRecycled);
+ assert.ok(b.respiration>0 && b.waste>0);
+ checkDunes(e);
 });
 
 test('wind pollination works without bees and strong wind grounds pollinators',()=>{
