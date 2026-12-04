@@ -5,7 +5,7 @@ import {isBivalve,isMollusk,linkMollusks,mollusks,molluskRates,molluskCost,start
 import {shoreCrabs,isShoreCrab,shoreYield,startShoreCrabs,shoreCrabRates,shoreCost,grassShrimpRates,shrimpDissolvedShare,shrimpFeedingCost,startCrabBudget,settleCrabs,crabBalance,swimmingCrabRates,swimmerYield,swimmerFeedingCost} from './coastal-crab-budget.js';
 import {swashClearing,moleFeedingCost,moleCrabRates} from './coastal-mole-crabs.js';
 import {crabFeedingCost,crabYield,startGhostCrabs,ghostCrabRates,settleGhostCrabs,ghostCrabBalance} from './coastal-ghost-crabs.js';
-import {feedingCost,startHoppers,hopperRates,settleHoppers,hopperBalance} from './coastal-hoppers.js';
+import {hopperYield,feedingCost,startHoppers,hopperRates,settleHoppers,hopperBalance} from './coastal-hoppers.js';
 import {isSeabird,legacyConsumer,linkSeabirds,seabirdBalance,seabirdRates,settleSeabirds,startSeabirds} from './coastal-seabirds.js';
 import {hunterBalance,hunterRates,hunterYield,isHunter,settleHunters,startHunters} from './coastal-hunter-budget.js';
 import {baitfishBalance,baitfishRates,settleBaitfish,startBaitfish} from './coastal-baitfish.js';
@@ -400,7 +400,7 @@ export class CoastalEcologySim {
   const wtf = f.waterTempFactor;
   const benthicLight = f.daylight * Math.exp(-1.55 * C.waterTurbidity);
 
-  const {duneMeals,duneCatches,removed,filtered,flightMeals,flightCatches,shoreMeals,shoreCatches,fishMeals,fishCatches,molluskMeals,molluskCatches,baitIntake,hunterMeals,birdMeals,shrimpMeals,shrimpCatches,swimmerMeals,swimmerCatches,moleMeals,moleCatches,crabMeals,hopperIntake,hopperCatches}=feedingRates(R,N,this,h,settle,C.seagrassHealth,C.waterTurbidity,C.swaleDO,f.flightActivity,f.duneActivity);
+  const {unseenMeals,duneMeals,duneCatches,removed,filtered,flightMeals,flightCatches,shoreMeals,shoreCatches,fishMeals,fishCatches,molluskMeals,molluskCatches,baitIntake,hunterMeals,birdMeals,shrimpMeals,shrimpCatches,swimmerMeals,swimmerCatches,moleMeals,moleCatches,crabMeals,hopperIntake,hopperCatches}=feedingRates(R,N,this,h,settle,C.seagrassHealth,C.waterTurbidity,C.swaleDO,f.flightActivity,f.duneActivity);
 
   // 1. Marine wrack stranding (Sargassum season + falling spring-tide pulse + storm-sheared seagrass)
   const seagrassShear = 0.065 * Math.max(0, f.waveEnergy - 1.35) * C.seagrassHealth;
@@ -575,7 +575,7 @@ export class CoastalEcologySim {
    dC,
    fluxes: {
     dune,duneReturns,flight,intertidal,shoreReturns,fish:{pinfish:pin,sheepsheadMinnows:minnows},
-    birds,hoppers,crabs,moles,swimmers,shrimp,shellfish,grazerWaste,hunters,bait,clipped,biodeposits,excretion,filtered,bedMeals,
+    unseenMeals,birds,hoppers,crabs,moles,swimmers,shrimp,shellfish,grazerWaste,hunters,bait,clipped,biodeposits,excretion,filtered,bedMeals,
     filterFeeding:removed.phytoplankton+removed.plankton,
     offshore, remobilized, wrackGrazed, fragmentation, wrackStranding, litter, washedOut, duneUptake, swaleUptake,
     wrackReturn:fragmentation+grazerWaste,
@@ -766,7 +766,7 @@ export class CoastalEcologySim {
  flierBalance(k){return flightBalance(this,k);}
  feedFlier(...args){return this.feedLocal(...args);}
  feedLocal(guild,source,sector,requested,effort=1){
-  if(!(isShoreCrab(guild)||guild==='kelpFlies'||guild==='dragonlets')||!dietFor(guild)?.[source])return 0;
+  if(!(isShoreCrab(guild)||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='kelpFlies'||guild==='dragonlets')||!dietFor(guild)?.[source])return 0;
   const channel=mealChannel(guild);
   if(!sector||!(requested>0)||!(effort>0))return 0;
   const hourly=hourlyLocalMeal(this,guild,source,sector);
@@ -779,7 +779,8 @@ export class CoastalEcologySim {
   const bite=Math.min(requested,hourly*effort);
   const amount=Math.min(bite,limit-(meal?.paid??0)/PATCH_COUNT);
   if(!(amount>0))return 0;
-  const fraction=this.transfer(source,guild,amount,isShoreCrab(guild)?shoreYield:flightYield(guild),undefined,sector);
+  const efficiency=guild==='beachHoppers'?hopperYield:guild==='ghostCrabs'?crabYield(source):isShoreCrab(guild)?shoreYield:flightYield(guild);
+  const fraction=this.transfer(source,guild,amount,efficiency,undefined,sector,0,true);
   if(fraction>0)this.foodPatches[source].cells[sector][channel].limit??=limit;
   return amount/bite*fraction;
  }
@@ -887,7 +888,8 @@ export class CoastalEcologySim {
    b.waste+=waste;
   }
   if(consumer==='beachHoppers'){
-   this.hopperBudget.observedFood+=amount;
+   if(source==='wrack')this.hopperBudget.observedFood+=amount;
+   else this.hopperBudget.scavenged=(this.hopperBudget.scavenged??0)+amount;
    this.hopperBudget.respiration+=respired;
    this.hopperBudget.waste+=waste;
   }
@@ -920,7 +922,7 @@ export class CoastalEcologySim {
 
  // Events use the solver's stock units and lower bounds. Only biomass
  // actually withdrawn can become tissue or litter. Overflow leaves the patch.
- transfer(source, consumer, requested, efficiency, stage, sector, reserveFraction=0) {
+ transfer(source, consumer, requested, efficiency, stage, sector, reserveFraction=0, localMeal=false) {
   if(consumer==='reefSwaleFish')consumer=source==='swaleLarvae'?'sheepsheadMinnows':'pinfish';
   if(source==='reefSwaleFish')source='pinfish';
   if(consumer==='benthicMollusks')consumer=source==='benthicAlgae'?'marshPeriwinkles':'bayScallops';
@@ -960,7 +962,7 @@ export class CoastalEcologySim {
   else pool[source] -= amount/units;
   if(!(amount>0))return 0;
   if(insect)insectCatch(singerBudget,consumer,amount,true);
-  if(sector&&(consumer==='kelpFlies'||consumer==='dragonlets'||isShoreCrab(consumer))&&dietFor(consumer)[source]){
+  if(sector&&(localMeal||consumer==='kelpFlies'||consumer==='dragonlets'||isShoreCrab(consumer))&&dietFor(consumer)[source]){
    creditMeal(this,source,sector,amount,24,mealChannel(consumer));
   }else if(dietFor(consumer)?.[source]){
    const meals=this.mealCredits[consumer]??={};
@@ -1088,10 +1090,12 @@ export class CoastalEcologySim {
   return paid/request;
  }
 
- recordPredation(predGuild, preyGuild, flux = .02, stage, sector) {
+ recordPredation(predGuild, preyGuild, flux = .02, stage, sector, effort) {
   if(preyGuild==='benthicMollusks' && predGuild==='cownose-ray')preyGuild='bayScallops';
   if(isMollusk(preyGuild) && !dietFor(predGuild)?.[preyGuild])return 0;
-  const fraction = predGuild==='dragonlets'&&sector&&dietFor(predGuild)[preyGuild]
+  const fraction = predGuild==='ghostCrabs'&&sector&&effort!==undefined&&dietFor(predGuild)[preyGuild]
+   ?this.feedLocal(predGuild,preyGuild,sector,flux*.018,effort)
+   :predGuild==='dragonlets'&&sector&&dietFor(predGuild)[preyGuild]
    ?this.feedFlier(predGuild,preyGuild,sector,flux*.018)
    :Object.hasOwn(this.migration,predGuild)
    ?visitorMeal(this,predGuild,preyGuild,flux*.018,sector)
@@ -1119,7 +1123,8 @@ export class CoastalEcologySim {
  consumeRemains(car,request,guild){
   if(isFlier(guild) && (guild!=='kelpFlies'||this.foodAt(guild,car.foodSector)<=.02))return 0;
   if(isShoreCrab(guild) && (guild!=='hermitCrabs'||this.foodAt(guild,car.foodSector)<=.02))return 0;
-  if(guild==='ghostCrabs'&&this.guilds.ghostCrabs<=.02)return 0;
+  // A scavenger can walk into a depleted stretch from the next one.
+  if((guild==='ghostCrabs'||guild==='beachHoppers')&&this.guilds[guild]<=.02)return 0;
   const bite=Math.min(car.nutrition,request,this.energyFlow.carrion/.008);
   if(!(bite>0))return 0;
   car.nutrition-=bite;

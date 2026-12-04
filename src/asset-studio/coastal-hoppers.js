@@ -2,10 +2,11 @@
 // reserve is bookkeeping only. No recruitment without surviving consumers.
 import {reserve} from './coastal-food.js';
 const floor=reserve('beachHoppers');
+export const strandMouths={beachHoppers:18,ghostCrabs:6};
 export const hopperYield=.55,feedingCost=.15;
 
 export function startHoppers(eco){
- return {opening:eco.guilds.beachHoppers-floor,wrack:0,observedFood:0,
+ return {opening:eco.guilds.beachHoppers-floor,wrack:0,observedFood:0,scavenged:0,
   waste:0,respiration:0,mortality:0,background:{},observed:{},exports:0};
 }
 
@@ -29,7 +30,7 @@ export function settleHoppers(eco,h,q){
 
 export function hopperBalance(eco){
  const b=eco.hopperBudget;
- let remaining=b.opening+b.wrack+b.observedFood-b.waste-b.respiration-b.mortality-b.exports;
+ let remaining=b.opening+b.wrack+b.observedFood+(b.scavenged??0)-b.waste-b.respiration-b.mortality-b.exports;
  for(const meals of [b.background,b.observed])for(const k in meals)remaining-=meals[k];
  return eco.guilds.beachHoppers-floor-remaining;
 }

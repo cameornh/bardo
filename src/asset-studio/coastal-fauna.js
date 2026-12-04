@@ -1,3 +1,4 @@
+import {strandMouths} from './coastal-hoppers.js';
 import {shoreMouths} from './coastal-crab-budget.js';
 import {gnatsPerSector,fliesPerSector} from './coastal-fliers.js';
 import {isResidentFish} from './coastal-resident-fish.js';
@@ -49,8 +50,8 @@ export function resolveEffectiveLand(land, physics) {
 
 export const FAUNA_SPECIES = Object.freeze([
  {id: 'mole-crab', guild: 'moleCrabs', commonName: 'Atlantic Mole Crab', scientific: 'Emerita talpoida', group: 'Sand Flea / Anomura', perSector: 18, baseCount: 90, scaleRangeCm: [1.1, 3.2], medium: 'swash'},
- {id: 'beach-hopper', guild: 'beachHoppers', commonName: 'Atlantic Beach Hopper', scientific: 'Americorchestia megalophthalma', group: 'Sand Flea / Amphipod', perSector: 18, baseCount: 90, scaleRangeCm: [1.3, 2.2], medium: 'wrack'},
- {id: 'ghost-crab', guild: 'ghostCrabs', commonName: 'Atlantic Ghost Crab', scientific: 'Ocypode quadrata', group: 'Terrestrial Crab', perSector: 6, baseCount: 30, scaleRangeCm: [3.2, 5.0], medium: 'beach'},
+ {id: 'beach-hopper', guild: 'beachHoppers', commonName: 'Atlantic Beach Hopper', scientific: 'Americorchestia megalophthalma', group: 'Sand Flea / Amphipod', perSector: strandMouths.beachHoppers, baseCount: 90, scaleRangeCm: [1.3, 2.2], medium: 'wrack'},
+ {id: 'ghost-crab', guild: 'ghostCrabs', commonName: 'Atlantic Ghost Crab', scientific: 'Ocypode quadrata', group: 'Terrestrial Crab', perSector: strandMouths.ghostCrabs, baseCount: 30, scaleRangeCm: [3.2, 5.0], medium: 'beach'},
  {id: 'fiddler-crab', guild: 'fiddlerCrabs', commonName: 'Sand Fiddler Crab', scientific: 'Leptuca pugilator', group: 'Intertidal Swale Crab', perSector: shoreMouths.fiddlerCrabs, baseCount: 80, scaleRangeCm: [1.6, 2.6], medium: 'swale'},
  {id: 'blue-crab', guild: 'swimmingCrabs', commonName: 'Atlantic Blue Crab', scientific: 'Callinectes sapidus', group: 'Swimming Crab', perSector: 3, baseCount: 15, scaleRangeCm: [9.5, 14.5], medium: 'submerged'},
  {id: 'speckled-crab', guild: 'swimmingCrabs', commonName: 'Speckled Swimming Crab', scientific: 'Arenaeus cribrarius', group: 'Surf Swimming Crab', perSector: 2, baseCount: 10, scaleRangeCm: [7.5, 11.5], medium: 'submerged'},

@@ -6,7 +6,7 @@ import {hunterYield,isHunter} from './coastal-hunter-budget.js';
 import {shoreYield,shoreMouths,isShoreCrab,shrimpYield,swimmerYield} from './coastal-crab-budget.js';
 import {bedRevision,digging} from './fauna-contact.js';
 import {moleYield} from './coastal-mole-crabs.js';
-import {hopperYield} from './coastal-hoppers.js';
+import {hopperYield,strandMouths} from './coastal-hoppers.js';
 import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduction.js';
 import {predators as hunterProfiles,patrolDistance} from './coastal-predators.js';
 import {bedExposure,swimmerExposure,availability,canHunt,dietFor} from './coastal-diets.js';
@@ -772,15 +772,15 @@ function scavenge(ctx, scavenger, car, dtStep) {
  return bite;
 }
 
-function grazeDiet(a,ctx,ration,dt){
- const diet=dietFor(a.guild,a.speciesId);
+function grazingEffort(ctx,dt,mouths){
  // The first fauna step can precede the first ecosystem tick. Advance
  // one bite against future demand, then wait for the biological clock.
- let effort;
- if(isShoreCrab(a.guild)){
-  const hours=ctx.elapsedHours===0&&ctx.time===dt?dt*.08:ctx.elapsedHours??dt*.08;
-  effort=hours/shoreMouths[a.guild];
- }
+ const hours=ctx.elapsedHours===0&&ctx.time===dt?dt*.08:ctx.elapsedHours??dt*.08;
+ return hours/mouths;
+}
+function grazeDiet(a,ctx,ration,dt){
+ const diet=dietFor(a.guild,a.speciesId);
+ const effort=isShoreCrab(a.guild)?grazingEffort(ctx,dt,shoreMouths[a.guild]):undefined;
  for(const key in diet)graze(a,ctx,key,ration*diet[key],effort);
 }
 
@@ -832,7 +832,8 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  const insect=ecology?.insects?.[prey.kind];
  const stage=insect ? (prey.adult?'adults':'nymphs') : undefined;
  if(insect)energyGain*=insectMass[stage]/insectMass.adults;
- const fraction=ecology?.recordPredation?.(predator.guild,insect?prey.kind:prey.guild,energyGain,stage,prey.foodSector??prey.sectorKey??predator.foodSector)??1;
+ const fraction=ecology?.recordPredation?.(predator.guild,insect?prey.kind:prey.guild,energyGain,stage,prey.foodSector??prey.sectorKey??predator.foodSector,
+  predator.guild==='ghostCrabs'?1/strandMouths.ghostCrabs:undefined)??1;
  if(!(fraction>0))return false;
  energyGain*=fraction;
  predator.digestUntil=time+2+energyGain*12;
@@ -1113,7 +1114,7 @@ function aiBeachHopper(a, dt, ctx, isPlaced, s) {
     a.speed = Math.hypot(a.vx, a.vz);
     a.state = 'feeding';
     a.stateLabel = localW.saltation > 0.55 ? 'sheltering under sand wrack' : 'grazing wrack biofilm';
-    graze(a, ctx, 'wrack', dt * 0.055);
+    graze(a, ctx, 'wrack', dt * 0.055,grazingEffort(ctx,dt,strandMouths[a.guild]));
     if (carcasses?.length) {
      for (let i = 0; i < carcasses.length; i++) {
       const c = carcasses[i];
@@ -1325,7 +1326,7 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
      a.yaw = advanceSidewaysYaw(a.yaw, a.vx, a.vz, dt);
      a.state = 'foraging'; a.stateLabel = 'patrolling berm patch';
      if (ecology && (ecology.foodAt?.("wrack",a.foodSector)??ecology.resources.wrack) > 0.25 && distBurrow < 8 && Math.abs(land.shoreDistance(a.x, a.z) - wrackDAt(land, alongWorldFn(land, a.x, a.z), seaLevel)) < 2.2) {
-      graze(a, ctx, 'wrack', dt * 0.025);
+      graze(a, ctx, 'wrack', dt * 0.025,grazingEffort(ctx,dt,strandMouths[a.guild]));
      }
     }
    }

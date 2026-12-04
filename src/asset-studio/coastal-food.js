@@ -68,7 +68,7 @@ function poolIndex(f,protectedKeys,driver){
   const adjacent=Math.max(Math.abs((f.cells[c.left]?.weight??rest)-rest),
                           Math.abs((f.cells[c.right]?.weight??rest)-rest));
   const incoming=Math.abs((driver?.cells[key]?.weight??upstream)-upstream);
-  const score=(c.meal?.paid||c.fiddlerMeal?.paid||c.hermitMeal?.paid||c.paid||c.hunts?.paid||c.mouseHunts?.paid?PATCH_COUNT:0)+Math.max(Math.abs(c.weight-rest),.25*adjacent,incoming);
+  const score=(c.meal?.paid||c.hopperMeal?.paid||c.ghostMeal?.paid||c.fiddlerMeal?.paid||c.hermitMeal?.paid||c.paid||c.hunts?.paid||c.mouseHunts?.paid?PATCH_COUNT:0)+Math.max(Math.abs(c.weight-rest),.25*adjacent,incoming);
   if(score<best-1e-12){best=score;index=i;}
  }
  return index;
@@ -153,7 +153,7 @@ export function changeFood(eco,source,key,delta){
 // incoming fraction according to its source, without adding it again.
 // Iterate downstream first so a deposit cannot traverse the entire chain
 // in one step. Unresolved shares remain in the regional remainder.
-function route(eco,from,to,amount){
+function route(eco,from,to,amount,pending){
  const src=eco.foodPatches[from];
  if(!src || !(amount>0))return;
  const dest=eco.foodPatches[to]??={keys:[],cells:{},sum:0};
@@ -165,7 +165,8 @@ function route(eco,from,to,amount){
  dest.sum=0;
  for(const key of dest.keys){
   const c=dest.cells[key];
-  c.weight+=fraction*((src.cells[key]?.weight??rest)-c.weight);
+  const weight=pending?(pending.weights[key]??pending.rest):(src.cells[key]?.weight??rest);
+  c.weight+=fraction*(weight-c.weight);
   dest.sum+=c.weight;
  }
 }
@@ -179,7 +180,7 @@ export function mixFood(eco,h,flux){
  route(eco,'detritusPool','duneNutrients',h*.52*flux.wrackMineralization);
  route(eco,'detritusPool','swaleNutrients',h*.22*flux.wrackMineralization);
  route(eco,'ghostCrabs','detritusPool',h*(flux.crabs.mortality+flux.crabs.waste));
- for(const key in flux.crabs.tissue)route(eco,key,'ghostCrabs',h*flux.crabs.tissue[key]);
+ for(const key in flux.crabs.tissue)route(eco,key,'ghostCrabs',h*flux.crabs.tissue[key],flux.unseenMeals?.ghostCrabs?.[key]);
  route(eco,'swimmingCrabs','sedimentFood',h*(flux.swimmers.mortality+flux.swimmers.waste));
  for(const key in flux.swimmers.meals)route(eco,key,'swimmingCrabs',h*flux.swimmers.meals[key]*flux.swimmers.yield);
  for(const k in flux.flight.rates){
@@ -197,7 +198,7 @@ export function mixFood(eco,h,flux){
  for(const key in flux.moles.meals)route(eco,key,'moleCrabs',h*flux.moles.meals[key]*flux.moles.yield);
  route(eco,'beachHoppers','detritusPool',h*flux.hoppers.mortality);
  route(eco,'wrack','detritusPool',h*flux.wrackReturn);
- route(eco,'wrack','beachHoppers',h*flux.hoppers.assimilation);
+ route(eco,'wrack','beachHoppers',h*flux.hoppers.assimilation,flux.unseenMeals?.beachHoppers?.wrack);
  for(const source in eco.foodPatches){
   const f=eco.foodPatches[source],rest=background(f);
   const exchange=-Math.expm1(-(mixing[source]??(Object.hasOwn(reserves,source) ? .12 : .55))*h);
@@ -291,7 +292,7 @@ export function advanceHabitat(eco,sources,step,prepare){
 // A local meal reduces appetite independently of hazards such as drying.
 // Wrack is shared by flies and both shore crabs. Preserve the original
 // flier field in snapshots and keep each grazer's prepayment independent.
-export const mealChannel=guild=>guild==='fiddlerCrabs'?'fiddlerMeal':guild==='hermitCrabs'?'hermitMeal':'meal';
+export const mealChannel=guild=>guild==='beachHoppers'?'hopperMeal':guild==='ghostCrabs'?'ghostMeal':guild==='fiddlerCrabs'?'fiddlerMeal':guild==='hermitCrabs'?'hermitMeal':'meal';
 export function creditMeal(eco,source,key,amount,remaining=.25,channel='meal'){
  const f=eco.foodPatches[source]??={keys:[],cells:{},sum:0};
  const cell=track(f,key,eco.seed);

@@ -74,16 +74,25 @@ const response=x=>x/(.82+x);
 const gnatTurnover=.0005;
 const flightTurnover={kelpFlies:.12,dragonlets:.32};
 const shoreTurnover={wrack:.44,benthicAlgae:.57};
+const dietShare=(diet,key,x,total)=>diet[key]*(total>0 && key!=='tigerBeetles'?.05+.95*(1-diet.tigerBeetles)*x/total:1);
 export {hourlyLocalMeal as hourlyFlightMeal};
 export function hourlyLocalMeal(eco,guild,source,key){
  const adults=edible(localStock(eco,guild,key)),x=edible(localStock(eco,source,key));
+ if(guild==='beachHoppers')return adults*.62*response(x)/PATCH_COUNT;
+ if(guild==='ghostCrabs'){
+  const diet=diets[guild];
+  let total=0;
+  for(const k in diet)if(k!=='tigerBeetles')total+=diet[k]*edible(localStock(eco,k,key));
+  const access=source==='tigerBeetles'?x/(x+.17):1;
+  return adults*(shoreTurnover[source]??.19)*dietShare(diet,source,x,total)*response(x)*access/PATCH_COUNT;
+ }
  const access=isFlier(source)?x/(x+.35):1;
  return adults*(flightTurnover[guild]??shoreTurnover[source])*(diets[guild][source]??0)*response(x)*access/PATCH_COUNT;
 }
 
 // The background debit normally scales every stretch by its share of the
 // food. Restore the prepaid part only where the animal already took it.
-function localOffset(eco,guild,source,h,demand,settle){
+function localOffset(eco,guild,source,h,demand,settle,flows){
  const channel=mealChannel(guild);
  const field=eco.foodPatches?.[source];
  if(!field)return 0;
@@ -96,9 +105,29 @@ function localOffset(eco,guild,source,h,demand,settle){
   const local=demand*cell.weight;
   const used=settle?paidIntake(eco,source,key,h,local,channel):Math.min(local,cell[channel].paid);
   paid+=used/PATCH_COUNT;
-  if(settle&&used>0)cell.weight+=used/left;
+  if(settle&&used>0){
+   // The visible consumer already grew here. Route only the unobserved
+   // share of each stretch's feeding when the regional step adds tissue.
+   if(guild==='beachHoppers'||guild==='ghostCrabs'){
+    const routes=(flows.unseenMeals??={})[guild]??={};
+    const pending=routes[source]??={weights:{}};
+    pending.weights[key]=local-used;
+   }
+   cell.weight+=used/left;
+  }
  }
  if(settle&&paid>0){
+  const pending=flows.unseenMeals?.[guild]?.[source];
+  if(pending){
+   // Save the original allocation before renormalizing the source. Other
+   // consumers can settle their own meals against this field later.
+   const rate=demand/Math.max(1e-12,demand-paid);
+   pending.rest=(PATCH_COUNT-field.sum)/(PATCH_COUNT-field.keys.length)*rate;
+   for(const key of field.keys){
+    pending.weights[key]=pending.weights[key]===undefined
+     ?field.cells[key].weight*rate:pending.weights[key]/Math.max(1e-12,demand-paid);
+   }
+  }
   field.sum=0;
   for(const key of field.keys){
    const cell=field.cells[key];
@@ -173,7 +202,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   const nectar=key==='dune.nectar';
   const stock=nectar?(eco?localStock(eco,key,sector):R[key])??0:(sector?localStock(eco,key,sector):R[key])??N[key];
   const x=nectar?stock:edible(stock);
-  const share=diet[key]*(total>0 && key!=='tigerBeetles'?.05+.95*(1-diet.tigerBeetles)*x/total:1);
+  const share=dietShare(diet,key,x,total);
   let rate=share*response(x)*capacity;
   if(isFlier(key) && guild!=='ghostCrabs')rate*=x/(x+.35);
   if(guild==='dragonlets' && flows)rate*=flows.flightActivity;
@@ -207,9 +236,9 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
    if(nectar&&h>0&&eco?.foodPatches?.[key]&&!credits?.[key]){
     rate=gnatRate(eco,mouths,flows.duneActivity?.[guild]??1,h,settle);
    }
-   if((flightTurnover[guild]||isShoreCrab(guild))&&h>0&&eco){
+   if((flightTurnover[guild]||isShoreCrab(guild)||guild==='beachHoppers'||guild==='ghostCrabs')&&h>0&&eco){
     const gross=h*mouths*rate*turnover;
-    const paid=localOffset(eco,guild,key,h,gross,settle);
+    const paid=localOffset(eco,guild,key,h,gross,settle,flows);
     if(gross>0)rate*=Math.max(0,1-paid/gross);
    }
    const demand=mouths*rate*turnover;
