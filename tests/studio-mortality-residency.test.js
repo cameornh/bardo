@@ -153,3 +153,54 @@ test('a month of shoreline turnover balances through storms and a restart',t=>{
  assert.ok(peak<1e-9,String(peak));
  t.diagnostic(JSON.stringify({peak,...e.carrionBudget}));
 });
+
+test('regional strandings follow elevation, retain high ground and never pay twice',()=>{
+ const e=new CoastalEcologySim(),b=e.carrionBudget;
+ const dry={effectiveDatumM:-.4},high={effectiveDatumM:.55};
+ const q=rates(e).fluxes;
+ reserveCarrion(e,.25,q,dry);
+ const stock=()=>carrionBins.reduce((s,k)=>s+b[k],0);
+ const opening=stock();
+ advanceCarrion(e,.25,0,dry);
+ assert.ok(stock()<opening && b.washed===0);
+ const remaining=stock(),bed=e.resources.sedimentFood;
+ advanceCarrion(e,.25,0,high);
+ const first=b.washed;
+ assert.ok(first>0 && first<remaining);
+ close(e.resources.sedimentFood-bed,first,'transfer');
+ const saved=e.snapshot();
+ for(const tide of [high,dry,high])advanceCarrion(e,.25,0,tide);
+ close(b.washed,first,'no repeat');
+ const copy=new CoastalEcologySim();
+ copy.restore(JSON.parse(JSON.stringify(saved)));
+ for(const tide of [high,dry,high])advanceCarrion(copy,.25,0,tide);
+ assert.deepEqual(copy.carrionBudget,b);
+ const rest=stock();
+ advanceCarrion(e,.25,0,{effectiveDatumM:1.8});
+ close(b.washed-first,rest,'storm');
+ close(stock(),0,'empty');
+ close(e.shoreBalance().carrionError,0,'balance');
+ close(e.marineBalance(),0,'marine');
+});
+
+test('a full seabed exports washed tissue and legacy remains keep aging',()=>{
+ const e=new CoastalEcologySim();
+ const old=e.snapshot(),bin=carrionBins[0];
+ delete old.carrionBudget.elevations;
+ delete old.carrionBudget.washed;
+ delete old.carrionBudget.peaks;
+ old.carrionBudget.input=old.carrionBudget[bin]=.1;
+ e.restore(old);
+ const b=e.carrionBudget;
+ e.resources.sedimentFood=5;
+ const q=rates(e).fluxes;
+ reserveCarrion(e,.25,q,{effectiveDatumM:-.4});
+ const fresh=b.input-.1;
+ assert.ok(fresh>0);
+ advanceCarrion(e,.25,0,{effectiveDatumM:1.8});
+ close(b.washed,fresh,'fresh only');
+ close(b.overflow,fresh,'capacity');
+ close(e.resources.sedimentFood,5,'no excess');
+ assert.ok(b[bin]>0 && b[bin]<.1);
+ close(e.shoreBalance().carrionError,0,'balance');
+});

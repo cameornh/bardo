@@ -11,7 +11,7 @@ import {hunterBalance,hunterMortality,hunterRates,hunterYield,isHunter,settleHun
 import {baitMortality,baitFeedingCost,baitYield,baitfishBalance,baitfishRates,settleBaitfish,startBaitfish} from './coastal-baitfish.js';
 import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
 import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
-import {exposedShare,startCarrion,reserveCarrion,advanceCarrion,carrionBalance} from './coastal-carrion.js';
+import {noteShoreLevel,exposedShare,startCarrion,reserveCarrion,advanceCarrion,carrionBalance} from './coastal-carrion.js';
 import {changeFood,creditMeal,mealChannel,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
 import {localOffset,bedMeal,dietFor,feedingRates,hourlyLocalMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
 import {advanceMigration,initialMigration,visitorStrike} from './coastal-migration.js';
@@ -107,7 +107,7 @@ export class CoastalEcologySim {
   this.grazerExposure=0;
   this.energyFlow = {nestEggs:0,eggsTaken:0,chicksTaken:0,breedingCost:0,careCost:0,provisioned:0,pollination:0,mouseInsects:0,seedMeals:0,spiderMeals:0,snakeMeals:0,germination:0,stageRecycled:0,stageExported:0,
    insectGrazing:0,insectPredation:0,drifterPredation:0,drifterFeeding:0,drifterStranding:0,drifterArrivals:0,drifterEmigration:0,drifterRespiration:0,replacedStranding:0,replacedMortality:0,replacedFeeding:0, deposited:0, carrion:0, guano:0, captures: 0, births: 0, deaths: 0, carcassRecycle: 0, hatchlings: 0, immigrants: 0, emigrants: 0,
-   withdrawn: 0, assimilated: 0, recycled: 0, exported: 0, stranded: 0, litter: 0, mineralized: 0, washedOut: 0};
+   withdrawn: 0, assimilated: 0, recycled: 0, exported: 0, stranded: 0, litter: 0, mineralized: 0, washedCarrion: 0, washedOut: 0};
   this.resources = {
    wrack: 1.0,
    plankton: 1.0, phytoplankton:1, marineNutrients:1, microbes:1, dissolvedOrganics:1, protozoa:1, meiofauna:1, sedimentFood:1, bedWorms:1, epiphytes:1, marineOxygen:1,
@@ -720,7 +720,8 @@ export class CoastalEcologySim {
    this.marineBudget.filterFeeding+=h*q.filterFeeding;
    advancePlankton(this,h,f2,q.washedOut);
    mixFood(this,h,k2.fluxes);
-   advanceCarrion(this,h,f2.avianRoostBoost);
+   noteShoreLevel(this,f2.tide);
+   advanceCarrion(this,h,f2.avianRoostBoost,f2.tide);
    advanceInsects(this,h,f2.season.day,f2);
    // Recovery trials pass midpoint weather. Live cycles supply the end of
    // the elapsed interval, while manual playback holds the chosen hour.
@@ -1244,7 +1245,7 @@ export class CoastalEcologySim {
   return share*fraction;
  }
 
- consumeRemains(car,request,guild){
+ consumeRemains(car,request,guild,washed=false){
   if(isFlier(guild) && (guild!=='kelpFlies'||this.foodAt(guild,car.foodSector)<=.02))return 0;
   if(isShoreCrab(guild) && (guild!=='hermitCrabs'||this.foodAt(guild,car.foodSector)<=.02))return 0;
   // A scavenger can walk into a depleted stretch from the next one.
@@ -1255,7 +1256,8 @@ export class CoastalEcologySim {
   car.nutrition-=bite;
   const amount=bite*unit;
   this.energyFlow.carrion=Math.max(0,this.energyFlow.carrion-amount);
-  this._distribute(amount,guild,guild ? .32 : 0,car.foodSector);
+  this._distribute(amount,guild,guild ? .32 : 0,car.foodSector,0,washed);
+  if(washed)this.energyFlow.washedCarrion+=amount;
   return bite;
  }
 
@@ -1270,6 +1272,11 @@ export class CoastalEcologySim {
   for (const key of Object.keys(this.snapshot())) {
    if (snapshot[key] !== undefined) this[key] = structuredClone(snapshot[key]);
   }
+  // Old saves lack elevations. Let already stranded tissue finish its
+  // original decay clock while tracking all subsequent deposits.
+  this.carrionBudget.washed??=0;
+  this.carrionBudget.peaks??=[];
+  this.carrionBudget.elevations??=startCarrion().elevations;
   if(!snapshot.offshore)this.offshore=initialOffshore(this.season.day);
   if(!snapshot.meadowBeds||snapshot.meadowCover===undefined)this.meadowBeds=initialMeadow(this.meadowCover);
   this.guilds={...guilds,...this.guilds};
@@ -1346,7 +1353,7 @@ export class CoastalEcologySim {
    ghostCrabBudget:structuredClone(this.ghostCrabBudget),
    hopperBudget:structuredClone(this.hopperBudget),
    shoreBudget:{...this.shoreBudget},marineBudget:{...this.marineBudget},
-   carrionBudget:{...this.carrionBudget},
+   carrionBudget:structuredClone(this.carrionBudget),
    foodPatches:structuredClone(this.foodPatches),mealCredits:structuredClone(this.mealCredits),
    resources: {...this.resources},
    guilds: {...this.guilds},

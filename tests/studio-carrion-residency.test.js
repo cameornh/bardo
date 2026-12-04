@@ -120,3 +120,47 @@ test('a mass loss stays bounded without orphaning tissue',()=>{
  balance(sim);
  close(sim.ecology.energyFlow.carrion,0);
 });
+
+test('flooding takes only unpaid tissue, including hidden remains, once',()=>{
+ const sim=setup(),e=sim.ecology;
+ sim.land={height:x=>x===0?.15:1.2};
+ const low=Object.assign(death(sim),{x:0,z:0});
+ for(let i=0;i<23;i++)Object.assign(death(sim,other),{x:1,z:0});
+ const hidden=Object.assign(death(sim),{x:0,z:1});
+ assert.ok(sim.hiddenRemains.includes(hidden));
+ assert.ok(takeBite(e,low,'ghostCrabs',1)>0);
+ advanceRemains(sim,4,.32,.1);
+ const rest=low.nutrition*low.unitMass+hidden.nutrition*hidden.unitMass;
+ const bed=e.resources.sedimentFood,remote=e.foodAt('sedimentFood',other);
+ advanceRemains(sim,0,0,.2);
+ close(e.energyFlow.washedCarrion,rest);
+ close(e.resources.sedimentFood-bed,rest);
+ close(e.foodAt('sedimentFood',other),remote);
+ assert.equal(sim.carcasses.length,23);
+ for(const car of [low,hidden])close(takeBite(e,car,'ghostCrabs',1),0);
+ for(const level of [.1,.2,.2])advanceRemains(sim,0,0,level);
+ close(e.energyFlow.washedCarrion,rest);
+ balance(sim);
+});
+
+test('a storm between visits survives reload and settles earlier meals first',()=>{
+ let sim=setup();
+ sim.spawnSector(0,sim.land);
+ const {x,z}=sim.agents.find(a=>sim.land.height(a.x,a.z)>.55 && sim.land.height(a.x,a.z)<.9);
+ Object.assign(death(sim),{x,z});
+ sim.ensureSectorsAround(1500,1500);
+ assert.ok(sim.archive.has(site) && !sim.loadedSectors.has(site));
+ const opening=sim.ecology.energyFlow.carrion;
+ advance(sim.ecology,152,0,1);
+ advance(sim.ecology,152,1,1,true);
+ advance(sim.ecology,152,2,1);
+ assert.ok(sim.ecology.tide.effectiveDatumM<sim.land.height(x,z));
+ sim=save(sim);
+ advanceRemains(sim,0,3);
+ const f=sim.ecology.energyFlow;
+ assert.ok(f.washedCarrion>0 && f.washedCarrion<opening);
+ assert.ok(sim.ecology.hopperBudget.scavenged>0);
+ assert.equal(sim.carcasses.length,0);
+ assert.equal(sim.ecology.carrionBudget.peaks.length,0);
+ balance(sim);
+});

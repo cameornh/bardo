@@ -1406,13 +1406,13 @@ export class CoastalFaunaSim {
    const dt = clamp(dtSec || 0, 0, 0.08);
    this.ecology=ecology;
    const elapsedHours=ecology ? Math.max(0,ecology.ecoHours-this.bioHours) : dt*.08;
-   advanceRemains(this,dt,elapsedHours);
+   const seaLevel = sea?.seaLevel ?? activeLand.climate?.seaLevelOffset ?? 0;
+   advanceRemains(this,dt,elapsedHours,seaLevel);
    this.bioHours+=elapsedHours;
    this.syncCalendar(activeLand);
    this.time += dt;
    const t = this.time;
    const climate = activeLand.climate;
-   const seaLevel = sea?.seaLevel ?? climate?.seaLevelOffset ?? 0;
    const windSpd = wind?.speed ?? climate?.prevailingWindSpeed ?? 4.2;
    const windX = wind?.x ?? (-INLAND_DIR_X * windSpd * 0.7);
    const windZ = wind?.z ?? (-INLAND_DIR_Z * windSpd * 0.7);

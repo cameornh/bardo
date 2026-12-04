@@ -110,12 +110,42 @@ function advancePile(car,eco,dt,hours){
  return false;
 }
 
-export function advanceRemains(sim,dt,hours){
+// Keep peaks until the fauna clock catches up. Half a feeding interval per
+// bucket bounds storage even with tiny steps. A carcass expires after 9.6 h.
+export function noteShoreLevel(eco,tide){
+ if(!(eco.energyFlow.carrion>0))return;
+ const peaks=eco.carrionBudget.peaks;
+ const time=eco.ecoHours,level=tide.effectiveDatumM,last=peaks.at(-1);
+ if(last && time-last.time<.04)last.level=Math.max(last.level,level);
+ else if(peaks.length<242)peaks.push({time,level});
+}
+
+export function advanceRemains(sim,dt,hours,level=sim.ecology?.tide?.effectiveDatumM){
  const visible=sim.carcasses, reserve=sim.hiddenRemains;
- if(!visible.length && !reserve.length)return;
- for(const list of [visible,reserve]){
-  for(let i=list.length-1;i>=0;i--)if(!advancePile(list[i],sim.ecology,dt,hours))list.splice(i,1);
+ const eco=sim.ecology,peaks=eco?.carrionBudget?.peaks;
+ if(!visible.length && !reserve.length && !peaks?.length)return;
+ function survives(car){
+  const bed=Number.isFinite(car.x)&&Number.isFinite(car.z)&&sim.land?.height
+   ?sim.land.height(car.x,car.z):undefined;
+  if(Number.isFinite(bed) && eco?.consumeRemains){
+   const peak=peaks?.find(p=>p.level>bed+.02);
+   if(peak || level>bed+.02){
+    // A batched tide can rise and fall before the next visit. Settle
+    // only meals preceding first contact, including any earlier expiry.
+    const before=peak?Math.max(0,Math.min(hours,peak.time-(eco.ecoHours-hours))):hours;
+    if(before && !advancePile(car,eco,0,before))return false;
+    eco.consumeRemains(car,car.nutrition,null,true);
+    car.nutrition=0;
+    delete car.portions;
+    return false;
+   }
+  }
+  return advancePile(car,eco,dt,hours);
  }
+ for(const list of [visible,reserve]){
+  for(let i=list.length-1;i>=0;i--)if(!survives(list[i]))list.splice(i,1);
+ }
+ if(peaks)peaks.length=0;
  if(reserve.length && visible.length<visibleLimit){
   while(reserve.length && visible.length<visibleLimit)visible.push(reserve.shift());
   prioritizeRemains(sim);
@@ -127,13 +157,13 @@ export function advanceRemains(sim,dt,hours){
 const interval=120*.08/carrionBins.length;
 const stock=b=>carrionBins.reduce((sum,k)=>sum+b[k],0);
 export function startCarrion(old){
- const b={cursor:old?.cursor??0,elapsed:old?.elapsed??0,input:0,eaten:0,decayed:0,expired:0,overflow:0};
+ const b={washed:0,peaks:[],elevations:old?.elevations??emptyElevations(),cursor:old?.cursor??0,elapsed:old?.elapsed??0,input:0,eaten:0,decayed:0,expired:0,overflow:0};
  for(const k of carrionBins)b[k]=old?.[k]??0;
  b.opening=stock(b);
  return b;
 }
 export function carrionBalance(b){
- return stock(b)-(b.opening+b.input-b.eaten-b.decayed-b.expired);
+ return stock(b)-(b.opening+b.input-b.eaten-b.decayed-b.expired-(b.washed??0));
 }
 
 // Approximate the distribution of bed elevations under each guild in metres.
@@ -161,17 +191,40 @@ export function submergedShare(guild,tide){
  return offshore+(1-offshore)*x*x*(3-2*x);
 }
 
+// A bounded elevation histogram for each age group. Integrate the same
+// habitat CDF used at death over dry slices. Use the upper edge so a
+// stationary tide never washes away freshly exposed tissue.
+const low=-.2,step=.025,count=Math.ceil((Math.max(...Object.values(habitats).map(v=>v[1]))+.02-low)/step);
+const levels=Array.from({length:count},(_,i)=>low+(i+1)*step);
+const profiles=Object.fromEntries(Object.keys(habitats).map(k=>[k,
+ levels.map(effectiveDatumM=>submergedShare(k,{effectiveDatumM}))]));
+const emptyElevations=()=>carrionBins.map(()=>Array(count).fill(0));
+function strand(b,k,mass,tide,submerged){
+ if(!(mass>0))return;
+ const bins=b.elevations[b.cursor];
+ let prev=submerged;
+ const scale=mass/(1-prev);
+ for(let i=0;i<count && prev<1;i++){
+  if(levels[i]<=tide.effectiveDatumM)continue;
+  const next=profiles[k][i];
+  bins[i]+=scale*(next-prev);
+  prev=next;
+ }
+}
+
 // Only unpaid losses enter the regional pools. Divert flooded tissue directly
 // to the seabed before the remaining land share splits into remains and litter.
 export function reserveCarrion(eco,h,flux,tide=eco.tide){
  const b=eco.carrionBudget,bin=carrionBins[b.cursor];
  flux.submergedRate=0;
  function deposit(k,q){
-  q.submergedRate=q.mortality*submergedShare(k,tide);
+  const submerged=submergedShare(k,tide);
+  q.submergedRate=q.mortality*submerged;
   flux.submergedRate+=q.submergedRate;
   q.carrionRate=(q.mortality-q.submergedRate)*exposedShare(k);
   q.litterRate=q.mortality-q.submergedRate-q.carrionRate;
   const amount=h*q.carrionRate;
+  strand(b,k,amount,tide,submerged);
   b[bin]+=amount;
   b.input+=amount;
   routeFood(eco,k,bin,amount,q.unseenLoss);
@@ -188,7 +241,8 @@ const fields=[...carrionBins,...scavengers,'detritusPool','duneNutrients'];
 const first=carrionBins.length,litter=fields.indexOf('detritusPool'),nutrients=fields.indexOf('duneNutrients');
 const costs={ghostCrabs:crabFeedingCost,beachHoppers:feedingCost,hermitCrabs:shoreCost,kelpFlies:flightCost,laughingGulls:0};
 
-export function advanceCarrion(eco,h,roost){
+const floodedFields=[...fields,'sedimentFood'];
+export function advanceCarrion(eco,h,roost,tide=eco.tide){
  const b=eco.carrionBudget;
  b.elapsed+=h;
  // Ecology substeps are at most a quarter hour.
@@ -196,18 +250,43 @@ export function advanceCarrion(eco,h,roost){
  const budgets={ghostCrabs:eco.ghostCrabBudget,beachHoppers:eco.hopperBudget,
   hermitCrabs:eco.shoreCrabBudgets.hermitCrabs,kelpFlies:eco.flierBudgets.kelpFlies,laughingGulls:eco.seabirdBudgets.laughingGulls};
  const requests=[];
- advanceHabitat(eco,fields,(row,key,share)=>{
+ const flood=[],remaining=[];
+ let wet=false;
+ for(let i=0;i<first;i++){
+  const bins=b.elevations[i];
+  let washed=0;
+  for(let j=0;j<count && levels[j]<=tide.effectiveDatumM;j++){
+   washed+=bins[j];
+   bins[j]=0;
+  }
+  const mass=b[carrionBins[i]];
+  flood[i]=mass>0?Math.min(1,washed/mass):0;
+  remaining[i]=Math.max(0,mass-washed);
+  wet ||= flood[i]>0;
+ }
+ advanceHabitat(eco,wet?floodedFields:fields,(row,key,share)=>{
   // Competing hazards against a representative .6-portion carcass. All
   // mouths see the same initial stock and none can draw past exhaustion.
   const microbial=.004;
   let rate=microbial;
   for(let i=0;i<scavengers.length;i++)rate+=(requests[i]=demand(scavengers[i],row[first+i]));
   const fraction=-Math.expm1(-h*rate/(.08*.6));
-  let loss=0;
+  let loss=0,washed=0;
   for(let i=0;i<first;i++){
+   const transfer=row[i]*flood[i];
+   washed+=transfer;
+   row[i]-=transfer;
    const removed=row[i]*fraction;
    row[i]-=removed;
    loss+=removed;
+  }
+  if(washed>0){
+   const bed=fields.length;
+   const kept=Math.min(washed,Math.max(0,5-row[bed]));
+   row[bed]+=kept;
+   eco.marineBudget.biodeposits+=share*kept;
+   b.washed+=share*washed;
+   b.overflow+=share*(washed-kept);
   }
   const expired=retiring<0?0:row[retiring];
   if(retiring>=0)row[retiring]=0;
@@ -244,6 +323,15 @@ export function advanceCarrion(eco,h,roost){
    }else recycle(waste);
   }
  });
+ // Apply the actual aggregate survival after local feeding and decay.
+ for(let i=0;i<first;i++){
+  const bins=b.elevations[i],mass=b[carrionBins[i]];
+  if(!mass || !remaining[i])bins.fill(0);
+  else{
+   const survival=Math.min(1,mass/remaining[i]);
+   for(let j=0;j<count;j++)bins[j]*=survival;
+  }
+ }
  if(retiring>=0){
   b.cursor=retiring;
   b.elapsed=Math.max(0,b.elapsed-interval);
