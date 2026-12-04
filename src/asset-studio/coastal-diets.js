@@ -1,3 +1,4 @@
+import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
 import {isHunter} from './coastal-hunter-budget.js';
 import {predators,hunterSpecies} from './coastal-predators.js';
 import {localStock} from './coastal-food.js';
@@ -33,7 +34,8 @@ for(const [guild,group] of Object.entries(specialists)){
  for(const member of members)for(const [source,weight] of Object.entries(member))
   mean[source]=(mean[source]??0)+weight/members.length;
 }
-const regional=Object.entries(diets);
+for(const [guild,id] of Object.entries(seabirdSpecies))diets[guild]=specialists.seabirds[id];
+const regional=Object.entries(diets).filter(([guild])=>guild!=='seabirds');
 // Passage meals are settled separately from resident feeding rates.
 diets['cownose-ray']={benthicMollusks:1};
 diets['spanish-mackerel']={baitfish:1};
@@ -46,7 +48,7 @@ export function bedExposure(grass){
  return 1/(1+.85*Math.max(0,grass-.15));
 }
 // Ghost crabs switch effort toward abundant alternatives.
-function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows){
+function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0){
  const credits=removed && eco?.mealCredits?.[guild];
  let intake=0, total=0;
  if(guild==='ghostCrabs')for(const key in diet)total+=diet[key]*edible((sector?localStock(eco,key,sector):R[key])??N[key]);
@@ -54,6 +56,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows){
   const x=edible((sector?localStock(eco,key,sector):R[key])??N[key]);
   const share=diet[key]*(total>0?x/total:1);
   let rate=share*response(x);
+  if(guild==='royalTerns')rate*=1-.22*turbidity;
   if(key==='seagrassShrimp')rate*=bedExposure(grass);
   if(key==='phytoplankton' && guild==='benthicMollusks'){
    const oxygen=(sector?localStock(eco,'marineOxygen',sector):R.marineOxygen)??1;
@@ -63,7 +66,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows){
    // Stocks are normalized indices with different turnover rates.
    // These sparse predators represent fewer mouths per stock unit.
    const turnover=guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?.04:key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
-   const mouths=guild==='baitfish'||isHunter(guild)?edible(N[guild]):N[guild];
+   const mouths=guild==='baitfish'||isHunter(guild)||isSeabird(guild)?edible(N[guild]):N[guild];
    const demand=mouths*rate*turnover;
    const credit=credits?.[key];
    if(credit && h>0){
@@ -81,6 +84,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows){
    if(key==='phytoplankton' && guild==='benthicMollusks')flows.filtered=N[guild]*rate*turnover;
    const meal=mouths*rate*turnover;
    if(guild==='baitfish')flows.baitIntake+=meal;
+   if(isSeabird(guild))(flows.birdMeals[guild]??={})[key]=meal;
    if(isHunter(guild))(flows.hunterMeals[guild]??={})[key]=meal;
    removed[key]=(removed[key]??0)+meal;
   }
@@ -89,9 +93,9 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows){
  return intake;
 }
 
-export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassHealth??1){
- const intake={},removed={},flows={filtered:0,baitIntake:0,hunterMeals:{}};
- for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed,eco,null,h,settle,grass,flows);
+export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassHealth??1,turbidity=eco?.cycles?.waterTurbidity??0){
+ const intake={},removed={},flows={filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
+ for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed,eco,null,h,settle,grass,flows,turbidity);
  return {intake,removed,...flows};
 }
 
@@ -101,7 +105,7 @@ export function foodSupply(eco,guild,id,sector,canopy){
  const resident=guild==='seagrassShrimp'||id==='bay-scallop'||id==='pinfish';
  const needsCover=resident||diet?.seagrassShrimp;
  const grass=needsCover && eco.cycles ? canopy??eco.canopyAt?.(sector)??localStock(eco,'seagrassHealth',sector)??1 : 1;
- const supply=feed(eco.resources,eco.guilds,guild,diet,null,eco,sector,0,false,grass)/response(.98);
+ const supply=feed(eco.resources,eco.guilds,guild,diet,null,eco,sector,0,false,grass,null,eco.cycles?.waterTurbidity)/response(.98);
  if(resident)return supply*Math.min(1.08,.55+.45*grass);
  // Separate stage stocks already pay for background predation in advanceInsects.
  if(guild!=='dunePredators'||!eco.insects)return supply;

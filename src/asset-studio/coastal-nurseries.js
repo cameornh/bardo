@@ -1,3 +1,4 @@
+import {nests} from './coastal-seabirds.js';
 import {firstFeeding} from './coastal-baitfish.js';
 import {fundBrood} from './coastal-reproduction.js';
 import {foodSupply} from './coastal-diets.js';
@@ -6,8 +7,7 @@ export {walkChick} from './shorebird-brood.js';
 // Representative broods in a streamed sector. Dates are Gulf Coast seasonal
 // windows, staggered by territory, not elapsed seconds or the camera position.
 const broods = {
- 'laughing-gull':    {type:'nest', start:120, spread:31, eggs:24, young:43, count:3, hatch:.075, grown:.30},
- 'royal-tern':       {type:'nest', start:132, spread:26, eggs:30, young:31, count:1, hatch:.084, grown:.34},
+ ...nests,
  'killifish':        {type:'attached', start:89, spread:15, eggs:7, young:19, repeat:29, last:249, count:2, hatch:.0045, grown:.022},
  'baitfish':         {type:'pelagic', start:113, spread:20, eggs:1, young:17, repeat:21, last:251, count:3, hatch:.0027, grown:.019},
  'atlantic-stingray':{type:'nursery', start:200, spread:24, eggs:0, young:74, count:1, hatch:.12, grown:.22},

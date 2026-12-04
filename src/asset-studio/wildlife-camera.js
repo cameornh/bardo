@@ -1,3 +1,4 @@
+import {isSeabird} from './coastal-seabirds.js';
 // Frame an existing resident at its real scale. The camera never moves an animal,
 // changes its visibility, or follows it once the observer has taken control.
 export function wildlifeView(agents, land, fallback, underwater = false, school = false) {
@@ -11,7 +12,7 @@ export function wildlifeView(agents, land, fallback, underwater = false, school 
   if (a.alive === false || a.emerged === false || (a.visibility ?? 1) < .55 || !a.len) continue;
 
   if (underwater ? a.y >= seaLevel : a.y < seaLevel) continue;
-  if (!underwater && a.guild !== 'shorebirds' && a.guild !== 'seabirds' && a.guild !== 'ghostCrabs') continue;
+  if (!underwater && a.guild !== 'shorebirds' && !isSeabird(a.guild) && a.guild !== 'seabirds' && a.guild !== 'ghostCrabs') continue;
   if (underwater && !a.fishSpine && !a.rayRig) continue;
   let nearby=0;
   if(school) for(const b of subjects){

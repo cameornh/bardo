@@ -63,7 +63,8 @@ export function raidBrood(raider,target,ctx){
  const egg=target.phase==='eggs',site=egg?target:target.natalSite;
  if(!site||site.parent===raider||raider.brood===site||!activeNest(site)||target.alive===false)return false;
  const gain=egg?.32:.48,eco=ctx.ecology;
- const fraction=eco?.recordPredation?.(raider.guild,site.parent.guild,gain,undefined,site.parent.sectorKey)??1;
+ const fraction=eco?.recordNestRaid?.(raider.guild,site.parent.guild,egg,gain,site.parent.sectorKey)
+  ??eco?.recordPredation?.(raider.guild,site.parent.guild,gain,undefined,site.parent.sectorKey)??1;
  if(!(fraction>0))return false;
  if(egg)site.remaining--;
  else {target.alive=false;target.visibility=0;target.deathCause='predation';}

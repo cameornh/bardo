@@ -1,3 +1,4 @@
+import {seabirdGuild} from './coastal-seabirds.js';
 import {chickMetabolism} from './coastal-reproduction.js';
 import {seedDuneSites,stepDuneSites,drawDunes} from './coastal-dune-fauna.js';
 import {drawStingray,seatOnBed} from './coastal-rays.js';
@@ -52,8 +53,8 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'kelp-fly', guild: 'kelpFlies', commonName: 'Wrack Kelp Fly', scientific: 'Coelopa / Ephydridae', group: 'Wrack Shore Fly', perSector: 12, baseCount: 60, scaleRangeCm: [0.6, 1.0], medium: 'air'},
  {id: 'dragonlet', guild: 'dragonlets', commonName: 'Seaside Dragonlet', scientific: 'Erythrodiplax berenice', group: 'Aerial Insect Predator', perSector: 4, baseCount: 20, scaleRangeCm: [3.1, 3.8], medium: 'air'},
  {id: 'sanderling', guild: 'shorebirds', commonName: 'Sanderling', scientific: 'Calidris alba', group: 'Swash Shorebird', perSector: 2.2, baseCount: 11, scaleRangeCm: [18.0, 21.0], medium: 'beach'},
- {id: 'laughing-gull', guild: 'seabirds', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla', group: 'Coastal Larid Gull', perSector: 2.0, baseCount: 10, scaleRangeCm: [37.0, 42.0], medium: 'beach'},
- {id: 'royal-tern', guild: 'seabirds', commonName: 'Royal Tern', scientific: 'Thalasseus maximus', group: 'Plunge-Diving Tern', perSector: 1.0, baseCount: 5, scaleRangeCm: [45.0, 51.0], medium: 'air'},
+ {id: 'laughing-gull', guild: 'laughingGulls', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla', group: 'Coastal Larid Gull', perSector: 2.0, baseCount: 10, scaleRangeCm: [37.0, 42.0], medium: 'beach'},
+ {id: 'royal-tern', guild: 'royalTerns', commonName: 'Royal Tern', scientific: 'Thalasseus maximus', group: 'Plunge-Diving Tern', perSector: 1.0, baseCount: 5, scaleRangeCm: [45.0, 51.0], medium: 'air'},
  {id: 'baitfish', guild: 'baitfish', commonName: 'Bay Anchovy & Silverside', scientific: 'Anchoa mitchilli', group: 'Schooling Baitfish', perSector: 24, baseCount: 120, scaleRangeCm: [4.8, 7.8], medium: 'submerged'},
  ...hunterSpecies,
  {id: 'pompano', guild: 'surfFish', commonName: 'Juvenile Florida Pompano', scientific: 'Trachinotus carolinus', group: 'Surf-Zone Predator', perSector: 4, baseCount: 20, scaleRangeCm: [10.5, 15.8], medium: 'submerged'},
@@ -319,7 +320,7 @@ export class CoastalFaunaSim {
    kelpFlies: 'insect-chitin',
    dragonlets: 'insect-chitin',
    shorebirds: 'bird-plumage',
-   seabirds: 'bird-plumage',
+   laughingGulls: 'bird-plumage', royalTerns: 'bird-plumage',
    baitfish: 'fish-scale',
    redDrum:'fish-scale', spottedSeatrout:'fish-scale', southernFlounder:'fish-scale',
    surfFish: 'fish-scale',
@@ -460,7 +461,7 @@ export class CoastalFaunaSim {
     id: inst.id,
     assetId: inst.assetId,
     speciesId: sp,
-    guild: asset.fauna.guild,
+    guild: asset.fauna.guild==='seabirds'?seabirdGuild(asset.fauna.speciesId):asset.fauna.guild,
     medium: asset.fauna.medium,
     hoverHeight: asset.fauna.hoverHeight ?? 0,
     isPlaced: true,
@@ -782,7 +783,7 @@ export class CoastalFaunaSim {
      const hb = hamBasins[i % hamBasins.length];
      const sup = groundSupportHeight(land, hb.x, hb.z, 0.08);
      const len = lerp(0.32, 0.38, rng());
-     pushAgent({speciesId: 'laughing-gull', guild: 'seabirds', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla', rank: (i + 0.3) / Math.max(1, n), len, ...gullDimensions(len), color: [0.36, 0.40, 0.45], accent: [0.94, 0.94, 0.92], x: hb.x, y: sup + 3.0, z: hb.z, bedY: sup, homeAlong: hb.a, roostX: hb.x, roostZ: hb.z, airborne: true, state: 'soaring', stateLabel: 'soaring over coastal bay'});
+     pushAgent({speciesId: 'laughing-gull', guild: 'laughingGulls', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla', rank: (i + 0.3) / Math.max(1, n), len, ...gullDimensions(len), color: [0.36, 0.40, 0.45], accent: [0.94, 0.94, 0.92], x: hb.x, y: sup + 3.0, z: hb.z, bedY: sup, homeAlong: hb.a, roostX: hb.x, roostZ: hb.z, airborne: true, state: 'soaring', stateLabel: 'soaring over coastal bay'});
     });
    }
    addSub(Math.round(rateFor('sand-gnat') * 0.55), (i, n) => {
@@ -1151,7 +1152,7 @@ export class CoastalFaunaSim {
    const [waterRestX,waterRestZ]=worldAtShore(land,-9-5*(i%3),along);
    const nx = nestRoost.x + lerp(-2.2, 2.2, rng()), nz = nestRoost.z + lerp(-2.2, 2.2, rng());
    pushAgent({
-    speciesId: 'laughing-gull', guild: 'seabirds', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla',
+    speciesId: 'laughing-gull', guild: 'laughingGulls', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla',
     rank: (i + 0.15) / Math.max(1, nGull), len, ...gullDimensions(len),
     color: [0.36, 0.40, 0.45], accent: [0.94, 0.94, 0.92],
     x, y: startAir ? Math.max(supH, seaLevel) + lerp(2.8, 4.6, rng()) : supH + 0.088 + len * 0.16, z, bedY: supH,
@@ -1170,7 +1171,7 @@ export class CoastalFaunaSim {
    const supH = groundSupportHeight(land, x, z, 0.08);
    const len = lerp(0.45, 0.51, rng());
    pushAgent({
-    speciesId: 'royal-tern', guild: 'seabirds', commonName: 'Royal Tern', scientific: 'Thalasseus maximus',
+    speciesId: 'royal-tern', guild: 'royalTerns', commonName: 'Royal Tern', scientific: 'Thalasseus maximus',
     rank: (i + 0.45) / Math.max(1, nTern), len, width: len * 0.26, height: len * 0.28, wingSpan: len * 2.85,
     color: [0.68, 0.72, 0.76], accent: [0.96, 0.96, 0.94],
     x, y: Math.max(supH, seaLevel) + lerp(3.6, 5.2, rng()), z, bedY: supH,
@@ -1414,7 +1415,7 @@ export class CoastalFaunaSim {
      const guild = FAUNA_SPECIES[i].guild;
      if (!guildFraction.has(guild)) {
       const tgt = ecology.targetCount(guild, 100, climate, wind, weather);
-      guildFraction.set(guild, clamp(tgt / 100, guild==='baitfish'||ecology.hunterBudgets?.[guild]?0:.05, 1.0));
+      guildFraction.set(guild, clamp(tgt / 100, guild==='baitfish'||ecology.hunterBudgets?.[guild]||ecology.seabirdBudgets?.[guild]?0:.05, 1.0));
       guildActivity.set(guild, ecology.activity(guild, climate, wind, weather));
      }
     }
@@ -1509,7 +1510,7 @@ export class CoastalFaunaSim {
 
     const frac = guildFraction.get(a.guild) ?? 1.0;
     a.emerged = a.rank <= frac;
-    if((a.guild==='baitfish'||ecology?.hunterBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
+    if((a.guild==='baitfish'||ecology?.hunterBudgets?.[a.guild]||ecology?.seabirdBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
      a.emerged=a.emerged && frac>0 && ecology.foodAt(a.guild,a.foodSector)>.02;
     }
     a.activity = guildActivity.get(a.guild) ?? 1.0;
