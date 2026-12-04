@@ -10,13 +10,13 @@ export const predators = {
  'spotted-seatrout': {
   id:'spotted-seatrout', guild:'spottedSeatrout', commonName:'Spotted Seatrout', scientific:'Cynoscion nebulosus',
   scaleRangeCm:[30,55], width:.13, height:.21, color:[.14,.23,.21], accent:[.6,.68,.7],
-  diet:{baitfish:.55,pinfish:.22,seagrassShrimp:.23},
+  diet:{baitfish:.52,surfFish:.03,pinfish:.22,seagrassShrimp:.23},
   gape:.36, reach:5, patrol:16, winter:13, tidal:4, cruise:.61, lifespan:3650
  },
  'southern-flounder': {
   id:'southern-flounder', guild:'southernFlounder', commonName:'Southern Flounder', scientific:'Paralichthys lethostigma',
   scaleRangeCm:[27,48], width:.45, height:.083, color:[.21,.165,.087], accent:[.43,.36,.23],
-  diet:{baitfish:.40,pinfish:.26,seagrassShrimp:.34},
+  diet:{baitfish:.37,surfFish:.03,pinfish:.26,seagrassShrimp:.34},
   gape:.39, reach:1.65, patrol:11, winter:21, tidal:7, cruise:.22, lifespan:2555
  }
 };

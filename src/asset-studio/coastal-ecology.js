@@ -413,7 +413,7 @@ export class CoastalEcologySim {
   const wtf = f.waterTempFactor;
   const benthicLight = f.daylight * Math.exp(-1.55 * C.waterTurbidity);
 
-  const {unseenMeals,duneMeals,duneCatches,removed,filtered,flightMeals,flightCatches,shoreMeals,shoreCatches,fishMeals,fishCatches,molluskMeals,molluskCatches,baitIntake,baitPaid,hunterPaid,hunterMeals,birdMeals,shrimpMeals,shrimpCatches,swimmerMeals,swimmerCatches,moleMeals,moleCatches,crabMeals,hopperIntake,hopperCatches}=feedingRates(R,N,this,h,settle,C.seagrassHealth,C.waterTurbidity,C.swaleDO,f.flightActivity,f.duneActivity,f.tide);
+  const {unseenMeals,duneMeals,duneCatches,removed,filtered,flightMeals,flightCatches,shoreMeals,shoreCatches,fishMeals,fishCatches,molluskMeals,molluskCatches,baitIntake,baitPaid,hunterPaid,hunterMeals,hunterCatches,birdMeals,shrimpMeals,shrimpCatches,swimmerMeals,swimmerCatches,moleMeals,moleCatches,crabMeals,hopperIntake,hopperCatches}=feedingRates(R,N,this,h,settle,C.seagrassHealth,C.waterTurbidity,C.swaleDO,f.flightActivity,f.duneActivity,f.tide);
 
   // 1. Marine wrack stranding (Sargassum season + falling spring-tide pulse + storm-sheared seagrass)
   const seagrassShear = 0.065 * Math.max(0, f.waveEnergy - 1.35) * C.seagrassHealth;
@@ -574,6 +574,7 @@ export class CoastalEcologySim {
   for(const guild in hunterMeals){
    hunters[guild]=hunterRates(guild,N,f,grassHab,hunterMeals[guild]);
    hunters[guild].paid=hunterPaid?.[guild]??0;
+   if(hunterCatches[guild])hunters[guild].catches=hunterCatches[guild];
    hunters[guild].predation=removed[guild]??0;
   }
   const bait=baitfishRates(N,f,baitIntake);
@@ -931,6 +932,7 @@ export class CoastalEcologySim {
   const waste=amount-gain-reserved-respired;
   if(isHunter(consumer)){
    const b=this.hunterBudgets[consumer];
+   b.assimilated+=gain;
    b.observed[source]=(b.observed[source]??0)+amount;
    b.waste+=waste;
    marine=true;
@@ -963,7 +965,13 @@ export class CoastalEcologySim {
   this.marineBudget.excretion+=nutrients;
   const bed=marine?this._credit(this.resources,'sedimentFood',waste-guano-dissolved,sector):0;
   if(consumer==='baitfish')this.baitfishBudget.overflow+=waste-bed;
-  if(isHunter(consumer))this.hunterBudgets[consumer].overflow+=waste-bed;
+  // A predator's death returns tissue directly. A catch belongs to the eater.
+  const hunter=this.hunterBudgets[consumer||source];
+  if(hunter){
+   hunter.sediment+=bed;
+   hunter.carcasses+=reserved;
+   hunter.overflow+=waste-bed;
+  }
   this.marineBudget.biodeposits+=bed;
   const swale=consumer==='sheepsheadMinnows'||(!consumer && source==='sheepsheadMinnows');
   const recycledSwale=swale?this._credit(this.cycles,'swaleNutrients',waste,sector):0;
@@ -1006,7 +1014,7 @@ export class CoastalEcologySim {
    if((!dietFor(consumer)[source] && !(consumer==='kelpFlies' && source==='detritusPool')) || this.foodAt(consumer,sector)<=.02)return 0;
    efficiency=flightYield(consumer);
   }
-  if((isDuneHunter(source)||isFlier(source)||isShoreCrab(source)||isResidentFish(source)) && consumer && !dietFor(consumer)?.[source])return 0;
+  if((isHunter(source)||isDuneHunter(source)||isFlier(source)||isShoreCrab(source)||isResidentFish(source)) && consumer && !dietFor(consumer)?.[source])return 0;
   if(isShoreCrab(consumer) && ((!dietFor(consumer)[source] && !(consumer==='hermitCrabs' && source==='detritusPool')) || this.foodAt(consumer,sector)<=.02))return 0;
   if((isResidentFish(consumer)||isMollusk(consumer)) && (!dietFor(consumer)[source] || this.foodAt(consumer,sector)<=.02))return 0;
   if((this._residentBudget(consumer)||consumer==='beachHoppers'||isHunter(consumer)||this.seabirdBudgets[consumer]) && this.guilds[consumer]<=.02)return 0;
@@ -1047,7 +1055,9 @@ export class CoastalEcologySim {
    else b.mortality+=amount;
   }
   if(isHunter(source)){
-   this.hunterBudgets[source][consumer?'predation':'mortality']+=amount;
+   const b=this.hunterBudgets[source];
+   b[consumer?'predation':'mortality']+=amount;
+   if(consumer)b.predators[consumer]=(b.predators[consumer]??0)+amount;
   }
   if(source==='baitfish'){
    if(consumer)this.baitfishBudget.visibleMeals+=amount;
@@ -1313,6 +1323,13 @@ export class CoastalEcologySim {
    b.recruits??=b.hatch;
    b.larvae??=0;
    b.openingLarvae??=0;
+   // Older saves recorded totals without identifying predators or deposit sites.
+   if(!b.predators){
+    b.priorPredation=b.predation;
+    b.priorReturns=b.waste+b.mortality+b.failed-b.overflow;
+    b.predators={};b.catches={};b.sediment=0;b.carcasses=0;
+    b.assimilated=[...Object.values(b.observed),...Object.values(b.background)].reduce((s,v)=>s+v,0)-b.waste;
+   }
   }
   if(!snapshot.baitfishBudget)this.baitfishBudget=startBaitfish(this);
   if(!snapshot.shoreBudget)this.startShoreBudget();

@@ -33,6 +33,7 @@ export function startHunters(eco,prior,restoring=false){
   const larvae=prior?.[guild]?.larvae??0;
   budgets[guild]={opening:eco.guilds[guild]-reserve(guild),openingShelf:shelf,openingEggs:eggs,
    shelf,eggs,larvae,openingLarvae:larvae,recruits:0,background:{baitfish:0},observed:{baitfish:0},respiration:0,mortality:0,predation:0,waste:0,
+   predators:{},catches:{},assimilated:0,sediment:0,carcasses:0,
    arrivals:0,departures:0,spawn:0,hatch:0,failed:0,overflow:0};
  }
  return budgets;
@@ -41,10 +42,14 @@ export function startHunters(eco,prior,restoring=false){
 export function hunterBalance(eco,guild){
  const b=eco.hunterBudgets[guild];
  const meals=[...Object.values(b.background),...Object.values(b.observed)].reduce((a,v)=>a+v,0);
+ const losses=[...Object.values(b.predators),...Object.values(b.catches)].reduce((a,v)=>a+v,0);
  const offshore=life[guild].offshore?b.spawn:0;
  const fish=b.opening+meals-b.waste-b.respiration-b.mortality-b.predation
   +b.arrivals-b.departures+b.recruits-(b.spawn-offshore);
- return {fish:eco.guilds[guild]-reserve(guild)-fish,
+ return {catches:b.predation-losses-(b.priorPredation??0),
+  digestion:meals-b.assimilated-b.waste,
+  returns:b.waste+b.mortality+b.failed-b.sediment-b.overflow-b.carcasses-(b.priorReturns??0),
+  fish:eco.guilds[guild]-reserve(guild)-fish,
   shelf:b.shelf-(b.openingShelf+b.departures-b.arrivals-offshore),
   larvae:b.larvae-(b.openingLarvae+b.hatch-b.recruits),
   eggs:b.eggs-(b.openingEggs+b.spawn-b.failed-b.hatch)};
@@ -71,7 +76,9 @@ export function settleHunters(eco,h,f,rates){
  for(const {guild,winter:range} of stocks){
   const b=eco.hunterBudgets[guild],q=rates[guild],p=life[guild];
   for(const prey in q.meals)b.background[prey]=(b.background[prey]??0)+h*q.meals[prey];
+  for(const predator in q.catches)b.catches[predator]=(b.catches[predator]??0)+h*q.catches[predator];
   b.predation+=h*q.predation;
+  b.assimilated+=h*q.feeding*q.yield;
   b.respiration+=h*q.respiration;
   b.mortality+=h*q.mortality;
   b.waste+=h*q.waste;
@@ -101,6 +108,8 @@ export function settleHunters(eco,h,f,rates){
   const returns=h*(q.waste+q.mortality)+ready-hatch;
   const accepted=eco._credit(eco.resources,'sedimentFood',returns);
   eco.marineBudget.biodeposits+=accepted;
+  b.sediment+=accepted;
+  q.retained=returns>0?accepted/returns:0;
   b.overflow+=returns-accepted;
  }
 }

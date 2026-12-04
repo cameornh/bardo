@@ -202,9 +202,9 @@ export function mixFood(eco,h,flux){
   for(const prey in q.meals){
    const pending=flux.unseenMeals?.[guild]?.[prey],amount=h*q.meals[prey];
    route(eco,prey,guild,amount*q.yield,pending);
-   if(eco.resources.sedimentFood<5)route(eco,prey,'sedimentFood',amount*(1-q.yield),pending);
+   route(eco,prey,'sedimentFood',amount*(1-q.yield)*q.retained,pending);
   }
-  route(eco,guild,'sedimentFood',h*q.mortality,q.unseenLoss);
+  route(eco,guild,'sedimentFood',h*q.mortality*q.retained,q.unseenLoss);
  }
  for(const k in flux.birds){
   // Only redistribute accepted deposits. Visible catches already paid into

@@ -45,7 +45,11 @@ test('visible and background tern catches reconcile with both prey ledgers',()=>
   assert.ok(t.observed[k]>0);
  }
  e.step(24);
- close(t.observed.surfFish+t.background.surfFish,e.hunterBudgets.surfFish.predation);
+ const surf=e.hunterBudgets.surfFish;
+ close(t.observed.surfFish,surf.predators.royalTerns);
+ close(t.background.surfFish,surf.catches.royalTerns);
+ close(surf.predation,t.observed.surfFish+t.background.surfFish+
+  e.hunterBudgets.spottedSeatrout.background.surfFish+e.hunterBudgets.southernFlounder.background.surfFish);
  close(t.observed.baitfish,e.baitfishBudget.visibleMeals);
  close(t.background.baitfish+Object.values(e.hunterBudgets).reduce((s,b)=>s+b.background.baitfish,0),e.baitfishBudget.residentMeals);
  check(e);

@@ -1556,7 +1556,7 @@ export class CoastalFaunaSim {
       if (!pl) { pl = []; this._baitPodLists.set(pk, pl); }
       pl.push(a);
      }
-     if (sp==='baitfish'||sp==='pinfish') pushBucket('forageFish',sk,a);
+     if (sp==='baitfish'||sp==='pinfish'||sp==='pompano') pushBucket('forageFish',sk,a);
      if (predators[sp] || sp === 'pompano' || sp === 'pinfish') pushBucket('predatorsSea', sk, a);
      if (checkFishSurface(a)) pushBucket('fishSurface', sk, a);
     } else if (sp === 'grass-shrimp') {

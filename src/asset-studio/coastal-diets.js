@@ -304,6 +304,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
    if(key==='beachHoppers')flows.hopperCatches[guild]=meal;
    if(guild==='baitfish')flows.baitIntake+=meal;
    if(isSeabird(guild)||guild==='shorebirds')(flows.birdMeals[guild]??={})[key]=meal;
+   if(isHunter(key))(flows.hunterCatches[key]??={})[guild]=meal;
    if(isHunter(guild))(flows.hunterMeals[guild]??={})[key]=meal;
    removed[key]=(removed[key]??0)+meal;
   }
@@ -313,7 +314,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
 }
 
 export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassHealth??1,turbidity=eco?.cycles?.waterTurbidity??0,swaleDO=eco?.cycles?.swaleDO??1,flightActivity=1,duneActivity,tide=eco?.tide){
- const intake={},removed={},flows={tide,duneActivity,duneMeals:{},duneCatches:{},flightActivity,flightMeals:{},flightCatches:{},shoreMeals:{},shoreCatches:{},fishMeals:{},fishCatches:{},molluskMeals:{},molluskCatches:{},shrimpMeals:{},shrimpCatches:{},swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
+ const intake={},removed={},flows={tide,duneActivity,duneMeals:{},duneCatches:{},flightActivity,flightMeals:{},flightCatches:{},shoreMeals:{},shoreCatches:{},fishMeals:{},fishCatches:{},molluskMeals:{},molluskCatches:{},shrimpMeals:{},shrimpCatches:{},swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},hunterCatches:{},birdMeals:{}};
  for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed,eco,null,h,settle,grass,flows,turbidity,swaleDO);
  return {intake,removed,...flows};
 }
