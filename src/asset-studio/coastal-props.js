@@ -1,3 +1,4 @@
+import {SettledEdits} from './settled-edits.js';
 import {sandGrip,sandSupport} from './sand-support.js';
 import {entrain} from './coastal-bubbles.js';
 import {FAUNA_SECTOR_M,reserve,relocateWrack} from './coastal-food.js';
@@ -1666,7 +1667,7 @@ export class CoastalPropsView {
   this.movingRows=[];
   this.poseStamp=0;
   this.dynamicGroups = new Map();
-  this.settledEdits = new Map();
+  this.settledEdits = new SettledEdits();
   this._lastSandVersion = 0;
  }
 
@@ -1909,7 +1910,7 @@ export class CoastalPropsView {
   let touched = false;
   const nearby=new Set();
   for(let tz=tz0;tz<=tz1;tz++)for(let tx=tx0;tx<=tx1;tx++)nearby.add(tx+','+tz);
-  for(const [id,edit] of this.settledEdits){
+  for(const [id,edit] of this.settledEdits.nearby(ev.point.x,ev.point.z,rad)){
    if(Math.hypot(edit.x-ev.point.x,edit.z-ev.point.z)<=rad)nearby.add(id.split(':')[0]);
   }
   for(const key of nearby){
@@ -2249,7 +2250,7 @@ export class CoastalPropsView {
   // A moved clump still owns geometry in its birth tile. Stream that tile
   // by the new position as well, including when returning from far away.
   const displaced=new Set();
-  for(const [id,edit] of this.settledEdits){
+  for(const [id,edit] of this.settledEdits.nearby(ex,ez,PROP_MAX_DIST+tilePad)){
    if(Math.hypot(edit.x-ex,edit.z-ez)<PROP_MAX_DIST+tilePad)displaced.add(id.split(':')[0]);
   }
   for(const st of this.dynamicGroups.values()){

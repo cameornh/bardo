@@ -86,9 +86,12 @@ export class CoastalGroundContact{
   return h;
  }
  editNode(i,j){
+  const key='edit:'+i+','+j;
+  if(this.nodes.has(key))return this.nodes.get(key);
   const n=PATCH_SUBDIVISIONS,u=i/n,v=j/n,a=Math.floor(u),b=Math.floor(v);
   const x=u*CELL,z=v*CELL;
-  return this.sampleVertex(x,z,sampleSandPchip(this.edits,a,b,u-a,v-b),this.land.height(x,z));
+  const h=this.sampleVertex(x,z,sampleSandPchip(this.edits,a,b,u-a,v-b),this.land.height(x,z));
+  this.nodes.set(key,h);return h;
  }
  height(x,z){
   const edits=this.edits;

@@ -33,7 +33,7 @@ export class ImpactContacts{
   this.history=new Map();this.watched=new Set();this.pairs=new Map();this.sweep=0;
   for(const r of sim.bodies.values())for(const c of r.colliders)this.watch(c);
   for(const {body} of sim.chunks.values())for(let i=0;i<body.numColliders();i++)this.watch(body.collider(i));
-  for(const g of sim.matter.parts.values())if(g.capillary)for(const p of g.packets)this.watch(p.body.collider(0));
+  for(const g of sim.matter.parts.values())if(g.capillary)for(const p of g.packets)if(p.body)this.watch(p.body.collider(0));
   this.drop=(d,speed,bed)=>{
    const fluid=sim.sea?sim.groundMaterial:sim.waterMaterial;
    const mass=4.189*d.r**3*fluid.density;

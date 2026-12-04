@@ -26,8 +26,8 @@ export function grabBodies(sim,point,radius,hit){
   }
  }
  for(const group of sim.matter.parts.values())for(const packet of group.packets){
-  if(point.distanceToSquared(packet.body.translation())>(radius+packet.radius)**2)continue;
-  packet.sphereHeld=true;grip.packets.push(packet);hold(packet.body);
+  if(point.distanceToSquared(packet.body?.translation()??packet.position)>(radius+packet.radius)**2)continue;
+  packet.island?.restore?.();packet.sphereHeld=true;grip.packets.push(packet);hold(packet.body);
  }
  for(const original of [...sim.chunks.values()]){
   if(original===sim.heldChunk)continue;

@@ -149,7 +149,19 @@ export class MatterView{
   }
   const water=usesLiquidOptics(g.material,g.kind===2);
   const resolution=joined?26:Math.min(26,8+Math.ceil(4.5*Math.cbrt(g.packets.length)));
-  mesh=new MarchingCubes(resolution,this.material(g.material,water,g.radius),false,false,Math.min(14000,5*(resolution-3)**3));mesh.isolation=g.kind===1?SAND_ISO:.23;mesh.frustumCulled=false;
+  const material=this.material(g.material,water,g.radius);
+  if(g.packets[0]?.group?.capillary){
+   // One extraction buffer per resolution. Persist only triangles in use.
+   this.grids??=new Map();
+   if(!this.grids.has(resolution)){
+    const grid=new MarchingCubes(resolution,{flatShading:false},false,false,14000);
+    grid.isolation=SAND_ISO;this.grids.set(resolution,grid);
+   }
+   mesh=new THREE.Mesh(new THREE.BufferGeometry(),material);mesh.size=resolution;
+  }else{
+   mesh=new MarchingCubes(resolution,material,false,false,Math.min(14000,5*(resolution-3)**3));
+   mesh.isolation=g.kind===1?SAND_ISO:.23;mesh.frustumCulled=false;
+  }
   if(g.packets[0]?.group?.capillary){
    mesh.geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(),Math.sqrt(3));
    mesh.frustumCulled=true;
@@ -264,7 +276,21 @@ export class MatterView{
   }
   const surfaces=new Map(sim.matter.parts);
   for(const [key,g] of surfaces)if(g.capillary)surfaces.delete(key);
-  for(const island of sim.matter.capillary.islands)surfaces.set('damp-sand:'+island.id,island);
+  // Keep a margin for shadows and camera turns. Only the display mesh is
+  // disposable. Grain positions, bonds and support stay in world coordinates.
+  const camera=this.view.camera;
+  const frustum=camera?.isPerspectiveCamera&&new THREE.Frustum().setFromProjectionMatrix(
+   new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  const box=new THREE.Box3();
+  for(const island of sim.matter.capillary.islands){
+   const b=island.bounds;
+   if(frustum&&b){
+    box.min.set(b.x0,b.y0,b.z0);box.max.set(b.x1,b.y1,b.z1);
+    box.expandByScalar(4*island.radius+8);
+    if(!frustum.intersectsBox(box)&&box.distanceToPoint(camera.position)>20)continue;
+   }
+   surfaces.set('damp-sand:'+island.id,island);
+  }
   for(const [key,mesh] of this.meshes)if(!surfaces.has(key)){
    mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();this.meshes.delete(key);
   }
@@ -287,24 +313,30 @@ export class MatterView{
    }
    const contact=this.view.garden?.props?.contact;
    const bed=contact?.land&&contact.edits===sim.sandTerrain?contact:sim.sandTerrain;
-   // Island identity survives only while the entire pile is at rest. The
-   // foot also depends on the local bed, including camera-relative ground LOD.
-   const reuse=g.cached&&mesh.restingIsland===g&&mesh.restingBed===bed;
+   // Compare with the last extraction, even if contacts re-created the island.
+   // Tiny solver corrections accumulate against that snapshot, never frame to frame.
+   const damp=packets[0].group?.capillary;
+   const reuse=damp&&mesh.restingBed===bed&&mesh.samples?.length===packets.length&&
+    mesh.samples.every((q,i)=>{
+     const p=packets[i];
+     return q.serial===p.serial&&q.radius===p.radius&&q.held===!!(p.held||p.sphereHeld||p.group.grip)&&
+      Math.abs(q.wet-(p.group.surfaceMoisture??p.group.wet))<.01&&q.pos.distanceToSquared(p.position)<.002**2;
+    });
    if(reuse&&mesh.editVersion===sim.sandTerrain?.version&&mesh.windVersion===sim.sand?.version&&
       mesh.eyeX===bed?.ex&&mesh.eyeZ===bed?.ez)continue;
-   mesh.restingIsland=g.cached?g:null;mesh.restingBed=bed;
+   mesh.restingBed=bed;
    mesh.editVersion=sim.sandTerrain?.version;mesh.windVersion=sim.sand?.version;
    mesh.eyeX=bed?.ex;mesh.eyeZ=bed?.ez;
    // Distant edits and camera motion invalidate the global stamp. Compare
    // local heights to the last extraction so gradual changes accumulate.
-   if(g.cached&&bed){
+   if(damp&&bed){
     const probes=mesh.bedProbes??=[];
-    if(reuse&&probes.every(({x,z,h})=>Math.abs(bed.height(x,z)-h)<.001))continue;
+    if(reuse&&probes.every(({x,z,h})=>Math.abs(bed.height(x,z)-h)<.002))continue;
     probes.length=0;
     const probe=(x,z)=>probes.push({x,z,h:bed.height(x,z)});
     for(const {position:{x,z}} of packets)probe(x,z);
     const b=g.bounds,r=g.radius*1.8;
-    for(const x of [b.x0-r,b.x1+r])for(const z of [b.z0-r,b.z1+r])probe(x,z);
+    if(b)for(const x of [b.x0-r,b.x1+r])for(const z of [b.z0-r,b.z1+r])probe(x,z);
    }
    const lo=new THREE.Vector3(Infinity,Infinity,Infinity),hi=lo.clone().negate(),r=g.radius;
    for(const p of packets){lo.min(p.position);hi.max(p.position);}
@@ -315,7 +347,8 @@ export class MatterView{
    const span=hi.clone().sub(lo).multiplyScalar(size/(size-4)),center=lo.clone().add(hi).multiplyScalar(.5);
    mesh.scale.copy(span).multiplyScalar(.5);mesh.position.copy(center);
    const origin=center.clone().addScaledVector(span,-.5),cell=span.clone().divideScalar(size);
-   mesh.field.fill(0);mesh.normal_cache.fill(0);
+   const grid=damp?this.grids.get(size):mesh;
+   grid.field.fill(0);grid.normal_cache.fill(0);
    for(const p of packets){
     const {x,y,z}=p.position,settled=g.kind===2&&y-r<(sim.sand?.height(x,z)||0)+r*.18;
     // Spread damp grains across their neighbors. Normalize at the
@@ -329,14 +362,30 @@ export class MatterView{
      for(let j=Math.max(1,Math.ceil(iy-1.8/sy));j<=Math.min(size-2,iy+1.8/sy);j++){
       const yz=((j-iy)*sy)**2+((k-iz)*sz)**2;
       for(let i=Math.max(1,Math.ceil(ix-1.8/sx));i<=Math.min(size-2,ix+1.8/sx);i++){
-       const d=yz+((i-ix)*sx)**2;if(d<3.24)mesh.field[i+size*(j+size*k)]+=gain*(Math.exp(-1.5*d)-.00775);
+       const d=yz+((i-ix)*sx)**2;if(d<3.24)grid.field[i+size*(j+size*k)]+=gain*(Math.exp(-1.5*d)-.00775);
       }
      }
    }
    if(packets[0].group?.capillary&&sim.sandTerrain&&g.material.id===sim.groundMaterial.id){
-    joinSandBed(mesh,g,origin,cell,bed);
+    joinSandBed(grid,g,origin,cell,bed);
    }
-   mesh.update();
+   grid.update();
+   if(damp){
+    mesh.samples=packets.map(p=>({serial:p.serial,radius:p.radius,pos:p.position.clone(),
+     wet:p.group.surfaceMoisture??p.group.wet,held:!!(p.held||p.sphereHeld||p.group.grip)}));
+    const count=Math.min(grid.geometry.drawRange.count,grid.geometry.attributes.position.count);
+    if((mesh.geometry.attributes.position?.count??-1)<count){
+     mesh.geometry.dispose();mesh.geometry=new THREE.BufferGeometry();
+     mesh.geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(),Math.sqrt(3));
+     const capacity=Math.ceil(count/384)*384;
+     for(const name of ['position','normal'])mesh.geometry.setAttribute(name,new THREE.BufferAttribute(new Float32Array(capacity*3),3));
+    }
+    mesh.geometry.setDrawRange(0,count);
+    for(const name of ['position','normal']){
+     const attr=mesh.geometry.attributes[name];
+     attr.array.set(grid.geometry.attributes[name].array.subarray(0,3*count));attr.needsUpdate=true;
+    }
+   }
   }
  }
 }

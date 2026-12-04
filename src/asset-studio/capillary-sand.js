@@ -19,15 +19,18 @@ export class CapillarySand{
     candidates.add(island);island.present=0;island.cached=true;
    }
    if(island)island.present++;
-   if(!island||!p.resting||g.grip||p.sphereHeld||p.held||Math.abs(p.lastWet-(g.surfaceMoisture??g.wet))>.001||!p.body.isSleeping()){
+   if(!island||!p.resting||g.grip||p.sphereHeld||p.held||Math.abs(p.lastWet-(g.surfaceMoisture??g.wet))>.001||p.body&&!p.body.isSleeping()){
     if(island)island.cached=false;
     else moving.push(p);
    }
   }
   for(const island of candidates){
    const p=island.support;
+   const bed=p&&groundHeight?groundHeight(p.position.x,p.position.z):null;
    if(!island.cached||island.present!==island.population||!p||!groundHeight||
-      p.position.y-groundHeight(p.position.x,p.position.z)>p.radius*1.08){
+      p.position.y-bed>p.radius*1.08||bed>island.supportHeight+.008){
+    island.restore?.();
+    if(island.cached&&p&&bed>island.supportHeight+.008){p.quiet=0;p.body.wakeUp();}
     island.cached=false;
     for(const grain of island.packets)moving.push(grain);
    }
@@ -39,7 +42,7 @@ export class CapillarySand{
    for(const p of moving){
     const d=1.6*(island.radius+p.radius),{x,y,z}=p.position;
     if(x>=b.x0-d&&x<=b.x1+d&&y>=b.y0-d&&y<=b.y1+d&&z>=b.z0-d&&z<=b.z1+d){
-     island.cached=false;break;
+     island.restore?.();island.cached=false;break;
     }
    }
    if(island.cached)resting.push(island);
@@ -142,7 +145,7 @@ export class CapillarySand{
    island.population=packets.length;
    let quiet=Infinity,supported=false,asleep=true;
    for(const p of packets){
-    if(!supported&&groundHeight&&p.position.y-groundHeight(p.position.x,p.position.z)<=p.radius*1.08){supported=true;island.support=p;}
+    if(!supported&&groundHeight&&p.position.y-groundHeight(p.position.x,p.position.z)<=p.radius*1.08){supported=true;island.support=p;island.supportHeight=groundHeight(p.position.x,p.position.z);}
     if(!p.body.isSleeping())asleep=false;
     quiet=Math.min(quiet,p.held||p.speed2>(.035+.12*p.adhesion)**2?0:(p.quiet??0)+dt);
    }

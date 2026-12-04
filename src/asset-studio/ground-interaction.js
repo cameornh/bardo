@@ -38,7 +38,9 @@ export function liftGround(sim,point,radius){
  const key='ground-'+(++sim.chunkSerial),R=sim.R;
  if(damp){
   const packets=dampPackets(c,m,count);
-  const group=sim.matter.addPackets(sim,key,m,packets,true,undefined,true);
+  // Capacity was checked before excavation. Removing support can wake
+  // additional piles, but must never abort a scoop after removing its volume.
+  const group=sim.matter.addPackets(sim,key,m,packets,true,undefined,true,true);
   // A terrain heightfield is one-sided. A newly excavated grain can
   // start beneath a coarse triangle and must be able to leave the cut.
   for(const p of packets){

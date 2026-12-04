@@ -346,9 +346,10 @@ export class MaterialWorld {
   }
   // Reuse the particle broad phase: only real touching parcels bridge a circuit or wick.
   const parcelOwners=new Map();
-  for(const s of this.loose.values())for(const p of s.group.packets)parcelOwners.set(p.body.handle,s);
+  for(const s of this.loose.values())for(const p of s.group.packets)if(p.body)parcelOwners.set(p.body.handle,s);
   for(const s of this.loose.values()){
    for(const p of s.group.packets){
+    if(!p.body)continue;
     const c=p.body.collider(0);
     sim.world.contactPairsWith(c,other=>{
      const handle=other.parent()?.handle,rigid=byBody.get(handle),loose=parcelOwners.get(handle);
@@ -398,7 +399,7 @@ export class MaterialWorld {
     if(s.lost){s.deposit.h=activeMass(s)/(s.material.density*BED_CELL**2);s.mass=activeMass(s);s.lost=0;sim.matter.beds.get(s.material.id).version++;}
    }else if(s.group?.thermal&&s.lost){
     const remaining=1-s.lost,g=s.group;
-    for(const p of g.packets){p.volume*=remaining;p.radius*=Math.cbrt(remaining);const c=p.body.collider(0);c.setRadius(p.radius);c.setMass(p.volume*s.material.density);}
+    for(const p of g.packets){p.island?.restore?.();p.volume*=remaining;p.radius*=Math.cbrt(remaining);const c=p.body.collider(0);c.setRadius(p.radius);c.setMass(p.volume*s.material.density);}
     g.radius=g.packets[0]?.radius??g.radius;s.mass=activeMass(s);s.lost=0;
    }
   }

@@ -45,20 +45,25 @@ export class LooseMatter{
   return this.addPackets(sim,key,material,seedMatter(shapes,matrix,material,count));
  }
  // Reserve the active simulation budget for moving material. Resting
- // scoops retain their colliders and can be grabbed again without resampling.
+ // scoops retain their shape and can be grabbed again without resampling.
  get activeCount(){
   if(!this.capillary.islands.length)return this.count;
   let n=this.count;
   for(const g of this.parts.values())if(g.capillary&&!g.grip)for(const p of g.packets){
-   if(p.resting&&!p.sphereHeld&&p.body.isSleeping())n--;
+   if(p.resting&&!p.sphereHeld&&(!p.body||p.body.isSleeping()))n--;
   }
   return n;
  }
- addPackets(sim,key,material,packets,groundTool=false,id=key+'/'+material.id,capillary=material.phase==='granular'&&material.moisture>.001){
-  if(this.activeCount+packets.length>768)throw Error('This physics preview exceeds the 768 loose parcel budget.');
-  const {R,world}=sim,kind=looseKind(material);
+ addPackets(sim,key,material,packets,groundTool=false,id=key+'/'+material.id,capillary=material.phase==='granular'&&material.moisture>.001,reserved=false){
+  if(!reserved&&this.activeCount+packets.length>768)throw Error('This physics preview exceeds the 768 loose parcel budget.');
+  const kind=looseKind(material);
   const group={key,material,kind,capillary,wet:material.moisture,packets,groundTool,age:0,radius:packets[0].radius};this.parts.set(id,group);
-  for(const p of packets){
+  for(const p of packets)this.createBody(sim,p,group,id);
+  this.count+=packets.length;
+  return group;
+ }
+ createBody(sim,p,{material,kind,capillary},id){
+   const {world,R}=sim;
    const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.position.x,p.position.y,p.position.z)
     .setLinearDamping(kind===2?.8:.3).setAngularDamping(3).lockRotations().setCcdEnabled(true));
    const shape=R.ColliderDesc.ball(p.radius).setMass(p.volume*material.density)
@@ -67,9 +72,43 @@ export class LooseMatter{
    if(material.phase==='gas'){shape.setSensor(true);body.setGravityScale(0,true);body.setLinearDamping(1.8);}
    const collider=world.createCollider(shape,body);collider.soundMaterial=material;collider.soundGroup=id;
    if(capillary){collider.sandPacket=p;sim.soundContacts?.watch(collider);}
-   p.body=body;this.count++;
+   p.body=body;
+ }
+ // Only remove the physics representation. Keep the exact positions, bonds,
+ // material states and surface identities for rendering and picking.
+ pagePiles(sim,dt){
+  const probes=[];
+  const probe=(body,r)=>{
+   const v=body.linvel();
+   probes.push({pos:body.translation(),r:r+.12+dt*2*Math.hypot(v.x,v.y,v.z)});
+  };
+  for(const r of sim.bodies.values())probe(r.body,r.probeRadius+r.probeCenter.length());
+  for(const c of sim.chunks.values())probe(c.body,c.radius??1);
+  for(const g of this.parts.values())for(const p of g.packets)if(!p.resting)probe(p.body,p.radius);
+  for(const island of this.capillary.islands){
+   const b=island.bounds;
+   if(!b||!island.cached||!island.support?.group.groundTool)continue;
+   const near=probes.some(({pos:{x,y,z},r})=>{
+    const d=r+island.radius;
+    return x>=b.x0-d&&x<=b.x1+d&&z>=b.z0-d&&z<=b.z1+d&&y>=b.y0-d&&y<=b.y1+d;
+   });
+   if(near){island.restore?.();continue;}
+   if(island.restore||!island.packets.every(p=>p.group.groundTool&&p.body.isSleeping()))continue;
+   for(const p of island.packets){
+    sim.world.removeRigidBody(p.body);p.body=null;
+   }
+   island.restore=()=>{
+    island.restore=null;
+    for(const p of island.packets){
+     this.createBody(sim,p,p.group,p.group.key+'/'+p.group.material.id);
+     const c=p.body.collider(0);
+     c.setFriction(p.group.material.friction+1.25*p.adhesion);
+     c.soundMaterial=p.group.soundMaterial;
+     p.body.sleep();
+    }
+    sim.dunes.next=0;
+   };
   }
-  return group;
  }
  liquidColumn(sim,x,z){
   let depth=0,densityMass=0,largest=0,material;
@@ -96,13 +135,17 @@ export class LooseMatter{
   const {world,sea,wind}=sim;
   const countBefore=this.count;
   this.capillary.step(this.parts.values(),dt,(x,z)=>this.groundHeight(sim,x,z));
+  if(sim.pondSea&&(this.count>160||this.capillary.islands.some(i=>i.restore)))this.pagePiles(sim,dt);
   // Static friction carries steady buoyancy on the bed. Check the foot
   // and rotate a second probe through the pile for passing waves.
   if(sim.pondSea)for(const island of this.capillary.islands){
    const foot=island.support;
    if(!foot?.resting)continue;
    island.wash=false;
-   for(const p of [foot,island.packets[sim.steps%island.packets.length]]){
+   // Spread wave probes across steps. Local contacts and grabs still wake immediately.
+   const interval=Math.min(12,Math.ceil(this.capillary.islands.length/8));
+   if((sim.steps+island.id)%interval)continue;
+   for(const p of [foot,island.packets[Math.floor(sim.steps/interval)%island.packets.length]]){
     const {x,y,z}=p.position,level=sim.pondSea.height(x,z);
     if(level<=y-p.radius)continue;
     const flow=sim.pondSea.flow(x,z),speed=Math.hypot(flow.x,flow.y,flow.z);
@@ -122,6 +165,7 @@ export class LooseMatter{
    for(let i=packets.length-1;i>=0;i--){
     const p=packets[i],r=p.radius;
     if(p.resting&&!shear&&!sea&&!p.island.wash)continue;
+    p.island?.restore?.();
     const pos=p.position.copy(p.body.translation()),v=p.body.linvel();
     if(p.leavingCut){
      const floor=this.groundHeight(sim,pos.x,pos.z)+r;
@@ -222,10 +266,10 @@ export class LooseMatter{
   }
   if(this.count!==countBefore){
    for(const island of this.capillary.islands){
-    island.packets=island.packets.filter(p=>p.body.isValid());
+    island.packets=island.packets.filter(p=>!p.body||p.body.isValid());
     if(island.population!==island.packets.length)island.cached=false;
    }
-   for(const [key,{a,b}] of this.capillary.links)if(!a.body.isValid()||!b.body.isValid())this.capillary.links.delete(key);
+   for(const [key,{a,b}] of this.capillary.links)if(a.body&&!a.body.isValid()||b.body&&!b.body.isValid())this.capillary.links.delete(key);
    this.capillary.islands=this.capillary.islands.filter(i=>i.packets.length);
   }
   this.bedTime+=dt;
@@ -266,6 +310,7 @@ export class LooseMatter{
   }
   const work=sound?new Map():null;
   for(const [p,w,group] of picked){
+   p.island?.restore?.();
    const scale=dt*w/total,impulse={x:force.x*scale,y:force.y*scale,z:force.z*scale};
    if(work){
     const v=p.body.linvel(),kinetic=(impulse.x**2+impulse.y**2+impulse.z**2)/(2*p.body.mass());
@@ -285,14 +330,14 @@ export class DuneContacts{
  constructor(){this.tiles=new Map();this.substrates=new Map();this.localVersions=new Map();this.next=0;this.version=-1;}
  update(sim){
   if(sim.time<this.next)return;this.next=sim.time+.16;
-  const n=SAND_SIDE,L=SAND_METRES,needed=new Set(),mark=(p,r)=>{
+  const n=SAND_SIDE,L=SAND_METRES,needed=new Set(),awake=new Set(),mark=(p,r,active=true)=>{
    for(let x=Math.floor((p.x-r)/L);x<=Math.floor((p.x+r)/L);x++)
-    for(let z=Math.floor((p.z-r)/L);z<=Math.floor((p.z+r)/L);z++)needed.add(x+','+z);
+    for(let z=Math.floor((p.z-r)/L);z<=Math.floor((p.z+r)/L);z++){const k=x+','+z;needed.add(k);if(active)awake.add(k);}
   };
   for(const node of sim.cuts?.nodes.values()||[])mark(node,L/n+.01);
   for(const r of sim.bodies.values())mark(r.body.translation(),Math.min(L,1+r.probeRadius));
   for(const c of sim.chunks?.values()||[])mark(c.body.translation(),1);
-  for(const g of sim.matter.parts.values())if(g.capillary||!sim.sandTerrain||g.material.id!==sim.groundMaterial.id)for(const p of g.packets)mark(p.position,p.radius+.5);
+  for(const g of sim.matter.parts.values())if(g.capillary||!sim.sandTerrain||g.material.id!==sim.groundMaterial.id)for(const p of g.packets)if(p.body)mark(p.position,p.radius+.5,!p.resting||!p.body.isSleeping());
   const sand=sim.sand,R=sim.R,scale={x:L,y:1,z:L};
   const solids=[...sim.matter.beds.values()].filter(b=>!b.liquid);
   const version=(sim.cuts?.version||0)+(sand?.version||0)+solids.reduce((n,b)=>n+b.version,0);
@@ -301,6 +346,9 @@ export class DuneContacts{
    const old=this.tiles.get(key);
    const [tx,tz]=key.split(',').map(Number);
    const revision=sim.sandTerrain?.revision(tx,tz)||0;
+   // Sleeping piles still check their supporting bed in CapillarySand.
+   // Changing a Rapier heightfield wakes every contact, even across a tile.
+   if(old&&!awake.has(key))continue;
    if(old&&version===this.version&&this.localVersions.get(key)===revision)continue;
    this.localVersions.set(key,revision);
    let heights;
@@ -329,9 +377,22 @@ export class DuneContacts{
     for(let i=0;i<=n;i++)for(let j=0;j<=n;j++)heights[i*(n+1)+j]=sim.matter.groundHeight(sim,tx*L+i*L/n,tz*L+j*L/n);
    }
    if(old){
-    if(old.bedSamples&&heights.every((h,i)=>h===old.bedSamples[i]))continue;
+    if(old.bedSamples&&heights.every((h,i)=>Math.abs(h-old.bedSamples[i])<.001))continue;
     // A sleeping object on an excavated support must resume falling.
-    sim.world.contactPairsWith(old,other=>other.parent()?.wakeUp());
+    sim.world.contactPairsWith(old,other=>{
+     // Replacing a whole heightfield must not reanimate every pile on it.
+     const p=other.sandPacket;
+     if(p?.resting&&old.bedSamples){
+      const x=(p.position.x/L-tx)*n,z=(p.position.z/L-tz)*n,r=p.radius*n/L;
+      for(let i=Math.max(0,Math.floor(x-r));i<=Math.min(n,Math.ceil(x+r));i++)
+       for(let j=Math.max(0,Math.floor(z-r));j<=Math.min(n,Math.ceil(z+r));j++){
+        const k=i*(n+1)+j;
+        if(Math.abs(old.bedSamples[k]-heights[k])>.002)return p.body.wakeUp();
+       }
+      return;
+     }
+     other.parent()?.wakeUp();
+    });
     old.setShape(new R.Heightfield(n,n,heights,scale));
    }
    else{const [x,z]=key.split(',').map(Number);

@@ -312,7 +312,7 @@ export class ReedStand{
   if(sim.pondSea.grip)this.around(sim.pondSea.grip,.5);
   for(const d of sim.pondSea.drops)if(!d.held&&d.scoop)this.around(d,d.r);
   for(const c of sim.chunks.values())this.around(c.body.translation(),.65);
-  for(const group of sim.matter.parts.values())for(const p of group.packets)this.around(p.position,p.radius);
+  for(const group of sim.matter.parts.values())for(const p of group.packets)if(!p.resting)this.around(p.position,p.radius);
  }
  dispose(){this.windRunner?.dispose();this.persistentDamage.clear();this.windWorld?.dispose();}
 }
