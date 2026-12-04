@@ -15,35 +15,29 @@ export const SHADOW_ASSET_RADIUS = 1.6;
  */
 export const SHADOW_GLSL = /* glsl */`
 ${cloudShadowGLSL}
-uniform sampler2D shadowMapNear, shadowMapFar;
+uniform highp sampler2DShadow shadowMapNear, shadowMapFar;
 uniform mat4 shadowVP0, shadowVP1;
 uniform vec4 shadowParams;
 uniform vec2 shadowTexel;
-float sampleCascadePCF(sampler2D map, mat4 vp, vec3 pBias, float depthBias, float pcfRadius){
+float sampleCascadePCF(highp sampler2DShadow map, mat4 vp, vec3 pBias, float depthBias){
  vec4 sc = vp * vec4(pBias, 1.0);
  vec3 ndc = sc.xyz / sc.w * 0.5 + 0.5;
  if(ndc.z <= 0.0 || ndc.z >= 1.0 || any(lessThan(ndc.xy, vec2(0.0))) || any(greaterThan(ndc.xy, vec2(1.0)))) return 1.0;
- float r = depthBias;
- vec2 o0 = vec2( 0.0000,  0.0000) * pcfRadius;
- vec2 o1 = vec2(-0.6134,  0.2962) * pcfRadius;
- vec2 o2 = vec2( 0.6540,  0.2315) * pcfRadius;
- vec2 o3 = vec2(-0.2738, -0.6420) * pcfRadius;
- vec2 o4 = vec2( 0.2542, -0.6685) * pcfRadius;
- vec2 o5 = vec2(-0.8812, -0.2640) * pcfRadius;
- vec2 o6 = vec2( 0.8695, -0.2810) * pcfRadius;
- vec2 o7 = vec2(-0.1842,  0.8925) * pcfRadius;
- vec2 o8 = vec2( 0.3420,  0.8410) * pcfRadius;
- float vis = 0.0;
- vis += step(ndc.z - r, texture2D(map, clamp(ndc.xy + o0, 0.0, 1.0)).r);
- vis += step(ndc.z - r, texture2D(map, clamp(ndc.xy + o1, 0.0, 1.0)).r);
- vis += step(ndc.z - r, texture2D(map, clamp(ndc.xy + o2, 0.0, 1.0)).r);
- vis += step(ndc.z - r, texture2D(map, clamp(ndc.xy + o3, 0.0, 1.0)).r);
- vis += step(ndc.z - r, texture2D(map, clamp(ndc.xy + o4, 0.0, 1.0)).r);
- vis += step(ndc.z - r, texture2D(map, clamp(ndc.xy + o5, 0.0, 1.0)).r);
- vis += step(ndc.z - r, texture2D(map, clamp(ndc.xy + o6, 0.0, 1.0)).r);
- vis += step(ndc.z - r, texture2D(map, clamp(ndc.xy + o7, 0.0, 1.0)).r);
- vis += step(ndc.z - r, texture2D(map, clamp(ndc.xy + o8, 0.0, 1.0)).r);
- return vis / 9.0;
+ // Cubic B-spline reconstruction of visibility. Pair adjacent weights
+ // so four hardware-filtered comparisons cover a continuous 4x4 footprint.
+ // Filtering raw depths instead would bridge gaps between unrelated casters.
+ vec2 size = vec2(textureSize(map, 0));
+ vec2 pixel = ndc.xy * size - 0.5;
+ vec2 f = fract(pixel), g = 1.0 - f;
+ vec2 w0 = g*g*g / 6.0, w3 = f*f*f / 6.0;
+ vec2 left = 0.5 + (g-f)*(2.0+f*g)/6.0;
+ vec2 right = 1.0 - left;
+ vec2 center = floor(pixel) + 0.5;
+ vec2 lo = (center - w0/left) / size;
+ vec2 hi = (center + 1.0 + w3/right) / size;
+ float z = ndc.z - depthBias;
+ return mix(mix(texture(map,vec3(lo,z)), texture(map,vec3(hi.x,lo.y,z)), right.x),
+            mix(texture(map,vec3(lo.x,hi.y,z)), texture(map,vec3(hi,z)), right.x), right.y);
 }
 float sampleSolidShadow(vec3 worldPos, vec3 n){
  if(shadowParams.x < 0.5) return 1.0;
@@ -60,14 +54,14 @@ float sampleSolidShadow(vec3 worldPos, vec3 n){
  float vis = 1.0;
  if(!hasFar){
   if(edge0 < 0.98){
-   float v0 = sampleCascadePCF(shadowMapNear, shadowVP0, pBias0, 0.00045 + 0.00095 * slopeScale, 1.45 / 1024.0);
+   float v0 = sampleCascadePCF(shadowMapNear, shadowVP0, pBias0, 0.00045 + 0.00095 * slopeScale);
    vis = mix(v0, 1.0, smoothstep(0.82, 0.98, edge0));
   }
  } else if(edge0 < 0.95){
-  float v0 = sampleCascadePCF(shadowMapNear, shadowVP0, pBias0, 0.00045 + 0.00095 * slopeScale, 1.45 / 1024.0);
+  float v0 = sampleCascadePCF(shadowMapNear, shadowVP0, pBias0, 0.00045 + 0.00095 * slopeScale);
   if(edge0 > 0.78){
    vec3 pBias1 = worldPos + n * (shadowTexel.y * (1.0 + 1.8 * slopeScale)) + l * (shadowTexel.y * 0.55);
-   float v1 = sampleCascadePCF(shadowMapFar, shadowVP1, pBias1, 0.00055 + 0.0011 * slopeScale, 1.35 / 1024.0);
+   float v1 = sampleCascadePCF(shadowMapFar, shadowVP1, pBias1, 0.00055 + 0.0011 * slopeScale);
    vis = mix(v0, v1, smoothstep(0.78, 0.95, edge0));
   } else {
    vis = v0;
@@ -78,7 +72,7 @@ float sampleSolidShadow(vec3 worldPos, vec3 n){
   vec2 ndc1 = sc1.xy / sc1.w;
   float edge1 = max(abs(ndc1.x), abs(ndc1.y));
   if(edge1 < 0.98){
-   float v1 = sampleCascadePCF(shadowMapFar, shadowVP1, pBias1, 0.00055 + 0.0011 * slopeScale, 1.35 / 1024.0);
+   float v1 = sampleCascadePCF(shadowMapFar, shadowVP1, pBias1, 0.00055 + 0.0011 * slopeScale);
    vis = mix(v1, 1.0, smoothstep(0.84, 0.98, edge1));
   }
  }
@@ -86,11 +80,11 @@ float sampleSolidShadow(vec3 worldPos, vec3 n){
  if(cloudProjection.w<.5)vis=mix(vis,1.,shadowParams.w*.45);
  return mix(1.0, vis, horizFade);
 }
-float sampleCascadeFast(sampler2D map, mat4 vp, vec3 pBias, float depthBias){
+float sampleCascadeFast(highp sampler2DShadow map, mat4 vp, vec3 pBias, float depthBias){
  vec4 sc = vp * vec4(pBias, 1.0);
  vec3 ndc = sc.xyz / sc.w * 0.5 + 0.5;
  if(ndc.z <= 0.0 || ndc.z >= 1.0 || any(lessThan(ndc.xy, vec2(0.0))) || any(greaterThan(ndc.xy, vec2(1.0)))) return 1.0;
- return step(ndc.z - depthBias, texture2D(map, clamp(ndc.xy, 0.0, 1.0)).r);
+ return texture(map, vec3(ndc.xy, ndc.z - depthBias));
 }
 float sampleSolidShadowFast(vec3 worldPos, vec3 n){
  if(shadowParams.x < 0.5) return 1.0;
@@ -202,6 +196,14 @@ export function computeCascadeMatrix(centerX, centerY, centerZ, sunDir, radius, 
  };
 }
 
+function comparisonDepth(size) {
+ const depth = new T.DepthTexture(size, size, T.UnsignedIntType);
+ depth.compareFunction = T.LessEqualCompare;
+ depth.minFilter = depth.magFilter = T.LinearFilter;
+ depth.generateMipmaps = false;
+ return depth;
+}
+
 export function createDefaultShadowUniforms(fallbackTexture = null) {
  const tex = fallbackTexture || (() => {
   const t = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, T.RGBAFormat);
@@ -210,10 +212,14 @@ export function createDefaultShadowUniforms(fallbackTexture = null) {
   t.needsUpdate = true;
   return t;
  })();
+ // The cloud map is a color sampler. Inactive cascades still require a
+ // comparison texture even when the shader takes the fully lit branch.
+ const empty = comparisonDepth(1);
+ empty.needsUpdate = true;
  return {
   marineShadow:{value:tex},cloudDriftKm:{value:new T.Vector2()},cloudProjection:{value:new T.Vector4(0,0,0,0)},
-  shadowMapNear: {value: tex},
-  shadowMapFar: {value: tex},
+  shadowMapNear: {value: empty},
+  shadowMapFar: {value: empty},
   shadowVP0: {value: new T.Matrix4()},
   shadowVP1: {value: new T.Matrix4()},
   shadowParams: {value: new T.Vector4(0, SHADOW_NEAR_RADIUS, SHADOW_FAR_RADIUS, 0)},
@@ -228,23 +234,14 @@ function makeDepthTarget() {
   depthBuffer: true,
   stencilBuffer: false,
  });
- target.depthTexture = new T.DepthTexture(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE, T.UnsignedIntType);
- target.depthTexture.minFilter = T.NearestFilter;
- target.depthTexture.magFilter = T.NearestFilter;
- target.depthTexture.generateMipmaps = false;
+ target.depthTexture = comparisonDepth(SHADOW_MAP_SIZE);
  return target;
 }
 
 export class CoastalShadowSystem {
  constructor(view) {
-  this.fallbackTex = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, T.RGBAFormat);
-  this.fallbackTex.magFilter = T.NearestFilter;
-  this.fallbackTex.minFilter = T.NearestFilter;
-  this.fallbackTex.needsUpdate = true;
-
-  this.uniforms = view?.shadowUniforms ?? createDefaultShadowUniforms(this.fallbackTex);
-  this.uniforms.shadowMapNear.value = this.fallbackTex;
-  this.uniforms.shadowMapFar.value = this.fallbackTex;
+  this.uniforms = view?.shadowUniforms ?? createDefaultShadowUniforms();
+  this.fallbackTex = this.uniforms.shadowMapNear.value;
 
   this.nearTarget = makeDepthTarget();
   this.farTarget = makeDepthTarget();
