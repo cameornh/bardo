@@ -131,10 +131,10 @@ test('annual seabird balances close through breeding, food competition and storm
  const {shorebirds,...breeders}=e.seabirdBudgets;
  assert.ok(shorebirds.departures>0 && shorebirds.arrivals>0 && shorebirds.awayLoss>0);
  close(shorebirds.laid);
- close(shorebirds.guano+shorebirds.litter+shorebirds.overflow+shorebirds.carcasses,shorebirds.waste+shorebirds.mortality);
+ close(shorebirds.guano+shorebirds.litter+shorebirds.overflow+shorebirds.carcasses+shorebirds.sediment,shorebirds.waste+shorebirds.mortality);
  for(const b of Object.values(breeders)){
   for(const k of ['laid','hatched','fledged','respiration','mortality','guano','litter'])assert.ok(b[k]>0,k);
-  close(b.guano+b.litter+b.overflow+b.carcasses,b.waste+b.mortality+b.eggLoss+b.chickLoss);
+  close(b.guano+b.litter+b.overflow+b.carcasses+b.sediment,b.waste+b.mortality+b.eggLoss+b.chickLoss);
  }
  check(e);
 });

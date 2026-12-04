@@ -14,7 +14,7 @@ function balance(e){
  for(const k of [tern,gull]){
   const b=e.seabirdBudgets[k];
   for(const v of Object.values(e.seabirdBalance(k)))close(v,0);
-  close(b.guano+b.litter+b.overflow+b.carcasses,b.waste+b.mortality+b.eggLoss+b.chickLoss);
+  close(b.guano+b.litter+b.overflow+b.carcasses+b.sediment,b.waste+b.mortality+b.eggLoss+b.chickLoss);
   for(const stage of ['eggs','chicks']){
    const source=k+'.'+stage;
    const received=[e.ghostCrabBudget,e.seabirdBudgets[gull]].reduce((sum,p)=>sum+(p.observed[source]??0)+(p.background[source]??0),0);

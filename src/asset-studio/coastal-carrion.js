@@ -1,4 +1,4 @@
-import {advanceHabitat,carrionBins,routeFood} from './coastal-food.js';
+import {advanceHabitat,trackHabitat,carrionBins,routeFood} from './coastal-food.js';
 import {guanoShare} from './coastal-seabirds.js';
 import {crabFeedingCost} from './coastal-ghost-crabs.js';
 import {feedingCost} from './coastal-hoppers.js';
@@ -61,6 +61,7 @@ export function prioritizeRemains(sim){
 }
 
 export function addRemains(sim,car){
+ if(sim.ecology?.foodPatches && car.foodSector)trackHabitat(sim.ecology,'wrack',car.foodSector);
  car.deathOrder=sim.ecology?.energyFlow?.deaths??0;
  if(sim.carcasses.length<visibleLimit){
   sim.carcasses.push(car);
@@ -135,22 +136,51 @@ export function carrionBalance(b){
  return stock(b)-(b.opening+b.input-b.eaten-b.decayed-b.expired);
 }
 
-// Only the accepted, unpaid mortality enters these bins. Exposed fractions
-// are model estimates. Small bodies are more readily buried or dispersed.
-export function reserveCarrion(eco,h,flux){
+// Approximate the distribution of bed elevations under each guild in metres.
+// The low and high ends bracket spawn positions on both coasts. Offshore
+// foragers can be over deep water even at low tide. These are simulation
+// estimates, not measured strandings. A loaded animal uses its actual bed.
+const habitats={
+ //                 low, high, offshore, recoverable on land
+ beachHoppers:     [.12,1.16,0,.25],
+ ghostCrabs:       [.32,1.52,0,.3],
+ fiddlerCrabs:     [-.09,.59,0,.3],
+ hermitCrabs:      [-.19,.56,0,.3],
+ shorebirds:       [-.2,.61,.04,.8],
+ laughingGulls:    [-.08,.83,.06,.8],
+ royalTerns:       [-.14,.68,.55,.8],
+};
+export function exposedShare(guild){
+ return habitats[guild]?.[3];
+}
+export function submergedShare(guild,tide){
+ const habitat=habitats[guild];
+ if(!habitat)return 0;
+ const [low,high,offshore]=habitat;
+ const x=Math.max(0,Math.min(1,(tide.effectiveDatumM-.02-low)/(high-low)));
+ return offshore+(1-offshore)*x*x*(3-2*x);
+}
+
+// Only unpaid losses enter the regional pools. Divert flooded tissue directly
+// to the seabed before the remaining land share splits into remains and litter.
+export function reserveCarrion(eco,h,flux,tide=eco.tide){
  const b=eco.carrionBudget,bin=carrionBins[b.cursor];
- function deposit(k,q,exposure){
-  q.carrionRate=q.mortality*exposure;
+ flux.submergedRate=0;
+ function deposit(k,q){
+  q.submergedRate=q.mortality*submergedShare(k,tide);
+  flux.submergedRate+=q.submergedRate;
+  q.carrionRate=(q.mortality-q.submergedRate)*exposedShare(k);
+  q.litterRate=q.mortality-q.submergedRate-q.carrionRate;
   const amount=h*q.carrionRate;
   b[bin]+=amount;
   b.input+=amount;
   routeFood(eco,k,bin,amount,q.unseenLoss);
-  return q.carrionRate;
+  return q.carrionRate+q.submergedRate;
  }
- let diverted=deposit('beachHoppers',flux.hoppers,.25)+deposit('ghostCrabs',flux.crabs,.3);
- for(const k in flux.intertidal)diverted+=deposit(k,flux.intertidal[k],.3);
+ let diverted=deposit('beachHoppers',flux.hoppers)+deposit('ghostCrabs',flux.crabs);
+ for(const k in flux.intertidal)diverted+=deposit(k,flux.intertidal[k]);
  // Birds settle their own litter separately.
- for(const k in flux.birds)deposit(k,flux.birds[k],.8);
+ for(const k in flux.birds)deposit(k,flux.birds[k]);
  return diverted;
 }
 

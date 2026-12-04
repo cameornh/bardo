@@ -1,4 +1,4 @@
-import {carcassPortions,addRemains,advanceRemains,prioritizeRemains} from './coastal-carrion.js';
+import {exposedShare,carcassPortions,addRemains,advanceRemains,prioritizeRemains} from './coastal-carrion.js';
 import {strandMouths} from './coastal-hoppers.js';
 import {shoreMouths,bedMouths,countBedGrazer} from './coastal-crab-budget.js';
 import {gnatsPerSector,fliesPerSector} from './coastal-fliers.js';
@@ -1748,7 +1748,7 @@ export class CoastalFaunaSim {
      const terrestrial = bedAtDead >= seaLevel - 0.02;
      const sector=dead.foodSector??dead.sectorKey;
      const request=terrestrial && cause!=='predation'
-      ?clamp((dead.len||.08)*3.5,.25,.8):0;
+      ?(exposedShare(dead.guild)??clamp((dead.len||.08)*3.5,.25,.8)):0;
      const chick=dead.natalSite?.plan.type==='nest' && dead.natalSite.phase==='young';
      const nutrition=chick ? ecology?.recordChickDeath?.(dead.guild,dead.natalSite.parent.sectorKey,request)??0
       : ecology?.recordDeath?.(dead.guild,cause,terrestrial,sector,request)??request;

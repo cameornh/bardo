@@ -118,14 +118,9 @@ export function relocateWrack(eco,from,to,amount){
  return share*mean;
 }
 
-// Signed regional units. Change only this cell's absolute balance, then
-// renormalize its neighbours so a meal cannot reduce their food as well.
-export function changeFood(eco,source,key,delta){
- const pool=poolFor(eco,source);
- if(!key||!delta||!pool)return 0;
- const name=stages.get(source)?.name??source;
- const before=edible(pool[name],source);
- const limit=pool===eco.cycles?3.2:5;
+// A shoreline loss resolves the surrounding wrack supply even when no
+// visible scavenger has taken the first bite there yet.
+export function trackHabitat(eco,source,key){
  const wrack=source==='wrack';
  const f=eco.foodPatches[source]??={keys:[],cells:{},sum:0};
  // Retain the receiving neighbours of a new event even if no animals
@@ -137,6 +132,18 @@ export function changeFood(eco,source,key,delta){
  }
  const target=track(f,key,eco.seed,wrack);
  target.active=true;
+ return target;
+}
+
+// Signed regional units. Change only this cell's absolute balance, then
+// renormalize its neighbours so a meal cannot reduce their food as well.
+export function changeFood(eco,source,key,delta){
+ const pool=poolFor(eco,source);
+ if(!key||!delta||!pool)return 0;
+ const name=stages.get(source)?.name??source;
+ const before=edible(pool[name],source);
+ const limit=pool===eco.cycles?3.2:5;
+ const target=trackHabitat(eco,source,key),f=eco.foodPatches[source];
  const change=Math.max(-before*target.weight/PATCH_COUNT,Math.min(delta,limit-pool[name]));
  if(!change)return 0;
  for(const to of returns[source]??[]){
@@ -203,7 +210,8 @@ export function mixFood(eco,h,flux){
   // Only redistribute accepted deposits. Visible catches already paid into
   // their own stretch, and brood losses stay with the nesting population.
   const q=flux.birds[k],{retained,guano}=q;
-  route(eco,k,'detritusPool',retained*h*(q.mortality-q.carrionRate),q.unseenLoss);
+  route(eco,k,'detritusPool',retained*h*q.litterRate,q.unseenLoss);
+  route(eco,k,'sedimentFood',h*q.submergedRate,q.unseenLoss);
   if(q.feeding>0)for(const prey in q.meals){
    const share=q.meals[prey]/q.feeding,pending=flux.unseenMeals?.[k]?.[prey];
    route(eco,prey,k,h*q.meals[prey]*q.yield,pending);
@@ -212,7 +220,8 @@ export function mixFood(eco,h,flux){
   }
  }
  for(const k in flux.dune)route(eco,k,'detritusPool',h*flux.dune[k].mortality,flux.dune[k].unseenLoss);
- route(eco,'ghostCrabs','detritusPool',h*(flux.crabs.mortality-flux.crabs.carrionRate),flux.crabs.unseenLoss);
+ route(eco,'ghostCrabs','detritusPool',h*flux.crabs.litterRate,flux.crabs.unseenLoss);
+ route(eco,'ghostCrabs','sedimentFood',h*flux.crabs.submergedRate,flux.crabs.unseenLoss);
  route(eco,'ghostCrabs','detritusPool',h*flux.crabs.waste);
  for(const key in flux.crabs.tissue)route(eco,key,'ghostCrabs',h*flux.crabs.tissue[key],flux.unseenMeals?.ghostCrabs?.[key]);
  route(eco,'swimmingCrabs','sedimentFood',h*flux.swimmers.mortality,flux.swimmers.unseenLoss);
@@ -251,14 +260,16 @@ export function mixFood(eco,h,flux){
  }
  for(const k in flux.intertidal){
   const crab=flux.intertidal[k];
-  route(eco,k,'detritusPool',h*(crab.mortality-crab.carrionRate),crab.unseenLoss);
+  route(eco,k,'detritusPool',h*crab.litterRate,crab.unseenLoss);
+  route(eco,k,'sedimentFood',h*crab.submergedRate,crab.unseenLoss);
   route(eco,k,'detritusPool',h*crab.waste);
   for(const key in crab.meals)route(eco,key,k,h*crab.meals[key]*crab.yield);
  }
  route(eco,'moleCrabs','sedimentFood',h*flux.moles.mortality,flux.moles.unseenLoss);
  route(eco,'moleCrabs','sedimentFood',h*flux.moles.waste);
  for(const key in flux.moles.meals)route(eco,key,'moleCrabs',h*flux.moles.meals[key]*flux.moles.yield,flux.unseenMeals?.moleCrabs?.[key]);
- route(eco,'beachHoppers','detritusPool',h*(flux.hoppers.mortality-flux.hoppers.carrionRate),flux.hoppers.unseenLoss);
+ route(eco,'beachHoppers','detritusPool',h*flux.hoppers.litterRate,flux.hoppers.unseenLoss);
+ route(eco,'beachHoppers','sedimentFood',h*flux.hoppers.submergedRate,flux.hoppers.unseenLoss);
  route(eco,'wrack','detritusPool',h*flux.wrackReturn);
  route(eco,'wrack','beachHoppers',h*flux.hoppers.assimilation,flux.unseenMeals?.beachHoppers?.wrack);
  for(const source in eco.foodPatches){

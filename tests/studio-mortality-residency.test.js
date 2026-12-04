@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CoastalEcologySim,GUILD_KEYS} from '../src/asset-studio/coastal-ecology.js';
-import {advanceCarrion,reserveCarrion} from '../src/asset-studio/coastal-carrion.js';
+import {submergedShare,advanceCarrion,reserveCarrion} from '../src/asset-studio/coastal-carrion.js';
 import {changeFood,carrionBins} from '../src/asset-studio/coastal-food.js';
 import {openSector} from '../src/asset-studio/coastal-population.js';
 import {world,advance,residuals,site} from '../tools/coastal-recovery.mjs';
@@ -70,7 +70,7 @@ test('a local death replaces both the background loss and its deposit after relo
    reserveCarrion(copy,.25,paid.fluxes);
    const exposure=copy.seabirdBudgets[k] ? .8 : k==='beachHoppers'?.25:
     ['ghostCrabs','hermitCrabs','fiddlerCrabs'].includes(k)?.3:0;
-   close(e.carrionBudget.input-copy.carrionBudget.input,offset*exposure,k);
+   close(e.carrionBudget.input-copy.carrionBudget.input,offset*exposure*(1-submergedShare(k,e.tide)),k);
    close(copy.energyFlow.carrion,physical,k);
   }
   copy.restore(JSON.parse(saved));

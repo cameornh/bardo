@@ -11,7 +11,7 @@ import {hunterBalance,hunterMortality,hunterRates,hunterYield,isHunter,settleHun
 import {baitMortality,baitFeedingCost,baitYield,baitfishBalance,baitfishRates,settleBaitfish,startBaitfish} from './coastal-baitfish.js';
 import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
 import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
-import {startCarrion,reserveCarrion,advanceCarrion,carrionBalance} from './coastal-carrion.js';
+import {exposedShare,startCarrion,reserveCarrion,advanceCarrion,carrionBalance} from './coastal-carrion.js';
 import {changeFood,creditMeal,mealChannel,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
 import {localOffset,bedMeal,dietFor,feedingRates,hourlyLocalMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
 import {advanceMigration,initialMigration,visitorStrike} from './coastal-migration.js';
@@ -658,7 +658,9 @@ export class CoastalEcologySim {
    // Count only the accepted midpoint. Excess above capacity leaves the
    // system. A lower-bound correction will show up as a balance error.
    const b=this.shoreBudget,q=k2.fluxes;
-   const diverted=reserveCarrion(this,h,q);
+   const diverted=reserveCarrion(this,h,q,f2.tide);
+   k2.dR.sedimentFood+=q.submergedRate;
+   q.biodeposits+=q.submergedRate;
    k2.dC.detritusPool-=diverted;
    b.diverted=(b.diverted??0)+h*diverted;
    b.offshore+=h*q.offshore;
@@ -969,7 +971,7 @@ export class CoastalEcologySim {
   if(!consumer && this.seabirdBudgets[source]){
    const b=this.seabirdBudgets[source];
    b.carcasses=(b.carcasses??0)+reserved;
-   b.litter+=litter;b.overflow+=waste-litter;
+   b.sediment+=bed;b.litter+=litter;b.overflow+=waste-litter-bed;
   }
   if(bird){
    const b=this.seabirdBudgets[consumer];
@@ -984,7 +986,7 @@ export class CoastalEcologySim {
 
  // Events use the solver's stock units and lower bounds. Only biomass
  // actually withdrawn can become tissue or litter. Overflow leaves the patch.
- transfer(source, consumer, requested, efficiency, stage, sector, reserveFraction=0, localMeal=false) {
+ transfer(source, consumer, requested, efficiency, stage, sector, reserveFraction=0, localMeal=false, submergedDeath=false) {
   if(consumer==='reefSwaleFish')consumer=source==='swaleLarvae'?'sheepsheadMinnows':'pinfish';
   if(source==='reefSwaleFish')source='pinfish';
   if(consumer==='benthicMollusks')consumer=source==='benthicAlgae'?'marshPeriwinkles':'bayScallops';
@@ -1061,7 +1063,7 @@ export class CoastalEcologySim {
   const reserved=amount*reserveFraction;
   this.energyFlow.withdrawn+=amount;
   this.energyFlow.carrion+=reserved;
-  const marine=(!consumer && (isMollusk(source)||source==='pinfish'||source==='seagrassShrimp'))||source==='swimmingCrabs'||(source==='moleCrabs' && (!consumer||consumer==='swimmingCrabs')) || (!consumer && (source==='baitfish'||isHunter(source))) || ['seagrassShrimp','pinfish','rays','swimmingCrabs','surfFish','redDrum','spottedSeatrout','southernFlounder','coastalSharks'].includes(consumer)
+  const marine=submergedDeath||(!consumer && (isMollusk(source)||source==='pinfish'||source==='seagrassShrimp'))||source==='swimmingCrabs'||(source==='moleCrabs' && (!consumer||consumer==='swimmingCrabs')) || (!consumer && (source==='baitfish'||isHunter(source))) || ['seagrassShrimp','pinfish','rays','swimmingCrabs','surfFish','redDrum','spottedSeatrout','southernFlounder','coastalSharks'].includes(consumer)
    && (marineStocks.includes(source)||source==='baitfish'||source==='seagrassShrimp'||isMollusk(source));
   this._distribute(amount,consumer,efficiency,sector,reserved,marine,stageKey||source);
   return amount / requested;
@@ -1235,7 +1237,7 @@ export class CoastalEcologySim {
    const stock=Math.max(0,this.foodAt(guild,sector)-.02);
    request=this._adultLoss(guild,stock)/(PATCH_COUNT*(localCounts[guild]??1));
   }
-  const amount=request*this.transfer(guild,null,request,0,undefined,sector,share);
+  const amount=request*this.transfer(guild,null,request,0,undefined,sector,share,false,!terrestrial && exposedShare(guild)!=null);
   if(local && amount>0)creditMeal(this,guild,sector,amount,24,lossChannel(guild));
   const fraction=amount/.008;
   if(share && fraction)this.energyFlow.carcassRecycle++;
@@ -1284,7 +1286,7 @@ export class CoastalEcologySim {
   if(!snapshot.fishBudgets)this.fishBudgets=startFish(this);
   if(!snapshot.molluskBudgets)this.molluskBudgets=startMollusks(this);
   this.seabirdBudgets={...startSeabirds(this),...structuredClone(snapshot.seabirdBudgets)};
-  for(const b of Object.values(this.seabirdBudgets))b.carcasses??=0;
+  for(const b of Object.values(this.seabirdBudgets)){b.carcasses??=0;b.sediment??=0;}
   this.energyFlow={...defaults,...this.energyFlow};
   this.resources={...resources,...this.resources};
   if(snapshot.marineBudget?.bedMeals===undefined)this.marineBudget=marineBudget(this);

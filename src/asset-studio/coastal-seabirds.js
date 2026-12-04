@@ -60,7 +60,7 @@ export function startSeabirds(eco,prior){
   const eggs=prior?.[k]?.eggs??0,chicks=prior?.[k]?.chicks??0;
   budgets[k]={opening:eco.guilds[k]-.02,openingEggs:eggs,openingChicks:chicks,
    eggs,chicks,observed:{},background:{},pending:0,laid:0,hatched:0,fledged:0,
-   carcasses:0,eggsTaken:0,chicksTaken:0,eggLoss:0,chickLoss:0,respiration:0,mortality:0,predation:0,waste:0,guano:0,litter:0,overflow:0};
+   carcasses:0,sediment:0,eggsTaken:0,chicksTaken:0,eggLoss:0,chickLoss:0,respiration:0,mortality:0,predation:0,waste:0,guano:0,litter:0,overflow:0};
  }
  const away=prior?.shorebirds?.away??0;
  Object.assign(budgets.shorebirds,{openingAway:away,away,arrivals:0,departures:0,awayLoss:0});
@@ -92,7 +92,8 @@ export function settleSeabirds(eco,h,f,fluxes){
   const guano=eco._credit(eco.cycles,'duneNutrients',h*q.waste*guanoShare(f.avianRoostBoost));
   const diverted=h*(q.carrionRate??0);
   b.carcasses+=diverted;
-  const debris=h*(q.waste+q.mortality)-guano-diverted;
+  b.sediment+=h*(q.submergedRate??0);
+  const debris=h*(q.waste+(q.litterRate??q.mortality))-guano;
   const litter=eco._credit(eco.cycles,'detritusPool',debris);
   q.retained=debris>0?litter/debris:0;
   q.guano=guano;

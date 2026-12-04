@@ -44,7 +44,7 @@ test('gull and tern catches replace local feeding and provision the same broods 
    if(mode!=='unloaded'&&arms===normal)assert.ok(caught[guild]>0);
    const b=e.seabirdBudgets[guild];
    for(const v of Object.values(e.seabirdBalance(guild)))close(v,0);
-   close(b.guano+b.litter+b.overflow+b.carcasses,b.waste+b.mortality+b.eggLoss+b.chickLoss);
+   close(b.guano+b.litter+b.overflow+b.carcasses+b.sediment,b.waste+b.mortality+b.eggLoss+b.chickLoss);
    for(const metric of ['laid','hatched','chickLoss','fledged']){
     const baseline=arms[0].e.seabirdBudgets[guild][metric];
     assert.ok(Math.abs(b[metric]-baseline)<.001*baseline+1e-10,metric);
