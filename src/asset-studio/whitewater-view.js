@@ -1,3 +1,4 @@
+import {bubbleEmitter,MAX_BUBBLES} from './coastal-bubbles.js';
 import * as THREE from 'three';
 import {SURF_PARTICLES} from './shore-break.js';
 import {visitFloatingWrack,WRACK_CAPACITY} from './coastal-sea.js';
@@ -13,7 +14,7 @@ export class WhitewaterView{
   const geometry=new THREE.InstancedBufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));geometry.setIndex([0,1,2,0,2,3]);
   this.attrs={};for(const [name,n] of [['packet',4],['axis',3],['style',4]]){
-   this.attrs[name]=new THREE.InstancedBufferAttribute(new Float32Array((384+3*WRACK_CAPACITY+SURF_PARTICLES)*n),n);
+   this.attrs[name]=new THREE.InstancedBufferAttribute(new Float32Array((384+3*WRACK_CAPACITY+SURF_PARTICLES+MAX_BUBBLES)*n),n);
    geometry.setAttribute(name,this.attrs[name]);
   }
   geometry.instanceCount=0;
@@ -26,6 +27,7 @@ export class WhitewaterView{
     vec3 p=packet.xyz;brushSeed=axis.xz+packet.w;
     vec2 slope=vec2(0.);
     if(style.z<.5){p.y+=elevation(p.xz)+(style.w<0.?.002:.018);slope=waterSlope(p.xz);}
+    if(style.z>1.5)p.y=elevation(p.xz)-packet.y;
     vec3 c=(viewMatrix*vec4(p,1.)).xyz;centerView=c;surfaceNormal=mat3(viewMatrix)*normalize(vec3(-slope.x,1.,-slope.y));float z=max(.03,-c.z);
     float bound=packet.w*2.6*max(1.,style.y);
     vec2 slopes=1./vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
@@ -38,7 +40,7 @@ export class WhitewaterView{
     vec3 normal=abs(major.y)>.95?vec3(1,0,0):vec3(0,1,0);
     if(style.w<0.){major=normalize(vec3(axis.x,dot(slope,axis.xz),axis.z));normal=normalize(vec3(-slope.x,1.,-slope.y));}
     vec3 side=normalize(cross(normal,major)),up=cross(major,side);
-    mat3 M=mat3(viewMatrix)*mat3(major*style.y,side,up*mix(.23,1.,style.z));
+    mat3 M=mat3(viewMatrix)*mat3(major*style.y,side,up*mix(.23,1.,min(style.z,1.)));
     vec3 jx=vec3(1.,0.,c.x/z)*projectionMatrix[0][0]*viewport.x*.5*packet.w/z;
     vec3 jy=vec3(0.,1.,c.y/z)*projectionMatrix[1][1]*viewport.y*.5*packet.w/z;
     vec3 a=jx*M,b=jy*M;float xx=dot(a,a),yy=dot(b,b),xy=dot(a,b),minPixel=.17;
@@ -59,6 +61,9 @@ export class WhitewaterView{
    #endif
    flat varying vec3 centerView,surfaceNormal;varying vec2 gaussian;varying vec4 appearance;flat varying vec2 brushSeed;void main(){
     gl_FragDepth=gl_FragCoord.z;
+    #ifdef COASTAL_PIGMENT
+     float shellAA=appearance.z>1.5?clamp(fwidth(length(gaussian)/1.65),.04,1.):0.;
+    #endif
     float contact=1.;
     if(appearance.z<.5){
      vec2 uv=gl_FragCoord.xy/viewport;
@@ -101,6 +106,22 @@ export class WhitewaterView{
     #ifdef COASTAL_PIGMENT
      if(coastalWater.x>.5&&appearance.w>=0.)light=(sky+.35*sunColor*max(0.,sunDirection.y)*cloudBeam(sprayWorld))*tint;
     #endif
+    #ifdef COASTAL_PIGMENT
+     if(appearance.z>1.5){
+      // Dissolve the shell into a single soft glint below pixel scale.
+      float r=length(gaussian)/1.65;
+      float aa=shellAA;
+      float rim=1.-smoothstep(.065,.10+aa,abs(r-.81));
+      vec2 beam=(mat3(viewMatrix)*sunDirection).xy;
+      vec2 facing=beam/max(.08,length(beam));
+      float arc=pow(clamp(.5+.30*dot(gaussian,facing),0.,1.),5.);
+      float bead=1.-smoothstep(.08,.25+aa,length(gaussian/1.65-.55*facing));
+      float shell=.055+.77*rim+.48*bead;
+      alpha=appearance.x*mix(shell,.83*exp(-.65*dot(gaussian,gaussian)),smoothstep(.25,.75,aa));
+      alpha*=exp(-.19*length(centerView))*(1.-smoothstep(.94,1.12+aa,r));
+      light=light*vec3(.71,.95,1.)*(.76+1.8*arc+1.25*bead);
+     }
+    #endif
     if(appearance.w<0.){
      vec3 incident=sky;
      #ifdef COASTAL_PIGMENT
@@ -129,10 +150,16 @@ export class WhitewaterView{
    this.attrs.axis.setXYZ(count,spray?p.vx:-p.dz,spray?p.vy+.001:0,spray?p.vz:p.dx);
    this.attrs.style.setXYZW(count++,alpha,spray?1.7:p.aspect,spray?1:0,foam?sea.organicLoad:0);
   });
+  const eye=camera.position;
+  const air=sea.shoreBreak&&eye.y<sea.height(eye.x,eye.z)?bubbleEmitter(sea,eye,(x,depth,z,r,aspect,opacity)=>{
+   this.attrs.packet.setXYZW(count,x,depth,z,r/1.65);
+   this.attrs.axis.setXYZ(count,0,1,0);
+   this.attrs.style.setXYZW(count++,opacity,aspect,2,0);
+  }):null;
   sea.shoreBreak?.particles(camera.position,(x,y,z,r,dx,dy,dz,aspect,alpha,airborne,pigment)=>{
    this.attrs.packet.setXYZW(count,x,y,z,r);this.attrs.axis.setXYZ(count,dx,dy,dz);
    this.attrs.style.setXYZW(count++,alpha,aspect,airborne?1:0,pigment);
-  });
+  },air);
   visitFloatingWrack(sea,camera.position,resources?.wrack??1,(x,z,size,angle,aspect,fade,pigment)=>{
    const dx=Math.cos(angle),dz=Math.sin(angle),bend=.36*(2*pigment-1);
    for(let j=-1;j<=1;j++){

@@ -9,7 +9,7 @@ test('a loose beach prop sounds once at the waterline before hitting the bed',()
   const g={x:2,z:3,baseH:floor,r:.15,mass:.8,itemIndices:[0]};
   const prop={g,key:'pebble',tile:{items:[{materialId:'stone'}]},dx:0,dy:start-floor,dz:0,
    vx:0,vy:0,vz:0,pitch:0,roll:0,vPitch:0,vRoll:0};
-  const entries=[],scene={dynamicGroups:new Map([[prop.key,prop]]),settledEdits:new Map(),
+  const entries=[],scene={__proto__:CoastalPropsView.prototype,dynamicGroups:new Map([[prop.key,prop]]),settledEdits:new Map(),
    view:{sea:{height:()=>0}},_applyGroupTransform(){},onWaterEntry(...event){entries.push(event);}};
   for(let i=0;i<180;i++)CoastalPropsView.prototype.stepDynamic.call(scene,1/60,{height:()=>floor});
   return entries;

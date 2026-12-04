@@ -1,3 +1,4 @@
+import {entrain} from './coastal-bubbles.js';
 import {FAUNA_SECTOR_M,reserve,relocateWrack} from './coastal-food.js';
 import {CoastalGroundContact} from './coastal-ground-contact.js';
 import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL, benthicWave} from './coastal-benthos.js';
@@ -1986,10 +1987,12 @@ export class CoastalPropsView {
    const wx = g.x + st.dx, wz = g.z + st.dz;
    const hAt = (qx, qz) => sandTerrain?.height?.(qx,qz)??land.height(qx,qz)+(sandTerrain?.offset(qx,qz)??0);
    const groundNow = hAt(wx, wz);
-   if(!st.supported&&this.onWaterEntry&&this.view?.sea&&st.vy<-.12&&wrackSize(g,this.ecology)){
+   if(!st.supported&&this.view?.sea&&(this.onWaterEntry||this.view.sea.shoreBreak)&&st.vy<-.12&&wrackSize(g,this.ecology)){
     const level=this.view.sea.height(wx,wz),bottom=g.baseH+st.dy;
-    if(level>groundNow+.01&&bottom<=level&&bottom-st.vy*dt>level)
-     this.onWaterEntry(st.tile.items[g.itemIndices[0]]?.materialId,{x:wx,y:level,z:wz},g.r,g.mass,-st.vy);
+    if(level>groundNow+.01&&bottom<=level&&bottom-st.vy*dt>level){
+     entrain(this.view.sea,wx,wz,Math.min(1.6,-st.vy*g.r),.12*st.vx,.12*st.vz);
+     this.onWaterEntry?.(st.tile.items[g.itemIndices[0]]?.materialId,{x:wx,y:level,z:wz},g.r,g.mass,-st.vy);
+    }
    }
    const floorDy = groundNow - g.baseH;
    const hx = (hAt(wx + eStep, wz) - hAt(wx - eStep, wz)) / (2 * eStep);

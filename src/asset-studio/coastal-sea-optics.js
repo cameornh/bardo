@@ -135,24 +135,34 @@ export const coastalSeaCoverage = shoreRollerGLSL+/* glsl */`
  }`;
 
 export const coastalSeaOptics=coastalSeaCoverage+/* glsl */`
- // Small trapped caps travel with the surface film. Resolve a clear centre,
- // a dark refracting rim and a light-facing crescent before filtering them out.
+ // Trapped air rides the surface film. The same rafts catch light above
+ // and below water, with a quieter reflection on the air side.
  vec3 surfaceCaps(vec3 light,vec3 p,float span,float churn,vec3 sky){
-  if(span>.055)return light;
+  if(span>.036)return light;
   vec2 film=p.xz-surfaceDrift;
   float raft=cwNoise(film*.56+coastalWater.zw*.09);
-  float density=(.085+.26*seaLife.y+.33*churn)*smoothstep(.26,.64,raft);
-  vec2 q=film*13.;ivec2 id=ivec2(floor(q));
+  float density=(.095+.28*seaLife.y+.38*churn)*smoothstep(.24,.66,raft);
+  vec2 q=film*12.;ivec2 id=ivec2(floor(q));
   float seed=cwHash(id);
-  if(seed>=density)return light;
-  vec2 centre=.30+.40*vec2(cwHash(id+ivec2(17,5)),cwHash(id-ivec2(29,41)));
-  float radius=.085+.19*pow(cwHash(id+ivec2(3,37)),1.6);
+  float presence=smoothstep(seed,seed+.065,density);
+  if(presence<=0.)return light;
+  float phase=fract(shoreRipple.w*(.073+.066*seed)+cwHash(id+ivec2(61,29)));
+  presence*=smoothstep(0.,.10,phase)*(1.-smoothstep(.86,1.,phase));
+  vec2 centre=.365+.27*vec2(cwHash(id+ivec2(17,5)),cwHash(id-ivec2(29,41)));
+  float radius=.075+.125*pow(cwHash(id+ivec2(3,37)),1.6);
   vec2 cap=(fract(q)-centre)/radius;
-  float r=length(cap),aa=max(.085,13.*span/radius);
-  float resolved=1.-smoothstep(.45,1.6,aa);
-  float rim=(1.-smoothstep(.12,.12+aa,abs(r-.81)))*resolved;
-  float glint=pow(clamp(.5+.5*dot(cap,sunDirection.xz/max(.1,length(sunDirection.xz))),0.,1.),3.);
-  return mix(light,light*.51+sky*(.12+.92*glint),.77*rim);
+  float theta=6.283*fract(17.*seed)+.45*phase;
+  vec2 axis=vec2(cos(theta),sin(theta));
+  vec2 pair=vec2(dot(cap,axis),dot(cap,vec2(-axis.y,axis.x)));
+  vec2 delta=cap;
+  float scale=1.;
+  if(pair.x>.98&&fract(131.*seed)>.31){delta=cap-1.43*axis;scale=.43;}
+  else if(pair.y< -1.&&fract(73.*seed)>.63){delta=cap+1.28*vec2(-axis.y,axis.x);scale=.28;}
+  float r=length(delta)/scale,aa=max(.075,12.*span/(radius*scale));
+  float resolved=1.-smoothstep(.35,1.4,aa);
+  float rim=(1.-smoothstep(.11,.11+aa,abs(r-.8)))*resolved;
+  float glint=pow(clamp(.5+.5*dot(delta/scale,sunDirection.xz/max(.1,length(sunDirection.xz))),0.,1.),3.);
+  return mix(light,light*.55+sky*(.16+1.23*glint),mix(.42,.83,submerged)*presence*rim);
  }
  vec3 seaRadiance(vec3 light,vec3 p,vec2 slope,float shore,float span,float air,vec3 normal){
   if(shore>=22.&&shore<=240.)return light;
@@ -175,7 +185,7 @@ export const coastalSeaOptics=coastalSeaCoverage+/* glsl */`
   light+=incident*vec3(.012,.061,.052)*hollow*max(0.,-dot(normal,sunDirection));
   vec3 foam=(.82*incident+.18*dot(incident,vec3(.213,.715,.072)))*foamColor;
   float distanceInWater=submerged>.5?length(cameraPosition-p):0.;
-  if(submerged>.5)light=surfaceCaps(light,p,span,churn,incident);
+  light=surfaceCaps(light,p,span,churn,incident);
   float jet=0.;
   if(air>.001){
    vec2 film=p.xz+vec2(1.1,-.4)*p.y-surfaceDrift;

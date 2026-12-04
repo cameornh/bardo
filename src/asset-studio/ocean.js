@@ -1,3 +1,4 @@
+import {entrain} from './coastal-bubbles.js';
 import {LOCAL_IMPULSE_REACH} from './ground-tools.js';
 import {windAt} from './wind.js';
 import {crestFrame,crestLevel,lipPoint} from './breaking-wave.js';
@@ -206,7 +207,7 @@ export class WindSea {
   const ring={x,z,t:this.time,a,scoop,attenuation:1/reach,volume:0};this.ripples.push(ring);return ring;
  }
  reset(){
-  this.mergedVolume=0;
+  this.mergedVolume=0;this.impactAir=this.dropAir=null;
   this.crests.length=0;this.whitewater.reset();this.release();this.breakTick=-1;this.serial=0;this.ripples.length=0;this.drops.length=0;
   if(this.shoreDeposits)this.shoreDeposits.tick=null;
   if(this.foamHistory)this.foamHistory.last=-Infinity;
@@ -226,6 +227,7 @@ export class WindSea {
  }
  splash(x,z,strength=1,dx=0,dz=0,reach=LOCAL_IMPULSE_REACH,measure=false){
   if(!(strength>0))return;
+  entrain(this,x,z,strength,.24*dx,.24*dz);
   const y=this.height(x,z);this.ripple(x,z,.14*Math.min(1.8,strength),false,reach);
   let volume=0,work=0;
   for(let i=0;i<8;i++){
@@ -366,6 +368,7 @@ export class WindSea {
    if(this.bedHeight&&d.vy<0&&d.y-d.r<=this.bedHeight(d.x,d.z)&&this.bedHeight(d.x,d.z)>this.height(d.x,d.z)){
     onHit?.(d,-d.vy,true);this.drops.splice(i,1);this.returnDrop(d);continue;}
    if(d.vy<0&&d.y+d.r<=this.height(d.x,d.z)){
+    if(d.r>.045)entrain(this,d.x,d.z,Math.min(.24,-d.vy*d.r*.45),.14*d.vx,.14*d.vz,true);
     onHit?.({x:d.x,y:this.height(d.x,d.z)+.006,z:d.z,r:d.r},-d.vy,false);this.returnDrop(d);this.drops.splice(i,1);if(d.r>.065&&!d.windCrest&&i%3===0)this.ripple(d.x,d.z,Math.min(.023,d.r*.12));}
   }
  }

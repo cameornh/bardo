@@ -148,7 +148,7 @@ export class ShoreBreak{
  }
  // Deterministic emission sites along a material crest. Spray is ejected at
  // impact. Smaller droplets linger in wind; bubble rafts ride the backwash.
- particles(eye,visit){
+ particles(eye,visit,air){
   const sea=this.sea;if(sea.speed<.1||Math.abs(this.land.shoreDistance(eye.x,eye.z))>100)return;
   const center=along(eye.x,eye.z),step=1.6;
   let count=0;
@@ -165,7 +165,11 @@ export class ShoreBreak{
     const age=sea.time-peak;
     if(strength<.05||age<-.28*duration||age>7.5)continue;
     const id=key^Math.imul(k,19349663);
-    for(let n=0;n<30;n++){
+    if(air&&age>.16*duration&&Math.abs(a-center)<13){
+     const c=mix('start')+.16*duration*speed+w*(jetQ+strength*jetTip[0]);
+     air(id,ax*a+nx*c,az*a+nz*c,age-.16*duration,strength*Math.min(1.4,w*1.5),nx*speed*.46,nz*speed*.46,step);
+    }
+    for(let n=0;n<30&&count<SURF_PARTICLES;n++){
      const foam=n<5,mist=n>=21,spindrift=n>=25;
      const stripping=spindrift?smooth(6,17,sea.speed):1;
      if(!stripping)continue;
@@ -192,7 +196,7 @@ export class ShoreBreak{
      if(alpha<.006)continue;
      visit(x,y,z,size,foam?ax:mist?sea.airX+.001:nx*speed,foam?0:mist?.7:vy-9.81*t,
       foam?az:mist?sea.airZ:nz*speed,foam?2.5+2*r3:mist?1.65:1.6,alpha,airborne,foam?2+sea.organicLoad:0);
-     if(++count===SURF_PARTICLES)return;
+     if(++count===SURF_PARTICLES&&!air)return;
     }
    }
   }
