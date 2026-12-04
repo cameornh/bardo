@@ -207,7 +207,7 @@ function island(dayOfYear=220){
 test('a local cricket catch replaces only adult predation and survives restore',()=>{
  const eco=island(),adult=cricket+'.adults',before=eco.foodAt(adult);
  const amount=.04*.00045;
- close(eco.recordPredation('dunePredators',cricket,.04,'adults',here),1);
+ close(eco.recordPredation('racerunners',cricket,.04,'adults',here),1);
  close(eco.foodAt(adult,here),before-amount*PATCH_COUNT/.025);
  close(eco.foodAt(adult,next),before);
  close(eco.foodAt(cricket+'.nymphs',here),eco.foodAt(cricket+'.nymphs',bay));

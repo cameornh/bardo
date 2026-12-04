@@ -1,3 +1,4 @@
+import {duneCost,duneYield} from './coastal-dune-hunters.js';
 import {advanceHabitat,localStock,recycleStage,remainingLoss,stageKeys} from './coastal-food.js';
 import {solarGeometry} from './coastal-climate.js';
 
@@ -20,7 +21,7 @@ export function initialInsects(day){
 
 const cohorts=new Map([...insectSounds].map(kind=>[kind,
  stageKeys(kind,['eggs','nymphs','adults'],.015,
-  kind===cone?['swaleFloraVigor','wrack','dunePredators']:['duneFloraVigor','wrack','detritusPool','dunePredators'])]));
+  kind===cone?['swaleFloraVigor','wrack','racerunners','tigerBeetles']:['duneFloraVigor','wrack','detritusPool','racerunners','tigerBeetles'])]));
 export function advanceInsects(eco,hours,day,f){
  const dt=hours/24,heat=sat((f.airTemperature-10)/16);
  for(const [kind,stages] of cohorts){
@@ -28,8 +29,8 @@ export function advanceInsects(eco,hours,day,f){
   const habitat=marsh?sat(1.3-2.4*eco.cycles.swaleSalinity):sat(1-.55*eco.externalState.sandDisturbance);
   const senescence=marsh?.012+.17*(1-windowAt(day,148,318,20)):.023;
   const leaf=marsh?1:.62;
-  advanceHabitat(eco,[plants,'detritusPool','dunePredators',...stages],(row,key,share)=>{
-   const [cover,litter,predators,eggs,nymphs,adults]=row;
+  advanceHabitat(eco,[plants,'detritusPool','racerunners','tigerBeetles',...stages],(row,key,share)=>{
+   const [cover,litter,lizards,beetles,eggs,nymphs,adults]=row;
    const green=Math.max(0,cover-.15),dead=Math.max(0,litter-.05);
    const available=leaf*green+(1-leaf)*dead;
    // Only mobile stages graze. Nymphs spend more of their intake on growth.
@@ -40,21 +41,36 @@ export function advanceInsects(eco,hours,day,f){
    const hatch=eggs*heat*(marsh?windowAt(day,78,172,20)/24:1/18);
    const molt=nymphs*heat*food*(marsh?windowAt(day,155,275,28)/33:1/39);
    const lay=adults*food*heat*(marsh?summer(day)/9:1/12);
-   const hunt=dt*.007*predators,loss=.004+.018*(1-food);
-   const youngTaken=remainingLoss(eco,stages[1],key,hours,hunt*nymphs,.025);
-   const adultTaken=remainingLoss(eco,stages[2],key,hours,hunt*adults,.025);
-   const captured=.025*(youngTaken+adultTaken);
-   const gain=Math.min(Math.max(0,5-predators),.4*captured);
+   // Crickets and coneheads are counted by stage. Convert only actual
+   // catches to tissue and keep each hunter's replacement credit separate.
+   const loss=.004+.018*(1-food);
+   let captured=0,debris=0;
+   function hunt(k,index,stock,stage,prey){
+    const effort=Math.max(0,stock-.02)*(f.duneActivity?.[k]??1);
+    const demand=Math.min(.4,dt*.007*effort)*prey;
+    const taken=remainingLoss(eco,stages[stage],key,hours,demand,.025,k==='tigerBeetles'?'beetle':false);
+    const meal=.025*taken,gain=Math.min(Math.max(0,5-row[index]),duneYield*meal);
+    const budget=eco.duneHunterBudgets[k],food=stages[stage];
+    budget.background[food]=(budget.background[food]??0)+meal*share;
+    budget.respiration+=meal*duneCost*share;
+    const waste=meal*(1-duneCost)-gain;
+    budget.waste+=waste*share;
+    row[index]+=gain;
+    captured+=meal;
+    debris+=waste;
+    return taken;
+   }
+   const youngTaken=hunt('racerunners',2,lizards,1,nymphs)+hunt('tigerBeetles',3,beetles,1,nymphs);
+   const adultTaken=hunt('racerunners',2,lizards,2,adults);
    const deaths=dt*.025*(loss*(nymphs+adults)+senescence*adults+.001*eggs);
-   const debris=deaths+captured-gain;
+   debris+=deaths;
    row[0]-=leaves;
    row[1]-=feeding-leaves;
    eco.shoreBudget.insectMeals+=(feeding-leaves)*share;
    row[1]=recycleStage(eco,row[1],debris,share);
-   row[2]+=gain;
-   row[3]=sat(eggs+dt*((lay+.0009*habitat)*(1-eggs)-hatch-.001*eggs));
-   row[4]=sat(nymphs+dt*(hatch-molt-loss*nymphs)-youngTaken);
-   row[5]=sat(adults+dt*(molt-(senescence+loss)*adults)-adultTaken);
+   row[4]=sat(eggs+dt*((lay+.0009*habitat)*(1-eggs)-hatch-.001*eggs));
+   row[5]=sat(nymphs+dt*(hatch-molt-loss*nymphs)-youngTaken);
+   row[6]=sat(adults+dt*(molt-(senescence+loss)*adults)-adultTaken);
    eco.energyFlow.insectGrazing+=feeding*share;
    eco.energyFlow.insectPredation+=captured*share;
   });

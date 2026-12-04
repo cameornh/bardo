@@ -68,8 +68,8 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'bonnethead-shark', guild: 'coastalSharks', commonName: 'Juvenile Bonnethead Shark', scientific: 'Sphyrna tiburo', group: 'Coastal Hammerhead', perSector: 0.4, baseCount: 2, scaleRangeCm: [48.0, 68.0], medium: 'submerged'},
  {id: 'coquina-clam', guild: 'coquinaClams', commonName: 'Variable Coquina Clam', scientific: 'Donax variabilis', group: 'Swash Bivalve', perSector: 14, baseCount: 70, scaleRangeCm: [1.2, 2.2], medium: 'swash'},
  {id: 'hermit-crab', guild: 'hermitCrabs', commonName: 'Thin-Striped Hermit Crab', scientific: 'Clibanarius vittatus', group: 'Shell-Carrying Crab', perSector: 7, baseCount: 35, scaleRangeCm: [2.0, 3.6], medium: 'beach'},
- {id: 'tiger-beetle', guild: 'dunePredators', commonName: 'Eastern Beach Tiger Beetle', scientific: 'Habroscelimorpha dorsalis', group: 'Cursorial Beach Beetle', perSector: 5, baseCount: 25, scaleRangeCm: [1.2, 1.6], medium: 'beach'},
- {id: 'racerunner', guild: 'dunePredators', commonName: 'Six-Lined Racerunner', scientific: 'Aspidoscelis sexlineata', group: 'Foredune Whiptail Lizard', perSector: 2, baseCount: 10, scaleRangeCm: [14.0, 20.0], medium: 'beach'},
+ {id: 'tiger-beetle', guild: 'tigerBeetles', commonName: 'Eastern Beach Tiger Beetle', scientific: 'Habroscelimorpha dorsalis', group: 'Cursorial Beach Beetle', perSector: 5, baseCount: 25, scaleRangeCm: [1.2, 1.6], medium: 'beach'},
+ {id: 'racerunner', guild: 'racerunners', commonName: 'Six-Lined Racerunner', scientific: 'Aspidoscelis sexlineata', group: 'Foredune Whiptail Lizard', perSector: 2, baseCount: 10, scaleRangeCm: [14.0, 20.0], medium: 'beach'},
  {id: 'grass-shrimp', guild: 'seagrassShrimp', commonName: 'Daggerblade Grass Shrimp', scientific: 'Palaemonetes pugio', group: 'Seagrass Caridean Shrimp', perSector: 14, baseCount: 70, scaleRangeCm: [2.2, 3.8], medium: 'submerged'},
  {id: 'marsh-periwinkle', guild: 'marshPeriwinkles', commonName: 'Saltmarsh Periwinkle', scientific: 'Littoraria irrorata', group: 'Intertidal Marsh Snail', perSector: 8, baseCount: 40, scaleRangeCm: [1.5, 2.4], medium: 'swale'},
 ]);
@@ -318,7 +318,7 @@ export class CoastalFaunaSim {
    swimmingCrabs: 'crab-chitin',
    hermitCrabs: 'crab-chitin',
    seagrassShrimp: 'fish-scale',
-   dunePredators: 'insect-chitin',
+   tigerBeetles: 'insect-chitin', racerunners: 'insect-chitin',
    bayScallops: 'scallop-shell', coquinaClams: 'scallop-shell', marshPeriwinkles: 'scallop-shell',
    sandGnats: 'insect-chitin',
    kelpFlies: 'insect-chitin',
@@ -1274,7 +1274,7 @@ export class CoastalFaunaSim {
     const len = lerp(0.012, 0.016, rng());
     const sup = groundSupportHeight(land, x, z, Math.max(0.035, len * 1.4));
     pushAgent({
-     speciesId: 'tiger-beetle', guild: 'dunePredators', commonName: 'Eastern Beach Tiger Beetle', scientific: 'Habroscelimorpha dorsalis',
+     speciesId: 'tiger-beetle', guild: 'tigerBeetles', commonName: 'Eastern Beach Tiger Beetle', scientific: 'Habroscelimorpha dorsalis',
      rank: (i + 0.3) / Math.max(1, nTiger), len, width: len * 0.44, height: len * 0.36,
      color: [0.84, 0.80, 0.70], accent: [0.24, 0.20, 0.12],
      x, y: sup + Math.max(0.006, len * 0.26), z, bedY: sup, homeAlong: along,
@@ -1291,7 +1291,7 @@ export class CoastalFaunaSim {
     const len = lerp(0.14, 0.20, rng());
     const sup = groundSupportHeight(land, x, z, len * 0.45);
     pushAgent({
-     speciesId: 'racerunner', guild: 'dunePredators', commonName: 'Six-Lined Racerunner', scientific: 'Aspidoscelis sexlineata',
+     speciesId: 'racerunner', guild: 'racerunners', commonName: 'Six-Lined Racerunner', scientific: 'Aspidoscelis sexlineata',
      rank: (i + 0.3) / Math.max(1, nLizard), len, width: len * 0.13, height: len * 0.10,
      color: [0.22, 0.17, 0.12], accent: [0.84, 0.78, 0.56],
      x, y: sup + Math.max(0.010, len * 0.068), z, bedY: sup, homeAlong: along,

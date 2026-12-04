@@ -10,9 +10,9 @@ function balanced(e){
  for(const error of Object.values(e.shoreBalance()))close(error);
 }
 
-test('visible wrack meals and four predator catches replace exactly the matching regional transfers',()=>{
+test('visible wrack meals and five predator catches replace exactly the matching regional transfers',()=>{
  const e=new CoastalEcologySim(),b=e.hopperBudget,h=.25,meal=.0001;
- const predators=['ghostCrabs','shorebirds','laughingGulls','dunePredators'];
+ const predators=['ghostCrabs','shorebirds','laughingGulls','racerunners','tigerBeetles'];
  close(e.transfer('wrack','beachHoppers',meal,.55,undefined,site),1);
  close(b.observedFood,meal);
  close(b.waste,meal*.30);
@@ -27,7 +27,7 @@ test('visible wrack meals and four predator catches replace exactly the matching
  close(h*(full.hopperIntake-net.hopperIntake),meal);
  for(const k of predators)close(h*(full.hopperCatches[k]-net.hopperCatches[k]),meal);
  e.step(h);
- close(e.energyFlow.replacedFeeding,5*meal);
+ close(e.energyFlow.replacedFeeding,6*meal);
  close(b.mortality,e.shoreBudget.hopperDeaths);
  assert.ok(b.mortality>0 && b.respiration>0);
  balanced(e);

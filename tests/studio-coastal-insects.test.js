@@ -73,7 +73,7 @@ test('feeding consumes plant and prey stocks, predators benefit and snapshot res
  advanceDrifters(eco,1,f);
  assert.ok(eco.cycles.duneFloraVigor<save.cycles.duneFloraVigor);
  assert.ok(eco.cycles.swaleFloraVigor<save.cycles.swaleFloraVigor);
- assert.ok(eco.guilds.dunePredators>save.guilds.dunePredators);
+ assert.ok(eco.guilds.racerunners>save.guilds.racerunners && eco.guilds.tigerBeetles>save.guilds.tigerBeetles);
  assert.ok(eco.resources.plankton<save.resources.plankton&&eco.guilds.baitfish<save.guilds.baitfish);
  eco.restore(save);
  assert.deepEqual(eco.snapshot(),save);

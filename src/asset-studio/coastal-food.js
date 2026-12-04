@@ -231,7 +231,7 @@ export function advanceHabitat(eco,sources,step,prepare){
  // Resolve recent observed losses first, then food gradients and older history.
  for(const source of sources){
   const f=fields[source];
-  if(f && stages.has(source))for(const k of f.keys)if((f.cells[k].meal?.paid||f.cells[k].paid||f.cells[k].hunts?.paid||f.cells[k].mouseHunts?.paid) && keys.size<PATCH_COUNT/2)keys.add(k);
+  if(f && stages.has(source))for(const k of f.keys)if((f.cells[k].meal?.paid||f.cells[k].paid||f.cells[k].hunts?.paid||f.cells[k].beetleHunts?.paid||f.cells[k].mouseHunts?.paid) && keys.size<PATCH_COUNT/2)keys.add(k);
  }
  for(const source of sources){
   const f=fields[source];
@@ -306,13 +306,21 @@ export function paidIntake(eco,source,key,h,demand){
  return paid;
 }
 
+// The original hunt channel is stored as "hunts" in existing saves.
+function huntChannel(hunter){
+ if(hunter==='beetle')return 'beetleHunts';
+ if(hunter==='mouse')return 'mouseHunts';
+ return hunter?'hunts':null;
+}
+
 // A real capture or fatal stranding substitutes for the matching modeled
 // hazard during the next quarter-hour in that sector and stage only.
 export function takeStage(eco,source,key,amount,units,separateHunt=false){
  const taken=-changeFood(eco,source,key,-amount/units)*units;
  if(taken>0){
   const stock=eco.foodPatches[source].cells[key];
-  const cell=separateHunt==='mouse'?(stock.mouseHunts??={}):separateHunt?(stock.hunts??={}):stock;
+  const channel=huntChannel(separateHunt);
+  const cell=channel?(stock[channel]??={}):stock;
   cell.paid=(cell.paid??0)+taken*PATCH_COUNT/units;
   cell.remaining=.25;
  }
@@ -320,7 +328,8 @@ export function takeStage(eco,source,key,amount,units,separateHunt=false){
 }
 export function remainingLoss(eco,source,key,h,demand,units,separateHunt=false){
  const stock=key && eco.foodPatches[source].cells[key];
- const cell=separateHunt==='mouse'?stock?.mouseHunts:separateHunt?stock?.hunts:stock;
+ const channel=huntChannel(separateHunt);
+ const cell=channel?stock?.[channel]:stock;
  if(!cell?.paid)return demand;
  const paid=Math.min(cell.paid,demand);
  cell.remaining-=h;

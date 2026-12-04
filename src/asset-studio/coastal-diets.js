@@ -1,3 +1,4 @@
+import {isDuneHunter} from './coastal-dune-hunters.js';
 import {isFlier} from './coastal-fliers.js';
 import {isShoreCrab} from './coastal-crab-budget.js';
 import {isResidentFish,feedingCapacity} from './coastal-resident-fish.js';
@@ -11,11 +12,12 @@ import {localStock} from './coastal-food.js';
 const diets = {
  ...Object.fromEntries(hunterSpecies.map(p=>[p.guild,p.diet])),
  moleCrabs:{phytoplankton:.75,plankton:.25}, beachHoppers:{wrack:1},
- ghostCrabs:{beachHoppers:.40,moleCrabs:.35,wrack:.17,kelpFlies:.04,sandGnats:.02,dunePredators:.02},
+ ghostCrabs:{beachHoppers:.40,moleCrabs:.35,wrack:.17,kelpFlies:.04,sandGnats:.02,tigerBeetles:.02},
  fiddlerCrabs:{benthicAlgae:.55,wrack:.45},
  hermitCrabs:{wrack:.52,benthicAlgae:.48},
  seagrassShrimp:{epiphytes:.65,sedimentFood:.15,plankton:.20},
- dunePredators:{beachHoppers:.45,kelpFlies:.35,sandGnats:.20},
+ tigerBeetles:{beachHoppers:.32,kelpFlies:.43,sandGnats:.25},
+ racerunners:{beachHoppers:.52,kelpFlies:.21,sandGnats:.07,tigerBeetles:.20},
  swimmingCrabs:{moleCrabs:.28,benthicAlgae:.22,fiddlerCrabs:.14,bayScallops:.08,coquinaClams:.04,marshPeriwinkles:.04,seagrassShrimp:.14,hermitCrabs:.06},
  sandGnats:{'dune.nectar':1}, kelpFlies:{wrack:1},
  dragonlets:{sandGnats:.6,kelpFlies:.4}, baitfish:{plankton:1},
@@ -81,21 +83,24 @@ export function swimmerExposure(stock,grass){
  const x=edible(stock);
  return x/(x+.025+.055*grass);
 }
-// Ghost crabs switch effort toward abundant alternatives.
+// Ghost crabs switch effort among strandline foods. Beetles are incidental
+// encounters. Keep 5% of strandline search time for scouting sparse patches.
 function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0,swaleDO=eco?.cycles?.swaleDO??1){
  const capacity=guild==='pinfish'?feedingCapacity(guild,(sector?localStock(eco,'marineOxygen',sector):R.marineOxygen)??1)
   :guild==='sheepsheadMinnows'?feedingCapacity(guild,swaleDO):1;
  const credits=removed && eco?.mealCredits?.[guild];
  let intake=0, total=0;
- if(guild==='ghostCrabs')for(const key in diet)total+=diet[key]*edible((sector?localStock(eco,key,sector):R[key])??N[key]);
+ if(guild==='ghostCrabs')for(const key in diet)if(key!=='tigerBeetles')total+=diet[key]*edible((sector?localStock(eco,key,sector):R[key])??N[key]);
  for(const key in diet){
   const nectar=key==='dune.nectar';
   const stock=nectar?(eco?localStock(eco,key,sector):R[key])??0:(sector?localStock(eco,key,sector):R[key])??N[key];
   const x=nectar?stock:edible(stock);
-  const share=diet[key]*(total>0?x/total:1);
+  const share=diet[key]*(total>0 && key!=='tigerBeetles'?.05+.95*(1-diet.tigerBeetles)*x/total:1);
   let rate=share*response(x)*capacity;
   if(isFlier(key) && guild!=='ghostCrabs')rate*=x/(x+.35);
   if(guild==='dragonlets' && flows)rate*=flows.flightActivity;
+  if(isDuneHunter(guild) && flows)rate*=flows.duneActivity?.[guild]??1;
+  if(key==='tigerBeetles')rate*=x/(x+.17);
   if(key==='pinfish')rate*=bedExposure(grass)*x/(x+.04);
   if(key==='sheepsheadMinnows')rate*=x/(x+.04);
   // Sparse hoppers can shelter beneath stranded vegetation between encounters.
@@ -118,8 +123,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   if(removed){
    // Stocks are normalized indices with different turnover rates.
    // These sparse predators represent fewer mouths per stock unit.
-   const turnover=nectar?.0005:guild==='kelpFlies'?.12:guild==='dragonlets'?.32:guild==='beachHoppers'?.62:guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?hunterTurnover(guild):key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
-   const mouths=isFlier(guild)||isShoreCrab(guild)||isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
+   const turnover=isDuneHunter(guild)?.55:nectar?.0005:guild==='kelpFlies'?.12:guild==='dragonlets'?.32:guild==='beachHoppers'?.62:guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?hunterTurnover(guild):key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
+   const mouths=isDuneHunter(guild)||isFlier(guild)||isShoreCrab(guild)||isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
    const demand=mouths*rate*turnover;
    const credit=credits?.[key];
    if(credit && h>0){
@@ -135,6 +140,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
     }
    }
    const meal=mouths*rate*turnover;
+   if(isDuneHunter(guild))(flows.duneMeals[guild]??={})[key]=meal;
+   if(isDuneHunter(key))(flows.duneCatches[key]??={})[guild]=meal;
    if(isFlier(guild))(flows.flightMeals[guild]??={})[key]=meal;
    if(isFlier(key))(flows.flightCatches[key]??={})[guild]=meal;
    if(isShoreCrab(guild))(flows.shoreMeals[guild]??={})[key]=meal;
@@ -163,8 +170,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
  return intake;
 }
 
-export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassHealth??1,turbidity=eco?.cycles?.waterTurbidity??0,swaleDO=eco?.cycles?.swaleDO??1,flightActivity=1){
- const intake={},removed={},flows={flightActivity,flightMeals:{},flightCatches:{},shoreMeals:{},shoreCatches:{},fishMeals:{},fishCatches:{},molluskMeals:{},molluskCatches:{},shrimpMeals:{},shrimpCatches:{},swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
+export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassHealth??1,turbidity=eco?.cycles?.waterTurbidity??0,swaleDO=eco?.cycles?.swaleDO??1,flightActivity=1,duneActivity){
+ const intake={},removed={},flows={duneActivity,duneMeals:{},duneCatches:{},flightActivity,flightMeals:{},flightCatches:{},shoreMeals:{},shoreCatches:{},fishMeals:{},fishCatches:{},molluskMeals:{},molluskCatches:{},shrimpMeals:{},shrimpCatches:{},swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
  for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed,eco,null,h,settle,grass,flows,turbidity,swaleDO);
  return {intake,removed,...flows};
 }
@@ -179,14 +186,18 @@ export function foodSupply(eco,guild,id,sector,canopy){
  if(guild==='sandGnats')return .55+Math.min(.45,supply);
  if(resident)return supply*Math.min(1.08,.55+.45*grass);
  // Separate stage stocks already pay for background predation in advanceInsects.
- if(guild!=='dunePredators'||!eco.insects)return supply;
- const prey=localStock(eco,'sand-field-cricket.adults',sector)+localStock(eco,'sand-field-cricket.nymphs',sector)
+ if(!isDuneHunter(guild)||!eco.insects)return supply;
+ const prey=(guild==='racerunners'?localStock(eco,'sand-field-cricket.adults',sector):0)+localStock(eco,'sand-field-cricket.nymphs',sector)
   +localStock(eco,'marsh-conehead.nymphs',sector);
  return .9*supply+.1*response(prey)/response(.98);
 }
 
 export function canHunt(a,p,eco){
  if(a.guild==='dragonlets' && (p.lifeStage==='juvenile'||p.state==='alighted'||p.state==='sheltering'))return false;
+ if(isDuneHunter(a.guild)||a.guild==='ghostCrabs'){
+  if(p.guild==='tigerBeetles' && p.airborne)return false;
+  if(isFlier(p.guild) && p.y-a.y>(a.guild==='tigerBeetles'?.035:.12))return false;
+ }
  const profile=predators[a.speciesId];
  if(profile){
   const span=Math.max(p.len??0,p.width??0)*(p.sizeScale??1);
@@ -194,11 +205,10 @@ export function canHunt(a,p,eco){
  }
  if((p.guild==='fiddlerCrabs' && p.state==='burrowed')||p.isPlaced||p.carried||p.alive===false)return false;
  if(p.kind && eco?.insects?.[p.kind])
-  return a.guild==='dunePredators' && p.present && p.y-p.bed<.09 && localStock(eco,p.kind+(p.adult?'.adults':'.nymphs'),p.foodSector)>0;
+  return (a.guild==='racerunners'||(a.guild==='tigerBeetles' && !p.adult)) && p.present && p.y-p.bed<.09 && localStock(eco,p.kind+(p.adult?'.adults':'.nymphs'),p.foodSector)>0;
  if(!p.guild || !a.guild)return true;
  const prey=p.guild==='benthicMollusks'?'bayScallops':p.guild;
  const stock=eco?.foodAt?.(prey,p.foodSector??p.sectorKey)??eco?.guilds?.[prey]??1;
- // Racerunners can also take beetles within their own regional guild.
- if(a.speciesId==='racerunner' && p.speciesId==='tiger-beetle')return stock>.02;
+
  return !!dietFor(a.guild,a.speciesId)?.[prey] && stock>.02;
 }

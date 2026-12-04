@@ -122,7 +122,7 @@ test('annual seabird balances close through breeding, food competition and storm
  close(e.ghostCrabBudget.background.beachHoppers,e.hopperBudget.background.ghostCrabs);
  close(e.ghostCrabBudget.gullCatches,e.seabirdBudgets.laughingGulls.background.ghostCrabs);
  assert.ok(e.ghostCrabBudget.gullCatches>0);
- for(const k of ['ghostCrabs','dunePredators','shorebirds','laughingGulls']){
+ for(const k of ['ghostCrabs','racerunners','tigerBeetles','shorebirds','laughingGulls']){
   const eaten=e.hopperBudget.background[k];
   assert.ok(eaten>0,k);
   if(e.seabirdBudgets[k])close(eaten,e.seabirdBudgets[k].background.beachHoppers);
