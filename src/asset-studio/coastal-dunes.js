@@ -1,3 +1,4 @@
+import {insectMass,insectCatch} from './coastal-insects.js';
 import {prepareSuccession,growPatch,recordSuccession} from './coastal-succession.js';
 import {advanceHabitat,stageKeys,remainingLoss,takeStage,changeFood,recycleStage,localStock,PATCH_COUNT} from './coastal-food.js';
 import {plantWindow,growthOnDay} from './coastal-phenology.js';
@@ -16,7 +17,7 @@ const pools=stageKeys('dune',names,.006,[plants,cricket]);
 const sources=[...pools,plants,cricket,'detritusPool'];
 // Biomass per unit of local stock. These are relative model weights, not counts.
 export const nectarMass=.004;
-const mass=[nectarMass,.02,.03,.004,.015,.003,.005,1,.025,1];
+const mass=[nectarMass,.02,.03,.004,.015,.003,.005,1,insectMass.adults,1];
 const [nectar,fruit,seeds,bees,mice,spiders,snakes,cover,adults,litter]=mass.keys();
 // Warm nights and scarce grain favor hunting. Search effort competes with seed gathering.
 export function mouseHunt(day,temp,seeds,crickets){
@@ -43,6 +44,7 @@ export function duneMeal(eco,key,kind,day){
  if(!row[consumer]||!row[food]||(food===nectar&&!bloomAt(day)))return 0;
  const eaten=takeStage(eco,sources[food],key,(food===seeds?.00025:.002)*mass[food]/PATCH_COUNT,mass[food],kind==='mouseCricket'?'mouse':food===adults);
  if(!eaten)return 0;
+ if(food===adults)insectCatch(eco.insectBudgets['sand-field-cricket'],names[consumer],eaten,true);
  const gain=changeFood(eco,sources[consumer],key,assimilate(row,meal,eaten)/mass[consumer])*mass[consumer];
  if(food===nectar){
   const set=-changeFood(eco,plants,key,-fertilize(row,eaten*PATCH_COUNT,bloomAt(day))/PATCH_COUNT);
@@ -83,6 +85,7 @@ export function advanceDunes(eco,h,f){
    const amount=Math.min(r[food],loss)*mass[food],gain=assimilate(r,meal,amount);
    r[food]=Math.max(0,r[food]-amount/mass[food]);r[consumer]+=gain/mass[consumer];
    debris+=amount-gain;
+   if(food===adults)insectCatch(eco.insectBudgets['sand-field-cricket'],names[consumer],amount*share,false);
    eco.energyFlow[metric]+=amount*share;
    return amount;
   }

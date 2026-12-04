@@ -18,7 +18,7 @@ import {initialOffshore} from './gulf-offshore.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
 import {initialSuccession} from './coastal-succession.js';
 import {advanceDunes,initialDunes,nectarMass} from './coastal-dunes.js';
-import {advanceInsects,initialInsects} from './coastal-insects.js';
+import {advanceInsects,initialInsects,insectMass,insectCatch,startInsectBudgets,insectBalance} from './coastal-insects.js';
 // Self-balancing macroscopic Gulf Coast barrier-island ecosystem solver calibrated to
 // St. Andrews State Park / Shell Island, Florida (30.13°N, 85.73°W).
 // Couples:
@@ -201,6 +201,7 @@ export class CoastalEcologySim {
  // Regional mean stock units. Rebase after spin-up or importing legacy
  // snapshots. Internal transfers appear on opposite sides of the two books.
  startShoreBudget(){
+  this.insectBudgets=startInsectBudgets(this);
   this.duneHunterBudgets=startDuneHunters(this);
   this.hopperBudget=startHoppers(this);
   this.shoreCrabBudgets=startShoreCrabs(this);
@@ -767,6 +768,7 @@ export class CoastalEcologySim {
   this._distribute(amount,'sandGnats',flightYield('sandGnats'),sector,0,false,'dune.nectar');
   return amount/requested;
  }
+ insectBalance(k){return insectBalance(this,k);}
  duneHunterBalance(k){return crabBalance(this,k,this.duneHunterBudgets[k]);}
  shoreCrabBalance(k){return crabBalance(this,k,this.shoreCrabBudgets[k]);}
  fishBalance(k){return crabBalance(this,k,this.fishBudgets[k]);}
@@ -913,7 +915,9 @@ export class CoastalEcologySim {
   const carrion = source === 'detritusPool';
   const insect = stage && this.insects[source];
   const stageKey=insect && source+'.'+stage;
-  const units = insect ? .025 : 1;
+  if(insect && !Object.hasOwn(insectMass,stage))return 0;
+  const singerBudget=insect && this.insectBudgets[source];
+  const units = insect ? insectMass[stage] : 1;
   const pool = insect || (carrion ? this.cycles : Object.hasOwn(this.resources,source) ? this.resources : this.guilds);
   if(insect)source=stage;
   if (!Object.hasOwn(pool,source) || !(requested > 0)) return 0;
@@ -923,6 +927,7 @@ export class CoastalEcologySim {
   else if((isHunter(source)||this._residentBudget(source)||source==='beachHoppers'||this.seabirdBudgets[source]) && amount===pool[source]-.02)pool[source]=.02;
   else pool[source] -= amount/units;
   if(!(amount>0))return 0;
+  if(insect)insectCatch(singerBudget,consumer,amount,true);
   if(dietFor(consumer)?.[source]){
    const meals=this.mealCredits[consumer]??={};
    const credit=meals[source]??={amount:0,remaining:.25};
@@ -1106,6 +1111,7 @@ export class CoastalEcologySim {
   linkMollusks(this);
   linkResidentFish(this);
   migrateDuneHunters(this);
+  if(!snapshot.insectBudgets)this.insectBudgets=startInsectBudgets(this);
   if(!snapshot.duneHunterBudgets)this.duneHunterBudgets=startDuneHunters(this);
   splitPreyCredits(this);
   if(!snapshot.flierBudgets)this.flierBudgets=startFliers(this);
@@ -1160,6 +1166,7 @@ export class CoastalEcologySim {
    hunterBudgets:structuredClone(this.hunterBudgets),
    baitfishBudget:{...this.baitfishBudget},
    flierBudgets:structuredClone(this.flierBudgets),
+   insectBudgets:structuredClone(this.insectBudgets),
    duneHunterBudgets:structuredClone(this.duneHunterBudgets),
    shoreCrabBudgets:structuredClone(this.shoreCrabBudgets),
    fishBudgets:structuredClone(this.fishBudgets),

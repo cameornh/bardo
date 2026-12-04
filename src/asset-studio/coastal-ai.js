@@ -1,3 +1,4 @@
+import {insectMass} from './coastal-insects.js';
 import {isFlier} from './coastal-fliers.js';
 import {isResidentFish,fishYield,feedingCapacity} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,molluskYield} from './coastal-mollusks.js';
@@ -818,6 +819,7 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  }
  const insect=ecology?.insects?.[prey.kind];
  const stage=insect ? (prey.adult?'adults':'nymphs') : undefined;
+ if(insect)energyGain*=insectMass[stage]/insectMass.adults;
  const fraction=ecology?.recordPredation?.(predator.guild,insect?prey.kind:prey.guild,energyGain,stage,prey.foodSector??prey.sectorKey??predator.foodSector)??1;
  if(!(fraction>0))return false;
  energyGain*=fraction;

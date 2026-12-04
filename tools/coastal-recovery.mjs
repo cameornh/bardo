@@ -20,7 +20,8 @@ export function advance(e,day,hour,h,storm=0){
 }
 export function residuals(e){
  const {wrackError,litterError}=e.shoreBalance();
- return {duneHunters:Math.max(...Object.keys(e.duneHunterBudgets).map(k=>Math.abs(e.duneHunterBalance(k)))),
+ return {insects:Math.max(...Object.keys(e.insectBudgets).map(k=>Math.abs(e.insectBalance(k)))),
+  duneHunters:Math.max(...Object.keys(e.duneHunterBudgets).map(k=>Math.abs(e.duneHunterBalance(k)))),
   fliers:Math.max(...Object.keys(e.flierBudgets).map(k=>Math.abs(e.flierBalance(k)))),
   shoreCrabs:Math.max(Math.abs(e.shoreCrabBalance('fiddlerCrabs')),Math.abs(e.shoreCrabBalance('hermitCrabs'))),
   residentFish:Math.max(...Object.keys(e.fishBudgets).map(k=>Math.abs(e.fishBalance(k)))),
