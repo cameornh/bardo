@@ -50,7 +50,8 @@ export function advanceDrifters(eco,h,f){
    outgoing+=share*.02*returning;
    eco.energyFlow.drifterRespiration+=share*respiration;
    eco.energyFlow.drifterEmigration+=share*excess;
-   if(!sailing)eco.marineBudget.drifterIntake+=share*intake;
+   if(sailing)eco.baitfishBudget.drifterMeals+=share*intake;
+   else eco.marineBudget.drifterIntake+=share*intake;
    eco.energyFlow.drifterFeeding+=share*intake;
    eco.energyFlow.drifterStranding+=share*beached;
   });

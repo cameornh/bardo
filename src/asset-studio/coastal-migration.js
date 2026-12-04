@@ -23,6 +23,7 @@ export function visitorMeal(eco,id,prey,request,sector,observed=true){
  if(sector)amount=-changeFood(eco,prey,sector,-amount);
  else eco.guilds[prey]-=amount;
  if(!(amount>0))return 0;
+ if(prey==='baitfish')eco.baitfishBudget.visitorMeals+=amount;
  const gain=.24*amount;
  c.mass+=gain;
  c.meals+=amount;

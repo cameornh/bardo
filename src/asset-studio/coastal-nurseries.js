@@ -1,3 +1,4 @@
+import {firstFeeding} from './coastal-baitfish.js';
 import {fundBrood} from './coastal-reproduction.js';
 import {foodSupply} from './coastal-diets.js';
 import {growNestling} from './shorebird-brood.js';
@@ -66,9 +67,7 @@ export function broodStage(site,day){
 export function hatchSupply(eco,parent){
  const sector=parent.sectorKey;
  if(parent.speciesId!=='baitfish'||!eco?.foodAt)return foodSupply(eco,parent.guild,parent.speciesId,sector);
- const prey=Math.max(0,eco.foodAt('plankton',sector)-.02);
- const oxygen=Math.max(0,eco.foodAt('marineOxygen',sector)-.02);
- return Math.min(1,1.5*prey/(.42+prey))*Math.min(1,oxygen/.42);
+ return firstFeeding(eco.foodAt('plankton',sector),eco.foodAt('marineOxygen',sector));
 }
 
 export function syncNurseries(sim,land,makeYoung){
