@@ -25,16 +25,30 @@ test('active and inactive cascades filter visibility separately from cloud color
 
 // Reference for either axis of the separable shader filter. A hardware
 // lookup mixes the two adjacent visibility samples at its fractional offset.
-test('paired visibility samples reproduce cubic weights across a whole texel', () => {
+function cubic(x) {
+ x = Math.abs(x);
+ return x < 1 ? (4-6*x*x+3*x**3)/6 : Math.max(0,2-x)**3/6;
+}
+
+test('paired samples preserve visibility and edge position across a whole texel', () => {
  for (let i = 0; i <= 1024; i++) {
   const f = i / 1024, g = 1 - f;
-  const left = .5 + (g-f)*(2+f*g)/6, right = 1-left;
-  const lo = g**3/(6*left), hi = f**3/(6*right);
-  const weights = [left*lo, left*(1-lo), right*(1-hi), right*hi];
-  for (let j = 0; j < 4; j++) {
-   const x = Math.abs(j-1-f);
-   const cubic = x < 1 ? (4-6*x*x+3*x**3)/6 : (2-x)**3/6;
-   assert.ok(weights[j] >= 0 && Math.abs(weights[j]-cubic) < 1e-12);
+  const a = g**3/6, d = f**3/6;
+  const b = .5 + (g-f)*(2+f*g)/6 - a, c = 1-a-b-d;
+  const left = (3*a+b)/4, right = (c+3*d)/4, mid = 1-left-right;
+  const lo = a/(4*left), at = (b+2*c+d)/(4*mid), hi = d/(4*right);
+  const weights = [left*lo, left*(1-lo), mid*(1-at), mid*at, right*(1-hi), right*hi];
+  let sum = 0, offset = 0, variance = 0;
+  for (let j = 0; j < 6; j++) {
+   const x = j-2-f;
+   const expected = (cubic(x-1)+2*cubic(x)+cubic(x+1))/4;
+   assert.ok(weights[j] >= 0 && Math.abs(weights[j]-expected) < 1e-12);
+   sum += weights[j];
+   offset += x*weights[j];
+   variance += x*x*weights[j];
   }
+  assert.ok(Math.abs(sum-1) < 1e-12);
+  assert.ok(Math.abs(offset) < 1e-12);
+  assert.ok(Math.abs(variance-5/6) < 1e-12);
  }
 });

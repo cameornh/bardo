@@ -19,25 +19,35 @@ uniform highp sampler2DShadow shadowMapNear, shadowMapFar;
 uniform mat4 shadowVP0, shadowVP1;
 uniform vec4 shadowParams;
 uniform vec2 shadowTexel;
+float shadowRow(highp sampler2DShadow map, vec3 x, vec3 weight, float y, float z){
+ return dot(weight,vec3(texture(map,vec3(x.x,y,z)),
+                        texture(map,vec3(x.y,y,z)),
+                        texture(map,vec3(x.z,y,z))));
+}
 float sampleCascadePCF(highp sampler2DShadow map, mat4 vp, vec3 pBias, float depthBias){
  vec4 sc = vp * vec4(pBias, 1.0);
  vec3 ndc = sc.xyz / sc.w * 0.5 + 0.5;
  if(ndc.z <= 0.0 || ndc.z >= 1.0 || any(lessThan(ndc.xy, vec2(0.0))) || any(greaterThan(ndc.xy, vec2(1.0)))) return 1.0;
- // Cubic B-spline reconstruction of visibility. Pair adjacent weights
- // so four hardware-filtered comparisons cover a continuous 4x4 footprint.
- // Filtering raw depths instead would bridge gaps between unrelated casters.
+ // Convolve cubic visibility with [1,2,1]/4 on each axis. The wider
+ // bell suppresses stair steps while retaining the original edge center.
+ // Pair adjacent texels (-2,-1), (0,1), (2,3) for nine bilinear comparisons.
  vec2 size = vec2(textureSize(map, 0));
  vec2 pixel = ndc.xy * size - 0.5;
  vec2 f = fract(pixel), g = 1.0 - f;
- vec2 w0 = g*g*g / 6.0, w3 = f*f*f / 6.0;
- vec2 left = 0.5 + (g-f)*(2.0+f*g)/6.0;
- vec2 right = 1.0 - left;
+ vec2 a = g*g*g / 6.0, d = f*f*f / 6.0;
+ vec2 b = 0.5 + (g-f)*(2.0+f*g)/6.0 - a;
+ vec2 c = 1.0 - a - b - d;
+ vec2 left = (3.0*a+b)*0.25, right = (c+3.0*d)*0.25;
+ vec2 mid = 1.0-left-right;
  vec2 center = floor(pixel) + 0.5;
- vec2 lo = (center - w0/left) / size;
- vec2 hi = (center + 1.0 + w3/right) / size;
+ vec2 lo = (center - 1.0 - 0.25*a/left) / size;
+ vec2 at = (center + 0.25*(b+2.0*c+d)/mid) / size;
+ vec2 hi = (center + 2.0 + 0.25*d/right) / size;
+ vec3 x = vec3(lo.x,at.x,hi.x), weight = vec3(left.x,mid.x,right.x);
  float z = ndc.z - depthBias;
- return mix(mix(texture(map,vec3(lo,z)), texture(map,vec3(hi.x,lo.y,z)), right.x),
-            mix(texture(map,vec3(lo.x,hi.y,z)), texture(map,vec3(hi,z)), right.x), right.y);
+ return left.y*shadowRow(map,x,weight,lo.y,z)
+      + mid.y*shadowRow(map,x,weight,at.y,z)
+      + right.y*shadowRow(map,x,weight,hi.y,z);
 }
 float sampleSolidShadow(vec3 worldPos, vec3 n){
  if(shadowParams.x < 0.5) return 1.0;
