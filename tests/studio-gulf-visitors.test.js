@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Wetland} from '../src/asset-studio/wetland.js';
-import {CoastalFaunaSim,collectFaunaEllipsoids} from '../src/asset-studio/coastal-fauna.js';
+import {WindSea} from '../src/asset-studio/ocean.js';
+import {gulfTideState} from '../src/asset-studio/coastal-climate.js';
+import {CoastalFaunaSim,collectFaunaEllipsoids,worldAtShore} from '../src/asset-studio/coastal-fauna.js';
 import {stepVisitors} from '../src/asset-studio/gulf-visitors.js';
 
 function cohort(){
@@ -89,4 +91,41 @@ test('onshore wind strands a moon jelly on the generated beach and does not stra
  ctx.seaLevel=.35;
  stepVisitors([jelly],.05,ctx);
  assert.equal(jelly.state,'drifting');
+});
+
+test('onshore waves deposit all three drifters and the same animals ride the following ebb offshore',()=>{
+ const land=new Wetland(2187);
+ const [x,z]=worldAtShore(land,-.8,0);
+ const tide=h=>gulfTideState(land.climate,h,{speed:0,heading:65}).effectiveDatumM;
+ const waves=new WindSea(5,65),calm=new WindSea(0,65);
+ waves.coastal={land};calm.coastal={land};
+ waves.seaLevel=tide(6);
+ const group=['moon-jelly','sea-nettle','portuguese-man-o-war'].map(speciesId=>({
+  speciesId,x,z,homeX:x,homeZ:z,vx:0,vz:0,state:'drifting',phase:0,hand:1,yaw:0,size:.1,
+  visibility:1,dry:0,bed:land.height(x,z),surface:waves.height(x,z)
+ }));
+ // Resolve the swash, then let the wind die down to isolate tidal transport.
+ for(let i=0;i<240;i++){
+  waves.sampleTime(i*.075);
+  stepVisitors(group,.075,{land,sea:waves,wind:{speed:5,heading:65},elapsedHours:.005});
+ }
+ const deposited=group.map(v=>land.shoreDistance(v.x,v.z));
+ for(const d of deposited)assert.ok(d>0,'water carried it across the mean shoreline');
+ for(let i=0;i<=5200;i++){
+  calm.seaLevel=tide(6+i*.005);
+  const previous=group.map(v=>[v.x,v.z]);
+  stepVisitors(group,.075,{land,sea:calm,elapsedHours:.005});
+  for(const [j,v] of group.entries()){
+   assert.ok(v.visibility>0 && Math.hypot(v.x-previous[j][0],v.z-previous[j][1])<.1,'no replacement or teleport');
+   if(i>=1200 && i<=2400){
+    assert.equal(v.state,'stranded');
+    assert.deepEqual([v.x,v.z],previous[j]);
+   }
+   if(i===3600)assert.equal(v.state,'drifting','refloated by high water');
+  }
+ }
+ for(const [j,v] of group.entries()){
+  assert.equal(v.state,'drifting');
+  assert.ok(land.shoreDistance(v.x,v.z)<deposited[j]-2,'ebb exported the animal');
+ }
 });

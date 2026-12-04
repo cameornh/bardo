@@ -45,6 +45,7 @@ function place(v,ctx,dt){
  const depth=surface-bed, r=v.size;
  v.bed=bed;
  v.surface=surface;
+ v.datum=ctx.sea?.seaLevel??ctx.seaLevel;
  if(v.speciesId===ray){
   v.state='cruising';
   const cruising=bed+max(0,depth)*(.5+.13*sin(v.route*2+v.phase*.12));
@@ -56,7 +57,10 @@ function place(v,ctx,dt){
  // Two different clearances keep thin films from repeatedly lifting a bell.
  const afloat=depth>r*(v.state==='stranded'?.57:.19);
  v.state=afloat?'drifting':'stranded';
- v.dry=afloat?0:v.dry+dt;
+ // Exposure follows biological time. Damp sand and partial inundation slow
+ // drying. Keep the original exposure units for saved visitor records.
+ const exposure=ctx.elapsedHours==null?dt:ctx.elapsedHours/.08;
+ v.dry=afloat?0:v.dry+exposure*clamp(-depth/.38,.08,1);
  const sailUp=v.speciesId===sail;
  v.y=afloat?(sailUp?surface+.045*r:bed+min(depth*.64,max(.05*r,depth-r*(1.55+.83*sin(v.phase*.43))))):bed+.079*r;
  if(!afloat)v.vx=v.vz=0;
@@ -87,8 +91,8 @@ function forageRay(v,dt,ctx){
 export function stepVisitors(visitors,dt,ctx){
  if(!(dt>0))return;
  const heading=ctx.wind?.heading*PI/180;
- const windX=Number.isFinite(heading)?cos(heading)*ctx.wind.speed:ctx.windX;
- const windZ=Number.isFinite(heading)?sin(heading)*ctx.wind.speed:ctx.windZ;
+ const windX=Number.isFinite(heading)?cos(heading)*ctx.wind.speed:ctx.windX??0;
+ const windZ=Number.isFinite(heading)?sin(heading)*ctx.wind.speed:ctx.windZ??0;
  const eco=ctx.ecology;
  for(const v of visitors){
   // A school arrives together. Individual drifters occupy independent slots.
@@ -123,12 +127,28 @@ export function stepVisitors(visitors,dt,ctx){
   if(dtWet){
    const flow=ctx.sea?.flow?.(v.x,v.z);
    const shallow=clamp(1-(v.surface-v.bed)/.75,0,1);
-   const rise=clamp((level(ctx,v.x,v.z)-v.surface)/dt,-1,1);
+   // Wave orbital flow omits the moving tidal datum. Separate the two
+   // signals so that a slow ebb transports a floating animal with the
+   // retreating waterline, without interpreting a crest as a change of tide.
+   const datum=ctx.sea?.seaLevel??ctx.seaLevel;
+   const change=v.datum==null||datum==null?0:datum-v.datum;
+   const rise=clamp((level(ctx,v.x,v.z)-v.surface-change)/dt,-1,1);
    const wash=shallow*rise*(rise>0?2.6:1.35);
+   let tideX=0,tideZ=0;
+   if(change && shallow>0){
+    // Invert the beach gradient for the local speed of a depth contour.
+    // Limit transport on flats and when the user scrubs the clock.
+    const dx=ctx.land.height(v.x+.5,v.z)-ctx.land.height(v.x-.5,v.z);
+    const dz=ctx.land.height(v.x,v.z+.5)-ctx.land.height(v.x,v.z-.5);
+    const slope=max(.035,hypot(dx,dz));
+    const alongSlope=clamp(change/(dt*slope),-.48,.48)*shallow*(change<0?1.18:.48);
+    tideX=dx/slope*alongSlope;
+    tideZ=dz/slope*alongSlope;
+   }
    const drag=sailing?.036:.009, slip=sailing?v.hand*.011:0;
    const response=1-Math.exp(-dt*(3+shallow*7));
-   v.vx+=response*(.65*(flow?.x??0)+windX*drag-windZ*slip+ix*wash-v.vx);
-   v.vz+=response*(.65*(flow?.z??0)+windZ*drag+windX*slip+iz*wash-v.vz);
+   v.vx+=response*(.65*(flow?.x??0)+windX*drag-windZ*slip+ix*wash+tideX-v.vx);
+   v.vz+=response*(.65*(flow?.z??0)+windZ*drag+windX*slip+iz*wash+tideZ-v.vz);
    v.x+=dt*v.vx; v.z+=dt*v.vz;
    if(hypot(v.vx,v.vz)>.025){
     const delta=Math.atan2(v.vz,v.vx)-v.yaw;
