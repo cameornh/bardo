@@ -150,6 +150,10 @@ export class MatterView{
   const water=usesLiquidOptics(g.material,g.kind===2);
   const resolution=joined?26:Math.min(26,8+Math.ceil(4.5*Math.cbrt(g.packets.length)));
   mesh=new MarchingCubes(resolution,this.material(g.material,water,g.radius),false,false,Math.min(14000,5*(resolution-3)**3));mesh.isolation=g.kind===1?SAND_ISO:.23;mesh.frustumCulled=false;
+  if(g.packets[0]?.group?.capillary){
+   mesh.geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(),Math.sqrt(3));
+   mesh.frustumCulled=true;
+  }
   if(water)mesh.layers.set(1);
   this.view.scene.add(mesh);this.meshes.set(key,mesh);return mesh;
  }
@@ -281,6 +285,27 @@ export class MatterView{
     mesh.material.uniforms.color.value.set(g.material.color).multiplyScalar(1-.40*g.wet);
     mesh.material.uniforms.properties.value.x=g.material.roughness*(1-.36*g.wet);
    }
+   const contact=this.view.garden?.props?.contact;
+   const bed=contact?.land&&contact.edits===sim.sandTerrain?contact:sim.sandTerrain;
+   // Island identity survives only while the entire pile is at rest. The
+   // foot also depends on the local bed, including camera-relative ground LOD.
+   const reuse=g.cached&&mesh.restingIsland===g&&mesh.restingBed===bed;
+   if(reuse&&mesh.editVersion===sim.sandTerrain?.version&&mesh.windVersion===sim.sand?.version&&
+      mesh.eyeX===bed?.ex&&mesh.eyeZ===bed?.ez)continue;
+   mesh.restingIsland=g.cached?g:null;mesh.restingBed=bed;
+   mesh.editVersion=sim.sandTerrain?.version;mesh.windVersion=sim.sand?.version;
+   mesh.eyeX=bed?.ex;mesh.eyeZ=bed?.ez;
+   // Distant edits and camera motion invalidate the global stamp. Compare
+   // local heights to the last extraction so gradual changes accumulate.
+   if(g.cached&&bed){
+    const probes=mesh.bedProbes??=[];
+    if(reuse&&probes.every(({x,z,h})=>Math.abs(bed.height(x,z)-h)<.001))continue;
+    probes.length=0;
+    const probe=(x,z)=>probes.push({x,z,h:bed.height(x,z)});
+    for(const {position:{x,z}} of packets)probe(x,z);
+    const b=g.bounds,r=g.radius*1.8;
+    for(const x of [b.x0-r,b.x1+r])for(const z of [b.z0-r,b.z1+r])probe(x,z);
+   }
    const lo=new THREE.Vector3(Infinity,Infinity,Infinity),hi=lo.clone().negate(),r=g.radius;
    for(const p of packets){lo.min(p.position);hi.max(p.position);}
    // Compact Gaussians blend to a common isosurface. Anisotropic grids retain
@@ -309,8 +334,7 @@ export class MatterView{
      }
    }
    if(packets[0].group?.capillary&&sim.sandTerrain&&g.material.id===sim.groundMaterial.id){
-    const contact=this.view.garden?.props?.contact;
-    joinSandBed(mesh,g,origin,cell,contact?.land&&contact.edits===sim.sandTerrain?contact:sim.sandTerrain);
+    joinSandBed(mesh,g,origin,cell,bed);
    }
    mesh.update();
   }

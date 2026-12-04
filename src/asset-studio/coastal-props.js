@@ -564,7 +564,17 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
 
  // A colony is admitted whole, so reaching a tile budget cannot sever a
  // branch or leave an invisible pickup. Reserve room for shells and wrack.
- const colony = (generate) => {
+ // Rooted colonies resist passive disturbance until deliberately lifted.
+ // Bind their complete geometry, including branches, to a single pickup.
+ const anchorRange=(first,x,z,r,mass,rootY)=>{
+  const g=beginGroup(x,z,r,mass,true);
+  g.seat=(rootY??g.baseH)-g.baseH;
+  for(let i=first;i<ellipsoids.length;i++){
+   const e=ellipsoids[i];e.anchor=g;g.indices.push(i);
+   g.r=Math.max(g.r,Math.hypot(e.cx-x,e.cy-g.baseH,e.cz-z)+e.boundR);
+  }
+ };
+ const colony = (generate,rootY,substrate) => {
   const first=ellipsoids.length,limit=MAX_TILE_ELLIPSOIDS-24;
   if(first>=limit)return;
   const previousIndices=activeGroup?.indices.length;
@@ -580,8 +590,12 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
    if(activeGroup)activeGroup.indices.length=previousIndices;
    return;
   }
+  const rooted=!activeGroup;
+  if(rooted)anchorRange(first,item.x,item.z,item.r,Math.max(.05,45*item.r**3),rootY);
+  if(substrate)activeGroup.substrate=substrate;
   item.label=PROP_LABELS[item.materialId];
   pushItem(item);
+  if(rooted)activeGroup=null;
   return item;
  };
 
@@ -633,7 +647,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
    // 1. Craggy Karstic Gulf limestone reef outcrops + attached sponges & sea-whip gorgonians
    if (d >= -66 && d <= -5.0 && depth >= 0.44 && depth <= 2.85 && smooth2((px+originX)/9,(pz+originZ)/9)>.57 && rng()<.58) {
     const boulders = 6 + Math.floor(rng() * 3);
-    const perches=[];
+    const perches=[],ledgeStart=ellipsoids.length;
     for (let s = 0; s < boulders; s++) {
      const rx = px + (rng() - 0.5) * 0.68, rz = pz + (rng() - 0.5) * 0.68;
      const rh = land.height(rx, rz);
@@ -656,14 +670,17 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
     if(perches.length){
      perches.sort((a,b)=>b.y-a.y);
      const high=perches[0];
-     items.push({x:high.x,y:Math.min(meanSea-.16,high.y),z:high.z,r:.46,materialId:'limestone-ledge',label:PROP_LABELS['limestone-ledge']});
+     anchorRange(ledgeStart,px,pz,.46,85);
+     const substrate=activeGroup;
+     pushItem({x:high.x,y:Math.min(meanSea-.16,high.y),z:high.z,r:.46,materialId:'limestone-ledge',label:PROP_LABELS['limestone-ledge']});
+     activeGroup=null;
      if(rng()<.76){
       const root=[high.x,high.y,high.z];
-      colony(emit=>seaWhip(root,meanSea-.11-high.y,habitat.scour,rng,emit));
+      colony(emit=>seaWhip(root,meanSea-.11-high.y,habitat.scour,rng,emit),high.y,substrate);
      }
      const ledge=perches.find(p=>Math.hypot(p.x-high.x,p.z-high.z)>.20);
      if(ledge&&rng()<.61){
-      colony(emit=>reefSponge([ledge.x,ledge.y,ledge.z],meanSea-.12-ledge.y,rng,emit));
+      colony(emit=>reefSponge([ledge.x,ledge.y,ledge.z],meanSea-.12-ledge.y,rng,emit),ledge.y,substrate);
      }
      continue;
     }
@@ -1866,13 +1883,12 @@ export class CoastalPropsView {
    tile = coastalPropsForTile(land, x, z,this.crownsForTile);
    this.tiles.set(key, tile);
    for (const g of tile.groups || []) {
-    if (g.fixed) continue;
     const gKey = key + ':' + g.id;
     if (this.settledEdits.has(gKey)) {
      const st = this._activateGroup(key, tile, g);
      this._applyGroupTransform(st);
      st.sleeping = !(sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x + st.dx, g.z + st.dz)) > 0.010);
-    } else if (sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x, g.z)) > 0.010) {
+    } else if (!g.fixed && sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x, g.z)) > 0.010) {
      const st = this._activateGroup(key, tile, g);
      st.sleeping = false;
     }
@@ -1894,12 +1910,12 @@ export class CoastalPropsView {
   const nearby=new Set();
   for(let tz=tz0;tz<=tz1;tz++)for(let tx=tx0;tx<=tx1;tx++)nearby.add(tx+','+tz);
   for(const [id,edit] of this.settledEdits){
-   if((edit.wrack||edit.onSand)&&Math.hypot(edit.x-ev.point.x,edit.z-ev.point.z)<=rad)nearby.add(id.split(':')[0]);
+   if(Math.hypot(edit.x-ev.point.x,edit.z-ev.point.z)<=rad)nearby.add(id.split(':')[0]);
   }
   for(const key of nearby){
    const tile=this._loadTile(key,land,sandTerrain);
    for (const g of tile.groups || []) {
-    if (g.fixed||!wrackSize(g,this.ecology)) continue;
+    if ((g.fixed&&!g.manual)||!wrackSize(g,this.ecology)) continue;
     const current=this.dynamicGroups.get(key+':'+g.id);
     const x=g.x+(current?.dx??0),z=g.z+(current?.dz??0);
     if(Math.hypot(x-ev.point.x,z-ev.point.z)>reach+g.r+.85+MAX_SWASH_TRAVEL)continue;
@@ -1927,17 +1943,30 @@ export class CoastalPropsView {
   if (touched) this.signature = undefined;
  }
 
- beginGrab(point,radius){
+ beginGrab(point,radius,target){
   this.endGrab();
   this.hand=[];
   for(const [key,tile] of this.tiles)for(const g of tile.groups??[]){
    const size=wrackSize(g,this.ecology);
-   if(g.fixed||!size)continue;
+   if(!size)continue;
    const current=this.dynamicGroups.get(key+':'+g.id);
    const center=new T.Vector3(g.x+(current?.dx??0),g.baseH+(current?.dy??0),g.z+(current?.dz??0));
-   if(Math.hypot(center.x-point.x,center.z-point.z)>radius+g.r*size+MAX_SWASH_TRAVEL)continue;
+   if(g!==target&&Math.hypot(center.x-point.x,center.z-point.z)>radius+g.r*size+MAX_SWASH_TRAVEL)continue;
    const p=this.land?this.grainPose(g,tile,this.land,this.sand):null;
-   if(Math.hypot(center.x+(p?.dx??0)-point.x,center.y+(p?.dy??0)-point.y,
+   // The broad bound includes tall branches. Test the actual lobes so
+   // picking a nearby shell doesn't uproot the entire meadow.
+   if(g.fixed && g!==target){
+    if(g===target?.substrate&&radius<g.r*.4)continue;
+    if(g.substrate?.manual?.held&&!current){
+     // A lifted ledge takes its still-attached growth with it.
+     const st=this._activateGroup(key,tile,g);st.held=true;
+     this.hand.push({st,offset:center.sub(point),size});continue;
+    }
+    if(!g.indices.some(i=>{
+     const e=tile.ellipsoids[i];
+     return Math.hypot(e.cx-point.x,e.cy+(g.shift??0)-point.y,e.cz-point.z)<=radius+Math.max(Math.hypot(e.ax,e.ay,e.az),Math.hypot(e.bx,e.by,e.bz),Math.hypot(e.nx,e.ny,e.nz));
+    }))continue;
+   }else if(g!==target&&Math.hypot(center.x+(p?.dx??0)-point.x,center.y+(p?.dy??0)-point.y,
      center.z+(p?.dz??0)-point.z)>radius+g.r*size)continue;
    const st=this._activateGroup(key,tile,g);st.sleeping=false;st.held=true;st.onSand=false;
    if(p){st.swashHeld={...p};delete st.swashReleaseTime;}
@@ -1979,7 +2008,7 @@ export class CoastalPropsView {
   const eStep = 0.24;
   for (const st of this.dynamicGroups.values()) {
    if (st.held || (st.sleeping&&!st.onSand)) continue;
-   const before=st.g.baseH+st.dy;
+   const before=st.g.baseH+st.dy+(st.g.seat??0);
    const {g} = st;
    st.vy -= 9.81 * dt;
    st.dx += st.vx * dt;
@@ -1997,7 +2026,7 @@ export class CoastalPropsView {
     const x=wx+(st.swashHeld?.dx??0),z=wz+(st.swashHeld?.dz??0);
     const allowance=st.onSand ? .08 : Math.min(.08,.012+g.r*.45);
     pile=sandSupport(islands,x,z,hAt(x,z),hAt,before+allowance,sim.groundMaterial?.id);
-    if(pile&&g.baseH+st.dy<=pile.height+.002){
+    if(pile&&g.baseH+st.dy+(g.seat??0)<=pile.height+.002){
      const id=st.tile.items[g.itemIndices[0]]?.materialId;
      const mat=this.view.library?.materials.find(m=>m.id===id);
      const scale=wrackSize(g,this.ecology);
@@ -2016,7 +2045,7 @@ export class CoastalPropsView {
    const hz = pile?.hz??(hAt(wx, wz + eStep) - hAt(wx, wz - eStep)) / (2 * eStep);
    const slopeMag=Math.hypot(hx,hz),sliding=slopeMag>.34+2.8*grip;
    if(st.sleeping&&pile&&!sliding&&Math.abs(before-groundNow)<.001){
-    st.dy=before-g.baseH;st.vy=0;
+    st.dy=before-g.baseH-(g.seat??0);st.vy=0;
     continue;
    }
    st.sleeping=false;
@@ -2028,7 +2057,7 @@ export class CoastalPropsView {
      this.onWaterEntry?.(st.tile.items[g.itemIndices[0]]?.materialId,{x:wx,y:level,z:wz},g.r,g.mass,-st.vy);
     }
    }
-   const floorDy = groundNow - g.baseH;
+   const floorDy = groundNow - g.baseH - (g.seat??0);
    st.basePitch??=-Math.atan((land.height(g.x,g.z+eStep)-land.height(g.x,g.z-eStep))/(2*eStep));
    st.baseRoll??=Math.atan((land.height(g.x+eStep,g.z)-land.height(g.x-eStep,g.z))/(2*eStep));
    const targetPitch = -Math.atan(hz)-st.basePitch;
@@ -2140,7 +2169,7 @@ export class CoastalPropsView {
      const x=root.x+(manual?.dx??0),z=root.z+(manual?.dz??0);
      const wx=x+(wash?.dx??0),wz=z+(wash?.dz??0);
      // The pose owns the rolling lift and the bed difference along its trip.
-     const reference=root.baseH+(manual?.dy??0)+(wash?.bedRise??0);
+     const reference=root.baseH+(manual?.dy??0)+(manual?root.seat??0:0)+(wash?.bedRise??0);
      root.shift=manual&&(manual.onSand||manual.held||(!manual.sleeping&&!manual.supported))?0:this.contact.height(wx,wz)-reference;
     }
     const value=Math.fround(root.shift);
@@ -2177,12 +2206,12 @@ export class CoastalPropsView {
    this._lastSandVersion = sandTerrain.version;
    for (const [key, tile] of this.tiles.entries()) {
     for (const g of tile.groups || []) {
-     if (g.fixed) continue;
+     if (g.fixed&&!g.manual) continue;
      const current=g.manual;
      if(current?.held)continue;
      const dx=current?.dx??0,dz=current?.dz??0;
-     const changed=current?.sleeping&&Math.abs((sandTerrain.height?.(g.x+dx,g.z+dz)??land.height(g.x+dx,g.z+dz)+sandTerrain.offset(g.x+dx,g.z+dz))-g.baseH-current.dy)>.006;
-     if(changed||Math.abs(sandTerrain.offset(g.x+dx,g.z+dz))>.010){
+     const changed=current?.sleeping&&!current.onSand&&Math.abs((sandTerrain.height?.(g.x+dx,g.z+dz)??land.height(g.x+dx,g.z+dz)+sandTerrain.offset(g.x+dx,g.z+dz))-g.baseH-current.dy-(g.seat??0))>.006;
+     if(changed||(!current&&Math.abs(sandTerrain.offset(g.x+dx,g.z+dz))>.010)){
       const st = this._activateGroup(key, tile, g);
       st.sleeping = false;
      }
@@ -2221,10 +2250,10 @@ export class CoastalPropsView {
   // by the new position as well, including when returning from far away.
   const displaced=new Set();
   for(const [id,edit] of this.settledEdits){
-   if((edit.wrack||edit.onSand)&&Math.hypot(edit.x-ex,edit.z-ez)<PROP_MAX_DIST+tilePad)displaced.add(id.split(':')[0]);
+   if(Math.hypot(edit.x-ex,edit.z-ez)<PROP_MAX_DIST+tilePad)displaced.add(id.split(':')[0]);
   }
   for(const st of this.dynamicGroups.values()){
-   if((st.g.wrackSector||st.onSand)&&!st.sleeping)displaced.add(st.key.split(':')[0]);
+   if(!st.sleeping)displaced.add(st.key.split(':')[0]);
   }
   const includeTile=(x,z)=>{
     const key=x+','+z;
@@ -2328,9 +2357,33 @@ export class CoastalPropsView {
   this.updateContact(land,camera.position,sandTerrain,true);
  }
 
- pick(ray, nearest) {
+ pick(ray, nearest, grab=false) {
+  // A colony's label sphere can cover empty water or miss a long branch.
+  // On a deliberate grab, intersect the transformed lobes themselves.
+  if(grab){
+   const transform=new T.Matrix4(),inverse=new T.Matrix4(),local=new T.Ray();
+   const unit=new T.Sphere(new T.Vector3(),1),hit=new T.Vector3();
+   for(const tile of this.tiles.values())for(const g of tile.groups){
+    if(!g.fixed)continue;
+    const it=tile.items[g.itemIndices[0]];
+    if(!it)continue;
+    for(const i of g.indices){
+     const e=tile.ellipsoids[i],y=e.cy+(g.shift??0);
+     hit.set(e.cx,y,e.cz);
+     if(hit.distanceToSquared(ray.origin)>(Math.abs(e.maxRange)+2)**2||ray.distanceSqToPoint(hit)>e.boundR**2)continue;
+     transform.set(e.ax,e.bx,e.nx,e.cx,e.ay,e.by,e.ny,y,e.az,e.bz,e.nz,e.cz,0,0,0,1);
+     if(!transform.determinant())continue;
+     local.copy(ray).applyMatrix4(inverse.copy(transform).invert());
+     if(!local.intersectSphere(unit,hit))continue;
+     hit.applyMatrix4(transform);
+     const distance=hit.distanceTo(ray.origin);
+     if(!nearest||distance<nearest.distance)nearest={point:hit.clone(),normal:new T.Vector3(0,1,0),distance,materialId:it.materialId,propLabel:it.label,propGroup:g};
+    }
+   }
+  }
   const p = new T.Vector3(), q = new T.Vector3();
   for (const it of this.visibleItems) {
+   if(grab&&it.anchor?.fixed)continue;
    const size=wrackSize(it.anchor,this.ecology);
    if(!size)continue;
    const wash=it.load?.pose;
@@ -2339,7 +2392,7 @@ export class CoastalPropsView {
    ray.closestPointToPoint(p, q);
    const dist = q.distanceTo(ray.origin);
    if (nearest && nearest.distance <= dist) continue;
-   nearest = {point: q.clone(), normal: new T.Vector3(0, 1, 0), distance: dist, materialId: it.materialId, propLabel: it.label};
+   nearest = {point: q.clone(), normal: new T.Vector3(0, 1, 0), distance: dist, materialId: it.materialId, propLabel: it.label,propGroup:it.anchor};
   }
   return nearest;
  }

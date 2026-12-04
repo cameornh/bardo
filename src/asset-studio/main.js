@@ -850,7 +850,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    }
    dropSphere();return;
   }
-  const hit=view.pick(e,{optimized:true});
+  const hit=view.pick(e,{optimized:true,grab:tool==='lift'});
   if(!hit)return;
   const point=hit.point,force=Number($('impact').value),radius=Number($('grab-radius').value);
   const surfaceWater=!!view.sea&&hit.ground&&(!view.garden||hit.pond);
@@ -868,7 +868,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     return;
    }
    let grabbed=grabBodies(physics,point,radius,hit);
-   if(view.garden?.props?.beginGrab?.(point,radius))grabbed++;
+   if(view.garden?.props?.beginGrab?.(point,radius,hit.propGroup))grabbed++;
    if(view.garden?.fauna?.beginGrab?.(point,radius))grabbed++;
    if(hit.bedMaterial){if(disturbDeposit(physics,physics.matter.beds.get(hit.bedMaterial),point,null,radius))grabbed++;}
    const bed=physics.matter.groundHeight(physics,point.x,point.z);

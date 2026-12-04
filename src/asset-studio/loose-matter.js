@@ -44,8 +44,18 @@ export class LooseMatter{
   const count=looseKind(material)===2?Math.min(budget,Math.max(16,Math.ceil(litres/.60))):budget;
   return this.addPackets(sim,key,material,seedMatter(shapes,matrix,material,count));
  }
+ // Reserve the active simulation budget for moving material. Resting
+ // scoops retain their colliders and can be grabbed again without resampling.
+ get activeCount(){
+  if(!this.capillary.islands.length)return this.count;
+  let n=this.count;
+  for(const g of this.parts.values())if(g.capillary&&!g.grip)for(const p of g.packets){
+   if(p.resting&&!p.sphereHeld&&p.body.isSleeping())n--;
+  }
+  return n;
+ }
  addPackets(sim,key,material,packets,groundTool=false,id=key+'/'+material.id,capillary=material.phase==='granular'&&material.moisture>.001){
-  if(this.count+packets.length>768)throw Error('This physics preview exceeds the 768 loose parcel budget.');
+  if(this.activeCount+packets.length>768)throw Error('This physics preview exceeds the 768 loose parcel budget.');
   const {R,world}=sim,kind=looseKind(material);
   const group={key,material,kind,capillary,wet:material.moisture,packets,groundTool,age:0,radius:packets[0].radius};this.parts.set(id,group);
   for(const p of packets){
@@ -86,6 +96,23 @@ export class LooseMatter{
   const {world,sea,wind}=sim;
   const countBefore=this.count;
   this.capillary.step(this.parts.values(),dt,(x,z)=>this.groundHeight(sim,x,z));
+  // Static friction carries steady buoyancy on the bed. Check the foot
+  // and rotate a second probe through the pile for passing waves.
+  if(sim.pondSea)for(const island of this.capillary.islands){
+   const foot=island.support;
+   if(!foot?.resting)continue;
+   island.wash=false;
+   for(const p of [foot,island.packets[sim.steps%island.packets.length]]){
+    const {x,y,z}=p.position,level=sim.pondSea.height(x,z);
+    if(level<=y-p.radius)continue;
+    const flow=sim.pondSea.flow(x,z),speed=Math.hypot(flow.x,flow.y,flow.z);
+    const fraction=Math.min(1,.5+(level-y)/(2*p.radius));
+    const ratio=sim.pondDensity/island.material.density*fraction;
+    const load=ratio*(2+.45*speed)*speed;
+    const resistance=Math.max(0,1-ratio)*Math.abs(world.gravity.y)*(.35*island.material.friction+.35*p.adhesion);
+    if(ratio>=1||load>resistance){island.wash=true;break;}
+   }
+  }
   const wx=Math.cos(wind.heading*Math.PI/180),wz=Math.sin(wind.heading*Math.PI/180);
   for(const [id,g] of this.parts){
    g.age+=dt;
@@ -93,7 +120,9 @@ export class LooseMatter{
    const shear=Math.max(0,wind.speed-entrainment(m)-32*((g.surfaceMoisture??m.moisture)-m.moisture)),packets=g.packets;
    const pressure=liquid?Math.min(8,3.5/(1+m.viscosity)):0;
    for(let i=packets.length-1;i>=0;i--){
-    const p=packets[i],r=p.radius,pos=p.position.copy(p.body.translation()),v=p.body.linvel();
+    const p=packets[i],r=p.radius;
+    if(p.resting&&!shear&&!sea&&!p.island.wash)continue;
+    const pos=p.position.copy(p.body.translation()),v=p.body.linvel();
     if(p.leavingCut){
      const floor=this.groundHeight(sim,pos.x,pos.z)+r;
      if(!g.grip||pos.y>=floor+.01){
@@ -192,7 +221,11 @@ export class LooseMatter{
    if((g.groundTool||g.fromMelt)&&!packets.length)this.parts.delete(id);
   }
   if(this.count!==countBefore){
-   for(const island of this.capillary.islands)island.packets=island.packets.filter(p=>p.body.isValid());
+   for(const island of this.capillary.islands){
+    island.packets=island.packets.filter(p=>p.body.isValid());
+    if(island.population!==island.packets.length)island.cached=false;
+   }
+   for(const [key,{a,b}] of this.capillary.links)if(!a.body.isValid()||!b.body.isValid())this.capillary.links.delete(key);
    this.capillary.islands=this.capillary.islands.filter(i=>i.packets.length);
   }
   this.bedTime+=dt;
@@ -296,6 +329,7 @@ export class DuneContacts{
     for(let i=0;i<=n;i++)for(let j=0;j<=n;j++)heights[i*(n+1)+j]=sim.matter.groundHeight(sim,tx*L+i*L/n,tz*L+j*L/n);
    }
    if(old){
+    if(old.bedSamples&&heights.every((h,i)=>h===old.bedSamples[i]))continue;
     // A sleeping object on an excavated support must resume falling.
     sim.world.contactPairsWith(old,other=>other.parent()?.wakeUp());
     old.setShape(new R.Heightfield(n,n,heights,scale));
@@ -303,6 +337,7 @@ export class DuneContacts{
    else{const [x,z]=key.split(',').map(Number);
     this.tiles.set(key,sim.world.createCollider(R.ColliderDesc.heightfield(n,n,heights,scale).setTranslation((x+.5)*L,0,(z+.5)*L).setCollisionGroups(0x0004ffff)
      .setFriction(sim.groundMaterial.friction).setRestitution(sim.groundMaterial.restitution),sim.ground));}
+   this.tiles.get(key).bedSamples=heights;
   }
   for(const [key,tile] of this.tiles)if(!needed.has(key)){sim.world.removeCollider(tile,false);this.tiles.delete(key);this.localVersions.delete(key);this.substrates.delete(key);}
   this.version=version;

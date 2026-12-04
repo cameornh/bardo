@@ -114,7 +114,7 @@ export function releaseMelt(sim,r){
  if(!ready.size)return;
  // Reserve space before changing any bonds. A saturated simulation keeps the
  // hot solid intact and retries after existing parcels have left the pool.
- let slots=768-matter.count-(sim.heldChunk?.loose?18:0);
+ let slots=768-matter.activeCount-(sim.heldChunk?.loose?18:0);
  if(slots<ready.size*4)return;
  let records=[r];
  if(ready.size<zones.size){

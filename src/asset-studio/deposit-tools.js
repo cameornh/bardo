@@ -24,7 +24,7 @@ export function disturbDeposit(sim,bed,point,force=null,radius=1.65*BED_CELL){
   samples.push({cell,packet:{position,volume,radius:r,material:m,owner:cell.owner,gripOffset:position.clone().sub(point)}});
   total+=volume;
  }
- if(!samples.length||sim.matter.count+samples.length>768)return false;
+ if(!samples.length||sim.matter.activeCount+samples.length>768)return false;
  const key='handful-'+(++sim.chunkSerial);
  const group=sim.matter.addPackets(sim,key,m,samples.map(s=>s.packet),true,key);
  const state=surfaceState(m,key,point.clone(),4*total**(2/3),total*m.density);

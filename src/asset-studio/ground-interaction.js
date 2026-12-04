@@ -33,7 +33,7 @@ export function liftGround(sim,point,radius){
  const wet=Math.min(1,Math.max(m.moisture||0,soil,skin?.water/Math.max(1e-8,skin?.mass)||0));
  const damp=radius&&m.phase==='granular'&&wet>.001;
  const count=damp?Math.max(8,Math.min(18,Math.round(8+radius*12))):(sim.sandTerrain?8:18);
- if(sim.heldChunk||sim.heldDeposit||sim.chunks.size>=32||loose&&sim.matter.count+count>768)return false;
+ if(sim.heldChunk||sim.heldDeposit||sim.chunks.size>=32||loose&&sim.matter.activeCount+count>768)return false;
  const c=excavate(sim,point,.32,radius);if(!c)return false;
  const key='ground-'+(++sim.chunkSerial),R=sim.R;
  if(damp){
@@ -152,7 +152,7 @@ export function strikeGround(sim,point,force,water=sim.sea,waterMaterial=null){
  }
  if(looseKind(m)===1||m.phase==='gas'){
   if(force<=CELL*CELL*m.cohesion)return true;
-  if(sim.matter.count+(sim.sandTerrain?8:18)*(sim.heldChunk?.loose?2:1)>768)return false;
+  if(sim.matter.activeCount+(sim.sandTerrain?8:18)*(sim.heldChunk?.loose?2:1)>768)return false;
   const depth=Math.min(.3,.15*Math.sqrt(force/5000));
   const cut=excavate(sim,point,depth);if(!cut)return false;
   if(sim.sandTerrain){

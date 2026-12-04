@@ -9,7 +9,46 @@ export function capillaryStrength(wet,memory){
 }
 export class CapillarySand{
  constructor(){this.links=new Map();this.serial=0;this.islands=[];}
+ // Keep sleeping islands and their bridges intact. Include nearby sleepers
+ // in the solve when another scoop approaches so contacts can weld across edits.
+ restingIslands(groups,groundHeight){
+  const candidates=new Set(),moving=[];
+  for(const g of groups)if(g.capillary)for(const p of g.packets){
+   const island=p.island;
+   if(island&&!candidates.has(island)){
+    candidates.add(island);island.present=0;island.cached=true;
+   }
+   if(island)island.present++;
+   if(!island||!p.resting||g.grip||p.sphereHeld||p.held||Math.abs(p.lastWet-(g.surfaceMoisture??g.wet))>.001||!p.body.isSleeping()){
+    if(island)island.cached=false;
+    else moving.push(p);
+   }
+  }
+  for(const island of candidates){
+   const p=island.support;
+   if(!island.cached||island.present!==island.population||!p||!groundHeight||
+      p.position.y-groundHeight(p.position.x,p.position.z)>p.radius*1.08){
+    island.cached=false;
+    for(const grain of island.packets)moving.push(grain);
+   }
+  }
+  for(const p of moving)p.position.copy(p.body.translation());
+  const resting=[];
+  for(const island of candidates)if(island.cached){
+   const b=island.bounds;
+   for(const p of moving){
+    const d=1.6*(island.radius+p.radius),{x,y,z}=p.position;
+    if(x>=b.x0-d&&x<=b.x1+d&&y>=b.y0-d&&y<=b.y1+d&&z>=b.z0-d&&z<=b.z1+d){
+     island.cached=false;break;
+    }
+   }
+   if(island.cached)resting.push(island);
+  }
+  return resting;
+ }
  step(groups,dt,groundHeight){
+  groups=Array.from(groups);
+  const resting=this.restingIslands(groups,groundHeight);
   const grains=[];
   let largest=0;
   for(const g of groups){
@@ -19,6 +58,7 @@ export class CapillarySand{
    const strength=capillaryStrength(wet,g.memory);
    if(g.soundMaterial?.moisture!==wet)g.soundMaterial={...g.material,moisture:wet};
    for(const p of g.packets){
+    if(p.island?.cached)continue;
     if(p.lastWet!==wet){
      const c=p.body.collider(0);
      c.setFriction(g.material.friction+1.25*strength.adhesion);
@@ -33,7 +73,8 @@ export class CapillarySand{
     largest=Math.max(largest,p.radius);grains.push(p);
    }
   }
-  if(!grains.length){this.links.clear();this.islands=[];return;}
+  if(!grains.length&&resting.length===this.islands.length)return;
+  if(!grains.length&&!resting.length){this.links.clear();this.islands=[];return;}
   const buckets=new Map(),cell=largest*2.6,root=p=>{
    while(p.root!==p){p.root=p.root.root;p=p.root;}return p;
   };
@@ -41,6 +82,7 @@ export class CapillarySand{
   // across scoop boundaries, including when one handful lands on another.
   const active=new Set(grains);
   for(const [key,link] of this.links){
+   if(link.a.island?.cached&&link.b.island?.cached)continue;
    const {a,b}=link,dist=a.position.distanceTo(b.position),span=a.radius+b.radius;
    const adhesion=Math.min(a.adhesion,b.adhesion);
    if(!active.has(a)||!active.has(b)||a.held!==b.held||dist>link.rest+span*(.06+.53*adhesion)||adhesion<.001){
@@ -95,14 +137,23 @@ export class CapillarySand{
   this.islands=[...islands.values()];
   // Let supported piles sleep together once residual contact corrections
   // dominate their motion. Recheck support even while asleep after digging.
-  for(const {packets} of this.islands){
+  for(const island of this.islands){
+   const {packets}=island;
+   island.population=packets.length;
    let quiet=Infinity,supported=false,asleep=true;
    for(const p of packets){
-    if(!supported&&groundHeight&&p.position.y-groundHeight(p.position.x,p.position.z)<=p.radius*1.08)supported=true;
+    if(!supported&&groundHeight&&p.position.y-groundHeight(p.position.x,p.position.z)<=p.radius*1.08){supported=true;island.support=p;}
     if(!p.body.isSleeping())asleep=false;
     quiet=Math.min(quiet,p.held||p.speed2>(.035+.12*p.adhesion)**2?0:(p.quiet??0)+dt);
    }
    if(!supported)quiet=0;
+   if(quiet>.32){
+    const b=island.bounds={x0:Infinity,y0:Infinity,z0:Infinity,x1:-Infinity,y1:-Infinity,z1:-Infinity};
+    for(const {position:{x,y,z}} of packets){
+     b.x0=Math.min(b.x0,x);b.y0=Math.min(b.y0,y);b.z0=Math.min(b.z0,z);
+     b.x1=Math.max(b.x1,x);b.y1=Math.max(b.y1,y);b.z1=Math.max(b.z1,z);
+    }
+   }
    for(const p of packets){
     p.quiet=quiet;
     if(!supported&&p.resting)p.body.wakeUp();
@@ -110,5 +161,6 @@ export class CapillarySand{
     if(p.resting&&!asleep)p.body.sleep();
    }
   }
+  this.islands.push(...resting);
  }
 }

@@ -14,6 +14,10 @@ export function sandGrip(contact,radius,mass,roughness=.65){
 export function sandSupport(islands,x,z,bed,heightAt,ceiling,groundId){
  let best=null;
  for(const island of islands){
+  if(island.cached){
+   const b=island.bounds,d=3.23*island.radius;
+   if(x<b.x0-d||x>b.x1+d||z<b.z0-d||z>b.z1+d)continue;
+  }
   let column;
   let top=-Infinity,base=Infinity,step=Infinity,apron=0;
   for(const p of island.packets){
