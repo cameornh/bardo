@@ -36,6 +36,9 @@ test('wrack landing, consumer exclusion and shortage have distinct effects',t=>{
  assert.ok(pulse.birdForaging.peak>excluded.birdForaging.peak && pulse.birdForaging.peakHour>=pulse.localHoppers.peakHour);
  assert.ok(pulse.birdIntake.peakHour>pulse.hoppers.peakHour);
  assert.ok(pulse.crabIntake.peak>0 && pulse.birdIntake.peak>excluded.birdIntake.peak);
+ assert.ok(pulse.localCrabs.peak>0 && pulse.localCrabs.peakHour>pulse.localHoppers.peakHour);
+ assert.equal(excluded.crabHoppers.max,0);
+ assert.ok(scarcity.crabHoppers.peak<0 && scarcity.crabMoleCrabs.peak>0 && scarcity.crabIntake.peak<0);
  assert.ok(pulse.guano.peak>excluded.guano.peak && pulse.crabForaging.peak>0);
  assert.ok(pulse.nutrients.peak>0 && pulse.vigor.peak>0);
  assert.ok(scarcity.hoppers.peak<0 && scarcity.birdForaging.peak<0);

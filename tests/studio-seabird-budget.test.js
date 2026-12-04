@@ -97,17 +97,23 @@ test('save and reload preserve cohorts, local shares and prepaid meals including
 
 test('annual seabird balances close through breeding, food competition and storms',t=>{
  const e=world();
- let max=0,maxHopper=0;
+ let max=0,maxHopper=0,maxCrab=0;
  for(let day=1;day<=365;day++){
   for(const hour of [0,12])advance(e,day,hour,12,day===145);
+  maxCrab=Math.max(maxCrab,Math.abs(e.ghostCrabBalance()));
+  assert.ok(e.guilds.ghostCrabs>.02 && e.guilds.ghostCrabs<5);
   maxHopper=Math.max(maxHopper,Math.abs(e.hopperBalance()));
   for(const k in e.seabirdBudgets){
    assert.ok((k==='shorebirds'?e.guilds[k]>=.02:e.guilds[k]>.02) && e.guilds[k]<5);
    for(const v of Object.values(e.seabirdBalance(k)))max=Math.max(max,Math.abs(v));
   }
  }
- t.diagnostic('Maximum daily residual '+max+', hoppers '+maxHopper);
+ t.diagnostic('Maximum daily residual '+max+', hoppers '+maxHopper+', ghost crabs '+maxCrab);
  close(maxHopper);
+ close(maxCrab);
+ close(e.ghostCrabBudget.background.beachHoppers,e.hopperBudget.background.ghostCrabs);
+ close(e.ghostCrabBudget.gullCatches,e.seabirdBudgets.laughingGulls.background.ghostCrabs);
+ assert.ok(e.ghostCrabBudget.gullCatches>0);
  for(const k of ['ghostCrabs','dunePredators','shorebirds','laughingGulls']){
   const eaten=e.hopperBudget.background[k];
   assert.ok(eaten>0,k);

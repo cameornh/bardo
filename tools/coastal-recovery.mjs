@@ -20,7 +20,7 @@ export function advance(e,day,hour,h,storm=0){
 }
 export function residuals(e){
  const {wrackError,litterError}=e.shoreBalance();
- return {hoppers:Math.abs(e.hopperBalance()),wrack:Math.abs(wrackError),litter:Math.abs(litterError),marine:Math.abs(e.marineBalance()),
+ return {ghostCrabs:Math.abs(e.ghostCrabBalance()),hoppers:Math.abs(e.hopperBalance()),wrack:Math.abs(wrackError),litter:Math.abs(litterError),marine:Math.abs(e.marineBalance()),
   migration:Math.max(...Object.values(e.migration).map(c=>Math.abs(c.mass+c.exports+c.waste-c.imports-c.meals)))};
 }
 export function census(e){
@@ -99,10 +99,10 @@ export function compareYears(control,trial){
 // Feeding potential, not a count of attacks. Local substrate and regional
 // populations are reported separately to expose differences in scale.
 function measure(e){
- const {intake}=feedingRates(e.resources,e.guilds,e,.25);
- const effort=k=>e.guilds[k]*foodSupply(e,k,undefined,site);
+ const {intake,crabMeals}=feedingRates(e.resources,e.guilds,e,.25);
+ const effort=k=>(e.guilds[k]-.02)*foodSupply(e,k,undefined,site);
  return {wrack:e.foodAt('wrack',site),regionalWrack:e.resources.wrack,
-  crabIntake:intake.ghostCrabs*e.guilds.ghostCrabs,birdIntake:intake.shorebirds*(e.guilds.shorebirds-.02),
+  crabIntake:Object.values(crabMeals).reduce((a,b)=>a+b,0),crabHoppers:crabMeals.beachHoppers,crabMoleCrabs:crabMeals.moleCrabs,localCrabs:e.foodAt('ghostCrabs',site),birdIntake:intake.shorebirds*(e.guilds.shorebirds-.02),
   mineralization:e.fluxes.wrackMineralization,
   localHoppers:e.foodAt('beachHoppers',site),hoppers:e.guilds.beachHoppers,crabForaging:effort('ghostCrabs'),
   birdForaging:(e.guilds.shorebirds-.02)*foodSupply(e,'shorebirds',undefined,site),guano:e.fluxes.guanoInput,

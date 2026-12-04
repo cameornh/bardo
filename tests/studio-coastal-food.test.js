@@ -483,6 +483,8 @@ test('a wild ghost crab approaches a stranded float, loses access on refloat and
  assert.match(crab.stateLabel,/scavenging stranded man/);
  assert.ok(e.energyFlow.drifterPredation>0 && crab.satiation>.15);
  assert.equal(e.consumeDrifter(v,crab),0);
+ close(e.ghostCrabBudget.observed[v.speciesId+'.'+v.stage],e.energyFlow.drifterPredation);
+ close(e.ghostCrabBalance(),0);
  checkMeals(e);
 });
 
@@ -509,4 +511,22 @@ test('a surviving baitfish changes course and resumes normal swimming after the 
  for(let i=0;i<120;i++)sim.step(.015,land,null,null,e);
  assert.doesNotMatch(f.stateLabel,/sting|tentacles/);
  assert.ok(f.alive && f.speed>.25);
+});
+
+test('a hungry ghost crab changes pursuit when nearby hoppers become scarce',()=>{
+ for(const scarce of [false,true]){
+  const land=new Wetland(2187),sim=new CoastalFaunaSim(2187),e=island();
+  sim.spawnSector(0,land,'gulf');
+  const find=id=>sim.agents.find(a=>a.speciesId===id);
+  const crab=find('ghost-crab'),hopper=find('beach-hopper'),mole=find('mole-crab');
+  Object.assign(crab,{rank:0,alertStage:0,hunger:.85,energy:.35,satiation:.15,fatigue:0,fear:0});
+  const {x,z}=crab;
+  Object.assign(hopper,{rank:0,x:x+.55,z,airY:0});
+  Object.assign(mole,{rank:0,x:x-.6,z});
+  sim.agents=[crab,hopper,mole];
+  sim.sectorRecords.get(here).visitors=[];
+  if(scarce)e.transfer('beachHoppers',null,.93/PATCH_COUNT,0,undefined,here);
+  sim.step(.01,land,null,{height:()=>land.height(x,z)-2},e);
+  assert.ok(scarce?crab.vx<0:crab.vx>0,crab.stateLabel);
+ }
 });

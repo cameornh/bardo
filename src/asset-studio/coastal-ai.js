@@ -1187,8 +1187,6 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
    const rainShelter = !isPlaced && rainInt > 0.52;
    const wantBurrowRest = !isPlaced && (cyberGhost.activeDrive === 'rest' || localW.saltation > 0.58 || thermalShelter || rainShelter || ((a.activity ?? 1) < 0.55 && a.energy > 0.58));
    a.stateTimer -= dt;
-   const wrackWeight = ecology ? clamp(1.15 - (ecology.foodAt?.("wrack",a.foodSector)??ecology.resources.wrack) * 0.55, 0.2, 1.0) : 0.45;
-   const preferMole = wrackWeight > 0.68;
    let best = null, bestD2 = isPlaced ? 36 : 120, bestIsCarcass = false;
    if (!wantBurrowRest && carcasses?.length) {
     for (let i = 0; i < carcasses.length; i++) {
@@ -1206,16 +1204,20 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
      if(d2<Math.min(9,bestD2)){bestD2=d2;best=stranded=v;bestIsCarcass=false;}
     }
    }
-   const preyLists = preferMole ? [localMoleCrabs, localHoppers, localDunePrey] : [localHoppers, localMoleCrabs, localDunePrey];
    if (!wantBurrowRest && !best) {
-    for (let li = 0; li < preyLists.length; li++) {
-     const list = preyLists[li];
+    // Compare distance and local diet share together. Changing the order of
+    // the lists alone still selects the closest prey regardless of supply.
+    const diet=dietFor('ghostCrabs');
+    let bestScore=Infinity;
+    for (const list of [localHoppers,localMoleCrabs,localDunePrey]) {
      if (!list?.length) continue;
-     for (let i = 0; i < list.length; i++) {
-      const p = list[i];
-      if (p === a || !canHunt(a, p, ctx.ecology) || (p.airY || 0) > 0.08) continue;
+     for (const p of list) {
+      if (p === a || !canHunt(a, p, ecology) || (p.airY || 0) > 0.08) continue;
       const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
-      if (d2 < bestD2) { bestD2 = d2; best = p; }
+      if(d2 >= (isPlaced ? 36 : 120))continue;
+      const stock=ecology?.foodAt?.(p.guild,p.foodSector??a.foodSector)??1;
+      const score=d2/(.1+(diet[p.guild]??0)*availability(stock));
+      if(score<bestScore){bestScore=score;bestD2=d2;best=p;}
      }
     }
    }
@@ -1267,7 +1269,7 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
      a.vz = lerp(a.vz, (dz / d) * walkSpd, Math.min(1, dt * 4.5));
      a.yaw = advanceSidewaysYaw(a.yaw, a.vx, a.vz, dt);
      a.state = d < 0.9 ? 'lunging' : 'foraging';
-     a.stateLabel = stranded?'approaching stranded man o’ war':raid?'approaching exposed brood':bestIsCarcass ? 'approaching stranded carcass' : (preferMole ? 'stalking swash mole crabs' : 'foraging wrack hoppers');
+     a.stateLabel = stranded?'approaching stranded man o’ war':raid?'approaching exposed brood':bestIsCarcass ? 'approaching stranded carcass' : (best.guild==='moleCrabs' ? 'stalking swash mole crabs' : 'foraging wrack prey');
     }
    } else {
     if (a.stateTimer <= 0) {
