@@ -1,3 +1,4 @@
+import {takeBite} from './coastal-carrion.js';
 import {insectMass} from './coastal-insects.js';
 import {isFlier,gnatsPerSector,fliesPerSector} from './coastal-fliers.js';
 import {baitYield} from './coastal-baitfish.js';
@@ -765,7 +766,8 @@ function scavenge(ctx, scavenger, car, dtStep) {
  if (ctx.scavengeCarcass) return ctx.scavengeCarcass(scavenger, car, dtStep);
  if (!car || car.nutrition <= 0.01) return 0;
  const request = Math.min(car.nutrition,dtStep*.22);
- const bite=ctx.ecology?.consumeRemains?.(car,request,scavenger.guild)??request;
+ const bite=ctx.ecology?.consumeRemains?takeBite(ctx.ecology,car,scavenger.guild,request):request;
+ if(!(bite>0))return 0;
  if(!ctx.ecology?.consumeRemains)car.nutrition-=bite;
  scavenger.satiation = Math.min(1, (scavenger.satiation ?? 0.3) + bite);
  scavenger.energy = Math.min(1, scavenger.energy + bite * 0.35);

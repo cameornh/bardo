@@ -1,3 +1,4 @@
+import {addRemains,advanceRemains,prioritizeRemains} from './coastal-carrion.js';
 import {strandMouths} from './coastal-hoppers.js';
 import {shoreMouths,bedMouths,countBedGrazer} from './coastal-crab-budget.js';
 import {gnatsPerSector,fliesPerSector} from './coastal-fliers.js';
@@ -307,6 +308,7 @@ export class CoastalFaunaSim {
   this.land = null;
   this.placedLinks = [];
   this.carcasses = [];
+  this.hiddenRemains = [];
   this._recruitClock = 0;
   this.bioHours = 0;
   this.archive = new Map();
@@ -355,7 +357,7 @@ export class CoastalFaunaSim {
 
  populationSnapshot() {
   return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,
-   ecology:this.ecology?.snapshot(),carcasses:this.carcasses,climate:this.land?.climate,archive:[...this.archive],
+   ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],
    active:[...this.loadedSectors].map(key=>[key,rememberSector(this,key)])});
  }
 
@@ -370,6 +372,7 @@ export class CoastalFaunaSim {
   this.ecology=ecology;
   if(state.ecology)ecology.restore(state.ecology);
   this.carcasses=structuredClone(state.carcasses??[]);
+  this.hiddenRemains=structuredClone(state.hiddenRemains??[]);
   this.archive=new Map([...state.archive,...state.active]);
   for(const [key] of state.active){
    const [band,index]=key.split(':');
@@ -519,6 +522,7 @@ export class CoastalFaunaSim {
   this.nextId = 1;
   this.agents.length = 0;
   this.carcasses.length = 0;
+  this.hiddenRemains.length = 0;
   this._recruitClock = 0;
   this.bioHours = 0;
   this.archive = new Map();
@@ -587,6 +591,7 @@ export class CoastalFaunaSim {
    this._rebuildGlobalAux();
    changed = true;
   }
+  if(changed)prioritizeRemains(this);
   return changed;
  }
 
@@ -1401,6 +1406,7 @@ export class CoastalFaunaSim {
    const dt = clamp(dtSec || 0, 0, 0.08);
    this.ecology=ecology;
    const elapsedHours=ecology ? Math.max(0,ecology.ecoHours-this.bioHours) : dt*.08;
+   advanceRemains(this,dt,elapsedHours);
    this.bioHours+=elapsedHours;
    this.syncCalendar(activeLand);
    this.time += dt;
@@ -1741,14 +1747,14 @@ export class CoastalFaunaSim {
      const bedAtDead = activeLand.height(dead.x, dead.z);
      const terrestrial = bedAtDead >= seaLevel - 0.02;
      const sector=dead.foodSector??dead.sectorKey;
-     const request=terrestrial && cause!=='predation' && this.carcasses.length<24
+     const request=terrestrial && cause!=='predation'
       ?clamp((dead.len||.08)*3.5,.25,.8):0;
      const chick=dead.natalSite?.plan.type==='nest' && dead.natalSite.phase==='young';
      const nutrition=chick ? ecology?.recordChickDeath?.(dead.guild,dead.natalSite.parent.sectorKey,request)??0
       : ecology?.recordDeath?.(dead.guild,cause,terrestrial,sector,request)??request;
      if (nutrition>0) {
       const supY = groundSupportHeight(activeLand, dead.x, dead.z, 0.04);
-      this.carcasses.push({
+      addRemains(this,{
        x: dead.x,
        y: supY + 0.008,
        z: dead.z,
@@ -1847,7 +1853,7 @@ export class CoastalFaunaSim {
    }
 
    fishNeighborhood.prepared=null;
-   // Prune dead agents, append births, decay carcasses, and run open-coast larval recruitment
+   // Prune dead agents, append births, and run open-coast larval recruitment
    let hadDead = false;
    for (let i = 0; i < this.agents.length; i++) {
     if (this.agents[i].alive === false) { hadDead = true; break; }
@@ -1855,16 +1861,6 @@ export class CoastalFaunaSim {
    if (hadDead) this.agents = this.agents.filter(a => a.alive !== false);
    if (newBirths.length) {
     for (let i = 0; i < newBirths.length; i++) this.agents.push(newBirths[i]);
-   }
-   for (let i = this.carcasses.length - 1; i >= 0; i--) {
-    const car = this.carcasses[i];
-    const decayTime=Math.max(dt,elapsedHours/.08);
-    car.ttl -= decayTime;
-    const decay=decayTime*.004;
-    const loss=car.ttl<=0 || car.nutrition-decay<=.01 ? car.nutrition : decay;
-    if(ecology?.consumeRemains)ecology.consumeRemains(car,loss);
-    else car.nutrition-=loss;
-    if (car.nutrition <= 0.01 || car.ttl <= 0) this.carcasses.splice(i, 1);
    }
    this._recruitClock += elapsedHours;
    if(this._recruitClock>=.5){
