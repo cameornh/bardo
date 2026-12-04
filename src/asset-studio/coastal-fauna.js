@@ -1590,14 +1590,14 @@ export class CoastalFaunaSim {
    }
 
    const nearList = (kind, agent) => {
-    const sk = agent.sectorKey;
+    const sk = agent.sectorKey ?? agent.foodSector;
     const nMap = this._nearBySector[kind];
-    if (nMap && sk) {
+    if (nMap && sk && sectorMeta.has(sk)) {
      const cached = nMap.get(sk);
      if (cached) return cached;
     }
-    const out = this._scratch[kind];
-    if (!out) return null;
+    if (!nMap) return null;
+    const out = (this._scratch ??= {})[kind] ??= [];
     out.length = 0;
     const bMap = this._buckets[kind];
     const b = agent.band || 'gulf';
@@ -1716,6 +1716,9 @@ export class CoastalFaunaSim {
    for (let i = 0; i < this.agents.length; i++) {
     const a = this.agents[i];
     if (a.alive === false) continue;
+    if(a.speciesId==='baitfish'){
+     a.swimFromX=a.x; a.swimFromY=a.y; a.swimFromZ=a.z;
+    }
     a.age=(a.age??0)+elapsedHours;
     if(a.lifeStage==='juvenile' && !a.natalSite && a.growth<1 && a.energy>.5){
      a.growth=Math.min(1,a.growth+elapsedHours/(.15*a.maxAge));

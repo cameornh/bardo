@@ -63,7 +63,7 @@ function poolIndex(f,protectedKeys,driver){
   const adjacent=Math.max(Math.abs((f.cells[c.left]?.weight??rest)-rest),
                           Math.abs((f.cells[c.right]?.weight??rest)-rest));
   const incoming=Math.abs((driver?.cells[key]?.weight??upstream)-upstream);
-  const score=(c.paid||c.hunts?.paid||c.mouseHunts?.paid?PATCH_COUNT:0)+Math.max(Math.abs(c.weight-rest),.25*adjacent,incoming);
+  const score=(c.meal?.paid||c.paid||c.hunts?.paid||c.mouseHunts?.paid?PATCH_COUNT:0)+Math.max(Math.abs(c.weight-rest),.25*adjacent,incoming);
   if(score<best-1e-12){best=score;index=i;}
  }
  return index;
@@ -207,7 +207,7 @@ export function advanceHabitat(eco,sources,step,prepare){
  // Resolve recent observed losses first, then food gradients and older history.
  for(const source of sources){
   const f=fields[source];
-  if(f && stages.has(source))for(const k of f.keys)if((f.cells[k].paid||f.cells[k].hunts?.paid||f.cells[k].mouseHunts?.paid) && keys.size<PATCH_COUNT/2)keys.add(k);
+  if(f && stages.has(source))for(const k of f.keys)if((f.cells[k].meal?.paid||f.cells[k].paid||f.cells[k].hunts?.paid||f.cells[k].mouseHunts?.paid) && keys.size<PATCH_COUNT/2)keys.add(k);
  }
  for(const source of sources){
   const f=fields[source];
@@ -262,6 +262,24 @@ export function advanceHabitat(eco,sources,step,prepare){
    f.sum+=cell.weight;
   }
  }
+}
+
+// A local meal reduces appetite independently of hazards such as drying.
+export function creditMeal(eco,source,key,amount){
+ const f=eco.foodPatches[source]??={keys:[],cells:{},sum:0};
+ const cell=track(f,key,eco.seed);
+ const meal=cell.meal??={paid:0,remaining:.25};
+ meal.paid+=amount*PATCH_COUNT;
+}
+export function paidIntake(eco,source,key,h,demand){
+ const cell=key && eco.foodPatches[source].cells[key];
+ if(!cell?.meal)return 0;
+ const meal=cell.meal, paid=Math.min(meal.paid,demand);
+ meal.paid-=paid;
+ meal.remaining-=h;
+ if(meal.remaining<=0||meal.paid<=0)delete cell.meal;
+ eco.energyFlow.replacedFeeding+=paid/PATCH_COUNT;
+ return paid;
 }
 
 // A real capture or fatal stranding substitutes for the matching modeled

@@ -1,6 +1,6 @@
 import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
 import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
-import {changeFood,localStock,mixFood,takeStage} from './coastal-food.js';
+import {changeFood,creditMeal,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
 import {dietFor,feedingRates} from './coastal-diets.js';
 import {advanceMigration,initialMigration,visitorMeal} from './coastal-migration.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
@@ -81,7 +81,7 @@ export class CoastalEcologySim {
   this.mealCredits={};
   this.grazerExposure=0;
   this.energyFlow = {nestEggs:0,eggsTaken:0,chicksTaken:0,breedingCost:0,careCost:0,provisioned:0,pollination:0,mouseInsects:0,seedMeals:0,spiderMeals:0,snakeMeals:0,germination:0,stageRecycled:0,stageExported:0,
-   insectGrazing:0,insectPredation:0,drifterFeeding:0,drifterStranding:0,replacedStranding:0,replacedFeeding:0, deposited:0, carrion:0, guano:0, captures: 0, births: 0, deaths: 0, carcassRecycle: 0, hatchlings: 0, immigrants: 0, emigrants: 0,
+   insectGrazing:0,insectPredation:0,drifterFeeding:0,drifterStranding:0,drifterArrivals:0,drifterEmigration:0,drifterRespiration:0,replacedStranding:0,replacedFeeding:0, deposited:0, carrion:0, guano:0, captures: 0, births: 0, deaths: 0, carcassRecycle: 0, hatchlings: 0, immigrants: 0, emigrants: 0,
    withdrawn: 0, assimilated: 0, recycled: 0, exported: 0, stranded: 0, litter: 0, mineralized: 0, washedOut: 0};
   this.resources = {
    wrack: 1.0,
@@ -833,6 +833,24 @@ export class CoastalEcologySim {
   this.energyFlow.drifterStranding+=amount;
   this.energyFlow.withdrawn+=amount;
   this._distribute(amount,null,0,sector);
+  return amount;
+ }
+
+ recordDrifterCapture(id,stage,sector,requested){
+  if(!this.drifters[id]||!sector||!(requested>0)||!['adult','young'].includes(stage))return 0;
+  const source=id+'.'+stage, stock=localStock(this,source,sector);
+  if(!(stock>0))return 0;
+  const amount=-changeFood(this,'baitfish',sector,-requested);
+  if(!(amount>0))return 0;
+  // Stage equivalents match stranding. Recycle any surplus at saturation.
+  const units=stage==='adult'?.02:.006;
+  const gain=units*changeFood(this,source,sector,Math.min(.35*amount/units,Math.max(0,1-stock)/PATCH_COUNT));
+  creditMeal(this,source,sector,amount);
+  this.energyFlow.captures++;
+  this.energyFlow.drifterFeeding+=amount;
+  this.energyFlow.withdrawn+=amount;
+  this.energyFlow.assimilated+=gain;
+  this._distribute(amount,null,0,sector,gain,true);
   return amount;
  }
 

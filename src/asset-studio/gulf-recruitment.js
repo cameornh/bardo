@@ -1,4 +1,4 @@
-import {advanceHabitat,recycleStage,remainingLoss,stageKeys} from './coastal-food.js';
+import {advanceHabitat,paidIntake,recycleStage,remainingLoss,stageKeys} from './coastal-food.js';
 // Offshore supply, growth and loss in the nearshore population. This is
 // evaluated once for the island, independent of streamed visual sectors.
 // Seasonal peaks from Robinson & Graham (2013), doi:10.4319/lo.2013.58.1.0235.
@@ -27,18 +27,33 @@ export function advanceDrifters(eco,h,f){
    const edible=Math.max(0,prey-.02);
    const abundance=.3*young+adult;
    const demand=.004*dt*abundance;
-   const intake=Math.min(edible,demand*edible/(.4+edible)*(sailing?1:1.12-.24*f.daylight));
-   const food=demand>0?Math.min(1,intake/demand):0;
-   const growth=.11*food*young;
+   const paid=paidIntake(eco,stages[0],key,h,.004*dt*.3*young)
+    +paidIntake(eco,stages[1],key,h,.004*dt*adult);
+   const intake=Math.min(edible,Math.max(0,demand-paid)*edible/(.4+edible)*(sailing?1:1.12-.24*f.daylight));
+   const food=demand>0?Math.min(1,(paid+intake)/demand):0;
+   // An observed catch already paid for tissue and waste at contact.
+   // It relieves hunger but cannot fund a second gain in body mass.
+   const growth=Math.min(.11*dt*food*young,.35*intake/(.02-.006),young);
+   const respiration=.45*intake;
+   const waste=intake-respiration-(.02-.006)*growth;
+   const recruits=.06*dt*arrivals*Math.max(0,1-young);
+   const immigrants=.035*dt*arrivals*Math.max(0,1-adult);
    const deaths=.012+.034*(1-food);
    const small=remainingLoss(eco,stages[0],key,h,dt*stranding*young,.006);
    const large=remainingLoss(eco,stages[1],key,h,dt*stranding*adult,.02);
-   const beached=.006*small+.02*large;
-   const debris=beached+.02*dt*(deaths*abundance+.038*adult);
+   const lostYoung=Math.min(young-growth,small+dt*deaths*young);
+   const lostAdult=Math.min(adult,large+dt*(deaths+.038)*adult);
+   const beached=.006*Math.min(small,lostYoung)+.02*Math.min(large,lostAdult);
+   const nextYoung=young+recruits-growth-lostYoung;
+   const nextAdult=adult+growth+immigrants-lostAdult;
+   const excess=.006*Math.max(0,nextYoung-1)+.02*Math.max(0,nextAdult-1);
    row[0]-=intake;
-   row[1]=Math.max(0,Math.min(1,young+dt*(.06*arrivals*(1-young)-growth-deaths*young)-small));
-   row[2]=Math.max(0,Math.min(1,adult+dt*(growth+.035*arrivals-(deaths+.038)*adult)-large));
-   row[3]=recycleStage(eco,litter,debris,share);
+   row[1]=Math.min(1,Math.max(0,nextYoung));
+   row[2]=Math.min(1,Math.max(0,nextAdult));
+   row[3]=recycleStage(eco,litter,.006*lostYoung+.02*lostAdult+waste,share);
+   eco.energyFlow.drifterArrivals+=share*(.006*recruits+.02*immigrants);
+   eco.energyFlow.drifterRespiration+=share*respiration;
+   eco.energyFlow.drifterEmigration+=share*excess;
    if(!sailing)eco.marineBudget.drifterIntake+=share*intake;
    eco.energyFlow.drifterFeeding+=share*intake;
    eco.energyFlow.drifterStranding+=share*beached;

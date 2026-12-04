@@ -7,7 +7,7 @@ import {CoastalFaunaSim} from '../src/asset-studio/coastal-fauna.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
 import {advanceInsects,stepInsects} from '../src/asset-studio/coastal-insects.js';
 import {advanceDrifters} from '../src/asset-studio/gulf-recruitment.js';
-import {stepVisitors} from '../src/asset-studio/gulf-visitors.js';
+import {drawVisitors,stepVisitors} from '../src/asset-studio/gulf-visitors.js';
 import {PATCH_COUNT,changeFood,reserve} from '../src/asset-studio/coastal-food.js';
 import {feedingRates,foodSupply} from '../src/asset-studio/coastal-diets.js';
 
@@ -295,4 +295,115 @@ test('background drifter mortality exports the excess when the litter pool is fu
  close(full.energyFlow.stageRecycled,0);
  assert.ok(full.energyFlow.stageExported>0);
  close(full.energyFlow.stageExported,open.energyFlow.stageRecycled);
+});
+
+function encounter(speciesId,len=.005){
+ const ecology=island(),fish=[];
+ const ctx={ecology,land:{height:()=>-2},seaLevel:0,time:1,nearList:kind=>kind==='forageFish'?fish:[]};
+ const v={speciesId,x:0,z:0,homeX:0,homeZ:0,size:.12,phase:0,visibility:1,rank:0,presence:1,
+  hand:1,dry:0,state:'drifting',surface:0,bed:-2,vx:0,vz:0,yaw:0};
+ stepVisitors([v],.01,ctx);
+ // Sample an actual rendered strand well away from the bell or sail.
+ const segments=[];
+ drawVisitors([v],v,20,segments,ctx.land,()=>{},(out,...segment)=>out.push(segment));
+ const [x,y,z]=segments[10];
+ const prey={speciesId:'baitfish',emerged:true,alive:true,visibility:1,len,x,y,z,foodSector:here};
+ fish.push(prey);
+ return {ecology,v,ctx,prey,fish};
+}
+
+test('live filaments intercept passing larvae once and local feeding credit survives a save',()=>{
+ for(const id of [moon,'sea-nettle','portuguese-man-o-war']){
+  const {ecology:e,v,ctx,prey,fish}=encounter(id);
+  const stock=e.foodAt(id+'.adult',here),before=e.guilds.baitfish;
+  const other={...prey};
+  fish.push(other);
+  prey.swimFromZ=prey.z-.04;
+  prey.z+=.04;
+  stepVisitors([v],.001,ctx);
+  assert.equal(prey.deathCause,'predation',id);
+  assert.equal(prey.alive,false);
+  assert.ok(e.foodAt(id+'.adult',here)>stock);
+  assert.ok(e.foodAt('sedimentFood',here)>e.foodAt('sedimentFood',bay));
+  close(e.foodAt('baitfish',bay),before);
+  close(before-e.guilds.baitfish,e.energyFlow.drifterFeeding);
+  stepVisitors([v],.001,ctx);
+  assert.ok(other.alive);
+  assert.equal(e.energyFlow.captures,1);
+  const copy=new CoastalEcologySim();
+  copy.restore(JSON.parse(JSON.stringify(e.snapshot())));
+  advanceDrifters(copy,.25,summer);
+  close(copy.energyFlow.replacedFeeding,before-e.guilds.baitfish);
+  advanceDrifters(copy,.25,summer);
+  close(copy.energyFlow.replacedFeeding,before-e.guilds.baitfish);
+  checkMeals(copy);
+ }
+});
+
+test('only live, wet, size-compatible contacts with available prey pay for a meal',()=>{
+ for(const condition of ['dry','absent','gap','oversize','paused','empty','placed','above']){
+  const {ecology:e,v,ctx,prey}=encounter('sea-nettle');
+  if(condition==='dry')ctx.land.height=()=>1;
+  if(condition==='absent')v.presence=0;
+  if(condition==='gap'){prey.x=0;prey.z=0;}
+  if(condition==='oversize')prey.len=.06;
+  if(condition==='paused')ctx.paused=true;
+  if(condition==='empty')changeFood(e,'baitfish',here,-1);
+  if(condition==='placed')prey.isPlaced=true;
+  if(condition==='above')prey.y=.02;
+  stepVisitors([v],.001,ctx);
+  assert.ok(prey.alive,condition);
+  close(e.energyFlow.withdrawn,0);
+  if(condition==='dry'){
+   ctx.land.height=()=>-2;
+   stepVisitors([v],.001,ctx);
+   assert.equal(prey.alive,false);
+  }
+ }
+ const {v,ctx,prey}=encounter('portuguese-man-o-war',.06);
+ stepVisitors([v],.001,ctx);
+ assert.equal(prey.alive,false);
+});
+
+test('drifter biomass balances across encounters, lean seasons, strandings and overflow',()=>{
+ const e=island();
+ function total(){
+  const f=e.energyFlow;
+  return e.resources.plankton+e.guilds.baitfish+e.cycles.detritusPool+e.resources.sedimentFood+
+   Object.values(e.drifters).reduce((sum,d)=>sum+.006*d.young+.02*d.adult,0)+
+   f.stageExported+f.exported+f.drifterRespiration+f.drifterEmigration-f.drifterArrivals;
+ }
+ e.cycles.detritusPool=3.199;
+ e.drifters[moon].adult=1;
+ e.drifters[moon].young=1;
+ const start=total();
+ for(let day=0;day<365;day++){
+  if(day%7===0)e.recordDrifterCapture(moon,'young',here,.000002);
+  if(day%19===0)e.recordStranding('sea-nettle','adult',next,1);
+  for(const daylight of [1,0])advanceDrifters(e,12,{...summer,daylight,season:{day},onshoreWindMs:day%13===0?24:0});
+  close(total(),start);
+ }
+ assert.ok(e.energyFlow.drifterRespiration>0 && e.energyFlow.stageExported>0);
+ checkMeals(e);
+});
+
+test('the live Gulf neighborhood delivers a catch and removes the fish without a second carcass',()=>{
+ const land=new Wetland(2187),sim=new CoastalFaunaSim(2187),e=island();
+ sim.spawnSector(0,land,'gulf');
+ const sector=sim.sectorRecords.get(here);
+ const v=sector.visitors.find(x=>x.speciesId===moon);
+ const f=sim.agents.find(a=>a.speciesId==='baitfish');
+ Object.assign(v,{rank:0,presence:1});
+ sector.visitors=[v];
+ sim.agents=[f];
+ sim.step(.01,land,null,null,e);
+ const segments=[];
+ drawVisitors([v],v,20,segments,land,()=>{},(out,...segment)=>out.push(segment));
+ const [x,y,z]=segments[10];
+ Object.assign(f,{x,y,z,len:.004,rank:0,visibility:1,swimFromX:x,swimFromY:y,swimFromZ:z});
+ sim.step(.001,land,null,null,e);
+ assert.equal(v.captures,1);
+ assert.equal(f.alive,false);
+ assert.ok(!sim.agents.includes(f));
+ assert.equal(sim.carcasses.length,0);
 });

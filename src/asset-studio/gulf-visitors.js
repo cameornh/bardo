@@ -164,7 +164,7 @@ export function stepVisitors(visitors,dt,ctx){
    v.x=v.homeX-ix*6; v.z=v.homeZ-iz*6;
    v.vx=v.vz=v.dry=v.visibility=0;
    place(v,ctx,0);
-  }
+  }else interceptFish(v,ctx);
  }
 }
 
@@ -263,30 +263,26 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span){
  }
 }
 
-// Bell, canals and fringe all follow the same contracting meridian.
-// Thin, overlapping strokes leave the water and internal folds visible.
-function drawDrifter(v,land,point,lobe,line,detail,close){
- const lunar=v.speciesId===moon, sailing=v.speciesId===sail;
- const dry=v.state==='stranded', p=v.phase, r=v.size;
- const pulse=dry?0:sin(p), radius=.96-.115*pulse;
- const rise=dry?.085:(lunar?.34:.64)+.115*pulse;
- const milk=[.82,.95,1], lilac=[.62,.32,.84], blue=[.025,.09,.57];
- const tissue=sailing?[.13,.56,.98]:lunar?[.55,.86,.98]:[1,.72,.39];
- const pigment=sailing?blue:lunar?lilac:[.67,.135,.046];
- const stroke=(a,b,w,c,alpha)=>line(a,b,w,c,alpha,.56);
- const meridian=(a,t)=>{
+function bellProfile(point,p,radius,rise,pulse){
+ return (a,t)=>{
   const q=t*PI*.5, fringe=t**6;
   const d=radius*sin(q)*(1+.023*fringe*cos(16*a));
   const h=rise*cos(q)+fringe*(.028*sin(8*a+p)+.019*cos(16*a)-.04*pulse);
   return point(d*cos(a),h,d*sin(a));
  };
+}
+
+// Keep the physical strands at full detail even when the view draws fewer.
+function filaments(v,land,point,meridian){
+ const lunar=v.speciesId===moon, sailing=v.speciesId===sail;
+ const dry=v.state==='stranded', p=v.phase, r=v.size;
+ const radius=.96-.115*(dry?0:sin(p));
  const drag=min(.8,hypot(v.vx,v.vz)*1.55);
  const clearance=max(.01,(v.y-v.bed)/r);
  // The oral arms are folded ribbons inside a separate curtain of fine filaments.
- function trail(i,count,arm){
+ return function trail(i,count,arm,steps,visit){
   const a=i*2*PI/count, seed=2.4*i+.6*v.hand;
   const length=(sailing?6.3:lunar?.92:arm?2.55:3.75)*(.78+.22*cos(seed));
-  const steps=close?arm?20:16:detail?9:4;
   const spread=sailing?.16:arm?.15:radius;
   const x=sailing?-.32+.33*cos(a):spread*cos(a), z=spread*sin(a);
   let prev=arm||sailing?point(x,0,z):meridian(a,1);
@@ -303,10 +299,82 @@ function drawDrifter(v,land,point,lobe,line,detail,close){
     next[1]=(dry?floor:max(floor,next[1]))+.012*r;
    }
    const width=arm?.123+.046*cos(phase*2):sailing?.021:.012;
-   stroke(prev,next,width*(1-.63*t),arm?milk:i%3?pigment:tissue,arm?.47:.65);
-   if(arm&&detail)stroke(prev,next,.025*(1-.55*t),lunar?lilac:tissue,.43);
+   if(visit(prev,next,width*(1-.63*t),t))return true;
    prev=next;
   }
+ };
+}
+
+// Closest separation of a finite strand segment and the fish's last swim.
+// Clamp both ends, including for parallel paths and fish holding still.
+function touches(a,b,f,dx,dy,dz,r){
+ const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2];
+ const u=a[0]-f.x,w=a[1]-f.y,q=a[2]-f.z;
+ const aa=x*x+y*y+z*z, bb=x*dx+y*dy+z*dz, cc=dx*dx+dy*dy+dz*dz;
+ const d=x*u+y*w+z*q,e=dx*u+dy*w+dz*q,den=aa*cc-bb*bb;
+ const s=den>1e-18?clamp((bb*e-cc*d)/den,0,1):0;
+ const t=cc>0?clamp((bb*s+e)/cc,0,1):0;
+ const h=aa>0?clamp((bb*t-d)/aa,0,1):0;
+ return (u+x*h-dx*t)**2+(w+y*h-dy*t)**2+(q+z*h-dz*t)**2<=r*r;
+}
+
+function interceptFish(v,ctx){
+ const {ecology:eco,time=0,land}=ctx;
+ if(!eco?.recordDrifterCapture||ctx.paused||v.state!=='drifting'||v.presence<.05||
+    time<(v.digestUntil??0))return;
+ const sailing=v.speciesId===sail,lunar=v.speciesId===moon,r=v.size;
+ // Illustrative handling limits, scaled to the current bell or float.
+ const limit=r*(sailing?.78:lunar?.09:.24), reach=r*(sailing?9:lunar?2:6);
+ let trace;
+ for(const f of ctx.nearList?.('forageFish',v)??[]){
+  if(f.speciesId!=='baitfish'||f.isPlaced||f.alive===false||!f.emerged||
+     f.visibility<=.05||!(f.len>0&&f.len<=limit))continue;
+  let dx=(f.swimFromX??f.x)-f.x,dy=(f.swimFromY??f.y)-f.y,dz=(f.swimFromZ??f.z)-f.z;
+  // A relocated school has no continuous path through the intervening sea.
+  if(dx*dx+dy*dy+dz*dz>1)dx=dy=dz=0;
+  if(Math.abs(f.x-v.x)>reach+Math.abs(dx)||Math.abs(f.z-v.z)>reach+Math.abs(dz)||
+     Math.abs(f.y-v.y)>reach+Math.abs(dy)||f.y>level(ctx,f.x,f.z)||f.y<land.height(f.x,f.z))continue;
+  if(!trace){
+   const fx=cos(v.yaw),fz=sin(v.yaw),pulse=sin(v.phase);
+   const point=(a,h,b)=>[v.x+r*(fx*a-fz*b),v.y+r*h,v.z+r*(fz*a+fx*b)];
+   trace=filaments(v,land,point,bellProfile(point,v.phase,.96-.115*pulse,(lunar?.34:.64)+.115*pulse,pulse));
+  }
+  const hit=(a,b,width)=>touches(a,b,f,dx,dy,dz,width*r+.15*f.len);
+  const count=sailing?8:lunar?0:12;
+  let contact=false;
+  for(let i=0;i<count&&!contact;i++)contact=trace(i,count,false,16,hit);
+  if(!sailing)for(let i=0;i<4&&!contact;i++)contact=trace(i,4,true,20,hit);
+  if(!contact)continue;
+  const sector=f.foodSector??v.foodSector;
+  const meal=.00012*(f.len/.065)**3;
+  if(!eco.recordDrifterCapture(v.speciesId,v.stage,sector,meal))continue;
+  f.alive=false;
+  f.visibility=0;
+  f.deathCause='predation';
+  v.digestUntil=time+2+10*f.len/limit;
+  v.captures=(v.captures??0)+1;
+  return;
+ }
+}
+
+// Bell, canals and fringe all follow the same contracting meridian.
+// Thin, overlapping strokes leave the water and internal folds visible.
+function drawDrifter(v,land,point,lobe,line,detail,close){
+ const lunar=v.speciesId===moon, sailing=v.speciesId===sail;
+ const dry=v.state==='stranded', p=v.phase, r=v.size;
+ const pulse=dry?0:sin(p), radius=.96-.115*pulse;
+ const rise=dry?.085:(lunar?.34:.64)+.115*pulse;
+ const milk=[.82,.95,1], lilac=[.62,.32,.84], blue=[.025,.09,.57];
+ const tissue=sailing?[.13,.56,.98]:lunar?[.55,.86,.98]:[1,.72,.39];
+ const pigment=sailing?blue:lunar?lilac:[.67,.135,.046];
+ const stroke=(a,b,w,c,alpha)=>line(a,b,w,c,alpha,.56);
+ const meridian=bellProfile(point,p,radius,rise,pulse);
+ const trace=filaments(v,land,point,meridian);
+ function trail(i,count,arm){
+  trace(i,count,arm,close?arm?20:16:detail?9:4,(prev,next,width,t)=>{
+   stroke(prev,next,width,arm?milk:i%3?pigment:tissue,arm?.47:.65);
+   if(arm&&detail)stroke(prev,next,.025*(1-.55*t),lunar?lilac:tissue,.43);
+  });
  }
  if(sailing){
   const n=close?22:detail?14:7, lift=dry?.45:1;
