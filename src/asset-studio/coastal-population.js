@@ -1,3 +1,4 @@
+import {isFlier} from './coastal-fliers.js';
 import {spendReserve,activeNest} from './coastal-reproduction.js';
 import {foodSupply} from './coastal-diets.js';
 import {calendarManaged, registerNursery} from './coastal-nurseries.js';
@@ -47,7 +48,8 @@ export function openSector(sim,key,habitat,create,random) {
   const spec=sites[(slot??0)%sites.length];
   const a=create({...spec,slot,age:age+elapsed,maxAge,lifeStage,growth,energy,satiation,
    len,width,height,wingSpan,rank,hasNest:cycle==null && spec.hasNest},true);
-  Object.assign(a,{lifeStage,growth,sizeScale,energy,satiation});
+  if(!isFlier(a.guild))Object.assign(a,{lifeStage,growth,sizeScale});
+  Object.assign(a,{energy,satiation});
   a.hunger=a._calcHunger=1-(.65*energy+.35*satiation);
   if (cycle!=null) dependent.push({a,cycle,natalIndex});
  }
@@ -105,16 +107,22 @@ export function exchange(sim,key,rec,hours) {
    // Integrate short-lived cohorts between AI ticks. Only independent,
    // reproductive adults contribute. Calendar breeders use their own clutches.
    const vacancy=1-n/capacity;
-   const breeders=calendarManaged(id) ? 0 : adults.length;
+   const breeders=calendarManaged(id)||isFlier(guild) ? 0 : adults.length;
+   // Emerging insects already paid for development in the regional solver.
+   const emerging=sim.ecology?.fluxes?.flight?.rates[guild]?.emerged??0;
+   const emergence=-Math.expm1(-hours*emerging/Math.max(.02,stock));
    const local=breeders ? -Math.expm1(-hours*12*breeders/(sites.length*adults[0].maxAge)) : 0;
    const migration=breeders ? Math.min(chance*.32, hours/adults[0].maxAge) : chance*.65;
    const arrival=migration*quality*vacancy;
-   const birth=local*quality*vacancy;
+   const birth=(local+emergence)*quality*vacancy;
    for(let i=0;i<sites.length && sim.agents.length<1800;i++){
     const roll=rec.random();
     if(roll>=arrival+birth)continue;
     const spec=sites[Math.floor(rec.random()*sites.length)];
-    if(roll<birth){
+    if(roll<birth && isFlier(guild)){
+     rec.create({...spec,rank:rec.random(),age:0,lifeStage:'adult',growth:1},true);
+     sim.ecology.recordBirth(guild);
+    }else if(roll<birth){
      const parent=adults.find(a=>a.energy>.45);
      if(!parent)continue;
      spendReserve(parent,.28,sim.ecology);

@@ -1,3 +1,4 @@
+import {isFlier} from './coastal-fliers.js';
 import {isShoreCrab} from './coastal-crab-budget.js';
 import {isResidentFish,feedingCapacity} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,mollusks} from './coastal-mollusks.js';
@@ -16,7 +17,7 @@ const diets = {
  seagrassShrimp:{epiphytes:.65,sedimentFood:.15,plankton:.20},
  dunePredators:{beachHoppers:.45,kelpFlies:.35,sandGnats:.20},
  swimmingCrabs:{moleCrabs:.28,benthicAlgae:.22,fiddlerCrabs:.14,bayScallops:.08,coquinaClams:.04,marshPeriwinkles:.04,seagrassShrimp:.14,hermitCrabs:.06},
- sandGnats:{swaleLarvae:1}, kelpFlies:{wrack:1},
+ sandGnats:{'dune.nectar':1}, kelpFlies:{wrack:1},
  dragonlets:{sandGnats:.6,kelpFlies:.4}, baitfish:{plankton:1},
  surfFish:{baitfish:.075,moleCrabs:.55,coquinaClams:.225,hermitCrabs:.05,seagrassShrimp:.10},
  shorebirds:{moleCrabs:.36,bedWorms:.10,beachHoppers:.39,coquinaClams:.15},
@@ -88,10 +89,13 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
  let intake=0, total=0;
  if(guild==='ghostCrabs')for(const key in diet)total+=diet[key]*edible((sector?localStock(eco,key,sector):R[key])??N[key]);
  for(const key in diet){
-  const stock=(sector?localStock(eco,key,sector):R[key])??N[key];
-  const x=edible(stock);
+  const nectar=key==='dune.nectar';
+  const stock=nectar?(eco?localStock(eco,key,sector):R[key])??0:(sector?localStock(eco,key,sector):R[key])??N[key];
+  const x=nectar?stock:edible(stock);
   const share=diet[key]*(total>0?x/total:1);
   let rate=share*response(x)*capacity;
+  if(isFlier(key) && guild!=='ghostCrabs')rate*=x/(x+.35);
+  if(guild==='dragonlets' && flows)rate*=flows.flightActivity;
   if(key==='pinfish')rate*=bedExposure(grass)*x/(x+.04);
   if(key==='sheepsheadMinnows')rate*=x/(x+.04);
   // Sparse hoppers can shelter beneath stranded vegetation between encounters.
@@ -114,8 +118,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   if(removed){
    // Stocks are normalized indices with different turnover rates.
    // These sparse predators represent fewer mouths per stock unit.
-   const turnover=guild==='beachHoppers'?.62:guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?hunterTurnover(guild):key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
-   const mouths=isShoreCrab(guild)||isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
+   const turnover=nectar?.0005:guild==='kelpFlies'?.12:guild==='dragonlets'?.32:guild==='beachHoppers'?.62:guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?hunterTurnover(guild):key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
+   const mouths=isFlier(guild)||isShoreCrab(guild)||isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
    const demand=mouths*rate*turnover;
    const credit=credits?.[key];
    if(credit && h>0){
@@ -131,6 +135,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
     }
    }
    const meal=mouths*rate*turnover;
+   if(isFlier(guild))(flows.flightMeals[guild]??={})[key]=meal;
+   if(isFlier(key))(flows.flightCatches[key]??={})[guild]=meal;
    if(isShoreCrab(guild))(flows.shoreMeals[guild]??={})[key]=meal;
    if(isShoreCrab(key))(flows.shoreCatches[key]??={})[guild]=meal;
    if(isResidentFish(guild))(flows.fishMeals[guild]??={})[key]=meal;
@@ -157,8 +163,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
  return intake;
 }
 
-export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassHealth??1,turbidity=eco?.cycles?.waterTurbidity??0,swaleDO=eco?.cycles?.swaleDO??1){
- const intake={},removed={},flows={shoreMeals:{},shoreCatches:{},fishMeals:{},fishCatches:{},molluskMeals:{},molluskCatches:{},shrimpMeals:{},shrimpCatches:{},swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
+export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassHealth??1,turbidity=eco?.cycles?.waterTurbidity??0,swaleDO=eco?.cycles?.swaleDO??1,flightActivity=1){
+ const intake={},removed={},flows={flightActivity,flightMeals:{},flightCatches:{},shoreMeals:{},shoreCatches:{},fishMeals:{},fishCatches:{},molluskMeals:{},molluskCatches:{},shrimpMeals:{},shrimpCatches:{},swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
  for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed,eco,null,h,settle,grass,flows,turbidity,swaleDO);
  return {intake,removed,...flows};
 }
@@ -170,6 +176,7 @@ export function foodSupply(eco,guild,id,sector,canopy){
  const needsCover=resident||diet?.seagrassShrimp;
  const grass=needsCover && eco.cycles ? canopy??eco.canopyAt?.(sector)??localStock(eco,'seagrassHealth',sector)??1 : 1;
  const supply=feed(eco.resources,eco.guilds,guild,diet,null,eco,sector,0,false,grass,null,eco.cycles?.waterTurbidity)/response(.98);
+ if(guild==='sandGnats')return .55+Math.min(.45,supply);
  if(resident)return supply*Math.min(1.08,.55+.45*grass);
  // Separate stage stocks already pay for background predation in advanceInsects.
  if(guild!=='dunePredators'||!eco.insects)return supply;
@@ -179,6 +186,7 @@ export function foodSupply(eco,guild,id,sector,canopy){
 }
 
 export function canHunt(a,p,eco){
+ if(a.guild==='dragonlets' && (p.lifeStage==='juvenile'||p.state==='alighted'||p.state==='sheltering'))return false;
  const profile=predators[a.speciesId];
  if(profile){
   const span=Math.max(p.len??0,p.width??0)*(p.sizeScale??1);

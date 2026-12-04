@@ -10,19 +10,21 @@ import {Wetland} from '../src/asset-studio/wetland.js';
 
 test('every resident diet contributes both regional intake and a matching food loss',()=>{
  const eco=new CoastalEcologySim(),N=eco.guilds,R=eco.resources;
- const before=feedingRates(R,N);
+ eco.dunes.nectar=.45;
+ const before=feedingRates(R,N,eco);
  assert.deepEqual(Object.keys(before.intake).sort(),Object.keys(N).sort());
  for(const {guild,id} of FAUNA_SPECIES){
   const diet=dietFor(guild,id);
   assert.ok(Math.abs(Object.values(diet).reduce((s,v)=>s+v,0)-1)<1e-8,id);
-  const fewer=feedingRates(R,{...N,[guild]:N[guild]*.5});
+  const fewer=feedingRates(R,{...N,[guild]:N[guild]*.5},eco);
   for(const key of Object.keys(diet)){
    assert.ok(fewer.removed[key]<before.removed[key],id+' eats '+key);
-   const pool=key in R?R:N,original=pool[key],supply=foodSupply(eco,guild,id);
-   pool[key]=.02;
+   const [pool,name]=key==='dune.nectar'?[eco.dunes,'nectar']:[key in R?R:N,key];
+   const original=pool[name],supply=foodSupply(eco,guild,id);
+   pool[name]=.02;
    assert.ok(foodSupply(eco,guild,id)<supply,id+' responds to '+key);
-   assert.ok(feedingRates(R,N).intake[guild]<before.intake[guild],guild+' responds to '+key);
-   pool[key]=original;
+   assert.ok(feedingRates(R,N,eco).intake[guild]<before.intake[guild],guild+' responds to '+key);
+   pool[name]=original;
   }
  }
 });

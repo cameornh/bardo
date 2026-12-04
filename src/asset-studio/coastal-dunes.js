@@ -15,7 +15,8 @@ const names=Object.keys(initialDunes(180));
 const pools=stageKeys('dune',names,.006,[plants,cricket]);
 const sources=[...pools,plants,cricket,'detritusPool'];
 // Biomass per unit of local stock. These are relative model weights, not counts.
-const mass=[.004,.02,.03,.004,.015,.003,.005,1,.025,1];
+export const nectarMass=.004;
+const mass=[nectarMass,.02,.03,.004,.015,.003,.005,1,.025,1];
 const [nectar,fruit,seeds,bees,mice,spiders,snakes,cover,adults,litter]=mass.keys();
 // Warm nights and scarce grain favor hunting. Search effort competes with seed gathering.
 export function mouseHunt(day,temp,seeds,crickets){

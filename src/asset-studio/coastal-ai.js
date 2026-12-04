@@ -1,3 +1,4 @@
+import {isFlier} from './coastal-fliers.js';
 import {isResidentFish,fishYield,feedingCapacity} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,molluskYield} from './coastal-mollusks.js';
 import {hunterYield,isHunter} from './coastal-hunter-budget.js';
@@ -566,9 +567,9 @@ export function initAgentDrives(agent, rng = null) {
  agent.alive = agent.alive !== false;
  agent.satiation = clamp(agent.satiation ?? lerp(0.28, 0.72, r1), 0, 1);
  agent.stamina = clamp(agent.stamina ?? lerp(0.68, 1.0, r0), 0.1, 1);
- const isJuv = agent.lifeStage === 'juvenile' || (agent.lifeStage === undefined && rL < 0.22);
+ const isJuv = !isFlier(agent.guild) && (agent.lifeStage === 'juvenile' || (agent.lifeStage === undefined && rL < 0.22));
  agent.lifeStage = isJuv ? 'juvenile' : 'adult';
- agent.growth = clamp(agent.growth ?? (isJuv ? lerp(0.36, 0.78, rB) : 1.0), 0.20, 1.0);
+ agent.growth = isFlier(agent.guild)?1:clamp(agent.growth ?? (isJuv ? lerp(0.36, 0.78, rB) : 1.0), 0.20, 1.0);
  agent.sizeScale = 0.60 + 0.40 * agent.growth;
  // Approximate demographic lifetimes in days, with individual variation.
  // Motion and handling stay on the interactive clock. Ages are in hours.
@@ -806,6 +807,7 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  const {ecology,time=0,bioHours=0}=ctx;
  if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
      !canHunt(predator,prey,ecology) || (prey.visibility??1)<=.05) return false;
+ if(predator.guild==='dragonlets' && Math.hypot(predator.x-prey.x,predator.y-prey.y,predator.z-prey.z)>.16)return false;
  // An encounter area scales with the square of the strike radius.
  if(prey.guild==='swimmingCrabs' && prey.y-prey.bedY<.18){
   const reach=predator.guild==='rays'?.36:.48;
@@ -899,7 +901,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
    a.sizeScale = 1.0;
   }
  }
- if (!isPlaced && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
+ if (!isPlaced && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
   a.reproEnergy = (a.reproEnergy || 0) + dt * 0.065;
   if (a.reproEnergy >= 1.0 && ctx.onBirth) {
    a.reproEnergy = 0;
@@ -1618,7 +1620,10 @@ function aiSandGnat(a, dt, ctx, isPlaced, s) {
  const targetY = Math.max(ground, seaLevel) + Math.max(0.12, baseAlt);
  a.y = Math.max(Math.max(ground, seaLevel) + 0.12, lerp(a.y || targetY, targetY, Math.min(1, dt * 11)));
  if (a.speed > 0.04) a.yaw = Math.atan2(a.vz, a.vx);
- graze(a, ctx, 'swaleLarvae', dt * 0.025);
+ if(!isPlaced && !scare && rainInt<=.30 && effWind<=2.6 && a.satiation<1){
+  const sip=Math.min(1-a.satiation,dt*.025);
+  a.satiation+=sip*(ctx.ecology?.sipNectar?.(a.foodSector,sip*.00001)??0);
+ }
  a.state = scare ? 'scattering' : (rainInt > 0.30 ? 'sheltering' : (effWind > 2.6 ? 'sheltering' : 'zipping'));
  a.stateLabel = scare ? 'zip-scattering from disturbance' : (rainInt > 0.30 ? 'sheltering beneath grass stems from rain' : (effWind > 2.6 ? 'seeking lee shelter below grass crest' : 'zipping mating swarm'));
  a.yawRate = wrapAngle(a.yaw - prevYaw) / Math.max(1e-3, dt);
@@ -1712,7 +1717,7 @@ function aiDragonlet(a, dt, ctx, isPlaced, s) {
    for (let i = 0; i < localDunePrey.length; i++) {
     const p = localDunePrey[i];
     if ((p.speciesId !== 'sand-gnat' && p.speciesId !== 'kelp-fly') || !canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1) continue;
-    const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
+    const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2 + (p.y - a.y) ** 2;
     if (d2 < bestPreyD2) { bestPreyD2 = d2; prey = p; }
    }
   }
@@ -1746,7 +1751,7 @@ function aiDragonlet(a, dt, ctx, isPlaced, s) {
     tx = prey.x; tz = prey.z; ty = Math.max(land.height(tx, tz) + 0.22, prey.y);
     a.stateLabel = `sallying on ${prey.commonName || 'midge'}`;
     if (bestPreyD2 < 0.16 * 0.16 && consumePrey(a, prey, 0.26, ctx, 'aerial insect hawked')) {
-     a.stateLabel = 'snared airborne gnat';
+     a.stateLabel = prey.guild==='kelpFlies'?'snared airborne kelp fly':'snared airborne gnat';
     }
    } else {
     const lee = localW.spd > 3.5 && !isPlaced ? leewardShelterGradient(land, px0, pz0, 4.0, a) : {gx: 0, gz: 0};

@@ -12,7 +12,11 @@ const reserves={seagrassHealth:.15,detritusPool:.05,duneNutrients:.08,swaleNutri
 // Allocate receiving cells on events, so repeated integration cannot churn them.
 const returns={
  benthicAlgae:['fiddlerCrabs','hermitCrabs','detritusPool'],
- wrack:['fiddlerCrabs','hermitCrabs','beachHoppers','ghostCrabs','detritusPool','duneNutrients','swaleNutrients','duneFloraVigor','swaleFloraVigor'],
+ swaleLarvae:['sandGnats','dragonlets'],
+ sandGnats:['dragonlets','detritusPool'],
+ kelpFlies:['dragonlets','detritusPool'],
+ dragonlets:['detritusPool'],
+ wrack:['kelpFlies','fiddlerCrabs','hermitCrabs','beachHoppers','ghostCrabs','detritusPool','duneNutrients','swaleNutrients','duneFloraVigor','swaleFloraVigor'],
  detritusPool:['sedimentFood','duneNutrients','swaleNutrients','duneFloraVigor','swaleFloraVigor'],
  duneNutrients:['swaleNutrients','duneFloraVigor','swaleFloraVigor']
 };
@@ -178,6 +182,12 @@ export function mixFood(eco,h,flux){
  for(const key in flux.crabs.tissue)route(eco,key,'ghostCrabs',h*flux.crabs.tissue[key]);
  route(eco,'swimmingCrabs','sedimentFood',h*(flux.swimmers.mortality+flux.swimmers.waste));
  for(const key in flux.swimmers.meals)route(eco,key,'swimmingCrabs',h*flux.swimmers.meals[key]*flux.swimmers.yield);
+ for(const k in flux.flight.rates){
+  const q=flux.flight.rates[k];
+  route(eco,k,'detritusPool',h*(q.mortality+q.waste));
+  route(eco,q.nursery,k,h*q.emerged);
+  for(const key in q.meals)route(eco,key,k,h*q.meals[key]*q.yield);
+ }
  for(const k in flux.intertidal){
   const crab=flux.intertidal[k];
   route(eco,k,'detritusPool',h*(crab.mortality+crab.waste));
