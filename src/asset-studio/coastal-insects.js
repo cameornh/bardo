@@ -207,7 +207,7 @@ export function insectSignal(kind,random,rate,variant){
 
 // Body coordinates in millimetres, along the spine, lateral and dorsal.
 // Coneheads grip an emergent blade with the cone pointing up the stem.
-export function drawInsects(sites,camera,limit,out,span){
+export function drawInsects(sites,camera,limit,out,span,record){
  for(const a of sites){
   if(!a.present)continue;
   const distance=camera?Math.hypot(a.x-camera.x,a.y-camera.y,a.z-camera.z):0;
@@ -236,6 +236,7 @@ export function drawInsects(sites,camera,limit,out,span){
    }
    line([root+.31*(tip-root),0,-8],[tip-115,98,-55],4,body,.34);
   }
+  const first=out.length;
   const tail=marsh?-21:-14;
   line([tail,0,0],[7,0,0],marsh?3.2:4.5,body,.89);
   line([3,0,0],[11,0,0],4.2,body);
@@ -265,5 +266,6 @@ export function drawInsects(sites,camera,limit,out,span){
     line(foot,[foot[0]+4,foot[1]*.8,-7],.4,edge);
    }
   }
+  record?.(a,first,out.length);
  }
 }

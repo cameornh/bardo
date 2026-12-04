@@ -57,7 +57,7 @@ const _avoidZero = Object.freeze({avoidX: 0, avoidZ: 0, weight: 0});
 const _avoidOut = {avoidX: 0, avoidZ: 0, weight: 0};
 const _senseEmpty = Object.freeze({threat: 0, looming: 0, nearDist: Infinity, threatX: 0, threatZ: 0, kind: 'none'});
 const AQUATIC_SPECIES = new Set([
- ...Object.keys(hunterProfiles), 'baitfish', 'pompano', 'pinfish', 'killifish',
+ ...Object.keys(hunterProfiles), 'spanish-mackerel', 'cownose-ray', 'baitfish', 'pompano', 'pinfish', 'killifish',
  'blue-crab', 'speckled-crab', 'bay-scallop',
  'atlantic-stingray', 'bonnethead-shark', 'grass-shrimp',
 ]);
@@ -346,7 +346,7 @@ export class StimulusField {
   out.kind = 'none';
   out.sourceId=null;let strongest=0;
 
-  const isAquatic = !!hunterProfiles[agent.speciesId] || agent.speciesId === 'baitfish' || agent.speciesId === 'pompano' || agent.speciesId === 'pinfish' || agent.speciesId === 'killifish' || agent.speciesId === 'blue-crab' || agent.speciesId === 'speckled-crab' || agent.speciesId === 'bay-scallop' || agent.speciesId === 'atlantic-stingray' || agent.speciesId === 'bonnethead-shark' || agent.speciesId === 'grass-shrimp';
+  const isAquatic = AQUATIC_SPECIES.has(agent.speciesId);
   const isAerial = agent.speciesId === 'sand-gnat' || agent.speciesId === 'kelp-fly' || agent.speciesId === 'dragonlet' || agent.speciesId === 'royal-tern' || ((agent.speciesId === 'sanderling' || agent.speciesId === 'laughing-gull' || agent.speciesId === 'tiger-beetle') && agent.airborne);
   const R = 0.22; // nominal threat visual half-radius for Hemmi (2005) retinal rate
 
@@ -842,7 +842,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
  // Thermal Q10 scaling across aquatic ectotherms, terrestrial ectotherms, and endothermic shore/seabirds
  const sp = a.speciesId;
  const isEndotherm = sp === 'sanderling' || sp === 'laughing-gull' || sp === 'royal-tern';
- const isAquatic = !!hunterProfiles[sp] || sp === 'baitfish' || sp === 'pompano' || sp === 'pinfish' || sp === 'killifish' || sp === 'blue-crab' || sp === 'speckled-crab' || sp === 'bay-scallop' || sp === 'atlantic-stingray' || sp === 'bonnethead-shark' || sp === 'grass-shrimp';
+ const isAquatic = AQUATIC_SPECIES.has(sp);
  const eco = ctx?.ecology;
  const airT = ctx?.land?.climate?.airTemperature ?? eco?.airTempC ?? 27;
  const watT = eco?.waterTempC ?? 25;

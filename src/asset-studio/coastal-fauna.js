@@ -1,3 +1,4 @@
+import {WildlifeHover} from './wildlife-hover.js';
 import {digging,seatPose} from './fauna-contact.js';
 import {seabirdGuild} from './coastal-seabirds.js';
 import {chickMetabolism} from './coastal-reproduction.js';
@@ -7,7 +8,7 @@ import {predators,hunterSpecies,patrolDistance} from './coastal-predators.js';
 import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects} from './coastal-insects.js';
-import {seedMackerel,stepMackerel,seedVisitors,stepVisitors,interceptFish,resolveDrifterMeals,drawVisitors} from './gulf-visitors.js';
+import {seedMackerel,stepMackerel,seedVisitors,syncVisitorPresence,stepVisitors,interceptFish,resolveDrifterMeals,drawVisitors} from './gulf-visitors.js';
 import {archiveSector, exchange, openSector, rememberSector} from './coastal-population.js';
 import {advanceGaze} from './animal-attention.js';
 import {renderShorebird,shorebirdForms} from './shorebird-form.js';
@@ -1561,8 +1562,20 @@ export class CoastalFaunaSim {
    // Insert reachable insects before building the sector prey lists.
    const insectCtx={windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
    for(const [key,sector] of this.sectorRecords){
-    for(const v of sector.visitors??[]){
-     if(v.speciesId!=='cownose-ray')pushBucket('drifters','gulf:'+Math.floor(alongFromWorld(v.x,v.z)/FAUNA_SECTOR_M),v);
+    // Use the same start-of-step positions as the resident predator lists.
+    // The passage budget already pays for these hunters, so never add them
+    // to the resident population or charge another meal.
+    for(const group of [sector.visitors,sector.mackerel]){
+     if(!group)continue;
+     for(let i=0;i<group.length;i++){
+      const v=group[i],sk='gulf:'+Math.floor(alongFromWorld(v.x,v.z)/FAUNA_SECTOR_M);
+      v.id??=key+'/'+v.speciesId+'/'+i;
+      if(v.presence==null)syncVisitorPresence(v,ecology,0);
+      if(v.speciesId==='cownose-ray'||v.speciesId==='spanish-mackerel'){
+       if(!(ecology?.migration?.[v.speciesId]?.mass>0) || !(v.visibility*v.presence>.15))continue;
+       pushBucket(v.speciesId==='cownose-ray'?'raysAndSharks':'predatorsSea',sk,v);
+      }else pushBucket('drifters',sk,v);
+     }
     }
     if(!sector.callSites)continue;
     insectCtx.foodSector=key;
@@ -2027,7 +2040,7 @@ function flightFeathers(out, a, dens, wx, wy, wz, tx, ty, tz, fx, fz, chord) {
 
 const birdPrimitives={ellipsoid:pushEllipsoid,span:pushSpanEllipsoid,segment:pushSegment,foot:webbedFoot,primaries:flightFeathers};
 
-export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null) {
+export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null, record = null) {
  out.length = 0;
  if (!sim?.agents?.length && !sim?.carcasses?.length && !sim?.sectorRecords?.size) return out;
  const maxD2 = maxDist * maxDist;
@@ -2035,10 +2048,10 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
 
  drawNurseries(sim,cameraPos,maxDist,out,pushEllipsoid);
  for(const rec of sim.sectorRecords?.values()??[]){
-  if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment);
-  if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment);
-  if(rec.mackerel)drawVisitors(rec.mackerel,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null);
-  if(rec.visitors)drawVisitors(rec.visitors,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null);
+  if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record);
+  if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment,record);
+  if(rec.mackerel)drawVisitors(rec.mackerel,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record);
+  if(rec.visitors)drawVisitors(rec.visitors,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record);
  }
 
  // Terrestrial scavenged carcasses returned to detritus/wrack cycle
@@ -2116,6 +2129,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    : rawA;
   const first=out.length;
   drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact);
+  record?.(rawA,first,out.length);
   if(groundContact?.land)seatPose(out,first,a,sim.land,displayBed);
  }
  return out;
@@ -2651,6 +2665,7 @@ export class CoastalFaunaView {
   this.view = view;
   this.sim = new CoastalFaunaSim(2187);
   this.ellipsoids = [];
+  this.hover = new WildlifeHover();
   this.maxDist = 68;
   this._activeLand = null;
 
@@ -3114,7 +3129,8 @@ export class CoastalFaunaView {
   if (!land) return;
   if (!physics?.islandClock) this.advance(land, camera, wind, sea, dt, ecology, physics, weather);
   const pos = camera?.position ?? camera;
-  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact);
+  this.hover.reset();
+  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record);
 
   let oCount = 0;
   let sCount = 0;
@@ -3123,10 +3139,10 @@ export class CoastalFaunaView {
    if (e.soft >= 0.42) {
     if (sCount < MAX_SOFT_FAUNA_ELLIPSOIDS) {
      uploadEllipsoidInstance(this.softSkinBuffers, sCount++, e);
-    }
+    } else this.hover.owners[i]=undefined;
    } else if (oCount < MAX_FAUNA_ELLIPSOIDS) {
     uploadEllipsoidInstance(this.skinBuffers, oCount++, e);
-   }
+   } else this.hover.owners[i]=undefined;
   }
 
   updateFaunaInstances(this.mesh, oCount);

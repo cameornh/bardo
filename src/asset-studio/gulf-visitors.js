@@ -34,6 +34,21 @@ export function seedVisitors(land,atShore,mid,rng){
  return visitors;
 }
 
+// Store a short escape heading, never the shared sensory scratch record.
+function evading(v,dt,ctx){
+ v.escapeTime=max(0,(v.escapeTime??0)-dt);
+ if(v.presence>.15&&v.visibility>.15){
+  const s=ctx.stimuli?.senseThreat(v,null,ctx.seaLevel);
+  if(s?.threat>.18){
+   const dx=v.x-s.threatX,dz=v.z-s.threatZ;
+   const angle=hypot(dx,dz)>.01?Math.atan2(dz,dx):v.yaw;
+   v.escapeX=cos(angle);v.escapeZ=sin(angle);
+   v.escapeTime=.55;
+  }
+ }
+ return v.escapeTime>0;
+}
+
 function swim(v){
  const u=16*sin(v.route), w=7*cos(v.route);
  v.x=v.homeX+ax*u+ix*w;
@@ -89,6 +104,28 @@ function forageRay(v,dt,ctx){
  if(prey && nearest<v.size**2 && Math.abs(v.y-prey.y)<.22)consumePrey(v,prey,.25,ctx);
 }
 
+// Resolve the initial cohort even when the world opens paused.
+export function syncVisitorPresence(v,eco,dt){
+ // A school arrives together. Individual drifters occupy independent slots.
+ if(eco?.drifters){
+  const stock=eco.drifters[v.speciesId];
+  v.foodSector='gulf:'+Math.floor((ax*v.x+az*v.z)/FAUNA_SECTOR_M);
+  const adult=stock && localStock(eco,v.speciesId+'.adult',v.foodSector);
+  const young=stock && localStock(eco,v.speciesId+'.young',v.foodSector);
+  const supply=stock?adult+.55*young:
+   visitorSupply(eco,v,'benthicMollusks');
+  v.rank??=v.speciesId===ray?v.route/(2*PI):v.phase/(2*PI);
+  const target=supply<=0?0:clamp((supply-v.rank)*10+.5,0,1);
+  v.presence??=target;
+  v.presence+=(target-v.presence)*(1-Math.exp(-dt*.7));
+  if(stock){
+   v.fullSize??=v.size;
+   v.stage=v.rank<adult?'adult':'young';
+   v.size=v.fullSize*(.68+.32*adult/(adult+young+.001));
+  }
+ }
+}
+
 export function stepVisitors(visitors,dt,ctx,deferFish=false){
  if(!(dt>0))return;
  const heading=ctx.wind?.heading*PI/180;
@@ -102,30 +139,23 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
    v.dry=v.vx=v.vz=v.digestUntil=v.captures=0;
    place(v,ctx,0);
   }
-  // A school arrives together. Individual drifters occupy independent slots.
-  if(eco?.drifters){
-   const stock=eco.drifters[v.speciesId];
-   v.foodSector='gulf:'+Math.floor((ax*v.x+az*v.z)/FAUNA_SECTOR_M);
-   const adult=stock && localStock(eco,v.speciesId+'.adult',v.foodSector);
-   const young=stock && localStock(eco,v.speciesId+'.young',v.foodSector);
-   const supply=stock?adult+.55*young:
-    visitorSupply(eco,v,'benthicMollusks');
-   v.rank??=v.speciesId===ray?v.route/(2*PI):v.phase/(2*PI);
-   const target=supply<=0?0:clamp((supply-v.rank)*10+.5,0,1);
-   v.presence??=target;
-   v.presence+=(target-v.presence)*(1-Math.exp(-dt*.7));
-   if(stock){
-    v.fullSize??=v.size;
-    v.stage=v.rank<adult?'adult':'young';
-    v.size=v.fullSize*(.68+.32*adult/(adult+young+.001));
-   }
-  }
+  syncVisitorPresence(v,eco,dt);
   if(v.speciesId===ray){
+   const x=v.x,z=v.z,escape=evading(v,dt,ctx);
    v.route+=dt*.047;
    v.phase+=dt*4.2;
    swim(v);
+   // Ease back onto the school route instead of snapping to it.
+   const recovery=Math.exp(-dt*.65);
+   v.offsetX=(v.offsetX??0)*recovery+(escape?v.escapeX*dt*2:0);
+   v.offsetZ=(v.offsetZ??0)*recovery+(escape?v.escapeZ*dt*2:0);
+   v.x+=v.offsetX;v.z+=v.offsetZ;
+   v.vx=(v.x-x)/dt;v.vz=(v.z-z)/dt;
+   if(escape||hypot(v.offsetX,v.offsetZ)>.01)v.yaw=Math.atan2(v.vz,v.vx);
+   if(escape)v.dive=max(0,(v.dive??0)-dt*2);
    place(v,ctx,dt);
-   if(eco?.migration?.[ray]?.mass)forageRay(v,dt,ctx);
+   if(escape)v.state='evading';
+   else if(eco?.migration?.[ray]?.mass)forageRay(v,dt,ctx);
    continue;
   }
   const fromX=v.x,fromY=v.y,fromZ=v.z;
@@ -183,7 +213,7 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
 
 // Local axes are forward, vertical and across. Keep a continuous disc profile
 // on the ray and use backlighting with depth writes to avoid underwater halos.
-export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=null){
+export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=null,record){
  for(const v of visitors){
   const r=v.size, distance=camera?hypot(camera.x-v.x,camera.y-v.y,camera.z-v.z):0;
   const reach=min(limit, r*185);
@@ -272,6 +302,7 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=n
    drawDrifter(v,land,point,lobe,line,detail,close);
   }
   if(physical)seatPose(out,first,v,dry?land:physical,land);
+  record?.(v,first,out.length);
  }
 }
 
@@ -517,6 +548,7 @@ export function seedMackerel(land,atShore,mid,rng){
 }
 
 export function stepMackerel(school,dt,ctx){
+ if(!(dt>0))return;
  const eco=ctx.ecology;
  for(const v of school){
   v.foodSector='gulf:'+Math.floor((ax*v.x+az*v.z)/FAUNA_SECTOR_M);
@@ -526,15 +558,18 @@ export function stepMackerel(school,dt,ctx){
   if(v.presence<.001 && !target)continue;
   v.route+=dt*.085;
   v.satiation=max(0,v.satiation-.016*dt);
-  const hunting=target && v.presence>.5 && v.visibility>.5 && v.satiation<.8 &&
+  const escape=evading(v,dt,ctx);
+  const hunting=!escape && target && v.presence>.5 && v.visibility>.5 && v.satiation<.8 &&
    ctx.time>=v.digestUntil && hypot(v.x-v.homeX,v.z-v.homeZ)<19;
   const prey=hunting && ctx.fishNeighborhood?.closestBait(v,3.2);
   const u=16*sin(v.route),w=3*cos(v.route);
-  const dx=(prey?prey.x:v.homeX+ax*u+ix*w)-v.x;
-  const dz=(prey?prey.z:v.homeZ+az*u+iz*w)-v.z;
+  const dx=escape?v.escapeX:(prey?prey.x:v.homeX+ax*u+ix*w)-v.x;
+  const dz=escape?v.escapeZ:(prey?prey.z:v.homeZ+az*u+iz*w)-v.z;
   const turn=Math.atan2(dz,dx)-v.yaw;
   v.yaw+=Math.atan2(sin(turn),cos(turn))*(1-Math.exp(-dt*5));
-  const travel=min(hypot(dx,dz),dt*(prey?3.6:1.8));
+  const travel=min(hypot(dx,dz),dt*(escape||prey?3.6:1.8));
+  v.state=escape?'evading':prey?'pursuing baitfish':'cruising';
+  v.vx=cos(v.yaw)*travel/dt;v.vz=sin(v.yaw)*travel/dt;
   v.x+=travel*cos(v.yaw);
   v.z+=travel*sin(v.yaw);
   v.phase+=dt*8+travel*4;

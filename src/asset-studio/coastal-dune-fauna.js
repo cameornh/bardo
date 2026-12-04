@@ -108,7 +108,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
  }
 }
 
-export function drawDunes(sites,camera,limit,out,land,oval,span){
+export function drawDunes(sites,camera,limit,out,land,oval,span,record){
  for(const a of sites){
   if(!a.present)continue;
   const d=camera?Math.hypot(camera.x-a.x,camera.y-a.y,camera.z-a.z):0;
@@ -169,6 +169,7 @@ export function drawDunes(sites,camera,limit,out,land,oval,span){
     line(knee,[x*2.4+.002*Math.sin(a.phase+i*3)*k,.0005,k*.014],.00075,dark);
    }
   }
+  record?.(a,first,out.length);
   for(let i=first;i<out.length;i++)out[i].bedAligned=true;
  }
 }
