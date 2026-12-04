@@ -2,7 +2,11 @@
 
 Updated: 2026-12-04. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, trace the remaining slow-clock difference. Compare local mouse seed and cricket intake with background feeding while holding coachwhip predation fixed. Track mouse and snake stocks through departure and day ten to distinguish a lasting population response from excess feeding. The cause is still open.
+**Next under item 14**, compare nectar consumption, pollination and dune spider catches of bees and crickets in occupied and unloaded stretches. Check whether repeated visits change seed production after departure before adjusting any feeding rates.
+
+**2026-12-04 · Beach mouse feeding.** Visible meals now use the local background diet and temperature. Each bout takes at most one active hour of demand, a modeling choice. Seeds and crickets count separately against future feeding for up to 24 hours through daytime rest and reload. Run `DUNE_DIET=1 DUNE_CLOCK=60 node --test tests/studio-coastal-residency.test.js` and repeat at 240×. The extra pair removes coachwhips from both runs.
+
+Seed 788, six stretches at 20 Hz, continuous presence versus unloaded. With snakes removed, weekly seed and cricket intake ratios fell from 2.96× and 7.43× to 1.00074× and 1.00007× at 60×. At 240× both finished within 0.01% of background. With snakes present at 60×, mouse stock differed by −0.10% at departure and +0.047% on day ten, snake stock by +0.12% and −0.058%. Cumulative excess mouse tissue taken by snakes fell from +6.06% at departure to +0.022% after 48 hours away (previously +4.24% after 48 hours). Day ten alone differed by −0.016%. At 240× the cumulative gap after 48 hours was +0.015%. These are local simulation checks, not field estimates.
 
 **2026-12-04 · Coachwhip hunger.** One resident per stretch waits to start another pursuit while a recent meal still covers local demand. The existing feeding balance integrates biological hunting windows, offsets background meals and expires each catch after 48 hours. Time away cannot bank extra strikes. Visible kills still transfer tissue immediately and leave a six-hour vacancy. The balance survives site recreation and save reload within the existing bounded food patch system. See `tests/studio-coachwhip-hunger.test.js`.
 

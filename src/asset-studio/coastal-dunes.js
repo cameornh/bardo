@@ -168,13 +168,31 @@ function ageMouseCatches(field,h){
  }
 }
 
-export function duneMeal(eco,key,kind,day){
+// A visible mouse represents a share of the local foragers. Limit a
+// feeding bout to one active hour of the same diet used offscreen.
+// Keep seed and insect demand independent through the daytime rest.
+function mouseDemand(food,effort,grain,hunt){
+ return food===seeds?seedRate*effort*(1-hunt)*sat(grain*4):cricketRate*effort*hunt;
+}
+export function mouseCricketReady(eco,key){
+ return !(eco.foodPatches?.[cricket]?.cells[key]?.mouseHunts?.paid>0);
+}
+export function duneMeal(eco,key,kind,day,temp=26){
  const meal=meals[kind], [food,consumer]=meal;
+ if(consumer===mice){
+  const fed=food===seeds?eco.foodPatches?.[sources[seeds]]?.cells[key]?.paid>0:!mouseCricketReady(eco,key);
+  if(fed)return 0;
+ }
  const row=sources.map(k=>localStock(eco,k,key));
  if(!row[consumer]||!row[food]||(food===nectar&&!bloomAt(day)))return 0;
- const portion=(food===seeds?.00025:.002)/PATCH_COUNT;
+ let portion=(food===seeds?.00025:.002)/PATCH_COUNT;
+ if(consumer===mice){
+  const hunt=mouseHunt(day,temp,row[seeds],row[adults]);
+  portion=Math.min(portion,mouseDemand(food,row[mice]/24,row[seeds],hunt)/PATCH_COUNT);
+  if(!portion)return 0;
+ }
  const eaten=kind==='snakes'?catchMouse(eco,key,portion):
-  takeStage(eco,sources[food],key,portion*mass[food],mass[food],kind==='mouseCricket'?'mouse':food===adults);
+  takeStage(eco,sources[food],key,portion*mass[food],mass[food],kind==='mouseCricket'?'mouse':food===adults,consumer===mice?24:undefined);
  if(!eaten)return 0;
  const growth=assimilate(row,meal,eaten*PATCH_COUNT)/PATCH_COUNT;
  const gain=changeFood(eco,sources[consumer],key,growth/mass[consumer])*mass[consumer];
@@ -267,8 +285,8 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   budgets.fruit.ripened+=ripe*share;
   budgets.seeds.ripened+=ripe*share;
   const search=dt*activity.mice*r[mice],hunt=mouseHunt(day,f.airTemperature,r[seeds],r[adults]);
-  feed('mice',seedRate*search*(1-hunt)*sat(r[seeds]*4));
-  feed('mouseCricket',cricketRate*search*hunt);
+  feed('mice',mouseDemand(seeds,search,r[seeds],hunt));
+  feed('mouseCricket',mouseDemand(adults,search,r[seeds],hunt));
   feed('spiders',dt*.018*visitsPossible*exposure*r[spiders]*sat(2*r[bees]));
   feed('cricket',dt*.009*(1-.8*sun)*r[spiders]*sat(2*r[adults]));
   // Concentrate the former ~10 daylight hours of estimated search effort

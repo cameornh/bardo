@@ -411,3 +411,43 @@ test('seeded coachwhip encounters compare patch estimates, plant screening and b
   assert.ok(refuge.hidden>0&&refuge.caught>0&&refuge.caught<plants.caught);
  }
 });
+
+test('local mouse meals survive daytime rest and reload, then offset only their own diet',()=>{
+ const e=new CoastalEcologySim();
+ const grain=duneMeal(e,patch,'mice',155),insect=duneMeal(e,patch,'mouseCricket',155);
+ assert.ok(grain>0&&insect>0);
+ advanceDunes(e,11,day,12.5);
+ const copy=new CoastalEcologySim();
+ copy.restore(JSON.parse(JSON.stringify(e.snapshot())));
+ for(const model of [e,copy]){
+  for(let i=0;i<50;i++){
+   assert.equal(duneMeal(model,patch,'mice',155),0);
+   assert.equal(duneMeal(model,patch,'mouseCricket',155),0);
+  }
+  assert.ok(duneMeal(model,'gulf:3','mice',155)>0);
+  assert.ok(duneMeal(model,'gulf:3','mouseCricket',155)>0);
+  const paid={mice:0,mouseCricket:0};
+  model.onDuneFeeding=(kind,key,share,amount,offset)=>{
+   if(key===patch&&kind in paid)paid[kind]+=offset;
+  };
+  for(let i=0;i<8;i++)advanceDunes(model,.25,night,19);
+  close(paid.mice,grain);
+  close(paid.mouseCricket,insect);
+  assert.ok(duneMeal(model,patch,'mice',155)>0);
+  assert.ok(duneMeal(model,patch,'mouseCricket',155)>0);
+  checkDunes(model);
+ }
+ assert.deepEqual(copy.duneBudgets,e.duneBudgets);
+});
+
+test('mouse feeding expires without accumulated extra meals when activity stops',()=>{
+ const e=new CoastalEcologySim();
+ for(const kind of ['mice','mouseCricket'])assert.ok(duneMeal(e,patch,kind,155)>0);
+ for(let i=0;i<96;i++)advanceDunes(e,.25,day,12,0);
+ assert.equal(duneMeal(e,patch,'mouseCricket',155,8),0);
+ for(const kind of ['mice','mouseCricket']){
+  assert.ok(duneMeal(e,patch,kind,155)>0);
+  assert.equal(duneMeal(e,patch,kind,155),0);
+ }
+ checkDunes(e);
+});

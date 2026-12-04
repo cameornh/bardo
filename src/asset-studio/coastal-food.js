@@ -314,15 +314,15 @@ function huntChannel(hunter){
 }
 
 // A real capture or fatal stranding substitutes for the matching modeled
-// hazard during the next quarter-hour in that sector and stage only.
-export function takeStage(eco,source,key,amount,units,separateHunt=false){
+// hazard in that sector and stage only. Default to a quarter hour.
+export function takeStage(eco,source,key,amount,units,separateHunt=false,hours=.25){
  const taken=-changeFood(eco,source,key,-amount/units)*units;
  if(taken>0){
   const stock=eco.foodPatches[source].cells[key];
   const channel=huntChannel(separateHunt);
   const cell=channel?(stock[channel]??={}):stock;
   cell.paid=(cell.paid??0)+taken*PATCH_COUNT/units;
-  cell.remaining=.25;
+  cell.remaining=hours;
  }
  return taken;
 }
