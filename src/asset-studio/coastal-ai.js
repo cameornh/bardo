@@ -1,5 +1,5 @@
 import {insectMass} from './coastal-insects.js';
-import {isFlier} from './coastal-fliers.js';
+import {isFlier,gnatsPerSector} from './coastal-fliers.js';
 import {isResidentFish,fishYield,feedingCapacity} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,molluskYield} from './coastal-mollusks.js';
 import {hunterYield,isHunter} from './coastal-hunter-budget.js';
@@ -1624,7 +1624,11 @@ function aiSandGnat(a, dt, ctx, isPlaced, s) {
  if (a.speed > 0.04) a.yaw = Math.atan2(a.vz, a.vx);
  if(!isPlaced && !scare && rainInt<=.30 && effWind<=2.6 && a.satiation<1){
   const sip=Math.min(1-a.satiation,dt*.025);
-  a.satiation+=sip*(ctx.ecology?.sipNectar?.(a.foodSector,sip*.00001)??0);
+  const hours=ctx.elapsedHours??dt*.08;
+  const effort=hours*(a.activity??1)/gnatsPerSector;
+  const nectar=ctx.ecology?.foodAt?.('dune.nectar',a.foodSector)??0;
+  const filled=ctx.ecology?.sipNectar?.(a.foodSector,sip*.00001,effort)??0;
+  a.satiation+=sip*filled*nectar/(nectar+.025);
  }
  a.state = scare ? 'scattering' : (rainInt > 0.30 ? 'sheltering' : (effWind > 2.6 ? 'sheltering' : 'zipping'));
  a.stateLabel = scare ? 'zip-scattering from disturbance' : (rainInt > 0.30 ? 'sheltering beneath grass stems from rain' : (effWind > 2.6 ? 'seeking lee shelter below grass crest' : 'zipping mating swarm'));

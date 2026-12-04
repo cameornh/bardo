@@ -289,10 +289,10 @@ export function advanceHabitat(eco,sources,step,prepare){
 }
 
 // A local meal reduces appetite independently of hazards such as drying.
-export function creditMeal(eco,source,key,amount){
+export function creditMeal(eco,source,key,amount,remaining=.25){
  const f=eco.foodPatches[source]??={keys:[],cells:{},sum:0};
  const cell=track(f,key,eco.seed);
- const meal=cell.meal??={paid:0,remaining:.25};
+ const meal=cell.meal??={paid:0,remaining};
  meal.paid+=amount*PATCH_COUNT;
 }
 export function paidIntake(eco,source,key,h,demand){

@@ -1,3 +1,4 @@
+import {gnatsPerSector} from './coastal-fliers.js';
 import {isResidentFish} from './coastal-resident-fish.js';
 import {isMollusk} from './coastal-mollusks.js';
 import {WildlifeHover} from './wildlife-hover.js';
@@ -53,7 +54,7 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'blue-crab', guild: 'swimmingCrabs', commonName: 'Atlantic Blue Crab', scientific: 'Callinectes sapidus', group: 'Swimming Crab', perSector: 3, baseCount: 15, scaleRangeCm: [9.5, 14.5], medium: 'submerged'},
  {id: 'speckled-crab', guild: 'swimmingCrabs', commonName: 'Speckled Swimming Crab', scientific: 'Arenaeus cribrarius', group: 'Surf Swimming Crab', perSector: 2, baseCount: 10, scaleRangeCm: [7.5, 11.5], medium: 'submerged'},
  {id: 'bay-scallop', guild: 'bayScallops', commonName: 'Bay Scallop', scientific: 'Argopecten irradians', group: 'Benthic Bivalve', perSector: 6, baseCount: 30, scaleRangeCm: [5.5, 8.2], medium: 'submerged'},
- {id: 'sand-gnat', guild: 'sandGnats', commonName: 'Saltmarsh Sand Gnat', scientific: 'Culicoides furens', group: 'Biting Midge / Gnat', perSector: 22, baseCount: 110, scaleRangeCm: [0.4, 0.7], medium: 'air'},
+ {id: 'sand-gnat', guild: 'sandGnats', commonName: 'Saltmarsh Sand Gnat', scientific: 'Culicoides furens', group: 'Biting Midge / Gnat', perSector: gnatsPerSector, baseCount: 110, scaleRangeCm: [0.4, 0.7], medium: 'air'},
  {id: 'kelp-fly', guild: 'kelpFlies', commonName: 'Wrack Kelp Fly', scientific: 'Coelopa / Ephydridae', group: 'Wrack Shore Fly', perSector: 12, baseCount: 60, scaleRangeCm: [0.6, 1.0], medium: 'air'},
  {id: 'dragonlet', guild: 'dragonlets', commonName: 'Seaside Dragonlet', scientific: 'Erythrodiplax berenice', group: 'Aerial Insect Predator', perSector: 4, baseCount: 20, scaleRangeCm: [3.1, 3.8], medium: 'air'},
  {id: 'sanderling', guild: 'shorebirds', commonName: 'Sanderling', scientific: 'Calidris alba', group: 'Swash Shorebird', perSector: 2.2, baseCount: 11, scaleRangeCm: [18.0, 21.0], medium: 'beach'},

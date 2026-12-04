@@ -1,5 +1,6 @@
 import {startCrabBudget,crabRates,settleCrabs,crabBalance} from './coastal-crab-budget.js';
 
+export const gnatsPerSector=22;
 export const fliers=['sandGnats','kelpFlies','dragonlets'];
 export const isFlier=k=>k==='sandGnats'||k==='kelpFlies'||k==='dragonlets';
 export const flightCost=.16;

@@ -1,3 +1,5 @@
+import {hourlyNectar} from '../src/asset-studio/coastal-diets.js';
+import {PATCH_COUNT} from '../src/asset-studio/coastal-food.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {consumePrey,initAgentDrives} from '../src/asset-studio/coastal-ai.js';
@@ -39,6 +41,23 @@ test('dragonlets must reach an exposed adult in three dimensions',()=>{
  }
 });
 
+test('a swarm shares local flower demand without spending bee visits or neighboring nectar',()=>{
+ const e=world(2187,150),other='gulf:9',source='dune.nectar';
+ const opening=e.foodAt(source,site),neighbors=e.foodAt(source,other);
+ const hourly=hourlyNectar(e,site);
+ assert.ok(hourly>0);
+ assert.equal(e.sipNectar(site,1,0),0);
+ close(e.sipNectar(site,1),hourly);
+ for(let i=0;i<50;i++)assert.equal(e.sipNectar(site,1),0);
+ close(e.foodAt(source,site),opening-hourly*PATCH_COUNT/nectarMass);
+ close(e.foodAt(source,other),neighbors);
+ const cell=e.foodPatches[source].cells[site];
+ close(cell.paid??0);
+ close(cell.meal.paid/PATCH_COUNT,hourly);
+ assert.ok(e.sipNectar(other,1)>0);
+ check(e);
+});
+
 test('adult meals debit the local resource and replace background feeding once across a save',()=>{
  const e=world(2187,150),bite=1e-7;
  const initial=e.dunes.nectar;
@@ -51,7 +70,10 @@ test('adult meals debit the local resource and replace background feeding once a
  copy.restore(saved);
  for(const sim of [copy,e]){
   sim.step(.25);
-  close(sim.energyFlow.replacedFeeding,3*bite);
+  // Only this stretch's gnats can retire the sip. Other stretches keep feeding.
+  const pending=sim.foodPatches['dune.nectar'].cells[site].meal.paid/PATCH_COUNT;
+  assert.ok(pending>0&&pending<bite);
+  close(sim.energyFlow.replacedFeeding,3*bite-pending);
   sim.step(12);
   close(sim.energyFlow.replacedFeeding,3*bite);
   check(sim);

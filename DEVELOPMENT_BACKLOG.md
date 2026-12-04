@@ -2,7 +2,11 @@
 
 Updated: 2026-12-04. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, repeat the dune comparison with sand gnats feeding alongside bees. Check whether their competing nectar withdrawals under repeated visits change pollination and later seed production. Include a nectar shortage control.
+**Next under item 14**, compare wrack consumption by kelp flies and aerial catches by dragonlets across unloaded, repeatedly visited and continuously visible stretches. Include a wrack shortage and check immature recruitment after departure.
+
+**2026-12-04 · Gnat and bee competition.** Visible sand gnats now share one active hour of local nectar demand. Sips replace background feeding in the same stretch for up to 24 biological hours, independently of bee pollination. The hour cap and division among 22 potential swarm members are modeling choices.
+
+Run `DUNE_CLOCK=60 node --test tests/studio-dune-pollination.test.js` and repeat at 240×. Seed 788, four Gulf stretches with up to three visible gnats each, bees, crickets and spiders, three days of visits and three days away. In the normal 240× twice-daily comparison, bee intake differed from unloaded by −0.058% (previously −55.89%) and subsequent seed production by −0.0036% (previously −3.20%). Across both clocks, visit schedules and nectar supplies, bee and gnat intake each stayed within 0.5% at departure and later seed production within 0.008%. Starting with 5% nectar and allowing natural replenishment reduced both insects’ intake and cumulative seed production in every arm. These are paired CPU simulations on one seed.
 
 **2026-12-04 · Dune pollination and spider feeding.** Visible bee visits and wolf spider catches now use the same local flowers, prey exposure and feeding rates as background activity. Each bout covers up to one productive hour per stretch and food source, a modeling assumption. The credit expires after 24 biological hours. Spiders can still switch prey.
 

@@ -12,7 +12,7 @@ import {baitfishBalance,baitfishRates,settleBaitfish,startBaitfish} from './coas
 import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
 import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
 import {changeFood,creditMeal,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
-import {dietFor,feedingRates,splitPreyCredits} from './coastal-diets.js';
+import {dietFor,feedingRates,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
 import {advanceMigration,initialMigration,visitorMeal} from './coastal-migration.js';
 import {initialOffshore} from './gulf-offshore.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
@@ -764,15 +764,19 @@ export class CoastalEcologySim {
  shrimpBalance(){return crabBalance(this,'seagrassShrimp',this.shrimpBudget);}
  molluskBalance(k){return crabBalance(this,k,this.molluskBudgets[k]);}
  flierBalance(k){return flightBalance(this,k);}
- sipNectar(sector,requested){
-  if(!sector || !(requested>0) || this.foodAt('sandGnats',sector)<=.02)return 0;
-  const amount=-changeFood(this,'dune.nectar',sector,-requested/nectarMass)*nectarMass;
+ sipNectar(sector,requested,effort){
+  if(!sector || !(requested>0))return 0;
+  const hourly=hourlyNectar(this,sector);
+  const paid=this.foodPatches['dune.nectar']?.cells[sector]?.meal?.paid??0;
+  // Swarm members share one hour of outstanding demand per stretch.
+  if(effort!==undefined)requested=Math.min(requested,hourly*effort);
+  const portion=Math.min(requested,hourly-paid/PATCH_COUNT);
+  if(!(portion>0))return 0;
+  const amount=-changeFood(this,'dune.nectar',sector,-portion/nectarMass)*nectarMass;
   if(!(amount>0))return 0;
   duneWithdrawal(this.duneBudgets.nectar,'sandGnats',amount,true);
   this.energyFlow.withdrawn+=amount;
-  const meals=this.mealCredits.sandGnats??={};
-  const credit=meals['dune.nectar']??={amount:0,remaining:.25};
-  credit.amount+=amount;
+  creditMeal(this,'dune.nectar',sector,amount,24);
   this._distribute(amount,'sandGnats',flightYield('sandGnats'),sector,0,false,'dune.nectar');
   return amount/requested;
  }

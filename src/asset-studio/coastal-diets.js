@@ -6,7 +6,8 @@ import {isBivalve,isMollusk,mollusks} from './coastal-mollusks.js';
 import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
 import {isHunter,hunterTurnover} from './coastal-hunter-budget.js';
 import {predators,hunterSpecies} from './coastal-predators.js';
-import {localStock} from './coastal-food.js';
+import {nectarMass} from './coastal-dunes.js';
+import {localStock,paidIntake,PATCH_COUNT} from './coastal-food.js';
 // Relative diet shares. Species sharing a regional stock can use different foods.
 // Each species in a shared group contributes equally to the regional average.
 const diets = {
@@ -70,6 +71,46 @@ diets['spanish-mackerel']={baitfish:1};
 export const dietFor=(guild,id)=>specialists[guild]?.[id]??diets[guild];
 const edible=stock=>Math.max(0,stock-.02);
 const response=x=>x/(.82+x);
+const gnatTurnover=.0005;
+export function hourlyNectar(eco,key){
+ return edible(localStock(eco,'sandGnats',key))*gnatTurnover*response(localStock(eco,'dune.nectar',key))/PATCH_COUNT;
+}
+
+// Resolve the same flower patches as the bees. Only the accepted midpoint
+// spends prepaid sips and updates patch shares. The caller debits the mean.
+function gnatRate(eco,mouths,activity,h,settle){
+ const field=eco.foodPatches['dune.nectar'],mean=eco.dunes.nectar;
+ const adults=edible(eco.guilds.sandGnats);
+ let total=0,remaining=PATCH_COUNT;
+ function graze(key,stock,weight,share){
+  const demand=weight*mouths*gnatTurnover*h*activity*response(stock);
+  const paid=settle?paidIntake(eco,'dune.nectar',key,h,demand):
+   Math.min(demand,key?field.cells[key].meal?.paid??0:0);
+  const taken=Math.min(stock*nectarMass,demand-paid);
+  total+=taken*share;
+  if(settle)eco.onDuneFeeding?.('gnats',key,share,taken*share,paid*share);
+  return Math.max(0,stock-taken/nectarMass);
+ }
+ for(const key of field.keys){
+  const cell=field.cells[key];
+  const weight=adults?edible(localStock(eco,'sandGnats',key))/adults:1;
+  remaining-=weight;
+  const left=graze(key,mean*cell.weight,weight,1/PATCH_COUNT);
+  if(settle)cell.weight=left;
+ }
+ const count=PATCH_COUNT-field.keys.length;
+ graze(null,mean*Math.max(0,PATCH_COUNT-field.sum)/count,Math.max(0,remaining)/count,count/PATCH_COUNT);
+ if(settle){
+  const next=mean-total/nectarMass;
+  field.sum=0;
+  for(const key of field.keys){
+   const cell=field.cells[key];
+   cell.weight=next>0?cell.weight/next:1;
+   field.sum+=cell.weight;
+  }
+ }
+ return mouths>0?total/(h*mouths*gnatTurnover):0;
+}
 export const availability=stock=>response(edible(stock))/response(.98);
 
 export function bedExposure(grass){
@@ -123,8 +164,12 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   if(removed){
    // Stocks are normalized indices with different turnover rates.
    // These sparse predators represent fewer mouths per stock unit.
-   const turnover=isDuneHunter(guild)?.55:nectar?.0005:guild==='kelpFlies'?.12:guild==='dragonlets'?.32:guild==='beachHoppers'?.62:guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?hunterTurnover(guild):key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
+   const turnover=isDuneHunter(guild)?.55:nectar?gnatTurnover:guild==='kelpFlies'?.12:guild==='dragonlets'?.32:guild==='beachHoppers'?.62:guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?hunterTurnover(guild):key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
    const mouths=isDuneHunter(guild)||isFlier(guild)||isShoreCrab(guild)||isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
+   // Old saves may still have a short-lived regional credit.
+   if(nectar&&h>0&&eco?.foodPatches?.[key]&&!credits?.[key]){
+    rate=gnatRate(eco,mouths,flows.duneActivity?.[guild]??1,h,settle);
+   }
    const demand=mouths*rate*turnover;
    const credit=credits?.[key];
    if(credit && h>0){
@@ -140,6 +185,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
     }
    }
    const meal=mouths*rate*turnover;
+   if(nectar&&settle&&(!eco?.foodPatches?.[key]||credit))eco?.onDuneFeeding?.('gnats',null,1,h*meal,0);
    if(isDuneHunter(guild))(flows.duneMeals[guild]??={})[key]=meal;
    if(isDuneHunter(key))(flows.duneCatches[key]??={})[guild]=meal;
    if(isFlier(guild))(flows.flightMeals[guild]??={})[key]=meal;
