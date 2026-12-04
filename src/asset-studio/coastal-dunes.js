@@ -1,21 +1,26 @@
 import {insectMass,insectCatch} from './coastal-insects.js';
-import {prepareSuccession,growPatch,recordSuccession} from './coastal-succession.js';
+import {initialCover,prepareSuccession,growPatch,recordSuccession} from './coastal-succession.js';
 import {advanceHabitat,stageKeys,remainingLoss,takeStage,changeFood,recycleStage,localStock,PATCH_COUNT} from './coastal-food.js';
-import {plantWindow,growthOnDay} from './coastal-phenology.js';
+import {nectarGuilds,plantWindow,growthOnDay} from './coastal-phenology.js';
 
 const sat=x=>Math.max(0,Math.min(1,x));
 export const flowerHeights={'dune-sunflower':.34,'railroad-vine':.09,goldenaster:.42,'sea-rocket':.28,'gulf-lupine':.33};
 export const huntingHeight=.12;
-const flowers=Object.keys(flowerHeights).map(s=>({height:flowerHeights[s],window:plantWindow(s,'bloom-')}));
+const flowers=Object.keys(flowerHeights).map(s=>({guild:nectarGuilds[s],height:flowerHeights[s],window:plantWindow(s,'bloom-')}));
 const oats=plantWindow('sea-oats','spikelet-');
 function flowering(day){
- let total=0,low=0;
+ let pioneer=0,foredune=0,lowPioneer=0,lowForedune=0;
  for(const f of flowers){
   const open=growthOnDay(f.window,day);
-  total+=open;
-  if(f.height<=huntingHeight)low+=open;
+  if(f.guild==='pioneer'){
+   pioneer+=open;
+   if(f.height<=huntingHeight)lowPioneer+=open;
+  }else{
+   foredune+=open;
+   if(f.height<=huntingHeight)lowForedune+=open;
+  }
  }
- return {bloom:total/flowers.length,exposure:total?low/total:0};
+ return {pioneer,foredune,lowPioneer,lowForedune,bloom:(pioneer+foredune)/flowers.length};
 }
 export const bloomAt=day=>flowering(day).bloom;
 export function initialDunes(day){
@@ -68,9 +73,16 @@ function settleMeal(eco,meal,amount,gain,share,observed){
  eco.energyFlow[metric]+=amount*share;
  return waste;
 }
-// Warm nights and scarce grain favor hunting. Search effort competes with seed gathering.
-export function mouseHunt(day,temp,seeds,crickets){
- return sat((day-55)/35)*sat((275-day)/40)*sat((temp-11)/14)*sat(crickets*4)*(.12+.38*sat(1-seeds*2));
+const seedRate=.054,cricketRate=.018;
+// Weight search by the relative tissue yield per unit effort. Keep the
+// seasonal availability gate even when there is no grain left to gather.
+export function mouseHunt(day,temp,grain,crickets){
+ const available=sat((day-55)/35)*sat((275-day)/40)*sat((temp-11)/14)*sat(crickets*4);
+ if(!available)return 0;
+ const insectYield=cricketRate*mass[adults]*meals.mouseCricket[2];
+ const grainYield=seedRate*mass[seeds]*meals.mice[2]*sat(grain*4);
+ const ratio=grainYield/insectYield;
+ return available/(1+ratio*ratio);
 }
 const meals={
  mouseCricket:[adults,mice,.25,'mouseInsects'],
@@ -110,9 +122,9 @@ export function duneMeal(eco,key,kind,day){
 }
 
 export function advanceDunes(eco,h,f){
- const dt=h/24,day=f.season.day,{bloom,exposure}=flowering(day),grain=growthOnDay(oats,day);
+ const dt=h/24,day=f.season.day,open=flowering(day),grain=growthOnDay(oats,day);
  const warm=sat((f.airTemperature-10)/15),sun=sat(f.marineLight*4);
- const flight=sat(bloom*flowers.length)*warm*sun*sat((12-f.windSpeed)/7)*sat(1-f.overwashFlux);
+ const flight=warm*sun*sat((12-f.windSpeed)/7)*sat(1-f.overwashFlux);
  const disturbance=sat(f.overwashFlux+eco.externalState.sandDisturbance);
  const state=eco.succession,budgets=eco.duneBudgets;
  let drift;
@@ -141,24 +153,31 @@ export function advanceDunes(eco,h,f){
    return amount;
   }
   const green=sat(r[cover]-.15);
-  allocate(nectar,dt*.0028*green*bloom*sun*Math.min(1.6,p.pioneer/.22)*sat(1-r[nectar]));
-  allocate(fruit,dt*.0011*green*grain*Math.min(1.6,p.foredune/.46)*sat(1-r[fruit]/1.6));
+  // Open flowers track the vegetation that actually occupies this patch.
+  const pioneer=Math.min(1.6,p.pioneer/initialCover.pioneer);
+  const foredune=Math.min(1.6,p.foredune/initialCover.foredune);
+  const blossoms=open.pioneer*pioneer+open.foredune*foredune;
+  const low=open.lowPioneer*pioneer+open.lowForedune*foredune;
+  const exposure=blossoms?low/blossoms:0;
+  const visitsPossible=flight*sat(blossoms);
+  allocate(nectar,dt*.0028*green*sun*blossoms/flowers.length*sat(1-r[nectar]));
+  allocate(fruit,dt*.0011*green*grain*foredune*sat(1-r[fruit]/1.6));
   // Bees concentrate on open flowers. Half the potential visits succeed
   // at an estimated 0.075 nectar stock, falling to zero at depletion.
-  const visits=feed('bees',dt*.58*flight*r[bees]*r[nectar]/(r[nectar]+.075));
-  allocate(fruit,fertilize(r,visits,bloom));
+  const visits=feed('bees',dt*.58*visitsPossible*r[bees]*r[nectar]/(r[nectar]+.075));
+  allocate(fruit,fertilize(r,visits,open.bloom));
   const ripe=r[fruit]*mass[fruit]*dt*.048;
   r[fruit]-=ripe/mass[fruit];r[seeds]+=ripe/mass[seeds];
   budgets.fruit.ripened+=ripe*share;
   budgets.seeds.ripened+=ripe*share;
   const search=dt*(1-.94*sun)*r[mice],hunt=mouseHunt(day,f.airTemperature,r[seeds],r[adults]);
-  feed('mice',.054*search*(1-hunt)*sat(r[seeds]*4));
-  feed('mouseCricket',.018*search*hunt);
-  feed('spiders',dt*.018*flight*exposure*r[spiders]*sat(2*r[bees]));
+  feed('mice',seedRate*search*(1-hunt)*sat(r[seeds]*4));
+  feed('mouseCricket',cricketRate*search*hunt);
+  feed('spiders',dt*.018*visitsPossible*exposure*r[spiders]*sat(2*r[bees]));
   feed('cricket',dt*.009*(1-.8*sun)*r[spiders]*sat(2*r[adults]));
   feed('snakes',dt*.041*warm*sun*r[snakes]*sat(2*r[mice])*(1-.48*green));
   // Overwintering cohorts persist through short gaps in food supply.
-  const loss=[.35,.003,.003,.002+.009*bloom,.005,.005,.002];
+  const loss=[.35,.003,.003,.002+.009*open.bloom,.005,.005,.002];
   for(let i=0;i<pools.length;i++){
    const dead=Math.max(i===seeds?r[i]-5:0,r[i]*sat(dt*(loss[i]+.08*disturbance)));
    r[i]-=dead;debris+=dead*mass[i];

@@ -1,3 +1,8 @@
+// Shared by dune growth and the food web, including headless simulations.
+export const nectarGuilds={
+ 'dune-sunflower':'foredune','railroad-vine':'pioneer',goldenaster:'foredune',
+ 'sea-rocket':'pioneer','gulf-lupine':'foredune'
+};
 // Approximate Gulf Coast windows. Start dates describe visible reproductive
 // organs, not germination dates. End dates may extend into the following year.
 const plants={

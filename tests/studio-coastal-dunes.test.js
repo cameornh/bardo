@@ -184,6 +184,46 @@ test('wolf spider catches debit local adults without replacing unrelated cricket
  assert.ok(eco.energyFlow.replacedFeeding>0);
 });
 
+test('foredune flowers feed bees after pioneer loss, with spider access limited to low blooms',()=>{
+ const run=(pioneer,foredune)=>{
+  const e=new CoastalEcologySim();
+  Object.assign(e.succession.background,{pioneer,foredune});
+  e.dunes.nectar=0;
+  e.dunes.seeds=0;
+  e.startShoreBudget();
+  advanceDunes(e,1,{...day,season:{day:150}});
+  checkDunes(e);
+  return e.duneBudgets;
+ };
+ const bare=run(0,0),ridge=run(0,.46),vine=run(.22,0),mixed=run(.22,.46);
+ assert.equal(bare.nectar.allocated,0);
+ assert.ok(ridge.nectar.allocated>0 && vine.nectar.allocated>0);
+ assert.ok(mixed.nectar.allocated>ridge.nectar.allocated);
+ assert.ok(ridge.bees.background['dune.nectar']>0);
+ assert.equal(ridge.bees.catches.spiders??0,0);
+ assert.ok(vine.bees.catches.spiders>mixed.bees.catches.spiders);
+});
+
+test('a warm night lets mice switch to crickets when the local seed bank runs out',()=>{
+ const run=(seeds,adults)=>{
+  const e=new CoastalEcologySim();
+  e.dunes.seeds=seeds;
+  e.dunes.fruit=0;
+  e.insects['sand-field-cricket'].adults=adults;
+  e.startShoreBudget();
+  const start=total(e);
+  advanceDunes(e,6,night);
+  close(total(e),start);
+  checkDunes(e);
+  return e;
+ };
+ const empty=run(0,0),scarce=run(0,.6),rich=run(.6,.6);
+ assert.equal(scarce.energyFlow.seedMeals,0);
+ assert.ok(scarce.energyFlow.mouseInsects>5*rich.energyFlow.mouseInsects);
+ assert.ok(rich.energyFlow.seedMeals>0 && rich.energyFlow.mouseInsects>0);
+ assert.ok(scarce.dunes.mice>empty.dunes.mice && rich.dunes.mice>scarce.dunes.mice);
+});
+
 test('bee encounters follow flowering height and stop outside the bloom season',()=>{
  const run=seasonDay=>{
   const e=new CoastalEcologySim();

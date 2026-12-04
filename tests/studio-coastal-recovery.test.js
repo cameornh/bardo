@@ -262,6 +262,40 @@ if(process.env.BARDO_COASTAL_FORAGING==='1')test('free crab hunts in matched Gul
  }
 });
 
+if(process.env.BARDO_DUNE_YEARS)test('dune food chain through succession and repeated storms',t=>{
+ const years=Number(process.env.BARDO_DUNE_YEARS);
+ assert.ok(Number.isInteger(years) && years>=1);
+ for(const treatment of ['control','storm','without coachwhips']){
+  const e=world(2187,245);
+  if(treatment==='without coachwhips'){
+   e.dunes.snakes=0;
+   e.startShoreBudget();
+  }
+  for(let year=1;year<=years;year++){
+   let minimumSeeds=Infinity;
+   const before={...e.energyFlow},ripe=e.duneBudgets.fruit.ripened;
+   for(let d=0;d<365;d++){
+    const storm=treatment==='storm' && (year-1)%5===0 && d===0;
+    for(let h=0;h<24;h+=6)advance(e,1+(244+d)%365,h,6,storm && h<12);
+    minimumSeeds=Math.min(minimumSeeds,e.dunes.seeds);
+    const errors=residuals(e);
+    assert.ok(errors.dunes<1e-9 && errors.insects<1e-9 && errors.fliers<1e-9);
+   }
+   const {mice,snakes,bees}=e.dunes;
+   const intake=key=>e.energyFlow[key]-before[key];
+   assert.ok(minimumSeeds>=0 && mice>0 && bees>0);
+   assert.ok(intake('seedMeals')>0 && intake('mouseInsects')>0 && intake('pollination')>0);
+   if(treatment==='without coachwhips'){
+    assert.equal(snakes,0);
+    assert.equal(intake('snakeMeals'),0);
+   }else assert.ok(snakes>0 && intake('snakeMeals')>0);
+   t.diagnostic(JSON.stringify({treatment,year,mice,snakes,bees,minimumSeeds,
+    pioneer:e.succession.cover.pioneer,ripe:e.duneBudgets.fruit.ripened-ripe,
+    visits:intake('pollination'),grain:intake('seedMeals'),crickets:intake('mouseInsects'),prey:intake('snakeMeals')}));
+  }
+ }
+});
+
 if(process.env.BARDO_POLLINATORS==='1')test('seasonal pollination sustains seed production without recreating lost bees',t=>{
  const run=(seed,start,storm=false,exclude=false)=>{
   const e=world(seed,start),years=[];

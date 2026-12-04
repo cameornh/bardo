@@ -7,6 +7,7 @@ import {material, part, stamp, LIMITS} from './model.js';
 import {randomSequence} from './family.js';
 import {brushFrame} from './gaussian-marks.js';
 import {buildPalm, palmProfiles} from './coastal-palms.js';
+import {nectarGuilds} from './coastal-phenology.js';
 import {jointDefaults} from './physics-data.js';
 
 const TAU = 2 * Math.PI;
@@ -1483,7 +1484,7 @@ export const COASTAL_SPECIES = [
   id: 'railroad-vine',
   name: 'Railroad vine',
   scientificName: 'Ipomoea pes-caprae',
-  guild: 'pioneer',
+  guild: nectarGuilds['railroad-vine'],
   heightRange: [0.16, 0.28],
   spreadRadius: 2.3,
   ramets: [1, 2],
@@ -1532,7 +1533,7 @@ export const COASTAL_SPECIES = [
   id: 'goldenaster',
   name: "Godfrey's goldenaster",
   scientificName: 'Chrysopsis godfreyi',
-  guild: 'foredune',
+  guild: nectarGuilds['goldenaster'],
   heightRange: [0.32, 0.58],
   spreadRadius: 1.15,
   ramets: [1, 3],
@@ -1756,7 +1757,7 @@ export const COASTAL_SPECIES = [
   id: 'sea-rocket',
   name: 'Sea rocket',
   scientificName: 'Cakile constricta',
-  guild: 'pioneer',
+  guild: nectarGuilds['sea-rocket'],
   heightRange: [0.28, 0.52],
   spreadRadius: 1.05,
   ramets: [1, 3],
@@ -1804,7 +1805,7 @@ export const COASTAL_SPECIES = [
   id: 'dune-sunflower',
   name: 'Beach dune sunflower',
   scientificName: 'Helianthus debilis',
-  guild: 'foredune',
+  guild: nectarGuilds['dune-sunflower'],
   heightRange: [0.30, 0.58],
   spreadRadius: 1.35,
   ramets: [1, 3],
@@ -2021,7 +2022,7 @@ export const COASTAL_SPECIES = [
   id: 'gulf-lupine',
   name: 'Gulf Coast lupine',
   scientificName: 'Lupinus westianus',
-  guild: 'foredune',
+  guild: nectarGuilds['gulf-lupine'],
   heightRange: [0.42, 0.85],
   spreadRadius: 1.15,
   ramets: [1, 3],

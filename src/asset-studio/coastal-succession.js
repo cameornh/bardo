@@ -3,12 +3,12 @@ import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 
 // Fraction of rooting space. Live mass stays in duneFloraVigor. The rest
 // of the patch is bare. Start with a mixed, established dune.
-const initial={pioneer:.22,foredune:.46,scrub:.2};
+export const initialCover={pioneer:.22,foredune:.46,scrub:.2};
 
 const sat=x=>Math.max(0,Math.min(1,x));
 const fraction=x=>-Math.expm1(-x);
 export function initialSuccession(){
- return {background:{...initial,burial:0},patches:{},cover:{...initial},days:0,revision:0,history:[]};
+ return {background:{...initialCover,burial:0},patches:{},cover:{...initialCover},days:0,revision:0,history:[]};
 }
 
 // Read both neighbours before mutating any row. Untracked stretches exchange
@@ -93,8 +93,8 @@ export function recordSuccession(state,dt){
 }
 
 export function crownScale(state,guild,x,z){
- if(!state||!initial[guild])return 1;
+ if(!state||!initialCover[guild])return 1;
  const i=Math.floor((x*ALONG_DIR_X+z*ALONG_DIR_Z)/FAUNA_SECTOR_M);
  const p=state.patches['gulf:'+i]??state.background;
- return Math.min(1.14,Math.sqrt(p[guild]/initial[guild]));
+ return Math.min(1.14,Math.sqrt(p[guild]/initialCover[guild]));
 }
