@@ -3118,7 +3118,10 @@ function aiCoquinaClam(a, dt, ctx, isPlaced, s) {
  const waterDepth = waterY - bedRaw;
 
   if (sense.threat > 0.22) a.fear = Math.min(1, Math.max(a.fear, sense.threat * 1.1));
-  const swimmingWash = waterDepth > 0.015 && waterDepth < 0.22 && a.fear < 0.25;
+  // Anchored clams can filter below the tumbling zone too.
+  const filtering = waterDepth > 0.015 && a.fear < 0.25;
+  if (filtering) grazeDiet(a, ctx, dt * 0.035, dt);
+  const swimmingWash = filtering && waterDepth < 0.22;
   if (swimmingWash) {
    const targetD = isPlaced ? land.shoreDistance(a.anchorX ?? a.x, a.anchorZ ?? a.z) + waveSurge * 0.25 : (seaShift + (a.dOffset || 0) * 0.45 + waveSurge);
    const [tx, tz] = worldAtShoreFn(land, targetD, a.homeAlong ?? alongWorldFn(land, a.x, a.z));
@@ -3130,14 +3133,13 @@ function aiCoquinaClam(a, dt, ctx, isPlaced, s) {
    a.burrowDepth = lerp(a.burrowDepth || 0, 0, Math.min(1, dt * 4.5));
    a.state = 'swash-emerging';
    a.stateLabel = 'tumbling cleanly in thin swash';
-   grazeDiet(a, ctx, dt * 0.035);
    a.pitch = lerp(a.pitch || 0, 0.15, Math.min(1, dt * 5));
   } else {
    a.vx = 0; a.vz = 0;
    const targetBurrow = (a.fear > 0.25 || waterDepth <= 0.015) ? 0.022 : 0.006;
    a.burrowDepth = lerp(a.burrowDepth || 0, targetBurrow, Math.min(1, dt * 4.8));
-   a.state = a.burrowDepth > 0.010 ? 'burrowing' : 'resting';
-   a.stateLabel = a.burrowDepth > 0.010 ? 'burrowing rapidly foot-first in wet sand' : 'anchored in foreshore sand';
+   a.state = a.burrowDepth > 0.010 ? 'burrowing' : filtering ? 'filter-feeding' : 'resting';
+   a.stateLabel = a.burrowDepth > 0.010 ? 'burrowing rapidly foot-first in wet sand' : filtering ? 'filtering while anchored in foreshore sand' : 'anchored in foreshore sand';
    a.pitch = lerp(a.pitch || 0, a.burrowDepth > 0.010 ? 0.72 : 0.18, Math.min(1, dt * 5));
   }
   a.speed = Math.hypot(a.vx || 0, a.vz || 0);
@@ -3487,9 +3489,9 @@ function aiMarshPeriwinkle(a, dt, ctx, isPlaced, s) {
    smoothSteer(a, a.yaw + Math.sin(ang) * 0.35, dt, {maxYawRate: 1.2, yawAccel: 3.0, targetSpeed: 0.012, speedRate: 4.0});
    a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
    a.x += a.vx * dt; a.z += a.vz * dt;
-   graze(a, ctx, 'benthicAlgae', dt * 0.025);
+   grazeDiet(a, ctx, dt * 0.025, dt);
    a.state = 'grazing';
-   a.stateLabel = 'grazing microfungi along swale rim';
+   a.stateLabel = 'grazing algal film along swale rim';
   }
  const scSz = a.sizeScale ?? 1;
  const sup = cachedGroundSupport(a, land, Math.max(0.03, (a.len || 0.019) * scSz * 1.4));

@@ -3,7 +3,7 @@ import {isFlier} from './coastal-fliers.js';
 import {strandMouths} from './coastal-hoppers.js';
 import {isShoreCrab,bedMouths} from './coastal-crab-budget.js';
 import {isResidentFish,feedingCapacity} from './coastal-resident-fish.js';
-import {filtrationCapacity,isBivalve,isMollusk,mollusks} from './coastal-mollusks.js';
+import {intertidalAccess,filtrationCapacity,isBivalve,isMollusk,mollusks} from './coastal-mollusks.js';
 import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
 import {isHunter,hunterTurnover} from './coastal-hunter-budget.js';
 import {predators,hunterSpecies} from './coastal-predators.js';
@@ -84,7 +84,8 @@ function swashAccess(guild,key,x){
  return 1;
 }
 export function bedMeal(guild,source){
- return !!bedMouths[guild] || (isHunter(guild) && (source==='seagrassShrimp'||source==='swimmingCrabs'));
+ return !!bedMouths[guild] || (isHunter(guild) && (source==='seagrassShrimp'||source==='swimmingCrabs'))
+  || ((guild==='laughingGulls'||isHunter(guild)) && (source==='coquinaClams'||source==='marshPeriwinkles'));
 }
 function preyAccess(guild,key,stock,grass){
  if(key==='seagrassShrimp')return shrimpExposure(stock,grass);
@@ -103,7 +104,7 @@ export function hourlyLocalMeal(eco,guild,source,key){
  const adults=edible(localStock(eco,guild,key)),x=edible(localStock(eco,source,key));
  if(guild==='moleCrabs'||guild==='shorebirds'||bedMeal(guild,source)){
   const grass=bedMouths[source]?eco.canopyAt(key):1;
-  let access=preyAccess(guild,source,x+.02,grass);
+  let access=preyAccess(guild,source,x+.02,grass)*intertidalAccess(guild,eco.tide);
   if(guild==='pinfish')access*=feedingCapacity(guild,localStock(eco,'marineOxygen',key));
   if(isBivalve(guild))access*=filtrationCapacity(localStock(eco,'marineOxygen',key));
   return adults*aquaticTurnover(guild,source)*diets[guild][source]*response(x)*access/PATCH_COUNT;
@@ -127,7 +128,9 @@ function localOffset(eco,guild,source,h,demand,settle,flows){
  const field=eco.foodPatches?.[source];
  if(!field)return 0;
  const mean=edible(localStock(eco,source));
- const left=Math.max(1e-12,mean-demand);
+ // Feeding already reduced the stock. Reconstruct the opening shares
+ // before distributing background demand, including in nearly bare beds.
+ const left=Math.max(1e-12,mean);
  let paid=0;
  for(const key of field.keys){
   const cell=field.cells[key];
@@ -141,27 +144,21 @@ function localOffset(eco,guild,source,h,demand,settle,flows){
    if(guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||bedMouths[guild]){
     const routes=(flows.unseenMeals??={})[guild]??={};
     const pending=routes[source]??={weights:{}};
-    pending.weights[key]=local-used;
+    pending.weights[key]=used;
    }
    cell.weight+=used/left;
   }
  }
  if(settle&&paid>0){
   const pending=flows.unseenMeals?.[guild]?.[source];
-  if(pending){
-   // Save the original allocation before renormalizing the source. Other
-   // consumers can settle their own meals against this field later.
-   const rate=demand/Math.max(1e-12,demand-paid);
-   pending.rest=(PATCH_COUNT-field.sum)/(PATCH_COUNT-field.keys.length)*rate;
-   for(const key of field.keys){
-    pending.weights[key]=pending.weights[key]===undefined
-     ?field.cells[key].weight*rate:pending.weights[key]/Math.max(1e-12,demand-paid);
-   }
-  }
+  const scale=left/(left+paid);
+  const remaining=Math.max(1e-12,demand-paid);
+  if(pending)pending.rest=(PATCH_COUNT-field.sum)/(PATCH_COUNT-field.keys.length)*scale*demand/remaining;
   field.sum=0;
   for(const key of field.keys){
    const cell=field.cells[key];
-   cell.weight*=left/(left+paid);
+   cell.weight*=scale;
+   if(pending)pending.weights[key]=Math.max(0,demand*cell.weight-(pending.weights[key]??0))/remaining;
    field.sum+=cell.weight;
   }
  }
@@ -244,6 +241,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   // Ghost crabs already reduce search effort in proportion to abundance.
   // Probing sanderlings can still reach shallow burrows in sparse beds.
   rate*=preyAccess(guild,key,stock,grass);
+  if(isMollusk(guild))rate*=intertidalAccess(guild,flows?.tide??eco?.tide);
   if(guild==='royalTerns')rate*=1-.22*turbidity;
   if(key==='phytoplankton' && (isBivalve(guild)||guild==='benthicMollusks')){
    const oxygen=(sector?localStock(eco,'marineOxygen',sector):R.marineOxygen)??1;
@@ -309,8 +307,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
  return intake;
 }
 
-export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassHealth??1,turbidity=eco?.cycles?.waterTurbidity??0,swaleDO=eco?.cycles?.swaleDO??1,flightActivity=1,duneActivity){
- const intake={},removed={},flows={duneActivity,duneMeals:{},duneCatches:{},flightActivity,flightMeals:{},flightCatches:{},shoreMeals:{},shoreCatches:{},fishMeals:{},fishCatches:{},molluskMeals:{},molluskCatches:{},shrimpMeals:{},shrimpCatches:{},swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
+export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassHealth??1,turbidity=eco?.cycles?.waterTurbidity??0,swaleDO=eco?.cycles?.swaleDO??1,flightActivity=1,duneActivity,tide=eco?.tide){
+ const intake={},removed={},flows={tide,duneActivity,duneMeals:{},duneCatches:{},flightActivity,flightMeals:{},flightCatches:{},shoreMeals:{},shoreCatches:{},fishMeals:{},fishCatches:{},molluskMeals:{},molluskCatches:{},shrimpMeals:{},shrimpCatches:{},swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
  for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed,eco,null,h,settle,grass,flows,turbidity,swaleDO);
  return {intake,removed,...flows};
 }

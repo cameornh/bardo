@@ -5,6 +5,16 @@ export const mollusks=['bayScallops','coquinaClams','marshPeriwinkles'];
 export const isMollusk=k=>mollusks.includes(k);
 export const isBivalve=k=>k==='bayScallops'||k==='coquinaClams';
 export const filtrationCapacity=oxygen=>Math.min(1,Math.max(0,oxygen-.02)/.42);
+// Approximate the fraction of accessible habitat across an uneven shore.
+// Assume a quarter of the regional ration varies with tide as the wet
+// edge migrates over uneven terrain. Individual animals still need access.
+export function intertidalAccess(guild,tide){
+ if(!tide || (guild!=='coquinaClams' && guild!=='marshPeriwinkles'))return 1;
+ const height=tide.effectiveDatumM??0,runup=tide.waveRunupM??.08;
+ return guild==='coquinaClams'
+  ? 1+.25*Math.tanh((height+.5*(runup-.08))/(.24+runup))
+  : 1-.25*Math.tanh(height/.36);
+}
 export const molluskYield=.52;
 export const molluskCost=.16;
 export const startMollusks=eco=>Object.fromEntries(mollusks.map(k=>[k,startCrabBudget(eco,k)]));

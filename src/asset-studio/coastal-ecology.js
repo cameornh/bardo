@@ -400,7 +400,7 @@ export class CoastalEcologySim {
   const wtf = f.waterTempFactor;
   const benthicLight = f.daylight * Math.exp(-1.55 * C.waterTurbidity);
 
-  const {unseenMeals,duneMeals,duneCatches,removed,filtered,flightMeals,flightCatches,shoreMeals,shoreCatches,fishMeals,fishCatches,molluskMeals,molluskCatches,baitIntake,hunterMeals,birdMeals,shrimpMeals,shrimpCatches,swimmerMeals,swimmerCatches,moleMeals,moleCatches,crabMeals,hopperIntake,hopperCatches}=feedingRates(R,N,this,h,settle,C.seagrassHealth,C.waterTurbidity,C.swaleDO,f.flightActivity,f.duneActivity);
+  const {unseenMeals,duneMeals,duneCatches,removed,filtered,flightMeals,flightCatches,shoreMeals,shoreCatches,fishMeals,fishCatches,molluskMeals,molluskCatches,baitIntake,hunterMeals,birdMeals,shrimpMeals,shrimpCatches,swimmerMeals,swimmerCatches,moleMeals,moleCatches,crabMeals,hopperIntake,hopperCatches}=feedingRates(R,N,this,h,settle,C.seagrassHealth,C.waterTurbidity,C.swaleDO,f.flightActivity,f.duneActivity,f.tide);
 
   // 1. Marine wrack stranding (Sargassum season + falling spring-tide pulse + storm-sheared seagrass)
   const seagrassShear = 0.065 * Math.max(0, f.waveEnergy - 1.35) * C.seagrassHealth;
@@ -519,7 +519,7 @@ export class CoastalEcologySim {
     wrackStranding - remobilized - wrackGrazed - fragmentation,
    phytoplankton:-removed.phytoplankton,
    plankton:-removed.plankton,
-   marineNutrients:excretion,marineOxygen:-pin.respiration-shellfish.bayScallops.respiration,microbes:0,dissolvedOrganics:0,protozoa:0,meiofauna:0,
+   marineNutrients:excretion,marineOxygen:-pin.respiration-shellfish.bayScallops.respiration-shellfish.coquinaClams.respiration,microbes:0,dissolvedOrganics:0,protozoa:0,meiofauna:0,
    sedimentFood:biodeposits+.35*clipped-removed.sedimentFood,
    bedWorms:-removed.bedWorms,epiphytes:-removed.epiphytes,
    benthicAlgae:
@@ -780,9 +780,9 @@ export class CoastalEcologySim {
   const bite=Math.min(requested,hourly*effort);
   const amount=Math.min(bite,limit-(meal?.paid??0)/PATCH_COUNT);
   if(!(amount>0))return 0;
-  const efficiency=guild==='pinfish'?fishYield:guild==='bayScallops'?molluskYield:
+  const efficiency=guild==='pinfish'?fishYield:isMollusk(guild)?molluskYield:
    guild==='seagrassShrimp'?shrimpYield:guild==='swimmingCrabs'?swimmerYield:isHunter(guild)?hunterYield:
-   guild==='moleCrabs'?moleYield:guild==='shorebirds'?.35:
+   guild==='moleCrabs'?moleYield:(guild==='shorebirds'||guild==='laughingGulls')?.35:
    guild==='beachHoppers'?hopperYield:guild==='ghostCrabs'?crabYield(source):isShoreCrab(guild)?shoreYield:flightYield(guild);
   const fraction=this.transfer(source,guild,amount,efficiency,undefined,sector,0,true);
   if(fraction>0)this.foodPatches[source].cells[sector][channel].limit??=limit;
@@ -872,7 +872,7 @@ export class CoastalEcologySim {
   const respired=Math.min(Math.max(0,amount-gain-reserved),amount*cost);
   // Visible meals replace background feeding, including its oxygen demand.
   if(consumer==='sheepsheadMinnows')this.cycles.swaleDO=Math.max(.08,this.cycles.swaleDO-respired);
-  if(consumer==='pinfish'||consumer==='bayScallops'){
+  if(consumer==='pinfish'||isBivalve(consumer)){
    const before=this.resources.marineOxygen;
    if(sector)changeFood(this,'marineOxygen',sector,-respired);
    else this.resources.marineOxygen=Math.max(.02,this.resources.marineOxygen-respired);

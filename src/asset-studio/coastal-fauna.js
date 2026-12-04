@@ -69,12 +69,12 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'killifish', guild: 'sheepsheadMinnows', commonName: 'Sheepshead Minnow', scientific: 'Cyprinodon variegatus', group: 'Swale Pond Minnow', perSector: 10, baseCount: 50, scaleRangeCm: [4.0, 6.4], medium: 'swale-water'},
  {id: 'atlantic-stingray', guild: 'rays', commonName: 'Atlantic Stingray', scientific: 'Hypanus sabinus', group: 'Rajiform Batoid', perSector: 0.8, baseCount: 4, scaleRangeCm: [26.0, 38.0], medium: 'submerged'},
  {id: 'bonnethead-shark', guild: 'coastalSharks', commonName: 'Juvenile Bonnethead Shark', scientific: 'Sphyrna tiburo', group: 'Coastal Hammerhead', perSector: 0.4, baseCount: 2, scaleRangeCm: [48.0, 68.0], medium: 'submerged'},
- {id: 'coquina-clam', guild: 'coquinaClams', commonName: 'Variable Coquina Clam', scientific: 'Donax variabilis', group: 'Swash Bivalve', perSector: 14, baseCount: 70, scaleRangeCm: [1.2, 2.2], medium: 'swash'},
+ {id: 'coquina-clam', guild: 'coquinaClams', commonName: 'Variable Coquina Clam', scientific: 'Donax variabilis', group: 'Swash Bivalve', perSector: bedMouths.coquinaClams, baseCount: 70, scaleRangeCm: [1.2, 2.2], medium: 'swash'},
  {id: 'hermit-crab', guild: 'hermitCrabs', commonName: 'Thin-Striped Hermit Crab', scientific: 'Clibanarius vittatus', group: 'Shell-Carrying Crab', perSector: shoreMouths.hermitCrabs, baseCount: 35, scaleRangeCm: [2.0, 3.6], medium: 'beach'},
  {id: 'tiger-beetle', guild: 'tigerBeetles', commonName: 'Eastern Beach Tiger Beetle', scientific: 'Habroscelimorpha dorsalis', group: 'Cursorial Beach Beetle', perSector: 5, baseCount: 25, scaleRangeCm: [1.2, 1.6], medium: 'beach'},
  {id: 'racerunner', guild: 'racerunners', commonName: 'Six-Lined Racerunner', scientific: 'Aspidoscelis sexlineata', group: 'Foredune Whiptail Lizard', perSector: 2, baseCount: 10, scaleRangeCm: [14.0, 20.0], medium: 'beach'},
  {id: 'grass-shrimp', guild: 'seagrassShrimp', commonName: 'Daggerblade Grass Shrimp', scientific: 'Palaemonetes pugio', group: 'Seagrass Caridean Shrimp', perSector: bedMouths.seagrassShrimp, baseCount: 70, scaleRangeCm: [2.2, 3.8], medium: 'submerged'},
- {id: 'marsh-periwinkle', guild: 'marshPeriwinkles', commonName: 'Saltmarsh Periwinkle', scientific: 'Littoraria irrorata', group: 'Intertidal Marsh Snail', perSector: 8, baseCount: 40, scaleRangeCm: [1.5, 2.4], medium: 'swale'},
+ {id: 'marsh-periwinkle', guild: 'marshPeriwinkles', commonName: 'Saltmarsh Periwinkle', scientific: 'Littoraria irrorata', group: 'Intertidal Marsh Snail', perSector: bedMouths.marshPeriwinkles, baseCount: 40, scaleRangeCm: [1.5, 2.4], medium: 'swale'},
 ]);
 
 export const SP_META_MAP = new Map(FAUNA_SPECIES.map(s => [s.id, s]));

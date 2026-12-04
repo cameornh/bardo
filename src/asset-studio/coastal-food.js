@@ -183,8 +183,8 @@ export function mixFood(eco,h,flux){
  for(const key in flux.crabs.tissue)route(eco,key,'ghostCrabs',h*flux.crabs.tissue[key],flux.unseenMeals?.ghostCrabs?.[key]);
  route(eco,'swimmingCrabs','sedimentFood',h*(flux.swimmers.mortality+flux.swimmers.waste));
  for(const key in flux.swimmers.meals)route(eco,key,'swimmingCrabs',h*flux.swimmers.meals[key]*flux.swimmers.yield,flux.unseenMeals?.swimmingCrabs?.[key]);
- for(const guild of ['pinfish','bayScallops']){
-  const q=guild==='pinfish'?flux.fish.pinfish:flux.shellfish.bayScallops;
+ for(const guild of ['pinfish','bayScallops','coquinaClams','marshPeriwinkles']){
+  const q=guild==='pinfish'?flux.fish.pinfish:flux.shellfish[guild];
   const dissolved=guild==='pinfish'?.5*q.waste:0;
   route(eco,guild,'sedimentFood',h*(q.mortality+q.waste-dissolved));
   route(eco,guild,'marineNutrients',h*dissolved);
@@ -304,8 +304,8 @@ export function advanceHabitat(eco,sources,step,prepare){
 // Wrack is shared by flies and both shore crabs. Preserve the original
 // flier field in snapshots and keep each grazer's prepayment independent.
 const channels={beachHoppers:'hopperMeal',ghostCrabs:'ghostMeal',fiddlerCrabs:'fiddlerMeal',
- hermitCrabs:'hermitMeal',moleCrabs:'moleMeal',shorebirds:'sanderlingMeal',
- pinfish:'pinfishMeal',bayScallops:'scallopMeal',
+ hermitCrabs:'hermitMeal',moleCrabs:'moleMeal',shorebirds:'sanderlingMeal',laughingGulls:'gullMeal',
+ pinfish:'pinfishMeal',bayScallops:'scallopMeal',coquinaClams:'coquinaMeal',marshPeriwinkles:'periwinkleMeal',
  seagrassShrimp:'shrimpMeal',swimmingCrabs:'swimmerMeal',redDrum:'drumMeal',
  spottedSeatrout:'troutMeal',southernFlounder:'flounderMeal',surfFish:'surfMeal',
  rays:'rayMeal',coastalSharks:'sharkMeal'};
