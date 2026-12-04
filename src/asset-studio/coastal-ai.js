@@ -2592,7 +2592,7 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
      probing = onWrack && wrackRes > 0.12 && Math.sin(time * 2.0 + idNum) > 0.25;
      if (probing) {
       a.feedTimer = 0.25;
-      graze(a, ctx, 'wrack', dt * 0.045);
+      graze(a, ctx, 'wrack', dt * 0.045, grazingEffort(ctx,dt,2));
      }
      a.state = 'scavenging';
      a.stateLabel = 'scavenging wrack line';

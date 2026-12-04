@@ -6,7 +6,7 @@ import {bedCrowding,bedMouths,shoreCrabs,isShoreCrab,shoreYield,startShoreCrabs,
 import {swashClearing,moleYield,moleFeedingCost,moleCrabRates} from './coastal-mole-crabs.js';
 import {crabFeedingCost,crabYield,startGhostCrabs,ghostCrabRates,settleGhostCrabs,ghostCrabBalance} from './coastal-ghost-crabs.js';
 import {strandMouths,hopperYield,feedingCost,startHoppers,hopperRates,settleHoppers,hopperBalance} from './coastal-hoppers.js';
-import {isSeabird,legacyConsumer,linkSeabirds,seabirdBalance,seabirdRates,settleSeabirds,startSeabirds} from './coastal-seabirds.js';
+import {birdYield,guanoShare,isSeabird,legacyConsumer,linkSeabirds,seabirdBalance,seabirdRates,settleSeabirds,startSeabirds} from './coastal-seabirds.js';
 import {hunterBalance,hunterMortality,hunterRates,hunterYield,isHunter,settleHunters,startHunters} from './coastal-hunter-budget.js';
 import {baitMortality,baitFeedingCost,baitYield,baitfishBalance,baitfishRates,settleBaitfish,startBaitfish} from './coastal-baitfish.js';
 import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
@@ -236,9 +236,8 @@ export class CoastalEcologySim {
   }
  }
 
- setFaunaFeedback({bioturbation = 0, avianRoost = 0} = {}) {
+ setFaunaFeedback({bioturbation = 0} = {}) {
   if (Number.isFinite(bioturbation)) this.externalState.bioturbationBoost = clamp(bioturbation, 0, 1.5);
-  if (Number.isFinite(avianRoost)) this.externalState.avianRoostBoost = clamp(avianRoost, 0, 1.5);
  }
 
  recordDisturbance(kind = 'sand', intensity = 0.5) {
@@ -313,7 +312,8 @@ export class CoastalEcologySim {
    sandDisturbance: this.externalState.sandDisturbance,
    waterDisturbance: this.externalState.waterDisturbance,
    bioturbationBoost: this.externalState.bioturbationBoost,
-   avianRoostBoost: this.externalState.avianRoostBoost,
+   // Island-wide roosting follows darkness, independent of streamed flocks.
+   avianRoostBoost: clamp(1-daylight*2,0,1),
    wrackSubsidy: clamp(0.62 + 0.056 * wSpeed + Math.max(0, sea) * 0.42, 0.42, 2.2),
    marineLight: sol.elevationDeg>0 ? Math.max(0,sol.globalWm2/820)*(1-.35*clamp(weather?.stormDarkness??0,0,1)) : 0,
    algaeProd: clamp(0.35 + 0.65 * daylight, 0.28, 1.5),
@@ -713,6 +713,7 @@ export class CoastalEcologySim {
   if (lastFlux) this.fluxes = lastFlux;
   if (lastForcing) {
    this.tide = this.forcing(climate, wind, this.ecoHours, weather).tide;
+   this.externalState.avianRoostBoost = lastForcing.avianRoostBoost;
    this.season = lastForcing.season;
    this.waterTempC = lastForcing.waterTempC;
    this.airTempC = lastForcing.airTemperature;
@@ -799,7 +800,7 @@ export class CoastalEcologySim {
   if(!(amount>0))return 0;
   const efficiency=guild==='baitfish'?baitYield:isResidentFish(guild)?fishYield:isMollusk(guild)?molluskYield:
    guild==='seagrassShrimp'?shrimpYield:guild==='swimmingCrabs'?swimmerYield:isHunter(guild)?hunterYield:
-   guild==='moleCrabs'?moleYield:(guild==='shorebirds'||isSeabird(guild))?.35:
+   guild==='moleCrabs'?moleYield:(guild==='shorebirds'||isSeabird(guild))?birdYield:
    guild==='beachHoppers'?hopperYield:guild==='ghostCrabs'?crabYield(source):isShoreCrab(guild)?shoreYield:flightYield(guild);
   const fraction=this.transfer(source,guild,amount,efficiency,undefined,sector,0,true);
   if(fraction>0)this.foodPatches[source].cells[sector][channel].limit??=limit;
@@ -924,7 +925,7 @@ export class CoastalEcologySim {
    marine=true;
   }
   const bird=isSeabird(consumer)||consumer==='shorebirds';
-  const guano=bird?this._credit(this.cycles,'duneNutrients',waste*.45,sector):0;
+  const guano=bird?this._credit(this.cycles,'duneNutrients',waste*guanoShare(this.externalState.avianRoostBoost),sector):0;
   const dissolved=consumer==='pinfish'?waste*.5:consumer==='seagrassShrimp'?waste*shrimpDissolvedShare:0;
   const nutrients=dissolved?this._credit(this.resources,'marineNutrients',dissolved,sector):0;
   this.marineBudget.excretion+=nutrients;

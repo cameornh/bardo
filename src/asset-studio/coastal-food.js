@@ -193,6 +193,18 @@ export function mixFood(eco,h,flux){
   }
   route(eco,guild,'sedimentFood',h*q.mortality,q.unseenLoss);
  }
+ for(const k in flux.birds){
+  // Only redistribute accepted deposits. Visible catches already paid into
+  // their own stretch, and brood losses stay with the nesting population.
+  const q=flux.birds[k],{retained,guano,broodLoss}=q;
+  route(eco,k,'detritusPool',retained*(h*q.mortality+broodLoss));
+  if(q.feeding>0)for(const prey in q.meals){
+   const share=q.meals[prey]/q.feeding,pending=flux.unseenMeals?.[k]?.[prey];
+   route(eco,prey,k,h*q.meals[prey]*q.yield,pending);
+   route(eco,prey,'duneNutrients',share*guano,pending);
+   route(eco,prey,'detritusPool',share*(h*q.waste-guano)*retained,pending);
+  }
+ }
  route(eco,'ghostCrabs','detritusPool',h*(flux.crabs.mortality+flux.crabs.waste));
  for(const key in flux.crabs.tissue)route(eco,key,'ghostCrabs',h*flux.crabs.tissue[key],flux.unseenMeals?.ghostCrabs?.[key]);
  route(eco,'swimmingCrabs','sedimentFood',h*flux.swimmers.mortality,flux.swimmers.unseenLoss);

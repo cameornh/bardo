@@ -84,9 +84,7 @@ function swashAccess(guild,key,x){
  return 1;
 }
 export function bedMeal(guild,source){
- return !!bedMouths[guild] || (isHunter(guild) && !!diets[guild]?.[source])
-  || (guild==='royalTerns' && (source==='baitfish'||source==='sheepsheadMinnows'))
-  || (guild==='laughingGulls' && (source==='coquinaClams'||source==='marshPeriwinkles'));
+ return !!bedMouths[guild] || ((isHunter(guild)||isSeabird(guild)) && !!diets[guild]?.[source]);
 }
 function preyAccess(guild,key,stock,grass){
  if(key==='seagrassShrimp')return shrimpExposure(stock,grass);
@@ -145,7 +143,7 @@ export function localOffset(eco,guild,source,h,demand,settle,flows,channel=mealC
   if(settle&&used>0){
    // The visible consumer already grew here. Route only the unobserved
    // share of each stretch's feeding when the regional step adds tissue.
-   if(guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||bedMouths[guild]||isHunter(guild)||eco.migration?.[guild]){
+   if(guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||bedMouths[guild]||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'||eco.migration?.[guild]){
     const routes=(flows.unseenMeals??={})[guild]??={};
     const pending=routes[source]??={weights:{}};
     pending.weights[key]=used;

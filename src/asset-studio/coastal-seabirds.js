@@ -1,3 +1,6 @@
+export const guanoShare=roost=>.45+.08*roost;
+export const birdYield=.35;
+
 // The visible nest and regional cohort share a calendar. Regional amounts are
 // normalized biomass, not counts of streamed agents or real metabolic rates.
 export const nests={
@@ -54,7 +57,7 @@ export function seabirdRates(k,N,meals){
  const stock=Math.max(0,N[k]-.02);
  let feeding=0;
  for(const source in meals)feeding+=meals[source];
- const waste=.65*feeding,respiration=.004*stock,mortality=.048*stock*stock;
+ const waste=(1-birdYield)*feeding,respiration=.004*stock,mortality=.048*stock*stock;
  return {meals,waste,feeding,respiration,mortality,growth:feeding-waste-respiration-mortality};
 }
 
@@ -72,9 +75,13 @@ export function settleSeabirds(eco,h,f,fluxes){
   let broodLoss=0;
   if(k==='shorebirds')moveSanderlings(eco,b,h,f.season.shorebirdMigration);
   else broodLoss=settleBrood(eco,k,b,h,f,food,plan);
-  const guano=eco._credit(eco.cycles,'duneNutrients',h*q.waste*(.45+.08*f.avianRoostBoost));
+  const guano=eco._credit(eco.cycles,'duneNutrients',h*q.waste*guanoShare(f.avianRoostBoost));
   const debris=h*(q.waste+q.mortality)+broodLoss-guano;
   const litter=eco._credit(eco.cycles,'detritusPool',debris);
+  q.retained=debris>0?litter/debris:0;
+  q.guano=guano;
+  q.broodLoss=broodLoss;
+  q.yield=birdYield;
   b.guano+=guano;b.litter+=litter;b.overflow+=debris-litter;
   eco.shoreBudget.mealWaste+=litter;
   fluxes.guanoInput+=guano/h;

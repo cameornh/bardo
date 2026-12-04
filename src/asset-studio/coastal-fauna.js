@@ -1814,18 +1814,15 @@ export class CoastalFaunaSim {
 
    if (ecology?.setFaunaFeedback) {
     let bioCount = 0;
-    let roostCount = 0;
     for (let i = 0; i < this.agents.length; i++) {
      const a = this.agents[i];
      if (!a.emerged || a.alive === false || (a.visibility ?? 0) <= 0.15) continue;
      const sp = a.speciesId;
      if (sp === 'beach-hopper' || sp === 'ghost-crab' || sp === 'fiddler-crab' || sp === 'kelp-fly' || sp === 'hermit-crab') bioCount++;
-     else if ((sp === 'laughing-gull' || sp === 'royal-tern' || sp === 'sanderling') && !a.airborne) roostCount++;
     }
     const sectors = Math.max(1, this.loadedSectors.size || 5);
     ecology.setFaunaFeedback({
      bioturbation: clamp(bioCount / (sectors * 36), 0, 1.5),
-     avianRoost: clamp(roostCount / (sectors * 3), 0, 1.5),
     });
    }
 

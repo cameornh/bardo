@@ -2,7 +2,11 @@
 
 Updated: 2026-12-04. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, compare laughing gull and royal tern feeding across neighboring stretches under intermittent and continuous observation. Check where catches, guano and litter land, and whether nesting costs and chick survival respond consistently to shortages.
+**Next under item 14**, check nest raids and adult bird deaths across loaded and unloaded stretches. Follow egg, chick and adult losses into predator gains, carcasses and litter. Test repeated raids, parental defense and reloads without double charging background losses.
+
+**2026-12-04 · Gull and tern feeding.** Visible gull and tern captures now spend six minutes of local demand for any prey. Wrack feeding shares the elapsed biological time between two assumed gulls per stretch. Unobserved feeding routes tissue, guano and litter by prey location, excluding already-paid meals. Brood losses follow adult distribution. Darkness estimates regional roosting instead of counting birds near the camera. This is an approximation of where waste lands, with no individual tracking from feeding site to roost.
+
+Run `node --test tests/studio-seabird-residency.test.js`. Two simulated days from day 145, seed 788, alternating quarter-hour encounters across adjacent Gulf stretches. Continuous observation previously changed ghost crab and surf fish stocks by up to 88.72% and 88.03%. Both now differ from unloaded stocks by less than 0.001%. Local dune nutrients and litter differ by less than 0.01%. Removing food reduced laying and fledging and increased chick losses for both species across all three observation schedules. Food and brood balances closed within 1e-9. Scripted opportunities isolate accounting from patrol and encounter frequency.
 
 **2026-12-04 · Seasonal visitors.** Visible cownose ray and Spanish mackerel catches now replace feeding by their own school in the prey's stretch. The food model returns waste to the feeding location and clears outstanding meals on departure. Each strike represents six minutes of local demand, with at most half an hour outstanding. These are modeling assumptions.
 

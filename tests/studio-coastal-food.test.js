@@ -174,7 +174,9 @@ test('scavenging, save and decay spend one carcass even without resident animals
 
 test('unloaded sectors pass a wrack pulse through decay, nutrients and plant growth in order',()=>{
  const eco=new CoastalEcologySim();
- // Isolate nutrient transport from crickets switching from plants to litter.
+ // Isolate mineralization from direct guano deposits by wrack-feeding
+ // gulls and from crickets switching from plants to litter.
+ eco.guilds.laughingGulls=.02;
  eco.insects[cricket]={eggs:0,nymphs:0,adults:0};
  for(let i=100;i<180;i++)eco.depositFood('wrack','gulf:'+i,.0001);
  eco.depositFood('wrack',here,.015);
