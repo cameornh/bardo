@@ -1,3 +1,4 @@
+import {isResidentFish} from './coastal-resident-fish.js';
 import {isMollusk} from './coastal-mollusks.js';
 import {WildlifeHover} from './wildlife-hover.js';
 import {digging,seatPose} from './fauna-contact.js';
@@ -61,8 +62,8 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'baitfish', guild: 'baitfish', commonName: 'Bay Anchovy & Silverside', scientific: 'Anchoa mitchilli', group: 'Schooling Baitfish', perSector: 24, baseCount: 120, scaleRangeCm: [4.8, 7.8], medium: 'submerged'},
  ...hunterSpecies,
  {id: 'pompano', guild: 'surfFish', commonName: 'Juvenile Florida Pompano', scientific: 'Trachinotus carolinus', group: 'Surf-Zone Predator', perSector: 4, baseCount: 20, scaleRangeCm: [10.5, 15.8], medium: 'submerged'},
- {id: 'pinfish', guild: 'reefSwaleFish', commonName: 'Gulf Pinfish', scientific: 'Lagodon rhomboides', group: 'Seagrass & Reef Bream', perSector: 9, baseCount: 45, scaleRangeCm: [8.0, 12.6], medium: 'submerged'},
- {id: 'killifish', guild: 'reefSwaleFish', commonName: 'Sheepshead Minnow', scientific: 'Cyprinodon variegatus', group: 'Swale Pond Minnow', perSector: 10, baseCount: 50, scaleRangeCm: [4.0, 6.4], medium: 'swale-water'},
+ {id: 'pinfish', guild: 'pinfish', commonName: 'Gulf Pinfish', scientific: 'Lagodon rhomboides', group: 'Seagrass & Reef Bream', perSector: 9, baseCount: 45, scaleRangeCm: [8.0, 12.6], medium: 'submerged'},
+ {id: 'killifish', guild: 'sheepsheadMinnows', commonName: 'Sheepshead Minnow', scientific: 'Cyprinodon variegatus', group: 'Swale Pond Minnow', perSector: 10, baseCount: 50, scaleRangeCm: [4.0, 6.4], medium: 'swale-water'},
  {id: 'atlantic-stingray', guild: 'rays', commonName: 'Atlantic Stingray', scientific: 'Hypanus sabinus', group: 'Rajiform Batoid', perSector: 0.8, baseCount: 4, scaleRangeCm: [26.0, 38.0], medium: 'submerged'},
  {id: 'bonnethead-shark', guild: 'coastalSharks', commonName: 'Juvenile Bonnethead Shark', scientific: 'Sphyrna tiburo', group: 'Coastal Hammerhead', perSector: 0.4, baseCount: 2, scaleRangeCm: [48.0, 68.0], medium: 'submerged'},
  {id: 'coquina-clam', guild: 'coquinaClams', commonName: 'Variable Coquina Clam', scientific: 'Donax variabilis', group: 'Swash Bivalve', perSector: 14, baseCount: 70, scaleRangeCm: [1.2, 2.2], medium: 'swash'},
@@ -327,7 +328,7 @@ export class CoastalFaunaSim {
    baitfish: 'fish-scale',
    redDrum:'fish-scale', spottedSeatrout:'fish-scale', southernFlounder:'fish-scale',
    surfFish: 'fish-scale',
-   reefSwaleFish: 'fish-scale',
+   pinfish: 'fish-scale', sheepsheadMinnows: 'fish-scale',
    rays: 'stingray-skin',
    coastalSharks: 'shark-skin',
   };
@@ -464,7 +465,7 @@ export class CoastalFaunaSim {
     id: inst.id,
     assetId: inst.assetId,
     speciesId: sp,
-    guild: asset.fauna.guild==='seabirds'?seabirdGuild(asset.fauna.speciesId):asset.fauna.guild,
+    guild: asset.fauna.guild==='reefSwaleFish'?(asset.fauna.speciesId==='killifish'?'sheepsheadMinnows':'pinfish'):asset.fauna.guild==='seabirds'?seabirdGuild(asset.fauna.speciesId):asset.fauna.guild,
     medium: asset.fauna.medium,
     hoverHeight: asset.fauna.hoverHeight ?? 0,
     isPlaced: true,
@@ -1082,7 +1083,7 @@ export class CoastalFaunaSim {
    const bed = land.height(x, z), water = Math.max(bed + 0.28, seaLevel);
    const len = lerp(0.082, 0.125, rng());
    pushAgent({
-    speciesId: 'pinfish', guild: 'reefSwaleFish', commonName: 'Gulf Pinfish', scientific: 'Lagodon rhomboides',
+    speciesId: 'pinfish', guild: 'pinfish', commonName: 'Gulf Pinfish', scientific: 'Lagodon rhomboides',
     rank: (i + 0.25) / Math.max(1, nPin), len, width: len * 0.21, height: len * 0.40,
     color: [0.09, 0.14, 0.07], accent: [0.40, 0.35, 0.13],
     x, y: clamp(bed + lerp(0.10, 0.34, rng()), bed + 0.07, water - 0.11), z, bedY: bed, homeX: x, homeZ: z,
@@ -1103,7 +1104,7 @@ export class CoastalFaunaSim {
    for (let s = 0; s < 8 && bed >= seaLevel - 0.12; s++) { r *= 0.65; x = basin.x + Math.cos(ang) * r; z = basin.z + Math.sin(ang) * r; bed = land.height(x, z); }
    if (bed >= seaLevel - 0.10) { x = basin.x; z = basin.z; bed = land.height(x, z); }
    pushAgent({
-    speciesId: 'killifish', guild: 'reefSwaleFish', commonName: 'Sheepshead Minnow', scientific: 'Cyprinodon variegatus',
+    speciesId: 'killifish', guild: 'sheepsheadMinnows', commonName: 'Sheepshead Minnow', scientific: 'Cyprinodon variegatus',
     rank: (i + 0.45) / Math.max(1, nKilli), sex: isMale ? 'M' : 'F', len, width: len * 0.24, height: len * 0.32,
     color: isMale ? [0.06, 0.13, 0.21] : [0.12, 0.11, 0.065], accent: isMale ? [0.48, 0.20, 0.05] : [0.28, 0.25, 0.14],
     x, y: clamp(bed + 0.04, bed + 0.025, Math.max(bed + 0.028, seaLevel - 0.07)), z, bedY: bed,
@@ -1422,7 +1423,7 @@ export class CoastalFaunaSim {
      const guild = FAUNA_SPECIES[i].guild;
      if (!guildFraction.has(guild)) {
       const tgt = ecology.targetCount(guild, 100, climate, wind, weather);
-      guildFraction.set(guild, clamp(tgt / 100, isMollusk(guild)||guild==='seagrassShrimp'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='baitfish'||ecology.hunterBudgets?.[guild]||ecology.seabirdBudgets?.[guild]?0:.05, 1.0));
+      guildFraction.set(guild, clamp(tgt / 100, isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='baitfish'||ecology.hunterBudgets?.[guild]||ecology.seabirdBudgets?.[guild]?0:.05, 1.0));
       guildActivity.set(guild, ecology.activity(guild, climate, wind, weather));
      }
     }
@@ -1521,7 +1522,7 @@ export class CoastalFaunaSim {
     const slots = a.guild==='shorebirds' && this.sectorRecords.get(sk)?.habitat?.get(a.speciesId)?.length;
     const rank = slots ? (counts.get(sk)-.7)/slots : a.rank;
     a.emerged = rank <= frac;
-    if((isMollusk(a.guild)||a.guild==='seagrassShrimp'||a.guild==='beachHoppers'||a.guild==='ghostCrabs'||a.guild==='swimmingCrabs'||a.guild==='moleCrabs'||a.guild==='baitfish'||ecology?.hunterBudgets?.[a.guild]||ecology?.seabirdBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
+    if((isResidentFish(a.guild)||isMollusk(a.guild)||a.guild==='seagrassShrimp'||a.guild==='beachHoppers'||a.guild==='ghostCrabs'||a.guild==='swimmingCrabs'||a.guild==='moleCrabs'||a.guild==='baitfish'||ecology?.hunterBudgets?.[a.guild]||ecology?.seabirdBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
      a.emerged=a.emerged && frac>0 && ecology.foodAt(a.guild,a.foodSector)>.02;
     }
     a.activity = guildActivity.get(a.guild) ?? 1.0;

@@ -1,3 +1,4 @@
+import {isResidentFish,feedingCapacity} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,mollusks} from './coastal-mollusks.js';
 import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
 import {isHunter,hunterTurnover} from './coastal-hunter-budget.js';
@@ -27,7 +28,7 @@ const specialists = {
  benthicMollusks:{'bay-scallop':{phytoplankton:1},'coquina-clam':{phytoplankton:1},'marsh-periwinkle':{benthicAlgae:1}},
  seabirds:{
   'laughing-gull':{beachHoppers:.19,moleCrabs:.18,coquinaClams:.12,marshPeriwinkles:.04,hermitCrabs:.07,ghostCrabs:.15,wrack:.25},
-  'royal-tern':{baitfish:.70,surfFish:.10,reefSwaleFish:.12,seagrassShrimp:.08}
+  'royal-tern':{baitfish:.70,surfFish:.10,pinfish:.10,sheepsheadMinnows:.02,seagrassShrimp:.08}
  }
 };
 for(const [guild,group] of Object.entries(specialists)){
@@ -36,11 +37,21 @@ for(const [guild,group] of Object.entries(specialists)){
   mean[source]=(mean[source]??0)+weight/members.length;
 }
 for(const [guild,id] of Object.entries(seabirdSpecies))diets[guild]=specialists.seabirds[id];
+diets.pinfish=specialists.reefSwaleFish.pinfish;
+diets.sheepsheadMinnows=specialists.reefSwaleFish.killifish;
 diets.bayScallops=specialists.benthicMollusks['bay-scallop'];
 diets.coquinaClams=specialists.benthicMollusks['coquina-clam'];
 diets.marshPeriwinkles=specialists.benthicMollusks['marsh-periwinkle'];
 export function splitPreyCredits(eco){
  for(const [consumer,meals] of Object.entries(eco.mealCredits)){
+  const fish=meals.reefSwaleFish;
+  if(fish){
+   const diet=diets[consumer];
+   const share=(diet?.sheepsheadMinnows??0)/((diet?.pinfish??0)+(diet?.sheepsheadMinnows??0)||1);
+   meals.pinfish={...fish,amount:fish.amount*(1-share)};
+   if(share)meals.sheepsheadMinnows={...fish,amount:fish.amount*share};
+   delete meals.reefSwaleFish;
+  }
   const c=meals.benthicMollusks;
   if(!c)continue;
   const diet=diets[consumer],total=mollusks.reduce((sum,k)=>sum+(diet?.[k]??0),0);
@@ -48,7 +59,7 @@ export function splitPreyCredits(eco){
   delete meals.benthicMollusks;
  }
 }
-const regional=Object.entries(diets).filter(([guild])=>guild!=='seabirds' && guild!=='benthicMollusks');
+const regional=Object.entries(diets).filter(([guild])=>guild!=='reefSwaleFish' && guild!=='seabirds' && guild!=='benthicMollusks');
 // Passage meals are settled separately from resident feeding rates.
 diets['cownose-ray']={bayScallops:1};
 diets['spanish-mackerel']={baitfish:1};
@@ -69,7 +80,9 @@ export function swimmerExposure(stock,grass){
  return x/(x+.025+.055*grass);
 }
 // Ghost crabs switch effort toward abundant alternatives.
-function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0){
+function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0,swaleDO=eco?.cycles?.swaleDO??1){
+ const capacity=guild==='pinfish'?feedingCapacity(guild,(sector?localStock(eco,'marineOxygen',sector):R.marineOxygen)??1)
+  :guild==='sheepsheadMinnows'?feedingCapacity(guild,swaleDO):1;
  const credits=removed && eco?.mealCredits?.[guild];
  let intake=0, total=0;
  if(guild==='ghostCrabs')for(const key in diet)total+=diet[key]*edible((sector?localStock(eco,key,sector):R[key])??N[key]);
@@ -77,7 +90,9 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   const stock=(sector?localStock(eco,key,sector):R[key])??N[key];
   const x=edible(stock);
   const share=diet[key]*(total>0?x/total:1);
-  let rate=share*response(x);
+  let rate=share*response(x)*capacity;
+  if(key==='pinfish')rate*=bedExposure(grass)*x/(x+.04);
+  if(key==='sheepsheadMinnows')rate*=x/(x+.04);
   // Sparse hoppers can shelter beneath stranded vegetation between encounters.
   // Ghost crabs already reduce search effort in proportion to abundance.
   if(key==='beachHoppers' && guild!=='ghostCrabs')rate*=x/(x+.12);
@@ -98,7 +113,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
    // Stocks are normalized indices with different turnover rates.
    // These sparse predators represent fewer mouths per stock unit.
    const turnover=guild==='beachHoppers'?.62:guild==='baitfish'?.75:guild==='surfFish'?.105:isHunter(guild)?hunterTurnover(guild):key==='plankton'||key==='phytoplankton'?.65:key==='wrack'?.44:key==='swaleLarvae'?.66:key==='benthicAlgae'?.57:.19;
-   const mouths=isMollusk(guild)||guild==='seagrassShrimp'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
+   const mouths=isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='baitfish'||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'?edible(N[guild]):N[guild];
    const demand=mouths*rate*turnover;
    const credit=credits?.[key];
    if(credit && h>0){
@@ -114,6 +129,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
     }
    }
    const meal=mouths*rate*turnover;
+   if(isResidentFish(guild))(flows.fishMeals[guild]??={})[key]=meal;
+   if(isResidentFish(key))(flows.fishCatches[key]??={})[guild]=meal;
    if(isBivalve(guild))flows.filtered+=meal;
    if(isMollusk(guild))(flows.molluskMeals[guild]??={})[key]=meal;
    if(isMollusk(key))(flows.molluskCatches[key]??={})[guild]=meal;
@@ -136,9 +153,9 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
  return intake;
 }
 
-export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassHealth??1,turbidity=eco?.cycles?.waterTurbidity??0){
- const intake={},removed={},flows={molluskMeals:{},molluskCatches:{},shrimpMeals:{},shrimpCatches:{},swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
- for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed,eco,null,h,settle,grass,flows,turbidity);
+export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassHealth??1,turbidity=eco?.cycles?.waterTurbidity??0,swaleDO=eco?.cycles?.swaleDO??1){
+ const intake={},removed={},flows={fishMeals:{},fishCatches:{},molluskMeals:{},molluskCatches:{},shrimpMeals:{},shrimpCatches:{},swimmerMeals:{},swimmerCatches:{},moleMeals:{},moleCatches:{},crabMeals:{},hopperIntake:0,hopperCatches:{},filtered:0,baitIntake:0,hunterMeals:{},birdMeals:{}};
+ for(const [guild,diet] of regional)intake[guild]=feed(R,N,guild,diet,removed,eco,null,h,settle,grass,flows,turbidity,swaleDO);
  return {intake,removed,...flows};
 }
 

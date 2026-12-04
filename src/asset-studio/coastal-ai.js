@@ -1,3 +1,4 @@
+import {isResidentFish,fishYield,feedingCapacity} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,molluskYield} from './coastal-mollusks.js';
 import {hunterYield,isHunter} from './coastal-hunter-budget.js';
 import {shrimpYield,swimmerYield} from './coastal-crab-budget.js';
@@ -777,13 +778,14 @@ function grazeDiet(a,ctx,ration){
 function graze(a, ctx, source, ration) {
  const eco=ctx.ecology;
  const stock=eco?.foodAt?.(source,a.foodSector)??eco?.resources?.[source]??eco?.guilds?.[source]??1;
+ if(isResidentFish(a.guild))ration*=feedingCapacity(a.guild,a.guild==='pinfish'?marineOxygen(a,eco):eco?.cycles?.swaleDO??1);
  if(source==='phytoplankton' && isBivalve(a.guild)){
   const oxygen=eco?.foodAt?.('marineOxygen',a.foodSector)??1;
   ration*=clamp((oxygen-.02)/.42,0,1);
  }
  const meal = Math.min(1 - a.satiation, ration * availability(stock));
  if (!(meal > 0) || a.isPlaced) return;
- const available = eco?.transfer?.(source, a.guild, meal * .001, isMollusk(a.guild)?molluskYield:a.guild==='seagrassShrimp'?shrimpYield:a.guild==='swimmingCrabs'?swimmerYield:a.guild==='moleCrabs'?moleYield:a.guild==='beachHoppers'?hopperYield:isHunter(a.guild)?hunterYield:.28, undefined, a.foodSector) ?? 1;
+ const available = eco?.transfer?.(source, a.guild, meal * .001, isResidentFish(a.guild)?fishYield:isMollusk(a.guild)?molluskYield:a.guild==='seagrassShrimp'?shrimpYield:a.guild==='swimmingCrabs'?swimmerYield:a.guild==='moleCrabs'?moleYield:a.guild==='beachHoppers'?hopperYield:isHunter(a.guild)?hunterYield:.28, undefined, a.foodSector) ?? 1;
  a.satiation += meal * available;
 }
 
@@ -2042,6 +2044,7 @@ function aiPompano(a, dt, ctx, isPlaced, s) {
 }
 
 // ---------------- GULF PINFISH (Lagodon rhomboides) ----------------
+const marineOxygen=(a,eco)=>eco?.foodAt?.('marineOxygen',a.foodSector)??eco?.resources?.marineOxygen??1;
 function aiPinfish(a, dt, ctx, isPlaced, s) {
  const {time, land, sea, ecology, stimuli, seaLevel, waterHeightAtFn} = ctx;
  const {idNum, prevYaw, waterClarity} = s;
@@ -2049,7 +2052,8 @@ function aiPinfish(a, dt, ctx, isPlaced, s) {
   const sense = stimuli ? stimuli.senseThreat(a, localRaysSharks, seaLevel) : {threat: 0};
   const burst = fishStartle(a,sense,.35,time,dt);
 
-  const grain=investigateGrain(a,ctx);
+  const hypoxic=feedingCapacity(a.guild,marineOxygen(a,ecology))===0 && a.fear<=.35;
+  const grain=hypoxic?null:investigateGrain(a,ctx);
   const ang = time * 0.44 + (a.phase || 0);
   const hx = isPlaced ? (a.anchorX ?? a.x) : (a.homeX ?? a.x);
   const hz = isPlaced ? (a.anchorZ ?? a.z) : (a.homeZ ?? a.z);
@@ -2064,8 +2068,8 @@ function aiPinfish(a, dt, ctx, isPlaced, s) {
   smoothSteer(a, Math.atan2(dirZ, dirX), dt, {maxYawRate: 2.7, yawAccel: 6.5, targetSpeed: burst + tgtSpd, speedRate: 3.5, rollGain: 0.15, maxRoll: 0.30});
   a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
   a.x += a.vx * dt; a.z += a.vz * dt;
-  a.state = grain?'investigating':a.fear > 0.35 ? 'evading' : 'browsing';
-  a.stateLabel = grain?'watching a rolling grain':a.fear > 0.35 ? 'darting into seagrass shelter' : (waterClarity < 0.55 ? 'browsing seagrass shelter in turbid water' : 'browsing seagrass & reef');
+  a.state = hypoxic?'surface-gulping':grain?'investigating':a.fear > 0.35 ? 'evading' : 'browsing';
+  a.stateLabel = hypoxic?'rising for oxygen above the seagrass':grain?'watching a rolling grain':a.fear > 0.35 ? 'darting into seagrass shelter' : (waterClarity < 0.55 ? 'browsing seagrass shelter in turbid water' : 'browsing seagrass & reef');
   if (a.state === 'browsing') {
    grazeDiet(a, ctx, dt * 0.032);
   }
@@ -2078,7 +2082,7 @@ function aiPinfish(a, dt, ctx, isPlaced, s) {
    const top = Math.min(waterY,seaLevel)-.065;
    const rise = .5+.5*Math.sin(time*.73 + idNum);
    const height = a.state === 'evading' ? .09 : .12 + .44*rise*rise;
-   swimDepth(a,dt,bed,top,grain?grain.y+.09:bed+height, a.state === 'browsing' && rise < .35 ? .18 : 0);
+   swimDepth(a,dt,bed,top,hypoxic?top:grain?grain.y+.09:bed+height, a.state === 'browsing' && rise < .35 ? .18 : 0);
   } else {
    a.y = bed + 0.04;
   }

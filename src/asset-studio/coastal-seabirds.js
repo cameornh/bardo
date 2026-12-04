@@ -7,7 +7,7 @@ export const nests={
 export const seabirdSpecies={laughingGulls:'laughing-gull',royalTerns:'royal-tern'};
 export const isSeabird=guild=>Object.hasOwn(seabirdSpecies,guild);
 export const seabirdGuild=id=>id==='royal-tern'?'royalTerns':'laughingGulls';
-export const legacyConsumer=source=>['baitfish','surfFish','reefSwaleFish','seagrassShrimp'].includes(source)?'royalTerns':'laughingGulls';
+export const legacyConsumer=source=>['baitfish','surfFish','reefSwaleFish','pinfish','sheepsheadMinnows','seagrassShrimp'].includes(source)?'royalTerns':'laughingGulls';
 
 // Retain the old regional readout and intervention API without a third stock.
 // Old saves used an equal mixture of the two diets and one protected floor.
