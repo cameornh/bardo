@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Spray and foliage depth</title>
+<canvas width="192" height="192"></canvas>
+<pre>Checking spray across a stem…</pre>
+<script type="module">
+import * as T from 'three';
+import {WetlandReeds} from '../src/asset-studio/wetland-reeds.js';
+import {growCrown} from '../src/asset-studio/wind-garden.js';
+import {WhitewaterView} from '../src/asset-studio/whitewater-view.js';
+
+const size=192, camera=new T.PerspectiveCamera(38,1,.03,30);
+camera.position.set(0,.68,2.6);
+camera.lookAt(0,.68,0);
+camera.updateMatrixWorld();
+const renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas')});
+renderer.autoClear=false;
+const base=new T.WebGLRenderTarget(size,size,{depthTexture:new T.DepthTexture(size,size,T.UnsignedIntType)});
+renderer.setRenderTarget(base);
+renderer.clear();
+const water=new T.Mesh(new T.PlaneGeometry(5,5),new T.MeshBasicMaterial({color:0}));
+water.position.set(0,.68,-1);
+renderer.render(water,camera);
+renderer.setRenderTarget(null);
+const viewport={value:new T.Vector2(size,size)};
+const lighting='vec3 env(vec3 n,float r){return vec3(.5);}';
+const reeds=new WetlandReeds({uniforms:{viewport},oceanView:{uniforms:{}}},lighting);
+const cane=growCrown('stem','stem',10,.9,1),part=cane.parts[0];
+part.marks=[];part.transform.rotation=[0,0,0];part.transform.position=[0,0,0];
+Object.assign(part.stamps[0],{materialId:'green',size:[.08,.68,.08],position:[0,.68,0]});
+cane.parts=[part];
+reeds.configure([cane],[{id:'green',color:'#309040'}],[{id:'stem',assetId:cane.id,
+ transform:{position:[0,0,0],rotation:[0,0,0],scale:[1,1,1]}}]);
+reeds.update({crowns:()=>[]},camera,null,0,{});
+const scene=new T.Scene(),spray=new WhitewaterView(scene,{viewport,bulkDepth:{value:base.depthTexture},
+ foamHistory:{value:base.texture},submerged:{value:0}},
+ 'float elevation(vec2 p){return .5*(p.y+1.);}vec2 waterSlope(vec2 p){return vec2(0.,.5);}',lighting);
+spray.attrs.axis.setXYZ(0,1,0,0);
+spray.attrs.style.setXYZW(0,1,3,1,0);
+spray.cloud.geometry.instanceCount=1;
+function sample(z,foam=false){
+ renderer.clear();
+ reeds.draw(renderer,camera,0,false,base);
+ if(z!==null){
+  spray.attrs.style.setXYZW(0,1,3,foam?0:1,0);
+  spray.attrs.style.needsUpdate=true;
+  spray.attrs.packet.setXYZW(0,0,.68-(foam?.018+.5*(z+1):0),z,.11);
+  spray.attrs.packet.needsUpdate=true;
+  renderer.render(scene,camera);
+ }
+ const gl=renderer.getContext(),pixels=new Uint8Array(size*4);
+ gl.readPixels(0,size/2,size,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+ return [96,120].map(x=>Array.from(pixels.slice(x*4,x*4+3)));
+}
+const stem=sample(null);
+const cases=[false,true].map(foam=>{
+ const front=sample(.6,foam),behind=sample(-1,foam);
+ const pass=stem[0][1]>stem[0][0] && behind[0].every((v,i)=>v===stem[0][i]) &&
+  front[0][0]>stem[0][0]+50 && behind[1][0]>stem[1][0]+50;
+ return {effect:foam?'foam':'spray',pass,front,behind};
+});
+document.querySelector('pre').textContent=JSON.stringify({pass:cases.every(c=>c.pass),stem,cases},null,2);
+</script>

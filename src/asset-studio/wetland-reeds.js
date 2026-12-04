@@ -740,7 +740,9 @@ export class WetlandReeds{
    }
    #endif`,hasLightingSun,hasLightingSun?(fastDefine+lighting):'');
  }
- draw(renderer,camera,side,underwater=false,base=null,skipHorizon=false,writeReedDepth=false){
+ // When resolving over the scene, keep foreground foliage in the depth
+ // buffer for subsequent foam, spray and weather draws.
+ draw(renderer,camera,side,underwater=false,base=null,skipHorizon=false,writeReedDepth=!!base){
   this.uniforms.reedMirrorPass.value=!!skipHorizon;
   const saved=(side<0||skipHorizon)?[]:null;
   if(saved){
