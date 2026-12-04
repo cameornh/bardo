@@ -2,7 +2,13 @@
 
 Updated: 2026-12-04. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, check nest raids and adult bird deaths across loaded and unloaded stretches. Follow egg, chick and adult losses into predator gains, carcasses and litter. Test repeated raids, parental defense and reloads without double charging background losses.
+**Next under item 14**, audit scavenging and decay across loaded and unloaded stretches. Follow small remains through competing scavengers, decomposition, expiry, the visible carcass limit and save/reload. Check whether the time spent away changes how much tissue reaches scavengers versus litter.
+
+**2026-12-04 · Nest raids and bird mortality.** Gull and tern eggs and chicks now stay in their local food pools. Background raids draw on those pools and return gains and waste locally. Visible raids and deaths offset matching background losses. Recheck defense and inundation on contact. A visible brood loss represents 0.2% of the local stage and a visible adult death one hour of local mortality. These are simulation assumptions. Unloaded hazards use cover and provisioning as proxies for defense and do not replay attacks on individual archived nests.
+
+Run `node --test tests/studio-nest-residency.test.js`. Two simulated days from day 145 on seed 788, with scripted raids, deaths and scavenging every six hours when present. Peak differences from unvisited local stocks across two Gulf stretches were 1.93% for brief daily visits and 2.30% for continuous observation. Predator intake, brood, mortality and waste balances closed within 1e-9. The test includes interrupted raids, exhausted nests, expired residents and saved meal credits. Free encounter rates remain uncalibrated.
+
+**Separate regression checks.** The broad studio coastal ecology suite also fails on unchanged c393836 for sediment food near 4.94 and two assertions requiring zero translucent underwater animal splats. Revisit the sediment balance and distinguish intentional translucent animals from depth errors before changing those checks.
 
 **2026-12-04 · Gull and tern feeding.** Visible gull and tern captures now spend six minutes of local demand for any prey. Wrack feeding shares the elapsed biological time between two assumed gulls per stretch. Unobserved feeding routes tissue, guano and litter by prey location, excluding already-paid meals. Brood losses follow adult distribution. Darkness estimates regional roosting instead of counting birds near the camera. This is an approximation of where waste lands, with no individual tracking from feeding site to roost.
 

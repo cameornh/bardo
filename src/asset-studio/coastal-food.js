@@ -40,7 +40,7 @@ function poolFor(eco,source){
  if(stages.has(source)){
   const {id}=stages.get(source);
   if(id==='dune')return eco.dunes;
-  return eco.insects[id]??eco.drifters[id];
+  return eco.seabirdBudgets?.[id]??eco.insects[id]??eco.drifters[id];
  }
  if(Object.hasOwn(eco.resources,source))return eco.resources;
  if(Object.hasOwn(eco.guilds,source))return eco.guilds;
@@ -196,8 +196,8 @@ export function mixFood(eco,h,flux){
  for(const k in flux.birds){
   // Only redistribute accepted deposits. Visible catches already paid into
   // their own stretch, and brood losses stay with the nesting population.
-  const q=flux.birds[k],{retained,guano,broodLoss}=q;
-  route(eco,k,'detritusPool',retained*(h*q.mortality+broodLoss));
+  const q=flux.birds[k],{retained,guano}=q;
+  route(eco,k,'detritusPool',retained*h*q.mortality,q.unseenLoss);
   if(q.feeding>0)for(const prey in q.meals){
    const share=q.meals[prey]/q.feeding,pending=flux.unseenMeals?.[k]?.[prey];
    route(eco,prey,k,h*q.meals[prey]*q.yield,pending);
@@ -282,7 +282,7 @@ export function advanceHabitat(eco,sources,step,prepare){
  // Resolve recent observed losses first, then food gradients and older history.
  for(const source of sources){
   const f=fields[source];
-  if(f && stages.has(source))for(const k of f.keys)if((f.cells[k].meal?.paid||f.cells[k].paid||f.cells[k].hunts?.paid||f.cells[k].beetleHunts?.paid||f.cells[k].mouseHunts?.paid) && keys.size<PATCH_COUNT/2)keys.add(k);
+  if(f && stages.has(source))for(const k of f.keys)if((f.cells[k].meal?.paid||f.cells[k].ghostMeal?.paid||f.cells[k].gullMeal?.paid||f.cells[k].chickLoss?.paid||f.cells[k].paid||f.cells[k].hunts?.paid||f.cells[k].beetleHunts?.paid||f.cells[k].mouseHunts?.paid) && keys.size<PATCH_COUNT/2)keys.add(k);
  }
  for(const source of sources){
   const f=fields[source];
@@ -349,7 +349,8 @@ const channels={baitfish:'baitMeal',beachHoppers:'hopperMeal',ghostCrabs:'ghostM
  seagrassShrimp:'shrimpMeal',swimmingCrabs:'swimmerMeal',redDrum:'drumMeal',
  spottedSeatrout:'troutMeal',southernFlounder:'flounderMeal',surfFish:'surfMeal',
  rays:'rayMeal',coastalSharks:'sharkMeal','cownose-ray':'cownoseMeal','spanish-mackerel':'mackerelMeal'};
-const localChannels=[...Object.values(channels),'baitLoss','hunterLoss','bedLoss'];
+const lossChannels=['baitLoss','hunterLoss','bedLoss','birdLoss','chickLoss'];
+const localChannels=[...Object.values(channels),...lossChannels];
 export const mealChannel=guild=>channels[guild]??'meal';
 export function creditMeal(eco,source,key,amount,remaining=.25,channel='meal'){
  const f=eco.foodPatches[source]??={keys:[],cells:{},sum:0};
@@ -364,7 +365,7 @@ export function paidIntake(eco,source,key,h,demand,channel='meal'){
  meal.paid-=paid;
  meal.remaining-=h;
  if(meal.remaining<=0||meal.paid<=0)delete cell[channel];
- if(channel==='baitLoss'||channel==='hunterLoss'||channel==='bedLoss')eco.energyFlow.replacedMortality+=paid/PATCH_COUNT;
+ if(lossChannels.includes(channel))eco.energyFlow.replacedMortality+=paid/PATCH_COUNT;
  else eco.energyFlow.replacedFeeding+=paid/PATCH_COUNT;
  return paid;
 }

@@ -1743,7 +1743,9 @@ export class CoastalFaunaSim {
      const sector=dead.foodSector??dead.sectorKey;
      const request=terrestrial && cause!=='predation' && this.carcasses.length<24
       ?clamp((dead.len||.08)*3.5,.25,.8):0;
-     const nutrition=ecology?.recordDeath?.(dead.guild,cause,terrestrial,sector,request)??request;
+     const chick=dead.natalSite?.plan.type==='nest' && dead.natalSite.phase==='young';
+     const nutrition=chick ? ecology?.recordChickDeath?.(dead.guild,dead.natalSite.parent.sectorKey,request)??0
+      : ecology?.recordDeath?.(dead.guild,cause,terrestrial,sector,request)??request;
      if (nutrition>0) {
       const supY = groundSupportHeight(activeLand, dead.x, dead.z, 0.04);
       this.carcasses.push({
@@ -1751,7 +1753,10 @@ export class CoastalFaunaSim {
        y: supY + 0.008,
        z: dead.z,
        radius: clamp((dead.len || 0.08) * 0.55, 0.015, 0.18),
-       nutrition, foodSector:sector,
+       // Keep bite sizes independent of how much regional mass this bird represents.
+       nutrition:ecology?.seabirdBudgets?.[dead.guild]?request:nutrition,
+       unitMass:ecology?.seabirdBudgets?.[dead.guild] ? .008*nutrition/request:.008,
+       foodSector:chick?dead.natalSite.parent.sectorKey:sector,
        ttl: 120,
        color: dead.color ? [...dead.color] : [0.48, 0.42, 0.34],
       });

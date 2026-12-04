@@ -33,6 +33,16 @@ export function chickMetabolism(a,dt,ctx){
 
 // Only a nearby, unguarded scrape or a very young chick is accessible.
 // Shelter shortens discovery distance. The adult has to actually be there.
+function exposed(raider,site,p,ctx){
+ const adult=site.parent;
+ if(adult===raider||raider.brood===site||!activeNest(site))return false;
+ if(site.phase==='young'&&(raider.speciesId==='laughing-gull'||!p.downy||p.alive===false||
+    p.carried||p.growth>.25||p.len>raider.len*3))return false;
+ if(adult.alive!==false&&!adult.carried&&!adult.airborne&&adult.state!=='afloat'&&
+    Math.hypot(adult.x-p.x,adult.z-p.z)<1.25)return false;
+ return ctx.land.height(p.x,p.z)>=(ctx.sea?.height?.(p.x,p.z)??ctx.seaLevel)-.02;
+}
+
 export function broodTarget(raider,ctx,limit2){
  if(!ctx.nests||ctx.paused||raider.isPlaced||raider.hunger<.34||ctx.time<(raider.digestUntil??0))return;
  let best;
@@ -40,18 +50,13 @@ export function broodTarget(raider,ctx,limit2){
   const eggs=site.phase==='eggs';
   if(!activeNest(site))continue;
   const adult=site.parent;
-  if(adult===raider||raider.brood===site||(!eggs&&raider.speciesId==='laughing-gull'))continue;
   for(const p of eggs?[site]:site.children){
-   if(!eggs&&(!p.downy||p.alive===false||p.carried||p.growth>.25||p.len>raider.len*3))continue;
    const d2=(raider.x-p.x)**2+(raider.z-p.z)**2;
    if(d2>=limit2||d2>36)continue;
-   if(adult.alive!==false&&!adult.carried&&!adult.airborne&&adult.state!=='afloat'&&
-      Math.hypot(adult.x-p.x,adult.z-p.z)<1.25)continue;
    const cover=ctx.ecology?.foodAt?.('duneFloraVigor',adult.sectorKey)??1;
    const reach=(.6+5.4*raider.hunger)*Math.exp(-.78*cover)*(eggs?1:1-3*p.growth);
    if(d2>=reach*reach)continue;
-   const bed=ctx.land.height(p.x,p.z);
-   if(bed<(ctx.sea?.height?.(p.x,p.z)??ctx.seaLevel)-.02)continue;
+   if(!exposed(raider,site,p,ctx))continue;
    limit2=d2;best=p;
   }
  }
@@ -61,9 +66,9 @@ export function broodTarget(raider,ctx,limit2){
 export function raidBrood(raider,target,ctx){
  if(ctx.paused||raider.isPlaced||ctx.time<(raider.digestUntil??0)||Math.hypot(raider.x-target.x,raider.z-target.z)>.26)return false;
  const egg=target.phase==='eggs',site=egg?target:target.natalSite;
- if(!site||site.parent===raider||raider.brood===site||!activeNest(site)||target.alive===false)return false;
+ if(!site||raider.hunger<.34||(!egg&&(site.phase!=='young'||!site.children.includes(target)))||!exposed(raider,site,target,ctx))return false;
  const gain=egg?.32:.48,eco=ctx.ecology;
- const fraction=eco?.recordNestRaid?.(raider.guild,site.parent.guild,egg,gain,site.parent.sectorKey)
+ const fraction=eco?.recordNestRaid?.(raider.guild,site.parent.guild,egg,gain,site.parent.sectorKey,site)
   ??eco?.recordPredation?.(raider.guild,site.parent.guild,gain,undefined,site.parent.sectorKey)??1;
  if(!(fraction>0))return false;
  if(egg)site.remaining--;

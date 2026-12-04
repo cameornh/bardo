@@ -42,7 +42,8 @@ export function openSector(sim,key,habitat,create,random) {
   const sites=habitat.get(id);
   if (!sites?.length)continue;
   if(age+elapsed>=maxAge){
-   sim.ecology?.recordDeath(sites[0].guild,'senescence',false,key);
+   // Regional bird mortality already ran while this stretch was unloaded.
+   if(!sim.ecology?.seabirdBudgets?.[sites[0].guild])sim.ecology?.recordDeath(sites[0].guild,'senescence',false,key);
    continue;
   }
   const spec=sites[(slot??0)%sites.length];
