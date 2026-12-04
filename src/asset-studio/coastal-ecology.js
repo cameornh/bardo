@@ -1,3 +1,4 @@
+import {hunterBalance,hunterRates,hunterYield,isHunter,settleHunters,startHunters} from './coastal-hunter-budget.js';
 import {baitfishBalance,baitfishRates,settleBaitfish,startBaitfish} from './coastal-baitfish.js';
 import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
 import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
@@ -155,6 +156,7 @@ export class CoastalEcologySim {
   this.startShoreBudget();
   this.marineBudget=marineBudget(this);
   this.baitfishBudget=startBaitfish(this);
+  this.hunterBudgets=startHunters(this);
   this.migration=initialMigration();
   if(!climate)advanceMigration(this,0,this);
   if(climate){
@@ -169,6 +171,7 @@ export class CoastalEcologySim {
    }
    this.ecoHours=0;
    for(const key in this.energyFlow)this.energyFlow[key]=0;
+   this.hunterBudgets=startHunters(this,this.hunterBudgets);
    this.baitfishBudget=startBaitfish(this,this.baitfishBudget.shelf,this.baitfishBudget.eggs);
    this.startShoreBudget();
    this.marineBudget=marineBudget(this);
@@ -364,7 +367,7 @@ export class CoastalEcologySim {
   const clarity = clamp(1 - C.waterTurbidity, 0.04, 0.98);
   const benthicLight = f.daylight * Math.exp(-1.55 * C.waterTurbidity);
 
-  const {intake,removed,filtered,baitIntake}=feedingRates(R,N,this,h,settle,C.seagrassHealth);
+  const {intake,removed,filtered,baitIntake,hunterMeals}=feedingRates(R,N,this,h,settle,C.seagrassHealth);
 
   // 1. Marine wrack stranding (Sargassum season + falling spring-tide pulse + storm-sheared seagrass)
   const seagrassShear = 0.065 * Math.max(0, f.waveEnergy - 1.35) * C.seagrassHealth;
@@ -473,6 +476,8 @@ export class CoastalEcologySim {
   const seaBreed = 0.78 + 0.22 * f.season.seabirdBreeding;
   const warmSea = 0.75 + 0.25 * f.season.pelagicWarmth;
 
+  const hunters={};
+  for(const guild in hunterMeals)hunters[guild]=hunterRates(guild,N,f,grassHab,hunterMeals[guild]);
   const bait=baitfishRates(N,f,baitIntake);
   bait.predation=removed.baitfish;
   const dN = {
@@ -543,9 +548,9 @@ export class CoastalEcologySim {
     0.22
    ),
    baitfish: bait.growth,
-   redDrum: stepGuild(N.redDrum, .76 * wtf * intake.redDrum, .12, .20),
-   spottedSeatrout: stepGuild(N.spottedSeatrout, .73 * wtf * grassHab * intake.spottedSeatrout, .14, .21),
-   southernFlounder: stepGuild(N.southernFlounder, .71 * wtf * intake.southernFlounder, .13, .20),
+   redDrum: hunters.redDrum.growth,
+   spottedSeatrout: hunters.spottedSeatrout.growth,
+   southernFlounder: hunters.southernFlounder.growth,
    surfFish: stepGuild(
     N.surfFish,
     0.70 * wtf * warmSea * intake.surfFish,
@@ -595,7 +600,7 @@ export class CoastalEcologySim {
    dN,
    dC,
    fluxes: {
-    bait,clipped,biodeposits,excretion,filtered,bedMeals,
+    hunters,bait,clipped,biodeposits,excretion,filtered,bedMeals,
     filterFeeding:removed.phytoplankton+removed.plankton,
     offshore, remobilized, wrackGrazed, fragmentation, wrackStranding, litter, washedOut, duneUptake, swaleUptake,
     wrackReturn:fragmentation+.22*wrackGrazed,
@@ -651,9 +656,10 @@ export class CoastalEcologySim {
    for (const k of integratedResources) this.resources[k] = clamp(this.resources[k] + h * k2.dR[k], 0.02, 5.0);
    for (const k of GUILD_KEYS) {
     const next=this.guilds[k]+h*k2.dN[k];
-    this.guilds[k]=k==='baitfish'?next:clamp(next,.02,5);
+    this.guilds[k]=k==='baitfish'||isHunter(k)?next:clamp(next,.02,5);
    }
    settleBaitfish(this,h,f2,q.bait);
+   settleHunters(this,h,f2,q.hunters);
    for (const k of CYCLE_KEYS) {
     const [lo, hi] = CYCLE_BOUNDS[k];
     this.cycles[k] = clamp(this.cycles[k] + h * k2.dC[k], lo, hi);
@@ -734,7 +740,7 @@ export class CoastalEcologySim {
   const biomass = this.guilds[guild] ?? 1.0;
   const act = this.activity(guild, climate, wind, weather);
   const raw = Math.round(baseCount * clamp(0.35 + 0.65 * biomass, 0.25, 1.5) * clamp(0.25 + 0.75 * act, 0.20, 1.0));
-  if(guild==='baitfish')return Math.round(raw*clamp((biomass-.02)/.15,0,1));
+  if(guild==='baitfish'||isHunter(guild))return Math.round(raw*clamp((biomass-.02)/.15,0,1));
   return Math.max(1, Math.min(baseCount * 2, raw));
  }
 
@@ -743,6 +749,7 @@ export class CoastalEcologySim {
   return base+(.98-base)*suspensionAt(this,sector,bedY,along,waveFactor);
  }
 
+ hunterBalance(guild){return hunterBalance(this,guild);}
  baitfishBalance(){return baitfishBalance(this);}
  marineBalance(){return marineBalance(this);}
 
@@ -777,11 +784,17 @@ export class CoastalEcologySim {
   return accepted;
  }
 
- _distribute(amount,consumer,efficiency,sector,reserved=0,marine=false){
+ _distribute(amount,consumer,efficiency,sector,reserved=0,marine=false,source='carrion'){
   const flow=this.energyFlow;
   const gain=Object.hasOwn(this.guilds,consumer)
    ?this._credit(this.guilds,consumer,amount*efficiency,sector):0;
   const waste=amount-gain-reserved;
+  if(isHunter(consumer)){
+   const b=this.hunterBudgets[consumer];
+   b.observed[source]=(b.observed[source]??0)+amount;
+   b.waste+=waste;
+   marine=true;
+  }
   if(consumer==='baitfish'){
    this.baitfishBudget.feeding+=amount;
    this.baitfishBudget.waste+=waste;
@@ -802,6 +815,7 @@ export class CoastalEcologySim {
  // Events use the solver's stock units and lower bounds. Only biomass
  // actually withdrawn can become tissue or litter. Overflow leaves the patch.
  transfer(source, consumer, requested, efficiency, stage, sector, reserveFraction=0) {
+  if(isHunter(consumer) && this.guilds[consumer]<=.02)return 0;
   if(source==='marineOxygen'||source==='marineNutrients')return 0;
   const carrion = source === 'detritusPool';
   const insect = stage && this.insects[source];
@@ -820,6 +834,9 @@ export class CoastalEcologySim {
    const credit=meals[source]??={amount:0,remaining:.25};
    credit.amount+=amount;
   }
+  if(isHunter(source)){
+   this.hunterBudgets[source][consumer?'predation':'mortality']+=amount;
+  }
   if(source==='baitfish'){
    if(consumer)this.baitfishBudget.visibleMeals+=amount;
    else this.baitfishBudget.mortality+=amount;
@@ -835,9 +852,9 @@ export class CoastalEcologySim {
   const reserved=amount*reserveFraction;
   this.energyFlow.withdrawn+=amount;
   this.energyFlow.carrion+=reserved;
-  const marine=(!consumer && source==='baitfish') || ['benthicMollusks','seagrassShrimp','reefSwaleFish','rays','swimmingCrabs','surfFish','redDrum','spottedSeatrout','southernFlounder','coastalSharks'].includes(consumer)
+  const marine=(!consumer && (source==='baitfish'||isHunter(source))) || ['benthicMollusks','seagrassShrimp','reefSwaleFish','rays','swimmingCrabs','surfFish','redDrum','spottedSeatrout','southernFlounder','coastalSharks'].includes(consumer)
    && (marineStocks.includes(source)||source==='baitfish'||source==='seagrassShrimp'||source==='benthicMollusks');
-  this._distribute(amount,consumer,efficiency,sector,reserved,marine);
+  this._distribute(amount,consumer,efficiency,sector,reserved,marine,source);
   return amount / requested;
  }
 
@@ -909,7 +926,7 @@ export class CoastalEcologySim {
  recordPredation(predGuild, preyGuild, flux = .02, stage, sector) {
   const fraction = Object.hasOwn(this.migration,predGuild)
    ?visitorMeal(this,predGuild,preyGuild,flux*.018,sector)
-   :this.transfer(preyGuild,predGuild,flux * (stage ? .00045 : .018),stage ? .4 : .35,stage,sector);
+   :this.transfer(preyGuild,predGuild,flux * (stage ? .00045 : .018),stage ? .4 : isHunter(predGuild)?hunterYield:.35,stage,sector);
   if(!fraction)return 0;
   this.energyFlow.captures++;
   return fraction;
@@ -968,6 +985,7 @@ export class CoastalEcologySim {
     this.marineBudget.opening+=.02;
    }
   }
+  if(!snapshot.hunterBudgets)this.hunterBudgets=startHunters(this);
   if(!snapshot.baitfishBudget)this.baitfishBudget=startBaitfish(this);
   if(!snapshot.shoreBudget)this.startShoreBudget();
  }
@@ -986,6 +1004,7 @@ export class CoastalEcologySim {
    airTempC: this.airTempC,
    sandTempC: this.sandTempC,
    energyFlow: {...this.energyFlow},
+   hunterBudgets:structuredClone(this.hunterBudgets),
    baitfishBudget:{...this.baitfishBudget},
    shoreBudget:{...this.shoreBudget},marineBudget:{...this.marineBudget},
    foodPatches:structuredClone(this.foodPatches),mealCredits:structuredClone(this.mealCredits),

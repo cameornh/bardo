@@ -1,0 +1,83 @@
+import {hunterSpecies} from './coastal-predators.js';
+import {firstFeeding} from './coastal-baitfish.js';
+import {reserve} from './coastal-food.js';
+
+// Approximate spawning windows from FWC Regional Holistic Fisheries Management
+// and TPWD Southern Flounder. Accelerated rates in normalized stock units.
+// The offshore compartment covers seasonal movement, not a second food web.
+const life={
+ redDrum:{start:213,end:365,maintenance:.0021,crowding:.0042},
+ spottedSeatrout:{start:60,end:334,maintenance:.0024,crowding:.0044},
+ southernFlounder:{start:305,end:59,maintenance:.0023,crowding:.0042,offshore:true}
+};
+export const isHunter=guild=>Object.hasOwn(life,guild);
+export const hunterYield=.35;
+
+export function startHunters(eco,prior){
+ const budgets={};
+ for(const {guild} of hunterSpecies){
+  const shelf=prior?.[guild]?.shelf??.45,eggs=prior?.[guild]?.eggs??0;
+  budgets[guild]={opening:eco.guilds[guild]-reserve(guild),openingShelf:shelf,openingEggs:eggs,
+   shelf,eggs,background:{},observed:{},respiration:0,mortality:0,predation:0,waste:0,
+   arrivals:0,departures:0,spawn:0,hatch:0,failed:0,overflow:0};
+ }
+ return budgets;
+}
+
+export function hunterBalance(eco,guild){
+ const b=eco.hunterBudgets[guild];
+ const meals=[...Object.values(b.background),...Object.values(b.observed)].reduce((a,v)=>a+v,0);
+ const offshore=life[guild].offshore?b.spawn:0;
+ const fish=b.opening+meals-b.waste-b.respiration-b.mortality-b.predation
+  +b.arrivals-b.departures+b.hatch-(b.spawn-offshore);
+ return {fish:eco.guilds[guild]-reserve(guild)-fish,
+  shelf:b.shelf-(b.openingShelf+b.departures-b.arrivals-offshore),
+  eggs:b.eggs-(b.openingEggs+b.spawn-b.failed-b.hatch)};
+}
+
+// Both RK stages see only unpaid demand. Only the accepted stage posts transfers.
+export function hunterRates(guild,N,f,grassHab,meals){
+ const stock=Math.max(0,N[guild]-reserve(guild));
+ const p=life[guild];
+ const cover=guild==='spottedSeatrout'?grassHab:1;
+ const respiration=p.maintenance*f.waterTempFactor*stock/cover;
+ const mortality=p.crowding*stock*stock;
+ let feeding=0;
+ for(const prey in meals)feeding+=meals[prey];
+ const waste=feeding*(1-hunterYield);
+ return {meals,feeding,waste,respiration,mortality,growth:feeding-waste-respiration-mortality};
+}
+
+export function settleHunters(eco,h,f,rates){
+ const day=f.season.day,dt=h/24;
+ const survival=firstFeeding(eco.resources.plankton,eco.resources.marineOxygen);
+ const winter=.5+.5*Math.cos((day-10)*2*Math.PI/365.25);
+ for(const {guild,winter:range} of hunterSpecies){
+  const b=eco.hunterBudgets[guild],q=rates[guild],p=life[guild];
+  for(const prey in q.meals)b.background[prey]=(b.background[prey]??0)+h*q.meals[prey];
+  b.respiration+=h*q.respiration;
+  b.mortality+=h*q.mortality;
+  b.waste+=h*q.waste;
+  const floor=reserve(guild),stock=eco.guilds[guild]-floor;
+  const season=p.start<=p.end?day>=p.start && day<=p.end:day>=p.start || day<=p.end;
+  const spawn=season?Math.min((p.offshore?b.shelf:stock)*.002*dt,h*q.feeding*.04):0;
+  const ready=b.eggs*-Math.expm1(-dt/2),hatch=ready*survival;
+  b.spawn+=spawn;
+  b.eggs+=spawn-ready;
+  b.failed+=ready-hatch;
+  b.hatch+=hatch;
+  if(p.offshore)b.shelf-=spawn;
+  const local=stock+hatch-(p.offshore?0:spawn);
+  // Follow the same seasonal shift as the visible patrols. No external refill.
+  const offshoreShare=.24+.018*range*winter;
+  const net=Math.min(5-floor-local,(b.shelf*(1-offshoreShare)-local*offshoreShare)*-Math.expm1(-.012*h));
+  b.shelf-=net;
+  b.arrivals+=Math.max(0,net);
+  b.departures+=Math.max(0,-net);
+  eco.guilds[guild]=floor+local+net;
+  const returns=h*(q.waste+q.mortality)+ready-hatch;
+  const accepted=eco._credit(eco.resources,'sedimentFood',returns);
+  eco.marineBudget.biodeposits+=accepted;
+  b.overflow+=returns-accepted;
+ }
+}

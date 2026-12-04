@@ -1414,7 +1414,7 @@ export class CoastalFaunaSim {
      const guild = FAUNA_SPECIES[i].guild;
      if (!guildFraction.has(guild)) {
       const tgt = ecology.targetCount(guild, 100, climate, wind, weather);
-      guildFraction.set(guild, clamp(tgt / 100, guild==='baitfish'?0:.05, 1.0));
+      guildFraction.set(guild, clamp(tgt / 100, guild==='baitfish'||ecology.hunterBudgets?.[guild]?0:.05, 1.0));
       guildActivity.set(guild, ecology.activity(guild, climate, wind, weather));
      }
     }
@@ -1509,7 +1509,7 @@ export class CoastalFaunaSim {
 
     const frac = guildFraction.get(a.guild) ?? 1.0;
     a.emerged = a.rank <= frac;
-    if(a.guild==='baitfish' && ecology?.foodAt && !a.isPlaced){
+    if((a.guild==='baitfish'||predators[a.speciesId]) && ecology?.foodAt && !a.isPlaced){
      a.emerged=a.emerged && frac>0 && ecology.foodAt(a.guild,a.foodSector)>.02;
     }
     a.activity = guildActivity.get(a.guild) ?? 1.0;
