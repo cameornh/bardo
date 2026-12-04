@@ -18,6 +18,8 @@ const centered = rng => rng() + rng() - 1;
 const gauss = (x, center, width) => Math.exp(-0.5 * ((x - center) / Math.max(1e-4, width)) ** 2);
 const band = (x, lo, hi, soft = 0.25) => smooth((x - lo) / soft + 0.5) * smooth((hi - x) / soft + 0.5);
 
+export const BITTER_PANIC_COLOR = '#80896d';
+
 export function installCoastalMaterials(library) {
  // Update Wind Garden sand to bright Panhandle Appalachian quartz sugar-sand,
  // and ocean/swale water to clear Gulf emerald-turquoise.
@@ -101,16 +103,17 @@ export function installCoastalMaterials(library) {
   ['lupine-blue', 'Gulf lupine petal', '#6e78c8', {...baseHerb, density: 290, roughness: 0.50, moisture: 0.48, burnRate: 0.010, fuelEnergy: 6.2e6}]
  ];
 
- // The small seafloor forms share the physical properties of their parent material.
- for (const [id,name,parent] of [
+ // Color variants inherit the physical properties of their parent material.
+ for (const [id,name,parent,tint] of [
   ['reef-chip','Eroded limestone','limestone-ledge'],
   ['pore-sponge','Porous reef sponge','sea-sponge'],
   ['algal-crust','Encrusting algae','benthic-algae'],
   ['ribbed-valve','Ribbed shell valve','shell-calc'],
-  ['shell-grit','Broken shell gravel','shell-calc']
+  ['shell-grit','Broken shell gravel','shell-calc'],
+  ['panic-blade','Bitter panicgrass blade','glaucous-blade',BITTER_PANIC_COLOR]
  ]) {
   const [, ,color,opts]=defs.find(([key])=>key===parent);
-  defs.push([id,name,color,opts]);
+  defs.push([id,name,tint??color,opts]);
  }
 
  for (const [id, name, color, opts] of defs) {
@@ -394,9 +397,9 @@ function growBitterPanic(id, name, seed) {
   const stiffness = weightMoment * 3.0 + 24 * Math.pow(radius / 0.035, 4) / height;
 
   const basal = makeSegment('base-' + t, 'Glaucous stem ' + (t + 1), base, lowerDir, height * split, radius,
-   'ground', 'glaucous-blade', stiffness * 1.4, 2.8 * height, 1300);
+   'ground', 'panic-blade', stiffness * 1.4, 2.8 * height, 1300);
   const upper = makeSegment('tip-' + t, 'Panicle stem ' + (t + 1), basal.tip, upperDir, height * (1 - split), 0.025,
-   basal.section.id, 'glaucous-blade', stiffness * 0.38, 1.3 * height, 950);
+   basal.section.id, 'panic-blade', stiffness * 0.38, 1.3 * height, 950);
   asset.parts.push(basal.section, upper.section);
 
   const leaves = 7 + Math.floor(3 * maturity);
@@ -411,7 +414,7 @@ function growBitterPanic(id, name, seed) {
    addRibbon(host.section, 'blade-' + i, mountOnCapsule(host.section, localY, az),
     new Vector3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)),
     UP, 0.34 + 0.24 * Math.sin(Math.PI * rank), 0.082 + 0.035 * Math.sin(Math.PI * rank),
-    -0.68 + 0.38 * rank, 0.68, 'glaucous-blade', 0.72, 0.68);
+    -0.68 + 0.38 * rank, 0.68, 'panic-blade', 0.72, 0.68);
    az += Math.PI + 0.32 * centered(rng);
   }
   const plumeCount = 10 + Math.floor(8 * maturity);
@@ -1465,7 +1468,7 @@ export const COASTAL_SPECIES = [
   conform: 0.0,
   maxRenderDist: 330,
   windSculpt: 0.12,
-  canopyTint: [0.22, 0.34, 0.26],
+  canopyTint: [0.30, 0.33, 0.22],
   grow: growBitterPanic,
   suitability(e) {
    const shore = smooth((e.shoreDistance - 16.5) / 3.5);

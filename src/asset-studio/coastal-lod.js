@@ -6,7 +6,7 @@
 import * as T from 'three';
 import {markProfile,ribbonWidth} from './gaussian-marks.js';
 import {reedPartMatrix} from './reed-stand.js';
-import {COASTAL_SPECIES,SPECIES_BY_ID,speciesSuitability} from './coastal-flora.js';
+import {BITTER_PANIC_COLOR,COASTAL_SPECIES,SPECIES_BY_ID,speciesSuitability} from './coastal-flora.js';
 
 export const HORIZON_TILE=54;
 const LOG20=Math.log(20);
@@ -416,7 +416,7 @@ const PAL={
  palmetto:LIN('#466f4f'),
  cordgrass:LIN('#63823d'),
  seaOat:[0.62*LIN('#7c8f52')[0]+0.38*LIN('#dcc27e')[0],0.62*LIN('#7c8f52')[1]+0.38*LIN('#dcc27e')[1],0.62*LIN('#7c8f52')[2]+0.38*LIN('#dcc27e')[2]],
- panic:LIN('#5a867b'),
+ panic:LIN(BITTER_PANIC_COLOR),
  saltmeadow:[0.72*LIN('#63823d')[0]+0.28*LIN('#c4a86e')[0],0.72*LIN('#63823d')[1]+0.28*LIN('#c4a86e')[1],0.72*LIN('#63823d')[2]+0.28*LIN('#c4a86e')[2]],
  muhly:[0.48*LIN('#5a867b')[0]+0.52*LIN('#b8688c')[0],0.48*LIN('#5a867b')[1]+0.52*LIN('#b8688c')[1],0.48*LIN('#5a867b')[2]+0.52*LIN('#b8688c')[2]],
  broomsedge:[0.65*LIN('#c89c56')[0]+0.35*LIN('#a86544')[0],0.65*LIN('#c89c56')[1]+0.35*LIN('#a86544')[1],0.65*LIN('#c89c56')[2]+0.35*LIN('#a86544')[2]],
