@@ -1,3 +1,4 @@
+import {carcassPortions} from '../src/asset-studio/coastal-carrion.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Wetland} from '../src/asset-studio/wetland.js';
@@ -101,7 +102,7 @@ test('a scavenging hermit draws from the carcass without grazing at the same tim
  sim.agents=[a];
  Object.assign(a,{rank:0,alertStage:0,hunger:.85,energy:.35,satiation:.15,fatigue:0,fear:0});
  const nutrition=e.recordDeath('ghostCrabs','age',true,a.foodSector,.5);
- sim.carcasses.push({x:a.x,y:a.y,z:a.z,ttl:10,nutrition,foodSector:a.foodSector});
+ sim.carcasses.push({x:a.x,y:a.y,z:a.z,ttl:10,...carcassPortions(.5,nutrition),foodSector:a.foodSector});
  sim.step(.05,land,null,null,e);
  const meals=e.shoreCrabBudgets.hermitCrabs.observed;
  assert.deepEqual(Object.keys(meals),['carrion']);

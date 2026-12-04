@@ -1,3 +1,4 @@
+import {carcassPortions} from '../src/asset-studio/coastal-carrion.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {consumePrey,updateAgentAI} from '../src/asset-studio/coastal-ai.js';
@@ -84,13 +85,13 @@ test('live strikes, scavenging and shared wrack keep independent records across 
  const caught=e.ghostCrabBudget.observed.beachHoppers;
  assert.ok(caught>0);
  close(caught,e.hopperBudget.observed.ghostCrabs);
- const car={nutrition:e.recordDeath('moleCrabs','age',true,site,.4),foodSector:site};
+ const car={...carcassPortions(.4,e.recordDeath('moleCrabs','age',true,site,.4)),foodSector:site};
  for(const guild of ['ghostCrabs','beachHoppers']){
   assert.ok(e.consumeRemains(car,.05,guild)>0);
   assert.ok(e.feedLocal(guild,'wrack',site,.001,.1)>0);
  }
- close(e.ghostCrabBudget.observed.carrion,.05*.008);
- close(e.hopperBudget.scavenged,.05*.008);
+ close(e.ghostCrabBudget.observed.carrion,.05*car.unitMass);
+ close(e.hopperBudget.scavenged,.05*car.unitMass);
  close(e.ghostCrabBudget.observed.beachHoppers,caught);
  assert.equal(e.energyFlow.captures,1);
  const cell=e.foodPatches.wrack.cells[site];

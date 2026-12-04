@@ -143,7 +143,7 @@ export function localOffset(eco,guild,source,h,demand,settle,flows,channel=mealC
   if(settle&&used>0){
    // The visible consumer already grew here. Route only the unobserved
    // share of each stretch's feeding when the regional step adds tissue.
-   if(guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||bedMouths[guild]||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'||eco.migration?.[guild]){
+   if(guild===source||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||bedMouths[guild]||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'||eco.migration?.[guild]){
     const routes=(flows.unseenMeals??={})[guild]??={};
     const pending=routes[source]??={weights:{}};
     pending.weights[key]=used;

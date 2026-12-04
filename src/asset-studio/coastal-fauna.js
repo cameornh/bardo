@@ -1,4 +1,4 @@
-import {addRemains,advanceRemains,prioritizeRemains} from './coastal-carrion.js';
+import {carcassPortions,addRemains,advanceRemains,prioritizeRemains} from './coastal-carrion.js';
 import {strandMouths} from './coastal-hoppers.js';
 import {shoreMouths,bedMouths,countBedGrazer} from './coastal-crab-budget.js';
 import {gnatsPerSector,fliesPerSector} from './coastal-fliers.js';
@@ -1759,9 +1759,7 @@ export class CoastalFaunaSim {
        y: supY + 0.008,
        z: dead.z,
        radius: clamp((dead.len || 0.08) * 0.55, 0.015, 0.18),
-       // Keep bite sizes independent of how much regional mass this bird represents.
-       nutrition:ecology?.seabirdBudgets?.[dead.guild]?request:nutrition,
-       unitMass:ecology?.seabirdBudgets?.[dead.guild] ? .008*nutrition/request:.008,
+       ...carcassPortions(request,nutrition),
        foodSector:chick?dead.natalSite.parent.sectorKey:sector,
        ttl: 120,
        color: dead.color ? [...dead.color] : [0.48, 0.42, 0.34],

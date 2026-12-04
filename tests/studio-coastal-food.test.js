@@ -1,3 +1,4 @@
+import {carcassPortions} from '../src/asset-studio/coastal-carrion.js';
 import {consumePrey} from '../src/asset-studio/coastal-ai.js';
 import {exchange} from '../src/asset-studio/coastal-population.js';
 import test from 'node:test';
@@ -152,12 +153,12 @@ test('scavenging, save and decay spend one carcass even without resident animals
  const eco=new CoastalEcologySim(),land=new Wetland(2187),sim=new CoastalFaunaSim(2187);
  sim.ecology=eco;
  sim.land=land;
- const car={foodSector:here,nutrition:eco.recordDeath('ghostCrabs','senescence',true,here,.8),ttl:.01};
+ const car={foodSector:here,...carcassPortions(.8,eco.recordDeath('ghostCrabs','senescence',true,here,.8)),ttl:.01};
  sim.carcasses.push(car);
- close(eco.energyFlow.carrion,.008*car.nutrition);
+ close(eco.energyFlow.carrion,car.unitMass*car.nutrition);
  close(eco.consumeRemains(car,.15,'hermitCrabs'),.15);
  close(eco.foodAt('hermitCrabs',bay),1);
- close(eco.foodAt('hermitCrabs',here),1+.15*.008*.32*PATCH_COUNT);
+ close(eco.foodAt('hermitCrabs',here),1+.15*car.unitMass*.32*PATCH_COUNT);
  checkMeals(eco);
  const copy=new CoastalFaunaSim(2187),restored=new CoastalEcologySim();
  copy.restorePopulation(JSON.parse(JSON.stringify(sim.populationSnapshot())),land,restored);

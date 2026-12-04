@@ -41,11 +41,9 @@ export function openSector(sim,key,habitat,create,random) {
   const [id,slot,age,maxAge,lifeStage,growth,energy,satiation,len,width,height,wingSpan,cycle,natalIndex,sizeScale,rank]=row;
   const sites=habitat.get(id);
   if (!sites?.length)continue;
-  if(age+elapsed>=maxAge){
-   // Regional bird mortality already ran while this stretch was unloaded.
-   if(!sim.ecology?.seabirdBudgets?.[sites[0].guild])sim.ecology?.recordDeath(sites[0].guild,'senescence',false,key);
-   continue;
-  }
+  // The regional solver already settled mortality during the absence.
+  // Expire the saved identity without charging the returning viewer again.
+  if(age+elapsed>=maxAge)continue;
   const spec=sites[(slot??0)%sites.length];
   const a=create({...spec,slot,age:age+elapsed,maxAge,lifeStage,growth,energy,satiation,
    len,width,height,wingSpan,rank,hasNest:cycle==null && spec.hasNest},true);

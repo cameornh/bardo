@@ -1,8 +1,8 @@
 import {duneHunters,isDuneHunter,startDuneHunters,duneRates,duneCost,duneYield,migrateDuneHunters} from './coastal-dune-hunters.js';
-import {isFlier,startFliers,flightRates,settleFliers,flightCost,flightYield,flightBalance} from './coastal-fliers.js';
+import {adultCrowding,gnatsPerSector,fliesPerSector,isFlier,startFliers,flightRates,settleFliers,flightCost,flightYield,flightBalance} from './coastal-fliers.js';
 import {residentFish,isResidentFish,linkResidentFish,startFish,residentFishRates,fishCost,fishYield} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,linkMollusks,mollusks,molluskRates,molluskCost,molluskYield,startMollusks} from './coastal-mollusks.js';
-import {bedCrowding,bedMouths,shoreCrabs,isShoreCrab,shoreYield,startShoreCrabs,shoreCrabRates,shoreCost,grassShrimpRates,shrimpYield,shrimpDissolvedShare,shrimpFeedingCost,startCrabBudget,settleCrabs,crabBalance,swimmingCrabRates,swimmerYield,swimmerFeedingCost} from './coastal-crab-budget.js';
+import {bedCrowding,bedMouths,shoreMouths,shoreCrabs,isShoreCrab,shoreYield,startShoreCrabs,shoreCrabRates,shoreCost,grassShrimpRates,shrimpYield,shrimpDissolvedShare,shrimpFeedingCost,startCrabBudget,settleCrabs,crabBalance,swimmingCrabRates,swimmerYield,swimmerFeedingCost} from './coastal-crab-budget.js';
 import {swashClearing,moleYield,moleFeedingCost,moleCrabRates} from './coastal-mole-crabs.js';
 import {crabFeedingCost,crabYield,startGhostCrabs,ghostCrabRates,settleGhostCrabs,ghostCrabBalance} from './coastal-ghost-crabs.js';
 import {strandMouths,hopperYield,feedingCost,startHoppers,hopperRates,settleHoppers,hopperBalance} from './coastal-hoppers.js';
@@ -49,6 +49,16 @@ export const GUILD_KEYS = [
  'sandGnats', 'kelpFlies', 'dragonlets', 'baitfish', 'surfFish', 'redDrum', 'spottedSeatrout', 'southernFlounder', ...residentFish,
  ...mollusks, 'shorebirds', 'laughingGulls', 'royalTerns', 'rays', 'coastalSharks'
 ];
+const localCounts={...strandMouths,...shoreMouths,...bedMouths,surfFish:4,sandGnats:gnatsPerSector,kelpFlies:fliesPerSector};
+// Keep the existing loss channels so pending credits survive a save upgrade.
+function lossChannel(k){
+ if(isSeabird(k)||k==='shorebirds')return 'birdLoss';
+ if(k==='baitfish')return 'baitLoss';
+ if(isHunter(k))return 'hunterLoss';
+ if(k==='swimmingCrabs'||k==='seagrassShrimp')return 'bedLoss';
+ return 'residentLoss';
+}
+
 export const CYCLE_KEYS = [
  'detritusPool', 'duneNutrients', 'swaleNutrients',
  'freshwaterLens', 'swaleSalinity', 'soilSalinity',
@@ -413,42 +423,51 @@ export class CoastalEcologySim {
   // grow. Crowded strandlines lose loose material back to the surf.
   const wrackStranding=offshore+.65*clipped;
   const remobilized=.095*Math.max(0,R.wrack-.02)**2;
+  // Remove paid adult losses before computing both growth and deposits.
+  // An observed adult cannot substitute for mortality in the nursery.
+  const offsetLoss=(guild,q)=>{
+   if(!(h>0 && this.foodPatches[guild]))return 0;
+   const loss={};
+   const adult=q.mortality-(q.youngMortality??0);
+   const paid=localOffset(this,guild,guild,h,h*adult,settle,loss,lossChannel(guild))/h;
+   q.unseenLoss=loss.unseenMeals?.[guild]?.[guild]??null;
+   q.mortality-=paid;
+   q.growth+=paid;
+   return paid;
+  };
   const flight=flightRates(N,R,C,f,h,flightMeals,flightCatches,removed,this.flierBudgets,firstFlight);
+  for(const k in flight.rates)flight.returns-=offsetLoss(k,flight.rates[k]);
   const wrackGrazed = removed.wrack;
   // Gull waste is returned separately with the rest of their diet.
   const hoppers=hopperRates(N,tf,hopperIntake,hopperCatches);
+  offsetLoss('beachHoppers',hoppers);
   const shellfish={};
   let bedReturns=0;
   for(const k of mollusks){
    const rates=shellfish[k]=molluskRates(k,N,wtf,C.seagrassHealth,molluskMeals[k],molluskCatches[k]);
+   offsetLoss(k,rates);
    bedReturns+=rates.waste+rates.mortality;
   }
   const shrimp=grassShrimpRates(N,wtf,C.seagrassHealth,shrimpMeals,shrimpCatches);
   const swimmers=swimmingCrabRates(N,wtf,swimmerMeals,swimmerCatches);
-  // A death already returned its tissue. Only the remaining losses
-  // can contribute to the sediment during this step.
-  const offsetLoss=(guild,q,channel)=>{
-   if(!(h>0 && this.foodPatches[guild]))return;
-   const loss={};
-   const paid=localOffset(this,guild,guild,h,h*q.mortality,settle,loss,channel);
-   q.unseenLoss=loss.unseenMeals?.[guild]?.[guild]??null;
-   q.mortality-=paid/h;
-   q.growth+=paid/h;
-  };
-  offsetLoss('swimmingCrabs',swimmers,'bedLoss');
-  offsetLoss('seagrassShrimp',shrimp,'bedLoss');
+  offsetLoss('swimmingCrabs',swimmers);
+  offsetLoss('seagrassShrimp',shrimp);
   const moles=moleCrabRates(N,wtf,moleMeals,moleCatches);
+  offsetLoss('moleCrabs',moles);
   const crabs=ghostCrabRates(N,tf,crabMeals,birdMeals.laughingGulls.ghostCrabs);
+  offsetLoss('ghostCrabs',crabs);
   const intertidal={};
   const dune={};
   let duneReturns=0;
   for(const k of duneHunters){
    const q=dune[k]=duneRates(k,N,tf,duneMeals[k],duneCatches[k]);
+   offsetLoss(k,q);
    duneReturns+=q.waste+q.mortality;
   }
   let shoreReturns=0;
   for(const k of shoreCrabs){
    const rates=intertidal[k]=shoreCrabRates(k,N,tf,shoreMeals[k],shoreCatches[k]);
+   offsetLoss(k,rates);
    shoreReturns+=rates.waste+rates.mortality;
   }
   const grazerWaste=hoppers.waste;
@@ -481,6 +500,8 @@ export class CoastalEcologySim {
   // Shrimp recycle all three foods through their own budget.
   const pin=residentFishRates('pinfish',N,wtf,C.seagrassHealth,R.marineOxygen,fishMeals.pinfish,fishCatches.pinfish);
   const minnows=residentFishRates('sheepsheadMinnows',N,wtf,C.freshwaterLens,C.swaleDO,fishMeals.sheepsheadMinnows,fishCatches.sheepsheadMinnows);
+  offsetLoss('pinfish',pin);
+  offsetLoss('sheepsheadMinnows',minnows);
   const biodeposits=bedReturns+pin.mortality+.5*pin.waste+(shrimp.waste-shrimp.dissolved)+shrimp.mortality+moles.waste+moles.mortality+swimmers.waste+swimmers.mortality;
   const excretion=.5*pin.waste+shrimp.dissolved;
 
@@ -556,9 +577,9 @@ export class CoastalEcologySim {
   // The spawning allowance includes meals already eaten by the school.
   bait.paid=baitPaid;
   bait.predation=removed.baitfish;
-  for(const guild in birds)offsetLoss(guild,birds[guild],'birdLoss');
-  offsetLoss('baitfish',bait,'baitLoss');
-  for(const guild in hunters)offsetLoss(guild,hunters[guild],'hunterLoss');
+  for(const guild in birds)offsetLoss(guild,birds[guild]);
+  offsetLoss('baitfish',bait);
+  for(const guild in hunters)offsetLoss(guild,hunters[guild]);
   const dN = {
    moleCrabs: moles.growth,
    beachHoppers: hoppers.growth,
@@ -1175,24 +1196,40 @@ export class CoastalEcologySim {
   if (hatch) this.energyFlow.hatchlings++;
  }
 
+ // Use the same hourly mortality functions as the regional solver, with
+ // local stock and regional habitat. Feeding and predation are separate hazards.
+ _adultLoss(guild,stock){
+  if(this.seabirdBudgets[guild])return birdMortality(stock);
+  if(isHunter(guild))return hunterMortality(guild,stock);
+  if(guild==='baitfish')return baitMortality(stock);
+  const c=this.cycles,n={[guild]:stock+.02};
+  if(isFlier(guild))return adultCrowding(guild)*stock*stock;
+  if(isDuneHunter(guild))return duneRates(guild,n,1,{}).mortality;
+  if(isShoreCrab(guild))return shoreCrabRates(guild,n,1,{},{}).mortality;
+  if(isMollusk(guild))return molluskRates(guild,n,1,c.seagrassHealth,{},{}).mortality;
+  if(isResidentFish(guild)){
+   const bay=guild==='pinfish';
+   return residentFishRates(guild,n,1,bay?c.seagrassHealth:c.freshwaterLens,
+    bay?this.resources.marineOxygen:c.swaleDO,{},{}).mortality;
+  }
+  if(guild==='ghostCrabs')return ghostCrabRates(n,1,{},0).mortality;
+  if(guild==='beachHoppers')return hopperRates(n,1,0,{}).mortality;
+  if(guild==='moleCrabs')return moleCrabRates(n,1,{},{}).mortality;
+  if(guild==='swimmingCrabs'||guild==='seagrassShrimp')return bedCrowding(guild,c.seagrassHealth)*stock*stock;
+  return 0;
+ }
+
  recordDeath(guild, cause = 'starvation', terrestrial = false, sector, nutrition=0) {
   this.energyFlow.deaths++;
-  // A corpse is a finite store. Soft tissue starts decomposing immediately.
   const share=terrestrial?Math.min(.8,Math.max(0,nutrition)):0;
-  // Each active animal represents a share of its local hourly losses.
-  // Remains are stored in .008-unit portions.
-  const channel=this.seabirdBudgets[guild]?'birdLoss':guild==='baitfish'?'baitLoss':isHunter(guild)?'hunterLoss':
-   (guild==='swimmingCrabs'||guild==='seagrassShrimp')?'bedLoss':null;
+  const local=sector && GUILD_KEYS.includes(guild);
   let request=.008;
-  if(sector && channel){
+  if(local){
    const stock=Math.max(0,this.foodAt(guild,sector)-.02);
-   const count=bedMouths[guild]??(guild==='surfFish'?4:1);
-   const rate=channel==='birdLoss'?birdMortality(stock):channel==='bedLoss'?bedCrowding(guild,this.cycles.seagrassHealth)*stock*stock:
-    channel==='baitLoss'?baitMortality(stock):hunterMortality(guild,stock);
-   request=rate/(PATCH_COUNT*count);
+   request=this._adultLoss(guild,stock)/(PATCH_COUNT*(localCounts[guild]??1));
   }
   const amount=request*this.transfer(guild,null,request,0,undefined,sector,share);
-  if(sector && channel && amount>0)creditMeal(this,guild,sector,amount,24,channel);
+  if(local && amount>0)creditMeal(this,guild,sector,amount,24,lossChannel(guild));
   const fraction=amount/.008;
   if(share && fraction)this.energyFlow.carcassRecycle++;
   return share*fraction;

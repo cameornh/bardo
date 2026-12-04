@@ -3,6 +3,7 @@ import {startCrabBudget,crabRates,settleCrabs,crabBalance} from './coastal-crab-
 export const gnatsPerSector=22,fliesPerSector=12;
 export const fliers=['sandGnats','kelpFlies','dragonlets'];
 export const isFlier=k=>k==='sandGnats'||k==='kelpFlies'||k==='dragonlets';
+export const adultCrowding=k=>k==='dragonlets'?.026:.054;
 export const flightCost=.16;
 export const flightYield=k=>k==='dragonlets'?.4:.32;
 
@@ -22,7 +23,7 @@ export function flightRates(N,R,C,f,h,meals,catches,removed,budgets,first){
   const dragon=k==='dragonlets',gnat=k==='sandGnats';
   const adults=Math.max(0,N[k]-.02);
   const young=budgets[k].young+.5*h*(first?.[k].youngGrowth??0);
-  const q=rates[k]=crabRates(k,N,f.tempFactor,meals[k]??{},catches[k]??{},flightYield(k),flightCost,.01,dragon?.026:.054);
+  const q=rates[k]=crabRates(k,N,f.tempFactor,meals[k]??{},catches[k]??{},flightYield(k),flightCost,.01,adultCrowding(k));
   // Gnats recruit from the shared swale larvae pool. Dragonlet nymphs
   // consume larvae there, while kelp fly maggots develop in stranded wrack.
   const source=q.nursery= k==='kelpFlies'?'wrack':'swaleLarvae';
@@ -39,6 +40,7 @@ export function flightRates(N,R,C,f,h,meals,catches,removed,budgets,first){
   q.growth+=q.emerged-q.eggs;
   q.waste+=draw*(1-retained-flightCost);
   q.respiration+=draw*flightCost;
+  q.youngMortality=losses;
   q.mortality+=losses;
   returns+=q.mortality+q.waste;
  }

@@ -4,6 +4,11 @@ const rates={ghostCrabs:.0014,beachHoppers:.0008,hermitCrabs:.0007,kelpFlies:.00
 const scavengers=Object.keys(rates);
 const visibleLimit=24, reserveLimit=96;
 
+// Keep the number of bites independent of the stock mass represented by an animal.
+export function carcassPortions(request,paid){
+ return {nutrition:request,unitMass:.008*paid/request};
+}
+
 function portions(car,eco){
  if(car.portions)return car.portions;
  const shares={};

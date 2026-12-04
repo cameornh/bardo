@@ -205,7 +205,9 @@ export function mixFood(eco,h,flux){
    route(eco,prey,'detritusPool',share*(h*q.waste-guano)*retained,pending);
   }
  }
- route(eco,'ghostCrabs','detritusPool',h*(flux.crabs.mortality+flux.crabs.waste));
+ for(const k in flux.dune)route(eco,k,'detritusPool',h*flux.dune[k].mortality,flux.dune[k].unseenLoss);
+ route(eco,'ghostCrabs','detritusPool',h*flux.crabs.mortality,flux.crabs.unseenLoss);
+ route(eco,'ghostCrabs','detritusPool',h*flux.crabs.waste);
  for(const key in flux.crabs.tissue)route(eco,key,'ghostCrabs',h*flux.crabs.tissue[key],flux.unseenMeals?.ghostCrabs?.[key]);
  route(eco,'swimmingCrabs','sedimentFood',h*flux.swimmers.mortality,flux.swimmers.unseenLoss);
  route(eco,'swimmingCrabs','sedimentFood',h*flux.swimmers.waste);
@@ -220,11 +222,12 @@ export function mixFood(eco,h,flux){
  // A saturated swale exports excess waste. Excluding paid meals from
  // its spatial weights would create a deficit where none was retained.
  if(eco.cycles.swaleNutrients<3.2)route(eco,'swaleLarvae','swaleNutrients',h*minnows.waste,unseen);
- route(eco,'sheepsheadMinnows','swaleNutrients',h*minnows.mortality);
+ route(eco,'sheepsheadMinnows','swaleNutrients',h*minnows.mortality,minnows.unseenLoss);
  for(const guild of ['pinfish','bayScallops','coquinaClams','marshPeriwinkles']){
   const q=guild==='pinfish'?flux.fish.pinfish:flux.shellfish[guild];
   const dissolved=guild==='pinfish'?.5*q.waste:0;
-  route(eco,guild,'sedimentFood',h*(q.mortality+q.waste-dissolved));
+  route(eco,guild,'sedimentFood',h*q.mortality,q.unseenLoss);
+  route(eco,guild,'sedimentFood',h*(q.waste-dissolved));
   route(eco,guild,'marineNutrients',h*dissolved);
   for(const key in q.meals)route(eco,key,guild,h*q.meals[key]*q.yield,flux.unseenMeals?.[guild]?.[key]);
  }
@@ -235,18 +238,21 @@ export function mixFood(eco,h,flux){
  for(const key in shrimp.meals)route(eco,key,'seagrassShrimp',h*shrimp.meals[key]*shrimp.yield,flux.unseenMeals?.seagrassShrimp?.[key]);
  for(const k in flux.flight.rates){
   const q=flux.flight.rates[k];
-  route(eco,k,'detritusPool',h*(q.mortality+q.waste));
+  route(eco,k,'detritusPool',h*(q.mortality-q.youngMortality),q.unseenLoss);
+  route(eco,k,'detritusPool',h*(q.waste+q.youngMortality));
   route(eco,q.nursery,k,h*q.emerged);
   for(const key in q.meals)route(eco,key,k,h*q.meals[key]*q.yield);
  }
  for(const k in flux.intertidal){
   const crab=flux.intertidal[k];
-  route(eco,k,'detritusPool',h*(crab.mortality+crab.waste));
+  route(eco,k,'detritusPool',h*crab.mortality,crab.unseenLoss);
+  route(eco,k,'detritusPool',h*crab.waste);
   for(const key in crab.meals)route(eco,key,k,h*crab.meals[key]*crab.yield);
  }
- route(eco,'moleCrabs','sedimentFood',h*(flux.moles.mortality+flux.moles.waste));
+ route(eco,'moleCrabs','sedimentFood',h*flux.moles.mortality,flux.moles.unseenLoss);
+ route(eco,'moleCrabs','sedimentFood',h*flux.moles.waste);
  for(const key in flux.moles.meals)route(eco,key,'moleCrabs',h*flux.moles.meals[key]*flux.moles.yield,flux.unseenMeals?.moleCrabs?.[key]);
- route(eco,'beachHoppers','detritusPool',h*flux.hoppers.mortality);
+ route(eco,'beachHoppers','detritusPool',h*flux.hoppers.mortality,flux.hoppers.unseenLoss);
  route(eco,'wrack','detritusPool',h*flux.wrackReturn);
  route(eco,'wrack','beachHoppers',h*flux.hoppers.assimilation,flux.unseenMeals?.beachHoppers?.wrack);
  for(const source in eco.foodPatches){
@@ -349,7 +355,7 @@ const channels={baitfish:'baitMeal',beachHoppers:'hopperMeal',ghostCrabs:'ghostM
  seagrassShrimp:'shrimpMeal',swimmingCrabs:'swimmerMeal',redDrum:'drumMeal',
  spottedSeatrout:'troutMeal',southernFlounder:'flounderMeal',surfFish:'surfMeal',
  rays:'rayMeal',coastalSharks:'sharkMeal','cownose-ray':'cownoseMeal','spanish-mackerel':'mackerelMeal'};
-const lossChannels=['baitLoss','hunterLoss','bedLoss','birdLoss','chickLoss'];
+const lossChannels=['residentLoss','baitLoss','hunterLoss','bedLoss','birdLoss','chickLoss'];
 const localChannels=[...Object.values(channels),...lossChannels];
 export const mealChannel=guild=>channels[guild]??'meal';
 export function creditMeal(eco,source,key,amount,remaining=.25,channel='meal'){
