@@ -818,7 +818,7 @@ export class CoastalEcologySim {
  flierBalance(k){return flightBalance(this,k);}
  feedFlier(...args){return this.feedLocal(...args);}
  feedLocal(guild,source,sector,requested,effort=1){
-  if(!(isShoreCrab(guild)||strandMouths[guild]||bedMeal(guild,source)||guild==='kelpFlies'||guild==='dragonlets')||!dietFor(guild)?.[source])return 0;
+  if(!(isDuneHunter(guild)||isShoreCrab(guild)||strandMouths[guild]||bedMeal(guild,source)||guild==='kelpFlies'||guild==='dragonlets')||!dietFor(guild)?.[source])return 0;
   const channel=mealChannel(guild);
   if(!sector||!(requested>0)||!(effort>0))return 0;
   const hourly=hourlyLocalMeal(this,guild,source,sector);
@@ -831,7 +831,7 @@ export class CoastalEcologySim {
   const bite=Math.min(requested,hourly*effort);
   const amount=Math.min(bite,limit-(meal?.paid??0)/PATCH_COUNT);
   if(!(amount>0))return 0;
-  const efficiency=guild==='baitfish'?baitYield:isResidentFish(guild)?fishYield:isMollusk(guild)?molluskYield:
+  const efficiency=isDuneHunter(guild)?duneYield:guild==='baitfish'?baitYield:isResidentFish(guild)?fishYield:isMollusk(guild)?molluskYield:
    guild==='seagrassShrimp'?shrimpYield:guild==='swimmingCrabs'?swimmerYield:isHunter(guild)?hunterYield:
    guild==='moleCrabs'?moleYield:(guild==='shorebirds'||isSeabird(guild))?birdYield:
    guild==='beachHoppers'?hopperYield:guild==='ghostCrabs'?crabYield(source):isShoreCrab(guild)?shoreYield:flightYield(guild);
@@ -1198,7 +1198,7 @@ export class CoastalEcologySim {
  recordPredation(predGuild, preyGuild, flux = .02, stage, sector, effort) {
   if(preyGuild==='benthicMollusks' && predGuild==='cownose-ray')preyGuild='bayScallops';
   if(isMollusk(preyGuild) && !dietFor(predGuild)?.[preyGuild])return 0;
-  const fraction = (strandMouths[predGuild]||bedMeal(predGuild,preyGuild))&&sector&&effort!==undefined&&dietFor(predGuild)[preyGuild]
+  const fraction = (isDuneHunter(predGuild)||strandMouths[predGuild]||bedMeal(predGuild,preyGuild))&&sector&&effort!==undefined&&dietFor(predGuild)[preyGuild]
    ?this.feedLocal(predGuild,preyGuild,sector,flux*.018,effort)
    :predGuild==='dragonlets'&&sector&&dietFor(predGuild)[preyGuild]
    ?this.feedFlier(predGuild,preyGuild,sector,flux*.018)

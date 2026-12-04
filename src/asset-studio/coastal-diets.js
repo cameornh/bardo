@@ -112,6 +112,10 @@ export function hourlyLocalMeal(eco,guild,source,key){
   if(isBivalve(guild))access*=filtrationCapacity(localStock(eco,'marineOxygen',key));
   return adults*aquaticTurnover(guild,source)*diets[guild][source]*response(x)*access/PATCH_COUNT;
  }
+ if(isDuneHunter(guild)){
+  const access=source==='tigerBeetles'?x/(x+.17):isFlier(source)?x/(x+.35):1;
+  return adults*.55*diets[guild][source]*response(x)*access*preyAccess(guild,source,x+.02,1)/PATCH_COUNT;
+ }
  if(guild==='beachHoppers')return adults*.62*response(x)/PATCH_COUNT;
  if(guild==='ghostCrabs'){
   const diet=diets[guild];
@@ -143,7 +147,7 @@ export function localOffset(eco,guild,source,h,demand,settle,flows,channel=mealC
   if(settle&&used>0){
    // The visible consumer already grew here. Route only the unobserved
    // share of each stretch's feeding when the regional step adds tissue.
-   if(guild===source||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||bedMouths[guild]||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'||eco.migration?.[guild]){
+   if(guild===source||isDuneHunter(guild)||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||bedMouths[guild]||isHunter(guild)||isSeabird(guild)||guild==='shorebirds'||eco.migration?.[guild]){
     const routes=(flows.unseenMeals??={})[guild]??={};
     const pending=routes[source]??={weights:{}};
     pending.weights[key]=used;
@@ -236,7 +240,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   if(isFlier(key) && guild!=='ghostCrabs')rate*=x/(x+.35);
   if(guild==='dragonlets' && flows)rate*=flows.flightActivity;
   if((isDuneHunter(guild)||nectar) && flows)rate*=flows.duneActivity?.[guild]??1;
-  if(key==='tigerBeetles')rate*=x/(x+.17);
+  // The active fraction estimates exposed beetles when individuals are unloaded.
+  if(key==='tigerBeetles')rate*=x/(x+.17)*(flows?.duneActivity?.tigerBeetles??1);
   // Sparse hoppers can shelter beneath stranded vegetation between encounters.
   // Ghost crabs already reduce search effort in proportion to abundance.
   // Probing sanderlings can still reach shallow burrows in sparse beds.
@@ -256,7 +261,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
    if(nectar&&h>0&&eco?.foodPatches?.[key]&&!credits?.[key]){
     rate=gnatRate(eco,mouths,flows.duneActivity?.[guild]??1,h,settle);
    }
-   if((flightTurnover[guild]||isShoreCrab(guild)||strandMouths[guild]||bedMeal(guild,key))&&h>0&&eco){
+   if((isDuneHunter(guild)||flightTurnover[guild]||isShoreCrab(guild)||strandMouths[guild]||bedMeal(guild,key))&&h>0&&eco){
     const gross=h*mouths*rate*turnover;
     const paid=localOffset(eco,guild,key,h,gross,settle,flows);
     if(guild==='baitfish')flows.baitPaid=paid;
@@ -338,7 +343,7 @@ export function foodSupply(eco,guild,id,sector,canopy){
 export function canHunt(a,p,eco){
  if(a.guild==='dragonlets' && (p.lifeStage==='juvenile'||p.state==='alighted'||p.state==='sheltering'))return false;
  if(isDuneHunter(a.guild)||a.guild==='ghostCrabs'){
-  if(p.guild==='tigerBeetles' && p.airborne)return false;
+  if(p.guild==='tigerBeetles' && (p.airborne||p.state==='wind-sheltering'||p.state==='resting'||p.state==='burrowed'))return false;
   if(isFlier(p.guild) && p.y-a.y>(a.guild==='tigerBeetles'?.035:.12))return false;
  }
  const profile=predators[a.speciesId];

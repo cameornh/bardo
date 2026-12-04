@@ -219,11 +219,20 @@ export function mixFood(eco,h,flux){
    route(eco,prey,'detritusPool',share*(h*q.waste-guano)*retained,pending);
   }
  }
- for(const k in flux.dune)route(eco,k,'detritusPool',h*flux.dune[k].mortality,flux.dune[k].unseenLoss);
+ // Route predator growth and litter from the unpaid share of each catch.
+ // Process the beetles as prey before adding their own new tissue.
+ for(const k of ['racerunners','ghostCrabs','tigerBeetles']){
+  const q=k==='ghostCrabs'?flux.crabs:flux.dune[k];
+  if(k!=='ghostCrabs')route(eco,k,'detritusPool',h*q.mortality,q.unseenLoss);
+  for(const prey in q.meals){
+   const pending=flux.unseenMeals?.[k]?.[prey];
+   const tissue=q.tissue?.[prey]??q.meals[prey]*q.yield;
+   route(eco,prey,k,h*tissue,pending);
+   route(eco,prey,'detritusPool',h*(q.meals[prey]*(1-q.feedingCost)-tissue),pending);
+  }
+ }
  route(eco,'ghostCrabs','detritusPool',h*flux.crabs.litterRate,flux.crabs.unseenLoss);
  route(eco,'ghostCrabs','sedimentFood',h*flux.crabs.submergedRate,flux.crabs.unseenLoss);
- route(eco,'ghostCrabs','detritusPool',h*flux.crabs.waste);
- for(const key in flux.crabs.tissue)route(eco,key,'ghostCrabs',h*flux.crabs.tissue[key],flux.unseenMeals?.ghostCrabs?.[key]);
  route(eco,'swimmingCrabs','sedimentFood',h*flux.swimmers.mortality,flux.swimmers.unseenLoss);
  route(eco,'swimmingCrabs','sedimentFood',h*flux.swimmers.waste);
  for(const key in flux.swimmers.meals)route(eco,key,'swimmingCrabs',h*flux.swimmers.meals[key]*flux.swimmers.yield,flux.unseenMeals?.swimmingCrabs?.[key]);
@@ -365,7 +374,7 @@ export function advanceHabitat(eco,sources,step,prepare){
 // A local meal reduces appetite independently of hazards such as drying.
 // Wrack is shared by flies and both shore crabs. Preserve the original
 // flier field in snapshots and keep each grazer's prepayment independent.
-const channels={baitfish:'baitMeal',beachHoppers:'hopperMeal',ghostCrabs:'ghostMeal',fiddlerCrabs:'fiddlerMeal',
+const channels={racerunners:'racerunnerMeal',tigerBeetles:'tigerBeetleMeal',baitfish:'baitMeal',beachHoppers:'hopperMeal',ghostCrabs:'ghostMeal',fiddlerCrabs:'fiddlerMeal',
  hermitCrabs:'hermitMeal',moleCrabs:'moleMeal',shorebirds:'sanderlingMeal',laughingGulls:'gullMeal',
  sheepsheadMinnows:'minnowMeal',royalTerns:'ternMeal',
  pinfish:'pinfishMeal',bayScallops:'scallopMeal',coquinaClams:'coquinaMeal',marshPeriwinkles:'periwinkleMeal',

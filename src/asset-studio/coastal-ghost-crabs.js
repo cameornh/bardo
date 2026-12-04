@@ -24,7 +24,7 @@ export function ghostCrabRates(N,tf,meals,gullCatches){
  const respiration=crabFeedingCost*feeding+.007*tf*stock;
  const mortality=.03*stock*stock;
  // The shared prey loop deducts gull catches once.
- return {meals,tissue,assimilation,gullCatches,waste,respiration,mortality,growth:feeding-waste-respiration-mortality};
+ return {meals,feedingCost:crabFeedingCost,tissue,assimilation,gullCatches,waste,respiration,mortality,growth:feeding-waste-respiration-mortality};
 }
 
 export function settleGhostCrabs(eco,h,q){

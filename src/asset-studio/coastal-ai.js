@@ -8,6 +8,7 @@ import {hunterYield,isHunter} from './coastal-hunter-budget.js';
 import {shoreYield,shoreMouths,bedMouths,isShoreCrab,shrimpYield,swimmerYield} from './coastal-crab-budget.js';
 import {bedRevision,digging} from './fauna-contact.js';
 import {moleYield} from './coastal-mole-crabs.js';
+import {isDuneHunter} from './coastal-dune-hunters.js';
 import {hopperYield,strandMouths} from './coastal-hoppers.js';
 import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduction.js';
 import {predators as hunterProfiles,patrolDistance} from './coastal-predators.js';
@@ -822,10 +823,19 @@ function preyExposure(prey,ecology){
  return bedExposure(grass);
 }
 
+const beetleActivityFloor=.22,racerunnerActivityFloor=.25;
+// Each active hunter represents one of the reference mouths in a stretch.
+const duneMouths={racerunners:2,tigerBeetles:5};
+
 export function consumePrey(predator, prey, energyGain, ctx) {
  const {ecology,time=0,bioHours=0}=ctx;
  if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
      !canHunt(predator,prey,ecology) || (prey.visibility??1)<=.05) return false;
+ if(prey.guild==='tigerBeetles' && (predator.guild==='racerunners'||predator.guild==='ghostCrabs')){
+  if((prey.activity??1)<beetleActivityFloor || (predator.guild==='racerunners' && (predator.activity??1)<racerunnerActivityFloor))return false;
+  const reach=predator.guild==='racerunners'?.25:.26;
+  if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>reach || Math.abs(predator.y-prey.y)>.12)return false;
+ }
  if(predator.guild==='dragonlets' && Math.hypot(predator.x-prey.x,predator.y-prey.y,predator.z-prey.z)>.16)return false;
  // An encounter area scales with the square of the strike radius.
  if(prey.guild==='swimmingCrabs' && prey.y-prey.bedY<.18){
@@ -843,6 +853,7 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  const effort=predator.guild==='shorebirds'?.25/strandMouths.shorebirds
   :predator.guild==='ghostCrabs'?1/strandMouths.ghostCrabs
   :predator.guild==='swimmingCrabs'?.25/bedMouths.swimmingCrabs
+  :isDuneHunter(predator.guild) && !insect ? 1/duneMouths[predator.guild]
   :bedMeal(predator.guild,prey.guild)?.1:undefined;
  const fraction=ecology?.recordPredation?.(predator.guild,insect?prey.kind:prey.guild,energyGain,stage,prey.foodSector??prey.sectorKey??predator.foodSector,effort)??1;
  if(!(fraction>0))return false;
@@ -3244,7 +3255,7 @@ function aiTigerBeetle(a, dt, ctx, isPlaced, s) {
   if (a.airborne && (a.flightTimer || 0) <= 0) a.airborne = false;
 
   const airTBeetle = land.climate?.airTemperature ?? 27;
-  const isColdDark = (a.activity ?? 1) < 0.22 || airTBeetle < 16.5;
+  const isColdDark = (a.activity ?? 1) < beetleActivityFloor || airTBeetle < 16.5;
   const blowoutMult = 1 + 0.18 * clamp(1 - duneStab, 0, 0.6);
   if (a.airborne) {
    const ax = a.x - (a.threatX ?? a.x), az = a.z - (a.threatZ ?? a.z);
@@ -3343,7 +3354,7 @@ function aiRacerunner(a, dt, ctx, isPlaced, s) {
   const sandTRace = ecology && Math.abs((ecology.airTempC ?? airTRace) - airTRace) < 2 ? ecology.sandTempC : airTRace + 3;
   const tempOk = airTRace >= 21.5 && sandTRace <= 43.0;
   const blowoutMultRace = 1 + 0.16 * clamp(1 - duneStab, 0, 0.6);
-  const thermalOk = tempOk && (a.activity ?? 1) >= 0.25;
+  const thermalOk = tempOk && (a.activity ?? 1) >= racerunnerActivityFloor;
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: a.energy, fatigue: a.fatigue, foodAvail: thermalOk ? 0.82 : 0.15}, {wSafe: 2.8, wForage: 1.30, wRest: 1.30, satiatedRest: 0.65, hysteresis: 0.16});
 
   if (cyber.activeDrive === 'escape' || a.fear > 0.34) {

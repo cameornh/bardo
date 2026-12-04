@@ -33,7 +33,7 @@ export function crabRates(guild,N,temperature,meals,catches,efficiency,cost,main
  const respiration=cost*intake+maintenance*temperature*stock;
  const mortality=crowding*stock*stock;
  // The common prey loop already deducts all background catches.
- return {meals,catches,yield:efficiency,waste,respiration,mortality,growth:intake-waste-respiration-mortality};
+ return {meals,catches,feedingCost:cost,yield:efficiency,waste,respiration,mortality,growth:intake-waste-respiration-mortality};
 }
 
 export function startCrabBudget(eco,guild){
