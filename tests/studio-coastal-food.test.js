@@ -63,7 +63,7 @@ test('live meals offset matching background loss and intake once, even with two 
  const {resources:R,guilds:N}=eco;
  const before=feedingRates(R,N),after=feedingRates(R,N,eco,.1);
  close((before.removed.wrack-after.removed.wrack)*.1,.001);
- close((before.intake.beachHoppers-after.intake.beachHoppers)*N.beachHoppers*.44*.1,.001);
+ close((before.hopperIntake-after.hopperIntake)*.1,.001);
  close(before.intake.kelpFlies,after.intake.kelpFlies);
  close(eco.energyFlow.replacedFeeding,0);
  eco.step(.1);

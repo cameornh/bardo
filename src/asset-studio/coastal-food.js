@@ -11,7 +11,7 @@ const reserves={seagrassHealth:.15,detritusPool:.05,duneNutrients:.08,swaleNutri
 // Keep the downstream habitat of a landing available for recycling.
 // Allocate receiving cells on events, so repeated integration cannot churn them.
 const returns={
- wrack:['detritusPool','duneNutrients','swaleNutrients','duneFloraVigor','swaleFloraVigor'],
+ wrack:['beachHoppers','detritusPool','duneNutrients','swaleNutrients','duneFloraVigor','swaleFloraVigor'],
  detritusPool:['sedimentFood','duneNutrients','swaleNutrients','duneFloraVigor','swaleFloraVigor'],
  duneNutrients:['swaleNutrients','duneFloraVigor','swaleFloraVigor']
 };
@@ -173,7 +173,9 @@ export function mixFood(eco,h,flux){
  route(eco,'duneNutrients','swaleNutrients',h*flux.nutrientLeaching);
  route(eco,'detritusPool','duneNutrients',h*.52*flux.wrackMineralization);
  route(eco,'detritusPool','swaleNutrients',h*.22*flux.wrackMineralization);
+ route(eco,'beachHoppers','detritusPool',h*flux.hoppers.mortality);
  route(eco,'wrack','detritusPool',h*flux.wrackReturn);
+ route(eco,'wrack','beachHoppers',h*flux.hoppers.assimilation);
  for(const source in eco.foodPatches){
   const f=eco.foodPatches[source],rest=background(f);
   const exchange=-Math.expm1(-(mixing[source]??(Object.hasOwn(reserves,source) ? .12 : .55))*h);

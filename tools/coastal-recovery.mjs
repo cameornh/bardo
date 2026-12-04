@@ -20,7 +20,7 @@ export function advance(e,day,hour,h,storm=0){
 }
 export function residuals(e){
  const {wrackError,litterError}=e.shoreBalance();
- return {wrack:Math.abs(wrackError),litter:Math.abs(litterError),marine:Math.abs(e.marineBalance()),
+ return {hoppers:Math.abs(e.hopperBalance()),wrack:Math.abs(wrackError),litter:Math.abs(litterError),marine:Math.abs(e.marineBalance()),
   migration:Math.max(...Object.values(e.migration).map(c=>Math.abs(c.mass+c.exports+c.waste-c.imports-c.meals)))};
 }
 export function census(e){
@@ -104,7 +104,7 @@ function measure(e){
  return {wrack:e.foodAt('wrack',site),regionalWrack:e.resources.wrack,
   crabIntake:intake.ghostCrabs*e.guilds.ghostCrabs,birdIntake:intake.shorebirds*(e.guilds.shorebirds-.02),
   mineralization:e.fluxes.wrackMineralization,
-  hoppers:e.guilds.beachHoppers,crabForaging:effort('ghostCrabs'),
+  localHoppers:e.foodAt('beachHoppers',site),hoppers:e.guilds.beachHoppers,crabForaging:effort('ghostCrabs'),
   birdForaging:(e.guilds.shorebirds-.02)*foodSupply(e,'shorebirds',undefined,site),guano:e.fluxes.guanoInput,
   nutrients:e.foodAt('duneNutrients',site),vigor:e.foodAt('duneFloraVigor',site),
   cover:census(e).cover};
@@ -124,7 +124,9 @@ export function shoreTrial({seed=2187,pulse=0,exclude=false,shortage=false}={}){
    // Exclude consumers down to the solver's protected refuge. Remove
    // stranded material at the boundary without converting it into litter.
    if(exclude){
-    removed+=e.guilds.beachHoppers-.02;
+    const exportedHoppers=e.guilds.beachHoppers-.02;
+    removed+=exportedHoppers;
+    e.hopperBudget.exports+=exportedHoppers;
     e.guilds.beachHoppers=.02;
    }
    if(shortage){

@@ -30,7 +30,11 @@ test('wrack landing, consumer exclusion and shortage have distinct effects',t=>{
  const pulse=contrasts(base,landing),excluded=contrasts(low,lowLanding),scarcity=contrasts(base,shortage);
  assert.ok(low.removed>0 && shortage.exported>0);
  assert.ok(pulse.hoppers.peak>0 && pulse.hoppers.peakHour>0);
- assert.ok(pulse.birdForaging.peak>excluded.birdForaging.peak && pulse.birdForaging.peakHour>pulse.hoppers.peakHour);
+ // Local foraging potential tracks nearby prey immediately. Compare the
+ // timing of regional intake against the regional prey peak separately.
+ assert.ok(pulse.localHoppers.peak>pulse.hoppers.peak && pulse.localHoppers.peakHour>0);
+ assert.ok(pulse.birdForaging.peak>excluded.birdForaging.peak && pulse.birdForaging.peakHour>=pulse.localHoppers.peakHour);
+ assert.ok(pulse.birdIntake.peakHour>pulse.hoppers.peakHour);
  assert.ok(pulse.crabIntake.peak>0 && pulse.birdIntake.peak>excluded.birdIntake.peak);
  assert.ok(pulse.guano.peak>excluded.guano.peak && pulse.crabForaging.peak>0);
  assert.ok(pulse.nutrients.peak>0 && pulse.vigor.peak>0);

@@ -97,15 +97,22 @@ test('save and reload preserve cohorts, local shares and prepaid meals including
 
 test('annual seabird balances close through breeding, food competition and storms',t=>{
  const e=world();
- let max=0;
+ let max=0,maxHopper=0;
  for(let day=1;day<=365;day++){
   for(const hour of [0,12])advance(e,day,hour,12,day===145);
+  maxHopper=Math.max(maxHopper,Math.abs(e.hopperBalance()));
   for(const k in e.seabirdBudgets){
    assert.ok((k==='shorebirds'?e.guilds[k]>=.02:e.guilds[k]>.02) && e.guilds[k]<5);
    for(const v of Object.values(e.seabirdBalance(k)))max=Math.max(max,Math.abs(v));
   }
  }
- t.diagnostic('Maximum daily residual '+max);
+ t.diagnostic('Maximum daily residual '+max+', hoppers '+maxHopper);
+ close(maxHopper);
+ for(const k of ['ghostCrabs','dunePredators','shorebirds','laughingGulls']){
+  const eaten=e.hopperBudget.background[k];
+  assert.ok(eaten>0,k);
+  if(e.seabirdBudgets[k])close(eaten,e.seabirdBudgets[k].background.beachHoppers);
+ }
  close(max);
  const {shorebirds,...breeders}=e.seabirdBudgets;
  assert.ok(shorebirds.departures>0 && shorebirds.arrivals>0 && shorebirds.awayLoss>0);

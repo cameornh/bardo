@@ -17,7 +17,8 @@ function balanced(e){
 
 test('sanderlings leave the swash, survive offsite and return from the same saved reserve',()=>{
  const e=world(2187,60),land=new Wetland(2187),sim=new CoastalFaunaSim(2187);
- sim.spawnSector(0,land,'gulf');
+ // Seasonal return is regional. A single 48 m territory can remain vacant.
+ for(let i=-2;i<=2;i++)sim.spawnSector(i,land,'gulf');
  const visible=day=>{
   land.setClimate({...land.climate,dayOfYear:day,solarHour:12});
   sim.step(0,land,null,null,e);
