@@ -17,9 +17,9 @@ export function skyDate(hours){return new Date(epoch+utcHours(hours)*3600000);}
 // NOAA CO-OPS 8729210, metric amplitudes and Greenwich phase lags.
 // Mean longitudes and leading Schureman nodal corrections. Separate the
 // long-period seasonal anomaly from the astronomical flood/ebb rate.
-export function panamaTide(utc,spinOffset=0){
+export function panamaTide(utc,spinOffset=0,moonOffsetDeg=0){
  const d=(epoch-Date.UTC(2000,0,1,12))/86400000+utc/24;
- const t=15*((utc+spinOffset)%24),s=(218.31645+13.17639648*d)%360,h=(280.46646+.98564736*d)%360;
+ const t=15*((utc+spinOffset)%24),s=(218.31645+13.17639648*d+moonOffsetDeg)%360,h=(280.46646+.98564736*d)%360;
  const p=(83.35325+.11140353*d)%360,n=(125.04455-.05295377*d)*rad;
  const cn=Math.cos(n),sn=Math.sin(n),c2=Math.cos(2*n),s2=Math.sin(2*n);
  const k=1.006+.115*cn-.0088*c2,uk=-8.86*sn+.68*s2;
@@ -62,10 +62,28 @@ export function equatorial(body,date,observer){
  const {vec,dist}=Equator(body,date,observer,false,true);
  return [vec.x/dist,vec.y/dist,vec.z/dist];
 }
+// Offset lunar longitude only. The calendar and sidereal sky keep their own time.
+export function phaseOffsetDeg(c,targetDeg){
+ const natural=MoonPhase(skyDate(lunarClockHours(c)));
+ const offset=(targetDeg-natural+540)%360-180;
+ return Math.abs(offset)<1e-9?0:offset;
+}
 export function coastalMoon(c,ecoHours=0){
  const date=skyDate(lunarClockHours(c)+ecoHours);
  const {observer,matrix:m}=skyFrame(date,c.latitude,c.spinOffset);
- const [x,y,z]=equatorial('Moon',date,observer);
+ let [x,y,z]=equatorial('Moon',date,observer);
+ const offset=c.moonOffsetDeg??0;
+ const phase=((MoonPhase(date)+offset+360)%360)/360;
+ let illumination;
+ if(offset){
+  // Rotate in the J2000 ecliptic plane, preserving the Moon's latitude.
+  const ce=Math.cos(23.43928*rad),se=Math.sin(23.43928*rad);
+  const u=y*ce+z*se,v=z*ce-y*se;
+  const co=Math.cos(offset*rad),si=Math.sin(offset*rad);
+  const rotated=x*si+u*co;
+  x=x*co-u*si;y=rotated*ce-v*se;z=rotated*se+v*ce;
+  illumination=.5-.5*Math.cos(phase*2*Math.PI);
+ }else illumination=Illumination('Moon',date).phase_fraction;
  const moonDirection=[0,1,2].map(i=>m[i]*x+m[i+3]*y+m[i+6]*z);
- return {moonDirection,illumination:Illumination('Moon',date).phase_fraction,phase:MoonPhase(date)/360};
+ return {moonDirection,illumination,phase};
 }

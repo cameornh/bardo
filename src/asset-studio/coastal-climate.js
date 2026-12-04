@@ -41,6 +41,7 @@ const CLIMATE_RANGES = [
  ['solarHour', 0, 24],
  ['lunarHours', 0, Number.MAX_SAFE_INTEGER],
  ['spinOffset', -24, 24],
+ ['moonOffsetDeg', -180, 180],
  ['airTemperature', -30, 55],
  ['relativeHumidity', 0.02, 1],
  ['precipitation', 0.05, 5],
@@ -254,7 +255,7 @@ export function stationPressure(c,weather){
 // steric seasonal anomaly + Ekman/onshore wind setup + inverted barometer surge.
 export function gulfTideState(climate = DEFAULT_COASTAL_CLIMATE, ecoHours = 0, wind = null, pressureHpa = 1013.25) {
  const c = normalizeClimate(climate);
- const {astroTideM,tideRateMPerHr,springNeap,stericM}=panamaTide(utcHours(lunarClockHours(c)+ecoHours),c.spinOffset??0);
+ const {astroTideM,tideRateMPerHr,springNeap,stericM}=panamaTide(utcHours(lunarClockHours(c)+ecoHours),c.spinOffset??0,c.moonOffsetDeg??0);
 
  const wSpeed = wind?.speed ?? c.prevailingWindSpeed;
  const wRad = (wind?.heading ?? c.prevailingWindHeading) * DEG;
