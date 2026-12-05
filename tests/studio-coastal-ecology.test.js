@@ -58,6 +58,8 @@ test('CoastalEcologySim converges cleanly, obeys Culicoides wind gate, prey-swit
   b.step(25, DEFAULT_COASTAL_CLIMATE, {speed: 4.5, heading: -145});
  }
  assert.deepEqual(a.snapshot(), b.snapshot(), 'CoastalEcologySim integrates deterministically');
+ assert.equal(a.marineBudget.sedimentOverflow,0);
+ assert.ok(a.marineBudget.sedimentExport>0 && Math.abs(a.marineBalance())<1e-8);
  for (const k of RESOURCE_KEYS) {
   assert.ok(Number.isFinite(a.resources[k]) && a.resources[k] > 0.08 && a.resources[k] < 3.5, `Resource ${k} converged cleanly (${a.resources[k]})`);
  }
@@ -74,7 +76,21 @@ test('CoastalEcologySim converges cleanly, obeys Culicoides wind gate, prey-swit
   const sim = new CoastalEcologySim();
   sim.step(600, clim, w);
   for (const k of RESOURCE_KEYS) assert.ok(sim.resources[k] > 0.05 && sim.resources[k] < 4.5);
-  for (const k of GUILD_KEYS) assert.ok(population(sim,k) > 0.05 && population(sim,k) < 4.5);
+  const stormShrimp=sim.guilds.seagrassShrimp;
+  for (const k of GUILD_KEYS) {
+   // Prolonged scour removes shrimp nursery cover. Require survivors above
+   // the inedible reserve and verify recovery after the wind subsides.
+   if(k==='seagrassShrimp' && w.speed===22){
+    assert.ok(stormShrimp>.02 && stormShrimp<4.5);
+    assert.ok(Math.abs(sim.shrimpBalance())<1e-8);
+   }else assert.ok(population(sim,k) > 0.05 && population(sim,k) < 4.5,k);
+  }
+  if(w.speed===22){
+   const before=sim.cycles.seagrassHealth;
+   sim.step(96,DEFAULT_COASTAL_CLIMATE,{speed:4.5,heading:-145});
+   assert.ok(sim.cycles.seagrassHealth>before && sim.guilds.seagrassShrimp>Math.max(.05,stormShrimp));
+   assert.ok(Math.abs(sim.shrimpBalance())<1e-8);
+  }
  }
 
  // Culicoides 2.5 m/s sheltered wind gate: calm dusk vs strong gale

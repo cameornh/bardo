@@ -13,7 +13,7 @@ const total=eco=>marineStocks.reduce((v,k)=>v+eco.resources[k],eco.cycles.seagra
 export function marineBudget(eco){
  return {opening:total(eco),bedMeals:0,excretion:0,biodeposits:0,grassStranded:0,grassGrowth:0,
   leafFall:0,filmGrowth:0,wormFeeding:0,deposits:0,meals:0,filterFeeding:0,drifterIntake:0,
-  imports:0,exports:0,runoff:0,burial:0,production:0,grazing:0,settling:0,
+  imports:0,exports:0,sedimentExport:0,sedimentOverflow:0,runoff:0,burial:0,production:0,grazing:0,settling:0,
   decomposition:0,recycling:0,oxygenUse:0,oxygenGain:0};
 }
 export function marineBalance(eco){
@@ -21,10 +21,14 @@ export function marineBalance(eco){
  return total(eco)-(b.opening+b.excretion+b.biodeposits-b.bedMeals-b.grassStranded+b.imports+b.runoff+b.deposits-b.exports-b.burial-b.meals-b.filterFeeding-b.drifterIntake);
 }
 
+export function bedSuspension(f,grass){
+ return .095*f.waveEnergy*(1.18-.52*Math.min(1.5,Math.max(.15,grass)))+.30*f.waterDisturbance;
+}
+
 // Split off the local water-column reactions after the guild midpoint.
 // Draw every outgoing flow from the opening stock. No immediate regrazing
 // of today's production or reuse of nutrients just released by decay.
-export function advancePlankton(eco,h,f,washedOut){
+export function advancePlankton(eco,h,f,washedOut,biodeposits=0){
  const b=eco.marineBudget;
  const light=f.marineLight*Math.exp(-1.45*eco.cycles.waterTurbidity);
  const exchange=-Math.expm1(-h*(.12+.025*Math.min(5,f.waveEnergy)));
@@ -73,7 +77,7 @@ export function advancePlankton(eco,h,f,washedOut){
   const mortality=h*(.046+.11*worms/(1+worms)+.24*(1-aerobic))*worms;
   const decay=Math.min(.8*s,h*.65*temp*m*s/(.5+s)*aerobic*(1+.65*worms/(.6+worms)));
   const turnover=h*.18*temp*m;
-  const burial=h*Math.min(.15,.055+.015*Math.max(0,s-2))*s;
+
   // Leachate and sloppy feeding supply dissolved material. Route bacterial
   // production through protists to larger plankton, and sediment through
   // meiofauna to worms. Return unassimilated grazing to the bottom.
@@ -82,7 +86,18 @@ export function advancePlankton(eco,h,f,washedOut){
   const bacterialGrazing=Math.min(m-turnover,h*1.25*temp*proto*m/(.22+m)/(1+proto)*aerobic);
   const protoLoss=h*.09*proto;
   const capture=Math.min(proto-protoLoss,h*.12*z*proto/(.35+proto)*proto/(.04+proto)*aerobic);
-  const browse=Math.min(s-tissue-decay-burial,h*.78*temp*meio*s/(.3+s)/(1+1.4*meio)*aerobic);
+  // Fresh particles bury older food below feeding depth. Four normalized
+  // units replace one mixed layer. Mobile particles can instead leave with
+  // offshore exchange. Competing rates share the same unconsumed stock.
+  const fresh=biodeposits+runoff+.88*settling+.9*shed+.92*slough;
+  const burialRate=.055*h+fresh/4;
+  const lift=bedSuspension(f,row[grassIndex]);
+  const exportRate=exchange*lift/(.1+lift);
+  const rate=burialRate+exportRate;
+  const removed=(s-tissue-decay)*-Math.expm1(-rate);
+  const offshore=removed*exportRate/rate;
+  const burial=removed-offshore;
+  const browse=Math.min(s-tissue-decay-removed,h*.78*temp*meio*s/(.3+s)/(1+1.4*meio)*aerobic);
   const meioLoss=h*(.07+.18*(1-aerobic))*meio;
   const sift=Math.min(meio-meioLoss,h*.031*worms*meio/(.55+meio)*meio/(.09+meio)*aerobic);
   const recycled=.68*decay+.55*turnover+.35*loss+.64*uptake+.3*(bacterialGrazing+capture+browse+sift);
@@ -98,7 +113,7 @@ export function advancePlankton(eco,h,f,washedOut){
   row[8]+=.4*bacterialGrazing-capture-protoLoss;
   row[9]+=.34*browse-sift-meioLoss;
   row[3]+=.32*decay-turnover+.36*uptake-bacterialGrazing;
-  row[4]+=shed+slough+mortality-tissue+runoff+settling+.52*grazing+.45*turnover+.65*loss+recycled-mineral-decay-burial;
+  row[4]+=shed+slough+mortality-tissue+runoff+settling+.52*grazing+.45*turnover+.65*loss+recycled-mineral-decay-removed;
   row[4]+=protoLoss+meioLoss-leach+.3*bacterialGrazing+.28*capture-.64*browse+.32*sift;
   row[5]+=tissue-mortality+.38*sift;
   row[6]+=coat-slough;
@@ -109,7 +124,7 @@ export function advancePlankton(eco,h,f,washedOut){
   b.filmGrowth+=share*coat;
   b.wormFeeding+=share*ingestion;
   // Exchange with offshore water keeps recruitment possible in darkness.
-  // The bed remains local. Record actual flux through the open boundary.
+  // Only suspended food leaves the bed. No offshore bed stock is imported.
 
   for(let i=0;i<marineStocks.length;i++){
    const net=i<sea.length?exchange*(sea[i]-row[i]):0;
@@ -122,6 +137,8 @@ export function advancePlankton(eco,h,f,washedOut){
   b.settling+=share*settling;
   b.decomposition+=share*decay;
   b.burial+=share*burial;
+  b.sedimentExport+=share*offshore;
+  b.exports+=share*offshore;
   b.recycling+=share*mineral;
   b.oxygenUse+=share*respiration;
   b.oxygenGain+=share*.38*(growth+leaf+coat);
@@ -131,6 +148,7 @@ export function advancePlankton(eco,h,f,washedOut){
  // The cap applies to regional means. Local deposits may exceed it.
  for(const k of marineStocks){
   if(eco.resources[k]>5){
+   if(k==='sedimentFood')b.sedimentOverflow+=eco.resources[k]-5;
    b.exports+=eco.resources[k]-5;
    eco.resources[k]=5;
   }

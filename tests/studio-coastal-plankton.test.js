@@ -76,3 +76,38 @@ test('marine budget closes through mixed weather, patch eviction, reload and leg
  copy.step(1);close(copy.marineBalance());
  copy.resources.microbes+=.1;close(copy.marineBalance(),.1);
 });
+
+test('burial follows fresh inputs and offshore losses follow wave lift and shelter',()=>{
+ function bed(waveEnergy,grass,runoff=0,stock=3){
+  const e=new CoastalEcologySim();
+  e.resources.sedimentFood=stock;
+  e.cycles.seagrassHealth=grass;
+  e.marineBudget=marineBudget(e);
+  advancePlankton(e,.25,{...e.forcing({solarHour:12}),waveEnergy,waterDisturbance:0},runoff);
+  close(e.marineBalance());
+  return e.marineBudget;
+ }
+ const calm=bed(0,.15),open=bed(2,.15),sheltered=bed(2,1.5),empty=bed(8,.15,1,.02);
+ close(calm.sedimentExport);
+ close(empty.sedimentExport);
+ close(empty.burial);
+ assert.ok(open.sedimentExport>sheltered.sedimentExport && sheltered.sedimentExport>0);
+ assert.ok(open.exports>=open.sedimentExport);
+ assert.ok(bed(0,.15,1).burial>calm.burial);
+ assert.ok(bed(0,.15,30).sedimentOverflow>0);
+});
+
+test('pre-export saves resume with separate sediment counters and unchanged total exports',()=>{
+ const e=new CoastalEcologySim();
+ e.step(2);
+ const save=e.snapshot();
+ delete save.marineBudget.sedimentExport;
+ delete save.marineBudget.sedimentOverflow;
+ e.restore(save);
+ close(e.marineBudget.sedimentExport);
+ close(e.marineBudget.sedimentOverflow);
+ close(e.marineBudget.exports,save.marineBudget.exports);
+ e.step(1);
+ assert.ok(e.marineBudget.sedimentExport>0);
+ close(e.marineBalance());
+});

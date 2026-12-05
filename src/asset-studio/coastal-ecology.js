@@ -10,7 +10,7 @@ import {birdMortality,birdYield,guanoShare,isSeabird,legacyConsumer,linkSeabirds
 import {hunterBalance,hunterMortality,hunterRates,hunterYield,isHunter,settleHunters,startHunters} from './coastal-hunter-budget.js';
 import {baitMortality,baitFeedingCost,baitYield,baitfishBalance,baitfishRates,settleBaitfish,startBaitfish} from './coastal-baitfish.js';
 import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
-import {advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
+import {bedSuspension,advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
 import {noteShoreLevel,exposedShare,startCarrion,reserveCarrion,advanceCarrion,carrionBalance} from './coastal-carrion.js';
 import {changeFood,creditMeal,mealChannel,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
 import {localOffset,bedMeal,dietFor,feedingRates,hourlyLocalMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
@@ -493,7 +493,7 @@ export class CoastalEcologySim {
   const soilSalTarget = clamp(0.06 + 0.12 * f.saltScale + 0.36 * f.overwashFlux - 0.09 * f.rainRecharge, 0.03, 0.95);
 
   // 4. Nearshore turbidity <-> bivalve/seagrass filtration & baffling feedback
-  const resuspension = 0.095 * f.waveEnergy * (1.18 - 0.52 * clamp(C.seagrassHealth, 0.15, 1.5)) + 0.30 * f.waterDisturbance;
+  const resuspension = bedSuspension(f,C.seagrassHealth);
   const bioFiltration = (.72*filtered + swashClearing*moleMeals.phytoplankton + .12*C.seagrassHealth + .05)*C.waterTurbidity;
   const bedMeals=removed.sedimentFood+removed.bedWorms+removed.epiphytes;
   // Feces and rejected particles stay available to the decomposer community.
@@ -691,7 +691,12 @@ export class CoastalEcologySim {
    b.washedOut+=h*q.washedOut;
    b.wrackOverflow+=Math.max(0,this.resources.wrack+h*k2.dR.wrack-5);
    b.litterOverflow+=Math.max(0,this.cycles.detritusPool+h*k2.dC.detritusPool-3.2);
-   for(const k of ['sedimentFood','marineNutrients'])this.marineBudget.exports+=Math.max(0,this.resources[k]+h*k2.dR[k]-5);
+   for(const k of ['sedimentFood','marineNutrients']){
+    const spill=Math.max(0,this.resources[k]+h*k2.dR[k]-5);
+    this.marineBudget.exports+=spill;
+    if(k==='sedimentFood')this.marineBudget.sedimentOverflow+=spill;
+   }
+   const priorDeposits=this.marineBudget.biodeposits;
    this.marineBudget.oxygenUse+=Math.min(Math.max(0,this.resources.marineOxygen-.02),-h*k2.dR.marineOxygen);
    for (const k of integratedResources) this.resources[k] = clamp(this.resources[k] + h * k2.dR[k], 0.02, 5.0);
    for (const k of GUILD_KEYS) {
@@ -719,7 +724,7 @@ export class CoastalEcologySim {
    this.marineBudget.excretion+=h*q.excretion;
    this.marineBudget.bedMeals+=h*q.bedMeals;
    this.marineBudget.filterFeeding+=h*q.filterFeeding;
-   advancePlankton(this,h,f2,q.washedOut);
+   advancePlankton(this,h,f2,q.washedOut,this.marineBudget.biodeposits-priorDeposits);
    mixFood(this,h,k2.fluxes);
    noteShoreLevel(this,f2.tide);
    advanceCarrion(this,h,f2.avianRoostBoost,f2.tide);
@@ -1308,6 +1313,8 @@ export class CoastalEcologySim {
   this.resources={...resources,...this.resources};
   if(snapshot.marineBudget?.bedMeals===undefined)this.marineBudget=marineBudget(this);
   else {
+   this.marineBudget.sedimentExport??=0;
+   this.marineBudget.sedimentOverflow??=0;
    // Old saves pooled these organisms with the detritus and microbes.
    // Count only the newly introduced reserve floors as opening stock.
    for(const [key,from,share] of [['dissolvedOrganics','sedimentFood',.08],['protozoa','microbes',.04],['meiofauna','sedimentFood',.04]]){
