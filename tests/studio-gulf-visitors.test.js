@@ -1,9 +1,10 @@
+import {PerspectiveCamera,Scene} from "three";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Wetland} from '../src/asset-studio/wetland.js';
 import {WindSea} from '../src/asset-studio/ocean.js';
 import {gulfTideState} from '../src/asset-studio/coastal-climate.js';
-import {CoastalFaunaSim,collectFaunaEllipsoids,worldAtShore} from '../src/asset-studio/coastal-fauna.js';
+import {CoastalFaunaSim,CoastalFaunaView,collectFaunaEllipsoids,worldAtShore} from '../src/asset-studio/coastal-fauna.js';
 import {stepVisitors} from '../src/asset-studio/gulf-visitors.js';
 
 function cohort(){
@@ -127,5 +128,36 @@ test('onshore waves deposit all three drifters and the same animals ride the fol
  for(const [j,v] of group.entries()){
   assert.equal(v.state,'drifting');
   assert.ok(land.shoreDistance(v.x,v.z)<deposited[j]-2,'ebb exported the animal');
+ }
+});
+
+test('solid ray occludes transparent visitors and overlapping bells upload far to near from either side',t=>{
+ const {land,all}=cohort();
+ const fauna=new CoastalFaunaView({scene:new Scene(),uniforms:{}},'');
+ t.after(()=>fauna.dispose());
+ const visitors=['moon-jelly','cownose-ray','sea-nettle','portuguese-man-o-war'].map((id,i)=>({
+  ...all.find(v=>v.speciesId===id),x:0,y:-.5,z:i-1.5,visibility:1,presence:1
+ }));
+ fauna.sim={agents:[],land,sectorRecords:new Map([[0,{visitors}]])};
+ const camera=new PerspectiveCamera();
+ assert.ok(fauna.mesh.renderOrder<fauna.softMesh.renderOrder);
+ assert.ok(fauna.material.depthTest && fauna.material.depthWrite && !fauna.material.transparent);
+ assert.ok(fauna.softMaterial.depthTest && !fauna.softMaterial.depthWrite && fauna.softMaterial.transparent);
+ for(const side of [1,-1]){
+  camera.position.set(0,-.5,side*4);
+  camera.lookAt(0,-.5,0);
+  fauna.update(land,camera,null,null,0,null,null,null,true);
+  const rows=fauna.ellipsoids;
+  const soft=rows.filter((e,i)=>fauna.hover.owners[i]!==visitors[1]);
+  assert.deepEqual(new Set(fauna.hover.owners),new Set(visitors));
+  assert.ok(soft.length && rows.length>soft.length);
+  assert.equal(fauna.geometry.instanceCount,rows.length-soft.length);
+  assert.equal(fauna.softGeometry.instanceCount,soft.length);
+  for(let i=0;i<fauna.geometry.instanceCount;i++)assert.ok(fauna.skinBuffers.props[4*i+2]<.42);
+  soft.sort((a,b)=>side*(a.cz-b.cz));
+  for(const [i,e] of soft.entries()){
+   assert.equal(fauna.softSkinBuffers.center[3*i+2],Math.fround(e.cz),'transparent depth at '+i);
+   assert.ok(fauna.softSkinBuffers.props[4*i+2]>=.42-1e-7);
+  }
  }
 });

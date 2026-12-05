@@ -44,6 +44,27 @@ import {exampleWorlds} from '../src/asset-studio/example-worlds.js';
 import {validateLibrary, worldPartCount, transform} from '../src/asset-studio/model.js';
 import {supportedMark} from '../src/asset-studio/gaussian-marks.js';
 
+function checkUnderwaterPasses(sim, distance) {
+ const translucent = new Set(['moon-jelly', 'sea-nettle', 'portuguese-man-o-war']);
+ const owners = [];
+ const rows = collectFaunaEllipsoids(sim, null, distance, [], null, (animal, start, end) => {
+  for (let i = start; i < end; i++) owners[i] = animal.speciesId;
+ });
+ let soft = 0, solid = 0;
+ for (const [i, e] of rows.entries()) {
+  if (!(e.underwater > 0)) continue;
+  if (translucent.has(owners[i])) {
+   assert.ok(e.soft >= .42 && e.density > 0 && e.density < 1, owners[i]);
+   soft++;
+  } else {
+   assert.ok(e.soft < .42, `Unexpected translucent silhouette at ${i} (${owners[i]})`);
+   solid++;
+  }
+ }
+ assert.ok(soft > 0 && solid > 0, 'Exercise both underwater passes');
+ return rows;
+}
+
 test('CoastalEcologySim converges cleanly, obeys Culicoides wind gate, prey-switches on wrack loss, and partitions day/night activity', () => {
  const a = new CoastalEcologySim();
  const b = new CoastalEcologySim();
@@ -254,13 +275,11 @@ test('CoastalFaunaSim spawns 28 biological morphotypes deterministically, preven
  simLeap.step(0.02, land, wind, sea, eco);
  assert.ok(hopper.vy > 1.0 && hopper.state === 'leaping', 'Nearby ghost crab triggers evasive ballistic beach-hopper leap');
 
- // Ellipsoid collection stays finite, uses physical optical channels (no fake dark pancake or underwater soft splats), & fits budget
- const ell = collectFaunaEllipsoids(simA, null, 52, []);
+ // Ellipsoid collection stays finite, uses physical optical channels (no fake contact shadows), & fits budget
+ const ell = checkUnderwaterPasses(simA, 52);
  assert.ok(ell.length > 200 && ell.length <= MAX_FAUNA_ELLIPSOIDS, `Ellipsoids fit budget (${ell.length} <= ${MAX_FAUNA_ELLIPSOIDS})`);
  const fakePancakes = ell.filter(e => e.soft >= 0.7 && e.r < 0.06 && e.g < 0.06 && e.b < 0.06);
  assert.equal(fakePancakes.length, 0, 'Real cast shadows replace fake dark-pancake contact shadow ellipsoids');
- const underwaterSoft = ell.filter(e => e.underwater > 0 && e.soft >= 0.42);
- assert.equal(underwaterSoft.length, 0, 'Zero underwater soft splats prevent edge halo artifacts');
  for (const e of ell) {
   for (const v of [e.cx, e.cy, e.cz, e.ax, e.ay, e.az, e.sx, e.sy, e.sz, e.thirdRatio, e.r, e.g, e.b, e.density, e.soft, e.underwater, e.rough, e.metal, e.trans, e.bedClear]) {
    assert.ok(Number.isFinite(v), 'Fauna ellipsoid attributes remain finite');
@@ -691,7 +710,7 @@ test('world-wide sector streaming generates habitat-accurate fauna everywhere an
  assert.ok(Number.isFinite(shark.headSweep), 'Bonnethead shark updates lateral electroreceptive headSweep');
 });
 
-test('Fauna wing/fin mirror symmetry, opaque underwater rendering, Shell Island Beach rename, gull dune clearance, SandEditPatch parity & prop/plant disturbance coupling', () => {
+test('Fauna wing/fin mirror symmetry, underwater silhouette and transparency, Shell Island Beach rename, gull dune clearance, SandEditPatch parity & prop/plant disturbance coupling', () => {
  // 1. World preset renamed to Shell Island Beach while preserving stable id='wetland'
  const gardenWorld = exampleWorlds.find(w => w.id === 'wetland');
  assert.ok(gardenWorld, 'Wetland preset id preserved');
@@ -766,12 +785,10 @@ test('Fauna wing/fin mirror symmetry, opaque underwater rendering, Shell Island 
   assert.ok(maxDotY > 0.008, `Stingray side=${s} pectoral sheet tilts upward with fin wave (${maxDotY.toFixed(4)})`);
  }
 
- // 3. Zero underwater soft splats in both fauna and coastal props
+ // 3. Soft underwater bodies are restricted to gelatinous visitors
  const sim = new CoastalFaunaSim(2187);
  sim.spawn(land);
- const fullEllipsoids = collectFaunaEllipsoids(sim, null, 68, []);
- const underwaterSoft = fullEllipsoids.filter(e => e.underwater > 0 && e.soft >= 0.42);
- assert.equal(underwaterSoft.length, 0, 'No underwater fauna ellipsoid enters the soft depth-write-disabled pass');
+ checkUnderwaterPasses(sim, 68);
  for (let tz = -1; tz <= 1; tz++) for (let tx = -1; tx <= 1; tx++) {
   const props = coastalPropsForTile(land, tx, tz);
   const badSubProps = props.ellipsoids.filter(e => e.maxRange < 0 && e.cy < (land.climate?.seaLevelOffset ?? 0));

@@ -2704,6 +2704,11 @@ export class CoastalFaunaView {
   this.skinBuffers=opaque.bufs;this.softSkinBuffers=soft.bufs;
 
   this.softGeometry = soft.g;
+  this.softForward = new T.Vector3();
+  this.softIndices = new Uint32Array(MAX_SOFT_FAUNA_ELLIPSOIDS);
+  this.softOrder = new Uint32Array(MAX_SOFT_FAUNA_ELLIPSOIDS);
+  this.softDepth = new Float64Array(MAX_SOFT_FAUNA_ELLIPSOIDS);
+  this.farFirst = (a,b) => this.softDepth[b] - this.softDepth[a];
 
   const g = opaque.g;
 
@@ -3138,17 +3143,28 @@ export class CoastalFaunaView {
 
   let oCount = 0;
   let sCount = 0;
+  const forward = camera?.getWorldDirection?.(this.softForward);
   for (let i = 0; i < this.ellipsoids.length; i++) {
    const e = this.ellipsoids[i];
    if (e.soft >= 0.42) {
     if (sCount < MAX_SOFT_FAUNA_ELLIPSOIDS) {
-     uploadEllipsoidInstance(this.softSkinBuffers, sCount++, e);
+     this.softIndices[sCount] = i;
+     this.softOrder[sCount] = sCount;
+     // Camera translation adds the same depth offset to every center.
+     if (forward) this.softDepth[sCount] = forward.x*e.cx + forward.y*e.cy + forward.z*e.cz;
+     sCount++;
     } else this.hover.owners[i]=undefined;
    } else if (oCount < MAX_FAUNA_ELLIPSOIDS) {
     uploadEllipsoidInstance(this.skinBuffers, oCount++, e);
    } else this.hover.owners[i]=undefined;
   }
 
+  // Three sorts meshes, but the translucent bodies share one instanced draw.
+  // Reorder only the upload so picking still indexes the original animal ranges.
+  if (forward && sCount > 1) this.softOrder.subarray(0,sCount).sort(this.farFirst);
+  for (let i = 0; i < sCount; i++) {
+   uploadEllipsoidInstance(this.softSkinBuffers, i, this.ellipsoids[this.softIndices[this.softOrder[i]]]);
+  }
   updateFaunaInstances(this.mesh, oCount);
   updateFaunaInstances(this.softMesh, sCount);
  }
