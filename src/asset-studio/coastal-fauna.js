@@ -15,7 +15,7 @@ import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects} from './coastal-insects.js';
 import {seedMackerel,stepMackerel,seedVisitors,syncVisitorPresence,stepVisitors,interceptFish,resolveDrifterMeals,drawVisitors} from './gulf-visitors.js';
-import {archiveSector, exchange, exchangeHoppers, openSector, rememberSector} from './coastal-population.js';
+import {archiveSector, exchange, exchangeColonies, openSector, rememberSector} from './coastal-population.js';
 import {advanceGaze} from './animal-attention.js';
 import {renderShorebird,shorebirdForms} from './shorebird-form.js';
 import {growNestling} from './shorebird-brood.js';
@@ -313,6 +313,7 @@ export class CoastalFaunaSim {
   this.bioHours = 0;
   this.archive = new Map();
   this.hopperColonies = new Map();
+  this.crabColonies = new Map();
   this.ecology = null;
   this.stimuli = new StimulusField();
   this._lastStreamKey = '';
@@ -357,13 +358,18 @@ export class CoastalFaunaSim {
  }
 
  exchangeBeachHoppers(hours) {
-  exchangeHoppers(this,hours,index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+  exchangeColonies(this,hours,'beachHoppers',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    713+Math.round(this.bioHours*2))));
+ }
+
+ exchangeGhostCrabs(hours) {
+  exchangeColonies(this,hours,'ghostCrabs',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   19073+Math.round(this.bioHours*2))));
  }
 
  populationSnapshot() {
   return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,
-   ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],
+   ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],
    active:[...this.loadedSectors].map(key=>[key,rememberSector(this,key)])});
  }
 
@@ -381,6 +387,7 @@ export class CoastalFaunaSim {
   this.hiddenRemains=structuredClone(state.hiddenRemains??[]);
   this.archive=new Map([...state.archive,...state.active]);
   this.hopperColonies=new Map(structuredClone(state.hopperColonies??[]));
+  this.crabColonies=new Map(structuredClone(state.crabColonies??[]));
   for(const [key] of state.active){
    const [band,index]=key.split(':');
    this.spawnSector(Number(index),land,band);
@@ -534,6 +541,7 @@ export class CoastalFaunaSim {
   this.bioHours = 0;
   this.archive = new Map();
   this.hopperColonies = new Map();
+  this.crabColonies = new Map();
   this.ecology = null;
   this.loadedSectors.clear();
   this.sectorRecords.clear();
@@ -914,7 +922,7 @@ export class CoastalFaunaSim {
     color: mixRGB([0.33, 0.24, 0.135], [0.22, 0.16, 0.09], morph),
     accent: mixRGB([0.36, 0.30, 0.20], [0.15, 0.11, 0.07], morph),
     x: bx, y: sup + ht * 0.92, z: bz, bedY: sup,
-    burrowX: bx, burrowZ: bz, burrowY: by, burrowRadius: cw * 0.92, targetX: bx, targetZ: bz,
+    homeAlong: along, homeD: burrowD, burrowX: bx, burrowZ: bz, burrowY: by, burrowRadius: cw * 0.92, targetX: bx, targetZ: bz,
     state: 'foraging', stateLabel: 'stalking upper berm',
    });
   }
@@ -1880,6 +1888,7 @@ export class CoastalFaunaSim {
      exchange(this,key,rec,hours,true);
     }
     this.exchangeBeachHoppers(hours);
+    this.exchangeGhostCrabs(hours);
    }
   }
  }

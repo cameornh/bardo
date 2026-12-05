@@ -8,7 +8,7 @@ import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
 import {isHunter,hunterTurnover} from './coastal-hunter-budget.js';
 import {predators,hunterSpecies} from './coastal-predators.js';
 import {nectarMass} from './coastal-dunes.js';
-import {trackHabitat,localStock,mealChannel,paidIntake,PATCH_COUNT} from './coastal-food.js';
+import {finiteColony,trackHabitat,localStock,mealChannel,paidIntake,PATCH_COUNT} from './coastal-food.js';
 // Relative diet shares. Species sharing a regional stock can use different foods.
 // Each species in a shared group contributes equally to the regional average.
 const diets = {
@@ -129,13 +129,13 @@ export function hourlyLocalMeal(eco,guild,source,key){
 }
 
 // Only inhabited stretches spend their ration. Normalize the remaining
-// wrack and the resulting tissue gain separately, using the opening shares.
-function vacantWrackOffset(eco,field,colonies,h,demand,settle,flows,channel){
- // Give a newly empty stretch a distinct wrack balance while room remains.
+// prey and the resulting tissue gain separately, using the opening shares.
+function vacantMealOffset(eco,guild,source,field,colonies,h,demand,settle,flows,channel){
+ // Give a newly empty stretch a distinct prey balance while room remains.
  if(settle)for(const k of colonies.keys){
   if(colonies.cells[k].weight || field?.cells[k] || (field?.keys.length??0)+3>PATCH_COUNT/2)continue;
-  trackHabitat(eco,'wrack',k);
-  field=eco.foodPatches.wrack;
+  trackHabitat(eco,source,k);
+  field=eco.foodPatches[source];
  }
  const restCount=PATCH_COUNT-(field?.keys.length??0);
  const rest=(PATCH_COUNT-(field?.sum??0))/restCount;
@@ -146,7 +146,7 @@ function vacantWrackOffset(eco,field,colonies,h,demand,settle,flows,channel){
  const meals=settle?{}:null;
  for(const k of field?.keys??[]){
   const cell=field.cells[k],ration=demand*cell.weight;
-  const paid=settle?paidIntake(eco,'wrack',k,h,ration,channel):Math.min(ration,cell[channel]?.paid??0);
+  const paid=settle?paidIntake(eco,source,k,h,ration,channel):Math.min(ration,cell[channel]?.paid??0);
   const meal=colonies.cells[k]?.weight===0?0:ration-paid;
   consumed+=meal/PATCH_COUNT;
   if(settle)meals[k]=meal;
@@ -154,8 +154,8 @@ function vacantWrackOffset(eco,field,colonies,h,demand,settle,flows,channel){
  if(settle && field && consumed>0){
   // Regional credits are spent by feed() after the local offsets.
   // They reduce the debit proportionally across all remaining meals.
-  const net=Math.max(0,consumed-(eco.mealCredits?.beachHoppers?.wrack?.amount??0));
-  const mean=edible(eco.resources.wrack);
+  const net=Math.max(0,consumed-(eco.mealCredits?.[guild]?.[source]?.amount??0));
+  const mean=edible(localStock(eco,source));
   field.sum=0;
   for(const k of field.keys){
    const cell=field.cells[k];
@@ -164,7 +164,7 @@ function vacantWrackOffset(eco,field,colonies,h,demand,settle,flows,channel){
    field.sum+=cell.weight;
   }
   const routes=flows.unseenMeals??={};
-  (routes.beachHoppers??={}).wrack={weights:meals,rest:pooled/(restCount*consumed)};
+  (routes[guild]??={})[source]={weights:meals,rest:pooled/(restCount*consumed)};
  }
  return Math.max(0,demand-consumed);
 }
@@ -173,9 +173,9 @@ function vacantWrackOffset(eco,field,colonies,h,demand,settle,flows,channel){
 // food. Restore the prepaid part only where the animal already took it.
 export function localOffset(eco,guild,source,h,demand,settle,flows,channel=mealChannel(guild)){
  const field=eco.foodPatches?.[source];
- const colonies=guild==='beachHoppers' && source==='wrack' && eco.foodPatches?.beachHoppers;
+ const colonies=finiteColony(guild) && eco.foodPatches?.[guild];
  if(colonies && colonies.keys.some(k=>!colonies.cells[k].weight)){
-  return vacantWrackOffset(eco,field,colonies,h,demand,settle,flows,channel);
+  return vacantMealOffset(eco,guild,source,field,colonies,h,demand,settle,flows,channel);
  }
  if(!field)return 0;
  const mean=edible(localStock(eco,source));
