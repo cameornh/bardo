@@ -4,7 +4,7 @@ import {DEFAULT_COASTAL_CLIMATE as climate} from '../src/asset-studio/coastal-cl
 import {Wetland} from '../src/asset-studio/wetland.js';
 import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
 import {CoastalFaunaSim,worldAtShore,FAUNA_SECTOR_M} from '../src/asset-studio/coastal-fauna.js';
-import {exchange} from '../src/asset-studio/coastal-population.js';
+import {archiveSector,exchange} from '../src/asset-studio/coastal-population.js';
 
 test('meals and deaths debit one stock and account for every unit including overflow',()=>{
  const eco=new CoastalEcologySim();
@@ -170,4 +170,76 @@ test('local tissue loss retires stale residents even with food and surviving rem
  assert.equal(sim.agents.length,0);
  assert.equal(eco.energyFlow.emigrants,0);
  assert.ok(Math.abs(eco.hopperBalance())<1e-9);
+});
+
+function leave(sim,key){
+ archiveSector(sim,key);
+ sim.sectorRecords.delete(key);
+ sim.loadedSectors.delete(key);
+ sim.agents=sim.agents.filter(a=>a.sectorKey!==key);
+}
+
+test('migration follows the same half-hour history with either or both stretches unloaded',t=>{
+ for(const count of [0,4]){
+  let reference;
+  for(const away of [[],[neighbor],[colony],[colony,neighbor]]){
+   let {sim,eco}=extinction(count);
+   const land=sim.land,history=[];
+   for(const key of away)leave(sim,key);
+   if(away.length===2){
+    for(let i=10;i<76;i++){
+     sim.spawnSector(i,land);
+     leave(sim,'gulf:'+i);
+    }
+    assert.equal(sim.archive.size,64);
+    assert.ok(!sim.archive.has(colony) && !sim.archive.has(neighbor));
+   }
+   for(let tick=1;tick<=48;tick++){
+    eco.step(.5);
+    sim.bioHours+=.5;
+    for(const a of sim.agents)a.age+=.5;
+    sim.exchangeBeachHoppers(.5);
+    const census=key=>(sim.hopperColonies.get(key)?.residents??sim.agents.filter(a=>a.sectorKey===key))
+     .map(a=>[a.slot,a.age,a.energy,a.sex]).sort((a,b)=>a[0]-b[0]);
+    history.push([census(colony),census(neighbor),eco.foodAt(guild,colony),eco.foodAt(guild,neighbor)]);
+    assert.ok(Math.abs(eco.hopperBalance())<1e-9);
+    if(tick===24 && away.length===2){
+     const saved=JSON.parse(JSON.stringify(sim.populationSnapshot()));
+     sim=new CoastalFaunaSim(2187);
+     sim.restorePopulation(saved,land,eco=new CoastalEcologySim());
+    }
+   }
+   if(!reference)reference=history;
+   else assert.deepEqual(history,reference);
+   for(const key of away)sim.spawnSector(Number(key.split(':')[1]),land);
+   const restored=sim.agents.filter(a=>a.guild===guild);
+   assert.equal(restored.length,count);
+   assert.equal(restored.filter(a=>a.sectorKey===colony).length,history.at(-1)[0].length);
+   assert.ok(restored.every(a=>Number.isFinite(a.y) && a.age>=24));
+  }
+  const first=reference.findIndex(row=>row[0].length);
+  t.diagnostic(JSON.stringify({count,firstHour:first<0?null:(first+1)/2,final:reference.at(-1).slice(0,2).map(x=>x.length)}));
+  assert.equal(first>=0,count>0);
+ }
+});
+
+test('unloaded pouch young stay with their parent and do not hatch twice on return',()=>{
+ const land=new Wetland(2187),sim=new CoastalFaunaSim(2187);
+ sim.ecology=new CoastalEcologySim();
+ sim.spawnSector(0,land);
+ const pouch=()=>sim.sectorRecords.get(colony).nurseries.find(s=>s.parent.guild===guild);
+ const site=pouch();
+ site.parent.energy=.9;
+ land.setClimate({...land.climate,dayOfYear:site.start+site.plan.eggs+1});
+ sim.syncCalendar();
+ const count=site.children.length;
+ assert.ok(count>0);
+ leave(sim,colony);
+ sim.bioHours+=.5;
+ sim.exchangeBeachHoppers(.5);
+ sim.spawnSector(0,land);
+ sim.syncCalendar();
+ assert.equal(pouch().children.length,count);
+ assert.equal(sim.agents.filter(a=>a.guild===guild && a.natalSite).length,count);
+ assert.ok(pouch().children.every(a=>a.natalSite===pouch() && sim.agents.includes(a)));
 });

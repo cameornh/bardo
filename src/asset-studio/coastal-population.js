@@ -1,4 +1,4 @@
-import {relocateHopper} from './coastal-food.js';
+import {PATCH_COUNT,relocateHopper} from './coastal-food.js';
 import {isFlier} from './coastal-fliers.js';
 import {spendReserve,activeNest} from './coastal-reproduction.js';
 import {foodSupply} from './coastal-diets.js';
@@ -12,7 +12,7 @@ export function rememberSector(sim, key) {
  for (const a of sim.agents) {
   if (a.sectorKey !== key || a.alive === false) continue;
   rows.push([a.speciesId,a.slot,a.age,a.maxAge,a.lifeStage,a.growth,a.energy,a.satiation,
-   a.len,a.width,a.height,a.wingSpan,a.natalSite?.cycle,a.natalIndex,a.sizeScale,a.rank]);
+   a.len,a.width,a.height,a.wingSpan,a.natalSite?.cycle,a.natalIndex,a.sizeScale,a.rank,a.sex]);
  }
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
   [s.parent.speciesId,s.start,s.cycle,s.hatched,s.phase,s.remaining]);
@@ -20,7 +20,24 @@ export function rememberSector(sim, key) {
 }
 
 export function archiveSector(sim,key) {
- sim.archive.set(key,rememberSector(sim,key));
+ const saved=rememberSector(sim,key);
+ const rec=sim.sectorRecords.get(key),sites=rec.habitat?.get('beach-hopper');
+ if(sites?.length){
+  // Retain one regional coast of lightweight colonies independently of
+  // the full animal archive. Empty rosters are meaningful here.
+  const residents=sim.agents.filter(a=>a.sectorKey===key && a.guild==='beachHoppers' && a.alive!==false).map(compact);
+  sim.hopperColonies.set(key,{hour:sim.bioHours,band:rec.band,sectorIdx:rec.sectorIdx,
+   sites:sites.map(({slot,homeAlong,len,width,height,sex,speciesId,guild})=>
+    ({slot,homeAlong,len,width,height,sex,speciesId,guild})),residents});
+  saved.rows=saved.rows.filter(row=>row[0]!=='beach-hopper');
+  if(sim.hopperColonies.size>PATCH_COUNT){
+   const fields=sim.ecology?.foodPatches;
+   const keys=[...sim.hopperColonies.keys()].filter(k=>k!==key && !sim.archive.has(k));
+   const pooled=keys.find(k=>!fields?.beachHoppers?.cells[k] && !fields?.wrack?.cells[k]);
+   sim.hopperColonies.delete(pooled??keys[0]);
+  }
+ }
+ sim.archive.set(key,saved);
  if (sim.archive.size>64) sim.archive.delete(sim.archive.keys().next().value);
 }
 
@@ -31,9 +48,19 @@ export function openSector(sim,key,habitat,create,random) {
  rec.random=random;
  // Site generation and archive replay must also respect local extinction.
  const vacant=sim.ecology?.foodAt?.('beachHoppers',key)<=.02;
+ if(vacant || sim.hopperColonies?.has(key))rec.nurseries=rec.nurseries?.filter(s=>s.parent.guild!=='beachHoppers');
  if(vacant)sim.agents=sim.agents.filter(a=>a.sectorKey!==key || a.guild!=='beachHoppers');
  const saved=sim.archive.get(key);
- if (!saved) return;
+ const colony=sim.hopperColonies?.get(key);
+ if(colony){
+  sim.hopperColonies.delete(key);
+  advanceColony(colony,sim.bioHours);
+  sim.agents=sim.agents.filter(a=>a.sectorKey!==key || a.guild!=='beachHoppers');
+ }
+ if (!saved){
+  if(colony && !vacant)restoreColony(rec,colony);
+  return;
+ }
  sim.archive.delete(key);
  random.restore(saved.randomState);
  const elapsed=Math.max(0,sim.bioHours-saved.hour);
@@ -42,14 +69,14 @@ export function openSector(sim,key,habitat,create,random) {
  // Restore parents first. A year away invalidates last year's nesting window.
  const dependent=[];
  for (const row of saved.rows) {
-  const [id,slot,age,maxAge,lifeStage,growth,energy,satiation,len,width,height,wingSpan,cycle,natalIndex,sizeScale,rank]=row;
+  const [id,slot,age,maxAge,lifeStage,growth,energy,satiation,len,width,height,wingSpan,cycle,natalIndex,sizeScale,rank,sex]=row;
   const sites=habitat.get(id);
   if (!sites?.length || (vacant && sites[0].guild==='beachHoppers'))continue;
   // The regional solver already settled mortality during the absence.
   // Expire the saved identity without charging the returning viewer again.
   if(age+elapsed>=maxAge)continue;
   const spec=sites[(slot??0)%sites.length];
-  const a=create({...spec,slot,age:age+elapsed,maxAge,lifeStage,growth,energy,satiation,
+  const a=create({...spec,sex:sex??spec.sex,slot,age:age+elapsed,maxAge,lifeStage,growth,energy,satiation,
    len,width,height,wingSpan,rank,hasNest:cycle==null && spec.hasNest},true);
   if(!isFlier(a.guild))Object.assign(a,{lifeStage,growth,sizeScale});
   Object.assign(a,{energy,satiation});
@@ -68,7 +95,8 @@ export function openSector(sim,key,habitat,create,random) {
    }
   }
  }
- if(elapsed>0) exchange(sim,key,rec,elapsed);
+ if(colony && !vacant)restoreColony(rec,colony);
+ if(elapsed>0) exchange(sim,key,rec,elapsed,true);
 }
 
 // Pick the closest available immigrant on the more populated side.
@@ -91,15 +119,110 @@ function moveHopper(sim,key,rec,sites,donors,n,occupied){
  source.count--;
  occupied.add(site.slot);
  Object.assign(a,{sectorKey:key,sectorIdx:rec.sectorIdx,foodSector:key,slot:site.slot,
-  x:site.x,z:site.z,bedY:site.bedY,y:site.bedY+a.height*.72,
-  homeX:site.x,homeZ:site.z,homeAlong:site.homeAlong,homeD:site.homeD,vx:0,vy:0,vz:0,speed:0,movedHour:sim.bioHours});
+  homeAlong:site.homeAlong,movedHour:sim.bioHours});
+ if(site.x!=null)Object.assign(a,{x:site.x,z:site.z,bedY:site.bedY,y:site.bedY+a.height*.72,
+  homeX:site.x,homeZ:site.z,homeD:site.homeD,vx:0,vy:0,vz:0,speed:0});
+ a.brood=null;
+ a.pouch=null;
  return true;
 }
 
-export function exchange(sim,key,rec,hours) {
+function compact(a){
+ const {sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
+  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex}=a;
+ const pouch=a.brood && {start:a.brood.start,cycle:a.brood.cycle,hatched:a.brood.hatched,
+  phase:a.brood.phase,remaining:a.brood.remaining};
+ return {pouch,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
+  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex};
+}
+
+function restoreColony(rec,colony){
+ const parent=colony.residents.find(a=>a.pouch);
+ const site=parent && materialize(rec,parent)?.brood;
+ if(site)Object.assign(site,parent.pouch);
+ for(const a of colony.residents){
+  if(a===parent)continue;
+  const live=materialize(rec,a);
+  if(live && a.dependent && site){
+   live.natalSite=site;
+   site.children.push(live);
+  }
+ }
+}
+
+function materialize(rec,a){
+ const sites=rec.habitat.get(a.speciesId);
+ if(!sites?.length)return;
+ const site=sites[a.slot%sites.length];
+ const {pouch,dependent,...traits}=compact(a);
+ const live=rec.create({...site,...traits,foodSector:a.sectorKey},true);
+ Object.assign(live,traits);
+ live.hunger=live._calcHunger=1-(.65*a.energy+.35*a.satiation);
+ return live;
+}
+
+function advanceColony(c,hour){
+ const elapsed=Math.max(0,hour-c.hour);
+ c.hour=hour;
+ for(const a of c.residents){
+  a.age+=elapsed;
+  if(!a.dependent && a.lifeStage==='juvenile' && a.growth<1 && a.energy>.5){
+   a.growth=Math.min(1,a.growth+elapsed/(.15*a.maxAge));
+   a.sizeScale=.6+.4*a.growth;
+   if(a.growth===1)a.lifeStage='adult';
+  }
+ }
+ c.residents=c.residents.filter(a=>a.age<a.maxAge);
+}
+
+// Visit each known destination once in geographic order. Only its two
+// immediate neighbours can donate. Their updated rosters feed the next visit.
+export function exchangeHoppers(sim,hours,randomFor){
+ const coast=new Map(sim.hopperColonies);
+ for(const c of coast.values())advanceColony(c,sim.bioHours);
+ for(const [key,rec] of sim.sectorRecords){
+  const sites=rec.habitat?.get('beach-hopper');
+  if(sites?.length)coast.set(key,{band:rec.band,sectorIdx:rec.sectorIdx,sites,residents:[],rec});
+ }
+ if(!coast.size)return;
+ const live=new Set();
+ for(const a of sim.agents){
+  if(a.guild!=='beachHoppers'||!coast.get(a.sectorKey)?.rec)continue;
+  live.add(a);
+  if(a.alive!==false)coast.get(a.sectorKey).residents.push(a);
+ }
+ for(const [key,c] of [...coast].sort((a,b)=>a[1].sectorIdx-b[1].sectorIdx)){
+  const {band,sectorIdx,sites}=c,random=randomFor(sectorIdx);
+  const adjacent=[coast.get(band+':'+(sectorIdx-1)),coast.get(band+':'+(sectorIdx+1))].filter(Boolean);
+  const local={bioHours:sim.bioHours,ecology:sim.ecology,agents:c.residents.concat(...adjacent.map(d=>d.residents))};
+  exchange(local,key,{band,sectorIdx,random,habitat:new Map([['beach-hopper',sites]])},hours);
+  c.residents=local.agents.filter(a=>a.sectorKey===key);
+  for(const d of adjacent)d.residents=d.residents.filter(a=>a.sectorKey!==key);
+ }
+ const retain=new Set();
+ for(const c of coast.values()){
+  if(!c.rec){
+   c.residents=c.residents.map(a=>live.has(a)?compact(a):a);
+   continue;
+  }
+  const rec=c.rec;
+  if(rec.nurseries)rec.nurseries=rec.nurseries.filter(s=>s.parent.guild!=='beachHoppers'||c.residents.includes(s.parent));
+  for(const a of c.residents){
+   if(live.has(a))retain.add(a);
+   else materialize(rec,a);
+  }
+  if(!rec.nurseries?.some(s=>s.parent.guild==='beachHoppers')){
+   const parent=c.residents.find(a=>live.has(a) && a.sex==='F' && a.lifeStage==='adult');
+   if(parent)registerNursery(rec,parent,sim.land);
+  }
+ }
+ if(retain.size!==live.size)sim.agents=sim.agents.filter(a=>!live.has(a)||retain.has(a));
+}
+
+export function exchange(sim,key,rec,hours,skipHoppers=false) {
  const groups=new Map(),donors=new Map();
  for(const a of sim.agents) {
-  if(a.alive===false || a.natalSite)continue;
+  if(a.alive===false || a.natalSite || a.dependent || (skipHoppers && a.guild==='beachHoppers'))continue;
   if(a.sectorKey!==key){
    if(a.guild==='beachHoppers' && sim.ecology?.foodAt && a.band===rec.band && Math.abs(a.sectorIdx-rec.sectorIdx)===1){
     let group=donors.get(a.sectorKey);
@@ -108,7 +231,7 @@ export function exchange(sim,key,rec,hours) {
      donors.set(a.sectorKey,group);
     }
     group.count++;
-    if(group.stock>.02 && !a.carried && !a.isPlaced && !(a.airY>0) && a.movedHour!==sim.bioHours)group.available.push(a);
+    if(group.stock>.02 && (a.brood?.phase??a.pouch?.phase??'inactive')==='inactive' && !a.carried && !a.isPlaced && !(a.airY>0) && a.movedHour!==sim.bioHours)group.available.push(a);
    }
    continue;
   }
@@ -120,6 +243,7 @@ export function exchange(sim,key,rec,hours) {
  let depleted;
  for(const [id,sites] of rec.habitat){
   const guild=sites[0].guild;
+  if(skipHoppers && guild==='beachHoppers')continue;
   const localStock=sim.ecology?.foodAt?.(guild,key)??sim.ecology?.guilds[guild]??1;
   const hopper=guild==='beachHoppers';
   let stock=localStock;
@@ -141,7 +265,7 @@ export function exchange(sim,key,rec,hours) {
   const n=residents.length;
   const adults=residents.filter(a=>a.lifeStage==='adult' && a.energy>.45);
   // Vacant territories can be taken by surviving adults, including former young.
-  if (adults.length && calendarManaged(id) && !rec.nurseries?.some(s=>s.parent.speciesId===id)){
+  if (rec.create && adults.length && calendarManaged(id) && !rec.nurseries?.some(s=>s.parent.speciesId===id)){
    const territory=sites.find(site=>site.hasNest);
    for(const adult of adults){
     if(territory)Object.assign(adult,{hasNest:true,nestX:territory.nestX,nestZ:territory.nestZ});

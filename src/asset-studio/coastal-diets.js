@@ -8,7 +8,7 @@ import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
 import {isHunter,hunterTurnover} from './coastal-hunter-budget.js';
 import {predators,hunterSpecies} from './coastal-predators.js';
 import {nectarMass} from './coastal-dunes.js';
-import {localStock,mealChannel,paidIntake,PATCH_COUNT} from './coastal-food.js';
+import {trackHabitat,localStock,mealChannel,paidIntake,PATCH_COUNT} from './coastal-food.js';
 // Relative diet shares. Species sharing a regional stock can use different foods.
 // Each species in a shared group contributes equally to the regional average.
 const diets = {
@@ -128,10 +128,55 @@ export function hourlyLocalMeal(eco,guild,source,key){
  return adults*(flightTurnover[guild]??shoreTurnover[source])*(diets[guild][source]??0)*response(x)*access/PATCH_COUNT;
 }
 
+// Only inhabited stretches spend their ration. Normalize the remaining
+// wrack and the resulting tissue gain separately, using the opening shares.
+function vacantWrackOffset(eco,field,colonies,h,demand,settle,flows,channel){
+ // Give a newly empty stretch a distinct wrack balance while room remains.
+ if(settle)for(const k of colonies.keys){
+  if(colonies.cells[k].weight || field?.cells[k] || (field?.keys.length??0)+3>PATCH_COUNT/2)continue;
+  trackHabitat(eco,'wrack',k);
+  field=eco.foodPatches.wrack;
+ }
+ const restCount=PATCH_COUNT-(field?.keys.length??0);
+ const rest=(PATCH_COUNT-(field?.sum??0))/restCount;
+ let emptyPooled=0;
+ for(const k of colonies.keys)if(!colonies.cells[k].weight && !field?.cells[k])emptyPooled++;
+ const pooled=demand*rest*(restCount-emptyPooled);
+ let consumed=pooled/PATCH_COUNT;
+ const meals=settle?{}:null;
+ for(const k of field?.keys??[]){
+  const cell=field.cells[k],ration=demand*cell.weight;
+  const paid=settle?paidIntake(eco,'wrack',k,h,ration,channel):Math.min(ration,cell[channel]?.paid??0);
+  const meal=colonies.cells[k]?.weight===0?0:ration-paid;
+  consumed+=meal/PATCH_COUNT;
+  if(settle)meals[k]=meal;
+ }
+ if(settle && field && consumed>0){
+  // Regional credits are spent by feed() after the local offsets.
+  // They reduce the debit proportionally across all remaining meals.
+  const net=Math.max(0,consumed-(eco.mealCredits?.beachHoppers?.wrack?.amount??0));
+  const mean=edible(eco.resources.wrack);
+  field.sum=0;
+  for(const k of field.keys){
+   const cell=field.cells[k];
+   meals[k]/=consumed;
+   if(mean>demand)cell.weight=(mean*cell.weight-net*meals[k])/(mean-net);
+   field.sum+=cell.weight;
+  }
+  const routes=flows.unseenMeals??={};
+  (routes.beachHoppers??={}).wrack={weights:meals,rest:pooled/(restCount*consumed)};
+ }
+ return Math.max(0,demand-consumed);
+}
+
 // The background debit normally scales every stretch by its share of the
 // food. Restore the prepaid part only where the animal already took it.
 export function localOffset(eco,guild,source,h,demand,settle,flows,channel=mealChannel(guild)){
  const field=eco.foodPatches?.[source];
+ const colonies=guild==='beachHoppers' && source==='wrack' && eco.foodPatches?.beachHoppers;
+ if(colonies && colonies.keys.some(k=>!colonies.cells[k].weight)){
+  return vacantWrackOffset(eco,field,colonies,h,demand,settle,flows,channel);
+ }
  if(!field)return 0;
  const mean=edible(localStock(eco,source));
  // Feeding already reduced the stock. Reconstruct the opening shares

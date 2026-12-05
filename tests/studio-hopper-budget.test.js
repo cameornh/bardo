@@ -66,3 +66,29 @@ test('wrack and the seasons cannot feed or regenerate an absent hopper populatio
   balanced(e);
  }
 });
+
+test('an empty stretch keeps its wrack ration and receives no growth, even alongside prepaid meals',()=>{
+ for(const local of [true,false])for(const deposit of [0,.05]){
+  const e=new CoastalEcologySim(),h=.25;
+  e.transfer('beachHoppers',null,5,0,undefined,site);
+  if(deposit)e.depositFood('wrack',site,deposit);
+  const gross=feedingRates(e.resources,e.guilds,undefined,h).hopperIntake*h;
+  const share=(e.foodAt('wrack',site)-.02)/(e.resources.wrack-.02)/128;
+  const opening=e.snapshot();
+  close(feedingRates(e.resources,e.guilds,e,h).hopperIntake*h,gross*(1-share));
+  assert.deepEqual(e.snapshot(),opening);
+  {
+   const paid=.00001;
+   e.transfer('wrack','beachHoppers',paid,.55,undefined,'gulf:1',0,local);
+   const before=e.foodAt('wrack',site);
+   const flows=feedingRates(e.resources,e.guilds,e,h,true);
+   close(flows.unseenMeals.beachHoppers.wrack.weights[site],0);
+   close(e.energyFlow.replacedFeeding,paid);
+   const weight=e.foodPatches.wrack.cells[site].weight;
+   close(weight*(e.resources.wrack-.02-h*flows.hopperIntake),before-.02);
+  }
+  e.step(6);
+  close(e.foodAt('beachHoppers',site),.02);
+  balanced(e);
+ }
+});
