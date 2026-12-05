@@ -1022,6 +1022,7 @@ export class CoastalEcologySim {
   if((isHunter(source)||isDuneHunter(source)||isFlier(source)||isShoreCrab(source)||isResidentFish(source)) && consumer && !dietFor(consumer)?.[source])return 0;
   if(isShoreCrab(consumer) && ((!dietFor(consumer)[source] && !(consumer==='hermitCrabs' && source==='detritusPool')) || this.foodAt(consumer,sector)<=.02))return 0;
   if((isResidentFish(consumer)||isMollusk(consumer)) && (!dietFor(consumer)[source] || this.foodAt(consumer,sector)<=.02))return 0;
+  if(consumer==='beachHoppers' && this.foodAt(consumer,sector)<=.02)return 0;
   if((this._residentBudget(consumer)||consumer==='beachHoppers'||isHunter(consumer)||this.seabirdBudgets[consumer]) && this.guilds[consumer]<=.02)return 0;
   if(source==='marineOxygen'||source==='marineNutrients')return 0;
   const carrion = source === 'detritusPool';
@@ -1264,7 +1265,8 @@ export class CoastalEcologySim {
   if(isFlier(guild) && (guild!=='kelpFlies'||this.foodAt(guild,car.foodSector)<=.02))return 0;
   if(isShoreCrab(guild) && (guild!=='hermitCrabs'||this.foodAt(guild,car.foodSector)<=.02))return 0;
   // A scavenger can walk into a depleted stretch from the next one.
-  if((guild==='ghostCrabs'||guild==='beachHoppers')&&this.guilds[guild]<=.02)return 0;
+  if(guild==='beachHoppers' && this.foodAt(guild,car.foodSector)<=.02)return 0;
+  if(guild==='ghostCrabs' && this.guilds[guild]<=.02)return 0;
   const unit=car.unitMass??.008;
   const bite=Math.min(car.nutrition,request,this.energyFlow.carrion/unit);
   if(!(bite>0))return 0;

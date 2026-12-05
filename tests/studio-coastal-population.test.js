@@ -80,3 +80,94 @@ test('reduced predation releases crabs and storm overwash exports litter before 
  for(let hour=0;hour<168;hour++)storm.step(1,climate);
  assert.ok(storm.cycles.duneStability>duneStability && storm.cycles.soilSalinity<soilSalinity);
 });
+
+const colony='gulf:0',neighbor='gulf:1',guild='beachHoppers';
+function extinction(count){
+ const land=new Wetland(2187),sim=new CoastalFaunaSim(2187),eco=sim.ecology=new CoastalEcologySim();
+ sim.spawnSector(0,land);
+ sim.spawnSector(1,land);
+ sim.agents=sim.agents.filter(a=>a.guild===guild && a.sectorKey===neighbor).slice(0,count);
+ eco.transfer(guild,null,5,0,undefined,colony);
+ assert.equal(eco.foodAt(guild,colony),.02);
+ eco.depositFood('wrack',colony,.05);
+ for(const rec of sim.sectorRecords.values()){
+  rec.habitat=new Map([...rec.habitat].filter(([,sites])=>sites[0].guild===guild));
+ }
+ return {sim,eco,rec:sim.sectorRecords.get(colony)};
+}
+
+test('a local extinction with identical wrack recovers only from finite adjacent survivors',t=>{
+ for(const hours of [.5,1])for(const count of [0,4]){
+  const {sim,eco,rec}=extinction(count);
+  const donors=new Set(sim.agents);
+  let first=null;
+  for(let tick=1;tick<=24/hours;tick++){
+   sim.bioHours+=hours;
+   eco.step(hours);
+   const stock=key=>eco.foodAt(guild,key);
+   const here=stock(colony),there=stock(neighbor),total=eco.guilds[guild];
+   if(first===null)assert.equal(here,.02);
+   const before=sim.agents.filter(a=>a.sectorKey===neighbor);
+   exchange(sim,colony,rec,hours);
+   const moved=before.filter(a=>a.sectorKey===colony);
+   if(moved.length){
+    first??=sim.bioHours;
+    assert.ok(stock(colony)>here && stock(neighbor)<there);
+    for(const a of moved){
+     assert.ok(donors.has(a));
+     assert.equal(a.foodSector,colony);
+     assert.equal(a.sectorIdx,0);
+    }
+   }
+   assert.equal(eco.guilds[guild],total);
+   assert.ok(Math.abs(stock(colony)+stock(neighbor)-here-there)<1e-10);
+   assert.ok(Math.abs(eco.hopperBalance())<1e-9);
+  }
+  const arrivals=eco.energyFlow.immigrants;
+  t.diagnostic(JSON.stringify({hours,count,first,arrivals,remaining:sim.agents.filter(a=>a.sectorKey===neighbor).length}));
+  assert.equal(arrivals,eco.energyFlow.emigrants);
+  if(count)assert.ok(first && arrivals>0 && arrivals<=count);
+  else{
+   assert.equal(arrivals,0);
+   assert.equal(sim.agents.length,0);
+   assert.equal(eco.transfer('wrack',guild,.0001,.55,undefined,colony),0);
+   const restored=new CoastalFaunaSim(2187);
+   restored.restorePopulation(sim.populationSnapshot(),new Wetland(2187),new CoastalEcologySim());
+   assert.equal(restored.ecology.foodAt(guild,colony),.02);
+   assert.ok(!restored.agents.some(a=>a.guild===guild && a.sectorKey===colony));
+  }
+ }
+});
+
+test('last hopper carries its entire local share and cannot be counted twice',()=>{
+ const {sim,eco,rec}=extinction(1),a=sim.agents[0];
+ const original=[a.id,a.age,a.energy,a.sex,a.len],mass=eco.foodAt(guild,neighbor);
+ rec.random=()=>0;
+ a.carried=true;
+ exchange(sim,colony,rec,24);
+ assert.equal(a.sectorKey,neighbor);
+ a.carried=false;
+ exchange(sim,colony,rec,24);
+ assert.equal(a.sectorKey,colony);
+ assert.deepEqual([a.id,a.age,a.energy,a.sex,a.len],original);
+ assert.equal(eco.foodAt(guild,neighbor),.02);
+ assert.equal(eco.foodAt(guild,colony),mass);
+ const other=sim.sectorRecords.get(neighbor);
+ other.random=()=>0;
+ exchange(sim,neighbor,other,24);
+ assert.equal(a.sectorKey,colony);
+ assert.equal(eco.energyFlow.immigrants,1);
+ assert.equal(sim.agents.length,1);
+});
+
+test('local tissue loss retires stale residents even with food and surviving remote colonies',()=>{
+ const {sim,eco}=extinction(3);
+ const rec=sim.sectorRecords.get(neighbor);
+ eco.transfer(guild,'ghostCrabs',5,.28,undefined,neighbor);
+ assert.equal(eco.foodAt(guild,neighbor),.02);
+ assert.ok(eco.guilds[guild]>.02);
+ exchange(sim,neighbor,rec,1);
+ assert.equal(sim.agents.length,0);
+ assert.equal(eco.energyFlow.emigrants,0);
+ assert.ok(Math.abs(eco.hopperBalance())<1e-9);
+});

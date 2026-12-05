@@ -103,6 +103,20 @@ function track(f,key,seed,wrack=false,protectedKeys,driver){
  return cell;
 }
 
+// A moving representative carries its share of the source population.
+// Both weights use the same regional mean, so no regional flux is due.
+export function relocateHopper(eco,from,to,count){
+ const mean=edible(eco.guilds.beachHoppers,'beachHoppers');
+ if(!mean || from===to || !(count>=1))return 0;
+ const f=eco.foodPatches.beachHoppers??={keys:[],cells:{},sum:0};
+ const ends=[from,to];
+ const source=track(f,from,eco.seed,false,ends),dest=track(f,to,eco.seed,false,ends);
+ const share=source.weight/count;
+ source.weight-=share;
+ dest.weight+=share;
+ return share*mean/PATCH_COUNT;
+}
+
 // Transfer in local units, even at the regional capacity. Two independent
 // changeFood calls could lose a source record on eviction or count a landing.
 export function relocateWrack(eco,from,to,amount){
@@ -231,7 +245,8 @@ function route(eco,from,to,amount,pending){
  for(const key of dest.keys){
   const c=dest.cells[key];
   const weight=pending?(pending.weights[key]??pending.rest):(src.cells[key]?.weight??rest);
-  c.weight+=fraction*(weight-c.weight);
+  // Wrack can sustain survivors, but cannot found a population.
+  if(to!=='beachHoppers' || c.weight>0)c.weight+=fraction*(weight-c.weight);
   dest.sum+=c.weight;
  }
 }
@@ -343,7 +358,9 @@ export function mixFood(eco,h,flux){
   for(const key of f.keys){
    const c=f.cells[key];
    const near=((f.cells[c.left]?.weight??rest)+(f.cells[c.right]?.weight??rest))*.5;
-   c.next=c.weight+exchange*((near+1)*.5-c.weight);
+   // Background mixing represents redistribution within occupied habitat.
+   // Founding an extinct colony requires an actual migrant.
+   c.next=source==='beachHoppers' && !c.weight ? 0 : c.weight+exchange*((near+1)*.5-c.weight);
    landings+=.2+1.6*c.load;
   }
   // Reserve the same average inflow for unresolved sectors. Normalize even

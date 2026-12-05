@@ -112,12 +112,13 @@ test('moving the same wrack pulse between coasts changes recolonization of a vac
   sim.spawnSector(0,land,'gulf');
   const rec=sim.sectorRecords.get(here);
   rec.habitat=new Map([...rec.habitat].filter(([,sites])=>sites[0].guild==='beachHoppers'));
-  sim.agents=[];
+  sim.spawnSector(1,land,'gulf');
+  sim.agents=sim.agents.filter(a=>a.sectorKey===next && a.guild==='beachHoppers');
   sim.ecology=new CoastalEcologySim();
   sim.ecology.resources.wrack=.09;
   sim.ecology.depositFood('wrack',where,.015);
   exchange(sim,here,rec,6);
-  return sim.agents.length;
+  return sim.agents.filter(a=>a.sectorKey===here).length;
  }
  const gulf=count(here),across=count(bay);
  t.diagnostic(JSON.stringify({gulf,across}));
