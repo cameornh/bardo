@@ -53,13 +53,41 @@ test('a concentrated landing and its delayed plant response survive travel in ei
    assert.ok(arm.before.wrack>6.4 && arm.after.wrack<arm.before.wrack);
    assert.ok(arm.after.vigor>arm.before.vigor);
   }
-  // The finite background mixes small deposits. Compare local values to
-  // within 0.5%, while requiring the same regional mass to roundoff.
+  // Same simultaneous landings must drive the same local food chain.
   for(const time of ['before','after']){
    assert.ok(Math.abs(first[time].regionalWrack-last[time].regionalWrack)<1e-10);
-   for(const k of ['wrack','nutrients','vigor','crabForaging'])
-    assert.ok(Math.abs(first[time][k]/last[time][k]-1)<.005,seed+' '+time+' '+k);
+   for(const k of ['wrack','nutrients','vigor','crabForaging','localHoppers','localCrabs'])
+    assert.ok(Math.abs(first[time][k]-last[time][k])<1e-10,seed+' '+time+' '+k);
   }
+ }
+});
+
+test('overflow landings retain the same stretches in reverse order across a mid-batch save',()=>{
+ for(const [length,stride] of [[86,1],[36,4]]){
+  const keys=Array.from({length},(_,i)=>'gulf:'+i*stride);
+  function run(order){
+   let e=world(8527,155);
+   for(const [i,key] of order.entries()){
+    if(i===72){
+     const saved=JSON.parse(JSON.stringify(e.snapshot()));
+     e=world(8527,155);
+     e.restore(saved);
+    }
+    const amount=key===site ? .05 : .0001;
+    assert.equal(e.depositFood('wrack',key,amount),amount);
+   }
+   const f=e.foodPatches.wrack;
+   assert.equal(f.keys.length,Math.min(length,PATCH_COUNT/2));
+   assert.ok(Math.abs(f.sum-f.keys.reduce((s,k)=>s+f.cells[k].weight,0))<1e-10);
+   advance(e,155,6,6);
+   const retained=f.keys.slice().sort();
+   balanced({errors:residuals(e)});
+   return {retained,stocks:keys.flatMap(k=>['wrack','beachHoppers','duneNutrients','duneFloraVigor'].map(source=>e.foodAt(source,k)))};
+  }
+  const a=run(keys),b=run(keys.slice().reverse());
+  assert.deepEqual(a.retained,b.retained);
+  assert.ok(a.retained.includes(site));
+  for(const [i,x] of a.stocks.entries())assert.ok(Math.abs(x-b.stocks[i])<1e-10);
  }
 });
 

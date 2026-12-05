@@ -63,9 +63,11 @@ export function localStock(eco,source,key){
 // The deviation from pooled habitat fades through normal integration, even
 // while a stretch is unloaded. Keep adjacent exchange and outstanding meals
 // resolved, and carry the landing's importance into its receiving pools.
-function poolIndex(f,protectedKeys,driver){
+function poolIndex(f,protectedKeys,driver,candidate){
  const rest=background(f),upstream=driver?background(driver):0;
- let best=Infinity,index=-1;
+ // Rank simultaneous landings against the same opening stock. In a tie
+ // keep the same stretches regardless of which end of the coast loaded first.
+ let best=candidate?.gain??Infinity,index=-1,tie=candidate?.key;
  for(let i=0;i<f.keys.length;i++){
   const key=f.keys[i];
   if(protectedKeys?.includes(key))continue;
@@ -73,8 +75,11 @@ function poolIndex(f,protectedKeys,driver){
   const adjacent=Math.max(Math.abs((f.cells[c.left]?.weight??rest)-rest),
                           Math.abs((f.cells[c.right]?.weight??rest)-rest));
   const incoming=Math.abs((driver?.cells[key]?.weight??upstream)-upstream);
-  const score=(c.meal?.paid||localChannels.some(channel=>c[channel]?.paid)||c.paid||c.hunts?.paid||c.mouseHunts?.paid?PATCH_COUNT:0)+Math.max(Math.abs(c.weight-rest),.25*adjacent,incoming);
-  if(score<best-1e-12){best=score;index=i;}
+  const paid=c.meal?.paid||localChannels.some(channel=>c[channel]?.paid)||c.paid||c.hunts?.paid||c.mouseHunts?.paid;
+  if(candidate && paid)continue;
+  const score=candidate?Math.abs(c.weight-candidate.base)
+   :(paid?PATCH_COUNT:0)+Math.max(Math.abs(c.weight-rest),.25*adjacent,incoming);
+  if(score<best-1e-12 || (candidate && Math.abs(score-best)<=1e-12 && key<tie)){best=score;index=i;tie=key;}
  }
  return index;
 }
@@ -105,6 +110,7 @@ export function relocateWrack(eco,from,to,amount){
  const mean=edible(eco.resources.wrack,'wrack');
  if(!mean||localStock(eco,'wrack',from)<=reserve('wrack'))return 0;
  const f=eco.foodPatches.wrack??={keys:[],cells:{},sum:0};
+ finishLandings(f,eco.seed);
  const ends=[from,to];
  const source=track(f,from,eco.seed,true,ends),dest=track(f,to,eco.seed,true,ends);
  const share=Math.min(source.weight,amount/mean);
@@ -123,6 +129,7 @@ export function relocateWrack(eco,from,to,amount){
 export function trackHabitat(eco,source,key){
  const wrack=source==='wrack';
  const f=eco.foodPatches[source]??={keys:[],cells:{},sum:0};
+ if(wrack)finishLandings(f,eco.seed);
  // Retain the receiving neighbours of a new event even if no animals
  // have fed there yet. Sampling alone never creates a record.
  if(!f.cells[key]?.active){
@@ -135,6 +142,47 @@ export function trackHabitat(eco,source,key){
  return target;
 }
 
+// Do not feed one deposit's pooled overflow into the next landing during
+// the same instant. Unresolved mass stays in the regional remainder until
+// exchange. A withdrawal or relocation ends this batch immediately.
+function landingCell(eco,key,before,amount){
+ const f=eco.foodPatches.wrack??={keys:[],cells:{},sum:0};
+ f.openingStock??=before*background(f);
+ const base=before>0?f.openingStock/before:0;
+ if(!f.cells[key] && f.keys.length>=PATCH_COUNT/2){
+  const index=poolIndex(f,null,null,{key,base,gain:amount*PATCH_COUNT/Math.max(before,1e-12)});
+  if(index<0)return null;
+  const [old]=f.keys.splice(index,1);
+  f.sum-=f.cells[old].weight;
+  delete f.cells[old];
+ }
+ const existing=f.cells[key];
+ const cell=existing??track(f,key,eco.seed,true);
+ if(!existing && before>0){
+  f.sum-=cell.weight;
+  cell.weight=Math.min(base,Math.max(0,PATCH_COUNT-f.sum));
+  f.sum+=cell.weight;
+ }
+ cell.landed=true;
+ cell.active=true;
+ return cell;
+}
+
+// Give the strongest landings first choice of any remaining slots for
+// diffusion. Neighbour samples must never evict an actual landing.
+function finishLandings(f,seed){
+ if(f?.openingStock==null)return;
+ delete f.openingStock;
+ const pending=f.keys.filter(k=>f.cells[k].landed);
+ pending.sort((a,b)=>Math.round(f.cells[b].weight*1e12)-Math.round(f.cells[a].weight*1e12)||(a<b?-1:a>b?1:0));
+ for(const k of pending){
+  const c=f.cells[k];
+  delete c.landed;
+  if(f.keys.length<PATCH_COUNT/2)track(f,c.left,seed,true);
+  if(f.keys.length<PATCH_COUNT/2)track(f,c.right,seed,true);
+ }
+}
+
 // Signed regional units. Change only this cell's absolute balance, then
 // renormalize its neighbours so a meal cannot reduce their food as well.
 export function changeFood(eco,source,key,delta){
@@ -143,10 +191,13 @@ export function changeFood(eco,source,key,delta){
  const name=stages.get(source)?.name??source;
  const before=edible(pool[name],source);
  const limit=pool===eco.cycles?3.2:5;
- const target=trackHabitat(eco,source,key),f=eco.foodPatches[source];
- const change=Math.max(-before*target.weight/PATCH_COUNT,Math.min(delta,limit-pool[name]));
+ const landing=source==='wrack' && delta>0;
+ if(landing && pool[name]>=limit)return 0;
+ const target=landing?landingCell(eco,key,before,Math.min(delta,limit-pool[name])):trackHabitat(eco,source,key);
+ const f=eco.foodPatches[source];
+ const change=Math.max(-before*(target?.weight??0)/PATCH_COUNT,Math.min(delta,limit-pool[name]));
  if(!change)return 0;
- for(const to of returns[source]??[]){
+ if(target)for(const to of returns[source]??[]){
   const dest=eco.foodPatches[to]??={keys:[],cells:{},sum:0};
   track(dest,key,eco.seed,false,undefined,f);
  }
@@ -189,6 +240,7 @@ export {route as routeFood};
 
 export function mixFood(eco,h,flux){
  const stranding=flux.wrackStranding;
+ finishLandings(eco.foodPatches.wrack,eco.seed);
  route(eco,'detritusPool','sedimentFood',h*flux.washedOut);
  route(eco,'duneNutrients','duneFloraVigor',h*flux.duneUptake);
  route(eco,'swaleNutrients','swaleFloraVigor',h*flux.swaleUptake);
