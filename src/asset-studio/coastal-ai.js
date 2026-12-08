@@ -12,7 +12,7 @@ import {isDuneHunter} from './coastal-dune-hunters.js';
 import {hopperYield,strandMouths} from './coastal-hoppers.js';
 import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduction.js';
 import {predators as hunterProfiles,patrolDistance} from './coastal-predators.js';
-import {bedExposure,swimmerExposure,availability,canHunt,dietFor,bedMeal} from './coastal-diets.js';
+import {bedExposure,swimmerExposure,availability,canHunt,dietFor,bedMeal,sanderlingDiet} from './coastal-diets.js';
 const lifespanDays = {
  ...Object.fromEntries(Object.values(hunterProfiles).map(p=>[p.id,p.lifespan])),
  'sand-gnat': 22, 'kelp-fly': 32, dragonlet: 105, 'beach-hopper': 270,
@@ -938,7 +938,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
    a.sizeScale = 1.0;
   }
  }
- if (!isPlaced && a.guild!=='moleCrabs' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
+ if (!isPlaced && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
   a.reproEnergy = (a.reproEnergy || 0) + dt * 0.065;
   if (a.reproEnergy >= 1.0 && ctx.onBirth) {
    a.reproEnergy = 0;
@@ -2336,7 +2336,8 @@ function aiSanderling(a, dt, ctx, isPlaced, s) {
    const alongVecX = -INLAND_DIR_Z, alongVecZ = INLAND_DIR_X;
    let dirX = 0, dirZ = 0, tgtSpd = 0;
 
-   let nearPrey = null, bestPD2 = 0.45 * 0.45;
+   const search=sanderlingDiet(ctx.ecology,a.foodSector??a.sectorKey);
+   let nearPrey = null, bestPD2 = 0.45 * 0.45, bestCost=Infinity;
    for (const arr of [localMoleCrabs, localSnails, localHoppers]) {
     if (!arr?.length) continue;
     for (let i = 0; i < arr.length; i++) {
@@ -2344,7 +2345,8 @@ function aiSanderling(a, dt, ctx, isPlaced, s) {
      if (!canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1) continue;
      if (p.speciesId === 'marsh-periwinkle' || p.speciesId === 'hermit-crab') continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
-     if (d2 < bestPD2) { bestPD2 = d2; nearPrey = p; }
+     const cost=d2/(search[p.guild]??.1);
+     if (d2 < .45*.45 && cost < bestCost) { bestCost=cost; bestPD2 = d2; nearPrey = p; }
     }
    }
 
@@ -2380,8 +2382,7 @@ function aiSanderling(a, dt, ctx, isPlaced, s) {
       a.stateLabel = `captured ${nearPrey.commonName || 'swash invertebrate'}`;
      } else if (!nearPrey && time >= (a.digestUntil??0) && waterDepth >= -0.08) {
       const effort=grazingEffort(ctx,dt,strandMouths.shorebirds);
-      graze(a, ctx, 'moleCrabs', dt * 0.011,effort);
-      graze(a, ctx, 'bedWorms', dt * 0.004,effort);
+      for(const prey in search)graze(a,ctx,prey,dt*.015*search[prey],effort);
       a.feedTimer = Math.max(a.feedTimer || 0, 0.18);
      }
     }

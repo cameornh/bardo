@@ -817,7 +817,7 @@ export class CoastalEcologySim {
 
  seabirdBalance(guild){return seabirdBalance(this,guild);}
  hunterBalance(guild){return hunterBalance(this,guild);}
- moleCrabBalance(){return crabBalance(this,'moleCrabs',this.moleCrabBudget)+(this.moleCrabBudget.larvae??[]).reduce((sum,c)=>sum+c.mass,0);}
+ moleCrabBalance(){return crabBalance(this,'moleCrabs',this.moleCrabBudget);}
  shrimpBalance(){return crabBalance(this,'seagrassShrimp',this.shrimpBudget);}
  molluskBalance(k){return crabBalance(this,k,this.molluskBudgets[k]);}
  flierBalance(k){return flightBalance(this,k);}

@@ -315,6 +315,7 @@ export class CoastalFaunaSim {
   this.hopperColonies = new Map();
   this.crabColonies = new Map();
   this.moleColonies = new Map();
+  this.coquinaColonies = new Map();
   this.ecology = null;
   this.stimuli = new StimulusField();
   this._lastStreamKey = '';
@@ -368,6 +369,11 @@ export class CoastalFaunaSim {
    39217+Math.round(this.bioHours*2))));
  }
 
+ exchangeCoquinas(hours) {
+  exchangeColonies(this,hours,'coquinaClams',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   54931+Math.round(this.bioHours*2))));
+ }
+
  exchangeGhostCrabs(hours) {
   exchangeColonies(this,hours,'ghostCrabs',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    19073+Math.round(this.bioHours*2))));
@@ -375,7 +381,7 @@ export class CoastalFaunaSim {
 
  populationSnapshot() {
   return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,
-   ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],moleColonies:[...this.moleColonies],
+   ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],moleColonies:[...this.moleColonies],coquinaColonies:[...this.coquinaColonies],
    active:[...this.loadedSectors].map(key=>[key,rememberSector(this,key)])});
  }
 
@@ -395,6 +401,7 @@ export class CoastalFaunaSim {
   this.hopperColonies=new Map(structuredClone(state.hopperColonies??[]));
   this.crabColonies=new Map(structuredClone(state.crabColonies??[]));
   this.moleColonies=new Map(structuredClone(state.moleColonies??[]));
+  this.coquinaColonies=new Map(structuredClone(state.coquinaColonies??[]));
   for(const [key] of state.active){
    const [band,index]=key.split(':');
    this.spawnSector(Number(index),land,band);
@@ -550,6 +557,7 @@ export class CoastalFaunaSim {
   this.hopperColonies = new Map();
   this.crabColonies = new Map();
   this.moleColonies = new Map();
+  this.coquinaColonies = new Map();
   this.ecology = null;
   this.loadedSectors.clear();
   this.sectorRecords.clear();
@@ -1264,6 +1272,7 @@ export class CoastalFaunaSim {
    // 20. Variable Coquina Clam (Donax variabilis) - polymorphic swash filter-feeder
    const coqPal = [[0.78, 0.58, 0.72], [0.84, 0.66, 0.52], [0.88, 0.84, 0.62], [0.68, 0.72, 0.82]];
    const nCoq = nOf('coquina-clam', 0.15);
+   const clamSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+5461));
    for (let i = 0; i < nCoq; i++) {
     const along = lerp(aStart + 1.5, aEnd - 1.5, (i + rng() * 0.85) / Math.max(1, nCoq));
     const d = lerp(-1.2, 1.8, rng());
@@ -1273,7 +1282,7 @@ export class CoastalFaunaSim {
     const col = coqPal[Math.floor(rng() * coqPal.length)];
     pushAgent({
      speciesId: 'coquina-clam', guild: 'coquinaClams', commonName: 'Variable Coquina Clam', scientific: 'Donax variabilis',
-     rank: (i + 0.25) / Math.max(1, nCoq), len, width: len * 0.68, height: len * 0.44,
+     sex:clamSex()<.5?'F':'M',rank: (i + 0.25) / Math.max(1, nCoq), len, width: len * 0.68, height: len * 0.44,
      color: col, accent: [0.92, 0.88, 0.80],
      x, y: y + Math.max(0.0055, len * 0.36), z, bedY: y, homeAlong: along, dOffset: d,
      state: 'swash-emerging', stateLabel: 'migrating tidally in swash',
@@ -1897,6 +1906,7 @@ export class CoastalFaunaSim {
     }
     this.exchangeBeachHoppers(hours);
     this.exchangeMoleCrabs(hours);
+    this.exchangeCoquinas(hours);
     this.exchangeGhostCrabs(hours);
    }
   }

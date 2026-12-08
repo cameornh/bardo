@@ -49,6 +49,8 @@ export function settleCrabs(b,h,q){
 
 export function crabBalance(eco,guild,b){
  let remaining=b.opening-b.waste-b.respiration-b.mortality-b.exports;
+ // Drifting cohorts have left the edible bed but are still in the system.
+ if(b.larvae)for(const cohort of b.larvae)remaining-=cohort.mass;
  for(const meals of [b.background,b.observed])for(const k in meals)remaining+=meals[k];
  for(const losses of [b.catches,b.predators])for(const k in losses)remaining-=losses[k];
  return eco.guilds[guild]-reserve(guild)-remaining;

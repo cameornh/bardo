@@ -4,10 +4,10 @@ import {spendReserve} from './coastal-reproduction.js';
 
 // Accelerated model parameters. One cohort represents one future juvenile.
 // Its tissue is held outside the edible swash stock until it settles or leaves.
-const guild='moleCrabs',id='mole-crab',driftHours=30*24,windowHours=48;
+const windowHours=48;
 
-export function cycleMoleLarvae(sim,coast,hours,randomFor){
- const eco=sim.ecology,budget=eco?.moleCrabBudget;
+export function cycleSwashLarvae(sim,coast,hours,randomFor,guild,{id,driftDays}){
+ const eco=sim.ecology,budget=eco?._residentBudget?.(guild);
  if(!budget)return;
  const now=sim.bioHours;
  const pending=budget.larvae??=[];
@@ -22,7 +22,7 @@ export function cycleMoleLarvae(sim,coast,hours,randomFor){
   const mass=-changeFood(eco,guild,key,-.12*share/PATCH_COUNT);
   if(!(mass>0))continue;
   spendReserve(parent,.24,eco);
-  pending.push({band:c.band,index:c.sectorIdx,readyAt:now+driftHours,mass,maxAge:parent.maxAge,rank:random()});
+  pending.push({band:c.band,index:c.sectorIdx,readyAt:now+driftDays*24,mass,maxAge:parent.maxAge,rank:random()});
  }
  budget.larvae=pending.filter(cohort=>{
   if(now<cohort.readyAt)return true;
