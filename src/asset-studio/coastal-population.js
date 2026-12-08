@@ -1,3 +1,4 @@
+import {feedingCapacity} from './coastal-resident-fish.js';
 import {cycleSwales,swaleWater,growJuvenile,releaseMinnow} from './coastal-swales.js';
 import {marshCover,placeOnStem,returnSnailShell,stemIntact} from './coastal-periwinkles.js';
 import {vacantShells,releaseShell,growHermits,settleHermit} from './coastal-hermits.js';
@@ -10,6 +11,7 @@ import {releaseShrimp,shrimpHabitat,calendarManaged, registerNursery} from './co
 // Swimming crabs compete for food but never donate residents to each other.
 const colonyKey=a=>a.guild==='swimmingCrabs'?a.speciesId:a.guild;
 const colonies={
+ pinfish:{id:'pinfish',ledger:'pinfishColonies'},
  sheepsheadMinnows:{id:'killifish',ledger:'minnowColonies'},
  marshPeriwinkles:{id:'marsh-periwinkle',ledger:'snailColonies'},
  hermitCrabs:{id:'hermit-crab',ledger:'hermitColonies'},
@@ -42,6 +44,7 @@ export function rememberSector(sim, key) {
    a.len,a.width,a.height,a.wingSpan,a.natalSite?.cycle,a.natalIndex,a.sizeScale,a.rank,a.sex];
   if(a.guild==='ghostCrabs'||colonies[a.guild]?.driftDays||a.guild==='swimmingCrabs')row.push(a.clawRight,a.color,a.accent,a.clawTip);
   if(a.guild==='fiddlerCrabs')row.push(a.clawRight,a.color,a.accent,null,a.floodHours,a.alertStage===3);
+  if(a.guild==='pinfish')row.push(a.hypoxiaHours??0);
   if(a.guild==='hermitCrabs')row.push(a.shellFit);
   if(a.guild==='marshPeriwinkles')row.push(a.climb??0);
   if(a.guild==='sheepsheadMinnows')row.push(a.dryHours??0,a.color,a.accent,a.basinX,a.basinZ,!!a.brood);
@@ -139,6 +142,7 @@ export function openSector(sim,key,habitat,create,random) {
   const spec=sites[(slot??0)%sites.length];
   const traits=id==='killifish'?{dryHours:row[17]??0,color:color??spec.color,accent:accent??spec.accent,
    basinX:row[20]??spec.basinX,basinZ:row[21]??spec.basinZ,skipNursery:row[22]===false}
+   :id==='pinfish'?{hypoxiaHours:row[17]??0}
    :id==='hermit-crab'?{shellFit:row[17]??len*sizeScale*1.06}
    :id==='fiddler-crab'
    ?{floodHours:floodHours??0,clawRight:clawRight??spec.clawRight,color:color??spec.color,accent:accent??spec.accent,burrowRadius:width*.85,y:spec.bedY+height*.92}
@@ -199,6 +203,8 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
  if(site.x!=null)Object.assign(a,{x:site.x,z:site.z,bedY:site.bedY,y:site.bedY+a.height*.72,
   homeX:site.x,homeZ:site.z,homeD:site.homeD,vx:0,vy:0,vz:0,speed:0});
  if(a.guild==='marshPeriwinkles')Object.assign(a,{stem:site.stem,climb:0,state:'grazing',stateLabel:'settling along marsh edge'});
+ if(a.guild==='pinfish' && site.x!=null)Object.assign(a,{y:site.y,bedCanopy:undefined,
+  state:site.state,stateLabel:site.stateLabel,fear:0,preyTarget:null});
  if(a.guild==='swimmingCrabs' && site.x!=null)Object.assign(a,{
   homeX:site.homeX,homeZ:site.homeZ,podObj:site.podObj,bedCanopy:undefined,
   state:site.state,stateLabel:site.stateLabel,pelagicSwim:0,alertStage:0,fear:0,preyTarget:null});
@@ -219,11 +225,11 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
 
 function compact(a){
  const {sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
-  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours}=a;
+  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours,hypoxiaHours}=a;
  const pouch=a.brood && {start:a.brood.start,cycle:a.brood.cycle,hatched:a.brood.hatched,
   phase:a.brood.phase,remaining:a.brood.remaining};
  return {pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
-  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours};
+  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours,hypoxiaHours};
 }
 
 function restoreColony(rec,colony){
@@ -352,6 +358,26 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   }
  }
  if(guild==='hermitCrabs')for(const c of coast.values())growHermits(c,hours);
+ if(guild==='pinfish')for(const [key,c] of coast){
+  // Accumulate severe local oxygen debt before any destination can draw donors.
+  // Regional background mortality has already reduced the remaining stock.
+  const eco=sim.ecology,oxygen=eco?.foodAt?.('marineOxygen',key)??1;
+  const count=c.residents.length;
+  if(!count)continue;
+  const stock=eco?.foodAt?.(guild,key)??1;
+  c.residents=c.residents.filter(a=>{
+   if(a.carried)return true;
+   if(stock<=.02)return false;
+   const rate=oxygen<.1?1-oxygen/.1:-2*feedingCapacity(guild,oxygen);
+   a.hypoxiaHours=Math.max(0,(a.hypoxiaHours??0)+hours*rate);
+   return a.hypoxiaHours<(a.lifeStage==='juvenile'?4:9)*(1+.5*a.rank);
+  });
+  const lost=count-c.residents.length;
+  if(lost && stock>.02 && eco){
+   eco.transfer(guild,null,(stock-.02)*lost/count/PATCH_COUNT,0,undefined,key,0,false,true);
+   eco.energyFlow.deaths+=lost;
+  }
+ }
  if(guild==='fiddlerCrabs')updateFlats(sim,coast,hours);
  if(guild==='sheepsheadMinnows')cycleSwales(sim,coast,hours,randomFor);
  else for(const [key,c] of [...coast].sort((a,b)=>a[1].sectorIdx-b[1].sectorIdx)){
@@ -423,7 +449,8 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
   if(skipColonies && finiteColony(guild))continue;
   const fiddler=guild==='fiddlerCrabs',hermit=guild==='hermitCrabs';
   const swimming=guild==='swimmingCrabs',species=swimming?id:guild;
-  const paired=swimming||fiddler||hermit||guild==='marshPeriwinkles';
+  const pinfish=guild==='pinfish';
+  const paired=pinfish||swimming||fiddler||hermit||guild==='marshPeriwinkles';
   const localStock=sim.ecology?.foodAt?.(species,key)??sim.ecology?.guilds[guild]??1;
   const finite=finiteColony(guild),donors=sources.get(species);
   let stock=localStock;
@@ -437,6 +464,13 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
   const supply=foodSupply(sim.ecology,guild,id,key);
   let quality=Math.min(1.4,Math.sqrt(Math.max(0,stock-.02))*supply*habitat);
   let capacity=sites.length * Math.min(1.35,Math.sqrt(quality));
+  let refuge=1;
+  if(pinfish){
+   refuge=Math.max(0,Math.min(1,((sim.ecology?.canopyAt?.(key)??1)-.15)/.85));
+   // Adults forage over bare sediment. Juveniles settle among blades.
+   if(!refuge)for(const group of donors?.values()??[])group.available=group.available.filter(a=>a.lifeStage==='adult');
+   capacity=sites.length*Math.min(1,Math.sqrt(quality))*(.24+.76*refuge);
+  }
   if(swimming){
    const grass=Math.max(0,Math.min(1,((sim.ecology?.canopyAt?.(key)??1)-.15)/.85));
    const oxygen=Math.max(0,Math.min(1,((sim.ecology?.foodAt?.('marineOxygen',key)??1)-.08)/.32));
@@ -500,7 +534,9 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
     father=adults.find(a=>a.sex==='M' && !a.carried);
     // Recruitment represents surviving settlers. A pair pays for one
     // cohort at a time. Recruitment cannot originate from immigrant stock alone.
-    const warmth=Math.max(0,Math.cos(((sim.day??155)-195)*Math.PI/200));
+    // Approximate winter/spring return of pinfish settlers from offshore.
+    const warmth=pinfish?refuge*Math.max(0,Math.cos(((sim.day??155)-52)*2*Math.PI/365))
+     :Math.max(0,Math.cos(((sim.day??155)-195)*Math.PI/200));
     birth=mother && father ? -Math.expm1(-hours*warmth*quality*vacancy/(24*12)):0;
    }
    const occupied=finite ? new Set(residents.map(a=>a.slot)) : null;

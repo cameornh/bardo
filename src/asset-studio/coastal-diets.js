@@ -403,7 +403,7 @@ export function feedingRates(R,N,eco,h,settle=false,grass=eco?.cycles?.seagrassH
 export function foodSupply(eco,guild,id,sector,canopy){
  if(!eco)return 1;
  const diet=dietFor(guild,id);
- const resident=guild==='seagrassShrimp'||id==='bay-scallop'||id==='pinfish';
+ const resident=guild==='seagrassShrimp'||id==='bay-scallop';
  const needsCover=resident||diet?.seagrassShrimp;
  const grass=needsCover && eco.cycles ? canopy??eco.canopyAt?.(sector)??localStock(eco,'seagrassHealth',sector)??1 : 1;
  const supply=feed(eco.resources,eco.guilds,guild,diet,null,eco,sector,0,false,grass,null,eco.cycles?.waterTurbidity)/response(.98);

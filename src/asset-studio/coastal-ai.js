@@ -13,7 +13,7 @@ import {isDuneHunter} from './coastal-dune-hunters.js';
 import {hopperYield,strandMouths} from './coastal-hoppers.js';
 import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduction.js';
 import {predators as hunterProfiles,patrolDistance} from './coastal-predators.js';
-import {shrimpCover,swimmerExposure,availability,canHunt,dietFor,bedMeal,sanderlingDiet} from './coastal-diets.js';
+import {bedExposure,shrimpCover,swimmerExposure,availability,canHunt,dietFor,bedMeal,sanderlingDiet} from './coastal-diets.js';
 const lifespanDays = {
  ...Object.fromEntries(Object.values(hunterProfiles).map(p=>[p.id,p.lifespan])),
  'sand-gnat': 22, 'kelp-fly': 32, dragonlet: 105, 'beach-hopper': 270,
@@ -818,8 +818,12 @@ function graze(a, ctx, source, ration, effort) {
 
 // Blades screen prey near the bed during both search and the final strike.
 function preyExposure(prey,ecology,hunter){
- if(!(prey.y-prey.bedY<.18) || (prey.guild!=='seagrassShrimp' && prey.guild!=='swimmingCrabs'))return 1;
+ if(!(prey.y-prey.bedY<.18) || (prey.guild!=='pinfish' && prey.guild!=='seagrassShrimp' && prey.guild!=='swimmingCrabs'))return 1;
  const grass=prey.bedCanopy??ecology?.canopyAt?.(prey.foodSector,prey.bedY)??ecology?.foodAt?.('seagrassHealth',prey.foodSector)??1;
+ if(prey.guild==='pinfish'){
+  const exposure=bedExposure(grass);
+  return prey.lifeStage==='juvenile'?exposure*exposure:exposure;
+ }
  if(prey.guild==='swimmingCrabs'){
   const stock=ecology?.foodAt?.(prey.guild,prey.foodSector)??ecology?.guilds?.swimmingCrabs??1;
   // Juvenile blue crabs use blade cover. Speckled crabs bury in surf sand.
@@ -856,6 +860,10 @@ export function consumePrey(predator, prey, energyGain, ctx) {
   if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>reach || Math.abs(predator.y-prey.y)>.12)return false;
  }
  if(predator.guild==='dragonlets' && Math.hypot(predator.x-prey.x,predator.y-prey.y,predator.z-prey.z)>.16)return false;
+ if(prey.guild==='pinfish' && hunterProfiles[predator.speciesId] && prey.y-prey.bedY<.18){
+  const reach=.04+predator.len*(predator.sizeScale??1)*.38;
+  if(Math.hypot(predator.x-prey.x,predator.y-prey.y,predator.z-prey.z)>reach*Math.sqrt(preyExposure(prey,ecology)))return false;
+ }
  // An encounter area scales with the square of the strike radius.
  if(prey.guild==='swimmingCrabs' && prey.y-prey.bedY<.18){
   const reach=predator.guild==='rays'?.36:.48;
@@ -949,7 +957,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
 
  // Ontogenetic growth (juvenile -> adult) & bounded energetic reproduction
  if (ctx.elapsedHours === undefined) a.age = (a.age || 0) + dt / 3600;
- const nurseryResident=a.guild==='sheepsheadMinnows'||a.guild==='marshPeriwinkles'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
+ const nurseryResident=a.guild==='pinfish'||a.guild==='sheepsheadMinnows'||a.guild==='marshPeriwinkles'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
  if (!a.natalSite && !nurseryResident && a.lifeStage === 'juvenile' && a.energy > 0.50) {
   a.growth = clamp((a.growth ?? 0.6) + dt * 0.022 * (a.energy - 0.35), 0.2, 1.0);
   a.sizeScale = 0.60 + 0.40 * a.growth;
@@ -959,7 +967,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
    a.sizeScale = 1.0;
   }
  }
- if (!isPlaced && a.guild!=='marshPeriwinkles' && a.guild!=='hermitCrabs' && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
+ if (!isPlaced && a.guild!=='pinfish' && a.guild!=='marshPeriwinkles' && a.guild!=='hermitCrabs' && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
   a.reproEnergy = (a.reproEnergy || 0) + dt * 0.065;
   if (a.reproEnergy >= 1.0 && ctx.onBirth) {
    a.reproEnergy = 0;
