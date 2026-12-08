@@ -12,7 +12,7 @@ import {baitMortality,baitFeedingCost,baitYield,baitfishBalance,baitfishRates,se
 import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
 import {bedSuspension,advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
 import {noteShoreLevel,exposedShare,startCarrion,reserveCarrion,advanceCarrion,carrionBalance} from './coastal-carrion.js';
-import {finiteColony,changeFood,creditMeal,mealChannel,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
+import {crabStock,swimmingSpecies,finiteColony,changeFood,creditMeal,mealChannel,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
 import {localOffset,bedMeal,dietFor,feedingRates,hourlyLocalMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
 import {advanceMigration,initialMigration,visitorStrike} from './coastal-migration.js';
 import {initialOffshore} from './gulf-offshore.js';
@@ -822,7 +822,7 @@ export class CoastalEcologySim {
  molluskBalance(k){return crabBalance(this,k,this.molluskBudgets[k]);}
  flierBalance(k){return flightBalance(this,k);}
  feedFlier(...args){return this.feedLocal(...args);}
- feedLocal(guild,source,sector,requested,effort=1){
+ feedLocal(guild,source,sector,requested,effort=1,crabId){
   if(!(isDuneHunter(guild)||isShoreCrab(guild)||strandMouths[guild]||bedMeal(guild,source)||guild==='kelpFlies'||guild==='dragonlets')||!dietFor(guild)?.[source])return 0;
   const channel=mealChannel(guild);
   if(!sector||!(requested>0)||!(effort>0))return 0;
@@ -840,7 +840,7 @@ export class CoastalEcologySim {
    guild==='seagrassShrimp'?shrimpYield:guild==='swimmingCrabs'?swimmerYield:isHunter(guild)?hunterYield:
    guild==='moleCrabs'?moleYield:(guild==='shorebirds'||isSeabird(guild))?birdYield:
    guild==='beachHoppers'?hopperYield:guild==='ghostCrabs'?crabYield(source):isShoreCrab(guild)?shoreYield:flightYield(guild);
-  const fraction=this.transfer(source,guild,amount,efficiency,undefined,sector,0,true);
+  const fraction=this.transfer(source,guild,amount,efficiency,undefined,sector,0,true,false,crabId);
   if(fraction>0)this.foodPatches[source].cells[sector][channel].limit??=limit;
   return amount/bite*fraction;
  }
@@ -894,6 +894,7 @@ export class CoastalEcologySim {
  }
 
  foodAt(source,sector){
+  if(swimmingSpecies(source))return crabStock(this,source,sector);
   if(source==='reefSwaleFish')return .02+residentFish.reduce((s,k)=>s+(localStock(this,k,sector)-.02),0);
   if(source==='benthicMollusks')return .02+mollusks.reduce((s,k)=>s+(localStock(this,k,sector)-.02),0);
   if(source==='seabirds')return localStock(this,'laughingGulls',sector)+localStock(this,'royalTerns',sector)-.02;
@@ -911,18 +912,18 @@ export class CoastalEcologySim {
 
  // Keep a meal's tissue, excretion and detritus at the feeding site.
  // Conversion fractions are model parameters in normalized stock units.
- _credit(pool,key,amount,sector){
-  if(sector)return changeFood(this,key,sector,amount);
+ _credit(pool,key,amount,sector,crabId){
+  if(sector)return changeFood(this,key,sector,amount,crabId);
   const accepted=Math.min(amount,(pool===this.cycles?3.2:5)-pool[key]);
   pool[key]+=accepted;
   return accepted;
  }
 
- _distribute(amount,consumer,efficiency,sector,reserved=0,marine=false,source='carrion'){
+ _distribute(amount,consumer,efficiency,sector,reserved=0,marine=false,source='carrion',crabId){
   if(consumer==='seabirds')consumer=legacyConsumer(source);
   const flow=this.energyFlow;
   const gain=Object.hasOwn(this.guilds,consumer)
-   ?this._credit(this.guilds,consumer,amount*efficiency,sector):0;
+   ?this._credit(this.guilds,consumer,amount*efficiency,sector,crabId):0;
   // Respired biomass leaves the local food pools, even for visible meals.
   const cost=consumer==='baitfish'?baitFeedingCost:isDuneHunter(consumer)?duneCost:isFlier(consumer)?flightCost:isShoreCrab(consumer)?shoreCost:isResidentFish(consumer)?fishCost:isMollusk(consumer)?molluskCost:consumer==='seagrassShrimp'?shrimpFeedingCost:consumer==='swimmingCrabs'?swimmerFeedingCost:consumer==='moleCrabs'?moleFeedingCost:consumer==='ghostCrabs'?crabFeedingCost:consumer==='beachHoppers'?feedingCost:0;
   const respired=Math.min(Math.max(0,amount-gain-reserved),amount*cost);
@@ -1000,7 +1001,14 @@ export class CoastalEcologySim {
 
  // Events use the solver's stock units and lower bounds. Only biomass
  // actually withdrawn can become tissue or litter. Overflow leaves the patch.
- transfer(source, consumer, requested, efficiency, stage, sector, reserveFraction=0, localMeal=false, submergedDeath=false) {
+ transfer(source, consumer, requested, efficiency, stage, sector, reserveFraction=0, localMeal=false, submergedDeath=false, crabId) {
+  if(swimmingSpecies(source)){
+   // Only local beds resolve species. A named removal must never drain the region.
+   if(!sector)return 0;
+   crabId=source;
+   source='swimmingCrabs';
+  }
+  if(consumer==='swimmingCrabs' && swimmingSpecies(crabId) && this.foodAt(crabId,sector)<=.02)return 0;
   if(consumer==='reefSwaleFish')consumer=source==='swaleLarvae'?'sheepsheadMinnows':'pinfish';
   if(source==='reefSwaleFish')source='pinfish';
   if(consumer==='benthicMollusks')consumer=source==='benthicAlgae'?'marshPeriwinkles':'bayScallops';
@@ -1036,7 +1044,7 @@ export class CoastalEcologySim {
   if (!Object.hasOwn(pool,source) || !(requested > 0)) return 0;
   let amount = Math.min(requested, Math.max(0,pool[source]*units - (insect ? 0 : carrion ? .05 : .02)));
   if(sector && insect)amount=takeStage(this,stageKey,sector,amount,units,consumer==='tigerBeetles'?'beetle':false);
-  else if(sector)amount=-changeFood(this,source,sector,-amount);
+  else if(sector)amount=-changeFood(this,source,sector,-amount,crabId);
   else if((isHunter(source)||this._residentBudget(source)||source==='beachHoppers'||this.seabirdBudgets[source]) && amount===pool[source]-.02)pool[source]=.02;
   else pool[source] -= amount/units;
   if(!(amount>0))return 0;
@@ -1082,7 +1090,7 @@ export class CoastalEcologySim {
   this.energyFlow.carrion+=reserved;
   const marine=submergedDeath||(!consumer && (isMollusk(source)||source==='pinfish'||source==='seagrassShrimp'))||source==='swimmingCrabs'||(source==='moleCrabs' && (!consumer||consumer==='swimmingCrabs')) || (!consumer && (source==='baitfish'||isHunter(source))) || ['seagrassShrimp','pinfish','rays','swimmingCrabs','surfFish','redDrum','spottedSeatrout','southernFlounder','coastalSharks'].includes(consumer)
    && (marineStocks.includes(source)||source==='baitfish'||source==='seagrassShrimp'||isMollusk(source));
-  this._distribute(amount,consumer,efficiency,sector,reserved,marine,stageKey||source);
+  this._distribute(amount,consumer,efficiency,sector,reserved,marine,stageKey||source,crabId);
   return amount / requested;
  }
 
@@ -1201,16 +1209,16 @@ export class CoastalEcologySim {
   return reserved/.008;
  }
 
- recordPredation(predGuild, preyGuild, flux = .02, stage, sector, effort) {
+ recordPredation(predGuild, preyGuild, flux = .02, stage, sector, effort, crabId) {
   if(preyGuild==='benthicMollusks' && predGuild==='cownose-ray')preyGuild='bayScallops';
   if(isMollusk(preyGuild) && !dietFor(predGuild)?.[preyGuild])return 0;
   const fraction = (isDuneHunter(predGuild)||strandMouths[predGuild]||bedMeal(predGuild,preyGuild))&&sector&&effort!==undefined&&dietFor(predGuild)[preyGuild]
-   ?this.feedLocal(predGuild,preyGuild,sector,flux*.018,effort)
+   ?this.feedLocal(predGuild,preyGuild,sector,flux*.018,effort,crabId)
    :predGuild==='dragonlets'&&sector&&dietFor(predGuild)[preyGuild]
    ?this.feedFlier(predGuild,preyGuild,sector,flux*.018)
    :Object.hasOwn(this.migration,predGuild)
    ?visitorStrike(this,predGuild,preyGuild,flux*.018,sector)
-   :this.transfer(preyGuild,predGuild,flux * (stage ? .00045 : .018),predGuild==='swimmingCrabs'?swimmerYield:predGuild==='ghostCrabs'?crabYield(preyGuild):stage ? .4 : isHunter(predGuild)?hunterYield:.35,stage,sector);
+   :this.transfer(preyGuild,predGuild,flux * (stage ? .00045 : .018),predGuild==='swimmingCrabs'?swimmerYield:predGuild==='ghostCrabs'?crabYield(preyGuild):stage ? .4 : isHunter(predGuild)?hunterYield:.35,stage,sector,0,false,false,crabId);
   if(!fraction)return 0;
   this.energyFlow.captures++;
   return fraction;
@@ -1245,7 +1253,7 @@ export class CoastalEcologySim {
   return 0;
  }
 
- recordDeath(guild, cause = 'starvation', terrestrial = false, sector, nutrition=0) {
+ recordDeath(guild, cause = 'starvation', terrestrial = false, sector, nutrition=0, crabId) {
   this.energyFlow.deaths++;
   const share=terrestrial?Math.min(.8,Math.max(0,nutrition)):0;
   const local=sector && GUILD_KEYS.includes(guild);
@@ -1254,7 +1262,7 @@ export class CoastalEcologySim {
    const stock=Math.max(0,this.foodAt(guild,sector)-.02);
    request=this._adultLoss(guild,stock)/(PATCH_COUNT*(localCounts[guild]??1));
   }
-  const amount=request*this.transfer(guild,null,request,0,undefined,sector,share,false,!terrestrial && exposedShare(guild)!=null);
+  const amount=request*this.transfer(guild,null,request,0,undefined,sector,share,false,!terrestrial && exposedShare(guild)!=null,crabId);
   if(local && amount>0)creditMeal(this,guild,sector,amount,24,lossChannel(guild));
   const fraction=amount/.008;
   if(share && fraction)this.energyFlow.carcassRecycle++;

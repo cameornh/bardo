@@ -1,10 +1,14 @@
 import {cycleLarvae} from './coastal-larvae.js';
-import {PATCH_COUNT,finiteColony,relocateResident} from './coastal-food.js';
+import {PATCH_COUNT,swimmingSpecies,finiteColony,relocateResident} from './coastal-food.js';
 import {isFlier} from './coastal-fliers.js';
 import {spendReserve,activeNest} from './coastal-reproduction.js';
 import {foodSupply} from './coastal-diets.js';
 import {releaseShrimp,shrimpHabitat,calendarManaged, registerNursery} from './coastal-nurseries.js';
+// Swimming crabs compete for food but never donate residents to each other.
+const colonyKey=a=>a.guild==='swimmingCrabs'?a.speciesId:a.guild;
 const colonies={
+ 'blue-crab':{id:'blue-crab',ledger:'blueColonies'},
+ 'speckled-crab':{id:'speckled-crab',ledger:'speckledColonies'},
  beachHoppers:{id:'beach-hopper',ledger:'hopperColonies'},
  moleCrabs:{id:'mole-crab',ledger:'moleColonies',driftDays:30},
  coquinaClams:{id:'coquina-clam',ledger:'coquinaColonies',driftDays:14},
@@ -22,7 +26,7 @@ export function rememberSector(sim, key) {
   if (a.sectorKey !== key || a.alive === false) continue;
   const row=[a.speciesId,a.slot,a.age,a.maxAge,a.lifeStage,a.growth,a.energy,a.satiation,
    a.len,a.width,a.height,a.wingSpan,a.natalSite?.cycle,a.natalIndex,a.sizeScale,a.rank,a.sex];
-  if(a.guild==='ghostCrabs'||colonies[a.guild]?.driftDays)row.push(a.clawRight,a.color,a.accent);
+  if(a.guild==='ghostCrabs'||colonies[a.guild]?.driftDays||a.guild==='swimmingCrabs')row.push(a.clawRight,a.color,a.accent,a.clawTip);
   rows.push(row);
  }
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
@@ -38,10 +42,10 @@ export function archiveSector(sim,key) {
   if(!sites?.length)continue;
   // Retain one regional coast of lightweight colonies independently of
   // the full animal archive. Empty rosters are meaningful here.
-  const residents=sim.agents.filter(a=>a.sectorKey===key && a.guild===guild && a.alive!==false).map(compact);
+  const residents=sim.agents.filter(a=>a.sectorKey===key && colonyKey(a)===guild && a.alive!==false).map(compact);
   records.set(key,{hour:sim.bioHours,band:rec.band,sectorIdx:rec.sectorIdx,
-   sites:sites.map(({slot,homeAlong,len,width,height,sex,speciesId,guild,clawRight,color,accent})=>
-    ({slot,homeAlong,len,width,height,sex,speciesId,guild,clawRight,color,accent})),residents});
+   sites:sites.map(({slot,homeAlong,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip})=>
+    ({slot,homeAlong,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip})),residents});
   saved.rows=saved.rows.filter(row=>row[0]!==id);
   if(records.size>PATCH_COUNT){
    const fields=sim.ecology?.foodPatches;
@@ -73,8 +77,8 @@ export function openSector(sim,key,habitat,create,random) {
  }
  if (!saved){
   if(replace.size){
-   rec.nurseries=rec.nurseries?.filter(s=>!replace.has(s.parent.guild));
-   sim.agents=sim.agents.filter(a=>a.sectorKey!==key || !replace.has(a.guild));
+   rec.nurseries=rec.nurseries?.filter(s=>!replace.has(colonyKey(s.parent)));
+   sim.agents=sim.agents.filter(a=>a.sectorKey!==key || !replace.has(colonyKey(a)));
    for(const colony of returning)restoreColony(rec,colony);
   }
   return;
@@ -87,14 +91,16 @@ export function openSector(sim,key,habitat,create,random) {
  // Restore parents first. A year away invalidates last year's nesting window.
  const dependent=[];
  for (const row of saved.rows) {
-  const [id,slot,age,maxAge,lifeStage,growth,energy,satiation,len,width,height,wingSpan,cycle,natalIndex,sizeScale,rank,sex,clawRight,color,accent]=row;
+  const [id,slot,age,maxAge,lifeStage,growth,energy,satiation,len,width,height,wingSpan,cycle,natalIndex,sizeScale,rank,sex,clawRight,color,accent,clawTip]=row;
   const sites=habitat.get(id);
   if (!sites?.length || replace.has(sites[0].guild))continue;
   // The regional solver already settled mortality during the absence.
   // Expire the saved identity without charging the returning viewer again.
   if(age+elapsed>=maxAge)continue;
   const spec=sites[(slot??0)%sites.length];
-  const traits=colonies[spec.guild]?.driftDays?{color:color??spec.color,accent:accent??spec.accent}:id==='ghost-crab'?{clawRight:clawRight??spec.clawRight,color:color??spec.color,
+  const traits=swimmingSpecies(id)
+   ?{color:color??spec.color,accent:accent??spec.accent,clawTip:clawTip??spec.clawTip}
+   :colonies[spec.guild]?.driftDays?{color:color??spec.color,accent:accent??spec.accent}:id==='ghost-crab'?{clawRight:clawRight??spec.clawRight,color:color??spec.color,
    accent:accent??spec.accent,burrowRadius:width*.92,y:spec.bedY+height*.92}:null;
   const a=create({...spec,...traits,sex:sex??spec.sex,slot,age:age+elapsed,maxAge,lifeStage,growth,energy,satiation,
    len,width,height,wingSpan,rank,hasNest:cycle==null && spec.hasNest},true);
@@ -135,13 +141,16 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
  }
  if(!site)return false;
  const a=source.available.pop();
- if(!relocateResident(sim.ecology,a.guild,a.sectorKey,key,source.count))return false;
+ if(!relocateResident(sim.ecology,a.guild,a.sectorKey,key,source.count,a.speciesId))return false;
  source.count--;
  occupied.add(site.slot);
  Object.assign(a,{sectorKey:key,sectorIdx:rec.sectorIdx,foodSector:key,slot:site.slot,
   homeAlong:site.homeAlong,movedHour:sim.bioHours});
  if(site.x!=null)Object.assign(a,{x:site.x,z:site.z,bedY:site.bedY,y:site.bedY+a.height*.72,
   homeX:site.x,homeZ:site.z,homeD:site.homeD,vx:0,vy:0,vz:0,speed:0});
+ if(a.guild==='swimmingCrabs' && site.x!=null)Object.assign(a,{
+  homeX:site.homeX,homeZ:site.homeZ,podObj:site.podObj,bedCanopy:undefined,
+  state:site.state,stateLabel:site.stateLabel,pelagicSwim:0,alertStage:0,fear:0,preyTarget:null});
  if(a.guild==='seagrassShrimp' && site.x!=null)Object.assign(a,{homeX:site.homeX,homeZ:site.homeZ,y:site.y,
   bedCanopy:undefined,tailFlipTimer:0,flipCooldown:0,fear:0,state:site.state,stateLabel:site.stateLabel});
  if(a.guild==='coquinaClams' && site.x!=null)Object.assign(a,{dOffset:site.dOffset,burrowDepth:0,state:'swash-emerging',stateLabel:'tumbling in swash'});
@@ -156,11 +165,11 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
 
 function compact(a){
  const {sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
-  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent}=a;
+  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip}=a;
  const pouch=a.brood && {start:a.brood.start,cycle:a.brood.cycle,hatched:a.brood.hatched,
   phase:a.brood.phase,remaining:a.brood.remaining};
  return {pouch,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
-  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent};
+  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip};
 }
 
 function restoreColony(rec,colony){
@@ -219,14 +228,14 @@ export function exchangeColonies(sim,hours,guild,randomFor){
  if(!coast.size && !colonies[guild].driftDays)return;
  const live=new Set();
  for(const a of sim.agents){
-  if(a.guild!==guild||!coast.get(a.sectorKey)?.rec)continue;
+  if(colonyKey(a)!==guild||!coast.get(a.sectorKey)?.rec)continue;
   live.add(a);
   if(a.alive!==false)coast.get(a.sectorKey).residents.push(a);
  }
  for(const [key,c] of [...coast].sort((a,b)=>a[1].sectorIdx-b[1].sectorIdx)){
   const {band,sectorIdx,sites}=c,random=randomFor(sectorIdx);
   const adjacent=[coast.get(band+':'+(sectorIdx-1)),coast.get(band+':'+(sectorIdx+1))].filter(Boolean);
-  const local={bioHours:sim.bioHours,ecology:sim.ecology,agents:c.residents.concat(...adjacent.map(d=>d.residents))};
+  const local={day:sim.land?.climate?.dayOfYear??155,bioHours:sim.bioHours,ecology:sim.ecology,agents:c.residents.concat(...adjacent.map(d=>d.residents))};
   exchange(local,key,{band,sectorIdx,random,habitat:new Map([[id,sites]])},hours);
   c.residents=local.agents.filter(a=>a.sectorKey===key);
   for(const d of adjacent)d.residents=d.residents.filter(a=>a.sectorKey!==key);
@@ -261,12 +270,13 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
  for(const a of sim.agents) {
   if(a.alive===false || a.natalSite || a.dependent || (skipColonies && finiteColony(a.guild)))continue;
   if(a.sectorKey!==key){
-   if(finiteColony(a.guild) && !colonies[a.guild].attachedDays && sim.ecology?.foodAt && a.band===rec.band && Math.abs(a.sectorIdx-rec.sectorIdx)===1){
-    if(!sources.has(a.guild))sources.set(a.guild,new Map());
-    const donors=sources.get(a.guild);
+   const species=colonyKey(a);
+   if(finiteColony(a.guild) && !colonies[species]?.attachedDays && sim.ecology?.foodAt && a.band===rec.band && Math.abs(a.sectorIdx-rec.sectorIdx)===1){
+    if(!sources.has(species))sources.set(species,new Map());
+    const donors=sources.get(species);
     let group=donors.get(a.sectorKey);
     if(!group){
-     group={index:a.sectorIdx,count:0,available:[],stock:sim.ecology.foodAt(a.guild,a.sectorKey)};
+     group={index:a.sectorIdx,count:0,available:[],stock:sim.ecology.foodAt(species,a.sectorKey)};
      donors.set(a.sectorKey,group);
     }
     group.count++;
@@ -283,8 +293,9 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
  for(const [id,sites] of rec.habitat){
   const guild=sites[0].guild;
   if(skipColonies && finiteColony(guild))continue;
-  const localStock=sim.ecology?.foodAt?.(guild,key)??sim.ecology?.guilds[guild]??1;
-  const finite=finiteColony(guild),donors=sources.get(guild);
+  const swimming=guild==='swimmingCrabs',species=swimming?id:guild;
+  const localStock=sim.ecology?.foodAt?.(species,key)??sim.ecology?.guilds[guild]??1;
+  const finite=finiteColony(guild),donors=sources.get(species);
   let stock=localStock;
   if(finite){
    for(const group of donors?.values()??[]){
@@ -293,8 +304,17 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
    }
   }
   const habitat=guild==='seagrassShrimp'?shrimpHabitat(sim.ecology,key):1;
-  const quality=Math.min(1.4,Math.sqrt(Math.max(0,stock-.02))*foodSupply(sim.ecology,guild,id,key)*habitat);
-  const capacity=sites.length * Math.min(1.35,Math.sqrt(quality));
+  const supply=foodSupply(sim.ecology,guild,id,key);
+  let quality=Math.min(1.4,Math.sqrt(Math.max(0,stock-.02))*supply*habitat);
+  let capacity=sites.length * Math.min(1.35,Math.sqrt(quality));
+  if(swimming){
+   const grass=Math.max(0,Math.min(1,((sim.ecology?.canopyAt?.(key)??1)-.15)/.85));
+   const oxygen=Math.max(0,Math.min(1,((sim.ecology?.foodAt?.('marineOxygen',key)??1)-.08)/.32));
+   const refuge=id==='blue-crab'?.12+.88*grass:1-.2*grass;
+   quality*=oxygen*refuge;
+   // Leave nursery room even in a two-adult surf trough.
+   capacity=(sites.length+1)*Math.min(1,Math.sqrt(2.5*quality));
+  }
   let residents=groups.get(id)??[];
   // Predation can exhaust the tissue pool before every representative
   // disappears. Retire stale residents without charging a second death.
@@ -338,7 +358,16 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
    const migration=breeders && !finite ? Math.min(chance*.32, hours/adults[0].maxAge) : chance*.65;
    const transport=colonies[guild]?.driftDays?Math.min(1.5,.22+2*(sim.ecology?.tide?.waveRunupM??.08)):1;
    const arrival=migration*quality*vacancy*transport;
-   const birth=(local+emergence)*quality*vacancy;
+   let birth=(local+emergence)*quality*vacancy;
+   let mother,father;
+   if(swimming){
+    mother=adults.find(a=>a.sex==='F' && !a.carried);
+    father=adults.find(a=>a.sex==='M' && !a.carried);
+    // Recruitment represents surviving settlers. A pair pays for one
+    // cohort at a time. Recruitment cannot originate from immigrant stock alone.
+    const warmth=Math.max(0,Math.cos(((sim.day??155)-195)*Math.PI/200));
+    birth=mother && father ? -Math.expm1(-hours*warmth*quality*vacancy/(24*12)):0;
+   }
    const occupied=finite ? new Set(residents.map(a=>a.slot)) : null;
    let moved=0;
    for(let i=0;i<sites.length && (finite || sim.agents.length<1800);i++){
@@ -351,12 +380,18 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
      }
      continue;
     }
-    // New crabs need both a funded parent and an unoccupied burrow.
+    // A funded brood needs a free burrow or nursery slot.
     // Keep the same compact birth record whether the coast is visible or away.
-    if(guild==='ghostCrabs'){
-     const parent=adults.find(a=>a.energy>.45);
-     const site=sites.find(s=>!occupied.has(s.slot));
+    if(guild==='ghostCrabs'||swimming){
+     const parent=swimming?mother:adults.find(a=>a.energy>.45);
+     let site=sites.find(s=>!occupied.has(s.slot));
+     if(swimming && !site && !occupied.has(sites.length))site={...sites[0],slot:sites.length};
      if(!site || !parent || n+moved>=capacity)continue;
+     if(swimming){
+      spendReserve(father,.04,sim.ecology);
+      mother=null;
+      site={...site,sex:rec.random()<.5?'M':'F'};
+     }
      spendReserve(parent,.28,sim.ecology);
      occupied.add(site.slot);
      moved++;
@@ -365,14 +400,14 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
       satiation:.6,rank:rec.random(),movedHour:sim.bioHours});
      if(rec.create)materialize(rec,child);
      else sim.agents.push(child);
-     sim.ecology.recordBirth(guild);
+     sim.ecology?.recordBirth(guild);
      continue;
     }
     if(sim.agents.length>=1800)continue;
     const spec=sites[Math.floor(rec.random()*sites.length)];
     if(roll<birth && isFlier(guild)){
      rec.create({...spec,rank:rec.random(),age:0,lifeStage:'adult',growth:1},true);
-     sim.ecology.recordBirth(guild);
+     sim.ecology?.recordBirth(guild);
     }else if(roll<birth){
      const parent=adults.find(a=>a.energy>.45);
      if(!parent)continue;

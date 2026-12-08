@@ -808,7 +808,7 @@ function graze(a, ctx, source, ration, effort) {
  if (!(meal > 0) || a.isPlaced) return;
  const site=a.foodSector??a.sectorKey;
  if(effort!==undefined&&site&&eco?.feedLocal){
-  a.satiation+=meal*eco.feedLocal(a.guild,source,site,meal*.001,effort);
+  a.satiation+=meal*eco.feedLocal(a.guild,source,site,meal*.001,effort,a.speciesId);
   return;
  }
  const available = eco?.transfer?.(source, a.guild, meal * .001, a.guild==='baitfish'?baitYield:isShoreCrab(a.guild)?shoreYield:isResidentFish(a.guild)?fishYield:isMollusk(a.guild)?molluskYield:a.guild==='seagrassShrimp'?shrimpYield:a.guild==='swimmingCrabs'?swimmerYield:a.guild==='moleCrabs'?moleYield:a.guild==='beachHoppers'?hopperYield:isHunter(a.guild)?hunterYield:.28, undefined, a.foodSector) ?? 1;
@@ -821,6 +821,10 @@ function preyExposure(prey,ecology,hunter){
  const grass=prey.bedCanopy??ecology?.canopyAt?.(prey.foodSector,prey.bedY)??ecology?.foodAt?.('seagrassHealth',prey.foodSector)??1;
  if(prey.guild==='swimmingCrabs'){
   const stock=ecology?.foodAt?.(prey.guild,prey.foodSector)??ecology?.guilds?.swimmingCrabs??1;
+  // Juvenile blue crabs use blade cover. Speckled crabs bury in surf sand.
+  const cover=Math.max(0,Math.min(1,(grass-.15)/.85));
+  if(prey.speciesId==='blue-crab')return swimmerExposure(stock,grass)*(1-cover*(prey.lifeStage==='juvenile'?.65:.32));
+  if(prey.speciesId==='speckled-crab')return swimmerExposure(stock,.15)*(prey.state==='hiding'?.55:1);
   return swimmerExposure(stock,grass);
  }
  // The live predator has already located an individual. Only the blades
@@ -861,7 +865,8 @@ export function consumePrey(predator, prey, energyGain, ctx) {
   :predator.guild==='swimmingCrabs'?.25/bedMouths.swimmingCrabs
   :isDuneHunter(predator.guild) && !insect ? 1/duneMouths[predator.guild]
   :bedMeal(predator.guild,prey.guild)?.1:undefined;
- const fraction=ecology?.recordPredation?.(predator.guild,insect?prey.kind:prey.guild,energyGain,stage,prey.foodSector??prey.sectorKey??predator.foodSector,effort)??1;
+ const fraction=ecology?.recordPredation?.(predator.guild,insect?prey.kind:prey.guild,energyGain,stage,prey.foodSector??prey.sectorKey??predator.foodSector,effort,
+  prey.guild==='swimmingCrabs'?prey.speciesId:predator.speciesId)??1;
  if(!(fraction>0))return false;
  energyGain*=fraction;
  predator.digestUntil=time+2+energyGain*12;
@@ -934,7 +939,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
 
  // Ontogenetic growth (juvenile -> adult) & bounded energetic reproduction
  if (ctx.elapsedHours === undefined) a.age = (a.age || 0) + dt / 3600;
- const nurseryResident=!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
+ const nurseryResident=a.guild==='swimmingCrabs'||!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
  if (!a.natalSite && !nurseryResident && a.lifeStage === 'juvenile' && a.energy > 0.50) {
   a.growth = clamp((a.growth ?? 0.6) + dt * 0.022 * (a.energy - 0.35), 0.2, 1.0);
   a.sizeScale = 0.60 + 0.40 * a.growth;
@@ -944,7 +949,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
    a.sizeScale = 1.0;
   }
  }
- if (!isPlaced && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
+ if (!isPlaced && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
   a.reproEnergy = (a.reproEnergy || 0) + dt * 0.065;
   if (a.reproEnergy >= 1.0 && ctx.onBirth) {
    a.reproEnergy = 0;

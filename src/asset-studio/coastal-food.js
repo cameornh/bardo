@@ -105,15 +105,40 @@ function track(f,key,seed,wrack=false,protectedKeys,driver){
 
 // A moving representative carries its share of the source population.
 // Both weights use the same regional mean, so no regional flux is due.
-export const finiteColony=guild=>guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||guild==='coquinaClams'||guild==='bayScallops'||guild==='seagrassShrimp';
+export const finiteColony=guild=>guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||guild==='coquinaClams'||guild==='bayScallops'||guild==='seagrassShrimp'||guild==='swimmingCrabs';
 
-export function relocateResident(eco,guild,from,to,count){
+// Resolve two species inside each swimming-crab cell. Regional background
+// turnover scales both shares together. Only a named event changes the mix.
+// Unvisited Gulf beds start at the generated 3:2 ratio, bays have blue crabs.
+export const swimmingSpecies=id=>id==='blue-crab'||id==='speckled-crab';
+function crabShare(cell,key,id){
+ const blue=cell?.blueShare??(key?.startsWith('bay:')?1:.6);
+ return id==='blue-crab'?blue:1-blue;
+}
+function adjustShare(cell,key,id,total,delta){
+ const next=total+delta;
+ const amount=total*crabShare(cell,key,id)+delta;
+ const share=next<=0||amount<=1e-13*next?0:Math.min(1,amount/next);
+ cell.blueShare=id==='blue-crab'?share:1-share;
+}
+export function crabStock(eco,id,key){
+ const cell=eco.foodPatches.swimmingCrabs?.cells[key];
+ return .02+edible(localStock(eco,'swimmingCrabs',key),'swimmingCrabs')*crabShare(cell,key,id);
+}
+
+export function relocateResident(eco,guild,from,to,count,id){
  const mean=edible(eco.guilds[guild],guild);
  if(!mean || from===to || !(count>=1))return 0;
  const f=eco.foodPatches[guild]??={keys:[],cells:{},sum:0};
  const ends=[from,to];
  const source=track(f,from,eco.seed,false,ends),dest=track(f,to,eco.seed,false,ends);
- const share=source.weight/count;
+ const named=guild==='swimmingCrabs' && swimmingSpecies(id);
+ const share=source.weight*(named?crabShare(source,from,id):1)/count;
+ if(!share)return 0;
+ if(named){
+  adjustShare(source,from,id,source.weight,-share);
+  adjustShare(dest,to,id,dest.weight,share);
+ }
  source.weight-=share;
  dest.weight+=share;
  return share*mean/PATCH_COUNT;
@@ -201,7 +226,7 @@ function finishLandings(f,seed){
 
 // Signed regional units. Change only this cell's absolute balance, then
 // renormalize its neighbours so a meal cannot reduce their food as well.
-export function changeFood(eco,source,key,delta){
+export function changeFood(eco,source,key,delta,id){
  const pool=poolFor(eco,source);
  if(!key||!delta||!pool)return 0;
  const name=stages.get(source)?.name??source;
@@ -211,7 +236,10 @@ export function changeFood(eco,source,key,delta){
  if(landing && pool[name]>=limit)return 0;
  const target=landing?landingCell(eco,key,before,Math.min(delta,limit-pool[name])):trackHabitat(eco,source,key);
  const f=eco.foodPatches[source];
- const change=Math.max(-before*(target?.weight??0)/PATCH_COUNT,Math.min(delta,limit-pool[name]));
+ const named=source==='swimmingCrabs' && swimmingSpecies(id);
+ const total=before*(target?.weight??0)/PATCH_COUNT;
+ const change=Math.max(-total*(named?crabShare(target,key,id):1),Math.min(delta,limit-pool[name]));
+ if(named && change)adjustShare(target,key,id,total,change);
  if(!change)return 0;
  if(target)for(const to of returns[source]??[]){
   const dest=eco.foodPatches[to]??={keys:[],cells:{},sum:0};
@@ -364,6 +392,25 @@ export function mixFood(eco,h,flux){
    // Founding an extinct colony requires an actual migrant.
    c.next=finiteColony(source) && !c.weight ? 0 : c.weight+exchange*((near+1)*.5-c.weight);
    landings+=.2+1.6*c.load;
+  }
+  // Population-only runs have no individual rosters. Found an empty bed
+  // only from a tracked, occupied neighbour. Read opening weights so arrivals
+  // cannot travel a second stretch during this step.
+  if(source==='swimmingCrabs' && !eco.individualCrabExchange){
+   for(const key of f.keys){
+    const c=f.cells[key];
+    if(c.weight>0)continue;
+    let incoming=0,blue=0;
+    for(const k of [c.left,c.right]){
+     const donor=f.cells[k];
+     if(!donor?.weight)continue;
+     const moved=Math.min(donor.next,.25*exchange*donor.weight);
+     donor.next-=moved;
+     incoming+=moved;
+     blue+=moved*crabShare(donor,k,'blue-crab');
+    }
+    if(incoming){c.next=incoming;c.blueShare=blue/incoming;}
+   }
   }
   // Reserve the same average inflow for unresolved sectors. Normalize even
   // when every tracked sector happens to have a heavy landing.

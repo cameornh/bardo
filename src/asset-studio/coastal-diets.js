@@ -8,7 +8,7 @@ import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
 import {isHunter,hunterTurnover} from './coastal-hunter-budget.js';
 import {predators,hunterSpecies} from './coastal-predators.js';
 import {nectarMass} from './coastal-dunes.js';
-import {finiteColony,trackHabitat,localStock,mealChannel,paidIntake,PATCH_COUNT} from './coastal-food.js';
+import {swimmingSpecies,finiteColony,trackHabitat,localStock,mealChannel,paidIntake,PATCH_COUNT} from './coastal-food.js';
 // Relative diet shares. Species sharing a regional stock can use different foods.
 // Each species in a shared group contributes equally to the regional average.
 const diets = {
@@ -425,7 +425,8 @@ export function canHunt(a,p,eco){
   return (a.guild==='racerunners'||(a.guild==='tigerBeetles' && !p.adult)) && p.present && p.y-p.bed<.09 && localStock(eco,p.kind+(p.adult?'.adults':'.nymphs'),p.foodSector)>0;
  if(!p.guild || !a.guild)return true;
  const prey=p.guild==='benthicMollusks'?'bayScallops':p.guild;
- const stock=eco?.foodAt?.(prey,p.foodSector??p.sectorKey)??eco?.guilds?.[prey]??1;
+ const stockKey=prey==='swimmingCrabs' && swimmingSpecies(p.speciesId)?p.speciesId:prey;
+ const stock=eco?.foodAt?.(stockKey,p.foodSector??p.sectorKey)??eco?.guilds?.[prey]??1;
 
  return !!dietFor(a.guild,a.speciesId)?.[prey] && stock>.02;
 }
