@@ -298,13 +298,13 @@ class Resident {
 
 export class CoastalFaunaSim {
  // The ecology-only solver moves tissue. With individual colonies attached
- // the half-hour exchange moves each crab and its tissue in one transaction.
+ // the half-hour exchange moves each animal and its tissue in one transaction.
  get ecology(){return this._ecology;}
  set ecology(value){
   if(this._ecology===value)return;
-  if(this._ecology)this._ecology.individualCrabExchange=false;
+  if(this._ecology)this._ecology.individualExchange=false;
   this._ecology=value;
-  if(value)value.individualCrabExchange=true;
+  if(value)value.individualExchange=true;
  }
 
  constructor(seed = 2187) {
@@ -331,6 +331,7 @@ export class CoastalFaunaSim {
   this.coquinaColonies = new Map();
   this.scallopColonies = new Map();
   this.snailColonies = new Map();
+  this.baitSchools = new Map();
   this.pinfishColonies = new Map();
   this.hermitColonies = new Map();
   this.fiddlerColonies = new Map();
@@ -397,6 +398,11 @@ export class CoastalFaunaSim {
    74573+Math.round(this.bioHours*2))));
  }
 
+ exchangeBaitfish(hours) {
+  exchangeColonies(this,hours,'baitfish',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   81973+Math.round(this.bioHours*2))));
+ }
+
  exchangePinfish(hours) {
   exchangeColonies(this,hours,'pinfish',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    81239+Math.round(this.bioHours*2))));
@@ -449,6 +455,7 @@ export class CoastalFaunaSim {
   return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,
    ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],moleColonies:[...this.moleColonies],coquinaColonies:[...this.coquinaColonies],
    snailColonies:[...this.snailColonies],
+   baitSchools:[...this.baitSchools],
    pinfishColonies:[...this.pinfishColonies],
    hermitColonies:[...this.hermitColonies],
    fiddlerColonies:[...this.fiddlerColonies],
@@ -477,6 +484,7 @@ export class CoastalFaunaSim {
   this.coquinaColonies=new Map(structuredClone(state.coquinaColonies??[]));
   this.scallopColonies=new Map(structuredClone(state.scallopColonies??[]));
   this.snailColonies=new Map(structuredClone(state.snailColonies??[]));
+  this.baitSchools=new Map(structuredClone(state.baitSchools??[]));
   this.pinfishColonies=new Map(structuredClone(state.pinfishColonies??[]));
   this.hermitColonies=new Map(structuredClone(state.hermitColonies??[]));
   this.fiddlerColonies=new Map(structuredClone(state.fiddlerColonies??[]));
@@ -493,6 +501,7 @@ export class CoastalFaunaSim {
  }
 
  syncCalendar(land=this.land){
+  syncArchivedBroods(this,land,this.baitSchools,'baitfish');
   syncArchivedBroods(this,land,this.shrimpColonies,'grass-shrimp');
   syncArchivedBroods(this,land,this.minnowColonies,'killifish');
   syncNurseries(this,land,(site,i)=>{
@@ -645,6 +654,7 @@ export class CoastalFaunaSim {
   this.coquinaColonies = new Map();
   this.scallopColonies = new Map();
   this.snailColonies = new Map();
+  this.baitSchools = new Map();
   this.pinfishColonies = new Map();
   this.hermitColonies = new Map();
   this.fiddlerColonies = new Map();
@@ -757,6 +767,7 @@ export class CoastalFaunaSim {
   const habitat = new Map();
   const finishSector = () => openSector(this,secKey,habitat,pushAgent,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1)));
   const snailSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8191));
+  const baitSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8021));
   const pinfishSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8011));
   const hermitSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8717));
   const crabSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+9757));
@@ -766,6 +777,10 @@ export class CoastalFaunaSim {
     spec.sex=snailSex()<.5?'F':'M';
     anchorSnail(spec,land,habitatTiles,this);
     spec.homeAlong=alongFromWorld(spec.x,spec.z);
+   }
+   if(!returning && spec.guild==='baitfish'){
+    spec.homeAlong=alongFromWorld(spec.x,spec.z);
+    spec.sex=baitSex()<.5?'F':'M';
    }
    if(!returning && spec.guild==='pinfish'){
     spec.homeAlong=alongFromWorld(spec.x,spec.z);
@@ -2030,6 +2045,7 @@ export class CoastalFaunaSim {
     this.exchangeMinnows(hours);
     this.exchangeGrassShrimp(hours);
     this.exchangePeriwinkles(hours);
+    this.exchangeBaitfish(hours);
     this.exchangePinfish(hours);
     this.exchangeHermits(hours);
     this.exchangeFiddlers(hours);

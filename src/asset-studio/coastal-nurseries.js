@@ -42,10 +42,10 @@ function nestClutch(x,z,plan,land){
 
 export function registerNursery(rec,a,land,water){
  const plan=broods[a.speciesId];
- if(!plan || (plan.type==='nest' && !a.hasNest) || (['pouch','brooding','attached','buried'].includes(plan.type) && a.sex==='M'))return;
+ if(!plan || (plan.type==='nest' && !a.hasNest) || (['pouch','brooding','attached','buried','pelagic'].includes(plan.type) && a.sex==='M'))return;
  const sites=rec.nurseries??=[];
  if(sites.some(s=>s.parent.speciesId===a.speciesId))return;
- const seed=(plan.type==='brooding'||plan.type==='attached')?shrimpSeed(a):(Math.sin(a.phase*73.23+a.rank*19.11)*43758.5453)%1;
+ const seed=(plan.type==='brooding'||plan.type==='attached'||plan.type==='pelagic')?shrimpSeed(a):(Math.sin(a.phase*73.23+a.rank*19.11)*43758.5453)%1;
  const x=plan.type==='attached'?a.basinX??a.x:a.nestX??a.x;
  const z=plan.type==='attached'?a.basinZ??a.z:a.nestZ??a.z,bed=land.height(x,z),sea=land.climate?.seaLevelOffset??0;
  if(plan.type==='attached' && bed>=(water??sea)-.08)return;
@@ -99,7 +99,7 @@ export function syncArchivedBroods(sim,land,colonies,id){
   const site={plan,parent,start:plan.start+Math.floor(Math.abs(shrimpSeed(parent))*plan.spread),
    cycle:-1,phase:'inactive',...parent.pouch,children:c.residents.filter(a=>a.dependent)};
   for(const child of site.children)child.natalSite=site;
-  const proxy={land,swaleLevel:sim.swaleLevel,agents:c.residents,ecology:sim.ecology,sectorRecords:[{nurseries:[site]}]};
+  const proxy={land,swaleLevel:sim.swaleLevel,agents:c.residents,ecology:sim.ecology,sectorRecords:[{nurseries:[site],capacity:c.sites.length}]};
   syncNurseries(proxy,land,()=>({...parent,pouch:null,natalSite:site,age:0,lifeStage:'juvenile'}));
   const {start,cycle,phase,hatched,remaining}=site;
   parent.pouch={start,cycle,phase,hatched,remaining};
@@ -118,6 +118,7 @@ export function hatchSupply(eco,parent){
   return shrimpHabitat(eco,sector)*foodSupply(eco,parent.guild,parent.speciesId,sector);
  }
  if(parent.speciesId!=='baitfish'||!eco?.foodAt)return foodSupply(eco,parent.guild,parent.speciesId,sector);
+ if(eco.foodAt('baitfish',sector)<=.02)return 0;
  return firstFeeding(eco.foodAt('plankton',sector),eco.foodAt('marineOxygen',sector));
 }
 
@@ -148,7 +149,7 @@ export function syncNurseries(sim,land,makeYoung){
      a.targetAge=undefined;
      a.growth=1;
      if(s.plan.type==='brooding')releaseShrimp(a);
-     if(s.plan.type==='attached')releaseMinnow(a,s.parent.len);
+     if(s.plan.type==='attached'||s.plan.type==='pelagic')releaseMinnow(a,s.parent.len);
      a.state='foraging';
      a.stateLabel='independent juvenile';
     }
@@ -156,7 +157,7 @@ export function syncNurseries(sim,land,makeYoung){
     s.children=[];
    }
    if(phase!=='inactive'&&cycle!==s.cycle){
-    if(s.plan.type==='brooding'||s.plan.type==='attached'){
+    if(s.plan.type==='brooding'||s.plan.type==='attached'||s.plan.type==='pelagic'){
      const p=s.parent;
      const attached=s.plan.type==='attached';
      const wet=!attached || land.height(p.basinX,p.basinZ)<swaleWater(sim)-.08;
@@ -180,10 +181,17 @@ export function syncNurseries(sim,land,makeYoung){
     const survivors=Math.floor((s.remaining??s.plan.count)*survival+(parent.rank??.5)%1);
     for(let i=0;i<survivors && sim.agents.length<1800;i++){
      const a=makeYoung(s,i);
-     if(s.plan.type==='brooding'||s.plan.type==='attached'){
+     if(s.plan.type==='brooding'||s.plan.type==='attached'||s.plan.type==='pelagic'){
       const slots=new Set(sim.agents.filter(b=>b.guild===parent.guild && b.sectorKey===parent.sectorKey).map(b=>b.slot));
       let slot=0;
       while(slots.has(slot))slot++;
+      if(s.plan.type==='pelagic'){
+       // Keep young with the parent's school without overwriting an adult slot.
+       const stride=rec.habitat?.get('baitfish')?.length??rec.capacity;
+       slot=parent.slot%stride;
+       while(slots.has(slot))slot+=stride;
+       Object.assign(a,{natalIndex:i,shortageHours:0});
+      }
       if(s.plan.type==='attached'){
        slot=parent.slot;
        while(slots.has(slot))slot+=bedMouths.sheepsheadMinnows;

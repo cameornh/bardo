@@ -105,7 +105,7 @@ function track(f,key,seed,wrack=false,protectedKeys,driver){
 
 // A moving representative carries its share of the source population.
 // Both weights use the same regional mean, so no regional flux is due.
-export const finiteColony=guild=>guild==='pinfish'||guild==='sheepsheadMinnows'||guild==='marshPeriwinkles'||guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||guild==='coquinaClams'||guild==='bayScallops'||guild==='seagrassShrimp'||guild==='swimmingCrabs';
+export const finiteColony=guild=>guild==='baitfish'||guild==='pinfish'||guild==='sheepsheadMinnows'||guild==='marshPeriwinkles'||guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||guild==='coquinaClams'||guild==='bayScallops'||guild==='seagrassShrimp'||guild==='swimmingCrabs';
 
 // Resolve two species inside each swimming-crab cell. Regional background
 // turnover scales both shares together. Only a named event changes the mix.
@@ -380,6 +380,8 @@ export function mixFood(eco,h,flux){
  route(eco,'wrack','beachHoppers',h*flux.hoppers.assimilation,flux.unseenMeals?.beachHoppers?.wrack);
  for(const source in eco.foodPatches){
   const f=eco.foodPatches[source],rest=background(f);
+  // Population-only trials have a regional shelf but no individual schools.
+  const needDonor=source==='baitfish'?eco.individualExchange:finiteColony(source);
   const exchange=-Math.expm1(-(mixing[source]??(Object.hasOwn(reserves,source) ? .12 : .55))*h);
   const influx=source==='wrack'?Math.min(1,h*stranding/Math.max(1e-9,edible(eco.resources.wrack))):0;
   // Jacobi exchange along each coast. Unresolved neighbours draw from the
@@ -390,13 +392,13 @@ export function mixFood(eco,h,flux){
    const near=((f.cells[c.left]?.weight??rest)+(f.cells[c.right]?.weight??rest))*.5;
    // Background mixing represents redistribution within occupied habitat.
    // Founding an extinct colony requires an actual migrant.
-   c.next=finiteColony(source) && !c.weight ? 0 : c.weight+exchange*((near+1)*.5-c.weight);
+   c.next=needDonor && !c.weight ? 0 : c.weight+exchange*((near+1)*.5-c.weight);
    landings+=.2+1.6*c.load;
   }
   // Population-only runs have no individual rosters. Found an empty bed
   // only from a tracked, occupied neighbour. Read opening weights so arrivals
   // cannot travel a second stretch during this step.
-  if(source==='swimmingCrabs' && !eco.individualCrabExchange){
+  if(source==='swimmingCrabs' && !eco.individualExchange){
    for(const key of f.keys){
     const c=f.cells[key];
     if(c.weight>0)continue;
