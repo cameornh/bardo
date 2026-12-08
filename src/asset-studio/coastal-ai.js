@@ -1,3 +1,4 @@
+import {climbStem,marshCover,stemIntact} from './coastal-periwinkles.js';
 import {takeBite} from './coastal-carrion.js';
 import {insectMass} from './coastal-insects.js';
 import {isFlier,gnatsPerSector,fliesPerSector} from './coastal-fliers.js';
@@ -839,8 +840,9 @@ const duneMouths={racerunners:2,tigerBeetles:5};
 // The last few centimetres of wet bank are within claw reach. Horizontal
 // proximity alone would allow a swimming crab to catch prey above a ledge.
 function canReachFlat(a,p,ctx){
- if(p.guild!=='fiddlerCrabs'||a.guild!=='swimmingCrabs')return true;
+ if(a.guild!=='swimmingCrabs' || (p.guild!=='fiddlerCrabs' && p.guild!=='marshPeriwinkles'))return true;
  const water=ctx.seaLevel??ctx.ecology?.tide?.effectiveDatumM??0;
+ if(p.guild==='marshPeriwinkles' && (a.speciesId==='speckled-crab' || (p.y??water)>water+.025))return false;
  return (p.bedY??p.y??water)<=water+.025 && Math.abs((p.y??water)-(a.y??water))<.14;
 }
 
@@ -947,7 +949,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
 
  // Ontogenetic growth (juvenile -> adult) & bounded energetic reproduction
  if (ctx.elapsedHours === undefined) a.age = (a.age || 0) + dt / 3600;
- const nurseryResident=a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
+ const nurseryResident=a.guild==='marshPeriwinkles'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
  if (!a.natalSite && !nurseryResident && a.lifeStage === 'juvenile' && a.energy > 0.50) {
   a.growth = clamp((a.growth ?? 0.6) + dt * 0.022 * (a.energy - 0.35), 0.2, 1.0);
   a.sizeScale = 0.60 + 0.40 * a.growth;
@@ -957,7 +959,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
    a.sizeScale = 1.0;
   }
  }
- if (!isPlaced && a.guild!=='hermitCrabs' && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
+ if (!isPlaced && a.guild!=='marshPeriwinkles' && a.guild!=='hermitCrabs' && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
   a.reproEnergy = (a.reproEnergy || 0) + dt * 0.065;
   if (a.reproEnergy >= 1.0 && ctx.onBirth) {
    a.reproEnergy = 0;
@@ -3510,19 +3512,22 @@ function aiGrassShrimp(a, dt, ctx, isPlaced, s) {
 
 // ---------------- SALTMARSH PERIWINKLE (Littoraria irrorata — Tidal & predator climber) ----------------
 function aiMarshPeriwinkle(a, dt, ctx, isPlaced, s) {
- const {time, land, sea, ecology, stimuli, seaLevel, nearList, fiddlers, waterHeightAtFn} = ctx;
+ const {time, land, sea, ecology, stimuli, seaLevel, nearList, waterHeightAtFn} = ctx;
  const {prevYaw} = s;
  const localW = _localW;
  const localSwimmingCrabs = nearList ? nearList('swimmingCrabs', a) : ctx.swimmingCrabs;
-  const localFid = nearList ? nearList('fiddlers', a) : fiddlers;
-  const crabThreatList = localSwimmingCrabs && localFid ? localSwimmingCrabs.concat(localFid) : (localSwimmingCrabs || localFid);
-  const sense = stimuli ? stimuli.senseThreat(a, crabThreatList, seaLevel) : {threat: 0};
+  const sense = stimuli ? stimuli.senseThreat(a, localSwimmingCrabs??[], seaLevel) : {threat: 0};
   const waterY = waterHeightAtFn(sea, land, a.x, a.z);
   const bed = land.height(a.x, a.z);
   const risingWater = waterY - bed > -0.025;
   if (sense.threat > 0.25) a.fear = Math.min(1, Math.max(a.fear, sense.threat * 1.1));
 
-  if ((risingWater || a.fear > 0.30 || sense.nearDist < 1.2) && !isPlaced) {
+  const threat=a.fear>.30 || sense.nearDist<1.2;
+  const cover=stemIntact(a.stem,ctx.marshStand)?marshCover(ecology,a.sectorKey):0;
+  const onStem=!isPlaced && climbStem(a,waterY,bed,cover,dt,threat);
+  if(onStem){
+   a.pitch=1.2;
+  } else if ((risingWater || threat) && !isPlaced) {
    const e = 0.25;
    const gx = (land.height(a.x + e, a.z) - land.height(a.x - e, a.z)) / (2 * e);
    const gz = (land.height(a.x, a.z + e) - land.height(a.x, a.z - e)) / (2 * e);
@@ -3539,7 +3544,9 @@ function aiMarshPeriwinkle(a, dt, ctx, isPlaced, s) {
    a.stateLabel = 'sealed in shell during gale winds';
   } else {
    const ang = time * 0.14 + (a.phase || 0);
-   smoothSteer(a, a.yaw + Math.sin(ang) * 0.35, dt, {maxYawRate: 1.2, yawAccel: 3.0, targetSpeed: 0.012, speedRate: 4.0});
+   const home=cover>0 && Math.hypot(a.x-a.stem.x,a.z-a.stem.z)>.05;
+   const yaw=home?Math.atan2(a.stem.z-a.z,a.stem.x-a.x):a.yaw+Math.sin(ang)*.35;
+   smoothSteer(a, yaw, dt, {maxYawRate: 1.2, yawAccel: 3.0, targetSpeed: 0.012, speedRate: 4.0});
    a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
    a.x += a.vx * dt; a.z += a.vz * dt;
    grazeDiet(a, ctx, dt * 0.025, dt);
@@ -3550,8 +3557,8 @@ function aiMarshPeriwinkle(a, dt, ctx, isPlaced, s) {
  const sup = cachedGroundSupport(a, land, Math.max(0.03, (a.len || 0.019) * scSz * 1.4));
  a.bedY = sup;
  const effH = (a.height || 0.015) * scSz;
- a.y = sup + Math.max(0.007, effH * 0.62);
- a.pitch = 0.05;
+ a.y = sup + Math.max(0.007, effH * 0.62) + (onStem?a.climb||0:0);
+ if(!onStem)a.pitch = 0.05;
  a.yawRate = wrapAngle(a.yaw - prevYaw) / Math.max(1e-3, dt);
 }
 

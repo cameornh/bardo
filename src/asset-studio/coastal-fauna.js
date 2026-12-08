@@ -1,3 +1,4 @@
+import {anchorSnail,returnSnailShell} from './coastal-periwinkles.js';
 import {releaseShell} from './coastal-hermits.js';
 import {exposedShare,carcassPortions,addRemains,advanceRemains,prioritizeRemains} from './coastal-carrion.js';
 import {strandMouths} from './coastal-hoppers.js';
@@ -328,6 +329,7 @@ export class CoastalFaunaSim {
   this.moleColonies = new Map();
   this.coquinaColonies = new Map();
   this.scallopColonies = new Map();
+  this.snailColonies = new Map();
   this.hermitColonies = new Map();
   this.fiddlerColonies = new Map();
   this.blueColonies = new Map();
@@ -386,6 +388,11 @@ export class CoastalFaunaSim {
    39217+Math.round(this.bioHours*2))));
  }
 
+ exchangePeriwinkles(hours) {
+  exchangeColonies(this,hours,'marshPeriwinkles',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   74573+Math.round(this.bioHours*2))));
+ }
+
  exchangeHermits(hours) {
   exchangeColonies(this,hours,'hermitCrabs',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    72167+Math.round(this.bioHours*2))));
@@ -427,6 +434,7 @@ export class CoastalFaunaSim {
  populationSnapshot() {
   return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,
    ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],moleColonies:[...this.moleColonies],coquinaColonies:[...this.coquinaColonies],
+   snailColonies:[...this.snailColonies],
    hermitColonies:[...this.hermitColonies],
    fiddlerColonies:[...this.fiddlerColonies],
    blueColonies:[...this.blueColonies],speckledColonies:[...this.speckledColonies],
@@ -452,6 +460,7 @@ export class CoastalFaunaSim {
   this.moleColonies=new Map(structuredClone(state.moleColonies??[]));
   this.coquinaColonies=new Map(structuredClone(state.coquinaColonies??[]));
   this.scallopColonies=new Map(structuredClone(state.scallopColonies??[]));
+  this.snailColonies=new Map(structuredClone(state.snailColonies??[]));
   this.hermitColonies=new Map(structuredClone(state.hermitColonies??[]));
   this.fiddlerColonies=new Map(structuredClone(state.fiddlerColonies??[]));
   this.blueColonies=new Map(structuredClone(state.blueColonies??[]));
@@ -615,6 +624,7 @@ export class CoastalFaunaSim {
   this.moleColonies = new Map();
   this.coquinaColonies = new Map();
   this.scallopColonies = new Map();
+  this.snailColonies = new Map();
   this.hermitColonies = new Map();
   this.fiddlerColonies = new Map();
   this.blueColonies = new Map();
@@ -723,10 +733,16 @@ export class CoastalFaunaSim {
   const habitatTiles=new Map();
   const habitat = new Map();
   const finishSector = () => openSector(this,secKey,habitat,pushAgent,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1)));
+  const snailSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8191));
   const hermitSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8717));
   const crabSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+9757));
   const shrimpSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8157));
   const pushAgent = (spec, returning=false) => {
+   if(!returning && spec.guild==='marshPeriwinkles'){
+    spec.sex=snailSex()<.5?'F':'M';
+    anchorSnail(spec,land,habitatTiles,this);
+    spec.homeAlong=alongFromWorld(spec.x,spec.z);
+   }
    if(!returning && spec.guild==='hermitCrabs')spec.sex=hermitSex()<.5?'F':'M';
    if(spec.guild==='fiddlerCrabs')spec.homeAlong=alongFromWorld(spec.burrowX,spec.burrowZ);
    if(spec.guild==='swimmingCrabs' && !spec.sex)spec.sex=crabSex()<.5?'F':'M';
@@ -1494,6 +1510,7 @@ export class CoastalFaunaSim {
 
   step(dtSec, land = this.land, wind = null, sea = null, ecology = null, physics = null, weather = null) {
    if (!land) return;
+   this.marshStand=physics?.stand;
    const sandTerrain = physics?.sandTerrain || null;
    let activeLand = land;
    if (sandTerrain) {
@@ -1828,7 +1845,7 @@ export class CoastalFaunaSim {
    }
    const ctx = {
     bedCounts,nests,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
-    stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
+    marshStand:this.marshStand,stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
     seaLevel, windSpd, windX, windZ,
     nearList,
     hoppers: this._flat.hoppers, moleCrabs: this._flat.moleCrabs, ghostCrabs: this._flat.ghostCrabs,
@@ -1961,6 +1978,7 @@ export class CoastalFaunaSim {
    }
    if (hadDead) this.agents = this.agents.filter(a => {
     if(a.alive!==false)return true;
+    if(a.guild==='marshPeriwinkles')returnSnailShell(a,this.sectorRecords.get(a.sectorKey)?.vacantShells);
     if(a.shellFit)releaseShell(a,this.sectorRecords.get(a.sectorKey)?.vacantShells);
     return false;
    });
@@ -1983,6 +2001,7 @@ export class CoastalFaunaSim {
     this.exchangeCoquinas(hours);
     this.exchangeScallops(hours);
     this.exchangeGrassShrimp(hours);
+    this.exchangePeriwinkles(hours);
     this.exchangeHermits(hours);
     this.exchangeFiddlers(hours);
     this.exchangeSwimmingCrabs(hours);

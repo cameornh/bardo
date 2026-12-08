@@ -1,3 +1,4 @@
+import {marshAccess} from './coastal-periwinkles.js';
 import {isDuneHunter} from './coastal-dune-hunters.js';
 import {isFlier} from './coastal-fliers.js';
 import {strandMouths} from './coastal-hoppers.js';
@@ -123,6 +124,8 @@ export function hourlyLocalMeal(eco,guild,source,key){
  if(guild==='moleCrabs'||guild==='shorebirds'||bedMeal(guild,source)){
   const grass=bedMouths[source]?eco.canopyAt(key):1;
   let access=preyAccess(guild,source,x+.02,grass)*intertidalAccess(guild,eco.tide);
+  if(guild==='marshPeriwinkles' || (guild==='swimmingCrabs' && source==='marshPeriwinkles'))
+   access*=marshAccess(eco,key,eco.tide,guild==='swimmingCrabs');
   if(source==='fiddlerCrabs')access*=fiddlerAccess(eco.tide);
   if(isResidentFish(guild))access*=feedingCapacity(guild,guild==='pinfish'?localStock(eco,'marineOxygen',key):eco.cycles.swaleDO);
   if(guild==='royalTerns')access*=1-.22*eco.cycles.waterTurbidity;
@@ -317,6 +320,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   // Probing sanderlings can still reach shallow burrows in sparse beds.
   rate*=preyAccess(guild,key,stock,grass);
   if(flows && (guild==='fiddlerCrabs'||key==='fiddlerCrabs'))rate*=fiddlerAccess(flows.tide,key);
+  if(guild==='marshPeriwinkles' || (guild==='swimmingCrabs' && key==='marshPeriwinkles'))
+   rate*=marshAccess(eco,sector,flows?.tide??eco?.tide,guild==='swimmingCrabs');
   if(isMollusk(guild))rate*=intertidalAccess(guild,flows?.tide??eco?.tide);
   if(guild==='royalTerns')rate*=1-.22*turbidity;
   if(key==='phytoplankton' && (isBivalve(guild)||guild==='benthicMollusks')){

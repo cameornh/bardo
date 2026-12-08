@@ -478,6 +478,8 @@ export class WetlandView{
    const placedHere=this.reeds.placed.filter(p=>Math.floor(p.x/REED_TILE)===tx&&Math.floor(p.z/REED_TILE)===tz);
    return placedHere.length?nearby.concat(placedHere.map(p=>({...p,speciesId:assets[p.variant]?.speciesId}))):nearby;
   };
+  this.fauna.sim.marshCrowns=this.props.crownsForTile;
+  this.fauna.sim.marshAssets=assets;
   this.props.configure();
   if(this._faunaSeed!==land.seed){
    this.ecology.reset(land.seed,climate);

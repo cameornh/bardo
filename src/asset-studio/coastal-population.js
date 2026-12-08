@@ -1,3 +1,4 @@
+import {marshCover,placeOnStem,returnSnailShell,stemIntact} from './coastal-periwinkles.js';
 import {vacantShells,releaseShell,growHermits,settleHermit} from './coastal-hermits.js';
 import {cycleLarvae} from './coastal-larvae.js';
 import {PATCH_COUNT,swimmingSpecies,finiteColony,relocateResident} from './coastal-food.js';
@@ -8,6 +9,7 @@ import {releaseShrimp,shrimpHabitat,calendarManaged, registerNursery} from './co
 // Swimming crabs compete for food but never donate residents to each other.
 const colonyKey=a=>a.guild==='swimmingCrabs'?a.speciesId:a.guild;
 const colonies={
+ marshPeriwinkles:{id:'marsh-periwinkle',ledger:'snailColonies'},
  hermitCrabs:{id:'hermit-crab',ledger:'hermitColonies'},
  fiddlerCrabs:{id:'fiddler-crab',ledger:'fiddlerColonies'},
  'blue-crab':{id:'blue-crab',ledger:'blueColonies'},
@@ -30,6 +32,7 @@ export function rememberSector(sim, key) {
   if (a.sectorKey !== key)continue;
   if(a.alive===false){
    // A snapshot may fall between a strike and the live pruning pass.
+   returnSnailShell(a,shells);
    if(a.shellFit)shells?.push(a.shellFit);
    continue;
   }
@@ -38,6 +41,7 @@ export function rememberSector(sim, key) {
   if(a.guild==='ghostCrabs'||colonies[a.guild]?.driftDays||a.guild==='swimmingCrabs')row.push(a.clawRight,a.color,a.accent,a.clawTip);
   if(a.guild==='fiddlerCrabs')row.push(a.clawRight,a.color,a.accent,null,a.floodHours,a.alertStage===3);
   if(a.guild==='hermitCrabs')row.push(a.shellFit);
+  if(a.guild==='marshPeriwinkles')row.push(a.climb??0);
   rows.push(row);
  }
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
@@ -55,8 +59,8 @@ export function archiveSector(sim,key) {
   // the full animal archive. Empty rosters are meaningful here.
   const residents=sim.agents.filter(a=>a.sectorKey===key && colonyKey(a)===guild && a.alive!==false).map(compact);
   records.set(key,{hour:sim.bioHours,band:rec.band,sectorIdx:rec.sectorIdx,
-   sites:sites.map(({slot,homeAlong,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY})=>
-    ({slot,homeAlong,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY})),residents});
+   sites:sites.map(({slot,homeAlong,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,stem,bedY})=>
+    ({slot,homeAlong,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,stem,bedY})),residents});
   if(guild==='hermitCrabs'){
    records.get(key).vacantShells=saved.vacantShells;
    delete saved.vacantShells;
@@ -88,7 +92,7 @@ export function openSector(sim,key,habitat,create,random) {
   replace.add(guild);
   if(colony){
    sim[ledger].delete(key);
-   advanceColony(colony,sim.bioHours);
+   advanceColony(colony,sim.bioHours,rec.vacantShells);
    if(!vacant)returning.push(colony);
    else if(guild==='hermitCrabs')for(const a of colony.residents)releaseShell(a,rec.vacantShells);
   }
@@ -127,6 +131,10 @@ export function openSector(sim,key,habitat,create,random) {
   const a=create({...spec,...traits,sex:sex??spec.sex,slot,age:age+elapsed,maxAge,lifeStage,growth,energy,satiation,
    len,width,height,wingSpan,rank,hasNest:cycle==null && spec.hasNest},true);
   if(!isFlier(a.guild))Object.assign(a,{lifeStage,growth,sizeScale});
+  if(id==='marsh-periwinkle'){
+   a.climb=a.stem?row[17]??0:0;
+   placeOnStem(a);
+  }
   if(id==='fiddler-crab' && sheltered)restoreBurrow(a);
   Object.assign(a,{energy,satiation});
   a.hunger=a._calcHunger=1-(.65*energy+.35*satiation);
@@ -171,6 +179,7 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
   homeAlong:site.homeAlong,movedHour:sim.bioHours});
  if(site.x!=null)Object.assign(a,{x:site.x,z:site.z,bedY:site.bedY,y:site.bedY+a.height*.72,
   homeX:site.x,homeZ:site.z,homeD:site.homeD,vx:0,vy:0,vz:0,speed:0});
+ if(a.guild==='marshPeriwinkles')Object.assign(a,{stem:site.stem,climb:0,state:'grazing',stateLabel:'settling along marsh edge'});
  if(a.guild==='swimmingCrabs' && site.x!=null)Object.assign(a,{
   homeX:site.homeX,homeZ:site.homeZ,podObj:site.podObj,bedCanopy:undefined,
   state:site.state,stateLabel:site.stateLabel,pelagicSwim:0,alertStage:0,fear:0,preyTarget:null});
@@ -191,11 +200,11 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
 
 function compact(a){
  const {sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
-  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit}=a;
+  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb}=a;
  const pouch=a.brood && {start:a.brood.start,cycle:a.brood.cycle,hatched:a.brood.hatched,
   phase:a.brood.phase,remaining:a.brood.remaining};
  return {pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
-  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit};
+  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb};
 }
 
 function restoreColony(rec,colony){
@@ -225,6 +234,10 @@ function materialize(rec,a){
  const {pouch,dependent,sheltered,...traits}=compact(a);
  const live=rec.create({...site,...traits,foodSector:a.sectorKey},true);
  Object.assign(live,traits);
+ if(a.guild==='marshPeriwinkles'){
+  if(!live.stem)live.climb=0;
+  placeOnStem(live);
+ }
  if(a.guild==='fiddlerCrabs'){
   Object.assign(live,{burrowRadius:a.width*.85,y:site.bedY+a.height*.92});
   if(a.sheltered)restoreBurrow(live);
@@ -234,12 +247,15 @@ function materialize(rec,a){
  return live;
 }
 
-function advanceColony(c,hour){
+function advanceColony(c,hour,shells){
  const elapsed=Math.max(0,hour-c.hour);
  c.hour=hour;
  for(const a of c.residents){
   a.age+=elapsed;
-  if(a.age>=a.maxAge)releaseShell(a,c.vacantShells);
+  if(a.age>=a.maxAge){
+   releaseShell(a,c.vacantShells);
+   returnSnailShell(a,shells);
+  }
   if(a.guild!=='hermitCrabs' && !a.dependent && a.lifeStage==='juvenile' && a.growth<1 && a.energy>.5){
    a.growth=Math.min(1,a.growth+elapsed/(.15*a.maxAge));
    a.sizeScale=.6+.4*a.growth;
@@ -286,7 +302,7 @@ function updateFlats(sim,coast,hours){
 export function exchangeColonies(sim,hours,guild,randomFor){
  const {id,ledger}=colonies[guild];
  const coast=new Map(sim[ledger]);
- for(const c of coast.values())advanceColony(c,sim.bioHours);
+ for(const [key,c] of coast)advanceColony(c,sim.bioHours,sim.hermitColonies?.get(key)?.vacantShells);
  for(const [key,rec] of sim.sectorRecords){
   const sites=rec.habitat?.get(id);
   if(sites?.length)coast.set(key,{band:rec.band,sectorIdx:rec.sectorIdx,sites,residents:[],rec,vacantShells:rec.vacantShells});
@@ -298,6 +314,21 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   live.add(a);
   if(a.alive!==false)coast.get(a.sectorKey).residents.push(a);
   else if(a.shellFit)releaseShell(a,coast.get(a.sectorKey).vacantShells);
+ }
+ if(guild==='marshPeriwinkles'){
+  const water=sim.ecology?.tide?.effectiveDatumM??sim.land?.climate?.seaLevelOffset??0;
+  for(const [key,c] of coast){
+   const cover=marshCover(sim.ecology,key);
+   const refuge=site=>stemIntact(site.stem,sim.marshStand)?site.stem.height*cover:0;
+   // Retire exhausted representatives even if no stem is open to settlers.
+   if(sim.ecology?.foodAt?.(guild,key)<=.02)c.residents=c.residents.filter(a=>a.carried);
+   c.exposed=c.sites.filter(site=>refuge(site)>.04 && site.bedY+refuge(site)>water+.025);
+   if(!c.rec)for(const a of c.residents){
+    const site=c.sites[a.slot%c.sites.length];
+    const depth=water-site.bedY;
+    a.climb=depth>-.025?Math.min(refuge(site),depth+.08):0;
+   }
+  }
  }
  if(guild==='hermitCrabs')for(const c of coast.values())growHermits(c,hours);
  if(guild==='fiddlerCrabs')updateFlats(sim,coast,hours);
@@ -312,6 +343,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
  if(colonies[guild].driftDays)cycleLarvae(sim,coast,hours,randomFor,guild,colonies[guild]);
  const retain=new Set();
  for(const c of coast.values()){
+  if(guild==='marshPeriwinkles')delete c.exposed;
   if(guild==='fiddlerCrabs'){
    delete c.exposed;
    for(const a of c.residents)delete a.flooded;
@@ -369,6 +401,7 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
   if(skipColonies && finiteColony(guild))continue;
   const fiddler=guild==='fiddlerCrabs',hermit=guild==='hermitCrabs';
   const swimming=guild==='swimmingCrabs',species=swimming?id:guild;
+  const paired=swimming||fiddler||hermit||guild==='marshPeriwinkles';
   const localStock=sim.ecology?.foodAt?.(species,key)??sim.ecology?.guilds[guild]??1;
   const finite=finiteColony(guild),donors=sources.get(species);
   let stock=localStock;
@@ -440,7 +473,7 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
    const arrival=migration*quality*vacancy*transport;
    let birth=(local+emergence)*quality*vacancy;
    let mother,father;
-   if(swimming||fiddler||hermit){
+   if(paired){
     mother=adults.find(a=>a.sex==='F' && !a.carried);
     father=adults.find(a=>a.sex==='M' && !a.carried);
     // Recruitment represents surviving settlers. A pair pays for one
@@ -462,13 +495,13 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
     }
     // A funded brood needs a free burrow or nursery slot.
     // Keep the same compact birth record whether the coast is visible or away.
-    if(guild==='ghostCrabs'||swimming||fiddler||hermit){
-     const parent=(swimming||fiddler||hermit)?mother:adults.find(a=>a.energy>.45);
+    if(guild==='ghostCrabs'||paired){
+     const parent=paired?mother:adults.find(a=>a.energy>.45);
      if(!parent || n+moved>=capacity)continue;
      let site=hermit?settleHermit(sites,occupied,rec.vacantShells):sites.find(s=>!occupied.has(s.slot));
      if(swimming && !site && !occupied.has(sites.length))site={...sites[0],slot:sites.length};
      if(!site)continue;
-     if(swimming||fiddler||hermit){
+     if(paired){
       spendReserve(father,.04,sim.ecology);
       mother=null;
       site={...site,sex:rec.random()<.5?'M':'F'};
