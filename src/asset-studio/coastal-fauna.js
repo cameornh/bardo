@@ -20,7 +20,7 @@ import {advanceGaze} from './animal-attention.js';
 import {renderShorebird,shorebirdForms} from './shorebird-form.js';
 import {growNestling} from './shorebird-brood.js';
 import {FishNeighborhood, pitchFishLobes} from './fish-swimming.js';
-import {registerNursery, syncNurseries, calendarManaged, broodStage, walkChick, drawNurseries} from './coastal-nurseries.js';
+import {syncArchivedShrimp,registerNursery, syncNurseries, calendarManaged, broodStage, walkChick, drawNurseries} from './coastal-nurseries.js';
 import {drawBonnethead,bonnetheadPigment} from './bonnethead.js';
 import {coastalBrush,coastalCovarianceFrame} from './coastal-brush.js';
 import * as T from 'three';
@@ -317,6 +317,7 @@ export class CoastalFaunaSim {
   this.moleColonies = new Map();
   this.coquinaColonies = new Map();
   this.scallopColonies = new Map();
+  this.shrimpColonies = new Map();
   this.ecology = null;
   this.stimuli = new StimulusField();
   this._lastStreamKey = '';
@@ -370,6 +371,11 @@ export class CoastalFaunaSim {
    39217+Math.round(this.bioHours*2))));
  }
 
+ exchangeGrassShrimp(hours) {
+  exchangeColonies(this,hours,'seagrassShrimp',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   81467+Math.round(this.bioHours*2))));
+ }
+
  exchangeScallops(hours) {
   exchangeColonies(this,hours,'bayScallops',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    68443+Math.round(this.bioHours*2))));
@@ -388,7 +394,7 @@ export class CoastalFaunaSim {
  populationSnapshot() {
   return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,
    ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],moleColonies:[...this.moleColonies],coquinaColonies:[...this.coquinaColonies],
-   scallopColonies:[...this.scallopColonies],
+   scallopColonies:[...this.scallopColonies],shrimpColonies:[...this.shrimpColonies],
    active:[...this.loadedSectors].map(key=>[key,rememberSector(this,key)])});
  }
 
@@ -410,6 +416,7 @@ export class CoastalFaunaSim {
   this.moleColonies=new Map(structuredClone(state.moleColonies??[]));
   this.coquinaColonies=new Map(structuredClone(state.coquinaColonies??[]));
   this.scallopColonies=new Map(structuredClone(state.scallopColonies??[]));
+  this.shrimpColonies=new Map(structuredClone(state.shrimpColonies??[]));
   for(const [key] of state.active){
    const [band,index]=key.split(':');
    this.spawnSector(Number(index),land,band);
@@ -418,6 +425,7 @@ export class CoastalFaunaSim {
  }
 
  syncCalendar(land=this.land){
+  syncArchivedShrimp(this,land);
   syncNurseries(this,land,(site,i)=>{
    const p=site.parent, len=site.plan.hatch, angle=p.phase+i*2.4;
    const x=site.x+Math.cos(angle)*len,z=site.z+Math.sin(angle)*len;
@@ -567,6 +575,7 @@ export class CoastalFaunaSim {
   this.moleColonies = new Map();
   this.coquinaColonies = new Map();
   this.scallopColonies = new Map();
+  this.shrimpColonies = new Map();
   this.ecology = null;
   this.loadedSectors.clear();
   this.sectorRecords.clear();
@@ -670,7 +679,9 @@ export class CoastalFaunaSim {
   const habitatTiles=new Map();
   const habitat = new Map();
   const finishSector = () => openSector(this,secKey,habitat,pushAgent,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1)));
+  const shrimpSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8157));
   const pushAgent = (spec, returning=false) => {
+   if(!returning && spec.guild==='seagrassShrimp')spec.sex=shrimpSex()<.5?'F':'M';
    if(!returning){
     let sites=habitat.get(spec.speciesId);
     if(!sites)habitat.set(spec.speciesId,sites=[]);
@@ -1917,6 +1928,7 @@ export class CoastalFaunaSim {
     this.exchangeMoleCrabs(hours);
     this.exchangeCoquinas(hours);
     this.exchangeScallops(hours);
+    this.exchangeGrassShrimp(hours);
     this.exchangeGhostCrabs(hours);
    }
   }

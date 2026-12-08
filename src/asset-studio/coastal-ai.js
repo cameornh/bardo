@@ -12,7 +12,7 @@ import {isDuneHunter} from './coastal-dune-hunters.js';
 import {hopperYield,strandMouths} from './coastal-hoppers.js';
 import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduction.js';
 import {predators as hunterProfiles,patrolDistance} from './coastal-predators.js';
-import {bedExposure,swimmerExposure,availability,canHunt,dietFor,bedMeal,sanderlingDiet} from './coastal-diets.js';
+import {shrimpCover,swimmerExposure,availability,canHunt,dietFor,bedMeal,sanderlingDiet} from './coastal-diets.js';
 const lifespanDays = {
  ...Object.fromEntries(Object.values(hunterProfiles).map(p=>[p.id,p.lifespan])),
  'sand-gnat': 22, 'kelp-fly': 32, dragonlet: 105, 'beach-hopper': 270,
@@ -788,7 +788,12 @@ function grazeDiet(a,ctx,ration,dt){
  // A dense group shares the same local demand even after crossing a sector boundary.
  const present=ctx.bedCounts?.get(a.foodSector)?.[a.guild]??0;
  const effort=mouths?grazingEffort(ctx,dt,Math.max(mouths,present)):undefined;
- for(const key in diet)graze(a,ctx,key,ration*diet[key],effort);
+ for(const key in diet){
+  // A live pinfish must actually catch the shrimp. Background meals cover
+  // encounters outside the active animal set.
+  if(a.guild==='pinfish' && key==='seagrassShrimp')continue;
+  graze(a,ctx,key,ration*diet[key],effort);
+ }
 }
 
 function graze(a, ctx, source, ration, effort) {
@@ -811,7 +816,7 @@ function graze(a, ctx, source, ration, effort) {
 }
 
 // Blades screen prey near the bed during both search and the final strike.
-function preyExposure(prey,ecology){
+function preyExposure(prey,ecology,hunter){
  if(!(prey.y-prey.bedY<.18) || (prey.guild!=='seagrassShrimp' && prey.guild!=='swimmingCrabs'))return 1;
  const grass=prey.bedCanopy??ecology?.canopyAt?.(prey.foodSector,prey.bedY)??ecology?.foodAt?.('seagrassHealth',prey.foodSector)??1;
  if(prey.guild==='swimmingCrabs'){
@@ -820,7 +825,7 @@ function preyExposure(prey,ecology){
  }
  // The live predator has already located an individual. Only the blades
  // between it and the shrimp affect the final strike.
- return bedExposure(grass);
+ return shrimpCover(grass,hunter);
 }
 
 const beetleActivityFloor=.22,racerunnerActivityFloor=.25;
@@ -843,7 +848,8 @@ export function consumePrey(predator, prey, energyGain, ctx) {
   if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>reach*Math.sqrt(preyExposure(prey,ecology)))return false;
  }
  if(prey.guild==='seagrassShrimp' && prey.y-prey.bedY<.18){
-  if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>.32*preyExposure(prey,ecology))return false;
+  const reach=predator.guild==='pinfish'?.24:.32;
+  if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>reach*preyExposure(prey,ecology,predator.guild))return false;
  }
  const insect=ecology?.insects?.[prey.kind];
  const stage=insect ? (prey.adult?'adults':'nymphs') : undefined;
@@ -2125,6 +2131,19 @@ function aiPinfish(a, dt, ctx, isPlaced, s) {
   a.stateLabel = hypoxic?'rising for oxygen above the seagrass':grain?'watching a rolling grain':a.fear > 0.35 ? 'darting into seagrass shelter' : (waterClarity < 0.55 ? 'browsing seagrass shelter in turbid water' : 'browsing seagrass & reef');
   if (a.state === 'browsing') {
    grazeDiet(a, ctx, dt * 0.032,dt);
+   if(!isPlaced && time>=(a.digestUntil??0) && a.satiation<.8){
+    const nearby=ctx.nearList?.('shrimp',a)??ctx.shrimp;
+    let target,nearest=.24;
+    for(const p of nearby??[]){
+     if(!canHunt(a,p,ecology) || (p.visibility??1)<.1)continue;
+     const d=Math.hypot(p.x-a.x,p.y-a.y,p.z-a.z);
+     if(d<nearest && d<.24*preyExposure(p,ecology,a.guild)){nearest=d;target=p;}
+    }
+    if(target && consumePrey(a,target,.09,ctx)){
+     a.stateLabel='picking a shrimp from the grass';
+     notice(a,target.id,'prey',target.x,target.y,target.z,.65,time,.4);
+    }
+   }
   }
 
   const bed = cachedLandHeight(a, land); a.bedY = bed;

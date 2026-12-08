@@ -3,12 +3,13 @@ import {PATCH_COUNT,finiteColony,relocateResident} from './coastal-food.js';
 import {isFlier} from './coastal-fliers.js';
 import {spendReserve,activeNest} from './coastal-reproduction.js';
 import {foodSupply} from './coastal-diets.js';
-import {calendarManaged, registerNursery} from './coastal-nurseries.js';
+import {releaseShrimp,shrimpHabitat,calendarManaged, registerNursery} from './coastal-nurseries.js';
 const colonies={
  beachHoppers:{id:'beach-hopper',ledger:'hopperColonies'},
  moleCrabs:{id:'mole-crab',ledger:'moleColonies',driftDays:30},
  coquinaClams:{id:'coquina-clam',ledger:'coquinaColonies',driftDays:14},
  bayScallops:{id:'bay-scallop',ledger:'scallopColonies',driftDays:13.5,attachedDays:42},
+ seagrassShrimp:{id:'grass-shrimp',ledger:'shrimpColonies'},
  ghostCrabs:{id:'ghost-crab',ledger:'crabColonies'}
 };
 // Most species draw immigrants from regional stock. Strand colonies transfer between neighbours.
@@ -141,6 +142,8 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
   homeAlong:site.homeAlong,movedHour:sim.bioHours});
  if(site.x!=null)Object.assign(a,{x:site.x,z:site.z,bedY:site.bedY,y:site.bedY+a.height*.72,
   homeX:site.x,homeZ:site.z,homeD:site.homeD,vx:0,vy:0,vz:0,speed:0});
+ if(a.guild==='seagrassShrimp' && site.x!=null)Object.assign(a,{homeX:site.homeX,homeZ:site.homeZ,y:site.y,
+  bedCanopy:undefined,tailFlipTimer:0,flipCooldown:0,fear:0,state:site.state,stateLabel:site.stateLabel});
  if(a.guild==='coquinaClams' && site.x!=null)Object.assign(a,{dOffset:site.dOffset,burrowDepth:0,state:'swash-emerging',stateLabel:'tumbling in swash'});
  if(a.guild==='moleCrabs' && site.x!=null)Object.assign(a,{dOffset:site.dOffset,burrowDepth:0,state:'swash-riding',stateLabel:'surfing swash wave'});
  if(a.guild==='ghostCrabs' && site.x!=null)Object.assign(a,{
@@ -198,6 +201,9 @@ function advanceColony(c,hour){
   }
  }
  c.residents=c.residents.filter(a=>a.age<a.maxAge);
+ if(c.residents[0]?.guild==='seagrassShrimp' && !c.residents.some(a=>a.pouch)){
+  for(const a of c.residents)if(a.dependent)releaseShrimp(a);
+ }
 }
 
 // Visit each known destination once in geographic order. Only its two
@@ -233,12 +239,16 @@ export function exchangeColonies(sim,hours,guild,randomFor){
    continue;
   }
   const rec=c.rec;
-  if(guild==='beachHoppers' && rec.nurseries)rec.nurseries=rec.nurseries.filter(s=>s.parent.guild!=='beachHoppers'||c.residents.includes(s.parent));
+  if(guild==='seagrassShrimp'){
+   for(const a of c.residents)if(a.natalSite && !c.residents.includes(a.natalSite.parent))releaseShrimp(a);
+  }
+  const carriesYoung=guild==='beachHoppers'||guild==='seagrassShrimp';
+  if(carriesYoung && rec.nurseries)rec.nurseries=rec.nurseries.filter(s=>s.parent.guild!==guild||c.residents.includes(s.parent));
   for(const a of c.residents){
    if(live.has(a))retain.add(a);
    else materialize(rec,a);
   }
-  if(guild==='beachHoppers' && !rec.nurseries?.some(s=>s.parent.guild==='beachHoppers')){
+  if(carriesYoung && !rec.nurseries?.some(s=>s.parent.guild===guild)){
    const parent=c.residents.find(a=>live.has(a) && a.sex==='F' && a.lifeStage==='adult');
    if(parent)registerNursery(rec,parent,sim.land);
   }
@@ -282,7 +292,8 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
     if(localStock<=.02 && group.available.length)stock=Math.max(stock,group.stock);
    }
   }
-  const quality=Math.min(1.4,Math.sqrt(Math.max(0,stock-.02))*foodSupply(sim.ecology,guild,id,key));
+  const habitat=guild==='seagrassShrimp'?shrimpHabitat(sim.ecology,key):1;
+  const quality=Math.min(1.4,Math.sqrt(Math.max(0,stock-.02))*foodSupply(sim.ecology,guild,id,key)*habitat);
   const capacity=sites.length * Math.min(1.35,Math.sqrt(quality));
   let residents=groups.get(id)??[];
   // Predation can exhaust the tissue pool before every representative

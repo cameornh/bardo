@@ -30,7 +30,7 @@ const diets = {
 };
 const specialists = {
  rays:{'atlantic-stingray':{bayScallops:.30,coquinaClams:.10,bedWorms:.15,swimmingCrabs:.25,seagrassShrimp:.20}},
- reefSwaleFish:{pinfish:{benthicAlgae:.45,epiphytes:.35,bedWorms:.20},killifish:{swaleLarvae:1}},
+ reefSwaleFish:{pinfish:{benthicAlgae:.42,epiphytes:.33,bedWorms:.19,seagrassShrimp:.06},killifish:{swaleLarvae:1}},
  benthicMollusks:{'bay-scallop':{phytoplankton:1},'coquina-clam':{phytoplankton:1},'marsh-periwinkle':{benthicAlgae:1}},
  seabirds:{
   'laughing-gull':{beachHoppers:.19,moleCrabs:.18,coquinaClams:.12,marshPeriwinkles:.04,hermitCrabs:.07,ghostCrabs:.15,wrack:.25},
@@ -87,7 +87,7 @@ export function bedMeal(guild,source){
  return !!bedMouths[guild] || ((isHunter(guild)||isSeabird(guild)) && !!diets[guild]?.[source]);
 }
 function preyAccess(guild,key,stock,grass){
- if(key==='seagrassShrimp')return shrimpExposure(stock,grass);
+ if(key==='seagrassShrimp')return shrimpExposure(stock,grass,guild);
  if(key==='swimmingCrabs')return swimmerExposure(stock,grass);
  const x=edible(stock);
  if(key==='pinfish')return bedExposure(grass)*x/(x+.04);
@@ -277,9 +277,15 @@ export const availability=stock=>response(edible(stock))/response(.98);
 export function bedExposure(grass){
  return 1/(1+.85*Math.max(0,grass-.15));
 }
-export function shrimpExposure(stock,grass){
+// Pinfish lose much of their advantage as soon as blades provide refuge.
+// Big Lagoon experiments, https://www.int-res.com/articles/meps_oa/m393p037.pdf
+export function shrimpCover(grass,guild){
+ const blades=Math.max(0,grass-.15);
+ return guild==='pinfish'?1-.55*blades/(blades+.12):bedExposure(grass);
+}
+export function shrimpExposure(stock,grass,guild){
  const x=edible(stock);
- return bedExposure(grass)*x/(x+.025+.09*Math.max(0,grass-.15));
+ return shrimpCover(grass,guild)*x/(x+.025+.09*Math.max(0,grass-.15));
 }
 export function swimmerExposure(stock,grass){
  const x=edible(stock);

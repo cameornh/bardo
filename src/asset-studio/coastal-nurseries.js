@@ -1,6 +1,6 @@
 import {nests} from './coastal-seabirds.js';
 import {firstFeeding} from './coastal-baitfish.js';
-import {fundBrood} from './coastal-reproduction.js';
+import {fundBrood,spendReserve} from './coastal-reproduction.js';
 import {foodSupply} from './coastal-diets.js';
 import {growNestling} from './shorebird-brood.js';
 export {walkChick} from './shorebird-brood.js';
@@ -43,7 +43,7 @@ export function registerNursery(rec,a,land){
  if(!plan || (plan.type==='nest' && !a.hasNest) || (['pouch','brooding','attached','buried'].includes(plan.type) && a.sex==='M'))return;
  const sites=rec.nurseries??=[];
  if(sites.some(s=>s.parent.speciesId===a.speciesId))return;
- const seed=(Math.sin(a.phase*73.23+a.rank*19.11)*43758.5453)%1;
+ const seed=plan.type==='brooding'?shrimpSeed(a):(Math.sin(a.phase*73.23+a.rank*19.11)*43758.5453)%1;
  const x=a.nestX??a.x,z=a.nestZ??a.z,bed=land.height(x,z),sea=land.climate?.seaLevelOffset??0;
  if(plan.type==='nest'&&bed<=sea+.10)return;
  if(['pelagic','attached','nursery','brooding'].includes(plan.type)&&bed>=sea-.02)return;
@@ -63,9 +63,56 @@ export function broodStage(site,day){
  return {phase:age<p.eggs?'eggs':age<p.eggs+p.young?'young':'fledged',cycle,age:age-p.eggs};
 }
 
+// Cover and dissolved oxygen govern both immigration and first feeding.
+export function shrimpHabitat(eco,key){
+ if(!eco?.canopyAt)return 1;
+ const blades=Math.max(0,eco.canopyAt(key)-.15);
+ const oxygen=Math.min(1,Math.max(0,(eco.foodAt('marineOxygen',key)-.08)/.32));
+ return oxygen*Math.min(1,1.2*blades/(blades+.17));
+}
+const shrimpSeed=a=>(Math.sin(a.sectorIdx*73.23+a.rank*19.11)*43758.5453)%1;
+
+// Keep the visible length continuous when the independent growth clock takes over.
+export function releaseShrimp(a){
+ const scale=Math.max(.6,Math.min(.99,a.len/.022));
+ a.len/=scale;a.width/=scale;a.height/=scale;
+ a.sizeScale=scale;
+ a.growth=(scale-.6)/.4;
+ a.natalSite=null;
+ a.dependent=false;
+}
+
+// Replay the same brood calendar without creating rigs or retaining links
+// to inactive parents. Keep the brood record even if all young were eaten.
+export function syncArchivedShrimp(sim,land){
+ const day=Math.floor(land.climate?.dayOfYear??155);
+ for(const c of sim.shrimpColonies.values()){
+  if(c.broodDay===day)continue;
+  c.broodDay=day;
+  const parent=c.residents.find(a=>a.pouch)??c.residents.find(a=>a.sex==='F' && a.lifeStage==='adult');
+  if(!parent)continue;
+  const plan=broods['grass-shrimp'];
+  const site={plan,parent,start:plan.start+Math.floor(Math.abs(shrimpSeed(parent))*plan.spread),
+   cycle:-1,phase:'inactive',...parent.pouch,children:c.residents.filter(a=>a.dependent)};
+  for(const child of site.children)child.natalSite=site;
+  const proxy={agents:c.residents,ecology:sim.ecology,sectorRecords:[{nurseries:[site]}]};
+  syncNurseries(proxy,land,()=>({...parent,pouch:null,natalSite:site,age:0,lifeStage:'juvenile'}));
+  const {start,cycle,phase,hatched,remaining}=site;
+  parent.pouch={start,cycle,phase,hatched,remaining};
+  for(const child of c.residents){
+   child.dependent=!!child.natalSite;
+   delete child.natalSite;
+  }
+ }
+}
+
 // First feeding depends on small prey and dissolved oxygen at the hatch site.
 export function hatchSupply(eco,parent){
  const sector=parent.sectorKey;
+ if(parent.guild==='seagrassShrimp' && eco?.foodAt){
+  if(eco.foodAt(parent.guild,sector)<=.02)return 0;
+  return shrimpHabitat(eco,sector)*foodSupply(eco,parent.guild,parent.speciesId,sector);
+ }
  if(parent.speciesId!=='baitfish'||!eco?.foodAt)return foodSupply(eco,parent.guild,parent.speciesId,sector);
  return firstFeeding(eco.foodAt('plankton',sector),eco.foodAt('marineOxygen',sector));
 }
@@ -96,13 +143,22 @@ export function syncNurseries(sim,land,makeYoung){
      a.downy=false;
      a.targetAge=undefined;
      a.growth=1;
+     if(s.plan.type==='brooding')releaseShrimp(a);
      a.state='foraging';
      a.stateLabel='independent juvenile';
     }
     s.hatched=false;
     s.children=[];
    }
-   if(phase!=='inactive'&&cycle!==s.cycle)s.remaining=fundBrood(s,sim.ecology);
+   if(phase!=='inactive'&&cycle!==s.cycle){
+    if(s.plan.type==='brooding'){
+     const p=s.parent;
+     const mate=sim.agents.find(a=>a.guild===p.guild && a.sectorKey===p.sectorKey &&
+      a.sex==='M' && a.lifeStage==='adult' && a.alive!==false && !a.carried && a.energy>.25);
+     s.remaining=mate && !p.carried && (sim.ecology?.foodAt?.(p.guild,p.sectorKey)??1)>.02 ? fundBrood(s,sim.ecology):0;
+     if(s.remaining)spendReserve(mate,.022,sim.ecology);
+    }else s.remaining=fundBrood(s,sim.ecology);
+   }
    const hatching=s.phase==='eggs'&&s.cycle===cycle&&age>=0&&age<1;
    s.phase=phase;s.cycle=cycle;
    if(phase!=='young'&&phase!=='fledged')continue;
@@ -115,6 +171,13 @@ export function syncNurseries(sim,land,makeYoung){
     const survivors=Math.floor((s.remaining??s.plan.count)*survival+(parent.rank??.5)%1);
     for(let i=0;i<survivors && sim.agents.length<1800;i++){
      const a=makeYoung(s,i);
+     if(s.plan.type==='brooding'){
+      const slots=new Set(sim.agents.filter(b=>b.guild===parent.guild && b.sectorKey===parent.sectorKey).map(b=>b.slot));
+      let slot=0;
+      while(slots.has(slot))slot++;
+      Object.assign(a,{slot,sex:Math.abs(shrimpSeed(parent)+cycle*.618)%1<.5?'F':'M',
+       energy:.65,satiation:.6,rank:.04,maxAge:parent.maxAge});
+     }
      sim.ecology?.recordBirth(a.guild,true);
      if(s.plan.type==='nest'){
       a.natalIndex=i;a.hatchProgress=hatching?-i*.13:1;
