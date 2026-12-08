@@ -1,3 +1,5 @@
+import {bedMouths} from './coastal-crab-budget.js';
+import {swaleWater,releaseMinnow} from './coastal-swales.js';
 import {nests} from './coastal-seabirds.js';
 import {firstFeeding} from './coastal-baitfish.js';
 import {fundBrood,spendReserve} from './coastal-reproduction.js';
@@ -38,15 +40,17 @@ function nestClutch(x,z,plan,land){
  return shells;
 }
 
-export function registerNursery(rec,a,land){
+export function registerNursery(rec,a,land,water){
  const plan=broods[a.speciesId];
  if(!plan || (plan.type==='nest' && !a.hasNest) || (['pouch','brooding','attached','buried'].includes(plan.type) && a.sex==='M'))return;
  const sites=rec.nurseries??=[];
  if(sites.some(s=>s.parent.speciesId===a.speciesId))return;
- const seed=plan.type==='brooding'?shrimpSeed(a):(Math.sin(a.phase*73.23+a.rank*19.11)*43758.5453)%1;
- const x=a.nestX??a.x,z=a.nestZ??a.z,bed=land.height(x,z),sea=land.climate?.seaLevelOffset??0;
+ const seed=(plan.type==='brooding'||plan.type==='attached')?shrimpSeed(a):(Math.sin(a.phase*73.23+a.rank*19.11)*43758.5453)%1;
+ const x=plan.type==='attached'?a.basinX??a.x:a.nestX??a.x;
+ const z=plan.type==='attached'?a.basinZ??a.z:a.nestZ??a.z,bed=land.height(x,z),sea=land.climate?.seaLevelOffset??0;
+ if(plan.type==='attached' && bed>=(water??sea)-.08)return;
  if(plan.type==='nest'&&bed<=sea+.10)return;
- if(['pelagic','attached','nursery','brooding'].includes(plan.type)&&bed>=sea-.02)return;
+ if(['pelagic','nursery','brooding'].includes(plan.type)&&bed>=sea-.02)return;
  const y=plan.type==='attached'?bed+.013:plan.type==='pelagic'?Math.min(sea-.012,Math.max(bed+.02,a.y)):bed;
  const site={parent:a,plan,x,y,z,start:plan.start+Math.floor(Math.abs(seed)*plan.spread),phase:'inactive',children:[],cycle:-1};
  if(plan.type==='nest')site.clutch=nestClutch(x,z,plan,land);
@@ -84,18 +88,18 @@ export function releaseShrimp(a){
 
 // Replay the same brood calendar without creating rigs or retaining links
 // to inactive parents. Keep the brood record even if all young were eaten.
-export function syncArchivedShrimp(sim,land){
+export function syncArchivedBroods(sim,land,colonies,id){
  const day=Math.floor(land.climate?.dayOfYear??155);
- for(const c of sim.shrimpColonies.values()){
+ for(const c of colonies.values()){
   if(c.broodDay===day)continue;
   c.broodDay=day;
   const parent=c.residents.find(a=>a.pouch)??c.residents.find(a=>a.sex==='F' && a.lifeStage==='adult');
   if(!parent)continue;
-  const plan=broods['grass-shrimp'];
+  const plan=broods[id];
   const site={plan,parent,start:plan.start+Math.floor(Math.abs(shrimpSeed(parent))*plan.spread),
    cycle:-1,phase:'inactive',...parent.pouch,children:c.residents.filter(a=>a.dependent)};
   for(const child of site.children)child.natalSite=site;
-  const proxy={agents:c.residents,ecology:sim.ecology,sectorRecords:[{nurseries:[site]}]};
+  const proxy={land,swaleLevel:sim.swaleLevel,agents:c.residents,ecology:sim.ecology,sectorRecords:[{nurseries:[site]}]};
   syncNurseries(proxy,land,()=>({...parent,pouch:null,natalSite:site,age:0,lifeStage:'juvenile'}));
   const {start,cycle,phase,hatched,remaining}=site;
   parent.pouch={start,cycle,phase,hatched,remaining};
@@ -144,6 +148,7 @@ export function syncNurseries(sim,land,makeYoung){
      a.targetAge=undefined;
      a.growth=1;
      if(s.plan.type==='brooding')releaseShrimp(a);
+     if(s.plan.type==='attached')releaseMinnow(a,s.parent.len);
      a.state='foraging';
      a.stateLabel='independent juvenile';
     }
@@ -151,11 +156,14 @@ export function syncNurseries(sim,land,makeYoung){
     s.children=[];
    }
    if(phase!=='inactive'&&cycle!==s.cycle){
-    if(s.plan.type==='brooding'){
+    if(s.plan.type==='brooding'||s.plan.type==='attached'){
      const p=s.parent;
+     const attached=s.plan.type==='attached';
+     const wet=!attached || land.height(p.basinX,p.basinZ)<swaleWater(sim)-.08;
      const mate=sim.agents.find(a=>a.guild===p.guild && a.sectorKey===p.sectorKey &&
+      (!attached || (a.basinX===p.basinX && a.basinZ===p.basinZ)) &&
       a.sex==='M' && a.lifeStage==='adult' && a.alive!==false && !a.carried && a.energy>.25);
-     s.remaining=mate && !p.carried && (sim.ecology?.foodAt?.(p.guild,p.sectorKey)??1)>.02 ? fundBrood(s,sim.ecology):0;
+     s.remaining=wet && mate && !p.carried && (sim.ecology?.foodAt?.(p.guild,p.sectorKey)??1)>.02 ? fundBrood(s,sim.ecology):0;
      if(s.remaining)spendReserve(mate,.022,sim.ecology);
     }else s.remaining=fundBrood(s,sim.ecology);
    }
@@ -166,16 +174,22 @@ export function syncNurseries(sim,land,makeYoung){
     s.hatched=true;
     // Resolve survival once per clutch. Restoring food cannot re-hatch a failed brood.
     const parent=s.parent;
-    const supply=hatchSupply(sim.ecology,parent);
+    const dry=s.plan.type==='attached' && land.height(parent.basinX,parent.basinZ)>=swaleWater(sim)-.08;
+    const supply=dry?0:hatchSupply(sim.ecology,parent);
     const survival=Math.min(1,supply/.65,(parent.energy??1)/.36);
     const survivors=Math.floor((s.remaining??s.plan.count)*survival+(parent.rank??.5)%1);
     for(let i=0;i<survivors && sim.agents.length<1800;i++){
      const a=makeYoung(s,i);
-     if(s.plan.type==='brooding'){
+     if(s.plan.type==='brooding'||s.plan.type==='attached'){
       const slots=new Set(sim.agents.filter(b=>b.guild===parent.guild && b.sectorKey===parent.sectorKey).map(b=>b.slot));
       let slot=0;
       while(slots.has(slot))slot++;
-      Object.assign(a,{slot,sex:Math.abs(shrimpSeed(parent)+cycle*.618)%1<.5?'F':'M',
+      if(s.plan.type==='attached'){
+       slot=parent.slot;
+       while(slots.has(slot))slot+=bedMouths.sheepsheadMinnows;
+       Object.assign(a,{basinX:parent.basinX,basinZ:parent.basinZ,natalIndex:i,dryHours:0});
+      }
+      Object.assign(a,{slot,sex:Math.abs(shrimpSeed(parent)+cycle*.618+i*.5)%1<.5?'F':'M',
        energy:.65,satiation:.6,rank:.04,maxAge:parent.maxAge});
      }
      sim.ecology?.recordBirth(a.guild,true);

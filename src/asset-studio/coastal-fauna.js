@@ -1,3 +1,4 @@
+import {swaleWater,growJuvenile} from './coastal-swales.js';
 import {anchorSnail,returnSnailShell} from './coastal-periwinkles.js';
 import {releaseShell} from './coastal-hermits.js';
 import {exposedShare,carcassPortions,addRemains,advanceRemains,prioritizeRemains} from './coastal-carrion.js';
@@ -22,7 +23,7 @@ import {advanceGaze} from './animal-attention.js';
 import {renderShorebird,shorebirdForms} from './shorebird-form.js';
 import {growNestling} from './shorebird-brood.js';
 import {FishNeighborhood, pitchFishLobes} from './fish-swimming.js';
-import {syncArchivedShrimp,registerNursery, syncNurseries, calendarManaged, broodStage, walkChick, drawNurseries} from './coastal-nurseries.js';
+import {syncArchivedBroods,registerNursery, syncNurseries, calendarManaged, broodStage, walkChick, drawNurseries} from './coastal-nurseries.js';
 import {drawBonnethead,bonnetheadPigment} from './bonnethead.js';
 import {coastalBrush,coastalCovarianceFrame} from './coastal-brush.js';
 import * as T from 'three';
@@ -334,6 +335,8 @@ export class CoastalFaunaSim {
   this.fiddlerColonies = new Map();
   this.blueColonies = new Map();
   this.speckledColonies = new Map();
+  this.minnowColonies = new Map();
+  this.swaleLevel=undefined;
   this.shrimpColonies = new Map();
   this.ecology = null;
   this.stimuli = new StimulusField();
@@ -411,6 +414,11 @@ export class CoastalFaunaSim {
   }
  }
 
+ exchangeMinnows(hours) {
+  exchangeColonies(this,hours,'sheepsheadMinnows',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   82141+Math.round(this.bioHours*2))));
+ }
+
  exchangeGrassShrimp(hours) {
   exchangeColonies(this,hours,'seagrassShrimp',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    81467+Math.round(this.bioHours*2))));
@@ -438,6 +446,7 @@ export class CoastalFaunaSim {
    hermitColonies:[...this.hermitColonies],
    fiddlerColonies:[...this.fiddlerColonies],
    blueColonies:[...this.blueColonies],speckledColonies:[...this.speckledColonies],
+   minnowColonies:[...this.minnowColonies],swaleLevel:this.swaleLevel,
    scallopColonies:[...this.scallopColonies],shrimpColonies:[...this.shrimpColonies],
    active:[...this.loadedSectors].map(key=>[key,rememberSector(this,key)])});
  }
@@ -465,6 +474,8 @@ export class CoastalFaunaSim {
   this.fiddlerColonies=new Map(structuredClone(state.fiddlerColonies??[]));
   this.blueColonies=new Map(structuredClone(state.blueColonies??[]));
   this.speckledColonies=new Map(structuredClone(state.speckledColonies??[]));
+  this.minnowColonies=new Map(structuredClone(state.minnowColonies??[]));
+  this.swaleLevel=state.swaleLevel;
   this.shrimpColonies=new Map(structuredClone(state.shrimpColonies??[]));
   for(const [key] of state.active){
    const [band,index]=key.split(':');
@@ -474,7 +485,8 @@ export class CoastalFaunaSim {
  }
 
  syncCalendar(land=this.land){
-  syncArchivedShrimp(this,land);
+  syncArchivedBroods(this,land,this.shrimpColonies,'grass-shrimp');
+  syncArchivedBroods(this,land,this.minnowColonies,'killifish');
   syncNurseries(this,land,(site,i)=>{
    const p=site.parent, len=site.plan.hatch, angle=p.phase+i*2.4;
    const x=site.x+Math.cos(angle)*len,z=site.z+Math.sin(angle)*len;
@@ -629,6 +641,8 @@ export class CoastalFaunaSim {
   this.fiddlerColonies = new Map();
   this.blueColonies = new Map();
   this.speckledColonies = new Map();
+  this.minnowColonies = new Map();
+  this.swaleLevel=undefined;
   this.shrimpColonies = new Map();
   this.ecology = null;
   this.loadedSectors.clear();
@@ -777,7 +791,7 @@ export class CoastalFaunaSim {
    initAgentDrives(a, rng);
    if(a.guild==='hermitCrabs')a.shellFit??=a.len*(spec.sizeScale??a.sizeScale)*1.06;
    const sp = a.speciesId;
-   if(!returning || spec.lifeStage!=='juvenile')registerNursery(this.sectorRecords.get(secKey),a,land);
+   if(!spec.skipNursery && (!returning || spec.lifeStage!=='juvenile'))registerNursery(this.sectorRecords.get(secKey),a,land,swaleWater(this));
    if(calendarManaged(sp)){
     a.lifeStage=sp==='bonnethead-shark'||sp==='pompano'?'juvenile':'adult';
     a.growth=1;a.sizeScale=1;
@@ -1525,6 +1539,7 @@ export class CoastalFaunaSim {
    if (!this.agents.length && !this.loadedSectors.size && !this.archive.size && !this.carcasses.length && !this.time) this.spawn(activeLand);
    const dt = clamp(dtSec || 0, 0, 0.08);
    this.ecology=ecology;
+   this.swaleLevel=sea?.seaLevel;
    const elapsedHours=ecology ? Math.max(0,ecology.ecoHours-this.bioHours) : dt*.08;
    const seaLevel = sea?.seaLevel ?? activeLand.climate?.seaLevelOffset ?? 0;
    advanceRemains(this,dt,elapsedHours,seaLevel);
@@ -1901,9 +1916,7 @@ export class CoastalFaunaSim {
     }
     a.age=(a.age??0)+elapsedHours;
     if(a.guild!=='hermitCrabs' && a.lifeStage==='juvenile' && !a.natalSite && a.growth<1 && a.energy>.5){
-     a.growth=Math.min(1,a.growth+elapsedHours/(.15*a.maxAge));
-     a.sizeScale=.6+.4*a.growth;
-     if(a.growth===1)a.lifeStage='adult';
+     growJuvenile(a,elapsedHours);
     }
     if(a.age>=a.maxAge){
      a.alive=false;
@@ -2000,6 +2013,7 @@ export class CoastalFaunaSim {
     this.exchangeMoleCrabs(hours);
     this.exchangeCoquinas(hours);
     this.exchangeScallops(hours);
+    this.exchangeMinnows(hours);
     this.exchangeGrassShrimp(hours);
     this.exchangePeriwinkles(hours);
     this.exchangeHermits(hours);

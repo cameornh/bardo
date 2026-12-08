@@ -1,3 +1,4 @@
+import {cycleSwales,swaleWater,growJuvenile,releaseMinnow} from './coastal-swales.js';
 import {marshCover,placeOnStem,returnSnailShell,stemIntact} from './coastal-periwinkles.js';
 import {vacantShells,releaseShell,growHermits,settleHermit} from './coastal-hermits.js';
 import {cycleLarvae} from './coastal-larvae.js';
@@ -9,6 +10,7 @@ import {releaseShrimp,shrimpHabitat,calendarManaged, registerNursery} from './co
 // Swimming crabs compete for food but never donate residents to each other.
 const colonyKey=a=>a.guild==='swimmingCrabs'?a.speciesId:a.guild;
 const colonies={
+ sheepsheadMinnows:{id:'killifish',ledger:'minnowColonies'},
  marshPeriwinkles:{id:'marsh-periwinkle',ledger:'snailColonies'},
  hermitCrabs:{id:'hermit-crab',ledger:'hermitColonies'},
  fiddlerCrabs:{id:'fiddler-crab',ledger:'fiddlerColonies'},
@@ -42,11 +44,13 @@ export function rememberSector(sim, key) {
   if(a.guild==='fiddlerCrabs')row.push(a.clawRight,a.color,a.accent,null,a.floodHours,a.alertStage===3);
   if(a.guild==='hermitCrabs')row.push(a.shellFit);
   if(a.guild==='marshPeriwinkles')row.push(a.climb??0);
+  if(a.guild==='sheepsheadMinnows')row.push(a.dryHours??0,a.color,a.accent,a.basinX,a.basinZ,!!a.brood);
   rows.push(row);
  }
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
   [s.parent.speciesId,s.start,s.cycle,s.hatched,s.phase,s.remaining]);
- return {hour:sim.bioHours, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+ const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
+ return {hour:sim.bioHours,pools, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -59,8 +63,11 @@ export function archiveSector(sim,key) {
   // the full animal archive. Empty rosters are meaningful here.
   const residents=sim.agents.filter(a=>a.sectorKey===key && colonyKey(a)===guild && a.alive!==false).map(compact);
   records.set(key,{hour:sim.bioHours,band:rec.band,sectorIdx:rec.sectorIdx,
-   sites:sites.map(({slot,homeAlong,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,stem,bedY})=>
-    ({slot,homeAlong,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,stem,bedY})),residents});
+   sites:sites.map(({slot,homeAlong,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,stem,bedY,basinX,basinZ})=>
+    ({slot,homeAlong,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,stem,bedY,basinX,basinZ})),residents});
+  if(guild==='sheepsheadMinnows' && !residents.some(a=>a.pouch)){
+   for(const a of residents)if(a.dependent)releaseMinnow(a);
+  }
   if(guild==='hermitCrabs'){
    records.get(key).vacantShells=saved.vacantShells;
    delete saved.vacantShells;
@@ -84,6 +91,15 @@ export function openSector(sim,key,habitat,create,random) {
  rec.random=random;
  // Site generation and archive replay must also respect local extinction.
  const saved=sim.archive.get(key),replace=new Set(),returning=[];
+ // Reopening at another tide must not change which depressions a slot belongs to.
+ const previous=sim.minnowColonies?.get(key)?.sites;
+ for(const site of habitat.get('killifish')??[]){
+  const old=previous?.[site.slot];
+  const xy=old?[old.basinX,old.basinZ]:saved?.pools?.[site.slot];
+  if(!xy)continue;
+  const [x,z]=xy,bedY=sim.land.height(x,z);
+  Object.assign(site,{x,z,basinX:x,basinZ:z,homeX:x,homeZ:z,bedY,y:bedY+.04});
+ }
  const hermits=habitat.get('hermit-crab');
  if(hermits)rec.vacantShells=sim.hermitColonies.get(key)?.vacantShells??saved?.vacantShells?.slice()??vacantShells(hermits);
  for(const [guild,{ledger}] of Object.entries(colonies)){
@@ -121,7 +137,9 @@ export function openSector(sim,key,habitat,create,random) {
   // Expire the saved identity without charging the returning viewer again.
   if(age+elapsed>=maxAge)continue;
   const spec=sites[(slot??0)%sites.length];
-  const traits=id==='hermit-crab'?{shellFit:row[17]??len*sizeScale*1.06}
+  const traits=id==='killifish'?{dryHours:row[17]??0,color:color??spec.color,accent:accent??spec.accent,
+   basinX:row[20]??spec.basinX,basinZ:row[21]??spec.basinZ,skipNursery:row[22]===false}
+   :id==='hermit-crab'?{shellFit:row[17]??len*sizeScale*1.06}
    :id==='fiddler-crab'
    ?{floodHours:floodHours??0,clawRight:clawRight??spec.clawRight,color:color??spec.color,accent:accent??spec.accent,burrowRadius:width*.85,y:spec.bedY+height*.92}
    :swimmingSpecies(id)
@@ -152,6 +170,7 @@ export function openSector(sim,key,habitat,create,random) {
    }
   }
  }
+ for(const {a} of dependent)if(a.guild==='sheepsheadMinnows' && !a.natalSite)releaseMinnow(a);
  for(const colony of returning)restoreColony(rec,colony);
  if(elapsed>0) exchange(sim,key,rec,elapsed,true);
 }
@@ -200,11 +219,11 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
 
 function compact(a){
  const {sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
-  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb}=a;
+  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours}=a;
  const pouch=a.brood && {start:a.brood.start,cycle:a.brood.cycle,hatched:a.brood.hatched,
   phase:a.brood.phase,remaining:a.brood.remaining};
  return {pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
-  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb};
+  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours};
 }
 
 function restoreColony(rec,colony){
@@ -232,7 +251,8 @@ function materialize(rec,a){
  if(!sites?.length)return;
  const site=sites[a.slot%sites.length];
  const {pouch,dependent,sheltered,...traits}=compact(a);
- const live=rec.create({...site,...traits,foodSector:a.sectorKey},true);
+ const minnow=a.guild==='sheepsheadMinnows';
+ const live=rec.create({...site,...traits,foodSector:a.sectorKey,skipNursery:minnow&&!a.pouch},true);
  Object.assign(live,traits);
  if(a.guild==='marshPeriwinkles'){
   if(!live.stem)live.climb=0;
@@ -257,12 +277,13 @@ function advanceColony(c,hour,shells){
    returnSnailShell(a,shells);
   }
   if(a.guild!=='hermitCrabs' && !a.dependent && a.lifeStage==='juvenile' && a.growth<1 && a.energy>.5){
-   a.growth=Math.min(1,a.growth+elapsed/(.15*a.maxAge));
-   a.sizeScale=.6+.4*a.growth;
-   if(a.growth===1)a.lifeStage='adult';
+   growJuvenile(a,elapsed);
   }
  }
  c.residents=c.residents.filter(a=>a.age<a.maxAge);
+ if(c.residents[0]?.guild==='sheepsheadMinnows' && !c.residents.some(a=>a.pouch)){
+  for(const a of c.residents)if(a.dependent)releaseMinnow(a);
+ }
  if(c.residents[0]?.guild==='seagrassShrimp' && !c.residents.some(a=>a.pouch)){
   for(const a of c.residents)if(a.dependent)releaseShrimp(a);
  }
@@ -332,7 +353,8 @@ export function exchangeColonies(sim,hours,guild,randomFor){
  }
  if(guild==='hermitCrabs')for(const c of coast.values())growHermits(c,hours);
  if(guild==='fiddlerCrabs')updateFlats(sim,coast,hours);
- for(const [key,c] of [...coast].sort((a,b)=>a[1].sectorIdx-b[1].sectorIdx)){
+ if(guild==='sheepsheadMinnows')cycleSwales(sim,coast,hours,randomFor);
+ else for(const [key,c] of [...coast].sort((a,b)=>a[1].sectorIdx-b[1].sectorIdx)){
   const {band,sectorIdx,sites}=c,random=randomFor(sectorIdx);
   const adjacent=[coast.get(band+':'+(sectorIdx-1)),coast.get(band+':'+(sectorIdx+1))].filter(Boolean);
   const local={day:sim.land?.climate?.dayOfYear??155,bioHours:sim.bioHours,ecology:sim.ecology,agents:c.residents.concat(...adjacent.map(d=>d.residents))};
@@ -356,7 +378,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   if(guild==='seagrassShrimp'){
    for(const a of c.residents)if(a.natalSite && !c.residents.includes(a.natalSite.parent))releaseShrimp(a);
   }
-  const carriesYoung=guild==='beachHoppers'||guild==='seagrassShrimp';
+  const carriesYoung=guild==='beachHoppers'||guild==='seagrassShrimp'||guild==='sheepsheadMinnows';
   if(carriesYoung && rec.nurseries)rec.nurseries=rec.nurseries.filter(s=>s.parent.guild!==guild||c.residents.includes(s.parent));
   for(const a of c.residents){
    if(live.has(a))retain.add(a);
@@ -364,7 +386,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   }
   if(carriesYoung && !rec.nurseries?.some(s=>s.parent.guild===guild)){
    const parent=c.residents.find(a=>live.has(a) && a.sex==='F' && a.lifeStage==='adult');
-   if(parent)registerNursery(rec,parent,sim.land);
+   if(parent)registerNursery(rec,parent,sim.land,swaleWater(sim));
   }
  }
  if(retain.size!==live.size)sim.agents=sim.agents.filter(a=>!live.has(a)||retain.has(a));
