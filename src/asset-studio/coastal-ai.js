@@ -836,10 +836,18 @@ const beetleActivityFloor=.22,racerunnerActivityFloor=.25;
 // Each active hunter represents one of the reference mouths in a stretch.
 const duneMouths={racerunners:2,tigerBeetles:5};
 
+// The last few centimetres of wet bank are within claw reach. Horizontal
+// proximity alone would allow a swimming crab to catch prey above a ledge.
+function canReachFlat(a,p,ctx){
+ if(p.guild!=='fiddlerCrabs'||a.guild!=='swimmingCrabs')return true;
+ const water=ctx.seaLevel??ctx.ecology?.tide?.effectiveDatumM??0;
+ return (p.bedY??p.y??water)<=water+.025 && Math.abs((p.y??water)-(a.y??water))<.14;
+}
+
 export function consumePrey(predator, prey, energyGain, ctx) {
  const {ecology,time=0,bioHours=0}=ctx;
  if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
-     !canHunt(predator,prey,ecology) || (prey.visibility??1)<=.05) return false;
+     !canHunt(predator,prey,ecology) || !canReachFlat(predator,prey,ctx) || (prey.visibility??1)<=.05) return false;
  if(prey.guild==='tigerBeetles' && (predator.guild==='racerunners'||predator.guild==='ghostCrabs')){
   if((prey.activity??1)<beetleActivityFloor || (predator.guild==='racerunners' && (predator.activity??1)<racerunnerActivityFloor))return false;
   const reach=predator.guild==='racerunners'?.25:.26;
@@ -939,7 +947,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
 
  // Ontogenetic growth (juvenile -> adult) & bounded energetic reproduction
  if (ctx.elapsedHours === undefined) a.age = (a.age || 0) + dt / 3600;
- const nurseryResident=a.guild==='swimmingCrabs'||!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
+ const nurseryResident=a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
  if (!a.natalSite && !nurseryResident && a.lifeStage === 'juvenile' && a.energy > 0.50) {
   a.growth = clamp((a.growth ?? 0.6) + dt * 0.022 * (a.energy - 0.35), 0.2, 1.0);
   a.sizeScale = 0.60 + 0.40 * a.growth;
@@ -949,7 +957,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
    a.sizeScale = 1.0;
   }
  }
- if (!isPlaced && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
+ if (!isPlaced && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
   a.reproEnergy = (a.reproEnergy || 0) + dt * 0.065;
   if (a.reproEnergy >= 1.0 && ctx.onBirth) {
    a.reproEnergy = 0;
@@ -1396,10 +1404,17 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
   }
 
   const fid = 0.34 + 0.12 * a.hunger;
+  const rising=ecoTide?.phaseLabel==='flood';
+  const lip=land.height(bx,bz);
+  const floodRetreat=!isPlaced && (rainInt>.46 || bedRaw<=seaLevel ||
+   lip<=seaLevel+(rising?.035:.005) || (rising && ecoTide.effectiveDatumM==null && ecoTide.astroTideM>.14));
+  if(floodRetreat && Math.hypot(bx-a.x,bz-a.z)<=.02){
+   a.x=bx;a.z=bz;a.alertStage=3;a.alertTimer=.35;
+  }
   if (a.alertStage === 3) {
    a.state = 'burrowed'; a.stateLabel = 'sheltered in swale burrow';
    a.vx = 0; a.vz = 0; a.speed = 0; a.alertTimer -= dt;
-   if (a.alertTimer <= 0 && a.fear < 0.18) a.alertStage = 0;
+   if (!floodRetreat && a.alertTimer <= 0 && a.fear < 0.18) a.alertStage = 0;
   } else if (a.fear > fid && a.alertStage === 0) {
    a.alertStage = 1; a.alertTimer = 0.28; a.vx = 0; a.vz = 0;
    a.state = 'vigilant'; a.stateLabel = 'freeze on colony flat';
@@ -1429,7 +1444,6 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
     if (a.fear < 0.3) a.alertStage = 0;
    }
   } else {
-   const floodRetreat = !isPlaced && ((ecoTide && ecoTide.astroTideM > 0.14 && ecoTide.phaseLabel === 'flood') || rainInt > 0.46);
    a.waveTimer = (a.waveTimer ?? 2) - dt * (ecoTide?.phaseLabel === 'ebb' ? 1.25 : 1.0);
    if (a.waveTimer <= 0) {
     if (!floodRetreat && a.sex === 'M' && a.hunger < 0.65 && localW.spd < 10) {
@@ -1442,7 +1456,7 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
    }
    if (floodRetreat) {
     const dx = bx - a.x, dz = bz - a.z, d = Math.hypot(dx, dz);
-    if (d > 0.06) {
+    if (d > 0.02) {
      a.vx = (dx / d) * 0.22; a.vz = (dz / d) * 0.22;
      a.yaw = advanceSidewaysYaw(a.yaw, a.vx, a.vz, dt);
     } else {
@@ -1470,7 +1484,7 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
 
   const nextX = a.x + a.vx * dt, nextZ = a.z + a.vz * dt;
   const nextBed = (a.vx === 0 && a.vz === 0) ? bedRaw : land.height(nextX, nextZ);
-  if (isPlaced || nextBed >= seaLevel) { a.x = nextX; a.z = nextZ; }
+  if (isPlaced || floodRetreat || nextBed >= seaLevel) { a.x = nextX; a.z = nextZ; }
   else { a.vx = 0; a.vz = 0; }
   a.speed = Math.hypot(a.vx, a.vz);
   stepCyberneticLoop(a, dt, {threat: a.fear, satiation: clamp(a.satiation ?? a.energy, 0, 1), fatigue: a.fatigue, foodAvail: a.patchRichness}, {wSafe: 2.5, hysteresis: 0.14});
@@ -1536,7 +1550,7 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
     if (!list?.length) continue;
     for (let i = 0; i < list.length; i++) {
      const p = list[i];
-     if (p === a || !canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1) continue;
+     if (p === a || !canHunt(a, p, ctx.ecology) || !canReachFlat(a,p,ctx) || (p.visibility ?? 1) <= 0.1) continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
      if (d2 >= bestD2) continue;
      const exposure = preyExposure(p, ecology);

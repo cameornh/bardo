@@ -7,6 +7,7 @@ import {releaseShrimp,shrimpHabitat,calendarManaged, registerNursery} from './co
 // Swimming crabs compete for food but never donate residents to each other.
 const colonyKey=a=>a.guild==='swimmingCrabs'?a.speciesId:a.guild;
 const colonies={
+ fiddlerCrabs:{id:'fiddler-crab',ledger:'fiddlerColonies'},
  'blue-crab':{id:'blue-crab',ledger:'blueColonies'},
  'speckled-crab':{id:'speckled-crab',ledger:'speckledColonies'},
  beachHoppers:{id:'beach-hopper',ledger:'hopperColonies'},
@@ -27,6 +28,7 @@ export function rememberSector(sim, key) {
   const row=[a.speciesId,a.slot,a.age,a.maxAge,a.lifeStage,a.growth,a.energy,a.satiation,
    a.len,a.width,a.height,a.wingSpan,a.natalSite?.cycle,a.natalIndex,a.sizeScale,a.rank,a.sex];
   if(a.guild==='ghostCrabs'||colonies[a.guild]?.driftDays||a.guild==='swimmingCrabs')row.push(a.clawRight,a.color,a.accent,a.clawTip);
+  if(a.guild==='fiddlerCrabs')row.push(a.clawRight,a.color,a.accent,null,a.floodHours,a.alertStage===3);
   rows.push(row);
  }
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
@@ -44,8 +46,8 @@ export function archiveSector(sim,key) {
   // the full animal archive. Empty rosters are meaningful here.
   const residents=sim.agents.filter(a=>a.sectorKey===key && colonyKey(a)===guild && a.alive!==false).map(compact);
   records.set(key,{hour:sim.bioHours,band:rec.band,sectorIdx:rec.sectorIdx,
-   sites:sites.map(({slot,homeAlong,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip})=>
-    ({slot,homeAlong,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip})),residents});
+   sites:sites.map(({slot,homeAlong,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY})=>
+    ({slot,homeAlong,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY})),residents});
   saved.rows=saved.rows.filter(row=>row[0]!==id);
   if(records.size>PATCH_COUNT){
    const fields=sim.ecology?.foodPatches;
@@ -91,20 +93,23 @@ export function openSector(sim,key,habitat,create,random) {
  // Restore parents first. A year away invalidates last year's nesting window.
  const dependent=[];
  for (const row of saved.rows) {
-  const [id,slot,age,maxAge,lifeStage,growth,energy,satiation,len,width,height,wingSpan,cycle,natalIndex,sizeScale,rank,sex,clawRight,color,accent,clawTip]=row;
+  const [id,slot,age,maxAge,lifeStage,growth,energy,satiation,len,width,height,wingSpan,cycle,natalIndex,sizeScale,rank,sex,clawRight,color,accent,clawTip,floodHours,sheltered]=row;
   const sites=habitat.get(id);
   if (!sites?.length || replace.has(sites[0].guild))continue;
   // The regional solver already settled mortality during the absence.
   // Expire the saved identity without charging the returning viewer again.
   if(age+elapsed>=maxAge)continue;
   const spec=sites[(slot??0)%sites.length];
-  const traits=swimmingSpecies(id)
+  const traits=id==='fiddler-crab'
+   ?{floodHours:floodHours??0,clawRight:clawRight??spec.clawRight,color:color??spec.color,accent:accent??spec.accent,burrowRadius:width*.85,y:spec.bedY+height*.92}
+   :swimmingSpecies(id)
    ?{color:color??spec.color,accent:accent??spec.accent,clawTip:clawTip??spec.clawTip}
    :colonies[spec.guild]?.driftDays?{color:color??spec.color,accent:accent??spec.accent}:id==='ghost-crab'?{clawRight:clawRight??spec.clawRight,color:color??spec.color,
    accent:accent??spec.accent,burrowRadius:width*.92,y:spec.bedY+height*.92}:null;
   const a=create({...spec,...traits,sex:sex??spec.sex,slot,age:age+elapsed,maxAge,lifeStage,growth,energy,satiation,
    len,width,height,wingSpan,rank,hasNest:cycle==null && spec.hasNest},true);
   if(!isFlier(a.guild))Object.assign(a,{lifeStage,growth,sizeScale});
+  if(id==='fiddler-crab' && sheltered)restoreBurrow(a);
   Object.assign(a,{energy,satiation});
   a.hunger=a._calcHunger=1-(.65*energy+.35*satiation);
   if (cycle!=null) dependent.push({a,cycle,natalIndex});
@@ -155,6 +160,9 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
   bedCanopy:undefined,tailFlipTimer:0,flipCooldown:0,fear:0,state:site.state,stateLabel:site.stateLabel});
  if(a.guild==='coquinaClams' && site.x!=null)Object.assign(a,{dOffset:site.dOffset,burrowDepth:0,state:'swash-emerging',stateLabel:'tumbling in swash'});
  if(a.guild==='moleCrabs' && site.x!=null)Object.assign(a,{dOffset:site.dOffset,burrowDepth:0,state:'swash-riding',stateLabel:'surfing swash wave'});
+ if(a.guild==='fiddlerCrabs' && site.x!=null)Object.assign(a,{
+  burrowX:site.burrowX,burrowZ:site.burrowZ,burrowY:site.burrowY,burrowRadius:a.width*.85,
+  burrowDepth:0,alertStage:0,fear:0,state:'feeding',stateLabel:'settling on exposed flat',y:site.bedY+a.height*.92});
  if(a.guild==='ghostCrabs' && site.x!=null)Object.assign(a,{
   burrowX:site.burrowX,burrowZ:site.burrowZ,burrowY:site.burrowY,burrowRadius:a.width*.92,
   targetX:site.x,targetZ:site.z,burrowDepth:0,alertStage:0,state:'foraging',stateLabel:'stalking upper berm',y:site.bedY+a.height*.92});
@@ -165,11 +173,11 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
 
 function compact(a){
  const {sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
-  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip}=a;
+  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours}=a;
  const pouch=a.brood && {start:a.brood.start,cycle:a.brood.cycle,hatched:a.brood.hatched,
   phase:a.brood.phase,remaining:a.brood.remaining};
- return {pouch,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
-  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip};
+ return {pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
+  growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours};
 }
 
 function restoreColony(rec,colony){
@@ -186,13 +194,23 @@ function restoreColony(rec,colony){
  }
 }
 
+function restoreBurrow(a){
+ const h=a.height*(a.sizeScale??1);
+ Object.assign(a,{alertStage:3,alertTimer:.35,state:'burrowed',stateLabel:'sheltered in swale burrow',
+  burrowDepth:1.3*h,x:a.burrowX,z:a.burrowZ,y:a.burrowY-.78*h});
+}
+
 function materialize(rec,a){
  const sites=rec.habitat.get(a.speciesId);
  if(!sites?.length)return;
  const site=sites[a.slot%sites.length];
- const {pouch,dependent,...traits}=compact(a);
+ const {pouch,dependent,sheltered,...traits}=compact(a);
  const live=rec.create({...site,...traits,foodSector:a.sectorKey},true);
  Object.assign(live,traits);
+ if(a.guild==='fiddlerCrabs'){
+  Object.assign(live,{burrowRadius:a.width*.85,y:site.bedY+a.height*.92});
+  if(a.sheltered)restoreBurrow(live);
+ }
  if(a.guild==='ghostCrabs')Object.assign(live,{burrowRadius:a.width*.92,y:site.bedY+a.height*.92});
  live.hunger=live._calcHunger=1-(.65*a.energy+.35*a.satiation);
  return live;
@@ -215,6 +233,35 @@ function advanceColony(c,hour){
  }
 }
 
+// Keep ordinary tidal immersion reversible. A sustained surge can wash out
+// low burrows first. Tolerance and drainage rates are simulation parameters.
+function updateFlats(sim,coast,hours){
+ const eco=sim.ecology,tide=eco?.tide;
+ const water=tide?.effectiveDatumM??sim.land?.climate?.seaLevelOffset??0;
+ for(const [key,c] of coast){
+  c.exposed=c.sites.filter(site=>site.burrowY>water+.005);
+  const count=c.residents.length;
+  if(!count)continue;
+  const stock=eco?.foodAt?.('fiddlerCrabs',key)??1;
+  c.residents=c.residents.filter(a=>{
+   if(a.carried)return true;
+   const lip=c.sites[a.slot%c.sites.length].burrowY;
+   a.flooded=lip<=water+.005;
+   if(!c.rec)a.sheltered=a.flooded;
+   if(stock<=.02)return false;
+   const severe=water-lip>.4 && tide?.stormSurgeM>.2;
+   a.floodHours=Math.max(0,(a.floodHours??0)+(severe?hours:-2*hours));
+   return a.floodHours<12+12*a.rank;
+  });
+  const lost=count-c.residents.length;
+  if(lost && stock>.02 && eco){
+   const fraction=lost/count;
+   eco.transfer('fiddlerCrabs',null,(stock-.02)*fraction/PATCH_COUNT,0,undefined,key,0,false,true);
+   eco.energyFlow.deaths+=lost;
+  }
+ }
+}
+
 // Visit each known destination once in geographic order. Only its two
 // immediate neighbours can donate. Their updated rosters feed the next visit.
 export function exchangeColonies(sim,hours,guild,randomFor){
@@ -232,17 +279,22 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   live.add(a);
   if(a.alive!==false)coast.get(a.sectorKey).residents.push(a);
  }
+ if(guild==='fiddlerCrabs')updateFlats(sim,coast,hours);
  for(const [key,c] of [...coast].sort((a,b)=>a[1].sectorIdx-b[1].sectorIdx)){
   const {band,sectorIdx,sites}=c,random=randomFor(sectorIdx);
   const adjacent=[coast.get(band+':'+(sectorIdx-1)),coast.get(band+':'+(sectorIdx+1))].filter(Boolean);
   const local={day:sim.land?.climate?.dayOfYear??155,bioHours:sim.bioHours,ecology:sim.ecology,agents:c.residents.concat(...adjacent.map(d=>d.residents))};
-  exchange(local,key,{band,sectorIdx,random,habitat:new Map([[id,sites]])},hours);
+  exchange(local,key,{band,sectorIdx,random,habitat:new Map([[id,c.exposed??sites]])},hours);
   c.residents=local.agents.filter(a=>a.sectorKey===key);
   for(const d of adjacent)d.residents=d.residents.filter(a=>a.sectorKey!==key);
  }
  if(colonies[guild].driftDays)cycleLarvae(sim,coast,hours,randomFor,guild,colonies[guild]);
  const retain=new Set();
  for(const c of coast.values()){
+  if(guild==='fiddlerCrabs'){
+   delete c.exposed;
+   for(const a of c.residents)delete a.flooded;
+  }
   if(!c.rec){
    c.residents=c.residents.map(a=>live.has(a)?compact(a):a);
    continue;
@@ -280,7 +332,7 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
      donors.set(a.sectorKey,group);
     }
     group.count++;
-    if(group.stock>.02 && (a.brood?.phase??a.pouch?.phase??'inactive')==='inactive' && !a.carried && !a.isPlaced && !(a.airY>0) && a.movedHour!==sim.bioHours)group.available.push(a);
+    if(group.stock>.02 && !a.flooded && (a.brood?.phase??a.pouch?.phase??'inactive')==='inactive' && !a.carried && !a.isPlaced && !(a.airY>0) && a.movedHour!==sim.bioHours)group.available.push(a);
    }
    continue;
   }
@@ -291,8 +343,10 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
  const departures=new Set();
  const depleted=new Set();
  for(const [id,sites] of rec.habitat){
+  if(!sites.length)continue;
   const guild=sites[0].guild;
   if(skipColonies && finiteColony(guild))continue;
+  const fiddler=guild==='fiddlerCrabs';
   const swimming=guild==='swimmingCrabs',species=swimming?id:guild;
   const localStock=sim.ecology?.foodAt?.(species,key)??sim.ecology?.guilds[guild]??1;
   const finite=finiteColony(guild),donors=sources.get(species);
@@ -324,6 +378,8 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
   }
   // Scallops can jet within the bed. Only drifting larvae cross between beds.
   if(colonies[guild]?.attachedDays)continue;
+  // Submerged residents retain their burrows but do not compete for dry slots.
+  if(fiddler)residents=residents.filter(a=>!a.flooded);
   const n=residents.length;
   const adults=residents.filter(a=>a.lifeStage==='adult' && a.energy>.45);
   // Vacant territories can be taken by surviving adults, including former young.
@@ -360,7 +416,7 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
    const arrival=migration*quality*vacancy*transport;
    let birth=(local+emergence)*quality*vacancy;
    let mother,father;
-   if(swimming){
+   if(swimming||fiddler){
     mother=adults.find(a=>a.sex==='F' && !a.carried);
     father=adults.find(a=>a.sex==='M' && !a.carried);
     // Recruitment represents surviving settlers. A pair pays for one
@@ -382,12 +438,12 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
     }
     // A funded brood needs a free burrow or nursery slot.
     // Keep the same compact birth record whether the coast is visible or away.
-    if(guild==='ghostCrabs'||swimming){
-     const parent=swimming?mother:adults.find(a=>a.energy>.45);
+    if(guild==='ghostCrabs'||swimming||fiddler){
+     const parent=(swimming||fiddler)?mother:adults.find(a=>a.energy>.45);
      let site=sites.find(s=>!occupied.has(s.slot));
      if(swimming && !site && !occupied.has(sites.length))site={...sites[0],slot:sites.length};
      if(!site || !parent || n+moved>=capacity)continue;
-     if(swimming){
+     if(swimming||fiddler){
       spendReserve(father,.04,sim.ecology);
       mother=null;
       site={...site,sex:rec.random()<.5?'M':'F'};

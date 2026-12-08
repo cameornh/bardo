@@ -1,7 +1,7 @@
 import {isDuneHunter} from './coastal-dune-hunters.js';
 import {isFlier} from './coastal-fliers.js';
 import {strandMouths} from './coastal-hoppers.js';
-import {isShoreCrab,bedMouths} from './coastal-crab-budget.js';
+import {fiddlerAccess,isShoreCrab,bedMouths} from './coastal-crab-budget.js';
 import {isResidentFish,feedingCapacity} from './coastal-resident-fish.js';
 import {intertidalAccess,filtrationCapacity,isBivalve,isMollusk,mollusks} from './coastal-mollusks.js';
 import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
@@ -123,6 +123,7 @@ export function hourlyLocalMeal(eco,guild,source,key){
  if(guild==='moleCrabs'||guild==='shorebirds'||bedMeal(guild,source)){
   const grass=bedMouths[source]?eco.canopyAt(key):1;
   let access=preyAccess(guild,source,x+.02,grass)*intertidalAccess(guild,eco.tide);
+  if(source==='fiddlerCrabs')access*=fiddlerAccess(eco.tide);
   if(isResidentFish(guild))access*=feedingCapacity(guild,guild==='pinfish'?localStock(eco,'marineOxygen',key):eco.cycles.swaleDO);
   if(guild==='royalTerns')access*=1-.22*eco.cycles.waterTurbidity;
   if(isBivalve(guild))access*=filtrationCapacity(localStock(eco,'marineOxygen',key));
@@ -141,7 +142,7 @@ export function hourlyLocalMeal(eco,guild,source,key){
   const access=source==='tigerBeetles'?x/(x+.17):1;
   return adults*(shoreTurnover[source]??.19)*dietShare(diet,source,x,total)*response(x)*access/PATCH_COUNT;
  }
- const access=isFlier(source)?x/(x+.35):1;
+ const access=guild==='fiddlerCrabs'?fiddlerAccess(eco.tide,source):isFlier(source)?x/(x+.35):1;
  return adults*(flightTurnover[guild]??shoreTurnover[source])*(diets[guild][source]??0)*response(x)*access/PATCH_COUNT;
 }
 
@@ -315,6 +316,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   // Ghost crabs already reduce search effort in proportion to abundance.
   // Probing sanderlings can still reach shallow burrows in sparse beds.
   rate*=preyAccess(guild,key,stock,grass);
+  if(flows && (guild==='fiddlerCrabs'||key==='fiddlerCrabs'))rate*=fiddlerAccess(flows.tide,key);
   if(isMollusk(guild))rate*=intertidalAccess(guild,flows?.tide??eco?.tide);
   if(guild==='royalTerns')rate*=1-.22*turbidity;
   if(key==='phytoplankton' && (isBivalve(guild)||guild==='benthicMollusks')){
@@ -420,6 +422,7 @@ export function canHunt(a,p,eco){
   const span=Math.max(p.len??0,p.width??0)*(p.sizeScale??1);
   if(!p.guild || span>profile.gape*a.len*(a.sizeScale??1))return false;
  }
+ if(p.guild==='fiddlerCrabs' && (a.speciesId==='speckled-crab'||p.alertStage===3||p.burrowDepth>0))return false;
  if((p.guild==='fiddlerCrabs' && p.state==='burrowed')||p.isPlaced||p.carried||p.alive===false)return false;
  if(p.kind && eco?.insects?.[p.kind])
   return (a.guild==='racerunners'||(a.guild==='tigerBeetles' && !p.adult)) && p.present && p.y-p.bed<.09 && localStock(eco,p.kind+(p.adult?'.adults':'.nymphs'),p.foodSector)>0;

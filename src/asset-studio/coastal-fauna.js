@@ -327,6 +327,7 @@ export class CoastalFaunaSim {
   this.moleColonies = new Map();
   this.coquinaColonies = new Map();
   this.scallopColonies = new Map();
+  this.fiddlerColonies = new Map();
   this.blueColonies = new Map();
   this.speckledColonies = new Map();
   this.shrimpColonies = new Map();
@@ -383,6 +384,11 @@ export class CoastalFaunaSim {
    39217+Math.round(this.bioHours*2))));
  }
 
+ exchangeFiddlers(hours) {
+  exchangeColonies(this,hours,'fiddlerCrabs',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   58571+Math.round(this.bioHours*2))));
+ }
+
  exchangeSwimmingCrabs(hours) {
   for(const id of ['blue-crab','speckled-crab']){
    const salt=id==='blue-crab'?97337:99317;
@@ -414,6 +420,7 @@ export class CoastalFaunaSim {
  populationSnapshot() {
   return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,
    ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],moleColonies:[...this.moleColonies],coquinaColonies:[...this.coquinaColonies],
+   fiddlerColonies:[...this.fiddlerColonies],
    blueColonies:[...this.blueColonies],speckledColonies:[...this.speckledColonies],
    scallopColonies:[...this.scallopColonies],shrimpColonies:[...this.shrimpColonies],
    active:[...this.loadedSectors].map(key=>[key,rememberSector(this,key)])});
@@ -437,6 +444,7 @@ export class CoastalFaunaSim {
   this.moleColonies=new Map(structuredClone(state.moleColonies??[]));
   this.coquinaColonies=new Map(structuredClone(state.coquinaColonies??[]));
   this.scallopColonies=new Map(structuredClone(state.scallopColonies??[]));
+  this.fiddlerColonies=new Map(structuredClone(state.fiddlerColonies??[]));
   this.blueColonies=new Map(structuredClone(state.blueColonies??[]));
   this.speckledColonies=new Map(structuredClone(state.speckledColonies??[]));
   this.shrimpColonies=new Map(structuredClone(state.shrimpColonies??[]));
@@ -598,6 +606,7 @@ export class CoastalFaunaSim {
   this.moleColonies = new Map();
   this.coquinaColonies = new Map();
   this.scallopColonies = new Map();
+  this.fiddlerColonies = new Map();
   this.blueColonies = new Map();
   this.speckledColonies = new Map();
   this.shrimpColonies = new Map();
@@ -707,6 +716,7 @@ export class CoastalFaunaSim {
   const crabSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+9757));
   const shrimpSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8157));
   const pushAgent = (spec, returning=false) => {
+   if(spec.guild==='fiddlerCrabs')spec.homeAlong=alongFromWorld(spec.burrowX,spec.burrowZ);
    if(spec.guild==='swimmingCrabs' && !spec.sex)spec.sex=crabSex()<.5?'F':'M';
    if(!returning && spec.guild==='seagrassShrimp')spec.sex=shrimpSex()<.5?'F':'M';
    if(!returning){
@@ -1512,7 +1522,7 @@ export class CoastalFaunaSim {
      const guild = FAUNA_SPECIES[i].guild;
      if (!guildFraction.has(guild)) {
       const tgt = ecology.targetCount(guild, 100, climate, wind, weather);
-      guildFraction.set(guild, clamp(tgt / 100, isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='baitfish'||ecology.hunterBudgets?.[guild]||ecology.seabirdBudgets?.[guild]?0:.05, 1.0));
+      guildFraction.set(guild, clamp(tgt / 100, isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='fiddlerCrabs'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='baitfish'||ecology.hunterBudgets?.[guild]||ecology.seabirdBudgets?.[guild]?0:.05, 1.0));
       guildActivity.set(guild, ecology.activity(guild, climate, wind, weather));
      }
     }
@@ -1614,7 +1624,7 @@ export class CoastalFaunaSim {
     const slots = a.guild==='shorebirds' && this.sectorRecords.get(sk)?.habitat?.get(a.speciesId)?.length;
     const rank = slots ? (counts.get(sk)-.7)/slots : a.rank;
     a.emerged = rank <= frac;
-    if((isResidentFish(a.guild)||isMollusk(a.guild)||a.guild==='seagrassShrimp'||a.guild==='beachHoppers'||a.guild==='ghostCrabs'||a.guild==='swimmingCrabs'||a.guild==='moleCrabs'||a.guild==='baitfish'||ecology?.hunterBudgets?.[a.guild]||ecology?.seabirdBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
+    if((isResidentFish(a.guild)||isMollusk(a.guild)||a.guild==='seagrassShrimp'||a.guild==='beachHoppers'||a.guild==='ghostCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||a.guild==='moleCrabs'||a.guild==='baitfish'||ecology?.hunterBudgets?.[a.guild]||ecology?.seabirdBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
      a.emerged=a.emerged && frac>0 && ecology.foodAt(a.guild==='swimmingCrabs'?a.speciesId:a.guild,a.foodSector)>.02;
     }
     a.activity = guildActivity.get(a.guild) ?? 1.0;
@@ -1956,6 +1966,7 @@ export class CoastalFaunaSim {
     this.exchangeCoquinas(hours);
     this.exchangeScallops(hours);
     this.exchangeGrassShrimp(hours);
+    this.exchangeFiddlers(hours);
     this.exchangeSwimmingCrabs(hours);
     this.exchangeGhostCrabs(hours);
    }

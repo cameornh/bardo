@@ -65,3 +65,18 @@ export function shoreCrabRates(k,N,temp,meals,catches){
  // Burrow space limits dense colonies. Hermits compete for shells.
  return crabRates(k,N,temp,meals,catches,shoreYield,shoreCost,.014,k==='fiddlerCrabs'?.078:.065);
 }
+
+// Approximate the fraction of a regional flat exposed across its range of
+// elevations. Live crabs additionally test the actual ground and burrow lip.
+export function fiddlerAccess(tide,food){
+ const water=tide?.effectiveDatumM??0;
+ const flooded=Math.min(1,Math.max(0,(water-.1)/.52));
+ // Higher wrack lines stay available longer than algal films on the mud.
+ // The regional ration includes elevated and disconnected swale margins.
+ if(food==='wrack')return 1-.35*Math.min(1,Math.max(0,(water-.4)/.25));
+ if(food==='benthicAlgae')return 1-.6*flooded;
+ // Blue crabs can reach the advancing edge, then lose access as holes seal.
+ const reach=Math.min(1,Math.max(0,(water+.25)/.25));
+ const sealed=Math.min(1,Math.max(0,(water-.4)/.25));
+ return reach*(1-sealed);
+}
