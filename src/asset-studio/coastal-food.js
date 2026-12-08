@@ -105,7 +105,7 @@ function track(f,key,seed,wrack=false,protectedKeys,driver){
 
 // A moving representative carries its share of the source population.
 // Both weights use the same regional mean, so no regional flux is due.
-export const finiteColony=guild=>guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||guild==='coquinaClams';
+export const finiteColony=guild=>guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||guild==='coquinaClams'||guild==='bayScallops';
 
 export function relocateResident(eco,guild,from,to,count){
  const mean=edible(eco.guilds[guild],guild);

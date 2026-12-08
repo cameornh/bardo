@@ -316,6 +316,7 @@ export class CoastalFaunaSim {
   this.crabColonies = new Map();
   this.moleColonies = new Map();
   this.coquinaColonies = new Map();
+  this.scallopColonies = new Map();
   this.ecology = null;
   this.stimuli = new StimulusField();
   this._lastStreamKey = '';
@@ -369,6 +370,11 @@ export class CoastalFaunaSim {
    39217+Math.round(this.bioHours*2))));
  }
 
+ exchangeScallops(hours) {
+  exchangeColonies(this,hours,'bayScallops',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   68443+Math.round(this.bioHours*2))));
+ }
+
  exchangeCoquinas(hours) {
   exchangeColonies(this,hours,'coquinaClams',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    54931+Math.round(this.bioHours*2))));
@@ -382,6 +388,7 @@ export class CoastalFaunaSim {
  populationSnapshot() {
   return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,
    ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],moleColonies:[...this.moleColonies],coquinaColonies:[...this.coquinaColonies],
+   scallopColonies:[...this.scallopColonies],
    active:[...this.loadedSectors].map(key=>[key,rememberSector(this,key)])});
  }
 
@@ -402,6 +409,7 @@ export class CoastalFaunaSim {
   this.crabColonies=new Map(structuredClone(state.crabColonies??[]));
   this.moleColonies=new Map(structuredClone(state.moleColonies??[]));
   this.coquinaColonies=new Map(structuredClone(state.coquinaColonies??[]));
+  this.scallopColonies=new Map(structuredClone(state.scallopColonies??[]));
   for(const [key] of state.active){
    const [band,index]=key.split(':');
    this.spawnSector(Number(index),land,band);
@@ -558,6 +566,7 @@ export class CoastalFaunaSim {
   this.crabColonies = new Map();
   this.moleColonies = new Map();
   this.coquinaColonies = new Map();
+  this.scallopColonies = new Map();
   this.ecology = null;
   this.loadedSectors.clear();
   this.sectorRecords.clear();
@@ -1907,6 +1916,7 @@ export class CoastalFaunaSim {
     this.exchangeBeachHoppers(hours);
     this.exchangeMoleCrabs(hours);
     this.exchangeCoquinas(hours);
+    this.exchangeScallops(hours);
     this.exchangeGhostCrabs(hours);
    }
   }

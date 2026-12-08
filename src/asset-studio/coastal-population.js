@@ -1,4 +1,4 @@
-import {cycleSwashLarvae} from './coastal-swash-larvae.js';
+import {cycleLarvae} from './coastal-larvae.js';
 import {PATCH_COUNT,finiteColony,relocateResident} from './coastal-food.js';
 import {isFlier} from './coastal-fliers.js';
 import {spendReserve,activeNest} from './coastal-reproduction.js';
@@ -8,6 +8,7 @@ const colonies={
  beachHoppers:{id:'beach-hopper',ledger:'hopperColonies'},
  moleCrabs:{id:'mole-crab',ledger:'moleColonies',driftDays:30},
  coquinaClams:{id:'coquina-clam',ledger:'coquinaColonies',driftDays:14},
+ bayScallops:{id:'bay-scallop',ledger:'scallopColonies',driftDays:13.5,attachedDays:42},
  ghostCrabs:{id:'ghost-crab',ledger:'crabColonies'}
 };
 // Most species draw immigrants from regional stock. Strand colonies transfer between neighbours.
@@ -224,7 +225,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   c.residents=local.agents.filter(a=>a.sectorKey===key);
   for(const d of adjacent)d.residents=d.residents.filter(a=>a.sectorKey!==key);
  }
- if(colonies[guild].driftDays)cycleSwashLarvae(sim,coast,hours,randomFor,guild,colonies[guild]);
+ if(colonies[guild].driftDays)cycleLarvae(sim,coast,hours,randomFor,guild,colonies[guild]);
  const retain=new Set();
  for(const c of coast.values()){
   if(!c.rec){
@@ -250,7 +251,7 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
  for(const a of sim.agents) {
   if(a.alive===false || a.natalSite || a.dependent || (skipColonies && finiteColony(a.guild)))continue;
   if(a.sectorKey!==key){
-   if(finiteColony(a.guild) && sim.ecology?.foodAt && a.band===rec.band && Math.abs(a.sectorIdx-rec.sectorIdx)===1){
+   if(finiteColony(a.guild) && !colonies[a.guild].attachedDays && sim.ecology?.foodAt && a.band===rec.band && Math.abs(a.sectorIdx-rec.sectorIdx)===1){
     if(!sources.has(a.guild))sources.set(a.guild,new Map());
     const donors=sources.get(a.guild);
     let group=donors.get(a.sectorKey);
@@ -290,6 +291,8 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
    for(const a of residents)if(!a.carried)depleted.add(a);
    residents=residents.filter(a=>a.carried);
   }
+  // Scallops can jet within the bed. Only drifting larvae cross between beds.
+  if(colonies[guild]?.attachedDays)continue;
   const n=residents.length;
   const adults=residents.filter(a=>a.lifeStage==='adult' && a.energy>.45);
   // Vacant territories can be taken by surviving adults, including former young.
