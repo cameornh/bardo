@@ -1,3 +1,4 @@
+import {cycleMoleLarvae} from './coastal-mole-larvae.js';
 import {PATCH_COUNT,finiteColony,relocateResident} from './coastal-food.js';
 import {isFlier} from './coastal-fliers.js';
 import {spendReserve,activeNest} from './coastal-reproduction.js';
@@ -5,6 +6,7 @@ import {foodSupply} from './coastal-diets.js';
 import {calendarManaged, registerNursery} from './coastal-nurseries.js';
 const colonies={
  beachHoppers:{id:'beach-hopper',ledger:'hopperColonies'},
+ moleCrabs:{id:'mole-crab',ledger:'moleColonies'},
  ghostCrabs:{id:'ghost-crab',ledger:'crabColonies'}
 };
 // Most species draw immigrants from regional stock. Strand colonies transfer between neighbours.
@@ -17,7 +19,7 @@ export function rememberSector(sim, key) {
   if (a.sectorKey !== key || a.alive === false) continue;
   const row=[a.speciesId,a.slot,a.age,a.maxAge,a.lifeStage,a.growth,a.energy,a.satiation,
    a.len,a.width,a.height,a.wingSpan,a.natalSite?.cycle,a.natalIndex,a.sizeScale,a.rank,a.sex];
-  if(a.guild==='ghostCrabs')row.push(a.clawRight,a.color,a.accent);
+  if(a.guild==='ghostCrabs'||a.guild==='moleCrabs')row.push(a.clawRight,a.color,a.accent);
   rows.push(row);
  }
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
@@ -89,7 +91,7 @@ export function openSector(sim,key,habitat,create,random) {
   // Expire the saved identity without charging the returning viewer again.
   if(age+elapsed>=maxAge)continue;
   const spec=sites[(slot??0)%sites.length];
-  const traits=id==='ghost-crab'?{clawRight:clawRight??spec.clawRight,color:color??spec.color,
+  const traits=id==='mole-crab'?{color:color??spec.color,accent:accent??spec.accent}:id==='ghost-crab'?{clawRight:clawRight??spec.clawRight,color:color??spec.color,
    accent:accent??spec.accent,burrowRadius:width*.92,y:spec.bedY+height*.92}:null;
   const a=create({...spec,...traits,sex:sex??spec.sex,slot,age:age+elapsed,maxAge,lifeStage,growth,energy,satiation,
    len,width,height,wingSpan,rank,hasNest:cycle==null && spec.hasNest},true);
@@ -137,6 +139,7 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
   homeAlong:site.homeAlong,movedHour:sim.bioHours});
  if(site.x!=null)Object.assign(a,{x:site.x,z:site.z,bedY:site.bedY,y:site.bedY+a.height*.72,
   homeX:site.x,homeZ:site.z,homeD:site.homeD,vx:0,vy:0,vz:0,speed:0});
+ if(a.guild==='moleCrabs' && site.x!=null)Object.assign(a,{dOffset:site.dOffset,burrowDepth:0,state:'swash-riding',stateLabel:'surfing swash wave'});
  if(a.guild==='ghostCrabs' && site.x!=null)Object.assign(a,{
   burrowX:site.burrowX,burrowZ:site.burrowZ,burrowY:site.burrowY,burrowRadius:a.width*.92,
   targetX:site.x,targetZ:site.z,burrowDepth:0,alertStage:0,state:'foraging',stateLabel:'stalking upper berm',y:site.bedY+a.height*.92});
@@ -204,7 +207,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   const sites=rec.habitat?.get(id);
   if(sites?.length)coast.set(key,{band:rec.band,sectorIdx:rec.sectorIdx,sites,residents:[],rec});
  }
- if(!coast.size)return;
+ if(!coast.size && !(guild==='moleCrabs' && sim.ecology?.moleCrabBudget?.larvae?.length))return;
  const live=new Set();
  for(const a of sim.agents){
   if(a.guild!==guild||!coast.get(a.sectorKey)?.rec)continue;
@@ -219,6 +222,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   c.residents=local.agents.filter(a=>a.sectorKey===key);
   for(const d of adjacent)d.residents=d.residents.filter(a=>a.sectorKey!==key);
  }
+ if(guild==='moleCrabs')cycleMoleLarvae(sim,coast,hours,randomFor);
  const retain=new Set();
  for(const c of coast.values()){
   if(!c.rec){
@@ -310,13 +314,14 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
    // Integrate short-lived cohorts between AI ticks. Only independent,
    // reproductive adults contribute. Calendar breeders use their own clutches.
    const vacancy=1-n/capacity;
-   const breeders=(finite && localStock<=.02)||calendarManaged(id)||isFlier(guild) ? 0 : adults.length;
+   const breeders=guild==='moleCrabs'||(finite && localStock<=.02)||calendarManaged(id)||isFlier(guild) ? 0 : adults.length;
    // Emerging insects already paid for development in the regional solver.
    const emerging=sim.ecology?.fluxes?.flight?.rates[guild]?.emerged??0;
    const emergence=-Math.expm1(-hours*emerging/Math.max(.02,stock));
    const local=breeders ? -Math.expm1(-hours*12*breeders/(sites.length*adults[0].maxAge)) : 0;
    const migration=breeders && !finite ? Math.min(chance*.32, hours/adults[0].maxAge) : chance*.65;
-   const arrival=migration*quality*vacancy;
+   const transport=guild==='moleCrabs'?Math.min(1.5,.22+2*(sim.ecology?.tide?.waveRunupM??.08)):1;
+   const arrival=migration*quality*vacancy*transport;
    const birth=(local+emergence)*quality*vacancy;
    const occupied=finite ? new Set(residents.map(a=>a.slot)) : null;
    let moved=0;

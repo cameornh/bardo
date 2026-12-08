@@ -314,6 +314,7 @@ export class CoastalFaunaSim {
   this.archive = new Map();
   this.hopperColonies = new Map();
   this.crabColonies = new Map();
+  this.moleColonies = new Map();
   this.ecology = null;
   this.stimuli = new StimulusField();
   this._lastStreamKey = '';
@@ -362,6 +363,11 @@ export class CoastalFaunaSim {
    713+Math.round(this.bioHours*2))));
  }
 
+ exchangeMoleCrabs(hours) {
+  exchangeColonies(this,hours,'moleCrabs',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   39217+Math.round(this.bioHours*2))));
+ }
+
  exchangeGhostCrabs(hours) {
   exchangeColonies(this,hours,'ghostCrabs',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    19073+Math.round(this.bioHours*2))));
@@ -369,7 +375,7 @@ export class CoastalFaunaSim {
 
  populationSnapshot() {
   return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,
-   ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],
+   ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],moleColonies:[...this.moleColonies],
    active:[...this.loadedSectors].map(key=>[key,rememberSector(this,key)])});
  }
 
@@ -388,6 +394,7 @@ export class CoastalFaunaSim {
   this.archive=new Map([...state.archive,...state.active]);
   this.hopperColonies=new Map(structuredClone(state.hopperColonies??[]));
   this.crabColonies=new Map(structuredClone(state.crabColonies??[]));
+  this.moleColonies=new Map(structuredClone(state.moleColonies??[]));
   for(const [key] of state.active){
    const [band,index]=key.split(':');
    this.spawnSector(Number(index),land,band);
@@ -542,6 +549,7 @@ export class CoastalFaunaSim {
   this.archive = new Map();
   this.hopperColonies = new Map();
   this.crabColonies = new Map();
+  this.moleColonies = new Map();
   this.ecology = null;
   this.loadedSectors.clear();
   this.sectorRecords.clear();
@@ -1888,6 +1896,7 @@ export class CoastalFaunaSim {
      exchange(this,key,rec,hours,true);
     }
     this.exchangeBeachHoppers(hours);
+    this.exchangeMoleCrabs(hours);
     this.exchangeGhostCrabs(hours);
    }
   }

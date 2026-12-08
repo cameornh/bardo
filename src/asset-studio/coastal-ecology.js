@@ -12,7 +12,7 @@ import {baitMortality,baitFeedingCost,baitYield,baitfishBalance,baitfishRates,se
 import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
 import {bedSuspension,advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
 import {noteShoreLevel,exposedShare,startCarrion,reserveCarrion,advanceCarrion,carrionBalance} from './coastal-carrion.js';
-import {changeFood,creditMeal,mealChannel,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
+import {finiteColony,changeFood,creditMeal,mealChannel,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
 import {localOffset,bedMeal,dietFor,feedingRates,hourlyLocalMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
 import {advanceMigration,initialMigration,visitorStrike} from './coastal-migration.js';
 import {initialOffshore} from './gulf-offshore.js';
@@ -817,7 +817,7 @@ export class CoastalEcologySim {
 
  seabirdBalance(guild){return seabirdBalance(this,guild);}
  hunterBalance(guild){return hunterBalance(this,guild);}
- moleCrabBalance(){return crabBalance(this,'moleCrabs',this.moleCrabBudget);}
+ moleCrabBalance(){return crabBalance(this,'moleCrabs',this.moleCrabBudget)+(this.moleCrabBudget.larvae??[]).reduce((sum,c)=>sum+c.mass,0);}
  shrimpBalance(){return crabBalance(this,'seagrassShrimp',this.shrimpBudget);}
  molluskBalance(k){return crabBalance(this,k,this.molluskBudgets[k]);}
  flierBalance(k){return flightBalance(this,k);}
@@ -1022,7 +1022,7 @@ export class CoastalEcologySim {
   if((isHunter(source)||isDuneHunter(source)||isFlier(source)||isShoreCrab(source)||isResidentFish(source)) && consumer && !dietFor(consumer)?.[source])return 0;
   if(isShoreCrab(consumer) && ((!dietFor(consumer)[source] && !(consumer==='hermitCrabs' && source==='detritusPool')) || this.foodAt(consumer,sector)<=.02))return 0;
   if((isResidentFish(consumer)||isMollusk(consumer)) && (!dietFor(consumer)[source] || this.foodAt(consumer,sector)<=.02))return 0;
-  if((consumer==='beachHoppers'||consumer==='ghostCrabs') && this.foodAt(consumer,sector)<=.02)return 0;
+  if(finiteColony(consumer) && this.foodAt(consumer,sector)<=.02)return 0;
   if((this._residentBudget(consumer)||consumer==='beachHoppers'||isHunter(consumer)||this.seabirdBudgets[consumer]) && this.guilds[consumer]<=.02)return 0;
   if(source==='marineOxygen'||source==='marineNutrients')return 0;
   const carrion = source === 'detritusPool';
@@ -1264,7 +1264,7 @@ export class CoastalEcologySim {
  consumeRemains(car,request,guild,washed=false){
   if(isFlier(guild) && (guild!=='kelpFlies'||this.foodAt(guild,car.foodSector)<=.02))return 0;
   if(isShoreCrab(guild) && (guild!=='hermitCrabs'||this.foodAt(guild,car.foodSector)<=.02))return 0;
-  if((guild==='beachHoppers'||guild==='ghostCrabs') && this.foodAt(guild,car.foodSector)<=.02)return 0;
+  if(finiteColony(guild) && this.foodAt(guild,car.foodSector)<=.02)return 0;
   const unit=car.unitMass??.008;
   const bite=Math.min(car.nutrition,request,this.energyFlow.carrion/unit);
   if(!(bite>0))return 0;
