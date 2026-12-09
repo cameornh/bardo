@@ -326,6 +326,7 @@ export class CoastalFaunaSim {
   this.bioHours = 0;
   this.archive = new Map();
   this.gnatColonies = new Map();
+  this.flyColonies = new Map();
   this.hopperColonies = new Map();
   this.crabColonies = new Map();
   this.moleColonies = new Map();
@@ -396,6 +397,11 @@ export class CoastalFaunaSim {
  exchangeBeachHoppers(hours) {
   exchangeColonies(this,hours,'beachHoppers',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    713+Math.round(this.bioHours*2))));
+ }
+
+ exchangeFlies(hours) {
+  exchangeColonies(this,hours,'kelpFlies',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   90553+Math.round(this.bioHours*2))));
  }
 
  exchangeGnats(hours) {
@@ -515,6 +521,7 @@ export class CoastalFaunaSim {
   return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,
    ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],moleColonies:[...this.moleColonies],coquinaColonies:[...this.coquinaColonies],
    gnatColonies:[...this.gnatColonies],
+   flyColonies:[...this.flyColonies],
    snailColonies:[...this.snailColonies],
    baitSchools:[...this.baitSchools],
    drumPatrols:[...this.drumPatrols],
@@ -548,6 +555,7 @@ export class CoastalFaunaSim {
   this.carcasses=structuredClone(state.carcasses??[]);
   this.hiddenRemains=structuredClone(state.hiddenRemains??[]);
   this.archive=new Map([...state.archive,...state.active]);
+  this.flyColonies=new Map(structuredClone(state.flyColonies??[]));
   this.gnatColonies=new Map(structuredClone(state.gnatColonies??[]));
   this.hopperColonies=new Map(structuredClone(state.hopperColonies??[]));
   this.crabColonies=new Map(structuredClone(state.crabColonies??[]));
@@ -733,6 +741,7 @@ export class CoastalFaunaSim {
   this.bioHours = 0;
   this.archive = new Map();
   this.gnatColonies = new Map();
+  this.flyColonies = new Map();
   this.hopperColonies = new Map();
   this.crabColonies = new Map();
   this.moleColonies = new Map();
@@ -2143,6 +2152,7 @@ export class CoastalFaunaSim {
      exchange(this,key,rec,hours,true);
     }
     this.exchangeGnats(hours);
+    this.exchangeFlies(hours);
     this.exchangeBeachHoppers(hours);
     this.exchangeMoleCrabs(hours);
     this.exchangeCoquinas(hours);

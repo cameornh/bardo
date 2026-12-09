@@ -1,4 +1,4 @@
-import {stageKeys,advanceHabitat} from './coastal-food.js';
+import {stageKeys,advanceHabitat,habitatExposure} from './coastal-food.js';
 import {startCrabBudget,crabRates,settleCrabs,crabBalance} from './coastal-crab-budget.js';
 
 export const gnatsPerSector=22,fliesPerSector=12;
@@ -17,7 +17,7 @@ export function startFliers(eco,previous,initial=0){
  }));
 }
 
-export function flightRates(N,R,C,f,h,meals,catches,removed,budgets,first){
+export function flightRates(N,R,C,f,h,meals,catches,removed,budgets,first,wrack){
  const rates={};
  let returns=0;
  for(const k of fliers){
@@ -34,12 +34,14 @@ export function flightRates(N,R,C,f,h,meals,catches,removed,budgets,first){
   const wet=gnat?Math.min(1,Math.max(0,(C.freshwaterLens-.48)/.32)):1;
   const growth=source==='wrack'?f.tempFactor:wet*f.waterTempFactor*C.swaleDO/(.24+C.swaleDO);
   const access=food/(food+.82);
-  const draw=q.nurseryIntake=growth*access*(gnat?.23*adults:dragon?.14*young:.38*young);
+  const [nursery,laying]=k==='kelpFlies'?wrack.means:[1,1];
+  const draw=q.nurseryIntake=growth*access*nursery*(gnat?.23*adults:dragon?.14*young:.38*young);
   removed[source]=(removed[source]??0)+draw;
   const retained=gnat?.82:flightYield(k);
-  q.eggs=(dragon?.015:.038)*adults*growth;
-  q.emerged=(dragon?.065:.17)*young*growth;
-  const losses=young*(.012+.09*(1-wet)+.042*young+.003*Math.max(0,f.windSpeed-14));
+  q.eggs=(dragon?.015:.038)*adults*growth*laying;
+  q.emerged=(dragon?.065:.17)*young*growth*nursery;
+  q.starved=.09*young*(1-nursery);
+  const losses=q.starved+young*(.012+.09*(1-wet)+.042*young+.003*Math.max(0,f.windSpeed-14));
   q.youngGrowth=q.eggs+retained*draw-q.emerged-losses;
   q.growth+=q.emerged-q.eggs;
   q.waste+=draw*(1-retained-flightCost);
@@ -88,30 +90,68 @@ export function distributeGnats(eco,h,q){
  });
 }
 
-export function localEmergence(eco,key){
- return eco?.foodPatches?.[gnatYoung]?.cells[key]?.emerged??eco?.flierBudgets?.sandGnats?.emerged??0;
+const [maggots]=stageKeys('kelpFlies',['young'],0,['kelpFlies','wrack']);
+const flyStages=[maggots,'kelpFlies'];
+export function wrackNursery(eco){
+ // A scattering of fragments offers little shelter. A continuous deposit
+ // permits both egg laying and development, up to the normal rate.
+ const mass=Math.max(0,eco.resources.wrack-.02);
+ // Use regional conditions within normal landing variation so resolving
+ // individual cells on a visit cannot itself depress productivity. Bare
+ // margins and exceptional deposits override that estimate locally.
+ const season=Math.min(1,Math.max(0,(mass-.10)/.35));
+ return habitatExposure(eco,flyStages,'wrack',weight=>{
+  const stripped=Math.min(1,Math.max(0,(weight-.10)/.30));
+  const deposit=Math.min(1,Math.max(0,(mass*(weight-2)-.10)/.35));
+  return Math.max(season*stripped,deposit);
+ });
+}
+
+export function distributeFlies(eco,h,q,wrack){
+ if(!wrack.values.size)return;
+ const b=eco.flierBudgets.kelpFlies,adults=eco.guilds.kelpFlies-.02;
+ const [nursery,laying]=wrack.means;
+ advanceHabitat(eco,flyStages,(row,key)=>{
+  const cover=wrack.values.get(key)??wrack.rest;
+  const larva=b.young>0?row[0]/b.young:0;
+  const adult=adults>0?(row[1]-.02)/adults:0;
+  const fed=nursery>0?larva*cover/nursery:0;
+  const eggs=laying>0?adult*cover/laying:0;
+  const hungry=nursery<1?larva*(1-cover)/(1-nursery):0;
+  // Replace proportional settlement with local shares of the very same
+  // midpoint transfers. Maggots feed where they hatched, adults can move.
+  row[0]+=h*(q.eggs*(eggs-larva)+(flightYield('kelpFlies')*q.nurseryIntake-q.emerged)*(fed-larva)-q.starved*(hungry-larva));
+  row[1]+=h*(q.emerged*(fed-adult)-q.eggs*(eggs-adult));
+  const cell=key && eco.foodPatches[maggots].cells[key];
+  if(cell)cell.emerged=(cell.emerged??(b.emerged-h*q.emerged))+h*q.emerged*fed;
+ },null,['wrack']);
+}
+
+export function localEmergence(eco,key,guild){
+ return eco?.foodPatches?.[guild+'.young']?.cells[key]?.emerged??eco?.flierBudgets?.[guild]?.emerged??0;
 }
 
 // The solver has already moved the tissue into the adult pool. Spend each
 // emergence once, retaining only a fractional individual between checks.
-export function emergeGnats(sim,key,c){
- const eco=sim.ecology,state=(c.rec??c).gnats;
+export function emergeFliers(sim,key,c,guild,field){
+ const fly=guild==='kelpFlies',density=fly?fliesPerSector:gnatsPerSector;
+ const eco=sim.ecology,state=(c.rec??c)[field];
  if(!state || !eco?.flierBudgets)return;
- const current=localEmergence(eco,key);
- const stock=Math.max(0,eco.foodAt('sandGnats',key)-.02);
- const capacity=Math.min(c.sites.length,Math.round(stock*gnatsPerSector));
- state.credit+=Math.max(0,current-state.seen)*gnatsPerSector;
+ const current=localEmergence(eco,key,guild);
+ const stock=Math.max(0,eco.foodAt(guild,key)-.02);
+ const capacity=Math.min(c.sites.length,Math.round(stock*density));
+ state.credit+=Math.max(0,current-state.seen)*density;
  state.seen=current;
  while(state.credit>=1 && c.residents.length<capacity){
   const site=c.sites.find(s=>!c.residents.some(a=>a.slot===s.slot));
   if(!site)break;
   const {slot,homeAlong,len,width,height,sex}=site;
   const rank=(slot+.25)/c.sites.length;
-  c.residents.push({speciesId:'sand-gnat',guild:'sandGnats',sectorKey:key,band:c.band,sectorIdx:c.sectorIdx,
-   slot,homeAlong,len,width,height,sex,rank,age:0,maxAge:22*24*(.8+.4*rank),lifeStage:'adult',
+  c.residents.push({speciesId:fly?'kelp-fly':'sand-gnat',guild,sectorKey:key,band:c.band,sectorIdx:c.sectorIdx,
+   slot,homeAlong,len,width,height,sex,rank,age:0,maxAge:(fly?32:22)*24*(.8+.4*rank),lifeStage:'adult',
    growth:1,sizeScale:1,energy:.65,satiation:.6,movedHour:sim.bioHours});
   state.credit--;
-  eco.recordBirth('sandGnats',true);
+  eco.recordBirth(guild,true);
  }
  if(c.residents.length>=capacity)state.credit=0;
 }

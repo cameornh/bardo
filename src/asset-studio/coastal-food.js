@@ -105,7 +105,7 @@ function track(f,key,seed,wrack=false,protectedKeys,driver){
 
 // A moving representative carries its share of the source population.
 // Both weights use the same regional mean, so no regional flux is due.
-export const finiteColony=guild=>guild==='sandGnats'||guild==='royalTerns'||guild==='laughingGulls'||guild==='shorebirds'||guild==='coastalSharks'||guild==='rays'||guild==='southernFlounder'||guild==='spottedSeatrout'||guild==='redDrum'||guild==='surfFish'||guild==='baitfish'||guild==='pinfish'||guild==='sheepsheadMinnows'||guild==='marshPeriwinkles'||guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||guild==='coquinaClams'||guild==='bayScallops'||guild==='seagrassShrimp'||guild==='swimmingCrabs';
+export const finiteColony=guild=>guild==='kelpFlies'||guild==='sandGnats'||guild==='royalTerns'||guild==='laughingGulls'||guild==='shorebirds'||guild==='coastalSharks'||guild==='rays'||guild==='southernFlounder'||guild==='spottedSeatrout'||guild==='redDrum'||guild==='surfFish'||guild==='baitfish'||guild==='pinfish'||guild==='sheepsheadMinnows'||guild==='marshPeriwinkles'||guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||guild==='coquinaClams'||guild==='bayScallops'||guild==='seagrassShrimp'||guild==='swimmingCrabs';
 
 // Resolve two species inside each swimming-crab cell. Regional background
 // turnover scales both shares together. Only a named event changes the mix.
@@ -375,7 +375,7 @@ export function mixFood(eco,h,flux){
   const q=flux.flight.rates[k];
   route(eco,k,'detritusPool',h*(q.mortality-q.youngMortality),q.unseenLoss);
   route(eco,k,'detritusPool',h*(q.waste+q.youngMortality));
-  if(k!=='sandGnats')route(eco,q.nursery,k,h*q.emerged);
+  if(k==='dragonlets')route(eco,q.nursery,k,h*q.emerged);
   for(const key in q.meals)route(eco,key,k,h*q.meals[key]*q.yield);
  }
  for(const k in flux.intertidal){
@@ -407,7 +407,7 @@ export function mixFood(eco,h,flux){
    // Background mixing represents redistribution within occupied habitat.
    // Founding an extinct colony requires an actual migrant.
    // With an attached swarm, adult flights already move their own mass.
-   if(source==='sandGnats' && eco.individualExchange)c.next=c.weight;
+   if((source==='sandGnats'||source==='kelpFlies') && eco.individualExchange)c.next=c.weight;
    else c.next=needDonor && !c.weight ? 0 : c.weight+exchange*((near+1)*.5-c.weight);
    landings+=.2+1.6*c.load;
   }
@@ -445,7 +445,7 @@ export function mixFood(eco,h,flux){
 // Run each life cycle on disjoint stretches and the untracked remainder.
 // The weighted mean replaces the regional calculation. Running both would
 // charge the same food twice. Group writes avoid renormalizing per bite.
-export function advanceHabitat(eco,sources,step,prepare,drivers){
+function habitatKeys(eco,sources,drivers){
  const fields=eco.foodPatches,keys=new Set();
  // Resolve recent observed losses first, then food gradients and older history.
  for(const source of sources){
@@ -462,6 +462,27 @@ export function advanceHabitat(eco,sources,step,prepare,drivers){
   const f=fields[source];
   if(f)for(const k of f.keys)if(keys.size<PATCH_COUNT/2)keys.add(k);
  }
+ return keys;
+}
+
+// Weight local nursery conditions by the distribution of each life stage.
+// Use the same bounded set and pooled remainder as the subsequent settlement.
+export function habitatExposure(eco,sources,driver,response){
+ const keys=habitatKeys(eco,sources,[driver]),field=eco.foodPatches[driver];
+ const rest=response(field?background(field):1);
+ const values=new Map();
+ for(const key of keys)values.set(key,response(field?.cells[key]?.weight??(field?background(field):1)));
+ const means=sources.map(source=>{
+  const f=eco.foodPatches[source],bg=f?background(f):1;
+  let mean=rest;
+  for(const [key,value] of values)mean+=(value-rest)*(f?.cells[key]?.weight??bg)/PATCH_COUNT;
+  return Math.max(0,Math.min(1,mean));
+ });
+ return {means,values,rest};
+}
+
+export function advanceHabitat(eco,sources,step,prepare,drivers){
+ const fields=eco.foodPatches,keys=habitatKeys(eco,sources,drivers);
  const columns=sources.map(source=>{
   const pool=poolFor(eco,source),name=stages.get(source)?.name??source;
   const floor=reserve(source),mean=edible(pool[name],source);

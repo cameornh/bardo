@@ -1,5 +1,5 @@
 import {duneHunters,isDuneHunter,startDuneHunters,duneRates,duneCost,duneYield,migrateDuneHunters} from './coastal-dune-hunters.js';
-import {adultCrowding,gnatsPerSector,fliesPerSector,isFlier,startFliers,distributeGnats,flightRates,settleFliers,flightCost,flightYield,flightBalance} from './coastal-fliers.js';
+import {adultCrowding,gnatsPerSector,fliesPerSector,isFlier,startFliers,distributeGnats,distributeFlies,wrackNursery,flightRates,settleFliers,flightCost,flightYield,flightBalance} from './coastal-fliers.js';
 import {residentFish,isResidentFish,linkResidentFish,startFish,residentFishRates,fishCost,fishYield} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,linkMollusks,mollusks,molluskRates,molluskCost,molluskYield,startMollusks} from './coastal-mollusks.js';
 import {bedCrowding,bedMouths,shoreMouths,shoreCrabs,isShoreCrab,shoreYield,startShoreCrabs,shoreCrabRates,shoreCost,grassShrimpRates,shrimpYield,shrimpDissolvedShare,shrimpFeedingCost,startCrabBudget,settleCrabs,crabBalance,swimmingCrabRates,swimmerYield,swimmerFeedingCost} from './coastal-crab-budget.js';
@@ -438,7 +438,7 @@ export class CoastalEcologySim {
    q.growth+=paid;
    return paid;
   };
-  const flight=flightRates(N,R,C,f,h,flightMeals,flightCatches,removed,this.flierBudgets,firstFlight);
+  const flight=flightRates(N,R,C,f,h,flightMeals,flightCatches,removed,this.flierBudgets,firstFlight,f.wrackNursery??wrackNursery(this));
   for(const k in flight.rates)flight.returns-=offsetLoss(k,flight.rates[k]);
   const wrackGrazed = removed.wrack;
   // Gull waste is returned separately with the rest of their diet.
@@ -645,6 +645,7 @@ export class CoastalEcologySim {
    const h = Math.min(0.25, remaining);
    const f1 = this.forcing(climate, wind, this.ecoHours, weather);
    const f2 = this.forcing(climate, wind, this.ecoHours + 0.5 * h, weather);
+   f1.wrackNursery=f2.wrackNursery=wrackNursery(this);
    const k1 = this._derivatives(this.resources, this.guilds, this.cycles, f1, h);
    const midR = {};
    const midN = {};
@@ -726,6 +727,7 @@ export class CoastalEcologySim {
    this.marineBudget.filterFeeding+=h*q.filterFeeding;
    advancePlankton(this,h,f2,q.washedOut,this.marineBudget.biodeposits-priorDeposits);
    distributeGnats(this,h,q.flight.rates.sandGnats);
+   distributeFlies(this,h,q.flight.rates.kelpFlies,f2.wrackNursery);
    mixFood(this,h,k2.fluxes);
    noteShoreLevel(this,f2.tide);
    advanceCarrion(this,h,f2.avianRoostBoost,f2.tide);
