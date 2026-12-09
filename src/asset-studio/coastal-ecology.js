@@ -1,7 +1,7 @@
 import {advanceMarsh,startMarsh,noteScrapes} from './coastal-marsh.js';
 import {strandBudget,recordMeal,recordSwashMeal,recordCrabMix,startPreyAudit,auditBedMeals} from './coastal-meal-audit.js';
 import {duneHunters,isDuneHunter,startDuneHunters,duneRates,duneCost,duneYield,migrateDuneHunters} from './coastal-dune-hunters.js';
-import {adultCrowding,gnatsPerSector,fliesPerSector,dragonletsPerSector,isFlier,startFliers,distributeGnats,distributeFliers,flightHabitats,flightRates,settleFliers,flightCost,flightYield,flightBalance} from './coastal-fliers.js';
+import {adultCrowding,gnatsPerSector,fliesPerSector,dragonletsPerSector,isFlier,startFliers,distributeFliers,flightHabitats,flightRates,settleFliers,flightCost,flightYield,flightBalance} from './coastal-fliers.js';
 import {residentFish,isResidentFish,linkResidentFish,startFish,residentFishRates,fishCost,fishYield} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,linkMollusks,mollusks,molluskRates,molluskCost,molluskYield,startMollusks} from './coastal-mollusks.js';
 import {bedCrowding,bedMouths,shoreMouths,shoreCrabs,isShoreCrab,shoreYield,startShoreCrabs,shoreCrabRates,shoreCost,grassShrimpRates,shrimpYield,shrimpDissolvedShare,shrimpFeedingCost,startCrabBudget,settleCrabs,crabBalance,swimmingCrabRates,swimmerYield,swimmerFeedingCost} from './coastal-crab-budget.js';
@@ -240,6 +240,7 @@ export class CoastalEcologySim {
   this.ghostCrabBudget.audit=startPreyAudit(this,'ghostCrabs',this.ghostCrabBudget);
   for(const k of duneHunters)this.duneHunterBudgets[k].audit=startPreyAudit(this,k,this.duneHunterBudgets[k]);
   this.flierBudgets.kelpFlies.audit=startPreyAudit(this,'kelpFlies',this.flierBudgets.kelpFlies);
+  this.flierBudgets.sandGnats.audit=startPreyAudit(this,'sandGnats',this.flierBudgets.sandGnats);
   this.shoreBudget={
    openingWrack:this.resources.wrack,openingLitter:this.cycles.detritusPool,
    offshore:0,seagrass:0,deposits:0,relocated:0,remobilized:0,
@@ -752,7 +753,6 @@ export class CoastalEcologySim {
    this.marineBudget.bedMeals+=h*q.bedMeals;
    this.marineBudget.filterFeeding+=h*q.filterFeeding;
    advancePlankton(this,h,f2,q.washedOut,this.marineBudget.biodeposits-priorDeposits);
-   distributeGnats(this,h,q.flight.rates.sandGnats);
    for(const guild in f2.flightHabitats)distributeFliers(this,h,q.flight.rates[guild],f2.flightHabitats[guild],guild);
    advanceMarsh(this,h,q,f2);
    mixFood(this,h,k2.fluxes);
@@ -1442,6 +1442,7 @@ export class CoastalEcologySim {
   this.ghostCrabBudget.audit??=startPreyAudit(this,'ghostCrabs',this.ghostCrabBudget);
   for(const k of duneHunters)this.duneHunterBudgets[k].audit??=startPreyAudit(this,k,this.duneHunterBudgets[k]);
   this.flierBudgets.kelpFlies.audit??=startPreyAudit(this,'kelpFlies',this.flierBudgets.kelpFlies);
+  this.flierBudgets.sandGnats.audit??=startPreyAudit(this,'sandGnats',this.flierBudgets.sandGnats);
  }
 
  snapshot() {

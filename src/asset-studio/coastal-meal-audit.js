@@ -24,14 +24,15 @@ function hopperView(b){
   observed:{wrack:b.observedFood,carrion:b.scavenged??0},background:{wrack:b.wrack,carrion:b.backgroundScavenged??0}};
 }
 
+const smallFly=k=>k==='kelpFlies'||k==='sandGnats';
 export function strandBudget(e,k){
- if(k==='kelpFlies')return e.flierBudgets[k];
+ if(smallFly(k))return e.flierBudgets[k];
  if(isDuneHunter(k))return e.duneHunterBudgets[k];
  if(k==='ghostCrabs')return e.ghostCrabBudget;
  if(k==='beachHoppers')return e.hopperBudget;
  return e.shoreCrabBudgets[k];
 }
-const strandConsumer=k=>k==='kelpFlies'||isShoreCrab(k)||k==='beachHoppers'||k==='ghostCrabs'||isDuneHunter(k);
+const strandConsumer=k=>smallFly(k)||isShoreCrab(k)||k==='beachHoppers'||k==='ghostCrabs'||isDuneHunter(k);
 function shoreView(k,b){
  if(k==='beachHoppers')return hopperView(b);
  if(k==='ghostCrabs')return {...b,catches:{laughingGulls:b.gullCatches}};
@@ -39,7 +40,7 @@ function shoreView(k,b){
 }
 
 function consumers(e,prey){
- if(prey==='kelpFlies')return {...e.duneHunterBudgets,ghostCrabs:e.ghostCrabBudget,dragonlets:e.flierBudgets.dragonlets};
+ if(smallFly(prey))return {...e.duneHunterBudgets,ghostCrabs:e.ghostCrabBudget,dragonlets:e.flierBudgets.dragonlets};
  if(prey==='racerunners')return {};
  if(prey==='tigerBeetles')return {ghostCrabs:e.ghostCrabBudget,racerunners:e.duneHunterBudgets.racerunners};
  if(prey==='ghostCrabs')return {laughingGulls:e.seabirdBudgets.laughingGulls};
@@ -68,7 +69,7 @@ export function startPreyAudit(e,prey,budget){
  }
  const {predators,catches}=budget;
  const audit={opening,predators:{...predators},catches:{...catches},rows:{}};
- if(prey==='kelpFlies'){
+ if(smallFly(prey)){
   const {young,eggs,emerged,nurseryIntake}=budget;
   audit.nursery={young,eggs,emerged,nurseryIntake,deaths:0,rows:{}};
  }
@@ -150,7 +151,7 @@ export function preyTransferError(e,prey,b){
   const {food,loss}=a;
   let waste=b.waste-food.waste;
   if(a.nursery){
-   const n=a.nursery,row=n.rows.wrack;
+   const n=a.nursery,row=n.rows[prey==='sandGnats'?'swaleLarvae':'wrack'];
    const young=n.young+(b.eggs-n.eggs)+(row?.gain??0)-(b.emerged-n.emerged)-n.deaths;
    error=Math.max(error,Math.abs(young-b.young),Math.abs(b.nurseryIntake-n.nurseryIntake-(row?.background??0)));
    if(row){
@@ -210,7 +211,7 @@ export function auditBedMeals(e,h,q,bedSpill,nutrientSpill,litterLoss){
  for(const id of ['ghostCrabs','tigerBeetles','racerunners','dragonlets']){
   const predator=id==='ghostCrabs'?ghost:q.dune[id]??q.flight.rates[id];
   predator.retained=1-litterLoss;
-  for(const prey of ['beachHoppers','tigerBeetles','kelpFlies']){
+  for(const prey of ['beachHoppers','tigerBeetles','kelpFlies','sandGnats']){
    const amount=h*predator.meals[prey];
    if(!amount)continue;
    const gain=predator.tissue?h*predator.tissue[prey]:amount*predator.yield;
@@ -218,7 +219,7 @@ export function auditBedMeals(e,h,q,bedSpill,nutrientSpill,litterLoss){
    recordSwashMeal(strandBudget(e,prey).audit,id,false,amount,gain,cost,0,waste*predator.retained,0,waste*litterLoss);
   }
  }
- for(const guild of ['beachHoppers','ghostCrabs','kelpFlies',...duneHunters,...shoreCrabs]){
+ for(const guild of ['beachHoppers','ghostCrabs','kelpFlies','sandGnats',...duneHunters,...shoreCrabs]){
   const f=guild==='beachHoppers'?q.hoppers:guild==='ghostCrabs'?ghost:q.dune[guild]??q.flight.rates[guild]??q.intertidal[guild];
   const {food,loss}=strandBudget(e,guild).audit;
   f.retained=1-litterLoss;
@@ -228,14 +229,14 @@ export function auditBedMeals(e,h,q,bedSpill,nutrientSpill,litterLoss){
    const waste=amount*(1-f.feedingCost)-gain;
    recordSwashMeal(food,id,false,amount,gain,amount*f.feedingCost,0,waste*f.retained,0,waste*litterLoss);
   }
-  if(guild==='kelpFlies'){
-   // Adults and larvae eat the same wrack but only adults are hunted.
+  if(smallFly(guild)){
+   // Immature tissue has its own conversion efficiency and food source.
    const nursery=e.flierBudgets[guild].audit.nursery;
-   const amount=h*f.nurseryIntake,waste=amount*(1-f.feedingCost-f.yield);
+   const amount=h*f.nurseryIntake,waste=amount*(1-f.feedingCost-f.nurseryYield);
    nursery.deaths+=h*f.youngMortality;
-   recordSwashMeal(nursery,'wrack',false,amount,amount*f.yield,amount*f.feedingCost,0,waste*f.retained,0,waste*litterLoss);
+   recordSwashMeal(nursery,f.nursery,false,amount,amount*f.nurseryYield,amount*f.feedingCost,0,waste*f.retained,0,waste*litterLoss);
   }
-  if(isDuneHunter(guild)||guild==='kelpFlies'){
+  if(isDuneHunter(guild)||smallFly(guild)){
    loss.litter+=h*f.mortality*f.retained;
    loss.overflow+=h*f.mortality*litterLoss;
    continue;

@@ -71,7 +71,7 @@ export function rememberSector(sim, key) {
   if(a.guild==='tigerBeetles'||a.guild==='racerunners')row.push(a.floodHours??0,a.shortageHours??0);
   if(a.guild==='pinfish')row.push(a.hypoxiaHours??0);
   if(a.guild==='tigerBeetles')row.push(beetleEscape(a));
-  if(a.guild==='kelpFlies')row.push(flyLanding(a));
+  if(a.guild==='kelpFlies'||a.guild==='sandGnats')row.push(flyLanding(a));
   if(a.guild==='beachHoppers')row.push(a.burrowDepth??0,a.coverTime??0);
   if(a.guild==='ghostCrabs')row.push(ghostHideTime(a));
   if(a.guild==='hermitCrabs')row.push(a.shellFit,a.shellWait??0);
@@ -212,7 +212,7 @@ export function openSector(sim,key,habitat,create,random) {
    placeOnStem(a);
   }
   if(id==='tiger-beetle')restoreBeetle(a,row[19],elapsed);
-  if(id==='kelp-fly' && !elapsed)restoreFly(a,row[17]);
+  if((id==='kelp-fly'||id==='sand-gnat') && !elapsed)restoreFly(a,row[17]);
   if(id==='beach-hopper' && row[18]>elapsed/.08)shelterHopper(a,row[17],row[18]-elapsed/.08);
   if(id==='hermit-crab' && row[18]>elapsed/.08)withdrawHermit(a,row[18]-elapsed/.08);
   if(id==='ghost-crab' && row[21]>elapsed/.08)restoreGhost(a,row[21]-elapsed/.08);
@@ -362,7 +362,7 @@ function compact(a){
  const pouch=a.brood && {start:a.brood.start,cycle:a.brood.cycle,hatched:a.brood.hatched,
   phase:a.brood.phase,remaining:a.brood.remaining};
  const bird=isSeabird(a.guild)?{billMeal:a.billMeal,wingSpan:a.wingSpan,nestStart:a.nestStart,hasNest:a.hasNest,nestX:a.nestX,nestZ:a.nestZ,nestY:a.nestY,downy:a.downy}:null;
- return {...bird,...(guild==='kelpFlies'?{landing:flyLanding(a)}:null),...(guild==='tigerBeetles'?{escape:beetleEscape(a)}:null),...(guild==='ghostCrabs'?{hideTime:ghostHideTime(a)}:null),...(guild==='beachHoppers'?{coverTime:a.coverTime??0,burrowDepth:a.burrowDepth??0}:null),...(guild==='hermitCrabs'?{shellWait:a.shellWait??0}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
+ return {...bird,...(guild==='kelpFlies'||guild==='sandGnats'?{landing:flyLanding(a)}:null),...(guild==='tigerBeetles'?{escape:beetleEscape(a)}:null),...(guild==='ghostCrabs'?{hideTime:ghostHideTime(a)}:null),...(guild==='beachHoppers'?{coverTime:a.coverTime??0,burrowDepth:a.burrowDepth??0}:null),...(guild==='hermitCrabs'?{shellWait:a.shellWait??0}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
   growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours,hypoxiaHours,shortageHours};
 }
 
@@ -393,12 +393,13 @@ function materialize(rec,a){
  const site=sites[a.slot%sites.length];
  const {pouch,dependent,sheltered,hideTime,escape,landing,...traits}=compact(a);
  const fish=a.guild==='sheepsheadMinnows'||a.guild==='baitfish';
+ if(a.guild==='sandGnats'&&a.age===0)traits.y=site.bedY+.035;
  if(a.guild==='dragonlets')traits.wingSpan=a.len*1.56;
  if(a.guild==='shorebirds')traits.wingSpan=a.len*1.95;
  const live=rec.create({...site,...traits,foodSector:a.sectorKey,skipNursery:isSeabird(a.guild) && (a.dependent || a.lifeStage!=='adult') || fish&&!a.pouch || a.guild==='coastalSharks' && !nurseryAnchor(a)},true);
  Object.assign(live,traits);
  if(a.guild==='tigerBeetles')restoreBeetle(live,escape);
- if(a.guild==='kelpFlies')restoreFly(live,landing);
+ if(a.guild==='kelpFlies'||a.guild==='sandGnats')restoreFly(live,landing);
  if((a.guild==='coastalSharks'||a.guild==='rays') && live.brood && a.pouch)Object.assign(live.brood,a.pouch);
  if(a.guild==='marshPeriwinkles'){
   if(!live.stem)live.climb=0;

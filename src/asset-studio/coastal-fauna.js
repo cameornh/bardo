@@ -172,6 +172,23 @@ function stratifiedCount(sectorIdx, rate, phaseOffset = 0) {
  return Math.max(0, Math.floor((s0 + 1) * rate + 1e-6) - Math.floor(s0 * rate + 1e-6));
 }
 
+// Seed swarms at the damp bank instead of the deepest point of the basin.
+// Search across shore inside the same population stretch without consuming RNG.
+function gnatMargin(land,x,z,level,phase){
+ let best={x,z,h:Math.max(level,land.height(x,z)),phase},score=Infinity;
+ for(const r of [0,1,2,4,6,8,10,12,15]){
+  for(const sign of r?[-1,1]:[1]){
+   const px=x+sign*r*INLAND_DIR_X,pz=z+sign*r*INLAND_DIR_Z;
+   const h=land.height(px,pz);
+   if(h<level+.055)continue;
+   const cost=Math.abs(h-level-.12)+.012*r;
+   if(cost<score){score=cost;best={x:px,z:pz,h,phase};}
+  }
+  if(score<=.012*r+.04)break;
+ }
+ return best;
+}
+
 function findSectorSwaleBasins(land, aStart, aEnd) {
  const seaLevel = land.climate?.seaLevelOffset ?? 0;
  const flooded = [];
@@ -1033,7 +1050,7 @@ export class CoastalFaunaSim {
    const rec = {band: 'bay', sectorIdx, swales: [refBay], gnatClouds: [], baitPods: [pod], seagrass: baySea};
    for (let c = 0; c < 2; c++) {
     const pt = hamBasins[c % Math.max(1, hamBasins.length)] || refBay;
-    rec.gnatClouds.push({x: pt.x + lerp(-1.5, 1.5, rng()), z: pt.z + lerp(-1.5, 1.5, rng()), h: Math.max(pt.h ?? pt.bed ?? seaLevel, seaLevel), phase: rng() * Math.PI * 2});
+    rec.gnatClouds.push(gnatMargin(land,pt.x+lerp(-1.5,1.5,rng()),pt.z+lerp(-1.5,1.5,rng()),seaLevel,rng()*Math.PI*2));
    }
    this.sectorRecords.set(secKey, rec);
    this._rebuildGlobalAux();
@@ -1125,7 +1142,7 @@ export class CoastalFaunaSim {
    const [fx, fz] = worldAtShore(land, 46, lerp(aStart + 4, aEnd - 4, (c + 0.5) / 3));
    const cx = c === 2 ? fx : basin.x + lerp(-2.2, 2.2, rng());
    const cz = c === 2 ? fz : basin.z + lerp(-2.2, 2.2, rng());
-   gnatClouds.push({x: cx, z: cz, h: Math.max(land.height(cx, cz), seaLevel), phase: rng() * Math.PI * 2});
+   gnatClouds.push(gnatMargin(land,cx,cz,seaLevel,rng()*Math.PI*2));
   }
 
   // A separate random stream keeps the rest of the sector unchanged.

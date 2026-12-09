@@ -35,9 +35,9 @@ export function flightRates(N,R,C,f,h,meals,catches,removed,budgets,first,habita
   const growth=source==='wrack'?f.tempFactor:wet*f.waterTempFactor*C.swaleDO/(.24+C.swaleDO);
   const access=food/(food+.82);
   const [nursery,laying]=habitats[k]?.means??[1,1];
-  const draw=q.nurseryIntake=growth*access*nursery*(gnat?.23*adults:dragon?.14*young:.38*young);
+  const draw=q.nurseryIntake=growth*access*(gnat?laying:nursery)*(gnat?.23*adults:dragon?.14*young:.38*young);
   removed[source]=(removed[source]??0)+draw;
-  const retained=gnat?.82:flightYield(k);
+  const retained=q.nurseryYield=gnat?.82:flightYield(k);
   q.eggs=(dragon?.015:.038)*adults*growth*laying;
   q.emerged=(dragon?.065:.17)*young*growth*nursery;
   q.starved=.09*young*(1-nursery);
@@ -71,25 +71,7 @@ export function flightBalance(eco,k){
 // Eggs and larvae remain in their natal stretch. The regional midpoint
 // solver already paid for all stage changes, so only redistribute shares.
 const [gnatYoung]=stageKeys('sandGnats',['young'],0,['sandGnats']);
-const stages=[gnatYoung,'sandGnats'];
-export function distributeGnats(eco,h,q){
- const b=eco.flierBudgets.sandGnats,adults=eco.guilds.sandGnats-.02;
- if(!eco.foodPatches.sandGnats && !eco.foodPatches[gnatYoung])return;
- const newYoung=Math.min(b.young,h*(q.eggs+.82*q.nurseryIntake));
- const emerged=h*q.emerged;
- const incoming=Math.min(adults,emerged);
- advanceHabitat(eco,stages,(row,key)=>{
-  const immature=b.young>0?row[0]/b.young:0;
-  const adult=adults>0?(row[1]-.02)/adults:0;
-  // A completely new cohort has no previous spatial distribution.
-  const origin=newYoung>=b.young?adult:immature;
-  row[0]=(b.young-newYoung)*immature+newYoung*adult;
-  row[1]=.02+(adults-incoming)*adult+incoming*origin;
-  const cell=key && eco.foodPatches[gnatYoung].cells[key];
-  if(cell)cell.emerged=(cell.emerged??(b.emerged-emerged))+emerged*origin;
- });
-}
-
+const gnatStages=[gnatYoung,'sandGnats'];
 const [maggots]=stageKeys('kelpFlies',['young'],0,['kelpFlies','wrack']);
 const [nymphs]=stageKeys('dragonlets',['young'],0,['dragonlets','swaleLarvae']);
 const flyStages=[maggots,'kelpFlies'],dragonStages=[nymphs,'dragonlets'];
@@ -102,6 +84,9 @@ export function flightHabitats(eco){
  const water=unit((freshwaterLens-.44)/.28)*unit((swaleDO-.16)/.30);
  const prey=Math.max(0,eco.resources.swaleLarvae-.02);
  return {
+  // Flooded, oxygenated swales support both recruitment and emergence.
+  // Existing cohorts can persist briefly through a shortage.
+  sandGnats:habitatExposure(eco,gnatStages,'swaleLarvae',weight=>unit(prey*weight/.32)),
   kelpFlies:wrackNursery(eco),
   dragonlets:habitatExposure(eco,dragonStages,'swaleLarvae',weight=>water*unit(prey*weight/.45))
  };
@@ -125,7 +110,7 @@ export function distributeFliers(eco,h,q,habitat,guild){
  if(!habitat.values.size)return;
  const b=eco.flierBudgets[guild],adults=eco.guilds[guild]-.02;
  const [nursery,laying]=habitat.means;
- const stages=guild==='dragonlets'?dragonStages:flyStages;
+ const stages=guild==='dragonlets'?dragonStages:guild==='sandGnats'?gnatStages:flyStages;
  advanceHabitat(eco,stages,(row,key)=>{
   const cover=habitat.values.get(key)??habitat.rest;
   const larva=b.young>0?row[0]/b.young:0;
@@ -135,7 +120,11 @@ export function distributeFliers(eco,h,q,habitat,guild){
   const hungry=nursery<1?larva*(1-cover)/(1-nursery):0;
   // Replace proportional settlement with local shares of the very same
   // midpoint transfers. Young feed where they hatched, adults can move.
-  row[0]+=h*(q.eggs*(eggs-larva)+(flightYield(guild)*q.nurseryIntake-q.emerged)*(fed-larva)-q.starved*(hungry-larva));
+  // Gnat recruitment from the shared pool follows laying adults. The
+  // other two species consume their nursery food as resident juveniles.
+  const intake=guild==='sandGnats'?eggs:fed;
+  row[0]+=h*(q.eggs*(eggs-larva)+q.nurseryYield*q.nurseryIntake*(intake-larva)
+   -q.emerged*(fed-larva)-q.starved*(hungry-larva));
   row[1]+=h*(q.emerged*(fed-adult)-q.eggs*(eggs-adult));
   const cell=key && eco.foodPatches[stages[0]].cells[key];
   if(cell)cell.emerged=(cell.emerged??(b.emerged-h*q.emerged))+h*q.emerged*fed;

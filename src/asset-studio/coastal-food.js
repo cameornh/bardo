@@ -402,14 +402,14 @@ export function mixFood(eco,h,flux){
   const q=flux.flight.rates[k];
   const kept=q.retained??1;
   route(eco,k,'detritusPool',h*(q.mortality-q.youngMortality)*kept,q.unseenLoss);
-  if(k==='kelpFlies'){
-   const nurseryWaste=q.nurseryIntake*(1-q.yield-q.feedingCost);
+  if(k==='kelpFlies'||k==='sandGnats'){
+   const nurseryWaste=q.nurseryIntake*(1-q.nurseryYield-q.feedingCost);
    route(eco,k+'.young','detritusPool',h*(nurseryWaste+q.youngMortality)*kept);
   }else route(eco,k,'detritusPool',h*(q.waste+q.youngMortality)*kept);
   for(const key in q.meals){
    const pending=flux.unseenMeals?.[k]?.[key];
    route(eco,key,k,h*q.meals[key]*q.yield,pending);
-   if(k==='kelpFlies')route(eco,key,'detritusPool',h*q.meals[key]*(1-q.yield-q.feedingCost)*kept,pending);
+   if(k==='kelpFlies'||k==='sandGnats')route(eco,key,'detritusPool',h*q.meals[key]*(1-q.yield-q.feedingCost)*kept,pending);
   }
  }
  for(const k in flux.intertidal){

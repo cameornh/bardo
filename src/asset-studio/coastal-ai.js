@@ -848,7 +848,7 @@ const duneMouths={racerunners:2,tigerBeetles:5};
 // The last few centimetres of wet bank are within claw reach. Horizontal
 // proximity alone would allow a swimming crab to catch prey above a ledge.
 function canReachFlat(a,p,ctx){
- if(a.guild==='ghostCrabs' && p.guild==='kelpFlies'){
+ if(a.guild==='ghostCrabs' && (p.guild==='kelpFlies'||p.guild==='sandGnats')){
   const bed=ctx.land?.height?.(p.x,p.z)??p.bedY??p.y;
   const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??ctx.seaLevel;
   if(water>bed+.025 || p.y<bed || p.y>bed+.14)return false;
@@ -922,7 +922,7 @@ export function consumePrey(predator, prey, energyGain, ctx) {
   if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>.15 ||
      (isFlier(prey.guild) && Math.abs(predator.y-prey.y)>.035))return false;
  }
- if(predator.guild==='ghostCrabs' && prey.guild==='kelpFlies' &&
+ if(predator.guild==='ghostCrabs' && (prey.guild==='kelpFlies'||prey.guild==='sandGnats') &&
     (Math.hypot(predator.x-prey.x,predator.z-prey.z)>.26||Math.abs(predator.y-prey.y)>.12))return false;
  if(prey.guild==='ghostCrabs' && (Math.hypot(predator.x-prey.x,predator.z-prey.z)>.55 ||
     Math.abs(predator.y-prey.y)>.35))return false;
@@ -1795,7 +1795,7 @@ function aiSandGnat(a, dt, ctx, isPlaced, s) {
  const {land, stimuli, seaLevel, windSpd, gnatClouds} = ctx;
  const {idNum, prevYaw, rainInt} = s;
  const localW = _localW;
- const cloud = isPlaced ? {x: a.anchorX ?? a.x, z: a.anchorZ ?? a.z} : (a.cloudX !== undefined ? null : gnatClouds[a.cloudIdx || 0] || {x: a.x, z: a.z});
+ const cloud = isPlaced ? {x: a.anchorX ?? a.x, z: a.anchorZ ?? a.z} : (a.cloudX !== undefined ? null : gnatClouds?.[a.cloudIdx || 0] || {x: a.x, z: a.z});
  const cx = a.cloudX !== undefined && !isPlaced ? a.cloudX : cloud.x;
  const cz = a.cloudZ !== undefined && !isPlaced ? a.cloudZ : cloud.z;
  let effWind = localW.spd;
@@ -1814,6 +1814,23 @@ function aiSandGnat(a, dt, ctx, isPlaced, s) {
  const sense = stimuli ? stimuli.senseThreat(a, null, seaLevel) : _senseEmpty;
  const scare = sense.threat > 0.35;
 
+ // A dry, vegetated swale margin offers shelter. A gnat still descending
+ // through open air can be intercepted, even during a storm.
+ const waterAt=(x,z)=>ctx.waterHeightAtFn?.(ctx.sea,land,x,z)??seaLevel??0;
+ const storm=rainInt>.30||effWind>2.6;
+ const bed=storm?land.height(a.x,a.z):0;
+ const wet=storm&&waterAt(a.x,a.z)>bed+.002;
+ const cover=storm&&!wet&&!scare&&(ctx.ecology?.foodAt?.('duneFloraVigor',a.foodSector)??1)>.28;
+ if(cover){
+  a.bedY=bed;
+  a.y=Math.max(bed+.008,a.y-1.9*dt);
+  a.vx=a.vz=a.speed=a.yawRate=a.zipTimer=0;
+  a.airborne=a.y>bed+.009;
+  a.state=a.airborne?'descending':'sheltering';
+  a.stateLabel=a.airborne?'dropping into cover':'sheltering at the base of stems';
+  return;
+ }
+ a.airborne=true;
  a.zipTimer = (a.zipTimer || 0) - dt;
  if (a.zipTimer <= 0 || a.zipTargetX === undefined) {
   a.zipSeed = (a.zipSeed || 0) + 1;
@@ -1843,20 +1860,33 @@ function aiSandGnat(a, dt, ctx, isPlaced, s) {
 
  const ground = cachedGroundSupport(a, land, 0.04);
  a.bedY = ground;
+ const water=waterAt(a.x,a.z);
+ const flooded=water>(a._gRaw??ground)+.002;
  const baseAlt = 0.14 + (a.orbitH ?? 0.48) * windShelterScale + (a.zipAltOff || 0);
- const targetY = Math.max(ground, seaLevel) + Math.max(0.12, baseAlt);
- a.y = Math.max(Math.max(ground, seaLevel) + 0.12, lerp(a.y || targetY, targetY, Math.min(1, dt * 11)));
+ // Short feeding sorties through low flowers alternate with swarm flight.
+ // Nectar is shared at stretch scale with bees. No pollination is credited.
+ const feeding=!isPlaced&&!scare&&!storm&&!flooded&&a.satiation<.9&&
+  (ctx.ecology?.foodAt?.('dune.nectar',a.foodSector)??0)>0;
+ const low=feeding&&Math.sin(ctx.time*1.7+(a.phase??idNum))>.35;
+ const floor=Math.max(ground,water);
+ const targetY=floor+(low?.024:Math.max(.12,baseAlt));
+ const current=a.y??targetY;
+ const climb=clamp((targetY-current)*11,-1.9,scare?3:1.65);
+ a.y=Math.max(floor+(flooded?.12:.008),current+climb*dt);
  if (a.speed > 0.04) a.yaw = Math.atan2(a.vz, a.vx);
- if(!isPlaced && !scare && rainInt<=.30 && effWind<=2.6 && a.satiation<1){
+ let drinking=false;
+ if(feeding&&a.y-ground<=.46){
   const sip=Math.min(1-a.satiation,dt*.025);
   const hours=ctx.elapsedHours??dt*.08;
   const effort=hours*(a.activity??1)/gnatsPerSector;
-  const nectar=ctx.ecology?.foodAt?.('dune.nectar',a.foodSector)??0;
-  const filled=ctx.ecology?.sipNectar?.(a.foodSector,sip*.00001,effort)??0;
+  const nectar=ctx.ecology.foodAt('dune.nectar',a.foodSector);
+  const filled=ctx.ecology.sipNectar?.(a.foodSector,sip*.00001,effort)??0;
   a.satiation+=sip*filled*nectar/(nectar+.025);
+  drinking=filled>0;
  }
- a.state = scare ? 'scattering' : (rainInt > 0.30 ? 'sheltering' : (effWind > 2.6 ? 'sheltering' : 'zipping'));
- a.stateLabel = scare ? 'zip-scattering from disturbance' : (rainInt > 0.30 ? 'sheltering beneath grass stems from rain' : (effWind > 2.6 ? 'seeking lee shelter below grass crest' : 'zipping mating swarm'));
+ a.state=scare||storm?'scattering':drinking?'feeding':'zipping';
+ a.stateLabel=scare?'zip-scattering from disturbance':storm?'seeking a dry sheltered margin':
+  drinking?'sipping nectar':flooded?'skimming above water':'zipping mating swarm';
  a.yawRate = wrapAngle(a.yaw - prevYaw) / Math.max(1e-3, dt);
 }
 
@@ -3904,9 +3934,9 @@ function runAgentAI(a, dt, ctx, isPlaced) {
  const st = a.state;
  const isResting = st === 'ambushing' || st === 'afloat' || st === 'burrowed' || st === 'buried-resting' || st === 'resting' ||
   st === 'incubating' || st === 'loafing' || st === 'roosting' ||
-  st === 'perched' || (sp==='kelp-fly' && st==='sheltering') || st === 'alighted' || st === 'hiding' ||
+  st === 'perched' || ((sp==='kelp-fly'||sp==='sand-gnat') && st==='sheltering') || st === 'alighted' || st === 'hiding' ||
   st === 'burrow-watching' || st === 'shell-retracted' || st === 'basking' || a.alertStage === 1;
- const isFlying = !!(a.airborne || sp === 'sand-gnat' || (sp === 'kelp-fly' && !isResting) || (sp === 'dragonlet' && !isResting));
+ const isFlying = !!(a.airborne || ((sp === 'sand-gnat'||sp === 'kelp-fly') && !isResting) || (sp === 'dragonlet' && !isResting));
  let windPowerMult = 1.0;
  if (isFlying && localW.spd > 0.5) {
   const cosAlign = (Math.cos(prevYaw) * localW.wx + Math.sin(prevYaw) * localW.wz) / Math.max(0.1, localW.spd);

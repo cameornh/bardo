@@ -511,7 +511,7 @@ const hiddenGhost=a=>a.guild==='ghostCrabs' && (a.alertStage===3||a.state==='bur
 
 export function canHunt(a,p,eco){
  if(hiddenGhost(a)||hiddenGhost(p))return false;
- if(p.guild==='kelpFlies' && (p.state==='sheltering'||p.lifeStage==='juvenile'))return false;
+ if((p.guild==='kelpFlies'||p.guild==='sandGnats') && (p.state==='sheltering'||p.lifeStage==='juvenile'))return false;
  if(a.guild==='dragonlets' && (p.lifeStage==='juvenile'||p.state==='alighted'||p.state==='sheltering'))return false;
  if(isDuneHunter(a.guild)||a.guild==='ghostCrabs'){
   if(p.guild==='tigerBeetles' && (p.airborne||p.state==='wind-sheltering'||p.state==='resting'||p.state==='burrowed'))return false;
