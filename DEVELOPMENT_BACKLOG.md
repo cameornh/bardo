@@ -1,8 +1,12 @@
 # Development backlog
 
-Updated: 2026-12-08. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
+Updated: 2026-12-09. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, follow beach hoppers from local wrack and carrion through ghost crab, beetle and shorebird meals. Check whether burial and tide restrict encounters, and reconcile local depletion, nutrient returns and reloads.
+**Next under item 14**, follow ghost crabs from wrack, scavenging and live prey through laughing gull meals. Check burrow refuge, access to stranded food, competition, returns and local depletion across reloads.
+
+**2026-12-09 · Beach hopper transfers.** Live Atlantic beach hoppers can dig beneath wrack after an evasive landing or in blowing sand. Swash flushes them inland. A controlled 20 mm burial with an 8 mm body let a sanderling probe successfully while a ghost crab, laughing gull, racerunner and tiger beetle could not reach it. A 14 cm flood or 16 cm leap blocked all five. Local wave, burial and strike thresholds are CPU model estimates. Offscreen meals use patch stocks and aggregate exposure without reconstructing individual burrows.
+
+Seed 2187, Gulf stretch 0, day 60. Over 25 hours and two reloads the hopper budget matched uninterrupted play with peak transfer error below 1.3e−15 normalized stock units. Day 155 had no feeding sanderlings at this site. Separate checks cover competition for wrack and carrion, local depletion, litter and sediment returns, guano, full stores, earlier saves and refuge across a sector round trip. See `tests/studio-hopper-transfers.test.js`.
 
 **2026-12-08 · Thin-striped hermit transfers.** In a controlled CPU trial two juveniles competed for one larger shell. Only its occupant could fully withdraw. The other escaped a swimming crab at 19 cm but remained vulnerable at 5 cm. A nearby pompano also triggered withdrawal across an immediate reload and a sector round trip. Shell clearance, reaction distances and the 1.2-second wait after a threat are model assumptions. Individual protection applies to live encounters. Background meals use the local stock without resolving individual shells.
 

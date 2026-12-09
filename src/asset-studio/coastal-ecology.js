@@ -236,6 +236,7 @@ export class CoastalEcologySim {
   this.molluskBudgets.marshPeriwinkles.marsh=startMarsh(this);
   this.molluskBudgets.bayScallops.audit=startPreyAudit(this,'bayScallops',this.molluskBudgets.bayScallops);
   for(const k of shoreCrabs)this.shoreCrabBudgets[k].audit=startPreyAudit(this,k,this.shoreCrabBudgets[k]);
+  this.hopperBudget.audit=startPreyAudit(this,'beachHoppers',this.hopperBudget);
   this.shoreBudget={
    openingWrack:this.resources.wrack,openingLitter:this.cycles.detritusPool,
    offshore:0,seagrass:0,deposits:0,relocated:0,remobilized:0,
@@ -1028,15 +1029,16 @@ export class CoastalEcologySim {
   if(source==='baitfish' && consumer)recordBaitMeal(this,consumer,true,amount,gain,respired,recycled+reserved,overflow);
   if(source==='bayScallops' && consumer)recordMeal(this.molluskBudgets[source].audit,consumer,true,amount,gain,respired,bed,overflow);
   if(source==='seagrassShrimp' && consumer)recordMeal(this.shrimpBudget.audit,consumer,true,amount,gain,respired,recycled+reserved,overflow);
-  if(isShoreCrab(consumer)){
-   recordSwashMeal(this.shoreCrabBudgets[consumer].audit.food,source,true,amount,gain,respired,bed,litter,guano,overflow);
+  if(isShoreCrab(consumer)||consumer==='beachHoppers'){
+   const budget=consumer==='beachHoppers'?this.hopperBudget:this.shoreCrabBudgets[consumer];
+   recordSwashMeal(budget.audit.food,source,true,amount,gain,respired,bed,litter,guano,overflow);
   }
-  if(isShoreCrab(source) && !consumer){
-   const loss=this.shoreCrabBudgets[source].audit.loss;
+  if((isShoreCrab(source)||source==='beachHoppers') && !consumer){
+   const loss=(source==='beachHoppers'?this.hopperBudget:this.shoreCrabBudgets[source]).audit.loss;
    loss.sediment+=bed;loss.litter+=litter;loss.carrion+=reserved;loss.overflow+=overflow;
   }
-  if((source==='moleCrabs'||source==='coquinaClams'||source==='marshPeriwinkles'||isShoreCrab(source)) && consumer){
-   const budget=source==='moleCrabs'?this.moleCrabBudget:this.molluskBudgets[source]??this.shoreCrabBudgets[source];
+  if((source==='beachHoppers'||source==='moleCrabs'||source==='coquinaClams'||source==='marshPeriwinkles'||isShoreCrab(source)) && consumer){
+   const budget=source==='beachHoppers'?this.hopperBudget:source==='moleCrabs'?this.moleCrabBudget:this.molluskBudgets[source]??this.shoreCrabBudgets[source];
    recordSwashMeal(budget.audit,consumer,true,amount,gain,respired,bed,litter,guano,overflow);
   }
   if(source==='swimmingCrabs' && consumer){
@@ -1431,6 +1433,7 @@ export class CoastalEcologySim {
   this.molluskBudgets.bayScallops.audit??=startPreyAudit(this,'bayScallops',this.molluskBudgets.bayScallops);
   for(const k of shoreCrabs)this.shoreCrabBudgets[k].audit??=startPreyAudit(this,k,this.shoreCrabBudgets[k]);
   if(!snapshot.hopperBudget)this.hopperBudget=startHoppers(this);
+  this.hopperBudget.audit??=startPreyAudit(this,'beachHoppers',this.hopperBudget);
  }
 
  snapshot() {

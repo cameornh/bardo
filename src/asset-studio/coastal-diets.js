@@ -273,7 +273,7 @@ export function localOffset(eco,guild,source,h,demand,settle,flows,channel=mealC
  const colonies=finiteColony(guild) && eco.foodPatches?.[guild];
  // Keep the opening ration fixed while offsetting visible shore crab bites.
  // Restoring the food first would give a fully paid patch a second meal.
- const feedingFlat=(isShoreCrab(guild) || isShoreCrab(source)) && field?.keys.some(k=>field.cells[k][channel]?.paid>0);
+ const feedingFlat=(isShoreCrab(guild) || isShoreCrab(source) || guild==='beachHoppers' || source==='beachHoppers') && field?.keys.some(k=>field.cells[k][channel]?.paid>0);
  if(colonies && (feedingFlat || colonies.keys.some(k=>absent(colonies,k,guild,source)))){
   return vacantMealOffset(eco,guild,source,field,colonies,h,demand,settle,flows,channel);
  }

@@ -1,3 +1,4 @@
+import {shelterHopper} from './coastal-hoppers.js';
 import {cycleDuneBroods} from './coastal-dune-broods.js';
 import {isSeabird} from './coastal-seabirds.js';
 import {newFlock,updateFlocks,flockCapacity} from './coastal-sanderlings.js';
@@ -69,6 +70,7 @@ export function rememberSector(sim, key) {
   if(a.guild==='royalTerns')row.push(a.billMeal??0);
   if(a.guild==='tigerBeetles'||a.guild==='racerunners')row.push(a.floodHours??0,a.shortageHours??0);
   if(a.guild==='pinfish')row.push(a.hypoxiaHours??0);
+  if(a.guild==='beachHoppers')row.push(a.burrowDepth??0,a.coverTime??0);
   if(a.guild==='hermitCrabs')row.push(a.shellFit,a.shellWait??0);
   if(a.guild==='marshPeriwinkles')row.push(a.climb??0);
   if(a.guild==='sheepsheadMinnows')row.push(a.dryHours??0,a.color,a.accent,a.basinX,a.basinZ,!!a.brood);
@@ -206,6 +208,7 @@ export function openSector(sim,key,habitat,create,random) {
    a.climb=a.stem?row[17]??0:0;
    placeOnStem(a);
   }
+  if(id==='beach-hopper' && row[18]>elapsed/.08)shelterHopper(a,row[17],row[18]-elapsed/.08);
   if(id==='hermit-crab' && row[18]>elapsed/.08)withdrawHermit(a,row[18]-elapsed/.08);
   if(id==='fiddler-crab' && sheltered)restoreBurrow(a);
   Object.assign(a,{energy,satiation});
@@ -311,7 +314,7 @@ function compact(a){
  const pouch=a.brood && {start:a.brood.start,cycle:a.brood.cycle,hatched:a.brood.hatched,
   phase:a.brood.phase,remaining:a.brood.remaining};
  const bird=isSeabird(a.guild)?{billMeal:a.billMeal,wingSpan:a.wingSpan,nestStart:a.nestStart,hasNest:a.hasNest,nestX:a.nestX,nestZ:a.nestZ,nestY:a.nestY,downy:a.downy}:null;
- return {...bird,...(guild==='hermitCrabs'?{shellWait:a.shellWait??0}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
+ return {...bird,...(guild==='beachHoppers'?{coverTime:a.coverTime??0,burrowDepth:a.burrowDepth??0}:null),...(guild==='hermitCrabs'?{shellWait:a.shellWait??0}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
   growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours,hypoxiaHours,shortageHours};
 }
 
@@ -355,6 +358,7 @@ function materialize(rec,a){
   Object.assign(live,{burrowRadius:a.width*.85,y:site.bedY+a.height*.92});
   if(a.sheltered)restoreBurrow(live);
  }
+ if(a.guild==='beachHoppers' && a.coverTime>0)shelterHopper(live,a.burrowDepth,a.coverTime);
  if(a.guild==='hermitCrabs' && a.shellWait>0)withdrawHermit(live,a.shellWait);
  if(a.guild==='ghostCrabs')Object.assign(live,{burrowRadius:a.width*.92,y:site.bedY+a.height*.92});
  live.hunger=live._calcHunger=1-(.65*a.energy+.35*a.satiation);
@@ -366,6 +370,10 @@ function advanceColony(c,hour,shells){
  c.hour=hour;
  for(const a of c.residents){
   a.age+=elapsed;
+  if(a.coverTime>0){
+   a.coverTime=Math.max(0,a.coverTime-elapsed/.08);
+   if(!a.coverTime)a.burrowDepth=0;
+  }
   if(a.shellWait>0)a.shellWait=Math.max(0,a.shellWait-elapsed/.08);
   if(a.age>=a.maxAge){
    releaseShell(a,c.vacantShells);

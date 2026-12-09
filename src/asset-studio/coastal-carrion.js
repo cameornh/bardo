@@ -323,7 +323,7 @@ export function advanceCarrion(eco,h,roost,tide=eco.tide){
     budget.overflow+=share*(waste-guano-kept);
    }else{
     const kept=recycle(waste);
-    if(guild==='hermitCrabs')recordSwashMeal(budget.audit.food,'carrion',false,
+    if(guild==='hermitCrabs'||guild==='beachHoppers')recordSwashMeal(budget.audit.food,'carrion',false,
      share*meal,share*gain,share*respiration,0,share*kept,0,share*(waste-kept));
    }
   }

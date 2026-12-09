@@ -417,9 +417,10 @@ export function mixFood(eco,h,flux){
  route(eco,'moleCrabs','sedimentFood',h*flux.moles.mortality,flux.moles.unseenLoss);
  route(eco,'moleCrabs','sedimentFood',h*flux.moles.waste);
  for(const key in flux.moles.meals)route(eco,key,'moleCrabs',h*flux.moles.meals[key]*flux.moles.yield,flux.unseenMeals?.moleCrabs?.[key]);
- route(eco,'beachHoppers','detritusPool',h*flux.hoppers.litterRate,flux.hoppers.unseenLoss);
- route(eco,'beachHoppers','sedimentFood',h*flux.hoppers.submergedRate,flux.hoppers.unseenLoss);
- route(eco,'wrack','detritusPool',h*flux.wrackReturn);
+ route(eco,'beachHoppers','detritusPool',h*flux.hoppers.litterRate*flux.hoppers.retained,flux.hoppers.unseenLoss);
+ route(eco,'beachHoppers','sedimentFood',h*flux.hoppers.submergedRate*flux.hoppers.bedRetained,flux.hoppers.unseenLoss);
+ route(eco,'wrack','detritusPool',h*flux.fragmentation*flux.hoppers.retained);
+ route(eco,'wrack','detritusPool',h*flux.grazerWaste*flux.hoppers.retained,flux.unseenMeals?.beachHoppers?.wrack);
  route(eco,'wrack','beachHoppers',h*flux.hoppers.assimilation,flux.unseenMeals?.beachHoppers?.wrack);
  for(const source in eco.foodPatches){
   const f=eco.foodPatches[source],rest=background(f);

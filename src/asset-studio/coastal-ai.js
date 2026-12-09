@@ -13,7 +13,7 @@ import {shoreYield,shoreMouths,bedMouths,isShoreCrab,shrimpYield,swimmerYield} f
 import {bedRevision,digging} from './fauna-contact.js';
 import {moleYield} from './coastal-mole-crabs.js';
 import {isDuneHunter} from './coastal-dune-hunters.js';
-import {hopperYield,strandMouths} from './coastal-hoppers.js';
+import {hopperAccessible,hopperContact,probingHopper,shelterHopper,hopperYield,strandMouths} from './coastal-hoppers.js';
 import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduction.js';
 import {predators as hunterProfiles,patrolDistance} from './coastal-predators.js';
 import {bedExposure,shrimpCover,swimmerExposure,availability,canHunt,dietFor,bedMeal,sanderlingDiet,patrolDiet,ambushAccess} from './coastal-diets.js';
@@ -848,6 +848,13 @@ const duneMouths={racerunners:2,tigerBeetles:5};
 // The last few centimetres of wet bank are within claw reach. Horizontal
 // proximity alone would allow a swimming crab to catch prey above a ledge.
 function canReachFlat(a,p,ctx){
+ if(p.guild==='beachHoppers'){
+  const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??ctx.seaLevel;
+  // A jumping animal's centre is not the sand surface. Newly encountered
+  // hoppers may not have a cached support sample yet.
+  const bed=p.bedY??ctx.land?.height?.(p.x,p.z)??p.y;
+  return hopperAccessible(a,p,water-bed);
+ }
  // The wave at the prey can differ from the water under the hunter.
  // Use the same reach test during pursuit and again at contact.
  if(p.guild==='moleCrabs'||p.guild==='coquinaClams'||p.guild==='hermitCrabs'){
@@ -880,7 +887,8 @@ function canReachFlat(a,p,ctx){
 export function consumePrey(predator, prey, energyGain, ctx) {
  const {ecology,time=0,bioHours=0}=ctx;
  if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
-     !canHunt(predator,prey,ecology) || !canReachFlat(predator,prey,ctx) || (prey.visibility??1)<=.05) return false;
+     !canHunt(predator,prey,ecology) || !canReachFlat(predator,prey,ctx) || ((prey.visibility??1)<=.05 && !probingHopper(predator,prey))) return false;
+ if(prey.guild==='beachHoppers' && !hopperContact(predator,prey))return false;
  if(prey.guild==='hermitCrabs'){
   const reach=predator.guild==='swimmingCrabs'?.22:predator.guild==='surfFish'?.25:.55;
   const exposed=prey.retracted?1-shellRefuge(prey):1;
@@ -1135,7 +1143,25 @@ function aiBeachHopper(a, dt, ctx, isPlaced, s) {
  const {idNum, prevYaw} = s;
  const localW = _localW;
  const localGhostCrabs = ctx.nearList ? ctx.nearList('ghostCrabs', a) : ctx.ghostCrabs;
-  if (a.airY > 0 || a.vy > 0) {
+  const water=ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??seaLevel;
+  const flooded=!isPlaced && water>s.bedRaw+.004;
+  const airborne=a.airY>0 || a.vy>0;
+  // After an evasive landing, dig where stranded wrack provides cover.
+  // Blowing sand also drives sheltering. A swash front flushes the refuge.
+  const hiding=!isPlaced && !airborne && !flooded && (a.coverTime>0 ||
+   ((a.state==='cryptic-freeze' || localW.saltation>.55) && (ecology?.foodAt?.('wrack',a.foodSector??a.sectorKey)??0)>.08));
+  if(hiding){
+   const height=(a.height||.008)*(a.sizeScale??1);
+   const depth=Math.min(1.3*height+.004+.015*(a.rank??.5),(a.burrowDepth??0)+dt*.042);
+   const remaining=a.coverTime>0?a.coverTime-dt:1.2+2.4*(a.rank??.5);
+   a.bedY=s.bedRaw;
+   a.alertTimer=0;
+   shelterHopper(a,depth,Math.max(0,remaining));
+   return;
+  }
+  if(a.state==='burrowed')a.visibility=1;
+  a.burrowDepth=0; a.coverTime=0;
+  if (airborne) {
    a.vx += localW.wx * 0.28 * dt;
    a.vz += localW.wz * 0.28 * dt;
    a.x += a.vx * dt;
@@ -1152,6 +1178,11 @@ function aiBeachHopper(a, dt, ctx, isPlaced, s) {
     a.alertTimer = a.fear > 0.3 ? 0.55 : 0;
     a.jumpCooldown = lerp(0.9, 3.4, detHash(idNum * 17 + Math.floor(time * 2)));
    }
+  } else if (flooded) {
+   a.alertTimer=0;
+   a.vx=INLAND_DIR_X*.98; a.vz=INLAND_DIR_Z*.98; a.vy=1.65;
+   a.yaw=Math.atan2(a.vz,a.vx);
+   a.state='leaping'; a.stateLabel='escaping advancing swash';
   } else if (a.alertTimer > 0) {
    a.airPitch = 0; a.pitch = 0;
    a.alertTimer = Math.max(0, a.alertTimer - dt);
@@ -1208,16 +1239,16 @@ function aiBeachHopper(a, dt, ctx, isPlaced, s) {
     a.speed = Math.hypot(a.vx, a.vz);
     a.state = 'feeding';
     a.stateLabel = localW.saltation > 0.55 ? 'sheltering under sand wrack' : 'grazing wrack biofilm';
-    graze(a, ctx, 'wrack', dt * 0.055,grazingEffort(ctx,dt,strandMouths[a.guild]));
-    if (carcasses?.length) {
-     for (let i = 0; i < carcasses.length; i++) {
-      const c = carcasses[i];
-      if (c.nutrition > 0.01 && Math.hypot(c.x - a.x, c.z - a.z) < 0.6) {
-       scavenge(ctx,a,c,dt);
-       break;
-      }
+    let fed=false;
+    for(const car of carcasses??[]){
+     if(isPlaced || car.nutrition<=.01 || Math.hypot(car.x-a.x,car.z-a.z)>.06)continue;
+     if(scavenge(ctx,a,car,dt)>0){
+      a.stateLabel='scavenging stranded remains';
+      fed=true;
+      break;
      }
     }
+    if(!fed)graze(a,ctx,'wrack',dt*.055,grazingEffort(ctx,dt,strandMouths[a.guild]));
    }
   }
   const supH = cachedGroundSupport(a, land, Math.max(0.03, (a.len || 0.018) * (a.sizeScale ?? 1) * 1.4));
@@ -2468,13 +2499,12 @@ function aiSanderling(a, dt, ctx, isPlaced, s) {
     if (!arr?.length) continue;
     for (let i = 0; i < arr.length; i++) {
      const p = arr[i];
-     if (!canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1) continue;
+     if (!canHunt(a, p, ctx.ecology) || ((p.visibility ?? 1) <= 0.1 && !probingHopper(a,p))) continue;
      if (p.speciesId === 'marsh-periwinkle' || p.speciesId === 'hermit-crab') continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
      const hopper=p.guild==='beachHoppers';
      if(waterDepth<-.095 && !hopper)continue;
      if(d2>=(hopper?hopperRange*hopperRange:.45*.45) || !canReachFlat(a,p,ctx))continue;
-     if(hopper && waterHeightAtFn(sea,land,p.x,p.z)>land.height(p.x,p.z)+.016)continue;
      const cost=d2/(search[p.guild]??.1);
      if (cost < bestCost) { bestCost=cost; bestPD2 = d2; nearPrey = p; }
     }
@@ -2568,7 +2598,7 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
    if (!arr?.length || isPlaced) continue;
    for (let i = 0; i < arr.length; i++) {
     const p = arr[i];
-    if (!canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.12) continue;
+    if (!canHunt(a, p, ctx.ecology) || ((p.visibility ?? 1) <= 0.12 && !probingHopper(a,p))) continue;
     const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
     if(p.guild==='baitfish'){
      const surface=waterHeightAtFn(sea,land,p.x,p.z);
@@ -3475,7 +3505,7 @@ function aiTigerBeetle(a, dt, ctx, isPlaced, s) {
    if (!isPlaced && localDunePrey?.length) {
     for (let i = 0; i < localDunePrey.length; i++) {
      const p = localDunePrey[i];
-     if (p === a || !canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1 || p.speciesId === 'tiger-beetle' || p.speciesId === 'racerunner') continue;
+     if (p === a || !canHunt(a, p, ctx.ecology) || (p.guild==='beachHoppers' && !canReachFlat(a,p,ctx)) || (p.visibility ?? 1) <= 0.1 || p.speciesId === 'tiger-beetle' || p.speciesId === 'racerunner') continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
      if (d2 < bestD2) { bestD2 = d2; prey = p; }
     }
@@ -3580,7 +3610,7 @@ function aiRacerunner(a, dt, ctx, isPlaced, s) {
    if (!isPlaced && localDunePrey?.length) {
     for (let i = 0; i < localDunePrey.length; i++) {
      const p = localDunePrey[i];
-     if (p === a || !canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1 || p.speciesId === 'racerunner') continue;
+     if (p === a || !canHunt(a, p, ctx.ecology) || (p.guild==='beachHoppers' && !canReachFlat(a,p,ctx)) || (p.visibility ?? 1) <= 0.1 || p.speciesId === 'racerunner') continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
      if (d2 < bestD2) { bestD2 = d2; prey = p; }
     }

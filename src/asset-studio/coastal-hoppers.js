@@ -16,7 +16,7 @@ export function hopperRates(N,tf,feeding,catches){
  const respiration=feedingCost*feeding+.012*tf*stock;
  const mortality=.072*stock*stock;
  // The shared prey loop subtracts catches once after all guild rates are known.
- return {feeding,catches,assimilation:hopperYield*feeding,waste,respiration,mortality,growth:feeding-waste-respiration-mortality};
+ return {feeding,meals:{wrack:feeding},yield:hopperYield,feedingCost,catches,assimilation:hopperYield*feeding,waste,respiration,mortality,growth:feeding-waste-respiration-mortality};
 }
 
 export function settleHoppers(eco,h,q){
@@ -33,4 +33,49 @@ export function hopperBalance(eco){
  let remaining=b.opening+b.wrack+b.observedFood+(b.scavenged??0)+(b.backgroundScavenged??0)-b.waste-b.respiration-b.mortality-b.exports;
  for(const meals of [b.background,b.observed])for(const k in meals)remaining-=meals[k];
  return eco.guilds.beachHoppers-floor-remaining;
+}
+
+// Reach above sand, probing depth below the animal's crown, maximum
+// wading depth and horizontal strike range, in metres (model estimates).
+const reach={
+ tigerBeetles:[.014,0,.002,.15],
+ racerunners:[.045,0,.005,.25],
+ ghostCrabs:[.08,.005,.025,.26],
+ shorebirds:[.055,.014,.016,.24],
+ laughingGulls:[.12,.002,.09,.55],
+};
+
+export function hopperAccessible(hunter,prey,waterDepth){
+ const limits=reach[hunter.guild];
+ if(!limits)return false;
+ const [jump,probe,wade]=limits;
+ if(prey.state==='burrowed' && !probe)return false;
+ const crown=1.3*(prey.height||.008)*(prey.sizeScale??1);
+ return (prey.airY??0)<=jump && (prey.burrowDepth??0)<=crown+probe &&
+  !(waterDepth>wade);
+}
+
+// Hidden animals leave the visible fauna set. A probing bill or digging
+// claw can still find a shallow refuge, subject to the same reach test.
+export function probingHopper(hunter,p){
+ return p.guild==='beachHoppers' && p.state==='burrowed' && p.emerged!==false &&
+  p.burrowDepth>0 && (reach[hunter.guild]?.[1]??0)>0;
+}
+
+export function hopperContact(hunter,prey){
+ const range=reach[hunter.guild]?.[3];
+ // Aggregate encounters can lack positions. Live hunters must be within reach.
+ if(!range)return false;
+ if(Math.hypot(hunter.x-prey.x,hunter.z-prey.z)>range)return false;
+ return !(Math.abs((hunter.bedY??hunter.y)-(prey.bedY??prey.y))>range*.55);
+}
+
+export function shelterHopper(a,depth,seconds){
+ a.burrowDepth=depth;
+ a.coverTime=seconds;
+ a.state='burrowed';
+ a.visibility=0;
+ a.stateLabel='sheltering in sand beneath wrack';
+ a.vx=a.vz=a.vy=a.speed=a.airY=0;
+ a.y=a.bedY+(a.height||.008)*(a.sizeScale??1)*.72-depth;
 }
