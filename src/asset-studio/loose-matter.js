@@ -327,7 +327,7 @@ export class LooseMatter{
 // Terrain collision tiles exist around physical bodies, independently
 // of the camera. Reuse tiles until the sand bed changes by a measurable amount.
 export class DuneContacts{
- constructor(){this.tiles=new Map();this.substrates=new Map();this.localVersions=new Map();this.next=0;this.version=-1;}
+ constructor(){this.tiles=new Map();this.substrates=new Map();this.next=0;}
  update(sim){
   if(sim.time<this.next)return;this.next=sim.time+.16;
   const n=SAND_SIDE,L=SAND_METRES,needed=new Set(),awake=new Set(),mark=(p,r,active=true)=>{
@@ -349,8 +349,8 @@ export class DuneContacts{
    // Sleeping piles still check their supporting bed in CapillarySand.
    // Changing a Rapier heightfield wakes every contact, even across a tile.
    if(old&&!awake.has(key))continue;
-   if(old&&version===this.version&&this.localVersions.get(key)===revision)continue;
-   this.localVersions.set(key,revision);
+   // Only the tiles actually sampled have seen this wind or edit revision.
+   if(old&&old.bedVersion===version&&old.bedRevision===revision)continue;
    let heights;
    if(!solids.length&&!sim.cuts?.nodes.size){
     if(!sand?.landscape&&!base){
@@ -377,7 +377,13 @@ export class DuneContacts{
     for(let i=0;i<=n;i++)for(let j=0;j<=n;j++)heights[i*(n+1)+j]=sim.matter.groundHeight(sim,tx*L+i*L/n,tz*L+j*L/n);
    }
    if(old){
-    if(old.bedSamples&&heights.every((h,i)=>Math.abs(h-old.bedSamples[i])<.001))continue;
+    // Adjacent active tiles must agree even for sub-millimetre drift.
+    // Compare the exact Float32 samples Rapier receives. The wake threshold
+    // below is separate from the precision of the surface.
+    if(heights.every((h,i)=>h===old.bedSamples[i])){
+     old.bedVersion=version;old.bedRevision=revision;
+     continue;
+    }
     // A sleeping object on an excavated support must resume falling.
     sim.world.contactPairsWith(old,other=>{
      // Replacing a whole heightfield must not reanimate every pile on it.
@@ -398,9 +404,9 @@ export class DuneContacts{
    else{const [x,z]=key.split(',').map(Number);
     this.tiles.set(key,sim.world.createCollider(R.ColliderDesc.heightfield(n,n,heights,scale).setTranslation((x+.5)*L,0,(z+.5)*L).setCollisionGroups(0x0004ffff)
      .setFriction(sim.groundMaterial.friction).setRestitution(sim.groundMaterial.restitution),sim.ground));}
-   this.tiles.get(key).bedSamples=heights;
+   const tile=this.tiles.get(key);
+   tile.bedSamples=heights;tile.bedVersion=version;tile.bedRevision=revision;
   }
-  for(const [key,tile] of this.tiles)if(!needed.has(key)){sim.world.removeCollider(tile,false);this.tiles.delete(key);this.localVersions.delete(key);this.substrates.delete(key);}
-  this.version=version;
+  for(const [key,tile] of this.tiles)if(!needed.has(key)){sim.world.removeCollider(tile,false);this.tiles.delete(key);this.substrates.delete(key);}
  }
 }
