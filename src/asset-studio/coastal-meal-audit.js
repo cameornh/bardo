@@ -17,6 +17,7 @@ export function mealError(row){
 
 function consumers(e,prey){
  if(prey==='swimmingCrabs')return e.hunterBudgets;
+ if(prey==='marshPeriwinkles')return {laughingGulls:e.seabirdBudgets.laughingGulls,swimmingCrabs:e.swimmingCrabBudget};
  if(prey==='bayScallops')return {rays:e.hunterBudgets.rays,swimmingCrabs:e.swimmingCrabBudget};
  if(prey==='moleCrabs')return {...e.hunterBudgets,...e.seabirdBudgets,ghostCrabs:e.ghostCrabBudget,swimmingCrabs:e.swimmingCrabBudget};
  return {...e.hunterBudgets,...e.seabirdBudgets,pinfish:e.fishBudgets.pinfish,swimmingCrabs:e.swimmingCrabBudget};
@@ -65,7 +66,7 @@ export function preyTransferError(e,prey,b){
  for(const id of new Set([...Object.keys(totals),...Object.keys(b.predators),...Object.keys(b.catches),...Object.keys(a.rows)])){
   const row=a.rows[id],p=totals[id];
   if(row)error=Math.max(error,mealError(row));
-  if(row && (prey==='moleCrabs'||prey==='coquinaClams')){
+  if(row && (prey==='moleCrabs'||prey==='coquinaClams'||prey==='marshPeriwinkles')){
    const marine=e.hunterBudgets[id] || id==='swimmingCrabs';
    error=Math.max(error,Math.abs(row.recycled-row.sediment-row.litter-row.guano),
     marine?row.litter:row.sediment,e.seabirdBudgets[id]?0:row.guano,
@@ -99,12 +100,12 @@ export function preyTransferError(e,prey,b){
 // deposit guano first, then share the litter pool with mortality.
 export function auditDiet(e,id,h,q,debris,accepted,guano=0){
  if(!q.feeding)return;
- for(const prey of ['baitfish','seagrassShrimp','swimmingCrabs','moleCrabs','coquinaClams','bayScallops']){
+ for(const prey of ['baitfish','seagrassShrimp','swimmingCrabs','moleCrabs','coquinaClams','bayScallops','marshPeriwinkles']){
   const rate=q.meals[prey];
   if(!rate)continue;
   const diet=rate/q.feeding;
   const share=debris>0?diet*(h*q.waste-guano)/debris:0;
-  if(prey==='moleCrabs'||prey==='coquinaClams'){
+  if(prey==='moleCrabs'||prey==='coquinaClams'||prey==='marshPeriwinkles'){
    const budget=prey==='moleCrabs'?e.moleCrabBudget:e.molluskBudgets[prey];
    const bird=e.seabirdBudgets[id];
    recordSwashMeal(budget.audit,id,false,h*rate,h*rate*q.yield,0,bird?0:share*accepted,
@@ -130,13 +131,14 @@ export function auditBedMeals(e,h,q,bedSpill,nutrientSpill,litterLoss){
  const litter=shore*(1-ghost.feedingCost)-tissue;
  recordSwashMeal(e.moleCrabBudget.audit,'ghostCrabs',false,shore,tissue,shore*ghost.feedingCost,
   0,litter*(1-litterLoss),0,litter*litterLoss);
- for(const prey of ['moleCrabs','coquinaClams']){
+ for(const prey of ['moleCrabs','coquinaClams','marshPeriwinkles']){
   const budget=prey==='moleCrabs'?e.moleCrabBudget:e.molluskBudgets[prey];
   const sea=h*swimmer.meals[prey];
   const sediment=sea*(1-swimmer.feedingCost-swimmer.yield);
   recordSwashMeal(budget.audit,'swimmingCrabs',false,sea,sea*swimmer.yield,sea*swimmer.feedingCost,
    sediment*(1-lostBed),0,0,sediment*lostBed);
  }
+ q.shellfish.marshPeriwinkles.retained=1-lostBed;
  q.shellfish.coquinaClams.retained=1-lostBed;
  q.shellfish.bayScallops.retained=1-lostBed;
  const shells=h*swimmer.meals.bayScallops;

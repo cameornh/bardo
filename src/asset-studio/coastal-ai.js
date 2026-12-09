@@ -1,3 +1,4 @@
+import {grazeFungi} from './coastal-marsh.js';
 import {usableRefuge} from './coastal-dune-broods.js';
 import {climbStem,marshCover,stemIntact} from './coastal-periwinkles.js';
 import {takeBite} from './coastal-carrion.js';
@@ -869,7 +870,8 @@ function canReachFlat(a,p,ctx){
   if(a.guild==='redDrum'||a.guild==='surfFish')return water>=Math.max(bed,p.y??bed);
  }
  if(a.guild!=='swimmingCrabs' || (p.guild!=='fiddlerCrabs' && p.guild!=='marshPeriwinkles'))return true;
- const water=ctx.seaLevel??ctx.ecology?.tide?.effectiveDatumM??0;
+ const datum=ctx.seaLevel??ctx.ecology?.tide?.effectiveDatumM??0;
+ const water=p.guild==='marshPeriwinkles'?ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??datum:datum;
  if(p.guild==='marshPeriwinkles' && (a.speciesId==='speckled-crab' || (p.y??water)>water+.025))return false;
  return (p.bedY??p.y??water)<=water+.025 && Math.abs((p.y??water)-(a.y??water))<.14;
 }
@@ -2321,7 +2323,8 @@ function aiBayScallop(a, dt, ctx, isPlaced, s) {
     stepScallopValves(a,dt,false,time);
     if(wary)a.valveGape+=((.06-a.valveGape)*(a.gazeWeight||0))*(-Math.expm1(-18*dt));
    }else a.valveGape=(a.valveGape??.16)*Math.exp(-12*dt);
-   a.state = filtering?'filter-feeding':'resting';
+   // Recovery between claps remains in the settled feeding posture.
+   a.state = filtering || (a.fatigue??0)>.55?'filter-feeding':'resting';
    a.stateLabel = !filtering?'valves closed on the bed':wary?'drawing valves together':'filter-feeding on seagrass bed';
    if(filtering)grazeDiet(a, ctx, dt * 0.042*(wary?.45:1),dt);
   }
@@ -3639,7 +3642,7 @@ function aiMarshPeriwinkle(a, dt, ctx, isPlaced, s) {
   if (sense.threat > 0.25) a.fear = Math.min(1, Math.max(a.fear, sense.threat * 1.1));
 
   const threat=a.fear>.30 || sense.nearDist<1.2;
-  const cover=stemIntact(a.stem,ctx.marshStand)?marshCover(ecology,a.sectorKey):0;
+  const cover=stemIntact(a.stem,ctx.marshStand)?marshCover(ecology,a.foodSector??a.sectorKey):0;
   const onStem=!isPlaced && climbStem(a,waterY,bed,cover,dt,threat);
   if(onStem){
    a.pitch=1.2;
@@ -3667,7 +3670,11 @@ function aiMarshPeriwinkle(a, dt, ctx, isPlaced, s) {
    a.x += a.vx * dt; a.z += a.vz * dt;
    grazeDiet(a, ctx, dt * 0.025, dt);
    a.state = 'grazing';
-   a.stateLabel = 'grazing algal film along swale rim';
+   const key=a.foodSector??a.sectorKey;
+   const mouths=Math.max(bedMouths.marshPeriwinkles,ctx.bedCounts?.get(key)?.marshPeriwinkles??0);
+   const fungi=isPlaced || a.isPlaced || home || !cover || !(a.satiation<1)?0:grazeFungi(ecology,key,grazingEffort(ctx,dt,mouths));
+   if(fungi)a.satiation=Math.min(1,a.satiation+fungi*1000);
+   a.stateLabel = fungi?'grazing fungal growth on cordgrass':'grazing algal film along swale rim';
   }
  const scSz = a.sizeScale ?? 1;
  const sup = cachedGroundSupport(a, land, Math.max(0.03, (a.len || 0.019) * scSz * 1.4));

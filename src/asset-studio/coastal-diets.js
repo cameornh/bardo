@@ -185,7 +185,8 @@ function dragonletShare(source,gnats,flies){
 }
 
 export function hourlyLocalMeal(eco,guild,source,key){
- const adults=edible(localStock(eco,guild,key)),x=edible(localStock(eco,source,key));
+ const stock=guild==='swimmingCrabs' && source==='marshPeriwinkles'?eco.foodAt('blue-crab',key):localStock(eco,guild,key);
+ const adults=edible(stock),x=edible(localStock(eco,source,key));
  if(guild==='moleCrabs'||guild==='shorebirds'||bedMeal(guild,source)){
   const grass=bedMouths[source]||guild==='southernFlounder'?eco.canopyAt(key):1;
   let access=preyAccess(guild,source,x+.02,grass)*intertidalAccess(guild,eco.tide);
@@ -218,24 +219,29 @@ export function hourlyLocalMeal(eco,guild,source,key){
 
 // Only inhabited stretches spend their ration. Normalize the remaining
 // prey and the resulting tissue gain separately, using the opening shares.
+// A patch containing only speckled crabs has no marsh predator.
+function absent(colonies,k,guild,source){
+ const c=colonies.cells[k];
+ return c?.weight===0 || (guild==='swimmingCrabs' && source==='marshPeriwinkles' && c?.blueShare===0);
+}
 function vacantMealOffset(eco,guild,source,field,colonies,h,demand,settle,flows,channel){
  // Give a newly empty stretch a distinct prey balance while room remains.
  if(settle)for(const k of colonies.keys){
-  if(colonies.cells[k].weight || field?.cells[k] || (field?.keys.length??0)+3>PATCH_COUNT/2)continue;
+  if(!absent(colonies,k,guild,source) || field?.cells[k] || (field?.keys.length??0)+3>PATCH_COUNT/2)continue;
   trackHabitat(eco,source,k);
   field=eco.foodPatches[source];
  }
  const restCount=PATCH_COUNT-(field?.keys.length??0);
  const rest=(PATCH_COUNT-(field?.sum??0))/restCount;
  let emptyPooled=0;
- for(const k of colonies.keys)if(!colonies.cells[k].weight && !field?.cells[k])emptyPooled++;
+ for(const k of colonies.keys)if(absent(colonies,k,guild,source) && !field?.cells[k])emptyPooled++;
  const pooled=demand*rest*(restCount-emptyPooled);
  let consumed=pooled/PATCH_COUNT;
  const meals=settle?{}:null;
  for(const k of field?.keys??[]){
   const cell=field.cells[k],ration=demand*cell.weight;
   const paid=settle?paidIntake(eco,source,k,h,ration,channel):Math.min(ration,cell[channel]?.paid??0);
-  const meal=colonies.cells[k]?.weight===0?0:ration-paid;
+  const meal=absent(colonies,k,guild,source)?0:ration-paid;
   consumed+=meal/PATCH_COUNT;
   if(settle)meals[k]=meal;
  }
@@ -262,7 +268,7 @@ function vacantMealOffset(eco,guild,source,field,colonies,h,demand,settle,flows,
 export function localOffset(eco,guild,source,h,demand,settle,flows,channel=mealChannel(guild)){
  const field=eco.foodPatches?.[source];
  const colonies=finiteColony(guild) && eco.foodPatches?.[guild];
- if(colonies && colonies.keys.some(k=>!colonies.cells[k].weight)){
+ if(colonies && colonies.keys.some(k=>absent(colonies,k,guild,source))){
   return vacantMealOffset(eco,guild,source,field,colonies,h,demand,settle,flows,channel);
  }
  if(!field)return 0;
@@ -504,6 +510,7 @@ export function canHunt(a,p,eco){
   const span=Math.max(p.len??0,p.width??0)*(p.sizeScale??1);
   if(!p.guild || span>profile.gape*a.len*(a.sizeScale??1))return false;
  }
+ if(p.guild==='marshPeriwinkles' && a.speciesId==='speckled-crab')return false;
  if(p.guild==='fiddlerCrabs' && (a.speciesId==='speckled-crab'||p.alertStage===3||p.burrowDepth>0))return false;
  if((p.guild==='fiddlerCrabs' && p.state==='burrowed')||p.isPlaced||p.carried||p.alive===false)return false;
  if(p.kind && eco?.insects?.[p.kind])

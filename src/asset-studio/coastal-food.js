@@ -5,9 +5,9 @@ import {wrackLoad} from './coastal-detritus.js';
 // is a multiple of mean edible stock. Regional growth scales all shares.
 export const PATCH_COUNT=128;
 export const FAUNA_SECTOR_M=48;
-const mixing={wrack:.12,plankton:1.4,phytoplankton:1.6,marineNutrients:1.8,marineOxygen:2,microbes:.16,dissolvedOrganics:1.15,protozoa:.74,meiofauna:.035,sedimentFood:.04,bedWorms:.025,epiphytes:.035,seagrassHealth:.006,benthicAlgae:.08,swaleLarvae:.16};
+const mixing={marshScrapes:0,grassWounds:0,marshFungi:0,wrack:.12,plankton:1.4,phytoplankton:1.6,marineNutrients:1.8,marineOxygen:2,microbes:.16,dissolvedOrganics:1.15,protozoa:.74,meiofauna:.035,sedimentFood:.04,bedWorms:.025,epiphytes:.035,seagrassHealth:.006,benthicAlgae:.08,swaleLarvae:.16};
 // Keep each pool's solver reserve inaccessible, including at local scale.
-const reserves={seagrassHealth:.15,detritusPool:.05,duneNutrients:.08,swaleNutrients:.08,duneFloraVigor:.15,swaleFloraVigor:.15};
+const reserves={marshScrapes:0,grassWounds:0,marshFungi:0,seagrassHealth:.15,detritusPool:.05,duneNutrients:.08,swaleNutrients:.08,duneFloraVigor:.15,swaleFloraVigor:.15};
 // Keep the downstream habitat of a landing available for recycling.
 // Allocate receiving cells on events, so repeated integration cannot churn them.
 const returns={
@@ -385,9 +385,10 @@ export function mixFood(eco,h,flux){
   const dissolved=guild==='pinfish'?.5*q.waste:0;
   const retained=q.retained??1;
   route(eco,guild,'sedimentFood',h*q.mortality*retained,q.unseenLoss);
-  if(guild==='coquinaClams'||guild==='bayScallops'){
+  if(guild!=='pinfish'){
    // Deposits follow unpaid filtration. Local meals already deposited at capture.
-   route(eco,'phytoplankton','sedimentFood',h*q.waste*retained,flux.unseenMeals?.[guild]?.phytoplankton);
+   const source=guild==='marshPeriwinkles'?'benthicAlgae':'phytoplankton';
+   route(eco,source,'sedimentFood',h*q.waste*retained,flux.unseenMeals?.[guild]?.[source]);
   }else route(eco,guild,'sedimentFood',h*(q.waste-dissolved));
   route(eco,guild,'marineNutrients',h*dissolved);
   for(const key in q.meals)route(eco,key,guild,h*q.meals[key]*q.yield,flux.unseenMeals?.[guild]?.[key]);
