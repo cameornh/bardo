@@ -92,7 +92,7 @@ vec3 shadeOriented(vec3 base,vec3 n,vec3 p,vec4 prop,float sunVis,float transmis
  vec3 fill=mix(sky,max(vec3(0.),.282094792*environment[0]),transmission);
  float beam=max(incidence,0.)*(1.-.5*transmission)+max(-incidence,0.)*.5*transmission;
  vec3 diffuse=studioIrradiance(p,n,v,rough,highlight)+fill+sunColor*beam*sunVis;
- if(bounceCount>0)diffuse+=localBounce(p,n,max(max(diffuse.r,diffuse.g),diffuse.b));
+ if(bounceCount>0)diffuse+=focusedBounce(p,n);
  vec3 r=reflect(-v,n),f0=mix(vec3(.04),base,metal);
  float grazing=pow(1.-clamp(abs(dot(n,v)),0.,1.),5.);
  vec3 fresnel=f0+(1.-f0)*grazing*(1.-rough*.85);
@@ -366,7 +366,7 @@ export class StudioView{
   }
   const mat=this.liquidMats.get(key);Object.assign(mat.uniforms,liquidUniforms(this.oceanView.uniforms,m));mat.uniforms.selected.value=index;return mat;
  }
- rebuild(library,mode,assetId){this.gizmo.detach();this.root.clear();this.groups.clear();this.partUnions?.clear();this.library=library;this.emitters=[];this.caustics?.reset();this.polished?.begin();this.opticalParts=[];this.raySolids=[];this.materialIndices=new Map(library.materials.map((m,i)=>[m.id,i]));this.mode=mode;this.hasNonPolishedOptics=false;this.frozenOptics=new Set();this.implicitCount=0;this.gaussianCount=0;this.implicit?.clear();const joinMaterials=this.partUnions&&new Map(library.materials.map(m=>[m.id,m]));const instances=mode==='asset'?[{id:'editor',assetId,transform:{position:[0,0,0],rotation:[0,0,0],scale:[1,1,1]}}]:library.world.instances;
+ rebuild(library,mode,assetId){this.gizmo.detach();this.root.clear();this.groups.clear();this.partUnions?.clear();this.library=library;this.emitters=[];this.caustics?.reset();this.polished?.begin();this.opticalParts=[];this.raySolids=[];this.bounceParts=[];this.materialIndices=new Map(library.materials.map((m,i)=>[m.id,i]));this.mode=mode;this.hasNonPolishedOptics=false;this.frozenOptics=new Set();this.implicitCount=0;this.gaussianCount=0;this.implicit?.clear();const joinMaterials=this.partUnions&&new Map(library.materials.map(m=>[m.id,m]));const instances=mode==='asset'?[{id:'editor',assetId,transform:{position:[0,0,0],rotation:[0,0,0],scale:[1,1,1]}}]:library.world.instances;
  for(const instance of instances){const a=library.assets.find(a=>a.id===instance.assetId);if(!a)continue;const group=new THREE.Group();group.userData={instanceId:instance.id,assetId:a.id};poseObject(group,instance.transform);this.root.add(group);this.groups.set(instance.id,group);for(const p of a.parts){const object=new THREE.Group();object.userData={partId:p.id,assetId:a.id};object.matrixAutoUpdate=false;object.matrix.copy(partMatrix(p.transform,p.pivot));group.add(object);
  if(this.liveStudio){const luminous=p.stamps.find(s=>s.mode==='add'&&library.materials[this.materialIndices.get(s.materialId)]?.emission>0);
  if(luminous)this.emitters.push({object,origin:new THREE.Vector3(...luminous.position),size:Math.max(...luminous.size),material:library.materials[this.materialIndices.get(luminous.materialId)]});}
@@ -377,9 +377,11 @@ export class StudioView{
    this.implicitCount++;this.raySolids.push({object,shape,material:m,optic:true,shadowShell:true});continue;
   }
   const blocker=m&&m.opacity>=.98&&polishedShape(p.stamps);
+  object.userData.bounceProxy=!!blocker;
   if(blocker)this.raySolids.push({object,shape:blocker,material:m,shadowShell:m.phase==='solid'&&!m.fiberLength&&m.surfaceMode!=='gaussian'});
  }
  const direct=this.liveStudio&&implicitStamp(p,library.materials);
+ if(this.liveStudio&&p.stamps.length)this.bounceParts.push({object,key:a.id+':'+p.id,stamp:direct,simple:object.userData.bounceProxy});
  if(direct){object.userData.stampMaterial=direct.materialId;object.add(this.implicit.mesh(direct,library.materials.find(m=>m.id===direct.materialId)));this.implicitCount++;continue;}
  const key=a.id+':'+p.id,geometry=this.cache.get(key);if(geometry){this.gaussianCount+=geometry.instanceCount;const mesh=new THREE.Mesh(geometry,this.material);mesh.userData.surfaceKey=key;if(this.liveStudio)this.bindFinish(mesh,()=>this.activePhysics?.get(instance.id,p.id));object.add(mesh);
  if(this.liveStudio)object.userData.fullyLoose=[...geometry.userData.materialIds].every(id=>{
@@ -605,7 +607,7 @@ export class StudioView{
  if(this.sea)this.oceanView.update(this.sea,this.camera,this.waterMaterial??this.groundSurface,this.garden?.ecology?.resources);else this.oceanView.show(false);
  this.garden?.sunCaustics.update(this);
  }if(this.implicitCount||this.partUnions?.groups.length){this.assetScene.updateMatrixWorld(true);this.implicit?.update(this.activePhysics);this.partUnions?.update();}this.ground.position.set(this.liveStudio?Math.round(this.camera.position.x*4)/4:this.camera.position.x,0,this.liveStudio?Math.round(this.camera.position.z*4)/4:this.camera.position.z);this.scene.updateMatrixWorld(true);if(this.shadows){this.shadows.update(this);this.lampShadows.update(this,this.shadows);}const bounce=this.liveStudio&&this.indirectOptics&&this.shadowUniforms.bounceStrength.value>0&&!this.renderer.getRenderTarget();
- if(bounce)(this.surfaceBounce??=new SurfaceBounce(this)).begin(this.renderer);
+ if(bounce)(this.surfaceBounce??=new SurfaceBounce(this)).begin(this.renderer,!!this.garden);
  if(this.liveStudio&&(this.sea||this.polished.needsBackground||this.nonPolishedLiquid)){
  this.oceanView.capture.render(this);
  }else{if(this.liveStudio&&this.groundSurface.metallic>.02)this.oceanView.capture.render(this,true);this.drawObjects(this.camera);
@@ -625,5 +627,5 @@ export class StudioView{
  if(this.stagingGizmo?.object){this.stagingGizmo.update(this.camera);this.renderer.autoClear=false;this.renderer.clearDepth();this.renderer.render(this.gizmoScene,this.camera);}}
  drawObjects(camera){this.renderer.autoClear=true;this.renderer.render(this.scene,camera);this.renderer.autoClear=false;
  this.assetScene.overrideMaterial=this.depthMaterial;this.renderer.render(this.assetScene,camera);this.assetScene.overrideMaterial=null;this.renderer.render(this.assetScene,camera);if(this.paintView?.scene.children.length)this.renderer.render(this.paintView.scene,camera);if(this.grainScene?.children.some(o=>o.visible))this.renderer.render(this.grainScene,camera);}
- dispose(){this.surfaceBounce?.dispose();this.screenBlend?.dispose();this.partUnions?.dispose();this.emptyLampShadow.dispose();this.caustics?.dispose();this.polished?.dispose();this.lampShadows?.dispose();this.shadows?.dispose();if(!this.shadows)this.shadowUniforms?.shadowMapNear?.value?.dispose?.();this.wetland?.dispose();this.fieldView?.dispose();this.paintView?.dispose();this.sectionView?.clear();this.groundEdits?.dispose();this.matterView?.reset();this.backdrop?.geometry.dispose();this.backdrop?.material.dispose();this.uniforms.grainMap?.value.dispose();for(const mat of this.liquidMats?.values()||[])mat.dispose();this.sandView?.dispose();this.oceanView?.dispose();this.implicit?.dispose();this.forceLine.geometry.dispose();this.forceLine.material.dispose();this.resizeObserver.disconnect();this.controls.dispose();this.gizmo.dispose();for(const g of this.cache.values())g.dispose();this.material.dispose();this.depthMaterial.dispose();if(this.liveStudio){this.reliefFloor.dispose();this.flatFloor.dispose();this.finishMap.dispose();}else this.ground.geometry.dispose();this.groundMaterial.dispose();this.brush.geometry.dispose();this.brush.material.dispose();this.renderer.dispose();}
+ dispose(){this.bounceVolume?.dispose();this.surfaceBounce?.dispose();this.screenBlend?.dispose();this.partUnions?.dispose();this.emptyLampShadow.dispose();this.caustics?.dispose();this.polished?.dispose();this.lampShadows?.dispose();this.shadows?.dispose();if(!this.shadows)this.shadowUniforms?.shadowMapNear?.value?.dispose?.();this.wetland?.dispose();this.fieldView?.dispose();this.paintView?.dispose();this.sectionView?.clear();this.groundEdits?.dispose();this.matterView?.reset();this.backdrop?.geometry.dispose();this.backdrop?.material.dispose();this.uniforms.grainMap?.value.dispose();for(const mat of this.liquidMats?.values()||[])mat.dispose();this.sandView?.dispose();this.oceanView?.dispose();this.implicit?.dispose();this.forceLine.geometry.dispose();this.forceLine.material.dispose();this.resizeObserver.disconnect();this.controls.dispose();this.gizmo.dispose();for(const g of this.cache.values())g.dispose();this.material.dispose();this.depthMaterial.dispose();if(this.liveStudio){this.reliefFloor.dispose();this.flatFloor.dispose();this.finishMap.dispose();}else this.ground.geometry.dispose();this.groundMaterial.dispose();this.brush.geometry.dispose();this.brush.material.dispose();this.renderer.dispose();}
 }

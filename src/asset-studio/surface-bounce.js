@@ -1,3 +1,4 @@
+import {volumeWidth} from './bounce-volume.js';
 import * as T from 'three';
 import {waveHeight} from './wave-surface.js';
 import {SHADOW_GLSL} from './coastal-shadows.js';
@@ -78,7 +79,56 @@ const gather=common+field+`
  uniform mat3 worldRotation;uniform mat4 projectionMatrix;
  uniform vec2 pixel;
  uniform sampler2D reflected;
- uniform bool water;
+ uniform bool water,hasVolume,terrainReady;
+ uniform sampler2D shoreHeights;
+ uniform vec2 causticOrigin;
+ uniform highp sampler3D occupancy;
+ uniform vec3 volumeOrigin;
+ uniform int bounceCount;
+ uniform vec4 bounceSite[8],bounceFlux[8],bounceAxis[8];
+ // Keep the end cells out of the ray so surfaces do not shadow themselves.
+ float visibility(vec3 a,vec3 b){
+  // The island already captures the edited sand bed under the waves.
+  // Test the light segment against that bed even outside the view.
+  if(terrainReady&&dot(a-b,a-b)>.04){
+   for(int k=1;k<=3;k++){
+    vec3 p=mix(a,b,float(k)*.25);
+    vec2 uv=(p.xz-causticOrigin)/36.+.5;
+    if(any(greaterThan(abs(uv-.5),vec2(.499))))continue;
+    float bed=dot(texture2D(shoreHeights,uv).ba,vec2(256.,1.))*(32./257.)-16.;
+    if(p.y+.045<bed)return 0.;
+   }
+  }
+  if(!hasVolume)return 1.;
+  vec3 start=(a-volumeOrigin)/${volumeWidth},end=(b-volumeOrigin)/${volumeWidth};
+  if(any(lessThan(max(start,end),vec3(0.)))||any(greaterThan(min(start,end),vec3(1.))))return 1.;
+  float len=length(b-a);
+  if(len<.24)return 1.;
+  int count=min(40,1+int((len-.22)/.055));
+  float occ=0.;
+  for(int i=0;i<40;i++){
+   if(i>=count)break;
+   float t=mix(.11/len,1.-.11/len,(float(i)+.5)/float(count));
+   vec3 v=mix(start,end,t);
+   if(all(greaterThan(v,vec3(0.)))&&all(lessThan(v,vec3(1.))))occ=max(occ,texture(occupancy,v).r);
+   if(occ>.52)return 0.;
+  }
+  return 1.-smoothstep(.12,.52,occ);
+ }
+ vec3 localDiffuse(vec3 p,vec3 n){
+  vec3 result=vec3(0.);
+  for(int i=0;i<8;i++){
+   if(i>=bounceCount)break;
+   if(bounceFlux[i].w>.5)continue;
+   vec3 d=bounceSite[i].xyz-p;
+   float q=dot(d,d)*bounceSite[i].w;
+   if(q>8.)continue;
+   vec3 l=d*inversesqrt(max(.000001,dot(d,d)));
+   float amount=max(0.,dot(n,l))*max(0.,dot(-l,bounceAxis[i].xyz));
+   if(amount>.001)result+=bounceFlux[i].rgb*amount*exp(-q)*visibility(p,bounceSite[i].xyz);
+  }
+  return result;
+ }
  vec3 shorter(vec3 a,vec3 b){return dot(a,a)<dot(b,b)?a:b;}
  vec3 normalAt(vec2 uv,vec3 p){
   vec2 x=vec2(pixel.x,0.),y=vec2(0.,pixel.y);
@@ -96,16 +146,19 @@ const gather=common+field+`
   vec4 f=texture2D(reflected,q+.5);
   vec3 t=clamp((vec3(h)-layers.xyz)/(layers.yzw-layers.xyz),0.,1.);
   float energy=f.x+dot(f.yzw-f.xyz,t);
-  return sunColor*(energy/6.)*facing*fade*smoothstep(.015,.16,h)*(1.-smoothstep(3.5,4.,h));
+  if(energy<=0.)return vec3(0.);
+  vec3 source=p+sunDirection*vec3(1.,-1.,1.)*(h/max(.1,sunDirection.y));
+  return visibility(p,source)*sunColor*(energy/6.)*facing*fade*smoothstep(.015,.16,h)*(1.-smoothstep(3.5,4.,h));
  }
  void main(){
   vec2 uv=uvScreen;
   vec3 p=pointAt(uv);
   if(-p.z>40.||p.z>=0.){gl_FragColor=vec4(0.);return;}
   vec3 n=normalAt(uv,p),sum=vec3(0.);
+  vec3 world=cameraPosition+worldRotation*p,wn=worldRotation*n;
   vec2 arm=vec2(1.,0.);
-  // A fixed spiral avoids temporal speckle. Test the midpoint of each
-  // segment against the front surface to reject intervening occluders.
+  // A fixed spiral avoids temporal speckle. Short segments need only a
+  // midpoint. Check both quarters as well on longer projected paths.
   float reach=min(.39,1.45*projectionMatrix[1][1]/(-p.z));
   for(int i=0;i<16;i++){
    float s=(float(i)+.65)/16.;
@@ -118,13 +171,20 @@ const gather=common+field+`
    vec3 l=d*inversesqrt(d2);
    float cosine=dot(n,l);
    if(cosine<.04)continue;
-   float mid=pointAt(mix(uv,v,b.z/(p.z+b.z))).z;
-   if(mid>.5*(p.z+b.z)+.035+.08*sqrt(d2))continue;
+   bool blocked=false;
+   int checks=d2<.0625?1:3;
+   for(int j=1;j<=checks;j++){
+    float t=checks==1?.5:float(j)*.25,z=mix(p.z,b.z,t);
+    if(pointAt(mix(uv,v,t*b.z/z)).z>z+.035+.08*sqrt(d2)){blocked=true;break;}
+   }
+   if(blocked)continue;
    float emit=max(0.,dot(normalAt(v,b),-l));
-   sum+=min(vec3(3.),texture2D(directMap,v).rgb)*cosine*emit/(1.+d2);
+   if(emit<.01)continue;
+   sum+=visibility(world,cameraPosition+worldRotation*b)*min(vec3(3.),texture2D(directMap,v).rgb)*cosine*emit/(1.+d2);
   }
   vec3 lit=sum*(2.3/16.);
-  if(water)lit+=fromWater(cameraPosition+worldRotation*p,worldRotation*n);
+  if(bounceCount>0)lit+=localDiffuse(world,wn);
+  if(water)lit+=fromWater(world,wn);
   gl_FragColor=vec4(lit*(1.-smoothstep(26.,40.,-p.z)),1./(1.-p.z));
  }`;
 const resolve=common+`
@@ -152,7 +212,9 @@ export class SurfaceBounce{
   this.light=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false});
   this.waves=new T.WebGLRenderTarget(grid,grid,{type,depthBuffer:false});
   this.atlas=new T.WebGLRenderTarget(grid,grid,{depthBuffer:false});
-  const u=this.u={...view.oceanView.uniforms,...view.shadowUniforms,
+  const empty=()=>({value:Array.from({length:8},()=>new T.Vector4())});
+  const u=this.u={bounceCount:{value:0},bounceSite:empty(),bounceAxis:empty(),bounceFlux:empty(),
+   occupancy:{value:null},terrainReady:{value:false},hasVolume:{value:false},volumeOrigin:{value:new T.Vector3()},...view.oceanView.uniforms,...view.shadowUniforms,
    directMap:{value:this.frame.texture},depthMap:{value:this.frame.depthTexture},
    indirectMap:{value:this.light.texture},unproject:{value:new T.Matrix4()},pixel:{value:new T.Vector2()},
    gain:view.shadowUniforms.bounceStrength,worldRotation:{value:new T.Matrix3()},
@@ -176,18 +238,29 @@ export class SurfaceBounce{
   this.rays.frustumCulled=false;
   this.size=new T.Vector2();
  }
- begin(r){
+ begin(r,island=false){
   this.output=r.getRenderTarget();
   const {x,y}=r.getDrawingBufferSize(this.size);
   this.frame.setSize(x,y);
-  const scale=Math.min(1/3,420/x,300/y);
+  // Bound island cost independently of the drawing buffer. Keep full
+  // workshop sampling density for thin carved details in small scenes.
+  const scale=island?Math.min(1/3,300/x,200/y):Math.min(1/3,420/x,300/y);
   this.light.setSize(Math.ceil(x*scale),Math.ceil(y*scale));
   r.setRenderTarget(this.frame);
  }
  finish(view){
   const {camera,renderer:r,sea,garden}=view,u=this.u;
   const clear=r.autoClear;
+  const volume=view.bounceVolume;
+  u.hasVolume.value=!!volume?.previous.length;
+  u.occupancy.value=u.hasVolume.value?volume.texture:null;
+  if(u.hasVolume.value)u.volumeOrigin.value.copy(volume.origin);
   const coast=garden?.sunCaustics.uniforms;
+  u.terrainReady.value=!!(coast?.causticDaylight.value&&coast.shoreHeights.value);
+  if(u.terrainReady.value){
+   u.causticOrigin.value.copy(coast.causticOrigin.value);
+   u.shoreHeights.value=coast.shoreHeights.value;
+  }
   u.water.value=!!(sea&&view.reflectPool&&u.sunDirection.value.y>.1&&(!garden||coast.causticDaylight.value>0));
   u.pixel.value.set(1/this.size.x,1/this.size.y);
   u.worldRotation.value.setFromMatrix4(camera.matrixWorld);

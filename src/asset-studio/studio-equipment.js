@@ -200,3 +200,21 @@ export function surfaceBounceBench(){
  ]);
  return lib;
 }
+
+// The two painted donors have the same carved profile. A movable dark shelf
+// interrupts the right return path. Orbit underneath to hide both donors.
+export function indirectShadowBench(){
+ const lib=indirectBench(false);
+ for(const id of ['vermilion','azure']){
+  const a=lib.assets.find(a=>a.id===id);
+  a.spacing=.06;
+  a.parts[0].stamps.push(stamp('sphere','subtract',[0,0,0],[.28,.24,.42],id,.045));
+ }
+ const id='shade';
+ lib.materials.push(material(id,'Charcoal','#242329',{metallic:0,roughness:.95}));
+ const a=asset('Sliding shade');a.id=id;
+ const panel=part(id,[stamp('box','add',[0,0,0],[.8,.045,1.04],id,0)]);
+ panel.physics={fixed:true};a.parts=[panel];lib.assets.push(a);
+ lib.world.instances.push({id,assetId:id,transform:{...transform(),position:[.8,1.04,.2]}});
+ return lib;
+}
