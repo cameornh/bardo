@@ -15,7 +15,7 @@ import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
 import {bedSuspension,advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
 import {noteShoreLevel,exposedShare,startCarrion,reserveCarrion,advanceCarrion,carrionBalance} from './coastal-carrion.js';
 import {crabStock,swimmingSpecies,finiteColony,changeFood,creditMeal,mealChannel,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
-import {acceptsPrey,localOffset,bedMeal,dietFor,feedingRates,hourlyLocalMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
+import {blueOnlyPrey,acceptsPrey,localOffset,bedMeal,dietFor,feedingRates,hourlyLocalMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
 import {advanceMigration,initialMigration,visitorStrike} from './coastal-migration.js';
 import {initialOffshore} from './gulf-offshore.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
@@ -235,6 +235,7 @@ export class CoastalEcologySim {
   this.molluskBudgets.marshPeriwinkles.audit=startPreyAudit(this,'marshPeriwinkles',this.molluskBudgets.marshPeriwinkles);
   this.molluskBudgets.marshPeriwinkles.marsh=startMarsh(this);
   this.molluskBudgets.bayScallops.audit=startPreyAudit(this,'bayScallops',this.molluskBudgets.bayScallops);
+  this.shoreCrabBudgets.fiddlerCrabs.audit=startPreyAudit(this,'fiddlerCrabs',this.shoreCrabBudgets.fiddlerCrabs);
   this.shoreBudget={
    openingWrack:this.resources.wrack,openingLitter:this.cycles.detritusPool,
    offshore:0,seagrass:0,deposits:0,relocated:0,remobilized:0,
@@ -1027,8 +1028,15 @@ export class CoastalEcologySim {
   if(source==='baitfish' && consumer)recordBaitMeal(this,consumer,true,amount,gain,respired,recycled+reserved,overflow);
   if(source==='bayScallops' && consumer)recordMeal(this.molluskBudgets[source].audit,consumer,true,amount,gain,respired,bed,overflow);
   if(source==='seagrassShrimp' && consumer)recordMeal(this.shrimpBudget.audit,consumer,true,amount,gain,respired,recycled+reserved,overflow);
-  if((source==='moleCrabs'||source==='coquinaClams'||source==='marshPeriwinkles') && consumer){
-   const budget=source==='moleCrabs'?this.moleCrabBudget:this.molluskBudgets[source];
+  if(consumer==='fiddlerCrabs'){
+   recordSwashMeal(this.shoreCrabBudgets.fiddlerCrabs.audit.food,source,true,amount,gain,respired,bed,litter,guano,overflow);
+  }
+  if(source==='fiddlerCrabs' && !consumer){
+   const loss=this.shoreCrabBudgets.fiddlerCrabs.audit.loss;
+   loss.sediment+=bed;loss.litter+=litter;loss.carrion+=reserved;loss.overflow+=overflow;
+  }
+  if((source==='moleCrabs'||source==='coquinaClams'||blueOnlyPrey(source)) && consumer){
+   const budget=source==='moleCrabs'?this.moleCrabBudget:this.molluskBudgets[source]??this.shoreCrabBudgets[source];
    recordSwashMeal(budget.audit,consumer,true,amount,gain,respired,bed,litter,guano,overflow);
   }
   if(source==='swimmingCrabs' && consumer){
@@ -1048,7 +1056,7 @@ export class CoastalEcologySim {
    crabId=source;
    source='swimmingCrabs';
   }
-  if(source==='marshPeriwinkles' && consumer==='swimmingCrabs'){
+  if(blueOnlyPrey(source) && consumer==='swimmingCrabs'){
    if(crabId==='speckled-crab')return 0;
    crabId='blue-crab';
   }
@@ -1421,6 +1429,7 @@ export class CoastalEcologySim {
   this.molluskBudgets.marshPeriwinkles.audit??=startPreyAudit(this,'marshPeriwinkles',this.molluskBudgets.marshPeriwinkles);
   this.molluskBudgets.marshPeriwinkles.marsh??=startMarsh(this);
   this.molluskBudgets.bayScallops.audit??=startPreyAudit(this,'bayScallops',this.molluskBudgets.bayScallops);
+  this.shoreCrabBudgets.fiddlerCrabs.audit??=startPreyAudit(this,'fiddlerCrabs',this.shoreCrabBudgets.fiddlerCrabs);
   if(!snapshot.hopperBudget)this.hopperBudget=startHoppers(this);
  }
 

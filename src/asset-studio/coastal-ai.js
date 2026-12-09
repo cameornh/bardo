@@ -871,7 +871,7 @@ function canReachFlat(a,p,ctx){
  }
  if(a.guild!=='swimmingCrabs' || (p.guild!=='fiddlerCrabs' && p.guild!=='marshPeriwinkles'))return true;
  const datum=ctx.seaLevel??ctx.ecology?.tide?.effectiveDatumM??0;
- const water=p.guild==='marshPeriwinkles'?ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??datum:datum;
+ const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??datum;
  if(p.guild==='marshPeriwinkles' && (a.speciesId==='speckled-crab' || (p.y??water)>water+.025))return false;
  return (p.bedY??p.y??water)<=water+.025 && Math.abs((p.y??water)-(a.y??water))<.14;
 }
@@ -1450,11 +1450,24 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
    a.threatX = sense.threatX; a.threatZ = sense.threatZ;
   }
 
+  const waterAt=(x,z)=>ctx.waterHeightAtFn?.(ctx.sea,land,x,z)??seaLevel;
+  const water=waterAt(a.x,a.z);
+  // A blue crab at the advancing waterline can cut off the trip home.
+  if (!isPlaced && a.alertStage!==3 && bedRaw-water<.09) {
+   const swimmers=ctx.nearList ? ctx.nearList('swimmingCrabs',a) : ctx.swimmingCrabs;
+   for (const p of swimmers??[]) {
+    if (p.speciesId!=='blue-crab'||p.alive===false||p.isPlaced||p.carried) continue;
+    const d=Math.hypot(a.x-p.x,a.z-p.z);
+    if (d>.7 || Math.abs(p.y-bedRaw)>.14 || land.height(p.x,p.z)>waterAt(p.x,p.z)+.025) continue;
+    const threat=.98-d*.75;
+    if (threat>a.fear) {a.fear=threat;a.threatX=p.x;a.threatZ=p.z;}
+   }
+  }
   const fid = 0.34 + 0.12 * a.hunger;
   const rising=ecoTide?.phaseLabel==='flood';
   const lip=land.height(bx,bz);
-  const floodRetreat=!isPlaced && (rainInt>.46 || bedRaw<=seaLevel ||
-   lip<=seaLevel+(rising?.035:.005) || (rising && ecoTide.effectiveDatumM==null && ecoTide.astroTideM>.14));
+  const floodRetreat=!isPlaced && (rainInt>.46 || bedRaw<=water ||
+   lip<=waterAt(bx,bz)+(rising?.035:.005) || (rising && ecoTide.effectiveDatumM==null && ecoTide.astroTideM>.14));
   if(floodRetreat && Math.hypot(bx-a.x,bz-a.z)<=.02){
    a.x=bx;a.z=bz;a.alertStage=3;a.alertTimer=.35;
   }
@@ -1478,11 +1491,12 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
    }
   } else if (a.alertStage === 2) {
    const dx = bx - a.x, dz = bz - a.z, dB = Math.hypot(dx, dz);
-   if (dB < 0.10 && !isPlaced) {
+   if (dB <= .02 && !isPlaced) {
+    a.x=bx; a.z=bz; a.state='burrowed'; a.stateLabel='sheltered in swale burrow';
     a.alertStage = 3; a.vx = 0; a.vz = 0;
     a.alertTimer = 1.6 + detHash(idNum * 41) * 1.6;
-   } else if (dB > 0.12) {
-    const spd = 0.52;
+   } else if (dB > (isPlaced ? .12 : .02)) {
+    const spd = Math.min(.52,dB/Math.max(dt,1e-6));
     a.vx = (dx / dB) * spd; a.vz = (dz / dB) * spd;
     a.yaw = advanceSidewaysYaw(a.yaw, a.vx, a.vz, dt);
     a.state = 'dashing-burrow'; a.stateLabel = 'bolting into colony burrow';
@@ -1504,7 +1518,8 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
    if (floodRetreat) {
     const dx = bx - a.x, dz = bz - a.z, d = Math.hypot(dx, dz);
     if (d > 0.02) {
-     a.vx = (dx / d) * 0.22; a.vz = (dz / d) * 0.22;
+     const speed=Math.min(.22,d/Math.max(dt,1e-6));
+     a.vx = (dx / d) * speed; a.vz = (dz / d) * speed;
      a.yaw = advanceSidewaysYaw(a.yaw, a.vx, a.vz, dt);
     } else {
      a.vx = 0; a.vz = 0;
@@ -1514,9 +1529,9 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
    } else if (a.state !== 'waving') {
     const candX = bx + Math.cos(idNum + time * 0.35) * 0.42;
     const candZ = bz + Math.sin(idNum + time * 0.35) * 0.42;
-    const candH = land.height(candX, candZ);
-    const tgtX = candH >= seaLevel + 0.01 ? candX : bx;
-    const tgtZ = candH >= seaLevel + 0.01 ? candZ : bz;
+    const dry = land.height(candX,candZ) >= waterAt(candX,candZ)+.01;
+    const tgtX = dry ? candX : bx;
+    const tgtZ = dry ? candZ : bz;
     const dx = tgtX - a.x, dz = tgtZ - a.z, d = Math.hypot(dx, dz);
     const spd = d > 0.04 ? Math.min(0.14, d * 1.4) : 0;
     a.vx = d > 1e-4 ? (dx / d) * spd : 0; a.vz = d > 1e-4 ? (dz / d) * spd : 0;
@@ -1531,7 +1546,7 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
 
   const nextX = a.x + a.vx * dt, nextZ = a.z + a.vz * dt;
   const nextBed = (a.vx === 0 && a.vz === 0) ? bedRaw : land.height(nextX, nextZ);
-  if (isPlaced || floodRetreat || nextBed >= seaLevel) { a.x = nextX; a.z = nextZ; }
+  if (isPlaced || floodRetreat || a.alertStage===2 || nextBed >= waterAt(nextX,nextZ)) { a.x = nextX; a.z = nextZ; }
   else { a.vx = 0; a.vz = 0; }
   a.speed = Math.hypot(a.vx, a.vz);
   stepCyberneticLoop(a, dt, {threat: a.fear, satiation: clamp(a.satiation ?? a.energy, 0, 1), fatigue: a.fatigue, foodAvail: a.patchRichness}, {wSafe: 2.5, hysteresis: 0.14});
@@ -1564,6 +1579,12 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
   }
 
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: clamp(a.satiation ?? a.energy, 0, 1), fatigue: a.fatigue, foodAvail: 0.72}, {wSafe: 2.5, wRest: 1.15, satiatedRest: 0.68, hysteresis: 0.15});
+  const effH = (a.height || 0.03) * (a.sizeScale ?? 1);
+  const waterY0 = waterHeightAtFn(sea, land, a.x, a.z);
+  // Walking blue crabs can forage in a body depth of water. The normal
+  // swimming clearance would steer them away before reaching a tidal flat.
+  const clearance=a.speciesId==='blue-crab' ? effH : .11;
+  let wading=false;
   let desVx = 0, desVz = 0;
   if (a.fear > 0.42 || cyber.activeDrive === 'escape') {
    a.alertStage = 2;
@@ -1598,6 +1619,7 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
     for (let i = 0; i < list.length; i++) {
      const p = list[i];
      if (p === a || !canHunt(a, p, ctx.ecology) || !canReachFlat(a,p,ctx) || (p.visibility ?? 1) <= 0.1) continue;
+     if (p.guild==='fiddlerCrabs' && waterY0-bedRaw<clearance) continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
      if (d2 >= bestD2) continue;
      const exposure = preyExposure(p, ecology);
@@ -1612,6 +1634,7 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
    }
 
    if (preyTarget && a.hunger > 0.20) {
+    wading=preyTarget.guild==='fiddlerCrabs';
     notice(a,preyTarget.id,'food',preyTarget.x,preyTarget.y??bedRaw,preyTarget.z,.6,time,.8);
     const dx = preyTarget.x - a.x, dz = preyTarget.z - a.z;
     const d = Math.max(0.04, Math.hypot(dx, dz));
@@ -1642,25 +1665,26 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
    a.yaw = advanceSidewaysYaw(a.yaw, desVx, desVz, dt);
   }
 
-  const waterY0 = waterHeightAtFn(sea, land, a.x, a.z);
-  const av = avoidShallowGradient(a, land, seaLevel, waterY0, 0.24, 0.85, dt, isPlaced);
+  const av = wading ? _avoidZero : avoidShallowGradient(a, land, seaLevel, waterY0, 0.24, 0.85, dt, isPlaced);
   if (av.weight > 0.01 && a.state !== 'hiding') {
    desVx = lerp(desVx, av.avoidX * 0.38, av.weight);
    desVz = lerp(desVz, av.avoidZ * 0.38, av.weight);
   }
   a.vx = a.state === 'hiding' ? 0 : lerp(a.vx, desVx, Math.min(1, dt * 4.5));
   a.vz = a.state === 'hiding' ? 0 : lerp(a.vz, desVz, Math.min(1, dt * 4.5));
-  a.x += a.vx * dt; a.z += a.vz * dt;
+  const nx=a.x+a.vx*dt,nz=a.z+a.vz*dt;
+  if (wading && waterHeightAtFn(sea,land,nx,nz)-land.height(nx,nz)<clearance) {
+   a.vx=0; a.vz=0;
+  } else { a.x=nx; a.z=nz; }
   a.speed = Math.hypot(a.vx, a.vz);
 
   const bedNow = land.height(a.x,a.z);
   const supBed = bedNow;
   a.bedY = supBed;
   const waterNow = waterHeightAtFn(sea, land, a.x, a.z);
-  const effH = (a.height || 0.03) * (a.sizeScale ?? 1);
-  if (!isPlaced && waterNow - bedNow < 0.11) {
+  if (!isPlaced && waterNow - bedNow < clearance) {
    a.visibility = 0; a.y = supBed + effH * 0.82;
-  } else if (waterNow - bedNow >= 0.11) {
+  } else if (waterNow - bedNow >= clearance) {
    const swimLift = a.pelagicSwim * 0.14;
    const targetY = a.state === 'hiding' ? supBed + effH * 0.68 : supBed + effH * 0.92 + swimLift;
    const clY = Math.min(waterNow - 0.08, Math.max(supBed + effH * 0.65, targetY));

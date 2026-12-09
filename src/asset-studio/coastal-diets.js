@@ -185,7 +185,7 @@ function dragonletShare(source,gnats,flies){
 }
 
 export function hourlyLocalMeal(eco,guild,source,key){
- const stock=guild==='swimmingCrabs' && source==='marshPeriwinkles'?eco.foodAt('blue-crab',key):localStock(eco,guild,key);
+ const stock=guild==='swimmingCrabs' && blueOnlyPrey(source)?eco.foodAt('blue-crab',key):localStock(eco,guild,key);
  const adults=edible(stock),x=edible(localStock(eco,source,key));
  if(guild==='moleCrabs'||guild==='shorebirds'||bedMeal(guild,source)){
   const grass=bedMouths[source]||guild==='southernFlounder'?eco.canopyAt(key):1;
@@ -217,12 +217,14 @@ export function hourlyLocalMeal(eco,guild,source,key){
  return adults*(flightTurnover[guild]??shoreTurnover[source])*share*response(x)*access/PATCH_COUNT;
 }
 
+export const blueOnlyPrey=source=>source==='marshPeriwinkles'||source==='fiddlerCrabs';
+
 // Only inhabited stretches spend their ration. Normalize the remaining
 // prey and the resulting tissue gain separately, using the opening shares.
 // A patch containing only speckled crabs has no marsh predator.
 function absent(colonies,k,guild,source){
  const c=colonies.cells[k];
- return c?.weight===0 || (guild==='swimmingCrabs' && source==='marshPeriwinkles' && c?.blueShare===0);
+ return c?.weight===0 || (guild==='swimmingCrabs' && blueOnlyPrey(source) && c?.blueShare===0);
 }
 function vacantMealOffset(eco,guild,source,field,colonies,h,demand,settle,flows,channel){
  // Give a newly empty stretch a distinct prey balance while room remains.
@@ -268,7 +270,10 @@ function vacantMealOffset(eco,guild,source,field,colonies,h,demand,settle,flows,
 export function localOffset(eco,guild,source,h,demand,settle,flows,channel=mealChannel(guild)){
  const field=eco.foodPatches?.[source];
  const colonies=finiteColony(guild) && eco.foodPatches?.[guild];
- if(colonies && colonies.keys.some(k=>absent(colonies,k,guild,source))){
+ // Keep the opening ration fixed while offsetting visible fiddler bites.
+ // Restoring the food first would give a fully paid patch a second meal.
+ const feedingFlat=(guild==='fiddlerCrabs' || source==='fiddlerCrabs') && field?.keys.some(k=>field.cells[k][channel]?.paid>0);
+ if(colonies && (feedingFlat || colonies.keys.some(k=>absent(colonies,k,guild,source)))){
   return vacantMealOffset(eco,guild,source,field,colonies,h,demand,settle,flows,channel);
  }
  if(!field)return 0;

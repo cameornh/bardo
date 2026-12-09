@@ -2,7 +2,11 @@
 
 Updated: 2026-12-08. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, follow sand fiddlers from algal and wrack feeding into blue crab meals. Check tidal windows, burrow refuge and flooding, local depletion, waste destinations and reloads.
+**Next under item 14**, follow thin-striped hermit crabs from wrack, algal grazing and scavenging into swimming crab and surf fish meals. Check competition for local food and shells, refuge, waste destinations and reloads.
+
+**2026-12-08 · Sand fiddler transfers.** Live fiddlers check wave height at the feeding spot and burrow lip and flee nearby blue crabs. In a controlled 6 cm flood with a 55 cm starting gap, a generated blue crab caught a stationary fiddler. With both agents moving, the fiddler reached its burrow 11 cm away and escaped. The CPU model uses one body height as blue crab walking clearance. This experiment checks reach and refuge, not the frequency of wild encounters.
+
+Only blue crabs can spend the fiddler ration. Fully prepaid algal and wrack meals leave zero background feeding in that stretch for the step. The recovery check tracks feeding, respiration, litter, sediment, carrion, overflow and predator intake. Seed 2187 from day 60 ran 25 hours at 15-minute intervals, with water levels from −0.309 to +0.194 m. Fiddler budgets matched uninterrupted play across two reloads with peak transfer error below 1.2e−15 normalized stock units. See `tests/studio-fiddler-transfers.test.js` and `tests/studio-fiddler-recovery.test.js`.
 
 **2026-12-08 · Periwinkles and cordgrass.** The CPU model tracks grazing wounds and fungal biomass by stretch. Snails on intact stems can harvest that growth. Blue crabs check the water at the snail, and a stretch with only speckled crabs no longer pays for background snail catches. A 24-hour comparison imposing one blue crab catch of 0.000054 stock units per hour in bay stretch 0 reduced local snail stock by 0.01080, wounds by 0.00525 and fungi by 0.00017. Plant vigor rose by 0.00101 versus control. Complete local snail removal left no new wounds. In a separate 24-hour baseline with two reloads, 0.0710 fungal units fed snails, 0.0192 returned to swale nutrients and 0.0811 overflowed as the nutrient pool filled. The audit includes tissue, respiration and remaining wounds and fungi.
 

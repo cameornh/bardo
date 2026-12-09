@@ -17,6 +17,7 @@ export function mealError(row){
 
 function consumers(e,prey){
  if(prey==='swimmingCrabs')return e.hunterBudgets;
+ if(prey==='fiddlerCrabs')return {swimmingCrabs:e.swimmingCrabBudget};
  if(prey==='marshPeriwinkles')return {laughingGulls:e.seabirdBudgets.laughingGulls,swimmingCrabs:e.swimmingCrabBudget};
  if(prey==='bayScallops')return {rays:e.hunterBudgets.rays,swimmingCrabs:e.swimmingCrabBudget};
  if(prey==='moleCrabs')return {...e.hunterBudgets,...e.seabirdBudgets,ghostCrabs:e.ghostCrabBudget,swimmingCrabs:e.swimmingCrabBudget};
@@ -35,7 +36,12 @@ export function startPreyAudit(e,prey,budget){
   opening['cownose-ray']={meals,waste,imports,exports,mass};
  }
  const {predators,catches}=budget;
- return {opening,predators:{...predators},catches:{...catches},rows:{}};
+ const audit={opening,predators:{...predators},catches:{...catches},rows:{}};
+ if(prey==='fiddlerCrabs'){
+  audit.food={rows:{},observed:{...budget.observed},background:{...budget.background},waste:budget.waste};
+  audit.loss={opening:budget.mortality,sediment:0,litter:0,carrion:0,overflow:0};
+ }
+ return audit;
 }
 
 // Keep species totals separate for strikes and background demand. Open
@@ -66,7 +72,7 @@ export function preyTransferError(e,prey,b){
  for(const id of new Set([...Object.keys(totals),...Object.keys(b.predators),...Object.keys(b.catches),...Object.keys(a.rows)])){
   const row=a.rows[id],p=totals[id];
   if(row)error=Math.max(error,mealError(row));
-  if(row && (prey==='moleCrabs'||prey==='coquinaClams'||prey==='marshPeriwinkles')){
+  if(row && (prey==='fiddlerCrabs'||prey==='moleCrabs'||prey==='coquinaClams'||prey==='marshPeriwinkles')){
    const marine=e.hunterBudgets[id] || id==='swimmingCrabs';
    error=Math.max(error,Math.abs(row.recycled-row.sediment-row.litter-row.guano),
     marine?row.litter:row.sediment,e.seabirdBudgets[id]?0:row.guano,
@@ -92,6 +98,20 @@ export function preyTransferError(e,prey,b){
    }
    error=Math.max(error,visitor?0:Math.abs(debit-intake),Math.abs(debit-(row?.[mode]??0)));
   }
+ }
+ if(prey==='fiddlerCrabs'){
+  const {food,loss}=a;
+  let waste=b.waste-food.waste;
+  for(const id of new Set([...Object.keys(b.observed),...Object.keys(b.background),...Object.keys(food.rows)])){
+   const row=food.rows[id];
+   for(const mode of ['observed','background']){
+    error=Math.max(error,Math.abs((b[mode][id]??0)-(food[mode][id]??0)-(row?.[mode]??0)));
+   }
+   if(!row)continue;
+   waste-=row.overflow+row.recycled;
+   error=Math.max(error,mealError(row),Math.abs(row.recycled-row.litter),row.sediment,row.guano);
+  }
+  error=Math.max(error,Math.abs(waste),Math.abs(b.mortality-loss.opening-loss.sediment-loss.litter-loss.carrion-loss.overflow));
  }
  return error;
 }
@@ -131,8 +151,20 @@ export function auditBedMeals(e,h,q,bedSpill,nutrientSpill,litterLoss){
  const litter=shore*(1-ghost.feedingCost)-tissue;
  recordSwashMeal(e.moleCrabBudget.audit,'ghostCrabs',false,shore,tissue,shore*ghost.feedingCost,
   0,litter*(1-litterLoss),0,litter*litterLoss);
- for(const prey of ['moleCrabs','coquinaClams','marshPeriwinkles']){
-  const budget=prey==='moleCrabs'?e.moleCrabBudget:e.molluskBudgets[prey];
+ const f=q.intertidal.fiddlerCrabs;
+ const {food,loss}=e.shoreCrabBudgets.fiddlerCrabs.audit;
+ f.retained=1-litterLoss;
+ f.bedRetained=1-lostBed;
+ for(const id in f.meals){
+  const amount=h*f.meals[id],waste=amount*(1-f.feedingCost-f.yield);
+  recordSwashMeal(food,id,false,amount,amount*f.yield,amount*f.feedingCost,0,waste*f.retained,0,waste*litterLoss);
+ }
+ loss.sediment+=h*f.submergedRate*f.bedRetained;
+ loss.litter+=h*f.litterRate*f.retained;
+ loss.carrion+=h*f.carrionRate;
+ loss.overflow+=h*(f.litterRate*litterLoss+f.submergedRate*lostBed);
+ for(const prey of ['moleCrabs','coquinaClams','marshPeriwinkles','fiddlerCrabs']){
+  const budget=prey==='moleCrabs'?e.moleCrabBudget:e.molluskBudgets[prey]??e.shoreCrabBudgets[prey];
   const sea=h*swimmer.meals[prey];
   const sediment=sea*(1-swimmer.feedingCost-swimmer.yield);
   recordSwashMeal(budget.audit,'swimmingCrabs',false,sea,sea*swimmer.yield,sea*swimmer.feedingCost,
