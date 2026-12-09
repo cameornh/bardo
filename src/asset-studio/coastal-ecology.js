@@ -1364,7 +1364,7 @@ export class CoastalEcologySim {
   return {
    seed: this.seed, externalState: {...this.externalState},
    ecoHours: this.ecoHours,grazerExposure:this.grazerExposure,meadowCover:this.meadowCover,meadowBeds:[...this.meadowBeds],suspendedBed:[...this.suspendedBed],
-   dunes: {...this.dunes},beeNest:{...this.beeNest},mouseBurrow:{...this.mouseBurrow},spiderBrood:{...this.spiderBrood},
+   dunes: {...this.dunes},beeNest:{...this.beeNest},mouseBurrow:{...this.mouseBurrow},spiderBrood:{...this.spiderBrood},coachwhipNest:{...this.coachwhipNest},
    duneBudgets:structuredClone(this.duneBudgets),
    succession: structuredClone(this.succession),
    insects: structuredClone(this.insects),
