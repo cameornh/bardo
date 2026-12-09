@@ -109,6 +109,15 @@ function exposure(guild,key,stock,grass){
 }
 // Redirect part of a failed search to prey still available. The rest is
 // lost probing poor habitat. Use the same shares for birds and pooled meals.
+// Receding water exposes buried prey. The upper wrack stays accessible
+// through an ordinary flood tide, but not when the berm is overtopped.
+export function swashWindow(key,tide){
+ const exposed=1-.9*Math.min(1,tide?.overwashRisk??0);
+ if(key==='beachHoppers')return exposed;
+ const rate=tide?.tideRateMPerHr??0;
+ const flow=Math.sign(rate)*Math.max(0,Math.abs(rate)-.012);
+ return exposed*(1-.46*Math.tanh(flow/.035));
+}
 export function sanderlingDiet(eco,sector,R=eco?.resources,N=eco?.guilds){
  return switchPrey(diets.shorebirds,.3,eco,sector,R,N);
 }
@@ -165,6 +174,7 @@ export function hourlyLocalMeal(eco,guild,source,key){
  if(guild==='moleCrabs'||guild==='shorebirds'||bedMeal(guild,source)){
   const grass=bedMouths[source]||guild==='southernFlounder'?eco.canopyAt(key):1;
   let access=preyAccess(guild,source,x+.02,grass)*intertidalAccess(guild,eco.tide);
+  if(guild==='shorebirds')access*=swashWindow(source,eco.tide);
   if(guild==='marshPeriwinkles' || (guild==='swimmingCrabs' && source==='marshPeriwinkles'))
    access*=marshAccess(eco,key,eco.tide,guild==='swimmingCrabs');
   if(source==='fiddlerCrabs')access*=fiddlerAccess(eco.tide);
@@ -361,6 +371,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   // Ghost crabs already reduce search effort in proportion to abundance.
   // Probing sanderlings can still reach shallow burrows in sparse beds.
   rate*=preyAccess(guild,key,stock,grass);
+  if(guild==='shorebirds')rate*=swashWindow(key,flows?.tide??eco?.tide);
   if(flows && (guild==='fiddlerCrabs'||key==='fiddlerCrabs'))rate*=fiddlerAccess(flows.tide,key);
   if(guild==='marshPeriwinkles' || (guild==='swimmingCrabs' && key==='marshPeriwinkles'))
    rate*=marshAccess(eco,sector,flows?.tide??eco?.tide,guild==='swimmingCrabs');

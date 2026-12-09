@@ -337,6 +337,7 @@ export class CoastalFaunaSim {
   this.flounderPatrols = new Map();
   this.rayPatrols = new Map();
   this.sharkPatrols = new Map();
+  this.sanderlingFlocks = new Map();
   this.pompanoTroughs = new Map();
   this.pinfishColonies = new Map();
   this.hermitColonies = new Map();
@@ -407,6 +408,11 @@ export class CoastalFaunaSim {
  exchangeBaitfish(hours) {
   exchangeColonies(this,hours,'baitfish',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    81973+Math.round(this.bioHours*2))));
+ }
+
+ exchangeSanderlings(hours) {
+  exchangeColonies(this,hours,'shorebirds',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   87237+Math.round(this.bioHours*2))));
  }
 
  exchangeBonnetheads(hours) {
@@ -497,6 +503,7 @@ export class CoastalFaunaSim {
    flounderPatrols:[...this.flounderPatrols],
    rayPatrols:[...this.rayPatrols],
    sharkPatrols:[...this.sharkPatrols],
+   sanderlingFlocks:[...this.sanderlingFlocks],
    pompanoTroughs:[...this.pompanoTroughs],
    pinfishColonies:[...this.pinfishColonies],
    hermitColonies:[...this.hermitColonies],
@@ -527,6 +534,7 @@ export class CoastalFaunaSim {
   this.scallopColonies=new Map(structuredClone(state.scallopColonies??[]));
   this.snailColonies=new Map(structuredClone(state.snailColonies??[]));
   this.baitSchools=new Map(structuredClone(state.baitSchools??[]));
+  this.sanderlingFlocks=new Map(structuredClone(state.sanderlingFlocks??[]));
   this.sharkPatrols=new Map(structuredClone(state.sharkPatrols??[]));
   this.rayPatrols=new Map(structuredClone(state.rayPatrols??[]));
   this.flounderPatrols=new Map(structuredClone(state.flounderPatrols??[]));
@@ -710,6 +718,7 @@ export class CoastalFaunaSim {
   this.flounderPatrols = new Map();
   this.rayPatrols = new Map();
   this.sharkPatrols = new Map();
+  this.sanderlingFlocks = new Map();
   this.pompanoTroughs = new Map();
   this.pinfishColonies = new Map();
   this.hermitColonies = new Map();
@@ -2115,6 +2124,7 @@ export class CoastalFaunaSim {
     this.exchangeFlounder(hours);
     this.exchangeStingrays(hours);
     this.exchangeBonnetheads(hours);
+    this.exchangeSanderlings(hours);
     this.exchangePompano(hours);
     this.exchangePinfish(hours);
     this.exchangeHermits(hours);

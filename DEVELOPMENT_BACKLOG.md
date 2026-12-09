@@ -2,7 +2,11 @@
 
 Updated: 2026-12-08. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, test sanderling recovery after loss of mole crabs and coquinas. Compare accessible wrack prey, tidal feeding windows, surviving neighbours and seasonal immigration. Track local catches, migration and reloads with and without an off-island donor.
+**Next under item 14**, test laughing gull recovery after loss of shore prey. Compare wrack, carrion and fish alternatives, neighbouring survivors, nesting attendance and chick provisioning. Check that recovery, brood losses and local meals survive absences and reloads without creating birds on an exhausted coast.
+
+**2026-12-08 · Sanderling recovery.** Seed 2187, Gulf stretches 0 and 1. In a controlled CPU trial both stretches lost mole crabs and coquinas. After a hopper shortage on stretch 1 at hour 24, a bird moved to the richer wrack on stretch 0 at hour 38.5. No movement with equal food or no donor. All 192 half-hour censuses matched across four visit patterns. Hoppers alone sustained the flock for 80 hours, losing every prey depleted it. Ebb increased buried prey access, overwash reduced hopper access, and a live dry-wrack capture debited only the prey stretch.
+
+After 180 simulated hours under summer departure conditions, the first bird returned 68 hours into autumn conditions. With no surviving migrants the stretch stayed empty through the 180-hour return trial. Results matched across an absence and three reloads. The regional model tracks aggregate off-island survival and exchange. Returning birds represent that stock without preserving individual identities off-island. Timing and food thresholds are simulation assumptions.
 
 **2026-12-08 · Juvenile bonnethead recovery.** Seed 2187, Gulf stretches 0 and 1. In the controlled CPU trial a lone shark moved into adjacent habitat at hour 25 after swimming crabs returned at hour 24. Equal food or no donor produced no move. All 240 half-hour censuses matched across four visit patterns including reloads. Shrimp supported a patrol through six days of crab loss. Losing both prey exhausted it. Blade cover and vertical reach blocked strikes and the successful catch debited only the shrimp's bed.
 

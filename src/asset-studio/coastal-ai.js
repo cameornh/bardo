@@ -2388,7 +2388,10 @@ function aiSanderling(a, dt, ctx, isPlaced, s) {
    let dirX = 0, dirZ = 0, tgtSpd = 0;
 
    const search=sanderlingDiet(ctx.ecology,a.foodSector??a.sectorKey);
-   let nearPrey = null, bestPD2 = 0.45 * 0.45, bestCost=Infinity;
+   // Widen the search up the strand when buried prey are depleted.
+   const extraEffort=search.beachHoppers-dietFor('shorebirds','sanderling').beachHoppers;
+   const hopperRange=.45+1.35*clamp(extraEffort/.12,0,1);
+   let nearPrey = null, bestPD2 = Infinity, bestCost=Infinity;
    for (const arr of [localMoleCrabs, localSnails, localHoppers]) {
     if (!arr?.length) continue;
     for (let i = 0; i < arr.length; i++) {
@@ -2396,8 +2399,12 @@ function aiSanderling(a, dt, ctx, isPlaced, s) {
      if (!canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1) continue;
      if (p.speciesId === 'marsh-periwinkle' || p.speciesId === 'hermit-crab') continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
+     const hopper=p.guild==='beachHoppers';
+     if(waterDepth<-.095 && !hopper)continue;
+     if(d2>=(hopper?hopperRange*hopperRange:.45*.45))continue;
+     if(hopper && waterHeightAtFn(sea,land,p.x,p.z)>land.height(p.x,p.z)+.016)continue;
      const cost=d2/(search[p.guild]??.1);
-     if (d2 < .45*.45 && cost < bestCost) { bestCost=cost; bestPD2 = d2; nearPrey = p; }
+     if (cost < bestCost) { bestCost=cost; bestPD2 = d2; nearPrey = p; }
     }
    }
 
@@ -2407,7 +2414,7 @@ function aiSanderling(a, dt, ctx, isPlaced, s) {
     tgtSpd = 1.42;
     a.state = 'outrunning-wave';
     a.stateLabel = 'sprinting upslope ahead of swash';
-   } else if (waterDepth < -0.095) {
+   } else if (waterDepth < -0.095 && nearPrey?.guild!=='beachHoppers') {
     const [wtX, wtZ] = worldAtShoreFn(land, isPlaced ? anchorD : 0.25, anchorAlong);
     dirX = wtX - a.x; dirZ = wtZ - a.z;
     tgtSpd = isPlaced && Math.hypot(dirX, dirZ) < 0.35 ? 0.18 : 0.88;
@@ -2427,7 +2434,7 @@ function aiSanderling(a, dt, ctx, isPlaced, s) {
      tgtSpd = probing ? 0.26 : 0.72;
     }
     a.state = probing ? 'probing' : 'scuttling';
-    a.stateLabel = probing ? 'stitch-probing wet sand' : 'trotting along swash edge';
+    a.stateLabel = nearPrey?.guild==='beachHoppers'?'chasing beach hopper in wrack':probing ? 'stitch-probing wet sand' : 'trotting along swash edge';
     if (probing) {
      if (nearPrey && bestPD2 < 0.24 * 0.24 && consumePrey(a, nearPrey, 0.28, ctx, 'swash-probe')) {
       a.stateLabel = `captured ${nearPrey.commonName || 'swash invertebrate'}`;

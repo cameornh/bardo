@@ -1,3 +1,4 @@
+import {newFlock,updateFlocks,flockCapacity} from './coastal-sanderlings.js';
 import {newPatrol,updatePatrols,patrolQuality,patrolCover} from './coastal-patrols.js';
 import {updateTrough,surfCapacity} from './coastal-pompano.js';
 import {feedingCapacity} from './coastal-resident-fish.js';
@@ -13,6 +14,7 @@ import {nurseryAnchor,releasePup,releaseShrimp,shrimpHabitat,calendarManaged, re
 // Swimming crabs compete for food but never donate residents to each other.
 const colonyKey=a=>a.guild==='swimmingCrabs'?a.speciesId:a.guild;
 const colonies={
+ shorebirds:{id:'sanderling',ledger:'sanderlingFlocks',patrol:'flock'},
  redDrum:{id:'red-drum',ledger:'drumPatrols',patrol:'drum'},
  coastalSharks:{id:'bonnethead-shark',ledger:'sharkPatrols',patrol:'shark'},
  rays:{id:'atlantic-stingray',ledger:'rayPatrols',patrol:'ray'},
@@ -64,7 +66,7 @@ export function rememberSector(sim, key) {
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
   [s.parent.speciesId,s.start,s.cycle,s.hatched,s.phase,s.remaining]);
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
- return {hour:sim.bioHours,pools,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+ return {hour:sim.bioHours,pools,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -119,7 +121,7 @@ export function openSector(sim,key,habitat,create,random) {
  // Site generation and archive replay must also respect local extinction.
  const saved=sim.archive.get(key),replace=new Set(),returning=[];
  for(const [guild,{id,ledger,patrol}] of Object.entries(colonies)){
-  if(patrol && habitat.has(id))rec[patrol]=sim[ledger]?.get(key)?.[patrol]??saved?.[patrol]??newPatrol(sim.ecology,guild);
+  if(patrol && habitat.has(id))rec[patrol]=sim[ledger]?.get(key)?.[patrol]??saved?.[patrol]??(guild==='shorebirds'?newFlock(sim.ecology):newPatrol(sim.ecology,guild));
  }
  if(habitat.has('pompano'))rec.surf=sim.pompanoTroughs?.get(key)?.surf??saved?.surf??
   {seen:sim.ecology?.hunterBudgets?.surfFish?.recruits??0,credit:0,settled:0};
@@ -238,7 +240,10 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
  if(a.guild==='baitfish' && site.x!=null)Object.assign(a,{y:site.y,homeX:site.homeX??site.x,homeZ:site.homeZ??site.z,
   podId:site.podId,podObj:site.podObj,swimFromX:site.x,swimFromY:site.y,swimFromZ:site.z,
   state:site.state,stateLabel:site.stateLabel,fear:0,panicTimer:0});
- if(colonies[a.guild]?.patrol && site.x!=null)Object.assign(a,{y:site.y,patrolSign:site.patrolSign,
+ if(a.guild==='shorebirds' && site.x!=null)Object.assign(a,{anchorAlong:site.homeAlong,
+  roostX:site.roostX,roostZ:site.roostZ,y:site.bedY+.046+a.height*.5,
+  state:site.state,stateLabel:site.stateLabel,airborne:false,flightTimer:0,airY:0});
+ else if(colonies[a.guild]?.patrol && site.x!=null)Object.assign(a,{y:site.y,patrolSign:site.patrolSign,
   state:'cruising',fear:0,preyTarget:null});
  if(a.guild==='coastalSharks'){a.brood=null;a.pouch=null;}
  if(a.guild==='rays'){
@@ -304,6 +309,7 @@ function materialize(rec,a){
  const site=sites[a.slot%sites.length];
  const {pouch,dependent,sheltered,...traits}=compact(a);
  const fish=a.guild==='sheepsheadMinnows'||a.guild==='baitfish';
+ if(a.guild==='shorebirds')traits.wingSpan=a.len*1.95;
  const live=rec.create({...site,...traits,foodSector:a.sectorKey,skipNursery:fish&&!a.pouch || a.guild==='coastalSharks' && !nurseryAnchor(a)},true);
  Object.assign(live,traits);
  if((a.guild==='coastalSharks'||a.guild==='rays') && live.brood && a.pouch)Object.assign(live.brood,a.pouch);
@@ -483,7 +489,8 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   }
  }
  if(guild==='hermitCrabs')for(const c of coast.values())growHermits(c,hours);
- if(colonies[guild].patrol)updatePatrols(sim,coast,hours,randomFor,guild,colonies[guild]);
+ if(guild==='shorebirds')updateFlocks(sim,coast,hours);
+ else if(colonies[guild].patrol)updatePatrols(sim,coast,hours,randomFor,guild,colonies[guild]);
  if(guild==='surfFish')for(const [key,c] of coast)updateTrough(sim,key,c,hours);
  if(guild==='baitfish')for(const [key,c] of coast)updateSchool(sim,key,c,hours);
  if(guild==='pinfish')for(const [key,c] of coast){
@@ -614,7 +621,13 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
     group.available=group.count>1?group.available.filter(a=>a.sizeScale>=.5):[];
    }
   }
-  if(colonies[guild]?.patrol){
+  if(guild==='shorebirds'){
+   capacity=flockCapacity(sites.length,supply);
+   for(const [from,group] of donors??[]){
+    const other=foodSupply(sim.ecology,guild,id,from);
+    if(supply<=other+.08)group.available=[];
+   }
+  }else if(colonies[guild]?.patrol){
    const score=patrolQuality(sim.ecology,guild,key,supply);
    quality=patrolQuality(sim.ecology,guild,key,quality);
    capacity=score>.16?1:0;
