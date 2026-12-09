@@ -1689,7 +1689,7 @@ export class CoastalFaunaSim {
    this.sectorRecords.get(secKey).callSites=(saved && this.bioHours-saved.hour<24 ? saved.callSites : null)
     ??seedCallSites(land,worldAtShore,aMid,swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,822)));
    this.sectorRecords.get(secKey).visitors=(saved && this.bioHours-saved.hour<24 ? saved.visitors : null)
-    ??seedVisitors(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,727)));
+    ??seedVisitors(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,727)),seagrass);
    this.sectorRecords.get(secKey).mackerel=(saved && this.bioHours-saved.hour<24 ? saved.mackerel : null)
     ??seedMackerel(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,765)));
    finishSector();
@@ -1829,7 +1829,7 @@ export class CoastalFaunaSim {
     const feedingIndex=Math.floor(alongFromWorld(a.x,a.z)/FAUNA_SECTOR_M);
     a.foodSector=feedingIndex===a.sectorIdx?sk:(a.band||'gulf')+':'+feedingIndex;
     countBedGrazer(bedCounts,a);
-    if(a.guild==='pinfish'||a.guild==='seagrassShrimp'||a.guild==='swimmingCrabs'){
+    if(a.guild==='pinfish'||a.guild==='seagrassShrimp'||a.guild==='swimmingCrabs'||a.guild==='bayScallops'){
      const wave=ecology?.meadowCover<1 && sea?.coastal?.land ? sea.coastalAttenuation?.(a.x,a.z)?.waveFactor : undefined;
      a.bedCanopy=ecology?.canopyAt?.(a.foodSector,a.bedY,alongFromWorld(a.x,a.z),wave);
     }

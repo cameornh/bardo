@@ -17,6 +17,7 @@ export function mealError(row){
 
 function consumers(e,prey){
  if(prey==='swimmingCrabs')return e.hunterBudgets;
+ if(prey==='bayScallops')return {rays:e.hunterBudgets.rays,swimmingCrabs:e.swimmingCrabBudget};
  if(prey==='moleCrabs')return {...e.hunterBudgets,...e.seabirdBudgets,ghostCrabs:e.ghostCrabBudget,swimmingCrabs:e.swimmingCrabBudget};
  return {...e.hunterBudgets,...e.seabirdBudgets,pinfish:e.fishBudgets.pinfish,swimmingCrabs:e.swimmingCrabBudget};
 }
@@ -27,6 +28,10 @@ export function startPreyAudit(e,prey,budget){
  const opening={};
  for(const [id,p] of Object.entries(consumers(e,prey))){
   opening[id]={observed:p.observed[prey]??0,background:p.background[prey]??0};
+ }
+ if(prey==='bayScallops'){
+  const {meals,waste,imports,exports,mass}=e.migration['cownose-ray'];
+  opening['cownose-ray']={meals,waste,imports,exports,mass};
  }
  const {predators,catches}=budget;
  return {opening,predators:{...predators},catches:{...catches},rows:{}};
@@ -66,6 +71,15 @@ export function preyTransferError(e,prey,b){
     marine?row.litter:row.sediment,e.seabirdBudgets[id]?0:row.guano,
     -row.sediment,-row.litter,-row.guano);
   }
+  // Visitors accumulate tissue during a passage and export it on departure.
+  // Compare changes since the audit began, including saves made mid-visit.
+  const visitor=prey==='bayScallops' && id==='cownose-ray';
+  if(visitor){
+   const c=e.migration[id],o=a.opening[id];
+   error=Math.max(error,Math.abs(c.meals-o.meals-(row?.observed??0)-(row?.background??0)),
+    Math.abs(c.waste-o.waste-(row?.recycled??0)-(row?.overflow??0)),
+    Math.abs(c.mass-o.mass+c.exports-o.exports-c.imports+o.imports-(row?.gain??0)));
+  }
   for(const mode of ['observed','background']){
    const key=mode==='observed'?'predators':'catches';
    const debit=(b[key][id]??0)-(a[key][id]??0);
@@ -75,7 +89,7 @@ export function preyTransferError(e,prey,b){
     const sum=mix?mix.blue+mix.speckled+mix.unresolved:0;
     error=Math.max(error,Math.abs(debit-sum));
    }
-   error=Math.max(error,Math.abs(debit-intake),Math.abs(debit-(row?.[mode]??0)));
+   error=Math.max(error,visitor?0:Math.abs(debit-intake),Math.abs(debit-(row?.[mode]??0)));
   }
  }
  return error;
@@ -85,7 +99,7 @@ export function preyTransferError(e,prey,b){
 // deposit guano first, then share the litter pool with mortality.
 export function auditDiet(e,id,h,q,debris,accepted,guano=0){
  if(!q.feeding)return;
- for(const prey of ['baitfish','seagrassShrimp','swimmingCrabs','moleCrabs','coquinaClams']){
+ for(const prey of ['baitfish','seagrassShrimp','swimmingCrabs','moleCrabs','coquinaClams','bayScallops']){
   const rate=q.meals[prey];
   if(!rate)continue;
   const diet=rate/q.feeding;
@@ -97,7 +111,7 @@ export function auditDiet(e,id,h,q,debris,accepted,guano=0){
     bird?share*accepted:0,diet*guano,share*(debris-accepted));
    continue;
   }
-  const budget=prey==='baitfish'?e.baitfishBudget:prey==='swimmingCrabs'?e.swimmingCrabBudget:e.shrimpBudget;
+  const budget=prey==='bayScallops'?e.molluskBudgets[prey]:prey==='baitfish'?e.baitfishBudget:prey==='swimmingCrabs'?e.swimmingCrabBudget:e.shrimpBudget;
   recordMeal(budget.audit,id,false,h*rate,h*rate*q.yield,0,
    diet*guano+share*accepted,share*(debris-accepted));
  }
@@ -124,6 +138,11 @@ export function auditBedMeals(e,h,q,bedSpill,nutrientSpill,litterLoss){
    sediment*(1-lostBed),0,0,sediment*lostBed);
  }
  q.shellfish.coquinaClams.retained=1-lostBed;
+ q.shellfish.bayScallops.retained=1-lostBed;
+ const shells=h*swimmer.meals.bayScallops;
+ const waste=shells*(1-swimmer.feedingCost-swimmer.yield);
+ recordMeal(e.molluskBudgets.bayScallops.audit,'swimmingCrabs',false,shells,
+  shells*swimmer.yield,shells*swimmer.feedingCost,waste*(1-lostBed),waste*lostBed);
  q.swimmers.retained=1-lostBed;
  q.crabs.retained=1-litterLoss;
  for(const id of ['swimmingCrabs','pinfish']){

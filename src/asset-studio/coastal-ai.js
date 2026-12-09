@@ -818,9 +818,10 @@ function graze(a, ctx, source, ration, effort) {
 }
 
 // Blades screen prey near the bed during both search and the final strike.
-function preyExposure(prey,ecology,hunter){
- if(!(prey.y-prey.bedY<.18) || (prey.guild!=='pinfish' && prey.guild!=='seagrassShrimp' && prey.guild!=='swimmingCrabs'))return 1;
+export function preyExposure(prey,ecology,hunter){
+ if(!(prey.y-prey.bedY<.18) || (prey.guild!=='bayScallops' && prey.guild!=='pinfish' && prey.guild!=='seagrassShrimp' && prey.guild!=='swimmingCrabs'))return 1;
  const grass=prey.bedCanopy??ecology?.canopyAt?.(prey.foodSector,prey.bedY)??ecology?.foodAt?.('seagrassHealth',prey.foodSector)??1;
+ if(prey.guild==='bayScallops')return bedExposure(grass);
  if(prey.guild==='pinfish'){
   const exposure=bedExposure(grass);
   return prey.lifeStage==='juvenile'?exposure*exposure:exposure;
@@ -889,6 +890,13 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  }
  if(predator.guild==='coastalSharks' && Math.abs(predator.y-prey.y)>=.18)return false;
  // An encounter area scales with the square of the strike radius.
+ if(prey.guild==='bayScallops'){
+  const reach=predator.guild==='rays'?.36:predator.guild==='swimmingCrabs'?.22:predator.size??.46;
+  const d2=(predator.x-prey.x)**2+(predator.z-prey.z)**2;
+  if(d2>reach*reach*preyExposure(prey,ecology))return false;
+  const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,prey.x,prey.z)??ctx.seaLevel;
+  if(water<=prey.y)return false;
+ }
  if(prey.guild==='swimmingCrabs' && prey.y-prey.bedY<.18){
   const reach=predator.guild==='rays'?.36:.48;
   if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>reach*Math.sqrt(preyExposure(prey,ecology)))return false;
@@ -2290,10 +2298,11 @@ function aiBayScallop(a, dt, ctx, isPlaced, s) {
    a.yaw = jetAng; a.vx = Math.cos(jetAng) * 0.78; a.vz = Math.sin(jetAng) * 0.78;
   }
 
+  const waterY0 = waterHeightAtFn(sea, land, a.x, a.z);
   let jetAlt = 0;
   const swimming = (a.jetTimer || 0) > 0;
-  stepScallopValves(a, dt, swimming, time);
   if (swimming) {
+   stepScallopValves(a, dt, true, time);
    a.jetTimer = Math.max(0, a.jetTimer - dt);
    a.stamina = Math.max(0, (a.stamina ?? 0.8) - dt * 0.45);
    a.fatigue = clamp(1 - a.stamina, 0, 1);
@@ -2306,13 +2315,17 @@ function aiBayScallop(a, dt, ctx, isPlaced, s) {
   } else {
    a.vx = 0; a.vz = 0;
    const wary=a.attention?.kind==='player'&&time<a.attention.until;
-   if(wary)a.valveGape+=((.06-a.valveGape)*(a.gazeWeight||0))*(-Math.expm1(-18*dt));
-   a.state = 'filter-feeding';
-   a.stateLabel = wary?'drawing valves together':(a.fatigue || 0) > 0.55 ? 'recovering shell-clamped on grass bed' : 'filter-feeding on seagrass bed';
-   grazeDiet(a, ctx, dt * 0.042*(wary?.45:1),dt);
+   const submerged=waterY0>land.height(a.x,a.z)+(a.height||.024)*(a.sizeScale??1);
+   const filtering=submerged && (ecology?.foodAt?.('marineOxygen',a.foodSector)??1)>.02 && (a.fatigue??0)<=.55;
+   if(filtering){
+    stepScallopValves(a,dt,false,time);
+    if(wary)a.valveGape+=((.06-a.valveGape)*(a.gazeWeight||0))*(-Math.expm1(-18*dt));
+   }else a.valveGape=(a.valveGape??.16)*Math.exp(-12*dt);
+   a.state = filtering?'filter-feeding':'resting';
+   a.stateLabel = !filtering?'valves closed on the bed':wary?'drawing valves together':'filter-feeding on seagrass bed';
+   if(filtering)grazeDiet(a, ctx, dt * 0.042*(wary?.45:1),dt);
   }
 
-  const waterY0 = waterHeightAtFn(sea, land, a.x, a.z);
   const av = avoidShallowGradient(a, land, seaLevel, waterY0, 0.20, 0.65, dt, isPlaced);
   if (swimming && av.weight > 0.1) { a.vx += av.avoidX * 0.35 * dt; a.vz += av.avoidZ * 0.35 * dt; }
   const bedNow = land.height(a.x,a.z);

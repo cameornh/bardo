@@ -105,6 +105,7 @@ function exposure(guild,key,stock,grass){
  if(key==='seagrassShrimp')return shrimpExposure(stock,grass,guild);
  if(key==='swimmingCrabs')return swimmerExposure(stock,grass);
  const x=edible(stock);
+ if(key==='bayScallops')return bedExposure(grass)*x/(x+.06);
  if(key==='pinfish')return bedExposure(grass)*x/(x+.04);
  if(key==='sheepsheadMinnows')return x/(x+.04);
  if(isShoreCrab(key)||key==='ghostCrabs'||isMollusk(key))return x/(x+.06);
@@ -479,7 +480,7 @@ export function foodSupply(eco,guild,id,sector,canopy){
  if(!eco)return 1;
  const diet=dietFor(guild,id);
  const resident=guild==='seagrassShrimp'||id==='bay-scallop';
- const needsCover=resident||diet?.seagrassShrimp;
+ const needsCover=resident||diet?.seagrassShrimp||diet?.bayScallops;
  const grass=needsCover && eco.cycles ? canopy??eco.canopyAt?.(sector)??localStock(eco,'seagrassHealth',sector)??1 : 1;
  const supply=feed(eco.resources,eco.guilds,guild,diet,null,eco,sector,0,false,grass,null,eco.cycles?.waterTurbidity)/response(.98);
  if(guild==='laughingGulls')return supply+gullCarrion(eco,sector);

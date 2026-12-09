@@ -3,7 +3,7 @@ import {seatPose} from './fauna-contact.js';
 import {FAUNA_SECTOR_M,localStock} from './coastal-food.js';
 import {passages,schoolShare} from './coastal-migration.js';
 import {canHunt} from './coastal-diets.js';
-import {consumePrey} from './coastal-ai.js';
+import {consumePrey,preyExposure} from './coastal-ai.js';
 import {INLAND_DIR_X as ix, INLAND_DIR_Z as iz, ALONG_DIR_X as ax, ALONG_DIR_Z as az} from './coastal-climate.js';
 
 const {sin,cos,max,min,hypot,PI}=Math;
@@ -13,10 +13,12 @@ const level=(ctx,x,z)=>ctx.sea?.height?.(x,z)??ctx.seaLevel;
 
 // A finite visiting cohort per stretch of open Gulf, separate from resident
 // breeding slots. Each school shares a sweeping route across the shelf.
-export function seedVisitors(land,atShore,mid,rng){
+export function seedVisitors(land,atShore,mid,rng,meadow=[]){
  const visitors=[], seaLevel=land.climate?.seaLevelOffset??0;
- function add(speciesId,d,along,size,route=0){
-  const [x,z]=atShore(land,d,along);
+ function add(speciesId,d,along,size,route=0,edge=null,index=0){
+  const [x,z]=edge
+   ? [edge.x-ix*(7+index*1.22)-ax*index*1.65,edge.z-iz*(7+index*1.22)-az*index*1.65]
+   : atShore(land,d,along);
   const v={speciesId,x,z,size,homeX:x,homeZ:z,route,phase:rng()*2*PI,
    yaw:rng()*2*PI,hand:rng()<.5?-1:1,dry:0,visibility:1,vx:0,vz:0};
   if(speciesId===ray)swim(v);
@@ -24,8 +26,13 @@ export function seedVisitors(land,atShore,mid,rng){
   visitors.push(v);
  }
  if(rng()<.32){
-  const route=rng()*2*PI, d=-30-rng()*16, count=2+Math.floor(3*rng());
-  for(let i=0;i<count;i++)add(ray,d-i*1.22,mid-1.65*i,.38+.17*rng(),route);
+  const route=rng()*2*PI, location=rng(), d=-30-location*16, count=2+Math.floor(3*rng());
+  // Put the inshore turn of the shared orbit over the outer meadow.
+  // Choose habitat independently of which shellfish are currently alive.
+  const outer=meadow.find(p=>seaLevel-p.bed>1);
+  const edge=outer && meadow.filter(p=>p.d===outer.d && seaLevel-p.bed>1);
+  const turn=edge?.[Math.floor(location*edge.length)];
+  for(let i=0;i<count;i++)add(ray,d-i*1.22,mid-1.65*i,.38+.17*rng(),route,turn,i);
  }
  const cluster=mid+30*(rng()-.5);
  for(let i=0,n=1+Math.floor(rng()*4);i<n;i++)
@@ -94,10 +101,18 @@ function forageRay(v,dt,ctx){
  if(v.presence>.5 && v.visibility>.5 && v.satiation<.8 && ctx.time>=(v.digestUntil??0)){
   for(const p of ctx.scallops){
    const d2=(p.x-v.x)**2+(p.z-v.z)**2;
-   if(d2<nearest && p.y<v.surface && canHunt(v,p,ctx.ecology)){
-    prey=p;nearest=d2;
-   }
+   if(d2>=nearest || p.y>=v.surface || (p.visibility??1)<=.05 || !canHunt(v,p,ctx.ecology))continue;
+   const score=d2/preyExposure(p,ctx.ecology);
+   if(score<nearest){prey=p;nearest=score;}
   }
+ }
+ // Steer toward a reachable shell while descending. Keep only a bounded
+ // displacement from the school, so an interrupted dive rejoins smoothly.
+ if(prey){
+  const rate=-Math.expm1(-dt*1.6);
+  const x=v.seekX+rate*(prey.x-v.x),z=v.seekZ+rate*(prey.z-v.z);
+  const scale=Math.min(1,2.5/Math.max(.001,hypot(x,z)));
+  v.seekX=x*scale;v.seekZ=z*scale;
  }
  v.dive=((v.dive??0)+(prey?dt*1.3:-dt*.6));
  v.dive=clamp(v.dive,0,1);
@@ -158,9 +173,11 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
    const recovery=Math.exp(-dt*.65);
    v.offsetX=(v.offsetX??0)*recovery+(escape?v.escapeX*dt*2:0);
    v.offsetZ=(v.offsetZ??0)*recovery+(escape?v.escapeZ*dt*2:0);
-   v.x+=v.offsetX;v.z+=v.offsetZ;
+   v.seekX=(v.seekX??0)*recovery;
+   v.seekZ=(v.seekZ??0)*recovery;
+   v.x+=v.offsetX+v.seekX;v.z+=v.offsetZ+v.seekZ;
    v.vx=(v.x-x)/dt;v.vz=(v.z-z)/dt;
-   if(escape||hypot(v.offsetX,v.offsetZ)>.01)v.yaw=Math.atan2(v.vz,v.vx);
+   if(escape||hypot(v.offsetX,v.offsetZ)+hypot(v.seekX,v.seekZ)>.01)v.yaw=Math.atan2(v.vz,v.vx);
    if(escape)v.dive=max(0,(v.dive??0)-dt*2);
    place(v,ctx,dt);
    if(escape)v.state='evading';
@@ -311,7 +328,7 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=n
     for(let i=first;i<out.length;i++){
      const e=out[i];
      e.cy+=feeding*(land.height(e.cx,e.cz)-v.bed);
-     e.bedAligned=true;
+     e.bedAligned=1; // Keep the visitor primitive record numeric, including shallow passes.
     }
    }
   }else{

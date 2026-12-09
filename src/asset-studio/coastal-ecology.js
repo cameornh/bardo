@@ -231,6 +231,7 @@ export class CoastalEcologySim {
   this.ghostCrabBudget=startGhostCrabs(this);
   this.moleCrabBudget.audit=startPreyAudit(this,'moleCrabs',this.moleCrabBudget);
   this.molluskBudgets.coquinaClams.audit=startPreyAudit(this,'coquinaClams',this.molluskBudgets.coquinaClams);
+  this.molluskBudgets.bayScallops.audit=startPreyAudit(this,'bayScallops',this.molluskBudgets.bayScallops);
   this.shoreBudget={
    openingWrack:this.resources.wrack,openingLitter:this.cycles.detritusPool,
    offshore:0,seagrass:0,deposits:0,relocated:0,remobilized:0,
@@ -1020,6 +1021,7 @@ export class CoastalEcologySim {
   const overflow=waste-recycled;
   flow.exported+=respired+overflow;
   if(source==='baitfish' && consumer)recordBaitMeal(this,consumer,true,amount,gain,respired,recycled+reserved,overflow);
+  if(source==='bayScallops' && consumer)recordMeal(this.molluskBudgets[source].audit,consumer,true,amount,gain,respired,bed,overflow);
   if(source==='seagrassShrimp' && consumer)recordMeal(this.shrimpBudget.audit,consumer,true,amount,gain,respired,recycled+reserved,overflow);
   if((source==='moleCrabs'||source==='coquinaClams') && consumer){
    const budget=source==='moleCrabs'?this.moleCrabBudget:this.molluskBudgets[source];
@@ -1407,6 +1409,7 @@ export class CoastalEcologySim {
   if(!snapshot.ghostCrabBudget)this.ghostCrabBudget=startGhostCrabs(this);
   this.moleCrabBudget.audit??=startPreyAudit(this,'moleCrabs',this.moleCrabBudget);
   this.molluskBudgets.coquinaClams.audit??=startPreyAudit(this,'coquinaClams',this.molluskBudgets.coquinaClams);
+  this.molluskBudgets.bayScallops.audit??=startPreyAudit(this,'bayScallops',this.molluskBudgets.bayScallops);
   if(!snapshot.hopperBudget)this.hopperBudget=startHoppers(this);
  }
 

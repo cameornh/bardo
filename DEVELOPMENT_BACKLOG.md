@@ -2,7 +2,11 @@
 
 Updated: 2026-12-08. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, trace bay scallop filtration through resident predators and visiting cownose rays. Check shared depletion, canopy shelter, oxygen, recycling, visitor exports and reloads.
+**Next under item 14**, follow marsh periwinkle grazing through cordgrass damage, fungal growth and blue crab predation. Check climbing refuge, tidal access, local depletion, nutrient returns and reloads.
+
+**2026-12-08 · Bay scallop transfers.** CPU, seed 2187, 12 Gulf stretches. During a 135-second circuit 14 visiting cownose rays originally came no closer than 12.05 m to 72 generated scallops. Newly generated schools now turn over the outer meadow and steer up to 2.5 m from their route on a dive. Closest approach was 0.15 m with two catches. This isolates route geometry by holding shells at their generated locations. Saved routes persist until the sector regenerates.
+
+At equal shell density the existing seagrass exposure curve reduced resident stingray, swimming crab and visitor feeding by 42% between canopy indices 0.15 and 1. This is a model assumption. Exposed, exhausted and oxygen-starved shells close and suspend filtration. In a separate 12-hour competition trial with two reloads and forced departure, visitors exported 0.000150 additional tissue units. Peak transfer discrepancy was below 3e-17. The audit compares visitor imports, exports, mass and waste against the opening passage, including older saves. Background filter deposits use unpaid phytoplankton intake and retained sediment.
 
 **2026-12-08 · Coquina transfers.** CPU, seed 2187, day 60. Over 25 simulated hours with two reloads, pompano, Atlantic stingrays, swimming crabs, sanderlings and laughing gulls shared one Gulf patch. Visible and background meals totaled 0.099947 biomass units, including 0.035057 tissue gain, 0.000121 digestion, 0.060399 recycled and 0.004371 overflow (rounded). Peak transfer discrepancy was below 2e-17. The trial presents shells at a fixed bed elevation every 15 minutes to measure access across both slacks, ebb and flood. It does not predict wild catch rates.
 

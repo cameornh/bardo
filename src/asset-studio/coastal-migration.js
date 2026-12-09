@@ -1,3 +1,5 @@
+import {recordMeal} from './coastal-meal-audit.js';
+import {bedExposure} from './coastal-diets.js';
 import {recordBaitMeal} from './coastal-baitfish.js';
 import {advanceHabitat,changeFood,creditMeal,localStock,mealChannel,paidIntake,PATCH_COUNT,routeFood} from './coastal-food.js';
 
@@ -54,6 +56,10 @@ function redistribute(c,field,r,mean,h){
  c.schools=next;
 }
 
+function access(eco,prey,key){
+ return prey==='bayScallops'?bedExposure(eco.canopyAt(key)):1;
+}
+
 function hourlyDemand(c,stock){
  return c.mass*.0025*stock/(stock+.35);
 }
@@ -67,7 +73,7 @@ export function visitorStrike(eco,id,prey,request,sector){
  const stock=Math.max(0,localStock(eco,prey,sector)-.02)/r.typical;
  const cell=eco.foodPatches[prey]?.cells[sector];
  const share=schoolShare(c,sector);
- const local=hourlyDemand(c,stock)*share;
+ const local=hourlyDemand(c,stock)*share*access(eco,prey,sector);
  const pending=cell?.[mealChannel(id)]?.paid??0;
  const bite=Math.min(request,.1*local/PATCH_COUNT);
  if(!(bite>0)||pending+bite*PATCH_COUNT>.5*local+1e-12)return 0;
@@ -105,6 +111,7 @@ function settleMeal(eco,id,prey,amount,sector,observed){
  eco.energyFlow.withdrawn+=amount;
  eco.energyFlow.assimilated+=gain;
  const {recycled,overflow}=eco._distribute(amount,null,0,sector,gain,true);
+ if(prey==='bayScallops')recordMeal(eco.molluskBudgets[prey].audit,id,observed,amount,gain,0,recycled,overflow);
  if(prey==='baitfish')recordBaitMeal(eco,id,observed,amount,gain,0,recycled,overflow);
 }
 
@@ -148,14 +155,14 @@ export function advanceMigration(eco,h,{season,waterTempC}){
   advanceHabitat(eco,[r.prey],(row,key,area)=>{
    const edible=Math.max(0,row[0]-.02);
    const share=key===null?(c.pooled??1):schoolShare(c,key);
-   const demand=share*Math.max(0,Math.min(capacity,h*hourlyDemand(c,edible/r.typical))-credit);
+   const demand=share*Math.max(0,Math.min(capacity,h*hourlyDemand(c,edible/r.typical)*access(eco,r.prey,key))-credit);
    const paid=paidIntake(eco,r.prey,key,h,demand,mealChannel(id));
    const bite=Math.min(edible,demand-paid);
    row[0]-=bite;
    eaten+=area*bite;
    if(key===null)pending.rest=bite;
    else pending.weights[key]=bite;
-  });
+  },undefined,r.prey==='bayScallops'?['seagrassHealth']:undefined);
   if(!eaten)continue;
   const before=eco.resources.sedimentFood;
   settleMeal(eco,id,r.prey,eaten,null,false);

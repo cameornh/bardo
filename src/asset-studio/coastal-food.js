@@ -385,7 +385,7 @@ export function mixFood(eco,h,flux){
   const dissolved=guild==='pinfish'?.5*q.waste:0;
   const retained=q.retained??1;
   route(eco,guild,'sedimentFood',h*q.mortality*retained,q.unseenLoss);
-  if(guild==='coquinaClams'){
+  if(guild==='coquinaClams'||guild==='bayScallops'){
    // Deposits follow unpaid filtration. Local meals already deposited at capture.
    route(eco,'phytoplankton','sedimentFood',h*q.waste*retained,flux.unseenMeals?.[guild]?.phytoplankton);
   }else route(eco,guild,'sedimentFood',h*(q.waste-dissolved));
