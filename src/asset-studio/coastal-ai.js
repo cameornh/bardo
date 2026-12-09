@@ -864,6 +864,7 @@ export function consumePrey(predator, prey, energyGain, ctx) {
   const reach=.04+predator.len*(predator.sizeScale??1)*.38;
   if(Math.hypot(predator.x-prey.x,predator.y-prey.y,predator.z-prey.z)>reach*Math.sqrt(preyExposure(prey,ecology)))return false;
  }
+ if(predator.guild==='coastalSharks' && Math.abs(predator.y-prey.y)>=.18)return false;
  // An encounter area scales with the square of the strike radius.
  if(prey.guild==='swimmingCrabs' && prey.y-prey.bedY<.18){
   const reach=predator.guild==='rays'?.36:.48;
@@ -2948,7 +2949,7 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
 // ---------------- ATLANTIC STINGRAY (Hypanus sabinus — Cryptic burial & saltatory benthic foraging) ----------------
 // Benthic hunters share the same canopy screening during search and strike.
 // A ray follows the bottom. A cruising bonnethead can descend toward prey.
-function bedTarget(a,groups,ctx,radius,clearance){
+function bedTarget(a,groups,ctx,radius,clearance,effort){
  if(a.isPlaced || ctx.time<(a.digestUntil??0))return null;
  let best=null,cost=radius*radius;
  for(const group of groups){
@@ -2958,7 +2959,8 @@ function bedTarget(a,groups,ctx,radius,clearance){
    const d2=(p.x-a.x)**2+(p.z-a.z)**2;
    if(d2>=cost || p.y-p.bedY>clearance)continue;
    if(p.y>ctx.waterHeightAtFn(ctx.sea,ctx.land,p.x,p.z))continue;
-   const score=(d2+(p.y-a.y)**2)/Math.max(.001,preyExposure(p,ctx.ecology));
+   const priority=effort ? effort[p.guild]/Math.max(effort.swimmingCrabs,effort.seagrassShrimp) : 1;
+   const score=(d2+(p.y-a.y)**2)/Math.max(.001,priority*preyExposure(p,ctx.ecology));
    if(score<cost){cost=score;best=p;}
   }
  }
@@ -3111,7 +3113,7 @@ function aiBonnetheadShark(a, dt, ctx, isPlaced, s) {
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: a.energy, fatigue: 0, foodAvail: 0.80}, {wSafe: 2.0, wForage: 1.45, wRest: 0, satiatedRest: 0, wExplore: 0.85, hysteresis: 0.15});
 
   const prey=!isPlaced && cyber.activeDrive==='forage' && a.fear<=.38
-   ?bedTarget(a,[localSwimmingCrabs,localShrimp],ctx,8.5,Infinity):null;
+   ?bedTarget(a,[localSwimmingCrabs,localShrimp],ctx,8.5,Infinity,patrolDiet(a.guild,ctx.ecology,a.foodSector??a.sectorKey)):null;
   const range=prey?Math.hypot(prey.x-a.x,prey.z-a.z):Infinity;
 
   let desSpd = 0.64;
@@ -3129,7 +3131,7 @@ function aiBonnetheadShark(a, dt, ctx, isPlaced, s) {
     if (consumePrey(a, prey, 0.34, ctx, 'shark-strike')) a.strikeCooldown = 2.8;
    }
    a.state = 'hunting';
-   a.stateLabel = waterClarity < 0.55 ? 'tracking crab scent in turbid shallows' : 'stalking blue crab along seagrass edge';
+   a.stateLabel = prey.guild==='seagrassShrimp'?'pursuing grass shrimp':waterClarity < 0.55 ? 'tracking crab scent in turbid shallows' : 'stalking blue crab along seagrass edge';
   } else {
    const ang = time * 0.18 + (a.phase || 0);
    let tx, tz;

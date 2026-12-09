@@ -336,6 +336,7 @@ export class CoastalFaunaSim {
   this.troutPatrols = new Map();
   this.flounderPatrols = new Map();
   this.rayPatrols = new Map();
+  this.sharkPatrols = new Map();
   this.pompanoTroughs = new Map();
   this.pinfishColonies = new Map();
   this.hermitColonies = new Map();
@@ -406,6 +407,11 @@ export class CoastalFaunaSim {
  exchangeBaitfish(hours) {
   exchangeColonies(this,hours,'baitfish',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    81973+Math.round(this.bioHours*2))));
+ }
+
+ exchangeBonnetheads(hours) {
+  exchangeColonies(this,hours,'coastalSharks',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   86237+Math.round(this.bioHours*2))));
  }
 
  exchangeStingrays(hours) {
@@ -490,6 +496,7 @@ export class CoastalFaunaSim {
    troutPatrols:[...this.troutPatrols],
    flounderPatrols:[...this.flounderPatrols],
    rayPatrols:[...this.rayPatrols],
+   sharkPatrols:[...this.sharkPatrols],
    pompanoTroughs:[...this.pompanoTroughs],
    pinfishColonies:[...this.pinfishColonies],
    hermitColonies:[...this.hermitColonies],
@@ -520,6 +527,7 @@ export class CoastalFaunaSim {
   this.scallopColonies=new Map(structuredClone(state.scallopColonies??[]));
   this.snailColonies=new Map(structuredClone(state.snailColonies??[]));
   this.baitSchools=new Map(structuredClone(state.baitSchools??[]));
+  this.sharkPatrols=new Map(structuredClone(state.sharkPatrols??[]));
   this.rayPatrols=new Map(structuredClone(state.rayPatrols??[]));
   this.flounderPatrols=new Map(structuredClone(state.flounderPatrols??[]));
   this.troutPatrols=new Map(structuredClone(state.troutPatrols??[]));
@@ -541,6 +549,7 @@ export class CoastalFaunaSim {
  }
 
  syncCalendar(land=this.land){
+  syncArchivedBroods(this,land,this.sharkPatrols,'bonnethead-shark');
   syncArchivedBroods(this,land,this.rayPatrols,'atlantic-stingray');
   syncArchivedBroods(this,land,this.baitSchools,'baitfish');
   syncArchivedBroods(this,land,this.shrimpColonies,'grass-shrimp');
@@ -700,6 +709,7 @@ export class CoastalFaunaSim {
   this.troutPatrols = new Map();
   this.flounderPatrols = new Map();
   this.rayPatrols = new Map();
+  this.sharkPatrols = new Map();
   this.pompanoTroughs = new Map();
   this.pinfishColonies = new Map();
   this.hermitColonies = new Map();
@@ -870,7 +880,7 @@ export class CoastalFaunaSim {
    initAgentDrives(a, rng);
    if(a.guild==='hermitCrabs')a.shellFit??=a.len*(spec.sizeScale??a.sizeScale)*1.06;
    const sp = a.speciesId;
-   if(!spec.skipNursery && (!returning || spec.lifeStage!=='juvenile'))registerNursery(this.sectorRecords.get(secKey),a,land,swaleWater(this));
+   if(!spec.skipNursery && (!returning || spec.lifeStage!=='juvenile' || sp==='bonnethead-shark'))registerNursery(this.sectorRecords.get(secKey),a,land,swaleWater(this));
    if(calendarManaged(sp)){
     a.lifeStage=sp==='bonnethead-shark'||sp==='pompano'?'juvenile':'adult';
     a.growth=1;a.sizeScale=1;
@@ -1432,20 +1442,24 @@ export class CoastalFaunaSim {
 
    // 19. Juvenile Bonnethead Shark (Sphyrna tiburo) - wide-ranging coastal hammerhead
    const nShark = nOf('bonnethead-shark', 0.45);
-   for (let i = 0; i < nShark; i++) {
-    const along = lerp(aStart + 8, aEnd - 8, (i + 0.35 + rng() * 0.3) / Math.max(1, nShark));
-    const d = lerp(-19.5, -10.5, rng());
+   // Empty stretches accept adjacent patrols without advancing the spawn stream.
+   const sharkRandom=nShark?rng:makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+86239));
+   for (let i = 0; i < Math.max(1,nShark); i++) {
+    const along = lerp(aStart + 8, aEnd - 8, (i + 0.35 + sharkRandom() * 0.3) / Math.max(1, nShark));
+    const d = lerp(-19.5, -10.5, sharkRandom());
     const [x, z] = worldAtShore(land, d, along);
     const supBed = groundSupportHeight(land, x, z, 0.20);
     const water = Math.max(supBed + 0.45, seaLevel);
-    const len = lerp(0.48, 0.62, rng());
-    pushAgent({
+    const len = lerp(0.48, 0.62, sharkRandom());
+    const site={
      speciesId: 'bonnethead-shark', guild: 'coastalSharks', commonName: 'Juvenile Bonnethead Shark', scientific: 'Sphyrna tiburo',
-     rank: patrolRank(i,nShark,3), len, width: len * 0.24, height: len * 0.20,
+     rank: patrolRank(i,Math.max(1,nShark),3), len, width: len * 0.24, height: len * 0.20,
      color: [0.32, 0.31, 0.27], accent: [0.78, 0.78, 0.74],
      x, y: clamp(lerp(supBed + 0.22, water - 0.18, 0.5), supBed + 0.14, water - 0.16), z, bedY: supBed,
      homeAlong: along, speed: 0.74, state: 'cruising', stateLabel: 'ram-ventilating coastal cruise',
-    });
+    };
+    if(nShark)pushAgent(site);
+    else habitat.set(site.speciesId,[{...site,slot:0,transit:true}]);
    }
 
    // 20. Variable Coquina Clam (Donax variabilis) - polymorphic swash filter-feeder
@@ -2100,6 +2114,7 @@ export class CoastalFaunaSim {
     this.exchangeSeatrout(hours);
     this.exchangeFlounder(hours);
     this.exchangeStingrays(hours);
+    this.exchangeBonnetheads(hours);
     this.exchangePompano(hours);
     this.exchangePinfish(hours);
     this.exchangeHermits(hours);

@@ -30,7 +30,7 @@ function enter(sim,key,c,scale,random){
  const {len,width,height,speciesId,guild,color,accent}=site;
  c.residents.push({speciesId,guild,sectorKey:key,band:c.band,sectorIdx:c.sectorIdx,
   slot,homeAlong:site.homeAlong,color,accent,len,width,height,
-  age:0,maxAge:(guild==='rays'?3650:predators[speciesId].lifespan)*24,rank:.15+.7*random(),lifeStage:scale<1?'juvenile':'adult',
+  age:0,maxAge:(guild==='rays'?3650:guild==='coastalSharks'?4380:predators[speciesId].lifespan)*24,rank:.15+.7*random(),lifeStage:scale<1||guild==='coastalSharks'?'juvenile':'adult',
   growth:scale<1?0:1,sizeScale:scale,energy:.65,satiation:.6,sex:random()<.5?'F':'M',
   shortageHours:0,movedHour:sim.bioHours});
 }
@@ -105,7 +105,7 @@ export function updatePatrols(sim,coast,hours,randomFor,guild,{id,patrol}){
    p.young=0;p.eggs=0;p.settled++;
    eco.recordBirth(guild,true);
   }
-  p.offshore=c.residents.length||!habitat?0:p.offshore+patrolQuality(eco,guild,key,incoming*habitat);
+  p.offshore=c.residents.length||!habitat||c.sites[0].transit?0:p.offshore+patrolQuality(eco,guild,key,incoming*habitat);
   if(p.offshore>=returnMass && assignRecruit(eco,guild,key,returnMass)){
    enter(sim,key,c,1,random);
    p.offshore=0;p.returned++;

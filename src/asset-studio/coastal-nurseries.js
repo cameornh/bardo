@@ -1,3 +1,4 @@
+import {assignRecruit} from './coastal-food.js';
 import {bedMouths} from './coastal-crab-budget.js';
 import {swaleWater,releaseMinnow} from './coastal-swales.js';
 import {nests} from './coastal-seabirds.js';
@@ -46,7 +47,7 @@ export function registerNursery(rec,a,land,water){
  if(!plan || (plan.type==='nest' && !a.hasNest) || (['pouch','brooding','attached','buried','pelagic'].includes(plan.type) && a.sex==='M'))return;
  const sites=rec.nurseries??=[];
  if(sites.some(s=>s.parent.speciesId===a.speciesId))return;
- const seed=(a.guild==='rays'||plan.type==='brooding'||plan.type==='attached'||plan.type==='pelagic')?shrimpSeed(a):(Math.sin(a.phase*73.23+a.rank*19.11)*43758.5453)%1;
+ const seed=(a.guild==='coastalSharks'||a.guild==='rays'||plan.type==='brooding'||plan.type==='attached'||plan.type==='pelagic')?shrimpSeed(a):(Math.sin(a.phase*73.23+a.rank*19.11)*43758.5453)%1;
  const x=plan.type==='attached'?a.basinX??a.x:a.nestX??a.x;
  const z=plan.type==='attached'?a.basinZ??a.z:a.nestZ??a.z,bed=land.height(x,z),sea=land.climate?.seaLevelOffset??0;
  if(plan.type==='attached' && bed>=(water??sea)-.08)return;
@@ -87,8 +88,15 @@ export function releaseShrimp(a){
  a.dependent=false;
 }
 
+// Bonnetheads use an independent juvenile as a marker for a nursery area.
+// Its younger neighbours come from regional stock, never from a juvenile mating.
+export function nurseryAnchor(a){
+ return a.guild==='coastalSharks' ? !a.dependent && !a.natalSite && a.growth===1 :
+  (a.guild==='rays'||a.sex==='F') && a.lifeStage==='adult';
+}
+
 // Keep a pup's rendered size continuous when it leaves the seasonal nursery.
-export function releaseRay(a,adultLength=.35){
+export function releasePup(a,adultLength=a.guild==='coastalSharks'?.55:.35){
  const scale=Math.min(.99,a.len/adultLength);
  a.len/=scale;a.width/=scale;a.height/=scale;
  a.sizeScale=scale;a.growth=0;
@@ -100,15 +108,16 @@ export function releaseRay(a,adultLength=.35){
 export function syncArchivedBroods(sim,land,colonies,id){
  const day=Math.floor(land.climate?.dayOfYear??155);
  for(const c of colonies.values()){
+  if(c.shark && day<broods['bonnethead-shark'].start)c.shark.nurseryUsed=false;
   if(c.broodDay===day)continue;
   c.broodDay=day;
-  const parent=c.residents.find(a=>a.pouch)??c.residents.find(a=>(a.guild==='rays'||a.sex==='F') && a.lifeStage==='adult');
+  const parent=c.residents.find(a=>a.pouch)??c.residents.find(nurseryAnchor);
   if(!parent)continue;
   const plan=broods[id];
   const site={plan,parent,start:plan.start+Math.floor(Math.abs(shrimpSeed(parent))*plan.spread),
    cycle:-1,phase:'inactive',...parent.pouch,children:c.residents.filter(a=>a.dependent)};
   for(const child of site.children)child.natalSite=site;
-  const proxy={land,swaleLevel:sim.swaleLevel,agents:c.residents,ecology:sim.ecology,sectorRecords:[{nurseries:[site],capacity:c.sites.length}]};
+  const proxy={land,swaleLevel:sim.swaleLevel,agents:c.residents,ecology:sim.ecology,sectorRecords:[{nurseries:[site],shark:c.shark,capacity:c.sites.length}]};
   syncNurseries(proxy,land,()=>({...parent,pouch:null,natalSite:site,age:0,lifeStage:'juvenile'}));
   const {start,cycle,phase,hatched,remaining}=site;
   parent.pouch={start,cycle,phase,hatched,remaining};
@@ -122,7 +131,7 @@ export function syncArchivedBroods(sim,land,colonies,id){
 // First feeding depends on small prey and dissolved oxygen at the hatch site.
 export function hatchSupply(eco,parent){
  const sector=parent.sectorKey;
- if(parent.guild==='rays' && eco?.foodAt?.('rays',sector)<=.02)return 0;
+ if((parent.guild==='rays'||parent.guild==='coastalSharks') && eco?.foodAt?.(parent.guild,sector)<=.02)return 0;
  if(parent.guild==='seagrassShrimp' && eco?.foodAt){
   if(eco.foodAt(parent.guild,sector)<=.02)return 0;
   return shrimpHabitat(eco,sector)*foodSupply(eco,parent.guild,parent.speciesId,sector);
@@ -137,6 +146,8 @@ export function syncNurseries(sim,land,makeYoung){
  let present, lost=false;
  for(const rec of sim.sectorRecords.values()){
   if(rec.broodDay===day)continue;
+  // A replacement patrol cannot open a second settlement window this season.
+  if(rec.shark && day<broods['bonnethead-shark'].start)rec.shark.nurseryUsed=false;
   rec.broodDay=day;
   for(const s of rec.nurseries||[]){
    let {phase,cycle,age}=broodStage(s,day);
@@ -158,7 +169,7 @@ export function syncNurseries(sim,land,makeYoung){
      a.downy=false;
      a.targetAge=undefined;
      a.growth=1;
-     if(a.guild==='rays')releaseRay(a,s.parent.len);
+     if(a.guild==='coastalSharks'||a.guild==='rays')releasePup(a,s.parent.len);
      if(s.plan.type==='brooding')releaseShrimp(a);
      if(s.plan.type==='attached'||s.plan.type==='pelagic')releaseMinnow(a,s.parent.len);
      a.state='foraging';
@@ -177,7 +188,7 @@ export function syncNurseries(sim,land,makeYoung){
       a.sex==='M' && a.lifeStage==='adult' && a.alive!==false && !a.carried && a.energy>.25);
      s.remaining=wet && mate && !p.carried && (sim.ecology?.foodAt?.(p.guild,p.sectorKey)??1)>.02 ? fundBrood(s,sim.ecology):0;
      if(s.remaining)spendReserve(mate,.022,sim.ecology);
-    }else s.remaining=fundBrood(s,sim.ecology);
+    }else s.remaining=s.parent.guild==='coastalSharks'?s.plan.count:fundBrood(s,sim.ecology);
    }
    const hatching=s.phase==='eggs'&&s.cycle===cycle&&age>=0&&age<1;
    s.phase=phase;s.cycle=cycle;
@@ -188,13 +199,20 @@ export function syncNurseries(sim,land,makeYoung){
     const parent=s.parent;
     const dry=s.plan.type==='attached' && land.height(parent.basinX,parent.basinZ)>=swaleWater(sim)-.08;
     const supply=dry?0:hatchSupply(sim.ecology,parent);
-    const survival=Math.min(1,supply/.65,(parent.energy??1)/.36);
+    const shark=parent.guild==='coastalSharks';
+    if(shark && rec.shark){
+     if(rec.shark.nurseryUsed)continue;
+     rec.shark.nurseryUsed=true;
+    }
+    const survival=Math.min(1,supply/.65,shark?1:(parent.energy??1)/.36);
     const survivors=Math.floor((s.remaining??s.plan.count)*survival+(parent.rank??.5)%1);
     for(let i=0;i<survivors && sim.agents.length<1800;i++){
+     // Same .05 local biomass weight as a returning patrol, scaled by volume.
+     if(shark && sim.ecology?.hunterBudgets && !assignRecruit(sim.ecology,parent.guild,parent.sectorKey,.05*(s.plan.hatch/parent.len)**3))break;
      const a=makeYoung(s,i);
-     if(parent.guild==='rays'){
+     if(shark || parent.guild==='rays'){
       let slot=0;
-      while(sim.agents.some(b=>b.guild==='rays' && b.sectorKey===parent.sectorKey && b.slot===slot))slot++;
+      while(sim.agents.some(b=>b.guild===parent.guild && b.sectorKey===parent.sectorKey && b.slot===slot))slot++;
       Object.assign(a,{slot,energy:.65,satiation:.6,rank:.04,growth:0,sizeScale:1,shortageHours:0,natalIndex:i});
      }
      if(s.plan.type==='brooding'||s.plan.type==='attached'||s.plan.type==='pelagic'){
