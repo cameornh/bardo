@@ -248,7 +248,7 @@ function sampleMarkItems(mark,partMatrix,colorOf,roughOf,weightScale=1){
 // Moment-matched 3D covariance proxy builder for Tier 2 crowns.
 // Fits per-morphological-unit proxies with Beer-Lambert optical porosity calibration
 // so LOD 2 faithfully preserves LOD 1 silhouettes, aspect ratios, and colors without bridging empty gaps.
-export function fitCovarianceEllipsoids(asset,materials,seasonFor){
+export function fitCovarianceEllipsoids(asset,materials,seasonFor,compact=false){
  const matMap=new Map(materials.map(m=>[m.id,m]));
  const colorOf=id=>new T.Color(matMap.get(id)?.color??'#778349');
  const roughOf=id=>matMap.get(id)?.roughness??0.7;
@@ -384,12 +384,16 @@ export function fitCovarianceEllipsoids(asset,materials,seasonFor){
 
  let remBudget=Math.max(vegCandidates.length,maxTotal-out.length-extraElls.length);
  let splitsLeft=Math.max(0,remBudget-vegCandidates.length);
+ const compactCrown=compact&&crownTop<3;
+ const shootSpread=compactCrown?.91:1.08;
  for(const {u,vegItems} of vegCandidates){
-  const wantSplit=splitsLeft>0&&(u.isFan||u.isStolon||u.isShoot||vegItems.length>=28)&&!u.isPad;
+  // Keep each shoot and its seasonal plume distinct. Small distant crowns
+  // use one covariance per shoot instead of subdividing individual blades.
+  const wantSplit=!compactCrown&&splitsLeft>0&&(u.isFan||u.isStolon||u.isShoot||vegItems.length>=28)&&!u.isPad;
   const k=wantSplit?2:1;
   if(wantSplit)splitsLeft--;
   const opts={
-   spreadScale:u.isPad?1.72:u.isStolon?1.44:u.isFan?1.26:u.isShoot?1.08:1.34,
+   spreadScale:u.isPad?1.72:u.isStolon?1.44:u.isFan?1.26:u.isShoot?shootSpread:1.34,
    minRadius:0.032,
    soft:u.isPad?0.34:u.isShoot?0.50:0.58,
    crownTop,

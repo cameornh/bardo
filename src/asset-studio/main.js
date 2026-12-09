@@ -133,6 +133,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   display:mode=>{view.fieldDisplay=mode;},
   selectedKey:()=>(mode==='asset'?'editor':selectedInstance)+':'+selectedPart
  });
+ view.balancedBeach=test.id==='wetland'&&params.get('detail')!=='full';
  view.streamCanopy=test.id==='wetland'&&typeof Worker!=='undefined'&&params.get('canopy')!=='sync';
  view.coastalCurves=curves&&test.id==='wetland'&&params.get('plants')!=='shared'&&params.get('curves')!=='off';
  const markBrush=new MarkBrush($,view,notice);

@@ -52,9 +52,9 @@ function horizonQuadGeometry(){
  return g;
 }
 
-function covarianceGeometry(asset,materials){
+function covarianceGeometry(asset,materials,compact){
  const species=asset.speciesId??asset.id?.replace(/^example-/,'');
- const ellipsoids=fitCovarianceEllipsoids(asset,materials,id=>plantWindow(species,id));
+ const ellipsoids=fitCovarianceEllipsoids(asset,materials,id=>plantWindow(species,id),compact);
  if(!ellipsoids.length)return emptyLobeGeometry();
  const positions=[],axes=[],sides=[],quadLods=[],colors=[],optics=[],roots=[],hingeAxes=[],skins=[],indices=[];
  for(const e of ellipsoids){
@@ -78,12 +78,12 @@ function covarianceGeometry(asset,materials){
  g.instanceCount=0;return g;
 }
 
-export function crownGeometry(asset,materials,lod,study=null){
+export function crownGeometry(asset,materials,lod,study=null,compact=false){
  if(lod!==0)study=null;
  let curves=0;
  if(lod===3)return horizonQuadGeometry();
  const coastalCrown=asset.parts.some(p=>p.marks?.length>1);
- if(lod===2&&coastalCrown)return covarianceGeometry(asset,materials);
+ if(lod===2&&coastalCrown)return covarianceGeometry(asset,materials,compact);
  const species=asset.speciesId??asset.id?.replace(/^example-/,'');
  const coarse=lod===2;
  const positions=[],axes=[],sides=[],quadLods=[],colors=[],optics=[],roots=[],hingeAxes=[],skins=[],indices=[],secondaryIndices=[];
@@ -640,6 +640,7 @@ function invalidatePlacement(reeds,x,z){
 
 export class WetlandReeds{
  constructor(view,lighting){
+  this.balanced=!!view.balancedBeach;
   this.streamCanopy=view.streamCanopy;
   this.curves=view.coastalCurves?coastalStudy('coastal'):null;
   this.poses=new T.DataTexture(new Float32Array(16),4,1,T.RGBAFormat,T.FloatType);
@@ -790,7 +791,7 @@ export class WetlandReeds{
   }
  }
  macroSites(full){
-  return full.filter(c=>(this.assets[c.variant]?.ecology?.maxRenderDist??farEnd)>=150&&
+  return full.filter(c=>(this.speciesMeta[c.variant]?.specMax??farEnd)>=(this.balanced?120:150)&&
    this.placed.every(p=>Math.hypot(p.x-c.x,p.z-c.z)>1.1));
  }
 
@@ -826,9 +827,9 @@ export class WetlandReeds{
   this.inverseParts=assets.map(a=>instancedReed(a)?a.parts.map(p=>reedPartMatrix(p).invert()):[]);
   this.speciesMeta=assets.map(a=>{
    if(!a?.parts?.length)return {specMax:farEnd,conform:0,ranges:lodRangesForMaxDist(farEnd),halfH:1,radius:2};
-   const specMax=a.ecology?.maxRenderDist??farEnd;
+   const authoredRange=a.ecology?.maxRenderDist??farEnd;
    const conform=a.ecology?.conform??0;
-   const ranges=lodRangesForMaxDist(specMax);
+
    let minY=Infinity,maxY=-Infinity,maxXZ=0.2;
    const p0=new T.Vector3(),p1=new T.Vector3(),rootV=new T.Vector3(),axisV=new T.Vector3();
    for(const p of a.parts){
@@ -845,13 +846,16 @@ export class WetlandReeds{
    }
    const halfH=(minY+maxY)*0.5;
    const radius=Math.hypot(maxXZ,(maxY-minY)*0.5)+0.35;
-   return {specMax,conform,ranges,halfH,radius};
+   // Scale the outer fade distance by crown height. Keep the
+   // longer range of trees, tall shrubs and the kilometre-scale stands.
+   const specMax=this.balanced?Math.min(authoredRange,Math.max(60,48*(maxY-minY))):authoredRange;
+   return {specMax,conform,ranges:lodRangesForMaxDist(specMax),halfH,radius};
   });
   for(const [variant,a] of assets.entries()){
    if(!instancedReed(a))continue;
    const meta=this.speciesMeta[variant];
    for(let lod=0;lod<3;lod++){
-    const geo=crownGeometry(a,materials,lod,this.curves&&usesCoastalCurves(a)?this.curves:null);
+    const geo=crownGeometry(a,materials,lod,this.curves&&usesCoastalCurves(a)?this.curves:null,this.balanced);
     const hasCoreSibling=lod===0&&geo.userData.primaryIndexCount>0&&geo.userData.primaryIndexCount<geo.userData.fullIndexCount;
     const mesh=new T.Mesh(geo,null);
     mesh.userData={variant,subVariant:0,hasSub:false,lod,hasCoreSibling,conform:meta.conform,activeVisible:true,minRootY:-Infinity,fullCount:0,rootYs:null};
@@ -1056,7 +1060,10 @@ export class WetlandReeds{
   }
   this.prevCamPos.copy(camera);
   this.smoothSpeed=(this.smoothSpeed??0)+(instSpeed-(this.smoothSpeed??0))*(1-Math.exp(-rawDt/0.14));
-  const speedScale=cameraCoarseningFactor(this.smoothSpeed);
+  // At the beach pixel budget, start the existing continuous transitions
+  // earlier. Camera speed still modulates them independently.
+  const speedScale=cameraCoarseningFactor(this.smoothSpeed)*(this.balanced?2.8:1);
+  const pad=this.balanced?1.5*speedScale:2.5;
   this.uniforms.lodSpeedScale.value=speedScale;
 
   let moved=false;
@@ -1101,13 +1108,23 @@ export class WetlandReeds{
   this.lastUpdateProj??=new T.Matrix4();
   // Accumulate small deliveries while stationary to amortize instance uploads.
   const publish=this.canopyReady>0&&(this.canopyReady>=96||!this.canopy?.pending.size);
+  // Visibility already includes a padded frustum and overlapping LOD bands.
+  // Reuse membership for small motion, tracking displacement from the last
+  // cull rather than the previous frame so slow pans still refresh.
+  const last=this.lastUpdateCam.elements,current=eye.matrixWorld.elements;
+  const sameCamera=eye.matrixWorld.equals(this.lastUpdateCam);
+  // The ground mesh follows the camera even between membership refreshes.
+  const gridMoved=this.lastRootX!==camera.x||this.lastRootZ!==camera.z;
+  this.lastRootX=camera.x;
+  this.lastRootZ=camera.z;
+  const withinPad=this.balanced&&Math.hypot(current[12]-last[12],current[13]-last[13],current[14]-last[14])<.45&&
+   Math.hypot(current[8]-last[8],current[9]-last[9],current[10]-last[10])<.019;
   const sameView=!moved&&this.signature!==undefined&&this.lastSpeedBucket===speedBucket&&this.lastSlotsKey===slotsKey&&
-    this.lastDmgSig===dmgSig&&this.lastClimateKey===climateKey&&eye.matrixWorld.equals(this.lastUpdateCam)&&eye.projectionMatrix.equals(this.lastUpdateProj);
+    this.lastDmgSig===dmgSig&&this.lastClimateKey===climateKey&&(sameCamera||withinPad&&!publish)&&eye.projectionMatrix.equals(this.lastUpdateProj);
   if(!publish&&sameView){
-   // Transport changes root offsets only. Local excavations, damage and
-   // camera motion still use the ordinary visibility and pose checks.
+   // Keep root contact current even on a pan back to the last cull position.
    if(windChanged)refreshCanopy(this,land,windDmgByVar,stand);
-   if(driftChanged)refreshReedRoots(this.group.children,rootHeight,true);
+   if(gridMoved||driftChanged)refreshReedRoots(this.group.children,rootHeight,!gridMoved);
    return;
   }
   this.lastUpdateCam.copy(eye.matrixWorld);
@@ -1271,11 +1288,11 @@ export class WetlandReeds{
     const eff=d*speedScale;
     if(lod===0){
      if(hasCoreSibling){if(eff>=ranges.d01Lo+1.5)return;}
-     else if(lod0Core){if(eff<ranges.d01Lo+1.5||eff>=ranges.d01Hi+2.5)return;}
-     else{if(eff>=ranges.d01Hi+2.5)return;}
+     else if(lod0Core){if(eff<ranges.d01Lo+1.5||eff>=ranges.d01Hi+pad)return;}
+     else{if(eff>=ranges.d01Hi+pad)return;}
     }
-    else if(lod===1){if(eff<=ranges.d01Lo-2.5||eff>=ranges.d12Hi+2.5)return;}
-    else{if(eff<=ranges.d12Lo-2.5||d>=specMax+2.5)return;}
+    else if(lod===1){if(eff<=ranges.d01Lo-pad||eff>=ranges.d12Hi+pad)return;}
+    else{if(eff<=ranges.d12Lo-pad||d>=specMax+2.5)return;}
     if(!this.placedSet.has(s)&&!inView(s.x,s.y+meta.halfH*s.size,s.z,meta.radius*s.size,d))return;
     if(d<minDist)minDist=d;
     s._successionScale=this.placedSet.has(s)?1:crownScale(this.succession,SPECIES_BY_ID.get(s.speciesId)?.guild,s.x,s.z);

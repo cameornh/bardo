@@ -325,10 +325,21 @@ export class StudioView{
  this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(canvas.parentElement);this.resize();
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.failed=true;});
  }
- resize(){const r=this.canvas.parentElement.getBoundingClientRect();this.renderer.setSize(r.width,r.height,false);this.camera.aspect=r.width/r.height;this.camera.updateProjectionMatrix();this.renderer.getDrawingBufferSize(this.uniforms.viewport.value);}
+ resize(){
+  const {width,height}=this.canvas.parentElement.getBoundingClientRect();
+  if(!width||!height)return;
+  // Bound the cost of the coastal depth, transmission and transparency targets on Retina displays.
+  const ratio=this.garden&&this.balancedBeach?Math.min(devicePixelRatio,1,Math.sqrt(480000/(width*height))):Math.min(devicePixelRatio,1.25);
+  this.renderer.setDrawingBufferSize(width,height,ratio);
+  this.camera.aspect=width/height;
+  this.camera.updateProjectionMatrix();
+  this.renderer.getDrawingBufferSize(this.uniforms.viewport.value);
+ }
  setLandscape(land,library){
   if(land){this.wetland??=new WetlandView(this,LIGHTING);this.wetland.configure(land,library);}
+  const changedLandscape=!!this.garden!==!!land;
   this.garden=land?this.wetland:null;
+  if(changedLandscape&&this.balancedBeach)this.resize();
   if(!land)this.uniforms.cloudProjection.value.w=0;
   if(!land&&this.camera.near!==.03){this.camera.near=.03;this.camera.updateProjectionMatrix();}
   if(this.wetland){this.wetland.reeds.group.visible=!!land;this.wetland.sky.visible=!!land;this.wetland.props.mesh.visible=!!land;if(this.wetland.props.softMesh)this.wetland.props.softMesh.visible=!!land&&this.wetland.props.softMesh.geometry.instanceCount>0;this.wetland.fauna.mesh.visible=!!land;if(this.wetland.fauna.softMesh)this.wetland.fauna.softMesh.visible=!!land&&this.wetland.fauna.softMesh.geometry.instanceCount>0;this.wetland.weatherView?.setVisible(!!land);if(!land&&this.wetland.sandPatch)this.wetland.sandPatch.visible=false;}

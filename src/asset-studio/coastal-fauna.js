@@ -2491,14 +2491,16 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   // space). Seat the interpolated pose against the bed before presentation.
   const first=out.length;
   drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact);
-  let pose=a;
+  let position=a;
   if(interpolate){
    const x=(rawA.prevSimX-a.x)*lag,y=(rawA.prevSimY-a.y)*lag,z=(rawA.prevSimZ-a.z)*lag;
    for(let j=first;j<out.length;j++){out[j].cx+=x;out[j].cy+=y;out[j].cz+=z;}
-   pose={...a,x:a.x+x,y:a.y+y,z:a.z+z};
+   // Contact needs only the interpolated center. Keep behavior and size
+   // on the original pose without copying hundreds of agent fields per draw.
+   position={x:a.x+x,y:a.y+y,z:a.z+z};
   }
   record?.(rawA,first,out.length);
-  if(groundContact?.land)seatPose(out,first,pose,sim.land,displayBed);
+  if(groundContact?.land)seatPose(out,first,a,sim.land,displayBed,position);
  }
  return out;
 }

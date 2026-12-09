@@ -27,21 +27,21 @@ function penetration(e,bed,gx,gz){
  return Math.max(bed.height(cx,cz)+h,bed.height(cx-dx,cz-dz)+(ay*a+sy*b+y*c)/h)-cy;
 }
 
-export function seatPose(out,start,a,physical,bed){
+export function seatPose(out,start,a,physical,bed,position=a){
  if(start===out.length||!bed||!physical)return;
- const floor=bed.height(a.x,a.z);
- const gap=a.y-physical.height(a.x,a.z);
+ const floor=bed.height(position.x,position.z);
+ const gap=position.y-physical.height(position.x,position.z);
  const radius=Math.max(.004,a.size||0,.5*Math.max(a.width||0,a.len||0));
- const near=a.y-floor<radius*2+.1||gap<radius*2+.1;
+ const near=position.y-floor<radius*2+.1||gap<radius*2+.1;
  const weight=Math.min(1,Math.max(0,1-(gap-radius)/.14));
- let shift=near&&!out[start].bedAligned?(floor-a.y+gap)*weight:0;
+ let shift=near&&!out[start].bedAligned?(floor-position.y+gap)*weight:0;
  if(near&&!digging(a)){
   // Walkers with no jump or swim phase need a planted contact even when
   // the physical envelope includes a safety margin wider than their legs.
   if(!a.carried&&!a.airborne&&(a.speciesId==='ghost-crab'||a.speciesId==='fiddler-crab'||a.speciesId==='hermit-crab'))shift=-Infinity;
   const d=Math.min(.05,radius);
-  const gx=(bed.height(a.x+d,a.z)-bed.height(a.x-d,a.z))/(2*d);
-  const gz=(bed.height(a.x,a.z+d)-bed.height(a.x,a.z-d))/(2*d);
+  const gx=(bed.height(position.x+d,position.z)-bed.height(position.x-d,position.z))/(2*d);
+  const gz=(bed.height(position.x,position.z+d)-bed.height(position.x,position.z-d))/(2*d);
   for(let i=start;i<out.length;i++){
    shift=Math.max(shift,penetration(out[i],bed,gx,gz));
   }

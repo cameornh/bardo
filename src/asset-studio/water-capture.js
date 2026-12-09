@@ -163,16 +163,23 @@ export class WaterCapture{
   }
   const output=r.getRenderTarget(),alpha=r.getClearAlpha();r.getClearColor(this.clearColor);
   u.skyColor.value.copy(view.garden&&view.uniforms.hazeColor?view.uniforms.hazeColor.value:this.clearColor);
-  // Wave slopes distort the reflection every presentation. The underlying view
-  // of the objects only needs refreshing on camera motion or at 24 Hz.
+  // Wave slopes distort the reflection every presentation.
   const changed=resized||this.lastSea!==sea||!camera.matrixWorld.equals(this.lastCamera)||!camera.projectionMatrix.equals(this.lastProjection);
   this.frame++;
   const waterDatum=sea?.seaLevel||0;
-  if((sea||mirrorOnly||view.groundSurface.metallic>.02||view.frozenOptics.size>view.opticalParts.length||view.hasNonPolishedOptics)&&!u.submerged.value&&(changed||this.nextReflection===-Infinity||
+  // The reflection shader projects into the saved mirror VP. Small camera
+  // changes can reuse that capture until the next scheduled refresh.
+  const previous=this.lastCamera.elements,current=camera.matrixWorld.elements;
+  const refreshNow=changed&&(!view.balancedBeach||!view.garden||resized||this.lastSea!==sea||
+   !camera.projectionMatrix.equals(this.lastProjection)||
+   Math.hypot(current[12]-previous[12],current[13]-previous[13],current[14]-previous[14])>.16||
+   Math.hypot(current[8]-previous[8],current[9]-previous[9],current[10]-previous[10])>.025);
+  if((sea||mirrorOnly||view.groundSurface.metallic>.02||view.frozenOptics.size>view.opticalParts.length||view.hasNonPolishedOptics)&&!u.submerged.value&&(refreshNow||this.nextReflection===-Infinity||
    (this.frame-this.mirrorFrame>=2&&performance.now()>=this.nextReflection))){
    this.mirrorFrame=this.frame;
    this.lastSea=sea;this.lastCamera.copy(camera.matrixWorld);this.lastProjection.copy(camera.projectionMatrix);
-   const mirrorInterval=view.garden?(view.activePhysics?1000/12:250):1000/24;
+   const beachHz=view.balancedBeach?8:12;
+   const mirrorInterval=view.garden?(view.activePhysics?1000/beachHz:250):1000/24;
    this.nextReflection=performance.now()+mirrorInterval;
    const c=this.camera;c.projectionMatrix.copy(camera.projectionMatrix);c.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
    c.position.copy(camera.position);c.position.y=2*waterDatum-camera.position.y;
