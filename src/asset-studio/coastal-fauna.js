@@ -335,6 +335,7 @@ export class CoastalFaunaSim {
   this.drumPatrols = new Map();
   this.troutPatrols = new Map();
   this.flounderPatrols = new Map();
+  this.rayPatrols = new Map();
   this.pompanoTroughs = new Map();
   this.pinfishColonies = new Map();
   this.hermitColonies = new Map();
@@ -405,6 +406,11 @@ export class CoastalFaunaSim {
  exchangeBaitfish(hours) {
   exchangeColonies(this,hours,'baitfish',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    81973+Math.round(this.bioHours*2))));
+ }
+
+ exchangeStingrays(hours) {
+  exchangeColonies(this,hours,'rays',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   85237+Math.round(this.bioHours*2))));
  }
 
  exchangeFlounder(hours) {
@@ -483,6 +489,7 @@ export class CoastalFaunaSim {
    drumPatrols:[...this.drumPatrols],
    troutPatrols:[...this.troutPatrols],
    flounderPatrols:[...this.flounderPatrols],
+   rayPatrols:[...this.rayPatrols],
    pompanoTroughs:[...this.pompanoTroughs],
    pinfishColonies:[...this.pinfishColonies],
    hermitColonies:[...this.hermitColonies],
@@ -513,6 +520,7 @@ export class CoastalFaunaSim {
   this.scallopColonies=new Map(structuredClone(state.scallopColonies??[]));
   this.snailColonies=new Map(structuredClone(state.snailColonies??[]));
   this.baitSchools=new Map(structuredClone(state.baitSchools??[]));
+  this.rayPatrols=new Map(structuredClone(state.rayPatrols??[]));
   this.flounderPatrols=new Map(structuredClone(state.flounderPatrols??[]));
   this.troutPatrols=new Map(structuredClone(state.troutPatrols??[]));
   this.drumPatrols=new Map(structuredClone(state.drumPatrols??[]));
@@ -533,6 +541,7 @@ export class CoastalFaunaSim {
  }
 
  syncCalendar(land=this.land){
+  syncArchivedBroods(this,land,this.rayPatrols,'atlantic-stingray');
   syncArchivedBroods(this,land,this.baitSchools,'baitfish');
   syncArchivedBroods(this,land,this.shrimpColonies,'grass-shrimp');
   syncArchivedBroods(this,land,this.minnowColonies,'killifish');
@@ -690,6 +699,7 @@ export class CoastalFaunaSim {
   this.drumPatrols = new Map();
   this.troutPatrols = new Map();
   this.flounderPatrols = new Map();
+  this.rayPatrols = new Map();
   this.pompanoTroughs = new Map();
   this.pinfishColonies = new Map();
   this.hermitColonies = new Map();
@@ -2089,6 +2099,7 @@ export class CoastalFaunaSim {
     this.exchangeRedDrum(hours);
     this.exchangeSeatrout(hours);
     this.exchangeFlounder(hours);
+    this.exchangeStingrays(hours);
     this.exchangePompano(hours);
     this.exchangePinfish(hours);
     this.exchangeHermits(hours);

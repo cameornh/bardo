@@ -957,7 +957,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
 
  // Ontogenetic growth (juvenile -> adult) & bounded energetic reproduction
  if (ctx.elapsedHours === undefined) a.age = (a.age || 0) + dt / 3600;
- const nurseryResident=a.guild==='baitfish'||a.guild==='pinfish'||a.guild==='sheepsheadMinnows'||a.guild==='marshPeriwinkles'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
+ const nurseryResident=a.guild==='rays'||a.guild==='baitfish'||a.guild==='pinfish'||a.guild==='sheepsheadMinnows'||a.guild==='marshPeriwinkles'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
  if (!a.natalSite && !nurseryResident && a.lifeStage === 'juvenile' && a.energy > 0.50) {
   a.growth = clamp((a.growth ?? 0.6) + dt * 0.022 * (a.energy - 0.35), 0.2, 1.0);
   a.sizeScale = 0.60 + 0.40 * a.growth;
@@ -3020,11 +3020,18 @@ function aiStingray(a, dt, ctx, isPlaced, s) {
   } else {
    // Saltatory benthic electroreceptive foraging: short glides + benthic prey capture / sediment excavating
    const bout = (time + (a.phase || 0)) % 6.0;
-   if (bout > 3.9 && time>=(a.digestUntil??0) && !isPlaced && waterHeightAtFn(sea,land,a.x,a.z)>a.y) {
+   const shell=a.band==='bay'?'bayScallops':'coquinaClams';
+   const sector=a.foodSector??a.sectorKey;
+   const diet=patrolDiet('rays',ctx.ecology,sector);
+   const worms=availability(ctx.ecology?.foodAt?.('bedWorms',sector)??1);
+   const clams=availability(ctx.ecology?.foodAt?.(shell,sector)??1);
+   // Spend more of the search gliding when the bed is depleted.
+   const digging=Math.min(1,(clams*diet[shell]+worms*diet.bedWorms)/(.15+diet[shell]));
+   if (bout > 6-2.1*digging && time>=(a.digestUntil??0) && !isPlaced && waterHeightAtFn(sea,land,a.x,a.z)>a.y) {
     a.vx = 0; a.vz = 0;
     a.feedTimer = 0.35;
     const effort=grazingEffort(ctx,dt,1);
-    graze(a, ctx, a.band==='bay'?'bayScallops':'coquinaClams', dt * 0.017,effort);
+    graze(a, ctx, shell, dt * 0.017,effort);
     graze(a, ctx, 'bedWorms', dt * 0.008,effort);
     a.state = 'excavating';
     a.stateLabel = 'electro-sensing & excavating benthic infauna';

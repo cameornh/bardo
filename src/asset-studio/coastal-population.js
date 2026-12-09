@@ -9,11 +9,12 @@ import {PATCH_COUNT,swimmingSpecies,finiteColony,relocateResident} from './coast
 import {isFlier} from './coastal-fliers.js';
 import {spendReserve,activeNest} from './coastal-reproduction.js';
 import {foodSupply} from './coastal-diets.js';
-import {releaseShrimp,shrimpHabitat,calendarManaged, registerNursery} from './coastal-nurseries.js';
+import {releaseRay,releaseShrimp,shrimpHabitat,calendarManaged, registerNursery} from './coastal-nurseries.js';
 // Swimming crabs compete for food but never donate residents to each other.
 const colonyKey=a=>a.guild==='swimmingCrabs'?a.speciesId:a.guild;
 const colonies={
  redDrum:{id:'red-drum',ledger:'drumPatrols',patrol:'drum'},
+ rays:{id:'atlantic-stingray',ledger:'rayPatrols',patrol:'ray'},
  southernFlounder:{id:'southern-flounder',ledger:'flounderPatrols',patrol:'flounder'},
  spottedSeatrout:{id:'spotted-seatrout',ledger:'troutPatrols',patrol:'trout'},
  surfFish:{id:'pompano',ledger:'pompanoTroughs'},
@@ -62,7 +63,7 @@ export function rememberSector(sim, key) {
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
   [s.parent.speciesId,s.start,s.cycle,s.hatched,s.phase,s.remaining]);
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
- return {hour:sim.bioHours,pools,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+ return {hour:sim.bioHours,pools,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -89,6 +90,9 @@ export function archiveSector(sim,key) {
   if(guild==='baitfish')releaseOrphans(records.get(key));
   if(guild==='sheepsheadMinnows' && !residents.some(a=>a.pouch)){
    for(const a of residents)if(a.dependent)releaseMinnow(a);
+  }
+  if(guild==='rays' && !residents.some(a=>a.pouch)){
+   for(const a of residents)if(a.dependent)releaseRay(a);
   }
   if(guild==='hermitCrabs'){
    records.get(key).vacantShells=saved.vacantShells;
@@ -234,6 +238,12 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
   state:site.state,stateLabel:site.stateLabel,fear:0,panicTimer:0});
  if(colonies[a.guild]?.patrol && site.x!=null)Object.assign(a,{y:site.y,patrolSign:site.patrolSign,
   state:'cruising',fear:0,preyTarget:null});
+ if(a.guild==='rays'){
+  // A resting ray navigates back to its shelter, so move the anchor too.
+  if(site.x!=null)Object.assign(a,{shelterX:site.shelterX,shelterZ:site.shelterZ,settleTimer:0});
+  a.brood=null;
+  a.pouch=null;
+ }
  if(a.guild==='surfFish' && site.x!=null)Object.assign(a,{y:site.y,podObj:site.podObj,patrolSign:site.patrolSign,
   state:site.state,stateLabel:site.stateLabel,fear:0,preyTarget:null});
  if(a.guild==='pinfish' && site.x!=null)Object.assign(a,{y:site.y,bedCanopy:undefined,
@@ -293,6 +303,7 @@ function materialize(rec,a){
  const fish=a.guild==='sheepsheadMinnows'||a.guild==='baitfish';
  const live=rec.create({...site,...traits,foodSector:a.sectorKey,skipNursery:fish&&!a.pouch},true);
  Object.assign(live,traits);
+ if(a.guild==='rays' && live.brood && a.pouch)Object.assign(live.brood,a.pouch);
  if(a.guild==='marshPeriwinkles'){
   if(!live.stem)live.climb=0;
   placeOnStem(live);
@@ -469,7 +480,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   }
  }
  if(guild==='hermitCrabs')for(const c of coast.values())growHermits(c,hours);
- if(colonies[guild].patrol)updatePatrols(sim,coast,hours,randomFor,colonies[guild]);
+ if(colonies[guild].patrol)updatePatrols(sim,coast,hours,randomFor,guild,colonies[guild]);
  if(guild==='surfFish')for(const [key,c] of coast)updateTrough(sim,key,c,hours);
  if(guild==='baitfish')for(const [key,c] of coast)updateSchool(sim,key,c,hours);
  if(guild==='pinfish')for(const [key,c] of coast){
@@ -506,6 +517,12 @@ export function exchangeColonies(sim,hours,guild,randomFor){
  if(colonies[guild].driftDays)cycleLarvae(sim,coast,hours,randomFor,guild,colonies[guild]);
  const retain=new Set();
  for(const c of coast.values()){
+  if(guild==='rays'){
+   for(const a of c.residents){
+    if(a.natalSite && !c.residents.includes(a.natalSite.parent))releaseRay(a);
+    else if(a.dependent && !c.residents.some(b=>b.pouch))releaseRay(a);
+   }
+  }
   if(guild==='marshPeriwinkles')delete c.exposed;
   if(guild==='fiddlerCrabs'){
    delete c.exposed;
@@ -520,7 +537,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   if(guild==='seagrassShrimp'){
    for(const a of c.residents)if(a.natalSite && !c.residents.includes(a.natalSite.parent))releaseShrimp(a);
   }
-  const carriesYoung=guild==='baitfish'||guild==='beachHoppers'||guild==='seagrassShrimp'||guild==='sheepsheadMinnows';
+  const carriesYoung=guild==='rays'||guild==='baitfish'||guild==='beachHoppers'||guild==='seagrassShrimp'||guild==='sheepsheadMinnows';
   if(carriesYoung && rec.nurseries)rec.nurseries=rec.nurseries.filter(s=>s.parent.guild!==guild||c.residents.includes(s.parent));
   for(const a of c.residents){
    if(live.has(a))retain.add(a);
@@ -530,7 +547,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
    }
   }
   if(carriesYoung && !rec.nurseries?.some(s=>s.parent.guild===guild)){
-   const parent=c.residents.find(a=>live.has(a) && a.sex==='F' && a.lifeStage==='adult');
+   const parent=c.residents.find(a=>live.has(a) && (guild==='rays'||a.sex==='F') && a.lifeStage==='adult');
    if(parent)registerNursery(rec,parent,sim.land,swaleWater(sim));
   }
  }

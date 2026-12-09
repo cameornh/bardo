@@ -116,6 +116,15 @@ export function drumDiet(eco,sector,R=eco?.resources,N=eco?.guilds){
  return switchPrey(diets.redDrum,.55,eco,sector,R,N,.025);
 }
 export function patrolDiet(guild,eco,sector,R,N){
+ if(guild==='rays'){
+  // Reallocate part of an unsuccessful crab search to smaller benthic prey.
+  const base=diets.rays;
+  const crabs=(sector?eco?.foodAt?.('swimmingCrabs',sector):undefined)??N?.swimmingCrabs??eco?.guilds?.swimmingCrabs??1;
+  const spare=.35*base.swimmingCrabs*Math.max(0,1-edible(crabs)/.25);
+  if(!spare)return base;
+  return {...base,swimmingCrabs:base.swimmingCrabs-spare,
+   seagrassShrimp:base.seagrassShrimp+.6*spare,bedWorms:base.bedWorms+.4*spare};
+ }
  if(guild==='redDrum')return drumDiet(eco,sector,R,N);
  if(guild==='spottedSeatrout'){
   // Failed school searches free up some time to hunt around the bed.
@@ -330,7 +339,7 @@ export function swimmerExposure(stock,grass){
 // encounters. Keep 5% of strandline search time for scouting sparse patches.
 function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0,swaleDO=eco?.cycles?.swaleDO??1){
  if(guild==='shorebirds')diet=sanderlingDiet(eco,sector,R,N);
- if(guild==='redDrum'||guild==='spottedSeatrout')diet=patrolDiet(guild,eco,sector,R,N);
+ if(guild==='rays'||guild==='redDrum'||guild==='spottedSeatrout')diet=patrolDiet(guild,eco,sector,R,N);
  const capacity=guild==='pinfish'?feedingCapacity(guild,(sector?localStock(eco,'marineOxygen',sector):R.marineOxygen)??1)
   :guild==='sheepsheadMinnows'?feedingCapacity(guild,swaleDO):1;
  const credits=removed && eco?.mealCredits?.[guild];

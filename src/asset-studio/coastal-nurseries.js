@@ -42,10 +42,11 @@ function nestClutch(x,z,plan,land){
 
 export function registerNursery(rec,a,land,water){
  const plan=broods[a.speciesId];
+ if(a.guild==='rays' && a.lifeStage==='juvenile')return;
  if(!plan || (plan.type==='nest' && !a.hasNest) || (['pouch','brooding','attached','buried','pelagic'].includes(plan.type) && a.sex==='M'))return;
  const sites=rec.nurseries??=[];
  if(sites.some(s=>s.parent.speciesId===a.speciesId))return;
- const seed=(plan.type==='brooding'||plan.type==='attached'||plan.type==='pelagic')?shrimpSeed(a):(Math.sin(a.phase*73.23+a.rank*19.11)*43758.5453)%1;
+ const seed=(a.guild==='rays'||plan.type==='brooding'||plan.type==='attached'||plan.type==='pelagic')?shrimpSeed(a):(Math.sin(a.phase*73.23+a.rank*19.11)*43758.5453)%1;
  const x=plan.type==='attached'?a.basinX??a.x:a.nestX??a.x;
  const z=plan.type==='attached'?a.basinZ??a.z:a.nestZ??a.z,bed=land.height(x,z),sea=land.climate?.seaLevelOffset??0;
  if(plan.type==='attached' && bed>=(water??sea)-.08)return;
@@ -86,6 +87,14 @@ export function releaseShrimp(a){
  a.dependent=false;
 }
 
+// Keep a pup's rendered size continuous when it leaves the seasonal nursery.
+export function releaseRay(a,adultLength=.35){
+ const scale=Math.min(.99,a.len/adultLength);
+ a.len/=scale;a.width/=scale;a.height/=scale;
+ a.sizeScale=scale;a.growth=0;
+ a.natalSite=null;a.dependent=false;
+}
+
 // Replay the same brood calendar without creating rigs or retaining links
 // to inactive parents. Keep the brood record even if all young were eaten.
 export function syncArchivedBroods(sim,land,colonies,id){
@@ -93,7 +102,7 @@ export function syncArchivedBroods(sim,land,colonies,id){
  for(const c of colonies.values()){
   if(c.broodDay===day)continue;
   c.broodDay=day;
-  const parent=c.residents.find(a=>a.pouch)??c.residents.find(a=>a.sex==='F' && a.lifeStage==='adult');
+  const parent=c.residents.find(a=>a.pouch)??c.residents.find(a=>(a.guild==='rays'||a.sex==='F') && a.lifeStage==='adult');
   if(!parent)continue;
   const plan=broods[id];
   const site={plan,parent,start:plan.start+Math.floor(Math.abs(shrimpSeed(parent))*plan.spread),
@@ -113,6 +122,7 @@ export function syncArchivedBroods(sim,land,colonies,id){
 // First feeding depends on small prey and dissolved oxygen at the hatch site.
 export function hatchSupply(eco,parent){
  const sector=parent.sectorKey;
+ if(parent.guild==='rays' && eco?.foodAt?.('rays',sector)<=.02)return 0;
  if(parent.guild==='seagrassShrimp' && eco?.foodAt){
   if(eco.foodAt(parent.guild,sector)<=.02)return 0;
   return shrimpHabitat(eco,sector)*foodSupply(eco,parent.guild,parent.speciesId,sector);
@@ -148,6 +158,7 @@ export function syncNurseries(sim,land,makeYoung){
      a.downy=false;
      a.targetAge=undefined;
      a.growth=1;
+     if(a.guild==='rays')releaseRay(a,s.parent.len);
      if(s.plan.type==='brooding')releaseShrimp(a);
      if(s.plan.type==='attached'||s.plan.type==='pelagic')releaseMinnow(a,s.parent.len);
      a.state='foraging';
@@ -181,6 +192,11 @@ export function syncNurseries(sim,land,makeYoung){
     const survivors=Math.floor((s.remaining??s.plan.count)*survival+(parent.rank??.5)%1);
     for(let i=0;i<survivors && sim.agents.length<1800;i++){
      const a=makeYoung(s,i);
+     if(parent.guild==='rays'){
+      let slot=0;
+      while(sim.agents.some(b=>b.guild==='rays' && b.sectorKey===parent.sectorKey && b.slot===slot))slot++;
+      Object.assign(a,{slot,energy:.65,satiation:.6,rank:.04,growth:0,sizeScale:1,shortageHours:0,natalIndex:i});
+     }
      if(s.plan.type==='brooding'||s.plan.type==='attached'||s.plan.type==='pelagic'){
       const slots=new Set(sim.agents.filter(b=>b.guild===parent.guild && b.sectorKey===parent.sectorKey).map(b=>b.slot));
       let slot=0;

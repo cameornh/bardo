@@ -1,6 +1,6 @@
+import {predators} from './coastal-predators.js';
 import {foodSupply,meadowEdge} from './coastal-diets.js';
 import {assignRecruit,PATCH_COUNT} from './coastal-food.js';
-import {predators} from './coastal-predators.js';
 import {spendReserve} from './coastal-reproduction.js';
 
 // Normalize the same surviving canopy used by pinfish and shrimp. Adults
@@ -27,11 +27,10 @@ export function newPatrol(eco,guild){
 
 function enter(sim,key,c,scale,random){
  const site=c.sites[0],slot=c.residents.some(a=>a.slot===0)?1:0;
- const len=site.len,profile=predators[site.speciesId],guild=profile.guild;
- c.residents.push({speciesId:profile.id,guild,sectorKey:key,band:c.band,sectorIdx:c.sectorIdx,
-  slot,homeAlong:site.homeAlong,color:profile.color,accent:profile.accent,
-  len,width:len*profile.width,height:len*profile.height,
-  age:0,maxAge:profile.lifespan*24,rank:.15+.7*random(),lifeStage:scale<1?'juvenile':'adult',
+ const {len,width,height,speciesId,guild,color,accent}=site;
+ c.residents.push({speciesId,guild,sectorKey:key,band:c.band,sectorIdx:c.sectorIdx,
+  slot,homeAlong:site.homeAlong,color,accent,len,width,height,
+  age:0,maxAge:(guild==='rays'?3650:predators[speciesId].lifespan)*24,rank:.15+.7*random(),lifeStage:scale<1?'juvenile':'adult',
   growth:scale<1?0:1,sizeScale:scale,energy:.65,satiation:.6,sex:random()<.5?'F':'M',
   shortageHours:0,movedHour:sim.bioHours});
 }
@@ -39,11 +38,10 @@ function enter(sim,key,c,scale,random){
 // A representative juvenile is one tenth the reference length. Patrol and
 // nursery thresholds are model weights in units of the local biomass index.
 const juvenileMass=.001,returnMass=.05;
-export function updatePatrols(sim,coast,hours,randomFor,{id,patrol}){
- const guild=predators[id].guild;
+export function updatePatrols(sim,coast,hours,randomFor,guild,{id,patrol}){
  const eco=sim.ecology,b=eco?.hunterBudgets?.[guild];
  if(!b)return;
- const ordered=[...coast].sort((a,b)=>a[1].sectorIdx-b[1].sectorIdx);
+ const ordered=[...coast].sort((a,b)=>a[1].sectorIdx-b[1].sectorIdx||a[1].band.localeCompare(b[1].band));
  const ready=a=>a.lifeStage==='adult' && !a.carried && a.energy>.45;
  // Resolve all losses before selecting mates, independent of load order.
  for(const [key,c] of ordered){
