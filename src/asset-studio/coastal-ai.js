@@ -848,6 +848,13 @@ const duneMouths={racerunners:2,tigerBeetles:5};
 // The last few centimetres of wet bank are within claw reach. Horizontal
 // proximity alone would allow a swimming crab to catch prey above a ledge.
 function canReachFlat(a,p,ctx){
+ // Check the swash at the target before its own AI has had a turn to flee.
+ if(p.guild==='tigerBeetles'||(a.guild==='tigerBeetles' && isFlier(p.guild))){
+  const bed=ctx.land?.height?.(p.x,p.z)??p.bedY??p.y;
+  const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??ctx.seaLevel;
+  if(water>bed+.003)return false;
+  if(isFlier(p.guild) && (p.y<bed || p.y>bed+.041))return false;
+ }
  if(p.guild==='beachHoppers'){
   const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??ctx.seaLevel;
   // A jumping animal's centre is not the sand surface. Newly encountered
@@ -888,6 +895,12 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  const {ecology,time=0,bioHours=0}=ctx;
  if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
      !canHunt(predator,prey,ecology) || !canReachFlat(predator,prey,ctx) || ((prey.visibility??1)<=.05 && !probingHopper(predator,prey))) return false;
+ if(predator.guild==='tigerBeetles'){
+  if(predator.airborne || predator.state==='resting'||predator.state==='wind-sheltering'||
+     predator.state==='re-acquiring'||(predator.activity??1)<beetleActivityFloor)return false;
+  if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>.15 ||
+     (isFlier(prey.guild) && Math.abs(predator.y-prey.y)>.035))return false;
+ }
  if(prey.guild==='ghostCrabs' && (Math.hypot(predator.x-prey.x,predator.z-prey.z)>.55 ||
     Math.abs(predator.y-prey.y)>.35))return false;
  if(prey.guild==='beachHoppers' && !hopperContact(predator,prey))return false;
@@ -3463,7 +3476,12 @@ function aiTigerBeetle(a, dt, ctx, isPlaced, s) {
  const localDunePrey = nearList ? nearList('dunePrey', a) : ctx.dunePrey;
   const localBirds = nearList ? nearList('birds', a) : birds;
   const localLizards = nearList ? nearList('dunePredators', a) : ctx.dunePredators;
-  const peerList = localBirds && localLizards ? localBirds.concat(localLizards) : (localBirds || localLizards);
+  const crabs=nearList ? nearList('ghostCrabs',a) : ctx.ghostCrabs;
+  const peerList=[...(localBirds??[]),...(localLizards??[])];
+  for(const crab of crabs??[]){
+   if(crab.isPlaced || crab.visibility<=.05 || (crab.x-a.x)**2+(crab.z-a.z)**2>2.3**2)continue;
+   if(canHunt(crab,a,ctx.ecology))peerList.push(crab);
+  }
   const sense = stimuli ? stimuli.senseThreat(a, peerList, seaLevel) : {threat: 0};
   if (sense.threat > 0.30) {
    a.fear = Math.min(1, Math.max(a.fear, sense.threat * 1.1));
@@ -3526,9 +3544,10 @@ function aiTigerBeetle(a, dt, ctx, isPlaced, s) {
    if (!isPlaced && localDunePrey?.length) {
     for (let i = 0; i < localDunePrey.length; i++) {
      const p = localDunePrey[i];
-     if (p === a || !canHunt(a, p, ctx.ecology) || (p.guild==='beachHoppers' && !canReachFlat(a,p,ctx)) || (p.visibility ?? 1) <= 0.1 || p.speciesId === 'tiger-beetle' || p.speciesId === 'racerunner') continue;
+     if (p === a || (p.visibility ?? 1) <= 0.1 || p.speciesId === 'tiger-beetle' || p.speciesId === 'racerunner') continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
-     if (d2 < bestD2) { bestD2 = d2; prey = p; }
+     if (d2 >= bestD2 || !canHunt(a,p,ctx.ecology) || !canReachFlat(a,p,ctx)) continue;
+     bestD2 = d2; prey = p;
     }
    }
 
@@ -3543,6 +3562,7 @@ function aiTigerBeetle(a, dt, ctx, isPlaced, s) {
     a.state = 're-acquiring';
     a.stateLabel = 'pausing to visually re-acquire prey';
    } else {
+    a.state = 'hunting';
     let tx, tz;
     if (prey) {
     notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.63,time,.7);
@@ -3556,7 +3576,6 @@ function aiTigerBeetle(a, dt, ctx, isPlaced, s) {
     smoothSteer(a, Math.atan2(tz - a.z, tx - a.x), dt, {maxYawRate: 7.5, yawAccel: 14.0, targetSpeed: (prey ? 0.98 : 0.78) * blowoutMult, speedRate: 9.0, rollGain: 0.04});
     a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
     a.x += a.vx * dt; a.z += a.vz * dt;
-    a.state = 'hunting';
     a.stateLabel = prey ? `sprinting after ${prey.commonName || 'prey'}` : 'cursorial stop-and-go patrolling';
    }
   }
@@ -3631,9 +3650,10 @@ function aiRacerunner(a, dt, ctx, isPlaced, s) {
    if (!isPlaced && localDunePrey?.length) {
     for (let i = 0; i < localDunePrey.length; i++) {
      const p = localDunePrey[i];
-     if (p === a || !canHunt(a, p, ctx.ecology) || (p.guild==='beachHoppers' && !canReachFlat(a,p,ctx)) || (p.visibility ?? 1) <= 0.1 || p.speciesId === 'racerunner') continue;
+     if (p === a || (p.visibility ?? 1) <= 0.1 || p.speciesId === 'racerunner') continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
-     if (d2 < bestD2) { bestD2 = d2; prey = p; }
+     if (d2 >= bestD2 || !canHunt(a,p,ctx.ecology) || !canReachFlat(a,p,ctx)) continue;
+     bestD2 = d2; prey = p;
     }
    }
    let tx, tz;

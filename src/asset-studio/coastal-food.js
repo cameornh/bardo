@@ -351,7 +351,7 @@ export function mixFood(eco,h,flux){
  // Process the beetles as prey before adding their own new tissue.
  for(const k of ['racerunners','ghostCrabs','tigerBeetles']){
   const q=k==='ghostCrabs'?flux.crabs:flux.dune[k];
-  if(k!=='ghostCrabs')route(eco,k,'detritusPool',h*q.mortality,q.unseenLoss);
+  if(k!=='ghostCrabs')route(eco,k,'detritusPool',h*q.mortality*q.retained,q.unseenLoss);
   for(const prey in q.meals){
    const pending=flux.unseenMeals?.[k]?.[prey];
    const tissue=q.tissue?.[prey]??q.meals[prey]*q.yield;

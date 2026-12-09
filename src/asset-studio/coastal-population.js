@@ -70,6 +70,7 @@ export function rememberSector(sim, key) {
   if(a.guild==='royalTerns')row.push(a.billMeal??0);
   if(a.guild==='tigerBeetles'||a.guild==='racerunners')row.push(a.floodHours??0,a.shortageHours??0);
   if(a.guild==='pinfish')row.push(a.hypoxiaHours??0);
+  if(a.guild==='tigerBeetles')row.push(beetleEscape(a));
   if(a.guild==='beachHoppers')row.push(a.burrowDepth??0,a.coverTime??0);
   if(a.guild==='ghostCrabs')row.push(ghostHideTime(a));
   if(a.guild==='hermitCrabs')row.push(a.shellFit,a.shellWait??0);
@@ -209,6 +210,7 @@ export function openSector(sim,key,habitat,create,random) {
    a.climb=a.stem?row[17]??0:0;
    placeOnStem(a);
   }
+  if(id==='tiger-beetle')restoreBeetle(a,row[19],elapsed);
   if(id==='beach-hopper' && row[18]>elapsed/.08)shelterHopper(a,row[17],row[18]-elapsed/.08);
   if(id==='hermit-crab' && row[18]>elapsed/.08)withdrawHermit(a,row[18]-elapsed/.08);
   if(id==='ghost-crab' && row[21]>elapsed/.08)restoreGhost(a,row[21]-elapsed/.08);
@@ -310,6 +312,26 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
  return true;
 }
 
+// Store only the short vulnerable transition between ground and flight.
+// The next active step reassesses weather and refuge against the current site.
+function beetleEscape(a){
+ if(a.escape)return a.escape;
+ if(a.airborne && a.flightTimer>0)return {time:a.flightTimer,alt:a.flightAlt,yaw:a.yaw};
+ if(a.state==='wind-sheltering'||a.state==='resting')return {state:a.state};
+ return null;
+}
+
+function restoreBeetle(a,escape,elapsed=0){
+ if(!escape)return;
+ if(escape.state){
+  if(!elapsed)Object.assign(a,{state:escape.state,stateLabel:'sheltered on the beach'});
+  return;
+ }
+ const time=escape.time-elapsed/.08;
+ if(time>0)Object.assign(a,{airborne:true,flightTimer:time,flightAlt:escape.alt,yaw:escape.yaw,
+  y:a.bedY+escape.alt,state:'flushing',stateLabel:'buzzing low escape flight over dry beach'});
+}
+
 function ghostHideTime(a){
  return a.hideTime??(a.alertStage===3?Math.max(.35,a.alertTimer??0):0);
 }
@@ -326,7 +348,7 @@ function compact(a){
  const pouch=a.brood && {start:a.brood.start,cycle:a.brood.cycle,hatched:a.brood.hatched,
   phase:a.brood.phase,remaining:a.brood.remaining};
  const bird=isSeabird(a.guild)?{billMeal:a.billMeal,wingSpan:a.wingSpan,nestStart:a.nestStart,hasNest:a.hasNest,nestX:a.nestX,nestZ:a.nestZ,nestY:a.nestY,downy:a.downy}:null;
- return {...bird,...(guild==='ghostCrabs'?{hideTime:ghostHideTime(a)}:null),...(guild==='beachHoppers'?{coverTime:a.coverTime??0,burrowDepth:a.burrowDepth??0}:null),...(guild==='hermitCrabs'?{shellWait:a.shellWait??0}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
+ return {...bird,...(guild==='tigerBeetles'?{escape:beetleEscape(a)}:null),...(guild==='ghostCrabs'?{hideTime:ghostHideTime(a)}:null),...(guild==='beachHoppers'?{coverTime:a.coverTime??0,burrowDepth:a.burrowDepth??0}:null),...(guild==='hermitCrabs'?{shellWait:a.shellWait??0}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
   growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours,hypoxiaHours,shortageHours};
 }
 
@@ -355,12 +377,13 @@ function materialize(rec,a){
  const sites=rec.habitat.get(a.speciesId);
  if(!sites?.length)return;
  const site=sites[a.slot%sites.length];
- const {pouch,dependent,sheltered,hideTime,...traits}=compact(a);
+ const {pouch,dependent,sheltered,hideTime,escape,...traits}=compact(a);
  const fish=a.guild==='sheepsheadMinnows'||a.guild==='baitfish';
  if(a.guild==='dragonlets')traits.wingSpan=a.len*1.56;
  if(a.guild==='shorebirds')traits.wingSpan=a.len*1.95;
  const live=rec.create({...site,...traits,foodSector:a.sectorKey,skipNursery:isSeabird(a.guild) && (a.dependent || a.lifeStage!=='adult') || fish&&!a.pouch || a.guild==='coastalSharks' && !nurseryAnchor(a)},true);
  Object.assign(live,traits);
+ if(a.guild==='tigerBeetles')restoreBeetle(live,escape);
  if((a.guild==='coastalSharks'||a.guild==='rays') && live.brood && a.pouch)Object.assign(live.brood,a.pouch);
  if(a.guild==='marshPeriwinkles'){
   if(!live.stem)live.climb=0;
@@ -388,6 +411,10 @@ function advanceColony(c,hour,shells){
   if(a.coverTime>0){
    a.coverTime=Math.max(0,a.coverTime-elapsed/.08);
    if(!a.coverTime)a.burrowDepth=0;
+  }
+  if(a.escape && elapsed>0){
+   if(a.escape.time>elapsed/.08)a.escape.time-=elapsed/.08;
+   else a.escape=null;
   }
   if(a.hideTime>0)a.hideTime=Math.max(0,a.hideTime-elapsed/.08);
   if(a.shellWait>0)a.shellWait=Math.max(0,a.shellWait-elapsed/.08);

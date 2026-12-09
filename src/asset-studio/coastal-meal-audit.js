@@ -24,11 +24,12 @@ function hopperView(b){
 }
 
 export function strandBudget(e,k){
+ if(k==='tigerBeetles')return e.duneHunterBudgets[k];
  if(k==='ghostCrabs')return e.ghostCrabBudget;
  if(k==='beachHoppers')return e.hopperBudget;
  return e.shoreCrabBudgets[k];
 }
-const strandConsumer=k=>isShoreCrab(k)||k==='beachHoppers'||k==='ghostCrabs';
+const strandConsumer=k=>isShoreCrab(k)||k==='beachHoppers'||k==='ghostCrabs'||k==='tigerBeetles';
 function shoreView(k,b){
  if(k==='beachHoppers')return hopperView(b);
  if(k==='ghostCrabs')return {...b,catches:{laughingGulls:b.gullCatches}};
@@ -36,6 +37,7 @@ function shoreView(k,b){
 }
 
 function consumers(e,prey){
+ if(prey==='tigerBeetles')return {ghostCrabs:e.ghostCrabBudget,racerunners:e.duneHunterBudgets.racerunners};
  if(prey==='ghostCrabs')return {laughingGulls:e.seabirdBudgets.laughingGulls};
  if(prey==='beachHoppers')return {ghostCrabs:e.ghostCrabBudget,...e.duneHunterBudgets,
   shorebirds:e.seabirdBudgets.shorebirds,laughingGulls:e.seabirdBudgets.laughingGulls};
@@ -179,14 +181,17 @@ export function auditBedMeals(e,h,q,bedSpill,nutrientSpill,litterLoss){
   0,litter*(1-litterLoss),0,litter*litterLoss);
  for(const id of ['ghostCrabs','tigerBeetles','racerunners']){
   const predator=id==='ghostCrabs'?ghost:q.dune[id];
-  const amount=h*predator.meals.beachHoppers;
-  const gain=id==='ghostCrabs'?h*ghost.tissue.beachHoppers:amount*predator.yield;
-  const cost=amount*predator.feedingCost,waste=amount-gain-cost;
   predator.retained=1-litterLoss;
-  recordSwashMeal(e.hopperBudget.audit,id,false,amount,gain,cost,0,waste*predator.retained,0,waste*litterLoss);
+  for(const prey of ['beachHoppers','tigerBeetles']){
+   const amount=h*predator.meals[prey];
+   if(!amount)continue;
+   const gain=predator.tissue?h*predator.tissue[prey]:amount*predator.yield;
+   const cost=amount*predator.feedingCost,waste=amount-gain-cost;
+   recordSwashMeal(strandBudget(e,prey).audit,id,false,amount,gain,cost,0,waste*predator.retained,0,waste*litterLoss);
+  }
  }
- for(const guild of ['beachHoppers','ghostCrabs',...shoreCrabs]){
-  const f=guild==='beachHoppers'?q.hoppers:guild==='ghostCrabs'?ghost:q.intertidal[guild];
+ for(const guild of ['beachHoppers','ghostCrabs','tigerBeetles',...shoreCrabs]){
+  const f=guild==='beachHoppers'?q.hoppers:guild==='ghostCrabs'?ghost:q.dune[guild]??q.intertidal[guild];
   const {food,loss}=strandBudget(e,guild).audit;
   f.retained=1-litterLoss;
   f.bedRetained=1-lostBed;
@@ -194,6 +199,12 @@ export function auditBedMeals(e,h,q,bedSpill,nutrientSpill,litterLoss){
    const amount=h*f.meals[id],gain=f.tissue?h*f.tissue[id]:amount*f.yield;
    const waste=amount*(1-f.feedingCost)-gain;
    recordSwashMeal(food,id,false,amount,gain,amount*f.feedingCost,0,waste*f.retained,0,waste*litterLoss);
+  }
+  // Beetle mortality returns directly to dune litter.
+  if(guild==='tigerBeetles'){
+   loss.litter+=h*f.mortality*f.retained;
+   loss.overflow+=h*f.mortality*litterLoss;
+   continue;
   }
   loss.sediment+=h*f.submergedRate*f.bedRetained;
   loss.litter+=h*f.litterRate*f.retained;
