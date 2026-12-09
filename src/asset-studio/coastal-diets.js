@@ -87,7 +87,18 @@ function swashAccess(guild,key,x){
 export function bedMeal(guild,source){
  return !!bedMouths[guild] || ((isHunter(guild)||isSeabird(guild)) && !!diets[guild]?.[source]);
 }
+// Partial canopy approximates the interface of blades and exposed sand.
+// The predator can hide beside an opening. Prey retain their blade refuge.
+export function meadowEdge(grass){
+ const cover=Math.min(1,Math.max(0,(grass-.15)/.85));
+ return 4*cover*(1-cover);
+}
+export const ambushAccess=grass=>1+.45*meadowEdge(grass);
 function preyAccess(guild,key,stock,grass){
+ const access=guild==='southernFlounder'?ambushAccess(grass):1;
+ return access*exposure(guild,key,stock,grass);
+}
+function exposure(guild,key,stock,grass){
  if(key==='seagrassShrimp')return shrimpExposure(stock,grass,guild);
  if(key==='swimmingCrabs')return swimmerExposure(stock,grass);
  const x=edible(stock);
@@ -142,7 +153,7 @@ function aquaticTurnover(guild,key){
 export function hourlyLocalMeal(eco,guild,source,key){
  const adults=edible(localStock(eco,guild,key)),x=edible(localStock(eco,source,key));
  if(guild==='moleCrabs'||guild==='shorebirds'||bedMeal(guild,source)){
-  const grass=bedMouths[source]?eco.canopyAt(key):1;
+  const grass=bedMouths[source]||guild==='southernFlounder'?eco.canopyAt(key):1;
   let access=preyAccess(guild,source,x+.02,grass)*intertidalAccess(guild,eco.tide);
   if(guild==='marshPeriwinkles' || (guild==='swimmingCrabs' && source==='marshPeriwinkles'))
    access*=marshAccess(eco,key,eco.tide,guild==='swimmingCrabs');

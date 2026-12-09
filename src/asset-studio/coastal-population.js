@@ -14,6 +14,7 @@ import {releaseShrimp,shrimpHabitat,calendarManaged, registerNursery} from './co
 const colonyKey=a=>a.guild==='swimmingCrabs'?a.speciesId:a.guild;
 const colonies={
  redDrum:{id:'red-drum',ledger:'drumPatrols',patrol:'drum'},
+ southernFlounder:{id:'southern-flounder',ledger:'flounderPatrols',patrol:'flounder'},
  spottedSeatrout:{id:'spotted-seatrout',ledger:'troutPatrols',patrol:'trout'},
  surfFish:{id:'pompano',ledger:'pompanoTroughs'},
  baitfish:{id:'baitfish',ledger:'baitSchools'},
@@ -61,7 +62,7 @@ export function rememberSector(sim, key) {
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
   [s.parent.speciesId,s.start,s.cycle,s.hatched,s.phase,s.remaining]);
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
- return {hour:sim.bioHours,pools,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+ return {hour:sim.bioHours,pools,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -165,7 +166,7 @@ export function openSector(sim,key,habitat,create,random) {
   const spec=sites[(slot??0)%sites.length];
   const traits=id==='killifish'?{dryHours:row[17]??0,color:color??spec.color,accent:accent??spec.accent,
    basinX:row[20]??spec.basinX,basinZ:row[21]??spec.basinZ,skipNursery:row[22]===false}
-   :id==='red-drum'||id==='spotted-seatrout'||id==='pompano'?{shortageHours:row[17]??0}
+   :colonies[spec.guild]?.patrol||id==='pompano'?{shortageHours:row[17]??0}
    :id==='baitfish'?{shortageHours:row[17]??0,skipNursery:row[18]===false}
    :id==='pinfish'?{hypoxiaHours:row[17]??0}
    :id==='hermit-crab'?{shellFit:row[17]??len*sizeScale*1.06}

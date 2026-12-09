@@ -1,4 +1,4 @@
-import {foodSupply} from './coastal-diets.js';
+import {foodSupply,meadowEdge} from './coastal-diets.js';
 import {assignRecruit,PATCH_COUNT} from './coastal-food.js';
 import {predators} from './coastal-predators.js';
 import {spendReserve} from './coastal-reproduction.js';
@@ -6,6 +6,10 @@ import {spendReserve} from './coastal-reproduction.js';
 // Normalize the same surviving canopy used by pinfish and shrimp. Adults
 // can hunt open shoals, but young trout rely more heavily on structural cover.
 export function patrolCover(eco,guild,key){
+ if(guild==='southernFlounder'){
+  const grass=eco?.canopyAt?.(key)??1;
+  return .55+.45*meadowEdge(grass);
+ }
  if(guild!=='spottedSeatrout')return 1;
  return Math.max(0,Math.min(1,((eco?.canopyAt?.(key)??1)-.15)/.85));
 }
@@ -17,7 +21,7 @@ export function patrolQuality(eco,guild,key,supply){
 // only the share produced while this patrol is known, never an old season.
 export function newPatrol(eco,guild){
  const b=eco?.hunterBudgets?.[guild];
- return {arrivals:b?.arrivals??0,spawn:b?.spawn??0,hatch:b?.hatch??0,failed:b?.failed??0,
+ return {recruits:b?.recruits??0,arrivals:b?.arrivals??0,spawn:b?.spawn??0,hatch:b?.hatch??0,failed:b?.failed??0,
   offshore:0,eggs:0,young:0,returned:0,settled:0};
 }
 
@@ -66,9 +70,16 @@ export function updatePatrols(sim,coast,hours,randomFor,{id,patrol}){
   p.arrivals=b.arrivals;p.spawn=b.spawn;p.hatch=b.hatch;
   const supply=foodSupply(eco,guild,id,key);
   const habitat=Math.min(1,supply/.4),cover=patrolCover(eco,guild,key);
+  if(guild==='southernFlounder'){
+   // Spawning was paid offshore. A vacant bed can receive drifting young
+   // even without a resident pair. Never replay a pulse on a later visit.
+   const flux=Math.max(0,b.recruits-(p.recruits??b.recruits));
+   p.recruits=b.recruits;
+   p.young+=flux*habitat*cover;
+  }
   const female=c.residents.find(a=>ready(a)&&a.sex==='F');
   // A single patrol covers one stretch. Adjacent adults can meet at its edge.
-  if(spawn && female && c.residents.length<2){
+  if(guild!=='southernFlounder' && spawn && female && c.residents.length<2){
    for(const i of [c.sectorIdx,c.sectorIdx-1,c.sectorIdx+1]){
     const mate=coast.get(c.band+':'+i)?.residents.find(a=>ready(a)&&a.sex==='M');
     if(!mate)continue;

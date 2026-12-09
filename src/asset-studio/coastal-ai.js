@@ -13,7 +13,7 @@ import {isDuneHunter} from './coastal-dune-hunters.js';
 import {hopperYield,strandMouths} from './coastal-hoppers.js';
 import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduction.js';
 import {predators as hunterProfiles,patrolDistance} from './coastal-predators.js';
-import {bedExposure,shrimpCover,swimmerExposure,availability,canHunt,dietFor,bedMeal,sanderlingDiet,patrolDiet} from './coastal-diets.js';
+import {bedExposure,shrimpCover,swimmerExposure,availability,canHunt,dietFor,bedMeal,sanderlingDiet,patrolDiet,ambushAccess} from './coastal-diets.js';
 const lifespanDays = {
  ...Object.fromEntries(Object.values(hunterProfiles).map(p=>[p.id,p.lifespan])),
  'sand-gnat': 22, 'kelp-fly': 32, dragonlet: 105, 'beach-hopper': 270,
@@ -967,7 +967,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
    a.sizeScale = 1.0;
   }
  }
- if (!isPlaced && a.guild!=='redDrum' && a.guild!=='spottedSeatrout' && a.guild!=='pinfish' && a.guild!=='marshPeriwinkles' && a.guild!=='hermitCrabs' && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
+ if (!isPlaced && !hunterProfiles[a.speciesId] && a.guild!=='pinfish' && a.guild!=='marshPeriwinkles' && a.guild!=='hermitCrabs' && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
   a.reproEnergy = (a.reproEnergy || 0) + dt * 0.065;
   if (a.reproEnergy >= 1.0 && ctx.onBirth) {
    a.reproEnergy = 0;
@@ -2005,7 +2005,8 @@ function aiInshoreHunter(a,dt,ctx,isPlaced,s){
   speed=1.35;
   a.state='evading'; a.stateLabel='escaping into deeper water';
  }else{
-  const reach=profile.reach*(.46+.62*s.waterClarity);
+  const canopy=flat ? ecology?.canopyAt?.(a.foodSector??a.sectorKey,a.bedY)??1 : 1;
+  const reach=profile.reach*(.46+.62*s.waterClarity)*(flat?Math.sqrt(ambushAccess(canopy)):1);
   let best=Infinity;
   if(!isPlaced && a.hunger>.14 && time>=(a.digestUntil??0)){
    const diet=patrolDiet(a.guild,ecology,a.foodSector??a.sectorKey)??profile.diet;
@@ -2014,7 +2015,7 @@ function aiInshoreHunter(a,dt,ctx,isPlaced,s){
      const weight=diet[p.guild];
      if(!weight || p.visibility<=.05 || p.y>seaLevel || !canHunt(a,p,ecology))continue;
      const dist2=(p.x-a.x)**2+(p.z-a.z)**2+(p.y-a.y)**2;
-     if(dist2>reach*reach || (flat && p.y-a.y>.75))continue;
+     if(dist2>reach*reach || (flat && p.y-a.bedY>.12+1.6*a.len*(a.sizeScale??1)))continue;
      const preference=juvenile && p.guild==='seagrassShrimp'?2.5:1;
      const learned=a.lastCatchGuild===p.guild ? .35*Math.exp(-Math.max(0,time-a.lastCatchTime)/45) : 0;
      const cost=dist2/(weight*preference*preyExposure(p,ecology)*(1+learned));

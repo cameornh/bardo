@@ -18,7 +18,9 @@ const life={
  // Juveniles forage in the surf. Offshore adults supply eggs and a delayed
  // nursery cohort (Weirich et al., doi:10.1111/jwas.12809).
  surfFish:{start:121,end:304,maintenance:.0022,crowding:.007,offshore:true,nurseryDays:28},
- southernFlounder:{start:305,end:59,maintenance:.0023,crowding:.0042,offshore:true}
+ // Approximate the 30–45 day pelagic interval with three successive pools.
+ // NC 2018 Southern Flounder Stock Assessment, p. 18. Timing is a mean.
+ southernFlounder:{start:305,end:59,maintenance:.0023,crowding:.0042,offshore:true,nurseryDays:36}
 };
 const stocks=[...hunterSpecies,{guild:'surfFish'},...Object.keys(residents).map(guild=>({guild,winter:residents[guild].winter}))];
 export const hunterTurnover=guild=>Object.hasOwn(residents,guild)?.19:.04;
@@ -32,6 +34,7 @@ export function startHunters(eco,prior,restoring=false){
   const shelf=prior?.[guild]?.shelf??(restoring && Object.hasOwn(residents,guild)?0:.45),eggs=prior?.[guild]?.eggs??0;
   const larvae=prior?.[guild]?.larvae??0;
   budgets[guild]={opening:eco.guilds[guild]-reserve(guild),openingShelf:shelf,openingEggs:eggs,
+   ...(guild==='southernFlounder'?{early:prior?.[guild]?.early??0,middle:prior?.[guild]?.middle??0}:{}),
    shelf,eggs,larvae,openingLarvae:larvae,recruits:0,background:{baitfish:0},observed:{baitfish:0},respiration:0,mortality:0,predation:0,waste:0,
    predators:{},catches:{},assimilated:0,sediment:0,carcasses:0,
    arrivals:0,departures:0,spawn:0,hatch:0,failed:0,overflow:0};
@@ -94,12 +97,20 @@ export function settleHunters(eco,h,f,rates){
   b.hatch+=hatch;
   if(p.offshore)b.shelf-=spawn;
   // Delay surf entry after first feeding. Cold water also shifts mobile fish offshore.
-  const recruits=p.nurseryDays?b.larvae*-Math.expm1(-dt/p.nurseryDays):hatch;
+  let recruits=hatch;
+  if(guild==='southernFlounder'){
+   // early and middle are subsets of larvae. Only the last stage can settle.
+   const pass=-Math.expm1(-3*dt/p.nurseryDays);
+   const early=b.early??0,middle=b.middle??0;
+   recruits=Math.max(0,b.larvae-early-middle)*pass;
+   b.middle=middle*(1-pass)+early*pass;
+   b.early=early*(1-pass)+hatch;
+  }else if(p.nurseryDays)recruits=b.larvae*-Math.expm1(-dt/p.nurseryDays);
   if(p.nurseryDays)b.larvae+=hatch-recruits;
   b.recruits+=recruits;
   const local=stock+recruits-(p.offshore?0:spawn);
   // Follow the same seasonal shift as the visible patrols. No external refill.
-  const offshoreShare=p.nurseryDays ? .26+.54*(1-warm) : .24+.018*range*winter;
+  const offshoreShare=guild==='surfFish' ? .26+.54*(1-warm) : .24+.018*range*winter;
   const net=Math.min(5-floor-local,(b.shelf*(1-offshoreShare)-local*offshoreShare)*-Math.expm1(-.012*h));
   b.shelf-=net;
   b.arrivals+=Math.max(0,net);
