@@ -1,3 +1,4 @@
+import {recordMeal,startShrimpAudit,auditBedMeals} from './coastal-meal-audit.js';
 import {duneHunters,isDuneHunter,startDuneHunters,duneRates,duneCost,duneYield,migrateDuneHunters} from './coastal-dune-hunters.js';
 import {adultCrowding,gnatsPerSector,fliesPerSector,dragonletsPerSector,isFlier,startFliers,distributeGnats,distributeFliers,flightHabitats,flightRates,settleFliers,flightCost,flightYield,flightBalance} from './coastal-fliers.js';
 import {residentFish,isResidentFish,linkResidentFish,startFish,residentFishRates,fishCost,fishYield} from './coastal-resident-fish.js';
@@ -178,7 +179,6 @@ export class CoastalEcologySim {
   linkMollusks(this);
   linkResidentFish(this);
   this.flierBudgets=startFliers(this,null,.35);
-  this.startShoreBudget();
   this.marineBudget=marineBudget(this);
   linkSeabirds(this);
   // Start a new world partway through migration. Legacy saves keep their
@@ -188,6 +188,7 @@ export class CoastalEcologySim {
   this.seabirdBudgets=startSeabirds(this,{shorebirds:{away}});
   this.hunterBudgets=startHunters(this);
   this.migration=initialMigration();
+  this.startShoreBudget();
   this.baitfishBudget=startBaitfish(this);
   if(!climate)advanceMigration(this,0,this);
   if(climate){
@@ -224,6 +225,7 @@ export class CoastalEcologySim {
   this.molluskBudgets=startMollusks(this);
   this.shrimpBudget=startCrabBudget(this,'seagrassShrimp');
   this.swimmingCrabBudget=startCrabBudget(this,'swimmingCrabs');
+  this.shrimpBudget.audit=startShrimpAudit(this);
   this.moleCrabBudget=startCrabBudget(this,'moleCrabs');
   this.ghostCrabBudget=startGhostCrabs(this);
   this.shoreBudget={
@@ -693,11 +695,16 @@ export class CoastalEcologySim {
    b.washedOut+=h*q.washedOut;
    b.wrackOverflow+=Math.max(0,this.resources.wrack+h*k2.dR.wrack-5);
    b.litterOverflow+=Math.max(0,this.cycles.detritusPool+h*k2.dC.detritusPool-3.2);
+   let bedSpill=0,nutrientSpill=0;
    for(const k of ['sedimentFood','marineNutrients']){
     const spill=Math.max(0,this.resources[k]+h*k2.dR[k]-5);
     this.marineBudget.exports+=spill;
-    if(k==='sedimentFood')this.marineBudget.sedimentOverflow+=spill;
+    if(k==='sedimentFood'){
+     bedSpill=spill;
+     this.marineBudget.sedimentOverflow+=spill;
+    }else nutrientSpill=spill;
    }
+   auditBedMeals(this,h,q,bedSpill,nutrientSpill);
    const priorDeposits=this.marineBudget.biodeposits;
    this.marineBudget.oxygenUse+=Math.min(Math.max(0,this.resources.marineOxygen-.02),-h*k2.dR.marineOxygen);
    for (const k of integratedResources) this.resources[k] = clamp(this.resources[k] + h * k2.dR[k], 0.02, 5.0);
@@ -1004,6 +1011,7 @@ export class CoastalEcologySim {
   const overflow=waste-recycled;
   flow.exported+=respired+overflow;
   if(source==='baitfish' && consumer)recordBaitMeal(this,consumer,true,amount,gain,respired,recycled+reserved,overflow);
+  if(source==='seagrassShrimp' && consumer)recordMeal(this.shrimpBudget.audit,consumer,true,amount,gain,respired,recycled+reserved,overflow);
   return {recycled,overflow};
  }
 
@@ -1231,7 +1239,7 @@ export class CoastalEcologySim {
    ?this.feedFlier(predGuild,preyGuild,sector,flux*.018)
    :Object.hasOwn(this.migration,predGuild)
    ?visitorStrike(this,predGuild,preyGuild,flux*.018,sector)
-   :this.transfer(preyGuild,predGuild,flux * (stage ? .00045 : .018),predGuild==='swimmingCrabs'?swimmerYield:predGuild==='ghostCrabs'?crabYield(preyGuild):stage ? .4 : isHunter(predGuild)?hunterYield:.35,stage,sector,0,false,false,crabId);
+   :this.transfer(preyGuild,predGuild,flux * (stage ? .00045 : .018),predGuild==='swimmingCrabs'?swimmerYield:isResidentFish(predGuild)?fishYield:predGuild==='ghostCrabs'?crabYield(preyGuild):stage ? .4 : isHunter(predGuild)?hunterYield:.35,stage,sector,0,false,false,crabId);
   if(!fraction)return 0;
   this.energyFlow.captures++;
   return fraction;
@@ -1365,6 +1373,7 @@ export class CoastalEcologySim {
   if(!snapshot.shoreBudget)this.startShoreBudget();
   if(!snapshot.shrimpBudget)this.shrimpBudget=startCrabBudget(this,'seagrassShrimp');
   if(!snapshot.swimmingCrabBudget)this.swimmingCrabBudget=startCrabBudget(this,'swimmingCrabs');
+  this.shrimpBudget.audit??=startShrimpAudit(this);
   if(!snapshot.moleCrabBudget)this.moleCrabBudget=startCrabBudget(this,'moleCrabs');
   if(!snapshot.ghostCrabBudget)this.ghostCrabBudget=startGhostCrabs(this);
   if(!snapshot.hopperBudget)this.hopperBudget=startHoppers(this);

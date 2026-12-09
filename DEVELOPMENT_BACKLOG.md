@@ -2,7 +2,11 @@
 
 Updated: 2026-12-08. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, continue the marine transfer audit with seagrass shrimp taken by fish and crabs. Compare local and regional withdrawals against consumer gain, respiration, recycling and export across visible catches, background feeding and reloads. Include competition between consumers and saturated waste destinations.
+**Next under item 14**, follow swimming crabs into red drum, Atlantic stingrays and coastal sharks. Check whether catches of named crab species and background hunting draw from the same local supply, including prey switching, competition, recycling, overflow and reloads.
+
+**2026-12-08 · Seagrass shrimp transfers.** Seed 2187, day 155, CPU. Nine groups consumed shrimp across two adjoining Gulf beds. In 96 quarter-hour checks, 0.0000430 observed plus 0.0552477 background units gave 0.0196731 tissue, 0.0005142 digestion and 0.0351035 recycled. Maximum meal discrepancy was 4.4e-18. Both reloads matched the uninterrupted shrimp budget. Direct resident fish catches now use the same 45% yield as normal local feeding. Maintenance remains separate.
+
+Pinfish and swimming crabs could each exhaust one stretch without draining its neighbor. Separate tests filled sediment and dissolved nutrient stores individually and together. Background overflow is attributed in proportion to deposits entering each pool. Older saves open at existing prey and consumer counters. See `tests/studio-shrimp-transfers.test.js`.
 
 **2026-12-08 · Baitfish transfers.** Seed 2187, day 155, CPU, two adjoining Gulf stretches. All ten consumer groups took visible meals. Over 96 quarter-hour checks, 0.951996 normalized units consumed gave 0.332853 tissue, 0.000392 feeding respiration and 0.618751 recycled, with negligible overflow. Maximum transfer discrepancy was 2.8e-16. Two reloads matched the uninterrupted baitfish budget throughout. A separate full-sediment trial verified export. See `tests/studio-baitfish-transfers.test.js`.
 

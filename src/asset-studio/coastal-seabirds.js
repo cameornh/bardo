@@ -1,4 +1,4 @@
-import {recordBaitMeal} from './coastal-baitfish.js';
+import {auditDiet} from './coastal-meal-audit.js';
 import {ternNestSupply,ternPrey} from './coastal-terns.js';
 import {nestSupply} from './coastal-gulls.js';
 import {advanceHabitat,stageKeys,paidIntake,mealChannel} from './coastal-food.js';
@@ -99,14 +99,9 @@ export function settleSeabirds(eco,h,f,fluxes){
   const debris=h*(q.waste+(q.litterRate??q.mortality))-guano;
   const litter=eco._credit(eco.cycles,'detritusPool',debris);
   q.retained=debris>0?litter/debris:0;
-  const bait=h*(q.meals.baitfish??0);
-  if(bait){
-   const diet=q.meals.baitfish/q.feeding;
-   const share=debris>0?diet*(h*q.waste-guano)/debris:0;
-   recordBaitMeal(eco,k,false,bait,bait*birdYield,0,diet*guano+share*litter,share*(debris-litter));
-  }
-  q.guano=guano;
   q.yield=birdYield;
+  auditDiet(eco,k,h,q,debris,litter,guano);
+  q.guano=guano;
   b.guano+=guano;b.litter+=litter;b.overflow+=debris-litter;
   eco.shoreBudget.mealWaste+=litter;
   fluxes.guanoInput+=guano/h;

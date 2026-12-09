@@ -1,5 +1,6 @@
+import {auditDiet} from './coastal-meal-audit.js';
 import {hunterSpecies} from './coastal-predators.js';
-import {firstFeeding,recordBaitMeal} from './coastal-baitfish.js';
+import {firstFeeding} from './coastal-baitfish.js';
 import {reserve} from './coastal-food.js';
 
 // Approximate spawning windows from FWC Regional Holistic Fisheries Management
@@ -121,12 +122,7 @@ export function settleHunters(eco,h,f,rates){
   eco.marineBudget.biodeposits+=accepted;
   b.sediment+=accepted;
   q.retained=returns>0?accepted/returns:0;
-  const bait=h*(q.meals.baitfish??0);
-  if(bait){
-   // Waste shares a sediment deposit with mortality and failed eggs.
-   const share=returns>0?h*q.waste*(q.meals.baitfish/q.feeding)/returns:0;
-   recordBaitMeal(eco,guild,false,bait,bait*q.yield,0,share*accepted,share*(returns-accepted));
-  }
+  auditDiet(eco,guild,h,q,returns,accepted);
   b.overflow+=returns-accepted;
  }
 }

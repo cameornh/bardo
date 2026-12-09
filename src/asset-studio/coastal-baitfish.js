@@ -1,3 +1,4 @@
+import {recordMeal,mealError} from './coastal-meal-audit.js';
 // Regional nutrient equivalents. The .02 solver reserve is never a fish.
 // Rates are accelerated model parameters, shared by all streamed sectors.
 import {reserve} from './coastal-food.js';
@@ -75,16 +76,8 @@ export function startBaitAudit(eco,b={}){
 }
 
 export const drifterFeedingCost=.45;
-// Keep one cumulative row per consumer. Maintenance respiration is paid
-// from live stock in the predator budgets, separate from digestion here.
-export function recordBaitMeal(eco,id,observed,amount,gain,respiration,recycled,overflow){
- if(!amount)return;
- const row=eco.baitfishBudget.audit.rows[id]??={observed:0,background:0,gain:0,respiration:0,recycled:0,overflow:0};
- row[observed?'observed':'background']+=amount;
- row.gain+=gain;
- row.respiration+=respiration;
- row.recycled+=recycled;
- row.overflow+=overflow;
+export function recordBaitMeal(eco,...meal){
+ recordMeal(eco.baitfishBudget.audit,...meal);
 }
 
 export function baitTransferError(eco){
@@ -100,7 +93,7 @@ export function baitTransferError(eco){
  }
  for(const [id,row] of Object.entries(a.rows)){
   const intake=row.observed+row.background;
-  error=Math.max(error,Math.abs(intake-row.gain-row.respiration-row.recycled-row.overflow),-row.overflow);
+  error=Math.max(error,mealError(row));
   if(id===visitor)visitors-=intake;
   else if(eco.drifters[id])drifters-=intake;
   else {visible-=row.observed;resident-=row.background;}
