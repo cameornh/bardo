@@ -91,3 +91,5 @@
 - [Exner equation](https://www.sciencedirect.com/science/article/pii/S0168927414001603) · Chat
 - [Hybrid manufacturing simulation research](https://www.alessandro-giua.it/UNICA/PAPERS/JOUR/05ijpr_draft.pdf) · Chat
 - [Research on hybrid particle and continuum simulation](https://www.sciencedirect.com/science/article/pii/S0021999102971494) · Chat
+- [NIST Fire Calorimetry Database guide](https://www.nist.gov/system/files/documents/2020/11/19/FCD_User_Guide_v4a.pdf) · Compare heat release with recorded burns · Chat
+- [NIST · Firebrand Generation From Burning Vegetation](https://www.nist.gov/publications/firebrand-generation-burning-vegetation) · Ember size, mass and fuel moisture · Chat

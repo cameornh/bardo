@@ -72,3 +72,9 @@
 ## 2026-12-04
 
 - [NASA · ocean color](https://eospso.nasa.gov/sites/default/files/publications/NASA_What%20Color%20is%20the%20Ocean_Activity%20Brochure%20Cover_508.pdf) · Chat
+
+## 2026-12-09
+
+- [Sadeghi et al. · Physically-based Simulation of Rainbows](https://www.sadeghi.com/Physically-Based-Simulation-of-Rainbows/) · Droplet scattering and bow appearance · Chat
+- [Characterization of negative cloud-to-ground lightning in Florida](https://www.sciencedirect.com/science/article/pii/S1364682615300328) · Regional flash statistics · Chat
+- [National Weather Service · Slow motion lightning](https://www.weather.gov/safety/lightning-science-slow-motion-flashes) · Leader and return stroke timing and geometry · Chat

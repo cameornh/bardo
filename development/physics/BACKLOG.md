@@ -32,3 +32,9 @@ For larger systems, investigate adaptive scheduling, conservative spatial fields
 - **Objects/player:** carved terrain and cup-to-cup contacts, natural angular response with water damping, external forces on the player at restrained strength, reliable first-person fallback and floating with the eyes above water. Keep the preferred spontaneous large bubbles, at the requested smaller size.
 
 - **Water-test fixtures:** ornate shiny multi-basin fountain, strong adjustable jets with mist/whitewater to their apex, coherent laminar pipe stream. Preserve snapshots; port additional fixtures to the shared live renderer only as a deliberate task.
+
+## Fire
+
+Queued December 9. Upgrade the existing combustion and plume system. Couple flame shape and flicker to fuel release, oxygen, moisture, buoyancy and gusts. Sample luminous regions across the changing flame volume to cast moving soft shadows through nearby branches and smoke. Match emitted light, reflections and glow to the same evolving fire. Keep heat and fuel independent of rendering quality.
+
+Track hot embers from detachment through wind transport, cooling, landing and possible secondary ignition. Debit fuel and heat once. Compare calm and windy burns, wet and dry fuel, extinction and [lightning ignition](../environment/BACKLOG.md#lightning). Use [measured heat release, video and ember distributions](SOURCES.md#2026-12-09) to check timing, flame height, flicker and transport. Record fuel differences before applying laboratory data to dune vegetation. Measure shadow stability and cost in the full beach scene.

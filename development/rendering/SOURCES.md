@@ -97,3 +97,8 @@
 - [spider eyeshine](https://doi.org/10.1636/b12-35.1) · Chat · [7b4eb20](https://github.com/cameornh/bardo/commit/7b4eb20)
 - [shark and ray eyes](https://onlinelibrary.wiley.com/doi/10.1002/jez.1402560507) · Chat · [7b4eb20](https://github.com/cameornh/bardo/commit/7b4eb20)
 - [hierarchical Gaussian splatting research](https://arxiv.org/abs/2406.12080) · Chat · [ea9760a](https://github.com/cameornh/bardo/commit/ea9760a)
+- [M-J Nelson · I Vibe-coded a Real-time Spectral Renderer](https://www.youtube.com/watch?v=QG0OfE9Lq-8) · Chat, December 9. Two passes at 3m42s, prism at 8m27s, wing table at 16m30s, diffraction at 21m30s, fire at 24m12s and mirror cost at 40m29s.
+- [Wilkie et al. · Hero Wavelength Spectral Sampling](https://doi.org/10.1111/cgf.12419) · Shared ray work and dispersion · Chat
+- [Walter et al. · Microfacet Models for Refraction through Rough Surfaces](https://doi.org/10.2312/EGWR/EGSR07/195-206) · Frosted glass · Chat
+- [Kinoshita et al. · Morpho butterfly coloration](https://forma.katachi-jp.com/abstract/1702/17020103.html) · Wing microstructure · Chat
+- [A Practical Real-Time Model for Diffraction on Rough Surfaces](https://cg.web.th-koeln.de/real-time-diffraction-model/) · Directional diffraction · Chat
