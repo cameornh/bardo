@@ -3,7 +3,7 @@ import {gaussianBudget,reduceGaussians,spatialOrder} from './gaussian-budget.js'
 
 // Convert the actual ribbon strokes, including seasonal and material channels.
 // Templates are shared by all plants of a variant. No world positions are cached.
-export function crownSource(g){
+export function crownSource(g,seasonal=false){
  const a=g.attributes,rows=[];
  for(let i=0;i<a.position.count;i+=4){
   const A=new T.Vector3().fromBufferAttribute(a.along,i);
@@ -14,6 +14,19 @@ export function crownSource(g){
    r:a.tint.getX(i),g:a.tint.getY(i),b:a.tint.getZ(i),rough:a.foliageOptics.getY(i),
    trans:a.foliageOptics.getX(i),season:a.foliageOptics.getW(i),density:1,soft:0});
  }
+ if(!seasonal)return prepare(rows);
+ // A date window is categorical. A fruit and a leaf cannot share a
+ // representative, even when both project onto the same pixel.
+ const groups=new Map();
+ for(const e of rows){
+  if(!groups.has(e.season))groups.set(e.season,[]);
+  groups.get(e.season).push(e);
+ }
+ const layers=Array.from(groups.values(),prepare);
+ return {layers,count:rows.length};
+}
+
+function prepare(rows){
  const source=spatialOrder(rows);
  source.nodes=new Map();
  source.cuts=new Map();
@@ -29,6 +42,16 @@ export function crownSource(g){
 }
 
 export function crownCut(source,pixels,reach){
+ if(source.layers){
+  if(source.layers.length===1)return crownCut(source.layers[0],pixels,reach);
+  let length=0;
+  const layers=source.layers.map(group=>{
+   const cut=crownCut(group,pixels*Math.sqrt(group.length/source.count),reach);
+   length+=cut.length;
+   return cut;
+  });
+  return {layers,length};
+ }
  const count=source.length;
  // Area sets the sample budget. The final smooth contraction lets a single
  // crown hand off to its mixed stand before the tile stops being resident.
@@ -60,18 +83,20 @@ export function writeCrownCuts(g,rows){
  const a=g.attributes;
  let j=0;
  while(j<count){
-  const cut=rows[j]._cut;
+  const batch=rows[j]._cut;
   rows[j]._cut=undefined;
-  const gain=cut.nodes?1:cut.widthGain;
-  for(const e of cut){
-   a.leafRoot.setXYZW(j,e.cx,e.cy,e.cz,-1);
-   a.along.setXYZ(j,e.ax,e.ay,e.az);
-   a.sideways.setXYZ(j,e.bx*gain,e.by*gain,e.bz*gain);
-   a.tint.setXYZ(j,e.r,e.g,e.b);
-   const ratio=Math.sqrt((e.nx*e.nx+e.ny*e.ny+e.nz*e.nz)/Math.max(1e-10,e.bx*e.bx+e.by*e.by+e.bz*e.bz));
-   a.foliageOptics.setXYZW(j,e.trans,e.rough,Math.min(1,ratio),e.season);
-   a.skin.setXYZW(j,e.density,e.soft,0,-1);
-   j++;
+  for(const cut of batch.layers??[batch]){
+   const gain=cut.nodes?1:cut.widthGain;
+   for(const e of cut){
+    a.leafRoot.setXYZW(j,e.cx,e.cy,e.cz,-1);
+    a.along.setXYZ(j,e.ax,e.ay,e.az);
+    a.sideways.setXYZ(j,e.bx*gain,e.by*gain,e.bz*gain);
+    a.tint.setXYZ(j,e.r,e.g,e.b);
+    const ratio=Math.sqrt((e.nx*e.nx+e.ny*e.ny+e.nz*e.nz)/Math.max(1e-10,e.bx*e.bx+e.by*e.by+e.bz*e.bz));
+    a.foliageOptics.setXYZW(j,e.trans,e.rough,Math.min(1,ratio),e.season);
+    a.skin.setXYZW(j,e.density,e.soft,0,-1);
+    j++;
+   }
   }
  }
  for(const key of ['leafRoot','along','sideways','tint','foliageOptics','skin']){

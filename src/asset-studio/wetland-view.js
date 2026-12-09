@@ -4,7 +4,7 @@ import {CoastalCloudVolume,cloudShadowGLSL,cloudSkyGLSL} from './coastal-clouds.
 import * as T from 'three';
 import {REED_TILE,wetlandGLSL,coastalFieldsGLSL} from './wetland.js';
 import {reedFamily,instancedReed} from './reed-stand.js';
-import {WetlandReeds} from './wetland-reeds.js';
+import {WetlandReeds,ecoFloraGLSL} from './wetland-reeds.js';
 import {CoastalPropsView} from './coastal-props.js';
 import {CoastalEcologySim} from './coastal-ecology.js';
 import {CoastalFaunaView} from './coastal-fauna.js';
@@ -284,7 +284,7 @@ export class WetlandView{
      }
      standCover=0.;`)
     .replace('if(granular){',isPatch?'if(false){':'if(granular){'),
-   fragmentShader:(isPatch?'#define SAND_PATCH\n':'')+wetlandGLSL+reflectedSurfaceClip+cloudShadowGLSL+cloudSkyGLSL+'uniform vec3 marineHorizon,marineZenith;\n'+coastalCausticReceiver+coastalSedimentGLSL+habitat+'varying vec2 duneSlope;\nuniform vec4 coastalClimateA,coastalClimateB,ecoStateA,ecoStateB,weatherA;\nuniform int coastalOverlay;\nuniform float hazeDensity;\nuniform bool sandPatchActive;\n'+bed.fragmentShader
+   fragmentShader:(isPatch?'#define SAND_PATCH\n':'')+wetlandGLSL+reflectedSurfaceClip+cloudShadowGLSL+cloudSkyGLSL+'uniform vec3 marineHorizon,marineZenith;\n'+coastalCausticReceiver+coastalSedimentGLSL+habitat+'varying vec2 duneSlope;\nuniform vec4 coastalClimateA,coastalClimateB,ecoStateA,ecoStateB,weatherA;\nuniform int coastalOverlay;\nuniform float hazeDensity;\nuniform bool sandPatchActive;\n'+(view.beachDetail?'uniform vec4 ecoFloraA,ecoFloraB;\n'+ecoFloraGLSL:'')+bed.fragmentShader
     .replace('pigmentFlecks(p,vec3(0,1,0),fleckAmount,base);','')
     .replace(`if(granular){\n   const float d=${sandGradD};\n   float fade=1.-smoothstep(25.,65.,length(cameraPosition.xz-p.xz));\n   vec2 sSlope=vec2(sandHeight(p.xz-vec2(d,0))-sandHeight(p.xz+vec2(d,0)),sandHeight(p.xz-vec2(0,d))-sandHeight(p.xz+vec2(0,d)))/(2.*d);\n   vec2 lSlope=localSurface(p.xz).yz;\n   n=normalize(vec3((sSlope.x+lSlope.x)*fade,1.,(sSlope.y+lSlope.y)*fade));\n  }`,`vec2 sSlope=vec2(0.);float fade=0.;
   if(granular){
@@ -365,11 +365,15 @@ export class WetlandView{
       scrubCover=max(scrubCover,woodland*(.95+.46*farPatch));
      #endif
      vec3 guildTint=(vec3(.15,.20,.08)*reedCover+vec3(.34,.36,.18)*foreduneCover+vec3(.12,.20,.10)*scrubCover)/max(.001,reedCover+foreduneCover+scrubCover);
+     #ifdef ISLAND_HORIZON
+     guildTint=applyEcoFlora((vec3(.11,.19,.05)*reedCover+vec3(.24,.29,.10)*foreduneCover+vec3(.045,.105,.04)*scrubCover)/max(.001,reedCover+foreduneCover+scrubCover),p);
+     #else
      float herbRem=clamp((reedCover+foreduneCover)/max(.001,reedCover+foreduneCover+scrubCover),0.,1.);
      guildTint=mix(guildTint,guildTint*vec3(1.18,.95,.82),clamp(ecoStateB.x,0.,1.)*herbRem*.45);
      vec3 strawRem=vec3(dot(guildTint,vec3(.38,.44,.18)))*vec3(1.18,1.04,.72);
      guildTint=mix(guildTint,strawRem,clamp(ecoStateB.y,0.,1.)*herbRem*.52);
      guildTint=mix(guildTint,guildTint*vec3(.92,1.10,.94),clamp(ecoStateB.z,0.,1.)*herbRem*.28);
+     #endif
      float canopyTex=landNoise(wCoord/3.5);
      float totalCover=clamp((reedCover*.78+foreduneCover*.56+scrubCover*.88)*smoothstep(.14,.70,landNoise(wCoord/9.))*(.74+.42*canopyTex),0.,1.);
      #ifdef ISLAND_HORIZON
@@ -438,6 +442,10 @@ export class WetlandView{
   this._sandPatchVersion=-1;
   view.scene.add(this.sandPatch);
   this.reeds=new WetlandReeds(view,lighting);
+  if(view.beachDetail){
+   this.uniforms.ecoFloraA=this.reeds.uniforms.ecoFloraA;
+   this.uniforms.ecoFloraB=this.reeds.uniforms.ecoFloraB;
+  }
   this.props=new CoastalPropsView(view,lighting+coastalCausticReceiver);
   Object.assign(this.props.uniforms,this.sunCaustics.uniforms);
   this.ecology=new CoastalEcologySim();

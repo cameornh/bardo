@@ -4,9 +4,9 @@
 
 ## Resume here
 
-Improve progressive Gaussian cuts for blades and branches. Broadside bitter panicgrass overfilled by 79% in the last comparison.
+Improve progressive Gaussian cuts for blades and branches. Recheck the earlier 79% broadside panicgrass overfill after seasonal separation and profile the 500% override.
 
-Compare full and reduced silhouettes, area and color at identical poses and distances. Extend the checks across seasons, viewing angles, props and wildlife. Check streaming limits and high-altitude reverse views. Keep optical volumes and swept curves on their specialized paths until measured.
+Compare full and reduced silhouettes, area and color at identical poses and distances. Extend the checks across seasons, viewing angles, props and wildlife. Measure cold streaming after rapid camera jumps, especially the time until the remote canopy covers the terrain. Check bay-side speckling at high altitude. Keep optical volumes and swept curves on their specialized paths until measured.
 
 ## Evidence
 

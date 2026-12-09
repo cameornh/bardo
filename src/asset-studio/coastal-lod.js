@@ -4,6 +4,7 @@
 // - Inverse-Beer-Lambert perceptual alpha ramp & early gentle camera-speed coarsening
 // - Unbounded HorizonStands generator matching species heights, tones, and guild aspects
 import * as T from 'three';
+import {plantWindow} from './coastal-phenology.js';
 import {markProfile,ribbonWidth} from './gaussian-marks.js';
 import {reedPartMatrix} from './reed-stand.js';
 import {BITTER_PANIC_COLOR,COASTAL_SPECIES,SPECIES_BY_ID,speciesSuitability} from './coastal-flora.js';
@@ -21,6 +22,7 @@ export function fnvTiles(list){
   const t=list[i];
   h=Math.imul(h^(t.x|0),16777619)>>>0;
   h=Math.imul(h^(t.z|0),16777619)>>>0;
+  if(t.stride)h=Math.imul(h^t.stride,16777619)>>>0;
  }
  return h>>>0;
 }
@@ -54,7 +56,7 @@ export function lodRangesForMaxDist(maxRange=280){
 
 export function lodBlendWeights(dist,maxRange=280,speedScale=1){
  const r=lodRangesForMaxDist(maxRange);
- const eff=dist*Math.max(1,speedScale);
+ const eff=dist*speedScale;
  const t01=smooth((eff-r.d01Lo)/(r.d01Hi-r.d01Lo));
  const t12=smooth((eff-r.d12Lo)/(r.d12Hi-r.d12Lo));
  const detail=1-smooth((eff-r.dFineStart)/(r.d01Lo-r.dFineStart));
@@ -460,6 +462,16 @@ const PAL={
  rush:LIN('#42543a')
 };
 
+// Each mixed grass color above includes reproductive tissue. Fade to
+// the underlying leaf pigment on the same calendar as individual plants.
+const heads={
+ oat:['sea-oats','#7c8f52'],reed:['coastal-reed','#527839'],
+ saltmeadow:['saltmeadow-cordgrass','#63823d'],muhly:['gulf-muhly','#5a867b'],
+ broomsedge:['broomsedge','#c89c56']
+};
+for(const [key,[species,color]] of Object.entries(heads))
+ heads[key]={season:-plantWindow(species,'head-0'),blade:LIN(color)};
+
 function horizonHash(hx,hz,salt){
  let n=(Math.imul(hx,73856093)^Math.imul(hz,19349663)^salt)>>>0;
  n=Math.imul(n^(n>>>16),2246822519);
@@ -467,9 +479,9 @@ function horizonHash(hx,hz,salt){
  return ((n^(n>>>16))>>>0)/4294967296;
 }
 
-// Deterministic 3D far-distance vegetation stand ellipsoids across 54x54 m tiles (active ~220–1150 m).
+// Deterministic 3D far-distance vegetation stand ellipsoids on nested multiples of 54 m.
 // Matches true ecological zonation, heights, and aspect ratios of Tier 2 crowns (zero flat discs).
-export function horizonStandsForCell(land,hx,hz,continuous=false){
+export function horizonStandsForCell(land,hx,hz,continuous=false,stride=1){
  if(!land||typeof land.environment!=='function')return [];
  const out=[];
  const sea=land.climate?.seaLevelOffset??0;
@@ -491,7 +503,10 @@ export function horizonStandsForCell(land,hx,hz,continuous=false){
 
  // Sample the same foredune limit as the colony generator. A shorter
  // spacing retains understory cover when individual stands dissolve.
- const sub=continuous?12:9,step=HORIZON_TILE/sub;
+ const species={slash:slashSpec,'sand-pine':sandPineSpec,'cabbage-palm':palmSpec,oak:oakSpec,myrtle:myrtleSpec,
+  rosemary:rosemarySpec,palmetto:palmettoSpec,reed:reedSpec,cordgrass:cordgrassSpec,rush:rushSpec,
+  oat:oatSpec,panic:panicSpec,saltmeadow:saltmeadowSpec,muhly:muhlySpec,broomsedge:broomsedgeSpec};
+ const sub=continuous?12:9,step=HORIZON_TILE*stride/sub;
  for(let sz=0;sz<sub;sz++)for(let sx=0;sx<sub;sx++){
   const idx=sz*sub+sx;
   const rx=horizonHash(hx,hz,(land.seed+idx*97+11)>>>0);
@@ -499,11 +514,12 @@ export function horizonStandsForCell(land,hx,hz,continuous=false){
   const rt=horizonHash(hx,hz,(land.seed+idx*311+53)>>>0);
   const rv=horizonHash(hx,hz,(land.seed+idx*419+79)>>>0);
   const rk=horizonHash(hx,hz,(land.seed+idx*547+101)>>>0);
-  const px=hx*HORIZON_TILE+(sx+0.12+0.76*rx)*step;
-  const pz=hz*HORIZON_TILE+(sz+0.12+0.76*rz)*step;
-  const y=land.height(px,pz);
+  const px=hx*HORIZON_TILE*stride+(sx+0.12+0.76*rx)*step;
+  const pz=hz*HORIZON_TILE*stride+(sz+0.12+0.76*rz)*step;
   const d=land.shoreDistance(px,pz);
-  if(y<sea-0.38||d<(continuous?12.5:16.0))continue;
+  if(d<(continuous?12.5:16.0))continue;
+  const y=land.height(px,pz);
+  if(y<sea-0.38)continue;
   const env=land.environment(px,pz,y);
   const patch=typeof land.nebkhaPatch==='function'?land.nebkhaPatch(px,pz):0.5;
   const yaw=rt*Math.PI*2;
@@ -536,6 +552,7 @@ export function horizonStandsForCell(land,hx,hz,continuous=false){
   let pick=rt*total,guild=cands[0][0];
   for(const [id,w] of cands){pick-=w;if(pick<=0){guild=id;break;}}
 
+  const first=out.length;
   if(guild==='slash'){
    const hScale=7.8+2.8*rv;
    const rCanopy=1.85+0.80*rx;
@@ -567,6 +584,19 @@ export function horizonStandsForCell(land,hx,hz,continuous=false){
    const radXZ=(guild==='saltmeadow'?0.94:0.92)+0.44*rx;
    const halfH=(guild==='saltmeadow'?0.58:guild==='broomsedge'?0.68:0.62)+0.30*rz;
    out.push({bedY:y,x:px,y:y+halfH*0.95,z:pz,yaw,radXZ,halfH,leanX:env.windDirX*0.16,leanZ:env.windDirZ*0.16,rgb,ao:0.92,thickRatio:0.86,density:0.54,soft:0.88});
+  }
+  if(continuous){
+   if(heads[guild])Object.assign(out[first],heads[guild]);
+   for(let i=first;i<out.length;i++)out[i].guild=species[guild]?.guild;
+  }
+  if(stride>1){
+   // A single canopy lobe covers the cohort. Do not turn narrow trunks
+   // into large walls or stretch coastal ground cover out over the water.
+   if(out.length-first>1)out[first]=out.pop();
+   const tree=out[first];
+   tree.radXZ=Math.min(tree.radXZ*stride,d*.43);
+   tree.thickRatio=.94;
+   tree.soft=.9;
   }
  }
  return out;

@@ -1,6 +1,6 @@
 export const beachControls=`<fieldset><legend>Rendering</legend>
  <label>Resolution <output id="studio-pixels"></output><input type="range" id="studio-resolution" min="10" max="125" step="1" title="Percentage of the displayed width and height"></label>
- <label>LOD distance <output id="studio-lod-value"></output><input type="range" id="studio-lod" min="25" max="100" step="1" title="Higher values keep detailed plants and animals farther away"></label>
+ <label>LOD distance <output id="studio-lod-value"></output><input type="range" id="studio-lod" min="25" max="500" step="1" title="Higher values retain more detail at distance. Above 100% can be expensive."></label>
  <button id="studio-lod-auto" type="button">Auto LOD</button>
 </fieldset>`;
 

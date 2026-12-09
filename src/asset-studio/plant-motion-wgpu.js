@@ -133,7 +133,7 @@ export function plantMotion(device,pass){
    for(let i=0;i<g.instanceCount;i++){
     const root=four(a.site,i),[x,y,z]=root,[vitality,lx,lz,max]=four(a.siteTrait,i);
     const [sx,sz,hue,conform]=four(a.siteSlope,i);
-    const d=camera.position.distanceTo({x,y,z})*Math.max(1,reeds.uniforms.lodSpeedScale.value);
+    const d=camera.position.distanceTo({x,y,z})*reeds.uniforms.lodSpeedScale.value;
     const tree=Math.min(1,Math.max(0,(max-195)/175)),lo=11.5*(1+tree),hi=19*(1+tree);
     const t=smooth(lo,hi,d),u=smooth(28+30*tree,46+48*tree,d);
     const detail=lod?smooth(hi,28+30*tree,d):mirror?1:smooth(6.5+5.5*tree,lo,d);

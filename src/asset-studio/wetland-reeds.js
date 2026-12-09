@@ -9,13 +9,14 @@ import {crownFootprint,fitStands} from './stand-lod.js';
 import {ReedTransparency} from './reed-transparency.js';
 import {waveHeight} from './wave-surface.js';
 import {medium} from './water-optics.js';
+import {visibleCanopyTiles,canopyFadeGLSL} from './canopy-rings.js';
 import {CanopyStream} from './canopy-stream.js';
 import {REED_TILE} from './wetland.js';
 import {groundGridTriangleHeight,wetlandSurfaceGLSL,wetlandSurfaceUniforms} from './wetland-surface.js';
 import {crownScale} from './coastal-succession.js';
 import {COASTAL_SPECIES,SPECIES_BY_ID} from './coastal-flora.js';
 import {
- HORIZON_TILE,
+
  cameraCoarseningFactor,
  fitCovarianceEllipsoids,
  fnvTiles,
@@ -265,6 +266,31 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false){
   world+=width*quadLod.x+radial*quadLod.y;
   if(foliageOptics.z< -1.5)width=width*quadLod.y-radial*quadLod.x;
  `;
+export const ecoFloraGLSL=`
+ vec3 applyEcoFlora(vec3 col,vec3 sitePos){
+  if(abs(ecoFloraA.x-1.)<.001&&abs(ecoFloraA.y-1.)<.001&&ecoFloraA.z<.001&&ecoFloraA.w<.001&&dot(ecoFloraB,ecoFloraB)<.0001)return col;
+  float lum=dot(col,vec3(.299,.587,.114));
+  float isEvergreen=smoothstep(.26,.11,lum)*smoothstep(-.01,.04,col.g-col.r*.85);
+  float isRosy=smoothstep(.015,.08,min(col.r-col.g,col.b-col.g*.72));
+  float isBloom=clamp(smoothstep(.04,.16,col.b-col.g)+smoothstep(.08,.22,col.r-col.b)*smoothstep(.16,.38,lum),0.,1.);
+  float herb=clamp(1.-isEvergreen-isRosy*.65,0.,1.);
+  float vigor=mix(ecoFloraA.x,ecoFloraA.y,smoothstep(.55,-.15,sitePos.y));
+  float stress=clamp(ecoFloraA.z*.62+ecoFloraA.w*.68,0.,1.)*herb;
+  vec3 outC=col*(.88+.14*clamp(vigor,.45,1.45));
+  vec3 cured=vec3(dot(outC,vec3(.36,.42,.22)))*vec3(1.18,1.04,.74);
+  outC=mix(outC,cured,stress*.42);
+  float springF=clamp(ecoFloraB.x,0.,1.),autumnF=clamp(ecoFloraB.z,0.,1.),winterF=clamp(ecoFloraB.w,0.,1.);
+  outC=mix(outC,outC*vec3(.92,1.12,.94),springF*herb*.32);
+  outC=mix(outC,outC*vec3(1.16,1.02,1.14)+vec3(.025,.005,.04),springF*isBloom*.45);
+  outC=mix(outC,outC*vec3(1.12,.96,.78),autumnF*herb*.34);
+  outC=mix(outC,outC*vec3(1.24,.82,1.18)+vec3(.035,0.,.025),autumnF*isRosy*.65);
+  vec3 straw=vec3(dot(outC,vec3(.38,.44,.18)))*vec3(1.22,1.08,.76);
+  outC=mix(outC,straw,winterF*herb*.58);
+  outC=mix(outC,outC*.78,winterF*isBloom*.45);
+  return clamp(outC,vec3(0.),vec3(1.5));
+ }
+`;
+
  const reedVertex=wetlandSurfaceGLSL+`
  #if defined(WRITE_PROJECTION) || defined(READ_PROJECTION)
  uniform ivec2 projectionSpan;
@@ -308,28 +334,7 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false){
  vec3 rotateLeaf(vec3 v,float c,float s){return c*v+cross(leafAxis,v)*s+leafAxis*dot(leafAxis,v)*(1.-c);}
  mat3 basisAt(int row){return mat3(texelFetch(poses,ivec2(0,row),0).xyz,texelFetch(poses,ivec2(1,row),0).xyz,texelFetch(poses,ivec2(2,row),0).xyz);}
  float perceptualFade(float t){return t<=0.?0.:-log(max(.045,1.-.95*clamp(t,0.,1.)))/2.9957323;}
- vec3 applyEcoFlora(vec3 col,vec3 sitePos){
-  if(abs(ecoFloraA.x-1.)<.001&&abs(ecoFloraA.y-1.)<.001&&ecoFloraA.z<.001&&ecoFloraA.w<.001&&dot(ecoFloraB,ecoFloraB)<.0001)return col;
-  float lum=dot(col,vec3(.299,.587,.114));
-  float isEvergreen=smoothstep(.26,.11,lum)*smoothstep(-.01,.04,col.g-col.r*.85);
-  float isRosy=smoothstep(.015,.08,min(col.r-col.g,col.b-col.g*.72));
-  float isBloom=clamp(smoothstep(.04,.16,col.b-col.g)+smoothstep(.08,.22,col.r-col.b)*smoothstep(.16,.38,lum),0.,1.);
-  float herb=clamp(1.-isEvergreen-isRosy*.65,0.,1.);
-  float vigor=mix(ecoFloraA.x,ecoFloraA.y,smoothstep(.55,-.15,sitePos.y));
-  float stress=clamp(ecoFloraA.z*.62+ecoFloraA.w*.68,0.,1.)*herb;
-  vec3 outC=col*(.88+.14*clamp(vigor,.45,1.45));
-  vec3 cured=vec3(dot(outC,vec3(.36,.42,.22)))*vec3(1.18,1.04,.74);
-  outC=mix(outC,cured,stress*.42);
-  float springF=clamp(ecoFloraB.x,0.,1.),autumnF=clamp(ecoFloraB.z,0.,1.),winterF=clamp(ecoFloraB.w,0.,1.);
-  outC=mix(outC,outC*vec3(.92,1.12,.94),springF*herb*.32);
-  outC=mix(outC,outC*vec3(1.16,1.02,1.14)+vec3(.025,.005,.04),springF*isBloom*.45);
-  outC=mix(outC,outC*vec3(1.12,.96,.78),autumnF*herb*.34);
-  outC=mix(outC,outC*vec3(1.24,.82,1.18)+vec3(.035,0.,.025),autumnF*isRosy*.65);
-  vec3 straw=vec3(dot(outC,vec3(.38,.44,.18)))*vec3(1.22,1.08,.76);
-  outC=mix(outC,straw,winterF*herb*.58);
-  outC=mix(outC,outC*.78,winterF*isBloom*.45);
-  return clamp(outC,vec3(0.),vec3(1.5));
- }
+${ecoFloraGLSL}
  void main(){
   #if defined(CURVE_STUDY) && REED_LOD == 0
    bool swept=foliageOptics.z<0.;
@@ -347,14 +352,16 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false){
    if(continuousCanopy){
     bool localStand=rootDelta>0.;
     tIn=localStand?standWeight(rootDelta,distanceToRoot):skylineWeight(distanceToRoot);
-    tOut=localStand?1.-skylineWeight(distanceToRoot):1.-smoothstep(840.,1150.,distanceToRoot);
+    tOut=1.-skylineWeight(distanceToRoot);
+    ${canopyFadeGLSL}
    }
+   float organ=organGrowth(skin.x,site.xz);
    float hIntact=clamp(horizonWind.w,.22,1.);
    float effHalfH=growthPose.y*mix(.42,1.,hIntact);
    float effRadXZ=growthPose.x*mix(.58,1.,hIntact);
    float floorDensity=continuousCanopy&&rootDelta>0. ? .035 : .15;
-   float blend=tIn*tOut*max(floorDensity,growthPose.z)*mix(.42,1.,hIntact);
-   if(blend<=.001){gl_Position=vec4(2.,2.,2.,1.);return;}
+   float blend=organ*organ*tIn*tOut*max(floorDensity,growthPose.z)*mix(.42,1.,hIntact);
+   if(blend<=.001||effRadXZ<=.00001){gl_Position=vec4(2.,2.,2.,1.);return;}
    vec2 leanVec=vec2(siteSlope.x,siteSlope.y)+horizonWind.xy*horizonWind.z;
    vec3 world=site.xyz+vec3(horizonWind.x*horizonWind.z*effHalfH*.4,(effHalfH-growthPose.y)*.45,horizonWind.y*horizonWind.z*effHalfH*.4);
    vec3 axis=vec3(leanVec.x*effHalfH,effHalfH,leanVec.y*effHalfH);
@@ -365,7 +372,10 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false){
    vSoft=clamp(siteSlope.w,.20,.94);
    #ifndef REED_RANGE_ONLY
     nW=normalize(mix(normalize(cross(width,axis)),vec3(0.,1.,0.),.35*vSoft));
-    dCol=applyEcoFlora(siteTrait.yzw,site.xyz);
+    vec3 pigment=siteTrait.yzw;
+    // A remote mixed stand keeps its blades when the flower heads fade.
+    if(skin.x<0.)pigment=mix(skin.yzw,pigment,organGrowth(-skin.x,site.xz));
+    dCol=applyEcoFlora(pigment,site.xyz);
     optics=vec3(.26,siteTrait.x,siteSlope.z);
    #endif
   #else
@@ -381,7 +391,7 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false){
    #else
    float maxRange=siteTrait.w>1.?siteTrait.w:${farEnd.toFixed(1)};
    float treeF=clamp((maxRange-195.)/175.,0.,1.);
-   float effDist=distanceToRoot*max(1.,lodSpeedScale);
+   float effDist=distanceToRoot*lodSpeedScale;
    float dFine=mix(6.5,12.,treeF);
    float d01Lo=mix(11.5,23.,treeF),d01Hi=mix(19.,38.,treeF);
    float d12Lo=mix(28.,58.,treeF),d12Hi=mix(46.,94.,treeF);
@@ -883,7 +893,7 @@ export class WetlandReeds{
    // Scale the outer fade distance by crown height. Keep the
    // longer range of trees, tall shrubs and the kilometre-scale stands.
    const specMax=this.balanced?Math.min(authoredRange,Math.max(60,48*(maxY-minY))):authoredRange;
-   return {specMax,conform,ranges:lodRangesForMaxDist(specMax),halfH,radius};
+   return {specMax,conform,guild:SPECIES_BY_ID.get(a.speciesId??a.id?.replace(/^example-/,''))?.guild,ranges:lodRangesForMaxDist(specMax),halfH,radius};
   });
   for(const [variant,a] of assets.entries()){
    if(!instancedReed(a))continue;
@@ -895,8 +905,8 @@ export class WetlandReeds{
     const geo=lod===2&&meta.source?horizonQuadGeometry():crownGeometry(a,materials,fit?0:lod,
      !fit&&this.curves&&usesCoastalCurves(a)?this.curves:null,this.balanced);
     if(fit&&geo.attributes.position.count){
-     meta.source=crownSource(geo);
-     meta.footprint=crownFootprint(geo,true);
+     meta.source=crownSource(geo,true);
+     meta.footprints=meta.source.layers.map(layer=>crownFootprint(geo,true,layer[0].season));
      geo.dispose();continue;
     }
     if(lod===2&&this.detail&&!meta.source)meta.footprint=crownFootprint(geo);
@@ -1106,8 +1116,11 @@ export class WetlandReeds{
   this.smoothSpeed=(this.smoothSpeed??0)+(instSpeed-(this.smoothSpeed??0))*(1-Math.exp(-rawDt/0.14));
   // At the beach pixel budget, start the existing continuous transitions
   // earlier. Camera speed still modulates them independently.
-  const speedScale=cameraCoarseningFactor(this.smoothSpeed)*(this.detail?100/this.detail.distance:this.balanced?2.8:1);
-  const pad=this.balanced?1.5*speedScale:2.5;
+  // Above nominal quality, extend articulated geometry sublinearly.
+  // Projected Gaussian budgets continue to scale across the full slider.
+  const quality=this.detail?this.detail.distance/100:this.balanced?1/2.8:1;
+  const speedScale=cameraCoarseningFactor(this.smoothSpeed)/(quality>1?Math.pow(quality,.25):quality);
+  const pad=this.balanced?1.5*Math.max(1,speedScale):2.5;
   const pixels=this.detail?pixelScale(view,eye)/cameraCoarseningFactor(this.smoothSpeed):0;
   const pixelBucket=Math.round(pixels/12);
   if(this.pixelBucket!==pixelBucket){this.pixelBucket=pixelBucket;this.signature=undefined;}
@@ -1185,7 +1198,7 @@ export class WetlandReeds{
   this.frustum.setFromProjectionMatrix(this.vp.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse));
   this.canopyReady=0;
   const missing=[];
-  const keep=[],macroKeep=[],horizonKeep=[],innerMax=120,macroMax=395,horizonMax=1180;
+  const keep=[],macroKeep=[],horizonKeep=[],innerMax=120,macroMax=395;
   const innerRad=Math.ceil((innerMax+6)/REED_TILE),outerRad=Math.ceil((macroMax+6)/REED_TILE);
   const hasMacro=this.assets.some(a=>(a?.ecology?.maxRenderDist??farEnd)>=150);
   const activeRad=hasMacro?outerRad:innerRad;
@@ -1211,21 +1224,14 @@ export class WetlandReeds{
    }
   }
   const hasHorizonMesh=this.group.children.some(m=>m.userData.horizon);
-  const hx0=Math.floor(camera.x/HORIZON_TILE),hz0=Math.floor(camera.z/HORIZON_TILE);
-  const hRad=Math.ceil((horizonMax+12)/HORIZON_TILE);
-  if(hasHorizonMesh&&typeof land.environment==='function'&&camera.y<(this.detail?1155:950)&&camera.y>-120){
-   for(let j=-hRad;j<=hRad;j++)for(let i=-hRad;i<=hRad;i++){
-    const x=hx0+i,z=hz0+j;
-    this.bounds.min.set(x*HORIZON_TILE-4,-4,z*HORIZON_TILE-4);this.bounds.max.set((x+1)*HORIZON_TILE+4,18,(z+1)*HORIZON_TILE+4);
-    const dist=this.bounds.distanceToPoint(camera);
-    const farCorner=Math.hypot(Math.max(Math.abs(camera.x-(x+.5)*HORIZON_TILE)+HORIZON_TILE,0),Math.max(Math.abs(camera.z-(z+.5)*HORIZON_TILE)+HORIZON_TILE,0));
-    if(dist>horizonMax||farCorner<(this.detail?180:210)||!this.frustum.intersectsBox(this.bounds))continue;
-    const key=x+','+z;
+  if(hasHorizonMesh&&typeof land.environment==='function'&&(this.detail||camera.y<950)){
+   visibleCanopyTiles(this,land,camera,!!this.detail,job=>{
+    const {x,z,key,stride,continuous}=job;
     let tile=this.horizonTiles.get(key);
-    if(!tile&&this.canopy){missing.push({x,z,key,dist,horizon:true,continuous:!!this.detail});continue;}
-    if(!tile){tile=horizonStandsForCell(land,x,z,!!this.detail);this.horizonTiles.set(key,tile);}
-    horizonKeep.push({x,z,key,tile});
-   }
+    if(!tile&&this.canopy){missing.push(job);return;}
+    if(!tile){tile=horizonStandsForCell(land,x,z,continuous,stride);this.horizonTiles.set(key,tile);}
+    horizonKeep.push({...job,tile});
+   });
   }
   this.canopy?.request(missing,land);
   const dirQuant=[Math.round(this.currCamDir.x*16),Math.round(this.currCamDir.y*16),Math.round(this.currCamDir.z*16)].join(',');
@@ -1250,7 +1256,6 @@ export class WetlandReeds{
   }
   for(const key of this.tiles.keys()){const [x,z]=key.split(',').map(Number);if(Math.abs(cx-x)>innerRad||Math.abs(cz-z)>innerRad)this.tiles.delete(key);}
   for(const key of this.macroTiles.keys()){const [x,z]=key.split(',').map(Number);if(Math.abs(cx-x)>outerRad||Math.abs(cz-z)>outerRad)this.macroTiles.delete(key);}
-  for(const key of this.horizonTiles.keys()){const [x,z]=key.split(',').map(Number);if(Math.abs(hx0-x)>hRad||Math.abs(hz0-z)>hRad)this.horizonTiles.delete(key);}
 
   const waterDatum=view.sea?.seaLevel??(land.climate?.seaLevelOffset||0);
   const sp=this.cullSphere??=new T.Sphere();
@@ -1292,7 +1297,7 @@ export class WetlandReeds{
     }
     for(const t of horizonKeep)for(const r of t.tile){
      const d=Math.hypot(r.x-camera.x,r.y-camera.y,r.z-camera.z);
-     if(d>(this.detail?180:210)&&d<1195&&inView(r.x,r.y,r.z,Math.max(r.radXZ,r.halfH)*1.45,d))rows.push(r);
+     if(d>(this.detail?t.ring.from-10:210)&&d<t.ring.end+10&&inView(r.x,r.y,r.z,Math.max(r.radXZ,r.halfH)*1.45,d)){r.stride=t.stride;rows.push(r);}
     }
     if(!g.attributes.site||g.attributes.site.count<rows.length){
      const capacity=2**Math.ceil(Math.log2(Math.max(32,rows.length)));
@@ -1300,6 +1305,7 @@ export class WetlandReeds{
      g.setAttribute('growthPose',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
      g.setAttribute('siteTrait',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
      g.setAttribute('siteSlope',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
+     g.setAttribute('skin',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
      g.setAttribute('rootDelta',new T.InstancedBufferAttribute(new Float32Array(capacity),1));
      delete g._maxInstanceCount;
     }
@@ -1310,8 +1316,10 @@ export class WetlandReeds{
     for(let j=0;j<rows.length;j++){
      const r=rows[j];
      const bedOffset=sandVer>0?activeSand.offset(r.x,r.z):0;
-     let ry=r.y+bedOffset;
-     let radXZ=r.radXZ,halfH=r.halfH,dens=r.density??0.65;
+     // Keep cached samples rooted as succession changes canopy size.
+     const scale=this.detail?crownScale(this.succession,r.guild,r.x,r.z):1;
+     let ry=r.bedY+(r.y-r.bedY)*scale+bedOffset;
+     let radXZ=r.radXZ*scale,halfH=r.halfH*scale,dens=r.density??0.65;
      if(hasDist){
       let nearestDist=6.25,uprootSum=0,dropDy=0;
       for(const d of this.disturbedSites.values()){
@@ -1322,17 +1330,19 @@ export class WetlandReeds{
        }
       }
       if(nearestDist<6.25){
-       ry=r.y+dropDy;
+       ry+=dropDy-bedOffset;
        if(uprootSum>0){halfH*=0.62;dens*=0.65;}
       }
      }
      if(ry<minRootY)minRootY=ry;
-     g.attributes.rootDelta.setX(j,r.range??0);
+     g.attributes.skin.setXYZW(j,r.season??0,r.blade?.[0]??0,r.blade?.[1]??0,r.blade?.[2]??0);
+     g.attributes.rootDelta.setX(j,r.range??-r.stride);
      g.attributes.site.setXYZW(j,r.x,ry,r.z,r.yaw);
      g.attributes.growthPose.setXYZW(j,radXZ,halfH,dens,r.bedY+bedOffset);
      g.attributes.siteTrait.setXYZW(j,r.ao,r.rgb[0],r.rgb[1],r.rgb[2]);
      g.attributes.siteSlope.setXYZW(j,r.leanX,r.leanZ,r.thickRatio,r.soft??0.88);
     }
+    g.attributes.skin.needsUpdate=true;
     g.attributes.site.needsUpdate=g.attributes.growthPose.needsUpdate=g.attributes.siteTrait.needsUpdate=g.attributes.siteSlope.needsUpdate=true;
     g.instanceCount=rows.length;
     mesh.userData.activeVisible=rows.length>0;
