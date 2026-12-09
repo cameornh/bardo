@@ -1,6 +1,7 @@
 // CPU reference experiments only. Use the production clock and food web without
 // rendering or advancing the user's world. All stock units are normalized.
 import {CoastalEcologySim,GUILD_KEYS} from '../src/asset-studio/coastal-ecology.js';
+import {baitTransferError} from '../src/asset-studio/coastal-baitfish.js';
 import {changeFood} from '../src/asset-studio/coastal-food.js';
 import {seasonalRegime} from '../src/asset-studio/coastal-climate.js';
 import {feedingRates,foodSupply} from '../src/asset-studio/coastal-diets.js';
@@ -20,7 +21,11 @@ export function advance(e,day,hour,h,storm=0){
 }
 export function residuals(e){
  const {wrackError,litterError,carrionError}=e.shoreBalance();
- return {carrion:Math.abs(carrionError),insects:Math.max(...Object.keys(e.insectBudgets).map(k=>Math.abs(e.insectBalance(k)))),
+ const worst=balance=>Math.max(...Object.values(balance).map(Math.abs));
+ return {baitfish:worst(e.baitfishBalance()),baitTransfers:baitTransferError(e),
+  hunters:Math.max(...Object.keys(e.hunterBudgets).map(k=>worst(e.hunterBalance(k)))),
+  seabirds:Math.max(...Object.keys(e.seabirdBudgets).map(k=>worst(e.seabirdBalance(k)))),
+  carrion:Math.abs(carrionError),insects:Math.max(...Object.keys(e.insectBudgets).map(k=>Math.abs(e.insectBalance(k)))),
   dunes:Math.max(...Object.keys(e.duneBudgets).map(k=>Math.abs(e.duneBalance(k)))),
   duneHunters:Math.max(...Object.keys(e.duneHunterBudgets).map(k=>Math.abs(e.duneHunterBalance(k)))),
   fliers:Math.max(...Object.keys(e.flierBudgets).map(k=>Math.abs(e.flierBalance(k)))),

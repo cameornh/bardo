@@ -1,3 +1,4 @@
+import {recordBaitMeal} from './coastal-baitfish.js';
 import {advanceHabitat,changeFood,creditMeal,localStock,mealChannel,paidIntake,PATCH_COUNT,routeFood} from './coastal-food.js';
 
 // Open Gulf boundary. Mass uses the same normalized units as regional prey.
@@ -103,7 +104,8 @@ function settleMeal(eco,id,prey,amount,sector,observed){
  else if(observed)c.credit+=amount;
  eco.energyFlow.withdrawn+=amount;
  eco.energyFlow.assimilated+=gain;
- eco._distribute(amount,null,0,sector,gain,true);
+ const {recycled,overflow}=eco._distribute(amount,null,0,sector,gain,true);
+ if(prey==='baitfish')recordBaitMeal(eco,id,observed,amount,gain,0,recycled,overflow);
 }
 
 export function advanceMigration(eco,h,{season,waterTempC}){

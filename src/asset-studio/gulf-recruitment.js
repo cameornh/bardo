@@ -1,3 +1,4 @@
+import {drifterFeedingCost,recordBaitMeal} from './coastal-baitfish.js';
 import {advanceHabitat,paidIntake,recycleStage,remainingLoss,stageKeys} from './coastal-food.js';
 // Offshore supply, growth and loss in the nearshore population. This is
 // evaluated once for the island, independent of streamed visual sectors.
@@ -54,7 +55,7 @@ export function advanceDrifters(eco,h,f){
    // An observed catch already paid for tissue and waste at contact.
    // It relieves hunger but cannot fund a second gain in body mass.
    const growth=Math.min(.11*dt*food*young,.35*intake/(.02-.006),young);
-   const respiration=.45*intake;
+   const respiration=drifterFeedingCost*intake;
    const waste=intake-respiration-(.02-.006)*growth;
    const recruits=offer.young/.006*Math.max(0,1-young);
    const immigrants=offer.adult/.02*Math.max(0,1-adult);
@@ -72,13 +73,19 @@ export function advanceDrifters(eco,h,f){
    row[0]-=intake;
    row[1]=Math.min(1,Math.max(0,nextYoung));
    row[2]=Math.min(1,Math.max(0,nextAdult));
-   row[3]=recycleStage(eco,litter,.006*lostYoung+.02*(lostAdult-returning)+waste,share);
+   const debris=.006*lostYoung+.02*(lostAdult-returning)+waste;
+   row[3]=recycleStage(eco,litter,debris,share);
    incomingYoung+=share*.006*recruits;
    incomingAdult+=share*.02*immigrants;
    outgoing+=share*.02*returning;
    eco.energyFlow.drifterRespiration+=share*respiration;
    eco.energyFlow.drifterEmigration+=share*excess;
-   if(sailing)eco.baitfishBudget.drifterMeals+=share*intake;
+   if(sailing){
+    eco.baitfishBudget.drifterMeals+=share*intake;
+    const retained=debris>0?Math.min(1,(row[3]-litter)/debris):0;
+    recordBaitMeal(eco,id,false,share*intake,share*(.02-.006)*growth,share*respiration,
+     share*waste*retained,share*waste*(1-retained));
+   }
    else eco.marineBudget.drifterIntake+=share*intake;
    eco.energyFlow.drifterFeeding+=share*intake;
    eco.energyFlow.drifterStranding+=share*beached;

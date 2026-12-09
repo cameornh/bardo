@@ -8,7 +8,7 @@ import {crabFeedingCost,crabYield,startGhostCrabs,ghostCrabRates,settleGhostCrab
 import {strandMouths,hopperYield,feedingCost,startHoppers,hopperRates,settleHoppers,hopperBalance} from './coastal-hoppers.js';
 import {birdMortality,birdYield,guanoShare,isSeabird,legacyConsumer,linkSeabirds,seabirdBalance,seabirdRates,settleSeabirds,startSeabirds} from './coastal-seabirds.js';
 import {hunterBalance,hunterMortality,hunterRates,hunterYield,isHunter,settleHunters,startHunters} from './coastal-hunter-budget.js';
-import {baitMortality,baitFeedingCost,baitYield,baitfishBalance,baitfishRates,settleBaitfish,startBaitfish} from './coastal-baitfish.js';
+import {recordBaitMeal,startBaitAudit,drifterFeedingCost,baitMortality,baitFeedingCost,baitYield,baitfishBalance,baitfishRates,settleBaitfish,startBaitfish} from './coastal-baitfish.js';
 import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
 import {bedSuspension,advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
 import {noteShoreLevel,exposedShare,startCarrion,reserveCarrion,advanceCarrion,carrionBalance} from './coastal-carrion.js';
@@ -180,7 +180,6 @@ export class CoastalEcologySim {
   this.flierBudgets=startFliers(this,null,.35);
   this.startShoreBudget();
   this.marineBudget=marineBudget(this);
-  this.baitfishBudget=startBaitfish(this);
   linkSeabirds(this);
   // Start a new world partway through migration. Legacy saves keep their
   // existing local stock and start without an invented external population.
@@ -189,6 +188,7 @@ export class CoastalEcologySim {
   this.seabirdBudgets=startSeabirds(this,{shorebirds:{away}});
   this.hunterBudgets=startHunters(this);
   this.migration=initialMigration();
+  this.baitfishBudget=startBaitfish(this);
   if(!climate)advanceMigration(this,0,this);
   if(climate){
    // Evaluate the food web over preceding light/dark cycles, finishing at
@@ -999,8 +999,12 @@ export class CoastalEcologySim {
   }
   flow.guano+=guano;
   flow.assimilated+=gain;
-  flow.recycled+=recycledSwale+litter+guano+bed+nutrients;
-  flow.exported+=respired+waste-recycledSwale-guano-litter-bed-nutrients;
+  const recycled=recycledSwale+litter+guano+bed+nutrients;
+  flow.recycled+=recycled;
+  const overflow=waste-recycled;
+  flow.exported+=respired+overflow;
+  if(source==='baitfish' && consumer)recordBaitMeal(this,consumer,true,amount,gain,respired,recycled+reserved,overflow);
+  return {recycled,overflow};
  }
 
  // Events use the solver's stock units and lower bounds. Only biomass
@@ -1116,7 +1120,7 @@ export class CoastalEcologySim {
   const amount=-changeFood(this,'baitfish',sector,-requested);
   if(!(amount>0))return 0;
   this.baitfishBudget.drifterMeals+=amount;
-  return this._feedDrifter(source,stage,sector,stock,amount);
+  return this._feedDrifter(source,stage,sector,stock,amount,id);
  }
 
  // An encounter spends the same fraction of the represented cohort as
@@ -1150,7 +1154,7 @@ export class CoastalEcologySim {
   return amount;
  }
 
- _feedDrifter(source,stage,sector,stock,amount){
+ _feedDrifter(source,stage,sector,stock,amount,baitEater){
   // Stage equivalents match stranding. Recycle any surplus at saturation.
   const units=stage==='adult'?.02:.006;
   const gain=units*changeFood(this,source,sector,Math.min(.35*amount/units,Math.max(0,1-stock)/PATCH_COUNT));
@@ -1159,7 +1163,12 @@ export class CoastalEcologySim {
   this.energyFlow.drifterFeeding+=amount;
   this.energyFlow.withdrawn+=amount;
   this.energyFlow.assimilated+=gain;
-  this._distribute(amount,null,0,sector,gain,true);
+  // Visible meals already contribute to exported flow. Do not also
+  // charge the background drifter respiration counter for these catches.
+  const cost=baitEater?drifterFeedingCost*amount:0;
+  this.energyFlow.exported+=cost;
+  const {recycled,overflow}=this._distribute(amount-cost,null,0,sector,gain,true);
+  if(baitEater)recordBaitMeal(this,baitEater,true,amount,gain,cost,recycled,overflow);
   return amount;
  }
 
@@ -1338,7 +1347,7 @@ export class CoastalEcologySim {
     this.marineBudget.opening+=.02;
    }
   }
-  this.hunterBudgets={...startHunters(this,undefined,true),...snapshot.hunterBudgets};
+  this.hunterBudgets={...startHunters(this,undefined,true),...structuredClone(snapshot.hunterBudgets)};
   for(const b of Object.values(this.hunterBudgets)){
    b.recruits??=b.hatch;
    b.larvae??=0;
@@ -1352,6 +1361,7 @@ export class CoastalEcologySim {
    }
   }
   if(!snapshot.baitfishBudget)this.baitfishBudget=startBaitfish(this);
+  this.baitfishBudget.audit??=startBaitAudit(this,this.baitfishBudget);
   if(!snapshot.shoreBudget)this.startShoreBudget();
   if(!snapshot.shrimpBudget)this.shrimpBudget=startCrabBudget(this,'seagrassShrimp');
   if(!snapshot.swimmingCrabBudget)this.swimmingCrabBudget=startCrabBudget(this,'swimmingCrabs');
@@ -1377,7 +1387,7 @@ export class CoastalEcologySim {
    energyFlow: {...this.energyFlow},
    seabirdBudgets:structuredClone(this.seabirdBudgets),
    hunterBudgets:structuredClone(this.hunterBudgets),
-   baitfishBudget:{...this.baitfishBudget},
+   baitfishBudget:structuredClone(this.baitfishBudget),
    flierBudgets:structuredClone(this.flierBudgets),
    insectBudgets:structuredClone(this.insectBudgets),
    duneHunterBudgets:structuredClone(this.duneHunterBudgets),
