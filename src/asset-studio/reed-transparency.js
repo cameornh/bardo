@@ -273,9 +273,13 @@ export class ReedTransparency{
   this.resolve.blending=base?T.NoBlending:T.NormalBlending;
   renderer.render(this.screen,camera);renderer.autoClear=clear;
  }
+ clearTargets(){
+  for(const {range,far,layers,fine} of this.targets.values()){range.depthTexture?.dispose();range.dispose();far?.depthTexture?.dispose();far?.dispose();layers.dispose();fine?.dispose();}
+  this.targets.clear();
+ }
  dispose(){
   this.projection?.dispose();
-  for(const {range,far,layers,fine} of this.targets.values()){range.depthTexture?.dispose();range.dispose();far?.depthTexture?.dispose();far?.dispose();layers.dispose();fine?.dispose();}
+  this.clearTargets();
   for(const m of [...this.rangeMaterials??[],...this.layerMaterials??[]])m.dispose();
   this.resolve?.dispose();this.quad?.geometry.dispose();
  }

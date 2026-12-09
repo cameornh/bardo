@@ -2397,7 +2397,7 @@ function flightFeathers(out, a, dens, wx, wy, wz, tx, ty, tz, fx, fz, chord) {
 
 const birdPrimitives={ellipsoid:pushEllipsoid,span:pushSpanEllipsoid,segment:pushSegment,foot:webbedFoot,primaries:flightFeathers};
 
-export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null, record = null) {
+export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null, record = null, detailDistance = 1) {
  out.length = 0;
  if (!sim?.agents?.length && !sim?.carcasses?.length && !sim?.sectorRecords?.size) return out;
  const maxD2 = maxDist * maxDist;
@@ -2490,7 +2490,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   // Translate the complete pose together (including joint positions in world
   // space). Seat the interpolated pose against the bed before presentation.
   const first=out.length;
-  drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact);
+  drawAnimal(a,out,sim,dist/detailDistance,vis,fade,cameraPos,displayBed,groundContact);
   let position=a;
   if(interpolate){
    const x=(rawA.prevSimX-a.x)*lag,y=(rawA.prevSimY-a.y)*lag,z=(rawA.prevSimZ-a.z)*lag;
@@ -3513,7 +3513,8 @@ export class CoastalFaunaView {
   const clock=physics?.islandClock;
   this.sim.poseLag=clock?.wildlifeStride?1-clock.animalSteps/clock.wildlifeStride:0;
   this.hover.reset();
-  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record);
+  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,
+   this.view.beachDetail?Math.sqrt(this.view.beachDetail.distance/40):1);
 
   let oCount = 0;
   let sCount = 0;

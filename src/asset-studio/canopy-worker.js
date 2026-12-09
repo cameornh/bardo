@@ -6,8 +6,8 @@ self.onmessage=({data})=>{
  if(data.assets){assets=data.assets;return;}
  // The origin has already been surveyed on the main thread.
  const land=Object.create(Wetland.prototype);
- self.postMessage(data.batch.map(({x,z,habitat,horizon})=>{
+ self.postMessage(data.batch.map(({x,z,habitat,horizon,continuous})=>{
   Object.assign(land,habitat);
-  return horizon?horizonStandsForCell(land,x,z):land.crowns(x,z,assets);
+  return horizon?horizonStandsForCell(land,x,z,continuous):land.crowns(x,z,assets);
  }));
 };

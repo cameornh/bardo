@@ -1,3 +1,4 @@
+import {bindBeachDetail,beachControls} from './beach-detail.js';
 import {StudioClock} from './studio-clock.js';
 import {LightningHeat} from './lightning-heat.js';
 import {phaseOffsetDeg} from './coastal-astronomy.js';
@@ -58,6 +59,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  <header><label class="studio-test-label">Studio test<select id="studio-test">${studioTests.map(t=>'<option value="'+t.id+'">'+t.name+'</option>').join('')}</select></label><select id="studio-mode" aria-label="Workspace"><option value="world">World · place assets</option><option value="asset">Asset · sculpt / paint / animate</option></select><button id="studio-full-pause" aria-pressed="false" aria-keyshortcuts="P" title="Freeze or resume the entire scene (P)">Pause all</button><button id="studio-controls" aria-expanded="true">Hide controls</button><button id="studio-undo">Undo</button><button id="studio-redo">Redo</button><button id="studio-save">Save locally</button><button id="studio-export">Export library</button><button id="studio-import">Import library</button><input id="studio-file" type="file" accept="application/json,.json" hidden></header>
  <section class="studio-viewport"><canvas id="studio-canvas" aria-label="Asset studio 3D viewport" tabindex="0"></canvas><span id="studio-crosshair" aria-hidden="true" hidden>+</span><span id="studio-hover-material" hidden></span><div id="studio-hint">Left: active tool · right drag: orbit · middle drag: pan · wheel: zoom · F: frame placements</div>${sculptToolbar}<div class="studio-readouts"><div id="studio-notice" role="status" aria-live="polite"></div><div id="studio-comparison"></div><div id="studio-rates"></div></div></section>
  <aside>
+ ${test.id==='wetland'?beachControls:''}
  <fieldset id="studio-optics-panel"><legend>Light and reflections</legend>
  <label ${test.lightStudy?'hidden':''}>Surface<select id="studio-optic-mode" ><option value="shell">Polished shell</option><option value="strokes">Gaussian rays</option></select></label>
  <label><input type="checkbox" id="studio-headlamp">Camera light</label>
@@ -134,6 +136,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   selectedKey:()=>(mode==='asset'?'editor':selectedInstance)+':'+selectedPart
  });
  view.balancedBeach=test.id==='wetland'&&params.get('detail')!=='full';
+ if(test.id==='wetland')view.beachDetail=bindBeachDetail($,view);
  view.streamCanopy=test.id==='wetland'&&typeof Worker!=='undefined'&&params.get('canopy')!=='sync';
  view.coastalCurves=curves&&test.id==='wetland'&&params.get('plants')!=='shared'&&params.get('curves')!=='off';
  const markBrush=new MarkBrush($,view,notice);
@@ -1144,7 +1147,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   }catch(e){playing=false;notice(e.message);}
  }
  let lastPulse=-1;
- function tick(now){if(disposed||stop)return;frame=requestAnimationFrame(tick);if(now-lastDraw<1000/60-.3)return;lastDraw=now;const dt=clock.frame(now);
+ function tick(now){if(disposed||stop)return;frame=requestAnimationFrame(tick);if(now-lastDraw<1000/60-.3)return;lastDraw=now;view.beachDetail?.sample(now);const dt=clock.frame(now);
  if(!clock.paused)stepEcoCycle(dt,now);
  if(walk.enabled){if(!clock.paused)walk.step(dt,moveKeys);}
  else if(moveKeys.size&&!view.dragging)view.stepFly(dt,moveKeys,mode==='world'?view.garden?.land:null);

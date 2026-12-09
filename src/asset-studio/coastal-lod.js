@@ -188,6 +188,22 @@ function splitAlongPrincipalAxis(items,targetK,opts){
  return out;
 }
 
+function representativeBlades(blades,count){
+ const pool=blades.map(items=>({items,tip:items.at(-1),area:items.reduce((s,it)=>s+it.area,0),distance:Infinity}));
+ const selected=[];
+ while(selected.length<count){
+  const score=b=>b.area*(selected.length?b.distance:1);
+  const best=pool.reduce((a,b)=>score(a)>=score(b)?a:b);
+  selected.push(best.items);
+  pool.splice(pool.indexOf(best),1);
+  for(const b of pool){
+   const p=b.tip,q=best.tip;
+   b.distance=Math.min(b.distance,Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z));
+  }
+ }
+ return selected;
+}
+
 function clusterSpread(items){
  if(items.length<=1)return 0;
  let wSum=0,mx=0,my=0,mz=0;
@@ -254,6 +270,7 @@ export function fitCovarianceEllipsoids(asset,materials,seasonFor,compact=false)
  const roughOf=id=>matMap.get(id)?.roughness??0.7;
 
  let crownTop=0.5;
+ const fitted=compact==='fitted';
  const trunkSegments=[];
  const unitMap=new Map();
  const pA=new T.Vector3(),pB=new T.Vector3(),mid=new T.Vector3(),dir=new T.Vector3(),side=new T.Vector3(),norm=new T.Vector3();
@@ -270,7 +287,8 @@ export function fitCovarianceEllipsoids(asset,materials,seasonFor,compact=false)
   crownTop=Math.max(crownTop,pA.y,pB.y);
   const isWoody=stem.materialId==='pine-bark'||stem.materialId==='scrub-bark'||stem.materialId==='palm-trunk';
 
-  if(isWoody&&(rStem>=0.085||(part.joint?.parentId==='ground'&&!part.marks.length))){
+  const stalk=fitted&&/^(base|tip)-/.test(part.id);
+  if(stalk||(isWoody&&(rStem>=0.085||(part.joint?.parentId==='ground'&&!part.marks.length)))){
    mid.copy(pA).add(pB).multiplyScalar(0.5);
    dir.copy(pB).sub(pA);
    const span=Math.max(0.05,dir.length());
@@ -278,7 +296,7 @@ export function fitCovarianceEllipsoids(asset,materials,seasonFor,compact=false)
    const ref=Math.abs(dir.y)<0.9?new T.Vector3(0,1,0):new T.Vector3(1,0,0);
    side.crossVectors(dir,ref).normalize();
    norm.crossVectors(side,dir).normalize();
-   const s0=span*0.49,s1=rStem*0.72,s2=rStem*0.72;
+   const s0=span*0.49,s1=stalk?Math.max(.007,rStem*.74):rStem*.72,s2=s1;
    const sc=colorOf(stem.materialId);
    trunkSegments.push({
     center:[mid.x,mid.y,mid.z],
@@ -300,7 +318,8 @@ export function fitCovarianceEllipsoids(asset,materials,seasonFor,compact=false)
   if(asset.palm && pid.startsWith('petiole-')){
    // Pool neighbouring fans so the bounded far crown still covers every azimuth.
    const az=Math.atan2(pB.z-pA.z,pB.x-pA.x);
-   unitKey='fan-sector-'+(Math.round(az*5/(2*Math.PI))+5)%5;
+   const sectors=fitted?9:5;
+   unitKey='fan-sector-'+(Math.round(az*sectors/(2*Math.PI))+sectors)%sectors;
   }
   if(isShoot)unitKey='shoot-'+pid.slice(pid.indexOf('-')+1);
   const unit=getUnit(unitKey);
@@ -311,7 +330,7 @@ export function fitCovarianceEllipsoids(asset,materials,seasonFor,compact=false)
 
   // Contribute slender stem structure for herbaceous shoots, stolons, petioles, and shrub stems (without dwarfing foliage)
   const includeStem=(!isWoody&&rStem>0)||part.marks.some(mk=>mk.materialId==='myrtle-leaf'||mk.materialId==='rosemary-needle');
-  if(includeStem&&L>0.08&&!pid.startsWith('pad-')&&pid!=='crown'){
+  if(!stalk&&includeStem&&L>0.08&&!pid.startsWith('pad-')&&pid!=='crown'){
    const sc=colorOf(stem.materialId);
    for(const t of [0.25,0.55,0.85]){
     mid.copy(pA).lerp(pB,t);
@@ -344,7 +363,9 @@ export function fitCovarianceEllipsoids(asset,materials,seasonFor,compact=false)
     unit.bloomSeason??=seasonFor?.(mark.id);
     unit.blooms.push(...sampleMarkItems(mark,m,colorOf,roughOf,0.72));
    }else if(!seasonFor?.(mark.id)){
-    unit.veg.push(...sampleMarkItems(mark,m,colorOf,roughOf,1.0));
+    const items=sampleMarkItems(mark,m,colorOf,roughOf,1.0);
+    if(stalk)(unit.blades??=[]).push(items);
+    unit.veg.push(...items);
    }
    const rWorld=pA.fromArray(mark.root).addScaledVector(pB.fromArray(mark.axis),mark.length).applyMatrix4(m);
    crownTop=Math.max(crownTop,rWorld.y);
@@ -353,9 +374,9 @@ export function fitCovarianceEllipsoids(asset,materials,seasonFor,compact=false)
 
  const out=[...trunkSegments];
  const activeUnits=[...unitMap.values()].filter(u=>u.veg.length||u.plumes.length||u.blooms.length);
- const maxTotal=9;
+ const maxTotal=fitted?Math.max(12,Math.min(18,out.length+activeUnits.length*5)):9;
 
- // Allocate subdivisions conservatively so total ellipsoids per species stays <= 9
+ // Reserve room for reproductive details before subdividing foliage.
  const vegCandidates=[];
  const extraElls=[];
  for(const u of activeUnits){
@@ -373,7 +394,7 @@ export function fitCovarianceEllipsoids(asset,materials,seasonFor,compact=false)
   }
   if(u.plumes.length){
    if(out.length+extraElls.length+activeUnits.length<=maxTotal){
-    const pe=fitItemCluster(u.plumes,{spreadScale:1.12,minRadius:0.036,soft:0.52,crownTop,densityFloor:0.20,densityCeil:0.92});
+    const pe=fitItemCluster(u.plumes,{spreadScale:1.12,minRadius:fitted?.016:0.036,soft:0.52,crownTop,densityFloor:0.20,densityCeil:0.92});
     if(pe)extraElls.push({...pe,season:u.plumeSeason});
    }else if(!u.plumeSeason){
     vegItems=[...vegItems,...u.plumes];
@@ -384,17 +405,28 @@ export function fitCovarianceEllipsoids(asset,materials,seasonFor,compact=false)
 
  let remBudget=Math.max(vegCandidates.length,maxTotal-out.length-extraElls.length);
  let splitsLeft=Math.max(0,remBudget-vegCandidates.length);
- const compactCrown=compact&&crownTop<3;
- const shootSpread=compactCrown?.91:1.08;
+ const compactCrown=compact&&!fitted&&crownTop<3;
+ const shootSpread=fitted?.86:compactCrown?.91:1.08;
  for(const {u,vegItems} of vegCandidates){
-  // Keep each shoot and its seasonal plume distinct. Small distant crowns
-  // use one covariance per shoot instead of subdividing individual blades.
-  const wantSplit=!compactCrown&&splitsLeft>0&&(u.isFan||u.isStolon||u.isShoot||vegItems.length>=28)&&!u.isPad;
+  // Preserve the stalk and select real blades spanning the crown, rather
+  // than placing a single opaque lobe across the air between the leaves.
+  if(u.blades?.length){
+   const count=Math.min(5,u.blades.length,1+splitsLeft);
+   const blades=representativeBlades(u.blades,count);
+   splitsLeft-=blades.length-1;
+   for(const blade of blades){
+    if(out.length+extraElls.length>=maxTotal)break;
+    const e=fitItemCluster(blade,{spreadScale:1.16,minRadius:.014,soft:.33,crownTop,densityFloor:.42,densityCeil:1});
+    if(e)out.push(e);
+   }
+   continue;
+  }
+  const wantSplit=!compactCrown&&!(fitted&&u.isFan)&&splitsLeft>0&&(u.isFan||u.isStolon||u.isShoot||vegItems.length>=28)&&!u.isPad;
   const k=wantSplit?2:1;
   if(wantSplit)splitsLeft--;
   const opts={
-   spreadScale:u.isPad?1.72:u.isStolon?1.44:u.isFan?1.26:u.isShoot?shootSpread:1.34,
-   minRadius:0.032,
+   spreadScale:u.isPad?1.72:u.isStolon?1.44:u.isFan?(fitted?1.54:1.26):u.isShoot?shootSpread:1.34,
+   minRadius:fitted&&u.isShoot?.018:0.032,
    soft:u.isPad?0.34:u.isShoot?0.50:0.58,
    crownTop,
    densityFloor:u.isPad?0.85:u.isShoot?0.17:0.18,
@@ -437,7 +469,7 @@ function horizonHash(hx,hz,salt){
 
 // Deterministic 3D far-distance vegetation stand ellipsoids across 54x54 m tiles (active ~220–1150 m).
 // Matches true ecological zonation, heights, and aspect ratios of Tier 2 crowns (zero flat discs).
-export function horizonStandsForCell(land,hx,hz){
+export function horizonStandsForCell(land,hx,hz,continuous=false){
  if(!land||typeof land.environment!=='function')return [];
  const out=[];
  const sea=land.climate?.seaLevelOffset??0;
@@ -457,7 +489,9 @@ export function horizonStandsForCell(land,hx,hz){
  const muhlySpec=SPECIES_BY_ID.get('gulf-muhly');
  const broomsedgeSpec=SPECIES_BY_ID.get('broomsedge');
 
- const sub=9,step=HORIZON_TILE/sub;
+ // Sample the same foredune limit as the colony generator. A shorter
+ // spacing retains understory cover when individual stands dissolve.
+ const sub=continuous?12:9,step=HORIZON_TILE/sub;
  for(let sz=0;sz<sub;sz++)for(let sx=0;sx<sub;sx++){
   const idx=sz*sub+sx;
   const rx=horizonHash(hx,hz,(land.seed+idx*97+11)>>>0);
@@ -469,7 +503,7 @@ export function horizonStandsForCell(land,hx,hz){
   const pz=hz*HORIZON_TILE+(sz+0.12+0.76*rz)*step;
   const y=land.height(px,pz);
   const d=land.shoreDistance(px,pz);
-  if(y<sea-0.38||d<16.0)continue;
+  if(y<sea-0.38||d<(continuous?12.5:16.0))continue;
   const env=land.environment(px,pz,y);
   const patch=typeof land.nebkhaPatch==='function'?land.nebkhaPatch(px,pz):0.5;
   const yaw=rt*Math.PI*2;
