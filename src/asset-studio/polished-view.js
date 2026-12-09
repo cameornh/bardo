@@ -200,7 +200,7 @@ export class PolishedView{
     inverseProjection:u.inverseProjection??{value:new T.Matrix4()},
     skyColor:u.skyColor,underwater:u.submerged,traceWeight:{value:1},hasWater:{value:false},
     tint:{value:new T.Color()},finish:{value:new T.Vector4()},coating:{value:new T.Vector2()},floorColor:{value:new T.Color()}}});
-  this.createStrokes=()=>new T.ShaderMaterial({uniforms:{...this.material.uniforms,...strokeUniforms()},transparent:true,depthWrite:true,
+  this.createStrokes=()=>new T.ShaderMaterial({uniforms:{...this.material.uniforms,...strokeUniforms()},transparent:true,depthWrite:false,
    ...strokeShaders(project,lighting+waveHeight,boundary,optics)});
 
  }
@@ -210,6 +210,7 @@ export class PolishedView{
  }
  configure(mesh){
   const key=mesh.userData.shellKey, shell=this.geometries.get(key);
+  mesh.userData.backing.visible=!!this.strokes;
   if(this.strokes){
    this.used.add(key+'#strokes');
    if(!this.geometries.has(key+'#strokes'))this.geometries.set(key+'#strokes',opticStrokes(shell));
@@ -247,9 +248,13 @@ export class PolishedView{
   if(!this.geometries.has(shadowKey))this.geometries.set(shadowKey,polishedShell(shape,true));
   const mesh=new T.Mesh(this.geometries.get(key),this.material);mesh.layers.set(1);
   const shadow=new T.Mesh(this.geometries.get(shadowKey),this.material);shadow.layers.set(2);mesh.add(shadow);
+  // Establish continuous optical radiance and front depth before any fading
+  // strokes. As a child this follows the same visibility and capture passes.
+  const backing=new T.Mesh(this.geometries.get(key),this.material);
+  backing.layers.set(1);mesh.add(backing);mesh.userData.backing=backing;
   mesh.userData.polished={shape,material};mesh.userData.shellKey=key;this.configure(mesh);
-  mesh.onBeforeRender=(_r,_s,_c,_g,mat)=>{
-   if(mat!==mesh.material)return;
+  backing.onBeforeRender=mesh.onBeforeRender=(_r,_s,_c,_g,mat)=>{
+   if(mat!==mesh.material&&mat!==this.material)return;
    const u=mat.uniforms;u.traceWeight.value=mesh.userData.traceWeight??1;u.count.value=shape.primitives.length;u.localFromWorld.value.copy(mesh.parent.matrixWorld).invert();
    for(const [i,s] of shape.primitives.entries()){u.centres.value[i].set(s.center.x,s.center.y,s.center.z,Number(s.box));u.radii.value[i].copy(s.size);}
    u.tint.value.set(material.color);u.finish.value.set(material.metallic,material.ior,material.absorption,material.scattering);

@@ -40,3 +40,7 @@ html,body{margin:0;width:100%;background:#202a2e;color:#e6ecec;font:13px system-
 
 #asset-studio .studio-audition-buttons{display:flex;flex-wrap:wrap;gap:.35rem;margin:.45rem 0}
 #asset-studio #studio-sound-status:has(+ #studio-auditions),#asset-studio #studio-audition-result{float:none;display:block;font-variant-numeric:tabular-nums}
+
+/* A proportional digit must never wrap the footer and resize the live canvas. */
+#asset-studio #studio-time-label{flex:0 0 9ch;white-space:nowrap;font-variant-numeric:tabular-nums}
+#asset-studio #studio-play{min-width:8.5em}

@@ -150,3 +150,28 @@ export function bounceBench(){
  }
  return lib;
 }
+
+// Identical matte plaster in both rooms. Sun from the front reaches the
+// exposed floor or pool and reflected light travels back under the canopy.
+export function indirectBench(pool=false){
+ const lib=installEquipment(newStudioLibrary());
+ lib.world.groundMaterialId=pool?'water':'stone';lib.world.instances=[];
+ if(pool)lib.world.wind={speed:6.5,heading:28,turbulence:.12};
+ function slab(id,color,size,pos){
+  lib.materials.push(material(id,id,color,{metallic:0,roughness:.94,grainDepth:0,fleckAmount:0}));
+  const a=asset(id);a.id=id;
+  const p=part(id,[stamp('box','add',[0,0,0],size,id,0)]);
+  p.physics={fixed:true};a.parts=[p];lib.assets.push(a);
+  lib.world.instances.push({id,assetId:id,transform:{...transform(),position:pos}});
+ }
+ const white='#edece7';
+ slab('canopy',white,[1.6,.10,1.06],[0,1.64,-.24]);
+ slab('back-wall','#535457',[1.6,.88,.09],[0,.84,-1.24]);
+ if(pool){
+  for(const side of [-1,1])slab('rim-'+(side<0?'left':'right'),'#676865',[.09,.27,1.7],[side*1.51,-.09,.39]);
+ }else{
+  slab('vermilion','#fa3416',[.70,.06,.74],[-.76,.06,.74]);
+  slab('azure','#106bfa',[.70,.06,.74],[.76,.06,.74]);
+ }
+ return lib;
+}

@@ -55,6 +55,10 @@ export function strokeShaders(project,lighting,boundary,optics){
     }
     vec4 sampleColor=opticalSample(vWorld,vNormal);
     if(sampleColor.a==0.)gl_Position=vec4(2.,2.,2.,1.);
+    // Move the quad only in depth to cover its own curved backing.
+    // Nearby geometry still wins the depth test. No faded stroke writes Z.
+    float bias=min(.8*radius*length(modelMatrix[0].xyz),.1*gl_Position.w);
+    gl_Position.z+=projectionMatrix[3][2]*bias/(gl_Position.w-bias);
     strokeLight=sampleColor.rgb;
    }`,
   fragmentShader:`
@@ -63,7 +67,7 @@ export function strokeShaders(project,lighting,boundary,optics){
    void main(){
     float weight=exp(-.5*dot(footprint,footprint));
     if(weight<.085)discard;
-    gl_FragColor=vec4(strokeLight*(.94+.06*weight),smoothstep(.085,.49,weight));
+    gl_FragColor=vec4(strokeLight*(.94+.06*weight),smoothstep(.085,.65,weight));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
    }`

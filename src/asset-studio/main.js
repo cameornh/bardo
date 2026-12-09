@@ -58,9 +58,16 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  <header><label class="studio-test-label">Studio test<select id="studio-test">${studioTests.map(t=>'<option value="'+t.id+'">'+t.name+'</option>').join('')}</select></label><select id="studio-mode" aria-label="Workspace"><option value="world">World · place assets</option><option value="asset">Asset · sculpt / paint / animate</option></select><button id="studio-full-pause" aria-pressed="false" aria-keyshortcuts="P" title="Freeze or resume the entire scene (P)">Pause all</button><button id="studio-controls" aria-expanded="true">Hide controls</button><button id="studio-undo">Undo</button><button id="studio-redo">Redo</button><button id="studio-save">Save locally</button><button id="studio-export">Export library</button><button id="studio-import">Import library</button><input id="studio-file" type="file" accept="application/json,.json" hidden></header>
  <section class="studio-viewport"><canvas id="studio-canvas" aria-label="Asset studio 3D viewport" tabindex="0"></canvas><span id="studio-crosshair" aria-hidden="true" hidden>+</span><span id="studio-hover-material" hidden></span><div id="studio-hint">Left: active tool · right drag: orbit · middle drag: pan · wheel: zoom · F: frame placements</div>${sculptToolbar}<div class="studio-readouts"><div id="studio-notice" role="status" aria-live="polite"></div><div id="studio-comparison"></div><div id="studio-rates"></div></div></section>
  <aside>
- <fieldset id="studio-optics-panel"><legend>Glass and mirrors</legend>
- <label>Surface<select id="studio-optic-mode"><option value="shell">Polished shell</option><option value="strokes">Gaussian rays</option></select></label>
+ <fieldset id="studio-optics-panel"><legend>${test.lightStudy?'Indirect lighting':'Glass and mirrors'}</legend>
+ <label ${test.lightStudy?'hidden':''}>Surface<select id="studio-optic-mode" ><option value="shell">Polished shell</option><option value="strokes">Gaussian rays</option></select></label>
  <label><input type="checkbox" id="studio-bounce">Local bounced light</label>
+ <label ${test.id==='pool-bounce'?'':'hidden'}><input type="checkbox" id="studio-water-bounce" checked> Water reflection</label>
+ <label ${test.poolJets?'':'hidden'}>Ripple strength <output id="studio-ripple-label"></output><input type="range" id="studio-ripple" min="0" max="2" step=".05" value="1"></label>
+ <div id="studio-light-study" ${test.opticExperiment?'':'hidden'}>
+ <label>Sun intensity <output id="studio-direct-label"></output><input type="range" id="studio-direct" min="0" max="4" step=".05" value="${test.lightStudy?2:1}"></label>
+ <label>Sky fill <output id="studio-fill-label"></output><input type="range" id="studio-fill" min="0" max="2" step=".01" value="${test.lightStudy ? .1 : 1}"></label>
+ <label>Bounce gain <output id="studio-gain-label"></output><input type="range" id="studio-gain" min="0" max="12" step=".1" value="${test.id==='pool-bounce'?6:1}"></label>
+ </div>
  <small id="studio-optic-info"></small></fieldset>
  ${screenBlendControls}
  <fieldset><legend>Sound</legend><label class="studio-check"><input id="studio-sound" type="checkbox" checked> Enable studio sound</label><label>Volume<input id="studio-volume" type="range" min="0" max="100" step="1" value="60"></label><output id="studio-sound-status" aria-live="polite"></output>${test.auditions?`<div id="studio-auditions">${test.spaces?'<label>Listening space<select id="studio-space">'+test.spaces.map(s=>'<option value="'+s.id+'">'+escape(s.name)+'</option>').join('')+'</select></label>':''}<div class="studio-audition-buttons">${test.auditions.map(({label})=>'<button type="button">'+escape(label)+'</button>').join('')}</div><output id="studio-audition-result" aria-live="polite"></output></div>`:''}</fieldset>
@@ -90,9 +97,27 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  function applyOptics(){
   view.polished.setMode(optics.value);
   view.indirectOptics=bounce.checked;
-  $('optic-info').textContent=(view.polished.strokes?'GPU · rays per Gaussian':'GPU · rays per pixel')+(bounce.checked?' · CPU bounce paths':'');
+  view.reflectPool=$('water-bounce').checked;
+  $('water-bounce').disabled=!bounce.checked;
+  $('optic-info').textContent=test.lightStudy?(bounce.checked?'CPU · first bounce + GPU shading':'Direct light and sky only'):(view.polished.strokes?'GPU · rays per Gaussian':'GPU · rays per pixel')+(bounce.checked?' · CPU bounce paths':'');
  }
- optics.onchange=bounce.onchange=applyOptics;
+ function studyLights(){
+  if(!test.opticExperiment)return;
+  const [direct,fill,gain]=['direct','fill','gain'].map(id=>{
+   const v=Number($(id).value);$(id+'-label').value=v.toFixed(2)+'×';return v;
+  });
+  view.shadowUniforms.bounceStrength.value=gain;
+  view.uniforms.sunColor.value.setRGB(1.1,1.02,.88).multiplyScalar(direct);
+  if(test.lightStudy)view.uniforms.sunDirection.value.set(-.13,.82,1).normalize();
+  view.defaultEnvironment.forEach((v,i)=>{
+   view.baseEnvironment[i].copy(v).multiplyScalar(fill);
+   view.uniforms.environment.value[i].copy(view.baseEnvironment[i]);
+  });
+ }
+ $('ripple').oninput=()=>{$('ripple-label').value=Number($('ripple').value).toFixed(2)+'×';};
+ $('ripple').oninput();
+ for(const id of ['direct','fill','gain'])$(id).oninput=studyLights;
+ optics.onchange=bounce.onchange=$('water-bounce').onchange=applyOptics;
  applyOptics();
  const hover=bindMaterialHover(view,$('hover-material'));
  const fields=bindFieldTools($,{
@@ -529,6 +554,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  }else view.setLandscape(groundKind===1?sand.landscape:null,library);
  view.wetland?.weather.setMode(weatherMode);
  const atm=view.applyClimate(mode==='world'&&groundKind===1?library.world.climate:null,view.groundSurface,view.wetland?.weather??null);
+ studyLights();
  syncClimateUI(atm);
  view.sand=groundKind===1?sand:null;view.sea=groundKind===2||view.garden?sea:null;
  view.waterMaterial=view.garden?library.materials.find(m=>m.id==='water'):view.groundSurface;
@@ -1107,11 +1133,21 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    simulationTotal+=advanceIsland(physics,view,library.world.wind,remaining);
   }catch(e){playing=false;notice(e.message);}
  }
+ let lastPulse=-1;
  function tick(now){if(disposed||stop)return;frame=requestAnimationFrame(tick);if(now-lastDraw<1000/60-.3)return;lastDraw=now;const dt=clock.frame(now);
  if(!clock.paused)stepEcoCycle(dt,now);
  if(walk.enabled){if(!clock.paused)walk.step(dt,moveKeys);}
  else if(moveKeys.size&&!view.dragging)view.stepFly(dt,moveKeys,mode==='world'?view.garden?.land:null);
  if(!clock.paused){
+ if(test.poolJets&&view.sea&&(!physics||playing)){
+  const pulse=Math.floor(sea.time/.43);
+  if(pulse!==lastPulse){
+   lastPulse=pulse;
+   const gain=Number($('ripple').value);
+   const [x,z]=test.poolJets[pulse%test.poolJets.length];
+   if(gain>0)sea.ripple(x,z,.034*gain,false,2.4);
+  }
+ }
  if(gripCursor)updateSphere();if(physics){physics.motorEnabled=$('motors').checked;try{if(playing&&!physics.islandClock)simulationTotal+=physics.advance(dt);view.applyPhysics(physics);}catch(e){playing=false;notice(e.message);}$('physics-status').textContent=`CPU · Rapier WASM · ${view.garden?(view.garden.reeds.canopy?'canopy worker · ':'local canopy · '):''}${physics.islandClock?(physics.islandClock.perception?'Rust/WASM wildlife · ':'JS wildlife · '):''}${physics.bodies.size} bodies / ${physics.matter.count} loose parcels / ${physics.joints.length} body joints (${physics.broken} broken) / ${physics.structures.reduce((n,s)=>n+s.brokenBonds,0)} broken bonds / ${physics.structures.reduce((n,s)=>n+Math.max(0,s.bodies.size-1),0)} separated pieces / ${physics.colliderCount} colliders · ${physics.paintedHinges.count} painted hinges${physics.stand?.windWorld?' · wind samples ('+(physics.stand.windRunner?.active?'CPU worker':'CPU local')+'): '+physics.stand.windWorld.joints.length+' joints ('+physics.stand.windWorld.broken+' broken)':''}${physics.matter.meltedMass?' · '+physics.matter.meltedMass.toFixed(2)+' kg melted':''}\n${physics.time.toFixed(2)} s simulated · ${physics.lastStepMs.toFixed(2)} ms last step\nCarved proxy spacing ≤ ${physics.maxProxySpacing.toFixed(3)} m`;if(playing){time=physics.time%currentAsset().duration;$('time').value=time;$('time-label').textContent=time.toFixed(2)+' s';}}else {view.animate(0,false);if(view.sea){authoredWater.advance(sea);sea.advance(dt,authoredWater.collideDrop,sound.active?sound.authoredDrop:undefined);}if(view.sand){sandTime+=dt;view.sand.advance(dt,windAt(wind(),sandTime),view.groundSurface)};}
  }
  try{view.draw();}catch(e){stop=true;cancelAnimationFrame(frame);notice(e.message);return;}hover.update(now,playing||view.sea||view.sand);if(sound.active){try{sound.update(now,wind(),physics,!physics||playing);}catch(error){stopSound('Sound paused · '+error.message);}}frames++;if(now-rateAt>1000){fields.read(physics);$('comparison').textContent=physics&&test.readout?test.readout(physics):'';if(library.world.climate)syncClimateUI();$('rates').textContent=`${(frames*1000/(now-rateAt)).toFixed(1)} FPS · ${mode==='asset'?'Asset editor':'World preview'} · ${clock.paused?'All paused':Math.min(1,simulationTotal*1000/(now-rateAt)).toFixed(2)+'× physics'} · ${view.gaussianCount} surface splats · ${view.paintView.batches.reduce((n,b)=>n+b.rows.length,0)} painted details · ${view.implicitCount} implicit parts${baking?' · rebuilding surface':''}`;frames=0;simulationTotal=0;rateAt=now;}}
