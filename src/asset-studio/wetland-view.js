@@ -216,6 +216,10 @@ export class WetlandView{
   Object.assign(this.skyUniforms,this.clouds.uniforms);
   Object.assign(this.uniforms,this.clouds.uniforms,{marineHorizon:this.skyUniforms.skyHorizon, marineZenith:this.skyUniforms.skyZenith});
   this.sky=new T.Mesh(new T.SphereGeometry(4000,32,16),coastalSkyMaterial(this.skyUniforms));
+  if(view.beachDetail){
+   this.sky.material.defines={...this.sky.material.defines,ISLAND_HORIZON:1};
+   if(view.oceanView?.uniforms?.islandHorizon)view.oceanView.uniforms.islandHorizon.value=true;
+  }
   this.starlight=new CoastalStars(this.sky,this.skyUniforms);
   this.sky.renderOrder=-1000;
   this.sky.frustumCulled=false;
@@ -224,7 +228,7 @@ export class WetlandView{
 
   const bed=view.groundMaterial;
   const sandGradD=(SAND_METRES/SAND_SIDE*0.5).toFixed(5);
-  const makeTerrainMaterial=(isPatch)=>new T.ShaderMaterial({uniforms:this.uniforms,defines:{COASTAL_GROUND:1},
+  const makeTerrainMaterial=(isPatch)=>new T.ShaderMaterial({uniforms:this.uniforms,defines:{COASTAL_GROUND:1,...(view.beachDetail?{ISLAND_HORIZON:1}:{})},
    ...(isPatch?{polygonOffset:true,polygonOffsetFactor:1.0,polygonOffsetUnits:1.0}:{}),
    vertexShader:(isPatch?'#define SAND_PATCH\n':'')+wetlandGLSL+coastalFieldsGLSL+habitat+(isPatch?'':lattice)+'uniform int coastalOverlay;uniform bool clipWaves;uniform vec2 clipHeights;varying vec2 duneSlope;\n'+bed.vertexShader
     .replace('worldPosition=(modelMatrix*vec4(position,1.)).xyz;',isPatch
@@ -254,6 +258,11 @@ export class WetlandView{
      standCover=0.;`
      : `vec2 p0=landPoint();float h=landHeight(p0);
      float flatten=smoothstep(500.,1400.,abs(cameraPosition.y))*smoothstep(1100.,2800.,length(p0-landEye));
+     #ifdef ISLAND_HORIZON
+      // Sample the distant bed on a reference plane. The fragment stage
+      // writes the actual surveyed height back to the depth buffer.
+      flatten=smoothstep(55.,240.,cameraPosition.y)*smoothstep(300.,850.,length(p0-landEye));
+     #endif
      worldPosition=vec3(p0.x,h*(1.-flatten),p0.y);
      vec4 vPos=viewMatrix*vec4(worldPosition,1.);
      float vPad=max(gridStep.x,gridStep.y)*2.5+8.;
@@ -309,6 +318,9 @@ export class WetlandView{
     vec3 bedNormal=n;
     // Porous beach-sand van Genuchten (1980) capillary retention + wave-runup swash margin
     float dShore=vCoastalB.w;
+    #ifdef ISLAND_HORIZON
+     if(farMix>.0)dShore=mix(dShore,landShoreDist(p.xz),farMix);
+    #endif
     float tideFactor=max(.74+.26*exp(-max(0.,dShore)/24.),smoothstep(225.,270.,dShore));
     float localWT=coastalClimateA.x*tideFactor+coastalClimateA.y*(1.-exp(-max(0.,dShore)/42.));
     float swashMargin=.22*exp(-max(0.,dShore)/14.);
@@ -341,6 +353,17 @@ export class WetlandView{
      float reedCover=smoothstep(-.48,-.05,h)*(1.-smoothstep(.15,.65,h))*smoothstep(.45,.82,cfMoisture)*(1.-smoothstep(.35,.65,cfSalinity))*(.55+.75*farPatch);
      float foreduneCover=smoothstep(16.,22.,dShore)*smoothstep(.45,1.25,h)*(1.-smoothstep(4.5,6.2,h))*smoothstep(.12,.55,cfSaltSpray)*(1.-cfRosemaryInhibition*.8)*(.35+1.15*farPatch);
      float scrubCover=smoothstep(48.,64.,dShore)*smoothstep(.65,1.55,h)*(1.-smoothstep(.18,.52,cfSandMobility))*(1.-smoothstep(.25,.52,cfSaltSpray))*(.70+.85*farPatch);
+     #ifdef ISLAND_HORIZON
+      // Sparse ground-grid vertices straddle entire dune belts at altitude.
+      // Reconstruct cover from the local shoreline and elevation instead.
+      float dryBelt=smoothstep(.08,.8,h-localWT);
+      float island=smoothstep(11.,24.,dShore)*(1.-smoothstep(235.,270.,dShore));
+      float woodland=smoothstep(48.,91.,dShore)*dryBelt*island;
+      float marsh=(1.-dryBelt)*smoothstep(-.40,.02,h-localWT)*island;
+      reedCover=max(reedCover,marsh*(.7+.6*farPatch));
+      foreduneCover=max(foreduneCover,island*dryBelt*(1.-woodland)*(.28+.82*farPatch));
+      scrubCover=max(scrubCover,woodland*(.95+.46*farPatch));
+     #endif
      vec3 guildTint=(vec3(.15,.20,.08)*reedCover+vec3(.34,.36,.18)*foreduneCover+vec3(.12,.20,.10)*scrubCover)/max(.001,reedCover+foreduneCover+scrubCover);
      float herbRem=clamp((reedCover+foreduneCover)/max(.001,reedCover+foreduneCover+scrubCover),0.,1.);
      guildTint=mix(guildTint,guildTint*vec3(1.18,.95,.82),clamp(ecoStateB.x,0.,1.)*herbRem*.45);
@@ -349,6 +372,9 @@ export class WetlandView{
      guildTint=mix(guildTint,guildTint*vec3(.92,1.10,.94),clamp(ecoStateB.z,0.,1.)*herbRem*.28);
      float canopyTex=landNoise(wCoord/3.5);
      float totalCover=clamp((reedCover*.78+foreduneCover*.56+scrubCover*.88)*smoothstep(.14,.70,landNoise(wCoord/9.))*(.74+.42*canopyTex),0.,1.);
+     #ifdef ISLAND_HORIZON
+      totalCover=max(totalCover,clamp((.78*reedCover+.48*foreduneCover+scrubCover)*(.73+.27*canopyTex),0.,1.));
+     #endif
      base=mix(base,guildTint*(.82+.34*canopyTex),totalCover*.90*remote);
      float canopyBump=(landNoise(wCoord/2.4+vec2(.4,.0))-landNoise(wCoord/2.4-vec2(.4,.0)));
      float canopyBumpZ=(landNoise(wCoord/2.4+vec2(.0,.4))-landNoise(wCoord/2.4-vec2(.0,.4)));
@@ -359,6 +385,9 @@ export class WetlandView{
       vec3 ray=p-cameraPosition;float delta=0.;
       if(abs(ray.y)>.06)delta=clamp((h-p.y)/ray.y,-.05,.12);
       vec3 at=mix(vec3(p.x,h,p.z),p+delta*ray,smoothstep(500.,1400.,abs(cameraPosition.y)));
+      #ifdef ISLAND_HORIZON
+       at=mix(at,p+delta*ray,smoothstep(55.,240.,cameraPosition.y));
+      #endif
       vec4 d=projectionMatrix*viewMatrix*vec4(at,1.);
       gl_FragDepth=clamp(.5+.5*d.z/d.w,0.,1.);
      }vec2 finish=groundFinish(p.xz);`)
@@ -396,6 +425,9 @@ export class WetlandView{
       float contour=1.-smoothstep(.015,.045,abs(fract(h*2.)-.5));
       lit=mix(lit,coastalFieldRamp(v)*(.85-.32*contour),.82);
      }
+     #ifdef ISLAND_HORIZON
+      lit=mix(lit,hazeColor,smoothstep(4500.,9600.,camDist));
+     #endif
      vec3 groundColor=lit;`)});
   this.terrain=makeTerrainMaterial(false);
   this.shadowGrid=view.shadows?new CoastalShadowGrid(this.geometry,view.shadows.terrainShadowMat):null;

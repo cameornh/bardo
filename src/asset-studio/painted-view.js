@@ -7,6 +7,17 @@ import {markProfile,ribbonWidth,supportedMark} from './gaussian-marks.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
 
 const sections=10, lanes=[-1,0,1];
+const projectLobe=` vec4 c=modelViewMatrix*vec4(center,1.);float z=max(.03,-c.z);
+ vec3 jx=vec3(1.,0.,c.x/z)*(projectionMatrix[0][0]*viewport.x*.5/z);
+ vec3 jy=vec3(0.,1.,c.y/z)*(projectionMatrix[1][1]*viewport.y*.5/z);
+ vec3 px=vec3(dot(jx,A),dot(jx,B),dot(jx,C)),py=vec3(dot(jy,A),dot(jy,B),dot(jy,C));
+ float a=dot(px,px)+.18,b=dot(px,py),d=dot(py,py)+.18;
+ float mid=(a+d)*.5,delta=length(vec2((a-d)*.5,b)),theta=.5*atan(2.*b,a-d);
+ vec2 u=vec2(cos(theta),sin(theta)),v=vec2(-u.y,u.x);
+ uvG=position.xy*2.7;vec2 offset=u*sqrt(max(.1,mid+delta))*uvG.x+v*sqrt(max(.1,mid-delta))*uvG.y;
+ vec4 clip=projectionMatrix*c;clip.xy+=offset*2./viewport*clip.w;
+ gl_Position=c.z<-.03?clip:vec4(2.,2.,2.,1.);
+`;
 const vertex=`
 attribute vec2 lobe,profile;attribute vec3 root,axis,markUp,tint;attribute vec4 style,props;attribute float swing,highlight,retro;
 uniform vec2 viewport;
@@ -43,16 +54,7 @@ void main(){
   center=root+tangent*len*.5;
   A=mv*tangent*(len*.23);B=mv*side*(len*style.y*.46);C=mv*n*(len*style.y*.30);
  }
- vec4 c=modelViewMatrix*vec4(center,1.);float z=max(.03,-c.z);
- vec3 jx=vec3(1.,0.,c.x/z)*(projectionMatrix[0][0]*viewport.x*.5/z);
- vec3 jy=vec3(0.,1.,c.y/z)*(projectionMatrix[1][1]*viewport.y*.5/z);
- vec3 px=vec3(dot(jx,A),dot(jx,B),dot(jx,C)),py=vec3(dot(jy,A),dot(jy,B),dot(jy,C));
- float a=dot(px,px)+.18,b=dot(px,py),d=dot(py,py)+.18;
- float mid=(a+d)*.5,delta=length(vec2((a-d)*.5,b)),theta=.5*atan(2.*b,a-d);
- vec2 u=vec2(cos(theta),sin(theta)),v=vec2(-u.y,u.x);
- uvG=position.xy*2.7;vec2 offset=u*sqrt(max(.1,mid+delta))*uvG.x+v*sqrt(max(.1,mid-delta))*uvG.y;
- vec4 clip=projectionMatrix*c;clip.xy+=offset*2./viewport*clip.w;
- gl_Position=c.z<-.03?clip:vec4(2.,2.,2.,1.);
+${projectLobe}
  extent=max(length(mv*tangent)*len*.18,length(mv*across)*width*.9);
  norm=normalize(transpose(inverse(mat3(modelMatrix)))*n);world=(modelMatrix*vec4(center,1.)).xyz;
  base=tint*(.72+.28*t+.08*(1.-abs(lane)));
@@ -170,6 +172,23 @@ function* strokeBatches(owned){
     #include <colorspace_fragment>
    }`,transparent:true,depthWrite:true,side:T.DoubleSide,forceSinglePass:true});
   this.material.name='Studio painted Gaussian attachments';
+ }
+ budgetMaterial(){
+  // Share the same projection, per-pixel depth, lighting and fog as paint.
+  return new T.ShaderMaterial({uniforms:this.material.uniforms,fragmentShader:this.material.fragmentShader,
+   transparent:true,depthWrite:true,side:T.DoubleSide,forceSinglePass:true,vertexShader:`
+    attribute vec3 root,axis,sideAxis,markUp,tint;
+    attribute vec4 props;attribute float retro;uniform vec2 viewport;
+    varying vec2 uvG;varying vec3 world,norm,base;varying vec4 finish;varying float extent,softDab;flat varying float vRetro;
+    void main(){
+     mat3 mv=mat3(modelViewMatrix);
+     vec3 center=root,A=mv*axis,B=mv*sideAxis,C=mv*markUp;
+     ${projectLobe}
+     extent=max(length(A),length(B));softDab=0.;
+     vec3 normalW=transpose(inverse(mat3(modelMatrix)))*markUp;
+     norm=normalW/max(1e-10,length(normalW));world=(modelMatrix*vec4(center,1.)).xyz;
+     base=tint;finish=props;vRetro=retro;
+    }`});
  }
  clear(){this.clearPreview();for(const b of this.batches){
   b.sweep.dispose();b.proxy?.geometry.dispose();b.proxy?.shader.dispose();

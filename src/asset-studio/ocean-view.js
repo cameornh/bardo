@@ -25,7 +25,7 @@ export class OceanView{
   this.scene=scene;this.bands=WAVE_BANDS.map(()=>({height:waveTexture(),slope:waveTexture()}));
   this.foamTexture=waveTexture();this.breakingTexture=waveTexture();
   fillFoamDetail(this.foamTexture.image.data,N);
-  this.uniforms={environment,
+  this.uniforms={environment,islandHorizon:{value:false},
    coastalSolarY:{value:1},marineShadow:{value:null},cloudDriftKm:{value:new THREE.Vector2()},moonDir:{value:new THREE.Vector3()},moonParams:{value:new THREE.Vector4()},marineSun:{value:new THREE.Vector3()},marineFlash:{value:0},marineSkyShift:{value:new THREE.Vector2()},marineSky:{value:null},marineMirrorDepth:{value:null},marineHorizon:{value:new THREE.Color()},marineZenith:{value:new THREE.Color()},
    windWhitecaps:{value:0},foamHistory:{value:this.foamTexture},breakingCoverage:{value:this.breakingTexture},seaLife:{value:new THREE.Vector4()},surfaceDrift:{value:new THREE.Vector2()},
    sunDirection:sunDirection??{value:new THREE.Vector3(-.6,1,.5).normalize()},
@@ -51,7 +51,7 @@ export class OceanView{
   geometry.setAttribute('spacing',new THREE.BufferAttribute(spacing,1));
   const material=new THREE.ShaderMaterial({uniforms:this.uniforms,side:THREE.DoubleSide,
    vertexShader:wave+`
-   varying vec3 surface;uniform bool finiteBed;
+   varying vec3 surface;uniform bool finiteBed,islandHorizon;
    #ifdef BREAKING_GRID
    ${breakerVertex}
    #else
@@ -67,9 +67,9 @@ export class OceanView{
     surface.y=surfaceHeight(surface.xz,spacing);referenceXZ=surface.xz;dxOffset=vec3(0.);dzOffset=vec3(0.);sheetDetail=0.;
     #endif
     vec4 clip=projectionMatrix*viewMatrix*vec4(surface,1.);
-    gl_Position=finiteBed?clip:vec4(clip.xy,min(clip.z,clip.w*.9999997),clip.w);}`,
+    gl_Position=finiteBed&&!islandHorizon?clip:vec4(clip.xy,min(clip.z,clip.w*.9999997),clip.w);}`,
    fragmentShader:'#define MARINE_ENVIRONMENT\n'+wave+lighting+medium+cloudSkyGLSL+cloudShadowGLSL+'uniform float coastalSolarY;\n'+interfaceOptics+coastalRippleOptics+coastalSeaOptics+`varying vec3 surface;
-   uniform vec4 ecoWater,weatherWater;
+   uniform bool islandHorizon;uniform vec4 ecoWater,weatherWater;
    uniform float hazeDensity;
    varying vec3 dxOffset,dzOffset;
    varying vec2 referenceXZ;varying float sheetDetail;
@@ -106,6 +106,14 @@ export class OceanView{
      }
     }
     float span=max(length(dFdx(surface.xz)),length(dFdy(surface.xz)));
+    if(islandHorizon&&finiteBed){
+     // Beyond the simulation grid the repeating wave slopes alias into
+     // long parallel streaks. Filter their contrast by the pixel footprint.
+     float unresolved=smoothstep(.85,8.,span);
+     n=normalize(mix(n,vec3(0.,1.,0.),.91*unresolved));
+     slope*=1.-.91*unresolved;
+     air*=1.-unresolved;
+    }
     if(coastalWater.x>.5){
      vec2 roller=projectedRoller(surface.xz,span);
      vec2 face=vec2(.422618,.906308)*roller.x*(1.-sheetDetail);
@@ -116,7 +124,16 @@ export class OceanView{
     }
     vec3 radiance=opticalSurface(surface,n,-1.,air);
     if(coastalWater.x>.5){
-     radiance=seaRadiance(radiance,surface,slope,dShore,span,air,n);
+     vec3 aerated=seaRadiance(radiance,surface,slope,dShore,span,air,n);
+     // A repeating patch of whitecaps becomes visible across many kilometres.
+     // Keep the shore break, integrate offshore flecks into broad wind patches.
+     float distant=islandHorizon?smoothstep(140.,720.,path)*smoothstep(12.,95.,-dShore):0.;
+     if(distant>0.){
+      float windPatch=cwNoise((surface.xz-surfaceDrift)*.007);
+      vec3 diffuseSea=env(vec3(0.,1.,0.),1.)+sunColor*cloudBeam(surface);
+      radiance+=diffuseSea*windWhitecaps*(.18+.44*windPatch)*distant;
+     }
+     radiance=mix(aerated,radiance,distant);
      float swaleZone=smoothstep(24.,46.,dShore)*(1.-smoothstep(195.,235.,dShore));
      float eut=clamp(ecoWater.y,0.,1.);
      vec3 swaleCol=mix(vec3(.86,.84,.68),vec3(.74,.86,.58),eut);
@@ -125,6 +142,7 @@ export class OceanView{
     }
     // Blend only the very long atmospheric sight paths into the sky at the horizon.
     float haze=1.-exp(-path*(coastalWater.x>.5?.00020*max(1.,hazeDensity):.000085));
+    if(islandHorizon&&finiteBed)haze=mix(haze,1.,smoothstep(4800.,9800.,path));
     gl_FragColor=vec4(mix(radiance,skyColor,haze),1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>

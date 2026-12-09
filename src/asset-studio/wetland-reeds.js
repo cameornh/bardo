@@ -3,6 +3,8 @@ import {columnGLSL} from './coastal-water-column.js';
 import {seasonalMarks,plantWindow,growthOnDay,seasonVertex} from './coastal-phenology.js';
 import {coastalDustGLSL} from './coastal-brush.js';
 import * as T from 'three';
+import {pixelScale} from './gaussian-budget.js';
+import {crownSource,crownCut,writeCrownCuts} from './crown-budget.js';
 import {crownFootprint,fitStands} from './stand-lod.js';
 import {ReedTransparency} from './reed-transparency.js';
 import {waveHeight} from './wave-surface.js';
@@ -404,9 +406,13 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false){
    #else
     float blend=t12*tOut*max(.08,quadLod.z);
     vSoft=quadLod.w;
+    if(continuousCanopy&&skin.w<-.5){blend=t01*tOut*skin.x;vSoft=skin.y;}
    #endif
    if(blend<=.001){gl_Position=vec4(2.,2.,2.,1.);return;}
    vec3 world=position,axis=along,width=sideways*widthGrow;float size=growthPose.x;
+   #if REED_LOD == 2
+    if(continuousCanopy&&skin.w<-.5)world=leafRoot.xyz;
+   #endif
    if(projectionMatrix[3][3]<.5&&abs(projectionMatrix[0][2])<.01&&abs(projectionMatrix[1][2])<.01){
     vec4 siteV=viewMatrix*vec4(site.xyz,1.);
     float siteRad=4.2*size+1.8;
@@ -883,8 +889,17 @@ export class WetlandReeds{
    if(!instancedReed(a))continue;
    const meta=this.speciesMeta[variant];
    for(let lod=0;lod<3;lod++){
-    const geo=crownGeometry(a,materials,lod,this.curves&&usesCoastalCurves(a)?this.curves:null,this.detail?'fitted':this.balanced);
-    if(lod===2&&this.detail&&geo.attributes.foliageOptics)meta.footprint=crownFootprint(geo);
+    // Fit the Gaussian hierarchy from the complete authored strokes, including
+    // secondary leaves. The closest render can still use its animated sweeps.
+    const fit=this.detail&&lod===1;
+    const geo=lod===2&&meta.source?horizonQuadGeometry():crownGeometry(a,materials,fit?0:lod,
+     !fit&&this.curves&&usesCoastalCurves(a)?this.curves:null,this.balanced);
+    if(fit&&geo.attributes.position.count){
+     meta.source=crownSource(geo);
+     meta.footprint=crownFootprint(geo,true);
+     geo.dispose();continue;
+    }
+    if(lod===2&&this.detail&&!meta.source)meta.footprint=crownFootprint(geo);
     const hasCoreSibling=lod===0&&geo.userData.primaryIndexCount>0&&geo.userData.primaryIndexCount<geo.userData.fullIndexCount;
     const mesh=new T.Mesh(geo,null);
     mesh.userData={variant,subVariant:0,hasSub:false,lod,hasCoreSibling,conform:meta.conform,activeVisible:true,minRootY:-Infinity,fullCount:0,rootYs:null};
@@ -1093,6 +1108,9 @@ export class WetlandReeds{
   // earlier. Camera speed still modulates them independently.
   const speedScale=cameraCoarseningFactor(this.smoothSpeed)*(this.detail?100/this.detail.distance:this.balanced?2.8:1);
   const pad=this.balanced?1.5*speedScale:2.5;
+  const pixels=this.detail?pixelScale(view,eye)/cameraCoarseningFactor(this.smoothSpeed):0;
+  const pixelBucket=Math.round(pixels/12);
+  if(this.pixelBucket!==pixelBucket){this.pixelBucket=pixelBucket;this.signature=undefined;}
   this.uniforms.lodSpeedScale.value=speedScale;
   // The inner tiles contain every individual crown through 120 metres.
   const minRange=this.detail?Math.min(115,1.15*this.detail.distance):0;
@@ -1149,7 +1167,7 @@ export class WetlandReeds{
   const gridMoved=this.lastRootX!==camera.x||this.lastRootZ!==camera.z;
   this.lastRootX=camera.x;
   this.lastRootZ=camera.z;
-  const withinPad=this.balanced&&Math.hypot(current[12]-last[12],current[13]-last[13],current[14]-last[14])<.45&&
+  const withinPad=this.balanced&&Math.hypot(current[12]-last[12],current[13]-last[13],current[14]-last[14])<(this.detail ? .62 : .45)&&
    Math.hypot(current[8]-last[8],current[9]-last[9],current[10]-last[10])<.019;
   const sameView=!moved&&this.signature!==undefined&&this.lastSpeedBucket===speedBucket&&this.lastSlotsKey===slotsKey&&
     this.lastDmgSig===dmgSig&&this.lastClimateKey===climateKey&&(sameCamera||withinPad&&!publish)&&eye.projectionMatrix.equals(this.lastUpdateProj);
@@ -1195,7 +1213,7 @@ export class WetlandReeds{
   const hasHorizonMesh=this.group.children.some(m=>m.userData.horizon);
   const hx0=Math.floor(camera.x/HORIZON_TILE),hz0=Math.floor(camera.z/HORIZON_TILE);
   const hRad=Math.ceil((horizonMax+12)/HORIZON_TILE);
-  if(hasHorizonMesh&&typeof land.environment==='function'&&camera.y<950&&camera.y>-120){
+  if(hasHorizonMesh&&typeof land.environment==='function'&&camera.y<(this.detail?1155:950)&&camera.y>-120){
    for(let j=-hRad;j<=hRad;j++)for(let i=-hRad;i<=hRad;i++){
     const x=hx0+i,z=hz0+j;
     this.bounds.min.set(x*HORIZON_TILE-4,-4,z*HORIZON_TILE-4);this.bounds.max.set((x+1)*HORIZON_TILE+4,18,(z+1)*HORIZON_TILE+4);
@@ -1214,7 +1232,7 @@ export class WetlandReeds{
   const macroHash=fnvTiles(macroKeep),horizonHash=fnvTiles(horizonKeep);
   const signature=[camera.x,camera.y,camera.z].map(v=>Math.floor(v)).join(',')+'/'+dirQuant+'/'+fnvTiles(keep)+'/'+macroHash+'/'+horizonHash+'/'+speedBucket+'/'+slotsKey+'/'+dmgSig+'/'+climateKey;
   if(signature===this.signature){
-   // Membership is quantized to a metre, but the rendered grid slides
+   // Membership is quantized, but the rendered grid slides
    // continuously under the camera. Keep its root offsets in sync.
    if(windChanged)refreshCanopy(this,land,windDmgByVar,stand);
    refreshReedRoots(this.group.children,rootHeight,false);
@@ -1324,7 +1342,7 @@ export class WetlandReeds{
    }
    const meta=this.speciesMeta[variant];
    const specMax=meta.specMax,conform=meta.conform,ranges=meta.ranges;
-   const rows=[];let minDist=Infinity;
+   let rows=[];let minDist=Infinity;
    const visit=s=>{
     const d=Math.hypot(s.x-camera.x,s.y-camera.y,s.z-camera.z);
     const eff=d*speedScale;
@@ -1334,10 +1352,14 @@ export class WetlandReeds{
      else{if(eff>=ranges.d01Hi+pad)return;}
     }
     else if(lod===1){if(eff<=ranges.d01Lo-pad||eff>=ranges.d12Hi+pad)return;}
-    else{if(eff<=ranges.d12Lo-pad||d>=Math.max(specMax,minRange)+2.5)return;}
+    else{if(eff<=(meta.source?ranges.d01Lo:ranges.d12Lo)-pad||d>=Math.max(specMax,minRange)+2.5)return;}
     if(!this.placedSet.has(s)&&!inView(s.x,s.y+meta.halfH*s.size,s.z,meta.radius*s.size,d))return;
     if(d<minDist)minDist=d;
     s._successionScale=this.placedSet.has(s)?1:crownScale(this.succession,SPECIES_BY_ID.get(s.speciesId)?.guild,s.x,s.z);
+    if(lod===2&&meta.source){
+     const span=Math.max(.12,meta.radius-.35)*s.size*s._successionScale;
+     s._cut=crownCut(meta.source,span*pixels/Math.max(.1,d),d/Math.max(specMax,minRange));
+    }
     rows.push(s);
    };
    for(const s of nearByVar[variant])visit(s);
@@ -1352,6 +1374,12 @@ export class WetlandReeds{
     r._sy=r.y+(d?d.dy:(summary?.dropY??(sandVer>0?activeSand.offset(r.x,r.z):0)));
    }
    if(rows.length>1)rows.sort((a,b)=>a._sy-b._sy);
+   // Sort roots once, then expand into contiguous runs of instances. The
+   // same per-site terrain contact and pose apply to every lobe in a run.
+   if(lod===2&&meta.source){
+    const sites=rows;rows=[];
+    for(const site of sites)for(let k=0;k<site._cut.length;k++)rows.push(site);
+   }
    if(!g.attributes.site||g.attributes.site.count<rows.length){
     const capacity=2**Math.ceil(Math.log2(Math.max(16,rows.length)));
     g.setAttribute('site',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4));
@@ -1366,6 +1394,7 @@ export class WetlandReeds{
     mesh.userData.rootYs=new Float32Array(Math.max(16,rows.length));
    }
    g.attributes.rootDelta.needsUpdate=true;
+   if(lod===2&&meta.source)writeCrownCuts(g,rows);
    mesh.userData.rootSites=rows;
    const rootYs=mesh.userData.rootYs;
    let minRootY=Infinity;
@@ -1376,6 +1405,12 @@ export class WetlandReeds{
     const summary=r._summary;
     const sy=r._sy;
     rootYs[j]=sy;
+    if(j&&r===rows[j-1]){
+     const a=g.attributes;
+     a.rootDelta.array[j]=a.rootDelta.array[j-1];
+     copySite(a.site,j);copySite(a.growthPose,j);copySite(a.siteTrait,j);copySite(a.siteSlope,j);
+     continue;
+    }
     g.attributes.rootDelta.setX(j,conform>.01?0:rootHeight(r,lod));
     if(sy<minRootY)minRootY=sy;
     g.attributes.site.setXYZW(j,r.x,sy,r.z,r.yaw);
@@ -1486,6 +1521,7 @@ export class WetlandReeds{
         }
        }
        vec3 world=position,axis=along,width=sideways;
+       ${withSkin?'':'if(skin.w<-.5)world=leafRoot.xyz;'}
        float growth=organGrowth(foliageOptics.w,site.xz);
        if(growth<=.001){gl_Position=vec4(2.,2.,2.,1.);return;}
        axis*=growth;width*=growth;
@@ -1564,7 +1600,7 @@ export class WetlandReeds{
      continue;
     }
     const minDist=mesh.userData.minDist??0;
-    if(minDist>maxDistWorld+6.0||(nearShadow&&mesh.userData.lod===2)){
+    if(minDist>maxDistWorld+6.0||(nearShadow&&!this.detail&&mesh.userData.lod===2)){
      mesh.visible=false;saved.push({mesh,visible:true});
      continue;
     }
@@ -1594,6 +1630,11 @@ export class WetlandReeds{
   dispose(){this.clear();this.poses.dispose();this.angles.dispose();this.transparency.dispose();this.shadowMaterials?.forEach(m=>m.dispose());this.group.removeFromParent();}
  }
 
+function copySite(attr,j){
+ const a=attr.array,i=4*j;
+ a[i]=a[i-4];a[i+1]=a[i-3];a[i+2]=a[i-2];a[i+3]=a[i-1];
+}
+
 function writeCanopyPose(g,j,r,land,windDmg,specMax){
  const summary=r._summary,d=r._disturbed;
  const wExp=r._windExp??(r._windExp=(land.windExposure?land.windExposure(r.x,r.z):1.0));
@@ -1615,6 +1656,10 @@ function refreshCanopy(reeds,land,damage,stand){
   const g=mesh.geometry,limit=reeds.speciesMeta[variant].specMax;
   for(let j=0;j<rootSites.length;j++){
    const r=rootSites[j];
+   if(j&&r===rootSites[j-1]){
+    copySite(g.attributes.growthPose,j);copySite(g.attributes.siteTrait,j);
+    continue;
+   }
    r._summary=stand?.crownSummary?.(r.id);
    writeCanopyPose(g,j,r,land,damage?.[variant],limit);
   }
@@ -1630,6 +1675,10 @@ function refreshReedRoots(meshes,sample,driftOnly){
   let dirty=false;
   for(let j=0;j<rootSites.length;j++){
    const site=rootSites[j];
+   if(j&&site===rootSites[j-1]){
+    if(delta.array[j]!==delta.array[j-1]){delta.array[j]=delta.array[j-1];dirty=true;}
+    continue;
+   }
    // The last ring sampling wind transport ends at 67.5 m plus
    // half a grid cell of snap. Beyond it all three vertices are dry.
    if(driftOnly&&sample.outsideDrift(site))continue;

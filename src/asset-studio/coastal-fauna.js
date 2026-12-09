@@ -1,3 +1,4 @@
+import {pixelScale,reduceActors} from './gaussian-budget.js';
 import {findDuneRefuge} from './coastal-dune-broods.js';
 import {swaleWater,growJuvenile} from './coastal-swales.js';
 import {anchorSnail,returnSnailShell} from './coastal-periwinkles.js';
@@ -2397,7 +2398,7 @@ function flightFeathers(out, a, dens, wx, wy, wz, tx, ty, tz, fx, fz, chord) {
 
 const birdPrimitives={ellipsoid:pushEllipsoid,span:pushSpanEllipsoid,segment:pushSegment,foot:webbedFoot,primaries:flightFeathers};
 
-export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null, record = null, detailDistance = 1) {
+export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null, record = null, detailDistance = 1, focalPixels = 0) {
  out.length = 0;
  if (!sim?.agents?.length && !sim?.carcasses?.length && !sim?.sectorRecords?.size) return out;
  const maxD2 = maxDist * maxDist;
@@ -2490,7 +2491,11 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   // Translate the complete pose together (including joint positions in world
   // space). Seat the interpolated pose against the bed before presentation.
   const first=out.length;
-  drawAnimal(a,out,sim,dist/detailDistance,vis,fade,cameraPos,displayBed,groundContact);
+  // Avoid generating invisible toes and feathers on subpixel animals. Base
+  // the source pose on projected size, so large animals retain them longer.
+  const size=Math.max(.01,a.len||0,a.width||0,a.wingSpan||0,a.height||0);
+  const sourceDistance=focalPixels?dist*150/(focalPixels*size):dist/detailDistance;
+  drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact);
   let position=a;
   if(interpolate){
    const x=(rawA.prevSimX-a.x)*lag,y=(rawA.prevSimY-a.y)*lag,z=(rawA.prevSimZ-a.z)*lag;
@@ -3513,14 +3518,17 @@ export class CoastalFaunaView {
   const clock=physics?.islandClock;
   this.sim.poseLag=clock?.wildlifeStride?1-clock.animalSteps/clock.wildlifeStride:0;
   this.hover.reset();
-  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,
-   this.view.beachDetail?Math.sqrt(this.view.beachDetail.distance/40):1);
+  const focalPixels=this.view.beachDetail&&pos?pixelScale(this.view,camera):0;
+  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,1,focalPixels);
 
+  // Keep the full pose for contact and hover. Only compact the drawing stream.
+  const drawRows=focalPixels?reduceActors(this.ellipsoids,this.hover.owners,pos,
+   focalPixels,this.compactRows??=[]):this.ellipsoids;
   let oCount = 0;
   let sCount = 0;
   const forward = camera?.getWorldDirection?.(this.softForward);
-  for (let i = 0; i < this.ellipsoids.length; i++) {
-   const e = this.ellipsoids[i];
+  for (let i = 0; i < drawRows.length; i++) {
+   const e = drawRows[i];
    if (e.soft >= 0.42) {
     if (sCount < MAX_SOFT_FAUNA_ELLIPSOIDS) {
      this.softIndices[sCount] = i;
@@ -3528,17 +3536,17 @@ export class CoastalFaunaView {
      // Camera translation adds the same depth offset to every center.
      if (forward) this.softDepth[sCount] = forward.x*e.cx + forward.y*e.cy + forward.z*e.cz;
      sCount++;
-    } else this.hover.owners[i]=undefined;
+    } else if(drawRows===this.ellipsoids)this.hover.owners[i]=undefined;
    } else if (oCount < MAX_FAUNA_ELLIPSOIDS) {
     uploadEllipsoidInstance(this.skinBuffers, oCount++, e);
-   } else this.hover.owners[i]=undefined;
+   } else if(drawRows===this.ellipsoids)this.hover.owners[i]=undefined;
   }
 
   // Three sorts meshes, but the translucent bodies share one instanced draw.
   // Reorder only the upload so picking still indexes the original animal ranges.
   if (forward && sCount > 1) this.softOrder.subarray(0,sCount).sort(this.farFirst);
   for (let i = 0; i < sCount; i++) {
-   uploadEllipsoidInstance(this.softSkinBuffers, i, this.ellipsoids[this.softIndices[this.softOrder[i]]]);
+   uploadEllipsoidInstance(this.softSkinBuffers, i, drawRows[this.softIndices[this.softOrder[i]]]);
   }
   updateFaunaInstances(this.mesh, oCount);
   updateFaunaInstances(this.softMesh, sCount);

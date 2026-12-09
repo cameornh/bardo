@@ -1,3 +1,4 @@
+import {pixelScale,reduceProps} from './gaussian-budget.js';
 import {SettledEdits} from './settled-edits.js';
 import {sandGrip,sandSupport} from './sand-support.js';
 import {entrain} from './coastal-bubbles.js';
@@ -2229,6 +2230,8 @@ export class CoastalPropsView {
    }
   }
   camera.updateMatrixWorld();
+  const scale=this.view.beachDetail?pixelScale(this.view,camera):0;
+  if(scale!==this.lastScale){this.signature=undefined;this.lastScale=scale;}
   if (
    this.signature !== undefined &&
    camera.matrixWorld.equals(this.lastCamWorld) &&
@@ -2276,7 +2279,8 @@ export class CoastalPropsView {
   for(const key of displaced)includeTile(...key.split(',').map(Number));
   camera.getWorldDirection(this.camDir);
   const dirQuant = [Math.round(this.camDir.x * 16), Math.round(this.camDir.y * 16), Math.round(this.camDir.z * 16)].join(',');
-  const sig = [Math.floor(ex), Math.floor(ey), Math.floor(ez)].join(',') + '/' + dirQuant + '/' + keep.map(t => t.key).join('|') + '/' + land.seed;
+  const quant=scale?4:1;
+  const sig = [Math.floor(ex*quant), Math.floor(ey*quant), Math.floor(ez*quant)].join(',') + '/' + dirQuant + '/' + keep.map(t => t.key).join('|') + '/' + land.seed;
   if (sig === this.signature) {
    refreshGrass(this.mesh,this.ecology,land,water);
    refreshGrass(this.softMesh,this.ecology,land,water);
@@ -2310,8 +2314,8 @@ export class CoastalPropsView {
   const n4x = p4.normal.x, n4y = p4.normal.y, n4z = p4.normal.z, c4 = p4.constant;
   const n5x = p5.normal.x, n5y = p5.normal.y, n5z = p5.normal.z, c5 = p5.constant;
 
-  const rows = [];
-  const softRows = [];
+  let rows = [];
+  let softRows = [];
   const items = [];
   this.movingRows=[];
   for (const {key,tile} of keep) {
@@ -2324,7 +2328,8 @@ export class CoastalPropsView {
    for (const e of tile.ellipsoids) {
     const dx = e.cx - ex, dy = e.cy - ey, dz = e.cz - ez;
     const motionPad=e.movingPart?MAX_SWASH_TRAVEL:0;
-    const lim = Math.abs(e.maxRange) + 2 + motionPad;
+    const range=scale&&e.maxRange>0?Math.max(e.maxRange,Math.min(PROP_MAX_DIST,(e.anchor?.r??e.boundR)*scale*.62)):Math.abs(e.maxRange);
+    const lim = range + 2 + motionPad;
     const d2 = dx * dx + dy * dy + dz * dz;
     if (d2 > lim * lim) continue;
     const pad = motionPad + e.boundR + Math.max(1.5, Math.sqrt(d2) * 0.14);
@@ -2337,7 +2342,7 @@ export class CoastalPropsView {
      n5x * e.cx + n5y * e.cy + n5z * e.cz + c5 < -pad
     ) continue;
     if(e.movingPart){
-     this.movingRows.push(e.movingPart);
+     this.movingRows.push(range>e.maxRange?{...e.movingPart,source:{...e,maxRange:range}}:e.movingPart);
      if(e.anchor?.wrackBank&&d2<(FROND_RANGE+motionPad+2)**2){
       for(const part of wrackFronds(e)){
        if(d2<(part.source.maxRange+motionPad+2)**2)this.movingRows.push(part);
@@ -2345,13 +2350,18 @@ export class CoastalPropsView {
      }
     }
     else if (e.maxRange < 0) softRows.push(e);
-    else rows.push(e);
+    else rows.push(range>e.maxRange?{...e,maxRange:range}:e);
    }
    for (const it of tile.items) {
     if (Math.hypot(it.x - ex, it.z - ez) <= 55+(it.load?MAX_SWASH_TRAVEL:0)) items.push(it);
    }
   }
   this.visibleItems = items;
+  if(scale){
+   rows=reduceProps(rows,eye,scale);
+   softRows=reduceProps(softRows,eye,scale);
+   this.movingRows=reduceProps(this.movingRows,eye,scale,true);
+  }
   for(const part of this.movingRows)rows.push(part.source);
   uploadPropRows(this.mesh, rows);
   this.updateWash(land,sandTerrain,true);

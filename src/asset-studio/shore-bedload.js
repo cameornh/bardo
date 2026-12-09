@@ -138,6 +138,14 @@ export function bindBedload(tile,g){
 export function writeMovingPart(geometry,index,load,part){
  const e=part.source,v=part.rotated,p=load.pose,center=load.parts[0].source,a=geometry.attributes;
  if(p.travel){
+  if(part.proxy){
+   // Use the original load's pivot and contact lift, even for merged strokes.
+   const {ux,uz}=load.grain,c=Math.cos(p.angle),s=Math.sin(p.angle);
+   rotate(v,0,e.cx-center.cx,e.cy-center.cy,e.cz-center.cz,ux,uz,c,s);
+   rotate(v,3,e.ax,e.ay,e.az,ux,uz,c,s);
+   rotate(v,6,e.bx,e.by,e.bz,ux,uz,c,s);
+   rotate(v,9,e.nx,e.ny,e.nz,ux,uz,c,s);
+  }
   a.propCenter.setXYZ(index,center.cx+p.dx+v[0],center.cy+p.dy+v[1],center.cz+p.dz+v[2]);
   a.propAxisA.setXYZ(index,v[3],v[4],v[5]);a.propAxisB.setXYZ(index,v[6],v[7],v[8]);a.propAxisC.setXYZ(index,v[9],v[10],v[11]);
  }else{

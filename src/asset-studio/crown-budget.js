@@ -1,0 +1,80 @@
+import * as T from 'three';
+import {gaussianBudget,reduceGaussians,spatialOrder} from './gaussian-budget.js';
+
+// Convert the actual ribbon strokes, including seasonal and material channels.
+// Templates are shared by all plants of a variant. No world positions are cached.
+export function crownSource(g){
+ const a=g.attributes,rows=[];
+ for(let i=0;i<a.position.count;i+=4){
+  const A=new T.Vector3().fromBufferAttribute(a.along,i);
+  const B=new T.Vector3().fromBufferAttribute(a.sideways,i);
+  const C=new T.Vector3().crossVectors(A,B).setLength(B.length()*a.foliageOptics.getZ(i));
+  rows.push({cx:a.position.getX(i),cy:a.position.getY(i),cz:a.position.getZ(i),
+   ax:A.x,ay:A.y,az:A.z,bx:B.x,by:B.y,bz:B.z,nx:C.x,ny:C.y,nz:C.z,
+   r:a.tint.getX(i),g:a.tint.getY(i),b:a.tint.getZ(i),rough:a.foliageOptics.getY(i),
+   trans:a.foliageOptics.getX(i),season:a.foliageOptics.getW(i),density:1,soft:0});
+ }
+ const source=spatialOrder(rows);
+ source.nodes=new Map();
+ source.cuts=new Map();
+ // When strokes overlap, the same covariance can represent a dense crown
+ // or a few very thin blades. Compare their ink areas at a common footprint.
+ const area=lobes=>lobes.reduce((sum,e)=>sum+
+  Math.hypot(e.ax,e.ay,e.az)*Math.hypot(e.bx,e.by,e.bz),0);
+ const reference=[];
+ reduceGaussians(source,Math.min(source.length,37),reference);
+ const ratio=area(source)/Math.max(1e-10,area(reference));
+ source.widthGain=Math.max(.5,Math.min(1.36,.7*ratio+.10));
+ return source;
+}
+
+export function crownCut(source,pixels,reach){
+ const count=source.length;
+ // Area sets the sample budget. The final smooth contraction lets a single
+ // crown hand off to its mixed stand before the tile stops being resident.
+ const tail=Math.max(0,Math.min(1,(.86-reach)/.38));
+ // Share tiny fractional cuts between neighbours. Bound the cache to the
+ // cheap end of the hierarchy so large close-up crowns cannot pin memory.
+ const target=gaussianBudget(count,1+.37*pixels*tail*Math.sqrt(3-2*tail));
+ const budget=target<32?Math.round(target*16)/16:target;
+ if(source.cuts.has(budget))return source.cuts.get(budget);
+ if(budget===count)return source;
+ const cut=[];
+ reduceGaussians(source,budget,cut);
+ // Ease the correction out as we approach the original samples.
+ cut.widthGain=1+(source.widthGain-1)*(1-budget/count);
+ if(budget<32)source.cuts.set(budget,cut);
+ return cut;
+}
+
+// One actual GPU instance per surviving lobe, without padding every crown to
+// the maximum visible count. Site attributes still follow the original pose.
+export function writeCrownCuts(g,rows){
+ const count=rows.length;
+ if(!g.attributes.skin.isInstancedBufferAttribute||g.attributes.skin.count<count){
+  const cap=2**Math.ceil(Math.log2(Math.max(count,16)));
+  for(const [key,n] of [['leafRoot',4],['along',3],['sideways',3],['tint',3],['foliageOptics',4],['skin',4]])
+   g.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(cap*n),n));
+  delete g._maxInstanceCount;
+ }
+ const a=g.attributes;
+ let j=0;
+ while(j<count){
+  const cut=rows[j]._cut;
+  rows[j]._cut=undefined;
+  const gain=cut.nodes?1:cut.widthGain;
+  for(const e of cut){
+   a.leafRoot.setXYZW(j,e.cx,e.cy,e.cz,-1);
+   a.along.setXYZ(j,e.ax,e.ay,e.az);
+   a.sideways.setXYZ(j,e.bx*gain,e.by*gain,e.bz*gain);
+   a.tint.setXYZ(j,e.r,e.g,e.b);
+   const ratio=Math.sqrt((e.nx*e.nx+e.ny*e.ny+e.nz*e.nz)/Math.max(1e-10,e.bx*e.bx+e.by*e.by+e.bz*e.bz));
+   a.foliageOptics.setXYZW(j,e.trans,e.rough,Math.min(1,ratio),e.season);
+   a.skin.setXYZW(j,e.density,e.soft,0,-1);
+   j++;
+  }
+ }
+ for(const key of ['leafRoot','along','sideways','tint','foliageOptics','skin']){
+  const attr=a[key];attr.clearUpdateRanges();attr.addUpdateRange(0,count*attr.itemSize);attr.needsUpdate=true;
+ }
+}
