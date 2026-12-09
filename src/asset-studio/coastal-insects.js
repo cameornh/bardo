@@ -41,8 +41,33 @@ export function initialInsects(day){
 }
 
 const cohorts=new Map([...insectSounds].map(kind=>[kind,
- stageKeys(kind,['eggs','nymphs','adults'],.015,
+ stageKeys(kind,['eggs','nymphs','adults'],kind===cone?.015:0,
   kind===cone?['swaleFloraVigor','wrack','racerunners','tigerBeetles']:['duneFloraVigor','wrack','detritusPool','racerunners','tigerBeetles'])]));
+// Exchange adult shares across each resolved boundary once, using opening
+// densities. Egg banks and short-ranging nymphs stay in their own 48 m patch.
+// An unresolved coastline cannot supply an unlimited stream of founders.
+function disperseCrickets(keys,columns,rate){
+ const [plants,litter,,,,,adults]=columns;
+ if(!keys.size || !adults.mean || !rate)return;
+ const cells=adults.f.cells;
+ const quality=key=>sat(1.7*(.62*plants.mean*(plants.f.cells[key]?.weight??plants.bg)
+                            +.38*litter.mean*(litter.f.cells[key]?.weight??litter.bg)));
+ for(const key of keys){
+  const c=cells[key];
+  if(c)c.next=c.weight;
+ }
+ for(const key of keys){
+  const c=cells[key];
+  if(!c || !keys.has(c.right))continue;
+  const right=cells[c.right];
+  if(!right)continue;
+  const moved=rate*(c.weight*quality(c.right)-right.weight*quality(key));
+  c.next-=moved;
+  right.next+=moved;
+ }
+ for(const key of keys)if(cells[key])cells[key].weight=cells[key].next;
+}
+
 export function advanceInsects(eco,hours,day,f){
  const dt=hours/24,heat=sat((f.airTemperature-10)/16);
  for(const [kind,stages] of cohorts){
@@ -50,6 +75,11 @@ export function advanceInsects(eco,hours,day,f){
   const habitat=marsh?sat(1.3-2.4*eco.cycles.swaleSalinity):sat(1-.55*eco.externalState.sandDisturbance);
   const senescence=marsh?.012+.17*(1-windowAt(day,148,318,20)):.023;
   const leaf=marsh?1:.62;
+  // Approximate the inundated share from the low edge of eligible calling
+  // habitat through higher refuges. Individual voices use actual bed height.
+  const flood=marsh?0:sat(((f.tide?.effectiveDatumM??0)-.28)/1.8);
+  const dry=1-flood;
+  const movement=.5*-Math.expm1(-hours*.015*dry*heat);
   advanceHabitat(eco,[plants,'detritusPool','racerunners','tigerBeetles',...stages],(row,key,share)=>{
    const [cover,litter,lizards,beetles,eggs,nymphs,adults]=row;
    const green=Math.max(0,cover-.15),dead=Math.max(0,litter-.05);
@@ -57,7 +87,7 @@ export function advanceInsects(eco,hours,day,f){
    // Only mobile stages graze. Nymphs spend more of their intake on growth.
    const youngDemand=dt*.003*nymphs,adultDemand=dt*.0018*adults;
    const demand=youngDemand+adultDemand;
-   const feeding=Math.min(available,demand*sat(available*1.7)*habitat);
+   const feeding=Math.min(available,demand*sat(available*1.7)*habitat*dry);
    const food=demand>0?feeding/demand:0;
    const leaves=available>0?feeding*leaf*green/available:0;
    const budget=eco.insectBudgets[kind];
@@ -66,7 +96,7 @@ export function advanceInsects(eco,hours,day,f){
    const molt=Math.min(dt*nymphs*heat*food*(marsh?windowAt(day,155,275,28)/33:1/39),
     youngSupply/(A-N),sat(1-adults));
    const room=N*sat(1-nymphs+molt);
-   const hatch=Math.min(room,E*dt*eggs*heat*(marsh?windowAt(day,78,172,20)/24:1/18));
+   const hatch=Math.min(room,E*dt*eggs*heat*dry*(marsh?windowAt(day,78,172,20)/24:1/18));
    const maturation=molt*(A-N);
    const growth=Math.min(room-hatch,Math.max(0,youngSupply-maturation)*sat(1-nymphs));
    const laid=Math.min(adultDemand*food*.45*heat,E*dt*adults*food*heat*(marsh?summer(day)/9:1/12)*sat(1-eggs));
@@ -102,19 +132,25 @@ export function advanceInsects(eco,hours,day,f){
    }
    const youngTaken=hunt('racerunners',2,lizards,1,nymphs)+hunt('tigerBeetles',3,beetles,1,nymphs);
    const adultTaken=hunt('racerunners',2,lizards,2,adults);
-   const deaths=dt*(loss*nymphs*N+(senescence+loss)*adults*A+.001*eggs*E);
+   // Flood mortality acts only on surviving stock. Recycle drowned tissue
+   // once alongside ordinary losses. Buried eggs tolerate short overwash.
+   const drowned=(stock,rate)=>flood?stock*-Math.expm1(-dt*flood*rate):0;
+   const eggLoss=dt*.001*eggs+drowned(Math.max(0,eggs*(1-.001*dt)-hatch/E),.32);
+   const youngLoss=dt*loss*nymphs+drowned(Math.max(0,nymphs*(1-loss*dt)-youngTaken-molt),2.4);
+   const adultLoss=dt*(senescence+loss)*adults+drowned(Math.max(0,adults*(1-dt*(senescence+loss))-adultTaken),1.45);
+   const deaths=youngLoss*N+adultLoss*A+eggLoss*E;
    budget.mortality+=deaths*share;
    debris+=deaths;
    row[0]-=leaves;
    row[1]-=feeding-leaves;
    eco.shoreBudget.insectMeals+=(feeding-leaves)*share;
    row[1]=recycleStage(eco,row[1],debris,share);
-   row[4]=eggs+(laid-hatch)/E-dt*.001*eggs;
-   row[5]=nymphs+(hatch+growth)/N-molt-dt*loss*nymphs-youngTaken;
-   row[6]=adults+molt-dt*(senescence+loss)*adults-adultTaken;
+   row[4]=eggs+(laid-hatch)/E-eggLoss;
+   row[5]=nymphs+(hatch+growth)/N-molt-youngLoss-youngTaken;
+   row[6]=adults+molt-adultLoss-adultTaken;
    eco.energyFlow.insectGrazing+=feeding*share;
    eco.energyFlow.insectPredation+=captured*share;
-  });
+  },marsh?undefined:(keys,columns)=>disperseCrickets(keys,columns,movement));
  }
 }
 
@@ -141,12 +177,12 @@ export function seedCallSites(land,atShore,mid,swales,rng){
  return sites;
 }
 
-export function chorus(eco,climate,wind,rain){
+export function chorus(eco,climate,wind,rain,sector){
  const night=sat((4-solarGeometry(climate).elevationDeg)/12);
  const calm=sat((13-wind)/8)*sat(1-3*rain);
  const warmth=sat((climate.airTemperature-12)/11);
  return {
-  [cricket]:sat(1.8*eco.insects[cricket].adults)*night*calm*warmth,
+  [cricket]:sat(1.8*localStock(eco,cohorts.get(cricket)[2],sector))*night*calm*warmth,
   [cone]:sat(2*eco.insects[cone].adults)*summer(climate.dayOfYear)*night*calm*warmth*sat(1.45-3*eco.cycles.swaleSalinity)
  };
 }
