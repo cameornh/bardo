@@ -3,18 +3,27 @@ import {assignRecruit,PATCH_COUNT} from './coastal-food.js';
 import {predators} from './coastal-predators.js';
 import {spendReserve} from './coastal-reproduction.js';
 
-const guild='redDrum',profile=predators['red-drum'];
+// Normalize the same surviving canopy used by pinfish and shrimp. Adults
+// can hunt open shoals, but young trout rely more heavily on structural cover.
+export function patrolCover(eco,guild,key){
+ if(guild!=='spottedSeatrout')return 1;
+ return Math.max(0,Math.min(1,((eco?.canopyAt?.(key)??1)-.15)/.85));
+}
+export function patrolQuality(eco,guild,key,supply){
+ return supply*(.6+.4*patrolCover(eco,guild,key));
+}
+
 // The regional budget already contains the arrivals and hatches. Accumulate
 // only the share produced while this patrol is known, never an old season.
-export function newPatrol(eco){
- const b=eco?.hunterBudgets?.redDrum;
+export function newPatrol(eco,guild){
+ const b=eco?.hunterBudgets?.[guild];
  return {arrivals:b?.arrivals??0,spawn:b?.spawn??0,hatch:b?.hatch??0,failed:b?.failed??0,
   offshore:0,eggs:0,young:0,returned:0,settled:0};
 }
 
 function enter(sim,key,c,scale,random){
  const site=c.sites[0],slot=c.residents.some(a=>a.slot===0)?1:0;
- const len=site.len;
+ const len=site.len,profile=predators[site.speciesId],guild=profile.guild;
  c.residents.push({speciesId:profile.id,guild,sectorKey:key,band:c.band,sectorIdx:c.sectorIdx,
   slot,homeAlong:site.homeAlong,color:profile.color,accent:profile.accent,
   len,width:len*profile.width,height:len*profile.height,
@@ -26,19 +35,21 @@ function enter(sim,key,c,scale,random){
 // A representative juvenile is one tenth the reference length. Patrol and
 // nursery thresholds are model weights in units of the local biomass index.
 const juvenileMass=.001,returnMass=.05;
-export function updatePatrols(sim,coast,hours,randomFor){
- const eco=sim.ecology,b=eco?.hunterBudgets?.redDrum;
+export function updatePatrols(sim,coast,hours,randomFor,{id,patrol}){
+ const guild=predators[id].guild;
+ const eco=sim.ecology,b=eco?.hunterBudgets?.[guild];
  if(!b)return;
  const ordered=[...coast].sort((a,b)=>a[1].sectorIdx-b[1].sectorIdx);
  const ready=a=>a.lifeStage==='adult' && !a.carried && a.energy>.45;
  // Resolve all losses before selecting mates, independent of load order.
  for(const [key,c] of ordered){
   const stock=eco.foodAt(guild,key),count=c.residents.length;
-  const food=foodSupply(eco,guild,profile.id,key);
+  const food=foodSupply(eco,guild,id,key),cover=patrolCover(eco,guild,key);
   c.residents=c.residents.filter(a=>{
    if(a.carried)return true;
    if(stock<=.02)return false;
-   a.shortageHours=Math.max(0,(a.shortageHours??0)+hours*Math.max(-2,1-food/.12));
+   const shelter=a.lifeStage==='juvenile' ? .18+.82*cover : .6+.4*cover;
+   a.shortageHours=Math.max(0,(a.shortageHours??0)+hours*Math.max(-2,1-food*shelter/.12));
    return a.shortageHours<(a.lifeStage==='juvenile'?36:72)*(1+a.rank);
   });
   const lost=count-c.residents.length;
@@ -48,12 +59,13 @@ export function updatePatrols(sim,coast,hours,randomFor){
   }
  }
  for(const [key,c] of ordered){
-  const p=(c.rec??c).drum,random=randomFor(c.sectorIdx);
+  const p=(c.rec??c)[patrol],random=randomFor(c.sectorIdx);
   const incoming=Math.max(0,b.arrivals-p.arrivals),spawn=Math.max(0,b.spawn-p.spawn),hatch=Math.max(0,b.hatch-p.hatch);
   const failed=Math.max(0,b.failed-p.failed);
   p.failed=b.failed;
   p.arrivals=b.arrivals;p.spawn=b.spawn;p.hatch=b.hatch;
-  const habitat=Math.min(1,foodSupply(eco,guild,profile.id,key)/.4);
+  const supply=foodSupply(eco,guild,id,key);
+  const habitat=Math.min(1,supply/.4),cover=patrolCover(eco,guild,key);
   const female=c.residents.find(a=>ready(a)&&a.sex==='F');
   // A single patrol covers one stretch. Adjacent adults can meet at its edge.
   if(spawn && female && c.residents.length<2){
@@ -73,7 +85,9 @@ export function updatePatrols(sim,coast,hours,randomFor){
   // Failed eggs cannot hatch when oxygen or plankton later recovers.
   const total=b.eggs+hatch+failed;
   if(total>0){
-   p.young+=p.eggs*hatch/total;
+   // Only the sheltered fraction settles here. Unassigned recruits
+   // remain in the regional stock, never banked for a later bed recovery.
+   p.young+=p.eggs*hatch/total*cover;
    p.eggs*=b.eggs/total;
   }
   if(!habitat || c.residents.length>=2){p.eggs=0;p.young=0;}
@@ -82,7 +96,7 @@ export function updatePatrols(sim,coast,hours,randomFor){
    p.young=0;p.eggs=0;p.settled++;
    eco.recordBirth(guild,true);
   }
-  p.offshore=c.residents.length||!habitat?0:p.offshore+incoming*habitat;
+  p.offshore=c.residents.length||!habitat?0:p.offshore+patrolQuality(eco,guild,key,incoming*habitat);
   if(p.offshore>=returnMass && assignRecruit(eco,guild,key,returnMass)){
    enter(sim,key,c,1,random);
    p.offshore=0;p.returned++;

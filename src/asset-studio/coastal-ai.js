@@ -13,7 +13,7 @@ import {isDuneHunter} from './coastal-dune-hunters.js';
 import {hopperYield,strandMouths} from './coastal-hoppers.js';
 import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduction.js';
 import {predators as hunterProfiles,patrolDistance} from './coastal-predators.js';
-import {bedExposure,shrimpCover,swimmerExposure,availability,canHunt,dietFor,bedMeal,sanderlingDiet,drumDiet} from './coastal-diets.js';
+import {bedExposure,shrimpCover,swimmerExposure,availability,canHunt,dietFor,bedMeal,sanderlingDiet,patrolDiet} from './coastal-diets.js';
 const lifespanDays = {
  ...Object.fromEntries(Object.values(hunterProfiles).map(p=>[p.id,p.lifespan])),
  'sand-gnat': 22, 'kelp-fly': 32, dragonlet: 105, 'beach-hopper': 270,
@@ -967,7 +967,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
    a.sizeScale = 1.0;
   }
  }
- if (!isPlaced && a.guild!=='redDrum' && a.guild!=='pinfish' && a.guild!=='marshPeriwinkles' && a.guild!=='hermitCrabs' && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
+ if (!isPlaced && a.guild!=='redDrum' && a.guild!=='spottedSeatrout' && a.guild!=='pinfish' && a.guild!=='marshPeriwinkles' && a.guild!=='hermitCrabs' && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
   a.reproEnergy = (a.reproEnergy || 0) + dt * 0.065;
   if (a.reproEnergy >= 1.0 && ctx.onBirth) {
    a.reproEnergy = 0;
@@ -2008,7 +2008,7 @@ function aiInshoreHunter(a,dt,ctx,isPlaced,s){
   const reach=profile.reach*(.46+.62*s.waterClarity);
   let best=Infinity;
   if(!isPlaced && a.hunger>.14 && time>=(a.digestUntil??0)){
-   const diet=a.guild==='redDrum'?drumDiet(ecology,a.foodSector??a.sectorKey):profile.diet;
+   const diet=patrolDiet(a.guild,ecology,a.foodSector??a.sectorKey)??profile.diet;
    for(const kind of huntingGrounds){
     for(const p of nearby(kind)){
      const weight=diet[p.guild];
