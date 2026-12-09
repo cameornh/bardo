@@ -71,6 +71,7 @@ export function rememberSector(sim, key) {
   if(a.guild==='tigerBeetles'||a.guild==='racerunners')row.push(a.floodHours??0,a.shortageHours??0);
   if(a.guild==='pinfish')row.push(a.hypoxiaHours??0);
   if(a.guild==='beachHoppers')row.push(a.burrowDepth??0,a.coverTime??0);
+  if(a.guild==='ghostCrabs')row.push(ghostHideTime(a));
   if(a.guild==='hermitCrabs')row.push(a.shellFit,a.shellWait??0);
   if(a.guild==='marshPeriwinkles')row.push(a.climb??0);
   if(a.guild==='sheepsheadMinnows')row.push(a.dryHours??0,a.color,a.accent,a.basinX,a.basinZ,!!a.brood);
@@ -210,6 +211,7 @@ export function openSector(sim,key,habitat,create,random) {
   }
   if(id==='beach-hopper' && row[18]>elapsed/.08)shelterHopper(a,row[17],row[18]-elapsed/.08);
   if(id==='hermit-crab' && row[18]>elapsed/.08)withdrawHermit(a,row[18]-elapsed/.08);
+  if(id==='ghost-crab' && row[21]>elapsed/.08)restoreGhost(a,row[21]-elapsed/.08);
   if(id==='fiddler-crab' && sheltered)restoreBurrow(a);
   Object.assign(a,{energy,satiation});
   a.hunger=a._calcHunger=1-(.65*energy+.35*satiation);
@@ -308,13 +310,23 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
  return true;
 }
 
+function ghostHideTime(a){
+ return a.hideTime??(a.alertStage===3?Math.max(.35,a.alertTimer??0):0);
+}
+
+function restoreGhost(a,time){
+ const h=a.height*(a.sizeScale??1);
+ Object.assign(a,{alertStage:3,alertTimer:time,state:'burrowed',stateLabel:'sheltered in sand burrow',
+  burrowDepth:1.35*h,x:a.burrowX,z:a.burrowZ,bedY:a.burrowY,y:a.burrowY-.75*h,vx:0,vz:0});
+}
+
 function compact(a){
  const {sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
   growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours,hypoxiaHours,shortageHours}=a;
  const pouch=a.brood && {start:a.brood.start,cycle:a.brood.cycle,hatched:a.brood.hatched,
   phase:a.brood.phase,remaining:a.brood.remaining};
  const bird=isSeabird(a.guild)?{billMeal:a.billMeal,wingSpan:a.wingSpan,nestStart:a.nestStart,hasNest:a.hasNest,nestX:a.nestX,nestZ:a.nestZ,nestY:a.nestY,downy:a.downy}:null;
- return {...bird,...(guild==='beachHoppers'?{coverTime:a.coverTime??0,burrowDepth:a.burrowDepth??0}:null),...(guild==='hermitCrabs'?{shellWait:a.shellWait??0}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
+ return {...bird,...(guild==='ghostCrabs'?{hideTime:ghostHideTime(a)}:null),...(guild==='beachHoppers'?{coverTime:a.coverTime??0,burrowDepth:a.burrowDepth??0}:null),...(guild==='hermitCrabs'?{shellWait:a.shellWait??0}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
   growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours,hypoxiaHours,shortageHours};
 }
 
@@ -343,7 +355,7 @@ function materialize(rec,a){
  const sites=rec.habitat.get(a.speciesId);
  if(!sites?.length)return;
  const site=sites[a.slot%sites.length];
- const {pouch,dependent,sheltered,...traits}=compact(a);
+ const {pouch,dependent,sheltered,hideTime,...traits}=compact(a);
  const fish=a.guild==='sheepsheadMinnows'||a.guild==='baitfish';
  if(a.guild==='dragonlets')traits.wingSpan=a.len*1.56;
  if(a.guild==='shorebirds')traits.wingSpan=a.len*1.95;
@@ -360,7 +372,10 @@ function materialize(rec,a){
  }
  if(a.guild==='beachHoppers' && a.coverTime>0)shelterHopper(live,a.burrowDepth,a.coverTime);
  if(a.guild==='hermitCrabs' && a.shellWait>0)withdrawHermit(live,a.shellWait);
- if(a.guild==='ghostCrabs')Object.assign(live,{burrowRadius:a.width*.92,y:site.bedY+a.height*.92});
+ if(a.guild==='ghostCrabs'){
+  Object.assign(live,{burrowRadius:a.width*.92,y:site.bedY+a.height*.92});
+  if(hideTime>0)restoreGhost(live,hideTime);
+ }
  live.hunger=live._calcHunger=1-(.65*a.energy+.35*a.satiation);
  return live;
 }
@@ -374,6 +389,7 @@ function advanceColony(c,hour,shells){
    a.coverTime=Math.max(0,a.coverTime-elapsed/.08);
    if(!a.coverTime)a.burrowDepth=0;
   }
+  if(a.hideTime>0)a.hideTime=Math.max(0,a.hideTime-elapsed/.08);
   if(a.shellWait>0)a.shellWait=Math.max(0,a.shellWait-elapsed/.08);
   if(a.age>=a.maxAge){
    releaseShell(a,c.vacantShells);

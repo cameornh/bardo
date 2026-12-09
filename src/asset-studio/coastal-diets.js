@@ -273,7 +273,7 @@ export function localOffset(eco,guild,source,h,demand,settle,flows,channel=mealC
  const colonies=finiteColony(guild) && eco.foodPatches?.[guild];
  // Keep the opening ration fixed while offsetting visible shore crab bites.
  // Restoring the food first would give a fully paid patch a second meal.
- const feedingFlat=(isShoreCrab(guild) || isShoreCrab(source) || guild==='beachHoppers' || source==='beachHoppers') && field?.keys.some(k=>field.cells[k][channel]?.paid>0);
+ const feedingFlat=(isShoreCrab(guild) || isShoreCrab(source) || guild==='beachHoppers' || source==='beachHoppers' || guild==='ghostCrabs' || source==='ghostCrabs') && field?.keys.some(k=>field.cells[k][channel]?.paid>0);
  if(colonies && (feedingFlat || colonies.keys.some(k=>absent(colonies,k,guild,source)))){
   return vacantMealOffset(eco,guild,source,field,colonies,h,demand,settle,flows,channel);
  }
@@ -505,7 +505,10 @@ export function foodSupply(eco,guild,id,sector,canopy){
  return .9*supply+.1*response(prey)/response(.98);
 }
 
+const hiddenGhost=a=>a.guild==='ghostCrabs' && (a.alertStage===3||a.state==='burrowed'||a.burrowDepth>0);
+
 export function canHunt(a,p,eco){
+ if(hiddenGhost(a)||hiddenGhost(p))return false;
  if(a.guild==='dragonlets' && (p.lifeStage==='juvenile'||p.state==='alighted'||p.state==='sheltering'))return false;
  if(isDuneHunter(a.guild)||a.guild==='ghostCrabs'){
   if(p.guild==='tigerBeetles' && (p.airborne||p.state==='wind-sheltering'||p.state==='resting'||p.state==='burrowed'))return false;

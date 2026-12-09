@@ -857,7 +857,7 @@ function canReachFlat(a,p,ctx){
  }
  // The wave at the prey can differ from the water under the hunter.
  // Use the same reach test during pursuit and again at contact.
- if(p.guild==='moleCrabs'||p.guild==='coquinaClams'||p.guild==='hermitCrabs'){
+ if(p.guild==='moleCrabs'||p.guild==='coquinaClams'||p.guild==='hermitCrabs'||p.guild==='ghostCrabs'){
   if(p.guild==='coquinaClams'){
    // Shell crown relative to the sand, using the same centre as aiCoquinaClam.
    // Estimated extra reach in metres for probing bills, claws and excavation.
@@ -867,7 +867,7 @@ function canReachFlat(a,p,ctx){
    if(cover>reach)return false;
   }
   const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??ctx.seaLevel;
-  const bed=p.bedY??p.y;
+  const bed=p.bedY??ctx.land?.height?.(p.x,p.z)??p.y;
   if(!Number.isFinite(water) || !Number.isFinite(bed))return true;
   const depth=water-bed;
   if(a.guild==='rays')return depth>=Math.max(.04,(a.width??0)*.12);
@@ -888,6 +888,8 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  const {ecology,time=0,bioHours=0}=ctx;
  if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
      !canHunt(predator,prey,ecology) || !canReachFlat(predator,prey,ctx) || ((prey.visibility??1)<=.05 && !probingHopper(predator,prey))) return false;
+ if(prey.guild==='ghostCrabs' && (Math.hypot(predator.x-prey.x,predator.z-prey.z)>.55 ||
+    Math.abs(predator.y-prey.y)>.35))return false;
  if(prey.guild==='beachHoppers' && !hopperContact(predator,prey))return false;
  if(prey.guild==='hermitCrabs'){
   const reach=predator.guild==='swimmingCrabs'?.22:predator.guild==='surfFish'?.25:.55;
@@ -1269,11 +1271,22 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
   const bz = isPlaced ? (a.anchorZ ?? a.burrowZ ?? a.z) : (a.burrowZ ?? a.z);
   const distBurrow = Math.hypot(bx - a.x, bz - a.z);
 
+  const rim=Math.max(.012,(a.burrowRadius??.035)*.65);
+  const exposed=(x,z)=>(ctx.waterHeightAtFn?.(ctx.sea,land,x,z)??seaLevel??0)<=land.height(x,z)+.025;
   const sense = stimuli ? stimuli.senseThreat(a, predatorsSea, seaLevel) : {threat: 0, looming: 0, nearDist: Infinity};
   if (sense.threat > 0.14) {
    a.fear = Math.min(1, Math.max(a.fear, sense.threat));
    a.threatX = sense.threatX;
    a.threatZ = sense.threatZ;
+  }
+
+  // A low gull can reach the berm even when the player is far away.
+  for(const bird of ctx.nearList?.('birds',a)??ctx.birds??[]){
+   if(bird.guild!=='laughingGulls'||bird.alive===false||bird.carried||bird.isPlaced||bird.visibility<=.05)continue;
+   const d=Math.hypot(bird.x-a.x,bird.z-a.z);
+   if(d>=1.5||Math.abs(bird.y-bedRaw)>.6)continue;
+   const threat=1-d*.42;
+   if(threat>=a.fear){a.fear=threat;a.threatX=bird.x;a.threatZ=bird.z;}
   }
 
   const fidThresh = (0.36 + 0.16 * a.hunger) / (1 + 0.04 * Math.min(8, distBurrow));
@@ -1283,7 +1296,7 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
    a.stateLabel = localW.saltation > 0.55 ? 'sheltered inside burrow from blowing sand' : 'sheltered in sand burrow';
    a.vx = 0; a.vz = 0; a.speed = 0;
    a.alertTimer -= dt;
-   if (a.alertTimer <= 0 && a.fear < 0.20 && a.fatigue < 0.30 && localW.saltation < 0.65) {
+   if (a.alertTimer <= 0 && a.fear < 0.20 && a.fatigue < 0.30 && localW.saltation < 0.65 && rainInt<=.52 && exposed(bx,bz)) {
     a.alertStage = 0;
     a.state = 'foraging';
     a.stateLabel = 'emerging from burrow';
@@ -1313,23 +1326,28 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
    const dB = Math.hypot(toBX, toBZ);
    const tx = a.threatX - a.x, tz = a.threatZ - a.z;
    const dT = Math.max(0.05, Math.hypot(tx, tz));
-   const pathBlocked = dB > 0.45 && dT < 1.15 && ((toBX * tx + toBZ * tz) / (dB * dT)) > 0.55;
+   const pathBlocked = a.fear>.25 && dB > 0.45 && dT < 1.15 && ((toBX * tx + toBZ * tz) / (dB * dT)) > 0.55;
 
    if (pathBlocked && dT < 0.95) {
     a.state = 'threat-display';
     a.stateLabel = 'defensive meral claw spread';
     a.vx = -(tx / dT) * 0.25; a.vz = -(tz / dT) * 0.25;
     a.yaw = Math.atan2(tz, tx);
-   } else if (dB < 0.14 && !isPlaced) {
+   } else if (dB <= rim && !isPlaced) {
     a.alertStage = 3;
     a.state = 'burrowed';
     a.stateLabel = 'retreated down burrow';
     a.vx = 0; a.vz = 0;
     a.alertTimer = 2.0 + detHash(idNum * 23) * 1.8;
-   } else if (dB > 0.18) {
+   } else if (!isPlaced || dB > 0.18) {
     const sprintSpd = (1.12 - 0.35 * a.fatigue) * (0.75 + 0.35 * (a.activity ?? 1));
     a.vx = lerp(a.vx, (toBX / dB) * sprintSpd, Math.min(1, dt * 8));
     a.vz = lerp(a.vz, (toBZ / dB) * sprintSpd, Math.min(1, dt * 8));
+    // Brake at the opening even when a long step could cross it.
+    if(!isPlaced && dB<.2){
+     const rate=Math.min(sprintSpd/dB,1/Math.max(dt,1e-6));
+     a.vx=toBX*rate;a.vz=toBZ*rate;
+    }
     a.yaw = advanceSidewaysYaw(a.yaw, a.vx, a.vz, dt);
     a.state = 'dashing-burrow';
     a.stateLabel = isPlaced ? 'scuttling rapidly away from threat' : 'home-run sprint to burrow';
@@ -1348,12 +1366,12 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
    const wantBurrowRest = !isPlaced && (cyberGhost.activeDrive === 'rest' || localW.saltation > 0.58 || thermalShelter || rainShelter || ((a.activity ?? 1) < 0.55 && a.energy > 0.58));
    a.stateTimer -= dt;
    let best = null, bestD2 = isPlaced ? 36 : 120, bestIsCarcass = false;
-   if (!wantBurrowRest && carcasses?.length) {
+   if (dt>0 && !ctx.paused && !isPlaced && !wantBurrowRest && carcasses?.length) {
     for (let i = 0; i < carcasses.length; i++) {
      const c = carcasses[i];
-     if (c.nutrition <= 0.02) continue;
+     if (c.nutrition <= 0.01 || c.ttl<=0 || c.portions?.ghostCrabs<=0) continue;
      const d2 = (c.x - a.x) ** 2 + (c.z - a.z) ** 2;
-     if (d2 < bestD2) { bestD2 = d2; best = c; bestIsCarcass = true; }
+     if (d2 < bestD2 && exposed(c.x,c.z)) { bestD2 = d2; best = c; bestIsCarcass = true; }
     }
    }
    let stranded=null;
@@ -1361,7 +1379,7 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
     for(const v of ctx.nearList?.('drifters',a)??[]){
      if(v.state!=='stranded'||v.visibility<=0||v.speciesId!=='portuguese-man-o-war'||!(v.presence>.05))continue;
      const d2=(v.x-a.x)**2+(v.z-a.z)**2;
-     if(d2<Math.min(9,bestD2)){bestD2=d2;best=stranded=v;bestIsCarcass=false;}
+     if(d2<Math.min(9,bestD2)&&exposed(v.x,v.z)){bestD2=d2;best=stranded=v;bestIsCarcass=false;}
     }
    }
    if (!wantBurrowRest && !best) {
@@ -1386,7 +1404,7 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
    if(raid){best=raid;stranded=null;}
    if (wantBurrowRest) {
     const dx = bx - a.x, dz = bz - a.z, d = Math.hypot(dx, dz);
-    if (d > 0.18) {
+    if (d > rim) {
      const spd = localW.saltation > 0.55 ? 0.52 : 0.28;
      a.vx = lerp(a.vx, (dx / d) * spd, Math.min(1, dt * 4));
      a.vz = lerp(a.vz, (dz / d) * spd, Math.min(1, dt * 4));
@@ -1404,7 +1422,8 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
     notice(a,best.id,'food',best.x,best.y??bedRaw,best.z,.6,time,.8);
     const dx = best.x - a.x, dz = best.z - a.z;
     const d = Math.max(0.01, Math.hypot(dx, dz));
-    if (d < (stranded ? stranded.size+.04 : .26)) {
+    const reachable=!(stranded||bestIsCarcass) || Math.abs(land.height(best.x,best.z)-bedRaw)<.08;
+    if (d < (stranded ? stranded.size+.04 : .26) && reachable) {
      if(stranded){
       const amount=ecology?.consumeDrifter?.(stranded,a);
       if(amount>0){
@@ -1416,8 +1435,9 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
      }else if(raid){
       raidBrood(a,raid,ctx);
      } else if (bestIsCarcass) {
-      scavenge(ctx,a,best,dt);
-      a.feedTimer = 0.8; a.state = 'feeding'; a.stateLabel = 'scavenging beach carcass';
+      if(scavenge(ctx,a,best,dt)>0){
+       a.feedTimer = 0.8; a.state = 'feeding'; a.stateLabel = 'scavenging beach carcass';
+      }
      } else if (consumePrey(a, best, 0.36, ctx, 'consumed beach prey')) {
       a.state = 'feeding'; a.stateLabel = `consuming ${best.commonName || 'wrack prey'}`;
      }
@@ -1458,8 +1478,9 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
   }
 
   a.x += a.vx * dt; a.z += a.vz * dt;
+  if(!isPlaced && a.alertStage===3){a.x=bx;a.z=bz;}
   a.speed = Math.hypot(a.vx, a.vz);
-  const targetBurrow = isPlaced ? 0 : (a.alertStage === 3 ? (a.height || 0.025) * 1.35 : 0);
+  const targetBurrow = isPlaced ? 0 : (a.alertStage === 3 ? (a.height || 0.025) * (a.sizeScale??1) * 1.35 : 0);
   a.burrowDepth = (!isPlaced && a.alertStage === 3) ? lerp(a.burrowDepth || 0, targetBurrow, Math.min(1, dt * 6)) : 0;
   const supGh = cachedGroundSupport(a, land, (a.width || 0.04) * (a.sizeScale ?? 1) * 1.25);
   const rawGh = a._gRaw ?? land.height(a.x, a.z);

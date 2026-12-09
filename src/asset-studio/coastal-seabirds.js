@@ -1,4 +1,4 @@
-import {auditDiet} from './coastal-meal-audit.js';
+import {auditDiet,recordSwashMeal} from './coastal-meal-audit.js';
 import {ternNestSupply,ternPrey} from './coastal-terns.js';
 import {nestSupply} from './coastal-gulls.js';
 import {advanceHabitat,stageKeys,paidIntake,mealChannel} from './coastal-food.js';
@@ -150,7 +150,7 @@ function raid(eco,row,key,share,h,source,stage,predator,rate,roost){
  if(gull){
   budget.pending+=share*amount;
   budget.guano+=share*guano;budget.litter+=share*litter;budget.overflow+=share*(waste-guano-litter);
- }
+ }else recordSwashMeal(budget.audit.food,source,false,share*amount,share*gain,share*cost,0,share*litter,0,share*(waste-litter));
  eco.shoreBudget.mealWaste+=share*litter;
  return share*amount;
 }

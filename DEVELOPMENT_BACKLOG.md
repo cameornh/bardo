@@ -2,7 +2,11 @@
 
 Updated: 2026-12-09. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, follow ghost crabs from wrack, scavenging and live prey through laughing gull meals. Check burrow refuge, access to stranded food, competition, returns and local depletion across reloads.
+**Next under item 14**, follow tiger beetle feeding and losses to six-lined racerunners and ghost crabs. Check access to flies and hoppers, flight and shelter, shared local prey, returns and depletion across reloads.
+
+**2026-12-09 · Atlantic ghost crab transfers.** Low laughing gulls trigger vigilance and a dash to the burrow opening. Hidden crabs neither hunt nor get caught. Swash delays emergence and blocks access to covered carcasses and stranded man o’ war. Tests cover a 16 cm dash, a 14 cm flood, active and archived sector reloads, competing scavengers, full litter and nutrient stores, and depletion on one stretch with food available next door. Distances and depths are CPU model estimates. Offscreen feeding still uses aggregate patch conditions and does not replay individual chases.
+
+Seed 2187, Gulf stretch 0, day 155. Across 25 simulated hours and two reloads the ghost crab budget matched uninterrupted play with peak transfer error below 2.6e−15 normalized stock units. Recovery checks include wrack, live prey, nest raids, carrion, gull intake, respiration, litter, sediment, guano and overflow. Older saves begin auditing from existing totals. See `tests/studio-ghost-crab-transfers.test.js`.
 
 **2026-12-09 · Beach hopper transfers.** Live Atlantic beach hoppers can dig beneath wrack after an evasive landing or in blowing sand. Swash flushes them inland. A controlled 20 mm burial with an 8 mm body let a sanderling probe successfully while a ghost crab, laughing gull, racerunner and tiger beetle could not reach it. A 14 cm flood or 16 cm leap blocked all five. Local wave, burial and strike thresholds are CPU model estimates. Offscreen meals use patch stocks and aggregate exposure without reconstructing individual burrows.
 

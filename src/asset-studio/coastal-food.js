@@ -359,8 +359,8 @@ export function mixFood(eco,h,flux){
    route(eco,prey,'detritusPool',h*(q.meals[prey]*(1-q.feedingCost)-tissue)*(q.retained??1),pending);
   }
  }
- route(eco,'ghostCrabs','detritusPool',h*flux.crabs.litterRate,flux.crabs.unseenLoss);
- route(eco,'ghostCrabs','sedimentFood',h*flux.crabs.submergedRate,flux.crabs.unseenLoss);
+ route(eco,'ghostCrabs','detritusPool',h*flux.crabs.litterRate*flux.crabs.retained,flux.crabs.unseenLoss);
+ route(eco,'ghostCrabs','sedimentFood',h*flux.crabs.submergedRate*flux.crabs.bedRetained,flux.crabs.unseenLoss);
  route(eco,'swimmingCrabs','sedimentFood',h*flux.swimmers.mortality,flux.swimmers.unseenLoss);
  // Return waste where each unpaid meal was taken. A visible strike
  // has already deposited its share. Exported waste cannot move sediment.
