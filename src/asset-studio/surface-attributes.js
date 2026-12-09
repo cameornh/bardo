@@ -4,14 +4,14 @@ import {looseKind} from './loose-matter.js';
 import {grainParams} from './surface-grain.js';
 
 const affected = {
-  color:'tint', roughness:'properties', metallic:'properties', opacity:'properties', emission:'properties',
+  retroreflection:'retro', color:'tint', roughness:'properties', metallic:'properties', opacity:'properties', emission:'properties',
   fleckAmount:'grainSettings', grainDepth:'grainSettings', grainLength:'grainSettings', grainScale:'grainSettings',
   ior:'phaseId', phase:'phaseId', waterContent:'phaseId', liquidity:'phaseId', fiberLength:'fiberLength'
 };
 
 function appearance(m, index) {
   return {
-    tint:new THREE.Color(m.color).toArray(), properties:[m.roughness, m.metallic, m.opacity, m.emission],
+    retro:[m.retroreflection??0], tint:new THREE.Color(m.color).toArray(), properties:[m.roughness, m.metallic, m.opacity, m.emission],
     grainSettings:[...grainParams(m),m.fleckAmount??0], phaseId:[solidOptics(m)?3:m.phase==='gas'?1:looseKind(m), index], fiberLength:[Math.fround(m.fiberLength || 0)]
   };
 }
@@ -42,6 +42,7 @@ export function studioGeometry(surface, materials) {
   attribute('surfaceNormal', new Float32Array(surface.normals), 3);
   attribute('radius', new Float32Array(count).fill(surface.spacing * .61), 1);
   const colors = new Float32Array(count * 3), props = new Float32Array(count * 4);
+  const retro = new Float32Array(count);
   const grains = new Float32Array(count * 4), phases = new Float32Array(count * 2), fibers = new Float32Array(count);
   const palette = new Map();
   let maxFiber = 0;
@@ -54,12 +55,14 @@ export function studioGeometry(surface, materials) {
       palette.set(id, style);
       maxFiber = Math.max(maxFiber, style.fiberLength[0]);
     }
+    retro[i]=style.retro[0];
     colors.set(style.tint, 3*i);
     props.set(style.properties, 4*i);
     grains.set(style.grainSettings, 4*i);
     phases.set(style.phaseId, 2*i);
     fibers[i] = style.fiberLength[0];
   }
+  attribute('retro',retro,1);
   attribute('tint', colors, 3);
   attribute('properties', props, 4);
   attribute('grainSettings', grains, 4);

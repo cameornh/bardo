@@ -90,7 +90,7 @@ export function createImpactSandSpray({origin={x:0,y:0,z:0},packets=[],baseSpeed
 }
 export function liquidUniforms(shared,m){
  return {...shared,color:{value:new THREE.Color(m.color)},absorption:{value:m.absorption},scattering:{value:m.scattering},ior:{value:m.ior},opacity:{value:m.opacity},
-  properties:{value:new THREE.Vector4(m.roughness,m.metallic,m.opacity,m.emission)}};
+  retro:{value:m.retroreflection??0},properties:{value:new THREE.Vector4(m.roughness,m.metallic,m.opacity,m.emission)}};
 }
 const vertex=`varying vec3 p,n;
 #ifdef DEPOSIT
@@ -116,7 +116,7 @@ export class MatterView{
   const shader=new THREE.ShaderMaterial({uniforms,transparent:deposit,side:deposit?THREE.FrontSide:THREE.DoubleSide,defines:{...(water?{PARCEL_OPTICS:1}:{}),...(deposit?{DEPOSIT:1}:{})},
    vertexShader:vertex,fragmentShader:this.lighting+(water?waveHeight+medium+interfaceOptics:reflectedSurfaceClip+surfaceRelief)+`
     varying vec3 p,n;uniform float thickness,parcelClouded;uniform vec3 grain;
-    ${water?'uniform int opticsWaterSide;uniform vec2 clipHeights;':'uniform mat4 projectionMatrix;uniform vec3 color;uniform vec4 properties;'}
+    ${water?'uniform int opticsWaterSide;uniform vec2 clipHeights;':'uniform mat4 projectionMatrix;uniform float retro;uniform vec3 color;uniform vec4 properties;'}
     #ifdef DEPOSIT
      varying float depthMetres,clouded;
     #endif
@@ -128,7 +128,7 @@ export class MatterView{
       travel=depthMetres/max(.18,abs(dot(norm,normalize(cameraPosition-p))));
       inclusions=clouded;
      #endif
-     ${water?'vec3 result=opticalSurface(p,norm,travel,.92*(1.-exp(-32.*inclusions*travel)));':'vec3 prior=norm;float lift=grainSurface(p,prior,grain,norm,base,cameraPosition-p);gl_FragDepth=reliefDepth(gl_FragCoord.z,p,prior,lift,projectionMatrix);vec3 result=shade(base,norm,p,properties);'}
+     ${water?'vec3 result=opticalSurface(p,norm,travel,.92*(1.-exp(-32.*inclusions*travel)));':'vec3 prior=norm;float lift=grainSurface(p,prior,grain,norm,base,cameraPosition-p);gl_FragDepth=reliefDepth(gl_FragCoord.z,p,prior,lift,projectionMatrix);vec3 result=shadeRetro(base,norm,p,properties,retro);'}
      float coverage=1.;
      #ifdef DEPOSIT
       coverage=smoothstep(.0006,${water?'.0035':'.012'},depthMetres);

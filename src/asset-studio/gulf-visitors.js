@@ -270,6 +270,7 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=n
     const ny=1/hypot(1,slope);
     Object.assign(row,{nx:fz*slope*ny,ny,nz:-fx*slope*ny});
    }
+   return row;
   }
   function line(from,to,width,color,opacity=.9,soft=.2){
    span(out,...from,...to,r*width,...color,opacity*fade,soft,uw,1,.32,0,soft>=.42?.3:0);
@@ -303,7 +304,8 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=n
     lobe(.438,-.049-.046*feeding,.088*side,.105,.038,.076,[.52,.396,.249]);
     if(detail){
      lobe(.332,.06,.193*side,.071,.049,.043,back);
-     lobe(.349,.079,.214*side,.031,.027,.026,[.023,.016,.011]);
+     const eye=lobe(.349,.079,.214*side,.031,.027,.026,[.017,.024,.019]);
+     if(eye)eye.retroreflection=.32;
      lobe(.272,.079,.184*side,.044,.016,.028,edge);
     }
     for(let i=1;i<=n;i++){

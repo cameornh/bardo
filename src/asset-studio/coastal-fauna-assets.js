@@ -34,6 +34,7 @@ const FAUNA_MAT_DEFS = [
  ['bird-slate', 'Shorebird grey-brown', '#6f7378', {roughness: 0.52, porosity: 0.08, density: 640, youngModulus: 1.2e8, tensileStrength: 5.5e6, yieldStress: 8.5e6, cohesion: 3e5, adhesion: 2e5}],
  ['gull-hood-black', 'Gull hood black', '#15171b', {roughness: 0.48, porosity: 0.06, density: 640, youngModulus: 1.2e8, tensileStrength: 5.5e6, yieldStress: 8.5e6, cohesion: 3e5, adhesion: 2e5}],
  ['tern-bill-orange', 'Tern orange bill', '#e85b14', {roughness: 0.24, porosity: 0.03, density: 1200, youngModulus: 2.4e9, tensileStrength: 1.0e7, yieldStress: 1.5e7, cohesion: 5e5, adhesion: 3e5}],
+ ['tapetal-eye','Reflective animal eye','#192a25',{roughness:.22,retroreflection:.32,density:1100,porosity:.01}],
  ['fauna-eye-gloss', 'Glossy animal eye', '#0d0e11', {roughness: 0.10, porosity: 0.01, density: 1100, youngModulus: 1.2e8, tensileStrength: 3.0e6, yieldStress: 4.0e6, cohesion: 3e5, adhesion: 2e5}],
  ['stingray-skin', 'Atlantic stingray disc', '#8a734a', {roughness: 0.22, porosity: 0.04, density: 1090, youngModulus: 4.5e7, tensileStrength: 2.0e6, yieldStress: 3.0e6, cohesion: 3e5, adhesion: 2e5}],
  ['shark-skin', 'Bonnethead shark skin', '#57645c', {roughness: 0.32, porosity: 0.03, density: 1085, youngModulus: 5.5e7, tensileStrength: 2.6e6, yieldStress: 3.8e6, cohesion: 3e5, adhesion: 2e5}],
@@ -281,7 +282,7 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187) {
   addStamp('sphere', 'add', [0, 0.032, 0.010], [0.195, 0.028, 0.185], 'crab-speckle-cream', 0.03);
   mountMark(body, 'spine', [0, 0.064, -0.185], [0, 0.28, -0.96], UP, 0.095, 0.12, 0.10, 'crab-speckle-cream', 'ribbon', 0.85, 0.85);
   for (const s of [-1, 1]) {
-   mountMark(body, `eye-${s > 0 ? 'r' : 'l'}`, [s * 0.042, 0.088, 0.105], [s * 0.2, 0.92, 0.32], [0, 0, -1], 0.038, 0.34, 0.02, 'fauna-eye-gloss', 'dab');
+   mountMark(body, `eye-${s > 0 ? 'r' : 'l'}`, [s * 0.042, 0.088, 0.105], [s * 0.2, 0.92, 0.32], [0, 0, -1], 0.038, 0.34, 0.02, 'tapetal-eye', 'dab');
    mountMark(body, `wing-${s > 0 ? 'r' : 'l'}`, [s * 0.14, 0.048, 0.015],
     [s * 0.96, 0.04, -0.22], UP, 0.23, 0.74, 0.08, 'stingray-skin', 'ribbon', 1.0, 0.42);
   }

@@ -3013,7 +3013,8 @@ function uploadEllipsoidInstance(buffers, idx, e) {
   axis[i4]=trunk.forwardX;axis[i4+1]=trunk.forwardZ;
   axis[i4+2]=trunk.length;axis[i4+3]=trunk.height;
  }
- dstMat[i4] = e.rough ?? 0.42; dstMat[i4 + 1] = e.metal ?? 0.0; dstMat[i4 + 2] = e.trans ?? 0.0; dstMat[i4 + 3] = e.bedClear ?? 0.05;
+ dstMat[i4] = e.rough ?? 0.42; dstMat[i4 + 1] = e.metal ?? 0.0; // Opaque eye lenses reuse the negative half of the transmission channel.
+ dstMat[i4 + 2] = e.retroreflection ? -e.retroreflection : e.trans ?? 0.0; dstMat[i4 + 3] = e.bedClear ?? 0.05;
 }
 
 function updateFaunaInstances(mesh, count) {
@@ -3280,8 +3281,13 @@ export class CoastalFaunaView {
     vec4 material=vec4(vMat.x,vMat.y,1.,0.);
     // Thin vanes transmit broad daylight to the reverse side. Pigment stays
     // attached as a wing turns through edge-on and reveals its underside.
+    #ifdef STUDIO_RETRO
+    vec3 lit=shadeCoating(painted,feathered?nSurf:faceforward(nSurf,pSurf-cameraPosition,nSurf),pSurf,material,sunVis,
+                          feathered?vFlatBlend*1.45:0.,max(0.,-vMat.z));
+    #else
     vec3 lit=feathered?shadeOriented(painted,nSurf,pSurf,material,sunVis,vFlatBlend*1.45)
                       :shadeLit(painted,nSurf,pSurf,material,sunVis);
+    #endif
 
     if (vMat.z > 0.01) {
      vec3 sunD = normalize(sunDirection);

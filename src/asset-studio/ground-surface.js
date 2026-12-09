@@ -66,7 +66,7 @@ void discardCut(vec2 point){
 export function groundSurface(view,lighting){
  const u=view.groundMaterial.uniforms,shared=view.oceanView.uniforms;
  view.finishMap=new GroundFinish();Object.assign(u,view.finishMap.uniforms,focusUniforms());
- Object.assign(u,{sandBed:{value:view.sandView.texture},granular:{value:false},workplane:{value:false},fleckAmount:{value:0},grain:{value:new THREE.Vector3()},
+ Object.assign(u,{sandBed:{value:view.sandView.texture},granular:{value:false},retro:{value:0},workplane:{value:false},fleckAmount:{value:0},grain:{value:new THREE.Vector3()},
   localBed:u.localBed??{value:null},localOrigin:u.localOrigin??{value:new THREE.Vector2()},localExtent:u.localExtent??{value:new THREE.Vector4(1,1,-1,-1)},
   grainMap:view.uniforms.grainMap,mirrorColor:shared.mirrorColor,mirrorVP:shared.mirrorVP,
   sunDirection:view.uniforms.sunDirection,sunColor:view.uniforms.sunColor,hazeColor:view.uniforms.hazeColor});
@@ -84,7 +84,7 @@ export function groundSurface(view,lighting){
  #ifndef GROUND_PATCH
  ${cutMask}
  #endif
- uniform mat4 projectionMatrix;uniform bool workplane;uniform float fleckAmount;uniform vec3 color,grain,hazeColor;uniform vec4 properties;uniform sampler2D mirrorColor;uniform mat4 mirrorVP;
+ uniform mat4 projectionMatrix;uniform float retro;uniform bool workplane;uniform float fleckAmount;uniform vec3 color,grain,hazeColor;uniform vec4 properties;uniform sampler2D mirrorColor;uniform mat4 mirrorVP;
  varying vec3 worldPosition;
  void main(){
   vec3 p=worldPosition,base=color,n=vec3(0,1,0);
@@ -105,7 +105,7 @@ export function groundSurface(view,lighting){
   vec4 props=properties;float wet=clamp((finish.x-.92*finish.y)/.28,0.,1.);
   base*=1.-min(.93,.88*finish.y+wet*(1.-properties.y)*.28);
   props.x=mix(props.x,min(props.x,.13),wet*.84);
-  vec3 lit=shade(base,n,p,props);
+  vec3 lit=shadeRetro(base,n,p,props,retro);
   #ifndef COASTAL_GROUND
   lit+=base*(1.-.9*props.y)*focusedLight(p.xz);
   #endif

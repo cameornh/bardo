@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Retroreflection · light angle</title>
+<style>
+body{background:#172026;color:#e6eef1;font:16px system-ui;margin:1rem}main{max-width:900px;margin:auto}canvas{display:block;width:100%;aspect-ratio:2;margin:1rem 0}input{vertical-align:middle;width:40%}button{margin-left:1rem}
+</style>
+<main>
+<label>Light offset <input type="range" min="0" max="35" step=".25" value="0"><output>0°</output></label>
+<button>Light off</button>
+<canvas width="800" height="400"></canvas>
+Same pigment and roughness. Ordinary surface on the left, retroreflective coating on the right.
+<pre></pre>
+</main>
+<script type="module">
+import {Object3D,Vector3,Scene,Mesh,PlaneGeometry,ShaderMaterial,WebGLRenderTarget,OrthographicCamera} from 'three';
+import {retroGLSL,retroLobe} from '../src/asset-studio/retroreflection.js';
+import {installEquipment} from '../src/asset-studio/studio-equipment.js';
+import {StudioView} from '../src/asset-studio/view.js';
+import {seedLibrary,stamp,transform} from '../src/asset-studio/model.js';
+import {bakeFast} from '../src/asset-studio/sculpt-fast.js';
+const $=s=>document.querySelector(s),view=new StudioView($('canvas'),()=>{},()=>{},{liveStudio:true,preserveDrawingBuffer:true});
+const lib=installEquipment(seedLibrary()),beads=lib.materials.find(m=>m.id==='reflective-beads');
+lib.materials.push({...beads,id:'control',retroreflection:0});
+lib.world.instances=[{id:'panel',assetId:'starter',transform:transform()}];
+lib.world.groundMaterialId='stone';
+const part=lib.assets[0].parts[0];
+part.stamps=['control','reflective-beads'].map((m,i)=>stamp('box','add',[(i-.5)*1.5,.83,0],[.68,.68,.1],m,0));
+view.setSurface('starter:'+part.id,bakeFast(part.stamps,.045),lib.materials,part.stamps);
+view.rebuild(lib,'world');
+view.resizeObserver.disconnect();view.renderer.setPixelRatio(1);view.renderer.setSize(800,400,false);
+view.uniforms.viewport.value.set(800,400);view.camera.aspect=2;view.camera.updateProjectionMatrix();
+view.controls.target.set(0,.83,0);view.camera.position.set(0,.83,2.4);view.controls.update();
+view.controls.enabled=false;view.indirectOptics=false;
+for(const v of view.uniforms.environment.value)v.multiplyScalar(.025);
+const gl=view.renderer.getContext();
+view.renderer.debug.onShaderError=(g,p,v,f)=>{throw Error(g.getShaderInfoLog(v)+g.getShaderInfoLog(f)+g.getProgramInfoLog(p))};
+const object=new Object3D(),material={color:'#ffffff',emission:1};
+view.scene.add(object);
+view.emitters=[{object,material,size:.32,origin:new Vector3()}];
+view.uniforms.sunColor.value.setRGB(0,0,0);
+// Read back normalized angular profiles independently of the display transform.
+function compareLobes(){
+ const target=new WebGLRenderTarget(64,3),pixels=new Uint8Array(64*3*4);
+ const scene=new Scene(),mesh=new Mesh(new PlaneGeometry(2,2),new ShaderMaterial({
+  vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:retroGLSL+`
+   void main(){
+    float r=(gl_FragCoord.y-.5)*.5;
+    vec3 source=normalize(vec3((gl_FragCoord.x-.5)*.005,0.,1.));
+    float response=retroLobe(dot(source,vec3(0.,0.,1.)),r)/retroLobe(1.,r);
+    gl_FragColor=vec4(vec3(response),1.);
+   }`
+ }));
+ scene.add(mesh);
+ view.renderer.setRenderTarget(target);
+ view.renderer.render(scene,new OrthographicCamera(-1,1,1,-1,0,2));
+ view.renderer.readRenderTargetPixels(target,0,0,64,3,pixels);
+ view.renderer.setRenderTarget(null);
+ target.dispose();mesh.geometry.dispose();mesh.material.dispose();
+ let maxError=0;
+ for(let i=0;i<192;i++){
+  const r=Math.floor(i/64)*.5,alignment=1/Math.hypot(1,i%64*.005);
+  maxError=Math.max(maxError,Math.abs(pixels[i*4]/255-retroLobe(alignment,r)/retroLobe(1,r)));
+ }
+ return maxError;
+}
+const error=compareLobes();
+let on=true;
+function draw(){
+ const deg=Number($('input').value),a=deg*Math.PI/180;
+ $('output').value=deg+'°';
+ object.position.set(0,.83+2.4*Math.sin(a),2.4*Math.cos(a));
+ material.emission=on?7:0;
+ view.draw();
+ const sample=x=>{
+  const pixels=new Uint8Array(16*16*4);
+  gl.readPixels(x-8,192,16,16,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+  return Math.round(pixels.reduce((n,v,i)=>n+(i%4===1?v:0),0)/256);
+ };
+ $('pre').textContent='WebGL 2 · center green (0–255)   '+sample(254)+' / '+sample(546)+'   ·   GL error '+gl.getError()+'\n192 GPU / CPU samples · peak error '+error.toFixed(5)+(error<.004?' · pass':' · failed');
+}
+$('input').oninput=draw;
+$('button').onclick=()=>{on=!on;$('button').textContent=on?'Light off':'Light on';draw()};
+draw();
+</script>

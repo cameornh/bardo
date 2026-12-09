@@ -1,3 +1,4 @@
+import {retroGLSL} from './retroreflection.js';
 import {SurfaceBounce} from './surface-bounce.js';
 import {bounceUniforms,bounceGLSL,updateBounce} from './optic-bounce.js';
 import {travelMultiplier} from './walk.js';
@@ -49,12 +50,14 @@ void main(){
  footprint=position.xy*2.6;vNormal=normalize(mat3(cameraWorld)*normalMatrix*n);vColor=tint;vProps=properties;vRadius=radius;vWorld=(modelMatrix*vec4(center,1.)).xyz;
 }`;
 const LIGHTING=`
+${retroGLSL}
 uniform vec3 environment[9],sunDirection,sunColor;
 ${SHADOW_GLSL}
 ${bounceGLSL}
 vec3 env(vec3 n,float diffuse){float b[9];b[0]=.282094792;b[1]=-.488602512*n.y;b[2]=.488602512*n.z;b[3]=-.488602512*n.x;b[4]=1.092548431*n.x*n.y;b[5]=-1.092548431*n.y*n.z;b[6]=.315391565*(2.*n.z*n.z-n.x*n.x-n.y*n.y);b[7]=-1.092548431*n.x*n.z;b[8]=.546274215*(n.x*n.x-n.y*n.y);vec3 s=vec3(0);for(int i=0;i<9;i++){float factor=i==0?1.:(i<4?.6666667:.25);s+=environment[i]*b[i]*mix(1.,factor,diffuse);}return max(vec3(cloudProjection.w>.5?.001:.03),s);}
 #ifdef STUDIO_DAYLIGHT_ONLY
-vec3 studioIrradiance(vec3 p,vec3 n,vec3 v,float rough,out vec3 highlight){
+vec3 studioIrradiance(vec3 p,vec3 n,vec3 v,float rough,out vec3 highlight,float retro,out vec3 returned){
+ returned=vec3(0.);
  highlight=vec3(0.);
  return vec3(0.);
 }
@@ -62,7 +65,8 @@ vec3 studioIrradiance(vec3 p,vec3 n,vec3 v,float rough,out vec3 highlight){
 ${lampShadowGLSL}
 uniform int studioLampCount;
 uniform vec4 studioLampAim[${MAX_LAMPS}];uniform vec4 studioLampPosition[${MAX_LAMPS}];uniform vec3 studioLampColor[${MAX_LAMPS}];
-vec3 studioIrradiance(vec3 p,vec3 n,vec3 v,float rough,out vec3 highlight){
+vec3 studioIrradiance(vec3 p,vec3 n,vec3 v,float rough,out vec3 highlight,float retro,out vec3 returned){
+ returned=vec3(0.);
  highlight=vec3(0.);
  vec3 sum=vec3(0.);
  for(int i=0;i<${MAX_LAMPS};i++){
@@ -78,6 +82,7 @@ vec3 studioIrradiance(vec3 p,vec3 n,vec3 v,float rough,out vec3 highlight){
    }
    vec3 flux=studioLampColor[i]*(gain*lampShadow(i,p,n)/(1.+d2/studioLampPosition[i].w));
    sum+=flux*cosine;
+   if(retro>0.)returned+=flux*cosine*retroLobe(dot(v,delta*inversesqrt(d2)),rough);
    vec3 halfVector=v+delta*inversesqrt(d2);
    highlight+=flux*cosine*pow(max(0.,dot(n,halfVector)/max(.0001,length(halfVector))),mix(160.,3.,rough*rough));
   }
@@ -85,20 +90,46 @@ vec3 studioIrradiance(vec3 p,vec3 n,vec3 v,float rough,out vec3 highlight){
  return sum;
 }
 #endif
-vec3 shadeOriented(vec3 base,vec3 n,vec3 p,vec4 prop,float sunVis,float transmission){
+vec3 studioIrradiance(vec3 p,vec3 n,vec3 v,float rough,out vec3 highlight){
+ vec3 unused;
+ return studioIrradiance(p,n,v,rough,highlight,0.,unused);
+}
+vec3 shadeCoating(vec3 base,vec3 n,vec3 p,vec4 prop,float sunVis,float transmission,float retro){
  vec3 v=normalize(cameraPosition-p),l=normalize(sunDirection),highlight;
  float rough=prop.x,metal=prop.y,incidence=dot(n,l);
  vec3 sky=env(n,1.);
  vec3 fill=mix(sky,max(vec3(0.),.282094792*environment[0]),transmission);
  float beam=max(incidence,0.)*(1.-.5*transmission)+max(-incidence,0.)*.5*transmission;
- vec3 diffuse=studioIrradiance(p,n,v,rough,highlight)+fill+sunColor*beam*sunVis;
+ vec3 returned;
+ vec3 diffuse=studioIrradiance(p,n,v,rough,highlight,retro,returned)+fill+sunColor*beam*sunVis;
+ // This light is coaxial with the primary camera. Visible points already
+ // have a clear path to it. Skip reflected cameras and indirect transport.
+ if(studioHeadlamp.w>0. && distance(cameraPosition,studioEyeOrigin)<.005){
+  float cone=smoothstep(.895,.978,dot(-v,studioHeadlamp.xyz));
+  vec3 delta=cameraPosition-p;
+  float power=studioHeadlamp.w*cone*max(0.,dot(n,v))/(1.+dot(delta,delta));
+  diffuse+=vec3(power);
+  if(retro>0.)returned+=vec3(power*retroLobe(1.,rough));
+ }
+ if(retro>0.)returned+=sunColor*max(incidence,0.)*sunVis*retroLobe(dot(v,l),rough);
  if(bounceCount>0)diffuse+=focusedBounce(p,n);
  vec3 r=reflect(-v,n),f0=mix(vec3(.04),base,metal);
  float grazing=pow(1.-clamp(abs(dot(n,v)),0.,1.),5.);
  vec3 fresnel=f0+(1.-f0)*grazing*(1.-rough*.85);
  float spec=pow(max(0.,dot(n,normalize(l+v))),mix(160.,3.,rough*rough))*sunVis;
- return base*diffuse*(1.-metal)+mix(env(r,0.),sky,rough)*fresnel*mix(.45,1.,metal)
+ // Compress the return as a unit to preserve pigment and source hue.
+ if(retro>0.){
+  returned*=retro*base/max(.012,max(base.r,max(base.g,base.b)));
+  returned/=1.+max(returned.r,max(returned.g,returned.b))*.88;
+ }
+ return returned+base*diffuse*(1.-metal)*(1.-.5*retro)+mix(env(r,0.),sky,rough)*fresnel*mix(.45,1.,metal)
        +(mix(vec3(1.),sunColor,cloudProjection.w)*spec+highlight)*mix(.7,.15,rough)*f0+base*prop.w;
+}
+vec3 shadeOriented(vec3 base,vec3 n,vec3 p,vec4 prop,float sunVis,float transmission){
+ return shadeCoating(base,n,p,prop,sunVis,transmission,0.);
+}
+vec3 shadeRetro(vec3 base,vec3 n,vec3 p,vec4 prop,float retro){
+ return shadeCoating(base,faceforward(n,p-cameraPosition,n),p,prop,sampleSunShadow(p,n),0.,retro);
 }
 vec3 shadeLit(vec3 base,vec3 n,vec3 p,vec4 prop,float sunVis){
  return shadeOriented(base,faceforward(n,p-cameraPosition,n),p,prop,sunVis,0.);
@@ -204,7 +235,7 @@ export class StudioView{
  const sh=projectSH(n=>[.44+.24*n[1],.49+.26*n[1],.53+.3*n[1]]),environment=Array.from({length:9},(_,i)=>new THREE.Vector3(...sh.slice(i*3,i*3+3)));
  this.defaultEnvironment=environment.map(v=>v.clone());
  this.baseEnvironment=environment.map(v=>v.clone());
- this.shadowUniforms={...createDefaultShadowUniforms(),...bounceUniforms()};
+ this.shadowUniforms={studioEyeOrigin:{value:this.camera.position},studioHeadlamp:{value:new THREE.Vector4(0,0,0,0)},...createDefaultShadowUniforms(),...bounceUniforms()};
  // A comparison sampler requires allocated depth storage even when no lights are active.
  this.emptyLampShadow=new THREE.DepthTexture(1,1,THREE.UnsignedIntType);
  this.emptyLampShadow.compareFunction=THREE.LessEqualCompare;
@@ -236,12 +267,12 @@ export class StudioView{
     .replace('mat3 rotation=', 'if(fiberLength>0.)covariance=mat3(1.)*r2*.10+mat3(n*n.x,n*n.y,n*n.z)*fiberLength*fiberLength*.2;mat3 rotation=')
     .replace('modelMatrix*vec4(center,1.)','modelMatrix*vec4(fiberCenter,1.)');
   }
-  const grainV='attribute vec4 seamPlane;flat varying vec4 seam;attribute vec4 grainSettings;attribute vec3 supportMin,supportMax;attribute vec2 phaseId;varying vec2 phase;varying vec4 grain;varying vec3 localCoord,localN;flat varying mat3 worldToLocal;flat varying vec4 boundsLo;flat varying vec3 boundsHi;';
+  const grainV='attribute float retro;flat varying float vRetro;attribute vec4 seamPlane;flat varying vec4 seam;attribute vec4 grainSettings;attribute vec3 supportMin,supportMax;attribute vec2 phaseId;varying vec2 phase;varying vec4 grain;varying vec3 localCoord,localN;flat varying mat3 worldToLocal;flat varying vec4 boundsLo;flat varying vec3 boundsHi;';
   for(const mat of [this.material,this.depthMaterial]){
    mat.defaultAttributeValues.seamPlane=[0,0,0,0];
    mat.vertexShader=grainV+mat.vertexShader.replace('mat3 rotation=',
     'vec3 strokeDir=cross(n,normalize(vec3(.74,.32,.51)));covariance+=r2*.63*grainSettings.w*mat3(strokeDir*strokeDir.x,strokeDir*strokeDir.y,strokeDir*strokeDir.z);mat3 rotation=').replace('vec4 c=modelViewMatrix',`
-    seam=seamPlane;grain=grainSettings;phase=phaseId;localCoord=center;localN=surfaceNormal;
+    vRetro=retro;seam=seamPlane;grain=grainSettings;phase=phaseId;localCoord=center;localN=surfaceNormal;
     worldToLocal=inverse(mat3(modelMatrix));boundsLo=vec4(supportMin,float(phaseId.x<.5&&fiberLength<=0.&&properties.z>=.999));boundsHi=supportMax;
     vec4 c=modelViewMatrix`);
    mat.fragmentShader=surfaceFragment(mat===this.depthMaterial,LIGHTING,surfaceRelief,reflectedSurfaceClip);
@@ -336,7 +367,7 @@ export class StudioView{
   this.wetland?.setClimate(climate,atm,weather);
   return atm;
  }
- setGround(m){this.groundSurface=m;if(this.liveStudio){this.backdrop.visible=m===this.workPlane;this.groundMaterial.uniforms.workplane.value=this.backdrop.visible;this.groundMaterial.uniforms.grain.value.set(...grainParams(m));this.groundMaterial.uniforms.fleckAmount.value=m.fleckAmount??0;}this.groundMaterial.uniforms.color.value.set(m.color);this.groundMaterial.uniforms.properties.value.set(m.roughness,m.metallic,m.opacity,m.emission);}
+ setGround(m){this.groundSurface=m;if(this.liveStudio){this.backdrop.visible=m===this.workPlane;this.groundMaterial.uniforms.workplane.value=this.backdrop.visible;this.groundMaterial.uniforms.grain.value.set(...grainParams(m));this.groundMaterial.uniforms.retro.value=m.retroreflection??0;this.groundMaterial.uniforms.fleckAmount.value=m.fleckAmount??0;}this.groundMaterial.uniforms.color.value.set(m.color);this.groundMaterial.uniforms.properties.value.set(m.roughness,m.metallic,m.opacity,m.emission);}
  geometry(surface,materials){return this.liveStudio?studioGeometry(surface,materials):this.referenceGeometry(surface,materials);}
  referenceGeometry(surface,materials){const geometry=new THREE.InstancedBufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));geometry.setIndex([0,1,2,0,2,3]);const count=surface.positions.length/3,colors=new Float32Array(count*3),props=new Float32Array(count*4),radii=new Float32Array(count),fiber=new Float32Array(count);const grains=new Float32Array(count*4),phases=new Float32Array(count*2);let maxFiber=0;for(let i=0;i<count;i++){const m=materials.find(m=>m.id===surface.materials[i])||materials[0],c=new THREE.Color(m.color);colors.set([c.r,c.g,c.b],i*3);if(this.liveStudio){grains.set([...grainParams(m),m.fleckAmount??0],i*4);phases.set([solidOptics(m)?3:m.phase==='gas'?1:looseKind(m),materials.indexOf(m)],i*2);}props.set([m.roughness,m.metallic,m.opacity,m.emission],i*4);radii[i]=surface.spacing*.61;fiber[i]=m.fiberLength||0;maxFiber=Math.max(maxFiber,fiber[i]);}for(const [name,array,itemSize]of [['center',new Float32Array(surface.positions),3],['surfaceNormal',new Float32Array(surface.normals),3],['tint',colors,3],['properties',props,4],['radius',radii,1]])geometry.setAttribute(name,new THREE.InstancedBufferAttribute(array,itemSize));if(this.liveStudio){geometry.setAttribute('grainSettings',new THREE.InstancedBufferAttribute(grains,4));geometry.setAttribute('phaseId',new THREE.InstancedBufferAttribute(phases,2));}if(this.liveStudio)geometry.setAttribute('fiberLength',new THREE.InstancedBufferAttribute(fiber,1));geometry.instanceCount=count;const box=new THREE.Box3().setFromArray(surface.positions);box.expandByScalar(surface.spacing*2+maxFiber*2);geometry.boundingBox=box;geometry.boundingSphere=box.getBoundingSphere(new THREE.Sphere());return geometry;}
  setSurface(key,surface,materials,stamps){this.shadowRevision=(this.shadowRevision??0)+1;if(this.liveStudio&&stamps)surface=planarSurface(stamps,surface.spacing)??surface;this.surfaces.set(key,surface);const old=this.cache.get(key),geometry=this.geometry(surface,materials);this.cache.set(key,geometry);for(const group of this.groups.values())group.traverse(o=>{if(o.userData.surfaceKey===key)o.geometry=geometry;});old?.dispose();}
@@ -566,7 +597,12 @@ export class StudioView{
   return false;
  }
  draw(){if(this.failed)throw Error('Studio graphics context lost; stopped.');if(!this.firstPerson)this.controls.update();if(this.liveStudio){
- const lights=this.shadowUniforms;let lampCount=0;this.activeLamps.length=0;
+ const lights=this.shadowUniforms;let lampCount=0;
+ if(this.headlamp){
+  const dir=this.camera.getWorldDirection(this.headlampDirection??=new THREE.Vector3());
+  lights.studioHeadlamp.value.set(dir.x,dir.y,dir.z,.38);
+ }else lights.studioHeadlamp.value.w=0;
+ this.activeLamps.length=0;
  for(const lamp of this.emitters??[]){
   if(!lamp.object.visible||!lamp.object.parent?.visible)continue;
   lamp.object.updateWorldMatrix(true,false);

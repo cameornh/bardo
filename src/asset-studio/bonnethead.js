@@ -171,6 +171,7 @@ export function drawBonnethead(out,animal,near,density,emit){
    patch.ratio,patch.bend?tz*sr:color[0],patch.bend?cr:color[1],patch.bend?-tx*sr:color[2],
    density,.065,1,patch.rough,0,0,.07);
   if(!row)break;
+  if(color===pupil)row.retroreflection=.32;
   if(normal){
    const ns=normal.x*cr-normal.y*sr;
    row.bend=patch.bend;
@@ -208,6 +209,7 @@ export function sculptBonnethead(body,addStamp,mountMark,up){
  }
  for(const sign of [-1,1]){
   sculpt(.086,.005,sign*.116,.0055,.0065,.009,'fauna-eye-gloss',.0008);
+  addStamp('sphere','paint',spot(.086,.005,sign*.121),[.004*length,.004*length,.006*length],'tapetal-eye',0);
   for(let i=0;i<5;i++){
    const s=.164+i*.012,[w,h,y]=hull(s);
    mountMark(body,'gill-'+(sign<0?'l':'r')+i,spot(s,y+.19*h,sign*w),[0,-.96,-.28],up,

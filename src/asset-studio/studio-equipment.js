@@ -45,6 +45,8 @@ const coloredLamps=[
   stamp('sphere','add',[0,.96,0],[.19,.12,.19],mid,.03)]]
 ];
 export function installEquipment(lib){
+ if(!lib.materials.some(m=>m.id==='reflective-beads')&&lib.materials.length<LIMITS.materials)
+  lib.materials.push(material('reflective-beads','Retroreflective glass beads','#ced6ce',{retroreflection:.78,roughness:.29,density:1910,porosity:.14,thermalConductivity:.86,heatCapacity:820}));
  if(lib.studioEquipmentVersion>=2)return lib;
  if(!lib.studioEquipmentVersion){
   for(const args of finishes)if(!lib.materials.some(m=>m.id===args[0])&&lib.materials.length<LIMITS.materials)lib.materials.push(material(...args));

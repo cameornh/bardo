@@ -41,7 +41,7 @@ export function surfaceFragment(depth, lighting, relief, reflectionClip) {
  return `${lighting}\n${relief}\n${reflectionClip}
  uniform vec2 viewport;uniform mat4 projectionMatrix,cameraWorld;uniform float matterPlaying;
  varying vec2 footprint,phase;varying vec3 vNormal,vColor,vWorld,localCoord,localN;varying vec4 grain;
- varying float vRadius;varying vec4 vProps;flat varying mat3 worldToLocal;
+ flat varying float vRetro;varying float vRadius;varying vec4 vProps;flat varying mat3 worldToLocal;
  flat varying vec4 boundsLo,seam;flat varying vec3 boundsHi;
  void main(){
   if(phase.x>1.5||(matterPlaying>.5&&phase.x>.5))discard;
@@ -63,7 +63,7 @@ export function surfaceFragment(depth, lighting, relief, reflectionClip) {
   ${depth?'gl_FragColor=vec4(0.);':`if(!hard){vec4 front=projectionMatrix*vec4(ray*(t-4.*vRadius),1.);gl_FragDepth=.5+.5*front.z/front.w;}
    if(hard)gl_FragDepth=max(0.,z-.00000018);
    pigmentFlecks(coord,normalize(localN),grain.w,base);
-   float coverage=hard?1.:smoothstep(.06,.3,exp(-.5*q));gl_FragColor=vec4(shade(base,n,surface,vProps),coverage*vProps.z);
+   float coverage=hard?1.:smoothstep(.06,.3,exp(-.5*q));gl_FragColor=vec4(shadeRetro(base,n,surface,vProps,vRetro),coverage*vProps.z);
    #include <tonemapping_fragment>
      #ifdef TONE_MAPPING
       gl_FragColor.rgb=emissionHue(gl_FragColor.rgb,base,vProps.w);

@@ -58,7 +58,8 @@ export function drawStingray(out,a,bed,full,mid,density,oval,segment){
   pad(-.63,.22*side,-.11,.23,.145,.27,border);
   if(mid){
    pad(.46,.158*side,.74,.137,.079,.4,back);
-   pad(.49,.174*side,1.035,.054,.045,.205,[.043,.032,.018]);
+   const eye=pad(.49,.174*side,1.035,.054,.045,.205,[.017,.024,.019]);
+   if(eye)eye.retroreflection=.32;
    pad(.335,.166*side,.82,.073,.047,.105,border);
    if(full)pad(.35,.166*side,.91,.046,.026,.075,[.095,.067,.042]);
   }

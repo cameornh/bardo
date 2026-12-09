@@ -62,7 +62,7 @@ export function partField(part,materials){
  const first=part.stamps[0];
  if(part.stamps.length===1&&first.shape!=='capsule'){
   return {box,strength,tex:neutralVolume,origin:new T.Vector3(...first.position),span:new T.Vector3(1,1,1),
-   primitive:new T.Vector4(...first.size,first.shape==='sphere'?1:2),color:new T.Color(m.color),props};
+   primitive:new T.Vector4(...first.size,first.shape==='sphere'?1:2),color:new T.Color(m.color),retro:m.retroreflection??0,props};
  }
  const padding=strength*.5;
  const region=box.clone().expandByScalar(padding),size=region.getSize(new T.Vector3());
@@ -80,7 +80,7 @@ export function partField(part,materials){
  tex.format=T.RGBAFormat;tex.type=T.HalfFloatType;
  tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
  return {box,strength,tex,primitive:new T.Vector4(0,0,0,0),color:new T.Color(),origin:region.min.clone().addScalar(-.5*h),
-  span:new T.Vector3(...dims).multiplyScalar(h),props};
+  span:new T.Vector3(...dims).multiplyScalar(h),retro:m.retroreflection??0,props};
 }
 
 export class PartUnions{
@@ -90,7 +90,7 @@ export class PartUnions{
    vertexShader:'varying vec3 exitPoint;void main(){vec4 p=modelMatrix*vec4(position,1.);exitPoint=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
    fragmentShader:lighting+clipping+distanceShader+`
     varying vec3 exitPoint;
-    uniform mat4 projectionMatrix;uniform vec4 propsA,propsB;
+    uniform mat4 projectionMatrix;uniform float retroA,retroB;uniform vec4 propsA,propsB;
     void main(){
      vec3 ray=normalize(exitPoint-cameraPosition);
      vec3 dir=mix(vec3(.0000001),ray,greaterThan(abs(ray),vec3(.0000001)));
@@ -113,7 +113,7 @@ export class PartUnions{
       sampleField(fieldA,toA,originA,spanA,primitiveA,tintA,units.x,p).rgb,a);
      vec4 clip=projectionMatrix*viewMatrix*vec4(p,1.);
      gl_FragDepth=.5+.5*clip.z/clip.w;
-     gl_FragColor=vec4(shade(color,n,p,mix(propsB,propsA,a)),1.);
+     gl_FragColor=vec4(shadeRetro(color,n,p,mix(propsB,propsA,a),mix(retroB,retroA,a)),1.);
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
     }`});
@@ -147,7 +147,7 @@ export class PartUnions{
    mat.name='Studio blended part surface';
    mat.uniforms={...this.base.uniforms,low:{value:new T.Vector3()},high:{value:new T.Vector3()},units:{value:new T.Vector2()},width:{value:0}};
    for(const [suffix,node] of [['A',a],['B',b]]){
-    for(const [name,value] of Object.entries({field:node.field.tex,origin:node.field.origin,span:node.field.span,props:node.field.props,primitive:node.field.primitive,tint:node.field.color,to:node.inverse}))
+    for(const [name,value] of Object.entries({field:node.field.tex,origin:node.field.origin,span:node.field.span,retro:node.field.retro,props:node.field.props,primitive:node.field.primitive,tint:node.field.color,to:node.inverse}))
      mat.uniforms[name+suffix]={value};
    }
    const mesh=new T.Mesh(boundsGeometry,mat);mesh.visible=false;this.scene.add(mesh);

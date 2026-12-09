@@ -268,7 +268,13 @@ export function drawDunes(sites,camera,limit,out,land,oval,span,record){
    body(-.004,.005,0,.007,.0045,.005,tan);
    body(.005,.005,0,.005,.004,.004,cream);
    body(-.004,.009,0,.005,.0008,.0015,dark);
-   for(const k of [-1,1])body(.008,.007,k*.002,.001,.001,.001,dark);
+   // Enlarged posterior median pair and smaller outward-facing lateral eyes.
+   for(const k of [-1,1]){
+    const median=body(.009,.007,k*.00165,.001,.001,.001,[.010,.022,.015]);
+    const lateral=body(.006,.0074,k*.003,.00063,.00063,.00063,[.010,.022,.015]);
+    if(median)median.retroreflection=.68;
+    if(lateral)lateral.retroreflection=.36;
+   }
    for(const k of [-1,1])for(let i=0;i<4;i++){
     const x=(i-1.5)*.004,knee=[x*1.65,.008,k*.009];
     line([x,.005,0],knee,.0011,tan);

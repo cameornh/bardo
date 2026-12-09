@@ -60,6 +60,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  <aside>
  <fieldset id="studio-optics-panel"><legend>Light and reflections</legend>
  <label ${test.lightStudy?'hidden':''}>Surface<select id="studio-optic-mode" ><option value="shell">Polished shell</option><option value="strokes">Gaussian rays</option></select></label>
+ <label><input type="checkbox" id="studio-headlamp">Camera light</label>
  <label><input type="checkbox" id="studio-bounce">Local bounced light</label>
  <label ${test.poolJets||test.id==='wetland'?'':'hidden'}><input type="checkbox" id="studio-water-bounce" checked> Water reflection</label>
  <label ${test.poolJets?'':'hidden'}>Ripple strength <output id="studio-ripple-label"></output><input type="range" id="studio-ripple" min="0" max="2" step=".05" value="1"></label>
@@ -91,6 +92,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  const begin=()=>{resetPhysics();history.push(library);};
  const view=new StudioView($('canvas'),(object,transient)=>{if(!object)return;const pose=currentPose();if(!pose)return;if(mode==='asset'){const pivot=new THREE.Vector3(...currentPart().pivot),p=pivot.clone().multiply(object.scale).applyQuaternion(object.quaternion);pose.position=object.position.clone().sub(pivot).add(p).toArray();}else pose.position=object.position.toArray();pose.rotation=[object.rotation.x,object.rotation.y,object.rotation.z].map(x=>x*180/Math.PI);pose.scale=object.scale.toArray().map(x=>Math.max(.01,Math.min(100,x)));if(mode==='asset')object.matrix.copy(partMatrix(pose,currentPart().pivot));syncPose();if(!transient)changed(false);},begin,{liveStudio:true}),baker=new Baker(backend,{incremental:true});
  bindScreenBlend(view,$,params);
+ $('headlamp').onchange=()=>{view.headlamp=$('headlamp').checked;};
  const optics=$('optic-mode'),bounce=$('bounce');
  optics.value=params.get('optics')==='shell'?'shell':params.get('optics')==='strokes'||test.opticExperiment?'strokes':'shell';
  bounce.checked=params.has('bounce')?params.get('bounce')==='1':true;

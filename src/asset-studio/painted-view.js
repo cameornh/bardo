@@ -8,10 +8,11 @@ import {reflectedSurfaceClip} from './wave-surface.js';
 
 const sections=10, lanes=[-1,0,1];
 const vertex=`
-attribute vec2 lobe,profile;attribute vec3 root,axis,markUp,tint;attribute vec4 style,props;attribute float swing,highlight;
+attribute vec2 lobe,profile;attribute vec3 root,axis,markUp,tint;attribute vec4 style,props;attribute float swing,highlight,retro;
 uniform vec2 viewport;
-varying vec2 uvG;varying vec3 world,norm,base;varying vec4 finish;varying float extent,softDab;
+varying vec2 uvG;varying vec3 world,norm,base;varying vec4 finish;varying float extent,softDab;flat varying float vRetro;
 void main(){
+ vRetro=retro;
  float t=lobe.x, lane=lobe.y, len=style.x, kind=style.w;
  vec3 side=normalize(cross(axis,markUp));
  vec3 dir=axis*cos(swing)+markUp*sin(swing),up=normalize(cross(side,dir));
@@ -90,6 +91,7 @@ function geometry(records,materials){
  add('profile',2,marks.flatMap(markProfile));
  add('style',4,marks.flatMap(m=>[m.length,m.width,m.curl,m.kind==='curve'?(m.section==='soft'?3:2):Number(m.kind==='dab')]));
  add('tint',3,marks.flatMap(m=>new T.Color(materials.get(m.materialId).color).toArray()));
+ add('retro',1,marks.map(m=>materials.get(m.materialId).retroreflection??0));
  add('props',4,marks.flatMap(m=>{const p=materials.get(m.materialId);return [p.roughness,p.metallic,p.opacity,p.emission];}));
  add('highlight',1,records.map(()=>0));
  add('swing',1,records.map(r=>r.angle||0));g.attributes.swing.setUsage(T.DynamicDrawUsage);
@@ -147,7 +149,7 @@ function* strokeBatches(owned){
      fragmentShader:'varying vec2 vG;void main(){if(dot(vG,vG)>1.5)discard;gl_FragColor=vec4(0.);}'
     });
     this.material=new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:lighting+reflectedSurfaceClip+`
-   varying vec2 uvG;varying vec3 world,norm,base;varying vec4 finish;varying float extent,softDab;
+   varying vec2 uvG;varying vec3 world,norm,base;varying vec4 finish;varying float extent,softDab;flat varying float vRetro;
    uniform vec2 viewport;uniform mat4 projectionMatrix;
    void main(){float w=exp(-.5*dot(uvG,uvG));float aa=clamp(fwidth(w),.002,.022);
     if(w<.09-aa||belowReflector(world))discard;
@@ -157,7 +159,7 @@ function* strokeBatches(owned){
     if(abs(den)>.0001)depth=clamp(dot(vc,nv)/den,depth-extent,depth+extent);
     vec4 clip=projectionMatrix*vec4(ray*max(.03,depth),1.);gl_FragDepth=.5+.5*clip.z/clip.w;
     vec3 n=normalize(norm);
-    vec3 lit=shade(base,n,world,finish);
+    vec3 lit=shadeRetro(base,n,world,finish,vRetro);
     // Diffuse light passes through thin blades. At grazing angles both faces
     // contribute, so neighboring lobes do not flip between light and dark.
     float grazing=1.-smoothstep(.02,.42,abs(dot(n,normalize(cameraPosition-world))));
