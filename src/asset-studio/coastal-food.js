@@ -105,7 +105,7 @@ function track(f,key,seed,wrack=false,protectedKeys,driver){
 
 // A moving representative carries its share of the source population.
 // Both weights use the same regional mean, so no regional flux is due.
-export const finiteColony=guild=>guild==='laughingGulls'||guild==='shorebirds'||guild==='coastalSharks'||guild==='rays'||guild==='southernFlounder'||guild==='spottedSeatrout'||guild==='redDrum'||guild==='surfFish'||guild==='baitfish'||guild==='pinfish'||guild==='sheepsheadMinnows'||guild==='marshPeriwinkles'||guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||guild==='coquinaClams'||guild==='bayScallops'||guild==='seagrassShrimp'||guild==='swimmingCrabs';
+export const finiteColony=guild=>guild==='royalTerns'||guild==='laughingGulls'||guild==='shorebirds'||guild==='coastalSharks'||guild==='rays'||guild==='southernFlounder'||guild==='spottedSeatrout'||guild==='redDrum'||guild==='surfFish'||guild==='baitfish'||guild==='pinfish'||guild==='sheepsheadMinnows'||guild==='marshPeriwinkles'||guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||guild==='coquinaClams'||guild==='bayScallops'||guild==='seagrassShrimp'||guild==='swimmingCrabs';
 
 // Resolve two species inside each swimming-crab cell. Regional background
 // turnover scales both shares together. Only a named event changes the mix.
@@ -395,7 +395,7 @@ export function mixFood(eco,h,flux){
  for(const source in eco.foodPatches){
   const f=eco.foodPatches[source],rest=background(f);
   // Population-only trials have a regional shelf but no individual schools.
-  const needDonor=source==='laughingGulls'||source==='shorebirds'||source==='coastalSharks'||source==='rays'||source==='southernFlounder'||source==='spottedSeatrout'||source==='redDrum'||source==='baitfish'||source==='surfFish'?eco.individualExchange:finiteColony(source);
+  const needDonor=source==='royalTerns'||source==='laughingGulls'||source==='shorebirds'||source==='coastalSharks'||source==='rays'||source==='southernFlounder'||source==='spottedSeatrout'||source==='redDrum'||source==='baitfish'||source==='surfFish'?eco.individualExchange:finiteColony(source);
   const exchange=-Math.expm1(-(mixing[source]??(Object.hasOwn(reserves,source) ? .12 : .55))*h);
   const influx=source==='wrack'?Math.min(1,h*stranding/Math.max(1e-9,edible(eco.resources.wrack))):0;
   // Jacobi exchange along each coast. Unresolved neighbours draw from the
@@ -443,7 +443,7 @@ export function mixFood(eco,h,flux){
 // Run each life cycle on disjoint stretches and the untracked remainder.
 // The weighted mean replaces the regional calculation. Running both would
 // charge the same food twice. Group writes avoid renormalizing per bite.
-export function advanceHabitat(eco,sources,step,prepare){
+export function advanceHabitat(eco,sources,step,prepare,drivers){
  const fields=eco.foodPatches,keys=new Set();
  // Resolve recent observed losses first, then food gradients and older history.
  for(const source of sources){
@@ -451,6 +451,12 @@ export function advanceHabitat(eco,sources,step,prepare){
   if(f && stages.has(source))for(const k of f.keys)if((f.cells[k].meal?.paid||f.cells[k].ghostMeal?.paid||f.cells[k].gullMeal?.paid||f.cells[k].chickLoss?.paid||f.cells[k].paid||f.cells[k].hunts?.paid||f.cells[k].beetleHunts?.paid||f.cells[k].mouseHunts?.paid) && keys.size<PATCH_COUNT/2)keys.add(k);
  }
  for(const source of sources){
+  const f=fields[source];
+  if(f)for(const k of f.keys)if(keys.size<PATCH_COUNT/2)keys.add(k);
+ }
+ // Read-only food gradients may distinguish nests even if neither adults
+ // nor eggs have yet been observed there. Never rewrite the prey fields.
+ if(drivers)for(const source of drivers){
   const f=fields[source];
   if(f)for(const k of f.keys)if(keys.size<PATCH_COUNT/2)keys.add(k);
  }

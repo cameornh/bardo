@@ -1,3 +1,4 @@
+import {provisionChick} from './coastal-reproduction.js';
 import {notice} from './animal-attention.js';
 import {createBipedRig,stepBipedIK} from './coastal-kinematics.js';
 
@@ -85,12 +86,7 @@ export function walkChick(a,dt,land,time,sea,threat=0,eco){
   if(state==='following')speed=.13+.28*age;
   else{
    // Solicitation has an energetic outcome only when the attending adult has food.
-   const meal=Math.min(dt*.14,Math.max(0,(adult.satiation??0)-.24));
-   a.satiation+=meal;
-   if(meal>0){
-    adult.satiation-=meal*.38;
-    if(eco?.energyFlow)eco.energyFlow.provisioned+=meal*.38;
-   }
+   const meal=provisionChick(adult,a,dt,eco);
    if(!meal&&(a.begTime||0)>3){
     a.bout=state='pecking';a.boutTime=1.5+choose(a);a.askAgainAt=time+6+choose(a)*5;
    }

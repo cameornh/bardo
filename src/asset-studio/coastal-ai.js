@@ -999,7 +999,7 @@ function advanceSidewaysYaw(currentYaw, vx, vz, dt = 0) {
 
 // A returning adult can locate a hungry chick that has walked away from the scrape.
 function chickToProvision(adult) {
- if(adult.brood?.phase!=='young'||adult.satiation<.38)return;
+ if(adult.brood?.phase!=='young'||(!(adult.billMeal>0) && adult.satiation<.38))return;
  return adult.brood.children?.find(chick=>chick.alive!==false&&!chick.carried&&
   (chick.hatchProgress??1)>=1&&(chick.satiation<.42||chick.state==='begging')&&
   Math.hypot(chick.x-adult.brood.x,chick.z-adult.brood.z)<3.5);
@@ -2775,6 +2775,7 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
 
   let detectedPrey = null;
   let bestScore = 1e9;
+  const diet=patrolDiet('royalTerns',ctx.ecology,a.foodSector??a.sectorKey);
   const detR = 5.5 * clamp(1 - 0.65 * localW.surfChop, 0.22, 1.0) * clamp(0.45 + 0.68 * waterClarity, 0.35, 1.15);
   const detR2 = detR * detR;
   const maxPreyDepth = 0.52 * clamp(1 - 0.50 * localW.surfChop, 0.30, 1.0) * clamp(0.42 + 0.72 * waterClarity, 0.35, 1.15);
@@ -2790,7 +2791,7 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
      const wSurf = waterHeightAtFn(sea, land, p.x, p.z);
      const subDepth = wSurf - p.y;
      if (subDepth < 0.015 || subDepth > maxPreyDepth) continue;
-     const score = d2 + subDepth * 4.0;
+     const score = (d2 + subDepth * 4.0)/(1+(diet[p.guild]??0));
      if (score < bestScore) { bestScore = score; detectedPrey = p; }
     }
    }
@@ -2806,8 +2807,14 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
   const galeRoost = (localW.spd > 14.5 || rainInt > 0.48) && a.fear < 0.25 && a.divePhase === 'patrol';
   const atBrood=activeNest(a.brood);
   const hungryChick=!isPlaced&&chickToProvision(a);
+  if(a.billMeal>0 && !hungryChick){
+   // The chick may have fledged, died or finished feeding during the trip.
+   a.satiation=Math.min(1,a.satiation+a.billMeal);
+   a.billMeal=0;
+  }
   const rx=atBrood?(hungryChick?.x??a.nestX):a.roostX,rz=atBrood?(hungryChick?.z??a.nestZ):a.roostZ;
-  const wantsRoost=(cyber.activeDrive==='rest'||hungryChick||galeRoost)&&a.fear<.25&&rx!==undefined;
+  const guardEgg=atBrood && a.brood.phase==='eggs' && a.energy>.48 && a.satiation>.32;
+  const wantsRoost=(cyber.activeDrive==='rest'||guardEgg||hungryChick||galeRoost)&&a.fear<.25&&rx!==undefined;
   const roostFlooded=wantsRoost&&(waterHeightAtFn(sea,land,rx,rz)>land.height(rx,rz)+(a.height||.1)*.74 ||
    (!a.airborne && waterHeightAtFn(sea,land,a.x,a.z)>land.height(a.x,a.z)+(a.height||.1)*.74));
   const forcingFlight = roostFlooded || isPlaced || a.divePhase === 'diving' || a.divePhase === 'rising' || cyber.activeDrive === 'escape';
@@ -2895,7 +2902,7 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
    if (a.preyTarget) {
     const p = a.preyTarget;
     const surfPrey = waterHeightAtFn(sea, land, p.x, p.z);
-    if (!canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.05 || (surfPrey - p.y > 0.72 && a.y > surfPrey + 0.9)) {
+    if (!canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.05 || surfPrey-p.y>maxPreyDepth || p.y>surfPrey+.025 || p.y<land.height(p.x,p.z)) {
      a.preyTarget = null;
      a.divePhase = 'rising';
      a.diveCooldown = 2.0;
@@ -2931,7 +2938,14 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
      a.y = Math.max(surfY + 0.10, supH + 0.16);
      stimuli?.emit(a.x, surfY, a.z, 'splash', 1.35, 5.5, 0, -4.5, 0, 0.85, a.id);
      sea?.ripple?.(a.x, a.z, 0.055, false, 4.5);
+     const beforeCatch=a.satiation;
      if (a.preyTarget && a.preyTarget.alive !== false && Math.hypot(a.preyTarget.x - a.x, a.preyTarget.z - a.z) < 0.65 && consumePrey(a, a.preyTarget, 0.38, ctx, 'plunge-dive')) {
+      // Set aside part of this strike before the adult digests it in flight.
+      // Only the amount credited by consumePrey can travel in the bill.
+      if(atBrood && a.brood.phase==='young'){
+       a.billMeal=Math.min(.18,Math.max(0,a.satiation-beforeCatch));
+       a.satiation-=a.billMeal;
+      }
       a.stateLabel = 'climbing with silver catch';
      } else {
       a.stateLabel = 'climbing empty-billed after missed dive';

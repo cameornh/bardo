@@ -1,3 +1,4 @@
+import {isSeabird} from './coastal-seabirds.js';
 import {newFlock,updateFlocks,flockCapacity} from './coastal-sanderlings.js';
 import {newPatrol,updatePatrols,patrolQuality,patrolCover} from './coastal-patrols.js';
 import {updateTrough,surfCapacity} from './coastal-pompano.js';
@@ -8,12 +9,13 @@ import {vacantShells,releaseShell,growHermits,settleHermit} from './coastal-herm
 import {cycleLarvae} from './coastal-larvae.js';
 import {PATCH_COUNT,swimmingSpecies,finiteColony,relocateResident} from './coastal-food.js';
 import {isFlier} from './coastal-fliers.js';
-import {spendReserve,activeNest} from './coastal-reproduction.js';
+import {spendReserve,activeNest,provisionChick} from './coastal-reproduction.js';
 import {foodSupply} from './coastal-diets.js';
 import {nurseryAnchor,releasePup,releaseShrimp,shrimpHabitat,calendarManaged, registerNursery} from './coastal-nurseries.js';
 // Swimming crabs compete for food but never donate residents to each other.
 const colonyKey=a=>a.guild==='swimmingCrabs'?a.speciesId:a.guild;
 const colonies={
+ royalTerns:{id:'royal-tern',ledger:'ternFlocks'},
  laughingGulls:{id:'laughing-gull',ledger:'gullFlocks'},
  shorebirds:{id:'sanderling',ledger:'sanderlingFlocks',patrol:'flock'},
  redDrum:{id:'red-drum',ledger:'drumPatrols',patrol:'drum'},
@@ -57,7 +59,8 @@ export function rememberSector(sim, key) {
   if(a.guild==='ghostCrabs'||colonies[a.guild]?.driftDays||a.guild==='swimmingCrabs')row.push(a.clawRight,a.color,a.accent,a.clawTip);
   if(a.guild==='fiddlerCrabs')row.push(a.clawRight,a.color,a.accent,null,a.floodHours,a.alertStage===3);
   if(colonies[a.guild]?.patrol||a.guild==='surfFish')row.push(a.shortageHours??0);
-  if(a.guild==='laughingGulls'||a.guild==='baitfish')row.push(a.shortageHours??0,!!a.brood);
+  if(isSeabird(a.guild)||a.guild==='baitfish')row.push(a.shortageHours??0,!!a.brood);
+  if(a.guild==='royalTerns')row.push(a.billMeal??0);
   if(a.guild==='pinfish')row.push(a.hypoxiaHours??0);
   if(a.guild==='hermitCrabs')row.push(a.shellFit);
   if(a.guild==='marshPeriwinkles')row.push(a.climb??0);
@@ -176,6 +179,7 @@ export function openSector(sim,key,habitat,create,random) {
    basinX:row[20]??spec.basinX,basinZ:row[21]??spec.basinZ,skipNursery:row[22]===false}
    :id==='bonnethead-shark'?{shortageHours:row[17]??0,skipNursery:cycle!=null||growth<1}
    :colonies[spec.guild]?.patrol||id==='pompano'?{shortageHours:row[17]??0}
+   :id==='royal-tern'?{shortageHours:row[17]??0,skipNursery:row[18]===false,billMeal:row[19]??0}
    :id==='baitfish'||id==='laughing-gull'?{shortageHours:row[17]??0,skipNursery:row[18]===false}
    :id==='pinfish'?{hypoxiaHours:row[17]??0}
    :id==='hermit-crab'?{shellFit:row[17]??len*sizeScale*1.06}
@@ -205,7 +209,7 @@ export function openSector(sim,key,habitat,create,random) {
    for(const child of dependent){
     if(child.a.speciesId!==id || child.cycle!==cycle)continue;
     Object.assign(child.a,{natalSite:site,natalIndex:child.natalIndex});
-    if(child.a.guild==='laughingGulls')Object.assign(child.a,{airborne:false,x:site.x,z:site.z,y:site.y+child.a.len*.31});
+    if(isSeabird(child.a.guild))Object.assign(child.a,{airborne:false,x:site.x,z:site.z,y:site.y+child.a.len*.31});
     site.children.push(child.a);
    }
   }
@@ -242,7 +246,8 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
  if(a.guild==='baitfish' && site.x!=null)Object.assign(a,{y:site.y,homeX:site.homeX??site.x,homeZ:site.homeZ??site.z,
   podId:site.podId,podObj:site.podObj,swimFromX:site.x,swimFromY:site.y,swimFromZ:site.z,
   state:site.state,stateLabel:site.stateLabel,fear:0,panicTimer:0});
- if(a.guild==='laughingGulls'){
+ if(isSeabird(a.guild)){
+  if(a.guild==='royalTerns')Object.assign(a,{preyTarget:null,divePhase:'patrol',podObj:site.podObj});
   Object.assign(a,{nestStart:site.nestStart,hasNest:site.hasNest,nestX:site.nestX,nestZ:site.nestZ,nestY:site.nestY});
   if(site.x!=null)Object.assign(a,{roostX:site.roostX,roostZ:site.roostZ,perch:null,onPerch:false,
    waterRestX:site.waterRestX,waterRestZ:site.waterRestZ,airborne:true,y:Math.max(site.bedY,0)+2,
@@ -287,7 +292,7 @@ function compact(a){
   growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours,hypoxiaHours,shortageHours}=a;
  const pouch=a.brood && {start:a.brood.start,cycle:a.brood.cycle,hatched:a.brood.hatched,
   phase:a.brood.phase,remaining:a.brood.remaining};
- const bird=a.guild==='laughingGulls'?{wingSpan:a.wingSpan,nestStart:a.nestStart,hasNest:a.hasNest,nestX:a.nestX,nestZ:a.nestZ,nestY:a.nestY,downy:a.downy}:null;
+ const bird=isSeabird(a.guild)?{billMeal:a.billMeal,wingSpan:a.wingSpan,nestStart:a.nestStart,hasNest:a.hasNest,nestX:a.nestX,nestZ:a.nestZ,nestY:a.nestY,downy:a.downy}:null;
  return {...bird,pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
   growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours,hypoxiaHours,shortageHours};
 }
@@ -301,7 +306,7 @@ function restoreColony(rec,colony){
   const live=materialize(rec,a);
   if(live && a.dependent && site){
    live.natalSite=site;
-   if(live.guild==='laughingGulls')Object.assign(live,{airborne:false,x:site.x,z:site.z,y:site.y+live.len*.31});
+   if(isSeabird(live.guild))Object.assign(live,{airborne:false,x:site.x,z:site.z,y:site.y+live.len*.31});
    site.children.push(live);
   }
  }
@@ -320,7 +325,7 @@ function materialize(rec,a){
  const {pouch,dependent,sheltered,...traits}=compact(a);
  const fish=a.guild==='sheepsheadMinnows'||a.guild==='baitfish';
  if(a.guild==='shorebirds')traits.wingSpan=a.len*1.95;
- const live=rec.create({...site,...traits,foodSector:a.sectorKey,skipNursery:a.guild==='laughingGulls' && (a.dependent || a.lifeStage!=='adult') || fish&&!a.pouch || a.guild==='coastalSharks' && !nurseryAnchor(a)},true);
+ const live=rec.create({...site,...traits,foodSector:a.sectorKey,skipNursery:isSeabird(a.guild) && (a.dependent || a.lifeStage!=='adult') || fish&&!a.pouch || a.guild==='coastalSharks' && !nurseryAnchor(a)},true);
  Object.assign(live,traits);
  if((a.guild==='coastalSharks'||a.guild==='rays') && live.brood && a.pouch)Object.assign(live.brood,a.pouch);
  if(a.guild==='marshPeriwinkles'){
@@ -499,7 +504,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   }
  }
  if(guild==='hermitCrabs')for(const c of coast.values())growHermits(c,hours);
- if(guild==='laughingGulls')updateGulls(sim,coast,hours);
+ if(isSeabird(guild))updateSeabirds(sim,coast,hours,guild);
  else if(guild==='shorebirds')updateFlocks(sim,coast,hours);
  else if(colonies[guild].patrol)updatePatrols(sim,coast,hours,randomFor,guild,colonies[guild]);
  if(guild==='surfFish')for(const [key,c] of coast)updateTrough(sim,key,c,hours);
@@ -558,7 +563,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   if(guild==='seagrassShrimp'){
    for(const a of c.residents)if(a.natalSite && !c.residents.includes(a.natalSite.parent))releaseShrimp(a);
   }
-  const carriesYoung=guild==='laughingGulls'||guild==='coastalSharks'||guild==='rays'||guild==='baitfish'||guild==='beachHoppers'||guild==='seagrassShrimp'||guild==='sheepsheadMinnows';
+  const carriesYoung=isSeabird(guild)||guild==='coastalSharks'||guild==='rays'||guild==='baitfish'||guild==='beachHoppers'||guild==='seagrassShrimp'||guild==='sheepsheadMinnows';
   if(carriesYoung && rec.nurseries)rec.nurseries=rec.nurseries.filter(s=>s.parent.guild!==guild||c.residents.includes(s.parent));
   for(const a of c.residents){
    if(live.has(a))retain.add(a);
@@ -632,7 +637,7 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
     group.available=group.count>1?group.available.filter(a=>a.sizeScale>=.5):[];
    }
   }
-  if(guild==='shorebirds'||guild==='laughingGulls'){
+  if(guild==='shorebirds'||isSeabird(guild)){
    capacity=flockCapacity(sites.length,supply);
    for(const [from,group] of donors??[]){
     const other=foodSupply(sim.ecology,guild,id,from);
@@ -691,7 +696,7 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
    }
   }
   // Exchange is faster for small planktonic recruits than long-lived residents.
-  const timeScale=colonies[guild]?.patrol||guild==='laughingGulls'?12:4+Math.min(144,sites[0].len*170);
+  const timeScale=colonies[guild]?.patrol||isSeabird(guild)?12:4+Math.min(144,sites[0].len*170);
   const chance=-Math.expm1(-hours/timeScale);
   if(n>capacity*1.35){
    // Colony departures are charged by the destination during migration.
@@ -788,11 +793,11 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
 
 // Dependent chicks do not occupy adult foraging slots. A missed meal is
 // reversible, while prolonged shortages exhaust small reserves first.
-function updateGulls(sim,coast,hours){
- const eco=sim.ecology,guild='laughingGulls';
+function updateSeabirds(sim,coast,hours,guild){
+ const eco=sim.ecology;
  if(!eco?.seabirdBudgets)return;
  for(const [key,c] of coast){
-  const stock=eco.foodAt(guild,key),food=foodSupply(eco,guild,'laughing-gull',key);
+  const stock=eco.foodAt(guild,key),food=foodSupply(eco,guild,colonies[guild].id,key);
   const dependent=a=>a.natalSite||a.dependent;
   let adults=0,lost=0;
   c.residents=c.residents.filter(a=>{
@@ -813,6 +818,11 @@ function updateGulls(sim,coast,hours){
   const parent=c.residents.find(a=>a.brood||a.pouch);
   c.residents=c.residents.filter(a=>{
    if(!dependent(a)||a.carried)return true;
+   // Resolve a pending return trip once offscreen. Only transfer the fish
+   // actually caught before departure, never a second background catch.
+   if(!c.rec && parent?.billMeal>0 && parent.pouch?.phase==='young' && a.satiation<.78){
+    provisionChick(parent,a,hours/.08,eco,true);
+   }
    const supply=parent && !parent.carried?food:0;
    a.shortageHours=Math.max(0,(a.shortageHours??0)+hours*Math.max(-2,1-supply/.28));
    if(parent && a.shortageHours<18+24*a.growth)return true;

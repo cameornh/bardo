@@ -2,7 +2,11 @@
 
 Updated: 2026-12-08. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, test royal tern recovery after baitfish loss. Compare alternate prey and water clarity, neighbouring survivors, foraging trips and chick provisioning. Check that dives, local fish losses and brood outcomes agree through absences and reloads.
+**Next under item 14**, test sand gnat recovery after loss of moist breeding habitat. Separate emergence from surviving immature stages, immigration from nearby stretches and complete local extinction. Compare adult nectar and predator encounters, dry spells, rewetting, absences and reloads.
+
+**2026-12-08 · Royal tern recovery.** Seed 2187, Gulf stretches 0 and 1. In the controlled CPU trial, 0 lost its resident and 1 lost baitfish at hour 12. Its surviving tern moved to 0 at hour 96. All 240 half-hour censuses agreed across four visit patterns with two reloads in the absence trials. No return without a donor or without destination food. Removing all local prey cost the chick before the parent, and neither reappeared on reload.
+
+Alternate fish and shrimp softened the baitfish loss. Turbidity reduced feeding further. In the live AI trial a tern caught a pinfish 36 cm below the surface, flew back and fed its chick. Murky water blocked detection and a last-second escape cancelled the strike without charging the school. A paid catch now travels separately from the adult's digesting food. Leaving during the return resolves the delivery once through the offscreen roster. Offscreen care otherwise uses parent presence and food availability, without replaying flight paths. Search weights and reserve thresholds are model assumptions.
 
 **2026-12-08 · Laughing gull recovery.** Seed 2187, Gulf stretches 0 and 1. After removing gulls on 0 and reducing food on 1 to baitfish at hour 12, the first surviving gull moved to 0 at hour 20.5. All 120 half-hour censuses matched across four visit patterns with two reloads in the absence trials. An empty destination without food or a coast without donors stayed empty. A nesting adult stayed with three eggs while its neighbour moved. With no food, both adults on an isolated stretch were lost within 150 hours and stayed gone after reload.
 

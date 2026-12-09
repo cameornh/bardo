@@ -1,3 +1,4 @@
+import {ternNestSupply,ternPrey} from './coastal-terns.js';
 import {nestSupply} from './coastal-gulls.js';
 import {advanceHabitat,stageKeys,paidIntake,mealChannel} from './coastal-food.js';
 import {crabFeedingCost,crabYield} from './coastal-ghost-crabs.js';
@@ -47,7 +48,7 @@ const birdGuilds=[...Object.keys(seabirdSpecies),'shorebirds'];
 // Column order shared by the two nursery integrations. Gull nests use
 // the adult column for both the parents and the raiding gull population.
 const EGG=0,CHICK=1,ADULT=2,CRAB=3,LITTER=4,NUTRIENTS=5,GULL=6;
-const nurseryFields={};
+const nurseryFields={},ternGrounds=Object.keys(ternPrey);
 for(const k in seabirdSpecies){
  const stages=stageKeys(k,['eggs','chicks'],0,[]);
  nurseryFields[k]=[...stages,k,'ghostCrabs','detritusPool','duneNutrients'];
@@ -162,7 +163,7 @@ function settleBrood(eco,k,h,f,food){
  // fledglings rejoin the adult stock where they grew up.
  advanceHabitat(eco,fields,(row,key,share)=>{
   // A meal on a distant beach cannot sustain a locally stranded brood.
-  const provision=k==='laughingGulls'?regional*nestSupply(eco,key):regional;
+  const provision=regional*(k==='laughingGulls'?nestSupply(eco,key):ternNestSupply(eco,key));
   const laid=Math.max(0,row[ADULT]-.02)*laying*provision;
   const exposure=Math.exp(-.78*eco.foodAt('duneFloraVigor',key))*(1-.55*provision);
   b.eggsTaken+=raid(eco,row,key,share,h,fields[EGG],EGG,CRAB,.048*exposure,f.avianRoostBoost);
@@ -179,7 +180,7 @@ function settleBrood(eco,k,h,f,food){
   const debris=ready-hatched+loss,litter=Math.min(Math.max(0,3.2-row[LITTER]),debris);
   row[LITTER]+=litter;b.litter+=share*litter;b.overflow+=share*(debris-litter);
   eco.shoreBudget.mealWaste+=share*litter;
- });
+ },undefined,k==='royalTerns'?ternGrounds:null);
 }
 
 export function seabirdBalance(eco,k){

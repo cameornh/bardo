@@ -1,3 +1,4 @@
+import {ternDiet,ternPrey,ternVisibility} from './coastal-terns.js';
 import {strandDiet,gullDiet,gullCarrion} from './coastal-gulls.js';
 import {marshAccess} from './coastal-periwinkles.js';
 import {isDuneHunter} from './coastal-dune-hunters.js';
@@ -36,7 +37,7 @@ const specialists = {
  benthicMollusks:{'bay-scallop':{phytoplankton:1},'coquina-clam':{phytoplankton:1},'marsh-periwinkle':{benthicAlgae:1}},
  seabirds:{
   'laughing-gull':strandDiet,
-  'royal-tern':{baitfish:.70,surfFish:.10,pinfish:.10,sheepsheadMinnows:.02,seagrassShrimp:.08}
+  'royal-tern':ternPrey
  }
 };
 for(const [guild,group] of Object.entries(specialists)){
@@ -127,6 +128,7 @@ export function drumDiet(eco,sector,R=eco?.resources,N=eco?.guilds){
  return switchPrey(diets.redDrum,.55,eco,sector,R,N,.025);
 }
 export function patrolDiet(guild,eco,sector,R,N){
+ if(guild==='royalTerns')return ternDiet(eco,sector,R,N);
  if(guild==='laughingGulls')return gullDiet(eco,sector,R,N);
  if(guild==='rays'||guild==='coastalSharks'){
   // Reallocate part of an unsuccessful crab search to smaller benthic prey.
@@ -182,7 +184,7 @@ export function hourlyLocalMeal(eco,guild,source,key){
    access*=marshAccess(eco,key,eco.tide,guild==='swimmingCrabs');
   if(source==='fiddlerCrabs')access*=fiddlerAccess(eco.tide);
   if(isResidentFish(guild))access*=feedingCapacity(guild,guild==='pinfish'?localStock(eco,'marineOxygen',key):eco.cycles.swaleDO);
-  if(guild==='royalTerns')access*=1-.22*eco.cycles.waterTurbidity;
+  if(guild==='royalTerns')access*=ternVisibility(eco.cycles.waterTurbidity);
   if(isBivalve(guild))access*=filtrationCapacity(localStock(eco,'marineOxygen',key));
   const diet=guild==='shorebirds'?sanderlingDiet(eco,key):patrolDiet(guild,eco,key);
   return adults*aquaticTurnover(guild,source)*(diet[source]??0)*response(x)*access/PATCH_COUNT;
@@ -353,7 +355,7 @@ export function swimmerExposure(stock,grass){
 // encounters. Keep 5% of strandline search time for scouting sparse patches.
 function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0,swaleDO=eco?.cycles?.swaleDO??1){
  if(guild==='shorebirds')diet=sanderlingDiet(eco,sector,R,N);
- if(guild==='laughingGulls'||guild==='coastalSharks'||guild==='rays'||guild==='redDrum'||guild==='spottedSeatrout')diet=patrolDiet(guild,eco,sector,R,N);
+ if(isSeabird(guild)||guild==='coastalSharks'||guild==='rays'||guild==='redDrum'||guild==='spottedSeatrout')diet=patrolDiet(guild,eco,sector,R,N);
  const capacity=guild==='pinfish'?feedingCapacity(guild,(sector?localStock(eco,'marineOxygen',sector):R.marineOxygen)??1)
   :guild==='sheepsheadMinnows'?feedingCapacity(guild,swaleDO):1;
  const credits=removed && eco?.mealCredits?.[guild];
@@ -379,7 +381,7 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   if(guild==='marshPeriwinkles' || (guild==='swimmingCrabs' && key==='marshPeriwinkles'))
    rate*=marshAccess(eco,sector,flows?.tide??eco?.tide,guild==='swimmingCrabs');
   if(isMollusk(guild))rate*=intertidalAccess(guild,flows?.tide??eco?.tide);
-  if(guild==='royalTerns')rate*=1-.22*turbidity;
+  if(guild==='royalTerns')rate*=ternVisibility(turbidity);
   if(key==='phytoplankton' && (isBivalve(guild)||guild==='benthicMollusks')){
    const oxygen=(sector?localStock(eco,'marineOxygen',sector):R.marineOxygen)??1;
    rate*=filtrationCapacity(oxygen);

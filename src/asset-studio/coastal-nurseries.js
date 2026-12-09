@@ -1,7 +1,7 @@
 import {assignRecruit} from './coastal-food.js';
 import {bedMouths} from './coastal-crab-budget.js';
 import {swaleWater,releaseMinnow} from './coastal-swales.js';
-import {nests} from './coastal-seabirds.js';
+import {nests,isSeabird} from './coastal-seabirds.js';
 import {firstFeeding} from './coastal-baitfish.js';
 import {fundBrood,spendReserve} from './coastal-reproduction.js';
 import {foodSupply} from './coastal-diets.js';
@@ -91,7 +91,7 @@ export function releaseShrimp(a){
 // Bonnetheads use an independent juvenile as a marker for a nursery area.
 // Its younger neighbours come from regional stock, never from a juvenile mating.
 export function nurseryAnchor(a){
- if(a.guild==='laughingGulls')return a.hasNest && a.lifeStage==='adult' && !a.dependent && !a.natalSite;
+ if(isSeabird(a.guild))return a.hasNest && a.lifeStage==='adult' && !a.dependent && !a.natalSite;
  return a.guild==='coastalSharks' ? !a.dependent && !a.natalSite && a.growth===1 :
   (a.guild==='rays'||a.sex==='F') && a.lifeStage==='adult';
 }
@@ -244,11 +244,9 @@ export function syncNurseries(sim,land,makeYoung){
      }
      sim.ecology?.recordBirth(a.guild,true);
      if(s.plan.type==='nest'){
-      if(parent.guild==='laughingGulls'){
-       let slot=0;
-       while(sim.agents.some(b=>b.guild===parent.guild && b.sectorKey===parent.sectorKey && b.slot===slot))slot++;
-       Object.assign(a,{slot,rank:.04+i*.015,energy:.65,satiation:.6,shortageHours:0,hasNest:false});
-      }
+      let slot=0;
+      while(sim.agents.some(b=>b.guild===parent.guild && b.sectorKey===parent.sectorKey && b.slot===slot))slot++;
+      Object.assign(a,{slot,billMeal:0,rank:.04+i*.015,energy:.65,satiation:.6,shortageHours:0,hasNest:false});
       a.natalIndex=i;a.hatchProgress=hatching?-i*.13:1;
       if(hatching){const shell=s.clutch[i*7];a.x=shell[0];a.z=shell[2];}
      }
@@ -258,7 +256,7 @@ export function syncNurseries(sim,land,makeYoung){
    for(const a of s.children){
     if(s.plan.type==='nest'){
      a.targetAge=age;
-     if(a.plumageAge===undefined||a.alive===false||(a.dependent && a.guild==='laughingGulls'))growNestling(a,age);
+     if(a.plumageAge===undefined||a.alive===false||(a.dependent && isSeabird(a.guild)))growNestling(a,age);
      a.downy=phase==='young';a.sizeScale=1;
      if(a.downy&&!a.carried)a.y=land.height(a.x,a.z)+a.len*.31;
      continue;

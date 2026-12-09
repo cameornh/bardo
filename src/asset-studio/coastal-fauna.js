@@ -338,6 +338,7 @@ export class CoastalFaunaSim {
   this.rayPatrols = new Map();
   this.sharkPatrols = new Map();
   this.sanderlingFlocks = new Map();
+  this.ternFlocks = new Map();
   this.gullFlocks = new Map();
   this.pompanoTroughs = new Map();
   this.pinfishColonies = new Map();
@@ -409,6 +410,11 @@ export class CoastalFaunaSim {
  exchangeBaitfish(hours) {
   exchangeColonies(this,hours,'baitfish',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    81973+Math.round(this.bioHours*2))));
+ }
+
+ exchangeTerns(hours) {
+  exchangeColonies(this,hours,'royalTerns',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   89261+Math.round(this.bioHours*2))));
  }
 
  exchangeGulls(hours) {
@@ -510,6 +516,7 @@ export class CoastalFaunaSim {
    rayPatrols:[...this.rayPatrols],
    sharkPatrols:[...this.sharkPatrols],
    sanderlingFlocks:[...this.sanderlingFlocks],
+   ternFlocks:[...this.ternFlocks],
    gullFlocks:[...this.gullFlocks],
    pompanoTroughs:[...this.pompanoTroughs],
    pinfishColonies:[...this.pinfishColonies],
@@ -541,6 +548,7 @@ export class CoastalFaunaSim {
   this.scallopColonies=new Map(structuredClone(state.scallopColonies??[]));
   this.snailColonies=new Map(structuredClone(state.snailColonies??[]));
   this.baitSchools=new Map(structuredClone(state.baitSchools??[]));
+  this.ternFlocks=new Map(structuredClone(state.ternFlocks??[]));
   this.gullFlocks=new Map(structuredClone(state.gullFlocks??[]));
   this.sanderlingFlocks=new Map(structuredClone(state.sanderlingFlocks??[]));
   this.sharkPatrols=new Map(structuredClone(state.sharkPatrols??[]));
@@ -565,6 +573,7 @@ export class CoastalFaunaSim {
  }
 
  syncCalendar(land=this.land){
+  syncArchivedBroods(this,land,this.ternFlocks,'royal-tern');
   syncArchivedBroods(this,land,this.gullFlocks,'laughing-gull');
   syncArchivedBroods(this,land,this.sharkPatrols,'bonnethead-shark');
   syncArchivedBroods(this,land,this.rayPatrols,'atlantic-stingray');
@@ -728,6 +737,7 @@ export class CoastalFaunaSim {
   this.rayPatrols = new Map();
   this.sharkPatrols = new Map();
   this.sanderlingFlocks = new Map();
+  this.ternFlocks = new Map();
   this.gullFlocks = new Map();
   this.pompanoTroughs = new Map();
   this.pinfishColonies = new Map();
@@ -900,7 +910,7 @@ export class CoastalFaunaSim {
    if(a.guild==='hermitCrabs')a.shellFit??=a.len*(spec.sizeScale??a.sizeScale)*1.06;
    const sp = a.speciesId;
    if(!spec.skipNursery && (!returning || spec.lifeStage!=='juvenile' || sp==='bonnethead-shark'))registerNursery(this.sectorRecords.get(secKey),a,land,swaleWater(this));
-   if(sp==='laughing-gull' && !returning && a.brood)spec.nestStart=a.nestStart=a.brood.start;
+   if((sp==='laughing-gull'||sp==='royal-tern') && !returning && a.brood)spec.nestStart=a.nestStart=a.brood.start;
    if(calendarManaged(sp)){
     a.lifeStage=sp==='bonnethead-shark'||sp==='pompano'?'juvenile':'adult';
     a.growth=1;a.sizeScale=1;
@@ -2137,6 +2147,7 @@ export class CoastalFaunaSim {
     this.exchangeBonnetheads(hours);
     this.exchangeSanderlings(hours);
     this.exchangeGulls(hours);
+    this.exchangeTerns(hours);
     this.exchangePompano(hours);
     this.exchangePinfish(hours);
     this.exchangeHermits(hours);

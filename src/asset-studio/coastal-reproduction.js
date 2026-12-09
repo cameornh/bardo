@@ -20,6 +20,21 @@ export function activeNest(site){
   site?.phase==='young' && site.children.some(a=>a.alive!==false);
 }
 
+// Adult and chick reserves represent different body sizes. A fish reserved
+// in the bill has already been withdrawn from the local school.
+export function provisionChick(adult,chick,dt,eco,billOnly=false){
+ const carried=adult.billMeal??0;
+ const available=carried+(billOnly?0:.38*Math.max(0,(adult.satiation??0)-.24));
+ const cost=Math.min(dt*.14*.38,available,.38*Math.max(0,1-chick.satiation));
+ if(!(cost>0))return 0;
+ const delivered=Math.min(carried,cost);
+ if(delivered)adult.billMeal-=delivered;
+ adult.satiation-=cost-delivered;
+ chick.satiation+=cost/.38;
+ if(eco?.energyFlow)eco.energyFlow.provisioned+=cost;
+ return cost;
+}
+
 export function chickMetabolism(a,dt,ctx){
  if(dt<=0||a.alive===false)return;
  const digest=Math.min(a.satiation??.4,dt*.012);
