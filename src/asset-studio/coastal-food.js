@@ -43,6 +43,7 @@ function poolFor(eco,source){
  if(carrionBins.includes(source))return eco.carrionBudget;
  if(stages.has(source)){
   const {id}=stages.get(source);
+  if(id==='spiderBrood'||(source==='dune.spiders' && eco.spiderBrood))return eco.spiderBrood;
   if(id==='mouseBurrow'||(source==='dune.mice' && eco.mouseBurrow))return eco.mouseBurrow;
   if(id==='beeNest'||(source==='dune.bees' && eco.beeNest))return eco.beeNest;
   if(id==='dune')return eco.dunes;
