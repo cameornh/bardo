@@ -8,7 +8,7 @@ import {marshCover,placeOnStem,returnSnailShell,stemIntact} from './coastal-peri
 import {vacantShells,releaseShell,growHermits,settleHermit} from './coastal-hermits.js';
 import {cycleLarvae} from './coastal-larvae.js';
 import {PATCH_COUNT,swimmingSpecies,finiteColony,relocateResident} from './coastal-food.js';
-import {isFlier} from './coastal-fliers.js';
+import {isFlier,localEmergence,emergeGnats} from './coastal-fliers.js';
 import {spendReserve,activeNest,provisionChick} from './coastal-reproduction.js';
 import {foodSupply} from './coastal-diets.js';
 import {nurseryAnchor,releasePup,releaseShrimp,shrimpHabitat,calendarManaged, registerNursery} from './coastal-nurseries.js';
@@ -32,6 +32,7 @@ const colonies={
  fiddlerCrabs:{id:'fiddler-crab',ledger:'fiddlerColonies'},
  'blue-crab':{id:'blue-crab',ledger:'blueColonies'},
  'speckled-crab':{id:'speckled-crab',ledger:'speckledColonies'},
+ sandGnats:{id:'sand-gnat',ledger:'gnatColonies'},
  beachHoppers:{id:'beach-hopper',ledger:'hopperColonies'},
  moleCrabs:{id:'mole-crab',ledger:'moleColonies',driftDays:30},
  coquinaClams:{id:'coquina-clam',ledger:'coquinaColonies',driftDays:14},
@@ -70,7 +71,7 @@ export function rememberSector(sim, key) {
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
   [s.parent.speciesId,s.start,s.cycle,s.hatched,s.phase,s.remaining]);
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
- return {hour:sim.bioHours,pools,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+ return {hour:sim.bioHours,pools,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -89,6 +90,10 @@ export function archiveSector(sim,key) {
   if(field){
    records.get(key)[field]=saved[field];
    delete saved[field];
+  }
+  if(guild==='sandGnats'){
+   records.get(key).gnats=saved.gnats;
+   delete saved.gnats;
   }
   if(guild==='surfFish'){
    records.get(key).surf=saved.surf;
@@ -127,6 +132,8 @@ export function openSector(sim,key,habitat,create,random) {
  for(const [guild,{id,ledger,patrol}] of Object.entries(colonies)){
   if(patrol && habitat.has(id))rec[patrol]=sim[ledger]?.get(key)?.[patrol]??saved?.[patrol]??(guild==='shorebirds'?newFlock(sim.ecology):newPatrol(sim.ecology,guild));
  }
+ if(habitat.has('sand-gnat'))rec.gnats=sim.gnatColonies?.get(key)?.gnats??saved?.gnats??
+  {seen:localEmergence(sim.ecology,key),credit:0};
  if(habitat.has('pompano'))rec.surf=sim.pompanoTroughs?.get(key)?.surf??saved?.surf??
   {seen:sim.ecology?.hunterBudgets?.surfFish?.recruits??0,credit:0,settled:0};
  // Reopening at another tide must not change which depressions a slot belongs to.
@@ -242,6 +249,8 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
   homeAlong:site.homeAlong,movedHour:sim.bioHours});
  if(site.x!=null)Object.assign(a,{x:site.x,z:site.z,bedY:site.bedY,y:site.bedY+a.height*.72,
   homeX:site.x,homeZ:site.z,homeD:site.homeD,vx:0,vy:0,vz:0,speed:0});
+ if(a.guild==='sandGnats' && site.x!=null)Object.assign(a,{cloudX:site.cloudX,cloudZ:site.cloudZ,
+  y:site.y,zipTargetX:undefined,zipTargetZ:undefined,zipTimer:0,_cExpValid:false});
  if(a.guild==='marshPeriwinkles')Object.assign(a,{stem:site.stem,climb:0,state:'grazing',stateLabel:'settling along marsh edge'});
  if(a.guild==='baitfish' && site.x!=null)Object.assign(a,{y:site.y,homeX:site.homeX??site.x,homeZ:site.homeZ??site.z,
   podId:site.podId,podObj:site.podObj,swimFromX:site.x,swimFromY:site.y,swimFromZ:site.z,
@@ -507,6 +516,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
  if(isSeabird(guild))updateSeabirds(sim,coast,hours,guild);
  else if(guild==='shorebirds')updateFlocks(sim,coast,hours);
  else if(colonies[guild].patrol)updatePatrols(sim,coast,hours,randomFor,guild,colonies[guild]);
+ if(guild==='sandGnats')for(const [key,c] of coast)emergeGnats(sim,key,c);
  if(guild==='surfFish')for(const [key,c] of coast)updateTrough(sim,key,c,hours);
  if(guild==='baitfish')for(const [key,c] of coast)updateSchool(sim,key,c,hours);
  if(guild==='pinfish')for(const [key,c] of coast){
@@ -712,7 +722,7 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
    const vacancy=1-n/capacity;
    const breeders=colonies[guild]?.patrol||colonies[guild]?.driftDays||(finite && localStock<=.02)||calendarManaged(id)||isFlier(guild) ? 0 : adults.length;
    // Emerging insects already paid for development in the regional solver.
-   const emerging=sim.ecology?.fluxes?.flight?.rates[guild]?.emerged??0;
+   const emerging=finite?0:sim.ecology?.fluxes?.flight?.rates[guild]?.emerged??0;
    const emergence=-Math.expm1(-hours*emerging/Math.max(.02,stock));
    const local=breeders ? -Math.expm1(-hours*12*breeders/(sites.length*adults[0].maxAge)) : 0;
    const migration=breeders && !finite ? Math.min(chance*.32, hours/adults[0].maxAge) : chance*.65;

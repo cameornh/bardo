@@ -2,7 +2,11 @@
 
 Updated: 2026-12-08. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, test sand gnat recovery after loss of moist breeding habitat. Separate emergence from surviving immature stages, immigration from nearby stretches and complete local extinction. Compare adult nectar and predator encounters, dry spells, rewetting, absences and reloads.
+**Next under item 14**, test kelp fly recovery after wrack removal. Separate emergence from surviving maggots and arrivals from neighbouring deposits. Compare fresh strandings, prolonged loss, carrion, predation, absences and reloads. Verify a new wrack line cannot create flies without surviving stages or a donor.
+
+**2026-12-08 · Sand gnat recovery.** Seed 2187, Gulf stretch 0. After adult removal the first adult emerged at hour 1 with continuous moisture and hour 9 after six dry hours. Removing the immature cohort too left the stretch empty for all 24 hours. All 48 half-hour censuses agreed across continuous observation and absence with two reloads. With living donors on stretch 1, an adult arrived at hour 0.5 on dry ground without a birth. Four visit patterns agreed over 24 checks. A new adult drew local nectar and fed a dragonlet once.
+
+The CPU model tracks immature stock per stretch and uses regional freshwater recharge as a proxy for nursery moisture. It does not resolve individual puddles. After 30 hot dry hours the first hour of rain did not restart emergence, but it resumed within eight hours. The prolonged hot wind test now checks for suppressed emergence, surviving stock above the reserve and recovery in normal weather with balanced mass.
 
 **2026-12-08 · Royal tern recovery.** Seed 2187, Gulf stretches 0 and 1. In the controlled CPU trial, 0 lost its resident and 1 lost baitfish at hour 12. Its surviving tern moved to 0 at hour 96. All 240 half-hour censuses agreed across four visit patterns with two reloads in the absence trials. No return without a donor or without destination food. Removing all local prey cost the chick before the parent, and neither reappeared on reload.
 

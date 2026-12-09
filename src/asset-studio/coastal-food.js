@@ -44,7 +44,7 @@ function poolFor(eco,source){
  if(stages.has(source)){
   const {id}=stages.get(source);
   if(id==='dune')return eco.dunes;
-  return eco.seabirdBudgets?.[id]??eco.insects[id]??eco.drifters[id];
+  return eco.flierBudgets?.[id]??eco.seabirdBudgets?.[id]??eco.insects[id]??eco.drifters[id];
  }
  if(Object.hasOwn(eco.resources,source))return eco.resources;
  if(Object.hasOwn(eco.guilds,source))return eco.guilds;
@@ -105,7 +105,7 @@ function track(f,key,seed,wrack=false,protectedKeys,driver){
 
 // A moving representative carries its share of the source population.
 // Both weights use the same regional mean, so no regional flux is due.
-export const finiteColony=guild=>guild==='royalTerns'||guild==='laughingGulls'||guild==='shorebirds'||guild==='coastalSharks'||guild==='rays'||guild==='southernFlounder'||guild==='spottedSeatrout'||guild==='redDrum'||guild==='surfFish'||guild==='baitfish'||guild==='pinfish'||guild==='sheepsheadMinnows'||guild==='marshPeriwinkles'||guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||guild==='coquinaClams'||guild==='bayScallops'||guild==='seagrassShrimp'||guild==='swimmingCrabs';
+export const finiteColony=guild=>guild==='sandGnats'||guild==='royalTerns'||guild==='laughingGulls'||guild==='shorebirds'||guild==='coastalSharks'||guild==='rays'||guild==='southernFlounder'||guild==='spottedSeatrout'||guild==='redDrum'||guild==='surfFish'||guild==='baitfish'||guild==='pinfish'||guild==='sheepsheadMinnows'||guild==='marshPeriwinkles'||guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||guild==='coquinaClams'||guild==='bayScallops'||guild==='seagrassShrimp'||guild==='swimmingCrabs';
 
 // Resolve two species inside each swimming-crab cell. Regional background
 // turnover scales both shares together. Only a named event changes the mix.
@@ -375,7 +375,7 @@ export function mixFood(eco,h,flux){
   const q=flux.flight.rates[k];
   route(eco,k,'detritusPool',h*(q.mortality-q.youngMortality),q.unseenLoss);
   route(eco,k,'detritusPool',h*(q.waste+q.youngMortality));
-  route(eco,q.nursery,k,h*q.emerged);
+  if(k!=='sandGnats')route(eco,q.nursery,k,h*q.emerged);
   for(const key in q.meals)route(eco,key,k,h*q.meals[key]*q.yield);
  }
  for(const k in flux.intertidal){
@@ -406,7 +406,9 @@ export function mixFood(eco,h,flux){
    const near=((f.cells[c.left]?.weight??rest)+(f.cells[c.right]?.weight??rest))*.5;
    // Background mixing represents redistribution within occupied habitat.
    // Founding an extinct colony requires an actual migrant.
-   c.next=needDonor && !c.weight ? 0 : c.weight+exchange*((near+1)*.5-c.weight);
+   // With an attached swarm, adult flights already move their own mass.
+   if(source==='sandGnats' && eco.individualExchange)c.next=c.weight;
+   else c.next=needDonor && !c.weight ? 0 : c.weight+exchange*((near+1)*.5-c.weight);
    landings+=.2+1.6*c.load;
   }
   // Population-only runs have no individual rosters. Found an empty bed
