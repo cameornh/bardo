@@ -1486,7 +1486,7 @@ export function perchSurface(e){
 export function chooseCoastalSupport(tile,a,land){
  const gull=a.speciesId==='laughing-gull',crab=a.speciesId==='ghost-crab';
  const x=a.roostX??a.burrowX??a.perchX,z=a.roostZ??a.burrowZ??a.perchZ;
- let best=null,score=gull?14:crab?4:8;
+ let best=null,score=gull?14:crab?4:a.speciesId==='dragonlet'?1.4:8;
  for(const g of tile.groups??[]){
   const it=tile.items[g.itemIndices[0]];
   if(!it||!['driftwood','coquina-rock'].includes(it.materialId))continue;
@@ -1775,7 +1775,10 @@ export class CoastalPropsView {
    const current=()=>this.tiles.get(key)?.ellipsoids[p.i]??original;
    a.perch={...p,read:()=>a.speciesId==='dragonlet'?perchTop(current()):perchSurface(current()),
     displayOffset:()=>current().anchor?.shift??0};
-   if(a.speciesId==='dragonlet'){a.perchX=p.x;a.perchZ=p.z;a.perchY=p.y+.008;}
+   if(a.speciesId==='dragonlet'){
+    a.perchX=p.x;a.perchZ=p.z;a.perchY=p.y+.008;
+    if(a.state==='perched'){a.x=p.x;a.z=p.z;a.y=a.perchY;a.bedY=land.height(p.x,p.z);}
+   }
   }
  }
 

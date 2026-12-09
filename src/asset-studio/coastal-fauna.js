@@ -1341,20 +1341,19 @@ export class CoastalFaunaSim {
   // 9. Seaside Dragonlets (Erythrodiplax berenice)
   const nDrag = nOf('dragonlet', 0.3);
   for (let i = 0; i < nDrag; i++) {
-   const basin = swales[i % swales.length];
    const cloud = gnatClouds[i % gnatClouds.length];
    const isMale = rng() < 0.55;
    const len = lerp(0.031, 0.038, rng());
-   const px = basin.x + lerp(-4, 4, rng()), pz = basin.z + lerp(-4, 4, rng());
+   const px = cloud.x + lerp(-1.8, 1.8, rng()), pz = cloud.z + lerp(-1.8, 1.8, rng());
    const gh = groundSupportHeight(land, px, pz, 0.03);
-   const py = gh + lerp(0.45, 1.05, rng());
+   const py = Math.max(gh,seaLevel) + lerp(0.45, 1.05, rng());
    pushAgent({
     speciesId: 'dragonlet', guild: 'dragonlets', commonName: 'Seaside Dragonlet', scientific: 'Erythrodiplax berenice',
     rank: (i + 0.3) / Math.max(1, nDrag), sex: isMale ? 'M' : 'F',
     len, width: len * 0.15, height: len * 0.15, wingSpan: len * 1.56,
     color: isMale ? [0.09, 0.22, 0.40] : [0.42, 0.22, 0.04], accent: isMale ? [0.22, 0.38, 0.54] : [0.05, 0.045, 0.04],
     x: px, y: py, z: pz, bedY: gh, perchX: px, perchZ: pz, perchY: py, cloudX: cloud.x, cloudZ: cloud.z,
-    state: 'perched', stateLabel: 'perched lookout',
+    airborne:false, state: 'perched', stateLabel: 'perched lookout',
    });
   }
 

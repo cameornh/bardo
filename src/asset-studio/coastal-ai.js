@@ -905,6 +905,10 @@ function canReachFlat(a,p,ctx){
  return (p.bedY??p.y??water)<=water+.025 && Math.abs((p.y??water)-(a.y??water))<.14;
 }
 
+function flightFloor(ctx,x,z){
+ return Math.max(ctx.land?.height(x,z)??-Infinity,ctx.waterHeightAtFn?.(ctx.sea,ctx.land,x,z)??ctx.seaLevel??-Infinity);
+}
+
 export function consumePrey(predator, prey, energyGain, ctx) {
  const {ecology,time=0,bioHours=0}=ctx;
  if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
@@ -937,7 +941,11 @@ export function consumePrey(predator, prey, energyGain, ctx) {
   const reach=predator.guild==='racerunners'?.25:.26;
   if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>reach || Math.abs(predator.y-prey.y)>.12)return false;
  }
- if(predator.guild==='dragonlets' && Math.hypot(predator.x-prey.x,predator.y-prey.y,predator.z-prey.z)>.16)return false;
+ if(predator.guild==='dragonlets'){
+  if(predator.airborne===false || (predator.state && predator.state!=='hawking') || prey.airborne===false ||
+     Math.hypot(predator.x-prey.x,predator.y-prey.y,predator.z-prey.z)>.16 ||
+     prey.y<=flightFloor(ctx,prey.x,prey.z) || predator.y<=flightFloor(ctx,predator.x,predator.z))return false;
+ }
  if(prey.guild==='pinfish' && hunterProfiles[predator.speciesId] && prey.y-prey.bedY<.18){
   const reach=.04+predator.len*(predator.sizeScale??1)*.38;
   if(Math.hypot(predator.x-prey.x,predator.y-prey.y,predator.z-prey.z)>reach*Math.sqrt(preyExposure(prey,ecology)))return false;
@@ -1990,26 +1998,34 @@ function aiDragonlet(a, dt, ctx, isPlaced, s) {
  const localW = _localW;
  const localDunePrey = ctx.nearList ? ctx.nearList('dunePrey', a) : ctx.dunePrey;
   const sense = stimuli ? stimuli.senseThreat(a, null, seaLevel) : {threat: 0};
+  let supported=true;
   if(!isPlaced&&a.perch){
    const p=a.perch.read();
-   if(p.y>seaLevel){a.perchX=p.x;a.perchY=p.y+.008;a.perchZ=p.z;}
+   supported=!!p;
+   if(p){a.perchX=p.x;a.perchY=p.y+.008;a.perchZ=p.z;}
   }
   const px0 = isPlaced ? (a.anchorX ?? a.x) : (a.perchX ?? a.x);
   const pz0 = isPlaced ? (a.anchorZ ?? a.z) : (a.perchZ ?? a.z);
   const py0 = (a.perchY ?? (land.height(px0, pz0) + (a.hoverAlt ?? 0.65)));
 
+  const floor=flightFloor(ctx,px0,pz0);
+  const canLand=supported && py0>floor+.005;
+  const resting=localW.spd>10.5 || rainInt>.28 || time<(a.digestUntil??0);
   if (sense.threat > 0.38) {
    a.fear = Math.min(1, Math.max(a.fear, sense.threat));
    a.threatX = sense.threatX; a.threatZ = sense.threatZ;
   }
 
   // Real aerial insect prey detection (gnats & kelp flies in dune/swale airspace)
-  let prey = null, bestPreyD2 = 3.8 * 3.8;
-  if (localDunePrey?.length && a.hunger > 0.14) {
+  // A lookout waits for a close pass. Hunger makes a longer sally worthwhile.
+  const range=a.state==='hawking'?3.8:.36+3.44*clamp((a.hunger-.38)/.43,0,1);
+  let prey = null, bestPreyD2 = range * range;
+  if (!resting && localDunePrey?.length && a.hunger > 0.14) {
    for (let i = 0; i < localDunePrey.length; i++) {
     const p = localDunePrey[i];
     const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2 + (p.y - a.y) ** 2;
     if (d2 >= bestPreyD2 || (p.speciesId !== 'sand-gnat' && p.speciesId !== 'kelp-fly') || !canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1) continue;
+    if(p.airborne===false || p.y<=flightFloor(ctx,p.x,p.z))continue;
     if (d2 < bestPreyD2) { bestPreyD2 = d2; prey = p; }
    }
   }
@@ -2018,29 +2034,30 @@ function aiDragonlet(a, dt, ctx, isPlaced, s) {
 
   if (cyber.activeDrive === 'escape' || a.fear > 0.38) {
    a.state = 'evading'; a.stateLabel = 'darting away from disturbance';
-  } else if (cyber.activeDrive === 'rest' || localW.spd > 10.5 || rainInt > 0.28 || (!prey && cyber.activeDrive !== 'explore')) {
+  } else if (cyber.activeDrive === 'rest' || resting || (!prey && (a.hunger<.6 || cyber.activeDrive !== 'explore'))) {
    const distPerch = Math.hypot(px0 - a.x, pz0 - a.z);
-   if (distPerch < 0.08 && Math.abs((a.y ?? py0) - py0) < 0.08) {
-    a.x = px0; a.y = py0; a.z = pz0; a.vx = 0; a.vz = 0; a.speed = 0;
+   if (canLand && distPerch < 0.08 && Math.abs((a.y ?? py0) - py0) < 0.08) {
+    a.airborne=false; a.x = px0; a.y = py0; a.z = pz0; a.vx = 0; a.vz = 0; a.speed = 0;
     a.bedY = land.height(px0, pz0);
     a.state = 'perched'; a.stateLabel = rainInt > 0.28 ? 'perched sheltered under stem during rain' : (localW.spd > 10.5 ? 'perched sheltered against high wind' : 'perched lookout scanning for gnats');
     if(a.attention&&time<a.attention.until)a.yaw+=wrapAngle(Math.atan2(a.attention.z-a.z,a.attention.x-a.x)-a.yaw)*(-Math.expm1(-2.5*dt));
     a.wingFore = -0.18; a.wingHind = -0.26; a.pitch = 0.22; a.yawRate = 0;
     return;
    }
-   a.state = 'returning'; a.stateLabel = 'gliding back to perch';
+   a.state = 'returning'; a.stateLabel = canLand?'gliding back to perch':'hovering above flooded perch';
   } else {
    a.state = 'hawking';
   }
 
-  let tx = px0, ty = py0, tz = pz0;
+  a.airborne=true;
+  let tx = px0, ty = canLand?py0:floor+.24, tz = pz0;
   if (a.state === 'evading') {
    const dx = a.x - a.threatX, dz = a.z - a.threatZ, d = Math.max(0.05, Math.hypot(dx, dz));
    tx = a.x + (dx / d) * 1.8; tz = a.z + (dz / d) * 1.8; ty = land.height(tx, tz) + 1.15;
   } else if (a.state === 'hawking') {
    if (prey) {
     notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.63,time,.7);
-    tx = prey.x; tz = prey.z; ty = Math.max(land.height(tx, tz) + 0.22, prey.y);
+    tx = prey.x; tz = prey.z; ty = Math.max(flightFloor(ctx,tx,tz)+.05,prey.y);
     a.stateLabel = `sallying on ${prey.commonName || 'midge'}`;
     if (bestPreyD2 < 0.16 * 0.16 && consumePrey(a, prey, 0.26, ctx, 'aerial insect hawked')) {
      a.stateLabel = prey.guild==='kelpFlies'?'snared airborne kelp fly':'snared airborne gnat';
@@ -2056,15 +2073,17 @@ function aiDragonlet(a, dt, ctx, isPlaced, s) {
   }
   const dx = tx - a.x, dz = tz - a.z;
   const blend = Math.min(1, dt * (a.state === 'evading' ? 4.8 : 3.2));
-  a.vx = lerp(a.vx || 0, dx * 3.2 + localW.wx * 0.22, blend);
-  a.vz = lerp(a.vz || 0, dz * 3.2 + localW.wz * 0.22, blend);
+  // Cancel crosswind on final approach so the target remains reachable.
+  const drift=Math.min(.22,2.4/Math.max(1,localW.spd))*clamp(Math.hypot(dx,dz)/1.6,0,1);
+  a.vx = lerp(a.vx || 0, dx * 3.2 + localW.wx * drift, blend);
+  a.vz = lerp(a.vz || 0, dz * 3.2 + localW.wz * drift, blend);
   a.x += a.vx * dt; a.z += a.vz * dt;
   a.speed = Math.hypot(a.vx, a.vz);
   a.bedY = cachedGroundSupport(a, land, 0.03);
   a.wingFore = Math.sin(time * 36 + idNum) * 0.34;
   a.wingHind = Math.sin(time * 36 + idNum + Math.PI * 0.78) * 0.34;
   a.pitch = lerp(a.pitch || 0, clamp((ty - a.y) * 0.45, -0.35, 0.35), Math.min(1, dt * 6));
-  a.y = Math.max(a.bedY + 0.05, lerp(a.y, ty, blend));
+  a.y = Math.max(flightFloor(ctx,a.x,a.z)+.05,a.bedY + 0.05, lerp(a.y, ty, blend));
   if (a.speed > 0.04) a.yaw = Math.atan2(a.vz, a.vx);
   a.yawRate = wrapAngle(a.yaw - prevYaw) / Math.max(1e-3, dt);
 }

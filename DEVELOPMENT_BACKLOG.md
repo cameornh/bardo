@@ -2,7 +2,11 @@
 
 Updated: 2026-12-09. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, trace seaside dragonlets from aquatic nymph intake through adult gnat and kelp fly catches, mortality and nutrient returns. Check shared swale prey, oxygen, perches, weather, pursuit height, depletion and reloads.
+**Next under item 14**, trace sand field crickets through egg and nymph survival, feeding on dune vegetation, predator withdrawals and nutrient returns. Check shelter, flooding, local food exhaustion, calling and saved colonies.
+
+**2026-12-09 · Seaside dragonlet transfers.** Nymph waste and deaths follow the nursery. Adult feeding waste follows the prey stretch. Both feed the existing detritus pool. Hungry adults make longer flights from lookouts near gnat swarms. Short approaches compensate for crosswinds, strikes require exposed airborne prey above terrain and water, and a flooded perch can be reused when it dries. Immediate reloads retain flight and digestion in active and archived colonies. Dry perches can still be estimated where no prop is available. Oxygen and water supply remain regional indices.
+
+CPU, seed 2187, Gulf 0, day 155. Over 25 hours and two reloads the adult and nymph budgets matched uninterrupted results with a maximum dragonlet transfer discrepancy below 2e−16 normalized units. After adult removal, first emergence was at hour 7.5 in the control, 16 after drought or low oxygen, and 18.5 after prey shortage. No emergence without nymphs or donors. Run studio-dragonlet-transfers and studio-dragonlet-recovery. Keep the coastal-ecology perch check as a guard against excessive patrol when prey is nearby.
 
 **2026-12-09 · Sand gnat transfers.** Swarm placement searches for damp banks within the natal stretch. Adults dip toward shared nectar, stop sipping over flooded ground or high in flight, and descend to shelter in wind or rain. Ground predators need exposed adults in reach. Flooding flushes sheltered gnats back into dragonlet range. Immediate saves preserve shelter in active and archived stretches. Flower supply and cover are stretch estimates, not individual plant contacts. Water and oxygen indices remain regional. Local swale prey shortage slows emergence. Flight speeds, visit heights and thresholds are model choices.
 
