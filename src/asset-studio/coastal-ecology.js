@@ -1,4 +1,4 @@
-import {recordMeal,recordCrabMix,startPreyAudit,auditBedMeals} from './coastal-meal-audit.js';
+import {recordMeal,recordSwashMeal,recordCrabMix,startPreyAudit,auditBedMeals} from './coastal-meal-audit.js';
 import {duneHunters,isDuneHunter,startDuneHunters,duneRates,duneCost,duneYield,migrateDuneHunters} from './coastal-dune-hunters.js';
 import {adultCrowding,gnatsPerSector,fliesPerSector,dragonletsPerSector,isFlier,startFliers,distributeGnats,distributeFliers,flightHabitats,flightRates,settleFliers,flightCost,flightYield,flightBalance} from './coastal-fliers.js';
 import {residentFish,isResidentFish,linkResidentFish,startFish,residentFishRates,fishCost,fishYield} from './coastal-resident-fish.js';
@@ -229,6 +229,7 @@ export class CoastalEcologySim {
   this.swimmingCrabBudget.audit=startPreyAudit(this,'swimmingCrabs',this.swimmingCrabBudget);
   this.moleCrabBudget=startCrabBudget(this,'moleCrabs');
   this.ghostCrabBudget=startGhostCrabs(this);
+  this.moleCrabBudget.audit=startPreyAudit(this,'moleCrabs',this.moleCrabBudget);
   this.shoreBudget={
    openingWrack:this.resources.wrack,openingLitter:this.cycles.detritusPool,
    offshore:0,seagrass:0,deposits:0,relocated:0,remobilized:0,
@@ -699,7 +700,9 @@ export class CoastalEcologySim {
    b.mineralized+=h*q.wrackMineralization;
    b.washedOut+=h*q.washedOut;
    b.wrackOverflow+=Math.max(0,this.resources.wrack+h*k2.dR.wrack-5);
-   b.litterOverflow+=Math.max(0,this.cycles.detritusPool+h*k2.dC.detritusPool-3.2);
+   const litterSpill=Math.max(0,this.cycles.detritusPool+h*k2.dC.detritusPool-3.2);
+   b.litterOverflow+=litterSpill;
+   const litterInput=h*(k2.dC.detritusPool+q.wrackMineralization+q.washedOut);
    let bedSpill=0,nutrientSpill=0;
    for(const k of ['sedimentFood','marineNutrients']){
     const spill=Math.max(0,this.resources[k]+h*k2.dR[k]-5);
@@ -709,7 +712,7 @@ export class CoastalEcologySim {
      this.marineBudget.sedimentOverflow+=spill;
     }else nutrientSpill=spill;
    }
-   auditBedMeals(this,h,q,bedSpill,nutrientSpill);
+   auditBedMeals(this,h,q,bedSpill,nutrientSpill,litterInput>0?litterSpill/litterInput:0);
    const priorDeposits=this.marineBudget.biodeposits;
    this.marineBudget.oxygenUse+=Math.min(Math.max(0,this.resources.marineOxygen-.02),-h*k2.dR.marineOxygen);
    for (const k of integratedResources) this.resources[k] = clamp(this.resources[k] + h * k2.dR[k], 0.02, 5.0);
@@ -1017,6 +1020,7 @@ export class CoastalEcologySim {
   flow.exported+=respired+overflow;
   if(source==='baitfish' && consumer)recordBaitMeal(this,consumer,true,amount,gain,respired,recycled+reserved,overflow);
   if(source==='seagrassShrimp' && consumer)recordMeal(this.shrimpBudget.audit,consumer,true,amount,gain,respired,recycled+reserved,overflow);
+  if(source==='moleCrabs' && consumer)recordSwashMeal(this,consumer,true,amount,gain,respired,bed,litter,guano,overflow);
   if(source==='swimmingCrabs' && consumer){
    const audit=this.swimmingCrabBudget.audit;
    recordMeal(audit,consumer,true,amount,gain,respired,recycled+reserved,overflow);
@@ -1397,12 +1401,14 @@ export class CoastalEcologySim {
   this.swimmingCrabBudget.audit??=startPreyAudit(this,'swimmingCrabs',this.swimmingCrabBudget);
   if(!snapshot.moleCrabBudget)this.moleCrabBudget=startCrabBudget(this,'moleCrabs');
   if(!snapshot.ghostCrabBudget)this.ghostCrabBudget=startGhostCrabs(this);
+  this.moleCrabBudget.audit??=startPreyAudit(this,'moleCrabs',this.moleCrabBudget);
   if(!snapshot.hopperBudget)this.hopperBudget=startHoppers(this);
  }
 
  snapshot() {
   return {
-   seed: this.seed, externalState: {...this.externalState},
+   seed: this.seed, liveCalendar:this.liveCalendar,individualExchange:this.individualExchange,
+   externalState: {...this.externalState},
    ecoHours: this.ecoHours,grazerExposure:this.grazerExposure,meadowCover:this.meadowCover,meadowBeds:[...this.meadowBeds],suspendedBed:[...this.suspendedBed],
    dunes: {...this.dunes},beeNest:{...this.beeNest},mouseBurrow:{...this.mouseBurrow},spiderBrood:{...this.spiderBrood},coachwhipNest:{...this.coachwhipNest},
    duneBudgets:structuredClone(this.duneBudgets),

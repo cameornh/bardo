@@ -24,6 +24,7 @@ export function residuals(e){
  const {wrackError,litterError,carrionError}=e.shoreBalance();
  const worst=balance=>Math.max(...Object.values(balance).map(Math.abs));
  return {baitfish:worst(e.baitfishBalance()),baitTransfers:baitTransferError(e),shrimpTransfers:preyTransferError(e,'seagrassShrimp',e.shrimpBudget),
+  moleTransfers:preyTransferError(e,'moleCrabs',e.moleCrabBudget),
   crabTransfers:preyTransferError(e,'swimmingCrabs',e.swimmingCrabBudget),
   hunters:Math.max(...Object.keys(e.hunterBudgets).map(k=>worst(e.hunterBalance(k)))),
   seabirds:Math.max(...Object.keys(e.seabirdBudgets).map(k=>worst(e.seabirdBalance(k)))),

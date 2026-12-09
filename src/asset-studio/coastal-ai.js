@@ -845,6 +845,19 @@ const duneMouths={racerunners:2,tigerBeetles:5};
 // The last few centimetres of wet bank are within claw reach. Horizontal
 // proximity alone would allow a swimming crab to catch prey above a ledge.
 function canReachFlat(a,p,ctx){
+ // The wave at the prey can differ from the water under the hunter.
+ // Use the same reach test during pursuit and again at contact.
+ if(p.guild==='moleCrabs'){
+  const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??ctx.seaLevel;
+  const bed=p.bedY??p.y;
+  if(!Number.isFinite(water) || !Number.isFinite(bed))return true;
+  const depth=water-bed;
+  if(a.guild==='shorebirds')return depth<=.016;
+  if(a.guild==='ghostCrabs')return depth<=.025;
+  if(a.guild==='laughingGulls')return depth<=.09;
+  if(a.guild==='swimmingCrabs')return depth>=-.025;
+  if(a.guild==='redDrum'||a.guild==='surfFish')return water>=Math.max(bed,p.y??bed);
+ }
  if(a.guild!=='swimmingCrabs' || (p.guild!=='fiddlerCrabs' && p.guild!=='marshPeriwinkles'))return true;
  const water=ctx.seaLevel??ctx.ecology?.tide?.effectiveDatumM??0;
  if(p.guild==='marshPeriwinkles' && (a.speciesId==='speckled-crab' || (p.y??water)>water+.025))return false;
@@ -1305,7 +1318,7 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
      for (const p of list) {
       if (p === a || !canHunt(a, p, ecology) || (p.airY || 0) > 0.08) continue;
       const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
-      if(d2 >= (isPlaced ? 36 : 120))continue;
+      if(d2 >= (isPlaced ? 36 : 120) || !canReachFlat(a,p,ctx))continue;
       const stock=ecology?.foodAt?.(p.guild,p.foodSector??a.foodSector)??1;
       const score=d2/(.1+(diet[p.guild]??0)*availability(stock));
       if(score<bestScore){bestScore=score;bestD2=d2;best=p;}
@@ -2018,7 +2031,7 @@ function aiInshoreHunter(a,dt,ctx,isPlaced,s){
    for(const kind of huntingGrounds){
     for(const p of nearby(kind)){
      const weight=diet[p.guild];
-     if(!weight || p.visibility<=.05 || p.y>seaLevel || !canHunt(a,p,ecology))continue;
+     if(!weight || p.visibility<=.05 || (p.guild==='moleCrabs'?!canReachFlat(a,p,ctx):p.y>seaLevel) || !canHunt(a,p,ecology))continue;
      const dist2=(p.x-a.x)**2+(p.z-a.z)**2+(p.y-a.y)**2;
      if(dist2>reach*reach || (flat && p.y-a.bedY>.12+1.6*a.len*(a.sizeScale??1)))continue;
      const preference=juvenile && p.guild==='seagrassShrimp'?2.5:1;
@@ -2405,7 +2418,7 @@ function aiSanderling(a, dt, ctx, isPlaced, s) {
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
      const hopper=p.guild==='beachHoppers';
      if(waterDepth<-.095 && !hopper)continue;
-     if(d2>=(hopper?hopperRange*hopperRange:.45*.45))continue;
+     if(d2>=(hopper?hopperRange*hopperRange:.45*.45) || !canReachFlat(a,p,ctx))continue;
      if(hopper && waterHeightAtFn(sea,land,p.x,p.z)>land.height(p.x,p.z)+.016)continue;
      const cost=d2/(search[p.guild]??.1);
      if (cost < bestCost) { bestCost=cost; bestPD2 = d2; nearPrey = p; }
@@ -2506,7 +2519,7 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
      const surface=waterHeightAtFn(sea,land,p.x,p.z);
      if(p.y>surface+.04 || surface-p.y>.09 || surface-land.height(p.x,p.z)>.18)continue;
     }
-    if (d2 < bestPrD2) { bestPrD2 = d2; targetPrey = p; }
+    if (d2 < bestPrD2 && canReachFlat(a,p,ctx)) { bestPrD2 = d2; targetPrey = p; }
    }
   }
   const egg=!isPlaced&&!meal&&!a.airborne&&broodTarget(a,ctx,bestPrD2);

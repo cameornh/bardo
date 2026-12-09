@@ -17,6 +17,7 @@ export function mealError(row){
 
 function consumers(e,prey){
  if(prey==='swimmingCrabs')return e.hunterBudgets;
+ if(prey==='moleCrabs')return {...e.hunterBudgets,...e.seabirdBudgets,ghostCrabs:e.ghostCrabBudget,swimmingCrabs:e.swimmingCrabBudget};
  return {...e.hunterBudgets,...e.seabirdBudgets,pinfish:e.fishBudgets.pinfish,swimmingCrabs:e.swimmingCrabBudget};
 }
 
@@ -42,12 +43,30 @@ export function recordCrabMix(audit,id,mode,amount,blue=0,speckled=0){
  row.unresolved+=Math.max(0,amount-blue-speckled);
 }
 
+// Swash catches cross the waterline. Track accepted deposits separately
+// so moving a fish meal into beach litter cannot pass a total-mass check.
+export function recordSwashMeal(e,id,observed,amount,gain,cost,bed,litter,guano,overflow){
+ if(!amount)return;
+ const audit=e.moleCrabBudget.audit;
+ recordMeal(audit,id,observed,amount,gain,cost,bed+litter+guano,overflow);
+ const row=audit.rows[id];
+ row.sediment=(row.sediment??0)+bed;
+ row.litter=(row.litter??0)+litter;
+ row.guano=(row.guano??0)+guano;
+}
+
 export function preyTransferError(e,prey,b){
  const a=b.audit,totals=consumers(e,prey);
  let error=0;
  for(const id of new Set([...Object.keys(totals),...Object.keys(b.predators),...Object.keys(b.catches),...Object.keys(a.rows)])){
   const row=a.rows[id],p=totals[id];
   if(row)error=Math.max(error,mealError(row));
+  if(row && prey==='moleCrabs'){
+   const marine=e.hunterBudgets[id] || id==='swimmingCrabs';
+   error=Math.max(error,Math.abs(row.recycled-row.sediment-row.litter-row.guano),
+    marine?row.litter:row.sediment,e.seabirdBudgets[id]?0:row.guano,
+    -row.sediment,-row.litter,-row.guano);
+  }
   for(const mode of ['observed','background']){
    const key=mode==='observed'?'predators':'catches';
    const debit=(b[key][id]??0)-(a[key][id]??0);
@@ -67,11 +86,17 @@ export function preyTransferError(e,prey,b){
 // deposit guano first, then share the litter pool with mortality.
 export function auditDiet(e,id,h,q,debris,accepted,guano=0){
  if(!q.feeding)return;
- for(const prey of ['baitfish','seagrassShrimp','swimmingCrabs']){
+ for(const prey of ['baitfish','seagrassShrimp','swimmingCrabs','moleCrabs']){
   const rate=q.meals[prey];
   if(!rate)continue;
   const diet=rate/q.feeding;
   const share=debris>0?diet*(h*q.waste-guano)/debris:0;
+  if(prey==='moleCrabs'){
+   const bird=e.seabirdBudgets[id];
+   recordSwashMeal(e,id,false,h*rate,h*rate*q.yield,0,bird?0:share*accepted,
+    bird?share*accepted:0,diet*guano,share*(debris-accepted));
+   continue;
+  }
   const budget=prey==='baitfish'?e.baitfishBudget:prey==='swimmingCrabs'?e.swimmingCrabBudget:e.shrimpBudget;
   recordMeal(budget.audit,id,false,h*rate,h*rate*q.yield,0,
    diet*guano+share*accepted,share*(debris-accepted));
@@ -80,9 +105,22 @@ export function auditDiet(e,id,h,q,debris,accepted,guano=0){
 
 // Allocate the integrated pools' actual spill proportionally across their
 // incoming deposits. Pinfish split waste between dissolved and benthic pools.
-export function auditBedMeals(e,h,q,bedSpill,nutrientSpill){
+export function auditBedMeals(e,h,q,bedSpill,nutrientSpill,litterLoss){
  const bed=h*(q.biodeposits+.35*q.clipped),nutrients=h*q.excretion;
  const lostBed=bed>0?bedSpill/bed:0,lostDissolved=nutrients>0?nutrientSpill/nutrients:0;
+ // Ghost crabs digest wrack and prey differently. Use the tissue
+ // actually produced by this meal, excluding maintenance and mortality.
+ const ghost=q.crabs,swimmer=q.swimmers;
+ const shore=h*ghost.meals.moleCrabs,sea=h*swimmer.meals.moleCrabs;
+ const tissue=h*ghost.tissue.moleCrabs;
+ const litter=shore*(1-ghost.feedingCost)-tissue;
+ const sediment=sea*(1-swimmer.feedingCost-swimmer.yield);
+ recordSwashMeal(e,'ghostCrabs',false,shore,tissue,shore*ghost.feedingCost,
+  0,litter*(1-litterLoss),0,litter*litterLoss);
+ recordSwashMeal(e,'swimmingCrabs',false,sea,sea*swimmer.yield,sea*swimmer.feedingCost,
+  sediment*(1-lostBed),0,0,sediment*lostBed);
+ q.swimmers.retained=1-lostBed;
+ q.crabs.retained=1-litterLoss;
  for(const id of ['swimmingCrabs','pinfish']){
   const r=id==='pinfish'?q.fish.pinfish:q.swimmers;
   const amount=h*r.meals.seagrassShrimp;

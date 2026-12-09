@@ -356,13 +356,18 @@ export function mixFood(eco,h,flux){
    const pending=flux.unseenMeals?.[k]?.[prey];
    const tissue=q.tissue?.[prey]??q.meals[prey]*q.yield;
    route(eco,prey,k,h*tissue,pending);
-   route(eco,prey,'detritusPool',h*(q.meals[prey]*(1-q.feedingCost)-tissue),pending);
+   route(eco,prey,'detritusPool',h*(q.meals[prey]*(1-q.feedingCost)-tissue)*(q.retained??1),pending);
   }
  }
  route(eco,'ghostCrabs','detritusPool',h*flux.crabs.litterRate,flux.crabs.unseenLoss);
  route(eco,'ghostCrabs','sedimentFood',h*flux.crabs.submergedRate,flux.crabs.unseenLoss);
  route(eco,'swimmingCrabs','sedimentFood',h*flux.swimmers.mortality,flux.swimmers.unseenLoss);
- route(eco,'swimmingCrabs','sedimentFood',h*flux.swimmers.waste);
+ // Return waste where each unpaid meal was taken. A visible strike
+ // has already deposited its share. Exported waste cannot move sediment.
+ for(const prey in flux.swimmers.meals){
+  const q=flux.swimmers;
+  route(eco,prey,'sedimentFood',h*q.meals[prey]*(1-q.yield-q.feedingCost)*(q.retained??1),flux.unseenMeals?.swimmingCrabs?.[prey]);
+ }
  for(const key in flux.swimmers.meals)route(eco,key,'swimmingCrabs',h*flux.swimmers.meals[key]*flux.swimmers.yield,flux.unseenMeals?.swimmingCrabs?.[key]);
  const school=flux.unseenMeals?.baitfish?.plankton;
  route(eco,'plankton','baitfish',h*flux.bait.feeding*flux.bait.yield,school);

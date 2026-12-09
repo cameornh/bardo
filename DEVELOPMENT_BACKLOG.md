@@ -2,7 +2,11 @@
 
 Updated: 2026-12-08. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, audit mole crab transfers between surf and shore. Trace fish, crabs and shorebirds sharing a swash patch over a tidal cycle. Check local depletion, observed and background feeding, marine versus land waste, overflow and reloads.
+**Next under item 14**, follow coquina clams from filtration through swash predation. Check competition among pompano, swimming crabs, stingrays and birds, including burial, wave exposure, prey switching, oxygen use, deposits and reloads.
+
+**2026-12-08 · Mole crab transfers.** CPU, seed 2187, day 60. The same Gulf stretch was sampled every quarter hour for 25 hours including ebb, flood and both slacks. Red drum, surf fish, swimming crabs, ghost crabs, gulls and sanderlings took 0.000784 visible and 0.345036 background units. Tissue gained 0.137829, digestion used 0.019653 and overflow removed 0.014192. Sediment received 0.046339, litter 0.079939 and guano 0.047868. Maximum transfer discrepancy was 2.8e-17. Two reloads matched the uninterrupted budget. See `tests/studio-mole-crab-transfers.test.js`.
+
+Visible hunters check depth at the prey during target selection and capture. Reach limits are estimates based on existing wading and foraging behavior. The tide trial deliberately presents prey at a fixed elevation, so catches are opportunities, not field rates. Regional feeding still represents the whole moving swash band. Shared overflow is apportioned by incoming deposits. Saving the calendar and individual movement modes fixed the sanderling reload divergence reproduced on 43b6a73.
 
 **2026-12-08 · Swimming crab transfers.** Seed 2187, day 155, CPU. Red drum, Atlantic stingrays and coastal sharks took blue and speckled crabs on two adjoining Gulf stretches. Over 96 quarter-hour samples, 0.00003763 observed and 0.02413098 background units gave 0.00845901 tissue and 0.01570960 recycled. Predator maintenance is charged separately. Maximum discrepancy was 1.22e-17. Two reloads matched the uninterrupted budget.
 
