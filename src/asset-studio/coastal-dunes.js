@@ -29,27 +29,71 @@ export function initialDunes(day){
 }
 const plants='duneFloraVigor',cricket='sand-field-cricket.adults';
 const names=Object.keys(initialDunes(180));
-const pools=names.map(name=>stageKeys('dune',[name],name==='bees'?0:.006,[plants,cricket])[0]);
+const pools=names.map(name=>stageKeys('dune',[name],(name==='bees'||name==='mice')?0:.006,[plants,cricket])[0]);
 const brood=stageKeys('beeNest',['provisions','pupae'],0,[plants,'dune.bees','dune.nectar']);
-const sources=[...pools,plants,cricket,'detritusPool',...brood];
+const young=stageKeys('mouseBurrow',['nursing','weaned'],0,[plants,'dune.mice','dune.seeds',cricket]);
+const sources=[...pools,plants,cricket,'detritusPool',...brood,...young];
 // Biomass per unit of local stock. These are relative model weights, not counts.
 export const nectarMass=.004;
 const mass=[nectarMass,.02,.03,.004,.015,.003,.005,1,insectMass.adults,1];
-const [nectar,fruit,seeds,bees,mice,spiders,snakes,cover,adults,litter,provisions,pupae]=sources.keys();
+const [nectar,fruit,seeds,bees,mice,spiders,snakes,cover,adults,litter,provisions,pupae,nursing,weaned]=sources.keys();
 
-// The regional census includes developing tissue. Only flying adults are
-// available to pollinate, migrate or be eaten. Old saves contain adults alone.
-export function linkBees(eco,saved){
- const pool=eco.beeNest=saved??{bees:eco.dunes.bees,provisions:0,pupae:0};
- Object.defineProperty(eco.dunes,'bees',{enumerable:true,configurable:true,
-  get(){return pool.bees+pool.provisions+pool.pupae;},
-  set(value){
-   const ratio=this.bees>0?value/this.bees:0;
-   pool.provisions*=ratio;
-   pool.pupae*=ratio;
-   pool.bees=Math.max(0,value-pool.provisions-pool.pupae);
-  }
- });
+// The regional census includes young. Only independent residents can feed,
+// migrate or be caught outside. Older saves contain adults alone.
+export function linkDuneFamilies(eco,saved){
+ function link(name,house,first,second){
+  const pool=eco[house]=saved?.[house]?eco[house]:{[name]:eco.dunes[name],[first]:0,[second]:0};
+  Object.defineProperty(eco.dunes,name,{enumerable:true,configurable:true,
+   get(){return pool[name]+pool[first]+pool[second];},
+   set(value){
+    const ratio=this[name]>0?value/this[name]:0;
+    pool[first]*=ratio;
+    pool[second]*=ratio;
+    pool[name]=Math.max(0,value-pool[first]-pool[second]);
+   }
+  });
+ }
+ link('bees','beeNest','provisions','pupae');
+ link('mice','mouseBurrow','nursing','weaned');
+}
+
+// Approximate dry, rooted sand across the elevation range of mouse sites.
+// Visible entrances still use the actual ground and water at their position.
+function dryGround(tide){
+ return 1-sat(((tide?.effectiveDatumM??0)-.28)/4);
+}
+function burrowSpace(p,vigor,dry){
+ const roots=sat((.4*p.pioneer+p.foredune+p.scrub)/.65);
+ return dry*roots*sat(2*(vigor-.15))*sat(1.5-p.burial);
+}
+function mouseFood(day,temp,grain,crickets){
+ const hunt=mouseHunt(day,temp,grain,crickets);
+ return (1-hunt)*sat(4*grain)+hunt*cricketRate*mass[adults]*meals.mouseCricket[2]/(seedRate*mass[seeds]*meals.mice[2]);
+}
+
+// Store a share of each real meal as dependent tissue. Pair availability
+// declines at low adult density. Unused energy stays with the adult.
+function raiseLitter(row,p,dry,gain){
+ const space=burrowSpace(p,row[cover],dry);
+ const room=Math.max(0,space-row[nursing]-row[weaned]);
+ return Math.min(room*mass[mice],gain*.55*space*sat(row[mice]/.3));
+}
+function developMice(r,p,b,dt,dry,food,share){
+ const space=burrowSpace(p,r[cover],dry);
+ const care=sat(r[mice]/Math.max(.01,r[nursing]*.65));
+ const housed=Math.min(1,space/Math.max(1e-12,r[nursing]+r[weaned]));
+ const flood=1-dry;
+ const milk=r[nursing]*housed*care*Math.exp(-dt*(.003+.055*(1-food)+1.8*flood));
+ const pups=r[weaned]*housed*Math.exp(-dt*(.005+.08*(1-food)+.9*flood));
+ const dead=Math.max(0,r[nursing]+r[weaned]-milk-pups)*mass[mice];
+ const wean=milk*-Math.expm1(-dt/20);
+ const recruit=pups*-Math.expm1(-dt*dry*food/12);
+ r[nursing]=milk-wean;
+ r[weaned]=pups+wean-recruit;
+ r[mice]+=recruit;
+ b.mortality+=dead*share;
+ b.recruited=(b.recruited??0)+recruit*mass[mice]*share;
+ return dead;
 }
 
 // Stable stems and scrub stand in for dry nesting cavities. The two stages
@@ -269,9 +313,11 @@ export function duneMeal(eco,key,kind,day,temp=26){
   takeStage(eco,sources[food],key,portion*mass[food],mass[food],kind==='mouseCricket'?'mouse':food===adults,24);
  if(!eaten)return 0;
  const growth=assimilate(row,meal,eaten*PATCH_COUNT)/PATCH_COUNT;
- const nest=consumer===bees?provision(row,eco.succession.patches[key]??eco.succession.background,growth*PATCH_COUNT)/PATCH_COUNT:0;
- const stored=nest?changeFood(eco,brood[0],key,nest/mass[bees])*mass[bees]:0;
- const retained=consumer===bees?growth*.28:growth;
+ const patch=eco.succession.patches[key]??eco.succession.background;
+ const nest=consumer===bees?provision(row,patch,growth*PATCH_COUNT)/PATCH_COUNT:
+  consumer===mice?raiseLitter(row,patch,dryGround(eco.tide),growth*PATCH_COUNT)/PATCH_COUNT:0;
+ const stored=nest?changeFood(eco,consumer===bees?brood[0]:young[0],key,nest/mass[consumer])*mass[consumer]:0;
+ const retained=consumer===bees?growth*.28:growth-nest;
  const gain=stored+changeFood(eco,sources[consumer],key,retained/mass[consumer])*mass[consumer];
  if(food===nectar){
   const demand=fertilize(row,eaten*PATCH_COUNT,bloomAt(day))/PATCH_COUNT;
@@ -312,7 +358,7 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
  const warm=sat((f.airTemperature-10)/15),sun=sat(f.marineLight*4);
  const flight=warm*sun*sat((12-f.windSpeed)/7)*sat(1-f.overwashFlux);
  const disturbance=sat(f.overwashFlux+eco.externalState.sandDisturbance);
- const state=eco.succession,budgets=eco.duneBudgets;
+ const state=eco.succession,budgets=eco.duneBudgets,dry=dryGround(f.tide);
  let drift;
  advanceHabitat(eco,sources,(r,key,share)=>{
   const p=key===null?state.background:state.patches[key];
@@ -320,6 +366,8 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   const {dead,sprouts}=growPatch(p,dt,f,eco.cycles.soilSalinity,Math.max(0,r[cover]-.15),
    Math.min(r[seeds]*mass[seeds],Math.max(0,1.85-r[cover])),warm,Math.max(0,r[litter]-.05));
   let debris=dead+developBees(r,p,budgets.bees,dt,warm,disturbance,share);
+  const foodSupply=mouseFood(day,f.airTemperature,r[seeds],r[adults]);
+  debris+=developMice(r,p,budgets.mice,dt,dry,foodSupply,share);
   r[seeds]-=sprouts/mass[seeds];r[cover]+=sprouts-dead;
   eco.energyFlow.germination+=sprouts*share;
   budgets.seeds.germinated+=sprouts*share;
@@ -338,10 +386,12 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
    const loss=demand-offset;
    const amount=Math.min(r[food],loss)*mass[food],gain=assimilate(r,meal,amount);
    const nest=consumer===bees?provision(r,p,gain):0;
-   const retained=consumer===bees?gain*.28:gain;
+   const pups=consumer===mice?raiseLitter(r,p,dry,gain):0;
+   const retained=consumer===bees?gain*.28:gain-pups;
+   r[nursing]+=pups/mass[mice];
    r[provisions]+=nest/mass[bees];
    r[food]=Math.max(0,r[food]-amount/mass[food]);r[consumer]+=retained/mass[consumer];
-   debris+=settleMeal(eco,meal,amount,retained+nest,share,false);
+   debris+=settleMeal(eco,meal,amount,retained+nest+pups,share,false);
    // Optional sector audit. The null key closes a step with the pooled remainder.
    eco.onDuneFeeding?.(kind,key,share,amount*share,offset*mass[food]*share);
    return amount;
@@ -361,7 +411,7 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   r[fruit]-=ripe/mass[fruit];r[seeds]+=ripe/mass[seeds];
   budgets.fruit.ripened+=ripe*share;
   budgets.seeds.ripened+=ripe*share;
-  const search=dt*activity.mice*r[mice],hunt=mouseHunt(day,f.airTemperature,r[seeds],r[adults]);
+  const search=dt*activity.mice*dry*r[mice],hunt=mouseHunt(day,f.airTemperature,r[seeds],r[adults]);
   feed('mice',mouseDemand(seeds,search,r[seeds],hunt));
   feed('mouseCricket',mouseDemand(adults,search,r[seeds],hunt));
   feed('spiders',spiderDemand(r,bees,dt*visitsPossible*exposure));
@@ -376,7 +426,8 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   // Searching on a warm day without flowers consumes reserves. Dormant
   // adults and provisioned cells do not pay this foraging cost.
   const shortage=flight*(1-sat(blossoms)*r[nectar]/(r[nectar]+.075));
-  const loss=[.35,.003,.003,.002+.009*open.bloom+.025*shortage,.005,.005,.002];
+  const mouseLoss=.005+.014*activity.mice*(1-foodSupply)+.12*(1-dry);
+  const loss=[.35,.003,.003,.002+.009*open.bloom+.025*shortage,mouseLoss,.005,.002];
   for(let i=0;i<pools.length;i++){
    const dead=Math.max(i===seeds?r[i]-5:0,r[i]*sat(dt*(loss[i]+.08*disturbance)));
    r[i]-=dead;debris+=dead*mass[i];
@@ -386,6 +437,10 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
  },(keys,columns)=>{
   drift=prepareSuccession(state,keys,columns[seeds],dt,f.alongWind);
   const read=(i,k)=>columns[i].mean*(columns[i].f.cells[k]?.weight??columns[i].bg);
+  exchangeAdults(keys,columns[mice],-.5*Math.expm1(-.006*h*activity.mice),k=>{
+   const space=burrowSpace(state.patches[k],read(cover,k),dry);
+   return space*mouseFood(day,f.airTemperature,read(seeds,k),read(adults,k));
+  });
   exchangeAdults(keys,columns[bees],-.5*Math.expm1(-.006*h*flight),k=>{
    const p=state.patches[k],food=read(nectar,k);
    return sat(localFlowers(open,p).blossoms)*food/(food+.075)*nestSpace(p,read(cover,k));
