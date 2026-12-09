@@ -174,6 +174,15 @@ function aquaticTurnover(guild,key){
  if(key==='plankton'||key==='phytoplankton')return .65;
  return key==='swaleLarvae'?.66:shoreTurnover[key]??.19;
 }
+// Redirect some search effort to the other aerial prey as one thins
+// out. Keep scouting both, and still charge the actual encounter rate.
+function dragonletShare(source,gnats,flies){
+ const base=diets.dragonlets.sandGnats;
+ const scarce=x=>Math.max(0,1-edible(x)/.12);
+ const share=base+.65*((1-base)*scarce(flies)-base*scarce(gnats));
+ return source==='sandGnats'?share:1-share;
+}
+
 export function hourlyLocalMeal(eco,guild,source,key){
  const adults=edible(localStock(eco,guild,key)),x=edible(localStock(eco,source,key));
  if(guild==='moleCrabs'||guild==='shorebirds'||bedMeal(guild,source)){
@@ -202,7 +211,8 @@ export function hourlyLocalMeal(eco,guild,source,key){
   return adults*(shoreTurnover[source]??.19)*dietShare(diet,source,x,total)*response(x)*access/PATCH_COUNT;
  }
  const access=guild==='fiddlerCrabs'?fiddlerAccess(eco.tide,source):isFlier(source)?x/(x+.35):1;
- return adults*(flightTurnover[guild]??shoreTurnover[source])*(diets[guild][source]??0)*response(x)*access/PATCH_COUNT;
+ const share=guild==='dragonlets'?dragonletShare(source,localStock(eco,'sandGnats',key),localStock(eco,'kelpFlies',key)):diets[guild][source]??0;
+ return adults*(flightTurnover[guild]??shoreTurnover[source])*share*response(x)*access/PATCH_COUNT;
 }
 
 // Only inhabited stretches spend their ration. Normalize the remaining
@@ -365,7 +375,8 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
   const nectar=key==='dune.nectar';
   const stock=nectar?(eco?localStock(eco,key,sector):R[key])??0:(sector?localStock(eco,key,sector):R[key])??N[key];
   const x=nectar?stock:edible(stock);
-  const share=dietShare(diet,key,x,total);
+  const share=guild==='dragonlets'?dragonletShare(key,sector?localStock(eco,'sandGnats',sector):N.sandGnats,
+   sector?localStock(eco,'kelpFlies',sector):N.kelpFlies):dietShare(diet,key,x,total);
   let rate=share*response(x)*capacity;
   if(isFlier(key) && guild!=='ghostCrabs')rate*=x/(x+.35);
   if(guild==='dragonlets' && flows)rate*=flows.flightActivity;

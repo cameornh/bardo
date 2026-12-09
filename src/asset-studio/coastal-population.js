@@ -32,6 +32,7 @@ const colonies={
  fiddlerCrabs:{id:'fiddler-crab',ledger:'fiddlerColonies'},
  'blue-crab':{id:'blue-crab',ledger:'blueColonies'},
  'speckled-crab':{id:'speckled-crab',ledger:'speckledColonies'},
+ dragonlets:{id:'dragonlet',ledger:'dragonletColonies',emergence:'dragonlets'},
  kelpFlies:{id:'kelp-fly',ledger:'flyColonies',emergence:'flies'},
  sandGnats:{id:'sand-gnat',ledger:'gnatColonies',emergence:'gnats'},
  beachHoppers:{id:'beach-hopper',ledger:'hopperColonies'},
@@ -72,7 +73,7 @@ export function rememberSector(sim, key) {
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
   [s.parent.speciesId,s.start,s.cycle,s.hatched,s.phase,s.remaining]);
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
- return {hour:sim.bioHours,pools,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+ return {hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -246,6 +247,8 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
   homeAlong:site.homeAlong,movedHour:sim.bioHours});
  if(site.x!=null)Object.assign(a,{x:site.x,z:site.z,bedY:site.bedY,y:site.bedY+a.height*.72,
   homeX:site.x,homeZ:site.z,homeD:site.homeD,vx:0,vy:0,vz:0,speed:0});
+ if(a.guild==='dragonlets' && site.x!=null)Object.assign(a,{perch:null,perchX:site.perchX,perchY:site.perchY,
+  perchZ:site.perchZ,y:site.perchY,cloudX:site.cloudX,cloudZ:site.cloudZ,attention:null,state:'perched',stateLabel:'perched lookout'});
  if(a.guild==='kelpFlies' && site.x!=null)Object.assign(a,{y:site.y,hoverAlt:site.hoverAlt,mealMemory:null,_cExpValid:false});
  if(a.guild==='sandGnats' && site.x!=null)Object.assign(a,{cloudX:site.cloudX,cloudZ:site.cloudZ,
   y:site.y,zipTargetX:undefined,zipTargetZ:undefined,zipTimer:0,_cExpValid:false});
@@ -331,6 +334,7 @@ function materialize(rec,a){
  const site=sites[a.slot%sites.length];
  const {pouch,dependent,sheltered,...traits}=compact(a);
  const fish=a.guild==='sheepsheadMinnows'||a.guild==='baitfish';
+ if(a.guild==='dragonlets')traits.wingSpan=a.len*1.56;
  if(a.guild==='shorebirds')traits.wingSpan=a.len*1.95;
  const live=rec.create({...site,...traits,foodSector:a.sectorKey,skipNursery:isSeabird(a.guild) && (a.dependent || a.lifeStage!=='adult') || fish&&!a.pouch || a.guild==='coastalSharks' && !nurseryAnchor(a)},true);
  Object.assign(live,traits);
@@ -646,8 +650,8 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
     group.available=group.count>1?group.available.filter(a=>a.sizeScale>=.5):[];
    }
   }
-  if(guild==='kelpFlies'){
-   // Prefer fresh landings. Avoid shuttling between similar occupied sites.
+  if(guild==='kelpFlies'||guild==='dragonlets'){
+   // Prefer richer foraging sites. Avoid shuttling between similar occupied sites.
    for(const [from,group] of donors??[]){
     if(supply<=.15 || (localStock>.02 && supply<=foodSupply(sim.ecology,guild,id,from)+.08))group.available=[];
    }

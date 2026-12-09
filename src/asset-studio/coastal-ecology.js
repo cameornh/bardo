@@ -1,5 +1,5 @@
 import {duneHunters,isDuneHunter,startDuneHunters,duneRates,duneCost,duneYield,migrateDuneHunters} from './coastal-dune-hunters.js';
-import {adultCrowding,gnatsPerSector,fliesPerSector,isFlier,startFliers,distributeGnats,distributeFlies,wrackNursery,flightRates,settleFliers,flightCost,flightYield,flightBalance} from './coastal-fliers.js';
+import {adultCrowding,gnatsPerSector,fliesPerSector,dragonletsPerSector,isFlier,startFliers,distributeGnats,distributeFliers,flightHabitats,flightRates,settleFliers,flightCost,flightYield,flightBalance} from './coastal-fliers.js';
 import {residentFish,isResidentFish,linkResidentFish,startFish,residentFishRates,fishCost,fishYield} from './coastal-resident-fish.js';
 import {isBivalve,isMollusk,linkMollusks,mollusks,molluskRates,molluskCost,molluskYield,startMollusks} from './coastal-mollusks.js';
 import {bedCrowding,bedMouths,shoreMouths,shoreCrabs,isShoreCrab,shoreYield,startShoreCrabs,shoreCrabRates,shoreCost,grassShrimpRates,shrimpYield,shrimpDissolvedShare,shrimpFeedingCost,startCrabBudget,settleCrabs,crabBalance,swimmingCrabRates,swimmerYield,swimmerFeedingCost} from './coastal-crab-budget.js';
@@ -50,7 +50,7 @@ export const GUILD_KEYS = [
  'sandGnats', 'kelpFlies', 'dragonlets', 'baitfish', 'surfFish', 'redDrum', 'spottedSeatrout', 'southernFlounder', ...residentFish,
  ...mollusks, 'shorebirds', 'laughingGulls', 'royalTerns', 'rays', 'coastalSharks'
 ];
-const localCounts={...strandMouths,...shoreMouths,...bedMouths,surfFish:4,sandGnats:gnatsPerSector,kelpFlies:fliesPerSector};
+const localCounts={...strandMouths,...shoreMouths,...bedMouths,surfFish:4,sandGnats:gnatsPerSector,kelpFlies:fliesPerSector,dragonlets:dragonletsPerSector};
 // Keep the existing loss channels so pending credits survive a save upgrade.
 function lossChannel(k){
  if(isSeabird(k)||k==='shorebirds')return 'birdLoss';
@@ -438,7 +438,7 @@ export class CoastalEcologySim {
    q.growth+=paid;
    return paid;
   };
-  const flight=flightRates(N,R,C,f,h,flightMeals,flightCatches,removed,this.flierBudgets,firstFlight,f.wrackNursery??wrackNursery(this));
+  const flight=flightRates(N,R,C,f,h,flightMeals,flightCatches,removed,this.flierBudgets,firstFlight,f.flightHabitats??flightHabitats(this));
   for(const k in flight.rates)flight.returns-=offsetLoss(k,flight.rates[k]);
   const wrackGrazed = removed.wrack;
   // Gull waste is returned separately with the rest of their diet.
@@ -645,7 +645,7 @@ export class CoastalEcologySim {
    const h = Math.min(0.25, remaining);
    const f1 = this.forcing(climate, wind, this.ecoHours, weather);
    const f2 = this.forcing(climate, wind, this.ecoHours + 0.5 * h, weather);
-   f1.wrackNursery=f2.wrackNursery=wrackNursery(this);
+   f1.flightHabitats=f2.flightHabitats=flightHabitats(this);
    const k1 = this._derivatives(this.resources, this.guilds, this.cycles, f1, h);
    const midR = {};
    const midN = {};
@@ -727,7 +727,7 @@ export class CoastalEcologySim {
    this.marineBudget.filterFeeding+=h*q.filterFeeding;
    advancePlankton(this,h,f2,q.washedOut,this.marineBudget.biodeposits-priorDeposits);
    distributeGnats(this,h,q.flight.rates.sandGnats);
-   distributeFlies(this,h,q.flight.rates.kelpFlies,f2.wrackNursery);
+   for(const guild in f2.flightHabitats)distributeFliers(this,h,q.flight.rates[guild],f2.flightHabitats[guild],guild);
    mixFood(this,h,k2.fluxes);
    noteShoreLevel(this,f2.tide);
    advanceCarrion(this,h,f2.avianRoostBoost,f2.tide);

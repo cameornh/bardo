@@ -4,7 +4,7 @@ import {releaseShell} from './coastal-hermits.js';
 import {exposedShare,carcassPortions,addRemains,advanceRemains,prioritizeRemains} from './coastal-carrion.js';
 import {strandMouths} from './coastal-hoppers.js';
 import {shoreMouths,bedMouths,countBedGrazer} from './coastal-crab-budget.js';
-import {gnatsPerSector,fliesPerSector} from './coastal-fliers.js';
+import {gnatsPerSector,fliesPerSector,dragonletsPerSector} from './coastal-fliers.js';
 import {isResidentFish} from './coastal-resident-fish.js';
 import {isMollusk} from './coastal-mollusks.js';
 import {WildlifeHover} from './wildlife-hover.js';
@@ -62,7 +62,7 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'bay-scallop', guild: 'bayScallops', commonName: 'Bay Scallop', scientific: 'Argopecten irradians', group: 'Benthic Bivalve', perSector: bedMouths.bayScallops, baseCount: 30, scaleRangeCm: [5.5, 8.2], medium: 'submerged'},
  {id: 'sand-gnat', guild: 'sandGnats', commonName: 'Saltmarsh Sand Gnat', scientific: 'Culicoides furens', group: 'Biting Midge / Gnat', perSector: gnatsPerSector, baseCount: 110, scaleRangeCm: [0.4, 0.7], medium: 'air'},
  {id: 'kelp-fly', guild: 'kelpFlies', commonName: 'Wrack Kelp Fly', scientific: 'Coelopa / Ephydridae', group: 'Wrack Shore Fly', perSector: fliesPerSector, baseCount: 60, scaleRangeCm: [0.6, 1.0], medium: 'air'},
- {id: 'dragonlet', guild: 'dragonlets', commonName: 'Seaside Dragonlet', scientific: 'Erythrodiplax berenice', group: 'Aerial Insect Predator', perSector: 4, baseCount: 20, scaleRangeCm: [3.1, 3.8], medium: 'air'},
+ {id: 'dragonlet', guild: 'dragonlets', commonName: 'Seaside Dragonlet', scientific: 'Erythrodiplax berenice', group: 'Aerial Insect Predator', perSector: dragonletsPerSector, baseCount: 20, scaleRangeCm: [3.1, 3.8], medium: 'air'},
  {id: 'sanderling', guild: 'shorebirds', commonName: 'Sanderling', scientific: 'Calidris alba', group: 'Swash Shorebird', perSector: strandMouths.shorebirds, baseCount: 11, scaleRangeCm: [18.0, 21.0], medium: 'beach'},
  {id: 'laughing-gull', guild: 'laughingGulls', commonName: 'Laughing Gull', scientific: 'Leucophaeus atricilla', group: 'Coastal Larid Gull', perSector: 2.0, baseCount: 10, scaleRangeCm: [37.0, 42.0], medium: 'beach'},
  {id: 'royal-tern', guild: 'royalTerns', commonName: 'Royal Tern', scientific: 'Thalasseus maximus', group: 'Plunge-Diving Tern', perSector: 1.0, baseCount: 5, scaleRangeCm: [45.0, 51.0], medium: 'air'},
@@ -327,6 +327,7 @@ export class CoastalFaunaSim {
   this.archive = new Map();
   this.gnatColonies = new Map();
   this.flyColonies = new Map();
+  this.dragonletColonies = new Map();
   this.hopperColonies = new Map();
   this.crabColonies = new Map();
   this.moleColonies = new Map();
@@ -397,6 +398,11 @@ export class CoastalFaunaSim {
  exchangeBeachHoppers(hours) {
   exchangeColonies(this,hours,'beachHoppers',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    713+Math.round(this.bioHours*2))));
+ }
+
+ exchangeDragonlets(hours) {
+  exchangeColonies(this,hours,'dragonlets',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   90559+Math.round(this.bioHours*2))));
  }
 
  exchangeFlies(hours) {
@@ -522,6 +528,7 @@ export class CoastalFaunaSim {
    ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],moleColonies:[...this.moleColonies],coquinaColonies:[...this.coquinaColonies],
    gnatColonies:[...this.gnatColonies],
    flyColonies:[...this.flyColonies],
+   dragonletColonies:[...this.dragonletColonies],
    snailColonies:[...this.snailColonies],
    baitSchools:[...this.baitSchools],
    drumPatrols:[...this.drumPatrols],
@@ -555,6 +562,7 @@ export class CoastalFaunaSim {
   this.carcasses=structuredClone(state.carcasses??[]);
   this.hiddenRemains=structuredClone(state.hiddenRemains??[]);
   this.archive=new Map([...state.archive,...state.active]);
+  this.dragonletColonies=new Map(structuredClone(state.dragonletColonies??[]));
   this.flyColonies=new Map(structuredClone(state.flyColonies??[]));
   this.gnatColonies=new Map(structuredClone(state.gnatColonies??[]));
   this.hopperColonies=new Map(structuredClone(state.hopperColonies??[]));
@@ -742,6 +750,7 @@ export class CoastalFaunaSim {
   this.archive = new Map();
   this.gnatColonies = new Map();
   this.flyColonies = new Map();
+  this.dragonletColonies = new Map();
   this.hopperColonies = new Map();
   this.crabColonies = new Map();
   this.moleColonies = new Map();
@@ -894,6 +903,7 @@ export class CoastalFaunaSim {
     spec.sex=pinfishSex()<.5?'F':'M';
    }
    if(!returning && spec.guild==='hermitCrabs')spec.sex=hermitSex()<.5?'F':'M';
+   if(spec.guild==='dragonlets')spec.homeAlong=alongFromWorld(spec.perchX,spec.perchZ);
    if(spec.guild==='sandGnats')spec.homeAlong=alongFromWorld(spec.cloudX,spec.cloudZ);
    if(spec.guild==='fiddlerCrabs')spec.homeAlong=alongFromWorld(spec.burrowX,spec.burrowZ);
    if(spec.guild==='swimmingCrabs' && !spec.sex)spec.sex=crabSex()<.5?'F':'M';
@@ -2153,6 +2163,7 @@ export class CoastalFaunaSim {
     }
     this.exchangeGnats(hours);
     this.exchangeFlies(hours);
+    this.exchangeDragonlets(hours);
     this.exchangeBeachHoppers(hours);
     this.exchangeMoleCrabs(hours);
     this.exchangeCoquinas(hours);

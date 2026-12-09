@@ -97,18 +97,18 @@ test('CoastalEcologySim converges cleanly, obeys Culicoides wind gate, prey-swit
   const sim = new CoastalEcologySim();
   sim.step(600, clim, w);
   for (const k of RESOURCE_KEYS) assert.ok(sim.resources[k] > 0.05 && sim.resources[k] < 4.5);
-  const stormShrimp=sim.guilds.seagrassShrimp,stormGnats=sim.guilds.sandGnats;
+  const stormShrimp=sim.guilds.seagrassShrimp,stormGnats=sim.guilds.sandGnats,stormDragonlets=sim.guilds.dragonlets;
   for (const k of GUILD_KEYS) {
    // Prolonged scour removes shrimp nursery cover. Require survivors above
    // the inedible reserve and verify recovery after the wind subsides.
    if(k==='seagrassShrimp' && w.speed===22){
     assert.ok(stormShrimp>.02 && stormShrimp<4.5);
     assert.ok(Math.abs(sim.shrimpBalance())<1e-8);
-   }else if(k==='sandGnats' && w.speed===22){
+   }else if((k==='sandGnats'||k==='dragonlets') && w.speed===22){
     // Hot, arid forcing dries the nursery. Test decline and subsequent
     // recruitment from surviving stock instead of assuming steady emergence.
-    assert.ok(sim.cycles.freshwaterLens<.48 && stormGnats>.02 && stormGnats<.05);
-    assert.equal(sim.fluxes.flight.rates.sandGnats.emerged,0);
+    assert.ok(sim.cycles.freshwaterLens<(k==='dragonlets'?.44:.48) && sim.guilds[k]>.02 && sim.guilds[k]<.05);
+    assert.equal(sim.fluxes.flight.rates[k].emerged,0);
     assert.ok(Math.abs(sim.flierBalance(k))<1e-8);
    }else assert.ok(population(sim,k) > 0.05 && population(sim,k) < 4.5,k);
   }
@@ -119,6 +119,11 @@ test('CoastalEcologySim converges cleanly, obeys Culicoides wind gate, prey-swit
    assert.ok(Math.abs(sim.flierBalance('sandGnats'))<1e-8);
    assert.ok(sim.cycles.seagrassHealth>before && sim.guilds.seagrassShrimp>Math.max(.05,stormShrimp));
    assert.ok(Math.abs(sim.shrimpBalance())<1e-8);
+   // Aquatic development resumes before the adult predators recover.
+   assert.ok(sim.fluxes.flight.rates.dragonlets.emerged>0);
+   sim.step(96,DEFAULT_COASTAL_CLIMATE,{speed:4.5,heading:-145});
+   assert.ok(sim.guilds.dragonlets>Math.max(.05,stormDragonlets));
+   assert.ok(Math.abs(sim.flierBalance('dragonlets'))<1e-8);
   }
  }
 
