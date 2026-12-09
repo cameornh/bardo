@@ -1,5 +1,4 @@
-import {changeFood,creditMeal,localStock,mealChannel,PATCH_COUNT,routeFood} from './coastal-food.js';
-import {localOffset} from './coastal-diets.js';
+import {advanceHabitat,changeFood,creditMeal,localStock,mealChannel,paidIntake,PATCH_COUNT,routeFood} from './coastal-food.js';
 
 // Open Gulf boundary. Mass uses the same normalized units as regional prey.
 // Passage durations and fluxes are simulation parameters, not census estimates.
@@ -14,6 +13,46 @@ export function initialMigration(){
  }]));
 }
 
+// Shares are multiples of the average 48 m stretch, not extra animals.
+// Only resolved neighbours exchange. Coarsened shares return to the pool.
+export function schoolShare(c,key){
+ if(!c?.mass || (key && !key.startsWith('gulf:')))return 0;
+ return c.schools?.[key]??c.remainder??1;
+}
+function redistribute(c,field,r,mean,h){
+ if(!field)return;
+ const opening={},next={},food={};
+ let free=PATCH_COUNT,count=PATCH_COUNT;
+ for(const key of field.keys){
+  if(!key.startsWith('gulf:'))continue;
+  const value=c.schools?.[key];
+  if(value!==undefined){free-=value;count--;}
+ }
+ c.remainder=Math.max(0,free/count);
+ for(const key of field.keys){
+  if(!key.startsWith('gulf:')){next[key]=0;continue;}
+  opening[key]=next[key]=schoolShare(c,key);
+  const stock=field.cells[key].weight*mean;
+  food[key]=stock/(stock+.35);
+ }
+ // Search more quickly in open water than over a scallop bed. A single
+ // step can send at most half the opening share to either neighbour.
+ const rate=-.5*Math.expm1(-h/(r.prey==='baitfish'?1.5:4));
+ for(const key in opening){
+  const right=field.cells[key].right;
+  if(opening[right]===undefined)continue;
+  const moved=rate*(opening[key]*food[right]-opening[right]*food[key]);
+  next[key]-=moved;
+  next[right]+=moved;
+ }
+ // A resolved bay cell carries no Gulf visitors. Its former share stays
+ // offshore in the unresolved Gulf, without reducing total feeding effort.
+ let unassigned=PATCH_COUNT;
+ for(const key in next)unassigned-=next[key];
+ c.pooled=Math.max(0,unassigned/(PATCH_COUNT-field.keys.length));
+ c.schools=next;
+}
+
 function hourlyDemand(c,stock){
  return c.mass*.0025*stock/(stock+.35);
 }
@@ -24,9 +63,9 @@ export function visitorStrike(eco,id,prey,request,sector){
  const r=passages[id],c=eco.migration[id];
  if(!sector)return visitorMeal(eco,id,prey,request,sector);
  if(!c.mass||r.prey!==prey)return 0;
- const stock=Math.max(0,eco.guilds[prey]-.02)/r.typical;
+ const stock=Math.max(0,localStock(eco,prey,sector)-.02)/r.typical;
  const cell=eco.foodPatches[prey]?.cells[sector];
- const share=stock>0?(localStock(eco,prey,sector)-.02)/(stock*r.typical):0;
+ const share=schoolShare(c,sector);
  const local=hourlyDemand(c,stock)*share;
  const pending=cell?.[mealChannel(id)]?.paid??0;
  const bite=Math.min(request,.1*local/PATCH_COUNT);
@@ -44,6 +83,12 @@ export function visitorMeal(eco,id,prey,request,sector,observed=true){
  if(sector)amount=-changeFood(eco,prey,sector,-amount);
  else eco.guilds[prey]-=amount;
  if(!(amount>0))return 0;
+ settleMeal(eco,id,prey,amount,sector,observed);
+ return amount/request;
+}
+
+function settleMeal(eco,id,prey,amount,sector,observed){
+ const c=eco.migration[id];
  if(prey==='bayScallops'){
   const ledger=eco.molluskBudgets[prey];
   const losses=observed?ledger.predators:ledger.catches;
@@ -59,7 +104,6 @@ export function visitorMeal(eco,id,prey,request,sector,observed=true){
  eco.energyFlow.withdrawn+=amount;
  eco.energyFlow.assimilated+=gain;
  eco._distribute(amount,null,0,sector,gain,true);
- return amount/request;
 }
 
 export function advanceMigration(eco,h,{season,waterTempC}){
@@ -84,19 +128,37 @@ export function advanceMigration(eco,h,{season,waterTempC}){
    if(field)for(const key of field.keys)delete field.cells[key][mealChannel(id)];
    c.exports+=c.mass;
    c.mass=c.credit=0;
+   delete c.schools;
+   delete c.remainder;
+   delete c.pooled;
    c.rest=r.gap*(1+.28*Math.cos(c.visits*3.7));
    continue;
   }
-  // Older saves and unlocated meals may still carry a regional credit.
-  const demand=Math.min(h*hourlyDemand(c,stock),Math.max(0,1.15*c.arrival-c.mass)/.24,stock*r.typical);
-  const paid=Math.min(demand,c.credit);
-  c.credit-=paid;
-  const flows={},remaining=demand-paid;
-  if(remaining<=0)continue;
-  const local=localOffset(eco,id,r.prey,h,remaining,true,flows);
+  const field=eco.foodPatches[r.prey];
+  redistribute(c,field,r,stock,h);
+  // Share the passage capacity before taking any bites. A starved school
+  // cannot spend the ration of another one or charge its neighbours.
+  const capacity=Math.max(0,1.15*c.arrival-c.mass)/.24;
+  const credit=Math.min(c.credit,capacity,h*hourlyDemand(c,stock));
+  c.credit-=credit;
+  const pending={weights:{},rest:0};
+  let eaten=0;
+  advanceHabitat(eco,[r.prey],(row,key,area)=>{
+   const edible=Math.max(0,row[0]-.02);
+   const share=key===null?(c.pooled??1):schoolShare(c,key);
+   const demand=share*Math.max(0,Math.min(capacity,h*hourlyDemand(c,edible/r.typical))-credit);
+   const paid=paidIntake(eco,r.prey,key,h,demand,mealChannel(id));
+   const bite=Math.min(edible,demand-paid);
+   row[0]-=bite;
+   eaten+=area*bite;
+   if(key===null)pending.rest=bite;
+   else pending.weights[key]=bite;
+  });
+  if(!eaten)continue;
   const before=eco.resources.sedimentFood;
-  visitorMeal(eco,id,r.prey,remaining-local,null,false);
-  // Recycle only accepted waste where the unseen animals actually ate.
-  routeFood(eco,r.prey,'sedimentFood',eco.resources.sedimentFood-before,flows.unseenMeals?.[id]?.[r.prey]);
+  settleMeal(eco,id,r.prey,eaten,null,false);
+  pending.rest/=eaten;
+  for(const key in pending.weights)pending.weights[key]/=eaten;
+  routeFood(eco,r.prey,'sedimentFood',eco.resources.sedimentFood-before,pending);
  }
 }

@@ -1,7 +1,7 @@
 import {drifterWindage} from './gulf-offshore.js';
 import {seatPose} from './fauna-contact.js';
 import {FAUNA_SECTOR_M,localStock} from './coastal-food.js';
-import {passages} from './coastal-migration.js';
+import {passages,schoolShare} from './coastal-migration.js';
 import {canHunt} from './coastal-diets.js';
 import {consumePrey} from './coastal-ai.js';
 import {INLAND_DIR_X as ix, INLAND_DIR_Z as iz, ALONG_DIR_X as ax, ALONG_DIR_Z as az} from './coastal-climate.js';
@@ -114,7 +114,7 @@ export function syncVisitorPresence(v,eco,dt){
   const adult=stock && localStock(eco,v.speciesId+'.adult',v.foodSector);
   const young=stock && localStock(eco,v.speciesId+'.young',v.foodSector);
   const supply=stock?adult+.55*young:
-   visitorSupply(eco,v,passages[v.speciesId].prey);
+   visitorSupply(eco,v);
   v.rank??=v.speciesId===ray?v.route/(2*PI):v.phase/(2*PI);
   const target=supply<=0?0:clamp((supply-v.rank)*10+.5,0,1);
   v.presence??=target;
@@ -538,7 +538,7 @@ function drawDrifter(v,land,point,lobe,line,detail,close){
  }
 }
 
-function visitorSupply(eco,v,prey){
+function visitorSupply(eco,v){
  const c=eco.migration?.[v.speciesId];
  if(!c?.mass)return 0;
  if(v.visit!==c.visits){
@@ -549,7 +549,7 @@ function visitorSupply(eco,v,prey){
   v.dive=0;
  }
  const route=passages[v.speciesId];
- return Math.sqrt(max(0,localStock(eco,prey,v.foodSector)-.02)/route.typical)*min(1,c.mass/route.size);
+ return schoolShare(c,v.foodSector)*min(1,c.mass/route.size);
 }
 
 const mackerel='spanish-mackerel';
@@ -568,7 +568,7 @@ export function stepMackerel(school,dt,ctx){
  const eco=ctx.ecology;
  for(const v of school){
   v.foodSector='gulf:'+Math.floor((ax*v.x+az*v.z)/FAUNA_SECTOR_M);
-  const supply=eco?visitorSupply(eco,v,'baitfish'):0;
+  const supply=eco?visitorSupply(eco,v):0;
   const target=supply>0?clamp((supply-v.rank)*10+.5,0,1):0;
   v.presence+=(target-v.presence)*(1-Math.exp(-dt*.7));
   if(v.presence<.001 && !target)continue;
