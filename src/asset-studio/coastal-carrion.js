@@ -1,3 +1,4 @@
+import {recordSwashMeal} from './coastal-meal-audit.js';
 import {advanceHabitat,trackHabitat,carrionBins,routeFood} from './coastal-food.js';
 import {guanoShare} from './coastal-seabirds.js';
 import {crabFeedingCost} from './coastal-ghost-crabs.js';
@@ -320,7 +321,11 @@ export function advanceCarrion(eco,h,roost,tide=eco.tide){
     budget.guano+=share*guano;
     budget.litter+=share*kept;
     budget.overflow+=share*(waste-guano-kept);
-   }else recycle(waste);
+   }else{
+    const kept=recycle(waste);
+    if(guild==='hermitCrabs')recordSwashMeal(budget.audit.food,'carrion',false,
+     share*meal,share*gain,share*respiration,0,share*kept,0,share*(waste-kept));
+   }
   }
  });
  // Apply the actual aggregate survival after local feeding and decay.

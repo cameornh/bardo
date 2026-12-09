@@ -1,3 +1,4 @@
+import {shellRefuge,withdrawHermit} from './coastal-hermits.js';
 import {grazeFungi} from './coastal-marsh.js';
 import {usableRefuge} from './coastal-dune-broods.js';
 import {climbStem,marshCover,stemIntact} from './coastal-periwinkles.js';
@@ -849,7 +850,7 @@ const duneMouths={racerunners:2,tigerBeetles:5};
 function canReachFlat(a,p,ctx){
  // The wave at the prey can differ from the water under the hunter.
  // Use the same reach test during pursuit and again at contact.
- if(p.guild==='moleCrabs'||p.guild==='coquinaClams'){
+ if(p.guild==='moleCrabs'||p.guild==='coquinaClams'||p.guild==='hermitCrabs'){
   if(p.guild==='coquinaClams'){
    // Shell crown relative to the sand, using the same centre as aiCoquinaClam.
    // Estimated extra reach in metres for probing bills, claws and excavation.
@@ -880,6 +881,11 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  const {ecology,time=0,bioHours=0}=ctx;
  if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
      !canHunt(predator,prey,ecology) || !canReachFlat(predator,prey,ctx) || (prey.visibility??1)<=.05) return false;
+ if(prey.guild==='hermitCrabs'){
+  const reach=predator.guild==='swimmingCrabs'?.22:predator.guild==='surfFish'?.25:.55;
+  const exposed=prey.retracted?1-shellRefuge(prey):1;
+  if(Math.hypot(predator.x-prey.x,predator.y-prey.y,predator.z-prey.z)>reach*Math.sqrt(exposed))return false;
+ }
  if(prey.guild==='tigerBeetles' && (predator.guild==='racerunners'||predator.guild==='ghostCrabs')){
   if((prey.activity??1)<beetleActivityFloor || (predator.guild==='racerunners' && (predator.activity??1)<racerunnerActivityFloor))return false;
   const reach=predator.guild==='racerunners'?.25:.26;
@@ -1619,7 +1625,7 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
     for (let i = 0; i < list.length; i++) {
      const p = list[i];
      if (p === a || !canHunt(a, p, ctx.ecology) || !canReachFlat(a,p,ctx) || (p.visibility ?? 1) <= 0.1) continue;
-     if (p.guild==='fiddlerCrabs' && waterY0-bedRaw<clearance) continue;
+     if ((p.guild==='fiddlerCrabs'||p.guild==='hermitCrabs') && waterY0-bedRaw<clearance) continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
      if (d2 >= bestD2) continue;
      const exposure = preyExposure(p, ecology);
@@ -1634,7 +1640,7 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
    }
 
    if (preyTarget && a.hunger > 0.20) {
-    wading=preyTarget.guild==='fiddlerCrabs';
+    wading=preyTarget.guild==='fiddlerCrabs'||preyTarget.guild==='hermitCrabs';
     notice(a,preyTarget.id,'food',preyTarget.x,preyTarget.y??bedRaw,preyTarget.z,.6,time,.8);
     const dx = preyTarget.x - a.x, dz = preyTarget.z - a.z;
     const d = Math.max(0.04, Math.hypot(dx, dz));
@@ -3339,13 +3345,22 @@ function aiHermitCrab(a, dt, ctx, isPlaced, s) {
    a.threatX = birdSense.threat > groundThreat ? birdSense.threatX : groundX;
    a.threatZ = birdSense.threat > groundThreat ? birdSense.threatZ : groundZ;
   }
+  // A submerged hunter across a dry ridge cannot trigger withdrawal.
+  const hunters=nearList ? nearList('predatorsSea',a) : ctx.predatorsSea;
+  for(const p of hunters??[]){
+   if((p.guild!=='swimmingCrabs' && p.guild!=='surfFish') || p.alive===false || p.isPlaced || p.carried || (p.visibility??1)<.1)continue;
+   const d=Math.hypot(a.x-p.x,a.y-p.y,a.z-p.z);
+   if(d>(p.guild==='surfFish'?.72:.38) || !canReachFlat(p,a,ctx))continue;
+   a.fear=Math.max(a.fear,.55);
+   break;
+  }
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: a.energy, fatigue: a.fatigue, foodAvail: 0.75}, {wSafe: 2.8, wForage: 1.15, wRest: 1.10, satiatedRest: 0.70, hysteresis: 0.16});
 
-  if (a.fear > 0.28 || cyber.activeDrive === 'escape') {
-   a.retracted = true;
-   a.vx = 0; a.vz = 0; a.speed = 0;
-   a.state = 'shell-retracted';
-   a.stateLabel = 'retracted tightly inside gastropod shell';
+  const threatened=a.fear>.28 || cyber.activeDrive==='escape';
+  const wait=threatened?1.2:Math.max(0,(a.shellWait??0)-dt);
+  a.shellWait=wait;
+  if (wait>0) {
+   withdrawHermit(a,wait);
   } else if (cyber.activeDrive === 'rest' || localW.saltation > 0.55) {
    a.retracted = false;
    a.vx = 0; a.vz = 0; a.speed = 0;

@@ -408,11 +408,10 @@ export function mixFood(eco,h,flux){
   const crab=flux.intertidal[k];
   route(eco,k,'detritusPool',h*crab.litterRate*(crab.retained??1),crab.unseenLoss);
   route(eco,k,'sedimentFood',h*crab.submergedRate*(crab.bedRetained??1),crab.unseenLoss);
-  if(k!=='fiddlerCrabs')route(eco,k,'detritusPool',h*crab.waste);
   for(const key in crab.meals){
    const pending=flux.unseenMeals?.[k]?.[key],amount=h*crab.meals[key];
    route(eco,key,k,amount*crab.yield,pending);
-   if(k==='fiddlerCrabs')route(eco,key,'detritusPool',amount*(1-crab.yield-crab.feedingCost)*crab.retained,pending);
+   route(eco,key,'detritusPool',amount*(1-crab.yield-crab.feedingCost)*crab.retained,pending);
   }
  }
  route(eco,'moleCrabs','sedimentFood',h*flux.moles.mortality,flux.moles.unseenLoss);

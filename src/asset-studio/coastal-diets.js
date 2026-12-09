@@ -1,3 +1,4 @@
+import {shellRefuge} from './coastal-hermits.js';
 import {ternDiet,ternPrey,ternVisibility} from './coastal-terns.js';
 import {strandDiet,gullDiet,gullCarrion} from './coastal-gulls.js';
 import {marshAccess} from './coastal-periwinkles.js';
@@ -270,9 +271,9 @@ function vacantMealOffset(eco,guild,source,field,colonies,h,demand,settle,flows,
 export function localOffset(eco,guild,source,h,demand,settle,flows,channel=mealChannel(guild)){
  const field=eco.foodPatches?.[source];
  const colonies=finiteColony(guild) && eco.foodPatches?.[guild];
- // Keep the opening ration fixed while offsetting visible fiddler bites.
+ // Keep the opening ration fixed while offsetting visible shore crab bites.
  // Restoring the food first would give a fully paid patch a second meal.
- const feedingFlat=(guild==='fiddlerCrabs' || source==='fiddlerCrabs') && field?.keys.some(k=>field.cells[k][channel]?.paid>0);
+ const feedingFlat=(isShoreCrab(guild) || isShoreCrab(source)) && field?.keys.some(k=>field.cells[k][channel]?.paid>0);
  if(colonies && (feedingFlat || colonies.keys.some(k=>absent(colonies,k,guild,source)))){
   return vacantMealOffset(eco,guild,source,field,colonies,h,demand,settle,flows,channel);
  }
@@ -515,6 +516,7 @@ export function canHunt(a,p,eco){
   const span=Math.max(p.len??0,p.width??0)*(p.sizeScale??1);
   if(!p.guild || span>profile.gape*a.len*(a.sizeScale??1))return false;
  }
+ if(p.guild==='hermitCrabs' && p.retracted && shellRefuge(p)>=1)return false;
  if(p.guild==='marshPeriwinkles' && a.speciesId==='speckled-crab')return false;
  if(p.guild==='fiddlerCrabs' && (a.speciesId==='speckled-crab'||p.alertStage===3||p.burrowDepth>0))return false;
  if((p.guild==='fiddlerCrabs' && p.state==='burrowed')||p.isPlaced||p.carried||p.alive===false)return false;

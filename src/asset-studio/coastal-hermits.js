@@ -47,3 +47,20 @@ export function growHermits(c,hours){
   if(a.growth>=1)a.lifeStage='adult';
  }
 }
+
+// The shell supports a maximum body length. Allow a little extra room
+// for the claws to close the opening. These are modelled fit thresholds.
+export function shellRefuge(a){
+ const length=a.len*(a.sizeScale??1);
+ if(!(length>0 && a.shellFit>0))return 0;
+ const fit=a.shellFit/length;
+ return Math.max(0,Math.min(1,(fit-.96)/.08,(1.45-fit)/.1));
+}
+
+export function withdrawHermit(a,seconds){
+ a.shellWait=seconds;
+ a.retracted=true;
+ a.vx=0; a.vz=0; a.speed=0;
+ a.state='shell-retracted';
+ a.stateLabel=shellRefuge(a)>=1?'withdrawn inside shell':'sheltering behind exposed claws';
+}

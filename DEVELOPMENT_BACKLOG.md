@@ -2,7 +2,11 @@
 
 Updated: 2026-12-08. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, follow thin-striped hermit crabs from wrack, algal grazing and scavenging into swimming crab and surf fish meals. Check competition for local food and shells, refuge, waste destinations and reloads.
+**Next under item 14**, follow beach hoppers from local wrack and carrion through ghost crab, beetle and shorebird meals. Check whether burial and tide restrict encounters, and reconcile local depletion, nutrient returns and reloads.
+
+**2026-12-08 · Thin-striped hermit transfers.** In a controlled CPU trial two juveniles competed for one larger shell. Only its occupant could fully withdraw. The other escaped a swimming crab at 19 cm but remained vulnerable at 5 cm. A nearby pompano also triggered withdrawal across an immediate reload and a sector round trip. Shell clearance, reaction distances and the 1.2-second wait after a threat are model assumptions. Individual protection applies to live encounters. Background meals use the local stock without resolving individual shells.
+
+Seed 2187, day 155, Gulf stretch 0. Grazing and scavenging, swimming crab, pompano and laughing gull intake, respiration, sediment, litter, guano, carrion and overflow reconciled over 25 hours with two reloads. Peak transfer error was below 1.9e−15 normalized stock units. Separate tests exhausted the local colony, checked a neighboring stretch and filled the waste stores. See `tests/studio-hermit-transfers.test.js` and `tests/studio-hermit-recovery.test.js`.
 
 **2026-12-08 · Sand fiddler transfers.** Live fiddlers check wave height at the feeding spot and burrow lip and flee nearby blue crabs. In a controlled 6 cm flood with a 55 cm starting gap, a generated blue crab caught a stationary fiddler. With both agents moving, the fiddler reached its burrow 11 cm away and escaped. The CPU model uses one body height as blue crab walking clearance. This experiment checks reach and refuge, not the frequency of wild encounters.
 
