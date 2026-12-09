@@ -1,4 +1,4 @@
-import {lightPathBench,opticsBench} from './studio-equipment.js';
+import {lightPathBench,opticsBench,surfaceRayBench,bounceBench} from './studio-equipment.js';
 import {asset, part, seedLibrary, stamp, transform} from './model.js';
 import {listeningTests} from './listening-tests.js';
 import {exampleWorlds} from './example-worlds.js';
@@ -130,6 +130,8 @@ export const studioTests = [
   {id:'library',name:'My library'},
   ...listeningTests,
   ...exampleWorlds,
+  {id:'surface-rays',name:'Glass and mirror · Gaussian rays',create:surfaceRayBench,opticExperiment:true,framing:{direction:[0,1,5]},guide:'Orbit the two balls. Switch Surface under Glass and mirrors to compare identical views.'},
+  {id:'bounce-rays',name:'Optics · shaded receivers',create:bounceBench,opticExperiment:true,framing:{direction:[-1.7,2,5]},guide:'Toggle local bounced light. Follow the red beam onto the block and inspect the white sample beside the orange wall.'},
   {id:'light-paths',name:'Lens focus and mirror bounce',create:lightPathBench,framing:{direction:[3,2.3,5],groundMargin:.45},guide:'Select a mount and rotate it to move the light on the floor. Lamp cones point along local −Z. Change the cone angle in Materials.'},
   {id:'optics',name:'Cups, balls and lenses',create:opticsBench,tool:'lift',guide:'Inspect the open cups and curved lenses, then grab material or place another sample.'},
   {id:'fracture',name:'Fracture comparison',create:fractureBench,tool:'nudge',guide:'Drop three equal-mass samples by pressing Play. From left to right, compare even grains, fibres and layers. The samples share bulk strength and overload time. Reset to repeat the drop.'},

@@ -106,3 +106,47 @@ export function lightPathBench(){
  mount(mirror.id,[1.35,1.55,0],-60);
  return lib;
 }
+
+// Reuse library parts so the comparisons also exercise staging and motion.
+export function surfaceRayBench(){
+ const lib=installEquipment(newStudioLibrary());
+ lib.world.groundMaterialId='stone';lib.world.instances=[];
+ function place(assetId,x,z,k=1){
+  lib.world.instances.push({id:'ray-'+lib.world.instances.length,assetId,
+   transform:{...transform(),position:[x,0,z],scale:[k,k,k]}});
+ }
+ place('equipment-optical-glass-ball',-.66,0,1.31);
+ place('equipment-silver-mirror-ball',.66,0,1.31);
+ place('luminaire-cyan',-.94,-1.05,.96);
+ place('luminaire-red',-.32,-1.12,.75);
+ place('luminaire-yellow',1.37,.86,.68);
+ place('luminaire-green',-1.55,.62,.55);
+ // High-contrast edges give the glass a readable background. The blue
+ // marker in front can still be seen in the mirror when it leaves the view.
+ for(const [id,color,x,z] of [['blue','#164dc3',1.78,1.35],['ochre','#d78629',-.7,-.88],['teal','#138b92',-.35,-.88]]){
+  lib.materials.push(material(id,id,color));
+  const a=asset(id);a.id='marker-'+id;
+  a.parts=[part(id,[stamp('box','add',[0,.64,0],[.092,.64,.09],id,0)])];
+  lib.assets.push(a);place(a.id,x,z);
+ }
+ return lib;
+}
+
+export function bounceBench(){
+ const lib=lightPathBench();
+ // Put a neutral receiver across the reflected beam. A second block
+ // catches coloured spill from the sunlit wall on its shaded face.
+ for(const [name,color,size,pos] of [
+  ['Receiver','#797c80',[.58,.22,.5],[1.35,.22,.62]],
+  ['Reflector','#ef441e',[.14,.68,.88],[.06,.68,.4]],
+  ['White sample','#deded9',[.25,.36,.38],[-.58,.36,.9]]
+ ]){
+  const id='bounce-'+name.toLowerCase().replace(' ','-');
+  lib.materials.push(material(id,name,color));
+  const a=asset(name);a.id=id;
+  const p=part(name,[stamp('box','add',[0,0,0],size,id,0)]);
+  p.physics={fixed:true};a.parts=[p];lib.assets.push(a);
+  lib.world.instances.push({id,assetId:id,transform:{...transform(),position:pos}});
+ }
+ return lib;
+}

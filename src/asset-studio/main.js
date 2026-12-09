@@ -58,6 +58,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  <header><label class="studio-test-label">Studio test<select id="studio-test">${studioTests.map(t=>'<option value="'+t.id+'">'+t.name+'</option>').join('')}</select></label><select id="studio-mode" aria-label="Workspace"><option value="world">World · place assets</option><option value="asset">Asset · sculpt / paint / animate</option></select><button id="studio-full-pause" aria-pressed="false" aria-keyshortcuts="P" title="Freeze or resume the entire scene (P)">Pause all</button><button id="studio-controls" aria-expanded="true">Hide controls</button><button id="studio-undo">Undo</button><button id="studio-redo">Redo</button><button id="studio-save">Save locally</button><button id="studio-export">Export library</button><button id="studio-import">Import library</button><input id="studio-file" type="file" accept="application/json,.json" hidden></header>
  <section class="studio-viewport"><canvas id="studio-canvas" aria-label="Asset studio 3D viewport" tabindex="0"></canvas><span id="studio-crosshair" aria-hidden="true" hidden>+</span><span id="studio-hover-material" hidden></span><div id="studio-hint">Left: active tool · right drag: orbit · middle drag: pan · wheel: zoom · F: frame placements</div>${sculptToolbar}<div class="studio-readouts"><div id="studio-notice" role="status" aria-live="polite"></div><div id="studio-comparison"></div><div id="studio-rates"></div></div></section>
  <aside>
+ <fieldset id="studio-optics-panel"><legend>Glass and mirrors</legend>
+ <label>Surface<select id="studio-optic-mode"><option value="shell">Polished shell</option><option value="strokes">Gaussian rays</option></select></label>
+ <label><input type="checkbox" id="studio-bounce">Local bounced light</label>
+ <small id="studio-optic-info"></small></fieldset>
  ${screenBlendControls}
  <fieldset><legend>Sound</legend><label class="studio-check"><input id="studio-sound" type="checkbox" checked> Enable studio sound</label><label>Volume<input id="studio-volume" type="range" min="0" max="100" step="1" value="60"></label><output id="studio-sound-status" aria-live="polite"></output>${test.auditions?`<div id="studio-auditions">${test.spaces?'<label>Listening space<select id="studio-space">'+test.spaces.map(s=>'<option value="'+s.id+'">'+escape(s.name)+'</option>').join('')+'</select></label>':''}<div class="studio-audition-buttons">${test.auditions.map(({label})=>'<button type="button">'+escape(label)+'</button>').join('')}</div><output id="studio-audition-result" aria-live="polite"></output></div>`:''}</fieldset>
  <fieldset><legend>Asset library</legend><label>Asset<select id="studio-assets"></select></label><div class="studio-row"><button id="studio-new">New</button><button id="studio-copy-asset">Duplicate</button><button id="studio-edit">Edit asset</button></div><label id="studio-view-preset-row" hidden>Frame from<select id="studio-view-preset"><option value="">Current angle</option><option value="threeQuarter">Three-quarter</option><option value="front">Front</option><option value="side">Side</option><option value="top">Top</option></select></label><label>Name<input id="studio-asset-name" maxlength="100"></label><details id="studio-stage"><summary>Stage placement</summary><label>Uniform size (×)<input id="studio-stage-size" type="number" step=".05" min=".01" max="100" value="1"></label>${['offset','rotation'].map(kind=>'<label>'+(kind==='offset'?'Offset from placement point (m)':'Orientation (°)')+'<span class="studio-vector">'+['X','Y','Z'].map(axis=>'<span class="studio-stage-axis"><small>'+axis+'</small><input type="number" aria-label="Stage '+kind+' '+axis+'" id="studio-stage-'+kind+axis+'" step="'+(kind==='offset'?'.1':'1')+'" value="0"></span>').join('')+'</span></label>').join('')}</details><div class="studio-row"><button id="studio-place">Place selected asset</button><button id="studio-frame">Frame placements</button></div><div class="studio-row"><button id="studio-export-asset">Export asset</button><button id="studio-import-asset">Add from file</button><input id="studio-asset-file" type="file" accept="application/json,.json" hidden></div>${familyControls}<small id="studio-library-note">Edits update all placements of an asset. Duplicate it for an independent version.</small></fieldset>
@@ -80,6 +84,16 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  const begin=()=>{resetPhysics();history.push(library);};
  const view=new StudioView($('canvas'),(object,transient)=>{if(!object)return;const pose=currentPose();if(!pose)return;if(mode==='asset'){const pivot=new THREE.Vector3(...currentPart().pivot),p=pivot.clone().multiply(object.scale).applyQuaternion(object.quaternion);pose.position=object.position.clone().sub(pivot).add(p).toArray();}else pose.position=object.position.toArray();pose.rotation=[object.rotation.x,object.rotation.y,object.rotation.z].map(x=>x*180/Math.PI);pose.scale=object.scale.toArray().map(x=>Math.max(.01,Math.min(100,x)));if(mode==='asset')object.matrix.copy(partMatrix(pose,currentPart().pivot));syncPose();if(!transient)changed(false);},begin,{liveStudio:true}),baker=new Baker(backend,{incremental:true});
  bindScreenBlend(view,$,params);
+ const optics=$('optic-mode'),bounce=$('bounce');
+ optics.value=params.get('optics')==='shell'?'shell':params.get('optics')==='strokes'||test.opticExperiment?'strokes':'shell';
+ bounce.checked=params.has('bounce')?params.get('bounce')==='1':!!test.opticExperiment;
+ function applyOptics(){
+  view.polished.setMode(optics.value);
+  view.indirectOptics=bounce.checked;
+  $('optic-info').textContent=(view.polished.strokes?'GPU · rays per Gaussian':'GPU · rays per pixel')+(bounce.checked?' · CPU bounce paths':'');
+ }
+ optics.onchange=bounce.onchange=applyOptics;
+ applyOptics();
  const hover=bindMaterialHover(view,$('hover-material'));
  const fields=bindFieldTools($,{
   physics:async()=>{if(!physics)await startPhysics();return physics;},current:()=>physics,notice,
@@ -465,7 +479,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    }
    if(!vp)return;
    if((key==='wildlife'||key==='nearshore'||key==='school')&&view.garden)
-    vp=wildlifeView(view.garden.fauna.agents,land,vp,key!=='wildlife',key==='school');
+    vp=wildlifeView(view.garden.fauna.agents,land,vp,key!=='wildlife',key==='school',sea.seaLevel);
    view.camera.position.set(...vp.position);view.controls.target.set(...vp.target);view.controls.update();
   };
  }
@@ -502,6 +516,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  $('hint').textContent=view.firstPerson?`WASD: walk · Shift: fast travel · ${document.pointerLockElement===view.canvas?'mouse: look':'right-drag to look'} · Space: jump / float · click: tool · wheel: held distance · Esc: orbit`:(gesture[tool]||'')+' · right drag: orbit · Shift + right drag: pan · wheel: zoom · WASD/QE: move (Shift: fast travel) · F: '+(mode==='asset'?'frame asset':'frame placements');
  if(physics||view.firstPerson){ghost.visible=false;view.gizmo.detach();return;}view.attach(selectedInstance,selectedPart,mode==='asset'?$('tool').value:worldTool);}
  function refresh(surfaceOnly=false){hover.invalidate();const active=new Set(mode==='asset'?[selectedAsset]:library.world.instances.map(i=>i.assetId));for(const [key,g]of view.cache)if(!active.has(key.split(':')[0])){g.dispose();view.cache.delete(key);view.surfaces.delete(key);}view.rebuild(library,mode,selectedAsset);
+ $('optics-panel').hidden=!test.opticExperiment&&!view.opticalParts.length&&!view.indirectOptics;
  const groundKind=mode==='world'?looseKind(view.groundSurface):0;
  const landscapeSeed=library.world.wetlandSeed;
  if(sand.landscape?.seed!==landscapeSeed)sand.landscape=Number.isInteger(landscapeSeed)?new Wetland(landscapeSeed,library.world.climate,view.groundSurface):null;
@@ -519,6 +534,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  view.waterMaterial=view.garden?library.materials.find(m=>m.id==='water'):view.groundSurface;
  sea.seaLevel=view.garden?(library.world.climate?.seaLevelOffset??0):0;
  baseSeaLevelOffset=sea.seaLevel;
+ if(view.garden)syncSeaDatum(library.world.climate,view.garden.weather);
  sea.coastal=view.garden&&sand.landscape?{land:sand.landscape,waveDecayLen:sand.landscape.hydrology.waveDecayLen,ecoWater:sea.coastal?.ecoWater}:null;
  sea.bedHeight=view.garden?(x,z)=>(physics?.sandTerrain??sand).height(x,z):null;
  if(view.sea){sea.organicLoad=view.waterMaterial.organicLoad||0;authoredWater.rebuild(view);}
@@ -708,7 +724,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    if(generation===physicsEpoch&&!disposed&&next.stand){
     const useRust=view.garden&&params.get('wildlife')==='rust';
     const [,perception]=await Promise.all([startWindWorker(next.stand),useRust?startPerception():null]);
-    if(view.garden)next.islandClock={animalSteps:0,perception};
+    if(view.garden)next.islandClock={animalSteps:0,wildlifeStride:8,perception};
    }
    if(generation!==physicsEpoch||disposed){next.dispose();return;}
    if(sound.active)next.setImpactListener(sound.report);

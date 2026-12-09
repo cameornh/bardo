@@ -1,3 +1,4 @@
+import {opticStrokes,strokeShaders,strokeUniforms,bindSolids} from './optic-strokes.js';
 import {polishedShell} from './polished-shell.js';
 import * as T from 'three';
 import {solidOptics,opticalIce} from './material-reactions.js';
@@ -12,10 +13,13 @@ const vertex=`
  void main(){worldNormal=transpose(mat3(viewMatrix))*normalMatrix*normal;hull=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
 `;
 const boundary=`
+ #ifndef OPTIC_STROKES
  varying vec3 hull,worldNormal;
+ uniform mat4 projectionMatrix;
+ #endif
  uniform int count;
  uniform vec4 centres[4];uniform vec3 radii[4];
- uniform mat4 localFromWorld,projectionMatrix;
+ uniform mat4 localFromWorld;
  vec2 intervalAt(int i,vec3 p,vec3 ray){
   vec3 q=(p-centres[i].xyz)/radii[i],d=ray/radii[i];
   if(centres[i].w<.5){
@@ -133,16 +137,24 @@ const optics=`
    }
    last=t;t=t*1.28+.022;
   }
+  #ifdef OPTIC_STROKES
+  vec3 pigment,normal;
+  float distanceToHit=solidHit(p,ray,pigment,normal);
+  if(distanceToHit<1e7 && (hasWater||p.y+ray.y*distanceToHit>0.)){
+   vec3 light=env(normal,1.)+sunColor*max(0.,dot(normal,sunDirection));
+   return mix(fallback,light*pigment,traceWeight);
+  }
+  #endif
   return fallback;
  }
- void main(){
+ vec4 opticalSample(vec3 hull,vec3 worldNormal){
   vec3 p=hull,ray=normalize(p-cameraPosition),n=normalize(worldNormal);
   bool fragBelowWater=false;
   if(hasWater){
    float wY=p.y<clipHeights.x-.02?p.y+1.:(p.y>clipHeights.y+.02?p.y-1.:elevation(p.xz));
    fragBelowWater=p.y<wY;
-   if(opticsWaterSide<0&&p.y>wY+.015)discard;
-   if(opticsWaterSide>0&&p.y<wY-.002)discard;
+   if(opticsWaterSide<0&&p.y>wY+.015)return vec4(0.);
+   if(opticsWaterSide>0&&p.y<wY-.002)return vec4(0.);
   }
   bool inside=dot(ray,n)>0.;if(inside)n=-n;
   vec3 reflected=reflect(ray,n),result=radiance(p,reflected);
@@ -163,14 +175,21 @@ const optics=`
   vec3 spec;studioIrradiance(p,n,-ray,coating.x,spec);
   result+=F*(spec+sunColor*pow(max(0.,dot(reflected,normalize(sunDirection))),mix(420.,6.,coating.x*coating.x))*sampleSunShadow(p,n));
   if(underwater>.5&&fragBelowWater)result=mix(result,skyColor*vec3(.15,.52,.66),1.-exp(-.085*length(p-cameraPosition)));
-  gl_FragColor=vec4(result,1.);
+  return vec4(result,1.);
+ }
+ #ifndef OPTIC_STROKES
+ void main(){
+  gl_FragColor=opticalSample(hull,worldNormal);
+  if(gl_FragColor.a==0.)discard;
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
- }`;
+ }
+ #endif
+`;
 function uniforms(){return {count:{value:0},centres:{value:Array.from({length:4},()=>new T.Vector4())},
  radii:{value:Array.from({length:4},()=>new T.Vector3())},localFromWorld:{value:new T.Matrix4()}};}
 export class PolishedView{
- constructor(view,lighting){
+ constructor(view,lighting,project){
   this.view=view;this.geometries=new Map();this.frustum=new T.Frustum();this.vp=new T.Matrix4();this.bound=new T.Sphere();
   const u=view.oceanView.uniforms;
   this.material=new T.ShaderMaterial({side:T.FrontSide,vertexShader:vertex,fragmentShader:lighting+waveHeight+boundary+optics,
@@ -181,8 +200,28 @@ export class PolishedView{
     inverseProjection:u.inverseProjection??{value:new T.Matrix4()},
     skyColor:u.skyColor,underwater:u.submerged,traceWeight:{value:1},hasWater:{value:false},
     tint:{value:new T.Color()},finish:{value:new T.Vector4()},coating:{value:new T.Vector2()},floorColor:{value:new T.Color()}}});
+  this.createStrokes=()=>new T.ShaderMaterial({uniforms:{...this.material.uniforms,...strokeUniforms()},transparent:true,depthWrite:true,
+   ...strokeShaders(project,lighting+waveHeight,boundary,optics)});
+
+ }
+ setMode(mode){
+  this.strokes=mode==='strokes';
+  for(const mesh of this.view.opticalParts??[])this.configure(mesh);
+ }
+ configure(mesh){
+  const key=mesh.userData.shellKey, shell=this.geometries.get(key);
+  if(this.strokes){
+   this.used.add(key+'#strokes');
+   if(!this.geometries.has(key+'#strokes'))this.geometries.set(key+'#strokes',opticStrokes(shell));
+   mesh.geometry=this.geometries.get(key+'#strokes');
+   mesh.material=this.strokeMaterial??=this.createStrokes();
+  }else{
+   mesh.geometry=shell;
+   mesh.material=this.material;
+  }
  }
  updateVisibility(camera,height,meshes=[]){
+  if(this.strokes&&meshes.length)bindSolids(this.strokeMaterial.uniforms,this.view.raySolids);
   camera.updateMatrixWorld();this.vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
   this.frustum.setFromProjectionMatrix(this.vp);this.visible=false;this.needsBackground=false;this.visibleCount=0;
   for(const mesh of meshes){
@@ -208,9 +247,9 @@ export class PolishedView{
   if(!this.geometries.has(shadowKey))this.geometries.set(shadowKey,polishedShell(shape,true));
   const mesh=new T.Mesh(this.geometries.get(key),this.material);mesh.layers.set(1);
   const shadow=new T.Mesh(this.geometries.get(shadowKey),this.material);shadow.layers.set(2);mesh.add(shadow);
-  mesh.userData.polished={shape,material};
+  mesh.userData.polished={shape,material};mesh.userData.shellKey=key;this.configure(mesh);
   mesh.onBeforeRender=(_r,_s,_c,_g,mat)=>{
-   if(mat!==this.material)return;
+   if(mat!==mesh.material)return;
    const u=mat.uniforms;u.traceWeight.value=mesh.userData.traceWeight??1;u.count.value=shape.primitives.length;u.localFromWorld.value.copy(mesh.parent.matrixWorld).invert();
    for(const [i,s] of shape.primitives.entries()){u.centres.value[i].set(s.center.x,s.center.y,s.center.z,Number(s.box));u.radii.value[i].copy(s.size);}
    u.tint.value.set(material.color);u.finish.value.set(material.metallic,material.ior,material.absorption,material.scattering);
@@ -220,5 +259,5 @@ export class PolishedView{
   };
   return mesh;
  }
- dispose(){this.material.dispose();for(const g of this.geometries.values())g.dispose();}
+ dispose(){this.strokeMaterial?.dispose();this.material.dispose();for(const g of this.geometries.values())g.dispose();}
 }

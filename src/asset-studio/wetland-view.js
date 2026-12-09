@@ -552,7 +552,7 @@ export class WetlandView{
   if(view.camera.near!==near){view.camera.near=near;view.camera.updateProjectionMatrix();}
   this.uniforms.landEye.value.set(view.camera.position.x,view.camera.position.z);
   const paused=view.studioClock?.paused;
-  const simClock=paused&&this._lastSimClock!=null?this._lastSimClock:view.activePhysics?view.activePhysics.time:(view.sea?.time??(typeof performance!=='undefined'?performance.now()*.001:time));
+  const simClock=paused&&this._lastSimClock!=null?this._lastSimClock:(view.sea?.time??view.activePhysics?.time??(typeof performance!=='undefined'?performance.now()*.001:time));
   const rawDt=simClock-(this._lastSimClock??simClock);
   this._lastSimClock=simClock;
   const dt=Math.max(0,Math.min(view.activePhysics?.islandClock ? .25 : .08,rawDt));
@@ -582,7 +582,9 @@ export class WetlandView{
   if(!paused){
    this.ecology.setCanopyState(this.reeds.avgCanopyIntact??1.0);
    this.ecology.liveCalendar=true;
-   if(this.calendarHours===null)this.ecology.advanceRealSeconds(dt,this.land.climate,wind,w);
+   if(this.calendarHours===null){
+    if(!view.activePhysics?.islandClock)this.ecology.advanceRealSeconds(dt,this.land.climate,wind,w);
+   }
    else {
     this.ecology.step(this.calendarHours,this.land.climate,wind,w,{endHour:this.duneEndHour});
     this.calendarHours=0;

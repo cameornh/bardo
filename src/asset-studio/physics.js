@@ -66,7 +66,7 @@ export class StudioPhysics {
  p.pondDensity=p.sand?.landscape?p.waterMaterial?.density:undefined;
  if(p.pondDensity){
   p.pondSea=sea??new WindSea(p.wind.speed,p.wind.heading,p.wind.turbulence);
-  p.pondSea.seaLevel=library.world.climate?.seaLevelOffset??0;
+  if(!sea)p.pondSea.seaLevel=library.world.climate?.seaLevelOffset??0;
   p.pondSea.coastal=p.sand?.landscape?{land:p.sand.landscape,waveDecayLen:p.sand.landscape.hydrology.waveDecayLen}:null;
   p.pondSea.organicLoad=p.waterMaterial.organicLoad||0;
   if(!sea)p.pondSea.bedHeight=(x,z)=>p.sandTerrain.height(x,z);
@@ -97,6 +97,7 @@ export class StudioPhysics {
   }
   const instances=mode==='asset'?[{id:'editor',assetId,transform:{position:[0,0,0],rotation:[0,0,0],scale:[1,1,1]}}]:library.world.instances,cache=new Map();let total=0;
   const partCount=instances.reduce((n,i)=>n+library.assets.find(a=>a.id===i.assetId).parts.length,0);
+  let yieldAt=performance.now()+6;
   for(const i of instances){
    const asset=library.assets.find(a=>a.id===i.assetId),im=compose(i.transform);
    if(this.stand?.isPlanted(i.id))continue;
@@ -106,7 +107,12 @@ export class StudioPhysics {
     const original=cache.get(key);if(!original.shapes.length)continue;
     if(++total>(this.reference?MAX_WIND_REFERENCE_PARTS:32))throw Error(this.reference?'Wind reference part limit exceeded':'Physics preview is limited to 32 parts');
     this.instantiatePart(library,materials,i,asset,p,im,original,partCount);
-    if(!this.reference||typeof document!=='undefined')await new Promise(resolve=>setTimeout(resolve,0));
+    // Yield by work budget. One timer per stem can otherwise cost a whole
+    // rendered frame for every wind reference part on a busy beach.
+    if(!this.reference || (typeof document!=='undefined' && performance.now()>=yieldAt)){
+     await new Promise(resolve=>setTimeout(resolve,0));
+     yieldAt=performance.now()+6;
+    }
    }
   }
   for(const initial of this.bodies.values())this.attachPartJoint(library,initial);

@@ -2459,6 +2459,9 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
 
   if (vis <= 0.03 || fade <= 0.03) continue;
   const sc = rawA.sizeScale ?? 1;
+  const lag=sim.poseLag;
+  const interpolate=lag>0 && rawA.prevSimX!=null && !rawA.carried &&
+   (rawA.x-rawA.prevSimX)**2+(rawA.y-rawA.prevSimY)**2+(rawA.z-rawA.prevSimZ)**2<1;
   const a = (sc !== 1 && rawA.speciesId !== 'sand-gnat')
    ? {
       ...rawA,
@@ -2468,10 +2471,18 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
       wingSpan: (rawA.wingSpan || 0) * sc,
      }
    : rawA;
+  // Translate the complete pose together (including joint positions in world
+  // space). Seat the interpolated pose against the bed before presentation.
   const first=out.length;
   drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact);
+  let pose=a;
+  if(interpolate){
+   const x=(rawA.prevSimX-a.x)*lag,y=(rawA.prevSimY-a.y)*lag,z=(rawA.prevSimZ-a.z)*lag;
+   for(let j=first;j<out.length;j++){out[j].cx+=x;out[j].cy+=y;out[j].cz+=z;}
+   pose={...a,x:a.x+x,y:a.y+y,z:a.z+z};
+  }
   record?.(rawA,first,out.length);
-  if(groundContact?.land)seatPose(out,first,a,sim.land,displayBed);
+  if(groundContact?.land)seatPose(out,first,pose,sim.land,displayBed);
  }
  return out;
 }
@@ -3475,6 +3486,8 @@ export class CoastalFaunaView {
   if (!land) return;
   if (!paused && !physics?.islandClock) this.advance(land, camera, wind, sea, dt, ecology, physics, weather);
   const pos = camera?.position ?? camera;
+  const clock=physics?.islandClock;
+  this.sim.poseLag=clock?.wildlifeStride?1-clock.animalSteps/clock.wildlifeStride:0;
   this.hover.reset();
   collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record);
 

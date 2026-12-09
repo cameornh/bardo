@@ -1,3 +1,4 @@
+import {bounceUniforms,bounceGLSL,updateBounce} from './optic-bounce.js';
 import {travelMultiplier} from './walk.js';
 import {ScreenBlend,screenFinishActive} from './screen-blend.js';
 import {PartUnions} from './part-union.js';
@@ -49,6 +50,7 @@ void main(){
 const LIGHTING=`
 uniform vec3 environment[9],sunDirection,sunColor;
 ${SHADOW_GLSL}
+${bounceGLSL}
 vec3 env(vec3 n,float diffuse){float b[9];b[0]=.282094792;b[1]=-.488602512*n.y;b[2]=.488602512*n.z;b[3]=-.488602512*n.x;b[4]=1.092548431*n.x*n.y;b[5]=-1.092548431*n.y*n.z;b[6]=.315391565*(2.*n.z*n.z-n.x*n.x-n.y*n.y);b[7]=-1.092548431*n.x*n.z;b[8]=.546274215*(n.x*n.x-n.y*n.y);vec3 s=vec3(0);for(int i=0;i<9;i++){float factor=i==0?1.:(i<4?.6666667:.25);s+=environment[i]*b[i]*mix(1.,factor,diffuse);}return max(vec3(cloudProjection.w>.5?.001:.03),s);}
 #ifdef STUDIO_DAYLIGHT_ONLY
 vec3 studioIrradiance(vec3 p,vec3 n,vec3 v,float rough,out vec3 highlight){
@@ -89,6 +91,7 @@ vec3 shadeOriented(vec3 base,vec3 n,vec3 p,vec4 prop,float sunVis,float transmis
  vec3 fill=mix(sky,max(vec3(0.),.282094792*environment[0]),transmission);
  float beam=max(incidence,0.)*(1.-.5*transmission)+max(-incidence,0.)*.5*transmission;
  vec3 diffuse=studioIrradiance(p,n,v,rough,highlight)+fill+sunColor*beam*sunVis;
+ if(bounceCount>0)diffuse+=localBounce(p,n,max(max(diffuse.r,diffuse.g),diffuse.b));
  vec3 r=reflect(-v,n),f0=mix(vec3(.04),base,metal);
  float grazing=pow(1.-clamp(abs(dot(n,v)),0.,1.),5.);
  vec3 fresnel=f0+(1.-f0)*grazing*(1.-rough*.85);
@@ -200,7 +203,7 @@ export class StudioView{
  const sh=projectSH(n=>[.44+.24*n[1],.49+.26*n[1],.53+.3*n[1]]),environment=Array.from({length:9},(_,i)=>new THREE.Vector3(...sh.slice(i*3,i*3+3)));
  this.defaultEnvironment=environment.map(v=>v.clone());
  this.baseEnvironment=environment.map(v=>v.clone());
- this.shadowUniforms=createDefaultShadowUniforms();
+ this.shadowUniforms={...createDefaultShadowUniforms(),...bounceUniforms()};
  // A comparison sampler requires allocated depth storage even when no lights are active.
  this.emptyLampShadow=new THREE.DepthTexture(1,1,THREE.UnsignedIntType);
  this.emptyLampShadow.compareFunction=THREE.LessEqualCompare;
@@ -252,7 +255,7 @@ export class StudioView{
     vec3 delta=mat3(modelMatrix)*(center-finishSites[i].xyz);
     finish=max(finish,exp(-dot(delta,delta)*finishSites[i].w)*finishState[i].y);}
    vColor=tint*(1.-finish);`);
-  this.fieldView=new MaterialFieldView(this.uniforms,LIGHTING);this.paintView=new PaintedView(this.uniforms,LIGHTING);this.sectionView=new SectionView(this);this.matterView=new MatterView(this,LIGHTING);this.liquidMats=new Map();this.polished=new PolishedView(this,LIGHTING);this.caustics=new GroundCaustics();
+  this.fieldView=new MaterialFieldView(this.uniforms,LIGHTING);this.paintView=new PaintedView(this.uniforms,LIGHTING);this.sectionView=new SectionView(this);this.matterView=new MatterView(this,LIGHTING);this.liquidMats=new Map();this.polished=new PolishedView(this,LIGHTING,VERTEX);this.caustics=new GroundCaustics();
  }
  this.groundMaterial=new THREE.ShaderMaterial({uniforms:{environment:this.uniforms.environment,sunDirection:this.uniforms.sunDirection,sunColor:this.uniforms.sunColor,...this.shadowUniforms,color:{value:new THREE.Color()},properties:{value:new THREE.Vector4()}},vertexShader:GROUND_VERTEX,fragmentShader:GROUND_FRAGMENT});
  if(liveStudio){
@@ -370,10 +373,10 @@ export class StudioView{
   const m=library.materials[this.materialIndices.get(p.stamps[0]?.materialId)],shape=supportedOptic(p,m);
   if(shape){
    const mesh=this.polished.mesh(shape,m);object.add(mesh);this.opticalParts.push(mesh);this.frozenOptics.add(mesh);
-   this.implicitCount++;this.raySolids.push({object,shape,shadowShell:true});continue;
+   this.implicitCount++;this.raySolids.push({object,shape,material:m,optic:true,shadowShell:true});continue;
   }
   const blocker=m&&m.opacity>=.98&&polishedShape(p.stamps);
-  if(blocker)this.raySolids.push({object,shape:blocker,shadowShell:m.phase==='solid'&&!m.fiberLength&&m.surfaceMode!=='gaussian'});
+  if(blocker)this.raySolids.push({object,shape:blocker,material:m,shadowShell:m.phase==='solid'&&!m.fiberLength&&m.surfaceMode!=='gaussian'});
  }
  const direct=this.liveStudio&&implicitStamp(p,library.materials);
  if(direct){object.userData.stampMaterial=direct.materialId;object.add(this.implicit.mesh(direct,library.materials.find(m=>m.id===direct.materialId)));this.implicitCount++;continue;}
@@ -592,6 +595,7 @@ export class StudioView{
  for(const drift of this.matterView.saltation.values())drift.updateEye(this.camera.position);
  this.groundEdits.update(this.activePhysics);this.sandView.update(this.sand,this.groundSurface,this.camera.position);this.finishMap.update(this.sea&&!this.garden?null:this.activePhysics?.materialWorld,this.groundSurface);this.ground.geometry=this.garden?this.garden.geometry:this.sand?this.reliefFloor:this.flatFloor;this.groundMaterial.uniforms.granular.value=!!this.sand;
  this.ground.visible=!!this.garden||!this.sea;if(this.garden)this.garden.update(this,this.library.world.wind,this.activePhysics?.time??0);
+ updateBounce(this);
  this.polished.updateVisibility(this.camera,this.renderer.domElement.height,this.opticalParts);
  // Focused optical paths are confined to the studio floor. The coast keeps sun, lamp and water lighting.
  if(!this.garden)this.caustics.update(this);

@@ -1426,9 +1426,9 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
     for (const list of [localHoppers,localMoleCrabs,localDunePrey]) {
      if (!list?.length) continue;
      for (const p of list) {
-      if (p === a || !canHunt(a, p, ecology) || (p.airY || 0) > 0.08) continue;
       const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
-      if(d2 >= (isPlaced ? 36 : 120) || !canReachFlat(a,p,ctx))continue;
+      if(d2 >= (isPlaced ? 36 : 120))continue;
+      if (!canReachFlat(a,p,ctx) || p === a || !canHunt(a, p, ecology) || (p.airY || 0) > 0.08) continue;
       const stock=ecology?.foodAt?.(p.guild,p.foodSector??a.foodSector)??1;
       const score=d2/(.1+(diet[p.guild]??0)*availability(stock));
       if(score<bestScore){bestScore=score;bestD2=d2;best=p;}
@@ -1712,10 +1712,10 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
     if (!list?.length) continue;
     for (let i = 0; i < list.length; i++) {
      const p = list[i];
-     if (p === a || !canHunt(a, p, ctx.ecology) || !canReachFlat(a,p,ctx) || (p.visibility ?? 1) <= 0.1) continue;
      if ((p.guild==='fiddlerCrabs'||p.guild==='hermitCrabs') && waterY0-bedRaw<clearance) continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
      if (d2 >= bestD2) continue;
+     if (p === a || !canHunt(a, p, ctx.ecology) || !canReachFlat(a,p,ctx) || (p.visibility ?? 1) <= 0.1) continue;
      const exposure = preyExposure(p, ecology);
      const stock = ecology?.foodAt?.(p.guild,p.foodSector??a.foodSector)??1;
      // Scarcity shortens the search range. Within reach the crab has
@@ -1978,8 +1978,8 @@ function aiDragonlet(a, dt, ctx, isPlaced, s) {
   if (localDunePrey?.length && a.hunger > 0.14) {
    for (let i = 0; i < localDunePrey.length; i++) {
     const p = localDunePrey[i];
-    if ((p.speciesId !== 'sand-gnat' && p.speciesId !== 'kelp-fly') || !canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1) continue;
     const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2 + (p.y - a.y) ** 2;
+    if (d2 >= bestPreyD2 || (p.speciesId !== 'sand-gnat' && p.speciesId !== 'kelp-fly') || !canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.1) continue;
     if (d2 < bestPreyD2) { bestPreyD2 = d2; prey = p; }
    }
   }
@@ -2193,9 +2193,9 @@ function aiInshoreHunter(a,dt,ctx,isPlaced,s){
    for(const kind of huntingGrounds){
     for(const p of nearby(kind)){
      const weight=diet[p.guild];
-     if(!weight || p.visibility<=.05 || (p.guild==='moleCrabs'?!canReachFlat(a,p,ctx):p.y>seaLevel) || !canHunt(a,p,ecology))continue;
      const dist2=(p.x-a.x)**2+(p.z-a.z)**2+(p.y-a.y)**2;
      if(dist2>reach*reach || (flat && p.y-a.bedY>.12+1.6*a.len*(a.sizeScale??1)))continue;
+     if(!weight || p.visibility<=.05 || (p.guild==='moleCrabs'?!canReachFlat(a,p,ctx):p.y>seaLevel) || !canHunt(a,p,ecology))continue;
      const preference=juvenile && p.guild==='seagrassShrimp'?2.5:1;
      const learned=a.lastCatchGuild===p.guild ? .35*Math.exp(-Math.max(0,time-a.lastCatchTime)/45) : 0;
      const cost=dist2/(weight*preference*preyExposure(p,ecology)*(1+learned));
@@ -2273,9 +2273,9 @@ function aiPompano(a, dt, ctx, isPlaced, s) {
      if (!src?.length) continue;
      for (let i = 0; i < src.length; i++) {
       const bf = src[i];
-      if (bf === a || !canHunt(a, bf, ctx.ecology) || (bf.visibility ?? 1) <= 0.1) continue;
       const d2 = (bf.x-a.x)**2 + (bf.y-a.y)**2 + (bf.z-a.z)**2;
       if(d2>visRange*visRange)continue;
+      if (bf === a || !canHunt(a, bf, ctx.ecology) || (bf.visibility ?? 1) <= 0.1) continue;
       const score=d2/(.25+(diet[bf.guild]??0));
       if(score<bestScore && (bf.guild==='coquinaClams'?canReachFlat(a,bf,ctx):bf.y<=waterHeightAtFn(sea,land,bf.x,bf.z))){bestScore=score;bestD2=d2;prey=bf;}
      }
@@ -2581,12 +2581,12 @@ function aiSanderling(a, dt, ctx, isPlaced, s) {
     if (!arr?.length) continue;
     for (let i = 0; i < arr.length; i++) {
      const p = arr[i];
-     if (!canHunt(a, p, ctx.ecology) || ((p.visibility ?? 1) <= 0.1 && !probingHopper(a,p))) continue;
      if (p.speciesId === 'marsh-periwinkle' || p.speciesId === 'hermit-crab') continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
      const hopper=p.guild==='beachHoppers';
      if(waterDepth<-.095 && !hopper)continue;
      if(d2>=(hopper?hopperRange*hopperRange:.45*.45) || !canReachFlat(a,p,ctx))continue;
+     if (!canHunt(a, p, ctx.ecology) || ((p.visibility ?? 1) <= 0.1 && !probingHopper(a,p))) continue;
      const cost=d2/(search[p.guild]??.1);
      if (cost < bestCost) { bestCost=cost; bestPD2 = d2; nearPrey = p; }
     }
@@ -2680,8 +2680,8 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
    if (!arr?.length || isPlaced) continue;
    for (let i = 0; i < arr.length; i++) {
     const p = arr[i];
-    if (!canHunt(a, p, ctx.ecology) || ((p.visibility ?? 1) <= 0.12 && !probingHopper(a,p))) continue;
     const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
+    if (d2 >= bestPrD2 || !canHunt(a, p, ctx.ecology) || ((p.visibility ?? 1) <= 0.12 && !probingHopper(a,p))) continue;
     if(p.guild==='baitfish'){
      const surface=waterHeightAtFn(sea,land,p.x,p.z);
      if(p.y>surface+.04 || surface-p.y>.09 || surface-land.height(p.x,p.z)>.18)continue;
@@ -2968,10 +2968,10 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
     if (!arr?.length) continue;
     for (let i = 0; i < arr.length; i++) {
      const p = arr[i];
-     if (!canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.08) continue;
      const dx = p.x - a.x, dz = p.z - a.z;
      const d2 = dx * dx + dz * dz;
      if (d2 > detR2) continue;
+     if (!canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.08) continue;
      const wSurf = waterHeightAtFn(sea, land, p.x, p.z);
      const subDepth = wSurf - p.y;
      if (subDepth < 0.015 || subDepth > maxPreyDepth) continue;
@@ -3167,9 +3167,9 @@ function bedTarget(a,groups,ctx,radius,clearance,effort){
  for(const group of groups){
   if(!group)continue;
   for(const p of group){
-   if((p.visibility??1)<=.1 || !canHunt(a,p,ctx.ecology))continue;
    const d2=(p.x-a.x)**2+(p.z-a.z)**2;
    if(d2>=cost || p.y-p.bedY>clearance)continue;
+   if((p.visibility??1)<=.1 || !canHunt(a,p,ctx.ecology))continue;
    if(p.guild==='coquinaClams'?!canReachFlat(a,p,ctx):p.y>ctx.waterHeightAtFn(ctx.sea,ctx.land,p.x,p.z))continue;
    const priority=effort ? effort[p.guild]/Math.max(effort.swimmingCrabs,effort.seagrassShrimp) : 1;
    const score=(d2+(p.y-a.y)**2)/Math.max(.001,priority*preyExposure(p,ctx.ecology));

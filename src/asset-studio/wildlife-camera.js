@@ -1,7 +1,7 @@
 import {isSeabird} from './coastal-seabirds.js';
 // Frame an existing resident at its real scale. The camera never moves an animal,
 // changes its visibility, or follows it once the observer has taken control.
-export function wildlifeView(agents, land, fallback, underwater = false, school = false) {
+export function wildlifeView(agents, land, fallback, underwater = false, school = false, liveDatum) {
  let subject, best = Infinity;
  const [tx, , tz] = fallback.target;
  const seaLevel = land.climate?.seaLevelOffset ?? 0;
@@ -36,7 +36,10 @@ export function wildlifeView(agents, land, fallback, underwater = false, school 
   const floor = land.height(x+(ex-x)*t, z+(ez-z)*t);
   eyeY = Math.max(eyeY, y + (floor + Math.min(.10, t*.12) - y)/t);
  }
- return {...fallback, target:[x,y,z], position:[ex,eyeY,ez]};
+ // The authored offset excludes the astronomical tide and wind setup.
+ // Only raise the initial wildlife seat. Free movement can still cross the surface.
+ if (!underwater && Number.isFinite(liveDatum)) eyeY=Math.max(eyeY,liveDatum+.58);
+ return {...fallback, target:[x,underwater?y:Math.max(y,liveDatum==null?y:liveDatum+.23),z], position:[ex,eyeY,ez]};
 }
 
 // Only frame residents that are currently out. Selecting a view never spawns wildlife.
