@@ -13,7 +13,7 @@ import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
 import {bedSuspension,advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
 import {noteShoreLevel,exposedShare,startCarrion,reserveCarrion,advanceCarrion,carrionBalance} from './coastal-carrion.js';
 import {crabStock,swimmingSpecies,finiteColony,changeFood,creditMeal,mealChannel,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
-import {localOffset,bedMeal,dietFor,feedingRates,hourlyLocalMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
+import {acceptsPrey,localOffset,bedMeal,dietFor,feedingRates,hourlyLocalMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
 import {advanceMigration,initialMigration,visitorStrike} from './coastal-migration.js';
 import {initialOffshore} from './gulf-offshore.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
@@ -823,7 +823,7 @@ export class CoastalEcologySim {
  flierBalance(k){return flightBalance(this,k);}
  feedFlier(...args){return this.feedLocal(...args);}
  feedLocal(guild,source,sector,requested,effort=1,crabId){
-  if(!(isDuneHunter(guild)||isShoreCrab(guild)||strandMouths[guild]||bedMeal(guild,source)||guild==='kelpFlies'||guild==='dragonlets')||!dietFor(guild)?.[source])return 0;
+  if(!(isDuneHunter(guild)||isShoreCrab(guild)||strandMouths[guild]||bedMeal(guild,source)||guild==='kelpFlies'||guild==='dragonlets')||!acceptsPrey(guild,source))return 0;
   const channel=mealChannel(guild);
   if(!sector||!(requested>0)||!(effort>0))return 0;
   const hourly=hourlyLocalMeal(this,guild,source,sector);
@@ -1049,7 +1049,7 @@ export class CoastalEcologySim {
   else pool[source] -= amount/units;
   if(!(amount>0))return 0;
   if(insect)insectCatch(singerBudget,consumer,amount,true);
-  if(sector&&(localMeal||consumer==='kelpFlies'||consumer==='dragonlets'||isShoreCrab(consumer))&&dietFor(consumer)[source]){
+  if(sector&&(localMeal||consumer==='kelpFlies'||consumer==='dragonlets'||isShoreCrab(consumer))&&acceptsPrey(consumer,source)){
    creditMeal(this,source,sector,amount,24,mealChannel(consumer));
   }else if(dietFor(consumer)?.[source]){
    const meals=this.mealCredits[consumer]??={};
@@ -1212,7 +1212,7 @@ export class CoastalEcologySim {
  recordPredation(predGuild, preyGuild, flux = .02, stage, sector, effort, crabId) {
   if(preyGuild==='benthicMollusks' && predGuild==='cownose-ray')preyGuild='bayScallops';
   if(isMollusk(preyGuild) && !dietFor(predGuild)?.[preyGuild])return 0;
-  const fraction = (isDuneHunter(predGuild)||strandMouths[predGuild]||bedMeal(predGuild,preyGuild))&&sector&&effort!==undefined&&dietFor(predGuild)[preyGuild]
+  const fraction = (isDuneHunter(predGuild)||strandMouths[predGuild]||bedMeal(predGuild,preyGuild))&&sector&&effort!==undefined&&acceptsPrey(predGuild,preyGuild)
    ?this.feedLocal(predGuild,preyGuild,sector,flux*.018,effort,crabId)
    :predGuild==='dragonlets'&&sector&&dietFor(predGuild)[preyGuild]
    ?this.feedFlier(predGuild,preyGuild,sector,flux*.018)

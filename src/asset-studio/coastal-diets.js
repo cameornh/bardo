@@ -1,3 +1,4 @@
+import {strandDiet,gullDiet,gullCarrion} from './coastal-gulls.js';
 import {marshAccess} from './coastal-periwinkles.js';
 import {isDuneHunter} from './coastal-dune-hunters.js';
 import {isFlier} from './coastal-fliers.js';
@@ -34,7 +35,7 @@ const specialists = {
  reefSwaleFish:{pinfish:{benthicAlgae:.42,epiphytes:.33,bedWorms:.19,seagrassShrimp:.06},killifish:{swaleLarvae:1}},
  benthicMollusks:{'bay-scallop':{phytoplankton:1},'coquina-clam':{phytoplankton:1},'marsh-periwinkle':{benthicAlgae:1}},
  seabirds:{
-  'laughing-gull':{beachHoppers:.19,moleCrabs:.18,coquinaClams:.12,marshPeriwinkles:.04,hermitCrabs:.07,ghostCrabs:.15,wrack:.25},
+  'laughing-gull':strandDiet,
   'royal-tern':{baitfish:.70,surfFish:.10,pinfish:.10,sheepsheadMinnows:.02,seagrassShrimp:.08}
  }
 };
@@ -84,8 +85,9 @@ function swashAccess(guild,key,x){
  if(key==='moleCrabs')return x/(x+(guild==='shorebirds'?.015:.075));
  return 1;
 }
+export const acceptsPrey=(guild,source)=>!!diets[guild]?.[source] || (guild==='laughingGulls' && source==='baitfish');
 export function bedMeal(guild,source){
- return !!bedMouths[guild] || ((isHunter(guild)||isSeabird(guild)) && !!diets[guild]?.[source]);
+ return !!bedMouths[guild] || ((isHunter(guild)||isSeabird(guild)) && acceptsPrey(guild,source));
 }
 // Partial canopy approximates the interface of blades and exposed sand.
 // The predator can hide beside an opening. Prey retain their blade refuge.
@@ -125,6 +127,7 @@ export function drumDiet(eco,sector,R=eco?.resources,N=eco?.guilds){
  return switchPrey(diets.redDrum,.55,eco,sector,R,N,.025);
 }
 export function patrolDiet(guild,eco,sector,R,N){
+ if(guild==='laughingGulls')return gullDiet(eco,sector,R,N);
  if(guild==='rays'||guild==='coastalSharks'){
   // Reallocate part of an unsuccessful crab search to smaller benthic prey.
   const base=diets[guild];
@@ -182,7 +185,7 @@ export function hourlyLocalMeal(eco,guild,source,key){
   if(guild==='royalTerns')access*=1-.22*eco.cycles.waterTurbidity;
   if(isBivalve(guild))access*=filtrationCapacity(localStock(eco,'marineOxygen',key));
   const diet=guild==='shorebirds'?sanderlingDiet(eco,key):patrolDiet(guild,eco,key);
-  return adults*aquaticTurnover(guild,source)*diet[source]*response(x)*access/PATCH_COUNT;
+  return adults*aquaticTurnover(guild,source)*(diet[source]??0)*response(x)*access/PATCH_COUNT;
  }
  if(isDuneHunter(guild)){
   const access=source==='tigerBeetles'?x/(x+.17):isFlier(source)?x/(x+.35):1;
@@ -350,7 +353,7 @@ export function swimmerExposure(stock,grass){
 // encounters. Keep 5% of strandline search time for scouting sparse patches.
 function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0,swaleDO=eco?.cycles?.swaleDO??1){
  if(guild==='shorebirds')diet=sanderlingDiet(eco,sector,R,N);
- if(guild==='coastalSharks'||guild==='rays'||guild==='redDrum'||guild==='spottedSeatrout')diet=patrolDiet(guild,eco,sector,R,N);
+ if(guild==='laughingGulls'||guild==='coastalSharks'||guild==='rays'||guild==='redDrum'||guild==='spottedSeatrout')diet=patrolDiet(guild,eco,sector,R,N);
  const capacity=guild==='pinfish'?feedingCapacity(guild,(sector?localStock(eco,'marineOxygen',sector):R.marineOxygen)??1)
   :guild==='sheepsheadMinnows'?feedingCapacity(guild,swaleDO):1;
  const credits=removed && eco?.mealCredits?.[guild];
@@ -460,6 +463,7 @@ export function foodSupply(eco,guild,id,sector,canopy){
  const needsCover=resident||diet?.seagrassShrimp;
  const grass=needsCover && eco.cycles ? canopy??eco.canopyAt?.(sector)??localStock(eco,'seagrassHealth',sector)??1 : 1;
  const supply=feed(eco.resources,eco.guilds,guild,diet,null,eco,sector,0,false,grass,null,eco.cycles?.waterTurbidity)/response(.98);
+ if(guild==='laughingGulls')return supply+gullCarrion(eco,sector);
  if(guild==='sandGnats')return .55+Math.min(.45,supply);
  if(resident)return supply*Math.min(1.08,.55+.45*grass);
  // Separate stage stocks already pay for background predation in advanceInsects.
@@ -489,5 +493,6 @@ export function canHunt(a,p,eco){
  const stockKey=prey==='swimmingCrabs' && swimmingSpecies(p.speciesId)?p.speciesId:prey;
  const stock=eco?.foodAt?.(stockKey,p.foodSector??p.sectorKey)??eco?.guilds?.[prey]??1;
 
+ if(a.guild==='laughingGulls' && prey==='baitfish')return stock>.02 && !!gullDiet(eco,p.foodSector??a.foodSector)?.baitfish;
  return !!dietFor(a.guild,a.speciesId)?.[prey] && stock>.02;
 }

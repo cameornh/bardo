@@ -54,7 +54,7 @@ export function registerNursery(rec,a,land,water){
  if(plan.type==='nest'&&bed<=sea+.10)return;
  if(['pelagic','nursery','brooding'].includes(plan.type)&&bed>=sea-.02)return;
  const y=plan.type==='attached'?bed+.013:plan.type==='pelagic'?Math.min(sea-.012,Math.max(bed+.02,a.y)):bed;
- const site={parent:a,plan,x,y,z,start:plan.start+Math.floor(Math.abs(seed)*plan.spread),phase:'inactive',children:[],cycle:-1};
+ const site={parent:a,plan,x,y,z,start:a.nestStart??plan.start+Math.floor(Math.abs(seed)*plan.spread),phase:'inactive',children:[],cycle:-1};
  if(plan.type==='nest')site.clutch=nestClutch(x,z,plan,land);
  sites.push(site);
  a.brood=site;
@@ -91,6 +91,7 @@ export function releaseShrimp(a){
 // Bonnetheads use an independent juvenile as a marker for a nursery area.
 // Its younger neighbours come from regional stock, never from a juvenile mating.
 export function nurseryAnchor(a){
+ if(a.guild==='laughingGulls')return a.hasNest && a.lifeStage==='adult' && !a.dependent && !a.natalSite;
  return a.guild==='coastalSharks' ? !a.dependent && !a.natalSite && a.growth===1 :
   (a.guild==='rays'||a.sex==='F') && a.lifeStage==='adult';
 }
@@ -114,11 +115,18 @@ export function syncArchivedBroods(sim,land,colonies,id){
   const parent=c.residents.find(a=>a.pouch)??c.residents.find(nurseryAnchor);
   if(!parent)continue;
   const plan=broods[id];
-  const site={plan,parent,start:plan.start+Math.floor(Math.abs(shrimpSeed(parent))*plan.spread),
+  if(plan.type==='nest' && !parent.pouch && land.height(parent.nestX,parent.nestZ)<=(land.climate?.seaLevelOffset??0)+.10)continue;
+  const site={plan,parent,start:parent.nestStart??plan.start+Math.floor(Math.abs(shrimpSeed(parent))*plan.spread),
    cycle:-1,phase:'inactive',...parent.pouch,children:c.residents.filter(a=>a.dependent)};
+  if(plan.type==='nest'){
+   site.x=parent.nestX;site.z=parent.nestZ;
+   site.clutch=nestClutch(site.x,site.z,plan,land);
+  }
   for(const child of site.children)child.natalSite=site;
   const proxy={land,swaleLevel:sim.swaleLevel,agents:c.residents,ecology:sim.ecology,sectorRecords:[{nurseries:[site],shark:c.shark,capacity:c.sites.length}]};
-  syncNurseries(proxy,land,()=>({...parent,pouch:null,natalSite:site,age:0,lifeStage:'juvenile'}));
+  syncNurseries(proxy,land,()=>({...parent,pouch:null,natalSite:site,age:0,lifeStage:'juvenile',
+   ...(plan.type==='nest'?{x:site.x,z:site.z,hasNest:false}:null)}));
+  c.residents=proxy.agents;
   const {start,cycle,phase,hatched,remaining}=site;
   parent.pouch={start,cycle,phase,hatched,remaining};
   for(const child of c.residents){
@@ -236,6 +244,11 @@ export function syncNurseries(sim,land,makeYoung){
      }
      sim.ecology?.recordBirth(a.guild,true);
      if(s.plan.type==='nest'){
+      if(parent.guild==='laughingGulls'){
+       let slot=0;
+       while(sim.agents.some(b=>b.guild===parent.guild && b.sectorKey===parent.sectorKey && b.slot===slot))slot++;
+       Object.assign(a,{slot,rank:.04+i*.015,energy:.65,satiation:.6,shortageHours:0,hasNest:false});
+      }
       a.natalIndex=i;a.hatchProgress=hatching?-i*.13:1;
       if(hatching){const shell=s.clutch[i*7];a.x=shell[0];a.z=shell[2];}
      }
@@ -245,7 +258,7 @@ export function syncNurseries(sim,land,makeYoung){
    for(const a of s.children){
     if(s.plan.type==='nest'){
      a.targetAge=age;
-     if(a.plumageAge===undefined||a.alive===false)growNestling(a,age);
+     if(a.plumageAge===undefined||a.alive===false||(a.dependent && a.guild==='laughingGulls'))growNestling(a,age);
      a.downy=phase==='young';a.sizeScale=1;
      if(a.downy&&!a.carried)a.y=land.height(a.x,a.z)+a.len*.31;
      continue;

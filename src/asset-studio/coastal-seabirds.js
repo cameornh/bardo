@@ -1,3 +1,4 @@
+import {nestSupply} from './coastal-gulls.js';
 import {advanceHabitat,stageKeys,paidIntake,mealChannel} from './coastal-food.js';
 import {crabFeedingCost,crabYield} from './coastal-ghost-crabs.js';
 
@@ -154,13 +155,15 @@ function raid(eco,row,key,share,h,source,stage,predator,rate,roost){
 function settleBrood(eco,k,h,f,food){
  const b=eco.seabirdBudgets[k],plan=nests[seabirdSpecies[k]],fields=nurseryFields[k];
  const stock=eco.guilds[k]-.02,days=h/24,age=f.season.day-plan.start;
- const provision=Math.min(1,food/Math.max(1e-12,.06*h*stock));
- const laying=age>=0&&age<plan.spread&&stock>0?Math.min(.1*food/stock,.059*plan.count*days/plan.spread)*provision:0;
+ const regional=Math.min(1,food/Math.max(1e-12,.06*h*stock));
+ const laying=age>=0&&age<plan.spread&&stock>0?Math.min(.1*food/stock,.059*plan.count*days/plan.spread):0;
  if(!laying&&!b.eggs&&!b.chicks)return;
  // Eggs and chicks stay in their stretch. New laying follows adults, and
  // fledglings rejoin the adult stock where they grew up.
  advanceHabitat(eco,fields,(row,key,share)=>{
-  const laid=Math.max(0,row[ADULT]-.02)*laying;
+  // A meal on a distant beach cannot sustain a locally stranded brood.
+  const provision=k==='laughingGulls'?regional*nestSupply(eco,key):regional;
+  const laid=Math.max(0,row[ADULT]-.02)*laying*provision;
   const exposure=Math.exp(-.78*eco.foodAt('duneFloraVigor',key))*(1-.55*provision);
   b.eggsTaken+=raid(eco,row,key,share,h,fields[EGG],EGG,CRAB,.048*exposure,f.avianRoostBoost);
   b.eggsTaken+=raid(eco,row,key,share,h,fields[EGG],EGG,k==='laughingGulls'?ADULT:GULL,.032*exposure,f.avianRoostBoost);

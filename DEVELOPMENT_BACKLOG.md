@@ -2,7 +2,11 @@
 
 Updated: 2026-12-08. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, test laughing gull recovery after loss of shore prey. Compare wrack, carrion and fish alternatives, neighbouring survivors, nesting attendance and chick provisioning. Check that recovery, brood losses and local meals survive absences and reloads without creating birds on an exhausted coast.
+**Next under item 14**, test royal tern recovery after baitfish loss. Compare alternate prey and water clarity, neighbouring survivors, foraging trips and chick provisioning. Check that dives, local fish losses and brood outcomes agree through absences and reloads.
+
+**2026-12-08 · Laughing gull recovery.** Seed 2187, Gulf stretches 0 and 1. After removing gulls on 0 and reducing food on 1 to baitfish at hour 12, the first surviving gull moved to 0 at hour 20.5. All 120 half-hour censuses matched across four visit patterns with two reloads in the absence trials. An empty destination without food or a coast without donors stayed empty. A nesting adult stayed with three eggs while its neighbour moved. With no food, both adults on an isolated stretch were lost within 150 hours and stayed gone after reload.
+
+Wrack, hoppers, accessible baitfish and carrion each kept the adult food index above the shortage threshold in isolation. In a separate 40-hour brood trial all three fed chicks survived and all three lost to starvation stayed gone after returning. The CPU roster estimates offscreen care from parent presence and local food. It does not replay individual feeding trips. Search weights, reach and hunger thresholds are simulation parameters, not measured field survival rates.
 
 **2026-12-08 · Sanderling recovery.** Seed 2187, Gulf stretches 0 and 1. In a controlled CPU trial both stretches lost mole crabs and coquinas. After a hopper shortage on stretch 1 at hour 24, a bird moved to the richer wrack on stretch 0 at hour 38.5. No movement with equal food or no donor. All 192 half-hour censuses matched across four visit patterns. Hoppers alone sustained the flock for 80 hours, losing every prey depleted it. Ebb increased buried prey access, overwash reduced hopper access, and a live dry-wrack capture debited only the prey stretch.
 

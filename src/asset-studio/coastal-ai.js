@@ -2490,12 +2490,18 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
   const checkingSite=meal&&meal===a.mealMemory;
   const targetCarcass=checkingSite?null:meal;
   let targetPrey = null, bestPrD2 = 12 * 12;
-  for (const arr of [localHoppers, localMoleCrabs, localSnails,ctx.nearList?.('ghostCrabs',a)??ctx.ghostCrabs]) {
+  const fish=patrolDiet('laughingGulls',ecology,a.foodSector??a.sectorKey).baitfish
+   ?ctx.nearList?.('forageFish',a)??ctx.forageFish:null;
+  for (const arr of [localHoppers, localMoleCrabs, localSnails,ctx.nearList?.('ghostCrabs',a)??ctx.ghostCrabs,fish]) {
    if (!arr?.length || isPlaced) continue;
    for (let i = 0; i < arr.length; i++) {
     const p = arr[i];
     if (!canHunt(a, p, ctx.ecology) || (p.visibility ?? 1) <= 0.12) continue;
     const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
+    if(p.guild==='baitfish'){
+     const surface=waterHeightAtFn(sea,land,p.x,p.z);
+     if(p.y>surface+.04 || surface-p.y>.09 || surface-land.height(p.x,p.z)>.18)continue;
+    }
     if (d2 < bestPrD2) { bestPrD2 = d2; targetPrey = p; }
    }
   }
@@ -2513,7 +2519,8 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
   const hungryChick=!isPlaced&&chickToProvision(a);
   const nearMeal=meal&&!a.airborne&&Math.hypot(meal.x-a.x,meal.z-a.z)<4;
   const resumeMeal=a.mealMemory&&meal&&(a.satiation??1)<.72&&(nearMeal||a.stamina>.20)&&cyber.activeDrive!=='escape';
-  const wantRest = ((cyber.activeDrive === 'rest'&&!resumeMeal) || hungryChick || galeGround || wasWashed || (wasAfloat && time<a.floatUntil)) && a.fear < 0.22;
+  const guardEggs=breeding && a.brood.phase==='eggs' && a.energy>.48 && a.satiation>.32;
+  const wantRest = ((cyber.activeDrive === 'rest'&&!resumeMeal) || guardEggs || hungryChick || galeGround || wasWashed || (wasAfloat && time<a.floatUntil)) && a.fear < 0.22;
   if(wasWashed)a.floatUntil=time+3;
   const lastY=a.y;
 
