@@ -1871,9 +1871,7 @@ export class CoastalFaunaSim {
     } else if (sp === 'grass-shrimp') {
      pushBucket('shrimp', sk, a);
      if (checkFishSurface(a)) pushBucket('fishSurface', sk, a);
-    } else if (sp === 'coquina-clam') {
-     if ((a.burrowDepth || 0) < 0.014) pushBucket('snails', sk, a);
-    } else if (sp === 'hermit-crab' || sp === 'marsh-periwinkle') {
+    } else if (sp === 'coquina-clam' || sp === 'hermit-crab' || sp === 'marsh-periwinkle') {
      pushBucket('snails', sk, a);
     } else if (sp === 'kelp-fly' || sp === 'sand-gnat' || sp === 'tiger-beetle') {
      pushBucket('dunePrey', sk, a);

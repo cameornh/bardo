@@ -847,11 +847,20 @@ const duneMouths={racerunners:2,tigerBeetles:5};
 function canReachFlat(a,p,ctx){
  // The wave at the prey can differ from the water under the hunter.
  // Use the same reach test during pursuit and again at contact.
- if(p.guild==='moleCrabs'){
+ if(p.guild==='moleCrabs'||p.guild==='coquinaClams'){
+  if(p.guild==='coquinaClams'){
+   // Shell crown relative to the sand, using the same centre as aiCoquinaClam.
+   // Estimated extra reach in metres for probing bills, claws and excavation.
+   const cover=(p.burrowDepth??0)-1.15*(p.height||.008)*(p.sizeScale??1);
+   const reach=a.guild==='rays'?.03:a.guild==='shorebirds'?.011:
+    a.guild==='swimmingCrabs'?.007:a.guild==='laughingGulls'?.004:0;
+   if(cover>reach)return false;
+  }
   const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??ctx.seaLevel;
   const bed=p.bedY??p.y;
   if(!Number.isFinite(water) || !Number.isFinite(bed))return true;
   const depth=water-bed;
+  if(a.guild==='rays')return depth>=Math.max(.04,(a.width??0)*.12);
   if(a.guild==='shorebirds')return depth<=.016;
   if(a.guild==='ghostCrabs')return depth<=.025;
   if(a.guild==='laughingGulls')return depth<=.09;
@@ -2115,7 +2124,7 @@ function aiPompano(a, dt, ctx, isPlaced, s) {
       const d2 = (bf.x-a.x)**2 + (bf.y-a.y)**2 + (bf.z-a.z)**2;
       if(d2>visRange*visRange)continue;
       const score=d2/(.25+(diet[bf.guild]??0));
-      if(score<bestScore && bf.y<=waterHeightAtFn(sea,land,bf.x,bf.z)){bestScore=score;bestD2=d2;prey=bf;}
+      if(score<bestScore && (bf.guild==='coquinaClams'?canReachFlat(a,bf,ctx):bf.y<=waterHeightAtFn(sea,land,bf.x,bf.z))){bestScore=score;bestD2=d2;prey=bf;}
      }
     }
    }
@@ -3003,7 +3012,7 @@ function bedTarget(a,groups,ctx,radius,clearance,effort){
    if((p.visibility??1)<=.1 || !canHunt(a,p,ctx.ecology))continue;
    const d2=(p.x-a.x)**2+(p.z-a.z)**2;
    if(d2>=cost || p.y-p.bedY>clearance)continue;
-   if(p.y>ctx.waterHeightAtFn(ctx.sea,ctx.land,p.x,p.z))continue;
+   if(p.guild==='coquinaClams'?!canReachFlat(a,p,ctx):p.y>ctx.waterHeightAtFn(ctx.sea,ctx.land,p.x,p.z))continue;
    const priority=effort ? effort[p.guild]/Math.max(effort.swimmingCrabs,effort.seagrassShrimp) : 1;
    const score=(d2+(p.y-a.y)**2)/Math.max(.001,priority*preyExposure(p,ctx.ecology));
    if(score<cost){cost=score;best=p;}
@@ -3083,7 +3092,8 @@ function aiStingray(a, dt, ctx, isPlaced, s) {
     a.state = 'excavating';
     a.stateLabel = 'electro-sensing & excavating benthic infauna';
    } else {
-    const prey=isPlaced?null:bedTarget(a,[localScallops,localSwimmingCrabs,localShrimp],ctx,6.5,a.width*.38+.04);
+    const prey=isPlaced?null:bedTarget(a,[localScallops,localSwimmingCrabs,localShrimp,
+     ctx.nearList?ctx.nearList('snails',a):ctx.snails],ctx,6.5,a.width*.38+.04);
     let tx, tz;
     if (prey) {
     notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.63,time,.7);
@@ -3238,9 +3248,11 @@ function aiCoquinaClam(a, dt, ctx, isPlaced, s) {
 
   if (sense.threat > 0.22) a.fear = Math.min(1, Math.max(a.fear, sense.threat * 1.1));
   // Anchored clams can filter below the tumbling zone too.
-  const filtering = waterDepth > 0.015 && a.fear < 0.25;
+  const open = waterDepth > 0.015 && a.fear < 0.25;
+  // A returning wave can uncover a clam before its siphons resume feeding.
+  const filtering = open && (a.burrowDepth??0)<=.010 && (ctx.ecology?.foodAt?.('marineOxygen',a.foodSector)??1)>.02;
   if (filtering) grazeDiet(a, ctx, dt * 0.035, dt);
-  const swimmingWash = filtering && waterDepth < 0.22;
+  const swimmingWash = open && waterDepth < 0.22;
   if (swimmingWash) {
    const targetD = isPlaced ? land.shoreDistance(a.anchorX ?? a.x, a.anchorZ ?? a.z) + waveSurge * 0.25 : (seaShift + (a.dOffset || 0) * 0.45 + waveSurge);
    const [tx, tz] = worldAtShoreFn(land, targetD, a.homeAlong ?? alongWorldFn(land, a.x, a.z));

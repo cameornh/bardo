@@ -2,7 +2,11 @@
 
 Updated: 2026-12-08. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, follow coquina clams from filtration through swash predation. Check competition among pompano, swimming crabs, stingrays and birds, including burial, wave exposure, prey switching, oxygen use, deposits and reloads.
+**Next under item 14**, trace bay scallop filtration through resident predators and visiting cownose rays. Check shared depletion, canopy shelter, oxygen, recycling, visitor exports and reloads.
+
+**2026-12-08 · Coquina transfers.** CPU, seed 2187, day 60. Over 25 simulated hours with two reloads, pompano, Atlantic stingrays, swimming crabs, sanderlings and laughing gulls shared one Gulf patch. Visible and background meals totaled 0.099947 biomass units, including 0.035057 tissue gain, 0.000121 digestion, 0.060399 recycled and 0.004371 overflow (rounded). Peak transfer discrepancy was below 2e-17. The trial presents shells at a fixed bed elevation every 15 minutes to measure access across both slacks, ebb and flood. It does not predict wild catch rates.
+
+Shell size, burial and local wave depth now limit search and capture. Probing depths and ray clearance are estimates. Spawned clams resume filtration after uncovering and a spawned ray can find buried clams. Local depletion redirects sanderling effort. Deposits from background filtration follow unpaid plankton meals with proportional sediment overflow. Regional intake still averages across the moving swash.
 
 **2026-12-08 · Mole crab transfers.** CPU, seed 2187, day 60. The same Gulf stretch was sampled every quarter hour for 25 hours including ebb, flood and both slacks. Red drum, surf fish, swimming crabs, ghost crabs, gulls and sanderlings took 0.000784 visible and 0.345036 background units. Tissue gained 0.137829, digestion used 0.019653 and overflow removed 0.014192. Sediment received 0.046339, litter 0.079939 and guano 0.047868. Maximum transfer discrepancy was 2.8e-17. Two reloads matched the uninterrupted budget. See `tests/studio-mole-crab-transfers.test.js`.
 

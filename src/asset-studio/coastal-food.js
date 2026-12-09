@@ -383,8 +383,12 @@ export function mixFood(eco,h,flux){
  for(const guild of ['pinfish','bayScallops','coquinaClams','marshPeriwinkles']){
   const q=guild==='pinfish'?flux.fish.pinfish:flux.shellfish[guild];
   const dissolved=guild==='pinfish'?.5*q.waste:0;
-  route(eco,guild,'sedimentFood',h*q.mortality,q.unseenLoss);
-  route(eco,guild,'sedimentFood',h*(q.waste-dissolved));
+  const retained=q.retained??1;
+  route(eco,guild,'sedimentFood',h*q.mortality*retained,q.unseenLoss);
+  if(guild==='coquinaClams'){
+   // Deposits follow unpaid filtration. Local meals already deposited at capture.
+   route(eco,'phytoplankton','sedimentFood',h*q.waste*retained,flux.unseenMeals?.[guild]?.phytoplankton);
+  }else route(eco,guild,'sedimentFood',h*(q.waste-dissolved));
   route(eco,guild,'marineNutrients',h*dissolved);
   for(const key in q.meals)route(eco,key,guild,h*q.meals[key]*q.yield,flux.unseenMeals?.[guild]?.[key]);
  }

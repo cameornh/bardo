@@ -230,6 +230,7 @@ export class CoastalEcologySim {
   this.moleCrabBudget=startCrabBudget(this,'moleCrabs');
   this.ghostCrabBudget=startGhostCrabs(this);
   this.moleCrabBudget.audit=startPreyAudit(this,'moleCrabs',this.moleCrabBudget);
+  this.molluskBudgets.coquinaClams.audit=startPreyAudit(this,'coquinaClams',this.molluskBudgets.coquinaClams);
   this.shoreBudget={
    openingWrack:this.resources.wrack,openingLitter:this.cycles.detritusPool,
    offshore:0,seagrass:0,deposits:0,relocated:0,remobilized:0,
@@ -1020,7 +1021,10 @@ export class CoastalEcologySim {
   flow.exported+=respired+overflow;
   if(source==='baitfish' && consumer)recordBaitMeal(this,consumer,true,amount,gain,respired,recycled+reserved,overflow);
   if(source==='seagrassShrimp' && consumer)recordMeal(this.shrimpBudget.audit,consumer,true,amount,gain,respired,recycled+reserved,overflow);
-  if(source==='moleCrabs' && consumer)recordSwashMeal(this,consumer,true,amount,gain,respired,bed,litter,guano,overflow);
+  if((source==='moleCrabs'||source==='coquinaClams') && consumer){
+   const budget=source==='moleCrabs'?this.moleCrabBudget:this.molluskBudgets[source];
+   recordSwashMeal(budget.audit,consumer,true,amount,gain,respired,bed,litter,guano,overflow);
+  }
   if(source==='swimmingCrabs' && consumer){
    const audit=this.swimmingCrabBudget.audit;
    recordMeal(audit,consumer,true,amount,gain,respired,recycled+reserved,overflow);
@@ -1402,6 +1406,7 @@ export class CoastalEcologySim {
   if(!snapshot.moleCrabBudget)this.moleCrabBudget=startCrabBudget(this,'moleCrabs');
   if(!snapshot.ghostCrabBudget)this.ghostCrabBudget=startGhostCrabs(this);
   this.moleCrabBudget.audit??=startPreyAudit(this,'moleCrabs',this.moleCrabBudget);
+  this.molluskBudgets.coquinaClams.audit??=startPreyAudit(this,'coquinaClams',this.molluskBudgets.coquinaClams);
   if(!snapshot.hopperBudget)this.hopperBudget=startHoppers(this);
  }
 
