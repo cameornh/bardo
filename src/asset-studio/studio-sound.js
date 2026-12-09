@@ -560,20 +560,21 @@ export class StudioSound{
   const activity=chorus(eco,climate,speed,rain);
   const local=new Map();
   const drive=s=>{
-   if(!s.foodSector || s.kind!=='sand-field-cricket')return activity[s.kind];
-   if(!local.has(s.foodSector))local.set(s.foodSector,chorus(eco,climate,speed,rain,s.foodSector)[s.kind]);
-   return local.get(s.foodSector);
+   if(!s.foodSector)return activity[s.kind];
+   if(!local.has(s.foodSector))local.set(s.foodSector,chorus(eco,climate,speed,rain,s.foodSector));
+   return local.get(s.foodSector)[s.kind];
   };
   for(const voice of this.voices??[]){
    if(voice.caller&&drive(voice.caller)<=voice.caller.rank)voice.stop();
   }
-  if(!Object.values(activity).some(Boolean))return;
+  // Regional cover can be exhausted while a local refuge still has singers.
   let chosen,level=0,best=0;
   for(const sector of sim.sectorRecords.values())for(const s of sector.callSites??[]){
-   const availability=drive(s)-s.rank;
-   if(!canSing(s)||availability<=0||t<(this.callTimes.get(s)??0))continue;
+   if(!canSing(s)||t<(this.callTimes.get(s)??0))continue;
    const d=ear.distanceTo(s);
    if(d>=15)continue;
+   const availability=drive(s)-s.rank;
+   if(availability<=0)continue;
    const bed=sim.land.height(s.x,s.z),marsh=s.kind==='marsh-conehead';
    const above=bed-(this.view.sea?.seaLevel??climate.seaLevelOffset??0);
    if(above<(marsh?-.22:.03)||Math.abs(s.y-bed)>(marsh?1.1:.15))continue;

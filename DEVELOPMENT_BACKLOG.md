@@ -2,7 +2,11 @@
 
 Updated: 2026-12-08. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, test marsh conehead recovery after swale salinity and vegetation loss. Distinguish overwintered eggs from adult migration, test seasonal calling and predation, and compare absence and reload.
+**Next under item 14**, test leafcutter bee recovery after flower and nesting habitat loss. Separate local emergence from adult immigration, compare nectar restoration with continuing predation, and verify actual pollination, absence and reload.
+
+**2026-12-08 · Marsh conehead recovery.** Seed 2187, Gulf 0, CPU trials starting with local eggs only. Held air at 27 °C and sampled ten seconds of calm night activity per day. After restoring stems and lowering salinity on day 105, the first eligible caller perched on day 176. Keeping beetles and racerunners active delayed that to 177. Delaying freshening until day 145 moved it to 180. Day 220 adult indices were 0.714, 0.651 and 0.530 respectively. Neither sustained high salinity nor a swale without edible vegetation produced adults. All 220 daily stage counts and the final eligible singers agreed across absence and two ecology reloads. A full save restored the same audible individual. Removing the remaining stems stopped its voice.
+
+Eggs and nymphs stay local. Adult exchange draws only on adjacent tracked stretches during the modeled flight season. In the coupled spring run a depleted centre stayed empty for 12 hours despite regional survivors. Local stem cover shelters adults from background ground hunters and governs perches. Live hunts use actual height. Salinity remains a regional driver, movement transfers abundance between stretches and seasonal rates are experimental.
 
 **2026-12-08 · Sand field cricket recovery.** Seed 2187, Gulf 0, controlled CPU trials. Generic redistribution had spread even buried eggs toward the regional mean. Eggs and nymphs now stay on their 48 m stretch. Adults exchange shares between tracked neighbours according to local leaves, litter, warmth and inundation. In the coupled solver an empty centre stayed vacant through the first quarter hour while the flanking stretches received adults. Adults reached the centre on the second step. No cross-coast transfer. Flooded losses return to litter and surviving eggs resume development when dry.
 

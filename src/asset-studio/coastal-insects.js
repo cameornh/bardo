@@ -41,17 +41,17 @@ export function initialInsects(day){
 }
 
 const cohorts=new Map([...insectSounds].map(kind=>[kind,
- stageKeys(kind,['eggs','nymphs','adults'],kind===cone?.015:0,
+ stageKeys(kind,['eggs','nymphs','adults'],0,
   kind===cone?['swaleFloraVigor','wrack','racerunners','tigerBeetles']:['duneFloraVigor','wrack','detritusPool','racerunners','tigerBeetles'])]));
 // Exchange adult shares across each resolved boundary once, using opening
 // densities. Egg banks and short-ranging nymphs stay in their own 48 m patch.
 // An unresolved coastline cannot supply an unlimited stream of founders.
-function disperseCrickets(keys,columns,rate){
+function disperseAdults(keys,columns,rate,leaf){
  const [plants,litter,,,,,adults]=columns;
  if(!keys.size || !adults.mean || !rate)return;
  const cells=adults.f.cells;
- const quality=key=>sat(1.7*(.62*plants.mean*(plants.f.cells[key]?.weight??plants.bg)
-                            +.38*litter.mean*(litter.f.cells[key]?.weight??litter.bg)));
+ const quality=key=>sat(1.7*(leaf*plants.mean*(plants.f.cells[key]?.weight??plants.bg)
+                            +(1-leaf)*litter.mean*(litter.f.cells[key]?.weight??litter.bg)));
  for(const key of keys){
   const c=cells[key];
   if(c)c.next=c.weight;
@@ -79,7 +79,10 @@ export function advanceInsects(eco,hours,day,f){
   // habitat through higher refuges. Individual voices use actual bed height.
   const flood=marsh?0:sat(((f.tide?.effectiveDatumM??0)-.28)/1.8);
   const dry=1-flood;
-  const movement=.5*-Math.expm1(-hours*.015*dry*heat);
+  // Saline water limits settlement during the adult season. Residents can
+  // leave a stripped stretch even when it cannot support arrivals.
+  const flight=marsh?windowAt(day,155,318,20)*habitat:dry;
+  const movement=.5*-Math.expm1(-hours*.015*flight*heat);
   advanceHabitat(eco,[plants,'detritusPool','racerunners','tigerBeetles',...stages],(row,key,share)=>{
    const [cover,litter,lizards,beetles,eggs,nymphs,adults]=row;
    const green=Math.max(0,cover-.15),dead=Math.max(0,litter-.05);
@@ -96,7 +99,7 @@ export function advanceInsects(eco,hours,day,f){
    const molt=Math.min(dt*nymphs*heat*food*(marsh?windowAt(day,155,275,28)/33:1/39),
     youngSupply/(A-N),sat(1-adults));
    const room=N*sat(1-nymphs+molt);
-   const hatch=Math.min(room,E*dt*eggs*heat*dry*(marsh?windowAt(day,78,172,20)/24:1/18));
+   const hatch=Math.min(room,E*dt*eggs*heat*dry*(marsh?habitat*windowAt(day,78,172,20)/24:1/18));
    const maturation=molt*(A-N);
    const growth=Math.min(room-hatch,Math.max(0,youngSupply-maturation)*sat(1-nymphs));
    const laid=Math.min(adultDemand*food*.45*heat,E*dt*adults*food*heat*(marsh?summer(day)/9:1/12)*sat(1-eggs));
@@ -131,7 +134,10 @@ export function advanceInsects(eco,hours,day,f){
     return taken;
    }
    const youngTaken=hunt('racerunners',2,lizards,1,nymphs)+hunt('tigerBeetles',3,beetles,1,nymphs);
-   const adultTaken=hunt('racerunners',2,lizards,2,adults);
+   // The same tall stems that put live callers out of reach also shelter
+   // adults in the background hunt. Ground-level nymphs remain accessible.
+   const shelter=marsh?sat(1.7*green):0;
+   const adultTaken=hunt('racerunners',2,lizards,2,adults*(1-shelter));
    // Flood mortality acts only on surviving stock. Recycle drowned tissue
    // once alongside ordinary losses. Buried eggs tolerate short overwash.
    const drowned=(stock,rate)=>flood?stock*-Math.expm1(-dt*flood*rate):0;
@@ -150,7 +156,7 @@ export function advanceInsects(eco,hours,day,f){
    row[6]=adults+molt-adultLoss-adultTaken;
    eco.energyFlow.insectGrazing+=feeding*share;
    eco.energyFlow.insectPredation+=captured*share;
-  },marsh?undefined:(keys,columns)=>disperseCrickets(keys,columns,movement));
+  },(keys,columns)=>disperseAdults(keys,columns,movement,leaf));
  }
 }
 
@@ -177,13 +183,19 @@ export function seedCallSites(land,atShore,mid,swales,rng){
  return sites;
 }
 
+// Use absolute live cover above the inedible reserve so an island-wide
+// collapse also removes perches. A local caller and its voice share this test.
+function stems(eco,sector){
+ return sat(1.7*(localStock(eco,'swaleFloraVigor',sector)-.15));
+}
+
 export function chorus(eco,climate,wind,rain,sector){
  const night=sat((4-solarGeometry(climate).elevationDeg)/12);
  const calm=sat((13-wind)/8)*sat(1-3*rain);
  const warmth=sat((climate.airTemperature-12)/11);
  return {
   [cricket]:sat(1.8*localStock(eco,cohorts.get(cricket)[2],sector))*night*calm*warmth,
-  [cone]:sat(2*eco.insects[cone].adults)*summer(climate.dayOfYear)*night*calm*warmth*sat(1.45-3*eco.cycles.swaleSalinity)
+  [cone]:sat(2*localStock(eco,cohorts.get(cone)[2],sector)*stems(eco,sector))*summer(climate.dayOfYear)*night*calm*warmth*sat(1.45-3*eco.cycles.swaleSalinity)
  };
 }
 
@@ -201,8 +213,8 @@ export function stepInsects(sites,dt,ctx){
   const marsh=a.kind===cone,stages=cohorts.get(a.kind);
   a.foodSector=ctx.foodSector;
   // Local vegetation modifies how many sites the regional cohort occupies.
-  const plant=marsh?'swaleFloraVigor':'duneFloraVigor';
-  const habitat=ecology.foodPatches?.[plant]
+  const plant='duneFloraVigor';
+  const habitat=marsh?stems(ecology,a.foodSector):ecology.foodPatches?.[plant]
    ? Math.sqrt(ecology.foodAt(plant,a.foodSector)/ecology.cycles[plant]) : 1;
   const adults=sat(localStock(ecology,stages[2],a.foodSector)*(marsh?2:1.8)*habitat);
   a.adult=a.rank<adults;
