@@ -105,7 +105,7 @@ function track(f,key,seed,wrack=false,protectedKeys,driver){
 
 // A moving representative carries its share of the source population.
 // Both weights use the same regional mean, so no regional flux is due.
-export const finiteColony=guild=>guild==='baitfish'||guild==='pinfish'||guild==='sheepsheadMinnows'||guild==='marshPeriwinkles'||guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||guild==='coquinaClams'||guild==='bayScallops'||guild==='seagrassShrimp'||guild==='swimmingCrabs';
+export const finiteColony=guild=>guild==='surfFish'||guild==='baitfish'||guild==='pinfish'||guild==='sheepsheadMinnows'||guild==='marshPeriwinkles'||guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='moleCrabs'||guild==='coquinaClams'||guild==='bayScallops'||guild==='seagrassShrimp'||guild==='swimmingCrabs';
 
 // Resolve two species inside each swimming-crab cell. Regional background
 // turnover scales both shares together. Only a named event changes the mix.
@@ -124,6 +124,20 @@ function adjustShare(cell,key,id,total,delta){
 export function crabStock(eco,id,key){
  const cell=eco.foodPatches.swimmingCrabs?.cells[key];
  return .02+edible(localStock(eco,'swimmingCrabs',key),'swimmingCrabs')*crabShare(cell,key,id);
+}
+
+// The regional solver already credited these recruits. Give the receiving
+// stretch their share from the unresolved coast without increasing the mean.
+export function assignRecruit(eco,guild,key,mass){
+ const mean=edible(eco.guilds[guild],guild);
+ if(!(mean>0 && mass>0))return false;
+ const f=eco.foodPatches[guild]??={keys:[],cells:{},sum:0};
+ const dest=track(f,key,eco.seed);
+ const weight=mass/mean;
+ if(weight>PATCH_COUNT-f.sum)return false;
+ dest.weight+=weight;
+ f.sum+=weight;
+ return true;
 }
 
 export function relocateResident(eco,guild,from,to,count,id){
@@ -381,7 +395,7 @@ export function mixFood(eco,h,flux){
  for(const source in eco.foodPatches){
   const f=eco.foodPatches[source],rest=background(f);
   // Population-only trials have a regional shelf but no individual schools.
-  const needDonor=source==='baitfish'?eco.individualExchange:finiteColony(source);
+  const needDonor=source==='baitfish'||source==='surfFish'?eco.individualExchange:finiteColony(source);
   const exchange=-Math.expm1(-(mixing[source]??(Object.hasOwn(reserves,source) ? .12 : .55))*h);
   const influx=source==='wrack'?Math.min(1,h*stranding/Math.max(1e-9,edible(eco.resources.wrack))):0;
   // Jacobi exchange along each coast. Unresolved neighbours draw from the

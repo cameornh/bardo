@@ -39,10 +39,11 @@ export function releaseMinnow(a,adultLength=.052){
  a.natalSite=null;
 }
 export function growJuvenile(a,hours){
+ if(!(hours>0))return;
  const old=a.growth;
  a.growth=Math.min(1,old+hours/(.15*a.maxAge));
- a.sizeScale=a.guild===guild||a.guild==='baitfish'?1-(1-a.sizeScale)*(1-a.growth)/(1-old):.6+.4*a.growth;
- if(a.growth===1)a.lifeStage='adult';
+ a.sizeScale=a.guild===guild||a.guild==='baitfish'||a.guild==='surfFish'?1-(1-a.sizeScale)*(1-a.growth)/(1-old):.6+.4*a.growth;
+ if(a.growth===1 && a.guild!=='surfFish')a.lifeStage='adult';
 }
 
 function poolsFor(sim,key,c,hours,water){

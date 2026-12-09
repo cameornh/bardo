@@ -1,3 +1,4 @@
+import {updateTrough,surfCapacity} from './coastal-pompano.js';
 import {feedingCapacity} from './coastal-resident-fish.js';
 import {cycleSwales,swaleWater,growJuvenile,releaseMinnow} from './coastal-swales.js';
 import {marshCover,placeOnStem,returnSnailShell,stemIntact} from './coastal-periwinkles.js';
@@ -11,6 +12,7 @@ import {releaseShrimp,shrimpHabitat,calendarManaged, registerNursery} from './co
 // Swimming crabs compete for food but never donate residents to each other.
 const colonyKey=a=>a.guild==='swimmingCrabs'?a.speciesId:a.guild;
 const colonies={
+ surfFish:{id:'pompano',ledger:'pompanoTroughs'},
  baitfish:{id:'baitfish',ledger:'baitSchools'},
  pinfish:{id:'pinfish',ledger:'pinfishColonies'},
  sheepsheadMinnows:{id:'killifish',ledger:'minnowColonies'},
@@ -45,6 +47,7 @@ export function rememberSector(sim, key) {
    a.len,a.width,a.height,a.wingSpan,a.natalSite?.cycle,a.natalIndex,a.sizeScale,a.rank,a.sex];
   if(a.guild==='ghostCrabs'||colonies[a.guild]?.driftDays||a.guild==='swimmingCrabs')row.push(a.clawRight,a.color,a.accent,a.clawTip);
   if(a.guild==='fiddlerCrabs')row.push(a.clawRight,a.color,a.accent,null,a.floodHours,a.alertStage===3);
+  if(a.guild==='surfFish')row.push(a.shortageHours??0);
   if(a.guild==='baitfish')row.push(a.shortageHours??0,!!a.brood);
   if(a.guild==='pinfish')row.push(a.hypoxiaHours??0);
   if(a.guild==='hermitCrabs')row.push(a.shellFit);
@@ -55,7 +58,7 @@ export function rememberSector(sim, key) {
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
   [s.parent.speciesId,s.start,s.cycle,s.hatched,s.phase,s.remaining]);
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
- return {hour:sim.bioHours,pools, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+ return {hour:sim.bioHours,pools,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -70,6 +73,10 @@ export function archiveSector(sim,key) {
   records.set(key,{hour:sim.bioHours,band:rec.band,sectorIdx:rec.sectorIdx,
    sites:sites.map(({slot,homeAlong,podId,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,stem,bedY,basinX,basinZ})=>
     ({slot,homeAlong,podId,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,stem,bedY,basinX,basinZ})),residents});
+  if(guild==='surfFish'){
+   records.get(key).surf=saved.surf;
+   delete saved.surf;
+  }
   if(guild==='baitfish')releaseOrphans(records.get(key));
   if(guild==='sheepsheadMinnows' && !residents.some(a=>a.pouch)){
    for(const a of residents)if(a.dependent)releaseMinnow(a);
@@ -97,6 +104,8 @@ export function openSector(sim,key,habitat,create,random) {
  rec.random=random;
  // Site generation and archive replay must also respect local extinction.
  const saved=sim.archive.get(key),replace=new Set(),returning=[];
+ if(habitat.has('pompano'))rec.surf=sim.pompanoTroughs?.get(key)?.surf??saved?.surf??
+  {seen:sim.ecology?.hunterBudgets?.surfFish?.recruits??0,credit:0,settled:0};
  // Reopening at another tide must not change which depressions a slot belongs to.
  const previous=sim.minnowColonies?.get(key)?.sites;
  for(const site of habitat.get('killifish')??[]){
@@ -145,6 +154,7 @@ export function openSector(sim,key,habitat,create,random) {
   const spec=sites[(slot??0)%sites.length];
   const traits=id==='killifish'?{dryHours:row[17]??0,color:color??spec.color,accent:accent??spec.accent,
    basinX:row[20]??spec.basinX,basinZ:row[21]??spec.basinZ,skipNursery:row[22]===false}
+   :id==='pompano'?{shortageHours:row[17]??0}
    :id==='baitfish'?{shortageHours:row[17]??0,skipNursery:row[18]===false}
    :id==='pinfish'?{hypoxiaHours:row[17]??0}
    :id==='hermit-crab'?{shellFit:row[17]??len*sizeScale*1.06}
@@ -210,6 +220,8 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
  if(a.guild==='baitfish' && site.x!=null)Object.assign(a,{y:site.y,homeX:site.homeX??site.x,homeZ:site.homeZ??site.z,
   podId:site.podId,podObj:site.podObj,swimFromX:site.x,swimFromY:site.y,swimFromZ:site.z,
   state:site.state,stateLabel:site.stateLabel,fear:0,panicTimer:0});
+ if(a.guild==='surfFish' && site.x!=null)Object.assign(a,{y:site.y,podObj:site.podObj,patrolSign:site.patrolSign,
+  state:site.state,stateLabel:site.stateLabel,fear:0,preyTarget:null});
  if(a.guild==='pinfish' && site.x!=null)Object.assign(a,{y:site.y,bedCanopy:undefined,
   state:site.state,stateLabel:site.stateLabel,fear:0,preyTarget:null});
  if(a.guild==='swimmingCrabs' && site.x!=null)Object.assign(a,{
@@ -443,6 +455,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   }
  }
  if(guild==='hermitCrabs')for(const c of coast.values())growHermits(c,hours);
+ if(guild==='surfFish')for(const [key,c] of coast)updateTrough(sim,key,c,hours);
  if(guild==='baitfish')for(const [key,c] of coast)updateSchool(sim,key,c,hours);
  if(guild==='pinfish')for(const [key,c] of coast){
   // Accumulate severe local oxygen debt before any destination can draw donors.
@@ -558,6 +571,14 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
   const supply=foodSupply(sim.ecology,guild,id,key);
   let quality=Math.min(1.4,Math.sqrt(Math.max(0,stock-.02))*supply*habitat);
   let capacity=sites.length * Math.min(1.35,Math.sqrt(quality));
+  if(guild==='surfFish'){
+   capacity=Math.floor(sites.length*surfCapacity(supply));
+   // Recent settlers remain in their nursery. A lone resident should not
+   // shuttle back and forth between two otherwise vacant stretches.
+   for(const group of donors?.values()??[]){
+    group.available=group.count>1?group.available.filter(a=>a.sizeScale>=.5):[];
+   }
+  }
   let refuge=1;
   if(pinfish){
    refuge=Math.max(0,Math.min(1,((sim.ecology?.canopyAt?.(key)??1)-.15)/.85));

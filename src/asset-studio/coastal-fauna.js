@@ -332,6 +332,7 @@ export class CoastalFaunaSim {
   this.scallopColonies = new Map();
   this.snailColonies = new Map();
   this.baitSchools = new Map();
+  this.pompanoTroughs = new Map();
   this.pinfishColonies = new Map();
   this.hermitColonies = new Map();
   this.fiddlerColonies = new Map();
@@ -403,6 +404,11 @@ export class CoastalFaunaSim {
    81973+Math.round(this.bioHours*2))));
  }
 
+ exchangePompano(hours) {
+  exchangeColonies(this,hours,'surfFish',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   82631+Math.round(this.bioHours*2))));
+ }
+
  exchangePinfish(hours) {
   exchangeColonies(this,hours,'pinfish',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    81239+Math.round(this.bioHours*2))));
@@ -456,6 +462,7 @@ export class CoastalFaunaSim {
    ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],moleColonies:[...this.moleColonies],coquinaColonies:[...this.coquinaColonies],
    snailColonies:[...this.snailColonies],
    baitSchools:[...this.baitSchools],
+   pompanoTroughs:[...this.pompanoTroughs],
    pinfishColonies:[...this.pinfishColonies],
    hermitColonies:[...this.hermitColonies],
    fiddlerColonies:[...this.fiddlerColonies],
@@ -485,6 +492,7 @@ export class CoastalFaunaSim {
   this.scallopColonies=new Map(structuredClone(state.scallopColonies??[]));
   this.snailColonies=new Map(structuredClone(state.snailColonies??[]));
   this.baitSchools=new Map(structuredClone(state.baitSchools??[]));
+  this.pompanoTroughs=new Map(structuredClone(state.pompanoTroughs??[]));
   this.pinfishColonies=new Map(structuredClone(state.pinfishColonies??[]));
   this.hermitColonies=new Map(structuredClone(state.hermitColonies??[]));
   this.fiddlerColonies=new Map(structuredClone(state.fiddlerColonies??[]));
@@ -655,6 +663,7 @@ export class CoastalFaunaSim {
   this.scallopColonies = new Map();
   this.snailColonies = new Map();
   this.baitSchools = new Map();
+  this.pompanoTroughs = new Map();
   this.pinfishColonies = new Map();
   this.hermitColonies = new Map();
   this.fiddlerColonies = new Map();
@@ -2046,6 +2055,7 @@ export class CoastalFaunaSim {
     this.exchangeGrassShrimp(hours);
     this.exchangePeriwinkles(hours);
     this.exchangeBaitfish(hours);
+    this.exchangePompano(hours);
     this.exchangePinfish(hours);
     this.exchangeHermits(hours);
     this.exchangeFiddlers(hours);
