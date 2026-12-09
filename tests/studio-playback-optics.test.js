@@ -9,7 +9,7 @@ import {bounceSites} from '../src/asset-studio/optic-bounce.js';
 import {polishedShape,transformedOptic} from '../src/asset-studio/polished-shapes.js';
 import {polishedShell} from '../src/asset-studio/polished-shell.js';
 import {poolMap,projectPool} from '../src/asset-studio/pool-bounce.js';
-import {surfaceRayBench,bounceBench,indirectBench} from '../src/asset-studio/studio-equipment.js';
+import {surfaceRayBench,bounceBench,indirectBench,surfaceBounceBench} from '../src/asset-studio/studio-equipment.js';
 import {validateLibrary} from '../src/asset-studio/model.js';
 
 test('wildlife viewpoint clears live tide without changing the animal',()=>{
@@ -127,4 +127,16 @@ test('fading optical strokes have continuous depth coverage across repeated mode
   assert.equal(mesh.geometry,shell);
  }
  renderer.dispose();
+});
+
+test('water bounce study combines an inclined slab, curved wall and cutout over one pool',()=>{
+ const lib=surfaceBounceBench();
+ validateLibrary(lib);
+ assert.equal(lib.world.groundMaterialId,'water');
+ const slab=lib.world.instances.find(i=>i.id==='canopy');
+ assert.ok(Math.abs(slab.transform.rotation[2])>10);
+ const receivers=lib.world.instances.map(i=>lib.assets.find(a=>a.id===i.assetId).parts[0]);
+ assert.ok(receivers.every(p=>p.physics.fixed));
+ assert.ok(receivers.some(p=>p.stamps[0].shape==='sphere'));
+ assert.ok(receivers.some(p=>p.stamps.some(s=>s.mode==='subtract')));
 });

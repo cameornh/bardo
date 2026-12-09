@@ -1,4 +1,3 @@
-import {poolMap,projectPool} from './pool-bounce.js';
 import {Color,Vector3,Vector4} from 'three';
 import {opticalHit,opticalDistance,transformedOptic,traceOptic} from './polished-shapes.js';
 import {beamGain} from './ground-caustics.js';
@@ -6,11 +5,9 @@ import {beamGain} from './ground-caustics.js';
 const LIMIT=8;
 export function bounceUniforms(){
  const array=()=>({value:Array.from({length:LIMIT},()=>new Vector4())});
- return {poolPlane:{value:new Vector4(0,0,0,0)},poolFlux:{value:null},bounceStrength:{value:1},bounceCount:{value:0},bounceSite:array(),bounceFlux:array(),bounceAxis:array()};
+ return {bounceStrength:{value:1},bounceCount:{value:0},bounceSite:array(),bounceFlux:array(),bounceAxis:array()};
 }
 export const bounceGLSL=`
- uniform sampler2D poolFlux;
- uniform vec4 poolPlane;
  uniform float bounceStrength;
  uniform int bounceCount;
  uniform vec4 bounceSite[${LIMIT}],bounceFlux[${LIMIT}],bounceAxis[${LIMIT}];
@@ -30,10 +27,6 @@ export const bounceGLSL=`
    // Focused spots on an intervening receiver stay on its incident face.
    if(bounceFlux[i].w>.5){facing=max(0.,dot(n,bounceAxis[i].xyz));spread=1.;}
    total+=bounceFlux[i].rgb*exp(-q)*facing*spread;
-  }
-  if(poolPlane.w>0.&&n.y<-.9&&abs(p.y-poolPlane.y)<.015){
-   vec2 uv=(p.xz-poolPlane.xz)*poolPlane.w+.5;
-   if(all(lessThan(abs(uv-.5),vec2(.5))))total+=sunColor*.25*texture2D(poolFlux,uv).r;
   }
   return total*bounceStrength;
  }`;
@@ -77,29 +70,26 @@ export function bounceSites(solids,sources){
 
 export function updateBounce(view){
  const u=view.shadowUniforms;
- u.bounceCount.value=0;u.poolPlane.value.w=0;
- if(!view.indirectOptics||!view.raySolids.length)return;
+ u.bounceCount.value=0;
+ // Retain offscreen donors and narrow optical beams in small assemblies.
+ // Bound the quadratic visibility work independently of the scene population.
+ if(!view.indirectOptics||!view.raySolids.length||!u.bounceStrength.value)return;
  const solids=[];
- for(const {object,shape,material,optic} of view.raySolids){
+ const parts=view.raySolids;
+ const candidates=parts.length<=24?parts:parts.filter(p=>p.optic).concat(parts.filter(p=>!p.optic)).slice(0,24);
+ for(const {object,shape,material,optic} of candidates){
   if(!material||!object.visible||!object.parent.visible||material.emission>0)continue;
   object.updateWorldMatrix(true,false);
   const m=object.matrixWorld;
   solids.push({...transformedOptic(shape,m),material,object,optic,
    center:shape.center.clone().applyMatrix4(m),radius:shape.size.length()*m.getMaxScaleOnAxis()});
  }
- if(view.reflectPool&&view.sea&&!view.garden){
-  const map=view.poolMap??=poolMap();
-  const plane=projectPool(map,view.sea,solids,view.uniforms.sunDirection.value);
-  if(plane){
-   u.poolPlane.value.set(plane.x,plane.y,plane.z,1/plane.width);
-   u.poolFlux.value=map.texture;
-  }
- }
  const sources=view.activeLamps.map(({object},i)=>({object,position:new Vector3().copy(u.studioLampPosition.value[i]),
   direction:new Vector3().copy(u.studioLampAim.value[i]),limit:u.studioLampAim.value[i].w,
   range2:u.studioLampPosition.value[i].w,color:u.studioLampColor.value[i]}));
  if(view.uniforms.sunDirection.value.y>0)sources.push({direction:view.uniforms.sunDirection.value.clone().normalize().negate(),color:view.uniforms.sunColor.value});
  for(const {point,width,axis,color,focus} of bounceSites(solids,sources)){
+
   const i=u.bounceCount.value++;
   u.bounceSite.value[i].set(point.x,point.y,point.z,1/(width*width));
   u.bounceAxis.value[i].set(axis.x,axis.y,axis.z,0);

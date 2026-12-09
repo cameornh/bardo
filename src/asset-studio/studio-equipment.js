@@ -175,3 +175,28 @@ export function indirectBench(pool=false){
  }
  return lib;
 }
+
+// Simultaneous receivers at different elevations. Each is a normal editable
+// asset so moving it, rotating it or carving it exercises the live light pass.
+export function surfaceBounceBench(){
+ const lib=indirectBench(true);
+ const canopy=lib.world.instances.find(i=>i.id==='canopy');
+ canopy.transform.position=[-.92,1.38,-.18];
+ canopy.transform.scale=[.42,1,.8];
+ canopy.transform.rotation=[10,0,-19];
+ const plaster='canopy';
+ function add(id,position,stamps){
+  const a=asset(id);
+  id=id.toLowerCase().replaceAll(' ','-');
+  a.id=id;a.spacing=.06;
+  const p=part(id,stamps);p.physics={fixed:true};
+  a.parts=[p];lib.assets.push(a);
+  lib.world.instances.push({id,assetId:id,transform:{...transform(),position}});
+ }
+ add('Curved reflector',[.55,1.45,-.25],[stamp('sphere','add',[0,0,0],[.71,.46,.62],plaster,0)]);
+ add('Carved arch',[0,.14,.44],[
+  stamp('box','add',[0,.34,0],[.86,.34,.14],plaster,0),
+  stamp('sphere','subtract',[0,0,0],[.63,.5,.46],plaster,.08)
+ ]);
+ return lib;
+}

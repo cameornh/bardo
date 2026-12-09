@@ -58,16 +58,16 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  <header><label class="studio-test-label">Studio test<select id="studio-test">${studioTests.map(t=>'<option value="'+t.id+'">'+t.name+'</option>').join('')}</select></label><select id="studio-mode" aria-label="Workspace"><option value="world">World · place assets</option><option value="asset">Asset · sculpt / paint / animate</option></select><button id="studio-full-pause" aria-pressed="false" aria-keyshortcuts="P" title="Freeze or resume the entire scene (P)">Pause all</button><button id="studio-controls" aria-expanded="true">Hide controls</button><button id="studio-undo">Undo</button><button id="studio-redo">Redo</button><button id="studio-save">Save locally</button><button id="studio-export">Export library</button><button id="studio-import">Import library</button><input id="studio-file" type="file" accept="application/json,.json" hidden></header>
  <section class="studio-viewport"><canvas id="studio-canvas" aria-label="Asset studio 3D viewport" tabindex="0"></canvas><span id="studio-crosshair" aria-hidden="true" hidden>+</span><span id="studio-hover-material" hidden></span><div id="studio-hint">Left: active tool · right drag: orbit · middle drag: pan · wheel: zoom · F: frame placements</div>${sculptToolbar}<div class="studio-readouts"><div id="studio-notice" role="status" aria-live="polite"></div><div id="studio-comparison"></div><div id="studio-rates"></div></div></section>
  <aside>
- <fieldset id="studio-optics-panel"><legend>${test.lightStudy?'Indirect lighting':'Glass and mirrors'}</legend>
+ <fieldset id="studio-optics-panel"><legend>Light and reflections</legend>
  <label ${test.lightStudy?'hidden':''}>Surface<select id="studio-optic-mode" ><option value="shell">Polished shell</option><option value="strokes">Gaussian rays</option></select></label>
  <label><input type="checkbox" id="studio-bounce">Local bounced light</label>
- <label ${test.id==='pool-bounce'?'':'hidden'}><input type="checkbox" id="studio-water-bounce" checked> Water reflection</label>
+ <label ${test.poolJets||test.id==='wetland'?'':'hidden'}><input type="checkbox" id="studio-water-bounce" checked> Water reflection</label>
  <label ${test.poolJets?'':'hidden'}>Ripple strength <output id="studio-ripple-label"></output><input type="range" id="studio-ripple" min="0" max="2" step=".05" value="1"></label>
  <div id="studio-light-study" ${test.opticExperiment?'':'hidden'}>
  <label>Sun intensity <output id="studio-direct-label"></output><input type="range" id="studio-direct" min="0" max="4" step=".05" value="${test.lightStudy?2:1}"></label>
  <label>Sky fill <output id="studio-fill-label"></output><input type="range" id="studio-fill" min="0" max="2" step=".01" value="${test.lightStudy ? .1 : 1}"></label>
- <label>Bounce gain <output id="studio-gain-label"></output><input type="range" id="studio-gain" min="0" max="12" step=".1" value="${test.id==='pool-bounce'?6:1}"></label>
  </div>
+ <label>Bounce gain <output id="studio-gain-label"></output><input type="range" id="studio-gain" min="0" max="12" step=".1" value="${test.poolJets?6:1}"></label>
  <small id="studio-optic-info"></small></fieldset>
  ${screenBlendControls}
  <fieldset><legend>Sound</legend><label class="studio-check"><input id="studio-sound" type="checkbox" checked> Enable studio sound</label><label>Volume<input id="studio-volume" type="range" min="0" max="100" step="1" value="60"></label><output id="studio-sound-status" aria-live="polite"></output>${test.auditions?`<div id="studio-auditions">${test.spaces?'<label>Listening space<select id="studio-space">'+test.spaces.map(s=>'<option value="'+s.id+'">'+escape(s.name)+'</option>').join('')+'</select></label>':''}<div class="studio-audition-buttons">${test.auditions.map(({label})=>'<button type="button">'+escape(label)+'</button>').join('')}</div><output id="studio-audition-result" aria-live="polite"></output></div>`:''}</fieldset>
@@ -93,20 +93,25 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  bindScreenBlend(view,$,params);
  const optics=$('optic-mode'),bounce=$('bounce');
  optics.value=params.get('optics')==='shell'?'shell':params.get('optics')==='strokes'||test.opticExperiment?'strokes':'shell';
- bounce.checked=params.has('bounce')?params.get('bounce')==='1':!!test.opticExperiment;
+ bounce.checked=params.has('bounce')?params.get('bounce')==='1':true;
  function applyOptics(){
   view.polished.setMode(optics.value);
   view.indirectOptics=bounce.checked;
   view.reflectPool=$('water-bounce').checked;
   $('water-bounce').disabled=!bounce.checked;
-  $('optic-info').textContent=test.lightStudy?(bounce.checked?'CPU · first bounce + GPU shading':'Direct light and sky only'):(view.polished.strokes?'GPU · rays per Gaussian':'GPU · rays per pixel')+(bounce.checked?' · CPU bounce paths':'');
+  describeOptics();
+ }
+ function describeOptics(){
+  const surface=view.polished.strokes?'GPU · rays per Gaussian':'GPU · rays per pixel';
+  $('optic-info').textContent=(view.opticalParts?.length?surface+' · ':'')+
+   (bounce.checked?'GPU · surface bounce · CPU · local ray paths':'Local bounce off');
  }
  function studyLights(){
-  if(!test.opticExperiment)return;
   const [direct,fill,gain]=['direct','fill','gain'].map(id=>{
    const v=Number($(id).value);$(id+'-label').value=v.toFixed(2)+'×';return v;
   });
   view.shadowUniforms.bounceStrength.value=gain;
+  if(!test.opticExperiment)return;
   view.uniforms.sunColor.value.setRGB(1.1,1.02,.88).multiplyScalar(direct);
   if(test.lightStudy)view.uniforms.sunDirection.value.set(-.13,.82,1).normalize();
   view.defaultEnvironment.forEach((v,i)=>{
@@ -541,7 +546,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  $('hint').textContent=view.firstPerson?`WASD: walk · Shift: fast travel · ${document.pointerLockElement===view.canvas?'mouse: look':'right-drag to look'} · Space: jump / float · click: tool · wheel: held distance · Esc: orbit`:(gesture[tool]||'')+' · right drag: orbit · Shift + right drag: pan · wheel: zoom · WASD/QE: move (Shift: fast travel) · F: '+(mode==='asset'?'frame asset':'frame placements');
  if(physics||view.firstPerson){ghost.visible=false;view.gizmo.detach();return;}view.attach(selectedInstance,selectedPart,mode==='asset'?$('tool').value:worldTool);}
  function refresh(surfaceOnly=false){hover.invalidate();const active=new Set(mode==='asset'?[selectedAsset]:library.world.instances.map(i=>i.assetId));for(const [key,g]of view.cache)if(!active.has(key.split(':')[0])){g.dispose();view.cache.delete(key);view.surfaces.delete(key);}view.rebuild(library,mode,selectedAsset);
- $('optics-panel').hidden=!test.opticExperiment&&!view.opticalParts.length&&!view.indirectOptics;
+ $('optic-mode').closest('label').hidden=!view.opticalParts.length;
  const groundKind=mode==='world'?looseKind(view.groundSurface):0;
  const landscapeSeed=library.world.wetlandSeed;
  if(sand.landscape?.seed!==landscapeSeed)sand.landscape=Number.isInteger(landscapeSeed)?new Wetland(landscapeSeed,library.world.climate,view.groundSurface):null;
@@ -557,6 +562,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  studyLights();
  syncClimateUI(atm);
  view.sand=groundKind===1?sand:null;view.sea=groundKind===2||view.garden?sea:null;
+ $('water-bounce').closest('label').hidden=!view.sea;
+ describeOptics();
  view.waterMaterial=view.garden?library.materials.find(m=>m.id==='water'):view.groundSurface;
  sea.seaLevel=view.garden?(library.world.climate?.seaLevelOffset??0):0;
  baseSeaLevelOffset=sea.seaLevel;

@@ -1,4 +1,4 @@
-import {lightPathBench,opticsBench,surfaceRayBench,bounceBench,indirectBench} from './studio-equipment.js';
+import {lightPathBench,opticsBench,surfaceRayBench,bounceBench,indirectBench,surfaceBounceBench} from './studio-equipment.js';
 import {asset, part, seedLibrary, stamp, transform} from './model.js';
 import {listeningTests} from './listening-tests.js';
 import {exampleWorlds} from './example-worlds.js';
@@ -132,6 +132,7 @@ export const studioTests = [
   ...exampleWorlds,
   {id:'surface-rays',name:'Glass and mirror · Gaussian rays',create:surfaceRayBench,opticExperiment:true,framing:{direction:[0,1,5]},guide:'Orbit the two balls. Switch Surface under Glass and mirrors to compare identical views.'},
   {id:'matte-bounce',name:'Bounce · painted surfaces',create:()=>indirectBench(false),opticExperiment:true,lightStudy:true,framing:{direction:[0,-.38,5]},guide:'Look under the white canopy for red and blue spill. Toggle local bounced light or lower sky fill to isolate it.'},
+  {id:'surface-bounce',poolJets:[[-.78,1.27],[.55,1.83]],name:'Bounce · curved and carved surfaces',create:surfaceBounceBench,opticExperiment:true,lightStudy:true,framing:{direction:[0,-.3,5]},guide:'Compare moving light on the tilted slab, rounded surface and arch. Pause all and toggle water reflection.'},
   {id:'pool-bounce',poolJets:[[-.78,1.27],[.55,1.83]],name:'Bounce · rippling pool',create:()=>indirectBench(true),opticExperiment:true,lightStudy:true,framing:{direction:[0,-.42,5]},guide:'Watch sunlight from the pool move across the underside of the canopy. Pause all to compare the same wave with bounce on and off.'},
   {id:'bounce-rays',name:'Optics · shaded receivers',create:bounceBench,opticExperiment:true,framing:{direction:[-1.7,2,5]},guide:'Toggle local bounced light. Follow the red beam onto the block and inspect the white sample beside the orange wall.'},
   {id:'light-paths',name:'Lens focus and mirror bounce',create:lightPathBench,framing:{direction:[3,2.3,5],groundMargin:.45},guide:'Select a mount and rotate it to move the light on the floor. Lamp cones point along local −Z. Change the cone angle in Materials.'},
