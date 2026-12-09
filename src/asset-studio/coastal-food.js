@@ -400,9 +400,17 @@ export function mixFood(eco,h,flux){
  for(const key in shrimp.meals)route(eco,key,'seagrassShrimp',h*shrimp.meals[key]*shrimp.yield,flux.unseenMeals?.seagrassShrimp?.[key]);
  for(const k in flux.flight.rates){
   const q=flux.flight.rates[k];
-  route(eco,k,'detritusPool',h*(q.mortality-q.youngMortality),q.unseenLoss);
-  route(eco,k,'detritusPool',h*(q.waste+q.youngMortality));
-  for(const key in q.meals)route(eco,key,k,h*q.meals[key]*q.yield);
+  const kept=q.retained??1;
+  route(eco,k,'detritusPool',h*(q.mortality-q.youngMortality)*kept,q.unseenLoss);
+  if(k==='kelpFlies'){
+   const nurseryWaste=q.nurseryIntake*(1-q.yield-q.feedingCost);
+   route(eco,k+'.young','detritusPool',h*(nurseryWaste+q.youngMortality)*kept);
+  }else route(eco,k,'detritusPool',h*(q.waste+q.youngMortality)*kept);
+  for(const key in q.meals){
+   const pending=flux.unseenMeals?.[k]?.[key];
+   route(eco,key,k,h*q.meals[key]*q.yield,pending);
+   if(k==='kelpFlies')route(eco,key,'detritusPool',h*q.meals[key]*(1-q.yield-q.feedingCost)*kept,pending);
+  }
  }
  for(const k in flux.intertidal){
   const crab=flux.intertidal[k];

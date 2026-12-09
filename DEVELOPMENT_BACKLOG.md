@@ -2,7 +2,11 @@
 
 Updated: 2026-12-09. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, trace kelp flies from stranded wrack and carrion to tiger beetles, racerunners, ghost crabs and dragonlets. Check flight height, landing and shelter, tidal access, shared food, depletion and recycling across reloads.
+**Next under item 14**, trace sand gnats from swale larvae and shared dune nectar through dragonlets and ground predators. Check competition with pollinators, flight height, shelter, water availability, depletion and nutrient returns across reloads.
+
+**2026-12-09 · Kelp fly transfers.** Adult flies land before feeding, leave rising swash and can revisit interrupted meals. Storm shelter in dense wrack protects them until they emerge. Ground hunters have limited reach and dragonlets take airborne flies. Immediate reloads preserve landed and sheltered positions. After time away, local stocks account for feeding and predation without replaying flight paths. Wrack access uses the strand band and patch supply. Distances and timing are CPU model estimates.
+
+Seed 2187, Gulf stretch 0, day 155. Across 25 hours and two reloads, the kelp fly budget matched uninterrupted play with peak transfer error below 3.6e−16 normalized stock units. The audit separates larval wrack consumption, mortality and emergence from adult wrack and carrion intake, four predator transfers and litter returns. Separate trials cover local exhaustion, flood interruption, shelter, predator reach and older saves. See `tests/studio-kelp-fly-transfers.test.js`.
 
 **2026-12-09 · Six-lined racerunner transfers.** The search for vegetation spans tile edges within 6 m. A root under swash no longer counts as dry shelter just because the lizard is on dry ground. Hidden, fleeing and basking animals cannot strike. Juveniles have shorter reach, and growth slows with local food supply both live and away. Prey thresholds, distances and timing are CPU model estimates. Size tracks available prey and reserves, with tissue paid for by the population budget. Offscreen hunts use local stocks rather than replaying individual paths.
 

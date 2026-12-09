@@ -848,6 +848,11 @@ const duneMouths={racerunners:2,tigerBeetles:5};
 // The last few centimetres of wet bank are within claw reach. Horizontal
 // proximity alone would allow a swimming crab to catch prey above a ledge.
 function canReachFlat(a,p,ctx){
+ if(a.guild==='ghostCrabs' && p.guild==='kelpFlies'){
+  const bed=ctx.land?.height?.(p.x,p.z)??p.bedY??p.y;
+  const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??ctx.seaLevel;
+  if(water>bed+.025 || p.y<bed || p.y>bed+.14)return false;
+ }
  if(a.guild==='racerunners' && (isFlier(p.guild)||p.kind)){
   const bed=p.bed??ctx.land?.height?.(p.x,p.z)??p.bedY??p.y;
   const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??ctx.seaLevel;
@@ -917,6 +922,8 @@ export function consumePrey(predator, prey, energyGain, ctx) {
   if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>.15 ||
      (isFlier(prey.guild) && Math.abs(predator.y-prey.y)>.035))return false;
  }
+ if(predator.guild==='ghostCrabs' && prey.guild==='kelpFlies' &&
+    (Math.hypot(predator.x-prey.x,predator.z-prey.z)>.26||Math.abs(predator.y-prey.y)>.12))return false;
  if(prey.guild==='ghostCrabs' && (Math.hypot(predator.x-prey.x,predator.z-prey.z)>.55 ||
     Math.abs(predator.y-prey.y)>.35))return false;
  if(prey.guild==='beachHoppers' && !hopperContact(predator,prey))return false;
@@ -1863,31 +1870,59 @@ function aiKelpFly(a, dt, ctx, isPlaced, s) {
   const windEase = clamp(1 - Math.max(0, localW.spd - 4.5) / 8.0, 0.08, 1);
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: clamp(a.satiation ?? a.energy, 0, 1), fatigue: a.fatigue, foodAvail: 0.78, windEase}, {wSafe: 2.8, wForage: 1.15, wRest: 1.30, satiatedRest: 0.72, hysteresis: 0.16});
 
-  if ((cyber.activeDrive === 'rest' || localW.spd > 8.8 || rainInt > 0.30) && a.fear < 0.24) {
-   a.vx = 0; a.vz = 0; a.speed = 0;
-   const ground = cachedGroundSupport(a, land, 0.03);
-   a.bedY = ground; a.y = Math.max(ground, seaLevel) + 0.012;
-   a.state = 'alighted'; a.stateLabel = rainInt > 0.30 ? 'sheltering flat on wrack from rain' : (localW.spd > 8.8 ? 'sheltering flat on wrack against wind' : 'alighted motionless on wrack');
-   a.yawRate = 0;
+  const site=a.foodSector??a.sectorKey;
+  const waterAt=(x,z)=>ctx.waterHeightAtFn?.(ctx.sea,land,x,z)??seaLevel??0;
+  const groundHere=cachedLandHeight(a,land);
+  const flooded=waterAt(a.x,a.z)>groundHere+.002;
+  const flushing=flooded||sense.threat>.3||a.fear>.33;
+  const storm=localW.spd>8.8||rainInt>.30;
+  const resting=(cyber.activeDrive==='rest'||storm)&&a.fear<.24;
+  const accessible=c=>c && !(c.ttl<=0||c.portions?.kelpFlies<=0) && waterAt(c.x,c.z)<=land.height(c.x,c.z)+.002;
+  const meal=isPlaced||resting?null:findMeal(a,carcasses,time,dt,!flushing,5,accessible);
+  const distance=meal?Math.hypot(meal.x-a.x,meal.z-a.z):Infinity;
+  const atMeal=meal && meal!==a.mealMemory && distance<.055;
+  const wrack=ecology?.foodAt?.('wrack',site)??1;
+  const along=alongWorldFn?.(land,a.x,a.z)??a.homeAlong;
+  const onWrack=!isPlaced && wrack>.02 && Math.abs(land.shoreDistance(a.x,a.z)-wrackDAt(land,along,seaLevel))<.9;
+  // Stagger short feeding stops. Touch down before taking a bite, and
+  // let the next advancing crest interrupt the visit immediately.
+  const stop=(time+detHash(idNum*31)*3.7)%3.7<1.35;
+  if(atMeal&&!flushing)rememberMeal(a,meal,time,8);
+  if(!flushing && (resting || atMeal || (!meal && onWrack && stop && a.satiation<1))){
+   a.vx=0;a.vz=0;a.speed=0;a.yawRate=0;a.bedY=groundHere;
+   const surface=groundHere+Math.max(.002,(a.height??.004)*.65);
+   a.y=Math.max(surface,a.y-dt*.85);
+   if(a.y>surface+.001){
+    a.airborne=true;a.state='landing';a.stateLabel='descending to the strand';
+    return;
+   }
+   a.airborne=false;
+   a.state=storm&&onWrack&&wrack>.45?'sheltering':'alighted';
+   a.stateLabel=a.state==='sheltering'?'sheltered inside stranded wrack':'resting on the strand';
+   if(resting||ctx.paused||!(dt>0))return;
+   if(atMeal){
+    notice(a,'meal','food',meal.x,meal.y??a.y,meal.z,.42,time,.5);
+    if(scavenge(ctx,a,meal,dt*.055)>0)a.stateLabel='feeding on stranded remains';
+   }else{
+    const bite=Math.min(1-a.satiation,dt*.035*availability(wrack));
+    const effort=(ctx.elapsedHours??dt*.08)*(a.activity??1)/fliesPerSector;
+    const fraction=ecology?.feedFlier?.('kelpFlies','wrack',site,bite*.001,effort)??1;
+    a.satiation+=bite*fraction;
+    if(fraction>0)a.stateLabel='feeding on stranded wrack';
+   }
    return;
   }
 
   const lee = localW.spd > 3.5 && !isPlaced ? leewardShelterGradient(land, a.x, a.z, 3.0, a) : {gx: 0, gz: 0};
   let tx, tz;
-  const flushing=sense.threat>.3||a.fear>.33;
-  const meal=isPlaced?null:findMeal(a,carcasses,time,dt,!flushing,5);
-  if(flushing){
+  if(flooded){
+   tx=a.x+.8*INLAND_DIR_X;tz=a.z+.8*INLAND_DIR_Z;
+  }else if(flushing){
    if(sense.threat>.3){a.threatX=sense.threatX;a.threatZ=sense.threatZ;}
    const away=Math.atan2(a.z-(a.threatZ??a.z),a.x-(a.threatX??a.x));
    tx=a.x+.65*Math.cos(away);tz=a.z+.65*Math.sin(away);
   }else if(meal){
-   tx=meal.x+Math.cos(time*2.2+idNum)*.18;
-   tz=meal.z+Math.sin(time*2.2+idNum)*.18;
-   if(meal!==a.mealMemory&&Math.hypot(meal.x-a.x,meal.z-a.z)<.4){
-    rememberMeal(a,meal,time,8);
-    notice(a,'meal','food',meal.x,meal.y??a.y,meal.z,.42,time,.5);
-    scavenge(ctx,a,meal,dt*.055);
-   }
+   tx=meal.x;tz=meal.z;
   }
   if (tx === undefined) {
    const flyAlong = (a.homeAlong ?? alongWorldFn(land, a.anchorX ?? a.x, a.anchorZ ?? a.z)) + Math.sin(time * 1.3 + idNum * 2.1) * (isPlaced ? 0.65 : 1.4);
@@ -1895,29 +1930,26 @@ function aiKelpFly(a, dt, ctx, isPlaced, s) {
    const wrackD = baseD + Math.cos(time * 1.9 + idNum) * (sense.threat > 0.3 ? 1.2 : 0.7);
    [tx, tz] = worldAtShoreFn(land, wrackD, flyAlong);
   }
-  tx += lee.gx * clamp((localW.spd - 3.5) * 0.35, 0, 1.5);
-  tz += lee.gz * clamp((localW.spd - 3.5) * 0.35, 0, 1.5);
+  // Flies compensate for drift as they approach a landing site.
+  const drift=meal&&!flushing?clamp(distance-.08,0,1):1;
+  tx += drift*lee.gx * clamp((localW.spd - 3.5) * 0.35, 0, 1.5);
+  tz += drift*lee.gz * clamp((localW.spd - 3.5) * 0.35, 0, 1.5);
   const kFly = Math.min(1, dt * (sense.threat > 0.3 ? 4.8 : 2.5));
-  const desVx = (tx - a.x) * (sense.threat > 0.3 ? 4.8 : 2.5) + localW.wx * 0.16;
-  const desVz = (tz - a.z) * (sense.threat > 0.3 ? 4.8 : 2.5) + localW.wz * 0.16;
+  const desVx = (tx - a.x) * (sense.threat > 0.3 ? 4.8 : 2.5) + drift*localW.wx * 0.16;
+  const desVz = (tz - a.z) * (sense.threat > 0.3 ? 4.8 : 2.5) + drift*localW.wz * 0.16;
   a.vx = lerp(a.vx || 0, desVx, kFly);
   a.vz = lerp(a.vz || 0, desVz, kFly);
   a.x += a.vx * dt; a.z += a.vz * dt;
   a.speed = Math.hypot(a.vx, a.vz);
-  const ground = cachedGroundSupport(a, land, 0.03);
+  const ground = cachedLandHeight(a, land);
   a.bedY = ground;
   const buzz = (a.hoverAlt ?? 0.22) * (0.45 + 0.55 * (a.activity ?? 1)) * clamp(1 - localW.spd * 0.04, 0.35, 1) + (sense.threat > 0.3 ? 0.28 : Math.abs(Math.sin(time * 5.2 + a.phase)) * 0.08);
-  a.y = Math.max(ground, seaLevel) + buzz;
+  const base=Math.max(ground,waterAt(a.x,a.z));
+  a.y = Math.max(base+.006,Math.min(base+buzz,a.y+dt*(flushing?3.8:1.25)));
   if (a.speed > 0.02) a.yaw = Math.atan2(a.vz, a.vx);
-  if(!flushing&&!meal&&!isPlaced&&a.satiation<1){
-   const site=a.foodSector??a.sectorKey;
-   const bite=Math.min(1-a.satiation,dt*.035*availability(ecology?.foodAt?.('wrack',site)??1));
-   const effort=(ctx.elapsedHours??dt*.08)*(a.activity??1)/fliesPerSector;
-   const fraction=ecology?.feedFlier?.('kelpFlies','wrack',site,bite*.001,effort)??1;
-   a.satiation+=bite*fraction;
-  }
+  a.airborne=true;
   a.state = flushing ? 'evading' : 'hovering';
-  a.stateLabel = flushing ? 'flushing above wrack' : meal===a.mealMemory&&meal?'checking the feeding site':'foraging wrack surface';
+  a.stateLabel = flooded?'lifting clear of swash':flushing?'flushing above wrack':meal?'checking the feeding site':'searching the strand';
   a.yawRate = wrapAngle(a.yaw - prevYaw) / Math.max(1e-3, dt);
 }
 
@@ -3872,7 +3904,7 @@ function runAgentAI(a, dt, ctx, isPlaced) {
  const st = a.state;
  const isResting = st === 'ambushing' || st === 'afloat' || st === 'burrowed' || st === 'buried-resting' || st === 'resting' ||
   st === 'incubating' || st === 'loafing' || st === 'roosting' ||
-  st === 'perched' || st === 'alighted' || st === 'hiding' ||
+  st === 'perched' || (sp==='kelp-fly' && st==='sheltering') || st === 'alighted' || st === 'hiding' ||
   st === 'burrow-watching' || st === 'shell-retracted' || st === 'basking' || a.alertStage === 1;
  const isFlying = !!(a.airborne || sp === 'sand-gnat' || (sp === 'kelp-fly' && !isResting) || (sp === 'dragonlet' && !isResting));
  let windPowerMult = 1.0;

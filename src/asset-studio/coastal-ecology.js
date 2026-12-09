@@ -239,6 +239,7 @@ export class CoastalEcologySim {
   this.hopperBudget.audit=startPreyAudit(this,'beachHoppers',this.hopperBudget);
   this.ghostCrabBudget.audit=startPreyAudit(this,'ghostCrabs',this.ghostCrabBudget);
   for(const k of duneHunters)this.duneHunterBudgets[k].audit=startPreyAudit(this,k,this.duneHunterBudgets[k]);
+  this.flierBudgets.kelpFlies.audit=startPreyAudit(this,'kelpFlies',this.flierBudgets.kelpFlies);
   this.shoreBudget={
    openingWrack:this.resources.wrack,openingLitter:this.cycles.detritusPool,
    offshore:0,seagrass:0,deposits:0,relocated:0,remobilized:0,
@@ -1440,6 +1441,7 @@ export class CoastalEcologySim {
   this.hopperBudget.audit??=startPreyAudit(this,'beachHoppers',this.hopperBudget);
   this.ghostCrabBudget.audit??=startPreyAudit(this,'ghostCrabs',this.ghostCrabBudget);
   for(const k of duneHunters)this.duneHunterBudgets[k].audit??=startPreyAudit(this,k,this.duneHunterBudgets[k]);
+  this.flierBudgets.kelpFlies.audit??=startPreyAudit(this,'kelpFlies',this.flierBudgets.kelpFlies);
  }
 
  snapshot() {

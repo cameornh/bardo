@@ -80,10 +80,10 @@ export function rememberMeal(a,food,time,retention=35){
  const m=a.mealMemory??(a.mealMemory={});
  Object.assign(m,{food,x:food.x,z:food.z,until:time+retention,search:0});
 }
-export function findMeal(a,carcasses,time,dt,canSearch,discoveryRange=a.airborne?15:6){
+export function findMeal(a,carcasses,time,dt,canSearch,discoveryRange=a.airborne?15:6,accessible=null){
  let memory=a.mealMemory;
  if(memory&&time>memory.until){a.mealMemory=null;memory=null;}
- if(memory){
+ if(memory && (!accessible||accessible(memory.food))){
   const range=Math.hypot(a.x-memory.x,a.z-memory.z);
   if(range>1.5)return memory;
   if(carcasses?.includes(memory.food)&&memory.food.nutrition>.02&&Math.hypot(memory.food.x-a.x,memory.food.z-a.z)<1.8)return memory.food;
@@ -95,7 +95,7 @@ export function findMeal(a,carcasses,time,dt,canSearch,discoveryRange=a.airborne
  for(const c of carcasses??[]){
   if(!c||c.nutrition<=.02)continue;
   const d=(a.x-c.x)**2+(a.z-c.z)**2;
-  if(d<nearest){best=c;nearest=d;}
+  if(d<nearest && (!accessible||accessible(c))){best=c;nearest=d;}
  }
  return best;
 }
