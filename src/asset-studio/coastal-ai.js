@@ -1,3 +1,4 @@
+import {usableRefuge} from './coastal-dune-broods.js';
 import {climbStem,marshCover,stemIntact} from './coastal-periwinkles.js';
 import {takeBite} from './coastal-carrion.js';
 import {insectMass} from './coastal-insects.js';
@@ -958,7 +959,10 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
 
  // Ontogenetic growth (juvenile -> adult) & bounded energetic reproduction
  if (ctx.elapsedHours === undefined) a.age = (a.age || 0) + dt / 3600;
- const nurseryResident=a.guild==='rays'||a.guild==='baitfish'||a.guild==='pinfish'||a.guild==='sheepsheadMinnows'||a.guild==='marshPeriwinkles'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
+ // Standalone fauna previews can run before the ecology clock starts.
+ // Once running, only the shared clock advances live and archived juveniles.
+ const timedLizard=a.guild==='racerunners' && (ctx.elapsedHours>0 || ctx.ecology?.ecoHours>0);
+ const nurseryResident=timedLizard||a.guild==='rays'||a.guild==='baitfish'||a.guild==='pinfish'||a.guild==='sheepsheadMinnows'||a.guild==='marshPeriwinkles'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
  if (!a.natalSite && !nurseryResident && a.lifeStage === 'juvenile' && a.energy > 0.50) {
   a.growth = clamp((a.growth ?? 0.6) + dt * 0.022 * (a.energy - 0.35), 0.2, 1.0);
   a.sizeScale = 0.60 + 0.40 * a.growth;
@@ -968,7 +972,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
    a.sizeScale = 1.0;
   }
  }
- if (!isPlaced && a.guild!=='tigerBeetles' && !hunterProfiles[a.speciesId] && a.guild!=='pinfish' && a.guild!=='marshPeriwinkles' && a.guild!=='hermitCrabs' && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
+ if (!isPlaced && !isDuneHunter(a.guild) && !hunterProfiles[a.speciesId] && a.guild!=='pinfish' && a.guild!=='marshPeriwinkles' && a.guild!=='hermitCrabs' && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
   a.reproEnergy = (a.reproEnergy || 0) + dt * 0.065;
   if (a.reproEnergy >= 1.0 && ctx.onBirth) {
    a.reproEnergy = 0;
@@ -3453,14 +3457,33 @@ function aiRacerunner(a, dt, ctx, isPlaced, s) {
   const thermalOk = tempOk && (a.activity ?? 1) >= racerunnerActivityFloor;
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: a.energy, fatigue: a.fatigue, foodAvail: thermalOk ? 0.82 : 0.15}, {wSafe: 2.8, wForage: 1.30, wRest: 1.30, satiatedRest: 0.65, hysteresis: 0.16});
 
-  if (cyber.activeDrive === 'escape' || a.fear > 0.34) {
+  const water=ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??seaLevel??0;
+  const flooded=water>land.height(a.x,a.z)+.005;
+  const escape=cyber.activeDrive==='escape'||a.fear>.34;
+  const shelter=!isPlaced && usableRefuge(ecology,a.sectorKey,a.refuge,water);
+  const storm=rainInt>.30 || localW.saltation>.42;
+  // A chilled animal basks in place until warm enough to seek cover.
+  if(flooded || (shelter && (escape || (!thermalOk && airTRace>=21.5) || storm))){
+   const dx=shelter?a.refuge.x-a.x:INLAND_DIR_X,dz=shelter?a.refuge.z-a.z:INLAND_DIR_Z;
+   const distance=Math.hypot(dx,dz);
+   if(shelter && distance<.16 && !flooded){
+    a.vx=a.vz=a.speed=0;
+    a.state=storm?'wind-sheltering':'sheltered';a.stateLabel='resting at the base of dune vegetation';
+   }else{
+    smoothSteer(a,Math.atan2(dz,dx),dt,{maxYawRate:8,yawAccel:20,targetSpeed:escape||flooded?1.85:.72,speedRate:8});
+    const step=Math.min(distance,a.speed*dt);
+    a.vx=Math.cos(a.yaw)*a.speed;a.vz=Math.sin(a.yaw)*a.speed;
+    a.x+=Math.cos(a.yaw)*step;a.z+=Math.sin(a.yaw)*step;
+    a.state=storm&&!flooded?'wind-sheltering':'sprinting-cover';a.stateLabel=flooded?'escaping rising water':'heading for vegetation';
+   }
+  }else if (escape) {
    const ax = a.x - (a.threatX ?? a.x) + INLAND_DIR_X * 1.5;
    const az = a.z - (a.threatZ ?? a.z) + INLAND_DIR_Z * 1.5;
    smoothSteer(a, Math.atan2(az, ax), dt, {maxYawRate: 5.5, yawAccel: 11.0, targetSpeed: 1.85, speedRate: 7.5, rollGain: 0.05});
    a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
    a.x += a.vx * dt; a.z += a.vz * dt;
    a.state = 'sprinting-cover';
-   a.stateLabel = 'sprinting rapidly into foredune scrub cover';
+   a.stateLabel = 'sprinting inland from danger';
   } else if (localW.saltation > 0.42 || rainInt > 0.30) {
    const lee = leewardShelterGradient(land, a.x, a.z, 4.5, a);
    smoothSteer(a, Math.atan2(lee.gz, lee.gx), dt, {maxYawRate: 4.5, yawAccel: 9.0, targetSpeed: 0.65, speedRate: 5.0});
@@ -3471,7 +3494,7 @@ function aiRacerunner(a, dt, ctx, isPlaced, s) {
   } else if (!thermalOk || cyber.activeDrive === 'rest') {
    a.vx = 0; a.vz = 0; a.speed = 0; a.yawVel = 0; a.smoothYawRate = 0;
    a.state = 'basking';
-   a.stateLabel = thermalOk ? 'thermoregulating sunlit on open foredune sand' : 'resting sheltered in cool conditions';
+   a.stateLabel = thermalOk ? 'thermoregulating sunlit on open foredune sand' : 'resting on open sand';
   } else {
    let prey = null, bestD2 = 5.5 * 5.5;
    if (!isPlaced && localDunePrey?.length) {

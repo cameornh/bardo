@@ -158,6 +158,8 @@ export function syncNurseries(sim,land,makeYoung){
   if(rec.shark && day<broods['bonnethead-shark'].start)rec.shark.nurseryUsed=false;
   rec.broodDay=day;
   for(const s of rec.nurseries||[]){
+   // Linked dunes pay for buried eggs in cycleDuneBroods, even off camera.
+   if(s.parent.guild==='racerunners' && sim.ecology?.duneHunterBudgets?.racerunners)continue;
    let {phase,cycle,age}=broodStage(s,day);
    if(phase!=='inactive' && cycle!==s.cycle){
     present??=new Set(sim.agents);

@@ -1,4 +1,4 @@
-import {cycleBeetles} from './coastal-tiger-beetles.js';
+import {cycleDuneBroods} from './coastal-dune-broods.js';
 import {isSeabird} from './coastal-seabirds.js';
 import {newFlock,updateFlocks,flockCapacity} from './coastal-sanderlings.js';
 import {newPatrol,updatePatrols,patrolQuality,patrolCover} from './coastal-patrols.js';
@@ -33,6 +33,7 @@ const colonies={
  fiddlerCrabs:{id:'fiddler-crab',ledger:'fiddlerColonies'},
  'blue-crab':{id:'blue-crab',ledger:'blueColonies'},
  'speckled-crab':{id:'speckled-crab',ledger:'speckledColonies'},
+ racerunners:{id:'racerunner',ledger:'racerunnerColonies'},
  tigerBeetles:{id:'tiger-beetle',ledger:'beetleColonies'},
  dragonlets:{id:'dragonlet',ledger:'dragonletColonies',emergence:'dragonlets'},
  kelpFlies:{id:'kelp-fly',ledger:'flyColonies',emergence:'flies'},
@@ -66,7 +67,7 @@ export function rememberSector(sim, key) {
   if(colonies[a.guild]?.patrol||a.guild==='surfFish')row.push(a.shortageHours??0);
   if(isSeabird(a.guild)||a.guild==='baitfish')row.push(a.shortageHours??0,!!a.brood);
   if(a.guild==='royalTerns')row.push(a.billMeal??0);
-  if(a.guild==='tigerBeetles')row.push(a.floodHours??0,a.shortageHours??0);
+  if(a.guild==='tigerBeetles'||a.guild==='racerunners')row.push(a.floodHours??0,a.shortageHours??0);
   if(a.guild==='pinfish')row.push(a.hypoxiaHours??0);
   if(a.guild==='hermitCrabs')row.push(a.shellFit);
   if(a.guild==='marshPeriwinkles')row.push(a.climb??0);
@@ -89,8 +90,8 @@ export function archiveSector(sim,key) {
   // the full animal archive. Empty rosters are meaningful here.
   const residents=sim.agents.filter(a=>a.sectorKey===key && colonyKey(a)===guild && a.alive!==false).map(compact);
   records.set(key,{hour:sim.bioHours,band:rec.band,sectorIdx:rec.sectorIdx,
-   sites:sites.map(({slot,homeAlong,transit,nestStart,hasNest,nestX,nestZ,nestY,podId,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,stem,bedY,basinX,basinZ})=>
-    ({slot,homeAlong,transit,nestStart,hasNest,nestX,nestZ,nestY,podId,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,stem,bedY,basinX,basinZ})),residents});
+   sites:sites.map(({slot,homeAlong,transit,nestStart,hasNest,nestX,nestZ,nestY,podId,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,stem,bedY,basinX,basinZ,refuge})=>
+    ({slot,homeAlong,transit,nestStart,hasNest,nestX,nestZ,nestY,podId,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,stem,bedY,basinX,basinZ,refuge})),residents});
   const field=colonies[guild].patrol??colonies[guild].emergence;
   if(field){
    records.get(key)[field]=saved[field];
@@ -189,7 +190,7 @@ export function openSector(sim,key,habitat,create,random) {
    :colonies[spec.guild]?.patrol||id==='pompano'?{shortageHours:row[17]??0}
    :id==='royal-tern'?{shortageHours:row[17]??0,skipNursery:row[18]===false,billMeal:row[19]??0}
    :id==='baitfish'||id==='laughing-gull'?{shortageHours:row[17]??0,skipNursery:row[18]===false}
-   :id==='tiger-beetle'?{floodHours:row[17]??0,shortageHours:row[18]??0}
+   :id==='tiger-beetle'||id==='racerunner'?{floodHours:row[17]??0,shortageHours:row[18]??0}
    :id==='pinfish'?{hypoxiaHours:row[17]??0}
    :id==='hermit-crab'?{shellFit:row[17]??len*sizeScale*1.06}
    :id==='fiddler-crab'
@@ -251,6 +252,7 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
   homeAlong:site.homeAlong,movedHour:sim.bioHours});
  if(site.x!=null)Object.assign(a,{x:site.x,z:site.z,bedY:site.bedY,y:site.bedY+a.height*.72,
   homeX:site.x,homeZ:site.z,homeD:site.homeD,vx:0,vy:0,vz:0,speed:0});
+ if(a.guild==='racerunners' && site.x!=null)Object.assign(a,{y:site.y,refuge:site.refuge,attention:null,_cExpValid:false,lizardSpine:null});
  if(a.guild==='tigerBeetles' && site.x!=null)Object.assign(a,{y:site.y,airborne:false,flightTimer:0,attention:null,_cExpValid:false});
  if(a.guild==='dragonlets' && site.x!=null)Object.assign(a,{perch:null,perchX:site.perchX,perchY:site.perchY,
   perchZ:site.perchZ,y:site.perchY,cloudX:site.cloudX,cloudZ:site.cloudZ,attention:null,state:'perched',stateLabel:'perched lookout'});
@@ -496,7 +498,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   const sites=rec.habitat?.get(id);
   if(sites?.length)coast.set(key,{band:rec.band,sectorIdx:rec.sectorIdx,sites,residents:[],rec,vacantShells:rec.vacantShells});
  }
- if(!coast.size && !colonies[guild].driftDays && guild!=='tigerBeetles')return;
+ if(!coast.size && !colonies[guild].driftDays && guild!=='tigerBeetles' && guild!=='racerunners')return;
  const live=new Set();
  for(const a of sim.agents){
   if(colonyKey(a)!==guild||!coast.get(a.sectorKey)?.rec)continue;
@@ -547,7 +549,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
    eco.energyFlow.deaths+=lost;
   }
  }
- if(guild==='tigerBeetles')cycleBeetles(sim,coast,hours,randomFor);
+ if(guild==='tigerBeetles'||guild==='racerunners')cycleDuneBroods(sim,coast,hours,randomFor,guild);
  if(guild==='fiddlerCrabs')updateFlats(sim,coast,hours);
  if(guild==='baitfish')exchangeSchools(sim,coast,hours,randomFor);
  else if(guild==='sheepsheadMinnows')cycleSwales(sim,coast,hours,randomFor);
@@ -656,9 +658,10 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
     group.available=group.count>1?group.available.filter(a=>a.sizeScale>=.5):[];
    }
   }
-  if(guild==='kelpFlies'||guild==='dragonlets'||guild==='tigerBeetles'){
+  if(guild==='kelpFlies'||guild==='dragonlets'||guild==='tigerBeetles'||guild==='racerunners'){
    // Prefer richer foraging sites. Avoid shuttling between similar occupied sites.
    for(const [from,group] of donors??[]){
+    if(guild==='racerunners')group.available=group.available.filter(a=>a.lifeStage==='adult');
     if(supply<=.15 || (localStock>.02 && supply<=foodSupply(sim.ecology,guild,id,from)+.08))group.available=[];
    }
   }
@@ -735,7 +738,7 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
    // Integrate short-lived cohorts between AI ticks. Only independent,
    // reproductive adults contribute. Calendar breeders use their own clutches.
    const vacancy=1-n/capacity;
-   const breeders=guild==='tigerBeetles'||colonies[guild]?.patrol||colonies[guild]?.driftDays||(finite && localStock<=.02)||calendarManaged(id)||isFlier(guild) ? 0 : adults.length;
+   const breeders=guild==='racerunners'||guild==='tigerBeetles'||colonies[guild]?.patrol||colonies[guild]?.driftDays||(finite && localStock<=.02)||calendarManaged(id)||isFlier(guild) ? 0 : adults.length;
    // Emerging insects already paid for development in the regional solver.
    const emerging=finite?0:sim.ecology?.fluxes?.flight?.rates[guild]?.emerged??0;
    const emergence=-Math.expm1(-hours*emerging/Math.max(.02,stock));

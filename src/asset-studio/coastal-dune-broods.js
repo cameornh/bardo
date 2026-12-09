@@ -2,24 +2,50 @@ import {changeFood,PATCH_COUNT} from './coastal-food.js';
 import {foodSupply} from './coastal-diets.js';
 import {spendReserve} from './coastal-reproduction.js';
 
-const guild='tigerBeetles',id='tiger-beetle';
+import {REED_TILE} from './wetland.js';
+import {SPECIES_BY_ID} from './coastal-flora.js';
+
+// Keep a compact root location, never a reference to a rendered plant.
+export function findDuneRefuge(land,x,z,tiles){
+ if(!land.crowns)return null;
+ const tx=Math.floor(x/REED_TILE),tz=Math.floor(z/REED_TILE),key='dune/'+tx+'/'+tz;
+ if(!tiles.has(key))tiles.set(key,land.crowns(tx,tz));
+ let best=6**2,root=null;
+ for(const p of tiles.get(key)){
+  const d=(p.x-x)**2+(p.z-z)**2;
+  if(d>=best || p.y<=(land.climate?.seaLevelOffset??0)+.08)continue;
+  const species=SPECIES_BY_ID.get(p.speciesId);
+  if(!species || species.guild==='wetland' || p.size*species.minClearance*p.vitality<.12)continue;
+  root={x:p.x,z:p.z,y:p.y};
+  best=d;
+ }
+ return root;
+}
+
+export function usableRefuge(eco,key,root,water){
+ return !!root && root.y>water+.04 && (eco?.foodAt?.('duneFloraVigor',key)??1)>.28;
+}
 
 // Adults can retreat to higher beach. A buried brood cannot move. Durations
 // and food thresholds are accelerated simulation parameters.
-export function cycleBeetles(sim,coast,hours,randomFor){
+export function cycleDuneBroods(sim,coast,hours,randomFor,guild){
+ const lizard=guild==='racerunners',id=lizard?'racerunner':'tiger-beetle';
  const eco=sim.ecology,budget=eco?.duneHunterBudgets?.[guild];
  if(!budget)return;
  const water=eco.tide?.effectiveDatumM??sim.land?.climate?.seaLevelOffset??0;
  const pending=budget.larvae??=[];
  for(const [key,c] of coast){
-  c.exposed=c.sites.filter(site=>site.bedY>water+.005);
+  const dry=c.sites.filter(site=>site.bedY>water+.005);
+  c.exposed=lizard?dry.filter(site=>usableRefuge(eco,key,site.refuge,water)):dry;
   const count=c.residents.length,stock=eco.foodAt(guild,key)-.02;
   c.supply=foodSupply(eco,guild,id,key);
   c.residents=c.residents.filter(a=>{
    if(a.carried)return true;
    if(stock<=0)return false;
-   a.floodHours=Math.max(0,(a.floodHours??0)+hours*(c.exposed.length?-2:1));
-   a.shortageHours=Math.max(0,(a.shortageHours??0)+hours*(c.supply<.08?1:-1));
+   a.floodHours=Math.max(0,(a.floodHours??0)+hours*(dry.length?-2:1));
+   const deprived=c.supply<.08 || (lizard && !c.exposed.length);
+   a.shortageHours=Math.max(0,(a.shortageHours??0)+hours*(deprived?1:-1));
+   if(lizard)return a.floodHours<6+6*a.rank && a.shortageHours<(a.lifeStage==='juvenile'?48:96)*(1+a.rank);
    return a.floodHours<8+8*a.rank && a.shortageHours<48+48*a.rank;
   });
   const lost=count-c.residents.length;
@@ -36,24 +62,31 @@ export function cycleBeetles(sim,coast,hours,randomFor){
  budget.larvae=pending.filter(b=>{
   const c=coast.get(b.key);
   if(!c){budget.exports+=b.mass;return false;}
-  const dry=c.exposed.some(s=>s.slot===b.slot);
+  const nest=c.sites.find(s=>s.slot===b.slot);
+  const dry=nest && nest.bedY>water+.005;
+  const covered=!lizard || usableRefuge(eco,b.key,nest?.refuge,water);
   b.flood=Math.max(0,b.flood+hours*(dry?-2:1));
   b.age+=hours;
-  if(dry)b.progress+=hours*Math.min(1,c.supply/.35);
+  // Eggs develop on yolk. Burrowing beetle larvae need local prey.
+  const heat=Math.max(0,Math.min(1,((eco.sandTempC??28)-16)/12));
+  if(dry)b.progress+=hours*(lizard?heat:Math.min(1,c.supply/.35));
   if(b.flood>=24 || b.age>=24*120){
    budget.mortality+=b.mass;
    eco.energyFlow.withdrawn+=b.mass;
    eco._distribute(b.mass,null,0,b.key,0,false,guild);
    return false;
   }
-  if(!dry || b.progress<24*30 || c.supply<.08 || eco.guilds[guild]+b.mass>5)return true;
-  const site=c.exposed.find(s=>!c.residents.some(a=>a.slot===s.slot));
+  if(!dry || !covered || b.progress<24*(lizard?48:30) || c.supply<.08 || eco.guilds[guild]+b.mass>5)return true;
+  let site=c.exposed.find(s=>!c.residents.some(a=>a.slot===s.slot));
+  // A hatchling can share its parents' refuge before dispersal.
+  if(!site && lizard && !c.residents.some(a=>a.slot>=c.sites.length))
+   site={...nest,slot:nest.slot+c.sites.length};
   if(!site)return true;
   changeFood(eco,guild,b.key,b.mass);
   const {slot,homeAlong,len,width,height}=site;
   c.residents.push({speciesId:id,guild,slot,homeAlong,len,width,height,sectorKey:b.key,
    sectorIdx:c.sectorIdx,band:c.band,age:0,maxAge:b.maxAge,sex:b.sex,rank:b.rank,
-   lifeStage:'adult',growth:1,sizeScale:1,energy:.65,satiation:.6,movedHour:sim.bioHours});
+   lifeStage:lizard?'juvenile':'adult',growth:lizard?.2:1,sizeScale:lizard?.68:1,energy:.65,satiation:.6,movedHour:sim.bioHours});
   eco.recordBirth(guild,true);
   return false;
  });
@@ -61,13 +94,13 @@ export function cycleBeetles(sim,coast,hours,randomFor){
  for(const [key,c] of [...coast].sort((a,b)=>a[1].sectorIdx-b[1].sectorIdx)){
   if(!c.exposed.length || c.supply<.15 || budget.larvae.length>=PATCH_COUNT ||
      budget.larvae.some(b=>b.key===key))continue;
-  const ready=a=>a.lifeStage==='adult' && !a.carried && a.energy>.5 && a.age>=24*7;
+  const ready=a=>a.lifeStage==='adult' && !a.carried && a.energy>.5 && a.age>=24*(lizard?180:7);
   const female=c.residents.find(a=>a.sex==='F' && ready(a));
   const male=c.residents.find(a=>a.sex==='M' && ready(a));
   if(!female||!male)continue;
   const random=randomFor(c.sectorIdx+1000003);
   const warmth=Math.max(0,Math.cos(2*Math.PI*((eco.season?.day??155)-190)/365));
-  if(random()>=-Math.expm1(-hours*warmth*Math.min(1,c.supply/.4)/(24*14)))continue;
+  if(random()>=-Math.expm1(-hours*warmth*Math.min(1,c.supply/.4)/(24*(lizard?35:14))))continue;
   const site=c.exposed[Math.floor(random()*c.exposed.length)];
   const share=(eco.foodAt(guild,key)-.02)/c.residents.length;
   const mass=-changeFood(eco,guild,key,-.12*share/PATCH_COUNT);

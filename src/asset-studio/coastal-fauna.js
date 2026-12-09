@@ -1,3 +1,4 @@
+import {findDuneRefuge} from './coastal-dune-broods.js';
 import {swaleWater,growJuvenile} from './coastal-swales.js';
 import {anchorSnail,returnSnailShell} from './coastal-periwinkles.js';
 import {releaseShell} from './coastal-hermits.js';
@@ -329,6 +330,7 @@ export class CoastalFaunaSim {
   this.flyColonies = new Map();
   this.dragonletColonies = new Map();
   this.beetleColonies = new Map();
+  this.racerunnerColonies = new Map();
   this.hopperColonies = new Map();
   this.crabColonies = new Map();
   this.moleColonies = new Map();
@@ -399,6 +401,11 @@ export class CoastalFaunaSim {
  exchangeBeachHoppers(hours) {
   exchangeColonies(this,hours,'beachHoppers',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    713+Math.round(this.bioHours*2))));
+ }
+
+ exchangeRacerunners(hours) {
+  exchangeColonies(this,hours,'racerunners',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   90583+Math.round(this.bioHours*2))));
  }
 
  exchangeBeetles(hours) {
@@ -536,6 +543,7 @@ export class CoastalFaunaSim {
    flyColonies:[...this.flyColonies],
    dragonletColonies:[...this.dragonletColonies],
    beetleColonies:[...this.beetleColonies],
+   racerunnerColonies:[...this.racerunnerColonies],
    snailColonies:[...this.snailColonies],
    baitSchools:[...this.baitSchools],
    drumPatrols:[...this.drumPatrols],
@@ -569,6 +577,7 @@ export class CoastalFaunaSim {
   this.carcasses=structuredClone(state.carcasses??[]);
   this.hiddenRemains=structuredClone(state.hiddenRemains??[]);
   this.archive=new Map([...state.archive,...state.active]);
+  this.racerunnerColonies=new Map(structuredClone(state.racerunnerColonies??[]));
   this.beetleColonies=new Map(structuredClone(state.beetleColonies??[]));
   this.dragonletColonies=new Map(structuredClone(state.dragonletColonies??[]));
   this.flyColonies=new Map(structuredClone(state.flyColonies??[]));
@@ -760,6 +769,7 @@ export class CoastalFaunaSim {
   this.flyColonies = new Map();
   this.dragonletColonies = new Map();
   this.beetleColonies = new Map();
+  this.racerunnerColonies = new Map();
   this.hopperColonies = new Map();
   this.crabColonies = new Map();
   this.moleColonies = new Map();
@@ -887,6 +897,7 @@ export class CoastalFaunaSim {
   const habitatTiles=new Map();
   const habitat = new Map();
   const finishSector = () => openSector(this,secKey,habitat,pushAgent,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1)));
+  const lizardSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8231));
   const beetleSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8219));
   const snailSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8191));
   const troutSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8189));
@@ -948,7 +959,7 @@ export class CoastalFaunaSim {
    initAgentDrives(a, rng);
    if(a.guild==='hermitCrabs')a.shellFit??=a.len*(spec.sizeScale??a.sizeScale)*1.06;
    const sp = a.speciesId;
-   if(!spec.skipNursery && (!returning || spec.lifeStage!=='juvenile' || sp==='bonnethead-shark'))registerNursery(this.sectorRecords.get(secKey),a,land,swaleWater(this));
+   if(!(sp==='racerunner' && this.ecology?.duneHunterBudgets?.racerunners) && !spec.skipNursery && (!returning || spec.lifeStage!=='juvenile' || sp==='bonnethead-shark'))registerNursery(this.sectorRecords.get(secKey),a,land,swaleWater(this));
    if((sp==='laughing-gull'||sp==='royal-tern') && !returning && a.brood)spec.nestStart=a.nestStart=a.brood.start;
    if(calendarManaged(sp)){
     a.lifeStage=sp==='bonnethead-shark'||sp==='pompano'?'juvenile':'adult';
@@ -1595,6 +1606,7 @@ export class CoastalFaunaSim {
     const sup = groundSupportHeight(land, x, z, len * 0.45);
     pushAgent({
      speciesId: 'racerunner', guild: 'racerunners', commonName: 'Six-Lined Racerunner', scientific: 'Aspidoscelis sexlineata',
+     sex:lizardSex()<.5?'F':'M',refuge:findDuneRefuge(land,x,z,habitatTiles),
      rank: (i + 0.3) / Math.max(1, nLizard), len, width: len * 0.13, height: len * 0.10,
      color: [0.22, 0.17, 0.12], accent: [0.84, 0.78, 0.56],
      x, y: sup + Math.max(0.010, len * 0.068), z, bedY: sup, homeAlong: along,
@@ -2175,6 +2187,7 @@ export class CoastalFaunaSim {
     this.exchangeFlies(hours);
     this.exchangeDragonlets(hours);
     this.exchangeBeetles(hours);
+    this.exchangeRacerunners(hours);
     this.exchangeBeachHoppers(hours);
     this.exchangeMoleCrabs(hours);
     this.exchangeCoquinas(hours);
