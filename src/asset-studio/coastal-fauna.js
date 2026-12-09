@@ -332,6 +332,7 @@ export class CoastalFaunaSim {
   this.scallopColonies = new Map();
   this.snailColonies = new Map();
   this.baitSchools = new Map();
+  this.drumPatrols = new Map();
   this.pompanoTroughs = new Map();
   this.pinfishColonies = new Map();
   this.hermitColonies = new Map();
@@ -404,6 +405,11 @@ export class CoastalFaunaSim {
    81973+Math.round(this.bioHours*2))));
  }
 
+ exchangeRedDrum(hours) {
+  exchangeColonies(this,hours,'redDrum',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   83833+Math.round(this.bioHours*2))));
+ }
+
  exchangePompano(hours) {
   exchangeColonies(this,hours,'surfFish',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    82631+Math.round(this.bioHours*2))));
@@ -462,6 +468,7 @@ export class CoastalFaunaSim {
    ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],moleColonies:[...this.moleColonies],coquinaColonies:[...this.coquinaColonies],
    snailColonies:[...this.snailColonies],
    baitSchools:[...this.baitSchools],
+   drumPatrols:[...this.drumPatrols],
    pompanoTroughs:[...this.pompanoTroughs],
    pinfishColonies:[...this.pinfishColonies],
    hermitColonies:[...this.hermitColonies],
@@ -492,6 +499,7 @@ export class CoastalFaunaSim {
   this.scallopColonies=new Map(structuredClone(state.scallopColonies??[]));
   this.snailColonies=new Map(structuredClone(state.snailColonies??[]));
   this.baitSchools=new Map(structuredClone(state.baitSchools??[]));
+  this.drumPatrols=new Map(structuredClone(state.drumPatrols??[]));
   this.pompanoTroughs=new Map(structuredClone(state.pompanoTroughs??[]));
   this.pinfishColonies=new Map(structuredClone(state.pinfishColonies??[]));
   this.hermitColonies=new Map(structuredClone(state.hermitColonies??[]));
@@ -663,6 +671,7 @@ export class CoastalFaunaSim {
   this.scallopColonies = new Map();
   this.snailColonies = new Map();
   this.baitSchools = new Map();
+  this.drumPatrols = new Map();
   this.pompanoTroughs = new Map();
   this.pinfishColonies = new Map();
   this.hermitColonies = new Map();
@@ -776,6 +785,7 @@ export class CoastalFaunaSim {
   const habitat = new Map();
   const finishSector = () => openSector(this,secKey,habitat,pushAgent,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1)));
   const snailSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8191));
+  const drumSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8123));
   const baitSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8021));
   const pinfishSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8011));
   const hermitSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8717));
@@ -787,6 +797,7 @@ export class CoastalFaunaSim {
     anchorSnail(spec,land,habitatTiles,this);
     spec.homeAlong=alongFromWorld(spec.x,spec.z);
    }
+   if(!returning && spec.guild==='redDrum')spec.sex=drumSex()<.5?'F':'M';
    if(!returning && spec.guild==='baitfish'){
     spec.homeAlong=alongFromWorld(spec.x,spec.z);
     spec.sex=baitSex()<.5?'F':'M';
@@ -2055,6 +2066,7 @@ export class CoastalFaunaSim {
     this.exchangeGrassShrimp(hours);
     this.exchangePeriwinkles(hours);
     this.exchangeBaitfish(hours);
+    this.exchangeRedDrum(hours);
     this.exchangePompano(hours);
     this.exchangePinfish(hours);
     this.exchangeHermits(hours);

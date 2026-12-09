@@ -99,17 +99,22 @@ function preyAccess(guild,key,stock,grass){
 // Redirect part of a failed search to prey still available. The rest is
 // lost probing poor habitat. Use the same shares for birds and pooled meals.
 export function sanderlingDiet(eco,sector,R=eco?.resources,N=eco?.guilds){
- const base=diets.shorebirds;
+ return switchPrey(diets.shorebirds,.3,eco,sector,R,N);
+}
+export function drumDiet(eco,sector,R=eco?.resources,N=eco?.guilds){
+ return switchPrey(diets.redDrum,.55,eco,sector,R,N,.025);
+}
+function switchPrey(base,effort,eco,sector,R,N,halfStock=.08){
  const weights={};
  let sum=0;
  for(const k in base){
   const stock=(sector?eco?.foodAt?.(k,sector):undefined)??R?.[k]??N?.[k]??1;
   const x=edible(stock);
-  weights[k]=base[k]*x/(x+.08);
+  weights[k]=base[k]*x/(x+halfStock);
   sum+=weights[k];
  }
  if(!sum)return base;
- for(const k in base)weights[k]=.7*base[k]+.3*weights[k]/sum;
+ for(const k in base)weights[k]=(1-effort)*base[k]+effort*weights[k]/sum;
  return weights;
 }
 function aquaticTurnover(guild,key){
@@ -130,7 +135,7 @@ export function hourlyLocalMeal(eco,guild,source,key){
   if(isResidentFish(guild))access*=feedingCapacity(guild,guild==='pinfish'?localStock(eco,'marineOxygen',key):eco.cycles.swaleDO);
   if(guild==='royalTerns')access*=1-.22*eco.cycles.waterTurbidity;
   if(isBivalve(guild))access*=filtrationCapacity(localStock(eco,'marineOxygen',key));
-  const diet=guild==='shorebirds'?sanderlingDiet(eco,key):diets[guild];
+  const diet=guild==='shorebirds'?sanderlingDiet(eco,key):guild==='redDrum'?drumDiet(eco,key):diets[guild];
   return adults*aquaticTurnover(guild,source)*diet[source]*response(x)*access/PATCH_COUNT;
  }
  if(isDuneHunter(guild)){
@@ -299,6 +304,7 @@ export function swimmerExposure(stock,grass){
 // encounters. Keep 5% of strandline search time for scouting sparse patches.
 function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0,swaleDO=eco?.cycles?.swaleDO??1){
  if(guild==='shorebirds')diet=sanderlingDiet(eco,sector,R,N);
+ if(guild==='redDrum')diet=drumDiet(eco,sector,R,N);
  const capacity=guild==='pinfish'?feedingCapacity(guild,(sector?localStock(eco,'marineOxygen',sector):R.marineOxygen)??1)
   :guild==='sheepsheadMinnows'?feedingCapacity(guild,swaleDO):1;
  const credits=removed && eco?.mealCredits?.[guild];
