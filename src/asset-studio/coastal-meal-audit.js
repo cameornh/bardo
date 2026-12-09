@@ -1,3 +1,4 @@
+import {isDuneHunter,duneHunters} from './coastal-dune-hunters.js';
 import {isShoreCrab,shoreCrabs} from './coastal-crab-budget.js';
 // One cumulative row per predator, independent of the number of encounters.
 // Maintenance is already charged against stock. Only digestion belongs here.
@@ -24,12 +25,12 @@ function hopperView(b){
 }
 
 export function strandBudget(e,k){
- if(k==='tigerBeetles')return e.duneHunterBudgets[k];
+ if(isDuneHunter(k))return e.duneHunterBudgets[k];
  if(k==='ghostCrabs')return e.ghostCrabBudget;
  if(k==='beachHoppers')return e.hopperBudget;
  return e.shoreCrabBudgets[k];
 }
-const strandConsumer=k=>isShoreCrab(k)||k==='beachHoppers'||k==='ghostCrabs'||k==='tigerBeetles';
+const strandConsumer=k=>isShoreCrab(k)||k==='beachHoppers'||k==='ghostCrabs'||isDuneHunter(k);
 function shoreView(k,b){
  if(k==='beachHoppers')return hopperView(b);
  if(k==='ghostCrabs')return {...b,catches:{laughingGulls:b.gullCatches}};
@@ -37,6 +38,7 @@ function shoreView(k,b){
 }
 
 function consumers(e,prey){
+ if(prey==='racerunners')return {};
  if(prey==='tigerBeetles')return {ghostCrabs:e.ghostCrabBudget,racerunners:e.duneHunterBudgets.racerunners};
  if(prey==='ghostCrabs')return {laughingGulls:e.seabirdBudgets.laughingGulls};
  if(prey==='beachHoppers')return {ghostCrabs:e.ghostCrabBudget,...e.duneHunterBudgets,
@@ -64,6 +66,9 @@ export function startPreyAudit(e,prey,budget){
  }
  const {predators,catches}=budget;
  const audit={opening,predators:{...predators},catches:{...catches},rows:{}};
+ if(prey==='racerunners'){
+  audit.clutch={opening:pendingMass(budget),laid:0,hatched:0,lost:0,exported:0};
+ }
  if(strandConsumer(prey)){
   audit.food={rows:{},observed:{...budget.observed},background:{...budget.background},waste:budget.waste};
   audit.loss={opening:budget.mortality,sediment:0,litter:0,carrion:0,overflow:0};
@@ -93,10 +98,18 @@ export function recordSwashMeal(audit,id,observed,amount,gain,cost,bed,litter,gu
  row.guano=(row.guano??0)+guano;
 }
 
+function pendingMass(b){
+ return (b.larvae??[]).reduce((total,brood)=>total+brood.mass,0);
+}
+
 export function preyTransferError(e,prey,b){
  b=shoreView(prey,b);
  const a=b.audit,totals=consumers(e,prey);
  let error=0;
+ if(a.clutch){
+  const c=a.clutch;
+  error=Math.abs(c.opening+c.laid-c.hatched-c.lost-c.exported-pendingMass(b));
+ }
  for(const id of new Set([...Object.keys(totals),...Object.keys(b.predators),...Object.keys(b.catches),...Object.keys(a.rows)])){
   const row=a.rows[id],p=totals[id];
   if(row)error=Math.max(error,mealError(row));
@@ -190,7 +203,7 @@ export function auditBedMeals(e,h,q,bedSpill,nutrientSpill,litterLoss){
    recordSwashMeal(strandBudget(e,prey).audit,id,false,amount,gain,cost,0,waste*predator.retained,0,waste*litterLoss);
   }
  }
- for(const guild of ['beachHoppers','ghostCrabs','tigerBeetles',...shoreCrabs]){
+ for(const guild of ['beachHoppers','ghostCrabs',...duneHunters,...shoreCrabs]){
   const f=guild==='beachHoppers'?q.hoppers:guild==='ghostCrabs'?ghost:q.dune[guild]??q.intertidal[guild];
   const {food,loss}=strandBudget(e,guild).audit;
   f.retained=1-litterLoss;
@@ -200,8 +213,8 @@ export function auditBedMeals(e,h,q,bedSpill,nutrientSpill,litterLoss){
    const waste=amount*(1-f.feedingCost)-gain;
    recordSwashMeal(food,id,false,amount,gain,amount*f.feedingCost,0,waste*f.retained,0,waste*litterLoss);
   }
-  // Beetle mortality returns directly to dune litter.
-  if(guild==='tigerBeetles'){
+  // Dune hunter mortality returns directly to dune litter.
+  if(isDuneHunter(guild)){
    loss.litter+=h*f.mortality*f.retained;
    loss.overflow+=h*f.mortality*litterLoss;
    continue;

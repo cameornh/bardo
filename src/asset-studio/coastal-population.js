@@ -159,7 +159,7 @@ export function openSector(sim,key,habitat,create,random) {
   replace.add(guild);
   if(colony){
    sim[ledger].delete(key);
-   advanceColony(colony,sim.bioHours,rec.vacantShells);
+   advanceColony(colony,sim.bioHours,rec.vacantShells,sim.ecology);
    if(!vacant)returning.push(colony);
    else if(guild==='hermitCrabs')for(const a of colony.residents)releaseShell(a,rec.vacantShells);
   }
@@ -403,7 +403,7 @@ function materialize(rec,a){
  return live;
 }
 
-function advanceColony(c,hour,shells){
+function advanceColony(c,hour,shells,eco){
  const elapsed=Math.max(0,hour-c.hour);
  c.hour=hour;
  for(const a of c.residents){
@@ -423,7 +423,7 @@ function advanceColony(c,hour,shells){
    returnSnailShell(a,shells);
   }
   if(a.guild!=='hermitCrabs' && !a.dependent && a.lifeStage==='juvenile' && a.growth<1 && a.energy>.5){
-   growJuvenile(a,elapsed);
+   growJuvenile(a,elapsed,eco);
   }
  }
  c.residents=c.residents.filter(a=>a.age<a.maxAge);
@@ -547,7 +547,7 @@ function exchangeSchools(sim,coast,hours,randomFor){
 export function exchangeColonies(sim,hours,guild,randomFor){
  const {id,ledger}=colonies[guild];
  const coast=new Map(sim[ledger]);
- for(const [key,c] of coast)advanceColony(c,sim.bioHours,sim.hermitColonies?.get(key)?.vacantShells);
+ for(const [key,c] of coast)advanceColony(c,sim.bioHours,sim.hermitColonies?.get(key)?.vacantShells,sim.ecology);
  for(const [key,rec] of sim.sectorRecords){
   const sites=rec.habitat?.get(id);
   if(sites?.length)coast.set(key,{band:rec.band,sectorIdx:rec.sectorIdx,sites,residents:[],rec,vacantShells:rec.vacantShells});

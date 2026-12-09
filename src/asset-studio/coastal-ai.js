@@ -848,6 +848,15 @@ const duneMouths={racerunners:2,tigerBeetles:5};
 // The last few centimetres of wet bank are within claw reach. Horizontal
 // proximity alone would allow a swimming crab to catch prey above a ledge.
 function canReachFlat(a,p,ctx){
+ if(a.guild==='racerunners' && (isFlier(p.guild)||p.kind)){
+  const bed=p.bed??ctx.land?.height?.(p.x,p.z)??p.bedY??p.y;
+  const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??ctx.seaLevel;
+  // Compare prey height with a lizard standing at the target, so a
+  // climbable slope does not put the entire uphill patch out of reach.
+  const scale=a.sizeScale??1;
+  const stance=Math.max(.01,(a.height??.017)*scale*.68);
+  if(water>bed+.005 || p.y<bed || p.y>bed+stance+.12*scale)return false;
+ }
  // Check the swash at the target before its own AI has had a turn to flee.
  if(p.guild==='tigerBeetles'||(a.guild==='tigerBeetles' && isFlier(p.guild))){
   const bed=ctx.land?.height?.(p.x,p.z)??p.bedY??p.y;
@@ -895,6 +904,13 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  const {ecology,time=0,bioHours=0}=ctx;
  if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
      !canHunt(predator,prey,ecology) || !canReachFlat(predator,prey,ctx) || ((prey.visibility??1)<=.05 && !probingHopper(predator,prey))) return false;
+ if(predator.guild==='racerunners'){
+  if((predator.activity??1)<racerunnerActivityFloor || predator.state==='sheltered' ||
+     predator.state==='wind-sheltering'||predator.state==='sprinting-cover'||predator.state==='basking')return false;
+  const scale=predator.sizeScale??1;
+  if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>.25*scale ||
+     Math.abs(predator.y-prey.y)>.12*scale)return false;
+ }
  if(predator.guild==='tigerBeetles'){
   if(predator.airborne || predator.state==='resting'||predator.state==='wind-sheltering'||
      predator.state==='re-acquiring'||(predator.activity??1)<beetleActivityFloor)return false;
@@ -3610,7 +3626,9 @@ function aiRacerunner(a, dt, ctx, isPlaced, s) {
   const water=ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??seaLevel??0;
   const flooded=water>land.height(a.x,a.z)+.005;
   const escape=cyber.activeDrive==='escape'||a.fear>.34;
-  const shelter=!isPlaced && usableRefuge(ecology,a.sectorKey,a.refuge,water);
+  const root=a.refuge;
+  const rootWater=root?(ctx.waterHeightAtFn?.(ctx.sea,land,root.x,root.z)??seaLevel??0):water;
+  const shelter=!isPlaced && usableRefuge(ecology,a.sectorKey,root,rootWater);
   const storm=rainInt>.30 || localW.saltation>.42;
   // A chilled animal basks in place until warm enough to seek cover.
   if(flooded || (shelter && (escape || (!thermalOk && airTRace>=21.5) || storm))){
@@ -3646,6 +3664,7 @@ function aiRacerunner(a, dt, ctx, isPlaced, s) {
    a.state = 'basking';
    a.stateLabel = thermalOk ? 'thermoregulating sunlit on open foredune sand' : 'resting on open sand';
   } else {
+   a.state = 'foraging';
    let prey = null, bestD2 = 5.5 * 5.5;
    if (!isPlaced && localDunePrey?.length) {
     for (let i = 0; i < localDunePrey.length; i++) {
@@ -3660,7 +3679,7 @@ function aiRacerunner(a, dt, ctx, isPlaced, s) {
    if (prey) {
     notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.63,time,.7);
     tx = prey.x; tz = prey.z;
-    if (bestD2 < 0.25 * 0.25) consumePrey(a, prey, 0.30, ctx, 'racerunner-strike');
+    if (bestD2 < (.25*(a.sizeScale??1))**2) consumePrey(a, prey, 0.30, ctx, 'racerunner-strike');
    } else {
     const ang = time * 0.48 + (a.phase || 0);
     [tx, tz] = isPlaced ? [(a.anchorX ?? a.x) + Math.cos(ang) * 1.4, (a.anchorZ ?? a.z) + Math.sin(ang * 1.3) * 1.4] : worldAtShoreFn(land, clamp(20 + Math.cos(ang * 0.9) * 8.5, 11, 35), (a.homeAlong ?? 0) + Math.sin(ang * 0.7) * 9.0);
@@ -3668,7 +3687,6 @@ function aiRacerunner(a, dt, ctx, isPlaced, s) {
    smoothSteer(a, Math.atan2(tz - a.z, tx - a.x), dt, {maxYawRate: 4.5, yawAccel: 9.0, targetSpeed: (prey ? 0.88 : 0.56) * blowoutMultRace, speedRate: 5.5, rollGain: 0.06});
    a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
    a.x += a.vx * dt; a.z += a.vz * dt;
-   a.state = 'foraging';
    a.stateLabel = prey ? `pursuing ${prey.commonName || 'dune arthropod'}` : 'wide-foraging sunlit foredune sand';
   }
 

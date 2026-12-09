@@ -2,7 +2,11 @@
 
 Updated: 2026-12-09. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, follow six-lined racerunners from shared dune prey and insect stages through growth, clutch investment, mortality and litter. Check vegetation refuge, local competition, depletion and recovery across reloads.
+**Next under item 14**, trace kelp flies from stranded wrack and carrion to tiger beetles, racerunners, ghost crabs and dragonlets. Check flight height, landing and shelter, tidal access, shared food, depletion and recycling across reloads.
+
+**2026-12-09 · Six-lined racerunner transfers.** The search for vegetation spans tile edges within 6 m. A root under swash no longer counts as dry shelter just because the lizard is on dry ground. Hidden, fleeing and basking animals cannot strike. Juveniles have shorter reach, and growth slows with local food supply both live and away. Prey thresholds, distances and timing are CPU model estimates. Size tracks available prey and reserves, with tissue paid for by the population budget. Offscreen hunts use local stocks rather than replaying individual paths.
+
+Seed 2187, Gulf stretch 0, day 155. Across 25 hours and two reloads, the racerunner budget matched uninterrupted play with peak transfer error below 4.4e−16 normalized stock units. The audit follows hopper, beetle, fly, gnat and insect-stage meals, respiration, waste, mortality and clutch mass through hatching, loss or export. Separate trials restored buried eggs and checked hatching on dry sand and recycling after flooding. A depleted juvenile stopped growing and resumed when prey returned. See `tests/studio-racerunner-transfers.test.js`.
 
 **2026-12-09 · Eastern beach tiger beetle transfers.** Live beetles sense exposed ghost crabs and can escape in flight. Saved flight time survives active and archived reloads, with elapsed time deducted while away. Shelter and flight block strikes. A hunting beetle passed over a fly 2.5 cm away above flooded sand and caught a dry one 9 cm away. Swash, flight and reach thresholds are CPU model estimates. Unloaded stretches use aggregate activity and food availability, without replaying individual escape routes.
 

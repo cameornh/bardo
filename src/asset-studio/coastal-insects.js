@@ -91,14 +91,15 @@ export function advanceInsects(eco,hours,day,f){
    // Crickets and coneheads are counted by stage. Convert only actual
    // catches to tissue and keep each hunter's replacement credit separate.
    const loss=.004+.018*(1-food);
-   let captured=0,debris=waste,beetleMeal=0,beetleGain=0;
+   let captured=0,debris=waste;
+   const catches=[];
    function hunt(k,index,stock,stage,prey){
     const effort=Math.max(0,stock-.02)*(f.duneActivity?.[k]??1);
     const demand=Math.min(.4,dt*.007*effort)*prey;
     const units=stage===1?N:A;
     const taken=remainingLoss(eco,stages[stage],key,hours,demand,units,k==='tigerBeetles'?'beetle':false);
     const meal=units*taken,gain=Math.min(Math.max(0,5-row[index]),duneYield*meal);
-    if(k==='tigerBeetles'){beetleMeal=meal;beetleGain=gain;}
+    if(meal>0)catches.push({k,stage,meal,gain});
     insectCatch(budget,k,meal*share,false);
     const hunter=eco.duneHunterBudgets[k],food=stages[stage];
     hunter.background[food]=(hunter.background[food]??0)+meal*share;
@@ -129,12 +130,12 @@ export function advanceInsects(eco,hours,day,f){
    eco.shoreBudget.insectMeals+=(feeding-leaves)*share;
    const before=row[1];
    row[1]=recycleStage(eco,before,debris,share);
-   // The beetle's share of the same capped litter deposit, not another deposit.
-   if(beetleMeal>0){
-    const cost=beetleMeal*duneCost,discard=beetleMeal-cost-beetleGain;
-    const kept=discard*(row[1]-before)/debris;
-    recordSwashMeal(eco.duneHunterBudgets.tigerBeetles.audit.food,stages[1],false,
-     share*beetleMeal,share*beetleGain,share*cost,0,share*kept,0,share*(discard-kept));
+   // Attribute each catch its share of the same capped litter deposit.
+   const retained=debris>0?(row[1]-before)/debris:0;
+   for(const {k,stage,meal,gain} of catches){
+    const cost=meal*duneCost,discard=meal-cost-gain,kept=discard*retained;
+    recordSwashMeal(eco.duneHunterBudgets[k].audit.food,stages[stage],false,
+     share*meal,share*gain,share*cost,0,share*kept,0,share*(discard-kept));
    }
    row[4]=eggs+(laid-hatch)/E-eggLoss;
    row[5]=nymphs+(hatch+growth)/N-molt-youngLoss-youngTaken;

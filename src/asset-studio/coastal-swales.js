@@ -1,3 +1,4 @@
+import {foodSupply} from './coastal-diets.js';
 import {PATCH_COUNT,relocateResident} from './coastal-food.js';
 import {feedingCapacity} from './coastal-resident-fish.js';
 
@@ -38,8 +39,13 @@ export function releaseMinnow(a,adultLength=.052){
  a.dependent=false;
  a.natalSite=null;
 }
-export function growJuvenile(a,hours){
+export function growJuvenile(a,hours,eco){
  if(!(hours>0))return;
+ // Size tracks growth of the existing stock. Meals already pay for tissue.
+ if(a.guild==='racerunners' && eco){
+  const supply=foodSupply(eco,a.guild,a.speciesId,a.sectorKey);
+  hours*=Math.max(0,Math.min(1,(supply-.08)/.27));
+ }
  const old=a.growth;
  a.growth=Math.min(1,old+hours/(.15*a.maxAge));
  a.sizeScale=a.guild===guild||a.guild==='rays'||a.guild==='coastalSharks'||a.guild==='baitfish'||a.guild==='surfFish'||a.guild==='redDrum'||a.guild==='spottedSeatrout'||a.guild==='southernFlounder'?1-(1-a.sizeScale)*(1-a.growth)/(1-old):.6+.4*a.growth;

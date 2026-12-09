@@ -8,16 +8,22 @@ import {SPECIES_BY_ID} from './coastal-flora.js';
 // Keep a compact root location, never a reference to a rendered plant.
 export function findDuneRefuge(land,x,z,tiles){
  if(!land.crowns)return null;
- const tx=Math.floor(x/REED_TILE),tz=Math.floor(z/REED_TILE),key='dune/'+tx+'/'+tz;
- if(!tiles.has(key))tiles.set(key,land.crowns(tx,tz));
- let best=6**2,root=null;
- for(const p of tiles.get(key)){
-  const d=(p.x-x)**2+(p.z-z)**2;
-  if(d>=best || p.y<=(land.climate?.seaLevelOffset??0)+.08)continue;
-  const species=SPECIES_BY_ID.get(p.speciesId);
-  if(!species || species.guild==='wetland' || p.size*species.minClearance*p.vitality<.12)continue;
-  root={x:p.x,z:p.z,y:p.y};
-  best=d;
+ const radius=6;
+ let best=radius**2,root=null;
+ // Search the entire circle, including a closer plant across a tile edge.
+ for(let tx=Math.floor((x-radius)/REED_TILE);tx<=Math.floor((x+radius)/REED_TILE);tx++){
+  for(let tz=Math.floor((z-radius)/REED_TILE);tz<=Math.floor((z+radius)/REED_TILE);tz++){
+   const key='dune/'+tx+'/'+tz;
+   if(!tiles.has(key))tiles.set(key,land.crowns(tx,tz));
+   for(const p of tiles.get(key)){
+    const d=(p.x-x)**2+(p.z-z)**2;
+    if(d>=best || p.y<=(land.climate?.seaLevelOffset??0)+.08)continue;
+    const species=SPECIES_BY_ID.get(p.speciesId);
+    if(!species || species.guild==='wetland' || p.size*species.minClearance*p.vitality<.12)continue;
+    root={x:p.x,z:p.z,y:p.y};
+    best=d;
+   }
+  }
  }
  return root;
 }
@@ -32,6 +38,7 @@ export function cycleDuneBroods(sim,coast,hours,randomFor,guild){
  const lizard=guild==='racerunners',id=lizard?'racerunner':'tiger-beetle';
  const eco=sim.ecology,budget=eco?.duneHunterBudgets?.[guild];
  if(!budget)return;
+ const clutch=budget.audit?.clutch;
  const water=eco.tide?.effectiveDatumM??sim.land?.climate?.seaLevelOffset??0;
  const pending=budget.larvae??=[];
  for(const [key,c] of coast){
@@ -61,7 +68,7 @@ export function cycleDuneBroods(sim,coast,hours,randomFor,guild){
  // pause development, then recycle their contents if inundation persists.
  budget.larvae=pending.filter(b=>{
   const c=coast.get(b.key);
-  if(!c){budget.exports+=b.mass;return false;}
+  if(!c){budget.exports+=b.mass;if(clutch)clutch.exported+=b.mass;return false;}
   const nest=c.sites.find(s=>s.slot===b.slot);
   const dry=nest && nest.bedY>water+.005;
   const covered=!lizard || usableRefuge(eco,b.key,nest?.refuge,water);
@@ -71,6 +78,7 @@ export function cycleDuneBroods(sim,coast,hours,randomFor,guild){
   const heat=Math.max(0,Math.min(1,((eco.sandTempC??28)-16)/12));
   if(dry)b.progress+=hours*(lizard?heat:Math.min(1,c.supply/.35));
   if(b.flood>=24 || b.age>=24*120){
+   if(clutch)clutch.lost+=b.mass;
    budget.mortality+=b.mass;
    eco.energyFlow.withdrawn+=b.mass;
    eco._distribute(b.mass,null,0,b.key,0,false,guild);
@@ -83,6 +91,7 @@ export function cycleDuneBroods(sim,coast,hours,randomFor,guild){
    site={...nest,slot:nest.slot+c.sites.length};
   if(!site)return true;
   changeFood(eco,guild,b.key,b.mass);
+  if(clutch)clutch.hatched+=b.mass;
   const {slot,homeAlong,len,width,height}=site;
   c.residents.push({speciesId:id,guild,slot,homeAlong,len,width,height,sectorKey:b.key,
    sectorIdx:c.sectorIdx,band:c.band,age:0,maxAge:b.maxAge,sex:b.sex,rank:b.rank,
@@ -105,6 +114,7 @@ export function cycleDuneBroods(sim,coast,hours,randomFor,guild){
   const share=(eco.foodAt(guild,key)-.02)/c.residents.length;
   const mass=-changeFood(eco,guild,key,-.12*share/PATCH_COUNT);
   if(!(mass>0))continue;
+  if(clutch)clutch.laid+=mass;
   spendReserve(female,.24,eco);
   spendReserve(male,.04,eco);
   budget.larvae.push({key,slot:site.slot,mass,age:0,flood:0,progress:0,

@@ -2088,7 +2088,7 @@ export class CoastalFaunaSim {
     }
     a.age=(a.age??0)+elapsedHours;
     if(a.guild!=='hermitCrabs' && a.lifeStage==='juvenile' && !a.natalSite && a.growth<1 && a.energy>.5){
-     growJuvenile(a,elapsedHours);
+     growJuvenile(a,elapsedHours,ecology);
     }
     if(a.age>=a.maxAge){
      a.alive=false;
