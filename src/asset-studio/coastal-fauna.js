@@ -328,6 +328,7 @@ export class CoastalFaunaSim {
   this.gnatColonies = new Map();
   this.flyColonies = new Map();
   this.dragonletColonies = new Map();
+  this.beetleColonies = new Map();
   this.hopperColonies = new Map();
   this.crabColonies = new Map();
   this.moleColonies = new Map();
@@ -398,6 +399,11 @@ export class CoastalFaunaSim {
  exchangeBeachHoppers(hours) {
   exchangeColonies(this,hours,'beachHoppers',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
    713+Math.round(this.bioHours*2))));
+ }
+
+ exchangeBeetles(hours) {
+  exchangeColonies(this,hours,'tigerBeetles',index=>makeRng(sectorHash(this.seed,this.land.seed,index,
+   90563+Math.round(this.bioHours*2))));
  }
 
  exchangeDragonlets(hours) {
@@ -529,6 +535,7 @@ export class CoastalFaunaSim {
    gnatColonies:[...this.gnatColonies],
    flyColonies:[...this.flyColonies],
    dragonletColonies:[...this.dragonletColonies],
+   beetleColonies:[...this.beetleColonies],
    snailColonies:[...this.snailColonies],
    baitSchools:[...this.baitSchools],
    drumPatrols:[...this.drumPatrols],
@@ -562,6 +569,7 @@ export class CoastalFaunaSim {
   this.carcasses=structuredClone(state.carcasses??[]);
   this.hiddenRemains=structuredClone(state.hiddenRemains??[]);
   this.archive=new Map([...state.archive,...state.active]);
+  this.beetleColonies=new Map(structuredClone(state.beetleColonies??[]));
   this.dragonletColonies=new Map(structuredClone(state.dragonletColonies??[]));
   this.flyColonies=new Map(structuredClone(state.flyColonies??[]));
   this.gnatColonies=new Map(structuredClone(state.gnatColonies??[]));
@@ -751,6 +759,7 @@ export class CoastalFaunaSim {
   this.gnatColonies = new Map();
   this.flyColonies = new Map();
   this.dragonletColonies = new Map();
+  this.beetleColonies = new Map();
   this.hopperColonies = new Map();
   this.crabColonies = new Map();
   this.moleColonies = new Map();
@@ -878,6 +887,7 @@ export class CoastalFaunaSim {
   const habitatTiles=new Map();
   const habitat = new Map();
   const finishSector = () => openSector(this,secKey,habitat,pushAgent,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1)));
+  const beetleSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8219));
   const snailSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8191));
   const troutSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8189));
   const drumSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8123));
@@ -1568,7 +1578,7 @@ export class CoastalFaunaSim {
     const sup = groundSupportHeight(land, x, z, Math.max(0.035, len * 1.4));
     pushAgent({
      speciesId: 'tiger-beetle', guild: 'tigerBeetles', commonName: 'Eastern Beach Tiger Beetle', scientific: 'Habroscelimorpha dorsalis',
-     rank: (i + 0.3) / Math.max(1, nTiger), len, width: len * 0.44, height: len * 0.36,
+     lifeStage:'adult', sex:beetleSex()<.5?'F':'M', rank: (i + 0.3) / Math.max(1, nTiger), len, width: len * 0.44, height: len * 0.36,
      color: [0.84, 0.80, 0.70], accent: [0.24, 0.20, 0.12],
      x, y: sup + Math.max(0.006, len * 0.26), z, bedY: sup, homeAlong: along,
      state: 'hunting', stateLabel: 'cursorial stop-and-go patrolling',
@@ -2164,6 +2174,7 @@ export class CoastalFaunaSim {
     this.exchangeGnats(hours);
     this.exchangeFlies(hours);
     this.exchangeDragonlets(hours);
+    this.exchangeBeetles(hours);
     this.exchangeBeachHoppers(hours);
     this.exchangeMoleCrabs(hours);
     this.exchangeCoquinas(hours);

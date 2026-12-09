@@ -968,7 +968,7 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
    a.sizeScale = 1.0;
   }
  }
- if (!isPlaced && !hunterProfiles[a.speciesId] && a.guild!=='pinfish' && a.guild!=='marshPeriwinkles' && a.guild!=='hermitCrabs' && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
+ if (!isPlaced && a.guild!=='tigerBeetles' && !hunterProfiles[a.speciesId] && a.guild!=='pinfish' && a.guild!=='marshPeriwinkles' && a.guild!=='hermitCrabs' && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
   a.reproEnergy = (a.reproEnergy || 0) + dt * 0.065;
   if (a.reproEnergy >= 1.0 && ctx.onBirth) {
    a.reproEnergy = 0;
@@ -3334,6 +3334,14 @@ function aiTigerBeetle(a, dt, ctx, isPlaced, s) {
    a.fear = Math.min(1, Math.max(a.fear, sense.threat * 1.1));
    a.threatX = sense.threatX; a.threatZ = sense.threatZ;
   }
+  // A wave can reach a hunting beetle well before the mean tide rises.
+  const wash=ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??seaLevel;
+  const flooded=!isPlaced && wash>land.height(a.x,a.z)+.003;
+  if(flooded){
+   a.airborne=true;
+   a.flightTimer=.45;
+   a.flightAlt=.22;
+  }
   if ((a.flightTimer || 0) > 0) a.flightTimer = Math.max(0, a.flightTimer - dt);
   if (a.fear > 0.44 && !a.airborne && (a.flightTimer || 0) <= 0) {
    a.airborne = true;
@@ -3346,14 +3354,14 @@ function aiTigerBeetle(a, dt, ctx, isPlaced, s) {
   const isColdDark = (a.activity ?? 1) < beetleActivityFloor || airTBeetle < 16.5;
   const blowoutMult = 1 + 0.18 * clamp(1 - duneStab, 0, 0.6);
   if (a.airborne) {
-   const ax = a.x - (a.threatX ?? a.x), az = a.z - (a.threatZ ?? a.z);
+   const ax = flooded?INLAND_DIR_X:a.x - (a.threatX ?? a.x), az = flooded?INLAND_DIR_Z:a.z - (a.threatZ ?? a.z);
    const flyYaw = Math.hypot(ax, az) > 0.02 ? Math.atan2(az, ax) : a.yaw;
    smoothSteer(a, flyYaw, dt, {maxYawRate: 6.0, yawAccel: 10.0, targetSpeed: 2.2, speedRate: 6.0, rollGain: 0.12});
    a.vx = Math.cos(a.yaw) * a.speed + localW.wx * 0.24;
    a.vz = Math.sin(a.yaw) * a.speed + localW.wz * 0.24;
    a.x += a.vx * dt; a.z += a.vz * dt;
    a.state = 'flushing';
-   a.stateLabel = 'buzzing low escape flight over dry beach';
+   a.stateLabel = flooded?'flying inland from swash':'buzzing low escape flight over dry beach';
   } else if (localW.saltation > 0.40 || rainInt > 0.28) {
    const lee = leewardShelterGradient(land, a.x, a.z, 3.5, a);
    smoothSteer(a, Math.atan2(lee.gz, lee.gx), dt, {maxYawRate: 5.0, yawAccel: 9.0, targetSpeed: 0.42, speedRate: 5.0});
@@ -3422,7 +3430,7 @@ function aiTigerBeetle(a, dt, ctx, isPlaced, s) {
   const sup = cachedGroundSupport(a, land, Math.max(0.035, (a.len || 0.015) * scSz * 1.4));
   a.bedY = sup;
   const effH = (a.height || 0.0055) * scSz;
-  a.y = a.airborne ? (sup + (a.flightAlt || 0.35)) : (sup + Math.max(0.006, effH * 0.72));
+  a.y = a.airborne ? (Math.max(sup,wash??sup) + (a.flightAlt || 0.35)) : (sup + Math.max(0.006, effH * 0.72));
   a.pitch = a.airborne ? -0.10 : 0.02;
 }
 
