@@ -3,9 +3,37 @@ import {advanceHabitat,paidIntake,recycleStage,remainingLoss,stageKeys} from './
 // evaluated once for the island, independent of streamed visual sectors.
 // Seasonal peaks from Robinson & Graham (2013), doi:10.4319/lo.2013.58.1.0235.
 // Rates and normalized stock equivalents are illustrative.
-import {advanceShelf,drifterSpecies as species} from './gulf-offshore.js';
+import {advanceShelf,drifterWindage,drifterSpecies as species} from './gulf-offshore.js';
 export {initialDrifters} from './gulf-offshore.js';
-const cohorts=new Map(species.map(id=>[id,stageKeys(id,['young','adult'],.45,[id==='portuguese-man-o-war'?'baitfish':'plankton'])]));
+const cohorts=new Map(species.map(id=>[id,stageKeys(id,['young','adult'],0,[id==='portuguese-man-o-war'?'baitfish':'plankton'])]));
+// Exchange alongshore only across known boundaries. Use opening stocks
+// for both neighbours so a pulse cannot cross two stretches in one step.
+// Small wave-driven mixing persists in calm water. Wind favours downwind
+// exchange. The effective travel time includes nearshore retention and
+// is an estimate, independent of the rendered visitor's frame clock.
+function transport(keys,column,h,wind,id){
+ if(!keys.size||!column.mean)return;
+ const cells=column.f.cells;
+ const drift=wind*drifterWindage(id);
+ const down=-.5*Math.expm1(-h*(.012+Math.abs(drift)));
+ const up=-.5*Math.expm1(-h*.012);
+ for(const key of keys){
+  const c=cells[key];
+  if(c)c.next=c.weight;
+ }
+ for(const key of keys){
+  const c=cells[key];
+  if(!c||!keys.has(c.right))continue;
+  const right=cells[c.right];
+  if(!right)continue;
+  const gradient=c.weight-right.weight;
+  const moved=gradient*(gradient*drift>0?down:up);
+  c.next-=moved;
+  right.next+=moved;
+ }
+ for(const key of keys)if(cells[key])cells[key].weight=cells[key].next;
+}
+
 export function advanceDrifters(eco,h,f){
  const dt=h/24;
  for(const [id,stages] of cohorts){
@@ -54,6 +82,8 @@ export function advanceDrifters(eco,h,f){
    else eco.marineBudget.drifterIntake+=share*intake;
    eco.energyFlow.drifterFeeding+=share*intake;
    eco.energyFlow.drifterStranding+=share*beached;
+  },(keys,columns)=>{
+   for(const column of [columns[1],columns[2]])transport(keys,column,h,f.alongWind??0,id);
   });
   shelf.young=Math.max(0,shelf.young-incomingYoung);
   shelf.adult=Math.max(0,shelf.adult-incomingAdult)+outgoing;

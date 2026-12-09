@@ -1,3 +1,4 @@
+import {drifterWindage} from './gulf-offshore.js';
 import {seatPose} from './fauna-contact.js';
 import {FAUNA_SECTOR_M,localStock} from './coastal-food.js';
 import {passages} from './coastal-migration.js';
@@ -120,8 +121,12 @@ export function syncVisitorPresence(v,eco,dt){
   v.presence+=(target-v.presence)*(1-Math.exp(-dt*.7));
   if(stock){
    v.fullSize??=v.size;
-   v.stage=v.rank<adult?'adult':'young';
+   // The feathered edge of a slot can exceed the last occupied rank.
+   // Never assign a catch to an absent stage, even during a fade.
+   if(!supply)v.presence=0;
+   v.stage=adult>0&&(!young||v.rank<adult)?'adult':'young';
    v.size=v.fullSize*(.68+.32*adult/(adult+young+.001));
+   return target;
   }
  }
 }
@@ -133,9 +138,13 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
  const windZ=Number.isFinite(heading)?sin(heading)*ctx.wind.speed:ctx.windZ??0;
  const eco=ctx.ecology;
  for(const v of visitors){
-  if(v.state==='consumed'){
+  if(v.state==='consumed'||v.state==='dried'){
    if(!(eco?.ecoHours>=v.consumedUntil))continue;
+   // A new arrival needs water at its entry point and a funded local
+   // cohort. Never plant a replacement on an exposed beach at low tide.
+   if(level(ctx,v.homeX,v.homeZ)-ctx.land.height(v.homeX,v.homeZ)<=v.size*.19)continue;
    v.x=v.homeX; v.z=v.homeZ;
+   if(syncVisitorPresence(v,eco,0)===0)continue;
    v.dry=v.vx=v.vz=v.digestUntil=v.captures=0;
    place(v,ctx,0);
   }
@@ -183,7 +192,7 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
     tideX=dx/slope*alongSlope;
     tideZ=dz/slope*alongSlope;
    }
-   const drag=sailing?.036:.009, slip=sailing?v.hand*.011:0;
+   const drag=drifterWindage(v.speciesId), slip=sailing?v.hand*.011:0;
    const response=1-Math.exp(-dt*(3+shallow*7));
    v.vx+=response*(.65*(flow?.x??0)+windX*drag-windZ*slip+ix*wash+tideX-v.vx);
    v.vz+=response*(.65*(flow?.z??0)+windZ*drag+windX*slip+iz*wash+tideZ-v.vz);
@@ -198,7 +207,14 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
   const range=hypot(v.x-v.homeX,v.z-v.homeZ);
   v.visibility=min(1,v.visibility+dt*.4,(46-range)/6,(180-v.dry)/22);
   if(v.visibility<=0){
-   if(v.dry>=180)eco?.recordStranding?.(v.speciesId,v.stage,v.foodSector,v.presence);
+   if(v.dry>=180 && eco?.recordStranding?.(v.speciesId,v.stage,v.foodSector,v.presence)){
+    // A dead animal cannot refloat or repeatedly spend the same slot.
+    // Reuse the vacancy interval for predation, measured in ecosystem time.
+    v.state='dried';
+    v.visibility=v.presence=0;
+    v.consumedUntil=eco.ecoHours+6;
+    continue;
+   }
    v.x=v.homeX-ix*6; v.z=v.homeZ-iz*6;
    v.vx=v.vz=v.dry=v.visibility=0;
    place(v,ctx,0);

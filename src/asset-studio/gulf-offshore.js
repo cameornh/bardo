@@ -3,6 +3,8 @@
 // target stock. Physalia has no attached scyphistoma or ephyra stage.
 const sail='portuguese-man-o-war';
 export const drifterSpecies=['moon-jelly','sea-nettle',sail];
+// Windage shared by the visible floats and the population transport model.
+export const drifterWindage=id=>id===sail?.036:.009;
 const peak=id=>id==='moon-jelly'?301:168;
 const pulse=(day,center)=>Math.exp(2.2*(Math.cos((day-center)*2*Math.PI/365)-1));
 const fraction=(rate,dt)=>-Math.expm1(-rate*dt);
