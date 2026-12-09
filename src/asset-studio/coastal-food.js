@@ -119,6 +119,19 @@ function crabShare(cell,key,id){
  const blue=cell?.blueShare??(key?.startsWith('bay:')?1:.6);
  return id==='blue-crab'?blue:1-blue;
 }
+// Use the accepted hunting distribution before another predator changes
+// the patch weights. Untracked stretches remain in the pooled remainder.
+export function crabMealMix(field,pending){
+ let blue=0,speckled=0;
+ for(const key of field.keys){
+  const cell=field.cells[key];
+  const fraction=(pending?.weights[key]??cell.weight)/PATCH_COUNT;
+  const share=crabShare(cell,key,'blue-crab');
+  blue+=fraction*share;
+  speckled+=fraction*(1-share);
+ }
+ return {blue,speckled};
+}
 function adjustShare(cell,key,id,total,delta){
  const next=total+delta;
  const amount=total*crabShare(cell,key,id)+delta;

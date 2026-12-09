@@ -1,7 +1,7 @@
 // CPU reference experiments only. Use the production clock and food web without
 // rendering or advancing the user's world. All stock units are normalized.
 import {CoastalEcologySim,GUILD_KEYS} from '../src/asset-studio/coastal-ecology.js';
-import {shrimpTransferError} from '../src/asset-studio/coastal-meal-audit.js';
+import {preyTransferError} from '../src/asset-studio/coastal-meal-audit.js';
 import {baitTransferError} from '../src/asset-studio/coastal-baitfish.js';
 import {changeFood} from '../src/asset-studio/coastal-food.js';
 import {seasonalRegime} from '../src/asset-studio/coastal-climate.js';
@@ -23,7 +23,8 @@ export function advance(e,day,hour,h,storm=0){
 export function residuals(e){
  const {wrackError,litterError,carrionError}=e.shoreBalance();
  const worst=balance=>Math.max(...Object.values(balance).map(Math.abs));
- return {baitfish:worst(e.baitfishBalance()),baitTransfers:baitTransferError(e),shrimpTransfers:shrimpTransferError(e),
+ return {baitfish:worst(e.baitfishBalance()),baitTransfers:baitTransferError(e),shrimpTransfers:preyTransferError(e,'seagrassShrimp',e.shrimpBudget),
+  crabTransfers:preyTransferError(e,'swimmingCrabs',e.swimmingCrabBudget),
   hunters:Math.max(...Object.keys(e.hunterBudgets).map(k=>worst(e.hunterBalance(k)))),
   seabirds:Math.max(...Object.keys(e.seabirdBudgets).map(k=>worst(e.seabirdBalance(k)))),
   carrion:Math.abs(carrionError),insects:Math.max(...Object.keys(e.insectBudgets).map(k=>Math.abs(e.insectBalance(k)))),

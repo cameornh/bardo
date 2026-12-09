@@ -11,7 +11,7 @@ import {isSeabird,seabirdSpecies} from './coastal-seabirds.js';
 import {isHunter,hunterTurnover} from './coastal-hunter-budget.js';
 import {predators,hunterSpecies} from './coastal-predators.js';
 import {nectarMass} from './coastal-dunes.js';
-import {swimmingSpecies,finiteColony,trackHabitat,localStock,mealChannel,paidIntake,PATCH_COUNT} from './coastal-food.js';
+import {crabMealMix,swimmingSpecies,finiteColony,trackHabitat,localStock,mealChannel,paidIntake,PATCH_COUNT} from './coastal-food.js';
 // Relative diet shares. Species sharing a regional stock can use different foods.
 // Each species in a shared group contributes equally to the regional average.
 const diets = {
@@ -446,7 +446,13 @@ function feed(R,N,guild,diet,removed,eco,sector,h,settle,grass,flows,turbidity=0
    if(guild==='seagrassShrimp')flows.shrimpMeals[key]=meal;
    if(key==='seagrassShrimp')flows.shrimpCatches[guild]=meal;
    if(guild==='swimmingCrabs')flows.swimmerMeals[key]=meal;
-   if(key==='swimmingCrabs')flows.swimmerCatches[guild]=meal;
+   if(key==='swimmingCrabs'){
+    flows.swimmerCatches[guild]=meal;
+    const field=eco?.foodPatches?.swimmingCrabs;
+    if(settle && meal && field){
+     (flows.swimmerMix??={})[guild]=crabMealMix(field,flows.unseenMeals?.[guild]?.swimmingCrabs);
+    }
+   }
    if(guild==='moleCrabs')flows.moleMeals[key]=meal;
    if(key==='moleCrabs')flows.moleCatches[guild]=meal;
    if(guild==='ghostCrabs')flows.crabMeals[key]=meal;

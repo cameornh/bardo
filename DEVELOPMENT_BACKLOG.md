@@ -2,7 +2,11 @@
 
 Updated: 2026-12-08. This is working memory for future development, not a promise to implement every idea. Read alongside `AGENTS.md`. Keep the highest-value next experiment near the top; record evidence before promoting an optimization. Remove obsolete leads rather than accumulating permanent wish lists.
 
-**Next under item 14**, follow swimming crabs into red drum, Atlantic stingrays and coastal sharks. Check whether catches of named crab species and background hunting draw from the same local supply, including prey switching, competition, recycling, overflow and reloads.
+**Next under item 14**, audit mole crab transfers between surf and shore. Trace fish, crabs and shorebirds sharing a swash patch over a tidal cycle. Check local depletion, observed and background feeding, marine versus land waste, overflow and reloads.
+
+**2026-12-08 · Swimming crab transfers.** Seed 2187, day 155, CPU. Red drum, Atlantic stingrays and coastal sharks took blue and speckled crabs on two adjoining Gulf stretches. Over 96 quarter-hour samples, 0.00003763 observed and 0.02413098 background units gave 0.00845901 tissue and 0.01570960 recycled. Predator maintenance is charged separately. Maximum discrepancy was 1.22e-17. Two reloads matched the uninterrupted budget.
+
+Named strikes now require a stretch and use the same local feeding limit whether supplied by species or group. Exhausting blues left speckled crabs available. Depleting both increased shrimp search effort for all three groups. Full sediment stores exported the excess. Background feeding follows the tracked beds’ species shares after local meal credits. Untracked habitat and unnamed strikes remain pooled. Older saves start at their recorded totals. See `tests/studio-swimming-crab-transfers.test.js`.
 
 **2026-12-08 · Seagrass shrimp transfers.** Seed 2187, day 155, CPU. Nine groups consumed shrimp across two adjoining Gulf beds. In 96 quarter-hour checks, 0.0000430 observed plus 0.0552477 background units gave 0.0196731 tissue, 0.0005142 digestion and 0.0351035 recycled. Maximum meal discrepancy was 4.4e-18. Both reloads matched the uninterrupted shrimp budget. Direct resident fish catches now use the same 45% yield as normal local feeding. Maintenance remains separate.
 
