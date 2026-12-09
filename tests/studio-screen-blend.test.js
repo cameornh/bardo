@@ -89,3 +89,17 @@ test('an independent color-only grade activates and survives studio navigation a
  writeScreenBlendParams(params,{});
  assert.equal(params.toString(),'seed=2187');
 });
+
+test('maximum strength preserves the core of a narrow painted corner and its neighbouring face',()=>{
+ const size=64,data=new Uint8Array(size*size*4);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const c=y<22||x<22?[198,208,213]:x<39?[232,74,30]:[25,58,215];
+  data.set([...c,255],4*(y*size+x));
+ }
+ const at=(x,y)=>blendPixel(data,size,size,x,y,10,3.5,1,1,.2);
+ for(let y=27;y<39;y++)for(let x=27;x<34;x++)assert.deepEqual(at(x,y),[232,74,30]);
+ for(let y=22;y<31;y++)for(let x=35;x<43;x++){
+  const [r,,b]=at(x,y);
+  assert.ok(r<100||b<100,'the background punched through the junction');
+ }
+});

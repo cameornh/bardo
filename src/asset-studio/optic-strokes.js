@@ -67,7 +67,7 @@ export function strokeShaders(project,lighting,boundary,optics){
    void main(){
     float weight=exp(-.5*dot(footprint,footprint));
     if(weight<.085)discard;
-    gl_FragColor=vec4(strokeLight*(.94+.06*weight),smoothstep(.085,.65,weight));
+    gl_FragColor=vec4(strokeLight,smoothstep(.085,.65,weight));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
    }`

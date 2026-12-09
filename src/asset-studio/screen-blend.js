@@ -157,10 +157,30 @@ const fragmentShader = `
    vec2 edge=(gl_FragCoord.xy-normalStep*distanceToEdge)/pixelRatio;
    drift=.35*radius*wander*dot(edgeWander(edge),gradient);
   }
-  float offset=(roundedOffset*rounding+drift)*strength
+  // Multiplying the fitted corner displacement by the full gain can fold
+  // the inverse map over itself. Saturate rounding independently of wander
+  // and bound the actual 2-D sample distance, including acute bisectors.
+  float cornerGain=rounding*strength;
+  if(cornerGain>1.)cornerGain=1.+.35*(1.-exp(1.-cornerGain));
+  float highGain=smoothstep(1.,2.,strength);
+  // At a three-way junction the two-colour fit can select an unrelated
+  // face as its donor. Back off as the colour clusters cease to separate.
+  float ambiguity=0.;
+  if(highGain>0.){
+   for(int i=0;i<8;i++){
+    vec3 error=colors[i]-(signs[i]>0.?second:first);
+    ambiguity=max(ambiguity,dot(error,error)/span);
+   }
+   drift*=mix(1.,smoothstep(-.1,.9,alignment),highGain);
+  }
+  float offset=(roundedOffset*cornerGain+drift*strength)
+               *(1.-highGain*smoothstep(.06,.30,ambiguity))
                *smoothstep(.24,.54,sharpness)*smoothstep(.12,.30,sqrt(span));
   // Beyond the original range keep the donor inside the fitted neighbourhood.
-  if(strength>1.||rounding>1.||wander>1.)offset=clamp(offset,-.82*radius,.82*radius);
+  if(strength>1.||rounding>1.||wander>1.){
+   float reach=.48*radius/max(1.,length(normalStep));
+   offset=clamp(offset,-reach,reach);
+  }
   // Ease out across the last pixel of support so subpixel fit differences on
   // textured edges can't switch a full displacement on or off in one frame.
   offset*=1.-smoothstep(.25,1.25,abs(distanceToEdge)-abs(offset));

@@ -27,7 +27,7 @@ function edgeWander(x,y){
  return scale(v,1/Math.sqrt(1+dot(v,v)));
 }
 
-export function blendPixel(pixels,width,height,x,y,radius,strength,pixelRatio=1) {
+export function blendPixel(pixels,width,height,x,y,radius,strength,pixelRatio=1,rounding=1,wander=1) {
  const index=4*(y*width+x), original=Array.from(pixels.subarray(index,index+3));
  if(!strength)return original;
  function sample([offsetX,offsetY]){
@@ -71,7 +71,18 @@ export function blendPixel(pixels,width,height,x,y,radius,strength,pixelRatio=1)
  const widthK=Math.max(.25,k),g=mix(a.n,b.n,smooth(-widthK,widthK,turn*(da-db)));
  const normalStep=scale(g,1/Math.max(dot(g,g),.22));
  const bend=edgeWander((x+.5-normalStep[0]*d)/pixelRatio,(y+.5-normalStep[1]*d)/pixelRatio);
- const displacement=(-turn*.25*k*h*h+.35*radius*dot(bend,g))*strength*smooth(.24,.54,sharpness)*smooth(.12,.30,Math.sqrt(span));
+ const raw=strength*rounding,corner=raw<=1?raw:1+.35*(1-Math.exp(1-raw));
+ const high=smooth(1,2,strength);
+ const ambiguity=Math.max(...colors.map((c,i)=>{
+  const err=minus(c,colors[pair+(mask[i]?4:0)]);
+  return dot(err,err)/span;
+ }));
+ const drift=.35*radius*dot(bend,g)*strength*wander*(1-high+high*smooth(-.1,.9,alignment));
+ let displacement=(-turn*.25*k*h*h*corner+drift)*(1-high*smooth(.06,.30,ambiguity))*smooth(.24,.54,sharpness)*smooth(.12,.30,Math.sqrt(span));
+ if(strength>1||rounding>1||wander>1){
+  const reach=.48*radius/Math.max(1,Math.hypot(...normalStep));
+  displacement=clamp(displacement,-reach,reach);
+ }
  const offset=displacement*(1-smooth(.25,1.25,Math.abs(d)-Math.abs(displacement)));
  if(Math.abs(offset)<.005)return original;
  return sample(scale(normalStep,offset)).map(v=>Math.round(v*255));

@@ -1,4 +1,4 @@
-import {opticStrokes,strokeShaders,strokeUniforms,bindSolids} from './optic-strokes.js';
+import {opticStrokes,strokeShaders,strokeUniforms,bindSolids,solidRayGLSL} from './optic-strokes.js';
 import {polishedShell} from './polished-shell.js';
 import * as T from 'three';
 import {solidOptics,opticalIce} from './material-reactions.js';
@@ -71,6 +71,9 @@ const boundary=`
  }
 `;
 const optics=`
+ uniform bool flatGround;
+ uniform vec3 backdropColor,floorHaze;
+ uniform vec4 floorFinish;
  uniform vec3 tint,skyColor,floorColor;uniform vec4 finish;uniform vec2 coating;
  uniform float underwater,traceWeight;uniform bool hasWater,opticsHasBulk,hasOpticsBounce,forceOpticsFallback;
  uniform int opticsWaterSide;
@@ -80,7 +83,35 @@ const optics=`
 
  vec3 radiance(vec3 p,vec3 ray){
   vec3 fallback=mix(floorColor*env(vec3(0.,1.,0.),1.),env(ray,0.),smoothstep(-.06,.04,ray.y));
+  // Ground is a world-space receiver even when its projection is outside
+  // the capture. A miss must not switch a sunlit floor to ambient-only.
+  float limit=1e8;
+  if(flatGround){
+   fallback=backdropColor;
+   // Integrate the horizon over a finite cone. Coarse Gaussian samples
+   // cover a wider range of reflected directions than individual pixels.
+   #ifdef OPTIC_STROKES
+   float cone=.083;
+   #else
+   float cone=.014;
+   #endif
+   if(ray.y<cone&&p.y>=0.){
+    if(ray.y<0.)limit=p.y/max(1e-6,-ray.y);
+    float path=p.y/max(.5*cone,-ray.y);
+    vec3 foot=vec3(p.x+ray.x*path,0.,p.z+ray.z*path);
+    vec3 floorLight=shade(floorColor,vec3(0.,1.,0.),foot,floorFinish);
+    vec3 ground=mix(min(vec3(1.),floorLight),floorHaze,1.-exp(-.003*path));
+    fallback=mix(backdropColor,ground,smoothstep(-cone,cone,-ray.y));
+   }
+  }
   if(traceWeight<=0.||forceOpticsFallback)return fallback;
+  vec3 pigment,normal;
+  float distanceToHit=solidHit(p,ray,pigment,normal);
+  if(distanceToHit<min(limit,1e7)){
+   vec3 light=env(normal,1.)+sunColor*max(0.,dot(normal,sunDirection));
+   fallback=mix(fallback,min(vec3(1.),light*pigment),traceWeight);
+   limit=distanceToHit;
+  }
   vec3 vp=(viewMatrix*vec4(p,1.)).xyz,dir=mat3(viewMatrix)*ray;
   // Project the origin and direction once. clip(t) is linear in t, and
   // perspective depth can be compared directly before reconstructing view Z.
@@ -88,6 +119,7 @@ const optics=`
   float t=.015,last=0.;
   bool away=stepClip.w>=0.;
   for(int i=0;i<24;i++){
+   if(last>limit+.025)break;
    vec4 clip=start+stepClip*t;
    vec2 uv=clip.xy/max(.001,clip.w)*.5+.5;
    if(clip.w<=0.||any(lessThanEqual(uv,vec2(0.)))||any(greaterThanEqual(uv,vec2(1.))))break;
@@ -131,20 +163,28 @@ const optics=`
       float bestD=texture2D(sceneDepth,bestUv).r,bestW=opticsHasBulk&&hasWater?texture2D(bulkDepth,bestUv).r:1.;
       float bestBd=isBounce?texture2D(bounceDepth,bestUv).r:1.;
       vec3 sampleCol=(isBounce&&bestBd<1.)?texture2D(bounceColor,bestUv).rgb:(bestW<bestD?texture2D(bulkColor,bestUv).rgb:texture2D(sceneColor,bestUv).rgb);
-      return mix(fallback,sampleCol,traceWeight);
+      // A depth discontinuity can satisfy the coarse march without a real
+      // crossing. Validate the refined hit, including the second optic, then
+      // taper confidence at silhouettes and the capture boundary.
+      float zHit=isBounce?bestBd:min(bestD,bestW);
+      vec4 q=inverseProjection*vec4(bestUv*2.-1.,zHit*2.-1.,1.);
+      vec3 worldHit=(cameraWorld*vec4(q.xyz/q.w,1.)).xyz;
+      vec3 deltaP=worldHit-p;
+      float along=dot(deltaP,ray);
+      float error=length(deltaP-along*ray);
+      float tolerance=.012+.004*abs(along);
+      vec2 edge=min(bestUv,1.-bestUv);
+      float confidence=smoothstep(0.,.05,min(edge.x,edge.y))*
+       (1.-smoothstep(tolerance,3.*tolerance,error));
+      if(along<=0.||along>limit+2.*tolerance||(isBounce&&insideSelf(worldHit)))confidence=0.;
+      // Resolve the plane analytically on both sides of the viewport.
+      if(flatGround&&!isBounce)confidence*=smoothstep(.004,.022,abs(worldHit.y));
+      return mix(fallback,sampleCol,traceWeight*confidence);
      }
     }
    }
    last=t;t=t*1.28+.022;
   }
-  #ifdef OPTIC_STROKES
-  vec3 pigment,normal;
-  float distanceToHit=solidHit(p,ray,pigment,normal);
-  if(distanceToHit<1e7 && (hasWater||p.y+ray.y*distanceToHit>0.)){
-   vec3 light=env(normal,1.)+sunColor*max(0.,dot(normal,sunDirection));
-   return mix(fallback,light*pigment,traceWeight);
-  }
-  #endif
   return fallback;
  }
  vec4 opticalSample(vec3 hull,vec3 worldNormal){
@@ -192,15 +232,15 @@ export class PolishedView{
  constructor(view,lighting,project){
   this.view=view;this.geometries=new Map();this.frustum=new T.Frustum();this.vp=new T.Matrix4();this.bound=new T.Sphere();
   const u=view.oceanView.uniforms;
-  this.material=new T.ShaderMaterial({side:T.FrontSide,vertexShader:vertex,fragmentShader:lighting+waveHeight+boundary+optics,
-   uniforms:{...view.uniforms,...uniforms(),sceneColor:u.sceneColor,sceneDepth:u.sceneDepth,bulkColor:u.bulkColor,bulkDepth:u.bulkDepth,
+  this.material=new T.ShaderMaterial({side:T.FrontSide,vertexShader:vertex,fragmentShader:lighting+waveHeight+boundary+solidRayGLSL+optics,
+   uniforms:{...view.uniforms,...uniforms(),...strokeUniforms(),flatGround:{value:false},floorHaze:view.uniforms.hazeColor??{value:new T.Color()},backdropColor:{value:new T.Color()},floorFinish:{value:new T.Vector4()},sceneColor:u.sceneColor,sceneDepth:u.sceneDepth,bulkColor:u.bulkColor,bulkDepth:u.bulkDepth,
     bounceColor:u.bounceColor??{value:null},bounceDepth:u.bounceDepth??{value:null},
     opticsWaterSide:u.opticsWaterSide??{value:0},opticsHasBulk:u.opticsHasBulk??{value:false},
     hasOpticsBounce:u.hasOpticsBounce??{value:false},forceOpticsFallback:u.forceOpticsFallback??{value:false},
     inverseProjection:u.inverseProjection??{value:new T.Matrix4()},
     skyColor:u.skyColor,underwater:u.submerged,traceWeight:{value:1},hasWater:{value:false},
     tint:{value:new T.Color()},finish:{value:new T.Vector4()},coating:{value:new T.Vector2()},floorColor:{value:new T.Color()}}});
-  this.createStrokes=()=>new T.ShaderMaterial({uniforms:{...this.material.uniforms,...strokeUniforms()},transparent:true,depthWrite:false,
+  this.createStrokes=()=>new T.ShaderMaterial({uniforms:{...this.material.uniforms},transparent:true,depthWrite:false,
    ...strokeShaders(project,lighting+waveHeight,boundary,optics)});
 
  }
@@ -222,7 +262,13 @@ export class PolishedView{
   }
  }
  updateVisibility(camera,height,meshes=[]){
-  if(this.strokes&&meshes.length)bindSolids(this.strokeMaterial.uniforms,this.view.raySolids);
+  if(meshes.length){
+   const u=this.material.uniforms;
+   bindSolids(u,this.view.raySolids);
+   u.flatGround.value=!this.view.sea&&!this.view.sand&&this.view.groundSurface!==this.view.workPlane;
+   this.view.renderer.getClearColor(u.backdropColor.value);
+   u.floorFinish.value.copy(this.view.groundMaterial.uniforms.properties.value);
+  }
   camera.updateMatrixWorld();this.vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
   this.frustum.setFromProjectionMatrix(this.vp);this.visible=false;this.needsBackground=false;this.visibleCount=0;
   for(const mesh of meshes){
