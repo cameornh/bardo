@@ -1,0 +1,135 @@
+# Ecology sources
+
+[Backlog](BACKLOG.md) · [Source guide and other tracks](../SOURCES.md)
+
+## 2026-11-21
+
+- [Grass architecture study](https://nph.onlinelibrary.wiley.com/doi/10.1111/j.1469-8137.2005.01337.x) · Chat · [3471e58](https://github.com/cameornh/bardo/commit/3471e58)
+- [Positional plant modeling](https://algorithmicbotany.org/papers/positional.sig2001.pdf) · Chat · [3471e58](https://github.com/cameornh/bardo/commit/3471e58)
+- [Reed depth-gradient study](https://www.sciencedirect.com/science/article/abs/pii/S0304377011000246) · Chat · [0817976](https://github.com/cameornh/bardo/commit/0817976)
+
+## 2026-11-23
+
+- Ydenberg & Dill (1986) · Optimal Escape Theory (FID vs hunger & refuge distance) (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Hemmi (2005) / Zeil & Hemmi (2006) · angular looming, freeze -> home-run -> burrow & colony waves (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Charnov (1976) · Marginal Value Theorem (MVT) patch depletion & departure (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Weissburg & Zimmer-Faust (1993) · Callinectes cross-flow casting & chemotaxis (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Couzin et al. (2002) · 3-zone collective schooling & flash-expansion predator evasion (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Domenici & Blake (1997) · Mauthner-cell C-start escape trigger (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Powers (1973) Perceptual Control Theory (reference r_i vs perception p_i -> error e_i) (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- McFarland & Houston (1981) / McFarland & Sibly (1975) · behavioral state and decision making (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Tinbergen (1951) / Lorenz (1950) post-consummatory refractory damping (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Gilbert (1997) stop-and-go sprint -> pause visual re-acquisition loop (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Wagner (1964), Lonard et al. (2011) · sea oats (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Lonard & Judd (2011) · 0.9–1.7 m stout blue-green culms, wide flat blades (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Devall (1992) · creeping sand-binding runners up to 2+ m per stolon pair (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Colosi & McCormick (1978) · 0.35–0.80 m mounding branches, densely imbricate fleshy leaves (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Semple (1981) · silvery-woolly basal rosette + ascending stems + golden daisy corymbs (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Abrahamson & Rubinstein (1976) · branching prostrate pads anchoring xeric dunes (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Eleuterius (1976) · 0.8–1.5 m upright sharp dark olive-grey pith culms (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Abrahamson (1995) · 0.7–1.4 m arched petioles tipped with 12–16 stiff pleated leaflets (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Hunter & Menges (2002) · 0.8–1.7 m rounded evergreen crown of clustered ericoid needles (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Barnes (1975) · crab sideways alternating tetrapod / metachronal coordination (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Blickhan & Full (1987) · Ocypode quadrata pendulum walk -> bouncing run gait (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Cruse (1990) · decentralized PEP/AEP rules with neighbor stance inhibition (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Sfakiotakis, Lane & Davies (1999) / Lighthill (1971) · carangiform vs subcarangiform waves (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Rosenberger (2001) rajiform pectoral undulation rig for Atlantic stingrays (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Cheng & DeMont (1996) Argopecten irradians valve clapping kinematics (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+
+## 2026-11-30
+
+- [Florida Museum’s bonnethead profile](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/bonnethead/) · Chat · [6758064](https://github.com/cameornh/bardo/commit/6758064)
+- [Cornell Lab · laughing gull calls](https://www.allaboutbirds.org/guide/Laughing_Gull/sounds) · Chat
+- [Florida Natural Areas Inventory](https://www.fnai.org/PDFs/FieldGuides/Sterna_maxima.pdf) · Chat
+- [Cornell Lab · royal tern calls](https://www.allaboutbirds.org/guide/Royal_Tern/sounds) · Chat
+- [U.S. Fish and Wildlife Service shorebird guide](https://www.fws.gov/sites/default/files/documents/2024-04/1590.pdf) · Chat
+- [Cornell Lab · sanderling calls](https://www.allaboutbirds.org/guide/Sanderling/sounds) · Chat
+- [National Park Service · ghost crabs](https://www.nps.gov/guis/learn/nature/ghostcrab.htm) · Chat
+- [Florida shorebird nesting calendar](https://flshorebirdalliance.org/media/eooe1ssz/nesting-timeline.pdf) · [6758064](https://github.com/cameornh/bardo/commit/6758064)
+- [Sea oats](https://ask.ifas.ufl.edu/publication/SG186) · [6758064](https://github.com/cameornh/bardo/commit/6758064)
+
+## 2026-12-01
+
+- [Gulf canopy study](https://www.frontiersin.org/journals/marine-science/articles/10.3389/fmars.2022.1096307/full) · Chat
+- [Tampa Bay flowering survey](https://digitalcommons.usf.edu/etd/9557/) · Chat · [49008e5](https://github.com/cameornh/bardo/commit/49008e5)
+- [Northeastern Gulf sea-whip field study](https://www.uvm.edu/~ngotelli/manuscriptpdfs/Ecology72p457.pdf) · Chat · [49008e5](https://github.com/cameornh/bardo/commit/49008e5)
+- [Northern Gulf drift-algae survey](https://repository.library.noaa.gov/view/noaa/48846) · Chat
+
+## 2026-12-02
+
+- [Gulf turtlegrass seasonality](https://doi.org/10.3389/fmars.2022.1096307) · [49008e5](https://github.com/cameornh/bardo/commit/49008e5)
+- [Drift algae in Florida seagrass](https://doi.org/10.7717/peerj.13855) · [49008e5](https://github.com/cameornh/bardo/commit/49008e5)
+- [Florida bloom observation](https://myfwc.com/research/redtide/monitoring/historical-events/noctiluca-scintillans-bloom/) · Chat · [88de6f7](https://github.com/cameornh/bardo/commit/88de6f7)
+- [Research on mechanically triggered flashes](https://doi.org/10.1103/PhysRevLett.125.028102) · Chat · [88de6f7](https://github.com/cameornh/bardo/commit/88de6f7)
+- [Florida dune experiments](https://doi.org/10.1371/journal.pone.0273258) · Chat · [781d9c8](https://github.com/cameornh/bardo/commit/781d9c8)
+- [Observed beaching and removal](https://doi.org/10.1029/2021JC017636) · [781d9c8](https://github.com/cameornh/bardo/commit/781d9c8)
+- [Schooling study](https://pmc.ncbi.nlm.nih.gov/articles/PMC3219116/) · Chat
+- [Escape-wave study](https://pmc.ncbi.nlm.nih.gov/articles/PMC4448869/) · Chat
+- [St. Andrews State Park vegetation inventory](https://floridadep.gov/sites/default/files/St.AndrewsStatePark_ApprovedPlan_2016.pdf) · Chat · [3181afc](https://github.com/cameornh/bardo/commit/3181afc)
+- [Forest Service saw palmetto ecology](https://research.fs.usda.gov/feis/species-reviews/serrep) · Chat · [3181afc](https://github.com/cameornh/bardo/commit/3181afc)
+- [UF/IFAS palm identification](https://edis.ifas.ufl.edu/publication/FR357/pdf) · Chat · [3181afc](https://github.com/cameornh/bardo/commit/3181afc)
+- [UF/IFAS needle palm](https://gardeningsolutions.ifas.ufl.edu/plants/trees-and-shrubs/palms-and-cycads/needle-palm/) · Chat · [3181afc](https://github.com/cameornh/bardo/commit/3181afc)
+- [Gull resting behavior](https://www.massaudubon.org/our-work/birds-wildlife/bird-conservation-research/breeding-bird-atlases/find-a-bird-bba1?id=63) · Chat
+- [Sanderling swash-zone study](https://www.jstage.jst.go.jp/article/osj/4/2/4_2_139/_article) · Chat
+- [Gull references](https://www.allaboutbirds.org/guide/Laughing_Gull/id/) · Chat
+- [Tern references](https://www.allaboutbirds.org/guide/Royal_Tern/id/) · Chat
+- [Sanderling references](https://www.allaboutbirds.org/guide/Sanderling/id/) · Chat
+- [Florida nestling study](https://sora.unm.edu/sites/default/files/journals/jfo/v051n04/p0340-p0355.pdf) · Chat · [a1538ae](https://github.com/cameornh/bardo/commit/a1538ae)
+- [Gull attention and human gaze](https://pmc.ncbi.nlm.nih.gov/articles/PMC6731478/) · Chat
+- [Fish attention and behavior](https://pmc.ncbi.nlm.nih.gov/articles/PMC3240898/) · Chat
+- Lonard et al. (2010), FNAI Coastal Grassland / Dune Flat codominant (named in code) · [ef6bbb6](https://github.com/cameornh/bardo/commit/ef6bbb6)
+- Lonard et al. (2013), FNAI Beach Dune & Coastal Grassland carpet species (named in code) · [ef6bbb6](https://github.com/cameornh/bardo/commit/ef6bbb6)
+
+## 2026-12-03
+
+- [FWC · cownose ray](https://myfwc.com/research/saltwater/sharks-rays/ray-species/cownose-ray/) · Chat
+- [UF/IFAS research on northern Gulf jellyfish](https://blogs.ifas.ufl.edu/escambiaco/2025/04/29/marine-creatures-of-the-northern-gulf-jellyfish/) · Chat
+- [Gulf jellyfish seasonality](https://aslopubs.onlinelibrary.wiley.com/doi/10.4319/lo.2013.58.1.0235) · Chat
+- [Robinson & Graham · Gulf jellyfish seasonality](https://doi.org/10.4319/lo.2013.58.1.0235) · [386ac5b](https://github.com/cameornh/bardo/commit/386ac5b)
+- [NOAA Gulf estuarine species research](https://repository.library.noaa.gov/view/noaa/2882/noaa_2882_DS3.pdf#page=162) · Chat
+- [St. Andrews Aquatic Preserve management plan](https://floridadep.gov/sites/default/files/St-Andrews-AP-Management-Plan.pdf#page=34) · Chat
+- [Experimental seagrass research](https://www.frontiersin.org/journals/marine-science/articles/10.3389/fmars.2022.892219/full) · Chat
+- [Florida Panhandle ecological characterization](https://www.govinfo.gov/content/pkg/GOVPUB-I-4fa20c0f0a45cf838727272c12521f21/pdf/GOVPUB-I-4fa20c0f0a45cf838727272c12521f21.pdf#page=222) · Chat
+- [US Fish and Wildlife Service species profile · beach mouse](https://www.fws.gov/species/choctawhatchee-beach-mouse-peromyscus-polionotus-allophrys) · Chat · [8fb2827](https://github.com/cameornh/bardo/commit/8fb2827)
+- [Shell Island occurrence](https://www.fws.gov/doiddata/dwh-ar-documents/1072/DWH-AR0230357.pdf#page=10) · Chat
+- [Park management plan](https://floridadep.gov/sites/default/files/St.AndrewsStatePark_ApprovedPlan_2016.pdf#page=64) · Chat
+- [Silliman and Bertness, 2002](https://pmc.ncbi.nlm.nih.gov/articles/PMC124954/) · Chat
+- [Gulf shelf oxygen study](https://bg.copernicus.org/articles/12/2063/2015/) · [aa87aa0](https://github.com/cameornh/bardo/commit/aa87aa0)
+- [Gulf shelf oxygen coupling](https://doi.org/10.5194/bg-12-2063-2015) · [aa87aa0](https://github.com/cameornh/bardo/commit/aa87aa0)
+- [Grazer exclusion](https://aslopubs.onlinelibrary.wiley.com/doi/10.4319/lo.2014.59.3.1053) · [1cae521](https://github.com/cameornh/bardo/commit/1cae521)
+- [deposit feeding](https://www.emecs.or.jp/en/wp-content/uploads/2023/09/933.pdf) · [1cae521](https://github.com/cameornh/bardo/commit/1cae521)
+- [FWC red drum](https://myfwc.com/fishing/saltwater/recreational/holistic/) · [2935ccd](https://github.com/cameornh/bardo/commit/2935ccd)
+- [FWC spotted seatrout](https://myfwc.com/wildlifehabitats/profiles/saltwater/drums/spotted-seatrout/) · [2935ccd](https://github.com/cameornh/bardo/commit/2935ccd)
+- [TPWD southern flounder](https://tpwd.texas.gov/huntwild/wild/species/flounder/) · [2935ccd](https://github.com/cameornh/bardo/commit/2935ccd)
+- [Florida Museum · cownose ray](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/rhinoptera-bonasus/) · Chat
+- [beach mouse](https://ecos.fws.gov/docs/recovery_plan/20110104_SABM_recov_plan_FINAL.pdf) · [6333606](https://github.com/cameornh/bardo/commit/6333606)
+- [beach sunflower visitors](https://ffl-apps.ifas.ufl.edu/bees/Plants/Details/175) · [6333606](https://github.com/cameornh/bardo/commit/6333606)
+- [dune spiders](https://www.fnai.org/PDFs/FieldGuides/Arctosa_sanctaerosae.pdf) · [6333606](https://github.com/cameornh/bardo/commit/6333606)
+- [coachwhip](https://www.floridamuseum.ufl.edu/florida-snake-id/snake/eastern-coachwhip/) · [6333606](https://github.com/cameornh/bardo/commit/6333606)
+- [UF/IFAS dune restoration guide](https://ask.ifas.ufl.edu/publication/sg156) · [3ca0b7b](https://github.com/cameornh/bardo/commit/3ca0b7b)
+- [FWC Spanish mackerel](https://myfwc.com/wildlifehabitats/profiles/saltwater/mackerel/spanish-mackerel/) · [3b79d80](https://github.com/cameornh/bardo/commit/3b79d80)
+- [Hurricane Michael seagrass surveys](https://repository.library.noaa.gov/view/noaa/60554/noaa_60554_DS1.pdf) · Chat · [c64db31](https://github.com/cameornh/bardo/commit/c64db31)
+- [Larval escape study](https://doi.org/10.1046/j.1444-2906.2003.00706.x) · [108453a](https://github.com/cameornh/bardo/commit/108453a)
+- [Moon jelly predators](https://animaldiversity.org/accounts/Aurelia/) · [108453a](https://github.com/cameornh/bardo/commit/108453a)
+- [observations of ghost crabs in Brazil](https://acervodigital.ufpr.br/xmlui/bitstream/handle/1884/83899/R%20-%20T%20-%20LORENA%20SILVA%20DO%20NASCIMENTO.pdf?isAllowed=y&sequence=1#page=90) · [108453a](https://github.com/cameornh/bardo/commit/108453a)
+- [Physalia morphology](https://pmc.ncbi.nlm.nih.gov/articles/PMC6820529/) · [1929961](https://github.com/cameornh/bardo/commit/1929961)
+- [Florida pompano · northeastern Gulf juvenile diet](https://proceedings.gcfi.org/wp-content/uploads/2015/01/gcfi_53-56.pdf) · Chat · [ee614c1](https://github.com/cameornh/bardo/commit/ee614c1)
+- [Weirich et al. · Florida pompano nursery cohort](https://doi.org/10.1111/jwas.12809) · [ee614c1](https://github.com/cameornh/bardo/commit/ee614c1)
+- [Gulf spawning window](https://www.govinfo.gov/content/pkg/GOVPUB-I-bf4c67cc4207c6e1ea2af8e6166ac54f/pdf/GOVPUB-I-bf4c67cc4207c6e1ea2af8e6166ac54f.pdf#page=54) · [ee614c1](https://github.com/cameornh/bardo/commit/ee614c1)
+- [Sanderling Conservation Plan](https://whsrn.org/wp-content/uploads/2019/02/conservationplan_sand_v1.1_2010.pdf#page=23) · [2c951a9](https://github.com/cameornh/bardo/commit/2c951a9)
+
+## 2026-12-08
+
+- [FWC · bay scallops](https://myfwc.com/research/saltwater/mollusc/bay-scallops/information/) · Chat · [5237bf0](https://github.com/cameornh/bardo/commit/5237bf0)
+- [Big Lagoon experiment](https://www.int-res.com/articles/meps_oa/m393p037.pdf) · Chat · [cfaa069](https://github.com/cameornh/bardo/commit/cfaa069)
+- [northern Gulf blue crab study](https://repository.library.noaa.gov/view/noaa/49117/noaa_49117_DS1.pdf) · [576e654](https://github.com/cameornh/bardo/commit/576e654)
+- [Gulf crab guide](https://repository.library.noaa.gov/view/noaa/46823/noaa_46823_DS1.pdf#page=62) · [576e654](https://github.com/cameornh/bardo/commit/576e654)
+- [sand fiddler foraging study](https://www.sciencedirect.com/science/article/pii/002209819400192G) · [61415df](https://github.com/cameornh/bardo/commit/61415df)
+- [Hazlett’s research](https://www.sciencedirect.com/science/article/abs/pii/S0003347296900603) · Chat · [c88d72e](https://github.com/cameornh/bardo/commit/c88d72e)
+- [Vaughn and Fisher’s field experiment](https://www.sciencedirect.com/science/article/pii/0022098188901670) · Chat · [2fb38b9](https://github.com/cameornh/bardo/commit/2fb38b9)
+- [northwest Florida minnow study](https://pmc.ncbi.nlm.nih.gov/articles/PMC8128701/) · [49fdcf6](https://github.com/cameornh/bardo/commit/49fdcf6)
+- [Tampa Bay juvenile pinfish study](https://www.sciencedirect.com/science/article/pii/S0272771416304620) · [509b4bd](https://github.com/cameornh/bardo/commit/509b4bd)
+- [southern flounder assessment](https://files.nc.gov/ncdeq/Marine-Fisheries/fisheries-management/southern-flounder/01-2018-SAR-SouthernFlounder-2018.pdf#page=18) · Chat · [89f035c](https://github.com/cameornh/bardo/commit/89f035c)
+- [NatureServe · Eastern coachwhip](https://explorer.natureserve.org/Taxon/ELEMENT_GLOBAL.2.1374493/Masticophis_flagellum) · [035aac7](https://github.com/cameornh/bardo/commit/035aac7)
+- [Silliman and Newell’s research](https://pubmed.ncbi.nlm.nih.gov/14657360/) · Chat · [998dc50](https://github.com/cameornh/bardo/commit/998dc50)
+- [Silliman & Newell · periwinkles and fungi](https://doi.org/10.1073/pnas.2535227100) · [998dc50](https://github.com/cameornh/bardo/commit/998dc50)

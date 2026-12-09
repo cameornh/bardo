@@ -1,0 +1,74 @@
+# Environment, ocean and sky sources
+
+[Backlog](BACKLOG.md) · [Source guide and other tracks](../SOURCES.md)
+
+## 2026-10-12
+
+- [NVIDIA's atmospheric-scattering formulation](https://developer.nvidia.com/gpugems/gpugems2/part-ii-shading-lighting-and-shadows/chapter-16-accurate-atmospheric-scattering) · [077b10a](https://github.com/cameornh/bardo/commit/077b10a)
+
+## 2026-10-14
+
+- [NASA's description of dissolved and suspended material in water](https://eospso.nasa.gov/sites/default/files/publications/Ocean%20Color%20Activity%20Brochure_Z_Card_508.pdf) · [7a69efc](https://github.com/cameornh/bardo/commit/7a69efc)
+
+## 2026-10-15
+
+- [atmospheric scattering reference](https://ebruneton.github.io/precomputed_atmospheric_scattering/) · [6235950](https://github.com/cameornh/bardo/commit/6235950)
+
+## 2026-10-22
+
+- [Jensen et al. · A Physically-Based Night Sky Model](https://graphics.cs.yale.edu/sites/default/files/nightsky.pdf) · Chat · [3f9e6ca](https://github.com/cameornh/bardo/commit/3f9e6ca)
+- [CDS V/50](https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50) · [3f9e6ca](https://github.com/cameornh/bardo/commit/3f9e6ca)
+- [NOAA harmonic-constituent description](https://tidesandcurrents.noaa.gov/about_harmonic_constituents) · [3f9e6ca](https://github.com/cameornh/bardo/commit/3f9e6ca)
+- [Bright Star Catalogue V/50 · data](https://cdsarc.cds.unistra.fr/ftp/V/50/catalog.gz) · [3f9e6ca](https://github.com/cameornh/bardo/commit/3f9e6ca)
+- [Bright Star Catalogue V/50 · byte layout](https://cdsarc.cds.unistra.fr/ftp/V/50/ReadMe) · [3f9e6ca](https://github.com/cameornh/bardo/commit/3f9e6ca)
+- [WMO scintillation description](https://cloudatlas.wmo.int/en/scintillation.html) · [1f90dda](https://github.com/cameornh/bardo/commit/1f90dda)
+
+## 2026-11-04
+
+- [ECMWF atmospheric thermodynamics](https://stage.ecmwf.int/sites/default/files/elibrary/2015/16954-atmospheric-thermodynamics.pdf) · [85c121a](https://github.com/cameornh/bardo/commit/85c121a)
+- [FAO's Tetens equation](https://www.fao.org/4/X0490E/x0490e07.htm) · [85c121a](https://github.com/cameornh/bardo/commit/85c121a)
+
+## 2026-11-21
+
+- [Dune wetland study](https://pubmed.ncbi.nlm.nih.gov/23247293/) · Chat · [0817976](https://github.com/cameornh/bardo/commit/0817976)
+
+## 2026-11-23
+
+- Spencer (1971), Kasten & Young (1989), Priestley & Taylor (1972) · sunlight and evaporation (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Ghyben-Herzberg freshwater lens theory, Simpson (1994) sea breeze dynamics (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Porous beach-sand van Genuchten (1980) capillary retention + wave-runup swash margin (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+- Jackson & Hunt (1975) / Hesp (2002) topographic speedup & upwind lee shelter (named in code) · [57045ac](https://github.com/cameornh/bardo/commit/57045ac)
+
+## 2026-12-02
+
+- [Swash sorting study](https://doi.org/10.1306/112599700994) · Chat · [1aaebd9](https://github.com/cameornh/bardo/commit/1aaebd9)
+- [Ripple measurements](https://doi.org/10.1029/2008JF001126) · Chat · [1aaebd9](https://github.com/cameornh/bardo/commit/1aaebd9)
+- [Moisture and reflectance](https://doi.org/10.1371/journal.pone.0112151) · [1aaebd9](https://github.com/cameornh/bardo/commit/1aaebd9)
+- [shoaling waves](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/abs/observations-of-bispectra-of-shoaling-surface-gravity-waves/3325A3A23053414C7C4BD053C8FB04FA) · Chat · [88de6f7](https://github.com/cameornh/bardo/commit/88de6f7)
+- [surface convergence in the Gulf](https://journals.ametsoc.org/view/journals/phoc/49/12/jpo-d-19-0107.1.xml) · Chat · [88de6f7](https://github.com/cameornh/bardo/commit/88de6f7)
+- [cloud-scattering research](https://www.icare3d.org/research-cat/publications/interactive-multiple-anisotropic-scattering-in-clouds.html) · Chat · [f4591b3](https://github.com/cameornh/bardo/commit/f4591b3)
+- [measurements of sun shafts](https://doi.org/10.1364/AO.50.00F142) · Chat · [f4591b3](https://github.com/cameornh/bardo/commit/f4591b3)
+- [coastal fog observations](https://doi.org/10.1175/BAMS-D-19-0070.1) · Chat · [f4591b3](https://github.com/cameornh/bardo/commit/f4591b3)
+- [Wind and whitecap measurements](https://doi.org/10.1175/JPO-D-17-0005.1) · [f4591b3](https://github.com/cameornh/bardo/commit/f4591b3)
+- [Breaker profiles](https://doi.org/10.1017/jfm.2023.379) · [940cfc5](https://github.com/cameornh/bardo/commit/940cfc5)
+- [Droplet measurements](https://doi.org/10.1017/jfm.2023.378) · [940cfc5](https://github.com/cameornh/bardo/commit/940cfc5)
+- [Gristey et al. · shallow cumulus](https://doi.org/10.1175/JAS-D-19-0261.1) · Chat · [216bd4b](https://github.com/cameornh/bardo/commit/216bd4b)
+- [Bartlett et al. · coastal spectral irradiance](https://doi.org/10.1029/1998JC900002) · Chat · [216bd4b](https://github.com/cameornh/bardo/commit/216bd4b)
+- [Sand transport within dune grass](https://doi.org/10.1029/2023JF007143) · [781d9c8](https://github.com/cameornh/bardo/commit/781d9c8)
+- [Observed active and remnant breaker foam](https://doi.org/10.1029/2008JC005185) · Chat · [d6486f0](https://github.com/cameornh/bardo/commit/d6486f0)
+- Holland (1980) analytical tropical cyclone radial pressure & gradient-wind profile (named in code) · [ef6bbb6](https://github.com/cameornh/bardo/commit/ef6bbb6)
+
+## 2026-12-03
+
+- [NOAA’s Panama City tidal harmonics](https://tidesandcurrents.noaa.gov/harcon.html?id=8729210) · Chat · [0568f95](https://github.com/cameornh/bardo/commit/0568f95)
+- [Natural night sky brightness — Masana et al.](https://arxiv.org/abs/2101.01500) · Chat · [0568f95](https://github.com/cameornh/bardo/commit/0568f95)
+- [Atmospheric scintillation — Osborn et al.](https://doi.org/10.1093/mnras/stv1400) · Chat
+- [Planetary magnitudes — Mallama & Hilton](https://arxiv.org/abs/1808.01973) · Chat
+- [Northern Gulf of Mexico tidal modeling](https://www.mdpi.com/2072-4292/5/11/5662) · Chat
+- [Florida Climate Center](https://climatecenter.fsu.edu/products-services/data/other-normals/cloudiness) · Chat · [f2e1ba6](https://github.com/cameornh/bardo/commit/f2e1ba6)
+- [Florida Panhandle climate research](https://www.coaps.fsu.edu/~vmisra/seabreeze-revised.pdf) · Chat
+- [inferior-mirage phenomenon](https://aty.sdsu.edu/papers/Zenit/glance.html) · Chat · [6e97d91](https://github.com/cameornh/bardo/commit/6e97d91)
+
+## 2026-12-04
+
+- [NASA · ocean color](https://eospso.nasa.gov/sites/default/files/publications/NASA_What%20Color%20is%20the%20Ocean_Activity%20Brochure%20Cover_508.pdf) · Chat

@@ -1,0 +1,34 @@
+# Physics and materials backlog
+
+[All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
+
+## Resume here
+
+Design a camera-independent simulation LOD experiment for repeating machinery and transported material.
+
+Keep the original interaction geometry. Changing the view must preserve world evolution. Verify contact, conservation and wake-up behavior before adopting any shortcut.
+
+## Evidence
+
+- [Contact, sand, fluids and fracture](HISTORY.md)
+
+
+## Proposed experiment · 2026-12-09
+
+Detect repeated motion in a connected assembly, including contraptions the player builds. Start in observation mode alongside a full simulation. A repeated pose can hide a draining tank, slipping belt or weakening joint.
+
+1. At a repeatable event such as a crank crossing a fixed angle in one direction, compare relative poses, linear and angular velocities, contacts, joint limits, external forcing phase and loads. Track absolute displacement and all inputs and outputs separately.
+2. Confirm several cycles against withheld full steps. Estimate error and per-cycle changes in stored material, energy, wear and work. Skip only whole cycles up to the earliest input change, contact, threshold or error limit. Preserve phase and transfer every debit and credit once.
+3. Invalidate on edits, new collisions or changed loads. Resume exact stepping from a verified state. Test a pendulum losing energy, a conveyor feeding a hopper that fills up, and an irregular tumbling assembly that must stay detailed.
+4. Compare event order, drift, conservation, cost and deterministic replay across different camera routes. Reject savings that change downstream outcomes.
+
+For larger systems, investigate adaptive scheduling, conservative spatial fields, grain and continuum exchange, probabilistic shoreline transport, wind-driven vegetation, wave packets and animal populations. Preserve individually significant objects and use shared fluxes across regions. Include long absences and the return to detailed simulation in each comparison.
+
+## Material and interaction goals
+
+- **Generalized material properties:** continuous wetness-dependent cohesion, adhesion, yielding, settling, drag and particulate emission rather than dry/wet behavior tiers. Previously wet sand retains some shape memory as it dries; stress can break unsupported structures. New materials should eventually be property variations, not new hardcoded behavior trees. Existing continuous sand work is a starting point, not a finished general material system.
+- **Coupled air/water fields:** pressure, velocity, water/air temperature and air humidity, with debug views. Fields and experimental GPU coupling exist; broader external effects remain future work. Evaporation, condensation from humidity, heat-driven motion and clouds require a separate user-directed scope. Currently condensation is rain-generated surface water, not atmospheric phase change.
+
+- **Objects/player:** carved terrain and cup-to-cup contacts, natural angular response with water damping, external forces on the player at restrained strength, reliable first-person fallback and floating with the eyes above water. Keep the preferred spontaneous large bubbles, at the requested smaller size.
+
+- **Water-test fixtures:** ornate shiny multi-basin fountain, strong adjustable jets with mist/whitewater to their apex, coherent laminar pipe stream. Preserve snapshots; port additional fixtures to the shared live renderer only as a deliberate task.

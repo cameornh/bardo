@@ -1,0 +1,93 @@
+# Physics and materials sources
+
+[Backlog](BACKLOG.md) · [Source guide and other tracks](../SOURCES.md)
+
+## 2026-10-11
+
+- [PhysGaussian](https://xpandora.github.io/PhysGaussian/) · Chat
+- [Position Based Fluids](https://mmacklin.com/pbf_sig_preprint.pdf) · Chat · [0943e0b](https://github.com/cameornh/bardo/commit/0943e0b)
+- [Particle-Based Fluid Simulation for Interactive Applications](https://matthias-research.github.io/pages/publications/sca03.pdf) · [0943e0b](https://github.com/cameornh/bardo/commit/0943e0b)
+- [Unified Particle Physics](https://matthias-research.github.io/pages/publications/flex.pdf) · [0943e0b](https://github.com/cameornh/bardo/commit/0943e0b)
+- [XPBD · Position-Based Simulation of Compliant Constrained Dynamics](https://matthias-research.github.io/pages/publications/XPBD.pdf) · [0943e0b](https://github.com/cameornh/bardo/commit/0943e0b)
+
+## 2026-10-12
+
+- [Clawpack's shallow-water solver background](https://www.clawpack.org/v5.12.x/riemann/Shallow_water_Riemann_solvers.html) · [077b10a](https://github.com/cameornh/bardo/commit/077b10a)
+- [hydrostatic reconstruction](https://www.math.univ-paris13.fr/~audusse/reseng.html) · [5d542ff](https://github.com/cameornh/bardo/commit/5d542ff)
+- [Bridson's fluid simulation materials](https://www.cs.ubc.ca/~rbridson/fluidsimulation/) · [5d542ff](https://github.com/cameornh/bardo/commit/5d542ff)
+- [Position Based Fluids project page](https://blog.mmacklin.com/project/pbf/) · [8a9f8e1](https://github.com/cameornh/bardo/commit/8a9f8e1)
+- [Ihmsen et al., *Unified Spray, Foam and Bubbles for Particle-Based Fluids*](https://cg.informatik.uni-freiburg.de/publications/2012_CGI_sprayFoamBubbles.pdf) · [a974716](https://github.com/cameornh/bardo/commit/a974716)
+
+## 2026-10-16
+
+- [*Interactive SPH Simulation and Rendering on the GPU* — Goswami et al., SCA 2010](https://www.ifi.uzh.ch/vmml/publications/interactive-sph/InteractiveSPH.pdf) · Chat · [428a8cd](https://github.com/cameornh/bardo/commit/428a8cd)
+- [*Optimized Spatial Hashing for Collision Detection of Deformable Objects* — Teschner et al., VMV 2003](https://cg.informatik.uni-freiburg.de/publications/2003_VMV_collisionDetectionHashing.pdf) · Chat · [428a8cd](https://github.com/cameornh/bardo/commit/428a8cd)
+- [*A Parallel SPH Implementation on Multi-Core CPUs* — Ihmsen et al., Computer Graphics Forum 2011](https://cg.informatik.uni-freiburg.de/publications/2011_CGF_dataStructuresSPH.pdf) · Chat · [428a8cd](https://github.com/cameornh/bardo/commit/428a8cd)
+
+## 2026-10-24
+
+- [Sebastian Lague · Fluid-Sim](https://github.com/SebLague/Fluid-Sim) · Chat · [59c84fa](https://github.com/cameornh/bardo/commit/59c84fa)
+- [Adaptive Position-Based Fluids, Köster and Krüger (2016)](https://arxiv.org/abs/1608.04721) · [c04a65a](https://github.com/cameornh/bardo/commit/c04a65a)
+- [NVIDIA GPU Gems 3, Chapter 30](https://developer.nvidia.com/gpugems/gpugems3/part-v-physics-simulation/chapter-30-real-time-simulation-and-rendering-3d-fluids) · [c04a65a](https://github.com/cameornh/bardo/commit/c04a65a)
+- [Position Based Dynamics, Müller et al., §3.4](https://matthias-research.github.io/pages/publications/posBasedDyn.pdf) · [6b12127](https://github.com/cameornh/bardo/commit/6b12127)
+
+## 2026-11-04
+
+- [Jolt architecture](https://jrouwe.github.io/JoltPhysics/index.html) · Chat
+- [APIC](https://www.andyselle.com/papers/24/) · Chat · [85c121a](https://github.com/cameornh/bardo/commit/85c121a)
+- [Bridson and Müller-Fischer's SIGGRAPH fluid course](https://www.cs.ubc.ca/~rbridson/fluidsimulation/fluids_notes.pdf) · [85c121a](https://github.com/cameornh/bardo/commit/85c121a)
+- [Batty, Bertails and Bridson's variational solid/fluid coupling](https://www.cs.ubc.ca/labs/imager/tr/2007/Batty_VariationalFluids/) · [85c121a](https://github.com/cameornh/bardo/commit/85c121a)
+
+## 2026-11-05
+
+- [McAdams, Sifakis and Teran, 2010](https://www.math.ucdavis.edu/~jteran/papers/MST10.pdf) · [ed42190](https://github.com/cameornh/bardo/commit/ed42190)
+
+## 2026-11-07
+
+- [Simulating Fluids](https://www.youtube.com/watch?v=rSKMYc1CQHE) · [59c84fa](https://github.com/cameornh/bardo/commit/59c84fa)
+- [Simulating Smoke](https://www.youtube.com/watch?v=Q78wvrQ9xsU) · [59c84fa](https://github.com/cameornh/bardo/commit/59c84fa)
+- [The Affine Particle-In-Cell Method](https://math.ucdavis.edu/~jteran/papers/JSSTS15.pdf) · [59c84fa](https://github.com/cameornh/bardo/commit/59c84fa)
+- [Smoke-Simulation](https://github.com/SebLague/Smoke-Simulation) · [59c84fa](https://github.com/cameornh/bardo/commit/59c84fa)
+- [Simulating Fluids · 22m20s](https://www.youtube.com/watch?v=rSKMYc1CQHE&t=1340s) · Chat · [2e35627](https://github.com/cameornh/bardo/commit/2e35627)
+- [Simulating Smoke · 30m21s](https://www.youtube.com/watch?v=Q78wvrQ9xsU&t=1821s) · Chat
+- [Simulating Smoke · 2m35s](https://www.youtube.com/watch?v=Q78wvrQ9xsU&t=155s) · [2e35627](https://github.com/cameornh/bardo/commit/2e35627)
+
+## 2026-11-08
+
+- [McAdams, Sifakis and Teran, *A Parallel Multigrid Poisson Solver for Fluids Simulation on Large Grids*](https://pages.cs.wisc.edu/~sifakis/project_pages/mgpcg.html) · Chat · [a1c9cd1](https://github.com/cameornh/bardo/commit/a1c9cd1)
+- [Ferstl and colleagues, *Narrow Band FLIP for Liquid Simulations*](https://visualcomputing.ist.ac.at/publications/2016/NarrowBandFLIP/) · Chat · [a1c9cd1](https://github.com/cameornh/bardo/commit/a1c9cd1)
+
+## 2026-11-16
+
+- [Rapier joints](https://rapier.rs/docs/user_guides/javascript/joints/) · [8850dd0](https://github.com/cameornh/bardo/commit/8850dd0)
+- [forces and impulses](https://rapier.rs/docs/user_guides/javascript/rigid_body_forces_and_impulses/) · [8850dd0](https://github.com/cameornh/bardo/commit/8850dd0)
+- [colliders](https://rapier.rs/docs/user_guides/javascript/colliders/) · [8850dd0](https://github.com/cameornh/bardo/commit/8850dd0)
+
+## 2026-11-20
+
+- [Ocean simulation course](https://jtessen.people.clemson.edu/reports/papers_files/waterslides2001.pdf) · [be03657](https://github.com/cameornh/bardo/commit/be03657)
+
+## 2026-12-02
+
+- [Field observations of rounded and disk-shaped beach pebbles](https://pure.ulster.ac.uk/en/publications/influence-of-particle-shape-on-pebble-transport-in-a-mixed-sand-a/) · [c8f486d](https://github.com/cameornh/bardo/commit/c8f486d)
+
+## 2026-12-03
+
+- [Discrete Elastic Rods — Bergou et al., 2008](https://www.cs.columbia.edu/cg/rods/) · Chat
+- [Position and Orientation Based Cosserat Rods — Kugelstadt and Schömer, 2016](https://animation.rwth-aachen.de/publication/0550/) · Chat
+
+## 2026-12-09
+
+- [Simulation Levels of Detail for Real-Time Animation — Carlson & Hodgins, 1997](https://graphicsinterface.org/proceedings/gi1997/gi1997-1/) · Chat
+- [Adaptive Dynamics of Articulated Bodies — Redon et al., 2005](https://graphics.stanford.edu/courses/cs468-05-fall/Papers/p936-redon.pdf) · Chat
+- [Hybrid Grains — Yue, Smith, Chen et al., 2018](https://www.cs.columbia.edu/~smith/hybrid_grains/) · Chat
+- [Interactive Hybrid Simulation of Large-Scale Traffic — Sewall et al., 2011](https://doi.org/10.1145/2070781.2024169) · Chat
+- [Water Surface Wavelets — Jeschke et al., 2018](https://doi.org/10.1145/3197517.3201336) · Chat
+- [Water Wave Packets — Jeschke & Wojtan, 2017](https://doi.org/10.1145/3072959.3073678) · Chat
+- [A Probabilistic Description of Bed Load Sediment Flux — Furbish et al., 2012](https://doi.org/10.1029/2012JF002352) · Chat
+- [Local Adaptive Mesh Refinement — Berger & Colella, 1989](https://www.sciencedirect.com/science/article/pii/0021999189900351) · Chat
+- [Evaluating the Visual Fidelity of Physically Based Animations — O'Sullivan et al., 2003](https://users.cs.northwestern.edu/~ago820/cs395/Papers/W07_PerceptVR/OSullivan2003.pdf) · Chat
+- [equation-free multiscale computation](https://www.ece.uprm.edu/~mvelez/research/cpes/eqfree.pdf) · Chat
+- [Exner equation](https://www.sciencedirect.com/science/article/pii/S0168927414001603) · Chat
+- [Hybrid manufacturing simulation research](https://www.alessandro-giua.it/UNICA/PAPERS/JOUR/05ijpr_draft.pdf) · Chat
+- [Research on hybrid particle and continuum simulation](https://www.sciencedirect.com/science/article/pii/S0021999102971494) · Chat

@@ -59,15 +59,9 @@ WebGPU compute evaluates the sculpt distance/material grid. Before automatic use
 
 This first editor deliberately limits a part to 512 stamps, 24,000 surface samples and 24 parts per asset. Larger bounds gradually increase sample spacing to stay within the bake budget; diagnostics report the actual spacing. A long-term authoring tool should bake old operations into editable sparse field bricks with an archival undo stream, instead of growing a per-frame CSG history. Do not lift limits without replacing that work first. Only the current workspace’s assets are baked and retained. The world preview is capped at 32 placed parts (including repeated instances); additional assets stay in the library. Larger collections need progressive loading/visibility management before lifting this bound.
 
-## Next priorities
+## Development priorities
 
-1. Validate daily sculpt/paint/keyframe workflow with the user's assets. Improve surface smoothing/coverage, small-feature resolution and selection as needed; add mirror/symmetry, pressure/strength and a smooth brush.
-2. Collection export, thumbnails, categories/tags, provenance, file migration tests and repo promotion tooling. Keep browser and disk recovery transparent.
-3. Refine the bounded collision proxies now used in the studio (exact primitives and greedy occupied boxes for CSG), then apply the same material definitions to the existing sandbox. Add collision visualization, smaller-feature error control and granular/wet material coupling. No replacement of working beach features without parity checks.
-4. Sparse editable field bricks, incremental brush updates, demand-loaded library caches and GPU instance transforms. These should remove operation-history limits and lower save/undo memory while retaining the original editable definition.
-5. Reusable force clips, optional inverse-dynamics authoring from pose guides, joint limits/breakage, quaternion rig editing, bones/skin weights and deformation cages. Preserve local pivots and covariance transforms under deformation.
-6. Native wgpu studio integration and portable renderer, using the same authoring schema and controls. Existing beach performance work remains in DEVELOPMENT_BACKLOG.md and is paused at the user's request.
-7. Resolve progressive melt fronts within one homogeneous region and solidification of load-bearing deposits. Extend spatial heat transport to ordinary scoops and grains. Calibrate material responses against measurements and profile larger connected circuits.
+See the [studio backlog](development/studio/BACKLOG.md) for the current handoff and original editor priorities. Native performance work has its own [migration sequence](development/performance/MIGRATION.md).
 
 ## Inspiration and reuse
 
