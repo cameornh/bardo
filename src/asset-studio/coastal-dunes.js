@@ -1,6 +1,6 @@
 import {insectMass,insectCatch} from './coastal-insects.js';
 import {initialCover,prepareSuccession,growPatch,recordSuccession} from './coastal-succession.js';
-import {advanceHabitat,stageKeys,remainingLoss,takeStage,changeFood,recycleStage,localStock,PATCH_COUNT} from './coastal-food.js';
+import {advanceHabitat,exchangeAdults,stageKeys,remainingLoss,takeStage,changeFood,recycleStage,localStock,PATCH_COUNT} from './coastal-food.js';
 import {nectarGuilds,plantWindow,growthOnDay} from './coastal-phenology.js';
 
 const sat=x=>Math.max(0,Math.min(1,x));
@@ -29,12 +29,56 @@ export function initialDunes(day){
 }
 const plants='duneFloraVigor',cricket='sand-field-cricket.adults';
 const names=Object.keys(initialDunes(180));
-const pools=stageKeys('dune',names,.006,[plants,cricket]);
-const sources=[...pools,plants,cricket,'detritusPool'];
+const pools=names.map(name=>stageKeys('dune',[name],name==='bees'?0:.006,[plants,cricket])[0]);
+const brood=stageKeys('beeNest',['provisions','pupae'],0,[plants,'dune.bees','dune.nectar']);
+const sources=[...pools,plants,cricket,'detritusPool',...brood];
 // Biomass per unit of local stock. These are relative model weights, not counts.
 export const nectarMass=.004;
 const mass=[nectarMass,.02,.03,.004,.015,.003,.005,1,insectMass.adults,1];
-const [nectar,fruit,seeds,bees,mice,spiders,snakes,cover,adults,litter]=mass.keys();
+const [nectar,fruit,seeds,bees,mice,spiders,snakes,cover,adults,litter,provisions,pupae]=sources.keys();
+
+// The regional census includes developing tissue. Only flying adults are
+// available to pollinate, migrate or be eaten. Old saves contain adults alone.
+export function linkBees(eco,saved){
+ const pool=eco.beeNest=saved??{bees:eco.dunes.bees,provisions:0,pupae:0};
+ Object.defineProperty(eco.dunes,'bees',{enumerable:true,configurable:true,
+  get(){return pool.bees+pool.provisions+pool.pupae;},
+  set(value){
+   const ratio=this.bees>0?value/this.bees:0;
+   pool.provisions*=ratio;
+   pool.pupae*=ratio;
+   pool.bees=Math.max(0,value-pool.provisions-pool.pupae);
+  }
+ });
+}
+
+// Stable stems and scrub stand in for dry nesting cavities. The two stages
+// use adult-equivalent mass, so emergence needs no new food withdrawal.
+function nestSpace(p,vigor){
+ return sat((p.foredune+2*p.scrub)/.8)*sat((vigor-.15)*2)*sat(1.4-1.6*p.burial);
+}
+function provision(row,p,gain){
+ const space=nestSpace(p,row[cover]);
+ const room=Math.max(0,space-row[provisions]-row[pupae]);
+ return Math.min(room*mass[bees],gain*.72*space);
+}
+function developBees(r,p,b,dt,warm,disturbance,share){
+ const space=nestSpace(p,r[cover]);
+ const housed=Math.min(1,space/Math.max(1e-12,r[provisions]+r[pupae]));
+ const loss=1-housed*Math.exp(-dt*(.001+.32*(1-space)**3+1.6*disturbance));
+ const dead=(r[provisions]+r[pupae])*loss;
+ r[provisions]*=1-loss;
+ r[pupae]*=1-loss;
+ const molt=r[provisions]*-Math.expm1(-dt*warm/17);
+ const emerge=r[pupae]*-Math.expm1(-dt*warm*space/12);
+ r[provisions]-=molt;
+ r[pupae]+=molt-emerge;
+ r[bees]+=emerge;
+ b.mortality+=dead*mass[bees]*share;
+ b.emerged=(b.emerged??0)+emerge*mass[bees]*share;
+ return dead*mass[bees];
+}
+
 
 export function startDuneBudgets(eco){
  return Object.fromEntries(names.map((name,i)=>[name,{
@@ -225,7 +269,10 @@ export function duneMeal(eco,key,kind,day,temp=26){
   takeStage(eco,sources[food],key,portion*mass[food],mass[food],kind==='mouseCricket'?'mouse':food===adults,24);
  if(!eaten)return 0;
  const growth=assimilate(row,meal,eaten*PATCH_COUNT)/PATCH_COUNT;
- const gain=changeFood(eco,sources[consumer],key,growth/mass[consumer])*mass[consumer];
+ const nest=consumer===bees?provision(row,eco.succession.patches[key]??eco.succession.background,growth*PATCH_COUNT)/PATCH_COUNT:0;
+ const stored=nest?changeFood(eco,brood[0],key,nest/mass[bees])*mass[bees]:0;
+ const retained=consumer===bees?growth*.28:growth;
+ const gain=stored+changeFood(eco,sources[consumer],key,retained/mass[consumer])*mass[consumer];
  if(food===nectar){
   const demand=fertilize(row,eaten*PATCH_COUNT,bloomAt(day))/PATCH_COUNT;
   const set=-changeFood(eco,plants,key,-Math.min(demand,Math.max(0,5-eco.dunes.fruit)*mass[fruit]));
@@ -272,7 +319,7 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   r[seeds]=Math.max(0,r[seeds]+(drift.get(key)??0));
   const {dead,sprouts}=growPatch(p,dt,f,eco.cycles.soilSalinity,Math.max(0,r[cover]-.15),
    Math.min(r[seeds]*mass[seeds],Math.max(0,1.85-r[cover])),warm,Math.max(0,r[litter]-.05));
-  let debris=dead;
+  let debris=dead+developBees(r,p,budgets.bees,dt,warm,disturbance,share);
   r[seeds]-=sprouts/mass[seeds];r[cover]+=sprouts-dead;
   eco.energyFlow.germination+=sprouts*share;
   budgets.seeds.germinated+=sprouts*share;
@@ -290,8 +337,11 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
    }else eco.energyFlow.replacedFeeding+=offset*mass[food]*share;
    const loss=demand-offset;
    const amount=Math.min(r[food],loss)*mass[food],gain=assimilate(r,meal,amount);
-   r[food]=Math.max(0,r[food]-amount/mass[food]);r[consumer]+=gain/mass[consumer];
-   debris+=settleMeal(eco,meal,amount,gain,share,false);
+   const nest=consumer===bees?provision(r,p,gain):0;
+   const retained=consumer===bees?gain*.28:gain;
+   r[provisions]+=nest/mass[bees];
+   r[food]=Math.max(0,r[food]-amount/mass[food]);r[consumer]+=retained/mass[consumer];
+   debris+=settleMeal(eco,meal,amount,retained+nest,share,false);
    // Optional sector audit. The null key closes a step with the pooled remainder.
    eco.onDuneFeeding?.(kind,key,share,amount*share,offset*mass[food]*share);
    return amount;
@@ -323,14 +373,24 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   const offset=huntOffset(credit,potential,activity,h,hour,duration,f.airTemperature);
   feed('snakes',potential*activity.overlap,offset);
   // Overwintering cohorts persist through short gaps in food supply.
-  const loss=[.35,.003,.003,.002+.009*open.bloom,.005,.005,.002];
+  // Searching on a warm day without flowers consumes reserves. Dormant
+  // adults and provisioned cells do not pay this foraging cost.
+  const shortage=flight*(1-sat(blossoms)*r[nectar]/(r[nectar]+.075));
+  const loss=[.35,.003,.003,.002+.009*open.bloom+.025*shortage,.005,.005,.002];
   for(let i=0;i<pools.length;i++){
    const dead=Math.max(i===seeds?r[i]-5:0,r[i]*sat(dt*(loss[i]+.08*disturbance)));
    r[i]-=dead;debris+=dead*mass[i];
    budgets[names[i]].mortality+=dead*mass[i]*share;
   }
   r[litter]=recycleStage(eco,r[litter],debris,share);
- },(keys,columns)=>{drift=prepareSuccession(state,keys,columns[seeds],dt,f.alongWind);});
+ },(keys,columns)=>{
+  drift=prepareSuccession(state,keys,columns[seeds],dt,f.alongWind);
+  const read=(i,k)=>columns[i].mean*(columns[i].f.cells[k]?.weight??columns[i].bg);
+  exchangeAdults(keys,columns[bees],-.5*Math.expm1(-.006*h*flight),k=>{
+   const p=state.patches[k],food=read(nectar,k);
+   return sat(localFlowers(open,p).blossoms)*food/(food+.075)*nestSpace(p,read(cover,k));
+  });
+ });
  ageMouseCatches(eco.foodPatches[sources[mice]],h);
  recordSuccession(state,dt);
 }

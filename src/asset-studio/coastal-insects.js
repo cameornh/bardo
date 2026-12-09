@@ -1,5 +1,5 @@
 import {duneCost,duneYield} from './coastal-dune-hunters.js';
-import {advanceHabitat,localStock,recycleStage,remainingLoss,stageKeys} from './coastal-food.js';
+import {advanceHabitat,exchangeAdults,localStock,recycleStage,remainingLoss,stageKeys} from './coastal-food.js';
 import {solarGeometry} from './coastal-climate.js';
 
 const sat=x=>Math.max(0,Math.min(1,x));
@@ -43,31 +43,6 @@ export function initialInsects(day){
 const cohorts=new Map([...insectSounds].map(kind=>[kind,
  stageKeys(kind,['eggs','nymphs','adults'],0,
   kind===cone?['swaleFloraVigor','wrack','racerunners','tigerBeetles']:['duneFloraVigor','wrack','detritusPool','racerunners','tigerBeetles'])]));
-// Exchange adult shares across each resolved boundary once, using opening
-// densities. Egg banks and short-ranging nymphs stay in their own 48 m patch.
-// An unresolved coastline cannot supply an unlimited stream of founders.
-function disperseAdults(keys,columns,rate,leaf){
- const [plants,litter,,,,,adults]=columns;
- if(!keys.size || !adults.mean || !rate)return;
- const cells=adults.f.cells;
- const quality=key=>sat(1.7*(leaf*plants.mean*(plants.f.cells[key]?.weight??plants.bg)
-                            +(1-leaf)*litter.mean*(litter.f.cells[key]?.weight??litter.bg)));
- for(const key of keys){
-  const c=cells[key];
-  if(c)c.next=c.weight;
- }
- for(const key of keys){
-  const c=cells[key];
-  if(!c || !keys.has(c.right))continue;
-  const right=cells[c.right];
-  if(!right)continue;
-  const moved=rate*(c.weight*quality(c.right)-right.weight*quality(key));
-  c.next-=moved;
-  right.next+=moved;
- }
- for(const key of keys)if(cells[key])cells[key].weight=cells[key].next;
-}
-
 export function advanceInsects(eco,hours,day,f){
  const dt=hours/24,heat=sat((f.airTemperature-10)/16);
  for(const [kind,stages] of cohorts){
@@ -156,7 +131,10 @@ export function advanceInsects(eco,hours,day,f){
    row[6]=adults+molt-adultLoss-adultTaken;
    eco.energyFlow.insectGrazing+=feeding*share;
    eco.energyFlow.insectPredation+=captured*share;
-  },(keys,columns)=>disperseAdults(keys,columns,movement,leaf));
+  },(keys,[plants,litter,,,,,adults])=>{
+   exchangeAdults(keys,adults,movement,key=>sat(1.7*(leaf*plants.mean*(plants.f.cells[key]?.weight??plants.bg)
+     +(1-leaf)*litter.mean*(litter.f.cells[key]?.weight??litter.bg))));
+  });
  }
 }
 

@@ -43,6 +43,7 @@ function poolFor(eco,source){
  if(carrionBins.includes(source))return eco.carrionBudget;
  if(stages.has(source)){
   const {id}=stages.get(source);
+  if(id==='beeNest'||(source==='dune.bees' && eco.beeNest))return eco.beeNest;
   if(id==='dune')return eco.dunes;
   return eco.flierBudgets?.[id]??eco.seabirdBudgets?.[id]??eco.insects[id]??eco.drifters[id];
  }
@@ -478,6 +479,28 @@ export function habitatExposure(eco,sources,driver,response){
   return Math.max(0,Math.min(1,mean));
  });
  return {means,values,rest};
+}
+
+// Exchange adult shares across each resolved boundary once, using opening
+// densities. Egg banks and short-ranging nymphs stay in their own 48 m patch.
+// An unresolved coastline cannot supply an unlimited stream of founders.
+export function exchangeAdults(keys,adults,rate,quality){
+ if(!keys.size || !adults.mean || !rate)return;
+ const cells=adults.f.cells;
+ for(const key of keys){
+  const c=cells[key];
+  if(c)c.next=c.weight;
+ }
+ for(const key of keys){
+  const c=cells[key];
+  if(!c || !keys.has(c.right))continue;
+  const right=cells[c.right];
+  if(!right)continue;
+  const moved=rate*(c.weight*quality(c.right)-right.weight*quality(key));
+  c.next-=moved;
+  right.next+=moved;
+ }
+ for(const key of keys)if(cells[key])cells[key].weight=cells[key].next;
 }
 
 export function advanceHabitat(eco,sources,step,prepare,drivers){

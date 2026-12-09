@@ -18,7 +18,7 @@ import {advanceMigration,initialMigration,visitorStrike} from './coastal-migrati
 import {initialOffshore} from './gulf-offshore.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
 import {initialSuccession} from './coastal-succession.js';
-import {advanceDunes,initialDunes,nectarMass,startDuneBudgets,duneBalance,duneWithdrawal} from './coastal-dunes.js';
+import {linkBees,advanceDunes,initialDunes,nectarMass,startDuneBudgets,duneBalance,duneWithdrawal} from './coastal-dunes.js';
 import {advanceInsects,initialInsects,insectMass,insectCatch,startInsectBudgets,insectBalance} from './coastal-insects.js';
 // Self-balancing macroscopic Gulf Coast barrier-island ecosystem solver calibrated to
 // St. Andrews State Park / Shell Island, Florida (30.13°N, 85.73°W).
@@ -95,6 +95,7 @@ export class CoastalEcologySim {
   const day=climate?.dayOfYear??DEFAULT_COASTAL_CLIMATE.dayOfYear;
   this.insects=initialInsects(day);
   this.dunes=initialDunes(day);
+  linkBees(this);
   this.succession=initialSuccession();
   this.drifters=initialDrifters(day);
   this.offshore=initialOffshore(day);
@@ -1311,6 +1312,7 @@ export class CoastalEcologySim {
   linkResidentFish(this);
   migrateDuneHunters(this);
   if(!snapshot.insectBudgets)this.insectBudgets=startInsectBudgets(this);
+  linkBees(this,snapshot.beeNest?this.beeNest:null);
   if(!snapshot.duneBudgets)this.duneBudgets=startDuneBudgets(this);
   if(!snapshot.duneHunterBudgets)this.duneHunterBudgets=startDuneHunters(this);
   splitPreyCredits(this);
@@ -1362,7 +1364,7 @@ export class CoastalEcologySim {
   return {
    seed: this.seed, externalState: {...this.externalState},
    ecoHours: this.ecoHours,grazerExposure:this.grazerExposure,meadowCover:this.meadowCover,meadowBeds:[...this.meadowBeds],suspendedBed:[...this.suspendedBed],
-   dunes: {...this.dunes},
+   dunes: {...this.dunes},beeNest:{...this.beeNest},
    duneBudgets:structuredClone(this.duneBudgets),
    succession: structuredClone(this.succession),
    insects: structuredClone(this.insects),
