@@ -1,3 +1,4 @@
+import {waterDetail} from './coastal-water-column.js';
 import {pixelScale,reduceActors} from './gaussian-budget.js';
 import {findDuneRefuge} from './coastal-dune-broods.js';
 import {swaleWater,growJuvenile} from './coastal-swales.js';
@@ -3523,7 +3524,7 @@ export class CoastalFaunaView {
 
   // Keep the full pose for contact and hover. Only compact the drawing stream.
   const drawRows=focalPixels?reduceActors(this.ellipsoids,this.hover.owners,pos,
-   focalPixels,this.compactRows??=[]):this.ellipsoids;
+   focalPixels,this.compactRows??=[],waterDetail(this.view,pos)):this.ellipsoids;
   let oCount = 0;
   let sCount = 0;
   const forward = camera?.getWorldDirection?.(this.softForward);

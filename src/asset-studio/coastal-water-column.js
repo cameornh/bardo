@@ -50,6 +50,28 @@ export const waterCoefficientsGLSL=/* glsl */`
 // Keep the cloud-shadow midpoint within the bed survey even at the
 // edge of a camera cell. Retain scattered light as contrast fades.
 export const WATER_REACH=2*BED_SPACING*((BED_SIDE-1)/2-1);
+export function submergedEye(view,eye){
+ const sea=view.sea;
+ return !!sea&&eye.y<sea.height(eye.x,eye.z)&&
+  (!view.garden||eye.y>(view.activePhysics?.sandTerrain??view.sand).height(eye.x,eye.z));
+}
+
+// Keep the budget proportional to remaining contrast. From above, only
+// the refracted part of a sight line crosses water, never the whole ray.
+export function waterDetail(view,eye){
+ if(!view.beachDetail||!view.garden||!view.sea)return null;
+ return {under:submergedEye(view,eye),level:view.sea.seaLevel};
+}
+export function waterScale(water,nearest,top){
+ if(!water||top>=water.level)return 1;
+ const depth=water.level-top;
+ const distance=water.under?nearest:Math.min(nearest,depth*1.5);
+ const t=Math.min(1,Math.max(0,(distance/WATER_REACH-.25)/.75));
+ // Ease back to the ordinary budget as a swimmer breaks the surface.
+ const f=Math.min(1,depth/.25);
+ return 1-t*t*(3-2*t)*f*f*(3-2*f);
+}
+
 export const waterFadeGLSL=`
  const float waterReach=${WATER_REACH.toFixed(1)};
  float waterFade(float metres){return smoothstep(.25*waterReach,waterReach,metres);}

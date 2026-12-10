@@ -73,3 +73,9 @@ Visually checked the live scene from 105, 700, 1,800 and 3,400 m, including the 
 ## 2026-12-09 · Camera lighting and high detail
 
 Camera illumination retains the real emitter position during mirrored captures. Shared cone, range, attenuation and roughness response feed direct and reflected views. Air and water add local backscatter. No dedicated lamp shadow map. See [cloud and water checks](../environment/HISTORY.md) and [dense stand measurements](../performance/HISTORY.md). Logarithmic growth above 100% supersedes the previous fourth-root range scaling.
+
+## 2026-12-09 · Underwater detail
+
+Shell Island scales projected Gaussian budgets by the remaining contrast of the water column for fauna, props and eligible placed surfaces. Sight lines from air use an estimate based on depth below mean water. Keep full simulation, contact and picking data. Simplified blades and sea whips retain root offsets and individual traits. Reduced deposits follow the local bed plane.
+
+Seed 2187, submerged preview at 25% and 500% LOD. The grass view showed 479 and 944 prop splats, the ledge 497 and 936, and the sponge site 268 and 405. These are individual frame samples with moving water and animals. At a fixed 400 px focal scale the generated turtle grass bed went from 128 splats at 0.3 m to 56 at 15 m and 32 at 23 m, one per blade. The 19-splat sea whip reached one at 20 m. Single-splat shells keep their last representative through the fade.

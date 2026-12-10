@@ -1,3 +1,4 @@
+import {waterDetail,WATER_REACH} from './coastal-water-column.js';
 import {pixelScale,reduceProps} from './gaussian-budget.js';
 import {SettledEdits} from './settled-edits.js';
 import {sandGrip,sandSupport} from './sand-support.js';
@@ -1164,6 +1165,8 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
   if(group.baseH>=sea+.025&&!group.seafloor&&!loosePlant&&!['driftwood','pine-cone','coquina-rock'].includes(item.materialId))continue;
   const slopeX=(land.height(group.x+.2,group.z)-group.baseH)/.2;
   const slopeZ=(land.height(group.x,group.z+.2)-group.baseH)/.2;
+  group.slopeX=slopeX;
+  group.slopeZ=slopeZ;
   for(const index of group.indices){
    const e=ellipsoids[index];
    if(e.benthic)continue;
@@ -2231,7 +2234,11 @@ export class CoastalPropsView {
   }
   camera.updateMatrixWorld();
   const scale=this.view.beachDetail?pixelScale(this.view,camera):0;
-  if(scale!==this.lastScale){this.signature=undefined;this.lastScale=scale;}
+  const medium=scale?waterDetail(this.view,camera.position):null;
+  const level=medium?Math.round(medium.level*10):0;
+  if(scale!==this.lastScale||medium?.under!==this.lastUnder||level!==this.lastLevel){
+   this.signature=undefined;this.lastScale=scale;this.lastUnder=medium?.under;this.lastLevel=level;
+  }
   if (
    this.signature !== undefined &&
    camera.matrixWorld.equals(this.lastCamWorld) &&
@@ -2332,6 +2339,9 @@ export class CoastalPropsView {
     const lim = range + 2 + motionPad;
     const d2 = dx * dx + dy * dy + dz * dz;
     if (d2 > lim * lim) continue;
+    // Keep original tiles, contact and pickup records. Only omit draw rows
+    // beyond the fully opaque water path, allowing for bed edits and motion.
+    if(medium?.under&&e.cy+e.boundR<medium.level&&d2>(WATER_REACH+2+e.boundR+motionPad)**2)continue;
     const pad = motionPad + e.boundR + Math.max(1.5, Math.sqrt(d2) * 0.14);
     if (
      n0x * e.cx + n0y * e.cy + n0z * e.cz + c0 < -pad ||
@@ -2358,9 +2368,9 @@ export class CoastalPropsView {
   }
   this.visibleItems = items;
   if(scale){
-   rows=reduceProps(rows,eye,scale);
-   softRows=reduceProps(softRows,eye,scale);
-   this.movingRows=reduceProps(this.movingRows,eye,scale,true);
+   rows=reduceProps(rows,eye,scale,false,medium);
+   softRows=reduceProps(softRows,eye,scale,false,medium);
+   this.movingRows=reduceProps(this.movingRows,eye,scale,true,medium);
   }
   for(const part of this.movingRows)rows.push(part.source);
   uploadPropRows(this.mesh, rows);

@@ -1,3 +1,4 @@
+import {waterScale} from './coastal-water-column.js';
 import {eigenSymmetric3} from './coastal-lod.js';
 
 // Work in projected pixels. A fractional budget splits one node gradually
@@ -10,6 +11,21 @@ export function gaussianBudget(count,pixels){
  if(count<2)return count;
  const resolved=Math.max(0,pixels-1);
  return Math.min(count,1+.13*resolved*resolved);
+}
+
+// The benthos shader reconstructs the holdfast from centre minus offset.
+// Rebase every cluster and fractional split onto the original holdfast.
+function rebase(out,source){
+ if(source.benthic){
+  const [x,y,z,trait]=source.benthic;
+  out.benthic=[x+out.cx-source.cx,y+out.cy-source.cy,z+out.cz-source.cz,trait];
+ }
+ if(source.deposit){
+  const sx=source.anchor?.slopeX??0,sz=source.anchor?.slopeZ??0;
+  const gap=source.deposit[3]-(out.cy-source.cy)+sx*(out.cx-source.cx)+sz*(out.cz-source.cz);
+  out.deposit=[out.ay-sx*out.ax-sz*out.az,out.by-sx*out.bx-sz*out.bz,
+   out.ny-sx*out.nx-sz*out.nz,Math.max(-3,Math.min(-1,gap))];
+ }
 }
 
 function moments(rows,lo,hi,animal){
@@ -51,7 +67,7 @@ function moments(rows,lo,hi,animal){
   out.trunk=out.bend=out.plumage=out.retro=undefined;
  }else{
   out.bx=q*B[0];out.by=q*B[1];out.bz=q*B[2];
-  if(out.deposit)out.deposit=[out.ay,out.by,out.ny,-2-(y-(out.anchor?.baseH??y))];
+  rebase(out,dominant);
  }
  if(rows.nodes){
   if(rows[lo].density!==undefined){
@@ -77,6 +93,7 @@ function morph(parent,child,t,animal,emerging){
   const k=emerging?0:sign*(1-t);
   out[x]=k*parent[x]+t*child[x];out[y]=k*parent[y]+t*child[y];out[z]=k*parent[z]+t*child[z];
  }
+ if(!animal)rebase(out,child);
  if(!animal&&parent.soft!==undefined&&child.soft!==undefined){
   out.soft=parent.soft+(child.soft-parent.soft)*t;
   out.density=parent.density+(child.density-parent.density)*t;
@@ -112,7 +129,7 @@ export function reduceGaussians(rows,budget,out,animal=false,lo=0,hi=rows.length
 
 // Estimate the full extent from centres and widths. Using the whole group
 // prevents an object's small extremities from disappearing independently.
-function budgetFor(rows,start,end,eye,scale){
+function budgetFor(rows,start,end,eye,scale,water){
  let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
  for(let i=start;i<end;i++){
   const e=rows[i];
@@ -134,23 +151,24 @@ function budgetFor(rows,start,end,eye,scale){
   const t=Math.max(0,(range*.93-d)/(.41*range));
   span*=t*t*(3-2*t);
  }
- return gaussianBudget(end-start,span*scale/Math.max(.001,d-.5*diameter));
+ const nearest=Math.max(.001,d-.5*diameter);
+ return gaussianBudget(end-start,span*scale*waterScale(water,nearest,y1)/nearest);
 }
 
-export function reduceActors(rows,owners,eye,scale,out){
+export function reduceActors(rows,owners,eye,scale,out,water){
  out.length=0;
  for(let i=0;i<rows.length;){
   let j=i+1;
   const a=owners[i],soft=rows[i].soft>=.42;
   if(a)while(j<rows.length&&owners[j]===a&&(rows[j].soft>=.42)===soft)j++;
   if(j-i===1)out.push(rows[i]);
-  else reduceGaussians(rows,budgetFor(rows,i,j,eye,scale),out,true,i,j);
+  else reduceGaussians(rows,budgetFor(rows,i,j,eye,scale,water),out,true,i,j);
   i=j;
  }
  return out;
 }
 
-export function reduceProps(rows,eye,scale,moving=false){
+export function reduceProps(rows,eye,scale,moving=false,water){
  const out=[];
  for(let i=0;i<rows.length;){
   const first=moving?rows[i].source:rows[i];
@@ -158,7 +176,8 @@ export function reduceProps(rows,eye,scale,moving=false){
   let j=i+1;
   if(root)while(j<rows.length){
    const e=moving?rows[j].source:rows[j];
-   if((e.grassRoot??e.anchor)!==root||e.ecoKind!==first.ecoKind)break;
+   if((e.grassRoot??e.anchor)!==root||e.ecoKind!==first.ecoKind||
+      e.benthic?.[3]!==first.benthic?.[3])break;
    j++;
   }
   if(j===i+1){out.push(rows[i]);i=j;continue;}
@@ -166,10 +185,10 @@ export function reduceProps(rows,eye,scale,moving=false){
    const source=[];
    for(let k=i;k<j;k++)source.push(rows[k].source);
    const reduced=[];
-   reduceGaussians(source,budgetFor(source,0,source.length,eye,scale),reduced);
+   reduceGaussians(source,budgetFor(source,0,source.length,eye,scale,water),reduced);
    for(const e of reduced)out.push(e.movingPart?.source===e?e.movingPart:
     {load:rows[i].load,source:e,proxy:true,rotated:new Float64Array(12)});
-  }else reduceGaussians(rows,budgetFor(rows,i,j,eye,scale),out,false,i,j);
+  }else reduceGaussians(rows,budgetFor(rows,i,j,eye,scale,water),out,false,i,j);
   i=j;
  }
  return out;

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {waterDetail,waterScale} from './coastal-water-column.js';
 import {gaussianBudget,pixelScale,reduceGaussians,spatialOrder} from './gaussian-budget.js';
 
 // Convert placed studio surfaces and hinged paint into the same local-space
@@ -79,7 +80,7 @@ export class PlacedBudget{
  }
  dispose(){this.clear();this.material.dispose();}
  begin(view){
-  const scale=pixelScale(view,view.camera);
+  const scale=pixelScale(view,view.camera),water=waterDetail(view,view.camera.position);
   view.root.updateWorldMatrix(true,true);view.paintView.scene.updateMatrixWorld();
   const visit=mesh=>{
    const g=mesh.geometry,a=g?.attributes;
@@ -87,7 +88,7 @@ export class PlacedBudget{
       !(mesh.material===view.material&&a.center||mesh.material===view.paintView.material&&a.root))return;
    const bounds=g.boundingSphere,r=bounds.radius*mesh.matrixWorld.getMaxScaleOnAxis();
    const d=this.center.copy(bounds.center).applyMatrix4(mesh.matrixWorld).distanceTo(view.camera.position);
-   const pixels=2*r*scale/Math.max(.001,d-r);
+   const pixels=2*r*scale*waterScale(water,d-r,this.center.y+r)/Math.max(.001,d-r);
    const budget=gaussianBudget(g.instanceCount,pixels);
    if(budget>=g.instanceCount)return;
    let e=this.entries.get(mesh);

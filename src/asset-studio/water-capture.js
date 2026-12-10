@@ -2,7 +2,7 @@ import {flightFragment} from './coastal-flight.js';
 import {airPathGLSL} from './coastal-clouds.js';
 import * as THREE from 'three';
 import {CoastalHeat,coastalRefractionGLSL} from './coastal-heat.js';
-import {BED_SIDE,planktonPigment,columnGLSL,updateWaterColumn} from './coastal-water-column.js';
+import {BED_SIDE,submergedEye,planktonPigment,columnGLSL,updateWaterColumn} from './coastal-water-column.js';
 import {medium} from './water-optics.js';
 
 export class WaterCapture{
@@ -111,7 +111,7 @@ export class WaterCapture{
   this.mirror.setSize(Math.max(1,Math.ceil(w*.5)),Math.max(1,Math.ceil(h*.5)));
   u.inverseProjection.value.copy(camera.projectionMatrixInverse);
   u.finiteBed.value=!!view.garden;
-  u.submerged.value=Number(!!sea&&camera.position.y<sea.height(camera.position.x,camera.position.z)&&(!view.garden||camera.position.y>(view.activePhysics?.sandTerrain??view.sand).height(camera.position.x,camera.position.z)));
+  u.submerged.value=Number(submergedEye(view,camera.position));
   u.columnPigment.value=planktonPigment(view.garden?.ecology?.resources?.phytoplankton);
   u.columnState.value.set(sea?.seaLevel??0,sea?.organicLoad??0,.85+.095*Math.min(22,sea?.speed??0),0);
   if(sea&&view.garden)updateWaterColumn(u,view.activePhysics?.sandTerrain??view.sand,camera.position);
