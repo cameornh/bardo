@@ -4,7 +4,7 @@ import {greenFlash,solarContact,coastalAirColumn,makeCloudNoise,CLOUD_SIDE,CLOUD
 
 const period=CLOUD_PERIOD.toFixed(1);
 const vert='varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}';
-const densityGLSL=`
+export const densityGLSL=`
  uniform highp sampler3D cloudNoise;
  uniform vec4 cloudLayer; // base, depth, convective fraction, cover
  uniform float cloudExtinction;
@@ -183,6 +183,14 @@ const shadowFragment=`varying vec2 coord;uniform vec3 sunDirection;${densityGLSL
   gl_FragColor=vec4(vec3(exp(-cloudExtinction*tau-upper/max(.13,sunDirection.y))),1.);
  }`;
 
+export const sunDepthGLSL=` float sunDepth(vec3 p,vec3 lightDir){
+  float len=min(4.,max(0.,cloudLayer.x+cloudLayer.y-p.y)/max(.13,lightDir.y));
+  float a=condensate(p+lightDir*len*.06)*.15;
+  float b=condensate(p+lightDir*len*.31)*.38;
+  float c=condensate(p+lightDir*len*.76)*.47;
+  return (a+b+c)*len*cloudExtinction;
+ }
+`;
 const skyFragment=`varying vec2 coord;
  uniform vec4 regionalWeather;
  uniform float solarDaylight;uniform vec3 solarDirection;
@@ -191,13 +199,7 @@ const skyFragment=`varying vec2 coord;
  ${airPathGLSL}
  // Positive intersection with a locally curved layer (Earth radius in km).
  float layerExit(float dh,float dy){return 2.*max(0.,dh)/(sqrt(max(0.,dy*dy+2.*max(dh,0.)/6371.))+dy+.000001);}
- float sunDepth(vec3 p,vec3 lightDir){
-  float len=min(4.,max(0.,cloudLayer.x+cloudLayer.y-p.y)/max(.13,lightDir.y));
-  float a=condensate(p+lightDir*len*.06)*.15;
-  float b=condensate(p+lightDir*len*.31)*.38;
-  float c=condensate(p+lightDir*len*.76)*.47;
-  return (a+b+c)*len*cloudExtinction;
- }
+${sunDepthGLSL}
  // Horizon depression increases with altitude. The horizontal term lets a
  // distant bank on the sunward side stay illuminated after the local sunset.
  vec3 grazingSun(float height,vec2 offset){
@@ -371,10 +373,13 @@ const skyFragment=`varying vec2 coord;
   for(int deck=0;deck<2;deck++){
    if(trans<.008)break;
    float h=deck==0?upperDecks.x:upperDecks.y;
-   float dist=layerExit(h-eye.y,ray.y);
+   float width=deck==0?.28:.44;
+   float remaining=clamp(.5+(h-eye.y)/width,0.,1.);
+   if(remaining<=0.)continue;
+   float dist=layerExit(remaining<1.?.5*width*remaining:h-eye.y,ray.y);
    vec2 q=(eye.xz+ray.xz*dist-cloudDriftKm)/${period};
    float amount=deck==0?.63*middleDeck(q):.68*iceVeil(q);
-   float opacity=1.-exp(-amount/max(.11,ray.y));
+   float opacity=1.-exp(-remaining*amount/max(.11,ray.y));
    // Distant layers lose contrast through the intervening air.
    opacity*=exp(-dist*(.003+.15*marineAir.x));
    vec3 highSun=grazingSun(h,ray.xz*dist);
@@ -496,7 +501,9 @@ export class CoastalCloudVolume {
   const updateShadow=changedSeed||shadowKey!==this.shadowKey;
   const key=[...c.regional,...u.solarDirection.value.toArray(),u.solarDaylight.value,c.base,c.depth,c.convective,c.cover,c.extinction,c.haze,c.fog,c.fogHeight,c.seaLevel,
    ...u.sunDirection.value.toArray(),...u.sunColor.value.toArray(),...u.skyHorizon.value.toArray(),...u.skyZenith.value.toArray()].map(x=>Math.round(x*120)).join('/');
-  const relight=updateShadow||key!==this.key;
+  // Never translate the dome as if it were overhead once inside it.
+  const flying=eye.y-c.seaLevel>=1000*c.base-20;
+  const relight=updateShadow||key!==this.key||flying&&Math.abs(eye.y-this.lastEye.y)>1;
   if(!relight){
    const height=Math.max(.12,c.base+.35*c.depth-eye.y*.001);
    u.marineSkyShift.value.set(((eye.x-this.lastEye.x)*.001+this.bakedDrift.x-u.cloudDriftKm.value.x)/height,
@@ -504,7 +511,7 @@ export class CoastalCloudVolume {
   }
   // Advection only translates the periodic shadow field. Looking around needs
   // no recompute. One environment is shared by the main and reflected camera.
-  if(!relight&&this.lastEye.distanceToSquared(eye)<225&&this.bakedDrift.distanceToSquared(drift)<.0004&&Math.abs(time-this.lastBake)<1.25)return;
+  if(!relight&&this.lastEye.distanceToSquared(eye)<(flying?4:225)&&this.bakedDrift.distanceToSquared(drift)<.0004&&Math.abs(time-this.lastBake)<1.25)return;
   if(!relight&&this.lastEye.equals(eye)&&this.bakedDrift.equals(drift)&&speed<.01)return;
   this.shadowKey=shadowKey;this.key=key;this.lastEye.copy(eye);this.lastBake=time;
   this.bakedDrift.copy(u.cloudDriftKm.value);u.marineSkyShift.value.set(0,0);

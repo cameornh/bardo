@@ -81,6 +81,14 @@ export const columnGLSL=bedGLSL+waterCoefficientsGLSL+/* glsl */`
    }
    vec3 downT=exp(-extinction*depth/max(.25,upRay.y));
    vec3 source=ambient*(1.-.62*columnPigment)*vec3(.56,1.,.78)*exp(-vec3(.16,.074,.06)*depth)+key*(max(0.,toLight.y)*phase*focus*cover)*downT;
+   #ifdef STUDIO_RETRO
+   // Backscatter is strongest in the near field. Integrate the softened
+   // inverse square law over the interval so long rays retain that light.
+   if(studioHeadlamp.w>0.){
+    float gain=(atan(end)-atan(end-ds))/ds;
+    source+=.22*cameraCone(dot(ray,studioHeadlamp.xyz))*gain*trans*sqrt(stepT);
+   }
+   #endif
    sum+=trans*(1.-stepT)*(scatter/extinction)*source;
    trans*=stepT;
   }

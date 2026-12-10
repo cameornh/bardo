@@ -69,3 +69,7 @@ The manual LOD control spans 25–500%. Auto stays at 25–100%. Projected Gauss
 Seed 2187 reproduced a pale band at 105 m altitude. The old canopy faded to zero by 1,150 m and stopped streaming above 1,155 m. Fixed world grids at 54, 162 and 486 m now overlap at 780–1,150 and 2,340–3,450 m slant range. The last fades with the terrain to 9,600 m. Local crowns and stands preserve separate flower and fruit windows, tint and vitality. Remote vegetation approximates groups using habitat, seasonal head pigment, succession and shared climate shading.
 
 Visually checked the live scene from 105, 700, 1,800 and 3,400 m, including the reverse direction. The settled 105 m view at 500% had 53,721 stand instances and no visible abrupt tree line. Diagnostic preview samples were about 5 FPS aloft and briefly 0.9 FPS near dense vegetation at 500%. These are spot readings during camera changes. The terrain can still show through during cold streaming. See `tests/studio-canopy-rings.test.js` for calendar, color, handoff and vertical coverage checks.
+
+## 2026-12-09 · Camera lighting and high detail
+
+Camera illumination retains the real emitter position during mirrored captures. Shared cone, range, attenuation and roughness response feed direct and reflected views. Air and water add local backscatter. No dedicated lamp shadow map. See [cloud and water checks](../environment/HISTORY.md) and [dense stand measurements](../performance/HISTORY.md). Logarithmic growth above 100% supersedes the previous fourth-root range scaling.

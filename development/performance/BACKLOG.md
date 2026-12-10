@@ -4,7 +4,7 @@
 
 ## Resume here
 
-Profile travel stalls on new tiles and CPU packing in dense vegetation. Separate scene preparation, upload, compilation and driver waits during storms and view changes.
+Profile remaining vegetation transparency and reflection costs during travel and physics playback. Check tile stalls and CPU packing at high detail. Separate scene preparation, upload, compilation and driver waits during storms and view changes.
 
 Measure full-scene FPS, simulation speed, p95 frame time and memory at fixed settings. For the native vegetation port, share resident terrain and water, check edited ground and shadows, then compare composited captures against WebGL. Keep the existing renderer until parity is measured.
 

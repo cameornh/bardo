@@ -1,3 +1,4 @@
+import {growthOnDay} from './coastal-phenology.js';
 import * as T from 'three';
 import {gaussianBudget,reduceGaussians,spatialOrder} from './gaussian-budget.js';
 
@@ -41,15 +42,20 @@ function prepare(rows){
  return source;
 }
 
-export function crownCut(source,pixels,reach){
+// The shader still animates emergence and senescence continuously. Only
+// omit layers guaranteed to be invisible throughout this calendar day.
+export function crownCut(source,pixels,reach,day,x,z){
  if(source.layers){
-  if(source.layers.length===1)return crownCut(source.layers[0],pixels,reach);
+  if(source.layers.length===1&&!source.layers[0][0].season)return crownCut(source.layers[0],pixels,reach);
   let length=0;
-  const layers=source.layers.map(group=>{
+  const layers=[];
+  for(const group of source.layers){
+   const code=group[0].season;
+   if(code&&day!==undefined&&!growthOnDay(code,day,x,z)&&!growthOnDay(code,day+1,x,z))continue;
    const cut=crownCut(group,pixels*Math.sqrt(group.length/source.count),reach);
    length+=cut.length;
-   return cut;
-  });
+   layers.push(cut);
+  }
   return {layers,length};
  }
  const count=source.length;

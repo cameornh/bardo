@@ -1,3 +1,4 @@
+import {cameraLightGLSL,lampAir} from './camera-light.js';
 import {PlacedBudget} from './placed-budget.js';
 import {retroGLSL} from './retroreflection.js';
 import {SurfaceBounce} from './surface-bounce.js';
@@ -56,20 +57,17 @@ uniform vec3 environment[9],sunDirection,sunColor;
 ${SHADOW_GLSL}
 ${bounceGLSL}
 vec3 env(vec3 n,float diffuse){float b[9];b[0]=.282094792;b[1]=-.488602512*n.y;b[2]=.488602512*n.z;b[3]=-.488602512*n.x;b[4]=1.092548431*n.x*n.y;b[5]=-1.092548431*n.y*n.z;b[6]=.315391565*(2.*n.z*n.z-n.x*n.x-n.y*n.y);b[7]=-1.092548431*n.x*n.z;b[8]=.546274215*(n.x*n.x-n.y*n.y);vec3 s=vec3(0);for(int i=0;i<9;i++){float factor=i==0?1.:(i<4?.6666667:.25);s+=environment[i]*b[i]*mix(1.,factor,diffuse);}return max(vec3(cloudProjection.w>.5?.001:.03),s);}
+${cameraLightGLSL}
 #ifdef STUDIO_DAYLIGHT_ONLY
 vec3 studioIrradiance(vec3 p,vec3 n,vec3 v,float rough,out vec3 highlight,float retro,out vec3 returned){
- returned=vec3(0.);
- highlight=vec3(0.);
- return vec3(0.);
+ return cameraIrradiance(p,n,v,rough,highlight,retro,returned);
 }
 #else
 ${lampShadowGLSL}
 uniform int studioLampCount;
 uniform vec4 studioLampAim[${MAX_LAMPS}];uniform vec4 studioLampPosition[${MAX_LAMPS}];uniform vec3 studioLampColor[${MAX_LAMPS}];
 vec3 studioIrradiance(vec3 p,vec3 n,vec3 v,float rough,out vec3 highlight,float retro,out vec3 returned){
- returned=vec3(0.);
- highlight=vec3(0.);
- vec3 sum=vec3(0.);
+ vec3 sum=cameraIrradiance(p,n,v,rough,highlight,retro,returned);
  for(int i=0;i<${MAX_LAMPS};i++){
   if(i>=studioLampCount)break;
   vec3 delta=studioLampPosition[i].xyz-p;float d2=max(.0001,dot(delta,delta));
@@ -103,15 +101,6 @@ vec3 shadeCoating(vec3 base,vec3 n,vec3 p,vec4 prop,float sunVis,float transmiss
  float beam=max(incidence,0.)*(1.-.5*transmission)+max(-incidence,0.)*.5*transmission;
  vec3 returned;
  vec3 diffuse=studioIrradiance(p,n,v,rough,highlight,retro,returned)+fill+sunColor*beam*sunVis;
- // This light is coaxial with the primary camera. Visible points already
- // have a clear path to it. Skip reflected cameras and indirect transport.
- if(studioHeadlamp.w>0. && distance(cameraPosition,studioEyeOrigin)<.005){
-  float cone=smoothstep(.895,.978,dot(-v,studioHeadlamp.xyz));
-  vec3 delta=cameraPosition-p;
-  float power=studioHeadlamp.w*cone*max(0.,dot(n,v))/(1.+dot(delta,delta));
-  diffuse+=vec3(power);
-  if(retro>0.)returned+=vec3(power*retroLobe(1.,rough));
- }
  if(retro>0.)returned+=sunColor*max(incidence,0.)*sunVis*retroLobe(dot(v,l),rough);
  if(bounceCount>0)diffuse+=focusedBounce(p,n);
  vec3 r=reflect(-v,n),f0=mix(vec3(.04),base,metal);
@@ -236,7 +225,7 @@ export class StudioView{
  const sh=projectSH(n=>[.44+.24*n[1],.49+.26*n[1],.53+.3*n[1]]),environment=Array.from({length:9},(_,i)=>new THREE.Vector3(...sh.slice(i*3,i*3+3)));
  this.defaultEnvironment=environment.map(v=>v.clone());
  this.baseEnvironment=environment.map(v=>v.clone());
- this.shadowUniforms={studioEyeOrigin:{value:this.camera.position},studioHeadlamp:{value:new THREE.Vector4(0,0,0,0)},...createDefaultShadowUniforms(),...bounceUniforms()};
+ this.shadowUniforms={lampMedium:{value:new THREE.Vector4()},studioEyeOrigin:{value:this.camera.position},studioHeadlamp:{value:new THREE.Vector4(0,0,0,0)},...createDefaultShadowUniforms(),...bounceUniforms()};
  // A comparison sampler requires allocated depth storage even when no lights are active.
  this.emptyLampShadow=new THREE.DepthTexture(1,1,THREE.UnsignedIntType);
  this.emptyLampShadow.compareFunction=THREE.LessEqualCompare;
@@ -614,7 +603,7 @@ export class StudioView{
  const lights=this.shadowUniforms;let lampCount=0;
  if(this.headlamp){
   const dir=this.camera.getWorldDirection(this.headlampDirection??=new THREE.Vector3());
-  lights.studioHeadlamp.value.set(dir.x,dir.y,dir.z,.38);
+  lights.studioHeadlamp.value.set(dir.x,dir.y,dir.z,2.8);
  }else lights.studioHeadlamp.value.w=0;
  this.activeLamps.length=0;
  for(const lamp of this.emitters??[]){
@@ -648,6 +637,8 @@ export class StudioView{
  for(const drift of this.matterView.saltation.values())drift.updateEye(this.camera.position);
  this.groundEdits.update(this.activePhysics);this.sandView.update(this.sand,this.groundSurface,this.camera.position);this.finishMap.update(this.sea&&!this.garden?null:this.activePhysics?.materialWorld,this.groundSurface);this.ground.geometry=this.garden?this.garden.geometry:this.sand?this.reliefFloor:this.flatFloor;this.groundMaterial.uniforms.granular.value=!!this.sand;
  this.ground.visible=!!this.garden||!this.sea;if(this.garden)this.garden.update(this,this.library.world.wind,this.activePhysics?.time??0);
+ if(this.headlamp)lights.lampMedium.value.set(lampAir(this.garden?.clouds.column,this.camera.position.y),
+  this.sea?.seaLevel??0,.025+.12*(this.sea?.organicLoad??0),Number(!!this.sea));
  updateBounce(this);
  this.polished.updateVisibility(this.camera,this.renderer.domElement.height,this.opticalParts);
  // Focused optical paths are confined to the studio floor. The coast keeps sun, lamp and water lighting.

@@ -237,7 +237,7 @@ export const interfaceOptics = /* glsl */`
   vec3 localLight=studioIrradiance(p,n,-incident,properties.x,localGlint);
   radiance+=meniscus*(localGlint*mix(.12,.7,properties.y)+localLight*color*.08*(1.-exp(-scattering*travel)));
   if(shallowEdge)radiance=mix(through,radiance,.22+.78*meniscus);
-  vec3 bubbleLight=env(n,1.);
+  vec3 bubbleLight=env(n,1.)+localLight;
   #ifdef MARINE_ENVIRONMENT
   if(finiteBed)bubbleLight+=sunColor*max(0.,sunDirection.y)*beamVis;
   #endif

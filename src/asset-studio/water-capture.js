@@ -1,3 +1,4 @@
+import {flightFragment} from './coastal-flight.js';
 import {airPathGLSL} from './coastal-clouds.js';
 import * as THREE from 'three';
 import {CoastalHeat,coastalRefractionGLSL} from './coastal-heat.js';
@@ -170,7 +171,9 @@ export class WaterCapture{
   // The reflection shader projects into the saved mirror VP. Small camera
   // changes can reuse that capture until the next scheduled refresh.
   const previous=this.lastCamera.elements,current=camera.matrixWorld.elements;
-  const refreshNow=changed&&(!view.balancedBeach||!view.garden||resized||this.lastSea!==sea||
+  const lampChanged=this.lastLamp!==view.headlamp;
+  this.lastLamp=view.headlamp;
+  const refreshNow=lampChanged||changed&&(!view.balancedBeach||!view.garden||resized||this.lastSea!==sea||
    !camera.projectionMatrix.equals(this.lastProjection)||
    Math.hypot(current[12]-previous[12],current[13]-previous[13],current[14]-previous[14])>.16||
    Math.hypot(current[8]-previous[8],current[9]-previous[9],current[10]-previous[10])>.025);
@@ -310,9 +313,22 @@ export class WaterCapture{
      u.sceneColor.value=this.source.texture;u.sceneDepth.value=this.source.depthTexture;
     }
    }
-   r.setRenderTarget(output);
+   const clouds=view.garden.clouds,column=clouds.column;
+   const flight=!u.submerged.value&&column&&(view.headlamp||
+    (column.cover>0&&camera.position.y-column.seaLevel>=1000*column.base));
+   const target=flight?this._ensureTarget('flightTarget',w,h):output;
+   r.setRenderTarget(target);
    view.garden.reeds.draw(r,camera,nearSide,!!u.submerged.value,this.gardenBase);
    if(sea)r.render(ocean.effectsScene,camera);
+   if(flight){
+    if(!this.flightCopy)this.flightCopy=new THREE.ShaderMaterial({
+     name:'Cloud sight paths',depthFunc:THREE.AlwaysDepth,blending:THREE.NoBlending,
+     uniforms:{...clouds.u,viewport:u.viewport,inverseProjection:u.inverseProjection,studioHeadlamp:u.studioHeadlamp,
+      image:{value:target.texture},depthMap:{value:target.depthTexture}},
+     vertexShader:this.wetCopy.vertexShader,fragmentShader:flightFragment});
+    this.copy.material=this.flightCopy;
+    r.setRenderTarget(output);r.render(this.copyScene,camera);
+   }
   }else{
    if(sea)r.render(ocean.effectsScene,camera);
    if(view.visibleLiquid){
@@ -345,5 +361,5 @@ export class WaterCapture{
    }
   }
  }
- dispose(){this.submergedCopy?.dispose();this.heat?.dispose();this.heatCopy?.dispose();this.opticsBg?.dispose();this.opticsSource?.dispose();this.opticsBounce?.dispose();this.copyDepthMat?.dispose();this.gardenBase?.dispose();this.source.dispose();this.mirror.dispose();this.bulk.dispose();this.copy.geometry.dispose();this.wetCopy.dispose();this.dryCopy.dispose();}
+ dispose(){this.flightTarget?.dispose();this.flightCopy?.dispose();this.submergedCopy?.dispose();this.heat?.dispose();this.heatCopy?.dispose();this.opticsBg?.dispose();this.opticsSource?.dispose();this.opticsBounce?.dispose();this.copyDepthMat?.dispose();this.gardenBase?.dispose();this.source.dispose();this.mirror.dispose();this.bulk.dispose();this.copy.geometry.dispose();this.wetCopy.dispose();this.dryCopy.dispose();}
 }

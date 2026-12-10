@@ -649,6 +649,13 @@ ${ecoFloraGLSL}
    #endif
     sunOcc*=cloudBeam(worldPoint);
    vec3 lit=dCol*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc)+sunSpec*sunOcc;
+   #ifdef STUDIO_RETRO
+    if(studioHeadlamp.w>0.){
+     vec3 glint,unused;
+     vec3 lamp=cameraIrradiance(worldPoint,nFace,viewDir,.62,glint,0.,unused);
+     lit+=dCol*lamp+.035*glint;
+    }
+   #endif
    vLit=mix(lit,hazeColor,hazeV);
    vec3 dustLight=rootSandColor*(diffuseEnv+sunColor*sunOcc*(.20+.51*max(0.,sunD.y)));
    vRootSand.rgb=mix(vLit,mix(dustLight,hazeColor,hazeV),dry);
@@ -766,6 +773,13 @@ export class WetlandReeds{
     #endif
     sunOcc*=cloudBeam(worldPoint);
     vec3 lit=coated*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc)+sunSpec*sunOcc;
+   #ifdef STUDIO_RETRO
+    if(studioHeadlamp.w>0.){
+     vec3 glint,unused;
+     vec3 lamp=cameraIrradiance(worldPoint,nFace,viewDir,.62,glint,0.,unused);
+     lit+=coated*lamp+.035*glint;
+    }
+   #endif
     lit=mix(lit,hazeColor,haze);`:`
     vec3 lit=coated*(.5*(env(n,1.)+env(-n,1.))+.42+.32*abs(dot(n,normalize(vec3(-.6,1.,.5)))));
     lit=mix(lit,vec3(.38,.45,.48),haze);`}
@@ -1119,9 +1133,12 @@ export class WetlandReeds{
   // Above nominal quality, extend articulated geometry sublinearly.
   // Projected Gaussian budgets continue to scale across the full slider.
   const quality=this.detail?this.detail.distance/100:this.balanced?1/2.8:1;
-  const speedScale=cameraCoarseningFactor(this.smoothSpeed)/(quality>1?Math.pow(quality,.25):quality);
+  const speedScale=cameraCoarseningFactor(this.smoothSpeed)/(quality>1?1+.12*Math.log(quality):quality);
   const pad=this.balanced?1.5*Math.max(1,speedScale):2.5;
-  const pixels=this.detail?pixelScale(view,eye)/cameraCoarseningFactor(this.smoothSpeed):0;
+  // Spending five times the samples per projected area saturates
+  // overlapping grass strokes. Let the extra budget grow logarithmically.
+  const gain=quality>1?Math.sqrt((1+Math.log(quality))/quality):1;
+  const pixels=this.detail?gain*pixelScale(view,eye)/cameraCoarseningFactor(this.smoothSpeed):0;
   const pixelBucket=Math.round(pixels/12);
   if(this.pixelBucket!==pixelBucket){this.pixelBucket=pixelBucket;this.signature=undefined;}
   this.uniforms.lodSpeedScale.value=speedScale;
@@ -1165,7 +1182,8 @@ export class WetlandReeds{
   const windKey=Math.round(wSpd*2)+','+Math.round((wind?.heading??0)/10);
   const windChanged=this.lastWindKey!==windKey;
   this.lastWindKey=windKey;
-  const climateKey=(land.climate?.precipitation??0)+','+(land.climate?.seaLevelOffset??0)+','+(this.succession?.revision??0);
+  const day=Math.floor(this.uniforms.coastalDay.value);
+  const climateKey=day+','+(land.climate?.precipitation??0)+','+(land.climate?.seaLevelOffset??0)+','+(this.succession?.revision??0);
   eye.updateMatrixWorld();
   this.lastUpdateCam??=new T.Matrix4();
   this.lastUpdateProj??=new T.Matrix4();
@@ -1260,7 +1278,7 @@ export class WetlandReeds{
   const waterDatum=view.sea?.seaLevel??(land.climate?.seaLevelOffset||0);
   const sp=this.cullSphere??=new T.Sphere();
   const inView=(x,y,z,r,d)=>{
-   if(d<15.)return true;
+   if(d<(this.detail?2:15))return true;
    const pad=r+Math.max(1.5,d*0.045);
    sp.center.set(x,y,z);sp.radius=pad;
    if(this.frustum.intersectsSphere(sp))return true;
@@ -1291,6 +1309,7 @@ export class WetlandReeds{
     if(this.detail)for(const t of [...keep,...macroKeep]){
      if(Math.hypot((t.x+.5)*REED_TILE-camera.x,(t.z+.5)*REED_TILE-camera.z)>310+2*REED_TILE)continue;
      for(const r of this.standsFor(t.tile)){
+      if(r.season&&!growthOnDay(r.season,day,r.x,r.z)&&!growthOnDay(r.season,day+1,r.x,r.z))continue;
       const d=Math.hypot(r.x-camera.x,r.y-camera.y,r.z-camera.z);
       if(d>Math.max(r.range,minRange)*.69-2&&d<312&&inView(r.x,r.y,r.z,3*Math.max(r.radXZ,r.halfH),d))rows.push(r);
      }
@@ -1368,7 +1387,8 @@ export class WetlandReeds{
     s._successionScale=this.placedSet.has(s)?1:crownScale(this.succession,SPECIES_BY_ID.get(s.speciesId)?.guild,s.x,s.z);
     if(lod===2&&meta.source){
      const span=Math.max(.12,meta.radius-.35)*s.size*s._successionScale;
-     s._cut=crownCut(meta.source,span*pixels/Math.max(.1,d),d/Math.max(specMax,minRange));
+     s._cut=crownCut(meta.source,span*pixels/Math.max(.1,d),d/Math.max(specMax,minRange),day,s.x,s.z);
+     if(!s._cut.length)return;
     }
     rows.push(s);
    };
