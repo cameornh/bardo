@@ -70,7 +70,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  <label>Sun intensity <output id="studio-direct-label"></output><input type="range" id="studio-direct" min="0" max="4" step=".05" value="${test.lightStudy?2:1}"></label>
  <label>Sky fill <output id="studio-fill-label"></output><input type="range" id="studio-fill" min="0" max="2" step=".01" value="${test.lightStudy ? .1 : 1}"></label>
  </div>
- <label>Bounce gain <output id="studio-gain-label"></output><input type="range" id="studio-gain" min="0" max="50" step=".1" value="12"></label>
+ <label>Bounce gain <output id="studio-gain-label"></output><input type="range" id="studio-gain" min="0" max="50" step=".1" value="3"></label>
  <small id="studio-optic-info"></small></fieldset>
  ${screenBlendControls}
  <fieldset><legend>Sound</legend><label class="studio-check"><input id="studio-sound" type="checkbox" checked> Enable studio sound</label><label>Volume<input id="studio-volume" type="range" min="0" max="100" step="1" value="60"></label><output id="studio-sound-status" aria-live="polite"></output>${test.auditions?`<div id="studio-auditions">${test.spaces?'<label>Listening space<select id="studio-space">'+test.spaces.map(s=>'<option value="'+s.id+'">'+escape(s.name)+'</option>').join('')+'</select></label>':''}<div class="studio-audition-buttons">${test.auditions.map(({label})=>'<button type="button">'+escape(label)+'</button>').join('')}</div><output id="studio-audition-result" aria-live="polite"></output></div>`:''}</fieldset>
