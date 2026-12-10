@@ -47,12 +47,20 @@ export const waterCoefficientsGLSL=/* glsl */`
   vec3 tint=mix(vec3(.53,1.,.98),sqrt(filterColor),.34);
   return scattering*(columnPigment*vec3(.33,1.28,.83)+tint*(.19+.94*organics)+vec3(1.,.93,.78)*1.25*silt);
  }`;
-export const columnGLSL=bedGLSL+waterCoefficientsGLSL+/* glsl */`
+// Keep the cloud-shadow midpoint within the bed survey even at the
+// edge of a camera cell. Retain scattered light as contrast fades.
+export const WATER_REACH=2*BED_SPACING*((BED_SIDE-1)/2-1);
+export const waterFadeGLSL=`
+ const float waterReach=${WATER_REACH.toFixed(1)};
+ float waterFade(float metres){return smoothstep(.25*waterReach,waterReach,metres);}
+`;
+export const columnGLSL=waterFadeGLSL+bedGLSL+waterCoefficientsGLSL+/* glsl */`
  uniform sampler2D columnFlux;
  uniform vec2 columnFluxOrigin;
  uniform float columnFocus;
  vec3 coastalSightPath(vec3 background,vec3 start,vec3 ray,float travel,vec3 ambient,vec3 key,vec3 toLight,float cover){
-  float distanceM=min(travel,80.);
+  float fade=waterFade(travel);
+  float distanceM=mix(min(travel,waterReach),waterReach,fade);
   vec3 trans=vec3(1.),sum=vec3(0.);
   vec3 upRay=-refract(-toLight,vec3(0,1,0),1./max(1.001,ior));
   float forward=clamp(dot(ray,upRay),0.,1.);
@@ -92,5 +100,5 @@ export const columnGLSL=bedGLSL+waterCoefficientsGLSL+/* glsl */`
    sum+=trans*(1.-stepT)*(scatter/extinction)*source;
    trans*=stepT;
   }
-  return background*trans+sum;
+  return background*trans*(1.-fade)+sum;
  }`;

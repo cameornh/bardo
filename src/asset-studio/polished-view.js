@@ -1,3 +1,4 @@
+import {waterFadeGLSL} from './coastal-water-column.js';
 import {opticStrokes,strokeShaders,strokeUniforms,bindSolids,solidRayGLSL} from './optic-strokes.js';
 import {polishedShell} from './polished-shell.js';
 import * as T from 'three';
@@ -70,7 +71,7 @@ const boundary=`
   return true;
  }
 `;
-const optics=`
+const optics=waterFadeGLSL+`
  uniform bool flatGround;
  uniform vec3 backdropColor,floorHaze;
  uniform vec4 floorFinish;
@@ -215,6 +216,11 @@ const optics=`
   vec3 spec;studioIrradiance(p,n,-ray,coating.x,spec);
   result+=F*(spec+sunColor*pow(max(0.,dot(reflected,normalize(sunDirection))),mix(420.,6.,coating.x*coating.x))*sampleSunShadow(p,n));
   if(underwater>.5&&fragBelowWater)result=mix(result,skyColor*vec3(.15,.52,.66),1.-exp(-.085*length(p-cameraPosition)));
+  // The near-side pass samples the already submerged background.
+  if(underwater>.5&&opticsWaterSide<0&&coastalWater.x>.5){
+   vec4 clip=projectionMatrix*viewMatrix*vec4(p,1.);
+   result=mix(result,texture2D(sceneColor,clip.xy/max(.001,clip.w)*.5+.5).rgb,waterFade(length(p-cameraPosition)));
+  }
   return vec4(result,1.);
  }
  #ifndef OPTIC_STROKES

@@ -4,7 +4,7 @@
 
 ## Resume here
 
-Check distant cloud frequency across seeds, accelerated storm cost and whether distant rain shafts agree with local weather. Check thin upper cloud decks at grazing angles.
+Check distant cloud frequency across seeds, accelerated storm cost and whether distant rain shafts agree with local weather. Check thin upper cloud decks at grazing angles. Recheck the underwater fade during storms and blooms.
 
 Keep sky, tidal phase, wet sand, water lighting and atmospheric extinction consistent. Compare calm and storm conditions from shore, underwater and at altitude. Coordinate shoreline transport with [physics](../physics/BACKLOG.md) and habitat effects with [ecology](../ecology/BACKLOG.md).
 

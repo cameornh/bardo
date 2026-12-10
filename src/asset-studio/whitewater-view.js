@@ -1,4 +1,4 @@
-import {planktonPigment} from './coastal-water-column.js';
+import {planktonPigment,waterFadeGLSL} from './coastal-water-column.js';
 import {bubbleEmitter,MAX_BUBBLES,visitSuspension,MAX_SUSPENSION} from './coastal-bubbles.js';
 import * as THREE from 'three';
 import {SURF_PARTICLES} from './shore-break.js';
@@ -58,7 +58,7 @@ export class WhitewaterView{
     gl_Position=clip;appearance=style;appearance.x*=immersion*smoothstep(.35*bound,2.*bound,z);
     appearance.x*=sqrt(max(0.,xx*yy-xy*xy)/max(.00001,(xx+minPixel)*(yy+minPixel)-xy*xy));
    }`,
-   fragmentShader:lighting+`uniform mat4 projectionMatrix;uniform vec2 viewport;uniform sampler2D bulkDepth,foamHistory;uniform float submerged;
+   fragmentShader:lighting+waterFadeGLSL+`uniform mat4 projectionMatrix;uniform vec2 viewport;uniform sampler2D bulkDepth,foamHistory;uniform float submerged;
    #ifdef COASTAL_PIGMENT
     varying vec2 brushUV;flat varying vec3 sprayWorld;uniform sampler2D grainMap;uniform vec4 coastalWater;
    #endif
@@ -138,6 +138,9 @@ export class WhitewaterView{
      #endif
      light=incident*mix(vec3(.40,.43,.23),vec3(.53,.39,.22),-appearance.w-1.);
     }
+    #ifdef COASTAL_PIGMENT
+     if(submerged>.5&&coastalWater.x>.5)alpha*=1.-waterFade(length(centerView));
+    #endif
     gl_FragColor=vec4(light,alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

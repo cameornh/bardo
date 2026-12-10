@@ -48,3 +48,7 @@ Historical notes in their original order. The current backlog takes precedence o
 ## 2026-12-09 · Flying through the coastal cloud field
 
 Descending and interior sight lines use the sky's moving 3D condensate and self-shadow field, clipped by scene depth. Thin upper decks use approximate column opacity. Existing weather fog thins with altitude. Checked inside and above broken cover in the live beach. Offshore at x 20, z −105, bed −1.41 m, toggling the lamp at y 1 and −0.48 m changed water glints, bottom illumination and underwater backscatter. A one-pixel WebGL probe of diffuse, specular and condensate matched the expected quantized values (143, 143, 255). This checks one sample only.
+
+## 2026-12-09 · Underwater distance fade
+
+Shell Island retains local water transport through 6 m and smoothly loses remaining surface contrast by 24 m. The far field keeps the water’s scattered light. Checked seed 2187 from four submerged views over the shelf in the in-app browser. In a uniform WebGL column 1 m above a flat bed, green-channel white/black target values at 3, 6, 15, 24, 80 and 999 m were 222/17, 196/31, 98/67, 73/73, 73/73 and 73/73. All matched the quantized CPU calculation. The distance envelope is an artistic limit on top of the existing absorption and scattering. Revisit in storm conditions and heavy blooms.

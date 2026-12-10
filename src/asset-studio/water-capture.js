@@ -50,7 +50,7 @@ export class WaterCapture{
     float wd=texture2D(bulkDepth,uv).r;if(wd<d){c=texture2D(bulkColor,uv).rgb;d=wd;}
     #ifdef COASTAL_SUBMERGED
     vec3 v=viewPoint(uv,d),ray=normalize(v)*mat3(viewMatrix);
-    vec3 mid=cameraPosition+ray*(.5*min(24.,length(v)));
+    vec3 mid=cameraPosition+ray*(.5*min(waterReach,length(v)));
     c=coastalSightPath(c,cameraPosition,ray,length(v),env(vec3(0,1,0),1.),sunColor,sunDirection,cloudBeam(mid));
     #endif
     #ifdef COASTAL_HEAT

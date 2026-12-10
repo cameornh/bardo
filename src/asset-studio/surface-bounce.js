@@ -1,3 +1,4 @@
+import {waterFadeGLSL} from './coastal-water-column.js';
 import {volumeWidth} from './bounce-volume.js';
 import * as T from 'three';
 import {waveHeight} from './wave-surface.js';
@@ -187,16 +188,18 @@ const gather=common+field+`
   if(water)lit+=fromWater(world,wn);
   gl_FragColor=vec4(lit*(1.-smoothstep(26.,40.,-p.z)),1./(1.-p.z));
  }`;
-const resolve=common+`
+const resolve=common+waterFadeGLSL+`
+ uniform vec4 columnState;
  uniform sampler2D indirectMap;
  uniform float gain;
  void main(){
   vec3 c=texture2D(directMap,uvScreen).rgb;
-  float z=-pointAt(uvScreen).z;
+  vec3 hit=pointAt(uvScreen);float z=-hit.z;
   if(z<40.){
    vec4 b=texture2D(indirectMap,uvScreen);
    float match=1.-smoothstep(.015,.12,abs(b.a*(1.+z)-1.));
    float shade=1.-smoothstep(.12,1.25,dot(c,vec3(.2126,.7152,.0722)));
+   if(columnState.w>.5)match*=1.-waterFade(length(hit));
    c+=gain*match*shade*b.rgb*sqrt(clamp(c*4.+.035,0.,1.));
   }
   gl_FragDepth=texture2D(depthMap,uvScreen).r;

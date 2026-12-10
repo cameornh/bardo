@@ -739,7 +739,7 @@ export class WetlandReeds{
     if(!reedUnderwater)return lit;
     vec3 path=worldPoint-cameraPosition;
     ${hasLightingSun?`if(columnState.w>.5)return coastalSightPath(lit,cameraPosition,normalize(path),length(path),
-     env(vec3(0,1,0),1.),sunColor,sunDirection,cloudBeam(.5*(worldPoint+cameraPosition)));`:''}
+     env(vec3(0,1,0),1.),sunColor,sunDirection,cloudBeam(cameraPosition+normalize(path)*(.5*min(length(path),waterReach))));`:''}
     return inWater(lit,length(path));
    }
    #ifdef REED_LIGHT_VERT
