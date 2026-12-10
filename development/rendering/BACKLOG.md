@@ -4,7 +4,7 @@
 
 ## Resume here
 
-Improve progressive Gaussian cuts for blades and branches. Recheck the earlier 79% broadside panicgrass overfill and compare high-detail cuts during camera motion.
+Improve progressive Gaussian cuts for blades and branches. Recheck the earlier 79% broadside panicgrass overfill and compare high-detail cuts during camera motion. Check highlight clipping at the new 12× bounce default and 50× maximum.
 
 Compare full and reduced silhouettes, area and color at identical poses and distances. Extend the checks across seasons, viewing angles, props and wildlife. Measure cold streaming after rapid camera jumps, especially the time until the remote canopy covers the terrain. Check bay-side speckling at high altitude. Keep optical volumes and swept curves on their specialized paths until measured.
 
