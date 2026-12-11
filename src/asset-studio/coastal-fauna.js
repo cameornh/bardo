@@ -1,3 +1,4 @@
+import {aerialVeilGLSL} from './coastal-clouds.js';
 import {waterDetail} from './coastal-water-column.js';
 import {pixelScale,reduceActors} from './gaussian-budget.js';
 import {findDuneRefuge} from './coastal-dune-broods.js';
@@ -3187,7 +3188,7 @@ export class CoastalFaunaView {
    }
   `;
 
-  const makeFrag = (isOpaque) => lighting + reflectedSurfaceClip + coastalBrush + bonnetheadPigment + `
+  const makeFrag = (isOpaque) => lighting + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + bonnetheadPigment + `
    float skinDistance(vec2 d,float width){
     float h=max(0.,1.-abs(d.x-d.y)/width);
     return min(d.x,d.y)-.25*width*h*h;
@@ -3328,7 +3329,7 @@ export class CoastalFaunaView {
      lit *= mix(vec3(1.0), vec3(0.84, 0.96, 0.98), subTone);
     }
 
-    float hazeV = 1.0 - exp(-length(cameraPosition - pSurf) * 0.00028 * max(1.0, hazeDensity));
+    float hazeV = ${view.beachDetail?'gaussianAerialVeil(length(cameraPosition-pSurf),hazeDensity)':'1.0-exp(-length(cameraPosition-pSurf)*.00028*max(1.0,hazeDensity))'};
     lit = mix(lit, hazeColor, hazeV);
     gl_FragColor = vec4(lit, ${isOpaque ? '1.0' : 'alpha'});
     #include <tonemapping_fragment>

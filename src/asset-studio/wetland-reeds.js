@@ -333,7 +333,7 @@ const reducedWindGLSL=`
  ${seasonVertex}
  attribute float rootDelta;
  attribute vec4 quadLod,skin,leafRoot,site,siteTrait,siteSlope;
- uniform bool continuousCanopy;uniform float minCrownRange;
+ uniform bool coastalResolveAir;uniform bool continuousCanopy;uniform float minCrownRange;
  // Share exactly complementary weights across each pair of tiers.
  float standWeight(float limit,float d){limit=max(limit,minCrownRange);return smoothstep(limit*.69,limit,d);}
  float skylineWeight(float d){return smoothstep(190.,310.,d);}
@@ -650,6 +650,9 @@ ${ecoFloraGLSL}
     hazeV=1.-(1.-hazeV)*exp(-distanceToRoot*.001*extinction);
    }
   #endif
+  #ifndef REED_RANGE_ONLY
+   if(coastalResolveAir)hazeV=0.;
+  #endif
   #ifdef REED_LIGHT_VERT
    vec3 nL=normalize(nW);
    vec3 sunD=normalize(sunDirection);
@@ -715,7 +718,7 @@ export class WetlandReeds{
    hazeColor:view.uniforms.hazeColor??{value:new T.Color(.38,.45,.48)},
    hazeDensity:view.uniforms.hazeDensity??{value:1},
    coastalWater:view.oceanView.uniforms?.coastalWater??{value:new T.Vector4(0,10.5,0,0)},
-   rootDustAmount:{value:1},
+   rootDustAmount:{value:1},coastalResolveAir:{value:false},
    rootSandColor:view.groundMaterial?.uniforms?.color??{value:new T.Color(0xe8dec8)},
    reedWindTime:{value:0},
    reedWindAmp:{value:0},
@@ -807,6 +810,7 @@ export class WetlandReeds{
     return waterToEye(lit);
    }
    #endif`,hasLightingSun,hasLightingSun?(fastDefine+lighting):'');
+  this.transparency.coastal=this.detail;
  }
  // When resolving over the scene, keep foreground foliage in the depth
  // buffer for subsequent foam, spray and weather draws.

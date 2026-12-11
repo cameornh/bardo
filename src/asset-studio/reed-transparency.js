@@ -2,6 +2,8 @@
 // come from the actual overlapping lobes, including their tilt and current pose.
 // A centimetre between two crossing leaves can therefore span the full range.
 import * as T from 'three';
+import {airPathGLSL} from './coastal-clouds.js';
+import {foliageFinishGLSL} from './coastal-foliage-finish.js';
 import {PlantProjection} from './plant-projection.js';
 
 const reedCoverage = `
@@ -107,6 +109,10 @@ const resolveFragment=`
  #else
  #define DENSITY(coarse,fine) texelFetch(coarse,p,0)
  #endif
+ #ifdef ISLAND_FOLIAGE
+ ${airPathGLSL}
+ ${foliageFinishGLSL}
+ #endif
  vec4 overLayer(vec4 behind,vec4 density){
   float transmission=exp(-density.a);
   vec3 tint=density.rgb/max(.00001,density.a);
@@ -117,10 +123,25 @@ const resolveFragment=`
   ivec2 bp=presentBase?clamp(ivec2(floor(gl_FragCoord.xy*baseScale)),ivec2(0),textureSize(baseColor,0)-1):p;
   vec4 accum=presentBase?vec4(texelFetch(baseColor,bp,0).rgb,1.):vec4(0.);
   vec4 d3=DENSITY(layer3,fine3),d2=DENSITY(layer2,fine2),d1=DENSITY(layer1,fine1),d0=DENSITY(layer0,fine0);
+  #ifdef ISLAND_FOLIAGE
+   vec4 background=accum;
+   float z=foliageZ(p),baseD=presentBase?texelFetch(baseDepth,bp,0).r:1.;
+   float bedZ=projectionMatrix[3][2]/(2.*baseD-1.+projectionMatrix[2][2]);
+   if(coastalResolveAir){
+    accum=vec4(0.);
+    if(patchBlend>0.&&baseD<1.)d0=foliagePatch(p,d0,bedZ,z);
+   }
+  #endif
   accum=overLayer(accum,d3);
   accum=overLayer(accum,d2);
   accum=overLayer(accum,d1);
   accum=overLayer(accum,d0);
+  #ifdef ISLAND_FOLIAGE
+   if(coastalResolveAir){
+    if(accum.a>.0001)accum.rgb=accum.a*foliageThroughAir(accum.rgb/accum.a,p,z);
+    accum+=background*(1.-accum.a);
+   }
+  #endif
   if(accum.a==0.)discard;
   float outDepth=presentBase?texelFetch(baseDepth,bp,0).r:0.;
   if(writeReedDepth){
@@ -134,7 +155,10 @@ const resolveFragment=`
      float nearZ=256.*rx/max(1e-5,1.-rx);
      float rd=clamp(.5+.5*(-projectionMatrix[2][2]+projectionMatrix[3][2]/max(.01,nearZ)),0.,1.);
     #endif
-    outDepth=presentBase?min(outDepth,rd):rd;
+    #ifdef ISLAND_FOLIAGE
+     if(coastalResolveAir)rd=.5+.5*(-projectionMatrix[2][2]+projectionMatrix[3][2]/max(.01,z));
+     #endif
+     outDepth=presentBase?min(outDepth,rd):rd;
    }
   }
   gl_FragDepth=outDepth;
@@ -185,7 +209,14 @@ export class ReedTransparency{
    }`,hasVertLight?{REED_LIGHT_VERT:1}:{},layerVert,{blendSrc:T.OneFactor,blendDst:T.OneFactor});
   const uniforms=Object.fromEntries(['baseColor','baseDepth','layer0','layer1','layer2','layer3','fine0','fine1','fine2','fine3','presentBase','writeReedDepth','reedRange'].map(k=>[k,{value:null}]));
   uniforms.baseScale={value:new T.Vector2(1,1)};
-  this.resolve=new T.ShaderMaterial({uniforms,defines,transparent:true,depthTest:true,depthFunc:T.AlwaysDepth,depthWrite:false,
+  const finishDefines={...defines};
+  if(this.coastal){
+   finishDefines.ISLAND_FOLIAGE=1;
+   for(const name of ['viewport','inverseProjection','cloudProjection','cloudDriftKm','marineShadow','marineAir','marineHorizon','hazeDensity','hazeColor','sunDirection','sunColor','coastalResolveAir'])
+    uniforms[name]=this.uniforms[name];
+   for(const name of ['patchBlend','detailDistance','pixelScale'])uniforms[name]={value:1};
+  }
+  this.resolve=new T.ShaderMaterial({uniforms,defines:finishDefines,transparent:true,depthTest:true,depthFunc:T.AlwaysDepth,depthWrite:false,
    vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:resolveFragment});
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   this.quad=new T.Mesh(g,this.resolve);this.quad.frustumCulled=false;
@@ -219,6 +250,14 @@ export class ReedTransparency{
   }
   const {range,far,layers,fine}=targets;
   u.reedWaterSide.value=side;u.reedUnderwater.value=underwater;
+  if(this.coastal){
+   const air=!!base&&side>0&&!underwater;
+   u.coastalResolveAir.value=air;
+   const finish=this.resolve.uniforms;
+   finish.patchBlend.value=air&&writeReedDepth&&w===base.width?(this.coastal.patchBlend??1):0;
+   finish.detailDistance.value=this.coastal.distance*.01;
+   finish.pixelScale.value=renderer.getPixelRatio();
+  }
   const solidSrc=base??out;
   u.reedSolidDepth.value=solidSrc?.depthTexture??null;u.hasReedSolidDepth.value=!!u.reedSolidDepth.value;
   if(solidSrc?.depthTexture)u.reedSolidDepthScale.value.set(solidSrc.width/w,solidSrc.height/h);

@@ -504,6 +504,7 @@ export function coastalSkyMaterial(uniforms = {}) {
      // zero paints vertical streaks into the gap beyond the water plane.
      float elevated=smoothstep(35.,1200.,cameraPosition.y);
      float veil=smoothstep(-.008-.032*elevated,.065*elevated,d.y);
+     veil=mix(veil,1.,cloudBelow);
      atmosphere=mix(vec4(0.,0.,0.,1.),atmosphere,veil);
      col=mix(hazeColor,col,veil);
     #endif

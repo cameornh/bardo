@@ -1,6 +1,7 @@
 export const beachControls=`<fieldset><legend>Rendering</legend>
  <label>Resolution <output id="studio-pixels"></output><input type="range" id="studio-resolution" min="10" max="125" step="1" title="Percentage of the displayed width and height"></label>
  <label>LOD distance <output id="studio-lod-value"></output><input type="range" id="studio-lod" min="25" max="500" step="1" title="Higher values retain more detail at distance. Above 100% can be expensive."></label>
+ <label>Foliage blend <output id="studio-patch-value">100%</output><input type="range" id="studio-patch-blend" min="0" max="175" value="100" step="5"></label>
  <button id="studio-lod-auto" type="button">Auto LOD</button>
 </fieldset>`;
 
@@ -35,6 +36,8 @@ export function bindBeachDetail($,view){
    }
   }
  };
+ const patch=$('patch-blend');
+ if(patch)patch.oninput=()=>{settings.patchBlend=patch.valueAsNumber/100;$('patch-value').textContent=patch.value+'%';};
  function show(selected=false){
   lod.value=settings.distance;
   $('lod-value').textContent=lod.value+'%'+(settings.automatic?' · measuring':selected?' · auto':'');

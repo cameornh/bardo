@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Shell Island aerial rendering</title>
+<style>
+#asset-studio{display:block!important;position:absolute;left:-1000px;height:auto!important}
+#asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+#asset-studio .studio-viewport{width:600px;height:350px}
+body:has(#compares){height:auto;overflow:auto!important;background:#21272b;color:white;font:14px system-ui}
+#compares{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:8px;max-width:1400px}
+figure{margin:0}img{width:100%;display:block}figcaption{padding:.4em}
+</style>
+<button>Compare aerial rendering</button><output id="report"></output><section id="compares"></section>
+<script type="module" src="./studio-aerial-continuity.js"></script>

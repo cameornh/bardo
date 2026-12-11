@@ -1,4 +1,4 @@
-import {cloudShadowGLSL,cloudSkyGLSL} from './coastal-clouds.js';
+import {aerialVeilGLSL,cloudShadowGLSL,cloudSkyGLSL} from './coastal-clouds.js';
 import {shoreFrameGLSL} from './shore-break-view.js';
 import {BreakingGrid,breakerVertex} from './breaking-grid.js';
 import {scoopProfile} from './ocean.js';
@@ -26,7 +26,7 @@ export class OceanView{
   this.foamTexture=waveTexture();this.breakingTexture=waveTexture();
   fillFoamDetail(this.foamTexture.image.data,N);
   this.uniforms={environment,islandHorizon:{value:false},
-   coastalSolarY:{value:1},marineShadow:{value:null},cloudDriftKm:{value:new THREE.Vector2()},moonDir:{value:new THREE.Vector3()},moonParams:{value:new THREE.Vector4()},marineSun:{value:new THREE.Vector3()},marineFlash:{value:0},marineSkyShift:{value:new THREE.Vector2()},marineSky:{value:null},marineMirrorDepth:{value:null},marineHorizon:{value:new THREE.Color()},marineZenith:{value:new THREE.Color()},
+   coastalSolarY:{value:1},marineShadow:{value:null},cloudDriftKm:{value:new THREE.Vector2()},moonDir:{value:new THREE.Vector3()},moonParams:{value:new THREE.Vector4()},marineSun:{value:new THREE.Vector3()},marineFlash:{value:0},cloudBelow:{value:0},marineSkyShift:{value:new THREE.Vector2()},marineSky:{value:null},marineMirrorDepth:{value:null},marineHorizon:{value:new THREE.Color()},marineZenith:{value:new THREE.Color()},
    windWhitecaps:{value:0},foamHistory:{value:this.foamTexture},breakingCoverage:{value:this.breakingTexture},seaLife:{value:new THREE.Vector4()},surfaceDrift:{value:new THREE.Vector2()},
    sunDirection:sunDirection??{value:new THREE.Vector3(-.6,1,.5).normalize()},
    sunColor:sunColor??{value:new THREE.Color(1.1,1.02,.88)},
@@ -68,7 +68,7 @@ export class OceanView{
     #endif
     vec4 clip=projectionMatrix*viewMatrix*vec4(surface,1.);
     gl_Position=finiteBed&&!islandHorizon?clip:vec4(clip.xy,min(clip.z,clip.w*.9999997),clip.w);}`,
-   fragmentShader:'#define MARINE_ENVIRONMENT\n'+wave+lighting+medium+cloudSkyGLSL+cloudShadowGLSL+'uniform float coastalSolarY;\n'+interfaceOptics+coastalRippleOptics+coastalSeaOptics+`varying vec3 surface;
+   fragmentShader:'#define MARINE_ENVIRONMENT\n'+wave+lighting+medium+aerialVeilGLSL+cloudSkyGLSL+cloudShadowGLSL+'uniform float coastalSolarY;\n'+interfaceOptics+coastalRippleOptics+coastalSeaOptics+`varying vec3 surface;
    uniform bool islandHorizon;uniform vec4 ecoWater,weatherWater;
    uniform float hazeDensity;
    varying vec3 dxOffset,dzOffset;
@@ -142,7 +142,7 @@ export class OceanView{
     }
     // Blend only the very long atmospheric sight paths into the sky at the horizon.
     float haze=1.-exp(-path*(coastalWater.x>.5?.00020*max(1.,hazeDensity):.000085));
-    if(islandHorizon&&finiteBed)haze=mix(haze,1.,smoothstep(4800.,9800.,path));
+    if(islandHorizon&&finiteBed)haze=mix(mix(haze,1.,smoothstep(4800.,9800.,path)),aerialVeil(path,hazeDensity),smoothstep(60.,640.,cameraPosition.y));
     gl_FragColor=vec4(mix(radiance,skyColor,haze),1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>

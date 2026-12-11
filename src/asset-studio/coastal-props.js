@@ -1,3 +1,4 @@
+import {aerialVeilGLSL} from './coastal-clouds.js';
 import {waterDetail,WATER_REACH} from './coastal-water-column.js';
 import {pixelScale,reduceProps} from './gaussian-budget.js';
 import {SettledEdits} from './settled-edits.js';
@@ -1246,7 +1247,7 @@ const propEcoGLSL = /* glsl */`
   }
  }`;
 
-const propsVertex = benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* glsl */`
+const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* glsl */`
  attribute float bedShift;attribute vec4 propCenter,propColor;
  attribute vec3 propAxisA,propAxisB,propAxisC;
  uniform vec2 viewport;
@@ -1319,7 +1320,11 @@ const propsVertex = benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* 
    vDustHeight=(coated||vFinish<0.)?vec2(bedGap+dot(vEyeLocal.xyz,bedAxes),dot(vRayLocal,bedAxes)):vec2(2.,0.);
    vSurfNorm=coated?gradients*vEyeLocal.xyz:C/max(1.e-9,lC);
    vDomeNormal=coated?gradients*vRayLocal:vec3(0.);
-   vHaze=1.-exp(-dist*.00028*max(1.,hazeDensity));
+   #ifdef ISLAND_AERIAL
+    vHaze=gaussianAerialVeil(dist,hazeDensity);
+   #else
+    vHaze=1.-exp(-dist*.00028*max(1.,hazeDensity));
+   #endif
    uvG=vec2(0.);vFrontOffset=vec3(0.);
    gl_Position=vec4(ndc,0.,1.);return;
   }
@@ -1342,7 +1347,11 @@ const propsVertex = benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* 
   // A round living axis has continuous shading across internodes.
   float living=step(1.,benthicStroke.w);
   vSurfNorm=normalize(mix(vSurfNorm,vec3(0.,1.,0.),living*.45));
-  vHaze=1.-exp(-length(cameraPosition-worldPos)*.00028*max(1.,hazeDensity));
+  #ifdef ISLAND_AERIAL
+   vHaze=gaussianAerialVeil(length(cameraPosition-worldPos),hazeDensity);
+  #else
+   vHaze=1.-exp(-length(cameraPosition-worldPos)*.00028*max(1.,hazeDensity));
+  #endif
   vDustHeight=(coated||vFinish<0.)?vec2(bedGap+dot(sCoord,bedAxes),dot(front,bedAxes)):vec2(2.,0.);
   // Coated wood is solid. Evaluate its rounded surface at the same point used
   // for pigment, depth and illumination. Other marks keep their authored normal.
@@ -1629,6 +1638,7 @@ export class CoastalPropsView {
    transparent: false,
    depthWrite: true,
    side: T.DoubleSide,
+   defines: view.beachDetail?{ISLAND_AERIAL:1}:{},
    vertexShader: propsVertex,
    fragmentShader: makeFrag(true)
   });
@@ -1637,6 +1647,7 @@ export class CoastalPropsView {
    transparent: true,
    depthWrite: false,
    side: T.DoubleSide,
+   defines: view.beachDetail?{ISLAND_AERIAL:1}:{},
    vertexShader: propsVertex,
    fragmentShader: makeFrag(false)
   });

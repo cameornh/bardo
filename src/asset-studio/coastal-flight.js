@@ -1,5 +1,6 @@
 import {densityGLSL,sunDepthGLSL} from './coastal-clouds.js';
 import {CLOUD_PERIOD} from './coastal-air.js';
+import {cloudLatitudeGLSL} from './cloud-panorama.js';
 
 // Signed ray vs. an altitude interval, in km. Keep horizontal paths finite.
 export function cloudInterval(y,dy,base,depth,limit){
@@ -19,6 +20,8 @@ export const flightFragment=`
  uniform vec3 skyHorizon,skyZenith,sunColor,sunDirection;
  uniform float solarDaylight;
  #ifdef ISLAND_TWILIGHT
+ ${cloudLatitudeGLSL}
+ uniform sampler2D marineSky;
  uniform vec4 twilightProfile;uniform vec3 solarDirection;
  #endif
  ${densityGLSL}
@@ -36,9 +39,28 @@ export const flightFragment=`
   vec3 eye=cameraPosition*.001;
   eye.y-=marineAir.w*.001;eye.xz-=cloudDriftKm;
   float limit=d>=1.?24.:min(24.,length(v.xyz)*.001/max(.000001,v.w));
+  #ifdef ISLAND_TWILIGHT
+   float remote=0.;
+   if(cloudBelow>0. && d<1. && ray.y<0.){
+    vec4 farView=inverseProjection*vec4(0.,0.,1.,1.);
+    float farFraction=(v.z*farView.w)/(farView.z*v.w);
+    // Far ocean/terrain vertices share the same clamped depth. Recover
+    // the low surface crossing instead of truncating the march at 10 km.
+    float farSurface=smoothstep(.85,.945,farFraction);
+    limit=mix(limit,clamp(-eye.y/ray.y,limit,24.),farSurface*cloudBelow);
+    // Keep the local deck at screen resolution even when its receiver
+    // is remote. Overlap with the curved, coarsely sampled continuation.
+    float top=cloudLayer.x+.62*cloudLayer.y;
+    float cloudKm=max(0.,eye.y-top)/max(.00001,-ray.y);
+    remote=cloudBelow*farSurface*smoothstep(8.,20.,cloudKm);
+   }
+  #endif
   vec3 background=texture2D(image,uv).rgb;
   float elevated=smoothstep(35.,1200.,cameraPosition.y);
   float skyWeight=d>=1.?smoothstep(-.008-.032*elevated,.065*elevated,ray.y):0.;
+  #ifdef ISLAND_TWILIGHT
+   if(d>=1.)skyWeight=mix(skyWeight,1.,cloudBelow);
+  #endif
   float mu=dot(ray,sunDirection);
   float phase=.58+.17*(1.+mu*mu)+.16/pow(max(.095,1.49-1.4*mu),1.15);
   vec3 sum=vec3(0.);float trans=1.;
@@ -90,6 +112,15 @@ export const flightFragment=`
    }
   }
   vec3 c=mix(sum+background*trans,background,skyWeight);
+  #ifdef ISLAND_TWILIGHT
+   // The distant terrain and sea project onto the far plane. Their depth
+   // no longer measures the length of the cloud column in front of them.
+   if(remote>0.){
+     vec2 dir=vec2(atan(ray.z,ray.x)/6.2831853+.5,cloudLatitude(asin(ray.y)));
+     vec4 column=textureLod(marineSky,dir,0.);
+     c=mix(c,column.rgb+column.a*background,remote);
+   }
+  #endif
   if(studioHeadlamp.w>0.){
    float cone=smoothstep(.895,.978,dot(ray,studioHeadlamp.xyz));
    float ext=marineAir.x*exp(-max(0.,eye.y)/1.15)+marineAir.y*exp(-max(0.,eye.y)/marineAir.z)+condensate(eye)*cloudExtinction;

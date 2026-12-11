@@ -1,6 +1,6 @@
 import {CoastalStars} from './coastal-stars.js';
 import {coastalGroundAxis,sampleSandPchip,PATCH_SUBDIVISIONS} from './coastal-ground-contact.js';
-import {CoastalCloudVolume,cloudShadowGLSL,cloudSkyGLSL} from './coastal-clouds.js';
+import {CoastalCloudVolume,aerialVeilGLSL,cloudShadowGLSL,cloudSkyGLSL} from './coastal-clouds.js';
 import * as T from 'three';
 import {REED_TILE,wetlandGLSL,coastalFieldsGLSL} from './wetland.js';
 import {reedFamily,instancedReed} from './reed-stand.js';
@@ -285,7 +285,7 @@ export class WetlandView{
      }
      standCover=0.;`)
     .replace('if(granular){',isPatch?'if(false){':'if(granular){'),
-   fragmentShader:(isPatch?'#define SAND_PATCH\n':'')+wetlandGLSL+reflectedSurfaceClip+cloudShadowGLSL+cloudSkyGLSL+'uniform vec3 marineHorizon,marineZenith;\n'+coastalCausticReceiver+coastalSedimentGLSL+habitat+'varying vec2 duneSlope;\nuniform vec4 coastalClimateA,coastalClimateB,ecoStateA,ecoStateB,weatherA;\nuniform int coastalOverlay;\nuniform float hazeDensity;\nuniform bool sandPatchActive;\n'+(view.beachDetail?'uniform vec4 ecoFloraA,ecoFloraB;\n'+ecoFloraGLSL:'')+bed.fragmentShader
+   fragmentShader:(isPatch?'#define SAND_PATCH\n':'')+wetlandGLSL+reflectedSurfaceClip+cloudShadowGLSL+cloudSkyGLSL+aerialVeilGLSL+'uniform vec3 marineHorizon,marineZenith;\n'+coastalCausticReceiver+coastalSedimentGLSL+habitat+'varying vec2 duneSlope;\nuniform vec4 coastalClimateA,coastalClimateB,ecoStateA,ecoStateB,weatherA;\nuniform int coastalOverlay;\nuniform float hazeDensity;\nuniform bool sandPatchActive;\n'+(view.beachDetail?'uniform vec4 ecoFloraA,ecoFloraB;\n'+ecoFloraGLSL:'')+bed.fragmentShader
     .replace('pigmentFlecks(p,vec3(0,1,0),fleckAmount,base);','')
     .replace(`if(granular){\n   const float d=${sandGradD};\n   float fade=1.-smoothstep(25.,65.,length(cameraPosition.xz-p.xz));\n   vec2 sSlope=vec2(sandHeight(p.xz-vec2(d,0))-sandHeight(p.xz+vec2(d,0)),sandHeight(p.xz-vec2(0,d))-sandHeight(p.xz+vec2(0,d)))/(2.*d);\n   vec2 lSlope=localSurface(p.xz).yz;\n   n=normalize(vec3((sSlope.x+lSlope.x)*fade,1.,(sSlope.y+lSlope.y)*fade));\n  }`,`vec2 sSlope=vec2(0.);float fade=0.;
   if(granular){
@@ -431,7 +431,7 @@ export class WetlandView{
       lit=mix(lit,coastalFieldRamp(v)*(.85-.32*contour),.82);
      }
      #ifdef ISLAND_HORIZON
-      lit=mix(lit,hazeColor,smoothstep(4500.,9600.,camDist));
+      lit=mix(lit,hazeColor,aerialVeil(camDist,hazeDensity));
      #endif
      vec3 groundColor=lit;`)});
   this.terrain=makeTerrainMaterial(false);
