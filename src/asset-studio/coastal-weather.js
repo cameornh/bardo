@@ -2,9 +2,10 @@
 // precipitation hydrology, procedural 3D forked lightning + thunder stimuli,
 // and GPU WebGL 2 rain/mist/lightning rendering for Shell Island Beach (30.13°N).
 import * as T from 'three';
+import {advanceCloudLayers} from './coastal-cloud-evolution.js';
 import {moistureAt,moistureField} from './coastal-cloud-field.js';
 import {
- DEFAULT_COASTAL_CLIMATE,
+ DEFAULT_COASTAL_CLIMATE,solarDeclination,seasonalRegime,
  INLAND_DIR_X,
  INLAND_DIR_Z,
  ALONG_DIR_X,
@@ -157,7 +158,8 @@ function boltEnvelope(age, duration) {
 }
 
 export class CoastalWeatherSim {
- constructor(seed = 2187) {
+ constructor(seed = 2187,{evolvingClouds=false}={}) {
+  this.evolvingClouds=evolvingClouds;
   this.reset(seed, 'steady');
  }
 
@@ -169,6 +171,7 @@ export class CoastalWeatherSim {
   this.phaseLabel = 'Manual steady';
   this.weatherClock = 0;
   this.synopticHours = 0;
+  this.cloudLayers=null;
   this.airXKm = this.airZKm = 0;
   this.moisture = moistureField(this.seed);
   this.regimeHours = 0;
@@ -233,6 +236,7 @@ export class CoastalWeatherSim {
   if (!changed) return;
   this.regimeHours = 0;
   if (m === 'steady') {
+   this.cloudLayers=null;
    this.regime = 'fair';
    this.phaseLabel = 'Manual steady';
    this.lightningRatePerMin = 0;
@@ -677,6 +681,17 @@ export class CoastalWeatherSim {
   this.windHeading = this.windSpeed > 0.05 ? Math.atan2(this.wz, this.wx) / DEG : bHdg;
   this.windTurbulence = lerp(this.windTurbulence, tgtTurb, resp);
 
+  if(this.evolvingClouds){
+   const lat=c.latitude*DEG,decl=solarDeclination(c.dayOfYear);
+   const solarY=Math.sin(lat)*Math.sin(decl)+Math.cos(lat)*Math.cos(decl)*Math.cos((c.solarHour-12)*15*DEG);
+   const seaC=seasonalRegime(c.dayOfYear,this.targetAirTemp).waterTempC;
+   // Use the synoptic background for convergence rather than feeding the
+   // locally generated breeze back into its own forcing.
+   const onshoreMs=bSpd*(Math.cos(bRad)*INLAND_DIR_X+Math.sin(bRad)*INLAND_DIR_Z);
+   this.cloudLayers=advanceCloudLayers(this.cloudLayers,synDtHours,{solarY,airC:this.targetAirTemp,
+    seaC,onshoreMs,windMs:bSpd,rain:this.rainIntensity,regime:this.regime});
+  }
+
   // Surface beach-sand wetting accumulation & drainage/evaporation
   const wetGain = (this.rainRateMmHr / 14) * 0.72 + this.fogDensity * 0.04;
   const wetLoss = (1 - 0.85 * clamp(this.rainIntensity, 0, 1)) * 0.042 * clamp(0.65 + 0.035 * Math.max(0, c.airTemperature) + 0.03 * this.windSpeed, 0.4, 2.2);
@@ -697,6 +712,7 @@ export class CoastalWeatherSim {
    mode: this.mode,
    regime: this.regime,
    phaseLabel: this.phaseLabel,
+   ...(this.cloudLayers?{cloudLayers:{...this.cloudLayers}}:{}),
    pressureHpa: +this.pressureHpa.toFixed(2),
    barometricSurgeM: +this.barometricSurgeM.toFixed(3),
    rainRateMmHr: +this.rainRateMmHr.toFixed(1),

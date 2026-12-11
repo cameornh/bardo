@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Shell Island cloud formation and dissipation</title>
+<style>
+#asset-studio{display:block!important;height:auto!important;position:absolute;left:-900px}
+#asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+#asset-studio .studio-viewport{width:560px;height:320px}
+body:has(#clouds){overflow:auto!important;height:auto;color:#e0e4e6;background:#21272b;font:14px system-ui}
+#clouds{display:grid;grid-template-columns:repeat(auto-fit,minmax(285px,1fr));gap:10px;max-width:1200px}
+figure{margin:0}img{display:block;width:100%}figcaption{padding:.4em 0}
+</style>
+<button id="run">Compare coastal clouds</button> <output id="report"></output>
+<main id="clouds"></main><script type="module" src="./studio-cloud-evolution.js"></script>

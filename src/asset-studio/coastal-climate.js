@@ -72,13 +72,16 @@ export function normalizeClimate(climate) {
 // Spencer (1971) solar declination + Kasten & Young (1989) optical air mass.
 // Geographic compass alignment: inland cross-shore (0.422618, 0.906308) points NNE
 // (~25° E of true North), so the open Gulf lies SSW.
+export function solarDeclination(day){
+ const gamma=TAU*(day-1)/365;
+ return 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma)
+  - 0.006758 * Math.cos(2 * gamma) + 0.000907 * Math.sin(2 * gamma)
+  - 0.002697 * Math.cos(3 * gamma) + 0.00148 * Math.sin(3 * gamma);
+}
 export function solarGeometry(climate = DEFAULT_COASTAL_CLIMATE, weather = null) {
  const c = normalizeClimate(climate);
  const lat = c.latitude * DEG;
- const gamma = TAU * (c.dayOfYear - 1) / 365;
- const decl = 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma)
-  - 0.006758 * Math.cos(2 * gamma) + 0.000907 * Math.sin(2 * gamma)
-  - 0.002697 * Math.cos(3 * gamma) + 0.00148 * Math.sin(3 * gamma);
+ const decl = solarDeclination(c.dayOfYear);
  const hourAngle = 15 * (c.solarHour - 12) * DEG;
  const sinEl = clamp(Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(hourAngle), -1, 1);
  const el = Math.asin(sinEl);
@@ -106,7 +109,7 @@ export function solarGeometry(climate = DEFAULT_COASTAL_CLIMATE, weather = null)
   const clearBeam = i0 * Math.exp(-0.105 * 3.2 * Math.pow(airMass, 0.85));
   clearNormalWm2 = clearBeam;
   const clearDiff = i0 * sinEl * (0.09 + 0.06 * (1 - Math.exp(-0.18 * airMass)));
-  const column = coastalAirColumn(c,sinEl,c.prevailingWindSpeed,weather);
+  const column = coastalAirColumn(c,sinEl,c.prevailingWindSpeed,weather,weather?.cloudLayers?seasonalRegime(c.dayOfYear,c.airTemperature).waterTempC:undefined);
   const flux = partitionDaylight(clearBeam*sinEl,clearDiff,sinEl,column);
   directWm2 = flux.direct;
   diffuseWm2 = flux.diffuse;

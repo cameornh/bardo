@@ -9,9 +9,12 @@ export function partitionDaylight(clearDirect,clearDiffuse,sinElevation,column){
  const covered=f*f*(3-2*f);
  const tau=column.extinction*column.depth*.46;
  const intercepted=covered*(1-Math.exp(-tau/Math.max(.065,sinElevation)));
- const direct=clearDirect*(1-intercepted);
+ // Mean optical depth of the extra ice veil over the unobstructed sky.
+ // Its directional pattern is sampled separately by the cloud shadow map.
+ const iceLoss=column.remnantIce ? (1-intercepted)*-Math.expm1(-.17*column.remnantIce/Math.max(.13,sinElevation)) : 0;
+ const direct=clearDirect*(1-intercepted-iceLoss);
  const skylight=clearDiffuse*((1-covered)+covered/(1+.20*tau));
- const scattered=clearDirect*intercepted*.68/(1+.21*tau);
+ const scattered=clearDirect*intercepted*.68/(1+.21*tau)+clearDirect*iceLoss*.62;
  return {direct,diffuse:skylight+scattered,scattered};
 }
 

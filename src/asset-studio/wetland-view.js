@@ -451,7 +451,7 @@ export class WetlandView{
   Object.assign(this.props.uniforms,this.sunCaustics.uniforms);
   this.ecology=new CoastalEcologySim();
   this.props.ecology=this.ecology;
-  this.weather=new CoastalWeatherSim(2187);
+  this.weather=new CoastalWeatherSim(2187,{evolvingClouds:!!view.beachDetail});
   this.fauna=new CoastalFaunaView(view,lighting+coastalCausticReceiver);
   Object.assign(this.fauna.uniforms,this.sunCaustics.uniforms);
   this.weatherView=new CoastalWeatherView(view.oceanView?.effectsScene??view.scene,view.oceanView?.uniforms??view.uniforms,this.uniforms,lighting);

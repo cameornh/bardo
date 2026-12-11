@@ -1,3 +1,4 @@
+import {evolveCloudColumn} from './coastal-cloud-evolution.js';
 // Marine boundary layer. Distances in kilometres, extinction in inverse km.
 // Annual precipitation is a climate normal. Only instantaneous rain contributes
 // to the low-level extinction and frontal cloud terms.
@@ -45,11 +46,11 @@ export function coastalAirColumn(c, solarElevation, windSpeed, weather, seaTempe
  const iceHeight=Math.max(7.6,middleHeight+2.7);
  const middleCover=cover*unit(.15+.32*(1-warm)+.48*frontal+.19*rain+.25*rh);
  const iceCover=cover*unit(.33+.55*convective+.34*frontal);
- return {dewPoint,sst,base,depth,convective,cover,middleHeight,iceHeight,middleCover,iceCover,
+ return evolveCloudColumn({dewPoint,sst,base,depth,convective,cover,middleHeight,iceHeight,middleCover,iceCover,
   regional:horizonWeather(weather,rh,warm,liveWeather?cover:c.cloudCover),
   haze:.010+.071*rh**4+.07*rain,
   fog:9*fog*fog, fogHeight:.018+.095*fog+.004*Math.min(15,windSpeed),
-  extinction:4.5+2*cover+4*rain, seaLevel:c.seaLevelOffset};
+  extinction:4.5+2*cover+4*rain, seaLevel:c.seaLevelOffset},liveWeather?.cloudLayers,liveWeather?.regime);
 }
 
 // A seeded periodic volume with independent length scales. Smooth cubic
@@ -113,10 +114,10 @@ export function cloudDensity(data,c,x,y,z){
 }
 export const CLOUD_SHADOW_STEPS=14;
 export function cloudTransmission(data,c,x,z,sun){
- if(sun[1]<=0||c.cover<=0)return 1;
+ if(sun[1]<=0||!(c.cover>0||c.middleCover>0||c.iceCover>0))return 1;
  const sy=Math.max(.065,sun[1]),ds=c.depth/(CLOUD_SHADOW_STEPS*sy);
  let tau=0;
- for(let i=0;i<CLOUD_SHADOW_STEPS;i++){
+ for(let i=0;c.cover>0&&i<CLOUD_SHADOW_STEPS;i++){
   const h=c.base+(i+.5)*ds*sy;
   tau+=cloudDensity(data,c,x+h*sun[0]/sy,h,z+h*sun[2]/sy)*ds;
  }
