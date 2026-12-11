@@ -1,4 +1,5 @@
-import {bindBeachDetail,beachControls} from './beach-detail.js';
+import {bindDepthUnion,depthUnionControls} from './scene-depth-union.js';
+import {bindBeachDetail,beachRenderingControls} from './beach-detail.js';
 import {StudioClock} from './studio-clock.js';
 import {LightningHeat} from './lightning-heat.js';
 import {phaseOffsetDeg} from './coastal-astronomy.js';
@@ -49,7 +50,9 @@ import * as THREE from 'three';
 import './style.css';
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const poseInputs=()=>['position','rotation','scale'].map((key)=>`<label>${key==='rotation'?'Rotation (°)':key==='position'?'Position (m)':'Scale'}<span class="studio-vector">${['X','Y','Z'].map((axis,i)=>`<input aria-label="${key} ${axis}" data-pose="${key}" data-axis="${i}" type="number" step="${key==='rotation'?1:.05}" ${key==='scale'?'min=".01" max="100"':''}>`).join('')}</span></label>`).join('');
-export async function startStudioApp(boot={mark(){},finish(){},fail:console.error},{store,cpuOnly=false,curves=true,testId=new URLSearchParams(location.search).get('test')}={}){
+export async function startStudioApp(boot={mark(){},finish(){},fail:console.error},session){
+ // Snapshot harnesses supply their own options. The normal studio uses the live finish.
+ let {store,cpuOnly=false,curves=true,sceneUnion=session===undefined,testId=new URLSearchParams(location.search).get('test')}=session??{};
  const baseTest=studioTests.find(t=>t.id===testId)||studioTests[0];
  const params=new URLSearchParams(location.search),rawSeed=params.get('seed');
  const test=baseTest.selectSpace?{...baseTest,...baseTest.selectSpace(params.get('space'))}:baseTest;
@@ -59,7 +62,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  <header><label class="studio-test-label">Studio test<select id="studio-test">${studioTests.map(t=>'<option value="'+t.id+'">'+t.name+'</option>').join('')}</select></label><select id="studio-mode" aria-label="Workspace"><option value="world">World · place assets</option><option value="asset">Asset · sculpt / paint / animate</option></select><button id="studio-full-pause" aria-pressed="false" aria-keyshortcuts="P" title="Freeze or resume the entire scene (P)">Pause all</button><button id="studio-controls" aria-expanded="true">Hide controls</button><button id="studio-undo">Undo</button><button id="studio-redo">Redo</button><button id="studio-save">Save locally</button><button id="studio-export">Export library</button><button id="studio-import">Import library</button><input id="studio-file" type="file" accept="application/json,.json" hidden></header>
  <section class="studio-viewport"><canvas id="studio-canvas" aria-label="Asset studio 3D viewport" tabindex="0"></canvas><span id="studio-crosshair" aria-hidden="true" hidden>+</span><span id="studio-hover-material" hidden></span><div id="studio-hint">Left: active tool · right drag: orbit · middle drag: pan · wheel: zoom · F: frame placements</div>${sculptToolbar}<div class="studio-readouts"><div id="studio-notice" role="status" aria-live="polite"></div><div id="studio-comparison"></div><div id="studio-rates"></div></div></section>
  <aside>
- ${test.id==='wetland'?beachControls:''}
+ ${test.id==='wetland'?beachRenderingControls(sceneUnion):''}
  <fieldset id="studio-optics-panel"><legend>Light and reflections</legend>
  <label ${test.lightStudy?'hidden':''}>Surface<select id="studio-optic-mode" ><option value="shell">Polished shell</option><option value="strokes">Gaussian rays</option></select></label>
  <label><input type="checkbox" id="studio-headlamp">Camera light</label>
@@ -72,6 +75,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  </div>
  <label>Bounce gain <output id="studio-gain-label"></output><input type="range" id="studio-gain" min="0" max="50" step=".1" value="3"></label>
  <small id="studio-optic-info"></small></fieldset>
+ ${sceneUnion?depthUnionControls:''}
  ${screenBlendControls}
  <fieldset><legend>Sound</legend><label class="studio-check"><input id="studio-sound" type="checkbox" checked> Enable studio sound</label><label>Volume<input id="studio-volume" type="range" min="0" max="100" step="1" value="60"></label><output id="studio-sound-status" aria-live="polite"></output>${test.auditions?`<div id="studio-auditions">${test.spaces?'<label>Listening space<select id="studio-space">'+test.spaces.map(s=>'<option value="'+s.id+'">'+escape(s.name)+'</option>').join('')+'</select></label>':''}<div class="studio-audition-buttons">${test.auditions.map(({label})=>'<button type="button">'+escape(label)+'</button>').join('')}</div><output id="studio-audition-result" aria-live="polite"></output></div>`:''}</fieldset>
  <fieldset><legend>Asset library</legend><label>Asset<select id="studio-assets"></select></label><div class="studio-row"><button id="studio-new">New</button><button id="studio-copy-asset">Duplicate</button><button id="studio-edit">Edit asset</button></div><label id="studio-view-preset-row" hidden>Frame from<select id="studio-view-preset"><option value="">Current angle</option><option value="threeQuarter">Three-quarter</option><option value="front">Front</option><option value="side">Side</option><option value="top">Top</option></select></label><label>Name<input id="studio-asset-name" maxlength="100"></label><details id="studio-stage"><summary>Stage placement</summary><label>Uniform size (×)<input id="studio-stage-size" type="number" step=".05" min=".01" max="100" value="1"></label>${['offset','rotation'].map(kind=>'<label>'+(kind==='offset'?'Offset from placement point (m)':'Orientation (°)')+'<span class="studio-vector">'+['X','Y','Z'].map(axis=>'<span class="studio-stage-axis"><small>'+axis+'</small><input type="number" aria-label="Stage '+kind+' '+axis+'" id="studio-stage-'+kind+axis+'" step="'+(kind==='offset'?'.1':'1')+'" value="0"></span>').join('')+'</span></label>').join('')}</details><div class="studio-row"><button id="studio-place">Place selected asset</button><button id="studio-frame">Frame placements</button></div><div class="studio-row"><button id="studio-export-asset">Export asset</button><button id="studio-import-asset">Add from file</button><input id="studio-asset-file" type="file" accept="application/json,.json" hidden></div>${familyControls}<small id="studio-library-note">Edits update all placements of an asset. Duplicate it for an independent version.</small></fieldset>
@@ -93,6 +97,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(library.world.instances.length){selectedAsset=library.world.instances[0].assetId;selectedPart=currentAsset().parts[0].id;}
  const begin=()=>{resetPhysics();history.push(library);};
  const view=new StudioView($('canvas'),(object,transient)=>{if(!object)return;const pose=currentPose();if(!pose)return;if(mode==='asset'){const pivot=new THREE.Vector3(...currentPart().pivot),p=pivot.clone().multiply(object.scale).applyQuaternion(object.quaternion);pose.position=object.position.clone().sub(pivot).add(p).toArray();}else pose.position=object.position.toArray();pose.rotation=[object.rotation.x,object.rotation.y,object.rotation.z].map(x=>x*180/Math.PI);pose.scale=object.scale.toArray().map(x=>Math.max(.01,Math.min(100,x)));if(mode==='asset')object.matrix.copy(partMatrix(pose,currentPart().pivot));syncPose();if(!transient)changed(false);},begin,{liveStudio:true}),baker=new Baker(backend,{incremental:true});
+ if(sceneUnion)view.sceneUnionSettings=bindDepthUnion($,test.id==='wetland');
  bindScreenBlend(view,$,params);
  $('headlamp').onchange=()=>{view.headlamp=$('headlamp').checked;};
  const optics=$('optic-mode'),bounce=$('bounce');

@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Shell Island scene depth union</title>
+<style>
+#asset-studio{display:block!important;position:absolute;left:-1200px;height:auto!important}
+#asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+#asset-studio .studio-viewport{width:600px;height:350px}
+body:has(#comparison){background:#20262a;color:#edf1f1;font:15px system-ui;height:auto;overflow:auto!important;margin:1em}
+#comparison{max-width:1280px}#pairs{display:grid;grid-template-columns:1fr 1fr;gap:8px}img{width:100%;display:block}
+figure{margin:4px 0}figcaption{padding:4px}output{display:block;padding:.5em 0;white-space:pre-line}
+</style>
+<section id="comparison"><button id="run">Compare scene depth union</button><output id="report"></output><div id="pairs"></div></section>
+<script type="module" src="./studio-depth-union.js"></script>
