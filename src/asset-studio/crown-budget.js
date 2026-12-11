@@ -10,7 +10,7 @@ export function crownSource(g,seasonal=false){
   const A=new T.Vector3().fromBufferAttribute(a.along,i);
   const B=new T.Vector3().fromBufferAttribute(a.sideways,i);
   const C=new T.Vector3().crossVectors(A,B).setLength(B.length()*a.foliageOptics.getZ(i));
-  rows.push({cx:a.position.getX(i),cy:a.position.getY(i),cz:a.position.getZ(i),
+  rows.push({part:a.skin.getW(i),cx:a.position.getX(i),cy:a.position.getY(i),cz:a.position.getZ(i),
    ax:A.x,ay:A.y,az:A.z,bx:B.x,by:B.y,bz:B.z,nx:C.x,ny:C.y,nz:C.z,
    r:a.tint.getX(i),g:a.tint.getY(i),b:a.tint.getZ(i),rough:a.foliageOptics.getY(i),
    trans:a.foliageOptics.getX(i),season:a.foliageOptics.getW(i),density:1,soft:0});
@@ -89,18 +89,21 @@ export function writeCrownCuts(g,rows){
  const a=g.attributes;
  let j=0;
  while(j<count){
-  const batch=rows[j]._cut;
+  // The hierarchy inherits the dominant stroke's part. Pose slots are
+  // per site, never cached on the shared template. Zero means rest pose.
+  const batch=rows[j]._cut,base=rows[j]._windBase;
+  const sign=rows[j]._worldPose?-1:1;
   rows[j]._cut=undefined;
   for(const cut of batch.layers??[batch]){
    const gain=cut.nodes?1:cut.widthGain;
    for(const e of cut){
-    a.leafRoot.setXYZW(j,e.cx,e.cy,e.cz,-1);
+    a.leafRoot.setXYZW(j,e.cx,e.cy,e.cz,base!=null&&e.fromPart!=null?base+e.fromPart:-1);
     a.along.setXYZ(j,e.ax,e.ay,e.az);
     a.sideways.setXYZ(j,e.bx*gain,e.by*gain,e.bz*gain);
     a.tint.setXYZ(j,e.r,e.g,e.b);
     const ratio=Math.sqrt((e.nx*e.nx+e.ny*e.ny+e.nz*e.nz)/Math.max(1e-10,e.bx*e.bx+e.by*e.by+e.bz*e.bz));
     a.foliageOptics.setXYZW(j,e.trans,e.rough,Math.min(1,ratio),e.season);
-    a.skin.setXYZW(j,e.density,e.soft,0,-1);
+    a.skin.setXYZW(j,e.density,e.soft,base==null?0:sign*(1+base+e.part),-1-(e.fromWeight??0));
     j++;
    }
   }

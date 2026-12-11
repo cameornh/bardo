@@ -78,7 +78,7 @@ export class ReedStand{
   this._restH??=[];
   if(this._restH[variant]!==undefined)return this._restH[variant];
   const asset=this.assets[variant];
-  let maxH=0.35;
+  let maxH=0;
   if(asset?.parts){
    const p0=new Vector3();
    for(const p of asset.parts){
@@ -90,10 +90,10 @@ export class ReedStand{
   this._restH[variant]=maxH;
   return maxH;
  }
- summarizeCrownDamage(records,site,inverse=null){
+ summarizeCrownDamage(records,site,inverse=null,tips=false){
   if(!records?.length)return null;
   const scale=Math.max(0.2,site.size||1);
-  const restH=this._restHeight(site.variant)*scale;
+  const restH=Math.max(tips ? .001 : .35,this._restHeight(site.variant))*scale;
   let broken=0,maxRelY=0,minBaseY=Infinity,sx=0,sz=0,upperN=0;
   const tmp=new Vector3();
   for(const r of records){
@@ -103,7 +103,13 @@ export class ReedStand{
    else continue;
    if(inverse)tmp.applyMatrix4(inverse);
    const relY=inverse?tmp.y:(tmp.y-site.y);
-   if(relY>maxRelY)maxRelY=relY;
+   // Keep root displacement at the attachment. Compare crown height
+   // with the same capsule endpoints used by _restHeight.
+   if(tips&&r.matrix&&r.part){
+    const m=r.matrix.elements,L=2*r.part.stamps[0].size[1];
+    const y=inverse?inverse.elements[1]*m[4]+inverse.elements[5]*m[5]+inverse.elements[9]*m[6]:m[5];
+    maxRelY=Math.max(maxRelY,relY+L*y);
+   }else if(relY>maxRelY)maxRelY=relY;
    if(r.part?.joint?.parentId==='ground'&&relY<minBaseY)minBaseY=relY;
    if(relY>restH*0.25){
     sx+=inverse?tmp.x:(tmp.x-site.x);
@@ -112,29 +118,33 @@ export class ReedStand{
    }
   }
   const intactFrac=Math.max(0.14,Math.min(1.0,1-(broken/records.length)*0.86));
-  const heightScale=Math.max(0.22,Math.min(1.0,maxRelY>0.02?(maxRelY*1.08)/Math.max(0.25,restH):1.0));
+  const heightScale=Math.max(0.22,Math.min(1.0,tips?maxRelY/restH:maxRelY>0.02?(maxRelY*1.08)/Math.max(0.25,restH):1.0));
   const tiltScale=1/Math.max(0.35,restH*Math.max(1,upperN));
   const tiltX=Math.max(-1.2,Math.min(1.2,sx*tiltScale));
   const tiltZ=Math.max(-1.2,Math.min(1.2,sz*tiltScale));
   const dropY=inverse||!Number.isFinite(minBaseY)?0:Math.max(-2.0,Math.min(0.6,minBaseY));
   return {intactFrac,heightScale,tiltX,tiltZ,dropY};
  }
- crownSummary(siteId){
+ crownSummary(siteId,tips=false){
   const act=this.active.get(siteId);
-  if(act)return this.summarizeCrownDamage(act.records,act.site);
+  if(act)return this.summarizeCrownDamage(act.records,act.site,null,tips);
   const pk=this.parked.get(siteId);
   if(pk){
    const recs=[];
    for(const [pid,sv] of pk.saved.entries())recs.push({part:this.assets[pk.site.variant]?.parts.find(p=>p.id===pid),matrix:sv.matrix,jointBroken:sv.jointBroken});
-   if(recs.length)return this.summarizeCrownDamage(recs,pk.site);
+   if(recs.length)return this.summarizeCrownDamage(recs,pk.site,null,tips);
   }
-  return this.persistentDamage.get(siteId)??null;
+  const saved=this.persistentDamage.get(siteId);
+  // A released intact plant resumes its shared wind pose. Legacy summaries
+  // can contain apparent shortening even for an untouched plant.
+  if(tips&&saved?.intactFrac===1&&Math.abs(saved.dropY)<=.03)return null;
+  return saved??null;
  }
- windDamageByVariant(){
+ windDamageByVariant(tips=false){
   if(!this.windWorld)return null;
   const stepKey=this.windWorld.steps;
-  if(this._windDmgStep===stepKey&&this._windDmgCache)return this._windDmgCache;
-  this._windDmgStep=stepKey;
+  if(this._windDmgStep===stepKey&&this._windTips===tips&&this._windDmgCache)return this._windDmgCache;
+  this._windDmgStep=stepKey;this._windTips=tips;
   const out=this.exposures.map((samples,v)=>{
    if(!samples?.length)return {intactFrac:1,heightScale:1,leanX:0,leanZ:0};
    let intact=0,hs=0,lx=0,lz=0,cnt=0;
@@ -142,7 +152,7 @@ export class ReedStand{
    for(const s of samples){
     const recs=[];
     for(const p of parts){const rec=this.windWorld.get(s.site.id,p.id);if(rec)recs.push(rec);}
-    const sum=this.summarizeCrownDamage(recs,s.site,s.inverse);
+    const sum=this.summarizeCrownDamage(recs,s.site,s.inverse,tips);
     if(sum){
      const c=Math.cos(s.site.yaw),sn=Math.sin(s.site.yaw);
      intact+=sum.intactFrac;hs+=sum.heightScale;

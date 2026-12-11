@@ -291,6 +291,24 @@ export const ecoFloraGLSL=`
  }
 `;
 
+// The same filtered, plant-local wind matrices drive full strokes and
+// progressive splats in all passes. Transform the covariance axes too.
+const reducedWindGLSL=`
+ bool worldPose=skin.w<-.5 && skin.z<-.5;
+ if(skin.w<-.5 && abs(skin.z)>.5){
+  int row=int(abs(skin.z))-1;
+  mat3 frame=basisAt(row);
+  vec3 shift=texelFetch(poses,ivec2(3,row),0).xyz;
+  if(leafRoot.w>=0.){
+   int prior=int(leafRoot.w);
+   float t=-1.-skin.w;
+   frame=frame*(1.-t)+basisAt(prior)*t;
+   shift=mix(shift,texelFetch(poses,ivec2(3,prior),0).xyz,t);
+  }
+  world=frame*world+shift;axis=frame*axis;width=frame*width;
+ }
+`;
+
  const reedVertex=wetlandSurfaceGLSL+`
  #if defined(WRITE_PROJECTION) || defined(READ_PROJECTION)
  uniform ivec2 projectionSpan;
@@ -479,6 +497,8 @@ ${ecoFloraGLSL}
      world.xz+=siteTrait.yz*(relH*relH*.13+relH*sway);
     }
    #else
+    ${reducedWindGLSL}
+    if(!worldPose){
     float intactF=clamp(growthPose.y,.14,1.);
     float hCollapse=clamp(growthPose.z,.22,1.);
     if(foliageOptics.y<.98){
@@ -505,9 +525,10 @@ ${ecoFloraGLSL}
      world.y+=((world.x-site.x)*siteSlope.x+(world.z-site.z)*siteSlope.y)*siteSlope.w;
     }
     float sway=.05*reedWindAmp*sin(reedWindTime*2.1+site.x*.45+site.z*.37);
-    world.xz+=siteTrait.yz*(relH*relH*.13+relH*(.22+sway));
-    axis.xz+=siteTrait.yz*(.24*length(axis));
+    world.xz+=siteTrait.yz*(relH*relH*.13+relH*sway);
+    if(skin.z==0.){world.xz+=siteTrait.yz*relH*.22;axis.xz+=siteTrait.yz*(.24*length(axis));}
     blend*=mix(.34,1.,intactF);
+    }
    #endif
    #endif
    #if defined(CURVE_STUDY) && REED_LOD == 0
@@ -1166,7 +1187,7 @@ export class WetlandReeds{
   const driftChanged=this.lastDrift!==view.sand||this.lastDriftVersion!==view.sand?.version;
   this.lastDrift=view.sand;this.lastDriftVersion=view.sand?.version;
   const slots=this.uploadPoses(view.activePhysics,camera);
-  const windDmgByVar=stand?.windDamageByVariant?.()??null;
+  const windDmgByVar=stand?.windDamageByVariant?.(!!this.detail)??null;
   const wSpd=wind?.speed??0,wRad=((wind?.heading??0)*Math.PI)/180;
   let avgIntact=1;
   if(windDmgByVar?.length){
@@ -1387,7 +1408,11 @@ export class WetlandReeds{
     s._successionScale=this.placedSet.has(s)?1:crownScale(this.succession,SPECIES_BY_ID.get(s.speciesId)?.guild,s.x,s.z);
     if(lod===2&&meta.source){
      const span=Math.max(.12,meta.radius-.35)*s.size*s._successionScale;
-     s._cut=crownCut(meta.source,span*pixels/Math.max(.1,d),d/Math.max(specMax,minRange),day,s.x,s.z);
+     // Contact poses include the site transform. Wind samples are local.
+    s._worldPose=slots.has(s.id);
+    const sample=!s._worldPose&&windDmgByVar?.[variant]?.intactFrac===1?stand.sample(s):null;
+    s._windBase=slots.get(s._worldPose?s.id:sample?.site.id);
+    s._cut=crownCut(meta.source,span*pixels/Math.max(.1,d),d/Math.max(specMax,minRange),day,s.x,s.z);
      if(!s._cut.length)return;
     }
     rows.push(s);
@@ -1398,7 +1423,7 @@ export class WetlandReeds{
    for(let j=0;j<rows.length;j++){
     const r=rows[j];
     const d=this.disturbedSites.get(r.id);
-    const summary=stand?.crownSummary?.(r.id)??null;
+    const summary=stand?.crownSummary?.(r.id,!!this.detail)??null;
     r._summary=summary;
     r._disturbed=d;
     r._sy=r.y+(d?d.dy:(summary?.dropY??(sandVer>0?activeSand.offset(r.x,r.z):0)));
@@ -1589,6 +1614,8 @@ export class WetlandReeds{
         float sway=.05*reedWindAmp*sin(reedWindTime*2.1+site.x*.45+site.z*.37);
         world.xz+=siteTrait.yz*(relH*relH*.13+relH*sway);
        }`:`
+       ${reducedWindGLSL}
+       if(!worldPose){
        float intactF=clamp(growthPose.y,.14,1.);
        float hCollapse=clamp(growthPose.z,.22,1.);
        if(foliageOptics.y<.98){
@@ -1610,8 +1637,9 @@ export class WetlandReeds{
         world.y+=wetlandVertexSand(site.xz);
        }
        float sway=.05*reedWindAmp*sin(reedWindTime*2.1+site.x*.45+site.z*.37);
-       world.xz+=siteTrait.yz*(relH*relH*.13+relH*(.22+sway));
-       axis.xz+=siteTrait.yz*(.24*length(axis));`}
+       world.xz+=siteTrait.yz*(relH*relH*.13+relH*sway);
+       if(skin.z==0.){world.xz+=siteTrait.yz*relH*.22;axis.xz+=siteTrait.yz*(.24*length(axis));}
+       }`}
        vG=quadLod.xy*1.35;
        if(foliageOptics.z<0.){${expandSection} vG=vec2(0.);}
        vec3 wPos=world+axis*vG.x+width*vG.y;
@@ -1667,6 +1695,9 @@ function copySite(attr,j){
 
 function writeCanopyPose(g,j,r,land,windDmg,specMax){
  const summary=r._summary,d=r._disturbed;
+ // The pose texture already contains bend and shortening. Applying the
+ // aggregate again would shrink every lobe when Play is pressed.
+ if(r._windBase!=null)windDmg=null;
  const wExp=r._windExp??(r._windExp=(land.windExposure?land.windExposure(r.x,r.z):1.0));
  const expW=Math.max(0.35,Math.min(1.35,wExp));
  const wIntact=windDmg?1-(1-windDmg.intactFrac)*expW:1;
@@ -1690,7 +1721,7 @@ function refreshCanopy(reeds,land,damage,stand){
     copySite(g.attributes.growthPose,j);copySite(g.attributes.siteTrait,j);
     continue;
    }
-   r._summary=stand?.crownSummary?.(r.id);
+   r._summary=stand?.crownSummary?.(r.id,!!reeds.detail);
    writeCanopyPose(g,j,r,land,damage?.[variant],limit);
   }
   g.attributes.growthPose.needsUpdate=g.attributes.siteTrait.needsUpdate=true;

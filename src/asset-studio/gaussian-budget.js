@@ -95,6 +95,11 @@ function morph(parent,child,t,animal,emerging){
  }
  if(!animal)rebase(out,child);
  if(!animal&&parent.soft!==undefined&&child.soft!==undefined){
+  // A splitting crown can change its representative stem. Ease the
+  // deformation along with the spatial moments at that boundary.
+  if(child.part!=null&&parent.part!==child.part&&!emerging){
+   out.fromPart=parent.part;out.fromWeight=1-t;
+  }
   out.soft=parent.soft+(child.soft-parent.soft)*t;
   out.density=parent.density+(child.density-parent.density)*t;
  }
