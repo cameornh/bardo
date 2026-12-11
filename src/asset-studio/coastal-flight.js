@@ -18,6 +18,9 @@ export const flightFragment=`
  uniform vec4 marineAir,studioHeadlamp;
  uniform vec3 skyHorizon,skyZenith,sunColor,sunDirection;
  uniform float solarDaylight;
+ #ifdef ISLAND_TWILIGHT
+ uniform vec4 twilightProfile;uniform vec3 solarDirection;
+ #endif
  ${densityGLSL}
  ${sunDepthGLSL}
  vec2 interval(float y,float dy,float base,float thickness,float limit){
@@ -40,6 +43,12 @@ export const flightFragment=`
   float phase=.58+.17*(1.+mu*mu)+.16/pow(max(.095,1.49-1.4*mu),1.15);
   vec3 sum=vec3(0.);float trans=1.;
   if(skyWeight<1.&&cloudLayer.w>0.){
+   #ifdef ISLAND_TWILIGHT
+    float dusk=twilightProfile.x*(1.-smoothstep(-.085,.01,solarDirection.y));
+    vec3 fill=mix(skyHorizon,skyZenith*.31,dusk);
+   #else
+    vec3 fill=skyHorizon;
+   #endif
    // Descending rays see cirrus first. The thin decks use the same
    // column opacity as their upward sky counterparts.
    for(int i=0;i<2;i++){
@@ -52,7 +61,7 @@ export const flightFragment=`
     vec2 q=(eye.xz+t*ray.xz)/${CLOUD_PERIOD.toFixed(1)};
     float amount=i==0?.68*iceVeil(q):.63*middleDeck(q);
     float f=(1.-exp(-amount*min(1./.11,(deck.y-deck.x)/width)))*exp(-t*(.003+.15*marineAir.x));
-    sum+=trans*f*(skyHorizon*.73+sunColor*(.30+.23*phase));trans*=1.-f;
+    sum+=trans*f*(fill*.73+sunColor*(.30+.23*phase));trans*=1.-f;
    }
    vec2 span=interval(eye.y,ray.y,cloudLayer.x,cloudLayer.y,limit);
    if(span.y>span.x){
@@ -70,7 +79,12 @@ export const flightFragment=`
      float tau=sunDepth(p,sunDirection);
      vec3 diffuse=skyHorizon*(.29+.36*exp(-.31*tau))+skyZenith*.17+solarDaylight*vec3(.25,.26,.28)*exp(-.24*tau);
      vec3 lit=diffuse+sunColor*(phase*exp(-tau)+.23*exp(-.35*tau));
-     sum+=trans*f*mix(lit,skyHorizon,1.-exp(-marineAir.x*t));
+     #ifdef ISLAND_TWILIGHT
+      // Twilight skylight reaches exposed crowns before shaded cores.
+      float openTop=exp(-cloudExtinction*rho*max(0.,cloudLayer.x+.76*cloudLayer.y-p.y));
+      lit=mix(lit,(skyZenith+vec3(.012,.025,.068))*(.035+.63*openTop),dusk);
+     #endif
+     sum+=trans*f*mix(lit,fill,1.-exp(-marineAir.x*t));
      trans*=1.-f;if(trans<.008)break;
     }
    }

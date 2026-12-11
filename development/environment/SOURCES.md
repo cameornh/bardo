@@ -78,3 +78,10 @@
 - [Sadeghi et al. · Physically-based Simulation of Rainbows](https://www.sadeghi.com/Physically-Based-Simulation-of-Rainbows/) · Droplet scattering and bow appearance · Chat
 - [Characterization of negative cloud-to-ground lightning in Florida](https://www.sciencedirect.com/science/article/pii/S1364682615300328) · Regional flash statistics · Chat
 - [National Weather Service · Slow motion lightning](https://www.weather.gov/safety/lightning-science-slow-motion-flashes) · Leader and return stroke timing and geometry · Chat
+
+## 2026-12-10
+
+- [Wilkie et al. (2021), A Fitted Radiance and Attenuation Model for Realistic Atmospheres](https://cgg.mff.cuni.cz/publications/skymodel-2021/) · Directional sky radiance after sunset and the influence of observer altitude.
+- [Lee and Hernández-Andrés (2003), Measuring and modeling twilight’s purple light](https://doi.org/10.1364/AO.42.000445) · The broad purple region between the blue upper sky and reddened lower sky.
+- [Saito, Iwabuchi and Hayasaka (2013), Physical Explanation of Tropospheric Aerosol Effects on Twilight Sky Color](https://doi.org/10.2151/sola.2013-004) · Aerosol optical depth, solar elevation and viewing angle change the color and brightness of the horizon.
+- [The Role of Atmospheric Conditions in Determining Intensity of Crepuscular and Anticrepuscular Rays](https://journals.ametsoc.org/view/journals/mwre/138/7/2010mwr3162.1.xml) · Contrast depends on the scattering path through cloud shadows.

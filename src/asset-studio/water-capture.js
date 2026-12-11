@@ -322,7 +322,7 @@ export class WaterCapture{
    if(sea)r.render(ocean.effectsScene,camera);
    if(flight){
     if(!this.flightCopy)this.flightCopy=new THREE.ShaderMaterial({
-     name:'Cloud sight paths',depthFunc:THREE.AlwaysDepth,blending:THREE.NoBlending,
+     name:'Cloud sight paths',defines:view.beachDetail?{ISLAND_TWILIGHT:1}:{},depthFunc:THREE.AlwaysDepth,blending:THREE.NoBlending,
      uniforms:{...clouds.u,viewport:u.viewport,inverseProjection:u.inverseProjection,studioHeadlamp:u.studioHeadlamp,
       image:{value:target.texture},depthMap:{value:target.depthTexture}},
      vertexShader:this.wetCopy.vertexShader,fragmentShader:flightFragment});

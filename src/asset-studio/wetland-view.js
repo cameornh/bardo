@@ -217,6 +217,7 @@ export class WetlandView{
   Object.assign(this.uniforms,this.clouds.uniforms,{marineHorizon:this.skyUniforms.skyHorizon, marineZenith:this.skyUniforms.skyZenith});
   this.sky=new T.Mesh(new T.SphereGeometry(4000,32,16),coastalSkyMaterial(this.skyUniforms));
   if(view.beachDetail){
+   this.clouds.skyMaterial.defines.ISLAND_TWILIGHT=1;
    this.sky.material.defines={...this.sky.material.defines,ISLAND_HORIZON:1};
    if(view.oceanView?.uniforms?.islandHorizon)view.oceanView.uniforms.islandHorizon.value=true;
   }

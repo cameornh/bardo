@@ -1,3 +1,4 @@
+import {twilightGLSL,twilightProfile} from './coastal-twilight.js';
 import * as T from 'three';
 import {FIELD_KM,FIELD_SIZE,moistureField} from './coastal-cloud-field.js';
 import {greenFlash,solarContact,coastalAirColumn,makeCloudNoise,CLOUD_SIDE,CLOUD_PERIOD,CLOUD_VERTICAL_PERIOD,CLOUD_SHADOW_STEPS} from './coastal-air.js';
@@ -192,6 +193,9 @@ export const sunDepthGLSL=` float sunDepth(vec3 p,vec3 lightDir){
  }
 `;
 const skyFragment=`varying vec2 coord;
+ #ifdef ISLAND_TWILIGHT
+ ${twilightGLSL}
+ #endif
  uniform vec4 regionalWeather;
  uniform float solarDaylight;uniform vec3 solarDirection;
  uniform vec3 skyEyeKm,sunDirection,sunColor,skyHorizon,skyZenith;
@@ -236,7 +240,16 @@ ${sunDepthGLSL}
   float mu=dot(ray,sunDirection);
   // At night the surface illuminant tracks the moon, including phase and elevation.
   float lunar=(1.-smoothstep(-.09,0.,solarDirection.y))*smoothstep(0.,.10,sunDirection.y)*clamp(sunColor.b/.04,0.,1.);
+  #ifdef ISLAND_TWILIGHT
+   // The ground key switches to the moon at sunset. The sun still
+   // illuminates higher layers, so keep its phase function continuous.
+   float solarMu=dot(ray,solarDirection);
+   float moonMu=mu;
+   mu=mix(mu,solarMu,smoothstep(-.12,-.005,solarDirection.y));
+   float corona=lunar*exp(-64.*max(0.,1.-moonMu));
+  #else
   float corona=lunar*exp(-64.*max(0.,1.-mu));
+  #endif
   vec3 silver=vec3(.29,.53,.94)*corona;
   float solarBand=(solarDirection.y+.026)/.083;
   float dusk=exp(-solarBand*solarBand);
@@ -262,6 +275,24 @@ ${sunDepthGLSL}
     shaft+=condensate(q)*smoothstep(0.,.04,lateral.y)*(1.-smoothstep(.78,1.,t/reach));
    }
   }
+  #ifdef ISLAND_TWILIGHT
+   // Project the same distant banks onto the aerosol column. At low
+   // elevations a long shadow can reach across an otherwise clear shore.
+   if(warm>.015&&regionalWeather.x>.01&&eye.y<cloudLayer.x){
+    vec3 lateral=ray-solarDirection*dot(ray,solarDirection);
+    for(int i=0;i<3;i++){
+     float r=36.+float(i)*12.;
+     vec2 centre=eye.xz+r*solarDirection.xz;
+     vec4 layer=weatherColumn(centre,centre-cloudDriftKm,r);
+     float rise=layer.x+.43*layer.y-eye.y-r*solarDirection.y-r*r/12742.;
+     float t=rise/max(.005,lateral.y);
+     vec2 q=centre+lateral.xz*clamp(t,0.,r)-cloudDriftKm;
+     float h=eye.y+r*solarDirection.y+r*r/12742.+lateral.y*clamp(t,0.,r);
+     float rho=columnDensity(vec3(q.x*.39,h,q.y*.39),layer);
+     shaft+=rho*smoothstep(.002,.03,lateral.y)*smoothstep(0.,.5,t)*(1.-smoothstep(.62,1.,t/r));
+    }
+   }
+  #endif
   float shade=warm*(.25+.55*moist)*(1.-exp(-1.1*shaft));
   float ember=(1.-smoothstep(.0,.085,solarDirection.y))*(.34+.66*moist);
   // Earth's shadow climbs opposite the sun. The sunlit aerosol belt
@@ -288,6 +319,20 @@ ${sunDepthGLSL}
   airColor=mix(airColor,mix(lowAir,beamColor*.59,exp(-6.*ray.y)*(.18+.77*forwardGlow)),warm);
   airColor=(airColor+warm*forwardGlow*vec3(.48,.055,.006))*(1.-shade);
   airColor=mix(airColor,rose,lateralGlow);
+  #ifdef ISLAND_TWILIGHT
+   float sunSide=exp(-1.62*(1.-bearing));
+   float above=smoothstep(cloudLayer.x,cloudLayer.x+cloudLayer.y,eye.y);
+   float colorWeight=twilightProfile.x*sunSide*mix(opening,1.,above)/(1.+marineAir.y);
+   float highDusk=above*twilightProfile.x*(1.-smoothstep(-.085,.01,solarDirection.y));
+   vec3 columnLight=twilightAir(ray.y,bearing,angle2,solarDirection.y);
+   float clearPath=exp(-4.*cloudLayer.w);
+   // Above the marine layer the short path through haze leaves a deep
+   // blue sky. The long slant path still carries a narrow warm horizon.
+   float highGlow=exp(-ray.y*ray.y*170.);
+   vec3 highSky=mix(vec3(.001,.009,.047),vec3(.008,.12,.35),exp(-4.5*ray.y));
+   columnLight=mix(columnLight,highSky+vec3(1.45,.68,.16)*highGlow,highDusk);
+   airColor=mix(airColor,columnLight*(1.-shade),colorWeight*(.16+.72*clearPath));
+  #endif
   // Residual twilight through the long, damp marine air column. Keep
   // this behind the low banks and let it die away at astronomical night.
   float lowLight=lunar*opening*smoothstep(-.30,-.13,solarDirection.y)
@@ -391,6 +436,12 @@ ${sunDepthGLSL}
    // High ice still sees the sun when the lower deck is shaded.
    float sideLight=clearDusk*highSun.r*(.68+.32*sunward);
    upperLight=mix(upperLight,vec3(.31,.12,.16)+highSun*vec3(2.6,.47,.39),sideLight);
+   #ifdef ISLAND_TWILIGHT
+    // The high decks can still intercept the red beam above shaded low air.
+    float flush=twilightProfile.w*sunSide*(.28+.72*twilightProfile.z)*opening;
+    upperLight=mix(upperLight,upperLight*vec3(1.45,.41,.28),flush);
+    upperLight=mix(upperLight,highSky*.48+highSun*.19,highDusk);
+   #endif
    upperLight+=.44*silver+.38*amber;
    sum+=trans*opacity*upperLight;trans*=1.-opacity;
   }
@@ -400,10 +451,16 @@ ${sunDepthGLSL}
   vec3 veil=mix(vec3(.24,.055,.057),vec3(.55,.34,.27),smoothstep(.03,.22,ray.y));
   veil=mix(veil,beamColor*(.49+.21*sunward),exp(-5.*ray.y)*(.36+.64*forwardGlow));
   vec3 scattering=mix(twilight,veil+beamColor*aureole,warm);
+  #ifdef ISLAND_TWILIGHT
+   // Let bright upper air fade into the dome and keep the antisolar belt.
+   scattering=mix(scattering,rose*exp(-belt*belt),lateralGlow);
+   scattering=mix(scattering,columnLight+beamColor*aureole*(1.-smoothstep(.012,.08,-solarDirection.y)),colorWeight);
+  #else
   vec3 gold=mix(vec3(.86,.22,.025),vec3(1.28,.76,.17),smoothstep(.01,.15,ray.y));
   gold=mix(gold,vec3(.008,.108,.28),smoothstep(.12,.34,ray.y));
   scattering=mix(scattering,gold+beamColor*aureole,clearDusk*smoothstep(.39,.92,bearing));
   scattering=mix(scattering,rose*exp(-belt*belt),lateralGlow);
+  #endif
   sum+=trans*(scattering*(1.-shade)+amber);
   float clearRange=24./(.55+4.*ray.y);
   float path=airEnd+max(0.,1.-hitMass)*clearRange;
@@ -420,6 +477,18 @@ ${sunDepthGLSL}
   horizonLight*=mix(vec3(1.),vec3(.33,.27,.31),bankDusk*(1.-trans)*(1.-gap));
   horizonLight+=backlit*(edgeLight*vec3(.66,.17,.025)*(.12+.88*gap)
                   +gap*sqrt(max(0.,trans))*vec3(1.25,.52,.14));
+  #ifdef ISLAND_TWILIGHT
+   // Keep transmittance intact for the sun, stars and reflected disc.
+   // Suppress the cool background contribution already present in the column.
+   vec3 base=mix(skyHorizon,skyZenith,pow(ray.y,.48));
+   horizonLight=max(vec3(0.),horizonLight-trans*air.a*base*colorWeight*.92);
+   float redden=twilightProfile.w*twilightProfile.z*colorWeight;
+   horizonLight*=mix(vec3(1.),vec3(1.13,.34,.28),redden);
+   float hazeGlow=twilightProfile.z*colorWeight*smoothstep(-.018,.036,solarDirection.y);
+   horizonLight*=mix(vec3(1.),vec3(.62,.39,.27),hazeGlow);
+   horizonLight+=vec3(.29,.046,.004)*hazeGlow*forwardGlow;
+   horizonLight*=1.-.44*shade*opening;
+  #endif
   gl_FragColor=vec4(horizonLight,trans*air.a);
  }`;
 
@@ -438,7 +507,7 @@ export class CoastalCloudVolume {
   this.uniforms={moonDir:sky.moonDir,moonParams:sky.moonParams,marineSun:sky.sunDirection,marineFlash:{value:0},cloudProjection:receivers.cloudProjection??{value:new T.Vector4()},marineSkyShift:{value:new T.Vector2()},marineSky:{value:this.sky.texture},marineShadow:receivers.marineShadow??{value:null},
    cloudDriftKm:receivers.cloudDriftKm??{value:new T.Vector2()},marineAir:{value:new T.Vector4()}};
   this.uniforms.marineShadow.value=this.shadow.texture;
-  this.u={...sky,...this.uniforms,sunDirection:receivers.sunDirection,sunColor:receivers.sunColor,
+  this.u={twilightProfile:{value:new T.Vector4()},...sky,...this.uniforms,sunDirection:receivers.sunDirection,sunColor:receivers.sunColor,
    solarDirection:sky.sunDirection,upperDecks:{value:new T.Vector4()},solarDaylight:{value:0},skyEyeKm:{value:new T.Vector3()},cloudLayer:{value:new T.Vector4()},
    humidityMap:{value:null},regionalWeather:{value:new T.Vector4()},cloudExtinction:{value:0},cloudNoise:{value:null}};
   this.shadowMaterial=new T.ShaderMaterial({name:'Marine cloud sunlight',uniforms:this.u,vertexShader:vert,fragmentShader:shadowFragment});
@@ -499,7 +568,10 @@ export class CoastalCloudVolume {
   u.cloudProjection.value.set(light.x/sy,light.z/sy,c.seaLevel,1);
   const shadowKey=[c.base,c.depth,c.convective,c.cover,c.extinction,c.middleHeight,c.iceHeight,c.middleCover,c.iceCover,...light.toArray()].map(x=>Math.round(x*500)).join('/');
   const updateShadow=changedSeed||shadowKey!==this.shadowKey;
-  const key=[...c.regional,...u.solarDirection.value.toArray(),u.solarDaylight.value,c.base,c.depth,c.convective,c.cover,c.extinction,c.haze,c.fog,c.fogHeight,c.seaLevel,
+  const profile=this.skyMaterial.defines.ISLAND_TWILIGHT
+   ?twilightProfile(Math.sin(atmosphere.solar.elevationDeg*Math.PI/180),(eye.y-c.seaLevel)*.001,c.haze)
+   :[];
+  const key=[...profile,...c.regional,...u.solarDirection.value.toArray(),u.solarDaylight.value,c.base,c.depth,c.convective,c.cover,c.extinction,c.haze,c.fog,c.fogHeight,c.seaLevel,
    ...u.sunDirection.value.toArray(),...u.sunColor.value.toArray(),...u.skyHorizon.value.toArray(),...u.skyZenith.value.toArray()].map(x=>Math.round(x*120)).join('/');
   // Never translate the dome as if it were overhead once inside it.
   const flying=eye.y-c.seaLevel>=1000*c.base-20;
@@ -515,6 +587,7 @@ export class CoastalCloudVolume {
   if(!relight&&this.lastEye.equals(eye)&&this.bakedDrift.equals(drift)&&speed<.01)return;
   this.shadowKey=shadowKey;this.key=key;this.lastEye.copy(eye);this.lastBake=time;
   this.bakedDrift.copy(u.cloudDriftKm.value);u.marineSkyShift.value.set(0,0);
+  if(profile.length)u.twilightProfile.value.fromArray(profile);
   u.upperDecks.value.set(c.middleHeight,c.iceHeight,c.middleCover,c.iceCover);
   u.regionalWeather.value.fromArray(c.regional);
   u.cloudLayer.value.set(c.base,c.depth,c.convective,c.cover);u.cloudExtinction.value=c.extinction;

@@ -52,3 +52,31 @@ Descending and interior sight lines use the sky's moving 3D condensate and self-
 ## 2026-12-09 · Underwater distance fade
 
 Shell Island retains local water transport through 6 m and smoothly loses remaining surface contrast by 24 m. The far field keeps the water’s scattered light. Checked seed 2187 from four submerged views over the shelf in the in-app browser. In a uniform WebGL column 1 m above a flat bed, green-channel white/black target values at 3, 6, 15, 24, 80 and 999 m were 222/17, 196/31, 98/67, 73/73, 73/73 and 73/73. All matched the quantized CPU calculation. The distance envelope is an artistic limit on top of the existing absorption and scattering. Revisit in storm conditions and heavy blooms.
+
+## 2026-12-10 · Shell Island sky survey
+
+[Render the survey](../../tests/studio-sky-survey.html?seed=2187) for 17 reference views followed by noon, reversed dawn, antisolar and night controls. A fixed gold-to-blue interval made a conspicuous blue shelf in the original clear −3° view. The live marine map now combines smooth angular lobes, horizon dip, an altitude-dependent haze estimate and moving bank shadows. The colors remain artistic approximations in linear RGB. Humidity is a proxy for haze. The source photos do not supply calibrated radiance or matched weather.
+
+| Reference | Visual result on seed 2187 |
+| --- | --- |
+| New 1 · hazy sunrise | Compact bright core with localized orange haze. Upper sky remains pinker and the disc is smaller. |
+| New 2 · red afterglow | Deep red sky and reflection achieved. More broken, less stratified cloud cover. |
+| New 3 · clear gradient | Smooth orange, mauve and blue transition. Cooler top and less yellow near the horizon. |
+| New 4 · above the clouds | Dark textured tops with a narrow bright horizon. The upper deck obscures more blue than in the photo. |
+| Nov 30 · marine banks | Daylight contrast and low banks present. Towers are more isolated. |
+| Dec 2 · 02:47 | Dark blue banks over a slit of red light. Less vertical separation between towers. |
+| Dec 3 · 01:17 | Violet shadows and peach opening. A large cloud obscures more of the solar disc. |
+| IMG_9448 | Warm water and low clouds. The full fan of dark rays remains weak in this seed. |
+| IMG_9444 | Pink wisps against blue. Less purple overhead. |
+| IMG_9443 | Low horizon banks and blue hour reproduced. The isolated luminous plume is absent. |
+| IMG_9450 | Broken cool layers with warmer sunlight and reflection. Less yellow in the gaps. |
+| IMG_9446 | Strong warm backlight. Redder and more compact than the orange bank. |
+| IMG_9451 | Dark banks and golden reflection. Weaker gold and narrower glints. |
+| IMG_9445 | Broad scarlet and pink high cloud streaks. More blue gaps. |
+| IMG_9452 | Dark cloud ceiling with a bright reflected opening. Close tonal structure. |
+| Dec 9 · moon | Pale pink belt, lit moon and pastel water retained. Moon deliberately oversized. |
+| Dec 9 · beach | Blue gaps and pink upper clouds with warm horizon. Less yellow and less fine cloud structure. |
+
+All 21 renders completed. The original four-view twilight check passed. Numerical tests cover solar sweeps, sunrise/sunset symmetry and altitude dependence. The comparison uses the same simulation with different weather and camera parameters. Only the sky and reflected colors were assessed.
+
+The [moonlit water check](../../tests/studio-moonlit-water.html?seed=2187) covers the Dec 3 07:03 recording separately. The 38% view shows the low moon through broken cover with a cool halo and a brighter path across the water (96 versus 37 on the flank). The recording has warmer surrounding haze. All four cloud conditions passed.

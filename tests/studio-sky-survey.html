@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>Shell Island sky survey</title>
+<style>
+#asset-studio{display:block!important;height:auto!important;position:absolute;left:-800px}
+#asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+#asset-studio .studio-viewport{width:600px;height:360px}
+body:has(#survey){overflow:auto!important;height:auto;background:#14171c;color:white;font:13px system-ui}
+#survey{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:1260px}
+figure{margin:0;min-width:0}img{display:block;width:100%}figcaption{padding:4px}
+</style>
+<button id="start">Render sky survey</button> <output id="status"></output>
+<section id="survey"></section>
+<script type="module" src="./studio-sky-survey.js"></script>
