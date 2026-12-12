@@ -108,6 +108,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  const begin=()=>{resetPhysics();history.push(library);};
  if(live)installIslandFinishes(installSpectralPresets(library));
  const observationId=live&&test.id==='wetland'&&params.get('photometeor');
+ const studyId=live&&test.id==='wetland'&&!observationId&&params.get('skyStudy');
+ const waveStudy=['lenticular','wave-control'].includes(studyId)?await import('./lenticular-view.js'):null;
+ if(waveStudy)library.world.climate=waveStudy.waveStudyClimate(library.world.climate);
  const observation=observationId?await import('./photometeor-views.js'):null;
  const observationAir=observation?.observationClimate(observationId,library.world.climate);
  if(observationAir){
@@ -1092,6 +1095,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   select.onchange();
  }else frameWorldTest();
  if(observationAir)observation.framePhotometeor(view,observationId,observationAir);
+ if(waveStudy)waveStudy.frameWaveStudy(view,library.world.climate,studyId==='wave-control');
  notice(loaded.message);boot.mark('Preparing isolated studio sculpt backend');if(cpuOnly){$('gpu').checked=false;$('gpu').disabled=true;}else await baker.init();$('validation').textContent=JSON.stringify(baker.validation,null,2);ensureVisible();
  let lastDraw=0,rateAt=performance.now(),frames=0;
  const pauseButton=$('full-pause');

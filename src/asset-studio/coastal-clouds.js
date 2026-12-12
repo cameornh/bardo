@@ -1,4 +1,5 @@
 import {crepuscularFragment} from './crepuscular-rays.js';
+import {waveOpticsGLSL} from './lenticular-cloud.js';
 import {coastalParticleGLSL,coastalPhaseTexture,volcanicScattering} from './coastal-photometeor-optics.js';
 import {photometeorGLSL,phaseTexture} from './photometeors.js';
 import {cloudLatitudeGLSL,curvedHeightGLSL,cloudPlaybackFragment} from './cloud-panorama.js';
@@ -226,6 +227,9 @@ const skyFragment=`varying vec2 coord;
  uniform vec3 skyEyeKm,sunDirection,sunColor,skyHorizon,skyZenith;
  ${densityGLSL}
  ${airPathGLSL}
+ #ifdef ISLAND_WAVE_STUDY
+ ${waveOpticsGLSL}
+ #endif
  // Positive intersection with a locally curved layer (Earth radius in km).
  float layerExit(float dh,float dy){return 2.*max(0.,dh)/(sqrt(max(0.,dy*dy+2.*max(dh,0.)/6371.))+dy+.000001);}
 ${sunDepthGLSL}
@@ -483,6 +487,13 @@ ${sunDepthGLSL}
     if(trans<.008)break;
    }
   }
+  #ifdef ISLAND_WAVE_STUDY
+   float waveRange;
+   vec4 lens=waveRadiance(eye,ray,groundRange,waveRange);
+   float intercepted=trans*(1.-lens.a);
+   airEnd+=waveRange*intercepted;hitMass+=intercepted;
+   sum+=trans*lens.rgb;trans*=lens.a;
+  #endif
   // The two thinner decks sit behind the convective volume. At a grazing
   // angle their long optical paths resolve into layered banks on the horizon.
   for(int deck=0;deck<2;deck++){
@@ -714,8 +725,9 @@ export class CoastalCloudVolume {
   const through=live?T.MathUtils.smoothstep((eye.y-c.seaLevel)*.001,c.base,c.base+Math.max(.12,.32*c.depth)):0;
   // Allocate the extra vertical samples only while flying. Hysteresis
   // avoids reallocating the panorama as the camera skims the cloud base.
-  const mapHeight=through>.08?320:through===0?144:this.sky.height;
-  const resized=mapHeight!==this.sky.height;
+  const mapWidth=this.u.waveFrame?2048:1024;
+  const mapHeight=this.u.waveFrame?512:through>.08?320:through===0?144:this.sky.height;
+  const resized=mapHeight!==this.sky.height || mapWidth!==this.sky.width;
   const sy=Math.max(.065,light.y);
   u.cloudProjection.value.set(light.x/sy,light.z/sy,c.seaLevel,1);
   const shadowKey=[u.sheetCoverage.value,c.base,c.depth,c.convective,c.cover,c.extinction,c.middleHeight,c.iceHeight,c.middleCover,c.iceCover,...light.toArray()].map(x=>Math.round(x*500)).join('/');
@@ -727,7 +739,9 @@ export class CoastalCloudVolume {
    ...u.sunDirection.value.toArray(),...u.sunColor.value.toArray(),...u.skyHorizon.value.toArray(),...u.skyZenith.value.toArray()].map(x=>Math.round(x*120)).join('/');
   // Never translate the dome as if it were overhead once inside it.
   const flying=eye.y-c.seaLevel>=1000*c.base-20;
-  const relight=resized||updateShadow||key!==this.key||flying&&Math.abs(eye.y-this.lastEye.y)>1;
+  const waveAmount=u.waveSaturation?.value??0;
+  const waveChanged=waveAmount!==(this.lastWaveAmount??0);
+  const relight=waveChanged||resized||updateShadow||key!==this.key||flying&&Math.abs(eye.y-this.lastEye.y)>1;
   if(!live&&!relight){
    const height=Math.max(.12,c.base+.35*c.depth-eye.y*.001);
    u.marineSkyShift.value.set(((eye.x-this.lastEye.x)*.001+this.bakedDrift.x-drift.x)/height,
@@ -745,11 +759,12 @@ export class CoastalCloudVolume {
   const elapsed=time-this.lastBake;
   const continuousLight=Math.abs(solarY-(this.bakedSolarY??solarY))<.004&&
    Math.abs(c.cover-u.cloudLayer.value.w)<.012&&Math.abs(c.base-u.cloudLayer.value.x)<.02;
-  const animate=live&&!resized&&!changedSeed&&(!relight||continuousLight)&&moved<225&&
+  const animate=live&&!waveChanged&&!resized&&!changedSeed&&(!relight||continuousLight)&&moved<225&&
    Math.abs(through-u.cloudBelow.value)<.001&&elapsed>0&&elapsed<3&&this.bakedDrift.distanceToSquared(drift)<.01;
   if(animate)this.presentSky(time);
   const interrupted=animate&&this.presented<1;
   this.bakedSolarY=solarY;
+  this.lastWaveAmount=waveAmount;
   u.cloudBelow.value=through;
   this.shadowKey=shadowKey;this.key=key;this.lastEye.copy(eye);this.lastBake=time;
   this.bakedDrift.copy(u.cloudDriftKm.value);u.marineSkyShift.value.set(0,0);
@@ -769,7 +784,7 @@ export class CoastalCloudVolume {
     this.playback=new T.ShaderMaterial({uniforms:{older:{value:null},newer:{value:null},progress:{value:1}},
      vertexShader:vert,fragmentShader:cloudPlaybackFragment,depthTest:false,depthWrite:false,blending:T.NoBlending,toneMapped:false});
    }
-   if(resized)for(const frame of [this.sky,...this.frames])frame.setSize(this.sky.width,mapHeight);
+   if(resized)for(const frame of [this.sky,...this.frames])frame.setSize(mapWidth,mapHeight);
    if(live)this.frames.reverse();
    if(interrupted){
     // Wind or weather can request the next solve before the blend ends.

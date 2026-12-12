@@ -84,6 +84,15 @@ export class WaterCapture{
   this.copyDepthMesh=new THREE.Mesh(geometry,this.copyDepthMat);this.copyDepthMesh.frustumCulled=false;
   this.copyDepthScene=new THREE.Scene();this.copyDepthScene.add(this.copyDepthMesh);
  }
+ preserveSkyHighlights(renderer){
+  if(!renderer.extensions.has('EXT_color_buffer_float'))return;
+  for(const target of [this.source,this.mirror]){
+   if(target.texture.type===THREE.HalfFloatType)continue;
+   target.dispose();
+   target.texture.type=THREE.HalfFloatType;
+   target.texture.needsUpdate=true;
+  }
+ }
  _ensureTarget(key,w,h,preferFloat=true){
   if(!this[key]){
    const type=preferFloat&&this.hasFloatBuffer?THREE.HalfFloatType:THREE.UnsignedByteType;

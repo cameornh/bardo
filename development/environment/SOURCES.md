@@ -105,3 +105,9 @@
 - [Young (2015), Inferior mirages: an improved model](https://pubmed.ncbi.nlm.nih.gov/25967823/) · Inversion and distortion of the solar limb in a near-surface temperature gradient.
 - [Busch (1884), eyewitness observation of Bishop’s ring](https://publicdomainreview.org/collection/studies-on-twilight-phenomena-after-krakatoa/) and [Davis (1886), Bishop’s Ring Around the Sun](https://en.wikisource.org/wiki/Popular_Science_Monthly/Volume_28/February_1886/Bishop%27s_Ring_Around_the_Sun) · Historical visual references alongside the modern volcanic aerosol observation.
 - [Young (2000), Sunset science III. Visual adaptation and green flashes](https://aty.sdsu.edu/papers/JOSA/GF-vis.html) · Distinguishes atmospheric dispersion from apparent color and photographic exposure at the solar limb.
+
+December 12 standing-wave cloud photograph and beach comparison.
+
+- [WMO International Cloud Atlas, Lenticularis](https://cloudatlas.wmo.int/en/clouds-species-lenticularis.html) · Lens morphology and occurrence both near mountains and in areas with little relief.
+- [WMO International Cloud Atlas, Altocumulus lenticularis](https://cloudatlas.wmo.int/en/altocumulus-lenticularis.html) · Layer thickness, opacity and the white to grey appearance below the cloud.
+- [National Weather Service Albuquerque, Altocumulus Standing Lenticular Clouds](https://www.weather.gov/abq/features_acsl) · Stable lifting, condensation near wave crests and evaporation as the air descends.

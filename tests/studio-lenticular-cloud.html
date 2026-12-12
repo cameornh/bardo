@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell Island · Lenticular cloud</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#182125;color:#e3eaec}
+body{max-width:1120px;margin:2rem auto;padding:0 1rem}h1{font-size:1.65rem}a{color:#b3dce6}
+.cases{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:1rem}
+figure{margin:0}img,canvas{display:block;height:auto;width:100%}figcaption{margin:.4rem 0 1rem}
+summary{cursor:pointer}canvas{max-width:480px}p{max-width:78ch}
+</style>
+<h1>Standing-wave cloud over Shell Island</h1>
+<p>A stable layer at 5 °C and 80% relative humidity passes through a prescribed wave. Open either beach view to change the uplift, dry the layer, or move the camera.</p>
+<div class="cases">
+<figure><a href="/?scene=asset-studio&amp;test=wetland&amp;seed=2187&amp;skyStudy=lenticular"><img src="./results/lenticular-cloud/crest.webp" alt="Layered wave cloud above the Shell Island shoreline">Open the 650 m uplift view</a></figure>
+<figure><a href="/?scene=asset-studio&amp;test=wetland&amp;seed=2187&amp;skyStudy=wave-control"><img src="./results/lenticular-cloud/control.webp" alt="The same shoreline and daylight with the uplift set to zero">Open the 0 m control</a></figure>
+</div>
+<p>The crest stays in place as air flows through it. Upper-air humidity and uplift here are experiment settings. Their frequency over Shell Island is uncalibrated. <a href="https://cloudatlas.wmo.int/en/clouds-species-lenticularis.html">WMO Cloud Atlas</a> · <a href="https://www.weather.gov/abq/features_acsl">National Weather Service</a></p>
+<details><summary>Condensate cross-section and GPU check</summary><canvas id="section" width="240" height="108" aria-label="Vertical density section through the four moist layers"></canvas><p id="backend">Checking the density field…</p></details>
+<script type="module" src="./studio-wave-section.js"></script>
+</html>

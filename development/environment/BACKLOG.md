@@ -11,6 +11,7 @@ Keep sky, tidal phase, wet sand, water lighting and atmospheric extinction consi
 ## Evidence
 
 - [Coastal processes and visual checks](HISTORY.md)
+- [Standing-wave cloud and clear-air control](../../tests/studio-lenticular-cloud.html) exercise the December 12 photograph. Compare the depth of the blue sky and the finest sunlit filaments. A regional wave trigger needs upper-air or local occurrence evidence.
 
 
 ## Retained directions
