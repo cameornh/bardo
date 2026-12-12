@@ -4,7 +4,7 @@
 
 ## Resume here
 
-Profile remaining vegetation transparency and reflection costs during travel and physics playback. Check tile stalls and CPU packing at high detail. Separate scene preparation, upload, compilation and driver waits during storms and view changes.
+Reach 15–20 FPS at 200% LOD during Shell Island playback. The local Mac currently reaches 5.2–6.7 FPS at 807 × 498, with 0.85× simulation in the first wildlife view and approximately real time in the three warmed views. Budget 50–67 ms per frame. Profile wildlife feeding, terrain and water queries against the remaining water and vegetation passes. Check tile stalls and CPU packing during travel. Separate scene preparation, upload, compilation and driver waits during storms and view changes.
 
 Measure full-scene FPS, simulation speed, p95 frame time and memory at fixed settings. For the native vegetation port, share resident terrain and water, check edited ground and shadows, then compare composited captures against WebGL. Keep the existing renderer until parity is measured.
 

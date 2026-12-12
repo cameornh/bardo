@@ -9,7 +9,8 @@ import {FoamHistory} from './coastal-sea.js';
 // A multiscale deep-water wind sea. Authoring units are metres and seconds.
 export const OCEAN_SIZE = 32, TILE_METRES = 40, WAVE_HZ = 20;
 const N = OCEAN_SIZE, TAU = Math.PI * 2, cell = TILE_METRES / N;
-const wrap = x => (x % N + N) % N;
+// FFT lattice indices are integers and its side is a power of two.
+const wrap = x => x & (N - 1);
 const reverse = Array.from({length:N}, (_,i) => parseInt(i.toString(2).padStart(5,'0').split('').reverse().join(''),2));
 const cosine = Array.from({length:N}, (_,i)=>Math.cos(TAU*i/N));
 const sine = Array.from({length:N}, (_,i)=>Math.sin(TAU*i/N));
@@ -193,7 +194,13 @@ export class WindSea {
  }
  baseHeight(x,z){
   let y=this.bulk(x,z);
-  for(const p of this.ripples){const dist=Math.hypot(x-p.x,z-p.z),age=this.time-p.t,q=dist-2*age;
+  for(const p of this.ripples){
+   const dx=x-p.x,dz=z-p.z,age=this.time-p.t;
+   // Outside this box the unscooped ring's exp(-3*q*q) is exactly zero
+   // in double precision. Distant wildlife can skip the wave evaluation.
+   const reach=2*age+16;
+   if(!p.scoop&&age>=0&&p.attenuation>=0&&(Math.abs(dx)>reach||Math.abs(dz)>reach))continue;
+   const dist=Math.hypot(dx,dz),q=dist-2*age;
    if(p.scoop){const {width2,depth}=scoopProfile(p,this.time);y-=depth*Math.max(0,1-dist*dist/width2)**2;continue;}
    y+=p.a*Math.cos(6*q)*Math.exp(-3*q*q-1.3*age-dist*p.attenuation);}
   return y;

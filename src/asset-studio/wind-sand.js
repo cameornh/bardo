@@ -5,7 +5,8 @@ import {isDrySandAt, waterSurfaceHeight} from './wetland.js';
 // load uses the same units per cell, so transfers conserve volume exactly.
 export const SAND_SIDE=32,SAND_METRES=DRIFT_METRES,SAND_CAP=320;
 const N=SAND_SIDE,CELL=SAND_METRES/N,BASE=.34;
-const index=(x,z)=>(x%N+N)%N+N*((z%N+N)%N);
+// The periodic solver has 32 cells per axis, including at negative coordinates.
+const index=(x,z)=>(x&(N-1))+N*(z&(N-1));
 const wrap=x=>x-Math.floor(x/SAND_METRES)*SAND_METRES;
 export function entrainment(m){return 4.3*Math.sqrt(m.density/1600)+m.moisture*32+Math.sqrt(m.cohesion+m.adhesion)*.25;}
 export function repose(m){return Math.min(2.2,.22+.65*m.friction+.55*m.moisture+.003*Math.sqrt(m.cohesion));}

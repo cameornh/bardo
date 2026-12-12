@@ -58,12 +58,18 @@ const reedCoverage = `
 // them. Split the intervening range logarithmically to favour nearby detail.
 // Smooth weights avoid a colour jump when adjacent leaf segments cross.
 const depthBands = `
- uniform sampler2D reedRange;
+ uniform sampler2D reedRange;uniform bool fixedDepthBands;
  #ifdef BYTE_LAYERS
  uniform sampler2D reedFar;
  uniform bool lowDigit;
  #endif
  vec4 bandWeights(float z){
+  if(fixedDepthBands){
+   // Secondary water views only need color. Group optical depth into
+   // continuous logarithmic bands without rasterizing every lobe twice.
+   float band=clamp(.60*log2(max(1.,z)),0.,3.);
+   return max(vec4(0.),1.-abs(vec4(0.,1.,2.,3.)-band));
+  }
   vec2 r=texelFetch(reedRange,ivec2(gl_FragCoord.xy),0).rg;
   #ifdef BYTE_LAYERS
    float nearZ=projectionMatrix[3][2]/(2.*r.x-1.+projectionMatrix[2][2]);
@@ -125,9 +131,10 @@ const resolveFragment=`
   vec4 d3=DENSITY(layer3,fine3),d2=DENSITY(layer2,fine2),d1=DENSITY(layer1,fine1),d0=DENSITY(layer0,fine0);
   #ifdef ISLAND_FOLIAGE
    vec4 background=accum;
-   float z=foliageZ(p),baseD=presentBase?texelFetch(baseDepth,bp,0).r:1.;
+   float z=0.,baseD=presentBase?texelFetch(baseDepth,bp,0).r:1.;
    float bedZ=projectionMatrix[3][2]/(2.*baseD-1.+projectionMatrix[2][2]);
    if(coastalResolveAir){
+    z=foliageZ(p);
     accum=vec4(0.);
     if(patchBlend>0.&&baseD<1.)d0=foliagePatch(p,d0,bedZ,z);
    }
@@ -171,7 +178,7 @@ export class ReedTransparency{
  constructor(group,uniforms,vertex,waves,shading,crisp=false,vertexLighting=''){
   this.group=group;this.uniforms=uniforms;this.vertex=vertex;this.waves=waves;this.shading=shading;this.crisp=crisp;this.vertexLighting=vertexLighting;
   this.targets=new Map();this.size=new T.Vector2();this.clearColor=new T.Color();
-  Object.assign(uniforms,{reedRange:{value:null},reedFar:{value:null},reverseReedDepth:{value:false},lowDigit:{value:false},reedSolidDepth:{value:null},hasReedSolidDepth:{value:false},reedSolidDepthScale:{value:new T.Vector2(1,1)}});
+  Object.assign(uniforms,{fixedDepthBands:{value:false},reedRange:{value:null},reedFar:{value:null},reverseReedDepth:{value:false},lowDigit:{value:false},reedSolidDepth:{value:null},hasReedSolidDepth:{value:false},reedSolidDepthScale:{value:new T.Vector2(1,1)}});
  }
  init(renderer){
   const bytes=!renderer.extensions.has('EXT_color_buffer_float');
@@ -274,14 +281,18 @@ export class ReedTransparency{
   }
   // The half-float range uses MIN(z,-z). A positive high value in both
   // channels is the identity, including negative far-depth values.
+  const fixed=!!this.coastal?.compactMidrange&&!base&&!writeReedDepth&&!this.bytes;
+  u.fixedDepthBands.value=fixed;
   if(hasVisible){
    if(this.shareProjection&&!this.bytes&&!this.projection)this.projection=new PlantProjection(this);
-   const cached=this.shareProjection&&this.projection?.prepare(renderer,camera,this.group);
+   const cached=!fixed&&this.shareProjection&&this.projection?.prepare(renderer,camera,this.group);
    u.reverseReedDepth.value=false;
-   clearTarget(range,0xffff00,1);
-   for(const mesh of this.group.children)if(mesh.visible)mesh.material=this.rangeMaterials[mesh.userData.lod];
-   if(cached)this.projection.bind(this.group,true);
-   renderer.render(this.group,camera);
+   if(!fixed){
+    clearTarget(range,0xffff00,1);
+    for(const mesh of this.group.children)if(mesh.visible)mesh.material=this.rangeMaterials[mesh.userData.lod];
+    if(cached)this.projection.bind(this.group,true);
+    renderer.render(this.group,camera);
+   }
    if(far){
     // A 24-bit depth attachment keeps nearby blades distinct even when float
     // blending is unavailable. Reverse projected depth for the farthest pass.

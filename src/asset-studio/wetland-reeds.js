@@ -12,6 +12,7 @@ import {medium} from './water-optics.js';
 import {visibleCanopyTiles,canopyFadeGLSL} from './canopy-rings.js';
 import {CanopyStream} from './canopy-stream.js';
 import {REED_TILE} from './wetland.js';
+import {reedRootCache} from './reed-root-cache.js';
 import {groundGridTriangleHeight,wetlandSurfaceGLSL,wetlandSurfaceUniforms} from './wetland-surface.js';
 import {crownScale} from './coastal-succession.js';
 import {COASTAL_SPECIES,SPECIES_BY_ID} from './coastal-flora.js';
@@ -904,7 +905,7 @@ export class WetlandReeds{
   this.placedSet=new Set(this.placed);
   this.markIndices=assets.map(a=>a?.parts.map(p=>new Map(p.marks.map((mark,i)=>[mark.id,i]))));
   const columns=Math.max(1,...assets.flatMap(a=>a?.parts.map(p=>p.marks.length)??[]));
-  const rows=Math.max(1,this.placed.reduce((sum,site)=>sum+assets[site.variant].parts.length,0)+(MAX_ACTIVE_CROWNS+Math.max(3,assets.length*2))*Math.max(0,...assets.map(a=>a?.parts.length??0)));
+  const rows=this.detail?.compactMidrange?1:Math.max(1,this.placed.reduce((sum,site)=>sum+assets[site.variant].parts.length,0)+(MAX_ACTIVE_CROWNS+Math.max(3,assets.length*2))*Math.max(0,...assets.map(a=>a?.parts.length??0)));
   this.poses.dispose();this.poses.image={data:new Float32Array(rows*16),width:4,height:rows};this.poses.needsUpdate=true;
   this.angles.dispose();this.angles.image={data:new Float32Array(columns*rows),width:columns,height:rows};this.angles.needsUpdate=true;
   this.inverseParts=assets.map(a=>instancedReed(a)?a.parts.map(p=>reedPartMatrix(p).invert()):[]);
@@ -1000,7 +1001,8 @@ export class WetlandReeds{
   for(const state of states)rows+=this.assets[state.site.variant].parts.length;
   if(rows>this.poses.image.height)for(const tex of [this.poses,this.angles]){
    const channels=tex===this.poses?16:tex.image.width;
-   tex.dispose();tex.image={width:tex.image.width,height:rows,data:new Float32Array(channels*rows)};
+   const height=this.detail?.compactMidrange?2**Math.ceil(Math.log2(rows)):rows;
+   tex.dispose();tex.image={width:tex.image.width,height,data:new Float32Array(channels*height)};
   }
   let count=0,slotsKey='';
   for(const state of states){
@@ -1015,7 +1017,7 @@ export class WetlandReeds{
     const matrix=record?.matrix??reedPartMatrix(p);
     mat.multiplyMatrices(matrix,this.inverseParts[site.variant][j]);
     if(state.inverse)mat.premultiply(state.inverse);
-    if(sample&&!saved){tmpMat.makeRotationY(site.yaw).scale(this.poseScaleTmp??=new T.Vector3().setScalar(site.size));this.poseScaleTmp.setScalar(site.size);tmpMat.makeRotationY(site.yaw).scale(this.poseScaleTmp).setPosition(site.x,site.y,site.z);mat.premultiply(sample.inverse).premultiply(tmpMat);}
+    if(sample&&!saved){(this.poseScaleTmp??=new T.Vector3()).setScalar(site.size);tmpMat.makeRotationY(site.yaw).scale(this.poseScaleTmp).setPosition(site.x,site.y,site.z);mat.premultiply(sample.inverse).premultiply(tmpMat);}
     const key=site.id+':'+p.id,prior=this.filtered.get(key);
     if(prior)for(let i=0;i<16;i++)prior[i]+=(mat.elements[i]-prior[i])*alpha;
     const pose=prior??mat.elements;
@@ -1187,7 +1189,10 @@ export class WetlandReeds{
   }
   if(moved)this.signature=undefined;
   // All splats on an upright plant share the same triangle under its root.
-  const rootHeight=reedRootSampler(land,view.sand,camera.x,camera.z);
+  if(this.detail?.compactMidrange&&(this.contactCache?.land!==land||this.contactCache.ex!==camera.x||this.contactCache.ez!==camera.z)){
+   this.contactCache=reedRootCache(land,camera.x,camera.z);
+  }
+  const rootHeight=this.detail?.compactMidrange?this.contactCache.refresh(view.sand):reedRootSampler(land,view.sand,camera.x,camera.z);
   const driftChanged=this.lastDrift!==view.sand||this.lastDriftVersion!==view.sand?.version;
   this.lastDrift=view.sand;this.lastDriftVersion=view.sand?.version;
   const slots=this.uploadPoses(view.activePhysics,camera);
@@ -1295,7 +1300,7 @@ export class WetlandReeds{
   this.signature=signature;
   if(onlyDelivery){
    if(windChanged&&!updateMacro)refreshCanopy(this,land,windDmgByVar,stand);
-   if(driftChanged)refreshReedRoots(this.group.children,rootHeight,true);
+   if(gridMoved||driftChanged)refreshReedRoots(this.group.children,rootHeight,!gridMoved);
   }
   for(const key of this.tiles.keys()){const [x,z]=key.split(',').map(Number);if(Math.abs(cx-x)>innerRad||Math.abs(cz-z)>innerRad)this.tiles.delete(key);}
   for(const key of this.macroTiles.keys()){const [x,z]=key.split(',').map(Number);if(Math.abs(cx-x)>outerRad||Math.abs(cz-z)>outerRad)this.macroTiles.delete(key);}
@@ -1454,7 +1459,7 @@ export class WetlandReeds{
    }
    g.attributes.rootDelta.needsUpdate=true;
    if(lod===2&&meta.source)writeCrownCuts(g,rows);
-   mesh.userData.rootSites=rows;
+   mesh.userData.rootSites=rows;mesh.userData.driftRuns=null;
    const rootYs=mesh.userData.rootYs;
    let minRootY=Infinity;
    const windDmg=windDmgByVar?.[variant]??null;
@@ -1552,6 +1557,7 @@ export class WetlandReeds{
   return nearest;
  }
   clear(){
+   this.contactCache=null;
    this.canopy?.dispose();this.canopy=null;this.canopyReady=0;
    this.transparency.projection?.dispose();this.transparency.projection=null;for(const mesh of this.group.children)mesh.geometry.dispose();this.group.clear();this.tiles.clear();this.macroTiles?.clear();this.horizonTiles?.clear();this.visible=[];this.filtered?.clear();this.disturbedSites?.clear();this._lastSandVersion=0;this.signature=undefined;}
   drawShadows(renderer,shadowCamera,maxDistWorld=Infinity){
@@ -1738,17 +1744,21 @@ function refreshReedRoots(meshes,sample,driftOnly){
   if(!rootSites?.length||mesh.userData.conform>.01)continue;
   const delta=mesh.geometry.attributes.rootDelta;
   let dirty=false;
-  for(let j=0;j<rootSites.length;j++){
-   const site=rootSites[j];
-   if(j&&site===rootSites[j-1]){
-    if(delta.array[j]!==delta.array[j-1]){delta.array[j]=delta.array[j-1];dirty=true;}
-    continue;
+  let runs=mesh.userData.driftRuns;
+  if(!driftOnly||!runs){
+   runs=mesh.userData.driftRuns=[];
+   for(let j=0;j<rootSites.length;){
+    const first=j,site=rootSites[j++];
+    while(j<rootSites.length&&rootSites[j]===site)j++;
+    if(!sample.outsideDrift(site))runs.push(first,j);
+    if(driftOnly)continue;
+    const value=Math.fround(sample(site,lod));
+    if(value!==delta.array[first]){delta.array.fill(value,first,j);dirty=true;}
    }
-   // The last ring sampling wind transport ends at 67.5 m plus
-   // half a grid cell of snap. Beyond it all three vertices are dry.
-   if(driftOnly&&sample.outsideDrift(site))continue;
-   const value=Math.fround(sample(site,lod));
-   if(value!==delta.array[j]){delta.setX(j,value);dirty=true;}
+  }
+  if(driftOnly)for(let j=0;j<runs.length;j+=2){
+   const first=runs[j],end=runs[j+1],value=Math.fround(sample(rootSites[first],lod));
+   if(value!==delta.array[first]){delta.array.fill(value,first,end);dirty=true;}
   }
   if(dirty)delta.needsUpdate=true;
  }

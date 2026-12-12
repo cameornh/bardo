@@ -1,6 +1,7 @@
 // Each pixel is a vertex in a four-neighbor graph. Contract its connected
 // components entirely in WebGL2. The older CPU union-find is the reference.
 import * as T from 'three';
+import {subpixelPatchShader} from './subpixel-patch-union.js';
 import {patchResolveShader} from './patch-union.js';
 
 const triangleVertex='void main(){gl_Position=vec4(position,1.);}';
@@ -147,7 +148,7 @@ export class GpuPatchUnion{
    const mesh=points?new T.Points(this.pointGeometry,mat):new T.Mesh(this.geometry,mat);
    mesh.frustumCulled=false;return mesh;
   };
-  this.linkPass=pass(linksShader);this.init=pass(initShader);this.shortcut=pass(shortcutShader);
+  this.subpixel=pass(subpixelPatchShader);this.linkPass=pass(linksShader);this.init=pass(initShader);this.shortcut=pass(shortcutShader);
   this.hook=pass(scatterFragment,scatterVertex,true,{depthTest:true,depthWrite:true,depthFunc:T.LessDepth});
   this.apply=pass(applyShader);this.describe=pass(rowsShader);this.sort=pass(sortShader);
   this.count=pass('out highp vec4 tally;void main(){tally=vec4(1.);}',countVertex,true,{
@@ -174,6 +175,19 @@ export class GpuPatchUnion{
  draw(renderer,settings){
   if(!settings.radius||renderer.getRenderTarget())return;
   const {x:w,y:h}=renderer.getDrawingBufferSize(this.size),n=w*h;
+  const radius=Math.min(119,(settings.radiusAtEye?.()??settings.radius)*renderer.getPixelRatio());
+  if(settings.localSubpixel&&radius<=1.5){
+   if(this.smallImage?.image.width!==w||this.smallImage.image.height!==h){
+    this.smallImage?.dispose();this.smallImage=new T.FramebufferTexture(w,h);
+    this.smallImage.minFilter=this.smallImage.magFilter=T.NearestFilter;
+   }
+   renderer.copyFramebufferToTexture(this.smallImage);
+   this.u.image.value=this.smallImage;this.u.radius.value=radius;
+   this.u.tolerance.value=(settings.tolerance+.01)/255;this.u.compare.value=!!settings.compare;
+   const clear=renderer.autoClear;renderer.autoClear=false;
+   try{renderer.render(this.subpixel,this.camera);}finally{renderer.autoClear=clear;}
+   return;
+  }
   this.resize(renderer,w,h);renderer.copyFramebufferToTexture(this.image);
   const u=this.u,gl=renderer.getContext(),clear=renderer.autoClear;
   const draw=(mesh,to)=>{renderer.setRenderTarget(to);renderer.render(mesh,this.camera);};
@@ -224,11 +238,11 @@ export class GpuPatchUnion{
     u.sorted.value=sorted.texture;u.counts.value=this.image;
    }
    draw(this.describe,this.rowMap);u.rows.value=this.rowMap.texture;
-   u.radius.value=Math.min(119,(settings.radiusAtEye?.()??settings.radius)*renderer.getPixelRatio());u.compare.value=!!settings.compare;
+   u.radius.value=radius;u.compare.value=!!settings.compare;
    draw(this.resolve,null);
   }finally{renderer.setRenderTarget(null);renderer.autoClear=clear;}
  }
  freeTargets(){for(const t of this.targets??[])t.dispose();this.image?.dispose();}
- dispose(){this.freeTargets();for(const m of this.materials)m.dispose();this.geometry.dispose();this.pointGeometry.dispose();}
+ dispose(){this.smallImage?.dispose();this.freeTargets();for(const m of this.materials)m.dispose();this.geometry.dispose();this.pointGeometry.dispose();}
 }
 const zero=new Uint32Array(4),zerosFloat=new Float32Array(4);

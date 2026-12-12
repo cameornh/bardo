@@ -352,10 +352,20 @@ export class Wetland {
   if(!this.faunaBed){
    const count=32768;
    this.faunaBed={ix:new Float64Array(count).fill(NaN),iz:new Float64Array(count),height:new Float32Array(count)};
+   const cells=8192;
+   this.faunaCells={x:new Float64Array(cells).fill(NaN),z:new Float64Array(cells),corners:new Float32Array(cells*4)};
   }
   const u=x*8,v=z*8,i=Math.floor(u),j=Math.floor(v),fx=u-i,fz=v-j;
-  const a=this.faunaBedNode(i,j),b=this.faunaBedNode(i+1,j);
-  const c=this.faunaBedNode(i,j+1),d=this.faunaBedNode(i+1,j+1);
+  // Successive feet and prey queries usually land in an already sampled cell.
+  // Keep its four exact node values together for a single tag lookup.
+  const cells=this.faunaCells,slot=(Math.imul(i,73856093)^Math.imul(j,19349663))&(cells.x.length-1);
+  const at=slot*4,h=cells.corners;
+  if(cells.x[slot]!==i||cells.z[slot]!==j){
+   cells.x[slot]=i;cells.z[slot]=j;
+   h[at]=this.faunaBedNode(i,j);h[at+1]=this.faunaBedNode(i+1,j);
+   h[at+2]=this.faunaBedNode(i,j+1);h[at+3]=this.faunaBedNode(i+1,j+1);
+  }
+  const a=h[at],b=h[at+1],c=h[at+2],d=h[at+3];
   return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz;
  }
 

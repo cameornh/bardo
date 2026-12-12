@@ -287,6 +287,11 @@ class Resident {
  len; width; height; color; accent; wingSpan; emerged; visibility; alive; isPlaced; carried;
  x; y; z; vx; vy; vz; speed; phase; yaw; pitch; roll; yawVel; yawRate; smoothYawRate;
  bedY; airY; homeAlong; homeD; dOffset; homeX; homeZ; targetX; targetZ; stateTimer; state; stateLabel;
+ // Reproduction, local feeding and presentation poses are updated in a
+ // different order across guilds. Reserve their slots before the first tick.
+ foodSector; foodSupply; bedCanopy; shortageHours; dryHours; nestStart;
+ prevSimX; prevSimY; prevSimZ; swimFromX; swimFromY; swimFromZ; lastStartRelayed;
+ coverTime; shellFit; shellWait; stem; climb; jetLift; refuge; billMeal; lastCatchGuild; lastCatchTime;
  // Terrain, ground support, wind exposure and shelter caches
  _chLand; _chSandVer; _chx; _chz; _ch;
  _gLand; _gSandVer; _gx; _gz; _gRad; _gMargin; _gRaw; _gSup;
