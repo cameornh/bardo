@@ -1,3 +1,5 @@
+import {studioSpectralGLSL} from './spectral-studio-light.js';
+import {finishIndex} from './spectral-optics.js';
 import {GpuPatchUnion} from './gpu-patch-union.js';
 import {PainterlyFinish} from './painterly-finish.js';
 import {cameraLightGLSL,lampAir} from './camera-light.js';
@@ -261,12 +263,12 @@ export class StudioView{
     .replace('mat3 rotation=', 'if(fiberLength>0.)covariance=mat3(1.)*r2*.10+mat3(n*n.x,n*n.y,n*n.z)*fiberLength*fiberLength*.2;mat3 rotation=')
     .replace('modelMatrix*vec4(center,1.)','modelMatrix*vec4(fiberCenter,1.)');
   }
-  const grainV='attribute float retro;flat varying float vRetro;attribute vec4 seamPlane;flat varying vec4 seam;attribute vec4 grainSettings;attribute vec3 supportMin,supportMax;attribute vec2 phaseId;varying vec2 phase;varying vec4 grain;varying vec3 localCoord,localN;flat varying mat3 worldToLocal;flat varying vec4 boundsLo;flat varying vec3 boundsHi;';
+  const grainV='attribute vec2 coat;flat varying vec2 vCoat;attribute float retro;flat varying float vRetro;attribute vec4 seamPlane;flat varying vec4 seam;attribute vec4 grainSettings;attribute vec3 supportMin,supportMax;attribute vec2 phaseId;varying vec2 phase;varying vec4 grain;varying vec3 localCoord,localN;flat varying mat3 worldToLocal;flat varying vec4 boundsLo;flat varying vec3 boundsHi;';
   for(const mat of [this.material,this.depthMaterial]){
    mat.defaultAttributeValues.seamPlane=[0,0,0,0];
    mat.vertexShader=grainV+mat.vertexShader.replace('mat3 rotation=',
     'vec3 strokeDir=cross(n,normalize(vec3(.74,.32,.51)));covariance+=r2*.63*grainSettings.w*mat3(strokeDir*strokeDir.x,strokeDir*strokeDir.y,strokeDir*strokeDir.z);mat3 rotation=').replace('vec4 c=modelViewMatrix',`
-    vRetro=retro;seam=seamPlane;grain=grainSettings;phase=phaseId;localCoord=center;localN=surfaceNormal;
+    vCoat=coat;vRetro=retro;seam=seamPlane;grain=grainSettings;phase=phaseId;localCoord=center;localN=surfaceNormal;
     worldToLocal=inverse(mat3(modelMatrix));boundsLo=vec4(supportMin,float(phaseId.x<.5&&fiberLength<=0.&&properties.z>=.999));boundsHi=supportMax;
     vec4 c=modelViewMatrix`);
    mat.fragmentShader=surfaceFragment(mat===this.depthMaterial,LIGHTING,surfaceRelief,reflectedSurfaceClip);
@@ -374,7 +376,7 @@ export class StudioView{
   this.wetland?.setClimate(climate,atm,weather);
   return atm;
  }
- setGround(m){this.groundSurface=m;if(this.liveStudio){this.backdrop.visible=m===this.workPlane;this.groundMaterial.uniforms.workplane.value=this.backdrop.visible;this.groundMaterial.uniforms.grain.value.set(...grainParams(m));this.groundMaterial.uniforms.retro.value=m.retroreflection??0;this.groundMaterial.uniforms.fleckAmount.value=m.fleckAmount??0;}this.groundMaterial.uniforms.color.value.set(m.color);this.groundMaterial.uniforms.properties.value.set(m.roughness,m.metallic,m.opacity,m.emission);}
+ setGround(m){this.groundSurface=m;if(this.liveStudio){this.backdrop.visible=m===this.workPlane;this.groundMaterial.uniforms.workplane.value=this.backdrop.visible;this.groundMaterial.uniforms.grain.value.set(...grainParams(m));this.groundMaterial.uniforms.retro.value=m.retroreflection??0;this.groundMaterial.uniforms.coat.value.set(finishIndex(m.structuralFinish),m.opticalScale??1);this.groundMaterial.uniforms.fleckAmount.value=m.fleckAmount??0;}this.groundMaterial.uniforms.color.value.set(m.color);this.groundMaterial.uniforms.properties.value.set(m.roughness,m.metallic,m.opacity,m.emission);}
  geometry(surface,materials){return this.liveStudio?studioGeometry(surface,materials):this.referenceGeometry(surface,materials);}
  referenceGeometry(surface,materials){const geometry=new THREE.InstancedBufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));geometry.setIndex([0,1,2,0,2,3]);const count=surface.positions.length/3,colors=new Float32Array(count*3),props=new Float32Array(count*4),radii=new Float32Array(count),fiber=new Float32Array(count);const grains=new Float32Array(count*4),phases=new Float32Array(count*2);let maxFiber=0;for(let i=0;i<count;i++){const m=materials.find(m=>m.id===surface.materials[i])||materials[0],c=new THREE.Color(m.color);colors.set([c.r,c.g,c.b],i*3);if(this.liveStudio){grains.set([...grainParams(m),m.fleckAmount??0],i*4);phases.set([solidOptics(m)?3:m.phase==='gas'?1:looseKind(m),materials.indexOf(m)],i*2);}props.set([m.roughness,m.metallic,m.opacity,m.emission],i*4);radii[i]=surface.spacing*.61;fiber[i]=m.fiberLength||0;maxFiber=Math.max(maxFiber,fiber[i]);}for(const [name,array,itemSize]of [['center',new Float32Array(surface.positions),3],['surfaceNormal',new Float32Array(surface.normals),3],['tint',colors,3],['properties',props,4],['radius',radii,1]])geometry.setAttribute(name,new THREE.InstancedBufferAttribute(array,itemSize));if(this.liveStudio){geometry.setAttribute('grainSettings',new THREE.InstancedBufferAttribute(grains,4));geometry.setAttribute('phaseId',new THREE.InstancedBufferAttribute(phases,2));}if(this.liveStudio)geometry.setAttribute('fiberLength',new THREE.InstancedBufferAttribute(fiber,1));geometry.instanceCount=count;const box=new THREE.Box3().setFromArray(surface.positions);box.expandByScalar(surface.spacing*2+maxFiber*2);geometry.boundingBox=box;geometry.boundingSphere=box.getBoundingSphere(new THREE.Sphere());return geometry;}
  setSurface(key,surface,materials,stamps){this.shadowRevision=(this.shadowRevision??0)+1;if(this.liveStudio&&stamps)surface=planarSurface(stamps,surface.spacing)??surface;this.surfaces.set(key,surface);const old=this.cache.get(key),geometry=this.geometry(surface,materials);this.cache.set(key,geometry);for(const group of this.groups.values())group.traverse(o=>{if(o.userData.surfaceKey===key)o.geometry=geometry;});old?.dispose();}
@@ -397,8 +399,9 @@ export class StudioView{
     .replace('shade(vColor,normalize(vNormal),vWorld,vProps)','opticalSurface(vWorld,normalize(vNormal),max(max(.05,vRadius*4.),iceDepth),.92*(1.-exp(-iceHaze*iceDepth*12.)))')
     .replace('t-=vRadius*4.;','')
     .replace('coverage*vProps.z','coverage');
+   const coated=fragment.replace('#include <tonemapping_fragment>', 'if(vCoat.x>.5)gl_FragColor.rgb=coatSurface(gl_FragColor.rgb,vCoat,localCoord,vWorld,normalize(vNormal),vec3(1.,0.,0.),sampleSunShadow(vWorld,vNormal));\n#include <tonemapping_fragment>');
    const mat=new THREE.ShaderMaterial({uniforms,defines:{PARCEL_OPTICS:1},vertexShader:this.material.vertexShader,
-    fragmentShader:LIGHTING+waveHeight+medium+interfaceOptics+'varying vec2 footprint,phase;varying vec3 vNormal,vWorld,vColor;varying vec4 vProps;varying float vRadius;uniform float selected,matterPlaying,iceDepth,iceHaze;uniform int opticsWaterSide;uniform vec2 clipHeights;'+fragment,
+    fragmentShader:LIGHTING+waveHeight+medium+interfaceOptics+studioSpectralGLSL+'flat varying vec2 vCoat;varying vec3 localCoord;varying vec2 footprint,phase;varying vec3 vNormal,vWorld,vColor;varying vec4 vProps;varying float vRadius;uniform float selected,matterPlaying,iceDepth,iceHaze;uniform int opticsWaterSide;uniform vec2 clipHeights;'+coated,
     side:THREE.DoubleSide,transparent:true,forceSinglePass:true,depthWrite:true});
    this.liquidMats.set(key,mat);
   }

@@ -1,3 +1,5 @@
+import {studioSpectralGLSL} from './spectral-studio-light.js';
+import {finishIndex} from './spectral-optics.js';
 import {solidOptics} from './material-reactions.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
 import {surfaceRelief,grainParams} from './surface-grain.js';
@@ -27,22 +29,22 @@ export class ImplicitSurfaces {
   let mat=this.materials.get(key);
   if(!mat){
    mat=new THREE.ShaderMaterial({side:sphere?THREE.BackSide:THREE.FrontSide,defines:sphere?{ELLIPSOID:1}:{},
-    uniforms:{retro:{value:0},fleckAmount:{value:0},grainMap:this.grainMap,grain:{value:new THREE.Vector3()},...this.clipUniforms,...this.sunUniforms,environment:this.environment,color:{value:new THREE.Color()},properties:{value:new THREE.Vector4()}},
-    vertexShader:`varying float finishTint;varying vec3 worldPoint,detailCoord,detailNormal;flat varying vec3 dimensions;
+    uniforms:{coat:{value:new THREE.Vector2()},retro:{value:0},fleckAmount:{value:0},grainMap:this.grainMap,grain:{value:new THREE.Vector3()},...this.clipUniforms,...this.sunUniforms,environment:this.environment,color:{value:new THREE.Color()},properties:{value:new THREE.Vector4()}},
+    vertexShader:`flat varying vec3 coatAxis;varying float finishTint;varying vec3 worldPoint,detailCoord,detailNormal;flat varying vec3 dimensions;
     #ifdef ELLIPSOID
      varying vec3 localPosition;varying vec3 eye;varying mat3 normalToWorld;
     #else
      varying vec3 faceNormal;
     #endif
     void main(){finishTint=instanceColor.r;mat4 transform=modelMatrix*instanceMatrix;vec4 world=transform*vec4(position,1.);
-     mat3 normalTransform=transpose(inverse(mat3(transform)));worldPoint=world.xyz;dimensions=vec3(length(transform[0].xyz),length(transform[1].xyz),length(transform[2].xyz));detailCoord=position*dimensions;detailNormal=normal;
+     coatAxis=normalize(transform[0].xyz);mat3 normalTransform=transpose(inverse(mat3(transform)));worldPoint=world.xyz;dimensions=vec3(length(transform[0].xyz),length(transform[1].xyz),length(transform[2].xyz));detailCoord=position*dimensions;detailNormal=normal;
     #ifdef ELLIPSOID
      localPosition=position;eye=(inverse(transform)*vec4(cameraPosition,1.)).xyz;normalToWorld=normalTransform;
     #else
      faceNormal=normalize(normalTransform*normal);
     #endif
      gl_Position=projectionMatrix*viewMatrix*world;}`,
-    fragmentShader:reflectedSurfaceClip+this.lighting+surfaceRelief+`varying float finishTint;varying vec3 worldPoint,detailCoord,detailNormal;flat varying vec3 dimensions;uniform mat4 projectionMatrix;uniform vec3 grain;uniform float retro,fleckAmount;uniform vec3 color;uniform vec4 properties;
+    fragmentShader:reflectedSurfaceClip+this.lighting+studioSpectralGLSL+surfaceRelief+`varying float finishTint;varying vec3 worldPoint,detailCoord,detailNormal;flat varying vec3 dimensions;uniform mat4 projectionMatrix;uniform vec3 grain;flat varying vec3 coatAxis;uniform vec2 coat;uniform float retro,fleckAmount;uniform vec3 color;uniform vec4 properties;
     #ifdef ELLIPSOID
      varying vec3 localPosition;varying vec3 eye;varying mat3 normalToWorld;
     #else
@@ -61,6 +63,7 @@ export class ImplicitSurfaces {
     #endif
      if(belowReflector(p))discard;
      vec3 base=color*finishTint,prior=n;float lift=grainSurface(coord,ln,grain,n,base,cameraPosition-p);gl_FragDepth=reliefDepth(depth,p,prior,lift,projectionMatrix);pigmentFlecks(coord,ln,fleckAmount,base);gl_FragColor=vec4(shadeRetro(base,n,p,properties,retro),1.);
+     if(coat.x>.5)gl_FragColor.rgb=coatSurface(gl_FragColor.rgb,coat,coord,p,n,coatAxis,sampleSunShadow(p,n));
      #include <tonemapping_fragment>
      #ifdef TONE_MAPPING
       gl_FragColor.rgb=emissionHue(gl_FragColor.rgb,base,properties.w);
@@ -69,7 +72,7 @@ export class ImplicitSurfaces {
     }`});
    mat.name='Studio implicit '+stamp.shape;this.materials.set(key,mat);
   }
-  mat.uniforms.retro.value=m.retroreflection??0;mat.uniforms.fleckAmount.value=m.fleckAmount??0;mat.uniforms.grain.value.set(...grainParams(m));mat.uniforms.color.value.set(m.color);mat.uniforms.properties.value.set(m.roughness,m.metallic,m.opacity,m.emission);
+  mat.uniforms.coat.value.set(finishIndex(m.structuralFinish),m.opticalScale??1);mat.uniforms.retro.value=m.retroreflection??0;mat.uniforms.fleckAmount.value=m.fleckAmount??0;mat.uniforms.grain.value.set(...grainParams(m));mat.uniforms.color.value.set(m.color);mat.uniforms.properties.value.set(m.roughness,m.metallic,m.opacity,m.emission);
   const proxy=new THREE.Object3D();proxy.position.fromArray(stamp.position);proxy.scale.fromArray(stamp.size);proxy.userData.implicit=stamp.shape;
   let batch=this.batches.get(key);
   if(!batch){

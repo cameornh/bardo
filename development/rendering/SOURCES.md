@@ -109,3 +109,10 @@
 - [Kyprianidis and Döllner, Image Abstraction by Structure Adaptive Filtering](https://www.kyprianidis.com/p/tpcg2008/) · Smoothed structure tensors and edge-following color filters. Chat.
 - [Kyprianidis, Kang and Döllner, Anisotropic Kuwahara Filtering on the GPU](https://www.kyprianidis.com/p/gpupro/) · Variance-weighted local abstraction and the visual tradeoffs of directional sectors. The studio’s separate Kuwahara control uses four overlapping quadrants. Chat.
 - [Aaron Hertzmann, Painterly Rendering with Curved Brush Strokes of Multiple Sizes](https://mrl.cs.nyu.edu/publications/painterly98/) · Source pigment, contour-following strokes and overlapping brush scales. Chat.
+
+## 2026-12-12
+
+- [Wyman, Sloan and Shirley, Simple Analytic Approximations to the CIE XYZ Color Matching Functions](https://research.nvidia.com/labs/rtr/publication/wyman2013simple/) · Integration of wavelength samples into displayed color.
+- [Belcour and Barla, A Practical Extension to Microfacet Theory for the Modeling of Varying Iridescence](https://belcour.github.io/blog/research/publication/2017/05/01/brdf-thin-film.html) · Thin-film interface interference and angular variation.
+- [Burg and Parnell, Self-assembling structural colour in nature](https://eprints.whiterose.ac.uk/id/eprint/135421/) · Distinct optical structures behind biological colors.
+- [SCHOTT P-BK7 optical glass data](https://us.shop.schott.com/advanced-optics/en/Optical-Glass/P-BK7/c/glass-P-BK7) · Reference refractive index and Abbe number for the clear-glass prism.

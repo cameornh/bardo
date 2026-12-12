@@ -1,3 +1,4 @@
+import {photometeorGLSL} from './photometeors.js';
 import * as T from 'three';
 import {SeaSprayField,packetsPerSource,maxSpraySources,sprayRange} from './sea-spray.js';
 
@@ -59,7 +60,7 @@ const vertex=`
  }`;
 
 export class SeaSprayView{
- constructor(scene,uniforms,lighting){
+ constructor(scene,uniforms,lighting,optics=null){
   this.field=new SeaSprayField();
   const geometry=new T.InstancedBufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
@@ -69,9 +70,9 @@ export class SeaSprayView{
    geometry.setAttribute(name,attr.setUsage(T.DynamicDrawUsage));
   }
   this.clock={value:0};
-  const material=new T.ShaderMaterial({uniforms:{...uniforms,sprayTime:this.clock},transparent:true,
+  const material=new T.ShaderMaterial({uniforms:{...uniforms,...(optics?{phaseOptics:optics.phaseOptics,solarDirection:optics.solarDirection}:{}),sprayTime:this.clock},transparent:true,
    depthTest:true,depthWrite:false,vertexShader:vertex,
-   fragmentShader:lighting+`
+   fragmentShader:lighting+(optics?photometeorGLSL+'uniform vec3 solarDirection;':'')+`
     varying vec2 gaussian;
     flat varying vec3 world;
     flat varying float opacity,mist;
@@ -85,6 +86,7 @@ export class SeaSprayView{
      vec3 sky=env(vec3(0.,1.,0.),1.);
      vec3 beam=max(0.,sunDirection.y)*sunColor*cloudBeam(world);
      vec3 light=sky*(1.02+.24*(1.-mist))+beam*(.48+1.55*forward)+marineFlash*vec3(.66,.78,1.);
+     ${optics?'light+=beam*dropletBow(dot(eyeRay,solarDirection),mist)*2.1*smoothstep(0.,.04,solarDirection.y);':''}
      gl_FragColor=vec4(light,clamp(alpha,0.,.92));
      #include <tonemapping_fragment>
      #include <colorspace_fragment>

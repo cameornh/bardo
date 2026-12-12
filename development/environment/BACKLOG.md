@@ -23,7 +23,9 @@ Keep sky, tidal phase, wet sand, water lighting and atmospheric extinction consi
 
 ## Rainbows
 
-Queued December 9. Integrate a precomputed spectral droplet scattering response through illuminated rain, spray and mist along the sightline. Use the actual sun direction, droplet size distribution, cloud shadows, terrain occlusion and optical depth. Check the primary bow near 42° from the antisolar direction, the reversed secondary bow, the darker band between them and the wider, paler response of fine fog. Move the observer through broken showers and turn off direct illumination. Only sunlit droplets in the right directions should contribute. [Research](SOURCES.md#2026-12-09)
+Shell Island evaluates primary and reversed secondary bows in illuminated rain and marine spray, a broader fogbow in fine mist, liquid-cloud coronas and irisation, and a 22° halo in ice cloud. The [spectral optics bench](../../tests/studio-spectral-optics.html) exposes the individual conditions. Its coastal check uses the production sky shader. In a 512 × 128 view, rain changed 1,694 pixels in the primary range and 2,094 in the secondary range. With the direct beam disabled, rain changed zero pixels in that comparison. [Atmospheric optics sources](SOURCES.md#2026-12-12).
+
+Next, compare discontinuous bows while crossing spatially resolved rain shafts and terrain shadows. Calibrate angular intensity and droplet-size distributions against observations, including supernumerary arcs. The current lookup approximates scattering and samples local weather and cloud illumination.
 
 ## Lightning
 

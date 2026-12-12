@@ -1,3 +1,4 @@
+import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {aerialVeilGLSL} from './coastal-clouds.js';
 import {waterDetail} from './coastal-water-column.js';
 import {activityClimate} from './wildlife-activity.js';
@@ -2917,7 +2918,8 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
    // Ivory-white elytra abdomen & bronze-green iridescent thorax/head
    pushEllipsoid(out, a.x - fx * hl * 0.16, by, a.z - fz * hl * 0.16, fx * hl * 0.64, 0, fz * hl * 0.64, lx * hw * 0.88, 0, lz * hw * 0.88, (ht * 0.72) / Math.max(1e-4, hw * 0.88), cB[0], cB[1], cB[2], 0.97 * dens, 0.06, uw, 0.26, 0.05, 0.0, 0.02);
    pushSegment(out, a.x - fx * hl * 0.68, by + ht * 0.42, a.z - fz * hl * 0.68, a.x + fx * hl * 0.42, by + ht * 0.42, a.z + fz * hl * 0.42, hw * 0.12, cA[0], cA[1], cA[2], 0.88 * dens, 0.06, uw, 0.55, 0.24, 0.25, 0.0, 0.02);
-   pushEllipsoid(out, a.x + fx * hl * 0.58, by + ht * 0.06, a.z + fz * hl * 0.58, fx * hl * 0.34, 0, fz * hl * 0.34, lx * hw * 0.68, 0, lz * hw * 0.68, 0.82, cA[0], cA[1], cA[2], 0.96 * dens, 0.06, uw, 0.22, 0.38, 0.0, 0.02);
+   const thorax=pushEllipsoid(out, a.x + fx * hl * 0.58, by + ht * 0.06, a.z + fz * hl * 0.58, fx * hl * 0.34, 0, fz * hl * 0.34, lx * hw * 0.68, 0, lz * hw * 0.68, 0.82, cA[0], cA[1], cA[2], 0.96 * dens, 0.06, uw, 0.22, 0.38, 0.0, 0.02);
+   if(thorax)thorax.beetleCuticle=true;
    if (detailMid) {
     const footY = baseY - ht * 0.86;
     for (const side of [-1, 1]) {
@@ -3102,7 +3104,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
   axis[i4+2]=trunk.length;axis[i4+3]=trunk.height;
  }
  dstMat[i4] = e.rough ?? 0.42; dstMat[i4 + 1] = e.metal ?? 0.0; // Opaque eye lenses reuse the negative half of the transmission channel.
- dstMat[i4 + 2] = e.retroreflection ? -e.retroreflection : e.trans ?? 0.0; dstMat[i4 + 3] = e.bedClear ?? 0.05;
+ dstMat[i4 + 2] = e.beetleCuticle ? -2 : e.retroreflection ? -e.retroreflection : e.trans ?? 0.0; dstMat[i4 + 3] = e.bedClear ?? 0.05;
 }
 
 function updateFaunaInstances(mesh, count) {
@@ -3267,7 +3269,7 @@ export class CoastalFaunaView {
    }
   `;
 
-  const makeFrag = (isOpaque) => lighting + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + bonnetheadPigment + `
+  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + bonnetheadPigment + `
    float skinDistance(vec2 d,float width){
     float h=max(0.,1.-abs(d.x-d.y)/width);
     return min(d.x,d.y)-.25*width*h*h;
@@ -3371,12 +3373,13 @@ export class CoastalFaunaView {
     // attached as a wing turns through edge-on and reveals its underside.
     #ifdef STUDIO_RETRO
     vec3 lit=shadeCoating(painted,feathered?nSurf:faceforward(nSurf,pSurf-cameraPosition,nSurf),pSurf,material,sunVis,
-                          feathered?vFlatBlend*1.45:0.,max(0.,-vMat.z));
+                          feathered?vFlatBlend*1.45:0.,(vMat.z >= -1.?max(0.,-vMat.z):0.));
     #else
     vec3 lit=feathered?shadeOriented(painted,nSurf,pSurf,material,sunVis,vFlatBlend*1.45)
                       :shadeLit(painted,nSurf,pSurf,material,sunVis);
     #endif
 
+    ${view.spectralOptics?'if(vMat.z < -1.5)lit=coatSurface(lit,vec2(5.,1.),pSurf,pSurf,nSurf,vec3(1.,0.,0.),sunVis);':''}
     if (vMat.z > 0.01) {
      vec3 sunD = normalize(sunDirection);
      vec3 viewDir = normalize(cameraPosition - pSurf);

@@ -1,3 +1,4 @@
+import {finishes} from './spectral-optics.js';
 import {validateVariation} from './family.js';
 import {materialPresets} from './material-presets.js';
 import {validateMarks} from './gaussian-marks.js';
@@ -96,6 +97,9 @@ export function validateLibrary(value){
   // Old sculpts retain their original isotropic fracture and overload response.
   if(m.fractureGrain===undefined)m.fractureGrain=0;
   if(m.fractureDelay===undefined)m.fractureDelay=.24;
+  if(m.structuralFinish!==undefined&&!finishes.some(f=>f.id===m.structuralFinish))fail('invalid structural finish');
+  if(m.opticalScale!==undefined&&!finite(m.opticalScale,.65,1.4))fail('invalid optical spacing');
+  if(m.abbeNumber!==undefined&&m.abbeNumber!==0&&!finite(m.abbeNumber,5,120))fail('dispersion requires an Abbe number of 5–120 or zero');
   m.retroreflection??=0;m.fleckAmount??=defaultFlecks(m);m.beamAngle??=180;m.initialTemperature??=293.15;m.waterContent??=m.phase==='liquid'&&Math.abs(m.boilingPoint-373.15)<.01&&Math.abs(m.meltingPoint-273.15)<.01?1:0;m.scattering??=defaultScattering(m);Object.assign(m,Object.fromEntries(Object.entries(surfaceDefaults(m)).filter(([k])=>m[k]===undefined)));m.fiberLength??=0;if(m.surfaceMode!==undefined&&!['auto','gaussian'].includes(m.surfaceMode))fail('invalid surface rendering');m.liquidity??=['liquid','gas'].includes(m.phase)?1:0;if(!/^#[0-9a-f]{6}$/i.test(m.color)||!['solid','granular','liquid','gas'].includes(m.phase))fail('material appearance/phase');for(const [k,,,min,max] of MATERIAL_FIELDS)if(!finite(m[k],min,max))fail('invalid '+k);if(m.boilingPoint<m.meltingPoint)fail('boiling temperature must be at least melting temperature');}
  for(const a of value.assets){validateVariation(a.variation);list(a.parts,LIMITS.parts,'part');ids(a.parts,'part');if(!finite(a.spacing,.05,.5)||!finite(a.duration,.1,120))fail('asset spacing/duration');for(const p of a.parts){validateMarks(p,mids);p.partBlend??=DEFAULT_PART_BLEND;if(!finite(p.partBlend,0,1))fail('part blend');if(!checkTransform(p.transform)||!vector(p.pivot))fail('part transform');if(!Array.isArray(p.stamps)||p.stamps.length>LIMITS.stamps)fail('stamp budget');for(const s of p.stamps)if(!['sphere','box','capsule'].includes(s.shape)||!['add','subtract','paint'].includes(s.mode)||!vector(s.position,-500,500)||!vector(s.size,.025,50)||!finite(s.blend,0,2)||!mids.has(s.materialId))fail('invalid sculpt stamp');if(!Array.isArray(p.keys)||p.keys.length>LIMITS.keys)fail('keyframe count');const times=new Set();for(const k of p.keys){if(!finite(k.time,0,a.duration)||!checkTransform(k)||times.has(k.time))fail('invalid keyframe');times.add(k.time);}}}
  for(const a of value.assets)validatePhysics(a);

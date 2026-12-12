@@ -1,3 +1,4 @@
+import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {causticShader,focusUniforms} from './ground-caustics.js';
 import {GroundFinish,groundFinishShader} from './ground-finish.js';
 import {CELL,MAX_CUTS} from './ground-tools.js';
@@ -66,7 +67,7 @@ void discardCut(vec2 point){
 export function groundSurface(view,lighting){
  const u=view.groundMaterial.uniforms,shared=view.oceanView.uniforms;
  view.finishMap=new GroundFinish();Object.assign(u,view.finishMap.uniforms,focusUniforms());
- Object.assign(u,{sandBed:{value:view.sandView.texture},granular:{value:false},retro:{value:0},workplane:{value:false},fleckAmount:{value:0},grain:{value:new THREE.Vector3()},
+ Object.assign(u,{sandBed:{value:view.sandView.texture},granular:{value:false},coat:{value:new THREE.Vector2()},retro:{value:0},workplane:{value:false},fleckAmount:{value:0},grain:{value:new THREE.Vector3()},
   localBed:u.localBed??{value:null},localOrigin:u.localOrigin??{value:new THREE.Vector2()},localExtent:u.localExtent??{value:new THREE.Vector4(1,1,-1,-1)},
   grainMap:view.uniforms.grainMap,mirrorColor:shared.mirrorColor,mirrorVP:shared.mirrorVP,
   sunDirection:view.uniforms.sunDirection,sunColor:view.uniforms.sunColor,hazeColor:view.uniforms.hazeColor});
@@ -80,11 +81,11 @@ export function groundSurface(view,lighting){
     editSlope=local.yz*fade;
    }
    gl_Position=projectionMatrix*viewMatrix*vec4(worldPosition,1.);}`;
- view.groundMaterial.fragmentShader=lighting.replace('n=faceforward(n,-v,n);','')+surfaceRelief+groundFinishShader+'\n#ifndef COASTAL_GROUND\n'+causticShader+'\n#endif\n'+bed+`
+ view.groundMaterial.fragmentShader=lighting.replace('n=faceforward(n,-v,n);','')+studioSpectralGLSL+surfaceRelief+groundFinishShader+'\n#ifndef COASTAL_GROUND\n'+causticShader+'\n#endif\n'+bed+`
  #ifndef GROUND_PATCH
  ${cutMask}
  #endif
- uniform mat4 projectionMatrix;uniform float retro;uniform bool workplane;uniform float fleckAmount;uniform vec3 color,grain,hazeColor;uniform vec4 properties;uniform sampler2D mirrorColor;uniform mat4 mirrorVP;
+ uniform mat4 projectionMatrix;uniform vec2 coat;uniform float retro;uniform bool workplane;uniform float fleckAmount;uniform vec3 color,grain,hazeColor;uniform vec4 properties;uniform sampler2D mirrorColor;uniform mat4 mirrorVP;
  varying vec3 worldPosition;
  void main(){
   vec3 p=worldPosition,base=color,n=vec3(0,1,0);
@@ -106,6 +107,7 @@ export function groundSurface(view,lighting){
   base*=1.-min(.93,.88*finish.y+wet*(1.-properties.y)*.28);
   props.x=mix(props.x,min(props.x,.13),wet*.84);
   vec3 lit=shadeRetro(base,n,p,props,retro);
+  if(coat.x>.5)lit=coatSurface(lit,coat,p,p,n,vec3(1.,0.,0.),sampleSunShadow(p,n));
   #ifndef COASTAL_GROUND
   lit+=base*(1.-.9*props.y)*focusedLight(p.xz);
   #endif

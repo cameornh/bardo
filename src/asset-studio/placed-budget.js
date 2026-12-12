@@ -36,7 +36,7 @@ export function placedSource(g){
   rows.push({cx:center.x,cy:center.y,cz:center.z,ax:u.x*l,ay:u.y*l,az:u.z*l,
    bx:v.x*w,by:v.y*w,bz:v.z*w,nx:n.x*h,ny:n.y*h,nz:n.z*h,
    r:a.tint.getX(i),g:a.tint.getY(i),b:a.tint.getZ(i),rough:props.getX(i),
-   metal:props.getY(i),opacity:props.getZ(i),emission:props.getW(i),retro:a.retro.getX(i)});
+   metal:props.getY(i),opacity:props.getZ(i),emission:props.getW(i),coat:a.coat?.getX(i)??0,spacing:a.coat?.getY(i)??1,retro:a.retro.getX(i)});
  }
  const sorted=spatialOrder(rows);
  sorted.nodes=new Map();
@@ -47,7 +47,7 @@ function geometry(capacity){
  const g=new T.InstancedBufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
  g.setIndex([0,1,2,0,2,3]);
- for(const [key,n] of Object.entries({root:3,axis:3,markUp:3,sideAxis:3,tint:3,props:4,retro:1}))
+ for(const [key,n] of Object.entries({root:3,axis:3,markUp:3,sideAxis:3,tint:3,props:4,retro:1,coat:2}))
   g.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(capacity*n),n));
  return g;
 }
@@ -58,7 +58,7 @@ function upload(g,rows){
   const e=rows[i];
   a.root.setXYZ(i,e.cx,e.cy,e.cz);a.axis.setXYZ(i,e.ax,e.ay,e.az);
   a.sideAxis.setXYZ(i,e.bx,e.by,e.bz);a.markUp.setXYZ(i,e.nx,e.ny,e.nz);
-  a.tint.setXYZ(i,e.r,e.g,e.b);a.retro.setX(i,e.retro);
+  a.tint.setXYZ(i,e.r,e.g,e.b);a.retro.setX(i,e.retro);a.coat.setXY(i,e.coat,e.spacing);
   a.props.setXYZW(i,e.rough,e.metal,e.opacity,e.emission);
  }
  g.instanceCount=rows.length;
@@ -92,7 +92,7 @@ export class PlacedBudget{
    const budget=gaussianBudget(g.instanceCount,pixels);
    if(budget>=g.instanceCount)return;
    let e=this.entries.get(mesh);
-   const version=a.tint.version+(a.props??a.properties).version+a.retro.version+(a.swing??a.fiberLength).version;
+   const version=a.tint.version+(a.coat?.version??0)+(a.props??a.properties).version+a.retro.version+(a.swing??a.fiberLength).version;
    if(!e){
     const proxy=new T.Mesh(geometry(16),this.material);
     proxy.visible=false;proxy.frustumCulled=false;proxy.matrixAutoUpdate=false;

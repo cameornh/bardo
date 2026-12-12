@@ -1,3 +1,5 @@
+import {studioSpectralGLSL} from './spectral-studio-light.js';
+import {finishIndex} from './spectral-optics.js';
 import * as T from 'three';
 import {spline,strokeFrame} from './curve-tree.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
@@ -66,7 +68,7 @@ void main(){
 const fragment=`
 uniform vec4 nodes[65],finishStroke;
 uniform int segments;
-uniform float retro,volumeMode,selectedStroke;
+uniform vec2 coat;uniform float retro,volumeMode,selectedStroke;
 uniform vec3 pigment;
 uniform mat4 mount,modelMatrix,projectionMatrix;
 varying vec3 eyeLocal,surface;
@@ -116,6 +118,7 @@ void main(){
  if(alpha<.015)discard;
  vec3 color=mix(pigment,vec3(.15,.72,.84),.45*selectedStroke);
  gl_FragColor=vec4(shadeRetro(color,normalHit,world,finishStroke,retro),alpha*finishStroke.z);
+ if(coat.x>.5)gl_FragColor.rgb=coatSurface(gl_FragColor.rgb,coat,eyeLocal+best*d,world,normalHit,normalize(frame[0].xyz),sampleSunShadow(world,normalHit));
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`;
@@ -123,10 +126,10 @@ export function curveProxy(mark,material,uniforms,lighting){
  const geometry=new T.BoxGeometry(),unit=geometry.attributes.position.clone();
  const nodes=Array.from({length:65},()=>new T.Vector4());
  const frame=strokeFrame(mark);
- const shader=new T.ShaderMaterial({vertexShader,fragmentShader:lighting+reflectedSurfaceClip+fragment,
+ const shader=new T.ShaderMaterial({vertexShader,fragmentShader:lighting+studioSpectralGLSL+reflectedSurfaceClip+fragment,
   side:T.BackSide,transparent:true,uniforms:{...uniforms,mount:{value:frame},nodes:{value:nodes},segments:{value:0},
    pigment:{value:new T.Color(material.color)},selectedStroke:{value:0},volumeMode:{value:Number(mark.section==='volume')},
-   retro:{value:material.retroreflection??0},finishStroke:{value:new T.Vector4(material.roughness,material.metallic,material.opacity,material.emission)}}});
+   coat:{value:new T.Vector2(finishIndex(material.structuralFinish),material.opticalScale??1)},retro:{value:material.retroreflection??0},finishStroke:{value:new T.Vector4(material.roughness,material.metallic,material.opacity,material.emission)}}});
  shader.name='Studio swept curve';
  function update(points){
   const data=rayNodes({...mark,points}),box=new T.Box3();

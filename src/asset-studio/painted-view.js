@@ -1,3 +1,5 @@
+import {studioSpectralGLSL} from './spectral-studio-light.js';
+import {finishIndex} from './spectral-optics.js';
 import {bindCurves} from './curve-tree.js';
 import {curveProxy,pickVolume} from './curve-ray.js';
 import {curveSurface,hitCurve} from './curve-stroke.js';
@@ -19,11 +21,11 @@ const projectLobe=` vec4 c=modelViewMatrix*vec4(center,1.);float z=max(.03,-c.z)
  gl_Position=c.z<-.03?clip:vec4(2.,2.,2.,1.);
 `;
 const vertex=`
-attribute vec2 lobe,profile;attribute vec3 root,axis,markUp,tint;attribute vec4 style,props;attribute float swing,highlight,retro;
+attribute vec2 lobe,profile;attribute vec3 root,axis,markUp,tint;attribute vec4 style,props;attribute vec2 coat;attribute float swing,highlight,retro;
 uniform vec2 viewport;
-varying vec2 uvG;varying vec3 world,norm,base;varying vec4 finish;varying float extent,softDab;flat varying float vRetro;
+varying vec2 uvG;varying vec3 world,norm,base;varying vec4 finish;varying float extent,softDab;flat varying float vRetro;flat varying vec2 vCoat;varying vec3 coatPoint;flat varying vec3 coatAxis;
 void main(){
- vRetro=retro;
+ vRetro=retro;vCoat=coat;coatPoint=root;coatAxis=normalize(mat3(modelMatrix)*axis);
  float t=lobe.x, lane=lobe.y, len=style.x, kind=style.w;
  vec3 side=normalize(cross(axis,markUp));
  vec3 dir=axis*cos(swing)+markUp*sin(swing),up=normalize(cross(side,dir));
@@ -93,6 +95,7 @@ function geometry(records,materials){
  add('profile',2,marks.flatMap(markProfile));
  add('style',4,marks.flatMap(m=>[m.length,m.width,m.curl,m.kind==='curve'?(m.section==='soft'?3:2):Number(m.kind==='dab')]));
  add('tint',3,marks.flatMap(m=>new T.Color(materials.get(m.materialId).color).toArray()));
+ add('coat',2,marks.flatMap(m=>{const f=materials.get(m.materialId);return [finishIndex(f.structuralFinish),f.opticalScale??1];}));
  add('retro',1,marks.map(m=>materials.get(m.materialId).retroreflection??0));
  add('props',4,marks.flatMap(m=>{const p=materials.get(m.materialId);return [p.roughness,p.metallic,p.opacity,p.emission];}));
  add('highlight',1,records.map(()=>0));
@@ -150,8 +153,8 @@ function* strokeBatches(owned){
       }`,
      fragmentShader:'varying vec2 vG;void main(){if(dot(vG,vG)>1.5)discard;gl_FragColor=vec4(0.);}'
     });
-    this.material=new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:lighting+reflectedSurfaceClip+`
-   varying vec2 uvG;varying vec3 world,norm,base;varying vec4 finish;varying float extent,softDab;flat varying float vRetro;
+    this.material=new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:lighting+studioSpectralGLSL+reflectedSurfaceClip+`
+   varying vec2 uvG;varying vec3 world,norm,base;varying vec4 finish;varying float extent,softDab;flat varying float vRetro;flat varying vec2 vCoat;varying vec3 coatPoint;flat varying vec3 coatAxis;
    uniform vec2 viewport;uniform mat4 projectionMatrix;
    void main(){float w=exp(-.5*dot(uvG,uvG));float aa=clamp(fwidth(w),.002,.022);
     if(w<.09-aa||belowReflector(world))discard;
@@ -167,6 +170,7 @@ function* strokeBatches(owned){
     float grazing=1.-smoothstep(.02,.42,abs(dot(n,normalize(cameraPosition-world))));
     vec3 through=base*(.5*(env(n,1.)+env(-n,1.))+vec3(.49,.46,.4));
     lit=mix(lit,through,grazing*(1.-finish.y)*finish.x*.84);
+    if(vCoat.x>.5)lit=coatSurface(lit,vCoat,coatPoint,world,n,coatAxis,sampleSunShadow(world,n));
     gl_FragColor=vec4(lit,finish.z*smoothstep(.09-aa,.09+aa,w)*mix(1.,w,softDab));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -178,8 +182,8 @@ function* strokeBatches(owned){
   return new T.ShaderMaterial({uniforms:this.material.uniforms,fragmentShader:this.material.fragmentShader,
    transparent:true,depthWrite:true,side:T.DoubleSide,forceSinglePass:true,vertexShader:`
     attribute vec3 root,axis,sideAxis,markUp,tint;
-    attribute vec4 props;attribute float retro;uniform vec2 viewport;
-    varying vec2 uvG;varying vec3 world,norm,base;varying vec4 finish;varying float extent,softDab;flat varying float vRetro;
+    attribute vec4 props;attribute vec2 coat;attribute float retro;uniform vec2 viewport;
+    varying vec2 uvG;varying vec3 world,norm,base;varying vec4 finish;varying float extent,softDab;flat varying float vRetro;flat varying vec2 vCoat;varying vec3 coatPoint;flat varying vec3 coatAxis;
     void main(){
      mat3 mv=mat3(modelViewMatrix);
      vec3 center=root,A=mv*axis,B=mv*sideAxis,C=mv*markUp;
@@ -187,7 +191,7 @@ function* strokeBatches(owned){
      extent=max(length(A),length(B));softDab=0.;
      vec3 normalW=transpose(inverse(mat3(modelMatrix)))*markUp;
      norm=normalW/max(1e-10,length(normalW));world=(modelMatrix*vec4(center,1.)).xyz;
-     base=tint;finish=props;vRetro=retro;
+     base=tint;finish=props;vRetro=retro;vCoat=coat;coatPoint=root;coatAxis=normalize(mat3(modelMatrix)*axis);
     }`});
  }
  clear(){this.clearPreview();for(const b of this.batches){

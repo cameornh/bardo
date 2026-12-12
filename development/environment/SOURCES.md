@@ -90,3 +90,7 @@
 - [Croft et al. (1997), fog forecasting for the Gulf Coast states](https://journals.ametsoc.org/abstract/journals/wefo/12/3/1520-0434_1997_012_0545_ffftsr_2_0_co_2.xml) · Cooling, moisture transport and stability inform the shallow marine cloud response.
 - [Wall et al. (2018), anvil life cycles over the tropical west Pacific](https://doi.org/10.1175/JCLI-D-18-0154.1) · High ice clouds change thickness and radiative effect as convection matures and decays. Used for the direction of the response.
 - [Bedka and Minnis (2010), GOES observations of convective storm evolution](https://doi.org/10.1029/2009JD013227) · Deep convection occupied only part of the tracked anvil lifetime in the tropical Americas. Supports allowing a high veil to persist after local rain.
+
+## 2026-12-12
+
+- [World Meteorological Organization, International Cloud Atlas photometeors](https://cloudatlas.wmo.int/en/photometeors.html) · Classification of atmospheric optical phenomena. The [rainbow](https://cloudatlas.wmo.int/en/rainbow.html), [corona](https://cloudatlas.wmo.int/en/corona.html), [irisation](https://cloudatlas.wmo.int/en/irisation-or-iridescence.html) and [halo](https://cloudatlas.wmo.int/en/halo-phenomena.html) entries inform viewing direction, media and visible color order. The droplet scattering paper in the December 9 entry also informed the bow study.

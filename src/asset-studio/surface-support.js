@@ -1,3 +1,4 @@
+import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {LIMITS} from './model.js';
 import {field} from './sculpt.js';
 
@@ -38,10 +39,10 @@ export function planarSurface(stamps, spacing) {
 // Build hard surface color and depth from the same intersection. A splat whose
 // tangent plane misses the ray cannot stand in for a surface at grazing angles.
 export function surfaceFragment(depth, lighting, relief, reflectionClip) {
- return `${lighting}\n${relief}\n${reflectionClip}
+ return `${lighting}\n${depth?'':studioSpectralGLSL}\n${relief}\n${reflectionClip}
  uniform vec2 viewport;uniform mat4 projectionMatrix,cameraWorld;uniform float matterPlaying;
  varying vec2 footprint,phase;varying vec3 vNormal,vColor,vWorld,localCoord,localN;varying vec4 grain;
- flat varying float vRetro;varying float vRadius;varying vec4 vProps;flat varying mat3 worldToLocal;
+ flat varying vec2 vCoat;flat varying float vRetro;varying float vRadius;varying vec4 vProps;flat varying mat3 worldToLocal;
  flat varying vec4 boundsLo,seam;flat varying vec3 boundsHi;
  void main(){
   if(phase.x>1.5||(matterPlaying>.5&&phase.x>.5))discard;
@@ -64,6 +65,7 @@ export function surfaceFragment(depth, lighting, relief, reflectionClip) {
    if(hard)gl_FragDepth=max(0.,z-.00000018);
    pigmentFlecks(coord,normalize(localN),grain.w,base);
    float coverage=hard?1.:smoothstep(.06,.3,exp(-.5*q));gl_FragColor=vec4(shadeRetro(base,n,surface,vProps,vRetro),coverage*vProps.z);
+   if(vCoat.x>.5)gl_FragColor.rgb=coatSurface(gl_FragColor.rgb,vCoat,coord,surface,n,normalize(transpose(worldToLocal)[0]),sampleSunShadow(surface,n));
    #include <tonemapping_fragment>
      #ifdef TONE_MAPPING
       gl_FragColor.rgb=emissionHue(gl_FragColor.rgb,base,vProps.w);

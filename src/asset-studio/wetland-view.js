@@ -214,6 +214,7 @@ export class WetlandView{
    lightningFlash:{value:0}
   };
   this.clouds=new CoastalCloudVolume(view.renderer,this.skyUniforms,view.uniforms);
+  if(view.spectralOptics)this.clouds.enablePhotometeors();
   Object.assign(this.skyUniforms,this.clouds.uniforms);
   Object.assign(this.uniforms,this.clouds.uniforms,{marineHorizon:this.skyUniforms.skyHorizon, marineZenith:this.skyUniforms.skyZenith});
   this.sky=new T.Mesh(new T.SphereGeometry(4000,32,16),coastalSkyMaterial(this.skyUniforms));
@@ -458,7 +459,7 @@ export class WetlandView{
   this.weatherView=new CoastalWeatherView(view.oceanView?.effectsScene??view.scene,view.oceanView?.uniforms??view.uniforms,this.uniforms,lighting);
   if(view.windDrivenSpray&&view.oceanView){
    const ocean=view.oceanView;
-   ocean.effects.windSpray??=new SeaSprayView(ocean.effectsScene,ocean.uniforms,lighting);
+   ocean.effects.windSpray??=new SeaSprayView(ocean.effectsScene,ocean.uniforms,lighting,this.clouds.u.rainOptics?this.clouds.u:null);
   }
   bindWetlandSurfaceUniforms(this.reeds.uniforms,this.uniforms);
   bindWetlandSurfaceUniforms(this.props.uniforms,this.uniforms);

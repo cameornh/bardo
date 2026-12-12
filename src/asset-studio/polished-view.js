@@ -1,3 +1,5 @@
+import {studioSpectralGLSL} from './spectral-studio-light.js';
+import {finishIndex} from './spectral-optics.js';
 import {waterFadeGLSL} from './coastal-water-column.js';
 import {opticStrokes,strokeShaders,strokeUniforms,bindSolids,solidRayGLSL} from './optic-strokes.js';
 import {polishedShell} from './polished-shell.js';
@@ -71,11 +73,11 @@ const boundary=`
   return true;
  }
 `;
-const optics=waterFadeGLSL+`
+const optics=studioSpectralGLSL+waterFadeGLSL+`
  uniform bool flatGround;
  uniform vec3 backdropColor,floorHaze;
  uniform vec4 floorFinish;
- uniform vec3 tint,skyColor,floorColor;uniform vec4 finish;uniform vec2 coating;
+ uniform vec3 tint,skyColor,floorColor;uniform vec4 finish;uniform vec2 coating,structural;uniform float abbeNumber;
  uniform float underwater,traceWeight;uniform bool hasWater,opticsHasBulk,hasOpticsBounce,forceOpticsFallback;
  uniform int opticsWaterSide;
  uniform vec2 clipHeights;
@@ -188,6 +190,17 @@ const optics=waterFadeGLSL+`
   }
   return fallback;
  }
+ vec3 transmitGlass(vec3 p,vec3 ray,vec3 n,bool inside,float ior,vec3 reflected,vec3 fresnel){
+  vec3 bent=refract(ray,n,inside?ior:1./ior),exitP=p,exitN;float travel=0.;
+  if(dot(bent,bent)<.5)return reflected;
+  if(!inside&&hit(p,bent,.00001,travel,exitN)){
+   exitP=p+bent*travel;bent=refract(bent,-exitN,ior);
+  }
+  if(dot(bent,bent)<.5)return reflected;
+  vec3 attenuation=exp(-travel*(finish.z*(1.-.85*tint)+vec3(finish.w+coating.y)));
+  vec3 transmitted=mix(radiance(exitP,bent),env(bent,1.),coating.x*coating.x);
+  return mix(transmitted*attenuation+(1.-attenuation)*tint*.16,reflected,fresnel);
+ }
  vec4 opticalSample(vec3 hull,vec3 worldNormal){
   vec3 p=hull,ray=normalize(p-cameraPosition),n=normalize(worldNormal);
   bool fragBelowWater=false;
@@ -201,20 +214,27 @@ const optics=waterFadeGLSL+`
   vec3 reflected=reflect(ray,n),result=radiance(p,reflected);
   float ior=finish.y/(fragBelowWater?1.333:1.);
   float F0=pow(abs(1.-ior)/(1.+ior),2.),F=F0+(1.-F0)*pow(1.+clamp(dot(ray,n),-1.,0.),5.);
-  if(finish.x>.98){result=mix(result,env(n,1.),coating.x*coating.x)*tint;F=1.;}
-  else{
-   vec3 bent=refract(ray,n,inside?ior:1./ior),exitP=p,exitN;float travel=0.;
-   if(!inside&&hit(p,bent,.00001,travel,exitN)){
-    exitP=p+bent*travel;bent=refract(bent,-exitN,ior);
+  vec3 fresnel=vec3(F);
+  if(finish.x>.98){result=mix(result,env(n,1.),coating.x*coating.x)*tint;fresnel=vec3(1.);}
+  else if(structural.x==1.||structural.x==2.){
+   vec3 local=(localFromWorld*vec4(p,1.)).xyz;
+   int film=int(structural.x);fresnel=finishSpectrum(film,-dot(n,ray),structural.y*localSpacing(film,local));
+   result=film==1?mix(radiance(p,ray),result,fresnel):transmitGlass(p,ray,n,inside,ior,result,fresnel);
+  }else if(abbeNumber>0.){
+   vec3 reflectedLight=result;
+   for(int c=0;c<3;c++){
+    float nm=c==0?610.:c==1?550.:460.;
+    float shift=(1./(nm*nm)-1./(587.56*587.56))/(1./(486.13*486.13)-1./(656.27*656.27));
+    float index=(finish.y+(finish.y-1.)*shift/abbeNumber)/(fragBelowWater?1.333:1.);
+    result[c]=transmitGlass(p,ray,n,inside,index,reflectedLight,fresnel)[c];
    }
-   if(dot(bent,bent)>.5){
-    vec3 attenuation=exp(-travel*(finish.z*(1.-.85*tint)+vec3(finish.w+coating.y)));
-    vec3 transmitted=mix(radiance(exitP,bent),env(bent,1.),coating.x*coating.x);
-    result=mix(transmitted*attenuation+(1.-attenuation)*tint*.16,result,F);
-   }
+  }else result=transmitGlass(p,ray,n,inside,ior,result,fresnel);
+  if(structural.x>2.||(finish.x>.98&&structural.x>.5)){
+   vec3 local=(localFromWorld*vec4(p,1.)).xyz;
+   result=coatSurface(result,structural,local,p,n,normalize(transpose(mat3(localFromWorld))[0]),sampleSunShadow(p,n));
   }
   vec3 spec;studioIrradiance(p,n,-ray,coating.x,spec);
-  result+=F*(spec+sunColor*pow(max(0.,dot(reflected,normalize(sunDirection))),mix(420.,6.,coating.x*coating.x))*sampleSunShadow(p,n));
+  result+=fresnel*(spec+sunColor*pow(max(0.,dot(reflected,normalize(sunDirection))),mix(420.,6.,coating.x*coating.x))*sampleSunShadow(p,n));
   if(underwater>.5&&fragBelowWater)result=mix(result,skyColor*vec3(.15,.52,.66),1.-exp(-.085*length(p-cameraPosition)));
   // The near-side pass samples the already submerged background.
   if(underwater>.5&&opticsWaterSide<0&&coastalWater.x>.5){
@@ -245,7 +265,7 @@ export class PolishedView{
     hasOpticsBounce:u.hasOpticsBounce??{value:false},forceOpticsFallback:u.forceOpticsFallback??{value:false},
     inverseProjection:u.inverseProjection??{value:new T.Matrix4()},
     skyColor:u.skyColor,underwater:u.submerged,traceWeight:{value:1},hasWater:{value:false},
-    tint:{value:new T.Color()},finish:{value:new T.Vector4()},coating:{value:new T.Vector2()},floorColor:{value:new T.Color()}}});
+    abbeNumber:{value:0},structural:{value:new T.Vector2()},tint:{value:new T.Color()},finish:{value:new T.Vector4()},coating:{value:new T.Vector2()},floorColor:{value:new T.Color()}}});
   this.createStrokes=()=>new T.ShaderMaterial({uniforms:{...this.material.uniforms},transparent:true,depthWrite:false,
    ...strokeShaders(project,lighting+waveHeight,boundary,optics)});
 
@@ -309,6 +329,7 @@ export class PolishedView{
    if(mat!==mesh.material&&mat!==this.material)return;
    const u=mat.uniforms;u.traceWeight.value=mesh.userData.traceWeight??1;u.count.value=shape.primitives.length;u.localFromWorld.value.copy(mesh.parent.matrixWorld).invert();
    for(const [i,s] of shape.primitives.entries()){u.centres.value[i].set(s.center.x,s.center.y,s.center.z,Number(s.box));u.radii.value[i].copy(s.size);}
+   u.abbeNumber.value=material.abbeNumber??0;u.structural.value.set(finishIndex(material.structuralFinish),material.opticalScale??1);
    u.tint.value.set(material.color);u.finish.value.set(material.metallic,material.ior,material.absorption,material.scattering);
    u.coating.value.set(material.roughness,-Math.log(Math.max(.001,1-material.opacity)));
    u.floorColor.value.set(this.view.groundSurface.color);u.hasWater.value=!!this.view.sea;

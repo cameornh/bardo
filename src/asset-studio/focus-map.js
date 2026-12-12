@@ -47,7 +47,7 @@ export class FocusMap{
   try{for(const [i,{shape:s,light:l}] of spots.entries()){
    // Evaluate a thin feature exactly if the atlas cannot resolve its narrow axis.
    const trace=s.z+s.w,major=.5*(trace+Math.hypot(s.z-s.w,l.w));
-   if(Math.max(w,h)*Math.sqrt(major)>SIZE*.65){
+   if(exact<u.focusShape.value.length&&Math.max(w,h)*Math.sqrt(major)>SIZE*.65){
     u.focusShape.value[exact].copy(s);u.focusLight.value[exact++].copy(l);continue;
    }
    this.region.setXYZW(mapped,s.x,s.y,...radii[i]);this.precisionXZ.setXYZ(mapped,s.z,s.w,l.w);

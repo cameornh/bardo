@@ -1,3 +1,4 @@
+import {refractiveIndex,finishResponse} from './spectral-optics.js';
 // Integrate a fixed pupil quadrature in world space. The two radial bands keep
 // the narrow paraxial focus separate from the softer spherical aberration.
 import {FocusMap} from './focus-map.js';
@@ -51,6 +52,16 @@ function receiver(p,dir,height){
  return t>.0001&&t<150?p.clone().addScaledVector(dir,t):null;
 }
 export function groundFocus(optic,material,source,height=null,blockers=[]){
+ // Each primary carries its own incident flux through both interfaces.
+ if(material.structuralFinish==='soap')return [];
+ if(!source.nm&&(material.abbeNumber>0||material.structuralFinish==='gasoline')&&material.metallic<.985){
+  return [610,550,460].flatMap((nm,channel)=>{
+   const color=new Color(0,0,0),key=['r','g','b'][channel];color[key]=source.color[key];
+   if(!color[key])return [];
+   return groundFocus(optic,{...material,abbeNumber:0,ior:refractiveIndex(material.ior,material.abbeNumber,nm)},
+    {...source,color,nm},height,blockers);
+  });
+ }
  const {shape,matrix}=optic,center=shape.center.clone().applyMatrix4(matrix);
  const axis=source.position?center.clone().sub(source.position).normalize():source.direction;
  const u=new Vector3().crossVectors(axis,Math.abs(axis.y)>.9?new Vector3(1,0,0):new Vector3(0,1,0)).normalize();
@@ -80,6 +91,12 @@ export function groundFocus(optic,material,source,height=null,blockers=[]){
       blocked(out.origin,out.direction,ground.distanceTo(out.origin),blockers))continue;
   }
   power*=material.metallic>=.985?1:(1-((material.ior-1)/(material.ior+1))**2)**2*Math.exp(-out.distance*(material.scattering+material.absorption*.15-Math.log(1-material.opacity)));
+  if(material.structuralFinish==='gasoline'){
+   const p=front.point.clone().applyMatrix4(optic.inverse);
+   const scale=(material.opticalScale??1)*(1+.18*Math.sin(5*p.y+2*Math.sin(3*p.x+1.6*p.z)));
+   const film=finishResponse(2,-front.normal.dot(dir),scale,source.nm);
+   power*=(1-film)/(1-((material.ior-1)/(material.ior+1))**2);
+  }
   bands[Number(a*a+b*b>.36)].push({x:ground.x,z:ground.z,power});
  }
  return bands.flatMap(samples=>{
@@ -97,7 +114,7 @@ export function groundFocus(optic,material,source,height=null,blockers=[]){
  });
 }
 export class GroundCaustics{
- constructor(){this.map=new FocusMap(SPOTS);this.cache=new Map();this.hand=0;this.next=0;}
+ constructor(){this.map=new FocusMap(3*SPOTS);this.cache=new Map();this.hand=0;this.next=0;}
  reset(){this.cache.clear();this.map.last=null;this.hand=0;this.next=0;}
  dispose(){this.map.dispose();}
  update(view){
@@ -144,7 +161,7 @@ export class GroundCaustics{
   for(let k=0;k<candidates.length;k++){
    const c=candidates[(k+this.hand)%candidates.length],s=c.source;
    const signature=[blockerKey,terrain?.version,view.sand?.version,edits?.version,s.color.r,s.color.g,s.color.b,s.range2,s.limit,
-    ...s.direction.toArray(),...(s.position?.toArray()??[]),...c.optic.matrix.elements,c.material.color,c.material.ior,c.material.roughness,c.material.opacity,c.material.absorption,c.material.scattering].join('|');
+    ...s.direction.toArray(),...(s.position?.toArray()??[]),...c.optic.matrix.elements,c.material.color,c.material.abbeNumber,c.material.structuralFinish,c.material.opticalScale,c.material.ior,c.material.roughness,c.material.opacity,c.material.absorption,c.material.scattering].join('|');
    let entry=this.cache.get(c.id);
    if(entry?.signature!==signature&&updates<2&&now>=this.next){
     const blockers=solids.filter(b=>b.object!==c.object&&b.object!==s.object);
