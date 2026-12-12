@@ -34,7 +34,7 @@ import * as T from 'three';
 import {INLAND_DIR_X, INLAND_DIR_Z, ALONG_DIR_X, ALONG_DIR_Z} from './coastal-climate.js';
 import {wrackCenter, bedPatch} from './coastal-props.js';
 import {waveHeight, reflectedSurfaceClip} from './wave-surface.js';
-import {groundSupportHeight, createCrabRig, createBipedRig, stepBipedIK, createRayRig, createFishSpine, solveFishSpine, solveLizardSpine, computePlacedMarkSwings} from './coastal-kinematics.js';
+import {groundSupportHeight, createCrabRig, createBipedRig, stepBipedIK, createRayRig, createFishSpine, resolveFishSpine, solveFishSpine, solveLizardSpine, computePlacedMarkSwings} from './coastal-kinematics.js';
 import {StimulusField, initAgentDrives, plantGullOnPerch, updateAgentAI} from './coastal-ai.js';
 import {wetlandSurfaceGLSL, wetlandSurfaceUniforms} from './wetland-surface.js';
 
@@ -52,7 +52,23 @@ export function resolveEffectiveLand(land, physics) {
  proxy._baseLandForSand = base;
  proxy._sandTerrainRef = st;
  const bed=(base.faunaHeight??base.height).bind(base);
- proxy.height = (x, z) => bed(x,z) + (st.base?.driftHeight?.(x,z)??0) + (st.version === 0 ? 0 : st.offset(x, z));
+ const sample=(x,z)=>bed(x,z)+(st.base?.driftHeight?.(x,z)??0)+(st.version===0?0:st.offset(x,z));
+ if(!base.faunaHeight||st.version===undefined){
+  proxy.height=sample;
+  return proxy;
+ }
+ // Foot support, water clearance and visibility repeatedly sample the same
+ // coordinates within a tick. Cache exact doubles and both mutable bed versions.
+ const n=8192,px=new Float64Array(n).fill(NaN),pz=new Float64Array(n),height=new Float64Array(n);
+ const edit=new Float64Array(n),drift=new Float64Array(n);
+ proxy.height=(x,z)=>{
+  const slot=(Math.imul(Math.floor(x*512),73856093)^Math.imul(Math.floor(z*512),19349663))&(n-1);
+  const e=st.version,w=st.base?.version??0;
+  if(x===px[slot]&&z===pz[slot]&&edit[slot]===e&&drift[slot]===w)return height[slot];
+  const h=sample(x,z);
+  px[slot]=x;pz[slot]=z;edit[slot]=e;drift[slot]=w;height[slot]=h;
+  return h;
+ };
  return proxy;
 }
 
@@ -87,6 +103,13 @@ export const FAUNA_SPECIES = Object.freeze([
 
 export const SP_META_MAP = new Map(FAUNA_SPECIES.map(s => [s.id, s]));
 export const SP_PER_SECTOR_MAP = new Map(FAUNA_SPECIES.map(s => [s.id, s.perSector]));
+
+// These residents choose actual prey or graze directly. Their AI never reads
+// the extra local food estimate used by stepCyberneticLoop. Other species
+// sample it before their turn, including before a fiddler takes its first bite.
+const directForagers=new Set(['mole-crab','beach-hopper','sand-gnat','baitfish',
+ 'red-drum','spotted-seatrout','southern-flounder','pompano','pinfish','killifish',
+ 'coquina-clam','tiger-beetle','grass-shrimp','marsh-periwinkle']);
 
 function makeRng(seed) {
  let s = (seed >>> 0) || 1;
@@ -1756,6 +1779,9 @@ export class CoastalFaunaSim {
    this.stimuli.step(dt,t);
    this.stimuli.harvestWorld(activeLand, sea, physics, this.placedLinks, dt);
 
+   const wildlife=physics?.islandClock?.wildlife;
+   this.stimuli.wildlife=wildlife;
+   const activities=wildlife?.activities(climate,wind,weather);
    const guildFraction = this._guildFraction ??= new Map();
    const guildActivity = this._guildActivity ??= new Map();
    guildFraction.clear();
@@ -1764,9 +1790,10 @@ export class CoastalFaunaSim {
     for (let i = 0; i < FAUNA_SPECIES.length; i++) {
      const guild = FAUNA_SPECIES[i].guild;
      if (!guildFraction.has(guild)) {
-      const tgt = ecology.targetCount(guild, 100, climate, wind, weather);
+      const act=activities?.[guild]??ecology.activity(guild,climate,wind,weather);
+      const tgt = ecology.targetCount(guild, 100, climate, wind, weather,act);
       guildFraction.set(guild, clamp(tgt / 100, isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='baitfish'||ecology.hunterBudgets?.[guild]||ecology.seabirdBudgets?.[guild]?0:.05, 1.0));
-      guildActivity.set(guild, ecology.activity(guild, climate, wind, weather));
+      guildActivity.set(guild,act);
      }
     }
    }
@@ -1905,7 +1932,7 @@ export class CoastalFaunaSim {
    }
 
    // Insert reachable insects before building the sector prey lists.
-   const insectCtx={windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
+   const insectCtx={wildlife,windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
    for(const [key,sector] of this.sectorRecords){
     // Use the same start-of-step positions as the resident predator lists.
     // The passage budget already pays for these hunters, so never add them
@@ -1928,6 +1955,7 @@ export class CoastalFaunaSim {
     if(sector.duneSites)stepDuneSites(sector.duneSites,dt,insectCtx,sector.callSites);
     for(const a of sector.callSites)if(a.present&&!a.carried&&a.y-a.bed<.09)pushBucket('dunePrey',key,a);
    }
+   fishNeighborhood.candidates=wildlife?.candidates(fishNeighborhood);
    fishNeighborhood.prepared=perception?.school(fishNeighborhood.rows,fishNeighborhood.count);
 
    // Preassemble read-only 3-sector + placed neighborhood arrays ONCE per sector per step (zero per-agent string/copy overhead)
@@ -2055,7 +2083,7 @@ export class CoastalFaunaSim {
     if(site.plan.type==='nest'&&(site.phase==='eggs'||site.phase==='young'))nests.push(site);
    }
    const ctx = {
-    bedCounts,nests,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
+    wildlife,bedCounts,nests,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
     marshStand:this.marshStand,stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
     seaLevel, windSpd, windX, windZ,
     nearList,
@@ -2104,6 +2132,7 @@ export class CoastalFaunaSim {
     if(sector.visitors)stepVisitors(sector.visitors,dt,ctx,true);
    }
    if(dt>0)resolveDrifterMeals(this._flat.drifters,ctx);
+   wildlife?.begin(this.agents.length,dt);
    for (let i = 0; i < this.agents.length; i++) {
     const a = this.agents[i];
     if (a.alive === false) continue;
@@ -2142,7 +2171,7 @@ export class CoastalFaunaSim {
       a.wingPractice=(a.wingPractice||0)*Math.exp(-4*dt);
       a.begPose=(a.begPose||0)*Math.exp(-6*dt);
      }
-     a.foodSupply=foodSupply(ecology,a.guild,a.speciesId,a.foodSector,a.bedCanopy);
+     if(!directForagers.has(a.speciesId))a.foodSupply=foodSupply(ecology,a.guild,a.speciesId,a.foodSector,a.bedCanopy);
      updateAgentAI(a,dt,ctx,false);
     }
    }
@@ -2233,6 +2262,7 @@ export class CoastalFaunaSim {
     this.exchangeSwimmingCrabs(hours);
     this.exchangeGhostCrabs(hours);
    }
+   wildlife?.submit(this.agents,fishNeighborhood,dt,ctx,this.sectorRecords);
   }
  }
 
@@ -2304,13 +2334,13 @@ function pushSpanEllipsoid(out, ax, ay, az, bx, by, bz, sideX, sideY, sideZ, thi
 
 // A single trunk follows the spine chord. Place field marks directly on its
 // elliptical cross sections so they stay on the skin throughout a turn.
-function drawInshoreFish(out,a,density,detail){
+function drawInshoreFish(out,a,density,detail,dimensions){
  const [head,,stem,tail]=a.fishSpine.nodes;
  const flat=a.speciesId==='southern-flounder', drum=a.speciesId==='red-drum';
  const angle=Math.atan2(head.z-stem.z,head.x-stem.x);
  const fx=Math.cos(angle),fz=Math.sin(angle);
  const x=(head.x+stem.x)*.5,z=(head.z+stem.z)*.5;
- const length=a.len*.405, width=a.width*.5, height=a.height*.5;
+ const length=dimensions.len*.405, width=dimensions.width*.5, height=dimensions.height*.5;
  const lobe=(along,side,up,longRadius,sideRadius,verticalRadius,color,rough=.28)=>{
   pushEllipsoid(out,x+fx*along-fz*side,a.y+up,z+fz*along+fx*side,
    fx*longRadius,0,fz*longRadius,-fz*sideRadius,0,fx*sideRadius,verticalRadius/sideRadius,
@@ -2329,7 +2359,7 @@ function drawInshoreFish(out,a,density,detail){
  if(!detail)return;
  const dark=[.025,.021,.014];
  for(const side of [-1,1]){
-  const eye=a.len*.021;
+  const eye=dimensions.len*.021;
   lobe(.72*length,side*width*(flat?.14:.695),height*(flat?.66:.18),eye,eye,eye,dark,.09);
   if(!flat)lobe(.23*length,side*width*.89,-height*.18,.17*length,width*.14,height*.17,a.accent);
   if(drum){
@@ -2338,7 +2368,7 @@ function drawInshoreFish(out,a,density,detail){
    for(let i=0;i<9;i++){
     const u=.52-.154*i, v=.39+.27*Math.sin(i*4.1+side);
     const w=Math.sqrt(Math.max(0,1-u*u-v*v));
-    const r=a.len*(flat?.023:.012);
+    const r=dimensions.len*(flat?.023:.012);
     lobe(length*u,side*width*(flat?v:w),height*(flat?w:v),r,r,flat?r*.26:r,flat?[.107,.083,.042]:dark);
    }
   }
@@ -2366,9 +2396,9 @@ function terrainBasis(land, x, z, dx = 1, dz = 0) {
 
 // The feather mantle and fleshy fin roots share the same lighting normal where
 // they grow out of the trunk. Hard details and the free tips keep their own normal.
-function joinBodySkin(out, start, animal, nearby, plumage = false) {
+function joinBodySkin(out, start, animal, nearby, plumage = false, dimensions=animal) {
  const trunk=nearby ? {x:animal.x,y:animal.y,z:animal.z,forwardX:Math.cos(animal.yaw),
-  forwardZ:Math.sin(animal.yaw),length:animal.len*(plumage?.245:.49),width:animal.width*.5,height:animal.height*.45} : null;
+  forwardZ:Math.sin(animal.yaw),length:dimensions.len*(plumage?.245:.49),width:dimensions.width*.5,height:dimensions.height*.45} : null;
  for (let i=start;i<out.length;i++) {
   const lobe=out[i];
   lobe.plumage=plumage && lobe.rough>=.44 && lobe.rough<=.55;
@@ -2486,9 +2516,9 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const lag=sim.poseLag;
   const interpolate=lag>0 && rawA.prevSimX!=null && !rawA.carried &&
    (rawA.x-rawA.prevSimX)**2+(rawA.y-rawA.prevSimY)**2+(rawA.z-rawA.prevSimZ)**2<1;
-  const a = (sc !== 1 && rawA.speciesId !== 'sand-gnat')
+  const a=rawA;
+  const dimensions = (sc !== 1 && rawA.speciesId !== 'sand-gnat')
    ? {
-      ...rawA,
       len: rawA.len * sc,
       width: rawA.width * sc,
       height: rawA.height * sc,
@@ -2500,9 +2530,10 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const first=out.length;
   // Avoid generating invisible toes and feathers on subpixel animals. Base
   // the source pose on projected size, so large animals retain them longer.
-  const size=Math.max(.01,a.len||0,a.width||0,a.wingSpan||0,a.height||0);
+  const size=Math.max(.01,dimensions.len||0,dimensions.width||0,dimensions.wingSpan||0,dimensions.height||0);
   const sourceDistance=focalPixels?dist*150/(focalPixels*size):dist/detailDistance;
-  drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact);
+  if(rawA.fishSpine)resolveFishSpine(rawA.fishSpine);
+  drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact,dimensions);
   let position=a;
   if(interpolate){
    const x=(rawA.prevSimX-a.x)*lag,y=(rawA.prevSimY-a.y)*lag,z=(rawA.prevSimZ-a.z)*lag;
@@ -2512,12 +2543,12 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    position={x:a.x+x,y:a.y+y,z:a.z+z};
   }
   record?.(rawA,first,out.length);
-  if(groundContact?.land)seatPose(out,first,a,sim.land,displayBed,position);
+  if(groundContact?.land)seatPose(out,first,a,sim.land,displayBed,position,dimensions);
  }
  return out;
 }
 
-function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
+function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,dimensions){
   const cosY = Math.cos(a.yaw), sinY = Math.sin(a.yaw);
   const fx = cosY, fz = sinY;
   const lx = -sinY, lz = cosY;
@@ -2530,7 +2561,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
   const detailMid = !cameraPos || dist < 24;
 
   if (a.speciesId === 'mole-crab') {
-   const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
+   const hl = dimensions.len * 0.5, hw = dimensions.width * 0.5, ht = dimensions.height * 0.5;
    const mp = a.pitch || 0;
    const cp = Math.cos(mp), sp = Math.sin(mp);
    const pfx = fx * cp, pfy = sp, pfz = fz * cp;
@@ -2542,7 +2573,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
     pushEllipsoid(out, a.x + pfx * hl * 0.44 + ux * ht * 0.20, a.y + pfy * hl * 0.44 + uy * ht * 0.20, a.z + pfz * hl * 0.44 + uz * ht * 0.20, pfx * hl * 0.30, pfy * hl * 0.30, pfz * hl * 0.30, lx * hw * 0.76, 0, lz * hw * 0.76, 0.54, a.color[0] * 0.88, a.color[1] * 0.86, a.color[2] * 0.80, 0.92 * dens, 0.10, 0, 0.26, 0.0, 0.08, 0.04);
    }
    if (a.state === 'filter-feeding' && detailFull) {
-    const antLen = a.len * 0.46;
+    const antLen = dimensions.len * 0.46;
     for (const s of [-1, 1]) {
      pushSegment(out, a.x + pfx * hl * 0.82 + lx * s * hw * 0.22, a.y + pfy * hl * 0.82 + uy * ht * 0.25, a.z + pfz * hl * 0.82 + lz * s * hw * 0.22, a.x + pfx * (hl + antLen * 0.85) + lx * s * hw * 0.76, a.y + pfy * (hl + antLen) + uy * antLen * 0.62, a.z + pfz * (hl + antLen * 0.85) + lz * s * hw * 0.76, hw * 0.16, 0.82, 0.78, 0.66, 0.82 * dens, 0.24, 0, 0.55, 0.40, 0.0, 0.30, 0.06);
     }
@@ -2551,7 +2582,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
   }
 
   if (a.speciesId === 'beach-hopper') {
-   const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
+   const hl = dimensions.len * 0.5, hw = dimensions.width * 0.5, ht = dimensions.height * 0.5;
    const bp = a.airY > 0.01 ? clamp(a.airPitch ?? a.pitch ?? 0.28, -0.9, 0.9) : 0;
    const arch = a.airY > 0.01 ? 0.38 : 0.22;
    // Cohesive curved amphipod pereon + dorsal mid-tergite + flexed pleon/telson
@@ -2569,7 +2600,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
 
   if (a.speciesId === 'ghost-crab' || a.speciesId === 'fiddler-crab') {
    const isFiddler = a.speciesId === 'fiddler-crab';
-   const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
+   const hl = dimensions.len * 0.5, hw = dimensions.width * 0.5, ht = dimensions.height * 0.5;
    const tiltP = a.pitch || 0, tiltR = a.roll || 0;
    const shellTrans = isFiddler ? 0.06 : 0.14;
    // Sculpted quadrate carapace: main thoracic shield + paired anterior brow angles + branchial shoulders
@@ -2591,7 +2622,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
     for (let c = 0; c < claws.length; c++) {
      const cl = claws[c];
      const isMaj = isFiddler && a.sex === 'M' && ((a.clawRight ? 1 : -1) === cl.side);
-     const cr = isMaj ? a.width * 0.20 : hw * 0.22;
+     const cr = isMaj ? dimensions.width * 0.20 : hw * 0.22;
      const col = isMaj ? a.accent : a.color;
      pushSegment(out, cl.shX, cl.shY, cl.shZ, cl.elX, cl.elY, cl.elZ, cr * 0.78, col[0], col[1], col[2], 0.97 * dens, 0.08, 0, 0.85, 0.28, 0.0, 0.04, 0.04);
      const dx = cl.tipX - cl.elX, dy = cl.tipY - cl.elY, dz = cl.tipZ - cl.elZ;
@@ -2609,7 +2640,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
     }
    } else if (detailMid) {
     for (const s of [-1, 1]) {
-     const legSpan = a.width * 0.65;
+     const legSpan = dimensions.width * 0.65;
      pushEllipsoid(out, a.x + lx * s * (hw + legSpan * 0.42), a.y - ht * 0.22, a.z + lz * s * (hw + legSpan * 0.42), lx * s * legSpan * 0.5, -ht * 0.45, lz * s * legSpan * 0.5, fx * hl * 0.68, 0, fz * hl * 0.68, 0.25, a.color[0] * 0.85, a.color[1] * 0.82, a.color[2] * 0.78, 0.92 * dens, 0.10, 0, 0.32, 0.0, shellTrans, 0.03);
     }
    }
@@ -2618,7 +2649,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
 
   if (a.speciesId === 'blue-crab' || a.speciesId === 'speckled-crab') {
    const isBlue = a.speciesId === 'blue-crab';
-   const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
+   const hl = dimensions.len * 0.5, hw = dimensions.width * 0.5, ht = dimensions.height * 0.5;
    const tiltP = a.pitch || 0, tiltR = a.roll || 0;
    // Sculpted fusiform kite carapace: central dome + swept antero-lateral carapace wings into white spines + tapered posterior apron (zero underwater soft edges)
    pushEllipsoid(out, a.x + fx * hl * 0.06, a.y, a.z + fz * hl * 0.06, lx * hw * (isBlue ? 0.84 : 0.92), tiltR * hw * 0.84, lz * hw * (isBlue ? 0.84 : 0.92), fx * hl * 0.92, tiltP * hl * 0.92, fz * hl * 0.92, ht / (hl * 0.92), a.color[0], a.color[1], a.color[2], 0.97 * dens, 0.06, uw, 0.20, 0.0, 0.0, 0.05);
@@ -2662,8 +2693,8 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
   }
 
   if (a.speciesId === 'sand-gnat') {
-   const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
-   const ws = a.wingSpan * 0.5;
+   const hl = dimensions.len * 0.5, hw = dimensions.width * 0.5, ht = dimensions.height * 0.5;
+   const ws = dimensions.wingSpan * 0.5;
    pushEllipsoid(out, a.x, a.y, a.z, fx * hl, 0, fz * hl, lx * hw, 0, lz * hw, ht / hw, a.color[0], a.color[1], a.color[2], 0.96 * dens, 0.14, 0, 0.30, 0.0, 0.0, 0.08);
    if (!cameraPos || dist < 5.5) {
     const flutter = Math.sin(a.phase * 18.0 + a.id) * 0.42;
@@ -2673,8 +2704,8 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
   }
 
   if (a.speciesId === 'kelp-fly') {
-   const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
-   const ws = a.wingSpan * 0.5;
+   const hl = dimensions.len * 0.5, hw = dimensions.width * 0.5, ht = dimensions.height * 0.5;
+   const ws = dimensions.wingSpan * 0.5;
    pushEllipsoid(out, a.x - fx * hl * 0.32, a.y, a.z - fz * hl * 0.32, fx * hl * 0.68, 0, fz * hl * 0.68, lx * hw * 0.96, 0, lz * hw * 0.96, ht / hw, a.color[0] * 0.88, a.color[1] * 0.86, a.color[2] * 0.80, 0.96 * dens, 0.09, 0, 0.28, 0.12, 0.0, 0.06);
    pushEllipsoid(out, a.x + fx * hl * 0.45, a.y + ht * 0.14, a.z + fz * hl * 0.45, fx * hl * 0.42, 0, fz * hl * 0.42, lx * hw * 1.12, 0, lz * hw * 1.12, 0.92, a.color[0], a.color[1], a.color[2], 0.96 * dens, 0.08, 0, 0.24, 0.16, 0.0, 0.07);
    if (detailFull) {
@@ -2689,7 +2720,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
 
   if (a.speciesId === 'bay-scallop') {
    const first=out.length;
-   const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
+   const hl = dimensions.len * 0.5, hw = dimensions.width * 0.5, ht = dimensions.height * 0.5;
    const gape = a.valveGape ?? 0.18;
    const lift = Math.sin(clamp(gape, 0.03, 0.58) * 0.95) * hl * 0.72;
    // Posterior hinge ears + cupped lower cream valve + upper valve hinged strictly at -fx * hl * 0.68
@@ -2710,14 +2741,14 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
     }
    }
    const jump=a.jetLift??0;
-   seatOnBed(out,first,a,displayBed,.37*a.height+jump,Math.max(0,1-jump/.15));
+   seatOnBed(out,first,a,displayBed,.37*dimensions.height+jump,Math.max(0,1-jump/.15),dimensions);
    return;
   }
 
   if (shorebirdForms[a.speciesId]) {
    const firstLobe=out.length;
-   renderShorebird(a,out,birdPrimitives,dens,detailFull,detailMid,featherDetail);
-   joinBodySkin(out,firstLobe,a,true,true);
+   renderShorebird(a,out,birdPrimitives,dens,detailFull,detailMid,featherDetail,dimensions);
+   joinBodySkin(out,firstLobe,a,true,true,dimensions);
    // Match the prop/terrain correction on the draw pose only. Feet and shadow
    // travel with the perch; camera-dependent ground LOD never enters the IK.
    if(!a.airborne&&a.state!=='afloat'&&groundContact?.land){
@@ -2734,18 +2765,18 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
   }
 
   if (a.speciesId === 'atlantic-stingray') {
-   drawStingray(out,a,displayBed,detailFull,detailMid,dens,pushEllipsoid,pushSegment);
+   drawStingray(out,a,displayBed,detailFull,detailMid,dens,pushEllipsoid,pushSegment,dimensions);
    return;
   }
 
   if (a.speciesId === 'bonnethead-shark') {
-   drawBonnethead(out,a,detailFull,dens,pushEllipsoid);
+   drawBonnethead(out,a,detailFull,dens,pushEllipsoid,dimensions);
    return;
   }
 
   if (a.speciesId === 'dragonlet') {
-   const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
-   const ws = a.wingSpan * 0.5;
+   const hl = dimensions.len * 0.5, hw = dimensions.width * 0.5, ht = dimensions.height * 0.5;
+   const ws = dimensions.wingSpan * 0.5;
    const perched = a.state === 'perched';
    const dp = a.pitch || 0;
    // Metallic segmented dragonfly abdomen + bulbous thorax + wrap-around eyes
@@ -2765,7 +2796,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
   }
 
   // Size-scaled half-extents for juvenile -> adult growth & new small coastal fauna
-  const hl = a.len * 0.5, hw = a.width * 0.5, ht = a.height * 0.5;
+  const hl = dimensions.len * 0.5, hw = dimensions.width * 0.5, ht = dimensions.height * 0.5;
   const baseY = a.y;
   const cB = a.color, cA = a.accent;
 
@@ -2913,7 +2944,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
      pushSegment(out, n2.x + fx * hl * 0.08 + lx * side * hw * 0.58, n2.y - ht * 0.06, n2.z + fz * hl * 0.08 + lz * side * hw * 0.58, n2.x - fx * fFoot - fx * hl * 0.12 + lx * side * hw * 1.72, footY, n2.z - fz * fFoot - fz * hl * 0.12 + lz * side * hw * 1.72, hw * 0.28, cB[0] * 0.88, cB[1] * 0.88, cB[2] * 0.88, 0.93 * dens, 0.06, uw, 0.88, 0.36, 0.0, 0.0, 0.0);
     }
    }
-   joinBodySkin(out,firstLobe,a,detailFull);
+   joinBodySkin(out,firstLobe,a,detailFull,false,dimensions);
    return;
   }
 
@@ -2957,11 +2988,11 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
   const firstLobe=out.length;
   // Fish share articulated spine segments and species-specific proportions.
   if(predators[a.speciesId] && a.fishSpine && detailMid){
-   drawInshoreFish(out,a,dens,detailFull);
+   drawInshoreFish(out,a,dens,detailFull,dimensions);
    pitchFishLobes(out,firstLobe,a);
    if(a.speciesId==='southern-flounder'&&a.state==='ambushing'){
-    const lift=Math.max(0,a.y-a.bedY-Math.max(.01,.46*a.height));
-    seatOnBed(out,firstLobe,a,displayBed,.4*a.height+lift,Math.max(0,1-lift/.12));
+    const lift=Math.max(0,a.y-a.bedY-Math.max(.01,.46*dimensions.height));
+    seatOnBed(out,firstLobe,a,displayBed,.4*dimensions.height+lift,Math.max(0,1-lift/.12),dimensions);
    }
    return;
   }
@@ -3004,7 +3035,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact){
    pushEllipsoid(out, a.x + fx * hl * 0.10, a.y - ht * 0.24, a.z + fz * hl * 0.10, fx * hl * 0.52, 0, fz * hl * 0.52, lx * hw * 0.92, 0, lz * hw * 0.92, (ht * 0.62) / (hw * 0.92), a.accent[0], a.accent[1], a.accent[2], 0.95 * dens, 0.06, uw, bodyRough, bodyMetal * 0.8, 0.0, 0.04);
   }
   pitchFishLobes(out,firstLobe,a);
-  joinBodySkin(out,firstLobe,a,detailFull);
+  joinBodySkin(out,firstLobe,a,detailFull,false,dimensions);
 }
 
 function uploadEllipsoidInstance(buffers, idx, e) {

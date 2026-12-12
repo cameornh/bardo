@@ -4,6 +4,17 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+**Wildlife worker, Radeon Pro 560X.** Compared revision `375790c` with two runs of the worker in the same in-app browser on the local Mac. Seed 2187, 950 × 586 CSS pixels, 85% resolution (807 × 498), 200% LOD, default postprocessing and physics playing. One benchmark tab ran at a time. Each view settled for 4.5 s and counted frames and simulated time for at least 6.5 s. The first view includes streaming. [Run the four views](../../tests/studio-wildlife-worker-playback.html?run=1)
+
+| View | Before FPS / physics | Worker run A FPS / physics | Worker run B FPS / physics | p95 frame time, before / A / B |
+| --- | --- | --- | --- | --- |
+| Wildlife | 7.8 / 0.90× | 8.8 / 0.92× | 9.3 / 0.93× | 227 / 199 / 180 ms |
+| Foredune | 13.4 / 1.00× | 13.9 / 1.00× | 14.3 / 1.00× | 113 / 104 / 104 ms |
+| Swale | 14.0 / 0.87× | 13.4 / 0.95× | 4.9 / 0.49× | 175 / 142 / 602 ms |
+| Nearshore | 11.2 / 0.93× | 6.9 / 0.93× | 6.8 / 0.76× | 141 / 209 / 248 ms |
+
+Both runs used the numerically validated WebGPU worker for hearing, fish-school candidates and fish spine offsets. The worker completed 157 and 123 batches, respectively. CPU worker results also contributed to insect movement and metabolism. The paired simulation test exercises a live predation transaction, feeding, a player splash and moving and releasing wildlife. A 180-tick local reference run with 1,057 animals retained the original state trace. The 15–20 FPS target remains open. A trial limiting submissions to one per 0.24 simulated seconds gave 5.4–7.6 FPS for wildlife and 6.9–7.9 for the foredune over two runs, so the live version allows another batch as soon as the previous one completes.
+
 **2026-12-11 · Shell Island playing at 200% LOD.** The in-app preview used seed 2187, a 950 × 586 CSS viewport, 85% resolution (807 × 498 render pixels), and the live default postprocessing stack. The benchmark selects each transect through the studio, waits 4.5 s, then counts draws and simulation seconds over at least 6.5 s. The first view includes ongoing scene streaming. [Rerun the benchmark](../../tests/studio-beach-playback.html?run=1)
 
 | View | Original FPS (Intel UHD 630) | Final FPS (Radeon Pro 560X) | Original / final physics speed | Final p95 frame time |

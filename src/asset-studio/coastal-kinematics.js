@@ -1,3 +1,4 @@
+import {spineOffsets} from './wildlife-spines.js';
 import {bedRevision} from './fauna-contact.js';
 // Analytical inverse kinematics, decentralized arthropod gait coordination,
 // and Lighthill / C-start aquatic propulsion for St. Andrews / Shell Island fauna.
@@ -969,7 +970,7 @@ export function createFishSpine() {
  * Lighthill / Sfakiotakis (1999) posteriorly traveling flexural wave +
  * Domenici & Blake (1997) Mauthner C-start rapid escape bend.
  */
-export function solveFishSpine(agent, dt, speed, turnRate, cStartTimer, cStartDir, time) {
+export function solveFishSpine(agent, dt, speed, turnRate, cStartTimer, cStartDir, time, worker = null) {
  const spine = agent.fishSpine || (agent.fishSpine = createFishSpine());
  const len = (agent.len || 0.07) * (agent.sizeScale ?? 1);
  const isShark = agent.speciesId === 'bonnethead-shark';
@@ -983,11 +984,6 @@ export function solveFishSpine(agent, dt, speed, turnRate, cStartTimer, cStartDi
    ? 4.2 + (spine.smoothSpeed / Math.max(0.05, len)) * 1.45
    : 5.5 + (spine.smoothSpeed / Math.max(0.05, len)) * 1.75;
  spine.swimPhase += safeDt * freq;
-
- const cosY = Math.cos(agent.yaw || 0);
- const sinY = Math.sin(agent.yaw || 0);
- const fx = cosY, fz = sinY;
- const lx = -sinY, lz = cosY;
 
  // Strouhal / C-start bend contribution
  let cBend = 0;
@@ -1010,27 +1006,33 @@ export function solveFishSpine(agent, dt, speed, turnRate, cStartTimer, cStartDi
   : clamp(0.45 + spine.smoothSpeed * 1.15, 0.45, 1.35) * len * (isCarangiform ? 0.26 : 0.28);
  const turnCurve = spine.smoothTurn * 0.10 * len;
 
- const nodes = spine.nodes;
- for (let i = 0; i < nodes.length; i++) {
-  const node = nodes[i];
-  const s = node.s; // 0 = snout, 1 = caudal tail tip
-  const env = isShark
-   ? (0.04 + 0.14 * s + 0.82 * s * s)
-   : isCarangiform
-    ? (0.08 + 0.14 * s + 0.78 * s * s)
-    : (0.16 + 0.28 * s + 0.56 * s * s);
-  const tailDrive = agent.speciesId === 'southern-flounder' ? Math.min(1, spine.smoothSpeed * 2) : 1;
-  const travel = Math.sin(waveK * s - spine.swimPhase) * env * ampScale * tailDrive;
-  const cCurve = Math.sin(s * Math.PI) * len * 0.36 * cBend;
-  const bendTurn = s * s * turnCurve;
-  const lat = travel + cCurve - bendTurn;
-  const alongOffset = (0.36 - s) * len * 0.96;
-  node.offset = lat;
-  node.x = agent.x + fx * alongOffset + lx * lat;
-  node.y = agent.y;
-  node.z = agent.z + fz * alongOffset + lz * lat;
- }
+ const p=spine.shape??=new Float64Array(8);
+ p[0]=len;p[1]=waveK;p[2]=spine.swimPhase;p[3]=ampScale;
+ p[4]=agent.speciesId==='southern-flounder'?Math.min(1,spine.smoothSpeed*2):1;
+ p[5]=turnCurve;p[6]=cBend;p[7]=isShark?2:isCarangiform?1:0;
+ spine.poseX=agent.x;spine.poseY=agent.y;spine.poseZ=agent.z;spine.poseYaw=agent.yaw||0;
+ spine.revision=(spine.revision??0)+1;
+ spine.pending=true;
+ if(!worker?.ready)resolveFishSpine(spine);
+ return spine;
+}
 
+// A draw or a placed rig can request the exact current pose before the
+// worker replies. Never replay an old world position after a grab or reset.
+export function resolveFishSpine(spine){
+ if(!spine?.pending)return;
+ const offsets=spine.offsets??=new Float64Array(4);
+ if(spine.solvedRevision!==spine.revision)spineOffsets(spine.shape,0,offsets,0);
+ const fx=Math.cos(spine.poseYaw),fz=Math.sin(spine.poseYaw),lx=-fz,lz=fx;
+ const len=spine.shape[0],nodes=spine.nodes;
+ for(let i=0;i<nodes.length;i++){
+  const node=nodes[i],lat=offsets[i],alongOffset=(.36-node.s)*len*.96;
+  node.offset=lat;
+  node.x=spine.poseX+fx*alongOffset+lx*lat;
+  node.y=spine.poseY;
+  node.z=spine.poseZ+fz*alongOffset+lz*lat;
+ }
+ spine.pending=false;
  // Derive local segment tangents along snout -> tail
  for (let i = 0; i < nodes.length; i++) {
   const prev = nodes[Math.max(0, i - 1)];

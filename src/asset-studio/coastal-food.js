@@ -41,8 +41,9 @@ export const reserve=source=>reserves[source]??(stages.has(source)?0:.02);
 const edible=(x,source)=>Math.max(0,x-reserve(source));
 function poolFor(eco,source){
  if(carrionBins.includes(source))return eco.carrionBudget;
- if(stages.has(source)){
-  const {id}=stages.get(source);
+ const stage=stages.get(source);
+ if(stage){
+  const {id}=stage;
   if(id==='coachwhipNest'||(source==='dune.snakes' && eco.coachwhipNest))return eco.coachwhipNest;
   if(id==='spiderBrood'||(source==='dune.spiders' && eco.spiderBrood))return eco.spiderBrood;
   if(id==='mouseBurrow'||(source==='dune.mice' && eco.mouseBurrow))return eco.mouseBurrow;
@@ -60,7 +61,8 @@ export function localStock(eco,source,key){
  const regional=poolFor(eco,source)?.[stages.get(source)?.name??source];
  const f=eco.foodPatches?.[source];
  if(!key||!f)return regional;
- return reserve(source)+edible(regional,source)*(f.cells[key]?.weight??background(f));
+ const floor=reserve(source);
+ return floor+Math.max(0,regional-floor)*(f.cells[key]?.weight??background(f));
 }
 
 // Pool the stretch whose loss would least change local food availability.
@@ -88,11 +90,18 @@ function poolIndex(f,protectedKeys,driver,candidate){
  return index;
 }
 
+const ordered=Symbol('food cells in accounting order');
+function orderedCells(field){
+ if(!field[ordered])Object.defineProperty(field,ordered,{value:field.keys.map(key=>field.cells[key])});
+ return field[ordered];
+}
 function track(f,key,seed,wrack=false,protectedKeys,driver){
  let cell=f.cells[key];
  if(cell)return cell;
  if(f.keys.length>=PATCH_COUNT/2){
-  const [old]=f.keys.splice(poolIndex(f,protectedKeys,driver),1);
+  const i=poolIndex(f,protectedKeys,driver);
+  const [old]=f.keys.splice(i,1);
+  f[ordered]?.splice(i,1);
   f.sum-=f.cells[old].weight;
   delete f.cells[old];
  }
@@ -104,6 +113,7 @@ function track(f,key,seed,wrack=false,protectedKeys,driver){
  f.sum+=cell.weight;
  f.keys.push(key);
  f.cells[key]=cell;
+ f[ordered]?.push(cell);
  return cell;
 }
 
@@ -202,6 +212,8 @@ export function trackHabitat(eco,source,key){
  const wrack=source==='wrack';
  const f=eco.foodPatches[source]??={keys:[],cells:{},sum:0};
  if(wrack)finishLandings(f,eco.seed);
+ const existing=f.cells[key];
+ if(existing?.active)return existing;
  // Retain the receiving neighbours of a new event even if no animals
  // have fed there yet. Sampling alone never creates a record.
  if(!f.cells[key]?.active){
@@ -225,6 +237,7 @@ function landingCell(eco,key,before,amount){
   const index=poolIndex(f,null,null,{key,base,gain:amount*PATCH_COUNT/Math.max(before,1e-12)});
   if(index<0)return null;
   const [old]=f.keys.splice(index,1);
+  f[ordered]?.splice(index,1);
   f.sum-=f.cells[old].weight;
   delete f.cells[old];
  }
@@ -274,12 +287,11 @@ export function changeFood(eco,source,key,delta,id){
  if(!change)return 0;
  if(target)for(const to of returns[source]??[]){
   const dest=eco.foodPatches[to]??={keys:[],cells:{},sum:0};
-  track(dest,key,eco.seed,false,undefined,f);
+  if(!dest.cells[key])track(dest,key,eco.seed,false,undefined,f);
  }
  const after=before+change;
  f.sum=0;
- for(const k of f.keys){
-  const c=f.cells[k];
+ for(const c of orderedCells(f)){
   c.weight=after>0?Math.max(0,(before*c.weight+(c===target?change*PATCH_COUNT:0))/after):1;
   f.sum+=c.weight;
  }

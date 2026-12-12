@@ -1,8 +1,8 @@
 // Contact in the displayed triangle mesh is a presentation correction only.
 // Keep the true lift of swimming animals and ease out the slope on departure.
-export function seatOnBed(out,first,a,bed,clearance,weight=1){
+export function seatOnBed(out,first,a,bed,clearance,weight=1,dimensions=a){
  if(!bed || weight<=0 || first===out.length)return;
- const x=a.x,z=a.z,h=bed.height(x,z), r=Math.max(.012,Math.min(a.width,a.len)*.36);
+ const x=a.x,z=a.z,h=bed.height(x,z), r=Math.max(.012,Math.min(dimensions.width,dimensions.len)*.36);
  const dx=(bed.height(x+r,z)-bed.height(x-r,z))/(2*r);
  const dz=(bed.height(x,z+r)-bed.height(x,z-r))/(2*r);
  for(let i=first;i<out.length;i++){
@@ -14,14 +14,14 @@ export function seatOnBed(out,first,a,bed,clearance,weight=1){
  }
 }
 
-export function drawStingray(out,a,bed,full,mid,density,oval,segment){
+export function drawStingray(out,a,bed,full,mid,density,oval,segment,dimensions=a){
  const first=out.length;
- const f=Math.cos(a.yaw),s=Math.sin(a.yaw),L=a.len*.5,W=a.width*.5,H=a.height*.5;
+ const f=Math.cos(a.yaw),s=Math.sin(a.yaw),L=dimensions.len*.5,W=dimensions.width*.5,H=dimensions.height*.5;
  const rig=a.rayRig?.ready?a.rayRig:null;
  const buried=a.state==='buried-resting'||a.state==='resting';
  const back=buried?[.49,.415,.286]:a.color;
  const border=back.map((v,i)=>v*[.82,.8,.75][i]);
- const lift=Math.max(0,a.y-(a.bedY??a.y)-Math.max(.01,.31*a.height));
+ const lift=Math.max(0,a.y-(a.bedY??a.y)-Math.max(.01,.31*dimensions.height));
  const proximity=Math.max(0,1-lift/W*2.5);
  function pad(u,v,y,length,width,height,color){
   return oval(out,a.x+f*u*L-s*v*W,a.y+y*H,a.z+s*u*L+f*v*W,
@@ -64,7 +64,7 @@ export function drawStingray(out,a,bed,full,mid,density,oval,segment){
    if(full)pad(.35,.166*side,.91,.046,.026,.075,[.095,.067,.042]);
   }
  }
- if(bed)seatOnBed(out,first,a,bed,H*(buried?.24:.59)+lift,proximity);
+ if(bed)seatOnBed(out,first,a,bed,H*(buried?.24:.59)+lift,proximity,dimensions);
  // Sample the sand under the whip independently of the disc's tangent plane.
  let prev=[a.x-.64*L*f,out[first]?.cy??a.y,a.z-.64*L*s];
  const n=mid?12:5;

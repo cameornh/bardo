@@ -33,12 +33,12 @@ function trunk(p,emit){
  emit(-.052,p.keel*.47,0,mix(.152,.196,p.body),p.width*.91,p.keel*.61,'back');
 }
 
-export function renderShorebird(a,out,tools,density,full,mid,detail){
+export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a){
  const {ellipsoid,span,segment,foot,primaries}=tools;
  const tern=a.speciesId==='royal-tern',sander=a.speciesId==='sanderling';
  const age=a.plumageAge??Infinity, juv=Number.isFinite(age);
  const p=birdAnatomy(a.speciesId,age,a.natalSite?.plan.young);
- const fx=Math.cos(a.yaw),fz=Math.sin(a.yaw),L=a.len;
+ const fx=Math.cos(a.yaw),fz=Math.sin(a.yaw),L=dimensions.len;
  const rig=a.bipedRig, probing=rig?.neckPitch||0, pitch=a.pitch||0,roll=a.roll||0;
  const emerge=ramp(0,.88,a.hatchProgress??1);
  density*=emerge;
@@ -105,7 +105,7 @@ export function renderShorebird(a,out,tools,density,full,mid,detail){
   if(juv&&!tern&&p.tail>.05)lobe(-rear+.022,.042,s*tailSpread*p.tail,.029,.039,.008,tint(back,soot,p.tail));
   const exercise=a.wingPractice||0;
   if(a.airborne||exercise>.02){
-   const half=(a.wingSpan||L*2.6)*.5/L*(a.divePhase==='diving'?.45:1);
+   const half=(dimensions.wingSpan||L*2.6)*.5/L*(a.divePhase==='diving'?.45:1);
    const spread=a.airborne?1:exercise;
    const flap=rig?.wingFlap||0,outer=rig?.wingOuterFlap??flap;
    const sh=point(.05,.045,s*p.width*.72);

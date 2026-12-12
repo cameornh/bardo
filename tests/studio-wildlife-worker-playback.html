@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Island wildlife worker playback</title>
+<style>
+#asset-studio{display:block!important;height:auto!important}
+#asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+#asset-studio .studio-viewport{width:950px;height:586px}
+html,body{height:auto!important;overflow:auto!important}
+#playback-results{white-space:pre-wrap;color:inherit}
+</style>
+<button id="run">Measure Shell Island playback</button>
+<pre id="playback-results"></pre>
+<script>
+window.addEventListener('pagehide',()=>{
+ const w=window.__assetStudio?.diagnostics?.wildlifeCompute;
+ if(w)document.getElementById('playback-results').append('Wildlife · '+JSON.stringify(w));
+},{capture:true,once:true});
+</script>
+<script type="module" src="./studio-beach-playback.js"></script>

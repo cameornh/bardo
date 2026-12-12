@@ -1,3 +1,4 @@
+import {aquaticSpecies as AQUATIC_SPECIES,packReserves,reserveRates,advanceReserves,reserveInputs,reserveOutputs} from './wildlife-metabolism.js';
 import {shellRefuge,withdrawHermit} from './coastal-hermits.js';
 import {grazeFungi} from './coastal-marsh.js';
 import {usableRefuge} from './coastal-dune-broods.js';
@@ -67,11 +68,7 @@ const _leeOut = {gx: 0, gz: 0, exp: 1};
 const _avoidZero = Object.freeze({avoidX: 0, avoidZ: 0, weight: 0});
 const _avoidOut = {avoidX: 0, avoidZ: 0, weight: 0};
 const _senseEmpty = Object.freeze({threat: 0, looming: 0, nearDist: Infinity, threatX: 0, threatZ: 0, kind: 'none'});
-const AQUATIC_SPECIES = new Set([
- ...Object.keys(hunterProfiles), 'spanish-mackerel', 'cownose-ray', 'baitfish', 'pompano', 'pinfish', 'killifish',
- 'blue-crab', 'speckled-crab', 'bay-scallop',
- 'atlantic-stingray', 'bonnethead-shark', 'grass-shrimp',
-]);
+const reserveRow=new Float64Array(reserveInputs),localReserves=new Float64Array(reserveOutputs),rates=new Float64Array(reserveOutputs);
 
 function cachedLandHeight(a, land) {
  if (!land) return a.bedY ?? 0;
@@ -212,7 +209,7 @@ export class StimulusField {
    sourceId: null,
   }));
   this.time=0;
-  this.playerRevision=0;
+  this.playerRevision=0;this.eventRevision=0;
   this._senseOut = {threat: 0, looming: 0, nearDist: Infinity, threatX: 0, threatZ: 0, kind: 'none'};
  }
 
@@ -232,7 +229,7 @@ export class StimulusField {
  }
 
  clear() {
-  this.player=null;this.time=0;this.eventsDirty=true;
+  this.player=null;this.time=0;this.eventsDirty=true;this.eventRevision++;
   for (let i = 0; i < this.slots.length; i++) this.slots[i].active = false;
  }
 
@@ -260,6 +257,7 @@ export class StimulusField {
    }
   }
   const slot = chosen || weakest;
+  this.eventRevision++;
   slot.active = true;
   slot.x = x;
   slot.y = y || 0;
@@ -367,9 +365,10 @@ export class StimulusField {
    queries.refresh(this.slots);
    this.eventsDirty=false;
   }
-  const count=queries ? queries.kernel.audible(queries.events.length,agent.x,agent.y,agent.z) : this.slots.length;
+  const audible=this.wildlife?.audible(agent,this);
+  const count=audible?.length??(queries ? queries.kernel.audible(queries.events.length,agent.x,agent.y,agent.z) : this.slots.length);
   for (let i = 0; i < count; i++) {
-   const s = queries ? queries.events[queries.hits[i]] : this.slots[i];
+   const s = audible ? audible[i] : queries ? queries.events[queries.hits[i]] : this.slots[i];
    if (!s.active) continue;
    if (s.sourceId != null && (s.sourceId === agent.id || s.sourceId === agent.anchorId)) continue;
    if (s.kind === 'alarm' && agent.speciesId !== 'fiddler-crab') continue;
@@ -888,7 +887,8 @@ function canReachFlat(a,p,ctx){
    if(cover>reach)return false;
   }
   const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??ctx.seaLevel;
-  const bed=p.bedY??ctx.land?.height?.(p.x,p.z)??p.y;
+  // A wave or a player can move prey before it has updated its cached bed.
+  const bed=ctx.land?.height?.(p.x,p.z)??p.bedY??p.y;
   if(!Number.isFinite(water) || !Number.isFinite(bed))return true;
   const depth=water-bed;
   if(a.guild==='rays')return depth>=Math.max(.04,(a.width??0)*.12);
@@ -1000,35 +1000,16 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  return true;
 }
 
-function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
+function stepPhysiology(a, dt, ctx, isPlaced, exposure) {
  if (!(dt > 0) || a.alive === false) return;
- // Sync with any external hunger override (e.g., scenario tests setting energy & hunger directly)
- if (a.hunger !== undefined && a._calcHunger !== undefined && Math.abs(a.hunger - a._calcHunger) > 0.02) {
-  a.satiation = clamp(1 - a.hunger, 0, 1);
- }
- // Thermal Q10 scaling across aquatic ectotherms, terrestrial ectotherms, and endothermic shore/seabirds
- const sp = a.speciesId;
- const isEndotherm = sp === 'sanderling' || sp === 'laughing-gull' || sp === 'royal-tern';
- const isAquatic = AQUATIC_SPECIES.has(sp);
- const eco = ctx?.ecology;
- const airT = ctx?.land?.climate?.airTemperature ?? eco?.airTempC ?? 27;
- const watT = eco?.waterTempC ?? 25;
- const windSpd = ctx?.windSpd ?? 0;
- const q10Scale = isEndotherm
-  ? 1.0 + clamp((18 - airT) * 0.015, 0, 0.22) + clamp((windSpd - 10) * 0.015, 0, 0.14)
-  : clamp(Math.pow(1.45, ((isAquatic ? watT : airT) - (isAquatic ? 25 : 27)) / 10), 0.65, 1.30);
-
- // Gut digestion transfers satiation smoothly into metabolic reserves
- const digest = Math.min(a.satiation ?? 0, dt * 0.055 * (isEndotherm ? 1.0 : q10Scale));
- if (digest > 0) {
-  a.satiation = Math.max(0, (a.satiation ?? 0) - digest);
-  a.energy = Math.min(1, (a.energy ?? 0.7) + digest * 0.88);
- }
- // Kleiber-scaled basal & locomotion metabolic rate (small ectotherms/insects turn over faster per unit time)
- const massProxy = clamp((a.len || 0.08) * (a.sizeScale ?? 1), 0.005, 0.65);
- const bmr = clamp(0.0022 * Math.pow(0.08 / massProxy, 0.22), 0.0014, 0.0048);
- const burn = bmr * (0.45 + 0.90 * workFactor * windPowerMult) * q10Scale * dt;
- a.energy = clamp((a.energy ?? 0.7) - burn, 0, 1);
+ const sp=a.speciesId;
+ packReserves(a,dt,ctx,exposure,reserveRow);
+ const fromWorker=ctx.wildlife?.readReserves(a,reserveRow,rates);
+ if(!fromWorker)reserveRates(reserveRow,0,rates,0);
+ advanceReserves(reserveRow,rates,localReserves);
+ a.energy=localReserves[0];
+ if(!reserveRow[13])a.satiation=localReserves[1];
+ a.stamina=localReserves[2];
  if(!isPlaced && (a.state==='incubating'||a.state==='brood-guard') && activeNest(a.brood)){
   const cost=Math.min(a.energy,dt*(a.state==='incubating'?.00065:.0009));
   a.energy-=cost;
@@ -1036,15 +1017,6 @@ function stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced) {
  }
  if (isPlaced) a.energy = Math.max(0.08, a.energy);
 
- // Stamina & anaerobic recovery (sync with any external fatigue override first)
- if (a.fatigue !== undefined && Math.abs(a.fatigue - (1 - (a.stamina ?? 0.8))) > 0.02) {
-  a.stamina = clamp(1 - a.fatigue, 0, 1);
- }
- if (workFactor > 1.25) {
-  a.stamina = Math.max(0, (a.stamina ?? 0.8) - dt * 0.14 * (workFactor - 1.0) * windPowerMult);
- } else {
-  a.stamina = Math.min(1, (a.stamina ?? 0.8) + dt * (workFactor < 0.75 ? 0.22 : 0.07));
- }
  a.fatigue = clamp(1 - a.stamina, 0, 1);
  a.hunger = clamp(1 - (0.65 * a.energy + 0.35 * (a.satiation ?? 0)), 0, 1);
  a._calcHunger = a.hunger;
@@ -2202,7 +2174,7 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
   } else {
    a.y = bed + 0.03;
   }
-  solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time);
+  solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time,ctx.wildlife);
 }
 
 const huntingGrounds=['forageFish','shrimp','swimmingCrabs','moleCrabs'];
@@ -2283,7 +2255,7 @@ function aiInshoreHunter(a,dt,ctx,isPlaced,s){
  }
  const cruise=trout ? (top-a.bedY)*(.44+.14*Math.sin(time*.6+offset)) : flat ? .01 : .14;
  swimDepth(a,dt,a.bedY,top,prey?.y??a.bedY+cruise);
- solveFishSpine(a,dt,a.speed,a.smoothYawRate,a.cStartTimer,a.cStartDir,time);
+ solveFishSpine(a,dt,a.speed,a.smoothYawRate,a.cStartTimer,a.cStartDir,time,ctx.wildlife);
 }
 
 // ---------------- FLORIDA POMPANO (Trachinotus carolinus) ----------------
@@ -2326,7 +2298,7 @@ function aiPompano(a, dt, ctx, isPlaced, s) {
       if(d2>visRange*visRange)continue;
       if (bf === a || !canHunt(a, bf, ctx.ecology) || (bf.visibility ?? 1) <= 0.1) continue;
       const score=d2/(.25+(diet[bf.guild]??0));
-      if(score<bestScore && (bf.guild==='coquinaClams'?canReachFlat(a,bf,ctx):bf.y<=waterHeightAtFn(sea,land,bf.x,bf.z))){bestScore=score;bestD2=d2;prey=bf;}
+      if(score<bestScore && ((bf.guild==='coquinaClams'||bf.guild==='moleCrabs')?canReachFlat(a,bf,ctx):bf.y<=waterHeightAtFn(sea,land,bf.x,bf.z))){bestScore=score;bestD2=d2;prey=bf;}
      }
     }
    }
@@ -2359,7 +2331,7 @@ function aiPompano(a, dt, ctx, isPlaced, s) {
   } else {
    a.y = bed + 0.04;
   }
-  solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time);
+  solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time,ctx.wildlife);
 }
 
 // ---------------- GULF PINFISH (Lagodon rhomboides) ----------------
@@ -2418,7 +2390,7 @@ function aiPinfish(a, dt, ctx, isPlaced, s) {
   } else {
    a.y = bed + 0.04;
   }
-  solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time);
+  solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time,ctx.wildlife);
 }
 
 // ---------------- SHEEPSHEAD MINNOW / KILLIFISH (Cyprinodon variegatus) ----------------
@@ -2453,7 +2425,7 @@ function aiKillifish(a, dt, ctx, isPlaced, s) {
   if(!isPlaced && !wet)a.visibility=0;
   if(wet && swaleTop>bedNow+.03 && a.state==='foraging')grazeDiet(a,ctx,dt*.036,dt);
   swimDepth(a,dt,bedNow,swaleTop,hypoxic ? swaleTop : grain?grain.y+.08:bedNow + .045 + .13*(.5+.5*Math.sin(time*.87+idNum)));
-  solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time);
+  solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time,ctx.wildlife);
 }
 
 // ---------------- BAY SCALLOP (Argopecten irradians — Cheng & DeMont 1996) ----------------
@@ -3433,7 +3405,7 @@ function aiBonnetheadShark(a, dt, ctx, isPlaced, s) {
   const targetY=prey?lerp(cruiseY,clamp(prey.y+.075,minSubY,maxSubY),clamp((4-range)/2,0,1)):cruiseY;
   a.y = clamp(lerp(a.y ?? targetY, targetY, 1 - Math.exp(-3.2 * Math.max(dt, 0.001))), minSubY, maxSubY);
   a.headSweep = Math.sin((a.fishSpine?.swimPhase || 0) - 0.8) * 0.055;
-  solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time);
+  solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time,ctx.wildlife);
 }
 
 // ---------------- VARIABLE COQUINA CLAM (Donax variabilis — Swash tidal migrator) ----------------
@@ -3944,28 +3916,12 @@ function runAgentAI(a, dt, ctx, isPlaced) {
  const {land, ecology} = ctx;
  const idNum = typeof a.id === 'number' ? a.id : Math.floor((a.phase || 1) * 100);
  const prevYaw = a.yaw || 0;
- const prevSpd = a.speed || 0;
  const bedRaw = cachedLandHeight(a, land);
  const localW = sampleLocalWindCached(a, land, bedRaw, ctx);
  const upwindYaw = localW.spd > 0.25 ? Math.atan2(-localW.wz, -localW.wx) : prevYaw;
 
- // 1. Dynamic Energy Budget, locomotion work, aerodynamic wind cost, ontogeny & mortality
- const st = a.state;
- const isResting = st === 'ambushing' || st === 'afloat' || st === 'burrowed' || st === 'buried-resting' || st === 'resting' ||
-  st === 'incubating' || st === 'loafing' || st === 'roosting' ||
-  st === 'perched' || ((sp==='kelp-fly'||sp==='sand-gnat') && st==='sheltering') || st === 'alighted' || st === 'hiding' ||
-  st === 'burrow-watching' || st === 'shell-retracted' || st === 'basking' || a.alertStage === 1;
- const isFlying = !!(a.airborne || ((sp === 'sand-gnat'||sp === 'kelp-fly') && !isResting) || (sp === 'dragonlet' && !isResting));
- let windPowerMult = 1.0;
- if (isFlying && localW.spd > 0.5) {
-  const cosAlign = (Math.cos(prevYaw) * localW.wx + Math.sin(prevYaw) * localW.wz) / Math.max(0.1, localW.spd);
-  const headFrac = clamp(-cosAlign, 0, 1);
-  windPowerMult = 1.0 + 0.45 * headFrac * clamp(localW.spd / 6.0, 0, 1.5) + 0.04 * localW.spd;
- }
- const refCruise = a.airborne ? 5.2 : hunterProfiles[sp]?.cruise ?? (sp === 'ghost-crab' || sp === 'bonnethead-shark' || sp === 'pompano' ? 0.65 : 0.25);
- const workFactor = isResting ? 0.35 : clamp(0.65 + (prevSpd / refCruise) * 0.95 + (a.alertStage === 2 ? 0.65 : 0), 0.5, 2.4);
  if (a.feedTimer > 0) a.feedTimer = Math.max(0, a.feedTimer - dt);
- stepPhysiology(a, dt, workFactor, windPowerMult, ctx, isPlaced);
+ stepPhysiology(a, dt, ctx, isPlaced, localW.exp);
  if (a.alive === false) return;
 
  a.fear = Math.max(0, a.fear * Math.exp(-dt * (a.alertStage === 3 ? 0.45 : 0.72)) - dt * 0.02);

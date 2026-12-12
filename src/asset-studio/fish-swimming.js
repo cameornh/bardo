@@ -19,6 +19,7 @@ export class FishNeighborhood {
  clear() {
   this.indexed=false;
   this.prepared = null;
+  this.candidates=null;
   this.count = 0;
  }
 
@@ -72,6 +73,37 @@ export class FishNeighborhood {
   return true;
  }
 
+ // Conservative worker lists can span several ticks. Rank candidates using
+ // today's frozen positions and the same cell traversal order for ties.
+ readCandidates(a,reach){
+  const i=this.index.get(a),origin=this.rows[i];
+  if(i===undefined||i>=this.count||origin.agent!==a||a.x!==origin.x||a.y!==origin.y||a.z!==origin.z||reach!==origin.reach)return false;
+  const {nearest,distances}=this.sense,words=Math.ceil(this.count/32);
+  for(let word=0;word<words;word++){
+   let bits=this.candidates[i*words+word];
+   while(bits){
+    const bit=31-Math.clz32(bits&-bits),index=32*word+bit,row=this.rows[index];
+    bits&=bits-1;
+    if(row.agent.alive===false||row.agent.speciesId!==a.speciesId)continue;
+    const d=(row.x-a.x)**2+(row.y-a.y)**2+(row.z-a.z)**2;
+    if(d>=reach*reach||(nearest.length===5&&d>distances[4]))continue;
+    let j=0;
+    while(j<nearest.length){
+     if(d<distances[j])break;
+     if(d===distances[j]){
+      const p=nearest[j],cellX=Math.floor(row.x/CELL)-Math.floor(p.x/CELL),cellZ=Math.floor(row.z/CELL)-Math.floor(p.z/CELL);
+      if(cellX<0||(!cellX&&(cellZ<0||(!cellZ&&index>this.index.get(p.agent)))))break;
+     }
+     j++;
+    }
+    if(j<5){
+     nearest.splice(j,0,row);distances.splice(j,0,d);
+     if(nearest.length>5){nearest.pop();distances.pop();}
+    }
+   }
+  }
+  return true;
+ }
  closestBait(predator, range) {
   this.ensureCells();
   let found, best = range*range;
@@ -98,7 +130,7 @@ export class FishNeighborhood {
   const length = clamp((a.len || .07) * (a.sizeScale ?? 1), .035, .35);
   const reach = fishReach(length);
   const headingX = Math.cos(a.yaw), headingZ = Math.sin(a.yaw);
-  if (!this.prepared || !this.readPrepared(a,reach)) {
+  if (!(this.candidates && this.readCandidates(a,reach)) && !(this.prepared && this.readPrepared(a,reach))) {
    this.ensureCells();
    for (let x = Math.floor((a.x - reach) / CELL); x <= Math.floor((a.x + reach) / CELL); x++) {
     for (let z = Math.floor((a.z - reach) / CELL); z <= Math.floor((a.z + reach) / CELL); z++) {

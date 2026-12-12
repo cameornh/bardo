@@ -62,7 +62,7 @@ export class CoastalGroundContact{
   if(moved||land!==this.land)this.substrate.clear();
   if(moved){moveAxis(this.x,eye.x);moveAxis(this.z,eye.z);}
   this.land=land;this.wind=wind;this.edits=edits;this.ex=eye.x;this.ez=eye.z;
-  this.windVersion=wind?.version;this.editVersion=edits?.version;this.nodes.clear();
+  this.windVersion=wind?.version;this.editVersion=edits?.version;this.nodes.clear();this.cell=null;
   return true;
  }
  sampleVertex(x,z,edit,bed){
@@ -103,9 +103,17 @@ export class CoastalGroundContact{
     return (u+v-1)*this.editNode(i+1,j+1)+(1-u)*this.editNode(i,j+1)+(1-v)*this.editNode(i+1,j);
    }
   }
-  const i=cellAt(this.x,x),j=cellAt(this.z,z);
-  const u=(x-this.x[i])/(this.x[i+1]-this.x[i]),v=(z-this.z[j])/(this.z[j+1]-this.z[j]);
-  if(u+v<=1)return (1-u-v)*this.node(i,j)+u*this.node(i+1,j)+v*this.node(i,j+1);
-  return (u+v-1)*this.node(i+1,j+1)+(1-u)*this.node(i,j+1)+(1-v)*this.node(i+1,j);
+  // Adjacent feet, knees and Gaussian support points usually hit the same
+  // displayed triangle pair. Retain its vertices until the mesh changes.
+  let c=this.cell;
+  if(!c||x<c.x0||x>=c.x1||z<c.z0||z>=c.z1){
+   const i=cellAt(this.x,x),j=cellAt(this.z,z);
+   c=this.cell??={};
+   c.x0=this.x[i];c.x1=this.x[i+1];c.z0=this.z[j];c.z1=this.z[j+1];
+   c.a=this.node(i,j);c.b=this.node(i+1,j);c.c=this.node(i,j+1);c.d=this.node(i+1,j+1);
+  }
+  const u=(x-c.x0)/(c.x1-c.x0),v=(z-c.z0)/(c.z1-c.z0);
+  if(u+v<=1)return (1-u-v)*c.a+u*c.b+v*c.c;
+  return (u+v-1)*c.d+(1-u)*c.c+(1-v)*c.b;
  }
 }

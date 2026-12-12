@@ -140,10 +140,10 @@ let nearSkin,farSkin;
 
 // Bend the entire covering in one moving frame. Use the swim rig's local
 // offsets so grabbing or teleporting an animal cannot leave its skin behind.
-export function drawBonnethead(out,animal,near,density,emit){
+export function drawBonnethead(out,animal,near,density,emit,dimensions=animal){
  const patches=near?(nearSkin??=skinTemplate(true)):(farSkin??=skinTemplate(false));
  const nodes=animal.fishSpine?.nodes;
- const fx=Math.cos(animal.yaw),fz=Math.sin(animal.yaw),len=animal.len;
+ const fx=Math.cos(animal.yaw),fz=Math.sin(animal.yaw),len=dimensions.len;
  const bank=animal.roll||0,cr=Math.cos(bank),sr=Math.sin(bank);
  let lastZ=Infinity,cx=0,cz=0,tx=fx,tz=fz;
  for(const patch of patches){

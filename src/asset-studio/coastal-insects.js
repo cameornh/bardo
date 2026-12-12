@@ -1,3 +1,4 @@
+import {forecastMotion,commitMotion} from './wildlife-insect-motion.js';
 import {recordSwashMeal} from './coastal-meal-audit.js';
 import {duneCost,duneYield} from './coastal-dune-hunters.js';
 import {advanceHabitat,exchangeAdults,localStock,recycleStage,remainingLoss,stageKeys} from './coastal-food.js';
@@ -209,46 +210,12 @@ export function stepInsects(sites,dt,ctx){
   a.adult=a.rank<adults;
   a.present=a.adult||a.rank<adults+(1-adults)*localStock(ecology,stages[1],a.foodSector)*habitat;
   if(!a.present||a.carried)continue;
-  const dx=player?a.x-player.x:0,dz=player?a.z-player.z:0;
-  const distance=player&&Math.abs(a.y-player.y)<2.3?Math.hypot(dx,dz):Infinity;
-  const startle=.84+.32*a.rank+.09*Math.min(6,player?.speed??0);
-  a.alarm=Math.max(0,a.alarm-dt);
-  if(distance<startle){
-   a.alarm=3+5*a.rank;
-   a.travel=0;
-   if(!marsh&&distance<startle*.53&&a.hop<=0){
-    a.yaw=Math.atan2(dz,dx)+.42*Math.sin(a.phase);
-    a.hop=.32;
-   }
-  }
-  a.phase=(a.phase+dt*(2+a.voice*.35))%(2*Math.PI);
-  if(marsh){
-   // Retreat down the sheltered side of the same stem, above the flood line.
-   const target=Math.max(seaLevel+.055,a.bed+(a.adult?a.perch*(a.alarm>0?.42:1):.065));
-   const delta=Math.max(-dt*.85,Math.min(dt*.13,target-a.y));
-   a.y+=delta;
-   a.travel=Math.abs(delta)>.00001?1:0;
-   if(a.travel)a.gait=((a.gait??0)+delta*190)%(2*Math.PI);
-   a.state=a.travel?'climbing':a.alarm?'hiding':'perched';
-  }else{
-   a.rest-=dt;
-   if(!a.alarm&&a.rest<=0){
-    a.rest=8+5*Math.sin(a.phase);
-    a.travel=.55+.35*a.rank;
-    const homeward=(a.x-a.homeX)**2+(a.z-a.homeZ)**2>.25;
-    a.yaw=homeward?Math.atan2(a.homeZ-a.z,a.homeX-a.x):a.phase;
-   }
-   const stride=a.hop>0?Math.min(dt,a.hop)*1.22:Math.min(dt,a.travel)*.084;
-   a.travel=Math.max(0,a.travel-dt);
-   a.hop=Math.max(0,a.hop-dt);
-   if(stride){
-    const x=a.x+stride*Math.cos(a.yaw),z=a.z+stride*Math.sin(a.yaw);
-    const bed=land.height(x,z);
-    if(bed>seaLevel+.015){a.x=x;a.z=z;a.bed=bed;}
-    a.gait=((a.gait??0)+stride*270)%(2*Math.PI);
-   }
-   a.y=a.bed+.007+.105*Math.sin(Math.PI*a.hop/.32);
-   a.state=a.hop?'jumping':a.alarm?'still and alert':a.travel?'foraging':'resting';
+  const pose=ctx.wildlife?.insectMotion(a,dt,seaLevel,player,marsh);
+  if(pose)commitMotion(a,pose,land,seaLevel,marsh);
+  else{
+   a.stepX=undefined;
+   forecastMotion(a,dt,seaLevel,player,marsh);
+   commitMotion(a,a,land,seaLevel,marsh);
   }
   // Refresh stationary terrain samples in staggered batches after sculpting.
   if(Math.floor(time*3+a.rank)!==Math.floor((time-dt)*3+a.rank))a.bed=land.height(a.x,a.z);
