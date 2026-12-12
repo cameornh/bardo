@@ -1,3 +1,5 @@
+import {GpuPatchUnion} from './gpu-patch-union.js';
+import {PainterlyFinish} from './painterly-finish.js';
 import {cameraLightGLSL,lampAir} from './camera-light.js';
 import {PlacedBudget} from './placed-budget.js';
 import {retroGLSL} from './retroreflection.js';
@@ -653,6 +655,11 @@ export class StudioView{
  const settings=this.sceneUnionSettings;
  const union=settings&&(settings.strength>0||settings.definition>0)&&!this.renderer.getRenderTarget()
   ?(this.depthUnion??=new SceneDepthUnion(this.renderer)):null;
+ const paint=this.painterlySettings;
+ const finish=paint&&(paint.anisotropy||paint.kuwahara||paint.brush)&&!this.renderer.getRenderTarget()
+  ?(this.painterlyFinish??=new PainterlyFinish()):null;
+ const capture=finish&&paint.brush&&!union&&!bounce;
+ if(capture)finish.begin(this.renderer);
  if(union)union.begin(this.renderer);
  try{
  if(bounce)(this.surfaceBounce??=new SurfaceBounce(this)).begin(this.renderer,!!this.garden);
@@ -666,7 +673,8 @@ export class StudioView{
   }
  }
  if(bounce)this.surfaceBounce.finish(this);
- }finally{if(union)this.renderer.setRenderTarget(null);}
+ }finally{if(union||capture)this.renderer.setRenderTarget(null);}
+ if(capture)finish.presentScene(this.renderer,this.camera);
  if(union)union.finish(this.renderer,this.camera,settings,!!this.blendSettings?.compare);
  if(screenFinishActive(this.blendSettings)){
   this.screenBlend??=new ScreenBlend();
@@ -675,7 +683,15 @@ export class StudioView{
  this.fieldView?.draw(this.renderer,this.camera,this.activePhysics?.materialWorld,this.fieldDisplay);
  if(this.eyeScene?.children.some(o=>o.visible)){this.renderer.autoClear=false;this.renderer.render(this.eyeScene,this.camera);}
  if(this.patchUnionSettings?.radius&&!this.renderer.getRenderTarget()){
-  (this.patchUnion??=new PatchUnion()).draw(this.renderer,this.patchUnionSettings);
+  (this.patchUnion??=this.gpuPatchUnion?new GpuPatchUnion():new PatchUnion()).draw(this.renderer,this.patchUnionSettings);
+ }else if(this.gpuPatchUnion&&this.patchUnion&&!this.patchUnionSettings?.radius){
+  this.patchUnion.dispose();this.patchUnion=null;
+ }
+ if(finish){
+  const depthSource=capture?finish.frame:union?.frame??this.surfaceBounce?.frame;
+  finish.draw(this.renderer,this.camera,paint,depthSource?.depthTexture);
+ }else if(this.painterlyFinish&&!this.renderer.getRenderTarget()){
+  this.painterlyFinish.dispose();this.painterlyFinish=null;
  }
  if(this.stagingGizmo?.object){this.stagingGizmo.update(this.camera);this.renderer.autoClear=false;this.renderer.clearDepth();this.renderer.render(this.gizmoScene,this.camera);}}
  drawObjects(camera){this.renderer.autoClear=true;this.renderer.render(this.scene,camera);this.renderer.autoClear=false;
@@ -688,5 +704,5 @@ export class StudioView{
   if(this.paintView?.scene.children.length)this.renderer.render(this.paintView.scene,camera);
  }finally{this.assetScene.overrideMaterial=null;budget?.end();}
  if(this.grainScene?.children.some(o=>o.visible))this.renderer.render(this.grainScene,camera);}
- dispose(){this.patchUnion?.dispose();this.depthUnion?.dispose();this.placedBudget?.dispose();this.bounceVolume?.dispose();this.surfaceBounce?.dispose();this.screenBlend?.dispose();this.partUnions?.dispose();this.emptyLampShadow.dispose();this.caustics?.dispose();this.polished?.dispose();this.lampShadows?.dispose();this.shadows?.dispose();if(!this.shadows)this.shadowUniforms?.shadowMapNear?.value?.dispose?.();this.wetland?.dispose();this.fieldView?.dispose();this.paintView?.dispose();this.sectionView?.clear();this.groundEdits?.dispose();this.matterView?.reset();this.backdrop?.geometry.dispose();this.backdrop?.material.dispose();this.uniforms.grainMap?.value.dispose();for(const mat of this.liquidMats?.values()||[])mat.dispose();this.sandView?.dispose();this.oceanView?.dispose();this.implicit?.dispose();this.forceLine.geometry.dispose();this.forceLine.material.dispose();this.resizeObserver.disconnect();this.controls.dispose();this.gizmo.dispose();for(const g of this.cache.values())g.dispose();this.material.dispose();this.depthMaterial.dispose();if(this.liveStudio){this.reliefFloor.dispose();this.flatFloor.dispose();this.finishMap.dispose();}else this.ground.geometry.dispose();this.groundMaterial.dispose();this.brush.geometry.dispose();this.brush.material.dispose();this.renderer.dispose();}
+ dispose(){this.painterlyFinish?.dispose();this.patchUnion?.dispose();this.depthUnion?.dispose();this.placedBudget?.dispose();this.bounceVolume?.dispose();this.surfaceBounce?.dispose();this.screenBlend?.dispose();this.partUnions?.dispose();this.emptyLampShadow.dispose();this.caustics?.dispose();this.polished?.dispose();this.lampShadows?.dispose();this.shadows?.dispose();if(!this.shadows)this.shadowUniforms?.shadowMapNear?.value?.dispose?.();this.wetland?.dispose();this.fieldView?.dispose();this.paintView?.dispose();this.sectionView?.clear();this.groundEdits?.dispose();this.matterView?.reset();this.backdrop?.geometry.dispose();this.backdrop?.material.dispose();this.uniforms.grainMap?.value.dispose();for(const mat of this.liquidMats?.values()||[])mat.dispose();this.sandView?.dispose();this.oceanView?.dispose();this.implicit?.dispose();this.forceLine.geometry.dispose();this.forceLine.material.dispose();this.resizeObserver.disconnect();this.controls.dispose();this.gizmo.dispose();for(const g of this.cache.values())g.dispose();this.material.dispose();this.depthMaterial.dispose();if(this.liveStudio){this.reliefFloor.dispose();this.flatFloor.dispose();this.finishMap.dispose();}else this.ground.geometry.dispose();this.groundMaterial.dispose();this.brush.geometry.dispose();this.brush.material.dispose();this.renderer.dispose();}
 }

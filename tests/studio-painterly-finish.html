@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Painterly finish comparison</title>
+<style>
+body:has(#study){margin:16px;background:#20262a;color:#eef2f2;font:15px system-ui;height:auto;overflow:auto!important}
+#asset-studio{display:block!important;position:absolute;left:-1600px;height:auto!important}
+#asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+#asset-studio .studio-viewport{width:480px;height:300px}
+#study{max-width:1200px}#gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;margin:12px 0}
+figure{margin:0}figure img{width:100%;display:block}figcaption{margin:5px 0}#study a{color:#b6e2f3}#report{display:block;margin:.6em 0;white-space:pre-line}
+</style><main id="study"><h1>Painterly finish comparison</h1>
+<button id="compare">Compare one Shell Island frame</button> · <a href="/?scene=asset-studio&amp;test=wetland&amp;seed=2187&amp;brush=85">Open Shell Island with oil paint</a>
+<output id="report"></output><section id="gallery"></section><details open><summary>GPU reference checks</summary><pre id="checks">Running…</pre></details></main>
+<script type="module" src="./studio-painterly-finish.js"></script></html>

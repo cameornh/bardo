@@ -50,7 +50,7 @@ function integerTexture(data,w,h,rgba=false){
  tex.internalFormat=rgba?'RGBA32UI':'R32UI';tex.needsUpdate=true;return tex;
 }
 
-const fragmentShader=`
+export const patchResolveShader=`
  uniform sampler2D image;
  uniform highp usampler2D rows;
  uniform float radius,tolerance;uniform bool compare;
@@ -194,7 +194,7 @@ export class PatchUnion {
   tri.setAttribute('position',new Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   this.u={image:{value:null},rows:{value:null},radius:{value:18},tolerance:{value:0},compare:{value:false}};
   this.mesh=new Mesh(tri,new ShaderMaterial({name:'Connected patch SDF union',uniforms:this.u,
-   vertexShader,fragmentShader,
+   vertexShader,fragmentShader:patchResolveShader,
    depthTest:false,depthWrite:false,blending:NoBlending,toneMapped:false}));
   this.prep={owners:{value:null},runIds:{value:null},runs:{value:null}};
   this.expandMesh=new Mesh(tri,new ShaderMaterial({name:'Color patch contour preparation',

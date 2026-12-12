@@ -1,3 +1,4 @@
+import {bindPainterly,painterlyControls} from './painterly-finish.js';
 import {bindPatchUnion,patchUnionControls} from './patch-union.js';
 import {bindDepthUnion,depthUnionControls} from './scene-depth-union.js';
 import {bindBeachDetail,beachRenderingControls} from './beach-detail.js';
@@ -53,7 +54,7 @@ const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const poseInputs=()=>['position','rotation','scale'].map((key)=>`<label>${key==='rotation'?'Rotation (°)':key==='position'?'Position (m)':'Scale'}<span class="studio-vector">${['X','Y','Z'].map((axis,i)=>`<input aria-label="${key} ${axis}" data-pose="${key}" data-axis="${i}" type="number" step="${key==='rotation'?1:.05}" ${key==='scale'?'min=".01" max="100"':''}>`).join('')}</span></label>`).join('');
 export async function startStudioApp(boot={mark(){},finish(){},fail:console.error},session){
  // Snapshot harnesses supply their own options. The normal studio uses the live finish.
- let {store,cpuOnly=false,curves=true,sceneUnion=false,patchUnion=session===undefined,testId=new URLSearchParams(location.search).get('test')}=session??{};
+ let {store,cpuOnly=false,curves=true,sceneUnion=false,patchUnion=session===undefined,painterly=session===undefined,testId=new URLSearchParams(location.search).get('test')}=session??{};
  const baseTest=studioTests.find(t=>t.id===testId)||studioTests[0];
  const params=new URLSearchParams(location.search),rawSeed=params.get('seed');
  const test=baseTest.selectSpace?{...baseTest,...baseTest.selectSpace(params.get('space'))}:baseTest;
@@ -77,6 +78,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  <label>Bounce gain <output id="studio-gain-label"></output><input type="range" id="studio-gain" min="0" max="50" step=".1" value="3"></label>
  <small id="studio-optic-info"></small></fieldset>
  ${patchUnion?patchUnionControls:sceneUnion?depthUnionControls:''}
+ ${painterly?painterlyControls:''}
  ${screenBlendControls}
  <fieldset><legend>Sound</legend><label class="studio-check"><input id="studio-sound" type="checkbox" checked> Enable studio sound</label><label>Volume<input id="studio-volume" type="range" min="0" max="100" step="1" value="60"></label><output id="studio-sound-status" aria-live="polite"></output>${test.auditions?`<div id="studio-auditions">${test.spaces?'<label>Listening space<select id="studio-space">'+test.spaces.map(s=>'<option value="'+s.id+'">'+escape(s.name)+'</option>').join('')+'</select></label>':''}<div class="studio-audition-buttons">${test.auditions.map(({label})=>'<button type="button">'+escape(label)+'</button>').join('')}</div><output id="studio-audition-result" aria-live="polite"></output></div>`:''}</fieldset>
  <fieldset><legend>Asset library</legend><label>Asset<select id="studio-assets"></select></label><div class="studio-row"><button id="studio-new">New</button><button id="studio-copy-asset">Duplicate</button><button id="studio-edit">Edit asset</button></div><label id="studio-view-preset-row" hidden>Frame from<select id="studio-view-preset"><option value="">Current angle</option><option value="threeQuarter">Three-quarter</option><option value="front">Front</option><option value="side">Side</option><option value="top">Top</option></select></label><label>Name<input id="studio-asset-name" maxlength="100"></label><details id="studio-stage"><summary>Stage placement</summary><label>Uniform size (×)<input id="studio-stage-size" type="number" step=".05" min=".01" max="100" value="1"></label>${['offset','rotation'].map(kind=>'<label>'+(kind==='offset'?'Offset from placement point (m)':'Orientation (°)')+'<span class="studio-vector">'+['X','Y','Z'].map(axis=>'<span class="studio-stage-axis"><small>'+axis+'</small><input type="number" aria-label="Stage '+kind+' '+axis+'" id="studio-stage-'+kind+axis+'" step="'+(kind==='offset'?'.1':'1')+'" value="0"></span>').join('')+'</span></label>').join('')}</details><div class="studio-row"><button id="studio-place">Place selected asset</button><button id="studio-frame">Frame placements</button></div><div class="studio-row"><button id="studio-export-asset">Export asset</button><button id="studio-import-asset">Add from file</button><input id="studio-asset-file" type="file" accept="application/json,.json" hidden></div>${familyControls}<small id="studio-library-note">Edits update all placements of an asset. Duplicate it for an independent version.</small></fieldset>
@@ -103,6 +105,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   view.patchUnionSettings=bindPatchUnion($,Number.isFinite(radius)?radius:0);
  }
  else if(sceneUnion)view.sceneUnionSettings=bindDepthUnion($,test.id==='wetland');
+ if(painterly){view.painterlySettings=bindPainterly($,params);view.gpuPatchUnion=true;}
  bindScreenBlend(view,$,params);
  $('headlamp').onchange=()=>{view.headlamp=$('headlamp').checked;};
  const optics=$('optic-mode'),bounce=$('bounce');

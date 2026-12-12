@@ -102,3 +102,10 @@
 - [Walter et al. · Microfacet Models for Refraction through Rough Surfaces](https://doi.org/10.2312/EGWR/EGSR07/195-206) · Frosted glass · Chat
 - [Kinoshita et al. · Morpho butterfly coloration](https://forma.katachi-jp.com/abstract/1702/17020103.html) · Wing microstructure · Chat
 - [A Practical Real-Time Model for Diffraction on Rough Surfaces](https://cg.web.th-koeln.de/real-time-diffraction-model/) · Directional diffraction · Chat
+
+## 2026-12-11
+
+- [Alexander Birke, A Living Painting](https://www.gdcvault.com/play/1026102/A-Living-Painting-The-Rendering) · Aardman’s GDC 2019 presentation on individual brush strokes in *11-11 Memories Retold*. Informed the use of identifiable marks. Chat.
+- [Kyprianidis and Döllner, Image Abstraction by Structure Adaptive Filtering](https://www.kyprianidis.com/p/tpcg2008/) · Smoothed structure tensors and edge-following color filters. Chat.
+- [Kyprianidis, Kang and Döllner, Anisotropic Kuwahara Filtering on the GPU](https://www.kyprianidis.com/p/gpupro/) · Variance-weighted local abstraction and the visual tradeoffs of directional sectors. The studio’s separate Kuwahara control uses four overlapping quadrants. Chat.
+- [Aaron Hertzmann, Painterly Rendering with Curved Brush Strokes of Multiple Sizes](https://mrl.cs.nyu.edu/publications/painterly98/) · Source pigment, contour-following strokes and overlapping brush scales. Chat.
