@@ -10,14 +10,15 @@ export function startWildlifeWorker(){
 }
 
 export class WildlifeRunner {
- constructor(worker){
+ constructor(worker,spatialOnly=false){
+  this.spatialOnly=spatialOnly;
   this.worker=worker;
   this.backend='starting wildlife worker';
   this.stats={batches:0,reserveHits:0,reserveMisses:0,schoolTicks:0,spinePoses:0,hearingQueries:0,insectUpdates:0};
   worker.onmessage=({data})=>{
    if(!this.worker)return;
    this.backend=data.backend;this.reason=data.reason;
-   if(data.ready){this.ready=true;this.validation=data.validation;return;}
+   if(data.ready){this.ready=!this.spatialOnly||data.validation===true;this.validation=data.validation;return;}
    if(!this.flight)return;
    if(data.insects)this.insects={...this.flight.insects,paths:data.insects};
    if(data.audible)this.hearing={...this.flight.hearing,mask:data.audible};
@@ -48,9 +49,10 @@ export class WildlifeRunner {
  }
  begin(count,dt){
   if(!this.ready||this.flight||!(dt>0))return;
-  this.capture={rows:new Float64Array(count*reserveInputs),index:new WeakMap(),agents:[]};
+  this.capture=this.spatialOnly?{}:{rows:new Float64Array(count*reserveInputs),index:new WeakMap(),agents:[]};
  }
  readReserves(agent,live,out){
+  if(this.spatialOnly)return false;
   // Reuse inputs already sampled by this tick. In particular, avoid a second
   // pass calculating every animal's work, exposure, hunger and fatigue.
   const capture=this.capture;
@@ -129,8 +131,9 @@ export class WildlifeRunner {
   const capture=this.capture;
   if(!capture)return;
   this.capture=null;
-  const n=capture.agents.length,index=capture.index;
-  const reserves={rows:capture.rows.subarray(0,n*reserveInputs),index};
+  const listeners=this.spatialOnly?agents.filter(a=>a.alive!==false&&a.emerged):capture.agents;
+  const n=listeners.length,index=capture.index??new WeakMap();
+  const reserves={rows:capture.rows?.subarray(0,n*reserveInputs)??new Float64Array(),index};
   let hearing;
   if(ctx.stimuli?.slots.length===48){
    const sources=new Float64Array(4*48),positions=new Float64Array(3*n);
@@ -139,7 +142,8 @@ export class WildlifeRunner {
     sources[j]=s.x;sources[j+1]=s.y;sources[j+2]=s.z;sources[j+3]=s.active?s.radius:-1;
    }
    for(let i=0;i<n;i++){
-    const a=capture.agents[i];
+    const a=listeners[i];
+    if(this.spatialOnly)index.set(a,i);
     positions[3*i]=a.x;positions[3*i+1]=a.y;positions[3*i+2]=a.z;
    }
    hearing={sources,positions,index};
@@ -163,12 +167,12 @@ export class WildlifeRunner {
   for(let i=0;i<poses.length;i++)shapes.set(poses[i].spine.shape,8*i);
   let activity;
   const climate=ctx.land.climate;
-  if(!this.activities(climate,ctx.wind,ctx.weather)){
+  if(!this.spatialOnly&&!this.activities(climate,ctx.wind,ctx.weather)){
    activity={climate:{...climate},speed:ctx.wind?.speed,cloud:ctx.weather?.cloudCover,rain:ctx.weather?.rainIntensity,
     guilds:[...new Set(agents.map(a=>a.guild))]};
   }
   let insects;
-  if(sectors && ctx.ecology?.insects){
+  if(!this.spatialOnly&&sectors&&ctx.ecology?.insects){
    const rows=[],index=new WeakMap(),p=ctx.stimuli.player;
    for(const sector of sectors.values())for(const a of sector.callSites??[]){
     if(!a.present||a.carried||a.alive===false)continue;

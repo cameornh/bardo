@@ -4,6 +4,21 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+**Coupled wildlife decisions and food transactions, Radeon Pro 560X.** Compared the earlier helper at `9abdf23` with two runs of the authoritative worker in the local in-app browser. Seed 2187, 200% LOD, 950 × 586 CSS pixels, 85% resolution (807 × 498), default effects and physics playing. Each view settled for 4.5 seconds and counted presented frames and elapsed physics time for at least 6.5 seconds. Wildlife was first and includes streaming. [Run the same four views](../../tests/studio-wildlife-worker-playback.html?run=1)
+
+| View | Earlier FPS / physics | Worker run A FPS / physics | Worker run B FPS / physics | p95 frame time, earlier / A / B |
+| --- | --- | --- | --- | --- |
+| Wildlife | 5.2 / 0.70× | 24.2 / 0.45× | 13.7 / 0.71× | 342 / 74 / 153 ms |
+| Foredune | 9.4 / 0.97× | 11.7 / 0.66× | 12.3 / 0.82× | 171 / 215 / 121 ms |
+| Swale | 13.2 / 1.01× | 14.8 / 0.75× | 14.7 / 0.67× | 110 / 85 / 95 ms |
+| Nearshore | 10.7 / 0.97× | 19.8 / 0.51× | 18.0 / 0.54× | 139 / 88 / 89 ms |
+
+The earlier nearshore profile spent 70.7 ms per presented frame on animal updates, 6.8 ms advancing ecology and 14.0 ms constructing animal models. The water GPU pass measured 10.3 ms and can overlap CPU work. An isolated cold nearshore run with the earlier helper reached 6.5 FPS versus 7.3 with local wildlife. Only one fish pose from 23 helper batches was reusable. These observations implicate main-thread biology and wasted speculative work. They do not account for every difference between runs.
+
+The worker owns routine decisions, movement, animal feeding, predation and spatial food updates. Float64 changes to the actor and food graphs publish together. WebGPU validated its hearing, fish-school and spine kernels against the CPU references in both final runs. The two runs completed 296 and 359 worker ticks, with 13 and 11 local ticks respectively. The owner still handles sector changes, half-hour recruitment, accelerated calendar updates, carrying wildlife and recovery if worker execution fails. User edits first settle any outstanding ticks in order.
+
+One earlier run identified 13 placement refreshes among 17 interruptions. Refreshing identical authored inputs now preserves worker state. Both final runs had zero placement interruptions. Biology still limits the shared physics clock. In run B the last worker batch took 393 ms to compute and 75 ms to pack. These are a single batch's timings. A seeded CPU profile identified animal decision execution and the full graph comparison used for publication among the most expensive operations. Prioritize reducing publication cost and the sustained solver cost. Check frame time and simulated time together. The four-view goal remains open.
+
 **Wildlife worker, Radeon Pro 560X.** Compared revision `375790c` with two runs of the worker in the same in-app browser on the local Mac. Seed 2187, 950 × 586 CSS pixels, 85% resolution (807 × 498), 200% LOD, default postprocessing and physics playing. One benchmark tab ran at a time. Each view settled for 4.5 s and counted frames and simulated time for at least 6.5 s. The first view includes streaming. [Run the four views](../../tests/studio-wildlife-worker-playback.html?run=1)
 
 | View | Before FPS / physics | Worker run A FPS / physics | Worker run B FPS / physics | p95 frame time, before / A / B |

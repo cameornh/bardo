@@ -1490,7 +1490,13 @@ export function perchSurface(e){
  if(det<1e-16||yy<1e-12)return null;
  const slopeX=(zz*xy-xz*yz)/det,slopeZ=(xx*yz-xz*xy)/det;
  const h=Math.sqrt(Math.max(0,yy-xy*slopeX-yz*slopeZ)),top=Math.sqrt(propRadiusSquared/yy);
- return {x:x+xy*top,y:y+yy*top,z:z+yz*top,height(px,pz){
+ return unpackPerchSurface([x,y,z,xx,zz,xz,det,slopeX,slopeZ,h,xy*top,yy*top,yz*top]);
+}
+
+// A worker evaluating both feet needs the same ellipsoid, including its tilt.
+export function unpackPerchSurface(shape){
+ const [x,y,z,xx,zz,xz,det,slopeX,slopeZ,h,tx,ty,tz]=shape;
+ return {shape,x:x+tx,y:y+ty,z:z+tz,height(px,pz){
   const dx=px-x,dz=pz-z;
   const cap=propRadiusSquared-(zz*dx*dx-2*xz*dx*dz+xx*dz*dz)/det;
   return cap<0?-Infinity:y+slopeX*dx+slopeZ*dz+h*Math.sqrt(cap);
@@ -2013,6 +2019,7 @@ export class CoastalPropsView {
   const x=g.x+st.dx,z=g.z+st.dz;
   const from=st.parcel?.sector??g.wrackSector,to=wrackSector(x,z,land.shoreDistance(x,z)>135);
   if(from===to)return;
+  this.view.garden?.fauna.sim.beforeWorldEdit?.('wrack transfer');
   const volume=(size??wrackSize(g,eco))**3;
   const amount=relocateWrack(eco,from,to,g.mass*volume/massPerUnit);
   st.parcel={sector:to,amount,supply:eco.foodAt('wrack',to)-reserve('wrack')};

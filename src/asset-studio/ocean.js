@@ -47,7 +47,7 @@ export const WAVE_BANDS=[
  {metres:96.7,angle:.483,amplitude:.96,hz:12,seed:3097},
  {metres:318.3,angle:-.732,amplitude:1.13,hz:6,seed:7331},
 ];
-class SpectralBand {
+export class SpectralBand {
  constructor(config){
   Object.assign(this,config);this.cos=Math.cos(this.angle);this.sin=Math.sin(this.angle);
   this.frames=[new Float32Array(N*N),new Float32Array(N*N)];this.imag=new Float32Array(N*N);

@@ -95,6 +95,13 @@ function orderedCells(field){
  if(!field[ordered])Object.defineProperty(field,ordered,{value:field.keys.map(key=>field.cells[key])});
  return field[ordered];
 }
+// The worker publishes cells and their ordered keys together. Reconnect a
+// locally warmed solver cache before the UI resumes ownership after an edit.
+export function refreshFoodCellOrder(eco){
+ for(const f of Object.values(eco.foodPatches??{})){
+  if(f[ordered])f[ordered].splice(0,f[ordered].length,...f.keys.map(key=>f.cells[key]));
+ }
+}
 function track(f,key,seed,wrack=false,protectedKeys,driver){
  let cell=f.cells[key];
  if(cell)return cell;

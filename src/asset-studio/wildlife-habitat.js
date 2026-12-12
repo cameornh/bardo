@@ -1,0 +1,93 @@
+// Snapshot the external forcing once per biology tick. The worker samples the
+// same wave frames, edited bed, moving perches and rigid-body stimuli as the scene.
+import {Wetland,REED_TILE} from './wetland.js';
+import {WindSea,SpectralBand} from './ocean.js';
+import {ShoreBreak} from './shore-break.js';
+import {ShoreDeposits} from './shore-deposits.js';
+import {WindSand} from './wind-sand.js';
+import {SandTerrain} from './sand-terrain.js';
+import {unpackPerchSurface,CoastalPropsView} from './coastal-props.js';
+
+const pick=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]]));
+export function habitatPlanting(garden){
+ const assets=garden.fauna.sim.marshAssets;
+ if(!garden.props||!assets)return null;
+ return {
+  assets:assets.map(a=>({id:a.id,name:a.name,speciesId:a.speciesId,ecology:{palmRole:a.ecology?.palmRole}})),
+  placed:(garden.reeds?.placed??[]).map(p=>({...p,speciesId:assets[p.variant]?.speciesId}))
+ };
+}
+
+export function habitatInput(view,physics,wind){
+ const {garden,sea,camera,firstPerson}=view,{land,weather,fauna,props}=garden;
+ const st=physics.sandTerrain;
+ const sand=st&&{version:st.version,tiles:st.tiles,bed:st.base.bed,driftVersion:st.base.version,depositedBed:st.base.depositedBed};
+ let water=null;
+ if(sea){
+  water={...pick(sea,['time','speed','heading','wx','wz','seaLevel','ripples','crests']),coast:sea.coastal&&pick(sea.coastal,['waveDecayLen']),
+   bands:sea.bands.map(b=>pick(b,['cos','sin','metres','mix','hz','frames','swell','swellAmplitude','orbitalGain'])),
+   breaks:!!sea.shoreBreak,bedHeight:!!sea.bedHeight,deposits:sea.shoreDeposits&&pick(sea.shoreDeposits,['tick','mix','previous','current'])};
+ }
+ const perches=[];
+ for(const a of fauna.sim.agents)if(a.perch?.read){
+  const s=a.perch.read();
+  perches.push([a.id,s?.shape??(s?{x:s.x,y:s.y,z:s.z}:null)]);
+ }
+ const bodies=[];
+ for(const [id,r] of physics.bodies??[]){
+  const b=r.body;if(!b||b.isFixed())continue;
+  const v=b.linvel();if(Math.hypot(v.x,v.y,v.z)>.45)bodies.push([id,b.translation(),v]);
+ }
+ const broken=[];
+ for(const [id,v] of physics.stand?.active??[])if(v.records.find(r=>r.part.id==='base-0')?.jointBroken)broken.push(id);
+ for(const [id,v] of physics.stand?.parked??[])if(v.saved.get('base-0')?.jointBroken)broken.push(id);
+ const edits=[];
+ for(const map of [props?.settledEdits,props?.dynamicGroups])for(const [id,g] of map??[]){
+  if(g.g?.grain||g.parcel||g.onSand||g.swashHeld||g.dx||g.dz||g.depositOrigin!==undefined)edits.push([id,pick(g,['dx','dz','swashHeld','swashReleaseTime','held','sleeping','onSand','parcel','depositOrigin','depositAtRelease'])]);
+ }
+ return {seed:land.seed,climate:land.climate,wind,weather:weather&&pick(weather,['mode','pressureHpa','rainIntensity','rainRateMmHr','cloudCover','stormDarkness','surfaceWetness','fogDensity','airTemperature','windSpeed']),
+  water,sand,perches,bodies,broken,edits,canopy:garden.reeds?.avgCanopyIntact??1,player:firstPerson?{x:camera.position.x,y:camera.position.y,z:camera.position.z}:null};
+}
+
+export class WildlifeHabitat {
+ constructor(land,props){
+  this.land=land;
+  this.props=Object.assign(Object.create(CoastalPropsView.prototype),{view:{},tiles:new Map(),dynamicGroups:new Map(),settledEdits:new Map()});
+  if(props)this.props.crownsForTile=(tx,tz,habitat=land)=>{
+   const {assets,placed}=props;
+   const wild=habitat.crowns(tx,tz,assets).filter(s=>placed.every(p=>Math.hypot(p.x-s.x,p.z-s.z)>1.1));
+   return wild.concat(placed.filter(p=>Math.floor(p.x/REED_TILE)===tx&&Math.floor(p.z/REED_TILE)===tz));
+  };
+ }
+ apply(input,sim,eco){
+  const {land,props}=this;
+  land.setClimate(input.climate);land.surfaceWetness=input.weather?.surfaceWetness??0;
+  const sand=input.sand,sandTerrain=sand&&(this.sand??=Object.create(SandTerrain.prototype));
+  if(sand){
+   Object.assign(sandTerrain,{tiles:sand.tiles,version:sand.version});
+   const base=sandTerrain.base??=Object.create(WindSand.prototype);
+   Object.assign(base,{bed:sand.bed,version:sand.driftVersion,depositedBed:sand.depositedBed,landscape:land});
+  }
+  const w=input.water,sea=w&&(this.sea??=Object.create(WindSea.prototype));
+  if(w){
+   Object.assign(sea,pick(w,['time','speed','heading','wx','wz','seaLevel','ripples','crests']),{coast:w.coast&&{...w.coast,land},bands:w.bands.map(b=>Object.assign(Object.create(SpectralBand.prototype),b)),
+    shoreDeposits:w.deposits&&Object.assign(Object.create(ShoreDeposits.prototype),w.deposits)});
+   if(w.bedHeight)sea.bedHeight??=(x,z)=>this.sand?.height(x,z)??land.height(x,z);
+   else sea.bedHeight=null;
+   if(w.breaks)sea.shoreBreak??=new ShoreBreak(sea,land);
+   else sea.shoreBreak=null;
+  }
+  const support=new Map(input.perches);
+  for(const a of sim.agents)if(a.perch){
+   const shape=support.get(a.id);
+   const surface=Array.isArray(shape)?unpackPerchSurface(shape):shape;
+   a.perch.read=()=>surface;
+  }
+  const physics={sandTerrain,bodies:new Map(input.bodies.map(([id,p,v])=>[id,{body:{translation:()=>p,linvel:()=>v}}])),
+   stand:{parked:new Map(input.broken.map(id=>[id,{saved:new Map([['base-0',{jointBroken:true}]])}]))},islandClock:{wildlife:this.spatial?.ready?this.spatial:null}};
+  props.view={sea,activePhysics:physics};props.dynamicGroups=new Map(input.edits);props.ecology=eco;
+  if(props.crownsForTile)sim.movingGrainNear=(...args)=>props.movingGrainNear(...args);
+  return {land,sea,physics};
+ }
+}
+export function createHabitat(seed,climate,material,props){return new WildlifeHabitat(new Wetland(seed,climate,material),props);}

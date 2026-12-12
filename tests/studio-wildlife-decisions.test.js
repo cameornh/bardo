@@ -1,0 +1,165 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Worker} from 'node:worker_threads';
+import {once} from 'node:events';
+import {Vector3} from 'three';
+import {DecisionRunner} from '../src/asset-studio/wildlife-decision-runner.js';
+import {WildlifeState} from '../src/asset-studio/wildlife-state.js';
+import {CoastalFaunaSim,CoastalFaunaView} from '../src/asset-studio/coastal-fauna.js';
+import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
+import {Wetland} from '../src/asset-studio/wetland.js';
+
+function fixture(){
+ const land=new Wetland(2187),sim=new CoastalFaunaSim(),eco=new CoastalEcologySim();
+ eco.reset(2187,land.climate);sim.ecology=eco;sim.spawn(land);
+ const fauna=Object.assign(Object.create(CoastalFaunaView.prototype),{sim});
+ const camera={position:new Vector3()};
+ sim.ensureSectorsAround(0,0,land);
+ const [hunter,bait,crab]=['pompano','baitfish','mole-crab'].map(id=>sim.agents.find(a=>a.speciesId===id));
+ sim.agents=[hunter,bait,crab];for(const a of sim.agents)a.rank=.01;
+ const physics={stand:{},islandClock:{}},wind={speed:2,x:1,z:1},dt=.01;
+ const view={garden:{fauna,ecology:eco,land,calendarHours:null},camera,firstPerson:false,sea:null};
+ function local(){
+  eco.advanceRealSeconds(dt,land.climate,wind);
+  sim.stimuli.setPlayer(view.firstPerson?camera.position:null,dt);
+  for(const a of sim.agents){a.prevSimX=a.x;a.prevSimY=a.y;a.prevSimZ=a.z;}
+  fauna.advance(land,camera,wind,null,dt,eco,physics);
+ }
+ local();
+ Object.assign(hunter,{fear:0,digestUntil:0,satiation:.05,energy:.4,y:land.height(hunter.x,hunter.z)+.09});
+ for(const prey of [bait,crab])Object.assign(prey,{x:hunter.x+.14,y:hunter.y,z:hunter.z,visibility:1});
+ return {view,physics,wind,dt,local,fauna,sim,eco,hunter,bait,crab};
+}
+
+test('worker publishes prey removal, meals, sector debit and player edits in simulation order',{timeout:30000},async t=>{
+ const module=new URL('../src/asset-studio/wildlife-decision-worker.js',import.meta.url);
+ const shim="import {parentPort} from 'node:worker_threads';globalThis.self=globalThis;globalThis.postMessage=(m,b)=>parentPort.postMessage(m,b);await import("+JSON.stringify(module.href)+");parentPort.on('message',data=>self.onmessage({data}));";
+ const thread=new Worker(new URL('data:text/javascript,'+encodeURIComponent(shim)));
+ const adapter={postMessage:m=>thread.postMessage(m),terminate:()=>thread.terminate()};
+ const runner=new DecisionRunner(adapter);
+ thread.on('message',data=>adapter.onmessage({data}));
+ t.after(()=>runner.dispose());
+ const w=fixture(),r=fixture(),before=w.eco.foodAt('moleCrabs',w.hunter.foodSector);
+ const submit=()=>runner.enqueue(w.view,w.physics,w.wind,w.dt,w.local);
+ async function advance(){
+  r.local();submit();
+  while(runner.pending.length)await once(thread,'message');
+  assert.equal(runner.reason,undefined);
+  for(const key of ['hunter','bait','crab'])for(const field of ['x','y','z','energy','satiation','state','fear','alive','carried']){
+   assert.equal(w[key][field],r[key][field],key+' '+field);
+  }
+  assert.deepEqual(w.sim.agents.map(a=>a.id),r.sim.agents.map(a=>a.id));
+  assert.deepEqual(w.eco.resources,r.eco.resources);
+  assert.deepEqual(w.eco.energyFlow,r.eco.energyFlow);
+  assert.equal(w.eco.foodAt('moleCrabs',w.hunter.foodSector),r.eco.foodAt('moleCrabs',r.hunter.foodSector));
+ }
+ await advance();
+ assert.equal(w.crab.alive,false);
+ assert.equal(w.bait.alive,true);
+ assert.ok(w.hunter.satiation>.05);
+ assert.ok(w.eco.foodAt('moleCrabs',w.hunter.foodSector)<before);
+ // A pending worker reply must not overwrite a grab, moved animal or splash.
+ submit();r.local();
+ for(const f of [r,w]){
+  const {fauna,sim,bait}=f;
+  const hand=new Vector3(bait.x,bait.y,bait.z);
+  assert.ok(fauna.beginGrab(hand,.06)>0);
+  const offset=fauna.hand.find(entry=>entry.animal===bait).offset.x;
+  hand.x+=3;fauna.moveGrab(hand);assert.equal(bait.x,hand.x+offset);
+  fauna.endGrab();assert.equal(bait.carried,false);assert.equal(bait.forageX,bait.x);
+  sim.emitStimulus(bait.x,bait.y,bait.z,'splash',2,4);
+  f.view.firstPerson=true;f.view.camera.position.copy(hand);
+ }
+ // Return to this streamed sector after placing the fish.
+ r.view.camera.position.set(0,0,0);w.view.camera.position.set(0,0,0);
+ await advance();await advance();
+ assert.ok(runner.stats.ticks>=3);
+ assert.ok(runner.stats.invalidations>0);
+});
+
+test('state publications preserve aliasing, removals and same-size shape changes',()=>{
+ const source=new WildlifeState(),dest=new WildlifeState();
+ const a={x:1},root={a,list:[a],m:new Map([[a,3]]),s:new Set([a])};a.owner=root;
+ const copy=dest.apply(source.encode(root)),old=copy.a;
+ delete a.x;a.y=2;root.m.clear();root.list.length=0;
+ dest.apply(source.encode(root));
+ assert.equal(old.y,2);assert.equal('x' in old,false);
+ assert.equal(copy.a.owner,copy);assert.equal(copy.m.size,0);assert.equal(copy.list.length,0);
+ assert.ok(copy.s.has(old));
+});
+
+test('full seeded resident population and spatial food ledger follow the local tick',async()=>{
+ const {DecisionWorld}=await import('../src/asset-studio/wildlife-decisions.js');
+ const land=new Wetland(2187),eco=new CoastalEcologySim(),sim=new CoastalFaunaSim();
+ eco.reset(2187,land.climate);sim.ecology=eco;sim.spawn(land);
+ const graph=new WildlifeState(),wind={speed:2,x:1,z:1},root={sim,eco};
+ const world=new DecisionWorld({seed:2187,climate:land.climate,state:structuredClone(graph.encode(root))});
+ for(let i=0;i<3;i++){
+  const input={dt:1/15,climate:land.climate,wind,canopy:1,perches:[],edits:[],broken:[],bodies:[],player:null};
+  eco.advanceRealSeconds(input.dt,land.climate,wind);
+  sim.stimuli.setPlayer(null,input.dt);sim.step(input.dt,land,wind,null,eco,{stand:{},islandClock:{}});
+  world.step(input);
+  assert.equal(world.root.sim.agents.length,sim.agents.length);
+  for(let j=0;j<sim.agents.length;j++){
+   const a=sim.agents[j],b=world.root.sim.agents[j];
+   for(const k of ['id','x','y','z','state','satiation','energy','fear','alive'])
+    assert.equal(b[k],a[k],a.speciesId+' '+a.id+' '+k+' tick '+i);
+  }
+  assert.deepEqual(world.root.eco.foodPatches,eco.foodPatches);
+ }
+});
+
+test('worker habitat reproduces coastal waves, current and edited sand under a moving fish',async()=>{
+ const {WindSea}=await import('../src/asset-studio/ocean.js');
+ const {WindSand}=await import('../src/asset-studio/wind-sand.js');
+ const {SandTerrain}=await import('../src/asset-studio/sand-terrain.js');
+ const {habitatInput,createHabitat}=await import('../src/asset-studio/wildlife-habitat.js');
+ const {view,sim,eco,wind,physics}=fixture(),{land}=view.garden;
+ const sea=view.sea=new WindSea(7,38,.2);
+ sea.coastal={land,waveDecayLen:10.5};sea.seaLevel=.21;
+ const sand=physics.sandTerrain=new SandTerrain(new WindSand(land),
+  {friction:.5,moisture:.2,cohesion:2,density:1600,adhesion:.1});
+ sea.bedHeight=(x,z)=>sand.height(x,z);
+ sand.change(0,0,.25);sea.ripple(-3,-1,.12);sea.sampleTime(.4);
+ const habitat=createHabitat(land.seed,land.climate);
+ const input=structuredClone(habitatInput(view,physics,wind));
+ const copy=habitat.apply(input,sim,eco);
+ assert.equal(copy.physics.sandTerrain.height(0,0),sand.height(0,0));
+ assert.equal(copy.physics.sandTerrain.offset(0,0),.25);
+ for(const [x,z] of [[-3,-1],[0,0],[21,2]]){
+  assert.equal(copy.sea.height(x,z),sea.height(x,z));
+  assert.deepEqual(copy.sea.flow(x,z),sea.flow(x,z));
+ }
+ assert.ok(Math.hypot(...Object.values(copy.sea.flow(-3,-1)))>.0001);
+});
+
+test('an animal splash survives queued water snapshots and is applied once at its original age',async()=>{
+ const {advanceDecisionTick,applyAnimalRipple}=await import('../src/asset-studio/wildlife-decisions.js');
+ const {WindSea}=await import('../src/asset-studio/ocean.js');
+ const sea=new WindSea(),owner=new WindSea();
+ const forcing={apply(input){sea.ripples=input.rings.slice();sea.time=input.time;return {sea};}};
+ const sim={stimuli:{setPlayer(){}},agents:[],step(){if(sea.time===1)sea.ripple(4,2,.055,false,4.5);}};
+ const eco={advanceRealSeconds(){},setCanopyState(){}};
+ const run=(tick,heardThrough,rings,time)=>advanceDecisionTick({sim,eco},forcing,{tick,heardThrough,rings,time,dt:.066},true);
+ const [event]=run(1,0,[],1);
+ run(2,0,[],1.1);
+ assert.deepEqual(sea.ripples.map(r=>r.t),[1]);
+ owner.time=1.2;applyAnimalRipple(owner,event);
+ run(3,1,owner.ripples,1.2);
+ assert.deepEqual(sea.ripples.map(r=>r.t),[1]);
+ assert.equal(sea.height(4,2),owner.height(4,2));
+});
+
+test('a render refresh preserves the worker while authored wildlife moves and removals fence it',()=>{
+ const sim=new CoastalFaunaSim(),land=new Wetland(2187);
+ const library={assets:[{id:'fish',fauna:{speciesId:'baitfish'}}],world:{instances:[]}};
+ sim.syncPlaced(library,land);
+ let edits=0;sim.beforeWorldEdit=()=>edits++;
+ sim.syncPlaced(library,land);assert.equal(edits,0);
+ const inst={id:'placed-fish',assetId:'fish',transform:{position:[2,0,0],rotation:[0,0,0],scale:[1,1,1]}};
+ library.world.instances.push(inst);sim.syncPlaced(library,land);
+ const link=sim.placedLinks[0];link.x=4;
+ sim.syncPlaced(structuredClone(library),land);assert.equal(edits,1);assert.equal(link.x,4);
+ inst.transform.position[0]=8;sim.syncPlaced(library,land);assert.equal(edits,2);assert.equal(link.x,8);
+ library.world.instances.length=0;sim.syncPlaced(library,land);assert.equal(edits,3);assert.equal(sim.placedLinks.length,0);
+});

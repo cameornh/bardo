@@ -4,6 +4,7 @@ export function advanceIsland(physics,view,wind,seconds){
  const runner=physics.stand.windRunner,clock=physics.islandClock;
  let remaining=Math.min(.2,seconds),advanced=0;
  if(runner?.active)remaining=Math.min(remaining,(36-runner.queued)/120-physics.accumulator);
+ if(clock.decisions)remaining=Math.min(remaining,Math.max(0,(clock.decisions.capacity*clock.wildlifeStride-clock.animalSteps)/120-physics.accumulator));
  clock.observeBudget?.(seconds,Math.max(0,remaining));
  while(remaining>0){
   // Stay below the solver's 100 ms accumulator cap even with a partial step.
@@ -19,12 +20,15 @@ export function advanceIsland(physics,view,wind,seconds){
   while(clock.animalSteps>=(stride??4)){
    const steps=stride??Math.min(9,clock.animalSteps),dt=steps/120;
    const {fauna,land,ecology,weather}=view.garden;
-   if(view.garden.calendarHours===null)ecology?.advanceRealSeconds(dt,land.climate,wind,weather);
-   fauna.sim.stimuli.setPlayer(view.firstPerson?view.camera.position:null,dt);
-   if(stride)for(const a of fauna.sim.agents){
-    a.prevSimX=a.x;a.prevSimY=a.y;a.prevSimZ=a.z;
-   }
-   fauna.advance(land,view.camera,wind,view.sea,dt,ecology,physics,weather);
+   const local=()=>{
+    if(view.garden.calendarHours===null)ecology?.advanceRealSeconds(dt,land.climate,wind,weather);
+    fauna.sim.stimuli.setPlayer(view.firstPerson?view.camera.position:null,dt);
+    if(stride)for(const a of fauna.sim.agents){
+     a.prevSimX=a.x;a.prevSimY=a.y;a.prevSimZ=a.z;
+    }
+    fauna.advance(land,view.camera,wind,view.sea,dt,ecology,physics,weather);
+   };
+   if(clock.decisions)clock.decisions.enqueue(view,physics,wind,dt,local);else local();
    clock.animalSteps-=steps;
   }
  }

@@ -305,7 +305,7 @@ function gullDimensions(length){
 // Use one stable layout in the mixed-species update loop. Optional slots
 // must start undefined so each species keeps its own initialization rules.
 // Only references are reserved here. Rigs and memories are still built on demand.
-class Resident {
+export class Resident {
  id; band; sectorIdx; sectorKey; slot; speciesId; guild; commonName; scientific; rank; sex;
  len; width; height; color; accent; wingSpan; emerged; visibility; alive; isPlaced; carried;
  x; y; z; vx; vy; vz; speed; phase; yaw; pitch; roll; yawVel; yawRate; smoothYawRate;
@@ -585,6 +585,7 @@ export class CoastalFaunaSim {
  }
 
  populationSnapshot() {
+  this.beforeWorldEdit?.('save');
   return structuredClone({seed:this.seed,time:this.time,hour:this.bioHours,recruit:this._recruitClock,
    ecology:this.ecology?.snapshot(),carcasses:this.carcasses,hiddenRemains:this.hiddenRemains,climate:this.land?.climate,archive:[...this.archive],hopperColonies:[...this.hopperColonies],crabColonies:[...this.crabColonies],moleColonies:[...this.moleColonies],coquinaColonies:[...this.coquinaColonies],
    gnatColonies:[...this.gnatColonies],
@@ -613,6 +614,7 @@ export class CoastalFaunaSim {
  }
 
  restorePopulation(state,land,ecology) {
+  this.beforeWorldEdit?.('restore');
   if(state.seed!==land.seed) throw new Error('Population belongs to a different island');
   land.setClimate(state.climate);
   this.seed=state.seed;
@@ -685,6 +687,7 @@ export class CoastalFaunaSim {
  }
 
  emitStimulus(x, y, z, kind = 'vibration', intensity = 1, radius = 4.5, vx = 0, vy = 0, vz = 0, ttl = 0.9, sourceId = null) {
+  this.beforeWorldEdit?.('external stimulus');
   return this.stimuli.emit(x, y, z, kind, intensity, radius, vx, vy, vz, ttl, sourceId);
  }
 
@@ -695,13 +698,22 @@ export class CoastalFaunaSim {
  }
 
  syncPlaced(library, land = this.land) {
+  const assets=new Map((library?.assets??[]).map(asset=>[asset.id,asset]));
+  const placed=(library?.world?.instances??[]).filter(inst=>assets.get(inst.assetId)?.fauna);
+  // A mesh finishing its bake also refreshes the placement list. Only an
+  // actual authored edit can invalidate wildlife decisions in flight.
+  const signature=JSON.stringify(placed.map(inst=>{
+   const f=assets.get(inst.assetId).fauna;
+   return [inst.id,inst.assetId,f.speciesId,f.defaultScale,f.sculptScale,inst.transform];
+  }));
+  if(this.beforeWorldEdit&&signature===this._placementSignature&&
+    this.placedLinks.length===placed.length&&this.placedLinks.every((l,i)=>l.id===placed[i].id&&!l.gizmoDragged&&l.landed===!!land))return;
+  this._placementSignature=signature;
+  this.beforeWorldEdit?.('placements');
   const prev = new Map(this.placedLinks.map(l => [l.id, l]));
   this.placedLinks.length = 0;
-  if (!library?.world?.instances?.length) return;
-  const assetMap = new Map(library.assets.map(a => [a.id, a]));
-  for (const inst of library.world.instances) {
-   const asset = assetMap.get(inst.assetId);
-   if (!asset?.fauna) continue;
+  for (const inst of placed) {
+   const asset = assets.get(inst.assetId);
    const [x, y, z] = inst.transform.position;
    const sc = (inst.transform.scale?.[0] || asset.fauna.defaultScale || 0.24) * (asset.fauna.sculptScale || 1);
    const sp = asset.fauna.speciesId;
@@ -860,6 +872,11 @@ export class CoastalFaunaSim {
   }
  }
 
+ streamKey(x,z,land){
+  const along=Math.floor(alongFromWorld(x,z)/FAUNA_SECTOR_M),d=land.shoreDistance(x,z);
+  return `${along}:${d<175?1:0}:${d>140?1:0}:${land.seed||7}`;
+ }
+
  ensureSectorsAround(x, z, land = this.land) {
   if (!land) return false;
   if (!this.loadedSectors.size && !this.archive.size && !this.carcasses.length) {
@@ -870,7 +887,7 @@ export class CoastalFaunaSim {
   const d = land.shoreDistance(x, z);
   const wantGulf = d < 175 ? 1 : 0;
   const wantBay = d > 140 ? 1 : 0;
-  const streamKey = `${centerS}:${wantGulf}:${wantBay}:${land.seed || 7}`;
+  const streamKey = this.streamKey(x,z,land);
   if (this._lastStreamKey === streamKey) return false;
   this._lastStreamKey = streamKey;
 
@@ -3555,13 +3572,26 @@ export class CoastalFaunaView {
   const pos = camera?.position ?? camera;
   const clock=physics?.islandClock;
   this.sim.poseLag=clock?.wildlifeStride?1-clock.animalSteps/clock.wildlifeStride:0;
-  this.hover.reset();
   const focalPixels=this.view.beachDetail&&pos?pixelScale(this.view,camera):0;
+  const water=focalPixels?waterDetail(this.view,pos):null;
+  const decisions=clock?.decisions;
+  if(decisions?.ready&&pos){
+   // A worker may publish several poses together. Interpolate each new pose
+   // once. Reuse the uploaded instances while waiting for the next one.
+   const now=performance.now();
+   this.sim.poseLag=Math.max(0,1-(now-decisions.publishedAt)/(1000*clock.wildlifeStride/120))||0;
+   const q=camera.quaternion,bed=this.groundContact;
+   const key=[this.sim.time,this.sim.poseLag,decisions.epoch,pos.x,pos.y,pos.z,q?.x,q?.y,q?.z,q?.w,
+    this.maxDist,focalPixels,this.view.beachDetail.compactMidrange,water?.under,water?.level,bed?.editVersion,bed?.windVersion];
+   if(now-this.modelBuiltAt<120&&this.modelKey?.every((value,i)=>value===key[i]))return;
+   this.modelKey=key;this.modelBuiltAt=now;
+  }else this.modelKey=null;
+  this.hover.reset();
   collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,1,focalPixels);
 
   // Keep the full pose for contact and hover. Only compact the drawing stream.
   const drawRows=focalPixels?reduceActors(this.ellipsoids,this.hover.owners,pos,
-   focalPixels,this.compactRows??=[],waterDetail(this.view,pos),this.view.beachDetail.compactMidrange):this.ellipsoids;
+   focalPixels,this.compactRows??=[],water,this.view.beachDetail.compactMidrange):this.ellipsoids;
   let oCount = 0;
   let sCount = 0;
   const forward = camera?.getWorldDirection?.(this.softForward);
@@ -3598,7 +3628,7 @@ export class CoastalFaunaView {
  }
 
  beginGrab(point,radius){
-  this.endGrab();this.hand=[];
+  this.sim.beforeWorldEdit?.('grab');this.endGrab();this.hand=[];
   for(const animal of this.sim.agents){
    if(!animal.emerged||animal.visibility<.15||animal.alive===false)continue;
    const offset=new T.Vector3(animal.x,animal.y,animal.z).sub(point);

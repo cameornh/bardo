@@ -578,6 +578,7 @@ export class WetlandView{
   const intens=ev.kind==='impulse'?Math.min(1.6,0.55+(ev.force||0)/3500):0.85;
   const seaDatum=this.view?.sea?.seaLevel??this.land.climate?.seaLevelOffset??0;
   const isWater=ev.point.y<seaDatum+0.25;
+  this.fauna.sim.beforeWorldEdit?.('ground disturbance');
   this.ecology.recordDisturbance(isWater?'water':'sand',intens);
   this.disturbFauna(ev.point.x,ev.point.y,ev.point.z,isWater?'splash':'vibration',intens,Math.max(4.5,(ev.reach||1.4)*2.2));
  }
@@ -627,6 +628,7 @@ export class WetlandView{
     if(!view.activePhysics?.islandClock)this.ecology.advanceRealSeconds(dt,this.land.climate,wind,w);
    }
    else {
+    if(this.calendarHours>0)this.fauna.sim.beforeWorldEdit?.('calendar');
     this.ecology.step(this.calendarHours,this.land.climate,wind,w,{endHour:this.duneEndHour});
     this.calendarHours=0;
    }
