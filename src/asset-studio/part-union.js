@@ -1,6 +1,8 @@
 // Only the overlap of two padded part bounds can acquire new surface from a
 // compact smooth union. Keep the regular material renderer outside that volume.
 import * as T from 'three';
+import {studioSpectralGLSL} from './spectral-studio-light.js';
+import {finishIndex} from './spectral-optics.js';
 import {sampleGridFast} from './sculpt-fast.js';
 import {solidOptics} from './material-reactions.js';
 import {looseKind} from './loose-matter.js';
@@ -59,10 +61,13 @@ export function partField(part,materials){
  const source=new Set(part.stamps.filter(s=>s.mode!=='subtract').map(s=>materials.get(s.materialId)));
  if([...source].some(m=>!m||m.phase!=='solid'||solidOptics(m)||looseKind(m)>0||m.opacity<.98))return null;
  const m=[...source][0],props=new T.Vector4(m.roughness,m.metallic,m.opacity,m.emission);
+ const coat=new T.Vector2(finishIndex(m.structuralFinish),m.opticalScale??1);
+ const mixed=[...source].some(other=>finishIndex(other.structuralFinish)!==coat.x ||
+  (coat.x>0 && (other.opticalScale??1)!==coat.y));
  const first=part.stamps[0];
  if(part.stamps.length===1&&first.shape!=='capsule'){
   return {box,strength,tex:neutralVolume,origin:new T.Vector3(...first.position),span:new T.Vector3(1,1,1),
-   primitive:new T.Vector4(...first.size,first.shape==='sphere'?1:2),color:new T.Color(m.color),retro:m.retroreflection??0,props};
+   primitive:new T.Vector4(...first.size,first.shape==='sphere'?1:2),color:new T.Color(m.color),coat,retro:m.retroreflection??0,props};
  }
  const padding=strength*.5;
  const region=box.clone().expandByScalar(padding),size=region.getSize(new T.Vector3());
@@ -72,14 +77,27 @@ export function partField(part,materials){
  const sampled=sampleGridFast(part.stamps,{origin:region.min.toArray(),dims,count,h});
  const colors=part.stamps.map(s=>new T.Color(materials.get(s.materialId)?.color??0xffffff));
  const data=new Uint16Array(count*4),half=T.DataUtils.toHalfFloat;
+ const finishes=mixed?new Uint8Array(count*2):null;
+ const layers=mixed?part.stamps.map(s=>materials.get(s.materialId)):null;
  for(let i=0;i<count;i++){
-  const c=colors[sampled[i*2+1]],j=i*4;
+  const index=sampled[i*2+1];
+  if(mixed){
+   finishes[2*i]=finishIndex(layers[index]?.structuralFinish);
+   finishes[2*i+1]=Math.round(255*((layers[index]?.opticalScale??1)-.65)/.75);
+  }
+  const c=colors[index],j=i*4;
   data[j]=half(c.r);data[j+1]=half(c.g);data[j+2]=half(c.b);data[j+3]=half(sampled[i*2]);
  }
  const tex=new T.Data3DTexture(data,...dims);
  tex.format=T.RGBAFormat;tex.type=T.HalfFloatType;
  tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
- return {box,strength,tex,primitive:new T.Vector4(0,0,0,0),color:new T.Color(),origin:region.min.clone().addScalar(-.5*h),
+ let finishMap;
+ if(mixed){
+  finishMap=new T.Data3DTexture(finishes,...dims);
+  finishMap.format=T.RGFormat;finishMap.minFilter=finishMap.magFilter=T.NearestFilter;
+  finishMap.unpackAlignment=1;finishMap.needsUpdate=true;
+ }
+ return {box,strength,tex,coat,finishMap,primitive:new T.Vector4(0,0,0,0),color:new T.Color(),origin:region.min.clone().addScalar(-.5*h),
   span:new T.Vector3(...dims).multiplyScalar(h),retro:m.retroreflection??0,props};
 }
 
@@ -88,7 +106,20 @@ export class PartUnions{
   this.scene=scene;this.fields=new Map();this.pairs=[];this.groups=[];this.used=new Set();
   this.base=new T.ShaderMaterial({side:T.BackSide,uniforms:{...shared},
    vertexShader:'varying vec3 exitPoint;void main(){vec4 p=modelMatrix*vec4(position,1.);exitPoint=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
-   fragmentShader:lighting+clipping+distanceShader+`
+   fragmentShader:lighting+clipping+distanceShader+
+    '\n#ifdef COATED_JOINT\n'+studioSpectralGLSL+`
+     uniform vec2 coatA,coatB;uniform highp sampler3D finishesA,finishesB;
+     vec3 layer(vec3 lit,vec2 coat,highp sampler3D volume,mat4 inversePose,vec3 origin,vec3 span,vec3 p,vec3 n,float sun){
+      vec3 local=(inversePose*vec4(p,1.)).xyz;
+      if(coat.x<0.){
+       vec2 rg=texture(volume,clamp((local-origin)/span,0.,1.)).rg;
+       coat=vec2(round(255.*rg.x),.65+.75*rg.y);
+      }
+      if(coat.x<.5)return lit;
+      return coatSurface(lit,coat,local,p,n,normalize(inverse(mat3(inversePose))[0]),sun);
+     }
+    #endif
+    `+`
     varying vec3 exitPoint;
     uniform mat4 projectionMatrix;uniform float retroA,retroB;uniform vec4 propsA,propsB;
     void main(){
@@ -113,7 +144,12 @@ export class PartUnions{
       sampleField(fieldA,toA,originA,spanA,primitiveA,tintA,units.x,p).rgb,a);
      vec4 clip=projectionMatrix*viewMatrix*vec4(p,1.);
      gl_FragDepth=.5+.5*clip.z/clip.w;
-     gl_FragColor=vec4(shadeRetro(color,n,p,mix(propsB,propsA,a),mix(retroB,retroA,a)),1.);
+     vec3 lit=shadeRetro(color,n,p,mix(propsB,propsA,a),mix(retroB,retroA,a));
+     #ifdef COATED_JOINT
+      float sun=sampleSunShadow(p,n);
+      lit=mix(layer(lit,coatB,finishesB,toB,originB,spanB,p,n,sun),layer(lit,coatA,finishesA,toA,originA,spanA,p,n,sun),a);
+     #endif
+     gl_FragColor=vec4(lit,1.);
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
     }`});
@@ -123,7 +159,7 @@ export class PartUnions{
   this.groups.length=0;this.pairs.length=0;this.used.clear();
  }
  prune(){
-  for(const [key,field] of this.fields)if(!this.used.has(key)){if(field&&field.tex!==neutralVolume)field.tex.dispose();this.fields.delete(key);}
+  for(const [key,field] of this.fields)if(!this.used.has(key)){if(field&&field.tex!==neutralVolume)field.tex.dispose();field?.finishMap?.dispose();this.fields.delete(key);}
  }
  add(asset,group,materials){
   if(asset.parts.length<2)return;
@@ -144,9 +180,15 @@ export class PartUnions{
   const existing=a.partners.get(b);
   if(existing)return existing;
   const mat=new T.ShaderMaterial({side:T.BackSide,vertexShader:this.base.vertexShader,fragmentShader:this.base.fragmentShader});
+   const coated=[a,b].some(({field})=>field.coat.x>0 || field.finishMap);
+   if(coated)mat.defines={COATED_JOINT:1};
    mat.name='Studio blended part surface';
    mat.uniforms={...this.base.uniforms,low:{value:new T.Vector3()},high:{value:new T.Vector3()},units:{value:new T.Vector2()},width:{value:0}};
    for(const [suffix,node] of [['A',a],['B',b]]){
+    if(coated){
+     mat.uniforms['finishes'+suffix]={value:node.field.finishMap??neutralVolume};
+     mat.uniforms['coat'+suffix]={value:node.field.finishMap?new T.Vector2(-1,1):node.field.coat};
+    }
     for(const [name,value] of Object.entries({field:node.field.tex,origin:node.field.origin,span:node.field.span,retro:node.field.retro,props:node.field.props,primitive:node.field.primitive,tint:node.field.color,to:node.inverse}))
      mat.uniforms[name+suffix]={value};
    }

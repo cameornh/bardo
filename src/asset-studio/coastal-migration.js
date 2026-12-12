@@ -9,9 +9,13 @@ export const passages={
  'cownose-ray':{prey:'bayScallops',start:72,end:311,temp:18,stay:156,gap:95,size:.065,typical:.8/3},
  'spanish-mackerel':{prey:'baitfish',start:64,end:324,temp:21,stay:126,gap:138,size:.045,typical:.25}
 };
-const routes=Object.entries(passages);
-export function initialMigration(){
- return Object.fromEntries(routes.map(([id])=>[id,{
+export const gulfPassages={
+ ...passages,
+ 'brief-squid':{prey:'baitfish',start:65,end:330,temp:17,stay:80,gap:42,size:.016,typical:.25}
+};
+const routes=Object.entries(gulfPassages);
+export function initialMigration(briefSquid=false){
+ return Object.fromEntries(routes.filter(([id])=>briefSquid||id!=='brief-squid').map(([id])=>[id,{
   arrival:0,mass:0,imports:0,exports:0,meals:0,waste:0,visits:0,age:0,stay:0,rest:0,credit:0
  }]));
 }
@@ -67,7 +71,7 @@ function hourlyDemand(c,stock){
 // A strike represents a tenth of an hour of the local school's demand.
 // Limit outstanding meals to half an hour even if many animals strike at once.
 export function visitorStrike(eco,id,prey,request,sector){
- const r=passages[id],c=eco.migration[id];
+ const r=gulfPassages[id],c=eco.migration[id];
  if(!sector)return visitorMeal(eco,id,prey,request,sector);
  if(!c.mass||r.prey!==prey)return 0;
  const stock=Math.max(0,localStock(eco,prey,sector)-.02)/r.typical;
@@ -81,7 +85,7 @@ export function visitorStrike(eco,id,prey,request,sector){
 }
 
 export function visitorMeal(eco,id,prey,request,sector,observed=true){
- const c=eco.migration[id],route=passages[id];
+ const c=eco.migration[id],route=gulfPassages[id];
  if(!c.mass || route.prey!==prey || !(request>0))return 0;
  // Bound feeding even when many sectors are visited in one biological hour.
  const capacity=(1.15*c.arrival-c.mass)/.24;
@@ -115,9 +119,35 @@ function settleMeal(eco,id,prey,amount,sector,observed){
  if(prey==='baitfish')recordBaitMeal(eco,id,observed,amount,gain,0,recycled,overflow);
 }
 
+// Transfer existing visiting tissue. Observed strikes prepay regional demand
+// so keeping a school on screen does not charge the same meal twice.
+export function catchBriefSquid(eco,request,sector){
+ const squid=eco?.migration?.['brief-squid'],hunter=eco?.migration?.['spanish-mackerel'];
+ if(!squid?.mass||!hunter?.mass||!(request>0))return 0;
+ const rate=.00025*hunter.mass*squid.mass/(.01+squid.mass);
+ if(sector && (!(schoolShare(squid,sector)>0 && schoolShare(hunter,sector)>0) ||
+    (hunter.squidCredit??0)>=rate*.5))return 0;
+ const bite=Math.min(request,squid.mass*.5,(1.15*hunter.arrival-hunter.mass)/.24,
+  sector?Math.max(0,rate*.5-(hunter.squidCredit??0)):Infinity);
+ if(!(bite>0))return 0;
+ squid.mass-=bite;squid.predation=(squid.predation??0)+bite;
+ hunter.squidMeals=(hunter.squidMeals??0)+bite;
+ if(sector){
+  hunter.squidCredit=(hunter.squidCredit??0)+bite;
+  eco.energyFlow.captures++;
+ }
+ const gain=.24*bite;
+ hunter.mass+=gain;hunter.waste+=bite-gain;
+ eco.energyFlow.withdrawn+=bite;eco.energyFlow.assimilated+=gain;
+ eco._distribute(bite,null,0,sector,gain,true);
+ return bite;
+}
+
 export function advanceMigration(eco,h,{season,waterTempC}){
  for(const [id,r] of routes){
-  const c=eco.migration[id],stock=Math.max(0,eco.guilds[r.prey]-.02)/r.typical;
+  const c=eco.migration[id];
+  if(!c)continue;
+  const stock=Math.max(0,eco.guilds[r.prey]-.02)/r.typical;
   const warm=season.day>=r.start && season.day<=r.end;
   c.rest=Math.max(0,c.rest-h);
   if(!c.mass){
@@ -137,6 +167,7 @@ export function advanceMigration(eco,h,{season,waterTempC}){
    if(field)for(const key of field.keys)delete field.cells[key][mealChannel(id)];
    c.exports+=c.mass;
    c.mass=c.credit=0;
+   if(c.squidCredit)c.squidCredit=0;
    delete c.schools;
    delete c.remainder;
    delete c.pooled;
@@ -169,5 +200,12 @@ export function advanceMigration(eco,h,{season,waterTempC}){
   pending.rest/=eaten;
   for(const key in pending.weights)pending.weights[key]/=eaten;
   routeFood(eco,r.prey,'sedimentFood',eco.resources.sedimentFood-before,pending);
+ }
+ const predator=eco.migration['spanish-mackerel'],squid=eco.migration['brief-squid'];
+ if(squid?.mass && predator?.mass && h>0){
+  const demand=h*.00025*predator.mass*squid.mass/(.01+squid.mass);
+  const paid=Math.min(demand,predator.squidCredit??0);
+  predator.squidCredit=(predator.squidCredit??0)-paid;
+  catchBriefSquid(eco,demand-paid);
  }
 }

@@ -1,3 +1,5 @@
+import {finishIndex} from './spectral-optics.js';
+import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {joinSandBed,packetKernel,SAND_ISO} from './damp-sand-union.js';
 import {reflectedSurfaceClip,waveHeight} from './wave-surface.js';
 import {waterSurfaceHeight} from './wetland.js';
@@ -90,7 +92,7 @@ export function createImpactSandSpray({origin={x:0,y:0,z:0},packets=[],baseSpeed
 }
 export function liquidUniforms(shared,m){
  return {...shared,color:{value:new THREE.Color(m.color)},absorption:{value:m.absorption},scattering:{value:m.scattering},ior:{value:m.ior},opacity:{value:m.opacity},
-  retro:{value:m.retroreflection??0},properties:{value:new THREE.Vector4(m.roughness,m.metallic,m.opacity,m.emission)}};
+  coat:{value:new THREE.Vector2(finishIndex(m.structuralFinish),m.opticalScale??1)},retro:{value:m.retroreflection??0},properties:{value:new THREE.Vector4(m.roughness,m.metallic,m.opacity,m.emission)}};
 }
 const vertex=`varying vec3 p,n;
 #ifdef DEPOSIT
@@ -113,8 +115,10 @@ export class MatterView{
  material(m,water,radius,deposit=false){
   const uniforms=liquidUniforms(this.view.oceanView.uniforms,m);
   uniforms.clipFloor=this.view.uniforms.clipFloor;uniforms.grainMap=this.view.uniforms.grainMap;uniforms.grain={value:new THREE.Vector3(...grainParams(m))};uniforms.thickness={value:2*radius};uniforms.parcelClouded={value:0};
+  const coated=this.view.spectralOptics && uniforms.coat.value.x>0;
   const shader=new THREE.ShaderMaterial({uniforms,transparent:deposit,side:deposit?THREE.FrontSide:THREE.DoubleSide,defines:{...(water?{PARCEL_OPTICS:1}:{}),...(deposit?{DEPOSIT:1}:{})},
-   vertexShader:vertex,fragmentShader:this.lighting+(water?waveHeight+medium+interfaceOptics:reflectedSurfaceClip+surfaceRelief)+`
+   vertexShader:vertex,fragmentShader:this.lighting+(water?waveHeight+medium+interfaceOptics:reflectedSurfaceClip+surfaceRelief)+(coated?studioSpectralGLSL:'')+`
+    uniform vec2 coat;
     varying vec3 p,n;uniform float thickness,parcelClouded;uniform vec3 grain;
     ${water?'uniform int opticsWaterSide;uniform vec2 clipHeights;':'uniform mat4 projectionMatrix;uniform float retro;uniform vec3 color;uniform vec4 properties;'}
     #ifdef DEPOSIT
@@ -129,6 +133,7 @@ export class MatterView{
       inclusions=clouded;
      #endif
      ${water?'vec3 result=opticalSurface(p,norm,travel,.92*(1.-exp(-32.*inclusions*travel)));':'vec3 prior=norm;float lift=grainSurface(p,prior,grain,norm,base,cameraPosition-p);gl_FragDepth=reliefDepth(gl_FragCoord.z,p,prior,lift,projectionMatrix);vec3 result=shadeRetro(base,norm,p,properties,retro);'}
+     ${coated?'norm=faceforward(norm,p-cameraPosition,norm);result=coatSurface(result,coat,p,p,norm,vec3(1.,0.,0.),sampleSunShadow(p,norm));':''}
      float coverage=1.;
      #ifdef DEPOSIT
       coverage=smoothstep(.0006,${water?'.0035':'.012'},depthMetres);

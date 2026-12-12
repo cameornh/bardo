@@ -49,7 +49,7 @@ export function residuals(e){
   shoreCrabs:Math.max(Math.abs(e.shoreCrabBalance('fiddlerCrabs')),Math.abs(e.shoreCrabBalance('hermitCrabs'))),
   residentFish:Math.max(...Object.keys(e.fishBudgets).map(k=>Math.abs(e.fishBalance(k)))),
   mollusks:Math.max(...Object.keys(e.molluskBudgets).map(k=>Math.abs(e.molluskBalance(k)))),shrimp:Math.abs(e.shrimpBalance()),swimmingCrabs:Math.abs(e.swimmingCrabBalance()),moleCrabs:Math.abs(e.moleCrabBalance()),ghostCrabs:Math.abs(e.ghostCrabBalance()),hoppers:Math.abs(e.hopperBalance()),wrack:Math.abs(wrackError),litter:Math.abs(litterError),marine:Math.abs(e.marineBalance()),
-  migration:Math.max(...Object.values(e.migration).map(c=>Math.abs(c.mass+c.exports+c.waste-c.imports-c.meals)))};
+  migration:Math.max(...Object.values(e.migration).map(c=>Math.abs(c.mass+c.exports+c.waste+(c.predation??0)-c.imports-c.meals-(c.squidMeals??0))))};
 }
 export function census(e){
  // Effective number of equally abundant guilds, not species richness.

@@ -1,7 +1,7 @@
 import {drifterWindage} from './gulf-offshore.js';
 import {seatPose} from './fauna-contact.js';
 import {FAUNA_SECTOR_M,localStock} from './coastal-food.js';
-import {passages,schoolShare} from './coastal-migration.js';
+import {gulfPassages,schoolShare,catchBriefSquid} from './coastal-migration.js';
 import {canHunt} from './coastal-diets.js';
 import {consumePrey,preyExposure} from './coastal-ai.js';
 import {INLAND_DIR_X as ix, INLAND_DIR_Z as iz, ALONG_DIR_X as ax, ALONG_DIR_Z as az} from './coastal-climate.js';
@@ -251,10 +251,10 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=n
   const r=v.size, distance=camera?hypot(camera.x-v.x,camera.y-v.y,camera.z-v.z):0;
   const reach=min(limit, r*185);
   if(distance>=reach||v.visibility<=0)continue;
-  const fade=v.visibility*(v.presence??1)*min(1,(reach-distance)/(.22*reach));
+  const fade=v.visibility*(v.presence??(v.speciesId==='brief-squid'?0:1))*min(1,(reach-distance)/(.22*reach));
   if(fade<.001)continue;
   const detail=distance<r*52, close=distance<r*23;
-  const fx=cos(v.yaw),fz=sin(v.yaw), p=v.phase;
+  const fx=cos(v.bodyYaw??v.yaw),fz=sin(v.bodyYaw??v.yaw), p=v.phase;
   const dry=v.state==='stranded', uw=dry?0:1;
   const bed=dry&&land?land.height(v.x,v.z):v.bed;
   const feeding=v.speciesId===ray?clamp(1-(v.y-v.bed-r*.126)/r,0,1):0;
@@ -275,7 +275,36 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=n
   function line(from,to,width,color,opacity=.9,soft=.2){
    span(out,...from,...to,r*width,...color,opacity*fade,soft,uw,1,.32,0,soft>=.42?.3:0);
   }
-  if(v.speciesId===mackerel){
+  if(v.speciesId==='brief-squid'){
+   const contraction=.95+.05*cos(p),flesh=[.52,.34,.32],silver=[.49,.53,.53];
+   lobe(-.22,0,0,.65,.20*contraction,.22*contraction,flesh,.93,.17);
+   lobe(.48,0,0,.23,.17,.20,[.55,.42,.40]);
+   if(detail)for(let i=0;i<13;i++){
+    const a=i*2.39996,t=(i+.5)/13,profile=Math.sqrt(1-(2*t-1)**2);
+    lobe(-.22+.99*(t-.5),.185*profile*Math.sin(a),.213*profile*Math.cos(a),
+     .022+.01*(i%3),.015,.016,[.23,.095,.087],.82);
+   }
+   for(const side of [-1,1]){
+    lobe(-.56,-.015,side*.21,.28,.036,.22,[.54,.38,.37],.78,.31,.25*side*sin(p*.6));
+    const stripe=lobe(-.18,.125,side*.14,.45,.058,.071,silver,.94);
+    if(stripe)stripe.squidIridophore=true;
+    lobe(.48,.04,side*.177,.105,.10,.047,silver);
+    lobe(.51,.055,side*.212,.063,.061,.022,[.012,.017,.023]);
+   }
+   // Taper the eight arms around the mouth. The longer feeding tentacles
+   // extend toward prey and have a distinct terminal club.
+   for(let i=0;i<8;i++){
+    const a=i*PI/4,h=.135*sin(a),b=.15*cos(a),wave=.047*sin(p+i);
+    const elbow=point(.88,h*1.27-.035,b*1.32);
+    line(point(.60,h,b),elbow,.049,flesh);
+    if(detail)line(elbow,point(1.10+.10*cos(3*a),h*.87-.12,b*1.21+wave),.026,flesh);
+   }
+   for(const side of [-1,1]){
+    const reach=v.state==='pursuing baitfish'?1.57:1.16;
+    line(point(.62,-.025,side*.08),point(reach,-.085,side*.11),.022,flesh);
+    lobe(reach,-.085,side*.11,.085,.026,.036,flesh);
+   }
+  }else if(v.speciesId===mackerel){
    const steel=[.06,.21,.26],silver=[.55,.68,.71],beat=.15*sin(p);
    lobe(.1,0,0,.84,.166,.11,silver);
    lobe(.06,.073,0,.76,.11,.098,steel);
@@ -563,11 +592,12 @@ function visitorSupply(eco,v){
  if(v.visit!==c.visits){
   v.visit=c.visits;
   v.digestUntil=0;
+  v.consumedVisit=0;
   v.satiation=.4;
   v.energy=.65;
   v.dive=0;
  }
- const route=passages[v.speciesId];
+ const route=gulfPassages[v.speciesId];
  return schoolShare(c,v.foodSector)*min(1,c.mass/route.size);
 }
 
@@ -582,39 +612,82 @@ export function seedMackerel(land,atShore,mid,rng){
  });
 }
 
-export function stepMackerel(school,dt,ctx){
+export function seedBriefSquid(land,atShore,mid,rng){
+ if(rng()>.55)return [];
+ const d=-14-rng()*12,along=mid+18*(rng()-.5),route=rng()*2*PI,rank=rng();
+ const sea=land.climate?.seaLevelOffset??0;
+ const school=[];
+ for(let i=0,count=1+Math.floor(rng()*3);i<count;i++){
+  const [x,z]=atShore(land,d+rng()-.5,along+i*.45),bed=land.height(x,z);
+  if(sea-bed<.38)continue;
+  school.push({speciesId:'brief-squid',scientific:'Lolliguncula brevis',guild:'brief-squid',homeX:x,homeZ:z,
+   x,y:bed+(sea-bed)*.53,z,bed,surface:sea,rank,route,phase:rng()*2*PI,size:.047+.026*rng(),
+   depthOffset:.3*(rng()-.5),yaw:rng()*2*PI,visibility:1,state:'fin swimming'});
+ }
+ return school;
+}
+
+export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
  if(!(dt>0))return;
  const eco=ctx.ecology;
  for(const v of school){
   v.foodSector='gulf:'+Math.floor((ax*v.x+az*v.z)/FAUNA_SECTOR_M);
   const supply=eco?visitorSupply(eco,v):0;
+  if(v.consumedVisit && v.consumedVisit===v.visit){v.presence=0;continue;}
   const target=supply>0?clamp((supply-v.rank)*10+.5,0,1):0;
+  v.presence??=target;
   v.presence+=(target-v.presence)*(1-Math.exp(-dt*.7));
   if(v.presence<.001 && !target)continue;
-  v.route+=dt*.085;
+  const squid=v.speciesId==='brief-squid';
+  v.route+=dt*(squid?.041:.085);
   v.satiation=max(0,v.satiation-.016*dt);
   const escape=evading(v,dt,ctx);
-  const hunting=!escape && target && v.presence>.5 && v.visibility>.5 && v.satiation<.8 &&
+  const hunting=!ctx.paused && !escape && target && v.presence>.5 && v.visibility>.5 && v.satiation<.8 &&
    ctx.time>=v.digestUntil && hypot(v.x-v.homeX,v.z-v.homeZ)<19;
-  const prey=hunting && ctx.fishNeighborhood?.closestBait(v,3.2);
-  const u=16*sin(v.route),w=3*cos(v.route);
+  let prey=hunting && ctx.fishNeighborhood?.closestBait(v,squid?1.15:3.2,squid?1.15*v.size:Infinity);
+  // A nearby exposed squid is an alternative when the bait school is out of reach.
+  if(hunting && !prey && !squid){
+   let reach=1.15;
+   for(const candidate of squidNeighbors){
+    if(candidate.consumedVisit||!(candidate.presence*candidate.visibility>.5))continue;
+    const dist=hypot(v.x-candidate.x,v.y-candidate.y,v.z-candidate.z);
+    if(dist<reach){prey=candidate;reach=dist;}
+   }
+  }
+  const u=(squid?4.6:16)*sin(v.route),w=(squid?1.2:3)*cos(v.route);
   const dx=escape?v.escapeX:(prey?prey.x:v.homeX+ax*u+ix*w)-v.x;
   const dz=escape?v.escapeZ:(prey?prey.z:v.homeZ+az*u+iz*w)-v.z;
   const turn=Math.atan2(dz,dx)-v.yaw;
   v.yaw+=Math.atan2(sin(turn),cos(turn))*(1-Math.exp(-dt*5));
-  const travel=min(hypot(dx,dz),dt*(escape||prey?3.6:1.8));
-  v.state=escape?'evading':prey?'pursuing baitfish':'cruising';
+  const speed=squid?(escape?1.3:prey?.75:.20+.07*cos(v.phase)):(escape||prey?3.6:1.8);
+  const travel=min(hypot(dx,dz),dt*speed);
+  v.state=escape?(squid?'jetting away':'evading'):prey?.speciesId==='brief-squid'?'pursuing squid':prey?'pursuing baitfish':squid?'fin swimming':'cruising';
   v.vx=cos(v.yaw)*travel/dt;v.vz=sin(v.yaw)*travel/dt;
   v.x+=travel*cos(v.yaw);
   v.z+=travel*sin(v.yaw);
-  v.phase+=dt*8+travel*4;
+  v.phase+=dt*(squid?(escape?12:4):8)+travel*4;
   v.bed=ctx.land.height(v.x,v.z);
   v.surface=level(ctx,v.x,v.z);
   const depth=v.surface-v.bed;
   v.visibility=clamp((depth-.32)*3,0,1);
   const y=prey?prey.y:v.surface-min(depth*(.52+(v.depthOffset??0)*.45),1.4+.45*sin(2*v.route+v.rank)+(v.depthOffset??0));
   v.y=clamp(v.y+(y-v.y)*(1-Math.exp(-dt*3)),v.bed+.13,v.surface-.12);
-  if(prey && v.visibility>.5 && hypot(prey.x-v.x,prey.z-v.z,prey.y-v.y)<v.size+.08)
-   consumePrey(v,prey,.12,ctx);
+  if(squid){
+   const posture=v.yaw+(escape?PI:0);
+   const diff=posture-(v.bodyYaw??v.yaw);
+   v.bodyYaw=(v.bodyYaw??v.yaw)+Math.atan2(sin(diff),cos(diff))*(1-Math.exp(-6*dt));
+  }
+  if(prey && v.visibility>.5 && hypot(prey.x-v.x,prey.z-v.z,prey.y-v.y)<v.size+.08){
+   if(prey.speciesId==='brief-squid'){
+    if(catchBriefSquid(eco,.000008,v.foodSector)>0){
+     prey.consumedVisit=prey.visit;prey.presence=0;
+     v.satiation=min(1,v.satiation+.12);v.energy=min(1,v.energy+.042);
+     v.digestUntil=ctx.time+3;v.captures=(v.captures??0)+1;
+    }
+   }else consumePrey(v,prey,.12,ctx);
+  }
  }
 }
+
+// Historical mackerel fixtures use the original entry point.
+export {stepGulfHunters as stepMackerel};

@@ -104,7 +104,7 @@ export class FishNeighborhood {
   }
   return true;
  }
- closestBait(predator, range) {
+ closestBait(predator, range, maxLength=Infinity) {
   this.ensureCells();
   let found, best = range*range;
   for (let x = Math.floor((predator.x-range)/CELL); x <= Math.floor((predator.x+range)/CELL); x++) {
@@ -113,6 +113,7 @@ export class FishNeighborhood {
     while (i !== undefined) {
      const p = this.rows[i]; i = p.next;
      if (p.agent.isPlaced || p.agent.alive === false || (p.agent.visibility ?? 1) < .1) continue;
+     if((p.agent.len??0)*(p.agent.sizeScale??1)>maxLength)continue;
      const d2 = (p.x-predator.x)**2 + (p.y-predator.y)**2 + (p.z-predator.z)**2;
      if (d2 < best) { found = p.agent; best = d2; }
     }

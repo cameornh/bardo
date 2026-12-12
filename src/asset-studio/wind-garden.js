@@ -1,6 +1,7 @@
 // St. Andrews State Park / Shell Island coastal beach ecosystem assembly.
 // All 20 botanical species and 13 coastal animal assets are generated procedurally
 // so every flora & fauna specimen is an editable studio asset with joints & Gaussian marks.
+import {installIslandFinishes} from './spectral-presets.js';
 import {Wetland} from './wetland.js';
 import {randomSequence} from './family.js';
 import {DEFAULT_COASTAL_CLIMATE} from './coastal-climate.js';
@@ -22,7 +23,7 @@ const FOCAL_IDS = [
  'needlerush'
 ];
 
-export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOverrides = null) {
+export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOverrides = null, live=false) {
  const rng = randomSequence(seed);
  const family = library.families.find(f => f.id === 'example-rushes');
  const previousPalms = library.families.find(f => f.id === 'example-panhandle-palms');
@@ -39,6 +40,7 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
  };
  installCoastalMaterials(library);
  installCoastalFaunaMaterials(library);
+ if(live)installIslandFinishes(library);
 
  const landscape = new Wetland(seed, climate, library.materials.find(m => m.id === 'sand'));
  library.world.wetlandSeed = landscape.seed;
@@ -78,7 +80,7 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
  addPalm('dwarf-palmetto','-young','Young dwarf palmetto',{maturity:.15},'regional');
  addPalm('needle-palm','-young','Young needle palm',{maturity:.15},'regional');
  library.families.push({id:'example-panhandle-palms',name:'Panhandle palms',members:palmMembers});
- installCoastalFaunaAssets(library, seed);
+ installCoastalFaunaAssets(library, seed, live);
 
  // Place a curated 6-species focal transect near the opening swale/foredune bank
  // totaling 28 parts (<= 32 LIMITS.previewParts), while all 14 species populate

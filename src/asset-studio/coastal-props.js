@@ -1,3 +1,4 @@
+import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {aerialVeilGLSL} from './coastal-clouds.js';
 import {waterDetail,WATER_REACH} from './coastal-water-column.js';
 import {pixelScale,reduceProps} from './gaussian-budget.js';
@@ -152,7 +153,7 @@ const DRIFTWOOD_PALETTES = [
  {rgb: [0.49, 0.46, 0.41], rough: 0.92}
 ];
 
-export function coastalPropsForTile(land, tx, tz, crownsForTile) {
+export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=false) {
  if (!land) return {ellipsoids: [], items: []};
  land=land.depositionHabitat??land;
  const sea = land.climate?.seaLevelOffset ?? 0;
@@ -188,6 +189,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
 
  const rng = randomSequence(tileHash(tx, tz, (land.seed ^ 0x517cc1b7) >>> 0));
  const ellipsoids = [];
+ let tileBudget=MAX_TILE_ELLIPSOIDS;
  const items = [];
  const groups = [];
  let activeGroup = null;
@@ -208,7 +210,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
  };
 
  const pushEllipsoid = (cx, cy, cz, axes, r, g, b, rough, maxRange, ecoKind = 0) => {
-  if (ellipsoids.length >= MAX_TILE_ELLIPSOIDS) return false;
+  if (ellipsoids.length >= tileBudget) return false;
   const [ax, ay, az, bx, by, bz, nx, ny, nz] = axes;
   const boundR = Math.hypot(ax, ay, az) + Math.hypot(bx, by, bz) + Math.hypot(nx, ny, nz);
   const idx = ellipsoids.length;
@@ -1157,6 +1159,36 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile) {
   }
  }
 
+ // Detached valves accumulate beside existing pen shell beds. Append them so
+ // old group indices and saved pickups remain stable across library versions.
+ if(spectralShells){
+  tileBudget=ellipsoids.length+6;
+  const pens=items.filter(it=>it.materialId==='pen-shell');
+  for(const pen of pens){
+   const key=tileHash(Math.round(pen.x*100),Math.round(pen.z*100),land.seed??0);
+   if(key%6!==0 || ellipsoids.length+3>tileBudget)continue;
+   const theta=2*Math.PI*(key%997)/997,tx=Math.cos(theta),tz=Math.sin(theta);
+   const x=pen.x+.20*tx,z=pen.z+.20*tz,bed=land.height(x,z),r=.064+.03*(key%31)/30;
+   if(bed>=sea-.1)continue;
+   const group=beginGroup(x,z,r,.024);
+   group.seafloor=true;
+   const incline=(land.height(x+r*tx,z+r*tz)-bed)/r;
+   function shellMark(offset,lift,length,width,thick,color,nacre){
+    pushEllipsoid(x+tx*offset,bed+incline*offset+lift,z+tz*offset,
+     [tx*length,incline*length,tz*length,-tz*width,0,tx*width,0,thick,0],
+     ...color,nacre?.23:.48,28);
+    if(nacre)ellipsoids.at(-1).nacre=true;
+   }
+   shellMark(0,.006,r,r*.47,.005,[.31,.18,.095],false);
+   shellMark(-r*.28,.010,r*.59,r*.34,.004,[.60,.55,.47],true);
+   const blister=key%78===0;
+   if(blister)shellMark(-r*.38,.017,.008,.006,.006,[.62,.50,.39],true);
+   pushItem({x,y:bed+.011,z,r,materialId:'pen-nacre',
+    label:blister?'Pen shell valve with a blister pearl':'Weathered pen shell · exposed nacre'});
+   activeGroup=null;
+  }
+ }
+
  // Record the bed plane in each resting object's own axes. Picking a log up
  // carries its dusty underside with it. No terrain lookup is needed per frame.
  for(const group of groups){
@@ -1288,9 +1320,9 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
    gl_Position=vec4(2.,2.,2.,1.);return;
   }
   vBaseCol=tint;
-  vRough=abs(propColor.a);
+  vRough=propColor.a>=2.?propColor.a-2.:abs(propColor.a);
   // -1 living, 0 mineral or litter, 1 porous, 2 tangled wrack.
-  vFinish=propEco==1.25?2.:propColor.a<0.?1.:benthicStroke.w>=1.?-1.:0.;
+  vFinish=propColor.a>=2.?3.:propEco==1.25?2.:propColor.a<0.?1.:benthicStroke.w>=1.?-1.:0.;
   vFade=fade;
   bool coated=benthicStroke.w<-.5;
   vec3 bedAxes=coated?benthicStroke.xyz:vec3(A.y,B.y,C.y);
@@ -1451,7 +1483,7 @@ function uploadPropRows(mesh, rows) {
   aAttr.setXYZ(idx, e.ax, e.ay, e.az);
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
   nAttr.setXYZ(idx, e.nx, e.ny, e.nz);
-  colAttr.setXYZW(idx, e.r, e.g, e.b, e.porous ? -e.rough : e.rough);
+  colAttr.setXYZW(idx, e.r, e.g, e.b, e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough);
   ecoAttr.setX(idx, e.ecoKind ?? 0);
  }
  if (rows.length > 0) {
@@ -1539,7 +1571,7 @@ export class CoastalPropsView {
   };
   this.uniforms.rootDustAmount={value:1};
   this.uniforms.rootSandColor=view.groundMaterial?.uniforms?.color??{value:new T.Color(0xe8dec8)};
-  const makeFrag = (isOpaque) => lighting + reflectedSurfaceClip + coastalBrush + coastalDustGLSL + `
+  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + reflectedSurfaceClip + coastalBrush + coastalDustGLSL + `
    uniform vec2 viewport;
    uniform mat4 projectionMatrix;
    uniform vec3 hazeColor;
@@ -1567,7 +1599,7 @@ export class CoastalPropsView {
     vec2 grainOffset=closeView?(closest.xy+surfaceDepth*toEye.xy):vec2(surfaceDepth);
     float mark=coastalMark(vBrushUV.xy+grainOffset*vBrushUV.zw),brush=mix(.18,.88,smoothstep(.25,.85,vRough));
     vec2 raftUV=vBrushUV.xy+grainOffset*vBrushUV.zw;
-    if(vFinish>1.5){
+    if(vFinish==2.){
      // Cross the two brush directions so lobes read as a loose tangle.
      raftUV*=vec2(1.8,.62);
      mark=coastalMark(raftUV)*.74+coastalMark(raftUV.yx*1.37)*.56;
@@ -1592,11 +1624,11 @@ export class CoastalPropsView {
     }
     vec3 painted=coastalDye(vBaseCol,mark,brush);
     // Stationary encrusting lobes share one field across their overlap.
-    if(vFinish>1.5){
+    if(vFinish==2.){
      float tangle=coastalMark(raftUV.yx*4.6+mark*.024);
      painted*=clamp(.86+1.35*mark+1.85*tangle,.19,2.7);
      painted+=vec3(.22,.143,.03)*smoothstep(.32,.74,tangle+.42*mark);
-    }else if(vFinish>.5){
+    }else if(vFinish==1.){
      vec3 q=surface*65.;
      q+=.46*sin(q.zxy*.84+sin(q.yzx*.64));
      vec3 rnd=fract(floor(q)*.1031);
@@ -1627,6 +1659,7 @@ export class CoastalPropsView {
     vec3 radiance=dot(vDomeNormal,vDomeNormal)>0.
      ?shadeOriented(painted,normal,surface,material,sampleSunShadow(surface,normal),0.)
      :shade(painted,normal,surface,material);
+    ${view.spectralOptics?'if(vFinish==3.){vec3 coated=coatSurface(radiance,vec2(3.,.98),surface,surface,normal,vec3(1.,0.,0.),sampleSunShadow(surface,normal));radiance=mix(radiance,coated,1.-dust);}':''}
     #ifdef COASTAL_FOCUS
     float footprint=length(fwidth(surface));
     if(!clipWaves && surface.y<benthicDatum+1.){
@@ -1698,7 +1731,7 @@ export class CoastalPropsView {
   let best,cost=Infinity;
   for(let radius=0;radius<=3&&!best;radius++)for(let dz=-radius;dz<=radius;dz++)for(let dx=-radius;dx<=radius;dx++){
    if(Math.max(Math.abs(dx),Math.abs(dz))!==radius)continue;
-   const tile=this.tiles.get((tx+dx)+','+(tz+dz))??coastalPropsForTile(land,tx+dx,tz+dz,this.crownsForTile);
+   const tile=this.tiles.get((tx+dx)+','+(tz+dz))??coastalPropsForTile(land,tx+dx,tz+dz,this.crownsForTile,this.view?.spectralOptics);
    for(const g of tile.groups??[]){
     if(!g.grain||!g.indices.length||Math.abs(g.baseH-datum)>.19)continue;
     const score=Math.abs(g.baseH-datum+.035)+.001*Math.hypot(g.x-origin[0],g.z-origin[2])+.012/g.indices.length;
@@ -1713,12 +1746,12 @@ export class CoastalPropsView {
 
  habitatView(land, origin, key){
   const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
-  const meadow=key==='meadow',wanted=meadow?'seagrass-bed':'sea-whip';
+  const meadow=key==='meadow',nacre=key==='nacre',wanted=nacre?'pen-nacre':meadow?'seagrass-bed':'sea-whip';
   const sea=land.climate?.seaLevelOffset??0;
   let best,score=-Infinity;
   for(let ring=0;ring<=3&&!best;ring++)for(let dz=-ring;dz<=ring;dz++)for(let dx=-ring;dx<=ring;dx++){
    if(Math.max(Math.abs(dx),Math.abs(dz))!==ring)continue;
-   const tile=this.tiles.get((tx+dx)+','+(tz+dz))??coastalPropsForTile(land,tx+dx,tz+dz,this.crownsForTile);
+   const tile=this.tiles.get((tx+dx)+','+(tz+dz))??coastalPropsForTile(land,tx+dx,tz+dz,this.crownsForTile,this.view?.spectralOptics);
    for(const it of tile.items){
     if(it.materialId!==wanted||it.stage==='recruit'||sea-it.y<.41)continue;
     const quality=it.r-.001*Math.hypot(it.x-origin[0],it.z-origin[2]);
@@ -1726,10 +1759,10 @@ export class CoastalPropsView {
    }
   }
   if(!best)return;
-  const {x,y,z}=best,angle=best.viewAngle??.65,distance=meadow?.92:Math.max(.46,best.r*4.5);
+  const {x,y,z}=best,angle=best.viewAngle??.65,distance=nacre?.27:meadow?.92:Math.max(.46,best.r*4.5);
   const px=x+distance*Math.cos(angle),pz=z+distance*Math.sin(angle);
-  const py=Math.max(land.height(px,pz)+.09,Math.min(sea-.18,y+distance*.43));
-  return {position:[px,py,pz],target:[x,y+(meadow?.025:.04),z]};
+  const py=Math.max(land.height(px,pz)+.09,Math.min(sea-.18,y+distance*(nacre?.83:.43)));
+  return {position:[px,py,pz],target:[x,y+(nacre?0:meadow?.025:.04),z]};
  }
 
  // Sample physical grain positions regardless of which tiles the renderer drew.
@@ -1752,7 +1785,7 @@ export class CoastalPropsView {
     if(!grains){
      if(this.newGrainTiles<=0)continue;
      this.newGrainTiles--;
-     const tile=this.tiles.get(key)??coastalPropsForTile(land._baseLandForSand??land,tx,tz,this.crownsForTile);
+     const tile=this.tiles.get(key)??coastalPropsForTile(land._baseLandForSand??land,tx,tz,this.crownsForTile,this.view?.spectralOptics);
      grains=(tile.groups??[]).filter(g=>g.grain).map(g=>({group:{x:g.x,z:g.z,grain:g.grain,baseH:g.baseH,mass:g.mass,wrackSector:g.wrackSector,wrackRank:g.wrackRank},id:key+':'+g.id,t:-Infinity}));
      if(cache.size>=96)cache.delete(cache.keys().next().value);
      cache.set(key,grains);
@@ -1782,7 +1815,7 @@ export class CoastalPropsView {
   if(!Number.isFinite(x+z))return;
   const tx=Math.floor(x/REED_TILE),tz=Math.floor(z/REED_TILE),key=tx+','+tz;
   let tile=this.tiles.get(key)??sectorCache.get(key);
-  if(!tile){tile=coastalPropsForTile(land._baseLandForSand??land,tx,tz,this.crownsForTile);sectorCache.set(key,tile);}
+  if(!tile){tile=coastalPropsForTile(land._baseLandForSand??land,tx,tz,this.crownsForTile,this.view?.spectralOptics);sectorCache.set(key,tile);}
   const p=chooseCoastalSupport(tile,a,land);if(!p)return;
   if(a.speciesId==='ghost-crab'){
    const e=tile.ellipsoids[p.i],width=Math.hypot(e.bx,e.bz)||1;
@@ -1913,7 +1946,7 @@ export class CoastalPropsView {
   let tile = this.tiles.get(key);
   if (!tile) {
    const [x,z]=key.split(',').map(Number);
-   tile = coastalPropsForTile(land, x, z,this.crownsForTile);
+   tile = coastalPropsForTile(land, x, z,this.crownsForTile,this.view?.spectralOptics);
    this.tiles.set(key, tile);
    for (const g of tile.groups || []) {
     const gKey = key + ':' + g.id;

@@ -7,6 +7,13 @@ vec3 coatSurface(vec3 lit,vec2 coat,vec3 local,vec3 world,vec3 n,vec3 axis,float
  vec3 eye=normalize(cameraPosition-world);
  vec3 sum=structuralLight(lit,coat,local,n,eye,sunDirection,sunColor*sunVis,axis);
  #ifdef STUDIO_RETRO
+ // Directional environment radiance supplies the broad reflection from a
+ // multilayer, including in shade. Direct sources still use their own directions.
+ if(coat.x==3. || coat.x==5. || coat.x==7.){
+  vec3 direction=reflect(-eye,n);
+  vec3 R=finishSpectrum(int(coat.x),clamp(dot(n,eye),.005,1.),coat.y);
+  sum+=.22*R*env(direction,0.);
+ }
  if(studioHeadlamp.w>0.){
   vec3 delta=studioEyeOrigin-world,l=delta/max(.00001,length(delta)),highlight,returned;
   float nl=max(0.,dot(n,l));

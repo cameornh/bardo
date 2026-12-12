@@ -73,6 +73,7 @@ const regional=Object.entries(diets).filter(([guild])=>guild!=='reefSwaleFish' &
 // Passage meals are settled separately from resident feeding rates.
 diets['cownose-ray']={bayScallops:1};
 diets['spanish-mackerel']={baitfish:1};
+diets['brief-squid']={baitfish:1};
 export const dietFor=(guild,id)=>specialists[guild]?.[id]??diets[guild];
 const edible=stock=>Math.max(0,stock-.02);
 const response=x=>x/(.82+x);
@@ -511,6 +512,7 @@ const hiddenGhost=a=>a.guild==='ghostCrabs' && (a.alertStage===3||a.state==='bur
 
 export function canHunt(a,p,eco){
  if(hiddenGhost(a)||hiddenGhost(p))return false;
+ if(a.speciesId==='brief-squid' && (p.len??0)*(p.sizeScale??1)>1.15*a.size)return false;
  if((p.guild==='kelpFlies'||p.guild==='sandGnats') && (p.state==='sheltering'||p.lifeStage==='juvenile'))return false;
  if(a.guild==='dragonlets' && (p.lifeStage==='juvenile'||p.state==='alighted'||p.state==='sheltering'))return false;
  if(isDuneHunter(a.guild)||a.guild==='ghostCrabs'){

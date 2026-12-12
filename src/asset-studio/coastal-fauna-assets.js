@@ -116,7 +116,7 @@ function mountMark(body, id, seedPt, dir, upHint, length, width, curl, materialI
  return true;
 }
 
-export function growCoastalFaunaAsset(speciesId, seed = 2187) {
+export function growCoastalFaunaAsset(speciesId, seed = 2187, live=false) {
  const meta = FAUNA_SPECIES.find(s => s.id === speciesId);
  if (!meta) throw Error(`Unknown coastal fauna species: ${speciesId}`);
  const rng = randomSequence(seed);
@@ -310,13 +310,13 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187) {
   }
  } else if (speciesId === 'tiger-beetle') {
   const cy = 0.072;
-  addStamp('sphere', 'add', [0, cy + 0.008, -0.020], [0.062, 0.046, 0.095], 'ghost-crab-shell', 0.022);
-  addStamp('sphere', 'add', [0, cy + 0.010, 0.068], [0.042, 0.036, 0.048], 'racerunner-stripe', 0.020);
-  addStamp('sphere', 'add', [0, cy + 0.012, 0.106], [0.046, 0.034, 0.038], 'racerunner-stripe', 0.018);
+  addStamp('sphere', 'add', [0, cy + 0.008, -0.020], [0.062, 0.046, 0.095], live?'crab-speckle-cream':'ghost-crab-shell', 0.022);
+  addStamp('sphere', 'add', [0, cy + 0.010, 0.068], [0.042, 0.036, 0.048], live?'beach-beetle-cuticle':'racerunner-stripe', 0.020);
+  addStamp('sphere', 'add', [0, cy + 0.012, 0.106], [0.046, 0.034, 0.038], live?'beach-beetle-cuticle':'racerunner-stripe', 0.018);
   for (const s of [-1, 1]) {
    const side = s > 0 ? 'r' : 'l';
    mountMark(body, `eye-${side}`, [s * 0.042, cy + 0.022, 0.114], [s * 0.72, 0.32, 0.62], UP, 0.036, 0.34, 0.02, 'fauna-eye-gloss', 'dab');
-   mountMark(body, `wing-${side}`, [s * 0.034, cy + 0.048, 0.015], [s * 0.18, 0.14, -0.97], UP, 0.135, 0.52, -0.08, 'ghost-crab-shell', 'ribbon', 0.95, 0.35);
+   mountMark(body, `wing-${side}`, [s * 0.034, cy + 0.048, 0.015], [s * 0.18, 0.14, -0.97], UP, 0.135, 0.52, -0.08, live?'crab-speckle-cream':'ghost-crab-shell', 'ribbon', 0.95, 0.35);
    mountMark(body, `leg-${side}-0`, [s * 0.042, cy - 0.024, 0.055], [s * 0.86, -0.46, 0.22], UP, 0.115, 0.20, -0.22, 'racerunner-stripe', 'ribbon', 0.88, 0.60);
    mountMark(body, `leg-${side}-1`, [s * 0.052, cy - 0.024, -0.015], [s * 0.88, -0.44, -0.20], UP, 0.125, 0.20, -0.22, 'racerunner-stripe', 'ribbon', 0.88, 0.60);
   }
@@ -423,7 +423,7 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187) {
  };
 }
 
-export function installCoastalFaunaAssets(library, seed = 2187) {
+export function installCoastalFaunaAssets(library, seed = 2187, live=false) {
  const rng = randomSequence((seed ^ 0x9e3779b9) >>> 0);
  library.families ??= [];
  let fam = library.families.find(f => f.id === 'example-coastal-fauna');
@@ -436,7 +436,7 @@ export function installCoastalFaunaAssets(library, seed = 2187) {
   const assetId = 'fauna-' + spec.id;
   library.assets = library.assets.filter(a => a.id !== assetId);
   const aSeed = Math.floor(rng() * 4294967296);
-  const a = growCoastalFaunaAsset(spec.id, aSeed);
+  const a = growCoastalFaunaAsset(spec.id, aSeed, live);
   library.assets.push(a);
   fam.members.push({assetId: a.id, weight: 1});
  }

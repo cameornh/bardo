@@ -18,6 +18,8 @@ Queued December 9 for live studio materials. Preserve the rough glass in snapsho
 
 ## Spectral rendering study
 
+The live beach and editable studio now use the bench finishes. The preview check covered two soap-film viewing angles, film over water, mixed-material smooth joins, tiger beetle cuticle, pen shell nacre and squid mantle reflectors. The bench GPU check differed from its CPU reference by at most 0.0029 in linear RGB. Biological reflectance and its variation within a population still need quantitative comparison against measured spectra.
+
 The [spectral optics bench](../../tests/studio-spectral-optics.html) compares three RGB rays, 20 and 64 wavelengths, and a dense 340-wavelength CPU prism reference. The floor and its mirror image share the same world-space deposit. The live studio uses three representative wavelengths for dispersive polished glass and its ground caustic. Structural finishes use 20 wavelengths for films, multilayers and oriented grooves. The beach tiger beetle uses the same material response. [Optical references](SOURCES.md#2026-12-12).
 
 The local WebGL2 check compared 24 angle/material samples with the CPU and found a maximum linear RGB difference of 0.00192. Four prism receiver comparisons differed by at most 0.00294. The numerical suite checks Abbe dispersion, spectral ordering, finite receiver power and a monochromatic line. The controlled thin-film and multilayer parameters represent classes of materials. Species-specific calibration and a measured response for each specimen remain open.

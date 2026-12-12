@@ -1,4 +1,5 @@
 import {isSeabird} from './coastal-seabirds.js';
+import {displayBedOffset} from './fauna-contact.js';
 // Frame an existing resident at its real scale. The camera never moves an animal,
 // changes its visibility, or follows it once the observer has taken control.
 export function wildlifeView(agents, land, fallback, underwater = false, school = false, liveDatum) {
@@ -43,21 +44,30 @@ export function wildlifeView(agents, land, fallback, underwater = false, school 
 }
 
 // Only frame residents that are currently out. Selecting a view never spawns wildlife.
-export function smallWildlifeView(sim,land,key,origin){
+export function smallWildlifeView(sim,land,key,origin,displayBed){
  const drifter=key==='drifters', gnat=key==='gnats';
- const candidates=drifter?[...sim.sectorRecords.values()].flatMap(r=>r.visitors??[]):sim.agents;
+ const squid=key==='squid',beetle=key==='beetle';
+ const candidates=squid?[...sim.sectorRecords.values()].flatMap(r=>r.squid??[]):drifter?[...sim.sectorRecords.values()].flatMap(r=>r.visitors??[]):sim.agents;
  let subject,best=Infinity;
  for(const a of candidates){
   if(drifter?!['moon-jelly','sea-nettle','portuguese-man-o-war'].includes(a.speciesId):
-   a.speciesId!==(gnat?'sand-gnat':'killifish'))continue;
+   a.speciesId!==(gnat?'sand-gnat':beetle?'tiger-beetle':squid?'brief-squid':'killifish'))continue;
   if(a.alive===false||a.emerged===false||(a.visibility??1)*(a.presence??1)<.15)continue;
-  const score=Math.hypot(a.x-origin.x,a.z-origin.z);
+  if(beetle && (a.lifeStage==='juvenile'||a.state==='burrowed'||land.height(a.x,a.z)<(sim.swaleLevel??0)+.025))continue;
+  const score=Math.hypot(a.x-origin.x,a.z-origin.z)+(beetle&&a.airborne?45:0);
   if(score<best){best=score;subject=a;}
  }
  if(!subject)return null;
  const {x,y,z,yaw,size}=subject;
- const reach=drifter?size*4.4:gnat?.36:.79;
+ const reach=beetle?Math.max(.045,subject.len*3.3):squid?size*3.6:drifter?size*4.4:gnat?.36:.79;
  const ex=x-Math.sin(yaw)*reach,ez=z+Math.cos(yaw)*reach;
- const lift=gnat?.045:drifter?.18*reach:.57;
+ if(beetle && displayBed?.land){
+  displayBed.update(displayBed.land,{x:ex,z:ez},displayBed.wind,displayBed.edits);
+  const ground=(sim.land??land).height(x,z),floor=displayBed.height(x,z);
+  const radius=Math.max(.004,subject.size??0,.5*subject.len*(subject.sizeScale??1));
+  const center=y+displayBedOffset(floor,ground,y-ground,radius);
+  return {target:[x,center,z],position:[ex,Math.max(center+reach*.85,displayBed.height(ex,ez)+.04),ez]};
+ }
+ const lift=beetle?.045:squid?.11:gnat?.045:drifter?.18*reach:.57;
  return {target:[x,y,z],position:[ex,Math.max(y+lift,land.height(ex,ez)+.06),ez]};
 }

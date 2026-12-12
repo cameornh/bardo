@@ -88,7 +88,8 @@ const CYCLE_BOUNDS = {
 const h2 = (res, halfSat = 1.0) => Math.max(0, res) / (halfSat + Math.max(0, res));
 
 export class CoastalEcologySim {
- constructor() {
+ constructor({briefSquid=false}={}) {
+  this.briefSquid=briefSquid;
   this.reset();
  }
 
@@ -189,7 +190,7 @@ export class CoastalEcologySim {
   this.guilds.shorebirds=.02+(.98-away);
   this.seabirdBudgets=startSeabirds(this,{shorebirds:{away}});
   this.hunterBudgets=startHunters(this);
-  this.migration=initialMigration();
+  this.migration=initialMigration(this.briefSquid);
   this.startShoreBudget();
   this.baitfishBudget=startBaitfish(this);
   if(!climate)advanceMigration(this,0,this);
@@ -1302,6 +1303,8 @@ export class CoastalEcologySim {
   for (const key of Object.keys(this.snapshot())) {
    if (snapshot[key] !== undefined) this[key] = structuredClone(snapshot[key]);
   }
+  // Older saves have no local squid or historic squid imports.
+  this.migration={...initialMigration(this.briefSquid),...this.migration};
   // Old saves lack elevations. Let already stranded tissue finish its
   // original decay clock while tracking all subsequent deposits.
   this.carrionBudget.washed??=0;

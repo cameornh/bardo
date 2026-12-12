@@ -120,3 +120,9 @@
 - [Salman et al., Hyperspectral interference tomography of nacre](https://pmc.ncbi.nlm.nih.gov/articles/PMC8053970/) · Observed reflectance, local mean tablet thickness and disorder in red and rainbow abalone.
 - [Homkrajae and Stephan, Iridescent Abalone Shell](https://www.gia.edu/gems-gemology/summer-2021-iridescent-abalone-shell) · Photomicrograph of growth terraces across 23.14 mm.
 - [H. Zell, Haliotis iris specimen photographs](https://commons.wikimedia.org/wiki/File:Haliotis_iris_01.JPG) · Source of the bench silhouette and scalar material maps. Resized photograph and derived maps under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+The December 12 live studio and beach pass added these material references.
+
+- [Hanlon et al., Physiological color change in squid iridophores](https://pubmed.ncbi.nlm.nih.gov/2297784/) · Reflecting platelet groups in Atlantic brief squid mantle tissue.
+- [Bailey-Matthews National Shell Museum, stiff pen shell](https://shells.shellmuseum.org/shell/atrina-rigida/) · Specimen reference for the extent of the pearly lining.
+- [GIA, Observations on Pearls Reportedly from the Pinnidae Family](https://www.gia.edu/gems-gemology/fall-2014-observations-pinnidae-family-pen-pearls) · The appearance of pen shell pearls, including an attached blister pearl.

@@ -27,14 +27,19 @@ function penetration(e,bed,gx,gz){
  return Math.max(bed.height(cx,cz)+h,bed.height(cx-dx,cz-dz)+(ay*a+sy*b+y*c)/h)-cy;
 }
 
+export function displayBedOffset(floor,physicalHeight,gap,radius){
+ const weight=Math.min(1,Math.max(0,1-(gap-radius)/.14));
+ return (floor-physicalHeight)*weight;
+}
+
 export function seatPose(out,start,a,physical,bed,position=a,dimensions=a){
  if(start===out.length||!bed||!physical)return;
  const floor=bed.height(position.x,position.z);
- const gap=position.y-physical.height(position.x,position.z);
+ const physicalHeight=physical.height(position.x,position.z);
+ const gap=position.y-physicalHeight;
  const radius=Math.max(.004,a.size||0,.5*Math.max(dimensions.width||0,dimensions.len||0));
  const near=position.y-floor<radius*2+.1||gap<radius*2+.1;
- const weight=Math.min(1,Math.max(0,1-(gap-radius)/.14));
- let shift=near&&!out[start].bedAligned?(floor-position.y+gap)*weight:0;
+ let shift=near&&!out[start].bedAligned?displayBedOffset(floor,physicalHeight,gap,radius):0;
  if(near&&!digging(a)){
   // Walkers with no jump or swim phase need a planted contact even when
   // the physical envelope includes a safety margin wider than their legs.

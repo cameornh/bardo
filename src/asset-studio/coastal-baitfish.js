@@ -64,13 +64,14 @@ export function settleBaitfish(eco,h,f,q){
 
 // Open at the current counters after seasonal warmup or when loading a
 // pre-audit save. Historical totals cannot tell us where waste was deposited.
-const visitor='spanish-mackerel';
+const visitingFishHunters=['spanish-mackerel','brief-squid'];
+const visitorTotal=eco=>visitingFishHunters.reduce((sum,id)=>sum+(eco.migration?.[id]?.meals??0),0);
 export function startBaitAudit(eco,b={}){
  const opening={};
  for(const [id,p] of Object.entries({...eco.hunterBudgets,...eco.seabirdBudgets})){
   opening[id]={observed:p.observed.baitfish??0,background:p.background.baitfish??0};
  }
- return {opening,visitor:eco.migration?.[visitor]?.meals??0,rows:{},
+ return {opening,visitor:visitorTotal(eco),rows:{},
   residentMeals:b.residentMeals??0,visibleMeals:b.visibleMeals??0,
   visitorMeals:b.visitorMeals??0,drifterMeals:b.drifterMeals??0};
 }
@@ -84,7 +85,7 @@ export function baitTransferError(eco){
  const b=eco.baitfishBudget,a=b.audit;
  let visible=b.visibleMeals-a.visibleMeals,resident=b.residentMeals-a.residentMeals;
  let visitors=b.visitorMeals-a.visitorMeals,drifters=b.drifterMeals-a.drifterMeals;
- let error=Math.abs(visitors-(eco.migration[visitor].meals-a.visitor));
+ let error=Math.abs(visitors-(visitorTotal(eco)-a.visitor));
  for(const [id,base] of Object.entries(a.opening)){
   const p=eco.hunterBudgets[id]??eco.seabirdBudgets[id];
   for(const mode of ['observed','background']){
@@ -94,7 +95,7 @@ export function baitTransferError(eco){
  for(const [id,row] of Object.entries(a.rows)){
   const intake=row.observed+row.background;
   error=Math.max(error,mealError(row));
-  if(id===visitor)visitors-=intake;
+  if(visitingFishHunters.includes(id))visitors-=intake;
   else if(eco.drifters[id])drifters-=intake;
   else {visible-=row.observed;resident-=row.background;}
  }

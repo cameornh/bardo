@@ -133,3 +133,15 @@
 - [NatureServe · Eastern coachwhip](https://explorer.natureserve.org/Taxon/ELEMENT_GLOBAL.2.1374493/Masticophis_flagellum) · [035aac7](https://github.com/cameornh/bardo/commit/035aac7)
 - [Silliman and Newell’s research](https://pubmed.ncbi.nlm.nih.gov/14657360/) · Chat · [998dc50](https://github.com/cameornh/bardo/commit/998dc50)
 - [Silliman & Newell · periwinkles and fungi](https://doi.org/10.1073/pnas.2535227100) · [998dc50](https://github.com/cameornh/bardo/commit/998dc50)
+
+## 2026-12-12
+
+Shell Island iridescent wildlife pass. The previously listed Florida Panhandle ecological characterization also records Atlantic brief squid in the regional fauna.
+
+- [Texas A&M Galveston, Atlantic brief squid](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Lolliguncula+brevis) · Gulf species identification and body form.
+- [Saloman and Naughton, Food of Spanish mackerel from the Gulf of Mexico and southeastern seaboard](https://repository.library.noaa.gov/view/noaa/5552) · Fish and squid prey in the regional mackerel diet.
+- [Florida Fish and Wildlife Conservation Commission, Florida white beach tiger beetle](https://content.govdelivery.com/accounts/FLFFWCC/bulletins/156273d) · Florida beach habitat and pale wing covers.
+- [Studer, Florida white beach tiger beetle](https://getd.libs.uga.edu/pdfs/studer_elizabeth_a_201608_ms.pdf#page=14) · Adult coloration and identification.
+- [Florida Fish and Wildlife Conservation Commission, pen shells](https://myfwc.com/research/saltwater/mollusc/other-molluscs/pen-shells/) · Habitat and burial posture in Florida.
+- [Munguia, pen shell communities in St. Joseph Bay](https://stjosephbaypreserve.org/wp-content/uploads/2018/04/Pen-shell-communities-Munguia.pdf) · Nearby pen shell habitat and empty valves.
+- [Chesapeake Bay Program, brief squid](https://www.chesapeakebay.net/discover/field-guide/entry/brief-squid) · Small fish, larvae and crustacean prey. The simulated cohort currently feeds on baitfish.

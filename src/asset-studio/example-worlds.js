@@ -55,7 +55,7 @@ export const exampleWorlds=[
    if(!c||!h)return '';
    return `Climate · ${c.airTemperature.toFixed(0)} °C · RH ${Math.round(c.relativeHumidity*100)}% · VPD ${h.vpdKpa.toFixed(2)} kPa · Water lens +${h.lensHeight.toFixed(2)} m · ${COASTAL_SPECIES.length} coastal species`;
   },
-  create:(_ground,seed=GARDEN_SEED)=>world('sand',6.8,65,(place,l)=>populateWindGarden(l,place,seed))},
+  create:(_ground,seed=GARDEN_SEED,{live=false}={})=>world('sand',6.8,65,(place,l)=>populateWindGarden(l,place,seed,null,live))},
  {id:'tidepool',name:'Floats and breakers',tool:'splash',guide:'Play to release the floats onto the waves. Raise the wind for breaking crests, spray and organic foam. Use the ground tools to lift or throw water.',
   create:()=>world('water',13,32,(place,l)=>{
    l.materials.find(m=>m.id==='water').organicLoad=.67;
