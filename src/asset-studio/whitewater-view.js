@@ -154,6 +154,7 @@ export class WhitewaterView{
   material.needsUpdate=true;
  }
  update(sea,camera,resources){
+  this.windSpray?.update(sea,camera);
   let count=0;
   for(const p of sea.whitewater.particles)drawLocal(p,camera,fade=>{
    const spray=p.kind==='spray',foam=p.kind==='foam',t=p.age/p.life;
@@ -191,5 +192,5 @@ export class WhitewaterView{
    a.clearUpdateRanges();a.addUpdateRange(0,count*a.itemSize);a.needsUpdate=true;
   }
  }
- dispose(){this.cloud.removeFromParent();this.cloud.geometry.dispose();this.cloud.material.dispose();}
+ dispose(){this.windSpray?.dispose();this.cloud.removeFromParent();this.cloud.geometry.dispose();this.cloud.material.dispose();}
 }

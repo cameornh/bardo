@@ -156,6 +156,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   display:mode=>{view.fieldDisplay=mode;},
   selectedKey:()=>(mode==='asset'?'editor':selectedInstance)+':'+selectedPart
  });
+ view.windDrivenSpray=live&&test.id==='wetland';
  view.balancedBeach=test.id==='wetland'&&params.get('detail')!=='full';
  if(live)view.defaultResolution=.85;
  if(test.id==='wetland')view.beachDetail=bindBeachDetail($,view,live);

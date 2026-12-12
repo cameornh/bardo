@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Island wind-driven sea spray</title>
+<style>
+#asset-studio{display:block!important;height:auto!important}
+#asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+#asset-studio .studio-viewport{width:min(800px,100vw);height:500px}
+html,body{height:auto!important;overflow:auto!important}
+#spray-check{padding:8px} #spray-check button{margin-right:6px} #spray-check pre{white-space:pre-wrap}
+</style>
+<section id="spray-check"><button data-wind="5">Calm · 5 m/s</button><button data-wind="17">Gale · 17 m/s</button><button data-wind="28">Storm · 28 m/s</button><button id="measure">Compare storm frame rates</button><pre id="report">Loading Shell Island…</pre></section>
+<script type="module" src="./studio-sea-spray-check.js"></script>

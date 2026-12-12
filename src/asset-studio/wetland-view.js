@@ -9,6 +9,7 @@ import {CoastalPropsView} from './coastal-props.js';
 import {CoastalEcologySim} from './coastal-ecology.js';
 import {CoastalFaunaView} from './coastal-fauna.js';
 import {CoastalWeatherSim, CoastalWeatherView} from './coastal-weather.js';
+import {SeaSprayView} from './sea-spray-view.js';
 import {CoastalCaustics,coastalCausticReceiver} from './coastal-caustics.js';
 import {coastalSedimentGLSL} from './coastal-sediment.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
@@ -455,6 +456,10 @@ export class WetlandView{
   this.fauna=new CoastalFaunaView(view,lighting+coastalCausticReceiver);
   Object.assign(this.fauna.uniforms,this.sunCaustics.uniforms);
   this.weatherView=new CoastalWeatherView(view.oceanView?.effectsScene??view.scene,view.oceanView?.uniforms??view.uniforms,this.uniforms,lighting);
+  if(view.windDrivenSpray&&view.oceanView){
+   const ocean=view.oceanView;
+   ocean.effects.windSpray??=new SeaSprayView(ocean.effectsScene,ocean.uniforms,lighting);
+  }
   bindWetlandSurfaceUniforms(this.reeds.uniforms,this.uniforms);
   bindWetlandSurfaceUniforms(this.props.uniforms,this.uniforms);
   bindWetlandSurfaceUniforms(this.fauna.uniforms,this.uniforms);
