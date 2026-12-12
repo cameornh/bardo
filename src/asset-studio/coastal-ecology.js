@@ -352,8 +352,8 @@ export class CoastalEcologySim {
   };
  }
 
- activity(guild, climate = DEFAULT_COASTAL_CLIMATE, wind = null, weather = null) {
-  return guildActivity(guild,activityClimate(climate,wind,weather));
+ activity(guild, climate = DEFAULT_COASTAL_CLIMATE, wind = null, weather = null, forcing = activityClimate(climate,wind,weather)) {
+  return guildActivity(guild,forcing);
  }
 
  _derivatives(R, N, C, f, h, settle=false, firstFlight) {
@@ -712,7 +712,8 @@ export class CoastalEcologySim {
   }
   if (lastFlux) this.fluxes = lastFlux;
   if (lastForcing) {
-   this.tide = this.forcing(climate, wind, this.ecoHours, weather).tide;
+   const c={...DEFAULT_COASTAL_CLIMATE,...climate};
+   this.tide=gulfTideState(c,this.liveCalendar?0:this.ecoHours,wind,stationPressure(c,weather));
    this.externalState.avianRoostBoost = lastForcing.avianRoostBoost;
    this.season = lastForcing.season;
    this.waterTempC = lastForcing.waterTempC;

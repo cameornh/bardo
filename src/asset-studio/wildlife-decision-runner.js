@@ -1,3 +1,4 @@
+import {WildlifePacing} from './playback-pacing.js';
 import {WildlifeState} from './wildlife-state.js';
 import {advanceDecisionTick,applyAnimalRipple} from './wildlife-decisions.js';
 import {resolveEffectiveLand} from './coastal-fauna.js';
@@ -6,7 +7,9 @@ import {habitatInput,habitatPlanting,createHabitat} from './wildlife-habitat.js'
 
 export class DecisionRunner{
  constructor(worker){
+  this.pacing=new WildlifePacing();
   this.worker=worker;this.epoch=0;this.pending=[];this.flight=0;
+  this.receivedTicks=0;this.solvedTicks=0;
   this.stats={ticks:0,localTicks:0,batches:0,invalidations:0,handoffs:{},solveMs:0,packMs:0};
   worker.onmessage=({data})=>this.receive(data);
   worker.onerror=worker.onmessageerror=()=>{this.reason='Decision worker unavailable';this.dispose();};
@@ -15,9 +18,9 @@ export class DecisionRunner{
   const {fauna,land,ecology}=view.garden,sim=fauna.sim;
   this.graph=new WildlifeState();
   const root={sim,eco:ecology};
-  this.root=root;this.view=view;this.physics=physics;
+  this.root=root;this.view=view;this.physics=physics;this.streamKey=sim._lastStreamKey;
   sim.ecology=ecology;
-  sim.land=resolveEffectiveLand(land,physics);sim.stimuli.land=sim.land;
+  sim.land=resolveEffectiveLand(land,physics);sim.stimuli.land=sim.land;fauna._activeLand=sim.land;
   sim.beforeWorldEdit=reason=>this.sync(reason);
   const definition={seed:land.seed,climate:land.climate,material:land.sandMaterial,state:this.graph.encode(root),
    props:habitatPlanting(view.garden)};
@@ -26,7 +29,7 @@ export class DecisionRunner{
   // The renderer only decodes subsequent patches. Retain object identities,
   // but release the encoder's per-field baselines and scratch buffers.
   this.graph.last=[];this.graph.values=null;this.graph.fields=null;
-  this.receivedTicks=0;this.recentRipples=[];
+  this.receivedTicks=0;this.solvedTicks=0;this.recentRipples=[];
   this.definition={...definition,state:undefined};
   this.worker.postMessage({epoch:++this.epoch,init:definition},[definition.state.fields.buffer,definition.state.values.buffer]);
   this.watchdog();
@@ -37,20 +40,31 @@ export class DecisionRunner{
  }
  receive(data){
   if(data.epoch!==this.epoch||!this.worker)return;
+  if(data.solved!==undefined){
+   this.solvedTicks=Math.max(this.solvedTicks,data.solved);
+   return;
+  }
   clearTimeout(this.timer);
   if(data.retry){
-   if(data.retry==='sector exchange')this.sync(data.retry);
-   else {this.reason=data.retry;this.dispose();}
+   this.reason=data.retry;this.dispose();
    return;
   }
   if(data.ready){this.ready=true;this.dispatch();return;}
   if(!this.flight)return;
+  const firstNew=this.root.sim.nextId;
   this.graph.apply(data.patch);
+  const sim=this.root.sim;
+  sim.bindSectorRecruitment(this.view.garden.land);
+  if(sim.nextId!==firstNew || this.pending.slice(0,data.count).some(t=>t.input.stream))for(const a of sim.agents){
+   if(a.perch&&!a.perch.read)this.view.garden.props?.bindPerch(a);
+  }
   this.publishedAt=performance.now();
   this.receivedTicks+=data.count;
+  this.solvedTicks=Math.max(this.solvedTicks,this.receivedTicks);
   for(const event of data.ripples)applyAnimalRipple(this.view.sea,event);
   this.recentRipples.push(...data.ripples);
   this.recentRipples=this.recentRipples.slice(-12);
+  this.pacing.record(data.count,data.solveMs+data.packMs,this.pending[0].input.dt);
   this.pending.splice(0,data.count);
   this.flight-=data.count;
   this.stats.ticks+=data.count;this.stats.batches++;
@@ -65,15 +79,19 @@ export class DecisionRunner{
   if(!this.flight)this.watchdog();
   this.flight=this.pending.length;
  }
- get capacity(){return this.worker?Math.max(0,5-this.pending.length):Infinity;}
+ get waiting(){
+  return this.pending.length-(this.solvedTicks-this.receivedTicks);
+ }
+ get capacity(){
+  // Count work already solved but waiting for an atomic publication separately.
+  // Even if the UI misses replies, handoff/replay stays bounded.
+  return this.worker?Math.max(0,Math.min(5-this.waiting,7-this.pending.length)):Infinity;
+ }
  enqueue(view,physics,wind,dt,local){
   if(!this.worker||view.garden.calendarHours!==null||view.garden.fauna.hand?.length){
    this.sync('local tick');local();this.stats.localTicks++;return;
   }
   const {fauna,land}=view.garden,sim=fauna.sim;
-  // Stream on the owner of the sector closures. Fence before a topology change.
-  const key=sim.streamKey(view.camera.position.x,view.camera.position.z,land);
-  if(key!==sim._lastStreamKey){this.sync('stream');local();this.stats.localTicks++;return;}
   try{
    if(this.graph&&(this.assets!==sim.marshAssets||this.plants!==view.garden.reeds?.placed)){
     this.assets=sim.marshAssets;this.plants=view.garden.reeds?.placed;
@@ -81,6 +99,8 @@ export class DecisionRunner{
    }
    if(!this.graph)this.start(view,physics,wind);
    const input=habitatInput(view,physics,wind);
+   const {x,z}=view.camera.position,key=sim.streamKey(x,z,land);
+   if(key!==this.streamKey){input.stream={x,z};this.streamKey=key;}
    input.dt=dt;input.heardThrough=this.receivedTicks;input.tick=this.receivedTicks+this.pending.length+1;
    // Seal mutable wave/terrain input at its physics tick, including queued ticks.
    this.pending.push({input:structuredClone(input)});
@@ -90,6 +110,7 @@ export class DecisionRunner{
  sync(reason='pause or reset'){
   if(!this.graph)return;
   clearTimeout(this.timer);this.epoch++;this.ready=false;this.flight=0;this.graph=null;
+  this.solvedTicks=this.receivedTicks;
   const work=this.pending.splice(0);this.stats.invalidations++;
   const counts=this.stats.handoffs;counts[reason]=(counts[reason]??0)+1;
   if(this.root?.sim)this.root.sim.beforeWorldEdit=null;
@@ -100,15 +121,23 @@ export class DecisionRunner{
   const habitat=createHabitat(seed,climate,material,props);
   habitat.ripples=this.recentRipples;
   const perches=sim.agents.filter(a=>a.perch).map(a=>[a.perch,a.perch.read]);
+  const existingSectors=new Set(sim.sectorRecords.values());
+  const existingPerches=new Set(perches.map(([perch])=>perch));
+  const planting={assignSupport:sim.assignSupport,marshAssets:sim.marshAssets,marshCrowns:sim.marshCrowns};
   const liveLand=sim.land,movingGrainNear=sim.movingGrainNear,stand=sim.marshStand;
   try{
+   habitat.bindPlanting(sim,props);
    for(const {input} of work){
-    for(const event of advanceDecisionTick(this.root,habitat,input,true))applyAnimalRipple(this.view.sea,event);
+    for(const event of advanceDecisionTick(this.root,habitat,input))applyAnimalRipple(this.view.sea,event);
     this.stats.localTicks++;
    }
   }finally{
    for(const [perch,read] of perches)perch.read=read;
    sim.land=sim.stimuli.land=liveLand;sim.movingGrainNear=movingGrainNear;sim.marshStand=stand;
+   Object.assign(sim,planting);
+   for(const rec of sim.sectorRecords.values())if(!existingSectors.has(rec))rec.create=null;
+   sim.bindSectorRecruitment(this.view.garden.land);
+   for(const a of sim.agents)if(a.perch&&!existingPerches.has(a.perch))this.view.garden.props?.bindPerch(a);
   }
  }
  discard(){

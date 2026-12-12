@@ -32,14 +32,13 @@ export class WildlifeState {
   }
   return {id,keys:this.keys.slice(firstKey),fields:this.fields.slice(0,2*this.count),values:this.values.slice(0,this.count),rows:this.rows,removed:this.retired};
  }
- visit(obj){
-  let id=this.ids.get(obj);
+ visit(obj,id=this.ids.get(obj)){
   if(id===undefined){id=this.free.pop()??++this.serial;this.bind(id,obj);}
   let entry=this.last[id];
   if(entry?.epoch===this.epoch)return id;
   const fresh=!entry;
   if(fresh){
-   entry={id,kind:obj instanceof Resident?'resident':kindOf(obj),old:[],keys:null,size:0};
+   entry={id,kind:obj instanceof Resident?'resident':kindOf(obj),old:[],keys:null,size:0,links:[]};
    this.last[id]=entry;
   }
   entry.epoch=this.epoch;entry.changes=null;entry.deleted=null;
@@ -54,20 +53,45 @@ export class WildlifeState {
     // introduces a slot halfway through playback.
     const oldKeys=entry.keys,oldValues=entry.old;
     entry.count=keys.length;entry.all=keys;
-    entry.keys=keys.filter(k=>keep(k)&&!Object.getOwnPropertyDescriptor(obj,k).get);
-    entry.keyIds=entry.keys.map(k=>this.keyId(k));
+    // The authored resident class declares its own data slots in one order.
+    // Getters on an extended resident still use the general property path.
+    const layout=this.residentLayout;
+    const common=kind==='resident' && Object.getPrototypeOf(obj)===Resident.prototype &&
+      layout && keys.length===layout.all.length && keys.every((key,i)=>key===layout.all[i]) &&
+      keys.every(key=>!Object.getOwnPropertyDescriptor(obj,key).get);
+    if(common){
+     entry.all=layout.all;entry.keys=layout.names;entry.keyIds=layout.codes;entry.indices=layout.indices;
+    }else{
+     const names=[],indices=[];
+     let allData=true;
+     for(let i=0;i<keys.length;i++){
+      const key=keys[i];
+      if(Object.getOwnPropertyDescriptor(obj,key).get){allData=false;continue;}
+      if(keep(key)){names.push(key);indices.push(i);}
+     }
+     entry.keys=names;entry.keyIds=names.map(k=>this.keyId(k));
+     entry.indices=kind==='resident'&&allData?indices:null;
+     if(entry.indices&&!layout)this.residentLayout={all:keys,names,codes:entry.keyIds,indices};
+    }
     if(oldKeys){
      const prior=new Map(oldKeys.map((key,i)=>[key,oldValues[i]]));
      for(const k of oldKeys)if(!Object.hasOwn(obj,k))(entry.deleted??=[]).push(k);
      entry.old=entry.keys.map(k=>prior.get(k));
+     entry.links=[];
     }
    }
    const old=entry.old,names=entry.keys,codes=entry.keyIds;
+   const packed=entry.indices&&Object.values(obj);
    for(let i=0;i<names.length;i++){
-    const key=names[i],value=obj[key];
+    const key=names[i],value=packed?packed[entry.indices[i]]:obj[key];
     if(value!==null&&typeof value==='object'){
-     const child=this.visit(value);
-     if(old[i]!==value){(entry.changes??=[]).push(key,{ref:child});old[i]=value;}
+     if(old[i]===value&&entry.links[i]!==undefined){
+      const child=entry.links[i];
+      if(this.last[child].epoch!==this.epoch)this.visit(value,child);
+     }else{
+      const child=this.visit(value);entry.links[i]=child;
+      if(old[i]!==value){(entry.changes??=[]).push(key,{ref:child});old[i]=value;}
+     }
     }else if(!Object.is(value,old[i])){
      if(typeof value==='number')this.number(id,codes[i],value);
      else if(value===undefined||typeof value==='function'){
@@ -105,8 +129,13 @@ export class WildlifeState {
  field(entry,key,code,value){
   const previous=entry.old[key];
   if(value!==null&&typeof value==='object'){
-   const id=this.visit(value);
-   if(value!==previous)(entry.changes??=[]).push(key,{ref:id});
+   if(value===previous && entry.links[key]!==undefined){
+    const child=entry.links[key];
+    if(this.last[child].epoch!==this.epoch)this.visit(value,child);
+   }else{
+    const id=this.visit(value);entry.links[key]=id;
+    if(value!==previous)(entry.changes??=[]).push(key,{ref:id});
+   }
   }else if(Object.is(value,previous))return;
   else if(value===undefined||typeof value==='function'){this.drop(entry,key);return;}
   else if(typeof value==='number'&&entry.kind!=='map'&&entry.kind!=='set'){

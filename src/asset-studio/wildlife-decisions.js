@@ -1,4 +1,4 @@
-import {CoastalFaunaSim} from './coastal-fauna.js';
+import {CoastalFaunaSim,resolveEffectiveLand} from './coastal-fauna.js';
 import {StimulusField} from './coastal-ai.js';
 import {CoastalEcologySim} from './coastal-ecology.js';
 import {linkDuneFamilies} from './coastal-dunes.js';
@@ -19,10 +19,12 @@ export class DecisionWorld {
   sim.stimuli._senseOut={};sim.ecology=eco;
   linkSeabirds(eco);linkMollusks(eco);linkResidentFish(eco);linkDuneFamilies(eco,eco);
   this.habitat=createHabitat(packet.seed,packet.climate,packet.material,packet.props);
+  sim.bindSectorRecruitment(this.habitat.land);
+  this.habitat.bindPlanting(sim,packet.props);
   this.graph.encode(this.root);
  }
  step(input){
-  return advanceDecisionTick(this.root,this.habitat,input,false);
+  return advanceDecisionTick(this.root,this.habitat,input);
  }
 }
 
@@ -34,13 +36,17 @@ export function applyAnimalRipple(sea,event){
 
 // Replaying an interrupted publication uses the same weather, bed, moving
 // bodies and player position that the worker received for that physics tick.
-export function advanceDecisionTick({sim,eco},habitat,input,allowExchange){
+export function advanceDecisionTick({sim,eco},habitat,input){
   const dt=input.dt;
   const {land,sea,physics}=habitat.apply(input,sim,eco);
   eco.setCanopyState(input.canopy);
   eco.advanceRealSeconds(dt,input.climate,input.wind,input.weather);
   sim.stimuli.setPlayer(input.player,dt);
   for(const a of sim.agents){a.prevSimX=a.x;a.prevSimY=a.y;a.prevSimZ=a.z;}
+  if(input.stream){
+   const localLand=resolveEffectiveLand(land,physics);
+   sim.ensureSectorsAround(input.stream.x,input.stream.z,localLand);
+  }
   const ripples=[];
   if(sea){
    const ripple=Object.getPrototypeOf(sea).ripple;
@@ -59,9 +65,6 @@ export function advanceDecisionTick({sim,eco},habitat,input,allowExchange){
     return ring;
    };
   }
-  // Recruitment calls sector-owned creation and random-stream closures. The
-  // main simulation handles that boundary from the latest committed state.
-  if(!allowExchange&&sim._recruitClock+Math.max(0,eco.ecoHours-sim.bioHours)>=.5)throw Error('sector exchange');
   sim.step(dt,land,input.wind,sea,eco,physics,input.weather);
   return ripples;
 }

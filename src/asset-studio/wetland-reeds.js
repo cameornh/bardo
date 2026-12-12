@@ -698,6 +698,7 @@ function invalidatePlacement(reeds,x,z){
    const key=i+','+j;
    reeds.tiles.delete(key);
    reeds.macroTiles.delete(key);
+   reeds.canopy?.pending.delete('m'+key);
   }
 }
 
@@ -884,14 +885,17 @@ export class WetlandReeds{
    worker=new Worker(new URL('./canopy-worker.js',import.meta.url),{type:'module'});
    this.canopy=new CanopyStream(worker,this.assets,({horizon,key},rows)=>{
     if(horizon)this.horizonTiles.set(key,rows);
-    else this.macroTiles.set(key,this.macroSites(rows));
+    else if(rows.stands){
+     this.stands.set(rows.sites,rows.stands);
+     this.macroTiles.set(key,rows.sites);
+    }else this.macroTiles.set(key,this.macroSites(rows));
     this.canopyReady++;
    },()=>{
     this.canopy=null;
     this.canopyReady=1;
     this.streamCanopy=false;
     this.signature=undefined;
-   });
+   },this.detail?this.speciesMeta.map(({specMax,guild,footprint,footprints})=>({specMax,guild,footprint,footprints})):null);
   }catch{
    worker?.terminate();
    this.streamCanopy=false;
@@ -901,7 +905,6 @@ export class WetlandReeds{
  configure(assets,materials,placements){
   this.stands=new WeakMap();
   this.clear();this.instances=placements;this.assets=assets;this.placed=placements.map(p=>plantedCrown(p,assets.findIndex(a=>a?.id===p.assetId)));
-  if(this.streamCanopy)this.startCanopy();
   this.placedSet=new Set(this.placed);
   this.markIndices=assets.map(a=>a?.parts.map(p=>new Map(p.marks.map((mark,i)=>[mark.id,i]))));
   const columns=Math.max(1,...assets.flatMap(a=>a?.parts.map(p=>p.marks.length)??[]));
@@ -971,6 +974,7 @@ export class WetlandReeds{
    horizonMesh.userData={variant:-1,subVariant:0,hasSub:false,lod:3,horizon:true,activeVisible:false,minRootY:-Infinity};
    horizonMesh.frustumCulled=false;this.group.add(horizonMesh);
   }
+  if(this.streamCanopy)this.startCanopy();
  }
  uploadPoses(sim,camera){
   if(!sim){
@@ -1281,7 +1285,7 @@ export class WetlandReeds{
     horizonKeep.push({...job,tile});
    });
   }
-  this.canopy?.request(missing,land);
+  this.canopy?.request(missing,land,this.placed);
   const dirQuant=[Math.round(this.currCamDir.x*16),Math.round(this.currCamDir.y*16),Math.round(this.currCamDir.z*16)].join(',');
   const macroHash=fnvTiles(macroKeep),horizonHash=fnvTiles(horizonKeep);
   const signature=[camera.x,camera.y,camera.z].map(v=>Math.floor(v)).join(',')+'/'+dirQuant+'/'+fnvTiles(keep)+'/'+macroHash+'/'+horizonHash+'/'+speedBucket+'/'+slotsKey+'/'+dmgSig+'/'+climateKey;
@@ -1293,6 +1297,7 @@ export class WetlandReeds{
    return;
   }
   const onlyDelivery=sameView&&publish&&!!this.canopy;
+  if(!onlyDelivery)this.standVisibility=new WeakMap();
   const updateMacro=!onlyDelivery||this.macroHash!==macroHash;
   const updateHorizon=!onlyDelivery||(this.detail&&updateMacro)||this.horizonHash!==horizonHash;
   this.macroHash=macroHash;
@@ -1318,31 +1323,45 @@ export class WetlandReeds{
   };
 
   const nVariants=this.assets.length;
-  const nearByVar=Array.from({length:nVariants},()=>[]);
-  const macroByVar=Array.from({length:nVariants},()=>[]);
-  const nearVisible=[...this.placed];
-  for(const s of this.placed)if(nearByVar[s.variant])nearByVar[s.variant].push(s);
-  for(const t of keep)for(const s of t.tile){
-   nearVisible.push(s);
-   if(nearByVar[s.variant])nearByVar[s.variant].push(s);
+  let nearByVar=this.nearByVar;
+  if(!onlyDelivery||!nearByVar){
+   nearByVar=this.nearByVar=Array.from({length:nVariants},()=>[]);
+   const nearVisible=[...this.placed];
+   for(const s of this.placed)nearByVar[s.variant]?.push(s);
+   for(const t of keep)for(const s of t.tile){
+    nearVisible.push(s);nearByVar[s.variant]?.push(s);
+   }
+   this.visible=nearVisible;
   }
+  const macroByVar=Array.from({length:nVariants},()=>[]);
   if(updateMacro)for(const t of macroKeep)for(const s of t.tile){
    if(macroByVar[s.variant])macroByVar[s.variant].push(s);
   }
-  this.visible=nearVisible;
-
   for(const mesh of this.group.children){
    const {lod,variant,horizon,hasCoreSibling,lod0Core}=mesh.userData,g=mesh.geometry;
    if(onlyDelivery&&(horizon?!updateHorizon:lod!==2||!updateMacro))continue;
+   // Distant deliveries cannot change a variant with no distant individuals,
+   // unless this update removes its last previously delivered individuals.
+   if(!horizon&&lod===2){
+    const hasMacro=macroByVar[variant].length>0;
+    if(onlyDelivery&&!hasMacro&&!mesh.userData.hadMacro)continue;
+    mesh.userData.hadMacro=hasMacro;
+   }
    if(horizon){
     const rows=[];
     if(this.detail)for(const t of [...keep,...macroKeep]){
      if(Math.hypot((t.x+.5)*REED_TILE-camera.x,(t.z+.5)*REED_TILE-camera.z)>310+2*REED_TILE)continue;
-     for(const r of this.standsFor(t.tile)){
-      if(r.season&&!growthOnDay(r.season,day,r.x,r.z)&&!growthOnDay(r.season,day+1,r.x,r.z))continue;
-      const d=Math.hypot(r.x-camera.x,r.y-camera.y,r.z-camera.z);
-      if(d>Math.max(r.range,minRange)*.69-2&&d<312&&inView(r.x,r.y,r.z,3*Math.max(r.radXZ,r.halfH),d))rows.push(r);
+     let visible=this.standVisibility.get(t.tile);
+     if(!visible){
+      visible=[];
+      for(const r of this.standsFor(t.tile)){
+       if(r.season&&!growthOnDay(r.season,day,r.x,r.z)&&!growthOnDay(r.season,day+1,r.x,r.z))continue;
+       const d=Math.hypot(r.x-camera.x,r.y-camera.y,r.z-camera.z);
+       if(d>Math.max(r.range,minRange)*.69-2&&d<312&&inView(r.x,r.y,r.z,3*Math.max(r.radXZ,r.halfH),d))visible.push(r);
+      }
+      this.standVisibility.set(t.tile,visible);
      }
+     for(const r of visible)rows.push(r);
     }
     for(const t of horizonKeep)for(const r of t.tile){
      const d=Math.hypot(r.x-camera.x,r.y-camera.y,r.z-camera.z);

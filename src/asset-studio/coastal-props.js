@@ -1793,14 +1793,22 @@ export class CoastalPropsView {
    }
   }else{
    const original=tile.ellipsoids[p.i];
-   const current=()=>this.tiles.get(key)?.ellipsoids[p.i]??original;
-   a.perch={...p,read:()=>a.speciesId==='dragonlet'?perchTop(current()):perchSurface(current()),
-    displayOffset:()=>current().anchor?.shift??0};
+   const surface=a.speciesId==='dragonlet'?perchTop(original):perchSurface(original)?.shape;
+   a.perch={...p,tileKey:key,surface};
+   this.bindPerch(a,original);
    if(a.speciesId==='dragonlet'){
     a.perchX=p.x;a.perchZ=p.z;a.perchY=p.y+.008;
     if(a.state==='perched'){a.x=p.x;a.z=p.z;a.y=a.perchY;a.bedY=land.height(p.x,p.z);}
    }
   }
+ }
+
+ bindPerch(a,original){
+  const p=a.perch,dragonlet=a.speciesId==='dragonlet';
+  const fallback=dragonlet?p.surface:p.surface&&unpackPerchSurface(p.surface);
+  const current=()=>this.tiles.get(p.tileKey)?.ellipsoids[p.i]??original;
+  p.read=()=>{const e=current();return e?(dragonlet?perchTop(e):perchSurface(e)):fallback;};
+  p.displayOffset=()=>current()?.anchor?.shift??0;
  }
 
  configure() {

@@ -17,8 +17,8 @@ export class WildlifeRunner {
   this.stats={batches:0,reserveHits:0,reserveMisses:0,schoolTicks:0,spinePoses:0,hearingQueries:0,insectUpdates:0};
   worker.onmessage=({data})=>{
    if(!this.worker)return;
-   this.backend=data.backend;this.reason=data.reason;
-   if(data.ready){this.ready=!this.spatialOnly||data.validation===true;this.validation=data.validation;return;}
+   this.backend=data.backend;this.reason=data.reason;this.gpuKernels=data.gpuKernels;
+   if(data.ready){this.ready=!this.spatialOnly||data.validation===true||data.gpuKernels?.length>0;this.validation=data.validation;return;}
    if(!this.flight)return;
    if(data.insects)this.insects={...this.flight.insects,paths:data.insects};
    if(data.audible)this.hearing={...this.flight.hearing,mask:data.audible};

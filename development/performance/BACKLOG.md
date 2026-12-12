@@ -4,7 +4,7 @@
 
 ## Resume here
 
-Reach 15–20 FPS at 200% LOD with physics near real time. Decisions, prey removal and food transactions now share a worker. Nearshore reached 18.0–19.8 FPS at 0.51–0.54× physics. Foredune reached 11.7–12.3 FPS, swale 14.7–14.8 and wildlife varied from 13.7 to 24.2. Reduce the cost of publishing the full actor and food graph and profile the behavior solver with a populated nearshore sector. Preserve atomic transactions, exact edit recovery and the fixed biology timestep. Measure both clocks before and after. Check long-tail frame times on the foredune and time spent entering a sector. Recheck storm and accelerated-calendar paths after changing ownership.
+Reach 15–20 FPS at 200% LOD with physics near real time across all four views. Routine recruitment and travel can now complete entirely in the wildlife worker. Focus on the cost of a 15 Hz wildlife tick and publishing the actor and food graph, including the first population after a camera jump. Measure time spent in individual species updates, serializing rigs and delivering state. The foredune and swale still need rendering work in dense vegetation and water. Compare steady frame intervals, half-second physics speeds and cold arrivals at fixed settings. Preserve ordered food transactions, edit recovery, capture and the fixed biology timestep. [Four-view timings and repeatable test](HISTORY.md)
 
 Measure full-scene FPS, simulation speed, p95 frame time and memory at fixed settings. For the native vegetation port, share resident terrain and water, check edited ground and shadows, then compare composited captures against WebGL. Keep the existing renderer until parity is measured.
 

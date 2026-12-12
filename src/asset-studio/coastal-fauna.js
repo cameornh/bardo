@@ -1,5 +1,6 @@
 import {aerialVeilGLSL} from './coastal-clouds.js';
 import {waterDetail} from './coastal-water-column.js';
+import {activityClimate} from './wildlife-activity.js';
 import {pixelScale,reduceActors} from './gaussian-budget.js';
 import {findDuneRefuge} from './coastal-dune-broods.js';
 import {swaleWater,growJuvenile} from './coastal-swales.js';
@@ -111,16 +112,16 @@ const directForagers=new Set(['mole-crab','beach-hopper','sand-gnat','baitfish',
  'red-drum','spotted-seatrout','southern-flounder','pompano','pinfish','killifish',
  'coquina-clam','tiger-beetle','grass-shrimp','marsh-periwinkle']);
 
-function makeRng(seed) {
- let s = (seed >>> 0) || 1;
+function makeRng(seed, cursor = {value:(seed >>> 0) || 1}) {
  const random = () => {
-  s = (s + 0x6D2B79F5) | 0;
+  const s = cursor.value = (cursor.value + 0x6D2B79F5) | 0;
   let t = Math.imul(s ^ (s >>> 15), 1 | s);
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
  };
- random.state=()=>s;
- random.restore=value=>{s=value;};
+ random.cursor=cursor;
+ random.state=()=>cursor.value;
+ random.restore=value=>{cursor.value=value;};
  return random;
 }
 
@@ -939,67 +940,25 @@ export class CoastalFaunaSim {
   }
  }
 
- spawnSector(sectorIdx, land = this.land, band = 'gulf') {
-  if (!land) return false;
-  this.land=land;
-  const secKey = `${band}:${sectorIdx}`;
-  if (this.loadedSectors.has(secKey)) return false;
-  this.loadedSectors.add(secKey);
+ // A sector owns its three continuing random streams. Publishing the cursors
+ // alongside residents lets either solver resume at exactly the same draw.
+ bindSectorRecruitment(land) {
+  for(const rec of this.sectorRecords.values()){
+   const c=rec.creation;
+   if(!c||rec.create)continue;
+   rec.random=makeRng(0,c.exchange);
+   rec.create=this.residentFactory(rec.sectorIdx,rec.band,()=>c.editedBed?this.land:land,c.seaLevel,new Map(),makeRng(0,c.traits),makeRng(0,c.sex));
+  }
+ }
 
-  const seaLevel = land.climate?.seaLevelOffset ?? 0;
-  const salt = band === 'bay' ? 911 : 101;
-  const rng = makeRng(sectorHash(this.seed, land.seed || 7, sectorIdx, salt));
-  // Sparse patrols often have one candidate. Stagger their stock thresholds
-  // across sectors without consuming the stream used for positions and sizes.
-  const patrolRank = (i,count,offset) =>
-   (i + makeRng(sectorHash(this.seed, land.seed || 7, sectorIdx, salt + offset))()) / count;
-  const aStart = sectorIdx * FAUNA_SECTOR_M;
-  const aEnd = aStart + FAUNA_SECTOR_M;
-  const aMid = (aStart + aEnd) * 0.5;
-
-  const rateFor = id => SP_META_MAP.get(id)?.perSector ?? 1;
-
-  const habitatTiles=new Map();
-  const habitat = new Map();
-  const finishSector = () => openSector(this,secKey,habitat,pushAgent,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1)));
-  const lizardSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8231));
-  const beetleSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8219));
-  const snailSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8191));
-  const troutSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8189));
-  const drumSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8123));
-  const baitSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8021));
-  const pinfishSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8011));
-  const hermitSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8717));
-  const crabSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+9757));
-  const shrimpSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8157));
-  const pushAgent = (spec, returning=false) => {
-   if(!returning && spec.guild==='marshPeriwinkles'){
-    spec.sex=snailSex()<.5?'F':'M';
-    anchorSnail(spec,land,habitatTiles,this);
-    spec.homeAlong=alongFromWorld(spec.x,spec.z);
-   }
-   if(!returning && spec.guild==='spottedSeatrout')spec.sex=troutSex()<.5?'F':'M';
-   if(!returning && spec.guild==='redDrum')spec.sex=drumSex()<.5?'F':'M';
-   if(!returning && spec.guild==='baitfish'){
-    spec.homeAlong=alongFromWorld(spec.x,spec.z);
-    spec.sex=baitSex()<.5?'F':'M';
-   }
-   if(!returning && spec.guild==='pinfish'){
-    spec.homeAlong=alongFromWorld(spec.x,spec.z);
-    spec.sex=pinfishSex()<.5?'F':'M';
-   }
-   if(!returning && spec.guild==='hermitCrabs')spec.sex=hermitSex()<.5?'F':'M';
+ residentFactory(sectorIdx,band,getLand,seaLevel,habitatTiles,rng,crabSex) {
+  const secKey=band+':'+sectorIdx;
+  return (spec,returning)=>{
+   const land=getLand();
    if(spec.guild==='dragonlets')spec.homeAlong=alongFromWorld(spec.perchX,spec.perchZ);
    if(spec.guild==='sandGnats')spec.homeAlong=alongFromWorld(spec.cloudX,spec.cloudZ);
    if(spec.guild==='fiddlerCrabs')spec.homeAlong=alongFromWorld(spec.burrowX,spec.burrowZ);
    if(spec.guild==='swimmingCrabs' && !spec.sex)spec.sex=crabSex()<.5?'F':'M';
-   if(!returning && spec.guild==='seagrassShrimp')spec.sex=shrimpSex()<.5?'F':'M';
-   if(!returning){
-    let sites=habitat.get(spec.speciesId);
-    if(!sites)habitat.set(spec.speciesId,sites=[]);
-    spec.slot=sites.length;
-    sites.push(spec);
-   }
    const a = Object.assign(new Resident(), {
     id: this.nextId++,
     band,
@@ -1078,6 +1037,72 @@ export class CoastalFaunaSim {
    }
    this.agents.push(a);
    return a;
+  };
+ }
+
+ spawnSector(sectorIdx, land = this.land, band = 'gulf') {
+  if (!land) return false;
+  this.land=land;
+  const secKey = `${band}:${sectorIdx}`;
+  if (this.loadedSectors.has(secKey)) return false;
+  this.loadedSectors.add(secKey);
+
+  const seaLevel = land.climate?.seaLevelOffset ?? 0;
+  const salt = band === 'bay' ? 911 : 101;
+  const rng = makeRng(sectorHash(this.seed, land.seed || 7, sectorIdx, salt));
+  // Sparse patrols often have one candidate. Stagger their stock thresholds
+  // across sectors without consuming the stream used for positions and sizes.
+  const patrolRank = (i,count,offset) =>
+   (i + makeRng(sectorHash(this.seed, land.seed || 7, sectorIdx, salt + offset))()) / count;
+  const aStart = sectorIdx * FAUNA_SECTOR_M;
+  const aEnd = aStart + FAUNA_SECTOR_M;
+  const aMid = (aStart + aEnd) * 0.5;
+
+  const rateFor = id => SP_META_MAP.get(id)?.perSector ?? 1;
+
+  const habitatTiles=new Map();
+  const habitat = new Map();
+  const exchangeRng=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1));
+  const finishSector=()=>{
+   this.sectorRecords.get(secKey).creation={traits:rng.cursor,sex:crabSex.cursor,exchange:exchangeRng.cursor,seaLevel,editedBed:!!land._sandTerrainRef};
+   openSector(this,secKey,habitat,pushAgent,exchangeRng);
+  };
+  const lizardSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8231));
+  const beetleSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8219));
+  const snailSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8191));
+  const troutSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8189));
+  const drumSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8123));
+  const baitSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8021));
+  const pinfishSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8011));
+  const hermitSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8717));
+  const crabSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+9757));
+  const shrimpSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8157));
+  const create=this.residentFactory(sectorIdx,band,()=>land,seaLevel,habitatTiles,rng,crabSex);
+  const pushAgent = (spec, returning=false) => {
+   if(!returning && spec.guild==='marshPeriwinkles'){
+    spec.sex=snailSex()<.5?'F':'M';
+    anchorSnail(spec,land,habitatTiles,this);
+    spec.homeAlong=alongFromWorld(spec.x,spec.z);
+   }
+   if(!returning && spec.guild==='spottedSeatrout')spec.sex=troutSex()<.5?'F':'M';
+   if(!returning && spec.guild==='redDrum')spec.sex=drumSex()<.5?'F':'M';
+   if(!returning && spec.guild==='baitfish'){
+    spec.homeAlong=alongFromWorld(spec.x,spec.z);
+    spec.sex=baitSex()<.5?'F':'M';
+   }
+   if(!returning && spec.guild==='pinfish'){
+    spec.homeAlong=alongFromWorld(spec.x,spec.z);
+    spec.sex=pinfishSex()<.5?'F':'M';
+   }
+   if(!returning && spec.guild==='hermitCrabs')spec.sex=hermitSex()<.5?'F':'M';
+   if(!returning && spec.guild==='seagrassShrimp')spec.sex=shrimpSex()<.5?'F':'M';
+   if(!returning){
+    let sites=habitat.get(spec.speciesId);
+    if(!sites)habitat.set(spec.speciesId,sites=[]);
+    spec.slot=sites.length;
+    sites.push(spec);
+   }
+   return create(spec,returning);
   };
 
   if (band === 'bay') {
@@ -1804,10 +1829,11 @@ export class CoastalFaunaSim {
    guildFraction.clear();
    guildActivity.clear();
    if (ecology) {
+    const activityForcing=activityClimate(climate,wind,weather);
     for (let i = 0; i < FAUNA_SPECIES.length; i++) {
      const guild = FAUNA_SPECIES[i].guild;
      if (!guildFraction.has(guild)) {
-      const act=activities?.[guild]??ecology.activity(guild,climate,wind,weather);
+      const act=activities?.[guild]??ecology.activity(guild,climate,wind,weather,activityForcing);
       const tgt = ecology.targetCount(guild, 100, climate, wind, weather,act);
       guildFraction.set(guild, clamp(tgt / 100, isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='baitfish'||ecology.hunterBudgets?.[guild]||ecology.seabirdBudgets?.[guild]?0:.05, 1.0));
       guildActivity.set(guild,act);

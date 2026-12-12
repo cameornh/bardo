@@ -4,6 +4,27 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+**December 12, 2026 · physics and presentation pacing.** The four-view pacing test runs the live Shell Island studio at seed 2187 with physics playing, 200% LOD and the default painterly effects. On the Radeon Pro 560X the 950 × 586 viewport rendered at 85% (807 × 498). Each transect gets 4.5 seconds to settle and at least 8.5 seconds of sampling. The first wildlife view includes cold streaming. Frame times come from completed studio draw calls. Physics and biology speeds come from their independent simulation clocks. Half-second windows count the frames and simulated seconds actually presented, including empty windows during stalls. [Run the pacing test](../../tests/studio-beach-pacing.html?run=1)
+
+The original worker handed recurring half-hour recruitment and sector transitions back to the main thread. A region now carries the three seeded random cursors required to create the same next animals in either solver. Streaming, recruitment and the resulting resource changes publish together. Solved acknowledgments allow partial physics strides while a publication is in flight. The queue holds at most five unsolved decisions and seven unpublished ticks. Fitted distant vegetation now comes from the canopy worker, and a stationary view reuses near instances when distant tiles arrive.
+
+The shared clock still waits when wildlife work exceeds its 66.7 ms budget. A seeded CPU profile found both behavioral updates and traversing the actor and food graph expensive. An isolated trial refreshing wind shadows less often reached only 11.3 FPS in nearshore with 588 ms p99. Shadow reuse was dropped. The shipped worker reuses exact terrain and bulk wave samples, invalidates wave samples each forcing update, and applies new ripples immediately.
+
+Two independent launches of the revised scene kept all feeding, recruitment and streaming ticks on the decision worker (281 and 369 published ticks, zero main-thread replays). Both validated schooling, fish spine offsets and hearing against their CPU references. Each kernel now has an independent numerical check. An out-of-tolerance spine result on an earlier build had also disabled the other two kernels.
+
+| View | Original FPS / physics | Revised A FPS / physics | Revised B FPS / physics | 95th percentile frame, original / A / B | Half-second FPS SD, original / A / B | Half-second physics SD, original / A / B |
+| --- | --- | --- | --- | --- | --- | --- |
+| Wildlife | 18.1 / 0.32× | 12.1 / 0.23× | 8.5 / 0.21× | 77 / 141 / 254 ms | 2.6 / 2.7 / 2.9 | 0.21 / 0.21 / 0.22× |
+| Foredune | 8.8 / 0.49× | 8.1 / 0.42× | 8.3 / 0.71× | 399 / 240 / 155 ms | 3.4 / 1.7 / 0.9 | 0.32 / 0.20 / 0.09× |
+| Swale | 11.8 / 0.53× | 9.6 / 0.50× | 10.2 / 0.67× | 103 / 136 / 119 ms | 1.4 / 1.3 / 1.2 | 0.22 / 0.18 / 0.09× |
+| Nearshore | 13.3 / 0.45× | 10.3 / 0.49× | 13.3 / 0.51× | 109 / 120 / 104 ms | 3.8 / 1.8 / 1.0 | 0.22 / 0.12 / 0.14× |
+
+Biology advanced at 0.26× / 0.23× (wildlife), 0.40× / 0.69× (foredune), 0.48× / 0.68× (swale) and 0.49× / 0.54× (nearshore) in the two revised runs. Nearshore still had an isolated 538 ms interval at p99 in A versus 121 ms in B. The final worker batch took 399 / 325 ms to solve and 65 / 71 ms to pack. Neither run met 15–20 FPS with physics near 1×.
+
+Repeating the original build immediately after A and B gave wildlife 8.1 FPS / 0.33×, foredune 8.5 / 0.46×, swale 10.0 / 0.48× and nearshore 8.9 / 0.37×. Its p95 frame intervals were 292, 160, 132 and 392 ms respectively. Its half-second FPS deviations were 3.8, 1.9, 1.8 and 3.1 FPS and its physics deviations were 0.21, 0.29, 0.20 and 0.25×. That control launch fell back to the CPU for all three spatial kernels and replayed 13 ticks on the main thread. Absolute FPS varied even between launches of the original build. The revised foredune, swale and nearshore all showed less short-window variability on both metrics than either original run. Cold wildlife physics remained slower in both revised runs.
+
+The production build and 76 targeted tests passed. Coverage includes deterministic worker/local feeding, predator captures and prey debits, player splashes, hover, grab and release, recruiting and revisiting sectors, terrain and wave contact, canopy streaming and clock pacing.
+
 **Coupled wildlife decisions and food transactions, Radeon Pro 560X.** Compared the earlier helper at `9abdf23` with two runs of the authoritative worker in the local in-app browser. Seed 2187, 200% LOD, 950 × 586 CSS pixels, 85% resolution (807 × 498), default effects and physics playing. Each view settled for 4.5 seconds and counted presented frames and elapsed physics time for at least 6.5 seconds. Wildlife was first and includes streaming. [Run the same four views](../../tests/studio-wildlife-worker-playback.html?run=1)
 
 | View | Earlier FPS / physics | Worker run A FPS / physics | Worker run B FPS / physics | p95 frame time, earlier / A / B |

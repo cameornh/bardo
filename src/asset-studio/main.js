@@ -10,6 +10,7 @@ import {lunarClockHours} from './coastal-irradiance.js';
 import {startDecisionWorker} from './wildlife-decision-runner.js';
 import {startWildlifeWorker} from './wildlife-runner.js';
 import {startPerception} from './perception.js';
+import {BeachPresentation} from './playback-pacing.js';
 import {advanceIsland} from './island-clock.js';
 import {startWindWorker} from './wind-runner.js';
 import {bindScreenBlend,screenBlendControls,writeScreenBlendParams} from './screen-blend.js';
@@ -540,6 +541,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    if((key==='wildlife'||key==='nearshore'||key==='school')&&view.garden)
     vp=wildlifeView(view.garden.fauna.agents,land,vp,key!=='wildlife',key==='school',sea.seaLevel);
    view.camera.position.set(...vp.position);view.controls.target.set(...vp.target);view.controls.update();
+   // A cut between viewpoints has no travel velocity.
+   if(view.beachDetail&&view.garden.reeds){
+    view.garden.reeds.prevCamPos=null;view.garden.reeds.smoothSpeed=0;
+   }
   };
  }
  for(const k of ['speed','heading','turbulence']){
@@ -1174,8 +1179,11 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    simulationTotal+=advanceIsland(physics,view,library.world.wind,remaining);
   }catch(e){playing=false;notice(e.message);}
  }
+ const beachPresentation=new BeachPresentation();
  let lastPulse=-1;
- function tick(now){if(disposed||stop)return;frame=requestAnimationFrame(tick);if(now-lastDraw<1000/60-.3)return;lastDraw=now;view.beachDetail?.sample(now);const dt=clock.frame(now);
+ function tick(now){if(disposed||stop)return;frame=requestAnimationFrame(tick);if(now-lastDraw<1000/60-.3)return;const decisions=physics?.islandClock?.decisions;
+ if(!beachPresentation.due(now,playing&&!clock.paused&&decisions?.worker&&decisions.pacing.rate<.88))return;
+ lastDraw=now;view.beachDetail?.sample(now);const dt=clock.frame(now);
  if(!clock.paused)stepEcoCycle(dt,now);
  if(walk.enabled){if(!clock.paused)walk.step(dt,moveKeys);}
  else if(moveKeys.size&&!view.dragging)view.stepFly(dt,moveKeys,mode==='world'?view.garden?.land:null);

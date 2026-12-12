@@ -9,11 +9,30 @@ import {SandTerrain} from './sand-terrain.js';
 import {unpackPerchSurface,CoastalPropsView} from './coastal-props.js';
 
 const pick=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]]));
+
+// Nearby animals often sample exactly the same burrow, stem or foot position.
+// A collision in the table only costs a lookup. Always compare the original
+// double coordinates before reusing a value.
+function cachedSurface(read){
+ const count=8192, xs=new Float64Array(count).fill(NaN),zs=new Float64Array(count);
+ const values=new Float64Array(count),epochs=new Uint32Array(count);
+ let epoch=1;
+ const sample=(x,z)=>{
+  const i=(Math.imul(Math.floor(x*64),73856093)^Math.imul(Math.floor(z*64),19349663))&(count-1);
+  if(epochs[i]!==epoch||xs[i]!==x||zs[i]!==z){
+   values[i]=read(x,z);xs[i]=x;zs[i]=z;epochs[i]=epoch;
+  }
+  return values[i];
+ };
+ sample.invalidate=()=>{if(++epoch>0xffffffff){epochs.fill(0);epoch=1;}};
+ return sample;
+}
 export function habitatPlanting(garden){
  const assets=garden.fauna.sim.marshAssets;
  if(!garden.props||!assets)return null;
  return {
-  assets:assets.map(a=>({id:a.id,name:a.name,speciesId:a.speciesId,ecology:{palmRole:a.ecology?.palmRole}})),
+  assets:assets.map(a=>({id:a.id,name:a.name,speciesId:a.speciesId,ecology:{palmRole:a.ecology?.palmRole},
+   parts:a.parts?.filter(p=>p.id==='base-0'||p.id==='tip-0').map(p=>({id:p.id,transform:{position:p.transform?.position}}))})),
   placed:(garden.reeds?.placed??[]).map(p=>({...p,speciesId:assets[p.variant]?.speciesId}))
  };
 }
@@ -59,6 +78,11 @@ export class WildlifeHabitat {
    return wild.concat(placed.filter(p=>Math.floor(p.x/REED_TILE)===tx&&Math.floor(p.z/REED_TILE)===tz));
   };
  }
+ bindPlanting(sim,planting){
+  if(!planting)return;
+  sim.assignSupport=(a,land,tiles)=>this.props.assignSupport(a,land,tiles);
+  sim.marshAssets=planting.assets;sim.marshCrowns=this.props.crownsForTile;
+ }
  apply(input,sim,eco){
   const {land,props}=this;
   land.setClimate(input.climate);land.surfaceWetness=input.weather?.surfaceWetness??0;
@@ -70,6 +94,10 @@ export class WildlifeHabitat {
   }
   const w=input.water,sea=w&&(this.sea??=Object.create(WindSea.prototype));
   if(w){
+   // Only the bulk spectrum is constant within this forcing packet. Ripples,
+   // wakes and same-tick animal splashes still go through WindSea.height.
+   if(!Object.hasOwn(sea,'bulk'))sea.bulk=cachedSurface(WindSea.prototype.bulk.bind(sea));
+   sea.bulk.invalidate();
    Object.assign(sea,pick(w,['time','speed','heading','wx','wz','seaLevel','ripples','crests']),{coast:w.coast&&{...w.coast,land},bands:w.bands.map(b=>Object.assign(Object.create(SpectralBand.prototype),b)),
     shoreDeposits:w.deposits&&Object.assign(Object.create(ShoreDeposits.prototype),w.deposits)});
    if(w.bedHeight)sea.bedHeight??=(x,z)=>this.sand?.height(x,z)??land.height(x,z);
@@ -78,7 +106,7 @@ export class WildlifeHabitat {
    else sea.shoreBreak=null;
   }
   const support=new Map(input.perches);
-  for(const a of sim.agents)if(a.perch){
+  for(const a of sim.agents)if(a.perch && support.has(a.id)){
    const shape=support.get(a.id);
    const surface=Array.isArray(shape)?unpackPerchSurface(shape):shape;
    a.perch.read=()=>surface;
@@ -90,4 +118,11 @@ export class WildlifeHabitat {
   return {land,sea,physics};
  }
 }
-export function createHabitat(seed,climate,material,props){return new WildlifeHabitat(new Wetland(seed,climate,material),props);}
+export function createHabitat(seed,climate,material,props){
+ const land=new Wetland(seed,climate,material);
+ // These two geological fields depend only on the island origin. Sand edits,
+ // tide and drift are sampled separately on top of them.
+ land.height=cachedSurface(land.height.bind(land));
+ land.shoreDistance=cachedSurface(land.shoreDistance.bind(land));
+ return new WildlifeHabitat(land,props);
+}

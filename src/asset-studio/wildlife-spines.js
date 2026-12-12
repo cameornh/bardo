@@ -15,6 +15,14 @@ const shader=`
 struct Shape {a:vec4f,b:vec4f};
 @group(0) @binding(0) var<storage,read> shapes:array<Shape>;
 @group(0) @binding(1) var<storage,read_write> offsets:array<vec4f>;
+// Different Metal adapters use different approximations for sin(). Reduce
+// into [-pi/2,pi/2] and evaluate the same odd polynomial at each station.
+fn spineSin(t:vec4f)->vec4f{
+ let x=t-6.28318530718*floor(t/6.28318530718+.5);
+ let y=sign(x)*min(abs(x),vec4f(3.14159265359)-abs(x));
+ let z=y*y;
+ return y*(1.+z*(-.16666666667+z*(.00833333333+z*(-.000198412698+z*(.000002755732-z*.0000000250521)))));
+}
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id:vec3u){
  if(id.x>=arrayLength(&shapes)){return;}
  let p=shapes[id.x];
@@ -22,7 +30,8 @@ struct Shape {a:vec4f,b:vec4f};
  var env=.16+.28*s+.56*s*s;
  if(p.b.w>1.5){env=.04+.14*s+.82*s*s;}
  else if(p.b.w>.5){env=.08+.14*s+.78*s*s;}
- offsets[id.x]=sin(p.a.y*s-p.a.z)*env*p.a.w*p.b.x+sin(s*3.14159265)*p.a.x*.36*p.b.z-s*s*p.b.y;
+ let bend=vec4f(0.,.860742027,.860742027,0.);
+ offsets[id.x]=spineSin(p.a.y*s-p.a.z)*env*p.a.w*p.b.x+bend*p.a.x*.36*p.b.z-s*s*p.b.y;
 }`;
 export async function createSpineGPU(device){
  const pipeline=await device.createComputePipelineAsync({layout:'auto',compute:{module:device.createShaderModule({code:shader}),entryPoint:'main'}});
