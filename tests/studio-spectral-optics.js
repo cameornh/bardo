@@ -1,4 +1,7 @@
 import * as T from 'three';
+import {benchSkyGLSL} from './studio-spectral-sky.js';
+import {benchCamera} from './studio-spectral-camera.js';
+import {nacreSpecimenGLSL} from './studio-nacre-specimen.js';
 import {spectralGLSL,finishes,spectralBands,materialBands,integrateSpectrum,finishResponse} from '../src/asset-studio/spectral-optics.js';
 import {photometeorGLSL,phaseTexture} from '../src/asset-studio/photometeors.js';
 import {prismReceiver,greenLine} from '../src/asset-studio/spectral-prism.js';
@@ -14,12 +17,16 @@ renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));
 const scene=new T.Scene(),cam=new T.Camera(),u={};
 for(const k of ['mode','id','spacing','light','turn','weather','elevation','beam','aspect','probe','incidence','single','bandCount'])u[k]={value:0};
 u.depositCount={value:0};u.deposits={value:Array.from({length:64},()=>new T.Vector4())};u.prismLayout={value:0};
+u.nacreParameters={value:new T.TextureLoader().load('/optics-references/nacre-parameters.png',()=>scheduleView())};
 u.phaseOptics={value:phaseTexture()};u.receiver={value:null};u.prismWeights={value:[]};
+u.viewBasis={value:new T.Matrix3()};u.eyeWorld={value:new T.Vector3()};u.skyZoom={value:1};
 const shader=new T.ShaderMaterial({uniforms:u,depthTest:false,depthWrite:false,
  vertexShader:'varying vec2 v;void main(){v=position.xy;gl_Position=vec4(position.xy,0.,1.);}',
  fragmentShader:spectralGLSL+photometeorGLSL+`
  varying vec2 v;uniform int mode,id,weather,bandCount;uniform float aspect,spacing,light,turn,elevation,beam,probe,incidence,single;
- uniform sampler2D receiver;uniform vec3 prismWeights[64];
+ uniform sampler2D nacreParameters,receiver;uniform vec3 prismWeights[64];
+ uniform vec3 eyeWorld;uniform mat3 viewBasis;uniform float skyZoom;
+ ${nacreSpecimenGLSL}
  mat2 spin(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
  vec3 room(vec3 p,vec3 ray){
   vec3 col=mix(vec3(.033,.043,.055),vec3(.32,.40,.48),smoothstep(-.25,.9,ray.y));
@@ -33,16 +40,45 @@ const shader=new T.ShaderMaterial({uniforms:u,depthTest:false,depthWrite:false,
   return col;
  }
  vec3 specimen(vec2 screen){
-  vec3 eye=vec3(0.,.12,3.85),ray=normalize(vec3(.48*screen,-1.));
-  vec3 size=id==4?vec3(1.1,.81,.20):id==6?vec3(1.07,.77,.44):id==5?vec3(.72,.96,.65):vec3(.90);
+  vec3 eye=eyeWorld,ray=normalize(viewBasis*vec3(.48*screen,-1.));
+  vec3 size=id==4?vec3(1.1,.81,.20):id==6?vec3(1.13,.77,1.):id==5?vec3(.72,.96,.65):vec3(.90);
   vec3 o=eye,d=ray;o.xz=spin(turn)*o.xz;d.xz=spin(turn)*d.xz;
-  vec3 od=o/size,dd=d/size;float a=dot(dd,dd),b=dot(od,dd),disc=b*b-a*(dot(od,od)-1.);
-  if(disc<=0.)return room(eye,ray);
-  float dist=(-b-sqrt(disc))/a;vec3 p=eye+dist*ray,local=(o+d*dist)/size;
-  vec3 n=normalize(local/size);n.xz=spin(-turn)*n.xz;
+  vec3 od=o/size,dd=d/size,normal;float dist;bool backing=false;
+  if(id==6){
+   if(!shellHit(od,dd,dist,normal,backing))return room(eye,ray);
+  }else{
+   float a=dot(dd,dd),b=dot(od,dd),disc=b*b-a*(dot(od,od)-1.);
+   if(disc<=0.)return room(eye,ray);
+   dist=(-b-sqrt(disc))/a;normal=od+dd*dist;
+  }
+  vec3 p=eye+dist*ray,local=od+dd*dist;
+  vec3 n=normalize(normal/size);n.xz=spin(-turn)*n.xz;
   vec3 axis=vec3(cos(turn),0.,sin(turn)),l=normalize(vec3(sin(light),.55,cos(light)));
   vec3 reflected=room(p,reflect(ray,n)),bg=room(p,ray);
-  vec3 base=id==3?vec3(.75,.68,.55):id==6?vec3(.22,.27,.22):id==4?vec3(.033,.023,.016):vec3(.15,.135,.107);
+  vec3 base=id==3?vec3(.75,.68,.55):id==4?vec3(.033,.023,.016):vec3(.15,.135,.107);
+  if(backing)return mix(vec3(.12,.083,.054),vec3(.32,.28,.20),nacreNoise(local*25.))*(.26+.85*max(0.,dot(n,l)))+.045*reflected;
+  if(id==6){
+   vec2 uv=local.xy*.5+.5;
+   vec3 sampleData=texture2D(nacreParameters,uv).rgb;
+   float relief=sampleData.b-textureLod(nacreParameters,uv,3.).b;
+   vec2 stepUV=vec2(.0025,0.);
+   vec2 slope=vec2(textureLod(nacreParameters,uv+stepUV,2.).b-textureLod(nacreParameters,uv-stepUV,2.).b,
+                   textureLod(nacreParameters,uv+stepUV.yx,2.).b-textureLod(nacreParameters,uv-stepUV.yx,2.).b);
+   vec3 bump=vec3(-.58*slope,0.);bump.xz=spin(-turn)*bump.xz;
+   n=normalize(n+bump);
+   float layer=spacing*(.73+.58*sampleData.r);
+   vec3 h=normalize(l-ray),r=reflect(ray,n);
+   vec3 fromLamp=finishSpectrum(id,dot(-ray,h),layer);
+   vec3 fromRoom=finishSpectrum(id,dot(-ray,n),layer);
+   float nl=max(0.,dot(n,l)),nh=max(0.,dot(n,h)),gloss=clamp(sampleData.g+.05,0.,1.);
+   float strength=.10+.96*sampleData.b;
+   vec3 substrate=mix(vec3(.31,.158,.085),vec3(.24,.26,.24),gloss)*strength*(.35+.65*nl);
+   float flash=pow(nh,22.);
+   vec3 incident=room(p,r);
+   vec3 coating=fromLamp*(.17+1.6*flash)*nl+fromRoom*(.12+.86*incident);
+   return max(vec3(0.),substrate+strength*gloss*coating+(.035+.20*gloss)*incident+
+     vec3(.45*flash*gloss+.24*relief));
+  }
   vec3 lit=base*(.13+max(0.,dot(n,l))*.74);
   if(id==1||id==2){
    vec3 film=finishSpectrum(id,-dot(n,ray),spacing*localSpacing(id,local));
@@ -52,27 +88,7 @@ const shader=new T.ShaderMaterial({uniforms:u,depthTest:false,depthWrite:false,
   vec3 coat=finishSpectrum(id,-dot(n,ray),spacing*localSpacing(id,local));
   return body+reflected*(.038+.19*coat);
  }
- float patchHash(vec2 k){return fract(sin(dot(k,vec2(53.1,17.7)))*4358.13);}
- float patchNoise(vec2 p){
-  vec2 k=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-  vec4 hash=vec4(patchHash(k),patchHash(k+vec2(1.,0.)),patchHash(k+vec2(0.,1.)),patchHash(k+vec2(1.)));
-  return mix(mix(hash.x,hash.y,f.x),mix(hash.z,hash.w,f.x),f.y);
- }
- vec3 sky(vec2 screen){
-  float pitch=weather<2?.24:clamp(elevation,.04,.95);
-  vec3 ray=normalize(vec3(screen*.71/max(.56,min(1.,aspect)),1.));ray.zy=spin(pitch)*ray.zy;
-  float el=asin(ray.y),az=atan(ray.x,ray.z);
-  vec3 sun=vec3(0.,sin(elevation),(weather<2?-1.:1.)*cos(elevation));float mu=dot(ray,sun);
-  float day=smoothstep(-.10,.22,sun.y);
-  vec3 sky=mix(vec3(.46,.53,.61),vec3(.088,.21,.41),smoothstep(0.,.85,ray.y))*mix(.15,1.,day);
-  if(ray.y<0.)return mix(vec3(.085,.14,.16),vec3(.24,.33,.34),exp(10.*ray.y))*mix(.15,1.,day);
-  vec2 q=vec2(az*.78,el)*18.;float field=.65*patchNoise(q)+.35*patchNoise(q*2.4+2.1);
-  float drops=weather==3?.35+field*.94:1.;
-  vec3 optic=weather<2?dropletBow(mu,float(weather)):cloudOptics(mu,weather==4,drops);
-  if(weather<2)sky*=.49+.14*field;else sky=mix(sky,vec3(.62,.64,.67)*mix(.15,1.,day),weather==3?.64*smoothstep(.2,.72,field):.2+.16*field);
-  sky+=optic*beam*smoothstep(0.,.045,sun.y)*(weather==3?1.8*smoothstep(.17,.53,field)*(1.-smoothstep(.66,.94,field)):.97);
-  return sky+beam*day*vec3(3.,2.8,2.5)*smoothstep(.99994,.999995,mu);
- }
+ ${benchSkyGLSL}
  float boundaryPower(float n1,float n2,float c1,float c2){
   float s=(n1*c1-n2*c2)/(n1*c1+n2*c2),p=(n2*c1-n1*c2)/(n2*c1+n1*c2);return 1.-.5*(s*s+p*p);
  }
@@ -115,6 +131,9 @@ $('finish').value='6';
 function update(){
  const choice=$('study').value;
  for(const id of ['material','sky','prism'])$(id).hidden=id!==choice;
+ const chart=choice==='prism'&&$('layout').selectedIndex===1;
+ $('camera-help').hidden=chart;$('reset-camera').hidden=chart;
+ $('shell-reference').hidden=choice!=='material'||+$('finish').value!==6;
  $('comparison').hidden=choice!=='prism';
  for(const el of document.querySelectorAll('input'))el.previousElementSibling.value=el.value;
  const rad=Math.PI/180;
@@ -136,7 +155,8 @@ function update(){
   $('reading').textContent='Transmitted power '+(100*dense.power).toFixed(1)+'% · reference · sampled power '+(100*sample.power).toFixed(1)+'%';
  }else $('reading').textContent=choice==='material'?'20 visible wavelengths · '+finishes[u.id.value].name:
  ['Primary and reversed secondary arcs face away from the sun.','Small droplets broaden and desaturate the bow.','Uniform droplets diffract light around the sun.','Changes in droplet size distort the corona into patches of color.','Hexagonal ice prisms redirect light around the sun.'][u.weather.value];
- const rect=canvas.getBoundingClientRect();renderer.setSize(rect.width,rect.height,false);u.aspect.value=rect.width/rect.height;renderer.render(scene,cam);
+ orbit.select(chart?'chart':choice==='sky'?'sky'+u.weather.value:choice,u.elevation.value);
+ const rect=canvas.getBoundingClientRect();renderer.setSize(rect.width,rect.height,false);u.aspect.value=rect.width/rect.height;renderView();
 }
 function verify(){
  const target=new T.WebGLRenderTarget(1,1),pixel=new Uint8Array(4);
@@ -174,5 +194,27 @@ $('check-coast').onclick=async function(){
   $('coast-result').textContent=(r.pass?'Passed':'Failed')+' · primary '+r.primary+' pixels · secondary '+r.secondary+' · outside angular range '+r.elsewhere+' · changed without direct light '+r.darkPixels;
  }catch(e){$('coast-result').textContent=e.message;}finally{this.disabled=false;update();}
 };
+let pending=false,lastDraw=-Infinity;
+function scheduleView(){
+ if(pending)return;
+ pending=true;
+ function frame(t){
+  if(t-lastDraw<1000/60-.4){requestAnimationFrame(frame);return;}
+  pending=false;lastDraw=t;renderView();
+ }
+ requestAnimationFrame(frame);
+}
+const orbit=benchCamera(canvas,scheduleView);
+function renderView(){
+ orbit.camera.updateMatrixWorld();u.viewBasis.value.setFromMatrix4(orbit.camera.matrixWorld);
+ u.eyeWorld.value.copy(orbit.camera.position);u.skyZoom.value=orbit.skyZoom;renderer.render(scene,cam);
+}
+$('reset-camera').onclick=()=>orbit.reset();
+const params=new URLSearchParams(location.search);
+if(params.get('study')==='sky'){
+ $('study').value='sky';
+ const weather=Number(params.get('weather'));
+ if(Number.isInteger(weather)&&weather>=0&&weather<=4)$('weather').selectedIndex=weather;
+}
 verify();update();document.querySelector('aside').addEventListener('input',update);new ResizeObserver(update).observe(canvas.parentElement);
 }

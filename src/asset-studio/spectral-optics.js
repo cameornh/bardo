@@ -35,7 +35,7 @@ export const finishes=[
  {id:'pearl',name:'Pearl nacre',n:1.61,peak:595,width:64},
  {id:'morpho',name:'Morpho wing scales',n:1.49,peak:478,width:29},
  {id:'tiger-beetle',name:'Tiger beetle cuticle',n:1.57,peak:578,width:37},
- {id:'abalone',name:'Abalone nacre',n:1.62,peak:605,width:36},
+ {id:'abalone',name:'Abalone nacre',n:1.63,peak:350,width:25},
  {id:'squid',name:'Squid iridophore',n:1.44,peak:570,width:35},
  {id:'opal',name:'Precious opal domains',n:1.42,peak:610,width:24},
  {id:'grating',name:'Oriented diffraction grooves',n:1,peak:1200,width:22}
@@ -53,6 +53,17 @@ export function finishResponse(id,cosine,scale,nm){
   const phase=4*Math.PI*f.n*f.peak*scale*t/nm;
   return .5*(airy((c-f.n*t)/(c+f.n*t),(f.n*t-f.substrate*s)/(f.n*t+f.substrate*s),phase)
    +airy((f.n*c-t)/(f.n*c+t),(f.substrate*t-f.n*s)/(f.substrate*t+f.n*s),phase));
+ }
+ if(id===6){
+  // Round-trip optical path in one aragonite tablet and one organic sheet.
+  const organicCos=Math.sqrt(1-(1-c*c)/1.43**2);
+  const path=2*(f.n*f.peak*scale*t+1.43*25*organicCos);
+  let reflectance=.065;
+  for(let order=1;order<=5;order++){
+   const width=14+22/order,delta=(nm-path/order)/width;
+   reflectance+=(.86/order**.45)*Math.exp(-.5*delta*delta);
+  }
+  return Math.min(1,reflectance);
  }
  return id===0||id===9?0:Math.exp(-.5*((nm-f.peak*scale*t)/f.width)**2);
 }
@@ -82,18 +93,46 @@ vec3 finishSpectrum(int id,float cosine,float scale){
   interfaceR=vec4((c-f.x*t)/(c+f.x*t),(f.x*t-f.w*s)/(f.x*t+f.w*s),
                   (f.x*c-t)/(f.x*c+t),(f.w*t-f.x*s)/(f.w*t+f.x*s));
  }
+ float nacrePath=id==6?2.*(f.x*peak+1.43*25.*sqrt(1.-(1.-c*c)/(1.43*1.43))):0.;
  vec3 color=vec3(0.);
  for(int i=0;i<20;i++){
   float nm=388.5+17.*float(i),response;
   if(f.w>0.){float wave=cos(phase/nm);response=.5*(spectralAiry(interfaceR.x,interfaceR.y,wave)+spectralAiry(interfaceR.z,interfaceR.w,wave));}
-  else{float d=(nm-peak)/f.z;response=exp(-.5*d*d);}
+  else if(id==6){
+   response=.065;
+   for(int j=1;j<=5;j++){
+    float order=float(j),delta=(nm-nacrePath/order)/(14.+22./order);
+    response+=.86*pow(order,-.45)*exp(-.5*delta*delta);
+   }
+   response=min(1.,response);
+  }else{float d=(nm-peak)/f.z;response=exp(-.5*d*d);}
   color+=spectralCMF[i]*response;
  }
  return clamp(color,0.,1.);
 }
+// Continuous object-space growth fronts. Neighbouring stacks share a local
+// thickness across a terrace. Disorder rounds the boundary between terraces.
+float nacreHash(vec3 p){
+ p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);
+}
+float nacreNoise(vec3 p){
+ vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(mix(nacreHash(i),nacreHash(i+vec3(1,0,0)),f.x),
+                mix(nacreHash(i+vec3(0,1,0)),nacreHash(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(nacreHash(i+vec3(0,0,1)),nacreHash(i+vec3(1,0,1)),f.x),
+                mix(nacreHash(i+vec3(0,1,1)),nacreHash(i+vec3(1)),f.x),f.y),f.z);
+}
+float nacreSpacing(vec3 p){
+ vec3 q=p*vec3(2.7,3.6,2.2);
+ vec3 warp=vec3(nacreNoise(q*.77),nacreNoise(q*.71+13.),nacreNoise(q*.8-7.));
+ q+=1.35*warp;
+ float growth=nacreNoise(q)+.24*nacreNoise(3.8*q+warp)+.085*nacreNoise(9.*q)+.036*nacreNoise(21.*q);
+ float terrace=9.*growth,level=floor(terrace)+smoothstep(.18,.80,fract(terrace));
+ return .68+.064*level+.043*nacreNoise(q*16.+warp);
+}
 float localSpacing(int id,vec3 p){
  if(id==1||id==2)return 1.+.18*sin(5.*p.y+2.*sin(3.*p.x+1.6*p.z));
- if(id==6)return 1.+.115*sin(11.*p.y+3.*sin(4.*p.x));
+ if(id==6)return nacreSpacing(p);
  if(id==8){
   vec3 q=p*5.;vec3 cell=floor(q);float nearest=8.,spacing=1.;
   for(int i=0;i<8;i++){
@@ -124,6 +163,15 @@ vec3 structuralLight(vec3 lit,vec2 coat,vec3 p,vec3 n,vec3 eye,vec3 light,vec3 b
   float across=dot(eye+light,cross(n,tangent));
   lobe=exp(-18.*across*across);
  }
- float body=id==3?.84:id==6?.58:.38;
+ if(id==6){
+  // Patchy tablet order and roughness break up the specular envelope, while
+  // the underlying neutral nacre stays visible between coloured reflections.
+  float domain=nacreNoise(p*13.+2.8*nacreNoise(p*3.));
+  float order=smoothstep(.08,.89,domain);
+  float flash=pow(nh,22.);
+  return lit*(.53+.22*domain)+spectral*(.45*lit+beam*nl*(.12+1.16*flash)*(.35+.65*order))
+       +beam*nl*(.035+.20*order)*flash;
+ }
+ float body=id==3?.84:.38;
  return body*lit+spectral*(.24*lit+beam*(nl*lobe*(id<=2?3.2:.83)));
 }`;

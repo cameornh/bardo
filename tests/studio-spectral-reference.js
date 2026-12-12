@@ -10,13 +10,16 @@ export function startCPUReference(){
  document.querySelector('canvas').replaceWith(canvas);
  const ctx=canvas.getContext('2d'),bands=spectralBands(340);
  finishes.slice(1).forEach((f,i)=>$('finish').add(new Option(f.name,i+1)));
- $('check-coast').hidden=true;
+ $('check-coast').hidden=true;$('camera-help').hidden=true;$('reset-camera').hidden=true;
+ $('finish').value='6';
+ const params=new URLSearchParams(location.search);
+ if(params.get('study')==='sky'){$('study').value='sky';$('weather').selectedIndex=Math.min(4,Math.max(0,parseInt(params.get('weather'),10)||0));}
  $('layout').value='Compare angular spectra';$('layout').disabled=true;
  $('validation').textContent='CPU reference · 340-wavelength material integration';
  const table=phaseTexture().image;
  function draw(){
   const choice=$('study').value;for(const id of ['material','sky','prism'])$(id).hidden=id!==choice;
-  $('comparison').hidden=choice!=='prism';
+  $('comparison').hidden=choice!=='prism';$('shell-reference').hidden=choice!=='material'||+$('finish').value!==6;
   for(const el of document.querySelectorAll('input'))el.previousElementSibling.value=el.value;
   canvas.width=512;canvas.height=180;const image=ctx.createImageData(512,180);
   const n=$('bands').value==='rgb'?3:+$('bands').value,mono=$('source').selectedIndex===1;

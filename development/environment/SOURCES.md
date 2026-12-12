@@ -94,3 +94,10 @@
 ## 2026-12-12
 
 - [World Meteorological Organization, International Cloud Atlas photometeors](https://cloudatlas.wmo.int/en/photometeors.html) · Classification of atmospheric optical phenomena. The [rainbow](https://cloudatlas.wmo.int/en/rainbow.html), [corona](https://cloudatlas.wmo.int/en/corona.html), [irisation](https://cloudatlas.wmo.int/en/irisation-or-iridescence.html) and [halo](https://cloudatlas.wmo.int/en/halo-phenomena.html) entries inform viewing direction, media and visible color order. The droplet scattering paper in the December 9 entry also informed the bow study.
+
+- [Lynch and Schwartz, Rainbows and fogbows](https://doi.org/10.1364/AO.30.003415) · Droplet-size effects on primary and secondary bows.
+- [Shaw and Neiman, Coronas and iridescence in mountain wave clouds](https://pubmed.ncbi.nlm.nih.gov/12570269/) · Observed diffraction patterns and particle sizes.
+- [Forster and Mayer, Ice crystal characterization in cirrus clouds III](https://acp.copernicus.org/articles/22/15179/2022/) · Observed halo images and ice-crystal scattering.
+- [Laven, Atmospheric glories](https://pubmed.ncbi.nlm.nih.gov/16201428/) and [Asano et al., Bishop’s ring simulations](https://doi.org/10.1029/93GL00512) · Backscatter from cloud droplets and aureoles in volcanic aerosol.
+- [Young, Green flashes and mirages](https://opg.optica.org/opn/abstract.cfm?uri=opn-10-3-31), [horizontal-path image motion measurements](https://opg.optica.org/ao/abstract.cfm?uri=ao-61-32-9646) and [Osborn et al., Atmospheric scintillation](https://academic.oup.com/mnras/article/452/2/1707/1067913) · Refraction and turbulence observations.
+- [Photometeor gallery with original image credits](../../tests/studio-photometeors.html) · Includes photographic observations for WMO families and the Sirius scintillation recording. Twilight and ray studies are in the December 10 entries.

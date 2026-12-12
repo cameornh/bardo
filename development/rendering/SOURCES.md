@@ -116,3 +116,7 @@
 - [Belcour and Barla, A Practical Extension to Microfacet Theory for the Modeling of Varying Iridescence](https://belcour.github.io/blog/research/publication/2017/05/01/brdf-thin-film.html) · Thin-film interface interference and angular variation.
 - [Burg and Parnell, Self-assembling structural colour in nature](https://eprints.whiterose.ac.uk/id/eprint/135421/) · Distinct optical structures behind biological colors.
 - [SCHOTT P-BK7 optical glass data](https://us.shop.schott.com/advanced-optics/en/Optical-Glass/P-BK7/c/glass-P-BK7) · Reference refractive index and Abbe number for the clear-glass prism.
+
+- [Salman et al., Hyperspectral interference tomography of nacre](https://pmc.ncbi.nlm.nih.gov/articles/PMC8053970/) · Observed reflectance, local mean tablet thickness and disorder in red and rainbow abalone.
+- [Homkrajae and Stephan, Iridescent Abalone Shell](https://www.gia.edu/gems-gemology/summer-2021-iridescent-abalone-shell) · Photomicrograph of growth terraces across 23.14 mm.
+- [H. Zell, Haliotis iris specimen photographs](https://commons.wikimedia.org/wiki/File:Haliotis_iris_01.JPG) · Source of the bench silhouette and scalar material maps. Resized photograph and derived maps under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).

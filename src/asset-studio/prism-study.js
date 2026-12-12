@@ -65,9 +65,7 @@ bool prismHit(vec3 origin,vec3 ray,out float enter,out float leave,out vec3 fron
  return leave>max(.00001,enter);
 }
 vec3 prismRoom(vec2 pixel){
- vec3 eye=vec3(2.9,2.6,4.1),f=normalize(vec3(-.18,.78,0.)-eye);
- vec3 right=normalize(cross(f,vec3(0.,1.,0.))),up=cross(right,f);
- vec3 d=normalize(f+.46*(pixel.x*right+pixel.y*up)),front,back;
+ vec3 eye=eyeWorld,d=normalize(viewBasis*vec3(.46*pixel,-1.)),front,back;
  float t0,t1;vec3 col=benchRoom(eye,d,true);
  if(!prismHit(eye,d,t0,t1,front,back)||t0<=0.)return col;
  vec3 firstFace=front;vec3 p=eye+t0*d,reflection=benchRoom(p,reflect(d,front),true);

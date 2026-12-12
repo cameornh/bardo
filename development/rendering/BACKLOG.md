@@ -22,6 +22,8 @@ The [spectral optics bench](../../tests/studio-spectral-optics.html) compares th
 
 The local WebGL2 check compared 24 angle/material samples with the CPU and found a maximum linear RGB difference of 0.00192. Four prism receiver comparisons differed by at most 0.00294. The numerical suite checks Abbe dispersion, spectral ordering, finite receiver power and a monochromatic line. The controlled thin-film and multilayer parameters represent classes of materials. Species-specific calibration and a measured response for each specimen remain open.
 
+The bench has independent orbit, zoom and fixed lighting. Its pāua specimen uses a photo-derived outline, substrate and relative layer-spacing map. The coating recomputes colour by wavelength as the view changes. A single photograph cannot uniquely recover physical thickness. Use the measured angular spectra in the source list for quantitative calibration. The studio uses the same multilayer response with a procedural growth pattern for arbitrary surfaces.
+
 1. Extend the prism and mirror check to complex faceted crystals, thin stems and nested dyed liquids. Track the medium at each boundary, wavelength-dependent absorption, repeated internal reflections and offscreen receiver occlusion. Check finite footprints on arbitrary receiving surfaces.
 2. Compare the wing and grating against measured angular spectra under rotated specimens and moving lights. Verify structural response in offscreen reflection and transmitted views of other coated surfaces.
 3. Measure the cost of coated surfaces and dispersive glass on both machine profiles, with and without moving emitters, including full-scene FPS, physics speed and GPU time. Check stale deposits and the texture-unit warning seen on the local beach preview.

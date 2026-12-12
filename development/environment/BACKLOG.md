@@ -25,6 +25,8 @@ Keep sky, tidal phase, wet sand, water lighting and atmospheric extinction consi
 
 Shell Island evaluates primary and reversed secondary bows in illuminated rain and marine spray, a broader fogbow in fine mist, liquid-cloud coronas and irisation, and a 22° halo in ice cloud. The [spectral optics bench](../../tests/studio-spectral-optics.html) exposes the individual conditions. Its coastal check uses the production sky shader. In a 512 × 128 view, rain changed 1,694 pixels in the primary range and 2,094 in the secondary range. With the direct beam disabled, rain changed zero pixels in that comparison. [Atmospheric optics sources](SOURCES.md#2026-12-12).
 
+The [photometeor gallery](../../tests/studio-photometeors.html) pairs five benchmark conditions with observations and catalogs the other WMO families with photographs, video and papers.
+
 Next, compare discontinuous bows while crossing spatially resolved rain shafts and terrain shadows. Calibrate angular intensity and droplet-size distributions against observations, including supernumerary arcs. The current lookup approximates scattering and samples local weather and cloud illumination.
 
 ## Lightning

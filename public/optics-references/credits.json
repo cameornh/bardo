@@ -1,0 +1,138 @@
+{
+  "bow": {
+    "file": "/optics-references/bow.webp",
+    "title": "Double-alaskan-rainbow.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Double-alaskan-rainbow.jpg",
+    "author": "Eric Rolph at English Wikipedia",
+    "license": "CC BY-SA 2.5",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5"
+  },
+  "fog": {
+    "file": "/optics-references/fog.webp",
+    "title": "Fog bow over a field.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Fog_bow_over_a_field.jpg",
+    "author": "Juris Seņņikovs",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "halo": {
+    "file": "/optics-references/halo.webp",
+    "title": "Halo-Großkrotzenburg-2020.09.06.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Halo-Gro%C3%9Fkrotzenburg-2020.09.06.jpg",
+    "author": "Patrick Looß",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "corona": {
+    "file": "/optics-references/corona.webp",
+    "title": "SolarDiffractionCorona.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:SolarDiffractionCorona.jpg",
+    "author": null,
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/"
+  },
+  "irisation": {
+    "file": "/optics-references/irisation.webp",
+    "title": "Highly iridising altocumulus.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Highly_iridising_altocumulus.jpg",
+    "author": "C messier",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "nacre": {
+    "file": "/optics-references/nacre.webp",
+    "title": "Haliotis iris 01.JPG",
+    "source": "https://commons.wikimedia.org/wiki/File:Haliotis_iris_01.JPG",
+    "author": "H. Zell",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "derivatives": {
+      "license": "CC BY-SA 3.0",
+      "files": [
+        "nacre-parameters.png",
+        "tests/studio-nacre-outline.json"
+      ],
+      "changes": "The interior photograph was cropped, rotated and converted to estimated relative optical spacing, coating coverage, luminance and a sampled outline. The original RGB photograph is displayed separately."
+    }
+  },
+  "glory": {
+    "file": "/optics-references/glory.webp",
+    "title": "IMG 7474 solar glory.JPG",
+    "source": "https://commons.wikimedia.org/wiki/File:IMG_7474_solar_glory.JPG",
+    "author": "Brocken Inaglory",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  "bishop": {
+    "file": "/optics-references/bishop.webp",
+    "title": "BishopRing18mei2010 18 sml.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:BishopRing18mei2010_18_sml.jpg",
+    "author": "Marco Langbroek",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "mirage": {
+    "file": "/optics-references/mirage.webp",
+    "title": "Inferior Mirage Grand Traverse Bay.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Inferior_Mirage_Grand_Traverse_Bay.jpg",
+    "author": "David J. Fred",
+    "license": "CC BY-SA 2.5",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5"
+  },
+  "shimmer": {
+    "file": "/optics-references/shimmer.webp",
+    "title": "Swiss F-5E at Fairford.JPG",
+    "source": "https://commons.wikimedia.org/wiki/File:Swiss_F-5E_at_Fairford.JPG",
+    "author": "Mean as custard",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "scintillation": {
+    "file": "/optics-references/scintillation.webm",
+    "title": "Szintillation.Sirius.480.webm",
+    "source": "https://commons.wikimedia.org/wiki/File:Szintillation.Sirius.480.webm",
+    "author": "Bautsch",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "flash": {
+    "file": "/optics-references/flash.webp",
+    "title": "Development of Green Flash.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Development_of_Green_Flash.jpg",
+    "author": "Brocken Inaglory",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "twilight": {
+    "file": "/optics-references/twilight.webp",
+    "title": "Dawn on Shelly Beach, Sea Acres National Park, Port Macquarie NSW.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Dawn_on_Shelly_Beach,_Sea_Acres_National_Park,_Port_Macquarie_NSW.jpg",
+    "author": "Brian Tolagson",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "rays": {
+    "file": "/optics-references/rays.webp",
+    "title": "Sun over Lake Hawea, New Zealand.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Sun_over_Lake_Hawea,_New_Zealand.jpg",
+    "author": "Michal Klajban",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "lunarhalo": {
+    "file": "/optics-references/lunarhalo.webp",
+    "title": "Moon ring over Tasmania.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Moon_ring_over_Tasmania.jpg",
+    "author": "Ross Corkrey",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "lunarcorona": {
+    "file": "/optics-references/lunarcorona.webp",
+    "title": "Lunar corona.JPG",
+    "source": "https://commons.wikimedia.org/wiki/File:Lunar_corona.JPG",
+    "author": "Gladson Machado",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  }
+}
