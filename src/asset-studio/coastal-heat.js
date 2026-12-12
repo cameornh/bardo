@@ -3,6 +3,7 @@ import {AIR_CAPACITY} from './material-air.js';
 
 // The coastal weather reservoir is spatially broad. Resolve the warm layer
 // touching sunlit dry dunes, cooler marine air, and heat in active material cells.
+export function duneAirWarming(dry,layer,sun){return 8*sun*dry*layer;}
 export class CoastalHeat{
  constructor(){
   this.paths=new ThermalSightlines();
@@ -37,7 +38,7 @@ export class CoastalHeat{
    if(height<-.25)return 0;
    const dry=Math.min(1,Math.max(0,(bed-sea)*1.6));
    const layer=Math.exp(-Math.max(0,height)/3.8);
-   return warmAir(temperature+anomaly+8*sun*dry*layer)*(.025+layer*(.12+.85*dry)*(.18+.82*sun));
+   return warmAir(temperature+anomaly+duneAirWarming(dry,layer,sun))*(.025+layer*(.12+.85*dry)*(.18+.82*sun));
   },!!cells);
  }
  dispose(){this.paths.dispose();}

@@ -28,8 +28,8 @@ function rebase(out,source){
  }
 }
 
-function moments(rows,lo,hi,animal){
- const key=lo*(rows.length+1)+hi;
+function moments(rows,lo,hi,animal,compact){
+ const key=(lo*(rows.length+1)+hi)*(compact?-1:1);
  if(rows.nodes?.has(key))return rows.nodes.get(key);
  let mass=0,x=0,y=0,z=0,xx=0,xy=0,xz=0,yy=0,yz=0,zz=0,r=0,g=0,b=0,rough=0;
  let dominant=rows[lo],largest=0,trans=0;
@@ -57,13 +57,25 @@ function moments(rows,lo,hi,animal){
   r+=e.r*weight;g+=e.g*weight;b+=e.b*weight;rough+=(e.rough??.5)*weight;
  }
  const {vectors:[A,B,C],values}=eigenSymmetric3(xx/mass,xy/mass,xz/mass,yy/mass,yz/mass,zz/mass);
- const p=Math.sqrt(values[0]),q=Math.sqrt(values[1]),s=Math.sqrt(values[2]);
+ const p=Math.sqrt(values[0]),width=Math.sqrt(values[1]),thickness=Math.sqrt(values[2]);
+ // A merged cluster includes the empty space between its source strokes.
+ // Keep its principal axis. Concentrate optical depth onto a narrower
+ // cross-section, with a smaller correction for already opaque solids.
+ const permeable=animal?dominant.soft>=.42:dominant.maxRange<0||dominant.opacity<.999;
+ const slenderness=1-width/p;
+ const area=Math.sqrt(values[0]*values[1]+(values[0]+values[1])*values[2]);
+ const crown=rows.nodes&&dominant.density!==undefined;
+ const shrinkLimit=dominant.density===undefined ? .16*slenderness : .12*(1+.4*slenderness);
+ const unfilled=crown ? Math.max(0,1-mass/(1.35*area)) : 0;
+ const squeeze=compact&&!permeable ? shrinkLimit+.24*unfilled : 0;
+ const q=width*(1-squeeze),s=thickness*(1-squeeze);
+ const gain=squeeze?area/Math.sqrt(p*p*q*q+(p*p+q*q)*s*s):1;
  const out={...dominant,cx:x,cy:y,cz:z,ax:p*A[0],ay:p*A[1],az:p*A[2],nx:s*C[0],ny:s*C[1],nz:s*C[2],
   r:r/mass,g:g/mass,b:b/mass,rough:rough/mass,boundR:p+q+s};
  if(animal){
   out.nx=out.ny=out.nz=undefined;
   out.sx=q*B[0];out.sy=q*B[1];out.sz=q*B[2];out.thirdRatio=s/q;
-  out.density=Math.min(1.3,mass/Math.sqrt(values[0]*values[1]+(values[0]+values[1])*values[2]));
+  out.density=Math.min(1.3,mass/area)*gain;
   out.trunk=out.bend=out.plumage=out.retro=undefined;
  }else{
   out.bx=q*B[0];out.by=q*B[1];out.bz=q*B[2];
@@ -71,8 +83,11 @@ function moments(rows,lo,hi,animal){
  }
  if(rows.nodes){
   if(rows[lo].density!==undefined){
-   out.density=Math.max(.065,Math.min(1.15,mass/(1.35*Math.sqrt(values[0]*values[1]+(values[0]+values[1])*values[2]))));
-   out.soft=.52;
+   // Several opaque blades in one footprint share a saturating coverage
+   // kernel. Area compensation alone still leaves the merged blade pale.
+   const crownGain=squeeze ? gain/(1-shrinkLimit)**5 : 1;
+   out.density=Math.max(.065,Math.min(1.15,mass/(1.35*area)))*crownGain;
+   out.soft=.52*(1-squeeze);
    out.trans=trans/mass;
    out.season=dominant.season??0;
   }
@@ -112,24 +127,27 @@ function morph(parent,child,t,animal,emerging){
 
 // Stable bisection of spatially ordered strokes. Animated rows retain their
 // anatomical emission order, so flapping or turning cannot reshuffle a cut.
-export function reduceGaussians(rows,budget,out,animal=false,lo=0,hi=rows.length){
+export function reduceGaussians(rows,budget,out,animal=false,lo=0,hi=rows.length,compact=false){
+ appendCut(rows,budget,out,animal,lo,hi,compact,true);
+}
+function appendCut(rows,budget,out,animal,lo,hi,compact,wholeObject){
  const count=hi-lo;
  if(count<=1||budget>=count){for(let i=lo;i<hi;i++)out.push(rows[i]);return;}
  const mid=lo+Math.ceil(count/2);
  if(budget<2){
-  const root=moments(rows,lo,hi,animal);
+  const root=moments(rows,lo,hi,animal,compact&&!wholeObject);
   if(budget<=1.001){out.push(root);return;}
   const t=(budget-1)**2*(5-2*budget);
-  const a=mid===lo+1?rows[lo]:moments(rows,lo,mid,animal);
-  const b=hi===mid+1?rows[mid]:moments(rows,mid,hi,animal);
+  const a=mid===lo+1?rows[lo]:moments(rows,lo,mid,animal,compact);
+  const b=hi===mid+1?rows[mid]:moments(rows,mid,hi,animal,compact);
   out.push(morph(root,a,t,animal,false),morph(root,b,t,animal,true));
   return;
  }
  // Alternate which subtree gets the next fractional split.
  const right=Math.floor(budget/2);
  const l=Math.min(right+1,budget-right);
- reduceGaussians(rows,l,out,animal,lo,mid);
- reduceGaussians(rows,budget-l,out,animal,mid,hi);
+ appendCut(rows,l,out,animal,lo,mid,compact,false);
+ appendCut(rows,budget-l,out,animal,mid,hi,compact,false);
 }
 
 // Estimate the full extent from centres and widths. Using the whole group
@@ -160,20 +178,20 @@ function budgetFor(rows,start,end,eye,scale,water){
  return gaussianBudget(end-start,span*scale*waterScale(water,nearest,y1)/nearest);
 }
 
-export function reduceActors(rows,owners,eye,scale,out,water){
+export function reduceActors(rows,owners,eye,scale,out,water,compact=false){
  out.length=0;
  for(let i=0;i<rows.length;){
   let j=i+1;
   const a=owners[i],soft=rows[i].soft>=.42;
   if(a)while(j<rows.length&&owners[j]===a&&(rows[j].soft>=.42)===soft)j++;
   if(j-i===1)out.push(rows[i]);
-  else reduceGaussians(rows,budgetFor(rows,i,j,eye,scale,water),out,true,i,j);
+  else reduceGaussians(rows,budgetFor(rows,i,j,eye,scale,water),out,true,i,j,compact);
   i=j;
  }
  return out;
 }
 
-export function reduceProps(rows,eye,scale,moving=false,water){
+export function reduceProps(rows,eye,scale,moving=false,water,compact=false){
  const out=[];
  for(let i=0;i<rows.length;){
   const first=moving?rows[i].source:rows[i];
@@ -190,10 +208,10 @@ export function reduceProps(rows,eye,scale,moving=false,water){
    const source=[];
    for(let k=i;k<j;k++)source.push(rows[k].source);
    const reduced=[];
-   reduceGaussians(source,budgetFor(source,0,source.length,eye,scale,water),reduced);
+   reduceGaussians(source,budgetFor(source,0,source.length,eye,scale,water),reduced,false,0,source.length,compact);
    for(const e of reduced)out.push(e.movingPart?.source===e?e.movingPart:
     {load:rows[i].load,source:e,proxy:true,rotated:new Float64Array(12)});
-  }else reduceGaussians(rows,budgetFor(rows,i,j,eye,scale,water),out,false,i,j);
+  }else reduceGaussians(rows,budgetFor(rows,i,j,eye,scale,water),out,false,i,j,compact);
   i=j;
  }
  return out;

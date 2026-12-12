@@ -3525,7 +3525,7 @@ export class CoastalFaunaView {
 
   // Keep the full pose for contact and hover. Only compact the drawing stream.
   const drawRows=focalPixels?reduceActors(this.ellipsoids,this.hover.owners,pos,
-   focalPixels,this.compactRows??=[],waterDetail(this.view,pos)):this.ellipsoids;
+   focalPixels,this.compactRows??=[],waterDetail(this.view,pos),this.view.beachDetail.compactMidrange):this.ellipsoids;
   let oCount = 0;
   let sCount = 0;
   const forward = camera?.getWorldDirection?.(this.softForward);

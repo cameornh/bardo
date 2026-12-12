@@ -9,9 +9,9 @@ export const patchUnionControls=`<fieldset><legend>Color patch union</legend>
  <label>Smooth union radius <output id="studio-patch-radius-value"></output><input id="studio-patch-radius" type="range" min="0" max="88" step="1"></label>
  <label>Adjacent color tolerance <output id="studio-patch-tolerance-value"></output><input id="studio-patch-tolerance" type="range" min="0" max="64" step="1" value="12" title="Maximum difference in each display RGB channel between neighboring pixels"></label>
  <label><input type="checkbox" id="studio-patch-compare"> Compare union on right</label></fieldset>`;
-export function bindPatchUnion($,initialRadius=0){
+export function bindPatchUnion($,initialRadius=0,initialTolerance=12){
  const settings={};
- for(const [key,initial,unit] of [['radius',initialRadius,' px'],['tolerance',12,' / 255']]){
+ for(const [key,initial,unit] of [['radius',initialRadius,' px'],['tolerance',initialTolerance,' / 255']]){
   const input=$('patch-'+key);input.value=initial;
   input.oninput=()=>{settings[key]=input.valueAsNumber;$('patch-'+key+'-value').textContent=input.value+unit;};
   input.oninput();

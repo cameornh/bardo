@@ -14,10 +14,11 @@ export function chooseDistance(cores,ms){
  const initial=cores<=4?30:cores<=8?36:45;
  return ms==null?initial:Math.max(25,Math.min(100,Math.round(initial*Math.sqrt(55/ms))));
 }
-export function bindBeachDetail($,view){
+export function bindBeachDetail($,view,compactMidrange=false){
  const lod=$('lod'),res=$('resolution'),auto=$('lod-auto');
  let frames=[],start,last,resizeAt=0;
  const settings={
+  compactMidrange,
   distance:view.balancedBeach?chooseDistance(navigator.hardwareConcurrency):100,
   automatic:view.balancedBeach,
   ratio(w,h,fallback){

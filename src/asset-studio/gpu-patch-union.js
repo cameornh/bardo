@@ -224,7 +224,7 @@ export class GpuPatchUnion{
     u.sorted.value=sorted.texture;u.counts.value=this.image;
    }
    draw(this.describe,this.rowMap);u.rows.value=this.rowMap.texture;
-   u.radius.value=Math.min(119,settings.radius*renderer.getPixelRatio());u.compare.value=!!settings.compare;
+   u.radius.value=Math.min(119,(settings.radiusAtEye?.()??settings.radius)*renderer.getPixelRatio());u.compare.value=!!settings.compare;
    draw(this.resolve,null);
   }finally{renderer.setRenderTarget(null);renderer.autoClear=clear;}
  }

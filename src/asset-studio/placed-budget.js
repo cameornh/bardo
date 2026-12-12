@@ -106,7 +106,7 @@ export class PlacedBudget{
    const {proxy}=e;
    if(e.budget!==budget){
     const rows=[];
-    reduceGaussians(e.source,budget,rows);
+    reduceGaussians(e.source,budget,rows,false,0,e.source.length,view.beachDetail.compactMidrange);
     if(rows.length>proxy.geometry.attributes.root.count){
      proxy.geometry.dispose();proxy.geometry=geometry(2**Math.ceil(Math.log2(rows.length)));
     }

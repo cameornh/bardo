@@ -7,9 +7,11 @@ const controls=[
 ];
 export const painterlyControls='<fieldset><legend>Painterly effects</legend>'+controls.map(([key,label,min,max,initial])=>
  `<label for="studio-${key}">${label}<output for="studio-${key}" id="studio-${key}-value"></output><input id="studio-${key}" type="range" min="${min}" max="${max}" value="${initial}"></label>`).join('')+'</fieldset>';
-export function bindPainterly($,params){
+export const livePainterlyDefaults=Object.freeze({anisotropy:50,flowRadius:16,kuwahara:35,sectorRadius:2,brush:60,brushSize:5});
+export function bindPainterly($,params,defaults={}){
  const settings={};
- for(const [key,,min,max,initial,unit] of controls){
+ for(const [key,,min,max,fallback,unit] of controls){
+  const initial=defaults[key]??fallback;
   const input=$(key),specified=params.get(key);
   const n=specified===null?initial:Number(specified);
   input.value=Number.isFinite(n)?Math.min(max,Math.max(min,n)):initial;

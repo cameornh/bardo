@@ -323,7 +323,7 @@ export class StudioView{
   const {width,height}=this.canvas.parentElement.getBoundingClientRect();
   if(!width||!height)return;
   // Bound the cost of the coastal depth, transmission and transparency targets on Retina displays.
-  const fallback=this.garden&&this.balancedBeach?Math.min(devicePixelRatio,1,Math.sqrt(480000/(width*height))):Math.min(devicePixelRatio,1.25);
+  const fallback=this.defaultResolution??(this.garden&&this.balancedBeach?Math.min(devicePixelRatio,1,Math.sqrt(480000/(width*height))):Math.min(devicePixelRatio,1.25));
   const ratio=this.garden&&this.beachDetail?this.beachDetail.ratio(width,height,fallback):fallback;
   if(this.beachDetail&&ratio!==this.renderer.getPixelRatio())this.wetland?.reeds.transparency.clearTargets();
   this.renderer.setDrawingBufferSize(width,height,ratio);

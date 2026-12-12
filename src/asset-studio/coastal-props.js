@@ -2379,9 +2379,10 @@ export class CoastalPropsView {
   }
   this.visibleItems = items;
   if(scale){
-   rows=reduceProps(rows,eye,scale,false,medium);
-   softRows=reduceProps(softRows,eye,scale,false,medium);
-   this.movingRows=reduceProps(this.movingRows,eye,scale,true,medium);
+   const compact=this.view.beachDetail.compactMidrange;
+   rows=reduceProps(rows,eye,scale,false,medium,compact);
+   softRows=reduceProps(softRows,eye,scale,false,medium,compact);
+   this.movingRows=reduceProps(this.movingRows,eye,scale,true,medium,compact);
   }
   for(const part of this.movingRows)rows.push(part.source);
   uploadPropRows(this.mesh, rows);

@@ -1,4 +1,5 @@
-import {bindPainterly,painterlyControls} from './painterly-finish.js';
+import {bindPainterly,painterlyControls,livePainterlyDefaults} from './painterly-finish.js';
+import {bindThermalRadius} from './thermal-patch-radius.js';
 import {bindPatchUnion,patchUnionControls} from './patch-union.js';
 import {bindDepthUnion,depthUnionControls} from './scene-depth-union.js';
 import {bindBeachDetail,beachRenderingControls} from './beach-detail.js';
@@ -55,6 +56,7 @@ const poseInputs=()=>['position','rotation','scale'].map((key)=>`<label>${key===
 export async function startStudioApp(boot={mark(){},finish(){},fail:console.error},session){
  // Snapshot harnesses supply their own options. The normal studio uses the live finish.
  let {store,cpuOnly=false,curves=true,sceneUnion=false,patchUnion=session===undefined,painterly=session===undefined,testId=new URLSearchParams(location.search).get('test')}=session??{};
+ const live=session===undefined;
  const baseTest=studioTests.find(t=>t.id===testId)||studioTests[0];
  const params=new URLSearchParams(location.search),rawSeed=params.get('seed');
  const test=baseTest.selectSpace?{...baseTest,...baseTest.selectSpace(params.get('space'))}:baseTest;
@@ -101,11 +103,13 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  const begin=()=>{resetPhysics();history.push(library);};
  const view=new StudioView($('canvas'),(object,transient)=>{if(!object)return;const pose=currentPose();if(!pose)return;if(mode==='asset'){const pivot=new THREE.Vector3(...currentPart().pivot),p=pivot.clone().multiply(object.scale).applyQuaternion(object.quaternion);pose.position=object.position.clone().sub(pivot).add(p).toArray();}else pose.position=object.position.toArray();pose.rotation=[object.rotation.x,object.rotation.y,object.rotation.z].map(x=>x*180/Math.PI);pose.scale=object.scale.toArray().map(x=>Math.max(.01,Math.min(100,x)));if(mode==='asset')object.matrix.copy(partMatrix(pose,currentPart().pivot));syncPose();if(!transient)changed(false);},begin,{liveStudio:true}),baker=new Baker(backend,{incremental:true});
  if(patchUnion){
-  const radius=Number(params.get('patchRadius'));
-  view.patchUnionSettings=bindPatchUnion($,Number.isFinite(radius)?radius:0);
+  const base=live?1:0;
+  const radius=Number(params.get('patchRadius')??base);
+  view.patchUnionSettings=bindPatchUnion($,Number.isFinite(radius)?radius:base,live?18:12);
+  if(live)bindThermalRadius(view,$('patch-radius-value'));
  }
  else if(sceneUnion)view.sceneUnionSettings=bindDepthUnion($,test.id==='wetland');
- if(painterly){view.painterlySettings=bindPainterly($,params);view.gpuPatchUnion=true;}
+ if(painterly){view.painterlySettings=bindPainterly($,params,live?livePainterlyDefaults:undefined);view.gpuPatchUnion=true;}
  bindScreenBlend(view,$,params);
  $('headlamp').onchange=()=>{view.headlamp=$('headlamp').checked;};
  const optics=$('optic-mode'),bounce=$('bounce');
@@ -149,7 +153,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   selectedKey:()=>(mode==='asset'?'editor':selectedInstance)+':'+selectedPart
  });
  view.balancedBeach=test.id==='wetland'&&params.get('detail')!=='full';
- if(test.id==='wetland')view.beachDetail=bindBeachDetail($,view);
+ if(live)view.defaultResolution=.85;
+ if(test.id==='wetland')view.beachDetail=bindBeachDetail($,view,live);
+ if(live)view.resize();
  view.streamCanopy=test.id==='wetland'&&typeof Worker!=='undefined'&&params.get('canopy')!=='sync';
  view.coastalCurves=curves&&test.id==='wetland'&&params.get('plants')!=='shared'&&params.get('curves')!=='off';
  const markBrush=new MarkBrush($,view,notice);
@@ -303,7 +309,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   const ecoReadout=$('ecology-readout');
   if(ecoReadout)ecoReadout.textContent=view.garden?.ecology?.formatSummary(view.garden.fauna)??'';
   if($('air-temp')&&$('air-rh')){
-   $('air-temp').value=c.airTemperature.toFixed(0);
+   // Let a manual edit finish before the next weather readout refreshes it.
+   if(!live||document.activeElement!==$('air-temp'))$('air-temp').value=c.airTemperature.toFixed(0);
    $('air-rh').value=Math.round(c.relativeHumidity*100);
   }
  }

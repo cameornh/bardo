@@ -944,7 +944,7 @@ export class WetlandReeds{
     const geo=lod===2&&meta.source?horizonQuadGeometry():crownGeometry(a,materials,fit?0:lod,
      !fit&&this.curves&&usesCoastalCurves(a)?this.curves:null,this.balanced);
     if(fit&&geo.attributes.position.count){
-     meta.source=crownSource(geo,true);
+     meta.source=crownSource(geo,true,this.detail.compactMidrange);
      meta.footprints=meta.source.layers.map(layer=>crownFootprint(geo,true,layer[0].season));
      geo.dispose();continue;
     }

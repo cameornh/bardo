@@ -4,7 +4,7 @@ import {gaussianBudget,reduceGaussians,spatialOrder} from './gaussian-budget.js'
 
 // Convert the actual ribbon strokes, including seasonal and material channels.
 // Templates are shared by all plants of a variant. No world positions are cached.
-export function crownSource(g,seasonal=false){
+export function crownSource(g,seasonal=false,compact=false){
  const a=g.attributes,rows=[];
  for(let i=0;i<a.position.count;i+=4){
   const A=new T.Vector3().fromBufferAttribute(a.along,i);
@@ -15,7 +15,7 @@ export function crownSource(g,seasonal=false){
    r:a.tint.getX(i),g:a.tint.getY(i),b:a.tint.getZ(i),rough:a.foliageOptics.getY(i),
    trans:a.foliageOptics.getX(i),season:a.foliageOptics.getW(i),density:1,soft:0});
  }
- if(!seasonal)return prepare(rows);
+ if(!seasonal)return prepare(rows,compact);
  // A date window is categorical. A fruit and a leaf cannot share a
  // representative, even when both project onto the same pixel.
  const groups=new Map();
@@ -23,12 +23,13 @@ export function crownSource(g,seasonal=false){
   if(!groups.has(e.season))groups.set(e.season,[]);
   groups.get(e.season).push(e);
  }
- const layers=Array.from(groups.values(),prepare);
+ const layers=Array.from(groups.values(),group=>prepare(group,compact));
  return {layers,count:rows.length};
 }
 
-function prepare(rows){
+function prepare(rows,compact){
  const source=spatialOrder(rows);
+ source.compact=compact;
  source.nodes=new Map();
  source.cuts=new Map();
  // When strokes overlap, the same covariance can represent a dense crown
@@ -69,7 +70,7 @@ export function crownCut(source,pixels,reach,day,x,z){
  if(source.cuts.has(budget))return source.cuts.get(budget);
  if(budget===count)return source;
  const cut=[];
- reduceGaussians(source,budget,cut);
+ reduceGaussians(source,budget,cut,false,0,count,source.compact);
  // Ease the correction out as we approach the original samples.
  cut.widthGain=1+(source.widthGain-1)*(1-budget/count);
  if(budget<32)source.cuts.set(budget,cut);
