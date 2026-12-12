@@ -10,6 +10,7 @@ Compare full and reduced silhouettes, area and color at identical poses and dist
 
 ## Evidence
 
+- [Beach transect captures of shoal grass, turtle grass, sea whip and the Gulf tiger beetle](../../tests/results/coastal-species/shell-island.webp). Check unresolved blades and the legibility of fully extended sea whip polyps across additional lighting conditions.
 - [Visual comparisons and optical experiments](HISTORY.md)
 
 ## Frosted glass

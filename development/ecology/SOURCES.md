@@ -145,3 +145,12 @@ Shell Island iridescent wildlife pass. The previously listed Florida Panhandle e
 - [Florida Fish and Wildlife Conservation Commission, pen shells](https://myfwc.com/research/saltwater/mollusc/other-molluscs/pen-shells/) · Habitat and burial posture in Florida.
 - [Munguia, pen shell communities in St. Joseph Bay](https://stjosephbaypreserve.org/wp-content/uploads/2018/04/Pen-shell-communities-Munguia.pdf) · Nearby pen shell habitat and empty valves.
 - [Chesapeake Bay Program, brief squid](https://www.chesapeakebay.net/discover/field-guide/entry/brief-squid) · Small fish, larvae and crustacean prey. The simulated cohort currently feeds on baitfish.
+
+Shoal grass, turtle grass, sea whip, tiger beetle and squid transect review.
+
+- [Florida Museum, seagrass species profiles and photographs](https://www.floridamuseum.ufl.edu/southflorida/habitats/seagrasses/species/) · Node spacing and blade proportions, rounded turtle grass and notched shoal grass tips.
+- [DeVictor and Morton, Leptogorgia virgulata](https://www.dnr.sc.gov/marine/sertc/octocoral%20guide/Leptogorgia_virgulata.htm) · Whole-colony and expanded-polyp photographs, basal branching, 2–5 mm rods and colony colors.
+- [UF/IFAS, Tiger Beetles of Florida](https://ask.ifas.ufl.edu/publication/IN131) · Coastal distribution and identification of Florida Gulf beach populations.
+- [Hamlett, Gulf beach tiger beetle at Fort Pickens](https://www.bugguide.net/node/view/520881) · Pale elytra and dark inner margins on a photographed Santa Rosa Island individual.
+- [Illustrated Key to Florida Species of Tiger Beetles](https://citeseerx.ist.psu.edu/document?doi=c678e8df03d11f421f7f5903f1ff9fc8a84cc299&repid=rep1&type=pdf#page=7) · Figures 6 and 7 illustrate typical and more strongly marked Gulf forms.
+- [Laughlin and Livingston, brief squid in the Apalachicola estuary](https://www.researchgate.net/publication/233611840_Environmental_and_Trophic_Determinants_of_the_SpatialTemporal_Distribution_of_the_Brief_Squid_Lolliguncula_Brevis_in_the_Apalachicola_Estuary_North_Florida_USA) · Field observations of spring immigration, autumn emigration and use of relatively deep saline channels.

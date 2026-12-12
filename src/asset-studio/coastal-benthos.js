@@ -1,3 +1,4 @@
+import {flatLeaf} from './seagrass-blades.js';
 import {OCEAN_SIZE} from './ocean.js';
 
 // Shell Island subtidal colonies. Lengths are in metres. Candidate habitat is a
@@ -38,17 +39,19 @@ function strand(emit, from, to, width, thickness, color, root, trait, range, rou
 
 // Alternating short shoots advance along a curved rhizome. The youngest leaf
 // emerges inside older splayed leaves; a clone shares blade width and posture.
-export function meadow(land, x, z, sea, habitat, random, emit) {
+export function meadow(land, x, z, sea, habitat, random, emit, live=false) {
  const choice=random()*(habitat.turtle+habitat.manatee+habitat.shoal);
  const id=choice<habitat.turtle?'seagrass-bed':choice<habitat.turtle+habitat.manatee?'manatee-grass':'shoal-grass';
  const form=grasses[id],size=.65+.54*random(),breadth=.77+.46*random();
  let heading=random()*TAU,rx=x,rz=z,branch;
  const female=random()<.5,reproductive=random()<.23,bloom=random()*.999;
- const initialFan=heading+1.2,shoots=5+Math.floor(4*habitat.cover+random()*2);
+ const initialFan=heading+1.2;
+ const finePatch=live && id==='shoal-grass';
+ const shoots=(finePatch?9:5)+Math.floor(4*habitat.cover+random()*2);
  const roots=[];
  for(let s=0;s<shoots;s++){
   const y=land.height(rx,rz),root=[rx,y,rz],room=sea-y-.09;
-  const fan=initialFan+1.9*(random()-.5),leaves=3+(random()<habitat.cover?1:0),cohort=random();
+  const fan=initialFan+(finePatch?3.8:1.9)*(random()-.5),leaves=3+(random()<habitat.cover?1:0),cohort=random();
   if(room>.11)roots.push(root);
   if(s===Math.floor(shoots/2))branch={x:rx,z:rz,heading:heading+(random()<.5?-1:1)*(1.05+.52*random())};
   if(room>.11)for(let b=0;b<leaves;b++){
@@ -56,6 +59,12 @@ export function meadow(land, x, z, sea, habitat, random, emit) {
    const angle=fan+(b%2)*Math.PI+(id==='manatee-grass'?b*.72:0)+1.05*(random()-.5);
    const curl=.15+rank*.55+.23*random(),twist=(random()-.5)*1.05;
    const age=(cohort+b/leaves+.09*random())%1,trait=1+age*.999;
+   if(live && id!=='manatee-grass'){
+    const shoal=id==='shoal-grass';
+    flatLeaf(emit,root,angle+twist*.24,length*(shoal?.62:.94),
+     breadth*(shoal?.0011:.0047),curl,rank,age,trait,shoal);
+    continue;
+   }
    let from=root;
    for(let j=1;j<=4;j++){
     const t=j/4,run=length*(.035*t+curl*t*t),a=angle+twist*t;
@@ -77,7 +86,7 @@ export function meadow(land, x, z, sea, habitat, random, emit) {
   }
   heading+=(random()-.5)*1.06;
   if(branch&&s===shoots-3){rx=branch.x;rz=branch.z;heading=branch.heading;}
-  const step=.055+random()*.095;
+  const step=(.055+random()*.095)*(live && id==='shoal-grass'?.54:1);
   rx+=step*Math.cos(heading);rz+=step*Math.sin(heading);
  }
  if(!roots.length)return;
@@ -89,23 +98,54 @@ export function meadow(land, x, z, sea, habitat, random, emit) {
 const whipColors=[[.58,.25,.046],[.69,.46,.105],[.41,.091,.22],[.64,.59,.47]];
 // A single holdfast feeds a curved axial whip. Laterals grow from actual
 // nodes, longest near the base, with fine secondary forks on older colonies.
-export function seaWhip(root, room, scour, random, emit) {
+export function seaWhip(root, room, scour, random, emit, live=false) {
  const juvenile=random()<.28,age=random(),angle=TAU*random();
- const height=Math.min(room*.80,juvenile?.035+.072*age:(.10+.36*age)*(1-.3*scour));
+ const height=Math.min(room*.80,juvenile?.035+.072*age:((live?.16:.10)+(live?.55:.36)*age)*(1-.3*scour));
  if(height<.032)return;
  const trait=(juvenile?2:3)+random()*.999,color=whipColors[Math.floor(random()*whipColors.length)];
- const width=.0018+.010*height,lean=(random()-.5)*.77,twist=(random()-.5)*.47;
+ const width=live?.0016+.00115*age:.0018+.010*height,lean=(random()-.5)*.77,twist=(random()-.5)*.47;
  const at=(u,v,h)=>[root[0]+height*(u*Math.cos(angle)-v*Math.sin(angle)),root[1]+height*h,
   root[2]+height*(u*Math.sin(angle)+v*Math.cos(angle))];
  const axis=t=>at(lean*t*t+.044*Math.sin(4*t)*t,twist*t*t,t);
+ const joint=i=>i===nodes?1:live?.34*i/nodes:i/nodes;
  const nodes=juvenile?2:4+Math.floor(age*2);
  let from=root;
  for(let i=1;i<=nodes;i++){
-  const t=i/nodes,to=axis(t);
-  strand(emit,from,to,width*(1-.44*t),width*(1-.44*t),color,root,trait,45);
+  const t=joint(i),to=axis(t);
+  const segments=live&&i===nodes?5:1;
+  for(let k=1;k<=segments;k++){
+   const u=joint(i-1)+(t-joint(i-1))*k/segments,point=axis(u);
+   strand(emit,from,point,width*(1-.44*u),width*(1-.44*u),color,root,trait,45);
+   from=point;
+  }
   from=to;
   if(i===nodes||(juvenile&&age<.58))continue;
   const side=i%2?1:-1,span=(.35+.49*random())*(1-.45*t),spread=.28+.33*random();
+  if(live){
+   // A few basal forks carry long, nearly bare rods. The higher growing
+   // tips tend to sweep together, while lower branches bow outwards.
+   let last=to;
+   for(let k=1;k<=5;k++){
+    const s=k/5,bow=.48*s+.52*Math.sin(s*Math.PI*.58);
+    const heightGain=span*(.86+.12*spread);
+    const point=at(lean*t*t+.044*Math.sin(4*t)*t + side*span*spread*bow + (lean+.25)*.65*s*s,
+     twist*t*t+(.14*Math.sin(i*2.4)*bow+twist*.52*s*s),t+heightGain*s);
+    const radius=width*(.80-.32*s);
+    strand(emit,last,point,radius,radius,color,root,trait,45);
+    if(!juvenile && k>1 && (i+k)%3===0){
+     const tint=color.map(c=>c*.72+.21);
+     // Small patches of pale extended calyces follow the living axis.
+     for(let p=1;p<=3;p++){
+      const f=p*.23,side=p%2?1:-1;
+      const base=point.map((v,j)=>last[j]+f*(v-last[j]));
+      const end=[base[0]+side*radius*1.32*Math.cos(angle),base[1]+radius*.7,base[2]+side*radius*1.32*Math.sin(angle)];
+      strand(emit,base,end,radius*.62,radius*.62,tint,root,trait,5,.7);
+     }
+    }
+    last=point;
+   }
+   continue;
+  }
   const out=s=>at(lean*t*t+.044*Math.sin(4*t)*t+side*span*spread*(.3*s+.7*s*s),
    twist*t*t+.08*side*s,t+Math.min(1.18-t,span)*s*(1-.22*s));
   const fork=out(.46),bend=out(.76),end=out(1);

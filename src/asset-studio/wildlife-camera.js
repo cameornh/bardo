@@ -47,12 +47,15 @@ export function wildlifeView(agents, land, fallback, underwater = false, school 
 export function smallWildlifeView(sim,land,key,origin,displayBed){
  const drifter=key==='drifters', gnat=key==='gnats';
  const squid=key==='squid',beetle=key==='beetle';
+ const cohort=squid?sim.ecology?.migration?.['brief-squid']:null;
+ if(cohort && !cohort.mass)return null;
  const candidates=squid?[...sim.sectorRecords.values()].flatMap(r=>r.squid??[]):drifter?[...sim.sectorRecords.values()].flatMap(r=>r.visitors??[]):sim.agents;
  let subject,best=Infinity;
  for(const a of candidates){
   if(drifter?!['moon-jelly','sea-nettle','portuguese-man-o-war'].includes(a.speciesId):
    a.speciesId!==(gnat?'sand-gnat':beetle?'tiger-beetle':squid?'brief-squid':'killifish'))continue;
   if(a.alive===false||a.emerged===false||(a.visibility??1)*(a.presence??1)<.15)continue;
+  if(squid && (!(a.presence>0) || cohort && a.visit!==cohort.visits || a.consumedVisit && a.consumedVisit===a.visit))continue;
   if(beetle && (a.lifeStage==='juvenile'||a.state==='burrowed'||land.height(a.x,a.z)<(sim.swaleLevel??0)+.025))continue;
   const score=Math.hypot(a.x-origin.x,a.z-origin.z)+(beetle&&a.airborne?45:0);
   if(score<best){best=score;subject=a;}

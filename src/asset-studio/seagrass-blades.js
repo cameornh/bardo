@@ -1,0 +1,54 @@
+// A flat leaf keeps one width direction from sheath to tip, so adjacent
+// ribbon sections meet along an edge even as current shears the whole shoot.
+export function flatLeaf(emit,root,angle,length,width,curl,rank,age,trait,shoal){
+ const dx=Math.cos(angle),dz=Math.sin(angle),bx=-dz*width,bz=dx*width;
+ const lean=.07+.22*rank,bend=.34+curl*(shoal?.52:1.68);
+ const green=shoal?[.17,.34,.092]:[.083,.27,.083];
+ const sections=shoal?3:5;
+ let from=root;
+ for(let j=1;j<=sections;j++){
+  const t=j/sections,theta=lean+bend*t;
+  const run=length*(Math.cos(lean)-Math.cos(theta))/bend;
+  const rise=length*(Math.sin(theta)-Math.sin(lean))/bend;
+  const to=[root[0]+dx*run,root[1]+rise,root[2]+dz*run];
+  const ax=(to[0]-from[0])*.5,ay=(to[1]-from[1])*.5,az=(to[2]-from[2])*.5;
+  const half=Math.hypot(ax,ay,az),thickness=shoal?.00016:.00030;
+  const axes=[ax,ay,az,bx,0,bz,-dx*ay/half*thickness,(ax*dx+az*dz)/half*thickness,-dz*ay/half*thickness];
+  const wear=age*rank*t*t*.22;
+  const color=green.map((c,k)=>c*(.76+.26*t)*(1-wear)+[.35,.27,.096][k]*wear);
+  // The last section alone has a rounded turtle-grass tip or the small
+  // paired notches of Halodule. The rest joins edge to edge.
+  const blade=j<sections?4:shoal?6:5;
+  emit((from[0]+to[0])*.5,(from[1]+to[1])*.5,(from[2]+to[2])*.5,axes,color,.48,46,root,trait,blade);
+  from=to;
+ }
+}
+
+export const bladeVertexGLSL=`
+ if(propColor.a>=4.){
+  vFinish=2.-propColor.a;
+  vRough=.48;
+  uvG=position.xy;
+  // The narrow edge still presents the thickness of a physical blade.
+  vec3 sight=normalize(cameraPosition-centerW);
+  vec3 across=cross(A,sight);
+  float face=dot(B,across)*dot(C,across)<0.?-1.:1.;
+  worldPos=centerW+A*uvG.x+(B+face*C)*uvG.y;
+  vFrontOffset=vec3(0.);vDomeNormal=vec3(0.);vEyeLocal=vec4(0.);vRayLocal=vec3(0.);
+  vec3 n=normalize(cross(A,B));
+  if(dot(n,cameraPosition-worldPos)<0.)n=-n;
+  vSurfNorm=normalize(n+vec3(0.,.35,0.));
+  vDustHeight=vec2(worldPos.y-rootY,0.);
+  vBrushUV=vec4(propCenter.xz*.37,lA/max(lB,.00001),0.);
+  vHaze=gaussianAerialVeil(dist,hazeDensity);
+  gl_Position=projectionMatrix*viewMatrix*vec4(worldPos,1.);
+  return;
+ }`;
+
+export const bladeFragmentGLSL=`
+ if(vFinish<=-2.){
+  float fromTip=(1.-uvG.x)*vBrushUV.z;
+  if(vFinish==-3. && fromTip<1. && length(vec2(1.-fromTip,uvG.y))>1.)discard;
+  if(vFinish==-4. && fromTip<.52*(1.-2.*abs(abs(uvG.y)-.5)))discard;
+  r2=0.;
+ }`;

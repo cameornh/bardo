@@ -10,7 +10,7 @@ Use the dragonlet and gnat transfer checks as precedents. Compare the same seed 
 
 ## Evidence
 
-Atlantic brief squid now visit Gulf sectors in finite seasonal cohorts. Observed squid spend local baitfish biomass, can evade an approaching observer and supply prey to Spanish mackerel. Regional transfers account for observed catches. Save restoration and migration balance have regression coverage. Local egg deposition and recruitment remain open. Attached pearls are properties of deposited pen shell valves. Pearl formation and valve production by individual shellfish remain unmodeled.
+Atlantic brief squid now visit Gulf sectors in finite seasonal cohorts. Observed squid spend local baitfish biomass, can evade an approaching observer and supply prey to Spanish mackerel. Regional transfers account for observed catches. Save restoration and migration balance have regression coverage. The squid transect now distinguishes an empty surveyed stretch from a seasonal or temperature limit, low baitfish or the interval between visits. On day 155 of seed 2187 a live school was visible with 25.3 °C water, then left within three ecological hours. Local egg deposition, channel salinity preferences and recruitment remain open. Attached pearls are properties of deposited pen shell valves. Pearl formation and valve production by individual shellfish remain unmodeled.
 
 - [Consumer transfers](TRANSFERS.md)
 - [Recovery and local extinction](RECOVERY.md)

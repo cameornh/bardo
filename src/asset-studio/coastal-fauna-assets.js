@@ -317,6 +317,11 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187, live=false) {
    const side = s > 0 ? 'r' : 'l';
    mountMark(body, `eye-${side}`, [s * 0.042, cy + 0.022, 0.114], [s * 0.72, 0.32, 0.62], UP, 0.036, 0.34, 0.02, 'fauna-eye-gloss', 'dab');
    mountMark(body, `wing-${side}`, [s * 0.034, cy + 0.048, 0.015], [s * 0.18, 0.14, -0.97], UP, 0.135, 0.52, -0.08, live?'crab-speckle-cream':'ghost-crab-shell', 'ribbon', 0.95, 0.35);
+   if(live){
+    mountMark(body, `antenna-${side}`, [s*.028,cy+.026,.126], [s*.57,.18,.80], UP,.103,.05,-.11,'racerunner-stripe','ribbon',.93,.82);
+    mountMark(body, `jaw-${side}`, [s*.024,cy+.002,.128], [s*.30,-.10,.95], UP,.040,.16,-.54,'crab-speckle-cream');
+    mountMark(body, `middle-leg-${side}`, [s*.048,cy-.012,.021], [s*.97,-.25,.02], UP,.117,.11,-.35,'racerunner-stripe');
+   }
    mountMark(body, `leg-${side}-0`, [s * 0.042, cy - 0.024, 0.055], [s * 0.86, -0.46, 0.22], UP, 0.115, 0.20, -0.22, 'racerunner-stripe', 'ribbon', 0.88, 0.60);
    mountMark(body, `leg-${side}-1`, [s * 0.052, cy - 0.024, -0.015], [s * 0.88, -0.44, -0.20], UP, 0.125, 0.20, -0.22, 'racerunner-stripe', 'ribbon', 0.88, 0.60);
   }

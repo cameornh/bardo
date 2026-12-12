@@ -1,3 +1,4 @@
+import {beachTigerBeetle} from './beach-tiger-beetle.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {aerialVeilGLSL} from './coastal-clouds.js';
 import {waterDetail} from './coastal-water-column.js';
@@ -2920,6 +2921,10 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
   }
 
   if (a.speciesId === 'tiger-beetle') {
+   if(sim.spectralWildlife && a.lifeStage!=='juvenile'){
+    beachTigerBeetle(out,a,hl,hw,ht,dens,detailMid,detailFull,pushEllipsoid,pushSegment);
+    return;
+   }
    const by = baseY + ht * 0.14;
    // Ivory-white elytra abdomen & bronze-green iridescent thorax/head
    pushEllipsoid(out, a.x - fx * hl * 0.16, by, a.z - fz * hl * 0.16, fx * hl * 0.64, 0, fz * hl * 0.64, lx * hw * 0.88, 0, lz * hw * 0.88, (ht * 0.72) / Math.max(1e-4, hw * 0.88), cB[0], cB[1], cB[2], 0.97 * dens, 0.06, uw, 0.26, 0.05, 0.0, 0.02);
@@ -2927,13 +2932,6 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
    const thorax=pushEllipsoid(out, a.x + fx * hl * 0.58, by + ht * 0.06, a.z + fz * hl * 0.58, fx * hl * 0.34, 0, fz * hl * 0.34, lx * hw * 0.68, 0, lz * hw * 0.68, 0.82, cA[0], cA[1], cA[2], 0.96 * dens, 0.06, uw, 0.22, 0.38, 0.0, 0.02);
    const adultCuticle=a.lifeStage!=='juvenile';
    if(thorax && (adultCuticle || !sim.spectralWildlife))thorax.beetleCuticle=true;
-   if(sim.spectralWildlife && adultCuticle && detailMid){
-    const head=pushEllipsoid(out,a.x+fx*hl*.89,by+ht*.1,a.z+fz*hl*.89,fx*hl*.20,0,fz*hl*.20,
-     lx*hw*.55,0,lz*hw*.55,.68,cA[0],cA[1],cA[2],.96*dens,.06,uw,.24,.23);
-    if(head)head.beetleCuticle=true;
-    for(const side of [-1,1])pushEllipsoid(out,a.x+fx*hl*.9+side*lx*hw*.43,by+ht*.24,a.z+fz*hl*.9+side*lz*hw*.43,
-     fx*hl*.13,0,fz*hl*.13,lx*hw*.18,0,lz*hw*.18,.95,.018,.021,.015,.97*dens,.06,uw,.15);
-   }
    if (detailMid) {
     const footY = baseY - ht * 0.86;
     for (const side of [-1, 1]) {
@@ -3398,7 +3396,7 @@ export class CoastalFaunaView {
      vec2 coat=vMat.z < -2.5?vec2(7.,1.):vec2(5.,.98);
      vec3 outward=faceforward(nSurf,pSurf-cameraPosition,nSurf);
      vec3 iridescent=coatSurface(lit,coat,pSurf,pSurf,outward,vec3(1.,0.,0.),sunVis);
-     lit=mix(lit,iridescent,coat.x==7.?.76:.86);
+     lit=mix(lit,iridescent,coat.x==7.?.76:.44);
     }`:''}
     if (vMat.z > 0.01) {
      vec3 sunD = normalize(sunDirection);

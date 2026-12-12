@@ -6,7 +6,7 @@ Each list runs from the earliest recorded use to the latest. Dates follow the pr
 
 | Track | Sources | Work |
 | --- | --- | --- |
-| Ecology | [118 entries](ecology/SOURCES.md) | [Backlog](ecology/BACKLOG.md) |
+| Ecology | [124 entries](ecology/SOURCES.md) | [Backlog](ecology/BACKLOG.md) |
 | Rendering and optics | [82 entries](rendering/SOURCES.md) | [Backlog](rendering/BACKLOG.md) |
 | Physics and materials | [53 entries](physics/SOURCES.md) | [Backlog](physics/BACKLOG.md) |
 | Environment, ocean and sky | [66 entries](environment/SOURCES.md) | [Backlog](environment/BACKLOG.md) |

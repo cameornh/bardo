@@ -143,6 +143,19 @@ export function catchBriefSquid(eco,request,sector){
  return bite;
 }
 
+const minimumEntryStock=.32;
+export function briefSquidSurvey(eco){
+ const route=gulfPassages['brief-squid'],cohort=eco?.migration?.['brief-squid'];
+ if(!cohort)return 'Brief squid survey is initializing.';
+ if(cohort.mass>0)return 'A squid visit is underway. No visible school in the surveyed sectors. Try another stretch of Gulf shoreline.';
+ const day=eco.season.day;
+ if(day<route.start || day>route.end)return 'Brief squid are offshore. The arrival season runs from day '+route.start+' to '+route.end+'. Current day '+Math.floor(day)+'.';
+ if(eco.waterTempC<route.temp)return 'Brief squid are offshore. Gulf water is '+eco.waterTempC.toFixed(1)+' °C. Arrivals need at least '+route.temp+' °C.';
+ if(cohort.rest>0)return 'Between squid visits. The next school can arrive in about '+Math.ceil(cohort.rest)+' ecological hours if water and baitfish remain suitable.';
+ if(eco.guilds[route.prey]<.02+minimumEntryStock*route.typical)return 'Too few baitfish for a new brief squid school.';
+ return 'Conditions allow brief squid to arrive on the next ecology update.';
+}
+
 export function advanceMigration(eco,h,{season,waterTempC}){
  for(const [id,r] of routes){
   const c=eco.migration[id];
@@ -151,7 +164,7 @@ export function advanceMigration(eco,h,{season,waterTempC}){
   const warm=season.day>=r.start && season.day<=r.end;
   c.rest=Math.max(0,c.rest-h);
   if(!c.mass){
-   if(c.rest || !warm || waterTempC<r.temp || stock<.32)continue;
+   if(c.rest || !warm || waterTempC<r.temp || stock<minimumEntryStock)continue;
    // Independent of sector creation and rendering. Stagger repeat visits.
    const variation=Math.sin((c.visits+1)*2.4+r.start);
    c.mass=r.size*Math.min(1,stock)*(.95+.18*variation);

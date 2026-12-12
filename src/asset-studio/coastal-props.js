@@ -1,3 +1,4 @@
+import {bladeVertexGLSL,bladeFragmentGLSL} from './seagrass-blades.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {aerialVeilGLSL} from './coastal-clouds.js';
 import {waterDetail,WATER_REACH} from './coastal-water-column.js';
@@ -584,9 +585,10 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
   const first=ellipsoids.length,limit=MAX_TILE_ELLIPSOIDS-24;
   if(first>=limit)return;
   const previousIndices=activeGroup?.indices.length;
-  const item=generate((x,y,z,axes,color,rough,range,root,trait)=>{
+  const item=generate((x,y,z,axes,color,rough,range,root,trait,blade)=>{
    if(pushEllipsoid(x,y,z,axes,...color,rough,range)&&trait){
     const e=ellipsoids[ellipsoids.length-1];
+    if(blade)e.blade=blade;
     e.benthic=[x-root[0],y-root[1],z-root[2],trait];
     if(Math.floor(trait)===1)e.grassRoot=root;
    }
@@ -682,7 +684,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
      activeGroup=null;
      if(rng()<.76){
       const root=[high.x,high.y,high.z];
-      colony(emit=>seaWhip(root,meanSea-.11-high.y,habitat.scour,rng,emit),high.y,substrate);
+      colony(emit=>seaWhip(root,meanSea-.11-high.y,habitat.scour,rng,emit,spectralShells),high.y,substrate);
      }
      const ledge=perches.find(p=>Math.hypot(p.x-high.x,p.z-high.z)>.20);
      if(ledge&&rng()<.61){
@@ -695,7 +697,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
    // Adjacent sites share suitability, while individual shoots and branches
    // vary within the patch. Loose red algae can lodge *inside* a grass bed.
    const placedGrass=rng()<habitat.cover*.86 &&
-    colony(emit=>meadow(land,px,pz,meanSea,habitat,rng,emit));
+    colony(emit=>meadow(land,px,pz,meanSea,habitat,rng,emit,spectralShells));
    if (placedGrass) {
     if(rng()<.08+.26*habitat.cover){
      const ax=px+(rng()-.5)*.25,az=pz+(rng()-.5)*.25,ay=land.height(ax,az);
@@ -1324,6 +1326,9 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
   // -1 living, 0 mineral or litter, 1 porous, 2 tangled wrack.
   vFinish=propColor.a>=2.?3.:propEco==1.25?2.:propColor.a<0.?1.:benthicStroke.w>=1.?-1.:0.;
   vFade=fade;
+  #ifdef LIVE_BLADES
+  ${bladeVertexGLSL}
+  #endif
   bool coated=benthicStroke.w<-.5;
   vec3 bedAxes=coated?benthicStroke.xyz:vec3(A.y,B.y,C.y);
   float bedGap=coated?-2.-benthicStroke.w:centerW.y-rootY;
@@ -1483,7 +1488,7 @@ function uploadPropRows(mesh, rows) {
   aAttr.setXYZ(idx, e.ax, e.ay, e.az);
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
   nAttr.setXYZ(idx, e.nx, e.ny, e.nz);
-  colAttr.setXYZW(idx, e.r, e.g, e.b, e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough);
+  colAttr.setXYZW(idx, e.r, e.g, e.b, e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
   ecoAttr.setX(idx, e.ecoKind ?? 0);
  }
  if (rows.length > 0) {
@@ -1587,6 +1592,9 @@ export class CoastalPropsView {
     bool closeView=vEyeLocal.w>.5;
     float r2=dot(uvG,uvG),along=0.,rayLength=1.;
     vec3 toEye=vec3(0.),closest=vec3(0.);
+    #ifdef LIVE_BLADES
+    ${bladeFragmentGLSL}
+    #endif
     if(closeView){
      rayLength=length(vRayLocal);
      toEye=-vRayLocal/rayLength;
@@ -1677,7 +1685,7 @@ export class CoastalPropsView {
    transparent: false,
    depthWrite: true,
    side: T.DoubleSide,
-   defines: view.beachDetail?{ISLAND_AERIAL:1}:{},
+   defines: {...(view.beachDetail?{ISLAND_AERIAL:1}:{}),...(view.spectralOptics?{LIVE_BLADES:1}:{})},
    vertexShader: propsVertex,
    fragmentShader: makeFrag(true)
   });
@@ -1686,7 +1694,7 @@ export class CoastalPropsView {
    transparent: true,
    depthWrite: false,
    side: T.DoubleSide,
-   defines: view.beachDetail?{ISLAND_AERIAL:1}:{},
+   defines: {...(view.beachDetail?{ISLAND_AERIAL:1}:{}),...(view.spectralOptics?{LIVE_BLADES:1}:{})},
    vertexShader: propsVertex,
    fragmentShader: makeFrag(false)
   });
@@ -1746,7 +1754,7 @@ export class CoastalPropsView {
 
  habitatView(land, origin, key){
   const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
-  const meadow=key==='meadow',nacre=key==='nacre',wanted=nacre?'pen-nacre':meadow?'seagrass-bed':'sea-whip';
+  const shoal=key==='shoal',meadow=key==='meadow',nacre=key==='nacre',wanted=shoal?'shoal-grass':nacre?'pen-nacre':meadow?'seagrass-bed':'sea-whip';
   const sea=land.climate?.seaLevelOffset??0;
   let best,score=-Infinity;
   for(let ring=0;ring<=3&&!best;ring++)for(let dz=-ring;dz<=ring;dz++)for(let dx=-ring;dx<=ring;dx++){
@@ -1759,10 +1767,12 @@ export class CoastalPropsView {
    }
   }
   if(!best)return;
-  const {x,y,z}=best,angle=best.viewAngle??.65,distance=nacre?.27:meadow?.92:Math.max(.46,best.r*4.5);
+  const {x,y,z}=best,angle=best.viewAngle??.65;
+  const distance=shoal?.32:nacre?.27:meadow?(this.view?.spectralOptics?.62:.92):
+   Math.max(.46,best.r*(this.view?.spectralOptics?3.45:4.5));
   const px=x+distance*Math.cos(angle),pz=z+distance*Math.sin(angle);
   const py=Math.max(land.height(px,pz)+.09,Math.min(sea-.18,y+distance*(nacre?.83:.43)));
-  return {position:[px,py,pz],target:[x,y+(nacre?0:meadow?.025:.04),z]};
+  return {position:[px,py,pz],target:[x,y+(shoal?-.045:nacre?0:meadow?.025:.04),z]};
  }
 
  // Sample physical grain positions regardless of which tiles the renderer drew.
@@ -2239,7 +2249,18 @@ export class CoastalPropsView {
      const reference=root.baseH+(manual?.dy??0)+(manual?root.seat??0:0)+(wash?.bedRise??0);
      root.shift=manual&&(manual.onSand||manual.held||(!manual.sleeping&&!manual.supported))?0:this.contact.height(wx,wz)-reference;
     }
-    const value=Math.fround(root.shift);
+    let offset=root.shift;
+    if(e.blade && e.grassRoot && !root.manual && !root.load){
+     // Each shoot has its own rhizome node. A bed ripple can hide a whole
+     // short blade if every shoot inherits the height of the patch center.
+     const node=e.grassRoot;
+     if(node.contactStamp!==stamp){
+      node.contactStamp=stamp;
+      node.bedOffset=this.contact.height(node[0],node[2])-node[1];
+     }
+     offset=node.bedOffset;
+    }
+    const value=Math.fround(offset);
     if(value!==shift.array[i]){shift.array[i]=value;dirty=true;}
    }
    if(dirty)shift.needsUpdate=true;
