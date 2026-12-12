@@ -24,7 +24,7 @@ const entries=[
  ['mirage','Inferior mirage','Cool air over warmer Gulf water, light wind and a low eye position bend grazing sightlines. Inspect the distorted, inverted lower image of the setting Sun. The third reference also shows how the same islands appear under other refractive conditions.','bending',['Grand Traverse Bay','Miraged solar limb','Farallon Islands in three conditions']],
  ['shimmer','Heat shimmer','Heated sand and turbulent air distort a distant dune sightline. The live view shows the motion. The aircraft reference makes the same kind of distortion especially easy to see in an exhaust plume.','shimmer',['Jet-exhaust shimmer','Warm beach in Brittany','Heat shimmer in Namibia']],
  ['scintillation','Stellar scintillation','On a clear January evening, Sirius is low over the beach. The longer turbulent path increases its fluctuations in brightness and colour. In the live view, watch the point near the centre. The other two references record the changing colours over time.','stars',['Sirius recording · still frame','Sirius colour trail','Fifteen-second Sirius exposure']],
- ['flash','Green flash','At last solar contact, dispersion and a near-surface mirage can expose a short green upper rim. This magnified view starts at that instant over relatively warm water. Move the solar hour away from contact to see it vanish.','flash',['Evolution of the solar rim','Green flash at the horizon','Inferior-mirage green flash']],
+ ['flash','Green flash','At last solar contact, dispersion and a near-surface mirage can expose a short green upper rim. This magnified view starts at that instant over warm water, with a short camera exposure (−2.15 EV) to resolve the limb. Move the solar hour away from contact to see it vanish.','flash',['Evolution of the solar rim','Green flash at the horizon','Inferior-mirage green flash']],
  ['twilight','Twilight colours','After sunset the lower atmosphere lies in shadow while higher air still receives sunlight. Face the solar azimuth to compare the warm horizon with the cooler upper sky.','twilight',['Dawn at Shelly Beach','Red twilight over water','Late twilight at sea']],
  ['rays','Crepuscular rays','A low Sun illuminates humid air through gaps in broken cloud. Alternating lit and shaded paths appear to fan from the Sun. Their contrast depends on the cloud arrangement and the amount of scattering air.','rays',['Sun over Lake Hāwea','Rays in Florida','Pearl Harbor sunset']]
 ];
@@ -57,7 +57,8 @@ async function show(){
  for(const [id,name,conditions,paper,labels] of entries){
   const article=element('article'),header=element('header');article.id=id;
   if(id==='lunarhalo'){const anchor=element('span');anchor.id='observations';gallery.append(anchor);}
-  const url='/?scene=asset-studio&test=wetland&seed=2187&photometeor='+id;
+  const beachUrl='/?scene=asset-studio&test=wetland&seed=2187&photometeor=';
+  const url=beachUrl+id;
   header.append(element('h2',name),link(url,'Open this beach view ↗'));
   article.append(header,element('p',conditions));
   const row=element('div');row.className='comparison';
@@ -72,8 +73,21 @@ async function show(){
    row.append(f);
   }
   article.append(row);
+  if(id==='mirage'){
+   const variants=element('div');variants.className='mirage-views';
+   for(const [key,title,description] of [
+    ['mirage-red','Red sunset over the Gulf','Later solar contact in hazier air, photographed at −1.8 EV.'],
+    ['mirage-land','From the Gulf toward the dunes','460 m offshore, looking back across warm water from 1.8 m above mean sea level.']
+   ]){
+    const variant=figure('/optics-references/beach/'+key+'.webp',title,description);
+    variant.caption.append(description,' · ',link(beachUrl+key,'Open this beach view ↗'));
+    variants.append(variant.f);
+   }
+   article.append(variants);
+  }
   const [title,href]=papers[paper],research=element('p');research.className='papers';
   research.append('Research · ',link(href,title));
+  if(id==='flash')research.append(' · ',link('https://aty.sdsu.edu/papers/JOSA/GF-vis.html','Young · Visual adaptation and green flashes'));
   if(id==='bishop')research.append(' · ',link('https://old.meteoros.de/bishop/bishope.htm','Pinatubo field photograph'));
   const bench=['bow','fog','corona','irisation','halo'].indexOf(id);
   const related={mirage:['thermal-mirage.html','Thermal mirage test'],flash:['studio-green-flash.html','Green flash test'],twilight:['studio-twilight.html','Twilight test']};

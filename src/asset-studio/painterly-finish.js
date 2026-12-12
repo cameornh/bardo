@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {bindHotSightline,thermalFinishGLSL} from './thermal-finish.js';
 
 const controls=[
  ['anisotropy','Anisotropic smoothing',0,100,0,'%'],['flowRadius','Smoothing radius',1,16,6,' px'],
@@ -88,7 +89,7 @@ const kuwahara=common+`
   }
   gl_FragColor=vec4(mix(base.rgb,pigment/total,strength),base.a);
  }`;
-const paint=common+`
+const paint=common+thermalFinishGLSL+`
  uniform sampler2D depthMap;
  uniform mat4 inverseProjection,cameraWorld,worldToClip;
  uniform vec2 clipPlanes;uniform float focalPixels;
@@ -147,11 +148,17 @@ const paint=common+`
   n=normalize(n);vec3 a=abs(n);
   vec3 axis=a.x>a.y&&a.x>a.z?vec3(1,0,0):a.y>a.z?vec3(0,1,0):vec3(0,0,1);
   vec3 u=axis.yzx,v=axis.zxy;
-  float level=log2(max(.000001,radius*mpp*mix(.74,1.35,smoothstep(3.,130.,z))));
+  float brushRadius=radius,paintStrength=strength;
+  #ifdef HOT_AIR_FINISH
+   float heat=hotSightline(uvScreen);
+   brushRadius+=max(0.,10.*displayPixel-radius)*heat;
+   paintStrength+=max(0.,.60-strength)*heat;
+  #endif
+  float level=log2(max(.000001,brushRadius*mpp*mix(.74,1.35,smoothstep(3.,130.,z))));
   float cell=exp2(floor(level));
   vec3 fine=layer(pos,n,u,v,axis,cell,mpp,sky,base.rgb);
   vec3 broad=layer(pos,n,u,v,axis,2.*cell,mpp,sky,base.rgb);
-  gl_FragColor=vec4(mix(base.rgb,mix(fine,broad,smoothstep(0.,1.,fract(level))),strength),base.a);
+  gl_FragColor=vec4(mix(base.rgb,mix(fine,broad,smoothstep(0.,1.,fract(level))),paintStrength),base.a);
  }`;
 const present=`varying vec2 uvScreen;uniform sampler2D image,depthMap;
  void main(){gl_FragDepth=texture2D(depthMap,uvScreen).r;gl_FragColor=texture2D(image,uvScreen);
@@ -186,8 +193,9 @@ export class PainterlyFinish{
   this.u.image.value=this.frame.texture;this.u.depthMap.value=this.frame.depthTexture;
   renderer.render(this.present,camera);
  }
- draw(renderer,camera,s,depth){
-  if(renderer.getRenderTarget()||!(s.anisotropy||s.kuwahara||s.brush))return;
+ draw(renderer,camera,s,depth,hotPaths=null){
+  const brushing=!!(s.brush||hotPaths)&&!!depth;
+  if(renderer.getRenderTarget()||!(s.anisotropy||s.kuwahara||brushing))return;
   const {x:w,y:h}=renderer.getDrawingBufferSize(this.size),u=this.u,ratio=renderer.getPixelRatio();
   if(this.image?.image.width!==w||this.image.image.height!==h){
    this.image?.dispose();this.image=new T.FramebufferTexture(w,h);
@@ -203,14 +211,15 @@ export class PainterlyFinish{
    renderer.setRenderTarget(output);renderer.render(pass,this.camera);if(output)input=output.texture;
   };
   try{
-   if(s.anisotropy||s.brush){
+   if(s.anisotropy||brushing){
     this.flow??=new T.WebGLRenderTarget(1,1,{depthBuffer:false});
     this.flow.setSize(Math.ceil(w/2),Math.ceil(h/2));u.image.value=input;
     renderer.setRenderTarget(this.flow);renderer.render(this.tensor,this.camera);u.structure.value=this.flow.texture;
    }
-   if(s.anisotropy)run(this.smooth,s.anisotropy,s.flowRadius,!s.kuwahara&&!s.brush);
-   if(s.kuwahara)run(this.kuwahara,s.kuwahara,s.sectorRadius,!s.brush);
-   if(s.brush){
+   if(s.anisotropy)run(this.smooth,s.anisotropy,s.flowRadius,!s.kuwahara&&!brushing);
+   if(s.kuwahara)run(this.kuwahara,s.kuwahara,s.sectorRadius,!brushing);
+   if(brushing){
+    bindHotSightline(this.paint,hotPaths,camera,depth,ratio);
     u.depthMap.value=depth;u.clipPlanes.value.set(camera.near,camera.far);
     u.inverseProjection.value=camera.projectionMatrixInverse;u.cameraWorld.value=camera.matrixWorld;
     u.worldToClip.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);

@@ -69,7 +69,7 @@ export const flightFragment=`
   #ifdef ISLAND_PHOTOMETEORS
    vec3 gloryLight=vec3(0.);
    if(solarDirection.y>0. && eye.y>cloudLayer.x)
-    gloryLight=5.*sunColor*glorySpectrum(ray,solarDirection,9.+2.*cloudLayer.z);
+    gloryLight=1.85*sunColor*glorySpectrum(ray,solarDirection,9.+2.*cloudLayer.z);
   #endif
   float phase=.58+.17*(1.+mu*mu)+.16/pow(max(.095,1.49-1.4*mu),1.15);
   vec3 sum=vec3(0.);float trans=1.;

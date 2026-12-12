@@ -1,3 +1,4 @@
+import {thermalFinishGLSL} from './thermal-finish.js';
 import {
  BufferGeometry, Camera, DataTexture, Float32BufferAttribute, FramebufferTexture,
  GLSL3, Mesh, NearestFilter, NoBlending, RedIntegerFormat, RGBAIntegerFormat, ShaderMaterial,
@@ -50,7 +51,7 @@ function integerTexture(data,w,h,rgba=false){
  tex.internalFormat=rgba?'RGBA32UI':'R32UI';tex.needsUpdate=true;return tex;
 }
 
-export const patchResolveShader=`
+export const patchResolveShader=thermalFinishGLSL+`
  uniform sampler2D image;
  uniform highp usampler2D rows;
  uniform float radius,tolerance;uniform bool compare;
@@ -129,7 +130,11 @@ export const patchResolveShader=`
   if(radius<=0.||(compare&&p.x<textureSize(rows,0).x/2))discard;
   uvec4 here=texelFetch(rows,p,0);
   uint receiver=here.x,receiverSize=here.w>>24u;
-  float k=min(radius,2.*sqrt(exp2(float(receiverSize)/8.)-1.));
+  float localRadius=radius;
+  #ifdef HOT_AIR_FINISH
+   localRadius=min(119.,radius+2.5*displayPixel*hotSightline(gl_FragCoord.xy/vec2(textureSize(rows,0))));
+  #endif
+  float k=min(localRadius,2.*sqrt(exp2(float(receiverSize)/8.)-1.));
   float possible=.25*k+.5;
   Site first=Site(1.e10,0u,ivec2(0)),second=first;
   gather(p,0,receiver,first,second);

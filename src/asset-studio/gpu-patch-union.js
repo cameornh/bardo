@@ -1,6 +1,7 @@
 // Each pixel is a vertex in a four-neighbor graph. Contract its connected
 // components entirely in WebGL2. The older CPU union-find is the reference.
 import * as T from 'three';
+import {bindHotSightline} from './thermal-finish.js';
 import {subpixelPatchShader} from './subpixel-patch-union.js';
 import {patchResolveShader} from './patch-union.js';
 
@@ -172,7 +173,7 @@ export class GpuPatchUnion{
   }
   this.pointGeometry.setDrawRange(0,w*h);
  }
- draw(renderer,settings){
+ draw(renderer,settings,hotPaths=null,camera=null,depth=null){
   if(!settings.radius||renderer.getRenderTarget())return;
   const {x:w,y:h}=renderer.getDrawingBufferSize(this.size),n=w*h;
   const radius=Math.min(119,(settings.radiusAtEye?.()??settings.radius)*renderer.getPixelRatio());
@@ -181,6 +182,7 @@ export class GpuPatchUnion{
     this.smallImage?.dispose();this.smallImage=new T.FramebufferTexture(w,h);
     this.smallImage.minFilter=this.smallImage.magFilter=T.NearestFilter;
    }
+   bindHotSightline(this.subpixel,hotPaths,camera,depth,renderer.getPixelRatio());
    renderer.copyFramebufferToTexture(this.smallImage);
    this.u.image.value=this.smallImage;this.u.radius.value=radius;
    this.u.tolerance.value=(settings.tolerance+.01)/255;this.u.compare.value=!!settings.compare;
@@ -188,6 +190,7 @@ export class GpuPatchUnion{
    try{renderer.render(this.subpixel,this.camera);}finally{renderer.autoClear=clear;}
    return;
   }
+  bindHotSightline(this.resolve,hotPaths,camera,depth,renderer.getPixelRatio());
   this.resize(renderer,w,h);renderer.copyFramebufferToTexture(this.image);
   const u=this.u,gl=renderer.getContext(),clear=renderer.autoClear;
   const draw=(mesh,to)=>{renderer.setRenderTarget(to);renderer.render(mesh,this.camera);};

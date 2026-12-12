@@ -501,7 +501,7 @@ export function coastalSkyMaterial(uniforms = {}) {
     float broadGlare=1.;
     #ifdef DIFFRACTING_SKY
      // In a thin diffracting veil the cloud pass supplies the forward lobe.
-     broadGlare=1.-.92*smoothstep(.12,.7,max(upperDecks.z,upperDecks.w));
+     broadGlare=(1.-.92*smoothstep(.12,.7,max(upperDecks.z,upperDecks.w)))*smoothstep(-.0145,.027,sunD.y);
     #endif
     col+=sunColor*(.28*horizonWarm+.24*pow(mu,12.)*(1.-.65*effCloud)*sunVisSky+.95*broadGlare*pow(mu,140.)*(1.-effCloud)*sunVisSky);
     float disk=smoothstep(.99968,.99990,mu)*smoothstep(-.04,.06,d.y);

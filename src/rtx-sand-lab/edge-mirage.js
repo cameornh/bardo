@@ -1,4 +1,4 @@
-import {ThermalSightlines,thermalPathGLSL,warmAir} from '../thermal-sightlines.js';
+import {ThermalSightlines,thermalPathGLSL,warmAir,liveMirageGain} from '../thermal-sightlines.js';
 import {AIR} from '../fluid-fields/model.js';
 
 // Actual sphere tracing with an adjustable finite iteration budget. No edge
@@ -7,14 +7,16 @@ export function edgeRayBudget(strength){
  return Math.round(256*Math.pow(1/16,Math.max(0,Math.min(2,strength))/2));
 }
 
-function edgeTrace(thermal){
+function edgeTrace(thermal,samplingGain=1){
+ const exponent='log2(float(uEdgeRayBudget)/256.)*sqrt(columns)*eddy';
+ const reduction=samplingGain===1?exponent:`max(vec4(-4.),${exponent}*${samplingGain.toFixed(1)})`;
  return (thermal?thermalPathGLSL:'')+`
 uniform int uEdgeRayBudget;
 float traceEdgeOpaque(vec3 o,vec3 d${thermal?',vec4 columns':''}){
  vec2 interval=uSandCount>0?sandRayInterval(o,d):vec2(1e4,-1.);
  float t=.00001,last=t;
  ${thermal?`float eddy=.84+.16*thermalEddies(o*uScale,d,96.,uClock).y;
-  vec4 reduction=256.*(1.-exp2(log2(float(uEdgeRayBudget)/256.)*sqrt(columns)*eddy));`:''}
+  vec4 reduction=256.*(1.-exp2(${reduction}));`:''}
  for(int i=0;i<256;i++){
   ${thermal?'if(float(i)>=256.-pathWarmth(reduction,t*uScale))break;':'if(i>=uEdgeRayBudget)break;'}
   vec3 p=o+d*t;
@@ -47,7 +49,7 @@ export function installEdgeMirage(draw){
  const material=draw.backgroundScene.children[0].material,source=material.fragmentShader;
  const entry='void main(){vec3 ray=rayAt(vUv);float t=traceOpaque(uEye,ray);';
  if(source.split(entry).length!==2)throw Error('Missing or ambiguous primary edge tracing hook');
- material.fragmentShader=source.replace(entry,THERMAL_EDGE_TRACE_GLSL+'\nvoid main(){vec3 ray=rayAt(vUv);vec4 path=uEdgeRayBudget==0?vec4(0):pathColumns(ray);float t=path.w<.003?traceOpaque(uEye,ray):traceEdgeOpaque(uEye,ray,path);');
+ material.fragmentShader=source.replace(entry,edgeTrace(true,liveMirageGain)+'\nvoid main(){vec3 ray=rayAt(vUv);vec4 path=uEdgeRayBudget==0?vec4(0):pathColumns(ray);float t=path.w<.003?traceOpaque(uEye,ray):traceEdgeOpaque(uEye,ray,path);');
  material.needsUpdate=true;
  let strength=1;
  return {

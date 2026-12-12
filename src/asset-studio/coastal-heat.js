@@ -1,12 +1,16 @@
-import {ThermalSightlines, thermalPathGLSL, warmAir} from '../thermal-sightlines.js';
+import {ThermalSightlines, thermalPathGLSL, warmAir, liveMirageGain} from '../thermal-sightlines.js';
 import {AIR_CAPACITY} from './material-air.js';
 
 // The coastal weather reservoir is spatially broad. Resolve the warm layer
 // touching sunlit dry dunes, cooler marine air, and heat in active material cells.
 export function duneAirWarming(dry,layer,sun){return 8*sun*dry*layer;}
+export function hotAirFraction(celsius){
+ const t=Math.max(0,Math.min(1,(celsius-30)/12));
+ return t*t*(3-2*t);
+}
 export class CoastalHeat{
- constructor(){
-  this.paths=new ThermalSightlines();
+ constructor(trackHot=false){
+  this.paths=new ThermalSightlines(trackHot);
   this.heights=new Float32Array(4096);this.xs=new Float64Array(4096);this.zs=new Float64Array(4096);
  }
  bedNode(x,z){
@@ -24,21 +28,29 @@ export class CoastalHeat{
  update(view,now){
   const garden=view.garden,land=garden.land,air=view.activePhysics?.materialWorld?.air;
   if(this.land!==land){this.land=land;this.xs.fill(NaN);this.paths.state=null;}
-  const temperature=land.climate.airTemperature,sea=view.sea?.seaLevel??land.climate.seaLevelOffset;
+  const weather=this.paths.hotTexture&&garden.weather?.mode!=='steady'?garden.weather:null;
+  const temperature=weather?.targetAirTemp??land.climate.airTemperature;
+  const sea=view.sea?.seaLevel??land.climate.seaLevelOffset;
   const sun=Math.max(0,garden.heatSunlight),eye=view.camera.position;
   const cells=air?.cells.size?air.cells:null;
   // Static views reuse the path integral. A disappearing local heat source
   // changes the state key too, so its last hot frame cannot get stuck.
-  this.paths.update(eye.x,eye.y,eye.z,now,[temperature,sea,sun,!!cells].join('/'),(x,y,z)=>{
+  this.paths.update(eye.x,eye.y,eye.z,now,[temperature,sea,sun,!!cells].join('/'),(x,y,z,probe)=>{
    if(y<sea-.1)return 0;
    const cell=cells&&cells.get(Math.floor(x)+','+Math.floor(y)+','+Math.floor(z));
    const anomaly=(cell?.heat??0)/AIR_CAPACITY;
-   if(y>sea+28)return .025*warmAir(temperature+anomaly);
+   if(y>sea+28){
+    if(probe)probe.hot=.025*hotAirFraction(temperature+anomaly);
+    return .025*warmAir(temperature+anomaly);
+   }
    const bed=this.bed(x,z),height=y-Math.max(bed,sea);
    if(height<-.25)return 0;
    const dry=Math.min(1,Math.max(0,(bed-sea)*1.6));
    const layer=Math.exp(-Math.max(0,height)/3.8);
-   return warmAir(temperature+anomaly+duneAirWarming(dry,layer,sun))*(.025+layer*(.12+.85*dry)*(.18+.82*sun));
+   const celsius=temperature+anomaly+duneAirWarming(dry,layer,sun);
+   const mixing=.025+layer*(.12+.85*dry)*(.18+.82*sun);
+   if(probe)probe.hot=hotAirFraction(celsius)*mixing;
+   return warmAir(celsius)*mixing;
   },!!cells);
  }
  dispose(){this.paths.dispose();}
@@ -59,8 +71,12 @@ export const coastalRefractionGLSL=thermalPathGLSL+`
   #ifdef ISLAND_REFRACTION
    // Two-image approximation of a turning ray over a warm surface.
    // Below the fold, progressively lower rays sample a higher source.
-   float shore=mirageShore.z+dot(mirageShore.xy,ray.xz)*min(metres,550.);
-   float thermal=max(seaMirage*(1.-smoothstep(-18.,8.,shore)),heat);
+   // A distant dune can have an almost entirely marine foreground even
+   // when the ray ends on land. Integrate the near-water part of the path.
+   float crossShore=dot(mirageShore.xy,ray.xz)*min(metres,550.);
+   vec4 shore=mirageShore.z+crossShore*vec4(.125,.375,.625,.875);
+   float waterFraction=1.-dot(smoothstep(vec4(-18.),vec4(8.),shore),vec4(.25));
+   float thermal=max(seaMirage*waterFraction,heat);
    float band=.0045*thermal;
    float elevation=ray.y;
    float inverseBranch=2.*max(0.,band-elevation)
@@ -71,6 +87,9 @@ export const coastalRefractionGLSL=thermalPathGLSL+`
   #endif
   if(heat<.003&&inverseBranch<.00001)return uv;
   vec2 warp=thermalEddies(cameraPosition,ray,metres,uHeatTime)*heat*.0027;
+  #ifdef ISLAND_REFRACTION
+   warp*=${liveMirageGain.toFixed(1)};
+  #endif
   warp+=(mat3(viewMatrix)*vec3(0.,inverseBranch,0.)).xy;
   // Convert angular deflection to UV with the actual field of view.
   vec2 offset=.5*warp/vec2(inverseProjection[0][0],inverseProjection[1][1]);

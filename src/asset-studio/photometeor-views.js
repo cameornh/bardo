@@ -17,16 +17,18 @@ const studies={
  glory:{solarHour:8.7,cloudCover:.85,relativeHumidity:.76,altitude:2200,look:'antisun',fov:24},
  bishop:{solarHour:8.6,volcanicAod:.28,look:'sun',fov:81},
  mirage:{dayOfYear:320,solarHour:17,airTemperature:13,relativeHumidity:.38,look:'sun',sunContact:.004,pitch:.4,fov:4.2},
+ 'mirage-red':{dayOfYear:320,airTemperature:13,relativeHumidity:.80,cloudCover:.19,look:'sun',sunContact:-.008,pitch:.5,fov:6,exposureEV:-1.8},
+ 'mirage-land':{dayOfYear:300,solarHour:9,airTemperature:12,relativeHumidity:.50,look:'land',offshore:460,pitch:.58,fov:6},
  shimmer:{dayOfYear:205,solarHour:13,airTemperature:36,look:'dunes',pitch:.7,fov:17},
  scintillation:{dayOfYear:12,solarHour:19.6,look:'sirius',fov:19},
- flash:{dayOfYear:320,airTemperature:13,relativeHumidity:.38,look:'sun',sunContact:solarContact+.0000525,pitch:.15,fov:4},
+ flash:{dayOfYear:320,airTemperature:13,relativeHumidity:.38,look:'sun',sunContact:solarContact+.0000525,pitch:.33,fov:3,exposureEV:-2.15},
  twilight:{dayOfYear:320,solarHour:17.58,look:'sun',pitch:8,fov:43},
  rays:{dayOfYear:320,solarHour:16.8,cloudCover:.43,relativeHumidity:.82,look:'sun',pitch:10,fov:47}
 };
 
 export function observationClimate(id,base){
  if(!Object.hasOwn(studies,id))return null;
- const {look,pitch,fov,azOffset,altitude,sunContact,...conditions}=studies[id];
+ const {look,pitch,fov,azOffset,altitude,offshore,exposureEV,sunContact,...conditions}=studies[id];
  const climate={...base,solarHour:9,dayOfYear:77,cloudCover:.04,relativeHumidity:.54,
   airTemperature:22,prevailingWindSpeed:2,...conditions};
  delete climate.lunarHours;delete climate.moonOffsetDeg;delete climate.spinOffset;
@@ -41,7 +43,7 @@ export function observationClimate(id,base){
  return climate;
 }
 export function framePhotometeor(view,id,climate){
- const {look,pitch,fov,azOffset=0,altitude}=studies[id];
+ const {look,pitch,fov,azOffset=0,altitude,offshore,exposureEV=0}=studies[id];
  const land=view.garden.land,beach=land.transectViewpoints().beach.target;
  const eye=view.camera.position;
  eye.set(beach[0],land.height(beach[0],beach[2])+1.65,beach[2]);
@@ -50,6 +52,11 @@ export function framePhotometeor(view,id,climate){
  if(look==='antisun')d.negate();
  if(look==='dunes'){
   eye.x+=10;eye.z+=20;eye.y=land.height(eye.x,eye.z)+1.2;d.set(.94,0,-.34);
+ }
+ if(offshore){
+  const shore=land.shoreDistance(eye.x,eye.z);
+  d.set(land.shoreDistance(eye.x+1,eye.z)-shore,0,land.shoreDistance(eye.x,eye.z+1)-shore).normalize();
+  eye.addScaledVector(d,-offshore);eye.y=climate.seaLevelOffset+1.8;
  }
  if(look==='sirius'){
   const a=101.287*rad,b=-16.716*rad;
@@ -60,6 +67,7 @@ export function framePhotometeor(view,id,climate){
  const az=Math.atan2(d.z,d.x)+azOffset*rad;
  const elevation=pitch===undefined?Math.asin(d.y):pitch*rad;
  d.set(Math.cos(az)*Math.cos(elevation),Math.sin(elevation),Math.sin(az)*Math.cos(elevation));
+ view.renderer.toneMappingExposure=1.05*2**exposureEV;
  view.camera.fov=fov;view.camera.updateProjectionMatrix();
  view.controls.target.copy(eye).addScaledVector(d,25);view.controls.update();
 }

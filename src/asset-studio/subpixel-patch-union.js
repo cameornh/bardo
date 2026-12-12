@@ -2,7 +2,8 @@
 // by at most k/4 pixels. Only a narrow ring of neighbors can cover this sample.
 // Estimate opposing patch boundaries locally in this regime. Larger radii
 // still use the connected-component labels and complete contour search.
-export const subpixelPatchShader = `
+import {thermalFinishGLSL} from './thermal-finish.js';
+export const subpixelPatchShader = thermalFinishGLSL+`
  uniform sampler2D image;
  uniform float radius,tolerance;
  uniform bool compare;
@@ -25,6 +26,12 @@ export const subpixelPatchShader = `
    pigment[i]=texelFetch(image,clamp(p+ring[i],ivec2(0),last),0).rgb;
    foreign[i]=difference(source.rgb,pigment[i])>tolerance;
   }
+  float k=radius;
+  #ifdef HOT_AIR_FINISH
+   // The eight-neighbour approximation resolves deformations below a
+   // pixel (the smooth-minimum displacement is at most k/4).
+   k+=min(3.75-radius,2.5*displayPixel)*hotSightline(gl_FragCoord.xy/vec2(last+1));
+  #endif
   float best=0.;vec3 nearest=source.rgb;
   for(int i=0;i<4;i++){
    if(!foreign[i])continue;
@@ -38,8 +45,8 @@ export const subpixelPatchShader = `
      if(difference(texelFetch(image,corner,0).rgb,source.rgb)<=tolerance)continue;
     }
     float d=j<4?.5:.70710678;
-    float h=max(0.,1.-(d-.5)/radius);
-    float cover=smoothstep(0.,1.,.25*radius*h*h);
+    float h=max(0.,1.-(d-.5)/k);
+    float cover=smoothstep(0.,1.,.25*k*h*h);
     if(cover>best){best=cover;nearest=pigment[i];}
    }
   }

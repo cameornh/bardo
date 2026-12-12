@@ -1,3 +1,4 @@
+import {crepuscularFragment} from './crepuscular-rays.js';
 import {coastalParticleGLSL,coastalPhaseTexture,volcanicScattering} from './coastal-photometeor-optics.js';
 import {photometeorGLSL,phaseTexture} from './photometeors.js';
 import {cloudLatitudeGLSL,curvedHeightGLSL,cloudPlaybackFragment} from './cloud-panorama.js';
@@ -355,6 +356,11 @@ ${sunDepthGLSL}
   float angle2=dot(separation,separation);
   float forwardGlow=exp(-65.*angle2);
   float aureole=exp(-95.*angle2)+2.1*exp(-1050.*angle2);
+  #ifdef ISLAND_PHOTOMETEORS
+   // Direct forward glare retreats with the visible disc. Twilight still
+   // illuminates the high air after the last refracted solar image sets.
+   aureole*=mix(.035,1.,smoothstep(-.0145,.024,solarDirection.y));
+  #endif
   vec3 lowAir=mix(vec3(.125,.062,.137),vec3(.49,.105,.037),exp(-76.*angle2));
   vec3 beamColor=mix(vec3(1.,.61,.24),vec3(1.,.14,.026),ember);
   airColor=mix(airColor,mix(lowAir,beamColor*.59,exp(-6.*up)*(.18+.77*forwardGlow)),warm);
@@ -414,7 +420,7 @@ ${sunDepthGLSL}
      vec3 bank=mix(bankLight*.44,beamColor*(.35+.42*crown),rim);
      irradiance=mix(irradiance,bank+.19*irradiance,warm*.94);
      #ifdef ISLAND_PHOTOMETEORS
-      if(gloryPath)irradiance+=2.3*gloryPhase*sunColor*exp(-tau);
+      if(gloryPath)irradiance+=.85*gloryPhase*sunColor*exp(-tau);
      #endif
      sum+=trans*frac*irradiance;
      airEnd+=t*trans*frac;hitMass+=trans*frac;
@@ -533,7 +539,7 @@ ${sunDepthGLSL}
     bool solarBeam=solarDirection.y>0.;
     vec3 opticsLight=solarBeam?sunColor:(sunColor+vec3(.25,.28,.34))*moonBeam;
     float opticMu=solarBeam?dot(ray,solarDirection):dot(ray,moonDir);
-    float ringGain=solarBeam?(deck==1?12.:24.):4.2;
+    float ringGain=solarBeam?(deck==1?5.4:24.):(deck==1?1.3:1.85);
     upperLight+=cloudOptics(opticMu,deck==1,sizeRatio)*opticsLight
      *exp(-1.15*amount*deckPath)*ringGain*smoothstep(0.,.035,sunDirection.y);
    #endif
@@ -585,23 +591,12 @@ ${sunDepthGLSL}
   #endif
   #ifdef ISLAND_PHOTOMETEORS
    float sunMu=dot(ray,solarDirection);
-   // Sunlit gaps cast parallel shafts through the hazy layer below the clouds.
-   // The shadow map already contains the integrated path through the cloud;
-   // project each air sample back to the same map used on the beach.
-   float shaftSun=smoothstep(.005,.045,solarDirection.y)*(1.-smoothstep(.17,.32,solarDirection.y));
-   if(shaftSun>.001 && eye.y<cloudLayer.x && ray.y>0. && sunMu>.6 && cloudLayer.w>.10){
-    float span=min(18.,(cloudLayer.x-eye.y)/max(.001,ray.y));
-    float stepKm=span/10.,litAirDepth=0.,throughAir=1.;
-    for(int j=0;j<10;j++){
-     vec3 p=eye+ray*(float(j)+.5)*stepKm;
-     float ext=marineAir.x*exp(-max(0.,p.y)/1.15);
-     float stepT=exp(-ext*stepKm);
-     float beam=cloudSun(p.xz-solarDirection.xz*p.y/max(.065,solarDirection.y));
-     litAirDepth+=throughAir*(1.-stepT)*beam;
-     throughAir*=stepT;
-    }
-    horizonLight+=sunColor*litAirDepth*shaftSun*(1.4+3.*pow(sunMu,8.));
-   }
+   // At grazing incidence the lowest marine air loses direct sunlight first.
+   // Leave the resolved solar limb and its dispersion to lowSunDisc.
+   float lastLight=1.-smoothstep(-.0145,.006,solarDirection.y);
+   float shadeDepth=lastLight*smoothstep(-.065,-.026,solarDirection.y)
+    *exp(-max(0.,ray.y)/.014)*smoothstep(.78,.97,sunMu);
+   horizonLight*=mix(vec3(1.),vec3(.27,.36,.54),shadeDepth);
    if(volcanicScatter>.0001&&sunMu>.42&&solarDirection.y>0.){
     float angle=degrees(acos(clamp(sunMu,-1.,1.)));
     vec3 aureole=coastalPhaseAt(angle/65.,.75);
@@ -612,7 +607,7 @@ ${sunDepthGLSL}
     float fogLength=max(0.,fogPath.y-fogPath.x);
     if(fogLength>0.){
      vec3 p=eye+ray*.5*(fogPath.x+fogPath.y);p.xz-=cloudDriftKm;
-     horizonLight+=sunColor*exp(-sunDepth(p,solarDirection))*(1.-exp(-marineAir.y*fogLength))*glorySpectrum(ray,solarDirection,8.)*air.a;
+     horizonLight+=.42*sunColor*exp(-sunDepth(p,solarDirection))*(1.-exp(-marineAir.y*fogLength))*glorySpectrum(ray,solarDirection,8.)*air.a;
     }
    }
    if(sunMu<-.48&&sunMu>-.892&&solarDirection.y>0.&&(rainOptics>.001||marineAir.y>.01)){
@@ -624,7 +619,7 @@ ${sunDepthGLSL}
      float fogDepth=marineAir.y*exp(-max(0.,drop.y)/max(.012,marineAir.z))*path;
      float rainDepth=.8*rainOptics*path;
      vec3 bow=(1.-exp(-rainDepth))*dropletBow(sunMu,0.)
-       +(1.-exp(-fogDepth))*dropletBow(sunMu,1.);
+       +.56*(1.-exp(-fogDepth))*dropletBow(sunMu,1.);
      horizonLight+=sunColor*sunlight*exp(-.24*(fogDepth+rainDepth))*bow;
     }
    }
@@ -783,7 +778,18 @@ export class CoastalCloudVolume {
     playback.older.value=playback.newer.value=this.sky.texture;playback.progress.value=1;
     this.mesh.material=this.playback;r.setRenderTarget(this.frames[0]);r.render(this.scene,this.camera);
    }
-   this.mesh.material=this.skyMaterial;r.setRenderTarget(live?this.frames[1]:this.sky);r.render(this.scene,this.camera);
+   const output=live?this.frames[1]:this.sky;
+   const shafts=u.rainOptics && (eye.y-c.seaLevel)*.001<c.base && solarY>.003 && solarY<.40 && c.cover>.12 && c.cover<.98;
+   if(shafts&&!this.shaftImage){
+    this.shaftImage=target(output.width,output.height,output.texture.type===T.HalfFloatType);
+    this.shaftMaterial=new T.ShaderMaterial({uniforms:{...u,cloudImage:{value:this.shaftImage.texture}},
+     fragmentShader:crepuscularFragment,vertexShader:vert,depthTest:false,depthWrite:false,blending:T.NoBlending});
+   }
+   if(shafts)this.shaftImage.setSize(output.width,output.height);
+   this.mesh.material=this.skyMaterial;r.setRenderTarget(shafts?this.shaftImage:output);r.render(this.scene,this.camera);
+   if(shafts){
+    this.mesh.material=this.shaftMaterial;r.setRenderTarget(output);r.render(this.scene,this.camera);
+   }
    if(live){
     this.blendDuration=animate?Math.min(elapsed,1.25):0;
     this.presented=-1;this.presentSky(time);
@@ -801,6 +807,7 @@ export class CoastalCloudVolume {
   try{r.setRenderTarget(this.sky);r.render(this.scene,this.camera);}finally{r.setRenderTarget(previous);}
  }
  dispose(){
+  this.shaftImage?.dispose();this.shaftMaterial?.dispose();
   this.playback?.dispose();for(const frame of this.frames??[])frame.dispose();
   this.mesh.geometry.dispose();this.shadowMaterial.dispose();this.skyMaterial.dispose();
   this.humidity?.dispose();this.noise?.dispose();this.sky.dispose();this.shadow.dispose();

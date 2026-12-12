@@ -658,10 +658,11 @@ export class StudioView{
  const settings=this.sceneUnionSettings;
  const union=settings&&(settings.strength>0||settings.definition>0)&&!this.renderer.getRenderTarget()
   ?(this.depthUnion??=new SceneDepthUnion(this.renderer)):null;
+ const hotPaths=this.spectralOptics&&this.garden&&!this.renderer.getRenderTarget()?this.oceanView.capture.prepareHeat(this):null;
  const paint=this.painterlySettings;
- const finish=paint&&(paint.anisotropy||paint.kuwahara||paint.brush)&&!this.renderer.getRenderTarget()
+ const finish=paint&&(paint.anisotropy||paint.kuwahara||paint.brush||hotPaths)&&!this.renderer.getRenderTarget()
   ?(this.painterlyFinish??=new PainterlyFinish()):null;
- const capture=finish&&paint.brush&&!union&&!bounce;
+ const capture=finish&&(paint.brush||hotPaths)&&!union&&!bounce;
  if(capture)finish.begin(this.renderer);
  if(union)union.begin(this.renderer);
  try{
@@ -685,14 +686,14 @@ export class StudioView{
  }else if(this.screenBlend){this.screenBlend.dispose();this.screenBlend=null;}
  this.fieldView?.draw(this.renderer,this.camera,this.activePhysics?.materialWorld,this.fieldDisplay);
  if(this.eyeScene?.children.some(o=>o.visible)){this.renderer.autoClear=false;this.renderer.render(this.eyeScene,this.camera);}
+ const finishDepth=(capture?finish.frame:union?.frame??(bounce?this.surfaceBounce.frame:null))?.depthTexture;
  if(this.patchUnionSettings?.radius&&!this.renderer.getRenderTarget()){
-  (this.patchUnion??=this.gpuPatchUnion?new GpuPatchUnion():new PatchUnion()).draw(this.renderer,this.patchUnionSettings);
+  (this.patchUnion??=this.gpuPatchUnion?new GpuPatchUnion():new PatchUnion()).draw(this.renderer,this.patchUnionSettings,hotPaths,this.camera,finishDepth);
  }else if(this.gpuPatchUnion&&this.patchUnion&&!this.patchUnionSettings?.radius){
   this.patchUnion.dispose();this.patchUnion=null;
  }
  if(finish){
-  const depthSource=capture?finish.frame:union?.frame??this.surfaceBounce?.frame;
-  finish.draw(this.renderer,this.camera,paint,depthSource?.depthTexture);
+  finish.draw(this.renderer,this.camera,paint,finishDepth,hotPaths);
  }else if(this.painterlyFinish&&!this.renderer.getRenderTarget()){
   this.painterlyFinish.dispose();this.painterlyFinish=null;
  }

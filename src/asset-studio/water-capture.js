@@ -101,6 +101,13 @@ export class WaterCapture{
   r.autoClear=prevAutoClear;
   mu.copyColor.value=null;mu.copyDepth.value=null;
  }
+ prepareHeat(view){
+  if(!view.garden||submergedEye(view,view.camera.position))return null;
+  const now=view.studioClock?.visualSeconds??performance.now()*.001;
+  this.heat??=new CoastalHeat(!!view.spectralOptics);
+  this.heat.update(view,now);
+  return this.heat.paths.hasHot?this.heat.paths.hotTexture:null;
+ }
  render(view,mirrorOnly=false){
   const {renderer:r,camera,sea}=view,u=this.u;
   this.hasFloatBuffer??=r.extensions.has('EXT_color_buffer_float');
@@ -248,8 +255,8 @@ export class WaterCapture{
   }
   if(view.garden&&!u.submerged.value){
    u.marineAir=view.garden.clouds.uniforms.marineAir;
-   if(!this.heat){
-    this.heat=new CoastalHeat();
+   if(!view.spectralOptics||!this.heat)this.prepareHeat(view);
+   if(!this.heatCopy){
     u.seaMirage={value:0};u.mirageShore={value:new THREE.Vector3()};u.uThermalPaths={value:this.heat.paths.texture};u.uHeatTime={value:0};
     this.heatCopy=new THREE.ShaderMaterial({name:'Coastal air refraction',uniforms:u,defines:{COASTAL_HEAT:1,...(view.spectralOptics?{ISLAND_REFRACTION:1}:{})},
      depthFunc:THREE.AlwaysDepth,vertexShader:this.wetCopy.vertexShader,fragmentShader:this.wetCopy.fragmentShader});
@@ -267,7 +274,7 @@ export class WaterCapture{
     const {x,z}=camera.position,land=view.garden.land,d=land.shoreDistance(x,z);
     u.mirageShore.value.set((land.shoreDistance(x+5,z)-d)/5,(land.shoreDistance(x,z+5)-d)/5,d);
    }
-   this.heat.update(view,now);u.uHeatTime.value=now;
+   u.uHeatTime.value=now;
    this.copy.material=this.heatCopy;
   }
   // The reeds sample the actual opaque and parcel depth in their overlap
