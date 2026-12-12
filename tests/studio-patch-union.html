@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Color patch smooth union</title>
+<style>
+body:has(#study){margin:16px;background:#20262a;color:#eef2f2;font:15px system-ui;height:auto;overflow:auto!important}
+#asset-studio{display:block!important;position:absolute;left:-1600px;height:auto!important}
+#asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+#asset-studio .studio-viewport{width:600px;height:350px}
+#study{max-width:1250px}figure{min-width:0}#shapes,#beach{display:grid;gap:10px;margin:12px 0}#shapes{grid-template-columns:repeat(3,1fr)}
+#beach{grid-template-columns:repeat(2,1fr)}figure{margin:0}figure canvas,figure img{width:100%;display:block}figcaption{margin:5px 0}
+#study a{color:#b6e2f3;margin-left:12px}#checks{margin:.7em 0}#check{white-space:pre-line}#study label{display:inline-flex;align-items:center;gap:8px;margin-right:16px}output{display:block;margin:.6em 0}
+</style>
+<main id="study"><label>Shape position <select id="shape"><option value="separate">Small gap</option><option value="touching">Overlapping</option><option value="far">Wide gap</option><option value="colors">Two pigments</option><option value="bands">Stepped pigments</option><option value="rotated">Rotated shapes</option><option value="slit">Narrow slit</option></select></label>
+<label>Union radius <input id="radius" type="range" min="0" max="80" value="44"><span id="value">44 px</span></label>
+<label>Adjacent color tolerance <input id="tolerance" type="range" min="0" max="64" value="12"><span id="tolValue">12 / 255</span></label>
+<span id="count"></span><section id="shapes"></section><details id="checks"><summary>Silhouette checks</summary><output id="check"></output></details>
+<button id="beachRun">Compare Shell Island</button><a href="/?scene=asset-studio&amp;test=wetland&amp;seed=2187&amp;patchRadius=18">Open the live beach with union</a><output id="report"></output><section id="beach"></section></main>
+<script type="module" src="./studio-patch-union.js"></script>
