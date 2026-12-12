@@ -218,12 +218,16 @@ export class WetlandView{
   Object.assign(this.skyUniforms,this.clouds.uniforms);
   Object.assign(this.uniforms,this.clouds.uniforms,{marineHorizon:this.skyUniforms.skyHorizon, marineZenith:this.skyUniforms.skyZenith});
   this.sky=new T.Mesh(new T.SphereGeometry(4000,32,16),coastalSkyMaterial(this.skyUniforms));
+  if(view.spectralOptics){
+   this.sky.material.defines.DIFFRACTING_SKY=1;
+   this.sky.material.uniforms.upperDecks=this.clouds.u.upperDecks;
+  }
   if(view.beachDetail){
    this.clouds.skyMaterial.defines.ISLAND_TWILIGHT=1;
    this.sky.material.defines={...this.sky.material.defines,ISLAND_HORIZON:1};
    if(view.oceanView?.uniforms?.islandHorizon)view.oceanView.uniforms.islandHorizon.value=true;
   }
-  this.starlight=new CoastalStars(this.sky,this.skyUniforms);
+  this.starlight=new CoastalStars(this.sky,this.skyUniforms,view.spectralOptics);
   this.sky.renderOrder=-1000;
   this.sky.frustumCulled=false;
   this.sky.visible=false;

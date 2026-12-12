@@ -46,14 +46,32 @@ export class CoastalHeat{
 
 export const coastalRefractionGLSL=thermalPathGLSL+`
  uniform float uHeatTime;
+ #ifdef ISLAND_REFRACTION
+ uniform float seaMirage;
+ uniform vec3 mirageShore; // local inland gradient and signed shore distance
+ #endif
  vec2 coastalHeatUv(vec2 uv){
   float d=min(texture2D(sceneDepth,uv).r,texture2D(bulkDepth,uv).r);
   vec3 at=viewPoint(uv,d);float metres=length(at);
   if(metres<=10.)return uv;
   vec3 ray=normalize(at*mat3(viewMatrix));
   float heat=pathWarmth(pathColumns(ray),metres)*smoothstep(10.,30.,metres);
-  if(heat<.003)return uv;
+  #ifdef ISLAND_REFRACTION
+   // Two-image approximation of a turning ray over a warm surface.
+   // Below the fold, progressively lower rays sample a higher source.
+   float shore=mirageShore.z+dot(mirageShore.xy,ray.xz)*min(metres,550.);
+   float thermal=max(seaMirage*(1.-smoothstep(-18.,8.,shore)),heat);
+   float band=.0045*thermal;
+   float elevation=ray.y;
+   float inverseBranch=2.*max(0.,band-elevation)
+     *smoothstep(-.012,-.002,elevation)*(1.-smoothstep(0.,.004,elevation-band))
+     *smoothstep(50.,220.,metres)*smoothstep(.04,.35,thermal);
+  #else
+   float inverseBranch=0.;
+  #endif
+  if(heat<.003&&inverseBranch<.00001)return uv;
   vec2 warp=thermalEddies(cameraPosition,ray,metres,uHeatTime)*heat*.0027;
+  warp+=(mat3(viewMatrix)*vec3(0.,inverseBranch,0.)).xy;
   // Convert angular deflection to UV with the actual field of view.
   vec2 offset=.5*warp/vec2(inverseProjection[0][0],inverseProjection[1][1]);
   vec2 halfPixel=.5/viewport;

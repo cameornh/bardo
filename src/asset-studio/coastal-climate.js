@@ -47,6 +47,10 @@ const CLIMATE_RANGES = [
  ['precipitation', 0.05, 5],
  ['seaLevelOffset', -1.5, 2.5],
  ['cloudCover', 0, 1],
+ ['volcanicAod', 0, .5],
+ ['showerMmHr', 0, 30],
+ ['middleCover', 0, 1],
+ ['iceCover', 0, 1],
  ['surfacePressure', 940, 1045],
  ['prevailingWindSpeed', 0, 100],
  ['prevailingWindHeading', -180, 180]
@@ -470,6 +474,9 @@ export function coastalSkyMaterial(uniforms = {}) {
   fragmentShader: `
    uniform vec3 sunDirection,sunColor,skyZenith,skyHorizon,hazeColor,lightningDir;
    uniform vec4 stormParams;
+   #ifdef DIFFRACTING_SKY
+   uniform vec4 upperDecks;
+   #endif
    uniform vec2 cloudDrift;
    uniform float cloudCover,lightningFlash;
    varying vec3 worldDir;
@@ -491,8 +498,17 @@ export function coastalSkyMaterial(uniforms = {}) {
     float mu=max(0.,dot(d,sunD));
     float sunVisSky=(1.-stormDark*.82*(1.-eyeHole))*(1.-fogDens*.75);
     float horizonWarm=pow(1.-up,4.)*pow(mu,2.2)*(1.-.5*effCloud)*sunVisSky;
-    col+=sunColor*(.28*horizonWarm+.24*pow(mu,12.)*(1.-.65*effCloud)*sunVisSky+.95*pow(mu,140.)*(1.-effCloud)*sunVisSky);
+    float broadGlare=1.;
+    #ifdef DIFFRACTING_SKY
+     // In a thin diffracting veil the cloud pass supplies the forward lobe.
+     broadGlare=1.-.92*smoothstep(.12,.7,max(upperDecks.z,upperDecks.w));
+    #endif
+    col+=sunColor*(.28*horizonWarm+.24*pow(mu,12.)*(1.-.65*effCloud)*sunVisSky+.95*broadGlare*pow(mu,140.)*(1.-effCloud)*sunVisSky);
     float disk=smoothstep(.99968,.99990,mu)*smoothstep(-.04,.06,d.y);
+    #ifdef DIFFRACTING_SKY
+     float discEdge=clamp(fwidth(mu),.0000003,.000012);
+     disk=smoothstep(.9999892-discEdge,.9999892+discEdge,mu)*smoothstep(-.04,.06,d.y);
+    #endif
     col+=sunColor*disk*5.5;
 
     if(d.y>0.&&moonParams.z>.001)col+=galaxy(d)*moonParams.z;

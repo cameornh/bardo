@@ -463,8 +463,8 @@ export class CoastalWeatherSim {
    this.cloudCover = c.cloudCover;
    this.pressureHpa = c.surfacePressure;
    this.barometricSurgeM = clamp((1013.25-this.pressureHpa)*.010,-.14,.95);
-   this.rainRateMmHr = 0;
-   this.rainIntensity = 0;
+   this.rainRateMmHr = clamp(c.showerMmHr ?? 0, 0, 30);
+   this.rainIntensity = Math.pow(this.rainRateMmHr / 98, 1 / 1.35);
    this.stormDarkness = 0;
    this.fogDensity = 0;
    this.eyeClarity = 0;
@@ -473,7 +473,7 @@ export class CoastalWeatherSim {
    this.targetRH = c.relativeHumidity;
    // Wet sand drains & dries smoothly via sand permeability + VPD if returning from a storm
    const dryingRate = 0.055 * clamp(0.6 + 0.04 * c.airTemperature + 0.04 * this.windSpeed, 0.4, 2.2);
-   this.surfaceWetness = clamp(this.surfaceWetness - dryingRate * dt, 0, 1);
+   this.surfaceWetness = clamp(this.surfaceWetness + (this.rainIntensity * .18 - dryingRate) * dt, 0, 1);
    this.cloudDriftX += this.wx * dt * 0.22;
    this.cloudDriftZ += this.wz * dt * 0.22;
    this.visibilityM = clamp(15000 - 3500 * this.cloudCover, 4000, 16000);

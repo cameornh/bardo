@@ -250,11 +250,23 @@ export class WaterCapture{
    u.marineAir=view.garden.clouds.uniforms.marineAir;
    if(!this.heat){
     this.heat=new CoastalHeat();
-    u.uThermalPaths={value:this.heat.paths.texture};u.uHeatTime={value:0};
-    this.heatCopy=new THREE.ShaderMaterial({name:'Coastal air refraction',uniforms:u,defines:{COASTAL_HEAT:1},
+    u.seaMirage={value:0};u.mirageShore={value:new THREE.Vector3()};u.uThermalPaths={value:this.heat.paths.texture};u.uHeatTime={value:0};
+    this.heatCopy=new THREE.ShaderMaterial({name:'Coastal air refraction',uniforms:u,defines:{COASTAL_HEAT:1,...(view.spectralOptics?{ISLAND_REFRACTION:1}:{})},
      depthFunc:THREE.AlwaysDepth,vertexShader:this.wetCopy.vertexShader,fragmentShader:this.wetCopy.fragmentShader});
    }
    const now=view.studioClock?.visualSeconds??performance.now()*.001;
+   const column=view.garden.clouds.column,climate=view.garden.airClimate?.climate;
+   const weather=view.garden.weather?.mode==='steady'?null:view.garden.weather;
+   const airTemp=weather?.targetAirTemp??climate?.airTemperature;
+   u.seaMirage.value=view.spectralOptics&&column&&climate?THREE.MathUtils.smoothstep(column.sst-airTemp,.5,5)
+    *(1-THREE.MathUtils.smoothstep(weather?.windSpeed??climate.prevailingWindSpeed,3,10))
+    *(1-view.garden.clouds.uniforms.marineFlash.value)
+    *(1-THREE.MathUtils.smoothstep(camera.position.y-column.seaLevel,3,16))
+    *(1-THREE.MathUtils.smoothstep(view.garden.land.shoreDistance(camera.position.x,camera.position.z),0,40)):0;
+   if(u.seaMirage.value>.001){
+    const {x,z}=camera.position,land=view.garden.land,d=land.shoreDistance(x,z);
+    u.mirageShore.value.set((land.shoreDistance(x+5,z)-d)/5,(land.shoreDistance(x,z+5)-d)/5,d);
+   }
    this.heat.update(view,now);u.uHeatTime.value=now;
    this.copy.material=this.heatCopy;
   }
@@ -323,7 +335,7 @@ export class WaterCapture{
    if(sea)r.render(ocean.effectsScene,camera);
    if(flight){
     if(!this.flightCopy)this.flightCopy=new THREE.ShaderMaterial({
-     name:'Cloud sight paths',defines:view.beachDetail?{ISLAND_TWILIGHT:1}:{},depthFunc:THREE.AlwaysDepth,blending:THREE.NoBlending,
+     name:'Cloud sight paths',defines:{...(view.beachDetail?{ISLAND_TWILIGHT:1}:{}),...(view.beachDetail&&view.spectralOptics?{ISLAND_PHOTOMETEORS:1}:{})},depthFunc:THREE.AlwaysDepth,blending:THREE.NoBlending,
      uniforms:{...clouds.u,viewport:u.viewport,inverseProjection:u.inverseProjection,studioHeadlamp:u.studioHeadlamp,
       image:{value:target.texture},depthMap:{value:target.depthTexture}},
      vertexShader:this.wetCopy.vertexShader,fragmentShader:flightFragment});

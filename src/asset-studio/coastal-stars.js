@@ -68,6 +68,10 @@ const vertexShader=`
   vec4 clip=projectionMatrix*vec4(d,0.);
   clip.xy+=offset*2./pixels*clip.w;clip.z=.9999*clip.w;gl_Position=clip;
   light=mix(vec3(1.),hue,.62)*vis*night*(1.+pulse)*min(2.,.058*exp2(.68*(5.-mag)));
+  #ifdef CHROMATIC_SCINTILLATION
+   float colorPulse=scint*smoothstep(1.5,7.,air)*(sin(11.7*t+seed)+.47*sin(18.8*t-seed));
+   light*=vec3(1.+colorPulse,1.,1.-colorPulse);
+  #endif
  }`;
 const fragmentShader=`
  varying vec2 q;
@@ -97,9 +101,10 @@ function points(count,u,planet){
  return mesh;
 }
 export class CoastalStars{
- constructor(sky,u){
+ constructor(sky,u,chromatic=false){
   this.u={...u,pixels:{value:new T.Vector2()},night:{value:0},seconds:{value:0}};
   this.stars=points(stars.length,this.u,0);
+  if(chromatic)this.stars.material.defines={CHROMATIC_SCINTILLATION:1};
   this.planets=points(Object.keys(planets).length,this.u,1);
   const a=this.stars.geometry.attributes;
   stars.forEach(([ra,dec,mag,bv],i)=>{

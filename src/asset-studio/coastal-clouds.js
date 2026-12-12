@@ -1,3 +1,4 @@
+import {coastalParticleGLSL,coastalPhaseTexture,volcanicScattering} from './coastal-photometeor-optics.js';
 import {photometeorGLSL,phaseTexture} from './photometeors.js';
 import {cloudLatitudeGLSL,curvedHeightGLSL,cloudPlaybackFragment} from './cloud-panorama.js';
 import {twilightGLSL,twilightProfile} from './coastal-twilight.js';
@@ -12,16 +13,18 @@ export const densityGLSL=`
  uniform vec4 cloudLayer; // base, depth, convective fraction, cover
  uniform float cloudExtinction;
  uniform vec4 upperDecks; // middle and ice height (km), middle and ice cover
+ uniform float sheetCoverage;
+ float sheetFill(float cover){return sheetCoverage*.20*clamp((cover-.55)/.4,0.,1.);}
  float middleDeck(vec2 q){
   float n=.64*texture(cloudNoise,vec3(q.x,.25,q.x-q.y)).r+.36*texture(cloudNoise,vec3(2.*q.x+q.y,.57,q.y)).g;
-  return upperDecks.z*smoothstep(.42,.74,n);
+  return upperDecks.z*smoothstep(.42,.74,n+sheetFill(upperDecks.z));
  }
  float iceVeil(vec2 q){
   float u=q.x+2.*q.y+.42*(texture(cloudNoise,vec3(q.x,.31,q.y)).r-.5);
   float n=.55*texture(cloudNoise,vec3(u,.73,q.y)).r+.30*texture(cloudNoise,vec3(u,.41,q.y)).g
           +.15*texture(cloudNoise,vec3(2.*u,.62,q.y)).b;
   n=mix(n,texture(cloudNoise,vec3(q.x,.17,q.y)).r,.28);
-  return upperDecks.w*smoothstep(.44,.65,n);
+  return upperDecks.w*smoothstep(.44,.65,n+sheetFill(upperDecks.w));
  }
  float columnDensity(vec3 p,vec4 layer){
   float h=(p.y-layer.x)/layer.y;
@@ -208,6 +211,8 @@ export const sunDepthGLSL=` float sunDepth(vec3 p,vec3 lightDir){
 const skyFragment=`varying vec2 coord;
  #ifdef ISLAND_PHOTOMETEORS
  ${photometeorGLSL}
+ ${coastalParticleGLSL}
+ uniform vec4 moonParams;uniform vec3 moonDir;
  uniform float rainOptics;
  #endif
  ${cloudLatitudeGLSL}
@@ -262,6 +267,13 @@ ${sunDepthGLSL}
    end=min(min(24.,groundRange),max(0.,(eye.y+.046-cloudLayer.x)/(-ray.y)));
   }
   vec3 sum=vec3(0.);float trans=1.,airEnd=0.,hitMass=0.;
+  #ifdef ISLAND_PHOTOMETEORS
+   float solarDot=dot(ray,solarDirection);
+   // A liquid bank behind the observer's shadow can return a glory.
+   // Only intercepted, sunlit cloud contributes as the ray marches.
+   bool gloryPath=solarDot<-.975 && solarDirection.y>0. && eye.y>cloudLayer.x;
+   vec3 gloryPhase=gloryPath?glorySpectrum(ray,solarDirection,9.+2.*cloudLayer.z):vec3(0.);
+  #endif
   float light=smoothstep(-.075,.15,sunDirection.y);
   float mu=dot(ray,sunDirection);
   // At night the surface illuminant tracks the moon, including phase and elevation.
@@ -275,6 +287,9 @@ ${sunDepthGLSL}
    float corona=lunar*exp(-64.*max(0.,1.-moonMu));
   #else
   float corona=lunar*exp(-64.*max(0.,1.-mu));
+  #endif
+  #ifdef ISLAND_PHOTOMETEORS
+   corona*=1.-.80*smoothstep(.15,.75,upperDecks.z);
   #endif
   vec3 silver=vec3(.29,.53,.94)*corona;
   float solarBand=(solarDirection.y+.026)/.083;
@@ -398,6 +413,9 @@ ${sunDepthGLSL}
      float rim=exp(-.78*tau)*smoothstep(-.024,.012,solarDirection.y+.016*crown);
      vec3 bank=mix(bankLight*.44,beamColor*(.35+.42*crown),rim);
      irradiance=mix(irradiance,bank+.19*irradiance,warm*.94);
+     #ifdef ISLAND_PHOTOMETEORS
+      if(gloryPath)irradiance+=2.3*gloryPhase*sunColor*exp(-tau);
+     #endif
      sum+=trans*frac*irradiance;
      airEnd+=t*trans*frac;hitMass+=trans*frac;
      trans*=1.-frac;if(trans<.008)break;
@@ -499,9 +517,25 @@ ${sunDepthGLSL}
    #ifdef ISLAND_PHOTOMETEORS
     // A thin deck transmits direct light. The local condensate changes the
     // effective drop size and bends corona fringes into cloud irisations.
-    float sizeRatio=.46+1.42*amount;
-    upperLight+=cloudOptics(dot(ray,sunDirection),deck==1,sizeRatio)*sunColor
-     *exp(-2.6*amount*deckPath)*2.6*smoothstep(0.,.035,sunDirection.y);
+    // A fresh thin fringe has smaller particles than the cloudy interior.
+    float sizeRatio=.62+2.35*amount;
+    if(deck==0){
+     // The active growth zone and older droplets have different sizes
+     // across just a few hundred metres along a forming cloud edge.
+     float growth=texture(cloudNoise,vec3(q.x*4.,.43,q.y*4.)).g;
+     sizeRatio*=mix(.66,1.38,smoothstep(.24,.74,growth));
+     // A widespread, stratiform liquid sheet has less spatial variation.
+     sizeRatio=mix(sizeRatio,1.,smoothstep(.74,.98,upperDecks.z)*(1.-smoothstep(.6,.95,cloudLayer.z)));
+    }
+    // The coastal key follows the Moon at night. Account for visual
+    // adaptation while retaining phase, elevation and beam extinction.
+    float moonBeam=lunar*moonParams.x*smoothstep(.0,.12,moonDir.y);
+    bool solarBeam=solarDirection.y>0.;
+    vec3 opticsLight=solarBeam?sunColor:(sunColor+vec3(.25,.28,.34))*moonBeam;
+    float opticMu=solarBeam?dot(ray,solarDirection):dot(ray,moonDir);
+    float ringGain=solarBeam?(deck==1?12.:24.):4.2;
+    upperLight+=cloudOptics(opticMu,deck==1,sizeRatio)*opticsLight
+     *exp(-1.15*amount*deckPath)*ringGain*smoothstep(0.,.035,sunDirection.y);
    #endif
    sum+=trans*opacity*upperLight;trans*=1.-opacity;
   }
@@ -551,6 +585,36 @@ ${sunDepthGLSL}
   #endif
   #ifdef ISLAND_PHOTOMETEORS
    float sunMu=dot(ray,solarDirection);
+   // Sunlit gaps cast parallel shafts through the hazy layer below the clouds.
+   // The shadow map already contains the integrated path through the cloud;
+   // project each air sample back to the same map used on the beach.
+   float shaftSun=smoothstep(.005,.045,solarDirection.y)*(1.-smoothstep(.17,.32,solarDirection.y));
+   if(shaftSun>.001 && eye.y<cloudLayer.x && ray.y>0. && sunMu>.6 && cloudLayer.w>.10){
+    float span=min(18.,(cloudLayer.x-eye.y)/max(.001,ray.y));
+    float stepKm=span/10.,litAirDepth=0.,throughAir=1.;
+    for(int j=0;j<10;j++){
+     vec3 p=eye+ray*(float(j)+.5)*stepKm;
+     float ext=marineAir.x*exp(-max(0.,p.y)/1.15);
+     float stepT=exp(-ext*stepKm);
+     float beam=cloudSun(p.xz-solarDirection.xz*p.y/max(.065,solarDirection.y));
+     litAirDepth+=throughAir*(1.-stepT)*beam;
+     throughAir*=stepT;
+    }
+    horizonLight+=sunColor*litAirDepth*shaftSun*(1.4+3.*pow(sunMu,8.));
+   }
+   if(volcanicScatter>.0001&&sunMu>.42&&solarDirection.y>0.){
+    float angle=degrees(acos(clamp(sunMu,-1.,1.)));
+    vec3 aureole=coastalPhaseAt(angle/65.,.75);
+    horizonLight+=trans*air.a*volcanicScatter*sunColor*3.5*aureole;
+   }
+   if(sunMu<-.975&&marineAir.y>.01&&solarDirection.y>0.&&eye.y>marineAir.z*.4){
+    vec2 fogPath=curvedBand(eye.y,ray.y,0.,marineAir.z,0.,min(groundRange,4.));
+    float fogLength=max(0.,fogPath.y-fogPath.x);
+    if(fogLength>0.){
+     vec3 p=eye+ray*.5*(fogPath.x+fogPath.y);p.xz-=cloudDriftKm;
+     horizonLight+=sunColor*exp(-sunDepth(p,solarDirection))*(1.-exp(-marineAir.y*fogLength))*glorySpectrum(ray,solarDirection,8.)*air.a;
+    }
+   }
    if(sunMu<-.48&&sunMu>-.892&&solarDirection.y>0.&&(rainOptics>.001||marineAir.y>.01)){
     vec2 rainPath=curvedBand(eye.y,ray.y,0.,cloudLayer.x,0.,min(groundRange,4.));
     float path=max(0.,rainPath.y-rainPath.x);
@@ -583,7 +647,7 @@ export class CoastalCloudVolume {
   this.uniforms={cloudBelow:{value:0},moonDir:sky.moonDir,moonParams:sky.moonParams,marineSun:sky.sunDirection,marineFlash:{value:0},cloudProjection:receivers.cloudProjection??{value:new T.Vector4()},marineSkyShift:{value:new T.Vector2()},marineSky:{value:this.sky.texture},marineShadow:receivers.marineShadow??{value:null},
    cloudDriftKm:receivers.cloudDriftKm??{value:new T.Vector2()},marineAir:{value:new T.Vector4()}};
   this.uniforms.marineShadow.value=this.shadow.texture;
-  this.u={twilightProfile:{value:new T.Vector4()},...sky,...this.uniforms,sunDirection:receivers.sunDirection,sunColor:receivers.sunColor,
+  this.u={sheetCoverage:{value:0},twilightProfile:{value:new T.Vector4()},...sky,...this.uniforms,sunDirection:receivers.sunDirection,sunColor:receivers.sunColor,
    solarDirection:sky.sunDirection,upperDecks:{value:new T.Vector4()},solarDaylight:{value:0},skyEyeKm:{value:new T.Vector3()},cloudLayer:{value:new T.Vector4()},
    humidityMap:{value:null},regionalWeather:{value:new T.Vector4()},cloudExtinction:{value:0},cloudNoise:{value:null}};
   this.shadowMaterial=new T.ShaderMaterial({name:'Marine cloud sunlight',uniforms:this.u,vertexShader:vert,fragmentShader:shadowFragment});
@@ -595,13 +659,17 @@ export class CoastalCloudVolume {
  enablePhotometeors(){
   this.skyMaterial.defines.ISLAND_PHOTOMETEORS=1;
   this.u.phaseOptics={value:phaseTexture()};this.u.rainOptics={value:0};
+  this.u.coastalPhase={value:coastalPhaseTexture()};this.u.volcanicScatter={value:0};
   this.skyMaterial.needsUpdate=true;
  }
  update(land,atmosphere,wind,weather,time,eye,seaLevel,cycling=false){
   if(!atmosphere)return;
   const u=this.u;
   const active=weather?.mode==='steady'?null:weather;
-  if(u.rainOptics)u.rainOptics.value=active?.rainIntensity??0;
+  if(u.rainOptics){
+   u.rainOptics.value=active?.rainIntensity??Math.min(1,(atmosphere.climate.showerMmHr??0)/12);
+   u.volcanicScatter.value=volcanicScattering(atmosphere.climate.volcanicAod);
+  }
   const speed=active?.windSpeed??wind?.speed??0;
   const angle=(wind?.heading??atmosphere.climate.prevailingWindHeading)*Math.PI/180;
   // The weather clock continues while the rigid-body preview is idle.
@@ -634,6 +702,7 @@ export class CoastalCloudVolume {
   const solarY=atmosphere.solar.sunDirection[1], light=u.sunDirection.value;
   u.solarDaylight.value=Math.max(0,Math.min(1,(solarY+.075)/.225));
   const c=coastalAirColumn(atmosphere.climate,solarY,speed,weather,atmosphere.season?.waterTempC);
+  u.sheetCoverage.value=c.sheetCoverage?1:0;
   if(Number.isFinite(seaLevel))c.seaLevel=seaLevel;
   this.column=c;
   if(changedSeed || !cycling)this.previousSolarY=solarY;
@@ -654,12 +723,12 @@ export class CoastalCloudVolume {
   const resized=mapHeight!==this.sky.height;
   const sy=Math.max(.065,light.y);
   u.cloudProjection.value.set(light.x/sy,light.z/sy,c.seaLevel,1);
-  const shadowKey=[c.base,c.depth,c.convective,c.cover,c.extinction,c.middleHeight,c.iceHeight,c.middleCover,c.iceCover,...light.toArray()].map(x=>Math.round(x*500)).join('/');
+  const shadowKey=[u.sheetCoverage.value,c.base,c.depth,c.convective,c.cover,c.extinction,c.middleHeight,c.iceHeight,c.middleCover,c.iceCover,...light.toArray()].map(x=>Math.round(x*500)).join('/');
   const updateShadow=changedSeed||shadowKey!==this.shadowKey;
   const profile=this.skyMaterial.defines.ISLAND_TWILIGHT
    ?twilightProfile(Math.sin(atmosphere.solar.elevationDeg*Math.PI/180),(eye.y-c.seaLevel)*.001,c.haze)
    :[];
-  const key=[u.rainOptics?.value??0,...profile,...c.regional,...u.solarDirection.value.toArray(),u.solarDaylight.value,c.base,c.depth,c.convective,c.cover,c.extinction,c.haze,c.fog,c.fogHeight,c.seaLevel,
+  const key=[u.rainOptics?.value??0,u.volcanicScatter?.value??0,u.moonParams?.value.x??0,...profile,...c.regional,...u.solarDirection.value.toArray(),u.solarDaylight.value,c.base,c.depth,c.convective,c.cover,c.extinction,c.haze,c.fog,c.fogHeight,c.seaLevel,
    ...u.sunDirection.value.toArray(),...u.sunColor.value.toArray(),...u.skyHorizon.value.toArray(),...u.skyZenith.value.toArray()].map(x=>Math.round(x*120)).join('/');
   // Never translate the dome as if it were overhead once inside it.
   const flying=eye.y-c.seaLevel>=1000*c.base-20;

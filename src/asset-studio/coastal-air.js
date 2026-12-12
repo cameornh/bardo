@@ -30,7 +30,7 @@ export function coastalAirColumn(c, solarElevation, windSpeed, weather, seaTempe
  const dewPoint = 243.04*gamma/(17.625-gamma);
  const sst = seaTemperature ?? 22.5 + 6.5*Math.cos(2*Math.PI*(c.dayOfYear-225)/365);
  const frontal = unit((1013.25-(liveWeather?.pressureHpa ?? c.surfacePressure ?? 1013.25))/21);
- const rain = unit((weather?.rainRateMmHr ?? 0)/12);
+ const rain = unit((liveWeather?.rainRateMmHr ?? c.showerMmHr ?? weather?.rainRateMmHr ?? 0)/12);
  // Marine cold-air overturning and moist daytime convection are distinct.
  const warm = unit((sst-17)/11);
  const convective = unit(.14 + .043*(sst-t) + (.16+.54*warm*rh)*Math.max(0,solarElevation)
@@ -44,9 +44,10 @@ export function coastalAirColumn(c, solarElevation, windSpeed, weather, seaTempe
  const fog = unit(Math.max(advectionFog,radiationFog,weather?.fogDensity ?? 0));
  const middleHeight=Math.max(3.3,base+depth+.35);
  const iceHeight=Math.max(7.6,middleHeight+2.7);
- const middleCover=cover*unit(.15+.32*(1-warm)+.48*frontal+.19*rain+.25*rh);
- const iceCover=cover*unit(.33+.55*convective+.34*frontal);
- return evolveCloudColumn({dewPoint,sst,base,depth,convective,cover,middleHeight,iceHeight,middleCover,iceCover,
+ const middleCover=(!liveWeather?c.middleCover:null)??cover*unit(.15+.32*(1-warm)+.48*frontal+.19*rain+.25*rh);
+ const iceCover=(!liveWeather?c.iceCover:null)??cover*unit(.33+.55*convective+.34*frontal);
+ const sheetCoverage=!liveWeather && (c.iceCover!==undefined || c.middleCover!==undefined);
+ return evolveCloudColumn({sheetCoverage,dewPoint,sst,base,depth,convective,cover,middleHeight,iceHeight,middleCover,iceCover,
   regional:horizonWeather(weather,rh,warm,liveWeather?cover:c.cloudCover),
   haze:.010+.071*rh**4+.07*rain,
   fog:9*fog*fog, fogHeight:.018+.095*fog+.004*Math.min(15,windSpeed),
@@ -134,8 +135,10 @@ function upperDeck(data,c,x,z,ice){
  const u=ice ? x+2*z+.42*(sample(x,.31,z,0)-.5) : 0;
  const shape=ice?.72*(.55*sample(u,.73,z,0)+.30*sample(u,.41,z,1)+.15*sample(2*u,.62,z,2))+.28*sample(x,.17,z,0)
   :.64*sample(x,.25,x-z,0)+.36*sample(2*x+z,.57,z,1);
- const f=unit((shape-(ice?.44:.42))/(ice?.21:.32));
- return (ice?c.iceCover:c.middleCover)*f*f*(3-2*f);
+ const cover=ice?c.iceCover:c.middleCover;
+ const fill=c.sheetCoverage ? .2*unit((cover-.55)/.4) : 0;
+ const f=unit((shape+fill-(ice?.44:.42))/(ice?.21:.32));
+ return cover*f*f*(3-2*f);
 }
 
 // Inferior mirage over warm water. The geometric solar centre at last

@@ -1,4 +1,5 @@
 import {densityGLSL,sunDepthGLSL} from './coastal-clouds.js';
+import {coastalParticleGLSL} from './coastal-photometeor-optics.js';
 import {CLOUD_PERIOD} from './coastal-air.js';
 import {cloudLatitudeGLSL} from './cloud-panorama.js';
 
@@ -23,6 +24,9 @@ export const flightFragment=`
  ${cloudLatitudeGLSL}
  uniform sampler2D marineSky;
  uniform vec4 twilightProfile;uniform vec3 solarDirection;
+ #endif
+ #ifdef ISLAND_PHOTOMETEORS
+ ${coastalParticleGLSL}
  #endif
  ${densityGLSL}
  ${sunDepthGLSL}
@@ -62,6 +66,11 @@ export const flightFragment=`
    if(d>=1.)skyWeight=mix(skyWeight,1.,cloudBelow);
   #endif
   float mu=dot(ray,sunDirection);
+  #ifdef ISLAND_PHOTOMETEORS
+   vec3 gloryLight=vec3(0.);
+   if(solarDirection.y>0. && eye.y>cloudLayer.x)
+    gloryLight=5.*sunColor*glorySpectrum(ray,solarDirection,9.+2.*cloudLayer.z);
+  #endif
   float phase=.58+.17*(1.+mu*mu)+.16/pow(max(.095,1.49-1.4*mu),1.15);
   vec3 sum=vec3(0.);float trans=1.;
   if(skyWeight<1.&&cloudLayer.w>0.){
@@ -105,6 +114,9 @@ export const flightFragment=`
       // Twilight skylight reaches exposed crowns before shaded cores.
       float openTop=exp(-cloudExtinction*rho*max(0.,cloudLayer.x+.76*cloudLayer.y-p.y));
       lit=mix(lit,(skyZenith+vec3(.012,.025,.068))*(.035+.63*openTop),dusk);
+     #endif
+     #ifdef ISLAND_PHOTOMETEORS
+      lit+=gloryLight*exp(-tau);
      #endif
      sum+=trans*f*mix(lit,fill,1.-exp(-marineAir.x*t));
      trans*=1.-f;if(trans<.008)break;

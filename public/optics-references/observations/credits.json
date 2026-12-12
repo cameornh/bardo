@@ -1,0 +1,242 @@
+{
+  "bow-2": {
+    "file": "/optics-references/observations/bow-2.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Seattle_Double_Rainbow.jpg",
+    "author": "Tom Harpel from Seattle, Washington, United States",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "title": "Seattle Double Rainbow.jpg"
+  },
+  "bow-3": {
+    "file": "/optics-references/observations/bow-3.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Tworainbows_kyiv_04jul2006.jpg",
+    "author": "Oksana sh (attributed)",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "title": "Tworainbows kyiv 04jul2006.jpg"
+  },
+  "fog-2": {
+    "file": "/optics-references/observations/fog-2.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Fogbow_in_Florida.jpg",
+    "author": "John usmc",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Fogbow in Florida.jpg"
+  },
+  "fog-3": {
+    "file": "/optics-references/observations/fog-3.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:360_degrees_fogbow.jpg",
+    "author": "Brocken Inaglory",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "360 degrees fogbow.jpg"
+  },
+  "corona-2": {
+    "file": "/optics-references/observations/corona-2.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:BeinnMhorSolarCoronae.jpg",
+    "author": "Callicious",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "BeinnMhorSolarCoronae.jpg"
+  },
+  "corona-3": {
+    "file": "/optics-references/observations/corona-3.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Coronae_at_GGB.jpg",
+    "author": "Brocken Inaglory",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Coronae at GGB.jpg"
+  },
+  "irisation-2": {
+    "file": "/optics-references/observations/irisation-2.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Cloud-iridescence-Parker-Canyon-AZ-Aug-6-2022.jpg",
+    "author": "Ericlyons",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Cloud-iridescence-Parker-Canyon-AZ-Aug-6-2022.jpg"
+  },
+  "irisation-3": {
+    "file": "/optics-references/observations/irisation-3.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Iridescent_cloud_edge.jpg",
+    "author": "Chinmayee Mishra",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Iridescent cloud edge.jpg"
+  },
+  "halo-2": {
+    "file": "/optics-references/observations/halo-2.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:China_Beach_halo_sunset.jpg",
+    "author": "Serena-Wilderness",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "China Beach halo sunset.jpg"
+  },
+  "mirage-2": {
+    "file": "/optics-references/observations/mirage-2.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Miragesunrise.jpg",
+    "author": "Original photographer",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "title": "Miragesunrise.jpg"
+  },
+  "mirage-3": {
+    "file": "/optics-references/observations/mirage-3.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Farallon_Islands_at_inferior_mirage_no_mirage_and_superior_mirage.jpg",
+    "author": "Brocken Inaglory",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Farallon Islands at inferior mirage no mirage and superior mirage.jpg"
+  },
+  "halo-3": {
+    "file": "/optics-references/observations/halo-3.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:2024-03-01_-_Cirrostratus_-_halo_(22_deg)_centered_on_sun_-_DSN2151-1.jpg",
+    "author": "Franz van Duns",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "title": "2024-03-01 - Cirrostratus - halo (22 deg) centered on sun - DSN2151-1.jpg"
+  },
+  "lunarhalo-2": {
+    "file": "/optics-references/observations/lunarhalo-2.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Moon-Halo-Manitoba.jpg",
+    "author": "Dloewen4",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Moon-Halo-Manitoba.jpg"
+  },
+  "lunarhalo-3": {
+    "file": "/optics-references/observations/lunarhalo-3.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Moon_22_halo_colorado.jpg",
+    "author": "Hustvedt",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Moon 22 halo colorado.jpg"
+  },
+  "lunarcorona-2": {
+    "file": "/optics-references/observations/lunarcorona-2.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Corona_moon_1.jpg",
+    "author": "Wiebke Salzmann",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Corona moon 1.jpg"
+  },
+  "lunarcorona-3": {
+    "file": "/optics-references/observations/lunarcorona-3.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Moon_Marki_19032011_3.JPG",
+    "author": "Crusier",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Moon Marki 19032011 3.JPG"
+  },
+  "glory-2": {
+    "file": "/optics-references/observations/glory-2.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Glory_An_Teallach.jpg",
+    "author": "AndiW (attributed)",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "title": "Glory An Teallach.jpg"
+  },
+  "glory-3": {
+    "file": "/optics-references/observations/glory-3.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Solar_glory_and_Spectre_of_the_Brocken_from_GGB_on_07-05-2011.jpg",
+    "author": "Brocken Inaglory",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "title": "Solar glory and Spectre of the Brocken from GGB on 07-05-2011.jpg"
+  },
+  "shimmer-2": {
+    "file": "/optics-references/observations/shimmer-2.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:20150919_lightFractionOnHotBeach_Brittany_DSC06461-2_PtrQs.jpg",
+    "author": "Photo by PtrQs",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "20150919 lightFractionOnHotBeach Brittany DSC06461-2 PtrQs.jpg"
+  },
+  "shimmer-3": {
+    "file": "/optics-references/observations/shimmer-3.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Nam14-250_Hitzeflimmern.jpg",
+    "author": "Lusi Lindwurm",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Nam14-250 Hitzeflimmern.jpg"
+  },
+  "flash-2": {
+    "file": "/optics-references/observations/flash-2.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Big_green_flash.JPG",
+    "author": "Brocken Inaglory",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "title": "Big green flash.JPG"
+  },
+  "flash-3": {
+    "file": "/optics-references/observations/flash-3.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Inferior_Mirage_green_flash.jpg",
+    "author": "Brocken Inaglory",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "title": "Inferior Mirage green flash.jpg"
+  },
+  "twilight-2": {
+    "file": "/optics-references/observations/twilight-2.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Twilight,_red_sky_above_reflecting_off_a_red_sea_below_-_NOAA.jpg",
+    "author": "NOAA Photo Library",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "title": "Twilight, red sky above reflecting off a red sea below - NOAA.jpg"
+  },
+  "twilight-3": {
+    "file": "/optics-references/observations/twilight-3.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Remains_of_a_sunset_over_the_ocean_at_the_onset_of_twilight_(Corp2741).jpg",
+    "author": "NOAA Photo Library",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "title": "Remains of a sunset over the ocean at the onset of twilight (Corp2741).jpg"
+  },
+  "rays-2": {
+    "file": "/optics-references/observations/rays-2.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Crepuscular_Rays_Florida.jpg",
+    "author": "Terry Foote at English Wikipedia",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Crepuscular Rays Florida.jpg"
+  },
+  "rays-3": {
+    "file": "/optics-references/observations/rays-3.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Crepuscular_ray_sunset_at_Pearl_Harbor.jpg",
+    "author": "User:Mac_Davis",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "title": "Crepuscular ray sunset at Pearl Harbor.jpg"
+  },
+  "scintillation-2": {
+    "file": "/optics-references/observations/scintillation-2.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Die_Szintillation_von_Sirius.jpg",
+    "author": "Benni Sauer",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "title": "Die Szintillation von Sirius.jpg"
+  },
+  "scintillation-3": {
+    "file": "/optics-references/observations/scintillation-3.webp",
+    "source": "https://commons.wikimedia.org/wiki/File:Sirius.15sec.P1186696.jpg",
+    "author": "Bautsch",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "title": "Sirius.15sec.P1186696.jpg"
+  },
+  "bishop-2": {
+    "file": "/optics-references/observations/bishop-2.webp",
+    "source": "https://publicdomainreview.org/collection/studies-on-twilight-phenomena-after-krakatoa/",
+    "author": "Eduard Pechuël-Loesche, after Busch",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "title": "Bishop’s ring at midday, summer 1884 (eyewitness plate)"
+  },
+  "bishop-3": {
+    "file": "/optics-references/observations/bishop-3.webp",
+    "source": "https://en.wikisource.org/wiki/Popular_Science_Monthly/Volume_28/February_1886/Bishop%27s_Ring_Around_the_Sun",
+    "author": "William Morris Davis",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "title": "Geometry of a Bishop’s ring, Fig. 2 (1886 diagram)"
+  }
+}
