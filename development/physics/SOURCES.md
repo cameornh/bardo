@@ -93,3 +93,9 @@
 - [Research on hybrid particle and continuum simulation](https://www.sciencedirect.com/science/article/pii/S0021999102971494) · Chat
 - [NIST Fire Calorimetry Database guide](https://www.nist.gov/system/files/documents/2020/11/19/FCD_User_Guide_v4a.pdf) · Compare heat release with recorded burns · Chat
 - [NIST · Firebrand Generation From Burning Vegetation](https://www.nist.gov/publications/firebrand-generation-burning-vegetation) · Ember size, mass and fuel moisture · Chat
+
+## 2026-12-13
+
+- [Neural Deformable Optimizer implementation](https://github.com/zhojyu/nedo) · Pretrained solver and runtime dependencies for a possible seagrass or wrack contact experiment · Chat
+- [Neural Deformable Optimizer — Zhou et al.](https://zhoujingyu.com/nedo.pdf) · Learned mesh updates, geometric contact handling and per-step timings for comparison with Bardo’s existing deformable solver · Chat
+- [NeDO interactive WebGPU demonstrations](https://zhoujingyu.com/nedo/) · The three-sheet Cloth Sphere example demonstrates the kind of layered contact a beach experiment could test · Chat
