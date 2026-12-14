@@ -1,3 +1,4 @@
+import {barrierSpecies,barrierTraits,barrierResidents,terrapinForm} from './barrier-residents.js';
 import {beachTigerBeetle} from './beach-tiger-beetle.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {aerialVeilGLSL} from './coastal-clouds.js';
@@ -66,7 +67,7 @@ export function resolveEffectiveLand(land, physics) {
  const edit=new Float64Array(n),drift=new Float64Array(n);
  proxy.height=(x,z)=>{
   const slot=(Math.imul(Math.floor(x*512),73856093)^Math.imul(Math.floor(z*512),19349663))&(n-1);
-  const e=st.version,w=st.base?.version??0;
+  const e=st.version+(base.barrierRevision??0),w=st.base?.version??0;
   if(x===px[slot]&&z===pz[slot]&&edit[slot]===e&&drift[slot]===w)return height[slot];
   const h=sample(x,z);
   px[slot]=x;pz[slot]=z;edit[slot]=e;drift[slot]=w;height[slot]=h;
@@ -104,8 +105,9 @@ export const FAUNA_SPECIES = Object.freeze([
  {id: 'marsh-periwinkle', guild: 'marshPeriwinkles', commonName: 'Saltmarsh Periwinkle', scientific: 'Littoraria irrorata', group: 'Intertidal Marsh Snail', perSector: bedMouths.marshPeriwinkles, baseCount: 40, scaleRangeCm: [1.5, 2.4], medium: 'swale'},
 ]);
 
-export const SP_META_MAP = new Map(FAUNA_SPECIES.map(s => [s.id, s]));
-export const SP_PER_SECTOR_MAP = new Map(FAUNA_SPECIES.map(s => [s.id, s.perSector]));
+export const REGIONAL_FAUNA = Object.freeze([...FAUNA_SPECIES,...barrierSpecies]);
+export const SP_META_MAP = new Map(REGIONAL_FAUNA.map(s => [s.id, s]));
+export const SP_PER_SECTOR_MAP = new Map(REGIONAL_FAUNA.map(s => [s.id, s.perSector]));
 
 // These residents choose actual prey or graze directly. Their AI never reads
 // the extra local food estimate used by stepCyberneticLoop. Other species
@@ -442,7 +444,7 @@ export class CoastalFaunaSim {
    solveFishSpine(agent, 0, sp === 'bonnethead-shark' ? 0.72 : 0.35, 0, 0, 1, 0);
   } else if (sp === 'racerunner') {
    solveLizardSpine(agent, 0, 0.2, 0, land);
-  } else if (sp === 'sanderling' || sp === 'laughing-gull' || sp === 'royal-tern') {
+  } else if (shorebirdForms[sp]) {
    createBipedRig(agent, land);
   } else if (sp === 'atlantic-stingray') {
    agent.rayRig = createRayRig();
@@ -685,6 +687,7 @@ export class CoastalFaunaSim {
     lifeStage:'juvenile',growth:0,sizeScale:1,rank:.04+i*.015,age:0,reproEnergy:0,airborne:false,
     roostX:x,roostZ:z,onPerch:false,tucked:false,headYaw:0,pitch:0,roll:0,speed:0,preening:false,
     state:'young',stateLabel:'juvenile in nursery',yaw:angle,phase:angle,vx:0,vy:0,vz:0,carried:false,crabRig:null,bipedRig:null,fishSpine:null,rayRig:null,lizardSpine:null});
+   if(p.guild==='terrapins'){a.homeX=p.homeX;a.homeZ=p.homeZ;}
    initAgentDrives(a);this._initAgentRig(a,land);return a;
   });
  }
@@ -722,7 +725,7 @@ export class CoastalFaunaSim {
    const sp = asset.fauna.speciesId;
    const isCrab = sp === 'ghost-crab' || sp === 'fiddler-crab' || sp === 'blue-crab' || sp === 'speckled-crab' || sp === 'hermit-crab';
    const isFish = sp === 'baitfish' || !!predators[sp] || sp === 'pompano' || sp === 'pinfish' || sp === 'killifish' || sp === 'bonnethead-shark';
-   const isBird = sp === 'sanderling' || sp === 'laughing-gull' || sp === 'royal-tern';
+   const isBird = !!shorebirdForms[sp];
    const isRay = sp === 'atlantic-stingray';
    const isScallop = sp === 'bay-scallop';
    const existing = prev.get(inst.id);
@@ -1093,6 +1096,7 @@ export class CoastalFaunaSim {
   const habitat = new Map();
   const exchangeRng=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1));
   const finishSector=()=>{
+   if(land.barrierRunup)barrierResidents(land,worldAtShore,band,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+7229)),pushAgent);
    this.sectorRecords.get(secKey).creation={traits:rng.cursor,sex:crabSex.cursor,exchange:exchangeRng.cursor,seaLevel,editedBed:!!land._sandTerrainRef};
    openSector(this,secKey,habitat,pushAgent,exchangeRng);
   };
@@ -1862,8 +1866,9 @@ export class CoastalFaunaSim {
    guildActivity.clear();
    if (ecology) {
     const activityForcing=activityClimate(climate,wind,weather);
-    for (let i = 0; i < FAUNA_SPECIES.length; i++) {
-     const guild = FAUNA_SPECIES[i].guild;
+    const roster=land.barrierRunup?REGIONAL_FAUNA:FAUNA_SPECIES;
+    for (const species of roster) {
+     const guild = species.guild;
      if (!guildFraction.has(guild)) {
       const act=activities?.[guild]??ecology.activity(guild,climate,wind,weather,activityForcing);
       const tgt = ecology.targetCount(guild, 100, climate, wind, weather,act);
@@ -1963,7 +1968,13 @@ export class CoastalFaunaSim {
     if (!counts) secSpeciesCounts.set(a.speciesId, counts = new Map());
     counts.set(sk, (counts.get(sk) || 0) + 1);
 
-    const frac = guildFraction.get(a.guild) ?? 1.0;
+    let frac = guildFraction.get(a.guild) ?? 1.0;
+    if(barrierTraits[a.speciesId] && ecology){
+     const stock=ecology.foodAt(a.guild,sk)??0;
+     const day=climate.dayOfYear;
+     const winter=a.guild==='wilsonsPlovers'&&(day<65||day>285);
+     frac=winter?0:Math.min(frac,Math.max(0,(stock-.02)/.49));
+    }
     // Migrants leave actual vacancies. Fill the occupied slots in order so
     // a lone returning bird is not hidden behind a departed flockmate.
     const slots = a.guild==='shorebirds' && this.sectorRecords.get(sk)?.habitat?.get(a.speciesId)?.length;
@@ -2637,6 +2648,14 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
   const featherT=clamp((18-dist)/11,0,1),featherDetail=featherT*featherT*(3-2*featherT);
   const detailMid = !cameraPos || dist < 24;
 
+  if(a.speciesId==='diamondback-terrapin'){
+   const L=dimensions.len,water=a.y<(sim.swaleLevel??0)?1:0;
+   terrapinForm((f,h,s,long,wide,high,color)=>{
+    pushEllipsoid(out,a.x+L*(fx*f+lx*s),a.y+L*h,a.z+L*(fz*f+lz*s),
+     L*fx*long,0,L*fz*long,L*lx*wide,0,L*lz*wide,high/wide,...color,dens,.08,water,.45);
+   },a.state==='basking'?0:a.phase,detailFull);
+   return;
+  }
   if (a.speciesId === 'mole-crab') {
    const hl = dimensions.len * 0.5, hw = dimensions.width * 0.5, ht = dimensions.height * 0.5;
    const mp = a.pitch || 0;

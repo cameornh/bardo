@@ -162,3 +162,5 @@ Wildlife associated with the regional coastal terrain pass.
 - [FWC, American oystercatcher](https://myfwc.com/wildlifehabitats/profiles/birds/shorebirdsseabirds/american-oystercatcher/) · Exposed shellfish beds, nesting scrapes and dependent chicks.
 - [FWC, diamondback terrapin](https://myfwc.com/wildlifehabitats/profiles/reptiles/freshwater-turtles/diamondback-terrapin/) · Brackish foraging, basking and nesting habitats.
 - [National Park Service, Fort Matanzas plovers](https://home.nps.gov/foma/learn/nature/plover.htm) · Wilson’s plovers use shelly beaches, hunt fiddler crabs and nest in isolated pairs.
+
+- [National Park Service, Wilson’s plovers at Gulf Islands](https://www.nps.gov/guis/learn/nature/wilsonsplovers.htm) · Gulf Coast nesting habitat, seasonal use and precocial chicks. The FWC oystercatcher and terrapin accounts above also informed this pass.

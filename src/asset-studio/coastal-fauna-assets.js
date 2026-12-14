@@ -1,3 +1,4 @@
+import {terrapinForm} from './barrier-residents.js';
 import {predators} from './coastal-predators.js';
 // Procedural Asset Studio sculpts for all 19 St. Andrews / Shell Island coastal animal species.
 // Each fauna asset uses canonical multi-stamp SDF volumes + surface-projected Gaussian marks
@@ -8,7 +9,7 @@ import {Vector3} from 'three';
 import {material, part, stamp, LIMITS} from './model.js';
 import {randomSequence} from './family.js';
 import {brushFrame, projectMount} from './gaussian-marks.js';
-import {FAUNA_SPECIES} from './coastal-fauna.js';
+import {FAUNA_SPECIES,REGIONAL_FAUNA,SP_META_MAP} from './coastal-fauna.js';
 
 const FAUNA_MAT_DEFS = [
  ['ghost-crab-shell', 'Ghost crab carapace', '#b89c72', {roughness: 0.40, porosity: 0.05, density: 1380, youngModulus: 2.6e9, tensileStrength: 1.1e7, yieldStress: 1.6e7, cohesion: 6e5, adhesion: 4e5}],
@@ -56,6 +57,9 @@ export const FAUNA_DROP_PROFILE = Object.freeze({
  'sand-gnat': {defaultScale: 0.04, sculptScale: 3.0, medium: 'air', hoverHeight: 0.55},
  'kelp-fly': {defaultScale: 0.04, sculptScale: 3.0, medium: 'air', hoverHeight: 0.22},
  'dragonlet': {defaultScale: 0.073, sculptScale: 3.0, medium: 'air', hoverHeight: 0.65},
+ 'wilsons-plover': {defaultScale:.18,sculptScale:3,medium:'beach',hoverHeight:0},
+ 'american-oystercatcher': {defaultScale:.42,sculptScale:3,medium:'beach',hoverHeight:0},
+ 'diamondback-terrapin': {defaultScale:.20,sculptScale:3,medium:'swale-water',hoverHeight:0},
  'sanderling': {defaultScale: 0.12, sculptScale: 3.0, medium: 'beach', hoverHeight: 0.0},
  'laughing-gull': {defaultScale: 0.20, sculptScale: 2.6, medium: 'beach', hoverHeight: 0.0},
  'royal-tern': {defaultScale: 0.22, sculptScale: 2.6, medium: 'air', hoverHeight: 2.4},
@@ -117,7 +121,7 @@ function mountMark(body, id, seedPt, dir, upHint, length, width, curl, materialI
 }
 
 export function growCoastalFaunaAsset(speciesId, seed = 2187, live=false) {
- const meta = FAUNA_SPECIES.find(s => s.id === speciesId);
+ const meta = SP_META_MAP.get(speciesId);
  if (!meta) throw Error(`Unknown coastal fauna species: ${speciesId}`);
  const rng = randomSequence(seed);
  const drop = FAUNA_DROP_PROFILE[speciesId] || {defaultScale: 0.24, sculptScale: 1, medium: meta.medium, hoverHeight: 0.05};
@@ -272,6 +276,9 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187, live=false) {
   for (const s of [-1, 0, 1]) {
    mountMark(body, `eye-${s === 0 ? 'c' : s > 0 ? 'r' : 'l'}`, [s * 0.056, 0.044, 0.115], [s * 0.28, 0.15, 0.94], UP, 0.022, 0.26, 0.02, 'scallop-mantle', 'dab');
   }
+ } else if(speciesId==='diamondback-terrapin'){
+  terrapinForm((f,y,s,l,w,h,color)=>addStamp('sphere','add',[s*.28,(.21+y)*.28,f*.28],
+   [w*.28,h*.28,l*.28],color[0]>.42?'bird-slate':color[0]<.10?'fauna-eye-gloss':color[0]>.30?'mole-crab-shell':'fish-dorsum',.002));
  } else if (shorebirdForms[speciesId]) {
   sculptShorebird(speciesId,body,addStamp,mountMark,UP);
  } else if (speciesId === 'atlantic-stingray') {
@@ -437,7 +444,7 @@ export function installCoastalFaunaAssets(library, seed = 2187, live=false) {
   library.families.push(fam);
  }
  fam.members = [];
- for (const spec of FAUNA_SPECIES) {
+ for (const spec of live?REGIONAL_FAUNA:FAUNA_SPECIES) {
   const assetId = 'fauna-' + spec.id;
   library.assets = library.assets.filter(a => a.id !== assetId);
   const aSeed = Math.floor(rng() * 4294967296);

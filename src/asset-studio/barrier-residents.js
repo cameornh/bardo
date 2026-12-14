@@ -1,0 +1,130 @@
+import {stepBipedIK} from './coastal-kinematics.js';
+import {provisionChick} from './coastal-reproduction.js';
+
+export const barrierSpecies=[
+ {id:'wilsons-plover',guild:'wilsonsPlovers',commonName:'Wilson’s plover',scientific:'Anarhynchus wilsonia',group:'Beach-nesting plover',perSector:.6,baseCount:3,scaleRangeCm:[16,20],medium:'beach'},
+ {id:'american-oystercatcher',guild:'oystercatchers',commonName:'American oystercatcher',scientific:'Haematopus palliatus',group:'Shellfish-feeding shorebird',perSector:.45,baseCount:2,scaleRangeCm:[40,44],medium:'beach'},
+ {id:'diamondback-terrapin',guild:'terrapins',commonName:'Diamondback terrapin',scientific:'Malaclemys terrapin',group:'Estuarine turtle',perSector:.65,baseCount:3,scaleRangeCm:[13,23],medium:'swale-water'}
+];
+export const barrierTraits=Object.fromEntries(barrierSpecies.map(s=>[s.id,s]));
+export const barrierDiets={
+ wilsonsPlovers:{fiddlerCrabs:.65,beachHoppers:.35},
+ oystercatchers:{coquinaClams:.70,bayScallops:.30},
+ terrapins:{marshPeriwinkles:.62,fiddlerCrabs:.38}
+};
+const limit=(lo,hi,x)=>Math.max(lo,Math.min(hi,x));
+
+// One territory has a feeding flat and a separately surveyed dry refuge.
+// A missing flat, or a channel with no exposed bank, cannot host a resident.
+export function barrierResidents(land,point,band,along,rng,add){
+ const sea=land.climate.seaLevelOffset;
+ for(const s of barrierSpecies){
+  const turtle=s.guild==='terrapins',plover=s.guild==='wilsonsPlovers';
+  if((turtle && band!=='bay') || rng()>s.perSector)continue;
+  let flat,bank,flatError=Infinity,bankError=Infinity;
+  const a=along+(rng()-.5)*24,bay=band==='bay';
+  for(let d=bay?205:-8;d<=(bay?294:46);d+=bay?2:1){
+   const [x,z]=point(land,d,a),h=land.height(x,z)-sea;
+   const err=Math.abs(h-(turtle?-.38:plover?.07:-.035));
+   if(err<flatError){flatError=err;flat={x,z,h:h+sea};}
+   const be=Math.abs(h-(turtle?.65:.86));
+   if(h>.36 && be<bankError){bankError=be;bank={x,z,h:h+sea};}
+  }
+  if(!bank || flatError>(turtle?.29:.16))continue;
+  if(turtle && land.environment(flat.x,flat.z,flat.h).salinity<.18)continue;
+  const length=(s.scaleRangeCm[0]+rng()*(s.scaleRangeCm[1]-s.scaleRangeCm[0]))*.01;
+  const height=length*(turtle?.36:.31);
+  add({speciesId:s.id,guild:s.guild,commonName:s.commonName,scientific:s.scientific,
+   len:length,width:length*(turtle?.64:.34),height,wingSpan:turtle?0:length*(plover?2.4:1.95),
+   color:turtle?[.24,.24,.13]:plover?[.49,.42,.31]:[.09,.07,.06],accent:[.87,.84,.75],
+   rank:.12+.24*rng(),lifeStage:'adult',sex:rng()<.66?'F':'M',maxAge:(turtle?22:plover?8:16)*365*24,
+   x:flat.x,z:flat.z,y:flat.h+height,bedY:flat.h,homeX:flat.x,homeZ:flat.z,
+   hasNest:true,nestX:bank.x,nestZ:bank.z,homeAlong:a,state:'foraging'});
+ }
+}
+
+const preyBuckets={beachHoppers:'hoppers',bayScallops:'scallops',coquinaClams:'snails',fiddlerCrabs:'fiddlers',marshPeriwinkles:'snails'};
+export function stepBarrierResident(a,dt,ctx,placed,consume){
+ if(dt<=0)return;
+ const {land,ecology:eco,seaLevel,time}=ctx, turtle=a.guild==='terrapins',plover=a.guild==='wilsonsPlovers';
+ const sense=ctx.stimuli?.senseThreat(a,null,seaLevel),alert=(sense?.threat??0)>.18;
+ const hx=a.homeX??a.anchorX??a.x,hz=a.homeZ??a.anchorZ??a.z;
+ const bx=a.nestX??hx,bz=a.nestZ??hz;
+ const hour=land.climate.solarHour;
+ const bask=turtle && hour>10 && hour<16 && Math.sin(time*.012+a.id*.7)>.48;
+ const eggs=a.brood?.phase==='eggs' && a.brood.remaining>0,young=a.brood?.children?.find(c=>c.alive!==false&&c.satiation<.7);
+ const night=hour<5.5||hour>19.5;
+ const wadingLimit=a.len*.29, flooded=land.height(hx,hz)<seaLevel-wadingLimit;
+ const flushing=!turtle && !a.downy && seaLevel-land.height(a.x,a.z)>wadingLimit;
+ const visitNest=eggs && (turtle?land.climate.dayOfYear===a.brood.start:a.satiation>.37);
+ const rest=turtle?bask||visitNest:night||flooded||visitNest||(!plover&&!!young&&a.satiation>.4);
+ const wiggle=rest?.14:.95,phase=time*.064+(typeof a.id==='number'?a.id:0);
+ let tx=(rest?bx:hx)+wiggle*Math.sin(phase),tz=(rest?bz:hz)+wiggle*Math.cos(.71*phase);
+ if(alert){tx=turtle?hx:a.x+(a.x-sense.threatX)*3;tz=turtle?hz:a.z+(a.z-sense.threatZ)*3;}
+ const dx=tx-a.x,dz=tz-a.z,dist=Math.hypot(dx,dz);
+ const speed=Math.min(dist/Math.max(.0001,dt),turtle?(alert?.38:.12):(flushing?1.9:alert?.96:.34));
+ const moving=dist>.07 && dt>0;
+ a.vx=moving?speed*dx/dist:0;a.vz=moving?speed*dz/dist:0;
+ if(moving)a.yaw=Math.atan2(a.vz,a.vx);
+ a.x+=a.vx*dt;a.z+=a.vz*dt;
+ const bed=land.height(a.x,a.z),depth=seaLevel-bed;
+ a.bedY=bed;a.airborne=flushing;
+ a.y=turtle?Math.max(bed+a.height*.53,depth>.16?seaLevel-.13:bed):bed+.48*a.height+a.len*.18;
+ if(flushing)a.y=Math.max(a.y,seaLevel+a.height*.8+Math.min(a.len,Math.max(0,depth-wadingLimit)*1.8));
+ const atNest=Math.hypot(a.x-bx,a.z-bz)<.65;
+ const feeding=!flushing&&!alert&&!rest&&(turtle?depth>.05:depth<.14&&depth>-.30);
+ a.state=flushing?'flying to dry ground':alert?(turtle?'diving':'retreating'):atNest&&visitNest?(turtle?'laying':'incubating'):rest?(atNest?(turtle?'basking':'roosting'):'heading to bank'):feeding?(turtle?'grazing':'probing'):'walking';
+ a.stateLabel=a.state;
+ if(!turtle && a.bipedRig)stepBipedIK(a,dt,land,a.vx,a.vz,speed,flushing,feeding,time);
+ if(!plover&&young&&atNest&&!turtle&&Math.hypot(a.x-young.x,a.z-young.z)<1)provisionChick(a,young,dt,eco);
+ if(!feeding || placed || !eco || a.feedTimer>0 || time<(a.digestUntil??0) || a.satiation>.83)return;
+ const sector=a.foodSector??a.sectorKey;
+ const options=Object.entries(barrierDiets[a.guild]);
+ if(consume)for(const [guild] of options){
+  const bucket=preyBuckets[guild];
+  if(!bucket)continue;
+  for(const p of (ctx.nearList?.(bucket,a)??ctx[bucket]??[])){
+   if(p.guild!==guild || !p.emerged || p.alive===false || p.carried ||
+    Math.hypot(a.x-p.x,a.z-p.z)>.08+a.len*.45 || Math.abs(a.y-p.y)>.14+a.len*.3)continue;
+   if(consume(a,p,.14,ctx)){a.lastMeal=guild;return;}
+  }
+ }
+ // Exposed Gulf sand supports hoppers and coquinas. The inner bay supports
+ // snails and crabs and gives the oystercatcher access to exposed bivalves.
+ let source,availability=0;
+ for(const [guild,preference] of options){
+  if(a.band==='gulf' && (guild==='fiddlerCrabs'||guild==='bayScallops'))continue;
+  const score=preference*(eco.foodAt(guild,sector)??0);
+  if(score>availability){source=guild;availability=score;}
+ }
+ if(!source){a.feedTimer=1.7;return;}
+ const paid=eco.transfer(source,a.guild,.000028*(a.len/.2),.35,undefined,sector,0,true);
+ a.feedTimer=paid>0?3.4:1.7;
+ if(paid>0){a.satiation=limit(0,1,a.satiation+.14*paid);a.lastMeal=source;}
+}
+
+const shell=[.19,.205,.113],rim=[.38,.34,.20],skin=[.51,.55,.51],ink=[.065,.076,.069];
+export function terrapinForm(emit,phase=0,detail=true){
+ emit(-.035,0,0,.40,.31,.183,shell);
+ emit(-.035,-.085,0,.408,.314,.074,rim);
+ emit(.32,.018,0,.108,.085,.082,skin);
+ emit(.429,.052,0,.103,.087,.079,skin);
+ for(const s of [-1,1]){
+  for(const k of [-1,1]){
+   const f=.015+k*.24+.044*Math.sin(phase+k*s);
+   emit(f,-.105,s*.253,.115,.113,.054,skin);
+   emit(f+k*.055,-.12,s*.335,.088,.081,.034,skin);
+  }
+  emit(.467,.088,s*.066,.022,.012,.016,ink);
+ }
+ emit(-.427,-.097,0,.093,.034,.026,skin);
+ if(detail)for(const side of [-1,1]){
+  emit(.446,.076,side*.079,.012,.007,.009,ink);
+  emit(.395,.057,side*.078,.010,.006,.008,ink);
+ }
+ if(detail)for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+  const f=i*.165-.035,s=j*.136,y=.18*Math.sqrt(1-(i*.42)**2-(j*.45)**2);
+  emit(f,y-.012,s,.084,.058,.021,rim);
+  emit(f,y+.003,s,.056,.037,.015,shell);
+ }
+}

@@ -681,7 +681,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
 export function createBipedRig(agent, land = null) {
  const width = agent.width || 0.045;
  const height = agent.height || 0.055;
- const legH = agent.speciesId === 'laughing-gull' ? 0.088 : (agent.speciesId === 'royal-tern' ? 0.068 : 0.046);
+ const legH = agent.speciesId==='american-oystercatcher'||agent.speciesId==='wilsons-plover' ? .18*agent.len : agent.speciesId === 'laughing-gull' ? 0.088 : (agent.speciesId === 'royal-tern' ? 0.068 : 0.046);
  const L1 = legH * 0.68;
  const L2 = legH * 0.76;
  const yaw = agent.yaw || 0;

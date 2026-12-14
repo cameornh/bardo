@@ -1,3 +1,4 @@
+import {initialRunup} from './barrier-geology.js';
 // St. Andrews State Park / Shell Island coastal beach ecosystem assembly.
 // All 20 botanical species and 13 coastal animal assets are generated procedurally
 // so every flora & fauna specimen is an editable studio asset with joints & Gaussian marks.
@@ -42,8 +43,8 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
  installCoastalFaunaMaterials(library);
  if(live)installIslandFinishes(library);
 
- if(live)library.world.coastVersion=1;
- const landscape = new Wetland(seed, climate, library.materials.find(m => m.id === 'sand'),library.world.coastVersion);
+ if(live){library.world.coastVersion=1;library.world.barrierRunup=initialRunup;}
+ const landscape = new Wetland(seed, climate, library.materials.find(m => m.id === 'sand'),library.world.coastVersion,library.world.barrierRunup);
  library.world.wetlandSeed = landscape.seed;
 
  family.name = 'Coastal dune flora';

@@ -18,7 +18,7 @@ export class DecisionWorld {
   Object.setPrototypeOf(sim.stimuli,StimulusField.prototype);
   sim.stimuli._senseOut={};sim.ecology=eco;
   linkSeabirds(eco);linkMollusks(eco);linkResidentFish(eco);linkDuneFamilies(eco,eco);
-  this.habitat=createHabitat(packet.seed,packet.climate,packet.material,packet.props,packet.coastVersion);
+  this.habitat=createHabitat(packet.seed,packet.climate,packet.material,packet.props,packet.coastVersion,packet.barrierRunup);
   sim.bindSectorRecruitment(this.habitat.land);
   this.habitat.bindPlanting(sim,packet.props);
   this.graph.encode(this.root);

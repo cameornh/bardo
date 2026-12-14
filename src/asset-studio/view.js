@@ -561,7 +561,11 @@ export class StudioView{
    return `Water · depth ${depth.toFixed(2)} m · sal ${(env.salinity*100).toFixed(0)}%`;
   }
   if(hit.ground){
-   const name=this.groundSurface?.name||'Sand';
+   const layers=this.garden.land.coreAt?.(hit.point.x,hit.point.z);
+   let depth=Math.max(0,this.garden.land.height(hit.point.x,hit.point.z)-hit.point.y);
+   let top=0;
+   while(layers && top+1<layers.length && depth>=layers[top].thickness)depth-=layers[top++].thickness;
+   const name=layers?.length?layers.slice(top,top+3).map(l=>l.name).join(' over '):this.groundSurface?.name||'Sand';
    return `${name} · ${hit.point.y>=0?'+':''}${hit.point.y.toFixed(2)} m · moist ${(env.moisture*100).toFixed(0)}% · salt ${env.saltSpray.toFixed(2)} · wind ${env.windExposure.toFixed(2)}×`;
   }
   if(hit.propLabel)return hit.propLabel;

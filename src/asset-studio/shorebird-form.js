@@ -3,6 +3,8 @@
 export const shorebirdForms = {
  'laughing-gull': {width:.102, keel:.093, head:.083, neck:.253, crown:.165, bill:.123, tail:.47, chord:.125, wrist:.49, sweep:.27},
  'royal-tern':    {width:.106, keel:.09, head:.078, neck:.292, crown:.151, bill:.158, tail:.50, chord:.097, wrist:.45, sweep:.37},
+ 'wilsons-plover': {width:.148,keel:.14,head:.109,neck:.218,crown:.209,bill:.109,tail:.35,chord:.145,wrist:.53,sweep:.23},
+ 'american-oystercatcher': {width:.126,keel:.13,head:.086,neck:.238,crown:.177,bill:.222,tail:.38,chord:.14,wrist:.54,sweep:.26},
  'sanderling':    {width:.148, keel:.142, head:.096, neck:.235, crown:.195, bill:.131, tail:.36, chord:.139, wrist:.55, sweep:.23}
 };
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -35,7 +37,7 @@ function trunk(p,emit){
 
 export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a){
  const {ellipsoid,span,segment,foot,primaries}=tools;
- const tern=a.speciesId==='royal-tern',sander=a.speciesId==='sanderling';
+ const tern=a.speciesId==='royal-tern',plover=a.speciesId==='wilsons-plover',oyster=a.speciesId==='american-oystercatcher',sander=a.speciesId==='sanderling'||plover;
  const age=a.plumageAge??Infinity, juv=Number.isFinite(age);
  const p=birdAnatomy(a.speciesId,age,a.natalSite?.plan.young);
  const fx=Math.cos(a.yaw),fz=Math.sin(a.yaw),L=dimensions.len;
@@ -43,11 +45,11 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
  const emerge=ramp(0,.88,a.hatchProgress??1);
  density*=emerge;
  if(density<.002)return;
- const back=juv?tint(buff,tern?[.57,.55,.49]:[.38,.32,.27],p.body):sander?[.63,.63,.60]:tern?[.69,.72,.74]:ash;
+ const back=juv?tint(buff,tern?[.57,.55,.49]:[.38,.32,.27],p.body):oyster?[.13,.105,.089]:plover?[.52,.43,.32]:sander?[.63,.63,.60]:tern?[.69,.72,.74]:ash;
  const belly=juv?tint([.79,.69,.50],tern?chalk:[.82,.80,.74],p.body):chalk;
  const hood=juv?0:(a.hood??1);
  const head=juv?tint(buff,tern?chalk:[.65,.60,.54],p.face):tern||sander?chalk:tint(chalk,soot,hood);
- const bill=juv?tint([.15,.12,.10],tern?[.61,.39,.17]:[.16,.13,.12],p.face):tern?[.90,.295,.025]:sander?soot:tint([.17,.12,.11],[.48,.046,.031],hood);
+ const bill=juv?tint([.15,.12,.10],tern?[.61,.39,.17]:[.16,.13,.12],p.face):oyster?[.97,.19,.024]:tern?[.90,.295,.025]:sander?soot:tint([.17,.12,.11],[.48,.046,.031],hood);
  const look=(a.gazeWeight||0)*(1-ramp(.30,.84,probing))*(1-.85*(a.begPose||0));
  const poseYaw=mix(a.headYaw||0,a.gazeYaw||0,look), hfx=Math.cos(a.yaw+poseYaw),hfz=Math.sin(a.yaw+poseYaw);
  const point=(f,y,s)=>[a.x+L*(fx*f-fz*s),a.y+L*(y-pitch*f+roll*s),a.z+L*(fz*f+fx*s)];
@@ -56,6 +58,7 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
   ellipsoid(out,...point(f,y,s),...vector(long,0,0),...vector(0,0,wide),high/wide,...color,density,.078,0,.48);
  }
  trunk(p,(f,y,s,l,w,h,key)=>lobe(f,y,s,l,w,h,key==='belly'?belly:back));
+ if(!juv && (plover||oyster))lobe(.15,.055,0,.113,p.width*.91,.085,soot);
  const beg=a.begPose||0,tilt=(a.gazePitch||0)*look+beg*.74-probing*1.10-(tern||sander?.025:.13);
  const peck=a.state==='pecking'||a.state==='probing';
  const contact=peck&&Number.isFinite(a.bedY)?ramp(.12,.72,probing):0;
@@ -142,7 +145,7 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
 }
 
 export function sculptShorebird(id,body,stamp,mark,up){
- const p=birdAnatomy(id),tern=id==='royal-tern',sander=id==='sanderling',gull=!tern&&!sander;
+ const p=birdAnatomy(id),tern=id==='royal-tern',sander=id==='sanderling'||id==='wilsons-plover',oyster=id==='american-oystercatcher',gull=!tern&&!sander;
  const L=sander?.29:tern?.46:.40,stand=L*(sander?.33:.32);
  const pt=(f,y,s)=>[s*L,stand+y*L,f*L];
  function volume(f,y,s,l,w,h,material){
@@ -152,8 +155,9 @@ export function sculptShorebird(id,body,stamp,mark,up){
  volume(p.neck*.65,p.crown*.48,0,.105,p.head*.80,p.crown*.65,'bird-plumage');
  volume(p.neck,p.crown,0,p.head*1.14,p.head*.88,p.head,gull?'gull-hood-black':'bird-plumage');
  if(!gull)volume(p.neck-p.head*.16,p.crown+p.head*.49,0,p.head*1.05,p.head*.85,p.head*.54,tern?'gull-hood-black':'bird-slate');
+ if(id==='wilsons-plover'||oyster)volume(.15,.055,0,.113,p.width*.91,.085,'gull-hood-black');
  const mount=(name,at,dir,length,width,color,kind='ribbon',curl=0)=>mark(body,name,at,dir,up,length*L,width,curl,color,kind,1,.73);
- mount('bill',pt(p.neck+p.head,p.crown-.01,0),[0,gull?-.13:-.025,1],p.bill,.22,tern?'tern-bill-orange':gull?'crab-claw-red':'fauna-eye-gloss');
+ mount('bill',pt(p.neck+p.head,p.crown-.01,0),[0,gull?-.13:-.025,1],p.bill,.22,(tern||oyster)?'tern-bill-orange':gull?'crab-claw-red':'fauna-eye-gloss');
  for(const s of [-1,1]){
   const suffix=s>0?'r':'l',w=p.width*s;
   mount('eye-'+suffix,pt(p.neck+p.head*.27,p.crown+p.head*.14,s*p.head*.84),[s,.15,.25],.030,.51,'fauna-eye-gloss','dab');

@@ -50,12 +50,14 @@ All eight original sections remain active. A first pass above covers only the na
 20. **Fish (section 6).** Red drum, spotted seatrout and southern flounder now weigh cover and recent success during hunts. Add Gulf flounder ambush, Atlantic croaker on buried prey, striped mullet on algae and detritus, Gulf menhaden filtering plankton and mobile bluefish attacks. Measure school compression, scattering, breaches, regrouping and retreat into shallows.
 21. **Visitors (section 1).** Extend the seasonal cownose ray and Spanish mackerel model to bottlenose dolphins, brown pelicans, ospreys, great blue herons, snowy egrets, black skimmers, green and loggerhead sea turtles, larger coastal sharks and seasonal shorebirds beyond current sanderlings. Model large ranges and long absences. Record entry, local feeding and departure without respawning on camera travel.
 
-## Regional beach and lagoon candidates
+## Regional beach and lagoon residents
 
-Queue these habitat-dependent animals behind the active shortlist. Give them finite prey, tide-dependent access and appropriate nesting ground when implemented.
+Live regional coasts have three species-specific residents with finite local prey, a surveyed feeding flat, a higher bank and a seasonal brood. Their named transects frame living individuals. Returning to a habitat restores its resident state.
 
-- **Wilson’s plover** could nest in isolated pairs on open shelly upper beach and forage for fiddler crabs and other invertebrates on exposed flats. Include inundation risk at low nests and routes for chicks between cover and the feeding edge.
-- **American oystercatcher** could connect intertidal bivalve beds to elevated shell or sand scrapes. Model prey exposed by the falling tide and adults delivering food to dependent young.
-- **Diamondback terrapin** could use brackish marsh creeks and lagoon edges, feed on mollusks and crustaceans, and reach higher sandy ground to nest. Establish usable salinity, prey and basking habitat before introducing a resident population.
+- **Wilson’s plovers** forage for hoppers on the open beach and fiddler crabs on flats. Chicks peck for their own food. The regional breeding-season window is a model assumption.
+- **American oystercatchers** probe accessible bivalves, retreat to a higher bank as the flat floods, and provision dependent young from adult reserves.
+- **Diamondback terrapins** swim and feed in brackish bay shallows, bask, and reach higher sandy ground to lay a buried clutch. They take periwinkles and fiddler crabs. Eggs in inundated nests can be lost.
+
+Check pair formation, off-season movements, observed nesting success, flood-duration tolerance and the prey captured per tide against regional observations. The current meal and recruitment rates are provisional.
 
 [Regional wildlife sources](SOURCES.md#2026-12-14)

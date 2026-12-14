@@ -116,11 +116,13 @@ export class SandDriftView{
   this.texture.wrapS=this.texture.wrapT=THREE.RepeatWrapping;this.texture.magFilter=this.texture.minFilter=THREE.LinearFilter;this.texture.needsUpdate=true;
  }
  setLandscape(land){
-  if(this.landscape===land)return;
+  if(this.landscape===land && this.barrierRunup===land?.barrierRunup)return;
+  this.barrierRunup=land?.barrierRunup;
   this.landscape=land;
   for(const mesh of [this.mesh,this.eye]){
    if(!mesh)continue;
    const mat=mesh.material;mat.userData.flatVertex??=mat.vertexShader;
+   mat.uniforms.barrierRunup={value:land?.barrierRunup??0};
    mat.uniforms.coastProfile??={value:new THREE.Vector4()};
    mat.uniforms.survey??={value:new THREE.Vector2()};
    mat.uniforms.seaLevel??={value:0};

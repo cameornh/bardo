@@ -184,7 +184,9 @@ export class WindSea {
    flow.x+=displacement*(w.omega*w.dx-band.orbitalGain*this.wx);
    flow.z+=displacement*(w.omega*w.dz-band.orbitalGain*this.wz);
   }
-  flow.x*=waveFactor;flow.z*=waveFactor;flow.y*=waveFactor;return flow;
+  flow.x*=waveFactor;flow.z*=waveFactor;flow.y*=waveFactor;
+  if(this.tideRate)this.coastal?.land?.addTidalCurrent?.(flow,x,z,this.tideRate);
+  return flow;
  }
  height(x,z){
   let y=this.baseHeight(x,z);

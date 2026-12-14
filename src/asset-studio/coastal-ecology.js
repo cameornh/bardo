@@ -88,8 +88,8 @@ const CYCLE_BOUNDS = {
 const h2 = (res, halfSat = 1.0) => Math.max(0, res) / (halfSat + Math.max(0, res));
 
 export class CoastalEcologySim {
- constructor({briefSquid=false}={}) {
-  this.briefSquid=briefSquid;
+ constructor({briefSquid=false,barrierWildlife=false}={}) {
+  this.briefSquid=briefSquid;this.barrierWildlife=barrierWildlife;
   this.reset();
  }
 
@@ -140,6 +140,7 @@ export class CoastalEcologySim {
    rays: 1.0,
    coastalSharks: 1.0
   };
+  if(this.barrierWildlife)Object.assign(this.guilds,{wilsonsPlovers:.51,oystercatchers:.51,terrapins:.51});
   this.cycles = {
    detritusPool: 1.0,
    duneNutrients: 1.0,

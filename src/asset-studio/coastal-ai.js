@@ -1,3 +1,4 @@
+import {barrierTraits,stepBarrierResident} from './barrier-residents.js';
 import {aquaticSpecies as AQUATIC_SPECIES,packReserves,reserveRates,advanceReserves,reserveInputs,reserveOutputs} from './wildlife-metabolism.js';
 import {shellRefuge,withdrawHermit} from './coastal-hermits.js';
 import {grazeFungi} from './coastal-marsh.js';
@@ -882,7 +883,7 @@ function canReachFlat(a,p,ctx){
    // Shell crown relative to the sand, using the same centre as aiCoquinaClam.
    // Estimated extra reach in metres for probing bills, claws and excavation.
    const cover=(p.burrowDepth??0)-1.15*(p.height||.008)*(p.sizeScale??1);
-   const reach=a.guild==='rays'?.03:a.guild==='shorebirds'?.011:
+   const reach=a.guild==='rays'?.03:a.guild==='oystercatchers'?.026:a.guild==='shorebirds'?.011:
     a.guild==='swimmingCrabs'?.007:a.guild==='laughingGulls'?.004:0;
    if(cover>reach)return false;
   }
@@ -892,6 +893,7 @@ function canReachFlat(a,p,ctx){
   if(!Number.isFinite(water) || !Number.isFinite(bed))return true;
   const depth=water-bed;
   if(a.guild==='rays')return depth>=Math.max(.04,(a.width??0)*.12);
+  if(a.guild==='oystercatchers')return depth<=.14;
   if(a.guild==='shorebirds')return depth<=.016;
   if(a.guild==='ghostCrabs')return depth<=.025;
   if(a.guild==='laughingGulls')return depth<=.09;
@@ -3924,6 +3926,7 @@ function runAgentAI(a, dt, ctx, isPlaced) {
  stepPhysiology(a, dt, ctx, isPlaced, localW.exp);
  if (a.alive === false) return;
 
+ if(barrierTraits[sp]){stepBarrierResident(a,dt,ctx,isPlaced,consumePrey);return;}
  a.fear = Math.max(0, a.fear * Math.exp(-dt * (a.alertStage === 3 ? 0.45 : 0.72)) - dt * 0.02);
  const ecoC = ecology?.cycles;
  const s = _aiState;

@@ -1,3 +1,4 @@
+import {barrierTraits} from './barrier-residents.js';
 import {isSeabird} from './coastal-seabirds.js';
 import {displayBedOffset} from './fauna-contact.js';
 // Frame an existing resident at its real scale. The camera never moves an animal,
@@ -50,14 +51,16 @@ export function smallWildlifeView(sim,land,key,origin,displayBed){
  const cohort=squid?sim.ecology?.migration?.['brief-squid']:null;
  if(cohort && !cohort.mass)return null;
  const candidates=squid?[...sim.sectorRecords.values()].flatMap(r=>r.squid??[]):drifter?[...sim.sectorRecords.values()].flatMap(r=>r.visitors??[]):sim.agents;
+ const barrier=barrierTraits[key];
+ if(key==='wilsons-plover' && (land.climate.dayOfYear<65 || land.climate.dayOfYear>285))return null;
  let subject,best=Infinity;
  for(const a of candidates){
   if(drifter?!['moon-jelly','sea-nettle','portuguese-man-o-war'].includes(a.speciesId):
-   a.speciesId!==(gnat?'sand-gnat':beetle?'tiger-beetle':squid?'brief-squid':'killifish'))continue;
+   a.speciesId!==(barrierTraits[key]?key:gnat?'sand-gnat':beetle?'tiger-beetle':squid?'brief-squid':'killifish'))continue;
   if(a.alive===false||a.emerged===false||(a.visibility??1)*(a.presence??1)<.15)continue;
   if(squid && (!(a.presence>0) || cohort && a.visit!==cohort.visits || a.consumedVisit && a.consumedVisit===a.visit))continue;
   if(beetle && (a.lifeStage==='juvenile'||a.state==='burrowed'||land.height(a.x,a.z)<(sim.swaleLevel??0)+.025))continue;
-  const score=Math.hypot(a.x-origin.x,a.z-origin.z)+(beetle&&a.airborne?45:0);
+  const score=Math.hypot(a.x-origin.x,a.z-origin.z)+(beetle&&a.airborne?45:0)+(barrier&&a.natalSite?1e4:0);
   if(score<best){best=score;subject=a;}
  }
  return subject?smallWildlifeSeat(sim,land,key,subject,displayBed):null;
@@ -66,6 +69,20 @@ export function smallWildlifeView(sim,land,key,origin,displayBed){
 export function smallWildlifeSeat(sim,land,key,subject,displayBed){
  const beetle=key==='beetle',squid=key==='squid',drifter=key==='drifters',gnat=key==='gnats';
  const {x,y,z,yaw,size}=subject;
+ if(barrierTraits[key]){
+  const reach=Math.max(.27,subject.len*1.8),angle=yaw+1.18;
+  const ex=x+Math.cos(angle)*reach,ez=z+Math.sin(angle)*reach;
+  if(displayBed?.land)displayBed.update(displayBed.land,{x:ex,z:ez},displayBed.wind,displayBed.edits);
+  const bed=displayBed?.land?displayBed:land,ground=(sim.land??land).height(x,z);
+  const cy=y+displayBedOffset(bed.height(x,z),ground,y-ground,.5*subject.len);
+  let eye=cy+reach*.54;
+  for(let i=1;i<=6;i++){
+   const t=i/6;
+   eye=Math.max(eye,cy+(bed.height(x+(ex-x)*t,z+(ez-z)*t)+.018-cy)/t);
+  }
+  if(key!=='diamondback-terrapin')eye=Math.max(eye,(sim.swaleLevel??land.climate.seaLevelOffset)+.18);
+  return {target:[x,cy,z],position:[ex,eye,ez]};
+ }
  const reach=beetle?Math.max(.045,subject.len*3.3):squid?size*3.6:drifter?size*4.4:gnat?.36:.79;
  const ex=x-Math.sin(yaw)*reach,ez=z+Math.cos(yaw)*reach;
  if(beetle && displayBed?.land){

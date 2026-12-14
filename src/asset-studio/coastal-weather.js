@@ -752,6 +752,7 @@ export class CoastalWeatherView {
    seaLevel: sharedUniforms.seaLevel ?? {value: 0},
    submerged: sharedUniforms.submerged ?? {value: 0},
    hazeDensity: sharedUniforms.hazeDensity ?? {value: 1},
+   barrierRunup: wetlandUniforms.barrierRunup ?? {value:0},
    coastProfile: wetlandUniforms.coastProfile ?? {value: new T.Vector4()},
    survey: wetlandUniforms.survey ?? {value: new T.Vector2()},
    weatherRainA: {value: new T.Vector4(0, 0, 0, 0)}, // x=rainIntensity, y=weatherClock, z=windX, w=windZ

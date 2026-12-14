@@ -77,7 +77,7 @@ export function walkChick(a,dt,land,time,sea,threat=0,eco){
  }else if((a.hatchProgress??1)<1){
   state='hatching';a.hatchProgress=Math.min(1,a.hatchProgress+dt/2.2);
  }else if(a.fear>.35||adult.fear>.32&&adultDist<8)state='crouching';
- else if(attending&&time>=(a.askAgainAt??0)&&(a.satiation<.45||a.state==='begging'&&a.satiation<.78)){
+ else if(a.guild!=='wilsonsPlovers'&&attending&&time>=(a.askAgainAt??0)&&(a.satiation<.45||a.state==='begging'&&a.satiation<.78)){
   state=adultDist<.12+a.len*.48?'begging':'following';
  }
  if(state==='following'&&!attending)state='resting';
@@ -98,6 +98,10 @@ export function walkChick(a,dt,land,time,sea,threat=0,eco){
   if(Math.hypot(x-a.x,z-a.z)<a.len*(target?1.15:.4)){
    a.bout=state=target?'resting':'pecking';a.boutTime=1.6+2*choose(a);
   }else speed=.09+age*.24;
+ }
+ if(a.guild==='wilsonsPlovers' && state==='pecking' && dt>0 && a.satiation<.78 && time>=(a.nextPeckMeal??0)){
+  const fraction=eco?.transfer('beachHoppers',a.guild,.000006,.35,undefined,a.foodSector??a.sectorKey,0,true)??0;
+  a.satiation+=fraction*.12;a.nextPeckMeal=time+3;
  }
  const steer=Math.hypot(x-a.x,z-a.z)>.001;
  const desired=steer?Math.atan2(z-a.z,x-a.x):(a.yaw||0);

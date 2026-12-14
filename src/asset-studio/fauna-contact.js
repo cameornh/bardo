@@ -1,7 +1,7 @@
 // Both sculpting and wind transport can move a stationary animal's foothold.
 export function bedRevision(land){
  const sand=land?._sandTerrainRef;
- return (sand?.version??0)+(sand?.base?.version??0);
+ return (sand?.version??0)+(sand?.base?.version??0)+(land?.barrierRevision??0);
 }
 
 export function digging(a){

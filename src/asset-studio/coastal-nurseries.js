@@ -11,6 +11,9 @@ export {walkChick} from './shorebird-brood.js';
 // windows, staggered by territory, not elapsed seconds or the camera position.
 const broods = {
  ...nests,
+ 'wilsons-plover':{type:'nest',start:86,spread:47,eggs:25,young:30,count:3,hatch:.044,grown:.17},
+ 'american-oystercatcher':{type:'nest',start:72,spread:48,eggs:27,young:62,count:2,hatch:.075,grown:.41},
+ 'diamondback-terrapin':{type:'buried',start:126,spread:44,eggs:68,young:72,count:4,hatch:.030,grown:.053},
  'killifish':        {type:'attached', start:89, spread:15, eggs:7, young:19, repeat:29, last:249, count:2, hatch:.0045, grown:.022},
  'baitfish':         {type:'pelagic', start:113, spread:20, eggs:1, young:17, repeat:21, last:251, count:3, hatch:.0027, grown:.019},
  'atlantic-stingray':{type:'nursery', start:200, spread:24, eggs:0, young:74, count:1, hatch:.12, grown:.22},
@@ -149,11 +152,20 @@ export function hatchSupply(eco,parent){
  return firstFeeding(eco.foodAt('plankton',sector),eco.foodAt('marineOxygen',sector));
 }
 
+function checkFloodedClutch(site,sim,land){
+ if(site.phase==='eggs' && site.remaining>0 && site.parent.hasNest &&
+    ['wilsonsPlovers','oystercatchers','terrapins'].includes(site.parent.guild) &&
+    land.height(site.x,site.z)<swaleWater(sim))site.remaining=0;
+}
+
 export function syncNurseries(sim,land,makeYoung){
  const day=land.climate?.dayOfYear??155;
  let present, lost=false;
  for(const rec of sim.sectorRecords.values()){
-  if(rec.broodDay===day)continue;
+  if(rec.broodDay===day){
+   if(land.barrierRunup)for(const site of rec.nurseries??[])checkFloodedClutch(site,sim,land);
+   continue;
+  }
   // A replacement patrol cannot open a second settlement window this season.
   if(rec.shark && day<broods['bonnethead-shark'].start)rec.shark.nurseryUsed=false;
   rec.broodDay=day;
@@ -202,6 +214,7 @@ export function syncNurseries(sim,land,makeYoung){
    }
    const hatching=s.phase==='eggs'&&s.cycle===cycle&&age>=0&&age<1;
    s.phase=phase;s.cycle=cycle;
+   if(land.barrierRunup)checkFloodedClutch(s,sim,land);
    if(phase!=='young'&&phase!=='fledged')continue;
    if(!s.hatched){
     s.hatched=true;

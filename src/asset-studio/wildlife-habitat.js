@@ -43,7 +43,7 @@ export function habitatInput(view,physics,wind){
  const sand=st&&{version:st.version,tiles:st.tiles,bed:st.base.bed,driftVersion:st.base.version,depositedBed:st.base.depositedBed};
  let water=null;
  if(sea){
-  water={...pick(sea,['time','speed','heading','wx','wz','seaLevel','ripples','crests']),coast:sea.coastal&&pick(sea.coastal,['waveDecayLen']),
+  water={...pick(sea,['time','tideRate','speed','heading','wx','wz','seaLevel','ripples','crests']),coast:sea.coastal&&pick(sea.coastal,['waveDecayLen']),
    bands:sea.bands.map(b=>pick(b,['cos','sin','metres','mix','hz','frames','swell','swellAmplitude','orbitalGain'])),
    breaks:!!sea.shoreBreak,bedHeight:!!sea.bedHeight,deposits:sea.shoreDeposits&&pick(sea.shoreDeposits,['tick','mix','previous','current'])};
  }
@@ -64,7 +64,7 @@ export function habitatInput(view,physics,wind){
  for(const map of [props?.settledEdits,props?.dynamicGroups])for(const [id,g] of map??[]){
   if(g.g?.grain||g.parcel||g.onSand||g.swashHeld||g.dx||g.dz||g.depositOrigin!==undefined)edits.push([id,pick(g,['dx','dz','swashHeld','swashReleaseTime','held','sleeping','onSand','parcel','depositOrigin','depositAtRelease'])]);
  }
- return {seed:land.seed,climate:land.climate,wind,weather:weather&&pick(weather,['mode','pressureHpa','rainIntensity','rainRateMmHr','cloudCover','stormDarkness','surfaceWetness','fogDensity','airTemperature','windSpeed']),
+ return {seed:land.seed,barrierRunup:land.barrierRunup,climate:land.climate,wind,weather:weather&&pick(weather,['mode','pressureHpa','rainIntensity','rainRateMmHr','cloudCover','stormDarkness','surfaceWetness','fogDensity','airTemperature','windSpeed']),
   water,sand,perches,bodies,broken,edits,canopy:garden.reeds?.avgCanopyIntact??1,player:firstPerson?{x:camera.position.x,y:camera.position.y,z:camera.position.z}:null};
 }
 
@@ -85,6 +85,7 @@ export class WildlifeHabitat {
  }
  apply(input,sim,eco){
   const {land,props}=this;
+  land.setBarrierRunup(input.barrierRunup??0);
   land.setClimate(input.climate);land.surfaceWetness=input.weather?.surfaceWetness??0;
   const sand=input.sand,sandTerrain=sand&&(this.sand??=Object.create(SandTerrain.prototype));
   if(sand){
@@ -98,7 +99,7 @@ export class WildlifeHabitat {
    // wakes and same-tick animal splashes still go through WindSea.height.
    if(!Object.hasOwn(sea,'bulk'))sea.bulk=cachedSurface(WindSea.prototype.bulk.bind(sea));
    sea.bulk.invalidate();
-   Object.assign(sea,pick(w,['time','speed','heading','wx','wz','seaLevel','ripples','crests']),{coast:w.coast&&{...w.coast,land},bands:w.bands.map(b=>Object.assign(Object.create(SpectralBand.prototype),b)),
+   Object.assign(sea,pick(w,['time','tideRate','speed','heading','wx','wz','seaLevel','ripples','crests']),{coast:w.coast&&{...w.coast,land},bands:w.bands.map(b=>Object.assign(Object.create(SpectralBand.prototype),b)),
     shoreDeposits:w.deposits&&Object.assign(Object.create(ShoreDeposits.prototype),w.deposits)});
    if(w.bedHeight)sea.bedHeight??=(x,z)=>this.sand?.height(x,z)??land.height(x,z);
    else sea.bedHeight=null;
@@ -118,10 +119,9 @@ export class WildlifeHabitat {
   return {land,sea,physics};
  }
 }
-export function createHabitat(seed,climate,material,props,coastVersion){
- const land=new Wetland(seed,climate,material,coastVersion);
- // These two geological fields depend only on the island origin. Sand edits,
- // tide and drift are sampled separately on top of them.
+export function createHabitat(seed,climate,material,props,coastVersion,barrierRunup=0){
+ const land=new Wetland(seed,climate,material,coastVersion,barrierRunup);
+ // Exact-coordinate bed cache is invalidated when a new storm changes the profile.
  land.height=cachedSurface(land.height.bind(land));
  land.shoreDistance=cachedSurface(land.shoreDistance.bind(land));
  return new WildlifeHabitat(land,props);

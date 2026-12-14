@@ -123,3 +123,9 @@ Regional beach profiles and the former strandlines in the December 13 photograph
 - [Beaches and beach-related facies, Holocene barrier islands of Georgia](https://www.cambridge.org/core/journals/geological-magazine/article/abs/beaches-and-beachrelated-facies-holocene-barrier-islands-of-georgia/C8BC6BE9A2023B9F6E4343464F057046) · Inlet shoals, beach ridges and washover fans in the mesotidal Georgia Bight. Geometry can vary independently of the simulated atmospheric climate.
 
 The previously recorded Florida wrack-removal experiment and UF/IFAS Panhandle dune guide informed the association between old strandlines, sand trapping and pioneer vegetation. [Ecology source history](../ecology/SOURCES.md)
+
+Storm overwash, inlet channels, and sediment cores in the regional coast follow-up.
+
+- [USGS, Storm impact scale](https://www.usgs.gov/centers/spcmsc/science/storm-impact-scale) · Runup exceeding a local dune crest permits overwash and landward sand transport.
+- [USGS, coastal landforms](https://pubs.usgs.gov/of/2007/1278/html/landforms.html) · Morphology of washover deposits and tidal inlet shoals.
+- [USGS, cold-front-driven overwash on Isles Dernières](https://www.usgs.gov/publications/cold-front-driven-storm-erosion-and-overwash-central-part-isles-dernieres-a-louisiana) · Gulf barrier storm sand, erosion and marsh deposits.
