@@ -154,3 +154,11 @@ Shoal grass, turtle grass, sea whip, tiger beetle and squid transect review.
 - [Hamlett, Gulf beach tiger beetle at Fort Pickens](https://www.bugguide.net/node/view/520881) · Pale elytra and dark inner margins on a photographed Santa Rosa Island individual.
 - [Illustrated Key to Florida Species of Tiger Beetles](https://citeseerx.ist.psu.edu/document?doi=c678e8df03d11f421f7f5903f1ff9fc8a84cc299&repid=rep1&type=pdf#page=7) · Figures 6 and 7 illustrate typical and more strongly marked Gulf forms.
 - [Laughlin and Livingston, brief squid in the Apalachicola estuary](https://www.researchgate.net/publication/233611840_Environmental_and_Trophic_Determinants_of_the_SpatialTemporal_Distribution_of_the_Brief_Squid_Lolliguncula_Brevis_in_the_Apalachicola_Estuary_North_Florida_USA) · Field observations of spring immigration, autumn emigration and use of relatively deep saline channels.
+
+### 2026-12-14
+
+Wildlife associated with the regional coastal terrain pass.
+
+- [FWC, American oystercatcher](https://myfwc.com/wildlifehabitats/profiles/birds/shorebirdsseabirds/american-oystercatcher/) · Exposed shellfish beds, nesting scrapes and dependent chicks.
+- [FWC, diamondback terrapin](https://myfwc.com/wildlifehabitats/profiles/reptiles/freshwater-turtles/diamondback-terrapin/) · Brackish foraging, basking and nesting habitats.
+- [National Park Service, Fort Matanzas plovers](https://home.nps.gov/foma/learn/nature/plover.htm) · Wilson’s plovers use shelly beaches, hunt fiddler crabs and nest in isolated pairs.

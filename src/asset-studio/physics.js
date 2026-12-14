@@ -89,7 +89,7 @@ export class StudioPhysics {
   p.materialWorld.air.humidity=library.world.climate.relativeHumidity;
  }
  p.groundMaterial=library.materials.find(m=>m.id===library.world.groundMaterialId);
- const kind=mode==='world'?looseKind(p.groundMaterial):0,liquid=kind===2;p.sand=kind===1&&!reference?(sand??new WindSand(Number.isInteger(library.world.wetlandSeed)?new Wetland(library.world.wetlandSeed,library.world.climate,p.groundMaterial):null)):null;
+ const kind=mode==='world'?looseKind(p.groundMaterial):0,liquid=kind===2;p.sand=kind===1&&!reference?(sand??new WindSand(Number.isInteger(library.world.wetlandSeed)?new Wetland(library.world.wetlandSeed,library.world.climate,p.groundMaterial,library.world.coastVersion):null)):null;
  p.bearing=mode==='world'&&p.groundMaterial.phase==='solid'?new BearingLoad():null;
  p.sandTerrain=p.sand?new SandTerrain(p.sand,p.groundMaterial):null;
  p.waterMaterial=library.materials.find(m=>m.id==='water');

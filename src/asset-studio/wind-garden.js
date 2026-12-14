@@ -42,7 +42,8 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
  installCoastalFaunaMaterials(library);
  if(live)installIslandFinishes(library);
 
- const landscape = new Wetland(seed, climate, library.materials.find(m => m.id === 'sand'));
+ if(live)library.world.coastVersion=1;
+ const landscape = new Wetland(seed, climate, library.materials.find(m => m.id === 'sand'),library.world.coastVersion);
  library.world.wetlandSeed = landscape.seed;
 
  family.name = 'Coastal dune flora';

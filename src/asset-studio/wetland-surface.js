@@ -188,6 +188,7 @@ export function wetlandSurfaceUniforms() {
   useWetlandSurface: {value: false},
   granular: {value: false},
   sandPatchActive: {value: false},
+  coastProfile: {value: new T.Vector4()},
   survey: {value: new T.Vector2()},
   landEye: {value: new T.Vector2()},
   localOrigin: {value: new T.Vector2()},
@@ -198,7 +199,7 @@ export function wetlandSurfaceUniforms() {
 }
 
 export function bindWetlandSurfaceUniforms(target, source) {
- for (const key of ['granular', 'sandPatchActive', 'survey', 'landEye', 'localOrigin', 'localExtent', 'sandBed', 'localBed']) {
+ for (const key of ['granular', 'sandPatchActive', 'survey', 'coastProfile', 'landEye', 'localOrigin', 'localExtent', 'sandBed', 'localBed']) {
   if (source[key] !== undefined) target[key] = source[key];
  }
  if (!target.useWetlandSurface) target.useWetlandSurface = {value: true};

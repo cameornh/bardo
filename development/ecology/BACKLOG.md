@@ -49,3 +49,13 @@ All eight original sections remain active. A first pass above covers only the na
 19. **Dune web (section 5).** [Choctawhatchee beach mice](https://www.fws.gov/species/choctawhatchee-beach-mouse-peromyscus-polionotus-allophrys) now supplement grass seeds with seasonal cricket catches. Cricket choice is a model assumption. Existing bees, wolf spiders, coachwhips, racerunners, crickets, katydids and tiger beetles cover some roles. Check grasshoppers on grasses, native bees and moths on flowers, songbirds on berries and seeds, ants, other beetles, frogs, snakes, bats, owls, hawks, foxes and occasional mammalian visitors. Link turtle and bird eggs to raccoons and ghost crabs. Check day and night separately.
 20. **Fish (section 6).** Red drum, spotted seatrout and southern flounder now weigh cover and recent success during hunts. Add Gulf flounder ambush, Atlantic croaker on buried prey, striped mullet on algae and detritus, Gulf menhaden filtering plankton and mobile bluefish attacks. Measure school compression, scattering, breaches, regrouping and retreat into shallows.
 21. **Visitors (section 1).** Extend the seasonal cownose ray and Spanish mackerel model to bottlenose dolphins, brown pelicans, ospreys, great blue herons, snowy egrets, black skimmers, green and loggerhead sea turtles, larger coastal sharks and seasonal shorebirds beyond current sanderlings. Model large ranges and long absences. Record entry, local feeding and departure without respawning on camera travel.
+
+## Regional beach and lagoon candidates
+
+Queue these habitat-dependent animals behind the active shortlist. Give them finite prey, tide-dependent access and appropriate nesting ground when implemented.
+
+- **Wilson’s plover** could nest in isolated pairs on open shelly upper beach and forage for fiddler crabs and other invertebrates on exposed flats. Include inundation risk at low nests and routes for chicks between cover and the feeding edge.
+- **American oystercatcher** could connect intertidal bivalve beds to elevated shell or sand scrapes. Model prey exposed by the falling tide and adults delivering food to dependent young.
+- **Diamondback terrapin** could use brackish marsh creeks and lagoon edges, feed on mollusks and crustaceans, and reach higher sandy ground to nest. Establish usable salinity, prey and basking habitat before introducing a resident population.
+
+[Regional wildlife sources](SOURCES.md#2026-12-14)

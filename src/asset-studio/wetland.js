@@ -1,6 +1,8 @@
 // Barrier-island geomorphology, continuous coastal environmental fields and
 // travel-order-independent plant recruitment calibrated to St. Andrews State Park /
 // Shell Island, Florida. CPU samplers and GLSL functions share exact arithmetic.
+import {regionalProfile, regionalMorphologyGLSL, backshoreExtension, duneCoordinate,
+ strandCenter, strandTrace, terraceHeight, barHeight, lagoonFloor} from './coastal-morphology.js';
 import {coastalDriftGLSL} from './coastal-drift.js';
 import {randomSequence} from './family.js';
 import {
@@ -40,25 +42,36 @@ function crossShore(x, z) {
  return cross - coastCurve(along);
 }
 
-function land(x, z) {
+// Landward marine influence extends into a low lagoon bed; dry sills keep
+// adjacent interdune hollows fresh. The water table still uses the island lens.
+function baySalt(profile,along,d,h,sea) {
+ const bay=.72*smoothstep(235,275,d);
+ if(!profile || d<=170 || d>=260 || h>sea+1.1)return bay;
+ const depression=-lagoonFloor(along,d,profile[3]);
+ return Math.max(bay,.49*smoothstep(.1,1.8,depression)*(1-smoothstep(.1,1.1,h-sea)));
+}
+
+function land(x, z, profile) {
  const along = ALONG_DIR_X * x + ALONG_DIR_Z * z;
  const cross = INLAND_DIR_X * x + INLAND_DIR_Z * z;
- const d = cross - coastCurve(along);
+ const shore = cross - coastCurve(along);
+ const extra = profile && shore>0 && shore<165 ? backshoreExtension(profile,along) : 0;
+ const d = extra ? duneCoordinate(shore,extra) : shore;
  const beachFactor = smoothstep(-2, 4, d);
 
- // Seaward shoreface (<0): gently sloping white quartz shelf + submerged longshore sandbar at d ~ -34 m
+ // The shelf carries one bar on the original survey and inner and outer bars on regional beaches.
  let surf = 0;
  if (beachFactor < 1) {
   const offshore = Math.max(0, -d);
   const shelf = 1 - Math.exp(-offshore / 105);
   const shoreface = -3.7 * (1 - Math.exp(-offshore / 52)) - 6.8 * shelf * shelf * smoothstep(32,78,offshore);
-  const longshoreBar = 0.72 * Math.exp(-Math.pow((d + 34) / 11, 2));
+  const longshoreBar = profile ? barHeight(along,offshore,profile[1]) : 0.72 * Math.exp(-Math.pow((d + 34) / 11, 2));
   surf = shoreface + longshoreBar;
  }
  if (beachFactor <= 0) return surf;
 
- // Dry beach berm & gentle beach cusps (d in [0, 22])
- const berm = 0.88 * smoothstep(-2, 17, d)
+ // The berm has its own crest seaward of the dune toe.
+ const berm = profile ? (shore < 24+extra ? terraceHeight(along,shore,extra,profile[1]) : .88) : 0.88 * smoothstep(-2, 17, d)
   + 0.14 * Math.sin(along * 0.14) * Math.exp(-Math.pow((d - 7) / 8, 2));
 
  // Asymmetric wind-built primary foredune ridge (d ~ 33 m) with natural aeolian blowouts
@@ -67,7 +80,7 @@ function land(x, z) {
  if (foreShape > 1e-6) {
   const foreAsym = 0.65 + 0.55 * smoothstep(21, 35, d) * (1 - 0.35 * smoothstep(35, 48, d));
   const blowout = 0.42 + 0.58 * smoothstep(0.24, 0.76, noise(along / 44 + 4.2, 13.1));
-  foredune = (2.15 + 1.65 * noise(along / 68, 29.7)) * foreShape * foreAsym * blowout;
+  foredune = (2.15 + 1.65 * noise(along / 68, 29.7)) * foreShape * foreAsym * blowout * (profile?.[2] ?? 1);
  }
 
  // Primary interdunal swale trough (d ~ 58 m) undulating between freshwater slack ponds and damp banks
@@ -97,15 +110,19 @@ function land(x, z) {
   backBay = bayMask * (-1.35 + hammock + 0.45 * (noise(along / 22, d / 22) - 0.5));
  }
 
+ if (profile && shore>155 && shore<300) {
+  backBay += lagoonFloor(along,shore,profile[3])*smoothstep(155,175,shore)*(1-smoothstep(275,300,shore));
+ }
  const micro = 0.065 * (noise(along / 5.5, cross / 5.5) - 0.5);
  return (1 - beachFactor) * surf + beachFactor * (berm + foredune + swale + backDunes + backBay + micro);
 }
 
-// Keep wetlandGLSL self-contained (requires only `uniform vec2 survey;`) so standalone
-// elevation checks and sand-drift shaders compile without extra climate uniforms.
+// A zero coastProfile selects the archived terrain in standalone shader probes.
+// Elevation has no dependency on mutable climate uniforms.
 export const wetlandGLSL = `
  #define COASTAL_DRIFT_BED
  ${coastalDriftGLSL}
+ ${regionalMorphologyGLSL}
  uniform vec2 survey;
  float landHash(ivec2 p){
   uint n=uint(p.x)*1597334677u ^ uint(p.y)*3812015801u;
@@ -139,24 +156,26 @@ export const wetlandGLSL = `
   vec2 p=pos+survey;
   float along=dot(p,vec2(.906308,-.422618));
   float crossV=dot(p,vec2(.422618,.906308));
-  float d=crossV-landCoastCurve(along);
+  float shore=crossV-landCoastCurve(along);
+  float extra=coastProfile.x>0. && shore>0. && shore<165.?backshoreExtension(along):0.;
+  float d=extra>0.?duneCoordinate(shore,extra):shore;
   float beachFactor=smoothstep(-2.,4.,d);
   float surf=0.;
   if(beachFactor<1.){
    float offshore=max(0.,-d), shelf=1.-exp(-offshore/105.);
    float shoreface=-3.7*(1.-exp(-offshore/52.))-6.8*shelf*shelf*smoothstep(32.,78.,offshore);
    float barOffset=(d+34.)/11.;
-   float longshoreBar=.72*exp(-barOffset*barOffset);
+   float longshoreBar=coastProfile.x>0.?barHeight(along,offshore,coastProfile.y):.72*exp(-barOffset*barOffset);
    surf=shoreface+longshoreBar;
   }
   if(beachFactor<=0.)return surf;
-  float berm=.88*smoothstep(-2.,17.,d)+.14*sin(along*.14)*exp(-pow(abs(d-7.)/8.,2.));
+  float berm=coastProfile.x>0.?(shore<24.+extra?terraceHeight(along,shore,extra,coastProfile.y):.88):.88*smoothstep(-2.,17.,d)+.14*sin(along*.14)*exp(-pow(abs(d-7.)/8.,2.));
   float foreShape=exp(-pow(abs(d-32.5)/10.5,2.));
   float foredune=0.;
   if(foreShape>1e-6){
    float foreAsym=.65+.55*smoothstep(21.,35.,d)*(1.-.35*smoothstep(35.,48.,d));
    float blowout=.42+.58*smoothstep(.24,.76,landNoise(vec2(along/44.+4.2,13.1)));
-   foredune=(2.15+1.65*landNoise(vec2(along/68.,29.7)))*foreShape*foreAsym*blowout;
+   foredune=(2.15+1.65*landNoise(vec2(along/68.,29.7)))*foreShape*foreAsym*blowout*(coastProfile.x>0.?coastProfile.z:1.);
   }
   float swaleMask=exp(-pow(abs(d-58.5)/14.5,2.));
   float swale=0.;
@@ -179,6 +198,8 @@ export const wetlandGLSL = `
    float hammock=1.55*smoothstep(.56,.84,landNoise(vec2(along/38.+21.,d/38.+5.)));
    backBay=bayMask*(-1.35+hammock+.45*(landNoise(vec2(along/22.,d/22.))-.5));
   }
+  if(coastProfile.x>0. && shore>155. && shore<300.)
+   backBay+=lagoonFloor(along,shore,coastProfile.w)*smoothstep(155.,175.,shore)*(1.-smoothstep(275.,300.,shore));
   float micro=.065*(landNoise(vec2(along/5.5,crossV/5.5))-.5);
   return (1.-beachFactor)*surf+beachFactor*(berm+foredune+swale+backDunes+backBay+micro);
  }`;
@@ -191,6 +212,13 @@ export const coastalFieldsGLSL = `
  struct CoastalField{
   float h,d,waterTable,moisture,salinity,windExposure,saltSpray,sandMobility,organicMatter,rosemaryInhibition;
  };
+ float baySalt(vec2 pos,float d,float h,float sea){
+  float bay=.72*smoothstep(235.,275.,d);
+  if(coastProfile.x<=0. || d<=170. || d>=260. || h>sea+1.1)return bay;
+  float along=dot(pos+survey,vec2(.906308,-.422618));
+  float depression=-lagoonFloor(along,d,coastProfile.w);
+  return max(bay,.49*smoothstep(.1,1.8,depression)*(1.-smoothstep(.1,1.1,h-sea)));
+ }
  float baldStrength(vec2 pos,float d,float h){
   float baseDatum=coastalClimateA.x,lensHeight=coastalClimateA.y,capFringe=coastalClimateA.z,saltScale=coastalClimateA.w;
   float moistIdx=coastalClimateB.x;
@@ -201,7 +229,7 @@ export const coastalFieldsGLSL = `
   float alphaVG=1.65/max(.15,capFringe);
   float se=psi<=0.?1.:pow(1.+pow(max(1e-6,alphaVG*psi),3.2),-.6875);
   float moist=h<=datum+.02?1.:clamp(se*.94+.06*clamp(moistIdx*.6,0.,1.),0.,1.);
-  float sal=clamp(.92*exp(-max(0.,d)/18.)+smoothstep(235.,275.,d)*.72+clamp(1.-moistIdx*.45,.1,.9)*.18+max(0.,datum)*.45,0.,1.);
+  float sal=clamp(.92*exp(-max(0.,d)/18.)+baySalt(pos,d,h,baseDatum)+clamp(1.-moistIdx*.45,.1,.9)*.18+max(0.,datum)*.45,0.,1.);
   float spray=h<=datum?0.:saltScale*(.14+.86*exp(-max(0.,d)/56.))*pow(14./(14.+max(0.,d)),.42)*(1.+.18*clamp(h,0.,5.));
   float e=smoothstep(1.35,2.0,h)*(1.-smoothstep(.10,.26,moist))*(1.-smoothstep(.24,.46,spray))*(1.-smoothstep(.12,.30,sal));
   return e;
@@ -243,7 +271,7 @@ export const coastalFieldsGLSL = `
   float se=psi<=0.?1.:pow(1.+pow(max(1e-6,alphaVG*psi),3.2),-.6875);
   f.moisture=h<=datum+.02?1.:clamp(se*.94+.06*clamp(moistIdx*.6,0.,1.),0.,1.);
   float gulfSal=.92*exp(-max(0.,f.d)/18.);
-  float baySal=smoothstep(235.,275.,f.d)*.72;
+  float baySal=baySalt(pos,f.d,h,baseDatum);
   float lensDil=clamp(1.-moistIdx*.45,.08,.85)*.16*exp(-max(0.,dtw)/1.8);
   f.salinity=clamp(gulfSal+baySal+lensDil+max(0.,datum)*.45,0.,1.);
   // Jackson & Hunt (1975) / Hesp (2002) topographic speedup & upwind lee shelter
@@ -255,8 +283,11 @@ export const coastalFieldsGLSL = `
   f.saltSpray=h<=datum?0.:saltScale*spDecay*f.windExposure*(1.+.18*clamp(h,0.,5.));
   f.sandMobility=h<=datum?0.:sandScale*pow(1.-f.moisture,2.2)*pow(f.windExposure,1.8)*(.30+.70*exp(-max(0.,f.d)/80.))*(1.-.45*smoothstep(.25,.6,slope));
   f.rosemaryInhibition=rosemaryBaldAt(pos);
-  float swaleOrg=smoothstep(-.25,.25,f.moisture)*(1.-smoothstep(.35,.75,f.sandMobility))*smoothstep(32.,68.,f.d);
-  float scrubOrg=smoothstep(.95,2.2,h)*(1.-smoothstep(.15,.45,f.sandMobility))*smoothstep(65.,115.,f.d);
+  float habitatD=f.d;
+  if(coastProfile.x>0. && f.d>10. && f.d<165.)
+   habitatD=duneCoordinate(f.d,backshoreExtension(dot(pos+survey,vec2(.906308,-.422618))));
+  float swaleOrg=smoothstep(-.25,.25,f.moisture)*(1.-smoothstep(.35,.75,f.sandMobility))*smoothstep(32.,68.,habitatD);
+  float scrubOrg=smoothstep(.95,2.2,h)*(1.-smoothstep(.15,.45,f.sandMobility))*smoothstep(65.,115.,habitatD);
   f.organicMatter=clamp((.62*swaleOrg+.34*scrubOrg)*(1.-.85*f.rosemaryInhibition),0.,1.);
   return f;
  }`;
@@ -291,7 +322,9 @@ function baldSeedAt(cx, cz) {
 }
 
 export class Wetland {
- constructor(seed, climate = DEFAULT_COASTAL_CLIMATE, sandMaterial = null) {
+ constructor(seed, climate = DEFAULT_COASTAL_CLIMATE, sandMaterial = null, coastVersion = 0) {
+  this.coastVersion = coastVersion;
+  this.coastProfile = coastVersion === 1 ? regionalProfile(seed) : null;
   this.seed = seed >>> 0;
   this.sandMaterial = sandMaterial;
   this.setClimate(climate, sandMaterial);
@@ -301,9 +334,11 @@ export class Wetland {
   this.depositionHabitat.setClimate(this.climate,sandMaterial);
   const rng = randomSequence(this.seed);
   const along0 = (rng() - 0.5) * 16000;
-  const cross0 = 50;
+  const extra = this.coastProfile ? backshoreExtension(this.coastProfile,along0) : 0;
+  const cross0 = 50 + extra;
   const baseX = ALONG_DIR_X * along0 + INLAND_DIR_X * cross0;
   const baseZ = ALONG_DIR_Z * along0 + INLAND_DIR_Z * cross0;
+  const sample = (x,z) => land(x,z,this.coastProfile);
   let best = Infinity;
   // Survey along the interdunal foredune-toe / slack-pond corridor so (0,0) opens onto
   // a sloping pond bank overlooking both a primary foredune blowout and the open Gulf.
@@ -313,19 +348,20 @@ export class Wetland {
    const px = baseX + ALONG_DIR_X * alongShift + INLAND_DIR_X * crossShift;
    const pz = baseZ + ALONG_DIR_Z * alongShift + INLAND_DIR_Z * crossShift;
    const d = crossShore(px, pz);
-   if (d < 36 || d > 66) continue;
-   const h = land(px, pz);
-   const slope = Math.hypot(land(px + 1, pz) - h, land(px, pz + 1) - h);
+   const ridgeD = this.coastProfile ? duneCoordinate(d,backshoreExtension(this.coastProfile,along0+alongShift)) : d;
+   if (ridgeD < 36 || ridgeD > 66) continue;
+   const h = sample(px, pz);
+   const slope = Math.hypot(sample(px + 1, pz) - h, sample(px, pz + 1) - h);
    const pond = Math.min(
-    land(px + ALONG_DIR_X * 11, pz + ALONG_DIR_Z * 11),
-    land(px - ALONG_DIR_X * 11, pz - ALONG_DIR_Z * 11),
-    land(px + INLAND_DIR_X * 9, pz + INLAND_DIR_Z * 9)
+    sample(px + ALONG_DIR_X * 11, pz + ALONG_DIR_Z * 11),
+    sample(px - ALONG_DIR_X * 11, pz - ALONG_DIR_Z * 11),
+    sample(px + INLAND_DIR_X * 9, pz + INLAND_DIR_Z * 9)
    );
    const foredune = Math.max(
-    land(px - INLAND_DIR_X * 20, pz - INLAND_DIR_Z * 20),
-    land(px - INLAND_DIR_X * 25, pz - INLAND_DIR_Z * 25)
+    sample(px - INLAND_DIR_X * 20, pz - INLAND_DIR_Z * 20),
+    sample(px - INLAND_DIR_X * 25, pz - INLAND_DIR_Z * 25)
    );
-   const backdune = land(px + INLAND_DIR_X * 36, pz + INLAND_DIR_Z * 36);
+   const backdune = sample(px + INLAND_DIR_X * 36, pz + INLAND_DIR_Z * 36);
    const cost = Math.abs(h - 0.24) * 1.4
     + Math.abs(slope - 0.16) * 0.55
     + 1.6 * Math.max(0, pond + 0.55)
@@ -378,7 +414,7 @@ export class Wetland {
  }
 
  height(x, z) {
-  return land(x + this.x, z + this.z);
+  return land(x + this.x, z + this.z, this.coastProfile);
  }
 
  shoreDistance(x, z) {
@@ -413,7 +449,7 @@ export class Wetland {
   const alphaVG = 1.65 / Math.max(0.15, capillaryFringe);
   const se = psi <= 0 ? 1 : Math.pow(1 + Math.pow(Math.max(1e-6, alphaVG * psi), 3.2), -0.6875);
   const moist = h <= datum + 0.02 ? 1 : clamp(se * 0.94 + 0.06 * clamp(moistureIndex * 0.6, 0, 1), 0, 1);
-  const sal = clamp(0.92 * Math.exp(-Math.max(0, d) / 18) + smoothstep(235, 275, d) * 0.72 + clamp(1 - moistureIndex * 0.45, 0.1, 0.9) * 0.18 + Math.max(0, datum) * 0.45, 0, 1);
+  const sal = clamp(0.92 * Math.exp(-Math.max(0, d) / 18) + baySalt(this.coastProfile,ALONG_DIR_X*(px+this.x)+ALONG_DIR_Z*(pz+this.z),d,h,seaLevelOffset) + clamp(1 - moistureIndex * 0.45, 0.1, 0.9) * 0.18 + Math.max(0, datum) * 0.45, 0, 1);
   const spray = h <= datum ? 0 : saltScale * (0.14 + 0.86 * Math.exp(-Math.max(0, d) / 56)) * Math.pow(14 / (14 + Math.max(0, d)), 0.42) * (1 + 0.18 * clamp(h, 0, 5));
   return smoothstep(1.35, 2.0, h) * (1 - smoothstep(0.10, 0.26, moist)) * (1 - smoothstep(0.24, 0.46, spray)) * (1 - smoothstep(0.12, 0.30, sal));
  }
@@ -452,7 +488,8 @@ export class Wetland {
   const moisture = h <= datum + 0.02 ? 1
    : clamp(se * 0.94 + 0.06 * clamp(moistureIndex * 0.6, 0, 1), 0, 1);
   const gulfSal = 0.92 * Math.exp(-Math.max(0, d) / 18);
-  const baySal = smoothstep(235, 275, d) * 0.72;
+  const along = ALONG_DIR_X*(x+this.x) + ALONG_DIR_Z*(z+this.z);
+  const baySal = baySalt(this.coastProfile,along,d,h,seaLevelOffset);
   const lensDil = clamp(1 - moistureIndex * 0.45, 0.08, 0.85) * 0.16 * Math.exp(-Math.max(0, depthToWater) / 1.8);
   const salinity = clamp(gulfSal + baySal + lensDil + Math.max(0, datum) * 0.45, 0, 1);
   const windExposure = this.windExposure(x, z, h);
@@ -461,11 +498,19 @@ export class Wetland {
   const sandMobility = h <= datum ? 0
    : sandScale * Math.pow(1 - moisture, 2.2) * Math.pow(windExposure, 1.8) * (0.30 + 0.70 * Math.exp(-Math.max(0, d) / 80)) * (1 - 0.45 * smoothstep(0.25, 0.6, slope));
   const rosemaryInhibition = this.rosemaryInhibition(x, z);
-  const swaleOrg = smoothstep(-0.25, 0.25, moisture) * (1 - smoothstep(0.35, 0.75, sandMobility)) * smoothstep(32, 68, d);
-  const scrubOrg = smoothstep(0.95, 2.2, h) * (1 - smoothstep(0.15, 0.45, sandMobility)) * smoothstep(65, 115, d);
+  const extra = this.coastProfile && d>0 && d<165 ? backshoreExtension(this.coastProfile,along) : 0;
+  const habitatD = extra ? duneCoordinate(d,extra) : d;
+  const swaleOrg = smoothstep(-0.25, 0.25, moisture) * (1 - smoothstep(0.35, 0.75, sandMobility)) * smoothstep(32, 68, habitatD);
+  const scrubOrg = smoothstep(0.95, 2.2, h) * (1 - smoothstep(0.15, 0.45, sandMobility)) * smoothstep(65, 115, habitatD);
   const organicMatter = clamp((0.62 * swaleOrg + 0.34 * scrubOrg) * (1 - 0.85 * rosemaryInhibition), 0, 1);
+  let duneCover = 1, pioneerCover = 1;
+  if (this.coastProfile && d >= 0 && d < 70) {
+   duneCover = smoothstep(18+extra,27+extra,d);
+   const oldLine = strandTrace(along,d,extra,true);
+   pioneerCover = Math.max(duneCover, .025*smoothstep(15,24,d) + .27*oldLine);
+  }
   return {
-   elevation: h, shoreDistance: d, slope, slopeX, slopeZ, waterTable, depthToWater,
+   duneCover, pioneerCover, elevation: h, shoreDistance: d, slope, slopeX, slopeZ, waterTable, depthToWater,
    moisture, salinity, windExposure, saltSpray, sandMobility,
    organicMatter, rosemaryInhibition, windDirX: this.windDirX, windDirZ: this.windDirZ
   };
@@ -675,9 +720,48 @@ export class Wetland {
   return {target:[x,y+4*size,z],position:[eyeX,Math.max(y+2*size,this.height(eyeX,eyeZ)+1.7),eyeZ]};
  }
 
+ regionalView(key) {
+  const profile=this.coastProfile;
+  if(!profile)return null;
+  const along0=ALONG_DIR_X*this.x+ALONG_DIR_Z*this.z;
+  const point=(along,d,lift)=>{
+   const cross=d+coastCurve(along);
+   const x=ALONG_DIR_X*along+INLAND_DIR_X*cross-this.x;
+   const z=ALONG_DIR_Z*along+INLAND_DIR_Z*cross-this.z;
+   return [x,this.height(x,z)+lift,z];
+  };
+  if(key==='lagoon'){
+   // Frame one of the enclosed basin floors. Search only when this view is requested.
+   const center=(Math.floor(along0/profile[3])+.5)*profile[3];
+   let best,low=Infinity;
+   for(let a=center-48;a<=center+48;a+=8)for(let d=209;d<=234;d+=3){
+    const p=point(a,d,0);
+    if(p[1]<low){best=p;low=p[1];}
+   }
+   best[1]=Math.max(this.climate.seaLevelOffset,low);
+   const position=[best[0]-ALONG_DIR_X*28-INLAND_DIR_X*24,0,best[2]-ALONG_DIR_Z*28-INLAND_DIR_Z*24];
+   position[1]=Math.max(this.height(position[0],position[2]),best[1])+9;
+   return {position,target:best};
+  }
+  // Find an exposed segment of the higher line, looking along its shoreward edge.
+  let best=along0,maximum=-Infinity;
+  for(let a=along0-50;a<=along0+50;a+=2){
+   const extra=backshoreExtension(profile,a),d=strandCenter(a,extra,true);
+   const score=strandTrace(a,d,extra,true)-.002*Math.abs(a-along0);
+   if(score>maximum){maximum=score;best=a;}
+  }
+  const d=strandCenter(best,backshoreExtension(profile,best),true);
+  return {position:point(best-8,d-4.5,1.6),target:point(best+10,d+2,1.1)};
+ }
+
  // Deterministic coastal transect camera viewpoints grounded in actual survey topography.
  transectViewpoints() {
   const sampleAt = dTarget => {
+   if(this.coastProfile){
+    const step=(dTarget-this.shoreDistance(0,0))/(INLAND_DIR_X**2+INLAND_DIR_Z**2);
+    const x=INLAND_DIR_X*step,z=INLAND_DIR_Z*step;
+    return {x,z,y:this.height(x,z)};
+   }
    const along0 = 0;
    let bestX = 0, bestZ = 0, bestErr = Infinity;
    for (let step = -90; step <= 110; step += 2) {
@@ -688,14 +772,15 @@ export class Wetland {
    }
    return {x: bestX, z: bestZ, y: this.height(bestX, bestZ)};
   };
-  const swale = sampleAt(54);
-  const foredune = sampleAt(30);
-  const beach = sampleAt(11);
   const alongW0 = ALONG_DIR_X * this.x + ALONG_DIR_Z * this.z;
+  const extra = this.coastProfile ? backshoreExtension(this.coastProfile,alongW0) : 0;
+  const swale = sampleAt(54+extra);
+  const foredune = sampleAt(30+extra);
+  const beach = sampleAt(this.coastProfile ? 15+extra*.22 : 11);
   const wrackD = 9.8 + (this.climate?.seaLevelOffset ?? 0) * 5.0 + 2.2 * Math.sin(alongW0 * 0.14) + 1.8 * Math.sin(alongW0 * 0.053 + 1.4);
   const wrackEdge = sampleAt(wrackD);
   const reef = sampleAt(-11);
-  const scrub = sampleAt(96);
+  const scrub = sampleAt(96+.78*extra);
 
   // Find nearest open freshwater swale pond basin (h < -0.22 within d in [42, 74]).
   let pond = null, fallbackPond = null;
@@ -704,7 +789,8 @@ export class Wetland {
     const px = ALONG_DIR_X * along + INLAND_DIR_X * cross;
     const pz = ALONG_DIR_Z * along + INLAND_DIR_Z * cross;
     const d = this.shoreDistance(px, pz);
-    if (d < 42 || d > 74) continue;
+    const q = this.coastProfile ? duneCoordinate(d,backshoreExtension(this.coastProfile,alongW0+along)) : d;
+    if (q < 42 || q > 74) continue;
     const h = this.height(px, pz);
     const score = h + 0.008 * Math.hypot(px, pz);
     if (h < -0.22 && (!pond || score < pond.score)) pond = {x: px, z: pz, y: h, score};

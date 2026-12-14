@@ -22,7 +22,7 @@ export class DecisionRunner{
   sim.ecology=ecology;
   sim.land=resolveEffectiveLand(land,physics);sim.stimuli.land=sim.land;fauna._activeLand=sim.land;
   sim.beforeWorldEdit=reason=>this.sync(reason);
-  const definition={seed:land.seed,climate:land.climate,material:land.sandMaterial,state:this.graph.encode(root),
+  const definition={seed:land.seed,coastVersion:land.coastVersion,climate:land.climate,material:land.sandMaterial,state:this.graph.encode(root),
    props:habitatPlanting(view.garden)};
   this.assets=sim.marshAssets;this.plants=view.garden.reeds?.placed;
   this.plantSignature=JSON.stringify(definition.props);
@@ -117,8 +117,8 @@ export class DecisionRunner{
   const {sim,eco}=this.root;
   refreshFoodCellOrder(eco);
   if(!work.length)return;
-  const {seed,climate,material,props}=this.definition;
-  const habitat=createHabitat(seed,climate,material,props);
+  const {seed,climate,material,props,coastVersion}=this.definition;
+  const habitat=createHabitat(seed,climate,material,props,coastVersion);
   habitat.ripples=this.recentRipples;
   const perches=sim.agents.filter(a=>a.perch).map(a=>[a.perch,a.perch.read]);
   const existingSectors=new Set(sim.sectorRecords.values());

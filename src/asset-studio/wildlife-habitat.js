@@ -118,8 +118,8 @@ export class WildlifeHabitat {
   return {land,sea,physics};
  }
 }
-export function createHabitat(seed,climate,material,props){
- const land=new Wetland(seed,climate,material);
+export function createHabitat(seed,climate,material,props,coastVersion){
+ const land=new Wetland(seed,climate,material,coastVersion);
  // These two geological fields depend only on the island origin. Sand edits,
  // tide and drift are sampled separately on top of them.
  land.height=cachedSurface(land.height.bind(land));

@@ -111,3 +111,15 @@ December 12 standing-wave cloud photograph and beach comparison.
 - [WMO International Cloud Atlas, Lenticularis](https://cloudatlas.wmo.int/en/clouds-species-lenticularis.html) · Lens morphology and occurrence both near mountains and in areas with little relief.
 - [WMO International Cloud Atlas, Altocumulus lenticularis](https://cloudatlas.wmo.int/en/altocumulus-lenticularis.html) · Layer thickness, opacity and the white to grey appearance below the cloud.
 - [National Weather Service Albuquerque, Altocumulus Standing Lenticular Clouds](https://www.weather.gov/abq/features_acsl) · Stable lifting, condensation near wave crests and evaporation as the air descends.
+
+### 2026-12-14
+
+Regional beach profiles and the former strandlines in the December 13 photographs, discussed December 14.
+
+- [USGS, Dunes and beach metrics](https://www.usgs.gov/centers/spcmsc/science/lets-get-technical-dunes-beach-metrics) · Shoreline, dune toe and dune crest are distinct survey landmarks.
+- [USGS, Gulf Coast hurricane-induced coastal erosion hazards](https://pubs.usgs.gov/of/2012/1084/pdf/ofr2012-1084.pdf) · Compare dune elevation, beach width and foreshore slope across Gulf reaches.
+- [USGS, Northwestern Panhandle coastal classification](https://pubs.usgs.gov/of/2004/1217/class.html) · Regional variation in beach width, dune continuity, emergent bars and overwash susceptibility.
+- [USGS, geomorphology and depositional sub-environments of the Mississippi barrier islands](https://pubs.usgs.gov/of/2009/1250/) · Open beaches, ridge and swale complexes, marsh platforms and overwash terraces.
+- [Beaches and beach-related facies, Holocene barrier islands of Georgia](https://www.cambridge.org/core/journals/geological-magazine/article/abs/beaches-and-beachrelated-facies-holocene-barrier-islands-of-georgia/C8BC6BE9A2023B9F6E4343464F057046) · Inlet shoals, beach ridges and washover fans in the mesotidal Georgia Bight. Geometry can vary independently of the simulated atmospheric climate.
+
+The previously recorded Florida wrack-removal experiment and UF/IFAS Panhandle dune guide informed the association between old strandlines, sand trapping and pioneer vegetation. [Ecology source history](../ecology/SOURCES.md)

@@ -1,5 +1,6 @@
 // Shore deposits are sampled along the shoreline, independently of the tiles
 // used to stream them. Blades and branches in one fragment move together.
+import {backshoreExtension,strandCenter} from './coastal-morphology.js';
 import {randomSequence} from './family.js';
 import {ALONG_DIR_X as ax, ALONG_DIR_Z as az, INLAND_DIR_X as ix, INLAND_DIR_Z as iz} from './coastal-climate.js';
 
@@ -139,19 +140,23 @@ export function strandWrack(land, x0,z0, tileSize, bay, sea, wrackCenter, sink) 
  const a0=ax*(x0+ox)+az*(z0+oz),aMin=a0+az*tileSize,aMax=a0+ax*tileSize;
  // Independent, overlapping throws of wrack leave clean stretches between them.
  // Sample the identical event on either side of a tile edge, with one owner per strand.
- for(let row=0;row<(bay?1:2);row++){
-  const interval=row===1?15:8;
+ const intervals=bay?[8]:land.coastProfile?[8,15,22]:[8,15];
+ for(const [row,interval] of intervals.entries()){
   for(let bin=Math.floor((aMin-8)/interval);bin<=Math.floor((aMax+8)/interval);bin++){
    const seed=Math.imul(bin,1597334677)^Math.imul(1+row+(bay?2:0),2246822519)^land.seed;
    const r=randomSequence(seed>>>0);
-   if(r()<(row===1?.50:.26))continue;
+   if(r()<(row>0?.50:.26))continue;
    const center=(bin+r())*interval,span=1.4+5.4*r(),turn=r()-.5;
-   const age=row===1?.56+.32*r():.04+.34*r();
+   const age=row===2?.78+.21*r():row===1?.56+.32*r():.04+.34*r();
    const n=6+Math.floor(13*r());
    for(let i=0;i<n;i++){
     const u=r()+r()-1,along=center+u*span;
-    const d=(bay?232+2.4*Math.sin(along*.11):row===1?18.2+sea*4:wrackCenter(along,sea))
-     + turn*u*u + (.12+.35*(1-Math.abs(u)))*(r()+r()-1);
+    let line;
+    if(bay)line=232+2.4*Math.sin(along*.11);
+    else if(row===0)line=wrackCenter(along,sea);
+    else if(land.coastProfile)line=strandCenter(along,backshoreExtension(land.coastProfile,along),row===2);
+    else line=18.2+sea*4;
+    const d=line+turn*u*u+(.12+.35*(1-Math.abs(u)))*(r()+r()-1);
     const baseX=ax*along-ox,baseZ=az*along-oz;
     const shift=d-land.shoreDistance(baseX,baseZ),x=baseX+ix*shift,z=baseZ+iz*shift;
     const form=!bay&&r()<.48?'weed':'grassWrack';
@@ -160,7 +165,7 @@ export function strandWrack(land, x0,z0, tileSize, bay, sea, wrackCenter, sink) 
     if(x<x0||x>=x0+tileSize||z<z0||z>=z0+tileSize)continue;
     const h=land.height(x,z);
     if(h<sea+.025||h>sea+1.45)continue;
-    fragment(sink,x,z,form,angle,size,age,randomSequence(pieceSeed),row===1?'storm line':'strandline');
+    fragment(sink,x,z,form,angle,size,age,randomSequence(pieceSeed),row>0?'storm line':'strandline');
    }
   }
  }

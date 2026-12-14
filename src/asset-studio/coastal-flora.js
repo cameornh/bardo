@@ -2055,7 +2055,8 @@ export function growCoastalSpecies(speciesId, seed, overrides = {}) {
 }
 
 export function speciesSuitability(spec, env) {
- return clamp(spec.suitability(env), 0, 1);
+ const pioneer = spec.guild==='pioneer' || spec.id==='bitter-panic' || spec.id==='sea-oats' || spec.id==='sea-rocket';
+ return clamp(spec.suitability(env), 0, 1) * ((pioneer ? env.pioneerCover : env.duneCover) ?? 1);
 }
 
 // Phenotypic plasticity emerging from local physical stressors:

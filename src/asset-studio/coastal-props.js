@@ -10,6 +10,7 @@ import {FAUNA_SECTOR_M,reserve,relocateWrack} from './coastal-food.js';
 import {CoastalGroundContact} from './coastal-ground-contact.js';
 import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL, benthicWave} from './coastal-benthos.js';
 import {looseGrain,bindBedload,bedloadPose,writeMovingPart,grainTravel,MAX_SWASH_TRAVEL} from './shore-bedload.js';
+import {backshoreExtension,strandTrace} from './coastal-morphology.js';
 import {wrackBanks,strandWrack, shedLitter, litterLabels} from './coastal-detritus.js';
 import {coastalBrush,coastalDustGLSL,coastalCovarianceFrame} from './coastal-brush.js';
 // Subtle, physically deposited static coastal detritus & benthic seafloor habitat
@@ -180,7 +181,8 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
  if (maxD < -125 || maxH < Math.min(0,sea) - 6.6) return {ellipsoids: [], items: []};
 
  const hasNearshore = minD < 2 && minH < -.14;
- const hasBeach = maxD > 0.5 && minD < 28;
+ const beachReach = land.coastProfile ? 30+land.coastProfile[0] : 28;
+ const hasBeach = maxD > 0.5 && minD < beachReach;
  const hasBlowout = maxD > 20 && minD < 78;
  const hasScrub = maxD > 62 && minD < 226;
  const hasBay = maxD > 218;
@@ -946,7 +948,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
    const px = (tx + (mx + 0.10 + 0.80 * rng()) / 5) * REED_TILE;
    const pz = (tz + (mz + 0.10 + 0.80 * rng()) / 5) * REED_TILE;
    const d = land.shoreDistance(px, pz);
-   if (!((d >= 1.4 && d <= 26.5) || d >= 220)) continue;
+   if (!((d >= 1.4 && d <= (land.coastProfile?beachReach:26.5)) || d >= 220)) continue;
    const h = land.height(px, pz);
    if (h < sea - 0.05 || h > 2.4) continue;
    const {slope} = surfaceNormalAndSlope(land, px, pz, h);
@@ -982,9 +984,11 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
     }
    }
 
-   const inShellZone = d >= 1.2 && d <= 21.5 && h >= sea - 0.05 && h <= 1.35;
+   const extra=land.coastProfile?backshoreExtension(land.coastProfile,along):0;
+   const lag=extra && d>10 && d<24+extra ? Math.max(strandTrace(along,d,extra,false),strandTrace(along,d,extra,true)) : 0;
+   const inShellZone = d >= 1.2 && (d <= 21.5 || lag>.15) && h >= sea - 0.05 && h <= 1.35;
    const wrackDist = Math.abs(d - wrackCenter(along, sea));
-   const shellProb = inShellZone ? (0.28 + 0.22 * cusp + (wrackDist < 3.0 ? 0.18 : 0)) : (onBayShore ? 0.12 : 0);
+   const shellProb = inShellZone ? (0.28 + 0.22 * cusp + (wrackDist < 3.0 ? 0.18 : 0) + .3*lag) : (onBayShore ? 0.12 : 0);
    if (shellProb > 0 && rng() < shellProb) {
     if (d >= 3.0 && d <= 15.5 && h >= sea + 0.03 && rng() < 0.11) {
      const dh = land.height(px, pz);

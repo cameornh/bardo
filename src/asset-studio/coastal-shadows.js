@@ -279,6 +279,7 @@ export class CoastalShadowSystem {
 
   // Terrain depth-only shadow caster matching WetlandView world-space landPoint() & sand relief
   const shadowBedUniforms = {
+   coastProfile: view?.wetland?.uniforms?.coastProfile ?? {value: new T.Vector4()},
    survey: view?.wetland?.uniforms?.survey ?? {value: new T.Vector2()},
    landEye: view?.wetland?.uniforms?.landEye ?? {value: new T.Vector2()},
    granular: view?.wetland?.uniforms?.granular ?? {value: false},
@@ -424,6 +425,7 @@ export class CoastalShadowSystem {
    const gu = view.garden.uniforms;
    const tu = this.terrainShadowMat.uniforms;
    tu.survey = gu.survey;
+   tu.coastProfile = gu.coastProfile;
    tu.landEye = gu.landEye;
    if (gu.granular) tu.granular = gu.granular;
    if (gu.sandBed) tu.sandBed = gu.sandBed;

@@ -8,6 +8,16 @@ Compare simulated low-cloud bases and post-storm ice persistence with Panhandle 
 
 Keep sky, tidal phase, wet sand, water lighting and atmospheric extinction consistent. Compare calm and storm conditions from shore, underwater and at altitude. Coordinate shoreline transport with [physics](../physics/BACKLOG.md) and habitat effects with [ecology](../ecology/BACKLOG.md).
 
+## Regional beach terrain
+
+The two December 13 references guide new live beach surveys. The existing profile already contained one submerged bar, a foreshore, foredune blowouts, interdune ponds, interior ridges and an open back bay. The wrack generator already stranded a fresh line and a higher line. New surveys give the berm a local crest and a broad dry terrace. Two submerged ridges, intervening troughs and finite inner lagoons now have relief on the collision bed. Low sills and marsh flats separate the lagoon ends from the open bay. The seeded profile travels with exported worlds and wildlife workers.
+
+The berm crest lies roughly 6–13 m from the mean shoreline. The dry terrace gains roughly 12–42 m depending on seed and position. Dune relief varies independently. Lagoon lengths are finite in the alongshore direction, with a designed depression footprint of roughly 115–610 m before local ridges and sea level determine which part floods. These are design ranges for this scene. For seed 2187 at the opening transect, the foredune crest moved from 33.5 to 65 m inland. Two earlier waterlines run about 24 and 46 m inland there. Sand relief and mineral/organic streaks follow them. The loose debris can be picked up, and pioneer establishment is patchiest on the exposed terrace.
+
+The [before and after beach frames](beach-profile-comparison.webp) use seed 2187, one world-space camera relative to the mean shoreline, solar hour 13.5, cloud cover 0.18 and 160% LOD. Across 2,688 regional points on three seeds, WebGL 2 and CPU elevation differed by at most 0.32 mm on the Radeon Pro 560X. The largest absolute difference in the eight sampled coastal fields was 0.00092. Of 62 focused tests, 61 passed. The existing deposits test also fails on the parent commit because it counts only unanchored ledges. Both checkouts produced the same 40 wrack mats, 62 hardbottom items and identical primitive centers over its 54 legacy tiles.
+
+Use **Former strandlines and pioneer grass** or **Back-barrier lagoon** in the live transect menu. Compare same-seed elevations through the [regional survey checks](../../tests/studio-regional-coast.test.js). Historical waterlines initialize the generated bed. Active swash transport and editable sand continue to operate on top. The next terrain checks are profile calibration against repeated surveys, making storm overwash cut and deposit persistent fans and new strandlines, tidal creeks/inlets and their shoals, lagoon exchange and subsurface peat/mud/sand layering. Keep the present climate while testing these landforms. [Regional sources](SOURCES.md#2026-12-14)
+
 ## Evidence
 
 - [Coastal processes and visual checks](HISTORY.md)

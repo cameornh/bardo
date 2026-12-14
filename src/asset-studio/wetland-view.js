@@ -186,7 +186,7 @@ export class WetlandView{
    ...view.groundMaterial.uniforms,
    ...Object.fromEntries(['height0','height1','height2','bandMix','rings','ringCount','ringAttenuation','clipWaves','clipHeights','clipFloor','seaLevel','coastalWater'].map(k=>[k,view.uniforms[k]])),
    ...Object.fromEntries(['slope0','slope1','slope2'].map(k=>[k,oceanU?.[k]??slopeFallback()])),
-   survey:{value:new T.Vector2()},
+   survey:{value:new T.Vector2()},coastProfile:{value:new T.Vector4()},
    landEye:{value:new T.Vector2()},
    coastalClimateA:{value:new T.Vector4(0,0.44,0.42,1)},
    coastalClimateB:{value:new T.Vector4(1.2,0.422618,0.906308,1)},
@@ -343,6 +343,22 @@ export class WetlandView{
     n=normalize(n+vec3(sSlope.x,0.,sSlope.y)*sMod);
     shadeCoastalSediment(grainMap,wSand,bedDx,bedDy,span,coastalClimateB.yz,dShore,
                         coastalClimateA.x*tideFactor-h,SeEff,cfSandMobility,grain,fleckAmount,base,n);
+    float beachCover=1.;
+    if(coastProfile.x>0. && dShore>=0. && dShore<70.){
+     float along=dot(wSand,vec2(.906308,-.422618)),extra=backshoreExtension(along);
+     beachCover=smoothstep(18.+extra,27.+extra,dShore);
+     if(dShore>10. && dShore<24.+extra){
+      float younger=strandTrace(along,dShore,extra,false),older=strandTrace(along,dShore,extra,true);
+      // Fine organic and mineral lag shows through patches of wind-blown quartz.
+      float uncovered=smoothstep(.14,.82,landNoise(vec2(along*.34,dShore*1.7)));
+      float edgeShift=.4*(uncovered-.5);
+      float innerEdge=coastBell((dShore-strandCenter(along,extra,false)+.42+edgeShift)/.24);
+      float outerEdge=coastBell((dShore-strandCenter(along,extra,true)+.65+edgeShift)/.32);
+      float resolved=1.-smoothstep(.38,2.2,span);
+      float lag=younger*(.55+.7*innerEdge)+older*(.4+.85*outerEdge);
+      base*=mix(vec3(1.),vec3(.48,.38,.30),clamp(resolved*(.38+.62*uncovered)*lag,0.,1.));
+     }
+    }
     // Twomey / Lekner-Dorf internal-reflection wet sand darkening (groundwater capillary + storm rain wetting)
     float flooded=smoothstep(.03,.38,coastalClimateA.x*tideFactor-h);
     base*=mix(vec3(1.),mix(vec3(.47,.43,.36),vec3(.65,.66,.59),flooded),pow(SeEff,.78)*.88);
@@ -386,6 +402,7 @@ export class WetlandView{
      #ifdef ISLAND_HORIZON
       totalCover=max(totalCover,clamp((.78*reedCover+.48*foreduneCover+scrubCover)*(.73+.27*canopyTex),0.,1.));
      #endif
+     totalCover*=beachCover;
      base=mix(base,guildTint*(.82+.34*canopyTex),totalCover*.90*remote);
      float canopyBump=(landNoise(wCoord/2.4+vec2(.4,.0))-landNoise(wCoord/2.4-vec2(.4,.0)));
      float canopyBumpZ=(landNoise(wCoord/2.4+vec2(.0,.4))-landNoise(wCoord/2.4-vec2(.0,.4)));
@@ -513,6 +530,7 @@ export class WetlandView{
 
  configure(land,library){
   this.land=land;this.uniforms.survey.value.set(land.x,land.z);
+  this.uniforms.coastProfile.value.fromArray(land.coastProfile??[0,0,0,0]);
   const climate=library.world.climate??land.climate;
   this.setClimate(climate,climateAtmosphere(climate,land.sandMaterial,this.weather),this.weather);
   const assets=reedFamily(library);

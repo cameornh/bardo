@@ -121,12 +121,14 @@ export class SandDriftView{
   for(const mesh of [this.mesh,this.eye]){
    if(!mesh)continue;
    const mat=mesh.material;mat.userData.flatVertex??=mat.vertexShader;
+   mat.uniforms.coastProfile??={value:new THREE.Vector4()};
    mat.uniforms.survey??={value:new THREE.Vector2()};
    mat.uniforms.seaLevel??={value:0};
    mat.uniforms.lensHeight??={value:.31};
    mat.uniforms.swashPad??={value:.14};
    if(land){
     mat.uniforms.survey.value.set(land.x,land.z);
+    mat.uniforms.coastProfile.value.fromArray(land.coastProfile??[0,0,0,0]);
     mat.uniforms.seaLevel.value=land.climate?.seaLevelOffset??0;
     mat.uniforms.lensHeight.value=land.hydrology?.lensHeight??.31;
    }
