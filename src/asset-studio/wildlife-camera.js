@@ -60,7 +60,11 @@ export function smallWildlifeView(sim,land,key,origin,displayBed){
   const score=Math.hypot(a.x-origin.x,a.z-origin.z)+(beetle&&a.airborne?45:0);
   if(score<best){best=score;subject=a;}
  }
- if(!subject)return null;
+ return subject?smallWildlifeSeat(sim,land,key,subject,displayBed):null;
+}
+
+export function smallWildlifeSeat(sim,land,key,subject,displayBed){
+ const beetle=key==='beetle',squid=key==='squid',drifter=key==='drifters',gnat=key==='gnats';
  const {x,y,z,yaw,size}=subject;
  const reach=beetle?Math.max(.045,subject.len*3.3):squid?size*3.6:drifter?size*4.4:gnat?.36:.79;
  const ex=x-Math.sin(yaw)*reach,ez=z+Math.cos(yaw)*reach;

@@ -586,6 +586,30 @@ function drawDrifter(v,land,point,lobe,line,detail,close){
  }
 }
 
+function passageSupply(eco,v,key){
+ const c=eco?.migration?.[v.speciesId];
+ return c?.mass?schoolShare(c,key)*min(1,c.mass/gulfPassages[v.speciesId].size):0;
+}
+function presenceTarget(supply,rank){
+ return supply>0?clamp((supply-rank)*10+.5,0,1):0;
+}
+// Survey the same slot a streamed sector will use, without buying an arrival or reviving a catch.
+export function squidSurveyVisibility(v,eco,surface,bed){
+ const cohort=eco.migration['brief-squid'];
+ if(!cohort?.mass || v.consumedVisit===cohort.visits)return 0;
+ const key='gulf:'+Math.floor((ax*v.x+az*v.z)/FAUNA_SECTOR_M);
+ return presenceTarget(passageSupply(eco,v,key),v.rank)*hunterVisibility(surface-bed);
+}
+export function resolveSurveyedSquid(v,eco,surface,bed){
+ if(squidSurveyVisibility(v,eco,surface,bed)<=.15)return false;
+ // Evaluate the normal fade over the elapsed visit when cutting directly to its habitat.
+ syncVisitorPresence(v,eco,eco.migration['brief-squid'].age*3600);
+ v.bed=bed;v.surface=surface;
+ v.visibility=hunterVisibility(surface-bed);
+ v.y=clamp(v.y,bed+.13,surface-.12);
+ return v.visibility*v.presence>=.15;
+}
+function hunterVisibility(depth){return clamp((depth-.32)*3,0,1);}
 function visitorSupply(eco,v){
  const c=eco.migration?.[v.speciesId];
  if(!c?.mass)return 0;
@@ -597,8 +621,7 @@ function visitorSupply(eco,v){
   v.energy=.65;
   v.dive=0;
  }
- const route=gulfPassages[v.speciesId];
- return schoolShare(c,v.foodSector)*min(1,c.mass/route.size);
+ return passageSupply(eco,v,v.foodSector);
 }
 
 const mackerel='spanish-mackerel';
@@ -634,7 +657,7 @@ export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
   v.foodSector='gulf:'+Math.floor((ax*v.x+az*v.z)/FAUNA_SECTOR_M);
   const supply=eco?visitorSupply(eco,v):0;
   if(v.consumedVisit && v.consumedVisit===v.visit){v.presence=0;continue;}
-  const target=supply>0?clamp((supply-v.rank)*10+.5,0,1):0;
+  const target=presenceTarget(supply,v.rank);
   v.presence??=target;
   v.presence+=(target-v.presence)*(1-Math.exp(-dt*.7));
   if(v.presence<.001 && !target)continue;
@@ -669,7 +692,7 @@ export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
   v.bed=ctx.land.height(v.x,v.z);
   v.surface=level(ctx,v.x,v.z);
   const depth=v.surface-v.bed;
-  v.visibility=clamp((depth-.32)*3,0,1);
+  v.visibility=hunterVisibility(depth);
   const y=prey?prey.y:v.surface-min(depth*(.52+(v.depthOffset??0)*.45),1.4+.45*sin(2*v.route+v.rank)+(v.depthOffset??0));
   v.y=clamp(v.y+(y-v.y)*(1-Math.exp(-dt*3)),v.bed+.13,v.surface-.12);
   if(squid){

@@ -24,7 +24,7 @@ import {predators,hunterSpecies,patrolDistance} from './coastal-predators.js';
 import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects} from './coastal-insects.js';
-import {seedBriefSquid,seedMackerel,stepGulfHunters,seedVisitors,syncVisitorPresence,stepVisitors,interceptFish,resolveDrifterMeals,drawVisitors} from './gulf-visitors.js';
+import {seedBriefSquid,seedMackerel,stepGulfHunters,seedVisitors,syncVisitorPresence,squidSurveyVisibility,resolveSurveyedSquid,stepVisitors,interceptFish,resolveDrifterMeals,drawVisitors} from './gulf-visitors.js';
 import {archiveSector, exchange, exchangeColonies, openSector, rememberSector} from './coastal-population.js';
 import {advanceGaze} from './animal-attention.js';
 import {renderShorebird,shorebirdForms} from './shorebird-form.js';
@@ -1042,6 +1042,33 @@ export class CoastalFaunaSim {
   };
  }
 
+ squidSchoolAt(index,land){
+  const key='gulf:'+index,loaded=this.sectorRecords.get(key)?.squid;
+  if(loaded)return loaded;
+  const saved=this.archive.get(key),visit=this.ecology?.migration?.['brief-squid']?.visits;
+  if(saved?.squid && (this.bioHours-saved.hour<24 || saved.squid.some(v=>v.visit>0 && v.visit===visit)))return saved.squid;
+  const mid=(index+.5)*FAUNA_SECTOR_M;
+  return seedBriefSquid(land,worldAtShore,mid,makeRng(sectorHash(this.seed,land.seed,index,1249)));
+ }
+
+ surveySquidPassage(origin,land,sea){
+  const eco=this.ecology;
+  if(!eco?.migration?.['brief-squid']?.mass)return null;
+  const center=Math.floor(alongFromWorld(origin.x,origin.z)/FAUNA_SECTOR_M);
+  const surface=v=>sea?.height?.(v.x,v.z)??sea?.seaLevel??land.climate?.seaLevelOffset??0;
+  // Probe the deterministic slots on either side. Only stream the successful stretch.
+  for(let offset=0;offset<=64;offset++){
+   const index=center+(offset%2?1:-1)*Math.ceil(offset/2);
+   const subject=this.squidSchoolAt(index,land).find(v=>squidSurveyVisibility(v,eco,surface(v),land.height(v.x,v.z))>.15);
+   if(!subject)continue;
+   this.ensureSectorsAround(subject.x,subject.z,land);
+   const school=this.sectorRecords.get('gulf:'+index)?.squid??[];
+   const visible=school.filter(v=>resolveSurveyedSquid(v,eco,surface(v),land.height(v.x,v.z)));
+   if(visible.length)return visible[0];
+  }
+  return null;
+ }
+
  spawnSector(sectorIdx, land = this.land, band = 'gulf') {
   if (!land) return false;
   this.land=land;
@@ -1784,8 +1811,7 @@ export class CoastalFaunaSim {
    this.sectorRecords.get(secKey).mackerel=(saved && this.bioHours-saved.hour<24 ? saved.mackerel : null)
     ??seedMackerel(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,765)));
    if(this.spectralWildlife){
-    this.sectorRecords.get(secKey).squid=(saved && this.bioHours-saved.hour<24 ? saved.squid : null)
-     ??seedBriefSquid(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,1249)));
+    this.sectorRecords.get(secKey).squid=this.squidSchoolAt(sectorIdx,land);
    }
    finishSector();
    return true;

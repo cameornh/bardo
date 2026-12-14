@@ -17,7 +17,8 @@ import {advanceIsland} from './island-clock.js';
 import {startWindWorker} from './wind-runner.js';
 import {bindScreenBlend,screenBlendControls,writeScreenBlendParams} from './screen-blend.js';
 import {briefSquidSurvey} from './coastal-migration.js';
-import {wildlifeView,smallWildlifeView} from './wildlife-camera.js';
+import {advanceSurveyCalendar,seekSquidVisit} from './squid-visit.js';
+import {wildlifeView,smallWildlifeView,smallWildlifeSeat} from './wildlife-camera.js';
 import {supportedOptic} from './polished-view.js';
 import {installEquipment,placementPose} from './studio-equipment.js';
 import {grabBodies,dropBodies} from './sphere-grip.js';
@@ -207,6 +208,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  let sandTime=0,ecoCycleMode='manual',weatherMode='steady',autoEngagedWeather=false,baseSeaLevelOffset=0,baseClimateSnap=null,baseWindSnap=null,ecoDayCarry=0,lastAtmSyncMs=0,lastSeaWindMs=0,lastSeaWindSpd=-1,lastSeaWindHdg=999,lastSeaWindTurb=-1;
  const sound=new StudioSound(view,test.roomLayout);
  const clock=view.studioClock=new StudioClock(performance.now());
+ let squidSeek=null,seenSquidVisit=0;
  const toggleSound=$('sound'),soundStatus=$('sound-status');
  try{toggleSound.checked=sessionStorage.getItem('studio-sound-muted')!=='yes';}catch{}
  let soundGeneration=0;
@@ -530,6 +532,71 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     notice(site.parent.commonName.replace(/^Juvenile /,'')+' · '+stage+' · day '+Math.floor(sim.land.climate?.dayOfYear??155));
    };
   }
+  if(live && test.id==='wetland'){
+   const jump=document.createElement('button');
+   jump.type='button';jump.id='studio-next-squid';jump.textContent='Jump to next squid visit';jump.hidden=true;
+   jump.title='Advance the beach calendar and food web under the current weather. Stop to keep the time reached.';
+   $('find-fauna').after(jump);
+   jump.onclick=async()=>{
+    if(squidSeek){squidSeek.abort();return;}
+    const garden=view.garden,sim=garden?.fauna.sim;
+    if(!sim || physicsBuilding || !garden.ecology.migration['brief-squid'])return;
+    if(walk.enabled)endWalk();
+    const controller=new AbortController();
+    squidSeek=controller;
+    const cancelOther=e=>{if(e.target!==jump)controller.abort();};
+    for(const event of ['click','input','change'])document.addEventListener(event,cancelOther,{capture:true,signal:controller.signal});
+    const c=climate(),valid=()=>!disposed && view.garden===garden && c===climate() && $('transect').value==='squid';
+    const elapsed=h=>Number(h.toFixed(2))+' ecological hours';
+    const land=garden.land,eco=garden.ecology;
+    const locate=()=>{
+     if(eco.season.day!==c.dayOfYear)return null;
+     const habitat=sim.land??land;
+     const squid=sim.surveySquidPassage(view.camera.position,habitat,sea);
+     return squid?smallWildlifeSeat(sim,habitat,'squid',squid):null;
+    };
+    jump.textContent='Stop squid search';
+    try{
+     sim.beforeWorldEdit?.('squid transect');
+     if(garden.calendarHours>0){
+      eco.step(garden.calendarHours,c,wind(),garden.weather,{endHour:garden.duneEndHour});
+      garden.calendarHours=0;
+     }
+     if(!sim.loadedSectors.size && !sim.archive.size)sim.ensureSectorsAround(view.camera.position.x,view.camera.position.z,land);
+     sim.ecology=eco;
+     const result=await seekSquidVisit({ecology:eco,seenVisit:seenSquidVisit,locate,
+      cancelled:()=>controller.signal.aborted||!valid(),
+      advance:h=>{
+       ecoDayCarry=advanceSurveyCalendar(c,h,ecoCycleMode==='seasonal'?ecoDayCarry:null);
+       if(ecoCycleMode!=='manual')c.airTemperature=Math.max(4,Math.min(38,seasonalRegime(c.dayOfYear).meanAirTempC-2.2*Math.cos((c.solarHour-2.5)*Math.PI/12)+(garden.weather.tempDeltaC??0)));
+       land.setClimate(c,view.groundSurface);
+       syncSeaDatum(c,garden.weather);
+       eco.liveCalendar=true;
+       eco.step(h,c,wind(),garden.weather,{endHour:c.solarHour});
+       sim.step(0,land,wind(),sea,eco,physics,garden.weather);
+      },
+      progress:h=>notice('Looking for the next squid visit · day '+c.dayOfYear+' · advanced '+elapsed(h))
+     });
+     if(!valid())return;
+     if(result.view){
+      frameTransect('squid',result.view);
+      seenSquidVisit=result.visit;
+      notice('Atlantic brief squid · visit '+result.visit+' · day '+c.dayOfYear+' · '+(result.hours?'advanced '+elapsed(result.hours):'active now'));
+     }else if(result.cancelled)notice('Search stopped · day '+c.dayOfYear+' · advanced '+elapsed(result.hours));
+     else notice('No visible squid school found in one simulated year. '+briefSquidSurvey(eco));
+    }catch(error){if(valid())notice('Squid search stopped. '+error.message);}
+    finally{
+     controller.abort();squidSeek=null;jump.textContent='Jump to next squid visit';
+     if(!disposed && view.garden===garden){
+      const current=climate();
+      if(physics?.sand?.landscape && physics.sand.landscape!==land)physics.sand.landscape.setClimate(current,physics.groundMaterial);
+      syncClimateUI(view.applyClimate(current,view.groundSurface,garden.weather));
+      syncSeaDatum(current,garden.weather);
+      clock.frameAt=clock.islandAt=performance.now();
+     }
+    }
+   };
+  }
   if($('find-fauna'))$('find-fauna').onclick=()=>{
    const select=$('transect');
    const selectedAnimal=live && ['squid','beetle','drifters','gnats','minnows'].includes(select.value);
@@ -538,6 +605,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   };
   if($('transect'))$('transect').onchange=()=>{
    const key=$('transect').value,land=sand.landscape;
+   if($('next-squid'))$('next-squid').hidden=key!=='squid';
    const views=land?.transectViewpoints();
    let vp=views?.[key==='school'?'nearshore':key];
    if(views&&['minnows','gnats','drifters','squid','beetle'].includes(key)){
@@ -557,16 +625,20 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     if(!vp)return notice('No submerged site found along this part of the coast.');
    }
    if(!vp)return;
+   if(key==='squid')seenSquidVisit=view.garden.ecology.migration['brief-squid'].visits;
    if(live)notice(key==='squid'?'Atlantic brief squid · active Gulf school':$('transect').selectedOptions[0].textContent);
    if((key==='wildlife'||key==='nearshore'||key==='school')&&view.garden)
     vp=wildlifeView(view.garden.fauna.agents,land,vp,key!=='wildlife',key==='school',sea.seaLevel);
+   frameTransect(key,vp);
+  };
+  function frameTransect(key,vp){
    if(live)view.controls.minDistance=key==='beetle'?.045:.25;
    view.camera.position.set(...vp.position);view.controls.target.set(...vp.target);view.controls.update();
    // A cut between viewpoints has no travel velocity.
    if(view.beachDetail&&view.garden.reeds){
     view.garden.reeds.prevCamPos=null;view.garden.reeds.smoothSpeed=0;
    }
-  };
+  }
  }
  for(const k of ['speed','heading','turbulence']){
   const input=$('wind-'+k);
@@ -1206,7 +1278,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  document.addEventListener('visibilitychange',resetClock);
  function stepIsland(){
   const remaining=clock.island(performance.now());
-  if(!remaining||disposed||stop||document.hidden||!playing||!physics?.islandClock)return;
+  if(!remaining||squidSeek||disposed||stop||document.hidden||!playing||!physics?.islandClock)return;
   try{
    physics.motorEnabled=$('motors').checked;
    simulationTotal+=advanceIsland(physics,view,library.world.wind,remaining);
@@ -1214,7 +1286,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  }
  const beachPresentation=new BeachPresentation();
  let lastPulse=-1;
- function tick(now){if(disposed||stop)return;frame=requestAnimationFrame(tick);if(now-lastDraw<1000/60-.3)return;const decisions=physics?.islandClock?.decisions;
+ function tick(now){if(disposed||stop)return;frame=requestAnimationFrame(tick);if(squidSeek||now-lastDraw<1000/60-.3)return;const decisions=physics?.islandClock?.decisions;
  if(!beachPresentation.due(now,playing&&!clock.paused&&decisions?.worker&&decisions.pacing.rate<.88))return;
  lastDraw=now;view.beachDetail?.sample(now);const dt=clock.frame(now);
  if(!clock.paused)stepEcoCycle(dt,now);
