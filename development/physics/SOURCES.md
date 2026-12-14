@@ -99,3 +99,7 @@
 - [Neural Deformable Optimizer implementation](https://github.com/zhojyu/nedo) · Pretrained solver and runtime dependencies for a possible seagrass or wrack contact experiment · Chat
 - [Neural Deformable Optimizer — Zhou et al.](https://zhoujingyu.com/nedo.pdf) · Learned mesh updates, geometric contact handling and per-step timings for comparison with Bardo’s existing deformable solver · Chat
 - [NeDO interactive WebGPU demonstrations](https://zhoujingyu.com/nedo/) · The three-sheet Cloth Sphere example demonstrates the kind of layered contact a beach experiment could test · Chat
+
+## 2026-12-14
+
+- [NeDO Web Sim](https://github.com/scottstts/NeDO-Web-Sim) · WebGPU port with a CPU reference and converted pretrained weights. Compared version 0.6.1 with Bardo XPBD on indexed sheets and strand guides in the [deformable solver experiment](NEDO.md) · Chat

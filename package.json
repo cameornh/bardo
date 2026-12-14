@@ -25,6 +25,7 @@
   "devDependencies": {
     "@napi-rs/canvas": "^0.1.80",
     "linkedom": "^0.18.12",
+    "nedo-web-sim": "0.6.1",
     "vite": "^7.1.0"
   }
 }

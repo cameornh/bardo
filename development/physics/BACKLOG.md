@@ -11,6 +11,7 @@ Keep the original interaction geometry. Changing the view must preserve world ev
 ## Evidence
 
 - [Contact, sand, fluids and fracture](HISTORY.md)
+- [NeDO sheet and strand comparison](NEDO.md). Use topology and material properties for authored, spawned and formed objects. The Radeon trial showed better fabric layering at a substantial cost. Thin ribbon proxies need a validated bending and twist model before representing hair. Compare the same fixture with geometric layer contact added to XPBD and repeat on the RTX 5070 Ti before choosing a live solver.
 
 
 ## Proposed experiment · 2026-12-09

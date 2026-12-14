@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Shell Island deformable solver load</title>
+<style>
+ body{font:15px system-ui;margin:1rem}iframe{display:block;width:950px;height:586px;border:0;max-width:100%}
+ table{border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:.35rem .6rem;text-align:right;border-bottom:1px solid #8886}
+ #asset-studio{display:block!important;height:auto!important}#asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+ #asset-studio .studio-viewport{width:950px;height:586px}pre{white-space:pre-wrap}
+</style>
+<button id="run">Compare layered fabric at 200% LOD</button>
+<p>Each solver runs alongside four beach views with physics playing. Both advance the same offscreen fabric fixture at one step and two iterations per 1/60 s. Fabric speed counts completed work.</p>
+<table><thead><tr><th>Transect</th><th>Solver</th><th>FPS</th><th>95th percentile (ms)</th><th>Beach speed</th><th>Fabric speed</th></tr></thead><tbody></tbody></table>
+<pre id="result" role="status"></pre>
+<script type="module" src="./nedo-beach-load.js"></script></html>
