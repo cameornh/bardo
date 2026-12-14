@@ -1,0 +1,578 @@
+{
+  "date": "2026-12-14",
+  "hardware": "Intel MacBook Pro, AMD Radeon Pro 560X, Chrome 158 Metal",
+  "tidemoteRevision": "4bf7f717863dda25a586f045c6e0e0b92a89de04",
+  "tidemoteYoung": {
+    "adapter": [
+      "amd",
+      "gcn-4"
+    ],
+    "rows": [
+      {
+        "n": 8192,
+        "living": 145,
+        "invalid": 0,
+        "blocks": [
+          {
+            "group": 1,
+            "median": 2.600000001490116,
+            "p95": 3.2999999970197678
+          },
+          {
+            "group": 4,
+            "median": 1.450000001117587,
+            "p95": 1.7749999985098839
+          },
+          {
+            "group": 4,
+            "median": 1.324999999254942,
+            "p95": 1.825000001117587
+          },
+          {
+            "group": 1,
+            "median": 1.7999999970197678,
+            "p95": 2.2000000029802322
+          }
+        ]
+      },
+      {
+        "n": 32768,
+        "living": 612,
+        "invalid": 0,
+        "blocks": [
+          {
+            "group": 1,
+            "median": 2.600000001490116,
+            "p95": 3.100000001490116
+          },
+          {
+            "group": 4,
+            "median": 2.025000000372529,
+            "p95": 2.100000001490116
+          },
+          {
+            "group": 4,
+            "median": 2.025000000372529,
+            "p95": 2.175000000745058
+          },
+          {
+            "group": 1,
+            "median": 2.7999999970197678,
+            "p95": 3
+          }
+        ]
+      },
+      {
+        "n": 131072,
+        "living": 2488,
+        "invalid": 0,
+        "blocks": [
+          {
+            "group": 1,
+            "median": 2.5,
+            "p95": 2.8000000044703484
+          },
+          {
+            "group": 4,
+            "median": 1.925000000745058,
+            "p95": 2.049999998882413
+          },
+          {
+            "group": 4,
+            "median": 1.924999998882413,
+            "p95": 2
+          },
+          {
+            "group": 1,
+            "median": 2.5,
+            "p95": 3
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "tidemoteOlder": {
+    "adapter": [
+      "amd",
+      "gcn-4"
+    ],
+    "rows": [
+      {
+        "n": 131072,
+        "living": 31425,
+        "invalid": 0,
+        "blocks": [
+          {
+            "group": 1,
+            "median": 5.700000002980232,
+            "p95": 6.0999999940395355
+          },
+          {
+            "group": 4,
+            "median": 4.074999999254942,
+            "p95": 4.599999999627471
+          },
+          {
+            "group": 4,
+            "median": 4.25,
+            "p95": 9.75
+          },
+          {
+            "group": 1,
+            "median": 4.799999997019768,
+            "p95": 7.800000004470348
+          }
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "officialClothSphere": {
+    "initial": {
+      "clock": "t = 0.01 s",
+      "mesh": "2,883 verts · 5,400 tris",
+      "gpu": "amd gcn-4 · FP16",
+      "perf": "507.9 ms/step",
+      "iterations": "5",
+      "contacts": "VT 32.4K · EE 88.2K",
+      "play": "Pause"
+    },
+    "end": {
+      "clock": "t = 1.76 s",
+      "mesh": "2,883 verts · 5,400 tris",
+      "gpu": "amd gcn-4 · FP16",
+      "perf": "22.3 ms/step",
+      "iterations": "5",
+      "contacts": "VT 34.3K · EE 94.8K",
+      "play": "Pause"
+    },
+    "times": [
+      {
+        "t": 8240.70000000298,
+        "clock": 0.01
+      },
+      {
+        "t": 10990.89999999851,
+        "clock": 0.42
+      },
+      {
+        "t": 13742.30000000447,
+        "clock": 0.87
+      },
+      {
+        "t": 16492.80000000447,
+        "clock": 1.33
+      },
+      {
+        "t": 19243.20000000298,
+        "clock": 1.76
+      }
+    ],
+    "fallback": "This live simulation runs directly on your GPU via WebGPU."
+  },
+  "nedoVersion": "0.6.1",
+  "nedoCommandTrace": {
+    "adapter": [
+      "amd",
+      "gcn-4"
+    ],
+    "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "timestamp": true,
+    "f16": true,
+    "rows": [
+      {
+        "budget": "reduced",
+        "blocks": [
+          {
+            "group": 1,
+            "wallMsPerTickMedian": 27.7,
+            "p95": 47,
+            "encodeMsPerTick": 0.4
+          },
+          {
+            "group": 4,
+            "wallMsPerTickMedian": 12.05,
+            "p95": 13.65,
+            "encodeMsPerTick": 0.125
+          },
+          {
+            "group": 4,
+            "wallMsPerTickMedian": 12,
+            "p95": 12.375,
+            "encodeMsPerTick": 0.125
+          },
+          {
+            "group": 1,
+            "wallMsPerTickMedian": 18.5,
+            "p95": 22.9,
+            "encodeMsPerTick": 0.2
+          }
+        ],
+        "counts": {
+          "writeBuffer": 22,
+          "copyBufferToBuffer": 25,
+          "beginComputePass": 1,
+          "dispatchWorkgroups": 59,
+          "dispatchWorkgroupsIndirect": 161,
+          "submit": 1,
+          "mapAsync": 1
+        },
+        "gpuPassMs": [
+          {
+            "label": "nedo-substeps",
+            "ms": 5.701632
+          }
+        ],
+        "snapshotMs": 1.1999999955296516,
+        "nodes": 50,
+        "finite": true
+      },
+      {
+        "budget": "reference",
+        "blocks": [
+          {
+            "group": 1,
+            "wallMsPerTickMedian": 152,
+            "p95": 156.5,
+            "encodeMsPerTick": 0.8
+          },
+          {
+            "group": 4,
+            "wallMsPerTickMedian": 75.9,
+            "p95": 79.3,
+            "encodeMsPerTick": 0.65
+          },
+          {
+            "group": 4,
+            "wallMsPerTickMedian": 75.825,
+            "p95": 93.15,
+            "encodeMsPerTick": 0.55
+          },
+          {
+            "group": 1,
+            "wallMsPerTickMedian": 146.5,
+            "p95": 149.4,
+            "encodeMsPerTick": 0.7
+          }
+        ],
+        "counts": {
+          "writeBuffer": 22,
+          "copyBufferToBuffer": 25,
+          "beginComputePass": 1,
+          "dispatchWorkgroups": 478,
+          "dispatchWorkgroupsIndirect": 1060,
+          "submit": 1,
+          "mapAsync": 1
+        },
+        "gpuPassMs": [
+          {
+            "label": "nedo-substeps",
+            "ms": 43.25376
+          }
+        ],
+        "snapshotMs": 0.8000000044703484,
+        "nodes": 50,
+        "finite": true
+      }
+    ],
+    "errors": []
+  },
+  "matchedNedoBlocks": [
+    {
+      "backend": "webgpu",
+      "precision": "fp32",
+      "budget": "reduced",
+      "rows": [
+        {
+          "ticksPerWait": 1,
+          "samples": 32,
+          "medianMsPerTick": 22.7,
+          "p95MsPerTick": 29,
+          "medianStepCallMsPerTick": 0.2,
+          "firstPoseMaxMm": 0.0002086162567138672
+        },
+        {
+          "ticksPerWait": 4,
+          "samples": 8,
+          "medianMsPerTick": 13.6,
+          "p95MsPerTick": 16.375,
+          "medianStepCallMsPerTick": 0.15,
+          "firstPoseMaxMm": 0.0002086162567138672
+        },
+        {
+          "ticksPerWait": 4,
+          "samples": 8,
+          "medianMsPerTick": 18.725,
+          "p95MsPerTick": 26.425,
+          "medianStepCallMsPerTick": 0.125,
+          "firstPoseMaxMm": 0.0002086162567138672
+        },
+        {
+          "ticksPerWait": 1,
+          "samples": 32,
+          "medianMsPerTick": 24.5,
+          "p95MsPerTick": 33.4,
+          "medianStepCallMsPerTick": 0.2,
+          "firstPoseMaxMm": 0.0002086162567138672
+        }
+      ],
+      "vendor": "amd",
+      "architecture": "gcn-4",
+      "description": "",
+      "supportsF16": true,
+      "supportsTimestamps": true,
+      "schools": {
+        "checkedWords": 18691,
+        "sizes": [
+          31,
+          32,
+          33,
+          65,
+          63,
+          64,
+          127,
+          128,
+          129,
+          512,
+          0,
+          31,
+          32,
+          1,
+          512
+        ]
+      }
+    },
+    {
+      "backend": "webgpu",
+      "precision": "fp32",
+      "budget": "reference",
+      "rows": [
+        {
+          "ticksPerWait": 1,
+          "samples": 32,
+          "medianMsPerTick": 156,
+          "p95MsPerTick": 168.4,
+          "medianStepCallMsPerTick": 0.8,
+          "firstPoseMaxMm": 0.00038743019104003906
+        },
+        {
+          "ticksPerWait": 4,
+          "samples": 8,
+          "medianMsPerTick": 78.375,
+          "p95MsPerTick": 87.775,
+          "medianStepCallMsPerTick": 0.475,
+          "firstPoseMaxMm": 0.00038743019104003906
+        },
+        {
+          "ticksPerWait": 4,
+          "samples": 8,
+          "medianMsPerTick": 78.4,
+          "p95MsPerTick": 80.75,
+          "medianStepCallMsPerTick": 0.575,
+          "firstPoseMaxMm": 0.00038743019104003906
+        },
+        {
+          "ticksPerWait": 1,
+          "samples": 32,
+          "medianMsPerTick": 157.8,
+          "p95MsPerTick": 175.2,
+          "medianStepCallMsPerTick": 0.8,
+          "firstPoseMaxMm": 0.00038743019104003906
+        }
+      ],
+      "vendor": "amd",
+      "architecture": "gcn-4",
+      "description": "",
+      "supportsF16": true,
+      "supportsTimestamps": true,
+      "schools": {
+        "checkedWords": 18691,
+        "sizes": [
+          31,
+          32,
+          33,
+          65,
+          63,
+          64,
+          127,
+          128,
+          129,
+          512,
+          0,
+          31,
+          32,
+          1,
+          512
+        ]
+      }
+    }
+  ],
+  "nedoPrecision": {
+    "result": [
+      {
+        "precision": "fp32",
+        "wallMsPerTickMedian": 12.199999999254942,
+        "p95": 13.25,
+        "peakCrossings": 0,
+        "penetration": 0.7621432247798404,
+        "pinMm": 0,
+        "firstPoseMaxMm": 0.0002086162567138672,
+        "pose12MaxMm": 9.298458695411682
+      },
+      {
+        "precision": "f16",
+        "wallMsPerTickMedian": 11.724999999627471,
+        "p95": 12.650000000372529,
+        "peakCrossings": 0,
+        "penetration": 1.942404701041095,
+        "pinMm": 0,
+        "firstPoseMaxMm": 0.05247443914413452,
+        "pose12MaxMm": 31.915366649627686
+      },
+      {
+        "precision": "f16",
+        "wallMsPerTickMedian": 12.449999999254942,
+        "p95": 13.450000001117587,
+        "peakCrossings": 0,
+        "penetration": 1.942404701041095,
+        "pinMm": 0,
+        "firstPoseMaxMm": 0.05247443914413452,
+        "pose12MaxMm": 31.915366649627686
+      },
+      {
+        "precision": "fp32",
+        "wallMsPerTickMedian": 11.924999998882413,
+        "p95": 12.75,
+        "peakCrossings": 0,
+        "penetration": 0.7621432247798404,
+        "pinMm": 0,
+        "firstPoseMaxMm": 0.0002086162567138672,
+        "pose12MaxMm": 9.298458695411682
+      }
+    ],
+    "errors": []
+  },
+  "schoolBefore": {
+    "allocations": 288,
+    "updates": 96,
+    "median": 1,
+    "p95": 1.1999999955296516,
+    "mismatches": 0,
+    "sizes": [
+      31,
+      32,
+      33,
+      65,
+      63,
+      64,
+      127,
+      128,
+      129,
+      512,
+      0,
+      31,
+      32,
+      1,
+      512
+    ]
+  },
+  "schoolAfter": {
+    "allocations": 0,
+    "updates": 96,
+    "median": 0.7000000029802322,
+    "p95": 1.1000000014901161,
+    "mismatches": 0,
+    "sizes": [
+      31,
+      32,
+      33,
+      65,
+      63,
+      64,
+      127,
+      128,
+      129,
+      512,
+      0,
+      31,
+      32,
+      1,
+      512
+    ]
+  },
+  "beachBefore": {
+    "report": [
+      "807 × 498 · 200% LOD · ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 560X, Unspecified Version)",
+      "wildlife  21.6 FPS  1.00× physics  p95 57 ms  141 frames  draw 11.7",
+      "foredune  18.7 FPS  1.00× physics  p95 63 ms  122 frames  draw 9.7",
+      "swale  26.5 FPS  1.00× physics  p95 46 ms  173 frames  draw 7.4",
+      "nearshore  35.7 FPS  1.00× physics  p95 35 ms  233 frames  draw 8.3"
+    ],
+    "wildlife": {
+      "backend": "CPU decision worker",
+      "ticks": 635,
+      "localTicks": 0,
+      "batches": 313,
+      "invalidations": 0,
+      "handoffs": {},
+      "solveMs": 57.80000000447035,
+      "packMs": 23.100000001490116,
+      "spatial": {
+        "backend": "WebGPU worker",
+        "validated": true,
+        "gpuKernels": [
+          "school",
+          "spines",
+          "hearing"
+        ],
+        "hearingQueries": 454420,
+        "schools": 203,
+        "poses": 1203
+      },
+      "pending": 2
+    }
+  },
+  "beachAfter": {
+    "report": [
+      "807 × 498 · 200% LOD · ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 560X, Unspecified Version)",
+      "wildlife  21.5 FPS  1.00× physics  p95 56 ms  141 frames  draw 11.9",
+      "foredune  18.7 FPS  1.00× physics  p95 65 ms  122 frames  draw 9.4",
+      "swale  26.7 FPS  1.00× physics  p95 45 ms  174 frames  draw 7.1",
+      "nearshore  34.0 FPS  1.00× physics  p95 38 ms  221 frames  draw 8.6"
+    ],
+    "wildlife": {
+      "backend": "CPU decision worker",
+      "ticks": 631,
+      "localTicks": 0,
+      "batches": 302,
+      "invalidations": 0,
+      "handoffs": {},
+      "solveMs": 63.600000001490116,
+      "packMs": 24,
+      "spatial": {
+        "backend": "WebGPU worker",
+        "validated": true,
+        "gpuKernels": [
+          "school",
+          "spines",
+          "hearing"
+        ],
+        "hearingQueries": 449530,
+        "schools": 197,
+        "poses": 1333
+      },
+      "pending": 2
+    }
+  },
+  "productionAudit": {
+    "fallback": {
+      "status": "Completed on the CPU reference · No WebGPU adapter",
+      "rows": 1
+    },
+    "hardware": {
+      "status": "Completed on WebGPU · amd · gcn-4 · 18691 school mask words matched",
+      "rows": 4
+    }
+  }
+}

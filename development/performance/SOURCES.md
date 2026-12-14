@@ -76,3 +76,7 @@
 ## 2026-11-14
 
 - [Deno WebGPU canvas implementation](https://github.com/denoland/deno/blob/v2.9.8/ext/webgpu/canvas.rs) · [e131031](https://github.com/cameornh/bardo/commit/e131031)
+
+## 2026-12-14
+
+- [Tidemote simulation](https://github.com/thallada/tidemote/blob/4bf7f717863dda25a586f045c6e0e0b92a89de04/docs/simulation.md) · [Timing methods and hardware](https://github.com/thallada/tidemote/blob/4bf7f717863dda25a586f045c6e0e0b92a89de04/docs/performance.md) · GPU-resident ecology, neighborhood binning, census readback and [same-machine measurements](WEBGPU-AUDIT.md). The [physics source list](../physics/SOURCES.md) records NeDO. · Chat

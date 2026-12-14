@@ -8,6 +8,8 @@ Reach 15–20 FPS at 200% LOD with physics near real time across all four views.
 
 Measure full-scene FPS, simulation speed, p95 frame time and memory at fixed settings. For the native vegetation port, share resident terrain and water, check edited ground and shadows, then compare composited captures against WebGL. Keep the existing renderer until parity is measured.
 
+The [WebGPU workload audit](WEBGPU-AUDIT.md) separates completed solver throughput from presentation and single-tick latency. Repeat the solver test on RTX. For GPU scaling, test a resident sediment field against the CPU and measure mass exchange, readbacks and frame pacing.
+
 ## Evidence
 
 - [Frame cost and playback regressions](HISTORY.md)

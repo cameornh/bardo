@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebGPU workload audit</title>
+<style>
+  :root {color-scheme: light dark; font: 1rem/1.5 system-ui}
+  body {max-width: 65rem; margin: 2rem auto; padding: 0 1rem}
+  button, select {font: inherit} pre {overflow: auto}
+  table {border-collapse: collapse; font-variant-numeric: tabular-nums}
+  td, th {text-align: right; padding: .4rem .8rem; border-bottom: 1px solid #777}
+  summary {cursor: pointer} details {margin-top: 1rem}
+</style>
+<h1>WebGPU workload audit</h1>
+<p>Check fish-school masks against the CPU and time the two-sheet contact fixture with one or four physics ticks per GPU completion wait.</p>
+<label>Cloth substeps × iterations <select id="budget"><option value="reduced">1 × 2</option><option value="reference">5 × 5</option></select></label>
+<button id="run">Run audit</button>
+<p id="status" role="status">Ready</p>
+<section id="timings" hidden>
+<table><thead><tr><th>Ticks per wait</th><th>Median ms/tick</th><th>95th percentile ms/tick</th><th>Step call ms/tick</th></tr></thead><tbody></tbody></table>
+<p>Each sample divides elapsed time by the number of ticks in that group. The step call measures CPU time spent issuing the work.</p>
+<details><summary>Numerical checks and timing samples</summary><pre id="result"></pre></details>
+</section>
+<script type="module" src="./webgpu-workload-audit.js"></script>
+</html>

@@ -32,17 +32,26 @@ const kernel=`
 }`;
 export async function createSchoolGPU(device){
  const pipeline=await device.createComputePipelineAsync({layout:'auto',compute:{module:device.createShaderModule({code:kernel}),entryPoint:'main'}});
- let count=0,input,output,read,group;
- const free=()=>{input?.destroy();output?.destroy();read?.destroy();};
+ let capacity=0,count=0,input,output,read,group;
+ const free=()=>{input?.destroy();output?.destroy();read?.destroy();capacity=0;count=0;group=null;};
  async function compute(points){
   const n=points.length/4,words=Math.ceil(n/32),bytes=n*words*4;
   if(!n)return new Uint32Array();
+  if(n>capacity){
+   free();
+   const rounded=2**Math.ceil(Math.log2(n));
+   const limit=device.limits.maxBufferSize;
+   capacity=Math.max(rounded*16,rounded*Math.ceil(rounded/32)*4)<=limit?rounded:n;
+   const maskBytes=capacity*Math.ceil(capacity/32)*4;
+   input=device.createBuffer({size:capacity*16,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+   output=device.createBuffer({size:maskBytes,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+   read=device.createBuffer({size:maskBytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
+  }
   if(n!==count){
-   free();count=n;
-   input=device.createBuffer({size:n*16,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
-   output=device.createBuffer({size:bytes,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
-   read=device.createBuffer({size:bytes,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ});
-   group=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:input}},{binding:1,resource:{buffer:output}}]});
+   // WGSL uses the bound input length to compute both membership and row stride.
+   group=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:[
+    {binding:0,resource:{buffer:input,size:n*16}},{binding:1,resource:{buffer:output,size:bytes}}]});
+   count=n;
   }
   const local=new Float32Array(n*4);
   let extent=1;
@@ -54,8 +63,8 @@ export async function createSchoolGPU(device){
   const encoder=device.createCommandEncoder(),pass=encoder.beginComputePass();
   pass.setPipeline(pipeline);pass.setBindGroup(0,group);pass.dispatchWorkgroups(Math.ceil(n*words/64));pass.end();
   encoder.copyBufferToBuffer(output,0,read,0,bytes);device.queue.submit([encoder.finish()]);
-  await read.mapAsync(GPUMapMode.READ);
-  const result=new Uint32Array(read.getMappedRange()).slice();read.unmap();
+  await read.mapAsync(GPUMapMode.READ,0,bytes);
+  const result=new Uint32Array(read.getMappedRange(0,bytes)).slice();read.unmap();
   // Remove only conservative f32 boundary inclusions, preserving CPU parity.
   for(let j=0;j<result.length;j++){
    const i=Math.floor(j/words)*4,base=(j%words)*32;

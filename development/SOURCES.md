@@ -12,7 +12,7 @@ Each list runs from the earliest recorded use to the latest. Dates follow the pr
 | Environment, ocean and sky | [66 entries](environment/SOURCES.md) | [Backlog](environment/BACKLOG.md) |
 | Audio | [20 entries](audio/SOURCES.md) | [Backlog](audio/BACKLOG.md) |
 | Studio and authoring | [15 entries](studio/SOURCES.md) | [Backlog](studio/BACKLOG.md) |
-| Performance and native migration | [42 entries](performance/SOURCES.md) | [Backlog](performance/BACKLOG.md) |
+| Performance and native migration | [43 entries](performance/SOURCES.md) | [Backlog](performance/BACKLOG.md) |
 
 ## Reading and adding entries
 
