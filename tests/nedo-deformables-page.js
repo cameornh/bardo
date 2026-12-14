@@ -5,7 +5,7 @@ const ctx=document.querySelector('canvas').getContext('2d');
 const pause=()=>new Promise(r=>setTimeout(r,0));
 let replays=[];
 function draw(){
-  ctx.clearRect(0,0,780,250);
+  ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
   const frame=Number($('pose').value)-1;
   for(const [index,run] of replays.entries()){
     const poses=run.frames[frame];
@@ -44,8 +44,8 @@ export async function compare(name=$('fixture').value,budget=$('budget').value){
     device?.addEventListener('uncapturederror',e=>gpuErrors.push(e.error.message));
     if(device){device.pushErrorScope('validation');validationScope=true;}
     const results=[];
-    for(const backend of ['xpbd',device?'webgpu':'cpu-ref']){
-      const label=backend==='xpbd'?'Bardo XPBD · CPU':backend==='webgpu'?'NeDO · WebGPU':'NeDO · CPU reference';
+    for(const backend of ['xpbd','xpbd-layer',device?'webgpu':'cpu-ref']){
+      const label=backend==='xpbd'?'XPBD · vertex contact · CPU':backend==='xpbd-layer'?'XPBD · layer contact · CPU':backend==='webgpu'?'NeDO · WebGPU':'NeDO · CPU reference';
       const replay={label,bodies:fixtures(name),frames:[]};replays.push(replay);
       const {first,last,...r}=await runTrial(name,backend,{device,budget,onFrame:async (i,p)=>{
         replay.frames.push(p);$('status').textContent=label+' · pose '+(i+1)+' / 36';

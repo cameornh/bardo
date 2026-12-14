@@ -1,6 +1,8 @@
 import {createWorld, ClothPresets} from 'nedo-web-sim';
 import {countTriangleIntersections} from 'nedo-web-sim/testing';
 import {Triangle, Vector3} from 'three';
+import {createFabricBody,fabricTopology} from '../src/fabric-mesh.js';
+import {FabricContactWorld} from '../src/fabric-contact.js';
 import {Deformable} from '../src/deformable.js';
 import {nedoSurface, nedoNodes} from '../src/experiments/nedo-deformables.js';
 
@@ -41,26 +43,12 @@ export function fixtures(name) {
 }
 
 function topology(body) {
+  if (body.triangles) return fabricTopology(body.positions,body.triangles,body.material.density);
   const edges = new Map(), masses = new Float64Array(body.positions.length/3);
-  if (!body.triangles) {
-    for (let i=1;i<masses.length;i++) {
-      const mass = distance(body.positions,i-1,i)*body.lineDensity/2;
-      masses[i-1]+=mass; masses[i]+=mass;
-      edges.set(i,{a:i-1,b:i});
-    }
-  } else {
-    const point = i => new Vector3().fromArray(body.positions,3*i);
-    for (let t=0;t<body.triangles.length;t+=3) {
-      const ids = body.triangles.subarray(t,t+3);
-      const mass = new Triangle(...Array.from(ids,point)).getArea()*body.material.density/3;
-      for (let j=0;j<3;j++) {
-        const a=ids[j], b=ids[(j+1)%3], opposite=ids[(j+2)%3];
-        masses[a]+=mass;
-        const key=Math.min(a,b)+','+Math.max(a,b);
-        if (edges.has(key)) edges.get(key).other=opposite;
-        else edges.set(key,{a,b,opposite});
-      }
-    }
+  for (let i=1;i<masses.length;i++) {
+    const mass = distance(body.positions,i-1,i)*body.lineDensity/2;
+    masses[i-1]+=mass; masses[i]+=mass;
+    edges.set(i,{a:i-1,b:i});
   }
   return {masses,edges:[...edges.values()]};
 }
@@ -82,6 +70,39 @@ function xpbdBody(body) {
 export async function setupTrial(name,backend,device,budget='reference') {
   const bodies=fixtures(name);
   const {substeps,iterations}=budgets[budget],dt=1/(60*substeps);
+  if (backend==='xpbd-layer') {
+    const solvers=bodies.map(body=>body.triangles?createFabricBody(body):xpbdBody(body)), world=new FabricContactWorld(skin);
+    let frameIndex=0,clock=()=>frameIndex;
+    const registrations=solvers.map(solver=>({
+      begin(dt) {
+        const acceleration=gravity(clock());
+        solver.begin(dt,{damping:ClothPresets.cotton.dampingRate});
+        for (let j=0;j<solver.count;j++) if (solver.inverseMass[j])
+          solver.positions[3*j+2]+=acceleration[2]*dt*dt;
+      },
+      // The matched fixture has its own flat floor and supporting sphere.
+      collide:dt=>solver.collide(null,dt,skin,[sphere]),
+      spheres:[sphere],
+    }));
+    solvers.forEach((solver,i)=>world.add(solver,bodies[i].triangles,registrations[i]));
+    return {bodies,backend,step(frame) {
+      frameIndex=frame;
+      for (let s=0;s<substeps;s++) world.step(dt,iterations);
+    },attachToBeach(physics,recordCost) {
+      solvers.forEach((solver,i)=>physics.addFabric(solver,bodies[i].triangles,registrations[i]));
+      const start=physics.fabricSteps;
+      clock=()=>physics.fabricSteps-start;
+      const fabricWorld=physics.fabrics,step=fabricWorld.step;
+      if(recordCost) fabricWorld.step=function(...args){
+        const start=performance.now();
+        step.apply(this,args);recordCost(performance.now()-start);
+      };
+      return {completed:clock,detach(){
+        fabricWorld.step=step;
+        solvers.forEach(body=>physics.removeFabric(body));
+      }};
+    },read:()=>solvers.map(s=>s.positions.slice()),dispose(){}};
+  }
   if (backend==='xpbd') {
     const solvers=bodies.map(xpbdBody);
     return {bodies,backend,step(frame) {

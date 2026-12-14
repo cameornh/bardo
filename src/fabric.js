@@ -1,4 +1,5 @@
 import { Deformable,clamp } from './deformable.js';
+import { FabricContactWorld } from './fabric-contact.js';
 import { Terrain } from './terrain.js';
 
 export const FABRIC_PRESETS=[
@@ -39,29 +40,57 @@ export class FabricPatch extends Deformable {
   // Bending paths may not bridge a broken structural edge.
   for(const b of this.bends)if((b.a===link.a&&b.b===link.b)||(b.b===link.a&&b.c===link.b)||(b.a===link.b&&b.b===link.a)||(b.b===link.b&&b.c===link.a))b.broken=true;
  }
- step(dt,probe,pressure,tearing){
+ beginFabric(sub,pressure){
   const force=pressure*this.width*this.height/this.count;
-  const sub=dt/3;let contacts=0;
-  for(let step=0;step<3;step++){
   this.begin(sub,{damping:this.parameters.damping,force:[force*.16,0,force]});
   if(this.pulling){this.pull=Math.min(1.4,this.pull+sub*.9);for(let x=0;x<=this.cols;x++){const i=this.rows*(this.cols+1)+x,o=i*3,grip=x*3;this.positions[o]=this.pullOrigins[grip]+(x/this.cols-.5)*this.pull*.25;this.positions[o+1]=Math.max(.035,this.pullOrigins[grip+1]-this.pull);this.positions[o+2]=this.pullOrigins[grip+2]+this.pull*.6;}}
-  for(let k=0;k<3;k++){this.solve(sub);this.collide(probe,sub,.025);}
+ }
+ finishFabric(sub,tearing){
   // Fracture follows the relaxed material strain, not the temporary error
   // introduced by prediction or a moving clamp before constraints react.
   if(tearing)for(const l of this.links)if(!l.broken&&this.strain(l)>this.parameters.tear)this.breakLink(l);
-  this.finish(sub);contacts+=this.contacts;
+  this.finish(sub);
+ }
+ step(dt,probe,pressure,tearing){
+  const sub=dt/3;let contacts=0;
+  for(let step=0;step<3;step++){
+   this.beginFabric(sub,pressure);
+   for(let k=0;k<3;k++){this.solve(sub);this.collide(probe,sub,.025);}
+   this.finishFabric(sub,tearing);contacts+=this.contacts;
   }
-  this.contacts=contacts;this.maxStrain=0;for(const l of this.links)if(!l.broken&&l.type<2)this.maxStrain=Math.max(this.maxStrain,this.strain(l));
+  this.contacts=contacts;this.measureStrain();
+ }
+ measureStrain(){this.maxStrain=0;for(const l of this.links)if(!l.broken&&l.type<2)this.maxStrain=Math.max(this.maxStrain,this.strain(l));
  }
  cellVisible(cell){return cell.edges.every(i=>!this.links[i].broken);}
 }
 export class FabricTest {
  constructor(){this.enabled=false;this.terrain=new Terrain();this.wind=.25;this.gust=0;this.tearing=false;this.time=0;this.reset();}
- reset(){this.patches=FABRIC_PRESETS.map((p,i)=>new FabricPatch(i,this.patches?.[i].parameters||p));this.time=0;this.contacts=0;this.totalContacts=0;this.broken=0;this.gust=0;}
- resetPatch(i,restore=false){this.patches[i]=new FabricPatch(i,restore?FABRIC_PRESETS[i]:this.patches[i].parameters);}
+ reset(){this.layerWorld=null;this.patches=FABRIC_PRESETS.map((p,i)=>new FabricPatch(i,this.patches?.[i].parameters||p));this.time=0;this.contacts=0;this.totalContacts=0;this.broken=0;this.gust=0;}
+ resetPatch(i,restore=false){this.layerWorld=null;this.patches[i]=new FabricPatch(i,restore?FABRIC_PRESETS[i]:this.patches[i].parameters);}
+ stepLayers(dt,probe,pressure) {
+  this.layerProbe=probe;this.layerPressure=pressure;
+  if (!this.layerWorld) {
+   this.layerWorld=new FabricContactWorld();
+   for (const patch of this.patches) {
+    const indices=patch.cells.flatMap(({nodes:[a,b,c,d]})=>[a,c,b,b,c,d]);
+    this.layerWorld.add(patch,indices,{
+     faceEnabled:i=>!patch.broken || patch.cellVisible(patch.cells[Math.floor(i/2)]),
+     begin:sub=>patch.beginFabric(sub,this.layerPressure),
+     collide:sub=>patch.collide(this.layerProbe,sub,.025),
+     finish:sub=>{patch.finishFabric(sub,this.tearing);patch.frameContacts+=patch.contacts;},
+    });
+   }
+  }
+  for (const patch of this.patches) patch.frameContacts=0;
+  for (let i=0;i<3;i++) this.layerWorld.step(dt/3,3);
+  for (const patch of this.patches) {patch.contacts=patch.frameContacts;patch.measureStrain();}
+ }
  pulse(){this.gust=1;}
  step(dt,probe){if(!this.enabled)return;const start=performance.now();this.contacts=0;this.broken=0;const pressure=this.wind+5*this.gust*this.gust;
-  for(const patch of this.patches){patch.step(dt,probe,pressure,this.tearing);this.contacts+=patch.contacts;this.broken+=patch.broken;}
+  if (this.layerContact) this.stepLayers(dt,probe,pressure);
+  else for (const patch of this.patches) patch.step(dt,probe,pressure,this.tearing);
+  for(const patch of this.patches){this.contacts+=patch.contacts;this.broken+=patch.broken;}
   this.totalContacts+=this.contacts;this.gust=Math.max(0,this.gust-dt);this.time+=dt;this.simMs=performance.now()-start;
  }
 }

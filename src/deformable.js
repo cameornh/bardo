@@ -53,10 +53,10 @@ export class Deformable {
    for(let k=0;k<3;k++){const C=p[a+k]-2*p[m+k]+p[c+k]-b.rest[k],delta=(-C-alpha*b.lambda[k])/(sum+alpha);b.lambda[k]+=delta;p[a+k]+=w[b.a]*delta;p[m+k]-=2*w[b.b]*delta;p[c+k]+=w[b.c]*delta;}
   }
  }
- collide(probe,dt,radius=.02,spheres=[]){
+ collide(probe,dt,radius=.02,spheres=[],floorHeight=null){
   const p=this.positions,w=this.inverseMass;let rx=0,ry=0,rz=0;
   for(let i=0;i<this.count;i++)if(w[i]){
-   const o=i*3;if(p[o+1]<radius){p[o+1]=radius;p[o]+=(this.previous[o]-p[o])*.15;p[o+2]+=(this.previous[o+2]-p[o+2])*.15;}
+   const o=i*3,floor=radius+(floorHeight?floorHeight(p[o],p[o+2]):0);if(p[o+1]<floor){p[o+1]=floor;p[o]+=(this.previous[o]-p[o])*.15;p[o+2]+=(this.previous[o+2]-p[o+2])*.15;}
    for(const s of spheres){const dx=p[o]-s[0],dy=p[o+1]-s[1],dz=p[o+2]-s[2],length=Math.hypot(dx,dy,dz),r=s[3]+radius;if(length<r&&length>1e-8){const push=(r-length)/length;p[o]+=dx*push;p[o+1]+=dy*push;p[o+2]+=dz*push;}}
    if(probe?.active){let dx=p[o]-probe.position.x,dy=p[o+1]-probe.position.y,dz=p[o+2]-probe.position.z;const length=Math.hypot(dx,dy,dz),r=probe.radius+radius;
     if(length<r){if(length<1e-8){dx=0;dy=0;dz=1;}else{dx/=length;dy/=length;dz/=length;}

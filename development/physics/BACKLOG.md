@@ -11,7 +11,7 @@ Keep the original interaction geometry. Changing the view must preserve world ev
 ## Evidence
 
 - [Contact, sand, fluids and fracture](HISTORY.md)
-- [NeDO sheet and strand comparison](NEDO.md). Use topology and material properties for authored, spawned and formed objects. The Radeon trial showed better fabric layering at a substantial cost. Thin ribbon proxies need a validated bending and twist model before representing hair. Compare the same fixture with geometric layer contact added to XPBD and repeat on the RTX 5070 Ti before choosing a live solver.
+- [NeDO sheet and strand comparison](NEDO.md). Use topology and material properties for authored, spawned and formed objects. The Radeon trial showed better fabric layering at a substantial cost. Thin ribbon proxies need a validated bending and twist model before representing hair. The [XPBD layer contact follow-up](FABRIC-CONTACT.md) adds a reusable mesh solver and shared beach clock. At the beach budget, both solvers had zero sampled sheet crossings and under 1 mm of solid penetration. On the 560X machine, the two registered XPBD sheets and beach physics kept pace at 200% LOD across the four matched views (18.7–34.7 FPS). Repeat on the RTX 5070 Ti. Measure densely folded stacks, oblique sliding friction and mesh-size scaling before extending the performance result to garments.
 
 
 ## Proposed experiment · 2026-12-09

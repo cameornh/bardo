@@ -184,6 +184,7 @@ function setupSoftControls(){
   $('focus-fiber').onclick=()=>{const x=fibers.grooms[fiberIndex()].center[0];camera.position.set(x+.8,2.4,3.5);controls.target.set(x,1.35,0);controls.update();updateStream();};
   for(const name of fabricFields)$(`fabric-${name}`).oninput=()=>{fabrics.patches[fabricIndex()].configure({[name]:Number($(`fabric-${name}`).value)});syncFabric();};
   for(const name of fiberFields)$(`fiber-${name}`).oninput=()=>{const parameters={[name]:Number($(`fiber-${name}`).value)};if(name==='length'||name==='curl')fibers.rebuild(fiberIndex(),parameters);else fibers.grooms[fiberIndex()].configure(parameters);syncFiber();};
+  $('fabric-layer-contact').onchange=()=>fabrics.layerContact=$('fabric-layer-contact').checked;
   $('fabric-tearing').onchange=()=>fabrics.tearing=$('fabric-tearing').checked;
   $('fabric-strain').onchange=()=>renderer.soft.uniforms.uStrainView.value=$('fabric-strain').checked;
   $('fiber-followers').oninput=()=>{fibers.followers=Number($('fiber-followers').value);$('fiber-followers-value').value=fibers.followers;};

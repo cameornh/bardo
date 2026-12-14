@@ -6,7 +6,7 @@
   body{max-width:64rem;margin:3rem auto;padding:0 1.2rem}h1{font-size:1.65rem}button,select,input{font:inherit}
   button,select{padding:.3rem .55rem}label,button{margin-right:.8rem}table{border-collapse:collapse;font-variant-numeric:tabular-nums}
   td,th{padding:.35rem .65rem;border-bottom:1px solid #536060;text-align:right}th:first-child,td:first-child{text-align:left}
-  section{overflow-x:auto}canvas{width:min(100%,780px);height:auto;background:#202c31}#status{min-height:1.5em}
+  section{overflow-x:auto}canvas{width:min(100%,1170px);height:auto;background:#202c31}#status{min-height:1.5em}
 </style>
 <h1>Deformable solver comparison</h1>
 <label>Fixture <select id="fixture"><option>Layered fabric</option><option>String</option><option>Hair guides</option></select></label>
@@ -16,6 +16,6 @@
 <section><table><thead><tr><th>Solver</th><th>Median ms</th><th>95th % ms</th><th>Peak stretch</th><th>Inside solid (mm)</th><th>Crossing pairs¹</th></tr></thead><tbody></tbody></table></section>
 <p>Time per 1/60 s of simulation, including GPU completion. ¹Peak number of intersecting fabric triangle pairs across sampled poses. Strand measurements use the centerline.</p>
 <label>Pose <input id="pose" type="range" min="1" max="36" value="36" disabled></label><output id="time"></output>
-<p><canvas width="780" height="250" aria-label="Side elevations of both measured simulations"></canvas></p>
+<p><canvas width="1170" height="250" aria-label="Side elevations of the three measured simulations"></canvas></p>
 <p><a href="./nedo-beach-load.html">Measure solver load in Shell Island Beach</a></p>
 <script type="module" src="./nedo-deformables-page.js"></script></html>
