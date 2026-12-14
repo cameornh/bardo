@@ -1,3 +1,4 @@
+import {stepDrawnRods} from './drawn-rod.js';
 import {bindCurves} from './curve-tree.js';
 import {bendRod,fallRod,fractureRod,grabRod} from './curve-rod.js';
 import {Vector3} from 'three';
@@ -43,6 +44,7 @@ export class PaintedHinges {
         h.mark={...h.mark,points:[a,b.map((x,i)=>i<4?(x+a[i])*.5:x),b]};
       }
       bindCurves(hinges);
+      for(const h of hinges)if(h.mark.rodModel==='xpbd')(this.drawnCandidates??=new Set()).add(h);
     }
     if(hinges.length){this.parts.set(body.key,hinges);this.count+=hinges.length;}
   }
@@ -76,7 +78,7 @@ export class PaintedHinges {
       const m=h.mark;
       if(h.points){
         h.detached=h.parent?.fallen||h.parent?.detached;
-        if(h.detached)continue;
+        if(h.detached||m.rodModel==='xpbd')continue;
         const cut=bendRod(h,dt,new Vector3(wx,0,wz),gravity,time);
         if(cut){fractureRod(h,cut,hinges);this.revision++;}
         continue;
@@ -129,5 +131,6 @@ export class PaintedHinges {
       h.velocity+=(h.freq2*(target-h.angle)-h.damp*h.velocity)*dt;
       h.angle=clamp(h.angle+h.velocity*dt,1.18);
     }
+    if(this.rodWorld||this.drawnCandidates?.size)stepDrawnRods(this,dt,wind,gravity,time,terrain);
   }
 }

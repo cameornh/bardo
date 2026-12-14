@@ -29,6 +29,8 @@ export function validateMarks(part, materials) {
       || !within(m.width,.04,.9) || !within(m.curl,-1,1) || !within(m.flex,0,1))
       throw Error('Invalid Gaussian brush attachment.');
     if(m.kind==='curve'){
+      if(m.rodModel!==undefined&&!['cantilever','xpbd'].includes(m.rodModel))throw Error('Unknown curve physics');
+      if(m.rodModel==='xpbd'&&((m.rodMount!==undefined&&!['clamp','pin','free','both'].includes(m.rodMount))||!within(m.rodEndMass??0,0,100)||!within(m.rodFriction??.45,0,2)))throw Error('Invalid rod attachment or material');
       if(m.parentCurve!==undefined){
         const parent=part.marks.find(a=>a.id===m.parentCurve);
         if(!ids.has(m.parentCurve)||parent.kind!=='curve'||!within(m.at,0,1)||
@@ -37,7 +39,7 @@ export function validateMarks(part, materials) {
       if(!['tube','sheet','soft','analytic','volume'].includes(m.section)||!within(m.radius,.001,1)||!within(m.twist,-360,360)
         ||!within(m.flatten,0,1)||!within(m.taper,0,1)||!Array.isArray(m.points)||m.points.length<2||m.points.length>64
         ||!m.points.every(p=>Array.isArray(p)&&(p.length===4||p.length===6&&within(p[4],0,2)&&within(p[5],.01,5))&&triples(p.slice(0,3),8)&&within(p[3],.05,4))
-        ||m.points[0].slice(0,3).some(x=>x!==0))throw Error('Invalid curve stroke.');
+        ||m.points[0].slice(0,3).some(x=>x!==0)||m.rodModel==='xpbd'&&m.points.some((p,i)=>i&&vector(p).distanceToSquared(vector(m.points[i-1]))<1e-12))throw Error('Invalid curve stroke.');
     }
     const a=vector(m.axis), u=vector(m.up);
     if (Math.abs(a.lengthSq()-1)>.002 || Math.abs(u.lengthSq()-1)>.002 || Math.abs(a.dot(u))>.002)

@@ -1,3 +1,4 @@
+import {addCreases,addSoftVolume} from './xpbd-materials.js';
 import {Triangle} from 'three';
 import {Deformable} from './deformable.js';
 
@@ -43,13 +44,15 @@ export function createFabricBody({positions,triangles,pins=[],material,initialPo
   masses.forEach((mass,id)=>solver.node(id,positions.slice(id*3,id*3+3),mass,pinned.has(id)));
   for (const {a,b,opposite,other} of edges) {
     solver.link(a,b,stretchCompliance);
-    if (other!=null) solver.link(opposite,other,bendCompliance);
+    if (other!=null && material.yieldAngle===undefined && material.volumeCompliance===undefined) solver.link(opposite,other,bendCompliance);
   }
   for(const [target,source] of [[solver.positions,initialPositions],[solver.velocities,initialVelocities]]) {
     if(!source) continue;
     if(source.length!==target.length || !source.every(Number.isFinite)) throw Error('Invalid initial fabric state');
     target.set(source);
   }
+  if(material.yieldAngle!==undefined)addCreases(solver,edges,material);
+  if(material.volumeCompliance!==undefined)addSoftVolume(solver,triangles,material);
   solver.previous.set(solver.positions);
   return solver;
 }

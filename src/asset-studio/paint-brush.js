@@ -10,7 +10,14 @@ export const sculptToolbar='<div id="studio-brush-bar" role="group" aria-label="
  '<button type="button" data-brush="'+key+'" title="'+label+' ('+(i+1)+')">'+label+'</button>').join('')+'</div>';
 export const toolOptions='<option value="gaussian">Paint Gaussian detail</option><option value="detail">Edit attached detail</option><option value="sample">Sample material</option><option value="curve">Draw curve</option>';
 const range=(id,label,min,max,step,value)=>'<label>'+label+' <output id="studio-'+id+'-value">'+value+'</output><input id="studio-'+id+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+value+'"></label>';
-export const brushControls=`
+const rodSettings=`   <label>Curve physics<select id="studio-curve-physics"><option value="cantilever">Cantilever with fracture</option><option value="xpbd">XPBD rod with twist and contact</option></select></label>
+   <div id="studio-rod-settings" hidden>
+    <label>Attachment<select id="studio-curve-mount"><option value="clamp">Clamp root</option><option value="pin">Pin root, allow rotation</option><option value="both">Pin both ends</option><option value="free">Release into world</option></select></label>
+    <label>Tip load (kg)<input id="studio-curve-load" type="number" min="0" max="100" step="any" value="0" required></label>
+    <label>Contact friction<input id="studio-curve-friction" type="number" min="0" max="2" step=".05" value=".45" required></label>
+   </div>
+`;
+export function brushControls(live){return `
  <label>Brush material<select id="studio-brush-material"></select></label>
  <label id="studio-repeat-row">Stroke symmetry<select id="studio-repeat"><option value="1">Single stroke</option><option value="mirror">Mirror across local X</option><option value="radial">Radial around local Y</option></select></label>
  <label id="studio-repeat-count-row" hidden>Radial copies<input id="studio-repeat-count" type="number" min="2" max="32" step="1" value="6"></label>
@@ -27,7 +34,7 @@ export const brushControls=`
   ${range('mark-roll','Twist (°)',-180,180,1,0)}
   </div>
   <div id="studio-curve-settings" hidden>
-   <label>Cross-section<select id="studio-curve-section"><option value="tube">Tube</option><option value="sheet">Folded ribbon</option><option value="soft">Soft stroke</option><option value="analytic">Analytic tube · experimental</option><option value="volume">Gaussian volume · experimental</option></select></label>
+${live?rodSettings:""}   <label>Cross-section<select id="studio-curve-section"><option value="tube">Tube</option><option value="sheet">Folded ribbon</option><option value="soft">Soft stroke</option><option value="analytic">Analytic tube · experimental</option><option value="volume">Gaussian volume · experimental</option></select></label>
    ${range('curve-radius','Radius (m)',.001,1,.001,.05)}
    ${range('curve-twist','Twist (°)',-360,360,1,0)}
    ${range('curve-flatten','Flatten',0,1,.01,0)}
@@ -55,9 +62,10 @@ export const brushControls=`
   <div id="studio-detail-edit" hidden><label>Attached detail<select id="studio-mark-list"></select></label>
   <div class="studio-row"><button id="studio-apply-mark">Apply to detail</button><button id="studio-erase-mark">Remove detail</button></div></div>
   <small id="studio-mark-count"></small>
- </div>`;
+ </div>`;}
 const value=(el)=>Number(el.value);
 export function bindBrushControls($){
+ if($('curve-physics'))$('curve-physics').onchange=()=>$('rod-settings').hidden=$('curve-physics').value!=='xpbd';
  $('stroke-mode').onchange=()=>{
   const single=$('stroke-mode').value==='stamp';
   $('guide-row').hidden=single;$('stroke-spacing').closest('label').hidden=single;
@@ -113,6 +121,7 @@ export class MarkBrush{
   }
   if(!remove&&retention(material)<=1e-4){this.notice('Choose a material that can hold a joint.');return false;}
   if(!remove&&part.marks[i].kind==='curve'){
+   if(!this.validRodControls())return false;
    const edited=editCurve(this.$,part.marks[i],action);
    if(!edited){this.notice('Use distinct, valid control points.');return false;}
    before();edited.materialId=material.id;part.marks[i]=edited;this.choose(part,edited.id);return true;
@@ -126,7 +135,11 @@ export class MarkBrush{
   }
   return true;
  }
+ validRodControls(){
+  return this.$('curve-physics')?.value!=='xpbd'||['curve-load','curve-friction'].every(k=>this.$(k).reportValidity());
+ }
  start(event,hit,part,materials,material,spacing){
+  if(this.$('tool').value==='curve'&&!this.validRodControls())return;
   if(!hit||hit.ground||hit.partId!==part.id){this.notice('Start the stroke on the selected sculpted part.');return;}
   if(retention(material)<=1e-4){this.notice('Choose a brush material that can hold a joint.');return;}
   const obj=this.view.groups.get('editor')?.children.find(o=>o.userData.partId===part.id);

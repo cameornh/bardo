@@ -241,7 +241,7 @@ function* strokeBatches(owned){
    mesh.matrix.copy(row.fallen??row.detached??(sim?owner.matrix:owner.matrixWorld));mesh.matrixWorldNeedsUpdate=true;
    if(row.points){
     if(row.version!==b.version){
-     refreshSweep(sweep,row.mark,row.points);proxy?.update(row.points);b.version=row.version;
+     refreshSweep(sweep,row.directors?{...row.mark,directors:row.directors}:row.mark,row.points);proxy?.update(row.points);b.version=row.version;
     }
     continue;
    }

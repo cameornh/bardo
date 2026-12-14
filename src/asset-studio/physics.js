@@ -1,3 +1,4 @@
+import {RodWorld} from '../xpbd-rod.js';
 import {FabricContactWorld} from '../fabric-contact.js';
 import {createFabricBody} from '../fabric-mesh.js';
 import {Deformable,DEFORM_STEP} from '../deformable.js';
@@ -52,6 +53,11 @@ export async function loadPhysics(){if(!engine)engine=import('@dimforge/rapier3d
 export class StudioPhysics {
  // Registered XPBD meshes share a fixed contact clock, including meshes added
  // during play. Empty scenes do not allocate a world or schedule fabric work.
+ addRod(descriptor){
+  const world=this.paintedHinges.rodWorld??=new RodWorld();
+  return world.add(descriptor);
+ }
+ removeRod(rod){return this.paintedHinges.rodWorld?.rods.delete(rod)??false;}
  addFabric(source,triangles=source.triangles,options={}) {
   const body=source instanceof Deformable ? source : createFabricBody(source);
   const world=this.fabrics??new FabricContactWorld();
@@ -334,7 +340,7 @@ export class StudioPhysics {
   if(!this.flatFloor&&!this.sea||this.matter.beds.size&&[...this.matter.beds.values()].some(b=>!b.liquid))this.dunes.update(this);
   if(this.matter.parts.size||this.matter.beds.size)this.matter.update(this,dt);this.world.step(this.soundContacts?.queue??this.reedContacts?.events,this.reedContacts?.hooks);this.soundContacts?.drain();this.bearing?.advance(this,dt);if(this.sea||this.pondSea)for(const record of this.bodies.values())waveImpact(this,record);releaseOverloaded(this,loads,dt,links);if(this.structures.length)advanceFractures(this,dt);this.time+=dt;this.steps++;
   for(const r of this.bodies.values()){const p=r.body.translation(),rot=r.body.rotation();if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.z)||!Number.isFinite(rot.x)||!Number.isFinite(rot.y)||!Number.isFinite(rot.z)||!Number.isFinite(rot.w))throw Error('Physics stopped: non-finite body state');if(this.reference&&this.broken>0){const ox=r.instance.transform.position[0],oz=r.instance.transform.position[2],dx=p.x-ox,dz=p.z-oz,radXZ=Math.hypot(dx,dz);if((r.jointBroken&&radXZ>1.45)||radXZ>2.8){const nx=dx/radXZ,nz=dz/radXZ;p.x=ox+nx*1.45;p.z=oz+nz*1.45;r.body.setTranslation(p,false);const lv=r.body.linvel(),vr=lv.x*nx+lv.z*nz;if(vr>0)r.body.setLinvel({x:lv.x-vr*nx,y:lv.y,z:lv.z-vr*nz},false);}}_v1.set(p.x,p.y,p.z);_q1.set(rot.x,rot.y,rot.z,rot.w);if(r.field.scale===1)r.matrix.compose(_v1,_q1,r.scale);else r.matrix.compose(_v1,_q1,_v2.copy(r.scale).multiplyScalar(r.field.scale));}
-  if(this.paintedHinges.parts.size){
+  if(this.paintedHinges.parts.size||this.paintedHinges.rodWorld?.rods.size){
    if(!this.reference||dt>=1/75||!this._hingesStepped){
     this.paintedHinges.step(dt,this.wind,this.world.gravity.y,this.time,this.sandTerrain);
     this._hingesStepped=true;this._hingeAccum=0;

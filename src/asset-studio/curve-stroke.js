@@ -43,7 +43,15 @@ export function curveSurface(mark){
   if(tangent.lengthSq()<1e-10)tangent.copy(axis);
   side.applyQuaternion(transport.setFromUnitVectors(axis,tangent)).normalize();
   axis.copy(tangent);
-  const lateral=side.clone().applyAxisAngle(axis,twist*t*Math.PI/180);
+  const lateral=side.clone();
+  if(mark.directors){
+   const u=Math.max(0,Math.min(mark.directors.length-1,t*(points.length-1)-.5)),i=Math.floor(u);
+   lateral.copy(mark.directors[i]).lerp(mark.directors[Math.min(i+1,mark.directors.length-1)],u-i);
+   lateral.addScaledVector(axis,-lateral.dot(axis));
+   if(lateral.lengthSq()<1e-10)lateral.copy(side);
+   lateral.normalize();
+  }
+  lateral.applyAxisAngle(axis,twist*t*Math.PI/180);
   const up=lateral.clone().cross(axis);
   const u=t*(points.length-1),i=Math.min(points.length-2,Math.floor(u));
   const width=points[i][3]+(u-i)*(points[i+1][3]-points[i][3]);
@@ -90,12 +98,18 @@ export function updateCurveSize(m){
 }
 
 export function readSection($){
- return {section:$('curve-section').value,radius:+$('curve-radius').value,
+ const rod=$('curve-physics')?.value==='xpbd'?{rodModel:'xpbd',rodMount:$('curve-mount').value,rodEndMass:+$('curve-load').value,rodFriction:+$('curve-friction').value}:{};
+ return {...rod,section:$('curve-section').value,radius:+$('curve-radius').value,
   twist:+$('curve-twist').value,flatten:+$('curve-flatten').value,taper:+$('curve-taper').value,
   flex:+$('mark-flex').value};
 }
 
 export function editPoints($,mark){
+ if($('curve-physics')){
+  $('curve-physics').value=mark.rodModel??'cantilever';$('curve-physics').onchange?.();
+  $('curve-mount').value=mark.rodMount??'clamp';
+  $('curve-load').value=mark.rodEndMass??0;$('curve-friction').value=mark.rodFriction??.45;
+ }
  const list=$('curve-point');
  const prev=list.value;
  list.replaceChildren(...mark.points.map((_,i)=>new Option('Point '+(i+1),String(i))).slice(1));
@@ -120,6 +134,9 @@ export function editCurve($,mark,action){
   points[index][i]=+el.value;
  }
  const result={...mark,...readSection($),points:action?shapePoints(points,action==='simplify'):points};
+ if($('curve-physics')?.value==='cantilever'){
+  for(const key of ['rodModel','rodMount','rodEndMass','rodFriction'])delete result[key];
+ }
  if(result.points.some((p,i)=>i&&xyz(p).distanceTo(xyz(result.points[i-1]))<.0001))return null;
  updateCurveSize(result);
  return result;

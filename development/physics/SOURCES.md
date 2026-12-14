@@ -74,7 +74,7 @@
 ## 2026-12-03
 
 - [Discrete Elastic Rods — Bergou et al., 2008](https://www.cs.columbia.edu/cg/rods/) · Chat
-- [Position and Orientation Based Cosserat Rods — Kugelstadt and Schömer, 2016](https://animation.rwth-aachen.de/publication/0550/) · Chat
+- [Position and Orientation Based Cosserat Rods — Kugelstadt and Schömer, 2016](https://animation.rwth-aachen.de/publication/0550/) · Chat · Adapted material frames and rest-relative bending and torsion for the [drawn rod study](DRAWN-RODS.md).
 
 ## 2026-12-09
 
