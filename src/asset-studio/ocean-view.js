@@ -25,7 +25,7 @@ export class OceanView{
   this.scene=scene;this.bands=WAVE_BANDS.map(()=>({height:waveTexture(),slope:waveTexture()}));
   this.foamTexture=waveTexture();this.breakingTexture=waveTexture();
   fillFoamDetail(this.foamTexture.image.data,N);
-  this.uniforms={environment,islandHorizon:{value:false},
+  this.uniforms={environment,strikeFoot:{value:new THREE.Vector4()},islandHorizon:{value:false},
    coastalSolarY:{value:1},marineShadow:{value:null},cloudDriftKm:{value:new THREE.Vector2()},moonDir:{value:new THREE.Vector3()},moonParams:{value:new THREE.Vector4()},marineSun:{value:new THREE.Vector3()},marineFlash:{value:0},cloudBelow:{value:0},marineSkyShift:{value:new THREE.Vector2()},marineSky:{value:null},marineMirrorDepth:{value:null},marineHorizon:{value:new THREE.Color()},marineZenith:{value:new THREE.Color()},
    windWhitecaps:{value:0},foamHistory:{value:this.foamTexture},breakingCoverage:{value:this.breakingTexture},seaLife:{value:new THREE.Vector4()},surfaceDrift:{value:new THREE.Vector2()},
    sunDirection:sunDirection??{value:new THREE.Vector3(-.6,1,.5).normalize()},
@@ -69,7 +69,7 @@ export class OceanView{
     vec4 clip=projectionMatrix*viewMatrix*vec4(surface,1.);
     gl_Position=finiteBed&&!islandHorizon?clip:vec4(clip.xy,min(clip.z,clip.w*.9999997),clip.w);}`,
    fragmentShader:'#define MARINE_ENVIRONMENT\n'+wave+lighting+medium+aerialVeilGLSL+cloudSkyGLSL+cloudShadowGLSL+'uniform float coastalSolarY;\n'+interfaceOptics+coastalRippleOptics+coastalSeaOptics+`varying vec3 surface;
-   uniform bool islandHorizon;uniform vec4 ecoWater,weatherWater;
+   uniform bool islandHorizon;uniform vec4 ecoWater,weatherWater,strikeFoot;
    uniform float hazeDensity;
    varying vec3 dxOffset,dzOffset;
    varying vec2 referenceXZ;varying float sheetDetail;
@@ -139,6 +139,15 @@ export class OceanView{
      vec3 swaleCol=mix(vec3(.86,.84,.68),vec3(.74,.86,.58),eut);
      vec3 swaleGlow=mix(vec3(.018,.016,.008),vec3(.012,.026,.010),eut);
      radiance=mix(radiance,radiance*swaleCol+swaleGlow*(1.-clamp(length(radiance),0.,1.)),swaleZone*(.52+.16*eut));
+    }
+    if(strikeFoot.w>.001&&cameraPosition.y>surface.y){
+     // Reflect the lower luminous column in the displaced wave normals.
+     vec3 R=reflect(normalize(surface-cameraPosition),n);
+     vec3 delta=strikeFoot.xyz-surface;
+     float reach=dot(delta.xz,R.xz)/max(.001,dot(R.xz,R.xz));
+     vec3 closest=delta+vec3(0.,clamp(reach*R.y-delta.y,0.,350.),0.);
+     float glint=pow(max(0.,dot(R,normalize(closest))),360.);
+     radiance+=vec3(.76,.88,1.35)*strikeFoot.w*glint*smoothstep(0.,3.,reach)/(1.+max(0.,reach)*.0009);
     }
     // Blend only the very long atmospheric sight paths into the sky at the horizon.
     float haze=1.-exp(-path*(coastalWater.x>.5?.00020*max(1.,hazeDensity):.000085));

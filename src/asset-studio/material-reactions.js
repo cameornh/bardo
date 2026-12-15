@@ -129,17 +129,9 @@ export function conductance(a,b,area){
  const x=conductivity(a),y=conductivity(b);
  return area/(.016/Math.max(1e-16,x)+.016/Math.max(1e-16,y)+.0005);
 }
-// Backward-Euler RC network. Jacobi-preconditioned conjugate gradients solve
-// connected conductors together. Currents and heat use the same voltage drop.
-export function chargeNetwork(nodes,edges,dt){
- const n=nodes.length;if(!n)return;
- const diag=new Float64Array(n),rhs=new Float64Array(n),v=new Float64Array(n),r=new Float64Array(n),p=new Float64Array(n),ap=new Float64Array(n);
- for(let i=0;i<n;i++){
-  const s=nodes[i],c=.004*s.area/dt; s.watts=0;s.index=i;
-  diag[i]=c+1e-8;rhs[i]=c*s.volts;v[i]=s.volts;
-  if(s.electrode!=null){diag[i]+=8;rhs[i]+=8*s.electrode;}
- }
- for(const e of edges){e.g=conductance(e.a,e.b,e.area);diag[e.a.index]+=e.g;diag[e.b.index]+=e.g;}
+// Solve a symmetric conductance graph with diagonal boundary terms.
+export function solvePotential(diag,rhs,v,edges){
+ const n=diag.length,r=new Float64Array(n),p=new Float64Array(n),ap=new Float64Array(n);
  const apply=(x,out)=>{for(let i=0;i<n;i++)out[i]=diag[i]*x[i];for(const {a,b,g} of edges){out[a.index]-=g*x[b.index];out[b.index]-=g*x[a.index];}};
  apply(v,ap);let rz=0;
  for(let i=0;i<n;i++){r[i]=rhs[i]-ap[i];p[i]=r[i]/diag[i];rz+=r[i]*p[i];}
@@ -150,6 +142,20 @@ export function chargeNetwork(nodes,edges,dt){
   for(let i=0;i<n;i++){v[i]+=alpha*p[i];r[i]-=alpha*ap[i];next+=r[i]*r[i]/diag[i];}
   for(let i=0;i<n;i++)p[i]=r[i]/diag[i]+next/rz*p[i];rz=next;
  }
+}
+
+// Backward-Euler RC network. Jacobi-preconditioned conjugate gradients solve
+// connected conductors together. Currents and heat use the same voltage drop.
+export function chargeNetwork(nodes,edges,dt){
+ const n=nodes.length;if(!n)return;
+ const diag=new Float64Array(n),rhs=new Float64Array(n),v=new Float64Array(n);
+ for(let i=0;i<n;i++){
+  const s=nodes[i],c=.004*s.area/dt; s.watts=0;s.index=i;
+  diag[i]=c+1e-8;rhs[i]=c*s.volts;v[i]=s.volts;
+  if(s.electrode!=null){diag[i]+=8;rhs[i]+=8*s.electrode;}
+ }
+ for(const e of edges){e.g=conductance(e.a,e.b,e.area);diag[e.a.index]+=e.g;diag[e.b.index]+=e.g;}
+ solvePotential(diag,rhs,v,edges);
  for(let i=0;i<n;i++)nodes[i].volts=v[i];
  for(const {a,b,g} of edges){
   const half=.5*g*(a.volts-b.volts)**2;

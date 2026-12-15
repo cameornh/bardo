@@ -1,3 +1,4 @@
+import {lightningControls} from './lightning-controls.js';
 import {bindGrabGesture,handReach} from './grab-gesture.js';
 import {physicalGrip} from './physical-hand.js';
 import {grabBulkMaterials} from './bulk-grip.js';
@@ -177,6 +178,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   selectedKey:()=>(mode==='asset'?'editor':selectedInstance)+':'+selectedPart
  });
  view.spectralOptics=live;
+ view.stormElectricity=live&&test.id==='wetland';
  view.windDrivenSpray=live&&test.id==='wetland';
  view.balancedBeach=test.id==='wetland'&&params.get('detail')!=='full';
  if(live)view.defaultResolution=.85;
@@ -212,6 +214,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  let sandTime=0,ecoCycleMode='manual',weatherMode='steady',autoEngagedWeather=false,baseSeaLevelOffset=0,baseClimateSnap=null,baseWindSnap=null,ecoDayCarry=0,lastAtmSyncMs=0,lastSeaWindMs=0,lastSeaWindSpd=-1,lastSeaWindHdg=999,lastSeaWindTurb=-1;
  const sound=new StudioSound(view,test.roomLayout);
  const clock=view.studioClock=new StudioClock(performance.now());
+ const lightning=view.stormElectricity?lightningControls(view,$,clock):null;
  let squidSeek=null,seenSquidVisit=0;
  const toggleSound=$('sound'),soundStatus=$('sound-status');
  try{toggleSound.checked=sessionStorage.getItem('studio-sound-muted')!=='yes';}catch{}
@@ -439,6 +442,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   };
   if($('lightning-btn'))$('lightning-btn').onclick=async()=>{
    if(!view.garden||physicsBuilding)return;
+   if(lightning&&clock.paused)return notice('Resume the world with P to trigger another flash.');
    if(!physics)await startPhysics();
    if(!physics?.materialWorld?.lightning)return;
    if(!playing){notice('Resume physics to trigger lightning.');return;}
@@ -448,6 +452,11 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const dist=115/(Math.hypot(dir.x,dir.z)||1);
    const tx=hit?.reedSite?.x??hit?.point.x??view.camera.position.x+dir.x*dist;
    const tz=hit?.reedSite?.z??hit?.point.z??view.camera.position.z+dir.z*dist;
+   if(lightning){
+    const b=lightning.trigger(tx,tz,walk);
+    notice(b.kind==='cloud'?'In-cloud discharge. Scrub the last flash to inspect it.':'Ground strike. Scrub the last flash to inspect it.');
+    return;
+   }
    view.garden.weather.triggerLightning(tx,tz);
    view.applyLightningFlash?.(1.0);
    notice(hit?'Lightning struck the target. Dry fuel can ignite.':'Lightning struck ahead. Aim at the ground or an object to target it.');
@@ -921,7 +930,12 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    if(next.islandClock){
     const weather=view.garden.weather;
     next.materialWorld.lightning=new LightningHeat(weather);
-    weather.onGroundStrike=(x,z,intensity)=>playing&&physics===next
+    if(weather.storm){
+     const heat=next.materialWorld.lightning;
+     weather.seekAttachment=(x,z)=>heat.seekAttachment(next,x,z);
+     weather.attachmentHeight=(x,z)=>heat.survey(next,x,z).y;
+     weather.depositLightning=(...args)=>{if(playing&&physics===next)heat.deposit(next,...args);};
+    }else weather.onGroundStrike=(x,z,intensity)=>playing&&physics===next
      ?next.materialWorld.lightning.strike(next,x,z,intensity)
      :Math.max(sea.height(x,z),sand.height(x,z));
     islandTimer=setInterval(stepIsland,25);
@@ -938,7 +952,14 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   }
  }
  let islandTimer;
- function resetPhysics(){clearInterval(islandTimer);if(view?.wetland?.weather)view.wetland.weather.onGroundStrike=null;pendingGround=null;dropSphere();sea.release();physicsEpoch++;playing=false;forceDrag=null;view?.controls&&(view.controls.enabled=true);physics?.dispose();physics=null;if(view?.firstPerson)view.controls.enabled=false;fields.read(null);time=0;previewPose=false;$('play').textContent='Play physics';$('physics-status').textContent='Physics is stopped. Authoring poses are preserved.';view?.showForce(null,null);view?.garden?.resetDisturbances?.();view?.animate(0,false);}
+ function resetPhysics(){
+  const weather=view?.wetland?.weather;
+  if(weather?.storm){
+   weather.seekAttachment=weather.attachmentHeight=weather.depositLightning=null;
+   weather.bolts.length=weather.pendingThunder.length=weather.thunderEvents.length=0;
+   weather.lightningFlash=0;weather.storm.last=weather.storm.preview=null;
+  }
+  clearInterval(islandTimer);if(view?.wetland?.weather)view.wetland.weather.onGroundStrike=null;pendingGround=null;dropSphere();sea.release();physicsEpoch++;playing=false;forceDrag=null;view?.controls&&(view.controls.enabled=true);physics?.dispose();physics=null;if(view?.firstPerson)view.controls.enabled=false;fields.read(null);time=0;previewPose=false;$('play').textContent='Play physics';$('physics-status').textContent='Physics is stopped. Authoring poses are preserved.';view?.showForce(null,null);view?.garden?.resetDisturbances?.();view?.animate(0,false);}
  $('play').onclick=()=>{if(!physics)return startPhysics();if(playing)physics.islandClock?.decisions?.sync();clock.islandAt=performance.now();playing=!playing;$('play').textContent=playing?'Pause physics':'Resume physics';notice(playing?'Physics running.':'Physics paused. You can orbit or probe the scene.');};
  $('physics-reset').onclick=()=>{resetPhysics();sea.reset();sand.reset();refresh();sync();};$('nudge').onclick=()=>{if(mode==='asset')$('tool').value='nudge';else worldTool='nudge';attach();notice('Drag on an object while physics runs. Drag direction and length set the applied force.');};
  $('time').oninput=()=>{if(physics){playing=false;$('play').textContent='Play physics';}time=Number($('time').value);$('time-label').textContent=time.toFixed(2)+' s';syncDrive();};
@@ -1275,6 +1296,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   const wSim=view.wetland?.weather??null;
   const cycleActive=ecoCycleMode!=='manual';
   const weatherActive=weatherMode!=='steady'&&!!wSim;
+  if(wSim?.storm&&!weatherActive&&(wSim.bolts.length||wSim.pendingThunder.length||wSim.surfaceWetness>.001||wSim.storm.charge>.001)){
+   wSim.step(dt,c,wind(),1);
+  }
   if(!cycleActive&&!weatherActive){
    if(view.garden)syncSeaDatum(c,wSim);
    return;
@@ -1365,6 +1389,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(!beachPresentation.due(now,playing&&!clock.paused&&decisions?.worker&&decisions.pacing.rate<.88))return;
  lastDraw=now;view.beachDetail?.sample(now);const dt=clock.frame(now);
  if(!clock.paused)stepEcoCycle(dt,now);
+ lightning?.update();
  if(walk.enabled){if(!clock.paused)walk.step(dt,moveKeys);}
  else if(moveKeys.size&&!view.dragging)view.stepFly(dt,moveKeys,mode==='world'?view.garden?.land:null);
  if(live&&walk.enabled)$('crosshair').hidden=!!handUI?.active;

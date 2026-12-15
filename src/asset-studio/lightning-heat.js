@@ -3,9 +3,10 @@ import {REED_TILE} from './wetland.js';
 import {coastalPropsForTile} from './coastal-props.js';
 import {AIR_CAPACITY,clamp} from './material-air.js';
 import {surfaceState,activeMass,heat,addWater} from './material-reactions.js';
+import {strikeCircuit,dissipateSurge,waterCircuit} from './lightning-circuit.js';
 
-// A strike is a single unresolved heat pulse. The visible return strokes
-// share that budget. Only material near the contact needs a thermal state.
+// Only material near the contact needs a thermal state. The old snapshot
+// calls strike once. Live weather deposits fractions of one flash budget.
 const reach=1.25, maxSites=48;
 const bed=(sim,x,z)=>sim.matter.groundHeight(sim,x,z);
 const water=(sim,x,z)=>sim.pondSea?.height(x,z)??-Infinity;
@@ -43,8 +44,26 @@ function nearbyFuel(sim,x,z){
 
 export class LightningHeat {
  constructor(weather){this.weather=weather;this.sites=new Map();}
- strike(sim,x,z,intensity){
-  const world=sim.materialWorld,land=sim.sand.landscape;
+ seekAttachment(sim,x,z){
+  // Competing upward leaders. Score the gap to the last descending step
+  // above the seed point. Confirm a candidate against its real collider.
+  const tip=Math.max(bed(sim,x,z),water(sim,x,z))+45;
+  let best=45,target={x,z};
+  for(const records of [sim.bodies,sim.chunks])for(const r of records.values()){
+   if(!r.field)continue;
+   for(let i=0;i<r.body.numColliders();i++){
+    const c=r.body.collider(i),p=c.translation();
+    const r2=(p.x-x)**2+(p.z-z)**2;
+    if(r2>=best*best)continue;
+    const d=c.castRay(new sim.R.Ray({x:p.x,y:tip,z:p.z},{x:0,y:-1,z:0}),best,true);
+    if(!Number.isFinite(d)||d<0||r2+d*d>=best*best)continue;
+    best=Math.sqrt(r2+d*d);target={x:p.x,z:p.z};
+   }
+  }
+  return target;
+ }
+ survey(sim,x,z){
+  const world=sim.materialWorld;
   const floor=bed(sim,x,z),sea=water(sim,x,z);
   let y=Math.max(floor,sea),direct=null;
   // Cast against the actual colliders, including objects above water.
@@ -64,10 +83,41 @@ export class LightningHeat {
   }
   const fuel=direct||sea>=floor?[]:nearbyFuel(sim,x,z);
   for(const p of fuel)if(Math.hypot(x-p.position.x,z-p.position.z)<p.r)y=Math.max(y,p.position.y);
+  return {y,direct,fuel,floor,sea};
+ }
+ deposit(sim,bolt,joules,action,peak){
+  // Thermal coupling saturates at the scale of the exposed surface layer.
+  const gain=Math.min(1.35,Math.sqrt(bolt.budget/1.65e6));
+  this.strike(sim,bolt.x,bolt.z,gain*joules/bolt.budget,{bolt,joules,action,peak});
+ }
+ strike(sim,x,z,intensity,pulse=null){
+  const world=sim.materialWorld,land=sim.sand.landscape;
+  const {y,direct,fuel,floor,sea}=this.survey(sim,x,z);
   const point=new Vector3(x,y,z);
   const air=world.air.at(point);
-  if(air)air.heat+=AIR_CAPACITY*1450*intensity;
-  if(!direct&&sea>=floor)return y;
+  if(pulse){
+   // Near-channel, one cubic metre air cells. Keep the larger unresolved
+   // atmospheric and ocean reservoirs outside the island's sparse air grid.
+   const {bolt,joules}=pulse;
+   const streamer=bolt.segments[bolt.trunk-1].a;
+   for(const [height,weight] of [[0,.34],[1,.10],[2,.06]]){
+    const cell=height?world.air.at(point.clone().lerp(streamer,Math.min(1,height/Math.max(.1,streamer.y-y)))):air;
+    if(cell){cell.heat+=weight*joules;bolt.airJ+=weight*joules;}
+   }
+  }else if(air)air.heat+=AIR_CAPACITY*1450*intensity;
+  if(!direct&&sea>=floor){
+   if(pulse){
+    const {bolt,joules,action,peak}=pulse;
+    if(!bolt.splashed){
+     sim.pondSea.splash?.(x,z,Math.min(1.6,Math.sqrt(joules/1e6)));
+     bolt.splashed=true;
+    }
+    const circuit=waterCircuit(world.edges,point,sim.pondSea,world.palette.get('brine')?.electricalConductivity);
+    bolt.electricalJ+=dissipateSurge(circuit,action,peak,.22*joules,bolt.id);
+    bolt.pathSites=Math.max(bolt.pathSites??0,circuit.sites.length);
+   }
+   return y;
+  }
   const targets=[];
   const add=(s,d)=>{
    if(d>=reach)return;
@@ -78,15 +128,15 @@ export class LightningHeat {
    // Account for water already on the surface once. The reaction solver
    // must pay its latent heat before this site can reach ignition.
    const mass=activeMass(s);
-   addWater(s,Math.max(0,wet*mass*.4-s.water));
+   if(!pulse||!pulse.bolt.wetted.has(s)){
+    addWater(s,Math.max(0,wet*mass*.4-s.water));
+    pulse?.bolt.wetted.add(s);
+   }
    const dose=Math.min(7.2e5*mass,3.15e6*s.area)*intensity*Math.exp(-4*d*d);
    targets.push({s,dose});
   };
-  if(direct)add(direct,0);
-  else {
-   const ground=world.ground(sim,x,z,true,true);
-   if(ground)add(ground,0);
-  }
+  const source=direct??world.ground(sim,x,z,true,true);
+  if(source)add(source,0);
   for(const records of [sim.bodies,sim.chunks])for(const r of records.values())
    for(const s of r.field?.sites??[])if(s!==direct&&s.position.y>water(sim,s.position.x,s.position.z))add(s,s.position.distanceTo(point));
   for(const p of fuel){
@@ -105,8 +155,27 @@ export class LightningHeat {
    add(s,d);
   }
   const total=targets.reduce((sum,a)=>sum+a.dose,0);
-  const scale=total>0?Math.min(1,4e6*intensity/total):0;
-  for(const {s,dose} of targets)heat(s,dose*scale);
+  let cap=4e6*intensity;
+  if(pulse){
+   const {bolt,joules,action,peak}=pulse;
+   let surge=0;
+   if(source){
+    const contacts=source.record&&!world.nodes.includes(source)
+     ?source.record.field.pairs.map(([a,b,area])=>({a,b,area})):world.edges;
+    const circuit=strikeCircuit(source,contacts,this.weather.surfaceWetness);
+    surge=dissipateSurge(circuit,action,peak,.22*joules,bolt.id);
+    bolt.electricalJ+=surge;
+    bolt.pathSites=Math.max(bolt.pathSites??0,circuit.sites.length);
+    world.version++;
+   }
+   cap=.5*joules-surge;
+  }
+  const scale=total>0?Math.min(1,cap/total):0;
+  for(const {s,dose} of targets){
+   const before=s.h;
+   heat(s,dose*scale);
+   if(pulse)pulse.bolt.heatJ+=activeMass(s)*(s.h-before);
+  }
   return y;
  }
  update(sim,nodes,dt){

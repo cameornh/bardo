@@ -70,6 +70,7 @@ export function bindFieldTools($,api){
   const c=w.air.at(s.position,false),air=w.air.read(c),percent=v=>(v*100).toFixed(1)+'%';
   $('field-readout').textContent=[
    s.material.name+' · '+(s.t-273.15).toFixed(1)+' °C · '+s.volts.toFixed(2)+' V · '+s.watts.toFixed(2)+' W',
+   ...(s.surge?['Last surge · '+s.surge.amps.toFixed(1)+' A peak · '+s.surge.volts.toFixed(1)+' V peak · '+s.surge.joules.toFixed(1)+' J']:[]),
    ...(s.core?['Interior '+(s.core.t-273.15).toFixed(1)+' °C · melted '+percent(s.core.melt)]:[]),
    'Surface water '+(1000*s.water/s.area).toFixed(1)+' g/m² · melted '+percent(s.melt)+' · mass transferred '+percent(s.lost),
    'Burn '+(1000*s.burning).toFixed(2)+' g/s'+(s.material.fuelEnergy>0?' · fuel remaining '+percent(s.fuel):'')+(s.electrode!=null?' · electrode '+s.electrode.toFixed(1)+' V':''),

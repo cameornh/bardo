@@ -2,6 +2,8 @@
 // precipitation hydrology, procedural 3D forked lightning + thunder stimuli,
 // and GPU WebGL 2 rain/mist/lightning rendering for Shell Island Beach (30.13°N).
 import * as T from 'three';
+import {writeChannelSegments} from './lightning-view.js';
+import {StormElectricity} from './lightning-discharge.js';
 import {advanceCloudLayers} from './coastal-cloud-evolution.js';
 import {moistureAt,moistureField} from './coastal-cloud-field.js';
 import {
@@ -158,7 +160,8 @@ function boltEnvelope(age, duration) {
 }
 
 export class CoastalWeatherSim {
- constructor(seed = 2187,{evolvingClouds=false}={}) {
+ constructor(seed = 2187,{evolvingClouds=false,electricity=false}={}) {
+  this.electricity=electricity;
   this.evolvingClouds=evolvingClouds;
   this.reset(seed, 'steady');
  }
@@ -166,6 +169,7 @@ export class CoastalWeatherSim {
  reset(seed = 2187, mode = 'steady') {
   this.seed = seed >>> 0;
   this._rng = makeRng(this.seed ^ 0x51f9a3);
+  if(this.electricity)this.storm=new StormElectricity(makeRng(this.seed^0xbe559b));
   this.mode = WEATHER_MODES.includes(mode) ? mode : 'steady';
   this.regime = 'fair';
   this.phaseLabel = 'Manual steady';
@@ -314,6 +318,7 @@ export class CoastalWeatherSim {
  }
 
  triggerLightning(targetX = null, targetZ = null, groundY = 0) {
+  if(this.storm)return this.storm.trigger(this,targetX,targetZ,groundY);
   let bx = targetX, bz = targetZ;
   if (!Number.isFinite(bx) || !Number.isFinite(bz)) {
    const along = (this._rng() - 0.5) * 160;
@@ -358,6 +363,7 @@ export class CoastalWeatherSim {
  }
 
  _spawnSheetFlash(x = null, z = null) {
+  if(this.storm)return this.storm.trigger(this,x,z,0,'cloud');
   const along = (this._rng() - 0.5) * 220;
   const d = -50 + (this._rng() - 0.5) * 130;
   const fx = Number.isFinite(x) ? x : d * INLAND_DIR_X + along * ALONG_DIR_X;
@@ -382,6 +388,7 @@ export class CoastalWeatherSim {
   // Fine fuels take time to soak through and dry more slowly than exposed sand.
   const tau = this.surfaceWetness > this.fuelWetness ? 8 : 45;
   this.fuelWetness += (this.surfaceWetness - this.fuelWetness) * -Math.expm1(-dt/tau);
+  if(this.storm)return this.storm.step(this,dt);
   let maxFlash = 0;
   let flashX = 0, flashY = 140, flashZ = -60;
 
@@ -727,6 +734,7 @@ export class CoastalWeatherSim {
    windHeading: +this.windHeading.toFixed(1),
    windTurbulence: +this.windTurbulence.toFixed(2),
    lightningFlash: +this.lightningFlash.toFixed(3),
+   ...(this.storm?{electricity:this.storm.snapshot()}:{}),
    activeBolts: this.bolts.length,
    activeFlashes: this.flashes.length,
    shadowSoftness: +this.shadowSoftness.toFixed(3),
@@ -739,7 +747,7 @@ export class CoastalWeatherSim {
 // GPU WebGL 2 renderer for camera-wrapped wind-slanted rain streaks, squall mist curtains,
 // and additive procedural 3D forked lightning channels.
 export class CoastalWeatherView {
- constructor(effectsScene, sharedUniforms = {}, wetlandUniforms = {}, lighting = '') {
+ constructor(effectsScene, sharedUniforms = {}, wetlandUniforms = {}, lighting = '', electricity = false) {
   this.scene = effectsScene;
   const rng = makeRng(9127);
 
@@ -962,9 +970,10 @@ export class CoastalWeatherView {
   const boltGeo = new T.InstancedBufferGeometry();
   boltGeo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   boltGeo.setIndex([0, 1, 2, 0, 2, 3]);
-  this._boltStarts = new Float32Array(MAX_BOLT_SEGMENTS * 3);
-  this._boltEnds = new Float32Array(MAX_BOLT_SEGMENTS * 3);
-  this._boltStyles = new Float32Array(MAX_BOLT_SEGMENTS * 2);
+  const capacity=electricity?2048:MAX_BOLT_SEGMENTS;
+  this._boltStarts = new Float32Array(capacity * 3);
+  this._boltEnds = new Float32Array(capacity * 3);
+  this._boltStyles = new Float32Array(capacity * 2);
   this._attrStart = new T.InstancedBufferAttribute(this._boltStarts, 3).setUsage(T.DynamicDrawUsage);
   this._attrEnd = new T.InstancedBufferAttribute(this._boltEnds, 3).setUsage(T.DynamicDrawUsage);
   this._attrStyle = new T.InstancedBufferAttribute(this._boltStyles, 2).setUsage(T.DynamicDrawUsage);
@@ -974,6 +983,7 @@ export class CoastalWeatherView {
   boltGeo.instanceCount = 0;
 
   const boltMat = new T.ShaderMaterial({
+   defines:electricity?{CHANNEL_EXPOSURE:1}:{},forceSinglePass:electricity,
    uniforms: safeUniforms,
    transparent: true,
    depthWrite: false,
@@ -1006,11 +1016,19 @@ export class CoastalWeatherView {
      vec2 dir=lenPx>.001?dPx/lenPx:vec2(0.,1.);
      vec2 perp=vec2(-dir.y,dir.x);
      float zMid=.5*(-v0.z-v1.z);
-     float pxRad=max(2.6,aStyle.x*5.2*projectionMatrix[1][1]*viewport.y*.5/max(1.,zMid));
+     #ifdef CHANNEL_EXPOSURE
+      float pxRad=min(64.,sqrt(21.+pow(aStyle.x*4.*projectionMatrix[1][1]*viewport.y/max(.1,zMid),2.)));
+     #else
+      float pxRad=max(2.6,aStyle.x*5.2*projectionMatrix[1][1]*viewport.y*.5/max(1.,zMid));
+     #endif
      float halfSpan=lenPx*.5+pxRad;
      vec2 segCenter=(n0+n1)*.5;
      vec2 off=(perp*pxRad*position.x+dir*halfSpan*position.y)*2./viewport;
-     float zClip=.5*(c0.z/c0.w+c1.z/c1.w);
+     #ifdef CHANNEL_EXPOSURE
+      float zClip=mix(c0.z/c0.w,c1.z/c1.w,.5+.5*position.y);
+     #else
+      float zClip=.5*(c0.z/c0.w+c1.z/c1.w);
+     #endif
      gl_Position=vec4(segCenter+off,zClip,1.);
      vRatio=lenPx/(2.*pxRad);
      vUv=vec2(position.x,position.y*(1.+vRatio));
@@ -1023,10 +1041,16 @@ export class CoastalWeatherView {
      if(vBright<=.01)discard;
      float d=length(vec2(vUv.x,max(0.,abs(vUv.y)-vRatio)));
      if(d>1.)discard;
+     #ifdef CHANNEL_EXPOSURE
+     float core=exp(-d*d*62.);
+     float halo=exp(-d*d*4.8);
+     gl_FragColor=vec4((vec3(2.6,2.86,3.2)*core+vec3(.18,.27,.61)*halo)*vBright,1.);
+     #else
      float core=exp(-d*d*22.);
      float corona=exp(-d*d*3.4)*.55;
      vec3 col=vec3(.55,.68,1.35)*corona+vec3(3.6,3.9,5.4)*core;
      gl_FragColor=vec4(col*vBright,clamp(core+corona*.75,0.,1.));
+     #endif
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
     }`
@@ -1073,7 +1097,12 @@ export class CoastalWeatherView {
 
   let bSegCount = 0;
   let maxEnv = 0;
-  for (const bolt of weatherSim.bolts || []) {
+  const frame=weatherSim.storm?.frame;
+  if(frame){
+   u.weatherRainB.value.x=frame.light;
+   maxEnv=1;
+   if(!sub)bSegCount=writeChannelSegments(frame,weatherSim,camera.position,this._boltStarts,this._boltEnds,this._boltStyles);
+  }else for (const bolt of weatherSim.bolts || []) {
    const env = bolt.currentEnvelope ?? boltEnvelope(bolt.age, bolt.duration);
    maxEnv = Math.max(maxEnv, env * bolt.intensity);
    for (const seg of bolt.segments || []) {

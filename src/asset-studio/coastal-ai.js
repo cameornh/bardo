@@ -266,6 +266,7 @@ export class StimulusField {
   slot.vx = vx || 0;
   slot.vy = vy || 0;
   slot.vz = vz || 0;
+  slot.waveSpeed=0;
   slot.kind = kind;
   slot.intensity = clamp(intensity, 0.05, 3.0);
   slot.radius = clamp(radius, 0.4, kind === 'thunder' ? 260.0 : 18.0);
@@ -381,6 +382,8 @@ export class StimulusField {
    const d2 = dx * dx + dy * dy + dz * dz;
    if (d2 > s.radius * s.radius) continue;
    const dist = Math.sqrt(d2);
+   // Each animal hears it on arrival, independently of the camera.
+   if(s.waveSpeed&&Math.hypot(dx,s.y-agent.y,dz)>(s.maxTtl-s.ttl)*s.waveSpeed)continue;
    const decay = clamp(s.ttl / s.maxTtl, 0, 1);
    const spatial = Math.pow(clamp(1 - dist / s.radius, 0, 1), 1.6);
    const vApp = dist > 0.04 ? Math.max(0, -(dx * s.vx + dz * s.vz) / dist) : 0;

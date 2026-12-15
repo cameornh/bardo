@@ -22,6 +22,9 @@ export function horizonWeather(weather,moisture,warmth,cover){
  }
  return [amount,0,0,0];
 }
+export function condensationBaseKm(t,dewPoint,frontal,rain){
+ return Math.max(.035,.125*(t-dewPoint))/(1+.52*frontal+.6*rain);
+}
 export function coastalAirColumn(c, solarElevation, windSpeed, weather, seaTemperature) {
  const liveWeather=weather?.mode!=='steady'?weather:null;
  const rh = unit(liveWeather?.targetRH ?? c.relativeHumidity);
@@ -36,7 +39,7 @@ export function coastalAirColumn(c, solarElevation, windSpeed, weather, seaTempe
  const convective = unit(.14 + .043*(sst-t) + (.16+.54*warm*rh)*Math.max(0,solarElevation)
                          + .19*warm*rh + .26*frontal + .23*rain);
  const cover = unit((liveWeather?.cloudCover ?? c.cloudCover) + .10*frontal + .08*rain);
- const base = Math.max(.035,.125*(t-dewPoint)) / (1+.52*frontal+.6*rain);
+ const base = condensationBaseKm(t,dewPoint,frontal,rain);
  const depth = .21 + 1.7*convective + .77*frontal + .74*cover + .65*rain;
  const advectionFog = unit((dewPoint-sst+1.2)/3)*unit((rh-.74)/.24);
  const nightCooling = unit((.19-solarElevation)/.34)*Math.exp(-windSpeed/4);

@@ -5,8 +5,8 @@ import {northAngle,lunarClockHours,panamaTide,utcHours} from './coastal-astronom
 // References: Spencer (1971), Kasten & Young (1989), Priestley & Taylor (1972),
 // Ghyben-Herzberg freshwater lens theory, Simpson (1994) sea breeze dynamics.
 import * as THREE from 'three';
-import {cloudSkyGLSL} from './coastal-clouds.js';
-import {coastalAirColumn} from './coastal-air.js';
+import {cloudSkyGLSL,densityGLSL} from './coastal-clouds.js';
+import {coastalAirColumn,CLOUD_PERIOD,CLOUD_VERTICAL_PERIOD} from './coastal-air.js';
 import {coastalMoon,partitionDaylight,balanceSkylight,surfaceIlluminant} from './coastal-irradiance.js';
 import {projectSH} from '../sh.js';
 
@@ -341,7 +341,8 @@ export function climateAtmosphere(climate = DEFAULT_COASTAL_CLIMATE, sandMateria
  const fog = clamp(weather?.fogDensity ?? 0, 0, 1);
  const rain = clamp(weather?.rainIntensity ?? 0, 0, 1);
  const eyeClarity = clamp(weather?.eyeClarity ?? 0, 0, 1);
- const flash = clamp(weather?.lightningFlash ?? 0, 0, 1);
+ // Live flashes light the current frame only. Do not bake them into the cached sky.
+ const flash = weather?.storm?0:clamp(weather?.lightningFlash ?? 0, 0, 1);
  const pressureHpa = stationPressure(c,weather);
 
  // Nocturnal lunar irradiance factor when sun is down and moon is above horizon
@@ -474,7 +475,26 @@ export function coastalSkyMaterial(uniforms = {}) {
   fragmentShader: `
    uniform vec3 sunDirection,sunColor,skyZenith,skyHorizon,hazeColor,lightningDir;
    uniform vec4 stormParams;
-   #ifdef DIFFRACTING_SKY
+   #ifdef STORM_ELECTRICITY
+   ${densityGLSL}
+   uniform vec2 cloudDriftKm;
+   uniform vec3 channelEnds[2];
+   // Sample the advected lower deck only while illuminated. A deep
+   // column hides an embedded source, even when sky alpha saturates.
+   float flashColumn(vec3 ray,float h){
+    vec3 eye=.001*cameraPosition;
+    float t=(cloudLayer.x+h*cloudLayer.y-eye.y)/(ray.y<0.?min(ray.y,-.001):max(ray.y,.001));
+    if(t<0.||t>16.)return 0.;
+    vec3 p=eye+t*ray;
+    p.xz-=cloudDriftKm;
+    // Preserve internal detail from the same two cloud octaves even
+    // where the normal camera-facing column is completely opaque.
+    vec3 q=p/vec3(${CLOUD_PERIOD.toFixed(1)},${CLOUD_VERTICAL_PERIOD.toFixed(1)},${CLOUD_PERIOD.toFixed(1)});
+    float detail=texture(cloudNoise,q*vec3(5.,8.,5.)).b-.5;
+    float eddy=texture(cloudNoise,q*vec3(2.,4.,2.)).g-.5;
+    return (condensate(p)+.45*detail+.78*eddy)*(1.-smoothstep(10.,16.,t));
+   }
+   #elif defined(DIFFRACTING_SKY)
    uniform vec4 upperDecks;
    #endif
    uniform vec2 cloudDrift;
@@ -525,7 +545,18 @@ export function coastalSkyMaterial(uniforms = {}) {
      col=mix(hazeColor,col,veil);
     #endif
     col=lowSunDisc(atmosphere.rgb+atmosphere.a*col,d,0.,atmosphere.a,fwidth(d.y));
-    col+=vec3(.58,.72,1.10)*lightningFlash*(.25+.85*pow(max(0.,dot(d,normalize(lightningDir))),2.6))*(1.-atmosphere.a);
+    #ifdef STORM_ELECTRICITY
+     if(lightningFlash>.0001){
+      float center=max(0.,dot(d,lightningDir));
+      float a=max(0.,dot(d,channelEnds[0])),b=max(0.,dot(d,channelEnds[1]));
+      float sheet=.042+.5*pow(center,4.)+.51*pow(center,26.)+.38*pow(a,34.)+.26*pow(b,29.);
+      float mass=.5*flashColumn(d,.16)+.32*flashColumn(d,.23)+.18*flashColumn(d,.37);
+      float through=mix(1.,clamp(1.32-.9*mass,.38,1.42),smoothstep(.04,.22,abs(d.y))*(1.-atmosphere.a));
+      col+=vec3(.58,.69,1.)*lightningFlash*sheet*through*(.05+.95*(1.-atmosphere.a));
+     }
+    #else
+     col+=vec3(.58,.72,1.10)*lightningFlash*(.25+.85*pow(max(0.,dot(d,normalize(lightningDir))),2.6))*(1.-atmosphere.a);
+    #endif
     gl_FragColor=vec4(col,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

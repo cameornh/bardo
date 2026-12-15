@@ -129,3 +129,19 @@ Storm overwash, inlet channels, and sediment cores in the regional coast follow-
 - [USGS, Storm impact scale](https://www.usgs.gov/centers/spcmsc/science/storm-impact-scale) · Runup exceeding a local dune crest permits overwash and landward sand transport.
 - [USGS, coastal landforms](https://pubs.usgs.gov/of/2007/1278/html/landforms.html) · Morphology of washover deposits and tidal inlet shoals.
 - [USGS, cold-front-driven overwash on Isles Dernières](https://www.usgs.gov/publications/cold-front-driven-storm-erosion-and-overwash-central-part-isles-dernieres-a-louisiana) · Gulf barrier storm sand, erosion and marsh deposits.
+
+## 2026-12-15
+
+Lightning and transient currents in the [live beach](../../tests/asset-studio.html?test=wetland&seed=2187). The [December 9 Florida study and high-speed footage](#2026-12-09) supplied the regional negative-flash timing targets. The following sources informed this implementation in the same conversation.
+
+- [NWS, Initiation of a stepped leader](https://www.weather.gov/safety/lightning-science-initiation-stepped-leader) · Step length, slow descent and local sensing near attachment.
+- [NWS, Negative flash](https://www.weather.gov/safety/lightning-science-negative-charged-flash) · Upward streamer, connected return channel and upward propagation.
+- [NOAA NSSL, Lightning types](https://www.nssl.noaa.gov/education/svrwx101/lightning/types/) · Cloud flashes predominate. The live model uses six per ground flash on average, with no local climatology fit.
+- [Deierling et al., The relationship between lightning activity and ice fluxes in thunderstorms](https://doi.org/10.1029/2007JD009700) · The charge proxy uses storm turbulence, rain and cloud ice as substitutes for the unresolved vertical ice fluxes.
+- [Rakov, Recent CIGRE work on lightning parameters for engineering applications](https://www.vaisala.com/sites/default/files/documents/Recent%20CIGRE%20Work%20on%20Lightning%20Parameters_V.%20Rakov.pdf) · Negative first and subsequent stroke peak current distributions, independent of the Florida electric field amplitude ratios.
+- [Rakov, Table 2, Berger et al. measurements](https://www.eskom.co.za/wp-content/uploads/2026/10/75.-rakov-2007.pdf#page=5) · Front and half-value durations for the simplified current pulse. Bardo integrates charge and squared current over a triangular rise and an exponential tail.
+- [Pérez-Invernón et al., On the role of continuing currents in lightning-induced fire ignition](https://doi.org/10.1029/2023JD038891) · Extended transfer can matter to fire initiation. Material water and thermal state determine ignition in the scene.
+- [Continuing current seen above and below the cloud](https://doi.org/10.1029/2024GL110099) · Sustained current scale and distinction between visible cloud light and electric current.
+- [NWS, Thunder](https://www.weather.gov/safety/lightning-science-thunder) · Travel time from successive parts of the channel, rumble and practical audible range.
+- [IEA Wind, Lightning protection for wind turbine installations](https://www.iea-wind.org/wp-content/uploads/2023/10/Recommended-Practice-09_Lightning-Protection-t11.pdf#page=11) · Separate resistive losses proportional to the time integral of current squared from arc heating related to transferred charge.
+- [Sandia, 1993 triggered lightning test program](https://digital.library.unt.edu/ark%3A/67531/metadc1312806/m2/1/high_res_d/10142242.pdf#page=18) · Potential near an injection point in a conducting half-space. The seawater adaptation assumes uniform conductivity with a 25 cm regularized source. It has no coastal field calibration.

@@ -491,10 +491,17 @@ export class WetlandView{
   Object.assign(this.props.uniforms,this.sunCaustics.uniforms);
   this.ecology=new CoastalEcologySim({briefSquid:!!view.spectralOptics,barrierWildlife:!!view.spectralOptics});
   this.props.ecology=this.ecology;
-  this.weather=new CoastalWeatherSim(2187,{evolvingClouds:!!view.beachDetail});
+  this.weather=new CoastalWeatherSim(2187,{evolvingClouds:!!view.beachDetail,electricity:view.stormElectricity});
   this.fauna=new CoastalFaunaView(view,lighting+coastalCausticReceiver);
   Object.assign(this.fauna.uniforms,this.sunCaustics.uniforms);
-  this.weatherView=new CoastalWeatherView(view.oceanView?.effectsScene??view.scene,view.oceanView?.uniforms??view.uniforms,this.uniforms,lighting);
+  this.weatherView=new CoastalWeatherView(view.oceanView?.effectsScene??view.scene,view.oceanView?.uniforms??view.uniforms,this.uniforms,lighting,view.stormElectricity);
+  if(view.stormElectricity){
+   this.weatherView.uniforms.viewport=view.uniforms.viewport;
+   this.sky.material.defines.STORM_ELECTRICITY=1;
+   for(const key of ['cloudLayer','cloudNoise','cloudDriftKm','sheetCoverage','upperDecks'])
+    this.sky.material.uniforms[key]=this.clouds.u[key];
+   this.sky.material.uniforms.channelEnds={value:[new T.Vector3(),new T.Vector3()]};
+  }
   if(view.windDrivenSpray&&view.oceanView){
    const ocean=view.oceanView;
    ocean.effects.windSpray??=new SeaSprayView(ocean.effectsScene,ocean.uniforms,lighting,this.clouds.u.rainOptics?this.clouds.u:null);
@@ -651,17 +658,23 @@ export class WetlandView{
   }
   this.clouds.update(this.land,this.airClimate,wind,this.weather,simClock,view.camera.position,view.sea?.seaLevel,this.calendarHours!==null);
   this.reeds.uniforms.marineAir.value.copy(this.clouds.uniforms.marineAir.value);
-  if(!paused&&w.mode==='steady'&&(w.bolts.length||w.flashes.length||w.pendingThunder.length||w.surfaceWetness>0.001)){
+  if(!paused&&!w.storm&&w.mode==='steady'&&(w.bolts.length||w.flashes.length||w.pendingThunder.length||w.surfaceWetness>0.001)){
    w.step(dt,this.land.climate,wind,1);
   }
   this.starlight.u.seconds.value=simClock;
   this.skyUniforms.cloudDrift.value.set(w.cloudDriftX,w.cloudDriftZ);
-  this.skyUniforms.lightningDir.value.set(...w.lightningDir);
-  this.skyUniforms.lightningFlash.value=w.lightningFlash;
-  this.uniforms.weatherA.value.set(w.surfaceWetness,w.fogDensity,w.rainIntensity,w.lightningFlash);
-  view.applyLightningFlash?.(w.lightningFlash);
+  const flash=w.storm?.frame?.light??w.lightningFlash;
+  if(w.storm?.frame){
+   this.skyUniforms.lightningDir.value.copy(w.storm.frame.direction);
+   this.sky.material.uniforms.channelEnds.value=w.storm.frame.ends;
+  }
+  else this.skyUniforms.lightningDir.value.set(...w.lightningDir);
+  this.skyUniforms.lightningFlash.value=flash;
+  this.uniforms.weatherA.value.set(w.surfaceWetness,w.fogDensity,w.rainIntensity,flash);
+  view.applyLightningFlash?.(flash);
   if(!paused)for(const ev of w.drainThunderEvents()){
-   this.fauna.sim.emitStimulus(ev.x,ev.y,ev.z,'thunder',ev.intensity,ev.radius,0,0,0,1.35);
+   const sound=this.fauna.sim.emitStimulus(ev.x,ev.y,ev.z,'thunder',ev.intensity,ev.radius,0,0,0,1.35);
+   if(sound&&ev.speed)sound.waveSpeed=ev.speed;
   }
   this.land.surfaceWetness=w.surfaceWetness;
   const sandTerrain=view.activePhysics?.sandTerrain||null;
@@ -689,7 +702,7 @@ export class WetlandView{
   this.props.uniforms.ecoProps.value.set(ecoU.wrackScale,ecoU.seagrassScale,ecoU.algaeScale,ecoU.wrackSupply);
   this.land.sandMobilityMultiplier=this.ecology.sandMobilityMultiplier();
   if(view.sea?.coastal)view.sea.coastal.ecoWater=[ecoU.turbidity,ecoU.swaleEutrophy,ecoU.plankton,ecoU.swaleDO];
-  if(view.oceanView?.uniforms?.weatherWater)view.oceanView.uniforms.weatherWater.value.set(w.rainIntensity,w.weatherClock,w.fogDensity,w.lightningFlash);
+  if(view.oceanView?.uniforms?.weatherWater)view.oceanView.uniforms.weatherWater.value.set(w.rainIntensity,w.weatherClock,w.fogDensity,flash);
   if(!paused&&!view.activePhysics?.islandClock)this.fauna.sim.stimuli.setPlayer(view.firstPerson?view.camera.position:null,dt);
   this.fauna.update(this.land,view.camera,wind,view.sea,dt,this.ecology,view.activePhysics,w,paused);
   this.fauna.animatePlaced(view,this.land,view.sea,wind);

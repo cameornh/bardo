@@ -42,6 +42,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {TransformControls} from 'three/examples/jsm/controls/TransformControls.js';
 import {StagingGizmo} from './staging-gizmo.js';
+import {prepareStormView} from './lightning-view.js';
 import {projectSH} from '../sh.js';
 import {sampleTrack,material as studioMaterial} from './model.js';
 import {gridSpec} from './sculpt.js';
@@ -641,10 +642,18 @@ export class StudioView{
   lights.studioLampColor.value[lampCount].set(lamp.material.color).multiplyScalar(lamp.material.emission);
   this.activeLamps.push(lamp);if(++lampCount===MAX_LAMPS)break;
  }
+ const flash=this.garden?.weather.storm?prepareStormView(this):null;
+ if(flash?.foot&&lampCount<MAX_LAMPS){
+  const p=flash.position;
+  lights.studioLampPosition.value[lampCount].set(p.x,p.y,p.z,36);
+  lights.studioLampAim.value[lampCount].set(0,-1,0,.84);
+  lights.studioLampColor.value[lampCount].setRGB(2.2,2.62,3.5).multiplyScalar(flash.power);
+  this.activeLamps.push(flash.lamp);lampCount++;
+ }
  lights.studioLampCount.value=lampCount;
  // Keep the large coastal receiver shaders as small as the active scene allows.
  // An authored lamp keeps its shader ready even when temporarily hidden.
- const daylightOnly=Boolean(this.garden && !this.emitters?.length);
+ const daylightOnly=Boolean(this.garden && !this.emitters?.length && !this.stormElectricity);
  if(this.coastalDaylightOnly!==daylightOnly||this.lightingGarden!==this.garden){
   const ocean=this.oceanView;
   const receivers=[ocean.mesh.material,ocean.breakingGrid.mesh.material];

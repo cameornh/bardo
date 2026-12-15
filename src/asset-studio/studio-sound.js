@@ -1,3 +1,4 @@
+import {acousticArrival} from './lightning-discharge.js';
 import {singingInsects,canSing,chorus,insectSounds} from './coastal-insects.js';
 import {Vector3} from 'three';
 import {workSound} from './sound-work.js';
@@ -297,9 +298,10 @@ export class StudioSound{
   const key=event?.key??kind;
   if(now<(this.cooldowns.get(key)??0))return;
   const ear=this.view.camera.position,source=new Vector3().copy(point);
-  const radius=kind==='thunder'?4:event?clamp(size*.75,SOURCE_RADIUS,5):SOURCE_RADIUS;
-  if(source.distanceToSquared(ear)>(kind==='thunder'?900:event?65+24*Math.max(.5,size):65)**2)return;
-  if(event){
+  const arrived=event?.wavefront;
+  const radius=arrived?Math.min(190,9+ear.distanceTo(source)*.12):kind==='thunder'?4:event?clamp(size*.75,SOURCE_RADIUS,5):SOURCE_RADIUS;
+  if(source.distanceToSquared(ear)>(arrived?16000:kind==='thunder'?900:event?65+24*Math.max(.5,size):65)**2)return;
+  if(event&&!arrived){
    this.tokens=Math.min(5,this.tokens+Math.max(0,now-this.tokenTime)*20);this.tokenTime=now;
    // Leave an onset available when a continuing scrape or shower fills the mix.
    if(this.tokens<(sustained(event)?2:1))return;
@@ -311,7 +313,7 @@ export class StudioSound{
    if(priority<=quiet.priority*1.25)return;
    quiet.stop();
   }
-  if(event)this.tokens--;
+  if(event&&!arrived)this.tokens--;
   if(this.cooldowns.size>=128)for(const [id,end] of this.cooldowns)if(end<=now)this.cooldowns.delete(id);
   this.cooldowns.set(key,now+(event?.releaseId ? .16 : kind==='scrape'?.075:kind==='breaker'?.19:.024));
   let submerged;
@@ -327,7 +329,10 @@ export class StudioSound{
    }
   }
   const variant=variation??this.serial++%3;
-  const path=this.acoustics.paths(ear,source,event?.owners),buffer=this.buffer(signal,material,size,variant,other,path.sourceMedium,event?.speed,event?.foot);
+  // Distant thunder travels on the simulation clock. Arrival already includes
+  // the path delay. Avoid allocating long WebAudio delay lines or delaying it twice.
+  const path=arrived?{seconds:0,transmission:1,cutoff:120+6000/(1+ear.distanceTo(source)/180),echoes:[],sourceMedium:'air'}
+   :this.acoustics.paths(ear,source,event?.owners),buffer=this.buffer(signal,material,size,variant,other,path.sourceMedium,event?.speed,event?.foot);
   const indoors=this.roomLayout&&this.view.mode==='world';
   if(indoors){
    if(!this.room||this.roomDirty){
@@ -340,7 +345,7 @@ export class StudioSound{
    }
    this.room.listen(ear);endWallReturn(this.acoustics,this.response,ear,source,path);
   }
-  const airborne=!!submerged||kind==='breaker'||kind==='wingbeat'||insectSounds.has(kind)||birdSounds.has(kind.split('/')[0]);
+  const airborne=arrived||!!submerged||kind==='breaker'||kind==='wingbeat'||insectSounds.has(kind)||birdSounds.has(kind.split('/')[0]);
   let bus=airborne&&this.output?this.output.airBus:this.medium;
   if(kind==='breaker'&&this.surfAir)bus=this.surfAir;
   if(kind==='submerged-breaker'&&this.surfWater)bus=this.surfWater;
@@ -355,7 +360,7 @@ export class StudioSound{
   this.heard[kind]=(this.heard[kind]??0)+1;
   const caller=insectSounds.has(kind)?point:null;
   if(caller)singingInsects.add(caller);
-  const voice={source,priority,caller,owners:event?.owners,hasEchoes:path.echoes.length>0,track:(listener,route)=>{
+  const voice={source,priority,caller,arrived,owners:event?.owners,hasEchoes:path.echoes.length>0,track:(listener,route)=>{
    audio.track(listener,route);
    if(bubbles)bubbles.track(listener,this.acoustics.transport(listener,submerged,event.owners));
   },stop:()=>{
@@ -427,7 +432,17 @@ export class StudioSound{
   this.output?.setImmersion(immersion);
   // Consume each flash at emission time. The transport delay is measured from
   // the current ear, independently of the delayed wildlife stimulus.
-  if(running)for(const bolt of view.garden?.weather?.bolts??[]){
+  const weather=view.garden?.weather;
+  if(running&&weather?.storm){
+   for(const tap of weather.pendingThunder){
+    if(this.heardBolts.has(tap))continue;
+    const lag=tap.age-acousticArrival(tap,ear);
+    if(lag<0)continue;
+    this.heardBolts.add(tap);
+    if(lag>.2)continue;
+    this.play('thunder',tap,{},.58*tap.intensity,2,undefined,undefined,{wavefront:true,key:'thunder/'+tap.index});
+   }
+  }else if(running)for(const bolt of weather?.bolts??[]){
    if(this.heardBolts.has(bolt))continue;
    this.heardBolts.add(bolt);
    this.play('thunder',{x:bolt.x,y:bolt.groundY+(bolt.cloudY-bolt.groundY)*.18,z:bolt.z},{},1,2);
@@ -460,6 +475,7 @@ export class StudioSound{
   if(!traceDue)return;
   this.room?.listen(ear,view.mode==='world');
   for(const voice of this.voices){
+   if(voice.arrived)continue;
    const route=voice.hasEchoes?this.acoustics.paths(ear,voice.source,voice.owners):this.acoustics.transport(ear,voice.source,voice.owners);
    if(voice.hasEchoes&&this.room&&view.mode==='world')endWallReturn(this.acoustics,this.response,ear,voice.source,route);
    voice.track(ear,route);
