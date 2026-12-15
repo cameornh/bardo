@@ -844,6 +844,25 @@ export function preyExposure(prey,ecology,hunter){
  return shrimpCover(grass,hunter);
 }
 
+// A blue crab can probe a settled shell with its walking legs. Blend from
+// blade-screened detection to direct contact as the near edge of the shell
+// enters the sweep. An escaping scallop loses that advantage.
+const crabReach=.22;
+function shellExposure(hunter,shell,ecology,d2){
+ const exposure=preyExposure(shell,ecology);
+ if(hunter.speciesId!=='blue-crab'||shell.jetTimer>0||shell.state==='jet-swimming')return exposure;
+ const radius=.5*shell.width*(shell.sizeScale??1);
+ if(!(radius>0 && shell.y-shell.bedY<=2*radius))return exposure;
+ const contact=clamp((crabReach+radius-Math.sqrt(d2))/radius,0,1);
+ return exposure+(1-exposure)*contact;
+}
+
+// Intercept mobile shrimp above the bed instead of probing along the bottom.
+function crabSearchDistance2(crab,prey){
+ const rise=prey.guild==='seagrassShrimp'?prey.y-(crab.bedY??crab.y):0;
+ return (crab.x-prey.x)**2+(crab.z-prey.z)**2+rise*rise;
+}
+
 const beetleActivityFloor=.22,racerunnerActivityFloor=.25;
 // Each active hunter represents one of the reference mouths in a stretch.
 const duneMouths={racerunners:2,tigerBeetles:5};
@@ -851,6 +870,8 @@ const duneMouths={racerunners:2,tigerBeetles:5};
 // The last few centimetres of wet bank are within claw reach. Horizontal
 // proximity alone would allow a swimming crab to catch prey above a ledge.
 function canReachFlat(a,p,ctx){
+ if(a.guild==='swimmingCrabs' && (p.guild==='bayScallops'||p.guild==='seagrassShrimp') &&
+    Math.abs(a.y-p.y)>crabReach)return false;
  if(a.guild==='ghostCrabs' && (p.guild==='kelpFlies'||p.guild==='sandGnats')){
   const bed=ctx.land?.height?.(p.x,p.z)??p.bedY??p.y;
   const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??ctx.seaLevel;
@@ -866,6 +887,10 @@ function canReachFlat(a,p,ctx){
   if(water>bed+.005 || p.y<bed || p.y>bed+stance+.12*scale)return false;
  }
  // Check the swash at the target before its own AI has had a turn to flee.
+ if(a.guild==='tigerBeetles' && ctx.ecology?.insects?.[p.kind]){
+  const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??ctx.seaLevel;
+  if(water>p.bed+.003 || Math.abs(a.y-p.y)>.075)return false;
+ }
  if(p.guild==='tigerBeetles'||(a.guild==='tigerBeetles' && isFlier(p.guild))){
   const bed=ctx.land?.height?.(p.x,p.z)??p.bedY??p.y;
   const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??ctx.seaLevel;
@@ -958,9 +983,9 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  if(predator.guild==='coastalSharks' && Math.abs(predator.y-prey.y)>=.18)return false;
  // An encounter area scales with the square of the strike radius.
  if(prey.guild==='bayScallops'){
-  const reach=predator.guild==='rays'?.36:predator.guild==='swimmingCrabs'?.22:predator.size??.46;
+  const reach=predator.guild==='rays'?.36:predator.guild==='swimmingCrabs'?crabReach:predator.size??.46;
   const d2=(predator.x-prey.x)**2+(predator.z-prey.z)**2;
-  if(d2>reach*reach*preyExposure(prey,ecology))return false;
+  if(d2>reach*reach*shellExposure(predator,prey,ecology,d2))return false;
   const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,prey.x,prey.z)??ctx.seaLevel;
   if(water<=prey.y)return false;
  }
@@ -1698,14 +1723,14 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
     for (let i = 0; i < list.length; i++) {
      const p = list[i];
      if ((p.guild==='fiddlerCrabs'||p.guild==='hermitCrabs') && waterY0-bedRaw<clearance) continue;
-     const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
+     const d2 = crabSearchDistance2(a,p);
      if (d2 >= bestD2) continue;
      if (p === a || !canHunt(a, p, ctx.ecology) || !canReachFlat(a,p,ctx) || (p.visibility ?? 1) <= 0.1) continue;
-     const exposure = preyExposure(p, ecology);
+     const exposure = p.guild==='bayScallops'?shellExposure(a,p,ecology,d2):preyExposure(p, ecology);
      const stock = ecology?.foodAt?.(p.guild,p.foodSector??a.foodSector)??1;
      // Scarcity shortens the search range. Within reach the crab has
      // already found this individual, though blades can still shelter it.
-     const access = d2 < .22**2 ? 1 : Math.min(1, availability(stock));
+     const access = d2 < crabReach**2 ? 1 : Math.min(1, availability(stock));
      if (!access) continue;
      const searchCost = d2 / (exposure * exposure * access);
      if (searchCost < bestD2) { bestD2 = searchCost; preyTarget = p; }
@@ -1717,7 +1742,7 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
     notice(a,preyTarget.id,'food',preyTarget.x,preyTarget.y??bedRaw,preyTarget.z,.6,time,.8);
     const dx = preyTarget.x - a.x, dz = preyTarget.z - a.z;
     const d = Math.max(0.04, Math.hypot(dx, dz));
-    if (d < 0.22 && consumePrey(a, preyTarget, 0.30, ctx, 'crab capture')) {
+    if (crabSearchDistance2(a,preyTarget)<crabReach**2 && consumePrey(a, preyTarget, 0.30, ctx, 'crab capture')) {
      a.state = 'feeding'; a.stateLabel = `crushing ${preyTarget.commonName || 'benthic prey'}`;
     } else {
      const castOsc = Math.sin(time * 1.4 + idNum) * 0.45;

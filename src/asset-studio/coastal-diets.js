@@ -530,7 +530,7 @@ export function canHunt(a,p,eco){
  if(p.guild==='fiddlerCrabs' && (a.speciesId==='speckled-crab'||p.alertStage===3||p.burrowDepth>0))return false;
  if((p.guild==='fiddlerCrabs' && p.state==='burrowed')||p.isPlaced||p.carried||p.alive===false)return false;
  if(p.kind && eco?.insects?.[p.kind])
-  return (a.guild==='racerunners'||(a.guild==='tigerBeetles' && !p.adult)) && p.present && p.y-p.bed<.09 && localStock(eco,p.kind+(p.adult?'.adults':'.nymphs'),p.foodSector)>0;
+  return (a.guild==='racerunners'||(a.guild==='tigerBeetles' && !p.adult)) && p.present && !p.sheltered && !p.hop && p.y>=p.bed && p.y-p.bed<.09 && localStock(eco,p.kind+(p.adult?'.adults':'.nymphs'),p.foodSector)>0;
  if(!p.guild || !a.guild)return true;
  const prey=p.guild==='benthicMollusks'?'bayScallops':p.guild;
  const stockKey=prey==='swimmingCrabs' && swimmingSpecies(p.speciesId)?p.speciesId:prey;

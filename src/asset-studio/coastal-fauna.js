@@ -24,7 +24,7 @@ import {drawStingray,seatOnBed} from './coastal-rays.js';
 import {predators,hunterSpecies,patrolDistance} from './coastal-predators.js';
 import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {foodSupply} from './coastal-diets.js';
-import {singingInsects,seedCallSites,stepInsects,drawInsects} from './coastal-insects.js';
+import {singingInsects,seedCallSites,stepInsects,drawInsects,insectDisplayY} from './coastal-insects.js';
 import {seedBriefSquid,seedMackerel,stepGulfHunters,seedVisitors,syncVisitorPresence,squidSurveyVisibility,resolveSurveyedSquid,stepVisitors,interceptFish,resolveDrifterMeals,drawVisitors} from './gulf-visitors.js';
 import {archiveSector, exchange, exchangeColonies, openSector, rememberSector} from './coastal-population.js';
 import {advanceGaze} from './animal-attention.js';
@@ -2039,7 +2039,7 @@ export class CoastalFaunaSim {
     insectCtx.foodSector=key;
     if(dt>0)stepInsects(sector.callSites,dt,insectCtx);
     if(sector.duneSites)stepDuneSites(sector.duneSites,dt,insectCtx,sector.callSites);
-    for(const a of sector.callSites)if(a.present&&!a.carried&&a.y-a.bed<.09)pushBucket('dunePrey',key,a);
+    for(const a of sector.callSites)if(a.present&&!a.carried&&!a.hop&&!a.sheltered&&a.y-a.bed<.09)pushBucket('dunePrey',key,a);
    }
    fishNeighborhood.candidates=wildlife?.candidates(fishNeighborhood);
    fishNeighborhood.prepared=perception?.school(fishNeighborhood.rows,fishNeighborhood.count);
@@ -2530,8 +2530,12 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
 
  drawNurseries(sim,cameraPos,maxDist,out,pushEllipsoid);
  for(const rec of sim.sectorRecords?.values()??[]){
+  const first=out.length;
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record);
-  if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment,record);
+  if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null);
+  // Seat these small residents once. A second sand displacement in the
+  // vertex shader can bury a whole cricket or separate it from its legs.
+  if(groundContact?.land)for(let i=first;i<out.length;i++)out[i].bedAligned=true;
   if(rec.squid)drawVisitors(rec.squid,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record);
   if(rec.mackerel)drawVisitors(rec.mackerel,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record);
   if(rec.visitors)drawVisitors(rec.visitors,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record);
@@ -3745,7 +3749,11 @@ export class CoastalFaunaView {
   const closest = new T.Vector3();
   for(const sector of this.sim.sectorRecords.values())for(const residents of [sector.callSites,sector.duneSites])for(const a of residents??[]){
    if(!a.present)continue;
-   p.set(a.x,a.y,a.z);
+   if(Math.abs(ray.origin.x-a.x)>15||Math.abs(ray.origin.z-a.z)>15)continue;
+   const bed=this.groundContact?.land?this.groundContact:this.sim.land;
+   const y=residents===sector.callSites?insectDisplayY(a,this.groundContact?.land?bed:null)
+    :(bed?.height(a.x,a.z)??a.bed)+(a.y-a.bed);
+   p.set(a.x,y,a.z);
    if(p.distanceToSquared(ray.origin)>225||ray.distanceSqToPoint(p)>(a.kind==='mice'?.05:.026)**2)continue;
    ray.closestPointToPoint(p,closest);
    const distance=closest.distanceTo(ray.origin);

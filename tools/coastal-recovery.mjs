@@ -3,9 +3,11 @@
 import {CoastalEcologySim,GUILD_KEYS} from '../src/asset-studio/coastal-ecology.js';
 import {marshError} from '../src/asset-studio/coastal-marsh.js';
 import {preyTransferError} from '../src/asset-studio/coastal-meal-audit.js';
+import {insectTransferError} from '../src/asset-studio/coastal-insect-audit.js';
 import {baitTransferError} from '../src/asset-studio/coastal-baitfish.js';
 import {changeFood} from '../src/asset-studio/coastal-food.js';
 import {seasonalRegime} from '../src/asset-studio/coastal-climate.js';
+import {lunarClockHours} from '../src/asset-studio/coastal-astronomy.js';
 import {feedingRates,foodSupply} from '../src/asset-studio/coastal-diets.js';
 
 export const site='gulf:0';
@@ -17,9 +19,13 @@ export function world(seed=2187,day=1){
 export function advance(e,day,hour,h,storm=0){
  const speed=storm===true?36:storm;
  const airTemperature=seasonalRegime(day).meanAirTempC;
- e.step(h,{dayOfYear:day,solarHour:hour+h/2,airTemperature},
+ // These historical experiments advance the lunar clock twice per solar
+ // hour (date + elapsed time). Keep their high/low-water comparison, but
+ // integrate continuously instead of jumping at weather block boundaries.
+ const lunarHours=lunarClockHours({dayOfYear:day,solarHour:hour})+e.ecoHours;
+ e.step(h,{dayOfYear:day,solarHour:hour,airTemperature,lunarHours},
   {speed:speed||5+1.5*Math.cos(day*.12),heading:65},
-  storm?{pressureHpa:965,surfaceWetness:1,stormDarkness:.85,rainRateMmHr:32,rainIntensity:1}:null);
+  storm?{pressureHpa:965,surfaceWetness:1,stormDarkness:.85,rainRateMmHr:32,rainIntensity:1}:null,{dated:true,tideRate:2});
 }
 export function residuals(e){
  const {wrackError,litterError,carrionError}=e.shoreBalance();
@@ -30,6 +36,8 @@ export function residuals(e){
   gnatTransfers:preyTransferError(e,'sandGnats',e.flierBudgets.sandGnats),
   kelpFlyTransfers:preyTransferError(e,'kelpFlies',e.flierBudgets.kelpFlies),
   racerunnerTransfers:preyTransferError(e,'racerunners',e.duneHunterBudgets.racerunners),
+  cricketTransfers:insectTransferError(e,'sand-field-cricket'),
+  coneheadTransfers:insectTransferError(e,'marsh-conehead'),
   beetleTransfers:preyTransferError(e,'tigerBeetles',e.duneHunterBudgets.tigerBeetles),
   ghostCrabTransfers:preyTransferError(e,'ghostCrabs',e.ghostCrabBudget),
   hopperTransfers:preyTransferError(e,'beachHoppers',e.hopperBudget),

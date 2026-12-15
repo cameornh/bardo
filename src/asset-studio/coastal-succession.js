@@ -38,6 +38,24 @@ export function prepareSuccession(state,keys,c,dt,wind=0){
  return delta;
 }
 
+// A shallow seed bed dries faster than established roots. Overwash wets it
+// but leaves salt until fresh recharge leaches it. Indices and response
+// times are estimates for a mixed seed bank, not measured pore salinities.
+function establishment(p,dt,f,salinity,wash){
+ const rain=f.rainRecharge,evap=f.evapDemand??1;
+ const retention=.82+.32*p.foredune+.21*p.scrub+.18*((p.mulch??1)-1);
+ const wet=sat(rain*retention/(rain+.48*evap)+wash);
+ const salt=sat(salinity+.74*wash);
+ const oldWet=p.seedMoisture??wet,oldSalt=p.seedSalt??salinity;
+ p.seedMoisture=oldWet+(wet-oldWet)*fraction(dt*(wet>oldWet?2.4:.75*evap));
+ p.seedSalt=oldSalt+(salt-oldSalt)*fraction(dt*(salt>oldSalt?2.8:.12+.64*rain));
+ const temp=.65*f.airTemperature+.35*(f.sandTempC??f.airTemperature);
+ const heat=sat((temp-11)/12)*sat((44-temp)/9);
+ const water=sat((p.seedMoisture-.18)/.33);
+ // Newly germinated shoots are less tolerant of burial than runners.
+ return heat*water*sat((.87-p.seedSalt)/.55)*sat((.8-p.burial)/.46);
+}
+
 // Effective rates per day, calibrated for relative responses rather than a
 // particular storm. Burial integrates deposition and relaxes as shoots emerge.
 export function growPatch(p,dt,f,salinity,green,availableSeed,warm,litter=.65){
@@ -63,7 +81,8 @@ export function growPatch(p,dt,f,salinity,green,availableSeed,warm,litter=.65){
  const a=(.08+p.pioneer+open*1.7)*(1-.28*salt)*sat((.52-p.pioneer)/.32);
  const b=(.12+p.foredune+moderate*.45)*(1-.65*salt)*ridge;
  const c=(.04+p.scrub)*remaining*(1-salt)*(1-.72*moderate)*shelter;
- const sprouts=Math.min(open*.12,availableSeed*fraction(dt*.038*growing*open*(a+b+c)));
+ const germination=establishment(p,dt,f,salinity,wash);
+ const sprouts=Math.min(open*.12,availableSeed*fraction(dt*.038*germination*stable*open*(a+b+c)));
  const area=sprouts/.12/Math.max(1e-9,a+b+c);
  p.pioneer+=area*a;p.foredune+=area*b;p.scrub+=area*c;
  // Sustained litter cover shelters advancing runners. Integrate over

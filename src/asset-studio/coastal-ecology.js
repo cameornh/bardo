@@ -22,6 +22,7 @@ import {initialOffshore} from './gulf-offshore.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
 import {initialSuccession} from './coastal-succession.js';
 import {linkDuneFamilies,advanceDunes,initialDunes,nectarMass,startDuneBudgets,duneBalance,duneWithdrawal} from './coastal-dunes.js';
+import {startInsectAudit} from './coastal-insect-audit.js';
 import {advanceInsects,initialInsects,insectMass,insectCatch,startInsectBudgets,insectBalance} from './coastal-insects.js';
 // Self-balancing macroscopic Gulf Coast barrier-island ecosystem solver calibrated to
 // St. Andrews State Park / Shell Island, Florida (30.13°N, 85.73°W).
@@ -44,6 +45,15 @@ import {
 } from './coastal-climate.js';
 
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+
+function intervalClimate(climate,elapsed,tideRate=1){
+ const hour=climate.solarHour+elapsed;
+ const days=Math.floor(hour/24);
+ const day=(climate.dayOfYear??DEFAULT_COASTAL_CLIMATE.dayOfYear)-1+days;
+ const c={...climate,dayOfYear:1+((day%365)+365)%365,solarHour:hour-24*days};
+ if(climate.lunarHours!=null)c.lunarHours+=elapsed*tideRate;
+ return c;
+}
 
 export const RESOURCE_KEYS = ['wrack', 'plankton','phytoplankton','microbes','dissolvedOrganics','protozoa','meiofauna','sedimentFood','bedWorms','epiphytes', 'benthicAlgae', 'swaleLarvae'];
 const integratedResources=[...RESOURCE_KEYS,'marineNutrients','marineOxygen'];
@@ -221,8 +231,8 @@ export class CoastalEcologySim {
  // snapshots. Internal transfers appear on opposite sides of the two books.
  startShoreBudget(){
   this.duneBudgets=startDuneBudgets(this);
-  this.insectBudgets=startInsectBudgets(this);
   this.duneHunterBudgets=startDuneHunters(this);
+  this.insectBudgets=startInsectBudgets(this);
   this.hopperBudget=startHoppers(this);
   this.shoreCrabBudgets=startShoreCrabs(this);
   this.fishBudgets=startFish(this);
@@ -588,13 +598,19 @@ export class CoastalEcologySim {
 
  step(dtHours, climate = DEFAULT_COASTAL_CLIMATE, wind = null, weather = null, duneClock = {}) {
   if (!(dtHours > 0)) return;
-  let remaining = Math.min(200, dtHours);
+  const duration = Math.min(200, dtHours);
+  let remaining = duration;
+  // Dated weather intervals already include the elapsed days and hours.
+  // Sample sunlight and tide at the integrator's own times. In particular,
+  // adding ecoHours a second time would make the tide run twice as fast.
+  const dated = duneClock.dated && Number.isFinite(climate?.solarHour);
   let lastForcing = null;
   let lastFlux = null;
   while (remaining > 1e-6) {
    const h = Math.min(0.25, remaining);
-   const f1 = this.forcing(climate, wind, this.ecoHours, weather);
-   const f2 = this.forcing(climate, wind, this.ecoHours + 0.5 * h, weather);
+   const elapsed = duration - remaining;
+   const f1 = this.forcing(dated ? intervalClimate(climate,elapsed,duneClock.tideRate) : climate, wind, dated ? 0 : this.ecoHours, weather);
+   const f2 = this.forcing(dated ? intervalClimate(climate,elapsed+h/2,duneClock.tideRate) : climate, wind, dated ? 0 : this.ecoHours + 0.5 * h, weather);
    f1.flightHabitats=f2.flightHabitats=flightHabitats(this);
    const k1 = this._derivatives(this.resources, this.guilds, this.cycles, f1, h);
    const midR = {};
@@ -693,10 +709,11 @@ export class CoastalEcologySim {
    noteShoreLevel(this,f2.tide);
    advanceCarrion(this,h,f2.avianRoostBoost,f2.tide);
    advanceInsects(this,h,f2.season.day,f2);
-   // Recovery trials pass midpoint weather. Live cycles supply the end of
-   // the elapsed interval, while manual playback holds the chosen hour.
-   const end=duneClock.endHour??(f2.solarHour+Math.min(200,dtHours)/2);
+   // Live cycles supply the end of the elapsed interval. Manual playback
+   // holds the chosen hour. Legacy callers supply midpoint weather.
+   const end=duneClock.endHour??(f2.solarHour+duration/2);
    if(duneClock.fixed)advanceDunes(this,h,f2,f2.solarHour,0);
+   else if(dated)advanceDunes(this,h,f2,f2.solarHour);
    else advanceDunes(this,h,f2,end-remaining+h/2);
    advanceDrifters(this,h,f2);
    advanceMigration(this,h,f2);
@@ -714,8 +731,8 @@ export class CoastalEcologySim {
   }
   if (lastFlux) this.fluxes = lastFlux;
   if (lastForcing) {
-   const c={...DEFAULT_COASTAL_CLIMATE,...climate};
-   this.tide=gulfTideState(c,this.liveCalendar?0:this.ecoHours,wind,stationPressure(c,weather));
+   const c={...DEFAULT_COASTAL_CLIMATE,...(dated?intervalClimate(climate,duration,duneClock.tideRate):climate)};
+   this.tide=gulfTideState(c,dated||this.liveCalendar?0:this.ecoHours,wind,stationPressure(c,weather));
    this.externalState.avianRoostBoost = lastForcing.avianRoostBoost;
    this.season = lastForcing.season;
    this.waterTempC = lastForcing.waterTempC;
@@ -1030,19 +1047,20 @@ export class CoastalEcologySim {
   const carrion = source === 'detritusPool';
   const insect = stage && this.insects[source];
   const stageKey=insect && source+'.'+stage;
-  if(insect && !Object.hasOwn(insectMass,stage))return 0;
+  if(insect && (!Object.hasOwn(insectMass,stage)||(consumer&&!isDuneHunter(consumer))))return 0;
   const singerBudget=insect && this.insectBudgets[source];
   const units = insect ? insectMass[stage] : 1;
   const pool = insect || (carrion ? this.cycles : Object.hasOwn(this.resources,source) ? this.resources : this.guilds);
   if(insect)source=stage;
   if (!Object.hasOwn(pool,source) || !(requested > 0)) return 0;
   let amount = Math.min(requested, Math.max(0,pool[source]*units - (insect ? 0 : carrion ? .05 : .02)));
-  if(sector && insect)amount=takeStage(this,stageKey,sector,amount,units,consumer==='tigerBeetles'?'beetle':false);
+  if(sector && insect && !consumer)amount=-changeFood(this,stageKey,sector,-amount/units)*units;
+  else if(sector && insect)amount=takeStage(this,stageKey,sector,amount,units,consumer==='tigerBeetles'?'beetle':false);
   else if(sector)amount=-changeFood(this,source,sector,-amount,crabId);
   else if((isHunter(source)||this._residentBudget(source)||source==='beachHoppers'||this.seabirdBudgets[source]) && amount===pool[source]-.02)pool[source]=.02;
   else pool[source] -= amount/units;
   if(!(amount>0))return 0;
-  if(insect)insectCatch(singerBudget,consumer,amount,true);
+  if(insect)insectCatch(singerBudget,consumer,amount,true,stage);
   if(sector&&(localMeal||namedCrab||consumer==='kelpFlies'||consumer==='dragonlets'||isShoreCrab(consumer))&&acceptsPrey(consumer,source)){
    creditMeal(this,source,sector,amount,24,mealChannel(consumer));
   }else if(dietFor(consumer)?.[source]){
@@ -1085,7 +1103,12 @@ export class CoastalEcologySim {
   this.energyFlow.carrion+=reserved;
   const marine=submergedDeath||(!consumer && (isMollusk(source)||source==='pinfish'||source==='seagrassShrimp'))||source==='swimmingCrabs'||(source==='moleCrabs' && (!consumer||consumer==='swimmingCrabs')) || (!consumer && (source==='baitfish'||isHunter(source))) || ['seagrassShrimp','pinfish','rays','swimmingCrabs','surfFish','redDrum','spottedSeatrout','southernFlounder','coastalSharks'].includes(consumer)
    && (marineStocks.includes(source)||source==='baitfish'||source==='seagrassShrimp'||isMollusk(source));
-  this._distribute(amount,consumer,efficiency,sector,reserved,marine,stageKey||source,crabId);
+  const disposition=this._distribute(amount,consumer,efficiency,sector,reserved,marine,stageKey||source,crabId);
+  if(insect && !consumer){
+   singerBudget.audit.returned+=disposition.recycled;
+   singerBudget.audit.exported+=disposition.overflow;
+   singerBudget.audit.carrion+=reserved;
+  }
   return amount / requested;
  }
 
@@ -1318,7 +1341,6 @@ export class CoastalEcologySim {
   linkMollusks(this);
   linkResidentFish(this);
   migrateDuneHunters(this);
-  if(!snapshot.insectBudgets)this.insectBudgets=startInsectBudgets(this);
   linkDuneFamilies(this,snapshot);
   if(!snapshot.duneBudgets)this.duneBudgets=startDuneBudgets(this);
   if(!snapshot.duneHunterBudgets)this.duneHunterBudgets=startDuneHunters(this);
@@ -1376,6 +1398,10 @@ export class CoastalEcologySim {
   if(!snapshot.hopperBudget)this.hopperBudget=startHoppers(this);
   this.hopperBudget.audit??=startPreyAudit(this,'beachHoppers',this.hopperBudget);
   this.ghostCrabBudget.audit??=startPreyAudit(this,'ghostCrabs',this.ghostCrabBudget);
+  if(!snapshot.insectBudgets)this.insectBudgets=startInsectBudgets(this);
+  for(const [kind,b] of Object.entries(this.insectBudgets)){
+   if(!b.audit||!snapshot.duneBudgets||!snapshot.duneHunterBudgets)b.audit=startInsectAudit(this,kind,b);
+  }
   for(const k of duneHunters)this.duneHunterBudgets[k].audit??=startPreyAudit(this,k,this.duneHunterBudgets[k]);
   for(const k of fliers)this.flierBudgets[k].audit??=startPreyAudit(this,k,this.flierBudgets[k]);
  }

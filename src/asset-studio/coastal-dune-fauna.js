@@ -182,9 +182,9 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   const hunt=mouse && mouseCricketReady(eco,key) && (a.rank+.618*a.visits)%1<mouseHunt(day,temp,
    localStock(eco,'dune.seeds',key),localStock(eco,'sand-field-cricket.adults',key));
   if(hunt||(spider&&spiderReady(eco,key,'cricket')))for(const b of crickets){
-   if(b.kind!=='sand-field-cricket'||!b.present||!b.adult||b.carried||b.y-b.bed>.025)continue;
+   if(b.kind!=='sand-field-cricket'||!b.present||!b.adult||b.carried||b.hop||b.sheltered||b.bed<=seaLevel||b.y-b.bed>.025)continue;
    const d=Math.hypot(a.x-b.x,a.z-b.z);
-   if(d<best){best=d;target=b;}
+   if(d<best && (d>.022||Math.abs(a.y-b.y)<=.04) && clearRun(a,b,d,land,seaLevel)){best=d;target=b;}
   }
   const theta=a.rank*19+2.4*a.visits;
   const dx=returning?a.burrow.x-a.x:flee?a.x-threat.x:target?target.x-a.x:a.homeX-a.x+(bee?0:Math.cos(theta)*reach);

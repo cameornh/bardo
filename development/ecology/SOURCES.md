@@ -164,3 +164,13 @@ Wildlife associated with the regional coastal terrain pass.
 - [National Park Service, Fort Matanzas plovers](https://home.nps.gov/foma/learn/nature/plover.htm) · Wilson’s plovers use shelly beaches, hunt fiddler crabs and nest in isolated pairs.
 
 - [National Park Service, Wilson’s plovers at Gulf Islands](https://www.nps.gov/guis/learn/nature/wilsonsplovers.htm) · Gulf Coast nesting habitat, seasonal use and precocial chicks. The FWC oystercatcher and terrapin accounts above also informed this pass.
+
+## 2026-12-15
+
+Reused the [sand field cricket and marsh conehead species accounts](../audio/SOURCES.md) for habitat and calling. The following sources informed mechanisms. The trial rates remain estimates.
+
+- [Singing Insects of North America, Neoconocephalus](https://sina.orthsoc.org/g185a.htm) · Chat · Grass seed and flower feeding by stage. The simulation still groups these foods with swale vegetation.
+- [Diet and resource allocation in Gryllus firmus](https://pubmed.ncbi.nlm.nih.gov/25524979/) · Chat · How nutrient supply constrains allocation between life functions.
+- [Martínez, Valverde and Moreno-Casasola, dune germination](https://pubmed.ncbi.nlm.nih.gov/28312600/) · Chat · Responses to temperature, salt and sowing depth vary across dune species.
+- [US Forest Service, Uniola paniculata](https://research.fs.usda.gov/feis/species-reviews/unipan) · Chat · Seed recruitment and vegetative spread by sea oats.
+- [The Blue Crab, chapter 14, foraging behavior and activity](https://repository.si.edu/server/api/core/bitstreams/ded85b1b-832f-4437-816e-f2dcb79d5a59/content#page=35) · Chat · Chemical detection at a distance and probing with walking legs at close range.

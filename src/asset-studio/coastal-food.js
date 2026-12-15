@@ -81,7 +81,7 @@ function poolIndex(f,protectedKeys,driver,candidate){
   const adjacent=Math.max(Math.abs((f.cells[c.left]?.weight??rest)-rest),
                           Math.abs((f.cells[c.right]?.weight??rest)-rest));
   const incoming=Math.abs((driver?.cells[key]?.weight??upstream)-upstream);
-  const paid=c.meal?.paid||localChannels.some(channel=>c[channel]?.paid)||c.paid||c.hunts?.paid||c.mouseHunts?.paid;
+  const paid=c.meal?.paid||localChannels.some(channel=>c[channel]?.paid)||c.paid||c.hunts?.paid||c.beetleHunts?.paid||c.mouseHunts?.paid;
   if(candidate && paid)continue;
   const score=candidate?Math.abs(c.weight-candidate.base)
    :(paid?PATCH_COUNT:0)+Math.max(Math.abs(c.weight-rest),.25*adjacent,incoming);

@@ -157,7 +157,7 @@ function settleMeal(eco,meal,amount,gain,share,observed){
  const name=names[consumer],budget=eco.duneBudgets[name],source=sources[food];
  const intake=observed?budget.observed:budget.background;
  intake[source]=(intake[source]??0)+amount*share;
- if(food===adults)insectCatch(eco.insectBudgets['sand-field-cricket'],name,amount*share,observed);
+ if(food===adults)insectCatch(eco.insectBudgets['sand-field-cricket'],name,amount*share,observed,'adults');
  else duneWithdrawal(eco.duneBudgets[names[food]],name,amount*share,observed);
  const respired=amount*feedingCost[name],waste=amount-gain-respired;
  budget.respiration+=respired*share;

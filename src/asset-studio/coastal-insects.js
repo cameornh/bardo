@@ -2,6 +2,7 @@ import {forecastMotion,commitMotion} from './wildlife-insect-motion.js';
 import {recordSwashMeal} from './coastal-meal-audit.js';
 import {duneCost,duneYield} from './coastal-dune-hunters.js';
 import {advanceHabitat,exchangeAdults,localStock,recycleStage,remainingLoss,stageKeys} from './coastal-food.js';
+import {insectMass,startInsectAudit} from './coastal-insect-audit.js';
 import {solarGeometry} from './coastal-climate.js';
 
 const sat=x=>Math.max(0,Math.min(1,x));
@@ -13,21 +14,24 @@ export const insectSounds=new Set([cricket,cone]);
 
 // Normalized tissue per unit of stage abundance. Hatching transfers tissue,
 // while development and reproduction must draw the extra mass from food.
-export const insectMass=Object.freeze({eggs:.003,nymphs:.012,adults:.025});
+export {insectMass} from './coastal-insect-audit.js';
 const tissue=p=>p.eggs*insectMass.eggs+p.nymphs*insectMass.nymphs+p.adults*insectMass.adults;
 export function startInsectBudgets(eco){
- return Object.fromEntries([...insectSounds].map(kind=>[kind,{
+ const budgets=Object.fromEntries([...insectSounds].map(kind=>[kind,{
   opening:tissue(eco.insects[kind]),leaves:0,litter:0,growth:0,laid:0,hatched:0,molted:0,
   respiration:0,waste:0,mortality:0,observed:{},background:{}
  }]));
+ for(const [kind,b] of Object.entries(budgets))b.audit=startInsectAudit(eco,kind,b);
+ return budgets;
 }
 export function insectBalance(eco,kind){
  const b=eco.insectBudgets[kind];
  const sum=meals=>Object.values(meals).reduce((n,v)=>n+v,0);
  return tissue(eco.insects[kind])-b.opening-b.leaves-b.litter+b.respiration+b.waste+b.mortality+sum(b.observed)+sum(b.background);
 }
-export function insectCatch(b,predator,amount,observed){
- if(!predator){b.mortality+=amount;return;}
+export function insectCatch(b,predator,amount,observed,stage){
+ if(!predator){b.mortality+=amount;b.audit.deaths[stage]+=amount;return;}
+ b.audit.caught[observed?'observed':'background'][predator][stage]+=amount;
  const meals=observed?b.observed:b.background;
  meals[predator]=(meals[predator]??0)+amount;
 }
@@ -45,6 +49,12 @@ export function initialInsects(day){
 const cohorts=new Map([...insectSounds].map(kind=>[kind,
  stageKeys(kind,['eggs','nymphs','adults'],0,
   kind===cone?['swaleFloraVigor','wrack','racerunners','tigerBeetles']:['duneFloraVigor','wrack','detritusPool','racerunners','tigerBeetles'])]));
+
+// Roots, emergent stems and (on dunes) fallen litter provide wind cover.
+// This is a fraction of occupied sites, not a new source of biomass.
+function windRefuge(speed=0,green,dead){
+ return sat((speed-7)/7)*sat(1.7*green+.65*dead);
+}
 export function advanceInsects(eco,hours,day,f){
  const dt=hours/24,heat=sat((f.airTemperature-10)/16);
  for(const [kind,stages] of cohorts){
@@ -60,6 +70,10 @@ export function advanceInsects(eco,hours,day,f){
   // leave a stripped stretch even when it cannot support arrivals.
   const flight=marsh?windowAt(day,155,318,20)*habitat:dry;
   const movement=.5*-Math.expm1(-hours*.015*flight*heat);
+  const budget=eco.insectBudgets[kind];
+  // Last paid ration per stretch. The actors sample this without starting
+  // a second feeding clock or creating food patches just by being visited.
+  const rations=budget.rations={};
   advanceHabitat(eco,[plants,'detritusPool','racerunners','tigerBeetles',...stages],(row,key,share)=>{
    const [cover,litter,lizards,beetles,eggs,nymphs,adults]=row;
    const green=Math.max(0,cover-.15),dead=Math.max(0,litter-.05);
@@ -70,7 +84,7 @@ export function advanceInsects(eco,hours,day,f){
    const feeding=Math.min(available,demand*sat(available*1.7)*habitat*dry);
    const food=demand>0?feeding/demand:0;
    const leaves=available>0?feeding*leaf*green/available:0;
-   const budget=eco.insectBudgets[kind];
+   rations[key??'rest']={fraction:food,green:feeding>0?leaves/feeding:0,young:youngDemand>0,adult:adultDemand>0};
    const {eggs:E,nymphs:N,adults:A}=insectMass;
    const youngSupply=youngDemand*food*.45*heat;
    const molt=Math.min(dt*nymphs*heat*food*(marsh?windowAt(day,155,275,28)/33:1/39),
@@ -101,7 +115,7 @@ export function advanceInsects(eco,hours,day,f){
     const taken=remainingLoss(eco,stages[stage],key,hours,demand,units,k==='tigerBeetles'?'beetle':false);
     const meal=units*taken,gain=Math.min(Math.max(0,5-row[index]),duneYield*meal);
     if(meal>0)catches.push({k,stage,meal,gain});
-    insectCatch(budget,k,meal*share,false);
+    insectCatch(budget,k,meal*share,false,stage===1?'nymphs':'adults');
     const hunter=eco.duneHunterBudgets[k],food=stages[stage];
     hunter.background[food]=(hunter.background[food]??0)+meal*share;
     hunter.respiration+=meal*duneCost*share;
@@ -112,11 +126,12 @@ export function advanceInsects(eco,hours,day,f){
     debris+=waste;
     return taken;
    }
-   const youngTaken=hunt('racerunners',2,lizards,1,nymphs)+hunt('tigerBeetles',3,beetles,1,nymphs);
+   const exposed=1-windRefuge(f.windSpeed,green,marsh?0:dead);
+   const youngTaken=hunt('racerunners',2,lizards,1,nymphs*exposed)+hunt('tigerBeetles',3,beetles,1,nymphs*exposed);
    // The same tall stems that put live callers out of reach also shelter
    // adults in the background hunt. Ground-level nymphs remain accessible.
    const shelter=marsh?sat(1.7*green):0;
-   const adultTaken=hunt('racerunners',2,lizards,2,adults*(1-shelter));
+   const adultTaken=hunt('racerunners',2,lizards,2,adults*(1-shelter)*exposed);
    // Flood mortality acts only on surviving stock. Recycle drowned tissue
    // once alongside ordinary losses. Buried eggs tolerate short overwash.
    const drowned=(stock,rate)=>flood?stock*-Math.expm1(-dt*flood*rate):0;
@@ -125,6 +140,10 @@ export function advanceInsects(eco,hours,day,f){
    const adultLoss=dt*(senescence+loss)*adults+drowned(Math.max(0,adults*(1-dt*(senescence+loss))-adultTaken),1.45);
    const deaths=youngLoss*N+adultLoss*A+eggLoss*E;
    budget.mortality+=deaths*share;
+   const audit=budget.audit;
+   audit.deaths.eggs+=eggLoss*E*share;
+   audit.deaths.nymphs+=youngLoss*N*share;
+   audit.deaths.adults+=adultLoss*A*share;
    debris+=deaths;
    row[0]-=leaves;
    row[1]-=feeding-leaves;
@@ -133,6 +152,9 @@ export function advanceInsects(eco,hours,day,f){
    row[1]=recycleStage(eco,before,debris,share);
    // Attribute each catch its share of the same capped litter deposit.
    const retained=debris>0?(row[1]-before)/debris:0;
+   const remains=(deaths+waste)*share;
+   audit.returned+=remains*retained;
+   audit.exported+=remains*(1-retained);
    for(const {k,stage,meal,gain} of catches){
     const cost=meal*duneCost,discard=meal-cost-gain,kept=discard*retained;
     recordSwashMeal(eco.duneHunterBudgets[k].audit.food,stages[stage],false,
@@ -195,6 +217,8 @@ export function stepInsects(sites,dt,ctx){
  const {land,ecology,seaLevel,time}=ctx,player=ctx.stimuli.player;
  if(!ecology?.insects)return;
  for(const a of sites){
+  a.feeding=null;
+  a.sheltered=false;
   if((ctx.bioHours??0)<a.vacantUntil){a.present=false;continue;}
   if(a.alive===false){
    a.alive=true;a.visibility=1;a.hop=a.travel=a.alarm=0;
@@ -220,11 +244,35 @@ export function stepInsects(sites,dt,ctx){
   // Refresh stationary terrain samples in staggered batches after sculpting.
   if(Math.floor(time*3+a.rank)!==Math.floor((time-dt)*3+a.rank))a.bed=land.height(a.x,a.z);
   a.present=a.bed>seaLevel-(marsh?.22:0);
+  if(!a.present||a.travel||a.hop||a.alarm)continue;
+  if(ctx.windSpeed>7){
+   const green=localStock(ecology,marsh?'swaleFloraVigor':plant,a.foodSector)-.15;
+   const dead=marsh?0:localStock(ecology,'detritusPool',a.foodSector)-.05;
+   // Use a different ordering from occupancy so the last few survivors
+   // don't automatically get the best shelter.
+   a.sheltered=(a.rank*31.7+.37)%1<windRefuge(ctx.windSpeed,green,dead);
+   if(a.sheltered){a.state=marsh?'behind stem':'under cover';continue;}
+  }
+  const paid=ecology.insectBudgets?.[a.kind]?.rations;
+  const ration=paid?.[a.foodSector]??paid?.rest;
+  if(!ration?.[a.adult?'adult':'young']||a.y<=seaLevel)continue;
+  // Sample short bouts from the cohort's paid feeding time. Never replay
+  // a bite against a newly stripped patch, even between ecology ticks.
+  // Use the same seconds clock as walking and chirping. Biological time
+  // may be stationary or advance several hours between animation frames.
+  const cycle=time/(8+3*a.rank)+a.rank*7;
+  // Juveniles have higher intake per unit of stage abundance.
+  if(cycle%1>=(a.adult?.13:.22)*ration.fraction)continue;
+  const green=(a.rank*53+Math.floor(cycle)*.618)%1<ration.green;
+  const source=green?(marsh?'swaleFloraVigor':plant):'detritusPool';
+  if(localStock(ecology,source,a.foodSector)<=(green?.15:.05))continue;
+  a.feeding=source;
+  a.state=marsh?'feeding on grass':green?'grazing':'feeding on litter';
  }
 }
 
 export function canSing(a){
- return a.present&&a.adult&&!a.carried&&!a.alarm&&!a.travel&&!a.hop;
+ return a.present&&a.adult&&!a.carried&&!a.alarm&&!a.travel&&!a.hop&&!a.feeding&&!a.sheltered;
 }
 
 // SINA 481ss2 (24.8 C): ~22 ms half-widths, widening pulse intervals.
@@ -266,22 +314,47 @@ export function insectSignal(kind,random,rate,variant){
  return samples;
 }
 
+// Only the drawing and pointer hit test follow the triangulated display
+// surface. Preserve hop and climbing heights relative to the simulation bed.
+export function insectDisplayY(a,bed){
+ if(!bed||a.carried)return a.y;
+ const lift=a.kind===cricket&&!a.hop ? .007*((a.adult?1:.62)*(.96+.04*a.voice)-1) : 0;
+ return bed.height(a.x,a.z)+(a.y-a.bed)+lift;
+}
+
 // Body coordinates in millimetres, along the spine, lateral and dorsal.
 // Coneheads grip an emergent blade with the cone pointing up the stem.
-export function drawInsects(sites,camera,limit,out,span,record){
+export function drawInsects(sites,camera,limit,out,span,record,bed){
  for(const a of sites){
   if(!a.present)continue;
   const distance=camera?Math.hypot(a.x-camera.x,a.y-camera.y,a.z-camera.z):0;
   if(distance>Math.min(limit,15))continue;
   const marsh=a.kind===cone,scale=.001*(a.adult?1:.62)*(.96+.04*a.voice);
-  const fx=Math.cos(a.yaw),fz=Math.sin(a.yaw);
+  const base=insectDisplayY(a,bed);
+  let fx=Math.cos(a.yaw),fy=0,fz=Math.sin(a.yaw);
+  let nx=0,ny=1,nz=0;
+  if(bed&&!marsh&&!a.hop&&!a.carried){
+   // Fit one tangent plane across the feet so every segment stays rigid.
+   const {x,z}=a;
+   nx=(bed.height(x-.015,z)-bed.height(x+.015,z))/.03;
+   nz=(bed.height(x,z-.015)-bed.height(x,z+.015))/.03;
+   fy=-fx*nx-fz*nz;
+   const length=Math.hypot(1,fy),normal=Math.hypot(nx,1,nz);
+   fx/=length;fy/=length;fz/=length;
+   nx/=normal;ny/=normal;nz/=normal;
+  }
+  const sx=fy*nz-fz*ny,sy=fz*nx-fx*nz,sz=fx*ny-fy*nx;
   const body=marsh?[.32,.48,.085]:[.048,.028,.021];
   const wing=marsh?[.45,.61,.12]:[.14,.072,.032];
   const edge=marsh?[.72,.75,.26]:[.36,.19,.079];
   const dark=[.022,.014,.012];
+  let behind=false;
   function point(u,v,h){
+   // Move around the stalk while keeping its root and blade stationary.
+   if(behind){v=-1.4-v;h=-16-h;}
    const forward=scale*(marsh?h:u),side=v*scale;
-   return [a.x+fx*forward-fz*side,a.y+scale*(marsh?u:h),a.z+fz*forward+fx*side];
+   const up=scale*(marsh?u:h);
+   return [a.x+fx*forward+sx*side+nx*up,base+fy*forward+sy*side+ny*up,a.z+fz*forward+sz*side+nz*up];
   }
   function line(from,to,width,color,flat=1){
    span(out,...point(...from),...point(...to),scale*width,...color,1,.09,0,flat,.48,0,0,marsh?-.01:.01);
@@ -296,23 +369,25 @@ export function drawInsects(sites,camera,limit,out,span,record){
     line([u-6,-.7,-8],[v+6,-.7,-8],3.7,[.24,.36,.055]);
    }
    line([root+.31*(tip-root),0,-8],[tip-115,98,-55],4,body,.34);
+   behind=a.sheltered;
   }
   const first=out.length;
+  const dip=a.feeding?3.4+1.3*Math.sin(a.phase*9):0;
   const tail=marsh?-21:-14;
   line([tail,0,0],[7,0,0],marsh?3.2:4.5,body,.89);
   line([3,0,0],[11,0,0],4.2,body);
-  line([9,0,0],[16,0,0],3.7,body);
-  if(marsh)line([13,0,0],[22,0,1],2.3,wing);
+  line([9,0,0],[16,0,-dip],3.7,body);
+  if(marsh)line([13,0,-dip],[22,0,1-dip],2.3,wing);
   for(const side of [-1,1]){
    const lift=singingInsects.has(a)?3+1.1*Math.sin(a.phase*34):0;
    const back=a.adult?tail-(marsh?9:0):-5;
    line([6,side*2,3],[back,side,1+lift],2.55,wing,.55);
    if(distance>4)continue;
-   line([12,side*3,1],[14,side*3,1],1.42,dark);
-   line([13,side*4.2,1.35],[13.4,side*4.2,1.35],.31,[.84,.78,.55]);
+   line([12,side*3,1-dip],[14,side*3,1-dip],1.42,dark);
+   line([13,side*4.2,1.35-dip],[13.4,side*4.2,1.35-dip],.31,[.84,.78,.55]);
    line([5,side*3,4],[back,side,1.6+lift],.37,edge);
    const sweep=side*(15+5*Math.sin(a.phase+side));
-   line([14,side*2,2],[27,sweep*.42,10],.39,edge);
+   line([14,side*2,2-dip],[27,sweep*.42,10],.39,edge);
    const bend=[marsh?44:36,sweep*.8,11+2*Math.cos(a.phase)];
    line([27,sweep*.42,10],bend,.31,body);
    line(bend,[marsh?65:44,sweep,7+4*Math.cos(a.phase)],.24,body);
