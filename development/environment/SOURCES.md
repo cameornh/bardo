@@ -166,3 +166,7 @@ Lightning and transient currents in the [live beach](../../tests/asset-studio.ht
 - [NOAA and BGS, World Magnetic Model 2025–2030](https://library.oarcloud.noaa.gov/noaa_documents.lib/NESDIS/NCEI/WWM_Report_2025.pdf#page=20) · Centered dipole axis for the approximate geographic-to-magnetic conversion.
 - [Stenbaek-Nielsen et al., Observed emission rates in sprite streamer heads](https://doi.org/10.1029/2007GL029881) · Bright advancing tips, branches and tendrils in high-speed observations.
 - [University of Alaska Fairbanks Geophysical Institute, Aurora forecast and viewing guide](https://www.gi.alaska.edu/monitors/aurora-forecast/) · Forms of quiet and active curtains, vertical rays and folds.
+- [WMO, Parhelic circle](https://cloudatlas.wmo.int/parhelic-circle.html) · White same-elevation circle, parhelia and occasional 120° brightenings. See also [Stull, chapter 22, pp. 21–22](https://www.eoas.ubc.ca/books/Practical_Meteorology/prmet/Ch22-Optics.pdf#page=21) for tangent arcs and their transition to a circumscribed halo.
+- [NASA, The Atmosphere… After Dark!](https://science.nasa.gov/sun/the-atmosphere-after-dark/) · Visibility of sprites to dark-adapted observers from the ground.
+- [NASA, Auroras](https://science.nasa.gov/sun/auroras/) · Changes in auroral color, extent and activity.
+- Chat · Two ice-halo photographs and ten aurora references supplied December 15. Used to compare arc contrast, gaps, folded curtains, diffuse emission and color layering.

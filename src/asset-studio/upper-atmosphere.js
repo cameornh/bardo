@@ -31,7 +31,8 @@ export function spaceWeather(c,seconds,inputs={}){
  const nightSide=.5+.5*Math.cos((c.solarHour-23)*Math.PI/12);
  const aurora=smooth(offset,-16,-7)*(1-smooth(offset,3,8))*(.19+.09*kp)*nightSide;
  const steve=smooth(kp,2,4)*smooth(flow,.55,.95)*smooth(offset,1,3)*(1-smooth(offset,6,8.5))*nightSide;
- return {latitude,kp,flow,aurora,steve,offset,airglow:(.65+.45*drift(t/2,144))*(inputs.glowGain??1)};
+ const phase=6.28*drift(t/4,812);
+ return {latitude,kp,flow,aurora,steve,offset,phase,airglow:(.65+.45*drift(t/2,144))*(inputs.glowGain??1)};
 }
 
 // Saturation over ice from relative humidity with respect to liquid water.
@@ -40,6 +41,21 @@ export function diamondDust(temp,rh,wind){
  if(temp>=-10||wind>=5||rh<=0)return 0;
  const iceRH=rh*Math.exp(17.625*temp/(243.04+temp)-22.587*temp/(273.86+temp));
  return smooth(-temp,10,19)*smooth(iceRH,.99,1.08)*(1-smooth(wind,1.4,5));
+}
+
+// Additional clear-air extinction on the way to a sprite. Approximate the
+// slant column through an exponential atmosphere, limited by Earth curvature.
+// The cloud renderer handles local cloud opacity separately. The upper
+// limit includes a visibility allowance for a short, deep-red flash.
+export function spriteVisibility(rangeKm,eyeKm,base,top){
+ const height=base+.64*(top-base)-eyeKm-rangeKm*rangeKm/12742;
+ const distance=Math.max(.001,Math.hypot(rangeKm,height));
+ const slope=height/distance;
+ const column=Math.exp(-Math.max(0,eyeKm)/6.5)/Math.sqrt(slope*slope+.0025);
+ // Looking up the streamers foreshortens the luminous columns. Retain
+ // a faint unresolved crown, and fade as we rise through the emitting layer.
+ const projected=.12+.88*rangeKm/distance;
+ return .145*projected*Math.exp(-.34*column)*(1-smooth(eyeKm,base,top));
 }
 
 // Horizontal hexagonal plates. Minimum deviation of the vertical side faces

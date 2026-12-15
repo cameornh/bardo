@@ -664,7 +664,7 @@ export class WetlandView{
    w.step(dt,this.land.climate,wind,1);
   }
   this.starlight.u.seconds.value=simClock;
-  this.upperSky?.update(this,simClock,wind,view.camera.position.y);
+  this.upperSky?.update(this,simClock,wind,view.camera.position);
   this.skyUniforms.cloudDrift.value.set(w.cloudDriftX,w.cloudDriftZ);
   const flash=w.storm?.frame?.light??w.lightningFlash;
   if(w.storm?.frame){

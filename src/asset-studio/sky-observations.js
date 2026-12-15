@@ -4,11 +4,21 @@ import {solarGeometry} from './coastal-climate.js';
 import {activeShowers,meteorTrack,poleward,upperPulses} from './upper-atmosphere.js';
 
 const views={
- airglow:'Airglow',perseids:'Perseids',geminids:'Geminids',aurora:'Auroral curtains',steve:'STEVE and picket fence',
- pillar:'Light pillar and sundogs',zenith:'Circumzenithal arc',horizontal:'Circumhorizontal arc',
- starter:'Blue starter',jet:'Blue jet',gigantic:'Gigantic jet',sprite:'Red sprites',halo:'Sprite halo',elves:'ELVES'
+ airglow:'Airglow',perseids:'Perseids',geminids:'Geminids',aurora:'Auroral curtains',
+ 'aurora-glow':'Distant auroral glow','aurora-storm':'Auroral storm','aurora-corona':'Overhead aurora',
+ steve:'STEVE and picket fence',
+ pillar:'Light pillar and sundogs',zenith:'Circumzenithal arc',circumscribed:'Circumscribed halo',horizontal:'Circumhorizontal arc',
+ starter:'Blue starter',jet:'Blue jet',gigantic:'Gigantic jet',sprite:'Red sprites from shore','sprite-high':'Red sprites from 11 km',halo:'Sprite halo',elves:'ELVES'
 };
-const iceHours={pillar:6.6,zenith:7.65,horizontal:10.15};
+const iceHours={pillar:6.6,zenith:7.65,circumscribed:8.62,horizontal:10.15};
+// Only input conditions and framing change between observations.
+const polarViews={
+ aurora:{magneticLatitude:54.9,kp:5,flow:.32,pitch:37},
+ 'aurora-glow':{magneticLatitude:55.5,kp:3,flow:.12,pitch:21},
+ 'aurora-storm':{magneticLatitude:45.3,kp:9,flow:.46,pitch:30},
+ 'aurora-corona':{magneticLatitude:54.6,kp:6,flow:.96,pitch:72},
+ steve:{magneticLatitude:51.5,kp:5,flow:1,pitch:41}
+};
 const toRad=Math.PI/180;
 
 // Temporary observation URLs use the running beach and normal condition
@@ -22,7 +32,10 @@ export function skyObservation(id,base){
  delete c.lunarHours;delete c.spinOffset;
  c.moonOffsetDeg=phaseOffsetDeg(c,0);
  const settings={};
- if(id==='aurora'||id==='steve')Object.assign(settings,{magneticLatitude:id==='aurora'?54.9:51.5,kp:5,flow:id==='steve'?1:.32});
+ if(polarViews[id]){
+  const {magneticLatitude,kp,flow}=polarViews[id];
+  Object.assign(settings,{magneticLatitude,kp,flow});
+ }
  if(id==='airglow')settings.glowGain=4;
  if(id==='perseids'||id==='geminids')Object.assign(settings,{burn:23,age:id==='geminids'?.63:.39});
  return {id,climate:c,settings};
@@ -43,7 +56,7 @@ export function aimSky(view,walk,direction){
  }
 }
 function flashStudy(id,eye,look){
- const km=id==='elves'?260:120;
+ const km=id==='sprite'?350:id==='elves'?260:120;
  const escape={starter:.045,jet:.015,gigantic:.0005}[id];
  const parent={id:7,x:eye.x+look.x*km*1000,z:eye.z+look.z*km*1000,attachment:0,
   kind:escape?'cloud':'ground',escape,sourceKm:10,
@@ -59,26 +72,27 @@ export function frameObservation(view,walk,study){
  eye.set(beach[0],land.height(beach[0],beach[2])+3.2,beach[2]);
  const dir=poleward.clone().negate();
  let pitch=18,fov=57;
- if(id==='aurora'||id==='steve'){
-  dir.copy(poleward);pitch=37;fov=79;
+ if(polarViews[id]){
+  dir.copy(poleward);pitch=polarViews[id].pitch;fov=79;
   if(id==='steve'){
    // Look obliquely along the arc so its convergence is visible.
    dir.set(poleward.x-.94*poleward.z,0,poleward.z+.94*poleward.x);
-   pitch=41;
   }
  }else if(Object.hasOwn(iceHours,id)){
-  dir.fromArray(solarGeometry(c).sunDirection);pitch={pillar:13,zenith:57,horizontal:26}[id];
-  fov={pillar:51,zenith:90,horizontal:62}[id];
+  dir.fromArray(solarGeometry(c).sunDirection);pitch={pillar:22,zenith:45,circumscribed:35,horizontal:26}[id];
+  fov={pillar:69,zenith:90,circumscribed:80,horizontal:62}[id];
  }else if(settings.burn){
   const stream=activeShowers(c.dayOfYear,view.garden.skyUniforms.equatorToSky.value)[0];
   const track=meteorTrack(stream,settings.burn,settings.age);
   dir.copy(track.origin).addScaledVector(track.tangent,Math.tan(track.theta*.5)).normalize();
   pitch=null;fov=37;
  }else if(id!=='airglow'){
-  const event=flashStudy(id,eye,dir);
+  const high=id==='sprite-high',kind=high?'sprite':id;
+  if(high)eye.y=11000;
+  const event=flashStudy(kind,eye,dir);
   settings.pulses=event.pulses;settings.age=event.age;
-  pitch=Math.atan2(event.height-.0000785*event.km**2,event.km)/toRad;
-  fov={starter:13,jet:24,gigantic:44,sprite:34,halo:35,elves:56}[id];
+  pitch=Math.atan2(event.height-eye.y*.001-.0000785*event.km**2,event.km)/toRad;
+  fov={starter:13,jet:24,gigantic:44,sprite:60,halo:35,elves:56}[kind];
  }
  if(pitch!==null){dir.y=0;dir.normalize();dir.y=Math.tan(pitch*toRad);dir.normalize();}
  view.camera.fov=fov;view.camera.updateProjectionMatrix();
@@ -130,6 +144,12 @@ export function skyControls(view,walk,$,notice,study,seed){
   $('sky-events').open=true;
   const sample=$('sky-sample');
   sample.textContent=views[study.id]+' · '+(settings.pulses?'Distant test discharge':settings.burn?'Sample meteor':'Observation conditions');
+  if(Object.hasOwn(iceHours,study.id)){
+   sample.insertAdjacentHTML('beforeend','<label>Suspended ice fraction <output id="studio-ice-label"></output><input id="studio-ice-fraction" type="range" min="0" max="100" value="100"></label>');
+   const slider=$('ice-fraction');
+   slider.oninput=()=>{settings.iceFraction=Number(slider.value)/100;$('ice-label').value=slider.value+'%';};
+   slider.oninput();
+  }
   if(settings.age!=null){
    const p=settings.pulses?.at(-1);
    const end=p?(p.time+p.duration)*1000:1350;
@@ -170,6 +190,6 @@ export function skyControls(view,walk,$,notice,study,seed){
   if(!r||!$('sky-events').open)return;
   report.textContent='Magnetic latitude '+r.latitude.toFixed(1)+'° · Kp '+r.kp.toFixed(1)+
    (r.shower?' · '+r.shower+' ~'+r.rate.toFixed(1)+'/h before extinction':'')+
-   (r.ice>.01?' · Diamond dust':'')+(r.discharge?' · '+r.discharge:'')+' · '+r.backend;
+   (r.ice>0?' · Diamond dust '+Math.round(100*r.ice)+'%':'')+(r.discharge?' · '+r.discharge:'')+' · '+r.backend;
  };
 }
