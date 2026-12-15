@@ -87,8 +87,7 @@ void main(){
 export const surfaceFS=light+extension+`
 varying vec3 wp;
 uniform vec3 stones[5];
-uniform vec4 grip;
-uniform sampler2D frothMap;
+uniform sampler2D layers;
 ${sampleSurface}
 float surf(vec4 sampleAtOffset,float level){
  return mix(level,sampleAtOffset.x+sampleAtOffset.y,smoothstep(.0001,.004,sampleAtOffset.y));
@@ -121,11 +120,6 @@ void main(){
  vec3 N=normalize(mix(vec3(x0-x1,.054,z0-z1),vec3(0.,.054,-.005),offshore));
  vec3 H=normalize(V+sun);
  float shadow=mix(shade(vec3(p.x,s.x,p.y),N),1.,offshore);
- if(grip.w>0.){
-  vec3 delta=grip.xyz-wp;
-  float d=length(delta-sun*dot(sun,delta))/grip.w;
-  shadow*=.15+.85*smoothstep(.6,1.15,d);
- }
  float contact=1.;
  for(int i=0;i<5;i++){
   vec3 rock=stones[i];float d=length(p-rock.xy)/rock.z;
@@ -154,13 +148,10 @@ void main(){
  float film=smoothstep(.22,1.,s.w+.18*(streak-.5));
  float sheen=max(film,smoothstep(.0002,.003,h));
  float wash=max(wet,.91*sheen);
- float trace=memory.y*smoothstep(.18,.67,.5*mottle+.5*streak+.27*grain.a);
- // Film ages long after a wave drains. Pick out the old waterline where
- // neighbouring ages jump, even when the next wave is further out.
- vec2 da=vec2(sand(p+ex).w-sand(p-ex).w,sand(p+ez).w-sand(p-ez).w);
- trace+=.57*length(da)*(1.-sheen)*(1.-offshore);
- float contours=.048*exp(-abs(wet-.37)*29.)+.053*exp(-abs(film-.06)*18.)
-   +min(.17,memory.x*4.4)+.25*trace*(.62+grain.a);
+ // Coarse grains stay behind as the lighter grains leave. Keep the
+ // contrast in individual mineral flecks, not a band of dark pigment.
+ float trace=sat(memory.y)*(.64+.36*mottle);
+ float contours=min(.057,memory.x*2.)+.012*trace;
  float mottling=.115*(dune-.5)+.111*(mottle-.5)+.055*(streak-.5);
  float grit=(grain.a-.5)*.37+(dust.a-.5)*.29+(texture(detail,b*.72+.13).a-.5)*.196;
  float flecks=smoothstep(.88,1.,grain.a)*.21+smoothstep(.92,.998,dust.a)*.36;
@@ -182,10 +173,11 @@ void main(){
   float focus=clamp(-curvature*h*.15,-.18,.37)*smoothstep(.52,.98,contact)*(1.-offshore);
   float caustic=.2*pow(sat(1.-abs(grad.y+.45*grad.x)*4.),5.);
   base*=1.+shadow*wave*(1.-turb)*(focus+caustic)*exp(-over);
-  vec3 atten=exp(-vec3(2.73,1.75,1.46)*over*(1.+turb*2.2));
-  vec3 column=mix(vec3(.087,.255,.29),vec3(.49,.399,.296),turb)*(.64+.36*shadow);
+  vec3 atten=exp(-vec3(2.14,1.88,1.73)*over*(1.+turb*2.2));
+  vec3 column=mix(vec3(.173,.237,.232),vec3(.49,.399,.296),turb)*(.64+.36*shadow);
   base=base*atten+column*(1.-atten);
-  vec3 reflection=sky(refl)*vec3(.87,.895,.914);
+  vec3 skyColor=sky(refl);
+  vec3 reflection=mix(skyColor,vec3(dot(skyColor,vec3(.27,.59,.14))),.46)*vec3(.93,.906,.875);
   // Intersect the reflected ray with the irregular stones' bounding volumes.
   for(int i=0;i<5;i++){
    vec3 r=stones[i];vec3 dc=vec3(r.x,texture(soil,uvAt(r.xy)).x+.48*r.z,r.y)-wp;
@@ -196,43 +188,38 @@ void main(){
   float a=smoothstep(.0003,.009,h+.002*(mottle-.5));
   base=mix(base,reflection,a*(.049+.87*F+.055*wave));
   base+=a*shine*shadow*vec3(1.,.92,.76)*(1.-base*.76)*mix(.32,1.,wave);
-  // Estimate the distance to the moving contact line from the solved depth
-  // and local bank slope. A still wet bank alone cannot generate a breaker.
+  // The advancing rim follows sub-cell water depth. Behind it the
+  // moving foam drains into disconnected patches and pinholes.
   vec2 dh=vec2(east.y-west.y,south.y-north.y)/.054;
-  float width=h/clamp(length(dh),.044,.25);
-  float foam=mix(s.z,.38*(1.-smoothstep(0.,.045,h)),offshore);
-  vec2 drift=.24*flow*smoothstep(.001,.026,h);
-  float phase=fract(clock*1.36),blend=abs(2.*phase-1.);
-  vec2 q=p-.042*flow*wave;
-  vec2 t=vec2(clock*.008,-clock*.017);
-  vec2 twist=vec2(fb(q*.76+t),fb(turn*q*1.41-t))-.5;
-  q+=.064*twist+.007*grad;
+  float width=h/clamp(length(dh),.064,.31);
+  vec4 stream=texture(layers,uvAt(p));
+  float seam=stream.y*(1.-offshore);
+  float foam=mix(s.z,.26*(1.-smoothstep(0.,.045,h)),offshore);
+  vec2 q=p-.017*stream.zw;
+  float phase=fract(clock*.94),blend=abs(2.*phase-1.);
+  vec2 drift=.21*flow*smoothstep(.001,.036,h);
   vec2 uv0=q-drift*(phase-.5),uv1=q-drift*(fract(phase+.5)-.5);
-  vec2 film0=texture(frothMap,uv0*.64).rg,film1=texture(frothMap,uv1*.64+.23).rg;
-  vec2 cells=mix(1.-smoothstep(vec2(.015),vec2(.20,.14),film0),
-                 1.-smoothstep(vec2(.015),vec2(.20,.14),film1),blend);
-  float pattern=fb(q*.92+t*.49);
-  float lace=fb(q*3.38-t*.84);
-  float edge=width+.012*(lace-.5)+.025*(pattern-.5);
-  float activeFoam=smoothstep(.055,.44,foam);
-  float edgeWidth=.022+.093*foam+.035*(pattern-.5);
-  float rim=(1.-smoothstep(edgeWidth*.52,edgeWidth+.02,edge))*activeFoam;
-  float lip=smoothstep(.00013,.0011,h);
-  // Small round air pockets in freshly packed foam. Expanding cells
-  // leave winding connected films in the wake as the bubbles drain.
-  float air=mix(texture(detail,uv0*1.67).b,texture(detail,uv1*1.67+.23).b,blend);
-  float small=mix(texture(detail,uv0*3.57+.23).b,texture(detail,uv1*3.57).b,blend);
-  float holes=max(smoothstep(.41,.72,air),smoothstep(.33,.69,small)*.75);
-  float wall=max(cells.r,.74*cells.g);
-  float cover=foam+.73*(pattern-.5)+.44*(lace-.5)+.13*(grain.a-.5);
-  float sheet=smoothstep(.57,.94,cover);
-  float threads=wall*smoothstep(.115,.64,cover);
-  float bright=max(rim,max(sheet,threads)*activeFoam);
-  float spray=smoothstep(.54,.9,grain.a)*smoothstep(.19,.74,cover);
-  float mask=sat(bright+.42*spray*activeFoam)*(1.-.87*holes)*mix(.38,1.,lip);
-  vec3 froth=mix(vec3(.37,.465,.59),vec3(1.,.986,.936),shadow);
-  froth*=.83+.136*grain.a+.112*lace+.128*smoothstep(.26,.49,air);
-  base*=1.-activeFoam*.22*(1.-smoothstep(.001,.026,edge))*(1.-rim*lip);
+  float broad=mix(fb(uv0*vec2(.64,1.39)),fb(uv1*vec2(.64,1.39)+.21),blend);
+  float fine=mix(fb(turn*uv0*3.7),fb(turn*uv1*3.7+.4),blend);
+  float air=mix(texture(detail,uv0*1.35).b,texture(detail,uv1*1.35+.23).b,blend);
+  float small=mix(texture(detail,uv0*3.9+.13).b,texture(detail,uv1*3.9).b,blend);
+  float holes=max(smoothstep(.36,.67,air),smoothstep(.34,.68,small)*.84);
+  float irregular=.009*(broad-.5)+.003*(fine-.5);
+  float edge=width+irregular;
+  float aa=clamp(fwidth(width)*1.4,.002,.016);
+  float lip=smoothstep(-aa,.002+aa,edge-.003)*smoothstep(.000025,.00045,h);
+  float rim=(1.-smoothstep(.017,.049+.04*foam,edge))*smoothstep(.07,.52,foam);
+  float patches=foam*.54+1.29*(broad-.5)+.57*(fine-.5)+.14*(grain.a-.5);
+  float islands=smoothstep(.31,.68,patches)*smoothstep(.13,.53,foam);
+  float fold=smoothstep(.14,.75,seam+.23*(fine-.5))*smoothstep(.0002,.003,h);
+  float mask=max(max(rim,islands),fold)*(1.-.83*holes)*lip;
+  // A thin, mostly clear water lip immediately ahead of the bubbles.
+  float meniscus=lip*(1.-smoothstep(.004,.016,edge))*smoothstep(.07,.48,foam);
+  base=mix(base,reflection*.78,meniscus*.41);
+  mask*=1.-meniscus*.47;
+  vec3 froth=mix(vec3(.38,.452,.54),vec3(.994,.975,.927),shadow);
+  froth*=.78+.105*grain.a+.155*fine+.15*smoothstep(.23,.42,air);
+  base*=1.-.18*rim*(1.-smoothstep(.001,.019,edge));
   base=mix(base,froth,mask);
  }
  gl_FragColor=vec4(mix(base,sky(-V),smoothstep(12.,100.,dist)*.75),1.);

@@ -1,10 +1,12 @@
 import {Quaternion,Vector3} from 'three';
 import {DX,DT,sample,clamp,random,stamp,scoop,makeRocks} from './model.js';
+import {seedDebris,moveDebris} from './debris.js';
+import {PackedSand} from './packed.js';
 import {lift,carry,release} from './handful.js';
 
 export class Hands {
  constructor(f){
-  this.f=f;this.rocks=makeRocks();this.rng=random(615);
+  this.f=f;this.packed=new PackedSand(f);this.stockWater=0;this.rocks=makeRocks();this.debris=seedDebris(f);this.stepIndex=0;this.rng=random(615);
   this.grip=null;this.grains=[];this.stock=0;this.damp=0;this.drag=null;
   for(const r of this.rocks)this.support(r);
  }
@@ -14,12 +16,12 @@ export class Hands {
  }
  drop(){release(this);}
  liquidTotal(){
-  let water=this.grip?.liquid??0;
+  let water=this.stockWater+this.packed.liquid+(this.grip?.liquid??0);
   for(const g of this.grains)water+=g.liquid??0;
   for(const r of this.rocks)for(const c of r.coats)water+=c.liquid;
   return water;
  }
- support(r){
+ support(r,distance=0){
   const f=this.f;
   // Seat the stone on the highest contact under its curved underside.
   // A narrow cut should not swallow a boulder, even when centred on it.
@@ -31,7 +33,11 @@ export class Hands {
    const h=sample(f,f.water,u,v);
    if(h>.001)surface=Math.max(surface,sample(f,f.soil,u,v)+h);
   }
-  r.y=seat+r.r*.52;
+  const base=seat+r.r*.52;
+  r.y=Math.min(r.y===undefined?base:r.y+distance*.96,base);
+  const cover=Math.max(0,seat-(r.y+.23*r.r));
+  r.exposure=clamp(1-cover/(r.r*.62));
+  r.hydraulicRadius=r.r*Math.sqrt(r.exposure);
   r.depth=Math.max(0,surface-seat);
   r.wet=Math.max(r.wet*.9995,clamp(r.depth/r.r*2));
  }
@@ -40,13 +46,31 @@ export class Hands {
   this.cut(-.52,1.28,.145);this.cut(-.24,1.19,.145);this.cut(.16,1.29,.145);
   this.last=null;
  }
+ // Optional example, built with exactly the same stock and support rules
+ // as clicking Pack sand on the beach.
+ arch(){
+  const x=.21,z=1.92,base=sample(this.f,this.f.soil,x,z);
+  for(const sign of [-1,1]){
+   for(const [offset,height] of [[.2,.02],[.2,.11],[.175,.2],[.12,.275],[.05,.31]]){
+    this.packed.build(this,x+sign*offset,base+height,z,.09);
+   }
+  }
+ }
  // A stroke is a sequence of overlapping volumes, with spacing independent
  // of input event rate. A second press in the same location deepens the cut.
  dig(x,z,r,continuing=false){
   const f=this.f;
   if(Math.abs(x)>f.w/2-r||Math.abs(z)>f.d/2-r)return;
   const vol=continuing?-stamp(f,x,z,r,-.31*r**3):scoop(f,x,z,r);
-  const wet=clamp(sample(f,f.soil,x,z,1)/.024);
+  if(vol<=0)return;
+  const wet=Math.max(clamp(sample(f,f.soil,x,z,1)/.024),clamp(sample(f,f.water,x,z)/.012));
+  // Debit local pore water for the dig stock just as for a carried scoop.
+  const u=x/DX+f.nx/2,v=z/DX+f.nz/2;
+  for(let j=Math.floor(v-r/DX);j<v+r/DX;j++)for(let i=Math.floor(u-r/DX);i<u+r/DX;i++){
+   const p=j*f.nx+i,depth=Math.sqrt(Math.max(0,r*r-DX*DX*((i+.5-u)**2+(j+.5-v)**2)));
+   const pore=Math.min(Math.max(0,f.soil[4*p+1]+f.moisture[p]),depth*wet*(continuing ? .044:.30));
+   if(pore){f.moisture[p]-=pore;this.stockWater+=pore*DX*DX;f.moistureDirty=true;}
+  }
   this.damp=(this.damp*this.stock+vol*wet)/(this.stock+vol);
   this.stock+=vol;
  }
@@ -69,18 +93,20 @@ export class Hands {
  pour(x,z,r){
   const f=this.f;
   if(this.stock<1e-10||Math.abs(x)>f.w/2-.5||Math.abs(z)>f.d/2-.5)return;
-  const rock=this.hit(x,z),y=(rock?rock.y+rock.r:sample(f,f.soil,x,z))+.38;
+  const rock=this.hit(x,z),bed=sample(f,f.soil,x,z);
+  const y=Math.max(rock?rock.y+rock.r:bed,this.pouring?.height??bed)+.38;
   const amount=Math.min(this.stock,DT*Math.max(.003,1.4*r**3));
-  this.stock-=amount;
+  const liquid=this.stockWater*amount/this.stock;
+  this.stockWater-=liquid;this.stock-=amount;
   const n=this.damp>.65?5:10;
   for(let k=0;k<n;k++){
    const a=this.rng()*Math.PI*2,d=(.034+r*.32)*Math.sqrt(this.rng()),v=(.22-.14*this.damp)*this.rng();
    this.grains.push({x:x+d*Math.cos(a),y:y+this.rng()*.065,z:z+d*Math.sin(a),spin:a,
-    vx:v*Math.cos(a),vz:v*Math.sin(a),vy:-this.rng()*.28,amount:amount/n,wet:this.damp});
+    vx:v*Math.cos(a),vz:v*Math.sin(a),vy:-this.rng()*.28,amount:amount/n,liquid:liquid/n,wet:this.damp});
   }
  }
  hit(x,z){
-  return this.rocks.find(r=>Math.hypot(x-r.x,z-r.z)<r.r*.98);
+  return this.rocks.find(r=>r.exposure>.005&&Math.hypot(x-r.x,z-r.z)<r.r*.98);
  }
  land(g){
   const f=this.f;
@@ -109,6 +135,15 @@ export class Hands {
  }
  fall(g){
   g.vy-=9.81*DT;g.x+=g.vx*DT;g.y+=g.vy*DT;g.z+=g.vz*DT;
+  if(this.packed.cells.size){
+   const c=this.packed.at(g.x,g.y,g.z)??this.packed.at(g.x,g.y-g.vy*DT*.5,g.z);
+   if(c){
+    // Loose parcels slide off the occupied face and rejoin the bed.
+    g.y=c.y+DX*.51;g.vy=.06;
+    g.vx=.77*Math.cos(g.spin);g.vz=.77*Math.sin(g.spin);
+    return false;
+   }
+  }
   const r=this.hit(g.x,g.z);
   if(r&&g.skip!==r){
    const a=(g.x-r.x)/r.r,b=(g.z-r.z)/r.r,up=Math.sqrt(1-a*a-b*b);
@@ -154,7 +189,7 @@ export class Hands {
   if(drag){
    const dx=drag.x-r.x,dz=drag.z-r.z;
    const ax=55*dx-9*r.vx,az=55*dz-9*r.vz;
-   const gain=Math.min(1,825/(Math.max(1e-5,Math.hypot(ax,az))*m));
+   const gain=r.exposure*Math.min(1,825/(Math.max(1e-5,Math.hypot(ax,az))*m));
    r.vx+=ax*gain*step;r.vz+=az*gain*step;
   }
   // A moving stone sweeps a furrow. Split displaced stock between the lip
@@ -187,7 +222,7 @@ export class Hands {
    rot.premultiply(new Quaternion().setFromAxisAngle(new Vector3(b,0,-a),distance/r.r)).normalize().toArray(r.rotation);
    r.x=x;r.z=z;
   }
-  this.support(r);
+  this.support(r,distance);
   for(let i=r.coats.length-1;i>=0;i--){
    const c=r.coats[i],n=c.n.clone().applyQuaternion(rot);
    if(n.y>.59-.36*c.wet&&r.depth<r.r*(.52+.8*n.y))continue;
@@ -200,11 +235,15 @@ export class Hands {
  }
  step(){
   for(const r of this.rocks)this.roll(r);
+  if(++this.stepIndex%6===0){
+   moveDebris(this,DT*6);
+   this.packed.support(this);
+  }
   if(this.grip)carry(this);
   if(this.pouring)this.pour(this.pouring.x,this.pouring.z,this.pouring.radius);
   for(let i=this.grains.length-1;i>=0;i--)if(this.fall(this.grains[i]))this.grains.splice(i,1);
  }
  total(){
-  return (this.grip?.volume??0)+this.stock+this.grains.reduce((s,g)=>s+g.amount,0)+this.rocks.reduce((s,r)=>s+r.load,0);
+  return this.packed.volume+(this.grip?.volume??0)+this.stock+this.grains.reduce((s,g)=>s+g.amount,0)+this.rocks.reduce((s,r)=>s+r.load,0);
  }
 }

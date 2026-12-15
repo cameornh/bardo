@@ -2,8 +2,9 @@ import * as T from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {DX,sample} from './model.js';
 import {light,surfaceVS,surfaceFS} from './shaders.js';
-import {makeFrothMap,makeTexture,rocks,shells} from './props.js';
+import {makeTexture,rocks,shells} from './props.js';
 import {makeSurface} from './surface.js';
+import {sandVolumes} from './sand-volume.js';
 import {grains} from './grains.js';
 
 export function makeView(renderer,f,solver,hands){
@@ -23,6 +24,18 @@ export function makeView(renderer,f,solver,hands){
  function pose(n){
   camera.position.fromArray(views[n][0]);controls.target.fromArray(views[n][1]);controls.update();
  }
+ function travel(keys,dt){
+  const forward=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
+  const side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+  if(!forward&&!side)return;
+  const dir=camera.getWorldDirection(new T.Vector3());dir.y=0;dir.normalize();
+  const delta=new T.Vector3(forward*dir.x-side*dir.z,0,forward*dir.z+side*dir.x);
+  delta.normalize().multiplyScalar(dt*(keys.has('ShiftLeft')||keys.has('ShiftRight')?4:1.55));
+  const t=controls.target;
+  delta.x=T.MathUtils.clamp(t.x+delta.x,-4,4)-t.x;
+  delta.z=T.MathUtils.clamp(t.z+delta.z,-3,3)-t.z;
+  t.add(delta);camera.position.add(delta);return true;
+ }
  pose(0);
  const depthCam=new T.OrthographicCamera(-6,6,5, -5,.1,32);
  const sun=new T.Vector3(.85,.68,-.46).normalize();
@@ -31,7 +44,7 @@ export function makeView(renderer,f,solver,hands){
  depth.compareFunction=T.LessEqualCompare;depth.magFilter=depth.minFilter=T.LinearFilter;
  const shadow=new T.WebGLRenderTarget(2048,2048,{depthTexture:depth});
  const uniforms={...solver.uniforms,sun:{value:sun},span:{value:new T.Vector2(f.w,f.d)},
-  grip:{value:new T.Vector4()},frothMap:{value:makeFrothMap()},detail:{value:makeTexture()},clock:{value:0},viewport:{value:new T.Vector2()},
+  grip:{value:new T.Vector4()},detail:{value:makeTexture()},clock:{value:0},viewport:{value:new T.Vector2()},
   stones:{value:hands.rocks.map(()=>new T.Vector3())},
   shadowVP:{value:new T.Matrix4().multiplyMatrices(depthCam.projectionMatrix,depthCam.matrixWorldInverse)},
   shadowDepth:{value:depth}};
@@ -45,13 +58,15 @@ export function makeView(renderer,f,solver,hands){
   vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
   fragmentShader:light+`varying vec3 dir;void main(){gl_FragColor=vec4(sky(normalize(dir)),1.);}`}));
  scene.add(sky);
- const boulders=rocks(scene,uniforms,hands),clams=shells(scene,uniforms,surface.defines);
+ const boulders=rocks(scene,uniforms,hands),clams=shells(scene,uniforms,surface.defines,hands);
+ const volumes=sandVolumes(scene,uniforms,hands);
  const shadeScene=new T.Scene();
- for(const m of [bed,clams,...boulders.meshes]){
+ for(const m of [bed,clams.mesh,...boulders.meshes,...volumes.meshes]){
   const vs=m===bed?'#define SHADOW_PASS\n'+surfaceVS:m.userData.shadowVS??
   'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
   const proxy=new T.Mesh(m.geometry,new T.ShaderMaterial({uniforms:m.material.uniforms,defines:m.material.defines,vertexShader:vs,side:T.DoubleSide,
    fragmentShader:'void main(){gl_FragColor=vec4(1.);}'}));
+  m.userData.proxy=proxy;proxy.visible=m.visible;
   proxy.matrixAutoUpdate=false;proxy.matrix=m.matrix;proxy.frustumCulled=false;shadeScene.add(proxy);
  }
  const updateGrains=grains(scene,uniforms,surface.defines);
@@ -67,15 +82,16 @@ export function makeView(renderer,f,solver,hands){
  }
  resize();
  const cast=new T.Raycaster();
- function pick(x,y,objects=false){
+ function pick(x,y,objects=false,structures=false){
   camera.updateMatrixWorld();
   cast.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera);
-  if(objects){
-   const hit=cast.intersectObjects(boulders.meshes,false)[0];
-   if(hit)return {point:hit.point,rock:hands.rocks[boulders.meshes.indexOf(hit.object)]};
-  }
+  const targets=objects?[...boulders.meshes]:[];
+  if(structures&&volumes.packed.visible)targets.push(volumes.packed);
+  const hit=cast.intersectObjects(targets,false)[0];
+  const solid=hit&&(hit.object===volumes.packed?{point:hit.point,packed:true}:
+   {point:hit.point,rock:hands.rocks[boulders.meshes.indexOf(hit.object)]});
   const {origin,direction}=cast.ray;
-  if(direction.y>=-.01)return null;
+  if(direction.y>=-.01)return solid;
   // Walk toward the first crossing, then bisect to the edited bed.
   const p=new T.Vector3(),test=t=>{
    p.copy(origin).addScaledVector(direction,t);
@@ -84,10 +100,11 @@ export function makeView(renderer,f,solver,hands){
   for(let t=.02;t<17;t+=.03)if(test(t)){
    let lo=t-.03,hi=t;
    for(let k=0;k<8;k++){const mid=(lo+hi)/2;if(test(mid))hi=mid;else lo=mid;}
+   if(hit&&hit.distance<hi)return solid;
    if(Math.abs(p.x)>f.w*.43||Math.abs(p.z)>f.d*.43)return null;
    return {point:p};
   }
-  return null;
+  return solid;
  }
  let shadowTime=-1,renderedTime=-1;
  const previousCamera=new T.Matrix4(),previousBrush=new T.Matrix4();
@@ -106,7 +123,7 @@ export function makeView(renderer,f,solver,hands){
   previousCamera.copy(camera.matrixWorld);previousBrush.copy(brush.matrix);
   brushShown=brush.visible;renderedTime=clock;resized=false;
   if(shadowTime!==clock){
-   boulders.update();updateGrains(hands);surface.update();
+   boulders.update();clams.update();volumes.update();updateGrains(hands);surface.update();
    const h=hands.grip;
    if(h)u.grip.value.set(h.x,h.y-.35*h.r,h.z,h.r);
    else u.grip.value.w=0;
@@ -117,8 +134,8 @@ export function makeView(renderer,f,solver,hands){
   renderer.setRenderTarget(null);renderer.render(scene,camera);
  }
  function dispose(){
-  controls.dispose();surface.dispose();shadow.dispose();uniforms.detail.value.dispose();uniforms.frothMap.value.dispose();
+  controls.dispose();clams.dispose();surface.dispose();shadow.dispose();uniforms.detail.value.dispose();
   for(const group of [scene,shadeScene])group.traverse(m=>{m.geometry?.dispose();m.material?.dispose();});
  }
- return {draw,pose,pick,brush,resize,dispose};
+ return {draw,pose,travel,pick,brush,resize,dispose};
 }

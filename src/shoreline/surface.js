@@ -33,9 +33,12 @@ void main(){
  }
  // Continue the free surface under overhanging rock. Displaced water
  // must not create a bright ring just outside the collision footprint.
- float weight=smoothstep(.001,mix(.42,.035,contact),sum);
- float top=mix(bed,level/max(.00001,sum),weight);
- gl_FragColor=vec4(bed,max(0.,top-bed),foam,pore);
+ // Keep a small signed distance outside the shoreline. Clipping each
+ // texel before filtering turns the wet outline into a staircase.
+ float delta=level/max(.00001,sum)-bed;
+ float reach=mix(.24,.032,contact);
+ float depth=mix(-.0016,delta,smoothstep(.001,reach,sum));
+ gl_FragColor=vec4(bed,depth,foam,pore);
 }`;
 export function makeSurface(renderer,f,uniforms){
  const supported=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float');
@@ -59,6 +62,8 @@ vec4 surfaceAt(vec2 uv){
  vec4 s=texture(soil,uv);
  return vec4(s.x,texture(water,uv).x,s.z,s.y);
  #else
- return texture(surfaceMap,uv);
+ vec4 s=texture(surfaceMap,uv);
+ s.y=max(0.,s.y);
+ return s;
  #endif
 }`;

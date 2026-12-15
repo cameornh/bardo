@@ -1,4 +1,4 @@
-import {DX,DT,CAPACITY,clamp,sample,px,pz} from './model.js';
+import {DX,DT,CAPACITY,clamp,smooth,sample,px,pz} from './model.js';
 
 // Integrate the part of each sand column inside the grip. Open pits can't
 // support overhangs, so every intercepted column settles from its top.
@@ -10,7 +10,12 @@ export function lift(f,x,z,r,rng){
  const slices=[];
  let volume=0,liquid=0,saturation=0;
  for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++){
-  const k=j*f.nx+i,wet=clamp((f.soil[4*k+1]+f.moisture[k])/CAPACITY);
+  const k=j*f.nx+i;
+  const available=Math.max(0,f.soil[4*k+1]+f.moisture[k]);
+  const free=Math.max(0,f.water[4*k]+f.impact[4*k+3]);
+  const surfaceWet=clamp(available/CAPACITY);
+  const wet=surfaceWet+(1-surfaceWet)*Math.max(.32*f.soil[4*k+3],smooth(.0001,.012,free));
+  const start=slices.length;
   let removed=0;
   for(let a=0;a<n;a++)for(let b=0;b<n;b++){
    const u=px(f,i)+DX*((a+.5)/n-.5),v=pz(f,j)+DX*((b+.5)/n-.5);
@@ -24,8 +29,13 @@ export function lift(f,x,z,r,rng){
   }
   if(!removed)continue;
   // Move pore water along with its sediment, bounded by available storage.
-  const depth=removed/(DX*DX),pore=Math.min(.30*depth*wet,wet*CAPACITY);
-  f.edit[k]-=depth;f.moisture[k]-=pore;liquid+=pore*DX*DX;
+  const depth=removed/(DX*DX),capacity=.30*depth;
+  const pore=Math.min(capacity*surfaceWet,available);
+  const absorbed=Math.min(free,Math.max(0,capacity*wet-pore));
+  f.edit[k]-=depth;f.moisture[k]-=pore;
+  if(absorbed){f.impact[4*k+3]-=absorbed;f.impactDirty=true;}
+  liquid+=(pore+absorbed)*DX*DX;
+  for(let a=start;a<slices.length;a++)slices[a].fraction=(pore+absorbed)/depth;
  }
  if(!volume)return null;
  f.dirty=f.moistureDirty=true;
@@ -38,8 +48,11 @@ export function lift(f,x,z,r,rng){
   while(k<slices.length-1&&slices[k].end<at)k++;
   const s=slices[k],jitter=DX/n;
   particles.push({x:s.x+jitter*(rng()-.5),y:s.bottom+(s.top-s.bottom)*rng(),
-   z:s.z+jitter*(rng()-.5),spin:rng()*6.283185,wet:s.wet,amount:volume/count,liquid:liquid/count});
+   z:s.z+jitter*(rng()-.5),spin:rng()*6.283185,wet:s.wet,amount:volume/count,liquid:s.fraction*volume/count});
  }
+ // Preserve the spatial moisture gradient while removing sampling error.
+ const sampled=particles.reduce((total,p)=>total+p.liquid,0);
+ for(const p of particles)p.liquid=sampled>0?p.liquid*liquid/sampled:liquid/count;
  // Deposit the loose, outermost grains over the denser core in the
  // transparent pass. This ordering is independent of the camera.
  const shell=p=>Math.max(Math.hypot(p.x,p.y,p.z),r+p.y);
@@ -52,7 +65,7 @@ export function carry(hand){
  const h=hand.grip,f=hand.f;
  const rock=hand.hit(h.targetX,h.targetZ);
  const bed=sample(f,f.soil,h.targetX,h.targetZ);
- h.ground=rock?rock.y+.91*rock.r:bed;
+ h.ground=Math.max(rock?rock.y+.91*rock.r:bed,h.targetY??bed);
  // A critically damped hand follows the target in world space. Limit both
  // acceleration and speed, so a flick has a finite, reproducible impulse.
  const mass=1580*h.volume+1000*h.liquid;
@@ -75,7 +88,7 @@ export function release(hand){
   const vx=h.vx+speed*(p.x/h.r+.44*Math.cos(p.spin));
   const vz=h.vz+speed*(p.z/h.r+.44*Math.sin(p.spin));
   const vy=h.vy+speed*(hand.rng()-.6);
-  hand.grains.push({...p,x:h.x+p.x,y:h.y+p.y,z:h.z+p.z,vx,vy,vz});
+  hand.grains.push({...p,fromGrip:true,x:h.x+p.x,y:h.y+p.y,z:h.z+p.z,vx,vy,vz});
  }
  hand.grip=null;
 }

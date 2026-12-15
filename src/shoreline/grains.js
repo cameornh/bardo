@@ -14,9 +14,9 @@ export function grains(scene,uniforms,defines){
  for(let i=0;i<count;i++){
   const x=(rng()-.5)*10;
   const width=.053+.25*(.5+.5*Math.cos(7*x+Math.sin(11*x)));
-  const old=rng()<.37+.25*Math.sin(x*4.51);
+  const old=rng()<.21+.13*Math.sin(x*4.51);
   const z=strand(x)+(old?1.67+width*(rng()+rng()-1)+.041*Math.sin(x*14):rng()*4-.5);
-  const size=.0009+.0039*rng()**6;
+  const size=.0008+.0021*rng()**6;
   poses.setXYZW(i,x,.0007,z,0);
   sizes.setXYZW(i,size*1.35,size*.57,size*(.57+.47*rng()),rng());
  }
@@ -47,8 +47,8 @@ export function grains(scene,uniforms,defines){
   // First-order real SH, warm sand bounce below and a cool skylight above.
   vec3 d=normalize(cameraPosition-p);
   vec3 sh=.282095*vec3(3.34,3.37,3.43)+.488603*(d.y*vec3(.16,.21,.33)+d.x*vec3(.17,.13,.075)-d.z*vec3(.13,.14,.15));
-  vec3 color=pose.w<.5?mix(vec3(.21,.156,.1),vec3(1.,.948,.81),smoothstep(.51,.66,sigma.w)):
-   mix(vec3(.898,.791,.612),vec3(.597,.436,.304),pose.w-(carried?3.:1.))*(.76+.51*sigma.w);
+  vec3 color=pose.w<.5?mix(vec3(.356,.28,.18),vec3(1.,.948,.81),smoothstep(.51,.66,sigma.w)):
+   mix(vec3(.898,.791,.612),vec3(.597,.436,.304),pose.w-(carried?3.:1.))*(.81+.34*sigma.w);
   vec3 sc=(shadowVP*vec4(p+vec3(0.,.007,0.),1.)).xyz*.5+.5;
   float lit=texture(shadowDepth,sc);
   if(carried){
@@ -57,7 +57,7 @@ export function grains(scene,uniforms,defines){
    lit*=smoothstep(-.45,.9,dot(n,sun));
   }
   color*=mix(vec3(.47,.55,.66),vec3(1.1,1.04,.98),lit);
-  pigment=vec4(color*sh,alpha*.93);
+  pigment=vec4(color*sh,alpha*.89);
   grainSample=vec3(pose.xz*2.7+q*sigma.x*3.4,pose.w);
  }`,fragmentShader:`varying vec2 q;varying vec4 pigment;varying vec3 grainSample;
  uniform sampler2D detail;
@@ -77,7 +77,7 @@ export function grains(scene,uniforms,defines){
    const size=Math.cbrt(g.amount)*.54;
    for(let i=0;i<9&&j<capacity;i++,j++){
     const a=2.4*i+g.spin,gap=i?size*(1.13+.125*i):0;
-    const t=i ? .115+.015*i:.72;
+    const t=i ? .086+.011*i:(carried ? .26:.52);
     poses.setXYZW(j,x+gap*Math.cos(a),y+gap*Math.cos(3*a),z+gap*Math.sin(a),(carried?3:1)+g.wet);
     sizes.setXYZW(j,size*t,size*t*(1+.19*Math.abs(g.vy??0)),size*t,i?(g.spin*.824+i*.381)%1:.39+.22*((g.spin*2.73)%1));
    }

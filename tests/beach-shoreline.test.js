@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DX,DT,CAPACITY,field,seed,px,pz,sample,scoop,stamp,budget,seaLevel} from '../src/shoreline/model.js';
 import {cpuStep} from '../src/shoreline/reference.js';
+import {moveDebris,backwash} from '../src/shoreline/debris.js';
 import {Hands} from '../src/shoreline/interaction.js';
 
 function close(a,b,tolerance){
@@ -14,8 +15,9 @@ function run(f,n,options={drain:0}){
  for(let i=0;i<n;i++)cpuStep(f,options);
 }
 function healthy(f){
- for(const a of [f.water,f.soil,f.history])assert.ok(a.every(Number.isFinite));
+ for(const a of [f.water,f.soil,f.history,f.layers])assert.ok(a.every(Number.isFinite));
  each(f,k=>{
+  assert.ok(f.layers[k]>=-1e-7&&f.layers[k+1]>=0&&f.layers[k+1]<=1);
   assert.ok(f.water[k]>=0&&f.water[k+3]>=0);
   assert.ok(f.soil[k+1]>=0&&f.soil[k+1]<=CAPACITY+1e-7);
   assert.ok(f.soil[k+2]>=0&&f.soil[k+2]<=1);
@@ -89,7 +91,7 @@ test('a wave fills the example cut, leaves a pool and drains through a lower out
  assert.ok(dry<.1&&peak>3&&held>2&&drained<held*.65);
  // The whole strip can dry even as the pit wets. Count throughflow too.
  assert.ok(foam>.1&&suspended>.0001&&after.loss>0&&after.pore+after.loss>before.pore);
- close(after.liquid+after.loss-after.exchange,before.liquid,1e-5);
+ close(after.liquid+hand.liquidTotal()+after.loss-after.exchange,before.liquid,1e-5);
  close(after.solids+hand.total(),before.solids,1e-5);
  healthy(f);
 });
@@ -265,5 +267,123 @@ test('a front divides around a rock and the two foamy arms rejoin in its lee',()
  run(f,40,options);
  assert.ok(sample(f,f.water,0,0)<.0001);
  assert.ok(sample(f,f.water,0,.36)>.04&&sample(f,f.soil,0,.36,2)>.65);
+ // Compression is local to the join, not a second stripe behind every wave.
+ assert.ok(sample(f,f.layers,0,.36,1)>.8&&sample(f,f.layers,.36,.36,1)<.06);
+ run(f,39,options);
+ assert.ok(sample(f,f.layers,0,.36,1)>.5);
  close(budget(f).liquid,initial.liquid,1e-6);healthy(f);
+});
+
+test('a fresh wash wets a dry scoop immediately and intermediate moisture survives pickup',()=>{
+ const values=[];
+ for(const [pore,depth] of [[.07,0],[.36,0],[.61,0],[0,.12]]){
+  const f=field(32,32),h=new Hands(f);
+  each(f,k=>{f.soil[k+1]=pore*CAPACITY;f.water[k]=depth;});
+  const initial=budget(f),grip=h.grab(0,0,.12);
+  values.push(grip.wet);
+  close(grip.wet,depth?1:pore,1e-6);
+  assert.ok(grip.particles.every(p=>Math.abs(p.wet-grip.wet)<1e-6));
+  run(f,1);
+  close(budget(f).liquid+h.liquidTotal(),initial.liquid,1e-7);
+  close(budget(f).solids+h.total(),initial.solids,1e-7);
+  healthy(f);
+ }
+ assert.ok(values.every((v,i)=>!i||v>values[i-1]));
+});
+
+test('a saturated deposit on a damp mound stores the excess in deeper pores without runoff',()=>{
+ const f=field(39,39);
+ each(f,(k,x,z)=>{f.soil[k]=Math.max(0,.18-.62*Math.hypot(x,z));f.soil[k+1]=.7*CAPACITY;});
+ const initial=budget(f);
+ stamp(f,0,0,.13,.008,.0024);
+ run(f,1);
+ assert.ok(sample(f,f.layers,0,0)>.01);
+ close(budget(f).free,0,1e-9);
+ run(f,160,{drain:1});
+ const b=budget(f);
+ close(b.free,0,1e-9);close(b.liquid+b.loss,initial.liquid+.0024,1e-6);
+ close(b.solids,initial.solids+.008,1e-6);healthy(f);
+});
+
+test('shells and pebbles move in swash but burial arrests motion and reduces rock displacement',()=>{
+ const f=field(80,80),hand=new Hands(f);
+ const rock=hand.rocks[2];
+ hand.rocks=[rock];
+ hand.debris=[hand.debris[0],hand.debris.at(-1)];
+ each(f,k=>{f.water[k]=.055;f.water[k+2]=.047;});
+ for(const [i,o] of hand.debris.entries())Object.assign(o,{x:i*.45,z:0,r:.024,lock:1});
+ moveDebris(hand,.06);
+ const [shell,pebble]=hand.debris;
+ assert.ok(shell.z>pebble.z&&pebble.z>0);
+ hand.packed.support(hand);
+ assert.ok(f.barrier.some(h=>h>0));
+ const mid=[shell.z,pebble.z,rock.y];
+ each(f,k=>{f.soil[k]=.37;});
+ moveDebris(hand,.06);hand.support(rock);
+ assert.deepEqual([shell.z,pebble.z,rock.y],mid);
+ assert.ok(!shell.exposure&&!pebble.exposure&&!rock.hydraulicRadius);
+ hand.packed.support(hand);
+ assert.ok(f.barrier.every(h=>h===0));
+ each(f,k=>{f.soil[k]=0;});
+ moveDebris(hand,.06);hand.support(rock);
+ assert.ok(shell.z>mid[0]&&pebble.z>mid[1]&&rock.exposure>.9);
+});
+
+test('the ebb cuts two narrow flanks and sorts the same sand into a lee ridge',()=>{
+ for(const r of [.032,.24]){
+  const f=field(61,61),o={x:0,z:.24,r,exposure:1};
+  const wash=v=>backwash(f,o,{u:0,v,depth:.036},.5,r>.1);
+  wash(.64);assert.ok(f.edit.every(x=>!x));
+  wash(-.64);
+  assert.ok(Math.max(...f.edit)>.0004&&Math.min(...f.edit)<-.00025);
+  close(f.edit.reduce((n,v)=>n+v,0)*DX*DX,0,1e-9);
+  run(f,4);close(budget(f).solids,0,1e-8);
+ }
+});
+
+test('a carved sand bridge has a dry load path and an open channel, then falls without its piers',()=>{
+ const f=field(48,48),hand=new Hands(f),s=hand.packed;
+ hand.rocks=[];hand.debris=[];
+ hand.stock=.05;hand.stockWater=.008;hand.damp=.55;
+ for(const x of [-.18,.18])for(const y of [.035,.11,.195,.275])s.build(hand,x,y,0,.09);
+ for(const x of [-.1,0,.1])s.build(hand,x,.28,0,.09);
+ assert.ok(s.at(.01,.265,.01)&&!s.at(.01,.12,.01));
+ assert.ok(!f.barrier[24*48+24]&&f.barrier[24*48+28]>.26);
+ assert.equal(hand.grains.length,0);
+ close(hand.total(),.05,1e-9);close(hand.liquidTotal(),.008,1e-9);
+ s.cut(hand,0,.30,0,.079,true);
+ assert.ok(hand.grip.volume>0&&hand.grip.liquid>0);
+ hand.drop();
+ const falling=hand.grains.length;
+ for(const x of [-.18,.18])s.cut(hand,x,.07,0,.18,false);
+ assert.ok(hand.grains.length>falling&&!s.cells.size&&f.barrier.every(v=>!v));
+ for(let n=0;n<90;n++){hand.step();cpuStep(f,{drain:0});}
+ assert.equal(hand.grains.length,0);
+ close(budget(f).solids+hand.total(),.05,1e-7);
+ close(budget(f).liquid+hand.liquidTotal(),.008,1e-7);healthy(f);
+});
+
+test('a flooded packed structure supplies a wet grab and debits real surface water',()=>{
+ const f=field(32,32),hand=new Hands(f);
+ hand.rocks=[];hand.debris=[];hand.stock=.006;
+ hand.packed.build(hand,0,0,0,.095);
+ each(f,k=>{f.water[k]=.15;});
+ const before=budget(f);
+ hand.packed.cut(hand,0,.04,0,.15,true);
+ assert.ok(hand.grip.wet>.98&&hand.grip.liquid>0);
+ run(f,1);
+ close(budget(f).liquid+hand.liquidTotal(),before.liquid,1e-7);
+ close(hand.total(),.006,1e-7);
+});
+
+test('the optional arch fits the stock from the starter cut and leaves an opening',()=>{
+ const f=seed(field()),hand=new Hands(f);
+ hand.basin();
+ const v=hand.total(),moisture=hand.liquidTotal();
+ hand.arch();
+ const base=sample(f,f.soil,.21,1.92);
+ assert.ok(hand.packed.at(.22,base+.31,1.92)&&!hand.packed.at(.22,base+.12,1.92));
+ assert.ok(hand.packed.volume>.015&&hand.stock>.001&&!hand.grains.length);
+ close(hand.total(),v,1e-9);
+ close(hand.liquidTotal(),moisture,1e-9);
 });

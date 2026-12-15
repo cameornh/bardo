@@ -12,11 +12,12 @@ export function random(seed=217){
 }
 export function field(nx=320,nz=240){
  const n=nx*nz,rgba=()=>new Float32Array(n*4);
+ // Layers = deeper pore water, compressed foam and surface heading X/Z.
  // Soil = bed, pore water, foam, sheen. Water = depth, east and inland
  // discharges, suspended solids. History = compaction, wash line, net
  // offshore exchange, drainage + evaporation. Compaction lowers the bed
  // without exporting any grains.
- return {nx,nz,w:nx*DX,d:nz*DX,soil:rgba(),water:rgba(),history:rgba(),flux:rgba(),impact:rgba(),diagonal:new Float32Array(2*n),moisture:new Float32Array(n),edit:new Float32Array(n)};
+ return {nx,nz,w:nx*DX,d:nz*DX,soil:rgba(),water:rgba(),history:rgba(),layers:rgba(),barrier:new Float32Array(n),flux:rgba(),impact:rgba(),diagonal:new Float32Array(2*n),moisture:new Float32Array(n),edit:new Float32Array(n)};
 }
 export const px=(f,i)=>(i+.5-f.nx/2)*DX;
 export const pz=(f,j)=>(j+.5-f.nz/2)*DX;
@@ -53,19 +54,13 @@ export function seed(f){
   const k=4*(i+j*nx),x=px(f,i),z=pz(f,j),bed=profile(x,z),r=z-strand(x);
   const front=.52+.2*Math.sin(2.9*x+1.2)+.12*Math.cos(5*x)-.1*Math.sin(8*x);
   const h=Math.max(0, (.048+.033*Math.cos(2.1*z+.3*x)-.044*Math.cos(1.22*z-1.15)+.011*Math.sin(4*x+z))-bed);
-  const oldWash=1-smooth(1.68,1.78,r+.12*Math.sin(4*x+z*2)+rng()*.05);
-  // Traces of previous run-up. Active swash erases these and writes new
-  // traces to the same field as each subsequent wave retreats.
-  const chop=terrainNoise(x*3.53,2*z),limit=r+.13*Math.sin(4*x+z*2)+.078*chop+.024*terrainNoise(x*12,z*6);
-  const upper=z-.38*strand(x)+.34*terrainNoise(.94*x,1.62*z)+.045*chop;
-  f.history[k+1]=(.77+.56*chop)*Math.exp(-(((limit-1.73)/.062)**2))
-   +.39*Math.exp(-(((limit+.1*Math.cos(2*x)-2.09)/.115)**2))
-   +(.34+.3*chop)*Math.exp(-(((upper-2.47)/.071)**2))
-   +.29*Math.exp(-(((upper+.12*strand(x)-2.66)/.138)**2));
-  const wet=1-smooth(1.02,1.11,r+.17*Math.cos(x*3)+.06*Math.cos(z*6+x*7)+rng()*.035);
+  const oldWash=1-smooth(1.37,1.94,r+.12*Math.sin(4*x+z*2)+rng()*.05);
+  // Prior run-up changes moisture. New mineral sorting comes only from
+  // moving water and grains, never a pre-painted dark contour.
+  const wet=1-smooth(.73,1.34,r+.17*Math.cos(x*3)+.06*Math.cos(z*6+x*7)+rng()*.035);
   const film=1-smooth(.58,.64,r+.08*Math.cos(x*6-z)+rng()*.04);
   soil[k]=bed;
-  soil[k+1]=CAPACITY*clamp(.06+.25*oldWash+.39*wet+.24*film+.1*rng()+smooth(0,.028,h));
+  soil[k+1]=CAPACITY*clamp(.07+.22*oldWash+.31*wet+.17*film+.085*rng()+.17*terrainNoise(x*1.24,z*1.72)+.34*smooth(0,.025,h));
   soil[k+2]=clamp((1-smooth(.06,.153,h))*smooth(0,.02,h)*.81+
    (.14+rng()*.2)*Math.exp(-8*(r-front)**2));
   soil[k+3]=Math.max(film,smooth(0,.009,h));
@@ -109,7 +104,7 @@ export function seaLevel(t,amplitude,pulse=-100){
 export function budget(f){
  let sand=0,free=0,pore=0,silt=0,exchange=0,loss=0;
  for(let k=0;k<f.soil.length;k+=4){
-  sand+=f.soil[k]+f.history[k];pore+=f.soil[k+1];free+=f.water[k];silt+=f.water[k+3];
+  sand+=f.soil[k]+f.history[k];pore+=f.soil[k+1]+f.layers[k];free+=f.water[k];silt+=f.water[k+3];
   exchange+=f.history[k+2];loss+=f.history[k+3];
  }
  const a=DX*DX;

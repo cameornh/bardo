@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {random,strand} from './model.js';
+import {random} from './model.js';
 import {sampleSurface} from './surface.js';
 import {light} from './shaders.js';
 
@@ -26,28 +26,6 @@ export function makeTexture(){
   }
  }
  const t=new T.DataTexture(buf,n,n);
- t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;
- t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipMapLinearFilter;t.needsUpdate=true;return t;
-}
-// Distances to the nearest bubble wall at two scales. The shader advects
-// and distorts the films, with bubbles opening as the simulated foam ages.
-export function makeFrothMap(){
- const n=512,buf=new Uint8Array(n*n*2),rng=random(315);
- for(const [channel,count] of [10,27].entries()){
-  const seeds=Array.from({length:count*count},()=>[rng(),rng()]);
-  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-   const u=i*count/n,v=j*count/n;
-   let first=10,second=10;
-   for(let y=Math.floor(v)-1;y<=Math.floor(v)+1;y++)for(let x=Math.floor(u)-1;x<=Math.floor(u)+1;x++){
-    const s=seeds[(y+count)%count*count+(x+count)%count];
-    const d=(x+s[0]-u)**2+(y+s[1]-v)**2;
-    if(d<first){second=first;first=d;}
-    else if(d<second)second=d;
-   }
-   buf[2*(j*n+i)+channel]=Math.min(255,365*(Math.sqrt(second)-Math.sqrt(first)));
-  }
- }
- const t=new T.DataTexture(buf,n,n,T.RGFormat);
  t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;
  t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipMapLinearFilter;t.needsUpdate=true;return t;
 }
@@ -146,45 +124,95 @@ export function rocks(scene,uniforms,hands){
     u.coats.value[k].set(c.n.x,c.n.y,c.n.z,41*c.amount/(2*Math.PI*r.r**2));
     u.moisture.value[k]=c.wet;
    });
-   uniforms.stones.value[i].set(r.x,r.z,r.r);
+   uniforms.stones.value[i].set(r.x,r.z,Math.max(.0001,r.hydraulicRadius));
   });
  }};
 }
-export function shells(scene,uniforms,defines){
- const rng=random(477),verts=[],index=[],colors=[],anchor=[];
- function shell(x,z,r,az){
-  const a=Math.cos(az),b=Math.sin(az),start=verts.length/3,steps=32,bands=8;
-  const tint=[ [.96,.87,.74],[.65,.5,.41],[.35,.3,.29],[.93,.79,.65],[.94,.9,.845] ][Math.floor(5*rng())];
+export function shells(scene,uniforms,defines,hands){
+ const verts=[],index=[],colors=[],ids=[],objects=hands.debris;
+ const pebbles=new T.IcosahedronGeometry(1,4).attributes.position;
+ objects.forEach(({stone,r,tint},id)=>{
+  if(stone){
+   const k=.22+.4*tint;
+   for(let i=0;i<pebbles.count;i++){
+    const a=pebbles.getX(i),b=pebbles.getY(i),c=pebbles.getZ(i);
+    const f=r*(1+.089*Math.sin(a*4+id)*Math.cos(b*5+2*c));
+    index.push(ids.length);verts.push(a*f,b*f*.68+r*.26,c*f*.76);
+    colors.push(k,k*.915,k*.80);ids.push(id);
+   }
+   return;
+  }
+  const start=ids.length,steps=24,bands=7;
+  const color=[[.96,.87,.74],[.65,.5,.41],[.35,.3,.29],[.93,.79,.65],[.94,.9,.845]][Math.floor(5*tint)];
   for(let j=0;j<=bands;j++)for(let i=0;i<=steps;i++){
    const u=i/steps,v=j/bands,t=(u-.5)*2.3,flute=.5+.5*Math.cos(26*u*Math.PI);
    const dx=Math.sin(t)*v*r*(.84+.04*flute),dz=(Math.cos(t)*v-.5)*r*1.2;
    const h=r*(.035+.29*Math.sin(v*Math.PI)**.76*(1-(2*u-1)**2)+.035*flute*v)+.0015;
-   verts.push(x+a*dx-b*dz,h,z+a*dz+b*dx);anchor.push(x,z);
-   colors.push(...tint.map(c=>c*(.81+.24*flute)*(j===5 ? 0.71:1)));
+   verts.push(dx,h,dz);ids.push(id);
+   colors.push(...color.map(c=>c*(.81+.24*flute)*(j===5 ? .71:1)));
    if(i&&j){const q=start+j*(steps+1)+i;index.push(q-steps-2,q-1,q,q-steps-2,q,q-steps-1);}
   }
- }
- for(let i=0;i<148;i++){
-  const x=(rng()-.5)*10,z=strand(x)+1.55+(rng()-.5)*(rng()<.53 ? 0.38:3.9);
-  shell(x,z,.012+rng()**2*.042,rng()*6.28);
- }
+ });
  const g=new T.BufferGeometry();
- for(const [key,data,size] of [['position',verts,3],['pigment',colors,3],['centerXZ',anchor,2]])g.setAttribute(key,new T.Float32BufferAttribute(data,size));
+ for(const [key,data,size] of [['position',verts,3],['pigment',colors,3],['objectId',ids,1]])g.setAttribute(key,new T.Float32BufferAttribute(data,size));
  g.setIndex(index);
- const vs=`uniform sampler2D soil,water;\n${sampleSurface}\nuniform vec2 span;attribute vec2 centerXZ;attribute vec3 pigment;
+ const poses=new T.DataTexture(new Float32Array(8*objects.length),2,objects.length,T.RGBAFormat,T.FloatType);
+ const vs=`uniform sampler2D soil,water,poses;
+ ${sampleSurface}
+ uniform vec2 span;attribute float objectId;attribute vec3 pigment;
  varying vec3 wp,base;
+ varying float depth,foam;varying vec3 stoneNormal;
  float height(vec2 p){return surfaceAt(.5+p/span).x;}
  void main(){
- vec2 d=position.xz-centerXZ,ex=vec2(.02,0.);
- vec2 slope=vec2(height(centerXZ+ex)-height(centerXZ-ex),height(centerXZ+ex.yx)-height(centerXZ-ex.yx))/.04;
- // Rotate rigid shell fans onto the local tangent when a cut passes below.
+ vec4 pose=texelFetch(poses,ivec2(0,int(objectId)),0);
+ vec4 motion=texelFetch(poses,ivec2(1,int(objectId)),0);
+ vec2 center=pose.xz,ex=vec2(.024,0.);
+ vec2 slope=vec2(height(center+ex)-height(center-ex),height(center+ex.yx)-height(center-ex.yx))/.048;
  vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
  vec3 u=normalize(vec3(1.,slope.x,0.));
- wp=vec3(centerXZ.x,height(centerXZ),centerXZ.y)+u*d.x+cross(u,n)*d.y+n*position.y;
- base=pigment;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;
- const fs=light+`varying vec3 wp,base;void main(){
- vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));if(n.y<0.)n=-n;
- gl_FragColor=vec4(illuminate(base,n,shade(wp,n)),1.);}`;
- const m=new T.Mesh(g,new T.ShaderMaterial({vertexShader:vs,fragmentShader:fs,uniforms,defines,side:T.DoubleSide}));
- m.userData.shadowVS=vs;scene.add(m);return m;
+ float a=pose.w;
+ vec2 d=mat2(cos(a),sin(a),-sin(a),cos(a))*position.xz;
+ wp=pose.xyz+u*d.x+cross(u,n)*d.y+n*(position.y+motion.x*d.y);
+ vec4 s=surfaceAt(.5+wp.xz/span);
+ depth=max(0.,s.x+s.y-wp.y);foam=s.z;
+ base=pigment;
+ vec3 sn=vec3(position.x,(position.y-.002)*1.28,position.z*1.2);
+ vec2 sxz=mat2(cos(a),sin(a),-sin(a),cos(a))*sn.xz;
+ stoneNormal=motion.y>.5?normalize(u*sxz.x+cross(u,n)*sxz.y+n*sn.y):vec3(0.);
+ vec3 projected=wp;
+ #ifndef SHADOW_PASS
+ // Water and beach share one opaque mesh. Draw the submerged part through
+ // a short refracted path only if it is still above the actual sand.
+ if(wp.y>s.x&&s.y>.0002&&depth>0.){
+  vec3 ray=normalize(cameraPosition-wp);
+  projected+=vec3(ray.x*.68,max(.42,ray.y),ray.z*.68)*(depth+.003)/max(.42,ray.y);
+ }
+ #endif
+ gl_Position=projectionMatrix*viewMatrix*vec4(projected,1.);
+ }`;
+ const fs=light+`varying vec3 wp,base;varying float depth,foam;varying vec3 stoneNormal;
+ void main(){
+  vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));if(n.y<0.)n=-n;
+  if(dot(stoneNormal,stoneNormal)>.25){
+   vec4 grit=texture(detail,(wp.xz+wp.y*vec2(.63,.74))*3.4);
+   n=normalize(mix(n,stoneNormal,.77)+.22*(grit.gba-vec3(.5,.15,.5)));
+  }
+  vec3 c=illuminate(base,n,shade(wp,n));
+  float h=sea(wp.xz).x;
+  if(h>.0001&&depth>.0){
+   if(sand(wp.xz).x>wp.y||depth>.22||foam>.67)discard;
+   c=mix(c,vec3(.32,.31,.26),1.-exp(-depth*9.));
+   c=mix(c,vec3(.7,.69,.65),foam*.69);
+  }
+  gl_FragColor=vec4(c,1.);
+ }`;
+ const m=new T.Mesh(g,new T.ShaderMaterial({vertexShader:vs,fragmentShader:fs,uniforms:{...uniforms,poses:{value:poses}},defines,side:T.DoubleSide}));
+ m.frustumCulled=false;m.userData.shadowVS='#define SHADOW_PASS\n'+vs;scene.add(m);
+ let last=-1;
+ return {mesh:m,dispose(){poses.dispose();},update(){
+  if(last===Math.floor(hands.stepIndex/6))return;
+  last=Math.floor(hands.stepIndex/6);
+  objects.forEach((o,i)=>poses.image.data.set([o.x,o.y,o.z,o.angle,.32*Math.sin(o.roll),o.stone?1:0],8*i));
+  poses.needsUpdate=true;
+ }};
 }
