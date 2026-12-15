@@ -35,7 +35,9 @@ export class GroundEditView{
   for(const [c,mesh] of this.meshes)if(!sim?.chunks.has(c.key)||sim.chunks.get(c.key)!==c){
    mesh.removeFromParent();mesh.userData.chunk=null;this.chunkPool.push(mesh);this.meshes.delete(c);
   }
+  this.view.shoreTrial?.grains.update(sim);
   for(const c of sim?.chunks.values()||[]){
+   if(this.view.shoreTrial?.grains.has(c))continue;
    let mesh=this.meshes.get(c);
    if(!mesh){
     mesh=this.chunkPool.pop();

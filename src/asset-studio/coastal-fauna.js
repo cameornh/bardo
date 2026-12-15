@@ -1,3 +1,4 @@
+import {moundHeight} from './shore-trial/support.js';
 import {barrierSpecies,barrierTraits,barrierResidents,terrapinForm} from './barrier-residents.js';
 import {beachTigerBeetle} from './beach-tiger-beetle.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
@@ -58,7 +59,10 @@ export function resolveEffectiveLand(land, physics) {
  proxy._baseLandForSand = base;
  proxy._sandTerrainRef = st;
  const bed=(base.faunaHeight??base.height).bind(base);
- const sample=(x,z)=>bed(x,z)+(st.base?.driftHeight?.(x,z)??0)+(st.version===0?0:st.offset(x,z));
+ const sample=(x,z)=>{
+  const floor=bed(x,z)+(st.base?.driftHeight?.(x,z)??0)+(st.version===0?0:st.offset(x,z));
+  return st.shoreBed?moundHeight(st,x,z,floor):floor;
+ };
  if(!base.faunaHeight||st.version===undefined){
   proxy.height=sample;
   return proxy;
@@ -69,7 +73,7 @@ export function resolveEffectiveLand(land, physics) {
  const edit=new Float64Array(n),drift=new Float64Array(n);
  proxy.height=(x,z)=>{
   const slot=(Math.imul(Math.floor(x*512),73856093)^Math.imul(Math.floor(z*512),19349663))&(n-1);
-  const e=st.version+(base.barrierRevision??0),w=st.base?.version??0;
+  const e=st.version+(base.barrierRevision??0)+(st.shoreBed?.version??0),w=st.base?.version??0;
   if(x===px[slot]&&z===pz[slot]&&edit[slot]===e&&drift[slot]===w)return height[slot];
   const h=sample(x,z);
   px[slot]=x;pz[slot]=z;edit[slot]=e;drift[slot]=w;height[slot]=h;

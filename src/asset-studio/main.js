@@ -74,9 +74,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  // Snapshot harnesses supply their own options. The normal studio uses the live finish.
  let {store,cpuOnly=false,curves=true,sceneUnion=false,patchUnion=session===undefined,painterly=session===undefined,testId=new URLSearchParams(location.search).get('test')}=session??{};
  const live=session===undefined;
- const baseTest=studioTests.find(t=>t.id===testId)||studioTests[0];
+ const shoreTrial=live&&testId==='wetland-shore';
+ const baseTest=studioTests.find(t=>t.id===(shoreTrial?'wetland':testId))||studioTests[0];
  const params=new URLSearchParams(location.search),rawSeed=params.get('seed');
- const test=baseTest.selectSpace?{...baseTest,...baseTest.selectSpace(params.get('space'))}:baseTest;
+ const test=shoreTrial?{...baseTest,name:'Shell Island Beach · Shoreline trial'}:baseTest.selectSpace?{...baseTest,...baseTest.selectSpace(params.get('space'))}:baseTest;
  const seed=test.seed===undefined?undefined:(/^\d{1,10}$/.test(rawSeed)&&Number(rawSeed)<=0xffffffff?Number(rawSeed):test.seed);
  store??=test.create?workbenchStore(test,params.get('ground'),seed,live):new LibraryStore();
  document.title='Asset / material studio';document.body.innerHTML=`<main id="asset-studio">
@@ -196,6 +197,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(live)view.defaultResolution=.85;
  if(test.id==='wetland')view.beachDetail=bindBeachDetail($,view,live);
  if(live)view.resize();
+ if(shoreTrial){
+  const {ShoreTrial}=await import('./shore-trial/index.js');
+  view.shoreTrial=new ShoreTrial(view,$('transect'),cpuOnly||params.has('shoreCPU'));
+ }
  view.streamCanopy=test.id==='wetland'&&typeof Worker!=='undefined'&&params.get('canopy')!=='sync';
  view.coastalCurves=curves&&test.id==='wetland'&&params.get('plants')!=='shared'&&params.get('curves')!=='off';
  const markBrush=new MarkBrush($,view,notice);
@@ -639,6 +644,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    if($('next-squid'))$('next-squid').hidden=key!=='squid';
    const views=land?.transectViewpoints();
    let vp=views?.[key==='school'?'nearshore':key];
+   if(key==='swash'&&view.shoreTrial)vp=view.shoreTrial.pose(land,sea.seaLevel);
    if(['strandlines','lagoon','inlet','overwash'].includes(key))vp=land?.regionalView(key);
    if(views&&['minnows','gnats','drifters','squid','beetle','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key)){
     const {sim,groundContact}=view.garden.fauna;
@@ -780,7 +786,11 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  const groups=[...new Set(MATERIAL_FIELDS.map(f=>f[2]))];$('material-fields').innerHTML=groups.map(group=>`<details ${group==='Appearance'?'open':''}><summary>${group}</summary>${MATERIAL_FIELDS.filter(f=>f[2]===group).map(([key,label,,min,max,step])=>`<label>${label}<input id="studio-mat-${key}" type="number" min="${min}" max="${max}" step="${step}" data-material="${key}"></label>`).join('')}</details>`).join('');
  $('controls').onclick=()=>{const hidden=document.getElementById('asset-studio').classList.toggle('hide-controls');$('controls').textContent=hidden?'Show controls':'Hide controls';$('controls').setAttribute('aria-expanded',String(!hidden));};
  $('mode').onchange=()=>switchMode($('mode').value);$('edit').onclick=()=>switchMode('asset');$('assets').onchange=()=>{resetPhysics();selectedAsset=$('assets').value;if(mode==='world')selectedInstance=library.world.instances.find(i=>i.assetId===selectedAsset)?.id;selectedPart=currentAsset().parts[0].id;time=0;refresh();sync();ensureVisible();if(mode==='asset')view.frameAuthoredAsset(currentAsset());};$('parts').onchange=()=>{selectedPart=$('parts').value;sync();};$('materials').onchange=()=>{selectedMaterial=$('materials').value;syncMaterial();};$('instances').onchange=()=>{selectedInstance=$('instances').value;selectedAsset=currentInstance()?.assetId||selectedAsset;selectedPart=currentAsset().parts[0].id;sync();};$('ground').onchange=()=>{begin();sea.reset();sand.reset();library.world.groundMaterialId=$('ground').value;changed();};
- $('test').value=test.id;
+ if(live){
+  const beach=$('test').querySelector('option[value="wetland"]');
+  beach?.after(new Option('Shell Island Beach · Shoreline trial','wetland-shore'));
+ }
+ $('test').value=shoreTrial?testId:test.id;
  if(typeof __STUDIO_TEST_PAGES__!=='undefined'){
   const pages=document.createElement('select'),link=document.createElement('a');
   pages.id='studio-html-tests';
@@ -813,7 +823,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    writeScreenBlendParams(url.searchParams,view.blendSettings);
    if(choice!=='library')url.searchParams.set('test',choice);
    location.assign(url.href);
-  }catch(e){notice('Could not switch tests: '+e.message);$('test').disabled=false;$('test').value=test.id;}
+  }catch(e){notice('Could not switch tests: '+e.message);$('test').disabled=false;$('test').value=shoreTrial?testId:test.id;}
  };
  if(test.seed!==undefined)$('regrow').onclick=()=>{
   const input=$('garden-seed');
@@ -1182,6 +1192,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
       }};
     }
    }
+   if(shoreTrial&&grabbed&&physics.heldChunk?.material.phase==='granular'){
+    const c=physics.heldChunk;
+    notice((c.cut.volume*1000).toFixed(1)+' L sand · '+Math.round(c.wet*100)+'% wetness'+(sea.held?.length?' · water':''));
+   }
    if(grabbed&&soundMat){
     const moisture=physics.heldDeposit?.wet??physics.heldChunk?.wet;
     gesture.material=soundMat.phase==='granular'&&moisture!=null?{...soundMat,moisture}:soundMat;
@@ -1277,7 +1291,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  refresh();sync();
  if(view.garden&&$('transect')){
   view.garden.reeds.transparency.shareProjection=params.get('plants')==='shared';
-  const requested=params.get('transect'),select=$('transect');
+  const requested=params.get('transect')??(shoreTrial?'swash':null),select=$('transect');
   select.value=Array.from(select.options).some(o=>o.value===requested)?requested:(test.initialTransect??'wildlife');
   select.onchange();
  }else frameWorldTest();

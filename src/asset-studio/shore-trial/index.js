@@ -1,0 +1,90 @@
+import {Vector2} from 'three';
+import {ALONG_DIR_X as ax,ALONG_DIR_Z as az,INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../coastal-climate.js';
+import {makeTexture} from '../../shoreline/props.js';
+import {createFilm,SURVEY,EXTENT,HZ} from './swash.js';
+import {attachFinish,attachStoneFinish,markStones} from './finish.js';
+import {HeldGrains} from './handful.js';
+import {moundHeight,updateMounds,faunaContact} from './support.js';
+import {SurfBands} from './bands.js';
+import {EditPatch} from './patch.js';
+
+export function waterline(land,datum){
+ const d=-land.shoreDistance(0,0);
+ let low=d-32,high=d+32;
+ for(let k=0;k<16;k++){
+  const t=(low+high)/2;
+  if(land.height(t*ix,t*iz)<datum)low=t;else high=t;
+ }
+ return new Vector2(ix*high,iz*high);
+}
+
+export class ShoreTrial{
+ constructor(view,select,cpu){
+  this.view=view;this.markStones=markStones;this.updateMounds=updateMounds;this.grains=new HeldGrains(view);this.patch=new EditPatch();
+  this.film=createFilm(view.renderer,cpu);
+  this.bands=new SurfBands();
+  this.uniforms={surfBands:{value:this.bands.texture},runupField:{value:null},runupCenter:{value:new Vector2()},
+   shoreMinerals:{value:makeTexture()},shoreAmount:{value:1}};
+  this.attached=new WeakSet();
+  select.prepend(new Option('Swash detail','swash'));
+  const label=document.createElement('label'),toggle=document.createElement('input');
+  toggle.type='checkbox';toggle.checked=true;
+  toggle.onchange=()=>{this.uniforms.shoreAmount.value=Number(toggle.checked);};
+  label.append(toggle,' Shoreline finish');
+  const info=document.createElement('small');
+  info.textContent='Swash field · 16 × 16 m · '+this.film.label;
+  select.closest('label').after(label,info);
+ }
+ locate(land,datum){
+  if(this.land===land&&this.barrierRevision===land.barrierRevision)return;
+  this.land=land;this.barrierRevision=land.barrierRevision;
+  this.uniforms.runupCenter.value.copy(waterline(land,datum));
+  this.heights=new Float32Array(SURVEY*SURVEY);
+  this.survey((k,x,z)=>{this.heights[k]=land.height(x,z);});
+  this.tick=undefined;
+ }
+ survey(callback){
+  const {x,y:z}=this.uniforms.runupCenter.value;
+  for(let j=0;j<SURVEY;j++)for(let i=0;i<SURVEY;i++)
+   callback(i+j*SURVEY,x+(i/(SURVEY-1)-.5)*EXTENT,z+(j/(SURVEY-1)-.5)*EXTENT);
+ }
+ pose(land,datum){
+  this.locate(land,datum);
+  const {x,y:z}=this.uniforms.runupCenter.value;
+  return {position:[x+2.17*ix+2.35*ax,datum+1.55,z+2.17*iz+2.35*az],
+   target:[x+.48*ix,datum+.05,z+.48*iz]};
+ }
+ update(){
+  const {garden,sea,oceanView,sand,activePhysics}=this.view;
+  this.locate(garden.land,sea.seaLevel);
+  this.bands.update(oceanView.bands);
+  if(garden.fauna.groundContact===garden.props.contact)
+   garden.fauna.groundContact=faunaContact(garden.props.contact);
+  for(const mat of [garden.terrain,garden.sandPatchTerrain,oceanView.mesh.material,oceanView.breakingGrid.mesh.material]){
+   if(this.attached.has(mat))continue;
+   attachFinish(mat,this.uniforms,mat!==garden.terrain&&mat!==garden.sandPatchTerrain);
+   this.attached.add(mat);
+  }
+  for(const mat of [garden.props.renderMat,garden.props.softMaterial]){
+   if(this.attached.has(mat))continue;
+   attachStoneFinish(mat,this.uniforms);
+   this.attached.add(mat);
+  }
+  const tick=Math.floor(sea.time*HZ);
+  if(tick===this.tick&&sea===this.sea)return;
+  const reset=this.tick===undefined||tick<this.tick||sea!==this.sea||tick-this.tick>HZ;
+  if(reset)this.film.reset();
+  const field=this.film.forcing.image.data,st=activePhysics?.sandTerrain;
+  this.survey((k,x,z)=>{
+   const floor=this.heights[k]+(sand?.driftHeight(x,z)??0)+(st?.version?st.offset(x,z):0);
+   field[4*k]=moundHeight(st,x,z,floor);
+   field[4*k+1]=sea.height(x,z);
+  });
+  const steps=reset?1:tick-this.tick;
+  for(let i=0;i<steps;i++)this.uniforms.runupField.value=this.film.step();
+  this.tick=tick;this.sea=sea;
+ }
+ dispose(){
+  this.grains.update(null);this.film.dispose();this.bands.texture.dispose();this.uniforms.shoreMinerals.value.dispose();
+ }
+}

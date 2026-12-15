@@ -604,6 +604,7 @@ export class WetlandView{
  }
 
  updateSandPatch(sandTerrain,granular){
+  if(this.view.shoreTrial)return this.view.shoreTrial.patch.update(this,granular?sandTerrain:null);
   if(!granular||!sandTerrain?.version){
    if(this.sandPatch.visible)this.sandPatch.visible=false;
    this.uniforms.sandPatchActive.value=false;

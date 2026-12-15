@@ -1503,7 +1503,7 @@ function uploadPropRows(mesh, rows) {
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
   nAttr.setXYZ(idx, e.nx, e.ny, e.nz);
   colAttr.setXYZW(idx, e.r, e.g, e.b, e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
-  ecoAttr.setXY(idx, e.ecoKind ?? 0,0);
+  ecoAttr.setXY(idx, e.ecoKind ?? 0,e.shoreStone?-1:0);
  }
  if (rows.length > 0) {
   for(const name of movingAttributes)g.attributes[name].clearUpdateRanges();
@@ -1988,6 +1988,7 @@ export class CoastalPropsView {
   if (!tile) {
    const [x,z]=key.split(',').map(Number);
    tile = coastalPropsForTile(land, x, z,this.crownsForTile,this.view?.spectralOptics);
+   this.view?.shoreTrial?.markStones(tile);
    this.tiles.set(key, tile);
    for (const g of tile.groups || []) {
     const gKey = key + ':' + g.id;
