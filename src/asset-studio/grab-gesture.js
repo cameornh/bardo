@@ -1,8 +1,19 @@
 import {CircleGeometry,Mesh,MeshBasicMaterial,Scene,Vector3} from 'three';
 import {fixtureDepth,gripDisplayCenter} from './physical-hand.js';
+import {submergedEye} from './coastal-water-column.js';
 
 export const handReach=18,handSizes=[.8,.45,.26,.15,.08];
 export const clampHandDepth=(distance,radius)=>Math.max(radius+.08,Math.min(handReach-radius,distance));
+
+// Determine the medium once at aim time. Wheel adjustment and pickup use the
+// same ray policy even when a wave passes the eye during the gesture.
+export function grabStartsInLiquid(view,sim){
+ const eye=view.camera.position;
+ if(submergedEye(view,eye))return true;
+ if(!sim?.matter?.beds?.size)return false;
+ const column=sim.matter.liquidColumn(sim,eye.x,eye.z);
+ return !!column&&eye.y>=column.bottom&&eye.y<column.top;
+}
 
 // A disk through the middle of the selection volume shares the scene depth buffer.
 export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,setRadius,acquire,release}){
@@ -39,9 +50,10 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
  };
  function aim(e){
   if(!enabled()){clear();return;}
-  const r=radius(),sceneDepth=view.pick(e,{optimized:true,grab:true})?.point.distanceTo(view.camera.position);
-  const limit=Math.min(handReach,sceneDepth??handReach),depth=fixtureDepth(simulation(),view.ray(e,false),limit,4/(view.camera.projectionMatrix.elements[5]*canvas.clientHeight));
-  hand={clientX:e.clientX,clientY:e.clientY,radius:r,distance:clampHandDepth(depth===handReach&&!sceneDepth?2:depth,r),phase:'aim'};
+  const sim=simulation(),ignoreFluids=grabStartsInLiquid(view,sim);
+  const r=radius(),sceneDepth=view.pick(e,{optimized:true,grab:true,ignoreFluids})?.point.distanceTo(view.camera.position);
+  const limit=Math.min(handReach,sceneDepth??handReach),depth=fixtureDepth(sim,view.ray(e,false),limit,4/(view.camera.projectionMatrix.elements[5]*canvas.clientHeight),ignoreFluids);
+  hand={clientX:e.clientX,clientY:e.clientY,radius:r,ignoreFluids,distance:clampHandDepth(depth===handReach&&!sceneDepth?2:depth,r),phase:'aim'};
   id=e.pointerId;
   if(!doc.pointerLockElement)canvas.setPointerCapture(id);
   draw();

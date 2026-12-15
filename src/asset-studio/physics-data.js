@@ -2,6 +2,7 @@
 export const jointDefaults = () => ({parentId:'ground',type:'ball',anchor:[0,0,0],axis:[0,0,1],looseness:8,stiffness:200,damping:8,extensionStiffness:2000,breakForce:50000});
 export const bodyDefaults = () => ({fixed:false});
 export function liquidity(m){return m.liquidity ?? (['liquid','gas'].includes(m.phase)?1:0);}
+export const fluidMaterial=m=>!!m&&(m.phase==='liquid'||m.phase==='gas'||liquidity(m)>=.999);
 export function retention(m){
  const flowing=liquidity(m),strength=m.phase==='granular'?m.cohesion:(m.tensileStrength+m.cohesion);
  return (1-flowing)**2 * m.youngModulus/(m.youngModulus+10000) * strength/(strength+100) * m.adhesion/(m.adhesion+50);

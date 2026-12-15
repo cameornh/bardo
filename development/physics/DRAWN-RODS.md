@@ -81,6 +81,8 @@ The grey aiming disk and white holding disk use the same depth buffer as the bea
 
 In the running Shell Island Beach cord fixture, a 0.15 m grab at the end of the driftwood limb also lifted 3.79 L of beach sand. A separate 0.45 m grab in the swash caught coastal props, 16.6 L of water and sand in one grip. Both cleared their hand state on release. Volumes in the swash depend on the wave phase.
 
+With the eye submerged in Shell Island Beach, the hand aimed through water at a test body 3.09 m away. A 0.15 m radius picked up 14.14 L in open water and the same volume with the test body. The wheel moved the open-water grab from 2.00 to 2.38 m. At the natural pen shell transect the same sphere caught the weathered shell, neighboring turtle grass and pen shells, 11.15 L of water and 2.96 L of seabed sand. Empty offshore tiles, sea-surface crossings, finite liquid deposits and a full water parcel pool have regression coverage.
+
 The material bench shades the bouncy slime using one covariance-projected Gaussian per front-facing shell triangle. The GPU estimates optical thickness from the deformed bounds and combines transmitted scene color, scattered light and a surface reflection. Extreme folds or concavities can depart from the ellipsoid thickness estimate. The paper and foil regression checks inspect compaction, layer intersections, floor clearance, late motion and waking on both time steps. The hand tests include catching a segment or face between nodes, a shared force limit and weak versus strong joints.
 
 Newly excavated sand keeps its volume and shape until release, including when its weight exceeds the hand force. The cut resumes local slumping on release. Existing loose grains caught together keep their relative positions until the hand opens.

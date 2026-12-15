@@ -156,7 +156,7 @@ const DRIFTWOOD_PALETTES = [
 ];
 
 export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=false) {
- if (!land) return {ellipsoids: [], items: []};
+ if (!land) return {ellipsoids: [], items: [], groups: []};
  land=land.depositionHabitat??land;
  const sea = land.climate?.seaLevelOffset ?? 0;
 
@@ -178,7 +178,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
   if (sh < minH) minH = sh;
   if (sh > maxH) maxH = sh;
  }
- if (maxD < -125 || maxH < Math.min(0,sea) - 6.6) return {ellipsoids: [], items: []};
+ if (maxD < -125 || maxH < Math.min(0,sea) - 6.6) return {ellipsoids: [], items: [], groups: []};
 
  const hasNearshore = minD < 2 && minH < -.14;
  const beachReach = land.coastProfile ? 30+land.coastProfile[0] : 28;

@@ -28,6 +28,7 @@ import {reflectedSurfaceClip,waveHeight} from './wave-surface.js';
 import {sculptBackdrop} from './sculpt-backdrop.js';
 import {grainTexture,grainParams,surfaceRelief} from './surface-grain.js';
 import {groundSurface} from './ground-surface.js';
+import {fluidMaterial} from './physics-data.js';
 import {looseKind} from './loose-matter.js';
 import {MatterView,liquidUniforms,usesLiquidOptics} from './matter-view.js';
 import {medium,interfaceOptics} from './water-optics.js';
@@ -493,7 +494,7 @@ export class StudioView{
  attach(instanceId,partId,tool){this.gizmo.detach();if(!['stage','translate','rotate','scale'].includes(tool))return;const group=this.groups.get(this.mode==='asset'?'editor':instanceId);if(!group)return;const obj=this.mode==='asset'?group.children.find(p=>p.userData.partId===partId):group;if(!obj)return;
  if(this.mode==='asset'){obj.matrix.decompose(obj.position,obj.quaternion,obj.scale);}this.gizmo.setMode(tool);this.gizmo.setSpace(this.mode==='asset'?'local':'world');this.gizmo.attach(obj);}
  ray(event,updateScene=true){const rect=this.canvas.getBoundingClientRect();this.pointer.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);if(this.firstPerson)this.pointer.set(0,0);this.camera.updateMatrixWorld();if(updateScene){this.scene.updateMatrixWorld(true);this.assetScene.updateMatrixWorld(true);}this.raycaster.setFromCamera(this.pointer,this.camera);return this.raycaster.ray;}
- pick(event,{optimized=this.fastPicking===true,marks=true,identify=false,grab=false}={}){const ray=this.ray(event);let nearest=null;const local=new THREE.Ray(),inverse=new THREE.Matrix4(),p=new THREE.Vector3(),normal=new THREE.Vector3(),delta=new THREE.Vector3(),worldScratch=new THREE.Vector3(),bounds=new THREE.Sphere();for(const group of this.groups.values())for(const part of group.children){if(!group.visible||!part.visible)continue;const mesh=part.children[0];
+ pick(event,{optimized=this.fastPicking===true,marks=true,identify=false,grab=false,ignoreFluids=false}={}){const ray=this.ray(event);let nearest=null;const local=new THREE.Ray(),inverse=new THREE.Matrix4(),p=new THREE.Vector3(),normal=new THREE.Vector3(),delta=new THREE.Vector3(),worldScratch=new THREE.Vector3(),bounds=new THREE.Sphere();for(const group of this.groups.values())for(const part of group.children){if(!group.visible||!part.visible)continue;const mesh=part.children[0];
  if(mesh?.userData.polished){
   const {shape,material}=mesh.userData.polished,optic=transformedOptic(shape,part.matrixWorld);
   const hit=opticalHit(optic,ray.origin,ray.direction);
@@ -503,13 +504,18 @@ export class StudioView{
  if(mesh?.userData.implicit){const hit=intersectImplicit(ray,mesh);if(hit){const distance=ray.origin.distanceTo(hit.point);
   if(!nearest||distance<nearest.distance)nearest={...hit,materialId:part.userData.stampMaterial,distance,partId:part.userData.partId,instanceId:group.userData.instanceId,assetId:group.userData.assetId};}continue;}
  const key=group.userData.assetId+':'+part.userData.partId,s=this.surfaces.get(key);if(!s)continue;inverse.copy(part.matrixWorld).invert();local.copy(ray).applyMatrix4(inverse);const tolerance=s.spacing*1.25;const moving=this.activePhysics?.matter.parts;if(optimized){const geometry=this.cache.get(key);if(geometry?.boundingSphere){bounds.copy(geometry.boundingSphere);bounds.radius+=tolerance;if(!local.intersectsSphere(bounds))continue;}}
- for(let i=0;i<s.positions.length;i+=3){if(moving?.has(group.userData.instanceId+':'+part.userData.partId+'/'+s.materials[i/3]))continue;p.fromArray(s.positions,i);const t=(optimized?delta.copy(p):p.clone()).sub(local.origin).dot(local.direction);if(t<0||local.distanceSqToPoint(p)>tolerance*tolerance)continue;const world=(optimized?worldScratch.copy(p):p.clone()).applyMatrix4(part.matrixWorld),distance=world.distanceTo(ray.origin);if(nearest&&distance>=nearest.distance)continue;normal.fromArray(s.normals,i).applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(part.matrixWorld));nearest={point:world.clone(),normal:normal.clone(),distance,partId:part.userData.partId,instanceId:group.userData.instanceId,localPoint:p.clone(),materialId:s.materials[i/3],assetId:group.userData.assetId};}}
+ for(let i=0;i<s.positions.length;i+=3){const materialId=s.materials[i/3];
+  if(moving?.has(group.userData.instanceId+':'+part.userData.partId+'/'+materialId))continue;
+  p.fromArray(s.positions,i);const t=(optimized?delta.copy(p):p.clone()).sub(local.origin).dot(local.direction);if(t<0||local.distanceSqToPoint(p)>tolerance*tolerance)continue;const world=(optimized?worldScratch.copy(p):p.clone()).applyMatrix4(part.matrixWorld),distance=world.distanceTo(ray.origin);
+  if(nearest&&distance>=nearest.distance)continue;
+  if(ignoreFluids&&fluidMaterial(this.library.materials[this.materialIndices.get(materialId)]))continue;
+  normal.fromArray(s.normals,i).applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(part.matrixWorld));nearest={point:world.clone(),normal:normal.clone(),distance,partId:part.userData.partId,instanceId:group.userData.instanceId,localPoint:p.clone(),materialId,assetId:group.userData.assetId};}}
  if(this.garden){nearest=this.garden.reeds.pick(ray,nearest,this.activePhysics,marks);nearest=this.garden.props.pick(ray,nearest,grab);const fauna=this.garden.fauna;
   nearest=identify?fauna.hover.pick(ray,fauna.ellipsoids,nearest,2/(this.camera.projectionMatrix.elements[5]*this.canvas.clientHeight)):fauna.pick(ray,nearest);
  }
  if(marks&&this.paintView?.batches.length)nearest=this.paintView.pick(ray,nearest);
  nearest=this.sectionView?.pick(this.raycaster,nearest)??nearest;
- for(const d of this.sea?.drops??[]){
+ if(!ignoreFluids)for(const d of this.sea?.drops??[]){
   if(d.held||d.crest)continue;
   bounds.center.set(d.x,d.y,d.z);bounds.radius=d.r;
   if(!ray.intersectSphere(bounds,p))continue;
@@ -519,21 +525,27 @@ export class StudioView{
  for(const [chunk,mesh] of this.groundEdits?.meshes||[]){
   const hit=this.raycaster.intersectObject(mesh,false)[0];if(hit&&(!nearest||hit.distance<nearest.distance))nearest={...hit,chunk};
  }
- for(const [looseGroup,group] of this.activePhysics?.matter.parts||[])for(const packet of group.packets){
-  const hit=ray.intersectSphere(new THREE.Sphere(packet.position,packet.radius*1.25),new THREE.Vector3());if(!hit)continue;
-  const dist=hit.distanceTo(ray.origin);if(!nearest||dist<nearest.distance){const [instanceId,partId]=group.key.split(':');nearest={point:hit,distance:dist,normal:hit.clone().sub(packet.position).normalize(),instanceId,partId,assetId:this.groups.get(instanceId)?.userData.assetId,loose:true,looseGroup,looseKey:group.key};}
+ for(const [looseGroup,group] of this.activePhysics?.matter.parts||[]){
+  if(ignoreFluids&&fluidMaterial(group.material))continue;
+  for(const packet of group.packets){
+   const hit=ray.intersectSphere(new THREE.Sphere(packet.position,packet.radius*1.25),new THREE.Vector3());if(!hit)continue;
+   const dist=hit.distanceTo(ray.origin);if(!nearest||dist<nearest.distance){const [instanceId,partId]=group.key.split(':');nearest={point:hit,distance:dist,normal:hit.clone().sub(packet.position).normalize(),instanceId,partId,assetId:this.groups.get(instanceId)?.userData.assetId,loose:true,looseGroup,looseKey:group.key};}
+  }
  }
  for(const mesh of this.matterView?.beds.values()||[]){
+  if(ignoreFluids&&mesh.bed.liquid)continue;
   const hits=[];mesh.raycast(this.raycaster,hits);
   for(const hit of hits){if(nearest&&nearest.distance<=hit.distance)continue;const owner=mesh.ownerAt(hit.point);if(!owner)continue;
    const [instanceId,partId]=owner.split(':');nearest={point:hit.point,distance:hit.distance,normal:hit.face.normal,instanceId,partId,assetId:this.groups.get(instanceId)?.userData.assetId,loose:true,looseKey:owner,bedMaterial:mesh.bed.material.id};}
  }
- const ground=this.sea||this.sand||this.activePhysics?.cuts?.nodes.size?this.waterHit(ray):ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3());if(ground&&(!nearest||ground.distanceTo(ray.origin)<nearest.distance))nearest={point:ground,normal:new THREE.Vector3(0,1,0),distance:ground.distanceTo(ray.origin),ground:true};
+ const oceanOnly=this.sea&&!this.sand&&!this.activePhysics?.sandTerrain;
+ const ground=ignoreFluids&&oceanOnly?null:this.waterHit(ray);
+ if(ground&&(!nearest||ground.distanceTo(ray.origin)<nearest.distance))nearest={point:ground,normal:new THREE.Vector3(0,1,0),distance:ground.distanceTo(ray.origin),ground:true};
  if(identify&&this.garden&&nearest?.instanceId){
   const link=this.garden.fauna.sim.placedLinks.find(a=>a.id===nearest.instanceId);
   if(link)nearest={...nearest,animal:link,propLabel:[this.library.assets.find(a=>a.id===link.assetId)?.name??link.speciesId,link.stateLabel||link.state].filter(Boolean).join(' · ')};
  }
- if(this.garden&&!nearest?.animal&&!(grab&&nearest?.propGroup)){
+ if(!ignoreFluids&&this.garden&&!nearest?.animal&&!(grab&&nearest?.propGroup)){
   const point=firstSurfaceHit(ray,(x,z)=>this.sea.height(x,z),nearest?.distance??this.camera.far,6);
   if(point&&(!nearest||point.distanceTo(ray.origin)<nearest.distance)&&(this.activePhysics?.sandTerrain??this.sand).height(point.x,point.z)<point.y)
    nearest={point,ground:true,pond:true,normal:new THREE.Vector3(0,1,0),distance:point.distanceTo(ray.origin)};

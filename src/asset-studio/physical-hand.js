@@ -1,4 +1,5 @@
 import {Line3,Quaternion,Sphere,Triangle,Vector3} from 'three';
+import {fluidMaterial} from './physics-data.js';
 import {recordLoad} from './fracture.js';
 import {nearestRegion} from './fracture-grid.js';
 
@@ -15,9 +16,11 @@ function faces(sim,visit){
   }
  }
 }
-export function fixtureDepth(sim,ray,limit,pixelAngle=0){
+const solidGrabCollider=collider=>!fluidMaterial(collider.soundMaterial);
+export function fixtureDepth(sim,ray,limit,pixelAngle=0,ignoreFluids=false){
  if(!sim)return limit;
- const rigid=sim.R&&sim.world.castRay(new sim.R.Ray(ray.origin,ray.direction),limit,true);
+ const rigid=sim.R&&sim.world.castRay(new sim.R.Ray(ray.origin,ray.direction),limit,true,
+  undefined,undefined,undefined,undefined,ignoreFluids?solidGrabCollider:undefined);
  if(rigid)limit=Math.min(limit,rigid.timeOfImpact);
  for(const rod of sim.paintedHinges.rodWorld?.rods??[]){
   for(const [i,e] of rod.edges.entries()){

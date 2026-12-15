@@ -1073,7 +1073,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    }
    dropSphere();return;
   }
-  let hit=view.pick(e,{optimized:true,grab:tool==='lift'});
+  let hit=view.pick(e,{optimized:true,grab:tool==='lift',ignoreFluids:!!aimPoint&&e.ignoreFluids});
   if(aimPoint&&(!hit||hit.point.distanceTo(aimPoint)>e.radius))hit={point:aimPoint};
   if(!hit)return;
   const point=aimPoint??hit.point,force=Number($('impact').value),radius=aimPoint?e.radius:Number($('grab-radius').value);
@@ -1120,7 +1120,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
         floor=Math.max(floor,physics.matter.groundHeight(physics,p.x+offset.x,p.z+offset.z)-offset.y-(st.g.seat??0));
        for(const {animal,offset} of garden?.fauna?.hand??[])
         floor=Math.max(floor,physics.matter.groundHeight(physics,p.x+offset.x,p.z+offset.z)-offset.y+(animal.height??0)*.45);
-       if(sea.held?.length)floor=Math.max(floor,physics.matter.groundHeight(physics,p.x,p.z));
+       if(sea.held?.length&&!physics.sea)floor=Math.max(floor,physics.matter.groundHeight(physics,p.x,p.z));
        return floor;
       },
       move:(p,v)=>{

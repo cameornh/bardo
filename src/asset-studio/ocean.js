@@ -333,7 +333,12 @@ export class WindSea {
    const volume=Math.PI*(top-bottom)*(radius*radius-(top*top+top*bottom+bottom*bottom)/3);
    const y=(bottom+top)/2;
    const drop={x,y:point.y+y,z,r:Math.cbrt(3*volume/(4*Math.PI)),vx:0,vy:0,vz:0,held:true};
-   if(!this.appendDrop(drop))break;
+   if(!this.appendDrop(drop)){
+    // All parcel slots are held. Combine two with the same source deficit
+    // so the hand can still withdraw the whole intersected water volume.
+    if(!this.mergeHeldDrops())break;
+    this.appendDrop(drop);
+   }
    if(!scoop){
     if(!this.held){this.held=[];this.grip={x:point.x,y:point.y,z:point.z,t:this.time,vx:0,vy:0,vz:0};}
     scoop=this.ripple(point.x,point.z,0,true);
@@ -348,6 +353,25 @@ export class WindSea {
   // sampled water column. Its integrated deficit still equals the held volume.
   scoop.initialWidth2=Math.max(.44**2,3*removed/(Math.PI*Math.min(radius,maxDepth)));
   return true;
+ }
+ mergeHeldDrops(){
+  const sources=new Map();
+  for(const [i,entry] of (this.held??[]).entries()){
+   const d=entry.drop,source=this.ripples.includes(d.scoop)?d.scoop:null;
+   const other=sources.get(source);
+   if(!other){sources.set(source,entry);continue;}
+   const kept=other.drop,combined=kept.r**3+d.r**3,share=d.r**3/combined;
+   // An expired surface depression no longer contributes a visible deficit.
+   if(!source){this.returnDrop(kept);this.returnDrop(d);}
+   for(const [index,axis] of ['x','y','z'].entries()){
+    kept[axis]+=(d[axis]-kept[axis])*share;
+    other.offset[index]+=(entry.offset[index]-other.offset[index])*share;
+   }
+   kept.r=Math.cbrt(combined);
+   this.held.splice(i,1);this.drops.splice(this.drops.indexOf(d),1);
+   return true;
+  }
+  return false;
  }
  grabDrops(point,radius){
   const candidates=this.drops.filter(d=>!d.held&&!d.crest&&Math.hypot(d.x-point.x,d.y-point.y,d.z-point.z)<radius+d.r);
