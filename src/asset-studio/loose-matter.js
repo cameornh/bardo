@@ -127,8 +127,9 @@ export class LooseMatter{
   if(depth<.001)return null;
   return {top:bottom+depth,bottom,density:densityMass/depth,material};
  }
+ substrateHeight(sim,x,z){return (sim.sandTerrain?.height(x,z)??sim.sand?.height(x,z)??0)+(sim.cuts?.offset(x,z)||0);}
  groundHeight(sim,x,z){
-  let y=(sim.sandTerrain?.height(x,z)??sim.sand?.height(x,z)??0)+(sim.cuts?.offset(x,z)||0);
+  let y=this.substrateHeight(sim,x,z);
   for(const bed of this.beds.values())if(!bed.liquid)y+=bed.sample(x,z);
   return y;
  }

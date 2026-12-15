@@ -4,8 +4,8 @@ import {Box3,Vector3} from 'three';
 import {CELL,chunkPackets,impactResponse} from './ground-tools.js';
 import {looseKind} from './loose-matter.js';
 
-function excavate(sim,point,depth,radius){
- const cut=radius?sphereScoop(sim,point,radius):(sim.sandTerrain??sim.cuts).extract(point.x,point.z,depth,(x,z)=>sim.matter.groundHeight(sim,x,z));
+function excavate(sim,point,depth,radius,height){
+ const cut=radius?sphereScoop(sim,point,radius,height):(sim.sandTerrain??sim.cuts).extract(point.x,point.z,depth,(x,z)=>sim.matter.groundHeight(sim,x,z));
  if(!cut)return null;
  if(!radius&&sim.groundMaterial.phase==='gas'){
   const n=sim.cuts.node(cut.top.x,cut.top.z);n.depth-=depth;n.elastic+=depth;
@@ -25,7 +25,7 @@ function updateGroundContacts(sim){
  if(sim.flatFloor){sim.world.removeCollider(sim.flatFloor,true);sim.flatFloor=null;}
  sim.dunes.next=0;sim.dunes.update(sim);
 }
-export function liftGround(sim,point,radius){
+export function liftGround(sim,point,radius,height){
  const m=sim.groundMaterial,loose=looseKind(m)===1||m.phase==='gas';
  const terrain=sim.sandTerrain?.base?.landscape;
  const shoreWet=sim.pondSea?Math.max(0,Math.min(1,1-(point.y-sim.pondSea.height(point.x,point.z))/.65)):0;
@@ -35,7 +35,7 @@ export function liftGround(sim,point,radius){
  const damp=radius&&m.phase==='granular'&&wet>.001;
  const count=damp?Math.max(8,Math.min(18,Math.round(8+radius*12))):(sim.sandTerrain?8:18);
  if(sim.heldChunk||sim.heldDeposit||sim.chunks.size>=32||loose&&sim.matter.activeCount+count>768)return false;
- const c=excavate(sim,point,.32,radius);if(!c)return false;
+ const c=excavate(sim,point,.32,radius,height);if(!c)return false;
  const key='ground-'+(++sim.chunkSerial),R=sim.R;
  if(damp&&!sim.sphereGrip?.bounded){
   const packets=dampPackets(c,m,count);

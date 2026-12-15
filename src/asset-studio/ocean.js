@@ -112,7 +112,7 @@ export class SpectralBand {
 export const MAX_PARCELS=96;
 export function scoopProfile(r,time){
  // A spreading depression of fixed integral. Its deficit decreases as the lifted water returns.
- const width2=.44**2+.8*(time-r.t)**2;
+ const width2=(r.initialWidth2??.44**2)+.8*(time-r.t)**2;
  return {width2,depth:3*r.volume/(Math.PI*width2)};
 }
 export class WindSea {
@@ -315,6 +315,39 @@ export class WindSea {
    drop.scoop=scoop;scoop.volume+=4*Math.PI*drop.r**3/3;
    this.held.push({drop,offset});this.appendDrop(drop);
   }
+ }
+ // Integrate ten horizontal slices of the actual grab sphere. On level beds
+ // and water the slice volumes are exact, including a thin cap or a submerged hand.
+ // One horizontal sample per slice follows local variations in the shore and waves.
+ liftSphere(point,radius,bedHeight){
+  let scoop,removed=0,maxDepth=0;
+  const slices=10;
+  for(let i=0;i<slices;i++){
+   const lo=radius*(2*i/slices-1),hi=radius*(2*(i+1)/slices-1);
+   const angle=i*2.39996323;
+   const radial=Math.sqrt(((i*.618034+.5)%1)*(radius*radius-Math.max(lo*lo,hi*hi)));
+   const dx=Math.cos(angle)*radial,dz=Math.sin(angle)*radial,x=point.x+dx,z=point.z+dz;
+   const bed=bedHeight?.(x,z)??-Infinity,surface=this.height(x,z);
+   const bottom=Math.max(lo,bed-point.y),top=Math.min(hi,surface-point.y);
+   if(top<=bottom)continue;
+   const volume=Math.PI*(top-bottom)*(radius*radius-(top*top+top*bottom+bottom*bottom)/3);
+   const y=(bottom+top)/2;
+   const drop={x,y:point.y+y,z,r:Math.cbrt(3*volume/(4*Math.PI)),vx:0,vy:0,vz:0,held:true};
+   if(!this.appendDrop(drop))break;
+   if(!scoop){
+    if(!this.held){this.held=[];this.grip={x:point.x,y:point.y,z:point.z,t:this.time,vx:0,vy:0,vz:0};}
+    scoop=this.ripple(point.x,point.z,0,true);
+   }
+   this.held.push({drop,offset:[dx,y,dz]});drop.scoop=scoop;
+   removed+=volume;maxDepth=Math.max(maxDepth,surface-bed);
+  }
+  if(!scoop)return false;
+  // All columns sample the surface before applying this withdrawal.
+  scoop.volume=removed;
+  // Spread a large withdrawal across enough surface area to fit in the
+  // sampled water column. Its integrated deficit still equals the held volume.
+  scoop.initialWidth2=Math.max(.44**2,3*removed/(Math.PI*Math.min(radius,maxDepth)));
+  return true;
  }
  grabDrops(point,radius){
   const candidates=this.drops.filter(d=>!d.held&&!d.crest&&Math.hypot(d.x-point.x,d.y-point.y,d.z-point.z)<radius+d.r);

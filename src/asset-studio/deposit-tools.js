@@ -6,7 +6,29 @@ import {BED_CELL} from './material-bed.js';
 import {activeMass,phaseState,surfaceState} from './material-reactions.js';
 import {takeDeposit} from './deposit-heat.js';
 
-export function disturbDeposit(sim,bed,point,force=null,radius=1.65*BED_CELL){
+// On a live sphere grab, integrate the portion of each finite deposit cell
+// inside the sphere. Subcell samples also cover grips smaller than one bed cell.
+function clippedDeposit(cell,point,radius,bottom,bed){
+ const position=new Vector3();
+ let volume=0;
+ const cellX=cell.x*BED_CELL,cellZ=cell.z*BED_CELL,step=BED_CELL/4;
+ for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+  const x=cellX+(i-1.5)*step,z=cellZ+(j-1.5)*step;
+  const q=radius**2-(point.x-x)**2-(point.z-z)**2;
+  if(q<=0)continue;
+  const dy=Math.sqrt(q),lo=Math.max(point.y-dy,bottom),hi=Math.min(point.y+dy,bottom+cell.h);
+  if(lo>=hi)continue;
+  const v=(hi-lo)*step**2;
+  position.x+=x*v;position.y+=(hi+lo)*.5*v;position.z+=z*v;volume+=v;
+ }
+ if(!volume)return null;
+ position.divideScalar(volume);
+ if(bed.liquid)volume*=cell.thermal?.melt??1;
+ if(volume<1e-7)return null;
+ return {position,volume,radius:.87*Math.cbrt(3*volume/(4*Math.PI)),material:bed.material,owner:cell.owner,gripOffset:position.clone().sub(point)};
+}
+
+export function disturbDeposit(sim,bed,point,force=null,radius=1.65*BED_CELL,layerBottom=null){
  if(!bed||sim.heldDeposit||sim.heldChunk)return false;
  const m=bed.material,area=BED_CELL**2,extent=Math.ceil(radius/BED_CELL);
  const i=Math.round(point.x/BED_CELL),j=Math.round(point.z/BED_CELL),samples=[];
@@ -14,6 +36,11 @@ export function disturbDeposit(sim,bed,point,force=null,radius=1.65*BED_CELL){
  for(let x=i-extent;x<=i+extent;x++)for(let z=j-extent;z<=j+extent;z++){
   const cell=bed.at(x,z);
   if(!cell?.h)continue;
+  if(layerBottom){
+   const packet=clippedDeposit(cell,point,radius,layerBottom(x,z),bed);
+   if(packet){samples.push({cell,packet});total+=packet.volume;}
+   continue;
+  }
   const dx=x*BED_CELL-point.x,dz=z*BED_CELL-point.z;
   const weight=Math.max(0,1-(dx*dx+dz*dz)/radius**2);
   const mobile=bed.liquid?(cell.thermal?.melt??1):1;
@@ -42,7 +69,16 @@ export function disturbDeposit(sim,bed,point,force=null,radius=1.65*BED_CELL){
  Object.assign(state,phaseState(m,state.h),{group,radius:Math.cbrt(total)*.4});
  group.thermal=state;sim.materialWorld.loose.set(key,state);bed.version++;
  if(samples.some(s=>s.cell.thermal&&s.cell.thermal===sim.materialWorld.probe))sim.materialWorld.probe=state;
- if(force===null){
+ if(layerBottom){
+  const grip=sim.sphereGrip;
+  for(const packet of group.packets){
+   const body=packet.body,mass=body.mass();
+   packet.sphereHeld=true;grip.packets.push(packet);
+   grip.items.push({body,mass,local:new Vector3(),offset:packet.gripOffset});
+   grip.mass+=mass;
+  }
+  bindHeldGrains(sim,group.packets);
+ }else if(force===null){
   group.grip={target:point.clone()};sim.heldDeposit=group;bindHeldGrains(sim,group.packets);
  }else{
   const speed=Math.min(4,force*.045/(total*m.density));

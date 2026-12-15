@@ -3,9 +3,8 @@ import {CELL,MAX_CUTS} from './ground-tools.js';
 
 // Integrate a clipped sphere on a polar mesh. The same prisms supply the
 // removed volume, the handheld mesh and the spatial distribution of loose grains.
-export function sphereScoop(sim,point,radius){
+export function sphereScoop(sim,point,radius,height=(x,z)=>sim.matter.groundHeight(sim,x,z)){
  const tris=[],nodes=new Map(),samples=[],rings=[],center=point.clone(),sides=16,bands=5;
- const height=(x,z)=>sim.matter.groundHeight(sim,x,z);
  function vertex(dx,dz,span){
   const top=Math.max(-span,Math.min(span,height(point.x+dx,point.z+dz)-point.y));
   return [new Vector3(dx,top,dz),new Vector3(dx,-span,dz)];

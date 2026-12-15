@@ -1,5 +1,6 @@
 import {bindGrabGesture,handReach} from './grab-gesture.js';
 import {physicalGrip} from './physical-hand.js';
+import {grabBulkMaterials} from './bulk-grip.js';
 import {stormRecord} from './barrier-geology.js';
 import {installIslandFinishes,installSpectralPresets} from './spectral-presets.js';
 import {finishes} from './spectral-optics.js';
@@ -1093,17 +1094,20 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    let grabbed=(aimPoint?physicalGrip:grabBodies)(physics,point,radius,hit);
    if(view.garden?.props?.beginGrab?.(point,radius,hit.propGroup))grabbed++;
    if(view.garden?.fauna?.beginGrab?.(point,radius))grabbed++;
-   const scoop=!aimPoint||!grabbed;
-   if(scoop&&hit.bedMaterial){if(disturbDeposit(physics,physics.matter.beds.get(hit.bedMaterial),point,null,radius))grabbed++;}
-   const bed=physics.matter.groundHeight(physics,point.x,point.z);
-   if(view.sea){
-    const water=sea.height(point.x,point.z),dy=water-point.y;
-    if(scoop&&((surfaceWater&&!aimPoint)||Math.abs(dy)<radius)&&(!view.garden||bed<water)){
-     sea.lift(point.x,point.z,Math.sqrt(Math.max(.001,radius*radius-dy*dy)));grabbed++;
+   if(aimPoint){
+    if(grabBulkMaterials(physics,view.sea,point,radius))grabbed++;
+   }else{
+    if(hit.bedMaterial&&disturbDeposit(physics,physics.matter.beds.get(hit.bedMaterial),point,null,radius))grabbed++;
+    const bed=physics.matter.groundHeight(physics,point.x,point.z);
+    if(view.sea){
+     const water=sea.height(point.x,point.z),dy=water-point.y;
+     if((surfaceWater||Math.abs(dy)<radius)&&(!view.garden||bed<water)){
+      sea.lift(point.x,point.z,Math.sqrt(Math.max(.001,radius*radius-dy*dy)));grabbed++;
+     }
+     if(sea.grabDrops(point,radius))grabbed++;
     }
-    if(sea.grabDrops(point,radius))grabbed++;
+    if(!hit.bedMaterial&&(!view.sea||view.garden)&&Math.abs(point.y-bed)<radius&&liftGround(physics,point,radius))grabbed++;
    }
-   if(scoop&&!hit.bedMaterial&&(!view.sea||view.garden)&&Math.abs(point.y-bed)<radius&&liftGround(physics,point,radius))grabbed++;
    if(grabbed&&aimPoint){
     const grip=physics.sphereGrip,garden=view.garden;
     const carried=heldMass(physics,sea,garden,view.waterMaterial?.density??1000);
