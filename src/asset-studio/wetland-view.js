@@ -1,4 +1,5 @@
 import {CoastalStars} from './coastal-stars.js';
+import {UpperSky} from './upper-sky.js';
 import {coastalGroundAxis,sampleSandPchip,PATCH_SUBDIVISIONS} from './coastal-ground-contact.js';
 import {CoastalCloudVolume,aerialVeilGLSL,cloudShadowGLSL,cloudSkyGLSL} from './coastal-clouds.js';
 import * as T from 'three';
@@ -227,7 +228,8 @@ export class WetlandView{
    this.sky.material.defines={...this.sky.material.defines,ISLAND_HORIZON:1};
    if(view.oceanView?.uniforms?.islandHorizon)view.oceanView.uniforms.islandHorizon.value=true;
   }
-  this.starlight=new CoastalStars(this.sky,this.skyUniforms,view.spectralOptics);
+  this.starlight=new CoastalStars(this.sky,this.skyUniforms,view.spectralOptics,!!view.upperSky);
+  if(view.upperSky)this.upperSky=new UpperSky(this.sky.material,view.upperSky);
   this.sky.renderOrder=-1000;
   this.sky.frustumCulled=false;
   this.sky.visible=false;
@@ -662,6 +664,7 @@ export class WetlandView{
    w.step(dt,this.land.climate,wind,1);
   }
   this.starlight.u.seconds.value=simClock;
+  this.upperSky?.update(this,simClock,wind,view.camera.position.y);
   this.skyUniforms.cloudDrift.value.set(w.cloudDriftX,w.cloudDriftZ);
   const flash=w.storm?.frame?.light??w.lightningFlash;
   if(w.storm?.frame){

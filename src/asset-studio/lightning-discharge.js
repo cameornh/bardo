@@ -2,6 +2,7 @@
 // development/environment/SOURCES.md for the measurements and proxy choices.
 import {condensationBaseKm} from './coastal-air.js';
 import {moistureAt} from './coastal-cloud-field.js';
+import {upperPulses} from './upper-atmosphere.js';
 
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
 const normal=rng=>Math.sqrt(-2*Math.log(Math.max(1e-12,rng())))*Math.cos(2*Math.PI*rng());
@@ -163,6 +164,7 @@ export function acousticArrival(tap,ear){return distance(tap,ear)/tap.speed;}
 export class StormElectricity{
  constructor(rng){
   this.rng=rng;this.charge=0;this.threshold=.24;this.count=0;this.groundCount=0;
+  this.elapsed=0;this.upper=[];
  }
  trigger(w,x,z,y=0,kind='ground'){
   const rng=this.rng;
@@ -189,6 +191,9 @@ export class StormElectricity{
   bolt.speed=soundSpeed(w.targetAirTemp);
   w.bolts.push(bolt);
   this.last=bolt;bolt.id=++this.count;
+  bolt.upper=upperPulses(bolt,w);
+  for(const p of bolt.upper)this.upper.push({...p,time:p.time+this.elapsed});
+  if(this.upper.length>24)this.upper.splice(0,this.upper.length-24);
   if(kind==='ground'){w._lastBoltPos=[x,z];this.groundCount++;}
   return bolt;
  }
@@ -204,6 +209,9 @@ export class StormElectricity{
     this.trigger(w,null,null,0,rng()<1/7?'ground':'cloud');
    }
   }else this.charge*=Math.exp(-dt/4);
+  this.elapsed+=dt;
+  // Retain a short exposure history across substeps and slow display frames.
+  if(this.upper.length)this.upper=this.upper.filter(p=>p.time+p.duration+.5>this.elapsed);
   for(let i=w.pendingThunder.length-1;i>=0;i--){
    const tap=w.pendingThunder[i];tap.age+=dt;
    if(tap.age*tap.speed>16000)w.pendingThunder.splice(i,1);

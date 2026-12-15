@@ -1,6 +1,7 @@
 import {FireDynamics} from './fire-dynamics.js';
 import {fireControls} from './fire-controls.js';
 import {lightningControls} from './lightning-controls.js';
+import {skyControls,skyObservation,frameObservation} from './sky-observations.js';
 import {bindGrabGesture,handReach} from './grab-gesture.js';
 import {physicalGrip} from './physical-hand.js';
 import {grabBulkMaterials} from './bulk-grip.js';
@@ -122,6 +123,12 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(waveStudy)library.world.climate=waveStudy.waveStudyClimate(library.world.climate);
  const observation=observationId?await import('./photometeor-views.js'):null;
  const observationAir=observation?.observationClimate(observationId,library.world.climate);
+ const hasSky=live&&test.seed!==undefined;
+ const skyStudy=hasSky&&!observationId&&!waveStudy&&skyObservation(params.get('skyEvent'),library.world.climate);
+ if(skyStudy){
+  library.world.climate=skyStudy.climate;
+  library.world.wind={...library.world.wind,speed:skyStudy.climate.prevailingWindSpeed};
+ }
  if(observationAir){
   observation.addObservationSliders(observationAir,$('climate-volcanicAod').closest('label'));
   library.world.climate=observationAir;
@@ -181,6 +188,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  });
  view.spectralOptics=live;
  view.stormElectricity=live&&test.id==='wetland';
+ if(hasSky)view.upperSky=skyStudy?.settings??{};
  view.windDrivenSpray=live&&test.id==='wetland';
  view.balancedBeach=test.id==='wetland'&&params.get('detail')!=='full';
  if(live)view.defaultResolution=.85;
@@ -966,6 +974,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    weather.seekAttachment=weather.attachmentHeight=weather.depositLightning=null;
    weather.bolts.length=weather.pendingThunder.length=weather.thunderEvents.length=0;
    weather.lightningFlash=0;weather.storm.last=weather.storm.preview=null;
+   weather.storm.upper.length=0;
   }
   clearInterval(islandTimer);if(view?.wetland?.weather)view.wetland.weather.onGroundStrike=null;pendingGround=null;dropSphere();sea.release();physicsEpoch++;playing=false;forceDrag=null;view?.controls&&(view.controls.enabled=true);physics?.dispose();physics=null;if(view?.firstPerson)view.controls.enabled=false;fields.read(null);time=0;previewPose=false;$('play').textContent='Play physics';$('physics-status').textContent='Physics is stopped. Authoring poses are preserved.';view?.showForce(null,null);view?.garden?.resetDisturbances?.();view?.animate(0,false);}
  $('play').onclick=()=>{if(!physics)return startPhysics();if(playing)physics.islandClock?.decisions?.sync();clock.islandAt=performance.now();playing=!playing;$('play').textContent=playing?'Pause physics':'Resume physics';notice(playing?'Physics running.':'Physics paused. You can orbit or probe the scene.');};
@@ -1260,6 +1269,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  }else frameWorldTest();
  if(observationAir)observation.framePhotometeor(view,observationId,observationAir);
  if(waveStudy)waveStudy.frameWaveStudy(view,library.world.climate,studyId==='wave-control');
+ if(skyStudy)frameObservation(view,walk,skyStudy);
+ const updateSky=view.upperSky?skyControls(view,walk,$,notice,skyStudy,seed):null;
  notice(loaded.message);boot.mark('Preparing isolated studio sculpt backend');if(cpuOnly){$('gpu').checked=false;$('gpu').disabled=true;}else await baker.init();$('validation').textContent=JSON.stringify(baker.validation,null,2);ensureVisible();
  let lastDraw=0,rateAt=performance.now(),frames=0;
  const pauseButton=$('full-pause');
@@ -1304,7 +1315,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   const wSim=view.wetland?.weather??null;
   const cycleActive=ecoCycleMode!=='manual';
   const weatherActive=weatherMode!=='steady'&&!!wSim;
-  if(wSim?.storm&&!weatherActive&&(wSim.bolts.length||wSim.pendingThunder.length||wSim.surfaceWetness>.001||wSim.storm.charge>.001)){
+  if(wSim?.storm&&!weatherActive&&(wSim.bolts.length||wSim.storm.upper.length||wSim.pendingThunder.length||wSim.surfaceWetness>.001||wSim.storm.charge>.001)){
    wSim.step(dt,c,wind(),1);
   }
   if(!cycleActive&&!weatherActive){
@@ -1398,6 +1409,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  lastDraw=now;view.beachDetail?.sample(now);const dt=clock.frame(now);
  if(!clock.paused)stepEcoCycle(dt,now);
  lightning?.update();
+ updateSky?.(now);
  fireStudy?.update(physics);
  if(walk.enabled){if(!clock.paused)walk.step(dt,moveKeys);}
  else if(moveKeys.size&&!view.dragging)view.stepFly(dt,moveKeys,mode==='world'?view.garden?.land:null);

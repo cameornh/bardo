@@ -145,3 +145,22 @@ Lightning and transient currents in the [live beach](../../tests/asset-studio.ht
 - [NWS, Thunder](https://www.weather.gov/safety/lightning-science-thunder) · Travel time from successive parts of the channel, rumble and practical audible range.
 - [IEA Wind, Lightning protection for wind turbine installations](https://www.iea-wind.org/wp-content/uploads/2023/10/Recommended-Practice-09_Lightning-Protection-t11.pdf#page=11) · Separate resistive losses proportional to the time integral of current squared from arc heating related to transferred charge.
 - [Sandia, 1993 triggered lightning test program](https://digital.library.unt.edu/ark%3A/67531/metadc1312806/m2/1/high_res_d/10142242.pdf#page=18) · Potential near an injection point in a conducting half-space. The seawater adaptation assumes uniform conductivity with a 25 cm regularized source. It has no coastal field calibration.
+- [Tomicic et al., Observations of Elves](https://doi.org/10.1029/2022JD036541) · Lower-ionosphere emission, rapid ring expansion and the distinction from halos.
+- [High Peak Current Lightning and the Production of Elves](https://doi.org/10.1029/2023JD039849) · High peak currents favor optical EMP signatures. The simulation uses a simplified onset at 85 kA.
+- [Cummer and Lyons, 2005](https://doi.org/10.1029/2004JA010812) · Night-dependent charge moment thresholds for sprite initiation.
+- [NOAA SWPC, Tips on Viewing the Aurora](https://www.spaceweather.gov/content/tips-viewing-aurora) · Approximate magnetic latitude of the equatorward boundary at each Kp.
+- [First Observation of Temporal Variation of STEVE Altitudes Using Triangulation by Two Color Cameras](https://doi.org/10.1029/2024JA032436) · Vertical extent of the mauve arc.
+- [The Mysterious Green Streaks Below STEVE](https://doi.org/10.1029/2020AV000183) · Magnetic orientation, strong ion drift and two distinct emissions.
+- [Frontiers, 2023](https://doi.org/10.3389/fspas.2023.1087974) · Subauroral structure and the relation to substorms.
+- [Stull, Practical Meteorology, Atmospheric Optics](https://www.eoas.ubc.ca/books/Practical_Meteorology/prmet102/Ch22-Optics-v102.pdf#page=10) · Plate geometry, refraction, reflection and dispersion.
+- [Royal Meteorological Society, Haloes and sun dogs](https://www.rmets.org/metmatters/haloes-and-sun-dogs) · Optical forms and crystal orientations.
+- [International Meteor Organization, 2026 calendar, Table 5](https://www.imo.net/files/meteor-shower/cal2026.pdf#page=25) · Nine peak dates, radiant coordinates, speeds and zenithal hourly rates.
+- [NASA, A Gigantic Jet Caught on Camera](https://science.nasa.gov/science-research/heliophysics/a-gigantic-jet-caught-on-camera-a-spritacular-moment-for-nasa-astronaut-nicole-ayers/) · Upward escape from turbulent storm tops.
+- [NASA NTRS, A Multi-Instrument Measurement of a Mesospheric Bore at the Equator](https://ntrs.nasa.gov/citations/20080021265) · Airglow layer heights and wave structure.
+- [WMO, Diamond dust](https://cloudatlas.wmo.int/en/diamond-dust.html) · Cold, clear, calm conditions conducive to suspended ice.
+- [WMO, Circumhorizontal arc](https://cloudatlas.wmo.int/en/circumhorizontal-arc.html) · High-Sun limit and tangency with the 46° halo.
+- [WMO, Circumzenithal arc](https://cloudatlas.wmo.int/en/circumzenithal-arc.html) · Low-Sun limit and reversed colour order.
+- [Gigantic jet discharges evolve stepwise through the middle atmosphere](https://www.nature.com/articles/s41467-019-12261-y) · Upward progression through atmospheric layers.
+- [NASA, Upper Atmosphere Research 2020](https://www.earthdata.nasa.gov/s3fs-public/imported/2020_UP_AnnualReport_Web.pdf#page=38) · Nightglow near 90 and 250 km.
+- [NASA, The Heliopedia](https://science.nasa.gov/reference/the-heliopedia/) · STEVE morphology and substorm context.
+- [NOAA and BGS, World Magnetic Model 2025–2030](https://library.oarcloud.noaa.gov/noaa_documents.lib/NESDIS/NCEI/WWM_Report_2025.pdf#page=20) · Centered dipole axis for the approximate geographic-to-magnetic conversion.

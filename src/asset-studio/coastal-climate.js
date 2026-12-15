@@ -1,4 +1,5 @@
 import {galaxyGLSL} from './coastal-stars.js';
+import {upperSkyGLSL} from './upper-sky-glsl.js';
 import {northAngle,lunarClockHours,panamaTide,utcHours} from './coastal-astronomy.js';
 // Coastal climate forcing, solar geometry, atmospheric optics and barrier-island
 // hydrology calibrated to St. Andrews State Park / Shell Island, Florida (30.13°N, 85.73°W).
@@ -502,6 +503,9 @@ export function coastalSkyMaterial(uniforms = {}) {
    varying vec3 worldDir;
    ${cloudSkyGLSL}
    ${galaxyGLSL}
+   #ifdef UPPER_SKY
+    ${upperSkyGLSL}
+   #endif
    void main(){
     vec3 d=normalize(worldDir);
     float up=clamp(d.y,0.,1.);
@@ -533,6 +537,9 @@ export function coastalSkyMaterial(uniforms = {}) {
 
     if(d.y>0.&&moonParams.z>.001)col+=galaxy(d)*moonParams.z;
     col=marineMoon(d,col,col,0.);
+    #ifdef UPPER_SKY
+     col+=upperRadiance(d);
+    #endif
     if(d.y<0.)col=mix(hazeColor,skyHorizon*.55,clamp(-d.y*3.,0.,1.));
     vec4 atmosphere=cloudSky(d);
     #ifdef ISLAND_HORIZON
@@ -545,6 +552,9 @@ export function coastalSkyMaterial(uniforms = {}) {
      col=mix(hazeColor,col,veil);
     #endif
     col=lowSunDisc(atmosphere.rgb+atmosphere.a*col,d,0.,atmosphere.a,fwidth(d.y));
+    #ifdef UPPER_SKY
+     col+=crystalLight(d,sunD)*sunVisSky;
+    #endif
     #ifdef STORM_ELECTRICITY
      if(lightningFlash>.0001){
       float center=max(0.,dot(d,lightningDir));

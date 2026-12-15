@@ -7,6 +7,7 @@ import {equatorial,skyDate,skyFrame,lunarClockHours} from './coastal-astronomy.j
 import {cloudSkyGLSL} from './coastal-clouds.js';
 
 const planets={Mercury:.7,Venus:.48,Mars:1.36,Jupiter:.82,Saturn:1.04,Uranus:.04,Neptune:-.22};
+export const planetNames=Object.freeze(Object.keys(planets));
 export function starVector(ra,dec){
  const a=ra*Math.PI/180,b=dec*Math.PI/180;
  return [Math.cos(a)*Math.cos(b),Math.sin(a)*Math.cos(b),Math.sin(b)];
@@ -65,6 +66,9 @@ const vertexShader=`
   float a=sqrt(cov.x),b=cov.y/a,c=sqrt(max(.000001,cov.z-b*b));
   q=position.xy*7.;
   vec2 offset=vec2(a*q.x,b*q.x+c*q.y)*(1.+.86*(1.-smoothstep(-1.,5.,mag))+.42*pulse);
+  #ifdef PLANET_RADIUS
+   offset*=PLANET_RADIUS;
+  #endif
   vec4 clip=projectionMatrix*vec4(d,0.);
   clip.xy+=offset*2./pixels*clip.w;clip.z=.9999*clip.w;gl_Position=clip;
   light=mix(vec3(1.),hue,.62)*vis*night*(1.+pulse)*min(2.,.058*exp2(.68*(5.-mag)));
@@ -101,11 +105,13 @@ function points(count,u,planet){
  return mesh;
 }
 export class CoastalStars{
- constructor(sky,u,chromatic=false){
+ constructor(sky,u,chromatic=false,trackPlanets=false){
   this.u={...u,pixels:{value:new T.Vector2()},night:{value:0},seconds:{value:0}};
   this.stars=points(stars.length,this.u,0);
   if(chromatic)this.stars.material.defines={CHROMATIC_SCINTILLATION:1};
   this.planets=points(Object.keys(planets).length,this.u,1);
+  this.trackPlanets=trackPlanets;
+  if(trackPlanets)this.planets.material.defines={PLANET_RADIUS:'1.18'};
   const a=this.stars.geometry.attributes;
   stars.forEach(([ra,dec,mag,bv],i)=>{
    a.equatorial.setXYZ(i,...starVector(ra,dec));a.hue.setXYZ(i,...starColor(bv));a.magnitude.setX(i,mag);
@@ -118,7 +124,7 @@ export class CoastalStars{
   u.moonParams.value.w=T.MathUtils.smoothstep(-atmosphere.solar.elevationDeg,8,18);
   u.night.value=atmosphere.nightVis*T.MathUtils.smoothstep(-atmosphere.solar.elevationDeg,2,13);
   this.stars.visible=this.planets.visible=u.night.value>.001;
-  if(!this.stars.visible)return;
+  if(!this.stars.visible&&!this.trackPlanets)return;
   const hours=lunarClockHours(c);
   // Manual lighting edits may move the Sun independently of the Moon.
   const spin=c.solarHour-hours%24;
@@ -132,6 +138,20 @@ export class CoastalStars{
    a.hue.setXYZ(i,...starColor(bv));a.magnitude.setX(i,Illumination(name,date).mag);
   });
   for(const attr of [a.equatorial,a.hue,a.magnitude])attr.needsUpdate=true;
+ }
+ // Read exactly the direction used for drawing, including any manual clock offset.
+ planetAt(name){
+  const i=planetNames.indexOf(name);
+  if(i<0||this.hours===undefined)return null;
+  const a=this.planets.geometry.attributes;
+  const direction=new T.Vector3().fromBufferAttribute(a.equatorial,i).applyMatrix3(this.u.equatorToSky.value).normalize();
+  const elevation=T.MathUtils.radToDeg(Math.asin(direction.y)),magnitude=a.magnitude.getX(i);
+  const moon=this.u.moonDir.value,cosine=direction.dot(moon);
+  const glare=this.u.moonParams.value.x*T.MathUtils.smoothstep(moon.y,0,.45)*(.95+2.5*Math.max(0,cosine)**10);
+  const apparent=magnitude+.19*Math.max(0,1/(Math.max(0,direction.y)+.025)-1)+glare+5*(1-this.u.night.value);
+  const status=elevation<=0?'below horizon':!this.planets.visible?'daylight':cosine>.99955?'behind Moon':
+   apparent>=6.95?'too faint':apparent>4?'very faint':'above horizon';
+  return {direction,elevation,magnitude,status};
  }
  dispose(){
   for(const mesh of [this.stars,this.planets]){mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();}
