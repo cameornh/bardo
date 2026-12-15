@@ -72,6 +72,7 @@ function emit(sim,r,zone,available){
  state.mass=mass;state.h=0;state.fuel=0;state.water=0;state.bulkWater=0;
  for(const s of samples){
   const share=activeMass(s)/mass;state.h+=s.h*share;state.fuel+=s.fuel*share;
+  if(s.charFuel)state.charFuel=(state.charFuel??0)+s.charFuel*share;
   state.water+=s.water;state.bulkWater+=s.bulkWater;
  }
  Object.assign(state,phaseState(liquid,state.h),{group:g,radius:Math.cbrt(volume)*.4});

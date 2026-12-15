@@ -20,6 +20,7 @@ export function mixDeposit(bed,c,volume,source,cell){
  const fraction=incoming/activeMass(src);
  dest.h=(prior*dest.h+incoming*src.h)/total;
  dest.trapped=((dest.trapped||0)*prior+(src.trapped||0)*incoming)/total;
+ if(dest.charFuel||src.charFuel)dest.charFuel=(prior*(dest.charFuel??0)+incoming*(src.charFuel??0))/total;
  dest.fuel=(prior*dest.fuel+incoming*src.fuel)/total;
  dest.water+=src.water*fraction;dest.bulkWater+=src.bulkWater*fraction;
  dest.mass=total;dest.lost=0;Object.assign(dest,phaseState(m,dest.h));

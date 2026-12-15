@@ -11,14 +11,14 @@ export function workSound(kind,point,material,other,size,energy,speed,continuous
 
 // Model the radiated fraction of combustion, rapid vaporization and a change
 // of electrical dissipation. Quiet heat conduction and steady DC have no voice.
-export function reactionSounds(s,vaporized,dt,report){
+export function reactionSounds(s,vaporized,dt,report,streamed=false){
  const m=s.material,size=Math.sqrt(s.area);
  const emit=(kind,energy,speed,continuous)=>{
   const event=workSound(kind,s.position,m,undefined,size,energy,speed,continuous);
   if(event){if(s.record)event.owners=[s.record.body.handle];report(event);}
  };
- if(s.burning>0)emit('crackle',s.burning*dt*m.fuelEnergy*1e-5,Math.sqrt(s.burning/s.area)*18,true);
- if(vaporized>0)emit('hiss',vaporized*36,Math.sqrt(vaporized/(s.area*dt))*12,true);
+ if(!streamed&&s.burning>0)emit('crackle',s.burning*dt*m.fuelEnergy*1e-5,Math.sqrt(s.burning/s.area)*18,true);
+ if(!streamed&&vaporized>0)emit('hiss',vaporized*36,Math.sqrt(vaporized/(s.area*dt))*12,true);
  const change=s.watts-(s.lastSoundWatts??0);
  if(Math.abs(change)>Math.max(.12,.12*Math.max(s.watts,s.lastSoundWatts??0)))
   emit('electric',Math.abs(change)*dt*.0009,Math.sqrt(Math.abs(change)),false);

@@ -41,10 +41,11 @@ export function addWater(s,kg){
  const absorbed=Math.min(kg,Math.max(0,poreMass(s)*s.material.waterAffinity+.08*s.area-s.water));
  s.water+=absorbed;return absorbed;
 }
-export function react(s,air,cell,dt,windSpeed){
+export function react(s,air,cell,dt,windSpeed,fire){
  const m=s.material,gas=air.read(cell),mass=activeMass(s),cap=mass*m.heatCapacity;
  let vaporized=0;
  s.burning=0;
+ if(fire&&s.submerged)s.flameW=s.glowW=s.smokeRate=0;
  // A submerged surface exchanges with the contacting liquid through the graph.
  if(!s.submerged){
  const absolute=Math.min(1600,s.t),room=Math.min(1600,gas.temperature);
@@ -93,7 +94,9 @@ export function react(s,air,cell,dt,windSpeed){
   Object.assign(s,phaseState(m,s.h));
  }
  const ignition=clamp((s.t-m.ignitionTemperature)/45,0,1),dry=1/(1+30*(s.water+s.bulkWater)/mass);
- if(ignition>0&&s.fuel>0&&m.burnRate>0&&gas.oxygen>0){
+ if(fire&&m.fuelEnergy>0){
+  fire.react(s,cell,dt,windSpeed);
+ }else if(ignition>0&&s.fuel>0&&m.burnRate>0&&gas.oxygen>0){
   const oxygenPerKg=Math.max(.1,m.fuelEnergy/13e6);
   const kg=Math.min(s.fuel*mass,mass*m.burnRate*dt*ignition*dry*dry,gas.oxygen/oxygenPerKg);
   s.burning=kg/dt; s.fuel=Math.max(0,s.fuel-kg/mass);

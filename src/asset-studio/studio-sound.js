@@ -1,3 +1,4 @@
+import {FireSound,fireMix} from './fire-sound.js';
 import {acousticArrival} from './lightning-discharge.js';
 import {singingInsects,canSing,chorus,insectSounds} from './coastal-insects.js';
 import {Vector3} from 'three';
@@ -258,6 +259,7 @@ export class StudioSound{
   const ctx=this.ctx;if(!ctx)return;
   if(this.view.garden?.props){this.view.garden.props.onLand=null;this.view.garden.props.onWaterEntry=null;}
   this.ctx=null;this.tokens=5;this.tokenTime=0;this.acoustics.physics=null;this.acoustics.objects.length=0;this.pending.length=0;this.cache.clear();this.cooldowns.clear();
+  this.fire?.stop();this.fire=null;
   for(const voice of this.voices)voice.stop();
   this.room?.dispose();this.room=null;
   this.voices.clear();this.wind?.source.stop();this.surf?.source.stop();this.subsurf?.source.stop();this.subsurf=null;
@@ -430,6 +432,16 @@ export class StudioSound{
   if(traceDue){this.nextTrace=now+250;this.acoustics.sync(view,physics);}
   const immersion=earImmersion(this.acoustics.layers,ear);
   this.output?.setImmersion(immersion);
+  const fire=running&&view.mode==='world'?physics?.materialWorld?.fire:null;
+  if((this.fire||fire?.sound.length)&&(traceDue||t>=(this.fireAt??0)||!fire)){
+   this.fireAt=t+.075;
+   const mix=fireMix(fire,ear);
+   if(mix&&!this.fire)this.fire=new FireSound(this.ctx,this.output.airBus,panner(this.ctx,mix.point));
+   if(this.fire){
+    const route=mix&&this.acoustics.transport(ear,mix.point,mix.owners);
+    if(!this.fire.update(mix,route,ear))this.fire=null;
+   }
+  }
   // Consume each flash at emission time. The transport delay is measured from
   // the current ear, independently of the delayed wildlife stimulus.
   const weather=view.garden?.weather;

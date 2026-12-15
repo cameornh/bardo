@@ -103,3 +103,16 @@
 ## 2026-12-14
 
 - [NeDO Web Sim](https://github.com/scottstts/NeDO-Web-Sim) · WebGPU port with a CPU reference and converted pretrained weights. Compared version 0.6.1 with Bardo XPBD on indexed sheets and strand guides in the [deformable solver experiment](NEDO.md) · Chat
+
+## 2026-12-15
+
+- [Heskestad mean flame height in the NIST fire model evaluation](https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=909982#page=101) · Heat release in kW, effective fire diameter and luminous length · Chat
+- [Cetegen and Ahmed, experiments on buoyant plumes and pool fires](https://doi.org/10.1016/0010-2180(93)90090-P) · Puffing, vortex formation and diameter scaling. [Gant’s review](https://www.gant.org.uk/research/Gant_QNET_unsteady_plumes_review.pdf#page=8) gives the frequency fit · Chat
+- [Manzello, Maranghides and Mell, firebrands from burning vegetation](https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=861395) · Full paper and size distributions for the December 9 reference. The measured 3 × 40 and 4 × 53 mm averages are for two heights of Douglas fir · Chat
+- [Finney et al., Role of buoyant flame dynamics in wildfire spread](https://pmc.ncbi.nlm.nih.gov/articles/PMC4538634/) · Intermittent convective heating of fine fuels · Chat
+- [NIST, On the Ignition of Fuel Beds by Firebrands](https://www.nist.gov/publications/ignition-fuel-beds-firebrands) · Single and multiple impacts, moisture and air movement in pine needle beds · Chat
+- [NIST Fire Calorimetry Database, FEWC522](https://www.nist.gov/el/fcd/wildland-urban-interface-fire-smoke-characterization/fewc522) · Measured wood crib mass loss, oxygen yield and total heat for a calorimetry check · Chat
+- [Huggett, Estimation of rate of heat release by means of oxygen consumption measurements](https://doi.org/10.1002/fam.810040202) · Approximate heat per kilogram of consumed oxygen. [NIST analysis](https://doi.org/10.6028/jres.124.016) describes limits and corrections · Chat
+- [NIST CFAST input guide](https://github.com/firemodels/cfast/blob/master/Manuals/CFAST_Users_Guide/Input_File_Chapter.tex) · Radiative fraction as one share of the heat budget · Chat
+- [Santoso et al., Review of the Transition From Smouldering to Flaming Combustion in Wildfires](https://doi.org/10.3389/fmech.2019.00049) · Distinct gas flame and solid oxidation, oxygen supply and heat losses · Chat
+- [Modeling transport and combustion of firebrands from burning trees](https://doi.org/10.1016/j.combustflame.2007.04.008) · Couple fragment lofting, drag, mass loss and thermal history · Chat

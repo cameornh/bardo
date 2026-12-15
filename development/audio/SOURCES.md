@@ -33,3 +33,8 @@
 - [Sand field crickets](https://sina.orthsoc.org/481a.htm) · Chat · [386ac5b](https://github.com/cameornh/bardo/commit/386ac5b)
 - [Marsh conehead katydids](https://www.orthsoc.org/sina/186a.htm) · Chat · [386ac5b](https://github.com/cameornh/bardo/commit/386ac5b)
 - [Cricket reference](https://orthsoc.org/sina/481a.htm) · Chat · [9b75fa5](https://github.com/cameornh/bardo/commit/9b75fa5)
+
+## 2026-12-15
+
+- [Chadwick and James, Animating Fire with Sound](https://www.cs.cornell.edu/projects/Sound/fire/) · Separate slowly varying simulated flame activity from continuously synthesized broadband sound · Chat
+- [Sounding Solid Combustibles](https://pubmed.ncbi.nlm.nih.gov/28026775/) · Solid fuel as a separate influence on fire timbre · Chat

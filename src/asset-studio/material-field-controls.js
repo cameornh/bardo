@@ -73,6 +73,7 @@ export function bindFieldTools($,api){
    ...(s.surge?['Last surge · '+s.surge.amps.toFixed(1)+' A peak · '+s.surge.volts.toFixed(1)+' V peak · '+s.surge.joules.toFixed(1)+' J']:[]),
    ...(s.core?['Interior '+(s.core.t-273.15).toFixed(1)+' °C · melted '+percent(s.core.melt)]:[]),
    'Surface water '+(1000*s.water/s.area).toFixed(1)+' g/m² · melted '+percent(s.melt)+' · mass transferred '+percent(s.lost),
+   ...(w.fire&&s.material.fuelEnergy>0?['Flame '+((s.flameW??0)/1000).toFixed(2)+' kW · glow '+((s.glowW??0)/1000).toFixed(2)+' kW · char '+percent(s.charFuel??0)]:[]),
    'Burn '+(1000*s.burning).toFixed(2)+' g/s'+(s.material.fuelEnergy>0?' · fuel remaining '+percent(s.fuel):'')+(s.electrode!=null?' · electrode '+s.electrode.toFixed(1)+' V':''),
    'Air '+(air.temperature-273.15).toFixed(1)+' °C · RH '+percent(air.humidity)+' · O₂ '+(100*air.oxygen/.275).toFixed(0)+'% of ambient · smoke '+((c?.smoke||0)*1000).toFixed(2)+' g/m³',
    'CPU · '+w.nodes.length+' material samples · '+w.air.cells.size+' air cells'

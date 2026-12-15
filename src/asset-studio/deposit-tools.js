@@ -62,6 +62,7 @@ export function disturbDeposit(sim,bed,point,force=null,radius=1.65*BED_CELL,lay
   const source=cell.thermal??surfaceState(m,'',packet.position,area,kg);
   const share=kg/activeMass(source);
   state.trapped+=(source.trapped||0)*packet.volume/total;state.h+=source.h*packet.volume/total;state.fuel+=source.fuel*packet.volume/total;
+  if(source.charFuel)state.charFuel=(state.charFuel??0)+source.charFuel*packet.volume/total;
   state.water+=source.water*share;state.bulkWater+=source.bulkWater*share;
   if(cell.thermal)takeDeposit(cell.thermal,kg);
   cell.h=Math.max(0,cell.h-packet.volume/area);

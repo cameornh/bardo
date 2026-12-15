@@ -11,14 +11,15 @@ const reach=1.25, maxSites=48;
 const bed=(sim,x,z)=>sim.matter.groundHeight(sim,x,z);
 const water=(sim,x,z)=>sim.pondSea?.height(x,z)??-Infinity;
 
-function nearbyFuel(sim,x,z){
+export function nearbyFuel(sim,x,z){
  const land=sim.sand.landscape,stand=sim.stand,found=[];
  const collect=(key,p,id,r,offset)=>{
   const material=sim.materialWorld.palette.get(id);
   if(!material?.fuelEnergy||!Number.isFinite(r)||Math.hypot(p.x-x,p.z-z)>reach+r)return;
   const y=bed(sim,p.x,p.z)+offset;
   if(y<=water(sim,p.x,p.z))return;
-  found.push({key,position:new Vector3(p.x,y,p.z),material,r,offset});
+  const soilWetness=sim.materialWorld.fire?land.environment(p.x,p.z).moisture*clamp(1-offset/.6,0,1):0;
+  found.push({key,position:new Vector3(p.x,y,p.z),material,r,offset,soilWetness});
  };
  function plant(p){
   if(stand.active.has(p.id)||Math.hypot(p.x-x,p.z-z)>reach+.4)return;
@@ -144,13 +145,18 @@ export class LightningHeat {
    if(d>=reach)continue;
    let s=this.sites.get(p.key);
    if(!s){
-    if(this.sites.size>=maxSites){
+    if(this.sites.size>=maxSites&&!world.fire){
      const cold=[...this.sites.values()].find(a=>!a.burning&&a.t<400);
      if(!cold)continue;
      this.sites.delete(cold.key);
     }
-    s=surfaceState(p.material,p.key,p.position,Math.PI*p.r*p.r);
-    s.radius=p.r;s.offset=p.offset;this.sites.set(p.key,s);
+    if(world.fire){
+     s=world.fire.admit(p);
+     if(!s)continue;
+    }else{
+     s=surfaceState(p.material,p.key,p.position,Math.PI*p.r*p.r);
+     s.radius=p.r;s.offset=p.offset;this.sites.set(p.key,s);
+    }
    }
    add(s,d);
   }

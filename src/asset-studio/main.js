@@ -1,3 +1,5 @@
+import {FireDynamics} from './fire-dynamics.js';
+import {fireControls} from './fire-controls.js';
 import {lightningControls} from './lightning-controls.js';
 import {bindGrabGesture,handReach} from './grab-gesture.js';
 import {physicalGrip} from './physical-hand.js';
@@ -215,6 +217,11 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  const sound=new StudioSound(view,test.roomLayout);
  const clock=view.studioClock=new StudioClock(performance.now());
  const lightning=view.stormElectricity?lightningControls(view,$,clock):null;
+ const fireStudy=lightning?fireControls(view,$,notice,async()=>{
+  if(clock.paused||physicsBuilding)return null;
+  if(!physics)await startPhysics();
+  return playing&&!clock.paused?physics:null;
+ }):null;
  let squidSeek=null,seenSquidVisit=0;
  const toggleSound=$('sound'),soundStatus=$('sound-status');
  try{toggleSound.checked=sessionStorage.getItem('studio-sound-muted')!=='yes';}catch{}
@@ -926,6 +933,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     }
    }
    if(generation!==physicsEpoch||disposed){next.dispose();return;}
+   if(live&&next.materialWorld)next.materialWorld.fire=new FireDynamics(next.materialWorld,library.world.wetlandSeed??2187);
    if(sound.active)next.setImpactListener(sound.report);
    if(next.islandClock){
     const weather=view.garden.weather;
@@ -1390,6 +1398,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  lastDraw=now;view.beachDetail?.sample(now);const dt=clock.frame(now);
  if(!clock.paused)stepEcoCycle(dt,now);
  lightning?.update();
+ fireStudy?.update(physics);
  if(walk.enabled){if(!clock.paused)walk.step(dt,moveKeys);}
  else if(moveKeys.size&&!view.dragging)view.stepFly(dt,moveKeys,mode==='world'?view.garden?.land:null);
  if(live&&walk.enabled)$('crosshair').hidden=!!handUI?.active;
@@ -1409,6 +1418,6 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  try{view.draw();}catch(e){stop=true;cancelAnimationFrame(frame);notice(e.message);return;}hover.update(now,playing||view.sea||view.sand);if(sound.active){try{sound.update(now,wind(),physics,!physics||playing);}catch(error){stopSound('Sound paused · '+error.message);}}frames++;if(now-rateAt>1000){fields.read(physics);$('comparison').textContent=physics&&test.readout?test.readout(physics):'';if(library.world.climate)syncClimateUI();$('rates').textContent=`${(frames*1000/(now-rateAt)).toFixed(1)} FPS · ${mode==='asset'?'Asset editor':'World preview'} · ${clock.paused?'All paused':Math.min(1,simulationTotal*1000/(now-rateAt)).toFixed(2)+'× physics'} · ${view.gaussianCount} surface splats · ${view.paintView.batches.reduce((n,b)=>n+b.rows.length,0)} painted details · ${view.implicitCount} implicit parts${baking?' · rebuilding surface':''}`;frames=0;simulationTotal=0;rateAt=now;}}
  frame=requestAnimationFrame(tick);boot.finish();
  // Diagnostics are read-only; numerical oracle is also available from the UI.
- window.__assetStudio={get diagnostics(){return {test:test.id,mode,paused:clock.paused,visualSeconds:clock.visualSeconds,wildlifeCompute:physics?.islandClock?.decisions?{backend:physics.islandClock.decisions.worker?'CPU decision worker':'local JS',reason:physics.islandClock.decisions.reason,...physics.islandClock.decisions.stats,pending:physics.islandClock.decisions.pending.length}:physics?.islandClock?.wildlife?{backend:physics.islandClock.wildlife.backend,validated:physics.islandClock.wildlife.validation,reason:physics.islandClock.wildlife.reason,...physics.islandClock.wildlife.stats}:null,animalTime:view.garden?.fauna.sim.time,soundsPlayed:{...sound.heard},assets:library.assets.length,materials:library.materials.length,placements:library.world.instances.length,implicit:view.implicitCount,water:!!view.sea,waterTime:view.sea?.time,drops:view.sea?.drops.length,wind:wind(),camera:view.camera.position.toArray(),baking,backend:baker.backend,validation:baker.validation,graphicsLost:!!view.failed,splats:[...view.surfaces.values()].reduce((n,s)=>n+s.positions.length/3,0),bakeMs,physics:physics?.diagnostics()||null,physicsBuilding,weather:view.garden?.weather?.snapshot()??null,ecology:view.garden?.ecology?.snapshot()??null,fauna:view.garden?.fauna?{active:view.garden.fauna.activeAgentCount,total:view.garden.fauna.agents.length,placed:view.garden.fauna.sim.placedLinks.length,stimuli:view.garden.fauna.sim.stimuli.activeCount,ellipsoids:view.garden.fauna.geometry.instanceCount,byGuild:view.garden.fauna.activeCountsByGuild(),sampleStates:view.garden.fauna.agents.filter(a=>a.speciesId==='ghost-crab'||a.speciesId==='baitfish'||a.speciesId==='fiddler-crab').slice(0,12).map(a=>({id:a.id,speciesId:a.speciesId,state:a.state,alertStage:a.alertStage,fear:+((a.fear||0).toFixed(2)),hunger:+((a.hunger||0).toFixed(2)),speed:+((a.speed||0).toFixed(2)),support:a.crabRig?.supportCount}))}:null};}};
+ window.__assetStudio={get diagnostics(){return {test:test.id,fire:physics?.materialWorld?.fire?.snapshot()??null,mode,paused:clock.paused,visualSeconds:clock.visualSeconds,wildlifeCompute:physics?.islandClock?.decisions?{backend:physics.islandClock.decisions.worker?'CPU decision worker':'local JS',reason:physics.islandClock.decisions.reason,...physics.islandClock.decisions.stats,pending:physics.islandClock.decisions.pending.length}:physics?.islandClock?.wildlife?{backend:physics.islandClock.wildlife.backend,validated:physics.islandClock.wildlife.validation,reason:physics.islandClock.wildlife.reason,...physics.islandClock.wildlife.stats}:null,animalTime:view.garden?.fauna.sim.time,soundsPlayed:{...sound.heard},assets:library.assets.length,materials:library.materials.length,placements:library.world.instances.length,implicit:view.implicitCount,water:!!view.sea,waterTime:view.sea?.time,drops:view.sea?.drops.length,wind:wind(),camera:view.camera.position.toArray(),baking,backend:baker.backend,validation:baker.validation,graphicsLost:!!view.failed,splats:[...view.surfaces.values()].reduce((n,s)=>n+s.positions.length/3,0),bakeMs,physics:physics?.diagnostics()||null,physicsBuilding,weather:view.garden?.weather?.snapshot()??null,ecology:view.garden?.ecology?.snapshot()??null,fauna:view.garden?.fauna?{active:view.garden.fauna.activeAgentCount,total:view.garden.fauna.agents.length,placed:view.garden.fauna.sim.placedLinks.length,stimuli:view.garden.fauna.sim.stimuli.activeCount,ellipsoids:view.garden.fauna.geometry.instanceCount,byGuild:view.garden.fauna.activeCountsByGuild(),sampleStates:view.garden.fauna.agents.filter(a=>a.speciesId==='ghost-crab'||a.speciesId==='baitfish'||a.speciesId==='fiddler-crab').slice(0,12).map(a=>({id:a.id,speciesId:a.speciesId,state:a.state,alertStage:a.alertStage,fear:+((a.fear||0).toFixed(2)),hunger:+((a.hunger||0).toFixed(2)),speed:+((a.speed||0).toFixed(2)),support:a.crabRig?.supportCount}))}:null};}};
  window.addEventListener('pagehide',()=>{disposed=true;clearInterval(islandTimer);document.removeEventListener('visibilitychange',resetClock);cancelAnimationFrame(frame);clearTimeout(saveTimer);mouse.dispose();hover.dispose();ghost.dispose();physics?.islandClock?.decisions?.discard();physics?.dispose();baker.dispose();view.dispose();},{once:true});
 }

@@ -27,12 +27,14 @@ function splitSkin(oldSites,newSites){
   const total=targets.reduce((sum,s)=>sum+shares.get(s).weight,0);
   for(const s of targets){
    const a=shares.get(s),w=a.weight/total,left=activeMass(old)*w;
+   if(old.charFuel)a.char=(a.char??0)+old.charFuel*left;
    a.mass+=old.mass*w;a.remaining+=left;a.energy+=old.h*left;a.water+=old.water*w;
    a.trapped+=(old.trapped||0)*left;a.bulk+=old.bulkWater*w;a.fuel+=old.fuel*left;a.charge+=old.volts*old.area*w;
   }
  }
  for(const [s,a] of shares){
   s.mass=a.mass;s.lost=1-a.remaining/a.mass;s.h=a.energy/a.remaining;s.water=a.water;s.bulkWater=a.bulk;
+  if(a.char)s.charFuel=a.char/a.remaining;
   s.trapped=a.trapped/a.remaining;s.fuel=a.fuel/a.remaining;s.volts=a.charge/s.area;Object.assign(s,phaseState(s.material,s.h));
  }
 }
@@ -191,12 +193,14 @@ export class MaterialWorld {
    s.h=(tile.h*(1-tile.lost)*fraction+original.h*(1-fraction))/(1-s.lost);
    s.water=s.mass*(tile.water/tile.mass*fraction+tile.material.moisture*(1-fraction));
    s.bulkWater=s.mass*(tile.bulkWater/tile.mass*fraction+tile.material.waterContent*(1-fraction));
+   if(tile.charFuel)s.charFuel=tile.charFuel*(1-tile.lost)*fraction/(1-s.lost);
    s.fuel=(tile.fuel*(1-tile.lost)*fraction+original.fuel*(1-fraction))/(1-s.lost);
    Object.assign(s,phaseState(s.material,s.h));
   }
   const removed=Math.min(1,carried/tile.mass),lost=tile.lost*(1-removed);
   tile.trapped=(tile.trapped||0)*(1-tile.lost)*(1-removed)/(1-lost);
   tile.h=(tile.h*(1-tile.lost)*(1-removed)+original.h*removed)/(1-lost);
+  if(tile.charFuel)tile.charFuel*=(1-tile.lost)*(1-removed)/(1-lost);
   tile.fuel=(tile.fuel*(1-tile.lost)*(1-removed)+original.fuel*removed)/(1-lost);
   tile.water+=(original.water-tile.water)*removed;tile.bulkWater+=(original.bulkWater-tile.bulkWater)*removed;
   tile.lost=lost;Object.assign(tile,phaseState(tile.material,tile.h));
@@ -240,6 +244,7 @@ export class MaterialWorld {
     const ct=activeMass(tile)*tile.material.heatCapacity,cs=activeMass(s)*s.material.heatCapacity;
     const shared=cs/(cs+ct);
     if(s.material.id===tile.material.id){
+     if(s.charFuel||tile.charFuel)tile.charFuel=(tile.charFuel??0)*(1-shared)+(s.charFuel??0)*shared;
      tile.h+=(s.h-tile.h)*shared;tile.fuel+=(s.fuel-tile.fuel)*shared;
      Object.assign(tile,phaseState(tile.material,tile.h));
     }else heat(tile,(s.t-tile.t)*ct*shared);
@@ -383,6 +388,7 @@ export class MaterialWorld {
    s.position.y=sim.matter.groundHeight(sim,s.position.x,s.position.z)+s.deposit.h;
    nodes.push(s);
   }
+  this.fire?.prepare(sim);
   this.lightning?.update(sim,nodes,INTERVAL);
   for(const {a,b,area} of edges)exchangePair(a,b,area,INTERVAL);
   if(this.activeCircuit){
@@ -392,8 +398,13 @@ export class MaterialWorld {
   for(const s of nodes){
    const c=this.air.at(s.position)||{heat:0,water:0,oxygenUsed:0,smoke:0,vapour:0};
    const dt=s.deposit?Math.max(INTERVAL,sim.time-(s.lastExchange??sim.time)):INTERVAL;
-   const vaporized=react(s,this.air,c,dt,sim.wind.speed);
-   if(this.reportSound)reactionSounds(s,vaporized,dt,this.reportSound);
+   const vaporized=react(s,this.air,c,dt,sim.wind.speed,this.fire);
+   const voiced=!!this.fire&&s.material.fuelEnergy>0;
+   if(voiced&&(s.burning>0||vaporized>1e-6)){
+    s.steam=vaporized/dt;
+    this.fire.sound.push(s);
+   }
+   if(this.reportSound)reactionSounds(s,vaporized,dt,this.reportSound,voiced);
    if(s.deposit){
     s.lastExchange=sim.time;
     if(s.lost){s.deposit.h=activeMass(s)/(s.material.density*BED_CELL**2);s.mass=activeMass(s);s.lost=0;sim.matter.beds.get(s.material.id).version++;}
@@ -403,6 +414,7 @@ export class MaterialWorld {
     g.radius=g.packets[0]?.radius??g.radius;s.mass=activeMass(s);s.lost=0;
    }
   }
+  this.fire?.transfer(sim,nodes,INTERVAL);
   this.air.advance(INTERVAL,sim.wind);
   let changedBodies=false;
   for(const r of bodies){

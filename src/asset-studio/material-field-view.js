@@ -1,3 +1,4 @@
+import {drawFireDetails} from './fire-light.js';
 import * as THREE from 'three';
 import {clamp} from './material-air.js';
 
@@ -96,16 +97,18 @@ export class MaterialFieldView {
       const end=k?p.tail:p.prev;
       const dx=x-end[0],dy=y-end[1],dz=z-end[2],d=Math.hypot(dx,dy,dz);
       if(d>.00001){
-       const radius=p.size*(kind?.30+.98*u:(.31-.21*u)*(k?1:.69));
+       const radius=p.size*(p.fire&&!kind?.91-.30*u:1)*(kind?.30+.98*u:(.31-.21*u)*(k?1:.69));
        const h=Math.min(p.size*(kind?3:2.4),radius*1.15+d*.52);
-       const color=kind?mix([.21,.15,.105],[.29,.30,.32],Math.min(1,u*2)):
+       const color=p.fire?(kind?mix([.095,.072,.06],[.28,.29,.32],Math.min(1,u*1.9)):
+        mix([3.6,1.65,.35],[1.18,.048,.005],Math.min(1,.06+.99*u+(k?0:.08)))):kind?mix([.21,.15,.105],[.29,.30,.32],Math.min(1,u*2)):
         mix([2.3,.87,.12],[1.35,.061,.005],Math.min(1,.12+u*.90+(k?0:.10)));
        put((x+end[0])*.5,(y+end[1])*.5,(z+end[2])*.5,radius,h,color,
-        alpha*(kind?.19:.74),dx/d,dy/d,dz/d,1-kind);
+        alpha*(p.fire?(kind?clamp(.12+p.soot,.12,.34):.78*p.brightness):kind?.19:.74),dx/d,dy/d,dz/d,1-kind);
       }
       [x,y,z]=end;
      }
     }
+    if(world.fire)drawFireDetails(world,put);
    }
    const first=fieldChanged?0:this.fieldCount;
    for(const a of ['center','sigma','majorAxis','tint']){

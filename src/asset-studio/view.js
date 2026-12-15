@@ -1,3 +1,4 @@
+import {fireLamps} from './fire-light.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {finishIndex} from './spectral-optics.js';
 import {GpuPatchUnion} from './gpu-patch-union.js';
@@ -650,6 +651,7 @@ export class StudioView{
   lights.studioLampColor.value[lampCount].setRGB(2.2,2.62,3.5).multiplyScalar(flash.power);
   this.activeLamps.push(flash.lamp);lampCount++;
  }
+ if(this.activePhysics?.materialWorld?.fire)lampCount=fireLamps(this,this.activePhysics.materialWorld,lampCount);
  lights.studioLampCount.value=lampCount;
  // Keep the large coastal receiver shaders as small as the active scene allows.
  // An authored lamp keeps its shader ready even when temporarily hidden.

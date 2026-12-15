@@ -334,6 +334,10 @@ const reducedWindGLSL=`
  ${seasonVertex}
  attribute float rootDelta;
  attribute vec4 quadLod,skin,leafRoot,site,siteTrait,siteSlope;
+ #ifdef LIVE_FIRE
+ uniform int scarCount;
+ uniform vec3 burnedRoots[12];
+ #endif
  uniform bool coastalResolveAir;uniform bool continuousCanopy;uniform float minCrownRange;
  // Share exactly complementary weights across each pair of tiers.
  float standWeight(float limit,float d){limit=max(limit,minCrownRange);return smoothstep(limit*.69,limit,d);}
@@ -551,6 +555,18 @@ ${ecoFloraGLSL}
     vec3 vitShift=mix(vec3(1.06,1.00,.84),vec3(.96,1.03,.97),clamp((vit-.7)/.45,0.,1.))*clamp(vit,.80,1.14);
     vec3 hueTint=vec3(1.+siteSlope.z*.55,1.+siteSlope.z*.20,1.-siteSlope.z*.60);
     dCol=applyEcoFlora(tint*(abs(vit-1.)<.001?vec3(1.):vitShift)*hueTint,site.xyz);
+    #ifdef LIVE_FIRE
+    // Compare root identities, not individual swaying leaf positions.
+    for(int j=0;j<scarCount;j++){
+     vec3 root=burnedRoots[j];
+     vec2 separation=site.xz-root.xy;
+     if(dot(separation,separation)<.0001){
+      float damage=root.z*(1.-.69*smoothstep(.07,.9,world.y-site.y));
+      dCol=mix(dCol,vec3(.022,.012,.008),damage);
+      break;
+     }
+    }
+    #endif
     optics=foliageOptics.xyz;
    #endif
   #endif
@@ -675,9 +691,15 @@ ${ecoFloraGLSL}
     sunOcc*=cloudBeam(worldPoint);
    vec3 lit=dCol*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc)+sunSpec*sunOcc;
    #ifdef STUDIO_RETRO
+    #ifdef LIVE_FIRE
+    if(studioHeadlamp.w>0.||studioLampCount>0){
+     vec3 glint,unused;
+     vec3 lamp=studioIrradiance(worldPoint,nFace,viewDir,.62,glint,0.,unused);
+    #else
     if(studioHeadlamp.w>0.){
      vec3 glint,unused;
      vec3 lamp=cameraIrradiance(worldPoint,nFace,viewDir,.62,glint,0.,unused);
+    #endif
      lit+=dCol*lamp+.035*glint;
     }
    #endif
@@ -741,7 +763,11 @@ export class WetlandReeds{
   this.group=new T.Scene();
   const hasLightingSun=lighting.includes('sunDirection');
   const hasFastShadow=hasLightingSun&&lighting.includes('sampleSolidShadowFast');
-  const fastDefine=hasFastShadow?'#define HAS_FAST_SUN_SHADOW 1\n':'';
+  if(view.stormElectricity){
+   this.uniforms.scarCount={value:0};
+   this.uniforms.burnedRoots={value:Array.from({length:12},()=>new T.Vector3())};
+  }
+  const fastDefine=(view.stormElectricity?'#define LIVE_FIRE 1\n':'')+(hasFastShadow?'#define HAS_FAST_SUN_SHADOW 1\n':'');
   this.transparency=new ReedTransparency(this.group,this.uniforms,this.curves?'#define CURVE_STUDY 1\n'+reedVertex:reedVertex,waveHeight,fastDefine+lighting+medium+coastalDustGLSL+`
    #if defined(CRISP_FOLIAGE) && REED_LOD < 2
    vec3 botanicalDye(vec3 color){return color*exp2(reedMark*vBrush.z*vec3(.94,.79,.66));}
@@ -800,9 +826,15 @@ export class WetlandReeds{
     sunOcc*=cloudBeam(worldPoint);
     vec3 lit=coated*(diffuseEnv+sunColor*(ndl*(.34+.28*wrapLight)+backLit*.52)*sunOcc)+sunSpec*sunOcc;
    #ifdef STUDIO_RETRO
+    #ifdef LIVE_FIRE
+    if(studioHeadlamp.w>0.||studioLampCount>0){
+     vec3 glint,unused;
+     vec3 lamp=studioIrradiance(worldPoint,nFace,viewDir,.62,glint,0.,unused);
+    #else
     if(studioHeadlamp.w>0.){
      vec3 glint,unused;
      vec3 lamp=cameraIrradiance(worldPoint,nFace,viewDir,.62,glint,0.,unused);
+    #endif
      lit+=coated*lamp+.035*glint;
     }
    #endif
@@ -1129,6 +1161,20 @@ export class WetlandReeds{
  }
  update(land,eye,wind,time,view,extDt=undefined,sandTerrain=undefined){
   const camera=eye.position,stand=view.activePhysics?.stand;
+  if(this.uniforms.scarCount){
+   const scars=view.activePhysics?.materialWorld?.fire?.scars;
+   const roots=this.uniforms.burnedRoots.value;
+   let n=0;
+   if(scars?.size){
+    const distance=s=>(s.x-camera.x)**2+(s.z-camera.z)**2;
+    const near=scars.size>roots.length?[...scars.values()].sort((a,b)=>distance(a)-distance(b)):scars.values();
+    for(const s of near){
+     roots[n++].set(s.x,s.z,s.blackening);
+     if(n===roots.length)break;
+    }
+   }
+   this.uniforms.scarCount.value=n;
+  }
   const activeSand=sandTerrain!==undefined?sandTerrain:(view.activePhysics?.sandTerrain||null);
   if(!view.activePhysics&&this.disturbedSites.size>0)this.resetDisturbances();
   this.uniforms.coastalDay.value=land.climate?.dayOfYear??155;

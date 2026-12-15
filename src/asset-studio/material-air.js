@@ -2,6 +2,7 @@
 // Quantities advect together; only water vapour contributes to relative humidity.
 export const ROOM = 293.15;
 export const AIR_CAPACITY = 1200; // J/K per cell
+export const OXYGEN_ENERGY = 13.1e6; // Huggett, J per kg of oxygen consumed
 export const AIR_OXYGEN = .275; // kg per cell
 export const MAX_AIR = 384;
 export const clamp = (x,lo,hi) => Math.max(lo,Math.min(hi,x));

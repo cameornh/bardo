@@ -6,7 +6,7 @@ const axes = ['x','y','z'];
 
 // Nearby burning fragments feed a common flame. Share heat and burning area
 // across 0.6 m lattice cells, with a continuous kernel at each cell boundary.
-function sizeFlames(sources) {
+export function sizeFlames(sources,measure) {
  const grid=new Map();
  const footprints=sources.map(({site,power})=>{
   const pos=axes.map(key=>site.position[key]/.6), cell=pos.map(Math.floor);
@@ -31,10 +31,11 @@ function sizeFlames(sources) {
   // Normalize the gathered footprint so moving a single fire past a lattice
   // corner or subdividing it in place preserves its apparent size.
   sources[i].size=Math.max(.035,Math.min(.48,.065+.13*Math.sqrt(power/(kernel*1e5)),.85*Math.sqrt(area/(kernel*Math.PI))));
+  if(measure)measure(sources[i],power/kernel,area/kernel);
  }
 }
 
-function sourcePoint(site, rand, sim, time) {
+export function sourcePoint(site, rand, sim, time) {
  const radius = Math.min(.85, Math.max(.025,site.radius));
  // Several tongues feed from slowly moving patches, with fine scatter
  // inside each patch. A new tracer continues a thread already in flight.
