@@ -55,6 +55,7 @@ StudioView.prototype.draw=function(...args){
   if(sim!==active?.sim){
     release();if(sim){attach(this,sim);active={sim,view:this,mesh:this.scene.children.find(o=>o.userData.temporaryStudy)};}
   }
+  if(panel)panel.querySelector('#release-supports').disabled=!study?.hasSupports;
   if(display){
     display.shadow.scene.visible=active.mesh.visible;
     if(active.mesh.visible&&lastPhysicsTime!==sim.time){
@@ -65,7 +66,7 @@ StudioView.prototype.draw=function(...args){
 };
 await startStudioApp();
 panel=document.createElement('fieldset');
-panel.innerHTML='<legend>Deformable material transect</legend><label>Fixture <select></select></label><button type="button">Apply load</button><button type="button" id="crumple" hidden>Crumple and release</button><label id="hitch-label" hidden><input type="checkbox" id="hitch" checked> Hitch riding turn</label><small id="drag-info"></small><button type="button" id="measure-visible">Measure drawing cost</button><output id="visible-result"></output>';
+panel.innerHTML='<legend>Deformable material transect</legend><label>Fixture <select></select></label><button type="button">Apply load</button><button type="button" id="crumple" hidden>Crumple and release</button><button type="button" id="release-supports" disabled>Release supports</button><label id="hitch-label" hidden><input type="checkbox" id="hitch" checked> Hitch riding turn</label><small id="drag-info"></small><button type="button" id="measure-visible">Measure drawing cost</button><output id="visible-result"></output>';
 const select=panel.querySelector('select');
 for(const [id,name] of Object.entries(studyNames))select.add(new Option(id==='cord'?'Weighted cord over loose driftwood':name,id));
 select.add(new Option('Cord over a supported branch','branch'));
@@ -77,6 +78,7 @@ if(kind==='cord'){
   panel.querySelector('#drag-info').textContent='Hold left to aim at the cord, weight or wood. Release to grab, then click to drop. Release the hitch to let the turn slip free.';
 }
 panel.querySelector('#crumple').hidden=!['paper','foil'].includes(kind);
+panel.querySelector('#release-supports').onclick=()=>study?.releaseSupports();
 panel.querySelector('#crumple').onclick=()=>study?.crumple();
 document.querySelector('#asset-studio aside').prepend(panel);
 const lod=document.querySelector('#studio-lod');lod.value=200;lod.dispatchEvent(new Event('input'));

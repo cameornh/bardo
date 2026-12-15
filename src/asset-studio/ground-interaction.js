@@ -37,7 +37,7 @@ export function liftGround(sim,point,radius){
  if(sim.heldChunk||sim.heldDeposit||sim.chunks.size>=32||loose&&sim.matter.activeCount+count>768)return false;
  const c=excavate(sim,point,.32,radius);if(!c)return false;
  const key='ground-'+(++sim.chunkSerial),R=sim.R;
- if(damp){
+ if(damp&&!sim.sphereGrip?.bounded){
   const packets=dampPackets(c,m,count);
   // Capacity was checked before excavation. Removing support can wake
   // additional piles, but must never abort a scoop after removing its volume.
@@ -68,7 +68,7 @@ export function liftGround(sim,point,radius){
  for(let i=0;i<body.numColliders();i++){
   const collider=body.collider(i);collider.soundMaterial=m;sim.soundContacts?.watch(collider);
  }
- const chunk={cut:c,key,body,material:m,loose,target:c.top.clone(),offset:c.top.clone().sub(point)};
+ const chunk={cut:c,key,body,material:m,loose,wet:damp?wet:0,reserved:!!sim.sphereGrip?.bounded,packetCount:count,target:c.top.clone(),offset:c.top.clone().sub(point)};
  if(sim.materialWorld){
   chunk.scale=new Vector3(1,1,1);
   const bounds=c.vertices?new Box3().setFromArray(c.vertices):null;
@@ -93,14 +93,23 @@ export function releaseChunk(sim,finishDrag=false){
  const c=sim.heldChunk;if(!c)return;
  // Very fast pointer gestures can arrive entirely between physics ticks.
  if(finishDrag&&c.target.distanceToSquared(c.body.translation())>.025**2){c.releaseAt=sim.time+.09;return;}
- sim.heldChunk=null;delete c.releaseAt;
+ sim.heldChunk=null;delete c.releaseAt;sim.sandTerrain?.releaseCut();
  if(!c.loose)return;
  const origin=new Vector3().copy(c.body.translation()),rot=c.body.rotation(),v=c.body.linvel(),omega=c.body.angvel();
- const packets=(c.cut.samples?sampledPackets:chunkPackets)(c.cut,c.material,new Vector3(),sim.sandTerrain?8:18);
+ // An actively gripped handful keeps its shape and its full rigid-body mass.
+ // Partition it into loose material exactly once, at the actual release pose.
+ const packets=c.wet?dampPackets(c.cut,c.material,c.packetCount):
+  (c.cut.samples?sampledPackets:chunkPackets)(c.cut,c.material,new Vector3(),sim.sandTerrain?8:18);
+ if(c.wet)for(const p of packets)p.position.copy(p.gripOffset);
  for(const p of packets){p.position.applyQuaternion(rot);p.velocity=new Vector3().copy(omega).cross(p.position).add(v);p.position.add(origin);}
  sim.world.removeRigidBody(c.body);sim.chunks.delete(c.key);
- const group=sim.matter.addPackets(sim,c.key,c.material,packets,true);
+ const group=sim.matter.addPackets(sim,c.key,c.material,packets,true,undefined,c.wet?true:undefined,c.reserved);
  if(c.field){group.skin=c.field.sites;sim.materialWorld.collectLoose(sim);}
+ if(c.wet){
+  group.wet=c.wet;group.surfaceMoisture=c.wet;
+  const state=sim.materialWorld?.loose.get(c.key+'/'+c.material.id);
+  if(state)state.water=Math.max(state.water,c.wet*state.mass);
+ }
  for(const p of packets)p.body.setLinvel(p.velocity,true);
 }
 export function stepChunks(sim,dt){

@@ -1,5 +1,6 @@
 // Lift or splash a handful of the actual material under the pointer. Each
 // bed node stores volume as thickness times cell area, independent of camera.
+import {bindHeldGrains} from './physical-hand.js';
 import {Vector3} from 'three';
 import {BED_CELL} from './material-bed.js';
 import {activeMass,phaseState,surfaceState} from './material-reactions.js';
@@ -42,7 +43,7 @@ export function disturbDeposit(sim,bed,point,force=null,radius=1.65*BED_CELL){
  group.thermal=state;sim.materialWorld.loose.set(key,state);bed.version++;
  if(samples.some(s=>s.cell.thermal&&s.cell.thermal===sim.materialWorld.probe))sim.materialWorld.probe=state;
  if(force===null){
-  group.grip={target:point.clone()};sim.heldDeposit=group;
+  group.grip={target:point.clone()};sim.heldDeposit=group;bindHeldGrains(sim,group.packets);
  }else{
   const speed=Math.min(4,force*.045/(total*m.density));
   sim.soundContacts?.impulse(point,m,radius,force,bed.liquid?{volume:total,speed}:undefined);

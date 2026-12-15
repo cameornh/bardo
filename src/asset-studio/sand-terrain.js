@@ -59,6 +59,16 @@ export class SandTerrain{
   this.change(i,j,h*Math.max(0,1-a-b));this.change(i+1,j,h*Math.min(a,1-b));
   this.change(i,j+1,h*Math.min(b,1-a));this.change(i+1,j+1,h*Math.max(0,a+b-1));
  }
+ // While a sphere holds excavated sand, retain the edges of that cut. Local
+ // relaxation resumes from exactly those cells on release.
+ holdCut(nodes){
+  this.heldCut=new Map(nodes.map(({i,j})=>[bedKey(i,j),[i,j]]));
+ }
+ releaseCut(){
+  if(!this.heldCut)return;
+  for(const [key,ij] of this.heldCut)this.active.set(key,ij);
+  this.heldCut=null;
+ }
  // Transport the local excess (or deficit) relative to the background dune flux.
  // A fixed work budget keeps distant edits from creating recurring full-world scans.
  blow(wind){
@@ -67,6 +77,7 @@ export class SandTerrain{
   const rad=wind.heading*Math.PI/180,x=Math.cos(rad),z=Math.sin(rad),norm=Math.abs(x)+Math.abs(z);
   const fraction=Math.min(.15,excess*.0015),batch=[];
   for(const [key,[i,j]] of this.mobile){
+   if(this.heldCut&&(this.heldCut.has(key)||this.heldCut.has(bedKey(i+Math.sign(x),j))||this.heldCut.has(bedKey(i,j+Math.sign(z)))))continue;
    batch.push([key,i,j,this.node(i,j)*fraction]);
    if(batch.length===96)break;
   }
@@ -85,9 +96,12 @@ export class SandTerrain{
   if(!sound)this.surfaceWork=null;
   for(let k=0;k<take;k++){
    const [key,[i,j]]=this.active.entries().next().value;this.active.delete(key);
+   if(this.heldCut?.has(key))continue;
    let h=this.height(i*CELL,j*CELL);
    for(const [di,dj] of directions){
-    const x=i+di,z=j+dj,diff=h-this.height(x*CELL,z*CELL);
+    const x=i+di,z=j+dj;
+    if(this.heldCut?.has(bedKey(x,z)))continue;
+    const diff=h-this.height(x*CELL,z*CELL);
     const over=Math.abs(diff)-this.limit*(di&&dj?Math.SQRT2:1);
     if(over<.0005)continue;
     const transfer=.27*Math.sign(diff)*over;

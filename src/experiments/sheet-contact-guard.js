@@ -44,9 +44,19 @@ export function sheetContactGuard(body,indices){
   }
   return count;
  }
- const shift=new Vector3();
+ const shift=new Vector3(),before=new Vector3(),now=new Vector3();
+ function centroid(out){
+  out.set(0,0,0);
+  let mass=0;
+  for(let i=0;i<body.count;i++){
+   const m=body.mass[i],k=i*3;mass+=m;
+   out.x+=m*p[k];out.y+=m*p[k+1];out.z+=m*p[k+2];
+  }
+  return out.divideScalar(mass);
+ }
  function correct(floor,skin){
   if(!intersections())return;
+  centroid(before);
   shift.set(0,0,0);
   let mass=0;
   for(let i=0;i<body.count;i++){
@@ -58,13 +68,25 @@ export function sheetContactGuard(body,indices){
    const bed=floor?.(body.previous[i]+shift.x,body.previous[i+2]+shift.z)??0;
    shift.y=Math.max(shift.y,bed+skin-body.previous[i+1]);
   }
+  let repaired=false;
   for(let pass=0;pass<12;pass++){
    for(let i=0;i<mask.length;i++)if(mask[i]){
     for(let j=0;j<3;j++){const k=3*i+j;p[k]=.5*(body.previous[k]+shift.getComponent(j)+p[k]);}
    }
-   if(!intersections())return;
+   if(!intersections()){repaired=true;break;}
   }
-  for(let k=0;k<p.length;k++)p[k]=body.previous[k]+shift.getComponent(k%3);
+  if(!repaired){
+   for(let k=0;k<p.length;k++)p[k]=body.previous[k]+shift.getComponent(k%3);
+   if(intersections())p.set(body.previous);
+  }
+  // Undo only the net displacement introduced by self-contact backtracking.
+  // Internal layer corrections cannot carry a freely falling sheet through the air.
+  const delta=before.sub(centroid(now));
+  for(let k=0;k<p.length;k+=3){
+   const bed=floor?.(p[k]+delta.x,p[k+2]+delta.z)??0;
+   delta.y=Math.max(delta.y,bed+skin-p[k+1]);
+  }
+  for(let k=0;k<p.length;k+=3){p[k]+=delta.x;p[k+1]+=delta.y;p[k+2]+=delta.z;}
  }
  return {correct,intersections};
 }

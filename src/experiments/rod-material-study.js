@@ -31,17 +31,41 @@ export class RodMaterialStudy {
       this.initialContact=cordCoordinate(this.rod,0);
     }else if(kind==='hair'||kind==='fur'){
       this.groom=groomDescriptors(kind==='fur').map(source=>this.world.add(source));this.rod=this.groom[0];
+      for(const rod of this.groom)rod.pickMargin=.007;
     }else if(kind==='vine'||kind==='spring')this.rod=this.world.add(kind==='vine'?curlingVine():coilSpring());
     else{
       if(!['slime','paper','foil','fabric'].includes(kind))throw Error('Unknown material fixture');
-      this.descriptor=kind==='slime'?slimeBall():foldingSheet(creaseMaterials[kind]??{density:.18,stretchCompliance:3e-6,bendCompliance:.24},kind==='fabric'?9:7);
+      this.descriptor=kind==='slime'?slimeBall():foldingSheet(creaseMaterials[kind]??{density:.18,stretchCompliance:3e-6,bendCompliance:.24},kind==='fabric'?9:11);
       if(kind==='fabric')this.descriptor.pins=[0,8];
       this.body=createFabricBody(this.descriptor);
-      if(this.body.folds)crumpleRest(this);
+      if(this.body.folds){
+        // A crease is millimetres wide, even hundreds of metres from the
+        // world origin. Preserve local separations across translation and rollback.
+        for(const key of ['positions','rest','previous'])this.body[key]=new Float64Array(this.body[key]);
+        crumpleRest(this);
+      }
       if(kind!=='slime'){
         this.surfaceContacts=new FabricContacts(.003);
         this.surfaceContacts.add(this.body,this.descriptor.triangles);
       }
+    }
+  }
+  get hasSupports(){
+    if(this.body)return this.body.inverseMass.includes(0);
+    for(const rod of this.world.rods)if(rod!==this.branch&&(rod.w.includes(0)||rod.edges.some(e=>!e.iw)))return true;
+    return false;
+  }
+  releaseSupports(){
+    this.foldStart=undefined;
+    if(this.tipGrip){this.rod.edges.at(-1).iw=this.tipGrip.inertia;this.tipGrip=null;}
+    for(const rod of this.world.rods){
+      if(rod===this.branch)continue;
+      rod.w.forEach((w,i)=>{if(!w)rod.w[i]=1/rod.mass[i];});
+      for(const e of rod.edges)if(!e.iw&&e.unclampedInertia)e.iw=e.unclampedInertia;
+    }
+    if(this.body){
+      const b=this.body;
+      for(let i=0;i<b.count;i++){b.pinned[i]=0;b.inverseMass[i]=1/b.mass[i];}
     }
   }
   crumple(){startCrumple(this);}
@@ -54,7 +78,7 @@ export class RodMaterialStudy {
       }
       this.squeeze=null;this.crumpled=false;delete this.body.creaseCompliance;delete this.body.palmYield;
       // Regrip the authored left half before making a fold, including after a crumple.
-      for(const i of this.descriptor.pins){this.body.inverseMass[i]=0;this.body.positions.set(this.body.rest.subarray(3*i,3*i+3),3*i);}
+      for(const i of this.descriptor.pins){this.body.pinned[i]=1;this.body.inverseMass[i]=0;this.body.positions.set(this.body.rest.subarray(3*i,3*i+3),3*i);}
       this.foldStart=this.time;return;}
     if(this.kind==='slime'){this.body.impulse([0,2.8,0]);return;}
     if(this.kind==='vine'){

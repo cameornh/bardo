@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Vector3,Ray} from 'three';
 import {StudioPhysics,loadPhysics} from '../src/asset-studio/physics.js';
-import {physicalGrip,advancePhysicalGrip,fixtureDepth,handForce} from '../src/asset-studio/physical-hand.js';
+import {physicalGrip,softGrip,advancePhysicalGrip,fixtureDepth,gripDisplayCenter,handForce} from '../src/asset-studio/physical-hand.js';
 import {clampHandDepth,handReach,handSizes} from '../src/asset-studio/grab-gesture.js';
 import {seedLibrary,stamp,transform} from '../src/asset-studio/model.js';
 import {jointDefaults} from '../src/asset-studio/physics-data.js';
+import {liftGround,moveChunk,releaseChunk} from '../src/asset-studio/ground-interaction.js';
 import {dropBodies} from '../src/asset-studio/sphere-grip.js';
 import {RodMaterialStudy} from '../src/experiments/rod-material-study.js';
 import {sheetContactGuard} from '../src/experiments/sheet-contact-guard.js';
@@ -28,7 +29,7 @@ test('two heavy placed bodies share one force budget and an anchored fixture kee
   assert.ok(Math.abs(applied-handForce)<.01);assert.equal(b.translation().y,0);
   dropBodies(sim);assert.equal(physicalGrip(sim,p.set(1,0,0),.2),1);
   sim.sphereGrip.target.y+=6;advancePhysicalGrip(sim,dt);
-  assert.ok(fixed.isFixed());assert.ok(record.forceSamples[0].force.length()>200);
+  assert.ok(fixed.isFixed());assert.ok(record.forceSamples[0].force.length()>.99*handForce);
  }finally{sim.world.free();}
 });
 test('pulling the same placed object releases a weak joint and preserves a stronger one',async()=>{
@@ -56,7 +57,7 @@ test('a sphere can contact the middle of a drawn segment or a sheet face without
   assert.ok(Math.abs(fixtureDepth(sim,ray,5)-1)<1e-5);
   for(const [p,body] of [[new Vector3(.5,1,0),rod],[new Vector3(.25,2,.25),sheet]]){
    assert.equal(physicalGrip(sim,p,.03),1);assert.equal(sim.sphereGrip.soft[0].body,body);
-   sim.sphereGrip.target.x+=.3;advancePhysicalGrip(sim,1/60);dropBodies(sim);
+   sim.sphereGrip.target.x+=.3;advancePhysicalGrip(sim,1/60);if(body===rod)sim.paintedHinges.rodWorld.advance(1/60);dropBodies(sim);
   }
   assert.ok(rod.vel.every(v=>v.x>0));assert.ok(sheet.velocities[0]>0);
   for(const r of handSizes){assert.ok(clampHandDepth(100,r)+r<=handReach);assert.ok(clampHandDepth(-1,r)>r);}
@@ -84,4 +85,115 @@ for(const kind of ['paper','foil'])test(kind+' crumples, clears every pin, settl
   for(let i=0;i<b.count;i++)assert.ok(pose[3*i+1]>=(beach?floor(pose[3*i])+.002:.006)-1e-6);
   b.impulse([0,.9,0]);step();assert.ok(b.positions.some((v,i)=>v>pose[i]+.002));
  }
+});
+
+test('the indicator follows actual resistance and remains between the anchor and the requested depth',()=>{
+ const sim=new StudioPhysics(R,0),center=new Vector3(0,1,0),out=new Vector3();
+ try{
+  const fixed=sim.world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(0,1,0));
+  sim.world.createCollider(R.ColliderDesc.ball(.1),fixed);
+  physicalGrip(sim,center,.15);
+  const target=center.clone().add(new Vector3(2,0,0));
+  gripDisplayCenter(sim,target,.15,out);assert.ok(out.x>0&&out.x<.4);
+  fixed.setTranslation(target,true);
+  gripDisplayCenter(sim,target,.15,out);assert.ok(out.distanceTo(target)<1e-6);
+  assert.equal(handReach,18);assert.equal(handForce,825);
+ }finally{sim.world.free();}
+});
+test('a visible follower is pickable and a pinned hair bundle bends under the hand',()=>{
+ const sim=new StudioPhysics(R,0),study=new RodMaterialStudy('hair'),rod=study.groom[0];
+ try{
+  for(const r of study.groom)sim.addRod(r);
+  const mid=rod.p[5].clone(),origin=mid.clone();origin.x+=.006;origin.z+=1;
+  const ray=new Ray(origin,new Vector3(0,0,-1)),d=fixtureDepth(sim,ray,4,.002);
+  assert.ok(Math.abs(d-1)<.3);
+  const center=ray.at(d,new Vector3());
+  assert.ok(physicalGrip(sim,center,.08)>0);
+  const s=sim.sphereGrip.soft.find(s=>s.body===rod)??sim.sphereGrip.soft[0],id=s.ids[s.w.indexOf(Math.max(...s.w))];
+  const start=s.body.p[id].clone(),root=s.body.p[0].clone();
+  sim.sphereGrip.target.x+=.2;
+  for(let i=0;i<50;i++){advancePhysicalGrip(sim,1/60);study.step();}
+  assert.ok(s.body.p[id].x>start.x+.04);
+  assert.deepEqual(s.body.p[0],root);
+  dropBodies(sim);study.releaseSupports();for(let i=0;i<35;i++)study.step();
+  assert.ok(s.body.p[0].y<root.y-.4);
+ }finally{sim.world.free();}
+});
+test('releasing fixture supports clears both translation and twist clamps and is repeatable',()=>{
+ for(const kind of ['vine','spring','hair','fur','paper','foil','fabric']){
+  const s=new RodMaterialStudy(kind);
+  if(kind==='vine'||kind==='foil')s.excite();
+  assert.ok(s.hasSupports);
+  s.releaseSupports();s.releaseSupports();assert.equal(s.hasSupports,false);
+  for(const r of s.world.rods)assert.ok(r.edges.every(e=>e.iw>0)&&r.w.every(w=>w>0));
+  s.step();assert.equal(s.hasSupports,false);
+ }
+});
+test('a heavy held handful keeps its volume and cut until release, including wet sand',async()=>{
+ for(const wet of [0,1]){
+  const lib=seedLibrary();lib.world.instances=[];lib.world.groundMaterialId='sand';lib.world.wind={speed:0,heading:0};
+  lib.materials.find(m=>m.id==='sand').moisture=wet;
+  const sim=await StudioPhysics.create(lib,'world','arch'),bed=sim.sandTerrain;
+  try{
+   const point=new Vector3(0,bed.height(0,0),0);
+   physicalGrip(sim,point,.8);assert.ok(liftGround(sim,point,.8));
+   const c=sim.heldChunk,volume=c.cut.volume,heldHeight=bed.height(0,0);
+   sim.sphereGrip.mass=c.body.mass();assert.ok(c.body.mass()*9.81>handForce);
+   const target=point.clone();target.y+=2;moveChunk(sim,target);
+   for(let i=0;i<140;i++)sim.step();
+   assert.equal(sim.heldChunk,c);assert.equal(bed.height(0,0),heldHeight);
+   assert.equal(sim.matter.count,0);assert.ok(c.body.translation().y<target.y-.5);
+   dropBodies(sim);releaseChunk(sim);
+   const group=[...sim.matter.parts.values()][0];
+   assert.equal(group.capillary,!!wet);
+   assert.ok(Math.abs(group.packets.reduce((s,p)=>s+p.volume,0)-volume)<1e-8);
+   assert.equal(bed.heldCut,null);
+   for(let i=0;i<60;i++)sim.step();
+   if(wet)assert.ok(group.packets.some(p=>p.contacts>0));
+   else assert.notEqual(bed.height(0,0),heldHeight);
+  }finally{sim.dispose();}
+ }
+});
+
+test('regrabbing loose sand holds grain spacing until the hand opens',async()=>{
+ const lib=seedLibrary();lib.world.instances=[];lib.world.groundMaterialId='sand';
+ const sim=await StudioPhysics.create(lib,'world','arch'),m=sim.groundMaterial;
+ try{
+  const center=new Vector3(0,1,0),packets=[-.08,.08].map(x=>({
+   position:center.clone().add(new Vector3(x,0,0)),radius:.06,volume:.001,material:m
+  }));
+  sim.matter.addPackets(sim,'handful',m,packets);
+  assert.equal(physicalGrip(sim,center,.22),2);
+  const joint=sim.sphereGrip.grainJoints[0];assert.ok(joint.isValid());
+  sim.sphereGrip.target.y+=.5;
+  for(let i=0;i<50;i++)sim.step();
+  const [a,b]=packets.map(p=>new Vector3().copy(p.body.translation()));
+  assert.ok(a.y>1.25&&Math.abs(a.distanceTo(b)-.16)<.002);
+  dropBodies(sim);assert.equal(joint.isValid(),false);assert.ok(packets.every(p=>!p.sphereHeld));
+ }finally{sim.dispose();}
+});
+
+test('a folded foil sheet crumples, can be lifted by its layers, and settles after a second drop',()=>{
+ const study=new RodMaterialStudy('foil'),body=study.body;
+ const sim={paintedHinges:{},world:{gravity:new Vector3(0,-9.81,0)},
+  fabrics:{contacts:study.surfaceContacts,objects:new Set([body])}};
+ const waitForRest=()=>{
+  for(let i=0;i<720;i++){
+   study.step();
+   if(!study.squeeze&&body.contactSleeping)return;
+  }
+  assert.fail('foil did not settle within twelve simulated seconds');
+ };
+ study.excite();for(let i=0;i<100;i++)study.step();
+ study.crumple();waitForRest();
+ const start=new Vector3().fromArray(body.positions,24),height=()=>Math.max(...body.positions.filter((_,i)=>i%3===1)),before=height();
+ assert.equal(softGrip(sim,start,.08),1);
+ for(let i=0;i<90;i++){
+  sim.sphereGrip.target.y=start.y+Math.min(.65,i*.01);
+  advancePhysicalGrip(sim,1/60);study.step();
+ }
+ assert.ok(height()>before+.3);
+ dropBodies(sim);waitForRest();
+ assert.equal(sheetContactGuard(body,study.descriptor.triangles).intersections(),0);
+ const rest=body.positions.slice();for(let i=0;i<60;i++)study.step();assert.deepEqual(body.positions,rest);
 });

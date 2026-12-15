@@ -42,6 +42,7 @@ export function sphereScoop(sim,point,radius){
   if(sim.sandTerrain)sim.sandTerrain.change(n.i,n.j,-n.depth);
   else sim.cuts.node(n.i*CELL,n.j*CELL).depth+=n.depth;
  }
+ if(sim.sandTerrain&&sim.sphereGrip?.bounded&&sim.groundMaterial.phase==='granular')sim.sandTerrain.holdCut([...nodes.values()]);
  if(!sim.sandTerrain)sim.cuts.version++;
  return {top:center,radius,depth:radius,ring:rings.at(-1).map(p=>p[0]),vertices:tris,samples,volume:samples.reduce((v,s)=>v+s.vol,0)};
 }

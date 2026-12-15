@@ -2,7 +2,7 @@ import {Line3,Quaternion,Sphere,Triangle,Vector3} from 'three';
 import {recordLoad} from './fracture.js';
 import {nearestRegion} from './fracture-grid.js';
 
-export const handForce=275;
+export const handForce=825;
 const site=new Vector3(),speed=new Vector3(),force=new Vector3(),closest=new Vector3(),rayPoint=new Vector3();
 const line=new Line3(),tri=new Triangle(),weights=new Vector3(),ball=new Sphere();
 function faces(sim,visit){
@@ -15,14 +15,15 @@ function faces(sim,visit){
   }
  }
 }
-export function fixtureDepth(sim,ray,limit){
+export function fixtureDepth(sim,ray,limit,pixelAngle=0){
  if(!sim)return limit;
- const cast=new sim.R.Ray(ray.origin,ray.direction);
- const rigid=sim.world.castRay(cast,limit,true);
+ const rigid=sim.R&&sim.world.castRay(new sim.R.Ray(ray.origin,ray.direction),limit,true);
  if(rigid)limit=Math.min(limit,rigid.timeOfImpact);
  for(const rod of sim.paintedHinges.rodWorld?.rods??[]){
   for(const [i,e] of rod.edges.entries()){
-   if(ray.distanceSqToSegment(rod.p[i],rod.p[i+1],rayPoint,closest)<=e.r**2)limit=Math.min(limit,rayPoint.distanceTo(ray.origin));
+   const miss=ray.distanceSqToSegment(rod.p[i],rod.p[i+1],rayPoint,closest),distance=rayPoint.distanceTo(ray.origin);
+   const aperture=e.r+(rod.pickMargin??0)+Math.min(.035,pixelAngle*distance);
+   if(miss<=aperture*aperture)limit=Math.min(limit,distance);
   }
   ball.center.copy(rod.p.at(-1));ball.radius=rod.endRadius;
   if(ray.intersectSphere(ball,closest))limit=Math.min(limit,closest.distanceTo(ray.origin));
@@ -36,36 +37,64 @@ export function fixtureDepth(sim,ray,limit){
 function deformableSites(sim,center,radius){
  const matches=new Map();
  function save(body,ids,w,p,d){
-  if(d>radius||d>=(matches.get(body)?.distance??Infinity))return;
+  if(d>radius)return;
   const rod=!!body.edges,inv=ids.reduce((sum,id,i)=>sum+w[i]**2*(rod?body.w[id]:body.inverseMass[id]),0);
-  if(inv)matches.set(body,{body,ids,w,rod,mass:1/inv,offset:p.clone().sub(center),distance:d});
+  const movable=inv>0,prior=matches.get(body);
+  if(prior&&(prior.movable&&!movable||prior.movable===movable&&d>=prior.distance))return;
+  matches.set(body,{body,ids,w,rod,movable,mass:inv?1/inv:ids.reduce((sum,id,i)=>sum+w[i]*body.mass[id],0),offset:p.clone().sub(center),distance:d});
  }
  for(const rod of sim.paintedHinges.rodWorld?.rods??[]){
   for(const [i,e] of rod.edges.entries()){
    line.set(rod.p[i],rod.p[i+1]);
-   const t=line.closestPointToPointParameter(center,true);
-   line.at(t,closest);save(rod,[i,i+1],[1-t,t],closest,center.distanceTo(closest)-e.r);
+   let t=line.closestPointToPointParameter(center,true);
+   // If the sphere surrounds a mount, attach to the free section it encloses.
+   if(!rod.w[i]&&t<.35&&line.at(.35,closest).distanceTo(center)<=radius)t=.35;
+   if(!rod.w[i+1]&&t>.65&&line.at(.65,closest).distanceTo(center)<=radius)t=.65;
+   line.at(t,closest);save(rod,[i,i+1],[1-t,t],closest,center.distanceTo(closest)-e.r-(rod.pickMargin??0));
   }
   const p=rod.p.at(-1);save(rod,[rod.p.length-1],[1],p,center.distanceTo(p)-rod.endRadius);
  }
+ // A squeeze can put several distinct layers inside the hand. Couple the
+ // nodes actually enclosed by the sphere so the grab lifts all those folds.
+ const layers=new Map();
  faces(sim,(body,ids)=>{
   tri.closestPointToPoint(center,closest);
+  if(body.packedLinks!==undefined&&closest.distanceToSquared(center)<=radius**2){
+   let nodes=layers.get(body);
+   if(!nodes)layers.set(body,nodes=new Set());
+   ids.forEach(id=>{if(body.inverseMass[id]>0)nodes.add(id);});
+  }
   if(closest.distanceToSquared(center)<=radius**2&&tri.getBarycoord(closest,weights))
    save(body,ids,weights.toArray(),closest,closest.distanceTo(center));
  });
+ for(const [body,nodes] of layers){
+  if(nodes.size<=3)continue;
+  const s=matches.get(body);s.ids=[...nodes];
+  s.mass=s.ids.reduce((m,id)=>m+body.mass[id],0);s.w=s.ids.map(id=>body.mass[id]/s.mass);
+  s.offset.set(0,0,0);
+  s.ids.forEach((id,i)=>s.offset.addScaledVector(closest.fromArray(body.positions,3*id),s.w[i]));
+  s.offset.sub(center);
+ }
  return [...matches.values()];
+}
+
+export function softGrip(sim,center,radius){
+ const soft=deformableSites(sim,center,radius);
+ sim.sphereGrip={target:center.clone(),items:[],packets:[],soft,bounded:true,mass:soft.reduce((m,s)=>m+s.mass,0)};
+ return soft.length;
 }
 
 export function physicalGrip(sim,center,radius,hit){
  sim.stand?.around(center,radius);
  if(hit?.reedSite)sim.stand?.activate(hit.reedSite);
- const grip={target:center.clone(),items:[],packets:[],soft:deformableSites(sim,center,radius),bounded:true};
+ softGrip(sim,center,radius);
+ const grip=sim.sphereGrip;
  const records=new Map();
  for(const r of [...sim.bodies.values(),...(sim.stand?.records.values()??[])])records.set(r.body.handle,r);
  const chunks=new Map([...sim.chunks.values()].map(c=>[c.body.handle,c]));
  for(const g of sim.matter?.parts.values()??[])for(const p of g.packets){
   if(center.distanceToSquared(p.body?.translation()??p.position)>(radius+p.radius)**2)continue;
-  p.island?.restore?.();p.sphereHeld=true;grip.packets.push(p);
+  p.island?.restore?.();p.body.wakeUp();p.resting=false;p.quiet=0;p.sphereHeld=true;grip.packets.push(p);
  }
  sim.world.forEachRigidBody(body=>{
   const record=records.get(body.handle);
@@ -85,14 +114,63 @@ export function physicalGrip(sim,center,radius,hit){
   grip.items.push({body,record,region,local,offset:point.sub(center),chunk,mass});
  });
  sim.sphereGrip=grip;grip.mass=grip.items.concat(grip.soft).reduce((s,x)=>s+x.mass,0);
+ bindHeldGrains(sim,grip.packets);
  return grip.items.length+grip.soft.length;
 }
-export function gripAcceleration(grip){
- return grip?.bounded?Math.min(90,handForce/Math.max(.001,grip.mass)):180;
+// A handful of already-loose sand can be too heavy for the hand spring.
+// Internal joints retain its relative grain positions without lifting its COM.
+export function bindHeldGrains(sim,packets){
+ const g=sim.sphereGrip;
+ if(!g?.bounded||packets.length<2)return;
+ const grains=packets.filter(p=>p.material?.phase==='granular'&&p.body?.isValid());
+ if(grains.length<2)return;
+ const root=grains.reduce((a,b)=>a.body.mass()>b.body.mass()?a:b).body;
+ const origin=root.translation(),inverse=new Quaternion().copy(root.rotation()).invert();
+ for(const {body} of grains){
+  if(body===root)continue;
+  const offset=new Vector3().copy(body.translation()).sub(origin).applyQuaternion(inverse);
+  // Loose parcels already lock rotation. Only their relative position needs a constraint.
+  const joint=sim.world.createImpulseJoint(sim.R.JointData.spherical(offset,zero),root,body,true);
+  joint.setContactsEnabled(false);(g.grainJoints??=[]).push(joint);
+ }
 }
-function pull(grip,offset,pos,velocity,gravity,dt){
- return force.copy(grip.target).add(offset).sub(pos).multiplyScalar(155).addScaledVector(velocity,-23)
-  .sub(gravity).multiplyScalar(1/(1+23*dt+155*dt*dt)).clampLength(0,gripAcceleration(grip));
+export function gripAcceleration(grip){
+ return grip?.bounded?Math.min(270,handForce/Math.max(.001,grip.mass)):180;
+}
+function pull(grip,offset,pos,velocity,gravity,dt,stiffness=155,damping=23,limit=gripAcceleration(grip)){
+ return force.copy(grip.target).add(offset).sub(pos).multiplyScalar(stiffness).addScaledVector(velocity,-damping)
+  .sub(gravity).multiplyScalar(1/(1+damping*dt+stiffness*dt*dt)).clampLength(0,limit);
+}
+// Reconstruct the original selection center from the material points, including
+// rotation about a body's local anchor. The positional error measures resistance
+// even at a fixed joint, where the body's velocity alone carries no information.
+const measured=new Vector3(),anchor=new Vector3(),average=new Vector3();
+export function gripDisplayCenter(sim,target,radius,out){
+ const g=sim?.sphereGrip;
+ out.copy(target);if(!g?.bounded)return out;
+ let total=0;
+ average.set(0,0,0);
+ function sample(point,offset,mass){
+  average.addScaledVector(measured.copy(point).sub(offset),mass);total+=mass;
+ }
+ for(const i of g.items)if(i.body.isValid()){
+  sample(anchor.copy(i.local).applyQuaternion(i.body.rotation()).add(i.body.translation()),i.offset,i.mass);
+ }
+ for(const s of g.soft){
+  anchor.set(0,0,0);
+  for(let j=0;j<s.ids.length;j++)anchor.addScaledVector(s.rod?s.body.p[s.ids[j]]:closest.fromArray(s.body.positions,s.ids[j]*3),s.w[j]);
+  sample(anchor,s.offset,s.mass);
+ }
+ const chunk=sim.heldChunk;
+ if(chunk)sample(chunk.body.translation(),chunk.offset,chunk.body.mass());
+ for(const p of sim.heldDeposit?.packets??[])sample(p.body.translation(),p.gripOffset,p.body.mass());
+ if(g.carrier)sample(g.carrier.position,zero,Math.max(.001,g.mass-total));
+ if(total){
+  average.divideScalar(total);
+  const lag=target.distanceTo(average),span=Math.max(.06,radius*.6);
+  out.lerp(average,.92*lag/(span+lag));
+ }
+ return out;
 }
 const zero=new Vector3();
 export function advancePhysicalGrip(sim,dt){
@@ -113,15 +191,22 @@ export function advancePhysicalGrip(sim,dt){
  }
  for(const s of g.soft){
   if(s.rod?!sim.paintedHinges.rodWorld?.rods.has(s.body):!sim.fabrics?.objects.has(s.body))continue;
+  if(s.rod){
+   const grip=s.constraint??={index:s.ids[0],t:s.w[1]??0,compliance:.008,target:new Vector3(),lambda:new Vector3()};
+   grip.target.copy(g.target).add(s.offset);grip.maxForce=handForce*s.mass/g.mass;
+   s.body.handGrip=grip;continue;
+  }
   site.set(0,0,0);speed.set(0,0,0);
   s.ids.forEach((id,i)=>{
-   site.addScaledVector(s.rod?s.body.p[id]:closest.fromArray(s.body.positions,3*id),s.w[i]);
-   speed.addScaledVector(s.rod?s.body.vel[id]:closest.fromArray(s.body.velocities,3*id),s.w[i]);
+   site.addScaledVector(closest.fromArray(s.body.positions,3*id),s.w[i]);
+   speed.addScaledVector(closest.fromArray(s.body.velocities,3*id),s.w[i]);
   });
-  pull(g,s.offset,site,speed,sim.world.gravity,dt).multiplyScalar(s.mass*dt);
+  // A light sheet can accelerate quickly under the same force.
+  // Integrate the attachment spring implicitly and share the Newton budget.
+  const stiffness=Math.min(9000,155+18/Math.max(.001,s.mass));
+  pull(g,s.offset,site,speed,sim.world.gravity,dt,stiffness,2*Math.sqrt(stiffness),handForce/g.mass).multiplyScalar(s.mass*dt);
   s.ids.forEach((id,i)=>{
-   if(s.rod)s.body.vel[id].addScaledVector(force,s.w[i]*s.body.w[id]);
-   else closest.fromArray(s.body.velocities,3*id).addScaledVector(force,s.w[i]*s.body.inverseMass[id]).toArray(s.body.velocities,3*id);
+   closest.fromArray(s.body.velocities,3*id).addScaledVector(force,s.w[i]*s.body.inverseMass[id]).toArray(s.body.velocities,3*id);
   });
  }
  if(g.carrier){

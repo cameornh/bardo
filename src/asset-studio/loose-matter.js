@@ -165,7 +165,7 @@ export class LooseMatter{
    const pressure=liquid?Math.min(8,3.5/(1+m.viscosity)):0;
    for(let i=packets.length-1;i>=0;i--){
     const p=packets[i],r=p.radius;
-    if(p.resting&&!shear&&!sea&&!p.island.wash)continue;
+    if(p.resting&&!p.sphereHeld&&!g.grip&&!shear&&!sea&&!p.island.wash)continue;
     p.island?.restore?.();
     const pos=p.position.copy(p.body.translation()),v=p.body.linvel();
     if(p.leavingCut){

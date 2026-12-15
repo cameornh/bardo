@@ -44,6 +44,3 @@ html,body{margin:0;width:100%;background:#202a2e;color:#e6ecec;font:13px system-
 /* A proportional digit must never wrap the footer and resize the live canvas. */
 #asset-studio #studio-time-label{flex:0 0 9ch;white-space:nowrap;font-variant-numeric:tabular-nums}
 #asset-studio #studio-play{min-width:8.5em}
-
-.studio-grab-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;overflow:hidden}
-.studio-grab-overlay polygon{filter:drop-shadow(0 0 1px #263038)}

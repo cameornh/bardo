@@ -1,35 +1,29 @@
-import {Vector3} from 'three';
-import {fixtureDepth} from './physical-hand.js';
+import {CircleGeometry,Mesh,MeshBasicMaterial,Scene,Vector3} from 'three';
+import {fixtureDepth,gripDisplayCenter} from './physical-hand.js';
 
-export const handReach=6,handSizes=[.8,.45,.26,.15,.08];
+export const handReach=18,handSizes=[.8,.45,.26,.15,.08];
 export const clampHandDepth=(distance,radius)=>Math.max(radius+.08,Math.min(handReach-radius,distance));
 
-// Project the tangent circle of the physical sphere. The cursor is a final
-// viewport overlay so transparent water and late vegetation passes cannot hide it.
-export function bindGrabGesture(view,{enabled,primary,simulation,radius,setRadius,acquire,release}){
- const canvas=view.canvas,doc=canvas.ownerDocument,win=doc.defaultView,ns='http://www.w3.org/2000/svg';
- const overlay=doc.createElementNS(ns,'svg'),ring=doc.createElementNS(ns,'polygon');
- overlay.classList.add('studio-grab-overlay');overlay.setAttribute('aria-hidden','true');overlay.style.display='none';
- ring.setAttribute('fill','none');ring.setAttribute('stroke-width','1.6');overlay.append(ring);canvas.after(overlay);
+// A disk through the middle of the selection volume shares the scene depth buffer.
+export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,setRadius,acquire,release}){
+ const canvas=view.canvas,doc=canvas.ownerDocument,win=doc.defaultView;
+ const scene=new Scene(),material=new MeshBasicMaterial({color:0xbfc3c6,transparent:true,opacity:.52,depthWrite:false,toneMapped:false});
+ const disk=new Mesh(new CircleGeometry(1,96),material);
+ scene.add(disk);view.handIndicator=scene;scene.visible=false;
  let hand=null,id=null,rightDown=false,pending=null,replaying=false;
- const center=new Vector3(),across=new Vector3(),up=new Vector3(),p=new Vector3();
+ const target=new Vector3();
  function draw(){
   if(!hand)return;
-  const ray=view.ray(hand,false),r=hand.radius,d=hand.distance,k=Math.sqrt(1-r*r/(d*d));
-  ray.at(d-r*r/d,center);
-  across.setFromMatrixColumn(view.camera.matrixWorld,0);
-  up.crossVectors(across,ray.direction).normalize();across.crossVectors(ray.direction,up).normalize();
-  const pts=[],width=canvas.clientWidth,height=canvas.clientHeight;
-  for(let j=0;j<64;j++){
-   const a=j*Math.PI/32;
-   p.copy(center).addScaledVector(across,r*k*Math.cos(a)).addScaledVector(up,r*k*Math.sin(a)).project(view.camera);
-   pts.push((.5+.5*p.x)*width+','+(.5-.5*p.y)*height);
-  }
-  ring.setAttribute('points',pts.join(' '));ring.setAttribute('stroke',hand.phase==='aim'?'#bfc3c6':'#fff');
-  overlay.style.display='block';overlay.dataset.phase=hand.phase;overlay.dataset.radius=r;overlay.dataset.distance=d;
+  const ray=view.ray(hand,false);
+  ray.at(hand.distance,target);
+  disk.position.copy(target);
+  if(hand.phase==='held')gripDisplayCenter(simulation(),target,hand.radius,disk.position);
+  disk.quaternion.copy(view.camera.quaternion);disk.scale.setScalar(hand.radius);
+  material.color.setHex(hand.phase==='aim'?0xbfc3c6:0xffffff);
+  scene.visible=true;scene.userData.phase=hand.phase;
  }
  function clear(){
-  clearTimeout(pending?.timer);pending=null;rightDown=false;const pointer=id;id=null;hand=null;overlay.style.display='none';delete overlay.dataset.phase;
+  clearTimeout(pending?.timer);pending=null;rightDown=false;const pointer=id;id=null;hand=null;scene.visible=false;
   if(pointer!=null&&canvas.hasPointerCapture(pointer))canvas.releasePointerCapture(pointer);
  }
  function aimPending(){
@@ -46,7 +40,7 @@ export function bindGrabGesture(view,{enabled,primary,simulation,radius,setRadiu
  function aim(e){
   if(!enabled()){clear();return;}
   const r=radius(),sceneDepth=view.pick(e,{optimized:true,grab:true})?.point.distanceTo(view.camera.position);
-  const limit=Math.min(handReach,sceneDepth??handReach),depth=fixtureDepth(simulation(),view.ray(e,false),limit);
+  const limit=Math.min(handReach,sceneDepth??handReach),depth=fixtureDepth(simulation(),view.ray(e,false),limit,4/(view.camera.projectionMatrix.elements[5]*canvas.clientHeight));
   hand={clientX:e.clientX,clientY:e.clientY,radius:r,distance:clampHandDepth(depth===handReach&&!sceneDepth?2:depth,r),phase:'aim'};
   id=e.pointerId;
   if(!doc.pointerLockElement)canvas.setPointerCapture(id);
@@ -61,6 +55,7 @@ export function bindGrabGesture(view,{enabled,primary,simulation,radius,setRadiu
  canvas.addEventListener('pointerdown',e=>{
   if(replaying||e.button!==0||!e.isPrimary||(!enabled()&&!hand))return;
   if(hand){stop(e);release();clear();return;}
+  if(canAim&&!canAim(e))return;
   if(primary()){stop(e);aim(e);return;}
   // Explicit editing tools keep their quick click and drag. A stationary
   // hold borrows the hand, including while staging a newly placed object.

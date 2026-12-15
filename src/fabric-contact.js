@@ -300,6 +300,10 @@ export class FabricContacts {
 
   solve(spheres=[]) {
     if (!this.surfaces.size) return;
+    if(this.surfaces.size===1&&!spheres.length){
+      const [body,surface]=this.surfaces.entries().next().value;
+      if(body.contactSleeping&&!surface.spheres.length&&!surface.faceEnabled)return;
+    }
     const active=this.active, skin=this.skin;
     // A buffered neighbor list can be reused while every vertex stays inside
     // its anchor margin. Two endpoints can each move half the padding before

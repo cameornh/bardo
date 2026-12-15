@@ -1127,8 +1127,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     }
    }
    if(grabbed&&soundMat){
-    gesture.material=soundMat.phase==='granular'&&physics.heldDeposit?
-     {...soundMat,moisture:physics.heldDeposit.wet}:soundMat;
+    const moisture=physics.heldDeposit?.wet??physics.heldChunk?.wet;
+    gesture.material=soundMat.phase==='granular'&&moisture!=null?{...soundMat,moisture}:soundMat;
     gesture.mass=heldMass(physics,sea,view.garden,view.waterMaterial?.density??1000);
     gesture.contactSize=Math.min(radius,Math.cbrt(gesture.mass/soundMat.density));
     sound.report(handlingSound('pickup',point,gesture.material,gesture.contactSize,gesture.mass));
@@ -1363,6 +1363,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(!clock.paused)stepEcoCycle(dt,now);
  if(walk.enabled){if(!clock.paused)walk.step(dt,moveKeys);}
  else if(moveKeys.size&&!view.dragging)view.stepFly(dt,moveKeys,mode==='world'?view.garden?.land:null);
+ if(live&&walk.enabled)$('crosshair').hidden=!!handUI?.active;
  if(handUI?.active){if(clock.paused||mode!=='world')dropSphere();else handUI.draw();}
  if(!clock.paused){
  if(test.poolJets&&view.sea&&(!physics||playing)){

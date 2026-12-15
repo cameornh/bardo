@@ -12,7 +12,7 @@ export function materialShadow(study){
   if(tip)scene.add(tip);
   let sheet;
   if(study.body){
-    const g=new BufferGeometry();g.setAttribute('position',new BufferAttribute(study.body.positions,3));g.setIndex(study.descriptor.triangles);
+    const g=new BufferGeometry();g.setAttribute('position',new BufferAttribute(new Float32Array(study.body.positions.length),3));g.setIndex(study.descriptor.triangles);
     sheet=new Mesh(g,mat);sheet.frustumCulled=false;scene.add(sheet);
   }
   function update(){
@@ -31,7 +31,7 @@ export function materialShadow(study){
     }
     if(tubes)tubes.instanceMatrix.needsUpdate=true;
     if(tip){tip.position.copy(study.rod.p.at(-1));tip.scale.setScalar(study.rod.endRadius);}
-    if(sheet)sheet.geometry.attributes.position.needsUpdate=true;
+    if(sheet){const p=sheet.geometry.attributes.position;p.array.set(study.body.positions);p.needsUpdate=true;}
   }
   return {scene,update,dispose(){for(const o of scene.children){o.geometry.dispose();if(o.isInstancedMesh)o.dispose();}mat.dispose();}};
 }
