@@ -4,7 +4,33 @@ December 15, 2026 · [Physics backlog](BACKLOG.md) · [Research index](SOURCES.m
 
 **Start with a scoop that can hold a wave.** A depression needs a lip that survives excavation, a finite amount of water that can cross it, and a way for that water to escape. Once those work together, the same current can carry bubbles, move grains and draw a visible trail. The most useful test is to cut an outlet and watch where the water, foam and sand go.
 
-This is a research comparison and a measurement of the existing terrain path at `12a0fa4`. The proposed changes below have not been implemented.
+## Play the isolated test
+
+Open [Shoreline](../../tests/beach-shoreline.html) from **Beach and sand** in the development server. The test has its own 12.8 × 9.6 m patch. It never reads or writes the saved island, terrain or clay.
+
+1. Watch a wave reach the short cut near the front stone. Set **Waves** to zero as it recedes to inspect the pool. **Cut outlet** digs a channel through the lip using the same strokes as the hand. **Send wave** adds one pulse, even at zero background amplitude.
+2. Use **Dig** to cut a different pool or trench. Hold **Pour sand** over a stone, then drag it with **Roll rock**. Hold Shift while rolling to press down. The counters separate held sand from coating. The starting 23.4 L came out of the example cut. Append `?flat` for an uncut beach and empty hand.
+3. **Sand detail** looks into the cut. **Wash lines** looks back up the beach across older deposits. Right drag orbits, middle drag pans and the wheel zooms. Keys 1–3 select the tools, H hides the interface and D toggles diagnostics.
+
+### What runs where
+
+The [two WebGL 2 compute passes](../../src/shoreline/gpu.js) run at a fixed 10 ms step on a 320 × 240 grid. Neighbours share a signed discharge and a sand transfer across each face. The second pass moves suspended grains and foam, exchanges sand with the bed, changes packing under load, and tracks film, pore moisture, drainage and offshore water exchange. A former run-up line is seeded at reset. Receding water writes new marks and subsequent waves wear them away. The patch uses a prescribed incoming wave train. The distant extension is visual.
+
+The [hand and contact model](../../src/shoreline/interaction.js) runs on the CPU, including stone motion, ballistic parcels and coatings in stone coordinates. The GPU draws the grid, shadowed rocks, shell fans and [covariance-projected Gaussian grains](../../src/shoreline/grains.js). Grain-scale roughness, bubble rims and caustic focusing are shaded detail. Bulk sediment travels on the grid. Shells follow the local bed tangent and stay at fixed horizontal positions.
+
+The camera never drives the grid or its clock. For contact and picking, the CPU requests the latest completed soil and water fields asynchronously at most once every 95 ms (2.46 MB per pair). Diagnostics includes a third field for balance checks about twice per simulated second. Large readbacks and latency during rapid edits remain worth measuring. Append `?cpu` to force the [CPU reference](../../src/shoreline/reference.js). WebGL 2 still draws the scene.
+
+### Checks on December 15, 2026
+
+- `node --test tests/beach-shoreline.test.js` covers 144 subcell alignments per hand radius. At 4 cm pitch the 8 cm scoop cut 7.28–7.89 cm deep before slumping. All 720 cuts retained the centre, with volume error below one part per million. See the earlier live terrain comparison below.
+- In the 40 × 240 reference strip, the example basin began empty, reached 4.64 L and retained 3.99 L at 8 seconds. Opening the channel reduced that to 1.55 L after 1.6 seconds. Background wave forcing stopped after 5.5 seconds. The test checks the water balance against offshore exchange, drainage and evaporation, and counts suspended sand, packing and the hand in the sediment balance.
+- The other checks cover still water, obstacle diversion, foam decay, pressure, moisture-dependent slump, settling, infiltration, drying, coating release and a swept rock track. The 8 new and 78 related regression checks passed.
+- Startup compares all 12 state channels with the CPU over 12 steps on a 48 × 40 grid with an obstacle, excavation and pressure. The local preview showed a peak absolute difference of 7.7 × 10⁻⁷. After 66.7 simulated seconds including cutting, pouring and rolling, the reported residual was 0.0 mL sand at the displayed precision and 4.2 mL water. A common binary increment for pickup and deposition prevents sub-precision transfers from repeatedly debiting just one field.
+- In the 1280 × 720 in-app preview, an example rolling window at 53.5 seconds showed 31.6 FPS, 0.99× physics and 31.5 / 35.1 ms p50 / p95 frame times. At 66.7 seconds after a view change it showed 24.6 FPS, 1.00× and 32.8 / 84.4 ms. Frame times varied, particularly during interaction. The forced CPU path was much slower at about 0.11×. These are isolated preview observations. Full-island cost remains unmeasured.
+
+### Before integration
+
+The solver is a depth-averaged, local-inertia approximation. A raised footprint redirects water around a moving stone. Stone rotation and resistance are approximate, and an equal and opposite hydrodynamic impulse, airborne rock throws, overturning breakers and an evolving groundwater table remain open. Test those with the island's wave boundary, driftwood and repeated edits. Compare compact contact readback and a single-device WebGPU version before choosing a live path. Preserve the existing coarse saved terrain beneath any fine patch.
 
 ## What the footage shows
 
@@ -26,7 +52,7 @@ I sampled [Olivier St-laurent’s Day at the Beach](https://www.youtube.com/watc
 - **Geometry.** He describes [separate static and moving spatial hierarchies](https://www.youtube.com/watch?v=xIOm2qzDXF4&lc=Ugyeuk8ScC4Z0IA53Kt4AaABAg.AdyViQrAZx-AdycQDRlmGz), [rebuilding for deformed meshes](https://www.youtube.com/watch?v=xIOm2qzDXF4&lc=UgzbRKVvsYArjrTII6x4AaABAg.AdyFdigy2faAdy_dIo4NrV) and [direct concave mesh collision](https://www.youtube.com/watch?v=xIOm2qzDXF4&lc=UgynyzQXlSh1sInXot14AaABAg.AdzAroX2y7HAdzQaIuhhbY). His [geometry follow-up](https://www.youtube.com/watch?v=c2u4i48IZtM&lc=UgwrV8YMaz3XYW5ZZ7R4AaABAg.Adz7_1FiRKSAdzNqhi8Q9r) uses temporal antialiasing without geometry LOD in that scene. This gives us a reason to separate static relief from moving contacts. It says little about the cost of drawing a dense Gaussian canopy.
 - **Performance.** The beach description reports 100+ FPS at 1440p on an RTX 5080. For the [original showcase](https://www.youtube.com/watch?v=xIOm2qzDXF4&lc=Ugy99WcMn63AHhtXTFF4AaABAg.AdzDya_3YidAdzPDPKZNSe), he specifies native-resolution DLAA, DLSS Ray Reconstruction and Frame Generation. The quoted rate counts presented frames. I could not establish base render rate, physics time or frame-generation settings for the beach clip. In the separate [ragdoll test](https://www.youtube.com/watch?v=TfgfojWqZpM), he reports 35,000 active constrained objects, about 22 ms per physics tick and roughly 40 Hz against a 120 Hz target. Rendering continued while simulated motion slowed to roughly one-third speed.
 
-## What Bardo loses in a scoop
+## What the existing terrain path loses in a scoop at `12a0fa4`
 
 The [editable terrain](../../src/asset-studio/sand-terrain.js) uses [32 intervals](../../src/asset-studio/wind-sand.js) per [12 m](../../src/asset-studio/coastal-drift.js). That makes a 37.5 cm pitch. A 16 cm diameter scoop can fit entirely inside one cell. [The hand](../../src/asset-studio/sphere-scoop.js) divides the cut into triangular prisms. Each prism distributes its entire volume from one sample point to the three surrounding terrain nodes. This conserves the sampled volume but spreads small cuts over a wide area.
 
@@ -44,7 +70,7 @@ Across 11,520 cuts, integrated terrain loss matched the tool’s sampled volume 
 
 **A smaller cell alone can make large scoops worse.** With a fixed 16 sectors and five radial bands, samples can land so far apart that none touch the center. Zero in the table means the center remains intact while material comes out elsewhere. Integrate the sphere over overlapping terrain triangles or subdivide by coverage. Check the whole cross-section, the spill elevation and the mass balance at every grip size. Preserve the existing saved edits as the coarse base.
 
-## Smallest useful shoreline experiment
+## Design targets for the live beach
 
 1. **Make the depression hold water.** Keep [the offshore waves](../../src/asset-studio/ocean.js) and [the breaking crest](../../src/asset-studio/shore-break.js). They already respond to wind, tide and coastal depth. Use them to supply incoming water and momentum at the open edge of a small world-fixed patch. Only the patch owns the water inside it. Track depth, horizontal momentum, water held in the pores, suspended grains and bed mass. Let the wave cross the lip, retreat and leave a pool. Cut an outlet and watch it drain to the new sill. Count every transfer across the patch boundary. Exchange seepage according to permeability, storage and water-table head. [Field measurements](https://doi.org/10.1002/2015WR017395) show why a dark or saturated surface alone is a poor guide to flow direction.
 2. **Put a moving obstacle in the flow.** Use the submerged footprint to block a fraction of each cell face. Displace the water when a rock enters and apply the opposite impulse to the rock. A stationary stone in still water should stop generating foam. A current should divide around it, scour fast paths and leave deposits where it slows. Test the same path with driftwood. Keep the existing detached spray and falling drops for motion above the surface.
