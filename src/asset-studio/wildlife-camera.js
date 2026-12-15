@@ -1,6 +1,31 @@
 import {barrierTraits} from './barrier-residents.js';
 import {isSeabird} from './coastal-seabirds.js';
 import {displayBedOffset} from './fauna-contact.js';
+import {visitTubeWorms} from './coastal-bed-life.js';
+import {CoastalGroundContact} from './coastal-ground-contact.js';
+import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
+
+export function tubeWormView(land,eco,[x,,z],wind,sand){
+ let subject,score=-Infinity;
+ for(const step of [0,1,-1,2,-2,3,-3]){
+  const eye={x:x+step*4*ALONG_DIR_X,z:z+step*4*ALONG_DIR_Z};
+  eye.y=land.height(eye.x,eye.z);
+  visitTubeWorms(land,eco,eye,w=>{
+   const rank=w.size*w.feeding-.025*Math.abs(step);
+   if(w.feeding>.02&&rank>score&&w.y<(land.climate.seaLevelOffset??0)-.32){
+    score=rank;subject=w;
+   }
+  });
+ }
+ if(!subject)return null;
+ const {yaw,size}=subject,c=Math.cos(yaw),s=Math.sin(yaw);
+ const tx=subject.x+.013*size*c,tz=subject.z+.013*size*s;
+ const pos={x:tx+.053*s,z:tz-.053*c};
+ const bed=new CoastalGroundContact();
+ bed.update(land,pos,wind,sand);
+ const y=bed.height(subject.x,subject.z)+.004;
+ return {target:[tx,y,tz],position:[pos.x,Math.max(y+.071,bed.height(pos.x,pos.z)+.04),pos.z]};
+}
 // Frame an existing resident at its real scale. The camera never moves an animal,
 // changes its visibility, or follows it once the observer has taken control.
 export function wildlifeView(agents, land, fallback, underwater = false, school = false, liveDatum) {

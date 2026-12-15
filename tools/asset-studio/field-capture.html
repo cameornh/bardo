@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Shell Island specimen capture</title>
+<style>
+#asset-studio{display:block!important;height:auto!important}
+#asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+#asset-studio .studio-viewport{width:960px;height:720px}
+</style>
+<script type="module">
+ import {openField} from './field-capture.js';
+ openField().then(x=>window.field=x).catch(error=>{window.problem=error.stack;console.error(error)});
+</script>

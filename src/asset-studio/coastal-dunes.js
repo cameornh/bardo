@@ -1,3 +1,4 @@
+import {openNestAudit,nestDisposal} from './coastal-nest-audit.js';
 import {insectMass,insectCatch} from './coastal-insects.js';
 import {initialCover,prepareSuccession,growPatch,recordSuccession} from './coastal-succession.js';
 import {advanceHabitat,exchangeAdults,stageKeys,remainingLoss,takeStage,changeFood,recycleStage,localStock,PATCH_COUNT} from './coastal-food.js';
@@ -115,10 +116,15 @@ function developBees(r,p,b,dt,warm,disturbance,share){
  const housed=Math.min(1,space/Math.max(1e-12,r[provisions]+r[pupae]));
  const loss=1-housed*Math.exp(-dt*(.001+.32*(1-space)**3+1.6*disturbance));
  const dead=(r[provisions]+r[pupae])*loss;
+ const unit=mass[bees]*share;
+ b.nest.firstLoss+=r[provisions]*loss*unit;
+ b.nest.secondLoss+=r[pupae]*loss*unit;
  r[provisions]*=1-loss;
  r[pupae]*=1-loss;
  const molt=r[provisions]*-Math.expm1(-dt*warm/17);
  const emerge=r[pupae]*-Math.expm1(-dt*warm*space/12);
+ b.nest.advanced+=molt*unit;
+ b.nest.emerged+=emerge*unit;
  r[provisions]-=molt;
  r[pupae]+=molt-emerge;
  r[bees]+=emerge;
@@ -128,11 +134,19 @@ function developBees(r,p,b,dt,warm,disturbance,share){
 }
 
 
+export function ensureNestAudits(eco,budgets=eco.duneBudgets){
+ for(const index of [bees,spiders]){
+  const name=names[index],b=budgets[name];
+  b.nest??=openNestAudit(eco,name,b,mass[index]);
+ }
+ return budgets;
+}
 export function startDuneBudgets(eco){
- return Object.fromEntries(names.map((name,i)=>[name,{
+ const budgets=Object.fromEntries(names.map((name,i)=>[name,{
   opening:eco.dunes[name]*mass[i],allocated:0,ripened:0,germinated:0,mortality:0,
   observed:{},background:{},predators:{},catches:{},respiration:0,waste:0
  }]));
+ return ensureNestAudits(eco,budgets);
 }
 export function duneBalance(eco,name){
  const b=eco.duneBudgets[name];
@@ -151,7 +165,7 @@ export function duneWithdrawal(budget,consumer,amount,observed){
 // Estimated fraction of each meal spent on metabolism. The remainder after
 // tissue growth and respiration is the only part available to decomposers.
 const feedingCost={bees:.34,mice:.32,spiders:.16,snakes:.14};
-function settleMeal(eco,meal,amount,gain,share,observed){
+function settleMeal(eco,meal,amount,gain,stored,share,observed){
  if(!amount)return 0;
  const [food,consumer,,metric]=meal;
  const name=names[consumer],budget=eco.duneBudgets[name],source=sources[food];
@@ -162,6 +176,10 @@ function settleMeal(eco,meal,amount,gain,share,observed){
  const respired=amount*feedingCost[name],waste=amount-gain-respired;
  budget.respiration+=respired*share;
  budget.waste+=waste*share;
+ if(budget.nest){
+  budget.nest.funded+=stored*share;
+  budget.nest.grown+=(gain-stored)*share;
+ }
  eco.energyFlow[metric]+=amount*share;
  return waste;
 }
@@ -304,6 +322,11 @@ function developSpiders(r,b,dt,warm,shelter,food,disturbance,share){
  const dead=(r[eggs]-carried+r[spiderlings]-free)*mass[spiders];
  const hatch=carried*-Math.expm1(-dt*warm/18);
  const mature=free*-Math.expm1(-dt*warm*food*shelter/22);
+ const unit=mass[spiders]*share;
+ b.nest.firstLoss+=(r[eggs]-carried)*unit;
+ b.nest.secondLoss+=(r[spiderlings]-free)*unit;
+ b.nest.advanced+=hatch*unit;
+ b.nest.emerged+=mature*unit;
  r[eggs]=carried-hatch;
  r[spiderlings]=free-mature+hatch;
  r[spiders]+=mature;
@@ -397,8 +420,10 @@ export function duneMeal(eco,key,kind,day,temp=26){
   changeFood(eco,sources[fruit],key,set/mass[fruit]);
   eco.duneBudgets.fruit.allocated+=set;
  }
- const waste=settleMeal(eco,meal,eaten,gain,1,true);
+ const waste=settleMeal(eco,meal,eaten,gain,stored,1,true);
  const returned=changeFood(eco,'detritusPool',key,waste);
+ const audit=eco.duneBudgets[names[consumer]].nest;
+ if(audit&&waste>0)nestDisposal(audit,waste,returned/waste);
  eco.shoreBudget.stageReturns+=returned;
  eco.energyFlow.stageRecycled+=returned;
  eco.energyFlow.stageExported+=waste-returned;
@@ -437,7 +462,9 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   r[seeds]=Math.max(0,r[seeds]+(drift.get(key)??0));
   const {dead,sprouts}=growPatch(p,dt,f,eco.cycles.soilSalinity,Math.max(0,r[cover]-.15),
    Math.min(r[seeds]*mass[seeds],Math.max(0,1.85-r[cover])),warm,Math.max(0,r[litter]-.05));
-  let debris=dead+developBees(r,p,budgets.bees,dt,warm,disturbance,share);
+  const beeBudget=budgets.bees,spiderBudget=budgets.spiders;
+  const beeStart=beeBudget.mortality+beeBudget.waste,spiderStart=spiderBudget.mortality+spiderBudget.waste;
+  let debris=dead+developBees(r,p,beeBudget,dt,warm,disturbance,share);
   const foodSupply=mouseFood(day,f.airTemperature,r[seeds],r[adults]);
   debris+=developMice(r,p,budgets.mice,dt,dry,foodSupply,share);
   r[seeds]-=sprouts/mass[seeds];r[cover]+=sprouts-dead;
@@ -461,7 +488,7 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
    const retained=consumer===bees?gain*.28:gain-nest;
    r[offspring[consumer]]+=nest/mass[consumer];
    r[food]=Math.max(0,r[food]-amount/mass[food]);r[consumer]+=retained/mass[consumer];
-   debris+=settleMeal(eco,meal,amount,retained+nest,share,false);
+   debris+=settleMeal(eco,meal,amount,retained+nest,nest,share,false);
    // Optional sector audit. The null key closes a step with the pooled remainder.
    eco.onDuneFeeding?.(kind,key,share,amount*share,offset*mass[food]*share);
    return amount;
@@ -512,9 +539,16 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   for(let i=0;i<pools.length;i++){
    const dead=Math.max(i===seeds?r[i]-5:0,r[i]*sat(dt*(loss[i]+.08*disturbance)));
    r[i]-=dead;debris+=dead*mass[i];
-   budgets[names[i]].mortality+=dead*mass[i]*share;
+   const budget=budgets[names[i]];
+   budget.mortality+=dead*mass[i]*share;
+   if(budget.nest)budget.nest.adultLoss+=dead*mass[i]*share;
   }
-  r[litter]=recycleStage(eco,r[litter],debris,share);
+  const before=r[litter];
+  r[litter]=recycleStage(eco,before,debris,share);
+  // Every loss in this patch shares the same remaining litter capacity.
+  const fraction=debris>0?sat((r[litter]-before)/debris):0;
+  nestDisposal(beeBudget.nest,beeBudget.mortality+beeBudget.waste-beeStart,fraction);
+  nestDisposal(spiderBudget.nest,spiderBudget.mortality+spiderBudget.waste-spiderStart,fraction);
  },(keys,columns)=>{
   drift=prepareSuccession(state,keys,columns[seeds],dt,f.alongWind);
   const read=(i,k)=>columns[i].mean*(columns[i].f.cells[k]?.weight??columns[i].bg);

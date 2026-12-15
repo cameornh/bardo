@@ -21,7 +21,7 @@ import {advanceMigration,initialMigration,visitorStrike} from './coastal-migrati
 import {initialOffshore} from './gulf-offshore.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
 import {initialSuccession} from './coastal-succession.js';
-import {linkDuneFamilies,advanceDunes,initialDunes,nectarMass,startDuneBudgets,duneBalance,duneWithdrawal} from './coastal-dunes.js';
+import {linkDuneFamilies,advanceDunes,initialDunes,nectarMass,startDuneBudgets,duneBalance,duneWithdrawal,ensureNestAudits} from './coastal-dunes.js';
 import {startInsectAudit} from './coastal-insect-audit.js';
 import {advanceInsects,initialInsects,insectMass,insectCatch,startInsectBudgets,insectBalance} from './coastal-insects.js';
 // Self-balancing macroscopic Gulf Coast barrier-island ecosystem solver calibrated to
@@ -1343,6 +1343,13 @@ export class CoastalEcologySim {
   migrateDuneHunters(this);
   linkDuneFamilies(this,snapshot);
   if(!snapshot.duneBudgets)this.duneBudgets=startDuneBudgets(this);
+  else {
+   // A missing family record was restored as adults alone. Rebase its
+   // stage history even if the save retained the aggregate food budget.
+   if(!snapshot.beeNest)delete this.duneBudgets.bees.nest;
+   if(!snapshot.spiderBrood)delete this.duneBudgets.spiders.nest;
+   ensureNestAudits(this);
+  }
   if(!snapshot.duneHunterBudgets)this.duneHunterBudgets=startDuneHunters(this);
   splitPreyCredits(this);
   if(!snapshot.flierBudgets)this.flierBudgets=startFliers(this);

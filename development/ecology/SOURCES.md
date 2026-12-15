@@ -174,3 +174,5 @@ Reused the [sand field cricket and marsh conehead species accounts](../audio/SOU
 - [Martínez, Valverde and Moreno-Casasola, dune germination](https://pubmed.ncbi.nlm.nih.gov/28312600/) · Chat · Responses to temperature, salt and sowing depth vary across dune species.
 - [US Forest Service, Uniola paniculata](https://research.fs.usda.gov/feis/species-reviews/unipan) · Chat · Seed recruitment and vegetative spread by sea oats.
 - [The Blue Crab, chapter 14, foraging behavior and activity](https://repository.si.edu/server/api/core/bitstreams/ded85b1b-832f-4437-816e-f2dcb79d5a59/content#page=35) · Chat · Chemical detection at a distance and probing with walking legs at close range.
+- [Spionid feeding review](https://www.govinfo.gov/content/pkg/GOVPUB-I-01246b5c5a8c022aa49a767359ea7872/pdf/GOVPUB-I-01246b5c5a8c022aa49a767359ea7872.pdf#page=110) · Chat · Paired feeding palps collecting sediment and suspended particles. The visual model shows surface deposit feeding.
+- [Epiphyte load and light attenuation](https://pmc.ncbi.nlm.nih.gov/articles/PMC6171120/) · Chat · Leaf shading by epiphytes. The simulated nutrient dose and growth rates remain provisional.

@@ -39,7 +39,7 @@ export const bladeVertexGLSL=`
   if(dot(n,cameraPosition-worldPos)<0.)n=-n;
   vSurfNorm=normalize(n+vec3(0.,.35,0.));
   vDustHeight=vec2(worldPos.y-rootY,0.);
-  vBrushUV=vec4(propCenter.xz*.37,lA/max(lB,.00001),0.);
+  vBrushUV=vec4(propCenter.xz*.37,lA/max(lB,.00001),film);
   vHaze=gaussianAerialVeil(dist,hazeDensity);
   gl_Position=projectionMatrix*viewMatrix*vec4(worldPos,1.);
   return;

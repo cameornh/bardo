@@ -1,0 +1,77 @@
+// Run with Node 22+. The normal build of the guide needs no browser.
+// Optional --capture takes a local preview URL and a disposable Chromium
+// debugging port. Only create and operate a new page in that session.
+// Example: node tools/asset-studio/field-guide.mjs --capture http://127.0.0.1:5201 9478
+import {readFile,writeFile,readdir} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import {inventory} from './field-inventory.mjs';
+
+const dir=new URL('../../tests/results/shell-island-field-guide/',import.meta.url);
+const ids=inventory.filter(r=>r.id).map(r=>r.id).sort();
+async function capture(base,port){
+ const target=new URL('tools/asset-studio/field-capture.html',base);
+ assert.ok(['localhost','127.0.0.1'].includes(target.hostname)&&target.protocol==='http:');
+ assert.ok(/^\d+$/.test(port));
+ const api='http://127.0.0.1:'+port+'/json/';
+ const tab=await (await fetch(api+'new?about:blank',{method:'PUT'})).json();
+ const ws=new WebSocket(tab.webSocketDebuggerUrl);
+ try{
+  await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject});
+  let next=0;
+  function command(method,params){
+   const id=++next;
+   return new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>reject(Error('Timeout waiting for '+method)),60000);
+    ws.onmessage=({data})=>{
+     const message=JSON.parse(data);
+     if(message.id!==id)return;
+     clearTimeout(timeout);
+     if(message.error)reject(Error(message.error.message));
+     else resolve(message.result);
+    };
+    ws.send(JSON.stringify({id,method,params}));
+   });
+  }
+  async function evaluate(expression){
+   const value=await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+   if(value.exceptionDetails)throw Error(value.exceptionDetails.exception?.description??value.exceptionDetails.text);
+   return value.result.value;
+  }
+  await command('Page.navigate',{url:target.href});
+  for(let i=0;i<150;i++){
+   await new Promise(resolve=>setTimeout(resolve,400));
+   if(await evaluate('!!window.field || !!window.problem'))break;
+  }
+  const problem=await evaluate('window.problem');
+  if(problem)throw Error(problem);
+  const order=await evaluate('field.ids');
+  assert.deepEqual([...order].sort(),ids,'Reconcile the capture list with field-inventory.mjs');
+  for(const id of order){
+   const {data}=await evaluate('field.take('+JSON.stringify(id)+')');
+   assert.ok(data.startsWith('data:image/webp;base64,'));
+   await writeFile(new URL(id+'.webp',dir),Buffer.from(data.split(',')[1],'base64'));
+  }
+ }finally{
+  ws.close();
+  await fetch(api+'close/'+tab.id);
+ }
+}
+const [, ,arg,a,b]=process.argv;
+if(arg==='--capture')await capture(a,b);
+const files=(await readdir(dir)).filter(s=>s.endsWith('.webp')).sort();
+assert.deepEqual(files,ids.map(s=>s+'.webp'));
+for(const r of inventory){
+ assert.ok(r.name&&r.habitat);
+ assert.equal(!r.id,r.status==='Planned');
+ if(r.id){
+  const data=await readFile(new URL(r.id+'.webp',dir));
+  assert.equal(data.toString('ascii',8,12),'WEBP');
+  if(arg==='--portable')r.image='data:image/webp;base64,'+data.toString('base64');
+ }
+}
+const js='const inventory='+JSON.stringify(inventory,null,1).replaceAll('<','\\u003c')+';\n';
+if(arg==='--portable'){
+ const template=await readFile(new URL('index.html',dir),'utf8');
+ await writeFile(a,template.replace('<script src="./inventory.js"></script>',()=>'<script>'+js+'</script>'));
+}else await writeFile(new URL('inventory.js',dir),js);
+console.log(files.length+' screenshots, '+(inventory.length-files.length)+' planned entries');

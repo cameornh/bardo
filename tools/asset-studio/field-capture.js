@@ -1,0 +1,197 @@
+import {visitTubeWorms} from '../../src/asset-studio/coastal-bed-life.js';
+// Isolated specimen photography. Use the live Shell Island pipeline and
+// seeded beach residents. Never load a user's library or alter spawn rates.
+import {startStudioApp} from '../../src/asset-studio/main.js';
+import {StudioView} from '../../src/asset-studio/view.js';
+import {REGIONAL_FAUNA,CoastalFaunaSim,worldAtShore,collectFaunaEllipsoids} from '../../src/asset-studio/coastal-fauna.js';
+import {coastalPropsForTile} from '../../src/asset-studio/coastal-props.js';
+import {REED_TILE} from '../../src/asset-studio/wetland.js';
+import {plantedCrown,reedPartMatrix} from '../../src/asset-studio/reed-stand.js';
+import {Box3,Vector3} from 'three';
+
+export async function openField(){
+ history.replaceState(null,'','?test=wetland&seed=2187');
+ const draw=StudioView.prototype.draw;
+ let view;
+ StudioView.prototype.draw=function(){view=this;};
+ await startStudioApp();
+ for(let i=0;i<300&&!view;i++)await new Promise(r=>requestAnimationFrame(r));
+ const {garden:g,camera,renderer,controls,sea,library}=view;
+ const {land,reeds,props,fauna}=g;
+ const errors=[];
+ renderer.debug.onShaderError=(gl,p,v,f)=>errors.push(gl.getShaderInfoLog(v),gl.getShaderInfoLog(f),gl.getProgramInfoLog(p));
+ if(!view.studioClock.paused)document.getElementById('studio-full-pause').click();
+ land.setClimate({...land.climate,dayOfYear:155,solarHour:12.2,cloudCover:.26,relativeHumidity:.60},view.groundSurface);
+ view.applyClimate(land.climate,view.groundSurface);
+ Object.assign(g.weather,{cloudCover:.26,targetRH:.60,pressureHpa:1018});
+ sea.reset();sea.setWind(2,48);sea.sampleTime(5);
+ controls.enableDamping=false;controls.minDistance=.01;
+ const animals=new Map(),plants=new Map();
+ for(const a of library.assets)if(a.speciesId && a.ecology && a.ecology.palmRole!=='recruit' && (!plants.has(a.speciesId)||plants.get(a.speciesId).parts.length<a.parts.length))plants.set(a.speciesId,a);
+ const sim=new CoastalFaunaSim(2187);
+ sim.spectralWildlife=true;
+ for(let i=-12;i<12;i++)for(const band of ['gulf','bay']){
+  sim.spawnSector(i,land,band);
+  const rec=sim.sectorRecords.get(band+':'+i);
+  for(const key of ['callSites','duneSites','squid','mackerel','visitors']){
+   for(const a of rec?.[key]??[]){
+    const id=a.kind??a.speciesId;
+    if(!animals.has(id))animals.set(id,{a,key});
+   }
+  }
+ }
+ for(const a of sim.agents){
+  const id=a.speciesId;
+  if(!animals.has(id)||animals.get(id).a.len<a.len)animals.set(id,{a});
+ }
+ const sites=new Map();
+ const subjects=['seagrass-bed','shoal-grass','manatee-grass','sea-whip','sea-sponge','pen-shell','live-sand-dollar','benthic-algae','algal-crust','pore-sponge','sea-star','sargassum-wrack','ribbed-valve','pen-nacre','shell-calc','sand-dollar'];
+ const seen=new Set();
+ for(let i=0;i<90&&sites.size<subjects.length;i++)for(const d of [-44,-21,-60,6,14,245,270]){
+  const [x,z]=worldAtShore(land,d,(i%2?-i:i)*REED_TILE*.5);
+  const tx=Math.floor(x/REED_TILE),tz=Math.floor(z/REED_TILE);
+  if(seen.has(tx+','+tz))continue;
+  seen.add(tx+','+tz);
+  const tile=coastalPropsForTile(land,tx,tz,null,true);
+  for(const item of tile.items){
+   const id=item.materialId;
+   if(subjects.includes(id)&&!sites.has(id))sites.set(id,item);
+  }
+ }
+ // Resolve real occupied sites without adding to any food pool.
+ for(let i=0;i<32&&!sites.has('spionid');i++){
+  const [x,z]=worldAtShore(land,-25,i*4);
+  visitTubeWorms(land,g.ecology,{x,y:land.height(x,z),z},w=>{
+   if(w.feeding>.4)sites.set('spionid',{...w,r:.025});
+  });
+ }
+ sites.set('epiphytes',sites.get('seagrass-bed'));
+ const ids=[...plants.keys(),...animals.keys(),...sites.keys()];
+ const info=()=>[ids,view.liveStudio,view.studioClock.paused,renderer.domElement.width,renderer.domElement.height,land.seed];
+ view.painterlySettings=null;
+ view.patchUnionSettings=null;
+ reeds.streamCanopy=false;
+ reeds.configure([...plants.values()],library.materials,[]);
+ land.crowns=()=>[];
+ const wildlife=fauna.sim;
+ wildlife.land=land;
+ wildlife.carcasses=[];
+ let allowProps=true;
+ const update=props.update.bind(props);
+ props.update=(...args)=>{
+  update(...args);
+  if(!allowProps){props.mesh.visible=false;props.softMesh.visible=false;}
+ };
+ function take(id){
+  allowProps=sites.has(id)&&id!=='spionid';
+  const [sx,sz]=worldAtShore(land,14,3);
+  const box=new Box3();
+  const dir=new Vector3(.36,.46,1);
+  const margin=1.43;
+  wildlife.agents=[];
+  wildlife.sectorRecords=new Map();
+  reeds.instances=[];reeds.placed=[];reeds.placedSet=new Set();reeds.signature=undefined;
+  if(plants.has(id)){
+   const asset=plants.get(id);
+   props.contact.update(land,{x:sx,z:sz},view.sand,view.activePhysics?.sandTerrain);
+   const base=new Vector3(sx,props.contact.height(sx,sz),sz);
+   const ins={id:'specimen',assetId:asset.id,transform:{position:base.toArray(),rotation:[0,0,0],scale:[1,1,1]}};
+   reeds.instances=[ins];
+   reeds.placed=[plantedCrown(ins,reeds.assets.indexOf(asset))];
+   reeds.placedSet=new Set(reeds.placed);
+   for(const p of asset.parts){
+    const m=reedPartMatrix(p);
+    for(const point of [new Vector3(),new Vector3(0,p.stamps[0].size[1]*2,0),
+     ...(p.marks??[]).map(mark=>new Vector3(...mark.root).addScaledVector(new Vector3(...mark.axis),mark.length))]){
+     box.expandByPoint(point.applyMatrix4(m).add(base));
+    }
+   }
+   dir.y=box.max.y-base.y>1?.13:.58;
+  }else if(animals.has(id)){
+   const {a:subject,key}=animals.get(id),a={...subject};
+   const medium=REGIONAL_FAUNA.find(s=>s.id===id)?.medium;
+   const wet=['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid'].includes(key);
+   const [x,z]=wet&&id!=='portuguese-man-o-war'?worldAtShore(land,-115,4):[sx,sz];
+   const bed=land.height(x,z);
+   const flat=['blue-crab','speckled-crab','bay-scallop','southern-flounder','atlantic-stingray'].includes(id);
+   let y=bed+(a.height??.02)*.75;
+   if(wet&&!flat)y=id==='portuguese-man-o-war'?0:Math.max(bed+.35,-1.42);
+   if(id==='portuguese-man-o-war'){a.state='stranded';y=bed+.01;}
+   if(key==='duneSites')y=bed+({bees:.14,spiders:.006,mice:.035,snakes:.017})[id];
+   if(key==='callSites')y=bed+(a.perch||.007);
+   if(['sand-gnat','kelp-fly','dragonlet'].includes(id))y=bed+.22;
+   Object.assign(a,{x,y,z,bed,bedY:bed,homeX:x,homeZ:z,visibility:1,presence:1,present:true,adult:true,yaw:0,burrowX:undefined,airborne:false});
+   if(key)wildlife.sectorRecords.set('gulf:0',{[key]:[a]});
+   else {wildlife._initAgentRig(a,land);wildlife.agents=[a];}
+   props.contact.update(land,{x,z},view.sand,view.activePhysics?.sandTerrain);
+   const rows=collectFaunaEllipsoids(wildlife,{x,y,z},68,[],props.contact);
+   for(const e of rows){
+    if(id==='marsh-conehead'&&Math.hypot(e.ax,e.ay,e.az)>.04)continue;
+    const axis=new Vector3(e.ax,e.ay,e.az),side=new Vector3(e.sx,e.sy,e.sz);
+    const up=new Vector3().crossVectors(axis,side).normalize().multiplyScalar(side.length()*e.thirdRatio);
+    const delta=new Vector3(...['x','y','z'].map(k=>Math.hypot(axis[k],side[k],up[k])));
+    const center=new Vector3(e.cx,e.cy,e.cz);
+    box.expandByPoint(center.clone().sub(delta));box.expandByPoint(center.add(delta));
+   }
+   if(id.includes('crab'))dir.x=1;
+   if(flat||id.includes('crab')||['cownose-ray','snakes','tiger-beetle','spiders','coquina-clam','racerunner'].includes(id))dir.y=1.23;
+   else if(wet)dir.y=.18;
+   if(['moon-jelly','sea-nettle'].includes(id)){
+    // Keep the bell and feeding arms visible against a shallow sandy bottom.
+    const lift=bed+1.35-a.y;
+    a.y+=lift;box.translate(new Vector3(0,lift,0));
+   }
+  }else if(sites.has(id)){
+   let {x,y,z,r}=sites.get(id);
+   props.contact.update(land,{x,z},view.sand,view.activePhysics?.sandTerrain);
+   y+=props.contact.height(x,z)-land.height(x,z);
+   if(id==='spionid'){
+    const w=sites.get(id);
+    x+=.013*Math.cos(w.yaw);z+=.013*Math.sin(w.yaw);y+=.005;
+    dir.x=Math.sin(w.yaw);dir.z=-Math.cos(w.yaw);
+   }
+   const size=r*({"epiphytes":.093,"spionid":.84,"live-sand-dollar":1.55,"benthic-algae":1.42,"pore-sponge":1.5,"pen-shell":1.35,"sea-sponge":1.5,"sea-whip":1.63,"sea-star":.47,"sand-dollar":.39,"shell-calc":.25,"seagrass-bed":.45,"shoal-grass":.45,"manatee-grass":.44}[id]??1);
+   box.setFromCenterAndSize(new Vector3(x,y,z),new Vector3(size*2,size*1.5,size*1.6));
+   if(id==='sea-whip')box.translate(new Vector3(0,.06,0));
+   if(id==='benthic-algae')box.translate(new Vector3(0,.04,0));
+   dir.y=["epiphytes","sea-whip","seagrass-bed","shoal-grass","manatee-grass","benthic-algae","sea-sponge"].includes(id)?.33:1.5;
+  }
+  if(box.isEmpty())throw Error('No geometry for '+id);
+  if(['sea-nettle','moon-jelly'].includes(id))dir.y=.72;
+  if(id==='portuguese-man-o-war')dir.y=3.2;
+  if(id==='cownose-ray'){dir.y=.85;dir.z=1.5;}
+  if(id==='cownose-ray'||id==='atlantic-stingray')dir.x=1.2;
+  if(['spiders','bees','mice','sand-field-cricket'].includes(id))dir.z=-1;
+  if(id==='marsh-conehead')dir.x=-.58;
+  if(id==='live-sand-dollar')dir.y=.75;
+  if(id==='sand-dollar')dir.y=4;
+  const center=box.getCenter(new Vector3()),size=box.getSize(new Vector3());
+  const height=Math.max(size.y,size.x*.75,size.z*.72)*margin*(id==='portuguese-man-o-war'?1.04:id==='spiders'?1.19:1);
+  const distance=Math.max(sites.has(id)?(id==='spionid'?.19:id==='epiphytes'?.82:['sand-dollar','shell-calc','sea-star'].includes(id)?1.65:Math.min(1.45,Math.max(.42,-center.y*.82))):plants.has(id)?2.25:id==='tiger-beetle'?2.52:1.72,(sites.has(id)?1.32:1.9)*height);
+
+  if(id==='epiphytes')center.y+=.088;
+  controls.target.copy(center);
+  camera.position.copy(center).addScaledVector(dir.normalize(),distance);
+  camera.fov=2*Math.atan(height*.5/distance)*180/Math.PI;
+  camera.updateProjectionMatrix();
+  controls.update();
+  camera.updateMatrixWorld(true);
+  view.headlamp=!['coquina-clam','sargassum-wrack','spionid'].includes(id);
+  draw.call(view);
+  // The swash can move a shell completely out of a macro frame.
+  if(id==='sand-dollar'||id==='shell-calc'||id==='sea-star'||id==='ribbed-valve'){
+   const site=sites.get(id);
+   const tile=props.tiles.get(Math.floor(site.x/REED_TILE)+','+Math.floor(site.z/REED_TILE));
+   const anchor=tile?.items.find(q=>q.materialId===id&&q.x===site.x&&q.z===site.z)?.anchor;
+   const p=anchor?.load?.pose;
+   if(p){
+    const shift=new Vector3(p.dx,site.y+anchor.shift+p.dy-center.y,p.dz);
+    camera.position.add(shift);controls.target.add(shift);controls.update();
+    draw.call(view);
+   }
+  }
+  if(errors.length)throw Error(errors.join('\n'));
+  return {data:renderer.domElement.toDataURL('image/webp',.94),log:[fauna.ellipsoids.length,height.toFixed(3)]};
+ }
+ return {info,ids,view,animals,plants,sites,take,errors};
+}

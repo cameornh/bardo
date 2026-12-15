@@ -1,4 +1,5 @@
 import {bladeVertexGLSL,bladeFragmentGLSL} from './seagrass-blades.js';
+import {bladeCover} from './coastal-bed-life.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {aerialVeilGLSL} from './coastal-clouds.js';
 import {waterDetail,WATER_REACH} from './coastal-water-column.js';
@@ -1264,21 +1265,21 @@ function writeWrack(a,i,load,e){
 }
 
 const propEcoGLSL = /* glsl */`
- attribute float propEco;
+ attribute vec2 propEco;
  uniform vec4 ecoProps;
  void applyPropEco(inout vec3 centerW, inout vec3 A, inout vec3 B, inout vec3 C, float rawC){
-  if(propEco > 0.5 && propEco < 1.5){
-   if(propEco>1.2&&propEco<1.3){
+  if(propEco.x > 0.5 && propEco.x < 1.5){
+   if(propEco.x>1.2&&propEco.x<1.3){
     float farMat=smoothstep(2.,12.,distance(cameraPosition,centerW));
     A*=mix(.76,.94,farMat); B*=mix(.61,.84,farMat); C*=mix(.45,.71,farMat);
    }
-  }else if(propEco >= 1.5 && propEco < 2.5){
+  }else if(propEco.x >= 1.5 && propEco.x < 2.5){
    float s = clamp(ecoProps.y, 0.42, 1.32);
    float oldLen = max(1e-4, length(A));
    vec3 u = A / oldLen;
    A *= s;
    centerW += u * ((s - 1.0) * oldLen * 0.55);
-  }else if(propEco >= 2.5){
+  }else if(propEco.x >= 2.5){
    float s = clamp(ecoProps.z, 0.45, 1.48);
    A *= s; B *= s; C *= s;
    centerW.y += (s - 1.0) * rawC * 0.35;
@@ -1299,7 +1300,7 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
   if(propCenter.w==0.){gl_Position=vec4(2.,2.,2.,1.);return;}
   float maxRange=abs(propCenter.w);
   float dist=length(cameraPosition-propCenter.xyz);
-  bool frond=propEco==1.375;
+  bool frond=propEco.x==1.375;
   float fade=1.-smoothstep(maxRange*(frond?.44:.70),maxRange,dist);
   if(fade<=.015){gl_Position=vec4(2.,2.,2.,1.);return;}
   vSoft=propCenter.w<0.?1.:0.;
@@ -1309,9 +1310,9 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
   if(!frond)A*=fade;
   B*=fade;C*=fade;
   vec3 tint=propColor.rgb;
-  if(propEco>1.2&&propEco<1.5)tint*=1.+.16*(1.-smoothstep(.45,1.3,ecoProps.w));
+  if(propEco.x>1.2&&propEco.x<1.5)tint*=1.+.16*(1.-smoothstep(.45,1.3,ecoProps.w));
   float rootY=centerW.y-benthicStroke.y;
-  if(!poseBenthos(centerW,A,B,C,tint,(floor(benthicStroke.w)==1.?(propEco<0.?-propEco:ecoProps.y):(floor(benthicStroke.w)==4.?ecoProps.z:1.)))){gl_Position=vec4(2.,2.,2.,1.);return;}
+  if(!poseBenthos(centerW,A,B,C,tint,(floor(benthicStroke.w)==1.?(propEco.x<0.?-propEco.x:ecoProps.y):(floor(benthicStroke.w)==4.?ecoProps.z:1.)))){gl_Position=vec4(2.,2.,2.,1.);return;}
   vec4 v=viewMatrix*vec4(centerW,1.);
   float z=-v.z;
   float lA=length(A),lB=length(B),lC=length(C);
@@ -1325,10 +1326,18 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
   if(z+depthExtent<=nearDepth||any(greaterThan(abs(v.xy),(z+reach)/focal+reach))){
    gl_Position=vec4(2.,2.,2.,1.);return;
   }
+  #ifdef LIVE_BLADES
+   float film=0.;
+   if(propEco.y>0. && floor(benthicStroke.w)==1.){
+    float age=fract(benthicDay*(5./365.)+fract(benthicStroke.w));
+    film=propEco.y*smoothstep(.02,.26,benthicStroke.y+.10*age);
+    tint=mix(tint,vec3(.32,.24,.077),film*.68);
+   }
+  #endif
   vBaseCol=tint;
   vRough=propColor.a>=2.?propColor.a-2.:abs(propColor.a);
   // -1 living, 0 mineral or litter, 1 porous, 2 tangled wrack.
-  vFinish=propColor.a>=2.?3.:propEco==1.25?2.:propColor.a<0.?1.:benthicStroke.w>=1.?-1.:0.;
+  vFinish=propColor.a>=2.?3.:propEco.x==1.25?2.:propColor.a<0.?1.:benthicStroke.w>=1.?-1.:0.;
   vFade=fade;
   #ifdef LIVE_BLADES
   ${bladeVertexGLSL}
@@ -1422,7 +1431,7 @@ const propsShadowVertex = benthicPoseGLSL + propEcoGLSL + /* glsl */`
   vec3 A = propAxisA, B = propAxisB, C = propAxisC;
   applyPropEco(centerW, A, B, C, length(propAxisC));
   vec3 tint=propColor.rgb;
-  if(!poseBenthos(centerW,A,B,C,tint,(floor(benthicStroke.w)==1.?(propEco<0.?-propEco:ecoProps.y):(floor(benthicStroke.w)==4.?ecoProps.z:1.)))){gl_Position=vec4(2.,2.,2.,1.);vG=vec2(9.);return;}
+  if(!poseBenthos(centerW,A,B,C,tint,(floor(benthicStroke.w)==1.?(propEco.x<0.?-propEco.x:ecoProps.y):(floor(benthicStroke.w)==4.?ecoProps.z:1.)))){gl_Position=vec4(2.,2.,2.,1.);vG=vec2(9.);return;}
   vec3 wPos = centerW + A * position.x + B * position.y;
   vG = position.xy;
   gl_Position = projectionMatrix * viewMatrix * vec4(wPos, 1.0);
@@ -1432,7 +1441,7 @@ function makePropsGeometry(cap = 64) {
  const g = new T.InstancedBufferGeometry();
  g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
  g.setIndex([0, 1, 2, 0, 2, 3]);
- for (const [k, n] of [['bedShift',1], ['benthicStroke', 4], ['propCenter', 4], ['propAxisA', 3], ['propAxisB', 3], ['propAxisC', 3], ['propColor', 4], ['propEco', 1]]) {
+ for (const [k, n] of [['bedShift',1], ['benthicStroke', 4], ['propCenter', 4], ['propAxisA', 3], ['propAxisB', 3], ['propAxisC', 3], ['propColor', 4], ['propEco', 2]]) {
   g.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(cap * n), n));
  }
  g.instanceCount = 0;
@@ -1441,7 +1450,7 @@ function makePropsGeometry(cap = 64) {
 
 const movingAttributes=['propCenter','propAxisA','propAxisB','propAxisC'];
 
-// Only refresh the per-shoot scale as ecological time advances. Geometry,
+// Refresh per-shoot scale and film together as ecological time advances. Geometry,
 // including root positions, stays resident for both color and shadow passes.
 function refreshGrass(mesh,eco,land,sea){
  const shoots=mesh.userData.shoots;
@@ -1456,7 +1465,8 @@ function refreshGrass(mesh,eco,land,sea){
   const key=(land.shoreDistance(x,z)>225?'bay:':'gulf:')+Math.floor(along/FAUNA_SECTOR_M);
   const wave=sea?.coastal?.land?sea.coastalAttenuation(x,z).waveFactor:undefined;
   const scale=Math.min(1.42,.42+.58*eco.canopyAt(key,y,along,wave));
-  attr.array.fill(-scale,shoot.start,shoot.end);
+  const film=bladeCover(eco,key);
+  for(let i=shoot.start;i<shoot.end;i++)attr.setXY(i,-scale,film);
  }
  attr.needsUpdate=true;
 }
@@ -1475,7 +1485,7 @@ function uploadPropRows(mesh, rows) {
   g.setAttribute('propAxisB', new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
   g.setAttribute('propAxisC', new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
   g.setAttribute('propColor', new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
-  g.setAttribute('propEco', new T.InstancedBufferAttribute(new Float32Array(cap), 1));
+  g.setAttribute('propEco', new T.InstancedBufferAttribute(new Float32Array(cap*2), 2));
   delete g._maxInstanceCount;
  }
  const cAttr = g.attributes.propCenter, aAttr = g.attributes.propAxisA, bAttr = g.attributes.propAxisB, nAttr = g.attributes.propAxisC, colAttr = g.attributes.propColor, ecoAttr = g.attributes.propEco;
@@ -1493,7 +1503,7 @@ function uploadPropRows(mesh, rows) {
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
   nAttr.setXYZ(idx, e.nx, e.ny, e.nz);
   colAttr.setXYZW(idx, e.r, e.g, e.b, e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
-  ecoAttr.setX(idx, e.ecoKind ?? 0);
+  ecoAttr.setXY(idx, e.ecoKind ?? 0,0);
  }
  if (rows.length > 0) {
   for(const name of movingAttributes)g.attributes[name].clearUpdateRanges();
@@ -1635,6 +1645,23 @@ export class CoastalPropsView {
      brush=.70;
     }
     vec3 painted=coastalDye(vBaseCol,mark,brush);
+    #ifdef LIVE_BLADES
+     if(vFinish<=-2. && vBrushUV.w>0.){
+      // Scatter small colonies in leaf space so they move with the blade.
+      // Filter to the average film tint as individual flecks go subpixel.
+      vec2 blade=vec2(uvG.x*vBrushUV.z,uvG.y);
+      vec2 cells=blade*1.9+fract(vBrushUV.xy*13.);
+      vec3 seed=fract((floor(cells).xyx+vBrushUV.xyx)*vec3(.1031,.11369,.13787));
+      seed+=dot(seed,seed.yzx+19.19);
+      vec3 rnd=fract((seed.xxy+seed.yzz)*seed.zyx);
+      vec2 offset=fract(cells)-.5+.53*(rnd.xy-.5);
+      float aa=clamp(length(fwidth(cells))*.45,.035,.38);
+      float radius=.06+.28*rnd.z;
+      float spots=1.-smoothstep(radius-aa,radius+aa,length(offset));
+      float mask=mix(spots,.14,smoothstep(.12,.35,aa));
+      painted=mix(painted,vec3(.63,.52,.27),mask*min(1.,1.8*vBrushUV.w));
+     }
+    #endif
     // Stationary encrusting lobes share one field across their overlap.
     if(vFinish==2.){
      float tangle=coastalMark(raftUV.yx*4.6+mark*.024);

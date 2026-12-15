@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell Island Beach · Ecology field guide</title>
+<style>
+:root{color-scheme:light;--paper:#f7f7f3;--ink:#192f32;--quiet:#506768;--rule:#cbd4cf;--accent:#135c55;--soft:#deeee6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);font:15px/1.48 system-ui,sans-serif;color:var(--ink)}
+main{margin:auto;width:min(1480px,92%)}
+header{padding:38px 0 24px;display:flex;align-items:end;justify-content:space-between;gap:26px;flex-wrap:wrap}
+.kicker,dt,.eyebrow{font-size:11px;line-height:1.5;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+h1,h2,h3,p,dl,dd{margin:0}
+h1,h2,dd{font-family:Georgia,serif;font-weight:400;line-height:1.05}
+h1{font-size:clamp(34px,4vw,56px);letter-spacing:-.035em;margin:6px 0 12px}
+header p{max-width:650px;color:var(--quiet)}
+dl{display:flex;gap:clamp(15px,3vw,48px);padding-bottom:4px}
+dl div{display:flex;flex-direction:column-reverse;gap:4px}
+dd{font-size:38px;font-variant-numeric:tabular-nums}
+.controls{background:var(--paper);border-block:1px solid var(--rule);padding:13px 0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:1}
+nav,.filter{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+button,input,select{font:inherit;color:inherit}
+button,select{cursor:pointer}
+nav button,.clear,select,input,dialog button{border:1px solid var(--rule);border-radius:6px;background:transparent;padding:9px 13px;font-size:14px;line-height:20px}
+nav button{border-color:transparent;font-weight:550}
+nav button[aria-pressed=true]{background:var(--ink);color:white}
+button:hover,select:hover{background:var(--soft)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #c97829;outline-offset:3px}
+input,select{background:#fff}
+input{width:clamp(165px,20vw,285px)}
+.filter{gap:8px}
+.results{display:flex;justify-content:space-between;align-items:baseline;gap:15px;margin:18px 0 24px;font-size:14px;color:var(--quiet)}
+details{max-width:650px}
+summary{cursor:pointer;color:var(--accent);text-align:right}
+details p{margin:8px 0}
+section{margin-bottom:42px}
+h2{font-size:29px;letter-spacing:-.02em}
+h2 small{font:15px system-ui,sans-serif;letter-spacing:0;color:var(--quiet);margin-left:10px}
+.intro{color:var(--quiet);margin:9px 0 18px;max-width:900px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:24px 18px}
+.photo{text-align:left;padding:0;display:block;width:100%;background:none;border:none;border-radius:6px;overflow:hidden;cursor:zoom-in}
+.photo img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#dbe5df}
+.photo:hover img{opacity:.91}
+article{min-width:0}
+.eyebrow{margin:11px 0 4px;letter-spacing:.055em}
+h3{font-size:17px;line-height:1.27;font-weight:620}
+.latin{font:italic 16px/1.5 Georgia,serif;color:var(--quiet)}
+.note{font-size:14px;color:var(--quiet);margin-top:4px}
+.planned .grid{gap:0 26px}
+.planned article{border-top:1px solid var(--rule);padding:4px 0 16px}
+.planned .eyebrow{color:#865128}
+dialog{background:var(--paper);color:inherit;padding:0;width:min(850px,96vw);border:0;border-radius:8px;max-height:95dvh}
+dialog::backdrop{background:#0c171bef}
+dialog img{display:block;width:100%;height:auto;max-height:65dvh;object-fit:contain;background:#101a1c}
+.caption{padding:14px 20px 20px}
+.caption .eyebrow{margin-top:0}
+.viewer{display:flex;align-items:center;gap:8px;padding:10px 16px}
+#position{font-variant-numeric:tabular-nums;color:var(--quiet);margin-right:auto}
+#none{padding:50px 0;text-align:center}
+#none p{margin-bottom:18px}
+footer{color:var(--quiet);border-top:1px solid var(--rule);font-size:13px;padding:22px 0 36px}
+@media(min-width:791px) and (max-width:1200px){header{flex-wrap:nowrap;padding:24px 0 18px;gap:24px}header p{font-size:14px}dl{gap:20px;flex-shrink:0}dd{font-size:32px}.controls{gap:8px;padding:10px 0}nav button{padding:8px 9px;font-size:13px}.filter{gap:5px}input,select{font-size:13px;padding:8px}input{width:175px}.results{margin:14px 0 17px}}
+@media(max-width:790px){.controls{position:static}header{padding-top:25px}nav button{padding:6px 9px}.filter{width:100%}input,select{flex:1;min-width:120px}.results{display:block}summary{text-align:left;margin-top:8px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}h3{font-size:15px}.latin{font-size:15px}.eyebrow{font-size:10px}.viewer{padding:8px}.viewer button{padding:6px 9px}.note{font-size:13px}}
+@media(max-width:460px){.planned .grid{grid-template-columns:1fr}dt{font-size:10px}dd{font-size:32px}h2{font-size:26px}}
+</style>
+</head>
+<body><main>
+<header>
+<div><div class="kicker">Ecology field guide · 15 December 2026</div>
+<h1>Shell Island Beach</h1>
+<p>Browse the plants and animals visible on the coast. Select a screenshot to see the full frame. The planned list includes organisms that still need a visible form.</p></div>
+<dl id="totals"></dl>
+</header>
+<div class="controls">
+<nav aria-label="Show entries" id="tabs"></nav>
+<div class="filter"><input type="search" id="search" placeholder="Search names or groups" aria-label="Search names or groups">
+<select id="place" aria-label="Habitat"><option value="">All habitats</option></select></div>
+</div>
+<div class="results"><output id="count" aria-live="polite"></output>
+<details><summary>How to read this guide</summary>
+<p>Each beach entry has a visible form. Some represent groups, including a shared model for anchovies and silversides. Stages of the same animal count once. Two sponge shapes have separate entries.</p>
+<p>These are staged close-ups from the Shell Island Beach renderer, seed 2187. The capture isolates specimens, adjusts the lens and camera light, and disables painterly filters. The seabed colonies are photographed at their generated sites. Framing and lighting vary, so apparent size and background can differ from a natural encounter.</p>
+<p>Planned entries follow ecology backlog items 15–21. Broad proposals count once each. No additional land plant species are named yet. The separate placement and shore finds sections do not count toward the beach totals.</p></details></div>
+<div id="list"></div>
+<div hidden id="none"><p>No matches for these filters.</p><button class="clear" id="reset">Clear filters</button></div>
+<footer>Shell Island Beach · Seed 2187 · Habitat labels identify a typical setting for each entry.</footer>
+</main>
+<dialog id="viewer" aria-labelledby="subject">
+<div class="viewer"><span id="position"></span><button id="previous" aria-label="Previous screenshot">← Prev</button><button id="next" aria-label="Next screenshot">Next →</button><button id="close">Close</button></div>
+<img id="large" alt=""><div class="caption" id="caption"></div>
+</dialog>
+<script src="./inventory.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const node=(parent,type,value,cls)=>{
+ const child=document.createElement(type);
+ if(cls)child.className=cls;
+ if(value)child.textContent=value;
+ parent.append(child);return child;
+};
+const tabs=['All','Plants & algae','Animals','Planned','Placed only','Shore finds'];
+const intros=[
+ 'Flowering plants, grasses, shrubs, trees and visible algal growth.',
+ 'Residents, seasonal visitors and bottom-dwelling colonies.',
+ 'Future species, broader groups and food-web populations awaiting visible forms. Each entry names its backlog item.',
+ 'These two regional palms can be planted manually. They do not seed themselves on the beach.',
+ 'These are remains in the scene. A washed-up shell or fragment does not establish a living population.'
+];
+const group=r=>r.status==='Beach'?r.kind:r.status;
+const label=r=>r.habitat+(r.item?' · Item '+r.item:'');
+const photo=r=>r.image||'./'+r.id+'.webp';
+const viewer=el('viewer'),place=el('place'),search=el('search');
+const normalize=s=>s.toLowerCase().replaceAll(/[’' -]/g,'');
+let active='All',photos=[],index=0;
+for(const k of tabs.slice(1,4)){
+ const d=node(el('totals'),'div');
+ node(d,'dt',k);node(d,'dd',String(inventory.filter(r=>group(r)===k).length));
+}
+for(const k of tabs){
+ const button=node(el('tabs'),'button',k);
+ button.onclick=()=>{active=k;render()};
+}
+for(const k of [...new Set(inventory.map(r=>r.habitat))].sort())node(place,'option',k);
+function identify(p,r){
+ node(p,'div',label(r),'eyebrow');
+ const heading=node(p,'h3',r.name);
+ if(p===el('caption'))heading.id='subject';
+ if(r.latin)node(p,'div',r.latin,'latin');
+ if(r.note)node(p,'p',r.note,'note');
+}
+function show(i){
+ index=(i+photos.length)%photos.length;
+ const r=photos[index];
+ el('position').textContent=(index+1)+' / '+photos.length;
+ el('large').src=photo(r);el('large').alt=r.name;
+ el('caption').replaceChildren();identify(el('caption'),r);
+ if(!viewer.open)viewer.showModal();
+}
+el('close').onclick=()=>viewer.close();
+el('previous').onclick=()=>show(index-1);
+el('next').onclick=()=>show(index+1);
+viewer.onkeydown=e=>{if(e.key==='ArrowRight')show(index+1);if(e.key==='ArrowLeft')show(index-1)};
+viewer.onclick=e=>{if(e.target===viewer)viewer.close()};
+function render(){
+ const query=normalize(search.value.trim());
+ const rows=inventory.filter(r=>(active==='All'||group(r)===active)&&(!place.value||r.habitat===place.value)
+  &&normalize([r.name,r.latin,r.note,r.kind,label(r)].join(' ')).includes(query));
+ for(const b of el('tabs').children)b.setAttribute('aria-pressed',String(active===b.textContent));
+ photos=[];el('list').replaceChildren();
+ for(const [i,k] of tabs.slice(1).entries()){
+  const subset=rows.filter(r=>group(r)===k);
+  if(!subset.length)continue;
+  subset.sort((a,b)=>(a.item-b.item)||a.name.localeCompare(b.name,'en'));
+  const section=node(el('list'),'section','',k==='Planned'?'planned':'');
+  node(node(section,'h2',k),'small',String(subset.length));
+  node(section,'p',intros[i],'intro');
+  const grid=node(section,'div','','grid');
+  for(const r of subset){
+   const article=node(grid,'article');
+   if(r.id){
+    const b=node(article,'button','','photo');
+    b.setAttribute('aria-label','Enlarge '+r.name);
+    const img=node(b,'img');img.alt=r.name;img.loading='lazy';img.width=816;img.height=612;img.src=photo(r);
+    const n=photos.push(r)-1;b.onclick=()=>show(n);
+   }
+   identify(article,r);
+  }
+ }
+ el('count').textContent=rows.length+' of '+inventory.length+' entries · '+photos.length+' screenshots';
+ el('none').hidden=rows.length>0;
+}
+search.oninput=place.onchange=render;
+el('reset').onclick=()=>{search.value=place.value='';active='All';render();search.focus()};
+render();
+</script></body></html>

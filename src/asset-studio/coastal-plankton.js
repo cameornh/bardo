@@ -1,5 +1,6 @@
 import {scourMeadow,regrowMeadow} from './coastal-meadow.js';
 import {advanceHabitat} from './coastal-food.js';
+import {bladeTransmission} from './coastal-bed-life.js';
 
 // Keep the original plankton key for zooplankton, including saved food
 // patches, baitfish meals and jelly cohorts. All food stocks use the same
@@ -57,7 +58,7 @@ export function advancePlankton(eco,h,f,washedOut,biodeposits=0){
   // Light reaching the blades falls with suspended cells and attached algae.
   // Colonization from surviving rhizomes still requires light and nutrients.
   const bedLight=f.marineLight*Math.exp(-.32*p-1.45*eco.turbidityAt(key));
-  const bladeLight=bedLight*Math.exp(-1.35*film/(.4+grass));
+  const bladeLight=bedLight*bladeTransmission(film,grass);
   const nutrients=n/(.32+n);
   const suitability=temp*bladeLight/(.21+bladeLight)*nutrients;
   spread+=share*suitability;

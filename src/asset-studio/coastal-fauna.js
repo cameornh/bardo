@@ -16,6 +16,7 @@ import {gnatsPerSector,fliesPerSector,dragonletsPerSector} from './coastal-flier
 import {isResidentFish} from './coastal-resident-fish.js';
 import {isMollusk} from './coastal-mollusks.js';
 import {WildlifeHover} from './wildlife-hover.js';
+import {drawTubeWorms} from './coastal-bed-life.js';
 import {digging,seatPose} from './fauna-contact.js';
 import {seabirdGuild} from './coastal-seabirds.js';
 import {chickMetabolism} from './coastal-reproduction.js';
@@ -3686,6 +3687,9 @@ export class CoastalFaunaView {
   }else this.modelKey=null;
   this.hover.reset();
   collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,1,focalPixels,calls);
+  if(this.view.liveStudio&&this.view.spectralOptics&&this.groundContact?.land){
+   drawTubeWorms(land,ecology,pos,this.groundContact,this.sim.time,this.ellipsoids,pushSegment,this.hover.record);
+  }
 
   // Keep the full pose for contact and hover. Only compact the drawing stream.
   const drawRows=focalPixels?reduceActors(this.ellipsoids,this.hover.owners,pos,
