@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {field,seed,seaLevel,DT,budget} from './model.js';
 import {createSolver,validate} from './gpu.js';
+import {archDrop} from './example.js';
 import {Hands} from './interaction.js';
 import {makeView} from './view.js';
 
@@ -12,7 +13,13 @@ let acc=0,last=0,refresh=0,interval=0,frames=0,ticks=0,gpu=false;
 let initial,audit=false,measured=-1,pointer=null;
 const frameTimes=[],keys=new Set();
 let packRadius=.1,looseRadius=.15;
-function reset(){
+let demo=false;
+function reset(showDrops=false){
+ if(showDrops){
+  change('grab');$('view').selectedIndex=6;
+  $('radius').value=15;$('radius').oninput({target:$('radius')});
+ }
+ demo=showDrops;
  view?.dispose();solver?.dispose();
  f=seed(field());hands=new Hands(f);initial=budget(f);measured=-1;
  frameTimes.length=0;$('balance').textContent=$('timings').textContent='';
@@ -22,7 +29,7 @@ function reset(){
   for(let k=0;k<f.edit.length;k++){f.soil[4*k]+=f.edit[k];f.soil[4*k+1]+=f.moisture[k];}
   f.moisture.fill(0);f.moistureDirty=false;
   f.edit.fill(0);f.dirty=false;
-  if(params.has('arch'))hands.arch();
+  if(params.has('arch')&&!demo)hands.arch();
  }
  solver=createSolver(renderer,f,gpu);view=makeView(renderer,f,solver,hands);
  view.pose($('view').selectedIndex);
@@ -36,7 +43,7 @@ function contactSnapshot(now){
  if(!includeHistory){solver.sync().catch(fail);return;}
  // Match the hand inventory to this exact submitted tick, even if the user
  // keeps pouring before the asynchronous snapshot arrives.
- const held=hands.total(),carried=hands.liquidTotal(),time=clock,source=f;
+ const held=hands.total(),carried=hands.liquidTotal()+hands.packed.evaporated,time=clock,source=f;
  const show=ok=>{
   if(!ok||source!==f||!audit)return;
   measured=time;
@@ -47,8 +54,11 @@ function contactSnapshot(now){
  if(gpu)solver.sync(true).then(show).catch(fail);else show(true);
 }
 function report(){
- const litres=v=>(v*1000).toFixed(1);
- $('sand').textContent='Grip '+litres(hands.grip?.volume??0)+' L'+(hands.grip?' ('+Math.round(100*hands.grip.wet)+'% wet)':'')+'  ·  Stock '+litres(hands.stock)+' L'+(hands.packed.cells.size?'  ·  Packed '+litres(hands.packed.volume)+' L':'')+'  ·  On rocks '+litres(hands.rocks.reduce((a,r)=>a+r.load,0))+' L';
+ const litres=v=>(v*1000).toFixed(1),s=hands.packed;
+ $('structure').textContent=s.cells.size||s.eroded||s.shed?
+  '3D sand '+litres(s.volume)+' L'+(s.cells.size?' ('+Math.round(100*s.liquid/(.3*s.volume))+'% wet)':'')+
+  '  ·  Scoured '+litres(s.eroded)+' L  ·  Shed '+litres(s.shed)+' L':'';
+ $('sand').textContent='Grip '+litres(hands.grip?.volume??0)+' L'+(hands.grip?' ('+Math.round(100*hands.grip.wet)+'% wet)':'')+'  ·  Stock '+litres(hands.stock)+' L'+'  ·  On rocks '+litres(hands.rocks.reduce((a,r)=>a+r.load,0))+' L';
  $('stats').textContent=(interval>0?(frames/interval).toFixed(1)+' FPS  ·  '+(ticks*DT/interval).toFixed(2)+'×':'4 cm grid')+'  ·  '+clock.toFixed(1)+' s';
  if(audit&&frameTimes.length){
   const sorted=[...frameTimes].sort((a,b)=>a-b);
@@ -67,7 +77,11 @@ function frame(now){
   // in the speed display even when the CPU fallback cannot keep pace.
   const start=performance.now();
   while(acc>=DT){
-   hands.step();
+   if(demo){
+    demo=archDrop(hands,hands.stepIndex,solver.refreshGrip);
+    if(!demo)hint();
+   }
+   hands.step(solver.refreshGrip);
    solver.tick({rocks:hands.rocks,press:hands.drag?.press?hands.drag.r:null,sea:seaLevel(clock,+$('waves').value/100,pulse)});
    clock+=DT;ticks++;acc-=DT;
    if(!gpu&&performance.now()-start>24)break;
@@ -85,7 +99,7 @@ function stop(){
  if(hands){hands.last=null;hands.drag=null;hands.pouring=null;}
 }
 function change(t){
- stop();
+ demo=false;stop();
  if(t!==tool)hands?.drop();
  if(tool==='pack')packRadius=radius;else looseRadius=radius;
  tool=t;
@@ -98,9 +112,10 @@ function change(t){
  if(view)view.brush.visible=false;
 }
 function hint(){
+ if(demo){$('hint').textContent='Building an arch with five wet drops  ·  Click the beach to take over';return;}
  if(tool==='grab'){
-  $('hint').textContent=hands?.grip?'Move to carry  ·  WASD to move  ·  Wheel changes lift  ·  Click or Esc to drop  ·  H hides controls':
-    'Click sand to lift  ·  Hold and right-click to change size  ·  WASD to move  ·  Right drag to orbit  ·  Wheel to zoom  ·  H hides controls';
+  $('hint').textContent=hands?.grip?'Move to carry  ·  Wheel changes lift  ·  Click to drop  ·  Hold still for wet sand to stick, flick to scatter':
+    'Click to lift  ·  Drop wet scoops to stack  ·  Hold and right-click to resize  ·  WASD to move  ·  Right drag to orbit  ·  Wheel to zoom  ·  H hides controls';
   return;
  }
  $('hint').textContent=({pack:'Click or drag to build from stock  ·  Dig to refill or carve',dig:'Drag to dig a channel or carve packed sand',pour:'Hold to pour onto sand or a rock',roll:'Drag a rock to roll it, hold Shift to press down'})[tool]+'  ·  WASD to move  ·  Right drag to orbit  ·  Wheel to zoom  ·  H hides controls';
@@ -113,7 +128,7 @@ function move(e){
  view.brush.visible=!!p&&tool!=='roll'&&!document.body.classList.contains('clean');
  if(!p)return;
  view.brush.position.copy(p);view.brush.position.y+=.008;view.brush.scale.setScalar(radius);
- if(paused)return;
+ if(paused||demo)return;
  if(hands.grip){
   if(!e.buttons){hands.grip.targetX=p.x;hands.grip.targetZ=p.z;hands.grip.targetY=hit.packed?p.y:undefined;}
   return;
@@ -144,13 +159,14 @@ canvas.addEventListener('mousedown',e=>{
  $('radius').oninput({target:$('radius')});move(e);
 },true);
 canvas.addEventListener('wheel',e=>{
- if(!hands?.grip||paused)return;
+ if(!hands?.grip||paused||demo)return;
  e.preventDefault();e.stopImmediatePropagation();
  const h=hands.grip;
  h.height=T.MathUtils.clamp(h.height-e.deltaY*(e.deltaMode ? .08 : .002),.015,2.6);
 },{capture:true,passive:false});
 canvas.onpointerdown=e=>{
  if(!view||e.button!==0||paused)return;
+ if(demo){demo=false;hint();}
  if(hands.grip){hands.drop();hint();report();return;}
  if(tool==='roll'){
   const r=view.pick(e.clientX,e.clientY,true)?.rock,p=view.pick(e.clientX,e.clientY)?.point;
@@ -188,6 +204,7 @@ $('audit').onclick=()=>{
 };
 $('send').onclick=()=>{if(paused)$('pause').click();pulse=clock;};
 $('outlet').onclick=()=>{if(!hands)return;if(paused)$('pause').click();stop();hands.outlet();};
+$('demo').onclick=()=>{if(view){if(paused)$('pause').click();reset(true);}};
 $('reset').onclick=()=>{if(view)reset();};
 $('pause').textContent=paused?'Play':'Pause';
 $('pause').onclick=()=>{stop();paused=!paused;$('pause').textContent=paused?'Play':'Pause';report();};
@@ -202,7 +219,7 @@ window.onkeydown=e=>{
  if(e.key.toLowerCase()==='i')$('audit').click();
  if(e.key===' '&&e.target===document.body){e.preventDefault();$('pause').click();}
  if(e.key.toLowerCase()==='g')change('grab');
- if(e.key==='Escape'){stop();hands?.drop();hint();if(hands)report();}
+ if(e.key==='Escape'){demo=false;stop();hands?.drop();hint();if(hands)report();}
  if('1234'.includes(e.key))change(['dig','pour','roll','pack'][+e.key-1]);
 };
 window.onkeyup=e=>{keys.delete(e.code);if(e.key==='Shift'&&hands?.drag)hands.drag.press=false;};
@@ -213,8 +230,8 @@ async function start(){
  if(!params.has('cpu'))try{err=await validate(renderer);}catch(error){console.warn(error);}
  gpu=err!==null&&Number.isFinite(err)&&err<.001;
  $('backend').textContent=(gpu?'GPU · WebGL 2':'CPU reference')+'  ·  320 × 240'+(err===null?'':'  ·  Δ '+err.toExponential(1));
- $('backend').title='Peak difference from CPU after 12 steps and an overlapping grip read. The hand, grains, packed structures and moving objects run on CPU.';
- $('status').textContent='';change('grab');reset();
+ $('backend').title='Peak difference from CPU after 12 steps and an overlapping grip read. Water and sediment run on the selected backend. The hand, grains, 3D drying, scour and support run on CPU.';
+ $('status').textContent='';change('grab');reset(params.has('erosion'));
  requestAnimationFrame(frame);
 }
 start().catch(fail);

@@ -8,7 +8,7 @@ import {light} from './shaders.js';
 export function skin(points,pitch){
  const key=(i,j,k)=>i+2048*(j+2048*k);
  const cells=new Set(points.map(p=>key(p.i,p.j,p.k)));
- const verts=[],faces=[],wet=[],ids=new Map(),links=[];
+ const verts=[],faces=[],wet=[],ids=new Map(),links=[],sources=[];
  for(const c of points){
   const origin=[c.i,c.j,c.k];
   for(let axis=0;axis<3;axis++)for(const side of [-1,1]){
@@ -24,7 +24,9 @@ export function skin(points,pitch){
      ids.set(id,wet.length);wet.push(c.wet);links.push(new Set());
      verts.push(q[0]*pitch,q[1]*pitch,q[2]*pitch);
     }
-    face.push(ids.get(id));
+    const index=ids.get(id);
+    if(c.source)(sources[index]??=[]).push(c.source);
+    face.push(index);
    }
    if(side<0)face.reverse();
    for(let a=0;a<4;a++){
@@ -49,7 +51,29 @@ export function skin(points,pitch){
  const g=new T.BufferGeometry();
  g.setIndex(faces);g.setAttribute('position',new T.BufferAttribute(p,3));
  g.setAttribute('moist',new T.Float32BufferAttribute(wet,1));g.computeVertexNormals();
+ if(sources.length){g.userData.sources=sources;g.userData.rest=p.slice();}
  return g;
+}
+
+// Shared vertices recede with the adjoining exposed cells. The shadow
+// caster and picking geometry use this same surface, including the soffit.
+function updateSkin(g){
+ const {sources,rest}=g.userData,{moist,normal,position}=g.attributes;
+ for(let i=0;i<sources.length;i++){
+  const group=sources[i];
+  let saturation=0,wear=0,seat=Infinity;
+  for(const c of group){
+   saturation+=c.wet;wear+=c.wear;
+   if(c.k*DX<=c.bed+.58*DX&&rest[3*i+1]<c.y)seat=Math.min(seat,c.bed);
+  }
+  moist.array[i]=saturation/group.length;
+  const d=.44*DX*wear/group.length;
+  for(let j=3*i;j<3*i+3;j++)position.array[j]=rest[j]-d*normal.array[j];
+  // The smooth bed can be half a cell below a supported bottom corner.
+  // Sink just the contact skirt, leaving the underside of the span alone.
+  position.array[3*i+1]=Math.min(position.array[3*i+1],seat-.009);
+ }
+ moist.needsUpdate=position.needsUpdate=true;
 }
 
 // Deposit each packet's volume onto its eight surrounding nodes. Only
@@ -91,9 +115,10 @@ void main(){
  float dust=texture(detail,b*3.77+.3).a;
  float grit=.37*(grain.a-.5)+.29*(dust-.5)+.196*(texture(detail,b*.72+.13).a-.5);
  float mineral=smoothstep(.86,1.,texture(detail,transpose(turn)*b*.56).a)*.26;
- float damp=smoothstep(.08,.99,wet);
+ float mottle=fb(b*1.27);
+ float damp=smoothstep(.08,.99,wet+.115*(mottle-.5));
  vec3 base=mix(vec3(.865,.749,.597),vec3(.617,.449,.306),damp);
- base+=vec3(1.,.96,.84)*(grit*(1.-.24*damp)-mineral+.11*(grain.r-.5));
+ base+=vec3(1.,.96,.84)*(.105*(mottle-.5)+grit*(1.-.24*damp)-mineral+.11*(grain.r-.5)+.19*smoothstep(.89,1.,grain.a));
  vec3 micro=normalize(N+.17*vec3(grain.g-.5,dust-.5,grain.b-.155));
  float lit=shade(wp,N);
  vec3 V=normalize(cameraPosition-wp);
@@ -113,13 +138,17 @@ export function sandVolumes(scene,uniforms,hands){
   m.visible=proxy.visible=!!g?.attributes.position.count;
   if(g){m.geometry.dispose();m.geometry=proxy.geometry=g;}
  }
- let rev=-1,grip=null,airPitch=DX;
+ let rev=-1,moisture=-1,grip=null,airPitch=DX;
  function update(){
   const h=hands.grip;
   if(rev!==hands.packed.revision){
    rev=hands.packed.revision;
-   const points=Array.from(hands.packed.cells.values(),c=>({i:c.i-hands.f.nx/2,j:c.k,k:c.j-hands.f.nz/2,wet:c.wet}));
+   const points=Array.from(hands.packed.cells.values(),c=>({i:c.i-hands.f.nx/2,j:c.k,k:c.j-hands.f.nz/2,wet:c.wet,source:c}));
    replace(packed,points.length?skin(points,DX):null);
+   moisture=-1;
+  }
+  if(packed.visible&&moisture!==hands.packed.moistureRevision){
+   moisture=hands.packed.moistureRevision;updateSkin(packed.geometry);
   }
   if(grip!==h){
    if(grip)airPitch=grip.packed?DX:grip.r*.19;

@@ -23,9 +23,10 @@ body.clean header,body.clean footer{display:none}
 <div id="status">Checking the water solver…</div>
 <header>
  <div class="readout"><div id="backend">Starting…</div><div id="stats"></div><div id="sand"></div>
-  <div id="timings"></div><div id="balance"></div></div>
+  <div id="structure"></div><div id="timings"></div><div id="balance"></div></div>
  <div class="actions">
- <select id="view" aria-label="Camera view"><option>Shoreline</option><option>Sand detail</option><option>Waterline</option><option>Overhead</option><option>Wash lines</option><option>Swash close-up</option></select>
+ <select id="view" aria-label="Camera view"><option>Shoreline</option><option>Sand detail</option><option>Waterline</option><option>Overhead</option><option>Wash lines</option><option>Swash close-up</option><option>Arch close-up</option></select>
+ <button id="demo" title="Reset this test and replay five ordinary wet grabs and drops">Arch demo</button>
  <button id="audit" aria-pressed="false" title="Frame times and water and sand balance (I)">Diagnostics</button>
  <button id="pause">Pause</button><button id="reset">Reset</button>
  </div>

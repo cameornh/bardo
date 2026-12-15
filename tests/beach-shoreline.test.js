@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {DX,DT,CAPACITY,field,seed,px,pz,sample,scoop,stamp,budget,seaLevel} from '../src/shoreline/model.js';
 import {cpuStep} from '../src/shoreline/reference.js';
 import {moveDebris,backwash} from '../src/shoreline/debris.js';
+import {archDrop} from '../src/shoreline/example.js';
+import {weather} from '../src/shoreline/weathering.js';
 import {Hands} from '../src/shoreline/interaction.js';
 
 function close(a,b,tolerance){
@@ -172,7 +174,7 @@ test('grab carries the excavated sand and pore water, then drops without using d
  const before=budget(f),tick=n=>{
   for(let i=0;i<n;i++){hand.step();cpuStep(f,{drain:0});}
   close(budget(f).solids+hand.total(),before.solids,2e-7);
-  close(budget(f).liquid+hand.liquidTotal(),before.liquid,2e-7);
+  close(budget(f).liquid+hand.liquidTotal()+hand.packed.evaporated,before.liquid,2e-7);
  };
  const grip=hand.grab(-.47,.006,.15);
  close(grip.volume,2*Math.PI*.15**3/3,.00004);
@@ -185,7 +187,7 @@ test('grab carries the excavated sand and pore water, then drops without using d
  hand.drop();assert.equal(hand.grip,null);assert.ok(hand.grains.length>400);
  tick(12);assert.ok(hand.grains.length>0);
  tick(125);assert.equal(hand.grains.length,0);
- assert.ok(sample(f,f.soil,.49,0)>.064);
+ assert.ok(hand.packed.at(.49,.064,0)&&hand.packed.volume>.7*grip.volume);
  t.diagnostic(`Lifted ${(grip.volume*1000).toFixed(2)} L sand, ${(grip.liquid*1000).toFixed(2)} L pore water`);
  healthy(f);
 });
@@ -360,7 +362,7 @@ test('a carved sand bridge has a dry load path and an open channel, then falls w
  for(let n=0;n<90;n++){hand.step();cpuStep(f,{drain:0});}
  assert.equal(hand.grains.length,0);
  close(budget(f).solids+hand.total(),.05,1e-7);
- close(budget(f).liquid+hand.liquidTotal(),.008,1e-7);healthy(f);
+ close(budget(f).liquid+hand.liquidTotal()+s.evaporated,.008,1e-7);healthy(f);
 });
 
 test('a flooded packed structure supplies a wet grab and debits real surface water',()=>{
@@ -386,4 +388,122 @@ test('the optional arch fits the stock from the starter cut and leaves an openin
  assert.ok(hand.packed.volume>.015&&hand.stock>.001&&!hand.grains.length);
  close(hand.total(),v,1e-9);
  close(hand.liquidTotal(),moisture,1e-9);
+});
+
+test('five ordinary wet drops bridge two piers and swash removes the exposed sand',t=>{
+ const f=seed(field(40,96)),h=new Hands(f),s=h.packed,initial=budget(f);
+ h.rocks=[];h.debris=[];
+ let drops=0;
+ function tick(){
+  const n=h.stepIndex,held=h.grip;
+  archDrop(h,n);
+  if(held&&!h.grip)drops++;
+  h.step();cpuStep(f,{sea:seaLevel(n*DT,.13)});
+ }
+ for(let n=0;n<770;n++)tick();
+ assert.equal(drops,5);assert.equal(h.stock,0);assert.equal(h.stockWater,0);
+ assert.ok(!h.grip&&s.volume>.023);
+ // A continuous arch needs a path in the actual 3D material, not simply
+ // overlapping silhouettes. Traverse it from the left through the crown.
+ const start=s.at(-.22,.10,.31),end=s.at(.22,.10,.31);
+ assert.ok(start&&end);
+ const connected=new Set([start]);
+ for(const c of connected)for(const offset of [1,-1,f.nx,-f.nx,f.nx*f.nz,-f.nx*f.nz]){
+  const next=s.cells.get(c.key+offset);
+  if(next)connected.add(next);
+ }
+ assert.ok(connected.has(end));
+ for(let z=.1;z<.52;z+=DX)assert.ok(!s.at(.01,.13,z));
+ assert.ok(f.barrier[Math.floor(.31/DX+f.nz/2)*f.nx+f.nx/2]<.001);
+ const before=s.volume,scour=s.eroded;
+ for(let n=0;n<525;n++)tick();
+ assert.ok(s.eroded>scour+.0003&&s.volume<before&&s.volume>.009);
+ assert.ok(s.evaporated>0);
+ const b=budget(f);
+ close(b.solids+h.total(),initial.solids,2e-6);
+ close(b.liquid+b.loss-b.exchange+h.liquidTotal()+s.evaporated,initial.liquid,2e-6);
+ t.diagnostic(`Bridge ${(before*1000).toFixed(2)} L, next 5.25 s scoured ${((s.eroded-scour)*1000).toFixed(2)} L`);
+ healthy(f);
+});
+
+test('surface evaporation draws moisture from inside a volume and dry walls shed',()=>{
+ const f=field(30,30),h=new Hands(f),s=h.packed;
+ h.rocks=[];h.debris=[];h.stock=.036;h.stockWater=.0054;
+ s.build(h,0,.12,0,.18);
+ const skin=s.at(.02,.26,.02),core=s.at(.02,.13,.02);
+ const v=s.volume;
+ for(let n=0;n<36;n++){weather(s,.18);s.support(h,.18);}
+ assert.ok(skin.wet<core.wet-.035&&core.wet<.50);
+ close(s.volume,v,1e-9);assert.equal(s.eroded,0);
+ for(let n=0;n<700;n++){weather(s,.18);s.support(h,.18);}
+ assert.ok(s.shed>v*.55&&s.evaporated>.002);
+ close(h.total(),.036,1e-9);
+ close(h.liquidTotal()+s.evaporated,.0054,1e-8);
+});
+
+test('still water wets a bank without scour, flow erodes below the waterline and the remaining mass can be lifted',()=>{
+ const f=field(24,24),h=new Hands(f),s=h.packed;
+ h.rocks=[];h.debris=[];h.stock=.021;h.stockWater=.002;
+ s.build(h,0,.105,0,.15);
+ each(f,k=>{f.water[k]=Math.max(0,.087-f.barrier[k>>2]);});
+ const before=budget(f),lower=s.at(.14,.06,.02),upper=s.at(.02,.22,.02);
+ const wet=lower.wet;
+ weather(s,.18);
+ assert.ok(lower.wet>wet&&upper.wet<wet);assert.equal(s.eroded,0);
+ each(f,k=>{f.water[k+2]=f.water[k]*.68;});
+ weather(s,.18);
+ assert.ok(lower.wear>0&&lower.wear<.2&&upper.wear===0);
+ close(f.entrained.reduce((sum,v)=>sum+v,0)*DX**2,s.eroded,1e-9);
+ cpuStep(f,{drain:0});assert.ok(budget(f).silt>0&&f.entrained.every(x=>x===0));
+ s.cut(h,0,.1,0,.28,true);
+ assert.equal(s.cells.size,0);
+ cpuStep(f,{drain:0});
+ close(h.total()+budget(f).solids,.021,2e-7);
+ close(h.liquidTotal()+budget(f).liquid+s.evaporated,before.liquid+.002,2e-7);
+});
+
+test('a narrow stem carries a small load but fails under a heavy crown',()=>{
+ const h=new Hands(field(32,32)),s=h.packed;
+ h.rocks=[];h.debris=[];h.stock=.02;h.stockWater=.003;
+ for(let k=0;k<5;k++)s.build(h,.02,(k+.5)*DX,.02,.022);
+ for(let n=0;n<25;n++)s.support(h,.18);
+ assert.equal(s.cells.size,5);
+ s.build(h,.02,.28,.02,.11);
+ assert.ok(s.cells.size>60&&!h.grains.length);
+ for(let n=0;n<25;n++)s.support(h,.18);
+ assert.ok(!s.cells.size&&h.grains.length>60);
+ close(h.total(),.02,1e-9);close(h.liquidTotal(),.003,1e-9);
+});
+
+test('gentle wet landings bond, while a dry scoop or fast wet throw returns to the loose bed',()=>{
+ function deposit(wet,speed){
+  const f=field(68,28),h=new Hands(f);
+  h.rocks=[];h.debris=[];
+  each(f,k=>{f.soil[k+1]=wet*CAPACITY;});
+  const before=budget(f),grip=h.grab(-.52,0,.12);
+  const step=()=>{h.step();cpuStep(f,{drain:0});};
+  grip.targetX=-.12;
+  for(let i=0;i<105;i++)step();
+  grip.vx=speed;h.drop();
+  for(let i=0;i<130;i++)step();
+  assert.ok(!h.grip&&!h.grains.length);
+  close(h.total()+budget(f).solids,before.solids,1e-7);
+  close(h.liquidTotal()+h.packed.evaporated+budget(f).liquid,before.liquid,1e-7);
+  return h.packed.volume;
+ }
+ assert.ok(deposit(.8,0)>.002);
+ assert.equal(deposit(.03,0),0);
+ assert.equal(deposit(.8,3.1),0);
+});
+
+test('a waterlogged bed recharges the base of a drying structure without a free-water pulse',()=>{
+ const f=field(24,24),h=new Hands(f),s=h.packed;
+ h.rocks=[];h.debris=[];h.stock=.012;h.stockWater=.00054;
+ s.build(h,0,.08,0,.121);
+ each(f,k=>{f.soil[k+1]=CAPACITY;});
+ const before=budget(f),foot=s.at(.02,.02,.02),start=foot.wet;
+ for(let n=0;n<8;n++){weather(s,.18);cpuStep(f,{drain:0});}
+ assert.ok(foot.wet>start+.1&&foot.wet>s.at(.02,.14,.02).wet);
+ assert.equal(budget(f).free,0);
+ close(budget(f).liquid+h.liquidTotal()+s.evaporated,before.liquid+.00054,1e-7);
 });

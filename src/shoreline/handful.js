@@ -66,6 +66,11 @@ export function carry(hand){
  const rock=hand.hit(h.targetX,h.targetZ);
  const bed=sample(f,f.soil,h.targetX,h.targetZ);
  h.ground=Math.max(rock?rock.y+.91*rock.r:bed,h.targetY??bed);
+ // Clear the whole scoop, including when the cursor points through
+ // the opening between two supports. Keep sideways drops possible.
+ for(const c of hand.packed.cells.values()){
+  if((c.x-h.targetX)**2+(c.z-h.targetZ)**2<(.9*h.r)**2)h.ground=Math.max(h.ground,c.y+DX*.5);
+ }
  // A critically damped hand follows the target in world space. Limit both
  // acceleration and speed, so a flick has a finite, reproducible impulse.
  const mass=1580*h.volume+1000*h.liquid;
@@ -82,13 +87,16 @@ export function carry(hand){
 export function release(hand){
  const h=hand.grip;
  if(!h)return;
+ // Until first contact, packets from a cohesive handful share a load.
+ // A dry spill, hard throw or rock strike breaks that contact network.
+ const batch=h.wet>.16?{intact:true}:null;
  for(const p of h.particles){
   // Damp grains fall together. Free grains fan out as they lose support.
   const speed=(.11+.72*(1-p.wet)**2)*(.32+.68*hand.rng());
   const vx=h.vx+speed*(p.x/h.r+.44*Math.cos(p.spin));
   const vz=h.vz+speed*(p.z/h.r+.44*Math.sin(p.spin));
   const vy=h.vy+speed*(hand.rng()-.6);
-  hand.grains.push({...p,fromGrip:true,x:h.x+p.x,y:h.y+p.y,z:h.z+p.z,vx,vy,vz});
+  hand.grains.push({...p,batch,fromGrip:true,x:h.x+p.x,y:h.y+p.y,z:h.z+p.z,vx,vy,vz});
  }
  hand.grip=null;
 }

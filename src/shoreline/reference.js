@@ -69,7 +69,7 @@ export function cpuStep(f,{rocks=[],sea=null,drain=1,press=null}={}){
   let bed=s[k]+e[k>>2]+(i?q[l+2]:0)+(j?q[u+3]:0)-q[k+2]-q[k+3];
   bed+=(j&&i?d[u/2-2]:0)+(j&&i+1<nx?d[u/2+3]:0)-d[k/2]-d[k/2+1];
   let dep=Math.max(0,h+net);
-  let load=Math.max(0,w[k+3]+N*(transfer(f,l,k,L)+transfer(f,u,k,U)-transfer(f,k,r,R)-transfer(f,k,b,B)));
+  let load=Math.max(0,w[k+3]+f.entrained[k>>2]+N*(transfer(f,l,k,L)+transfer(f,u,k,U)-transfer(f,k,r,R)-transfer(f,k,b,B)));
   const exchange=sea!==null&&j<8?(Math.max(0,sea-bed)-dep)*(.24*(1-j/8)):0;
   dep+=exchange;
   // Drain above a fixed water table. Saturation and a compressed surface
@@ -136,6 +136,7 @@ export function cpuStep(f,{rocks=[],sea=null,drain=1,press=null}={}){
  f.nextLayers=layers;f.layers=sl;
  f.nextWater=w;f.nextSoil=s;f.water=sw;f.soil=ss;
  e.fill(0);f.dirty=false;
+ if(f.entrainedDirty){f.entrained.fill(0);f.entrainedDirty=false;}
  if(f.impactDirty){f.impact.fill(0);f.impactDirty=false;}
  if(f.moistureDirty){f.moisture.fill(0);f.moistureDirty=false;}
 }

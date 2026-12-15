@@ -4,7 +4,7 @@ import {cpuStep} from './reference.js';
 
 const vertexShader=`void main(){gl_Position=vec4(position.xy,0.,1.);}`;
 const prelude=`
-uniform sampler2D soil,water,edits,flux,historyTex,moistureTex,banks,impactTex,layers,packedBed;
+uniform sampler2D soil,water,edits,flux,historyTex,moistureTex,banks,impactTex,layers,packedBed,entrainedTex;
 uniform vec3 press;
 uniform vec3 stone[5];
 uniform float level,drain;
@@ -78,7 +78,7 @@ void main(){
  bottom+=(p.y>0&&p.x>0?get(banks,ivec2(l.x,u.y)).x:0.)+
   (p.y>0&&p.x<end.x?get(banks,ivec2(r.x,u.y)).y:0.)-outgoing.x-outgoing.y;
  vec4 loads=vec4(concentration(l),concentration(u),concentration(r),concentration(b));
- float load=max(0.,w.w+N*(dot(arrive,loads)+dot(min(flow,vec4(0.)),vec4(concentration(p)))));
+ float load=max(0.,w.w+get(entrainedTex,p).r+N*(dot(arrive,loads)+dot(min(flow,vec4(0.)),vec4(concentration(p)))));
  vec4 hist=get(historyTex,p);
  float exchange=level>-10.&&p.y<8?(max(0.,level-bottom)-dep)*(.24*(1.-float(p.y)/8.)):0.;
  dep+=exchange;
@@ -149,9 +149,9 @@ function data(f,a,red=false){
 }
 export function createSolver(renderer,f,useGPU){
  const a=data(f,f.soil),b=data(f,f.water),history=data(f,f.history),ed=data(f,f.edit,true),pore=data(f,f.moisture,true);
- const impact=data(f,f.impact),layers=data(f,f.layers),packedBed=data(f,f.barrier,true);
+ const entrained=data(f,f.entrained,true),impact=data(f,f.impact),layers=data(f,f.layers),packedBed=data(f,f.barrier,true);
  const stone=Array.from({length:5},()=>new T.Vector3());
- const uniforms={layers:{value:layers},packedBed:{value:packedBed},soil:{value:a},water:{value:b},edits:{value:ed},moistureTex:{value:pore},banks:{value:null},impactTex:{value:impact},flux:{value:null},stone:{value:stone},
+ const uniforms={entrainedTex:{value:entrained},layers:{value:layers},packedBed:{value:packedBed},soil:{value:a},water:{value:b},edits:{value:ed},moistureTex:{value:pore},banks:{value:null},impactTex:{value:impact},flux:{value:null},stone:{value:stone},
   historyTex:{value:history},press:{value:new T.Vector3()},level:{value:0},drain:{value:1}};
  const filter=renderer.extensions.has("OES_texture_float_linear")?T.LinearFilter:T.NearestFilter;
  const target=count=>new T.WebGLRenderTarget(f.nx,f.nz,{count,type:T.FloatType,depthBuffer:false,minFilter:filter,magFilter:filter});
@@ -161,7 +161,7 @@ export function createSolver(renderer,f,useGPU){
  const mesh=shader=>{const m=new T.Mesh(plane,new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:shader,
   glslVersion:T.GLSL3,depthWrite:false,depthTest:false}));m.frustumCulled=false;return m;};
  const pass1=mesh(faces),pass2=mesh(integrate);
- let current=null,clearEdit=false,clearPore=false,clearImpact=false,disposed=false;
+ let current=null,clearEdit=false,clearPore=false,clearImpact=false,clearSediment=false,disposed=false;
  function tick(settings){
   if(!useGPU){
    cpuStep(f,settings);
@@ -172,6 +172,7 @@ export function createSolver(renderer,f,useGPU){
   uniforms.level.value=settings.sea??-99;uniforms.drain.value=settings.drain??1;
   const p=settings.press;uniforms.press.value.set(p?.x??0,p?.z??0,p?.r??0);
   if(f.barrierDirty){packedBed.needsUpdate=true;f.barrierDirty=false;}
+  if(f.entrainedDirty||clearSediment)entrained.needsUpdate=true;
   if(f.impactDirty||clearImpact)impact.needsUpdate=true;
   if(f.moistureDirty||clearPore)pore.needsUpdate=true;
   if(f.dirty||clearEdit)ed.needsUpdate=true;
@@ -180,6 +181,8 @@ export function createSolver(renderer,f,useGPU){
   renderer.setRenderTarget(next);renderer.render(pass2,camera);
   renderer.setRenderTarget(null);
   uniforms.soil.value=next.textures[0];uniforms.water.value=next.textures[1];uniforms.historyTex.value=next.textures[2];uniforms.layers.value=next.textures[3];current=next;
+  clearSediment=!!f.entrainedDirty;
+  if(clearSediment){f.entrained.fill(0);f.entrainedDirty=false;}
   clearImpact=!!f.impactDirty;
   if(clearImpact){f.impact.fill(0);f.impactDirty=false;}
   clearPore=!!f.moistureDirty;
@@ -227,7 +230,7 @@ export function createSolver(renderer,f,useGPU){
  }
  function dispose(){
   disposed=true;
-  for(const t of [a,b,history,ed,pore,impact,layers,packedBed,flow,...pair,pass1.material,pass2.material,plane])t?.dispose();
+  for(const t of [a,b,history,ed,pore,impact,entrained,layers,packedBed,flow,...pair,pass1.material,pass2.material,plane])t?.dispose();
  }
  return {tick,sync,refreshGrip,dispose,uniforms,useGPU};
 }
@@ -239,7 +242,8 @@ export async function validate(renderer){
   for(let i=0;i<12;i++){
    if(i===3){for(const f of [a,b]){f.edit[612]=-.14;f.moisture[612]=-.005;f.moisture[446]=.014;f.edit[446]=.026;f.impact[4*134+3]=-.001;f.impactDirty=true;f.barrier[180]=.07;f.barrierDirty=true;f.dirty=f.moistureDirty=true;}}
    if(i===6)for(const f of [a,b]){
-    f.impact.set([.003,-.002,.009,0],4*328);f.impactDirty=true;
+    f.entrained[328]=.0021;f.entrainedDirty=true;
+    f.impact.set([.003,-.002,.009,.00049],4*328);f.impactDirty=true;
    }
    const step={rocks,sea:.07,drain:1,press:i>4?rocks[0]:null};cpuStep(a,step);gpu.tick(step);
   }

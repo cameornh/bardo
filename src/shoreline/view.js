@@ -19,7 +19,8 @@ export function makeView(renderer,f,solver,hands){
   [[3.6,1.03,2.72],[0,.04,-.42]],
   [[0,6.6,1.14],[0,0,.32]],
   [[1.8,1.88,.82],[1.54,.12,1.68]],
-  [[-.56,.96,2.21],[-.19,.09,.86]]
+  [[-.56,.96,2.21],[-.19,.09,.86]],
+  [[.19,.50,1.66],[0,.20,.31]]
  ];
  function pose(n){
   camera.position.fromArray(views[n][0]);controls.target.fromArray(views[n][1]);controls.update();

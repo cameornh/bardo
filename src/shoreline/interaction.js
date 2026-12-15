@@ -2,6 +2,8 @@ import {Quaternion,Vector3} from 'three';
 import {DX,DT,sample,clamp,random,stamp,scoop,makeRocks} from './model.js';
 import {seedDebris,moveDebris} from './debris.js';
 import {PackedSand} from './packed.js';
+import {weather} from './weathering.js';
+import {bond} from './deposition.js';
 import {lift,carry,release} from './handful.js';
 
 export class Hands {
@@ -138,6 +140,8 @@ export class Hands {
   if(this.packed.cells.size){
    const c=this.packed.at(g.x,g.y,g.z)??this.packed.at(g.x,g.y-g.vy*DT*.5,g.z);
    if(c){
+    if(g.batch?.intact)bond(this,g,c.y+DX*.5);
+    if(g.spent)return true;
     // Loose parcels slide off the occupied face and rejoin the bed.
     g.y=c.y+DX*.51;g.vy=.06;
     g.vx=.77*Math.cos(g.spin);g.vz=.77*Math.sin(g.spin);
@@ -148,6 +152,7 @@ export class Hands {
   if(r&&g.skip!==r){
    const a=(g.x-r.x)/r.r,b=(g.z-r.z)/r.r,up=Math.sqrt(1-a*a-b*b);
    if(g.y<=r.y+.83*r.r*up){
+    if(g.batch)g.batch.intact=false;
     const n=new Vector3(a,up,b).applyQuaternion(new Quaternion().fromArray(r.rotation).invert());
     const retained=Math.min(Math.max(0,r.r*r.r*.018-r.load),g.amount*clamp((up-.33)*(.86+.65*g.wet)));
     if(retained>0){
@@ -172,6 +177,10 @@ export class Hands {
    g.vy*=.88;
    g.vx+=.07*(sample(f,f.water,g.x,g.z,1)/depth-g.vx);
    g.vz+=.07*(sample(f,f.water,g.x,g.z,2)/depth-g.vz);
+  }
+  if(g.y<=bed&&g.batch?.intact){
+   bond(this,g,bed);
+   if(g.spent)return true;
   }
   // A low, glancing dry throw saltates before friction arrests it.
   if(g.y<=bed&&depth<.001&&!g.bounced&&Math.hypot(g.vx,g.vz)>.72+1.5*g.wet){
@@ -233,15 +242,17 @@ export class Hands {
    if(c.amount<1e-12)r.coats.splice(i,1);
   }
  }
- step(){
+ step(refresh){
   for(const r of this.rocks)this.roll(r);
   if(++this.stepIndex%6===0){
    moveDebris(this,DT*6);
-   this.packed.support(this);
+   if(this.packed.cells.size&&this.stepIndex%18===0)weather(this.packed,18*DT,refresh);
+   this.packed.support(this,this.stepIndex%18===0?18*DT:0);
   }
   if(this.grip)carry(this);
   if(this.pouring)this.pour(this.pouring.x,this.pouring.z,this.pouring.radius);
-  for(let i=this.grains.length-1;i>=0;i--)if(this.fall(this.grains[i]))this.grains.splice(i,1);
+  for(let i=this.grains.length-1;i>=0;i--)if(!this.grains[i].spent&&this.fall(this.grains[i]))this.grains[i].spent=true;
+  if(this.grains.length)this.grains=this.grains.filter(g=>!g.spent);
  }
  total(){
   return this.packed.volume+(this.grip?.volume??0)+this.stock+this.grains.reduce((s,g)=>s+g.amount,0)+this.rocks.reduce((s,r)=>s+r.load,0);

@@ -17,7 +17,7 @@ export function field(nx=320,nz=240){
  // discharges, suspended solids. History = compaction, wash line, net
  // offshore exchange, drainage + evaporation. Compaction lowers the bed
  // without exporting any grains.
- return {nx,nz,w:nx*DX,d:nz*DX,soil:rgba(),water:rgba(),history:rgba(),layers:rgba(),barrier:new Float32Array(n),flux:rgba(),impact:rgba(),diagonal:new Float32Array(2*n),moisture:new Float32Array(n),edit:new Float32Array(n)};
+ return {nx,nz,w:nx*DX,d:nz*DX,soil:rgba(),water:rgba(),history:rgba(),layers:rgba(),barrier:new Float32Array(n),entrained:new Float32Array(n),flux:rgba(),impact:rgba(),diagonal:new Float32Array(2*n),moisture:new Float32Array(n),edit:new Float32Array(n)};
 }
 export const px=(f,i)=>(i+.5-f.nx/2)*DX;
 export const pz=(f,j)=>(j+.5-f.nz/2)*DX;
