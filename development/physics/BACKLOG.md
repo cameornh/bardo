@@ -10,6 +10,8 @@ Keep the original interaction geometry. Changing the view must preserve world ev
 
 ## Evidence
 
+- [Sand and water at the moving shoreline](SHORELINE.md) · In a flat-bed probe, the 8 cm scoop transferred 1.02 L but left a median center depth of 3.3 mm. A finer grid exposed gaps in the fixed scoop sampling. Check area coverage across all five radii before testing pool retention, drainage, foam around obstacles, sediment trails and coatings in an isolated patch. Existing tests cover individual systems. The coupled trial and its GPU cost remain open.
+
 - [Drawn rods, coils, soft volumes and yielding sheets](DRAWN-RODS.md). The same rod solver handles authored curves and the branch and cord on the beach. The [loose driftwood trial](DRAWN-RODS.md#loose-driftwood-and-crumpled-sheets) checks two-way rigid contact, the 18 m force-limited hand, aiming through water to the seabed, mixed grabs of objects, deposited material, sand and water, releasable hair and sheet supports, and pressure-crumpled paper and foil through release and settling. Next, test very fast swept contact, two-way forces at authored root attachments and bundles with many mutually contacting strands. Check measured material properties before using the paper, foil or slime presets for quantitative predictions.
 
 - [Contact, sand, fluids and fracture](HISTORY.md)

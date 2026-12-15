@@ -116,3 +116,19 @@
 - [NIST CFAST input guide](https://github.com/firemodels/cfast/blob/master/Manuals/CFAST_Users_Guide/Input_File_Chapter.tex) · Radiative fraction as one share of the heat budget · Chat
 - [Santoso et al., Review of the Transition From Smouldering to Flaming Combustion in Wildfires](https://doi.org/10.3389/fmech.2019.00049) · Distinct gas flame and solid oxidation, oxygen supply and heat losses · Chat
 - [Modeling transport and combustion of firebrands from burning trees](https://doi.org/10.1016/j.combustflame.2007.04.008) · Couple fragment lofting, drag, mass loss and thermal history · Chat
+- [Olivier St-laurent, Day at the Beach](https://www.youtube.com/watch?v=8AB-Yu6yB_w) · [Timed observations and replies](SHORELINE.md#what-the-footage-shows) on foam, sand, rocks and underwater light · Chat
+- [St-laurent, The Ultimate Physics Engine](https://www.youtube.com/watch?v=xIOm2qzDXF4) · [Developer replies](SHORELINE.md#what-the-creator-disclosed) on GPU simulation, full meshes and presented frame rates · Chat
+- [St-laurent, Sand and Water](https://www.youtube.com/watch?v=ZLHdlUfbmtU) · Uncut interaction example and CPU readback for audio · Chat
+- [St-laurent, Extreme Geometric Complexity](https://www.youtube.com/watch?v=c2u4i48IZtM) · Original meshes and temporal detail in a ray-traced scene · Chat
+- [St-laurent, Archean Ragdoll Stress Test](https://www.youtube.com/watch?v=TfgfojWqZpM) · Tick throughput and simulation slowdown under load · Chat
+- [Florida State Parks, Beaches at St. Andrews](https://www.floridastateparks.org/learn/beaches-st-andrews) · Sandy barrier coast and dune baseline · Chat
+- [The Nature Conservancy, Blowing Rocks](https://www.nature.org/en-us/about-us/where-we-work/united-states/florida/stories-in-florida/what-exactly-are-the-blowing-rocks/) · Exposed Atlantic coquina shelves and pools · Chat
+- [Chentanez and Müller, Real-time Simulation of Large Bodies of Water with Small Scale Details](https://diglib.eg.org/items/d0320015-4b07-416b-8f41-047485c9f7f3) · Exchange between surface grids and detached particles · Chat
+- [Su et al., Real-time Height-field Simulation of Sand and Water Mixtures](https://kuiwuchn.github.io/RTWaterAndSand.pdf) · Saturation, momentum exchange, step timings and limitations · Chat
+- [kanaworksai-hue, beach-sandbox](https://github.com/kanaworksai-hue/beach-sandbox) · [Compute kernels](https://github.com/kanaworksai-hue/beach-sandbox/blob/main/shaders/compute/beach.compute) for moving wet edges, foam retention and sediment flux. Independent Godot example · Chat
+- [NOAA, U.S. Coast Pilot 5, chapter 6, paragraph 200](https://www.nauticalcharts.noaa.gov/publications/coast-pilot/files/cp5/CPB5_C06_WEB.pdf#page=11) · Jettied entrance through Shell Island · Chat
+- [Florida State Parks, St. Andrews State Park](https://www.floridastateparks.org/parks-and-trails/st-andrews-state-park/experiences-amenities-0) · Rock jetty habitat in the lagoon and Gulf · Chat
+- [Guided Bubbles and Wet Foam for Realistic Whitewater Simulation](https://alexey.stomakhin.com/research/whitewater.html) · Distinct subsurface bubble and surface foam motion · Chat
+- [Project Chrono, SCMTerrain](https://api.projectchrono.org/10.0.0/classchrono_1_1vehicle_1_1_s_c_m_terrain.html) · Contact pressure, shear and side ridges · Chat
+- [Kurganov and Petrova, Saint-Venant scheme](https://www.math.umd.edu/~tadmor/centpack/publications/files/KT%20positive%20SW%20CMS2007-centpack.pdf) · Preserve a resting lake and nonnegative water depth · Chat
+- [Coupled surface-subsurface hydrologic measurements across the swash zone](https://doi.org/10.1002/2015WR017395) · Field evidence on recharge, discharge and surface moisture · Chat
