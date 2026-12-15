@@ -629,7 +629,7 @@ export class StudioView{
  const lights=this.shadowUniforms;let lampCount=0;
  if(this.headlamp){
   const dir=this.camera.getWorldDirection(this.headlampDirection??=new THREE.Vector3());
-  lights.studioHeadlamp.value.set(dir.x,dir.y,dir.z,2.8);
+  lights.studioHeadlamp.value.set(dir.x,dir.y,dir.z,this.headlampIntensity??2.8);
  }else lights.studioHeadlamp.value.w=0;
  this.activeLamps.length=0;
  for(const lamp of this.emitters??[]){

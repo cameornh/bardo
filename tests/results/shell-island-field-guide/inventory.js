@@ -729,13 +729,77 @@ const inventory=[
   "note": "Attached film and pale colonies on living seagrass."
  },
  {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Water column",
+  "id": "zooplankton",
+  "name": "Zooplankton",
+  "latin": "",
+  "note": "A millimetre-scale copepod with long antennae, swimming legs and a forked tail."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Marsh & swale",
+  "id": "swale-larvae",
+  "name": "Swale insect larvae",
+  "latin": "",
+  "note": "A red midge larva flexes on the flooded pond bed."
+ },
+ {
+  "status": "Beach",
+  "kind": "Fungi",
+  "habitat": "Marsh & swale",
+  "id": "cordgrass-fungi",
+  "name": "Cordgrass fungi",
+  "latin": "",
+  "note": "A patch of growth along a grazing scar on smooth cordgrass."
+ },
+ {
+  "status": "Aggregate",
+  "kind": "Other organisms",
+  "habitat": "Water column",
+  "id": "marine-bacteria",
+  "name": "Marine bacteria",
+  "latin": "",
+  "note": "A coated floc of marine snow after two hours with few protozoan grazers. Compare with Protozoa."
+ },
+ {
+  "status": "Aggregate",
+  "kind": "Other organisms",
+  "habitat": "Water column",
+  "id": "protozoa",
+  "name": "Protozoa",
+  "latin": "",
+  "note": "Indirect evidence of grazing. With more protozoa, the same patch of marine snow carries less bacterial film after two hours."
+ },
+ {
+  "status": "Aggregate",
+  "kind": "Plants & algae",
+  "habitat": "Water column",
+  "id": "phytoplankton",
+  "name": "Phytoplankton",
+  "latin": "",
+  "note": "A bloom seen through the water column. Algal pigment changes the colour of the water."
+ },
+ {
+  "status": "Aggregate",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "meiofauna",
+  "name": "Meiofauna",
+  "latin": "",
+  "note": "Small depressions and displaced grains mark a patch of reworked sediment."
+ },
+ {
   "status": "Placed only",
   "kind": "Plants & algae",
   "habitat": "Dune scrub",
   "id": "needle-palm",
   "name": "Needle palm",
   "latin": "Rhapidophyllum hystrix",
-  "note": "Available for manual planting."
+  "note": "Manual planting only. Natural recruitment is unfinished.",
+  "unfinished": true
  },
  {
   "status": "Placed only",
@@ -744,7 +808,8 @@ const inventory=[
   "id": "dwarf-palmetto",
   "name": "Dwarf palmetto",
   "latin": "Sabal minor",
-  "note": "Available for manual planting."
+  "note": "Manual planting only. Natural recruitment is unfinished.",
+  "unfinished": true
  },
  {
   "status": "Shore finds",
@@ -753,7 +818,8 @@ const inventory=[
   "id": "sea-star",
   "name": "Dried sea star",
   "latin": "",
-  "note": "The living predator is planned."
+  "note": "The living predator and stranding process are planned.",
+  "unfinished": true
  },
  {
   "status": "Shore finds",
@@ -762,7 +828,8 @@ const inventory=[
   "id": "sand-dollar",
   "name": "Bleached sand dollar",
   "latin": "",
-  "note": "The empty test left by a sand dollar."
+  "note": "A bleached test. Linking it to a sand dollar’s death and transport is unfinished.",
+  "unfinished": true
  },
  {
   "status": "Shore finds",
@@ -771,7 +838,8 @@ const inventory=[
   "id": "shell-calc",
   "name": "Mollusk shell",
   "latin": "",
-  "note": "Loose shell on the strandline."
+  "note": "A strandline shell still needs a mollusk source and a path to shore.",
+  "unfinished": true
  },
  {
   "status": "Shore finds",
@@ -780,7 +848,8 @@ const inventory=[
   "id": "sargassum-wrack",
   "name": "Sargassum wrack",
   "latin": "Sargassum spp.",
-  "note": "Washed-up fronds in a wrack bank."
+  "note": "Washed-up fronds still need an offshore source and drift to shore.",
+  "unfinished": true
  },
  {
   "status": "Shore finds",
@@ -789,7 +858,8 @@ const inventory=[
   "id": "ribbed-valve",
   "name": "Ribbed shell valve",
   "latin": "",
-  "note": "A detached valve."
+  "note": "A detached valve still needs a source bivalve and transport.",
+  "unfinished": true
  },
  {
   "status": "Shore finds",
@@ -798,67 +868,8 @@ const inventory=[
   "id": "pen-nacre",
   "name": "Exposed pen shell nacre",
   "latin": "",
-  "note": "The inner surface of a detached valve."
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Water column",
-  "id": null,
-  "name": "Phytoplankton",
-  "latin": "",
-  "note": "The food web tracks this group. Its visible form is still planned.",
-  "item": 15
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Water column",
-  "id": null,
-  "name": "Zooplankton",
-  "latin": "",
-  "note": "The food web tracks this group. Its visible form is still planned.",
-  "item": 15
- },
- {
-  "status": "Planned",
-  "kind": "Other organisms",
-  "habitat": "Water column",
-  "id": null,
-  "name": "Marine bacteria",
-  "latin": "",
-  "note": "The food web tracks this group. Its visible form is still planned.",
-  "item": 15
- },
- {
-  "status": "Planned",
-  "kind": "Other organisms",
-  "habitat": "Water column",
-  "id": null,
-  "name": "Protozoa",
-  "latin": "",
-  "note": "The food web tracks this group. Its visible form is still planned.",
-  "item": 15
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Meiofauna",
-  "latin": "",
-  "note": "The food web tracks this group. Its visible form is still planned.",
-  "item": 15
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Swale insect larvae",
-  "latin": "",
-  "note": "The food web tracks this group. Its visible form is still planned.",
-  "item": 15
+  "note": "The exposed inner shell still needs a link to a living pen shell.",
+  "unfinished": true
  },
  {
   "status": "Planned",
@@ -949,16 +960,6 @@ const inventory=[
   "latin": "",
   "note": "Search for exposed nests at night.",
   "item": 17
- },
- {
-  "status": "Planned",
-  "kind": "Other organisms",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Cordgrass fungi",
-  "latin": "",
-  "note": "The food web tracks this group. Its visible form is still planned.",
-  "item": 18
  },
  {
   "status": "Planned",

@@ -69,7 +69,7 @@ footer{color:var(--quiet);border-top:1px solid var(--rule);font-size:13px;paddin
 <header>
 <div><div class="kicker">Ecology field guide · 15 December 2026</div>
 <h1>Shell Island Beach</h1>
-<p>Browse the plants and animals visible on the coast. Select a screenshot to see the full frame. The planned list includes organisms that still need a visible form.</p></div>
+<p>Browse coastal life and the traces it leaves. Select a screenshot for the full frame. Planned species and unfinished origins are listed separately.</p></div>
 <dl id="totals"></dl>
 </header>
 <div class="controls">
@@ -81,7 +81,7 @@ footer{color:var(--quiet);border-top:1px solid var(--rule);font-size:13px;paddin
 <details><summary>How to read this guide</summary>
 <p>Each beach entry has a visible form. Some represent groups, including a shared model for anchovies and silversides. Stages of the same animal count once. Two sponge shapes have separate entries.</p>
 <p>These are staged close-ups from the Shell Island Beach renderer, seed 2187. The capture isolates specimens, adjusts the lens and camera light, and disables painterly filters. The seabed colonies are photographed at their generated sites. Framing and lighting vary, so apparent size and background can differ from a natural encounter.</p>
-<p>Planned entries follow ecology backlog items 15–21. Broad proposals count once each. No additional land plant species are named yet. The separate placement and shore finds sections do not count toward the beach totals.</p></details></div>
+<p>Planned entries follow ecology backlog items 15–21. Broad proposals count once each. No additional land plant species are named yet. Unfinished origins include manually planted palms and finds whose appearance still needs a source. Aggregate views show population effects without resolving individual microscopic organisms.</p></details></div>
 <div id="list"></div>
 <div hidden id="none"><p>No matches for these filters.</p><button class="clear" id="reset">Clear filters</button></div>
 <footer>Shell Island Beach · Seed 2187 · Habitat labels identify a typical setting for each entry.</footer>
@@ -99,23 +99,24 @@ const node=(parent,type,value,cls)=>{
  if(value)child.textContent=value;
  parent.append(child);return child;
 };
-const tabs=['All','Plants & algae','Animals','Planned','Placed only','Shore finds'];
+const tabs=['All','Plants & algae','Animals','Fungi','Aggregate','Planned','Unfinished origins'];
 const intros=[
  'Flowering plants, grasses, shrubs, trees and visible algal growth.',
  'Residents, seasonal visitors and bottom-dwelling colonies.',
- 'Future species, broader groups and food-web populations awaiting visible forms. Each entry names its backlog item.',
- 'These two regional palms can be planted manually. They do not seed themselves on the beach.',
- 'These are remains in the scene. A washed-up shell or fragment does not establish a living population.'
+ 'Growth visible on host plants.',
+ 'The water, organic debris and sediment show the combined effects of tiny organisms. The two marine snow views compare different grazing levels at the same site.',
+ 'Future species and broader groups. Each entry names its backlog item.',
+ 'These palms and shore finds are visible. Their natural recruitment, source or journey to the beach is still unfinished.'
 ];
-const group=r=>r.status==='Beach'?r.kind:r.status;
-const label=r=>r.habitat+(r.item?' · Item '+r.item:'');
+const group=r=>r.unfinished?'Unfinished origins':r.status==='Beach'?r.kind:r.status;
+const label=r=>(r.status==='Aggregate'?'Aggregate · ':'')+(r.unfinished?(r.status==='Shore finds'?'Shore find':'Placed only')+' · ':'')+r.habitat+(r.item?' · Item '+r.item:'');
 const photo=r=>r.image||'./'+r.id+'.webp';
 const viewer=el('viewer'),place=el('place'),search=el('search');
 const normalize=s=>s.toLowerCase().replaceAll(/[’' -]/g,'');
 let active='All',photos=[],index=0;
-for(const k of tabs.slice(1,4)){
+for(const [k,match] of [['Visible forms',r=>r.status==='Beach'],['Aggregate',r=>r.status==='Aggregate'],['Unfinished',r=>r.unfinished||r.status==='Planned']]){
  const d=node(el('totals'),'div');
- node(d,'dt',k);node(d,'dd',String(inventory.filter(r=>group(r)===k).length));
+ node(d,'dt',k);node(d,'dd',String(inventory.filter(match).length));
 }
 for(const k of tabs){
  const button=node(el('tabs'),'button',k);
@@ -151,7 +152,8 @@ function render(){
  for(const [i,k] of tabs.slice(1).entries()){
   const subset=rows.filter(r=>group(r)===k);
   if(!subset.length)continue;
-  subset.sort((a,b)=>(a.item-b.item)||a.name.localeCompare(b.name,'en'));
+  // Keep the two shots of the same floc adjacent in both grid and viewer.
+  if(k!=='Aggregate')subset.sort((a,b)=>(a.item-b.item)||a.name.localeCompare(b.name,'en'));
   const section=node(el('list'),'section','',k==='Planned'?'planned':'');
   node(node(section,'h2',k),'small',String(subset.length));
   node(section,'p',intros[i],'intro');

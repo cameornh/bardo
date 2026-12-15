@@ -176,3 +176,9 @@ Reused the [sand field cricket and marsh conehead species accounts](../audio/SOU
 - [The Blue Crab, chapter 14, foraging behavior and activity](https://repository.si.edu/server/api/core/bitstreams/ded85b1b-832f-4437-816e-f2dcb79d5a59/content#page=35) · Chat · Chemical detection at a distance and probing with walking legs at close range.
 - [Spionid feeding review](https://www.govinfo.gov/content/pkg/GOVPUB-I-01246b5c5a8c022aa49a767359ea7872/pdf/GOVPUB-I-01246b5c5a8c022aa49a767359ea7872.pdf#page=110) · Chat · Paired feeding palps collecting sediment and suspended particles. The visual model shows surface deposit feeding.
 - [Epiphyte load and light attenuation](https://pmc.ncbi.nlm.nih.gov/articles/PMC6171120/) · Chat · Leaf shading by epiphytes. The simulated nutrient dose and growth rates remain provisional.
+- [In situ imaging of plankton](https://doi.org/10.1093/icesjms/fsz184) · Chat · Copepod silhouette, appendages and scale.
+- [New Mexico State University, Stream Biomonitoring Using Benthic Macroinvertebrates](https://pubs.nmsu.edu/_circulars/CR677.pdf#page=10) · Chat · Midge larva segmentation, head and prolegs.
+- [Dynamics of microbial communities on marine snow aggregates](https://pmc.ncbi.nlm.nih.gov/articles/PMC161531/) · Chat · Bacterial colonization and grazing on suspended particles.
+- [Quantitative measurement of benthic foraminifera sediment reworking](https://jm.copernicus.org/articles/44/401/2025/) · Chat · Sediment relief as an aggregate sign of benthic activity. The simulated patch is a visual proxy.
+
+The cordgrass patches reuse the periwinkle farming study by [Silliman and Newell](https://doi.org/10.1073/pnas.2535227100) listed above.

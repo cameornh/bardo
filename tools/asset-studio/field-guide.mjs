@@ -1,15 +1,19 @@
 // Run with Node 22+. The normal build of the guide needs no browser.
 // Optional --capture takes a local preview URL and a disposable Chromium
 // debugging port. Only create and operate a new page in that session.
-// Example: node tools/asset-studio/field-guide.mjs --capture http://127.0.0.1:5201 9478
+// Append one or more inventory IDs to refresh just those entries. Omit for all.
+// Example: node tools/asset-studio/field-guide.mjs --capture http://127.0.0.1:5201 9478 marine-bacteria protozoa
 import {readFile,writeFile,readdir} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {inventory} from './field-inventory.mjs';
+import {microLife} from '../../src/asset-studio/coastal-microhabitat.js';
 
 const dir=new URL('../../tests/results/shell-island-field-guide/',import.meta.url);
 const ids=inventory.filter(r=>r.id).map(r=>r.id).sort();
-async function capture(base,port){
+const closeups=[...microLife.map(s=>s.id),'phytoplankton','protozoa'];
+async function capture(base,port,micro,requested){
  const target=new URL('tools/asset-studio/field-capture.html',base);
+ if(micro)target.searchParams.set('micro','1');
  assert.ok(['localhost','127.0.0.1'].includes(target.hostname)&&target.protocol==='http:');
  assert.ok(/^\d+$/.test(port));
  const api='http://127.0.0.1:'+port+'/json/';
@@ -45,8 +49,9 @@ async function capture(base,port){
   const problem=await evaluate('window.problem');
   if(problem)throw Error(problem);
   const order=await evaluate('field.ids');
-  assert.deepEqual([...order].sort(),ids,'Reconcile the capture list with field-inventory.mjs');
+  assert.deepEqual([...order].sort(),ids.filter(id=>closeups.includes(id)===micro),'Reconcile the capture list with field-inventory.mjs');
   for(const id of order){
+   if(!requested.includes(id))continue;
    const {data}=await evaluate('field.take('+JSON.stringify(id)+')');
    assert.ok(data.startsWith('data:image/webp;base64,'));
    await writeFile(new URL(id+'.webp',dir),Buffer.from(data.split(',')[1],'base64'));
@@ -57,7 +62,16 @@ async function capture(base,port){
  }
 }
 const [, ,arg,a,b]=process.argv;
-if(arg==='--capture')await capture(a,b);
+if(arg==='--capture'){
+ const requested=process.argv.length>5?process.argv.slice(5):ids;
+ // Recreate both sides of the matched experiment on every refresh.
+ if(requested.some(id=>id==='marine-bacteria'||id==='protozoa')&&requested!==ids)
+  requested.push('marine-bacteria','protozoa');
+ for(const id of requested)assert.ok(ids.includes(id),'Unknown field guide entry '+id);
+ for(const micro of [false,true]){
+  if(requested.some(id=>closeups.includes(id)===micro))await capture(a,b,micro,requested);
+ }
+}
 const files=(await readdir(dir)).filter(s=>s.endsWith('.webp')).sort();
 assert.deepEqual(files,ids.map(s=>s+'.webp'));
 for(const r of inventory){

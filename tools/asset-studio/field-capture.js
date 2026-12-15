@@ -1,3 +1,6 @@
+import {microLife,sampleView} from '../../src/asset-studio/coastal-microhabitat.js';
+import {CoastalEcologySim} from '../../src/asset-studio/coastal-ecology.js';
+import {advancePlankton,marineBudget} from '../../src/asset-studio/coastal-plankton.js';
 import {visitTubeWorms} from '../../src/asset-studio/coastal-bed-life.js';
 // Isolated specimen photography. Use the live Shell Island pipeline and
 // seeded beach residents. Never load a user's library or alter spawn rates.
@@ -10,6 +13,7 @@ import {plantedCrown,reedPartMatrix} from '../../src/asset-studio/reed-stand.js'
 import {Box3,Vector3} from 'three';
 
 export async function openField(){
+ const closeups=new URLSearchParams(location.search).has('micro');
  history.replaceState(null,'','?test=wetland&seed=2187');
  const draw=StudioView.prototype.draw;
  let view;
@@ -26,6 +30,9 @@ export async function openField(){
  Object.assign(g.weather,{cloudCover:.26,targetRH:.60,pressureHpa:1018});
  sea.reset();sea.setWind(2,48);sea.sampleTime(5);
  controls.enableDamping=false;controls.minDistance=.01;
+ view.painterlySettings=null;
+ view.patchUnionSettings=null;
+ if(closeups)return microField(view,draw,errors);
  const animals=new Map(),plants=new Map();
  for(const a of library.assets)if(a.speciesId && a.ecology && a.ecology.palmRole!=='recruit' && (!plants.has(a.speciesId)||plants.get(a.speciesId).parts.length<a.parts.length))plants.set(a.speciesId,a);
  const sim=new CoastalFaunaSim(2187);
@@ -68,8 +75,6 @@ export async function openField(){
  sites.set('epiphytes',sites.get('seagrass-bed'));
  const ids=[...plants.keys(),...animals.keys(),...sites.keys()];
  const info=()=>[ids,view.liveStudio,view.studioClock.paused,renderer.domElement.width,renderer.domElement.height,land.seed];
- view.painterlySettings=null;
- view.patchUnionSettings=null;
  reeds.streamCanopy=false;
  reeds.configure([...plants.values()],library.materials,[]);
  land.crowns=()=>[];
@@ -194,4 +199,53 @@ export async function openField(){
   return {data:renderer.domElement.toDataURL('image/webp',.94),log:[fauna.ellipsoids.length,height.toFixed(3)]};
  }
  return {info,ids,view,animals,plants,sites,take,errors};
+}
+
+// This session retains the natural canopy, planted roots, fauna and water.
+// The two grazing exposures use the same camera, time and occupied floc.
+function microField(view,draw,errors){
+ const {garden:{land,reeds,fauna,ecology},camera,renderer,controls,sea}=view;
+ const ids=[...microLife.map(s=>s.id),'phytoplankton','protozoa'];
+ const views=land.transectViewpoints(),time=fauna.sim.time;
+ const original={...ecology.resources};
+ if(!ecology.cycles.marshFungi)ecology.step(.5,land.climate);
+ function grazed(protozoa){
+  const e=new CoastalEcologySim();
+  Object.assign(e.resources,{protozoa,microbes:.8,dissolvedOrganics:.6});
+  e.marineBudget=marineBudget(e);
+  const f=e.forcing(land.climate);
+  for(let i=0;i<8;i++)advancePlankton(e,.25,f,0);
+  return e.resources.microbes;
+ }
+ const low=grazed(.02),high=grazed(1.2);
+ if(!(low>high))throw Error('Grazing contrast missing');
+ function take(id){
+  Object.assign(ecology.resources,original);
+  const bloom=id==='phytoplankton',floc=id==='marine-bacteria'||id==='protozoa';
+  if(floc)ecology.resources.microbes=high;
+  const s=microLife.find(s=>s.id===(bloom?'zooplankton':floc?'marine-bacteria':id));
+  const vp=sampleView(s,land,ecology,views,reeds,view.activePhysics,view.sand,time,sea.seaLevel);
+  if(!vp)throw Error('No occupied site for '+id);
+  if(id==='marine-bacteria')ecology.resources.microbes=low;
+  controls.target.fromArray(vp.target);
+  camera.position.fromArray(vp.position);
+  if(bloom){
+   ecology.resources.phytoplankton=2.25;
+   controls.target.copy(camera.position).add(new Vector3(.6,.06,-1));
+   camera.fov=48;
+  }else{
+   const distance=camera.position.distanceTo(controls.target);
+   camera.fov=2*Math.atan(s.span*.69/distance)*180/Math.PI;
+  }
+  camera.updateProjectionMatrix();controls.update();camera.updateMatrixWorld(true);
+  view.headlamp=!bloom;
+  view.headlampIntensity=s.bed?.38:s.leaf?.26:.47;
+  for(let i=0;i<2;i++){
+   fauna.modelKey=null;
+   draw.call(view);
+  }
+  if(errors.length)throw Error(errors.join('\n'));
+  return {data:renderer.domElement.toDataURL('image/webp',.94)};
+ }
+ return {ids,view,take,errors};
 }

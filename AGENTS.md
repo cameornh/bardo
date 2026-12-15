@@ -17,3 +17,5 @@ Keep `main` and `codex/rtx-5070-ti-gpu` in feature parity. Live scene features a
 Keep presentation capped at 60 FPS. Use spare capacity to maintain physics speed and handle harder rendering workloads, rather than raising presentation FPS or automatically increasing image resolution.
 
 Read `DEVELOPMENT_BACKLOG.md` at the start of development work. Maintain its priorities, evidence and unfinished user intentions when completing a task; remove obsolete leads. The backlog is working memory, not authorization to implement unrelated features.
+
+Whenever a Shell Island Beach plant or animal is added or updated, refresh its field guide entry and recapture its in-engine screenshot in the same change. Keep the checked-in guide, portable HTML and ecology backlog aligned. See `tools/asset-studio/field-guide.mjs` for selective capture. Verify the guide tests and inspect the new images. Microscopic life can be represented by aggregate effects. Treat placed-only plants and shore finds as unfinished until their natural origins are simulated.

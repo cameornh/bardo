@@ -59,19 +59,38 @@ group('Beach','Plants & algae','Seagrass & seabed',[
  ['algal-crust','Encrusting algae','','Low growth on limestone.'],
  ['epiphytes','Blade algae','','Attached film and pale colonies on living seagrass.']
 ]);
+group('Beach','Animals','Water column',[
+ ['zooplankton','Zooplankton','','A millimetre-scale copepod with long antennae, swimming legs and a forked tail.']
+]);
+group('Beach','Animals','Marsh & swale',[
+ ['swale-larvae','Swale insect larvae','','A red midge larva flexes on the flooded pond bed.']
+]);
+group('Beach','Fungi','Marsh & swale',[
+ ['cordgrass-fungi','Cordgrass fungi','','A patch of growth along a grazing scar on smooth cordgrass.']
+]);
+group('Aggregate','Other organisms','Water column',[
+ ['marine-bacteria','Marine bacteria','','A coated floc of marine snow after two hours with few protozoan grazers. Compare with Protozoa.'],
+ ['protozoa','Protozoa','','Indirect evidence of grazing. With more protozoa, the same patch of marine snow carries less bacterial film after two hours.']
+]);
+group('Aggregate','Plants & algae','Water column',[
+ ['phytoplankton','Phytoplankton','','A bloom seen through the water column. Algal pigment changes the colour of the water.']
+]);
+group('Aggregate','Animals','Seagrass & seabed',[
+ ['meiofauna','Meiofauna','','Small depressions and displaced grains mark a patch of reworked sediment.']
+]);
 group('Placed only','Plants & algae','Dune scrub',[
- ['needle-palm','Needle palm','Rhapidophyllum hystrix','Available for manual planting.'],
- ['dwarf-palmetto','Dwarf palmetto','Sabal minor','Available for manual planting.']
+ ['needle-palm','Needle palm','Rhapidophyllum hystrix','Manual planting only. Natural recruitment is unfinished.'],
+ ['dwarf-palmetto','Dwarf palmetto','Sabal minor','Manual planting only. Natural recruitment is unfinished.']
 ]);
 group('Shore finds','Remains','Open beach',[
- ['sea-star','Dried sea star','','The living predator is planned.'],
- ['sand-dollar','Bleached sand dollar','','The empty test left by a sand dollar.'],
- ['shell-calc','Mollusk shell','','Loose shell on the strandline.'],
- ['sargassum-wrack','Sargassum wrack','Sargassum spp.','Washed-up fronds in a wrack bank.']
+ ['sea-star','Dried sea star','','The living predator and stranding process are planned.'],
+ ['sand-dollar','Bleached sand dollar','','A bleached test. Linking it to a sand dollar’s death and transport is unfinished.'],
+ ['shell-calc','Mollusk shell','','A strandline shell still needs a mollusk source and a path to shore.'],
+ ['sargassum-wrack','Sargassum wrack','Sargassum spp.','Washed-up fronds still need an offshore source and drift to shore.']
 ]);
 group('Shore finds','Remains','Seagrass & seabed',[
- ['ribbed-valve','Ribbed shell valve','','A detached valve.'],
- ['pen-nacre','Exposed pen shell nacre','','The inner surface of a detached valve.']
+ ['ribbed-valve','Ribbed shell valve','','A detached valve still needs a source bivalve and transport.'],
+ ['pen-nacre','Exposed pen shell nacre','','The exposed inner shell still needs a link to a living pen shell.']
 ]);
 
 // References are item numbers in development/ecology/BACKLOG.md. Keep groups
@@ -82,17 +101,10 @@ function future(item,kind,habitat,names,reason){
   records.at(-1).item=item;
  }
 }
-const pool='The food web tracks this group. Its visible form is still planned.';
-future(15,'Plants & algae','Water column',['Phytoplankton'],pool);
-future(15,'Animals','Water column',['Zooplankton'],pool);
-future(15,'Other organisms','Water column',['Marine bacteria','Protozoa'],pool);
-future(15,'Animals','Seagrass & seabed',['Meiofauna'],pool);
-future(15,'Animals','Marsh & swale',['Swale insect larvae'],pool);
 future(15,'Plants & algae','Seagrass & seabed',['Benthic microalgae'],'Separate microscopic producers from the existing larger algae.');
 future(15,'Animals','Water column',['Marine invertebrate larvae'],'Link drifting larvae to the food web.');
 future(16,'Animals','Seagrass & seabed',['Burrowing shrimp','Marine amphipods','Grazing marine snails','Sea urchins','Oysters','Living sea stars'],'Extend the seafloor community and its feeding interactions.');
 future(17,'Animals','Open beach',['Raccoons'],'Search for exposed nests at night.');
-future(18,'Other organisms','Marsh & swale',['Cordgrass fungi'],pool);
 future(18,'Other organisms','Woodland',['Litter fungi'],'Break down fallen plant material.');
 future(19,'Animals','Foredune',['Grasshoppers','Additional native bees','Moths','Ants','Additional beetles'],'Dune food web candidate. The species is still open.');
 future(19,'Animals','Marsh & swale',['Frogs'],'Explore predation on swale insects.');
@@ -105,4 +117,7 @@ future(20,'Animals','Shallows',['Bluefish'],'Chase schooling prey.');
 future(21,'Animals','Gulf visitors',['Bottlenose dolphins','Brown pelicans','Ospreys','Black skimmers','Larger coastal sharks'],'Model feeding visits, departures and long absences.');
 future(21,'Animals','Shallows',['Great blue herons','Snowy egrets','Additional seasonal shorebirds'],'Track passage and foraging in the shallows.');
 future(21,'Animals','Gulf visitors',['Green sea turtles','Loggerhead sea turtles'],'Seasonal marine turtle visits and feeding.');
+for(const r of records){
+ if(r.status==='Placed only'||r.status==='Shore finds')r.unfinished=true;
+}
 export const inventory=records;

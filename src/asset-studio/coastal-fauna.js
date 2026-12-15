@@ -17,6 +17,7 @@ import {isResidentFish} from './coastal-resident-fish.js';
 import {isMollusk} from './coastal-mollusks.js';
 import {WildlifeHover} from './wildlife-hover.js';
 import {drawTubeWorms} from './coastal-bed-life.js';
+import {drawMicroLife} from './coastal-microlife.js';
 import {digging,seatPose} from './fauna-contact.js';
 import {seabirdGuild} from './coastal-seabirds.js';
 import {chickMetabolism} from './coastal-reproduction.js';
@@ -3152,7 +3153,8 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  dstAxis[i3] = e.ax; dstAxis[i3 + 1] = e.ay; dstAxis[i3 + 2] = e.az;
  dstSide[i3] = e.sx; dstSide[i3 + 1] = e.sy; dstSide[i3 + 2] = e.sz;
  dstTint[i4] = e.r; dstTint[i4 + 1] = e.g; dstTint[i4 + 2] = e.b;
- dstTint[i4 + 3] = e.plumage ? .94 : .09 + .31 * e.rough;
+ // Zero brush marks sub-centimetre detail. Its covariance needs finer tolerances.
+ dstTint[i4 + 3] = e.micro ? 0 : e.plumage ? .94 : .09 + .31 * e.rough;
  dstProps[i4] = e.thirdRatio; dstProps[i4 + 1] = e.density; dstProps[i4 + 2] = e.soft; dstProps[i4 + 3] = e.bedAligned ? -1-e.underwater : e.underwater;
  const trunk=e.trunk;
  core[i4+3]=trunk?.width ?? 0;
@@ -3271,9 +3273,9 @@ export class CoastalFaunaView {
     }
     vec3 crossAS = cross(instAxis, instSide);
     float cLen = length(crossAS);
-    vec3 thirdDir = cLen > 1e-6 ? (crossAS / cLen) : vec3(0.0, 1.0, 0.0);
+    vec3 thirdDir = cLen > (instTint.a==0.0 ? 1e-15 : 1e-6) ? (crossAS / cLen) : vec3(0.0, 1.0, 0.0);
     float lA = length(instAxis), lB = length(instSide);
-    float lC = max(1e-4, lB * max(0.05, instProps.x));
+    float lC = max(instTint.a==0.0 ? 1e-7 : 1e-4, lB * max(0.05, instProps.x));
     vec3 third = thirdDir * lC;
     float reach = 2.6 * (lA + lB + lC);
     vec4 v = viewMatrix * vec4(centerW, 1.0);
@@ -3307,7 +3309,7 @@ export class CoastalFaunaView {
     vec3 front=gaussianFront(gradients,vFrontW);
     vRimNormal=gradients*(sNorm*cutoff);
     vDomeNormal=gradients*front;
-    vec3 faceN = cLen > 1e-6 ? (-crossAS / cLen) : vFrontW;
+    vec3 faceN = cLen > (instTint.a==0.0 ? 1e-15 : 1e-6) ? (-crossAS / cLen) : vFrontW;
     vFlatN = faceforward(faceN, -vFrontW, faceN);
     vFlatBlend = clamp((1. - smoothstep(0.14, 0.45, instProps.x)) * 0.55, 0.0, 0.65);
     vThick=length(M*front);
@@ -3417,7 +3419,7 @@ export class CoastalFaunaView {
     vec3 nSurf = normalize(mix(nRad, normalize(vFlatN), vFlatBlend));
 
     bool feathered=vBrush.w>.8;
-    if(feathered)nSurf=normalize(vRimNormal+vDomeNormal*dome);
+    if(feathered||vBrush.w==0.)nSurf=normalize(vRimNormal+vDomeNormal*dome);
     if(vCore.w<0.) nSurf=vCore.w < -1.5 ? normalize(vFlatN) : normalize(faceforward(vCore.xyz,-vFrontW,vCore.xyz)+vFlatN*.24/max(.42,dome));
     if(vCore.w>0.){
      vec3 forward=vec3(vFrame.x,0.,vFrame.y),side=vec3(-vFrame.y,0.,vFrame.x);
@@ -3689,6 +3691,9 @@ export class CoastalFaunaView {
   collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,1,focalPixels,calls);
   if(this.view.liveStudio&&this.view.spectralOptics&&this.groundContact?.land){
    drawTubeWorms(land,ecology,pos,this.groundContact,this.sim.time,this.ellipsoids,pushSegment,this.hover.record);
+   drawMicroLife({land,eco:ecology,eye:pos,bed:this.groundContact,time:this.sim.time,
+    reeds:this.view.garden?.reeds,physics,level:sea?.seaLevel??land.climate.seaLevelOffset,
+    pixels:focalPixels},this.ellipsoids,pushEllipsoid,this.hover.record);
   }
 
   // Keep the full pose for contact and hover. Only compact the drawing stream.
