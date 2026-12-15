@@ -25,19 +25,22 @@ export function addCreases(body,edges,{yieldAngle,bendCompliance=.02,plasticRate
     fold.rest=foldGeometry(body.rest,fold);return fold;
   });
   body.folds=folds;
+  body.settleCreases=()=>{
+    for(const f of folds)f.rest=foldGeometry(body.positions,f)??f.rest;
+  };
   const begin=body.begin.bind(body),solve=body.solve.bind(body),gradients=[ga,gb,gc,gd];
   body.begin=(dt,args)=>{
     begin(dt,args);
     for(const f of folds){
       f.lambda=0;
       const a=foldGeometry(body.positions,f);if(a===null)continue;
-      const strain=wrap(a-f.rest),excess=Math.max(0,Math.abs(strain)-yieldAngle);
+      const strain=wrap(a-f.rest),excess=Math.max(0,Math.abs(strain)-(body.palmYield??yieldAngle));
       f.rest=wrap(f.rest+Math.sign(strain)*excess*(-Math.expm1(-plasticRate*dt)));
     }
   };
   body.solve=dt=>{
     solve(dt);
-    const alpha=bendCompliance/(dt*dt);
+    const alpha=(body.creaseCompliance??bendCompliance)/(dt*dt);
     for(const f of folds){
       const a=foldGeometry(body.positions,f);if(a===null)continue;
       let sum=alpha;

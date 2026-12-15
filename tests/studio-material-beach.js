@@ -1,8 +1,7 @@
 import {materialShadow} from '../src/experiments/material-shadow.js';
 import {startStudioApp} from '../src/asset-studio/main.js';
 import {Vector3} from 'three';
-import {driftwoodRig,pullRig} from '../src/experiments/driftwood-rig.js';
-import {bindDriftwoodGrab} from '../src/experiments/driftwood-grab.js';
+import {driftwoodRig} from '../src/experiments/driftwood-rig.js';
 import {StudioView,studioSurfaceLighting} from '../src/asset-studio/view.js';
 import {worldAtShore} from '../src/asset-studio/coastal-fauna.js';
 import {RodMaterialStudy,studyNames} from '../src/experiments/rod-material-study.js';
@@ -18,32 +17,38 @@ function attach(view,sim){
   if(study.kind==='cord'&&kind!=='branch'){
     study.world.rods.clear();study.branch=null;
     study.rig=driftwoodRig(sim,new Vector3(x,y,z));study.rod=study.rig.rod;study.world.rods.add(study.rod);
-    const rig=study.rig;
-    rig.rod.prepare=(_,dt)=>pullRig(rig,rig.grip,dt);
-    study.releaseGrip=bindDriftwoodGrab(view,rig,kind=>{panel.querySelector('#held').textContent=kind?'Holding '+(kind==='wood'?'driftwood':'cord'):'';});
   }
   if(!study.rig)for(const rod of study.world.rods){
     for(const p of [...rod.p,...rod.prev])p.set(p.x+x,p.y+y,p.z+z);
     sim.addRod(rod);
+    if(rod===study.branch){
+      const p=rod.p[0],R=sim.R;
+      const post=sim.world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(p.x,p.y-.575,p.z));
+      sim.world.createCollider(R.ColliderDesc.cylinder(.575,.055),post);
+    }
     if(rod===study.rod)rod.prepare=(_,dt)=>{study.time=sim.time;study.updateTip(dt);};
   }
   if(study.body){
     const b=study.body;
     for(const p of [b.rest,b.positions,b.previous])for(let i=0;i<p.length;i+=3){p[i]+=x;p[i+1]+=y;p[i+2]+=z;}
+    const floor=(px,pz)=>sim.sandTerrain.height(px,pz);
     sim.addFabric(b,study.descriptor.triangles,{begin:dt=>{
-      study.time=sim.time;study.updateFold(dt,sim.time,x);b.begin(dt,{gravity:-sim.world.gravity.y,damping:.5});
-    }});
+      study.time=sim.time;study.updateFold(dt,sim.time,x);b.begin(dt,{gravity:-sim.world.gravity.y,damping:study.squeeze?28:study.crumpled?9:.5});
+    },finish:dt=>{if(study.crumpled)b.collide(null,dt,sim.fabrics.contacts.skin,[],floor);b.finish(dt);}});
   }
   display=materialDisplay(view.camera,{uniforms:view.uniforms,lighting:studioSurfaceLighting});
   display.shadow=materialShadow(study);view.deformableCasters=display.shadow.scene;
   const mesh=display.scene.children[0];view.scene.add(mesh);mesh.userData.temporaryStudy=true;
   if(study.rig){
     view.controls.target.set(x,y+.15,z);view.camera.position.set(x+.62,y+.65,z+.94);
-  }else{view.controls.target.set(x,y+.85,z);view.camera.position.set(x+1.12,y+1.58,z+2.25);}
+  }else{
+    const target=study.kind==='slime'?.30:.85;
+    view.controls.target.set(x,y+target,z);view.camera.position.set(x+1.12,y+target+.73,z+2.25);
+  }
   view.controls.update();
   lastPhysicsTime=undefined;
 }
-function release(){study?.releaseGrip?.();if(study?.rig&&active?.sim.world)study.rig.remove();if(display){display.shadow.dispose();if(active)active.view.deformableCasters=null;display.geometry.dispose();display.material.dispose();display=null;}if(active?.mesh)active.mesh.removeFromParent();active=null;study=null;}
+function release(){if(study?.rig&&active?.sim.world)study.rig.remove();if(display){display.shadow.dispose();if(active)active.view.deformableCasters=null;display.geometry.dispose();display.material.dispose();display=null;}if(active?.mesh)active.mesh.removeFromParent();active=null;study=null;}
 const draw=StudioView.prototype.draw;
 StudioView.prototype.draw=function(...args){
   const sim=this.activePhysics;
@@ -60,7 +65,7 @@ StudioView.prototype.draw=function(...args){
 };
 await startStudioApp();
 panel=document.createElement('fieldset');
-panel.innerHTML='<legend>Deformable material transect</legend><label>Fixture <select></select></label><button type="button">Apply load</button><button type="button" id="crumple" hidden>Crumple and release</button><label id="hitch-label" hidden><input type="checkbox" id="hitch" checked> Hitch riding turn</label><small id="drag-info"></small><output id="held"></output><button type="button" id="measure-visible">Measure drawing cost</button><output id="visible-result"></output>';
+panel.innerHTML='<legend>Deformable material transect</legend><label>Fixture <select></select></label><button type="button">Apply load</button><button type="button" id="crumple" hidden>Crumple and release</button><label id="hitch-label" hidden><input type="checkbox" id="hitch" checked> Hitch riding turn</label><small id="drag-info"></small><button type="button" id="measure-visible">Measure drawing cost</button><output id="visible-result"></output>';
 const select=panel.querySelector('select');
 for(const [id,name] of Object.entries(studyNames))select.add(new Option(id==='cord'?'Weighted cord over loose driftwood':name,id));
 select.add(new Option('Cord over a supported branch','branch'));
@@ -69,7 +74,7 @@ panel.querySelector('button').onclick=()=>study?.excite();
 panel.querySelector('#hitch-label').hidden=kind!=='cord';
 panel.querySelector('#hitch').onchange=e=>{if(study?.rig){study.rod.ties=[];if(e.target.checked)study.rod.tie(4,17,.018);}};
 if(kind==='cord'){
-  panel.querySelector('#drag-info').textContent='Drag the cord, weight or wood with the left button. Release the hitch to let the turn slip free.';
+  panel.querySelector('#drag-info').textContent='Hold left to aim at the cord, weight or wood. Release to grab, then click to drop. Release the hitch to let the turn slip free.';
 }
 panel.querySelector('#crumple').hidden=!['paper','foil'].includes(kind);
 panel.querySelector('#crumple').onclick=()=>study?.crumple();

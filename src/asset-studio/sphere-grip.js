@@ -1,4 +1,5 @@
 import {Vector3} from 'three';
+import {advancePhysicalGrip} from './physical-hand.js';
 import {selectScoop} from './scoop-fragments.js';
 import {detachSphere} from './fracture.js';
 
@@ -44,6 +45,7 @@ export function grabBodies(sim,point,radius,hit){
  sim.sphereGrip=grip;return grip.items.length;
 }
 export function advanceGrip(sim,dt){
+ if(sim.sphereGrip.bounded)return advancePhysicalGrip(sim,dt);
  for(const item of sim.sphereGrip.items){
   const body=item.body;if(!body.isValid())continue;
   const dv=sim.sphereGrip.target.clone().add(item.offset).sub(body.worldCom()).multiplyScalar(300)

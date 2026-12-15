@@ -1,3 +1,4 @@
+import {gripAcceleration} from './physical-hand.js';
 import {driftOffsetX,driftOffsetZ} from './coastal-drift.js';
 import {CapillarySand} from './capillary-sand.js';
 import {takeDeposit} from './deposit-heat.js';
@@ -178,7 +179,7 @@ export class LooseMatter{
     if(g.grip){
      if(sim.time<(g.grip.releaseAt??Infinity)){
       const impulse=g.grip.target.clone().add(p.gripOffset).sub(pos).multiplyScalar(420)
-       .addScaledVector(v,-40).sub(world.gravity).clampLength(0,180).multiplyScalar(dt*p.body.mass());
+       .addScaledVector(v,-40).sub(world.gravity).clampLength(0,gripAcceleration(sim.sphereGrip)).multiplyScalar(dt*p.body.mass());
       p.body.applyImpulse(impulse,true);continue;
      }
      g.grip=null;sim.heldDeposit=null;

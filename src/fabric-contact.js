@@ -204,6 +204,7 @@ function candidates(f,g,pad,pairs) {
 }
 
 function testPair(f,g,skin) {
+  if(f.body===g.body&&f.body.contactSleeping)return;
   if (!overlaps(f,g,skin)) return;
   if (f.type===edge) edgeEdge(f,g,skin);
   else if (f.type===vertex) vertexFace(f,g,skin);

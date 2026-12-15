@@ -1,3 +1,5 @@
+import {bindGrabGesture,handReach} from './grab-gesture.js';
+import {physicalGrip} from './physical-hand.js';
 import {stormRecord} from './barrier-geology.js';
 import {installIslandFinishes,installSpectralPresets} from './spectral-presets.js';
 import {finishes} from './spectral-optics.js';
@@ -105,7 +107,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  </aside>
  <footer><button id="studio-play">Play physics</button><button id="studio-key">Record force key</button><button id="studio-delete-key">Delete key</button><label>Time <output id="studio-time-label">0.00 s</output><input id="studio-time" type="range" min="0" max="3" step=".01" value="0"></label><label>Duration (s)<input id="studio-duration" type="number" min=".1" max="120" step=".1" value="3"></label><select id="studio-keys" aria-label="Part keyframes"><option value="">No part keys</option></select></footer>
  </main>`;
- const $=id=>document.getElementById('studio-'+id),loaded=await store.load();let library=installEquipment(loaded.library),mode='world',selectedAsset=library.assets[0].id,selectedPart=library.assets[0].parts[0].id,selectedMaterial=library.materials[0].id,selectedInstance=library.world.instances[0]?.id,worldTool=test.tool??'select',time=0,playTime=0,playing=false,previewPose=false,stroke=false,lastStroke=null,history=new History(),saveTimer,saveChain=Promise.resolve(),disposed=false,frame=0,dirty=new Set(),baking=false,validating=false,bakeMs=0,stop=false,physics=null,physicsBuilding=false,physicsEpoch=0,forceDrag=null,simulationTotal=0;
+ const $=id=>document.getElementById('studio-'+id),loaded=await store.load();let library=installEquipment(loaded.library),mode='world',selectedAsset=library.assets[0].id,selectedPart=library.assets[0].parts[0].id,selectedMaterial=library.materials[0].id,selectedInstance=library.world.instances[0]?.id,worldTool=live&&[undefined,'nudge','select'].includes(test.tool)?'lift':test.tool??'select',time=0,playTime=0,playing=false,previewPose=false,stroke=false,lastStroke=null,history=new History(),saveTimer,saveChain=Promise.resolve(),disposed=false,frame=0,dirty=new Set(),baking=false,validating=false,bakeMs=0,stop=false,physics=null,physicsBuilding=false,physicsEpoch=0,forceDrag=null,simulationTotal=0;
  const notice=(s)=>{$('notice').textContent=s;},backend=s=>{$('diagnostics').textContent=s;},currentAsset=()=>library.assets.find(a=>a.id===selectedAsset)||library.assets[0],currentPart=()=>currentAsset().parts.find(p=>p.id===selectedPart)||currentAsset().parts[0],currentMaterial=()=>library.materials.find(m=>m.id===selectedMaterial)||library.materials[0],currentInstance=()=>library.world.instances.find(i=>i.id===selectedInstance),currentPose=()=>mode==='asset'?currentPart().transform:currentInstance()?.transform;
  if(library.world.instances.length){selectedAsset=library.world.instances[0].assetId;selectedPart=currentAsset().parts[0].id;}
  const begin=()=>{resetPhysics();history.push(library);};
@@ -677,6 +679,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  document.querySelectorAll('[data-world-tool]').forEach(e=>e.setAttribute('aria-pressed',String(mode==='world'&&tool===e.dataset.worldTool)));
  $('nudge').setAttribute('aria-pressed',String(tool==='nudge'));
  const gesture={field:'Click the material to probe or apply the selected action',camera:'Drag to orbit · pinch to zoom',select:'Click a part to select',stage:'Staging: drag straight arrows to move · curved arrows to rotate · diagonal arrow to scale · Esc to finish',translate:'Drag an arrow to move',rotate:'Drag a ring to rotate',scale:'Drag a handle to scale',nudge:'Play physics, then drag a body to apply force',lift:'Click to grab a sphere · wheel: held distance · click to drop',splash:'Click or drag to strike the ground',add:'Drag to add material',subtract:'Drag to carve',paint:'Drag to paint'};
+ if(live)gesture.lift='Hold left to aim · right-click while aiming: size · wheel: reach · release left to grab · click to drop';
  Object.assign(gesture,{curve:'Drag from the sculpt · wheel adjusts depth · [ ] change width · Edit detail reshapes points',insert:'Click a surface to insert the library selection · Esc to select',gaussian:'Drag from the surface toward the tip · click to grow outward',detail:'Click a painted detail to edit its shape and joint',sample:'Click a surface or painted detail to sample its material'});
  if(mode==='asset'&&['add','subtract','paint'].includes(tool)){
   gesture[tool]=($('stroke-mode').value==='stamp'?'Click to stamp':'Drag to smear')+' · V: stamp / smear · [ ]: size'+(tool==='paint'?'':' · Shift: reverse');
@@ -684,7 +687,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  showBrushControls($,mode==='asset',tool);
  if(mode==='asset')$('stamp-count').textContent=currentPart().stamps.length+' / '+LIMITS.stamps+' stamps on this part';
  view.paintView.select(selectedPart,mode==='asset'&&tool==='detail'&&!physics?markBrush.selected:null);
- $('hint').textContent=view.firstPerson?`WASD: walk · Shift: fast travel · ${document.pointerLockElement===view.canvas?'mouse: look':'right-drag to look'} · Space: jump / float · click: tool · wheel: held distance · Esc: orbit`:(gesture[tool]||'')+' · right drag: orbit · Shift + right drag: pan · wheel: zoom · WASD/QE: move (Shift: fast travel) · F: '+(mode==='asset'?'frame asset':'frame placements');
+ $('hint').textContent=view.firstPerson?`WASD: walk · Shift: fast travel · ${document.pointerLockElement===view.canvas?'mouse: look':'right-drag to look'} · Space: jump / float · ${live?'hold left: aim · release: grab · click: drop':'click: tool'} · wheel: held distance · Esc: orbit`:(gesture[tool]||'')+' · right drag: orbit · Shift + right drag: pan · wheel: zoom · WASD/QE: move (Shift: fast travel) · F: '+(mode==='asset'?'frame asset':'frame placements');
  if(physics||view.firstPerson){ghost.visible=false;view.gizmo.detach();return;}view.attach(selectedInstance,selectedPart,mode==='asset'?$('tool').value:worldTool);}
  function refresh(surfaceOnly=false){hover.invalidate();const active=new Set(mode==='asset'?[selectedAsset]:library.world.instances.map(i=>i.assetId));for(const [key,g]of view.cache)if(!active.has(key.split(':')[0])){g.dispose();view.cache.delete(key);view.surfaces.delete(key);}view.rebuild(library,mode,selectedAsset);
  $('optic-mode').closest('label').hidden=!view.opticalParts.length;
@@ -833,10 +836,13 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  $('part-blend').oninput=()=>{$('part-blend-label').value=Number($('part-blend').value).toFixed(2);};
  $('part-blend').onchange=()=>{begin();currentPart().partBlend=Number($('part-blend').value);changed();};
  $('delete-part').onclick=()=>{if(currentAsset().parts.length===1)return notice('Keep at least one part; carve or undo to change it.');begin();currentAsset().parts=currentAsset().parts.filter(p=>p.id!==selectedPart);for(const p of currentAsset().parts)if(p.joint?.parentId===selectedPart)p.joint=null;selectedPart=currentAsset().parts[0].id;removeUnused();changed();};$('part-name').onchange=()=>{const name=$('part-name').value.trim();if(!name)return sync();begin();currentPart().name=name;changed();};
- $('place').onclick=()=>{if(library.world.instances.length>=LIMITS.instances||worldPartCount(library)+currentAsset().parts.length>LIMITS.previewParts)return notice('World preview limit reached (32 placed parts). Additional assets stay in the library.');let n;try{n=assembly.seed();}catch(e){return notice(e.message);}const fauna=currentAsset().fauna;const variant=familySampler(currentAsset().variation,n);begin();const p=(mode==='asset'&&worldCamera?worldCamera.target:view.controls.target).clone();const seaY=library.world.climate?.seaLevelOffset??0;if(fauna&&sand.landscape){const bedY=sand.height(p.x,p.z),hover=fauna.hoverHeight??0;if(fauna.medium==='air')p.y=Math.max(seaY,bedY)+hover;else if((fauna.medium==='submerged'||fauna.medium==='swale-water')&&bedY<seaY-0.14)p.y=Math.min(seaY-0.10,bedY+hover);else p.y=bedY;}else{p.y=sand.landscape&&looseKind(library.materials.find(m=>m.id===library.world.groundMaterialId))===1?Math.max(0,sand.height(p.x,p.z)):0;}const vector=kind=>['X','Y','Z'].map(axis=>Number($('stage-'+kind+axis).value));
+ $('place').onclick=()=>{if(library.world.instances.length>=LIMITS.instances||worldPartCount(library)+currentAsset().parts.length>LIMITS.previewParts)return notice('World preview limit reached (32 placed parts). Additional assets stay in the library.');let n;try{n=assembly.seed();}catch(e){return notice(e.message);}const fauna=currentAsset().fauna;const variant=familySampler(currentAsset().variation,n);const p=(mode==='asset'&&worldCamera?worldCamera.target:view.controls.target).clone();const seaY=library.world.climate?.seaLevelOffset??0;if(fauna&&sand.landscape){const bedY=sand.height(p.x,p.z),hover=fauna.hoverHeight??0;if(fauna.medium==='air')p.y=Math.max(seaY,bedY)+hover;else if((fauna.medium==='submerged'||fauna.medium==='swale-water')&&bedY<seaY-0.14)p.y=Math.min(seaY-0.10,bedY+hover);else p.y=bedY;}else{p.y=sand.landscape&&looseKind(library.materials.find(m=>m.id===library.world.groundMaterialId))===1?Math.max(0,sand.height(p.x,p.z)):0;}const vector=kind=>['X','Y','Z'].map(axis=>Number($('stage-'+kind+axis).value));
  const rotation=vector('rotation'),offset=vector('offset'),size=$('stage-size').valueAsNumber;
  if(!(size>=.01&&size<=100)||rotation.some(x=>!Number.isFinite(x)||Math.abs(x)>3600)||offset.some(x=>!Number.isFinite(x)||Math.abs(x)>10000))return notice('Check placement size, offset and orientation.');
- const i={id:uid(),assetId:selectedAsset,transform:placementPose(p.toArray(),variant,fauna?.defaultScale??1,offset,rotation,size)};assembly.advance(n);library.world.instances.push(i);selectedInstance=i.id;worldTool='stage';switchMode('world');changed(false);if(fauna)view.garden?.disturbFauna(p.x,p.y,p.z,(fauna.medium==='submerged'||fauna.medium==='swale-water')?'splash':'vibration',0.75,3.2);notice(`Placed ${currentAsset().name}. Drag straight arrows to move, curved arrows to rotate, or diagonal arrow to scale.`);};
+ const i={id:uid(),assetId:selectedAsset,transform:placementPose(p.toArray(),variant,fauna?.defaultScale??1,offset,rotation,size)};
+ const eye=mode==='asset'&&worldCamera?worldCamera.position:view.camera.position;
+ if(live&&new THREE.Vector3(...i.transform.position).distanceTo(eye)>handReach)return notice('Move within '+handReach+' m of the placement point.');
+ begin();assembly.advance(n);library.world.instances.push(i);selectedInstance=i.id;worldTool='stage';switchMode('world');changed(false);if(fauna)view.garden?.disturbFauna(p.x,p.y,p.z,(fauna.medium==='submerged'||fauna.medium==='swale-water')?'splash':'vibration',0.75,3.2);notice(`Placed ${currentAsset().name}. Drag straight arrows to move, curved arrows to rotate, or diagonal arrow to scale.`);};
  $('copy-instance').onclick=()=>{const i=currentInstance();if(!i)return;if(worldPartCount(library)+library.assets.find(a=>a.id===i.assetId).parts.length>LIMITS.previewParts)return notice('World preview limit reached (32 placed parts).');begin();const copy=clone(i);copy.id=uid();copy.transform.position[0]+=2;library.world.instances.push(copy);selectedInstance=copy.id;changed();};$('delete-instance').onclick=()=>{if(!currentInstance())return;begin();library.world.instances=library.world.instances.filter(i=>i.id!==selectedInstance);changed();};
  $('tool').onchange=()=>{
   if($('tool').value==='detail'&&markBrush.selected)chooseMark(markBrush.selected);
@@ -994,6 +1000,18 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  $('grab-radius').oninput=()=>{$('grab-radius-label').value=Number($('grab-radius').value).toFixed(2);};
  $('impact').oninput=()=>{$('impact-label').value=$('impact').value;};let owner=null,activePointer=null,lastSplash=null,pendingGround=null;
  let gripCursor=null;
+ let handUI;
+ if(live){
+  const slider=$('grab-radius');slider.min=.08;slider.max=.8;
+  handUI=bindGrabGesture(view,{
+   enabled:()=>mode==='world'&&!clock.paused,primary:()=>walk.enabled||worldTool==='lift'||worldTool==='stage'&&playing,
+   simulation:()=>physics,radius:()=>Number(slider.value),setRadius:r=>{slider.value=r;slider.oninput();},
+   acquire:(hand,point)=>groundAction('lift',hand,point),release:()=>{
+    if(sound.active&&gripCursor?.mass>0)sound.report(handlingSound('release',view.ray(gripCursor,false).at(gripCursor.distance,new THREE.Vector3()),gripCursor.material,gripCursor.contactSize,gripCursor.mass));
+    dropSphere();
+   },
+  });
+ }
  const activeTool=()=>mode==='asset'?$('tool').value:worldTool;
  canvas.addEventListener('pointerdown',e=>{
   if(activePointer!==null){
@@ -1010,6 +1028,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   if(owner==='tool'&&!view.gizmo.enabled)mouse.captureToolDrag(e.pointerId);
  },true);
  function dropSphere(){
+  handUI?.clear();
   if(!gripCursor)return;
   if(physics){dropBodies(physics);releaseChunk(physics);}
   view.garden?.props?.endGrab?.();view.garden?.fauna?.endGrab?.();
@@ -1017,8 +1036,12 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  }
  function updateSphere(){
   if(!gripCursor)return;
-  if(mode!=='world'||worldTool!=='lift'){dropSphere();return;}
+  if(mode!=='world'||!live&&worldTool!=='lift'){dropSphere();return;}
   const ray=view.ray(gripCursor,false),target=ray.at(gripCursor.distance,new THREE.Vector3());
+  if(live){
+   if(physics?.sphereGrip){physics.sphereGrip.target.copy(target);moveChunk(physics,target);}
+   return;
+  }
   view.showBrush({point:target},gripCursor.radius);
   if(sea.held)sea.moveLift(target,physics?.collideDrop??authoredWater.collideDrop);
   if(physics){
@@ -1040,8 +1063,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   gripCursor.distance=Math.max(.24,Math.min(180,gripCursor.distance*Math.exp(Math.max(-1,Math.min(1,delta*.0016)))));
   updateSphere();
  },{capture:true,passive:false});
- function groundAction(tool,e){
-  if(clock.paused)return;
+ function groundAction(tool,e,aimPoint=null){
+  if(clock.paused){if(aimPoint)dropSphere();return;}
   if(tool==='lift'&&gripCursor){
    if(sound.active&&gripCursor.mass>0){
     const point=view.ray(gripCursor,false).at(gripCursor.distance,new THREE.Vector3());
@@ -1049,16 +1072,17 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    }
    dropSphere();return;
   }
-  const hit=view.pick(e,{optimized:true,grab:tool==='lift'});
+  let hit=view.pick(e,{optimized:true,grab:tool==='lift'});
+  if(aimPoint&&(!hit||hit.point.distanceTo(aimPoint)>e.radius))hit={point:aimPoint};
   if(!hit)return;
-  const point=hit.point,force=Number($('impact').value),radius=Number($('grab-radius').value);
+  const point=aimPoint??hit.point,force=Number($('impact').value),radius=aimPoint?e.radius:Number($('grab-radius').value);
   const surfaceWater=!!view.sea&&hit.ground&&(!view.garden||hit.pond);
   if(tool==='splash'&&lastSplash?.distanceToSquared(point)<.09)return;
   lastSplash=point;
-  const gesture=tool==='lift'?{clientX:e.clientX,clientY:e.clientY,radius,distance:Math.max(.24,view.camera.position.distanceTo(point))}:null;
+  const gesture=aimPoint?e:tool==='lift'?{clientX:e.clientX,clientY:e.clientY,radius,distance:Math.max(.24,view.camera.position.distanceTo(point))}:null;
   gripCursor=gesture;
   const run=()=>{
-   if(mode!=='world'||worldTool!==tool||gesture&&gripCursor!==gesture)return;
+   if(mode!=='world'||!aimPoint&&worldTool!==tool||gesture&&gripCursor!==gesture)return;
    view.garden?.disturbFauna(point.x,point.y,point.z,surfaceWater?'splash':'vibration',.85,6);
    const soundMat=sound.active&&(surfaceWater?view.waterMaterial:library.materials.find(m=>m.id===(hit.bedMaterial||hit.materialId))??view.groundSurface);
    if(tool==='splash'){
@@ -1066,19 +1090,42 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     else strikeGround(physics,point,force,surfaceWater?sea:physics.sea,surfaceWater?view.waterMaterial:null);
     return;
    }
-   let grabbed=grabBodies(physics,point,radius,hit);
+   let grabbed=(aimPoint?physicalGrip:grabBodies)(physics,point,radius,hit);
    if(view.garden?.props?.beginGrab?.(point,radius,hit.propGroup))grabbed++;
    if(view.garden?.fauna?.beginGrab?.(point,radius))grabbed++;
-   if(hit.bedMaterial){if(disturbDeposit(physics,physics.matter.beds.get(hit.bedMaterial),point,null,radius))grabbed++;}
+   const scoop=!aimPoint||!grabbed;
+   if(scoop&&hit.bedMaterial){if(disturbDeposit(physics,physics.matter.beds.get(hit.bedMaterial),point,null,radius))grabbed++;}
    const bed=physics.matter.groundHeight(physics,point.x,point.z);
    if(view.sea){
     const water=sea.height(point.x,point.z),dy=water-point.y;
-    if((surfaceWater||Math.abs(dy)<radius)&&(!view.garden||bed<water)){
+    if(scoop&&((surfaceWater&&!aimPoint)||Math.abs(dy)<radius)&&(!view.garden||bed<water)){
      sea.lift(point.x,point.z,Math.sqrt(Math.max(.001,radius*radius-dy*dy)));grabbed++;
     }
     if(sea.grabDrops(point,radius))grabbed++;
    }
-   if(!hit.bedMaterial&&(!view.sea||view.garden)&&Math.abs(point.y-bed)<radius&&liftGround(physics,point,radius))grabbed++;
+   if(scoop&&!hit.bedMaterial&&(!view.sea||view.garden)&&Math.abs(point.y-bed)<radius&&liftGround(physics,point,radius))grabbed++;
+   if(grabbed&&aimPoint){
+    const grip=physics.sphereGrip,garden=view.garden;
+    const carried=heldMass(physics,sea,garden,view.waterMaterial?.density??1000);
+    grip.mass+=Math.max(0,carried-grip.items.reduce((m,i)=>m+i.body.mass(),0));
+    if(sea.held?.length||garden?.props?.hand?.length||garden?.fauna?.hand?.length){
+     grip.carrier={position:point.clone(),velocity:new THREE.Vector3(),
+      floor:p=>{
+       let floor=-Infinity;
+       for(const {st,offset} of garden?.props?.hand??[])
+        floor=Math.max(floor,physics.matter.groundHeight(physics,p.x+offset.x,p.z+offset.z)-offset.y-(st.g.seat??0));
+       for(const {animal,offset} of garden?.fauna?.hand??[])
+        floor=Math.max(floor,physics.matter.groundHeight(physics,p.x+offset.x,p.z+offset.z)-offset.y+(animal.height??0)*.45);
+       if(sea.held?.length)floor=Math.max(floor,physics.matter.groundHeight(physics,p.x,p.z));
+       return floor;
+      },
+      move:(p,v)=>{
+       if(sea.held)sea.moveLift(p,physics.collideDrop??authoredWater.collideDrop);
+       garden?.props?.moveGrab?.(p);garden?.fauna?.moveGrab?.(p);
+       for(const {st} of garden?.props?.hand??[]){st.vx=v.x;st.vy=v.y;st.vz=v.z;}
+      }};
+    }
+   }
    if(grabbed&&soundMat){
     gesture.material=soundMat.phase==='granular'&&physics.heldDeposit?
      {...soundMat,moisture:physics.heldDeposit.wet}:soundMat;
@@ -1316,6 +1363,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(!clock.paused)stepEcoCycle(dt,now);
  if(walk.enabled){if(!clock.paused)walk.step(dt,moveKeys);}
  else if(moveKeys.size&&!view.dragging)view.stepFly(dt,moveKeys,mode==='world'?view.garden?.land:null);
+ if(handUI?.active){if(clock.paused||mode!=='world')dropSphere();else handUI.draw();}
  if(!clock.paused){
  if(test.poolJets&&view.sea&&(!physics||playing)){
   const pulse=Math.floor(sea.time/.43);

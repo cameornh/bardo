@@ -13,6 +13,10 @@ const x=new T.Vector3(1,0,0);
 const xyz=(p,i)=>new T.Vector3().fromArray(p,i*3);
 export function updateMaterialDisplay(splats,camera,study){
   camera.updateMatrixWorld();
+  const gel=study.kind==='slime';
+  splats.material.transparent=gel;splats.material.depthWrite=!gel;
+  splats.material.blending=gel?T.NormalBlending:T.NoBlending;
+  splats.material.forceSinglePass=true;
   const nodes=[];
   function ellipsoid(center,t,n,length,width,height,color,kind=0,face=null){
     const side=new T.Vector3().crossVectors(t,n).normalize(),cov=[];
@@ -70,9 +74,19 @@ export function updateMaterialDisplay(splats,camera,study){
   }
   if(study.body){
     const b=study.body,tris=study.descriptor.triangles;
+    if(gel){
+      const bounds=new T.Box3().setFromArray(b.positions);
+      bounds.getCenter(splats.uniforms.gelCenter.value);
+      bounds.getSize(splats.uniforms.gelRadii.value).multiplyScalar(.5).max(new T.Vector3(.001,.001,.001));
+    }
     for(let i=0;i<tris.length;i+=3){
       const a=xyz(b.positions,tris[i]),p=xyz(b.positions,tris[i+1]),c=xyz(b.positions,tris[i+2]),t=p.clone().sub(a).normalize(),n=t.clone().cross(c.clone().sub(a)).normalize();
       const color=study.kind==='slime'?[.18,.72,.54]:study.kind==='foil'?[.58,.65,.7]:study.kind==='fabric'?[.18,.4,.53]:[.92,.82,.62];
+      if(gel){
+        const center=a.clone().add(p).add(c).multiplyScalar(1/3);
+        const sigma=Math.max(center.distanceTo(a),center.distanceTo(p),center.distanceTo(c))*.75;
+        ellipsoid(center,t,n,sigma,sigma,.002,color,4,[a,p,c]);continue;
+      }
       for(const [u,v] of [[.17,.17],[.65,.17],[.17,.65],[.34,.34]]){
         const center=a.clone().multiplyScalar(1-u-v).addScaledVector(p,u).addScaledVector(c,v);
         ellipsoid(center,t,n,a.distanceTo(p)*.24,Math.max(.002,n.clone().cross(t).dot(c.clone().sub(a))*.35),.002,color,3,[a,p,c]);

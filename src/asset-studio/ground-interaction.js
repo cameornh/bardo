@@ -1,3 +1,4 @@
+import {gripAcceleration} from './physical-hand.js';
 import {sphereScoop,sampledPackets,dampPackets} from './sphere-scoop.js';
 import {Box3,Vector3} from 'three';
 import {CELL,chunkPackets,impactResponse} from './ground-tools.js';
@@ -109,7 +110,7 @@ export function stepChunks(sim,dt){
   if(c===sim.heldChunk){
    // A force-limited grip keeps the chunk in the rigid contact solver while dragging.
    const accel=c.target.clone().sub(b.translation()).multiplyScalar(420)
-    .addScaledVector(b.linvel(),-40).sub(sim.world.gravity).clampLength(0,180);
+    .addScaledVector(b.linvel(),-40).sub(sim.world.gravity).clampLength(0,gripAcceleration(sim.sphereGrip));
    b.applyImpulse(accel.multiplyScalar(m*dt),true);
   }
   if(sim.wind.speed){

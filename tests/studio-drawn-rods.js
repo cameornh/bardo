@@ -24,7 +24,10 @@ function reset(){
   const y=k==='slime'?.52:k==='cord'?.9:k==='spring'?1:k==='fur'?1.3:k==='fabric'?.85:1.04;
   controls.target.set(0,y,k==='vine'?.2:0);const zoom=k==='fur'?.52:k==='hair'?.74:.9;camera.position.set(.95*zoom,y+.53*zoom,1.66*zoom);controls.update();
 }
-el('kind').onchange=el('reset').onclick=reset;el('friction').oninput=reset;el('excite').onclick=()=>study.excite();
+el('kind').onchange=el('reset').onclick=reset;el('friction').oninput=reset;el('excite').onclick=()=>{
+  if(study.crumpled){const rise=1.04-controls.target.y;controls.target.y+=rise;camera.position.y+=rise;}
+  study.excite();
+};
 el('crumple').onclick=()=>study.crumple();
 el('pause').onclick=()=>{paused=!paused;debt=0;el('pause').textContent=paused?'Resume':'Pause';};
 reset();
@@ -34,6 +37,11 @@ function frame(stamp){
   const width=canvas.clientWidth,height=canvas.clientHeight;
   if(canvas.width!==width||canvas.height!==height){renderer.setSize(width,height,false);splats.uniforms.uResolution.value.set(width,height);camera.aspect=width/height;camera.updateProjectionMatrix();}
   if(!paused){debt+=dt;while(debt>=1/60){study.step();debt-=1/60;}}
+  if(study.crumpled){
+    const y=study.body.positions.filter((_,i)=>i%3===1).reduce((a,b)=>a+b,0)/study.body.count;
+    const offset=(y-controls.target.y)*(-Math.expm1(-8*dt));
+    controls.target.y+=offset;camera.position.y+=offset;
+  }
   controls.update();updateMaterialDisplay(splats,camera,study);renderer.clear();renderer.render(backdrop,camera);splats.render(renderer,camera);
   const r=study.rod,b=study.body;
   let detail=r?'Peak segment stretch '+(100*study.peakStretch).toFixed(1)+'%':'';

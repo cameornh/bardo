@@ -1,5 +1,5 @@
 import {FabricContacts} from '../fabric-contact.js';
-import {groomDescriptors,startCrumple,squeezeSheet} from './material-manipulation.js';
+import {groomDescriptors,startCrumple,squeezeSheet,crumpleRest,clearPackedCreases} from './material-manipulation.js';
 import {Vector3,Quaternion} from 'three';
 import {RodWorld} from '../xpbd-rod.js';
 import {createFabricBody} from '../fabric-mesh.js';
@@ -34,9 +34,10 @@ export class RodMaterialStudy {
     }else if(kind==='vine'||kind==='spring')this.rod=this.world.add(kind==='vine'?curlingVine():coilSpring());
     else{
       if(!['slime','paper','foil','fabric'].includes(kind))throw Error('Unknown material fixture');
-      this.descriptor=kind==='slime'?slimeBall():foldingSheet(creaseMaterials[kind]??{density:.18,stretchCompliance:3e-6,bendCompliance:.24},kind==='fabric'?9:5);
+      this.descriptor=kind==='slime'?slimeBall():foldingSheet(creaseMaterials[kind]??{density:.18,stretchCompliance:3e-6,bendCompliance:.24},kind==='fabric'?9:7);
       if(kind==='fabric')this.descriptor.pins=[0,8];
       this.body=createFabricBody(this.descriptor);
+      if(this.body.folds)crumpleRest(this);
       if(kind!=='slime'){
         this.surfaceContacts=new FabricContacts(.003);
         this.surfaceContacts.add(this.body,this.descriptor.triangles);
@@ -47,7 +48,11 @@ export class RodMaterialStudy {
   excite(){
     if(this.groom){for(const r of this.groom)for(let i=1;i<r.p.length;i++)r.vel[i].x+=1.5*i/r.edges.length;return;}
     if(this.kind==='fabric'){this.body.impulse([0,.8,1.4]);return;}
-    if(this.kind==='paper'||this.kind==='foil'){this.squeeze=null;
+    if(this.kind==='paper'||this.kind==='foil'){
+      if(this.crumpled){
+        const b=this.body;clearPackedCreases(b);b.positions.set(b.rest);b.previous.set(b.rest);b.velocities.fill(0);b.settleCreases();
+      }
+      this.squeeze=null;this.crumpled=false;delete this.body.creaseCompliance;delete this.body.palmYield;
       // Regrip the authored left half before making a fold, including after a crumple.
       for(const i of this.descriptor.pins){this.body.inverseMass[i]=0;this.body.positions.set(this.body.rest.subarray(3*i,3*i+3),3*i);}
       this.foldStart=this.time;return;}
@@ -96,8 +101,9 @@ export class RodMaterialStudy {
       for(let sub=0;sub<3;sub++){
         // Hold a fold with a virtual hand for 0.8 s, then let go under gravity.
         this.updateFold(h,this.time+sub*h);
-        b.begin(h,{gravity:-this.world.gravity,damping:.5});
+        b.begin(h,{gravity:-this.world.gravity,damping:this.squeeze?28:this.crumpled?9:.5});
         for(let i=0;i<4;i++){b.solve(h);b.collide(null,h,.006);this.surfaceContacts?.solve();}
+        if(this.crumpled)b.collide(null,h,.006);
         b.finish(h);
         if(b.volume)this.peakVolumeError=Math.max(this.peakVolumeError,Math.abs(b.volume()/b.restVolume-1));
       }
