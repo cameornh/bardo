@@ -675,6 +675,7 @@ export class WetlandView{
   this.skyUniforms.lightningFlash.value=flash;
   this.uniforms.weatherA.value.set(w.surfaceWetness,w.fogDensity,w.rainIntensity,flash);
   view.applyLightningFlash?.(flash);
+  this.upperSky?.lighting.addTo(view.uniforms.environment.value);
   if(!paused)for(const ev of w.drainThunderEvents()){
    const sound=this.fauna.sim.emitStimulus(ev.x,ev.y,ev.z,'thunder',ev.intensity,ev.radius,0,0,0,1.35);
    if(sound&&ev.speed)sound.waveSpeed=ev.speed;

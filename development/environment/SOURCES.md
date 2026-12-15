@@ -164,3 +164,5 @@ Lightning and transient currents in the [live beach](../../tests/asset-studio.ht
 - [NASA, Upper Atmosphere Research 2020](https://www.earthdata.nasa.gov/s3fs-public/imported/2020_UP_AnnualReport_Web.pdf#page=38) · Nightglow near 90 and 250 km.
 - [NASA, The Heliopedia](https://science.nasa.gov/reference/the-heliopedia/) · STEVE morphology and substorm context.
 - [NOAA and BGS, World Magnetic Model 2025–2030](https://library.oarcloud.noaa.gov/noaa_documents.lib/NESDIS/NCEI/WWM_Report_2025.pdf#page=20) · Centered dipole axis for the approximate geographic-to-magnetic conversion.
+- [Stenbaek-Nielsen et al., Observed emission rates in sprite streamer heads](https://doi.org/10.1029/2007GL029881) · Bright advancing tips, branches and tendrils in high-speed observations.
+- [University of Alaska Fairbanks Geophysical Institute, Aurora forecast and viewing guide](https://www.gi.alaska.edu/monitors/aurora-forecast/) · Forms of quiet and active curtains, vertical rays and folds.

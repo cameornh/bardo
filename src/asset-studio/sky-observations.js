@@ -60,7 +60,12 @@ export function frameObservation(view,walk,study){
  const dir=poleward.clone().negate();
  let pitch=18,fov=57;
  if(id==='aurora'||id==='steve'){
-  dir.copy(poleward);pitch=id==='steve'?46:37;fov=79;
+  dir.copy(poleward);pitch=37;fov=79;
+  if(id==='steve'){
+   // Look obliquely along the arc so its convergence is visible.
+   dir.set(poleward.x-.94*poleward.z,0,poleward.z+.94*poleward.x);
+   pitch=41;
+  }
  }else if(Object.hasOwn(iceHours,id)){
   dir.fromArray(solarGeometry(c).sunDirection);pitch={pillar:13,zenith:57,horizontal:26}[id];
   fov={pillar:51,zenith:90,horizontal:62}[id];

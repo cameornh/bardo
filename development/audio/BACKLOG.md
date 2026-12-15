@@ -12,6 +12,12 @@ Compare isolated sources and the full beach mix at several distances on both sid
 
 - [Listening studies and measurements](HISTORY.md)
 
+## Calling birds
+
+December 15. Laughing gulls, royal terns and sanderlings now move their bills on the Web Audio source clock. The view caches a 10 ms amplitude envelope for each played buffer, including variable gull phrases, alarms, returns and begging calls. Only allocated voices drive a jaw. Propagation delay and echoes stay on the listener side. Placed birds use a temporary extra ribbon at their existing bill hinge. The renderer keeps this pose out of worker, asset and collision state.
+
+In the live beach with seed 2187 a loafing gull opened its bill eleven times during one 4.38 s call. Full pause held the opening across a long suspension, then the gull finished its phrase and closed its bill. [Regression checks](../../tests/studio-bird-gape.test.js) cover timing, voice replacement, placement and head turns. Check very short sanderling notes at low frame rates and extend the voice library before expecting more species to call.
+
 ## Fire
 
 December 15. The [live combustion model](../physics/BACKLOG.md#fire) groups nearby sources by heat output and drives one spatial voice. A continuous noise signal follows the flame, porous solids add irregular crackles and rapid vaporization adds a decaying hiss. The Web Audio worklet and the scheduled-buffer fallback share the same stateful generator. See [references](SOURCES.md#2026-12-15) and [tests](../../tests/studio-fire-sound.test.js).

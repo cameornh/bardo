@@ -1,9 +1,11 @@
 import {MathUtils,Vector2,Vector4} from 'three';
+import {PolarLighting} from './polar-light.js';
 import {activeShowers,diamondDust,meteorAt,meteorTrack,poleward,samplePulse,spaceWeather} from './upper-atmosphere.js';
 
 export class UpperSky{
  constructor(material,settings){
   this.settings=settings;
+  this.lighting=new PolarLighting();
   this.u=material.uniforms;
   material.defines.UPPER_SKY=1;
   for(const name of ['upperAir','magnetic','burnStart','burnAxis','discharge','emission'])this.u[name]={value:new Vector4(0,0,0,0)};
@@ -22,6 +24,8 @@ export class UpperSky{
   const moon=a.lunar.illumination*MathUtils.smoothstep(a.lunar.moonDirection[1],0,.45);
   const night=MathUtils.smoothstep(-a.solar.elevationDeg,4,15)*(1-.61*moon);
   const space=spaceWeather(c,time,input);
+  this.lighting.update(space,time,night,(active?w.cloudCover:c.cloudCover)??0,w.fogDensity??0,
+   active?(w.rainIntensity??0):(c.showerMmHr??0)/12);
   u.upperAir.value.set(time,night,space.airglow,ice);
   u.magnetic.value.set(111*space.offset,Math.sign(space.latitude),space.aurora,space.steve);
   if(this.day!==c.dayOfYear||this.spin!==starlight.spin||this.hours!==starlight.hours||this.latitude!==c.latitude){

@@ -25,46 +25,58 @@ vec3 oxygenGlow(vec3 d){
  return upperAir.z*(vec3(.00046,.0023,.00138)*path*ripple+
   vec3(.00155,.00021,.00014)*red*(.36+.64*skyNoise(d.xz*layerRange(d.y,250.)*.002)));
 }
+// Project through tilted sheets along the magnetic field. q is the signed
+// miss distance at the hem. A soft vertical profile keeps the long, fine
+// field-aligned rays continuous even when seen nearly edge-on.
+float curtainDistance(float u,float t,float i){
+ float a=3.7*u+.043*t+i*3.8;
+ float b=8.3*u-.059*t+1.3*sin(a)+i*7.;
+ return i*105.+37.*sin(a)+22.*cos(b)+8.*sin(2.8*b+.07*t)+3.*sin(33.*u+.1*t+2.*sin(b));
+}
 vec3 polarLight(vec3 d){
  vec3 col=vec3(0.);
  if(magnetic.z+magnetic.w<.0001)return col;
- vec2 ray=vec2(dot(d.xz,vec2(-magneticNorth.y,magneticNorth.x)),dot(d.xz,magneticNorth)*magnetic.y);
- float t=upperAir.x;
- // Integrate thin, folded sheets across the magnetic east-west direction.
- // Green oxygen below diffuse red oxygen with a short violet lower fringe.
+ float east=dot(d.xz,vec2(-magneticNorth.y,magneticNorth.x));
+ float k=dot(d.xz,magneticNorth)*magnetic.y+.18*d.y;
+ float along=abs(k),y=d.y,t=upperAir.x,u=atan(east,max(.0001,along));
  if(magnetic.z>0.){
-  for(int i=0;i<18;i++){
-   float h=97.+float(i)*8.;
-   vec2 p=ray*layerRange(d.y,h);
-   float x=p.x-.54*t+.09*(h-105.);
-   float arc=magnetic.x+58.*sin(.010*x+.07*t)+95.*(skyNoise(vec2(x*.012,t*.021))-.5);
-   float delta=p.y-arc-.16*(h-100.);
-   float height=(h-97.)/138.;
-   float w=16.+26.*height;
-   float folds=bell(delta/w)+.47*bell((delta-95.-27.*sin(x*.045+.16*t))/(w+9.));
-   float rays=skyNoise(vec2(.19*x,.14*t));
-   float striae=.18+.74*rays+.94*pow(skyNoise(vec2(x*.061,t*.086)),2.);
-   float wave=.30+.84*skyNoise(vec2(x*.007,.044*t));
-   vec3 tint=vec3(.045,.96,.38)*exp(-height*4.8)+vec3(.26,.025,.087)*smoothstep(.1,.9,height)
-    +vec3(.19,.045,.31)*bell(height/.048);
-   col+=tint*folds*striae*wave*.155*(1.-smoothstep(.68,1.,height));
+  for(int j=0;j<2;j++){
+   float i=float(j);
+   float wind=u+.009*t+4.*i;
+   float f=wind+.021*sin(17.*wind-.27*t)+.008*sin(53.*wind+.21*t);
+   float fold=skyNoise(vec2(f*29.,3.+t*.09));
+   float r=magnetic.x+curtainDistance(u,t,i)+5.*(fold-.5);
+   float q=(r+18.9)*y-105.*k+.0000785*r*r*k;
+   float h=q*sign(k);
+   float ray=skyNoise(vec2(f*219.,7.+t*.15));
+   float lace=skyNoise(vec2(f*89.,t*.13));
+   float fiber=mix(.91,.19+.68*ray*ray+.54*lace+.74*fold*fold,smoothstep(.08,.51,magnetic.z));
+   float strength=magnetic.z*(j==0?1.:.44)*(.63+.28*sin(5.*u+.08*t+3.*i));
+   float base=5.*y+7.*along;
+   float hem=bell(q/base);
+   float height=9.*y+(20.+32.*lace)*along;
+   float green=.21*hem+.137*bell((h-23.*along)/height)*smoothstep(-1.8*base,base,h);
+   float oxygen=.046*bell((h-87.*along)/(16.*y+68.*along));
+   col+=strength*(vec3(.09,1.,.48)*green*fiber+vec3(1.,.10,.32)*oxygen*(.44+.56*fiber)
+     +vec3(.022,.002,.029)*bell((h+base)/(.62*base))*lace);
   }
-  col*=magnetic.z;
  }
  if(magnetic.w>0.){
-  // A separate equatorward, narrow mauve arc with intermittent green rays.
-  // Keep ray spacing coherent along the magnetic field through the layer.
-  float u=ray.x/max(.13,abs(ray.y)-.12*d.y);
-  float comb=skyNoise(vec2(23.*u-.13*t,7.2));
-  float fenceLight=pow(comb,4.)*(.42+.58*skyNoise(vec2(5.*u,.046*t)));
-  for(int i=0;i<12;i++){
-   float h=97.+float(i)*13.;
-   vec2 p=ray*layerRange(d.y,h);
-   float delta=p.y-(magnetic.x-402.+.19*(h-140.)+14.*sin(.006*p.x+.032*t));
-   float ribbon=bell((h-205.)/33.)*(bell(delta/10.)+.16*bell(delta/34.));
-   float fence=fenceLight*bell((h-134.)/38.)*bell((delta-16.)/13.);
-   col+=magnetic.w*(vec3(.074,.023,.113)*ribbon+vec3(.021,.32,.096)*fence);
-  }
+  // Faint white-mauve ribbon, independent patches of much lower green
+  // pickets. Both converge along the same field at the magnetic zenith.
+  float q=(magnetic.x-402.+25.2)*y-205.*k;
+  float x=u-.006*t,swirl=skyNoise(vec2(x*4.,2.2+.026*t));
+  q+=y*(5.*sin(3.1*x)+4.*swirl-2.);
+  float w=3.2*y+12.*along;
+  float core=bell(q/w);
+  float veil=bell(q/(14.*y+35.*along));
+  float marble=skyNoise(vec2(x*18.+q*.025,4.+.12*t));
+  vec3 ribbon=vec3(.128,.070,.148)*core*(.91+.18*marble)+vec3(.023,.007,.044)*veil;
+  float gate=smoothstep(.36,.84,skyNoise(vec2(x*6.3,5.61+.041*t)));
+  float picket=skyNoise(vec2(x*137.+swirl*6.,3.71+t*.105));
+  float h=q*sign(k)+(48.+21.*marble)*along;
+  float fence=gate*pow(picket,3.)*bell(h/(5.*y+(13.+24.*swirl)*along));
+  col+=magnetic.w*(ribbon*(.49+.93*swirl)+vec3(.015,.112,.055)*fence);
  }
  return col;
 }
@@ -94,7 +106,7 @@ vec3 upperFlash(vec3 d){
   float wave=90.+phase*299.792;
   float ring=sqrt(max(0.,wave*wave-8100.));
   float level=family<1.5?bell((r-ring)/13.)+.19*bell((r-ring)/29.):bell(r/36.);
-  return red*emission.z*level*(family<1.5?.31:.13);
+  return red*emission.z*level*(family<1.5?.068:.036);
  }
  float side=dot(d.xz,vec2(-axis.y,axis.x));
  float along=dot(d.xz,axis);
@@ -121,24 +133,45 @@ vec3 upperFlash(vec3 d){
   float inner=bell(x/6.)*bell((h-base+1.3)/2.6);
   turret=vec3(.22,.32,.71)*(.34+mass)*(.22*shape+inner*.56)*smoothstep(35.,80.,rangeKm);
  }
- if(z<0.)return turret*emission.z;
+ if(z<0.)return turret*emission.z*.24;
  float grow=smoothstep(z-.07,z+.055,phase*2.5);
  float edge=smoothstep(0.,.075,z)*(1.-smoothstep(.86,1.,z));
  vec3 col=vec3(0.);
  if(family<3.5){
-  // Descending streamer bundles and diffuse red crowns.
+  // Sparse groups of streamers. Forks share the parent channel up to a
+  // seeded split, then diverge and fade at different heights. All offsets
+  // are tied to this discharge, never to the frame clock or camera.
   for(int j=0;j<7;j++){
-   float id=float(j)+seed;
-   float v=z+.14*sin(id*8.2);
-   float u=x-(float(j)-3.)*4.25-1.3*sin(id*27.)-1.55*(1.-v)*sin(v*7.+id);
-   u+=.62*(skyNoise(vec2(id,v*13.))-.5);
-   float comb=skyNoise(vec2(u*3.1+id,v*3.));
-   float crown=bell((v-.73)/.19)*(bell(u/1.9)*(.28+comb)+.23*bell(u/4.));
-   float strands=bell(u/(.85+1.18*(1.-v)))*(.038+.69*pow(comb,3.));
-   col+=(red*crown+mix(vec3(.35,.035,.53),red,smoothstep(.11,.57,v))*strands)*
-    smoothstep(.01,.21,v)*(1.-smoothstep(.89,1.,v));
+   float id=seed+17.31*float(j);
+   vec3 rnd=fract(sin(vec3(id,id+5.,id+18.))*vec3(153.7,239.1,92.3));
+   float y0=.56+.19*rnd.y;
+   float dy=z-y0;
+   float u=x-(float(j)-3.)*4.7-4.5*(rnd.x-.5);
+   if(abs(u)>9.)continue;
+   float w=.52+1.04*rnd.z;
+   float path=u+dy*(rnd.x-.48)*8.+.46*(skyNoise(vec2(id,z*19.))-.5);
+   float veil=bell(path/(w*2.65))*bell((dy-.04)/.165);
+   float head=bell(path/w)*bell((dy-.018)/.103);
+   float fit=.32+.68*rnd.y;
+   float age=phase-.075*rnd.x;
+   col+=red*fit*(.10*veil+.48*head)*smoothstep(0.,.08,age);
+   for(int branch=0;branch<5;branch++){
+    float s=id+float(branch)*14.77;
+    vec3 v=fract(sin(vec3(s,s+2.,s+3.))*123.7);
+    float fork=max(0.,abs(dy)-.02-.115*v.x);
+    float axisU=path+w*(v.y-.5)+fork*(v.z-.5)*15.;
+    axisU+=(.20+fork*1.72)*(skyNoise(vec2(s,z*35.))-.5);
+    float width=.15+.16*v.y+.16*head;
+    float filament=bell(axisU/width)+.13*bell(axisU/(width*2.8));
+    float extent=dy>0.?.10+.17*v.y:.19+.49*v.x;
+    float front=3.25*age-abs(dy);
+    float fade=(1.-smoothstep(.32*extent,extent,abs(dy)))*smoothstep(-.02,.02,front);
+    filament*=1.+1.9*bell(front/.036);
+    col+=mix(vec3(.31,.057,.57),red,smoothstep(-.39,-.14,dy))*fit*
+      filament*fade*(.12+.22*v.z)*(1.+1.8*smoothstep(.04,.27,abs(dy)))*(.46+.54*skyNoise(vec2(s,z*27.)));
+   }
   }
-  grow=smoothstep(.57-z,.68-z,phase*3.);
+  grow=1.; // Each streamer now has its own onset and advancing head.
  }else{
   // Upward, widening and splitting channels. Gigantic jets change colour
   // as the discharge climbs out of the dense blue-emitting layer.
@@ -148,7 +181,7 @@ vec3 upperFlash(vec3 d){
   float rays=bell(u/w)*(.18+1.5*detail*detail)+.26*bell(u/(2.*w))+.85*bell(u/.34)*(1.-z);
   col=mix(blue,red,smoothstep(39.,67.,h))*rays;
  }
- return (turret+col*edge*grow*mix(1.,bell(p.y/(family<3.5?9.:4.)),overhead))*emission.z;
+ return .24*(turret+col*edge*grow*mix(1.,bell(p.y/(family<3.5?9.:4.)),overhead))*emission.z;
 }
 vec3 upperRadiance(vec3 d){
  if(upperAir.y<=0.||d.y<=0.)return vec3(0.);
@@ -176,6 +209,6 @@ vec3 crystalLight(vec3 d,vec3 sun){
   float horizontal=bell((d.y-arcs.z)/.011)*bell(az/1.04);
   col[i]+=1.35*dog+.53*vertical+.59*horizontal;
  }
- return col*upperAir.w*smoothstep(0.,.035,sun.y)*smoothstep(0.,.025,d.y);
+ return .34*col*upperAir.w*smoothstep(0.,.035,sun.y)*smoothstep(0.,.025,d.y);
 }
 `;

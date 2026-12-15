@@ -35,7 +35,7 @@ function trunk(p,emit){
  emit(-.052,p.keel*.47,0,mix(.152,.196,p.body),p.width*.91,p.keel*.61,'back');
 }
 
-export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a){
+export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a,gape=0){
  const {ellipsoid,span,segment,foot,primaries}=tools;
  const tern=a.speciesId==='royal-tern',plover=a.speciesId==='wilsons-plover',oyster=a.speciesId==='american-oystercatcher',sander=a.speciesId==='sanderling'||plover;
  const age=a.plumageAge??Infinity, juv=Number.isFinite(age);
@@ -79,9 +79,18 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
   if(tern&&full)for(let i=-1;i<=1;i++)face(-p.head*(1.14-.12*Math.abs(i)),p.head*.23,i*p.head*.28,p.head*.54,p.head*.21,p.head*.10,cap,p.head*.15);
  }
  const billBase=.90*p.head;
- face(billBase+p.bill*.31,-.01+p.bill*.30*tilt,0,p.bill*.46,p.head*(sander?.135:.23),p.head*(sander?.145:.215),bill,p.bill*.46*tilt,.24);
- face(billBase+p.bill*.72,-.011+p.bill*.72*tilt,0,p.bill*.32,p.head*.12,p.head*.105,bill,p.bill*.32*(tilt-(tern||sander?0:.17)),.24);
- if(beg>.08)face(billBase+p.bill*.41,-.018+p.bill*.40*(tilt-beg*.60),0,p.bill*.51,p.head*.14,p.head*.09,bill,p.bill*.51*(tilt-beg*.60),.25);
+ // The maxilla lifts slightly. Both halves pivot in the moving head frame,
+ // including a chick's raised begging pose. Keep the resting silhouette.
+ const upper=tilt+.105*gape,thickness=1-.32*gape;
+ face(billBase+p.bill*.31,-.01+p.bill*.30*upper,0,p.bill*.46,p.head*(sander?.135:.23),p.head*(sander?.145:.215)*thickness,bill,p.bill*.46*upper,.24);
+ face(billBase+p.bill*.72,-.011+p.bill*.72*upper,0,p.bill*.32,p.head*.12,p.head*.105*thickness,bill,p.bill*.32*(upper-(tern||sander?0:.17)),.24);
+ if(gape>0){
+  const angle=Math.atan(tilt-beg*.60)-(sander?.31:juv?.53:.49)*gape;
+  const dx=Math.cos(angle)*p.bill,dy=Math.sin(angle)*p.bill;
+  const jaw=(t,r,w,h)=>face(billBase+dx*t,-.012-.006*beg+dy*t,0,dx*r,p.head*w,p.head*h,bill,dy*r,.26);
+  jaw(.32,.42,sander?.11:.17,sander?.07:.10);
+  jaw(.70,.28,.09,.059);
+ }else if(beg>.08)face(billBase+p.bill*.41,-.018+p.bill*.40*(tilt-beg*.60),0,p.bill*.51,p.head*.14,p.head*.09,bill,p.bill*.51*(tilt-beg*.60),.25);
  if(full)for(const s of [-1,1]){
   if(!sander&&!tern&&!juv){
    for(const edge of [-1,1])face(p.head*.27,p.head*(.13+edge*.19),s*p.head*.818,p.head*.17,p.head*.084,p.head*.047,chalk);

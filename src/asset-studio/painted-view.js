@@ -7,6 +7,7 @@ import * as T from 'three';
 import {surfaceTufts} from './surface-tufts.js';
 import {markProfile,ribbonWidth,supportedMark} from './gaussian-marks.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
+import {birdSounds} from './sound-synthesis.js';
 
 const sections=10, lanes=[-1,0,1];
 const projectLobe=` vec4 c=modelViewMatrix*vec4(center,1.);float z=max(.03,-c.z);
@@ -217,11 +218,18 @@ function* strokeBatches(owned){
     const owners=new Map();
     for(const r of records){if(r.hidden)continue;const key=r.owner||obj;if(!owners.has(key))owners.set(key,[]);owners.get(key).push(r);}
     for(const [owner,owned] of owners)for(const rows of strokeBatches(owned)){
-     const row=rows[0],m=row.mark,sweep=geometry(rows,materials);
+     const row=rows[0],m=row.mark;
+     // Reserve one display-only lower bill in the placed bird's own batch.
+     // Its hinge follows the edited mark and the placed body's physics pose.
+     const bill=view.birdCalls&&view.mode==='world'&&birdSounds.has(asset.fauna?.speciesId)
+      ?rows.findIndex(r=>r.mark.id==='bill'&&r.mark.kind==='ribbon'):-1;
+     const jaw=bill<0?null:rows[bill].mark;
+     const sweep=geometry(jaw?[...rows,{mark:{...jaw,length:jaw.length*.94,width:jaw.width*.74}}]:rows,materials);
+     sweep.instanceCount=rows.length;
      const proxy=['analytic','volume'].includes(m.section)?curveProxy(m,materials.get(m.materialId),this.material.uniforms,this.lighting):null;
      proxy?.update(row.points);
      const mesh=new T.Mesh(proxy?.geometry??sweep,proxy?.shader??this.material);mesh.matrixAutoUpdate=false;
-     this.batches.push({mesh,sweep,proxy,owner,rows,id,part:p,assetId:asset.id});this.scene.add(mesh);
+     this.batches.push({mesh,sweep,proxy,owner,rows,bill,id,part:p,assetId:asset.id});this.scene.add(mesh);
     }
    }
   }
@@ -246,7 +254,16 @@ function* strokeBatches(owned){
     continue;
    }
    const attr=mesh.geometry.attributes.swing;let dirty=false;
-   for(let i=0;i<rows.length;i++){const v=Math.fround(rows[i].angle||0);if(attr.array[i]!==v){attr.array[i]=v;dirty=true;}}
+   const gape=b.bill>=0&&!rows[b.bill].fallen&&!rows[b.bill].detached?view.birdCalls.placedGape(id):0;
+   for(let i=0;i<rows.length;i++){
+    const v=Math.fround((rows[i].angle||0)+(i===b.bill ? .105*gape : 0));
+    if(attr.array[i]!==v){attr.array[i]=v;dirty=true;}
+   }
+   if(b.bill>=0){
+    sweep.instanceCount=rows.length+Number(gape>0);
+    const lower=Math.fround((rows[b.bill].angle||0)-.49*gape);
+    if(attr.array[rows.length]!==lower){attr.array[rows.length]=lower;dirty=true;}
+   }
    if(dirty)attr.needsUpdate=true;
   }
  }

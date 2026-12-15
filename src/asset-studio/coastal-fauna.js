@@ -2522,7 +2522,7 @@ function flightFeathers(out, a, dens, wx, wy, wz, tx, ty, tz, fx, fz, chord) {
 
 const birdPrimitives={ellipsoid:pushEllipsoid,span:pushSpanEllipsoid,segment:pushSegment,foot:webbedFoot,primaries:flightFeathers};
 
-export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null, record = null, detailDistance = 1, focalPixels = 0) {
+export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null, record = null, detailDistance = 1, focalPixels = 0, calls = null) {
  out.length = 0;
  if (!sim?.agents?.length && !sim?.carcasses?.length && !sim?.sectorRecords?.size) return out;
  const maxD2 = maxDist * maxDist;
@@ -2621,7 +2621,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const size=Math.max(.01,dimensions.len||0,dimensions.width||0,dimensions.wingSpan||0,dimensions.height||0);
   const sourceDistance=focalPixels?dist*150/(focalPixels*size):dist/detailDistance;
   if(rawA.fishSpine)resolveFishSpine(rawA.fishSpine);
-  drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact,dimensions);
+  drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact,dimensions,calls);
   let position=a;
   if(interpolate){
    const x=(rawA.prevSimX-a.x)*lag,y=(rawA.prevSimY-a.y)*lag,z=(rawA.prevSimZ-a.z)*lag;
@@ -2636,7 +2636,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  return out;
 }
 
-function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,dimensions){
+function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,dimensions,calls){
   const cosY = Math.cos(a.yaw), sinY = Math.sin(a.yaw);
   const fx = cosY, fz = sinY;
   const lx = -sinY, lz = cosY;
@@ -2843,7 +2843,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
 
   if (shorebirdForms[a.speciesId]) {
    const firstLobe=out.length;
-   renderShorebird(a,out,birdPrimitives,dens,detailFull,detailMid,featherDetail,dimensions);
+   renderShorebird(a,out,birdPrimitives,dens,detailFull,detailMid,featherDetail,dimensions,calls?.gape(a));
    joinBodySkin(out,firstLobe,a,true,true,dimensions);
    // Match the prop/terrain correction on the draw pose only. Feet and shadow
    // travel with the perch; camera-dependent ground LOD never enters the IK.
@@ -3667,19 +3667,21 @@ export class CoastalFaunaView {
   const focalPixels=this.view.beachDetail&&pos?pixelScale(this.view,camera):0;
   const water=focalPixels?waterDetail(this.view,pos):null;
   const decisions=clock?.decisions;
+  const calls=this.view.birdCalls;
+  calls?.sample();
   if(decisions?.ready&&pos){
    // A worker may publish several poses together. Interpolate each new pose
    // once. Reuse the uploaded instances while waiting for the next one.
    const now=performance.now();
    this.sim.poseLag=Math.max(0,1-(now-decisions.publishedAt)/(1000*clock.wildlifeStride/120))||0;
    const q=camera.quaternion,bed=this.groundContact;
-   const key=[this.sim.time,this.sim.poseLag,decisions.epoch,pos.x,pos.y,pos.z,q?.x,q?.y,q?.z,q?.w,
+   const key=[this.sim.time,this.sim.poseLag,decisions.epoch,calls?.revision,pos.x,pos.y,pos.z,q?.x,q?.y,q?.z,q?.w,
     this.maxDist,focalPixels,this.view.beachDetail.compactMidrange,water?.under,water?.level,bed?.editVersion,bed?.windVersion];
    if(now-this.modelBuiltAt<120&&this.modelKey?.every((value,i)=>value===key[i]))return;
    this.modelKey=key;this.modelBuiltAt=now;
   }else this.modelKey=null;
   this.hover.reset();
-  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,1,focalPixels);
+  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,1,focalPixels,calls);
 
   // Keep the full pose for contact and hover. Only compact the drawing stream.
   const drawRows=focalPixels?reduceActors(this.ellipsoids,this.hover.owners,pos,

@@ -59,6 +59,7 @@ import {asset,part,stamp,material,clone,uid,addStudioPresets,validateLibrary,His
 import {motionSound,handlingSound} from './sound-contacts.js';
 import {heldMass} from './sound-work.js';
 import {StudioSound} from './studio-sound.js';
+import {BirdCalls} from './bird-gape.js';
 import {StudioPhysics} from './physics.js';
 import {jointDefaults,recordForceKey,sampleForces} from './physics-data.js';
 import {LibraryStore} from './storage.js';
@@ -222,6 +223,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  });
  const sea=new WindSea(),sand=new WindSand(),authoredWater=new AuthoredWaveContacts();
  let sandTime=0,ecoCycleMode='manual',weatherMode='steady',autoEngagedWeather=false,baseSeaLevelOffset=0,baseClimateSnap=null,baseWindSnap=null,ecoDayCarry=0,lastAtmSyncMs=0,lastSeaWindMs=0,lastSeaWindSpd=-1,lastSeaWindHdg=999,lastSeaWindTurb=-1;
+ if(live)view.birdCalls=new BirdCalls();
  const sound=new StudioSound(view,test.roomLayout);
  const clock=view.studioClock=new StudioClock(performance.now());
  const lightning=view.stormElectricity?lightningControls(view,$,clock):null;

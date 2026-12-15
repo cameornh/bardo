@@ -82,8 +82,9 @@ export function spatialVoice(ctx,bus,buffer,ear,source,path,level,rate=1,room=nu
    const send=ctx.createGain();send.gain.value=SOURCE_RADIUS/DIRECT_LEVEL_AT_1M*room.sendLevel(source);
    direct.delay.connect(send).connect(room.input);nodes.push(send);
   }
+  const started=ctx.currentTime;
   player.start();
-  return {duration:buffer.duration/rate+tail,
+  return {started,duration:buffer.duration/rate+tail,
    track(ear,route){
     const t=ctx.currentTime;
     smooth(direct.filter.frequency,route.cutoff,t,.07);
@@ -294,7 +295,7 @@ export class StudioSound{
   }
   return buffer;
  }
- play(kind,point,material={},level=.5,size=.4,variation,other,event){
+ play(kind,point,material={},level=.5,size=.4,variation,other,event,bird){
   if(!this.active||!point||!(level>(event?.movementReach||kind==='wingbeat'?0:.008)))return;
   const ctx=this.ctx,now=ctx.currentTime;
   const key=event?.key??kind;
@@ -362,14 +363,25 @@ export class StudioSound{
   this.heard[kind]=(this.heard[kind]??0)+1;
   const caller=insectSounds.has(kind)?point:null;
   if(caller)singingInsects.add(caller);
+  const closeBill=bird&&this.view.birdCalls?.start(bird,buffer,ctx,audio.started,pitch);
   const voice={source,priority,caller,arrived,owners:event?.owners,hasEchoes:path.echoes.length>0,track:(listener,route)=>{
    audio.track(listener,route);
    if(bubbles)bubbles.track(listener,this.acoustics.transport(listener,submerged,event.owners));
   },stop:()=>{
    if(caller)singingInsects.delete(caller);
+   closeBill?.();
    clearTimeout(voice.timer);audio.stop();bubbles?.stop();this.voices.delete(voice);
   }};
-  this.voices.add(voice);voice.timer=setTimeout(voice.stop,(Math.max(audio.duration,bubbles?.duration??0)+.10)*1000);
+  this.voices.add(voice);
+  const duration=Math.max(audio.duration,bubbles?.duration??0)+.10;
+  // Suspension freezes both the jaw and the source. A wall-clock timeout
+  // during a long pause must not cut off the rest of a gull call.
+  const finishCall=()=>{
+   const left=audio.started+duration-ctx.currentTime;
+   if(left>.001)voice.timer=setTimeout(finishCall,Math.max(100,left*1000));
+   else voice.stop();
+  };
+  voice.timer=setTimeout(closeBill?finishCall:voice.stop,duration*1000);
   return path;
  }
  updateListener(){
@@ -638,7 +650,7 @@ export class StudioSound{
    const beak=new Vector3(selected.x,selected.y+.32*(selected.height??0),selected.z);
    const distance=ear.distanceTo(beak);
    const audible=1/(1+gust*distance/(phrase.startsWith('sanderling')?6:18));
-   this.play(phrase,beak,{},level*audible,selected.len,voice);
+   this.play(phrase,beak,{},level*audible,selected.len,voice,undefined,undefined,selected);
    this.phraseTimes.set(phrase,t+3+gust*(8+3*this.random()));
    this.birdVoices.set(selected,{call:phrase,time:t,until:t+(selected.downy?5:12)+4*(1+this.random())});
   }
