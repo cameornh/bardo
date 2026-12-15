@@ -2,8 +2,8 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#edf0e9;color:#172a28;font:15px system-ui}main{max-width:1100px;margin:0 auto;padding:18px}header,nav{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:10px}label{display:flex;align-items:center;gap:6px}button,select{font:inherit;padding:5px 9px}canvas{width:100%;height:min(60vh,600px);display:block;background:#263739;touch-action:none}output{display:block;font-variant-numeric:tabular-nums;margin:9px 0}a{color:#155b5c}p{margin:10px 0}
 </style></head><body><main>
-<header><label>Fixture <select id="kind"></select></label><button id="excite"></button><button id="pause">Pause</button><button id="reset">Reset</button><label id="contact">Contact friction <input id="friction" type="range" min="0" max="1.2" step=".05" value=".5"><span id="mu"></span></label></header>
+<header><label>Fixture <select id="kind"></select></label><button id="excite"></button><button id="crumple" hidden>Crumple and release</button><button id="pause">Pause</button><button id="reset">Reset</button><label id="contact">Contact friction <input id="friction" type="range" min="0" max="1.2" step=".05" value=".5"><span id="mu"></span></label></header>
 <canvas aria-label="Orbitable deformable material fixture"></canvas><output id="status"></output>
-<nav><button id="audit">Check strain on GPU</button><span id="audit-status"></span></nav>
+<nav><button id="audit">Check strain on GPU</button><span id="audit-status"></span><button id="outline" hidden>Check sheet silhouette</button><output id="outline-result"></output></nav>
 <nav><a id="beach" href="./studio-material-beach.html">Try this fixture on Shell Island Beach</a><a href="/?scene=asset-studio">Draw a curve in Asset Studio</a><a href="./studio-rod-beach.html">Measure Shell Island at 200% LOD</a></nav>
 </main><script type="module" src="./studio-drawn-rods.js"></script></body></html>

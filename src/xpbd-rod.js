@@ -20,7 +20,7 @@ function logRotation(quat,out){
 }
 export class XpbdRod {
   constructor({points,radius=.012,lineDensity=.12,pins=[],clampFrames=[],endMass=0,
-    endRadius=radius,selfContact=false,stretch=1e-6,bend=.12,twist=.2,damping=2,friction=.45,radii,flexibility}){
+    endRadius=radius,selfContact=false,extensionLimit=null,stretch=1e-6,bend=.12,twist=.2,damping=2,friction=.45,radii,flexibility}){
     if(points.length<2||!points.every(p=>p.length>=3&&p.slice(0,3).every(Number.isFinite)))throw Error('Rod needs at least two finite points');
     if(![radius,lineDensity,endRadius].every(x=>Number.isFinite(x)&&x>0)||![stretch,bend,twist,damping,friction,endMass].every(x=>Number.isFinite(x)&&x>=0))throw Error('Invalid rod material');
     this.p=points.map(p=>v().fromArray(p));this.prev=this.p.map(p=>p.clone());this.vel=this.p.map(v);
@@ -48,10 +48,19 @@ export class XpbdRod {
     this.w=this.mass.map(m=>1/m);
     for(const i of pins){if(!Number.isInteger(i)||this.w[i]===undefined)throw Error('Invalid rod pin');this.w[i]=0;}
     for(const i of clampFrames){if(!Number.isInteger(i)||!this.edges[i])throw Error('Invalid rod frame clamp');this.edges[i].iw=0;}
+    if(extensionLimit!==null){
+      if(!Number.isFinite(extensionLimit)||extensionLimit<0)throw Error('Invalid rod extension limit');
+      this.extensionLimit=extensionLimit;
+      this.tension=this.edges.map(()=>({axis:v(),lower:0,pivot:1,rhs:0,change:0,active:false}));
+    }
     this.bounds={min:v(),max:v()};this.refreshBounds();
   }
   begin(dt,gravity){
     this.prepare?.(this,dt);
+    for(const tie of this.ties??[])tie.lambda=0;
+    if(this.grab){
+      this.grab.lambda??=v();this.grab.lambda.set(0,0,0);
+    }
     const atten=Math.exp(-this.damping*dt);
     for(let i=0;i<this.p.length;i++){
       this.prev[i].copy(this.p[i]);
@@ -93,6 +102,52 @@ export class XpbdRod {
         a.addScaledVector(axes[c],-wa*step);b.addScaledVector(axes[c],wb*step);rotate(e.frame,g,e.iw*step);
       }
     }
+  }
+  tie(a,b,rest,compliance=1e-7){
+    if(!Number.isInteger(a)||!Number.isInteger(b)||!this.p[a]||!this.p[b]||a===b||!(rest>=0&&compliance>=0))throw Error('Invalid rod tie');
+    (this.ties??=[]).push({a,b,rest,compliance,lambda:0});
+  }
+  solveTies(dt){
+    for(const t of this.ties){
+      const a=this.p[t.a],b=this.p[t.b],w=this.w[t.a]+this.w[t.b],alpha=t.compliance/(dt*dt);
+      d.subVectors(b,a);const len=d.length();if(len<1e-10||!w)continue;
+      const l=(t.rest-len-alpha*t.lambda)/(w+alpha);t.lambda+=l;
+      a.addScaledVector(d,-l*this.w[t.a]/len);b.addScaledVector(d,l*this.w[t.b]/len);
+    }
+  }
+  // Once its slack is exhausted a braided cord resists further extension.
+  // Solve adjoining taut segments together, so a hand load travels beyond
+  // the nearest particle within one iteration. Slack segments carry no load.
+  limitExtension(){
+    const rows=this.tension;
+    for(let i=0;i<rows.length;i++){
+      const r=rows[i],prev=rows[i-1],a=this.p[i],b=this.p[i+1],wa=this.w[i],wb=this.w[i+1];
+      r.axis.subVectors(b,a);const len=r.axis.length(),excess=len-this.edges[i].len*(1+this.extensionLimit);
+      r.active=excess>0&&wa+wb>0;r.lower=0;r.change=0;
+      if(!r.active)continue;
+      r.axis.divideScalar(len);r.pivot=wa+wb;r.rhs=-excess;
+      if(prev?.active){
+        r.lower=-wa*r.axis.dot(prev.axis);
+        const ratio=r.lower/prev.pivot;r.pivot=Math.max(1e-10,r.pivot-ratio*r.lower);r.rhs-=ratio*prev.rhs;
+      }
+    }
+    for(let i=rows.length-1;i>=0;i--){
+      const r=rows[i];if(!r.active)continue;
+      const next=rows[i+1];r.change=Math.min(0,(r.rhs-(next?next.lower*next.change:0))/r.pivot);
+    }
+    for(let i=0;i<rows.length;i++){
+      const r=rows[i];if(!r.active)continue;
+      this.p[i].addScaledVector(r.axis,-r.change*this.w[i]);this.p[i+1].addScaledVector(r.axis,r.change*this.w[i+1]);
+    }
+  }
+  solveGrab(dt){
+    const {index,target,lambda}=this.grab,w=this.w[index];
+    if(!w)return;
+    const alpha=(this.grab.compliance??.004)/(dt*dt);
+    d.subVectors(target,this.p[index]).addScaledVector(lambda,-alpha).divideScalar(w+alpha);
+    const maxImpulse=(this.grab.maxForce??8)*dt*dt;
+    g.copy(lambda).add(d).clampLength(0,maxImpulse);d.subVectors(g,lambda);
+    this.p[index].addScaledVector(d,w);lambda.copy(g);
   }
   // The torsion constraints share only adjacent frames. Solve that tridiagonal
   // XPBD system together so a stiff double-ended cord distributes an imposed
@@ -175,7 +230,7 @@ export class RodWorld {
       for(const r of this.rods)r.begin(step,this.gravity);
       const rods=[...this.rods];
       for(let k=0;k<this.iterations;k++){
-        for(const r of rods){r.solve(step,!!(k%2));r.refreshBounds();}
+        for(const r of rods){r.solve(step,!!(k%2));if(r.ties)r.solveTies(step);if(r.grab)r.solveGrab(step);if(r.tension)r.limitExtension();r.refreshBounds();}
         for(const r of rods)if(r.selfContact){
           for(let i=2;i<r.edges.length;i++)for(let j=0;j<i-1;j++){
             if(r.arc[i]-r.arc[j+1]<=r.edges[i].r+r.edges[j].r)continue;
@@ -189,6 +244,10 @@ export class RodWorld {
           if(ra.endRadius>ra.edges.at(-1).r)for(let j=0;j<rb.edges.length;j++)contact(ra,ra.edges.length-1,rb,j,this,true);
           if(rb.endRadius>rb.edges.at(-1).r)for(let i=0;i<ra.edges.length;i++)contact(rb,rb.edges.length-1,ra,i,this,true);
         }
+        if(this.rigidContacts)for(const r of rods){
+          if(k===0||k===this.iterations-1||r.grab)this.rigidContacts.project(r,step,k===0);
+        }
+        if(k===this.iterations-1)for(const r of rods)if(r.tension)r.limitExtension();
         if(this.floor&&k===this.iterations-1)for(const r of rods)for(let i=0;i<r.p.length;i++){
           if(!r.w[i])continue;
           const p=r.p[i],height=this.floor(p.x,p.z)+(i===r.edges.length?Math.max(r.endRadius,r.edges[i-1].r):r.edges[i].r);

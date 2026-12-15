@@ -57,7 +57,7 @@ void main(){
  vec2 offset=2.6*(u*sqrt(max(.1,halfTrace+delta))*position.x+v*sqrt(max(.1,halfTrace-delta))*position.y);vec4 clip=projectionMatrix*c;clip.xy+=offset*2./viewport*clip.w;if(c.z>-.03)clip=vec4(2.,2.,2.,1.);gl_Position=clip;
  footprint=position.xy*2.6;vNormal=normalize(mat3(cameraWorld)*normalMatrix*n);vColor=tint;vProps=properties;vRadius=radius;vWorld=(modelMatrix*vec4(center,1.)).xyz;
 }`;
-const LIGHTING=`
+export const studioSurfaceLighting=`
 ${retroGLSL}
 uniform vec3 environment[9],sunDirection,sunColor;
 ${SHADOW_GLSL}
@@ -139,6 +139,7 @@ vec3 emissionHue(vec3 mapped,vec3 tint,float emission){
 }
 vec3 shade(vec3 base,vec3 n,vec3 p,vec4 prop){return shadeLit(base,n,p,prop,sampleSunShadow(p,n));}
 `;
+const LIGHTING=studioSurfaceLighting;
 const FRAGMENT=`varying vec2 footprint;varying vec3 vNormal;varying vec3 vColor;varying vec3 vWorld;varying vec4 vProps;varying float vRadius;${LIGHTING}
 uniform vec2 viewport;uniform mat4 projectionMatrix;
 void main(){vec3 v=normalize(cameraPosition-vWorld);if(vWorld.y<0.||dot(vNormal,v)<.015)discard;float weight=exp(-.5*dot(footprint,footprint));if(weight<.06)discard;float coverage=smoothstep(.06,.3,weight);vec3 centerView=(viewMatrix*vec4(vWorld,1.)).xyz;vec3 ray=normalize(vec3((gl_FragCoord.xy/viewport*2.-1.)/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.));vec3 nv=mat3(viewMatrix)*vNormal;float t=dot(nv,centerView)/dot(nv,ray);t=clamp(t,length(centerView)-vRadius,length(centerView)+vRadius);t-=vRadius*4.;vec4 clip=projectionMatrix*vec4(ray*t,1.);gl_FragDepth=clip.z/clip.w*.5+.5;

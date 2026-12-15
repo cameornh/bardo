@@ -42,4 +42,33 @@ There was one matched run per configuration on this machine. Small FPS gains and
 
 ## Scope
 
-This is a discrete, finite-iteration material model. Friction and restitution are simulation parameters. Rod contact is discrete and currently covers other rods, explicit tip weights and terrain. Arbitrary Rapier meshes, two-way forces at kinematic root mounts, closed-loop welds and high-speed swept contacts are open work. Rod endpoints can be pinned to the same location, but that alone does not create a welded closed rod. Slime uses one closed shell with volume conservation and floor restitution. It can squash and rebound. Splitting, merging and viscous flow need a different topology model. Paper and foil use plastic crease angles, with no tearing or metal fatigue model.
+This is a discrete, finite-iteration material model. Friction and restitution are simulation parameters. Rod contact is discrete and covers rods, explicit tip weights, terrain and rigid colliders. Two-way forces at kinematic root mounts, welded material frames across closed loops and high-speed swept contact remain open. Rod endpoints can be pinned to the same location, but that alone does not create a welded closed rod. Slime uses one closed shell with volume conservation and floor restitution. It can squash and rebound. Splitting, merging and viscous flow need a different topology model. Paper and foil use plastic crease angles, with no tearing or metal fatigue model.
+
+## Loose driftwood and crumpled sheets
+
+[Grab the weighted cord or driftwood in the beach](../../tests/studio-material-beach.html?fixture=cord). The fork has six compound capsule colliders, a mass of about 0.80 kg, and rests on the surveyed sand. One turn of the cord passes underneath the fork. The **Hitch riding turn** control joins two points of the cord with a distance constraint. Clear it to see how an open wrap can slip free. Grab a bend in the wrap to move the wood immediately, or take up the slack by pulling the 65 g weight. The [supported branch](../../tests/studio-material-beach.html?fixture=branch) is also available.
+
+Registered rods and authored XPBD curves query nearby Rapier colliders in world space. A capsule covers the entire segment, including contacts between nodes, and a sphere represents the weight. The contact transfers equal and opposite impulses with friction at the contact point and includes the rigid body's rotational inertia. Sensors are excluded. Root mounts on authored curves still follow their parent pose. The braided test cord stiffens in tension and the hand uses a compliant, force-limited grip. Contact is discrete. A fast or unusually hard pull can produce transient stretch and slip.
+
+The [material bench](../../tests/studio-drawn-rods.html?fixture=paper) includes separate fold and crumple actions. Crumpling gathers four sheet corners at staggered heights, applies sheet self-contact, and releases the corners. Paper and foil retain different rest angles. The fabric is suspended from two corners. Hair and fur use 16 long guides and 28 short guides with tapered follower fibres. The CPU simulates the guides and the GPU draws the bundle.
+
+Paper, foil and fabric splats now stop at the deformed triangle boundary and write surface depth. **Check sheet silhouette** compares the GPU coverage with a triangle rendering at the same pose and camera. The beach uses its live sunlight, spherical-harmonic environment, camera light, local lights, surface shadows and depth for the deformables. The folded sheet and simulated centerlines also supply geometry for the beach's shadow maps.
+
+A pointer test in the playing beach moved a bend in the cord 15.5 cm when the wood was dragged. Dragging that bend moved the wood's center 29.1 cm. The beach camera lamp raised average luminance on 14,979 isolated fixture pixels from 15.4 to 77.3 on an 8-bit scale. Two runs at three camera angles for each fold and crumple produced 348,509 reference sheet pixels across 24 captures. The Gaussian render missed three pixels and drew nine additional boundary pixels, with at most one outside in any view.
+
+A live depth-buffer comparison looked inland across the cord into vegetation. All 3,721 sampled overlap pixels kept the nearer rig depth. Translating the frozen geometry offshore put the actual ocean behind it and then partly in front of it. All 20,923 pixels in the above-water placement kept the rig depth. In the partially submerged placement, 11,364 pixels kept the nearer rig depth and 9,550 kept the nearer water surface. The check compared depth before painterly postprocessing.
+
+### Contact performance at 200% LOD
+
+The same four cameras, seed, run durations and 85% resolution sampled the playing beach at 807 × 498. The loaded scene added the 29-segment cord, its 65 g tip, the loose compound fork and the curling vine at one location. These four camera runs measure the additional simulation work. The close-up below also measures drawing and shadows. The final matched run used hardware-accelerated headless Chrome with ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 560X, Unspecified Version).
+
+| View | Beach FPS | With contact FPS | With contact p95 frame (ms) | Beach / with contact physics |
+| --- | ---: | ---: | ---: | ---: |
+| Wildlife | 30.0 | 29.7 | 44.6 | 1.003× / 0.995× |
+| Foredune | 21.3 | 21.6 | 56.8 | 1.000× / 1.000× |
+| Swale | 23.3 | 23.5 | 51.9 | 1.000× / 1.000× |
+| Nearshore | 32.7 | 32.6 | 40.3 | 1.000× / 0.998× |
+
+In the close-up at 697 × 473, the same cord and fork kept simulating throughout. Hidden geometry measured 59.9 FPS, 23.0 ms p95 and 0.999× physics. Showing geometry and shadows measured 60.1 FPS, 24.8 ms p95 and 0.998× physics. The cloth and groom fixtures have different cost profiles and were outside this four-view measurement.
+
+The final **foreground-window close-up**, at 697 × 474, measured **40.9 FPS hidden** and **42.2 FPS visible**. The respective p95 frame times were 38.3 and 37.9 ms, with 0.999× and 1.000× physics. An earlier foreground sample before caching collider bounds and inverse mass measured 25.7 FPS visible, 116.6 ms p95 and 0.956× physics. Each row is one 7.5-second sample. Small FPS differences between hidden and visible runs fall within the observed variation.

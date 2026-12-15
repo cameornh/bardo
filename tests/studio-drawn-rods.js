@@ -1,3 +1,4 @@
+import {compareSheetOutline} from '../src/experiments/sheet-silhouette.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RodMaterialStudy,studyNames} from '../src/experiments/rod-material-study.js';
@@ -11,7 +12,7 @@ renderer.setClearColor(0x263739);
 const backdrop=new T.Scene(),grid=new T.GridHelper(4,20,0x607774,0x415554);backdrop.add(grid);
 renderer.autoClear=false;
 let study,paused=false,debt=0,previous=0;
-const action={vine:'Twist tip 90°',cord:'Pull weight',spring:'Pull spring',paper:'Fold and release',foil:'Fold and release',slime:'Bounce'};
+const action={vine:'Twist tip 90°',cord:'Pull weight',spring:'Pull spring',paper:'Fold and release',foil:'Fold and release',slime:'Bounce',fabric:'Lift fabric',hair:'Sweep hair',fur:'Brush fur'};
 for(const [id,name] of Object.entries(studyNames))el('kind').add(new Option(name,id));
 const initial=new URL(location.href).searchParams.get('fixture');
 el('kind').value=Object.hasOwn(studyNames,initial)?initial:'vine';
@@ -19,11 +20,12 @@ function reset(){
   const k=el('kind').value;
   el('beach').href='./studio-material-beach.html?fixture='+k;
   study=new RodMaterialStudy(k,{friction:+el('friction').value});debt=0;
-  el('excite').textContent=action[k];el('contact').style.display=k==='cord'?'flex':'none';el('mu').textContent=el('friction').value;
-  const y=k==='slime'?.52:k==='cord'?.9:k==='spring'?1:1.04;
-  controls.target.set(0,y,k==='vine'?.2:0);camera.position.set(.95,y+.53,1.66);controls.update();
+  el('outline').hidden=el('crumple').hidden=!study.body?.folds;el('outline-result').textContent='';el('excite').textContent=action[k];el('contact').style.display=k==='cord'?'flex':'none';el('mu').textContent=el('friction').value;
+  const y=k==='slime'?.52:k==='cord'?.9:k==='spring'?1:k==='fur'?1.3:k==='fabric'?.85:1.04;
+  controls.target.set(0,y,k==='vine'?.2:0);const zoom=k==='fur'?.52:k==='hair'?.74:.9;camera.position.set(.95*zoom,y+.53*zoom,1.66*zoom);controls.update();
 }
 el('kind').onchange=el('reset').onclick=reset;el('friction').oninput=reset;el('excite').onclick=()=>study.excite();
+el('crumple').onclick=()=>study.crumple();
 el('pause').onclick=()=>{paused=!paused;debt=0;el('pause').textContent=paused?'Resume':'Pause';};
 reset();
 function frame(stamp){
@@ -54,3 +56,10 @@ export async function audit(){
   return result;
 }
 el('audit').onclick=async()=>{el('audit').disabled=true;try{await audit();}catch(e){el('audit-status').textContent=e.message;}finally{el('audit').disabled=false;}};
+
+el('outline').onclick=()=>{
+  updateMaterialDisplay(splats,camera,study);
+  const sample=compareSheetOutline(renderer,camera,splats,study),out=el('outline-result');
+  out.dataset.sample=JSON.stringify(sample);
+  out.textContent=sample.outside+' pixels outside · '+sample.missing+' missing of '+sample.area+' sheet pixels';
+};

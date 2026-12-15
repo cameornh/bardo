@@ -336,6 +336,7 @@ export class DuneContacts{
   };
   for(const node of sim.cuts?.nodes.values()||[])mark(node,L/n+.01);
   for(const r of sim.bodies.values())mark(r.body.translation(),Math.min(L,1+r.probeRadius));
+  if(sim.freeRodProps)for(const body of sim.freeRodProps)mark(body.translation(),1);
   for(const c of sim.chunks?.values()||[])mark(c.body.translation(),1);
   for(const g of sim.matter.parts.values())if(g.capillary||!sim.sandTerrain||g.material.id!==sim.groundMaterial.id)for(const p of g.packets)if(p.body)mark(p.position,p.radius+.5,!p.resting||!p.body.isSleeping());
   const sand=sim.sand,R=sim.R,scale={x:L,y:1,z:L};

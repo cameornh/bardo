@@ -1,3 +1,5 @@
+import {driftwoodRig} from './driftwood-rig.js';
+import {Vector3} from 'three';
 // Descriptors are also accepted by StudioPhysics.addRod and by the live curve solver.
 export function curlingVine(){
   const points=Array.from({length:19},(_,i)=>{
@@ -20,20 +22,19 @@ export function coilSpring(){
     pins:[0],clampFrames:[0],selfContact:true,radius:.014,endRadius:.033,lineDensity:.22,endMass:.025,bend:.013,twist:.018,stretch:1e-7,damping:1.1};
 }
 export function installRodLoad(physics){
-  const {branch,cord}=loadedCord();
-  const sources=[curlingVine(),branch,cord];
-  // Fixed world-space rigs share the beach clock independent of the transect.
   const x=3,z=-29,y=physics.sandTerrain?.height(x,z)??0;
-  const rods=sources.map((s,i)=>physics.addRod({...s,points:s.points.map(p=>[p[0]+x+(i===0?-1:0),p[1]+y,p[2]+z])}));
-  return {rods,remove(){for(const r of rods)physics.removeRod(r);}};
+  const rig=driftwoodRig(physics,new Vector3(x,y,z)),vine=curlingVine();
+  const rod=physics.addRod({...vine,points:vine.points.map(p=>[p[0]+x-1,p[1]+y,p[2]+z])});
+  return {rods:[rig.rod,rod],rig,remove(){rig.remove();physics.removeRod(rod);}};
 }
 
-export function foldingSheet(material){
+export function foldingSheet(material,side=5){
   const positions=[],triangles=[],pins=[];
-  for(let y=0;y<5;y++)for(let x=0;x<5;x++){
-    positions.push((x-2)*.13,1.05,(y-2)*.135);
-    if(x<=2)pins.push(y*5+x);
-    if(x>0&&y>0){const a=y*5+x;triangles.push(a-6,a-1,a,a-6,a,a-5);}
+  const mid=(side-1)/2;
+  for(let y=0;y<side;y++)for(let x=0;x<side;x++){
+    positions.push((x-mid)*.26/mid,1.05,(y-mid)*.27/mid);
+    if(x<=mid)pins.push(y*side+x);
+    if(x>0&&y>0){const a=y*side+x;triangles.push(a-side-1,a-1,a,a-side-1,a,a-side);}
   }
   return {positions,triangles,pins,material};
 }

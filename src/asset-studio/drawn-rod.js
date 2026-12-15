@@ -21,6 +21,7 @@ function attach(h,world){
     stretch:1/Math.max(1000,h.paint.youngModulus*Math.PI*radius**2),
     bend:flex/Math.max(.002,h.paint.youngModulus*Math.PI*radius**4/4),
     twist:flex/Math.max(.002,h.paint.youngModulus*Math.PI*radius**4/5)});
+  rod.mountBody=h.owner.body?.handle;
   const mountRotation=new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(frame));
   const localRoot=mountRotation.clone().invert().multiply(rod.edges[0].frame);
   // Track the same side of each cross-section as the original swept stroke.

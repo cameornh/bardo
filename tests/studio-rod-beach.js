@@ -38,7 +38,7 @@ async function runBeach(){
       const gaps=times.slice(1).map((x,i)=>x-times[i]).sort((a,b)=>a-b);
       const row={trial,view:key,fps:frames.length/elapsed,p95ms:gaps[Math.ceil(.95*gaps.length)-1],
         physics:(physics.time-clock)/elapsed,rodSpeed:rig?((physics.paintedHinges.rodWorld.ticks-ticks)/physics.paintedHinges.rodWorld.hz)/elapsed:null,
-        width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,gpu:dbg?gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)};
+        rigidContacts:rig?physics.paintedHinges.rodWorld.rigidContacts?.count:0,width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,gpu:dbg?gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)};
       frames=null;rows.push(row);parent.postMessage({row},location.origin);
     }
     if(rig?.rods.some(r=>!Number.isFinite(r.maxStrain())))throw Error('Non-finite rod pose');

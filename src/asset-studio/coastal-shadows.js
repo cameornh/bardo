@@ -472,6 +472,7 @@ export class CoastalShadowSystem {
     }
   }
   view.paintView?.drawShadows?.(renderer, shadowCamera);
+  if(view.deformableCasters?.visible)renderer.render(view.deformableCasters,shadowCamera);
 
   if (view.garden) {
    view.garden.reeds?.drawShadows?.(renderer, shadowCamera, maxDistWorld);
