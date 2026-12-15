@@ -16,7 +16,7 @@ export function field(nx=320,nz=240){
  // discharges, suspended solids. History = compaction, wash line, net
  // offshore exchange, drainage + evaporation. Compaction lowers the bed
  // without exporting any grains.
- return {nx,nz,w:nx*DX,d:nz*DX,soil:rgba(),water:rgba(),history:rgba(),flux:rgba(),edit:new Float32Array(n)};
+ return {nx,nz,w:nx*DX,d:nz*DX,soil:rgba(),water:rgba(),history:rgba(),flux:rgba(),impact:rgba(),diagonal:new Float32Array(2*n),moisture:new Float32Array(n),edit:new Float32Array(n)};
 }
 export const px=(f,i)=>(i+.5-f.nx/2)*DX;
 export const pz=(f,j)=>(j+.5-f.nz/2)*DX;
@@ -26,10 +26,22 @@ export function sample(f,data,x,z,channel=0){
  return mix(mix(data[k],data[k+4],u-i),mix(data[l],data[l+4],u-i),v-j);
 }
 export const strand=x=>.25*Math.sin(1.63*x+.7)+.1*Math.sin(3.7*x)+.04*Math.cos(x*8.1)+.04*Math.sin(13*x);
+// Nonperiodic, smooth swash contours. The grain sorting bands and relief
+// share the same meandering shore but have different run-up histories.
+function terrainNoise(x,z){
+ const i=Math.floor(x),j=Math.floor(z),u=smooth(0,1,x-i),v=smooth(0,1,z-j);
+ const point=(a,b)=>{
+  let q=Math.imul(a,374761393)+Math.imul(b,668265263);
+  q=Math.imul(q^(q>>>13),1274126177);
+  return ((q^(q>>>16))>>>0)/4294967296-.5;
+ };
+ return mix(mix(point(i,j),point(i+1,j),u),mix(point(i,j+1),point(i+1,j+1),u),v);
+}
 export function profile(x,z){
  const r=z-strand(x)*.65;
+ const wind=terrainNoise(x*.94,z*.72),ripples=terrainNoise(x*2.36,r*6+wind*2.8);
  return .093*r+.015*Math.sin(x*2+z*2.7)+.008*Math.cos(5*z-2.3*x)+.004*Math.cos(x*8+z*11)
-  +.013*Math.cos(4*r+.8*Math.sin(x*3))+.006*Math.sin(z*26+3*Math.sin(1.4*x)+x)*smooth(1,2,z);
+  +.013*Math.cos(4*r+.8*Math.sin(x*3))+(.022*wind+.009*ripples+.003*terrainNoise(x*3,r*11+2*ripples))*smooth(1.32,2.42,z);
 }
 export function makeRocks(){
  return [[-1.48,.12,.53],[1.38,-.66,.425],[.7,1.33,.225],[-3.69,-.87,.34],[2.92,.34,.27]].map(([x,z,r],id)=>
@@ -44,9 +56,12 @@ export function seed(f){
   const oldWash=1-smooth(1.68,1.78,r+.12*Math.sin(4*x+z*2)+rng()*.05);
   // Traces of previous run-up. Active swash erases these and writes new
   // traces to the same field as each subsequent wave retreats.
-  const limit=r+.13*Math.sin(4*x+z*2)+.034*Math.sin(15*x+z*7);
-  f.history[k+1]=.52*Math.exp(-(((limit-1.73)/.069)**2))
-   +.32*Math.exp(-(((limit+.1*Math.cos(2*x)-2.09)/.125)**2));
+  const chop=terrainNoise(x*3.53,2*z),limit=r+.13*Math.sin(4*x+z*2)+.078*chop+.024*terrainNoise(x*12,z*6);
+  const upper=z-.38*strand(x)+.34*terrainNoise(.94*x,1.62*z)+.045*chop;
+  f.history[k+1]=(.77+.56*chop)*Math.exp(-(((limit-1.73)/.062)**2))
+   +.39*Math.exp(-(((limit+.1*Math.cos(2*x)-2.09)/.115)**2))
+   +(.34+.3*chop)*Math.exp(-(((upper-2.47)/.071)**2))
+   +.29*Math.exp(-(((upper+.12*strand(x)-2.66)/.138)**2));
   const wet=1-smooth(1.02,1.11,r+.17*Math.cos(x*3)+.06*Math.cos(z*6+x*7)+rng()*.035);
   const film=1-smooth(.58,.64,r+.08*Math.cos(x*6-z)+rng()*.04);
   soil[k]=bed;
@@ -61,7 +76,7 @@ export function seed(f){
 
 // Integrate a clipped hemisphere in every intersected cell. Normalize to the
 // requested inventory, even at an edge. Subdivide footprints smaller than a palm.
-export function stamp(f,x,z,r,volume){
+export function stamp(f,x,z,r,volume,liquid=0){
  const {nx,nz,edit}=f,u=x/DX+nx/2,v=z/DX+nz/2,s=r/DX;
  const a=Math.max(0,Math.floor(u-s)),b=Math.min(nx,Math.ceil(u+s));
  const c=Math.max(0,Math.floor(v-s)),d=Math.min(nz,Math.ceil(v+s));
@@ -77,7 +92,11 @@ export function stamp(f,x,z,r,volume){
  }
  if(!total)return 0;
  const k=volume/(DX*DX*total);
- for(let i=0;i<weights.length;i+=2)edit[weights[i]]+=weights[i+1]*k;
+ for(let i=0;i<weights.length;i+=2){
+  edit[weights[i]]+=weights[i+1]*k;
+  if(liquid)f.moisture[weights[i]]+=liquid*weights[i+1]/(DX*DX*total);
+ }
+ if(liquid)f.moistureDirty=true;
  f.dirty=true;return volume;
 }
 export function scoop(f,x,z,r){

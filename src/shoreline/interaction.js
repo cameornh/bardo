@@ -1,11 +1,23 @@
 import {Quaternion,Vector3} from 'three';
 import {DX,DT,sample,clamp,random,stamp,scoop,makeRocks} from './model.js';
+import {lift,carry,release} from './handful.js';
 
 export class Hands {
  constructor(f){
   this.f=f;this.rocks=makeRocks();this.rng=random(615);
-  this.grains=[];this.stock=0;this.damp=0;this.drag=null;
+  this.grip=null;this.grains=[];this.stock=0;this.damp=0;this.drag=null;
   for(const r of this.rocks)this.support(r);
+ }
+ grab(x,z,r){
+  if(!this.grip)this.grip=lift(this.f,x,z,r,this.rng);
+  return this.grip;
+ }
+ drop(){release(this);}
+ liquidTotal(){
+  let water=this.grip?.liquid??0;
+  for(const g of this.grains)water+=g.liquid??0;
+  for(const r of this.rocks)for(const c of r.coats)water+=c.liquid;
+  return water;
  }
  support(r){
   const f=this.f;
@@ -73,7 +85,27 @@ export class Hands {
  land(g){
   const f=this.f;
   g.x=clamp(g.x,-f.w/2+.05,f.w/2-.05);g.z=clamp(g.z,-f.d/2+.05,f.d/2-.05);
-  stamp(f,g.x,g.z,Math.max(.054,Math.cbrt(g.amount)*1.65),g.amount);
+  // A shallow impact skids along the bed. Saturated or submerged grains
+  // lose their horizontal momentum much sooner than dry grains.
+  const slide=.056*(1-.81*g.wet)/(1+sample(f,f.water,g.x,g.z)*30);
+  const x=clamp(g.x+g.vx*slide,-f.w/2+.05,f.w/2-.05);
+  const z=clamp(g.z+g.vz*slide,-f.d/2+.05,f.d/2-.05);
+  stamp(f,x,z,Math.max(.048,Math.cbrt(g.amount)*(1.72-.55*g.wet)),g.amount,g.liquid);
+ }
+ // The first crossing launches a pressure pulse plus a directional wake.
+ // Splat into adjacent cells to avoid nearest-cell jumps. The solver turns
+ // this into paired face discharges, so splashing creates no new water.
+ splash(g){
+  const f=this.f;
+  const x=g.x/DX+f.nx/2-.5,z=g.z/DX+f.nz/2-.5;
+  const i=Math.floor(x),j=Math.floor(z);
+  for(let b=j;b<=j+1;b++)for(let a=i;a<=i+1;a++){
+   if(a<0||a>=f.nx||b<0||b>=f.nz)continue;
+   const k=4*(b*f.nx+a),w=(1-Math.abs(x-a))*(1-Math.abs(z-b))*g.amount/(DX*DX);
+   f.impact[k]+=.24*w*g.vx;f.impact[k+1]+=.24*w*g.vz;
+   f.impact[k+2]+=.31*w*Math.max(0,-g.vy);
+  }
+  f.impactDirty=true;
  }
  fall(g){
   g.vy-=9.81*DT;g.x+=g.vx*DT;g.y+=g.vy*DT;g.z+=g.vz*DT;
@@ -85,16 +117,34 @@ export class Hands {
     const retained=Math.min(Math.max(0,r.r*r.r*.018-r.load),g.amount*clamp((up-.33)*(.86+.65*g.wet)));
     if(retained>0){
      let site=r.coats.find(c=>c.n.dot(n)>.955);
-     if(!site&&r.coats.length<24){site={n,amount:0,wet:g.wet};r.coats.push(site);}
-     if(site){site.amount+=retained;r.load+=retained;g.amount-=retained;}
+     if(!site&&r.coats.length<24){site={n,amount:0,liquid:0,wet:g.wet};r.coats.push(site);}
+     if(site){
+      const pore=(g.liquid??0)*retained/g.amount;
+      site.wet=(site.wet*site.amount+g.wet*retained)/(site.amount+retained);
+      site.liquid+=pore;g.liquid=(g.liquid??0)-pore;
+      site.amount+=retained;r.load+=retained;g.amount-=retained;
+     }
     }
     if(g.amount<1e-12)return true;
     const az=Math.atan2(b,a);
     g.skip=r;g.vx=1.25*Math.cos(az);g.vz=1.25*Math.sin(az);g.vy=.12;
    }
   }
-  const f=this.f,bed=sample(f,f.soil,g.x,g.z);
-  if(g.y<bed+sample(f,f.water,g.x,g.z)){g.vy*=.88;g.vx*=.93;g.vz*=.93;}
+  const f=this.f,bed=sample(f,f.soil,g.x,g.z),depth=sample(f,f.water,g.x,g.z);
+  if(g.y<bed+depth&&depth>.001){
+   if(!g.submerged){this.splash(g);g.submerged=true;}
+   // Settling grains pick up local current as they descend.
+   g.vy*=.88;
+   g.vx+=.07*(sample(f,f.water,g.x,g.z,1)/depth-g.vx);
+   g.vz+=.07*(sample(f,f.water,g.x,g.z,2)/depth-g.vz);
+  }
+  // A low, glancing dry throw saltates before friction arrests it.
+  if(g.y<=bed&&depth<.001&&!g.bounced&&Math.hypot(g.vx,g.vz)>.72+1.5*g.wet){
+   g.bounced=true;g.y=bed+.001;
+   const loss=.55-.36*g.wet;
+   g.vx*=loss;g.vz*=loss;g.vy=Math.min(.73,Math.abs(g.vy)*.16)*(1-.82*g.wet);
+   return false;
+  }
   if(g.y<=bed||g.y<-2){this.land(g);return true;}
   return false;
  }
@@ -142,17 +192,19 @@ export class Hands {
    const c=r.coats[i],n=c.n.clone().applyQuaternion(rot);
    if(n.y>.59-.36*c.wet&&r.depth<r.r*(.52+.8*n.y))continue;
    const amount=c.amount*.12+(c.amount<1e-6?c.amount*.88:0);
-   c.amount-=amount;r.load-=amount;
-   this.grains.push({x:r.x+n.x*r.r,y:r.y+r.r*n.y,z:r.z+n.z*r.r,spin:this.rng()*6.28,vx:n.x,vy:0,vz:n.z,skip:r,amount,wet:c.wet});
+   const liquid=c.liquid*amount/c.amount;
+   c.liquid-=liquid;c.amount-=amount;r.load-=amount;
+   this.grains.push({x:r.x+n.x*r.r,y:r.y+r.r*n.y,z:r.z+n.z*r.r,spin:this.rng()*6.28,vx:n.x,vy:0,vz:n.z,skip:r,amount,liquid,wet:c.wet});
    if(c.amount<1e-12)r.coats.splice(i,1);
   }
  }
  step(){
   for(const r of this.rocks)this.roll(r);
+  if(this.grip)carry(this);
   if(this.pouring)this.pour(this.pouring.x,this.pouring.z,this.pouring.radius);
   for(let i=this.grains.length-1;i>=0;i--)if(this.fall(this.grains[i]))this.grains.splice(i,1);
  }
  total(){
-  return this.stock+this.grains.reduce((s,g)=>s+g.amount,0)+this.rocks.reduce((s,r)=>s+r.load,0);
+  return (this.grip?.volume??0)+this.stock+this.grains.reduce((s,g)=>s+g.amount,0)+this.rocks.reduce((s,r)=>s+r.load,0);
  }
 }

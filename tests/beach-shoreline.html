@@ -25,7 +25,7 @@ body.clean header,body.clean footer{display:none}
  <div class="readout"><div id="backend">Starting…</div><div id="stats"></div><div id="sand"></div>
   <div id="timings"></div><div id="balance"></div></div>
  <div class="actions">
- <select id="view" aria-label="Camera view"><option>Shoreline</option><option>Sand detail</option><option>Waterline</option><option>Overhead</option><option>Wash lines</option></select>
+ <select id="view" aria-label="Camera view"><option>Shoreline</option><option>Sand detail</option><option>Waterline</option><option>Overhead</option><option>Wash lines</option><option>Swash close-up</option></select>
  <button id="audit" aria-pressed="false" title="Frame times and water and sand balance (D)">Diagnostics</button>
  <button id="pause">Pause</button><button id="reset">Reset</button>
  </div>
@@ -33,7 +33,7 @@ body.clean header,body.clean footer{display:none}
 <footer>
  <div id="hint"></div>
  <div class="tools">
- <button data-tool="dig" aria-pressed="true">Dig</button><button data-tool="pour">Pour sand</button><button data-tool="roll">Roll rock</button>
+ <button data-tool="grab" aria-pressed="true" title="Lift sand and click again to drop (G)">Grab / drop</button><button data-tool="dig">Dig</button><button data-tool="pour">Pour sand</button><button data-tool="roll">Roll rock</button>
  <label>Radius <input id="radius" type="range" min="8" max="80" value="15"><output id="size">15 cm</output></label>
  <label>Waves <input id="waves" type="range" min="0" max="24" value="13"><output id="waveSize">13 cm</output></label>
  <button id="send">Send wave</button><button id="outlet" title="Dig from the example pool out to sea">Cut outlet</button>

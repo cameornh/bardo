@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {random,strand} from './model.js';
+import {sampleSurface} from './surface.js';
 import {light} from './shaders.js';
 
 export function makeTexture(){
@@ -28,76 +29,128 @@ export function makeTexture(){
  t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;
  t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipMapLinearFilter;t.needsUpdate=true;return t;
 }
+// Distances to the nearest bubble wall at two scales. The shader advects
+// and distorts the films, with bubbles opening as the simulated foam ages.
+export function makeFrothMap(){
+ const n=512,buf=new Uint8Array(n*n*2),rng=random(315);
+ for(const [channel,count] of [10,27].entries()){
+  const seeds=Array.from({length:count*count},()=>[rng(),rng()]);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+   const u=i*count/n,v=j*count/n;
+   let first=10,second=10;
+   for(let y=Math.floor(v)-1;y<=Math.floor(v)+1;y++)for(let x=Math.floor(u)-1;x<=Math.floor(u)+1;x++){
+    const s=seeds[(y+count)%count*count+(x+count)%count];
+    const d=(x+s[0]-u)**2+(y+s[1]-v)**2;
+    if(d<first){second=first;first=d;}
+    else if(d<second)second=d;
+   }
+   buf[2*(j*n+i)+channel]=Math.min(255,365*(Math.sqrt(second)-Math.sqrt(first)));
+  }
+ }
+ const t=new T.DataTexture(buf,n,n,T.RGFormat);
+ t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;
+ t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipMapLinearFilter;t.needsUpdate=true;return t;
+}
 function boulder(seed){
- const g=new T.IcosahedronGeometry(1,32),p=g.attributes.position;
+ const g=new T.IcosahedronGeometry(1,39),p=g.attributes.position;
+ const rng=random(543+Math.floor(seed*138)),planes=[];
+ // Intersect rounded weathered volumes with individual fracture planes.
+ // Vary bedding tilt and aspect so the silhouettes read differently.
+ for(let k=0;k<11;k++){
+  const theta=k*2.399+seed,y=rng()*1.6-.64,t=Math.sqrt(1-y*y);
+  planes.push([t*Math.cos(theta),y,t*Math.sin(theta),.78+.31*rng()]);
+ }
+ const exponent=2.12+.92*rng(),tilt=.29*Math.cos(seed);
  for(let i=0;i<p.count;i++){
   const a=p.getX(i),b=p.getY(i),c=p.getZ(i);
-  const k=(1+.13*Math.sin(3*a+seed)*Math.cos(3*c-1.4)*Math.cos(b*3)+.039*Math.sin(a*9+b*7)*Math.cos(c*5+seed)+
-   .014*Math.cos(c*21+b*15)*Math.sin(15*a+b*9)+.006*Math.sin(36*b+29*c+2*a))/
-   ((Math.abs(a)**2.4+Math.abs(b)**2.4+Math.abs(c)**2.4)**(1/2.4));
-  // Intersect the weathered volume with tilted fracture faces.
-  const y=Math.min(b*k*(.79+.085*Math.sin(seed))+.15*a*Math.sin(seed+1.),
-   .74-.28*a*Math.cos(seed)+.15*c,.88+.39*c+.16*a);
-  p.setXYZ(i,a*k*(1-.15*b)+.12*b*Math.cos(seed),y,c*k*.91);
+  let k=1/Math.pow(Math.abs(a)**exponent+Math.abs(b)**exponent+Math.abs(c)**exponent,1/exponent);
+  for(const [x,y,z,h] of planes){
+   const cut=h/Math.max(.01,a*x+b*y+c*z),d=Math.max(0,.14-Math.abs(cut-k));
+   k=Math.min(k,cut)-d*d/.56;
+  }
+  k*=1+.064*Math.cos(a*4.1+seed+c)*Math.sin(b*3.68-c*2.4)+.023*Math.sin(7*a+9*b)*Math.cos(c*8+seed)
+   +.009*Math.cos(c*21+b*15)*Math.sin(15*a+b*9)+.004*Math.sin(36*b+29*c+2*a);
+  const y=Math.min(b*k*(.81+.095*Math.sin(seed))+tilt*a+.08*c,.88+.08*Math.cos(seed)-tilt*a+.24*c+.035*Math.cos(a*6+c));
+  p.setXYZ(i,(a*k*(1-.13*b)+.086*b*Math.cos(seed))*(1.04+.10*Math.sin(seed)),y,c*k*.97);
  }
  g.computeVertexNormals();return g;
 }
 const rockVS=`
 varying vec3 wp,norm,local;
+varying float layer,damp;
+uniform vec4 coats[24];
+uniform float moisture[24],radius;
+uniform int count;
 void main(){
- local=position;wp=(modelMatrix*vec4(position,1.)).xyz;
+ local=position;
+ vec3 axis=normalize(local);
+ float depth=0.,wet=0.;
+ for(int i=0;i<24;i++){
+  if(i>=count)break;
+  float fraction=coats[i].w*exp(-41.*max(0.,1.-dot(axis,coats[i].xyz)));
+  depth+=fraction;wet+=fraction*moisture[i];
+ }
+ damp=wet/max(.000001,depth);
+ // The integral of this narrow angular lobe is about 2*pi*r*r/41.
+ layer=min(radius*.2,depth);
+ wp=(modelMatrix*vec4(local+axis*(layer/radius),1.)).xyz;
  norm=normalize(mat3(modelMatrix)*normal);
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
 }`;
 const rockFS=light+`
 varying vec3 wp,norm,local;
-uniform float wetRock,radius;
-uniform vec4 coats[24];
-uniform int count;
+varying float layer,damp;
+uniform float wetRock,radius,stoneType;
 void main(){
  vec3 P=local*radius,N=normalize(norm),V=normalize(cameraPosition-wp),H=normalize(V+sun);
- // Cross three projections to avoid long painted streaks on the end faces.
- vec3 w=abs(normalize(local));w/=dot(w,vec3(1.));
- float a=dot(w,vec3(fb(P.zy*.59),fb(P.xz*.86),fb(P.xy*.61)));
- vec4 grain=texture(detail,P.zy*1.32)*w.x+texture(detail,P.xz*1.37)*w.y+texture(detail,P.xy*1.52)*w.z;
+ vec3 w=pow(abs(normalize(local)),vec3(2.));
+ float a=dot(w,vec3(fb(P.zy*.51),fb(P.xz*.53),fb(P.xy*.56)));
+ vec4 grain=texture(detail,P.zy*1.19)*w.x+texture(detail,P.xz*1.37)*w.y+texture(detail,P.xy*1.52)*w.z;
  float chips=dot(w,vec3(fb(P.zy*4.4),fb(P.xz*5.1),fb(P.xy*4.7)));
- float crack=1.-smoothstep(.002,.022,abs(P.y+P.z*.27-.09*fb(P.xz)+.02*sin(19.*P.x)));
- vec3 stone=mix(vec3(.32,.31,.295),vec3(.81,.765,.681),smoothstep(.18,.84,a+.4*(chips-.5)));
- stone+=vec3(.085*crack+.29*(grain.a-.5)+.25*(chips-.5)-.28*smoothstep(.68,.89,grain.g));
- float coat=0.;
- for(int i=0;i<24;i++){
-  if(i>=count)break;
-  coat+=coats[i].w*exp(-27.*(1.-dot(normalize(local),coats[i].xyz)));
- }
- float wet=max(wetRock*.6,smoothstep(-.025,.012,sand(wp.xz).x+sea(wp.xz).x-wp.y));
- stone*=1.-wet*.31;
- stone=mix(stone,vec3(.79,.69,.525)+.25*(grain.a-.5),smoothstep(.11,.68,coat*(.6+grain.a)));
+ float seam=abs(P.y+P.z*.27+.17*P.x-.09*fb(P.xz)+.014*sin(19.*P.x));
+ float pits=smoothstep(.54,.8,grain.g+.35*(chips-.5))*.20+smoothstep(.44,.78,grain.b)*.17;
+ vec3 buff=mix(vec3(.53,.535,.533),vec3(.745,.672,.551),stoneType);
+ vec3 stone=buff+vec3(.24*(a-.5)+.314*(grain.a-.5)+.175*(chips-.5)-pits);
+ stone+=vec3(.095*exp(-seam*77.)-.111*exp(-abs(seam-.014)*290.));
+ float base=sand(wp.xz).x;
+ float wet=max(wetRock*.29,1.-smoothstep(-.018,.041,wp.y-base-sea(wp.xz).x-.042*wetRock-.022*(a-.53)));
+ stone*=1.-wet*.39;
+ // Abrupt little tongues of sand break away along the thin margin. The
+ // displaced mesh also participates in the light's depth pass.
+ float thickness=layer*1000.;
+ float coverage=smoothstep(.12,.9,thickness+.88*(grain.a-.5)+.65*(chips-.5));
+ vec3 sediment=mix(vec3(.86,.746,.576),vec3(.626,.458,.33),damp)+
+  vec3(.36*(grain.a-.5)+.08*(chips-.5)-.19*smoothstep(.85,.97,grain.g));
+ stone=mix(stone,sediment,coverage);
  float shadow=shade(wp,N);
- N=normalize(N+.17*vec3(grain.g-.5,grain.b-.2,grain.a-.5));
+ N=normalize(N+(.32-.19*coverage)*vec3(grain.g-.5,grain.b-.155,grain.a-.5));
  vec3 c=illuminate(stone,N,shadow);
- c*=.56+.44*smoothstep(-.02,.08,wp.y-sand(wp.xz).x);
- c+=shadow*pow(max(dot(N,H),0.),32.)*(.1+.36*wet);
- c+=wet*.34*sky(reflect(-V,N))*pow(1.-max(0.,dot(N,V)),4.);
+ c*=.54+.46*smoothstep(-.018,.084,wp.y-base);
+ c+=shadow*pow(max(dot(N,H),0.),32.)*(.064+.32*wet)*(1.-coverage);
+ c+=wet*.25*sky(reflect(-V,N))*pow(1.-max(0.,dot(N,V)),4.);
  gl_FragColor=vec4(c,1.);
 }`;
 export function rocks(scene,uniforms,hands){
  const meshes=hands.rocks.map(r=>{
   const g=boulder(r.id*1.87+.5),coats=Array.from({length:24},()=>new T.Vector4());
-  const u={...uniforms,coats:{value:coats},count:{value:0},wetRock:{value:0},radius:{value:r.r}};
+  const u={...uniforms,moisture:{value:new Float32Array(24)},stoneType:{value:[.26,.92,.37,.58,.77][r.id]},coats:{value:coats},count:{value:0},wetRock:{value:0},radius:{value:r.r}};
   const mesh=new T.Mesh(g,new T.ShaderMaterial({uniforms:u,vertexShader:rockVS,fragmentShader:rockFS}));
-  mesh.scale.setScalar(r.r);scene.add(mesh);return mesh;
+  mesh.userData.shadowVS=rockVS;mesh.scale.setScalar(r.r);scene.add(mesh);return mesh;
  });
  return {meshes,update(){
   hands.rocks.forEach((r,i)=>{
    const m=meshes[i],u=m.material.uniforms;
    m.position.set(r.x,r.y,r.z);m.quaternion.fromArray(r.rotation);
    u.count.value=r.coats.length;u.wetRock.value=r.wet;
-   r.coats.forEach((c,k)=>u.coats.value[k].set(c.n.x,c.n.y,c.n.z,c.amount/(r.r**2*.00056)));
+   r.coats.forEach((c,k)=>{
+    u.coats.value[k].set(c.n.x,c.n.y,c.n.z,41*c.amount/(2*Math.PI*r.r**2));
+    u.moisture.value[k]=c.wet;
+   });
    uniforms.stones.value[i].set(r.x,r.z,r.r);
   });
  }};
 }
-export function shells(scene,uniforms){
+export function shells(scene,uniforms,defines){
  const rng=random(477),verts=[],index=[],colors=[],anchor=[];
  function shell(x,z,r,az){
   const a=Math.cos(az),b=Math.sin(az),start=verts.length/3,steps=32,bands=8;
@@ -118,9 +171,9 @@ export function shells(scene,uniforms){
  const g=new T.BufferGeometry();
  for(const [key,data,size] of [['position',verts,3],['pigment',colors,3],['centerXZ',anchor,2]])g.setAttribute(key,new T.Float32BufferAttribute(data,size));
  g.setIndex(index);
- const vs=`uniform sampler2D soil;uniform vec2 span;attribute vec2 centerXZ;attribute vec3 pigment;
+ const vs=`uniform sampler2D soil,water;\n${sampleSurface}\nuniform vec2 span;attribute vec2 centerXZ;attribute vec3 pigment;
  varying vec3 wp,base;
- float height(vec2 p){return texture(soil,.5+p/span).x;}
+ float height(vec2 p){return surfaceAt(.5+p/span).x;}
  void main(){
  vec2 d=position.xz-centerXZ,ex=vec2(.02,0.);
  vec2 slope=vec2(height(centerXZ+ex)-height(centerXZ-ex),height(centerXZ+ex.yx)-height(centerXZ-ex.yx))/.04;
@@ -132,6 +185,6 @@ export function shells(scene,uniforms){
  const fs=light+`varying vec3 wp,base;void main(){
  vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));if(n.y<0.)n=-n;
  gl_FragColor=vec4(illuminate(base,n,shade(wp,n)),1.);}`;
- const m=new T.Mesh(g,new T.ShaderMaterial({vertexShader:vs,fragmentShader:fs,uniforms,side:T.DoubleSide}));
+ const m=new T.Mesh(g,new T.ShaderMaterial({vertexShader:vs,fragmentShader:fs,uniforms,defines,side:T.DoubleSide}));
  m.userData.shadowVS=vs;scene.add(m);return m;
 }

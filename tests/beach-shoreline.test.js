@@ -162,3 +162,108 @@ test('a scoop can coat a stone, roll off and leave a swept track with raised ban
  close(budget(f).solids+h.total(),0,2e-6);
  healthy(f);
 });
+
+test('grab carries the excavated sand and pore water, then drops without using dig stock',t=>{
+ const f=field(66,48),hand=new Hands(f);
+ hand.rocks=[];
+ each(f,k=>{f.soil[k+1]=.62*CAPACITY;});
+ const before=budget(f),tick=n=>{
+  for(let i=0;i<n;i++){hand.step();cpuStep(f,{drain:0});}
+  close(budget(f).solids+hand.total(),before.solids,2e-7);
+  close(budget(f).liquid+hand.liquidTotal(),before.liquid,2e-7);
+ };
+ const grip=hand.grab(-.47,.006,.15);
+ close(grip.volume,2*Math.PI*.15**3/3,.00004);
+ assert.ok(grip.liquid>.0005);
+ grip.targetX=.49;
+ tick(120);
+ assert.equal(hand.grip,grip);assert.equal(hand.stock,0);assert.equal(hand.grains.length,0);
+ close(grip.x,.49,.002);assert.ok(grip.y>.46);
+ assert.ok(sample(f,f.soil,-.47,0)<-.07);
+ hand.drop();assert.equal(hand.grip,null);assert.ok(hand.grains.length>400);
+ tick(12);assert.ok(hand.grains.length>0);
+ tick(125);assert.equal(hand.grains.length,0);
+ assert.ok(sample(f,f.soil,.49,0)>.064);
+ t.diagnostic(`Lifted ${(grip.volume*1000).toFixed(2)} L sand, ${(grip.liquid*1000).toFixed(2)} L pore water`);
+ healthy(f);
+});
+
+test('a thrown scoop inherits momentum and dry grains spread further than damp grains',t=>{
+ function drop(wet,throwing){
+  const f=field(96,48),hand=new Hands(f);hand.rocks=[];
+  each(f,k=>{f.soil[k+1]=wet*CAPACITY;});
+  const h=hand.grab(-.23,0,.15);
+  cpuStep(f,{drain:0});
+  for(let i=0;i<110;i++)hand.step();
+  if(throwing){h.targetX=.7;for(let i=0;i<7;i++)hand.step();}
+  hand.drop();
+  for(let i=0;i<25;i++)hand.step();
+  let r2=0,mean=0;
+  for(const g of hand.grains){mean+=g.x;r2+=(g.x-h.x)**2+g.z*g.z;}
+  return {x:mean/hand.grains.length,r:Math.sqrt(r2/hand.grains.length)};
+ }
+ const dry=drop(.04,false),wet=drop(.77,false),thrown=drop(.04,true);
+ assert.ok(dry.r>1.35*wet.r&&thrown.x>dry.x+.5);
+ t.diagnostic(`RMS radius after 0.25 s, dry ${dry.r.toFixed(3)} m, damp ${wet.r.toFixed(3)} m, throw offset ${(thrown.x-dry.x).toFixed(3)} m`);
+});
+
+test('wet sand on a stone retains water and sheds it with the grains under rotation',()=>{
+ const f=field(80,48),hand=new Hands(f);
+ const r=Object.assign(hand.rocks[2],{x:.18,z:0});
+ hand.rocks=[r];each(f,k=>{f.soil[k+1]=CAPACITY*.7;});
+ const initial=budget(f),h=hand.grab(-.56,.07,.13);h.targetX=r.x;h.targetZ=r.z;
+ const tick=n=>{for(let i=0;i<n;i++){hand.step();cpuStep(f,{rocks:[r],drain:0});}};
+ tick(120);hand.drop();tick(140);
+ const onRock=hand.liquidTotal();
+ assert.ok(r.load>.0001&&onRock>.00001);
+ hand.drag={r,x:.97,z:0};tick(70);hand.drag=null;tick(150);
+ assert.ok(hand.liquidTotal()<onRock*.3);
+ close(budget(f).solids+hand.total(),initial.solids,2e-6);
+ close(budget(f).liquid+hand.liquidTotal(),initial.liquid,2e-6);
+ healthy(f);
+});
+
+test('an impact creates an outward wave and entrains foam without adding water',()=>{
+ const f=field(31,31),hand=new Hands(f);hand.rocks=[];
+ each(f,k=>{f.water[k]=.12;});
+ const initial=budget(f);
+ hand.grains.push({x:0,y:.125,z:0,vy:-2,vx:0,vz:0,amount:.00004,wet:0});
+ hand.step();cpuStep(f,{drain:0});
+ assert.ok(sample(f,f.water,-DX,0,1)<-.001&&sample(f,f.water,0,0,1)>.001);
+ assert.ok(sample(f,f.soil,0,0,2)>.35);
+ assert.ok(f.impact.every(v=>v===0));
+ run(f,100);close(budget(f).liquid,initial.liquid,1e-7);healthy(f);
+});
+
+test('opposing fronts make a foam seam where horizontal velocity cancels',()=>{
+ const f=field(33,29);
+ each(f,(k,x)=>{f.water[k]=.065;f.water[k+1]=x<0?.024:-.024;});
+ run(f,1);
+ assert.ok(sample(f,f.soil,0,0,2)>.39);
+ close(sample(f,f.soil,DX*4,0,2),0,1e-6);
+});
+
+test('diagonal slump moves sediment across corners without leaking at the boundaries',()=>{
+ for(const [x,z] of [[0,0],[-.4,-.4],[.4,-.4],[.4,.4]]){
+  const f=field(21,21);
+  stamp(f,x,z,.017,.00018);run(f,1);
+  assert.ok(sample(f,f.soil,x+(x>0?-DX:DX),z+(z>0?-DX:DX))>.002);
+  run(f,80);close(budget(f).solids,.00018,1e-9);healthy(f);
+ }
+});
+
+test('a front divides around a rock and the two foamy arms rejoin in its lee',()=>{
+ const f=field(61,65),rock={x:0,z:0,r:.24},options={rocks:[rock],drain:0};
+ each(f,(k,x,z)=>{if(z<-.36){f.water[k]=.127;f.water[k+2]=.075;}});
+ const initial=budget(f);
+ run(f,81,options);
+ for(const x of [-.24,.24]){
+  assert.ok(sample(f,f.water,x,.26)>.05);
+  assert.ok(sample(f,f.soil,x,.26,2)>.45);
+ }
+ assert.ok(sample(f,f.water,0,.36)<.0001);
+ run(f,40,options);
+ assert.ok(sample(f,f.water,0,0)<.0001);
+ assert.ok(sample(f,f.water,0,.36)>.04&&sample(f,f.soil,0,.36,2)>.65);
+ close(budget(f).liquid,initial.liquid,1e-6);healthy(f);
+});

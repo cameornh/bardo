@@ -13,13 +13,23 @@ function face(f,k,l,axis){
  const mean=.25*(w[(k%stride?c-4:c)]+w[k%stride<stride-4?c+4:c]+
   w[k>=stride?c-stride:c]+w[k<w.length-stride?c+stride:c]);
  const old=w[c]+.085*(mean-w[c]);
- const flow=old*(depth/(depth+.00043))+9.81*N*depth*delta;
+ const kick=f.impact;
+ const impulse=.5*(kick[k+axis]+kick[l+axis])+kick[k+2]-kick[l+2];
+ const flow=(old+impulse)*(depth/(depth+.00043))+9.81*N*depth*delta;
  const limit=Math.min(depth,(flow>0?h:v))*.245/N;
  q[k+axis]=clamp(flow,-limit,limit);
  const m=(s[k+1]+s[l+1])/(2*CAPACITY);
  const yieldSlope=.59+.77*smooth(.1,.72,m)-.91*smooth(.82,1,m);
  const slope=a-b;
- q[k+axis+2]=Math.sign(slope)*Math.max(0,Math.abs(slope)-DX*yieldSlope)*.115;
+ q[k+axis+2]=Math.sign(slope)*Math.max(0,Math.abs(slope)-DX*yieldSlope)*.088;
+}
+// Diagonal edges use their real run and half the axial diffusivity.
+function diagonal(f,k,l){
+ const {soil:s,edit:e}=f;
+ const m=(s[k+1]+s[l+1])/(2*CAPACITY);
+ const yieldSlope=.59+.77*smooth(.1,.72,m)-.91*smooth(.82,1,m);
+ const slope=s[k]+e[k>>2]-(s[l]+e[l>>2]);
+ return Math.sign(slope)*Math.max(0,Math.abs(slope)-Math.SQRT2*DX*yieldSlope)*.044;
 }
 function transfer(f,k,l,flow){
  const {water:w}=f;
@@ -27,20 +37,25 @@ function transfer(f,k,l,flow){
  return flow*w[source+3]/Math.max(w[source],.000001);
 }
 export function cpuStep(f,{rocks=[],sea=null,drain=1,press=null}={}){
- const {nx,nz,water:w,soil:s,flux:q,edit:e,history:hist}=f;
+ const {nx,nz,water:w,soil:s,flux:q,edit:e,diagonal:d,history:hist}=f;
  const solid=f.solid??=new Float32Array(nx*nz);
  const sw=f.nextWater??=new Float32Array(w.length),ss=f.nextSoil??=new Float32Array(s.length);
- solid.fill(0);
+ const near=f.near??=new Float32Array(nx*nz);
+ solid.fill(0);near.fill(0);
  for(const r of rocks){
-  const x=r.x/DX+nx/2-.5,z=r.z/DX+nz/2-.5,span=r.r/DX;
+  const x=r.x/DX+nx/2-.5,z=r.z/DX+nz/2-.5,radius=r.r/DX,span=1.24*radius;
   for(let j=Math.max(0,Math.floor(z-span));j<=Math.min(nz-1,z+span);j++)
    for(let i=Math.max(0,Math.floor(x-span));i<=Math.min(nx-1,x+span);i++){
-    const h=1-((i-x)**2+(j-z)**2)/(span*span);
+    const d2=((i-x)**2+(j-z)**2)/(radius*radius);
+    const h=1-d2/.81;
+    near[j*nx+i]=Math.max(near[j*nx+i],1-smooth(.81,1.52,d2));
     solid[j*nx+i]=Math.max(solid[j*nx+i],r.r*1.55*clamp(h*2));
    }
  }
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
   const k=4*(j*nx+i);
+  d[k/2]=j+1<nz&&i+1<nx?diagonal(f,k,k+4*nx+4):0;
+  d[k/2+1]=j+1<nz&&i?diagonal(f,k,k+4*nx-4):0;
   if(i+1<nx)face(f,k,k+4,0);else q[k]=q[k+2]=0;
   if(j+1<nz)face(f,k,k+nx*4,1);else q[k+1]=q[k+3]=0;
  }
@@ -49,18 +64,21 @@ export function cpuStep(f,{rocks=[],sea=null,drain=1,press=null}={}){
   const L=i?q[l]:0,U=j?q[u+1]:0,R=q[k],B=q[k+1];
   const h=w[k],net=N*(L+U-R-B);
   let bed=s[k]+e[k>>2]+(i?q[l+2]:0)+(j?q[u+3]:0)-q[k+2]-q[k+3];
+  bed+=(j&&i?d[u/2-2]:0)+(j&&i+1<nx?d[u/2+3]:0)-d[k/2]-d[k/2+1];
   let dep=Math.max(0,h+net);
   let load=Math.max(0,w[k+3]+N*(transfer(f,l,k,L)+transfer(f,u,k,U)-transfer(f,k,r,R)-transfer(f,k,b,B)));
   const exchange=sea!==null&&j<8?(Math.max(0,sea-bed)-dep)*(.24*(1-j/8)):0;
   dep+=exchange;
   // Drain above a fixed water table. Saturation and a compressed surface
   // limit infiltration. The missing water is booked to a deep reservoir.
+  const waterHeld=Math.max(0,s[k+1]+f.moisture[k>>2]),stored=Math.min(CAPACITY,waterHeld);
+  dep+=waterHeld-stored;
   const permeability=1-clamp(hist[k]*18);
-  const infil=Math.min(dep,Math.max(0,CAPACITY-s[k+1])*.006*drain*permeability);
+  const infil=Math.min(dep,Math.max(0,CAPACITY-stored)*.006*drain*permeability);
   dep-=infil;
-  const seep=.000008*smooth(-.08,.13,bed+dep)*smooth(.42,1,s[k+1]/CAPACITY)*permeability;
-  const loss=Math.min(s[k+1]+infil,(seep+(dep<.0002 ? 0.0000012:0))*drain);
-  const pore=s[k+1]+infil-loss;
+  const seep=.000008*smooth(-.08,.13,bed+dep)*smooth(.42,1,stored/CAPACITY)*permeability;
+  const loss=Math.min(stored+infil,(seep+(dep<.0002 ? 0.0000012:0))*drain);
+  const pore=stored+infil-loss;
   const speed=.5*Math.sqrt((L+R)**2+(U+B)**2)/Math.max(.002,h);
   const capacity=dep*.012*clamp((speed-.34)*1.6)**2;
   const desired=dep<.0006?-load:(capacity-load)*(capacity>load ? 0.019:.038);
@@ -69,10 +87,15 @@ export function cpuStep(f,{rocks=[],sea=null,drain=1,press=null}={}){
   const foamIn=Math.max(0,L)*s[l+2]+Math.max(0,U)*s[u+2]+Math.max(0,-R)*s[r+2]+Math.max(0,-B)*s[b+2];
   const old=s[k+2],carry=(old*Math.max(0,h+net-N*incoming)+N*foamIn)/Math.max(.00001,h+net);
   const foam=dep>.0006?carry:old;
-  const front=(1-smooth(.008,.086,h))*smooth(.0002,.003,net);
+  // Two fronts striking each other can have zero net velocity but
+  // entrain more air than either front alone. Use signed face arrivals.
+  const meeting=Math.max(0,Math.min(L,-R))+Math.max(0,Math.min(U,-B));
+  const collision=smooth(.01,.26,meeting/Math.max(.004,h));
+  const wall=near[k>>2],splash=smooth(.0002,.008,f.impact[k+2]);
+  const front=(1-smooth(.004,.048,h))*smooth(.00004,.0012,net);
   const agitation=smooth(.003,.019,net)*smooth(.03,.16,h);
   const impact=smooth(.2,.88,speed)*clamp((Math.abs(R-L)+Math.abs(B-U))/Math.max(.01,h));
-  const source=clamp(.78*front+.20*agitation+.11*impact);
+  const source=clamp(.88*front+.14*agitation+.065*impact+.42*collision+.17*wall*smooth(.065,.57,speed)+.8*splash);
   sw[k]=dep;sw[k+1]=R;sw[k+2]=B;sw[k+3]=load+pickup;
   const loadDepth=solid[k>>2];
   let pressure=.021*loadDepth;
@@ -81,13 +104,16 @@ export function cpuStep(f,{rocks=[],sea=null,drain=1,press=null}={}){
    pressure+=.022*clamp(1-(dx*dx+dz*dz)/(press.r*press.r));
   }
   const pack=hist[k]+.038*Math.max(0,pressure-hist[k])-hist[k]*clamp(18*(Math.abs(e[k>>2])+Math.abs(pickup)));
-  const edge=(1-smooth(.0001,.004,dep))*old*clamp(-net*350);
-  hist[k+1]=Math.max(edge,hist[k+1]*(1-.015*smooth(.001,.025,dep)-.00008)*clamp(1-Math.abs(e[k>>2])*20));
+  const retreat=clamp(-net*1700)*(1-smooth(.00015,.003,dep));
+  const edge=retreat*clamp(.24+old*.89+load*3200);
+  hist[k+1]=Math.max(edge,hist[k+1]*(1-.024*smooth(.001,.018,dep)-.000026)*clamp(1-Math.abs(e[k>>2])*20));
   hist[k+2]+=exchange;hist[k+3]+=loss;
   ss[k]=bed-pickup+(hist[k]-pack);hist[k]=pack;ss[k+1]=pore;
-  ss[k+2]=clamp(foam*(dep>.0006 ? 0.993:.984)+source*(1-foam));
+  ss[k+2]=clamp(foam*(dep>.0006 ? 0.990:.967)+source*(1-foam));
   ss[k+3]=Math.max(smooth(.0004,.006,dep),s[k+3]*.997);
  }
  f.nextWater=w;f.nextSoil=s;f.water=sw;f.soil=ss;
  e.fill(0);f.dirty=false;
+ if(f.impactDirty){f.impact.fill(0);f.impactDirty=false;}
+ if(f.moistureDirty){f.moisture.fill(0);f.moistureDirty=false;}
 }

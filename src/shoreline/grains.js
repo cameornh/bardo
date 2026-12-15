@@ -1,9 +1,10 @@
 import * as T from 'three';
 import {random,strand} from './model.js';
+import {sampleSurface} from './surface.js';
 
 // Analytic projection of 3D Gaussian grains. Axis-aligned world covariance
 // for settled fragments, vertically elongated covariance for falling packets.
-export function grains(scene,uniforms){
+export function grains(scene,uniforms,defines){
  const count=17000,capacity=count+18000,rng=random(88);
  const geo=new T.InstancedBufferGeometry(),quad=new T.PlaneGeometry(2,2);
  geo.index=quad.index;geo.setAttribute('position',quad.attributes.position);
@@ -19,13 +20,18 @@ export function grains(scene,uniforms){
   poses.setXYZW(i,x,.0007,z,0);
   sizes.setXYZW(i,size*1.35,size*.57,size*(.57+.47*rng()),rng());
  }
- const material=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,vertexShader:`
- uniform sampler2D soil;uniform vec2 span,viewport;
+ const material=new T.ShaderMaterial({uniforms,defines,transparent:true,depthWrite:false,vertexShader:`
+ uniform sampler2D soil,water;uniform vec2 span,viewport;
+ uniform vec4 grip;uniform vec3 sun;
+ uniform mat4 shadowVP;uniform highp sampler2DShadow shadowDepth;
+ ${sampleSurface}
  attribute vec4 pose,sigma;
- varying vec2 q;varying vec4 pigment;
+ varying vec2 q;varying vec4 pigment;varying vec3 grainSample;
  void main(){
   vec3 p=pose.xyz;
-  if(pose.w<.5)p.y+=texture(soil,.5+p.xz/span).x;
+  if(pose.w<.5)p.y+=surfaceAt(.5+p.xz/span).x;
+  bool carried=pose.w>2.5;
+  if(carried)p+=grip.xyz+vec3(0.,.35*grip.w,0.);
   vec4 v=viewMatrix*vec4(p,1.);float z=max(.01,-v.z);
   mat3 r=transpose(mat3(viewMatrix));
   float f=projectionMatrix[1][1]*viewport.y*.5/z;
@@ -42,24 +48,52 @@ export function grains(scene,uniforms){
   vec3 d=normalize(cameraPosition-p);
   vec3 sh=.282095*vec3(3.34,3.37,3.43)+.488603*(d.y*vec3(.16,.21,.33)+d.x*vec3(.17,.13,.075)-d.z*vec3(.13,.14,.15));
   vec3 color=pose.w<.5?mix(vec3(.21,.156,.1),vec3(1.,.948,.81),smoothstep(.51,.66,sigma.w)):
-   mix(vec3(.89,.77,.6),vec3(.48,.35,.25),pose.w-1.)*(.84+.32*sigma.w);
+   mix(vec3(.898,.791,.612),vec3(.597,.436,.304),pose.w-(carried?3.:1.))*(.76+.51*sigma.w);
+  vec3 sc=(shadowVP*vec4(p+vec3(0.,.007,0.),1.)).xyz*.5+.5;
+  float lit=texture(shadowDepth,sc);
+  if(carried){
+   vec3 radial=normalize(p-grip.xyz);
+   vec3 n=normalize(mix(radial,vec3(0.,1.,0.),smoothstep(.08,.39,radial.y)));
+   lit*=smoothstep(-.45,.9,dot(n,sun));
+  }
+  color*=mix(vec3(.47,.55,.66),vec3(1.1,1.04,.98),lit);
   pigment=vec4(color*sh,alpha*.93);
- }`,fragmentShader:`varying vec2 q;varying vec4 pigment;
- void main(){gl_FragColor=vec4(pigment.rgb,pigment.a*exp(-.5*dot(q,q)));}`});
+  grainSample=vec3(pose.xz*2.7+q*sigma.x*3.4,pose.w);
+ }`,fragmentShader:`varying vec2 q;varying vec4 pigment;varying vec3 grainSample;
+ uniform sampler2D detail;
+ void main(){
+  float r=dot(q,q);
+  if(r>6.6)discard;
+  float grit=0.;
+  if(grainSample.z>.5)grit=(texture(detail,grainSample.xy).a-.5)*.54;
+  gl_FragColor=vec4(pigment.rgb+grit,pigment.a*exp(-.5*r));
+ }`});
  const mesh=new T.Mesh(geo,material);mesh.frustumCulled=false;scene.add(mesh);
+ let previousGrip=null;
  return hands=>{
   let j=count;
-  for(const g of hands.grains){
-   const size=Math.min(.022,Math.cbrt(g.amount)*.5);
+  function emit(g,carried=false){
+   const {x,y,z}=g;
+   const size=Math.cbrt(g.amount)*.54;
    for(let i=0;i<9&&j<capacity;i++,j++){
-    const a=2.4*i+g.spin,gap=i?size*(1.5+.14*i):0,t=i ? 0.19+.015*i:.78;
-    poses.setXYZW(j,g.x+gap*Math.cos(a),g.y+gap*Math.cos(3*a),g.z+gap*Math.sin(a),1+g.wet);
-    sizes.setXYZW(j,size*t,size*t*(1+.19*Math.abs(g.vy)),size*t,i/9);
+    const a=2.4*i+g.spin,gap=i?size*(1.13+.125*i):0;
+    const t=i ? .115+.015*i:.72;
+    poses.setXYZW(j,x+gap*Math.cos(a),y+gap*Math.cos(3*a),z+gap*Math.sin(a),(carried?3:1)+g.wet);
+    sizes.setXYZW(j,size*t,size*t*(1+.19*Math.abs(g.vy??0)),size*t,i?(g.spin*.824+i*.381)%1:.39+.22*((g.spin*2.73)%1));
    }
   }
+  // A supported scoop is rigid in hand space. Only its translation
+  // changes, so upload its local covariance data once per lift.
+  if(hands.grip){
+   if(previousGrip!==hands.grip)for(const g of hands.grip.particles)emit(g,true);
+   else j+=9*hands.grip.particles.length;
+  }
+  const first=previousGrip===hands.grip?j:count;
+  previousGrip=hands.grip;
+  for(const g of hands.grains)emit(g);
   geo.instanceCount=j;
-  if(j>count)for(const buffer of [poses,sizes]){
-   buffer.clearUpdateRanges();buffer.addUpdateRange(4*count,(j-count)*4);buffer.needsUpdate=true;
+  if(j>first)for(const buffer of [poses,sizes]){
+   buffer.clearUpdateRanges();buffer.addUpdateRange(4*first,(j-first)*4);buffer.needsUpdate=true;
   }
  };
 }
