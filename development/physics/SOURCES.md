@@ -139,3 +139,6 @@
 
 - [Florida State Parks, Geology of the Coquina Rocks](https://www.floridastateparks.org/learn/geology-coquina-rocks) · Exposure and burial of cemented shell beds along the Atlantic coast · Chat
 - [USGS, Geologic setting of the northwestern Florida coast](https://pubs.usgs.gov/of/2004/1217/setting.html) · Sandy barrier coast as the regional baseline for Shell Island · Chat
+- [Paris et al., Modeling Rocky Scenery using Implicit Blocks](https://perso.liris.cnrs.fr/apeytavi/website/publication/hal-04360946/) · Fracture patterns, joint planes and the arrangement of blocks across strata. Adapted to clipped Gaussian volumes. Chat.
+- [Peytavie et al., Procedural Generation of Rock Piles using Aperiodic Tiling](https://perso.liris.cnrs.fr/eric.galin/Articles/2009-aperiodic.pdf) · Variation in individual rock shapes and distributions. The beach uses seeded spacing on short outcrops. Chat.
+- [National Park Service, Fort Matanzas coquina](https://home.nps.gov/foma/learn/nature/coquina.htm) · Porous cemented shell fragments and shell layers informed the surface finish. Chat.

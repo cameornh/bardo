@@ -1,6 +1,7 @@
 // Cache the actual Gaussian envelopes under loose sand. This index follows
 // deposits and object edits, independent of which tiles the camera streams.
 import {Vector3} from 'three';
+import {rockTop} from './rock-shape.js';
 import {orientation} from './held-pose.js';
 import {REED_TILE} from '../wetland.js';
 
@@ -24,7 +25,7 @@ export class StrandBed{
   this.remove(id,moving);
   const refs=[];
   for(const i of g.indices){
-   const e=tile.ellipsoids[i],s=this.surface(e);
+   const e=tile.ellipsoids[i],s=e.planes?rockTop(e):this.surface(e);
    if(!s)continue;
    s.id=id;
    const x=1.32*Math.hypot(e.ax,e.bx,e.nx),z=1.32*Math.hypot(e.az,e.bz,e.nz);

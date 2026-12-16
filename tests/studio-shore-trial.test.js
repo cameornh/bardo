@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {advanceFilm,HZ} from '../src/asset-studio/island-shore/swash.js';
-import {waterline} from '../src/asset-studio/island-shore/index.js';
+import {IslandShore,waterline} from '../src/asset-studio/island-shore/index.js';
 import {SurfBands,sampleBands} from '../src/asset-studio/island-shore/bands.js';
 import {markStones} from '../src/asset-studio/island-shore/finish.js';
 import {EditPatch} from '../src/asset-studio/island-shore/patch.js';
@@ -50,6 +50,22 @@ test('thin water drains downslope into a dry hollow, converging foam survives th
  let total=0;
  for(let k=3;k<b.length;k+=4){total+=b[k];assert.ok(b[k]>=0);}
  near(total,n*n*(.006*.971-.000033));
+});
+
+test('handheld sand prepares capture and both shadow programs once and restores the caller target',()=>{
+ const source={},previous={},sand={},shadows={plainShadowMat:{},sandPatchShadowMat:{}};
+ let target=previous,face=3,mip=1;
+ const compiled=[],renderer={
+  getRenderTarget:()=>target,getActiveCubeFace:()=>face,getActiveMipmapLevel:()=>mip,
+  setRenderTarget:(t,f,m)=>{target=t;face=f;mip=m;},
+  compile(mesh){assert.equal(target,source);compiled.push(mesh.material);}
+ };
+ const shore=Object.create(IslandShore.prototype);
+ shore.view={renderer,shadows,matterView:{material:()=>sand},oceanView:{capture:{source}}};
+ shore.prepareSand();shore.prepareSand();
+ assert.equal(shore.warmSand,sand);
+ assert.deepEqual(compiled,[sand,shadows.plainShadowMat,shadows.sandPatchShadowMat]);
+ assert.equal(target,previous);assert.equal(face,3);assert.equal(mip,1);
 });
 
 test('shoreline targets real waterlines across regional profiles',()=>{

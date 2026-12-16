@@ -13,6 +13,7 @@ import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL,
 import {posedLobe,overlapsLobe,woodClearance} from './island-shore/prop-contact.js';
 import {solidBed} from './island-shore/structure.js';
 import {poseHeld,detachPoint} from './island-shore/held-pose.js';
+import {jointPlanes,hitCell} from './island-shore/rock-shape.js';
 import {replayFracture} from './island-shore/rock-fracture.js';
 import {applyCut,strandGrip,releaseLinks,pairWrack,grainSample} from './island-shore/strand-pull.js';
 import {looseGrain,bindBedload,bedloadPose,writeMovingPart,grainTravel,MAX_SWASH_TRAVEL} from './shore-bedload.js';
@@ -1229,28 +1230,36 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
     const u=Math.cos(axis),v=Math.sin(axis),L=1.05+.85*random(),H=L*(.22+.10*random());
     const bank=beginGroup(x,z,L,1900*L*H*H,true);
     bank.outcrop=true;
-    tileBudget=ellipsoids.length+7*12+6;
-    // A low, inclined seam with irregular fractured faces. Fine material
-    // lives just inside the opaque surface of the parent lobe.
-    for(let j=0;j<7;j++){
-     const along=(j/6-.5)*L,side=(random()-.5)*.4*L;
-     const a=x+along*u-side*v,b=z+along*v+side*u;
-     const y=bed+H*(.08-.36*Math.abs(along/L)+.23*random());
-     const r=L*(.44+.39*random()),w=L*(.10+.11*random()),h=H*(.22+.29*random());
-     const dir=axis+.91*(random()-.5),tone=.17+.23*random();
-     const tilt=(random()-.5)*.64;
-     const axes=makeAxes(-tilt*u,1,-tilt*v,Math.cos(dir),Math.sin(dir),r,w,h);
-     pushEllipsoid(a,y,b,axes,tone,tone*.85,tone*.64,.88,71);
-     for(let i=0;i<11;i++){
-      const f=(random()-.5)*1.96,l=(random()-.5)*1.76;
-      const dy=Math.sqrt(Math.max(0,1.55-f*f-l*l));
-      const chip=(i<3?.09+.17*random():.021+.084*random())*L;
-      const shade=tone*(.49+1.23*random());
-      if(pushEllipsoid(a+axes[0]*f+axes[3]*l+axes[6]*dy,y+axes[1]*f+axes[4]*l+axes[7]*dy,
-       b+axes[2]*f+axes[5]*l+axes[8]*dy,
-       makeAxes(.39*f-tilt*u,1,.47*l-tilt*v,u,v,chip,.31*chip,.19*chip),shade,shade*.87,shade*.69,.87,i<3?38:12))ellipsoids.at(-1).inclusion=true;
+    // Break up a sloping shell bed at uneven intervals. The thinner
+    // upper layer pinches out and exposes ledges at the waterline.
+    tileBudget=ellipsoids.length+22;
+    const dip=(random()-.5)*.31;
+    let volume=0;
+    for(const course of [0,1])for(const bankSide of [-1,1]){
+     const count=course?3:5;
+     const spans=Array.from({length:count},()=>.39+random()**2*1.8);
+     const length=L*(course?.81+.31*random():1.28+.2*random());
+     const scale=length/spans.reduce((a,b)=>a+b);
+     let start=-.5*length+L*(random()-.5)*.29;
+     for(const span of spans){
+      const along=start+span*scale*.5;
+      start+=span*scale;
+      const side=bankSide*L*(course?.08+.09*random():.12+.084*random())+.17*along;
+      const edge=Math.abs(along/L)+.54*Math.abs(side/L);
+      if(course&&edge>.48&&random()<.74)continue;
+      const a=x+along*u-side*v,b=z+along*v+side*u;
+      const h=H*(course?.13+.16*random():.26+.22*random());
+      const y=bed+along*dip+H*(course?.39-.37*edge+.065*random():-.045-.26*edge);
+      const dir=axis+.64*(random()-.5);
+      const tone=.24+.14*random()-.028*course;
+      const len=span*scale*(1.01+.28*random()),w=L*(.127+.11*random()-.06*edge);
+      const normal=new T.Vector3(-dip*u+.23*(random()-.5),1,-dip*v+.25*(random()-.5)).normalize();
+      const axes=makeAxes(normal.x,normal.y,normal.z,Math.cos(dir),Math.sin(dir),len,w,h);
+      pushEllipsoid(a,y,b,axes,tone,tone*.84,tone*.61,.89,71);
+      volume+=len*w*h*2.64;
      }
     }
+    bank.mass=volume*2200;
     pushItem({x,y:bed+.15,z,r:L*.67,materialId:'coquina-rock',label:'Exposed coquina shelf'});
     // Smaller detached blocks start on the apron. Weight, not a grab
     // exception, limits how far the hand can lift each one.
@@ -1260,12 +1269,8 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
      const len=.38+.31*random(),w=len*(.58+.18*random()),h=len*(.37+.11*random());
      const block=beginGroup(a,b,len*.62,Math.PI/6*len*w*h*2200);
      block.grain=looseGrain(len,h,2.2,n,false);block.grain.stone='coquina-rock';
-     for(const k of [0,1,2]){
-      const s=k===0?1:k===1?.64:.42,j=k===2?-1:k;
-      pushEllipsoid(a+j*u*len*.21,y+h*(.14+Math.abs(j)*.28),b+j*v*len*.21,
-       makeAxes(n.nx-.25*j,n.ny,n.nz+.19*j,u,v,len*s,w*.5*s,h*(k?.31:.43)),
-       .33+.07*j,.27+.07*j,.22+.05*j,.84,62);
-     }
+     pushEllipsoid(a,y+h*.35,b,makeAxes(n.nx,n.ny,n.nz,u,v,len,w*.5,h*.5),
+      .37,.30,.21,.86,62);
      pushItem({x:a,y:y+h*.27,z:b,r:len*.54,materialId:'coquina-rock',label:'Loose coquina block'});
     }
     activeGroup=null;
@@ -1305,6 +1310,10 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
   if(gap>.4)continue;
   const sx=(land.height(e.cx+.1,e.cz)-h)*10,sz=(land.height(e.cx,e.cz+.1)-h)*10;
   e.deposit=[e.ay-sx*e.ax-sz*e.az,e.by-sx*e.bx-sz*e.bz,e.ny-sx*e.nx-sz*e.nz,-2-Math.max(-1,gap)];
+ }
+ if(liveShore)for(const g of groups){
+  if(!g.outcrop&&g.grain?.stone!=='coquina-rock')continue;
+  for(const i of g.indices)ellipsoids[i].planes=jointPlanes(ellipsoids[i]);
  }
  return {ellipsoids, items, groups};
 }
@@ -2705,6 +2714,7 @@ export class CoastalPropsView {
   }
   for(const part of this.movingRows)rows.push(part.source);
   uploadPropRows(this.mesh, rows);
+  this.view.islandShore?.rocks?.upload(this.mesh.geometry,rows);
   this.updateWash(land,sandTerrain,true);
   uploadPropRows(this.softMesh, softRows);
   refreshGrass(this.mesh,this.ecology,land,water);
@@ -2730,7 +2740,7 @@ export class CoastalPropsView {
      transform.set(e.ax,e.bx,e.nx,e.cx,e.ay,e.by,e.ny,y,e.az,e.bz,e.nz,e.cz,0,0,0,1);
      if(!transform.determinant())continue;
      local.copy(ray).applyMatrix4(inverse.copy(transform).invert());
-     if(!local.intersectSphere(unit,hit))continue;
+     if(!(e.planes?hitCell(local,e.planes,hit):local.intersectSphere(unit,hit)))continue;
      hit.applyMatrix4(transform);
      const distance=hit.distanceTo(ray.origin);
      if(!nearest||distance<nearest.distance)nearest={point:hit.clone(),normal:new T.Vector3(0,1,0),distance,materialId:it.materialId,propLabel:it.label,propGroup:g};

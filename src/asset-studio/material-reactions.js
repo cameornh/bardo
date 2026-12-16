@@ -45,7 +45,10 @@ export function react(s,air,cell,dt,windSpeed,fire){
  const m=s.material,gas=air.read(cell),mass=activeMass(s),cap=mass*m.heatCapacity;
  let vaporized=0;
  s.burning=0;
- if(fire&&s.submerged)s.flameW=s.glowW=s.smokeRate=0;
+ if(fire&&s.submerged){
+  s.flameW=s.glowW=s.smokeRate=0;
+  if(s.sparkJ){heat(s,s.sparkJ);s.sparkJ=0;}
+ }
  // A submerged surface exchanges with the contacting liquid through the graph.
  if(!s.submerged){
  const absolute=Math.min(1600,s.t),room=Math.min(1600,gas.temperature);

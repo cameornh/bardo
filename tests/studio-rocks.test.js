@@ -4,7 +4,8 @@ import {Scene,Vector3,Ray} from 'three';
 import {CoastalPropsView} from '../src/asset-studio/coastal-props.js';
 import {RollingStones} from '../src/asset-studio/island-shore/stones.js';
 import {RockContacts,STROKES} from '../src/asset-studio/island-shore/rock-contact.js';
-import {replayFracture} from '../src/asset-studio/island-shore/rock-fracture.js';
+import {chipShelf,replayFracture} from '../src/asset-studio/island-shore/rock-fracture.js';
+import {MIN_VOLUME,solidVolume,jointPlanes,rockTop,hitCell} from '../src/asset-studio/island-shore/rock-shape.js';
 import {posedLobe} from '../src/asset-studio/island-shore/prop-contact.js';
 
 const key='0,0',V=(...a)=>new Vector3(...a);
@@ -152,14 +153,55 @@ test('a second hand can grind one held stone on another without a free release',
  props.endGrab();props.hand=other;props.endGrab();
 });
 
-test('fragmentation is bounded even under repeated violent impacts',t=>{
- const {a,stones,rocks,step}=rig(t);
+test('repeated impacts consume the available volume, with no generation cap',t=>{
+ const {a,stones,rocks,step,tile}=rig(t);
+ const total=()=>tile.ellipsoids.reduce((v,e)=>v+solidVolume(e),0);
+ const before=total();
  step();
  for(let i=0;i<12;i++){
   for(const s of stones.local.values())rocks.damage(s,V(1,0,0),1e6);
   rocks.finish();
  }
- assert.equal(stones.local.size,8);
- assert.ok([...stones.local.values()].every(s=>s.generation===2));
+ assert.ok(stones.local.size>8&&stones.local.size<=before/MIN_VOLUME);
+ assert.equal(stones.local.size,tile.groups.length);
+ assert.ok([...stones.local.values()].every(s=>s.generation>2));
+ for(const e of tile.ellipsoids){
+  const volume=solidVolume(e);
+  assert.ok(volume>=MIN_VOLUME-1e-12&&volume<2*MIN_VOLUME);
+ }
+ assert.ok(Math.abs(total()-before)<1e-10);
+ assert.ok(Math.abs(tile.groups.reduce((m,g)=>m+g.mass,0)-2.4)<1e-9);
  assert.ok(stones.body(a));
+});
+
+test('successive shelf chips remove the same volume, support and mass after tile replay',t=>{
+ const {b,stones,rocks,tile,props,sim}=rig(t,-1,true);
+ const e=tile.ellipsoids[1];e.planes=jointPlanes(e);
+ const volume=solidVolume(e),mass=b.mass=2200*volume;
+ const replay=structuredClone(tile);
+ rocks.shelves.length=0;rocks.shelf(key,tile,b);
+ const shelf=rocks.shelves[0],top=rockTop(e);
+ let left=volume;
+ for(const [sign,energy] of [[1,11],[-1,440],[1,290]]){
+  chipShelf(sim.shore,shelf,shelf.lobes[0],energy,V(0,1,0),V(sign*.48,.3,.87));
+  const part=tile.groups.at(-1),after=solidVolume(e),chip=solidVolume(tile.ellipsoids.at(-1));
+  assert.ok(after<left&&chip<=energy/250000);
+  assert.ok(Math.abs(left-after-chip)<1e-10);
+  assert.ok(Math.abs(part.mass-chip*2200)<1e-8);
+  assert.ok(Math.abs(1/stones.body(part).invMass-part.mass)<1e-9);
+  left=after;
+ }
+ assert.ok(Math.abs(b.mass-2200*left)<1e-8);
+ assert.ok(Math.abs(tile.groups.slice(1).reduce((m,g)=>m+g.mass,0)-mass)<1e-8);
+ for(const cut of structuredClone(props.cuts.get(key)))replayFracture(replay,cut);
+ assert.equal(replay.groups[1].mass,b.mass);
+ const shape=replay.ellipsoids[1],support=rockTop(shape);
+ let changed=0;
+ for(let x=-.33;x<.33;x+=.02)for(let z=-.28;z<.28;z+=.02){
+  const y=support.height(x,z);
+  if(y<top.height(x,z)-1e-6)changed++;
+  const hit=hitCell(new Ray(V(x/e.ax,z/e.bz,2),V(0,0,-1)),shape.planes,V());
+  assert.ok(hit?Math.abs(y-hit.z*e.ny)<1e-8:y===-Infinity);
+ }
+ assert.ok(changed>0);
 });

@@ -34,6 +34,9 @@ const fragmentShader=`
 
 export class RockView{
  constructor(view){
+  this.facets={value:new T.DataTexture(new Float32Array(1024),256,1,T.RGBAFormat,T.FloatType)};
+  this.facets.value.needsUpdate=true;
+  this.shapes=[];this.origins=[];
   this.texture=new T.DataTexture(null,2*STROKES,SLOTS,T.RGBAFormat,T.FloatType);
   const geometry=new T.InstancedBufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
@@ -44,6 +47,41 @@ export class RockView{
    transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}));
   this.mesh.visible=this.mesh.frustumCulled=false;
   view.scene.add(this.mesh);
+ }
+ // Packed atlas of active planes. The swash clock only changes poses,
+ // so reuse the atlas until the visible set or a fracture actually changes.
+ upload(geometry,rows){
+  const ids=geometry.attributes.propEco;
+  let count=0,size=0,changed=false;
+  for(let i=0;i<rows.length;i++){
+   const planes=rows[i].planes;
+   if(!planes)continue;
+   if(this.shapes[count]!==planes)changed=true;
+   this.origins[count]=rows[i].mineralOrigin;
+   this.shapes[count++]=planes;
+   ids.setX(i,-3-size);
+   size+=1+planes.length;
+  }
+  this.shapes.length=this.origins.length=count;
+  if(!changed)return;
+  const height=2**Math.ceil(Math.log2(Math.max(1,size/256)));
+  if(this.facets.value.image.height<height){
+   this.facets.value.dispose();
+   this.facets.value=new T.DataTexture(new Float32Array(1024*height),256,height,T.RGBAFormat,T.FloatType);
+  }
+  const data=this.facets.value.image.data;
+  let j=0;
+  for(const [i,planes] of this.shapes.entries()){
+   data[j]=planes.length;
+   const o=this.origins[i];
+   for(let k=0;k<3;k++)data[j+k+1]=o?.[k]??0;
+   j+=4;
+   for(const [x,y,z,d,fresh] of planes){
+    const k=(fresh?2:1)/Math.hypot(x,y,z);
+    data[j++]=x*k;data[j++]=y*k;data[j++]=z*k;data[j++]=d*k;
+   }
+  }
+  this.facets.value.needsUpdate=true;
  }
  update(rocks){
   const {mesh,texture}=this;
@@ -62,6 +100,6 @@ export class RockView{
   origin.needsUpdate=velocity.needsUpdate=age.needsUpdate=true;
  }
  dispose(){
-  this.texture.dispose();this.mesh.removeFromParent();this.mesh.geometry.dispose();this.mesh.material.dispose();
+  this.facets.value.dispose();this.texture.dispose();this.mesh.removeFromParent();this.mesh.geometry.dispose();this.mesh.material.dispose();
  }
 }

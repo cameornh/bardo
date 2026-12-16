@@ -1,6 +1,6 @@
 import {Vector3} from 'three';
 import {REED_TILE} from './wetland.js';
-import {coastalPropsForTile} from './coastal-props.js';
+import {coastalPropsForTile,wrackSize} from './coastal-props.js';
 import {AIR_CAPACITY,clamp} from './material-air.js';
 import {surfaceState,activeMass,heat,addWater} from './material-reactions.js';
 import {strikeCircuit,dissipateSurge,waterCircuit} from './lightning-circuit.js';
@@ -11,15 +11,27 @@ const reach=1.25, maxSites=48;
 const bed=(sim,x,z)=>sim.matter.groundHeight(sim,x,z);
 const water=(sim,x,z)=>sim.pondSea?.height(x,z)??-Infinity;
 
+// Keep the thermal patch on its parcel even after a hand moves it to a
+// different tile. Store only the source id so sites cannot pin render tiles.
+function locateWrack(sim,tile,index,position){
+ const props=sim.shore.props,p=tile.items[index],g=p.anchor;
+ const size=wrackSize(g,props.ecology);
+ if(!size||!g.indices.length)return 0;
+ const pose=props.grainPose(g,tile,sim.shore.land,sim.sandTerrain);
+ position.set(p.x+pose.dx,p.y+pose.dy+(g.shift??0),p.z+pose.dz);
+ return clamp(p.r*size,.025,.8);
+}
+
 export function nearbyFuel(sim,x,z){
  const land=sim.sand.landscape,stand=sim.stand,found=[];
- const collect=(key,p,id,r,offset)=>{
+ const props=sim.shore?.props,live=props?.grainPose&&sim.shore.land;
+ const collect=(key,p,id,r,offset,wrack)=>{
   const material=sim.materialWorld.palette.get(id);
   if(!material?.fuelEnergy||!Number.isFinite(r)||Math.hypot(p.x-x,p.z-z)>reach+r)return;
   const y=bed(sim,p.x,p.z)+offset;
   if(y<=water(sim,p.x,p.z))return;
   const soilWetness=sim.materialWorld.fire?land.environment(p.x,p.z).moisture*clamp(1-offset/.6,0,1):0;
-  found.push({key,position:new Vector3(p.x,y,p.z),material,r,offset,soilWetness});
+  found.push({key,position:new Vector3(p.x,y,p.z),material,r,offset,soilWetness,wrack});
  };
  function plant(p){
   if(stand.active.has(p.id)||Math.hypot(p.x-x,p.z-z)>reach+.4)return;
@@ -30,15 +42,40 @@ export function nearbyFuel(sim,x,z){
   collect('crown/'+p.id,p,id,clamp(p.size*.25,.08,.4),.12*p.size);
  }
  for(const p of stand.planted.values())plant(p);
- const pad=reach+.8;
+ const pad=reach+.8,tiles=new Set();
+ const litter=p=>collect('litter/'+p.materialId+'/'+p.x+'/'+p.z,p,p.materialId,
+  clamp(p.r,.035,.8),clamp(p.y-land.height(p.x,p.z),.015,.32));
  for(let i=Math.floor((x-pad)/REED_TILE);i<=Math.floor((x+pad)/REED_TILE);i++)
  for(let j=Math.floor((z-pad)/REED_TILE);j<=Math.floor((z+pad)/REED_TILE);j++){
   // Sample the same world seeds even outside the visible tiles.
   const crowns=land.crowns(i,j,stand.assets).filter(p=>stand.eligible(p));
   for(const p of crowns)plant(p);
-  const {items}=coastalPropsForTile(land,i,j,()=>crowns);
-  for(const p of items)collect('litter/'+p.materialId+'/'+p.x+'/'+p.z,p,p.materialId,
-   clamp(p.r,.035,.8),clamp(p.y-land.height(p.x,p.z),.015,.32));
+  if(live)tiles.add(i+','+j);
+  else for(const p of coastalPropsForTile(land,i,j,()=>crowns).items)litter(p);
+ }
+ if(live){
+  for(const [id,edit] of props.settledEdits.nearby(x,z,pad)){
+   if(edit.wrack&&Math.hypot(edit.x-x,edit.z-z)<=pad)tiles.add(id.split(':')[0]);
+  }
+  for(const st of props.dynamicGroups.values())if(st.g.wrackSector&&
+    Math.hypot(st.g.x+st.dx-x,st.g.z+st.dz-z)<=pad)tiles.add(st.key.split(':')[0]);
+ }
+ const pos=new Vector3();
+ for(const key of tiles){
+  const tile=props._loadTile(key,live,sim.sandTerrain);
+  for(const [index,p] of tile.items.entries()){
+   if(p.anchor?.wrackSector){
+    const r=locateWrack(sim,tile,index,pos);
+    if(!r||Math.hypot(pos.x-x,pos.z-z)>reach+r)continue;
+    const ground=bed(sim,pos.x,pos.z);
+    if(pos.y+.44*r<ground)continue;
+    // Exposed, long-stranded litter has a drier surface than fresh wash.
+    // A freshly lifted wet strand retains its original water content.
+    const datum=sim.pondSea?.seaLevel??0;
+    const exposure=clamp((Math.min(ground,p.anchor.baseH)-datum-.14)/.42,0,1);
+    collect('litter/'+key+'/'+index,pos,p.materialId,r,pos.y-ground,{key,index,exposure});
+   }else litter(p);
+  }
  }
  return found;
 }
@@ -186,13 +223,20 @@ export class LightningHeat {
  }
  update(sim,nodes,dt){
   for(const s of this.sites.values()){
+   if(s.wrack){
+    const {key,index}=s.wrack,tile=sim.shore.props.tiles.get(key);
+    if(tile){
+     s.radius=locateWrack(sim,tile,index,s.position);
+     s.offset=s.position.y-bed(sim,s.position.x,s.position.z);
+    }
+   }
    const {x,z}=s.position;
    s.position.y=bed(sim,x,z)+s.offset;
    s.submerged=s.position.y<=water(sim,x,z);
    nodes.push(s);
   }
   for(const s of nodes){
-   if(!s.material.fuelEnergy||s.t<350)continue;
+   if(!s.material.fuelEnergy||s.t<350&&!s.sparkJ&&!s.wrack)continue;
    const {x,y,z}=s.position;
    if(y<=water(sim,x,z)){
     addWater(s,s.area*2);

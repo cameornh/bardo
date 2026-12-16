@@ -1,4 +1,6 @@
 import {Vector3,Quaternion} from 'three';
+import {facePlanes,MIN_VOLUME} from './rock-shape.js';
+import {MineralSparks} from './rock-sparks.js';
 import {key} from './pools.js';
 import {splitStone,chipShelf} from './rock-fracture.js';
 
@@ -57,7 +59,11 @@ function localDirection(e,dir){
 export class RockContacts{
  constructor(shore){
   this.shore=shore;this.shelves=[];this.near=[];this.breaks=new Map();this.chips=new Map();
-  this.marks=new Scratches();this.flashes=[];this.time=0;this.seed=1729;
+  this.sparks=new MineralSparks();this.marks=new Scratches();this.flashes=[];this.time=0;this.seed=1729;
+ }
+ refit(lobe,e){
+  lobe.faces=facePlanes(e);
+  lobe.bound=e.boundR;
  }
  shelf(key,tile,g){
   // Keep the actual tilted faces, including the shell-rich ridges.
@@ -68,10 +74,12 @@ export class RockContacts{
    const axes=['a','b','n'].map(k=>axis(e,k).multiplyScalar(R));
    const radii=axes.map(v=>v.length());
    lobes.push({i,inclusion:e.inclusion,origin:axis(e,'c'),axes:axes.map(v=>v.normalize()),radii,bound:Math.max(...radii)});
+   if(e.planes)this.refit(lobes.at(-1),e);
   }
   this.shelves.push({key,id:g.id,x:g.x,z:g.z,r:g.r*1.55,lobes});
  }
  begin(dt){
+  this.sparks.advance(dt,this.shore.sim,this.shore.sea);
   this.time+=dt;this.dt=dt;this.near.length=0;
   while(this.flashes.length&&this.time-this.flashes[0].time>.16)this.flashes.shift();
  }
@@ -126,7 +134,7 @@ export class RockContacts{
   this.shore.props._applyGroupTransform(st);this.shore.props.signature=undefined;
  }
  queue(s,normal,energy){
-  if(s.length<.032||(s.generation??0)>=2||s.groupId==null||this.breaks.has(s))return;
+  if(s.tooSmall||s.volume<2*MIN_VOLUME||s.groupId==null||this.breaks.has(s))return;
   this.breaks.set(s,{normal,energy});
  }
  damage(s,n,energy){
@@ -149,7 +157,8 @@ export class RockContacts{
    this.damage(s,n,energy);
    if(b)this.damage(b,n.clone().negate(),energy);
   }
-  if(speed<.045||load<.00001||(!s.held&&!b?.held&&speed<.6))return;
+  const strike=approach>2.4;
+  if(load<.00001||(!strike&&(speed<.045||(!s.held&&!b?.held&&speed<.6))))return;
   const mark=(body,normal,other,face)=>{
    const key=face?.key??body.tile;
    if(key==null)return;
@@ -157,24 +166,39 @@ export class RockContacts{
    const g=tile.groups[face?.id??body.groupId];
    if(!g)return;
    const i=face?.i??g.indices[0],e=tile.ellipsoids[i];
-   const p=face?.local??localDirection(e,normal.clone().applyQuaternion(new Quaternion().copy(body.rotation).invert()));
+   const p=face?.local?.clone()??localDirection(e,normal.clone().applyQuaternion(new Quaternion().copy(body.rotation).invert()));
+   // Record points on the actual surface. Projecting everything to the
+   // unit ball would transfer old scratches onto a newly cut interior.
+   if(e.planes&&!face){
+    let distance=Infinity;
+    for(const [x,y,z,d] of e.planes){
+     const facing=x*p.x+y*p.y+z*p.z;
+     if(facing>0)distance=Math.min(distance,d/facing);
+    }
+    p.multiplyScalar(distance);
+   }
    const width=clamp(.0021/Math.hypot(e.ax,e.ay,e.az),.006,.092);
    this.marks.draw(props,key,g,i,e,p,other,this.time,width,clamp(.42+load*inv,.45,.92));
   };
-  mark(s,n,b?.id??surface.key+':'+surface.id);
-  mark(b,n.clone().negate(),s.id,surface);
+  if(speed>=.045){
+   mark(s,n,b?.id??surface.key+':'+surface.id);
+   mark(b,n.clone().negate(),s.id,surface);
+  }
   // Hard mineral contact can flash briefly. Suppress flashes in water,
   // for limestone against limestone and for ordinary low-energy rolling.
-  if(speed<.85||speed*load*inv<.07||this.time<Math.max(s.nextFlash??0,b?.nextFlash??0)||
+  if(!strike&&(speed<.85||speed*load*inv<.07)||this.time<Math.max(s.nextFlash??0,b?.nextFlash??0)||
     (s.stone==='coquina-rock'&&(!b||b.stone==='coquina-rock'))||
     sea.height(point.x,point.z)>=point.y-.006)return;
   s.nextFlash=this.time+.075;
   if(b)b.nextFlash=s.nextFlash;
   const rand=()=>((this.seed=Math.imul(1664525,this.seed)+1013904223>>>0)/4294967296);
-  for(let i=0;i<4&&this.flashes.length<48;i++){
-   const v=tangent.clone().multiplyScalar((.23+rand()*.85)/speed);
+  const work=.5*Math.max(0,approach)**2/inv+Math.min(.34*load*speed,.5*speed*speed/inv);
+  for(let i=0;i<4;i++){
+   const v=tangent.clone().multiplyScalar((.23+rand()*.85)/Math.max(.1,speed));
    v.add(new Vector3(rand()-.5,rand()*.74,rand()-.5)).addScaledVector(n,-.21*rand());
-   this.flashes.push({time:this.time,p:point.clone(),v});
+   const p=point.clone();
+   this.sparks.eject(p,v,Math.min(.14,work*.015));
+   if(this.flashes.length<48)this.flashes.push({time:this.time,p,v});
   }
  }
  solve(){
@@ -185,6 +209,22 @@ export class RockContacts{
     const {i,origin,axes,radii,bound}=lobe;
     if(p.distanceToSquared(origin)>(bound+Math.max(s.radius,.5*s.thickness))**2)continue;
     const d=p.clone().sub(origin),n=new Vector3(),local=new Vector3();
+    if(lobe.faces){
+     let depth=Infinity,support;
+     for(const face of lobe.faces){
+      const a=face.n,r=Math.hypot(a.x*s.radius,a.y*.5*s.thickness,a.z*s.radius);
+      const room=face.d+r-d.dot(a);
+      if(room<depth){depth=room;n.copy(a);support=r;}
+      if(depth<=best)break;
+     }
+     if(depth<=best)continue;
+     best=depth;
+     const point=p.clone().addScaledVector(n,depth-support);
+     d.subVectors(point,origin);
+     for(let j=0;j<3;j++)local.setComponent(j,R*d.dot(axes[j])/radii[j]);
+     hit={lobe,n,point,face:{key:shelf.key,id:shelf.id,i,local}};
+     continue;
+    }
     let r2=0;
     for(let j=0;j<3;j++){
      const a=axes[j],r=radii[j]+Math.hypot(s.radius*a.x,.5*s.thickness*a.y,s.radius*a.z);
@@ -202,10 +242,10 @@ export class RockContacts{
    if(!hit)continue;
    const {n,point,face}=hit,v=velocity(s),approach=-v.dot(n),tangent=v.clone().addScaledVector(n,approach);
    const j=Math.max(0,approach)*(s.held?1:1.16);
-   if(approach>2.2&&hit.lobe.inclusion){
+   if(approach>2.2&&(hit.lobe.faces||hit.lobe.inclusion)){
     const energy=.5*approach**2/s.invMass;
-    if(energy>1.5+320*hit.lobe.bound**2&&!this.chips.has(shelf))
-     this.chips.set(shelf,{lobe:hit.lobe,energy,n});
+    if(energy>1.5+320*Math.min(.14,hit.lobe.bound)**2&&!this.chips.has(shelf))
+     this.chips.set(shelf,{lobe:hit.lobe,energy,n,local:face.local});
    }
    if(approach>0||s.held)this.rub(s,null,point,n.clone().negate(),tangent,approach,(j+Math.min(.2,best/this.dt))/s.invMass,face);
    v.addScaledVector(n,j).addScaledVector(tangent,-Math.min(.8,.34*j/(tangent.length()||1)));
@@ -217,7 +257,7 @@ export class RockContacts{
  finish(){
   for(const [s,{normal,energy}] of this.breaks)splitStone(this.shore,s,normal,energy);
   this.breaks.clear();
-  for(const [shelf,{lobe,energy,n}] of this.chips)chipShelf(this.shore,shelf,lobe,energy,n);
+  for(const [shelf,{lobe,energy,n,local}] of this.chips)chipShelf(this.shore,shelf,lobe,energy,n,local);
   this.chips.clear();
  }
 }

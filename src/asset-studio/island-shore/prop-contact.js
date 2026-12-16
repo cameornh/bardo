@@ -12,7 +12,7 @@ export function posedLobe(e,shift,out){
   out.ax=e.ax;out.ay=e.ay;out.az=e.az;out.bx=e.bx;out.by=e.by;out.bz=e.bz;
   out.nx=e.nx;out.ny=e.ny;out.nz=e.nz;
  }
- out.boundR=e.boundR;out.maxRange=e.maxRange;
+ out.boundR=e.boundR;out.maxRange=e.maxRange;out.planes=e.planes;
  return out;
 }
 
@@ -24,6 +24,13 @@ export function overlapsLobe(e,p,r,size=1){
  const a=size*size*(e.ax**2+e.ay**2+e.az**2),b=size*size*(e.bx**2+e.by**2+e.bz**2),c=size*size*(e.nx**2+e.ny**2+e.nz**2);
  if(!a||!b||!c)return false;
  const u=size*(x*e.ax+y*e.ay+z*e.az),v=size*(x*e.bx+y*e.by+z*e.bz),w=size*(x*e.nx+y*e.ny+z*e.nz);
+ if(e.planes){
+  // Expand each joint by the grip radius along its world normal.
+  for(const [nx,ny,nz,d] of e.planes){
+   if(nx*u/a+ny*v/b+nz*w/c>d+r*Math.sqrt(nx*nx/a+ny*ny/b+nz*nz/c))return false;
+  }
+  return true;
+ }
  const norm=t=>(u/(t+a))**2+(v/(t+b))**2+(w/(t+c))**2;
  if(norm(0)<=1)return true;
  let lo=0,hi=Math.hypot(u,v,w);

@@ -1,42 +1,21 @@
 // Detached mineral pieces stay in the original tile's edit journal. The
 // collision solver, both hands and the renderer all see the same new ids.
 import {Vector3} from 'three';
+import {axes,cutCell,determinant,piece,solidVolume} from './rock-shape.js';
 import {bindBedload,looseGrain} from '../shore-bedload.js';
 import {attachPoint} from './held-pose.js';
 import {grainSample} from './strand-pull.js';
 
 const vec=(e,k)=>new Vector3(e[k+'x'],e[k+'y'],e[k+'z']);
-const put=(e,k,v)=>{e[k+'x']=v.x;e[k+'y']=v.y;e[k+'z']=v.z;};
 
-// Cut across the long axis. A thinner crosswise lobe exposes the fresh
-// interior, with an off-centre lip on alternating sides of the break.
-function shard(e,side,fraction,x,y,z,rotation){
- const a=vec(e,'a').applyQuaternion(rotation),b=vec(e,'b').applyQuaternion(rotation);
- const n=vec(e,'n').applyQuaternion(rotation),center=new Vector3(x,y,z);
- function row(offset,u,v,w,tint){
-  const p={r:e.r*tint,g:e.g*tint,b:e.b*tint,rough:.89,maxRange:e.maxRange,
-   shoreStone:true,boundR:u.length()+v.length()+w.length(),
-   deposit:[u.y,v.y,w.y,-2.38]};
-  put(p,'c',center.clone().add(offset));put(p,'a',u);put(p,'b',v);put(p,'n',w);
-  return p;
- }
- const along=a.clone().multiplyScalar(fraction);
- const face=along.clone().multiplyScalar(-side*.71);
- const scale=(v,f)=>v.clone().multiplyScalar(f);
- const turn=(v,angle)=>v.clone().applyAxisAngle(n.clone().normalize(),angle);
- const rows=[
-  row(new Vector3(),scale(along,.93),scale(b,.81),scale(n,.88),1),
-  row(face,turn(scale(b,.79),.14),scale(n,.76),turn(scale(along,.25),.14),1.46),
-  row(scale(b,.43*side).addScaledVector(n,.17),turn(scale(along,.82),-.26),turn(scale(b,.5),-.26),scale(n,.63),.87),
-  row(scale(b,-.39*side).addScaledVector(n,-.14),turn(scale(along,.81),.33),turn(scale(b,.47),.33),scale(n,.7),1.08)
- ];
- // Small facets interrupt the rim without changing the collision shape.
- for(let i=0;i<9;i++){
-  const t=i*2.4+fraction*17,r=.39+.19*Math.sin(i*3.8+side);
-  const offset=scale(face,.97+.29*Math.sin(t)).addScaledVector(b,.78*Math.cos(t)).addScaledVector(n,.77*Math.sin(t));
-  rows.push(row(offset,turn(scale(b,r*.69),t),turn(scale(along,.24),t),scale(n,r*.55),1.2+.39*Math.cos(3*t)));
- }
- return rows;
+const offset=(frame,p)=>new Vector3().addScaledVector(frame[0],p.x).addScaledVector(frame[1],p.y).addScaledVector(frame[2],p.z);
+function dimensions(row,volume){
+ const [a,b,c]=axes(row).map(v=>2*v.length());
+ // A refitted oblique cell can have a large bounding box despite little
+ // volume. Keep the swash footprint proportional to material actually left.
+ const length=Math.min(Math.max(a,b,c),1.44*Math.cbrt(volume));
+ const thickness=Math.min(c,Math.sqrt(volume/length)*1.18);
+ return {length,thickness,volume};
 }
 
 function record(props,key,cut){
@@ -51,10 +30,14 @@ function record(props,key,cut){
 export function replayFracture(tile,cut){
  const parent=tile.groups[cut.id],slots=parent.indices.slice();
  if(cut.flake){
-  // Transfer the actual struck lobe. Never leave a duplicate on the shelf.
-  const i=cut.index,e=tile.ellipsoids[i];
+  let i=cut.index;
+  if(cut.remainder){
+   tile.ellipsoids[i].planes=cut.remainder;
+   i=tile.ellipsoids.push({...cut.row})-1;
+  }else parent.indices.splice(parent.indices.indexOf(i),1);
+  const e=tile.ellipsoids[i];
   const part={...cut.flake,grain:{...cut.flake.grain},id:tile.groups.length,indices:[i],itemIndices:[tile.items.length]};
-  parent.indices.splice(parent.indices.indexOf(i),1);parent.mass-=part.mass;
+  parent.mass-=part.mass;
   e.anchor=part;e.shoreStone=true;delete e.scratch;
   tile.groups.push(part);
   tile.items.push({x:e.cx,y:e.cy,z:e.cz,r:part.r,anchor:part,materialId:'coquina-rock',label:'Coquina flake'});
@@ -85,21 +68,21 @@ export function splitStone(shore,s,normal,energy){
  const tile=props._loadTile(key,land,sim.sandTerrain),g=tile.groups[s.groupId];
  if(!g?.grain?.stone||stones.body(g)!==s)return;
  const old=s.carrier,handles=[...old?.handles??[]],mass=g.mass;
- const e=tile.ellipsoids[g.indices[0]],axis=vec(e,'a').applyQuaternion(s.rotation).normalize();
- // The smaller piece detaches on the struck side. Preserve both the
- // mass-weighted centre and linear momentum in the separation impulse.
- if(axis.dot(normal)<0)axis.negate();
- const ratio=.32+.14*Math.abs(axis.dot(normal));
- const separation=.52*s.length,gen=(s.generation??0)+1;
+ const e=tile.ellipsoids[g.indices[0]],frame=axes(e).map(v=>v.applyQuaternion(s.rotation));
+ const direction=new Vector3(...frame.map(v=>normal.dot(v))).normalize();
+ const cells=cutCell(e,direction);
+ if(!cells){s.tooSmall=true;return;}
+ const {a,b,ratio,whole}=cells,gen=(s.generation??0)+1;
+ const axis=offset(frame,b.center.clone().sub(a.center)).normalize();
  const cut={rock:true,id:g.id,parts:[]};
  const mid=new Vector3(s.px,s.floor+s.lift+.5*s.thickness,s.pz);
- const sign=vec(e,'a').applyQuaternion(s.rotation).dot(axis)>0?1:-1;
- for(const k of [0,1]){
-  const f=k?ratio:1-ratio,scale=Math.cbrt(f),c=mid.clone().addScaledVector(axis,separation*(k-ratio));
-  const grain={...g.grain,length:s.length*scale,thickness:s.thickness*scale,generation:gen};
-  const group={x:c.x,z:c.z,baseH:c.y-grain.thickness*.5,r:g.r*scale,mass:mass*f,
+ for(const [k,cell] of [a,b].entries()){
+  const c=mid.clone().add(offset(frame,cell.center.clone().sub(whole.center)));
+  const row=piece(e,cell,frame,c);
+  const grain={...g.grain,...dimensions(row,cell.volume*determinant(frame)),generation:gen};
+  const group={x:c.x,z:c.z,baseH:c.y-grain.thickness*.5,r:row.boundR,mass:mass*(k?ratio:1-ratio),
    grain,seat:0,shift:0,stoneId:k?s.id+'/'+gen:s.id};
-  cut.parts.push({group,rows:shard(e,(k?1:-1)*sign,f,c.x,c.y,c.z,s.rotation)});
+  cut.parts.push({group,rows:[row]});
  }
  const pieces=replayFracture(tile,cut);
  const sample=record(props,key,cut);
@@ -132,21 +115,44 @@ export function splitStone(shore,s,normal,energy){
  stones.motion.revision++;
 }
 
-// Cemented bedrock stays rooted. An impact can detach a raised inclusion
-// without moving the bed, leaving a hole in the support and contact sets.
-export function chipShelf(shore,shelf,lobe,energy,normal){
+// Debit the struck block, then update collision, support and replay from
+// the same remaining solid. A second strike can only cut what is left.
+export function chipShelf(shore,shelf,lobe,energy,normal,local){
  const {key,id}=shelf,{props,land,sim,stones,strandBed}=shore;
  const tile=props._loadTile(key,land,sim.sandTerrain),g=tile.groups[id],i=lobe.i;
  if(!g?.outcrop||!g.indices.includes(i)||!shelf.lobes.includes(lobe))return;
- const e=tile.ellipsoids[i],length=2*vec(e,'a').length(),thickness=2*vec(e,'n').length();
- const grain=looseGrain(length,thickness,2.2,{nx:0,ny:1,nz:0},false);
- grain.stone='coquina-rock';grain.generation=1;
- const mass=2200*Math.PI/6*length*thickness*2*vec(e,'b').length();
- if(mass>=g.mass)return;
- const flake={x:e.cx,z:e.cz,baseH:e.cy-thickness/2,seat:0,shift:0,grain,mass,r:length*.62,stoneId:key+':flake:'+i};
- const cut={rock:true,flake,index:i,id};
- const [part]=replayFracture(tile,cut);
- shelf.lobes.splice(shelf.lobes.indexOf(lobe),1);
+ const e=tile.ellipsoids[i],frame=axes(e);
+ let cut;
+ if(e.planes){
+  const direction=new Vector3(...frame.map(v=>normal.dot(v))).normalize();
+  // Effective spalling work per volume for this weathered bed (J/m³).
+  const cells=cutCell(e,direction,local,energy/250000);
+  if(!cells)return;
+  const {a,b}=cells,volume=b.volume*determinant(frame);
+  shelf.volume??=g.indices.reduce((v,j)=>v+solidVolume(tile.ellipsoids[j]),0);
+  const mass=g.mass*(volume/shelf.volume);
+  if(!(mass>0&&mass<g.mass))return;
+  const c=vec(e,'c').add(offset(frame,b.center)),row=piece(e,b,frame,c);
+  const dims=dimensions(row,volume);
+  const grain={...looseGrain(dims.length,dims.thickness,2.2,{nx:0,ny:1,nz:0},false),
+   ...dims,stone:'coquina-rock',generation:1};
+  const flake={x:c.x,z:c.z,baseH:c.y-grain.thickness/2,seat:0,shift:0,grain,mass,r:row.boundR,
+   stoneId:key+':flake:'+i+':'+tile.groups.length};
+  cut={rock:true,flake,index:i,id,row,remainder:a.planes};
+  shelf.volume-=volume;
+ }else{
+  // A separate inclusion in a legacy tile already has its own envelope.
+  const length=2*frame[0].length(),thickness=2*frame[2].length();
+  const grain=looseGrain(length,thickness,2.2,{nx:0,ny:1,nz:0},false);
+  grain.stone='coquina-rock';grain.generation=1;
+  const mass=2200*Math.PI/6*length*thickness*2*frame[1].length();
+  if(mass>=g.mass)return;
+  const flake={x:e.cx,z:e.cz,baseH:e.cy-thickness/2,seat:0,shift:0,grain,mass,r:length*.62,stoneId:key+':flake:'+i};
+  cut={rock:true,flake,index:i,id};
+ }
+ const [part]=replayFracture(tile,cut),mass=part.mass;
+ if(cut.remainder)stones.motion.rocks.refit(lobe,e);
+ else shelf.lobes.splice(shelf.lobes.indexOf(lobe),1);
  record(props,key,cut).set(part.id,grainSample(part));
  if(strandBed?.records.has(key+':'+id))strandBed.index(key+':'+id,tile,g);
  const s=stones.track(part,key);

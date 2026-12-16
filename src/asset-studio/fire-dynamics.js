@@ -26,7 +26,7 @@ export class FireDynamics{
   if(sites.size>=capacity){
    let cold;
    for(const s of sites.values()){
-    if(s.t<340&&!s.burning&&!this.brands.list.some(b=>b.rest===s)&&s!==this.world.probe&&(!cold||s.t<cold.t))cold=s;
+    if(s.t<340&&!s.burning&&!s.sparkJ&&!this.brands.list.some(b=>b.rest===s)&&s!==this.world.probe&&(!cold||s.t<cold.t))cold=s;
    }
    if(!cold)return null;
    if(cold.fuel<1)this.exhausted.set(cold.key,[cold.fuel,cold.charFuel??0]);
@@ -34,6 +34,10 @@ export class FireDynamics{
   }
   const s=surfaceState(p.material,p.key,p.position,Math.PI*p.r*p.r);
   s.radius=p.r;s.offset=p.offset;
+  if(p.wrack){
+   s.wrack=p.wrack;
+   s.water+=(.065*s.mass-s.water)*p.wrack.exposure;
+  }
   if(this.exhausted.has(p.key))[s.fuel,s.charFuel]=this.exhausted.get(p.key);
   const wet=Math.max(p.soilWetness??0,l.weather.fuelWetness??0);
   addWater(s,Math.max(0,.4*wet*s.mass-s.water));
@@ -63,8 +67,27 @@ export class FireDynamics{
  react(s,c,dt,wind){
   s.flameW=s.glowW=s.smokeRate=0;
   const m=s.material;
-  if(!(s.fuel>0&&m.burnRate>0&&s.t>Math.min(420,m.ignitionTemperature-100)))return;
+  if(!(s.fuel>0&&m.burnRate>0)){
+   if(s.sparkJ){heat(s,s.sparkJ);s.sparkJ=0;}
+   return;
+  }
   const mass=activeMass(s),wet=(s.water+s.bulkWater)/mass;
+  // A hot speck can light a few fibres without heating the whole plant.
+  // Thermally active mass grows only from retained combustion heat. Fuel,
+  // oxygen and smoke still use the parent site's finite inventories.
+  let front=0;
+  if(s.sparkJ){
+   const loss=s.sparkJ*(-Math.expm1(-dt*(.85+.12*wind)));
+   s.sparkJ-=loss;heat(s,loss);
+   const cost=m.heatCapacity*Math.max(1,m.ignitionTemperature+50-s.t)+wet*2.26e6;
+   // Require enough heat after cooling to kindle at least 5 μg of fibre.
+   if(s.t>m.ignitionTemperature||wet>=.17||s.sparkJ<cost*5e-9){
+    heat(s,s.sparkJ);s.sparkJ=0;
+   }else{
+    front=Math.min(s.sparkJ/cost,mass*s.fuel);
+   }
+  }
+  if(!front&&s.t<=Math.min(420,m.ignitionTemperature-100))return;
   const dry=1/(1+26*wet)**2;
   const available=Math.max(0,AIR_OXYGEN-c.oxygenUsed),o2=available/AIR_OXYGEN;
   const t=this.totals,energy=m.fuelEnergy;
@@ -72,12 +95,13 @@ export class FireDynamics{
   // A porous solid leaves a reactive char skeleton. Liquids and wax do not.
   const porous=m.phase==='solid'&&m.porosity>.1;
   const coal=Math.min(s.fuel,s.charFuel??0)*mass;
-  const activation=fraction((s.t-m.ignitionTemperature+42)/90);
+  const activation=front?1:fraction((s.t-m.ignitionTemperature+42)/90);
   const rate=Math.min(mass*m.burnRate,s.area*(.014+.009*fraction(m.burnRate/.08)));
-  const decomposed=Math.max(0,Math.min(s.fuel*mass-coal,rate*activation*dry*dt));
+  const pyrolysis=front?Math.min(rate,front*4.5*(1-(wet/.17)**4)):rate*activation*dry;
+  const decomposed=Math.max(0,Math.min(s.fuel*mass-coal,pyrolysis*dt));
   const residue=porous?decomposed*(.12+.10*fraction(m.porosity)):0;
   const gas=decomposed-residue;
-  const mixing=fraction((o2-.46)/.35)*fraction((s.t-m.ignitionTemperature+14)/45);
+  const mixing=fraction((o2-.46)/.35)*(front?1:fraction((s.t-m.ignitionTemperature+14)/45));
   const flaming=Math.min(gas*mixing,available*OXYGEN_ENERGY/energy);
   const oxidation=fraction((s.t-405)/135)*fraction(o2/.55)*dry;
   const glowing=Math.min(coal,Math.max(0,available*OXYGEN_ENERGY/energy-flaming),
@@ -101,7 +125,11 @@ export class FireDynamics{
   // Fraction retained by hot solids, radiated and carried in the plume.
   // Converting unburned material to vapour withdraws sensible heat too.
   const retained=(flaming*.095+glowing*.27)*energy;
-  heat(s,retained-Math.min(decomposed*160000,Math.max(0,(s.t-355)*mass*m.heatCapacity)));
+  if(front){
+   const evaporated=Math.min(s.water,wet*decomposed,retained/2.26e6);
+   s.water-=evaporated;c.water+=evaporated;
+   s.sparkJ=Math.max(0,s.sparkJ+retained-evaporated*2.26e6-decomposed*160000);
+  }else heat(s,retained-Math.min(decomposed*160000,Math.max(0,(s.t-355)*mass*m.heatCapacity)));
   t.solidJ+=retained;
   if(q>0){
    const radiant=(flaming*.32+glowing*.19)*energy;

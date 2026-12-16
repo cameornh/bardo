@@ -66,6 +66,7 @@ export class RollingStones{
   if(!s){
    const background=g.grain.stone&&!g.grain.generation;
    s=makeBody(g,background?this.background(g,'travel'):0,background?this.background(g,'speed'):0,tile);
+   if(this.motion.rocks&&g.grain.stone&&g.mass>0)s.invMass=1/g.mass;
    s.groupId=g.id;s.id=id;
    this.local.set(id,s);
   }else if(tile)s.tile=tile;

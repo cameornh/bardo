@@ -29,7 +29,7 @@ export class IslandShore{
   this.film=createFilm(view.renderer,cpu);
   this.bands=new SurfBands();
   this.rocks=new RockView(view);
-  this.uniforms={stoneStrokes:{value:this.rocks.texture},surfBands:{value:this.bands.texture},runupField:{value:null},runupCenter:{value:new Vector2()},
+  this.uniforms={rockPlanes:this.rocks.facets,stoneStrokes:{value:this.rocks.texture},surfBands:{value:this.bands.texture},runupField:{value:null},runupCenter:{value:new Vector2()},
    shoreMinerals:{value:makeTexture()},shoreAmount:{value:1}};
   this.local=new PoolView(this.uniforms,view.renderer);
   this.attached=new WeakSet();
@@ -52,13 +52,26 @@ export class IslandShore{
    const p=waterline(land,sim.pondSea.seaLevel);
    sim.shore.startStones(land,p.x,p.y);
   }
-  // Queue the handheld material only where linking can run in parallel.
-  // Keep one reference so releasing the last pile doesn't evict the program.
-  const {renderer,matterView,camera,scene}=this.view;
-  if(!this.warmSand&&renderer?.extensions.has('KHR_parallel_shader_compile')){
-   this.warmSand=matterView.material(sim.groundMaterial,false,.1);
-   const mesh=new Mesh(undefined,this.warmSand);
-   renderer.compile(mesh,camera,scene);
+  this.prepareSand(sim.groundMaterial);
+ }
+ prepareSand(material){
+  const {renderer,matterView,camera,scene,oceanView,shadows}=this.view;
+  if(this.warmSand||!renderer||!oceanView?.capture?.source)return;
+  // The handheld surface goes into the *linear* ocean capture. Compiling
+  // against the default framebuffer warms a different program (sRGB and
+  // tone mapping). Retain the material so drops can't evict that program.
+  const target=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),mip=renderer.getActiveMipmapLevel();
+  const mesh=new Mesh(undefined,matterView.material(material,false,.1));
+  this.warmSand=mesh.material;
+  try{
+   renderer.setRenderTarget(oceanView.capture.source);
+   for(const mat of [this.warmSand,shadows?.plainShadowMat,shadows?.sandPatchShadowMat]){
+    if(!mat)continue;
+    mesh.material=mat;
+    renderer.compile(mesh,camera,scene);
+   }
+  }finally{
+   renderer.setRenderTarget(target,face,mip);
    mesh.geometry.dispose();
   }
  }

@@ -100,29 +100,87 @@ export function markStones(tile){
 }
 export function attachStoneFinish(mat,uniforms){
  Object.assign(mat.uniforms,uniforms);
- mat.vertexShader='varying float vStone;\n'+replace(mat.vertexShader,'vFade=fade;','vStone=propEco.y;\n');
- // Keep the full local ray for marked stones at either projection distance.
- mat.vertexShader=mat.vertexShader.replace('if(z<nearDepth+8.*depthExtent)', 'if(propEco.y< -1.5||z<nearDepth+8.*depthExtent)');
+ const varyings='varying float vStone;flat varying float vBlock;\n';
+ mat.vertexShader=varyings+replace(mat.vertexShader,'vFade=fade;',`
+  vStone=propEco.y;
+  vBlock=propEco.y<-.5&&propEco.x<=-3.?-3.-propEco.x:-1.;
+ `);
+ mat.vertexShader=mat.vertexShader.replace('if(z<nearDepth+8.*depthExtent)',
+  'if(vBlock>=0.||propEco.y< -1.5||z<nearDepth+8.*depthExtent)');
+ // For clipped Gaussians these three varyings hold the inverse-transpose
+ // frame, so a changing view or wrist rotation cannot rotate the grain.
+ mat.vertexShader=replace(mat.vertexShader,'gl_Position=vec4(ndc,0.,1.);',`
+   if(vBlock>=0.){
+    vSurfNorm=gradients[0];vDomeNormal=gradients[1];vFrontOffset=gradients[2];
+    vBrushUV=vec4(lA,lB,lC,fract(dot(tint,vec3(11.,23.,7.))));
+   }
+ `);
  let source=sampleBands(mat.fragmentShader);
- source=replace(source,'r2/=1.+mark',`
-    if(vStone<-.5&&shoreAmount>0.){
-     vec2 chip=grainOffset*mat2(1.8,-.7,.7,1.8);
-     float face=max(max(abs(chip.x),abs(chip.y))*.49,abs(chip.x+chip.y)*.29);
-     r2*=mix(1.,.91+.21*face+.20*mark,shoreAmount);
+ source=replace(source,'vec2 grainOffset=',`
+    vec3 facet=vec3(0.),rockP=vec3(0.),origin=vec3(0.);
+    float fresh=0.,edgeWear=0.;
+    if(vBlock>=0.){
+     int base=int(vBlock);
+     vec4 header=rockPlane(base);
+     int count=int(header.x);
+     origin=header.yzw;
+     float nearT=1.e6,farT=-1.e6;
+     vec3 runner=vec3(0.);float gap=1.e6;
+     for(int i=1;i<=count;i++){
+      vec4 f=rockPlane(base+i);
+      float dir=dot(f.xyz,toEye),side=f.w-dot(f.xyz,closest);
+      if(abs(dir)<1.e-6){if(side<0.)discard;continue;}
+      float t=side/dir;
+      if(dir<0.)farT=max(farT,t);
+      else if(t<nearT){
+       runner=facet;gap=nearT-t;
+       facet=f.xyz;nearT=t;
+      }else if(t-nearT<gap){runner=f.xyz;gap=t-nearT;}
+      if(farT>nearT)discard;
+     }
+     fresh=step(2.,dot(facet,facet));
+     edgeWear=1.-smoothstep(.0,.135,gap);
+     facet=normalize(facet+runner*(.35*edgeWear));
+     surfaceDepth=nearT;
+     rockP=closest+toEye*nearT;
+     r2*=.38;
     }
  `);
  source=replace(source,'float dust=filteredSandDust',`
-    if(vStone<-.5&&shoreAmount>0.){
-     vec2 localStone=vBrushUV.xy+grainOffset*max(vBrushUV.zw,vec2(.08));
-     vec4 chip=texture2D(shoreMinerals,localStone*1.37);
-     float pore=smoothstep(.28,.91,chip.b);
-     float layer=smoothstep(.56,.75,chip.g+.22*(chip.r-.5));
-     painted*=mix(vec3(1.),vec3(.95,.91,.88)+layer*vec3(.34,.32,.28)
-                  +.38*(chip.a-.5)-.48*pore,shoreAmount);
-     normal=normalize(normal+shoreAmount*.21*vec3(chip.g-.5,0.,chip.a-.5));
+    if(vBlock>=0.){
+     vec3 metric=origin+rockP*vBrushUV.xyz;
+     // Blend in the material frame so pores stay round on steep faces.
+     vec3 weight=abs(facet/vBrushUV.xyz);
+     weight*=weight;weight*=weight;
+     weight/=dot(weight,vec3(1.));
+     vec3 q=metric+vBrushUV.w;
+     vec4 grain=weight.z*texture2D(shoreMinerals,q.xy*1.94)
+               +weight.x*texture2D(shoreMinerals,q.yz*1.94)
+               +weight.y*texture2D(shoreMinerals,q.xz*1.94);
+     vec2 warp=grain.rg-.5;
+     vec2 uv=q.xy+vec2(.57,-.83)*q.z;
+     vec4 grit=texture2D(shoreMinerals,(uv+.007*warp)*5.1);
+     vec4 shell=texture2D(shoreMinerals,mat2(.76,-.84,.32,1.8)*uv*2.68+.026*warp);
+     // Fossil hash and solution pits interrupt the eroded laminae. Use
+     // the block's bedding coordinate, including on the newly exposed cut.
+     vec2 strata=vec2(metric.x+.34*metric.y,metric.z+.016*warp.x+.003*warp.y);
+     float bed=texture2D(shoreMinerals,strata*vec2(.81,4.2)+vBrushUV.w).r-.5;
+     float pits=smoothstep(.35,.86,grain.b+.27*grit.b+.35*warp.x);
+     float flecks=smoothstep(.27,.91,shell.b+.51*(grit.g-.5)+.22*bed);
+     float seam=smoothstep(.57,.87,texture2D(shoreMinerals,strata*vec2(.62,4.1)+warp*.018).g+.32*warp.x);
+     vec3 albedo=vBaseCol*(.92+.55*warp.x+.39*bed+.33*fresh-.18*edgeWear);
+     albedo*=1.+shoreAmount*(.54*(grit.a-.5)+.29*warp.y-.62*pits+.27*(shell.g-.5)-.32*seam);
+     painted=mix(albedo,vec3(.72,.61,.46),shoreAmount*flecks*.54);
+     vec3 relief=vec3(shell.g-grit.r,grain.g-shell.r,grit.g-.5);
+     normal=normalize(mat3(vSurfNorm,vDomeNormal,vFrontOffset)*
+       (facet+.115*rockP+(.27+.18*pits)*relief*shoreAmount));
+    }else if(vStone<-.5&&shoreAmount>0.){
+     vec3 q=closest+toEye*surfaceDepth;
+     vec4 chip=texture2D(shoreMinerals,(q.xy+q.z*.53)*.19);
+     painted*=.94+.28*(chip.g-.5)+.45*(chip.a-.5)-.29*chip.b;
     }
     if(vStone< -1.5 && closeView){
-     vec3 local=normalize(closest+toEye*surfaceDepth);
+     vec3 local=vBlock>=0.?rockP:normalize(closest+toEye*surfaceDepth);
      float aa=clamp(length(fwidth(local))*.45,.0007,.07),scratch=0.;
      int row=int(-vStone-1.5);
      for(int j=0;j<textureSize(stoneStrokes,0).x;j+=2){
@@ -131,7 +189,7 @@ export function attachStoneFinish(mat,uniforms){
       vec4 end=texelFetch(stoneStrokes,ivec2(j+1,row),0);
       vec3 d=end.xyz-start.xyz;
       vec3 q=start.xyz+d*clamp(dot(local-start.xyz,d)/max(1.e-9,dot(d,d)),0.,1.);
-      float dist=length(local-normalize(q));
+      float dist=length(local-(vBlock>=0.?q:normalize(q)));
       float width=start.w*(.82+.55*mark);
       scratch=max(scratch,end.w*min(1.,width/aa)*(1.-smoothstep(width-aa,width+aa,dist)));
      }
@@ -139,6 +197,10 @@ export function attachStoneFinish(mat,uniforms){
      painted=mix(painted,vec3(.84,.78,.68)+mark*.18,scratch*clamp(.82+fleck*.66,.28,1.));
     }
  `);
- mat.fragmentShader='varying float vStone;uniform highp sampler2D stoneStrokes;uniform sampler2D shoreMinerals;uniform float shoreAmount;\n'+source;
+ mat.fragmentShader=varyings+`
+ uniform highp sampler2D stoneStrokes,rockPlanes;
+ uniform sampler2D shoreMinerals;uniform float shoreAmount;
+ vec4 rockPlane(int index){return texelFetch(rockPlanes,ivec2(index%256,index/256),0);}
+ `+source;
  mat.needsUpdate=true;
 }
