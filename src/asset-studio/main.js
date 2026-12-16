@@ -957,6 +957,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const next=await StudioPhysics.create(clone(library),mode,selectedAsset,Number($('gravity').value),view.sea,view.sand);
    if(generation===physicsEpoch&&!disposed&&next.stand){
     const useRust=view.garden&&params.get('wildlife')==='rust';
+    if(shoreTrial&&next.stand.windWorld)next.stand.windWorld.shoreReference=true;
     const [,perception]=await Promise.all([startWindWorker(next.stand),useRust?startPerception():null]);
     if(view.garden){
      const policy=params.get('wildlife');
@@ -1184,7 +1185,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
       floor:p=>{
        let floor=-Infinity;
        for(const {st,offset} of garden?.props?.hand??[])
-        floor=Math.max(floor,physics.matter.groundHeight(physics,p.x+offset.x,p.z+offset.z)-offset.y-(st.g.seat??0));
+        floor=Math.max(floor,st.wood?garden.props.woodFloor(st,p,offset,physics):physics.matter.groundHeight(physics,p.x+offset.x,p.z+offset.z)-offset.y-(st.g.seat??0));
        for(const {animal,offset} of garden?.fauna?.hand??[])
         floor=Math.max(floor,physics.matter.groundHeight(physics,p.x+offset.x,p.z+offset.z)-offset.y+(animal.height??0)*.45);
        if(sea.held?.length&&!physics.sea)floor=Math.max(floor,physics.matter.groundHeight(physics,p.x,p.z));
@@ -1196,6 +1197,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
        for(const {st} of garden?.props?.hand??[]){st.vx=v.x;st.vy=v.y;st.vz=v.z;}
       }};
     }
+   }
+   if(physics.shore&&aimPoint&&hit.reedSite){
+    const stem=physics.sphereGrip?.items.find(i=>i.record?.instance?.id===hit.reedSite.id&&i.record.part.id===hit.partId);
+    if(stem)notice('Holding '+hit.assetName+' · '+stem.record.part.name);
    }
    if(view.shoreTrial&&grabbed&&physics.heldChunk?.material.phase==='granular'){
     const c=physics.heldChunk;

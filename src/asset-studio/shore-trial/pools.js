@@ -1,3 +1,5 @@
+import {INLAND_DIR_X,INLAND_DIR_Z} from '../coastal-climate.js';
+
 // World indices are independent of map seed, camera, render origin and LOD.
 // Untouched sea is the spectral reservoir. Only edited water columns need
 // their own volume. A shared face has one signed flux, in metres per tick.
@@ -10,8 +12,8 @@ const sphere=4*Math.PI/3;
 const steps=[1,-1,stride,-stride];
 
 // GPU, CPU and worker all evaluate native * (1 - blend) + bias.
-// Only puddles above the sea have an absolute surface. No surrounding
-// column attenuates the native waves, shadows, foam or normal field.
+// Retained puddles and the finite region beside a structure have an
+// absolute surface. Ordinary disturbances only add a residual.
 export function project(c){
  const raised=c.d>0&&c.datum<c.bed;
  c.surface=c.d>0?c.bed+c.d:Math.min(c.bed,c.datum);
@@ -21,6 +23,12 @@ export function project(c){
  // surface emerge continuously without lifting dry adjacent vertices.
  c.blend=raised?c.weight*clamp((c.d-.00025)/.002,0,1):0;
  c.bias=raised?c.blend*c.surface:c.weight*c.offset;
+ if(c.finite){
+  // Dry lee cells must also mask the incoming analytic wave. Submerge
+  // the free surface just below the bed to avoid a coplanar blue film.
+  c.blend=c.finite;
+  c.bias=c.finite*(c.d>.0003?c.bed+c.d:Math.min(c.bed-.012,c.datum));
+ }
  c.stain=c.carried>0||raised?c.wet*c.weight:0;
 }
 
@@ -48,22 +56,39 @@ export class Pools{
  surface(x,z,open){return this.cells.size?samplePool(this.cells,x,z,open):open;}
  snapshot(){
   if(this.cells.size){
-   const data=new Float64Array(this.cells.size*5);
+   const data=new Float64Array(this.cells.size*6);
    let i=0;
    for(const c of this.cells.values()){
     if(!c.bias&&!c.blend&&!c.vx&&!c.vz)continue;
-    data[i++]=c.k;data[i++]=c.bias;data[i++]=c.blend;data[i++]=c.vx??0;data[i++]=c.vz??0;
+    data[i++]=c.k;data[i++]=c.bias;data[i++]=c.blend;data[i++]=c.vx??0;data[i++]=c.vz??0;data[i++]=c.finite??0;
    }
    if(i)return i===data.length?data:data.slice(0,i);
   }
  }
  static fromSnapshot(data){
   const p=Object.create(Pools.prototype);p.cells=new Map();
-  for(let i=0;i<data.length;i+=5)
-   p.cells.set(data[i],{bias:data[i+1],blend:data[i+2],vx:data[i+3],vz:data[i+4]});
+  for(let i=0;i<data.length;i+=6)
+   p.cells.set(data[i],{bias:data[i+1],blend:data[i+2],vx:data[i+3],vz:data[i+4],finite:data[i+5]});
   return p;
  }
- activate(x,z,radius=0){
+ // Stamp the union of supported sand footprints, with extra room for
+ // the sheltered side. Only the open fringe accepts the incident waves.
+ barriers(islands,ix=INLAND_DIR_X,iz=INLAND_DIR_Z){
+  const sites=new Map();
+  for(const island of islands)for(const {position:p} of island.packets){
+   const i=Math.round(p.x/(3*CELL)),j=Math.round(p.z/(3*CELL));
+   sites.set(key(i,j),[3*i,3*j]);
+  }
+  if(this.sites&&sites.size===this.sites.size&&[...sites.keys()].every(k=>this.sites.has(k)))return;
+  this.sites=sites;
+  for(const c of this.cells.values())if(c.finite){c.finite=0;c.lee=false;c.age=0;c.qx=c.qz=0;}
+  for(const [u,v] of sites.values()){
+   const x=u*CELL+.70*ix,z=v*CELL+.70*iz;
+   this.activate(x,z,1.04,{ix,iz,u,v});
+  }
+  this.boundary.clear();
+ }
+ activate(x,z,radius=0,barrier=false){
   const n=Math.ceil((radius+.58)/CELL),u=Math.round(x/CELL),v=Math.round(z/CELL);
   for(let j=v-n;j<=v+n;j++)for(let i=u-n;i<=u+n;i++){
    const k=key(i,j),distance=Math.hypot(i-u,j-v)*CELL;
@@ -72,12 +97,19 @@ export class Pools{
    // the native waves. Neighbouring grabs merge their regions of influence.
    const t=clamp((radius+.58-distance)/.40,0,1),weight=t*t*(3-2*t);
    const current=this.cells.get(k);
+   // The landward boundary is an outlet in the shadow of a wall.
+   // Water can still arrive around either end via transverse faces.
+   const lee=barrier&&((i-barrier.u)*barrier.ix+(j-barrier.v)*barrier.iz>0)&&
+    Math.abs((i-barrier.u)*barrier.iz-(j-barrier.v)*barrier.ix)<2.4;
+   if(current&&barrier){current.finite=Math.max(current.finite??0,weight);current.lee||=lee;}
    if(current){current.age=0;current.weight=Math.max(current.weight,weight);project(current);continue;}
    const x=i*CELL,z=j*CELL,bed=this.ground(x,z),ocean=this.sea.openHeight(x,z,false);
    const d=Math.max(0,ocean-bed);
    this.initial+=d*AREA;
    this.boundary.delete(k);
-   this.cells.set(k,cell(x,z,k,bed,ocean,weight,d));
+   const c=cell(x,z,k,bed,ocean,weight,d);
+   if(barrier){c.finite=weight;c.lee=lee;}
+   this.cells.set(k,c);
   }
   this.focus={x,z};this.revision++;
  }
@@ -176,7 +208,7 @@ export class Pools{
    // Supply the passing wave once. A falling tide can remove only its
    // own drawdown above the old lip, leaving water in excavated hollows.
    const lip=Math.max(c.bed,c.original);
-   const tide=Math.max(-c.d,Math.max(0,level-lip)-Math.max(0,c.datum-lip));
+   const tide=(c.lee?0:1-(c.finite??0))*Math.max(-c.d,Math.max(0,level-lip)-Math.max(0,c.datum-lip));
    c.d+=tide;exchanged+=tide;
    c.datum=level;c.head=c.bed+c.d;
    c.diff=c.d-Math.max(0,level-c.bed);
@@ -185,7 +217,8 @@ export class Pools{
   for(const c of cells.values()){
    for(let f=0;f<4;f++){
     const k=c.k+steps[f],b=cells.get(k);
-    if(b&&k<c.k||!c.diff&&!b?.diff)continue;
+    const finite=!!(c.finite||b?.finite);
+    if(b&&k<c.k||!finite&&!c.diff&&!b?.diff)continue;
     const [dx,dz]=faces[f],x=c.x+dx*CELL,z=c.z+dz*CELL;
     let bed,level,depth,head;
     if(b){bed=b.bed;level=b.datum;depth=b.d;head=b.head;}
@@ -194,15 +227,24 @@ export class Pools{
      if(bed===undefined){bed=this.ground(x,z);this.boundary.set(k,bed);}
      level=this.level(x,z);depth=Math.max(0,level-bed);head=bed+depth;
     }
-    if(!depth&&!c.d)continue;
+    if(!depth&&!c.d){if(finite)c[dx?'qx':'qz']=0;continue;}
     // Hydrostatic reconstruction of the *difference* from native flow.
     // Even a steep breaking wave produces zero artificial face discharge.
     const sill=Math.max(bed,c.bed);
-    const left=Math.max(0,c.head-sill)-Math.max(0,c.datum-sill);
-    const right=b?Math.max(0,head-sill)-Math.max(0,level-sill):0;
+    // Beside a structure transport the actual water over the higher
+    // lip. A pressure gradient alone cannot transfer it through a wall.
+    const left=Math.max(0,c.head-sill)-(finite?0:Math.max(0,c.datum-sill));
+    const right=Math.max(0,head-sill)-(finite?0:Math.max(0,level-sill));
     const rate=Math.min(.232,dt*Math.sqrt(9.81*Math.max(.012,depth,c.d))/CELL);
-    const flux=clamp((left-right)*rate,-.239*depth,.239*c.d);
-    if(Math.abs(flux)<1e-12)continue;
+    let flux=(left-right)*rate;
+    if(finite&&b){
+     // Each +x/+z face owns one damped discharge. Limit by the donor's
+     // available depth above the sill even when momentum reverses.
+     const field=dx?'qx':'qz';
+     flux=clamp(flux+.76*(c[field]??0),-.239*right,.239*left);
+     c[field]=flux;
+    }else flux=clamp(flux,-.239*depth,.239*c.d);
+    if(!b&&c.lee&&flux<0||Math.abs(flux)<1e-12)continue;
     const donor=flux>0?c:b;
     const tracer=donor?.carried&&donor.d?flux*donor.carried/donor.d:0;
     if(!b&&!depth&&flux>0){
@@ -228,7 +270,7 @@ export class Pools{
    // A wet column also exchanges vertically with the unmodelled water
    // underneath. Relax only the excess/deficit, never a perched puddle.
    if(depth>0){
-    const mixing=Math.min(1,dt*5.5)*Math.min(1,depth/.12);
+    const mixing=(c.lee?0:1-(c.finite??0))*Math.min(1,dt*5.5)*Math.min(1,depth/.12);
     const replenish=(c.datum-c.bed-c.d)*mixing;
     c.d+=replenish;exchanged+=replenish;
     c.carried=(c.carried+c.tracerDelta)*(1-mixing);c.tracerDelta=0;
@@ -243,7 +285,7 @@ export class Pools{
    // Hand back quiet ocean and dry cells. Do not evict perched water
    // or a hole waiting for the next wave just because the camera moved.
    const retained=trapped&&(c.d>0||c.bed<c.original-.002);
-   if(!retained&&c.age>1.6&&c.foam<.025&&Math.abs(c.offset)<.00065){
+   if(!c.finite&&!retained&&c.age>1.6&&c.foam<.025&&Math.abs(c.offset)<.00065){
     exchanged-=c.d;cells.delete(k);
    }
   }

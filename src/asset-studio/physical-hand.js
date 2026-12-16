@@ -1,4 +1,5 @@
 import {Line3,Quaternion,Sphere,Triangle,Vector3} from 'three';
+import {plantPulls} from './shore-trial/plant-pull.js';
 import {fluidMaterial} from './physics-data.js';
 import {recordLoad} from './fracture.js';
 import {nearestRegion} from './fracture-grid.js';
@@ -90,6 +91,7 @@ export function softGrip(sim,center,radius){
 export function physicalGrip(sim,center,radius,hit){
  sim.stand?.around(center,radius);
  if(hit?.reedSite)sim.stand?.activate(hit.reedSite);
+ if(sim.shore&&sim.stand)sim.world.propagateModifiedBodyPositionsToColliders();
  softGrip(sim,center,radius);
  const grip=sim.sphereGrip;
  if(sim.shore)grip.forceLimit=2*handForce;
@@ -110,6 +112,10 @@ export function physicalGrip(sim,center,radius,hit){
    const ds=center.distanceToSquared(projection.point);
    if(ds<=radius**2&&ds<d){d=ds;point=new Vector3().copy(projection.point);}
   }
+  // A visible needle spray or leaf can be well outside its stem capsule.
+  // Use only the material point actually enclosed by the selection.
+  if(sim.shore&&hit?.reedSite&&record?.instance?.id===hit.reedSite.id&&record.part.id===hit.partId&&
+     hit.point?.distanceToSquared(center)<=radius**2)point=hit.point.clone();
   if(!point)return;
   const local=point.clone().sub(body.translation()).applyQuaternion(new Quaternion().copy(body.rotation()).invert());
   const chunk=chunks.get(body.handle);if(chunk)chunk.sphereHeld=true;
@@ -179,6 +185,7 @@ export function gripDisplayCenter(sim,target,radius,out){
 const zero=new Vector3();
 export function advancePhysicalGrip(sim,dt){
  const g=sim.sphereGrip;
+ if(sim.shore&&sim.stand&&g.items.length)plantPulls(sim,g,dt);
  for(const item of g.items){
   if(item.region!=null){
    const owner=item.record.structure.owners[item.region];

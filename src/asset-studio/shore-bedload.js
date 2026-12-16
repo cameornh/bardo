@@ -44,9 +44,10 @@ function bedloadHeight(land,sand,x,z){
 export function grainTravel(g,sea,land,sand,manual,recordRelease=false){
  const grain=g.grain;
  const x=g.x+(manual?.dx??0),z=g.z+(manual?.dz??0);
- if(!sea||manual?.onSand)return 0;
+ if(!sea||(manual?.onSand&&!(grain.stone&&sea.stones)))return 0;
  const carried=manual?.swashHeld&&(manual.held||!manual.sleeping);
  if(carried)return manual.swashHeld.travel;
+ if(grain.stone&&sea.stones)return sea.stones.distance(g);
  const {ux,uz,slopeX,slopeZ,thickness,relativeDensity}=grain;
  const heightAt=(px,pz)=>bedloadHeight(land,sand,px,pz);
  const releasing=manual?.swashHeld&&manual.swashReleaseTime===undefined;
@@ -116,7 +117,10 @@ export function bedloadPose(load,sea,land,sand,manual){
     -Math.hypot(height(v[3],v[4],v[5]),height(v[6],v[7],v[8]),height(v[9],v[10],v[11])));
  }
  pose.travel=travel;pose.angle=angle;pose.dx=ux*travel;pose.dz=uz*travel;
- pose.bedRise=carried?(manual.swashHeld.bedRise??0):heightAt(x+pose.dx,z+pose.dz)-heightAt(x,z);
+ if(carried)pose.bedRise=manual.swashHeld.bedRise??0;
+ else if(manual?.onSand&&grain.stone&&sea?.stones?.bed)
+  pose.bedRise=sea.stones.bed(x+pose.dx,z+pose.dz)-(g.baseH+manual.dy+(g.seat??0));
+ else pose.bedRise=heightAt(x+pose.dx,z+pose.dz)-heightAt(x,z);
  pose.dy=carried?manual.swashHeld.dy:pose.bedRise+restBottom-rotatedBottom;
  return pose;
 }

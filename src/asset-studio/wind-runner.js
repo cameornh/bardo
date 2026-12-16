@@ -19,7 +19,7 @@ export async function startWindWorker(stand){
     if(data.signature!==layout.signature)reject(Error(data.error??'Wind reference layout mismatch'));
     else resolve();
    };
-   try{worker.postMessage({library,gravity:-sim.world.gravity.y});}catch(error){clearTimeout(timer);reject(error);}
+   try{worker.postMessage({library,gravity:-sim.world.gravity.y,shoreReference:sim.shoreReference});}catch(error){clearTimeout(timer);reject(error);}
   });
   stand.windRunner=windQueue(worker,sim,layout.size);
  }catch(error){worker?.terminate();stand.workerError=error.message;console.warn('Using local plant physics',error.message);}

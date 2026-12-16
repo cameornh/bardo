@@ -187,7 +187,10 @@ export class WindSea {
   flow.x*=waveFactor;flow.z*=waveFactor;flow.y*=waveFactor;
   if(this.tideRate)this.coastal?.land?.addTidalCurrent?.(flow,x,z,this.tideRate);
   const local=this.pools?.get(x,z);
-  if(local?.vx!=null){flow.x+=local.vx;flow.z+=local.vz;}
+  if(local?.vx!=null){
+   const native=1-(local.finite??0);
+   flow.x=flow.x*native+local.vx;flow.z=flow.z*native+local.vz;flow.y*=native;
+  }
   return flow;
  }
  height(x,z){

@@ -1,0 +1,54 @@
+// Reconstruct the same world-space lobe as writeMovingPart. Reuse the
+// caller's scratch object so scanning shore finds doesn't allocate per lobe.
+export function posedLobe(e,shift,out){
+ const part=e.movingPart,p=part?.load.pose;
+ if(p?.travel){
+  const c=part.load.parts[0].source,v=part.rotated;
+  out.cx=c.cx+p.dx+v[0];out.cy=c.cy+p.dy+v[1]+shift;out.cz=c.cz+p.dz+v[2];
+  out.ax=v[3];out.ay=v[4];out.az=v[5];out.bx=v[6];out.by=v[7];out.bz=v[8];
+  out.nx=v[9];out.ny=v[10];out.nz=v[11];
+ }else{
+  out.cx=e.cx;out.cy=e.cy+shift;out.cz=e.cz;
+  out.ax=e.ax;out.ay=e.ay;out.az=e.az;out.bx=e.bx;out.by=e.by;out.bz=e.bz;
+  out.nx=e.nx;out.ny=e.ny;out.nz=e.nz;
+ }
+ out.boundR=e.boundR;out.maxRange=e.maxRange;
+ return out;
+}
+
+// Nearest point on an oriented ellipsoid. A bounding sphere alone can
+// select a metre of empty space alongside a long, narrow branch.
+export function overlapsLobe(e,p,r,size=1){
+ const x=p.x-e.cx,y=p.y-e.cy,z=p.z-e.cz;
+ if(x*x+y*y+z*z>(r+size*e.boundR)**2)return false;
+ const a=size*size*(e.ax**2+e.ay**2+e.az**2),b=size*size*(e.bx**2+e.by**2+e.bz**2),c=size*size*(e.nx**2+e.ny**2+e.nz**2);
+ if(!a||!b||!c)return false;
+ const u=size*(x*e.ax+y*e.ay+z*e.az),v=size*(x*e.bx+y*e.by+z*e.bz),w=size*(x*e.nx+y*e.ny+z*e.nz);
+ const norm=t=>(u/(t+a))**2+(v/(t+b))**2+(w/(t+c))**2;
+ if(norm(0)<=1)return true;
+ let lo=0,hi=Math.hypot(u,v,w);
+ for(let i=0;i<20;i++){
+  const mid=(lo+hi)*.5;
+  if(norm(mid)>1)lo=mid;else hi=mid;
+ }
+ return lo*lo*((u/(lo+a))**2/a+(v/(lo+b))**2/b+(w/(lo+c))**2/c)<=r*r;
+}
+
+// Sample the lower envelope of perpendicular slices along each wood
+// segment. Include the exact lowest point, even on a tilted or forked log.
+export function woodClearance(st,height,dx=0,dy=0,dz=0){
+ let clearance=Infinity;
+ for(const i of st.g.indices){
+  const e=st.tile.ellipsoids[i],cross=Math.hypot(e.by,e.ny);
+  const n=Math.max(2,Math.ceil(2*Math.hypot(e.ax,e.az)/.095));
+  for(let j=0;j<=n+1;j++){
+   const t=j>n?-e.ay/(Math.hypot(e.ay,cross)||1):2*j/n-1;
+   const w=cross?Math.sqrt(Math.max(0,1-t*t))/cross:0;
+   const x=e.cx+dx+t*e.ax-w*(e.bx*e.by+e.nx*e.ny);
+   const z=e.cz+dz+t*e.az-w*(e.bz*e.by+e.nz*e.ny);
+   const y=e.cy+dy+t*e.ay-w*cross*cross;
+   clearance=Math.min(clearance,y-height(x,z));
+  }
+ }
+ return clearance;
+}

@@ -95,7 +95,14 @@ export function coupleLight(mat){
 }
 export function coupleMaterial(mat,uniforms){
  Object.assign(mat.uniforms,uniforms);
- mat.vertexShader=coupleHeight(mat.vertexShader);
+ mat.vertexShader=coupleHeight(mat.vertexShader).replace('refineOcean(surface);',`refineOcean(surface);
+    // The breaker folds the mesh after corner displacement. Reconcile
+    // the folded sheet with the resolved column, including dry lee cells.
+    float resolved=poolAt(referenceXZ).a;
+    if(resolved>0.){
+     surface=mix(surface,vec3(referenceXZ.x,surfaceHeight(referenceXZ,0.),referenceXZ.y),resolved);
+     dxOffset*=1.-resolved;dzOffset*=1.-resolved;sheetDetail*=1.-resolved;
+    }`);
  mat.fragmentShader=coupleHeight(mat.fragmentShader);
  if(!mat.fragmentShader.includes('vec4 poolAt('))mat.fragmentShader=poolField+mat.fragmentShader;
  if(mat.fragmentShader.includes('vec3 radiance=opticalSurface(surface,n,-1.,air);'))

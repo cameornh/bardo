@@ -726,6 +726,7 @@ function invalidatePlacement(reeds,x,z){
 
 export class WetlandReeds{
  constructor(view,lighting){
+  this.trial=!!view.shoreTrial?.trial;
   this.balanced=!!view.balancedBeach;
   this.detail=view.beachDetail;
   this.streamCanopy=view.streamCanopy;
@@ -943,6 +944,8 @@ export class WetlandReeds{
   const rows=this.detail?.compactMidrange?1:Math.max(1,this.placed.reduce((sum,site)=>sum+assets[site.variant].parts.length,0)+(MAX_ACTIVE_CROWNS+Math.max(3,assets.length*2))*Math.max(0,...assets.map(a=>a?.parts.length??0)));
   this.poses.dispose();this.poses.image={data:new Float32Array(rows*16),width:4,height:rows};this.poses.needsUpdate=true;
   this.angles.dispose();this.angles.image={data:new Float32Array(columns*rows),width:columns,height:rows};this.angles.needsUpdate=true;
+  this.pickBounds=assets.map(a=>!instancedReed(a)?0:a.parts.reduce((max,p)=>Math.max(max,
+   Math.hypot(...p.transform.position)+2*p.stamps[0].size[1]+Math.max(.1,...p.marks.map(m=>m.length))),4));
   this.inverseParts=assets.map(a=>instancedReed(a)?a.parts.map(p=>reedPartMatrix(p).invert()):[]);
   this.speciesMeta=assets.map(a=>{
    if(!a?.parts?.length)return {specMax:farEnd,conform:0,ranges:lodRangesForMaxDist(farEnd),halfH:1,radius:2};
@@ -1577,7 +1580,8 @@ export class WetlandReeds{
    const dOff=this.disturbedSites.get(site.id)?.dy??0;
    const effSite=dOff?{...site,y:site.y+dOff}:site;
    p.set(effSite.x,effSite.y+effSite.size,effSite.z);
-   if(ray.distanceSqToPoint(p)>16*effSite.size*effSite.size&&!sim?.stand?.active.has(effSite.id)&&!sim?.stand?.parked.has(effSite.id))continue;
+   const bound=sim?.shore||this.trial?this.pickBounds[site.variant]+1:4;
+   if(ray.distanceSqToPoint(p)>bound*bound*effSite.size*effSite.size&&!sim?.stand?.active.has(effSite.id)&&!sim?.stand?.parked.has(effSite.id))continue;
    const asset=this.assets[effSite.variant];
    for(const [j,part] of asset.parts.entries()){
     const r=sim?.get(effSite.id,part.id),s=part.stamps[0];
@@ -1587,6 +1591,12 @@ export class WetlandReeds{
     const d2=ray.distanceSqToSegment(start,end,hit,q);
     const accept=(d2,radius,mark=null)=>{
      if(d2>radius*radius)return;
+     // Aim at the near bark surface. A small hand centred on a pine
+     // axis can disappear entirely inside the trunk.
+     if(!mark&&(sim?.shore||this.trial)){
+      const front=Math.sqrt(Math.max(0,(radius-.03)**2-d2));
+      hit.addScaledVector(ray.direction,-Math.min(hit.distanceTo(ray.origin),front));
+     }
      const distance=hit.distanceTo(ray.origin);if(nearest&&nearest.distance<=distance)return;
      nearest={point:hit.clone(),normal:hit.clone().sub(q).normalize(),distance,partId:part.id,mark,materialId:mark?.materialId??s.materialId,
       instanceId:effSite.id,reedSite:effSite,assetName:asset.name,assetId:this.placed.some(s=>s.id===effSite.id)?asset.id:undefined};

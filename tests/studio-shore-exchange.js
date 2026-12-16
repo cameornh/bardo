@@ -1,3 +1,4 @@
+import {layWall} from './shore-wall-fixture.js';
 import {startStudioApp} from '../src/asset-studio/main.js';
 import {StudioView} from '../src/asset-studio/view.js';
 import {waterline} from '../src/asset-studio/shore-trial/index.js';
@@ -94,7 +95,42 @@ document.getElementById('start').onclick=async function(){
    if(!n)missing=true;
   };
   setWind(6.8);shoot('Dune before gust');
-  setWind(100);shoot('Storm preview');await document.getElementById('studio-play').onclick();
+  // Use real sites and the viewport picker, not a fabricated hit on a
+  // collider. A branch can be higher than the former four-metre radius.
+  function checkPine(stage){
+   const sim=view.activePhysics;
+   const scrub=land.transectViewpoints().scrub;
+   pose(scrub.position,scrub.target);
+   draw.call(view);
+   const pine=garden.reeds.assets.findIndex(a=>a.id==='example-sand-pine');
+   const trees=garden.reeds.visible.filter(s=>s.variant===pine).sort((a,b)=>
+    Math.hypot(a.x-scrub.target[0],a.z-scrub.target[2])-Math.hypot(b.x-scrub.target[0],b.z-scrub.target[2]));
+   if(!trees.length)throw Error('No sand pine in scrub');
+   const tree=trees[0],trunk=garden.reeds.assets[pine].parts[0];
+   const mid=new T.Vector3(0,trunk.stamps[0].size[1],0).applyMatrix4(sim.stand.pose(tree,trunk,new T.Matrix4()));
+   const rect=view.canvas.getBoundingClientRect(),center={clientX:rect.left+rect.width*.5,clientY:rect.top+rect.height*.5};
+   let hit;
+   for(const dx of [1.1,-1.1,0]){
+    pose([mid.x+dx,mid.y+.2,mid.z+1.8],mid.toArray());
+    draw.call(view);
+    hit=view.pick(center,{optimized:true,grab:true});
+    if(hit?.reedSite?.id===tree.id)break;
+   }
+   if(hit?.reedSite?.id!==tree.id){
+    photo('Missed pine target');
+    throw Error('Pine ray missed · '+(hit?.assetName??hit?.propLabel??hit?.materialId));
+   }
+   physicalGrip(sim,hit.point,.08,hit);
+   if(!sim.sphereGrip.items.some(i=>i.record?.instance?.id===tree.id))throw Error('Pine grip missed');
+   photo('Coastal sand pine · '+hit.partId+' · '+stage);
+   write('Grabbed '+hit.assetName+' · '+hit.partId+' at 8 cm radius · '+stage);
+   dropBodies(sim);
+  }
+  await document.getElementById('studio-play').onclick();
+  for(let i=0;i<120&&!view.activePhysics;i++)await frame();
+  checkPine('before surge');
+  pose(vp.position,vp.target);
+  setWind(100);shoot('Storm preview');
   for(let k=0;k<70;k++){
    await frame();
    if(view.activePhysics?.time>1.3)break;
@@ -160,6 +196,24 @@ document.getElementById('start').onclick=async function(){
   coupling.releaseAnimals();fauna.endGrab();
   if(!opposed||actor.carried||!(actor.vx<0&&actor.alertStage===2))throw Error('Wildlife grip response missing');
   write(actor.commonName+' resisted and fled on release');
+
+  const wall=waterline(land,sea.seaLevel-.04);
+  // At the offset transect the local foreshore may be much lower
+  // than at the original dig. Find the actual run-up edge again.
+  let wx,wz,nearestLevel=Infinity;
+  for(let i=-80;i<=80;i++){
+   const u=wall.x+4*iz+.1*i*ix,v=wall.y-4*ix+.1*i*iz;
+   const d=Math.abs(sim.sandTerrain.height(u,v)-sea.seaLevel-.025);
+   if(d<nearestLevel){wx=u;wz=v;nearestLevel=d;}
+  }
+  layWall(sim,wx,wz);
+  step(165);
+  const dam=sea.pools.get(wx,wz);
+  if(!dam?.finite)throw Error('Settled wall has no hydraulic footprint');
+  write('Wet sand wall · local bed rise '+(dam.bed-sim.sandTerrain.height(dam.x,dam.z)).toFixed(3)+' m');
+  pose([wx+ix*2.4+iz*1.5,dam.bed+1.45,wz+iz*2.4-ix*1.5],[wx,dam.bed-.1,wz]);
+  photo('Wet courses across the swash');
+  checkPine('after surge');
   const gl=renderer.getContext().getError();
   write('Physics '+view.activePhysics?.time.toFixed(2)+' s · GL '+gl);
   if(gl)throw Error('Renderer error '+gl);

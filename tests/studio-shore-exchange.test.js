@@ -169,6 +169,10 @@ test('two footings and a separate wet lintel hold an opening until surf removes 
  assert.ok(sim.sandTerrain.shoreBed.islands.some(i=>i.packets.length===9));
  assert.equal(solidBed(sim.sandTerrain,0,0,base),base);
  sea.seaLevel=.6;sea.flow=()=>({x:2,y:0,z:0});
+ // Propagate the raised reservoir through the two footings before
+ // evaluating erosion. A level change no longer floods every cell at once.
+ for(let n=0;n<160;n++)sim.shore.pools.advance(1/24);
+ assert.ok(sea.height(0,0)>top[2].position.y);
  for(let n=0;n<240;n++)weatherGrains(sim,.167,sim.shore.pools);
  step(180);
  assert.ok(top[2].scoured);

@@ -43,6 +43,12 @@ export class ShoreTrial{
  connect(sim){
   if(!this.trial||!sim.pondSea||!sim.sandTerrain)return;
   sim.shore=new ShoreCoupling(sim);
+  sim.shore.props=this.view.garden?.props;
+  const land=sim.sandTerrain.base.landscape;
+  if(land){
+   const p=waterline(land,sim.pondSea.seaLevel);
+   sim.shore.startStones(land,p.x,p.y);
+  }
   // Queue the handheld material only where linking can run in parallel.
   // Keep one reference so releasing the last pile doesn't evict the program.
   const {renderer,matterView,camera,scene}=this.view;

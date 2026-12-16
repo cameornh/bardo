@@ -77,14 +77,17 @@ export function weatherGrains(sim,dt,pools){
 }
 
 // A roof is a walking surface, but does not dam the water below its soffit.
-export function solidBed(st,x,z,bed){
+export function solidBed(st,x,z,bed,footprint=0){
  const islands=st?.shoreBed?.islands;if(!islands?.length)return bed;
  const spans=[];
  for(const i of islands){
-  const b=i.bounds,r=i.radius;
+  const b=i.bounds,r=i.radius+footprint;
   if(x<b.x0-r||x>b.x1+r||z<b.z0-r||z>b.z1+r)continue;
   for(const p of i.packets){
-   const h2=p.radius**2-(x-p.position.x)**2-(z-p.position.z)**2;
+   // A water column has area. Test its footprint against the grain,
+   // keeping the vertical void below a bridge at its actual height.
+   const dx=Math.max(0,Math.abs(x-p.position.x)-footprint),dz=Math.max(0,Math.abs(z-p.position.z)-footprint);
+   const h2=p.radius**2-dx*dx-dz*dz;
    if(h2>0){const h=Math.sqrt(h2);spans.push([p.position.y-h,p.position.y+h,p.radius]);}
   }
  }

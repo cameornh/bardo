@@ -6,6 +6,7 @@ self.onmessage=async({data})=>{
  try{
   if(data.library){
    sim=await StudioPhysics.create(data.library,'world',null,data.gravity,null,null,true);
+   sim.shoreReference=data.shoreReference;
    self.postMessage(windLayout(sim));
   }else{
    const start=data.timed?performance.now():0;

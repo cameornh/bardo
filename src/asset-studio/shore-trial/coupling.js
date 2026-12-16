@@ -1,6 +1,9 @@
 import {Pools,CELL,key} from './pools.js';
 import {weatherGrains,supportLoads,solidBed} from './structure.js';
 import {struggle} from './struggle.js';
+import {RollingStones} from './stones.js';
+import {coastalPropsForTile} from '../coastal-props.js';
+import {REED_TILE} from '../wetland.js';
 import {updateMounds} from './support.js';
 
 // A new overwash record changes planting sites, not the asset library.
@@ -16,6 +19,7 @@ export function refreshStormRoots(reeds){
 
 export class ShoreCoupling{
  constructor(sim){
+  if(sim.stand?.windWorld)sim.stand.windWorld.shoreReference=true;
   this.sim=sim;this.sea=sim.pondSea;this.timer=0;this.weatherTime=0;
   const st=sim.sandTerrain,land=st.base.landscape,terrain=new Map();
   let barrier;
@@ -24,15 +28,28 @@ export class ShoreCoupling{
    // Cache only grid-aligned samples of that term. Drift, terrain edits
    // and new supporting grains are sampled again on each bed revision.
    if(!land||sim.matter.beds.size||x%CELL||z%CELL)
-    return solidBed(st,x,z,sim.matter.groundHeight(sim,x,z));
+    return solidBed(st,x,z,sim.matter.groundHeight(sim,x,z),CELL*.44);
    if(barrier!==land.barrierRevision){terrain.clear();barrier=land.barrierRevision;}
    const id=key(x/CELL,z/CELL);
    let y=terrain.get(id);
    if(y==null){y=land.height(x,z);terrain.set(id,y);}
    const bed=y+st.base.driftHeight(x,z)+st.offset(x,z)+(sim.cuts?.offset(x,z)||0);
-   return solidBed(st,x,z,bed);
+   return solidBed(st,x,z,bed,CELL*.44);
   });
   this.sea.pools=this.pools;
+ }
+ startStones(land,x,z){
+  this.stones=this.sea.stones=new RollingStones(this.sea,this.pools.ground,x,z);
+  this.tiles=new Set();this.land=land;
+  this.trackShore(x,z,12);
+ }
+ trackShore(x,z,r){
+  for(let j=Math.floor((z-r)/REED_TILE);j<=Math.floor((z+r)/REED_TILE);j++)
+   for(let i=Math.floor((x-r)/REED_TILE);i<=Math.floor((x+r)/REED_TILE);i++){
+    const id=key(i,j);if(this.tiles.has(id))continue;
+    this.tiles.add(id);
+    for(const g of coastalPropsForTile(this.land,i,j).groups)if(g.grain?.stone&&g.indices.length)this.stones.track(g);
+   }
  }
  grabAnimals(grip,hand){this.release=struggle(grip,hand);}
  releaseAnimals(){this.release?.();this.release=null;}
@@ -60,13 +77,25 @@ export class ShoreCoupling{
   if(this.weatherTime>=.16){
    weatherGrains(sim,this.weatherTime,this.pools);this.weatherTime=0;
    updateMounds(sim);
+   const bed=sim.sandTerrain.shoreBed;
+   if(bed!==this.wallBed){this.wallBed=bed;this.pools.barriers(bed?.islands??[]);}
   }
+  // Integrate loose props on the same clock as swash. A slow draw or
+  // a paused camera must not accelerate a drop or skip bed contact.
+  if(this.props?.dynamicGroups.size&&this.props.stepDynamic(this.timer,this.land,sim.sandTerrain))
+   this.props.signature=undefined;
   const st=sim.sandTerrain,version=st.version+','+st.base.version+','+(st.shoreBed?.version??0)+','+(st.base.landscape?.barrierRevision??0);
   this.pools.advance(this.timer,version!==this.version);
+  if(this.stones){
+   const focus=this.pools.focus;
+   if(focus&&focus!==this.lastFocus){this.trackShore(focus.x,focus.z,3);this.lastFocus=focus;}
+   this.stones.advance(this.timer,version!==this.version);
+  }
   this.timer=0;this.version=version;
  }
  dispose(){
   this.releaseAnimals();
+  if(this.sea.stones===this.stones)delete this.sea.stones;
   if(this.sea.pools===this.pools){
    delete this.sea.pools;
    for(const d of this.sea.drops)delete d.poolVolume;

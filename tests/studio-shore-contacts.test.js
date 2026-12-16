@@ -1,0 +1,188 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Matrix4,Ray,Scene,Vector3} from 'three';
+import {CoastalPropsView,coastalPropsForTile} from '../src/asset-studio/coastal-props.js';
+import {layWall} from './shore-wall-fixture.js';
+import {seedLibrary} from '../src/asset-studio/model.js';
+import {waterline} from '../src/asset-studio/shore-trial/index.js';
+import {INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../src/asset-studio/coastal-climate.js';
+import {Wetland} from '../src/asset-studio/wetland.js';
+import {seatDetachedStems} from '../src/asset-studio/shore-trial/plant-pull.js';
+import {RollingStones} from '../src/asset-studio/shore-trial/stones.js';
+import {overlapsLobe,woodClearance,posedLobe} from '../src/asset-studio/shore-trial/prop-contact.js';
+import {ShoreCoupling} from '../src/asset-studio/shore-trial/coupling.js';
+import {Pools} from '../src/asset-studio/shore-trial/pools.js';
+import {solidBed} from '../src/asset-studio/shore-trial/structure.js';
+import {physicalGrip} from '../src/asset-studio/physical-hand.js';
+import {dropBodies} from '../src/asset-studio/sphere-grip.js';
+import {WetlandReeds} from '../src/asset-studio/wetland-reeds.js';
+import {StudioPhysics} from '../src/asset-studio/physics.js';
+import {exampleWorlds} from '../src/asset-studio/example-worlds.js';
+
+test('the grab and the ray agree on a thin stick, a nearby cobble and the empty space between',t=>{
+ const land={height:()=>0},sea={height:()=>-1,seaLevel:-1},props=new CoastalPropsView({scene:new Scene(),uniforms:{},sea,shoreTrial:{trial:true}},'');
+ t.after(()=>props.dispose());
+ const wood={id:0,x:0,z:0,r:.95,mass:4,baseH:0,indices:[0],itemIndices:[0]};
+ const rock={id:1,x:0,z:.6,r:.14,mass:3,baseH:0,indices:[1],itemIndices:[1]};
+ const e={cx:0,cy:.03,cz:0,ax:.75,ay:0,az:0,bx:0,by:0,bz:.03,nx:0,ny:.03,nz:0,boundR:.81,maxRange:30};
+ const tile={groups:[wood,rock],ellipsoids:[e,{...e,ax:.10,cz:.6,cy:.07,ny:.07,bz:.08}],
+  items:[wood,rock].map((g,i)=>({x:g.x,y:.03,z:g.z,r:g.r,anchor:g,materialId:i?'coquina-rock':'driftwood'}))};
+ props.tiles.set('0,0',tile);props.land=land;props.visibleItems=tile.items;
+ const ray=z=>new Ray(new Vector3(0,1,z),new Vector3(0,-1,0));
+ assert.equal(props.pick(ray(.35),null,true),null);
+ const hit=props.pick(ray(.6),null,true);
+ assert.equal(hit.propGroup,rock);assert.equal(props.beginGrab(hit.point,.26,wood),1);
+ assert.equal(props.hand[0].st.g,rock);
+ props.moveGrab(new Vector3(0,2,.6));props.endGrab();
+ assert.equal(wood.manual,undefined);
+ assert.ok(overlapsLobe(e,{x:.7,y:.03,z:0},.01));
+ assert.ok(!overlapsLobe(e,{x:.7,y:.03,z:.1},.03));
+ assert.equal(props.beginGrab(new Vector3(.65,.03,0),.08,wood),1);
+ const {st,offset}=props.hand[0],ridge=x=>.17*Math.exp(-((x-.5)**2)/.018);
+ const floor=props.woodFloor(st,new Vector3(.65,0,0),offset,{matter:{groundHeight:(_,x)=>ridge(x)}});
+ assert.ok(floor>.18);
+ props.moveGrab(new Vector3(.65,.8,0));props.endGrab();
+ for(let i=0;i<100;i++)props.stepDynamic(1/60,land,{height:ridge});
+ assert.ok(st.sleeping);
+ assert.ok(Math.abs(woodClearance(st,ridge))<.0001);
+});
+
+test('a generated stone rolls with inertia, rests, reverses under a second wave and can be relocated',t=>{
+ const land=new Wetland(2187);
+ let tile,g;
+ for(let j=-4;j<=3&&!g;j++)for(let i=-4;i<=3&&!g;i++){
+  tile=coastalPropsForTile(land,i,j);
+  g=tile.groups.find(g=>g.grain?.stone&&g.grain.relativeDensity===2.35&&g.indices.length);
+ }
+ assert.ok(g);
+ let speed=2;
+ const sea={seaLevel:.3,height:()=>.3,flow:()=>({x:g.grain.ux*speed,z:g.grain.uz*speed})};
+ const stones=sea.stones=new RollingStones(sea,()=>0,0,0),s=stones.track(g);
+ const props=new CoastalPropsView({scene:new Scene(),uniforms:{},sea,shoreTrial:{trial:true}},'');
+ t.after(()=>props.dispose());
+ const step=n=>{for(let k=0;k<n;k++)stones.advance(1/24);};
+ const flat={height:()=>0};
+ step(10);const crest=s.travel;
+ speed=0;step(100);
+ const rest=s.travel;
+ assert.ok(rest>crest&&crest>.01&&s.speed===0);
+ const p=props.grainPose(g,tile,flat);
+ assert.ok(Math.abs(p.angle)>.1);
+ const lobe=posedLobe(tile.ellipsoids[g.indices[0]],0,{});
+ assert.ok(Math.abs(lobe.cx-g.x-p.dx)<.00001);
+ for(let i=0;i<100;i++)assert.equal(props.grainPose(g,tile,flat).travel,rest);
+ step(60);assert.equal(s.travel,rest);
+ assert.equal(RollingStones.fromSnapshot(structuredClone(stones.snapshot())).distance(g),rest);
+ props.tiles.set('0,0',tile);props.land=flat;
+ const point=new Vector3(lobe.cx,lobe.cy,lobe.cz);
+ props.beginGrab(point,.05,g);assert.ok(s.held);
+ const dest=point.clone();dest.x+=2;dest.y+=.5;
+ props.moveGrab(dest);speed=-1.8;step(10);assert.equal(s.travel,rest);
+ props.endGrab();
+ for(let i=0;i<100;i++)props.stepDynamic(1/60,flat);
+ assert.ok(!s.held);assert.ok(Math.abs(s.x-g.x-2)<.0001);
+ step(6);assert.ok(s.travel<rest);
+ // A handled stone on a built mound still feels the current. Its contact
+ // follows the eroded surface instead of remaining at the old pile height.
+ const st=g.manual;
+ st.onSand=true;st.dy=.15-g.baseH-(g.seat??0);
+ st.swashHeld={travel:0,dx:0,dy:0,dz:0};
+ stones.bed=()=>.15;
+ stones.settle(g,st);step(10);
+ assert.ok(props.grainPose(g,tile,flat).travel<-.02);
+ stones.bed=()=>0;
+ assert.ok(Math.abs(props.grainPose(g,tile,flat).bedRise+.15)<1e-5);
+ t.diagnostic('travel at crest '+crest.toFixed(3)+' m, settled '+rest.toFixed(3)+' m');
+});
+
+test('a wet wall blocks a bore, overtops at a low sill and admits flow through a breach',t=>{
+ const run=(height,breach=false)=>{
+  let level=0;
+  const packets=Array.from({length:27},(_,i)=>({position:{x:0,z:(i-13)*.15}}));
+  const p=new Pools({openHeight:()=>level},(x,z)=>Math.abs(x)<.12&&Math.abs(z)<2&&(!breach||Math.abs(z)>.24)?height:0);
+  p.barriers([{packets}],1,0);level=.27;
+  for(let i=0;i<42;i++)p.advance(1/24);
+  assert.ok(Math.abs(p.volume()+p.infiltration-p.initial-p.exchange)<1e-9);
+  const lee=p.get(.25,0),front=p.get(-.25,0);
+  assert.ok(Math.abs(p.surface(.25,0,level)-Pools.fromSnapshot(p.snapshot()).surface(.25,0,level))<1e-9);
+  return {lee:lee.d,front:front.d,p};
+ };
+ const high=run(.46),low=run(.09),gap=run(.46,true);
+ assert.ok(high.front>.16&&high.lee<.002);
+ assert.ok(low.lee>.025&&gap.lee>.025);
+ assert.ok(high.p.surface(.25,0,.67)<.003);
+ high.p.barriers([]);
+ for(let i=0;i<50;i++)high.p.advance(1/24);
+ assert.ok(high.p.surface(.25,0,.27)>.18);
+ const grain={radius:.065,position:{x:0,y:.065,z:0}};
+ const st={shoreBed:{islands:[{bounds:{x0:0,x1:0,z0:0,z1:0},packets:[grain],radius:.065}]}};
+ assert.ok(solidBed(st,.062,.062,0,.055)>.1);
+ grain.position.y=.28;assert.equal(solidBed(st,.062,.062,0,.055),0);
+ t.diagnostic('depth behind high, low and breached wall (m) '+[high,low,gap].map(x=>x.lee.toFixed(4)));
+});
+
+
+test('deposited grains on the real beach activate a dam without a water grab',async t=>{
+ const lib=seedLibrary();lib.families=[];lib.world.instances=[];
+ Object.assign(lib.world,{wetlandSeed:2187,coastVersion:1,groundMaterialId:'sand',wind:{speed:0,heading:0}});
+ const sim=await StudioPhysics.create(lib,'world','arch');t.after(()=>sim.dispose());
+ const st=sim.sandTerrain,sea=sim.pondSea;
+ sim.shore=new ShoreCoupling(sim);
+ const {x,y:z}=waterline(st.base.landscape,sea.seaLevel),foot=sim.matter.groundHeight(sim,x,z);
+ sea.seaLevel=foot-.10;sea.setWind(0,0,0);sea.sampleTime(.5);
+ layWall(sim,x,z);
+ for(let i=0;i<180;i++)sim.step();
+ const p=sea.pools;
+ assert.ok(st.shoreBed.islands.some(i=>i.packets.length===46));
+ assert.ok(p.get(x,z).bed>foot+.26);
+ sea.seaLevel=foot+.17;
+ for(let i=0;i<200;i++)sim.step();
+ const u=x+.375*ix,v=z+.375*iz;
+ assert.ok(sea.openHeight(u,v)>st.height(u,v)+.1);
+ assert.ok(sea.height(u,v)<=st.height(u,v)+.005);
+ assert.ok(p.get(x-.25*ix,z-.25*iz).d>.01);
+ assert.ok(Math.abs(p.volume()+p.infiltration-p.initial-p.exchange)<1e-8);
+});
+
+test('the shoreline hand reaches an upper pine limb, breaks it under sustained pull and keeps the trunk rooted',async t=>{
+ const lib=exampleWorlds.find(w=>w.id==='wetland').create(null,2187);
+ lib.world.instances=[];
+ const family=lib.families.find(f=>f.id==='example-rushes');
+ family.members=family.members.filter(m=>/sand-pine|sea-oats/.test(m.assetId));
+ const sim=await StudioPhysics.create(lib,'world','arch');t.after(()=>sim.dispose());
+ sim.shore=new ShoreCoupling(sim);
+ const assets=sim.stand.assets;
+ const site={x:24,z:10,y:6,yaw:0,size:1,id:'pine',variant:assets.findIndex(a=>a.id==='example-sand-pine')};
+ const reeds=new WetlandReeds({oceanView:{uniforms:{}},uniforms:{clipHeights:{value:{y:1}}}},'');
+ t.after(()=>reeds.dispose());reeds.configure(assets,lib.materials,[]);reeds.visible=[site];
+ const tip=(c,p)=>new Vector3(0,1.85*p.stamps[0].size[1],0).applyMatrix4(sim.stand.pose(c,p,new Matrix4()));
+ const point=tip(site,assets[site.variant].parts.find(p=>p.id==='limb-1'));
+ const ray=new Ray(point.clone().add(new Vector3(0,0,4)),new Vector3(0,0,-1));
+ const hit=reeds.pick(ray,null,sim,false);
+ assert.equal(hit?.partId,'limb-1');
+ assert.ok(physicalGrip(sim,hit.point,.08,hit));
+ const tick=n=>{for(let i=0;i<n;i++)sim.step();};
+ const limb=sim.get('pine','limb-1');
+ sim.sphereGrip.target.x+=.02;tick(12);assert.ok(!limb.jointBroken);
+ sim.sphereGrip.target.x+=1.7;tick(48);
+ assert.ok(limb.jointBroken&&limb.body.isValid());
+ assert.ok(sim.sphereGrip.items.some(i=>i.body===limb.body));
+ assert.ok(!sim.get('pine','trunk-0').jointBroken);
+ dropBodies(sim);
+ const trunk=sim.get('pine','trunk-0'),p=new Vector3().copy(trunk.body.collider(0).translation());
+ assert.ok(physicalGrip(sim,p,.08,{point:p,reedSite:site,partId:'trunk-0'}));
+ assert.ok(sim.sphereGrip.items.some(i=>i.record===trunk));dropBodies(sim);
+ const oats={...site,id:'grass',variant:assets.findIndex(a=>a.id==='example-sea-oats'),x:28};
+ const part=assets[oats.variant].parts[0],q=tip(oats,part);
+ assert.ok(physicalGrip(sim,q,.15,{point:q,reedSite:oats,partId:part.id}));
+ sim.sphereGrip.target.x+=1.7;tick(48);
+ assert.ok(sim.stand.active.get('grass').records.some(r=>r.jointBroken));
+ const sample=sim.stand.sample(site),wind=sim.stand.windWorld;
+ assert.ok(wind.shoreReference);
+ const ref=wind.get(sample.site.id,'trunk-0'),b=ref.body;
+ const pos=b.translation();pos.y=-12;
+ b.setTranslation(pos,true);b.setLinvel({x:0,y:-5,z:0},true);
+ ref.jointBroken=true;seatDetachedStems(wind.bodies);
+ assert.ok(b.translation().y>0);
+ assert.equal(b.linvel().y,0);
+});

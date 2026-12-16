@@ -92,7 +92,8 @@ export function releaseOverloaded(sim,records,dt,links=sim.joints){
   if(l.child.forceSamples)recordLoad(l.child,_v3.copy(w.force).negate(),_anchor,_v4.copy(_moment).negate());
   const lever=Math.max(.05,Math.cbrt(l.child.fluidVolume)*.5);
   const load=Math.hypot(w.force.length(),_moment.length()/lever);
-  if(l.section?sectionFailure(sim,l,w.force,_moment,dt):load>(l.j.breakForce??50000)*l.support*Math.min(l.child.materialStrength??1,l.parent?.materialStrength??1)){
+  const pulled=sim.shore&&sim.sphereGrip?.plantFatigue?.get(l)>=.105;
+  if(l.section?sectionFailure(sim,l,w.force,_moment,dt):pulled||load>(l.j.breakForce??50000)*l.support*Math.min(l.child.materialStrength??1,l.parent?.materialStrength??1)){
    if(sim.reedContacts?.owners.has(cb.handle)&&l.j.parentId==='ground'){
     const cols=l.child.colliders,nCols=cols?cols.length:cb.numColliders();
     for(let k=0;k<nCols;k++)(cols?cols[k]:cb.collider(k)).setCollisionGroups(0x0008ffff);
