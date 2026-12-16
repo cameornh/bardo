@@ -1,5 +1,6 @@
 // Loose beach finds have individual world positions and angular momentum.
 // Sparse contacts stay on the CPU, next to the authoritative water/bed samples.
+import {GelMats} from './gel-cohesion.js';
 import {GelLinks,gels,gripFactor,impactGel,updateGel} from './gels.js';
 import {Quaternion,Vector3} from 'three';
 import {entrain} from '../coastal-bubbles.js';
@@ -56,6 +57,7 @@ function accelerate(s,dt,sea,props){
    if(wet*Math.hypot(v.x,v.z,v.y||0)<1.24)return false;
   }
   s.peeled=true;
+  if(s.mat)s.mat.active=true;
  }
  if(!wet&&contact&&!s.speed&&!s.wy&&!s.wx&&!s.wz&&slope<1.04)return false;
  let ux=0,uz=0;
@@ -189,7 +191,7 @@ function candidate(a,b,pairs,dt,steps){
 
 export class SwashBodies{
  constructor(){
-  this.gels=new GelLinks();this.held=[];this.bins=new Map();this.bodies=[];this.pairs=[];this.revision=0;
+  this.mats=new GelMats();this.gels=new GelLinks();this.held=[];this.bins=new Map();this.bodies=[];this.pairs=[];this.revision=0;
  }
  advance(local,sea,bed,dt,changed){
   const {bodies,bins,pairs,props,rocks}=this;
@@ -202,7 +204,7 @@ export class SwashBodies{
    const sweptHand=s.held&&rocks&&s.carrier;
    if(sweptHand)rocks.prepare(s,dt);
    else if(s.held){
-    if(this.timber&&s.carrier){
+    if((this.timber||s.mat)&&s.carrier){
      const st=s.carrier,p=st.swashHeld;
      s.px=st.g.x+st.dx+(p?.dx??0);s.pz=st.g.z+st.dz+(p?.dz??0);
      s.floor=st.g.baseH+st.dy+(st.g.seat??0)+(p?.bedRise??0)+(p?.lift??0);s.lift=0;
@@ -231,7 +233,9 @@ export class SwashBodies{
   }
   this.active=active;
   if(this.timber)steps=this.timber.candidates(this.held.length?bodies.concat(this.held):bodies,dt,bins,bucket,this.held.length?Infinity:maxSweep);
-  if(!active&&!this.timber?.pairs.length)return;
+  this.mats.prepare();
+  if(!active&&!this.timber?.pairs.length&&!this.mats.live.length)return;
+  if(this.mats.live.length)steps=Math.max(steps,Math.min(12,Math.ceil(dt*120)));
   if(rocks)steps=rocks.candidates(bodies,steps,bins,bucket,maxSweep);
   // One swept broad phase per water tick. Only close pairs need substeps.
   for(const s of bodies){
@@ -249,6 +253,7 @@ export class SwashBodies{
   }
   const sub=dt/steps;
   for(let step=0;step<steps;step++){
+   if(this.mats.live.length)this.mats.solve(sub,step);
    for(const s of bodies){
     if(!s.awake||step&&!s.paired)continue;
     const interval=s.paired?sub:dt;
@@ -287,6 +292,7 @@ export class SwashBodies{
     s.indexX=s.px;s.indexZ=s.pz;this.revision++;
    }
   }
+  this.mats.feedback();
   rocks?.finish();
  }
 }

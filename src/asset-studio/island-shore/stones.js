@@ -69,16 +69,26 @@ export class RollingStones{
    if(this.motion.rocks&&g.grain.stone&&g.mass>0)s.invMass=1/g.mass;
    s.groupId=g.id;s.id=id;
    this.local.set(id,s);
+   if(s.matKey)this.motion.mats.register(s,g.baseH);
   }else if(tile)s.tile=tile;
   return s;
  }
  carry(g,st){
   if(!g.grain||g.wrackSector)return;
   const s=this.track(g,st.key?.split(':')[0]);
-  if(!s.held&&this.motion.rocks){
+  if(s.matKey){
+   // A hand may reach an untracked tile. Materialize the rest of this
+   // deposit before moving any section, independent of the draw list.
+   if(!s.mat.active)for(const other of st.tile.groups){
+    if(other.grain?.matKey===s.matKey)this.track(other,s.tile);
+   }
+   s.mat.active=true;
+  }
+  if(!s.held&&(this.motion.rocks||s.matKey)){
    const pose=st.swashHeld;
    s.px=g.x+st.dx+(pose?.dx??0);s.pz=g.z+st.dz+(pose?.dz??0);
    s.floor=g.baseH+st.dy+(g.seat??0)+(pose?.bedRise??0)+(pose?.lift??0);
+   if(s.mat)s.pickupBed=this.bed(s.px,s.pz);
    s.lift=s.wx=s.wy=s.wz=0;
   }
   if(s.matKey&&!s.peeled){

@@ -12,7 +12,7 @@ export function posedLobe(e,shift,out){
   out.ax=e.ax;out.ay=e.ay;out.az=e.az;out.bx=e.bx;out.by=e.by;out.bz=e.bz;
   out.nx=e.nx;out.ny=e.ny;out.nz=e.nz;
  }
- out.boundR=e.boundR;out.maxRange=e.maxRange;out.planes=e.planes;
+ out.boundR=Math.max(e.boundR,part?.strandReach??0);out.maxRange=e.maxRange;out.planes=e.planes;
  return out;
 }
 

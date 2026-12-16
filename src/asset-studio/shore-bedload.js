@@ -1,4 +1,5 @@
 // Roll the whole piece about its deposited position under the current wave.
+import {stretchFold} from './island-shore/gel-cohesion.js';
 import {INLAND_DIR_X,INLAND_DIR_Z} from './coastal-climate.js';
 import {DEPOSIT_REACH} from './shore-deposits.js';
 
@@ -153,6 +154,7 @@ export function bedloadPose(load,sea,land,sand,manual){
  else if(body)pose.bedRise=(body.floor??heightAt(body.px,body.pz))-g.baseH-(manual?.dy??0)-(manual?g.seat??0:0);
  else pose.bedRise=heightAt(x+pose.dx,z+pose.dz)-heightAt(x,z);
  pose.dy=carried?manual.swashHeld.dy:pose.bedRise+restBottom-rotatedBottom+pose.lift;
+ if(body?.mat&&parts.length>1)stretchFold(body,load);
  return pose;
 }
 

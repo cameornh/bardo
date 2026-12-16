@@ -197,14 +197,14 @@ function appendGelDeposit({groups,items,ellipsoids},land,parts){
  }
  // Bounded separately from existing prop budgets. The new groups append
  // after every pre-existing id, including the last stone on a full tile.
- for(const {p,n,strokes} of sections){
+ for(const [section,{p,n,strokes}] of sections.entries()){
   const {id,x,z,l,w,h,key,source}=p,m=gels[id];
   const length=Math.sqrt(l*w*2/.75);
   const g={id:groups.length,x,z,baseH:p.y,r:.84*l,mass:Math.PI/6*l*2*w*h*1000*m.density,
    fixed:false,indices:[],itemIndices:[items.length]};
   groups.push(g);
   g.grain=looseGrain(length,h,m.density,n,false);
-  g.grain.gel=id;g.grain.matKey=key;g.grain.mobility=0;g.gelSource=source;g.matCenter=p.center;
+  g.grain.gel=id;g.grain.matKey=key;g.grain.section=section;g.grain.mobility=0;g.gelSource=source;g.matCenter=p.center;
   if(p.center)g.matNormal=p.turn+Math.PI/2;
   for(const {px,py,pz,axes,detail} of strokes){
    const tint=detail==='ring'?[.72,.54,.448]:detail==='rim'?[.36,.46,.48]:m.tint;
@@ -1474,7 +1474,12 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
   vRough=propColor.a>=2.?propColor.a-2.:abs(propColor.a);
   // -1 living, 0 mineral or litter, 1 porous, 2 tangled wrack.
   vFinish=propColor.a>=2.?3.:propEco.x==1.25?2.:propColor.a<0.?1.:benthicStroke.w>=1.?-1.:0.;
-  if(propColor.a==3.5||propColor.a==3.75){vFinish=4.;vRough=propColor.a==3.75?.18:.10;}
+  if(propColor.a==3.5||propColor.a==3.75){
+   vFinish=4.;vRough=propColor.a==3.75?.18:.10;
+   // Rounded sections and upright filaments intercept more light than
+   // the flat film on the bed. Retain the low opacity of an intact mat.
+   vSoft+=max(smoothstep(.32,.8,abs(A.y)/max(.0001,lA)),smoothstep(.37,.81,lC/max(.0001,lA)));
+  }
   vFade=fade;
   #ifdef LIVE_BLADES
   ${bladeVertexGLSL}
@@ -1900,10 +1905,13 @@ export class CoastalPropsView {
      float glint=(1.-smoothstep(.009,.017+aa,rim))*(1.-smoothstep(.07,.25,aa))*smoothstep(.75,.98,pocket.z);
      radiance+=glint*(.4+2.4*smoothstep(-.06,.04,q.y))*env(vec3(0.,1.,0.),1.);
      alpha=clamp(.23*scatter+.25*fresnel+.19*glint,.015,.42)*smoothstep(.0,.24,path)*fadeAlpha;
+     float lifted=clamp(vSoft-1.,0.,1.);
+     alpha=min(.49,alpha*(1.+1.14*lifted));
+     radiance+=lifted*(.18*skin+.14*vBaseCol*irradiance);
      if(vRough>.14){
       vec2 uv=closeView?closest.xy+surfaceDepth*toEye.xy:uvG;
       float ring=1.-smoothstep(.115,.245,abs(length(uv)-.67));
-      alpha*=2.45*ring*(1.-smoothstep(.3,.7,uv.x));
+      alpha=min(.62,alpha*2.45)*ring*(1.-smoothstep(.3,.7,uv.x));
      }
     }`:''}
     vec3 lit=mix(radiance,hazeColor,vHaze);
@@ -2383,7 +2391,17 @@ export class CoastalPropsView {
    const current=this.dynamicGroups.get(key+':'+g.id);
    const center=new T.Vector3(g.x+(current?.dx??0),g.baseH+(current?.dy??0),g.z+(current?.dz??0));
    const body=this.view.sea?.stones?.body(g);
-   if(g!==target&&Math.hypot((body?.px??center.x)-point.x,(body?.pz??center.z)-point.z)>radius+g.r*size+(body?0:MAX_SWASH_TRAVEL))continue;
+   // A pinch on a mat holds the selected section. Neighboring folds
+   // overlap it visually but should yield to tension, not share the latch.
+   if(g!==target&&g.grain?.matKey&&g.grain.matKey===target?.grain?.matKey){
+    if(body?.held)continue;
+    const reach=Math.hypot((body?.px??g.x)-point.x,(body?.pz??g.z)-point.z,
+     (body?.floor!=null?body.floor+body.lift:tile.items[g.itemIndices[0]].y)-point.y);
+    if(reach>radius)continue;
+   }
+   // Include the longest intact neck when checking a distant ray hit.
+   const bound=g.grain?.matKey?Math.max(g.r,.46):g.r*size;
+   if(g!==target&&Math.hypot((body?.px??center.x)-point.x,(body?.pz??center.z)-point.z)>radius+bound+(body?0:MAX_SWASH_TRAVEL))continue;
    const p=this.land?this.grainPose(g,tile,this.land,this.sand):null;
    // The broad bound includes tall branches. Test the actual lobes so
    // picking a nearby shell doesn't uproot the entire meadow.

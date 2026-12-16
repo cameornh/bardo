@@ -258,7 +258,7 @@ export function strandGrip(props,sim,point,radius,sizeOf){
   delta.copy(c.position).sub(start);
   for(const item of props.hand??[]){
    const {st,pin}=item;
-   if(st.g.grain?.stone)continue;
+   if(st.g.grain?.stone||st.g.grain?.gel)continue;
    if(st.span&&!st.locked){
     if(st.span.b===item&&opposed(st,dt)){
      const peer=st.span.a.grip.carrier;

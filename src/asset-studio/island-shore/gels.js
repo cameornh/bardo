@@ -2,18 +2,23 @@ import {Vector3} from 'three';
 import {orientation} from './held-pose.js';
 
 // Shoreline analogues, not measured specimens. Tuned for hand-scale play.
-// viscosity controls relaxation and drag. 'strength' is a force per bond (N).
+// Viscosity controls drag and impact recovery. Strength is the external
+// adhesive bond limit (N). Cohesion is separate: acceleration per unit
+// strain, damping ratio, peel and rupture strains, and creep per second.
 export const gels={
- 'shell-glue':{label:'Amber shell glue',tint:[.56,.285,.11],density:1.12,viscosity:5.5,rebound:.065,friction:.91,strength:340},
+ 'shell-glue':{label:'Amber shell glue',tint:[.56,.285,.11],density:1.12,viscosity:5.5,rebound:.065,friction:.91,strength:340,
+  cohesion:{elastic:86,damping:.91,peel:1.08,rupture:4.9,creep:1.55}},
  // Retain the original material key for saved items and transect links.
- 'wrack-gel':{label:'Blue spring gel',tint:[.115,.265,.37],density:1.07,viscosity:.65,rebound:.89,friction:.46},
- 'slick-film':{label:'Green slick gel',tint:[.163,.31,.106],density:1.035,viscosity:1.7,rebound:.04,friction:.036}
+ 'wrack-gel':{label:'Blue spring gel',tint:[.115,.265,.37],density:1.07,viscosity:.65,rebound:.89,friction:.46,
+  cohesion:{elastic:174,damping:.28,peel:.49,rupture:2.6,creep:.025}},
+ 'slick-film':{label:'Green slick gel',tint:[.163,.31,.106],density:1.035,viscosity:1.7,rebound:.04,friction:.036,
+  cohesion:{elastic:57,damping:.68,peel:.36,rupture:1.04,creep:.75}}
 };
 
 // A separate random stream keeps existing shells, wood and stone ids stable.
 // Only a few patches of stranded material retain enough hydrated gel.
 // Follow a valve margin or the damp apron of a rock.
-// The overlapping sections are independent handfuls. Make the complete
+// Section order defines the connected path. Make the complete
 // path before publishing anything so a truncated tile can't leave a bead.
 export function gelDeposits(groups,items,ellipsoids,land,sea,random,emit){
  const seen=new Set();
@@ -146,6 +151,8 @@ function kick(b,j,w){
 export class GelLinks{
  constructor(){this.links=[];}
  touch(a,b){
+  // A torn internal seam cannot re-weld just because its ends touch.
+  if(a.matKey&&a.matKey===b.matKey)return;
   if(a.gel==='slick-film'&&!b.wood)b.film=7;
   if(b.gel==='slick-film')a.film=7;
   if(b.gel==='shell-glue'&&a.gel!=='shell-glue')[a,b]=[b,a];
