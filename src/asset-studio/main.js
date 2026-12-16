@@ -746,7 +746,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(mode==='asset')$('stamp-count').textContent=currentPart().stamps.length+' / '+LIMITS.stamps+' stamps on this part';
  view.paintView.select(selectedPart,mode==='asset'&&tool==='detail'&&!physics?markBrush.selected:null);
  $('hint').textContent=view.firstPerson?`WASD: walk · Shift: fast travel · ${document.pointerLockElement===view.canvas?'mouse: look':'right-drag to look'} · Space: jump / float · ${live?'hold left: aim · release: grab · click: drop':'click: tool'} · wheel: held distance · Esc: orbit`:(gesture[tool]||'')+' · right drag: orbit · Shift + right drag: pan · wheel: zoom · WASD/QE: move (Shift: fast travel) · F: '+(mode==='asset'?'frame asset':'frame placements');
- if(liveBeach)$('hint').textContent=$('hint').textContent.replace('Shift: fast travel','Right Shift: fast travel')+' · Hold left Shift for the other hand · Alt + wheel tilts wood';
+ if(liveBeach)$('hint').textContent=$('hint').textContent.replace('Shift: fast travel','Double-tap left Shift to toggle fast travel')+' · Hold left Shift for the other hand · Alt/Option + wheel tilts the hand';
  if(physics||view.firstPerson){ghost.visible=false;view.gizmo.detach();return;}view.attach(selectedInstance,selectedPart,mode==='asset'?$('tool').value:worldTool);}
  function refresh(surfaceOnly=false){hover.invalidate();const active=new Set(mode==='asset'?[selectedAsset]:library.world.instances.map(i=>i.assetId));for(const [key,g]of view.cache)if(!active.has(key.split(':')[0])){g.dispose();view.cache.delete(key);view.surfaces.delete(key);}view.rebuild(library,mode,selectedAsset);
  $('optic-mode').closest('label').hidden=!view.opticalParts.length;
@@ -1080,11 +1080,15 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   // A half sphere of 45 cm radius alone weighs almost 300 kg.
   if(liveBeach){slider.value=.26;slider.oninput();}
   handUI=bindGrabGesture(view,{
+   toggleFast:()=>{
+    if(moveKeys.has('FastTravel'))moveKeys.delete('FastTravel');else moveKeys.add('FastTravel');
+    notice(moveKeys.has('FastTravel')?'Fast travel on · 8×':'Fast travel off');
+   },
    dual:liveBeach,select:(i,hand)=>{physics?.beachHands?.select(i);gripCursor=hand;},
    enabled:()=>mode==='world'&&!clock.paused,primary:()=>walk.enabled||worldTool==='lift'||worldTool==='stage'&&playing,
    simulation:()=>physics,radius:()=>Number(slider.value),setRadius:r=>{slider.value=r;slider.oninput();},
    acquire:(hand,point)=>groundAction('lift',hand,point),release:()=>{
-    if(sound.active&&gripCursor?.mass>0)sound.report(handlingSound('release',view.ray(gripCursor,false).at(gripCursor.distance,new THREE.Vector3()),gripCursor.material,gripCursor.contactSize,gripCursor.mass));
+    if(sound.active&&gripCursor?.mass>0)sound.report(handlingSound('release',gripCursor.point??view.ray(gripCursor,false).at(gripCursor.distance,new THREE.Vector3()),gripCursor.material,gripCursor.contactSize,gripCursor.mass));
     dropSphere(false);
    },
   });
@@ -1279,7 +1283,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  e.stopImmediatePropagation();const hit=view.pick(e);if(hit&&!hit.ground&&hit.assetId&&hit.partId){if(mode==='world'){selectedInstance=hit.instanceId;selectedAsset=hit.assetId;}selectedPart=hit.partId;sync();}else if(mode==='world'&&hit?.ground&&view.garden){view.garden.disturbFauna(hit.point.x,hit.point.y,hit.point.z,hit.pond?'splash':'vibration',hit.pond?1.15:0.95,hit.pond?5.5:4.5);if(hit.pond&&view.sea)view.sea.ripple(hit.point.x,hit.point.z,.045,false,3.5);}}},true);
  canvas.addEventListener('pointermove',e=>{if(owner==='camera'||(activePointer!==null&&e.pointerId!==activePointer))return;
  if(markBrush.pending){markBrush.move(e);return;}
- if(gripCursor){gripCursor.clientX=e.clientX;gripCursor.clientY=e.clientY;return;}
+ if(gripCursor){if(!liveBeach||!gripCursor.point){gripCursor.clientX=e.clientX;gripCursor.clientY=e.clientY;}return;}
  if(owner==='tool'&&activeTool()==='splash'&&mode==='world'){groundAction('splash',e);return;}if(forceDrag&&physics){const point=view.ray(e).intersectPlane(forceDrag.plane,new THREE.Vector3());if(point){forceDrag.force.copy(point).sub(forceDrag.origin).multiplyScalar(Math.max(1,Math.min(100000,Number($('force-strength').value)||1))).clampLength(0,100000);if(forceDrag.hinge)forceDrag.hinge.cursorForce?.copy(forceDrag.force);if(!forceDrag.hinge||forceDrag.throughBlade)physics.setDrag(physics.drag?.key??forceDrag.key,forceDrag.localPoint,forceDrag.force,forceDrag.loose);view.showForce(forceDrag.origin,point);notice('Applied force: '+forceDrag.force.length().toFixed(0)+' N');}return;}if(physics)return;const tool=$('tool').value;if(mode==='asset'&&['add','subtract','paint'].includes(tool)){const hit=stroke&&guide?onStrokePlane(guide,view.ray(e)):view.pick(e,{marks:false});const brush=readBrush(hit,e.shiftKey);
   if(stroke&&$('stroke-mode').value==='smear')applyBrush(hit,brush);}else view.showBrush(null,1);});
  const endStroke=e=>{if(owner==='camera'){
@@ -1305,13 +1309,13 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   return;
  }
  if(forceDrag){if(forceDrag.hinge&&physics)forceDrag.hinge.until=physics.time+(e.type==='pointerup'?Math.max(0,Math.min(5,Number($('force-duration').value)||0)):0);if(physics&&e.type==='pointerup'&&(!forceDrag.hinge||forceDrag.throughBlade))physics.addPulse(physics.drag?.key??forceDrag.key,forceDrag.localPoint,forceDrag.force,Number($('force-duration').value)||0,forceDrag.loose);physics?.clearDrag();view.showForce(null,null);forceDrag=null;view.controls.enabled=!walk.enabled;}if(!stroke)return;stroke=false;guide=null;lastStroke=null;view.controls.enabled=!walk.enabled;if(strokeEdited){pump();changed(false);}strokeEdited=false;};window.addEventListener('pointerup',endStroke);window.addEventListener('pointercancel',endStroke);canvas.addEventListener('lostpointercapture',endStroke);window.addEventListener('blur',endStroke);canvas.addEventListener('pointerleave',()=>{if(!stroke){view.showBrush(null,1);ghost.visible=false;}});
- const moveKeys=new Set(),flyCodes=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ShiftLeft','ShiftRight']);
+ const moveKeys=new Set(),flyCodes=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE',...(liveBeach?[]:['ShiftLeft','ShiftRight'])]);
  window.addEventListener('keydown',e=>{
   if(e.code==='KeyP'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)&&!e.target?.isContentEditable){
    if(!e.repeat)pauseButton.click();
    return;
   }
-  if(walk.enabled&&e.code==='Escape'){endWalk();return;}if(walk.enabled&&e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)){e.preventDefault();moveKeys.add('Space');return;}if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&flyCodes.has(e.code)&&(!liveBeach||e.code!=='ShiftLeft')){moveKeys.add(e.code);return;}if(mode==='world'&&worldTool==='stage'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key==='Escape'){worldTool='select';attach();notice('Finished staging.');return;}if(mode==='asset'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+  if(walk.enabled&&e.code==='Escape'){endWalk();return;}if(walk.enabled&&e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)){e.preventDefault();moveKeys.add('Space');return;}if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&flyCodes.has(e.code)){moveKeys.add(e.code);return;}if(mode==='world'&&worldTool==='stage'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key==='Escape'){worldTool='select';attach();notice('Finished staging.');return;}if(mode==='asset'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
    if(e.key==='Escape'&&$('tool').value==='insert'){setBrush('select');return;}
    if(e.key==='Escape'&&markBrush.pending){markBrush.finish(false);return;}
    if(activePointer===null&&e.code==='KeyV'&&['add','subtract','paint'].includes(activeTool())){const input=$('stroke-mode');input.value=input.value==='stamp'?'smear':'stamp';input.onchange();return;}

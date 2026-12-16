@@ -9,12 +9,25 @@ const actual=item=>item.grip.carrier?.position??item.grip.target;
 function latch(item,point){
  const {st,grip}=item;
  item.rest=orientation(st);
- item.local=point.clone().sub(center(st)).applyQuaternion(item.rest.clone().invert());
+ item.baseline=grip.rotation?.clone().invert();
  item.offset.copy(center(st)).sub(point);
- item.startTilt=grip.tilt??0;item.tilt=0;
+ const pivot=center(st),wash=st.swashHeld;
+ item.lobe=null;
+ // The wave solver turns a rolling object about its first lobe, after
+ // the manual transform. Locate the grip in that same material frame.
+ if(wash){
+  if(wash.rotation){
+   const e=st.tile.ellipsoids[st.g.indices[0]];
+   item.lobe=eCenter(e).sub(center(st)).applyQuaternion(item.rest.clone().invert());
+   pivot.copy(eCenter(e));
+   item.rest.premultiply(wash.rotation);
+  }
+  pivot.add(new Vector3(wash.dx,wash.dy,wash.dz));
+ }
+ item.local=point.clone().sub(pivot).applyQuaternion(item.rest.clone().invert());
  if(st.wood){
   const e=st.tile.ellipsoids[st.g.indices[0]];
-  item.axis=new Vector3(-e.az,0,e.ax).normalize();
+  if(Math.hypot(e.ax,e.az)>.001)grip.tiltAxis??=new Vector3(-e.az,0,e.ax).normalize();
  }
 }
 export function attachPoint(item,grip,point,radius){
@@ -26,7 +39,7 @@ export function attachPoint(item,grip,point,radius){
  if(st.handles.size===2){
   const [a,b]=st.handles;
   const rest=b.local.clone().sub(a.local);
-  st.span={a,b,length:Math.max(.001,rest.length()),rest:rest.normalize(),damage:0};
+  st.span={a,b,firstTurn:a.grip.rotation?.clone().invert(),length:Math.max(.001,rest.length()),rest:rest.normalize(),damage:0};
  }
 }
 export function detachPoint(item){
@@ -64,15 +77,29 @@ export function opposed(st,dt){
  return span.damage>=1;
 }
 function eCenter(e){return new Vector3(e.cx,e.cy,e.cz);}
+function wristPose(item){
+ const {grip,baseline,rest}=item;
+ if(!grip.rotation)return rest;
+ const rot=grip.rotation.clone();
+ if(baseline)rot.multiply(baseline);
+ return rot.multiply(rest);
+}
 export function poseHeld(props,item,point){
  const {st,grip}=item,sim=props.view.activePhysics;
  if(!grip||!st.handles?.size)return false;
  if(st.span&&item!==st.span.b)return true;
- let pivot=point,local=item.local,rot=item.rest;
+ let pivot=point,local=item.local,rot=wristPose(item);
  if(st.span){
   const {a,b,length,rest}=st.span;
   const brace=sim.beachHands?.focus===a.grip.slot?b:a;
   const free=brace===a?b:a;
+  // Both holds keep their twist when focus changes. The second latch
+  // already includes the orientation at which it joined the first.
+  if(a.grip.rotation){
+   rot=rot.clone();
+   if(st.span.firstTurn)rot.premultiply(st.span.firstTurn);
+   rot.premultiply(a.grip.rotation);
+  }
   const diff=actual(b).clone().sub(actual(a));
   const dist=diff.length();
   if(dist>1e-6){
@@ -85,12 +112,16 @@ export function poseHeld(props,item,point){
    rot=new Quaternion().setFromUnitVectors(rest.clone().applyQuaternion(rot),diff).multiply(rot);
   }
   pivot=actual(brace);local=brace.local;
- }else if(st.wood){
-  const target=(grip.tilt??0)-item.startTilt;
-  item.tilt=(item.tilt??0)+Math.max(-.04,Math.min(.04,target-(item.tilt??0)));
-  rot=new Quaternion().setFromAxisAngle(item.axis,item.tilt).multiply(rot);
- }else if(!st.drape)return false;
+ }else if(!st.wood&&!st.drape&&!grip.rotation)return false;
  const pos=local.clone().applyQuaternion(rot).negate().add(pivot);
+ const wash=st.swashHeld;
+ if(wash){
+  pos.x-=wash.dx;pos.y-=wash.dy;pos.z-=wash.dz;
+  if(item.lobe){
+   rot=new Quaternion().copy(wash.rotation).invert().multiply(rot);
+   pos.sub(item.lobe.clone().applyQuaternion(rot));
+  }
+ }
  angles.setFromQuaternion(rot,'YZX');
  st.pitch=angles.x;st.yaw=angles.y;st.roll=angles.z;
  st.dx=pos.x-st.g.x;st.dy=pos.y-st.g.baseH;st.dz=pos.z-st.g.z;
@@ -98,7 +129,7 @@ export function poseHeld(props,item,point){
   drapeWrack(st,sim,grip.dt??1/90);
  }else{
   props._applyGroupTransform(st);
-  if(st.wood&&(item.tilt||st.span)){
+  if(st.wood&&(grip.rotation||st.span)){
    const penetration=-woodClearance(st,(x,z)=>sim.matter.groundHeight(sim,x,z));
    if(penetration>0){st.dy+=penetration;props._applyGroupTransform(st);}
   }

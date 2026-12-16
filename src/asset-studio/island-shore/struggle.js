@@ -82,7 +82,8 @@ export function struggle(grip,hand,placed){
   const saved={};
   for(const k of ['state','stateLabel','pelagicSwim','retracted','wingPractice','airborne','headYaw','tailFlex','wingFore','wingHind'])
    saved[k]=a[k];
-  Object.assign(actor,{a,item,mass,offset,origin:offset.clone(),saved});
+  item.restOffset=offset.clone();
+  Object.assign(actor,{a,item,mass,offset,origin:item.restOffset,saved});
   actors.push(actor);
   item.pose=()=>poseHeld(actor);
   if(actor.passive){a.state='drifting';continue;}
@@ -106,7 +107,7 @@ export function struggle(grip,hand,placed){
  return ()=>{
   delete grip.struggle;
   for(const {a,angle,saved,item,passive,length} of actors){
-   delete item.pose;
+   delete item.pose;delete item.restOffset;delete item.turn;
    if(a.alive===false)continue;
    Object.assign(a,saved);
    if(passive)continue;

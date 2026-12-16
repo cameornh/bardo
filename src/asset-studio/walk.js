@@ -2,7 +2,7 @@ import {Euler,Vector3} from 'three';
 
 const EYE=1.62;
 export function travelMultiplier(keys){
- return keys.has('ShiftLeft')||keys.has('ShiftRight')?8:1;
+ return keys.has('FastTravel')||keys.has('ShiftLeft')||keys.has('ShiftRight')?8:1;
 }
 export class StudioWalk {
  constructor(view,onContact){this.view=view;this.onContact=onContact;this.angle=new Euler(0,0,0,'YXZ');this.forward=new Vector3();this.speedY=0;}

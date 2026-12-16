@@ -17,6 +17,7 @@ import {shoreMouths,bedMouths,countBedGrazer} from './coastal-crab-budget.js';
 import {gnatsPerSector,fliesPerSector,dragonletsPerSector} from './coastal-fliers.js';
 import {isResidentFish} from './coastal-resident-fish.js';
 import {isMollusk} from './coastal-mollusks.js';
+import {turnCarried} from './island-shore/hand-tilt.js';
 import {WildlifeHover} from './wildlife-hover.js';
 import {drawTubeWorms} from './coastal-bed-life.js';
 import {drawMicroLife} from './coastal-microlife.js';
@@ -3703,6 +3704,10 @@ export class CoastalFaunaView {
     pixels:focalPixels},this.ellipsoids,pushEllipsoid,this.hover.record);
   }
 
+  if(physics?.beachHands){
+   turnCarried(this.ellipsoids,this.hover.owners,this.hand);
+   turnCarried(this.ellipsoids,this.hover.owners,physics.beachHands.parked.animals);
+  }
   // Keep the full pose for contact and hover. Only compact the drawing stream.
   const drawRows=focalPixels?reduceActors(this.ellipsoids,this.hover.owners,pos,
    focalPixels,this.compactRows??=[],water,this.view.beachDetail.compactMidrange):this.ellipsoids;

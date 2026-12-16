@@ -1,4 +1,5 @@
 import {CircleGeometry,Mesh,MeshBasicMaterial,Scene,Vector3} from 'three';
+import {handShift,resumeCursor,moveCursor,placeCursor} from './island-shore/hand-controls.js';
 import {fixtureDepth,gripDisplayCenter} from './physical-hand.js';
 import {submergedEye} from './coastal-water-column.js';
 
@@ -16,15 +17,34 @@ export function grabStartsInLiquid(view,sim){
 }
 
 // A disk through the middle of the selection volume shares the scene depth buffer.
-export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,setRadius,acquire,release,dual=false,select}){
+export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,setRadius,acquire,release,dual=false,select,toggleFast}){
  const canvas=view.canvas,doc=canvas.ownerDocument,win=doc.defaultView;
  const scene=new Scene(),material=new MeshBasicMaterial({color:0xbfc3c6,transparent:true,opacity:.52,depthWrite:false,toneMapped:false});
  const disk=new Mesh(new CircleGeometry(1,96),material);
  scene.add(disk);view.handIndicator=scene;scene.visible=false;
  let hand=null,id=null,rightDown=false,pending=null,replaying=false;
  const disks=[disk],dots=[],slots=[null,null],target=new Vector3();
- let index=0,shift=false;
+ let index=0,shift=false,lastX,lastY,keys;
+ const cursor=canvas.style.cursor,arrow=dual?doc.createElement('span'):null;
+ function syncCursor(){
+  if(!arrow)return;
+  const show=!!hand?.direction&&!view.firstPerson&&enabled();
+  const style=show?'none':cursor;
+  if(canvas.style.cursor!==style)canvas.style.cursor=style;
+  if(arrow.hidden===show)arrow.hidden=!show;
+  if(show){
+   view.camera.updateMatrixWorld();
+   target.copy(hand.point).project(view.camera);
+   arrow.style.left=(target.x+1)*50+'%';
+   arrow.style.top=(1-target.y)*50+'%';
+  }
+ }
  if(dual){
+  // Stand in for the system pointer while it is offset from the grip.
+  arrow.className='hand-pointer';arrow.setAttribute('aria-hidden','true');
+  arrow.style.cssText='position:absolute;pointer-events:none;width:13px;height:18px';
+  arrow.innerHTML='<svg width="13" height="18" viewBox="0 0 13 18"><path d="M1 1L11.5 11H7L10 16L7 17L4.5 12L1 15Z" stroke="white" stroke-linejoin="round"/></svg>';
+  arrow.hidden=true;canvas.parentElement.append(arrow);
   disks.push(new Mesh(disk.geometry,material.clone()));scene.add(disks[1]);
   for(let i=0;i<2;i++){
    const dot=new Mesh(disk.geometry,new MeshBasicMaterial({color:0xffffff,toneMapped:false,transparent:true,depthWrite:false}));
@@ -45,7 +65,7 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
  function focus(next){
   if(!dual||next===index||pending||hand?.phase==='aim')return;
   slots[index]=hand;index=next;hand=slots[index];
-  if(hand)hand.parked=true;
+  if(hand)resumeCursor(hand,view.camera);
   select(index,hand);draw();
  }
  function draw(){
@@ -57,7 +77,10 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
    const active=i===index,h=active?hand:slots[i],d=disks[i],dot=dots[i];
    d.visible=!!h;
    if(h){
-    if(active&&!h.parked)view.ray(h,false).at(h.distance,h.point);
+    if(active){
+     if(h.direction)placeCursor(h,camera);
+     else view.ray(h,false).at(h.distance,h.point);
+    }
     target.copy(h.point);d.position.copy(target);
     if(h.phase==='held')gripDisplayCenter(active?sim:sim?.beachHands?.parked,target,h.radius,d.position);
     d.quaternion.copy(camera.quaternion);d.scale.setScalar(h.radius);
@@ -77,17 +100,15 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
     dot.scale.setScalar(5.6*camera.position.distanceTo(p)/(Math.max(1,canvas.clientHeight)*camera.projectionMatrix.elements[5]));
    }
   }
+  syncCursor();
  }
  if(dual){
-  const change=e=>{
-   if(e.code!=='ShiftLeft'||e.repeat)return;
-   shift=e.type==='keydown';focus(+shift);
-  };
-  win.addEventListener('keydown',change,true);win.addEventListener('keyup',change,true);
-  win.addEventListener('blur',()=>{shift=false;focus(0);});
+  keys=handShift(left=>{shift=left;focus(+shift);},toggleFast);
+  win.addEventListener('keydown',keys.change,true);win.addEventListener('keyup',keys.change,true);
+  win.addEventListener('blur',keys.reset);
  }
  function clear(){
-  clearTimeout(pending?.timer);pending=null;rightDown=false;const pointer=id;id=null;hand=null;slots[index]=null;scene.visible=false;
+  clearTimeout(pending?.timer);pending=null;rightDown=false;const pointer=id;id=null;hand=null;slots[index]=null;scene.visible=false;syncCursor();
   if(pointer!=null&&canvas.hasPointerCapture(pointer))canvas.releasePointerCapture(pointer);
  }
  function aimPending(){
@@ -103,6 +124,7 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
  };
  function aim(e){
   if(!enabled()){clear();return;}
+  if(dual)canvas.focus({preventScroll:true});
   const sim=simulation(),ignoreFluids=grabStartsInLiquid(view,sim);
   const r=radius(),sceneDepth=view.pick(e,{optimized:true,grab:true,ignoreFluids})?.point.distanceTo(view.camera.position);
   const limit=Math.min(handReach,sceneDepth??handReach),depth=fixtureDepth(sim,view.ray(e,false),limit,4/(view.camera.projectionMatrix.elements[5]*canvas.clientHeight),ignoreFluids);
@@ -119,6 +141,7 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
  }
  canvas.addEventListener('pointerdown',e=>{
   if(replaying||e.button!==0||!e.isPrimary||(!enabled()&&!hand))return;
+  keys?.use();lastX=e.clientX;lastY=e.clientY;
   if(hand){stop(e);release();clear();return;}
   if(canAim&&!canAim(e))return;
   if(primary()){stop(e);aim(e);return;}
@@ -144,8 +167,14 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
  canvas.addEventListener('pointermove',e=>{
   if(e.button===2&&e.buttons&2&&pending)aimPending();
   if(pending&&Math.hypot(e.clientX-pending.event.clientX,e.clientY-pending.event.clientY)>5)replayTool();
+  const dx=e.clientX-(lastX??e.clientX),dy=e.clientY-(lastY??e.clientY);
+  lastX=e.clientX;lastY=e.clientY;
   if(!hand)return;
-  hand.parked=false;hand.clientX=e.clientX;hand.clientY=e.clientY;
+  if(dx||dy||e.movementX||e.movementY)keys?.use();
+  if(hand.direction){
+   // In a first-person view mouse movement already turns the camera.
+   if(!view.firstPerson)moveCursor(hand,view.camera,canvas,dx,dy);
+  }else{hand.clientX=e.clientX;hand.clientY=e.clientY;}
   if(hand.phase==='aim'){
    if(e.button===2&&(e.buttons&2)){stop(e);cycle();}
    if(!(e.buttons&2))rightDown=false;
@@ -155,18 +184,15 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
  canvas.addEventListener('wheel',e=>{
   if(pending)aimPending();
   if(!hand)return;
-  stop(e);const px=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
-  if(dual&&hand.phase==='held'&&e.altKey&&simulation()?.sphereGrip&&view.garden?.props?.hand?.some(item=>item.st.wood)){
+  keys?.use();stop(e);const px=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
+  if(dual&&hand.phase==='held'&&e.altKey&&simulation()?.sphereGrip){
    const grip=simulation().sphereGrip;
+   grip.tiltAxis??=new Vector3(1,0,0).applyQuaternion(view.camera.quaternion);
    grip.tilt=Math.max(-1.45,Math.min(1.45,(grip.tilt??0)+px*.004));
    return;
   }
   const scale=Math.exp(Math.max(-1,Math.min(1,px*.0016)));
-  if(hand.parked){
-   const eye=view.camera.position;
-   hand.distance=clampHandDepth(eye.distanceTo(hand.point)*scale,hand.radius);
-   hand.point.sub(eye).setLength(hand.distance).add(eye);
-  }else hand.distance=clampHandDepth(hand.distance*scale,hand.radius);
+  hand.distance=clampHandDepth(hand.distance*scale,hand.radius);
   draw();
  },{capture:true,passive:false});
  function cancel(){if(hand||pending){clear();release();}}

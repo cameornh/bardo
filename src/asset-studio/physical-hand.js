@@ -1,4 +1,5 @@
 import {Line3,Quaternion,Sphere,Triangle,Vector3} from 'three';
+import {stepTilt,turnPatch} from './island-shore/hand-tilt.js';
 import {plantPulls} from './island-shore/plant-pull.js';
 import {fluidMaterial} from './physics-data.js';
 import {recordLoad} from './fracture.js';
@@ -94,7 +95,7 @@ export function physicalGrip(sim,center,radius,hit){
  if(sim.shore&&sim.stand)sim.world.propagateModifiedBodyPositionsToColliders();
  softGrip(sim,center,radius);
  const grip=sim.sphereGrip;
- if(sim.shore)grip.forceLimit=2*handForce;
+ if(sim.shore){grip.forceLimit=2*handForce;grip.radius=radius;}
  const records=new Map();
  for(const r of [...sim.bodies.values(),...(sim.stand?.records.values()??[])])records.set(r.body.handle,r);
  const chunks=new Map([...sim.chunks.values()].map(c=>[c.body.handle,c]));
@@ -185,6 +186,7 @@ export function gripDisplayCenter(sim,target,radius,out){
 const zero=new Vector3();
 export function advancePhysicalGrip(sim,dt){
  const g=sim.sphereGrip;
+ if(g.tilt!=null)stepTilt(sim,g,dt);
  if(sim.shore&&sim.stand&&g.items.length)plantPulls(sim,g,dt);
  for(const item of g.items){
   if(item.region!=null){
@@ -205,6 +207,7 @@ export function advancePhysicalGrip(sim,dt){
  }
  for(const s of g.soft){
   if(s.rod?!sim.paintedHinges.rodWorld?.rods.has(s.body):!sim.fabrics?.objects.has(s.body))continue;
+  if(g.rotation)turnPatch(s,g,dt);
   if(s.rod){
    const grip=s.constraint??={index:s.ids[0],t:s.w[1]??0,compliance:.008,target:new Vector3(),lambda:new Vector3()};
    grip.target.copy(g.target).add(s.offset);grip.maxForce=(g.forceLimit??handForce)*s.mass/g.mass;
