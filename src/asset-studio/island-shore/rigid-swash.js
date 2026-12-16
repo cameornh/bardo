@@ -1,0 +1,216 @@
+// Loose beach finds have individual world positions and angular momentum.
+// Sparse contacts stay on the CPU, next to the authoritative water/bed samples.
+import {Quaternion,Vector3} from 'three';
+import {entrain} from '../coastal-bubbles.js';
+import {CELL,key} from './pools.js';
+
+const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
+const axis=new Vector3(),delta=new Quaternion();
+const bucket=.42;
+
+export function makeBody(g,travel,speed,tile){
+ const {ux,uz,length:l,thickness:h,relativeDensity:rho}=g.grain;
+ const radius=.45*l,rollRadius=.5*Math.sqrt(l*h);
+ const dx=ux*travel,dz=uz*travel,angle=travel/rollRadius;
+ const mass=Math.PI/6*l*l*.75*h*rho*1000;
+ return {...g.grain,tile,radius,rollRadius,invMass:1/mass,
+  birthX:g.x,birthZ:g.z,x:g.x,z:g.z,dx,dz,px:g.x+dx,pz:g.z+dz,travel,speed,
+  vx:speed*ux,vz:speed*uz,vy:0,lift:0,wx:0,wy:0,wz:0,
+  angle,rotation:new Quaternion().setFromAxisAngle(axis.set(uz,0,-ux),angle),
+  revision:0,held:false,wet:0,indexX:g.x,indexZ:g.z};
+}
+
+// Sample the same columns as the finite-volume water. A moving object can
+// reuse its four corners until it crosses a face or the sand changes.
+function ground(s,bed,changed){
+ const x=s.px/CELL,z=s.pz/CELL,i=Math.floor(x),j=Math.floor(z);
+ if(changed||s.i!==i||s.j!==j){
+  const a=i*CELL,b=j*CELL;
+  s.h00=bed(a,b);s.h10=bed(a+CELL,b);s.h01=bed(a,b+CELL);s.h11=bed(a+CELL,b+CELL);
+  s.i=i;s.j=j;
+ }
+ const u=x-i,v=z-j,du=s.h10-s.h00,dv=s.h01-s.h00,c=s.h11-s.h10-dv;
+ s.floor=s.h00+du*u+dv*v+c*u*v;
+ s.sx=(du+c*v)/CELL;s.sz=(dv+c*u)/CELL;
+}
+
+function accelerate(s,dt,sea,props){
+ const h=s.thickness,density=s.relativeDensity;
+ const level=sea.height(s.px,s.pz),depth=level-s.floor-s.lift;
+ if(s.dropped&&s.vy<-.12&&s.wet===0&&depth>0&&level>s.floor+.01){
+  entrain(sea,s.px,s.pz,Math.min(1.6,-s.vy*s.radius),.12*s.vx,.12*s.vz);
+  props?.onWaterEntry?.(s.material,{x:s.px,y:level,z:s.pz},s.radius,1/s.invMass,-s.vy);
+ }
+ const wet=s.wet=clamp(depth/h,0,1);
+ const gravity=9.81*(1-wet/density);
+ const slope=Math.sqrt(1+s.sx*s.sx+s.sz*s.sz);
+ let contact=s.lift<=0&&s.vy<=0;
+ if(contact&&s.vy<0)s.vy=0;
+ if(!wet&&contact&&!s.speed&&!s.wy&&!s.wx&&!s.wz&&slope<1.04)return false;
+ let ux=0,uz=0;
+ if(wet){
+  const v=sea.flow(s.px,s.pz);
+  // Run-up head augments the incident orbital flow only outside solved water.
+  const native=1-(sea.pools?.get(s.px,s.pz)?.finite??0);
+  const bore=native*clamp(level-sea.seaLevel,-.4,.4)*Math.sqrt(9.81/Math.max(.09,depth));
+  ux=v.x+bore*s.ux;uz=v.z+bore*s.uz;
+  // An upward orbital pulse can lift a submerged piece off its seat.
+  const up=(v.y||0)-s.vy;
+  if(up>0){
+   const lift=.48*wet*up*up/(density*h);
+   if(!contact||lift>gravity){s.vy+=dt*lift/(1+dt*lift/up);contact=false;}
+  }
+ }
+ const normal=gravity/slope;
+ const step=dt*(contact?1/1.4:1);
+ const drag=.84*wet/(density*h);
+ const ax=contact?-normal*s.sx:0,az=contact?-normal*s.sz:0;
+ const friction=contact?normal*(.14+.043*clamp(s.length/h-1,0,2)+.16*(1-wet)):0;
+ const head=drag*Math.hypot(ux,uz);
+ const tx=s.vx+step*(ax+head*ux),tz=s.vz+step*(az+head*uz);
+ if(tx*tx+tz*tz<=(step*friction)**2){
+  s.vx=s.vz=0;
+ }else{
+  // Solve quadratic drag in the frame of the moving water. An explicit
+  // force can reverse a small shell several times in a single physics tick.
+  const k=step*friction/Math.hypot(tx,tz);
+  const a=s.vx+step*ax-k*tx-ux,b=s.vz+step*az-k*tz-uz;
+  const gain=2/(1+Math.sqrt(1+4*step*drag*Math.hypot(a,b)));
+  s.vx=ux+a*gain;s.vz=uz+b*gain;
+ }
+ if(contact){
+  // Friction spins a sliding body up to no-slip. A flat valve mostly skids.
+  const roll=Math.min(1,2.1*(h/s.length)**1.3)/s.rollRadius;
+  const coupling=1-Math.exp(-dt*(wet?24:42));
+  s.wx+=(roll*s.vz-s.wx)*coupling;s.wz+=(-roll*s.vx-s.wz)*coupling;
+  s.wy*=Math.exp(-dt*(wet?4:10));
+ }else{
+  s.vy=(s.vy-dt*gravity)/(1+dt*drag*Math.abs(s.vy));
+ }
+ if(Math.abs(s.wx)+Math.abs(s.wz)+Math.abs(s.wy)<.015)s.wx=s.wy=s.wz=0;
+ s.speed=Math.hypot(s.vx,s.vz);
+ return !!(s.speed||s.wx||s.wy||s.wz||!contact);
+}
+
+// Normal restitution plus a friction impulse at the contact patch. Inverse
+// inertia of the rounded collision envelope is 5 / (2 m r²).
+function collide(a,b){
+ const dx=b.px-a.px,dz=b.pz-a.pz,r=a.radius+b.radius;
+ if(dx*dx+dz*dz>=r*r)return;
+ const dy=b.floor+b.lift+.5*b.thickness-a.floor-a.lift-.5*a.thickness;
+ const height=.5*(a.thickness+b.thickness);
+ if(Math.abs(dy)>=height)return;
+ // Oblique and overhead impacts use the normal of the expanded ellipsoid.
+ // Seated pieces move tangentially to the bed rather than sinking under it.
+ const air=a.lift>0||b.lift>0;
+ const d2=dx*dx+dz*dz+(dy*r/height)**2;
+ if(d2>=r*r)return;
+ const y=air?dy*(r/height)**2:0;
+ const n=Math.hypot(dx,y,dz),nx=n?dx/n:1,ny=n?y/n:0,nz=n?dz/n:0;
+ const wA=a.lift||ny<0?a.invMass:0,wB=b.lift||ny>0?b.invMass:0;
+ const inv=a.invMass+b.invMass;
+ const denom=inv*(nx*nx+nz*nz)+(wA+wB)*ny*ny;
+ const overlap=n?(r*r-d2)/(Math.sqrt(n*n+(r*r-d2)*(1+ny*ny*((r/height)**2-1)))+n):r;
+ const separation=overlap/denom;
+ a.px-=nx*separation*a.invMass;a.pz-=nz*separation*a.invMass;
+ b.px+=nx*separation*b.invMass;b.pz+=nz*separation*b.invMass;
+ a.lift=Math.max(0,a.lift-ny*separation*wA);
+ b.lift=Math.max(0,b.lift+ny*separation*wB);
+ a.awake=b.awake=true;
+ const approach=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny+(a.vz-b.vz)*nz;
+ if(approach<=0)return;
+ const j=1.16*approach/denom;
+ const slip=(a.vz-b.vz)*nx-(a.vx-b.vx)*nz-a.wy*a.radius-b.wy*b.radius;
+ const jt=clamp(slip/(3.5*inv),-.38*j,.38*j);
+ const fx=j*nx-jt*nz,fz=j*nz+jt*nx;
+ a.vx-=fx*a.invMass;a.vz-=fz*a.invMass;a.vy-=ny*j*wA;
+ b.vx+=fx*b.invMass;b.vz+=fz*b.invMass;b.vy+=ny*j*wB;
+ a.wy+=2.5*jt*a.invMass/a.radius;b.wy+=2.5*jt*b.invMass/b.radius;
+}
+
+function candidate(a,b,pairs,dt,steps){
+ if(a===b||b.awake&&(b.sweep>a.sweep||b.sweep===a.sweep&&b.order<a.order))return steps;
+ if((b.px-a.px)**2+(b.pz-a.pz)**2>(a.sweep+b.sweep)**2)return steps;
+ a.paired=b.paired=true;pairs.push(a,b);
+ const travel=(a.speed+b.speed)/(a.radius+b.radius)+2*Math.abs(a.vy-b.vy)/(a.thickness+b.thickness);
+ return Math.max(steps,Math.min(48,Math.ceil(dt*travel)));
+}
+
+export class SwashBodies{
+ constructor(){
+  this.bins=new Map();this.bodies=[];this.pairs=[];this.revision=0;
+ }
+ advance(local,sea,bed,dt,changed){
+  const {bodies,bins,pairs,props}=this;
+  bodies.length=pairs.length=0;bins.clear();
+  let steps=1,active=0,restRadius=0;
+  for(const s of local.values()){
+   if(s.held)continue;
+   if(changed||s.i==null){
+    const prev=s.i==null?undefined:s.floor;
+    ground(s,bed,true);
+    // Lowering the sand removes support. Preserve altitude until gravity
+    // closes the gap, ignoring sub-millimetre changes from wind ripples.
+    if(prev!=null&&(s.lift>0||prev-s.floor>.001))s.lift=Math.max(0,s.lift+prev-s.floor);
+   }
+   s.awake=accelerate(s,dt,sea,props);
+   s.paired=false;s.order=bodies.length;bodies.push(s);
+   const id=key(Math.floor(s.px/bucket),Math.floor(s.pz/bucket));
+   s.next=bins.get(id);bins.set(id,s);
+   s.sweep=s.radius+dt*s.speed;
+   if(s.awake)active++;
+   else restRadius=Math.max(restRadius,s.radius);
+  }
+  this.active=active;
+  if(!active)return;
+  // One swept broad phase per water tick. Only close pairs need substeps.
+  for(const s of bodies){
+   if(!s.awake)continue;
+   // The larger sweep owns the pair. A single fast throw cannot expand
+   // every other search, and a very long sweep costs at most one list scan.
+   const r=s.sweep+Math.max(s.sweep,restRadius);
+   if(r>bucket*2){
+    for(const b of bodies)steps=candidate(s,b,pairs,dt,steps);
+    continue;
+   }
+   for(let i=Math.floor((s.px-r)/bucket);i<=Math.floor((s.px+r)/bucket);i++)
+    for(let j=Math.floor((s.pz-r)/bucket);j<=Math.floor((s.pz+r)/bucket);j++)
+     for(let b=bins.get(key(i,j));b;b=b.next)steps=candidate(s,b,pairs,dt,steps);
+  }
+  const sub=dt/steps;
+  for(let step=0;step<steps;step++){
+   for(const s of bodies){
+    if(!s.awake||step&&!s.paired)continue;
+    const interval=s.paired?sub:dt;
+    s.px+=interval*s.vx;s.pz+=interval*s.vz;
+    if(s.lift>0||s.vy){
+     s.lift+=interval*s.vy;
+     if(s.lift<=0){
+      if(s.dropped&&s.vy<-.5)props?.onLand?.(s.material,{x:s.px,y:s.floor,z:s.pz},s.radius,1/s.invMass,-s.vy);
+      s.dropped=false;s.lift=0;s.vy=s.vy<-.55?-s.vy*.12:0;
+     }
+    }
+   }
+   for(let k=0;k<pairs.length;k+=2)collide(pairs[k],pairs[k+1]);
+  }
+  for(const s of bodies){
+   if(!s.awake)continue;
+   const prev=s.floor;
+   ground(s,bed,false);
+   if(s.lift>0||prev-s.floor>Math.max(.01,.45*dt*s.speed))s.lift=Math.max(0,s.lift+prev-s.floor);
+   const omega=Math.hypot(s.wx,s.wy,s.wz);
+   if(omega){
+    axis.set(s.wx,s.wy,s.wz).multiplyScalar(1/omega);
+    s.rotation.premultiply(delta.setFromAxisAngle(axis,omega*dt)).normalize();
+    s.angle+=omega*dt;
+   }
+   s.dx=s.px-s.x;s.dz=s.pz-s.z;
+   s.travel=s.dx*s.ux+s.dz*s.uz;
+   s.speed=Math.hypot(s.vx,s.vz);s.revision++;
+   // Refresh spatial visibility only after leaving the old padded region.
+   if(Math.abs(s.px-s.indexX)>4||Math.abs(s.pz-s.indexZ)>4){
+    s.indexX=s.px;s.indexZ=s.pz;this.revision++;
+   }
+  }
+ }
+}

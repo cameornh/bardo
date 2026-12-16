@@ -4,6 +4,8 @@
 
 ## Resume here
 
+Shell Island Beach starts silent on every visit. Use **Enable studio sound** to listen in the current tab. Opening or refreshing the beach leaves the other studio tests’ audio preference alone.
+
 Check diffraction around corners and occlusion by terrain and coastal props, then late reverberation in arbitrary enclosed sculpts.
 
 Compare isolated sources and the full beach mix at several distances on both sides of the waterline. Check repeated contact noise when wet piles settle. Keep synthesis local to the studio.

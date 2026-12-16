@@ -1526,7 +1526,7 @@ function uploadPropRows(mesh, rows) {
 // Top of the actual tilted ellipsoid, including its horizontal offset.
 function perchTop(e){
  const part=e.movingPart,p=part?.load.pose;
- if(p?.travel){
+ if(p?.travel||p?.rotation){
   const v=part.rotated,pivot=part.load.parts[0].source,h=Math.hypot(v[4],v[7],v[10]);
   return {x:pivot.cx+p.dx+v[0]+(v[3]*v[4]+v[6]*v[7]+v[9]*v[10])/h,
    y:pivot.cy+p.dy+v[1]+h,z:pivot.cz+p.dz+v[2]+(v[5]*v[4]+v[8]*v[7]+v[11]*v[10])/h};
@@ -1538,7 +1538,7 @@ function perchTop(e){
 // axes onto xz gives the footprint and the slope of its central plane.
 const propRadiusSquared=1.71;
 export function perchSurface(e){
- const part=e.movingPart, pose=part?.load.pose, rolling=!!pose?.travel;
+ const part=e.movingPart, pose=part?.load.pose, rolling=!!(pose?.travel||pose?.rotation);
  const v=rolling?part.rotated:null, pivot=rolling?part.load.parts[0].source:e;
  const x=rolling?pivot.cx+pose.dx+v[0]:e.cx, y=rolling?pivot.cy+pose.dy+v[1]:e.cy, z=rolling?pivot.cz+pose.dz+v[2]:e.cz;
  const ax=v?.[3]??e.ax,ay=v?.[4]??e.ay,az=v?.[5]??e.az;
@@ -1788,7 +1788,8 @@ export class CoastalPropsView {
   }
   if(!best)return;
   const travel=grainTravel(best,this.view.sea,land,this.view.activePhysics?.sandTerrain??this.view.sand);
-  const x=best.x+best.grain.ux*travel,z=best.z+best.grain.uz*travel,y=land.height(x,z);
+  const body=this.view.sea?.stones?.body(best);
+  const x=body?.px??best.x+best.grain.ux*travel,z=body?.pz??best.z+best.grain.uz*travel,y=land.height(x,z);
   return {target:[x,y+.01,z],position:[x+2.1*INLAND_DIR_X+.7*ALONG_DIR_X,y+.53,z+2.1*INLAND_DIR_Z+.7*ALONG_DIR_Z]};
  }
 
@@ -1823,7 +1824,8 @@ export class CoastalPropsView {
   const cache=this.sensoryGrains??=new Map();
   // Spread discovery over simulation steps when a school reaches new tiles.
   if(time!==this.grainDiscoveryTime){this.grainDiscoveryTime=time;this.newGrainTiles=2;}
-  let best=null,nearest=range*range;
+  let best=sea.stones?.nearest(a,range)??null;
+  let nearest=best?(a.x-best.x)**2+(a.y-best.y)**2+(a.z-best.z)**2:range*range;
   const homeX=Math.floor(a.x/REED_TILE),homeZ=Math.floor(a.z/REED_TILE);
   const xEdge=a.x-homeX*REED_TILE<REED_TILE/2?-1:1,zEdge=a.z-homeZ*REED_TILE<REED_TILE/2?-1:1;
   // Discover the fish's own tile first, then only the touching neighbours.
@@ -1842,7 +1844,7 @@ export class CoastalPropsView {
     }
     for(const cue of grains){
      const g=cue.group,manual=this.dynamicGroups.get(cue.id)??this.settledEdits.get(cue.id);
-     if(!wrackSize(g,this.ecology,manual))continue;
+     if(!wrackSize(g,this.ecology,manual)||sea.stones?.body(g))continue;
      const cx=g.x+(manual?.dx??0),cz=g.z+(manual?.dz??0);
      if(Math.abs(a.x-cx)>pad||Math.abs(a.z-cz)>pad)continue;
      if(time-cue.t>=.12){
@@ -2005,8 +2007,8 @@ export class CoastalPropsView {
     if (this.settledEdits.has(gKey)) {
      const st = this._activateGroup(key, tile, g);
      this._applyGroupTransform(st);
-     st.sleeping = !(sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x + st.dx, g.z + st.dz)) > 0.010);
-    } else if (!g.fixed && sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x, g.z)) > 0.010) {
+     st.sleeping = !!this.view.sea?.stones?.body(g) || !(sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x + st.dx, g.z + st.dz)) > 0.010);
+    } else if (!g.fixed && !this.view.sea?.stones?.body(g) && sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x, g.z)) > 0.010) {
      const st = this._activateGroup(key, tile, g);
      st.sleeping = false;
     }
@@ -2027,6 +2029,7 @@ export class CoastalPropsView {
   const tz0 = Math.floor((ev.point.z - rad) / REED_TILE), tz1 = Math.floor((ev.point.z + rad) / REED_TILE);
   let touched = false;
   const nearby=new Set();
+  this.view.sea?.stones?.includeSources(nearby,ev.point.x,ev.point.z,rad);
   for(let tz=tz0;tz<=tz1;tz++)for(let tx=tx0;tx<=tx1;tx++)nearby.add(tx+','+tz);
   for(const [id,edit] of this.settledEdits.nearby(ev.point.x,ev.point.z,rad)){
    if(Math.hypot(edit.x-ev.point.x,edit.z-ev.point.z)<=rad)nearby.add(id.split(':')[0]);
@@ -2038,20 +2041,26 @@ export class CoastalPropsView {
     const current=this.dynamicGroups.get(key+':'+g.id);
     const x=g.x+(current?.dx??0),z=g.z+(current?.dz??0);
     const span=reach+g.r+(localCut?.15:.85);
-    if(localCut){
+    const body=this.view.sea?.stones?.body(g);
+    if(body?.held)continue;
+    // Tracked bodies sample the changed support on the next water tick.
+    // A cut must not reset their momentum or rebuild the entire prop list.
+    if(body&&ev.kind!=='impulse')continue;
+    if(localCut&&!body){
      // A swash grain travels along its bed slope. Reject the entire
      // possible path before evaluating waves and rolling a shell.
      const dx=ev.point.x-x,dz=ev.point.z-z;
      if(g.grain?Math.abs(dx*g.grain.uz-dz*g.grain.ux)>span:dx*dx+dz*dz>span*span)continue;
     }
-    if(Math.hypot(x-ev.point.x,z-ev.point.z)>span+MAX_SWASH_TRAVEL)continue;
+    if(body?Math.hypot(body.px-ev.point.x,body.pz-ev.point.z)>span:
+       Math.hypot(x-ev.point.x,z-ev.point.z)>span+MAX_SWASH_TRAVEL)continue;
     const p=this.grainPose(g,tile,land,sandTerrain);
     const gx=x+(p?.dx??0),gz=z+(p?.dz??0);
     const dist = Math.hypot(gx - ev.point.x, gz - ev.point.z);
     if (dist > span) continue;
-    const st = this._activateGroup(key, tile, g);
-    if(p){st.swashHeld={...p};delete st.swashReleaseTime;this.view.sea?.stones?.carry(g,st);}
-    st.sleeping = false;
+    const st=body??this._activateGroup(key,tile,g);
+    if(!body&&p){st.swashHeld={...p};delete st.swashReleaseTime;this.view.sea?.stones?.carry(g,st);}
+    if(!body)st.sleeping=false;
     if (ev.kind === 'impulse') {
      const fall = Math.exp(-dist / Math.max(0.45, reach * 0.45));
      const spd = Math.min(4.8, Math.sqrt(Math.max(100, ev.force || 1500) / 1400) * 1.9 / Math.sqrt(Math.max(0.35, g.mass))) * fall;
@@ -2060,8 +2069,18 @@ export class CoastalPropsView {
      st.vx += nx * spd * 0.85;
      st.vy += Math.max(0.35, spd * 1.15);
      st.vz += nz * spd * 0.85;
+     if(body){
+      body.wz-=nx*spd*1.4;body.wx+=nz*spd*1.4;
+      body.speed=Math.hypot(body.vx,body.vz);
+      continue;
+     }
      st.vRoll += -nx * spd * 1.4;
      st.vPitch += nz * spd * 1.4;
+    }
+    const stones=this.view.activePhysics?.shore?.stones;
+    if(stones&&g.grain&&!g.wrackSector){
+     stones.release(st);
+     this._applyGroupTransform(st);this._savePose(st);
     }
     touched = true;
    }
@@ -2078,7 +2097,8 @@ export class CoastalPropsView {
    if(!size)continue;
    const current=this.dynamicGroups.get(key+':'+g.id);
    const center=new T.Vector3(g.x+(current?.dx??0),g.baseH+(current?.dy??0),g.z+(current?.dz??0));
-   if(g!==target&&Math.hypot(center.x-point.x,center.z-point.z)>radius+g.r*size+MAX_SWASH_TRAVEL)continue;
+   const body=this.view.sea?.stones?.body(g);
+   if(g!==target&&Math.hypot((body?.px??center.x)-point.x,(body?.pz??center.z)-point.z)>radius+g.r*size+(body?0:MAX_SWASH_TRAVEL))continue;
    const p=this.land?this.grainPose(g,tile,this.land,this.sand):null;
    // The broad bound includes tall branches. Test the actual lobes so
    // picking a nearby shell doesn't uproot the entire meadow.
@@ -2119,6 +2139,11 @@ export class CoastalPropsView {
  endGrab(){
   for(const {st,size} of this.hand??[]){
    st.held=false;st.sleeping=false;
+   const stones=this.view.activePhysics?.shore?.stones;
+   if(stones&&st.g.grain&&!st.g.wrackSector){
+    stones.release(st);
+    this._applyGroupTransform(st);this.signature=undefined;
+   }
    this._placeWrack(st,this.land,size);
    this._savePose(st);
   }
@@ -2236,7 +2261,7 @@ export class CoastalPropsView {
      st.roll = targetRoll;
      st.vx = 0; st.vz = 0; st.vPitch = 0; st.vRoll = 0;
      st.sleeping = true;
-     this.view.sea?.stones?.settle(g,st);
+     this.view?.sea?.stones?.settle(g,st);
      if(!pile&&g.grain&&st.swashHeld)grainTravel(g,this.view.sea,land,sandTerrain,st,true);
     }
    }
@@ -2268,7 +2293,8 @@ export class CoastalPropsView {
    const part=rows[i],load=part.load;
    if(load.stamp!==stamp){
     const {travel,dy}=bedloadPose(load,this.view.sea,land,sand??this.view.sand,load.manual);
-    load.changed=travel!==load.drawTravel||dy!==load.drawHeight;
+    load.changed=travel!==load.drawTravel||dy!==load.drawHeight||load.pose.revision!==load.drawRevision;
+    load.drawRevision=load.pose.revision;
     if(load.group.wrackSector){
      const size=wrackSize(load.group,this.ecology);
      if(fullUpload||load.drawSize===undefined||Math.abs(size-load.drawSize)>.001){
@@ -2322,7 +2348,11 @@ export class CoastalPropsView {
      const wx=x+(wash?.dx??0),wz=z+(wash?.dz??0);
      // The pose owns the rolling lift and the bed difference along its trip.
      const reference=root.baseH+(manual?.dy??0)+(manual?root.seat??0:0)+(wash?.bedRise??0);
-     root.shift=manual?.wood?0:manual&&(manual.onSand||manual.held||(!manual.sleeping&&!manual.supported))?0:this.contact.height(wx,wz)-reference;
+     const offBed=manual?.wood||manual?.onSand||manual?.held||manual&&!manual.sleeping&&!manual.supported;
+     // The terrain triangles omit three-dimensional piles. Keep the actual
+     // support while flying or resting above the terrain on packed sand.
+     const supported=wash?.rotation&&(wash.lift>0||sand?.shoreBed?.islands?.length&&reference>sand.height(wx,wz)+.01);
+     root.shift=offBed||supported?0:this.contact.height(wx,wz)-reference;
     }
     let offset=root.shift;
     if(e.blade && e.grassRoot && !root.manual && !root.load){
@@ -2372,7 +2402,7 @@ export class CoastalPropsView {
     for (const g of tile.groups || []) {
      if (g.fixed&&!g.manual) continue;
      const current=g.manual;
-     if(current?.held)continue;
+     if(current?.held||water?.stones?.body(g))continue;
      const dx=current?.dx??0,dz=current?.dz??0;
      const changed=current?.sleeping&&!current.onSand&&Math.abs((sandTerrain.height?.(g.x+dx,g.z+dz)??land.height(g.x+dx,g.z+dz)+sandTerrain.offset(g.x+dx,g.z+dz))-g.baseH-current.dy-(g.seat??0))>.006;
      if(changed||(!current&&Math.abs(sandTerrain.offset(g.x+dx,g.z+dz))>.010)){
@@ -2393,6 +2423,8 @@ export class CoastalPropsView {
   const scale=this.view.beachDetail?pixelScale(this.view,camera):0;
   const medium=scale?waterDetail(this.view,camera.position):null;
   const level=medium?Math.round(medium.level*10):0;
+  const motionRevision=water?.stones?.motion?.revision;
+  if(motionRevision!==this.motionRevision){this.motionRevision=motionRevision;this.signature=undefined;}
   if(scale!==this.lastScale||medium?.under!==this.lastUnder||level!==this.lastLevel){
    this.signature=undefined;this.lastScale=scale;this.lastUnder=medium?.under;this.lastLevel=level;
   }
@@ -2420,6 +2452,7 @@ export class CoastalPropsView {
   // A moved clump still owns geometry in its birth tile. Stream that tile
   // by the new position as well, including when returning from far away.
   const displaced=new Set();
+  water?.stones?.includeSources(displaced,ex,ez,PROP_MAX_DIST+tilePad);
   for(const [id,edit] of this.settledEdits.nearby(ex,ez,PROP_MAX_DIST+tilePad)){
    if(Math.hypot(edit.x-ex,edit.z-ez)<PROP_MAX_DIST+tilePad)displaced.add(id.split(':')[0]);
   }
@@ -2490,7 +2523,8 @@ export class CoastalPropsView {
     }
    }
    for (const e of tile.ellipsoids) {
-    const dx = e.cx - ex, dy = e.cy - ey, dz = e.cz - ez;
+    const body=e.movingPart&&water?.stones?.body(e.movingPart.load.group);
+    const dx=e.cx+(body?.dx??0)-ex,dy=(body&&!body.held?(body.floor??e.cy)+body.lift:e.cy)-ey,dz=e.cz+(body?.dz??0)-ez;
     const motionPad=e.movingPart?MAX_SWASH_TRAVEL:0;
     const range=scale&&e.maxRange>0?Math.max(e.maxRange,Math.min(PROP_MAX_DIST,(e.anchor?.r??e.boundR)*scale*.62)):Math.abs(e.maxRange);
     const lim = range + 2 + motionPad;
@@ -2500,14 +2534,14 @@ export class CoastalPropsView {
     // beyond the fully opaque water path, allowing for bed edits and motion.
     if(medium?.under&&e.cy+e.boundR<medium.level&&d2>(WATER_REACH+2+e.boundR+motionPad)**2)continue;
     const pad = motionPad + e.boundR + Math.max(1.5, Math.sqrt(d2) * 0.14);
-    if (
+    if (!body&&(
      n0x * e.cx + n0y * e.cy + n0z * e.cz + c0 < -pad ||
      n1x * e.cx + n1y * e.cy + n1z * e.cz + c1 < -pad ||
      n2x * e.cx + n2y * e.cy + n2z * e.cz + c2 < -pad ||
      n3x * e.cx + n3y * e.cy + n3z * e.cz + c3 < -pad ||
      n4x * e.cx + n4y * e.cy + n4z * e.cz + c4 < -pad ||
      n5x * e.cx + n5y * e.cy + n5z * e.cz + c5 < -pad
-    ) continue;
+    )) continue;
     if(e.movingPart){
      this.movingRows.push(range>e.maxRange?{...e.movingPart,source:{...e,maxRange:range}}:e.movingPart);
      if(e.anchor?.wrackBank&&d2<(FROND_RANGE+motionPad+2)**2){
@@ -2520,7 +2554,8 @@ export class CoastalPropsView {
     else rows.push(range>e.maxRange?{...e,maxRange:range}:e);
    }
    for (const it of tile.items) {
-    if (Math.hypot(it.x - ex, it.z - ez) <= 55+(it.load?MAX_SWASH_TRAVEL:0)) items.push(it);
+    const body=it.load&&water?.stones?.body(it.load.group);
+    if(Math.hypot(it.x+(body?.dx??0)-ex,it.z+(body?.dz??0)-ez)<=55+(it.load?MAX_SWASH_TRAVEL:0))items.push(it);
    }
   }
   this.visibleItems = items;

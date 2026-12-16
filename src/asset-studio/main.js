@@ -246,7 +246,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  }):null;
  let squidSeek=null,seenSquidVisit=0;
  const toggleSound=$('sound'),soundStatus=$('sound-status');
- try{toggleSound.checked=sessionStorage.getItem('studio-sound-muted')!=='yes';}catch{}
+ // Each beach visit starts quiet, even in a tab cloned from an audible visit.
+ if(liveBeach)toggleSound.checked=false;
+ else try{toggleSound.checked=sessionStorage.getItem('studio-sound-muted')!=='yes';}catch{}
  let soundGeneration=0;
  function stopSound(message=''){
   soundGeneration++;physics?.setImpactListener(null);sound.stop();toggleSound.checked=false;soundStatus.textContent=message;
@@ -272,7 +274,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  };
  for(const type of ['pointerdown','click','keydown'])document.addEventListener(type,unlockAudio,true);
  toggleSound.onchange=()=>{
-  try{sessionStorage.setItem('studio-sound-muted',toggleSound.checked?'no':'yes');}catch{}
+  if(!liveBeach)try{sessionStorage.setItem('studio-sound-muted',toggleSound.checked?'no':'yes');}catch{}
   if(toggleSound.checked)void enableSound();else stopSound();
  };
  void enableSound();
@@ -1186,8 +1188,13 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
      grip.carrier={position:point.clone(),velocity:new THREE.Vector3(),
       floor:p=>{
        let floor=-Infinity;
-       for(const {st,offset} of garden?.props?.hand??[])
-        floor=Math.max(floor,st.wood?garden.props.woodFloor(st,p,offset,physics):physics.matter.groundHeight(physics,p.x+offset.x,p.z+offset.z)-offset.y-(st.g.seat??0));
+       for(const {st,offset} of garden?.props?.hand??[]){
+        const wash=physics.shore&&st.swashHeld;
+        const bed=st.wood?garden.props.woodFloor(st,p,offset,physics):
+         physics.matter.groundHeight(physics,p.x+offset.x+(wash?.dx??0),p.z+offset.z+(wash?.dz??0))
+         -offset.y-(st.g.seat??0)-(wash?.bedRise??0)-(wash?.lift??0);
+        floor=Math.max(floor,bed);
+       }
        for(const {animal,offset} of garden?.fauna?.hand??[])
         floor=Math.max(floor,physics.matter.groundHeight(physics,p.x+offset.x,p.z+offset.z)-offset.y+(animal.kind?0:animal.height??0)*.45);
        if(sea.held?.length&&!physics.sea)floor=Math.max(floor,physics.matter.groundHeight(physics,p.x,p.z));

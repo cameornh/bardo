@@ -28,7 +28,15 @@ export function swashTravel(grain, bed, water, stillWater) {
  return Math.sign(stroke)*STROKE_REACH*Math.tanh(run/STROKE_REACH);
 }
 
-function rotate(out,index,x,y,z,ux,uz,c,s){
+function rotate(out,index,x,y,z,ux,uz,c,s,q){
+ if(q){
+  // Rotate all three covariance axes and every part about the same pivot.
+  const a=2*(q.y*z-q.z*y),b=2*(q.z*x-q.x*z),d=2*(q.x*y-q.y*x);
+  out[index]=x+q.w*a+q.y*d-q.z*b;
+  out[index+1]=y+q.w*b+q.z*a-q.x*d;
+  out[index+2]=z+q.w*d+q.x*b-q.y*a;
+  return;
+ }
  // Roll about the horizontal axis perpendicular to travel (omega x up).
  const along=x*ux+z*uz,delta=(c-1)*along+s*y;
  out[index]=x+ux*delta;out[index+1]=c*y-s*along;out[index+2]=z+uz*delta;
@@ -47,7 +55,7 @@ export function grainTravel(g,sea,land,sand,manual,recordRelease=false){
  if(!sea||(manual?.onSand&&!(grain.stone&&sea.stones)))return 0;
  const carried=manual?.swashHeld&&(manual.held||!manual.sleeping);
  if(carried)return manual.swashHeld.travel;
- if(grain.stone&&sea.stones)return sea.stones.distance(g);
+ if(sea.stones&&(grain.stone||sea.stones.body(g)))return sea.stones.distance(g);
  const {ux,uz,slopeX,slopeZ,thickness,relativeDensity}=grain;
  const heightAt=(px,pz)=>bedloadHeight(land,sand,px,pz);
  const releasing=manual?.swashHeld&&manual.swashReleaseTime===undefined;
@@ -98,17 +106,21 @@ export function bedloadPose(load,sea,land,sand,manual){
  const {ux,uz,length,thickness}=grain;
  const carried=manual?.swashHeld&&(manual.held||!manual.sleeping);
  const heightAt=(px,pz)=>bedloadHeight(land,sand,px,pz);
- const travel=grainTravel(g,sea,land,sand,manual,true);
- if(!travel)return pose.identity();
+ const body=sea?.stones?.body(g);
+ const travel=body?.travel??grainTravel(g,sea,land,sand,manual,true);
+ const q=pose.rotation=body?.rotation;
+ pose.revision=body?.revision;
+ pose.lift=body?.lift??0;
+ if(!q&&!travel)return pose.identity();
  const rollFraction=grain.roll??Math.min(1,2.1*(thickness/length)**1.3);
- const angle=travel*rollFraction/(.5*Math.sqrt(length*thickness));
+ const angle=body?.angle??travel*rollFraction/(.5*Math.sqrt(length*thickness));
  const c=Math.cos(angle),s=Math.sin(angle),pivot=parts[0].source;
  let restBottom=Infinity,rotatedBottom=Infinity;
  for(const {source:e,rotated:v} of parts){
-  rotate(v,0,e.cx-pivot.cx,e.cy-pivot.cy,e.cz-pivot.cz,ux,uz,c,s);
-  rotate(v,3,e.ax,e.ay,e.az,ux,uz,c,s);
-  rotate(v,6,e.bx,e.by,e.bz,ux,uz,c,s);
-  rotate(v,9,e.nx,e.ny,e.nz,ux,uz,c,s);
+  rotate(v,0,e.cx-pivot.cx,e.cy-pivot.cy,e.cz-pivot.cz,ux,uz,c,s,q);
+  rotate(v,3,e.ax,e.ay,e.az,ux,uz,c,s,q);
+  rotate(v,6,e.bx,e.by,e.bz,ux,uz,c,s,q);
+  rotate(v,9,e.nx,e.ny,e.nz,ux,uz,c,s,q);
   const {slopeX,slopeZ}=grain;
   const height=(x,y,z)=>y-slopeX*x-slopeZ*z;
   restBottom=Math.min(restBottom,height(e.cx-pivot.cx,e.cy-pivot.cy,e.cz-pivot.cz)
@@ -116,12 +128,14 @@ export function bedloadPose(load,sea,land,sand,manual){
   rotatedBottom=Math.min(rotatedBottom,height(v[0],v[1],v[2])
     -Math.hypot(height(v[3],v[4],v[5]),height(v[6],v[7],v[8]),height(v[9],v[10],v[11])));
  }
- pose.travel=travel;pose.angle=angle;pose.dx=ux*travel;pose.dz=uz*travel;
+ pose.travel=travel;pose.angle=angle;
+ pose.dx=body?.dx??ux*travel;pose.dz=body?.dz??uz*travel;
  if(carried)pose.bedRise=manual.swashHeld.bedRise??0;
- else if(manual?.onSand&&grain.stone&&sea?.stones?.bed)
+ else if(manual?.onSand&&body&&sea?.stones?.bed)
   pose.bedRise=sea.stones.bed(x+pose.dx,z+pose.dz)-(g.baseH+manual.dy+(g.seat??0));
+ else if(body)pose.bedRise=(body.floor??heightAt(body.px,body.pz))-g.baseH-(manual?.dy??0)-(manual?g.seat??0:0);
  else pose.bedRise=heightAt(x+pose.dx,z+pose.dz)-heightAt(x,z);
- pose.dy=carried?manual.swashHeld.dy:pose.bedRise+restBottom-rotatedBottom;
+ pose.dy=carried?manual.swashHeld.dy:pose.bedRise+restBottom-rotatedBottom+pose.lift;
  return pose;
 }
 
@@ -141,14 +155,14 @@ export function bindBedload(tile,g){
 
 export function writeMovingPart(geometry,index,load,part){
  const e=part.source,v=part.rotated,p=load.pose,center=load.parts[0].source,a=geometry.attributes;
- if(p.travel){
+ if(p.travel||p.rotation){
   if(part.proxy){
    // Use the original load's pivot and contact lift, even for merged strokes.
-   const {ux,uz}=load.grain,c=Math.cos(p.angle),s=Math.sin(p.angle);
-   rotate(v,0,e.cx-center.cx,e.cy-center.cy,e.cz-center.cz,ux,uz,c,s);
-   rotate(v,3,e.ax,e.ay,e.az,ux,uz,c,s);
-   rotate(v,6,e.bx,e.by,e.bz,ux,uz,c,s);
-   rotate(v,9,e.nx,e.ny,e.nz,ux,uz,c,s);
+   const {ux,uz}=load.grain,c=Math.cos(p.angle),s=Math.sin(p.angle),q=p.rotation;
+   rotate(v,0,e.cx-center.cx,e.cy-center.cy,e.cz-center.cz,ux,uz,c,s,q);
+   rotate(v,3,e.ax,e.ay,e.az,ux,uz,c,s,q);
+   rotate(v,6,e.bx,e.by,e.bz,ux,uz,c,s,q);
+   rotate(v,9,e.nx,e.ny,e.nz,ux,uz,c,s,q);
   }
   a.propCenter.setXYZ(index,center.cx+p.dx+v[0],center.cy+p.dy+v[1],center.cz+p.dz+v[2]);
   a.propAxisA.setXYZ(index,v[3],v[4],v[5]);a.propAxisB.setXYZ(index,v[6],v[7],v[8]);a.propAxisC.setXYZ(index,v[9],v[10],v[11]);

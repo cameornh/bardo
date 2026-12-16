@@ -1,4 +1,5 @@
 import {INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../coastal-climate.js';
+import {makeBody,SwashBodies} from './rigid-swash.js';
 import {MAX_SWASH_TRAVEL} from '../shore-bedload.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
@@ -37,7 +38,7 @@ function bore(velocity,level,datum,depth){
 export class RollingStones{
  constructor(sea,bed,x,z){
   this.sea=sea;this.bed=bed;this.x=x;this.z=z;
-  this.local=new Map();
+  this.local=new Map();this.motion=new SwashBodies();
   // The unbounded coast shares integrated states by bed elevation and
   // submerged weight. Interacted stones have their own local current,
   // slope, position and velocity, independent of prop streaming.
@@ -57,23 +58,55 @@ export class RollingStones{
   };
   return (1-t)*at(k-1)+t*at(k);
  }
- distance(g){return this.local.get(stoneId(g))?.travel??this.background(g,'travel');}
- track(g){
+ body(g){return g.grain&&this.local.get(stoneId(g));}
+ distance(g){return this.body(g)?.travel??this.background(g,'travel');}
+ track(g,tile){
   const id=stoneId(g);
-  if(!this.local.has(id))this.local.set(id,{...g.grain,x:g.x,z:g.z,
-   travel:this.background(g,'travel'),speed:this.background(g,'speed')});
-  return this.local.get(id);
+  let s=this.local.get(id);
+  if(!s){
+   s=makeBody(g,g.grain.stone?this.background(g,'travel'):0,g.grain.stone?this.background(g,'speed'):0,tile);
+   this.local.set(id,s);
+  }else if(tile)s.tile=tile;
+  return s;
  }
  carry(g,st){
-  if(!g.grain?.stone)return;
-  const s=this.track(g);
-  s.held=true;s.speed=0;s.travel=st.swashHeld?.travel??0;
+  if(!g.grain||g.wrackSector)return;
+  const s=this.track(g,st.key?.split(':')[0]);
+  s.held=true;s.speed=0;this.cues=null;
+  const p=st.swashHeld;
+  if(p){
+   s.travel=p.travel;s.dx=p.dx;s.dz=p.dz;
+   if(!p.rotation&&p.angle)s.rotation.setFromAxisAngle({x:s.uz,y:0,z:-s.ux},p.angle);
+  }
  }
  settle(g,st){
-  if(!g.grain?.stone)return;
-  const s=this.track(g);
-  s.x=g.x+st.dx;s.z=g.z+st.dz;s.travel=st.swashHeld?.travel??0;
-  s.held=false;s.speed=0;s.sample=undefined;
+  if(!g.grain||g.wrackSector)return;
+  const s=this.track(g,st.key?.split(':')[0]),p=st.swashHeld;
+  s.x=g.x+st.dx;s.z=g.z+st.dz;s.travel=p?.travel??0;
+  s.dx=p?.dx??0;s.dz=p?.dz??0;s.px=s.x+s.dx;s.pz=s.z+s.dz;
+  s.held=false;s.speed=s.vx=s.vy=s.vz=s.wx=s.wy=s.wz=s.lift=0;
+  s.i=undefined;s.revision++;this.cues=null;
+  return s;
+ }
+ release(st){
+  const s=this.settle(st.g,st);
+  if(!s)return;
+  const y=st.g.baseH+st.dy+(st.g.seat??0)+(st.swashHeld?.bedRise??0)+(st.swashHeld?.lift??0);
+  s.floor=this.bed(s.px,s.pz);
+  s.lift=Math.max(0,y-s.floor);
+  s.wet=0;s.dropped=true;
+  s.material=st.tile.items[st.g.itemIndices[0]]?.materialId??s.stone;
+  s.vx=st.vx;s.vy=st.vy;s.vz=st.vz;s.speed=Math.hypot(s.vx,s.vz);
+  s.wx=st.vPitch;s.wz=st.vRoll;
+  st.vx=st.vy=st.vz=st.vPitch=st.vRoll=0;
+  st.dy=s.floor-st.g.baseH-(st.g.seat??0);
+  st.sleeping=true;st.onSand=false;
+  delete st.swashHeld;
+ }
+ // Find the original tile even after the piece has crossed several others.
+ includeSources(keys,x,z,reach){
+  for(const s of this.local.values())if(s.tile&&!s.held&&(Math.abs(s.px-s.birthX)>4||Math.abs(s.pz-s.birthZ)>4)&&
+   Math.abs(s.px-x)<reach&&Math.abs(s.pz-z)<reach)keys.add(s.tile);
  }
  advance(dt,changed){
   const {sea,x,z}=this,flow=sea.flow(x,z),level=sea.height(x,z);
@@ -82,24 +115,37 @@ export class RollingStones{
    const depth=level-s.height-.06*s.travel;
    rollStone(s,dt,depth,bore(velocity,level,sea.seaLevel,depth),.06);
   }
-  for(const s of this.local.values()){
-   if(s.held)continue;
-   const x=s.x+s.travel*s.ux,z=s.z+s.travel*s.uz;
-   if(changed||s.sample===undefined||Math.abs(s.travel-s.sample)>.025){
-    s.sample=s.travel;s.floor=this.bed(x,z);
-    const r=Math.max(.065,.38*s.length);
-    s.slope=(this.bed(x+r*s.ux,z+r*s.uz)-this.bed(x-r*s.ux,z-r*s.uz))/(2*r);
+  this.motion.advance(this.local,sea,this.bed,dt,changed);
+  this.cues=null;
+ }
+ // Wildlife needs current position and speed, never the full collision state.
+ nearest(a,range){
+  if(!this.cues){
+   this.cues=new Map();
+   for(const s of this.local.values()){
+    if(s.held||s.speed<=.025||s.wet<.5||s.lift>.03)continue;
+    const id=Math.floor(s.px/2)+1048576*Math.floor(s.pz/2);
+    let list=this.cues.get(id);
+    if(!list)this.cues.set(id,list=[]);
+    list.push({x:s.px,y:s.floor,z:s.pz,speed:s.speed});
    }
-   const level=sea.height(x,z),depth=level-s.floor;
-   if(depth<=0&&s.speed===0&&Math.abs(s.slope)<.3)continue;
-   const v=sea.flow(x,z),local=sea.pools?.get(x,z);
-   const speed=v.x*s.ux+v.z*s.uz;
-   const current=local?.finite?speed:bore(speed,level,sea.seaLevel,depth);
-   rollStone(s,dt,depth,current,s.slope);
   }
+  let d=range*range,hit=null;
+  for(let i=Math.floor((a.x-range)/2);i<=Math.floor((a.x+range)/2);i++)
+   for(let j=Math.floor((a.z-range)/2);j<=Math.floor((a.z+range)/2);j++){
+    const list=this.cues.get(i+1048576*j);
+    if(list)for(const p of list){
+     const r=(p.x-a.x)**2+(p.y-a.y)**2+(p.z-a.z)**2;
+     if(r<d){d=r;hit=p;}
+    }
+   }
+  return hit;
  }
  snapshot(){
-  return {profiles:this.profiles.map(s=>({travel:s.travel})),local:new Map([...this.local].map(([k,s])=>[k,{travel:s.travel}]))};
+  const local=new Map();
+  for(const [id,s] of this.local)local.set(id,{travel:s.travel,px:s.px,pz:s.pz,floor:s.floor,
+   wet:s.wet,speed:s.speed,lift:s.lift,held:s.held});
+  return {profiles:this.profiles.map(s=>({travel:s.travel})),local};
  }
  static fromSnapshot(data){return Object.assign(Object.create(RollingStones.prototype),data);}
 }

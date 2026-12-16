@@ -152,7 +152,7 @@ function appendCut(rows,budget,out,animal,lo,hi,compact,wholeObject){
 
 // Estimate the full extent from centres and widths. Using the whole group
 // prevents an object's small extremities from disappearing independently.
-function budgetFor(rows,start,end,eye,scale,water){
+function budgetFor(rows,start,end,eye,scale,water,offset){
  let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
  for(let i=start;i<end;i++){
   const e=rows[i];
@@ -164,6 +164,9 @@ function budgetFor(rows,start,end,eye,scale,water){
   z0=Math.min(z0,e.cz-rz);z1=Math.max(z1,e.cz+rz);
  }
  const diameter=Math.max(x1-x0,y1-y0,z1-z0);
+ if(offset?.rotation){
+  x0+=offset.dx;x1+=offset.dx;y0+=offset.dy;y1+=offset.dy;z0+=offset.dz;z1+=offset.dz;
+ }
  const d=Math.hypot(eye.x-(x0+x1)*.5,eye.y-(y0+y1)*.5,eye.z-(z0+z1)*.5);
  const x=x1-x0,y=y1-y0,z=z1-z0;
  let span=Math.sqrt((x*y+y*z+z*x)/3);
@@ -208,7 +211,7 @@ export function reduceProps(rows,eye,scale,moving=false,water,compact=false){
    const source=[];
    for(let k=i;k<j;k++)source.push(rows[k].source);
    const reduced=[];
-   reduceGaussians(source,budgetFor(source,0,source.length,eye,scale,water),reduced,false,0,source.length,compact);
+   reduceGaussians(source,budgetFor(source,0,source.length,eye,scale,water,rows[i].load?.pose),reduced,false,0,source.length,compact);
    for(const e of reduced)out.push(e.movingPart?.source===e?e.movingPart:
     {load:rows[i].load,source:e,proxy:true,rotated:new Float64Array(12)});
   }else reduceGaussians(rows,budgetFor(rows,i,j,eye,scale,water),out,false,i,j,compact);

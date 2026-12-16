@@ -37,7 +37,7 @@ export class IslandShore{
   toggle.onchange=()=>{this.uniforms.shoreAmount.value=Number(toggle.checked);};
   label.append(toggle,' Shoreline finish');
   const info=document.createElement('small');
-  info.textContent='Interaction pools · CPU · Swash field · '+this.film.label;
+  info.textContent='Interaction pools and loose stones · CPU · Swash field · '+this.film.label;
   select.closest('label').after(label,info);
  }
  connect(sim){

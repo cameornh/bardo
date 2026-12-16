@@ -27,19 +27,21 @@ export class ShoreCoupling{
    // The barrier profile is expensive and unchanged by local digs.
    // Cache only grid-aligned samples of that term. Drift, terrain edits
    // and new supporting grains are sampled again on each bed revision.
-   if(!land||sim.matter.beds.size||x%CELL||z%CELL)
+   if(!land||x%CELL||z%CELL)
     return solidBed(st,x,z,sim.matter.groundHeight(sim,x,z),CELL*.44);
    if(barrier!==land.barrierRevision){terrain.clear();barrier=land.barrierRevision;}
    const id=key(x/CELL,z/CELL);
    let y=terrain.get(id);
    if(y==null){y=land.height(x,z);terrain.set(id,y);}
-   const bed=y+st.base.driftHeight(x,z)+st.offset(x,z)+(sim.cuts?.offset(x,z)||0);
+   let bed=y+st.base.driftHeight(x,z)+st.offset(x,z)+(sim.cuts?.offset(x,z)||0);
+   for(const layer of sim.matter.beds.values())if(!layer.liquid)bed+=layer.sample(x,z);
    return solidBed(st,x,z,bed,CELL*.44);
   });
   this.sea.pools=this.pools;
  }
  startStones(land,x,z){
   this.stones=this.sea.stones=new RollingStones(this.sea,this.pools.ground,x,z);
+  this.stones.motion.props=this.props;
   this.tiles=new Set();this.land=land;
   this.trackShore(x,z,12);
  }
@@ -48,7 +50,8 @@ export class ShoreCoupling{
    for(let i=Math.floor((x-r)/REED_TILE);i<=Math.floor((x+r)/REED_TILE);i++){
     const id=key(i,j);if(this.tiles.has(id))continue;
     this.tiles.add(id);
-    for(const g of coastalPropsForTile(this.land,i,j).groups)if(g.grain?.stone&&g.indices.length)this.stones.track(g);
+    const tile=coastalPropsForTile(this.land,i,j,this.props?.crownsForTile,this.props?.view?.spectralOptics);
+    for(const g of tile.groups)if(g.grain&&!g.wrackSector&&g.indices.length)this.stones.track(g,i+','+j);
    }
  }
  grabAnimals(grip,hand,placed){this.release=struggle(grip,hand,placed);}

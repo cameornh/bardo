@@ -26,7 +26,7 @@ document.getElementById('start').onclick=async function(){
  if(new URLSearchParams(location.search).get('test')!=='wetland'){location.search='?test=wetland';return;}
  const draw=StudioView.prototype.draw,report=document.getElementById('results');
  const write=s=>report.textContent+=s+'\n';
- let view,frames=0,totals={};
+ let view,frames=0,totals={},lastDraw=0,intervals=[];
  function time(obj,name,label=name){
   const fn=obj?.[name];if(!fn)return;
   obj[name]=function(...args){
@@ -36,9 +36,10 @@ document.getElementById('start').onclick=async function(){
  }
  try{
   this.disabled=true;
-  StudioView.prototype.draw=function(){view=this;frames++;return draw.call(this);};
+  StudioView.prototype.draw=function(){view=this;frames++;const now=performance.now();intervals.push(now-lastDraw);lastDraw=now;return draw.call(this);};
   await startStudioApp();document.body.prepend(report);
   while(!view)await frame();
+  if(document.getElementById('studio-sound').checked)throw Error('Beach did not start muted');
   const lod=document.getElementById('studio-lod');lod.value=200;lod.oninput();
   await document.getElementById('studio-play').onclick();
   while(!view.activePhysics)await frame();
@@ -47,6 +48,8 @@ document.getElementById('start').onclick=async function(){
   const sand=new Vector3(x+.28*ix,0,z+.28*iz);
   const {width,height}=view.renderer.domElement;
   write(width+' × '+height+' · LOD '+lod.value+'% · '+view.islandShore.film.label);
+  write('Muted · '+sea.stones.local.size+' local pieces');
+  time(sea.stones,'advance','stones');
   time(p,'advance','flux');time(p,'activate');time(sim.shore,'step','shore');time(sim,'step','physics');
   time(view.islandShore,'update','film');time(view.matterView,'update','matter');time(sim.dunes,'update','terrain');
   time(sim,'onGroundDisturb','disturb');time(view.islandShore.local,'update','upload');
@@ -59,15 +62,18 @@ document.getElementById('start').onclick=async function(){
   time(view.groundEdits,'update','bed');time(view.oceanView,'update','ocean');
   time(view.garden,'updateSandPatch','patch');time(view.sandView,'update','windBed');
   time(view.oceanView.capture,'render','capture');time(view,'draw','draw');
-  const measure=async(label,n=36)=>{
-   totals={};const t=performance.now(),begin=frames,s=sim.time;
+  const measure=async(label,n=60)=>{
+   totals={};intervals=[];const t=performance.now(),begin=frames,s=sim.time;
    while(frames-begin<n&&performance.now()-t<14000)await frame();
    const elapsed=(performance.now()-t)/1000,count=frames-begin;
    if(sim.islandClock.decisions?.reason)write(sim.islandClock.decisions.reason);
-   write(label+' · '+(count/elapsed).toFixed(1)+' FPS · '+((sim.time-s)/elapsed).toFixed(2)+'× · '+p.cells.size+' cells · ms per frame '+
+   const p95=intervals.sort((a,b)=>a-b)[Math.floor(.95*intervals.length)]??0;
+   write(label+' · '+(count/elapsed).toFixed(1)+' FPS · '+((sim.time-s)/elapsed).toFixed(2)+'× · p95 '+p95.toFixed(0)+' ms · '+p.cells.size+' cells · ms per frame '+
     Object.entries(totals).map(([name,ms])=>name+' '+(ms/count).toFixed(2)).join(', '));
   };
-  await measure('Warmup',15);await measure('Undisturbed');
+  const startup=performance.now();
+  while(sim.time<2.5&&performance.now()-startup<18000)await frame();
+  await measure('Undisturbed');
   const src=new Vector3(x-1.8*ix,0,z-1.8*iz);
   src.y=sea.height(src.x,src.z)-.1;
   if(!sea.liftSphere(src,.26))throw Error('No water at sample');

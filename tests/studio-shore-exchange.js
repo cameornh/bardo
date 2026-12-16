@@ -229,6 +229,28 @@ document.getElementById('start').onclick=async function(){
   pose([wx+ix*2.4+iz*1.5,dam.bed+1.45,wz+iz*2.4-ix*1.5],[wx,dam.bed-.1,wz]);
   photo('Wet courses across the swash');
   checkPine('after surge');
+  // Follow a real loose stone through the same pickup and release as the
+  // live beach. Draw from the same viewpoint so travel is easy to compare.
+  const stones=sea.stones,props=garden.props;
+  const rock=[...stones.local.values()].filter(s=>s.stone&&s.tile&&!s.held&&s.floor>sea.height(s.px,s.pz))
+   .sort((a,b)=>b.length-a.length)[0];
+  if(!rock)throw Error('No exposed stone');
+  const tile=props._loadTile(rock.tile,land,sim.sandTerrain);
+  const group=tile.groups.find(g=>stones.body(g)===rock);
+  const origin=new T.Vector3(rock.px,rock.floor+rock.lift+.5*rock.thickness,rock.pz);
+  const target=origin.clone().add(new T.Vector3(.38*iz,0,-.38*ix));
+  pose([target.x+ix*1.2,target.y+1.1,target.z+iz*1.2],target.toArray());
+  photo('Loose stone before pickup');
+  props.beginGrab(origin,rock.radius,group);
+  if(!rock.held)throw Error('Missed loose stone');
+  props.moveGrab(origin.clone().add(new T.Vector3(0,.32,0)));
+  for(const {st} of props.hand){st.vx=1.35*iz;st.vy=.36;st.vz=-1.35*ix;}
+  props.endGrab();
+  for(let i=0;i<30;i++)sim.step();
+  const lateral=(rock.px-origin.x)*iz-(rock.pz-origin.z)*ix;
+  write('Stone thrown alongshore · '+lateral.toFixed(3)+' m · '+stones.local.size+' tracked pieces');
+  if(!(lateral>.15)||rock.held)throw Error('No free transport after release');
+  photo('Same stone after a sideways throw');
   const gl=renderer.getContext().getError();
   write('Physics '+view.activePhysics?.time.toFixed(2)+' s · GL '+gl);
   if(gl)throw Error('Renderer error '+gl);

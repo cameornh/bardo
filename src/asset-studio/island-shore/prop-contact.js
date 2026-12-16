@@ -2,7 +2,7 @@
 // caller's scratch object so scanning shore finds doesn't allocate per lobe.
 export function posedLobe(e,shift,out){
  const part=e.movingPart,p=part?.load.pose;
- if(p?.travel){
+ if(p?.travel||p?.rotation){
   const c=part.load.parts[0].source,v=part.rotated;
   out.cx=c.cx+p.dx+v[0];out.cy=c.cy+p.dy+v[1]+shift;out.cz=c.cz+p.dz+v[2];
   out.ax=v[3];out.ay=v[4];out.az=v[5];out.bx=v[6];out.by=v[7];out.bz=v[8];

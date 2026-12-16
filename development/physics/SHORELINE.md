@@ -1,12 +1,12 @@
 # Sand and water at the moving shoreline
 
-December 15, 2026 · [Physics backlog](BACKLOG.md) · [Research index](SOURCES.md#2026-12-15) · [WebGPU workload audit](../performance/WEBGPU-AUDIT.md)
+December 16, 2026 · [Physics backlog](BACKLOG.md) · [Research index](SOURCES.md#2026-12-15) · [WebGPU workload audit](../performance/WEBGPU-AUDIT.md)
 
 **Start with a scoop that can hold a wave.** A depression needs a lip that survives excavation, a finite amount of water that can cross it, and a way for that water to escape. Once those work together, the same current can carry bubbles, move grains and draw a visible trail. The most useful test is to cut an outlet and watch where the water, foam and sand go.
 
 ## Shell Island Beach
 
-**[Shell Island Beach](../../?scene=asset-studio&test=wetland)** starts at the waterline. Press **Play physics**, aim at the edge of the surf and hold left click. The hand starts at 26 cm radius. Right click while aiming to cycle sizes. Release left click to lift, then click again to drop. The hand reports litres and wetness. A large wet cut may exceed the new 1,650 N limit. Drop successive small wet cuts on two supported sides, bridge the gap and let waves reach the feet. **Shoreline finish** toggles the grain, stone and foam shading only.
+**[Shell Island Beach](../../?scene=asset-studio&test=wetland)** starts muted at the waterline. Use **Enable studio sound** to listen for this visit. Press **Play physics**, aim at the edge of the surf and hold left click. The hand starts at 26 cm radius. Right click while aiming to cycle sizes. Release left click to lift, then click again to drop. The hand reports litres and wetness. A large wet cut may exceed the new 1,650 N limit. Drop successive small wet cuts on two supported sides, bridge the gap and let waves reach the feet. **Shoreline finish** toggles the grain, stone and foam shading only.
 
 ### Contact checks
 
@@ -14,7 +14,9 @@ December 15, 2026 · [Physics backlog](BACKLOG.md) · [Research index](SOURCES.m
 - Aim at a moving animal with a small hand. The picker tests the visible body, including limbs, and preserves the contact through pending wildlife ticks. The [live check](../../tests/studio-shore-exchange.html?test=wetland) verifies the menu, a lifted ghost crab, its resistance, skin contact in midair and escape on release. The [animal tests](../../tests/studio-animal-grab.test.js) also cover dune residents, seasonal visitors and passive drifters.
 
 - Aim at a sand pine in scrub and use the 8 cm hand for a single limb. Pull sideways near the tip to increase bending leverage. Larger sections resist more. The hand checks the visible branch or leaf and synchronizes newly activated colliders before taking the grip. Sustained hand loads can part a joint while leaving the broken piece in hand. The [preview](../../tests/studio-shore-exchange.html?test=wetland) checks bark contact before and after a 100 m/s gust. The shared wind simulation also catches detached stems crossing the reference floor.
-- The hand tests the oriented pieces of a driftwood branch separately. The underside rests on the edited bed along its length. Rolling pebbles and coquina retain their momentum under drag, friction and slope. They can settle at a new location and resume moving after a drop. The 24 Hz CPU model follows a cross-shore track bounded to ±6.35 m. The starting area, touched tiles and handled stones have individual states. Other stones share histories by elevation and submerged weight. Longshore collisions and fully free rigid-body rolling remain open.
+- The hand tests the oriented pieces of a driftwood branch separately. The underside rests on the edited bed along its length. Loose pebbles, coquina, empty shells and sand dollars in the starting area, around water interactions and in the hand have individual positions and orientations. The [CPU solver](../../src/asset-studio/island-shore/rigid-swash.js) advances on the swash clock, nominally 24 Hz. It samples both horizontal flow components, vertical water motion, buoyancy, slope and friction. A throw inherits hand velocity. Removing support allows a fall. Spatial bins narrow contact checks to nearby swept paths. Rounded collision shapes exchange impulses and spin. Travel has no distance cap for these pieces.
+- The [transport checks](../../tests/studio-free-swash.test.js) follow a shell more than 24 m across an 18 m tile boundary, locate it in a wildlife snapshot, let it come to rest and throw it again. They also exercise a glancing collision, a fast throw, loss of support and landing sound. In the live [interaction preview](../../tests/studio-shore-exchange.html?test=wetland), a generated stone travelled 0.338 m alongshore after release.
+- Unvisited stretches still use shared cross-shore stone histories and cheaper shell displacement. Camera movement does not activate simulations. Rounded contacts approximate individual shapes. Two-way collisions with driftwood and arbitrary placed bodies, detailed stacking and long visits spanning many interacting tiles need further work.
 - Lay overlapping wet handfuls across the upper wash and build a continuous raised crest. Supported deposits activate local water transport. The incoming wave drives the edges and water must cross the bed between columns. Water can run around the ends, over low points or through gaps. The sheltered region is finite and disconnected overhead spans still allow flow. The [contact tests](../../tests/studio-shore-contacts.test.js) check a 46-grain wall on real terrain. In a separate 27 cm surge, the depth 25 cm behind the center after 1.75 s was zero for a 46 cm wall, 5.73 cm for a 9 cm sill and 5.51 cm for a breach.
 
 ### Water, sediment and rendering
@@ -26,14 +28,27 @@ December 15, 2026 · [Physics backlog](BACKLOG.md) · [Research index](SOURCES.m
 - [Interaction tests](../../tests/studio-shore-exchange.test.js) cover a 120 m water carry, basin drainage, downhill runoff, mixed grabs, current transfer, resistance and weathering. A controlled test with two feet and a separate lintel retained a 32.6 cm opening before sustained flow broke the span. Freehand construction, storm-cycle scour rates and long sessions with many separated pools still need comparison.
 - [Regression tests](../../tests/studio-shore-trial.test.js) check drying, convergence, original wave samples, regional waterlines, patch triangles, mixed grabs, settled deposits and mineral targeting. In a local geometry-only comparison with 20 digs of 29 nodes each, a single changed node updated 16 of 1,600 cells. Across 34 measured edits after six warmups, median update time was 0.22 ms versus 26.64 ms for a full rebuild.
 
+### December 16 loose stone and shell timings
+
+The [timing page](../../tests/studio-shore-timing.html?test=wetland) ran twice at the waterline with WebGL 2, a 765 × 442 drawing buffer, 200% LOD and physics playing. The test warmed up for 2.5 simulated seconds and measured 60 frames per phase. There were 163 local pieces at startup, up from 117 in the old stone-only pass. The last column includes the shared background update. Each cell lists the two runs in order.
+
+| Phase | FPS | Physics speed | 95th percentile frame interval | Loose pieces per frame |
+| --- | --- | --- | --- | --- |
+| Undisturbed | 40.5 / 21.8 | 0.98× / 0.89× | 45 / 69 ms | 0.34 / 0.69 ms |
+| After pouring | 37.4 / 19.2 | 0.93× / 0.62× | 55 / 84 ms | 0.57 / 0.83 ms |
+| Holding sand | 36.5 / 21.8 | 0.96× / 0.90× | 60 / 77 ms | 0.63 / 0.83 ms |
+| After release | 29.3 / 18.3 | 0.89× / 0.78× | 63 / 85 ms | 1.04 / 1.30 ms |
+
+The earlier bounded model cost 0.46, 0.65, 0.73 and 1.06 ms per frame respectively in one run with the same timing procedure. The short samples varied considerably, including the number of wet cells after pouring. Pickup itself took 15.3 and 15.4 ms. The separate first held frame took about 125 and 303 ms, including 78 and 231 ms in rendering. Neither run moved wildlife decisions back to the main thread.
+
 ### December 15 measurements before promotion
 
-The [timing page](../../tests/studio-shore-timing.html?test=wetland) runs physics at the swash viewpoint with 200% LOD and a 765 × 442 drawing buffer. It pours water, takes a mixed scoop, raises it and releases it. Samples cover 36 frames per phase. The first held frame is reported separately. Timings within each phase overlap. The short undisturbed sample includes worker startup and cannot establish steady physics speed.
+The [timing page](../../tests/studio-shore-timing.html?test=wetland) runs physics at the swash viewpoint with 200% LOD and a 765 × 442 drawing buffer. It pours water, takes a mixed scoop, raises it and releases it. Those earlier samples covered 36 frames per phase. The first held frame was reported separately. Timings within each phase overlap. The short undisturbed sample includes worker startup and cannot establish steady physics speed.
 
 - The comparison against `122241c` measured 14.2 FPS after pouring and 4.0 FPS after dropping sand. The final run measured 14.0 FPS after pouring, 17.0 holding and 13.3 after dropping. Physics ran at 0.51×, 0.63× and 0.46× respectively. Pickup took 16.7 ms but the next draw still took 667 ms, including 582 ms in rendering. The beach shares the terrain shader with the excavation mesh. Cold and warm first draws vary considerably.
 - A disturbed shell previously put a function in the wildlife snapshot. Copying it failed and moved the remaining decision ticks onto the main thread. The beach sends numeric movement fields and queues ordinary disturbance events in tick order. An actual animal capture still synchronizes immediately. All 59 decisions stayed on the worker in the final timing run. WebGPU validated the worker's spatial kernels. Rapier, finite water exchange and animal decisions still use the CPU.
 - In the separate eight-pour test over 21 m, peak active cells fell from 6,006 to 912. Two warm runs averaged 6.34–7.13 ms per old water step and 0.42–0.44 ms per new step. The regression checks volume balance on all 288 steps. It places no pass threshold on wall time. In the final scene run, finite water cost 1.20 ms per frame after pouring and 0.30 ms after dropping sand.
-- Measure a longer warmed session and repeated digs before promotion. Keep the first draw separate from pickup, check the interaction of the decision budget with physics speed and watch memory use with many persistent depressions.
+- Measure a longer warmed session and repeated digs on the live beach. Keep the first draw separate from pickup, check the interaction of the decision budget with physics speed and watch memory use with many persistent depressions.
 
 ## Play the isolated test
 
