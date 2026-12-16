@@ -186,16 +186,25 @@ export class WindSea {
   }
   flow.x*=waveFactor;flow.z*=waveFactor;flow.y*=waveFactor;
   if(this.tideRate)this.coastal?.land?.addTidalCurrent?.(flow,x,z,this.tideRate);
+  const local=this.pools?.get(x,z);
+  if(local?.vx!=null){flow.x+=local.vx;flow.z+=local.vz;}
   return flow;
  }
  height(x,z){
-  let y=this.baseHeight(x,z);
+  if(!this.pools?.cells.size)return this.openHeight(x,z);
+  // Contact rings displace the blended surface once, just like the GPU.
+  return this.pools.surface(x,z,this.openHeight(x,z,false))+this.ringHeight(x,z);
+ }
+ openHeight(x,z,rings=true){
+  let y=rings?this.baseHeight(x,z):this.bulk(x,z);
   if(this.shoreBreak)y+=this.shoreBreak.height(x,z,y);
   for(const c of this.crests)y+=crestLevel(c,x,z);
   return y;
  }
  baseHeight(x,z){
-  let y=this.bulk(x,z);
+  return this.ringHeight(x,z,this.bulk(x,z));
+ }
+ ringHeight(x,z,y=0){
   for(const p of this.ripples){
    const dx=x-p.x,dz=z-p.z,age=this.time-p.t;
    // Outside this box the unscooped ring's exp(-3*q*q) is exactly zero
@@ -304,10 +313,13 @@ export class WindSea {
   if(best>threshold)this.breakCrest(bx,bz,Math.min(2.5,best*4),this.wx*best+this.wz*sideSlope,this.wz*best-this.wx*sideSlope,true);
  }
  returnDrop(d){
+  if(d.poolVolume)this.pools?.land(d);
   if(d.scoop){d.scoop.volume=Math.max(0,d.scoop.volume-4*Math.PI*d.r**3/3);d.scoop=null;}
  }
  lift(x,z,radius=.35){
-  this.release();const y=this.height(x,z),scoop=this.ripple(x,z,0,true);
+  this.release();
+  if(this.pools)return this.pools.lift({x,y:this.height(x,z),z},radius);
+  const y=this.height(x,z),scoop=this.ripple(x,z,0,true);
   this.held=[];this.grip={x,y,z,t:this.time,vx:0,vy:0,vz:0};
   for(let i=0;i<10;i++){
    const a=i*2.3999632,r=radius*.20*Math.sqrt(i),offset=[Math.cos(a)*r,radius*.17*Math.sin(a),Math.sin(a)*r];
@@ -320,6 +332,7 @@ export class WindSea {
  // and water the slice volumes are exact, including a thin cap or a submerged hand.
  // One horizontal sample per slice follows local variations in the shore and waves.
  liftSphere(point,radius,bedHeight){
+  if(this.pools)return this.pools.lift(point,radius,bedHeight);
   let scoop,removed=0,maxDepth=0;
   const slices=10;
   for(let i=0;i<slices;i++){
@@ -367,6 +380,7 @@ export class WindSea {
     kept[axis]+=(d[axis]-kept[axis])*share;
     other.offset[index]+=(entry.offset[index]-other.offset[index])*share;
    }
+   if(d.poolVolume)kept.poolVolume=(kept.poolVolume??0)+d.poolVolume;
    kept.r=Math.cbrt(combined);
    this.held.splice(i,1);this.drops.splice(this.drops.indexOf(d),1);
    return true;

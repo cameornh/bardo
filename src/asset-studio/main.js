@@ -197,9 +197,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(live)view.defaultResolution=.85;
  if(test.id==='wetland')view.beachDetail=bindBeachDetail($,view,live);
  if(live)view.resize();
- if(shoreTrial){
+ if(live&&(shoreTrial||testId==='wetland')){
   const {ShoreTrial}=await import('./shore-trial/index.js');
-  view.shoreTrial=new ShoreTrial(view,$('transect'),cpuOnly||params.has('shoreCPU'));
+  view.shoreTrial=new ShoreTrial(view,$('transect'),cpuOnly||params.has('shoreCPU'),shoreTrial);
  }
  view.streamCanopy=test.id==='wetland'&&typeof Worker!=='undefined'&&params.get('canopy')!=='sync';
  view.coastalCurves=curves&&test.id==='wetland'&&params.get('plants')!=='shared'&&params.get('curves')!=='off';
@@ -980,7 +980,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
      :Math.max(sea.height(x,z),sand.height(x,z));
     islandTimer=setInterval(stepIsland,25);
    }
-   clock.islandAt=performance.now();physics=next;next.onGroundDisturb=(ev)=>view.garden?.onGroundDisturb?.(ev,next);fields.settings(physics);physics.wind=wind();if(mode==='world')test.start?.(physics);playing=true;previewPose=false;
+   clock.islandAt=performance.now();physics=next;view.shoreTrial?.connect(next);next.onGroundDisturb=(ev)=>view.garden?.onGroundDisturb?.(ev,next);fields.settings(physics);physics.wind=wind();if(mode==='world')test.start?.(physics);playing=true;previewPose=false;
    view.gizmo.detach();$('play').textContent='Pause physics';
    notice(next.skipped.length?next.skipped.join(' · '):'Physics running. Reset restores the authored poses and ground.');
    if(pendingGround){const run=pendingGround;pendingGround=null;run();}
@@ -1094,7 +1094,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   handUI?.clear();
   if(!gripCursor)return;
   if(physics){dropBodies(physics);releaseChunk(physics);}
-  view.garden?.props?.endGrab?.();view.garden?.fauna?.endGrab?.();
+  physics?.shore?.releaseAnimals();view.garden?.props?.endGrab?.();view.garden?.fauna?.endGrab?.();
   sea.release();gripCursor=null;pendingGround=null;view.showBrush(null,1);
  }
  function updateSphere(){
@@ -1175,6 +1175,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     const carried=heldMass(physics,sea,garden,view.waterMaterial?.density??1000);
     grip.mass+=Math.max(0,carried-grip.items.reduce((m,i)=>m+i.body.mass(),0));
     if(sea.held?.length||garden?.props?.hand?.length||garden?.fauna?.hand?.length){
+     physics.shore?.grabAnimals(grip,garden?.fauna?.hand);
      grip.carrier={position:point.clone(),velocity:new THREE.Vector3(),
       floor:p=>{
        let floor=-Infinity;
@@ -1192,7 +1193,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
       }};
     }
    }
-   if(shoreTrial&&grabbed&&physics.heldChunk?.material.phase==='granular'){
+   if(view.shoreTrial&&grabbed&&physics.heldChunk?.material.phase==='granular'){
     const c=physics.heldChunk;
     notice((c.cut.volume*1000).toFixed(1)+' L sand · '+Math.round(c.wet*100)+'% wetness'+(sea.held?.length?' · water':''));
    }
@@ -1328,7 +1329,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     for(const land of new Set([sand.landscape,view.garden?.land,physics?.sand?.landscape]))land?.setBarrierRunup(record);
     if(view.wetland){
      view.wetland.uniforms.barrierRunup.value=record;
-     view.wetland.reeds.clear();view.wetland.props.tiles.clear();view.sandView.setLandscape(sand.landscape);
+     if(shoreTrial)view.shoreTrial.refreshStormRoots(view.wetland.reeds);
+     else view.wetland.reeds.clear();
+     view.wetland.props.tiles.clear();view.sandView.setLandscape(sand.landscape);
     }
     physics?.stand?.tiles.clear();
    }

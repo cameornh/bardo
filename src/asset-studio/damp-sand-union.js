@@ -28,7 +28,7 @@ export function joinSandBed(mesh,island,origin,cell,bed){
  for(const p of island.packets){
   if(p.held||p.sphereHeld||p.group.grip)continue;
   const {x,y,z}=p.position,r=p.radius;
-  const wet=p.group.surfaceMoisture??p.group.wet;
+  const wet=p.shoreWet??p.group.surfaceMoisture??p.group.wet;
   if(!(wet>0))continue;
   const gap=y-bed.height(x,z);
   if(gap>=1.35*r)continue;

@@ -137,6 +137,7 @@ export class LooseMatter{
   const {world,sea,wind}=sim;
   const countBefore=this.count;
   this.capillary.step(this.parts.values(),dt,(x,z)=>this.groundHeight(sim,x,z));
+  sim.shore?.support(dt);
   if(sim.pondSea&&(this.count>160||this.capillary.islands.some(i=>i.restore)))this.pagePiles(sim,dt);
   // Static friction carries steady buoyancy on the bed. Check the foot
   // and rotate a second probe through the pile for passing waves.
@@ -193,6 +194,7 @@ export class LooseMatter{
     }
     const level=(sea??sim.pondSea)?.height(pos.x,pos.z)??-Infinity;
     const surface=sim.pondSea&&this.groundHeight(sim,pos.x,pos.z)>=level?-Infinity:level;
+    if(sim.shore&&pos.y<=surface+r&&v.y<-.14)sim.shore.touch(pos,-v.y,r*1.4);
     if(sim.soundContacts){
      const speed=Math.max(0,-v.y),arrival=Math.max(speed,p.fallSpeed??0);
      const inWater=pos.y<=surface+r*.15;

@@ -92,6 +92,7 @@ export function physicalGrip(sim,center,radius,hit){
  if(hit?.reedSite)sim.stand?.activate(hit.reedSite);
  softGrip(sim,center,radius);
  const grip=sim.sphereGrip;
+ if(sim.shore)grip.forceLimit=2*handForce;
  const records=new Map();
  for(const r of [...sim.bodies.values(),...(sim.stand?.records.values()??[])])records.set(r.body.handle,r);
  const chunks=new Map([...sim.chunks.values()].map(c=>[c.body.handle,c]));
@@ -138,7 +139,7 @@ export function bindHeldGrains(sim,packets){
  }
 }
 export function gripAcceleration(grip){
- return grip?.bounded?Math.min(270,handForce/Math.max(.001,grip.mass)):180;
+ return grip?.bounded?Math.min(grip.forceLimit?540:270,(grip.forceLimit??handForce)/Math.max(.001,grip.mass)):180;
 }
 function pull(grip,offset,pos,velocity,gravity,dt,stiffness=155,damping=23,limit=gripAcceleration(grip)){
  return force.copy(grip.target).add(offset).sub(pos).multiplyScalar(stiffness).addScaledVector(velocity,-damping)
@@ -196,7 +197,7 @@ export function advancePhysicalGrip(sim,dt){
   if(s.rod?!sim.paintedHinges.rodWorld?.rods.has(s.body):!sim.fabrics?.objects.has(s.body))continue;
   if(s.rod){
    const grip=s.constraint??={index:s.ids[0],t:s.w[1]??0,compliance:.008,target:new Vector3(),lambda:new Vector3()};
-   grip.target.copy(g.target).add(s.offset);grip.maxForce=handForce*s.mass/g.mass;
+   grip.target.copy(g.target).add(s.offset);grip.maxForce=(g.forceLimit??handForce)*s.mass/g.mass;
    s.body.handGrip=grip;continue;
   }
   site.set(0,0,0);speed.set(0,0,0);
@@ -207,14 +208,16 @@ export function advancePhysicalGrip(sim,dt){
   // A light sheet can accelerate quickly under the same force.
   // Integrate the attachment spring implicitly and share the Newton budget.
   const stiffness=Math.min(9000,155+18/Math.max(.001,s.mass));
-  pull(g,s.offset,site,speed,sim.world.gravity,dt,stiffness,2*Math.sqrt(stiffness),handForce/g.mass).multiplyScalar(s.mass*dt);
+  pull(g,s.offset,site,speed,sim.world.gravity,dt,stiffness,2*Math.sqrt(stiffness),(g.forceLimit??handForce)/g.mass).multiplyScalar(s.mass*dt);
   s.ids.forEach((id,i)=>{
    closest.fromArray(s.body.velocities,3*id).addScaledVector(force,s.w[i]*s.body.inverseMass[id]).toArray(s.body.velocities,3*id);
   });
  }
  if(g.carrier){
   const c=g.carrier;
-  c.velocity.addScaledVector(pull(g,zero,c.position,c.velocity,sim.world.gravity,dt),dt).addScaledVector(sim.world.gravity,dt);
+  pull(g,zero,c.position,c.velocity,sim.world.gravity,dt);
+  g.struggle?.(force,c,dt);
+  c.velocity.addScaledVector(force,dt).addScaledVector(sim.world.gravity,dt);
   c.position.addScaledVector(c.velocity,dt);
   const floor=c.floor?.(c.position);
   if(c.position.y<floor){

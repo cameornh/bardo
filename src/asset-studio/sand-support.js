@@ -24,7 +24,7 @@ export function sandSupport(islands,x,z,bed,heightAt,ceiling,groundId){
    if(p.held||p.sphereHeld||p.group.grip)continue;
    const dx=x-p.position.x,dz=z-p.position.z,r=p.radius,d2=dx*dx+dz*dz;
    if(d2>10.4*r*r)continue;
-   const wet=p.group.surfaceMoisture??p.group.wet;
+   const wet=p.shoreWet??p.group.surfaceMoisture??p.group.wet;
    const {width,gain}=packetKernel(wet),s2=(r*width)**2,y=p.position.y;
    if(island.material.id===groundId&&wet>0){
     apron=Math.max(apron,apronWidth(r,wet,y-heightAt(p.position.x,p.position.z),Math.sqrt(d2)));

@@ -1,3 +1,4 @@
+import {Pools} from './shore-trial/pools.js';
 // Snapshot the external forcing once per biology tick. The worker samples the
 // same wave frames, edited bed, moving perches and rigid-body stimuli as the scene.
 import {Wetland,REED_TILE} from './wetland.js';
@@ -46,7 +47,7 @@ export function habitatInput(view,physics,wind){
  if(sea){
   water={...pick(sea,['time','tideRate','speed','heading','wx','wz','seaLevel','ripples','crests']),coast:sea.coastal&&pick(sea.coastal,['waveDecayLen']),
    bands:sea.bands.map(b=>pick(b,['cos','sin','metres','mix','hz','frames','swell','swellAmplitude','orbitalGain'])),
-   breaks:!!sea.shoreBreak,bedHeight:!!sea.bedHeight,deposits:sea.shoreDeposits&&pick(sea.shoreDeposits,['tick','mix','previous','current'])};
+   pools:sea.pools?.snapshot(),breaks:!!sea.shoreBreak,bedHeight:!!sea.bedHeight,deposits:sea.shoreDeposits&&pick(sea.shoreDeposits,['tick','mix','previous','current'])};
  }
  const perches=[];
  for(const a of fauna.sim.agents)if(a.perch?.read){
@@ -103,6 +104,8 @@ export class WildlifeHabitat {
    sea.bulk.invalidate();
    Object.assign(sea,pick(w,['time','tideRate','speed','heading','wx','wz','seaLevel','ripples','crests']),{coast:w.coast&&{...w.coast,land},bands:w.bands.map(b=>Object.assign(Object.create(SpectralBand.prototype),b)),
     shoreDeposits:w.deposits&&Object.assign(Object.create(ShoreDeposits.prototype),w.deposits)});
+   if(w.pools)sea.pools=Pools.fromSnapshot(w.pools);
+   else delete sea.pools;
    if(w.bedHeight)sea.bedHeight??=(x,z)=>this.sand?.height(x,z)??land.height(x,z);
    else sea.bedHeight=null;
    if(w.breaks)sea.shoreBreak??=new ShoreBreak(sea,land);

@@ -35,6 +35,7 @@ export function liftGround(sim,point,radius,height){
  const damp=radius&&m.phase==='granular'&&wet>.001;
  const count=damp?Math.max(8,Math.min(18,Math.round(8+radius*12))):(sim.sandTerrain?8:18);
  if(sim.heldChunk||sim.heldDeposit||sim.chunks.size>=32||loose&&sim.matter.activeCount+count>768)return false;
+ if(sim.shore&&sim.shore.pools.get(point.x,point.z)?.weight!==1)sim.shore.pools.activate(point.x,point.z,radius);
  const c=excavate(sim,point,.32,radius,height);if(!c)return false;
  const key='ground-'+(++sim.chunkSerial),R=sim.R;
  if(damp&&!sim.sphereGrip?.bounded){
@@ -106,7 +107,9 @@ export function releaseChunk(sim,finishDrag=false){
  const group=sim.matter.addPackets(sim,c.key,c.material,packets,true,undefined,c.wet?true:undefined,c.reserved);
  if(c.field){group.skin=c.field.sites;sim.materialWorld.collectLoose(sim);}
  if(c.wet){
+  sim.shore?.pools.activate(origin.x,origin.z,c.cut.radius);
   group.wet=c.wet;group.surfaceMoisture=c.wet;
+  if(sim.shore)for(const p of packets)p.shoreWet=c.wet;
   const state=sim.materialWorld?.loose.get(c.key+'/'+c.material.id);
   if(state)state.water=Math.max(state.water,c.wet*state.mass);
  }

@@ -14,13 +14,13 @@ export function updateMounds(sim){
   return stored.length===island.packets.length&&island.packets.every((p,j)=>{
    const a=stored[j],b=a.position;
    return p.position.x===b.x&&p.position.y===b.y&&p.position.z===b.z&&p.radius===a.radius&&
-    Math.abs((p.group.surfaceMoisture??p.group.wet)-a.group.wet)<.002;
+    Math.abs((p.shoreWet??p.group.surfaceMoisture??p.group.wet)-a.group.wet)<(p.shoreWet==null?.002:.025);
   });
  }))return;
  st.shoreBed={version:(known?.version??0)+1,id,islands:settled.map(i=>({
   cached:true,bounds:{...i.bounds},radius:i.radius,material:{id},
   packets:i.packets.map(p=>({radius:p.radius,position:{x:p.position.x,y:p.position.y,z:p.position.z},
-   adhesion:p.adhesion,group:{wet:p.group.surfaceMoisture??p.group.wet}}))
+   adhesion:p.adhesion,group:{wet:p.shoreWet??p.group.surfaceMoisture??p.group.wet}}))
  }))};
 }
 

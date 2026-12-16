@@ -19,7 +19,7 @@ export class CapillarySand{
     candidates.add(island);island.present=0;island.cached=true;
    }
    if(island)island.present++;
-   if(!island||!p.resting||g.grip||p.sphereHeld||p.held||Math.abs(p.lastWet-(g.surfaceMoisture??g.wet))>.001||p.body&&!p.body.isSleeping()){
+   if(!island||!p.resting||g.grip||p.sphereHeld||p.held||p.scoured||Math.abs(p.lastWet-(p.shoreWet??g.surfaceMoisture??g.wet))>(p.shoreWet==null?.001:.02)||p.body&&!p.body.isSleeping()){
     if(island)island.cached=false;
     else moving.push(p);
    }
@@ -56,12 +56,14 @@ export class CapillarySand{
   let largest=0;
   for(const g of groups){
    if(!g.capillary)continue;
-   const wet=g.surfaceMoisture??g.wet;
-   g.memory=Math.max(g.memory??0,wet);
-   const strength=capillaryStrength(wet,g.memory);
-   if(g.soundMaterial?.moisture!==wet)g.soundMaterial={...g.material,moisture:wet};
+   const groupWet=g.surfaceMoisture??g.wet;
+   g.memory=Math.max(g.memory??0,groupWet);
+   const bulk=capillaryStrength(groupWet,g.memory);
+   if(g.soundMaterial?.moisture!==groupWet)g.soundMaterial={...g.material,moisture:groupWet};
    for(const p of g.packets){
     if(p.island?.cached)continue;
+    const wet=p.shoreWet??groupWet;
+    const strength=p.scoured?{adhesion:0,yield:0}:p.shoreWet==null?bulk:capillaryStrength(wet,g.memory);
     if(p.lastWet!==wet){
      const c=p.body.collider(0);
      c.setFriction(g.material.friction+1.25*strength.adhesion);
@@ -135,7 +137,7 @@ export class CapillarySand{
   for(const p of grains){
    const parent=root(p);let island=islands.get(parent);
    if(!island){island={id:p.serial,packets:[],material:p.group.material,kind:1,radius:0};islands.set(parent,island);}
-   island.id=Math.min(island.id,p.serial);island.radius=Math.max(island.radius,p.radius);island.wet=Math.max(island.wet??0,p.group.surfaceMoisture??p.group.wet);island.packets.push(p);p.island=island;
+   island.id=Math.min(island.id,p.serial);island.radius=Math.max(island.radius,p.radius);island.wet=Math.max(island.wet??0,p.shoreWet??p.group.surfaceMoisture??p.group.wet);island.packets.push(p);p.island=island;
   }
   this.islands=[...islands.values()];
   // Let supported piles sleep together once residual contact corrections
