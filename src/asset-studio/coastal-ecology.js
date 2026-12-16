@@ -1,3 +1,4 @@
+import {sketches,sketchDiets} from './sketch-fauna/residents.js';
 import {activityClimate,guildActivity} from './wildlife-activity.js';
 import {advanceMarsh,startMarsh,noteScrapes} from './coastal-marsh.js';
 import {strandBudget,recordMeal,recordSwashMeal,recordCrabMix,startPreyAudit,auditBedMeals} from './coastal-meal-audit.js';
@@ -98,7 +99,8 @@ const CYCLE_BOUNDS = {
 const h2 = (res, halfSat = 1.0) => Math.max(0, res) / (halfSat + Math.max(0, res));
 
 export class CoastalEcologySim {
- constructor({briefSquid=false,barrierWildlife=false}={}) {
+ constructor({briefSquid=false,barrierWildlife=false,sketchWildlife=false}={}) {
+  this.sketchWildlife=sketchWildlife;
   this.briefSquid=briefSquid;this.barrierWildlife=barrierWildlife;
   this.reset();
  }
@@ -151,6 +153,7 @@ export class CoastalEcologySim {
    rays: 1.0,
    coastalSharks: 1.0
   };
+  if(this.sketchWildlife)for(const s of sketches)this.guilds[s.guild]=.51;
   if(this.barrierWildlife)Object.assign(this.guilds,{wilsonsPlovers:.51,oystercatchers:.51,terrapins:.51});
   this.cycles = {
    detritusPool: 1.0,
@@ -1064,7 +1067,7 @@ export class CoastalEcologySim {
   if(insect)insectCatch(singerBudget,consumer,amount,true,stage);
   if(sector&&(localMeal||namedCrab||consumer==='kelpFlies'||consumer==='dragonlets'||isShoreCrab(consumer))&&acceptsPrey(consumer,source)){
    creditMeal(this,source,sector,amount,24,mealChannel(consumer));
-  }else if(dietFor(consumer)?.[source]){
+  }else if(!sketchDiets[consumer]&&dietFor(consumer)?.[source]){
    const meals=this.mealCredits[consumer]??={};
    const credit=meals[source]??={amount:0,remaining:.25};
    credit.amount+=amount;

@@ -1,3 +1,4 @@
+import {sketches,sketchById} from './sketch-fauna/residents.js';
 import {FireDynamics} from './fire-dynamics.js';
 import {emitters} from './fire-spectrum.js';
 import {fireControls} from './fire-controls.js';
@@ -199,6 +200,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   selectedKey:()=>(mode==='asset'?'editor':selectedInstance)+':'+selectedPart
  });
  view.spectralOptics=live;
+ view.sketchWildlife=liveBeach&&params.get('sketches')!=='0';
  view.stormElectricity=live&&test.id==='wetland';
  if(hasSky)view.upperSky=skyStudy?.settings??{};
  view.windDrivenSpray=live&&test.id==='wetland';
@@ -644,9 +646,16 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     }
    };
   }
+  let nextShellForm;
+  if(view.sketchWildlife){
+   const group=document.createElement('optgroup');
+   group.label='Imagined animals';
+   for(const s of sketches)group.append(new Option(s.name,s.id));
+   $('transect').append(group);
+  }
   if($('find-fauna'))$('find-fauna').onclick=()=>{
    const select=$('transect');
-   const selectedAnimal=live && ['spionid','squid','beetle','drifters','gnats','minnows','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
+   const selectedAnimal=sketchById.has(select.value)||live && ['spionid','squid','beetle','drifters','gnats','minnows','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
    if(!selectedAnimal && !microLife.some(s=>s.id===select.value) && select.value!=='nearshore' && select.value!=='school')select.value='wildlife';
    select.onchange();
   };
@@ -657,15 +666,17 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    let vp=views?.[key==='school'?'nearshore':key];
    if(key==='swash'&&view.islandShore)vp=view.islandShore.pose(land,sea.seaLevel);
    if(['strandlines','lagoon','inlet','overwash'].includes(key))vp=land?.regionalView(key);
-   if(views&&['minnows','gnats','drifters','squid','beetle','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key)){
+   const sketch=view.sketchWildlife&&sketchById.has(key);
+   if(views&&(sketch||['minnows','gnats','drifters','squid','beetle','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key))){
     const {sim,groundContact}=view.garden.fauna;
-    vp=smallWildlifeView(sim,land,key,view.camera.position,groundContact);
-    if(!vp && ['wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key)){
+    vp=smallWildlifeView(sim,land,key,view.camera.position,groundContact,nextShellForm);
+    if(!vp && (sketch||['wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key))){
      const [x,,z]=(key==='diamondback-terrapin'?land.regionalView('lagoon'):views.beach).target;
      sim.beforeWorldEdit?.('survey');
      sim.ensureSectorsAround(x,z,land);
-     vp=smallWildlifeView(sim,land,key,{x,z},groundContact);
+     vp=smallWildlifeView(sim,land,key,{x,z},groundContact,nextShellForm);
     }
+    if(vp?.shellForm!=null)nextShellForm=(vp.shellForm+1)%4;
     if(!vp)return notice(key==='squid'?briefSquidSurvey(view.garden.ecology):'None active nearby under current conditions.');
    }
    const micro=live&&microLife.find(s=>s.id===key);

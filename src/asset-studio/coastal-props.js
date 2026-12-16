@@ -14,7 +14,7 @@ import {posedLobe,overlapsLobe,woodClearance} from './island-shore/prop-contact.
 import {solidBed} from './island-shore/structure.js';
 import {poseHeld,detachPoint} from './island-shore/held-pose.js';
 import {gels,gelDeposits} from './island-shore/gels.js';
-import {jointPlanes,hitCell} from './island-shore/rock-shape.js';
+import {jointPlanes,hitCell,rockTop} from './island-shore/rock-shape.js';
 import {replayFracture} from './island-shore/rock-fracture.js';
 import {applyCut,strandGrip,releaseLinks,pairWrack,grainSample} from './island-shore/strand-pull.js';
 import {looseGrain,bindBedload,bedloadPose,writeMovingPart,grainTravel,MAX_SWASH_TRAVEL} from './shore-bedload.js';
@@ -1679,6 +1679,23 @@ export function unpackPerchSurface(shape){
   return cap<0?-Infinity:y+slopeX*dx+slopeZ*dz+h*Math.sqrt(cap);
  }};
 }
+// The cut faces of a coquina block can be well below its Gaussian envelope.
+// Send a point to the decision worker, just as for a dragonlet on a twig.
+function stoneSeat(e,side){
+ const part=e.movingPart,p=part?.load.pose;
+ if(p?.travel||p?.rotation){
+  const v=part.rotated,pivot=part.load.parts[0].source;
+  e={planes:e.planes,cx:pivot.cx+p.dx+v[0],cy:pivot.cy+p.dy+v[1],cz:pivot.cz+p.dz+v[2],
+   ax:v[3],ay:v[4],az:v[5],bx:v[6],by:v[7],bz:v[8],nx:v[9],ny:v[10],nz:v[11]};
+ }
+ const surface=rockTop(e);
+ const d=side*Math.min(.42,.082/Math.max(.01,Math.hypot(e.ax,e.az)));
+ for(const k of [d,0]){
+  const x=e.cx+k*e.ax,z=e.cz+k*e.az,y=surface.height(x,z);
+  if(Number.isFinite(y))return {x,y,z};
+ }
+}
+
 export function chooseCoastalSupport(tile,a,land){
  const gull=a.speciesId==='laughing-gull',crab=a.speciesId==='ghost-crab';
  const x=a.roostX??a.burrowX??a.perchX,z=a.roostZ??a.burrowZ??a.perchZ;
@@ -1688,7 +1705,7 @@ export function chooseCoastalSupport(tile,a,land){
   if(!it||!['driftwood','coquina-rock'].includes(it.materialId))continue;
   for(const i of g.indices){
    const e=tile.ellipsoids[i],radius=Math.hypot(e.bx,e.by,e.bz);
-   if(e.maxRange<0||radius<(gull?.048:crab?.025:.006)||Math.abs(e.ay)>.60*Math.hypot(e.ax,e.az))continue;
+   if(e.maxRange<0||radius<(gull?.048:crab?.025:a.speciesId==='violet-lookout'?.022:.006)||Math.abs(e.ay)>.60*Math.hypot(e.ax,e.az))continue;
    const p=perchTop(e),d=Math.hypot(p.x-x,p.z-z);
    if(d>=score||p.y<Math.max(land.height(p.x,p.z)+.015,(land.climate?.seaLevelOffset??0)+.04))continue;
    best={...p,i,radius,material:it.materialId};score=d;
@@ -2061,7 +2078,7 @@ export class CoastalPropsView {
  }
 
  assignSupport(a,land,sectorCache){
-  if(!['laughing-gull','ghost-crab','dragonlet'].includes(a.speciesId))return;
+  if(!['laughing-gull','ghost-crab','dragonlet','violet-lookout'].includes(a.speciesId))return;
   const x=a.roostX??a.burrowX??a.perchX,z=a.roostZ??a.burrowZ??a.perchZ;
   if(!Number.isFinite(x+z))return;
   const tx=Math.floor(x/REED_TILE),tz=Math.floor(z/REED_TILE),key=tx+','+tz;
@@ -2091,7 +2108,12 @@ export class CoastalPropsView {
   const p=a.perch,dragonlet=a.speciesId==='dragonlet';
   const fallback=dragonlet?p.surface:p.surface&&unpackPerchSurface(p.surface);
   const current=()=>this.tiles.get(p.tileKey)?.ellipsoids[p.i]??original;
-  p.read=()=>{const e=current();return e?(dragonlet?perchTop(e):perchSurface(e)):fallback;};
+  p.read=()=>{
+   const e=current();
+   if(!e)return fallback;
+   if(a.speciesId==='violet-lookout'&&e.planes)return stoneSeat(e,a.seatSide);
+   return dragonlet?perchTop(e):perchSurface(e);
+  };
   p.displayOffset=()=>current()?.anchor?.shift??0;
  }
 

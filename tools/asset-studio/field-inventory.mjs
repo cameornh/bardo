@@ -1,3 +1,4 @@
+import {sketches} from '../../src/asset-studio/sketch-fauna/residents.js';
 // The two main rosters come from production. The additional lists cover
 // separate dune, visitor and benthic emitters. One row per visual identity.
 import {COASTAL_SPECIES} from '../../src/asset-studio/coastal-flora.js';
@@ -27,6 +28,7 @@ for(const s of REGIONAL_FAUNA){
  add('Beach','Animals',place,s.id,s.commonName,s.scientific,
   s.id==='baitfish'?'Anchovy and silverside share one schooling form. The scientific name describes the anchovy.':feedingNotes[s.id]??s.group);
 }
+for(const s of sketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
 function group(status,kind,place,rows){
  for(const row of rows)add(status,kind,place,...row);
 }

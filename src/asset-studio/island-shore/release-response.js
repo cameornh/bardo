@@ -6,6 +6,8 @@ const birds=new Set(['sanderling','laughing-gull','royal-tern','wilsons-plover',
 const fliers=new Set(['kelp-fly','sand-gnat','dragonlet']);
 const burrowers=new Set(['mole-crab','coquina-clam']);
 const speeds={
+ 'violet-lookout':1.2,hobbleshell:.16,'scarlet-scuttle':.28,'petal-mite':.15,mudbean:.31,
+ 'checker-curl':.61,'blue-veilfin':2.35,'pink-thread':.044,'milk-star':.12,
  'ghost-crab':1.45,'fiddler-crab':.33,'hermit-crab':.12,'marsh-periwinkle':.005,
  'mole-crab':.14,'coquina-clam':.024,'bay-scallop':.38,'grass-shrimp':.41,
  'beach-hopper':.38,racerunner:1.5,'tiger-beetle':.72,'diamondback-terrapin':.38,
@@ -21,6 +23,8 @@ export function startEscape(a,angle,handler,scale=1){
   const dx=a.x-handler.x,dz=a.z-handler.z;
   if(Math.hypot(dx,dz)>.08)angle=Math.atan2(dz,dx);
  }
+ if(a.speciesId==='violet-lookout'){a.onPerch=false;a.jumping=false;a.landAt=0;}
+ if(a.swimY!=null)a.swimY=a.y;
  const id=a.speciesId,bird=birds.has(id),fly=bird&&!flightless(a)||fliers.has(id);
  const length=bodyLength(a)*(a.sizeScale??1);
  const speed=bird?(fly?clamp(17*length,3.8,7.5):.65):

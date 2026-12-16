@@ -515,6 +515,87 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Animals",
+  "habitat": "Open beach",
+  "id": "scarlet-scuttle",
+  "name": "Scarlet scuttle",
+  "latin": "Imagined species",
+  "note": "Runs sideways between bits of wrack on eight red legs."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Open beach",
+  "id": "petal-mite",
+  "name": "Petal mite",
+  "latin": "Imagined species",
+  "note": "A red scavenger with a fringe of pale pink paddles."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Open beach",
+  "id": "mudbean",
+  "name": "Waving mudbean",
+  "latin": "Imagined species",
+  "note": "Raises two forked claws when startled. Grazes the damp strand."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Open beach",
+  "id": "hobbleshell",
+  "name": "Hobbleshell",
+  "latin": "Imagined species",
+  "note": "A shy grazer on two little feet. Its chalky shell grows into crooks, knobs, curls or antlers."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Open beach",
+  "id": "violet-lookout",
+  "name": "Violet lookout",
+  "latin": "Imagined species",
+  "note": "Watches from driftwood or rock. Drops to the sand and darts away when approached."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
+  "id": "checker-curl",
+  "name": "Checker curl",
+  "latin": "Imagined species",
+  "note": "Swims close to the bottom. Rosy arms trail below a checked shell."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
+  "id": "blue-veilfin",
+  "name": "Blue veilfin",
+  "latin": "Imagined species",
+  "note": "A large, blue-mantled hunter with rippling fins and a magenta crown. Jets away from sudden movement."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Open beach",
+  "id": "pink-thread",
+  "name": "Pink thread",
+  "latin": "Imagined species",
+  "note": "A tiny pink worm that contracts and stretches over damp sand."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Shallows",
+  "id": "milk-star",
+  "name": "Milk star",
+  "latin": "Imagined species",
+  "note": "A three-spouted filter feeder that shivers across the wet bed in short bursts."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
   "habitat": "Foredune",
   "id": "bees",
   "name": "Leafcutter bee",

@@ -1,3 +1,4 @@
+import {sketchById} from '../../src/asset-studio/sketch-fauna/residents.js';
 import {startEscape,stepEscape} from '../../src/asset-studio/island-shore/release-response.js';
 import {microLife,sampleView} from '../../src/asset-studio/coastal-microhabitat.js';
 import {CoastalEcologySim} from '../../src/asset-studio/coastal-ecology.js';
@@ -34,10 +35,10 @@ export async function openField(){
  view.painterlySettings=null;
  view.patchUnionSettings=null;
  if(closeups)return microField(view,draw,errors);
- const animals=new Map(),plants=new Map();
+ const animals=new Map(),plants=new Map(),shellForms=new Map();
  for(const a of library.assets)if(a.speciesId && a.ecology && a.ecology.palmRole!=='recruit' && (!plants.has(a.speciesId)||plants.get(a.speciesId).parts.length<a.parts.length))plants.set(a.speciesId,a);
  const sim=new CoastalFaunaSim(2187);
- sim.spectralWildlife=true;
+ sim.spectralWildlife=true;sim.sketchWildlife=true;
  for(let i=-12;i<12;i++)for(const band of ['gulf','bay']){
   sim.spawnSector(i,land,band);
   const rec=sim.sectorRecords.get(band+':'+i);
@@ -50,6 +51,7 @@ export async function openField(){
  }
  for(const a of sim.agents){
   const id=a.speciesId;
+  if(id==='hobbleshell')shellForms.set(a.shellForm,a);
   if(!animals.has(id)||animals.get(id).a.len<a.len)animals.set(id,{a});
  }
  const sites=new Map();
@@ -116,7 +118,7 @@ export async function openField(){
   }else if(animals.has(id)){
    const {a:subject,key}=animals.get(id),a={...subject};
    const medium=REGIONAL_FAUNA.find(s=>s.id===id)?.medium;
-   const wet=['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid'].includes(key);
+   const wet=sketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid'].includes(key);
    const [x,z]=wet&&id!=='portuguese-man-o-war'?worldAtShore(land,-115,4):[sx,sz];
    const bed=land.height(x,z);
    const flat=['blue-crab','speckled-crab','bay-scallop','southern-flounder','atlantic-stingray'].includes(id);
@@ -130,6 +132,13 @@ export async function openField(){
    if(key)wildlife.sectorRecords.set('gulf:0',{[key]:[a]});
    else {
     wildlife._initAgentRig(a,land);wildlife.agents=[a];
+    if(id==='hobbleshell'){
+     // Photograph the four naturally seeded growth forms in one frame.
+     wildlife.agents=[0,1,2,3].map((form,j)=>{
+      const p=shellForms.get(form),px=x+.325*(j-1.5),floor=land.height(px,z);
+      return {...p,x:px,z,y:floor+.5*p.height,bedY:floor,yaw:j%2?.15:-.19,visibility:1,emerged:true};
+     });
+    }
     // Photograph takeoff with the same escape controller and rig as the beach.
     if(a.bipedRig){
      startEscape(a,0);
@@ -182,8 +191,14 @@ export async function openField(){
   if(id==='marsh-conehead')dir.x=-.58;
   if(id==='live-sand-dollar')dir.y=.75;
   if(id==='sand-dollar')dir.y=4;
+  if(['scarlet-scuttle','petal-mite','milk-star','pink-thread'].includes(id))dir.set(.6,1.64,1);
+  if(id==='milk-star')dir.set(1,3.2,.26);
+  if(id==='violet-lookout'||id==='mudbean')dir.set(1,.29,.32);
+  if(id==='hobbleshell')dir.set(.04,.21,1);
+  if(id==='checker-curl')dir.set(.18,.15,1);
+  if(id==='blue-veilfin')dir.set(.29,1.28,.82);
   const center=box.getCenter(new Vector3()),size=box.getSize(new Vector3());
-  const height=Math.max(size.y,size.x*.75,size.z*.72)*margin*(id==='portuguese-man-o-war'?1.04:id==='spiders'?1.19:1);
+  const height=Math.max(size.y,size.x*.75,size.z*.72)*margin*(id==='portuguese-man-o-war'?1.04:id==='spiders'?1.19:['scarlet-scuttle','petal-mite','milk-star'].includes(id)?1.31:1);
   const distance=Math.max(sites.has(id)?(id==='spionid'?.19:id==='epiphytes'?.82:['sand-dollar','shell-calc','sea-star'].includes(id)?1.65:Math.min(1.45,Math.max(.42,-center.y*.82))):plants.has(id)?2.25:id==='tiger-beetle'?2.52:1.72,(sites.has(id)?1.32:1.9)*height);
 
   if(id==='epiphytes')center.y+=.088;

@@ -6,6 +6,9 @@ const profiles=new Map();
 function register(names,medium,range,alarmRange,retention){
  for(const name of names.split(' '))profiles.set(name,{medium,range,alarmRange,retention});
 }
+register('violet-lookout hobbleshell','shore',7,2.25,2.8);
+register('checker-curl blue-veilfin','water',3.8,1.05,1.6);
+register('petal-mite scarlet-scuttle pink-thread milk-star mudbean','shore',1.3,.46,.82);
 register('laughing-gull royal-tern sanderling','air',10,2.7,2.4);
 register('racerunner dragonlet tiger-beetle','air',3.2,1.0,1.0);
 register('ghost-crab fiddler-crab hermit-crab','shore',2.8,.85,1.2);

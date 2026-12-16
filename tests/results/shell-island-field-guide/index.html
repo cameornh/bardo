@@ -67,9 +67,9 @@ footer{color:var(--quiet);border-top:1px solid var(--rule);font-size:13px;paddin
 </head>
 <body><main>
 <header>
-<div><div class="kicker">Ecology field guide · 15 December 2026</div>
+<div><div class="kicker">Ecology field guide · 16 December 2026</div>
 <h1>Shell Island Beach</h1>
-<p>Browse coastal life and the traces it leaves. Select a screenshot for the full frame. Planned species and unfinished origins are listed separately.</p></div>
+<p>Browse coastal life and the traces it leaves. Select a screenshot for the full frame. The nine <a href="#imagined" id="imagined">imagined animals</a> come from a sketch. Planned species and unfinished origins are listed separately.</p></div>
 <dl id="totals"></dl>
 </header>
 <div class="controls">
@@ -172,6 +172,11 @@ function render(){
  el('count').textContent=rows.length+' of '+inventory.length+' entries · '+photos.length+' screenshots';
  el('none').hidden=rows.length>0;
 }
+function showImagined(){
+ active='Animals';place.value='';search.value='Imagined species';render();
+}
+el('imagined').onclick=e=>{e.preventDefault();showImagined()};
+if(location.hash==='#imagined')showImagined();
 search.oninput=place.onchange=render;
 el('reset').onclick=()=>{search.value=place.value='';active='All';render();search.focus()};
 render();

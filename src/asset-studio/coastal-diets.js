@@ -1,3 +1,4 @@
+import {sketchDiets} from './sketch-fauna/residents.js';
 import {barrierDiets} from './barrier-residents.js';
 import {shellRefuge} from './coastal-hermits.js';
 import {ternDiet,ternPrey,ternVisibility} from './coastal-terns.js';
@@ -75,7 +76,7 @@ const regional=Object.entries(diets).filter(([guild])=>guild!=='reefSwaleFish' &
 diets['cownose-ray']={bayScallops:1};
 diets['spanish-mackerel']={baitfish:1};
 diets['brief-squid']={baitfish:1};
-export const dietFor=(guild,id)=>barrierDiets[guild]??specialists[guild]?.[id]??diets[guild];
+export const dietFor=(guild,id)=>sketchDiets[guild]??barrierDiets[guild]??specialists[guild]?.[id]??diets[guild];
 const edible=stock=>Math.max(0,stock-.02);
 const response=x=>x/(.82+x);
 const gnatTurnover=.0005;

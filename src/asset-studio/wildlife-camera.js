@@ -1,3 +1,5 @@
+import {faunaContact} from './island-shore/support.js';
+import {sketchById} from './sketch-fauna/residents.js';
 import {barrierTraits} from './barrier-residents.js';
 import {isSeabird} from './coastal-seabirds.js';
 import {displayBedOffset} from './fauna-contact.js';
@@ -70,23 +72,24 @@ export function wildlifeView(agents, land, fallback, underwater = false, school 
 }
 
 // Only frame residents that are currently out. Selecting a view never spawns wildlife.
-export function smallWildlifeView(sim,land,key,origin,displayBed){
+export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
  const drifter=key==='drifters', gnat=key==='gnats';
  const squid=key==='squid',beetle=key==='beetle';
  const cohort=squid?sim.ecology?.migration?.['brief-squid']:null;
  if(cohort && !cohort.mass)return null;
  const candidates=squid?[...sim.sectorRecords.values()].flatMap(r=>r.squid??[]):drifter?[...sim.sectorRecords.values()].flatMap(r=>r.visitors??[]):sim.agents;
- const barrier=barrierTraits[key];
+ const barrier=barrierTraits[key],sketch=sketchById.get(key);
  if(key==='wilsons-plover' && (land.climate.dayOfYear<65 || land.climate.dayOfYear>285))return null;
- let subject,best=Infinity;
+ let subject,best=Infinity,formRank=Infinity;
  for(const a of candidates){
   if(drifter?!['moon-jelly','sea-nettle','portuguese-man-o-war'].includes(a.speciesId):
-   a.speciesId!==(barrierTraits[key]?key:gnat?'sand-gnat':beetle?'tiger-beetle':squid?'brief-squid':'killifish'))continue;
+   a.speciesId!==(barrier||sketch?key:gnat?'sand-gnat':beetle?'tiger-beetle':squid?'brief-squid':'killifish'))continue;
   if(a.alive===false||a.emerged===false||(a.visibility??1)*(a.presence??1)<.15)continue;
   if(squid && (!(a.presence>0) || cohort && a.visit!==cohort.visits || a.consumedVisit && a.consumedVisit===a.visit))continue;
   if(beetle && (a.lifeStage==='juvenile'||a.state==='burrowed'||land.height(a.x,a.z)<(sim.swaleLevel??0)+.025))continue;
-  const score=Math.hypot(a.x-origin.x,a.z-origin.z)+(beetle&&a.airborne?45:0)+(barrier&&a.natalSite?1e4:0);
-  if(score<best){best=score;subject=a;}
+  const score=Math.hypot(a.x-origin.x,a.z-origin.z)+(beetle&&a.airborne?45:0)+(barrier&&a.natalSite?1e4:0)+(key==='violet-lookout'&&!a.onPerch?250:0);
+  const rank=key==='hobbleshell'&&preferredForm!=null?(a.shellForm-preferredForm+4)%4:0;
+  if(rank<formRank||(rank===formRank&&score<best)){formRank=rank;best=score;subject=a;}
  }
  return subject?smallWildlifeSeat(sim,land,key,subject,displayBed):null;
 }
@@ -94,6 +97,24 @@ export function smallWildlifeView(sim,land,key,origin,displayBed){
 export function smallWildlifeSeat(sim,land,key,subject,displayBed){
  const beetle=key==='beetle',squid=key==='squid',drifter=key==='drifters',gnat=key==='gnats';
  const {x,y,z,yaw,size}=subject;
+ const sketch=sketchById.get(key);
+ if(sketch){
+  // The live contact is a read-only view of the current camera grid.
+  // Sample the prospective camera on its own grid, including sand mounds.
+  const grid=displayBed?.land?new CoastalGroundContact():null;
+  const bed=grid?faunaContact(grid):land;
+  const L=subject.len*subject.sizeScale;
+  const d=Math.max(.069,L*(key==='violet-lookout'?2.56:1.91));
+  const az=yaw+(key==='violet-lookout'||key==='mudbean'?.39:1.14);
+  const ex=x+d*Math.cos(az),ez=z+d*Math.sin(az);
+  grid?.update(displayBed.land,{x:ex,z:ez},displayBed.wind,displayBed.edits);
+  const ground=(sim.land??land).height(x,z);
+  const cy=y+(subject.onPerch?(subject.perch?.displayOffset?.()??0):
+   displayBedOffset(bed.height(x,z),ground,y-ground,.5*L));
+  const high=['pink-thread','milk-star','scarlet-scuttle','petal-mite','blue-veilfin'].includes(key);
+  const eye=Math.max(cy+d*(high?.93:sketch.swims?.16:.41),bed.height(ex,ez)+.04);
+  return {sample:true,target:[x,cy,z],position:[ex,eye,ez],shellForm:subject.shellForm};
+ }
  if(barrierTraits[key]){
   const reach=Math.max(.27,subject.len*1.8),angle=yaw+1.18;
   const ex=x+Math.cos(angle)*reach,ez=z+Math.sin(angle)*reach;

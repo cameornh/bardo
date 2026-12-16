@@ -1,3 +1,5 @@
+import {sketchById} from './sketch-fauna/residents.js';
+import {stepSketch} from './sketch-fauna/behavior.js';
 import {stepEscape} from './island-shore/release-response.js';
 import {barrierTraits,stepBarrierResident} from './barrier-residents.js';
 import {aquaticSpecies as AQUATIC_SPECIES,packReserves,reserveRates,advanceReserves,reserveInputs,reserveOutputs} from './wildlife-metabolism.js';
@@ -3957,6 +3959,7 @@ function runAgentAI(a, dt, ctx, isPlaced) {
  if (a.alive === false) return;
 
  if(a.releaseAlarm){stepEscape(a,dt,ctx);return;}
+ if(sketchById.has(sp)){stepSketch(a,dt,ctx,isPlaced,consumePrey);return;}
  if(barrierTraits[sp]){stepBarrierResident(a,dt,ctx,isPlaced,consumePrey);return;}
  a.fear = Math.max(0, a.fear * Math.exp(-dt * (a.alertStage === 3 ? 0.45 : 0.72)) - dt * 0.02);
  const ecoC = ecology?.cycles;

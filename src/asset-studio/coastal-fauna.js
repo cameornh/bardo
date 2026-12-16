@@ -1,3 +1,6 @@
+import {sketchById,seedSketches} from './sketch-fauna/residents.js';
+import {lookoutSeat,mountLookout} from './sketch-fauna/behavior.js';
+import {drawSketch} from './sketch-fauna/forms.js';
 import {collectHand} from './island-shore/animal-contact.js';
 import {moundHeight} from './island-shore/support.js';
 import {barrierSpecies,barrierTraits,barrierResidents,terrapinForm} from './barrier-residents.js';
@@ -1005,6 +1008,10 @@ export class CoastalFaunaSim {
     a.growth=1;a.sizeScale=1;
    }
    this.assignSupport?.(a,land,habitatTiles);
+   if(sp==='violet-lookout'){
+    const p=lookoutSeat(a);
+    if(p)mountLookout(a,p,land);
+   }
    this._initAgentRig(a, land);
    if (sp === 'sanderling' || sp === 'laughing-gull' || sp === 'royal-tern') {
     const breeding = a.brood && broodStage(a.brood,land.climate?.dayOfYear??155).phase==='eggs';
@@ -1107,6 +1114,8 @@ export class CoastalFaunaSim {
   const exchangeRng=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1));
   const finishSector=()=>{
    if(land.barrierRunup)barrierResidents(land,worldAtShore,band,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+7229)),pushAgent);
+   if(this.sketchWildlife&&band==='gulf')seedSketches(land,worldAtShore,aMid,sectorIdx,
+    makeRng(sectorHash(this.seed,land.seed,sectorIdx,23741)),pushAgent);
    this.sectorRecords.get(secKey).creation={traits:rng.cursor,sex:crabSex.cursor,exchange:exchangeRng.cursor,seaLevel,editedBed:!!land._sandTerrainRef};
    openSector(this,secKey,habitat,pushAgent,exchangeRng);
   };
@@ -1890,6 +1899,7 @@ export class CoastalFaunaSim {
 
    // Zero-allocation sector-bucketed spatial lists for O(1) per-agent neighbor lookups across 240+ m coastlines
    const kinds = ['drifters','forageFish','hoppers', 'moleCrabs', 'ghostCrabs', 'fiddlers', 'swimmingCrabs', 'scallops', 'birds', 'raysAndSharks', 'predatorsSea', 'fishSurface', 'shrimp', 'snails', 'dunePrey', 'dunePredators'];
+   if(this.sketchWildlife)kinds.push('sketchPrey');
    if (!this._buckets) {
     this._buckets = {};
     this._flat = {};
@@ -1979,6 +1989,9 @@ export class CoastalFaunaSim {
     counts.set(sk, (counts.get(sk) || 0) + 1);
 
     let frac = guildFraction.get(a.guild) ?? 1.0;
+    if(this.sketchWildlife&&sketchById.has(a.speciesId)&&ecology){
+     frac=clamp(((ecology.foodAt(a.guild,sk)??0)-.02)/.49,0,1);
+    }
     if(barrierTraits[a.speciesId] && ecology){
      const stock=ecology.foodAt(a.guild,sk)??0;
      const day=climate.dayOfYear;
@@ -1999,6 +2012,7 @@ export class CoastalFaunaSim {
     a.activity = guildActivity.get(a.guild) ?? 1.0;
     if (!a.emerged) continue;
     const sp = a.speciesId;
+    if(this.sketchWildlife&&sketchById.has(sp))pushBucket('sketchPrey',sk,a);
     if (sp === 'beach-hopper') { pushBucket('hoppers', sk, a); pushBucket('dunePrey', sk, a); }
     else if (sp === 'mole-crab') pushBucket('moleCrabs', sk, a);
     else if (sp === 'ghost-crab') pushBucket('ghostCrabs', sk, a);
@@ -2134,7 +2148,8 @@ export class CoastalFaunaSim {
     const sk = parent.sectorKey || `${parent.band || 'gulf'}:${parent.sectorIdx || 0}`;
     const counts = secSpeciesCounts.get(parent.speciesId);
     const curN = counts.get(sk) || 0;
-    const rate = SP_PER_SECTOR_MAP.get(parent.speciesId) ?? 2;
+    const sketch=sketchById.has(parent.speciesId);
+    const rate = sketch?1:(SP_PER_SECTOR_MAP.get(parent.speciesId)??2);
     if (curN >= Math.max(2, Math.ceil(rate * 1.45)) || (this.agents.length + newBirths.length) >= 1800) return null;
     counts.set(sk, curN + 1);
     const id = this.nextId++;
@@ -2166,6 +2181,13 @@ export class CoastalFaunaSim {
      fear: 0,
      captures: 0,
     });
+    if(sketch){
+     child.homeX=child.x;child.homeZ=child.z;
+     child.bedY=activeLand.height(child.x,child.z);
+     child.y=Math.max(child.bedY+.5*child.height*child.sizeScale,child.y);
+     child.handMemory=child.attention=child.releaseAlarm=child.perch=null;
+     child.onPerch=child.jumping=false;child.landAt=child.fleeUntil=0;
+    }
     initAgentDrives(child);
     child.lifeStage = 'juvenile';
     child.growth = growInit;
@@ -2274,7 +2296,7 @@ export class CoastalFaunaSim {
       a.wingPractice=(a.wingPractice||0)*Math.exp(-4*dt);
       a.begPose=(a.begPose||0)*Math.exp(-6*dt);
      }
-     if(!directForagers.has(a.speciesId))a.foodSupply=foodSupply(ecology,a.guild,a.speciesId,a.foodSector,a.bedCanopy);
+     if(!directForagers.has(a.speciesId)&&!sketchById.has(a.speciesId))a.foodSupply=foodSupply(ecology,a.guild,a.speciesId,a.foodSector,a.bedCanopy);
      updateAgentAI(a,dt,ctx,false);
     }
    }
@@ -2668,6 +2690,10 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
   const featherT=clamp((18-dist)/11,0,1),featherDetail=featherT*featherT*(3-2*featherT);
   const detailMid = !cameraPos || dist < 24;
 
+  if(sketchById.has(a.speciesId)){
+   drawSketch(a,dimensions.len,dens,detailFull,detailMid,out,pushEllipsoid,pushSegment);
+   return;
+  }
   if(a.speciesId==='diamondback-terrapin'){
    const L=dimensions.len,water=a.y<(sim.swaleLevel??0)?1:0;
    terrapinForm((f,h,s,long,wide,high,color)=>{
@@ -3202,6 +3228,7 @@ export class CoastalFaunaView {
   this.view = view;
   this.sim = new CoastalFaunaSim(2187);
   this.sim.spectralWildlife=!!view.spectralOptics;
+  this.sim.sketchWildlife=!!view.sketchWildlife;
   this.ellipsoids = [];
   this.hover = new WildlifeHover();
   this.maxDist = 68;
