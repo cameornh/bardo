@@ -12,6 +12,7 @@ import {CoastalGroundContact} from './coastal-ground-contact.js';
 import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL, benthicWave} from './coastal-benthos.js';
 import {posedLobe,overlapsLobe,woodClearance} from './island-shore/prop-contact.js';
 import {solidBed} from './island-shore/structure.js';
+import {poseHeld,detachPoint} from './island-shore/held-pose.js';
 import {applyCut,strandGrip,releaseLinks,pairWrack,grainSample} from './island-shore/strand-pull.js';
 import {looseGrain,bindBedload,bedloadPose,writeMovingPart,grainTravel,MAX_SWASH_TRAVEL} from './shore-bedload.js';
 import {backshoreExtension,strandTrace} from './coastal-morphology.js';
@@ -2063,7 +2064,7 @@ export class CoastalPropsView {
    st.onSand=settled.onSand;st.embedded=settled.embedded;
    if(st.onSand&&g.grain)st.swashHeld={travel:0,dx:0,dy:0,dz:0};
    st.depositOrigin=settled.depositOrigin;st.depositAtRelease=settled.depositAtRelease;
-   st.dx = settled.dx; st.dy = settled.dy; st.dz = settled.dz; st.pitch = settled.pitch; st.roll = settled.roll;
+   st.dx = settled.dx; st.dy = settled.dy; st.dz = settled.dz; st.pitch = settled.pitch; st.roll = settled.roll;st.yaw=settled.yaw??0;
   }
   if(g.load){if(!settled)st.swashHeld={...g.load.pose};g.load.manual=st;}
   g.manual=st;
@@ -2075,10 +2076,12 @@ export class CoastalPropsView {
   const {g, dx, dy, dz, pitch, roll} = st;
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   const cr = Math.cos(roll), sr = Math.sin(roll);
+  const cy=Math.cos(st.yaw??0),sy=Math.sin(st.yaw??0);
   const rot = (x, y, z) => {
    const y1 = y * cp - z * sp;
    const z1 = y * sp + z * cp;
-   return [x * cr - y1 * sr, x * sr + y1 * cr, z1];
+   const x1=x*cr-y1*sr;
+   return [x1*cy+z1*sy,x*sr+y1*cr,z1*cy-x1*sy];
   };
   const pivX = g.x, pivY = g.baseH, pivZ = g.z;
   for (const o of st.origEllipsoids) {
@@ -2243,15 +2246,18 @@ export class CoastalPropsView {
   return st.g.baseH+st.dy-offset.y-clearance;
  }
  moveGrab(point){
-  for(const {st,offset} of this.hand??[]){
-   if(st.locked)continue;
+  for(const item of this.hand??[]){
+   const {st,offset}=item;
+   if(st.locked||poseHeld(this,item,point))continue;
    st.dx=point.x+offset.x-st.g.x;st.dy=point.y+offset.y-st.g.baseH;st.dz=point.z+offset.z-st.g.z;
    st.vx=st.vy=st.vz=0;this._applyGroupTransform(st);this.signature=undefined;
   }
  }
  endGrab(){
   releaseLinks(this);
-  for(const {st,size} of this.hand??[]){
+  for(const item of this.hand??[]){
+   const {st,size}=item;
+   if(detachPoint(item))continue;
    st.held=false;st.sleeping=false;
    if(st.wood){
     st.embedded=!!st.locked;st.locked=false;
@@ -2279,7 +2285,7 @@ export class CoastalPropsView {
   st.parcel={sector:to,amount,supply:eco.foodAt('wrack',to)-reserve('wrack')};
  }
  _savePose(st){
-  this.settledEdits.set(st.key,{dx:st.dx,dy:st.dy,dz:st.dz,pitch:st.pitch,roll:st.roll,
+  this.settledEdits.set(st.key,{dx:st.dx,dy:st.dy,dz:st.dz,pitch:st.pitch,roll:st.roll,yaw:st.yaw,
    onSand:st.onSand,embedded:st.embedded,depositOrigin:st.depositOrigin,depositAtRelease:st.depositAtRelease,parcel:st.parcel,
    wrack:!!st.g.wrackSector,x:st.g.x+st.dx,z:st.g.z+st.dz});
  }

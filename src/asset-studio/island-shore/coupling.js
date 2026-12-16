@@ -2,6 +2,7 @@ import {Pools,CELL,key} from './pools.js';
 import {weatherGrains,supportLoads,solidBed} from './structure.js';
 import {struggle} from './struggle.js';
 import {RollingStones} from './stones.js';
+import {TimberSwash} from './timber-swash.js';
 import {StrandBed} from './strand-bed.js';
 import {perchSurface,coastalPropsForTile} from '../coastal-props.js';
 import {REED_TILE} from '../wetland.js';
@@ -43,7 +44,10 @@ export class ShoreCoupling{
  startStones(land,x,z){
   this.stones=this.sea.stones=new RollingStones(this.sea,this.pools.ground,x,z);
   this.stones.motion.props=this.props;
-  if(this.props?._loadTile)this.strandBed=new StrandBed(this.sim,this.props,perchSurface);
+  if(this.props?._loadTile){
+   this.strandBed=new StrandBed(this.sim,this.props,perchSurface);
+   this.timber=this.stones.motion.timber=new TimberSwash(this);
+  }
   this.tiles=new Set();this.land=land;
   this.trackShore(x,z,12);
  }
@@ -53,7 +57,11 @@ export class ShoreCoupling{
     const id=key(i,j);if(this.tiles.has(id))continue;
     this.tiles.add(id);
     const tile=coastalPropsForTile(this.land,i,j,this.props?.crownsForTile,this.props?.view?.spectralOptics,true);
-    for(const g of tile.groups)if(g.grain&&!g.wrackSector&&g.indices.length)this.stones.track(g,i+','+j);
+    for(const g of tile.groups){
+     if(!g.indices.length)continue;
+     if(g.timber)this.timber?.track(i+','+j,g);
+     else if(g.grain&&!g.wrackSector)this.stones.track(g,i+','+j);
+    }
    }
  }
  grabAnimals(grip,hand,placed){this.release=struggle(grip,hand,placed);}
@@ -77,6 +85,12 @@ export class ShoreCoupling{
    const v=chunk.body.linvel();
    this.touch(chunk.body.translation(),Math.hypot(v.x,v.y,v.z),chunk.cut.radius);
   }
+  const other=sim.beachHands?.parked,hand=other?.sphereGrip?.carrier;
+  if(hand)this.touch(hand.position,hand.velocity.length(),.24);
+  if(other?.heldChunk){
+   const {body,cut}=other.heldChunk,v=body.linvel();
+   this.touch(body.translation(),Math.hypot(v.x,v.y,v.z),cut.radius);
+  }
   this.timer+=dt;this.weatherTime+=dt;
   if(this.timer<1/24-1e-8)return;
   if(this.weatherTime>=.16){
@@ -87,6 +101,7 @@ export class ShoreCoupling{
   }
   // Integrate loose props on the same clock as swash. A slow draw or
   // a paused camera must not accelerate a drop or skip bed contact.
+  this.timber?.prepare(this.timer);
   if(this.props?.dynamicGroups.size&&this.props.stepDynamic(this.timer,this.land,sim.sandTerrain))
    this.props.signature=undefined;
   const st=sim.sandTerrain,version=st.version+','+st.base.version+','+(st.shoreBed?.version??0)+','+(st.base.landscape?.barrierRevision??0);
@@ -100,6 +115,7 @@ export class ShoreCoupling{
  }
  dispose(){
   this.releaseAnimals();
+  if(this.sea.parkedHand===this.sim.beachHands?.parked)delete this.sea.parkedHand;
   if(this.sea.stones===this.stones)delete this.sea.stones;
   if(this.sea.pools===this.pools){
    delete this.sea.pools;

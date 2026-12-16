@@ -61,6 +61,7 @@ export class SandTerrain{
  }
  // While a sphere holds excavated sand, retain the edges of that cut. Local
  // relaxation resumes from exactly those cells on release.
+ holding(id){return this.heldCut?.has(id)||this.parkedCut?.has(id);}
  holdCut(nodes){
   this.heldCut=new Map(nodes.map(({i,j})=>[bedKey(i,j),[i,j]]));
  }
@@ -77,7 +78,7 @@ export class SandTerrain{
   const rad=wind.heading*Math.PI/180,x=Math.cos(rad),z=Math.sin(rad),norm=Math.abs(x)+Math.abs(z);
   const fraction=Math.min(.15,excess*.0015),batch=[];
   for(const [key,[i,j]] of this.mobile){
-   if(this.heldCut&&(this.heldCut.has(key)||this.heldCut.has(bedKey(i+Math.sign(x),j))||this.heldCut.has(bedKey(i,j+Math.sign(z)))))continue;
+   if((this.heldCut||this.parkedCut)&&(this.holding(key)||this.holding(bedKey(i+Math.sign(x),j))||this.holding(bedKey(i,j+Math.sign(z)))))continue;
    batch.push([key,i,j,this.node(i,j)*fraction]);
    if(batch.length===96)break;
   }
@@ -96,11 +97,11 @@ export class SandTerrain{
   if(!sound)this.surfaceWork=null;
   for(let k=0;k<take;k++){
    const [key,[i,j]]=this.active.entries().next().value;this.active.delete(key);
-   if(this.heldCut?.has(key))continue;
+   if(this.holding(key))continue;
    let h=this.height(i*CELL,j*CELL);
    for(const [di,dj] of directions){
     const x=i+di,z=j+dj;
-    if(this.heldCut?.has(bedKey(x,z)))continue;
+    if(this.holding(bedKey(x,z)))continue;
     const diff=h-this.height(x*CELL,z*CELL);
     const over=Math.abs(diff)-this.limit*(di&&dj?Math.SQRT2:1);
     if(over<.0005)continue;

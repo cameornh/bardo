@@ -141,10 +141,11 @@ export function stepChunks(sim,dt){
  for(const c of sim.chunks.values()){
   if(c===sim.heldChunk&&sim.time>=c.releaseAt){releaseChunk(sim);if(!sim.chunks.has(c.key))continue;}
   const b=c.body;b.resetForces(false);b.resetTorques(false);const m=b.mass();
-  if(c===sim.heldChunk){
+  const other=sim.beachHands?.parked;
+  if(c===sim.heldChunk||c===other?.heldChunk){
    // A force-limited grip keeps the chunk in the rigid contact solver while dragging.
    const accel=c.target.clone().sub(b.translation()).multiplyScalar(420)
-    .addScaledVector(b.linvel(),-40).sub(sim.world.gravity).clampLength(0,gripAcceleration(sim.sphereGrip));
+    .addScaledVector(b.linvel(),-40).sub(sim.world.gravity).clampLength(0,gripAcceleration(c===sim.heldChunk?sim.sphereGrip:other.sphereGrip));
    b.applyImpulse(accel.multiplyScalar(m*dt),true);
   }
   if(sim.wind.speed){

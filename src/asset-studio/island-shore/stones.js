@@ -72,7 +72,7 @@ export class RollingStones{
  carry(g,st){
   if(!g.grain||g.wrackSector)return;
   const s=this.track(g,st.key?.split(':')[0]);
-  s.held=true;s.speed=0;this.cues=null;
+  s.carrier=st;s.held=true;s.speed=0;this.cues=null;
   const p=st.swashHeld;
   if(p){
    s.travel=p.travel;s.dx=p.dx;s.dz=p.dz;
@@ -84,7 +84,7 @@ export class RollingStones{
   const s=this.track(g,st.key?.split(':')[0]),p=st.swashHeld;
   s.x=g.x+st.dx;s.z=g.z+st.dz;s.travel=p?.travel??0;
   s.dx=p?.dx??0;s.dz=p?.dz??0;s.px=s.x+s.dx;s.pz=s.z+s.dz;
-  s.held=false;s.speed=s.vx=s.vy=s.vz=s.wx=s.wy=s.wz=s.lift=0;
+  s.carrier=null;s.held=false;s.speed=s.vx=s.vy=s.vz=s.wx=s.wy=s.wz=s.lift=0;
   s.i=undefined;s.revision++;this.cues=null;
   return s;
  }

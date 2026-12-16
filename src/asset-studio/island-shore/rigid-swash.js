@@ -138,14 +138,23 @@ function candidate(a,b,pairs,dt,steps){
 
 export class SwashBodies{
  constructor(){
-  this.bins=new Map();this.bodies=[];this.pairs=[];this.revision=0;
+  this.held=[];this.bins=new Map();this.bodies=[];this.pairs=[];this.revision=0;
  }
  advance(local,sea,bed,dt,changed){
   const {bodies,bins,pairs,props}=this;
-  bodies.length=pairs.length=0;bins.clear();
-  let steps=1,active=0,restRadius=0;
+  bodies.length=pairs.length=this.held.length=0;bins.clear();
+  let steps=1,active=0,restRadius=0,maxSweep=0;
   for(const s of local.values()){
-   if(s.held)continue;
+   if(s.held){
+    if(this.timber&&s.carrier){
+     const st=s.carrier,p=st.swashHeld;
+     s.px=st.g.x+st.dx+(p?.dx??0);s.pz=st.g.z+st.dz+(p?.dz??0);
+     s.floor=st.g.baseH+st.dy+(st.g.seat??0)+(p?.bedRise??0)+(p?.lift??0);s.lift=0;
+     s.vx=st.vx;s.vy=st.vy;s.vz=st.vz;s.speed=Math.hypot(s.vx,s.vz);
+     s.sweep=s.radius;s.awake=true;this.held.push(s);
+    }
+    continue;
+   }
    if(changed||s.i==null){
     const prev=s.i==null?undefined:s.floor;
     ground(s,bed,true);
@@ -157,12 +166,13 @@ export class SwashBodies{
    s.paired=false;s.order=bodies.length;bodies.push(s);
    const id=key(Math.floor(s.px/bucket),Math.floor(s.pz/bucket));
    s.next=bins.get(id);bins.set(id,s);
-   s.sweep=s.radius+dt*s.speed;
+   s.sweep=s.radius+dt*s.speed;maxSweep=Math.max(s.sweep,maxSweep);
    if(s.awake)active++;
    else restRadius=Math.max(restRadius,s.radius);
   }
   this.active=active;
-  if(!active)return;
+  if(this.timber)steps=this.timber.candidates(this.held.length?bodies.concat(this.held):bodies,dt,bins,bucket,this.held.length?Infinity:maxSweep);
+  if(!active&&!this.timber?.pairs.length)return;
   // One swept broad phase per water tick. Only close pairs need substeps.
   for(const s of bodies){
    if(!s.awake)continue;
@@ -192,6 +202,7 @@ export class SwashBodies{
     }
    }
    for(let k=0;k<pairs.length;k+=2)collide(pairs[k],pairs[k+1]);
+   this.timber?.solve((step+1)/steps,dt);
   }
   for(const s of bodies){
    if(!s.awake)continue;

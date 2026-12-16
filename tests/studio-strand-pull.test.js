@@ -5,13 +5,20 @@ import {CoastalPropsView,perchSurface} from '../src/asset-studio/coastal-props.j
 import {StrandBed} from '../src/asset-studio/island-shore/strand-bed.js';
 import {grainTravel} from '../src/asset-studio/shore-bedload.js';
 import {applyCut,pairWrack} from '../src/asset-studio/island-shore/strand-pull.js';
-import {advancePhysicalGrip} from '../src/asset-studio/physical-hand.js';
+import {advancePhysicalGrip,physicalGrip,softGrip} from '../src/asset-studio/physical-hand.js';
 import {createHabitat,habitatInput} from '../src/asset-studio/wildlife-habitat.js';
 import {WindSea} from '../src/asset-studio/ocean.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
 import {StudioPhysics} from '../src/asset-studio/physics.js';
 import {seedLibrary} from '../src/asset-studio/model.js';
 import {ShoreCoupling} from '../src/asset-studio/island-shore/coupling.js';
+import {BeachHands} from '../src/asset-studio/island-shore/hands.js';
+import {TimberSwash} from '../src/asset-studio/island-shore/timber-swash.js';
+import {RollingStones} from '../src/asset-studio/island-shore/stones.js';
+import {grabBulkMaterials} from '../src/asset-studio/bulk-grip.js';
+import {moveChunk,releaseChunk} from '../src/asset-studio/ground-interaction.js';
+import {dropBodies} from '../src/asset-studio/sphere-grip.js';
+import {RodWorld} from '../src/xpbd-rod.js';
 
 function specimen(wrack=false){
  const tile={groups:[],items:[],ellipsoids:[]};
@@ -181,4 +188,173 @@ test('real falling wet sand rests on a log, sleeps, and falls free when the log 
  supports.remove('log');
  for(let i=0;i<120;i++)sim.step();
  assert.ok(packets.every(p=>p.position.y<bed+.2));
+});
+
+test('a pinch lifts one end, with free wrack hanging under gravity',t=>{
+ const {props,tile,grip,step}=setup(t,true,()=>0);
+ for(let i=1;i<=180;i++)step(i*.005);
+ step(.90,120);
+ const st=props.hand[0].st,e=tile.ellipsoids[0];
+ assert.equal(tile.groups.length,2);
+ assert.ok(st.drape.nodes.some(n=>n.fixed));
+ assert.ok(e.cy-Math.abs(e.ay)<grip.carrier.position.y-.42);
+ assert.ok(e.cy+Math.abs(e.ay)>grip.carrier.position.y-.08);
+});
+function opposite(t){
+ const setupA=setup(t,false,()=>0),{props,grip:a,step}=setupA;
+ const sim=props.view.activePhysics,hands=new BeachHands(sim,{props},null);
+ step(.45,120);
+ const b={...a,target:new Vector3(-.68,a.carrier.position.y,0),carrier:null};
+ hands.select(1);sim.sphereGrip=b;
+ assert.equal(props.beginGrab(b.target,.035),1);
+ b.carrier={position:b.target.clone(),velocity:new Vector3(),move:p=>props.moveGrab(p)};
+ const both=n=>{for(let i=0;i<n;i++)hands.step(advancePhysicalGrip,1/90);};
+ return {...setupA,hands,a,b,both};
+}
+test('two grips tilt a shared log around the parked hand and either one can let go',t=>{
+ const {a,b,hands,both,tile,props}=opposite(t);
+ const saved=a.target.clone(),parked=a.carrier.position.clone(),e=tile.ellipsoids[0];
+ b.target.y+=.46;b.target.x+=.08;both(110);
+ assert.ok(a.target.equals(saved)&&a.carrier.position.distanceTo(parked)<.002);
+ assert.ok(e.ay<-.22&&tile.groups.length===1);
+ const at=b.carrier.position.clone();hands.select(0);both(90);
+ assert.ok(at.distanceTo(b.carrier.position)<.014);
+ props.endGrab();hands.sim.sphereGrip=null;both(5);
+ assert.ok(tile.groups[0].manual.held);
+ hands.select(1);props.endGrab();assert.ok(!tile.groups[0].manual.held);
+});
+test('sustained opposed pulls split the log with each hand retaining its own piece',t=>{
+ const {a,b,both,tile,hands,props}=opposite(t);
+ b.target.x-=1.5;both(90);
+ assert.equal(tile.groups.length,2);
+ const l=props.hand[0].st,r=hands.parked.props[0].st;
+ assert.ok(l!==r&&l.held&&r.held);
+ assert.ok(Math.abs(a.mass+b.mass-4.2)<1e-6);
+ assert.ok(tile.ellipsoids[l.g.indices[0]].cx<tile.ellipsoids[r.g.indices[0]].cx);
+});
+function surf(t,z,speed){
+ const {props,tile}=setup(t,false,()=>0);
+ props.endGrab();
+ const st=tile.groups[0].manual;
+ st.sleeping=st.supported=true;
+ const sea={height:()=>-1,flow:()=>({x:0,z:0}),seaLevel:-1},stones=new RollingStones(sea,()=>0,0,0);
+ const shore={props,sea,land:props.land,sim:props.view.activePhysics};
+ const timber=stones.motion.timber=new TimberSwash(shore);
+ const s=stones.track({x:0,z,baseH:0,grain:{ux:0,uz:1,length:.17,thickness:.14,relativeDensity:2.4,stone:true}});
+ s.vz=s.speed=speed;
+ const run=n=>{for(let i=0;i<n;i++){
+  timber.prepare(1/24);props.stepDynamic(1/24,props.land);
+  stones.motion.advance(stones.local,sea,()=>0,1/24,false);
+ }};
+ return {st,s,sea,run};
+}
+test('a fast stone pushes a grounded log without crossing it, but clears a raised branch',t=>{
+ const {st,s,run}=surf(t,-.27,10);
+ run(1);assert.ok(st.vz>1&&s.pz<st.dz-.13);
+ const gap=surf(t,-.27,10);
+ gap.st.dy=.4;gap.st.held=true;gap.st.tile.ellipsoids[0].cy+=.4;
+ gap.run(1);assert.ok(gap.s.pz>.1&&gap.st.vz===0);
+});
+test('swash drives timber into a dry seated rock and pushes it through contact',t=>{
+ const {st,s,sea,run}=surf(t,.24,0);
+ sea.height=(_,z)=>z<.23?.106:-1;
+ sea.flow=()=>({x:0,z:2});
+ run(10);
+ assert.ok(st.dz>.10&&s.pz>.26&&s.vz>0);
+ assert.ok(s.pz>st.dz+.1);
+});
+test('a resting sand load follows the material frame, then slides off tilted wood',async t=>{
+ const lib=seedLibrary();lib.families=[];lib.world.instances=[];
+ Object.assign(lib.world,{wetlandSeed:2187,coastVersion:1,groundMaterialId:'sand',wind:{speed:0,heading:0}});
+ const sim=await StudioPhysics.create(lib,'world','arch');t.after(()=>sim.dispose());
+ sim.shore=new ShoreCoupling(sim);
+ const tile=specimen(),wood=tile.ellipsoids[0],x=-10,z=-30;
+ const bed=sim.matter.groundHeight(sim,x,z);
+ Object.assign(wood,{cx:x,cy:bed+.19,cz:z,bz:.14,ny:.14});
+ const g=tile.groups[0];Object.assign(g,{x,z,baseH:bed});
+ const props=new CoastalPropsView({scene:new Scene(),uniforms:{},islandShore:{},activePhysics:sim},'');
+ t.after(()=>props.dispose());
+ const st=props._activateGroup('0,0',tile,g);
+ const supports=sim.shore.strandBed=new StrandBed(sim,{_loadTile:()=>({groups:[]})},perchSurface);
+ supports.index(st.key,tile,g);
+ const r=.04,packets=[];
+ for(let j=-2;j<=2;j++)packets.push({position:new Vector3(x+j*.085,bed+.74,z),radius:r,volume:4*Math.PI*r**3/3});
+ const grains=packets.slice();
+ const sand=sim.matter.addPackets(sim,'load',sim.groundMaterial,packets,true,undefined,true);
+ sand.wet=sand.surfaceMoisture=.65;
+ for(let i=0;i<160;i++)sim.step();
+ assert.ok(packets.every(p=>p.resting&&p.strandId===st.key));
+ props.tiles.set('0,0',tile);
+ const point=new Vector3(x+.33,bed+.19,z);
+ physicalGrip(sim,point,.05);
+ assert.equal(props.beginGrab(point,.05),1);
+ assert.ok(!st.locked);
+ const grip=sim.sphereGrip;
+ grip.mass+=g.mass;
+ grip.carrier={position:point.clone(),velocity:new Vector3(),move:p=>props.moveGrab(p)};
+ grip.target.y+=1.6;grip.target.z+=.63;
+ for(let i=0;i<130;i++)sim.step();
+ assert.ok(grains.every(p=>p.position.y>bed+1.43&&p.position.z>z+.55));
+ grip.tilt=1.04;
+ for(let i=0;i<240;i++)sim.step();
+ assert.ok(st.roll>1&&st.held);
+ assert.ok(grains.every(p=>p.position.y<bed+.36&&!p.strandId));
+ assert.ok(grains.some(p=>p.position.x<x-.49));
+});
+
+test('two different excavations remain supported and can be poured separately',async t=>{
+ const lib=seedLibrary();lib.families=[];lib.world.instances=[];
+ Object.assign(lib.world,{wetlandSeed:2187,coastVersion:1,groundMaterialId:'sand',wind:{speed:0,heading:0}});
+ const sim=await StudioPhysics.create(lib,'world','arch');t.after(()=>sim.dispose());
+ sim.shore=new ShoreCoupling(sim);
+ const hands=new BeachHands(sim,null,sim.pondSea),loads=[];
+ for(let i=0;i<2;i++){
+  hands.select(i);
+  const x=-10+i,z=-30,p=new Vector3(x,sim.matter.groundHeight(sim,x,z),z);
+  physicalGrip(sim,p,.15);assert.ok(grabBulkMaterials(sim,null,p,.15));
+  const c=sim.heldChunk;loads.push(c);
+  sim.sphereGrip.mass+=c.body.mass();
+  p.y+=.45;sim.sphereGrip.target.copy(p);moveChunk(sim,p);
+ }
+ assert.notEqual(loads[0].key,loads[1].key);
+ for(let i=0;i<85;i++)sim.step();
+ for(const c of loads)assert.ok(c.body.translation().y>c.cut.top.y+.28);
+ assert.ok(sim.sandTerrain.parkedCut&&sim.sandTerrain.heldCut);
+ dropBodies(sim);releaseChunk(sim);
+ assert.ok(loads[0].body.isValid()&&!loads[1].body.isValid());
+ for(let i=0;i<50;i++)sim.step();
+ hands.select(0);assert.ok(sim.heldChunk.body.translation().y>loads[0].cut.top.y+.28);
+ dropBodies(sim);releaseChunk(sim);
+ assert.equal(sim.chunks.size,0);assert.ok(!sim.sandTerrain.heldCut&&!sim.sandTerrain.parkedCut);
+});
+test('two water scoops keep separate droplets, velocities and releases',()=>{
+ const sea=new WindSea(1);sea.sampleTime(0);
+ const hands=new BeachHands({},null,sea);
+ const groups=[];
+ for(let i=0;i<2;i++){
+  hands.select(i);
+  const p=new Vector3(i,sea.height(i,0)-.2,0);
+  assert.ok(sea.liftSphere(p,.09));
+  groups.push(sea.held);p.y+=.25;sea.moveLift(p);
+ }
+ sea.advance(.02);
+ sea.release();
+ assert.ok(groups[1].every(i=>!i.drop.held));
+ assert.ok(groups[0].every(i=>i.drop.held));
+ hands.select(0);assert.equal(sea.held,groups[0]);sea.release();
+ assert.ok(sea.drops.every(d=>!d.held));
+});
+test('a drawn cord accepts two independently released XPBD attachments',()=>{
+ const world=new RodWorld({gravity:0});
+ const rod=world.add({points:Array.from({length:9},(_,i)=>[i*.1,0,0])});
+ const sim={paintedHinges:{rodWorld:world},world:{gravity:new Vector3()}};
+ const hands=new BeachHands(sim);
+ for(let i=0;i<2;i++){
+  hands.select(i);assert.equal(softGrip(sim,new Vector3(i*.8,0,0),.03),1);
+  sim.sphereGrip.target.y+=.16;
+ }
+ for(let i=0;i<45;i++){hands.step(advancePhysicalGrip,1/90);world.advance(1/90);}
+ assert.ok(rod.p[0].y>.05&&rod.p[8].y>.05);
+ dropBodies(sim);assert.ok(!rod.otherHandGrip&&rod.handGrip);
+ hands.select(0);dropBodies(sim);assert.ok(!rod.handGrip);
 });

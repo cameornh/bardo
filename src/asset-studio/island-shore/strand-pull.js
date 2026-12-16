@@ -1,4 +1,6 @@
 import {Vector3} from 'three';
+import {attachPoint,opposed} from './held-pose.js';
+import {tether,drapeWrack} from './wrack-drape.js';
 import {bindBedload} from '../shore-bedload.js';
 
 const length=(e,k)=>Math.hypot(e[k+'x'],e[k+'y'],e[k+'z']);
@@ -53,6 +55,9 @@ export function woodAnchor(st,sim,point,radius){
   if(group.kind!==1||group.grip)continue;
   for(const p of group.packets){
    if((!p.resting&&p.strandSeat==null)||p.sphereHeld||p.held)continue;
+   // A load supported exclusively by the wood moves with it. Only
+   // surrounding fill can brace a section against a bending load.
+   if(p.strandId===st.key&&(!p.island?.support||p.island.support.strandId===st.key))continue;
    const q=p.position,lever=point.distanceTo(q);
    if(lever<radius+p.radius)continue;
    for(const i of st.g.indices){
@@ -147,6 +152,7 @@ function tear(props,item,grip,c,anchor){
  const point=c.position;
  const cut=partition(st,point,anchor);
  if(!cut)return false;
+ const peer=st.span&&(st.span.a===item?st.span.b:st.span.a);
  const child=applyCut(tile,cut);
  let edits=props.cuts.get(key);
  if(!edits)props.cuts.set(key,edits=[]);
@@ -163,10 +169,15 @@ function tear(props,item,grip,c,anchor){
   left.parcel={...st.parcel,amount:st.parcel.amount*(1-cut.share)};
   right.parcel={...st.parcel,amount:st.parcel.amount*cut.share};
  }
- left.sleeping=!!st.wood;left.embedded=!!st.wood;right.held=true;
- if(st.wood)props.view.activePhysics.shore.strandBed?.index(left.key,tile,g);
+ left.sleeping=left.embedded=!!st.wood&&!peer;right.held=true;
+ if(peer){
+  peer.st=left;left.held=true;peer.pin=peer.end=null;
+  peer.grip.mass=Math.max(.001,peer.grip.mass-child.mass);
+  attachPoint(peer,peer.grip,peer.grip.carrier.position,peer.radius);
+ }else if(st.wood)props.view.activePhysics.shore.strandBed?.index(left.key,tile,g);
  props._savePose(left);
- item.st=right;item.offset.set(child.x,child.baseH,child.z).sub(point);
+ item.st=right;item.pin=item.end=null;
+ attachPoint(item,grip,point,item.radius);
  grip.mass=Math.max(.001,grip.mass-g.mass);
  props.signature=undefined;
  return true;
@@ -203,7 +214,7 @@ function nearby(props,point,radius,sizeOf){
    if(home.distanceTo(center)>.87*(st.g.r+size*g.r)+.055)continue;
    const other=props._activateGroup(key,tile,g);
    other.swashHeld={...p};other.held=true;other.sleeping=false;
-   links.push({other,size,dx:other.dx,dy:other.dy,dz:other.dz,travel:new Vector3(),v:new Vector3()});
+   links.push({other,size,...tether(st,other),dx:other.dx,dy:other.dy,dz:other.dz,travel:new Vector3(),v:new Vector3()});
    break;
   }
  }
@@ -211,25 +222,28 @@ function nearby(props,point,radius,sizeOf){
 }
 function letGo(props,link){
  const st=link.other;
- st.held=false;st.sleeping=false;st.vx=link.v.x;st.vy=link.v.y;st.vz=link.v.z;
+ st.drape=null;st.held=false;st.sleeping=false;st.vx=link.v.x;st.vy=link.v.y;st.vz=link.v.z;
  props._placeWrack(st,props.land,link.size);
  props._savePose(st);
 }
 export function releaseLinks(props){
- for(const link of props.links??[])letGo(props,link);
+ for(const link of props.links??[])if(!link.other.handles?.size)letGo(props,link);
  props.links=null;
 }
 
 export function strandGrip(props,sim,point,radius,sizeOf){
  const grip=sim?.sphereGrip;
  if(!grip?.bounded||!props.hand.length)return;
+ grip.slot=sim.beachHands?.index??0;
  let wrack=false,wood=false;
  for(const item of props.hand){
   const {st}=item;
+  attachPoint(item,grip,point,radius);
   if(st.wood){
+   if(st.span){wood=true;continue;}
    item.pin=woodAnchor(st,sim,point,radius);
    st.locked=!!item.pin;wood=true;
-   if(!st.locked)sim.shore.strandBed?.remove(st.key);
+   if(!st.locked)sim.shore.strandBed?.follow?.(st);
   }else if(isWrack(st.g)){
    wrack=true;
    item.end=farEnd(st,point,radius);
@@ -239,11 +253,20 @@ export function strandGrip(props,sim,point,radius,sizeOf){
  const links=props.links=wrack?nearby(props,point,radius,sizeOf):[];
  const start=point.clone(),delta=new Vector3(),bend=new Vector3(),spring=new Vector3();
  grip.strandForce=(force,c,dt)=>{
+  grip.dt=dt;
   let locked=false;
   delta.copy(c.position).sub(start);
   for(const item of props.hand??[]){
    const {st,pin}=item;
-   if(pin&&st.locked){
+   if(st.span&&!st.locked){
+    if(st.span.b===item&&opposed(st,dt)){
+     const peer=st.span.a.grip.carrier;
+     if(tear(props,item,grip,c,peer.position)&&st.wood){
+      sim.shore.strandBed?.follow?.(st.span.a.st);
+      sim.shore.strandBed?.follow?.(item.st);
+     }
+    }
+   }else if(pin&&st.locked){
     const axis=bend.copy(start).sub(pin.anchor).normalize();
     // Static support already carries gravity. Only the requested pull
     // should accumulate damage while the hand is stationary.
@@ -255,18 +278,19 @@ export function strandGrip(props,sim,point,radius,sizeOf){
     pin.damage+=dt*Math.max(0,effort/limit-1)*6;
     if(pin.damage<1){locked=true;continue;}
     st.locked=false;
-    sim.shore.strandBed?.remove(st.key);
     if(strength<pin.retention)tear(props,item,grip,c,pin.anchor);
+    sim.shore.strandBed?.follow?.(item.st);
    }else if(item.end){
     const tension=Math.max(.02,st.g.mass)*bend.copy(force).add(sim.world.gravity).length();
-    if(tension>.9+st.g.mass*5&&delta.length()>.036&&
-       tear(props,item,grip,c,item.end))item.end=null;
+    if(tension>.9+st.g.mass*5&&delta.length()>.036&&grip.target.distanceTo(c.position)>.39&&
+       tear(props,item,grip,c,farEnd(st,c.position,item.radius)??item.end))item.end=null;
    }
   }
   for(let j=links.length-1;j>=0;j--){
    const link=links[j],{other:s,v,travel}=link;
-   spring.copy(delta).sub(travel);
-   if(spring.length()>.19){
+   if(s.handles?.size){links.splice(j,1);continue;}
+   spring.copy(link.source.p).sub(link.origin).sub(travel);
+   if(spring.length()>.19||delta.length()>.10&&grip.target.distanceTo(c.position)>.39){
     letGo(props,link);links.splice(j,1);continue;
    }
    spring.multiplyScalar(210).addScaledVector(v,-15);
@@ -275,7 +299,8 @@ export function strandGrip(props,sim,point,radius,sizeOf){
    travel.addScaledVector(v,dt);
    if(travel.y<0){travel.y=0;v.y=0;}
    s.dx=link.dx+travel.x;s.dy=link.dy+travel.y;s.dz=link.dz+travel.z;
-   props._applyGroupTransform(s);props.signature=undefined;
+   link.handle.grip.carrier.position.copy(link.origin).add(travel);
+   drapeWrack(s,sim,dt,[link.handle]);props.signature=undefined;
   }
   if(locked){force.copy(sim.world.gravity).negate();c.velocity.set(0,0,0);}
  };

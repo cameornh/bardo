@@ -54,9 +54,10 @@ export function advanceGrip(sim,dt){
  }
 }
 export function dropBodies(sim){
- for(const s of sim.sphereGrip?.soft??[])if(s.constraint&&s.body.handGrip===s.constraint)s.body.handGrip=null;
+ for(const s of sim.sphereGrip?.soft??[])if(s.constraint&&s.body[s.slot]===s.constraint)s.body[s.slot]=null;
  for(const joint of sim.sphereGrip?.grainJoints??[])if(joint.isValid())sim.world.removeImpulseJoint(joint,true);
- for(const p of sim.sphereGrip?.packets??[])p.sphereHeld=false;
- for(const i of sim.sphereGrip?.items??[])if(i.chunk)i.chunk.sphereHeld=false;
+ const other=sim.beachHands?.parked.sphereGrip;
+ for(const p of sim.sphereGrip?.packets??[])if(!other?.packets.includes(p))p.sphereHeld=false;
+ for(const i of sim.sphereGrip?.items??[])if(i.chunk&&!other?.items.some(j=>j.chunk===i.chunk))i.chunk.sphereHeld=false;
  sim.sphereGrip=null;
 }

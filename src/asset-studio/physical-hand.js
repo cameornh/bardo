@@ -208,7 +208,8 @@ export function advancePhysicalGrip(sim,dt){
   if(s.rod){
    const grip=s.constraint??={index:s.ids[0],t:s.w[1]??0,compliance:.008,target:new Vector3(),lambda:new Vector3()};
    grip.target.copy(g.target).add(s.offset);grip.maxForce=(g.forceLimit??handForce)*s.mass/g.mass;
-   s.body.handGrip=grip;continue;
+   s.slot=sim.beachHands?.index===1?'otherHandGrip':'handGrip';
+   s.body[s.slot]=grip;continue;
   }
   site.set(0,0,0);speed.set(0,0,0);
   s.ids.forEach((id,i)=>{

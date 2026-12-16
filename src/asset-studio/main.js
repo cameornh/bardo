@@ -2,6 +2,7 @@ import {FireDynamics} from './fire-dynamics.js';
 import {fireControls} from './fire-controls.js';
 import {lightningControls} from './lightning-controls.js';
 import {skyControls,skyObservation,frameObservation} from './sky-observations.js';
+import {BeachHands} from './island-shore/hands.js';
 import {bindGrabGesture,handReach} from './grab-gesture.js';
 import {physicalGrip} from './physical-hand.js';
 import {grabBulkMaterials} from './bulk-grip.js';
@@ -745,6 +746,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(mode==='asset')$('stamp-count').textContent=currentPart().stamps.length+' / '+LIMITS.stamps+' stamps on this part';
  view.paintView.select(selectedPart,mode==='asset'&&tool==='detail'&&!physics?markBrush.selected:null);
  $('hint').textContent=view.firstPerson?`WASD: walk · Shift: fast travel · ${document.pointerLockElement===view.canvas?'mouse: look':'right-drag to look'} · Space: jump / float · ${live?'hold left: aim · release: grab · click: drop':'click: tool'} · wheel: held distance · Esc: orbit`:(gesture[tool]||'')+' · right drag: orbit · Shift + right drag: pan · wheel: zoom · WASD/QE: move (Shift: fast travel) · F: '+(mode==='asset'?'frame asset':'frame placements');
+ if(liveBeach)$('hint').textContent=$('hint').textContent.replace('Shift: fast travel','Right Shift: fast travel')+' · Hold left Shift for the other hand · Alt + wheel tilts wood';
  if(physics||view.firstPerson){ghost.visible=false;view.gizmo.detach();return;}view.attach(selectedInstance,selectedPart,mode==='asset'?$('tool').value:worldTool);}
  function refresh(surfaceOnly=false){hover.invalidate();const active=new Set(mode==='asset'?[selectedAsset]:library.world.instances.map(i=>i.assetId));for(const [key,g]of view.cache)if(!active.has(key.split(':')[0])){g.dispose();view.cache.delete(key);view.surfaces.delete(key);}view.rebuild(library,mode,selectedAsset);
  $('optic-mode').closest('label').hidden=!view.opticalParts.length;
@@ -1078,11 +1080,12 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   // A half sphere of 45 cm radius alone weighs almost 300 kg.
   if(liveBeach){slider.value=.26;slider.oninput();}
   handUI=bindGrabGesture(view,{
+   dual:liveBeach,select:(i,hand)=>{physics?.beachHands?.select(i);gripCursor=hand;},
    enabled:()=>mode==='world'&&!clock.paused,primary:()=>walk.enabled||worldTool==='lift'||worldTool==='stage'&&playing,
    simulation:()=>physics,radius:()=>Number(slider.value),setRadius:r=>{slider.value=r;slider.oninput();},
    acquire:(hand,point)=>groundAction('lift',hand,point),release:()=>{
     if(sound.active&&gripCursor?.mass>0)sound.report(handlingSound('release',view.ray(gripCursor,false).at(gripCursor.distance,new THREE.Vector3()),gripCursor.material,gripCursor.contactSize,gripCursor.mass));
-    dropSphere();
+    dropSphere(false);
    },
   });
  }
@@ -1101,17 +1104,24 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   view.gizmo.enabled=orbit&&owner==='tool'&&!!view.gizmo.object;
   if(owner==='tool'&&!view.gizmo.enabled)mouse.captureToolDrag(e.pointerId);
  },true);
- function dropSphere(){
-  handUI?.clear();
-  if(!gripCursor)return;
-  if(physics){dropBodies(physics);releaseChunk(physics);}
-  physics?.shore?.releaseAnimals();view.garden?.props?.endGrab?.();view.garden?.fauna?.endGrab?.();
-  sea.release();gripCursor=null;pendingGround=null;view.showBrush(null,1);
+ function dropSphere(all=true){
+  const hands=physics?.beachHands;
+  function dropSelection(){
+   if(physics){dropBodies(physics);releaseChunk(physics);}
+   physics?.shore?.releaseAnimals();view.garden?.props?.endGrab?.();view.garden?.fauna?.endGrab?.();
+   sea.release();hands?.syncAnimals();
+  }
+  if(all)handUI?.reset();else handUI?.clear();
+  if(gripCursor||hands&&physics.sphereGrip)dropSelection();
+  if(all&&hands?.parked.sphereGrip){
+   hands.swap();try{dropSelection();}finally{hands.swap();}
+  }
+  gripCursor=null;pendingGround=null;view.showBrush(null,1);
  }
  function updateSphere(){
   if(!gripCursor)return;
   if(mode!=='world'||!live&&worldTool!=='lift'){dropSphere();return;}
-  const ray=view.ray(gripCursor,false),target=ray.at(gripCursor.distance,new THREE.Vector3());
+  const target=liveBeach&&gripCursor.point?gripCursor.point:view.ray(gripCursor,false).at(gripCursor.distance,new THREE.Vector3());
   if(live){
    if(physics?.sphereGrip){physics.sphereGrip.target.copy(target);moveChunk(physics,target);}
    return;
@@ -1166,9 +1176,14 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     else strikeGround(physics,point,force,surfaceWater?sea:physics.sea,surfaceWater?view.waterMaterial:null);
     return;
    }
+   if(liveBeach&&aimPoint){
+    physics.beachHands??=new BeachHands(physics,view.garden,sea);
+    physics.beachHands.select(handUI.index);
+   }
    let grabbed=(aimPoint?physicalGrip:grabBodies)(physics,point,radius,hit);
    if(view.garden?.props?.beginGrab?.(point,radius,hit.propGroup))grabbed++;
    if(view.garden?.fauna?.beginGrab?.(point,radius,hit.animal))grabbed++;
+   physics.beachHands?.syncAnimals();
    if(aimPoint){
     if(grabBulkMaterials(physics,view.sea,point,radius))grabbed++;
    }else{
@@ -1228,7 +1243,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     gesture.contactSize=Math.min(radius,Math.cbrt(gesture.mass/soundMat.density));
     sound.report(handlingSound('pickup',point,gesture.material,gesture.contactSize,gesture.mass));
    }
-   if(!grabbed){dropSphere();notice('No movable material in this sphere. Try a different spot or radius.');}
+   if(!grabbed){dropSphere(false);notice('No movable material in this sphere. Try a different spot or radius.');}
   };
   if(physics){if(!playing){playing=true;$('play').textContent='Pause physics';}run();}
   else{pendingGround=run;if(!physicsBuilding)startPhysics();}
@@ -1296,7 +1311,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    if(!e.repeat)pauseButton.click();
    return;
   }
-  if(walk.enabled&&e.code==='Escape'){endWalk();return;}if(walk.enabled&&e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)){e.preventDefault();moveKeys.add('Space');return;}if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&flyCodes.has(e.code)){moveKeys.add(e.code);return;}if(mode==='world'&&worldTool==='stage'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key==='Escape'){worldTool='select';attach();notice('Finished staging.');return;}if(mode==='asset'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+  if(walk.enabled&&e.code==='Escape'){endWalk();return;}if(walk.enabled&&e.code==='Space'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)){e.preventDefault();moveKeys.add('Space');return;}if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&flyCodes.has(e.code)&&(!liveBeach||e.code!=='ShiftLeft')){moveKeys.add(e.code);return;}if(mode==='world'&&worldTool==='stage'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key==='Escape'){worldTool='select';attach();notice('Finished staging.');return;}if(mode==='asset'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
    if(e.key==='Escape'&&$('tool').value==='insert'){setBrush('select');return;}
    if(e.key==='Escape'&&markBrush.pending){markBrush.finish(false);return;}
    if(activePointer===null&&e.code==='KeyV'&&['add','subtract','paint'].includes(activeTool())){const input=$('stroke-mode');input.value=input.value==='stamp'?'smear':'stamp';input.onchange();return;}
@@ -1469,7 +1484,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(walk.enabled){if(!clock.paused)walk.step(dt,moveKeys);}
  else if(moveKeys.size&&!view.dragging)view.stepFly(dt,moveKeys,mode==='world'?view.garden?.land:null);
  if(live&&walk.enabled)$('crosshair').hidden=!!handUI?.active;
- if(handUI?.active){if(clock.paused||mode!=='world')dropSphere();else handUI.draw();}
+ if(handUI?.any&&(clock.paused||mode!=='world'))dropSphere();
+ if(handUI?.any||liveBeach)handUI.draw();
  if(!clock.paused){
  if(test.poolJets&&view.sea&&(!physics||playing)){
   const pulse=Math.floor(sea.time/.43);

@@ -333,7 +333,8 @@ export class StudioPhysics {
     recordLoad(child,force,anchor,torque);b.addForceAtPoint(force,anchor,true);b.addTorque(torque,true);if(parent){force.negate();torque.negate();recordLoad(parent,force,anchor,torque);a.addForceAtPoint(force,anchor,true);a.addTorque(torque,true);}
    }
   }
-  if(this.sphereGrip)advanceGrip(this,dt);
+  if(this.beachHands)this.beachHands.step(advanceGrip,dt);
+  else if(this.sphereGrip)advanceGrip(this,dt);
   if(this.chunks.size)stepChunks(this,dt);
   if(this.pulses.length){this.pulses=this.pulses.filter(f=>f.until>this.time);for(const pulse of this.pulses){const fraction=Math.min(1,(pulse.until-this.time)/dt);this.applyForce({...pulse,force:pulse.force.clone().multiplyScalar(fraction)});}}if(this.drag)this.applyForce(this.drag);
   const loads=prepareLoads(links,this.world.gravity,this._loadRecords??=new Map());

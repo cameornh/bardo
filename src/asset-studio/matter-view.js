@@ -269,8 +269,9 @@ export class MatterView{
   if(sim!==this.state){this.reset();this.state=sim;}
   if(!sim)return;
   this.stepSandSpray(sim);
-  const handful=sim.heldChunk?.handful;
-  if(sim.time-this.last<1/30&&handful===this.lastHandful)return;
+  const handful=sim.heldChunk?.handful,other=sim.beachHands?.parked.heldChunk;
+  if(sim.time-this.last<1/30&&handful===this.lastHandful&&this.otherChunk===other)return;
+  this.otherChunk=other;
   this.lastHandful=handful;this.last=sim.time;
   for(const [id,bed] of sim.matter.beds){
    let mesh=this.beds.get(id);
@@ -299,6 +300,7 @@ export class MatterView{
    surfaces.set('damp-sand:'+island.id,island);
   }
   if(handful)surfaces.set('handful:'+sim.heldChunk.key,handful);
+  if(other?.handful)surfaces.set('handful:'+other.key,other.handful);
   for(const [key,mesh] of this.meshes)if(!surfaces.has(key)){
    mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();this.meshes.delete(key);
   }
@@ -321,7 +323,8 @@ export class MatterView{
    }
    // Held parcels are rigid in local space. Extract the same Gaussian
    // union as a released island once, then only update its pose.
-   if(g===handful&&mesh.localCenter){
+   const carried=g===handful||g===other?.handful;
+   if(carried&&mesh.localCenter){
     mesh.quaternion.copy(g.body.rotation());
     mesh.position.copy(mesh.localCenter).applyQuaternion(mesh.quaternion).add(g.body.translation());
     continue;
@@ -344,7 +347,7 @@ export class MatterView{
    mesh.eyeX=bed?.ex;mesh.eyeZ=bed?.ez;
    // Distant edits and camera motion invalidate the global stamp. Compare
    // local heights to the last extraction so gradual changes accumulate.
-   if(damp&&bed&&g!==handful){
+   if(damp&&bed&&!carried){
     const probes=mesh.bedProbes??=[];
     if(reuse&&probes.every(({x,z,h})=>Math.abs(bed.height(x,z)-h)<.002))continue;
     probes.length=0;
@@ -381,7 +384,7 @@ export class MatterView{
       }
      }
    }
-   if(g===handful){
+   if(carried){
     mesh.localCenter=center;
     mesh.quaternion.copy(g.body.rotation());
     mesh.position.copy(center).applyQuaternion(mesh.quaternion).add(g.body.translation());

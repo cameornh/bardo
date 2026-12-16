@@ -62,6 +62,7 @@ export class XpbdRod {
       this.grab.lambda??=v();this.grab.lambda.set(0,0,0);
     }
     this.handGrip?.lambda.set(0,0,0);
+    this.otherHandGrip?.lambda.set(0,0,0);
     const atten=Math.exp(-this.damping*dt);
     for(let i=0;i<this.p.length;i++){
       this.prev[i].copy(this.p[i]);
@@ -234,7 +235,7 @@ export class RodWorld {
       for(const r of this.rods)r.begin(step,this.gravity);
       const rods=[...this.rods];
       for(let k=0;k<this.iterations;k++){
-        for(const r of rods){r.solve(step,!!(k%2));if(r.ties)r.solveTies(step);if(r.grab)r.solveGrab(step);if(r.handGrip)r.solveGrab(step,r.handGrip);if(r.tension)r.limitExtension();r.refreshBounds();}
+        for(const r of rods){r.solve(step,!!(k%2));if(r.ties)r.solveTies(step);if(r.grab)r.solveGrab(step);if(r.handGrip)r.solveGrab(step,r.handGrip);if(r.otherHandGrip)r.solveGrab(step,r.otherHandGrip);if(r.tension)r.limitExtension();r.refreshBounds();}
         for(const r of rods)if(r.selfContact){
           for(let i=2;i<r.edges.length;i++)for(let j=0;j<i-1;j++){
             if(r.arc[i]-r.arc[j+1]<=r.edges[i].r+r.edges[j].r)continue;
@@ -249,7 +250,7 @@ export class RodWorld {
           if(rb.endRadius>rb.edges.at(-1).r)for(let i=0;i<ra.edges.length;i++)contact(rb,rb.edges.length-1,ra,i,this,true);
         }
         if(this.rigidContacts)for(const r of rods){
-          if(k===0||k===this.iterations-1||r.grab||r.handGrip)this.rigidContacts.project(r,step,k===0);
+          if(k===0||k===this.iterations-1||r.grab||r.handGrip||r.otherHandGrip)this.rigidContacts.project(r,step,k===0);
         }
         if(k===this.iterations-1)for(const r of rods)if(r.tension)r.limitExtension();
         if(this.floor&&k===this.iterations-1)for(const r of rods)for(let i=0;i<r.p.length;i++){

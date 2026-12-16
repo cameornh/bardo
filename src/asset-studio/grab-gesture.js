@@ -16,25 +16,78 @@ export function grabStartsInLiquid(view,sim){
 }
 
 // A disk through the middle of the selection volume shares the scene depth buffer.
-export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,setRadius,acquire,release}){
+export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,setRadius,acquire,release,dual=false,select}){
  const canvas=view.canvas,doc=canvas.ownerDocument,win=doc.defaultView;
  const scene=new Scene(),material=new MeshBasicMaterial({color:0xbfc3c6,transparent:true,opacity:.52,depthWrite:false,toneMapped:false});
  const disk=new Mesh(new CircleGeometry(1,96),material);
  scene.add(disk);view.handIndicator=scene;scene.visible=false;
  let hand=null,id=null,rightDown=false,pending=null,replaying=false;
- const target=new Vector3();
+ const disks=[disk],dots=[],slots=[null,null],target=new Vector3();
+ let index=0,shift=false;
+ if(dual){
+  disks.push(new Mesh(disk.geometry,material.clone()));scene.add(disks[1]);
+  for(let i=0;i<2;i++){
+   const dot=new Mesh(disk.geometry,new MeshBasicMaterial({color:0xffffff,toneMapped:false,transparent:true,depthWrite:false}));
+   // Test a held point at the near face of its own grip. Otherwise
+   // the held Gaussian surface can hide the white center completely.
+   // Keep the world point (and the large disk's depth) unchanged.
+   const bias=dot.userData.bias={value:0};
+   dot.material.onBeforeCompile=shader=>{
+    shader.uniforms.handSkin=bias;
+    shader.vertexShader='uniform float handSkin;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+     #include <project_vertex>
+     vec4 surface=projectionMatrix*vec4(mvPosition.xy,mvPosition.z+handSkin,1.);
+     gl_Position.z=surface.z*gl_Position.w/surface.w;`);
+   };
+   dot.renderOrder=10;dots.push(dot);scene.add(dot);
+  }
+ }
+ function focus(next){
+  if(!dual||next===index||pending||hand?.phase==='aim')return;
+  slots[index]=hand;index=next;hand=slots[index];
+  if(hand)hand.parked=true;
+  select(index,hand);draw();
+ }
  function draw(){
-  if(!hand)return;
-  const ray=view.ray(hand,false);
-  ray.at(hand.distance,target);
-  disk.position.copy(target);
-  if(hand.phase==='held')gripDisplayCenter(simulation(),target,hand.radius,disk.position);
-  disk.quaternion.copy(view.camera.quaternion);disk.scale.setScalar(hand.radius);
-  material.color.setHex(hand.phase==='aim'?0xbfc3c6:0xffffff);
-  scene.visible=true;scene.userData.phase=hand.phase;
+  if(!dual&&!hand)return;
+  const camera=view.camera,sim=simulation();
+  scene.visible=dual?enabled():!!hand;
+  scene.userData.phase=hand?.phase;
+  for(let i=0;i<disks.length;i++){
+   const active=i===index,h=active?hand:slots[i],d=disks[i],dot=dots[i];
+   d.visible=!!h;
+   if(h){
+    if(active&&!h.parked)view.ray(h,false).at(h.distance,h.point);
+    target.copy(h.point);d.position.copy(target);
+    if(h.phase==='held')gripDisplayCenter(active?sim:sim?.beachHands?.parked,target,h.radius,d.position);
+    d.quaternion.copy(camera.quaternion);d.scale.setScalar(h.radius);
+    d.material.color.setHex(h.phase==='aim'?0xbfc3c6:0xffffff);
+   }
+   if(dot){
+    // A hand marks its commanded world position. The large disk retains
+    // its resistance-weighted center. Both are tested against scene depth.
+    const p=dot.position;
+    if(h)p.copy(h.point);
+    else{
+     p.set((i===0?.82:-.82)/camera.projectionMatrix.elements[0],-.78/camera.projectionMatrix.elements[5],-1)
+      .multiplyScalar(.55).applyQuaternion(camera.quaternion).add(camera.position);
+    }
+    dot.userData.bias.value=h?Math.min(.32,h.radius+.06,camera.position.distanceTo(p)*.42):0;
+    dot.quaternion.copy(camera.quaternion);
+    dot.scale.setScalar(5.6*camera.position.distanceTo(p)/(Math.max(1,canvas.clientHeight)*camera.projectionMatrix.elements[5]));
+   }
+  }
+ }
+ if(dual){
+  const change=e=>{
+   if(e.code!=='ShiftLeft'||e.repeat)return;
+   shift=e.type==='keydown';focus(+shift);
+  };
+  win.addEventListener('keydown',change,true);win.addEventListener('keyup',change,true);
+  win.addEventListener('blur',()=>{shift=false;focus(0);});
  }
  function clear(){
-  clearTimeout(pending?.timer);pending=null;rightDown=false;const pointer=id;id=null;hand=null;scene.visible=false;
+  clearTimeout(pending?.timer);pending=null;rightDown=false;const pointer=id;id=null;hand=null;slots[index]=null;scene.visible=false;
   if(pointer!=null&&canvas.hasPointerCapture(pointer))canvas.releasePointerCapture(pointer);
  }
  function aimPending(){
@@ -46,14 +99,14 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
   if(hand?.phase!=='aim'||e.button!==0)return;
   stop(e);id=null;
   hand.phase='held';draw();
-  acquire(hand,view.ray(hand,false).at(hand.distance,new Vector3()));
+  acquire(hand,hand.point.clone(),index);focus(+shift);
  };
  function aim(e){
   if(!enabled()){clear();return;}
   const sim=simulation(),ignoreFluids=grabStartsInLiquid(view,sim);
   const r=radius(),sceneDepth=view.pick(e,{optimized:true,grab:true,ignoreFluids})?.point.distanceTo(view.camera.position);
   const limit=Math.min(handReach,sceneDepth??handReach),depth=fixtureDepth(sim,view.ray(e,false),limit,4/(view.camera.projectionMatrix.elements[5]*canvas.clientHeight),ignoreFluids);
-  hand={clientX:e.clientX,clientY:e.clientY,radius:r,ignoreFluids,distance:clampHandDepth(depth===handReach&&!sceneDepth?2:depth,r),phase:'aim'};
+  hand={point:new Vector3(),clientX:e.clientX,clientY:e.clientY,radius:r,ignoreFluids,distance:clampHandDepth(depth===handReach&&!sceneDepth?2:depth,r),phase:'aim'};
   id=e.pointerId;
   if(!doc.pointerLockElement)canvas.setPointerCapture(id);
   draw();
@@ -92,7 +145,7 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
   if(e.button===2&&e.buttons&2&&pending)aimPending();
   if(pending&&Math.hypot(e.clientX-pending.event.clientX,e.clientY-pending.event.clientY)>5)replayTool();
   if(!hand)return;
-  hand.clientX=e.clientX;hand.clientY=e.clientY;
+  hand.parked=false;hand.clientX=e.clientX;hand.clientY=e.clientY;
   if(hand.phase==='aim'){
    if(e.button===2&&(e.buttons&2)){stop(e);cycle();}
    if(!(e.buttons&2))rightDown=false;
@@ -103,7 +156,17 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
   if(pending)aimPending();
   if(!hand)return;
   stop(e);const px=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
-  hand.distance=clampHandDepth(hand.distance*Math.exp(Math.max(-1,Math.min(1,px*.0016))),hand.radius);
+  if(dual&&hand.phase==='held'&&e.altKey&&simulation()?.sphereGrip&&view.garden?.props?.hand?.some(item=>item.st.wood)){
+   const grip=simulation().sphereGrip;
+   grip.tilt=Math.max(-1.45,Math.min(1.45,(grip.tilt??0)+px*.004));
+   return;
+  }
+  const scale=Math.exp(Math.max(-1,Math.min(1,px*.0016)));
+  if(hand.parked){
+   const eye=view.camera.position;
+   hand.distance=clampHandDepth(eye.distanceTo(hand.point)*scale,hand.radius);
+   hand.point.sub(eye).setLength(hand.distance).add(eye);
+  }else hand.distance=clampHandDepth(hand.distance*scale,hand.radius);
   draw();
  },{capture:true,passive:false});
  function cancel(){if(hand||pending){clear();release();}}
@@ -111,5 +174,5 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
  canvas.addEventListener('lostpointercapture',e=>{if(id===e.pointerId)cancel();});
  win.addEventListener('keydown',e=>{if(e.key==='Escape')cancel();});
  win.addEventListener('blur',cancel);
- return {draw,clear,get active(){return !!hand;}};
+ return {draw,clear,reset(){clear();slots.fill(null);},get active(){return !!hand;},get any(){return !!(hand||slots[1-index]);},get index(){return index;}};
 }

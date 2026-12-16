@@ -200,7 +200,7 @@ export class ReedStand{
   const asset=this.assets[site.variant];if(!instancedReed(asset))return;
   if(this.active.size>=MAX_ACTIVE_CROWNS){
    const candidates=[...this.active.values()].filter(s=>!s.fieldActive&&s.records.every(r=>
-    (!sim.shore||!sim.sphereGrip?.items.some(i=>i.record===r))&&r.key!==sim.drag?.key&&!sim.pulses.some(f=>f.key===r.key)&&!sim.paintedHinges.parts.get(r.key)?.some(h=>h.cursorForce)));
+    (!sim.shore||(!sim.sphereGrip?.items.some(i=>i.record===r)&&!sim.beachHands?.parked.sphereGrip?.items.some(i=>i.record===r)))&&r.key!==sim.drag?.key&&!sim.pulses.some(f=>f.key===r.key)&&!sim.paintedHinges.parts.get(r.key)?.some(h=>h.cursorForce)));
    const stale=candidates.filter(s=>direct||sim.time-s.last>2).sort((a,b)=>a.last-b.last)[0];
    if(!stale)return;
    this.release(stale);

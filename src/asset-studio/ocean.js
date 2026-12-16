@@ -430,14 +430,16 @@ export class WindSea {
   }
   this.whitewater.advance(this,dt);
   this.ripples=this.ripples.filter(p=>p.scoop?p.volume>1e-8&&scoopProfile(p,this.time).depth>.0002:this.time-p.t<3);
-  if(this.held){
-   const relax=1-Math.exp(-12*dt),g=this.grip;
+  const relaxHeld=hand=>{
+   if(!hand?.held)return;
+   const relax=1-Math.exp(-12*dt),g=hand.grip;
    for(const axis of ['vx','vy','vz'])g[axis]*=1-relax;
-   for(const {drop,offset} of this.held){
+   for(const {drop,offset} of hand.held){
     const from={x:drop.x,y:drop.y,z:drop.z};
     drop.x+=(g.x+offset[0]-drop.x)*relax;drop.y+=(g.y+offset[1]-drop.y)*relax;drop.z+=(g.z+offset[2]-drop.z)*relax;collide?.(drop,from);
    }
-  }
+  };
+  relaxHeld(this);relaxHeld(this.parkedHand);
   for(let i=this.drops.length-1;i>=0;i--){
    const d=this.drops[i];
    if(d.held)continue;
