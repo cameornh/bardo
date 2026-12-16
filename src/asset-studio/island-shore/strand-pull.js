@@ -286,6 +286,10 @@ export function strandGrip(props,sim,point,radius,sizeOf){
     if(tension>.9+st.g.mass*5&&delta.length()>.036&&grip.target.distanceTo(c.position)>.39&&
        tear(props,item,grip,c,farEnd(st,c.position,item.radius)??item.end))item.end=null;
    }
+   if(item.swing&&!item.st.span&&!item.st.locked){
+    if(grip.rotation&&grip.appliedTilt!==0)item.swing.speed=0;
+    else item.swing.dt=dt;
+   }
   }
   for(let j=links.length-1;j>=0;j--){
    const link=links[j],{other:s,v,travel}=link;

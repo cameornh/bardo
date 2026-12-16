@@ -43,7 +43,7 @@ export function overlapsLobe(e,p,r,size=1){
 
 // Sample the lower envelope of perpendicular slices along each wood
 // segment. Include the exact lowest point, even on a tilted or forked log.
-export function woodClearance(st,height,dx=0,dy=0,dz=0){
+export function woodClearance(st,height,dx=0,dy=0,dz=0,contact){
  let clearance=Infinity;
  for(const i of st.g.indices){
   const e=st.tile.ellipsoids[i],cross=Math.hypot(e.by,e.ny);
@@ -54,7 +54,11 @@ export function woodClearance(st,height,dx=0,dy=0,dz=0){
    const x=e.cx+dx+t*e.ax-w*(e.bx*e.by+e.nx*e.ny);
    const z=e.cz+dz+t*e.az-w*(e.bz*e.by+e.nz*e.ny);
    const y=e.cy+dy+t*e.ay-w*cross*cross;
-   clearance=Math.min(clearance,y-height(x,z));
+   const gap=y-height(x,z);
+   if(gap<clearance){
+    clearance=gap;
+    if(contact)contact.set(x,y,z);
+   }
   }
  }
  return clearance;

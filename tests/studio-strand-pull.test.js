@@ -14,6 +14,7 @@ import {seedLibrary} from '../src/asset-studio/model.js';
 import {ShoreCoupling} from '../src/asset-studio/island-shore/coupling.js';
 import {BeachHands} from '../src/asset-studio/island-shore/hands.js';
 import {TimberSwash} from '../src/asset-studio/island-shore/timber-swash.js';
+import {woodClearance} from '../src/asset-studio/island-shore/prop-contact.js';
 import {RollingStones} from '../src/asset-studio/island-shore/stones.js';
 import {grabBulkMaterials} from '../src/asset-studio/bulk-grip.js';
 import {moveChunk,releaseChunk} from '../src/asset-studio/ground-interaction.js';
@@ -35,18 +36,22 @@ function specimen(wrack=false){
  else add(0,0,.85,.075,4.2);
  return tile;
 }
-function setup(t,wrack,bed){
+function setup(t,wrack,bed,gripX=.68){
  const land={height:()=>0,seed:1};
  const sim={world:{gravity:new Vector3(0,-9.81,0)},shore:{},matter:{groundHeight:(_,x,z)=>bed(x,z),parts:new Map()}};
  const props=new CoastalPropsView({scene:new Scene(),uniforms:{},islandShore:{},activePhysics:sim},'');
  t.after(()=>props.dispose());
  const tile=specimen(wrack);
  props.tiles.set('0,0',tile);props.land=land;
- const hand=new Vector3(wrack?.28:.68,wrack?.052:.075,0);
+ const hand=new Vector3(wrack?.28:gripX,wrack?.052:.075,0);
  const grip=sim.sphereGrip={target:hand.clone(),forceLimit:1650,bounded:true,items:[],packets:[],soft:[],mass:0};
  const n=props.beginGrab(hand,.035);assert.equal(n,1);
  grip.mass=props.hand[0].st.g.mass;
  grip.carrier={position:hand.clone(),velocity:new Vector3(),move:p=>props.moveGrab(p)};
+ if(!wrack)grip.carrier.floor=p=>{
+  const {st,offset}=props.hand[0];
+  return props.woodFloor(st,p,offset,sim);
+ };
  const step=(y,n=1)=>{grip.target.y=hand.y+y;for(let i=0;i<n;i++)advancePhysicalGrip(sim,1/90);};
  return {tile,props,grip,step,hand};
 }
@@ -72,6 +77,48 @@ test('the buried end holds under a light pull, then breaks under sustained bendi
 test('the same lift carries a free log intact',t=>{
  const {tile,step}=setup(t,false,()=>0);step(1.8,36);
  assert.equal(tile.groups.length,1);assert.ok(tile.ellipsoids[0].cy>1);
+});
+test('gravity swings either free end down about the selected point and a balanced log stays level',t=>{
+ for(const x of [-.68,0,.68]){
+  const {grip,tile,step}=setup(t,false,()=>0,x),e=tile.ellipsoids[0];
+  const anchor=()=>new Vector3(e.cx,e.cy,e.cz).addScaledVector(new Vector3(e.ax,e.ay,e.az),x/.85);
+  step(2,12);
+  assert.ok(Math.abs(e.ay)<.18&&anchor().distanceTo(grip.carrier.position)<1e-6);
+  step(2,320);
+  assert.ok(anchor().distanceTo(grip.carrier.position)<1e-6);
+  assert.ok(Math.abs(e.ay-.85*Math.sign(x))<.002);
+  assert.ok(Math.abs(grip.carrier.position.y-e.cy-Math.abs(x))<.002);
+ }
+});
+test('the held end can come back down while the far end slides on the bed',t=>{
+ const {grip,tile,step,props}=setup(t,false,()=>0);
+ const st=props.hand[0].st;
+ step(2,300);
+ for(let i=1;i<=150;i++){
+  step(2-i*.013);
+  assert.ok(woodClearance(st,()=>0)>-.0001);
+ }
+ step(.05,80);
+ assert.ok(grip.carrier.position.y<.13&&Math.abs(tile.ellipsoids[0].ay)<.08);
+ step(-.2,120);
+ const y=grip.carrier.position.y;
+ for(let i=0;i<90;i++){
+  step(-.2);
+  assert.ok(Math.abs(grip.carrier.position.y-y)<.001&&woodClearance(st,()=>0)>-.0001);
+ }
+});
+test('the swing follows world gravity and a deliberate wrist turn braces the current pose',t=>{
+ const {props,tile,step,grip}=setup(t,false,()=>0),e=tile.ellipsoids[0];
+ const gravity=props.view.activePhysics.world.gravity;
+ gravity.y=0;step(2,120);
+ assert.ok(Math.abs(e.ay)<1e-6);
+ gravity.y=-9.81;step(2,28);
+ const angle=Math.atan2(e.ay,e.ax);
+ assert.ok(angle>.25&&angle<.8);
+ grip.tilt=.3;step(2,100);
+ assert.ok(Math.abs(Math.atan2(e.ay,e.ax)-angle-.3)<.001);
+ grip.tilt=0;step(2,300);
+ assert.ok(e.ay>.849);
 });
 test('overlapping wrack shares gentle swash and parts under a strong differential current',()=>{
  const {groups}=specimen(true),[a,b]=groups,land={height:()=>0};
@@ -204,11 +251,14 @@ function opposite(t){
  const setupA=setup(t,false,()=>0),{props,grip:a,step}=setupA;
  const sim=props.view.activePhysics,hands=new BeachHands(sim,{props},null);
  step(.45,120);
- const b={...a,target:new Vector3(-.68,a.carrier.position.y,0),carrier:null};
+ // Reach the actual hanging end, then use the second hand to level it.
+ const e=setupA.tile.ellipsoids[0];
+ const b={...a,target:new Vector3(e.cx,e.cy,e.cz).addScaledVector(new Vector3(e.ax,e.ay,e.az),-.8),carrier:null};
  hands.select(1);sim.sphereGrip=b;
  assert.equal(props.beginGrab(b.target,.035),1);
  b.carrier={position:b.target.clone(),velocity:new Vector3(),move:p=>props.moveGrab(p)};
  const both=n=>{for(let i=0;i<n;i++)hands.step(advancePhysicalGrip,1/90);};
+ b.target.set(-.68,a.carrier.position.y,0);both(90);
  return {...setupA,hands,a,b,both};
 }
 test('two grips tilt a shared log around the parked hand and either one can let go',t=>{
@@ -222,6 +272,15 @@ test('two grips tilt a shared log around the parked hand and either one can let 
  props.endGrab();hands.sim.sphereGrip=null;both(5);
  assert.ok(tile.groups[0].manual.held);
  hands.select(1);props.endGrab();assert.ok(!tile.groups[0].manual.held);
+});
+test('letting go of one end restores gravity at the remaining grip without a pose jump',t=>{
+ const {a,b,both,props,hands,tile}=opposite(t),e=tile.ellipsoids[0];
+ a.target.y=b.target.y=2;both(120);
+ assert.ok(Math.abs(e.ay)<.001);
+ props.endGrab();hands.sim.sphereGrip=null;both(1);
+ assert.ok(Math.abs(e.ay)<.01);
+ both(300);
+ assert.ok(e.ay>.849&&Math.abs(e.cy+.68-a.carrier.position.y)<.002);
 });
 test('sustained opposed pulls split the log with each hand retaining its own piece',t=>{
  const {a,b,both,tile,hands,props}=opposite(t);
@@ -285,7 +344,8 @@ test('a resting sand load follows the material frame, then slides off tilted woo
  for(let i=0;i<160;i++)sim.step();
  assert.ok(packets.every(p=>p.resting&&p.strandId===st.key));
  props.tiles.set('0,0',tile);
- const point=new Vector3(x+.33,bed+.19,z);
+ // Lift at the balance point so the sand stays on until the wrist turns.
+ const point=new Vector3(x,bed+.19,z);
  physicalGrip(sim,point,.05);
  assert.equal(props.beginGrab(point,.05),1);
  assert.ok(!st.locked);

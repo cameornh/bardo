@@ -1,6 +1,7 @@
 import {Euler,Quaternion,Vector3} from 'three';
 import {pinch,drapeWrack} from './wrack-drape.js';
 import {woodClearance} from './prop-contact.js';
+import {timberSwing,swingFloor} from './timber-swing.js';
 
 const angles=new Euler(0,0,0,'YZX');
 export const orientation=st=>new Quaternion().setFromEuler(angles.set(st.pitch,st.yaw??0,st.roll,'YZX'));
@@ -26,6 +27,7 @@ function latch(item,point){
  }
  item.local=point.clone().sub(pivot).applyQuaternion(item.rest.clone().invert());
  if(st.wood){
+  item.swing=timberSwing(st,point,item.rest);
   const e=st.tile.ellipsoids[st.g.indices[0]];
   if(Math.hypot(e.ax,e.az)>.001)grip.tiltAxis??=new Vector3(-e.az,0,e.ax).normalize();
  }
@@ -78,16 +80,44 @@ export function opposed(st,dt){
 }
 function eCenter(e){return new Vector3(e.cx,e.cy,e.cz);}
 function wristPose(item){
- const {grip,baseline,rest}=item;
+ const {grip,baseline}=item;
+ const rest=item.swing?.rot??item.rest;
  if(!grip.rotation)return rest;
  const rot=grip.rotation.clone();
  if(baseline)rot.multiply(baseline);
  return rot.multiply(rest);
 }
+function placeGroup(st,rot,pos){
+ angles.setFromQuaternion(rot,'YZX');
+ st.pitch=angles.x;st.yaw=angles.y;st.roll=angles.z;
+ st.dx=pos.x-st.g.x;st.dy=pos.y-st.g.baseH;st.dz=pos.z-st.g.z;
+}
+const origin=new Vector3();
+// The carrier needs the floor at the new angle before it clamps the hand.
+// Consume exactly one physics step, even when a grip also moves other props.
+export function heldTimberFloor(props,item,point,sim){
+ return swingFloor(item,point,sim,rot=>{
+  placeGroup(item.st,rot,origin.copy(item.local).applyQuaternion(rot).negate().add(point));
+  props._applyGroupTransform(item.st);
+ });
+}
 export function poseHeld(props,item,point){
  const {st,grip}=item,sim=props.view.activePhysics;
  if(!grip||!st.handles?.size)return false;
  if(st.span&&item!==st.span.b)return true;
+ if(item.swing&&!st.span){
+  // Direct physics callers may omit the carrier's floor callback.
+  if(item.swing.dt)point.y=Math.max(point.y,heldTimberFloor(props,item,point,sim));
+  // The floor pass placed every branch. Only repeat the transform if
+  // the carrier was subsequently raised, e.g. by another held object.
+  const y=item.swing.posedY;
+  item.swing.posedY=undefined;
+  if(y===point.y){
+   item.offset.copy(center(st)).sub(point);
+   props.signature=undefined;
+   return true;
+  }
+ }
  let pivot=point,local=item.local,rot=wristPose(item);
  if(st.span){
   const {a,b,length,rest}=st.span;
@@ -122,9 +152,7 @@ export function poseHeld(props,item,point){
    pos.sub(item.lobe.clone().applyQuaternion(rot));
   }
  }
- angles.setFromQuaternion(rot,'YZX');
- st.pitch=angles.x;st.yaw=angles.y;st.roll=angles.z;
- st.dx=pos.x-st.g.x;st.dy=pos.y-st.g.baseH;st.dz=pos.z-st.g.z;
+ placeGroup(st,rot,pos);
  if(st.drape){
   drapeWrack(st,sim,grip.dt??1/90);
  }else{

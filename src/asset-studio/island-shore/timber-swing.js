@@ -1,0 +1,78 @@
+import {Quaternion,Vector3} from 'three';
+import {woodClearance} from './prop-contact.js';
+import {solidBed} from './structure.js';
+
+const arm=new Vector3(),v=new Vector3(),contact=new Vector3();
+const volume=e=>Math.hypot(e.ax,e.ay,e.az)*Math.hypot(e.bx,e.by,e.bz)*Math.hypot(e.nx,e.ny,e.nz);
+
+// Measure the posed branches once at latch, including after a cut or a
+// hand-off. The authoring pivot is often well away from the mass centre.
+export function timberSwing(st,point,rest){
+ const axis=new Vector3();
+ let total=0;
+ for(const i of st.g.indices){
+  const e=st.tile.ellipsoids[i],w=volume(e);
+  axis.addScaledVector(v.set(e.cx,e.cy,e.cz).sub(point),w);
+  total+=w;
+ }
+ if(!total)return null;
+ axis.divideScalar(total);
+ const reach=axis.length(),horizontal=Math.hypot(axis.x,axis.z);
+ if(horizontal<1e-6)return null;
+ const down=Math.atan2(horizontal,-axis.y);
+ axis.set(axis.z,0,-axis.x).normalize();
+ // Project the parallel-axis term and the solid ellipsoid's own moment
+ // onto the swing axis. Both inertia and gravity torque scale with mass.
+ const radial2=vec=>vec.lengthSq()-vec.dot(axis)**2;
+ let inertia=0;
+ for(const i of st.g.indices){
+  const e=st.tile.ellipsoids[i];
+  const r2=radial2(v.set(e.cx,e.cy,e.cz).sub(point));
+  const shape=radial2(v.set(e.ax,e.ay,e.az))+radial2(v.set(e.bx,e.by,e.bz))+radial2(v.set(e.nx,e.ny,e.nz));
+  inertia+=volume(e)*(r2+shape/5);
+ }
+ return {axis,down,lever:reach/Math.max(.0001,inertia/total),angle:0,speed:0,dt:0,rot:rest.clone()};
+}
+
+// A single unconstrained grip is a physical pendulum in the vertical
+// plane through the centre of mass. A second grip or wrist turn braces it.
+export function swingFloor(item,point,sim,place){
+ const {st,swing:s,rest}=item;
+ const k=-sim.world.gravity.y*s.lever;
+ const damping=1.12*Math.sqrt(Math.abs(k));
+ const steps=Math.max(1,Math.ceil(s.dt*Math.sqrt(Math.abs(k))*6)),h=s.dt/steps;
+ s.dt=0;
+ for(let i=0;i<steps;i++){
+  s.speed=(s.speed+h*k*Math.sin(s.down-s.angle))/(1+h*damping);
+  s.angle+=h*s.speed;
+ }
+ const bed=(x,z)=>solidBed(sim.sandTerrain,x,z,sim.matter.groundHeight(sim,x,z));
+ // Raising or lowering the hand can leave the far end sliding along
+ // the bed. Rotate the lowest sample out of the sand about the grip
+ // before asking the carrier to lift anything. Recheck on uneven ground.
+ let gap=-Infinity,best=s.angle,low=-Infinity,high=Infinity;
+ const pose=()=>place(s.rot.setFromAxisAngle(s.axis,s.angle).multiply(rest));
+ for(let i=0;i<5;i++){
+  pose();
+  const clearance=woodClearance(st,bed,0,0,0,contact);
+  if(clearance>gap){gap=clearance;best=s.angle;}
+  if(clearance>=-.00005||i===4)break;
+  arm.copy(contact).sub(point);
+  const slope=s.axis.z*arm.x-s.axis.x*arm.z;
+  const radius=Math.hypot(slope,arm.y);
+  if(radius<.001||arm.y-clearance>=radius)break;
+  const turn=Math.asin((arm.y-clearance)/radius)-Math.atan2(arm.y,Math.abs(slope));
+  const correction=(slope>0?1:-1)*Math.min(.35,turn);
+  if(s.speed*correction<0)s.speed=0;
+  // Contacts on opposite sides of the grip can demand incompatible
+  // angles. Bracket them and let the hand carry the remaining error.
+  if(slope>0)low=s.angle;else high=s.angle;
+  const next=s.angle+correction;
+  if(next===s.angle)break;
+  s.angle=next>low&&next<high?next:(low+high)/2;
+ }
+ if(best!==s.angle){s.angle=best;pose();}
+ s.posedY=point.y;
+ // Tiny projection residuals must not cancel the hand's downward velocity.
+ return gap<-.00005?point.y-gap:-Infinity;
+}
