@@ -1,17 +1,17 @@
 import {layWall} from './shore-wall-fixture.js';
 import {startStudioApp} from '../src/asset-studio/main.js';
 import {StudioView} from '../src/asset-studio/view.js';
-import {waterline} from '../src/asset-studio/shore-trial/index.js';
+import {waterline} from '../src/asset-studio/island-shore/index.js';
 import {INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../src/asset-studio/coastal-climate.js';
 
 import * as T from 'three';
-import {PoolView,poolField} from '../src/asset-studio/shore-trial/pool-view.js';
+import {PoolView,poolField} from '../src/asset-studio/island-shore/pool-view.js';
 import {physicalGrip} from '../src/asset-studio/physical-hand.js';
 import {grabBulkMaterials} from '../src/asset-studio/bulk-grip.js';
 import {heldMass} from '../src/asset-studio/sound-work.js';
 import {moveChunk,releaseChunk} from '../src/asset-studio/ground-interaction.js';
 import {dropBodies} from '../src/asset-studio/sphere-grip.js';
-import {Pools,project} from '../src/asset-studio/shore-trial/pools.js';
+import {Pools,project} from '../src/asset-studio/island-shore/pools.js';
 
 // Compare the exact GLSL used by the displaced ocean mesh against the
 // CPU sampler across a negative coordinate, half-cells and an open face.
@@ -45,7 +45,7 @@ function compareSurface(renderer){
 const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 document.getElementById('start').onclick=async function(){
  this.disabled=true;
- if(!location.search.includes('test=wetland-shore')){location.search='?test=wetland-shore';return;}
+ if(new URLSearchParams(location.search).get('test')!=='wetland'){location.search='?test=wetland';return;}
  const draw=StudioView.prototype.draw;
  const report=document.getElementById('results'),write=s=>report.textContent+=s+'\n';
  let view;
@@ -53,7 +53,7 @@ document.getElementById('start').onclick=async function(){
   StudioView.prototype.draw=function(){view=this;};
   await startStudioApp();document.body.prepend(report);
   for(let i=0;i<120&&!view;i++)await frame();
-  const {camera,garden,sea,renderer,shoreTrial}=view,land=garden.land;
+  const {camera,garden,sea,renderer,islandShore}=view,land=garden.land;
   const pose=(position,target)=>{
    camera.position.set(...position);view.controls.target.set(...target);view.controls.update();
   };
@@ -63,7 +63,10 @@ document.getElementById('start').onclick=async function(){
    image.src=renderer.domElement.toDataURL();image.alt=caption.textContent=label;
    figure.append(image,caption);document.body.append(figure);
   };
-  write(shoreTrial.film.label);
+  const menu=document.getElementById('studio-test');
+  if(!islandShore||menu.value!=='wetland'||[...menu.options].filter(o=>o.text.includes('Shell Island Beach')).length!==1)
+   throw Error('Expected one live Shell Island Beach');
+  write(islandShore.film.label);
   const error=compareSurface(renderer);
   write('Pool projection max error (16-bit readback) '+error.toFixed(6)+' m');
   if(error>.001)throw Error('Pool surface diverged');
@@ -182,17 +185,29 @@ document.getElementById('start').onclick=async function(){
   step(95);
   pose([sand.x+1.25,sand.y+.94,sand.z+1.34],sand.toArray());
   photo('Settled sand and wave contact');
-  write('Pool upload '+(shoreTrial.local.active.value?shoreTrial.local.tex.image.data.byteLength:0)+' bytes · '+(shoreTrial.local.linear?'linear':'manual')+' sampling');
+  write('Pool upload '+(islandShore.local.active.value?islandShore.local.tex.image.data.byteLength:0)+' bytes · '+(islandShore.local.linear?'linear':'manual')+' sampling');
   const fauna=garden.fauna;
-  const actor=fauna.sim.agents.find(a=>a.emerged&&a.visibility>.15&&a.alive!==false&&a.len>.04&&!a.sessile);
+  const active=fauna.sim.agents.filter(a=>a.emerged&&a.visibility>.15&&a.alive!==false&&a.len>.04&&!a.sessile);
+  const actor=active.find(a=>a.speciesId==='ghost-crab')??active[0];
   if(!actor)throw Error('No active animal to check');
   const handPoint=new T.Vector3(actor.x,actor.y,actor.z);
   fauna.beginGrab(handPoint,.05);
   const grip={mass:1},coupling=view.activePhysics.shore,attempt=new T.Vector3(30,0,0);
   coupling.grabAnimals(grip,fauna.hand);
+  if(!grip.struggle)throw Error('No grip for '+actor.speciesId+' · held '+fauna.hand?.length+' · emerged '+actor.emerged+' · size '+actor.len+' · mass '+fauna.hand?.[0]?.mass);
   grip.struggle(attempt,{velocity:new T.Vector3()},1/120);
   fauna.moveGrab(handPoint);
   const opposed=attempt.x<30&&actor.carried&&actor.fear===1;
+  const lift=handPoint.clone();
+  lift.y=Math.max(actor.y+.8,sea.seaLevel+1.25);
+  fauna.moveGrab(lift);
+  const reach=Math.max(.14,actor.len*2.2);
+  pose([actor.x+reach,actor.y+reach*.6,actor.z+reach*1.5],[actor.x,actor.y,actor.z]);
+  photo('Held '+actor.commonName);
+  const rect=view.canvas.getBoundingClientRect();
+  const hit=view.pick({clientX:rect.left+rect.width*.5,clientY:rect.top+rect.height*.5},{optimized:true,grab:true});
+  if(hit?.animal!==actor)throw Error('Hand ray missed held '+actor.commonName);
+  fauna.moveGrab(handPoint);
   coupling.releaseAnimals();fauna.endGrab();
   if(!opposed||actor.carried||!(actor.vx<0&&actor.alertStage===2))throw Error('Wildlife grip response missing');
   write(actor.commonName+' resisted and fled on release');
@@ -218,7 +233,7 @@ document.getElementById('start').onclick=async function(){
   write('Physics '+view.activePhysics?.time.toFixed(2)+' s · GL '+gl);
   if(gl)throw Error('Renderer error '+gl);
   if(missing)throw Error('All near vegetation missing');
-  if(!change||!view.activePhysics?.shore)throw Error('Missing light response or trial coupling');
+  if(!change||!view.activePhysics?.shore)throw Error('Missing light response or beach coupling');
   write('Complete');
  }catch(e){write(e.stack);}
  finally{

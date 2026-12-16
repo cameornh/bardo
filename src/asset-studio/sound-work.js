@@ -59,6 +59,6 @@ export function heldMass(sim,sea,garden,waterDensity){
  for(const p of sim?.heldDeposit?.packets??[])mass+=p.body.mass();
  for(const {drop} of sea?.held??[])mass+=4*Math.PI/3*drop.r**3*waterDensity;
  for(const {st} of garden?.props?.hand??[])mass+=st.g.mass;
- for(const {animal:a} of garden?.fauna?.hand??[])mass+=600*a.len*(a.width??a.len*.3)*(a.height??a.len*.3);
+ for(const {animal:a,mass:held} of garden?.fauna?.hand??[])mass+=held??600*a.len*(a.width??a.len*.3)*(a.height??a.len*.3);
  return mass;
 }

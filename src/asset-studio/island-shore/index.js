@@ -7,7 +7,7 @@ import {makeTexture} from '../../shoreline/props.js';
 import {createFilm,SURVEY,EXTENT,HZ} from './swash.js';
 import {attachFinish,attachStoneFinish,markStones} from './finish.js';
 import {HeldGrains} from './handful.js';
-import {moundHeight,updateMounds,faunaContact} from './support.js';
+import {updateMounds,faunaContact} from './support.js';
 import {SurfBands} from './bands.js';
 import {EditPatch} from './patch.js';
 
@@ -21,15 +21,15 @@ export function waterline(land,datum){
  return new Vector2(ix*high,iz*high);
 }
 
-export class ShoreTrial{
- constructor(view,select,cpu,trial=false){
-  this.trial=trial;this.refreshStormRoots=refreshStormRoots;
+export class IslandShore{
+ constructor(view,select,cpu){
+  this.refreshStormRoots=refreshStormRoots;
   this.view=view;this.markStones=markStones;this.updateMounds=updateMounds;this.grains=new HeldGrains(view);this.patch=new EditPatch();
   this.film=createFilm(view.renderer,cpu);
   this.bands=new SurfBands();
   this.uniforms={surfBands:{value:this.bands.texture},runupField:{value:null},runupCenter:{value:new Vector2()},
    shoreMinerals:{value:makeTexture()},shoreAmount:{value:1}};
-  if(trial)this.local=new PoolView(this.uniforms,view.renderer);
+  this.local=new PoolView(this.uniforms,view.renderer);
   this.attached=new WeakSet();
   select.prepend(new Option('Swash detail','swash'));
   const label=document.createElement('label'),toggle=document.createElement('input');
@@ -37,11 +37,11 @@ export class ShoreTrial{
   toggle.onchange=()=>{this.uniforms.shoreAmount.value=Number(toggle.checked);};
   label.append(toggle,' Shoreline finish');
   const info=document.createElement('small');
-  info.textContent=(trial?'Interaction pools · CPU · Swash field · ':'Swash field · 16 × 16 m · ')+this.film.label;
+  info.textContent='Interaction pools · CPU · Swash field · '+this.film.label;
   select.closest('label').after(label,info);
  }
  connect(sim){
-  if(!this.trial||!sim.pondSea||!sim.sandTerrain)return;
+  if(!sim.pondSea||!sim.sandTerrain)return;
   sim.shore=new ShoreCoupling(sim);
   sim.shore.props=this.view.garden?.props;
   const land=sim.sandTerrain.base.landscape;
@@ -86,28 +86,26 @@ export class ShoreTrial{
   const {garden,sea,oceanView,sand,activePhysics}=this.view;
   this.locate(garden.land,sea.seaLevel);
   this.bands.update(oceanView.bands);
-  if(this.trial){
-   this.local.update(sea.pools,this.view.camera.position);
-   // Recenter the high-resolution spray/film history on a new disturbance.
-   // Finite pools, erosion and wet deposits persist in world space.
-   const focus=sea.pools?.focus??{x:this.home.x,z:this.home.y};
-   const origin=this.uniforms.runupCenter.value;
-   if(Math.max(Math.abs(focus.x-origin.x),Math.abs(focus.z-origin.y))>5)
-    this.center(garden.land,focus.x,focus.z);
-   const sun=garden.sunCaustics;
-   if(sun.grid&&!this.attached.has(sun.grid.material)){
-    coupleLight(sun.grid.material);this.attached.add(sun.grid.material);
-   }
-   for(const m of [sun.base,sun.crest])if(m&&!this.attached.has(m.material)){
-    coupleMaterial(m.material,this.uniforms);this.attached.add(m.material);
-   }
+  this.local.update(sea.pools,this.view.camera.position);
+  // Recenter the high-resolution spray/film history on a new disturbance.
+  // Finite pools, erosion and wet deposits persist in world space.
+  const focus=sea.pools?.focus??{x:this.home.x,z:this.home.y};
+  const origin=this.uniforms.runupCenter.value;
+  if(Math.max(Math.abs(focus.x-origin.x),Math.abs(focus.z-origin.y))>5)
+   this.center(garden.land,focus.x,focus.z);
+  const sun=garden.sunCaustics;
+  if(sun.grid&&!this.attached.has(sun.grid.material)){
+   coupleLight(sun.grid.material);this.attached.add(sun.grid.material);
+  }
+  for(const m of [sun.base,sun.crest])if(m&&!this.attached.has(m.material)){
+   coupleMaterial(m.material,this.uniforms);this.attached.add(m.material);
   }
   if(garden.fauna.groundContact===garden.props.contact)
    garden.fauna.groundContact=faunaContact(garden.props.contact);
   for(const mat of [garden.terrain,garden.sandPatchTerrain,oceanView.mesh.material,oceanView.breakingGrid.mesh.material]){
    if(this.attached.has(mat))continue;
    attachFinish(mat,this.uniforms,mat!==garden.terrain&&mat!==garden.sandPatchTerrain);
-   if(this.trial)coupleMaterial(mat,this.uniforms);
+   coupleMaterial(mat,this.uniforms);
    this.attached.add(mat);
   }
   for(const mat of [garden.props.renderMat,garden.props.softMaterial]){
@@ -122,7 +120,7 @@ export class ShoreTrial{
   const field=this.film.forcing.image.data,st=activePhysics?.sandTerrain;
   this.survey((k,x,z)=>{
    const floor=this.heights[k]+(sand?.driftHeight(x,z)??0)+(st?.version?st.offset(x,z):0);
-   field[4*k]=this.trial?solidBed(st,x,z,floor):moundHeight(st,x,z,floor);
+   field[4*k]=solidBed(st,x,z,floor);
    field[4*k+1]=sea.height(x,z);
   });
   const steps=reset?1:tick-this.tick;

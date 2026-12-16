@@ -1,4 +1,5 @@
-import {moundHeight} from './shore-trial/support.js';
+import {collectHand} from './island-shore/animal-contact.js';
+import {moundHeight} from './island-shore/support.js';
 import {barrierSpecies,barrierTraits,barrierResidents,terrapinForm} from './barrier-residents.js';
 import {beachTigerBeetle} from './beach-tiger-beetle.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
@@ -923,7 +924,7 @@ export class CoastalFaunaSim {
    if (!rec) continue;
    const outAlong = Math.abs(rec.sectorIdx - centerS) > keepEvictRad;
    const outBand = (rec.band === 'gulf' && !wantGulf && d > 195) || (rec.band === 'bay' && !wantBay && d < 120);
-   if (outAlong || outBand) {
+   if ((outAlong || outBand)&&!this.handSectors?.has(key)) {
     archiveSector(this,key);
     this.loadedSectors.delete(key);
     this.sectorRecords.delete(key);
@@ -1985,6 +1986,7 @@ export class CoastalFaunaSim {
     // a lone returning bird is not hidden behind a departed flockmate.
     const slots = a.guild==='shorebirds' && this.sectorRecords.get(sk)?.habitat?.get(a.speciesId)?.length;
     const rank = slots ? (counts.get(sk)-.7)/slots : a.rank;
+    if(a.carried&&this.handSectors)continue;
     a.emerged = rank <= frac;
     if((isResidentFish(a.guild)||isMollusk(a.guild)||a.guild==='seagrassShrimp'||a.guild==='beachHoppers'||a.guild==='ghostCrabs'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||a.guild==='moleCrabs'||a.guild==='baitfish'||ecology?.hunterBudgets?.[a.guild]||ecology?.seabirdBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
      a.emerged=a.emerged && frac>0 && ecology.foodAt(a.guild==='swimmingCrabs'?a.speciesId:a.guild,a.foodSector)>.02;
@@ -2033,6 +2035,7 @@ export class CoastalFaunaSim {
      if(!group)continue;
      for(let i=0;i<group.length;i++){
       const v=group[i],sk='gulf:'+Math.floor(alongFromWorld(v.x,v.z)/FAUNA_SECTOR_M);
+      if(v.carried)continue;
       v.id??=key+'/'+v.speciesId+'/'+i;
       if(v.presence==null)syncVisitorPresence(v,ecology,0);
       if(v.speciesId==='cownose-ray'||v.speciesId==='spanish-mackerel'||v.speciesId==='brief-squid'){
@@ -3680,7 +3683,7 @@ export class CoastalFaunaView {
   const decisions=clock?.decisions;
   const calls=this.view.birdCalls;
   calls?.sample();
-  if(decisions?.ready&&pos){
+  if(decisions?.ready&&pos&&!this.hand?.length){
    // A worker may publish several poses together. Interpolate each new pose
    // once. Reuse the uploaded instances while waiting for the next one.
    const now=performance.now();
@@ -3738,12 +3741,21 @@ export class CoastalFaunaView {
   this.mesh.material = this.material;
  }
 
- beginGrab(point,radius){
+ beginGrab(point,radius,aimed){
   // Use the published positions being aimed at. Only a possible
   // capture requires a synchronous handoff from the decision worker.
-  if(this.view?.shoreTrial?.trial&&!this.hand?.length&&!this.sim.agents.some(a=>
-   a.emerged&&a.visibility>=.15&&a.alive!==false&&
-   (a.x-point.x)**2+(a.y-point.y)**2+(a.z-point.z)**2<=(radius+Math.max(.06,a.len,a.width))**2))return 0;
+  if(this.view?.islandShore){
+   this.endGrab();
+   const hand=[];
+   collectHand(this.sim,point,radius,hand,aimed);
+   if(!hand.length)return 0;
+   // Reserve the visible contacts before replaying unpublished worker ticks.
+   // Otherwise a fast swimmer can leave the hand during the handoff itself.
+   this.hand=hand;
+   this.sim.handSectors=new Set(hand.map(item=>item.sector));
+   this.sim.beforeWorldEdit?.('grab');
+   return hand.length;
+  }
   this.sim.beforeWorldEdit?.('grab');this.endGrab();this.hand=[];
   for(const animal of this.sim.agents){
    if(!animal.emerged||animal.visibility<.15||animal.alive===false)continue;
@@ -3754,12 +3766,18 @@ export class CoastalFaunaView {
   return this.hand.length;
  }
  moveGrab(point){
-  for(const {animal,offset} of this.hand??[]){
+  for(const item of this.hand??[]){
+   const {animal,offset}=item;
    animal.x=point.x+offset.x;animal.y=point.y+offset.y;animal.z=point.z+offset.z;
+   item.pose?.();
   }
  }
  endGrab(){
-  for(const {animal} of this.hand??[]){animal.carried=false;animal.forageX=animal.x;animal.forageZ=animal.z;}
+  for(const {animal} of this.hand??[]){
+   animal.carried=false;animal.forageX=animal.x;animal.forageZ=animal.z;
+   if(animal.kind&&this.sim.land)animal.bed=this.sim.land.height(animal.x,animal.z);
+  }
+  if(this.sim.handSectors){this.sim.handSectors=null;this.sim._lastStreamKey=null;}
   this.hand=null;
  }
  pick(ray, nearest) {

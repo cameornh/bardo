@@ -6,6 +6,10 @@
 
 **Item 14 is active.** The [transfer checks](TRANSFERS.md) now cover bee provisioning and spider catches through emergence, death, recycling and export, alongside crickets and coneheads. Next, reconcile beach mouse broods with coachwhip catches across occupied and unvisited stretches, including saves. Continue the seed germination work in item 18 and the seagrass experiment in item 16.
 
+### Wildlife handling · December 16, 2026
+
+The [live hand](../../src/asset-studio/island-shore/animal-contact.js) reserves the displayed contacts before the worker replays outstanding ticks. It holds the source sectors and updates world-space joints with the moving grip. The [pickup tests](../../tests/studio-animal-grab.test.js) exercise 43 forms, including crickets, mice, snakes and Gulf visitors. Forty resist or withdraw. Moon jellies, sea nettles and Portuguese man-of-war drift without applying escape force. The [preview](../../tests/studio-shore-exchange.html?test=wetland) checked a ghost crab and its release. Placed animal sculpts resist at the physical contact point and retain their rigid shape. A placed crab and an equal inert cast reached 0.262 and 0.344 m/s along the pull in one step. The field guide has 96 captures and 38 planned entries. Rerun the tests after movement changes and check long carries across sector boundaries, especially returns to nesting and burrowing sites.
+
 ## Coverage · December 15, 2026
 
 Items 1–13 have a first pass (13/21, 62%). All eight broader sections in items 14–21 still need work. Allowing for the extent of the remaining species, interactions and seasonal validation, estimate roughly half the full scope complete. This is a planning judgment, not a fraction of effort measured by tests.

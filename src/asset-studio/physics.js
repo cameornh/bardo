@@ -1,4 +1,4 @@
-import {seatDetachedStems} from './shore-trial/plant-pull.js';
+import {seatDetachedStems} from './island-shore/plant-pull.js';
 import {RodRigidContacts} from './rod-rigid-contact.js';
 import {RodWorld} from '../xpbd-rod.js';
 import {FabricContactWorld} from '../fabric-contact.js';

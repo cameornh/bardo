@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Shoreline trial timing</title>
+<title>Shell Island Beach timing</title>
 <style>
  body{background:#172026;color:#e2eeee;font:14px system-ui}
  #asset-studio{display:block!important;height:auto!important}
@@ -13,7 +13,7 @@
 import {Vector3} from 'three';
 import {startStudioApp} from '../src/asset-studio/main.js';
 import {StudioView} from '../src/asset-studio/view.js';
-import {waterline} from '../src/asset-studio/shore-trial/index.js';
+import {waterline} from '../src/asset-studio/island-shore/index.js';
 import {INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../src/asset-studio/coastal-climate.js';
 import {physicalGrip} from '../src/asset-studio/physical-hand.js';
 import {grabBulkMaterials} from '../src/asset-studio/bulk-grip.js';
@@ -23,7 +23,7 @@ import {dropBodies} from '../src/asset-studio/sphere-grip.js';
 
 const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 document.getElementById('start').onclick=async function(){
- if(!location.search.includes('test=wetland-shore')){location.search='?test=wetland-shore';return;}
+ if(new URLSearchParams(location.search).get('test')!=='wetland'){location.search='?test=wetland';return;}
  const draw=StudioView.prototype.draw,report=document.getElementById('results');
  const write=s=>report.textContent+=s+'\n';
  let view,frames=0,totals={};
@@ -46,10 +46,10 @@ document.getElementById('start').onclick=async function(){
   const {x,y:z}=waterline(view.garden.land,sea.seaLevel);
   const sand=new Vector3(x+.28*ix,0,z+.28*iz);
   const {width,height}=view.renderer.domElement;
-  write(width+' × '+height+' · LOD '+lod.value+'% · '+view.shoreTrial.film.label);
+  write(width+' × '+height+' · LOD '+lod.value+'% · '+view.islandShore.film.label);
   time(p,'advance','flux');time(p,'activate');time(sim.shore,'step','shore');time(sim,'step','physics');
-  time(view.shoreTrial,'update','film');time(view.matterView,'update','matter');time(sim.dunes,'update','terrain');
-  time(sim,'onGroundDisturb','disturb');time(view.shoreTrial.local,'update','upload');
+  time(view.islandShore,'update','film');time(view.matterView,'update','matter');time(sim.dunes,'update','terrain');
+  time(sim,'onGroundDisturb','disturb');time(view.islandShore.local,'update','upload');
   time(view.garden.props,'disturb','wakeProps');time(view.garden.reeds,'disturb','wakePlants');
   time(view.garden.props,'stepDynamic','motion');time(view.garden.props,'update','props');
   time(view.garden.reeds,'update','reeds');time(view.garden.fauna,'update','animals');

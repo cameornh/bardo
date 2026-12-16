@@ -217,6 +217,7 @@ export function stepInsects(sites,dt,ctx){
  const {land,ecology,seaLevel,time}=ctx,player=ctx.stimuli.player;
  if(!ecology?.insects)return;
  for(const a of sites){
+  if(a.carried)continue;
   a.feeding=null;
   a.sheltered=false;
   if((ctx.bioHours??0)<a.vacantUntil){a.present=false;continue;}
@@ -359,7 +360,7 @@ export function drawInsects(sites,camera,limit,out,span,record,bed){
   function line(from,to,width,color,flat=1){
    span(out,...point(...from),...point(...to),scale*width,...color,1,.09,0,flat,.48,0,0,marsh?-.01:.01);
   }
-  if(marsh){
+  if(marsh&&!a.carried){
    // Keep stem segments short enough that a macro view cannot cull the
    // entire perch when the midpoint of a tall blade passes behind the eye.
    const root=(a.bed-a.y)/scale,tip=(a.bed+a.perch+.16-a.y)/scale;

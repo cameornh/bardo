@@ -1,7 +1,7 @@
 // Contact in the displayed triangle mesh is a presentation correction only.
 // Keep the true lift of swimming animals and ease out the slope on departure.
 export function seatOnBed(out,first,a,bed,clearance,weight=1,dimensions=a){
- if(!bed || weight<=0 || first===out.length)return;
+ if(a.carried||!bed || weight<=0 || first===out.length)return;
  const x=a.x,z=a.z,h=bed.height(x,z), r=Math.max(.012,Math.min(dimensions.width,dimensions.len)*.36);
  const dx=(bed.height(x+r,z)-bed.height(x-r,z))/(2*r);
  const dz=(bed.height(x,z+r)-bed.height(x,z-r))/(2*r);

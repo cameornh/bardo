@@ -1,5 +1,5 @@
 import {Line3,Quaternion,Sphere,Triangle,Vector3} from 'three';
-import {plantPulls} from './shore-trial/plant-pull.js';
+import {plantPulls} from './island-shore/plant-pull.js';
 import {fluidMaterial} from './physics-data.js';
 import {recordLoad} from './fracture.js';
 import {nearestRegion} from './fracture-grid.js';
@@ -196,7 +196,10 @@ export function advancePhysicalGrip(sim,dt){
   }
   const b=item.body;if(!b.isValid())continue;
   site.copy(item.local).applyQuaternion(b.rotation()).add(b.translation());
-  pull(g,item.offset,site,b.velocityAtPoint(site),sim.world.gravity,dt).multiplyScalar(item.mass);
+  const velocity=b.velocityAtPoint(site);
+  pull(g,item.offset,site,velocity,sim.world.gravity,dt);
+  item.resist?.(force,velocity,dt);
+  force.multiplyScalar(item.mass);
   recordLoad(item.record,force,site,null,item.region);
   if(b.isDynamic())b.applyImpulseAtPoint(force.multiplyScalar(dt),site,true);
  }

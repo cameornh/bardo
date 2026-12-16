@@ -10,8 +10,8 @@ import {entrain} from './coastal-bubbles.js';
 import {FAUNA_SECTOR_M,reserve,relocateWrack} from './coastal-food.js';
 import {CoastalGroundContact} from './coastal-ground-contact.js';
 import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL, benthicWave} from './coastal-benthos.js';
-import {posedLobe,overlapsLobe,woodClearance} from './shore-trial/prop-contact.js';
-import {solidBed} from './shore-trial/structure.js';
+import {posedLobe,overlapsLobe,woodClearance} from './island-shore/prop-contact.js';
+import {solidBed} from './island-shore/structure.js';
 import {looseGrain,bindBedload,bedloadPose,writeMovingPart,grainTravel,MAX_SWASH_TRAVEL} from './shore-bedload.js';
 import {backshoreExtension,strandTrace} from './coastal-morphology.js';
 import {wrackBanks,strandWrack, shedLitter, litterLabels} from './coastal-detritus.js';
@@ -1948,7 +1948,7 @@ export class CoastalPropsView {
     return {idx, x: it.x, y: it.y, z: it.z};
    }),
   };
-  if(this.view?.shoreTrial?.trial&&tile.items[g.itemIndices[0]]?.materialId==='driftwood')st.wood=true;
+  if(this.view?.islandShore&&tile.items[g.itemIndices[0]]?.materialId==='driftwood')st.wood=true;
   const settled = this.settledEdits.get(key);
   if (settled) {
    st.parcel=settled.parcel;
@@ -1998,7 +1998,7 @@ export class CoastalPropsView {
   if (!tile) {
    const [x,z]=key.split(',').map(Number);
    tile = coastalPropsForTile(land, x, z,this.crownsForTile,this.view?.spectralOptics);
-   this.view?.shoreTrial?.markStones(tile);
+   this.view?.islandShore?.markStones(tile);
    this.tiles.set(key, tile);
    for (const g of tile.groups || []) {
     const gKey = key + ':' + g.id;
@@ -2021,7 +2021,7 @@ export class CoastalPropsView {
    this.lastSeed = land.seed;
   }
   const reach = ev.reach || 1.4;
-  const localCut=this.view?.shoreTrial?.trial&&ev.kind==='excavate';
+  const localCut=this.view?.islandShore&&ev.kind==='excavate';
   const rad = reach + 2.2 + MAX_SWASH_TRAVEL;
   const tx0 = Math.floor((ev.point.x - rad) / REED_TILE), tx1 = Math.floor((ev.point.x + rad) / REED_TILE);
   const tz0 = Math.floor((ev.point.z - rad) / REED_TILE), tz1 = Math.floor((ev.point.z + rad) / REED_TILE);
@@ -2072,7 +2072,7 @@ export class CoastalPropsView {
  beginGrab(point,radius,target){
   this.endGrab();
   this.hand=[];
-  const trial=this.view?.shoreTrial?.trial,lobe={};
+  const liveShore=this.view?.islandShore,lobe={};
   for(const [key,tile] of this.tiles)for(const g of tile.groups??[]){
    const size=wrackSize(g,this.ecology);
    if(!size)continue;
@@ -2082,7 +2082,7 @@ export class CoastalPropsView {
    const p=this.land?this.grainPose(g,tile,this.land,this.sand):null;
    // The broad bound includes tall branches. Test the actual lobes so
    // picking a nearby shell doesn't uproot the entire meadow.
-   if(trial&&!g.fixed){
+   if(liveShore&&!g.fixed){
     if(!g.indices.some(i=>overlapsLobe(posedLobe(tile.ellipsoids[i],g.shift??0,lobe),point,radius,size)))continue;
    }else if(g.fixed && g!==target){
     if(g===target?.substrate&&radius<g.r*.4)continue;
@@ -2098,7 +2098,7 @@ export class CoastalPropsView {
    }else if(g!==target&&Math.hypot(center.x+(p?.dx??0)-point.x,center.y+(p?.dy??0)-point.y,
      center.z+(p?.dz??0)-point.z)>radius+g.r*size)continue;
    const st=this._activateGroup(key,tile,g);st.sleeping=false;st.held=true;st.onSand=false;
-   if(trial&&g.shift){st.dy+=g.shift;center.y+=g.shift;g.shift=0;this._applyGroupTransform(st);}
+   if(liveShore&&g.shift){st.dy+=g.shift;center.y+=g.shift;g.shift=0;this._applyGroupTransform(st);}
    if(p){st.swashHeld={...p};delete st.swashReleaseTime;this.view.sea?.stones?.carry(g,st);}
    this.hand.push({st,offset:center.sub(point),size});
   }
@@ -2171,7 +2171,7 @@ export class CoastalPropsView {
      const mat=this.view.library?.materials.find(m=>m.id===id);
      const scale=wrackSize(g,this.ecology);
      grip=sandGrip(pile,g.r*scale,g.mass*scale**3,mat?.roughness);
-     // Bake travel into the new seat. A trial stone can then roll
+     // Bake travel into the new seat. A stone can then roll
      // over or off the deposit from that point.
      if(g.grain&&!st.onSand){
       st.dx=x-g.x;st.dz=z-g.z;wx=x;wz=z;
@@ -2382,7 +2382,7 @@ export class CoastalPropsView {
      }
     }
    }
-   if(activated||!this.view.shoreTrial?.trial)this.signature = undefined;
+   if(activated||!this.view.islandShore)this.signature = undefined;
   }
   if (this.dynamicGroups.size > 0 && dt > 0 && this.view.activePhysics?.shore?.props!==this) {
    if (this.stepDynamic(dt, land, sandTerrain)) {
@@ -2542,14 +2542,14 @@ export class CoastalPropsView {
  pick(ray, nearest, grab=false) {
   // A colony's label sphere can cover empty water or miss a long branch.
   // On a deliberate grab, intersect the transformed lobes themselves.
-  const trial=this.view?.shoreTrial?.trial,lobe={};
-  if(grab||trial){
+  const liveShore=this.view?.islandShore,lobe={};
+  if(grab||liveShore){
    const transform=new T.Matrix4(),inverse=new T.Matrix4(),local=new T.Ray();
    const unit=new T.Sphere(new T.Vector3(),1),hit=new T.Vector3();
    for(const tile of this.tiles.values())for(const g of tile.groups){
-    if(g.fixed?!grab:!trial)continue;
-    const it=tile.items[g.itemIndices[0]]??(trial&&g.grain?.stone?stoneLabel(g.grain):null);
-    if(!it||trial&&!wrackSize(g,this.ecology))continue;
+    if(g.fixed?!grab:!liveShore)continue;
+    const it=tile.items[g.itemIndices[0]]??(liveShore&&g.grain?.stone?stoneLabel(g.grain):null);
+    if(!it||liveShore&&!wrackSize(g,this.ecology))continue;
     for(const i of g.indices){
      const e=posedLobe(tile.ellipsoids[i],g.shift??0,lobe),y=e.cy;
      hit.set(e.cx,y,e.cz);
@@ -2566,7 +2566,7 @@ export class CoastalPropsView {
   }
   const p = new T.Vector3(), q = new T.Vector3();
   for (const it of this.visibleItems) {
-   if(grab&&it.anchor?.fixed||trial&&it.anchor&&!it.anchor.fixed)continue;
+   if(grab&&it.anchor?.fixed||liveShore&&it.anchor&&!it.anchor.fixed)continue;
    const size=wrackSize(it.anchor,this.ecology);
    if(!size)continue;
    const wash=it.load?.pose;

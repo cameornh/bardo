@@ -237,9 +237,9 @@ export class WetlandView{
 
   const bed=view.groundMaterial;
   const sandGradD=(SAND_METRES/SAND_SIDE*0.5).toFixed(5);
-  // In the trial the first dig reuses the already linked coastal shader.
+  // The first dig reuses the already linked coastal shader.
   // The two geometries differ only in where the local displacement comes from.
-  const sharedPatch=view.shoreTrial?.trial;
+  const sharedPatch=view.islandShore;
   const makeTerrainMaterial=(isPatch)=>new T.ShaderMaterial({uniforms:this.uniforms,defines:{COASTAL_GROUND:1,...(view.beachDetail?{ISLAND_HORIZON:1}:{})},
    ...(isPatch?{polygonOffset:true,polygonOffsetFactor:1.0,polygonOffsetUnits:1.0}:{}),
    vertexShader:(isPatch?'#define SAND_PATCH\n':'')+wetlandGLSL+coastalFieldsGLSL+habitat+(isPatch?'':lattice)+'uniform int coastalOverlay;uniform bool clipWaves;uniform vec2 clipHeights;varying vec2 duneSlope;\n'+bed.vertexShader
@@ -624,7 +624,7 @@ export class WetlandView{
  }
 
  updateSandPatch(sandTerrain,granular){
-  if(this.view.shoreTrial)return this.view.shoreTrial.patch.update(this,granular?sandTerrain:null);
+  if(this.view.islandShore)return this.view.islandShore.patch.update(this,granular?sandTerrain:null);
   if(!granular||!sandTerrain?.version){
    if(this.sandPatch.visible)this.sandPatch.visible=false;
    this.uniforms.sandPatchActive.value=false;

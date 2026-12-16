@@ -51,7 +51,7 @@ export class ShoreCoupling{
     for(const g of coastalPropsForTile(this.land,i,j).groups)if(g.grain?.stone&&g.indices.length)this.stones.track(g);
    }
  }
- grabAnimals(grip,hand){this.release=struggle(grip,hand);}
+ grabAnimals(grip,hand,placed){this.release=struggle(grip,hand,placed);}
  releaseAnimals(){this.release?.();this.release=null;}
  support(dt){
   const {matter,world}=this.sim;

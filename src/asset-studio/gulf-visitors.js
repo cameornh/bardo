@@ -153,6 +153,7 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
  const windZ=Number.isFinite(heading)?sin(heading)*ctx.wind.speed:ctx.windZ??0;
  const eco=ctx.ecology;
  for(const v of visitors){
+  if(v.carried)continue;
   if(v.state==='consumed'||v.state==='dried'){
    if(!(eco?.ecoHours>=v.consumedUntil))continue;
    // A new arrival needs water at its entry point and a funded local
@@ -257,7 +258,7 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=n
   const fx=cos(v.bodyYaw??v.yaw),fz=sin(v.bodyYaw??v.yaw), p=v.phase;
   const dry=v.state==='stranded', uw=dry?0:1;
   const bed=dry&&land?land.height(v.x,v.z):v.bed;
-  const feeding=v.speciesId===ray?clamp(1-(v.y-v.bed-r*.126)/r,0,1):0;
+  const feeding=!v.carried&&v.speciesId===ray?clamp(1-(v.y-v.bed-r*.126)/r,0,1):0;
   const first=out.length;
   function point(a,h,b){
    return [v.x+r*(fx*a-fz*b),(dry?bed+.079*r:v.y)+r*h,v.z+r*(fz*a+fx*b)];
@@ -466,7 +467,7 @@ export function interceptFish(v,ctx){
  const limit=r*(sailing?.78:lunar?.09:.24), reach=r*(sailing?9:lunar?2:6);
  let trace;
  for(const f of ctx.nearList?.('forageFish',v)??[]){
-  if(f.speciesId!=='baitfish'||f.isPlaced||f.alive===false||!f.emerged||
+  if(f.speciesId!=='baitfish'||f.carried||f.isPlaced||f.alive===false||!f.emerged||
      f.visibility<=.05||!(f.len>0))continue;
   let dx=(f.swimFromX??f.x)-f.x,dy=(f.swimFromY??f.y)-f.y,dz=(f.swimFromZ??f.z)-f.z;
   if(dx*dx+dy*dy+dz*dz>1)dx=dy=dz=0;
@@ -654,6 +655,7 @@ export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
  if(!(dt>0))return;
  const eco=ctx.ecology;
  for(const v of school){
+  if(v.carried)continue;
   v.foodSector='gulf:'+Math.floor((ax*v.x+az*v.z)/FAUNA_SECTOR_M);
   const supply=eco?visitorSupply(eco,v):0;
   if(v.consumedVisit && v.consumedVisit===v.visit){v.presence=0;continue;}
@@ -672,7 +674,7 @@ export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
   if(hunting && !prey && !squid){
    let reach=1.15;
    for(const candidate of squidNeighbors){
-    if(candidate.consumedVisit||!(candidate.presence*candidate.visibility>.5))continue;
+    if(candidate.carried||candidate.consumedVisit||!(candidate.presence*candidate.visibility>.5))continue;
     const dist=hypot(v.x-candidate.x,v.y-candidate.y,v.z-candidate.z);
     if(dist<reach){prey=candidate;reach=dist;}
    }

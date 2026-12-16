@@ -240,7 +240,7 @@ const inventory=[
   "id": "mole-crab",
   "name": "Atlantic Mole Crab",
   "latin": "Emerita talpoida",
-  "note": "Sand Flea / Anomura"
+  "note": "Sand Flea / Anomura. Resists being lifted and leaves the grip on alert."
  },
  {
   "status": "Beach",
@@ -249,7 +249,7 @@ const inventory=[
   "id": "beach-hopper",
   "name": "Atlantic Beach Hopper",
   "latin": "Americorchestia megalophthalma",
-  "note": "Sand Flea / Amphipod"
+  "note": "Sand Flea / Amphipod. Resists being lifted and leaves the grip on alert."
  },
  {
   "status": "Beach",
@@ -258,7 +258,7 @@ const inventory=[
   "id": "ghost-crab",
   "name": "Atlantic Ghost Crab",
   "latin": "Ocypode quadrata",
-  "note": "Terrestrial Crab"
+  "note": "Terrestrial Crab. Legs paddle or tuck while the crab resists a pull."
  },
  {
   "status": "Beach",
@@ -267,7 +267,7 @@ const inventory=[
   "id": "fiddler-crab",
   "name": "Sand Fiddler Crab",
   "latin": "Leptuca pugilator",
-  "note": "Intertidal Swale Crab"
+  "note": "Intertidal Swale Crab. Legs paddle or tuck while the crab resists a pull."
  },
  {
   "status": "Beach",
@@ -276,7 +276,7 @@ const inventory=[
   "id": "blue-crab",
   "name": "Atlantic Blue Crab",
   "latin": "Callinectes sapidus",
-  "note": "Swimming Crab"
+  "note": "Swimming Crab. Legs paddle or tuck while the crab resists a pull."
  },
  {
   "status": "Beach",
@@ -285,7 +285,7 @@ const inventory=[
   "id": "speckled-crab",
   "name": "Speckled Swimming Crab",
   "latin": "Arenaeus cribrarius",
-  "note": "Surf Swimming Crab"
+  "note": "Surf Swimming Crab. Legs paddle or tuck while the crab resists a pull."
  },
  {
   "status": "Beach",
@@ -294,7 +294,7 @@ const inventory=[
   "id": "bay-scallop",
   "name": "Bay Scallop",
   "latin": "Argopecten irradians",
-  "note": "Benthic Bivalve"
+  "note": "Benthic Bivalve. Claps its valves when disturbed."
  },
  {
   "status": "Beach",
@@ -303,7 +303,7 @@ const inventory=[
   "id": "sand-gnat",
   "name": "Saltmarsh Sand Gnat",
   "latin": "Culicoides furens",
-  "note": "Biting Midge / Gnat"
+  "note": "Biting Midge / Gnat. Resists being lifted and leaves the grip on alert."
  },
  {
   "status": "Beach",
@@ -312,7 +312,7 @@ const inventory=[
   "id": "kelp-fly",
   "name": "Wrack Kelp Fly",
   "latin": "Coelopa / Ephydridae",
-  "note": "Wrack Shore Fly"
+  "note": "Wrack Shore Fly. Resists being lifted and leaves the grip on alert."
  },
  {
   "status": "Beach",
@@ -321,7 +321,7 @@ const inventory=[
   "id": "dragonlet",
   "name": "Seaside Dragonlet",
   "latin": "Erythrodiplax berenice",
-  "note": "Aerial Insect Predator"
+  "note": "Aerial Insect Predator. Resists being lifted and leaves the grip on alert."
  },
  {
   "status": "Beach",
@@ -330,7 +330,7 @@ const inventory=[
   "id": "sanderling",
   "name": "Sanderling",
   "latin": "Calidris alba",
-  "note": "Swash Shorebird"
+  "note": "Swash Shorebird. Adults spread and beat their wings when lifted."
  },
  {
   "status": "Beach",
@@ -339,7 +339,7 @@ const inventory=[
   "id": "laughing-gull",
   "name": "Laughing Gull",
   "latin": "Leucophaeus atricilla",
-  "note": "Coastal Larid Gull"
+  "note": "Coastal Larid Gull. Adults spread and beat their wings when lifted."
  },
  {
   "status": "Beach",
@@ -348,7 +348,7 @@ const inventory=[
   "id": "royal-tern",
   "name": "Royal Tern",
   "latin": "Thalasseus maximus",
-  "note": "Plunge-Diving Tern"
+  "note": "Plunge-Diving Tern. Adults spread and beat their wings when lifted."
  },
  {
   "status": "Beach",
@@ -357,7 +357,7 @@ const inventory=[
   "id": "baitfish",
   "name": "Bay Anchovy & Silverside",
   "latin": "Anchoa mitchilli",
-  "note": "Anchovy and silverside share one schooling form. The scientific name describes the anchovy."
+  "note": "Anchovy and silverside share one schooling form. The scientific name describes the anchovy. The body bends and the tail beats against the grip."
  },
  {
   "status": "Beach",
@@ -366,7 +366,7 @@ const inventory=[
   "id": "red-drum",
   "name": "Red Drum",
   "latin": "Sciaenops ocellatus",
-  "note": "Inshore Predator"
+  "note": "Inshore Predator. The body bends and the tail beats against the grip."
  },
  {
   "status": "Beach",
@@ -375,7 +375,7 @@ const inventory=[
   "id": "spotted-seatrout",
   "name": "Spotted Seatrout",
   "latin": "Cynoscion nebulosus",
-  "note": "Inshore Predator"
+  "note": "Inshore Predator. The body bends and the tail beats against the grip."
  },
  {
   "status": "Beach",
@@ -384,7 +384,7 @@ const inventory=[
   "id": "southern-flounder",
   "name": "Southern Flounder",
   "latin": "Paralichthys lethostigma",
-  "note": "Inshore Predator"
+  "note": "Inshore Predator. The body bends and the tail beats against the grip."
  },
  {
   "status": "Beach",
@@ -393,7 +393,7 @@ const inventory=[
   "id": "pompano",
   "name": "Juvenile Florida Pompano",
   "latin": "Trachinotus carolinus",
-  "note": "Surf-Zone Predator"
+  "note": "Surf-Zone Predator. The body bends and the tail beats against the grip."
  },
  {
   "status": "Beach",
@@ -402,7 +402,7 @@ const inventory=[
   "id": "pinfish",
   "name": "Gulf Pinfish",
   "latin": "Lagodon rhomboides",
-  "note": "Seagrass & Reef Bream"
+  "note": "Seagrass & Reef Bream. The body bends and the tail beats against the grip."
  },
  {
   "status": "Beach",
@@ -411,7 +411,7 @@ const inventory=[
   "id": "killifish",
   "name": "Sheepshead Minnow",
   "latin": "Cyprinodon variegatus",
-  "note": "Swale Pond Minnow"
+  "note": "Swale Pond Minnow. The body bends and the tail beats against the grip."
  },
  {
   "status": "Beach",
@@ -420,7 +420,7 @@ const inventory=[
   "id": "atlantic-stingray",
   "name": "Atlantic Stingray",
   "latin": "Hypanus sabinus",
-  "note": "Rajiform Batoid"
+  "note": "Rajiform Batoid. Undulates its fins while held."
  },
  {
   "status": "Beach",
@@ -429,7 +429,7 @@ const inventory=[
   "id": "bonnethead-shark",
   "name": "Juvenile Bonnethead Shark",
   "latin": "Sphyrna tiburo",
-  "note": "Coastal Hammerhead"
+  "note": "Coastal Hammerhead. The body bends and the tail beats against the grip."
  },
  {
   "status": "Beach",
@@ -438,7 +438,7 @@ const inventory=[
   "id": "coquina-clam",
   "name": "Variable Coquina Clam",
   "latin": "Donax variabilis",
-  "note": "Swash Bivalve"
+  "note": "Swash Bivalve. A short defensive response gives way to stillness."
  },
  {
   "status": "Beach",
@@ -447,7 +447,7 @@ const inventory=[
   "id": "hermit-crab",
   "name": "Thin-Striped Hermit Crab",
   "latin": "Clibanarius vittatus",
-  "note": "Shell-Carrying Crab"
+  "note": "Shell-Carrying Crab. A short defensive response gives way to stillness."
  },
  {
   "status": "Beach",
@@ -456,7 +456,7 @@ const inventory=[
   "id": "tiger-beetle",
   "name": "Eastern Beach Tiger Beetle",
   "latin": "Habroscelimorpha dorsalis",
-  "note": "Cursorial Beach Beetle"
+  "note": "Cursorial Beach Beetle. Resists being lifted and leaves the grip on alert."
  },
  {
   "status": "Beach",
@@ -465,7 +465,7 @@ const inventory=[
   "id": "racerunner",
   "name": "Six-Lined Racerunner",
   "latin": "Aspidoscelis sexlineata",
-  "note": "Foredune Whiptail Lizard"
+  "note": "Foredune Whiptail Lizard. Wriggles along its spine when picked up."
  },
  {
   "status": "Beach",
@@ -474,7 +474,7 @@ const inventory=[
   "id": "grass-shrimp",
   "name": "Daggerblade Grass Shrimp",
   "latin": "Palaemonetes pugio",
-  "note": "Seagrass Caridean Shrimp"
+  "note": "Seagrass Caridean Shrimp. Flicks its tail when lifted."
  },
  {
   "status": "Beach",
@@ -483,7 +483,7 @@ const inventory=[
   "id": "marsh-periwinkle",
   "name": "Saltmarsh Periwinkle",
   "latin": "Littoraria irrorata",
-  "note": "Intertidal Marsh Snail"
+  "note": "Intertidal Marsh Snail. A short defensive response gives way to stillness."
  },
  {
   "status": "Beach",
@@ -492,7 +492,7 @@ const inventory=[
   "id": "wilsons-plover",
   "name": "Wilson’s plover",
   "latin": "Anarhynchus wilsonia",
-  "note": "Beach-nesting plover"
+  "note": "Beach-nesting plover. Adults spread and beat their wings when lifted."
  },
  {
   "status": "Beach",
@@ -501,7 +501,7 @@ const inventory=[
   "id": "american-oystercatcher",
   "name": "American oystercatcher",
   "latin": "Haematopus palliatus",
-  "note": "Shellfish-feeding shorebird"
+  "note": "Shellfish-feeding shorebird. Adults spread and beat their wings when lifted."
  },
  {
   "status": "Beach",
@@ -510,7 +510,7 @@ const inventory=[
   "id": "diamondback-terrapin",
   "name": "Diamondback terrapin",
   "latin": "Malaclemys terrapin",
-  "note": "Estuarine turtle"
+  "note": "Estuarine turtle. Resists being lifted and leaves the grip on alert."
  },
  {
   "status": "Beach",
@@ -519,7 +519,7 @@ const inventory=[
   "id": "bees",
   "name": "Leafcutter bee",
   "latin": "Megachile sp.",
-  "note": "Visits open dune flowers."
+  "note": "Visits open dune flowers. Tries to escape when released."
  },
  {
   "status": "Beach",
@@ -528,7 +528,7 @@ const inventory=[
   "id": "mice",
   "name": "Choctawhatchee beach mouse",
   "latin": "Peromyscus polionotus allophrys",
-  "note": "Feeds on grass seeds and crickets."
+  "note": "Feeds on grass seeds and crickets. Tries to escape when released."
  },
  {
   "status": "Beach",
@@ -537,7 +537,7 @@ const inventory=[
   "id": "spiders",
   "name": "Dune wolf spider",
   "latin": "Arctosa sp.",
-  "note": "Hunts near ground level."
+  "note": "Hunts near ground level. Tries to escape when released."
  },
  {
   "status": "Beach",
@@ -546,7 +546,7 @@ const inventory=[
   "id": "snakes",
   "name": "Eastern coachwhip",
   "latin": "Masticophis flagellum",
-  "note": "Hunts along the dune edge."
+  "note": "Hunts along the dune edge. Tries to escape when released."
  },
  {
   "status": "Beach",
@@ -555,7 +555,7 @@ const inventory=[
   "id": "sand-field-cricket",
   "name": "Sand field cricket",
   "latin": "Gryllus firmus",
-  "note": "Sings from warm, dry sand."
+  "note": "Sings from warm, dry sand. Stops calling when caught."
  },
  {
   "status": "Beach",
@@ -564,7 +564,7 @@ const inventory=[
   "id": "marsh-conehead",
   "name": "Marsh conehead",
   "latin": "Neoconocephalus palustris",
-  "note": "Calls from emergent stems."
+  "note": "Calls from emergent stems. Stops calling when caught."
  },
  {
   "status": "Beach",
@@ -573,7 +573,7 @@ const inventory=[
   "id": "moon-jelly",
   "name": "Moon jelly",
   "latin": "Aurelia spp.",
-  "note": "A translucent bell with four central rings."
+  "note": "A translucent bell with four central rings. Moves with the hand without pulling against it."
  },
  {
   "status": "Beach",
@@ -582,7 +582,7 @@ const inventory=[
   "id": "sea-nettle",
   "name": "Sea nettle",
   "latin": "Chrysaora spp.",
-  "note": "Long tentacles trail beneath a striped bell."
+  "note": "Long tentacles trail beneath a striped bell. Moves with the hand without pulling against it."
  },
  {
   "status": "Beach",
@@ -591,7 +591,7 @@ const inventory=[
   "id": "portuguese-man-o-war",
   "name": "Portuguese man o’ war",
   "latin": "Physalia physalis",
-  "note": "A floating colony. Shown stranded on sand."
+  "note": "A floating colony. Shown stranded on sand. Moves with the hand without pulling against it."
  },
  {
   "status": "Beach",
@@ -600,7 +600,7 @@ const inventory=[
   "id": "brief-squid",
   "name": "Atlantic brief squid",
   "latin": "Lolliguncula brevis",
-  "note": "Appears during brief school visits."
+  "note": "Appears during brief school visits. Makes an escape burst on release."
  },
  {
   "status": "Beach",
@@ -609,7 +609,7 @@ const inventory=[
   "id": "spanish-mackerel",
   "name": "Spanish mackerel",
   "latin": "Scomberomorus maculatus",
-  "note": "A seasonal hunting school."
+  "note": "A seasonal hunting school. Makes an escape burst on release."
  },
  {
   "status": "Beach",
@@ -618,7 +618,7 @@ const inventory=[
   "id": "cownose-ray",
   "name": "Cownose ray",
   "latin": "Rhinoptera bonasus",
-  "note": "A seasonal visitor to shallow feeding grounds."
+  "note": "A seasonal visitor to shallow feeding grounds. Makes an escape burst on release."
  },
  {
   "status": "Beach",

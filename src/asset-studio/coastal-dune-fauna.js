@@ -112,11 +112,12 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   localStock(eco,'duneFloraVigor',key)):1;
  for(const a of sites){
   const bee=a.kind==='bees',mouse=a.kind==='mice',snake=a.kind==='snakes';
+  if(a.carried)continue;
   const active=bee?sun&&temp>12&&ctx.windSpeed<12:mouse?activity.mice>0:snake?activity.snakes>0:true;
   a.present=active&&bioHours>=a.vacantUntil&&a.rank<localStock(eco,'dune.'+a.kind,key)*1.5&&a.bed>seaLevel;
  }
  // Resolve hidden residents before a predator can acquire a target.
- for(const a of sites)if(a.kind==='mice'&&a.hidden>0){
+ for(const a of sites)if(!a.carried&&a.kind==='mice'&&a.hidden>0){
   if(!accessible(a,land,seaLevel)){
    a.hidden=0;a.retreat=0;a.state='displaced';
    a.bed=a.y=land.height(a.x,a.z);
@@ -131,10 +132,14 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   else a.state='emerging';
  }
  for(const a of sites){
-  if(!a.present)continue;
+  if(!a.present||a.carried)continue;
   const bee=a.kind==='bees',mouse=a.kind==='mice',snake=a.kind==='snakes';
   const player=stimuli?.player;
   let threat=player&&Math.hypot(player.x-a.x,player.y-a.y,player.z-a.z)<(mouse||snake?3:.55)?player:null;
+  if(a.escapeTime>0){
+   a.escapeTime=Math.max(0,a.escapeTime-dt);
+   threat={x:a.x-a.escapeX,z:a.z-a.escapeZ};
+  }
   if(mouse&&!threat&&activity.overlap)for(const b of sites){
    if(!b.present||b.kind!=='snakes')continue;
    const d=Math.hypot(a.x-b.x,a.z-b.z);
@@ -175,7 +180,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   const prey=snake&&coachwhipReady(eco,key)?'mice':spider&&spiderReady(eco,key,'spiders')?'bees':null;
   let target=null,best=reach;
   if(prey)for(const b of sites){
-   if(!b.present||b.kind!==prey||b.y-b.bed>huntingHeight)continue;
+   if(!b.present||b.carried||b.kind!==prey||b.y-b.bed>huntingHeight)continue;
    const d=Math.hypot(a.x-b.x,a.z-b.z);
    if(d<best&&(!snake||(d<reach*(b.cover?.length?1:exposure)&&canSpot(b,a,d,land,seaLevel,exposure)))){best=d;target=b;}
   }
@@ -221,7 +226,7 @@ export function drawDunes(sites,camera,limit,out,land,oval,span,record){
   const range=Math.min(limit,Math.max(3,Math.min(32,a.size*170)));
   if(d>=range)continue;
   const first=out.length,c=Math.cos(a.yaw),s=Math.sin(a.yaw),alpha=Math.min(1,5*(1-d/range));
-  const base=(land?.height(a.x,a.z)??a.bed)+(a.y-a.bed);
+  const base=a.carried?a.y:(land?.height(a.x,a.z)??a.bed)+(a.y-a.bed);
   const point=(x,y,z)=>[a.x+c*x-s*z,base+y,a.z+s*x+c*z];
   const body=(x,y,z,l,h,w,col,opacity=1)=>oval(out,...point(x,y,z),l*c,0,l*s,-s*w,0,c*w,h/w,...col,alpha*opacity,0,0);
   const line=(p,q,r,col)=>span(out,...point(...p),...point(...q),r,...col,alpha,0,0);
@@ -231,7 +236,8 @@ export function drawDunes(sites,camera,limit,out,land,oval,span,record){
    for(let i=0;i<=24;i++){
     const t=i/24,p=point(-t*1.1,0,.078*Math.sin(t*11)*Math.sin(t*12+a.phase));
     const r=.018*(1-.91*t*t);
-    p[1]=(land?.height(p[0],p[2])??a.bed)+r;
+    const ground=land?.height(p[0],p[2])??a.bed;
+    p[1]=r+(a.carried?Math.max(ground,a.y-.32*t*t):ground);
     if(i){
      const [dx,dy,dz]=p.map((n,j)=>(n-prev[j])*.42);
      span(out,prev[0]-dx,prev[1]-dy,prev[2]-dz,p[0]+dx,p[1]+dy,p[2]+dz,r,.06+.5*t,.046+.31*t,.033+.15*t,alpha,0,0);

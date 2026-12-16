@@ -27,7 +27,7 @@ export function advanceIsland(physics,view,wind,seconds){
   while(clock.animalSteps>=(stride??4)){
    const steps=stride??Math.min(9,clock.animalSteps),dt=steps/120;
    const {fauna,land,ecology,weather}=view.garden;
-   view.shoreTrial?.updateMounds(physics);
+   view.islandShore?.updateMounds(physics);
    const local=()=>{
     if(view.garden.calendarHours===null)ecology?.advanceRealSeconds(dt,land.climate,wind,weather);
     fauna.sim.stimuli.setPlayer(view.firstPerson?view.camera.position:null,dt);

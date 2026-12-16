@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {advanceFilm,HZ} from '../src/asset-studio/shore-trial/swash.js';
-import {waterline} from '../src/asset-studio/shore-trial/index.js';
-import {SurfBands,sampleBands} from '../src/asset-studio/shore-trial/bands.js';
-import {markStones} from '../src/asset-studio/shore-trial/finish.js';
-import {EditPatch} from '../src/asset-studio/shore-trial/patch.js';
-import {handful} from '../src/asset-studio/shore-trial/handful.js';
-import {faunaContact,moundHeight,updateMounds} from '../src/asset-studio/shore-trial/support.js';
+import {advanceFilm,HZ} from '../src/asset-studio/island-shore/swash.js';
+import {waterline} from '../src/asset-studio/island-shore/index.js';
+import {SurfBands,sampleBands} from '../src/asset-studio/island-shore/bands.js';
+import {markStones} from '../src/asset-studio/island-shore/finish.js';
+import {EditPatch} from '../src/asset-studio/island-shore/patch.js';
+import {handful} from '../src/asset-studio/island-shore/handful.js';
+import {faunaContact,moundHeight,updateMounds} from '../src/asset-studio/island-shore/support.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
 import {SandTerrain} from '../src/asset-studio/sand-terrain.js';
 import {buildSandPatchGeometry} from '../src/asset-studio/wetland-view.js';
@@ -52,7 +52,7 @@ test('thin water drains downslope into a dry hollow, converging foam survives th
  near(total,n*n*(.006*.971-.000033));
 });
 
-test('trial targets real waterlines across regional profiles',()=>{
+test('shoreline targets real waterlines across regional profiles',()=>{
  for(const seed of [2187,43,1901]){
   const land=new Wetland(seed,undefined,mat,1);
   const p=waterline(land,.12);near(land.height(p.x,p.y),.12,.003);
@@ -154,7 +154,7 @@ test('resting wet deposits reach local and worker wildlife, leave immediately on
  near(remote.height(x,z),initial);
 });
 
-test('dropped wet sand raises the trial contact surface only after it settles',async t=>{
+test('dropped wet sand raises the beach contact surface only after it settles',async t=>{
  const lib=seedLibrary();lib.world.instances=[];lib.world.groundMaterialId='sand';lib.world.wind={speed:0,heading:0};
  lib.materials.find(m=>m.id==='sand').moisture=1;
  const sim=await StudioPhysics.create(lib,'world','arch'),st=sim.sandTerrain;

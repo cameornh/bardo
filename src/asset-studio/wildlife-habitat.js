@@ -1,5 +1,5 @@
-import {RollingStones} from './shore-trial/stones.js';
-import {Pools} from './shore-trial/pools.js';
+import {RollingStones} from './island-shore/stones.js';
+import {Pools} from './island-shore/pools.js';
 // Snapshot the external forcing once per biology tick. The worker samples the
 // same wave frames, edited bed, moving perches and rigid-body stimuli as the scene.
 import {Wetland,REED_TILE} from './wetland.js';

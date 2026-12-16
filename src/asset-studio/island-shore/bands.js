@@ -2,7 +2,7 @@ import {DataArrayTexture,LinearFilter,LinearMipmapLinearFilter,RepeatWrapping} f
 import {OCEAN_SIZE as N,WAVE_BANDS} from '../ocean.js';
 
 // Keep the live sea's exact packed samples, rotations, bracketing frames
-// and mip chains. One array replaces six samplers on the two trial surfaces.
+// and mip chains. One array replaces six samplers on the two beach surfaces.
 export class SurfBands{
  constructor(){
   this.texture=new DataArrayTexture(new Uint8Array(N*N*4*WAVE_BANDS.length*2),N,N,WAVE_BANDS.length*2);

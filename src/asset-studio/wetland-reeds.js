@@ -726,7 +726,7 @@ function invalidatePlacement(reeds,x,z){
 
 export class WetlandReeds{
  constructor(view,lighting){
-  this.trial=!!view.shoreTrial?.trial;
+  this.liveShore=!!view.islandShore;
   this.balanced=!!view.balancedBeach;
   this.detail=view.beachDetail;
   this.streamCanopy=view.streamCanopy;
@@ -1580,7 +1580,7 @@ export class WetlandReeds{
    const dOff=this.disturbedSites.get(site.id)?.dy??0;
    const effSite=dOff?{...site,y:site.y+dOff}:site;
    p.set(effSite.x,effSite.y+effSite.size,effSite.z);
-   const bound=sim?.shore||this.trial?this.pickBounds[site.variant]+1:4;
+   const bound=sim?.shore||this.liveShore?this.pickBounds[site.variant]+1:4;
    if(ray.distanceSqToPoint(p)>bound*bound*effSite.size*effSite.size&&!sim?.stand?.active.has(effSite.id)&&!sim?.stand?.parked.has(effSite.id))continue;
    const asset=this.assets[effSite.variant];
    for(const [j,part] of asset.parts.entries()){
@@ -1593,7 +1593,7 @@ export class WetlandReeds{
      if(d2>radius*radius)return;
      // Aim at the near bark surface. A small hand centred on a pine
      // axis can disappear entirely inside the trunk.
-     if(!mark&&(sim?.shore||this.trial)){
+     if(!mark&&(sim?.shore||this.liveShore)){
       const front=Math.sqrt(Math.max(0,(radius-.03)**2-d2));
       hit.addScaledVector(ray.direction,-Math.min(hit.distanceTo(ray.origin),front));
      }

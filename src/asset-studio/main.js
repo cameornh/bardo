@@ -74,10 +74,16 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  // Snapshot harnesses supply their own options. The normal studio uses the live finish.
  let {store,cpuOnly=false,curves=true,sceneUnion=false,patchUnion=session===undefined,painterly=session===undefined,testId=new URLSearchParams(location.search).get('test')}=session??{};
  const live=session===undefined;
- const shoreTrial=live&&testId==='wetland-shore';
- const baseTest=studioTests.find(t=>t.id===(shoreTrial?'wetland':testId))||studioTests[0];
+ // Preserve bookmarks from the shoreline development build.
+ if(live&&testId==='wetland-shore'){
+  const url=new URL(location.href);
+  testId='wetland';url.searchParams.set('test',testId);
+  window.history.replaceState(window.history.state,'',url);
+ }
+ const liveBeach=live&&testId==='wetland';
+ const baseTest=studioTests.find(t=>t.id===testId)||studioTests[0];
  const params=new URLSearchParams(location.search),rawSeed=params.get('seed');
- const test=shoreTrial?{...baseTest,name:'Shell Island Beach · Shoreline trial'}:baseTest.selectSpace?{...baseTest,...baseTest.selectSpace(params.get('space'))}:baseTest;
+ const test=baseTest.selectSpace?{...baseTest,...baseTest.selectSpace(params.get('space'))}:baseTest;
  const seed=test.seed===undefined?undefined:(/^\d{1,10}$/.test(rawSeed)&&Number(rawSeed)<=0xffffffff?Number(rawSeed):test.seed);
  store??=test.create?workbenchStore(test,params.get('ground'),seed,live):new LibraryStore();
  document.title='Asset / material studio';document.body.innerHTML=`<main id="asset-studio">
@@ -197,9 +203,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(live)view.defaultResolution=.85;
  if(test.id==='wetland')view.beachDetail=bindBeachDetail($,view,live);
  if(live)view.resize();
- if(live&&(shoreTrial||testId==='wetland')){
-  const {ShoreTrial}=await import('./shore-trial/index.js');
-  view.shoreTrial=new ShoreTrial(view,$('transect'),cpuOnly||params.has('shoreCPU'),shoreTrial);
+ if(liveBeach){
+  const {IslandShore}=await import('./island-shore/index.js');
+  view.islandShore=new IslandShore(view,$('transect'),cpuOnly||params.has('shoreCPU'));
  }
  view.streamCanopy=test.id==='wetland'&&typeof Worker!=='undefined'&&params.get('canopy')!=='sync';
  view.coastalCurves=curves&&test.id==='wetland'&&params.get('plants')!=='shared'&&params.get('curves')!=='off';
@@ -644,7 +650,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    if($('next-squid'))$('next-squid').hidden=key!=='squid';
    const views=land?.transectViewpoints();
    let vp=views?.[key==='school'?'nearshore':key];
-   if(key==='swash'&&view.shoreTrial)vp=view.shoreTrial.pose(land,sea.seaLevel);
+   if(key==='swash'&&view.islandShore)vp=view.islandShore.pose(land,sea.seaLevel);
    if(['strandlines','lagoon','inlet','overwash'].includes(key))vp=land?.regionalView(key);
    if(views&&['minnows','gnats','drifters','squid','beetle','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key)){
     const {sim,groundContact}=view.garden.fauna;
@@ -786,11 +792,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  const groups=[...new Set(MATERIAL_FIELDS.map(f=>f[2]))];$('material-fields').innerHTML=groups.map(group=>`<details ${group==='Appearance'?'open':''}><summary>${group}</summary>${MATERIAL_FIELDS.filter(f=>f[2]===group).map(([key,label,,min,max,step])=>`<label>${label}<input id="studio-mat-${key}" type="number" min="${min}" max="${max}" step="${step}" data-material="${key}"></label>`).join('')}</details>`).join('');
  $('controls').onclick=()=>{const hidden=document.getElementById('asset-studio').classList.toggle('hide-controls');$('controls').textContent=hidden?'Show controls':'Hide controls';$('controls').setAttribute('aria-expanded',String(!hidden));};
  $('mode').onchange=()=>switchMode($('mode').value);$('edit').onclick=()=>switchMode('asset');$('assets').onchange=()=>{resetPhysics();selectedAsset=$('assets').value;if(mode==='world')selectedInstance=library.world.instances.find(i=>i.assetId===selectedAsset)?.id;selectedPart=currentAsset().parts[0].id;time=0;refresh();sync();ensureVisible();if(mode==='asset')view.frameAuthoredAsset(currentAsset());};$('parts').onchange=()=>{selectedPart=$('parts').value;sync();};$('materials').onchange=()=>{selectedMaterial=$('materials').value;syncMaterial();};$('instances').onchange=()=>{selectedInstance=$('instances').value;selectedAsset=currentInstance()?.assetId||selectedAsset;selectedPart=currentAsset().parts[0].id;sync();};$('ground').onchange=()=>{begin();sea.reset();sand.reset();library.world.groundMaterialId=$('ground').value;changed();};
- if(live){
-  const beach=$('test').querySelector('option[value="wetland"]');
-  beach?.after(new Option('Shell Island Beach · Shoreline trial','wetland-shore'));
- }
- $('test').value=shoreTrial?testId:test.id;
+ $('test').value=test.id;
  if(typeof __STUDIO_TEST_PAGES__!=='undefined'){
   const pages=document.createElement('select'),link=document.createElement('a');
   pages.id='studio-html-tests';
@@ -823,7 +825,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    writeScreenBlendParams(url.searchParams,view.blendSettings);
    if(choice!=='library')url.searchParams.set('test',choice);
    location.assign(url.href);
-  }catch(e){notice('Could not switch tests: '+e.message);$('test').disabled=false;$('test').value=shoreTrial?testId:test.id;}
+  }catch(e){notice('Could not switch tests: '+e.message);$('test').disabled=false;$('test').value=test.id;}
  };
  if(test.seed!==undefined)$('regrow').onclick=()=>{
   const input=$('garden-seed');
@@ -957,7 +959,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const next=await StudioPhysics.create(clone(library),mode,selectedAsset,Number($('gravity').value),view.sea,view.sand);
    if(generation===physicsEpoch&&!disposed&&next.stand){
     const useRust=view.garden&&params.get('wildlife')==='rust';
-    if(shoreTrial&&next.stand.windWorld)next.stand.windWorld.shoreReference=true;
+    if(liveBeach&&next.stand.windWorld)next.stand.windWorld.shoreReference=true;
     const [,perception]=await Promise.all([startWindWorker(next.stand),useRust?startPerception():null]);
     if(view.garden){
      const policy=params.get('wildlife');
@@ -981,7 +983,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
      :Math.max(sea.height(x,z),sand.height(x,z));
     islandTimer=setInterval(stepIsland,25);
    }
-   clock.islandAt=performance.now();physics=next;view.shoreTrial?.connect(next);next.onGroundDisturb=(ev)=>view.garden?.onGroundDisturb?.(ev,next);fields.settings(physics);physics.wind=wind();if(mode==='world')test.start?.(physics);playing=true;previewPose=false;
+   clock.islandAt=performance.now();physics=next;view.islandShore?.connect(next);next.onGroundDisturb=(ev)=>view.garden?.onGroundDisturb?.(ev,next);fields.settings(physics);physics.wind=wind();if(mode==='world')test.start?.(physics);playing=true;previewPose=false;
    view.gizmo.detach();$('play').textContent='Pause physics';
    notice(next.skipped.length?next.skipped.join(' · '):'Physics running. Reset restores the authored poses and ground.');
    if(pendingGround){const run=pendingGround;pendingGround=null;run();}
@@ -1068,7 +1070,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(live){
   const slider=$('grab-radius');slider.min=.08;slider.max=.8;
   // A half sphere of 45 cm radius alone weighs almost 300 kg.
-  if(shoreTrial){slider.value=.26;slider.oninput();}
+  if(liveBeach){slider.value=.26;slider.oninput();}
   handUI=bindGrabGesture(view,{
    enabled:()=>mode==='world'&&!clock.paused,primary:()=>walk.enabled||worldTool==='lift'||worldTool==='stage'&&playing,
    simulation:()=>physics,radius:()=>Number(slider.value),setRadius:r=>{slider.value=r;slider.oninput();},
@@ -1160,7 +1162,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    }
    let grabbed=(aimPoint?physicalGrip:grabBodies)(physics,point,radius,hit);
    if(view.garden?.props?.beginGrab?.(point,radius,hit.propGroup))grabbed++;
-   if(view.garden?.fauna?.beginGrab?.(point,radius))grabbed++;
+   if(view.garden?.fauna?.beginGrab?.(point,radius,hit.animal))grabbed++;
    if(aimPoint){
     if(grabBulkMaterials(physics,view.sea,point,radius))grabbed++;
    }else{
@@ -1179,15 +1181,15 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     const grip=physics.sphereGrip,garden=view.garden;
     const carried=heldMass(physics,sea,garden,view.waterMaterial?.density??1000);
     grip.mass+=Math.max(0,carried-grip.items.reduce((m,i)=>m+i.body.mass(),0));
+    physics.shore?.grabAnimals(grip,garden?.fauna?.hand,garden?.fauna?.sim.placedLinks);
     if(sea.held?.length||garden?.props?.hand?.length||garden?.fauna?.hand?.length){
-     physics.shore?.grabAnimals(grip,garden?.fauna?.hand);
      grip.carrier={position:point.clone(),velocity:new THREE.Vector3(),
       floor:p=>{
        let floor=-Infinity;
        for(const {st,offset} of garden?.props?.hand??[])
         floor=Math.max(floor,st.wood?garden.props.woodFloor(st,p,offset,physics):physics.matter.groundHeight(physics,p.x+offset.x,p.z+offset.z)-offset.y-(st.g.seat??0));
        for(const {animal,offset} of garden?.fauna?.hand??[])
-        floor=Math.max(floor,physics.matter.groundHeight(physics,p.x+offset.x,p.z+offset.z)-offset.y+(animal.height??0)*.45);
+        floor=Math.max(floor,physics.matter.groundHeight(physics,p.x+offset.x,p.z+offset.z)-offset.y+(animal.kind?0:animal.height??0)*.45);
        if(sea.held?.length&&!physics.sea)floor=Math.max(floor,physics.matter.groundHeight(physics,p.x,p.z));
        return floor;
       },
@@ -1202,10 +1204,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     const stem=physics.sphereGrip?.items.find(i=>i.record?.instance?.id===hit.reedSite.id&&i.record.part.id===hit.partId);
     if(stem)notice('Holding '+hit.assetName+' · '+stem.record.part.name);
    }
-   if(view.shoreTrial&&grabbed&&physics.heldChunk?.material.phase==='granular'){
+   if(view.islandShore&&grabbed&&physics.heldChunk?.material.phase==='granular'){
     const c=physics.heldChunk;
     notice((c.cut.volume*1000).toFixed(1)+' L sand · '+Math.round(c.wet*100)+'% wetness'+(sea.held?.length?' · water':'')+
-     (shoreTrial&&physics.sphereGrip?.mass*(-physics.world.gravity.y)>physics.sphereGrip?.forceLimit?
+     (liveBeach&&physics.sphereGrip?.mass*(-physics.world.gravity.y)>physics.sphereGrip?.forceLimit?
       ' · '+Math.round(physics.sphereGrip.mass)+' kg exceeds lift limit · try a smaller radius':''));
    }
    if(grabbed&&soundMat){
@@ -1303,7 +1305,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  refresh();sync();
  if(view.garden&&$('transect')){
   view.garden.reeds.transparency.shareProjection=params.get('plants')==='shared';
-  const requested=params.get('transect')??(shoreTrial?'swash':null),select=$('transect');
+  const requested=params.get('transect')??(liveBeach?'swash':null),select=$('transect');
   select.value=Array.from(select.options).some(o=>o.value===requested)?requested:(test.initialTransect??'wildlife');
   select.onchange();
  }else frameWorldTest();
@@ -1340,7 +1342,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     for(const land of new Set([sand.landscape,view.garden?.land,physics?.sand?.landscape]))land?.setBarrierRunup(record);
     if(view.wetland){
      view.wetland.uniforms.barrierRunup.value=record;
-     if(shoreTrial)view.shoreTrial.refreshStormRoots(view.wetland.reeds);
+     if(liveBeach)view.islandShore.refreshStormRoots(view.wetland.reeds);
      else view.wetland.reeds.clear();
      view.wetland.props.tiles.clear();view.sandView.setLandscape(sand.landscape);
     }
