@@ -115,6 +115,7 @@ export class ShoreCoupling{
   const st=sim.sandTerrain,version=st.version+','+st.base.version+','+(st.shoreBed?.version??0)+','+(st.base.landscape?.barrierRevision??0);
   this.pools.advance(this.timer,version!==this.version);
   if(this.stones){
+   this.props?.syncJellyStrandings?.(this.land,st,this.stones);
    const focus=this.pools.focus;
    if(focus&&focus!==this.lastFocus){this.trackShore(focus.x,focus.z,3);this.lastFocus=focus;}
    this.stones.advance(this.timer,version!==this.version);

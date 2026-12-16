@@ -654,7 +654,7 @@ const inventory=[
   "id": "moon-jelly",
   "name": "Moon jelly",
   "latin": "Aurelia spp.",
-  "note": "A translucent bell with four central rings. Pulses faster when released in water and drifts with the current."
+  "note": "A translucent bell with four central rings. Pulses faster when released in water and drifts with the current. A stranded bell can refloat or dry out and leave blue spring gel."
  },
  {
   "status": "Beach",
@@ -663,7 +663,7 @@ const inventory=[
   "id": "sea-nettle",
   "name": "Sea nettle",
   "latin": "Chrysaora spp.",
-  "note": "Long tentacles trail beneath a striped bell. Pulses faster when released in water and drifts with the current."
+  "note": "Long tentacles trail beneath a striped bell. Pulses faster when released in water and drifts with the current. A stranded bell can refloat or dry out and leave blue spring gel."
  },
  {
   "status": "Beach",

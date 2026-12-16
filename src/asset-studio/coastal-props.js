@@ -13,11 +13,11 @@ import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL,
 import {posedLobe,overlapsLobe,woodClearance} from './island-shore/prop-contact.js';
 import {solidBed} from './island-shore/structure.js';
 import {poseHeld,detachPoint} from './island-shore/held-pose.js';
-import {gels,gelDeposits} from './island-shore/gels.js';
+import {gels,gelDeposits,jellyDeposit,previousStranding} from './island-shore/gels.js';
 import {jointPlanes,hitCell,rockTop} from './island-shore/rock-shape.js';
 import {replayFracture} from './island-shore/rock-fracture.js';
 import {applyCut,strandGrip,releaseLinks,pairWrack,grainSample} from './island-shore/strand-pull.js';
-import {looseGrain,bindBedload,bedloadPose,writeMovingPart,grainTravel,MAX_SWASH_TRAVEL} from './shore-bedload.js';
+import {looseGrain,bindBedload,bedloadHeight,bedloadPose,writeMovingPart,grainTravel,MAX_SWASH_TRAVEL} from './shore-bedload.js';
 import {backshoreExtension,strandTrace} from './coastal-morphology.js';
 import {wrackBanks,strandWrack, shedLitter, litterLabels} from './coastal-detritus.js';
 import {coastalBrush,coastalDustGLSL,coastalCovarianceFrame} from './coastal-brush.js';
@@ -168,6 +168,55 @@ function stoneLabel(grain){
  return {materialId,label:PROP_LABELS[materialId]};
 }
 
+function appendProp(ellipsoids,activeGroup,cx,cy,cz,axes,r,g,b,rough,maxRange,ecoKind){
+  const [ax, ay, az, bx, by, bz, nx, ny, nz] = axes;
+  const boundR = Math.hypot(ax, ay, az) + Math.hypot(bx, by, bz) + Math.hypot(nx, ny, nz);
+  const idx = ellipsoids.length;
+  ellipsoids.push({
+   cx, cy, cz,
+   ax, ay, az, bx, by, bz, nx, ny, nz,
+   r, g, b, rough, maxRange, ecoKind, boundR, anchor:activeGroup
+  });
+  if (activeGroup) activeGroup.indices.push(idx);
+}
+
+function appendGelDeposit({groups,items,ellipsoids},land,parts){
+ if(!parts.length)return false;
+ const sections=[];
+ for(const p of parts){
+  const {x,y,z,l,w,h,turn}=p,n=surfaceNormalAndSlope(land,x,z,y);
+  if(n.slope>.36)return false;
+  const c=Math.cos(turn),s=Math.sin(turn);
+  const strokes=p.lobes.map(([u,v,da,a,b,d,detail])=>{
+   const px=x+u*l*c-v*w*s,pz=z+u*l*s+v*w*c;
+   const py=land.height(px,pz),normal=u||v?surfaceNormalAndSlope(land,px,pz,py):n;
+   const axes=makeAxes(normal.nx,normal.ny,normal.nz,Math.cos(turn+da),Math.sin(turn+da),a*l,b*w,.54*d*h);
+   return {px,pz,py:py+(detail==='ring'?.81:detail==='rim'?.48:.39*d)*h,axes,detail};
+  });
+  sections.push({p,n,strokes});
+ }
+ // Bounded separately from existing prop budgets. The new groups append
+ // after every pre-existing id, including the last stone on a full tile.
+ for(const {p,n,strokes} of sections){
+  const {id,x,z,l,w,h,key,source}=p,m=gels[id];
+  const length=Math.sqrt(l*w*2/.75);
+  const g={id:groups.length,x,z,baseH:p.y,r:.84*l,mass:Math.PI/6*l*2*w*h*1000*m.density,
+   fixed:false,indices:[],itemIndices:[items.length]};
+  groups.push(g);
+  g.grain=looseGrain(length,h,m.density,n,false);
+  g.grain.gel=id;g.grain.matKey=key;g.grain.mobility=0;g.gelSource=source;g.matCenter=p.center;
+  if(p.center)g.matNormal=p.turn+Math.PI/2;
+  for(const {px,py,pz,axes,detail} of strokes){
+   const tint=detail==='ring'?[.72,.54,.448]:detail==='rim'?[.36,.46,.48]:m.tint;
+   appendProp(ellipsoids,g,px,py,pz,axes,...tint,.12,-22,0);
+   if(detail==='ring')ellipsoids.at(-1).jellyRing=true;
+   ellipsoids.at(-1).gel=id;
+  }
+  items.push({x,y:strokes[0].py,z,r:g.r,materialId:id,label:m.label,anchor:g});
+ }
+ return true;
+}
+
 export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=false, liveShore=false) {
  if (!land) return {ellipsoids: [], items: [], groups: []};
  land=land.depositionHabitat??land;
@@ -227,15 +276,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
 
  const pushEllipsoid = (cx, cy, cz, axes, r, g, b, rough, maxRange, ecoKind = 0) => {
   if (ellipsoids.length >= tileBudget) return false;
-  const [ax, ay, az, bx, by, bz, nx, ny, nz] = axes;
-  const boundR = Math.hypot(ax, ay, az) + Math.hypot(bx, by, bz) + Math.hypot(nx, ny, nz);
-  const idx = ellipsoids.length;
-  ellipsoids.push({
-   cx, cy, cz,
-   ax, ay, az, bx, by, bz, nx, ny, nz,
-   r, g, b, rough, maxRange, ecoKind, boundR, anchor:activeGroup
-  });
-  if (activeGroup) activeGroup.indices.push(idx);
+  appendProp(ellipsoids,activeGroup,cx,cy,cz,axes,r,g,b,rough,maxRange,ecoKind);
   return true;
  };
 
@@ -1282,39 +1323,9 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
   pairWrack(groups);
   for(const g of groups)if(items[g.itemIndices[0]]?.materialId==='driftwood')g.timber=true;
   const random=randomSequence(tileHash(tx,tz,land.seed^0x127bbe3));
-  gelDeposits(groups,items,ellipsoids,land,sea,random,parts=>{
-   const sections=[];
-   for(const p of parts){
-    const {x,y,z,l,w,h,turn}=p,n=surfaceNormalAndSlope(land,x,z,y);
-    if(n.slope>.36)return false;
-    const c=Math.cos(turn),s=Math.sin(turn);
-    const strokes=p.lobes.map(([u,v,da,a,b,d])=>{
-     const px=x+u*l*c-v*w*s,pz=z+u*l*s+v*w*c;
-     const py=land.height(px,pz),normal=u||v?surfaceNormalAndSlope(land,px,pz,py):n;
-     const axes=makeAxes(normal.nx,normal.ny,normal.nz,Math.cos(turn+da),Math.sin(turn+da),a*l,b*w,.54*d*h);
-     return {px,pz,py:py+.39*d*h,axes};
-    });
-    sections.push({p,n,strokes});
-   }
-   // Bounded separately from existing prop budgets. The new groups append
-   // after every pre-existing id, including the last stone on a full tile.
-   tileBudget=ellipsoids.length+parts.length*4;
-   for(const {p,n,strokes} of sections){
-    const {id,x,z,l,w,h,key,source}=p,m=gels[id];
-    const length=Math.sqrt(l*w*2/.75);
-    const g=beginGroup(x,z,.84*l,Math.PI/6*l*2*w*h*1000*m.density);
-    g.grain=looseGrain(length,h,m.density,n,false);
-    g.grain.gel=id;g.grain.matKey=key;g.grain.mobility=0;g.gelSource=source;g.matCenter=p.center;
-    if(p.center)g.matNormal=p.turn+Math.PI/2;
-    for(const {px,py,pz,axes} of strokes){
-     pushEllipsoid(px,py,pz,axes,...m.tint,.12,-22);
-     ellipsoids.at(-1).gel=id;
-    }
-    pushItem({x,y:strokes[0].py,z,r:g.r,materialId:id,label:m.label});
-    activeGroup=null;
-   }
-   return true;
-  });
+  const emit=parts=>appendGelDeposit({groups,items,ellipsoids},land,parts);
+  gelDeposits(groups,items,ellipsoids,land,sea,random,emit);
+  if(hasBeach)previousStranding(land,sea,x0,z0,REED_TILE,randomSequence(tileHash(tx,tz,land.seed^0x261ec31)),emit);
  }
 
  // Record the bed plane in each resting object's own axes. Picking a log up
@@ -1463,7 +1474,7 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
   vRough=propColor.a>=2.?propColor.a-2.:abs(propColor.a);
   // -1 living, 0 mineral or litter, 1 porous, 2 tangled wrack.
   vFinish=propColor.a>=2.?3.:propEco.x==1.25?2.:propColor.a<0.?1.:benthicStroke.w>=1.?-1.:0.;
-  if(propColor.a==3.5){vFinish=4.;vRough=.10;}
+  if(propColor.a==3.5||propColor.a==3.75){vFinish=4.;vRough=propColor.a==3.75?.18:.10;}
   vFade=fade;
   #ifdef LIVE_BLADES
   ${bladeVertexGLSL}
@@ -1628,7 +1639,7 @@ function uploadPropRows(mesh, rows) {
   aAttr.setXYZ(idx, e.ax, e.ay, e.az);
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
   nAttr.setXYZ(idx, e.nx, e.ny, e.nz);
-  colAttr.setXYZW(idx, e.r, e.g, e.b, e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
+  colAttr.setXYZW(idx, e.r, e.g, e.b, e.jellyRing?3.75:e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
   ecoAttr.setXY(idx, e.ecoKind ?? 0,e.scratch!=null?-2-e.scratch:e.shoreStone?-1:0);
  }
  if (rows.length > 0) {
@@ -1873,7 +1884,9 @@ export class CoastalPropsView {
      vec3 skin=env(reflected,0.)*(1.+1.1*sky)+direct*sunColor*pow(max(0.,dot(reflected,sunDirection)),82.)*9.;
      // Broad reflected sky and forward-scattered edge through the gel.
      skin+=env(vec3(0.,1.,0.),1.)*(.26+.83*sky);
-     radiance=mix(body,skin,.055+.86*fresnel)+radiance*.24+vBaseCol*.22*sky;
+     // Skylight transmitted through the back of the wet folds.
+     body+=vBaseCol*sky*.15*min(vec3(1.),sunColor+env(vec3(0.,1.,0.),1.));
+     radiance=mix(body,skin,.048+.82*fresnel)+radiance*.19;
      // A single translucent film is thin. Overlapping folds build up
      // optical depth while letting the grains and wrack beneath show through.
      // A few entrained air pockets catch light inside a wet fold.
@@ -1887,6 +1900,11 @@ export class CoastalPropsView {
      float glint=(1.-smoothstep(.009,.017+aa,rim))*(1.-smoothstep(.07,.25,aa))*smoothstep(.75,.98,pocket.z);
      radiance+=glint*(.4+2.4*smoothstep(-.06,.04,q.y))*env(vec3(0.,1.,0.),1.);
      alpha=clamp(.23*scatter+.25*fresnel+.19*glint,.015,.42)*smoothstep(.0,.24,path)*fadeAlpha;
+     if(vRough>.14){
+      vec2 uv=closeView?closest.xy+surfaceDepth*toEye.xy:uvG;
+      float ring=1.-smoothstep(.115,.245,abs(length(uv)-.67));
+      alpha*=2.45*ring*(1.-smoothstep(.3,.7,uv.x));
+     }
     }`:''}
     vec3 lit=mix(radiance,hazeColor,vHaze);
     gl_FragColor=vec4(lit,${isOpaque ? '1.0' : 'alpha'});
@@ -1943,7 +1961,7 @@ export class CoastalPropsView {
   this.poseStamp=0;
   this.dynamicGroups = new Map();
   this.settledEdits = new SettledEdits();
-  this.cuts=new Map();
+  this.cuts=new Map();this.lastStranding=0;
   this._lastSandVersion = 0;
  }
 
@@ -1956,7 +1974,9 @@ export class CoastalPropsView {
    if(rock&&randomSequence(tileHash(i,j,land.seed^0x6d91a81))()>=.17)continue;
    const x=(i+.5)*REED_TILE,z=(j+.5)*REED_TILE;
    if(Math.abs(land.shoreDistance(x,z)-8)>27)continue;
-   const tile=this.tiles.get(i+','+j)??coastalPropsForTile(land,i,j,this.crownsForTile,this.view.spectralOptics,true);
+   const key=i+','+j;
+   const tile=this.tiles.get(key)??(gel&&this.cuts.has(key)?this._loadTile(key,land,this.view.sand):
+    coastalPropsForTile(land,i,j,this.crownsForTile,this.view.spectralOptics,true));
    for(const g of tile.groups){
     if(!(gel?g.grain?.gel===kind&&g.matCenter:rock?g.outcrop:wood?g.timber&&g.indices.length>3:g.wrackBank&&wrackSize(g,this.ecology)>.4))continue;
     const it=tile.items[g.itemIndices[0]];
@@ -1967,6 +1987,11 @@ export class CoastalPropsView {
       matNormal=g.matNormal;
       const b=this.view.sea?.stones?.body(g);
       if(b&&Number.isFinite(b.floor))best={x:b.px,y:b.floor+b.lift+.5*b.thickness,z:b.pz};
+      else{
+       // Both the preview and the first physics tick seat the patch on
+       // today's sand, which can be well above the original strand.
+       best={x:g.x,z:g.z,y:it.y-g.baseH+bedloadHeight(land,this.view.sand,g.x,g.z)};
+      }
      }
     }
    }
@@ -2219,12 +2244,43 @@ export class CoastalPropsView {
   }
  }
 
+ // Read committed wildlife events without consuming or mutating the worker's
+ // queue. Journal additions in order with fractures to keep group ids stable.
+ syncJellyStrandings(land,sandTerrain,stones){
+  const rows=this.ecology?.jellyStrandings;
+  if(!rows?.length){this.lastStranding=0;return;}
+  if(rows.at(-1).serial===this.lastStranding)return;
+  for(const event of rows){
+   if(event.serial<=this.lastStranding)continue;
+   this.lastStranding=event.serial;
+   const {x,z}=event,key=Math.floor(x/REED_TILE)+','+Math.floor(z/REED_TILE);
+   const edits=this.cuts.get(key)??[];
+   // Repeated strandings on the same patch share a deposit. Keep long
+   // accelerated high tides from adding unbounded bodies to one tile.
+   if(edits.filter(e=>e.jelly).length>=3)continue;
+   const tile=this._loadTile(key,land,sandTerrain);
+   if(tile.groups.some(g=>g.matCenter&&g.grain.gel==='wrack-gel'&&Math.hypot(g.x-x,g.z-z)<event.size))continue;
+   // Use the same stable reference bed on reload. Swash lifts the lobes
+   // to the current, potentially edited sand surface.
+   const bed=land.depositionHabitat??land;
+   const first=tile.groups.length,parts=jellyDeposit(event,bed);
+   if(!appendGelDeposit(tile,bed,parts))continue;
+   edits.push({jelly:parts});this.cuts.set(key,edits);
+   for(let i=first;i<tile.groups.length;i++)stones.track(tile.groups[i],key);
+   this.sensoryGrains?.delete(key);
+   this.signature=undefined;
+  }
+ }
+
  _loadTile(key,land,sandTerrain){
   let tile = this.tiles.get(key);
   if (!tile) {
    const [x,z]=key.split(',').map(Number);
    tile = coastalPropsForTile(land, x, z,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore);
-   for(const cut of this.cuts.get(key)??[])(cut.rock?replayFracture:applyCut)(tile,cut);
+   for(const cut of this.cuts.get(key)??[]){
+    if(cut.jelly)appendGelDeposit(tile,land.depositionHabitat??land,cut.jelly);
+    else (cut.rock?replayFracture:applyCut)(tile,cut);
+   }
    this.view.sea?.stones?.motion?.rocks?.marks.bind(key,tile);
    this.view?.islandShore?.markStones?.(tile);
    this.tiles.set(key, tile);
@@ -2652,6 +2708,7 @@ export class CoastalPropsView {
    this._lastSandVersion = 0;
    this.signature = undefined;
    this.lastSeed = land.seed;
+   this.lastStranding=0;
   }
   if (!sandTerrain && this.dynamicGroups.size > 0) {
    this.resetDisturbances();

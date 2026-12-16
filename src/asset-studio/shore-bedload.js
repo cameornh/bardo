@@ -42,7 +42,7 @@ function rotate(out,index,x,y,z,ux,uz,c,s,q){
  out[index]=x+ux*delta;out[index+1]=c*y-s*along;out[index+2]=z+uz*delta;
 }
 
-function bedloadHeight(land,sand,x,z){
+export function bedloadHeight(land,sand,x,z){
  const base=sand?.base??sand,substrate=land._baseLandForSand??land;
  if(base?.driftHeight&&substrate.faunaHeight)return substrate.faunaHeight(x,z)+base.driftHeight(x,z)+(sand.offset?.(x,z)??0);
  return sand?.height?.(x,z)??(land.faunaHeight?.(x,z)??land.height(x,z))+(sand?.offset?.(x,z)??0);

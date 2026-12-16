@@ -241,6 +241,14 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
   v.visibility=min(1,v.visibility+dt*.4,(46-range)/6,(180-v.dry)/22);
   if(v.visibility<=0){
    if(v.dry>=180 && eco?.recordStranding?.(v.speciesId,v.stage,v.foodSector,v.presence)){
+    // Publish the spent bell with the same worker transaction as the
+    // litter credit. Only the physical residue passes to the shore solver.
+    const remains=eco.jellyStrandings;
+    if(remains&&(v.speciesId===moon||v.speciesId==='sea-nettle')){
+     const {speciesId,x,z,yaw,size}=v;
+     remains.push({serial:(remains.at(-1)?.serial??0)+1,speciesId,x,z,yaw,size});
+     if(remains.length>16)remains.shift();
+    }
     // A dead animal cannot refloat or repeatedly spend the same slot.
     // Reuse the vacancy interval for predation, measured in ecosystem time.
     v.state='dried';

@@ -1361,7 +1361,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  refresh();sync();
  if(view.garden&&$('transect')){
   view.garden.reeds.transparency.shareProjection=params.get('plants')==='shared';
-  const requested=params.get('transect')??(liveBeach?'swash':null),select=$('transect');
+  const transect=params.get('transect')??(liveBeach?'swash':null),select=$('transect');
+  const requested=liveBeach&&transect==='jelly-gel'?'wrack-gel':transect;
   select.value=Array.from(select.options).some(o=>o.value===requested)?requested:(test.initialTransect??'wildlife');
   select.onchange();
  }else frameWorldTest();

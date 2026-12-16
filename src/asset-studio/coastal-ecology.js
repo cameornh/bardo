@@ -99,7 +99,8 @@ const CYCLE_BOUNDS = {
 const h2 = (res, halfSat = 1.0) => Math.max(0, res) / (halfSat + Math.max(0, res));
 
 export class CoastalEcologySim {
- constructor({briefSquid=false,barrierWildlife=false,sketchWildlife=false}={}) {
+ constructor({briefSquid=false,barrierWildlife=false,sketchWildlife=false,shoreGels=false}={}) {
+  if(shoreGels)this.jellyStrandings=[];
   this.sketchWildlife=sketchWildlife;
   this.briefSquid=briefSquid;this.barrierWildlife=barrierWildlife;
   this.reset();
@@ -114,6 +115,7 @@ export class CoastalEcologySim {
   linkDuneFamilies(this);
   this.succession=initialSuccession();
   this.drifters=initialDrifters(day);
+  if(this.jellyStrandings)this.jellyStrandings.length=0;
   this.offshore=initialOffshore(day);
   this.foodPatches={};
   this.carrionBudget=startCarrion();
