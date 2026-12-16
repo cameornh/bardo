@@ -676,6 +676,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     vp=tubeWormView(land,view.garden.ecology,views.nearshore.target,view.sand,view.activePhysics?.sandTerrain);
     if(!vp)return notice('No feeding spionid worms found on this stretch.');
    }
+   if(view.islandShore&&views&&['timber','wrack-mat','coquina'].includes(key)){
+    vp=view.garden.props.strandView(land,views.beach.target,key);
+    if(!vp)return notice('No exposed site nearby.');
+   }
    if(views&&key==='wash'){
     vp=view.garden?.props.washView(land,views.beach.target);
     if(!vp)return notice('No loose stones or shells near this waterline.');

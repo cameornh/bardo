@@ -227,6 +227,7 @@ export function advancePhysicalGrip(sim,dt){
   const c=g.carrier;
   pull(g,zero,c.position,c.velocity,sim.world.gravity,dt);
   g.struggle?.(force,c,dt);
+  g.strandForce?.(force,c,dt);
   c.velocity.addScaledVector(force,dt).addScaledVector(sim.world.gravity,dt);
   c.position.addScaledVector(c.velocity,dt);
   const floor=c.floor?.(c.position);

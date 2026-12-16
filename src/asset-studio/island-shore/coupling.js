@@ -2,7 +2,8 @@ import {Pools,CELL,key} from './pools.js';
 import {weatherGrains,supportLoads,solidBed} from './structure.js';
 import {struggle} from './struggle.js';
 import {RollingStones} from './stones.js';
-import {coastalPropsForTile} from '../coastal-props.js';
+import {StrandBed} from './strand-bed.js';
+import {perchSurface,coastalPropsForTile} from '../coastal-props.js';
 import {REED_TILE} from '../wetland.js';
 import {updateMounds} from './support.js';
 
@@ -42,6 +43,7 @@ export class ShoreCoupling{
  startStones(land,x,z){
   this.stones=this.sea.stones=new RollingStones(this.sea,this.pools.ground,x,z);
   this.stones.motion.props=this.props;
+  if(this.props?._loadTile)this.strandBed=new StrandBed(this.sim,this.props,perchSurface);
   this.tiles=new Set();this.land=land;
   this.trackShore(x,z,12);
  }
@@ -50,7 +52,7 @@ export class ShoreCoupling{
    for(let i=Math.floor((x-r)/REED_TILE);i<=Math.floor((x+r)/REED_TILE);i++){
     const id=key(i,j);if(this.tiles.has(id))continue;
     this.tiles.add(id);
-    const tile=coastalPropsForTile(this.land,i,j,this.props?.crownsForTile,this.props?.view?.spectralOptics);
+    const tile=coastalPropsForTile(this.land,i,j,this.props?.crownsForTile,this.props?.view?.spectralOptics,true);
     for(const g of tile.groups)if(g.grain&&!g.wrackSector&&g.indices.length)this.stones.track(g,i+','+j);
    }
  }
@@ -58,7 +60,7 @@ export class ShoreCoupling{
  releaseAnimals(){this.release?.();this.release=null;}
  support(dt){
   const {matter,world}=this.sim;
-  supportLoads(matter.capillary,(x,z)=>matter.groundHeight(this.sim,x,z),world.gravity.y,dt);
+  supportLoads(matter.capillary,(x,z,p)=>p.strandSeat??matter.groundHeight(this.sim,x,z),world.gravity.y,dt);
  }
  touch(p,speed,r=.15){
   const sea=this.sea;

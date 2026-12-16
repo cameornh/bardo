@@ -12,6 +12,7 @@ import {CoastalGroundContact} from './coastal-ground-contact.js';
 import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL, benthicWave} from './coastal-benthos.js';
 import {posedLobe,overlapsLobe,woodClearance} from './island-shore/prop-contact.js';
 import {solidBed} from './island-shore/structure.js';
+import {applyCut,strandGrip,releaseLinks,pairWrack,grainSample} from './island-shore/strand-pull.js';
 import {looseGrain,bindBedload,bedloadPose,writeMovingPart,grainTravel,MAX_SWASH_TRAVEL} from './shore-bedload.js';
 import {backshoreExtension,strandTrace} from './coastal-morphology.js';
 import {wrackBanks,strandWrack, shedLitter, litterLabels} from './coastal-detritus.js';
@@ -163,7 +164,7 @@ function stoneLabel(grain){
  return {materialId,label:PROP_LABELS[materialId]};
 }
 
-export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=false) {
+export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=false, liveShore=false) {
  if (!land) return {ellipsoids: [], items: [], groups: []};
  land=land.depositionHabitat??land;
  const sea = land.climate?.seaLevelOffset ?? 0;
@@ -1205,6 +1206,75 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
   }
  }
 
+ // A few eroded shell beds crop out through the sand. Append them on an
+ // independent stream so existing finds retain their indices and positions.
+ if(liveShore&&(hasBeach||hasNearshore)){
+  const random=randomSequence(tileHash(tx,tz,land.seed^0x6d91a81));
+  if(random()<.17){
+   let place,loss=Infinity;
+   for(let site=0;site<14;site++){
+    const x=x0+2+random()*(REED_TILE-4),z=z0+2+random()*(REED_TILE-4);
+    const d=land.shoreDistance(x,z);
+    if(d< -9||d>11)continue;
+    const bed=land.height(x,z),error=Math.abs(bed-sea-.24);
+    if(bed<sea-.65||bed>sea+.65||error>=loss)continue;
+    place={x,z,bed};loss=error;
+    if(loss<.09)break;
+   }
+   if(place){
+    const {x,z,bed}=place;
+    const axis=Math.atan2(ALONG_DIR_Z,ALONG_DIR_X)+.7*(random()-.5);
+    const u=Math.cos(axis),v=Math.sin(axis),L=1.05+.85*random(),H=L*(.22+.10*random());
+    const bank=beginGroup(x,z,L,1900*L*H*H,true);
+    bank.outcrop=true;
+    tileBudget=ellipsoids.length+7*12+6;
+    // A low, inclined seam with irregular fractured faces. Fine material
+    // lives just inside the opaque surface of the parent lobe.
+    for(let j=0;j<7;j++){
+     const along=(j/6-.5)*L,side=(random()-.5)*.4*L;
+     const a=x+along*u-side*v,b=z+along*v+side*u;
+     const y=bed+H*(.08-.36*Math.abs(along/L)+.23*random());
+     const r=L*(.44+.39*random()),w=L*(.10+.11*random()),h=H*(.22+.29*random());
+     const dir=axis+.91*(random()-.5),tone=.17+.23*random();
+     const tilt=(random()-.5)*.64;
+     const axes=makeAxes(-tilt*u,1,-tilt*v,Math.cos(dir),Math.sin(dir),r,w,h);
+     pushEllipsoid(a,y,b,axes,tone,tone*.85,tone*.64,.88,71);
+     for(let i=0;i<11;i++){
+      const f=(random()-.5)*1.96,l=(random()-.5)*1.76;
+      const dy=Math.sqrt(Math.max(0,1.55-f*f-l*l));
+      const chip=(i<3?.09+.17*random():.021+.084*random())*L;
+      const shade=tone*(.49+1.23*random());
+      pushEllipsoid(a+axes[0]*f+axes[3]*l+axes[6]*dy,y+axes[1]*f+axes[4]*l+axes[7]*dy,
+       b+axes[2]*f+axes[5]*l+axes[8]*dy,
+       makeAxes(.39*f-tilt*u,1,.47*l-tilt*v,u,v,chip,.31*chip,.19*chip),shade,shade*.87,shade*.69,.87,i<3?38:12);
+     }
+    }
+    pushItem({x,y:bed+.15,z,r:L*.67,materialId:'coquina-rock',label:'Exposed coquina shelf'});
+    // Smaller detached blocks start on the apron. Weight, not a grab
+    // exception, limits how far the hand can lift each one.
+    for(const side of [-1,1]){
+     const a=x+side*u*L*.96-v*.32,b=z+side*v*L*.96+u*.32;
+     const y=land.height(a,b),n=surfaceNormalAndSlope(land,a,b,y);
+     const len=.38+.31*random(),w=len*(.58+.18*random()),h=len*(.37+.11*random());
+     const block=beginGroup(a,b,len*.62,Math.PI/6*len*w*h*2200);
+     block.grain=looseGrain(len,h,2.2,n,false);block.grain.stone='coquina-rock';
+     for(const k of [0,1,2]){
+      const s=k===0?1:k===1?.64:.42,j=k===2?-1:k;
+      pushEllipsoid(a+j*u*len*.21,y+h*(.14+Math.abs(j)*.28),b+j*v*len*.21,
+       makeAxes(n.nx-.25*j,n.ny,n.nz+.19*j,u,v,len*s,w*.5*s,h*(k?.31:.43)),
+       .33+.07*j,.27+.07*j,.22+.05*j,.84,62);
+     }
+     pushItem({x:a,y:y+h*.27,z:b,r:len*.54,materialId:'coquina-rock',label:'Loose coquina block'});
+    }
+    activeGroup=null;
+   }
+  }
+ }
+ if(liveShore){
+  pairWrack(groups);
+  for(const g of groups)if(items[g.itemIndices[0]]?.materialId==='driftwood')g.timber=true;
+ }
+
  // Record the bed plane in each resting object's own axes. Picking a log up
  // carries its dusty underside with it. No terrain lookup is needed per frame.
  for(const group of groups){
@@ -1770,7 +1840,30 @@ export class CoastalPropsView {
   this.poseStamp=0;
   this.dynamicGroups = new Map();
   this.settledEdits = new SettledEdits();
+  this.cuts=new Map();
   this._lastSandVersion = 0;
+ }
+
+ strandView(land,origin,kind){
+  const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
+  const rock=kind==='coquina',wood=kind==='timber';
+  let best,score=-Infinity;
+  for(let r=0;r<=(rock?18:6)&&(!best||rock&&score<0);r++)for(let j=tz-r;j<=tz+r;j++)for(let i=tx-r;i<=tx+r;i++){
+   if(Math.max(Math.abs(i-tx),Math.abs(j-tz))!==r)continue;
+   if(rock&&randomSequence(tileHash(i,j,land.seed^0x6d91a81))()>=.17)continue;
+   const x=(i+.5)*REED_TILE,z=(j+.5)*REED_TILE;
+   if(Math.abs(land.shoreDistance(x,z)-8)>27)continue;
+   const tile=this.tiles.get(i+','+j)??coastalPropsForTile(land,i,j,this.crownsForTile,this.view.spectralOptics,true);
+   for(const g of tile.groups){
+    if(!(rock?g.outcrop:wood?g.timber&&g.indices.length>3:g.wrackBank&&wrackSize(g,this.ecology)>.4))continue;
+    const it=tile.items[g.itemIndices[0]];
+    const s=rock?it.y-(this.view.sea?.seaLevel??land.climate?.seaLevelOffset??0)-.15:it.r+g.indices.length*.025;
+    if(s>score){best=it;score=s;}
+   }
+  }
+  if(!best)return;
+  const {x,y,z}=best,d=rock?3.6:wood?Math.max(1.35,2.1*best.r):1.25;
+  return {position:[x+d*INLAND_DIR_X,y+d*.71,z+d*INLAND_DIR_Z],target:[x,y,z]};
  }
 
  washView(land,origin){
@@ -1837,8 +1930,16 @@ export class CoastalPropsView {
     if(!grains){
      if(this.newGrainTiles<=0)continue;
      this.newGrainTiles--;
-     const tile=this.tiles.get(key)??coastalPropsForTile(land._baseLandForSand??land,tx,tz,this.crownsForTile,this.view?.spectralOptics);
-     grains=(tile.groups??[]).filter(g=>g.grain).map(g=>({group:{x:g.x,z:g.z,grain:g.grain,baseH:g.baseH,mass:g.mass,wrackSector:g.wrackSector,wrackRank:g.wrackRank},id:key+':'+g.id,t:-Infinity}));
+     const tile=this.tiles.get(key)??coastalPropsForTile(land._baseLandForSand??land,tx,tz,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore);
+     const fragments=this.strandFragments?.get(key);
+     grains=[];
+     for(const g of tile.groups??[]){
+      if(!g.grain||fragments?.has(g.id))continue;
+      const group=grainSample(g);
+      if(g.tangle&&!fragments?.has(g.tangle.id))group.tangle=grainSample(g.tangle);
+      grains.push({group,id:key+':'+g.id,t:-Infinity});
+     }
+     for(const g of fragments?.values()??[])grains.push({group:grainSample(g),id:key+':'+g.id,t:-Infinity});
      if(cache.size>=96)cache.delete(cache.keys().next().value);
      cache.set(key,grains);
     }
@@ -1848,6 +1949,10 @@ export class CoastalPropsView {
      const cx=g.x+(manual?.dx??0),cz=g.z+(manual?.dz??0);
      if(Math.abs(a.x-cx)>pad||Math.abs(a.z-cz)>pad)continue;
      if(time-cue.t>=.12){
+      if(g.tangle){
+       const peer=key+':'+g.tangle.id;
+       g.tangle.manual=this.dynamicGroups.get(peer)??this.settledEdits.get(peer);
+      }
       const travel=grainTravel(g,sea,land,sand,manual);
       const x=cx+travel*g.grain.ux,z=cz+travel*g.grain.uz,elapsed=time-cue.t;
       cue.speed=elapsed<1?Math.hypot(x-cue.x,z-cue.z)/elapsed:0;
@@ -1867,7 +1972,7 @@ export class CoastalPropsView {
   if(!Number.isFinite(x+z))return;
   const tx=Math.floor(x/REED_TILE),tz=Math.floor(z/REED_TILE),key=tx+','+tz;
   let tile=this.tiles.get(key)??sectorCache.get(key);
-  if(!tile){tile=coastalPropsForTile(land._baseLandForSand??land,tx,tz,this.crownsForTile,this.view?.spectralOptics);sectorCache.set(key,tile);}
+  if(!tile){tile=coastalPropsForTile(land._baseLandForSand??land,tx,tz,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore);sectorCache.set(key,tile);}
   const p=chooseCoastalSupport(tile,a,land);if(!p)return;
   if(a.speciesId==='ghost-crab'){
    const e=tile.ellipsoids[p.i],width=Math.hypot(e.bx,e.bz)||1;
@@ -1904,7 +2009,7 @@ export class CoastalPropsView {
   this.signature = undefined;
   this.lastSeed = undefined;
   this.dynamicGroups.clear();
-  this.settledEdits.clear();
+  this.settledEdits.clear();this.cuts.clear();this.strandFragments?.clear();this.sensoryGrains?.clear();this.links=null;
   this._lastSandVersion = 0;
   this.mesh.geometry.instanceCount = 0;
   this.softMesh.geometry.instanceCount = 0;
@@ -1913,6 +2018,7 @@ export class CoastalPropsView {
  }
 
  resetDisturbances() {
+  if(this.cuts.size)this.tiles.clear();
   this.hand=null;
   for (const st of this.dynamicGroups.values()) {
    st.g.manual=null;
@@ -1926,7 +2032,7 @@ export class CoastalPropsView {
    }
   }
   this.dynamicGroups.clear();
-  this.settledEdits.clear();
+  this.settledEdits.clear();this.cuts.clear();this.strandFragments?.clear();this.sensoryGrains?.clear();this.links=null;
   this._lastSandVersion = 0;
   this.signature = undefined;
  }
@@ -1954,7 +2060,7 @@ export class CoastalPropsView {
   const settled = this.settledEdits.get(key);
   if (settled) {
    st.parcel=settled.parcel;
-   st.onSand=settled.onSand;
+   st.onSand=settled.onSand;st.embedded=settled.embedded;
    if(st.onSand&&g.grain)st.swashHeld={travel:0,dx:0,dy:0,dz:0};
    st.depositOrigin=settled.depositOrigin;st.depositAtRelease=settled.depositAtRelease;
    st.dx = settled.dx; st.dy = settled.dy; st.dz = settled.dz; st.pitch = settled.pitch; st.roll = settled.roll;
@@ -1999,16 +2105,17 @@ export class CoastalPropsView {
   let tile = this.tiles.get(key);
   if (!tile) {
    const [x,z]=key.split(',').map(Number);
-   tile = coastalPropsForTile(land, x, z,this.crownsForTile,this.view?.spectralOptics);
-   this.view?.islandShore?.markStones(tile);
+   tile = coastalPropsForTile(land, x, z,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore);
+   for(const cut of this.cuts.get(key)??[])applyCut(tile,cut);
+   this.view?.islandShore?.markStones?.(tile);
    this.tiles.set(key, tile);
    for (const g of tile.groups || []) {
     const gKey = key + ':' + g.id;
     if (this.settledEdits.has(gKey)) {
      const st = this._activateGroup(key, tile, g);
      this._applyGroupTransform(st);
-     st.sleeping = !!this.view.sea?.stones?.body(g) || !(sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x + st.dx, g.z + st.dz)) > 0.010);
-    } else if (!g.fixed && !this.view.sea?.stones?.body(g) && sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x, g.z)) > 0.010) {
+     st.sleeping = st.wood||!!this.view.sea?.stones?.body(g) || !(sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x + st.dx, g.z + st.dz)) > 0.010);
+    } else if (!g.fixed && !g.timber && !this.view.sea?.stones?.body(g) && sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x,g.z))>.010) {
      const st = this._activateGroup(key, tile, g);
      st.sleeping = false;
     }
@@ -2039,6 +2146,7 @@ export class CoastalPropsView {
    for (const g of tile.groups || []) {
     if ((g.fixed&&!g.manual)||!wrackSize(g,this.ecology)) continue;
     const current=this.dynamicGroups.get(key+':'+g.id);
+    if(current?.held||g.timber&&ev.kind!=='impulse')continue;
     const x=g.x+(current?.dx??0),z=g.z+(current?.dz??0);
     const span=reach+g.r+(localCut?.15:.85);
     const body=this.view.sea?.stones?.body(g);
@@ -2062,6 +2170,7 @@ export class CoastalPropsView {
     if(!body&&p){st.swashHeld={...p};delete st.swashReleaseTime;this.view.sea?.stones?.carry(g,st);}
     if(!body)st.sleeping=false;
     if (ev.kind === 'impulse') {
+     if(st.wood)this.view.activePhysics?.shore?.strandBed?.remove(st.key);
      const fall = Math.exp(-dist / Math.max(0.45, reach * 0.45));
      const spd = Math.min(4.8, Math.sqrt(Math.max(100, ev.force || 1500) / 1400) * 1.9 / Math.sqrt(Math.max(0.35, g.mass))) * fall;
      const nx = dist > 1e-4 ? (gx - ev.point.x) / dist : 0;
@@ -2093,6 +2202,7 @@ export class CoastalPropsView {
   this.hand=[];
   const liveShore=this.view?.islandShore,lobe={};
   for(const [key,tile] of this.tiles)for(const g of tile.groups??[]){
+   if(g.outcrop)continue;
    const size=wrackSize(g,this.ecology);
    if(!size)continue;
    const current=this.dynamicGroups.get(key+':'+g.id);
@@ -2122,9 +2232,11 @@ export class CoastalPropsView {
    if(p){st.swashHeld={...p};delete st.swashReleaseTime;this.view.sea?.stones?.carry(g,st);}
    this.hand.push({st,offset:center.sub(point),size});
   }
+  if(liveShore&&this.view.activePhysics?.shore)strandGrip(this,this.view.activePhysics,point,radius,wrackSize);
   return this.hand.length;
  }
  woodFloor(st,point,offset,sim){
+  if(st.locked)return -Infinity;
   const dx=point.x+offset.x-st.g.x-st.dx,dz=point.z+offset.z-st.g.z-st.dz;
   const stn=sim.sandTerrain;
   const clearance=woodClearance(st,(x,z)=>solidBed(stn,x,z,sim.matter.groundHeight(sim,x,z)),dx,0,dz);
@@ -2132,13 +2244,19 @@ export class CoastalPropsView {
  }
  moveGrab(point){
   for(const {st,offset} of this.hand??[]){
+   if(st.locked)continue;
    st.dx=point.x+offset.x-st.g.x;st.dy=point.y+offset.y-st.g.baseH;st.dz=point.z+offset.z-st.g.z;
    st.vx=st.vy=st.vz=0;this._applyGroupTransform(st);this.signature=undefined;
   }
  }
  endGrab(){
+  releaseLinks(this);
   for(const {st,size} of this.hand??[]){
    st.held=false;st.sleeping=false;
+   if(st.wood){
+    st.embedded=!!st.locked;st.locked=false;
+    if(st.embedded){st.sleeping=true;this._savePose(st);continue;}
+   }
    const stones=this.view.activePhysics?.shore?.stones;
    if(stones&&st.g.grain&&!st.g.wrackSector){
     stones.release(st);
@@ -2162,7 +2280,7 @@ export class CoastalPropsView {
  }
  _savePose(st){
   this.settledEdits.set(st.key,{dx:st.dx,dy:st.dy,dz:st.dz,pitch:st.pitch,roll:st.roll,
-   onSand:st.onSand,depositOrigin:st.depositOrigin,depositAtRelease:st.depositAtRelease,parcel:st.parcel,
+   onSand:st.onSand,embedded:st.embedded,depositOrigin:st.depositOrigin,depositAtRelease:st.depositAtRelease,parcel:st.parcel,
    wrack:!!st.g.wrackSector,x:st.g.x+st.dx,z:st.g.z+st.dz});
  }
  stepDynamic(dt, land, sandTerrain = null) {
@@ -2270,6 +2388,7 @@ export class CoastalPropsView {
     st.dy-=woodClearance(st,(x,z)=>solidBed(sandTerrain,x,z,hAt(x,z)));
     this._applyGroupTransform(st);
    }
+   if(st.wood&&st.sleeping)sim?.shore?.strandBed?.index(st.key,st.tile,g);
    if(st.supported)this._placeWrack(st,land);
    this._savePose(st);
    anyMoved = true;
@@ -2348,7 +2467,7 @@ export class CoastalPropsView {
      const wx=x+(wash?.dx??0),wz=z+(wash?.dz??0);
      // The pose owns the rolling lift and the bed difference along its trip.
      const reference=root.baseH+(manual?.dy??0)+(manual?root.seat??0:0)+(wash?.bedRise??0);
-     const offBed=manual?.wood||manual?.onSand||manual?.held||manual&&!manual.sleeping&&!manual.supported;
+     const offBed=root.outcrop||root.timber||manual?.wood||manual?.onSand||manual?.held||manual&&!manual.sleeping&&!manual.supported;
      // The terrain triangles omit three-dimensional piles. Keep the actual
      // support while flying or resting above the terrain on packed sand.
      const supported=wash?.rotation&&(wash.lift>0||sand?.shoreBed?.islands?.length&&reference>sand.height(wx,wz)+.01);
@@ -2387,7 +2506,7 @@ export class CoastalPropsView {
    this.hand=null;
    this.tiles.clear();
    this.dynamicGroups.clear();
-   this.settledEdits.clear();
+   this.settledEdits.clear();this.cuts.clear();this.strandFragments?.clear();this.sensoryGrains?.clear();this.links=null;
    this._lastSandVersion = 0;
    this.signature = undefined;
    this.lastSeed = land.seed;
@@ -2403,6 +2522,17 @@ export class CoastalPropsView {
      if (g.fixed&&!g.manual) continue;
      const current=g.manual;
      if(current?.held||water?.stones?.body(g))continue;
+     if(g.timber){
+      // A deposit covers the wood. Only loss of its footing wakes it.
+      const x=g.x+(current?.dx??0),z=g.z+(current?.dz??0);
+      if((current&&!current.sleeping)||sandTerrain.offset(x,z)>=-.012)continue;
+      const state=current??this._activateGroup(key,tile,g);
+      if(woodClearance(state,(u,v)=>sandTerrain.height(u,v))>.008){
+       this.view.activePhysics?.shore?.strandBed?.remove(state.key);
+       state.sleeping=false;state.embedded=false;activated=true;
+      }
+      continue;
+     }
      const dx=current?.dx??0,dz=current?.dz??0;
      const changed=current?.sleeping&&!current.onSand&&Math.abs((sandTerrain.height?.(g.x+dx,g.z+dz)??land.height(g.x+dx,g.z+dz)+sandTerrain.offset(g.x+dx,g.z+dz))-g.baseH-current.dy-(g.seat??0))>.006;
      if(changed||(!current&&Math.abs(sandTerrain.offset(g.x+dx,g.z+dz))>.010)){

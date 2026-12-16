@@ -50,6 +50,17 @@ function bedloadHeight(land,sand,x,z){
 
 // Use the same excursion for the rolled geometry and animals sensing its motion.
 export function grainTravel(g,sea,land,sand,manual,recordRelease=false){
+ const free=freeTravel(g,sea,land,sand,manual,recordRelease);
+ const b=g.tangle;
+ if(!b||manual||b.manual||!sea)return free;
+ // In weak wash the two strands share momentum. Differential swash
+ // gradually pulls the tangle open. Never tow a distant clump back.
+ const other=freeTravel(b,sea,land,sand);
+ const stretch=Math.hypot(g.grain.ux*free-b.grain.ux*other,g.grain.uz*free-b.grain.uz*other);
+ const weight=Math.max(0,1-(stretch/.19)**2);
+ return free+(other-free)*weight*weight*b.mass/(g.mass+b.mass);
+}
+function freeTravel(g,sea,land,sand,manual,recordRelease){
  const grain=g.grain;
  const x=g.x+(manual?.dx??0),z=g.z+(manual?.dz??0);
  if(!sea||(manual?.onSand&&!(grain.stone&&sea.stones)))return 0;

@@ -31,7 +31,8 @@ export class IslandShore{
    shoreMinerals:{value:makeTexture()},shoreAmount:{value:1}};
   this.local=new PoolView(this.uniforms,view.renderer);
   this.attached=new WeakSet();
-  select.prepend(new Option('Swash detail','swash'));
+  select.prepend(new Option('Swash detail','swash'),new Option('Driftwood','timber'),
+   new Option('Wrack mat','wrack-mat'),new Option('Coquina shelf','coquina'));
   const label=document.createElement('label'),toggle=document.createElement('input');
   toggle.type='checkbox';toggle.checked=true;
   toggle.onchange=()=>{this.uniforms.shoreAmount.value=Number(toggle.checked);};

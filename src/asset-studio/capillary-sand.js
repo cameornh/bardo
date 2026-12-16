@@ -26,7 +26,7 @@ export class CapillarySand{
   }
   for(const island of candidates){
    const p=island.support;
-   const bed=p&&groundHeight?groundHeight(p.position.x,p.position.z):null;
+   const bed=p&&groundHeight?groundHeight(p.position.x,p.position.z,p):null;
    if(!island.cached||island.present!==island.population||!p||!groundHeight||
       p.position.y-bed>p.radius*1.08||bed>island.supportHeight+.008){
     island.restore?.();
@@ -147,7 +147,7 @@ export class CapillarySand{
    island.population=packets.length;
    let quiet=Infinity,supported=false,asleep=true;
    for(const p of packets){
-    if(!supported&&groundHeight&&p.position.y-groundHeight(p.position.x,p.position.z)<=p.radius*1.08){supported=true;island.support=p;island.supportHeight=groundHeight(p.position.x,p.position.z);}
+    if(!supported&&groundHeight&&p.position.y-groundHeight(p.position.x,p.position.z,p)<=p.radius*1.08){supported=true;island.support=p;island.supportHeight=groundHeight(p.position.x,p.position.z,p);}
     if(!p.body.isSleeping())asleep=false;
     quiet=Math.min(quiet,p.held||p.speed2>(.035+.12*p.adhesion)**2?0:(p.quiet??0)+dt);
    }

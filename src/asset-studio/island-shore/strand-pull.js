@@ -1,0 +1,282 @@
+import {Vector3} from 'three';
+import {bindBedload} from '../shore-bedload.js';
+
+const length=(e,k)=>Math.hypot(e[k+'x'],e[k+'y'],e[k+'z']);
+const mid=e=>new Vector3(e.cx,e.cy,e.cz);
+const axis=e=>new Vector3(e.ax,e.ay,e.az);
+const volume=e=>length(e,'a')*length(e,'b')*length(e,'n');
+const isWrack=g=>g.wrackSector&&g.grain;
+
+// Worker-safe subset. Never retain the full render tile or its pose methods.
+export function grainSample({id,x,z,grain,baseH,mass,wrackSector,wrackRank}){
+ return {id,x,z,grain,baseH,mass,wrackSector,wrackRank};
+}
+
+// Couple the nearest overlapping clumps in each unhandled windrow. Store
+// references to the same two rest poses so sampling order cannot move them.
+export function pairWrack(groups){
+ const mats=groups.filter(g=>isWrack(g)&&g.indices.length&&!g.manual);
+ for(let i=0;i<mats.length;i++){
+  const a=mats[i];if(a.tangle)continue;
+  let mate,best=1;
+  for(let j=i+1;j<mats.length;j++){
+   const b=mats[j];if(b.tangle||a.wrackSector!==b.wrackSector)continue;
+   const d=(a.x-b.x)**2+(a.z-b.z)**2+(a.baseH-b.baseH)**2;
+   const ratio=d/(.89*(a.r+b.r)+.025)**2;
+   if(ratio<best){best=ratio;mate=b;}
+  }
+  if(mate){mate.tangle=a;a.tangle=mate;}
+ }
+}
+
+// An estimate of passive sand pressure on the covered part of each segment.
+// Exclude the hand volume: that material is being excavated with the grip.
+export function woodAnchor(st,sim,point,radius){
+ let retention=0,best=0,anchor;
+ const {matter}=sim;
+ for(const i of st.g.indices){
+  const e=st.tile.ellipsoids[i],r=length(e,'b'),l=length(e,'a');
+  const count=Math.max(3,Math.ceil(2*l/.08));
+  for(let j=0;j<count;j++){
+   const p=mid(e).addScaledVector(axis(e),2*(j+.5)/count-1);
+   const lever=p.distanceTo(point);
+   if(lever<radius+.025)continue;
+   const cover=Math.max(0,matter.groundHeight(sim,p.x,p.z)-p.y-.2*r);
+   const force=58000*cover*2*r*(2*l/count);
+   retention+=force;
+   if(force*lever>best){best=force*lever;anchor=p;}
+  }
+ }
+ // Include individual resting parcels, even a narrow ridge that hasn't
+ // been merged into the terrain or included in a cached island yet.
+ for(const group of matter.parts?.values()??[]){
+  if(group.kind!==1||group.grip)continue;
+  for(const p of group.packets){
+   if((!p.resting&&p.strandSeat==null)||p.sphereHeld||p.held)continue;
+   const q=p.position,lever=point.distanceTo(q);
+   if(lever<radius+p.radius)continue;
+   for(const i of st.g.indices){
+    const e=st.tile.ellipsoids[i],a=axis(e),b=mid(e),r=length(e,'b');
+    const u=Math.max(-1,Math.min(1,q.clone().sub(b).dot(a)/(a.lengthSq()||1)));
+    b.addScaledVector(a,u);
+    if(Math.hypot(q.x-b.x,q.z-b.z)>r+p.radius||q.y<b.y||q.y-b.y>r+.48)continue;
+    const force=p.volume*group.material.density*9.81*1.6;
+    retention+=force;
+    if(force*lever>best){best=force*lever;anchor=b;}
+    break;
+   }
+  }
+ }
+ if(!anchor||retention<3)return;
+ const arm=point.distanceTo(anchor);
+ const section=point.clone().lerp(anchor,.61);
+ let closest=Infinity,r=.05;
+ for(const i of st.g.indices){
+  const e=st.tile.ellipsoids[i],a=axis(e),q=section.clone().sub(mid(e));
+  q.addScaledVector(a,-Math.max(-1,Math.min(1,q.dot(a)/(a.lengthSq()||1))));
+  const dist=q.length()-length(e,'b');
+  if(dist<closest){closest=dist;r=length(e,'b');}
+ }
+ // Effective flaw-limited bending stress for weathered deadwood. A
+ // short lever or pulling along the fibres makes extraction more likely.
+ const moment=Math.max(2.4,3.8e5*Math.PI*r**3/4);
+ return {anchor,retention,moment,arm,damage:0};
+}
+
+function clip(e,lo,hi){
+ const t=(lo+hi)/2,s=(hi-lo)/2;
+ const c={...e,cx:e.cx+t*e.ax,cy:e.cy+t*e.ay,cz:e.cz+t*e.az,ax:e.ax*s,ay:e.ay*s,az:e.az*s};
+ c.boundR=length(c,'a')+length(c,'b')+length(c,'n');
+ if(c.deposit)c.deposit=[s*c.deposit[0],...c.deposit.slice(1)];
+ return c;
+}
+
+// Keep every original lobe on exactly one side, cutting long continuous
+// strokes where they cross the section. Store the cut in world coordinates
+// so a returned tile can replay the split without retaining a renderer.
+function partition(st,point,anchor){
+ const {tile,g}=st,dir=point.clone().sub(anchor).normalize();
+ const origin=point.clone().lerp(anchor,st.wood?.61:.44);
+ const sides=[[],[]],wash=st.swashHeld;
+ for(const index of g.indices){
+  const e={...tile.ellipsoids[index]};
+  delete e.anchor;delete e.movingPart;
+  e.cx+=wash?.dx??0;e.cy+=wash?.dy??0;e.cz+=wash?.dz??0;
+  const d=mid(e).sub(origin).dot(dir),a=axis(e).dot(dir);
+  if(Math.abs(a)>.028&&Math.abs(d)<.77*Math.abs(a)){
+   sides[a>0?0:1].push(clip(e,-1,-d/a));
+   sides[a>0?1:0].push(clip(e,-d/a,1));
+  }else sides[d>0?1:0].push(e);
+ }
+ const weights=sides.map(rows=>rows.reduce((n,e)=>n+volume(e),0)),total=weights[0]+weights[1];
+ if(!total||Math.min(...weights)<.018*total)return;
+ return {id:g.id,sides,share:weights[1]/total};
+}
+
+export function applyCut(tile,cut){
+ const g=tile.groups[cut.id],oldItem=tile.items[g.itemIndices[0]],slots=g.indices.slice();
+ if(g.tangle){delete g.tangle.tangle;delete g.tangle;}
+ const child={...g,id:tile.groups.length,itemIndices:[tile.items.length]};
+ tile.groups.push(child);tile.items.push({...oldItem,anchor:child});
+ const mass=g.mass;
+ for(const [k,part] of [g,child].entries()){
+  part.indices=[];delete part.manual;delete part.load;delete part.sampleStamp;
+  part.mass=mass*(k?cut.share:1-cut.share);
+  const center=new Vector3();let sum=0,bottom=Infinity;
+  for(const row of cut.sides[k]){
+   const index=slots.shift()??tile.ellipsoids.length;
+   const e=tile.ellipsoids[index]={...row,anchor:part};
+   part.indices.push(index);
+   center.addScaledVector(mid(e),volume(e));sum+=volume(e);
+   bottom=Math.min(bottom,e.cy-Math.hypot(e.ay,e.by,e.ny));
+  }
+  center.multiplyScalar(1/sum);part.x=center.x;part.z=center.z;part.baseH=bottom;part.shift=0;part.seat=0;
+  part.r=Math.max(...cut.sides[k].map(e=>mid(e).distanceTo(center)+length(e,'a')));
+  const item=tile.items[part.itemIndices[0]];
+  Object.assign(item,{x:center.x,y:center.y,z:center.z,r:part.r});
+  if(isWrack(part)){
+   part.grain={...part.grain,length:2*part.r};
+   bindBedload(tile,part);
+  }
+ }
+ return child;
+}
+
+function tear(props,item,grip,c,anchor){
+ const {st}=item,{tile,g}=st,key=st.key.split(':')[0];
+ const point=c.position;
+ const cut=partition(st,point,anchor);
+ if(!cut)return false;
+ const child=applyCut(tile,cut);
+ let edits=props.cuts.get(key);
+ if(!edits)props.cuts.set(key,edits=[]);
+ edits.push(cut);props.sensoryGrains?.delete(key);
+ if(isWrack(g)){
+  const fragments=props.strandFragments??=new Map();
+  const rows=fragments.get(key)??new Map();
+  rows.set(g.id,grainSample(g));rows.set(child.id,grainSample(child));
+  fragments.set(key,rows);
+ }
+ props.dynamicGroups.delete(st.key);props.settledEdits.delete(st.key);
+ const left=props._activateGroup(key,tile,g),right=props._activateGroup(key,tile,child);
+ if(st.parcel){
+  left.parcel={...st.parcel,amount:st.parcel.amount*(1-cut.share)};
+  right.parcel={...st.parcel,amount:st.parcel.amount*cut.share};
+ }
+ left.sleeping=!!st.wood;left.embedded=!!st.wood;right.held=true;
+ if(st.wood)props.view.activePhysics.shore.strandBed?.index(left.key,tile,g);
+ props._savePose(left);
+ item.st=right;item.offset.set(child.x,child.baseH,child.z).sub(point);
+ grip.mass=Math.max(.001,grip.mass-g.mass);
+ props.signature=undefined;
+ return true;
+}
+
+// A small hand can pinch a branch of the mat. Its free end resists rapid
+// acceleration. Nearby strands are connected by finite, damped tethers.
+function farEnd(st,point,radius){
+ let arm=radius+.085,anchor;
+ for(const i of st.g.indices){
+  const e=st.tile.ellipsoids[i];
+  for(const k of [-1,1]){
+   const p=mid(e).addScaledVector(axis(e),k);
+   p.x+=st.swashHeld?.dx??0;p.z+=st.swashHeld?.dz??0;p.y+=st.swashHeld?.dy??0;
+   const d=p.distanceTo(point);
+   if(d>arm){arm=d;anchor=p;}
+  }
+ }
+ return anchor;
+}
+function nearby(props,point,radius,sizeOf){
+ const links=[];
+ for(const [key,tile] of props.tiles)for(const g of tile.groups){
+  if(!isWrack(g)||g.manual?.held||!g.indices.length)continue;
+  const x=g.x+(g.manual?.dx??0),z=g.z+(g.manual?.dz??0);
+  if(Math.hypot(point.x-x,point.z-z)>radius+g.r+7)continue;
+  const p=props.grainPose(g,tile,props.land,props.sand),size=sizeOf(g,props.ecology);
+  if(!size)continue;
+  const home=new Vector3(x+p.dx,g.baseH+(g.manual?.dy??0)+p.dy,z+p.dz);
+  if(home.distanceTo(point)>radius+.6+g.r)continue;
+  for(const {st} of props.hand){
+   if(!isWrack(st.g))continue;
+   const center=new Vector3(st.g.x+st.dx+(st.swashHeld?.dx??0),st.g.baseH+st.dy+(st.swashHeld?.dy??0),st.g.z+st.dz+(st.swashHeld?.dz??0));
+   if(home.distanceTo(center)>.87*(st.g.r+size*g.r)+.055)continue;
+   const other=props._activateGroup(key,tile,g);
+   other.swashHeld={...p};other.held=true;other.sleeping=false;
+   links.push({other,size,dx:other.dx,dy:other.dy,dz:other.dz,travel:new Vector3(),v:new Vector3()});
+   break;
+  }
+ }
+ return links;
+}
+function letGo(props,link){
+ const st=link.other;
+ st.held=false;st.sleeping=false;st.vx=link.v.x;st.vy=link.v.y;st.vz=link.v.z;
+ props._placeWrack(st,props.land,link.size);
+ props._savePose(st);
+}
+export function releaseLinks(props){
+ for(const link of props.links??[])letGo(props,link);
+ props.links=null;
+}
+
+export function strandGrip(props,sim,point,radius,sizeOf){
+ const grip=sim?.sphereGrip;
+ if(!grip?.bounded||!props.hand.length)return;
+ let wrack=false,wood=false;
+ for(const item of props.hand){
+  const {st}=item;
+  if(st.wood){
+   item.pin=woodAnchor(st,sim,point,radius);
+   st.locked=!!item.pin;wood=true;
+   if(!st.locked)sim.shore.strandBed?.remove(st.key);
+  }else if(isWrack(st.g)){
+   wrack=true;
+   item.end=farEnd(st,point,radius);
+  }
+ }
+ if(!wrack&&!wood)return;
+ const links=props.links=wrack?nearby(props,point,radius,sizeOf):[];
+ const start=point.clone(),delta=new Vector3(),bend=new Vector3(),spring=new Vector3();
+ grip.strandForce=(force,c,dt)=>{
+  let locked=false;
+  delta.copy(c.position).sub(start);
+  for(const item of props.hand??[]){
+   const {st,pin}=item;
+   if(pin&&st.locked){
+    const axis=bend.copy(start).sub(pin.anchor).normalize();
+    // Static support already carries gravity. Only the requested pull
+    // should accumulate damage while the hand is stationary.
+    const load=spring.copy(grip.target).sub(c.position);
+    const effort=Math.min(grip.forceLimit,load.length()*155*st.g.mass/(1+23*dt+155*dt*dt));
+    const transverse=Math.sqrt(Math.max(0,1-(axis.dot(load)/(load.length()||1))**2));
+    const strength=pin.moment/(pin.arm*(.16+.84*transverse));
+    const limit=Math.min(pin.retention,strength);
+    pin.damage+=dt*Math.max(0,effort/limit-1)*6;
+    if(pin.damage<1){locked=true;continue;}
+    st.locked=false;
+    sim.shore.strandBed?.remove(st.key);
+    if(strength<pin.retention)tear(props,item,grip,c,pin.anchor);
+   }else if(item.end){
+    const tension=Math.max(.02,st.g.mass)*bend.copy(force).add(sim.world.gravity).length();
+    if(tension>.9+st.g.mass*5&&delta.length()>.036&&
+       tear(props,item,grip,c,item.end))item.end=null;
+   }
+  }
+  for(let j=links.length-1;j>=0;j--){
+   const link=links[j],{other:s,v,travel}=link;
+   spring.copy(delta).sub(travel);
+   if(spring.length()>.19){
+    letGo(props,link);links.splice(j,1);continue;
+   }
+   spring.multiplyScalar(210).addScaledVector(v,-15);
+   force.addScaledVector(spring,-s.g.mass/(grip.mass+s.g.mass));
+   v.addScaledVector(spring,dt).addScaledVector(sim.world.gravity,dt);
+   travel.addScaledVector(v,dt);
+   if(travel.y<0){travel.y=0;v.y=0;}
+   s.dx=link.dx+travel.x;s.dy=link.dy+travel.y;s.dz=link.dz+travel.z;
+   props._applyGroupTransform(s);props.signature=undefined;
+  }
+  if(locked){force.copy(sim.world.gravity).negate();c.velocity.set(0,0,0);}
+ };
+}

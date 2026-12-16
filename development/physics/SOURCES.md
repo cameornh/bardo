@@ -132,3 +132,8 @@
 - [Project Chrono, SCMTerrain](https://api.projectchrono.org/10.0.0/classchrono_1_1vehicle_1_1_s_c_m_terrain.html) · Contact pressure, shear and side ridges · Chat
 - [Kurganov and Petrova, Saint-Venant scheme](https://www.math.umd.edu/~tadmor/centpack/publications/files/KT%20positive%20SW%20CMS2007-centpack.pdf) · Preserve a resting lake and nonnegative water depth · Chat
 - [Coupled surface-subsurface hydrologic measurements across the swash zone](https://doi.org/10.1002/2015WR017395) · Field evidence on recharge, discharge and surface moisture · Chat
+
+## 2026-12-16
+
+- [Florida State Parks, Geology of the Coquina Rocks](https://www.floridastateparks.org/learn/geology-coquina-rocks) · Exposure and burial of cemented shell beds along the Atlantic coast · Chat
+- [USGS, Geologic setting of the northwestern Florida coast](https://pubs.usgs.gov/of/2004/1217/setting.html) · Sandy barrier coast as the regional baseline for Shell Island · Chat

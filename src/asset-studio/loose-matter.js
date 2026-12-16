@@ -136,7 +136,8 @@ export class LooseMatter{
  update(sim,dt){
   const {world,sea,wind}=sim;
   const countBefore=this.count;
-  this.capillary.step(this.parts.values(),dt,(x,z)=>this.groundHeight(sim,x,z));
+  sim.shore?.strandBed?.settle(this.parts.values(),dt);
+  this.capillary.step(this.parts.values(),dt,(x,z,p)=>p?.strandSeat??this.groundHeight(sim,x,z));
   sim.shore?.support(dt);
   if(sim.pondSea&&(this.count>160||this.capillary.islands.some(i=>i.restore)))this.pagePiles(sim,dt);
   // Static friction carries steady buoyancy on the bed. Check the foot
@@ -212,7 +213,7 @@ export class LooseMatter{
     }
     const joinsGround=sim.sandTerrain&&m.id===sim.groundMaterial.id;
     let floorContact=false;
-    if(!sea&&v.y<(joinsGround?.04:.45)){
+    if(!sea&&p.strandSeat==null&&v.y<(joinsGround?.04:.45)){
      const gap=pos.y-this.groundHeight(sim,pos.x,pos.z)-r;
      floorContact=gap<=r*.14;
      if(!floorContact&&!sim.flatFloor&&!joinsGround&&gap<.38&&Math.abs(v.y)<.2){

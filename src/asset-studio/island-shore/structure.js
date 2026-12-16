@@ -6,7 +6,7 @@ export function supportLoads(capillary,ground,gravity,dt){
   if(island.cached||!island.support||island.packets.length<2)continue;
   for(const p of island.packets){
    p.supportBudget=0;p.neighbours=[];
-   if(!p.held&&p.position.y<=ground(p.position.x,p.position.z)+1.1*p.radius){
+   if(!p.held&&p.position.y<=ground(p.position.x,p.position.z,p)+1.1*p.radius){
     p.supportBudget=1;queue.push(p);
    }
   }
