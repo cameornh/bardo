@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shoreline trial timing</title>
+<style>
+ body{background:#172026;color:#e2eeee;font:14px system-ui}
+ #asset-studio{display:block!important;height:auto!important}
+ #asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+ #asset-studio .studio-viewport{width:900px;height:520px}
+ pre{white-space:pre-wrap}
+</style>
+<button id="start">Time shoreline interactions</button><pre id="results"></pre>
+<script type="module">
+import {Vector3} from 'three';
+import {startStudioApp} from '../src/asset-studio/main.js';
+import {StudioView} from '../src/asset-studio/view.js';
+import {waterline} from '../src/asset-studio/shore-trial/index.js';
+import {INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../src/asset-studio/coastal-climate.js';
+import {physicalGrip} from '../src/asset-studio/physical-hand.js';
+import {grabBulkMaterials} from '../src/asset-studio/bulk-grip.js';
+import {heldMass} from '../src/asset-studio/sound-work.js';
+import {moveChunk,releaseChunk} from '../src/asset-studio/ground-interaction.js';
+import {dropBodies} from '../src/asset-studio/sphere-grip.js';
+
+const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+document.getElementById('start').onclick=async function(){
+ if(!location.search.includes('test=wetland-shore')){location.search='?test=wetland-shore';return;}
+ const draw=StudioView.prototype.draw,report=document.getElementById('results');
+ const write=s=>report.textContent+=s+'\n';
+ let view,frames=0,totals={};
+ function time(obj,name,label=name){
+  const fn=obj?.[name];if(!fn)return;
+  obj[name]=function(...args){
+   const start=performance.now(),out=fn.apply(this,args);
+   totals[label]=(totals[label]||0)+performance.now()-start;return out;
+  };
+ }
+ try{
+  this.disabled=true;
+  StudioView.prototype.draw=function(){view=this;frames++;return draw.call(this);};
+  await startStudioApp();document.body.prepend(report);
+  while(!view)await frame();
+  const lod=document.getElementById('studio-lod');lod.value=200;lod.oninput();
+  await document.getElementById('studio-play').onclick();
+  while(!view.activePhysics)await frame();
+  const sim=view.activePhysics,sea=sim.pondSea,p=sea.pools;
+  const {x,y:z}=waterline(view.garden.land,sea.seaLevel);
+  const sand=new Vector3(x+.28*ix,0,z+.28*iz);
+  const {width,height}=view.renderer.domElement;
+  write(width+' × '+height+' · LOD '+lod.value+'% · '+view.shoreTrial.film.label);
+  time(p,'advance','flux');time(p,'activate');time(sim.shore,'step','shore');time(sim,'step','physics');
+  time(view.shoreTrial,'update','film');time(view.matterView,'update','matter');time(sim.dunes,'update','terrain');
+  time(sim,'onGroundDisturb','disturb');time(view.shoreTrial.local,'update','upload');
+  time(view.garden.props,'disturb','wakeProps');time(view.garden.reeds,'disturb','wakePlants');
+  time(view.garden.props,'stepDynamic','motion');time(view.garden.props,'update','props');
+  time(view.garden.reeds,'update','reeds');time(view.garden.fauna,'update','animals');
+  time(sim,'advance');time(view,'applyPhysics','apply');
+  time(sim.islandClock.decisions,'enqueue','queue');time(sim.islandClock.decisions,'receive','publish');
+  time(sim.islandClock.decisions,'sync','replay');time(view.garden,'update','coast');time(view.renderer,'render','render');
+  time(view.groundEdits,'update','bed');time(view.oceanView,'update','ocean');
+  time(view.garden,'updateSandPatch','patch');time(view.sandView,'update','windBed');
+  time(view.oceanView.capture,'render','capture');time(view,'draw','draw');
+  const measure=async(label,n=36)=>{
+   totals={};const t=performance.now(),begin=frames,s=sim.time;
+   while(frames-begin<n&&performance.now()-t<14000)await frame();
+   const elapsed=(performance.now()-t)/1000,count=frames-begin;
+   if(sim.islandClock.decisions?.reason)write(sim.islandClock.decisions.reason);
+   write(label+' · '+(count/elapsed).toFixed(1)+' FPS · '+((sim.time-s)/elapsed).toFixed(2)+'× · '+p.cells.size+' cells · ms per frame '+
+    Object.entries(totals).map(([name,ms])=>name+' '+(ms/count).toFixed(2)).join(', '));
+  };
+  await measure('Warmup',15);await measure('Undisturbed');
+  const src=new Vector3(x-1.8*ix,0,z-1.8*iz);
+  src.y=sea.height(src.x,src.z)-.1;
+  if(!sea.liftSphere(src,.26))throw Error('No water at sample');
+  const dest=sand.clone().setY(sea.seaLevel+.4);
+  sea.moveLift(dest);sea.moveLift(dest);sea.release();
+  await measure('After pour');
+  sand.y=sim.matter.groundHeight(sim,sand.x,sand.z);
+  totals={};const t=performance.now();
+  physicalGrip(sim,sand,.26,{});
+  const grip=performance.now()-t;
+  grabBulkMaterials(sim,sea,sand,.26);
+  write('Pickup '+(performance.now()-t).toFixed(1)+' ms · rigid '+grip.toFixed(1)+' · '+Object.entries(totals).map(([k,v])=>k+' '+v.toFixed(1)).join(', '));
+  if(!sim.heldChunk)throw Error('Missed the ground');
+  const g=sim.sphereGrip;
+  g.mass+=heldMass(sim,sea,null,1000)-g.items.reduce((m,i)=>m+i.body.mass(),0);
+  g.target.copy(sand);g.target.y+=.75;moveChunk(sim,g.target);if(sea.held){sea.moveLift(g.target);sea.moveLift(g.target);}
+  await measure('First held frame',1);
+  await measure('Holding');
+  dropBodies(sim);releaseChunk(sim);sea.release();
+  await measure('After drop');
+  const runner=sim.islandClock.decisions;
+  write('Decision worker '+(runner?.reason??'')+' '+JSON.stringify(runner?.stats));
+  if(runner?.reason)throw Error('Decision worker failed during shoreline interactions');
+  write('Complete');
+ }catch(e){write(e.stack);}
+ finally{document.body.prepend(report);window.dispatchEvent(new Event('pagehide'));StudioView.prototype.draw=draw;}
+};
+</script>

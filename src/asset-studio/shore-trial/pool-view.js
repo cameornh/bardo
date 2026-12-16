@@ -1,29 +1,49 @@
-import {DataTexture,FloatType,RGBAFormat,Vector2} from 'three';
+import {DataTexture,FloatType,RGBAFormat,Vector2,LinearFilter} from 'three';
 import {CELL} from './pools.js';
 
-// A sliding upload window only. Moving it never advances, drops or
-// reinitializes a simulated column. Units are metres in world coordinates.
-const N=256;
+// Bound uploads to changed water. Pad with zero residuals for interpolation.
+// The camera selects display data only. It never evicts simulated columns.
+const N=256,margin=12;
 export class PoolView{
- constructor(uniforms){
-  this.tex=new DataTexture(new Float32Array(N*N*4),N,N,RGBAFormat,FloatType);
-  this.origin=new Vector2();this.tex.needsUpdate=true;
-  Object.assign(uniforms,{poolMap:{value:this.tex},poolOrigin:{value:this.origin},poolActive:{value:false}});
+ constructor(uniforms,renderer){
+  this.linear=!!renderer?.extensions.has('OES_texture_float_linear');
+  this.origin=new Vector2();this.map={value:null};
+  Object.assign(uniforms,{poolMap:this.map,poolOrigin:{value:this.origin},poolActive:{value:false},poolLinear:{value:this.linear}});
   this.active=uniforms.poolActive;
+  this.resize(16);
+ }
+ resize(n){
+  this.tex?.dispose();
+  this.tex=this.map.value=new DataTexture(new Float32Array(n*n*4),n,n,RGBAFormat,FloatType);
+  if(this.linear)this.tex.magFilter=this.tex.minFilter=LinearFilter;
+  this.tex.needsUpdate=true;
  }
  update(pools,eye){
-  this.active.value=!!pools?.cells.size;
-  if(!this.active.value)return;
-  const i=Math.round(eye.x/4)*4-N*CELL*.5,j=Math.round(eye.z/4)*4-N*CELL*.5;
-  if(this.pools===pools&&this.revision===pools.revision&&this.origin.x===i&&this.origin.y===j)return;
-  this.origin.set(i,j);this.pools=pools;this.revision=pools.revision;
-  const data=this.tex.image.data;data.fill(0);
+  if(!pools?.cells.size){this.active.value=false;this.pools=null;return;}
+  const i=Math.round(eye.x/CELL),j=Math.round(eye.z/CELL);
+  if(this.pools===pools&&this.revision===pools.revision&&i===this.i&&j===this.j)return;
+  this.i=i;this.j=j;this.pools=pools;this.revision=pools.revision;
+  let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+  const visible=this.visible??=[];visible.length=0;
   for(const c of pools.cells.values()){
-   const x=(c.x-i)/CELL,z=(c.z-j)/CELL;
-   if(x<0||x>=N||z<0||z>=N)continue;
-   const k=4*(x+N*z);
-   data[k]=c.surface*c.weight;data[k+1]=c.wet*c.weight;
-   data[k+2]=c.foam*c.weight;data[k+3]=c.weight;
+   if(!c.bias&&!c.blend&&!c.stain&&c.foam<.001)continue;
+   const x=c.x/CELL,z=c.z/CELL;
+   if(Math.max(Math.abs(x-i),Math.abs(z-j))>=N/2-2)continue;
+   visible.push(c);
+   x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);
+  }
+  this.active.value=visible.length>0;
+  if(!visible.length)return;
+  const side=Math.max(x1-x0,z1-z0)+3;
+  let n=this.tex.image.width;
+  if(side>n||side<=n/4){n=Math.max(16,2**Math.ceil(Math.log2(side)));if(n!==this.tex.image.width)this.resize(n);}
+  x0--;z0--;this.origin.set(x0*CELL,z0*CELL);
+  const data=this.tex.image.data;data.fill(0);
+  for(const c of visible){
+   const x=c.x/CELL,z=c.z/CELL,k=4*(x-x0+n*(z-z0));
+   const edge=Math.min(1,(N/2-2-Math.max(Math.abs(x-i),Math.abs(z-j)))/margin);
+   data[k]=c.bias*edge;data[k+1]=c.stain*edge;
+   data[k+2]=c.foam*c.weight*edge;data[k+3]=c.blend*edge;
   }
   this.tex.needsUpdate=true;
  }
@@ -31,11 +51,12 @@ export class PoolView{
 export const poolField=`
 uniform highp sampler2D poolMap;
 uniform vec2 poolOrigin;
-uniform bool poolActive;
+uniform bool poolActive,poolLinear;
 vec4 poolAt(vec2 p){
  if(!poolActive)return vec4(0.);
- vec2 f=(p-poolOrigin)/${CELL};
- if(any(lessThan(f,vec2(0.)))||any(greaterThanEqual(f,vec2(${N-1}.))))return vec4(0.);
+ vec2 f=(p-poolOrigin)/${CELL},size=vec2(textureSize(poolMap,0));
+ if(any(lessThan(f,vec2(0.)))||any(greaterThanEqual(f,size-1.)))return vec4(0.);
+ if(poolLinear)return textureLod(poolMap,(f+.5)/size,0.);
  ivec2 i=ivec2(f);vec2 s=fract(f);
  return mix(mix(texelFetch(poolMap,i,0),texelFetch(poolMap,i+ivec2(1,0),0),s.x),
   mix(texelFetch(poolMap,i+ivec2(0,1),0),texelFetch(poolMap,i+ivec2(1),0),s.x),s.y);
@@ -81,24 +102,8 @@ export function coupleMaterial(mat,uniforms){
   mat.fragmentShader=mat.fragmentShader.replace(/void main\s*\(/,contactSlope+'void main(');
  mat.fragmentShader=mat.fragmentShader
   .replace('float dark=wash.x', 'wash.xy=max(wash.xy,poolAt(bedUV).gb);float dark=wash.x')
-  // Water held above the mean sea datum in a hollow is not a rising
-  // breaker. Let local flux and trapped air supply its persistent bubbles.
-  .replace('churn=front;', `vec4 localWash=poolAt(surface.xz);
-    front*=1.-.93*localWash.a;
-    churn=front;`)
-  .replace('float tail=track.y', `
-    track.y=mix(track.y,min(1.,.2*track.y+.85*localWash.b),localWash.a);
-    rim*=mix(1.,.19+.67*localWash.b,localWash.a);
-    float tail=track.y`)
+  .replace('float tail=track.y','track.y=max(track.y,poolAt(surface.xz).b);float tail=track.y')
   .replace('vec3 radiance=opticalSurface(surface,n,-1.,air);',`
-    vec3 localNormal=cross(dFdx(surface),dFdy(surface));
-    float poolCover=poolAt(surface.xz).a;
-    if(poolCover>.01){
-     if(dot(localNormal,localNormal)>1.e-16){
-      localNormal=normalize(localNormal)*sign(localNormal.y);
-      n=normalize(mix(n,localNormal,.66*poolCover));
-     }
-    }
     vec2 extra=contactSlope(surface.xz)*(1.-smoothstep(.045,.16,span));
     n=normalize(n-vec3(extra.x,0.,extra.y)*n.y);
     vec3 radiance=opticalSurface(surface,n,-1.,air);`);

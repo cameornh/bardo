@@ -110,7 +110,7 @@ export class MatterView{
   for(const mesh of [...this.meshes.values(),...this.beds.values()]){mesh.removeFromParent();mesh.material.dispose();mesh.geometry.dispose();}
   for(const renderer of this.saltation.values())renderer.dispose();this.saltation.clear();
   for(const puff of this.puffs.values())puff.dispose();this.puffs.clear();
-  this.thrownSand?.dispose();this.thrownSand=null;this.sprayGrains=[];this.seenGroundGroups.clear();this.lastSprayTime=null;this.spraySerial=0;this.meshes.clear();this.beds.clear();this.last=-1;this.state=null;
+  this.thrownSand?.dispose();this.thrownSand=null;this.sprayGrains=[];this.seenGroundGroups.clear();this.lastSprayTime=null;this.spraySerial=0;this.meshes.clear();this.beds.clear();this.last=-1;this.lastHandful=undefined;this.state=null;
  }
  material(m,water,radius,deposit=false){
   const uniforms=liquidUniforms(this.view.oceanView.uniforms,m);
@@ -269,7 +269,9 @@ export class MatterView{
   if(sim!==this.state){this.reset();this.state=sim;}
   if(!sim)return;
   this.stepSandSpray(sim);
-  if(sim.time-this.last<1/30)return;this.last=sim.time;
+  const handful=sim.heldChunk?.handful;
+  if(sim.time-this.last<1/30&&handful===this.lastHandful)return;
+  this.lastHandful=handful;this.last=sim.time;
   for(const [id,bed] of sim.matter.beds){
    let mesh=this.beds.get(id);
    if(!mesh){mesh=new DepositSurface(bed,this.material(bed.material,usesLiquidOptics(bed.material,bed.liquid),0,true));if(!usesLiquidOptics(bed.material,bed.liquid))mesh.layers.set(0);this.beds.set(id,mesh);this.view.scene.add(mesh);}
@@ -296,6 +298,7 @@ export class MatterView{
    }
    surfaces.set('damp-sand:'+island.id,island);
   }
+  if(handful)surfaces.set('handful:'+sim.heldChunk.key,handful);
   for(const [key,mesh] of this.meshes)if(!surfaces.has(key)){
    mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();this.meshes.delete(key);
   }
@@ -316,6 +319,13 @@ export class MatterView{
     mesh.material.uniforms.color.value.set(g.material.color).multiplyScalar(1-.40*g.wet);
     mesh.material.uniforms.properties.value.x=g.material.roughness*(1-.36*g.wet);
    }
+   // Held parcels are rigid in local space. Extract the same Gaussian
+   // union as a released island once, then only update its pose.
+   if(g===handful&&mesh.localCenter){
+    mesh.quaternion.copy(g.body.rotation());
+    mesh.position.copy(mesh.localCenter).applyQuaternion(mesh.quaternion).add(g.body.translation());
+    continue;
+   }
    const contact=this.view.garden?.props?.contact;
    const bed=contact?.land&&contact.edits===sim.sandTerrain?contact:sim.sandTerrain;
    // Compare with the last extraction, even if contacts re-created the island.
@@ -334,7 +344,7 @@ export class MatterView{
    mesh.eyeX=bed?.ex;mesh.eyeZ=bed?.ez;
    // Distant edits and camera motion invalidate the global stamp. Compare
    // local heights to the last extraction so gradual changes accumulate.
-   if(damp&&bed){
+   if(damp&&bed&&g!==handful){
     const probes=mesh.bedProbes??=[];
     if(reuse&&probes.every(({x,z,h})=>Math.abs(bed.height(x,z)-h)<.002))continue;
     probes.length=0;
@@ -371,7 +381,11 @@ export class MatterView{
       }
      }
    }
-   if(packets[0].group?.capillary&&sim.sandTerrain&&g.material.id===sim.groundMaterial.id){
+   if(g===handful){
+    mesh.localCenter=center;
+    mesh.quaternion.copy(g.body.rotation());
+    mesh.position.copy(center).applyQuaternion(mesh.quaternion).add(g.body.translation());
+   }else if(packets[0].group?.capillary&&sim.sandTerrain&&g.material.id===sim.groundMaterial.id){
     joinSandBed(grid,g,origin,cell,bed);
    }
    grid.update();

@@ -1,7 +1,7 @@
 import {PoolView,coupleMaterial,coupleLight} from './pool-view.js';
 import {ShoreCoupling,refreshStormRoots} from './coupling.js';
 import {solidBed} from './structure.js';
-import {Vector2} from 'three';
+import {Vector2,Mesh} from 'three';
 import {ALONG_DIR_X as ax,ALONG_DIR_Z as az,INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../coastal-climate.js';
 import {makeTexture} from '../../shoreline/props.js';
 import {createFilm,SURVEY,EXTENT,HZ} from './swash.js';
@@ -24,12 +24,12 @@ export function waterline(land,datum){
 export class ShoreTrial{
  constructor(view,select,cpu,trial=false){
   this.trial=trial;this.refreshStormRoots=refreshStormRoots;
-  this.view=view;this.markStones=markStones;this.updateMounds=updateMounds;this.grains=new HeldGrains(view,trial);this.patch=new EditPatch();
+  this.view=view;this.markStones=markStones;this.updateMounds=updateMounds;this.grains=new HeldGrains(view);this.patch=new EditPatch();
   this.film=createFilm(view.renderer,cpu);
   this.bands=new SurfBands();
   this.uniforms={surfBands:{value:this.bands.texture},runupField:{value:null},runupCenter:{value:new Vector2()},
    shoreMinerals:{value:makeTexture()},shoreAmount:{value:1}};
-  if(trial)this.local=new PoolView(this.uniforms);
+  if(trial)this.local=new PoolView(this.uniforms,view.renderer);
   this.attached=new WeakSet();
   select.prepend(new Option('Swash detail','swash'));
   const label=document.createElement('label'),toggle=document.createElement('input');
@@ -41,7 +41,17 @@ export class ShoreTrial{
   select.closest('label').after(label,info);
  }
  connect(sim){
-  if(this.trial&&sim.pondSea&&sim.sandTerrain)sim.shore=new ShoreCoupling(sim);
+  if(!this.trial||!sim.pondSea||!sim.sandTerrain)return;
+  sim.shore=new ShoreCoupling(sim);
+  // Queue the handheld material only where linking can run in parallel.
+  // Keep one reference so releasing the last pile doesn't evict the program.
+  const {renderer,matterView,camera,scene}=this.view;
+  if(!this.warmSand&&renderer?.extensions.has('KHR_parallel_shader_compile')){
+   this.warmSand=matterView.material(sim.groundMaterial,false,.1);
+   const mesh=new Mesh(undefined,this.warmSand);
+   renderer.compile(mesh,camera,scene);
+   mesh.geometry.dispose();
+  }
  }
  locate(land,datum){
   if(this.land===land&&this.barrierRevision===land.barrierRevision)return;
@@ -114,6 +124,6 @@ export class ShoreTrial{
   this.tick=tick;this.sea=sea;
  }
  dispose(){
-  this.local?.tex.dispose();this.grains.update(null);this.film.dispose();this.bands.texture.dispose();this.uniforms.shoreMinerals.value.dispose();
+  this.warmSand?.dispose();this.local?.tex.dispose();this.grains.update(null);this.film.dispose();this.bands.texture.dispose();this.uniforms.shoreMinerals.value.dispose();
  }
 }

@@ -64,7 +64,13 @@ export function habitatInput(view,physics,wind){
  for(const [id,v] of physics.stand?.parked??[])if(v.saved.get('base-0')?.jointBroken)broken.push(id);
  const edits=[];
  for(const map of [props?.settledEdits,props?.dynamicGroups])for(const [id,g] of map??[]){
-  if(g.g?.grain||g.parcel||g.onSand||g.swashHeld||g.dx||g.dz||g.depositOrigin!==undefined)edits.push([id,pick(g,['dx','dz','swashHeld','swashReleaseTime','held','sleeping','onSand','parcel','depositOrigin','depositAtRelease'])]);
+  if(g.g?.grain||g.parcel||g.onSand||g.swashHeld||g.dx||g.dz||g.depositOrigin!==undefined){
+   const edit=pick(g,['dx','dz','swashHeld','swashReleaseTime','held','sleeping','onSand','parcel','depositOrigin','depositAtRelease']);
+   // A dislodged shell's live pose also owns an identity() method. Only
+   // the numeric transform belongs in the trial's worker snapshot.
+   if(physics.shore&&g.swashHeld)edit.swashHeld=pick(g.swashHeld,['travel','dx','dy','dz','angle','bedRise']);
+   edits.push([id,edit]);
+  }
  }
  return {seed:land.seed,barrierRunup:land.barrierRunup,climate:land.climate,wind,weather:weather&&pick(weather,['mode','pressureHpa','rainIntensity','rainRateMmHr','cloudCover','stormDarkness','surfaceWetness','fogDensity','airTemperature','windSpeed']),
   water,sand,perches,bodies,broken,edits,canopy:garden.reeds?.avgCanopyIntact??1,player:firstPerson?{x:camera.position.x,y:camera.position.y,z:camera.position.z}:null};

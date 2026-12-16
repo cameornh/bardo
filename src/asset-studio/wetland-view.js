@@ -237,6 +237,9 @@ export class WetlandView{
 
   const bed=view.groundMaterial;
   const sandGradD=(SAND_METRES/SAND_SIDE*0.5).toFixed(5);
+  // In the trial the first dig reuses the already linked coastal shader.
+  // The two geometries differ only in where the local displacement comes from.
+  const sharedPatch=view.shoreTrial?.trial;
   const makeTerrainMaterial=(isPatch)=>new T.ShaderMaterial({uniforms:this.uniforms,defines:{COASTAL_GROUND:1,...(view.beachDetail?{ISLAND_HORIZON:1}:{})},
    ...(isPatch?{polygonOffset:true,polygonOffsetFactor:1.0,polygonOffsetUnits:1.0}:{}),
    vertexShader:(isPatch?'#define SAND_PATCH\n':'')+wetlandGLSL+coastalFieldsGLSL+habitat+(isPatch?'':lattice)+'uniform int coastalOverlay;uniform bool clipWaves;uniform vec2 clipHeights;varying vec2 duneSlope;\n'+bed.vertexShader
@@ -478,7 +481,24 @@ export class WetlandView{
      vec3 groundColor=lit;`)});
   this.terrain=makeTerrainMaterial(false);
   this.shadowGrid=view.shadows?new CoastalShadowGrid(this.geometry,view.shadows.terrainShadowMat):null;
-  this.sandPatchTerrain=makeTerrainMaterial(true);
+  if(sharedPatch){
+   const mat=this.terrain;
+   mat.uniforms.shorePatch={value:false};
+   mat.vertexShader='uniform bool shorePatch;\n'+mat.vertexShader
+    .replace('vec2 p0=landPoint();','vec2 p0=shorePatch?position.xz:landPoint();')
+    .replace('vec3 local=localSurface(p);','vec3 local=shorePatch?vec3(position.y,0.,0.):localSurface(p);');
+   mat.fragmentShader='uniform bool shorePatch;\n'+mat.fragmentShader
+    .replace('if(sandPatchActive&&granular&&localEdited(p.xz,0))discard;',
+     'if(shorePatch?!granular:(sandPatchActive&&granular&&localEdited(p.xz,0)))discard;')
+    .replace('float lift=0.;gl_FragDepth=gl_FragCoord.z;',
+     'float lift=0.;gl_FragDepth=shorePatch&&!localEdited(p.xz,0)?min(1.,gl_FragCoord.z+.0006*(1.-gl_FragCoord.z)):gl_FragCoord.z;')
+    .replace('float farMix=smoothstep(72.,','float farMix=shorePatch?0.:smoothstep(72.,')
+    .replace(/#ifdef SAND_PATCH([\s\S]*?)#endif/,'if(shorePatch){$1}');
+   this.sandPatchTerrain=new T.ShaderMaterial({uniforms:{...mat.uniforms,shorePatch:{value:true}},
+    vertexShader:mat.vertexShader,fragmentShader:mat.fragmentShader,defines:{...mat.defines},
+    polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+   this.sandPatchTerrain.defaultAttributeValues.gridStep=[1,1];
+  }else this.sandPatchTerrain=makeTerrainMaterial(true);
   this.sandPatch=new T.Mesh(new T.BufferGeometry(),this.sandPatchTerrain);
   this.sandPatch.frustumCulled=false;
   this.sandPatch.visible=false;
@@ -634,9 +654,12 @@ export class WetlandView{
   const intens=ev.kind==='impulse'?Math.min(1.6,0.55+(ev.force||0)/3500):0.85;
   const seaDatum=this.view?.sea?.seaLevel??this.land.climate?.seaLevelOffset??0;
   const isWater=ev.point.y<seaDatum+0.25;
+  const radius=Math.max(4.5,(ev.reach||1.4)*2.2);
+  if(physics?.shore&&physics.islandClock?.decisions?.queueDisturbance?.(
+   [ev.point.x,ev.point.y,ev.point.z,isWater?'splash':'vibration',intens,radius],isWater?'water':'sand'))return;
   this.fauna.sim.beforeWorldEdit?.('ground disturbance');
   this.ecology.recordDisturbance(isWater?'water':'sand',intens);
-  this.disturbFauna(ev.point.x,ev.point.y,ev.point.z,isWater?'splash':'vibration',intens,Math.max(4.5,(ev.reach||1.4)*2.2));
+  this.disturbFauna(ev.point.x,ev.point.y,ev.point.z,isWater?'splash':'vibration',intens,radius);
  }
 
  resetDisturbances(){

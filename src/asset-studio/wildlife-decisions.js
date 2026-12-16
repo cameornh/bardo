@@ -34,11 +34,20 @@ export function applyAnimalRipple(sea,event){
  if(ring)ring.t=event.time;
 }
 
+// The same event is applied at the same point in worker and replay ticks.
+export function applyDisturbances({sim,eco},events){
+ for(const {args,medium} of events){
+  if(medium)eco.recordDisturbance(medium,args[4]);
+  sim.stimuli.emit(...args);
+ }
+}
+
 // Replaying an interrupted publication uses the same weather, bed, moving
 // bodies and player position that the worker received for that physics tick.
 export function advanceDecisionTick({sim,eco},habitat,input){
   const dt=input.dt;
   const {land,sea,physics}=habitat.apply(input,sim,eco);
+  if(input.disturbances)applyDisturbances({sim,eco},input.disturbances);
   eco.setCanopyState(input.canopy);
   eco.advanceRealSeconds(dt,input.climate,input.wind,input.weather);
   sim.stimuli.setPlayer(input.player,dt);

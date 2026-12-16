@@ -41,37 +41,18 @@ function grainGeometry(positions,normals,ids,spacing,material,wet,rng){
  }
  return g;
 }
-// Draw a compact palmful with the excavated volume. The physical cut,
-// rotation, centre of mass and packet distribution on release stay intact.
-export function roundedHandful(cut,material,wet){
- const count=768,positions=[],normals=[],ids=[],n=new Vector3(),rng=random(191);
- const r=Math.min(.94*cut.radius,Math.cbrt(.75*cut.volume/Math.PI));
- // Broad lobes break up the grip silhouette. Create the covariance frames
- // and support bounds from this new surface, including the raised top.
- for(let i=0;i<count;i++){
-  const angle=i*2.39996323,y=(i+.5)*2/count-1,side=Math.sqrt(1-y*y);
-  const x=side*Math.cos(angle),z=side*Math.sin(angle);
-  const shape=1+.105*x*z+.068*y*(x*x-z*z)-.055*z*y;
-  const d=r*shape*(.94+.06*rng())*(i%3===0?Math.cbrt(rng()):1);
-  positions.push(d*(x+.08*y),.80*d*y-.15*r,d*z*.94);
-  n.set(x-.09*z,1.25*y-.08*x,z/.94-.09*x);
-  n.x+=.08*(rng()-.5);n.z+=.08*(rng()-.5);
-  normals.push(...n.normalize().toArray());ids.push(material.id);
- }
- return grainGeometry(positions,normals,ids,Math.cbrt(cut.volume/count),material,wet,rng);
-}
 export class HeldGrains{
- constructor(view,trial){this.view=view;this.make=trial?roundedHandful:handful;this.meshes=new Map();}
- has(c){return this.meshes.has(c);}
+ constructor(view){this.view=view;this.meshes=new Map();}
+ has(c){return !!c.handful||this.meshes.has(c);}
  update(sim){
   for(const [c,mesh] of this.meshes)if(sim?.chunks.get(c.key)!==c){
    mesh.removeFromParent();mesh.geometry.dispose();this.meshes.delete(c);
   }
   for(const c of sim?.chunks.values()??[]){
-   if(c.material.phase!=='granular'||!c.cut.samples?.length)continue;
+   if(c.handful||c.material.phase!=='granular'||!c.cut.samples?.length)continue;
    let mesh=this.meshes.get(c);
    if(!mesh){
-    mesh=new Mesh(this.make(c.cut,c.material,c.wet),this.view.material);
+    mesh=new Mesh(handful(c.cut,c.material,c.wet),this.view.material);
     this.view.bindFinish(mesh,()=>c);
     this.view.assetScene.add(mesh);this.meshes.set(c,mesh);
    }

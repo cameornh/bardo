@@ -192,12 +192,17 @@ export class WindSea {
  }
  height(x,z){
   if(!this.pools?.cells.size)return this.openHeight(x,z);
-  // Contact rings displace the blended surface once, just like the GPU.
-  return this.pools.surface(x,z,this.openHeight(x,z,false))+this.ringHeight(x,z);
+  // The breaker chooses its upper crossing from the ring-displaced sea.
+  // A distant scoop must not change that choice. Only the underlying
+  // level is blended, so contact ripples can also run across puddles.
+  const base=this.bulk(x,z),wave=this.ringHeight(x,z,base);
+  return this.pools.surface(x,z,this.withCrests(x,z,base,wave))+(wave-base);
  }
  openHeight(x,z,rings=true){
-  let y=rings?this.baseHeight(x,z):this.bulk(x,z);
-  if(this.shoreBreak)y+=this.shoreBreak.height(x,z,y);
+  return this.withCrests(x,z,rings?this.baseHeight(x,z):this.bulk(x,z));
+ }
+ withCrests(x,z,y,reference=y){
+  if(this.shoreBreak)y+=this.shoreBreak.height(x,z,reference);
   for(const c of this.crests)y+=crestLevel(c,x,z);
   return y;
  }

@@ -7,9 +7,29 @@ export const key=(i,j)=>i+stride*j;
 const faces=[[1,0],[-1,0],[0,1],[0,-1]];
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi));
 const sphere=4*Math.PI/3;
+const steps=[1,-1,stride,-stride];
 
+// GPU, CPU and worker all evaluate native * (1 - blend) + bias.
+// Only puddles above the sea have an absolute surface. No surrounding
+// column attenuates the native waves, shadows, foam or normal field.
+export function project(c){
+ const raised=c.d>0&&c.datum<c.bed;
+ c.surface=c.d>0?c.bed+c.d:Math.min(c.bed,c.datum);
+ c.offset=c.surface-c.datum;
+ if(Math.abs(c.offset)<1e-10)c.offset=0;
+ // Sub-millimetre runoff belongs to the wet film. Let the free
+ // surface emerge continuously without lifting dry adjacent vertices.
+ c.blend=raised?c.weight*clamp((c.d-.00025)/.002,0,1):0;
+ c.bias=raised?c.blend*c.surface:c.weight*c.offset;
+ c.stain=c.carried>0||raised?c.wet*c.weight:0;
+}
+
+function cell(x,z,k,bed,datum,weight,d){
+ return {x,z,k,bed,original:bed,d,datum,weight,head:bed+d,surface:datum,offset:0,bias:0,blend:0,stain:0,
+  wet:d?1:0,foam:0,flow:0,age:0,carried:0,delta:0,mx:0,mz:0,vx:0,vz:0,diff:0,tracerDelta:0};
+}
 function column(c,open){
- return c?open+(c.surface-open)*c.weight:open;
+ return c?open*(1-c.blend)+c.bias:open;
 }
 export function samplePool(map,x,z,open){
  const u=x/CELL,v=z/CELL,i=Math.floor(u),j=Math.floor(v),s=u-i,t=v-j,k=key(i,j);
@@ -21,7 +41,7 @@ export function samplePool(map,x,z,open){
 
 export class Pools{
  constructor(sea,ground){
-  this.sea=sea;this.ground=ground;this.boundary=new Map();this.cells=new Map();this.revision=0;
+  this.sea=sea;this.ground=ground;this.nodes=new Map();this.boundary=new Map();this.cells=new Map();this.revision=0;
   this.initial=0;this.exchange=0;this.infiltration=0;this.transit=0;this.returned=0;
  }
  get(x,z){return this.cells.get(key(Math.round(x/CELL),Math.round(z/CELL)));}
@@ -31,32 +51,33 @@ export class Pools{
    const data=new Float64Array(this.cells.size*5);
    let i=0;
    for(const c of this.cells.values()){
-    data[i++]=c.k;data[i++]=c.surface;data[i++]=c.weight;data[i++]=c.vx??0;data[i++]=c.vz??0;
+    if(!c.bias&&!c.blend&&!c.vx&&!c.vz)continue;
+    data[i++]=c.k;data[i++]=c.bias;data[i++]=c.blend;data[i++]=c.vx??0;data[i++]=c.vz??0;
    }
-   return data;
+   if(i)return i===data.length?data:data.slice(0,i);
   }
  }
  static fromSnapshot(data){
   const p=Object.create(Pools.prototype);p.cells=new Map();
   for(let i=0;i<data.length;i+=5)
-   p.cells.set(data[i],{surface:data[i+1],weight:data[i+2],vx:data[i+3],vz:data[i+4]});
+   p.cells.set(data[i],{bias:data[i+1],blend:data[i+2],vx:data[i+3],vz:data[i+4]});
   return p;
  }
  activate(x,z,radius=0){
-  const n=Math.ceil((radius+1.05)/CELL),u=Math.round(x/CELL),v=Math.round(z/CELL);
+  const n=Math.ceil((radius+.58)/CELL),u=Math.round(x/CELL),v=Math.round(z/CELL);
   for(let j=v-n;j<=v+n;j++)for(let i=u-n;i<=u+n;i++){
    const k=key(i,j),distance=Math.hypot(i-u,j-v)*CELL;
-   if(distance>radius+1.05)continue;
+   if(distance>radius+.58)continue;
    // Keep a fully resolved centre and a smooth annulus of overlap with
    // the native waves. Neighbouring grabs merge their regions of influence.
-   const t=clamp((radius+1.05-distance)/.85,0,1),weight=t*t*(3-2*t);
+   const t=clamp((radius+.58-distance)/.40,0,1),weight=t*t*(3-2*t);
    const current=this.cells.get(k);
-   if(current){current.age=0;current.weight=Math.max(current.weight,weight);continue;}
+   if(current){current.age=0;current.weight=Math.max(current.weight,weight);project(current);continue;}
    const x=i*CELL,z=j*CELL,bed=this.ground(x,z),ocean=this.sea.openHeight(x,z,false);
    const d=Math.max(0,ocean-bed);
    this.initial+=d*AREA;
    this.boundary.delete(k);
-   this.cells.set(k,{x,z,k,bed,d,weight,datum:ocean,surface:ocean,wet:d?1:0,foam:0,flow:0,age:0});
+   this.cells.set(k,cell(x,z,k,bed,ocean,weight,d));
   }
   this.focus={x,z};this.revision++;
  }
@@ -98,7 +119,7 @@ export class Pools{
   for(const {c,take} of pieces){
    const removed=take*accepted/count;
    if(c.carried)c.carried*=1-removed/c.d;
-   c.d-=removed;c.surface=c.bed+c.d;c.foam=Math.min(1,c.foam+take*4);
+   c.d-=removed;project(c);c.foam=Math.min(1,c.foam+take*4);
   }
   this.transit+=volume*accepted/count;this.revision++;
   sea.ripple(point.x,point.z,Math.min(.045,radius*.16),false,2.8);
@@ -109,7 +130,8 @@ export class Pools{
   const v=drop.poolVolume;drop.poolVolume=0;this.transit-=v;
   this.returned+=v;
   const {x,z}=drop;
-  if(this.get(x,z)?.weight!==1||this.get(x,z).age>1)this.activate(x,z,2*drop.r);
+  const here=this.get(x,z);
+  if(here?.weight!==1||here.age>1)this.activate(x,z,2*drop.r);
   this.focus={x,z};
   const r=Math.max(CELL*1.45,2*drop.r);
   let total=0;const cells=[];
@@ -121,86 +143,113 @@ export class Pools{
   }
   for(const {c,w} of cells){
    const added=v*w/(total*AREA);
-   c.d+=added;c.carried=(c.carried??0)+added;c.surface=c.bed+c.d;c.foam=Math.min(1,c.foam+v*w*45);c.wet=1;
+   c.d+=added;c.carried=(c.carried??0)+added;c.foam=Math.min(1,c.foam+v*w*45);c.wet=1;project(c);
   }
   this.revision++;
   if(this.lastRelease!==drop.releaseId||drop.releaseId===undefined){
    this.sea.ripple(x,z,Math.min(.06,.012+.08*drop.r*Math.abs(drop.vy)),false,3.2);this.lastRelease=drop.releaseId;
   }
  }
+ // Reuse native wave samples across a 4 x 4 block. The interpolant only
+ // drives exchange. Display and point queries retain the full spectral sea.
+ level(x,z){
+  const i=Math.floor(x*2),j=Math.floor(z*2),k=key(i,j),u=x*2-i,v=z*2-j;
+  const a=this.node(k,i,j),b=this.node(k+1,i+1,j);
+  const c=this.node(k+stride,i,j+1),d=this.node(k+stride+1,i+1,j+1);
+  return (a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v;
+ }
+ node(k,i,j){
+  let h=this.nodes.get(k);
+  if(h===undefined){h=this.sea.openHeight(i*.5,j*.5,false);this.nodes.set(k,h);}
+  return h;
+ }
  advance(dt,changed=false){
-  const {sea,cells}=this;if(!cells.size)return;
+  const {cells}=this;if(!cells.size)return;
+  this.nodes.clear();
+  if(changed)this.boundary.clear();
+  const runoff=new Map(),decay=Math.exp(-1.7*dt);
+  let exchanged=0,lost=0;
   for(const c of cells.values()){
    c.age+=dt;c.delta=0;c.flow=0;c.mx=c.mz=c.tracerDelta=0;
    if(changed)c.bed=this.ground(c.x,c.z);
-   c.head=c.bed+c.d;
+   const level=this.level(c.x,c.z);
+   // Supply the passing wave once. A falling tide can remove only its
+   // own drawdown above the old lip, leaving water in excavated hollows.
+   const lip=Math.max(c.bed,c.original);
+   const tide=Math.max(-c.d,Math.max(0,level-lip)-Math.max(0,c.datum-lip));
+   c.d+=tide;exchanged+=tide;
+   c.datum=level;c.head=c.bed+c.d;
+   c.diff=c.d-Math.max(0,level-c.bed);
+   if(Math.abs(c.diff)<1e-10)c.diff=0;
   }
-  let out=0,mx=0,mz=0;
-  const runoff=new Map();
-  if(changed)this.boundary.clear();
   for(const c of cells.values()){
-   for(const [dx,dz] of faces){
-    const k=c.k+key(dx,dz),b=cells.get(k);
-    if(b&&k<c.k)continue;
-    const x=c.x+dx*CELL,z=c.z+dz*CELL;
-    let edge;
-    if(!b){
-     edge=this.boundary.get(k);
-     if(!edge){edge={bed:this.ground(x,z)};this.boundary.set(k,edge);}
-     if(edge.tick!==this.revision){edge.tick=this.revision;edge.h=sea.openHeight(x,z,false);}
+   for(let f=0;f<4;f++){
+    const k=c.k+steps[f],b=cells.get(k);
+    if(b&&k<c.k||!c.diff&&!b?.diff)continue;
+    const [dx,dz]=faces[f],x=c.x+dx*CELL,z=c.z+dz*CELL;
+    let bed,level,depth,head;
+    if(b){bed=b.bed;level=b.datum;depth=b.d;head=b.head;}
+    else{
+     bed=this.boundary.get(k);
+     if(bed===undefined){bed=this.ground(x,z);this.boundary.set(k,bed);}
+     level=this.level(x,z);depth=Math.max(0,level-bed);head=bed+depth;
     }
-    const bed=b?b.bed:edge.bed,ocean=b?0:edge.h;
-    const depth=b?b.d:Math.max(0,ocean-bed);
     if(!depth&&!c.d)continue;
-    const head=bed+depth;
-    // Hydrostatic reconstruction across a step. Never siphon through a
-    // higher dune or transport water uphill from a dry face.
-    const sill=Math.max(bed,c.bed),diff=Math.max(0,c.head-sill)-Math.max(0,head-sill);
+    // Hydrostatic reconstruction of the *difference* from native flow.
+    // Even a steep breaking wave produces zero artificial face discharge.
+    const sill=Math.max(bed,c.bed);
+    const left=Math.max(0,c.head-sill)-Math.max(0,c.datum-sill);
+    const right=b?Math.max(0,head-sill)-Math.max(0,level-sill):0;
     const rate=Math.min(.232,dt*Math.sqrt(9.81*Math.max(.012,depth,c.d))/CELL);
-    const flux=clamp(diff*rate,-.239*depth,.239*c.d);
-    // Advect a tracer with poured water. Let its downhill front cross
-    // the original footprint without growing an island-wide solver
-    // every time an unrelated breaker wets an outer face.
+    const flux=clamp((left-right)*rate,-.239*depth,.239*c.d);
+    if(Math.abs(flux)<1e-12)continue;
     const donor=flux>0?c:b;
     const tracer=donor?.carried&&donor.d?flux*donor.carried/donor.d:0;
     if(!b&&!depth&&flux>0){
      if(tracer<.000015)continue;
-     const next=runoff.get(k)??{x,z,k,bed,d:0,weight:1,datum:ocean,wet:1,foam:0,flow:0,age:0,carried:0};
-     next.d+=flux;next.carried+=tracer;next.surface=bed+next.d;
+     const next=runoff.get(k)??cell(x,z,k,bed,level,1,0);next.wet=1;
+     next.d+=flux;next.carried+=tracer;project(next);
      runoff.set(k,next);
     }
     c.tracerDelta-=tracer;
-    if(b)b.tracerDelta+=tracer;
     c.delta-=flux;c.flow+=Math.abs(flux);c.mx+=dx*flux;c.mz+=dz*flux;
-    if(b){b.delta+=flux;b.flow+=Math.abs(flux);b.mx+=dx*flux;b.mz+=dz*flux;}
-    else if(depth){
-     this.exchange-=flux*AREA;
-     if(flux>0){out+=flux;mx+=x*flux;mz+=z*flux;}
-    }
+    if(b){
+     b.tracerDelta+=tracer;b.delta+=flux;b.flow+=Math.abs(flux);b.mx+=dx*flux;b.mz+=dz*flux;
+    }else if(depth)exchanged-=flux;
    }
   }
-  for(const c of cells.values()){
+  for(const [k,c] of cells){
    c.d=Math.max(0,c.d+c.delta);
-   // Convert mean signed face discharge to horizontal current. The
-   // depth floor bounds velocities in the last millimetres of backwash.
    const scale=CELL/(2*dt*Math.max(.018,c.d));
    c.vx=c.mx*scale*c.weight;c.vz=c.mz*scale*c.weight;
-   const loss=Math.min(c.d,dt*(.00018+.0008*(1-c.wet)));
+   // Open water already includes infiltration in the reservoir. Only
+   // retained water can soak in without immediate replenishment.
+   const depth=c.datum-Math.max(c.original,c.bed),trapped=depth<0;
+   // A wet column also exchanges vertically with the unmodelled water
+   // underneath. Relax only the excess/deficit, never a perched puddle.
+   if(depth>0){
+    const mixing=Math.min(1,dt*5.5)*Math.min(1,depth/.12);
+    const replenish=(c.datum-c.bed-c.d)*mixing;
+    c.d+=replenish;exchanged+=replenish;
+    c.carried=(c.carried+c.tracerDelta)*(1-mixing);c.tracerDelta=0;
+   }
+   const loss=trapped?Math.min(c.d,dt*(.00018+.0008*(1-c.wet))):0;
    c.carried=c.d?clamp((c.carried??0)+c.tracerDelta,0,c.d)*(1-loss/c.d):0;
    if(c.carried>.00012)c.weight=1;
-   c.d-=loss;this.infiltration+=loss*AREA;
+   c.d-=loss;lost+=loss;
    c.wet=c.d>.0003?1:Math.max(0,c.wet-dt/65);
-   c.foam=Math.min(1,c.foam*Math.exp(-dt*1.7)+Math.min(.22,5*c.flow)*Math.max(0,1-c.d/.18));
-   c.surface=c.d>.0001?c.bed+c.d:Math.min(c.datum,c.bed-.012);
+   c.foam=Math.min(1,c.foam*decay+Math.min(.22,5*c.flow)*Math.max(0,1-c.d/.18));
+   project(c);
+   // Hand back quiet ocean and dry cells. Do not evict perched water
+   // or a hole waiting for the next wave just because the camera moved.
+   const retained=trapped&&(c.d>0||c.bed<c.original-.002);
+   if(!retained&&c.age>1.6&&c.foam<.025&&Math.abs(c.offset)<.00065){
+    exchanged-=c.d;cells.delete(k);
+   }
   }
+  this.exchange+=exchanged*AREA;this.infiltration+=lost*AREA;
   for(const [k,c] of runoff){cells.set(k,c);this.boundary.delete(k);}
-  // Dry, unmodified distant throws should not leave active water solvers.
-  // Retain edited basins and columns storing any water away from the sea.
-  for(const [k,c] of cells)if(c.age>60&&c.d===0&&c.wet===0&&c.bed>sea.seaLevel+.6)cells.delete(k);
-  // Feed outgoing disturbances back into the native travelling wave field.
-  if(out*AREA>.0015&&sea.time-(this.lastRadiated??-1)>.32){
-   sea.ripple(mx/out,mz/out,Math.min(.018,out*.012),false,2.4);this.lastRadiated=sea.time;
-  }
+  if(!cells.size)this.boundary.clear();
   this.revision++;
  }
 }

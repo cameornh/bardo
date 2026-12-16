@@ -3739,6 +3739,11 @@ export class CoastalFaunaView {
  }
 
  beginGrab(point,radius){
+  // Use the published positions being aimed at. Only a possible
+  // capture requires a synchronous handoff from the decision worker.
+  if(this.view?.shoreTrial?.trial&&!this.hand?.length&&!this.sim.agents.some(a=>
+   a.emerged&&a.visibility>=.15&&a.alive!==false&&
+   (a.x-point.x)**2+(a.y-point.y)**2+(a.z-point.z)**2<=(radius+Math.max(.06,a.len,a.width))**2))return 0;
   this.sim.beforeWorldEdit?.('grab');this.endGrab();this.hand=[];
   for(const animal of this.sim.agents){
    if(!animal.emerged||animal.visibility<.15||animal.alive===false)continue;

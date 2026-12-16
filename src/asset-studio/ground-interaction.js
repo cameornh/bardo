@@ -18,7 +18,7 @@ function excavate(sim,point,depth,radius,height){
    if(Math.hypot(bt.x-point.x,bt.z-point.z)<4.0)r.body.wakeUp();
   }
  }else updateGroundContacts(sim);
- sim.onGroundDisturb?.({kind:'excavate',point:point.clone(),depth,force:0,reach:1.4});
+ sim.onGroundDisturb?.({kind:'excavate',point:point.clone(),depth,force:0,reach:sim.shore&&radius?radius+Math.SQRT2*CELL:1.4});
  return cut;
 }
 function updateGroundContacts(sim){
@@ -59,7 +59,28 @@ export function liftGround(sim,point,radius,height){
  }
  const body=sim.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(c.top.x,c.top.y+.003,c.top.z)
   .setCcdEnabled(true).setLinearDamping(.12).setAngularDamping(.3));
- if(c.vertices){
+ // A convex hull can span the lips of the new cut and start below
+ // one-sided terrain triangles. Use the exact parcels we will release.
+ let handful;
+ if(sim.shore&&c.samples&&m.phase==='granular'){
+  const packets=dampPackets(c,m,count);
+  let clearance=0,radius=0;
+  for(const p of packets){
+   const off=p.gripOffset,r=p.radius;
+   radius=Math.max(radius,r);
+   const y=sim.matter.groundHeight(sim,p.position.x,p.position.z);
+   clearance=Math.max(clearance,y+r-p.position.y);
+   sim.world.createCollider(R.ColliderDesc.ball(r).setTranslation(off.x,off.y,off.z)
+    .setMass(m.density*p.volume).setRestitution(.015).setFriction(m.friction),body);
+   p.position.copy(off);
+  }
+  // Resolve the initial overlap once. Bed, props and other sand remain
+  // collidable for the entire drag, even on an immediate downward pull.
+  body.setTranslation({x:c.top.x,y:c.top.y+clearance+.003,z:c.top.z},true);
+  handful={body,packets,material:m,kind:1,wet,radius};
+  const group={capillary:true,wet};
+  for(const p of packets)p.group=group;
+ }else if(c.vertices){
   const hull=R.ColliderDesc.convexHull(Float32Array.from(c.vertices));
   sim.world.createCollider(hull.setMass(m.density*c.volume).setRestitution(m.restitution).setFriction(m.friction),body);
  }else for(let i=0;i<6;i++){
@@ -69,7 +90,7 @@ export function liftGround(sim,point,radius,height){
  for(let i=0;i<body.numColliders();i++){
   const collider=body.collider(i);collider.soundMaterial=m;sim.soundContacts?.watch(collider);
  }
- const chunk={cut:c,key,body,material:m,loose,wet:damp?wet:0,reserved:!!sim.sphereGrip?.bounded,packetCount:count,target:c.top.clone(),offset:c.top.clone().sub(point)};
+ const chunk={cut:c,key,body,handful,material:m,loose,wet:damp?wet:0,reserved:!!sim.sphereGrip?.bounded,packetCount:count,target:c.top.clone(),offset:c.top.clone().sub(point)};
  if(sim.materialWorld){
   chunk.scale=new Vector3(1,1,1);
   const bounds=c.vertices?new Box3().setFromArray(c.vertices):null;
@@ -99,8 +120,9 @@ export function releaseChunk(sim,finishDrag=false){
  const origin=new Vector3().copy(c.body.translation()),rot=c.body.rotation(),v=c.body.linvel(),omega=c.body.angvel();
  // An actively gripped handful keeps its shape and its full rigid-body mass.
  // Partition it into loose material exactly once, at the actual release pose.
- const packets=c.wet?dampPackets(c.cut,c.material,c.packetCount):
-  (c.cut.samples?sampledPackets:chunkPackets)(c.cut,c.material,new Vector3(),sim.sandTerrain?8:18);
+ const packets=c.handful?.packets??(c.wet?dampPackets(c.cut,c.material,c.packetCount):
+  (c.cut.samples?sampledPackets:chunkPackets)(c.cut,c.material,new Vector3(),sim.sandTerrain?8:18));
+ if(c.handful)for(const p of packets)delete p.group;
  if(c.wet)for(const p of packets)p.position.copy(p.gripOffset);
  for(const p of packets){p.position.applyQuaternion(rot);p.velocity=new Vector3().copy(omega).cross(p.position).add(v);p.position.add(origin);}
  sim.world.removeRigidBody(c.body);sim.chunks.delete(c.key);

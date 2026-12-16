@@ -5,14 +5,22 @@ import {INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../src/asset-studio/coastal
 
 import * as T from 'three';
 import {PoolView,poolField} from '../src/asset-studio/shore-trial/pool-view.js';
-import {Pools} from '../src/asset-studio/shore-trial/pools.js';
+import {physicalGrip} from '../src/asset-studio/physical-hand.js';
+import {grabBulkMaterials} from '../src/asset-studio/bulk-grip.js';
+import {heldMass} from '../src/asset-studio/sound-work.js';
+import {moveChunk,releaseChunk} from '../src/asset-studio/ground-interaction.js';
+import {dropBodies} from '../src/asset-studio/sphere-grip.js';
+import {Pools,project} from '../src/asset-studio/shore-trial/pools.js';
 
 // Compare the exact GLSL used by the displaced ocean mesh against the
 // CPU sampler across a negative coordinate, half-cells and an open face.
 function compareSurface(renderer){
- const u={},display=new PoolView(u),p=new Pools({openHeight:()=>.2},()=>0);
+ const u={},display=new PoolView(u,renderer),p=new Pools({openHeight:()=>.2},()=>0);
  p.activate(0,0);
- for(const c of p.cells.values())c.surface=.44+.3*Math.sin(4*c.x+7*c.z);
+ for(const c of p.cells.values()){
+  if(c.x>0)c.bed=.24;
+  c.d=.35+.24*Math.sin(4*c.x+7*c.z);project(c);
+ }
  display.update(p,{x:0,z:0});
  const target=new T.WebGLRenderTarget(128,1,{depthBuffer:false});
  const scene=new T.Scene(),camera=new T.Camera();
@@ -114,6 +122,31 @@ document.getElementById('start').onclick=async function(){
    photo('Waterline after pour');
    write('Returned '+(pools.returned*1000).toFixed(1)+' L · active columns '+pools.cells.size);
   }else throw Error('No water collected in surf');
+  const sim=view.activePhysics,sand=new T.Vector3(at.x+ix*.5,0,at.y+iz*.5);
+  sand.y=sim.matter.groundHeight(sim,sand.x,sand.z);
+  const radius=Number(document.getElementById('studio-grab-radius').value);
+  const t0=performance.now();
+  physicalGrip(sim,sand,radius,{});
+  grabBulkMaterials(sim,sea,sand,radius);
+  const held=sim.heldChunk,g=sim.sphereGrip;
+  if(!held?.handful)throw Error('Missing handheld surface');
+  g.mass+=heldMass(sim,sea,null,1000)-g.items.reduce((m,i)=>m+i.body.mass(),0);
+  write('Scoop '+Math.round(g.mass)+' kg in '+(performance.now()-t0).toFixed(1)+' ms');
+  const hand=sand.clone();hand.y+=.72;
+  g.target.copy(hand);moveChunk(sim,hand);
+  const step=n=>{for(let j=0;j<n;j++)sim.step();view.applyPhysics(sim);};
+  step(85);
+  const q=held.body.translation(),look=new T.Vector3(q.x,q.y-.1,q.z);
+  pose([q.x+.7,q.y+.22,q.z+.82],look.toArray());
+  const surface=view.matterView.meshes.get('handful:'+held.key);
+  if(!surface?.geometry.drawRange.count||Math.abs(q.y-hand.y)>.05)throw Error('Sand failed to clear ground');
+  photo('Held sand · '+held.handful.packets.length+' parcels');
+  dropBodies(sim);releaseChunk(sim);sea.release();step(5);
+  photo('Same sand after release');
+  step(95);
+  pose([sand.x+1.25,sand.y+.94,sand.z+1.34],sand.toArray());
+  photo('Settled sand and wave contact');
+  write('Pool upload '+(shoreTrial.local.active.value?shoreTrial.local.tex.image.data.byteLength:0)+' bytes · '+(shoreTrial.local.linear?'linear':'manual')+' sampling');
   const fauna=garden.fauna;
   const actor=fauna.sim.agents.find(a=>a.emerged&&a.visibility>.15&&a.alive!==false&&a.len>.04&&!a.sessile);
   if(!actor)throw Error('No active animal to check');

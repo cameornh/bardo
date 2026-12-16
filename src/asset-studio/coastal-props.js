@@ -2011,6 +2011,7 @@ export class CoastalPropsView {
    this.lastSeed = land.seed;
   }
   const reach = ev.reach || 1.4;
+  const localCut=this.view?.shoreTrial?.trial&&ev.kind==='excavate';
   const rad = reach + 2.2 + MAX_SWASH_TRAVEL;
   const tx0 = Math.floor((ev.point.x - rad) / REED_TILE), tx1 = Math.floor((ev.point.x + rad) / REED_TILE);
   const tz0 = Math.floor((ev.point.z - rad) / REED_TILE), tz1 = Math.floor((ev.point.z + rad) / REED_TILE);
@@ -2026,11 +2027,18 @@ export class CoastalPropsView {
     if ((g.fixed&&!g.manual)||!wrackSize(g,this.ecology)) continue;
     const current=this.dynamicGroups.get(key+':'+g.id);
     const x=g.x+(current?.dx??0),z=g.z+(current?.dz??0);
-    if(Math.hypot(x-ev.point.x,z-ev.point.z)>reach+g.r+.85+MAX_SWASH_TRAVEL)continue;
+    const span=reach+g.r+(localCut?.15:.85);
+    if(localCut){
+     // A swash grain travels along its bed slope. Reject the entire
+     // possible path before evaluating waves and rolling a shell.
+     const dx=ev.point.x-x,dz=ev.point.z-z;
+     if(g.grain?Math.abs(dx*g.grain.uz-dz*g.grain.ux)>span:dx*dx+dz*dz>span*span)continue;
+    }
+    if(Math.hypot(x-ev.point.x,z-ev.point.z)>span+MAX_SWASH_TRAVEL)continue;
     const p=this.grainPose(g,tile,land,sandTerrain);
     const gx=x+(p?.dx??0),gz=z+(p?.dz??0);
     const dist = Math.hypot(gx - ev.point.x, gz - ev.point.z);
-    if (dist > reach + g.r + 0.85) continue;
+    if (dist > span) continue;
     const st = this._activateGroup(key, tile, g);
     if(p){st.swashHeld={...p};delete st.swashReleaseTime;}
     st.sleeping = false;
@@ -2180,7 +2188,9 @@ export class CoastalPropsView {
      {x:wx,y:groundNow+.006,z:wz},g.r,g.mass,arrival);
     st.dy = floorDy;
     // A long frame can add more than the bounce threshold in gravity alone.
-    const impact=pile?arrival:-st.vy;
+    // Sustained contact at a long frame interval otherwise bounces
+    // every resting shell and rebuilds the full visible prop list.
+    const impact=pile||sim?.shore?arrival:-st.vy;
     st.vy = impact>.5 ? impact*.18*(1-grip) : 0;
     const damp = Math.exp(-(10+45*grip) * dt);
     st.vx *= damp;
@@ -2324,6 +2334,7 @@ export class CoastalPropsView {
   }
   if (sandTerrain && sandTerrain.version !== this._lastSandVersion) {
    this._lastSandVersion = sandTerrain.version;
+   let activated=false;
    for (const [key, tile] of this.tiles.entries()) {
     for (const g of tile.groups || []) {
      if (g.fixed&&!g.manual) continue;
@@ -2334,10 +2345,11 @@ export class CoastalPropsView {
      if(changed||(!current&&Math.abs(sandTerrain.offset(g.x+dx,g.z+dz))>.010)){
       const st = this._activateGroup(key, tile, g);
       st.sleeping = false;
+      activated=true;
      }
     }
    }
-   this.signature = undefined;
+   if(activated||!this.view.shoreTrial?.trial)this.signature = undefined;
   }
   if (this.dynamicGroups.size > 0 && dt > 0) {
    if (this.stepDynamic(dt, land, sandTerrain)) {

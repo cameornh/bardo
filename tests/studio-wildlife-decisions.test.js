@@ -58,8 +58,23 @@ test('worker publishes prey removal, meals, sector debit and player edits in sim
  assert.equal(w.bait.alive,true);
  assert.ok(w.hunter.satiation>.05);
  assert.ok(w.eco.foodAt('moleCrabs',w.hunter.foodSector)<before);
- // A pending worker reply must not overwrite a grab, moved animal or splash.
+ // Waking a beach prop used to send a method across the worker boundary,
+ // silently falling back to local decisions for the rest of the session.
+ w.physics.shore={};
+ const pose={travel:.2,dx:.05,dy:.01,dz:.02,angle:1,bedRise:.03,identity(){return this;}};
+ w.view.garden.props={dynamicGroups:new Map([['shell',{swashHeld:pose}]])};
+ const stimulus=[w.bait.x,w.bait.y,w.bait.z,'splash',.85,4.5];
+ r.eco.recordDisturbance('water',.85);r.sim.stimuli.emit(...stimulus);
+ assert.ok(runner.queueDisturbance(stimulus,'water'));
+ await advance();
+ assert.deepEqual(w.eco.externalState,r.eco.externalState);
+ assert.equal(runner.stats.invalidations,0);
+ assert.ok(runner.worker);
+ delete w.view.garden.props;
+ // A pending reply and a second, still unsubmitted event must survive a grab.
  submit();r.local();
+ r.eco.recordDisturbance('sand',.85);r.sim.stimuli.emit(...stimulus);
+ assert.ok(runner.queueDisturbance(stimulus,'sand'));
  for(const f of [r,w]){
   const {fauna,sim,bait}=f;
   const hand=new Vector3(bait.x,bait.y,bait.z);

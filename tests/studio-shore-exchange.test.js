@@ -6,7 +6,7 @@ import {PoolView,coupleHeight} from '../src/asset-studio/shore-trial/pool-view.j
 import {ShoreCoupling,refreshStormRoots} from '../src/asset-studio/shore-trial/coupling.js';
 import {weatherGrains,solidBed} from '../src/asset-studio/shore-trial/structure.js';
 import {struggle} from '../src/asset-studio/shore-trial/struggle.js';
-import {roundedHandful} from '../src/asset-studio/shore-trial/handful.js';
+import {heldMass} from '../src/asset-studio/sound-work.js';
 import {waterline} from '../src/asset-studio/shore-trial/index.js';
 import {WindSea} from '../src/asset-studio/ocean.js';
 import {waveHeight,evaluateWaveCaustic} from '../src/asset-studio/wave-surface.js';
@@ -14,7 +14,7 @@ import {StudioPhysics} from '../src/asset-studio/physics.js';
 import {seedLibrary} from '../src/asset-studio/model.js';
 import {physicalGrip,gripAcceleration,handForce} from '../src/asset-studio/physical-hand.js';
 import {grabBulkMaterials} from '../src/asset-studio/bulk-grip.js';
-import {releaseChunk} from '../src/asset-studio/ground-interaction.js';
+import {releaseChunk,moveChunk} from '../src/asset-studio/ground-interaction.js';
 import {dropBodies} from '../src/asset-studio/sphere-grip.js';
 
 function balance(p){
@@ -49,24 +49,24 @@ test('water flows both directions across open faces and responds to moving obsta
  const sea={time:0,openHeight:()=>level,ripple(){}},p=new Pools(sea,(x,z)=>Math.abs(x)+Math.abs(z)<.2?bed:0);
  p.activate(0,0);const count=p.cells.size;
  level=.23;
- for(let i=0;i<80;i++)p.advance(.04);
+ for(let i=0;i<12;i++)p.advance(.04);
  assert.ok(p.exchange>0&&p.get(0,0).d>.06);balance(p);
- const edge=p.get(.875,0);
- assert.ok(edge.weight>0&&edge.weight<1&&edge.vx<0);
- assert.equal(Pools.fromSnapshot(p.snapshot()).get(.875,0).vx,edge.vx);
+ const edge=p.get(.375,0);
+ assert.ok(edge.weight>0&&edge.weight<1&&edge.vx===0);
+ assert.equal(p.snapshot(),undefined);
  const high=p.exchange;bed=.6;level=.012;
- for(let i=0;i<90;i++)p.advance(.04,true);
+ for(let i=0;i<25;i++)p.advance(.04,true);
  assert.ok(p.exchange<high&&p.get(0,0).d<.001);assert.equal(count,p.cells.size);balance(p);
 });
 test('a downhill pour crosses its initial footprint and wets new cells without conjuring a wave',()=>{
  const sea={time:0,seaLevel:0,openHeight:()=>0,ripple(){}};
  const p=new Pools(sea,(x,z)=>Math.max(.6,2-.2*x)+Math.abs(z));
- p.activate(0,0,.16);const count=p.cells.size;
+ p.activate(0,0,.16);
  p.initial=p.transit=.035; // Start with 35 L in the hand above a dry slope.
  p.land({poolVolume:.035,x:0,z:0,r:.16,vy:-2});
  for(let i=0;i<140;i++){p.advance(1/24);sea.time+=1/24;}
  balance(p);
- assert.ok(p.cells.size>count&&[...p.cells.values()].some(c=>c.x>1.4&&c.wet>.1));
+ assert.ok([...p.cells.values()].some(c=>c.x>1.4&&c.wet>.1));
  assert.equal(p.exchange,0);
 });
 test('a grounded span can have an open waterway and exposed faces weather before the core',()=>{
@@ -112,23 +112,31 @@ test('real mixed grab produces focused waves, finite drops and a supported 3D de
  const {x,y:z}=waterline(st.base.landscape,sea.seaLevel),point=new Vector3(x,st.height(x,z),z);
  sea.seaLevel=point.y+.10;sea.setWind(0,0,0);sea.sampleTime(.5);
  const prior=evaluateWaveCaustic(sea,x,z,.35);
- physicalGrip(sim,point,.21,{});assert.ok(grabBulkMaterials(sim,sea,point,.21));
+ physicalGrip(sim,point,.26,{});assert.ok(grabBulkMaterials(sim,sea,point,.26));
  const g=sim.sphereGrip,c=sim.heldChunk;
- assert.equal(g.forceLimit,2*handForce);g.mass=10;assert.equal(gripAcceleration(g),165);
- const mesh=roundedHandful(c.cut,c.material,c.wet);
- assert.equal(mesh.instanceCount,768);
- const {center,surfaceNormal}=mesh.attributes;
- assert.ok(mesh.boundingBox.max.y>0&&mesh.boundingBox.min.y<0);
- for(let i=0;i<mesh.instanceCount;i++){
-  const position=new Vector3().fromBufferAttribute(center,i);
-  assert.ok(mesh.boundingBox.containsPoint(position));
-  assert.ok(Math.abs(new Vector3().fromBufferAttribute(surfaceNormal,i).length()-1)<1e-5);
+ assert.equal(g.forceLimit,2*handForce);
+ g.mass=heldMass(sim,sea,null,1000);
+ assert.ok(gripAcceleration(g)>9.81);
+ const packets=c.handful.packets;
+ assert.equal(c.body.numColliders(),packets.length);
+ assert.ok(Math.abs(c.cut.volume-packets.reduce((v,p)=>v+p.volume,0))<1e-8);
+ for(const p of packets){
+  const q=p.position.clone().add(c.body.translation());
+  assert.ok(q.y-p.radius>=st.height(q.x,q.z)-1e-4);
  }
- mesh.dispose();
  assert.ok(sea.held.length&&sea.pools.transit>0);
  assert.ok(Math.abs(prior-evaluateWaveCaustic(sea,x,z,.35))>.01);
  assert.ok(coupleHeight(waveHeight).includes('poolAt(p)'));
+ const target=point.clone();target.y+=.85;
+ moveChunk(sim,target);g.target.copy(target);
+ for(let i=0;i<85;i++)sim.step();
+ assert.ok(target.distanceTo(c.body.translation())<.018);
+ const origin=c.body.translation(),rotation=c.body.rotation();
+ const before=packets.map(p=>p.position.clone().applyQuaternion(rotation).add(origin));
  dropBodies(sim);releaseChunk(sim);sea.release();
+ const released=sim.matter.parts.get(c.key+'/'+c.material.id);
+ assert.equal(released.packets,packets);
+ assert.ok(packets.every((p,i)=>p.position.distanceTo(before[i])<1e-7));
  for(let i=0;i<300;i++)sim.step();
  balance(sea.pools);assert.ok(Math.abs(sea.pools.transit)<1e-9);
  assert.ok(sea.pools.cells.size<1600);
@@ -165,4 +173,68 @@ test('two footings and a separate wet lintel hold an opening until surf removes 
  step(180);
  assert.ok(top[2].scoured);
  assert.ok(top[2].position.y<.28||!sim.matter.parts.has('top/sand'));
+});
+
+test('unmodified wave crests and troughs cross overlapping regions without seams or persistent work',()=>{
+ const sea=new WindSea(6.8,220,0);sea.sampleTime(.1);
+ const p=new Pools(sea,(x,z)=>.14*x+.06*z);
+ p.activate(-.35,0,.45);p.activate(.3,0,.45);
+ const uniforms={},view=new PoolView(uniforms);
+ for(let i=0;i<60;i++){
+  sea.sampleTime(.1+i/24);p.advance(1/24);
+  view.update(p,{x:0,z:0});
+  assert.equal(view.active.value,false);
+  for(let j=-48;j<=48;j++){
+   const x=j*.0317,z=.133,level=sea.openHeight(x,z,false);
+   assert.ok(Math.abs(p.surface(x,z,level)-level)<1e-8);
+  }
+  balance(p);
+ }
+ assert.equal(sea.ripples.length,0);assert.equal(p.cells.size,0);
+ view.tex.dispose();
+});
+test('an active water patch cannot change the breaker crossing selected by a ripple',()=>{
+ const sea=new WindSea(0,0,0);sea.seaLevel=.3;
+ sea.shoreBreak={height:(x,z,h)=>Math.max(0,.36-h)};
+ sea.ripple(0,0,.04);
+ const reference=sea.height(0,0);
+ sea.pools=new Pools(sea,()=>-.5);
+ sea.pools.activate(0,0);
+ assert.ok(Math.abs(sea.height(0,0)-reference)<1e-10);
+});
+test('a true withdrawal induces converging currents and uploads only a compact correction',()=>{
+ const sea=new WindSea(0,0,0);sea.seaLevel=.25;
+ const p=sea.pools=new Pools(sea,()=>0),u={},view=new PoolView(u);
+ assert.ok(sea.liftSphere(new Vector3(0,.19,0),.15,()=>0));
+ p.advance(1/24);balance(p);
+ assert.ok(p.get(.125,0).vx<0&&p.get(-.125,0).vx>0);
+ view.update(p,{x:0,z:0});
+ assert.ok(u.poolActive.value&&view.tex.image.width<=32);
+ const copy=Pools.fromSnapshot(p.snapshot());
+ assert.equal(copy.get(.125,0).vx,p.get(.125,0).vx);
+ assert.equal(copy.surface(.12,.02,.27),p.surface(.12,.02,.27));
+ view.tex.dispose();
+});
+
+test('eight separated pours retire quiet ocean without losing water',t=>{
+ const sea=new WindSea(6.8,220,0),p=sea.pools=new Pools(sea,(x,z)=>-.35+.14*z);
+ const times=[];let peak=0;
+ for(let i=0;i<288;i++){
+  sea.sampleTime(i/24);
+  if(i%36===0){
+   const x=i/36*3,z=0;
+   assert.ok(sea.liftSphere({x,z,y:sea.height(x,z)-.10},.26,()=>-.35));
+   sea.release();
+   for(const d of sea.drops)if(d.poolVolume){d.z+=2.8;sea.returnDrop(d);}
+  }
+  const start=performance.now();
+  p.advance(1/24);
+  times.push(performance.now()-start);
+  peak=Math.max(peak,p.cells.size);
+  balance(p);
+ }
+ assert.ok(peak<1500);
+ assert.ok(p.returned>.35&&Math.abs(p.transit)<1e-10);
+ const mean=times.reduce((a,b)=>a+b)/times.length;
+ t.diagnostic(peak+' cells peak, '+mean.toFixed(2)+' ms mean, '+times.sort((a,b)=>a-b)[273].toFixed(2)+' ms p95');
 });

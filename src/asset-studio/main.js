@@ -1066,6 +1066,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  let handUI;
  if(live){
   const slider=$('grab-radius');slider.min=.08;slider.max=.8;
+  // A half sphere of 45 cm radius alone weighs almost 300 kg.
+  if(shoreTrial){slider.value=.26;slider.oninput();}
   handUI=bindGrabGesture(view,{
    enabled:()=>mode==='world'&&!clock.paused,primary:()=>walk.enabled||worldTool==='lift'||worldTool==='stage'&&playing,
    simulation:()=>physics,radius:()=>Number(slider.value),setRadius:r=>{slider.value=r;slider.oninput();},
@@ -1146,7 +1148,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   gripCursor=gesture;
   const run=()=>{
    if(mode!=='world'||!aimPoint&&worldTool!==tool||gesture&&gripCursor!==gesture)return;
-   view.garden?.disturbFauna(point.x,point.y,point.z,surfaceWater?'splash':'vibration',.85,6);
+   const stimulus=[point.x,point.y,point.z,surfaceWater?'splash':'vibration',.85,6];
+   if(!physics?.shore||!physics.islandClock?.decisions?.queueDisturbance?.(stimulus))
+    view.garden?.disturbFauna(...stimulus);
    const soundMat=sound.active&&(surfaceWater?view.waterMaterial:library.materials.find(m=>m.id===(hit.bedMaterial||hit.materialId))??view.groundSurface);
    if(tool==='splash'){
     if(hit.bedMaterial)disturbDeposit(physics,physics.matter.beds.get(hit.bedMaterial),point,force);
@@ -1195,7 +1199,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    }
    if(view.shoreTrial&&grabbed&&physics.heldChunk?.material.phase==='granular'){
     const c=physics.heldChunk;
-    notice((c.cut.volume*1000).toFixed(1)+' L sand · '+Math.round(c.wet*100)+'% wetness'+(sea.held?.length?' · water':''));
+    notice((c.cut.volume*1000).toFixed(1)+' L sand · '+Math.round(c.wet*100)+'% wetness'+(sea.held?.length?' · water':'')+
+     (shoreTrial&&physics.sphereGrip?.mass*(-physics.world.gravity.y)>physics.sphereGrip?.forceLimit?
+      ' · '+Math.round(physics.sphereGrip.mass)+' kg exceeds lift limit · try a smaller radius':''));
    }
    if(grabbed&&soundMat){
     const moisture=physics.heldDeposit?.wet??physics.heldChunk?.wet;

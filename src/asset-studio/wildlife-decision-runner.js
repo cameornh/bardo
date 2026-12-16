@@ -1,6 +1,6 @@
 import {WildlifePacing} from './playback-pacing.js';
 import {WildlifeState} from './wildlife-state.js';
-import {advanceDecisionTick,applyAnimalRipple} from './wildlife-decisions.js';
+import {advanceDecisionTick,applyAnimalRipple,applyDisturbances} from './wildlife-decisions.js';
 import {resolveEffectiveLand} from './coastal-fauna.js';
 import {refreshFoodCellOrder} from './coastal-food.js';
 import {habitatInput,habitatPlanting,createHabitat} from './wildlife-habitat.js';
@@ -87,6 +87,12 @@ export class DecisionRunner{
   // Even if the UI misses replies, handoff/replay stays bounded.
   return this.worker?Math.max(0,Math.min(5-this.waiting,7-this.pending.length)):Infinity;
  }
+ // A scoop changes the next habitat input. It needn't replay every
+ // pending ecology tick unless the hand actually takes an animal.
+ queueDisturbance(args,medium){
+  if(!this.worker||!this.graph)return false;
+  (this.disturbances??=[]).push({args,medium});return true;
+ }
  enqueue(view,physics,wind,dt,local){
   if(!this.worker||view.garden.calendarHours!==null||view.garden.fauna.hand?.length){
    this.sync('local tick');local();this.stats.localTicks++;return;
@@ -103,12 +109,19 @@ export class DecisionRunner{
    if(key!==this.streamKey){input.stream={x,z};this.streamKey=key;}
    input.dt=dt;input.heardThrough=this.receivedTicks;input.tick=this.receivedTicks+this.pending.length+1;
    // Seal mutable wave/terrain input at its physics tick, including queued ticks.
+   if(this.disturbances)input.disturbances=this.disturbances;
    this.pending.push({input:structuredClone(input)});
+   this.disturbances=null;
   }catch(e){this.reason=e.message;this.dispose();local();this.stats.localTicks++;return;}
   try{this.dispatch();}catch(e){this.reason=e.message;this.dispose();}
  }
  sync(reason='pause or reset'){
   if(!this.graph)return;
+  this.replay(reason);
+  // A pause, real animal grab or fallback can precede the next enqueue.
+  if(this.disturbances){applyDisturbances(this.root,this.disturbances);this.disturbances=null;}
+ }
+ replay(reason){
   clearTimeout(this.timer);this.epoch++;this.ready=false;this.flight=0;this.graph=null;
   this.solvedTicks=this.receivedTicks;
   const work=this.pending.splice(0);this.stats.invalidations++;
