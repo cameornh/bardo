@@ -96,7 +96,7 @@ export class StrandBed{
      grain.body.setTranslation(at,true);
      grain.body.setLinvel(free?vel.clampLength(0,8):{x:0,y:0,z:0},true);
      grain.resting=false;grain.quiet=0;
-     if(free){grain.slideSpeed=0;grain.strandId=undefined;grain.strandSeat=undefined;}
+     if(free){grain.slideSpeed=0;grain.strandId=undefined;grain.strandSeat=grain.strandFace=undefined;}
     }
    }
   }
@@ -128,12 +128,12 @@ export class StrandBed{
   for(const group of parts){
    if(group.kind!==1)continue;
    for(const p of group.packets){
-    if(group.grip||p.sphereHeld||p.held){p.strandSeat=p.strandId=undefined;continue;}
+    if(group.grip||p.sphereHeld||p.held){p.strandFace=p.strandSeat=p.strandId=undefined;continue;}
     if(p.resting&&p.strandSeat==null)continue;
     const pos=p.body?.translation()??p.position,r=p.radius;
     const {x,y,z}=pos;
     const previous=p.strandSeat;
-    p.strandSeat=p.strandId=undefined;
+    p.strandFace=p.strandSeat=p.strandId=undefined;
     if(!p.resting)this.ensure(x,z);
     const bin=this.bins.get(cell(Math.floor(x),Math.floor(z)));
     if(!bin)continue;
@@ -146,7 +146,7 @@ export class StrandBed{
      if(h>top&&h<=max&&h>=bottom-.08*r){top=h;face=s;}
     }
     if(!face)continue;
-    p.strandSeat=top;p.strandId=face.id;
+    p.strandSeat=top;p.strandId=face.id;p.strandFace=face;
     if(!p.body||p.resting&&p.body.isSleeping()&&previous===top||bottom>top+.0001)continue;
     const d=Math.min(.006,r*.18);
     const slope=(a,b)=>Math.max(-3,Math.min(3,((isFinite(a)?a:top-d*3)-(isFinite(b)?b:top-d*3))/(2*d)));

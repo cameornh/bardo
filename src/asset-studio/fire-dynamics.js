@@ -108,6 +108,7 @@ export class FireDynamics{
    dt*s.area*.0029*oxidation*(.78+.11*Math.sqrt(wind))*fraction(coal/(.012*mass)));
   if(!decomposed&&!glowing)return;
   const burned=flaming+glowing,vented=gas-flaming;
+  if(glowing)this.plume.ash.shed(s,glowing,flameProfile(flaming*energy/dt,s.area));
   const smoke=Math.min(burned,m.smokeYield*(flaming*(1+1.6*(1-mixing))+glowing*2.3));
   const q=burned*energy,oxygen=q/OXYGEN_ENERGY;
   s.fuel=Math.max(0,s.fuel-(gas+glowing)/mass);

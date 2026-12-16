@@ -1,5 +1,6 @@
 // Loose beach finds have individual world positions and angular momentum.
 // Sparse contacts stay on the CPU, next to the authoritative water/bed samples.
+import {GelLinks,gels,gripFactor,impactGel,updateGel} from './gels.js';
 import {Quaternion,Vector3} from 'three';
 import {entrain} from '../coastal-bubbles.js';
 import {CELL,key} from './pools.js';
@@ -63,9 +64,9 @@ function accelerate(s,dt,sea,props){
  }
  const normal=gravity/slope;
  const step=dt*(contact?1/1.4:1);
- const drag=.84*wet/(density*h);
+ const drag=(s.gel?.84+.16*gels[s.gel].viscosity:.84)*wet/(density*h);
  const ax=contact?-normal*s.sx:0,az=contact?-normal*s.sz:0;
- const friction=contact?normal*(.14+.043*clamp(s.length/h-1,0,2)+.16*(1-wet)):0;
+ const friction=contact?normal*gripFactor(s)*((s.generation?.46:.14)+.043*clamp(s.length/h-1,0,2)+.16*(1-wet)):0;
  const head=drag*Math.hypot(ux,uz);
  const tx=s.vx+step*(ax+head*ux),tz=s.vz+step*(az+head*uz);
  if(tx*tx+tz*tz<=(step*friction)**2){
@@ -80,10 +81,10 @@ function accelerate(s,dt,sea,props){
  }
  if(contact){
   // Friction spins a sliding body up to no-slip. A flat valve mostly skids.
-  const roll=Math.min(1,2.1*(h/s.length)**1.3)/s.rollRadius;
+  const roll=(s.generation?.42:1)*Math.min(1,2.1*(h/s.length)**1.3)/s.rollRadius;
   const coupling=1-Math.exp(-dt*(wet?24:42));
   s.wx+=(roll*s.vz-s.wx)*coupling;s.wz+=(-roll*s.vx-s.wz)*coupling;
-  s.wy*=Math.exp(-dt*(wet?4:10));
+  s.wy*=Math.exp(-dt*(s.generation?16:wet?4:10));
  }else{
   s.vy=(s.vy-dt*gravity)/(1+dt*drag*Math.abs(s.vy));
  }
@@ -94,7 +95,7 @@ function accelerate(s,dt,sea,props){
 
 // Normal restitution plus a friction impulse at the contact patch. Inverse
 // inertia of the rounded collision envelope is 5 / (2 m r²).
-function collide(a,b,rocks){
+function collide(a,b,rocks,links){
  if(a.held&&b.held){
   // Pieces captured by one grab share a rigid pose.
   for(const h of a.carrier.handles??[])for(const v of b.carrier.handles??[])if(v.grip===h.grip)return;
@@ -120,6 +121,7 @@ function collide(a,b,rocks){
  b.px+=nx*separation*b.invMass;b.pz+=nz*separation*b.invMass;
  if(a.held)a.floor-=ny*separation*wA;else a.lift=Math.max(0,a.lift-ny*separation*wA);
  if(b.held)b.floor+=ny*separation*wB;else b.lift=Math.max(0,b.lift+ny*separation*wB);
+ if(a.gel||b.gel)links.touch(a,b);
  a.awake=b.awake=true;
  const approach=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny+(a.vz-b.vz)*nz;
  if(rocks&&a.stone&&b.stone&&(approach>.15||a.held||b.held)){
@@ -132,13 +134,27 @@ function collide(a,b,rocks){
   rocks.rub(a,b,point,normal,tangent,approach,(Math.max(0,approach)+Math.min(.2,overlap/rocks.dt))/denom);
  }
  if(approach<=0)return;
- const j=1.16*approach/denom;
+ const rebound=a.gel||b.gel?Math.max(gels[a.gel]?.rebound??0,gels[b.gel]?.rebound??0):.16;
+ if(a.gel||b.gel){impactGel(a,approach);impactGel(b,approach);}
+ const j=(approach<.47?1:1+rebound)/denom*approach;
  const slip=(a.vz-b.vz)*nx-(a.vx-b.vx)*nz-a.wy*a.radius-b.wy*b.radius;
- const jt=clamp(slip/(3.5*inv),-.38*j,.38*j);
+ const limit=.38*j*Math.min(gripFactor(a),gripFactor(b));
+ const jt=clamp(slip/(3.5*inv),-limit,limit);
  const fx=j*nx-jt*nz,fz=j*nz+jt*nx;
  a.vx-=fx*a.invMass;a.vz-=fz*a.invMass;a.vy-=ny*j*wA;
  b.vx+=fx*b.invMass;b.vz+=fz*b.invMass;b.vy+=ny*j*wB;
  a.wy+=2.5*jt*a.invMass/a.radius;b.wy+=2.5*jt*b.invMass/b.radius;
+ if(a.generation&&ny<-.25)settleSpin(a,-ny*j*a.invMass);
+ if(b.generation&&ny>.25)settleSpin(b,ny*j*b.invMass);
+}
+
+// Resistance at a finite contact patch. Limit the angular impulse by
+// the normal load, so subdivision and free flight do not bleed spin.
+export function settleSpin(s,load){
+ const speed=Math.hypot(s.wx,s.wy,s.wz)*s.rollRadius;
+ if(!speed||s.held)return;
+ const keep=Math.max(0,1-load*(s.generation?.53:.23)/speed);
+ s.wx*=keep;s.wy*=keep;s.wz*=keep;
 }
 
 function candidate(a,b,pairs,dt,steps){
@@ -151,7 +167,7 @@ function candidate(a,b,pairs,dt,steps){
 
 export class SwashBodies{
  constructor(){
-  this.held=[];this.bins=new Map();this.bodies=[];this.pairs=[];this.revision=0;
+  this.gels=new GelLinks();this.held=[];this.bins=new Map();this.bodies=[];this.pairs=[];this.revision=0;
  }
  advance(local,sea,bed,dt,changed){
   const {bodies,bins,pairs,props,rocks}=this;
@@ -159,8 +175,9 @@ export class SwashBodies{
   bodies.length=pairs.length=this.held.length=0;bins.clear();
   let steps=1,active=0,restRadius=0,maxSweep=0;
   for(const s of local.values()){
-   const heldRock=s.held&&s.stone&&rocks&&s.carrier;
-   if(heldRock)rocks.prepare(s,dt);
+   if(s.gel||s.film)updateGel(s,dt);
+   const sweptHand=s.held&&rocks&&s.carrier;
+   if(sweptHand)rocks.prepare(s,dt);
    else if(s.held){
     if(this.timber&&s.carrier){
      const st=s.carrier,p=st.swashHeld;
@@ -171,15 +188,18 @@ export class SwashBodies{
     }
     continue;
    }
-   if(!heldRock&&(changed||s.i==null)){
+   if(!sweptHand&&(changed||s.i==null)){
     const prev=s.i==null?undefined:s.floor;
     ground(s,bed,true);
     // Lowering the sand removes support. Preserve altitude until gravity
     // closes the gap, ignoring sub-millimetre changes from wind ripples.
     if(prev!=null&&(s.lift>0||prev-s.floor>.001))s.lift=Math.max(0,s.lift+prev-s.floor);
    }
-   if(!heldRock)s.awake=accelerate(s,dt,sea,props);
+   if(!sweptHand)s.awake=accelerate(s,dt,sea,props);
    s.paired=false;s.order=bodies.length;bodies.push(s);
+  }
+  if(this.gels.links.length)this.gels.advance(dt,local,this.timber);
+  for(const s of bodies){
    const id=key(Math.floor(s.px/bucket),Math.floor(s.pz/bucket));
    s.next=bins.get(id);bins.set(id,s);
    s.sweep=s.radius+dt*s.speed;maxSweep=Math.max(s.sweep,maxSweep);
@@ -215,11 +235,12 @@ export class SwashBodies{
      s.lift+=interval*s.vy;
      if(s.lift<=0){
       if(s.dropped&&s.vy<-.5)props?.onLand?.(s.material,{x:s.px,y:s.floor,z:s.pz},s.radius,1/s.invMass,-s.vy);
-      s.dropped=false;s.lift=0;s.vy=s.vy<-.55?-s.vy*.12:0;
+      if(s.gel)impactGel(s,-s.vy);
+      s.dropped=false;s.lift=0;s.vy=s.vy<-.55?-s.vy*(gels[s.gel]?.rebound??.12):0;
      }
     }
    }
-   for(let k=0;k<pairs.length;k+=2)collide(pairs[k],pairs[k+1],rocks);
+   for(let k=0;k<pairs.length;k+=2)collide(pairs[k],pairs[k+1],rocks,this.gels);
    rocks?.solve();
    this.timber?.solve((step+1)/steps,dt);
   }

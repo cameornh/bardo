@@ -1,3 +1,4 @@
+import {fireFrontGLSL} from './fire-front.js';
 import {drawFireDetails} from './fire-light.js';
 import * as THREE from 'three';
 import {clamp} from './material-air.js';
@@ -5,6 +6,8 @@ import {clamp} from './material-air.js';
 const capacity=1536;
 const vertex=`
 attribute vec3 center,sigma,majorAxis;attribute vec4 tint;
+attribute float phase;
+varying vec3 plumePoint;varying vec2 front;
 uniform vec2 viewport;
 varying vec2 offset;varying vec4 color;varying float glow;
 void main(){
@@ -18,7 +21,21 @@ void main(){
  float m=(a+d)*.5,e=length(vec2((a-d)*.5,b)),angle=.5*atan(2.*b,a-d+1e-12);
  vec2 u=vec2(cos(angle),sin(angle)),v=vec2(-u.y,u.x);
  offset=position.xy*2.6;vec2 px=u*sqrt(max(.2,m+e))*offset.x+v*sqrt(max(.2,m-e))*offset.y;
+ vec2 lens=vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
+ plumePoint=center+vec3(px*2.*z/(viewport*lens),0.)*mat3(viewMatrix);
+ front=vec2(phase,dot(offset,u1*u1+u2*u2>1e-7?normalize(vec2(dot(u,vec2(u1,u2)),dot(v,vec2(u1,u2)))):vec2(0.)));
  vec4 clip=projectionMatrix*c;clip.xy+=px*2./viewport*clip.w;
+ // Grounded ash is a thin layer. Put the footprint on its local plane
+ // so a constant billboard depth cannot cut a straight chord through it.
+ if(phase< -1.5){
+  vec3 ray=plumePoint-cameraPosition;
+  if(abs(ray.y)>.0001){
+   float t=clamp((center.y-cameraPosition.y)/ray.y,.6,1.5);
+   vec4 bed=projectionMatrix*vec4(c.xyz*t,1.);
+   clip.z=bed.z/bed.w*clip.w;
+   plumePoint=cameraPosition+t*ray;
+  }
+ }
  gl_Position=c.z<-.03?clip:vec4(2.,2.,2.,1.);color=tint;glow=sigma.z;
 }`;
 const hot=[1,.11,.018],cold=[.02,.18,1],neutral=[.1,.55,.27],gold=[1,.68,.08],mist=[.78,.87,.94];
@@ -29,16 +46,17 @@ export class MaterialFieldView {
   this.scene=new THREE.Scene();
   const g=new THREE.InstancedBufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);
-  for(const [name,size] of [['center',3],['sigma',3],['majorAxis',3],['tint',4]])g.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(capacity*size),size).setUsage(THREE.DynamicDrawUsage));
-  const mat=new THREE.ShaderMaterial({uniforms:{viewport:uniforms.viewport,environment:uniforms.environment,sunDirection:uniforms.sunDirection,sunColor:uniforms.sunColor,debug:{value:0}},vertexShader:vertex,
+  for(const [name,size] of [['center',3],['sigma',3],['majorAxis',3],['tint',4],['phase',1]])g.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(capacity*size),size).setUsage(THREE.DynamicDrawUsage));
+  const mat=new THREE.ShaderMaterial({uniforms:{drift:{value:new THREE.Vector3()},viewport:uniforms.viewport,environment:uniforms.environment,sunDirection:uniforms.sunDirection,sunColor:uniforms.sunColor,debug:{value:0}},vertexShader:vertex,
    fragmentShader:lighting+`
    varying vec4 color;varying vec2 offset;varying float glow;uniform float debug;
+   ${fireFrontGLSL}
    void main(){float r=dot(offset,offset);if(r>6.7)discard;
     vec3 n=normalize(vec3(offset.x*.32,1.,offset.y*.32));
     vec3 lit=mix(.5+env(n,1.),vec3(1.),max(debug,glow));
     float density=exp(-.5*r);
     vec3 edge=mix(vec3(1.),vec3(1.,.32,.10),glow*(1.-density));
-    gl_FragColor=vec4(color.rgb*lit*edge,color.a*density);
+    gl_FragColor=front.x==0.?vec4(color.rgb*lit*edge,color.a*density):plumeLight(lit,r);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
    }`,transparent:true,depthWrite:false});
@@ -52,9 +70,10 @@ export class MaterialFieldView {
   if(fieldChanged||(visiblePlume&&world.plume.version!==this.plumeVersion)){
    const debug=mode!=='natural';m.depthTest=!debug;m.uniforms.debug.value=Number(debug);
    let n=fieldChanged?0:this.fieldCount;
-   const put=(x,y,z,r,h,col,alpha,ax=0,ay=1,az=0,glow=0)=>{
+   const put=(x,y,z,r,h,col,alpha,ax=0,ay=1,az=0,glow=0,phase=0)=>{
     if(alpha<.006||n>=capacity)return;
     g.attributes.center.setXYZ(n,x,y,z);g.attributes.sigma.setXYZ(n,r,h,glow);
+    g.attributes.phase.setX(n,phase);
     g.attributes.majorAxis.setXYZ(n,ax,ay,az);
     g.attributes.tint.setXYZW(n,...col,Math.min(.94,alpha));n++;
    };
@@ -86,6 +105,7 @@ export class MaterialFieldView {
     this.fieldCount=n;
    }
    if(visiblePlume){
+    if(world.fire)m.uniforms.drift.value.fromArray(world.plume.drift);
     // Overlap oriented ellipses along two successive segments of each path.
     // A bright narrow foot and a cooling, tapering tip read as one tongue.
     for(const kind of [1,0])for(const p of world.plume.particles){
@@ -93,17 +113,25 @@ export class MaterialFieldView {
      const u=p.age/p.life;
      const alpha=Math.min(1,u*12)*(1-u)**(kind?1.25:.68);
      let x=p.x,y=p.y,z=p.z;
+     if(p.fire){
+      const dx=x-p.tail[0],dy=y-p.tail[1],dz=z-p.tail[2],len=Math.hypot(dx,dy,dz)||1;
+      const width=kind?p.size*(.95+2.48*u):p.size*(.52-.36*u);
+      const height=kind?width+.13*len:Math.min(2*p.size,.92*width+.39*len);
+      const col=kind?mix([.065,.054,.049],[.34,.36,.39],Math.min(1,u*1.7)):hot;
+      const opacity=kind?clamp(.51+p.soot,.51,.7):.76*p.brightness;
+      put(x-.41*dx,y-.41*dy,z-.41*dz,width,height,col,opacity*alpha,dx/len,dy/len,dz/len,1-kind,kind?-1:1+u);
+      continue;
+     }
      for(let k=0;k<2;k++){
       const end=k?p.tail:p.prev;
       const dx=x-end[0],dy=y-end[1],dz=z-end[2],d=Math.hypot(dx,dy,dz);
       if(d>.00001){
-       const radius=p.size*(p.fire&&!kind?.91-.30*u:1)*(kind?.30+.98*u:(.31-.21*u)*(k?1:.69));
+       const radius=p.size*(kind?.30+.98*u:(.31-.21*u)*(k?1:.69));
        const h=Math.min(p.size*(kind?3:2.4),radius*1.15+d*.52);
-       const color=p.fire?(kind?mix([.095,.072,.06],[.28,.29,.32],Math.min(1,u*1.9)):
-        mix([3.6,1.65,.35],[1.18,.048,.005],Math.min(1,.06+.99*u+(k?0:.08)))):kind?mix([.21,.15,.105],[.29,.30,.32],Math.min(1,u*2)):
+       const color=kind?mix([.21,.15,.105],[.29,.30,.32],Math.min(1,u*2)):
         mix([2.3,.87,.12],[1.35,.061,.005],Math.min(1,.12+u*.90+(k?0:.10)));
        put((x+end[0])*.5,(y+end[1])*.5,(z+end[2])*.5,radius,h,color,
-        alpha*(p.fire?(kind?clamp(.12+p.soot,.12,.34):.78*p.brightness):kind?.19:.74),dx/d,dy/d,dz/d,1-kind);
+        alpha*(kind?.19:.74),dx/d,dy/d,dz/d,1-kind);
       }
       [x,y,z]=end;
      }
@@ -111,7 +139,7 @@ export class MaterialFieldView {
     if(world.fire)drawFireDetails(world,put);
    }
    const first=fieldChanged?0:this.fieldCount;
-   for(const a of ['center','sigma','majorAxis','tint']){
+   for(const a of ['center','sigma','majorAxis','tint','phase']){
     const attr=g.attributes[a];attr.clearUpdateRanges();
     if(n>first){attr.addUpdateRange(first*attr.itemSize,(n-first)*attr.itemSize);attr.needsUpdate=true;}
    }

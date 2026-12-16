@@ -1,6 +1,8 @@
 import {Vector3,Quaternion} from 'three';
 import {facePlanes,MIN_VOLUME} from './rock-shape.js';
 import {MineralSparks} from './rock-sparks.js';
+import {gels,gripFactor,impactGel} from './gels.js';
+import {settleSpin} from './rigid-swash.js';
 import {key} from './pools.js';
 import {splitStone,chipShelf} from './rock-fracture.js';
 
@@ -86,7 +88,7 @@ export class RockContacts{
  candidates(bodies,steps,bins,bucket,maxSweep){
   if(!this.shelves.length)return steps;
   const admit=(s,shelf)=>{
-   if(!s.awake||!s.stone||Math.abs(s.px-shelf.x)>shelf.r+s.sweep||Math.abs(s.pz-shelf.z)>shelf.r+s.sweep)return;
+   if(!s.awake||(!s.stone&&!s.gel)||Math.abs(s.px-shelf.x)>shelf.r+s.sweep||Math.abs(s.pz-shelf.z)>shelf.r+s.sweep)return;
    s.paired=true;this.near.push(s,shelf);
    steps=Math.max(steps,Math.min(48,Math.ceil(this.dt*(s.speed+Math.abs(s.vy))/s.radius)));
   };
@@ -111,7 +113,7 @@ export class RockContacts{
   s.goalX=x;s.goalY=y;s.goalZ=z;
   s.vx=(x-s.px)/dt;s.vy=(y-s.floor)/dt;s.vz=(z-s.pz)/dt;
   s.speed=Math.hypot(s.vx,s.vz);s.awake=true;
-  if(st.span){
+  if(st.span&&s.stone){
    const {a,b,length}=st.span;
    const axis=b.grip.target.clone().sub(a.grip.target);
    const force=Math.min(a.grip.forceLimit,b.grip.forceLimit,Math.max(0,axis.length()-length)*2400);
@@ -241,17 +243,26 @@ export class RockContacts{
    }
    if(!hit)continue;
    const {n,point,face}=hit,v=velocity(s),approach=-v.dot(n),tangent=v.clone().addScaledVector(n,approach);
-   const j=Math.max(0,approach)*(s.held?1:1.16);
-   if(approach>2.2&&(hit.lobe.faces||hit.lobe.inclusion)){
+   const j=Math.max(0,approach)*(s.held||approach<.55?1:1+(gels[s.gel]?.rebound??.16));
+   if(s.gel)impactGel(s,approach);
+   if(s.stone&&approach>2.2&&(hit.lobe.faces||hit.lobe.inclusion)){
     const energy=.5*approach**2/s.invMass;
     if(energy>1.5+320*Math.min(.14,hit.lobe.bound)**2&&!this.chips.has(shelf))
      this.chips.set(shelf,{lobe:hit.lobe,energy,n,local:face.local});
    }
-   if(approach>0||s.held)this.rub(s,null,point,n.clone().negate(),tangent,approach,(j+Math.min(.2,best/this.dt))/s.invMass,face);
-   v.addScaledVector(n,j).addScaledVector(tangent,-Math.min(.8,.34*j/(tangent.length()||1)));
+   if(s.stone&&(approach>0||s.held))this.rub(s,null,point,n.clone().negate(),tangent,approach,(j+Math.min(.2,best/this.dt))/s.invMass,face);
+   const friction=(s.generation?.73:.49)*gripFactor(s);
+   v.addScaledVector(n,j).addScaledVector(tangent,-Math.min(1,friction*j/(tangent.length()||1)));
+   if(n.y>0)settleSpin(s,j*n.y);
    s.vx=v.x;s.vy=v.y;s.vz=v.z;
-   s.px+=best*n.x;s.pz+=best*n.z;
-   if(s.held)s.floor+=best*n.y;else s.lift=Math.max(0,s.lift+best*n.y);
+   // The normal projection alone moves a resting chip downslope by
+   // gravity * dt² every tick, even when static friction stopped the slide.
+   if(!s.held&&n.y>.72&&approach>0&&approach<.55&&v.lengthSq()<1e-10){
+    s.lift+=best/n.y;
+   }else{
+    s.px+=best*n.x;s.pz+=best*n.z;
+    if(s.held)s.floor+=best*n.y;else s.lift=Math.max(0,s.lift+best*n.y);
+   }
   }
  }
  finish(){

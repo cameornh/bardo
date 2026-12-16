@@ -132,6 +132,12 @@ export function bedloadPose(load,sea,land,sand,manual){
   rotate(v,3,e.ax,e.ay,e.az,ux,uz,c,s,q);
   rotate(v,6,e.bx,e.by,e.bz,ux,uz,c,s,q);
   rotate(v,9,e.nx,e.ny,e.nz,ux,uz,c,s,q);
+  // A short-lived compression spreads laterally at fixed volume.
+  // Picking and rendering read these same deformed axes and bottom.
+  if(body?.gel&&body.squeeze>.001){
+   const h=1-body.squeeze,r=1/Math.sqrt(h);
+   for(let i=3;i<12;i+=3){v[i]*=r;v[i+1]*=h;v[i+2]*=r;}
+  }
   const {slopeX,slopeZ}=grain;
   const height=(x,y,z)=>y-slopeX*x-slopeZ*z;
   restBottom=Math.min(restBottom,height(e.cx-pivot.cx,e.cy-pivot.cy,e.cz-pivot.cz)

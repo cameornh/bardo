@@ -1,3 +1,4 @@
+import {gels} from './gels.js';
 import {RockView} from './rock-view.js';
 import {PoolView,coupleMaterial,coupleLight} from './pool-view.js';
 import {ShoreCoupling,refreshStormRoots} from './coupling.js';
@@ -34,13 +35,14 @@ export class IslandShore{
   this.local=new PoolView(this.uniforms,view.renderer);
   this.attached=new WeakSet();
   select.prepend(new Option('Swash detail','swash'),new Option('Driftwood','timber'),
-   new Option('Wrack mat','wrack-mat'),new Option('Coquina shelf','coquina'));
+   new Option('Wrack mat','wrack-mat'),new Option('Coquina shelf','coquina'),
+   ...Object.entries(gels).map(([id,g])=>new Option(g.label,id)));
   const label=document.createElement('label'),toggle=document.createElement('input');
   toggle.type='checkbox';toggle.checked=true;
   toggle.onchange=()=>{this.uniforms.shoreAmount.value=Number(toggle.checked);};
   label.append(toggle,' Shoreline finish');
   const info=document.createElement('small');
-  info.textContent='Interaction pools and loose stones · CPU · Swash field · '+this.film.label;
+  info.textContent='Interaction pools, stones and gels · CPU · Swash field · '+this.film.label;
   select.closest('label').after(label,info);
  }
  connect(sim){

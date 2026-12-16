@@ -13,6 +13,7 @@ import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL,
 import {posedLobe,overlapsLobe,woodClearance} from './island-shore/prop-contact.js';
 import {solidBed} from './island-shore/structure.js';
 import {poseHeld,detachPoint} from './island-shore/held-pose.js';
+import {gels,gelDeposits} from './island-shore/gels.js';
 import {jointPlanes,hitCell} from './island-shore/rock-shape.js';
 import {replayFracture} from './island-shore/rock-fracture.js';
 import {applyCut,strandGrip,releaseLinks,pairWrack,grainSample} from './island-shore/strand-pull.js';
@@ -1280,6 +1281,21 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
  if(liveShore){
   pairWrack(groups);
   for(const g of groups)if(items[g.itemIndices[0]]?.materialId==='driftwood')g.timber=true;
+  const random=randomSequence(tileHash(tx,tz,land.seed^0x127bbe3));
+  gelDeposits(groups,items,sea,random,(id,x,z,len,turn,source)=>{
+   const y=land.height(x,z),m=gels[id],h=len*m.aspect;
+   if(y<sea-.055||y>sea+1.5||ellipsoids.length>=tileBudget)return false;
+   const n=surfaceNormalAndSlope(land,x,z,y);
+   if(n.slope>.36)return false;
+   const g=beginGroup(x,z,.53*len,Math.PI/6*.75*len*len*h*1000*m.density);
+   g.grain=looseGrain(len,h,m.density,n,false);
+   g.grain.gel=id;g.grain.mobility=0;g.gelSource=source;
+   const axes=makeAxes(n.nx,n.ny,n.nz,Math.cos(turn),Math.sin(turn),len,.395*len,h*.5);
+   pushEllipsoid(x,y+h*.47,z,axes,...m.tint,.12,-22);
+   ellipsoids.at(-1).gel=id;
+   pushItem({x,y:y+h*.47,z,r:g.r,materialId:id,label:m.label});
+   activeGroup=null;return true;
+  });
  }
 
  // Record the bed plane in each resting object's own axes. Picking a log up
@@ -1428,11 +1444,12 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
   vRough=propColor.a>=2.?propColor.a-2.:abs(propColor.a);
   // -1 living, 0 mineral or litter, 1 porous, 2 tangled wrack.
   vFinish=propColor.a>=2.?3.:propEco.x==1.25?2.:propColor.a<0.?1.:benthicStroke.w>=1.?-1.:0.;
+  if(propColor.a==3.5){vFinish=4.;vRough=.10;}
   vFade=fade;
   #ifdef LIVE_BLADES
   ${bladeVertexGLSL}
   #endif
-  bool coated=benthicStroke.w<-.5;
+  bool coated=benthicStroke.w<-.5||vFinish==4.;
   vec3 bedAxes=coated?benthicStroke.xyz:vec3(A.y,B.y,C.y);
   float bedGap=coated?-2.-benthicStroke.w:centerW.y-rootY;
   vec2 grainFrequency=vec2(length(propAxisA)*2.4,length(propAxisB)*7.);
@@ -1592,7 +1609,7 @@ function uploadPropRows(mesh, rows) {
   aAttr.setXYZ(idx, e.ax, e.ay, e.az);
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
   nAttr.setXYZ(idx, e.nx, e.ny, e.nz);
-  colAttr.setXYZW(idx, e.r, e.g, e.b, e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
+  colAttr.setXYZW(idx, e.r, e.g, e.b, e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
   ecoAttr.setXY(idx, e.ecoKind ?? 0,e.scratch!=null?-2-e.scratch:e.shoreStone?-1:0);
  }
  if (rows.length > 0) {
@@ -1723,6 +1740,10 @@ export class CoastalPropsView {
     ${isOpaque
      ? `if(vSoft>.5)discard;float aa=clamp(fwidth(w),.004,.04);if(w<.22-aa*.35)discard;`
      : `if(vSoft<.5)discard;float fadeAlpha=smoothstep(.02,.35,vFade);float alpha=exp(-.75*r2)*.22*fadeAlpha;if(alpha<.02)discard;`}
+    ${!isOpaque&&view.islandShore?`if(vFinish==4.){
+     if(r2>1.)discard;
+     surfaceDepth=sqrt(max(0.,1.-r2));
+    }`:''}
     float hit=closeView?(along-surfaceDepth)/rayLength:surfaceDepth;
     vec3 surface=closeView?cameraPosition+hit*worldPos:worldPos+hit*vFrontOffset;
     if(clipWaves&&belowReflector(surface))discard;
@@ -1796,6 +1817,25 @@ export class CoastalPropsView {
      radiance+=painted*sunColor*max(-.58,focus*1.24)*max(0.,dot(normal,normalize(sunDirection)))*sampleSunShadow(surface,normal);
     }
     #endif
+    ${!isOpaque&&view.islandShore?`if(vFinish==4.){
+     // Approximate the optical path through the projected ellipsoid.
+     // Beer attenuation plus a broad transmitted lobe and a wet skin.
+     vec3 eye=normalize(cameraPosition-surface);
+     float fresnel=.031+.78*pow(1.-clamp(dot(eye,normal),0.,1.),4.);
+     float path=surfaceDepth*(.96+.1*mark);
+     float scatter=1.-exp(-1.1*path);
+     float direct=sampleSunShadow(surface,normal);
+     float forward=pow(max(0.,dot(-eye,sunDirection)),3.);
+     vec3 irradiance=env(normal,1.)+.55*env(-normal,1.)+direct*sunColor*(.14+.38*forward);
+     vec3 body=vBaseCol*irradiance*(.55+.53*scatter);
+     vec3 reflected=reflect(-eye,normal);
+     float sky=smoothstep(-.2,.6,reflected.y);
+     vec3 skin=env(reflected,0.)*(1.+1.1*sky)+direct*sunColor*pow(max(0.,dot(reflected,sunDirection)),82.)*9.;
+     // Broad reflected sky and forward-scattered edge through the gel.
+     skin+=env(vec3(0.,1.,0.),1.)*(.26+.83*sky);
+     radiance=mix(body,skin,.055+.86*fresnel)+radiance*.24+vBaseCol*.22*sky;
+     alpha=clamp(.78*scatter+fresnel,.05,.93)*smoothstep(.0,.15,path)*fadeAlpha;
+    }`:''}
     vec3 lit=mix(radiance,hazeColor,vHaze);
     gl_FragColor=vec4(lit,${isOpaque ? '1.0' : 'alpha'});
     #include <tonemapping_fragment>
@@ -1847,7 +1887,7 @@ export class CoastalPropsView {
   this.lastCamWorld = new T.Matrix4();
   this.lastCamProj = new T.Matrix4();
   this.camDir = new T.Vector3();
-  this.movingRows=[];
+  this.movingRows=[];this.gelRows=[];
   this.poseStamp=0;
   this.dynamicGroups = new Map();
   this.settledEdits = new SettledEdits();
@@ -1857,23 +1897,29 @@ export class CoastalPropsView {
 
  strandView(land,origin,kind){
   const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
-  const rock=kind==='coquina',wood=kind==='timber';
+  const rock=kind==='coquina',wood=kind==='timber',gel=gels[kind];
   let best,score=-Infinity;
-  for(let r=0;r<=(rock?18:6)&&(!best||rock&&score<0);r++)for(let j=tz-r;j<=tz+r;j++)for(let i=tx-r;i<=tx+r;i++){
+  for(let r=0;r<=(rock?18:gel?10:6)&&(!best||rock&&score<0||gel&&score<.12);r++)for(let j=tz-r;j<=tz+r;j++)for(let i=tx-r;i<=tx+r;i++){
    if(Math.max(Math.abs(i-tx),Math.abs(j-tz))!==r)continue;
    if(rock&&randomSequence(tileHash(i,j,land.seed^0x6d91a81))()>=.17)continue;
    const x=(i+.5)*REED_TILE,z=(j+.5)*REED_TILE;
    if(Math.abs(land.shoreDistance(x,z)-8)>27)continue;
    const tile=this.tiles.get(i+','+j)??coastalPropsForTile(land,i,j,this.crownsForTile,this.view.spectralOptics,true);
    for(const g of tile.groups){
-    if(!(rock?g.outcrop:wood?g.timber&&g.indices.length>3:g.wrackBank&&wrackSize(g,this.ecology)>.4))continue;
+    if(!(gel?g.grain?.gel===kind:rock?g.outcrop:wood?g.timber&&g.indices.length>3:g.wrackBank&&wrackSize(g,this.ecology)>.4))continue;
     const it=tile.items[g.itemIndices[0]];
-    const s=rock?it.y-(this.view.sea?.seaLevel??land.climate?.seaLevelOffset??0)-.15:it.r+g.indices.length*.025;
-    if(s>score){best=it;score=s;}
+    const s=gel?it.y-(this.view.sea?.seaLevel??0):rock?it.y-(this.view.sea?.seaLevel??land.climate?.seaLevelOffset??0)-.15:it.r+g.indices.length*.025;
+    if(s>score){
+     best=it;score=s;
+     if(gel){
+      const b=this.view.sea?.stones?.body(g);
+      if(b&&Number.isFinite(b.floor))best={x:b.px,y:b.floor+b.lift+.5*b.thickness,z:b.pz};
+     }
+    }
    }
   }
   if(!best)return;
-  const {x,y,z}=best,d=rock?3.6:wood?Math.max(1.35,2.1*best.r):1.25;
+  const {x,y,z}=best,d=gel?.34:rock?3.6:wood?Math.max(1.35,2.1*best.r):1.25;
   return {position:[x+d*INLAND_DIR_X,y+d*.71,z+d*INLAND_DIR_Z],target:[x,y,z]};
  }
 
@@ -2014,7 +2060,7 @@ export class CoastalPropsView {
 
  configure() {
   this.sensoryGrains?.clear();
-  this.movingRows=[];
+  this.movingRows=[];this.gelRows=[];
   this.tiles.clear();
   this.visibleItems = [];
   this.signature = undefined;
@@ -2421,6 +2467,22 @@ export class CoastalPropsView {
  }
 
  updateWash(land,sand,fullUpload=false){
+  if(this.gelRows.length){
+   const geometry=this.softMesh.geometry,first=geometry.instanceCount-this.gelRows.length;
+   for(const [i,part] of this.gelRows.entries()){
+    const {load}=part;
+    bedloadPose(load,this.view.sea,land,sand??this.view.sand,load.manual);
+    writeMovingPart(geometry,first+i,load,part);
+   }
+   if(fullUpload){
+    this.fullGelUploadPending=true;
+    geometry.attributes.propCenter.onUpload(()=>{this.fullGelUploadPending=false;});
+   }else for(const name of movingAttributes){
+    const attr=geometry.attributes[name];
+    if(!this.fullGelUploadPending)attr.addUpdateRange(first*attr.itemSize,this.gelRows.length*attr.itemSize);
+    attr.needsUpdate=true;
+   }
+  }
   const rows=this.movingRows;
   if(!rows.length)return;
   const stamp=++this.poseStamp,geometry=this.mesh.geometry,first=geometry.instanceCount-rows.length;
@@ -2468,7 +2530,7 @@ export class CoastalPropsView {
    const geometry=mesh.geometry,rows=geometry.userData.rows;
    if(!rows?.length)continue;
    const shift=geometry.attributes.bedShift;
-   const first=full||changed?0:rows.length-(mesh===this.mesh?this.movingRows.length:0);
+   const first=full||changed?0:rows.length-(mesh===this.mesh?this.movingRows.length:this.gelRows.length);
    let dirty=false;
    for(let i=first;i<rows.length;i++){
     const e=rows[i];
@@ -2661,7 +2723,7 @@ export class CoastalPropsView {
   let rows = [];
   let softRows = [];
   const items = [];
-  this.movingRows=[];
+  this.movingRows=[];this.gelRows=[];
   for (const {key,tile} of keep) {
    for(const g of tile.groups??[]){
     if(g.grain&&g.indices.length&&!g.load){
@@ -2690,6 +2752,7 @@ export class CoastalPropsView {
      n5x * e.cx + n5y * e.cy + n5z * e.cz + c5 < -pad
     )) continue;
     if(e.movingPart){
+     if(e.gel){this.gelRows.push(e.movingPart);continue;}
      this.movingRows.push(range>e.maxRange?{...e.movingPart,source:{...e,maxRange:range}}:e.movingPart);
      if(e.anchor?.wrackBank&&d2<(FROND_RANGE+motionPad+2)**2){
       for(const part of wrackFronds(e)){
@@ -2715,8 +2778,9 @@ export class CoastalPropsView {
   for(const part of this.movingRows)rows.push(part.source);
   uploadPropRows(this.mesh, rows);
   this.view.islandShore?.rocks?.upload(this.mesh.geometry,rows);
-  this.updateWash(land,sandTerrain,true);
+  for(const part of this.gelRows)softRows.push(part.source);
   uploadPropRows(this.softMesh, softRows);
+  this.updateWash(land,sandTerrain,true);
   refreshGrass(this.mesh,this.ecology,land,water);
   refreshGrass(this.softMesh,this.ecology,land,water);
   this.updateContact(land,camera.position,sandTerrain,true);

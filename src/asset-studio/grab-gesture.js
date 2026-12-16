@@ -4,6 +4,8 @@ import {fixtureDepth,gripDisplayCenter} from './physical-hand.js';
 import {submergedEye} from './coastal-water-column.js';
 
 export const handReach=18,handSizes=[.8,.45,.26,.15,.08];
+// Approximately equal ratios between diameters, down to a two-finger pinch.
+export const beachHandSizes=[.8,.342,.146,.062,.027];
 export const clampHandDepth=(distance,radius)=>Math.max(radius+.08,Math.min(handReach-radius,distance));
 
 // Determine the medium once at aim time. Wheel adjustment and pickup use the
@@ -155,7 +157,8 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
  },true);
  function cycle(){
   if(rightDown)return;rightDown=true;
-  const r=handSizes.find(v=>v<hand.radius-.001)??handSizes[0];
+  const sizes=dual?beachHandSizes:handSizes;
+  const r=sizes.find(v=>v<hand.radius-.0005)??sizes[0];
   hand.radius=r;setRadius(r);hand.distance=clampHandDepth(hand.distance,r);draw();
  }
  canvas.addEventListener('mousedown',e=>{

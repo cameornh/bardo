@@ -48,6 +48,7 @@ export function fireLamps(view,world,count){
 
 export function drawFireDetails(world,put){
  const p=world.fire.plume;
+ p.ash.draw(put);
  for(const {site:s,size,power,flicker} of p.sources){
   const [x,y,z]=s.fireAnchor??s.position.toArray();
   const value=Math.min(1,(power+s.glowW)/850);
@@ -58,9 +59,13 @@ export function drawFireDetails(world,put){
  for(const b of p.brands.list){
   const dx=b.x-b.prev[0],dy=b.y-b.prev[1],dz=b.z-b.prev[2],len=Math.hypot(dx,dy,dz);
   const glow=Math.min(1,Math.max(0,(b.t-430)/370));
-  const r=Math.max(.002,b.d*1.15),h=Math.max(r,b.length*.22,.26*len);
+  const r=Math.max(.0015,b.d*.75),h=Math.max(r,b.length*.26);
   const axis=len?[dx/len,dy/len,dz/len]:[1,0,0];
-  put(b.x,b.y,b.z,r*3,h*1.4,ember,.13*glow,...axis,1);
-  put(b.x,b.y,b.z,r,h,[4,.34+.66*glow,.036],.92*glow,...axis,1);
+  // A cooling crust, a short incandescent fracture, then a faint wake.
+  put(b.x,b.y,b.z,r*3.8,h*1.65,ember,.19*glow,...axis,1);
+  put(b.x,b.y,b.z,r*1.45,h,[.26+.65*glow,.044,.009],.93,...axis,1);
+  const d=h*.48;
+  put(b.x-axis[0]*d,b.y-axis[1]*d,b.z-axis[2]*d,r*.8,h*.63,[4,.06+.42*glow,.016],.96*glow,...axis,1);
+  put(b.x+axis[0]*d,b.y+axis[1]*d,b.z+axis[2]*d,r*.55,h*.24,[3.1,.76*glow,.035],.83*glow,...axis,1);
  }
 }

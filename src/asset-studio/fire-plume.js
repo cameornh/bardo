@@ -1,3 +1,4 @@
+import {AshFall} from './fire-front.js';
 import {clamp} from './material-air.js';
 import {sizeFlames,sourcePoint} from './combustion-plume.js';
 
@@ -12,6 +13,7 @@ export function flameProfile(watts,area){
 const tick=.025,tau=2*Math.PI;
 export class FirePlume{
  constructor(brands){
+  this.ash=new AshFall();this.drift=[0,0,0];
   this.brands=brands;this.version=0;this.time=0;this.clock=0;this.seed=7213;
   this.sources=[];this.totals=[0,0];this.credit=[0,0];this.particles=[];
   this.height=this.puffHz=this.glowW=0;
@@ -53,20 +55,24 @@ export class FirePlume{
   if(!site.fireAnchor||site.record||site.group)site.fireAnchor=[site.position.x,y,site.position.z];
  }
  step(dt,wind,sim){
-  if(!this.sources.length&&!this.particles.length&&!this.brands.list.length){this.clock=0;return;}
+  if(!this.sources.length&&!this.particles.length&&!this.brands.list.length&&!this.ash.grains.length){this.clock=0;return;}
   this.clock+=dt;
   const a=wind.heading*Math.PI/180,wx=Math.cos(a),wz=Math.sin(a);
   while(this.clock+1e-9>=tick){
    this.clock-=tick;this.time+=tick;const t=this.time;
    this.brands.step(tick,sim);
    const gust=wind.speed*Math.max(0,1+(wind.turbulence??0)*(.45*Math.sin(3.3*t)+.2*Math.sin(8.2*t)));
+   this.ash.step(tick,sim,wx*gust,wz*gust);
+   this.drift[0]+=tick*wx*gust*.51;
+   this.drift[1]+=tick*(.27+.42*Math.sqrt(9.81*this.height));
+   this.drift[2]+=tick*wz*gust*.51;
    for(const src of this.sources){
     const s=src.site;
     s.puffPhase+=tau*src.hz*tick*(1+.08*Math.sin(2.6*t+s.position.z));
     src.flicker=s.flicker=1+.22*Math.sin(s.puffPhase)+.095*Math.sin(1.73*s.puffPhase+.8)+.07*Math.cos(13*t+s.position.x);
    }
    for(let k=0;k<2;k++){
-    const f=this.totals[k],rate=k?47*f/(f+.00018):245*f/(f+2300);
+    const f=this.totals[k],rate=k?57*f/(f+.000065):245*f/(f+2300);
     this.credit[k]+=rate*tick;
     while(this.credit[k]>=1){
      this.credit[k]--;
@@ -81,14 +87,20 @@ export class FirePlume{
     const wave=p.phase+u*3.6,eddy=Math.sin(4*p.y-5*t+2*p.z)+.63*Math.cos(p.x*5+3*t+p.y);
     // The head of each puff rolls outward as the hot column entrains
     // cooler air. Keep the motion coherent across adjacent tracers.
-    const drift=gust*(smoke?.63:.43)+p.rise*(.14*Math.cos(wave)+.13*eddy*u);
-    const roll=(smoke?.37:.32)*p.rise*(.65*eddy+.65*Math.sin(wave));
+    const drift=gust*(smoke?.52:.055+.32*u*u)+p.rise*(.14*Math.cos(wave)+.13*eddy*u);
+    const roll=(smoke?.39:.51)*p.rise*(.65*eddy+.65*Math.sin(wave)+.27*Math.sin(8*p.x+5*p.z-9*t));
     const response=-Math.expm1(-tick*(smoke?2:8));
     p.vx+=(wx*drift-wz*roll-p.vx)*response;
     p.vz+=(wz*drift+wx*roll-p.vz)*response;
     const vy=smoke?.27+p.rise*(.75-.58*u):p.rise*(.86+.20*Math.sin(wave)+.09*eddy)*Math.sqrt(p.brightness);
     p.vy+=(vy-p.vy)*response;
-    const trail=smoke?.19:.46;
+    if(!smoke){
+     // Entrainment folds the reaction sheet. A small lateral wave
+     // travels upwards along each flame instead of stretching its tip.
+     const curl=.31*p.rise*u*Math.sin(17*p.y-13*t+9*p.z+5*p.x);
+     p.vx-=wz*curl*response;p.vz+=wx*curl*response;
+    }
+    const trail=smoke?.30:.68;
     for(let i=0;i<3;i++){
      p.tail[i]+=(p.prev[i]-p.tail[i])*trail;
      p.prev[i]+=((i===0?p.x:i===1?p.y:p.z)-p.prev[i])*trail;

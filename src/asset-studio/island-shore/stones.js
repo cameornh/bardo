@@ -75,7 +75,7 @@ export class RollingStones{
  carry(g,st){
   if(!g.grain||g.wrackSector)return;
   const s=this.track(g,st.key?.split(':')[0]);
-  if(!s.held&&s.stone&&this.motion.rocks){
+  if(!s.held&&this.motion.rocks){
    const pose=st.swashHeld;
    s.px=g.x+st.dx+(pose?.dx??0);s.pz=g.z+st.dz+(pose?.dz??0);
    s.floor=g.baseH+st.dy+(g.seat??0)+(pose?.bedRise??0)+(pose?.lift??0);

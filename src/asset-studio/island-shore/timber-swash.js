@@ -1,3 +1,4 @@
+import {gels} from './gels.js';
 import {key} from './pools.js';
 
 // Sparse CPU contact alongside the existing swash rigid bodies. Keep only
@@ -29,7 +30,7 @@ export class TimberSwash{
   const {props,sea}=this.shore;
   for(const st of props.dynamicGroups.values()){
    if(st.wood)this.track(st.key.split(':')[0],st.g);
-   if(st.held&&(st.wood||st.g.grain?.stone)){
+   if(st.held&&(st.wood||st.g.grain?.stone||st.g.grain?.gel)){
     // A grab can start well beyond the initial surf patch.
     const x=st.g.x+st.dx+(st.swashHeld?.dx??0),z=st.g.z+st.dz+(st.swashHeld?.dz??0);
     if(st.nearX==null||Math.abs(x-st.nearX)+Math.abs(z-st.nearZ)>1){
@@ -138,12 +139,15 @@ export class TimberSwash{
    const w=st.held||st.locked||st.embedded?0:1/Math.max(.03,st.g.mass);
    const b=s.held?0:s.invMass,wy=ny<0||!st.supported?w:0,by=ny>0||s.lift?b:0;
    const inv=(w+b)*(nx*nx+nz*nz)+(wy+by)*ny*ny;
-   if(inv<.02*(w+b)||!inv)continue;
+   if(inv<.02*(w+b)||!inv){
+    if(s.gel)this.shore.stones.motion.gels.touch(s,st);
+    continue;
+   }
    const correction=Math.min(.12,hit)/inv;
    const lever=(z-log.z)*nx-(x-log.x)*nz,inertia=3*w/Math.max(.03,log.r**2);
    const approach=nx*((st.held?log.sx/dt:st.vx)-s.vx)+nz*((st.held?log.sz/dt:st.vz)-s.vz)
     +ny*((st.held?log.sy/dt:st.vy)-s.vy)+lever*(st.spin??0);
-   const jn=1.1*clamp(approach,0,12)/(inv+lever*lever*inertia);
+   const jn=(1+(gels[s.gel]?.rebound??.1))*clamp(approach,0,12)/(inv+lever*lever*inertia);
    if(b){
     s.px+=correction*nx*b;s.pz+=correction*nz*b;s.lift=Math.max(0,s.lift+correction*ny*by);
     s.vx+=jn*nx*b;s.vz+=jn*nz*b;s.vy+=jn*ny*by;s.awake=true;
@@ -157,6 +161,7 @@ export class TimberSwash{
     this.shore.props.signature=undefined;
     log.x=st.g.x+st.dx;log.z=st.g.z+st.dz;log.y=st.g.baseH+st.dy;
    }
+   if(s.gel)this.shore.stones.motion.gels.touch(s,st);
   }
  }
 }

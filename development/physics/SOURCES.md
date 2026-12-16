@@ -142,3 +142,9 @@
 - [Paris et al., Modeling Rocky Scenery using Implicit Blocks](https://perso.liris.cnrs.fr/apeytavi/website/publication/hal-04360946/) · Fracture patterns, joint planes and the arrangement of blocks across strata. Adapted to clipped Gaussian volumes. Chat.
 - [Peytavie et al., Procedural Generation of Rock Piles using Aperiodic Tiling](https://perso.liris.cnrs.fr/eric.galin/Articles/2009-aperiodic.pdf) · Variation in individual rock shapes and distributions. The beach uses seeded spacing on short outcrops. Chat.
 - [National Park Service, Fort Matanzas coquina](https://home.nps.gov/foma/learn/nature/coquina.htm) · Porous cemented shell fragments and shell layers informed the surface finish. Chat.
+
+- [Nguyen, Fedkiw and Jensen, Physically Based Modeling and Animation of Fire](https://www-graphics.stanford.edu/~henrik/papers/fire/) · A moving reaction front and buoyant hot products guided the flame and smoke treatment. The live renderer approximates the front within projected Gaussian volumes. Chat.
+- [Adabala and Hughes, A parametric model for real-time flickering fire](https://www.cs.ucf.edu/~ceh/Publications/Papers/Rendering/CASA04AdabalaHughes.pdf) · Changes in flame shape and flicker with a bounded rendering budget. Chat.
+- [Molecular insights into the powerful mucus-based adhesion of limpets](https://pmc.ncbi.nlm.nih.gov/articles/PMC7333891/) · A marine analogue for strong contact adhesion. The game uses a finite, tuned peel threshold. Chat.
+- [Controlled self-assembly of glycoprotein complex in snail mucus from lubricating liquid to elastic fiber](https://pmc.ncbi.nlm.nih.gov/articles/PMC9079862/) · Inspiration for contrasting slippery and elastic materials. Chat.
+- [Lee and Mooney, Alginate properties and biomedical applications](https://pmc.ncbi.nlm.nih.gov/articles/PMC3223967/) · Brown-algal origin, viscosity and variable gel stiffness motivate the wrack material. Rebound is exaggerated for play. Chat.

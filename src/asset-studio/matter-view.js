@@ -1,5 +1,6 @@
 import {finishIndex} from './spectral-optics.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
+import {mantleIslands,addMantle} from './island-shore/sand-mantle.js';
 import {joinSandBed,packetKernel,SAND_ISO} from './damp-sand-union.js';
 import {reflectedSurfaceClip,waveHeight} from './wave-surface.js';
 import {waterSurfaceHeight} from './wetland.js';
@@ -146,7 +147,7 @@ export class MatterView{
  }
  surface(key,g){
   let mesh=this.meshes.get(key);
-  const joined=g.packets[0]?.group?.capillary&&g.packets.length>1;
+  const joined=g.packets[0]?.group?.capillary&&(g.mantle||g.packets.length>1);
   if(mesh){
    if(!joined||mesh.size===26)return mesh;
    // Upgrade a single grain when it joins a pile under the same key.
@@ -290,7 +291,8 @@ export class MatterView{
   const frustum=camera?.isPerspectiveCamera&&new THREE.Frustum().setFromProjectionMatrix(
    new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   const box=new THREE.Box3();
-  for(const island of sim.matter.capillary.islands){
+  const islands=sim.matter.capillary.islands;
+  for(const island of sim.shore?mantleIslands(islands):islands){
    const b=island.bounds;
    if(frustum&&b){
     box.min.set(b.x0,b.y0,b.z0);box.max.set(b.x1,b.y1,b.z1);
@@ -337,7 +339,7 @@ export class MatterView{
    const reuse=damp&&mesh.restingBed===bed&&mesh.samples?.length===packets.length&&
     mesh.samples.every((q,i)=>{
      const p=packets[i];
-     return q.serial===p.serial&&q.radius===p.radius&&q.held===!!(p.held||p.sphereHeld||p.group.grip)&&
+     return q.face===p.strandFace&&q.serial===p.serial&&q.radius===p.radius&&q.held===!!(p.held||p.sphereHeld||p.group.grip)&&
       Math.abs(q.wet-(p.group.surfaceMoisture??p.group.wet))<.01&&q.pos.distanceToSquared(p.position)<.002**2;
     });
    if(reuse&&mesh.editVersion===sim.sandTerrain?.version&&mesh.windVersion===sim.sand?.version&&
@@ -362,12 +364,14 @@ export class MatterView{
    // vertical resolution for shallow pools and broad piles.
    const pad=(packets[0].group?.capillary?2.8:2.3)*r;
    lo.addScalar(-pad);hi.addScalar(pad);
+   if(g.mantle)lo.y-=.8*r;
    const span=hi.clone().sub(lo).multiplyScalar(size/(size-4)),center=lo.clone().add(hi).multiplyScalar(.5);
    mesh.scale.copy(span).multiplyScalar(.5);mesh.position.copy(center);
    const origin=center.clone().addScaledVector(span,-.5),cell=span.clone().divideScalar(size);
    const grid=damp?this.grids.get(size):mesh;
    grid.field.fill(0);grid.normal_cache.fill(0);
    for(const p of packets){
+    if(g.mantle&&p.strandFace){addMantle(grid,p,origin,cell);continue;}
     const {x,y,z}=p.position,settled=g.kind===2&&y-r<(sim.sand?.height(x,z)||0)+r*.18;
     // Spread damp grains across their neighbors. Normalize at the
     // original isolated radius so a lone grain doesn't inflate as it wets.
@@ -393,7 +397,7 @@ export class MatterView{
    }
    grid.update();
    if(damp){
-    mesh.samples=packets.map(p=>({serial:p.serial,radius:p.radius,pos:p.position.clone(),
+    mesh.samples=packets.map(p=>({serial:p.serial,face:p.strandFace,radius:p.radius,pos:p.position.clone(),
      wet:p.group.surfaceMoisture??p.group.wet,held:!!(p.held||p.sphereHeld||p.group.grip)}));
     const count=Math.min(grid.geometry.drawRange.count,grid.geometry.attributes.position.count);
     if((mesh.geometry.attributes.position?.count??-1)<count){

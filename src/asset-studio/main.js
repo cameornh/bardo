@@ -3,7 +3,8 @@ import {fireControls} from './fire-controls.js';
 import {lightningControls} from './lightning-controls.js';
 import {skyControls,skyObservation,frameObservation} from './sky-observations.js';
 import {BeachHands} from './island-shore/hands.js';
-import {bindGrabGesture,handReach} from './grab-gesture.js';
+import {gels} from './island-shore/gels.js';
+import {bindGrabGesture,handReach,beachHandSizes} from './grab-gesture.js';
 import {physicalGrip} from './physical-hand.js';
 import {grabBulkMaterials} from './bulk-grip.js';
 import {stormRecord} from './barrier-geology.js';
@@ -677,7 +678,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     vp=tubeWormView(land,view.garden.ecology,views.nearshore.target,view.sand,view.activePhysics?.sandTerrain);
     if(!vp)return notice('No feeding spionid worms found on this stretch.');
    }
-   if(view.islandShore&&views&&['timber','wrack-mat','coquina'].includes(key)){
+   if(view.islandShore&&views&&(gels[key]||['timber','wrack-mat','coquina'].includes(key))){
     vp=view.garden.props.strandView(land,views.beach.target,key);
     if(!vp)return notice('No exposed site nearby.');
    }
@@ -1078,7 +1079,11 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(live){
   const slider=$('grab-radius');slider.min=.08;slider.max=.8;
   // A half sphere of 45 cm radius alone weighs almost 300 kg.
-  if(liveBeach){slider.value=.26;slider.oninput();}
+  if(liveBeach){
+   slider.step=.001;slider.min=beachHandSizes.at(-1);slider.value=beachHandSizes[2];
+   slider.oninput=()=>{$('grab-radius-label').value=Number(slider.value).toFixed(3);};
+   slider.oninput();
+  }
   handUI=bindGrabGesture(view,{
    toggleFast:()=>{
     if(moveKeys.has('FastTravel'))moveKeys.delete('FastTravel');else moveKeys.add('FastTravel');
