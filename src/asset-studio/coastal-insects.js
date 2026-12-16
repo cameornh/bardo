@@ -1,3 +1,4 @@
+import {advanceAlarm} from './island-shore/release-response.js';
 import {forecastMotion,commitMotion} from './wildlife-insect-motion.js';
 import {recordSwashMeal} from './coastal-meal-audit.js';
 import {duneCost,duneYield} from './coastal-dune-hunters.js';
@@ -220,7 +221,10 @@ export function stepInsects(sites,dt,ctx){
   if(a.carried)continue;
   a.feeding=null;
   a.sheltered=false;
-  if((ctx.bioHours??0)<a.vacantUntil){a.present=false;continue;}
+  if((ctx.bioHours??0)<a.vacantUntil){
+   if(a.releaseAlarm)advanceAlarm(a,dt);
+   a.present=false;continue;
+  }
   if(a.alive===false){
    a.alive=true;a.visibility=1;a.hop=a.travel=a.alarm=0;
    delete a.deathCause;
@@ -234,7 +238,11 @@ export function stepInsects(sites,dt,ctx){
   const adults=sat(localStock(ecology,stages[2],a.foodSector)*(marsh?2:1.8)*habitat);
   a.adult=a.rank<adults;
   a.present=a.adult||a.rank<adults+(1-adults)*localStock(ecology,stages[1],a.foodSector)*habitat;
-  if(!a.present||a.carried)continue;
+  if(a.releaseAlarm){
+   a.present=true;
+   advanceAlarm(a,dt);
+  }
+  if(!a.present)continue;
   const pose=ctx.wildlife?.insectMotion(a,dt,seaLevel,player,marsh);
   if(pose)commitMotion(a,pose,land,seaLevel,marsh);
   else{

@@ -3,20 +3,22 @@ import assert from 'node:assert/strict';
 import {Worker} from 'node:worker_threads';
 import {once} from 'node:events';
 import {Vector3} from 'three';
+import {struggle} from '../src/asset-studio/island-shore/struggle.js';
 import {DecisionRunner} from '../src/asset-studio/wildlife-decision-runner.js';
 import {WildlifeState} from '../src/asset-studio/wildlife-state.js';
 import {CoastalFaunaSim,CoastalFaunaView} from '../src/asset-studio/coastal-fauna.js';
 import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
 
-function fixture(){
+function fixture(keepBird=false){
  const land=new Wetland(2187),sim=new CoastalFaunaSim(),eco=new CoastalEcologySim();
  eco.reset(2187,land.climate);sim.ecology=eco;sim.spawn(land);
  const fauna=Object.assign(Object.create(CoastalFaunaView.prototype),{sim});
  const camera={position:new Vector3()};
  sim.ensureSectorsAround(0,0,land);
  const [hunter,bait,crab]=['pompano','baitfish','mole-crab'].map(id=>sim.agents.find(a=>a.speciesId===id));
- sim.agents=[hunter,bait,crab];for(const a of sim.agents)a.rank=.01;
+ const bird=sim.agents.find(a=>a.speciesId==='laughing-gull');
+ sim.agents=keepBird?[bird]:[hunter,bait,crab];for(const a of sim.agents)a.rank=.01;
  const physics={stand:{},islandClock:{}},wind={speed:2,x:1,z:1},dt=.01;
  const view={garden:{fauna,ecology:eco,land,calendarHours:null},camera,firstPerson:false,sea:null};
  function local(){
@@ -28,10 +30,39 @@ function fixture(){
  local();
  Object.assign(hunter,{fear:0,digestUntil:0,satiation:.05,energy:.4,y:land.height(hunter.x,hunter.z)+.09});
  for(const prey of [bait,crab])Object.assign(prey,{x:hunter.x+.14,y:hunter.y,z:hunter.z,visibility:1});
- return {view,physics,wind,dt,local,fauna,sim,eco,hunter,bait,crab};
+ return {view,physics,wind,dt,local,fauna,sim,eco,hunter,bait,crab,bird};
 }
 
-test('worker publishes prey removal, meals, sector debit and player edits in simulation order',{timeout:30000},async t=>{
+test('worker publishes a sustained flight away from the handler after a two-hand switch',{timeout:30000},async t=>{
+ const w=fixture(true),{bird,fauna,sim,view,physics,wind,local}=w;
+ const {runner,thread}=testWorker(t);
+ const tick=async()=>{
+  runner.enqueue(view,physics,wind,1/15,local);
+  while(runner.pending.length)await once(thread,'message');
+  assert.equal(runner.reason,undefined);
+ };
+ fauna.view={islandShore:{}};
+ const {x,z}=bird,y=view.garden.land.height(x,z)+.3;
+ Object.assign(bird,{x,y,z,airborne:false,tucked:true,emerged:true,visibility:1,state:'loafing'});
+ const hand=new Vector3(x,y,z);
+ assert.equal(fauna.beginGrab(hand,.1),1);
+ const handler={x:x-1,z};
+ const release=struggle({},fauna.hand,null,handler);
+ const parked=fauna.hand;fauna.hand=null;
+ await tick();
+ assert.equal(runner.stats.localTicks,1);
+ assert.ok(sim.handSectors.size&&bird.carried);
+ fauna.hand=parked;release();fauna.endGrab();
+ handler.x=x+10;
+ for(let i=0;i<12;i++)await tick();
+ assert.equal(bird.state,'flushing');
+ assert.ok(bird.x>x+2&&bird.y>y+1&&bird.airborne&&!bird.tucked&&bird.fear>.85);
+ for(let i=0;i<40;i++)await tick();
+ assert.ok(!bird.releaseAlarm&&bird.state!=='flushing');
+ assert.ok(runner.stats.ticks>=52);
+});
+
+function testWorker(t){
  const module=new URL('../src/asset-studio/wildlife-decision-worker.js',import.meta.url);
  const shim="import {parentPort} from 'node:worker_threads';globalThis.self=globalThis;globalThis.postMessage=(m,b)=>parentPort.postMessage(m,b);await import("+JSON.stringify(module.href)+");parentPort.on('message',data=>self.onmessage({data}));";
  const thread=new Worker(new URL('data:text/javascript,'+encodeURIComponent(shim)));
@@ -39,6 +70,11 @@ test('worker publishes prey removal, meals, sector debit and player edits in sim
  const runner=new DecisionRunner(adapter);
  thread.on('message',data=>adapter.onmessage({data}));
  t.after(()=>runner.dispose());
+ return {runner,thread};
+}
+
+test('worker publishes prey removal, meals, sector debit and player edits in simulation order',{timeout:30000},async t=>{
+ const {runner,thread}=testWorker(t);
  const w=fixture(),r=fixture(),before=w.eco.foodAt('moleCrabs',w.hunter.foodSector);
  const submit=()=>runner.enqueue(w.view,w.physics,w.wind,w.dt,w.local);
  async function advance(){

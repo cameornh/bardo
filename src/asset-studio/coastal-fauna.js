@@ -17,6 +17,7 @@ import {shoreMouths,bedMouths,countBedGrazer} from './coastal-crab-budget.js';
 import {gnatsPerSector,fliesPerSector,dragonletsPerSector} from './coastal-fliers.js';
 import {isResidentFish} from './coastal-resident-fish.js';
 import {isMollusk} from './coastal-mollusks.js';
+import {stepEscape} from './island-shore/release-response.js';
 import {turnCarried} from './island-shore/hand-tilt.js';
 import {WildlifeHover} from './wildlife-hover.js';
 import {drawTubeWorms} from './coastal-bed-life.js';
@@ -1992,6 +1993,7 @@ export class CoastalFaunaSim {
     if((isResidentFish(a.guild)||isMollusk(a.guild)||a.guild==='seagrassShrimp'||a.guild==='beachHoppers'||a.guild==='ghostCrabs'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||a.guild==='moleCrabs'||a.guild==='baitfish'||ecology?.hunterBudgets?.[a.guild]||ecology?.seabirdBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
      a.emerged=a.emerged && frac>0 && ecology.foodAt(a.guild==='swimmingCrabs'?a.speciesId:a.guild,a.foodSector)>.02;
     }
+    if(a.releaseAlarm)a.emerged=true;
     a.activity = guildActivity.get(a.guild) ?? 1.0;
     if (!a.emerged) continue;
     const sp = a.speciesId;
@@ -2261,7 +2263,8 @@ export class CoastalFaunaSim {
     if(dependent){
      chickMetabolism(a,dt,ctx);
      if(!a.alive)continue;
-     walkChick(a,dt,activeLand,t,sea,this.stimuli.senseThreat(a,null,seaLevel).threat,ecology);
+     if(a.releaseAlarm)stepEscape(a,dt,ctx);
+     else walkChick(a,dt,activeLand,t,sea,this.stimuli.senseThreat(a,null,seaLevel).threat,ecology);
      advanceGaze(a,dt,t);
     }else {
      if(a.targetAge!==undefined){
@@ -3684,7 +3687,7 @@ export class CoastalFaunaView {
   const decisions=clock?.decisions;
   const calls=this.view.birdCalls;
   calls?.sample();
-  if(decisions?.ready&&pos&&!this.hand?.length){
+  if(decisions?.ready&&pos&&!this.sim.handSectors?.size&&!this.hand?.length){
    // A worker may publish several poses together. Interpolate each new pose
    // once. Reuse the uploaded instances while waiting for the next one.
    const now=performance.now();

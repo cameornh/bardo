@@ -1,3 +1,4 @@
+import {startEscape} from './release-response.js';
 import {animalMass,bodyLength} from './animal-contact.js';
 import {stepCrabIK,stepBipedIK,stepRayUndulation,stepScallopValves,solveFishSpine,solveLizardSpine} from '../coastal-kinematics.js';
 
@@ -64,7 +65,8 @@ function resist(actor,force,fx,fz,vertical,dt,share){
  a.escapeX=x;a.escapeZ=z;
 }
 
-export function struggle(grip,hand,placed){
+export function struggle(grip,hand,placed,handler,loose){
+ const sculpts=[];
  // Placed assets already have mass and a body in the grip. Keep the
  // response local to that constraint, without moving the AI proxy too.
  if(placed?.length)for(const item of grip.items){
@@ -72,6 +74,8 @@ export function struggle(grip,hand,placed){
   const link=placed.find(a=>a.id===item.record.instance.id);
   const actor=response(link,item.offset);
   if(!actor||actor.passive)continue;
+  loose?.delete(item.body);
+  sculpts.push({actor,item,link});
   item.resist=(force,v,dt)=>resist(actor,force,force.x+12*v.x,force.z+12*v.z,force.y-9.81+12*v.y,dt,1);
  }
  const actors=[];
@@ -79,6 +83,7 @@ export function struggle(grip,hand,placed){
   const {animal:a,offset}=item;
   const actor=response(a,offset),mass=item.mass??animalMass(a);
   if(!actor||!(mass>0))continue;
+  delete a.releaseAlarm;
   const saved={};
   for(const k of ['state','stateLabel','pelagicSwim','retracted','wingPractice','airborne','headYaw','tailFlex','wingFore','wingHind'])
    saved[k]=a[k];
@@ -94,8 +99,8 @@ export function struggle(grip,hand,placed){
    state:'struggling',stateLabel:actor.withdraw?'withdrawing':'struggling'});
   poseHeld(actor);
  }
- if(!actors.length)return;
- grip.struggle=(force,c,dt)=>{
+ if(!actors.length&&!sculpts.length)return;
+ if(actors.length)grip.struggle=(force,c,dt)=>{
   const fx=force.x+12*c.velocity.x,fz=force.z+12*c.velocity.z,vertical=force.y-9.81+12*c.velocity.y;
   for(const actor of actors){
    const {a,mass}=actor;
@@ -106,16 +111,20 @@ export function struggle(grip,hand,placed){
  };
  return ()=>{
   delete grip.struggle;
-  for(const {a,angle,saved,item,passive,length} of actors){
+  for(const {actor,item,link} of sculpts){
+   if(!loose||!item.body.isValid()||link.alive===false)continue;
+   const p=item.body.translation();
+   const route={speciesId:link.speciesId,len:link.len,x:p.x,y:p.y,z:p.z};
+   startEscape(route,actor.angle,handler);
+   loose.set(item.body,route.releaseAlarm);
+  }
+  for(const {a,angle,saved,item,passive} of actors){
    delete item.pose;delete item.restOffset;delete item.turn;
    if(a.alive===false)continue;
    Object.assign(a,saved);
-   if(passive)continue;
-   const speed=Math.min(3.5,.35+3*length),x=Math.cos(angle),z=Math.sin(angle);
-   Object.assign(a,{vx:x*speed,vz:z*speed,threatX:a.x-.2*x,threatZ:a.z-.2*z,
-    escapeX:x,escapeZ:z,fear:1,alertStage:2,alertTimer:2,panicTimer:1.8});
-   if(a.len==null)a.escapeTime=.85;
-   if(a.kind){a.rest=0;a.alarm=3;if(a.kind==='sand-field-cricket')a.hop=.32;}
+   if(passive){
+    if(a.speciesId!=='portuguese-man-o-war')a.pulseTime=1.8;
+   }else startEscape(a,angle,handler);
   }
  };
 }

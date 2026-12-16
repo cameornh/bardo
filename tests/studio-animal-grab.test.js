@@ -2,10 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Vector3} from 'three';
 import {initialRunup} from '../src/asset-studio/barrier-geology.js';
+import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
+import {stepDuneSites} from '../src/asset-studio/coastal-dune-fauna.js';
+import {stepInsects} from '../src/asset-studio/coastal-insects.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
 import {REGIONAL_FAUNA,CoastalFaunaSim,CoastalFaunaView,collectFaunaEllipsoids} from '../src/asset-studio/coastal-fauna.js';
 import {stepVisitors,stepGulfHunters} from '../src/asset-studio/gulf-visitors.js';
 import {groups} from '../src/asset-studio/island-shore/animal-contact.js';
+import {stepEscape,startEscape,advanceSculpts} from '../src/asset-studio/island-shore/release-response.js';
 import {struggle} from '../src/asset-studio/island-shore/struggle.js';
 import {growCoastalFaunaAsset,installCoastalFaunaMaterials} from '../src/asset-studio/coastal-fauna-assets.js';
 import {seedLibrary} from '../src/asset-studio/model.js';
@@ -42,7 +46,9 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  for(const {id} of REGIONAL_FAUNA)assert.ok(forms.has(id),id);
  const p=new Vector3(1,1,1),goal=new Vector3(3,4,-2);
  const world=new CoastalFaunaSim(2187),fauna=view(world);
- world.land={height:()=>0};
+ world.land={height:()=>0,climate:land.climate};
+ const ecology=new CoastalEcologySim();
+ ecology.reset(2187,land.climate);
  for(const [id,{a,group}] of forms){
   Object.assign(a,{x:p.x,y:p.y,z:p.z,bed:0,bedY:0,yaw:0,phase:.3,emerged:true,alive:true,present:true,
    visibility:1,presence:1,carried:false,burrowX:undefined,onPerch:false});
@@ -74,10 +80,80 @@ test('live hand carries the entire articulated pose and releases each mobile sho
   if(group==='visitors')stepVisitors([a],.1,{});
   hand.drop();
   assert.ok(!a.carried&&!fauna.hand&&!world.handSectors,id);
-  if(!passive)assert.ok(a.vx<0&&a.alertStage===2,id);
+  if(passive){
+   assert.ok(!a.releaseAlarm,id);
+   assert.equal(!!a.pulseTime,id!=='portuguese-man-o-war',id);
+   continue;
+  }
+  assert.ok(a.vx<0&&a.alertStage===2&&a.releaseAlarm,id);
+  if(group){
+   const dune=group==='duneSites',insect=group==='callSites',x=a.x,y=insect?.28:.15;
+   a.y=y;
+   const ctx={land:world.land,seaLevel:dune||insect?-1:4,stimuli:{player:null,senseThreat:()=>null},bioHours:4,
+    foodSector:'gulf:0',windSpeed:1,time:0,ecology:dune||insect?ecology:null};
+   function advance(){
+    ctx.time+=1/30;
+    if(dune)stepDuneSites([a],1/30,ctx);
+    else if(insect)stepInsects([a],1/30,ctx);
+    else if(group==='visitors')stepVisitors([a],1/30,ctx);
+    else stepGulfHunters([a],1/30,ctx);
+   }
+   for(let i=0;i<24;i++)advance();
+   assert.ok(a.releaseAlarm&&a.fear>.8,id+' stays alarmed');
+   if(id==='marsh-conehead')assert.ok(a.y<y&&a.alarm>0,id+' retreats down stem');
+   else assert.ok(a.x<x-.01,id+' moves away '+(x-a.x));
+   for(let i=0;i<75;i++)advance();
+   assert.ok(!a.releaseAlarm&&!a.stateLabel,id+' returns to its own routine');
+   continue;
+  }
+  const {bird,swim,duration}=a.releaseAlarm,x=a.x;
+  const ctx={land:world.land,time:0,seaLevel:swim?2:-1};
+  a.y=swim?1.9:a.height*.52;
+  for(let i=0;i<30;i++)stepEscape(a,1/30,{...ctx,time:i/30});
+  assert.ok(a.fear>.65&&a.alertStage===2,id+' stays alarmed');
+  assert.ok(Number.isFinite(a.y+a.z+a.yaw),id);
+  if(bird)assert.ok(a.airborne&&a.y>1&&x-a.x>3,id+' takes flight');
+  else if(['coquina-clam','mole-crab'].includes(id))assert.ok(a.y<0&&a.burrowDepth>0,id);
+  else if(id==='marsh-periwinkle')assert.ok(a.retracted,id);
+  else assert.ok(x-a.x>.02,id+' moves away');
+  if(swim)assert.ok(a.y<1.85&&a.y>0,id+' dives');
+  for(let i=30;i<duration*30+2;i++)stepEscape(a,1/30,{...ctx,time:i/30});
+  assert.ok(!a.releaseAlarm&&a.fear<.3&&!a.alertStage,id+' calms down');
  }
  assert.ok(forms.size>=43);
  t.diagnostic(forms.size+' mobile and drifting forms');
+});
+
+test('a fleeing fish turns along the waterline instead of charging onto dry sand',()=>{
+ const a={x:0,y:-.2,z:0,yaw:0,speciesId:'pinfish',height:.04,len:.12};
+ startEscape(a,0);
+ const ctx={land:{height:x=>x>.15?.2:-.6},seaLevel:0,time:0};
+ for(let i=0;i<30;i++)stepEscape(a,1/30,ctx);
+ assert.ok(a.x<.15&&Math.abs(a.z)>.35&&a.y<0);
+});
+
+test('a high drop delays the dash until the animal lands',()=>{
+ const a={x:0,y:3,z:0,yaw:0,speciesId:'ghost-crab',height:.04,len:.06};
+ startEscape(a,0);
+ const ctx={land:{height:()=>0},seaLevel:-1,time:0};
+ for(let i=0;i<12;i++)stepEscape(a,1/30,ctx);
+ assert.ok(a.y>1&&a.y<3&&a.x===0&&a.state==='falling');
+ for(let i=0;i<24;i++)stepEscape(a,1/30,ctx);
+ assert.ok(a.y<.04&&a.x>.4&&a.fear===1);
+});
+
+test('a chick runs, and a second grab replaces the escape direction and duration',()=>{
+ const a={x:0,y:.02,z:0,yaw:0,speciesId:'laughing-gull',downy:true,len:.08,height:.04};
+ const ctx={land:{height:()=>0},seaLevel:-1,time:0};
+ startEscape(a,0,{x:2,z:0});
+ for(let i=0;i<25;i++)stepEscape(a,.04,ctx);
+ assert.ok(a.x<-.5&&!a.airborne&&a.y<.03);
+ const release=struggle({mass:1},[{animal:a,offset:new Vector3()}],null,{x:-2,z:0});
+ assert.ok(!a.releaseAlarm);
+ release();
+ assert.equal(a.releaseAlarm.left,a.releaseAlarm.duration);
+ stepEscape(a,.04,ctx);
+ assert.ok(a.vx>0&&!a.airborne);
 });
 
 test('an aimed wing is selectable without also collecting a nearby bird outside the hand',()=>{
@@ -124,11 +200,20 @@ test('a placed crab pushes back on its own rigid grip while an inert sculpt foll
  assert.equal(g.items.length,2);
  const animal=g.items.find(i=>i.record.instance.id===crab.id);
  const inert=g.items.find(i=>i!==animal);
- struggle(g,null,fauna.placedLinks);
+ const escaping=new Map();
+ const release=struggle(g,null,fauna.placedLinks,{x:1,z:0},escaping);
  assert.ok(animal.resist&&!inert.resist&&!g.carrier);
  g.target.x+=.32;
  advancePhysicalGrip(sim,1/120);
  t.diagnostic('Pull velocities in m/s · crab '+animal.body.linvel().x.toFixed(3)+' · cast '+inert.body.linvel().x.toFixed(3)); assert.ok(animal.body.linvel().x>0&&animal.body.linvel().x<inert.body.linvel().x);
+ release();
  dropBodies(sim);
  assert.equal(sim.sphereGrip,null);
+ assert.equal(escaping.size,1);
+ const vx=animal.body.linvel().x;
+ const shore={escaping,sim,pools:{ground:()=>2},sea:{height:()=>0}};
+ for(let i=0;i<40;i++)advanceSculpts(shore,1/120);
+ assert.ok(animal.body.linvel().x<0&&animal.body.linvel().x<vx);
+ for(let i=0;i<240;i++)advanceSculpts(shore,1/120);
+ assert.equal(escaping.size,0);
 });

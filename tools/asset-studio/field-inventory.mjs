@@ -119,19 +119,25 @@ future(21,'Animals','Shallows',['Great blue herons','Snowy egrets','Additional s
 future(21,'Animals','Gulf visitors',['Green sea turtles','Loggerhead sea turtles'],'Seasonal marine turtle visits and feeding.');
 // Describe only responses that can be observed in the live beach.
 const handling=[
- [['sanderling','laughing-gull','royal-tern','wilsons-plover','american-oystercatcher'],'Adults spread and beat their wings when lifted.'],
- [['blue-crab','speckled-crab','ghost-crab','fiddler-crab'],'Legs paddle or tuck while the crab resists a pull.'],
- [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The body bends and the tail beats against the grip.'],
- [['hermit-crab','coquina-clam','marsh-periwinkle'],'A short defensive response gives way to stillness.'],
- [['sand-field-cricket','marsh-conehead'],'Stops calling when caught.'],
- [['bees','mice','spiders','snakes'],'Tries to escape when released.'],
- [['spanish-mackerel','brief-squid','cownose-ray'],'Makes an escape burst on release.'],
- [['moon-jelly','sea-nettle','portuguese-man-o-war'],'Moves with the hand without pulling against it.'],
- [['bay-scallop'],'Claps its valves when disturbed.'],
- [['grass-shrimp'],'Flicks its tail when lifted.'],
- [['atlantic-stingray'],'Undulates its fins while held.'],
- [['racerunner'],'Wriggles along its spine when picked up.'],
- [['mole-crab','beach-hopper','sand-gnat','kelp-fly','dragonlet','tiger-beetle','diamondback-terrapin'],'Resists being lifted and leaves the grip on alert.']
+ [['sanderling','laughing-gull','royal-tern','wilsons-plover','american-oystercatcher'],'Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover.'],
+ [['blue-crab','speckled-crab','ghost-crab','fiddler-crab'],'Legs paddle or tuck during a pull. Released crabs scuttle or swim away.'],
+ [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. In water the fish darts away and dives on release.'],
+ [['hermit-crab','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away.'],
+ [['coquina-clam','mole-crab'],'Digs back into the sand after release.'],
+ [['sand-field-cricket'],'Stops calling and jumps away when released.'],
+ [['marsh-conehead'],'Falls silent and retreats down the stem after handling.'],
+ [['bees','mice','spiders','snakes'],'Flees the handler or seeks cover before returning to normal activity.'],
+ [['spanish-mackerel','brief-squid','cownose-ray'],'Breaks off its route and makes a sustained escape burst after release.'],
+ [['moon-jelly','sea-nettle'],'Pulses faster when released in water and drifts with the current.'],
+ [['portuguese-man-o-war'],'Drifts with the wind and current after release.'],
+ [['bay-scallop'],'Claps its valves and swims away in bursts after handling.'],
+ [['grass-shrimp'],'Flicks its tail and bursts away underwater after release.'],
+ [['atlantic-stingray'],'Undulates its fins while held and swims away on release.'],
+ [['racerunner'],'Wriggles in the grip and sprints away on release.'],
+ [['beach-hopper'],'Leaps away after release.'],
+ [['sand-gnat','kelp-fly','dragonlet'],'Flies away from the hand on release.'],
+ [['tiger-beetle'],'Sprints away when released.'],
+ [['diamondback-terrapin'],'Scrambles away on land or dives away in water.']
 ];
 for(const r of records){
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];

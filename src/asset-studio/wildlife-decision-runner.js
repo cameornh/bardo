@@ -94,7 +94,7 @@ export class DecisionRunner{
   (this.disturbances??=[]).push({args,medium});return true;
  }
  enqueue(view,physics,wind,dt,local){
-  if(!this.worker||view.garden.calendarHours!==null||view.garden.fauna.hand?.length){
+  if(!this.worker||view.garden.calendarHours!==null||view.garden.fauna.hand?.length||view.garden.fauna.sim.handSectors?.size){
    this.sync('local tick');local();this.stats.localTicks++;return;
   }
   const {fauna,land}=view.garden,sim=fauna.sim;

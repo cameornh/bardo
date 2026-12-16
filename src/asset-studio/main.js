@@ -1206,7 +1206,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     const grip=physics.sphereGrip,garden=view.garden;
     const carried=heldMass(physics,sea,garden,view.waterMaterial?.density??1000);
     grip.mass+=Math.max(0,carried-grip.items.reduce((m,i)=>m+i.body.mass(),0));
-    physics.shore?.grabAnimals(grip,garden?.fauna?.hand,garden?.fauna?.sim.placedLinks);
+    physics.shore?.grabAnimals(grip,garden?.fauna?.hand,garden?.fauna?.sim.placedLinks,view.camera.position);
     if(sea.held?.length||garden?.props?.hand?.length||garden?.fauna?.hand?.length){
      grip.carrier={position:point.clone(),velocity:new THREE.Vector3(),
       floor:p=>{

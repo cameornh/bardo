@@ -1,3 +1,4 @@
+import {advanceAlarm} from './island-shore/release-response.js';
 import {localStock} from './coastal-food.js';
 import {coachwhipReady,duneActivity,duneExposure,duneMeal,mouseCricketReady,mouseHunt,spiderReady,flowerHeights as heights,huntingHeight} from './coastal-dunes.js';
 import {plantWindow,growthOnDay} from './coastal-phenology.js';
@@ -113,6 +114,10 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
  for(const a of sites){
   const bee=a.kind==='bees',mouse=a.kind==='mice',snake=a.kind==='snakes';
   if(a.carried)continue;
+  if(a.releaseAlarm){
+   advanceAlarm(a,dt);
+   if(bioHours>=a.vacantUntil)continue;
+  }
   const active=bee?sun&&temp>12&&ctx.windSpeed<12:mouse?activity.mice>0:snake?activity.snakes>0:true;
   a.present=active&&bioHours>=a.vacantUntil&&a.rank<localStock(eco,'dune.'+a.kind,key)*1.5&&a.bed>seaLevel;
  }
@@ -161,7 +166,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   const flee=!!threat||returning;
   const reach=bee?.38:mouse?1.9:snake?4:.32;
   if(a.rest>0&&!flee){a.rest-=dt;continue;}
-  if(bee){
+  if(bee&&!a.releaseAlarm){
    for(let i=0;i<a.flowers.length;i++){
     const f=a.flowers[a.index];
     if(growthOnDay(f.window,day,f.x,f.z)>.05)break;
@@ -214,7 +219,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   const x=a.x+step*Math.cos(a.yaw),z=a.z+step*Math.sin(a.yaw),bed=land.height(x,z);
   if(bed<=seaLevel+.08){a.visits++;if(bee)a.index=(a.index+1)%a.flowers.length;continue;}
   a.x=x;a.z=z;a.bed=bed;a.phase+=step*(snake?9:mouse?68:130);
-  const goal=bed+(bee?a.height+.012+.07*Math.min(1,dist*3)*(1+.38*Math.sin(a.phase)):0);
+  const goal=bed+(bee?(a.height??.14)+.012+.07*Math.min(1,dist*3)*(1+.38*Math.sin(a.phase)):0);
   a.y=bee?Math.max(bed+.01,a.y+(goal-a.y)*Math.min(1,dt*8)):bed;
  }
 }

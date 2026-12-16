@@ -1,5 +1,6 @@
 import {Pools,CELL,key} from './pools.js';
 import {weatherGrains,supportLoads,solidBed} from './structure.js';
+import {advanceSculpts} from './release-response.js';
 import {struggle} from './struggle.js';
 import {RollingStones} from './stones.js';
 import {TimberSwash} from './timber-swash.js';
@@ -64,7 +65,9 @@ export class ShoreCoupling{
     }
    }
  }
- grabAnimals(grip,hand,placed){this.release=struggle(grip,hand,placed);}
+ grabAnimals(grip,hand,placed,handler){
+  this.release=struggle(grip,hand,placed,handler,this.escaping??=new Map());
+ }
  releaseAnimals(){this.release?.();this.release=null;}
  support(dt){
   const {matter,world}=this.sim;
@@ -80,6 +83,7 @@ export class ShoreCoupling{
  }
  step(dt){
   const sim=this.sim,c=sim.sphereGrip?.carrier,chunk=sim.heldChunk;
+  if(this.escaping?.size)advanceSculpts(this,dt);
   if(c)this.touch(c.position,c.velocity.length(),.24);
   if(chunk){
    const v=chunk.body.linvel();

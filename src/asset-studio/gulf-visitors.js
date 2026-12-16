@@ -1,3 +1,4 @@
+import {advanceAlarm} from './island-shore/release-response.js';
 import {drifterWindage} from './gulf-offshore.js';
 import {seatPose} from './fauna-contact.js';
 import {FAUNA_SECTOR_M,localStock} from './coastal-food.js';
@@ -45,6 +46,10 @@ export function seedVisitors(land,atShore,mid,rng,meadow=[]){
 // Store a short escape heading, never the shared sensory scratch record.
 function evading(v,dt,ctx){
  v.escapeTime=max(0,(v.escapeTime??0)-dt);
+ if(v.releaseAlarm){
+  advanceAlarm(v,dt);
+  return true;
+ }
  if(v.presence>.15&&v.visibility>.15){
   const s=ctx.stimuli?.senseThreat(v,null,ctx.seaLevel);
   if(s?.threat>.18){
@@ -166,12 +171,18 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
   }
   syncVisitorPresence(v,eco,dt);
   if(v.speciesId===ray){
-   const x=v.x,z=v.z,escape=evading(v,dt,ctx);
+   const x=v.x,z=v.z,released=v.releaseAlarm,escape=evading(v,dt,ctx);
    v.route+=dt*.047;
    v.phase+=dt*4.2;
    swim(v);
    // Ease back onto the school route instead of snapping to it.
    const recovery=Math.exp(-dt*.65);
+   // A carried ray can be far from its old orbit. Start the burst at the
+   // release site and ease the displacement away only after it escapes.
+   if(released){
+    v.offsetX=(x-v.x)/recovery-(v.seekX??0);
+    v.offsetZ=(z-v.z)/recovery-(v.seekZ??0);
+   }
    v.offsetX=(v.offsetX??0)*recovery+(escape?v.escapeX*dt*2:0);
    v.offsetZ=(v.offsetZ??0)*recovery+(escape?v.escapeZ*dt*2:0);
    v.seekX=(v.seekX??0)*recovery;
@@ -188,6 +199,10 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
   const fromX=v.x,fromY=v.y,fromZ=v.z;
   const dtWet=v.state==='stranded'?0:dt;
   const sailing=v.speciesId===sail;
+  if(v.pulseTime>0){
+   v.phase+=dtWet*6*v.pulseTime;
+   v.pulseTime=max(0,v.pulseTime-dt);
+  }
   v.phase+=dtWet*(sailing?1.4:3.7+.25*v.hand);
   if(dtWet){
    const flow=ctx.sea?.flow?.(v.x,v.z);
@@ -662,7 +677,7 @@ export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
   const target=presenceTarget(supply,v.rank);
   v.presence??=target;
   v.presence+=(target-v.presence)*(1-Math.exp(-dt*.7));
-  if(v.presence<.001 && !target)continue;
+  if(v.presence<.001 && !target&&!v.releaseAlarm)continue;
   const squid=v.speciesId==='brief-squid';
   v.route+=dt*(squid?.041:.085);
   v.satiation=max(0,v.satiation-.016*dt);

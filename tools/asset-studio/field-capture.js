@@ -1,3 +1,4 @@
+import {startEscape,stepEscape} from '../../src/asset-studio/island-shore/release-response.js';
 import {microLife,sampleView} from '../../src/asset-studio/coastal-microhabitat.js';
 import {CoastalEcologySim} from '../../src/asset-studio/coastal-ecology.js';
 import {advancePlankton,marineBudget} from '../../src/asset-studio/coastal-plankton.js';
@@ -127,7 +128,18 @@ export async function openField(){
    if(['sand-gnat','kelp-fly','dragonlet'].includes(id))y=bed+.22;
    Object.assign(a,{x,y,z,bed,bedY:bed,homeX:x,homeZ:z,visibility:1,presence:1,present:true,adult:true,yaw:0,burrowX:undefined,airborne:false});
    if(key)wildlife.sectorRecords.set('gulf:0',{[key]:[a]});
-   else {wildlife._initAgentRig(a,land);wildlife.agents=[a];}
+   else {
+    wildlife._initAgentRig(a,land);wildlife.agents=[a];
+    // Photograph takeoff with the same escape controller and rig as the beach.
+    if(a.bipedRig){
+     startEscape(a,0);
+     for(let i=0;i<17;i++){
+      a.phase+=6.5/60;
+      stepEscape(a,1/60,{land,seaLevel:0,time:i/60});
+     }
+     dir.set(.74,.42,1);
+    }
+   }
    props.contact.update(land,{x,z},view.sand,view.activePhysics?.sandTerrain);
    const rows=collectFaunaEllipsoids(wildlife,{x,y,z},68,[],props.contact);
    for(const e of rows){
