@@ -46,7 +46,7 @@ export function react(s,air,cell,dt,windSpeed,fire){
  let vaporized=0;
  s.burning=0;
  if(fire&&s.submerged){
-  s.flameW=s.glowW=s.smokeRate=0;
+  s.spectrum=null;s.flameW=s.glowW=s.smokeRate=0;
   if(s.sparkJ){heat(s,s.sparkJ);s.sparkJ=0;}
  }
  // A submerged surface exchanges with the contacting liquid through the graph.
@@ -98,7 +98,7 @@ export function react(s,air,cell,dt,windSpeed,fire){
  }
  const ignition=clamp((s.t-m.ignitionTemperature)/45,0,1),dry=1/(1+30*(s.water+s.bulkWater)/mass);
  if(fire&&m.fuelEnergy>0){
-  fire.react(s,cell,dt,windSpeed);
+  fire.react(s,cell,dt,windSpeed,gas.temperature);
  }else if(ignition>0&&s.fuel>0&&m.burnRate>0&&gas.oxygen>0){
   const oxygenPerKg=Math.max(.1,m.fuelEnergy/13e6);
   const kg=Math.min(s.fuel*mass,mass*m.burnRate*dt*ignition*dry*dry,gas.oxygen/oxygenPerKg);

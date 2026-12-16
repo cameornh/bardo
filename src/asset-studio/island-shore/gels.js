@@ -4,26 +4,64 @@ import {orientation} from './held-pose.js';
 // Shoreline analogues, not measured specimens. Tuned for hand-scale play.
 // viscosity controls relaxation and drag. 'strength' is a force per bond (N).
 export const gels={
- 'shell-glue':{label:'Amber shell glue',tint:[.87,.33,.044],density:1.12,aspect:.58,viscosity:5.5,rebound:.065,friction:.91,strength:340},
- 'wrack-gel':{label:'Blue spring gel',tint:[.028,.45,.79],density:1.07,aspect:.88,viscosity:.65,rebound:.89,friction:.46},
- 'slick-film':{label:'Green slick gel',tint:[.10,.56,.19],density:1.035,aspect:.43,viscosity:1.7,rebound:.04,friction:.036}
+ 'shell-glue':{label:'Amber shell glue',tint:[.87,.33,.044],density:1.12,viscosity:5.5,rebound:.065,friction:.91,strength:340},
+ 'wrack-gel':{label:'Blue spring gel',tint:[.045,.31,.52],density:1.07,viscosity:.65,rebound:.89,friction:.46},
+ 'slick-film':{label:'Green slick gel',tint:[.10,.56,.19],density:1.035,viscosity:1.7,rebound:.04,friction:.036}
 };
 
 // A separate random stream keeps existing shells, wood and stone ids stable.
 // Only a few patches of stranded material retain enough hydrated gel.
-export function gelDeposits(groups,items,sea,random,emit){
+// Follow a valve margin, a washed-up strand or the damp apron of a rock.
+// The overlapping sections are independent handfuls. Make the complete
+// path before publishing anything so a truncated tile can't leave a bead.
+export function gelDeposits(groups,items,ellipsoids,land,sea,random,emit){
  const seen=new Set();
  for(const g of groups){
-  if(!g.indices.length||g.baseH<sea-.16||g.baseH>sea+1.42)continue;
+  if(!g.indices.length||g.baseH<sea-.16||g.baseH>sea+1.42||g.grain?.gel)continue;
   const source=items[g.itemIndices[0]]?.materialId??g.grain?.stone;
   const id=g.wrackSector&&source==='sargassum-wrack'?'wrack-gel':
    g.outcrop||source==='algal-crust'||g.grain?.stone==='coquina-rock'?'slick-film':
    source==='shell-calc'||source==='ribbed-valve'?'shell-glue':null;
   if(!id||seen.has(id)||random()>(g.outcrop?.88:g.wrackBank?.38:.17))continue;
-  const turn=random()*Math.PI*2;
-  const r=g.outcrop?g.r+.1:g.wrackSector?.7*g.r+.064:.12;
-  const size=.089+.052*random();
-  if(emit(id,g.x+r*Math.cos(turn),g.z+r*Math.sin(turn),size,turn,source))seen.add(id);
+  const glue=id==='shell-glue',spring=id==='wrack-gel';
+  // Use the long axis of a real source lobe. On a ledge start at the
+  // outermost exposed edge instead of in the middle of a buried block.
+  let e=ellipsoids[g.indices[0]];
+  const score=a=>g.outcrop?Math.hypot(a.cx-g.x,a.cz-g.z):Math.hypot(a.ax,a.az);
+  for(const i of g.indices)if(score(ellipsoids[i])>score(e))e=ellipsoids[i];
+  const u=Math.atan2(e.az,e.ax)+(random()<.5?Math.PI:0);
+  const v=g.outcrop?Math.atan2(e.cz-g.z,e.cx-g.x):u+Math.PI/2;
+  const bend=(random()-.5)*.9,size=.85+.33*random(),parts=[];
+  const N=glue?5:spring?7:6;
+  const margin=g.outcrop?Math.hypot(e.ax,e.az):Math.hypot(e.bx,e.bz);
+  const radius=glue?.033+Math.min(margin,.047):spring?.029:margin+.032;
+  const key=id+'/'+g.x+'/'+g.z;
+  for(let j=0;j<N;j++){
+   const t=2*j/(N-1)-1;
+   const a=v+t*(glue?1.18:spring?bend:Math.min(.65,.115/radius));
+   const along=t*(glue?.021:spring?.167:.091)*size;
+   const across=radius+(random()-.5)*.021+(spring?.036*t*t:0);
+   const x=e.cx+across*Math.cos(a)-along*Math.sin(v);
+   const z=e.cz+across*Math.sin(a)+along*Math.cos(v);
+   const y=land.height(x,z);
+   if(y<sea-.055||y>sea+1.5)break;
+   const turn=a-Math.PI/2+(random()-.5)*.73;
+   const l=size*(glue?.097:spring?.147:.155)*(.9+.2*random());
+   const w=l*(glue?.38:spring?.26:.43)*(1-.33*t*t)*(.87+.24*random());
+   const h=l*(glue?.168:spring?.237:.081)*(1-.46*t*t)*(.82+.34*random())*(j===Math.floor(N/2)?1.22:1);
+   parts.push({x,y,z,turn,l,w,h,key,source,id,center:j===Math.floor(N/2)});
+  }
+  if(parts.length!==N)continue;
+  for(const p of parts){
+   // Off-axis lobes form branching fingers running out into sand, with
+   // thin, tapered margins. Offsets are fractions of the local section.
+   const side=random()<.5?1:-1;
+   p.lobes=[[0,0,0,1,1,1],
+    [random()*.44-.22,side*.61,side*(.27+random()*.6),.69,.76,.71],
+    [random()*.28-.14,-side*.78,(random()-.5)*.94,.73,.48,.49],
+    [.32*side,side*(.7+random()*.4),side*(.1+random()*.64),.53,.28,.37]];
+  }
+  if(emit(parts))seen.add(id);
  }
 }
 

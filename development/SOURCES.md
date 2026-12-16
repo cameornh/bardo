@@ -8,7 +8,7 @@ Each list runs from the earliest recorded use to the latest. Dates follow the pr
 | --- | --- | --- |
 | Ecology | [139 entries](ecology/SOURCES.md) | [Backlog](ecology/BACKLOG.md) |
 | Rendering and optics | [82 entries](rendering/SOURCES.md) | [Backlog](rendering/BACKLOG.md) |
-| Physics and materials | [94 entries](physics/SOURCES.md) | [Backlog](physics/BACKLOG.md) |
+| Physics and materials | [97 entries](physics/SOURCES.md) | [Backlog](physics/BACKLOG.md) |
 | Environment, ocean and sky | [110 entries](environment/SOURCES.md) | [Backlog](environment/BACKLOG.md) |
 | Audio | [22 entries](audio/SOURCES.md) | [Backlog](audio/BACKLOG.md) |
 | Studio and authoring | [15 entries](studio/SOURCES.md) | [Backlog](studio/BACKLOG.md) |

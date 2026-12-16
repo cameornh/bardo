@@ -51,7 +51,7 @@ export class FirePlume{
   this.particles.push({x,y,z,kind,prev:[x,y,z],tail:[x,y,z],age:0,
    life:kind?2.2+this.random()*1.3:Math.max(.105,height/speed*spread*1.13),
    size:size*spread,phase,rise:speed,origin:site,vy:speed*(kind?.45:.92),vx:0,vz:0,
-   fire:true,brightness:flicker,soot:site.smokeRate/Math.max(1e-8,site.burning)});
+   fire:true,spectrum:kind?null:site.spectrum,brightness:flicker,soot:site.smokeRate/Math.max(1e-8,site.burning)});
   if(!site.fireAnchor||site.record||site.group)site.fireAnchor=[site.position.x,y,site.position.z];
  }
  step(dt,wind,sim){

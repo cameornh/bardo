@@ -47,6 +47,16 @@ function accelerate(s,dt,sea,props){
  const slope=Math.sqrt(1+s.sx*s.sx+s.sz*s.sz);
  let contact=s.lift<=0&&s.vy<=0;
  if(contact&&s.vy<0)s.vy=0;
+ if(s.matKey&&!s.peeled){
+  // An intact film wets the substrate. It can be torn off by contact,
+  // excavation, or brisk surf. Tide level alone never sweeps it away.
+  if(contact&&!s.speed&&s.vy===0){
+   if(!wet)return false;
+   const v=sea.flow(s.px,s.pz);
+   if(wet*Math.hypot(v.x,v.z,v.y||0)<1.24)return false;
+  }
+  s.peeled=true;
+ }
  if(!wet&&contact&&!s.speed&&!s.wy&&!s.wx&&!s.wz&&slope<1.04)return false;
  let ux=0,uz=0;
  if(wet){
@@ -100,7 +110,11 @@ function collide(a,b,rocks,links){
   // Pieces captured by one grab share a rigid pose.
   for(const h of a.carrier.handles??[])for(const v of b.carrier.handles??[])if(v.grip===h.grip)return;
  }
- const dx=b.px-a.px,dz=b.pz-a.pz,r=a.radius+b.radius;
+ const dx=b.px-a.px,dz=b.pz-a.pz;
+ // Adjacent sections overlap at rest. Preserve their spacing on release
+ // while still letting a peeled section land on the rest of its mat.
+ let r=a.radius+b.radius;
+ if(a.matKey&&a.matKey===b.matKey)r=Math.min(r,.9*Math.hypot(a.birthX-b.birthX,a.birthZ-b.birthZ));
  if(dx*dx+dz*dz>=r*r)return;
  const dy=b.floor+b.lift+.5*b.thickness-a.floor-a.lift-.5*a.thickness;
  const height=.5*(a.thickness+b.thickness);
@@ -110,6 +124,14 @@ function collide(a,b,rocks,links){
  const air=a.lift>0||b.lift>0||a.held||b.held;
  const d2=dx*dx+dz*dz+(dy*r/height)**2;
  if(d2>=r*r)return;
+ // An unlifted slick coating wets touching pieces. Do not treat its
+ // whole footprint as a rigid puck wedged underneath an existing rock.
+ const film=a.matKey&&a.gel==='slick-film'?a:b.matKey&&b.gel==='slick-film'?b:null;
+ if(film&&(!film.peeled||film.peeling)){
+  links.touch(a,b);
+  impactGel(film,Math.abs(a.vy-b.vy));
+  return;
+ }
  const y=air?dy*(r/height)**2:0;
  const n=Math.hypot(dx,y,dz),nx=n?dx/n:1,ny=n?y/n:0,nz=n?dz/n:0;
  const wA=a.held||a.lift||ny<0?a.invMass:0,wB=b.held||b.lift||ny>0?b.invMass:0;
@@ -176,6 +198,7 @@ export class SwashBodies{
   let steps=1,active=0,restRadius=0,maxSweep=0;
   for(const s of local.values()){
    if(s.gel||s.film)updateGel(s,dt);
+   if(s.peeling&&(!s.held||Math.hypot(s.px-s.birthX,s.pz-s.birthZ,s.floor-s.peelFloor)>s.radius))s.peeling=false;
    const sweptHand=s.held&&rocks&&s.carrier;
    if(sweptHand)rocks.prepare(s,dt);
    else if(s.held){

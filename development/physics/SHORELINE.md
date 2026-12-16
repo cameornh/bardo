@@ -29,17 +29,35 @@ Press **Play physics** and select a gel from the transect menu. Get close and us
 | [Blue spring gel](../../?scene=asset-studio&test=wetland&transect=wrack-gel) | By stranded sargassum | Drop it over firm sand. Watch it compress and rebound. |
 | [Green slick gel](../../?scene=asset-studio&test=wetland&transect=slick-film) | Near coquina or algal crust | Rub a loose stone across it and compare the slide to an untreated piece. The film wears off over seven dry seconds or faster in water. |
 
-The beach seeds small deposits from nearby sources during generation. They do not regrow. Their colors, adhesion and bounce are gameplay choices inspired by [mollusc mucus and alginate gels](SOURCES.md#2026-12-16). The CPU swash solver handles individual pieces, temporary friction changes and up to five spring bonds per adhesive dab. Each bond fails at 340 N or 7.2 cm extension and releases on removal of a body. These contacts cover loose shoreline pieces and driftwood. General studio fixtures and arbitrary placed objects still need connectors. The GPU shades the changing Gaussian volume with thickness-dependent transmission, sky scattering and a surface reflection.
+| [Shell margin](shore-gel-amber.png) | [Stranded wrack](shore-gel-blue.png) | [Stone edge](shore-gel-green.png) |
+| --- | --- | --- |
+| ![Amber glue following a shell](shore-gel-amber.png) | ![Blue gel along wrack](shore-gel-blue.png) | ![Green film near coquina](shore-gel-green.png) |
+
+The beach seeds each deposit along a local source during generation. Shell glue curves around a valve, spring gel follows a strand and slick gel spreads beside rock or algae. Each has five to seven independently grabbable sections with tapered ends and translucent margins. Try lifting a section, then dropping it across the rest of the mat. Brisk water can also detach it. The sections do not form a continuous elastic sheet or regrow after collection. Their colors, adhesion and bounce are gameplay choices inspired by [mollusc mucus and alginate gels](SOURCES.md#2026-12-16). The CPU swash solver handles individual pieces, temporary friction changes and up to five spring bonds per adhesive dab. Each bond fails at 340 N or 7.2 cm extension and releases on removal of a body. These contacts cover loose shoreline pieces and driftwood. General studio fixtures and arbitrary placed objects still need connectors. The GPU shades the changing Gaussian volume with thickness-dependent transmission, sky scattering and a surface reflection.
 
 The [material checks](../../tests/studio-beach-materials.test.js) also cover a fragment settling on a tilted coquina face, airborne angular momentum, opposing grips, a 14 kg log and the deposited sand profile. Resting grains now share a shallow surface that follows the support height at each sample. Their simulation still tracks separate packets and allows sliding. [Seven packets on driftwood](shore-driftwood-sand.png) show the resulting surface.
 
-Open the [live beach replay](../../tests/studio-tide-preview.html?test=wetland) and press **Check beach materials** for ten captures with pickup and fire diagnostics. The replay heats dry dune grass once, changes the wind from 1.65 to 7 m/s after 20 seconds, then wets the patch at about 35 seconds. In the recorded run a 980 K ember reached 3.75 m from the crown. The final frame showed 163 settled ash samples and zero flaming or glowing power. Use **Test dune fire** and **Douse patch** for manual observation.
+Open the [live beach replay](../../tests/studio-tide-preview.html?test=wetland) and press **Check beach materials** for ten captures with pickup and fire diagnostics. The replay heats dry dune grass once, changes the wind from 1.65 to 7 m/s after 20 seconds, then wets the patch at about 35 seconds. In the recorded run a 980 K ember reached 3.75 m from the crown. The latest replay ended with 170 settled ash samples and zero flaming or glowing power. Use **Test dune fire** and **Douse patch** for manual observation.
 
 | [Ignition](shore-ignition.png) | [Flame and smoke](shore-fire.png) | [Airborne ember](shore-ember.png) | [After dousing](shore-ash.png) |
 | --- | --- | --- | --- |
 | ![Grass catches fire](shore-ignition.png) | ![Smoke and flame bending in the wind](shore-fire.png) | ![Glowing ember over sand](shore-ember.png) | ![Ash below the stems](shore-ash.png) |
 
 The GPU uses a shared turbulent field carried by the plume to shape the luminous fronts and smoke within the projected Gaussians. Flame age, entrainment and cooling control the contours and emission. This approximates flame sheets without a 3D fluid grid. Firebrands still transport heat in the CPU simulation. Char oxidation sheds up to 192 visual ash samples at a time. They drift, settle, follow excavation, wash away and expire after a minute. Ash has no separate grab or ignition behavior.
+
+### Flame colors
+
+In [Shell Island Beach](../../?scene=asset-studio&test=wetland), start physics and press **Test dune fire**. Set **Dune fire sample** before ignition or change it during the burn. **Use fuel properties** restores the material setting. **Douse patch** clears the sample on that crown and adds water. The selector changes emission on the test crown alone, leaving saved materials, fuel consumption and energy release intact.
+
+| [Fuel properties](shore-flame-natural.jpg) | [Sodium](shore-flame-sodium.jpg) | [Lithium](shore-flame-lithium.jpg) | [Copper compounds](shore-flame-copper.jpg) |
+| --- | --- | --- | --- |
+| ![Dune grass](shore-flame-natural.jpg) | ![Golden yellow](shore-flame-sodium.jpg) | ![Crimson](shore-flame-lithium.jpg) | ![Blue-green](shore-flame-copper.jpg) |
+
+The captures show one burning crown in succession. Also compare [potassium](shore-flame-potassium.jpg), [calcium](shore-flame-calcium.jpg) and [strontium](shore-flame-strontium.jpg). The six sample colors show deliberately strong traces. Normal beach fires infer weaker traces from the fuel, sea spray and salinity.
+
+For a saved fuel, open **Combustion** in the material library. Choose **Flame emission** and set **Trace strength** from 0 to 1. Zero suppresses mineral lines. Low smoke yield and plentiful oxygen favor blue molecular emission. Sootier fuels show a continuum that warms from red through orange to pale yellow as the reaction gets hotter. An inert material still needs a fuel energy and burn rate to burn.
+
+The [emission model](../../src/asset-studio/fire-spectrum.js) estimates gas temperature separately from the surface using oxygen supply, water, energy per unit fuel, heat flux and preheating. It integrates the visible thermal spectrum at 5 nm spacing and adds grouped CH and C₂ bands and mineral lines. A plume parcel retains the colors it had at release. The GPU interpolates its hot base, middle and cooling edge. Nearby lights weight emission by source power and include glowing char. The [measurements and references](SOURCES.md#2026-12-16) inform the choice of bands. The gas estimate and display weights are approximate. The model does not transport individual chemical species or predict trace concentrations.
 
 ### Breakable stones
 

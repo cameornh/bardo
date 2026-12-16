@@ -1,3 +1,4 @@
+import {emitters} from './fire-spectrum.js';
 import {finishes} from './spectral-optics.js';
 import {validateVariation} from './family.js';
 import {materialPresets} from './material-presets.js';
@@ -97,6 +98,8 @@ export function validateLibrary(value){
   // Old sculpts retain their original isotropic fracture and overload response.
   if(m.fractureGrain===undefined)m.fractureGrain=0;
   if(m.fractureDelay===undefined)m.fractureDelay=.24;
+  if(m.flameEmitter!==undefined&&(typeof m.flameEmitter!=='string'||!Object.hasOwn(emitters,m.flameEmitter)))fail('invalid flame emitter');
+  if(m.flameStrength!==undefined&&!finite(m.flameStrength,0,1))fail('flame strength must be between 0 and 1');
   if(m.structuralFinish!==undefined&&!finishes.some(f=>f.id===m.structuralFinish))fail('invalid structural finish');
   if(m.opticalScale!==undefined&&!finite(m.opticalScale,.65,1.4))fail('invalid optical spacing');
   if(m.abbeNumber!==undefined&&m.abbeNumber!==0&&!finite(m.abbeNumber,5,120))fail('dispersion requires an Abbe number of 5–120 or zero');

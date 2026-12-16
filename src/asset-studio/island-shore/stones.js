@@ -81,6 +81,10 @@ export class RollingStones{
    s.floor=g.baseH+st.dy+(g.seat??0)+(pose?.bedRise??0)+(pose?.lift??0);
    s.lift=s.wx=s.wy=s.wz=0;
   }
+  if(s.matKey&&!s.peeled){
+   s.peeled=true;
+   if(s.gel==='slick-film'){s.peeling=true;s.peelFloor=s.floor;}
+  }
   s.carrier=st;s.held=true;s.speed=0;this.cues=null;
   const p=st.swashHeld;
   if(p){

@@ -7,6 +7,8 @@ const capacity=1536;
 const vertex=`
 attribute vec3 center,sigma,majorAxis;attribute vec4 tint;
 attribute float phase;
+attribute vec3 tip,bodyColor;
+varying vec3 cooler,shoulder;
 varying vec3 plumePoint;varying vec2 front;
 uniform vec2 viewport;
 varying vec2 offset;varying vec4 color;varying float glow;
@@ -36,7 +38,7 @@ void main(){
    plumePoint=cameraPosition+t*ray;
   }
  }
- gl_Position=c.z<-.03?clip:vec4(2.,2.,2.,1.);color=tint;glow=sigma.z;
+ gl_Position=c.z<-.03?clip:vec4(2.,2.,2.,1.);color=tint;glow=sigma.z;cooler=tip;shoulder=bodyColor;
 }`;
 const hot=[1,.11,.018],cold=[.02,.18,1],neutral=[.1,.55,.27],gold=[1,.68,.08],mist=[.78,.87,.94];
 const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
@@ -46,7 +48,7 @@ export class MaterialFieldView {
   this.scene=new THREE.Scene();
   const g=new THREE.InstancedBufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);
-  for(const [name,size] of [['center',3],['sigma',3],['majorAxis',3],['tint',4],['phase',1]])g.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(capacity*size),size).setUsage(THREE.DynamicDrawUsage));
+  for(const [name,size] of [['center',3],['sigma',3],['majorAxis',3],['tint',4],['phase',1],['tip',3],['bodyColor',3]])g.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(capacity*size),size).setUsage(THREE.DynamicDrawUsage));
   const mat=new THREE.ShaderMaterial({uniforms:{drift:{value:new THREE.Vector3()},viewport:uniforms.viewport,environment:uniforms.environment,sunDirection:uniforms.sunDirection,sunColor:uniforms.sunColor,debug:{value:0}},vertexShader:vertex,
    fragmentShader:lighting+`
    varying vec4 color;varying vec2 offset;varying float glow;uniform float debug;
@@ -70,11 +72,15 @@ export class MaterialFieldView {
   if(fieldChanged||(visiblePlume&&world.plume.version!==this.plumeVersion)){
    const debug=mode!=='natural';m.depthTest=!debug;m.uniforms.debug.value=Number(debug);
    let n=fieldChanged?0:this.fieldCount;
-   const put=(x,y,z,r,h,col,alpha,ax=0,ay=1,az=0,glow=0,phase=0)=>{
+   const put=(x,y,z,r,h,col,alpha,ax=0,ay=1,az=0,glow=0,phase=0,spectrum=null)=>{
     if(alpha<.006||n>=capacity)return;
     g.attributes.center.setXYZ(n,x,y,z);g.attributes.sigma.setXYZ(n,r,h,glow);
     g.attributes.phase.setX(n,phase);
     g.attributes.majorAxis.setXYZ(n,ax,ay,az);
+    if(spectrum){
+     g.attributes.tip.setXYZ(n,...spectrum.cool);
+     g.attributes.bodyColor.setXYZ(n,...spectrum.mid);
+    }
     g.attributes.tint.setXYZW(n,...col,Math.min(.94,alpha));n++;
    };
    if(fieldChanged){
@@ -117,9 +123,9 @@ export class MaterialFieldView {
       const dx=x-p.tail[0],dy=y-p.tail[1],dz=z-p.tail[2],len=Math.hypot(dx,dy,dz)||1;
       const width=kind?p.size*(.95+2.48*u):p.size*(.52-.36*u);
       const height=kind?width+.13*len:Math.min(2*p.size,.92*width+.39*len);
-      const col=kind?mix([.065,.054,.049],[.34,.36,.39],Math.min(1,u*1.7)):hot;
+      const col=kind?mix([.065,.054,.049],[.34,.36,.39],Math.min(1,u*1.7)):p.spectrum.hot;
       const opacity=kind?clamp(.51+p.soot,.51,.7):.76*p.brightness;
-      put(x-.41*dx,y-.41*dy,z-.41*dz,width,height,col,opacity*alpha,dx/len,dy/len,dz/len,1-kind,kind?-1:1+u);
+      put(x-.41*dx,y-.41*dy,z-.41*dz,width,height,col,opacity*alpha,dx/len,dy/len,dz/len,1-kind,kind?-1:1+u,p.spectrum);
       continue;
      }
      for(let k=0;k<2;k++){
@@ -139,7 +145,7 @@ export class MaterialFieldView {
     if(world.fire)drawFireDetails(world,put);
    }
    const first=fieldChanged?0:this.fieldCount;
-   for(const a of ['center','sigma','majorAxis','tint','phase']){
+   for(const a of ['center','sigma','majorAxis','tint','phase','tip','bodyColor']){
     const attr=g.attributes[a];attr.clearUpdateRanges();
     if(n>first){attr.addUpdateRange(first*attr.itemSize,(n-first)*attr.itemSize);attr.needsUpdate=true;}
    }

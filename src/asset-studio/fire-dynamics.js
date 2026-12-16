@@ -4,6 +4,7 @@ import {AIR_OXYGEN,OXYGEN_ENERGY,clamp} from './material-air.js';
 import {activeMass,addWater,heat,surfaceState} from './material-reactions.js';
 import {nearbyFuel} from './lightning-heat.js';
 import {FirePlume,flameProfile} from './fire-plume.js';
+import {flameSpectrum} from './fire-spectrum.js';
 import {Firebrands} from './firebrands.js';
 
 const fraction=x=>clamp(x,0,1);
@@ -33,7 +34,7 @@ export class FireDynamics{
    sites.delete(cold.key);
   }
   const s=surfaceState(p.material,p.key,p.position,Math.PI*p.r*p.r);
-  s.radius=p.r;s.offset=p.offset;
+  s.radius=p.r;s.offset=p.offset;s.saltExposure=p.saltExposure;
   if(p.wrack){
    s.wrack=p.wrack;
    s.water+=(.065*s.mass-s.water)*p.wrack.exposure;
@@ -64,7 +65,8 @@ export class FireDynamics{
   }
   this.flux.length=0;this.sound.length=0;
  }
- react(s,c,dt,wind){
+ react(s,c,dt,wind,airK){
+  s.spectrum=null;
   s.flameW=s.glowW=s.smokeRate=0;
   const m=s.material;
   if(!(s.fuel>0&&m.burnRate>0)){
@@ -120,6 +122,7 @@ export class FireDynamics{
   }
   s.burning=burned/dt;s.smokeRate=(smoke+.14*vented)/dt;
   s.flameW=flaming*energy/dt;s.glowW=glowing*energy/dt;
+  if(flaming>0)s.spectrum=flameSpectrum(s,mixing,o2,wet,airK);
   c.oxygenUsed+=oxygen;c.smoke+=smoke+.14*vented;c.vapour+=.86*vented;
   t.ventedKg+=vented;t.oxygenKg+=oxygen;t.burnedKg+=burned;t.smokeKg+=smoke+.14*vented;
   t.releasedJ+=q;

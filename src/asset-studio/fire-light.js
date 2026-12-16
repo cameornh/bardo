@@ -1,4 +1,5 @@
 import {Vector3} from 'three';
+import {sootRGB} from './fire-spectrum.js';
 import {MAX_LAMPS} from './lamp-shadows.js';
 
 const ember=[2.8,.39,.036];
@@ -18,8 +19,15 @@ export function fireLamps(view,world,count){
  const center=best.site.position;
  // Sample the brightest source and any nearby tongues sharing its base.
  let flux=0,soot=0,glow=0;
+ const radiance=[0,0,0];
  for(const s of p.sources)if(s.site.position.distanceToSquared(center)<1.44){
-  flux+=s.power*s.flicker;glow+=s.site.glowW;soot+=s.site.smokeRate;
+  const w=s.power*s.flicker,light=s.site.spectrum;
+  flux+=w;glow+=s.site.glowW;soot+=s.site.smokeRate;
+  const coal=sootRGB(s.site.t);
+  for(let c=0;c<3;c++){
+   if(light)radiance[c]+=w*(.65*light.hot[c]+.35*light.mid[c])/3.5;
+   radiance[c]+=.13*s.site.glowW*coal[c];
+  }
  }
  const number=flux>800&&score>4&&count+1<MAX_LAMPS?2:1;
  const transmission=Math.exp(-Math.min(2,soot*52));
@@ -36,11 +44,10 @@ export function fireLamps(view,world,count){
   pos.y=Math.max(pos.y,center.y+.045+(i?.36:.12)*best.height);
   const scale=Math.max(.022,best.size**2*2);
   const strength=(flux+.13*glow)*transmission*(number===1?1:i?.36:.64);
-  const warm=flux/(1+flux+glow);
+  const gain=Math.min(18,strength/(92000*scale))/Math.max(1,flux+.13*glow);
   u.studioLampPosition.value[count].set(pos.x,pos.y,pos.z,scale);
   u.studioLampAim.value[count].set(0,-1,0,-1);
-  u.studioLampColor.value[count].setRGB(1,.135+.21*warm,.018+.048*warm)
-   .multiplyScalar(Math.min(18,strength/(92000*scale)));
+  u.studioLampColor.value[count].setRGB(...radiance).multiplyScalar(gain);
   view.activeLamps.push(lamp);count++;
  }
  return count;
@@ -53,8 +60,8 @@ export function drawFireDetails(world,put){
   const [x,y,z]=s.fireAnchor??s.position.toArray();
   const value=Math.min(1,(power+s.glowW)/850);
   if(!value)continue;
-  put(x,y+.008,z,size,.027,ember,.68*value,0,1,0,1);
-  if(power>0)put(x,y+.035,z,size*.7,.048,[3.6,1.24,.18],.53*value*flicker,0,1,0,1);
+  if(s.glowW>0)put(x,y+.008,z,size,.027,sootRGB(s.t).map(v=>v*2.8),.68*Math.min(1,s.glowW/850),0,1,0,1);
+  if(power>0)put(x,y+.035,z,size*.7,.048,s.spectrum.hot,.53*value*flicker,0,1,0,1,1,s.spectrum);
  }
  for(const b of p.brands.list){
   const dx=b.x-b.prev[0],dy=b.y-b.prev[1],dz=b.z-b.prev[2],len=Math.hypot(dx,dy,dz);

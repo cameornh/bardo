@@ -1,4 +1,5 @@
 import {FireDynamics} from './fire-dynamics.js';
+import {emitters} from './fire-spectrum.js';
 import {fireControls} from './fire-controls.js';
 import {lightningControls} from './lightning-controls.js';
 import {skyControls,skyObservation,frameObservation} from './sky-observations.js';
@@ -726,7 +727,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     '<optgroup label="Iridescent materials">'+items.filter(coated).map(option).join('')+'</optgroup>';
   }else $(id).innerHTML=items.map(option).join('');$(id).value=value??'';}
  function syncPose(){const pose=mode==='asset'&&previewPose?sampleTrack(currentPart(),time):currentPose();document.querySelectorAll('[data-pose]').forEach(e=>{e.disabled=!pose;e.value=pose?Number(pose[e.dataset.pose][Number(e.dataset.axis)].toFixed(3)):'';});document.querySelectorAll('[data-pivot]').forEach(e=>e.value=currentPart().pivot[Number(e.dataset.pivot)]);}
- function syncMaterial(){const m=currentMaterial();if(live){$('structural-finish').value=m.structuralFinish??'none';$('optical-scale').value=m.opticalScale??1;$('abbe').value=m.abbeNumber??0;}options('brush-material',library.materials,selectedMaterial);$('surface-mode').value=m.surfaceMode||'auto';$('material-name').value=m.name;$('color').value=m.color;$('phase').value=m.phase;for(const [key] of MATERIAL_FIELDS)$('mat-'+key).value=key==='scattering'?m[key].toFixed(3):m[key];}
+ function syncMaterial(){const m=currentMaterial();if(live){$('flame-emitter').value=m.flameEmitter??'auto';$('flame-strength').value=m.flameStrength??1;$('structural-finish').value=m.structuralFinish??'none';$('optical-scale').value=m.opticalScale??1;$('abbe').value=m.abbeNumber??0;}options('brush-material',library.materials,selectedMaterial);$('surface-mode').value=m.surfaceMode||'auto';$('material-name').value=m.name;$('color').value=m.color;$('phase').value=m.phase;for(const [key] of MATERIAL_FIELDS)$('mat-'+key).value=key==='scattering'?m[key].toFixed(3):m[key];}
  function syncTimeline(){const a=currentAsset(),p=currentPart();$('time').max=a.duration;$('duration').value=a.duration;$('time').value=Math.min(time,a.duration);$('time-label').textContent=time.toFixed(2)+' s';$('keys').innerHTML='<option value="">Select part key</option>'+(p.forceKeys||[]).map(k=>`<option value="${k.time}">${k.time.toFixed(2)} s</option>`).join('');$('key').disabled=mode!=='asset'||!p.joint;$('delete-key').disabled=mode!=='asset';}
  function sync(){hover.invalidate();selectionValid();families.sync();assembly.sync(mode==='asset');markBrush.sync(currentPart());
  const sources=library.assets.filter(a=>a.id!==selectedAsset);
@@ -799,6 +800,15 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  function removeUnused(){const keys=new Set(library.assets.flatMap(a=>a.parts.map(p=>a.id+':'+p.id)));for(const [key,g]of view.cache)if(!keys.has(key)){g.dispose();view.cache.delete(key);view.surfaces.delete(key);}}
  function restore(next){resetPhysics();sea.reset();sand.reset();library=next;selectionValid();dirty.clear();for(const g of view.cache.values())g.dispose();view.cache.clear();view.surfaces.clear();refresh();sync();ensureVisible();if($('tool').value==='detail'&&markBrush.selected)chooseMark(markBrush.selected);changed(false);}
  const groups=[...new Set(MATERIAL_FIELDS.map(f=>f[2]))];$('material-fields').innerHTML=groups.map(group=>`<details ${group==='Appearance'?'open':''}><summary>${group}</summary>${MATERIAL_FIELDS.filter(f=>f[2]===group).map(([key,label,,min,max,step])=>`<label>${label}<input id="studio-mat-${key}" type="number" min="${min}" max="${max}" step="${step}" data-material="${key}"></label>`).join('')}</details>`).join('');
+ if(live){
+  const details=$('mat-smokeYield').closest('details');
+  details.insertAdjacentHTML('beforeend',`<label>Flame emission<select id="studio-flame-emitter"></select></label>
+   <label>Trace strength (0–1)<input id="studio-flame-strength" type="number" min="0" max="1" step=".01"></label>
+   <small>Smoke yield controls luminous soot. Clean flames can show blue gas emission. Traces change the light only.</small>`);
+  for(const [id,name] of Object.entries(emitters))$('flame-emitter').add(new Option(name,id));
+  $('flame-emitter').onchange=e=>materialChange('flameEmitter',e.target.value);
+  $('flame-strength').onchange=e=>materialChange('flameStrength',e.target.valueAsNumber);
+ }
  $('controls').onclick=()=>{const hidden=document.getElementById('asset-studio').classList.toggle('hide-controls');$('controls').textContent=hidden?'Show controls':'Hide controls';$('controls').setAttribute('aria-expanded',String(!hidden));};
  $('mode').onchange=()=>switchMode($('mode').value);$('edit').onclick=()=>switchMode('asset');$('assets').onchange=()=>{resetPhysics();selectedAsset=$('assets').value;if(mode==='world')selectedInstance=library.world.instances.find(i=>i.assetId===selectedAsset)?.id;selectedPart=currentAsset().parts[0].id;time=0;refresh();sync();ensureVisible();if(mode==='asset')view.frameAuthoredAsset(currentAsset());};$('parts').onchange=()=>{selectedPart=$('parts').value;sync();};$('materials').onchange=()=>{selectedMaterial=$('materials').value;syncMaterial();};$('instances').onchange=()=>{selectedInstance=$('instances').value;selectedAsset=currentInstance()?.assetId||selectedAsset;selectedPart=currentAsset().parts[0].id;sync();};$('ground').onchange=()=>{begin();sea.reset();sand.reset();library.world.groundMaterialId=$('ground').value;changed();};
  $('test').value=test.id;

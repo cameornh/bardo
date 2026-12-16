@@ -30,8 +30,10 @@ export function nearbyFuel(sim,x,z){
   if(!material?.fuelEnergy||!Number.isFinite(r)||Math.hypot(p.x-x,p.z-z)>reach+r)return;
   const y=bed(sim,p.x,p.z)+offset;
   if(y<=water(sim,p.x,p.z))return;
-  const soilWetness=sim.materialWorld.fire?land.environment(p.x,p.z).moisture*clamp(1-offset/.6,0,1):0;
-  found.push({key,position:new Vector3(p.x,y,p.z),material,r,offset,soilWetness,wrack});
+  const env=sim.materialWorld.fire?land.environment(p.x,p.z):null;
+  const soilWetness=env?env.moisture*clamp(1-offset/.6,0,1):0;
+  const saltExposure=Math.max(env?.saltSpray??0,(env?.salinity??0)*clamp(1-offset,0,1));
+  found.push({key,position:new Vector3(p.x,y,p.z),material,r,offset,soilWetness,wrack,saltExposure});
  };
  function plant(p){
   if(stand.active.has(p.id)||Math.hypot(p.x-x,p.z-z)>reach+.4)return;

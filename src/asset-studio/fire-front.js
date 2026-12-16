@@ -3,6 +3,7 @@
 // Gaussian puffs. No noise is seeded from the camera or frame number.
 export const fireFrontGLSL=`
  varying vec3 plumePoint;
+ varying vec3 cooler,shoulder;
  varying vec2 front;
  uniform vec3 drift;
  float lattice(vec3 p){
@@ -39,11 +40,12 @@ export const fireFrontGLSL=`
   float contour=.86-.42*r+2.4*(folds-.5)*(1.3+age)-.32*front.y;
   float layer=smoothstep(-.17,.28,contour);
   float temp=clamp(.81-.84*age+.50*(folds-.5)+.17*contour-.24*front.y,0.,1.);
-  // Hot soot is nearly white at the base. Thin, cooling sheets fade
-  // through amber, with a low-intensity transparent red fringe.
-  vec3 emission=mix(vec3(1.35,.041,.004),vec3(3.3,.38,.012),smoothstep(.13,.63,temp));
-  emission=mix(emission,vec3(4.8,1.91,.4),smoothstep(.57,1.,temp));
-  return vec4(emission,color.a*(.91*layer+.09*exp(-.6*r))*(1.-smoothstep(3.4,6.6,r)));
+  // Each parcel carries the spectrum it had at release. Interpolate
+  // three temperature samples along the wrinkled reaction sheet.
+  vec3 emission=mix(cooler,shoulder,smoothstep(0.,.57,temp));
+  emission=mix(emission,color.rgb,smoothstep(.57,1.,temp));
+  float luminous=smoothstep(0.,.4,max(emission.r,max(emission.g,emission.b)));
+  return vec4(emission,color.a*luminous*(.91*layer+.09*exp(-.6*r))*(1.-smoothstep(3.4,6.6,r)));
  }
 `;
 
