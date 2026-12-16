@@ -1,3 +1,6 @@
+import {shellGrowth,shellSurface} from '../src/asset-studio/sketch-fauna/shell.js';
+import {RollingStones} from '../src/asset-studio/island-shore/stones.js';
+import {moveGatheredStones} from '../src/asset-studio/sketch-fauna/shingle.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {consumePrey} from '../src/asset-studio/coastal-ai.js';
@@ -69,9 +72,9 @@ test('only live opt-in sectors gain imagined fauna, four shell outlines and guid
  }
 });
 
-test('perched lookouts track a distant observer, jump, land, flee, and return after feeding',()=>{
+test('perched shingle skippers track a distant observer, jump, land, flee, and return after feeding',()=>{
  const {land,sim,animals,eco}=beach();
- const a=animals().find(b=>b.onPerch);
+ const a=animals().find(b=>b.speciesId==='violet-lookout'&&b.onPerch);
  const p=lookoutSeat(a);
  assert.ok(Math.abs(a.y-a.height*.5-p.y)<1e-7);
  const ctx={land,seaLevel:0,stimuli:sim.stimuli,ecology:eco,time:0};
@@ -155,4 +158,118 @@ test('the shy grazer hides its feet and the tiny shell pauses between bursts',()
  }
  assert.ok(!shell.retracted&&Math.hypot(shell.x-x,shell.z-z)>.01);
  assert.ok(steps.includes(0)&&Math.max(...steps)>.055);
+});
+
+test('timber residents follow a moving log, lose submerged support and cannot teleport back after handling',()=>{
+ const {land,animals}=beach();
+ for(const id of ['petal-mite','pink-thread']){
+  const a=animals().find(b=>b.speciesId===id&&b.onPerch);
+  assert.equal(a.perch.material,'driftwood');
+  const p=a.perch.read(),y=a.y;
+  assert.ok(Math.abs(y-p.height(a.x,a.z)-.48*a.height)<1e-6);
+  const start=[a.x,a.z];
+  const ctx={land,seaLevel:0,time:0};
+  for(let i=0;i<15;i++)stepSketch(a,.05,ctx,false,consumePrey);
+  assert.ok(Math.hypot(a.x-start[0],a.z-start[1])>.00005);
+  a.perch.read=()=>({...p,y:p.y+.04,height:(x,z)=>p.height(x,z)+.04});
+  stepSketch(a,.05,ctx,false,consumePrey);
+  assert.ok(Math.abs(a.y-p.height(a.x,a.z)-.04-.48*a.height)<1e-6);
+  ctx.seaLevel=a.y+.2;
+  stepSketch(a,.05,ctx,false,consumePrey);
+  assert.ok(!a.onPerch);
+  a.x+=1;
+  ctx.seaLevel=0;
+  stepSketch(a,.05,ctx,false,consumePrey);
+  assert.ok(!a.onPerch&&Math.abs(a.x-start[0])>.8);
+ }
+});
+
+test('a tide nautilus alternates rest, arm walking, swimming and a short trip ashore',()=>{
+ const {land,animals}=beach();
+ const a=animals().find(a=>a.speciesId==='checker-curl');
+ const states=new Set(),ctx={land,seaLevel:0,time:0};
+ let back=false;
+ for(let i=0;i<3450;i++){
+  ctx.time+=.05;
+  stepSketch(a,.05,ctx,false,consumePrey);
+  states.add(a.state);
+  const floor=land.height(a.x,a.z)+a.height*.5;
+  assert.ok(a.y>=floor-1e-7);
+  if(a.grounded)assert.ok(Math.abs(a.y-floor)<1e-6);
+  if(a.ashore)assert.ok(a.grounded&&a.bedY<.09);
+  if(states.has('crawling on shore')&&a.state==='swimming')back=true;
+ }
+ for(const state of ['resting','walking on the seabed','crawling on shore','swimming'])assert.ok(states.has(state),state);
+ assert.ok(back);
+});
+
+test('individual shells grow repeatably across detail levels and skip in alternating bursts',()=>{
+ for(let form=0;form<4;form++){
+  const growth=shellGrowth(form,2187);
+  assert.deepEqual(growth,shellGrowth(form,2187));
+  assert.notDeepEqual(growth.paths,shellGrowth(form,2190).paths);
+  for(const lod of [0,1,2]){
+   const rows=shellSurface(form,2187,lod);
+   assert.ok(rows.length>12&&rows.length<1000);
+   for(const row of rows)assert.ok([...row.a,...row.b,...row.p,...row.color,row.thickness].every(Number.isFinite));
+  }
+ }
+ const {land,animals}=beach();
+ const a=animals().find(a=>a.speciesId==='hobbleshell'&&a.shellSeed%5!==2);
+ const ctx={land,seaLevel:0,time:0};
+ let low=0,high=0,peak=0,pauses=0;
+ for(let i=0;i<160;i++){
+  ctx.time+=.025;
+  stepSketch(a,.025,ctx,false,consumePrey);
+  if(a.speed===0)pauses++;
+  low=Math.min(low,a.shellRoll);high=Math.max(high,a.shellRoll);
+  peak=Math.max(peak,a.y-a.bedY-a.height*.5);
+ }
+ assert.ok(low<-.15&&high>.15&&peak>.028&&pauses>14);
+});
+
+test('a pair moves existing beach pebbles into a crescent and relinquishes them on interruption',()=>{
+ const {land,sim,animals}=beach();
+ const sea={seaLevel:0,flow:()=>({x:0,z:0}),height:()=>0};
+ const stones=sea.stones=new RollingStones(sea,(x,z)=>land.height(x,z),0,0);
+ const pair=animals().filter(a=>a.pebbleSite&&a.sectorIdx===0);
+ assert.equal(pair.length,2);
+ const site=pair[0].pebbleSite;
+ const grainIds=new Set(site.finds.map(f=>f.stoneId));
+ const ctx={land,seaLevel:0,time:0};
+ let interrupted=false,handled=false,carried=false;
+ for(let i=0;i<3400;i++){
+  // Use new read-only snapshots, as the decision worker does.
+  ctx.sea={stones:RollingStones.fromSnapshot(stones.snapshot())};
+  ctx.time+=.05;
+  for(const a of pair)stepSketch(a,.05,ctx,false,consumePrey);
+  moveGatheredStones(sim,stones);
+  stones.advance(.05,false);
+  for(const a of pair){
+   const body=stones.local.get(a.haulId);
+   if(!body?.skipper)continue;
+   assert.ok(grainIds.has(body.id));
+   assert.ok(Math.hypot(a.x-body.px,a.z-body.pz)<.038);
+   if(!interrupted){
+    a.carried=true;
+    moveGatheredStones(sim,stones);
+    assert.ok(!body.skipper&&body.dropped);
+    a.carried=false;startEscape(a,0);a.releaseAlarm=null;
+    interrupted=true;
+   }else if(!handled){
+    body.held=true;
+    moveGatheredStones(sim,stones);
+    assert.ok(!body.skipper&&body.held);
+    stepSketch(a,.05,{...ctx,sea},false,consumePrey);
+    assert.ok(!a.haulId);
+    body.held=false;handled=true;
+   }else if(body.lift>.027)carried=true;
+  }
+ }
+ assert.ok(interrupted&&handled&&carried);
+ assert.ok([...stones.local.keys()].every(id=>grainIds.has(id)));
+ const built=[...stones.local.values()].filter(b=>!b.skipper&&Math.abs(Math.hypot(b.px-site.x,b.pz-site.z)-.103)<.005);
+ assert.ok(built.length>=5);
+ assert.ok(built.every(s=>s.lift<.001&&Math.hypot(s.birthX-s.px,s.birthZ-s.pz)>.09));
+ assert.ok(built.every(s=>(s.px-site.x)*Math.cos(site.normal)+(s.pz-site.z)*Math.sin(site.normal)>0));
 });

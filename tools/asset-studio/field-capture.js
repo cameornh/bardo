@@ -1,3 +1,4 @@
+import {lookoutSeat,mountLookout,timberWalk} from '../../src/asset-studio/sketch-fauna/behavior.js';
 import {sketchById} from '../../src/asset-studio/sketch-fauna/residents.js';
 import {startEscape,stepEscape} from '../../src/asset-studio/island-shore/release-response.js';
 import {microLife,sampleView} from '../../src/asset-studio/coastal-microhabitat.js';
@@ -116,19 +117,36 @@ export async function openField(){
    }
    dir.y=box.max.y-base.y>1?.13:.58;
   }else if(animals.has(id)){
-   const {a:subject,key}=animals.get(id),a={...subject};
+   const {a:subject,key}=animals.get(id);
+   let a={...subject};
+   const timber=id==='pink-thread'||id==='petal-mite'||id==='violet-lookout';
+   if(timber){
+    // Photograph a real log using the same contact as a live resident.
+    const cache=new Map();
+    for(const resident of sim.agents){
+     if(resident.speciesId!==id)continue;
+     const candidate={...resident};
+     props.assignSupport(candidate,land,cache);
+     if(candidate.perch?.material!=='driftwood')continue;
+     const seat=lookoutSeat(candidate);
+     if(!seat)continue;
+     if(id==='violet-lookout')mountLookout(candidate,seat,land);
+     else if(!timberWalk(candidate,0,land,sea.seaLevel,false))continue;
+     a=candidate;allowProps=true;break;
+    }
+   }
    const medium=REGIONAL_FAUNA.find(s=>s.id===id)?.medium;
    const wet=sketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid'].includes(key);
-   const [x,z]=wet&&id!=='portuguese-man-o-war'?worldAtShore(land,-115,4):[sx,sz];
+   const [x,z]=a.onPerch&&timber?[a.x,a.z]:wet&&id!=='portuguese-man-o-war'?worldAtShore(land,-115,4):[sx,sz];
    const bed=land.height(x,z);
    const flat=['blue-crab','speckled-crab','bay-scallop','southern-flounder','atlantic-stingray'].includes(id);
-   let y=bed+(a.height??.02)*.75;
+   let y=a.onPerch&&timber?a.y:bed+(a.height??.02)*(sketchById.has(id)?.5:.75);
    if(wet&&!flat)y=id==='portuguese-man-o-war'?0:Math.max(bed+.35,-1.42);
    if(id==='portuguese-man-o-war'){a.state='stranded';y=bed+.01;}
    if(key==='duneSites')y=bed+({bees:.14,spiders:.006,mice:.035,snakes:.017})[id];
    if(key==='callSites')y=bed+(a.perch||.007);
    if(['sand-gnat','kelp-fly','dragonlet'].includes(id))y=bed+.22;
-   Object.assign(a,{x,y,z,bed,bedY:bed,homeX:x,homeZ:z,visibility:1,presence:1,present:true,adult:true,yaw:0,burrowX:undefined,airborne:false});
+   Object.assign(a,{x,y,z,bed,bedY:bed,homeX:x,homeZ:z,visibility:1,presence:1,present:true,adult:true,yaw:timber?Math.PI:0,burrowX:undefined,airborne:false});
    if(key)wildlife.sectorRecords.set('gulf:0',{[key]:[a]});
    else {
     wildlife._initAgentRig(a,land);wildlife.agents=[a];
@@ -136,7 +154,7 @@ export async function openField(){
      // Photograph the four naturally seeded growth forms in one frame.
      wildlife.agents=[0,1,2,3].map((form,j)=>{
       const p=shellForms.get(form),px=x+.325*(j-1.5),floor=land.height(px,z);
-      return {...p,x:px,z,y:floor+.5*p.height,bedY:floor,yaw:j%2?.15:-.19,visibility:1,emerged:true};
+      return {...p,x:px,z,y:floor+.5*p.height,bedY:floor,yaw:j%2?.49:-.44,visibility:1,emerged:true};
      });
     }
     // Photograph takeoff with the same escape controller and rig as the beach.
@@ -191,15 +209,19 @@ export async function openField(){
   if(id==='marsh-conehead')dir.x=-.58;
   if(id==='live-sand-dollar')dir.y=.75;
   if(id==='sand-dollar')dir.y=4;
-  if(['scarlet-scuttle','petal-mite','milk-star','pink-thread'].includes(id))dir.set(.6,1.64,1);
-  if(id==='milk-star')dir.set(1,3.2,.26);
+  if(['petal-mite','milk-star','pink-thread'].includes(id))dir.set(.6,1.64,1);
+  if(id==='milk-star')dir.set(.95,1.46,.48);
   if(id==='violet-lookout'||id==='mudbean')dir.set(1,.29,.32);
-  if(id==='hobbleshell')dir.set(.04,.21,1);
+  if(id==='hobbleshell')dir.set(.05,.255,1);
   if(id==='checker-curl')dir.set(.18,.15,1);
+  if(id==='petal-mite')dir.set(.59,.447,1);
   if(id==='blue-veilfin')dir.set(.29,1.28,.82);
+  if(['petal-mite','pink-thread','violet-lookout'].includes(id)){
+   dir.x=-dir.x;dir.z=-dir.z;
+  }
   const center=box.getCenter(new Vector3()),size=box.getSize(new Vector3());
-  const height=Math.max(size.y,size.x*.75,size.z*.72)*margin*(id==='portuguese-man-o-war'?1.04:id==='spiders'?1.19:['scarlet-scuttle','petal-mite','milk-star'].includes(id)?1.31:1);
-  const distance=Math.max(sites.has(id)?(id==='spionid'?.19:id==='epiphytes'?.82:['sand-dollar','shell-calc','sea-star'].includes(id)?1.65:Math.min(1.45,Math.max(.42,-center.y*.82))):plants.has(id)?2.25:id==='tiger-beetle'?2.52:1.72,(sites.has(id)?1.32:1.9)*height);
+  const height=Math.max(size.y,size.x*.75,size.z*.72)*margin*(id==='portuguese-man-o-war'?1.04:id==='spiders'?1.19:['petal-mite','milk-star'].includes(id)?1.31:1);
+  const distance=Math.max(allowProps&&animals.has(id)?.28:sites.has(id)?(id==='spionid'?.19:id==='epiphytes'?.82:['sand-dollar','shell-calc','sea-star'].includes(id)?1.65:Math.min(1.45,Math.max(.42,-center.y*.82))):plants.has(id)?2.25:id==='tiger-beetle'?2.52:1.72,(sites.has(id)?1.32:1.9)*height);
 
   if(id==='epiphytes')center.y+=.088;
   controls.target.copy(center);
@@ -208,7 +230,7 @@ export async function openField(){
   camera.updateProjectionMatrix();
   controls.update();
   camera.updateMatrixWorld(true);
-  view.headlamp=!['coquina-clam','sargassum-wrack','spionid'].includes(id);
+  view.headlamp=!['petal-mite','pink-thread','violet-lookout','coquina-clam','sargassum-wrack','spionid'].includes(id);
   draw.call(view);
   // The swash can move a shell completely out of a macro frame.
   if(id==='sand-dollar'||id==='shell-calc'||id==='sea-star'||id==='ribbed-valve'){

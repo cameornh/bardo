@@ -1,3 +1,4 @@
+import {pebbleSite} from './sketch-fauna/shingle.js';
 import {bladeVertexGLSL,bladeFragmentGLSL} from './seagrass-blades.js';
 import {bladeCover} from './coastal-bed-life.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
@@ -1712,19 +1713,47 @@ function stoneSeat(e,side){
  }
 }
 
+// Tiny residents need a clear strip of bark, not just the top of one
+// ellipsoid. At a fork a second limb can cover the whole walking surface.
+function barkTrack(tile,g,i,land,animal){
+ const support=perchSurface(tile.ellipsoids[i]);
+ if(!support)return;
+ const [x,,z,xx,zz,xz]=support.shape;
+ const theta=.5*Math.atan2(2*xz,xx-zz);
+ const radius=Math.sqrt((xx+zz+Math.hypot(xx-zz,2*xz))*.5);
+ const dx=radius*Math.cos(theta),dz=radius*Math.sin(theta);
+ const neighbors=g.indices.filter(j=>j!==i&&tile.ellipsoids[j].maxRange>=0)
+  .map(j=>perchSurface(tile.ellipsoids[j])).filter(Boolean);
+ const step=.1;
+ let run=0,best=0,end=0;
+ for(let j=-10;j<=10;j++){
+  const px=x+j*step*dx,pz=z+j*step*dz,y=support.height(px,pz);
+  if(y>land.height(px,pz)+.011&&y>land.climate.seaLevelOffset+.013&&
+     neighbors.every(p=>p.height(px,pz)<y-.004))run++;
+  else run=0;
+  if(run>best){best=run;end=j;}
+ }
+ if((best-1)*step*radius<animal.len*1.4)return;
+ const center=step*(end-.5*(best-1)),span=Math.min(.27/radius,step*(best-1)*.42);
+ return {center,span};
+}
+
 export function chooseCoastalSupport(tile,a,land){
  const gull=a.speciesId==='laughing-gull',crab=a.speciesId==='ghost-crab';
+ const timber=a.speciesId==='pink-thread'||a.speciesId==='petal-mite';
  const x=a.roostX??a.burrowX??a.perchX,z=a.roostZ??a.burrowZ??a.perchZ;
- let best=null,score=gull?14:crab?4:a.speciesId==='dragonlet'?1.4:8;
+ let best=null,score=gull?14:crab?4:a.speciesId==='dragonlet'?1.4:timber?14:8;
  for(const g of tile.groups??[]){
   const it=tile.items[g.itemIndices[0]];
-  if(!it||!['driftwood','coquina-rock'].includes(it.materialId))continue;
+  if(!it||!['driftwood','coquina-rock'].includes(it.materialId)||timber&&it.materialId!=='driftwood')continue;
   for(const i of g.indices){
    const e=tile.ellipsoids[i],radius=Math.hypot(e.bx,e.by,e.bz);
-   if(e.maxRange<0||radius<(gull?.048:crab?.025:a.speciesId==='violet-lookout'?.022:.006)||Math.abs(e.ay)>.60*Math.hypot(e.ax,e.az))continue;
+   if(e.maxRange<0||radius<(timber?.012:gull?.048:crab?.025:a.speciesId==='violet-lookout'?.022:.006)||Math.abs(e.ay)>.60*Math.hypot(e.ax,e.az))continue;
    const p=perchTop(e),d=Math.hypot(p.x-x,p.z-z);
    if(d>=score||p.y<Math.max(land.height(p.x,p.z)+.015,(land.climate?.seaLevelOffset??0)+.04))continue;
-   best={...p,i,radius,material:it.materialId};score=d;
+   const track=timber?barkTrack(tile,g,i,land,a):null;
+   if(timber&&!track)continue;
+   best={...p,i,radius,material:it.materialId,...(track?{track}:{})};score=d;
   }
  }
  return best;
@@ -2111,7 +2140,7 @@ export class CoastalPropsView {
  }
 
  assignSupport(a,land,sectorCache){
-  if(!['laughing-gull','ghost-crab','dragonlet','violet-lookout'].includes(a.speciesId))return;
+  if(!['laughing-gull','ghost-crab','dragonlet','violet-lookout','pink-thread','petal-mite'].includes(a.speciesId))return;
   const x=a.roostX??a.burrowX??a.perchX,z=a.roostZ??a.burrowZ??a.perchZ;
   if(!Number.isFinite(x+z))return;
   const tx=Math.floor(x/REED_TILE),tz=Math.floor(z/REED_TILE),key=tx+','+tz;
@@ -2129,6 +2158,7 @@ export class CoastalPropsView {
    const original=tile.ellipsoids[p.i];
    const surface=a.speciesId==='dragonlet'?perchTop(original):perchSurface(original)?.shape;
    a.perch={...p,tileKey:key,surface};
+   if(a.speciesId==='violet-lookout')a.pebbleSite=pebbleSite(tile,key,p,land);
    this.bindPerch(a,original);
    if(a.speciesId==='dragonlet'){
     a.perchX=p.x;a.perchZ=p.z;a.perchY=p.y+.008;

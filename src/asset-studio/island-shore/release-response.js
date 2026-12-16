@@ -6,7 +6,7 @@ const birds=new Set(['sanderling','laughing-gull','royal-tern','wilsons-plover',
 const fliers=new Set(['kelp-fly','sand-gnat','dragonlet']);
 const burrowers=new Set(['mole-crab','coquina-clam']);
 const speeds={
- 'violet-lookout':1.2,hobbleshell:.16,'scarlet-scuttle':.28,'petal-mite':.15,mudbean:.31,
+ 'violet-lookout':1.2,hobbleshell:.16,'petal-mite':.15,mudbean:.31,
  'checker-curl':.61,'blue-veilfin':2.35,'pink-thread':.044,'milk-star':.12,
  'ghost-crab':1.45,'fiddler-crab':.33,'hermit-crab':.12,'marsh-periwinkle':.005,
  'mole-crab':.14,'coquina-clam':.024,'bay-scallop':.38,'grass-shrimp':.41,
@@ -23,7 +23,10 @@ export function startEscape(a,angle,handler,scale=1){
   const dx=a.x-handler.x,dz=a.z-handler.z;
   if(Math.hypot(dx,dz)>.08)angle=Math.atan2(dz,dx);
  }
- if(a.speciesId==='violet-lookout'){a.onPerch=false;a.jumping=false;a.landAt=0;}
+ if(a.speciesId==='violet-lookout'){
+  a.onPerch=false;a.jumping=false;a.landAt=0;a.haulId=null;a.fetchIndex=null;
+ }
+ if(a.speciesId==='petal-mite'||a.speciesId==='pink-thread')a.onPerch=false;
  if(a.swimY!=null)a.swimY=a.y;
  const id=a.speciesId,bird=birds.has(id),fly=bird&&!flightless(a)||fliers.has(id);
  const length=bodyLength(a)*(a.sizeScale??1);
@@ -31,7 +34,7 @@ export function startEscape(a,angle,handler,scale=1){
   speeds[id]??clamp(length*5.8,.36,3.8);
  const duration=scale*(bird?3.2:burrowers.has(id)||id==='marsh-periwinkle'?2.8:1.65+.55*Math.min(length,1));
  const x=Math.cos(angle),z=Math.sin(angle);
- a.releaseAlarm={x,z,speed,fly,bird,duration,left:duration,swim:aquaticSpecies.has(id)||id==='brief-squid'};
+ a.releaseAlarm={x,z,speed,fly,bird,duration,left:duration,swim:(aquaticSpecies.has(id)&&!a.ashore)||id==='brief-squid'};
  Object.assign(a,{fear:1,alertStage:2,alertTimer:duration,panicTimer:duration,threatX:a.x-.2*x,threatZ:a.z-.2*z,
   escapeX:x,escapeZ:z,vx:x*speed,vz:z*speed,vy:0,prevSimX:a.x,prevSimY:a.y,prevSimZ:a.z,
   state:fly?'flushing':'escaping',stateLabel:fly?'taking flight':'fleeing',feedTimer:0});

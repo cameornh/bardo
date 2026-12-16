@@ -1,5 +1,5 @@
 import {sketchById,seedSketches} from './sketch-fauna/residents.js';
-import {lookoutSeat,mountLookout} from './sketch-fauna/behavior.js';
+import {lookoutSeat,mountLookout,timberWalk} from './sketch-fauna/behavior.js';
 import {drawSketch} from './sketch-fauna/forms.js';
 import {collectHand} from './island-shore/animal-contact.js';
 import {moundHeight} from './island-shore/support.js';
@@ -1008,6 +1008,7 @@ export class CoastalFaunaSim {
     a.growth=1;a.sizeScale=1;
    }
    this.assignSupport?.(a,land,habitatTiles);
+   if((sp==='petal-mite'||sp==='pink-thread')&&a.perch)timberWalk(a,0,land,seaLevel,false);
    if(sp==='violet-lookout'){
     const p=lookoutSeat(a);
     if(p)mountLookout(a,p,land);
@@ -2187,6 +2188,11 @@ export class CoastalFaunaSim {
      child.y=Math.max(child.bedY+.5*child.height*child.sizeScale,child.y);
      child.handMemory=child.attention=child.releaseAlarm=child.perch=null;
      child.onPerch=child.jumping=false;child.landAt=child.fleeUntil=0;
+     child.pebbleSite=child.haulId=child.fetchIndex=child.placedStone=null;
+     if(parent.perch){
+      child.perch={...parent.perch};child.seatSide=-parent.seatSide;
+      child.pebbleSite=parent.pebbleSite;
+     }
     }
     initAgentDrives(child);
     child.lifeStage = 'juvenile';
@@ -2691,7 +2697,14 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
   const detailMid = !cameraPos || dist < 24;
 
   if(sketchById.has(a.speciesId)){
+   const begin=out.length;
    drawSketch(a,dimensions.len,dens,detailFull,detailMid,out,pushEllipsoid,pushSegment);
+   // Fine setae and toes need the small-covariance path, even on adults.
+   for(let i=begin;i<out.length;i++){
+    if(dimensions.len<.15)out[i].micro=true;
+    // A perch already contributed the wood or rock's display offset.
+    if(a.onPerch)out[i].bedAligned=true;
+   }
    return;
   }
   if(a.speciesId==='diamondback-terrapin'){

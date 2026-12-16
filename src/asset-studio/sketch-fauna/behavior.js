@@ -1,5 +1,7 @@
+import {gatherTarget} from './shingle.js';
 import {sketchById} from './residents.js';
 
+const {sin,cos}=Math;
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const angle=(x,z)=>Math.atan2(z,x);
 function turn(a,heading,step){
@@ -107,6 +109,93 @@ function eat(a,s,ctx,prey,consume){
  }
 }
 
+// Follow the principal axis of a real driftwood segment and sample its
+// curved top. A carried animal released elsewhere must crawl back first.
+export function timberWalk(a,dt,land,seaLevel,fleeing){
+ const p=a.perch?.read?.();
+ if(!p?.shape||p.y<seaLevel+.009||dt&&!a.onPerch&&Math.hypot(p.x-a.x,p.z-a.z)>.038){
+  a.onPerch=false;return false;
+ }
+ const [,,,xx,zz,xz]=p.shape;
+ const theta=.5*Math.atan2(2*xz,xx-zz);
+ const radius=Math.sqrt((xx+zz+Math.hypot(xx-zz,2*xz))*.5);
+ const track=a.perch.track;
+ const extent=track?track.span*radius:Math.min(.28,.79*radius);
+ const worm=a.speciesId==='pink-thread';
+ a.grainRun??=a.id*.731;
+ const speed=worm?.016:.048;
+ a.grainRun+=dt*speed*(fleeing?3:1)/Math.max(.022,extent);
+ const u=extent*(.35*sin(a.grainRun)+.47*(worm?1:-1)+.12*a.seatSide);
+ const cx=track?p.shape[0]+track.center*radius*cos(theta):p.x;
+ const cz=track?p.shape[2]+track.center*radius*sin(theta):p.z;
+ const x=cx+u*cos(theta),z=cz+u*sin(theta);
+ const bed=land.height(x,z),top=p.height(x,z);
+ if(!Number.isFinite(top)||top<Math.max(bed,seaLevel)||dt&&a.onPerch&&Math.hypot(x-a.x,z-a.z)>.12){
+  a.onPerch=false;return false;
+ }
+ a.onPerch=true;a.homeX=p.x;a.homeZ=p.z;
+ a.vx=dt?(x-a.x)/dt:0;a.vz=dt?(z-a.z)/dt:0;
+ a.vy=0;a.speed=Math.hypot(a.vx,a.vz);a.x=x;a.z=z;a.bedY=bed;
+ a.y=top+a.height*a.sizeScale*(fleeing?.18:.48);
+ const heading=theta+(cos(a.grainRun)<0?Math.PI:0);
+ if(dt)turn(a,heading,dt*8);else a.yaw=heading;
+ a.gait+=dt*(fleeing?19:8);
+ a.state=fleeing?'hiding':'foraging';
+ a.stateLabel=fleeing?'sheltering in driftwood':'searching the grain of driftwood';
+ return true;
+}
+
+// Short, staggered runs of alternating takeoffs with a planted pause.
+// Some individuals also shuffle, particularly just after pausing.
+function skip(a,dt,fleeing,retreat){
+ if(retreat){
+  a.stepPhase=a.shellRoll=a.hopHeight=a.burstTime=0;
+  return 0;
+ }
+ const seconds=.254+.024*sin(a.id);
+ const steps=fleeing?6:3+(a.id%3);
+ const duration=steps*seconds;
+ const rest=fleeing?.22:1.04+.42*cos(a.id);
+ a.burstTime=((a.burstTime??(.14*a.id)) +dt*(fleeing?1.19:1))%(duration+rest);
+ const u=a.burstTime/seconds;
+ if(u>=steps){
+  a.stepPhase=a.shellRoll=a.hopHeight=0;
+  return 0;
+ }
+ const shuffle=!fleeing&&(a.shellSeed??a.id)%5===2;
+ const q=u%1,air=clamp((q-.09)/.78,0,1);
+ const flight=seconds*.78/(fleeing?1.19:1);
+ a.stepPhase=u*Math.PI;
+ a.shellRoll=(shuffle?.09:.229)*cos(a.stepPhase);
+ a.hopHeight=shuffle?.004*sin(Math.PI*q):4.905*flight*flight*air*(1-air);
+ return (shuffle?.8:1.94)*(.26+1.24*sin(Math.PI*q));
+}
+
+// A foray ends at the local waterline even if tide or sculpting moves it.
+// Time above water is bounded, and a startled crawler heads back to sea.
+function tideTrip(a,ctx,fleeing,prey){
+ const {seaLevel,time}=ctx,h=.5*a.height*a.sizeScale;
+ const depth=seaLevel-a.bedY;
+ const cycle=(time+a.id*5.23)%39;
+ a.ashore=depth<=0;
+ a.tripAt??=time+8+(a.id%6)*5;
+ if(a.ashore&&a.shoreUntil==null)a.shoreUntil=time+5.4;
+ if(fleeing||time>(a.turnBack??Infinity)||time>=(a.shoreUntil??Infinity)||depth<-.082){
+  a.outward=false;a.inward=true;
+ }
+ if(a.inward&&depth>h*3.1){
+  a.inward=false;a.turnBack=a.shoreUntil=null;a.tripAt=time+38+7*(a.id%5);
+ }
+ if(!a.inward&&!fleeing&&!prey&&time>=a.tripAt&&a.shoreX!=null&&!a.outward){
+  a.outward=true;a.turnBack=time+135;
+ }
+ const target=a.inward?{x:a.homeX,z:a.homeZ}:a.outward?{x:a.shoreX,z:a.shoreZ}:null;
+ const resting=!target&&!prey&&!fleeing&&cycle<6;
+ a.grounded=depth<2.7*h||(!target&&!prey&&!fleeing&&cycle<16);
+ a.footPace=resting?0:a.grounded?.52:1;
+ return target;
+}
+
 export function stepSketch(a,dt,ctx,placed,consume){
  if(!dt)return;
  const s=sketchById.get(a.speciesId),{time,land,seaLevel,stimuli}=ctx;
@@ -129,20 +218,31 @@ export function stepSketch(a,dt,ctx,placed,consume){
  const hungry=!placed&&ctx.ecology&&a.feedTimer<=0&&a.satiation<(hunter?.25:.73)&&time>=(a.digestUntil??0);
  // Leave the lookout to feed, then return after a short spell on the sand.
  const forage=hungry&&!fleeing&&looking==null;
- if(watch&&hop(a,perch,dt,ctx,fleeing?a.fleeHeading:null,looking,forage))return;
+ const timber=s.id==='petal-mite'||s.id==='pink-thread';
+ if(timber&&timberWalk(a,dt,land,seaLevel,fleeing)){
+  if(forage)eat(a,s,ctx,null,consume);
+  return;
+ }
  const prey=forage&&hunter?closestMeal(a,s,ctx):null;
+ // Take a reachable mite before leaving a log. Once on the sand a
+ // grazer high up the timber is no longer within the skipper's reach.
+ if(watch&&prey&&Math.hypot(a.x-prey.x,a.y-prey.y,a.z-prey.z)<.64*a.len+.014){
+  eat(a,s,ctx,prey,consume);return;
+ }
+ const gravel=watch?gatherTarget(a,perch,ctx,placed||forage||fleeing):null;
+ if(watch&&hop(a,perch,dt,ctx,fleeing?a.fleeHeading:null,looking,forage||gravel))return;
  const returnHome=watch&&perch&&time>=(a.nextPerch??0)&&!prey&&!forage;
  const range=s.swims?1.8:watch?.82:shell?1.14:.24;
- const target=prey??(returnHome?perch:null);
+ const trip=s.amphibious?tideTrip(a,ctx,fleeing,prey):null;
+ const target=gravel??trip??prey??(returnHome?perch:timber&&!fleeing?a.perch?.read?.():null);
  const dx=(target?.x??a.homeX+range*Math.sin(.23*time+a.id))-a.x;
  const dz=(target?.z??a.homeZ+range*Math.cos(.31*time+2*a.id))-a.z;
- const heading=fleeing?a.fleeHeading:angle(dx,dz);
- const sideways=s.id==='scarlet-scuttle'?Math.PI*.5:0;
- turn(a,heading-sideways,dt*(shell?2.2:fleeing?18:7));
+ const heading=fleeing&&!(s.amphibious&&a.grounded&&trip)?a.fleeHeading:angle(dx,dz);
+ if(a.footPace!==0)turn(a,heading,dt*(shell?2.2:fleeing?18:7));
  const stride=fleeing?(shell?1.38:s.swims?3.4:watch?4.6:2.65):1;
  let speed=Math.min(s.pace*stride,fleeing?Infinity:Math.hypot(dx,dz)/dt);
- a.gait+=dt*stride*(shell?4.3:s.swims?4.8:12);
- if(shell)speed*=.17+1.28*Math.max(0,Math.sin(2*a.gait))*(1+.36*Math.sin(a.gait));
+ if(s.amphibious)speed*=a.footPace;
+ a.gait+=dt*stride*(a.grounded?(a.footPace?9:.24):s.swims?4.8:12);
  if(s.id==='milk-star'){
   speed*=Math.max(0,Math.sin(a.gait)-.56)*6;
   a.yaw+=dt*9*Math.sin(3.8*a.gait);
@@ -150,26 +250,33 @@ export function stepSketch(a,dt,ctx,placed,consume){
  if(s.id==='pink-thread')speed*=.92+.78*Math.cos(a.gait);
  // Tuck the feet away for the first half second, or while approached.
  const retreat=shell&&fleeing&&a.fleeUntil-time>2;
- if(retreat)speed=0;
+ if(shell)speed*=skip(a,dt,fleeing,retreat);
  a.retracted=retreat;a.speed=speed;
- a.vx=speed*Math.cos(a.yaw+sideways);a.vz=speed*Math.sin(a.yaw+sideways);
+ a.vx=speed*Math.cos(a.yaw);a.vz=speed*Math.sin(a.yaw);
  const x=a.x+a.vx*dt,z=a.z+a.vz*dt;
  const bed=land.height(x,z),depth=seaLevel-bed;
  const h=.5*a.height*a.sizeScale;
  const wetLimit=s.id==='milk-star'?.36:watch?.11:.08;
- const unsuitable=s.swims?depth<2.3*h:depth>wetLimit;
+ const unsuitable=s.amphibious?depth<-.088:s.swims?depth<2.3*h:depth>wetLimit;
  if(unsuitable&&bed*(s.swims?1:-1)>=(a.bedY??bed)*(s.swims?1:-1)){
-  a.vx=a.vz=a.speed=0;a.yaw=angle(a.homeX-a.x,a.homeZ-a.z)-sideways;
+  a.vx=a.vz=a.speed=0;a.yaw=angle(a.homeX-a.x,a.homeZ-a.z);
  }else{a.x=x;a.z=z;a.bedY=bed;}
- a.y=a.bedY+h;
- if(s.swims){
+ a.y=a.bedY+h+(shell?a.hopHeight:0);
+ if(s.amphibious){
+  a.ashore=seaLevel<=a.bedY;
+  if(a.grounded)a.swimY=a.y;
+ }
+ if(s.swims&&!a.grounded){
   const top=(ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??seaLevel)-h;
   const cruise=prey?.y??a.bedY+(.52+.31*Math.sin(.64*time+a.id))*(s.id==='checker-curl'?.19:.83);
   a.y=clamp((a.swimY??cruise)+(cruise-(a.swimY??cruise))*Math.min(1,dt*3),a.y,Math.max(a.y,top));
   a.swimY=a.y;
  }
- a.state=retreat?'shell-retracted':fleeing?s.swims?'jetting away':'scurrying away':
-  prey?'stalking':returnHome?'returning to perch':shell?'hobbling':s.swims?'swimming':'foraging';
+ a.state=retreat?'shell-retracted':fleeing?s.swims&&!a.grounded?'jetting away':'scurrying away':
+  gravel?a.haulId?'carrying a pebble':'collecting pebbles':
+  a.grounded?!a.footPace?'resting':a.ashore?'crawling on shore':'walking on the seabed':
+  prey?'stalking':returnHome?'returning to perch':shell?!speed?'resting':(a.shellSeed??a.id)%5===2?'hobbling':'skipping':
+  s.swims?'swimming':'foraging';
  a.stateLabel=a.state;
  if(forage&&(!s.swims||seaLevel>a.y))eat(a,s,ctx,prey,consume);
 }

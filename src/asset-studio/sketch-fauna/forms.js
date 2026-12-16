@@ -1,17 +1,17 @@
+import {shellSurface} from './shell.js';
 import {sketchById} from './residents.js';
 
-const ink=[.009,.005,.018],white=[1,.98,.94],chalk=[.91,.84,.71],pearl=[.98,.915,.83],
- coral=[.93,.205,.4],plum=[.29,.057,.245],lilac=[.63,.319,.92],apricot=[1,.255,.025];
+const ink=[.012,.009,.012],white=[.87,.81,.705],chalk=[.695,.609,.489],pearl=[.81,.743,.632],
+ coral=[.472,.217,.237],apricot=[.569,.281,.097],tau=2*Math.PI;
 const {cos,sin,PI}=Math;
 const tint=(color,k)=>color.map(c=>Math.min(1,c*k));
 
 // All sculpt coordinates are in body lengths, forward/up/side. Articulate
 // around the physical centre. LOD changes only the emitted covariances.
 export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment){
- const id=a.speciesId,spec=sketchById.get(id),water=spec.swims?1:0;
- const F=cos(a.yaw),Z=sin(a.yaw),C=a.color;
+ const id=a.speciesId,spec=sketchById.get(id),water=spec.swims&&!a.ashore?1:0;
+ const F=cos(a.yaw),Z=sin(a.yaw),C=spec.color;
  const struggling=a.carried||a.releaseAlarm,t=struggling?2.5*a.phase:a.gait,move=struggling?1:Math.min(1,(a.speed??0)/spec.pace);
- const sway=id==='hobbleshell'?.168*move*sin(t):0;
  const X=a.x,Y=a.y+(a.onPerch?a.perch?.displayOffset?.()??0:0),W=a.z;
  const pose=([f,h,s])=>[X+L*(F*f-Z*s),Y+L*h,W+L*(Z*f+F*s)];
  function oval(f,h,s,x,y,z,color,angle=0,rough=.48){
@@ -23,139 +23,145 @@ export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment){
   segment(out,...pose(p),...pose(q),L*r,...color,density,.11,water,flat);
  }
  function eye(f,h,s,r){
-  oval(f,h,s,r,r*1.06,r,ink,0,.085);
-  if(detail)oval(f+.58*r,h+.52*r,s+.49*r*Math.sign(s),.22*r,.22*r,.22*r,white,0,.1);
+  oval(f,h,s,r,r*1.06,r,ink,0,.38);
  }
  function ribbon(points,r,color,tip=.6){
   for(let i=1;i<points.length;i++)line(points[i-1],points[i],r*(1+(tip-1)*(i-1)/Math.max(1,points.length-2)),color);
  }
  const shape={oval,line,eye,ribbon,C,t,move,detail,mid};
  if(id==='hobbleshell'){
-  shell(shape,a.shellForm,a.retracted,sway);return;
+  const fold=a.retracted,roll=fold?0:struggling?.27*sin(t):a.shellRoll??0;
+  const c=cos(roll),s=sin(roll),drop=fold?-.185:0;
+  const rot=([f,h,b])=>[F*f-Z*(h*s+b*c),h*c-b*s,Z*f+F*(h*s+b*c)];
+  for(const row of shellSurface(a.shellForm??0,a.shellSeed??a.id,detail?2:mid?1:0)){
+   const [x,y,z]=rot(row.p),axis=rot(row.a),side=rot(row.b);
+   const lobe=ellipsoid(out,X+L*x,Y+L*(y+drop),W+L*z,axis[0]*L,axis[1]*L,axis[2]*L,
+    side[0]*L,side[1]*L,side[2]*L,row.thickness/Math.hypot(...side),...row.color,density,.08,water,.82);
+   if(lobe&&row.normal)[lobe.nx,lobe.ny,lobe.nz]=rot(row.normal);
+  }
+  if(!fold)for(const side of [-1,1]){
+   const cycle=struggling?t:a.stepPhase??0,k=side*sin(cycle);
+   const x=.115*k+.014,h=-.428+.121*Math.max(0,-side*cos(cycle))*(struggling?1:move);
+   ribbon([[-.056,-.103,.075*side],[-.019+.05*k,-.291,.094*side],[x,h,.118*side],[x+.072,h-.009,.127*side]],.028,ink,.77);
+  }
+  return;
  }
  if(id==='blue-veilfin'){veil(shape);return;}
- if(id==='checker-curl'){curl(shape);return;}
+ if(id==='checker-curl'){curl(shape,a.grounded);return;}
  if(id==='violet-lookout'){
-  const jump=a.jumping||struggling,look=a.onPerch?.025*sin(a.phase*.43):0;
-  const lean=jump?.27:move*.18;
-  oval(0,-.093,0,.213,.34,.237,C,-lean);
-  oval(.043+lean,.22+look,0,.263,.342,.257,tint(C,1.18),-lean);
-  oval(.158,-.09,0,.076,.228,.166,[.43,.177,.67],-lean);
+  // One long blunt profile. Keep feet, flanks and face the same slate tone.
+  const jump=a.jumping||struggling,lean=jump?.38:move*.26;
+  const body=(x,h,s)=>[x*cos(lean)+h*sin(lean),h*cos(lean)-x*sin(lean),s];
+  oval(...body(0,.064,0),.182,.486,.196,C,-lean);
   for(const side of [-1,1]){
-   eye(.258+lean,.265+look,side*.122,.056);
+   eye(...body(.158,.292,side*.08),.026);
    if(!mid)continue;
-   const k=side*move*sin(t),foot=.06+.198*k;
-   const h=-.56+Math.max(0,k)*.14+(jump?.16:0);
-   line([0,-.29,.112*side],[foot-.056,h,.16*side],.069,C);
-   oval(foot,h,.16*side,.124,.05,.075,plum);
-   const s=.235*side;
-   line([.018,.049,s],[-.06-.12*k,jump?.28:-.068+.05*k,s*1.72],.044,C);
-   if(detail)oval(.232+lean,.149+look,.157*side,.038,.025,.029,lilac);
+   const k=side*move*sin(t),f=.041+.219*k;
+   const h=-.623+.119*Math.max(0,k)+(jump?.15:0);
+   const hip=body(0,-.224,.073*side);
+   const knee=[f*.44+.047,-.443+.091*Math.max(0,k),.138*side];
+   ribbon([hip,knee,[f,h,.157*side],[f+.11,h-.008,.17*side]],.054,C,.59);
+   const palm=a.haulId?[.267,-.096,.066*side]:[-.047-.111*k,jump?.19:-.071+.035*k,.358*side];
+   ribbon([body(.007,.05,.144*side),[.015-.048*k,.011,.26*side],palm],.033,C,.68);
+   if(detail)for(let i=0;i<3;i++)line(palm,[palm[0]+.039-.027*i,palm[1]-.036,palm[2]+side*.026],.009,C);
   }
   return;
  }
  if(id==='pink-thread'){
-  // A head and two contracting segments, joined by a thin flexing waist.
-  const p=[];
-  for(let j=0;j<3;j++){
-   const u=j-1;
-   const q=[u*(.328+.044*sin(t)),j===2?.058+.052*cos(t):-.011,.07*sin(2.1*j+t)];
-   if(j)line(p[j-1],q,.073,tint(C,.88));
-   p.push(q);oval(...q,.161,j===2?.146:.104,.121,tint(C,.9+j*.08));
+  const n=detail?17:8,bend=.5+.5*cos(t);
+  let prev;
+  for(let i=0;i<=n;i++){
+   const u=i/n,arch=sin(PI*u);
+   const p=[(u-.5)*(.86-.235*bend),-.043+.176*bend*arch**2+.094*u**6,.084*sin(5*u+t)];
+   const r=.059+.026*arch+.039*u**9;
+   if(prev)line(prev,p,r,tint(C,.89+.068*cos(i*2.6)));
+   oval(...p,.061,r,r*.96,tint(C,1+.105*cos(i*2.6)));
+   if(detail&&i%2===0)for(const sign of [-1,1])
+    line([p[0],p[1]-.025,p[2]+sign*r*.73],[p[0]-.026,p[1]-.052,p[2]+sign*r*1.34],.004,chalk);
+   prev=p;
   }
-  if(mid)for(const side of [-1,1])eye(p[2][0]+.115,p[2][1]+.049,p[2][2]+side*.069,.031);
+  if(mid)for(const side of [-1,1])eye(prev[0]+.048,prev[1]+.046,prev[2]+side*.062,.016);
   return;
  }
  if(id==='milk-star'){
-  oval(0,-.033,0,.37,.157,.365,C);
+  oval(0,-.036,0,.32,.147,.314,C);
   for(let j=0;j<3;j++){
-   const f=cos(j*PI*2/3),s=sin(j*PI*2/3),u=-s*.165,v=f*.165;
-   oval(u,-.045,v,.204,.106,.204,pearl);
-   line([.171*f,-.035,.171*s],[.408*f,.092,.408*s],.118,chalk);
-   oval(.406*f,.107,.406*s,.124,.087,.124,white);
-   if(detail){
-    oval(.436*f,.153,.436*s,.079,.044,.079,[.62,.482,.346]);
-    oval(.449*f,.175,.449*s,.054,.026,.054,[.31,.204,.132]);
+   const a=j*tau/3,f=cos(a),s=sin(a);
+   const at=(r,h,b=0)=>[r*f-s*b,h,r*s+f*b];
+   oval(...at(-.29,-.058),.143,.091,.143,pearl);
+   line(at(.113,-.045),at(.386,.089),.128,C);
+   oval(...at(.369,.093),.114,.084,.114,chalk);
+   oval(...at(.392,.153),.078,.04,.078,[.355,.274,.18]);
+   if(!detail)continue;
+   for(let i=0;i<12;i++){
+    const q=tau*i/12;
+    oval(...at(.387+.089*cos(q),.155-.02*cos(q),.089*sin(q)),.032,.025,.032,pearl);
+    const b=.129*sin(q);
+    if(i>=3&&i<=9)line(at(.051,.107,b*.45),at(.30,.114,b*.81),.013,pearl);
+   }
+   for(let i=0;i<5;i++){
+    const q=a+PI+.33*(i-2);
+    line([.13*cos(q),.091,.13*sin(q)],[.394*cos(q),-.021,.394*sin(q)],.012,tint(chalk,.88+.034*i));
    }
   }
   return;
  }
- const bean=id==='mudbean',petal=id==='petal-mite';
- oval(0,-.003,0,bean?.203:.325,bean?.15:.215,bean?.36:.308,C);
+ if(id==='mudbean'){
+  oval(0,-.02,0,.205,.157,.374,C);
+  if(!mid)return;
+  for(const side of [-1,1]){
+   eye(.136,.114,side*.149,.044);
+   const wave=.093*sin(t*.55+side),u=side*(.478+wave);
+   ribbon([[0,-.035,side*.223],[.011,.051,side*.54],[.1,.319,u]],.061,C,.89);
+   line([.086,.225,u],[.12,.37+wave*.5,u-.081*side],.066,tint(C,1.13));
+   line([.102,.296,u],[.103,.429+wave*.5,u+.069*side],.035,tint(C,1.18));
+   for(let i=0;i<3;i++){
+    const f=.13-.122*i;
+    ribbon([[f,-.088,side*.162],[f,.008,side*(.319+.064*sin(i+1))],
+     [f*1.54+.068*move*sin(t+3*i+side),-.258,side*(.392+.044*sin(i))]],.034,C,.54);
+   }
+   if(detail)for(let i=0;i<13;i++){
+    const f=.135*cos(i*1.3),z=.26*side*sin(i*3.7)**2;
+    oval(f,-.02+.156*Math.sqrt(Math.max(0,1-(f/.205)**2-(z/.374)**2)),z,.019,.009,.024,tint(C,.61+.69*(i%2)));
+   }
+  }
+  return;
+ }
+ // Radiating guard hairs fall over a shorter undercoat. Keep the muzzle clear.
+ oval(-.068,-.012,0,.301,.203,.279,C);
+ oval(.178,.073,0,.171,.149,.185,C);
+ oval(.348,.115,0,.116,.061,.074,tint(C,.87),.21);
+ oval(.449,.14,0,.058,.052,.066,[.218,.081,.048]);
  if(!mid)return;
  for(const side of [-1,1]){
-  if(bean){
-   eye(.114,.127,side*.152,.065);
-   const wave=.102*sin(t*.55+side),u=side*(.474+wave);
-   ribbon([[0,-.018,side*.23],[.02,.08,side*.535],[.1,.311,u]],.076,C,.87);
-   for(const fork of [-1,1])line([.1,.292,u],[.11,.445+wave,u+.111*fork],.055,C);
-   line([0,-.093,side*.212],[side*.094*move*sin(t),-.239,side*.333],.058,C);
-   continue;
-  }
+  eye(.279,.131,.123*side,.043);
   for(let j=0;j<4;j++){
-   const f=.242-.156*j,stroke=sin(t+PI*j+side*1.5)*move;
-   const tip=[f*1.38+.07*stroke,-.189+.058*stroke,side*(.504-.025*Math.abs(1.5-j))];
-   const joint=[f*1.19,.013+.04*stroke,.336*side];
-   if(petal)line([f,.012,.177*side],tip,.098,[.98,.647+.039*j,.683],.71);
-   else {
-    line([f,-.044,side*.208],joint,.049,C);
-    line(joint,tip,.04,tint(C,.83));
-   }
+   const f=.186-.121*j,stroke=sin(t+PI*j+side*1.5)*move;
+   ribbon([[f,-.036,.132*side],[f,-.15,.269*side],[f*1.26+.039*stroke,-.228+.039*stroke,.311*side]],.026,C,.49);
   }
-  oval(.267,.073,side*.131,.139,.126,.123,C);
-  eye(.341,.158,side*.143,.063);
+ }
+ if(detail)for(let j=0;j<64;j++){
+  const z=.242*sin(j*2.397),x=.106*cos(j*3.697),h=.228-.094*(z/.249)**2;
+  line([x,h-.043,z*.69],[x-.183,h+.019*sin(j),z],.011,[.579,.414,.304]);
+ }
+ const n=detail?118:26;
+ for(let i=0;i<n;i++){
+  const q=.671+(tau-1.342)*(i+.5)/n,f=cos(q),s=sin(q);
+  const u=.5+.5*sin(i*82.71),r=.36+.067*u,b=.062*cos(i*37.7);
+  const hue=[.54+.17*u,.42+.169*u,.339+.151*u];
+  const root=[-.032+.164*f,.218+.044*f+.03*u,.073*s];
+  const arch=[-.088+.341*f,.094+.055*u+.019*f,.302*s];
+  const tip=[-.099+r*f+b,-.19+.083*u+.036*f,r*s];
+  const kink=[.56*arch[0]+.44*tip[0]+b*.28,.48*(arch[1]+tip[1]),.53*arch[2]+.56*tip[2]];
+  ribbon([root,arch,kink,tip],detail?.015+.008*u:.043,hue,.34);
+  if(detail){
+   line([arch[0],arch[1]-.041,arch[2]],[tip[0]+.051*f,tip[1]-.021,tip[2]+.048*s],.005,tint(hue,1.13));
+   if(i%2===0)line([-.036+.116*f,.211,.085*s],[arch[0]-.031,arch[1]+.048,arch[2]],.009,tint(hue,.86));
+  }
  }
 }
 
-function shell({oval,line,ribbon,C,t,move,detail,mid},form,hidden,sway){
- const n=hidden?-.147:.032*move*Math.abs(sin(t));
- const rock=(f,h,s)=>[f,h+n+s*sway,s-h*sway];
- const body=(f,h,s,x,y,z,c,r=0)=>oval(...rock(f,h,s),x,y,z,c,r,.75);
- if(!hidden)for(const side of [-1,1]){
-  const k=side*move*sin(t),x=.141*k,h=-.423+.095*Math.max(0,side*move*cos(t));
-  line([-.049,-.131,.102*side],[x,h,.131*side],.025,ink);
-  oval(x+.021,h,.131*side,.07,.027,.038,ink);
- }
- const branch=form===1||form===3;
- body(-.036,-.116,0,branch?.263:.308,.145,.211,tint(C,.79),.14);
- body(-.062,branch?-.036:.054,.018,branch?.218:.283,branch?.155:.241,.241,C,-.14);
- if(!mid)return;
- // Uneven accretion builds four distinct outlines around a hidden animal.
- if(!branch){
-  body(-.173,.132,0,.252,.28,.226,pearl,-.36);
-  if(form===0){
-   ribbon([[.015,.202,0],[.238,.304,-.036],[.331,.065,-.05],[.36,-.159,-.047],[.512,-.199,-.033]].map(p=>rock(...p)),.108,C,.59);
-   body(.505,-.174,-.036,.082,.057,.112,pearl,.31);
-  }else{
-   ribbon([[.084,-.075,0],[.242,-.126,.021],[.39,-.052,.026],[.483,.086,.017]].map(p=>rock(...p)),.128,C,.43);
-   line(rock(.23,-.087,.012),rock(.482,-.085,.023),.057,pearl);
-  }
-  if(detail)for(const side of [-1,1]){
-   let last;
-   for(let j=0;j<=19;j++){
-    const u=j/19,r=.248-.21*u,a=u*6.52+.5;
-    const p=rock(-.114+r*cos(a),.089+r*sin(a),side*(.249-1.77*r*r));
-    if(last)line(last,p,.018+.007*(1-u),tint(chalk,.64+.17*u));
-    last=p;
-   }
-  }
- }else{
-  const tips=form===1?[[.41,.21,.014],[.072,.41,-.06],[-.32,.257,.073],[-.427,-.039,-.084],[.28,-.063,.24]]:
-   [[.435,.414,-.066],[.053,.46,.048],[-.361,.367,-.021],[-.432,.048,.115],[.421,.037,.161]];
-  for(const [j,[x,h,z]] of tips.entries()){
-   const end=rock(x,h,z),knee=rock(.71*x-.026,h*.5,.62*z);
-   ribbon([rock(0,-.103,0),knee,end],form===1?.113:.086,j%2?pearl:C,.74);
-   if(form===3)line(knee,rock(x-.118,h*.94,z-.13),.055,C);
-   else body(x,h,z,.065,.079,.083,pearl,-.41*x);
-  }
- }
- if(detail&&!branch)for(let i=0;i<14;i++){
-  const a=2*PI*i/14,r=.212+.028*cos(7.42*i);
-  body(-.025+1.00*r*cos(a),-.146+.026*cos(a*3),.89*r*sin(a),.085,.052,.042,tint(C,.9+.09*cos(4*i)));
- }
-}
-
-function curl({oval,line,ribbon,eye,C,t,detail,mid}){
+function curl({oval,line,ribbon,eye,C,t,detail,mid,move},grounded){
  // The neck bends up into a pale hook. Stagger the colored scales around
  // its circumference so the pattern remains readable from below.
  oval(.078,.137,0,.235,.226,.207,C,-.38);
@@ -163,13 +169,17 @@ function curl({oval,line,ribbon,eye,C,t,detail,mid}){
  oval(.255,.092,0,.147,.158,.16,pearl);
  if(!mid)return;
  for(const side of [-1,1]){
-  oval(.306,.063,.113*side,.091,.085,.056,white);
-  eye(.347,.081,.145*side,.044);
+  oval(.306,.063,.113*side,.084,.076,.047,chalk);
+  eye(.347,.081,.145*side,.035);
  }
  for(let i=0;i<5;i++){
   const s=(i-2)*.052,f=-.238+.067*cos(3*i);
   const wave=.084*sin(1.4*t+1.51*i);
-  ribbon([[f,-.122,s],[f-.077,-.242,s*1.35],[f+wave-.12,-.37,s*1.55],[f+wave-.196,-.41+.032*i,s*1.84]],.04,i%2?coral:[.71,.147,.454],.44);
+  if(grounded){
+   const stride=move*sin(t+i*2.4);
+   const toe=.092+.235*cos(i*1.27)+.112*stride;
+   ribbon([[f,-.122,s],[f-.053,-.262,s*1.36],[(f+toe)*.5,-.338+.045*stride,s*2.38],[toe,-.36+.053*Math.max(0,stride),s*2.83]],.044,coral,.44);
+  }else ribbon([[f,-.122,s],[f-.077,-.242,s*1.35],[f+wave-.12,-.37,s*1.55],[f+wave-.196,-.41+.032*i,s*1.84]],.04,i%2?coral:[.376,.173,.201],.44);
  }
  if(!detail)return;
  for(let row=0;row<4;row++){
@@ -183,13 +193,13 @@ function curl({oval,line,ribbon,eye,C,t,detail,mid}){
 }
 
 function veil({oval,line,ribbon,eye,C,t,detail,mid}){
- const blue=[.037,.25,.64],pale=[.068,.443,.816],pink=[.64,.092,.382];
+ const blue=[.074,.155,.213],pale=[.164,.272,.31],pink=[.266,.132,.157];
  oval(-.093,0,0,.386,.157,.238,C,.045,.29);
  oval(-.287,-.015,0,.238,.105,.155,C);
  oval(.278,.011,0,.145,.116,.179,pink);
  if(!mid)return;
  for(const side of [-1,1]){
-  oval(.321,.037,side*.149,.063,.061,.042,[.94,.542,.773]);
+  oval(.321,.037,side*.149,.063,.061,.042,[.384,.268,.235]);
   eye(.338,.044,.179*side,.035);
   const n=detail?18:7;
   let prev;

@@ -199,6 +199,7 @@ export class SwashBodies{
   bodies.length=pairs.length=this.held.length=0;bins.clear();
   let steps=1,active=0,restRadius=0,maxSweep=0;
   for(const s of local.values()){
+   if(s.skipper&&!s.held)continue;
    if(s.gel||s.film)updateGel(s,dt);
    if(s.peeling&&(!s.held||Math.hypot(s.px-s.birthX,s.pz-s.birthZ,s.floor-s.peelFloor)>s.radius))s.peeling=false;
    const sweptHand=s.held&&rocks&&s.carrier;

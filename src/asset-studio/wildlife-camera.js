@@ -87,7 +87,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   if(a.alive===false||a.emerged===false||(a.visibility??1)*(a.presence??1)<.15)continue;
   if(squid && (!(a.presence>0) || cohort && a.visit!==cohort.visits || a.consumedVisit && a.consumedVisit===a.visit))continue;
   if(beetle && (a.lifeStage==='juvenile'||a.state==='burrowed'||land.height(a.x,a.z)<(sim.swaleLevel??0)+.025))continue;
-  const score=Math.hypot(a.x-origin.x,a.z-origin.z)+(beetle&&a.airborne?45:0)+(barrier&&a.natalSite?1e4:0)+(key==='violet-lookout'&&!a.onPerch?250:0);
+  const score=Math.hypot(a.x-origin.x,a.z-origin.z)+(beetle&&a.airborne?45:0)+(barrier&&a.natalSite?1e4:0)+((key==='violet-lookout'||key==='petal-mite'||key==='pink-thread')&&!a.onPerch?250:0);
   const rank=key==='hobbleshell'&&preferredForm!=null?(a.shellForm-preferredForm+4)%4:0;
   if(rank<formRank||(rank===formRank&&score<best)){formRank=rank;best=score;subject=a;}
  }
@@ -111,8 +111,9 @@ export function smallWildlifeSeat(sim,land,key,subject,displayBed){
   const ground=(sim.land??land).height(x,z);
   const cy=y+(subject.onPerch?(subject.perch?.displayOffset?.()??0):
    displayBedOffset(bed.height(x,z),ground,y-ground,.5*L));
-  const high=['pink-thread','milk-star','scarlet-scuttle','petal-mite','blue-veilfin'].includes(key);
-  const eye=Math.max(cy+d*(high?.93:sketch.swims?.16:.41),bed.height(ex,ez)+.04);
+  const high=['milk-star','blue-veilfin'].includes(key);
+  const timber=key==='pink-thread'||key==='petal-mite';
+  const eye=Math.max(cy+d*(timber?1.22:high?.93:sketch.swims?.16:.41),bed.height(ex,ez)+.04);
   return {sample:true,target:[x,cy,z],position:[ex,eye,ez],shellForm:subject.shellForm};
  }
  if(barrierTraits[key]){
