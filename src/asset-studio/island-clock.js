@@ -1,4 +1,4 @@
-import {moveGatheredStones} from './sketch-fauna/shingle.js';
+import {moveGatheredStones,establishCrescents} from './sketch-fauna/shingle.js';
 import {watchSculpts} from './island-shore/handling-memory.js';
 
 // Keep physics on its own elapsed-time clock. Bound recovery after a stall,
@@ -41,6 +41,7 @@ export function advanceIsland(physics,view,wind,seconds){
     fauna.advance(land,view.camera,wind,view.sea,dt,ecology,physics,weather);
    };
    if(clock.decisions)clock.decisions.enqueue(view,physics,wind,dt,local);else local();
+   establishCrescents(fauna?.sim,view.sea?.stones);
    moveGatheredStones(fauna?.sim,view.sea?.stones);
    clock.animalSteps-=steps;
   }

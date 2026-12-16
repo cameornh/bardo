@@ -1690,10 +1690,10 @@ export function perchSurface(e){
 // A worker evaluating both feet needs the same ellipsoid, including its tilt.
 export function unpackPerchSurface(shape){
  const [x,y,z,xx,zz,xz,det,slopeX,slopeZ,h,tx,ty,tz]=shape;
- return {shape,x:x+tx,y:y+ty,z:z+tz,height(px,pz){
+ return {shape,x:x+tx,y:y+ty,z:z+tz,height(px,pz,lower=false){
   const dx=px-x,dz=pz-z;
   const cap=propRadiusSquared-(zz*dx*dx-2*xz*dx*dz+xx*dz*dz)/det;
-  return cap<0?-Infinity:y+slopeX*dx+slopeZ*dz+h*Math.sqrt(cap);
+  return cap<0?-Infinity:y+slopeX*dx+slopeZ*dz+(lower?-h:h)*Math.sqrt(cap);
  }};
 }
 // The cut faces of a coquina block can be well below its Gaussian envelope.
@@ -2158,7 +2158,22 @@ export class CoastalPropsView {
    const original=tile.ellipsoids[p.i];
    const surface=a.speciesId==='dragonlet'?perchTop(original):perchSurface(original)?.shape;
    a.perch={...p,tileKey:key,surface};
-   if(a.speciesId==='violet-lookout')a.pebbleSite=pebbleSite(tile,key,p,land);
+   if(a.speciesId==='violet-lookout'){
+    a.pebbleSite=pebbleSite(tile,key,p,land);
+    // Retain the physical branch envelopes, including forks. The detailed
+    // grain strokes are cosmetic and must not make a new obstacle.
+    const wood=[];
+    for(const g of tile.groups){
+     if(tile.items[g.itemIndices[0]]?.materialId!=='driftwood')continue;
+     for(const i of g.indices){
+      const e=tile.ellipsoids[i];
+      if(e.maxRange<0||Math.hypot(e.bx,e.by,e.bz)<.011||Math.hypot(e.cx-p.x,e.cz-p.z)>5.7)continue;
+      const shape=perchSurface(e)?.shape;
+      if(shape)wood.push({i,shape});
+     }
+    }
+    a.perch.wood=wood;
+   }
    this.bindPerch(a,original);
    if(a.speciesId==='dragonlet'){
     a.perchX=p.x;a.perchZ=p.z;a.perchY=p.y+.008;
@@ -2176,6 +2191,13 @@ export class CoastalPropsView {
    if(!e)return fallback;
    if(a.speciesId==='violet-lookout'&&e.planes)return stoneSeat(e,a.seatSide);
    return dragonlet?perchTop(e):perchSurface(e);
+  };
+  if(p.wood?.length)p.readWood=()=>{
+   const tile=this.tiles.get(p.tileKey);
+   return p.wood.map(({i,shape})=>{
+    const e=tile?.ellipsoids[i];
+    return e?e.maxRange<0?null:perchSurface(e)?.shape:shape;
+   }).filter(Boolean);
   };
   p.displayOffset=()=>current()?.anchor?.shift??0;
  }
@@ -2716,7 +2738,8 @@ export class CoastalPropsView {
      const offBed=root.outcrop||root.timber||manual?.wood||manual?.onSand||manual?.held||manual&&!manual.sleeping&&!manual.supported;
      // The terrain triangles omit three-dimensional piles. Keep the actual
      // support while flying or resting above the terrain on packed sand.
-     const supported=wash?.rotation&&(wash.lift>0||sand?.shoreBed?.islands?.length&&reference>sand.height(wx,wz)+.01);
+     // A skipper and its load share the display bed, even during the lift.
+     const supported=wash?.rotation&&!wash.skipper&&(wash.lift>0||sand?.shoreBed?.islands?.length&&reference>sand.height(wx,wz)+.01);
      root.shift=offBed||supported?0:this.contact.height(wx,wz)-reference;
     }
     let offset=root.shift;

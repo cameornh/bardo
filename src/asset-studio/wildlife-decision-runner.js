@@ -138,7 +138,7 @@ export class DecisionRunner{
   const {seed,climate,material,props,coastVersion,barrierRunup}=this.definition;
   const habitat=createHabitat(seed,climate,material,props,coastVersion,barrierRunup);
   habitat.ripples=this.recentRipples;
-  const perches=sim.agents.filter(a=>a.perch).map(a=>[a.perch,a.perch.read]);
+  const perches=sim.agents.filter(a=>a.perch).map(a=>[a.perch,a.perch.read,a.perch.readWood]);
   const existingSectors=new Set(sim.sectorRecords.values());
   const existingPerches=new Set(perches.map(([perch])=>perch));
   const planting={assignSupport:sim.assignSupport,marshAssets:sim.marshAssets,marshCrowns:sim.marshCrowns};
@@ -150,7 +150,7 @@ export class DecisionRunner{
     this.stats.localTicks++;
    }
   }finally{
-   for(const [perch,read] of perches)perch.read=read;
+   for(const [perch,read,readWood] of perches){perch.read=read;if(readWood)perch.readWood=readWood;}
    sim.land=sim.stimuli.land=liveLand;sim.movingGrainNear=movingGrainNear;sim.marshStand=stand;
    Object.assign(sim,planting);
    for(const rec of sim.sectorRecords.values())if(!existingSectors.has(rec))rec.create=null;

@@ -118,11 +118,12 @@ export function bedloadPose(load,sea,land,sand,manual){
  const {ux,uz,length,thickness}=grain;
  const carried=manual?.swashHeld&&(manual.held||!manual.sleeping);
  const heightAt=(px,pz)=>bedloadHeight(land,sand,px,pz);
- const body=sea?.stones?.body(g);
+ const body=(sea?.stones??sea?.previewShingle)?.body(g);
  const travel=body?.travel??grainTravel(g,sea,land,sand,manual,true);
  const q=pose.rotation=body?.rotation;
  pose.revision=body?.revision;
  pose.lift=body?.lift??0;
+ pose.skipper=body?.skipper;
  if(!q&&!travel)return pose.identity();
  const rollFraction=grain.roll??Math.min(1,2.1*(thickness/length)**1.3);
  const angle=body?.angle??travel*rollFraction/(.5*Math.sqrt(length*thickness));

@@ -1,5 +1,8 @@
 import {sketchById,seedSketches} from './sketch-fauna/residents.js';
 import {lookoutSeat,mountLookout,timberWalk} from './sketch-fauna/behavior.js';
+import {establishCrescents} from './sketch-fauna/shingle.js';
+import {RollingStones} from './island-shore/stones.js';
+import {connectPose} from './fauna-joins.js';
 import {drawSketch} from './sketch-fauna/forms.js';
 import {collectHand} from './island-shore/animal-contact.js';
 import {moundHeight} from './island-shore/support.js';
@@ -900,7 +903,7 @@ export class CoastalFaunaSim {
   if (!land) return false;
   if (!this.loadedSectors.size && !this.archive.size && !this.carcasses.length) {
    this.spawn(land);
-   return true;
+   if(!this.sketchWildlife)return true;
   }
   const centerS = Math.floor(alongFromWorld(x, z) / FAUNA_SECTOR_M);
   const d = land.shoreDistance(x, z);
@@ -1014,6 +1017,7 @@ export class CoastalFaunaSim {
     if(p)mountLookout(a,p,land);
    }
    this._initAgentRig(a, land);
+   if(this.joinAnimals&&a.bipedRig)a.bipedRig.walkTurns=true;
    if (sp === 'sanderling' || sp === 'laughing-gull' || sp === 'royal-tern') {
     const breeding = a.brood && broodStage(a.brood,land.climate?.dayOfYear??155).phase==='eggs';
     if (a.cyber?.activeDrive === 'rest') {
@@ -1115,8 +1119,8 @@ export class CoastalFaunaSim {
   const exchangeRng=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1));
   const finishSector=()=>{
    if(land.barrierRunup)barrierResidents(land,worldAtShore,band,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+7229)),pushAgent);
-   if(this.sketchWildlife&&band==='gulf')seedSketches(land,worldAtShore,aMid,sectorIdx,
-    makeRng(sectorHash(this.seed,land.seed,sectorIdx,23741)),pushAgent);
+   if(this.sketchWildlife)seedSketches(land,worldAtShore,aMid,sectorIdx,
+    makeRng(sectorHash(this.seed,land.seed,sectorIdx,band==='bay'?23843:23741)),pushAgent,band==='bay');
    this.sectorRecords.get(secKey).creation={traits:rng.cursor,sex:crabSex.cursor,exchange:exchangeRng.cursor,seaLevel,editedBed:!!land._sandTerrainRef};
    openSector(this,secKey,habitat,pushAgent,exchangeRng);
   };
@@ -2188,7 +2192,7 @@ export class CoastalFaunaSim {
      child.y=Math.max(child.bedY+.5*child.height*child.sizeScale,child.y);
      child.handMemory=child.attention=child.releaseAlarm=child.perch=null;
      child.onPerch=child.jumping=false;child.landAt=child.fleeUntil=0;
-     child.pebbleSite=child.haulId=child.fetchIndex=child.placedStone=null;
+     child.pebbleSite=child.haulId=child.fetchIndex=child.placedStone=child.probe=null;
      if(parent.perch){
       child.perch={...parent.perch};child.seatSide=-parent.seatSide;
       child.pebbleSite=parent.pebbleSite;
@@ -2650,7 +2654,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if (vis <= 0.03 || fade <= 0.03) continue;
   const sc = rawA.sizeScale ?? 1;
   const lag=sim.poseLag;
-  const interpolate=lag>0 && rawA.prevSimX!=null && !rawA.carried &&
+  const interpolate=lag>0 && rawA.prevSimX!=null && !rawA.carried && !rawA.haulId && !rawA.probe &&
    (rawA.x-rawA.prevSimX)**2+(rawA.y-rawA.prevSimY)**2+(rawA.z-rawA.prevSimZ)**2<1;
   const a=rawA;
   const dimensions = (sc !== 1 && rawA.speciesId !== 'sand-gnat')
@@ -2670,6 +2674,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const sourceDistance=focalPixels?dist*150/(focalPixels*size):dist/detailDistance;
   if(rawA.fishSpine)resolveFishSpine(rawA.fishSpine);
   drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact,dimensions,calls);
+  if(sim.joinAnimals&&sourceDistance<3.8)connectPose(out,first,dimensions.len);
   let position=a;
   if(interpolate){
    const x=(rawA.prevSimX-a.x)*lag,y=(rawA.prevSimY-a.y)*lag,z=(rawA.prevSimZ-a.z)*lag;
@@ -2698,7 +2703,15 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
 
   if(sketchById.has(a.speciesId)){
    const begin=out.length;
-   drawSketch(a,dimensions.len,dens,detailFull,detailMid,out,pushEllipsoid,pushSegment);
+   // At a few pixels across the covariance of the entire animal fits
+   // in one stroke. Avoid baking a whole shell for a distant speck.
+   if(dist>26){
+    const c=a.color;
+    pushEllipsoid(out,a.x,a.y,a.z,fx*dimensions.len*.41,0,fz*dimensions.len*.41,lx*dimensions.width*.41,0,lz*dimensions.width*.41,
+     dimensions.height/dimensions.width,...c,dens,.11,+!!sketchById.get(a.speciesId).swims);
+    return;
+   }
+   drawSketch(a,dimensions.len,dens,dist<3.5,dist<13,out,pushEllipsoid,pushSegment,dist<1.5);
    // Fine setae and toes need the small-covariance path, even on adults.
    for(let i=begin;i<out.length;i++){
     if(dimensions.len<.15)out[i].micro=true;
@@ -3207,18 +3220,27 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  dstSide[i3] = e.sx; dstSide[i3 + 1] = e.sy; dstSide[i3 + 2] = e.sz;
  dstTint[i4] = e.r; dstTint[i4 + 1] = e.g; dstTint[i4 + 2] = e.b;
  // Zero brush marks sub-centimetre detail. Its covariance needs finer tolerances.
- dstTint[i4 + 3] = e.micro ? 0 : e.plumage ? .94 : .09 + .31 * e.rough;
+ dstTint[i4 + 3] = e.veil ? -.001 : e.micro ? 0 : e.plumage ? .94 : .09 + .31 * e.rough;
  dstProps[i4] = e.thirdRatio; dstProps[i4 + 1] = e.density; dstProps[i4 + 2] = e.soft; dstProps[i4 + 3] = e.bedAligned ? -1-e.underwater : e.underwater;
  const trunk=e.trunk;
  core[i4+3]=trunk?.width ?? 0;
  if(e.nx !== undefined){
-  core[i4]=e.nx;core[i4+1]=e.ny;core[i4+2]=e.nz;core[i4+3]=e.bend?-2:-1;
+  core[i4]=e.nx;core[i4+1]=e.ny;core[i4+2]=e.nz;core[i4+3]=e.skin?-3:e.bend?-2:-1;
   if(e.bend)axis.set(e.bend,i4);
  }
  if (trunk) {
   core[i4]=trunk.x;core[i4+1]=trunk.y;core[i4+2]=trunk.z;
   axis[i4]=trunk.forwardX;axis[i4+1]=trunk.forwardZ;
   axis[i4+2]=trunk.length;axis[i4+3]=trunk.height;
+ }
+ if(e.mate){
+  // A negative fourth component selects the adjacent part's full posed
+  // basis instead of the approximate horizontal torso frame.
+  const b=e.mate,w=Math.hypot(b.sx,b.sy,b.sz),m=buffers.mate;
+  core[i4]=b.cx;core[i4+1]=b.cy;core[i4+2]=b.cz;core[i4+3]=w;
+  axis[i4]=b.ax;axis[i4+1]=b.ay;axis[i4+2]=b.az;axis[i4+3]=-w*b.thirdRatio;
+  m[i4]=b.sx/w;m[i4+1]=b.sy/w;m[i4+2]=b.sz/w;
+  m[i4+3]=Math.round(255*b.r)+256*Math.round(255*b.g)+65536*Math.round(255*b.b);
  }
  dstMat[i4] = e.rough ?? 0.42; dstMat[i4 + 1] = e.metal ?? 0.0; // Opaque eye lenses reuse the negative half of the transmission channel.
  dstMat[i4 + 2] = e.squidIridophore ? -3 : e.beetleCuticle ? -2 : e.retroreflection ? -e.retroreflection : e.trans ?? 0.0; dstMat[i4 + 3] = e.bedClear ?? 0.05;
@@ -3242,6 +3264,7 @@ export class CoastalFaunaView {
   this.sim = new CoastalFaunaSim(2187);
   this.sim.spectralWildlife=!!view.spectralOptics;
   this.sim.sketchWildlife=!!view.sketchWildlife;
+  this.sim.joinAnimals=!!view.liveStudio;
   this.ellipsoids = [];
   this.hover = new WildlifeHover();
   this.maxDist = 68;
@@ -3258,7 +3281,7 @@ export class CoastalFaunaView {
     tint: new Float32Array(capacity * 4),
     props: new Float32Array(capacity * 4),
     mat: new Float32Array(capacity * 4),
-    core: new Float32Array(capacity * 4), axisFrame: new Float32Array(capacity * 4),
+    mate:new Float32Array(capacity*4), core: new Float32Array(capacity * 4), axisFrame: new Float32Array(capacity * 4),
    };
    g.setAttribute('instCenter', new T.InstancedBufferAttribute(bufs.center, 3).setUsage(T.DynamicDrawUsage));
    g.setAttribute('instAxis', new T.InstancedBufferAttribute(bufs.axis, 3).setUsage(T.DynamicDrawUsage));
@@ -3267,6 +3290,7 @@ export class CoastalFaunaView {
    g.setAttribute('instProps', new T.InstancedBufferAttribute(bufs.props, 4).setUsage(T.DynamicDrawUsage));
    g.setAttribute('instCore', new T.InstancedBufferAttribute(bufs.core, 4).setUsage(T.DynamicDrawUsage));
    g.setAttribute('instFrame', new T.InstancedBufferAttribute(bufs.axisFrame, 4).setUsage(T.DynamicDrawUsage));
+   g.setAttribute('instMate',new T.InstancedBufferAttribute(bufs.mate,4).setUsage(T.DynamicDrawUsage));
    g.setAttribute('instMat', new T.InstancedBufferAttribute(bufs.mat, 4).setUsage(T.DynamicDrawUsage));
    g.instanceCount = 0;
    return {g, bufs};
@@ -3299,11 +3323,11 @@ export class CoastalFaunaView {
   const vertexShader = wetlandSurfaceGLSL + coastalCovarianceFrame + `
    attribute vec3 instCenter, instAxis, instSide;
    attribute vec4 instTint,instCore,instFrame;
-   attribute vec4 instProps, instMat;
+   attribute vec4 instProps, instMat, instMate;
    uniform vec2 viewport;
    uniform float fadeDistance;
    varying vec2 vGaussian;
-   varying vec4 vCore,vFrame;
+   varying vec4 vCore,vFrame,vMate;
    varying float vJoinRadius;
    varying vec4 vBrush;
    varying vec3 vTint, vCenter, vRimWorld, vRimNormal, vFlatN, vDomeNormal;
@@ -3370,7 +3394,7 @@ export class CoastalFaunaView {
     vec3 radii=vec3(lA,lB,lC),localFront=front*radii;
     vBrush=vec4(sNorm*cutoff*radii,instTint.a);
     vBrushFront=vec2(localFront.x*.75+localFront.z*.28,localFront.y+localFront.z*.85);
-    vCore=instCore;vFrame=instFrame;
+    vCore=instCore;vFrame=instFrame;vMate=instMate;
     if(instCore.w == -1.) vFlatN=instAxis/max(lA,.00001)*sNorm.x*cutoff;
     if(instCore.w < -1.5){
      vec2 uv=sNorm.xy*cutoff;
@@ -3379,6 +3403,9 @@ export class CoastalFaunaView {
     }
     // Scale the fillet to this limb. Thin feather tips and fins cannot inflate
     // to the width of a torso, even when their Gaussian bounds overlap it.
+    if(instTint.a<0.){
+     vFlatN=sNorm*cutoff;vBrushFront=front.xy;vFlatBlend=front.z;
+    }
     vJoinRadius=min(lA,min(lB,lC));
     vTint = instTint.rgb;
     vMat = instMat;
@@ -3397,7 +3424,7 @@ export class CoastalFaunaView {
    uniform float hazeDensity;
    uniform mat4 projectionMatrix;
    varying vec2 vGaussian;
-   varying vec4 vCore,vFrame;
+   varying vec4 vCore,vFrame,vMate;
    varying float vJoinRadius;
    varying vec4 vBrush;
    varying vec3 vTint, vCenter, vRimWorld, vRimNormal, vFlatN, vDomeNormal;
@@ -3420,17 +3447,21 @@ export class CoastalFaunaView {
     float dome = sqrt(max(0.0, 1.0 - g2 / mix(1.75, cut * cut, softC)));
     vec3 rim=vCenter+vRimWorld;
     float joinWeight=0.;
+    bool paired=vCore.w>0. && vFrame.w<0.;
+    vec3 forward=paired?normalize(vFrame.xyz):vec3(vFrame.x,0.,vFrame.y);
+    vec3 side=paired?vMate.xyz:vec3(-vFrame.y,0.,vFrame.x);
+    vec3 vert=paired?normalize(cross(forward,side)):vec3(0.,1.,0.);
+    vec3 radii=paired?vec3(length(vFrame.xyz),vCore.w,-vFrame.w)*vec3(1.15,1.15,1.):vec3(vFrame.z,vCore.w,vFrame.w);
+    vec3 invR=1./max(radii,vec3(.00001));
     ${isOpaque ? `
     float aa=clamp(fwidth(surf),.002,.025);
     bool covered=surf>=.24-aa*.35;
     if(vCore.w>0. && vJoinRadius>.0001){
-     vec3 forward=vec3(vFrame.x,0.,vFrame.y),side=vec3(-vFrame.y,0.,vFrame.x);
-     vec3 radii=vec3(vFrame.z,vCore.w,vFrame.w),invR=1./max(radii,vec3(.0001));
      vec3 offset=rim-vCore.xyz;
-     vec3 coreRay=vec3(dot(vFrontW,forward),dot(vFrontW,side),vFrontW.y)*invR;
-     vec3 coreBase=vec3(dot(offset,forward),dot(offset,side),offset.y)*invR;
+     vec3 coreRay=vec3(dot(vFrontW,forward),dot(vFrontW,side),dot(vFrontW,vert))*invR;
+     vec3 coreBase=vec3(dot(offset,forward),dot(offset,side),dot(offset,vert))*invR;
      float coreScale=min(radii.x,min(radii.y,radii.z));
-     float width=vJoinRadius*mix(.56,1.15,vBrush.w);
+     float width=paired?.94*min(vJoinRadius,coreScale):vJoinRadius*mix(.56,1.15,vBrush.w);
      // Solve the two local distance fields along the viewing ray. The ordinary
      // Gaussian supplies the rest of the limb. Only the transition can write
      // an additional hit, including on rays beyond the old limb silhouette.
@@ -3473,20 +3504,37 @@ export class CoastalFaunaView {
     vec3 nSurf = normalize(mix(nRad, normalize(vFlatN), vFlatBlend));
 
     bool feathered=vBrush.w>.8;
-    if(feathered||vBrush.w==0.)nSurf=normalize(vRimNormal+vDomeNormal*dome);
+    if(feathered||vBrush.w<=0.||paired)nSurf=normalize(vRimNormal+vDomeNormal*dome);
     if(vCore.w<0.) nSurf=vCore.w < -1.5 ? normalize(vFlatN) : normalize(faceforward(vCore.xyz,-vFrontW,vCore.xyz)+vFlatN*.24/max(.42,dome));
     if(vCore.w>0.){
-     vec3 forward=vec3(vFrame.x,0.,vFrame.y),side=vec3(-vFrame.y,0.,vFrame.x);
      vec3 offset=pSurf-vCore.xyz;
-     vec3 invAxes=1./max(vec3(.001),vec3(vFrame.z,vCore.w,vFrame.w));
-     vec3 q=vec3(dot(offset,forward),dot(offset,side),offset.y)*invAxes;
+     vec3 invAxes=paired?invR:1./max(vec3(.001),radii);
+     vec3 q=vec3(dot(offset,forward),dot(offset,side),dot(offset,vert))*invAxes;
      vec3 grad=q*invAxes;
-     vec3 normal=forward*grad.x+side*grad.y+vec3(0.,grad.z,0.);
+     vec3 normal=forward*grad.x+side*grad.y+vert*grad.z;
      float blend=max(joinWeight,.68*(1.-smoothstep(.12,.72,abs(length(q)-1.))));
-     nSurf=normalize(nSurf+blend*normal*inversesqrt(max(dot(normal,normal),.00001)));
+     normal*=inversesqrt(max(dot(normal,normal),.00001));
+     nSurf=paired?normalize(mix(nSurf,normal,joinWeight)):normalize(nSurf+blend*normal);
     }
     float sunVis = sampleSunShadow(pSurf, nSurf);
-    vec3 painted=coastalDye(vCore.w < -1.5 ? bonnetheadPigment(dot(nSurf,vTint)) : vTint,bristle,vBrush.w);
+    vec3 pigment=vCore.w == -2. ? bonnetheadPigment(dot(nSurf,vTint)) : vTint;
+    if(vBrush.w<0.){
+     // Two broken rows of blue-green flecks, mapped in mantle space.
+     vec3 p=normalize(vFlatN+dome*vec3(vBrushFront,vFlatBlend));
+     float u=p.x+.045*sin(p.y*7.+3.*p.x);
+     float v=abs(p.y)+.081*sin(5.*u+1.1)+.022*cos(14.*u);
+     float lip=sin(11.*u+2.*p.y);
+     float band=(u+.92)*5.6+.18*sin(5.*v+3.*u);
+     vec2 spots=vec2(fract(band)-.5,(v-.47)*1.87);
+     float bar=1.-smoothstep(.145,.342+.035*lip,length(spots));
+     vec2 flecks=vec2(fract(band+.34)-.5,(v-.76)*3.6);
+     float dotRow=1.-smoothstep(.016,.179,length(flecks));
+     float back=smoothstep(-.12,.35,-p.z)*(1.-smoothstep(.56,.9,abs(u)));
+     pigment+=vec3(.061,.115,.121)*back*(bar*(.8+.2*lip)+.68*dotRow);
+     pigment*=.91+.12*smoothstep(-.4,.8,-p.z)+.03*cos(17.*v+u*3.);
+    }
+    if(paired&&joinWeight>0.)pigment=mix(pigment,mod(floor(vMate.w/vec3(1.,256.,65536.)),256.)/255.,joinWeight);
+    vec3 painted=coastalDye(pigment,bristle,vBrush.w);
     vec4 material=vec4(vMat.x,vMat.y,1.,0.);
     // Thin vanes transmit broad daylight to the reverse side. Pigment stays
     // attached as a wing turns through edge-on and reveals its underside.
@@ -3571,7 +3619,7 @@ export class CoastalFaunaView {
    side: T.DoubleSide,
    vertexShader: wetlandSurfaceGLSL + `
     attribute vec3 instCenter, instAxis, instSide;
-    attribute vec4 instProps, instMat;
+    attribute vec4 instProps, instMat, instMate;
     varying vec2 vG;
     void main() {
      if (instProps.y <= 0.05 || instProps.z >= 0.42 || instMat.w < -0.5) {
@@ -3728,6 +3776,20 @@ export class CoastalFaunaView {
   const focalPixels=this.view.beachDetail&&pos?pixelScale(this.view,camera):0;
   const water=focalPixels?waterDetail(this.view,pos):null;
   const decisions=clock?.decisions;
+  if(this.sim.sketchWildlife&&sea&&this.sim.sectorRecords.size){
+   // A paused survey streams habitat without advancing decisions or time.
+   if((paused||clock?.surveyPaused)&&pos&&this.sim.streamKey(pos.x,pos.z,land)!==this.sim._lastStreamKey){
+    this.sim.beforeWorldEdit?.('survey');
+    this.sim.ensureSectorsAround(pos.x,pos.z,this.sim.land??land);
+   }
+   if(!sea.stones){
+    if(sea.previewShingle?.land!==land){
+     sea.previewShingle=new RollingStones(sea,(x,z)=>land.height(x,z),0,0);
+     sea.previewShingle.land=land;
+    }
+    establishCrescents(this.sim,sea.previewShingle);
+   }else if(paused||clock?.surveyPaused)establishCrescents(this.sim,sea.stones);
+  }
   const calls=this.view.birdCalls;
   calls?.sample();
   if(decisions?.ready&&pos&&!this.sim.handSectors?.size&&!this.hand?.length){

@@ -669,8 +669,15 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const sketch=view.sketchWildlife&&sketchById.has(key);
    if(views&&(sketch||['minnows','gnats','drifters','squid','beetle','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key))){
     const {sim,groundContact}=view.garden.fauna;
+    if(sketch){
+     const {x,z}=view.camera.position;
+     if(sim.streamKey(x,z,land)!==sim._lastStreamKey){
+      sim.beforeWorldEdit?.('survey');
+      sim.ensureSectorsAround(x,z,sim.land??land);
+     }
+    }
     vp=smallWildlifeView(sim,land,key,view.camera.position,groundContact,nextShellForm);
-    if(!vp && (sketch||['wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key))){
+    if(!vp && ['wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key)){
      const [x,,z]=(key==='diamondback-terrapin'?land.regionalView('lagoon'):views.beach).target;
      sim.beforeWorldEdit?.('survey');
      sim.ensureSectorsAround(x,z,land);
@@ -1507,6 +1514,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  let lastPulse=-1;
  function tick(now){if(disposed||stop)return;frame=requestAnimationFrame(tick);if(squidSeek||now-lastDraw<1000/60-.3)return;const decisions=physics?.islandClock?.decisions;
  if(!beachPresentation.due(now,playing&&!clock.paused&&decisions?.worker&&decisions.pacing.rate<.88))return;
+ if(physics?.islandClock)physics.islandClock.surveyPaused=!playing;
  lastDraw=now;view.beachDetail?.sample(now);const dt=clock.frame(now);
  if(!clock.paused)stepEcoCycle(dt,now);
  lightning?.update();

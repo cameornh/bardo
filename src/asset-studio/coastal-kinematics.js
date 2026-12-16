@@ -789,10 +789,20 @@ export function stepBipedIK(agent, dt, land, vx, vz, speed, airborne, probing, t
   : (agent.preening ? 0.42 + 0.16 * Math.sin(time * 9.0 + (agent.phase || 0)) : 0.08 * Math.sin(time * 2.5 + (agent.phase || 0)));
 
  const justLanded=rig.supportCount===0;
+ // A stationary bird still has to change support when it changes heading.
+ // Keep the old planted contact until its mate has touched down.
+ if(rig.walkTurns){
+  if(justLanded||rig.footYaw==null)rig.footYaw=agent.yaw;
+  if(Math.abs(Math.sin((agent.yaw-rig.footYaw)*.5))>.082){
+   rig.pivotTime=.42;rig.footYaw=agent.yaw;
+  }
+  rig.pivotTime=Math.max(0,(rig.pivotTime||0)-dt);
+ }
+ const pivot=rig.pivotTime>0;
  // Ensure feet aren't stranded if bird just landed from flight
  for (let i = 0; i < legs.length; i++) {
   const leg = legs[i];
-  if (agent.onPerch || justLanded || Math.hypot(leg.footX - agent.x, leg.footZ - agent.z) > legH * 2.6) {
+  if ((agent.onPerch && (!rig.walkTurns||!pivot&&!leg.inSwing)) || justLanded || Math.hypot(leg.footX - agent.x, leg.footZ - agent.z) > legH * 2.6) {
    leg.footX = agent.x + b.lx * leg.hipSide;
    leg.footZ = agent.z + b.lz * leg.hipSide;
    leg.footY = (land ? land.height(leg.footX, leg.footZ) : (agent.bedY ?? agent.y - legH)) + footClr;
@@ -804,7 +814,7 @@ export function stepBipedIK(agent, dt, land, vx, vz, speed, airborne, probing, t
  const restingQuiet = speed < 0.015 && !probing;
  const swingDur = clamp((legH * 1.1) / Math.max(0.08, speed), 0.075, 0.18);
  const velLead = restingQuiet ? 0 : Math.min(swingDur * 0.65, (legH * 0.55) / Math.max(0.08, speed));
- const pepDist = restingQuiet ? legH * 1.15 : legH * 0.36;
+ const pepDist = pivot ? legH * .085 : restingQuiet ? legH * 1.15 : legH * 0.36;
 
  const ax = _bipedAX, ay = _bipedAY, az = _bipedAZ, drifts = _bipedDrifts;
  ax.fill(0); ay.fill(0); az.fill(0); drifts.fill(0);

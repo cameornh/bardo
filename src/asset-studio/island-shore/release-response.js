@@ -24,9 +24,9 @@ export function startEscape(a,angle,handler,scale=1){
   if(Math.hypot(dx,dz)>.08)angle=Math.atan2(dz,dx);
  }
  if(a.speciesId==='violet-lookout'){
-  a.onPerch=false;a.jumping=false;a.landAt=0;a.haulId=null;a.fetchIndex=null;
+  a.onPerch=false;a.jumping=false;a.landAt=0;a.haulId=null;a.fetchIndex=null;a.probe=null;
  }
- if(a.speciesId==='petal-mite'||a.speciesId==='pink-thread')a.onPerch=false;
+ if(a.speciesId==='petal-mite'||a.speciesId==='pink-thread'){a.onPerch=false;a.underTimber=false;}
  if(a.swimY!=null)a.swimY=a.y;
  const id=a.speciesId,bird=birds.has(id),fly=bird&&!flightless(a)||fliers.has(id);
  const length=bodyLength(a)*(a.sizeScale??1);

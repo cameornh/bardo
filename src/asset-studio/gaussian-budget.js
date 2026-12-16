@@ -76,7 +76,7 @@ function moments(rows,lo,hi,animal,compact){
   out.nx=out.ny=out.nz=undefined;
   out.sx=q*B[0];out.sy=q*B[1];out.sz=q*B[2];out.thirdRatio=s/q;
   out.density=Math.min(1.3,mass/area)*gain;
-  out.trunk=out.bend=out.plumage=out.retro=undefined;
+  out.trunk=out.bend=out.plumage=out.retro=out.mate=out.skin=out.veil=undefined;
  }else{
   out.bx=q*B[0];out.by=q*B[1];out.bz=q*B[2];
   rebase(out,dominant);
@@ -156,9 +156,9 @@ function budgetFor(rows,start,end,eye,scale,water,offset){
  let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
  for(let i=start;i<end;i++){
   const e=rows[i];
-  const rx=Math.sqrt(e.ax**2+(e.sx??e.bx)**2+(e.nx??0)**2);
-  const ry=Math.sqrt(e.ay**2+(e.sy??e.by)**2+(e.ny??0)**2);
-  const rz=Math.sqrt(e.az**2+(e.sz??e.bz)**2+(e.nz??0)**2);
+  const rx=Math.sqrt(e.ax**2+(e.sx??e.bx)**2+(e.skin?0:(e.nx??0)**2));
+  const ry=Math.sqrt(e.ay**2+(e.sy??e.by)**2+(e.skin?0:(e.ny??0)**2));
+  const rz=Math.sqrt(e.az**2+(e.sz??e.bz)**2+(e.skin?0:(e.nz??0)**2));
   x0=Math.min(x0,e.cx-rx);x1=Math.max(x1,e.cx+rx);
   y0=Math.min(y0,e.cy-ry);y1=Math.max(y1,e.cy+ry);
   z0=Math.min(z0,e.cz-rz);z1=Math.max(z1,e.cz+rz);
@@ -187,7 +187,8 @@ export function reduceActors(rows,owners,eye,scale,out,water,compact=false){
   let j=i+1;
   const a=owners[i],soft=rows[i].soft>=.42;
   if(a)while(j<rows.length&&owners[j]===a&&(rows[j].soft>=.42)===soft)j++;
-  if(j-i===1)out.push(rows[i]);
+  if(rows[i].skin){for(let k=i;k<j;k++)out.push(rows[k]);}
+  else if(j-i===1)out.push(rows[i]);
   else reduceGaussians(rows,budgetFor(rows,i,j,eye,scale,water),out,true,i,j,compact);
   i=j;
  }

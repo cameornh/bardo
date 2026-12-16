@@ -2,6 +2,23 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## December 16 wildlife check
+
+The [four-view beach test](../../tests/studio-rod-beach.html) ran with its baseline load, physics playing, seed 2187, 200% LOD and 85% resolution (807 × 498 on a Radeon Pro 560X). Each camera settled for three seconds before 7.5 seconds of sampling. Wildlife ran first and included worker startup. Each cell gives FPS, physics speed and the 95th percentile frame interval.
+
+| View | Before | Revised run 1 | Revised run 2 | Revised run 3 |
+| --- | --- | --- | --- | --- |
+| Wildlife | 17.07 / 0.19× / 177 ms | 20.53 / 0.26× / 131 ms | 20.00 / 0.36× / 120 ms | 19.33 / 0.31× / 138 ms |
+| Foredune | 20.01 / 0.49× / 74 ms | 19.72 / 0.74× / 75 ms | 19.86 / 0.75× / 72 ms | 19.73 / 0.61× / 86 ms |
+| Swale | 19.20 / 0.51× / 96 ms | 20.00 / 0.69× / 65 ms | 21.86 / 0.81× / 60 ms | 20.66 / 0.73× / 61 ms |
+| Nearshore | 18.93 / 0.48× / 87 ms | 21.20 / 0.82× / 72 ms | 20.78 / 0.79× / 76 ms | 19.86 / 0.83× / 77 ms |
+
+The revised renderer caches fitted surfaces and uses one Gaussian for very distant imagined animals. The last run includes the new skipper face and precedes the final arm extension on the forkclaw. Other browser activity varied. These short runs cannot isolate the cost of a particular animal or establish a repeatable speedup. None reached real-time physics.
+
+A separate startup profile found up to 1,117 active animals across five Gulf sectors. The worker used WebGPU for spatial calculations and CPU time for decisions, food transactions and publication. About 67% of sampled worker CPU time was in `CoastalFaunaSim.step`, including 56% in `updateAgentAI` and 10.5% in grazing. `WildlifeState.encode` took another 10.7%. Nested samples overlap. When the worker falls behind its 15 Hz schedule, the bounded queue slows the shared clock. Next, time decision batches and publication separately during cold streaming, retaining checks for feeding, nearby reactions and sector changes.
+
+## Earlier measurements
+
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
 **December 12, 2026 · physics and presentation pacing.** The four-view pacing test runs the live Shell Island studio at seed 2187 with physics playing, 200% LOD and the default painterly effects. On the Radeon Pro 560X the 950 × 586 viewport rendered at 85% (807 × 498). Each transect gets 4.5 seconds to settle and at least 8.5 seconds of sampling. The first wildlife view includes cold streaming. Frame times come from completed studio draw calls. Physics and biology speeds come from their independent simulation clocks. Half-second windows count the frames and simulated seconds actually presented, including empty windows during stalls. [Run the pacing test](../../tests/studio-beach-pacing.html?run=1)

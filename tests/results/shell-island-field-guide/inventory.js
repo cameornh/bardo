@@ -519,7 +519,7 @@ const inventory=[
   "id": "petal-mite",
   "name": "Petal mite",
   "latin": "Imagined species",
-  "note": "A rusty snout emerges from a coat of pale bristles. Searches driftwood crevices for washed-up scraps."
+  "note": "A long rust-colored snout emerges from a coat of pale bristles. Searches driftwood crevices for washed-up scraps."
  },
  {
   "status": "Beach",
@@ -528,7 +528,7 @@ const inventory=[
   "id": "mudbean",
   "name": "Forkclaw crab",
   "latin": "Imagined species",
-  "note": "Raises two forked claws when startled. Grazes the damp strand."
+  "note": "Holds its long, forked arms above the sand when startled. Grazes the damp strand."
  },
  {
   "status": "Beach",
@@ -537,7 +537,7 @@ const inventory=[
   "id": "hobbleshell",
   "name": "Hobbleshell",
   "latin": "Imagined species",
-  "note": "Alternates quick skipping steps with long pauses. Growth ridges follow the bends and forks of each individual shell."
+  "note": "Stands still for long stretches between short hops on nearly black, plum-colored feet. Growth ridges follow the bends and forks of each individual shell."
  },
  {
   "status": "Beach",
@@ -546,7 +546,7 @@ const inventory=[
   "id": "violet-lookout",
   "name": "Shingle skipper",
   "latin": "Imagined species",
-  "note": "Watches from branches and rocks. Gathers small pebbles into a crescent below its perch and bolts if disturbed."
+  "note": "Watches from branches and rocks. Bends down and curls its nose around pebbles to tend a crescent below its perch."
  },
  {
   "status": "Beach",
@@ -555,7 +555,7 @@ const inventory=[
   "id": "checker-curl",
   "name": "Tide nautilus",
   "latin": "Imagined species",
-  "note": "Rests and walks on the seabed between swims. Can haul itself over damp sand on its mauve arms."
+  "note": "Rests and walks on the seabed between swims. Hauls itself over damp sand on its mauve arms."
  },
  {
   "status": "Beach",
@@ -564,16 +564,16 @@ const inventory=[
   "id": "blue-veilfin",
   "name": "Blue veilfin",
   "latin": "Imagined species",
-  "note": "A large, blue-mantled hunter with rippling fins and a dusky rose crown. Jets away from sudden movement."
+  "note": "A blunt snout and long feeding arms lead a blue mantle with paired markings and a fine fringe. Jets away from sudden movement."
  },
  {
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Open beach",
   "id": "pink-thread",
-  "name": "Driftwood inchworm",
+  "name": "Driftwood worm",
   "latin": "Imagined species",
-  "note": "A small, salmon-colored worm that loops along the grain of stranded timber and shelters in the wood."
+  "note": "A soft nap covers its pale clay-colored segments. Shelters in damp sand under driftwood. Lifting the log exposes the worm."
  },
  {
   "status": "Beach",
@@ -582,7 +582,7 @@ const inventory=[
   "id": "milk-star",
   "name": "Milk star",
   "latin": "Imagined species",
-  "note": "A three-spouted filter feeder with a fluted, ivory shell that shivers across the wet bed in short bursts."
+  "note": "A six-lobed ivory filter feeder with three recessed openings that shivers across the wet bed in short bursts."
  },
  {
   "status": "Beach",

@@ -1,14 +1,17 @@
-import {shellSurface} from './shell.js';
+import {skipperSkin,starSkin,proboscisSkin} from './skin.js';
+import {noseGrip} from './shingle.js';
+import {shellSurface,shellFit} from './shell.js';
 import {sketchById} from './residents.js';
 
+const flatBend=[0,0,0,0];
 const ink=[.012,.009,.012],white=[.87,.81,.705],chalk=[.695,.609,.489],pearl=[.81,.743,.632],
- coral=[.472,.217,.237],apricot=[.569,.281,.097],tau=2*Math.PI;
+ coral=[.472,.217,.237],sandstone=[.667,.529,.388],deepPlum=[.025,.010,.037],tau=2*Math.PI;
 const {cos,sin,PI}=Math;
 const tint=(color,k)=>color.map(c=>Math.min(1,c*k));
 
 // All sculpt coordinates are in body lengths, forward/up/side. Articulate
 // around the physical centre. LOD changes only the emitted covariances.
-export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment){
+export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment,close=detail){
  const id=a.speciesId,spec=sketchById.get(id),water=spec.swims&&!a.ashore?1:0;
  const F=cos(a.yaw),Z=sin(a.yaw),C=spec.color;
  const struggling=a.carried||a.releaseAlarm,t=struggling?2.5*a.phase:a.gait,move=struggling?1:Math.min(1,(a.speed??0)/spec.pace);
@@ -22,48 +25,99 @@ export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment){
  function line(p,q,r,color,flat=1){
   segment(out,...pose(p),...pose(q),L*r,...color,density,.11,water,flat);
  }
+ // A shallow blanket of overlapping, nearly isotropic Gaussian densities.
+ // Share the underlying skin normal so the coat shades as a surface.
+ function down(f,h,b,r,nx,ny,nz,color,opacity){
+  const d=r*L;
+  const e=ellipsoid(out,...pose([f,h,b]),F*d,0,Z*d,-Z*d,0,F*d,1,
+   ...color,density*opacity,.96,water,.83);
+  if(!e)return;
+  const inv=1/Math.hypot(nx,ny,nz);
+  e.nx=(F*nx-Z*nz)*inv;e.ny=ny*inv;e.nz=(Z*nx+F*nz)*inv;
+  e.bend=flatBend;e.skin=e.micro=true;
+ }
  function eye(f,h,s,r){
   oval(f,h,s,r,r*1.06,r,ink,0,.38);
  }
  function ribbon(points,r,color,tip=.6){
   for(let i=1;i<points.length;i++)line(points[i-1],points[i],r*(1+(tip-1)*(i-1)/Math.max(1,points.length-2)),color);
  }
- const shape={oval,line,eye,ribbon,C,t,move,detail,mid};
- if(id==='hobbleshell'){
-  const fold=a.retracted,roll=fold?0:struggling?.27*sin(t):a.shellRoll??0;
-  const c=cos(roll),s=sin(roll),drop=fold?-.185:0;
-  const rot=([f,h,b])=>[F*f-Z*(h*s+b*c),h*c-b*s,Z*f+F*(h*s+b*c)];
-  for(const row of shellSurface(a.shellForm??0,a.shellSeed??a.id,detail?2:mid?1:0)){
+ function surface(rows,transform=v=>v,origin=[0,0,0],rough=.65){
+  const rot=v=>{const [f,h,b]=transform(v);return [F*f-Z*b,h,Z*f+F*b];};
+  const [ox,oy,oz]=pose(origin);
+  for(const row of rows){
    const [x,y,z]=rot(row.p),axis=rot(row.a),side=rot(row.b);
-   const lobe=ellipsoid(out,X+L*x,Y+L*(y+drop),W+L*z,axis[0]*L,axis[1]*L,axis[2]*L,
-    side[0]*L,side[1]*L,side[2]*L,row.thickness/Math.hypot(...side),...row.color,density,.08,water,.82);
-   if(lobe&&row.normal)[lobe.nx,lobe.ny,lobe.nz]=rot(row.normal);
+   const e=ellipsoid(out,ox+L*x,oy+L*y,oz+L*z,axis[0]*L,axis[1]*L,axis[2]*L,
+    side[0]*L,side[1]*L,side[2]*L,row.thickness/Math.hypot(...side),...row.color,density,.062,water,rough);
+   if(!e)break;
+   [e.nx,e.ny,e.nz]=rot(row.normal);
+   e.bend=row.bend;e.skin=true;e.micro=true;
   }
+ }
+ const shape={oval,line,eye,ribbon,C,t,move,detail,mid,surface,close,down};
+ if(id==='hobbleshell'){
+  const fold=a.retracted,roll=fold?0:struggling?.21*sin(t):a.shellRoll??0;
+  const form=a.shellForm??0,seed=a.shellSeed??a.id;
+  const {sole,pivot:[px,py,pz,r]}=shellFit(form,seed);
+  const c=cos(roll),s=sin(roll),height=(fold?-.45:-.326)-sole;
+  const rot=([f,h,b])=>[f,h*c-b*s,h*s+b*c];
+  const base=[0,height+sole*(1-c)+pz*s,pz*(1-c)-sole*s];
+  surface(shellSurface(form,seed,detail?2:mid?1:0),rot,base,.72);
   if(!fold)for(const side of [-1,1]){
    const cycle=struggling?t:a.stepPhase??0,k=side*sin(cycle);
-   const x=.115*k+.014,h=-.428+.121*Math.max(0,-side*cos(cycle))*(struggling?1:move);
-   ribbon([[-.056,-.103,.075*side],[-.019+.05*k,-.291,.094*side],[x,h,.118*side],[x+.072,h-.009,.127*side]],.028,ink,.77);
+   const run=Math.min(1,move);
+   const root=rot([px,py-.48*r,pz+side*.42*r]).map((v,i)=>v+base[i]);
+   const x=px+.057*k,h=-.44+.067*Math.max(0,-side*cos(cycle))*run;
+   const ankle=[x,h,pz+side*.064];
+   ribbon([root,[px+.026*k,-.366,pz+.055*side],ankle,[x+.039,h-.005,pz+.066*side]],.016,deepPlum,.74);
   }
   return;
  }
  if(id==='blue-veilfin'){veil(shape);return;}
  if(id==='checker-curl'){curl(shape,a.grounded);return;}
  if(id==='violet-lookout'){
-  // One long blunt profile. Keep feet, flanks and face the same slate tone.
-  const jump=a.jumping||struggling,lean=jump?.38:move*.26;
-  const body=(x,h,s)=>[x*cos(lean)+h*sin(lean),h*cos(lean)-x*sin(lean),s];
-  oval(...body(0,.064,0),.182,.486,.196,C,-lean);
+  const jump=a.jumping||struggling;
+  const grain=!jump&&(a.probe||a.haulId)&&a.pebbleSite?.finds[a.fetchIndex]?.grain;
+  const bow=grain?a.probe?.bow??0:0,curl=grain?a.probe?.curl??1:0;
+  const lean=jump?.30:move*.18+.94*bow;
+  const body=([x,h,s])=>[x*cos(lean)+h*sin(lean),h*cos(lean)-x*sin(lean),s];
+  const bob=move*.022*(1-cos(2*t))+.024*(a.turnStep??0)-.294*bow;
+  const forward=.186*bow;
+  const root=(f,h,b)=>{const p=body([f,h,b]);p[0]+=forward;p[1]+=bob;return p;};
+  if(mid)surface(skipperSkin(detail,!!grain),body,[forward,bob,0]);
+  else{
+   oval(...root(-.025,-.18,0),.146,.219,.163,C,-lean);
+   oval(...root(0,.145,0),.136,.289,.148,C,-lean);
+   if(!grain)ribbon([root(.092,.304,0),root(.222,.247,0),root(.253,.092,0)],.063,C,.91);
+  }
+  if(grain){
+   const [x,y,z]=noseGrip(a);
+   const length=a.len*a.sizeScale,r=Math.min(.153,.45*grain.length/length),h=.5*grain.thickness/length;
+   const reach=Math.max(bow,curl);
+   const blend=(p,q)=>p.map((v,i)=>v+(q[i]-v)*reach);
+   // On contact, cup the far edge. Tuck the tip under the stone only
+   // once there is room between its underside and the sand.
+   const wrap=curl*(1-bow);
+   const path=[root(.178,.297,0),root(.206,.278,0),
+    blend(root(.237,.223,0),[x+.012,y+h+.105,z*.55]),
+    blend(root(.247,.169,0),[x+r+.021,y+h+.034,z]),
+    blend(root(.253,.132,0),[x+r+.069-.035*curl,y+h+.018-curl*h,z]),
+    blend(root(.253,.109,0),[x+r+.082-.07*curl,y+h+.01-curl*h-wrap*(h+.024),z]),
+    blend(root(.253,.089,0),[x+r+.086-curl*(.079+r*(.38+.72*wrap)),y+h+.008-curl*(h-.016)-wrap*(h+.058),z])];
+   if(detail)surface(proboscisSkin(path));
+   else ribbon(path,.052,C,.84);
+   oval(...path.at(-1),.052,.052,.053,[.095,.074,.102]);
+  }
   for(const side of [-1,1]){
-   eye(...body(.158,.292,side*.08),.026);
-   if(!mid)continue;
-   const k=side*move*sin(t),f=.041+.219*k;
-   const h=-.623+.119*Math.max(0,k)+(jump?.15:0);
-   const hip=body(0,-.224,.073*side);
-   const knee=[f*.44+.047,-.443+.091*Math.max(0,k),.138*side];
-   ribbon([hip,knee,[f,h,.157*side],[f+.11,h-.008,.17*side]],.054,C,.59);
-   const palm=a.haulId?[.267,-.096,.066*side]:[-.047-.111*k,jump?.19:-.071+.035*k,.358*side];
-   ribbon([body(.007,.05,.144*side),[.015-.048*k,.011,.26*side],palm],.033,C,.68);
-   if(detail)for(let i=0;i<3;i++)line(palm,[palm[0]+.039-.027*i,palm[1]-.036,palm[2]+side*.026],.009,C);
+   // Start beneath the brow so the stalks stay seated as the head leans.
+   const tip=root(.143,.517,side*.111);
+   ribbon([root(.076,.375,side*.064),root(.107,.45,side*.091),tip],.024,C,.62);
+   eye(...tip,.017);
+   const k=side*(move*sin(t)+(1-move)*(a.turnPose??0)),f=.037+.181*k;
+   const h=-.618+.115*Math.max(0,k)+(jump?.12:0);
+   const hip=root(-.025,-.27,.078*side);
+   const knee=[f*.49+.065+.075*bow,-.447-.071*bow+.074*Math.max(0,k),.132*side];
+   ribbon([hip,knee,[f,h,.143*side],[f+.109,h-.009,.164*side]],.055,C,.57);
   }
   return;
  }
@@ -76,34 +130,26 @@ export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment){
    const r=.059+.026*arch+.039*u**9;
    if(prev)line(prev,p,r,tint(C,.89+.068*cos(i*2.6)));
    oval(...p,.061,r,r*.96,tint(C,1+.105*cos(i*2.6)));
-   if(detail&&i%2===0)for(const sign of [-1,1])
-    line([p[0],p[1]-.025,p[2]+sign*r*.73],[p[0]-.026,p[1]-.052,p[2]+sign*r*1.34],.004,chalk);
+   if(detail){
+    const count=close?112:24;
+    for(let j=0;j<count;j++){
+     const q=j*2.39996+i*2.1,w=.5+.5*sin(j*33.331+i*85.18);
+     const c=cos(q),s=sin(q),f=(j+.5)/count-.5;
+     // Conform to the curved ends and preserve the eye openings.
+     const u=f*(i===0||i===n?1.94:1.05);
+     if(i===n&&u>.37)continue;
+     const radius=r*(1.085+.13*w)*Math.sqrt(1-u*u);
+     down(p[0]+u*.069,p[1]+c*radius,p[2]+s*radius,
+      (close?.011:.019)*(.86+.32*w),u*.5,c,s,tint(C,1.05+.19*w),.36);
+    }
+   }
    prev=p;
   }
   if(mid)for(const side of [-1,1])eye(prev[0]+.048,prev[1]+.046,prev[2]+side*.062,.016);
   return;
  }
  if(id==='milk-star'){
-  oval(0,-.036,0,.32,.147,.314,C);
-  for(let j=0;j<3;j++){
-   const a=j*tau/3,f=cos(a),s=sin(a);
-   const at=(r,h,b=0)=>[r*f-s*b,h,r*s+f*b];
-   oval(...at(-.29,-.058),.143,.091,.143,pearl);
-   line(at(.113,-.045),at(.386,.089),.128,C);
-   oval(...at(.369,.093),.114,.084,.114,chalk);
-   oval(...at(.392,.153),.078,.04,.078,[.355,.274,.18]);
-   if(!detail)continue;
-   for(let i=0;i<12;i++){
-    const q=tau*i/12;
-    oval(...at(.387+.089*cos(q),.155-.02*cos(q),.089*sin(q)),.032,.025,.032,pearl);
-    const b=.129*sin(q);
-    if(i>=3&&i<=9)line(at(.051,.107,b*.45),at(.30,.114,b*.81),.013,pearl);
-   }
-   for(let i=0;i<5;i++){
-    const q=a+PI+.33*(i-2);
-    line([.13*cos(q),.091,.13*sin(q)],[.394*cos(q),-.021,.394*sin(q)],.012,tint(chalk,.88+.034*i));
-   }
-  }
+  surface(starSkin(detail));
   return;
  }
  if(id==='mudbean'){
@@ -111,10 +157,16 @@ export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment){
   if(!mid)return;
   for(const side of [-1,1]){
    eye(.136,.114,side*.149,.044);
-   const wave=.093*sin(t*.55+side),u=side*(.478+wave);
-   ribbon([[0,-.035,side*.223],[.011,.051,side*.54],[.1,.319,u]],.061,C,.89);
-   line([.086,.225,u],[.12,.37+wave*.5,u-.081*side],.066,tint(C,1.13));
-   line([.102,.296,u],[.103,.429+wave*.5,u+.069*side],.035,tint(C,1.18));
+   // Swing both links about the joints. The forks ride the wrist without
+   // changing size as the animal waves or raises its arms in alarm.
+   const wave=sin(t*.55+side),raised=struggling||a.state==='scurrying away';
+   const lift=.17+.056*wave+(raised?.21:0),swing=-.23+.22*wave;
+   const elbow=[.02,-.035+.64*sin(lift),side*(.223+.64*cos(lift))];
+   const h=elbow[1]+.59*cos(swing),u=elbow[2]+side*.59*sin(swing);
+   ribbon([[0,-.035,side*.223],elbow,[.113,h,u]],.061,C,.89);
+   oval(...elbow,.047,.051,.052,C);
+   line([.099,h-.063,u],[.133,h+.073,u-.081*side],.066,tint(C,1.13));
+   line([.115,h-.025,u],[.116,h+.131,u+.069*side],.035,tint(C,1.18));
    for(let i=0;i<3;i++){
     const f=.13-.122*i;
     ribbon([[f,-.088,side*.162],[f,.008,side*(.319+.064*sin(i+1))],
@@ -186,40 +238,68 @@ function curl({oval,line,ribbon,eye,C,t,detail,mid,move},grounded){
   const f=-.167+.039*row,h=-.016+.057*row;
   for(let i=0;i<8;i++){
    const angle=(i+.5*(row%2))*PI/4;
-   oval(f+.141*cos(angle),h-.097*cos(angle),.168*sin(angle),.032,.036,.036,apricot,.83);
+   oval(f+.141*cos(angle),h-.097*cos(angle),.168*sin(angle),.032,.036,.036,sandstone,.83);
   }
  }
  for(let j=0;j<2;j++)oval(-.237+.043*j,-.121+.05*j,0,.191,.038,.192,white,-.53);
 }
 
-function veil({oval,line,ribbon,eye,C,t,detail,mid}){
- const blue=[.074,.155,.213],pale=[.164,.272,.31],pink=[.266,.132,.157];
- oval(-.093,0,0,.386,.157,.238,C,.045,.29);
- oval(-.287,-.015,0,.238,.105,.155,C);
- oval(.278,.011,0,.145,.116,.179,pink);
+function veil({oval,line,eye,C,t,detail,mid,down,close}){
+ // A continuous mantle. The chromatophores follow the animal's local
+ // surface coordinates in the fragment shader, including when it rolls.
+ const blue=[.071,.146,.206],pink=[.266,.132,.157];
+ const mantle=oval(-.105,0,0,.411,.159,.241,C,.045,.29);
+ if(mantle)mantle.veil=true;
+ if(detail){
+  // Distribute a translucent nap over both sides of the mantle.
+  const count=close?2230:376;
+  for(let i=0;i<count;i++){
+   const w=.5+.5*sin(i*86.31+13*sin(i*3.1));
+   const u=(i+.5)/count*1.73-.997,v=Math.sqrt(1-u*u),q=i*2.399963+.061*sin(i*14.8);
+   const f=.411*u,y=.159*v*cos(q),b=.241*v*sin(q),k=1.125+.074*w;
+   down(-.105+k*(f-.045*y),(y+.045*f)*k,b*k,
+    (close?.017:.026)*(.87+.25*w),u/.411,v*cos(q)/.159,v*sin(q)/.241,
+    tint(C,1.07+.27*w),.28);
+  }
+ }
+ oval(.276,.012,0,.152,.116,.175,pink,.04);
  if(!mid)return;
+ oval(.405,.059,0,.068,.047,.074,[.266,.128,.144],.18);
+ oval(.462,.069,0,.024,.022,.046,[.16,.079,.09]);
  for(const side of [-1,1]){
   oval(.321,.037,side*.149,.063,.061,.042,[.384,.268,.235]);
   eye(.338,.044,.179*side,.035);
-  const n=detail?18:7;
-  let prev;
+  // An overlapping skirt with a travelling wave along its free edge.
+  const n=detail?30:10;
   for(let j=0;j<=n;j++){
-   const u=j/n,s=sin(PI*u),f=-.498+.747*u;
-   const h=.039*sin(10*u+t*1.8)*s;
-   const p=[f,h-.016,side*(.035+.285*s**.69)];
-   line([f,h*.2,side*.142*s],p,.049,blue,.42);
-   if(prev)line(prev,p,.014,pale);
-   prev=p;
+   const u=(j+.5)/(n+1),s=sin(PI*u),f=-.496+.736*u;
+   const h=.043*sin(10*u+t*1.8)*s-.013;
+   oval(f,h,side*(.029+.185*s**.72),detail?.048:.078,.017,.117*s**.57,blue,
+    .37*cos(10*u+t*1.8)*s,.34);
+   if(detail){
+    const z=.029+.185*s**.72+.131*s**.57;
+    for(let k=0;k<(close?7:2);k++){
+     const w=.5+.5*cos((k+3.1*j)*52.7+side);
+     const x=f+.026*w;
+     down(x,h+.009*sin(j+2*k),side*(z+.009*w),.010,0,.7,side,tint(blue,.93+.16*w),.31);
+    }
+   }
   }
-  for(let i=0;i<3;i++){
-   const s=side*(.023+i*.031),w=.028*sin(t+i);
-   ribbon([[.346,.011,s],[.436,w+.038,s*1.32],[.493+i*.015,w,s*1.52],[.54-i*.02,w-.023,s*1.82]],.025,pink,.44);
-  }
-  if(detail)for(let j=0;j<10;j++){
-   const f=-.39+.055*j,x=(f+.093)/.386,r=Math.sqrt(1-x*x);
-   const z=side*r*(.105+.03*sin(j*.8)),h=.154*Math.sqrt(Math.max(0,1-x*x-(z/.238)**2));
-   oval(f,h,z,.021,.012,.045+.01*cos(j),j%3?pale:blue,.15);
-   oval(f,h*.67,side*.19*r,.012,.012,.018,pale);
+  // Each arm is a tapered sweep. Extend the longitudinal covariance
+  // through the next sample so its cross-section stays round at a bend.
+  for(let i=0;i<4;i++){
+   const reach=i===1?.29:.158+.027*cos(i*1.8),n=detail?12:6;
+   const at=u=>{
+    const q=t*1.41+i*1.39+.48*side;
+    return [.361+reach*u-.041*u**4,
+     -.022-.02*i+u*(.044*sin(q+u*3.25)+.017*i)-.036*u*u,
+     side*(.017+.03*i+u*(.021*i+.026*sin(q+u*3.9)))];
+   };
+   for(let j=0;j<n;j++){
+    const u=j/n,r=(.03-.023*u)*(i===1?.87:1);
+    const tip=i===1&&u>.74;
+    line(at(Math.max(0,u-1.3/n)),at(Math.min(1,u+1.8/n)),tip?.014:r,tip?[.328,.184,.192]:pink);
+   }
   }
  }
 }

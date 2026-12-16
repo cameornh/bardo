@@ -53,7 +53,7 @@ export function habitatInput(view,physics,wind){
  const perches=[];
  for(const a of fauna.sim.agents)if(a.perch?.read){
   const s=a.perch.read();
-  perches.push([a.id,s?.shape??(s?{x:s.x,y:s.y,z:s.z}:null)]);
+  perches.push([a.id,s?.shape??(s?{x:s.x,y:s.y,z:s.z}:null),a.perch.readWood?.()]);
  }
  const bodies=[];
  for(const [id,r] of physics.bodies??[]){
@@ -121,9 +121,10 @@ export class WildlifeHabitat {
    if(w.breaks)sea.shoreBreak??=new ShoreBreak(sea,land);
    else sea.shoreBreak=null;
   }
-  const support=new Map(input.perches);
+  const support=new Map(input.perches.map(([id,s,wood])=>[id,{s,wood}]));
   for(const a of sim.agents)if(a.perch && support.has(a.id)){
-   const shape=support.get(a.id);
+   const {s:shape,wood}=support.get(a.id);
+   if(wood)a.perch.readWood=()=>wood;
    const surface=Array.isArray(shape)?unpackPerchSurface(shape):shape;
    a.perch.read=()=>surface;
   }
@@ -134,7 +135,7 @@ export class WildlifeHabitat {
    props.sensoryGrains?.delete(key);
   if(props.strandFragments&&!input.strandFragments)props.sensoryGrains?.clear();
   props.strandFragments=input.strandFragments;
-  props.view={sea,activePhysics:physics,islandShore:input.liveShore};props.dynamicGroups=new Map(input.edits);props.ecology=eco;
+  props.view={sea,activePhysics:physics,islandShore:input.liveShore,spectralOptics:sim.spectralWildlife};props.dynamicGroups=new Map(input.edits);props.ecology=eco;
   if(props.crownsForTile)sim.movingGrainNear=(...args)=>props.movingGrainNear(...args);
   return {land,sea,physics};
  }

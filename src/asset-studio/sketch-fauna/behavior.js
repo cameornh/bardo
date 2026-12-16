@@ -6,7 +6,9 @@ const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const angle=(x,z)=>Math.atan2(z,x);
 function turn(a,heading,step){
  const delta=heading-a.yaw;
- a.yaw+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-step,step);
+ const change=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-step,step);
+ a.yaw+=change;
+ return change;
 }
 
 // Two lookouts can share a long branch. Use the fitted surface itself,
@@ -30,6 +32,49 @@ export function mountLookout(a,p,land){
  a.vx=a.vy=a.vz=a.speed=0;
 }
 
+// Pause between weight transfers, then turn over a planted foot. The
+// free foot steps round even if the animal is watching from a fixed perch.
+function stepTurn(a,target,dt,pace){
+ const delta=Math.atan2(sin(target-a.yaw),cos(target-a.yaw));
+ if(!a.turnLeft&&Math.abs(delta)>.085){
+  a.turnLeft=1;a.turnAmount=clamp(delta,-.88,.88);
+  a.turnSide=-(a.turnSide||1);
+ }
+ if(!a.turnLeft){a.turnStep=0;return;}
+ const old=a.turnLeft;
+ a.turnLeft=Math.max(0,old-dt*pace);
+ const weight=t=>t*t*(3-2*t);
+ a.yaw+=a.turnAmount*(weight(old)-weight(a.turnLeft));
+ a.turnStep=Math.sin(Math.PI*a.turnLeft);
+ a.turnPose=a.turnSide*a.turnStep;
+}
+
+// Use the projected footprint of each physical timber lobe, including
+// inclined forks. Sample a swept disk so a fast step cannot cross a thin
+// branch in a single tick. The underside can clear a walking animal.
+export function timberFloor(a,x,z,floor){
+ const parts=a.perch?.readWood?.();
+ if(!parts?.length)return floor;
+ const r=.19*a.len*a.sizeScale,h=a.height*a.sizeScale;
+ const n=Math.max(1,Math.min(10,Math.ceil(Math.hypot(x-a.x,z-a.z)/r)));
+ let top=floor;
+ for(const [cx,cy,cz,xx,zz,xz,det,sx,sz,b] of parts){
+  if(Math.abs(cx-x)>1.32*Math.sqrt(xx)+r+Math.abs(x-a.x)||
+     Math.abs(cz-z)>1.32*Math.sqrt(zz)+r+Math.abs(z-a.z))continue;
+  for(let j=1;j<=n;j++){
+   const dx=a.x+(x-a.x)*j/n-cx,dz=a.z+(z-a.z)*j/n-cz;
+   const gx=zz*dx-xz*dz,gz=xx*dz-xz*dx;
+   const t=Math.min(Math.hypot(dx,dz),r)/(Math.hypot(gx,gz)||1);
+   const u=dx-gx*t,v=dz-gz*t;
+   const cap=1.71-(zz*u*u-2*xz*u*v+xx*v*v)/det;
+   if(cap<=0)continue;
+   const y=cy+sx*u+sz*v,dy=b*Math.sqrt(cap);
+   if(y-dy<Math.max(a.y+.5*h,floor+h))top=Math.max(top,y+dy);
+  }
+ }
+ return top;
+}
+
 function hop(a,p,dt,ctx,away,watching,forage){
  const {land,seaLevel,time}=ctx;
  const feet=.5*a.height*a.sizeScale;
@@ -38,12 +83,13 @@ function hop(a,p,dt,ctx,away,watching,forage){
  if(a.onPerch){
   if(seat&&range<.32&&away==null&&!forage){
    mountLookout(a,p,land);
-   if(watching!=null){turn(a,watching,dt*4.8);a.stateLabel='watching you';}
-   else turn(a,a.restYaw+.36*Math.sin(time*.81+a.id),dt*1.6);
+   if(watching!=null){stepTurn(a,watching,dt,5.3);a.stateLabel='watching you';}
+   else stepTurn(a,a.restYaw+.39*sin(.26*time+a.id),dt,4.4);
    return true;
   }
   a.onPerch=false;a.vy=.43;a.jumping=true;
-  const heading=away??angle(a.homeX-a.x,a.homeZ-a.z);
+  a.turnStep=a.turnLeft=a.turnPose=0;
+  const heading=away??(forage&&typeof forage==='object'?angle(forage.x-a.x,forage.z-a.z):angle(a.homeX-a.x,a.homeZ-a.z));
   a.vx=1.05*Math.cos(heading);a.vz=1.05*Math.sin(heading);
   a.nextPerch=time+(away!=null?5:2.4);
  }
@@ -53,16 +99,19 @@ function hop(a,p,dt,ctx,away,watching,forage){
   a.landAt=time+.29;
  }
  if(!a.jumping)return false;
- a.x+=a.vx*dt;a.z+=a.vz*dt;
+ const x=a.x+a.vx*dt,z=a.z+a.vz*dt;
+ const floor=timberFloor(a,x,z,land.height(x,z));
+ a.x=x;a.z=z;
  a.y+=dt*(a.vy-4.905*dt);a.vy-=9.81*dt;
- a.yaw=angle(a.vx,a.vz);a.bedY=land.height(a.x,a.z);
+ turn(a,angle(a.vx,a.vz),dt*14);a.bedY=land.height(a.x,a.z);
  a.state=a.landAt?'hopping up':'jumping down';a.stateLabel=a.state;
  if(a.landAt&&time>=a.landAt){
   a.landAt=0;
   if(seat&&range<.16&&away==null){a.jumping=false;mountLookout(a,p,land);return true;}
  }
- if(a.y<=a.bedY+feet&&a.vy<0){
-  a.jumping=false;a.landAt=0;a.y=a.bedY+feet;a.vy=0;
+ if(a.y<floor+feet)a.y=floor+feet;
+ if(a.y<=floor+feet&&a.vy<0&&!a.landAt){
+  a.jumping=false;a.landAt=0;a.y=floor+feet;a.vy=0;
   if(seaLevel>a.bedY)ctx.sea?.ripple?.(a.x,a.z,.04,.16);
  }
  return true;
@@ -113,7 +162,8 @@ function eat(a,s,ctx,prey,consume){
 // curved top. A carried animal released elsewhere must crawl back first.
 export function timberWalk(a,dt,land,seaLevel,fleeing){
  const p=a.perch?.read?.();
- if(!p?.shape||p.y<seaLevel+.009||dt&&!a.onPerch&&Math.hypot(p.x-a.x,p.z-a.z)>.038){
+ a.underTimber=false;
+ if(!p?.shape||p.y<seaLevel+.009||dt&&a.speciesId!=='pink-thread'&&!a.onPerch&&Math.hypot(p.x-a.x,p.z-a.z)>.038){
   a.onPerch=false;return false;
  }
  const [,,,xx,zz,xz]=p.shape;
@@ -128,7 +178,38 @@ export function timberWalk(a,dt,land,seaLevel,fleeing){
  const u=extent*(.35*sin(a.grainRun)+.47*(worm?1:-1)+.12*a.seatSide);
  const cx=track?p.shape[0]+track.center*radius*cos(theta):p.x;
  const cz=track?p.shape[2]+track.center*radius*sin(theta):p.z;
- const x=cx+u*cos(theta),z=cz+u*sin(theta);
+ let x=cx+u*cos(theta),z=cz+u*sin(theta);
+ if(worm){
+  // Seek headroom just inside the projected edge of the timber. Stay on
+  // the sand when lifted, so moving the log uncovers its residents.
+  const width=Math.sqrt((xx*zz-xz*xz)/(radius*radius));
+  const off=1.30767*width*Math.sqrt(Math.max(0,1-(((x-p.shape[0])*cos(theta)+(z-p.shape[2])*sin(theta))/radius)**2/1.71));
+  let best=-Infinity;
+  for(const sign of [a.seatSide,-a.seatSide])for(const q of [.69,.82,.92,.98,1.025]){
+   const b=off*q*sign,px=x-b*sin(theta),pz=z+b*cos(theta);
+   const bed=land.height(px,pz),clear=p.height(px,pz,true)-bed;
+   if(bed<seaLevel||clear<a.height*.96&&q<1)continue;
+   const score=(q<1?1:0)-q-.03*(a.seatSide!==sign);
+   if(score<=best)continue;
+   best=score;a.shelterX=px;a.shelterZ=pz;a.shelterYaw=theta+sign*Math.PI*.5;
+  }
+  if(!Number.isFinite(best))return false;
+  x=a.shelterX;z=a.shelterZ;
+  const bed=land.height(x,z),gap=Math.hypot(x-a.x,z-a.z);
+  if(dt&&(gap>.038||p.y-bed>.06+3.2*width)){
+   a.onPerch=false;
+   return false;
+  }
+  const fraction=dt?Math.min(1,speed*dt/Math.max(.00001,gap)):1;
+  a.vx=dt?(x-a.x)*fraction/dt:0;a.vz=dt?(z-a.z)*fraction/dt:0;
+  a.x+=(x-a.x)*fraction;a.z+=(z-a.z)*fraction;
+  a.y=(a.bedY=land.height(a.x,a.z))+.5*a.height*a.sizeScale;
+  a.homeX=x;a.homeZ=z;a.speed=Math.hypot(a.vx,a.vz);a.vy=0;
+  a.onPerch=false;a.underTimber=true;a.gait+=dt*(fleeing?13:5);
+  if(dt)turn(a,theta+(cos(a.grainRun)<0?Math.PI:0),dt*5);else a.yaw=theta;
+  a.state='sheltering';a.stateLabel='beneath driftwood';
+  return true;
+ }
  const bed=land.height(x,z),top=p.height(x,z);
  if(!Number.isFinite(top)||top<Math.max(bed,seaLevel)||dt&&a.onPerch&&Math.hypot(x-a.x,z-a.z)>.12){
   a.onPerch=false;return false;
@@ -155,8 +236,8 @@ function skip(a,dt,fleeing,retreat){
  const seconds=.254+.024*sin(a.id);
  const steps=fleeing?6:3+(a.id%3);
  const duration=steps*seconds;
- const rest=fleeing?.22:1.04+.42*cos(a.id);
- a.burstTime=((a.burstTime??(.14*a.id)) +dt*(fleeing?1.19:1))%(duration+rest);
+ const rest=fleeing?.25:7.9+3.2*cos(a.id);
+ a.burstTime=((a.burstTime??((a.shellSeed??a.id)*.719%10)) +dt*(fleeing?1.19:1))%(duration+rest);
  const u=a.burstTime/seconds;
  if(u>=steps){
   a.stepPhase=a.shellRoll=a.hopHeight=0;
@@ -217,7 +298,7 @@ export function stepSketch(a,dt,ctx,placed,consume){
  const hunter=watch||s.swims;
  const hungry=!placed&&ctx.ecology&&a.feedTimer<=0&&a.satiation<(hunter?.25:.73)&&time>=(a.digestUntil??0);
  // Leave the lookout to feed, then return after a short spell on the sand.
- const forage=hungry&&!fleeing&&looking==null;
+ const forage=hungry&&!fleeing&&looking==null&&!a.haulId&&!a.probe;
  const timber=s.id==='petal-mite'||s.id==='pink-thread';
  if(timber&&timberWalk(a,dt,land,seaLevel,fleeing)){
   if(forage)eat(a,s,ctx,null,consume);
@@ -230,17 +311,27 @@ export function stepSketch(a,dt,ctx,placed,consume){
   eat(a,s,ctx,prey,consume);return;
  }
  const gravel=watch?gatherTarget(a,perch,ctx,placed||forage||fleeing):null;
+ if(gravel?.paused){
+  a.speed=a.vx=a.vz=a.turnStep=a.turnPose=0;
+  a.state=a.stateLabel=gravel.action;
+  return;
+ }
  if(watch&&hop(a,perch,dt,ctx,fleeing?a.fleeHeading:null,looking,forage||gravel))return;
  const returnHome=watch&&perch&&time>=(a.nextPerch??0)&&!prey&&!forage;
  const range=s.swims?1.8:watch?.82:shell?1.14:.24;
  const trip=s.amphibious?tideTrip(a,ctx,fleeing,prey):null;
- const target=gravel??trip??prey??(returnHome?perch:timber&&!fleeing?a.perch?.read?.():null);
+ const target=gravel??trip??prey??(returnHome?perch:timber&&!fleeing?
+  s.id==='pink-thread'&&a.shelterX!=null?{x:a.shelterX,z:a.shelterZ}:a.perch?.read?.():null);
  const dx=(target?.x??a.homeX+range*Math.sin(.23*time+a.id))-a.x;
  const dz=(target?.z??a.homeZ+range*Math.cos(.31*time+2*a.id))-a.z;
  const heading=fleeing&&!(s.amphibious&&a.grounded&&trip)?a.fleeHeading:angle(dx,dz);
- if(a.footPace!==0)turn(a,heading,dt*(shell?2.2:fleeing?18:7));
+ const retreat=shell&&fleeing&&a.fleeUntil-time>2;
+ const hopSpeed=shell?skip(a,dt,fleeing,retreat):1;
+ if(watch)stepTurn(a,heading,dt,fleeing?9:6.6);
+ else if(a.footPace!==0&&hopSpeed>0)turn(a,heading,dt*(shell?hopSpeed*1.76:fleeing?18:7));
  const stride=fleeing?(shell?1.38:s.swims?3.4:watch?4.6:2.65):1;
  let speed=Math.min(s.pace*stride,fleeing?Infinity:Math.hypot(dx,dz)/dt);
+ if(gravel)speed=clamp((Math.hypot(dx,dz)-gravel.reach)/dt,-.5*s.pace,s.pace);
  if(s.amphibious)speed*=a.footPace;
  a.gait+=dt*stride*(a.grounded?(a.footPace?9:.24):s.swims?4.8:12);
  if(s.id==='milk-star'){
@@ -249,8 +340,8 @@ export function stepSketch(a,dt,ctx,placed,consume){
  }
  if(s.id==='pink-thread')speed*=.92+.78*Math.cos(a.gait);
  // Tuck the feet away for the first half second, or while approached.
- const retreat=shell&&fleeing&&a.fleeUntil-time>2;
- if(shell)speed*=skip(a,dt,fleeing,retreat);
+ if(shell)speed*=hopSpeed;
+ if(watch)speed*=Math.max(0,cos(heading-a.yaw));
  a.retracted=retreat;a.speed=speed;
  a.vx=speed*Math.cos(a.yaw);a.vz=speed*Math.sin(a.yaw);
  const x=a.x+a.vx*dt,z=a.z+a.vz*dt;
@@ -259,9 +350,12 @@ export function stepSketch(a,dt,ctx,placed,consume){
  const wetLimit=s.id==='milk-star'?.36:watch?.11:.08;
  const unsuitable=s.amphibious?depth<-.088:s.swims?depth<2.3*h:depth>wetLimit;
  if(unsuitable&&bed*(s.swims?1:-1)>=(a.bedY??bed)*(s.swims?1:-1)){
-  a.vx=a.vz=a.speed=0;a.yaw=angle(a.homeX-a.x,a.homeZ-a.z);
- }else{a.x=x;a.z=z;a.bedY=bed;}
- a.y=a.bedY+h+(shell?a.hopHeight:0);
+  a.vx=a.vz=a.speed=0;if(!shell&&!watch)turn(a,angle(a.homeX-a.x,a.homeZ-a.z),dt*6);
+ }else{
+  if(watch)a.stepFloor=timberFloor(a,x,z,bed);
+  a.x=x;a.z=z;a.bedY=bed;
+ }
+ a.y=(watch?Math.max(a.bedY,a.stepFloor??-Infinity):a.bedY)+h+(shell?a.hopHeight:0);
  if(s.amphibious){
   a.ashore=seaLevel<=a.bedY;
   if(a.grounded)a.swimY=a.y;

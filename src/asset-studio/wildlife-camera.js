@@ -87,7 +87,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   if(a.alive===false||a.emerged===false||(a.visibility??1)*(a.presence??1)<.15)continue;
   if(squid && (!(a.presence>0) || cohort && a.visit!==cohort.visits || a.consumedVisit && a.consumedVisit===a.visit))continue;
   if(beetle && (a.lifeStage==='juvenile'||a.state==='burrowed'||land.height(a.x,a.z)<(sim.swaleLevel??0)+.025))continue;
-  const score=Math.hypot(a.x-origin.x,a.z-origin.z)+(beetle&&a.airborne?45:0)+(barrier&&a.natalSite?1e4:0)+((key==='violet-lookout'||key==='petal-mite'||key==='pink-thread')&&!a.onPerch?250:0);
+  const score=Math.hypot(a.x-origin.x,a.z-origin.z)+(beetle&&a.airborne?45:0)+(barrier&&a.natalSite?1e4:0)+((key==='violet-lookout'||key==='petal-mite'||key==='pink-thread')&&!a.onPerch&&!a.underTimber?250:0);
   const rank=key==='hobbleshell'&&preferredForm!=null?(a.shellForm-preferredForm+4)%4:0;
   if(rank<formRank||(rank===formRank&&score<best)){formRank=rank;best=score;subject=a;}
  }
@@ -105,7 +105,7 @@ export function smallWildlifeSeat(sim,land,key,subject,displayBed){
   const bed=grid?faunaContact(grid):land;
   const L=subject.len*subject.sizeScale;
   const d=Math.max(.069,L*(key==='violet-lookout'?2.56:1.91));
-  const az=yaw+(key==='violet-lookout'||key==='mudbean'?.39:1.14);
+  const az=key==='pink-thread'&&subject.underTimber?subject.shelterYaw:yaw+(key==='violet-lookout'||key==='mudbean'?.39:1.14);
   const ex=x+d*Math.cos(az),ez=z+d*Math.sin(az);
   grid?.update(displayBed.land,{x:ex,z:ez},displayBed.wind,displayBed.edits);
   const ground=(sim.land??land).height(x,z);
@@ -113,7 +113,7 @@ export function smallWildlifeSeat(sim,land,key,subject,displayBed){
    displayBedOffset(bed.height(x,z),ground,y-ground,.5*L));
   const high=['milk-star','blue-veilfin'].includes(key);
   const timber=key==='pink-thread'||key==='petal-mite';
-  const eye=Math.max(cy+d*(timber?1.22:high?.93:sketch.swims?.16:.41),bed.height(ex,ez)+.04);
+  const eye=Math.max(cy+d*(subject.underTimber?.52:timber?1.22:high?.93:sketch.swims?.16:.41),bed.height(ex,ez)+.04);
   return {sample:true,target:[x,cy,z],position:[ex,eye,ez],shellForm:subject.shellForm};
  }
  if(barrierTraits[key]){

@@ -1,3 +1,4 @@
+import {establishCrescents} from '../sketch-fauna/shingle.js';
 import {gels} from './gels.js';
 import {RockView} from './rock-view.js';
 import {PoolView,coupleMaterial,coupleLight} from './pool-view.js';
@@ -53,6 +54,7 @@ export class IslandShore{
   if(land){
    const p=waterline(land,sim.pondSea.seaLevel);
    sim.shore.startStones(land,p.x,p.y);
+   establishCrescents(this.view.garden?.fauna?.sim,sim.shore.stones);
   }
   this.prepareSand(sim.groundMaterial);
  }

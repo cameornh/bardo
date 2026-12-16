@@ -1,39 +1,39 @@
 // Fictional additions to the live beach. Lengths are metres. The food
 // ledger uses the same units as the other resident guilds.
 export const sketches=[
- {id:'petal-mite',name:'Petal mite',guild:'petalMites',length:.022,width:.9,height:.51,pace:.048,
-  food:{wrack:1},color:[.245,.083,.047],zone:'Open beach',note:'A rusty snout emerges from a coat of pale bristles. Searches driftwood crevices for washed-up scraps.'},
- {id:'mudbean',name:'Forkclaw crab',guild:'mudbeans',length:.056,width:1.36,height:.56,pace:.105,
-  food:{benthicAlgae:.65,wrack:.35},color:[.247,.139,.084],zone:'Open beach',note:'Raises two forked claws when startled. Grazes the damp strand.'},
+ {id:'petal-mite',name:'Petal mite',guild:'petalMites',length:.029,width:.9,height:.51,pace:.048,
+  food:{wrack:1},color:[.245,.083,.047],zone:'Open beach',note:'A long rust-colored snout emerges from a coat of pale bristles. Searches driftwood crevices for washed-up scraps.'},
+ {id:'mudbean',name:'Forkclaw crab',guild:'mudbeans',length:.056,width:1.52,height:.56,pace:.105,
+  food:{benthicAlgae:.65,wrack:.35},color:[.247,.139,.084],zone:'Open beach',note:'Holds its long, forked arms above the sand when startled. Grazes the damp strand.'},
  {id:'hobbleshell',name:'Hobbleshell',guild:'hobbleshells',length:.285,width:.65,height:.92,pace:.072,
-  food:{benthicAlgae:.6,wrack:.4},color:[.699,.626,.49],zone:'Open beach',note:'Alternates quick skipping steps with long pauses. Growth ridges follow the bends and forks of each individual shell.'},
+  food:{benthicAlgae:.6,wrack:.4},color:[.699,.626,.49],zone:'Open beach',note:'Stands still for long stretches between short hops on nearly black, plum-colored feet. Growth ridges follow the bends and forks of each individual shell.'},
  {id:'violet-lookout',name:'Shingle skipper',guild:'violetLookouts',length:.098,width:.50,height:1.33,pace:.26,
-  food:{petalMites:.4,pinkThreads:.3,bedWorms:.3},color:[.083,.078,.106],zone:'Open beach',note:'Watches from branches and rocks. Gathers small pebbles into a crescent below its perch and bolts if disturbed.'},
+  food:{petalMites:.4,pinkThreads:.3,bedWorms:.3},color:[.083,.078,.106],zone:'Open beach',note:'Watches from branches and rocks. Bends down and curls its nose around pebbles to tend a crescent below its perch.'},
  {id:'checker-curl',name:'Tide nautilus',guild:'checkerCurls',length:.119,width:.49,height:.77,pace:.155,swims:true,amphibious:true,
-  food:{milkStars:.28,seagrassShrimp:.22,bedWorms:.5},color:[.755,.666,.534],zone:'Shallows',note:'Rests and walks on the seabed between swims. Can haul itself over damp sand on its mauve arms.'},
+  food:{milkStars:.28,seagrassShrimp:.22,bedWorms:.5},color:[.755,.666,.534],zone:'Shallows',note:'Rests and walks on the seabed between swims. Hauls itself over damp sand on its mauve arms.'},
  {id:'blue-veilfin',name:'Blue veilfin',guild:'blueVeilfins',length:.57,width:.68,height:.36,pace:.41,swims:true,
-  food:{checkerCurls:.2,baitfish:.28,seagrassShrimp:.12,bedWorms:.4},color:[.047,.101,.163],zone:'Shallows',note:'A large, blue-mantled hunter with rippling fins and a dusky rose crown. Jets away from sudden movement.'},
- {id:'pink-thread',name:'Driftwood inchworm',guild:'pinkThreads',length:.026,width:.26,height:.26,pace:.016,
-  food:{wrack:1},color:[.489,.218,.173],zone:'Open beach',note:'A small, salmon-colored worm that loops along the grain of stranded timber and shelters in the wood.'},
+  food:{checkerCurls:.2,baitfish:.28,seagrassShrimp:.12,bedWorms:.4},color:[.047,.101,.163],zone:'Shallows',note:'A blunt snout and long feeding arms lead a blue mantle with paired markings and a fine fringe. Jets away from sudden movement.'},
+ {id:'pink-thread',name:'Driftwood worm',guild:'pinkThreads',length:.026,width:.26,height:.26,pace:.016,
+  food:{wrack:1},color:[.582,.331,.246],zone:'Open beach',note:'A soft nap covers its pale clay-colored segments. Shelters in damp sand under driftwood. Lifting the log exposes the worm.'},
  {id:'milk-star',name:'Milk star',guild:'milkStars',length:.032,width:.92,height:.42,pace:.044,
-  food:{phytoplankton:1},color:[.796,.736,.611],zone:'Shallows',note:'A three-spouted filter feeder with a fluted, ivory shell that shivers across the wet bed in short bursts.'}
+  food:{phytoplankton:1},color:[.796,.736,.611],zone:'Shallows',note:'A six-lobed ivory filter feeder with three recessed openings that shivers across the wet bed in short bursts.'}
 ];
 export const sketchById=new Map(sketches.map(s=>[s.id,s]));
 export const sketchDiets=Object.fromEntries(sketches.map(s=>[s.guild,s.food]));
 
 // Sample a narrow cross-shore section, sharing a strand between the tiny
 // scavengers and their lookout. Never create an animal without a suitable bed.
-export function seedSketches(land,point,along,index,rng,add){
+export function seedSketches(land,point,along,index,rng,add,bay=false){
  const sea=land.climate.seaLevelOffset;
- const strand=along+(rng()-.5)*26,water=along+(rng()-.5)*27;
+ const strand=along+(rng()-.5)*40,water=along+(rng()-.5)*41;
  const sites=[
-  {target:.77,tolerance:.31,along:strand},{target:.185,tolerance:.119,along:strand},
+  {target:bay?.34:.77,tolerance:bay?.27:.31,along:strand},{target:.185,tolerance:.119,along:strand},
   {target:-.14,tolerance:.12,along:water},{target:-.255,tolerance:.146,along:strand},
   {target:-1.72,tolerance:.77,along:water}
  ];
- for(let d=-81;d<=34;d+=d< -15?2:.75){
+ for(let d=bay?211:-81;d<=(bay?304:34);d+=d< -15?2:.75){
   for(const a of [strand,water]){
-   if(a===water&&d>=0||a===strand&&d< -20)continue;
+   if(!bay&&(a===water&&d>=0||a===strand&&d< -20))continue;
    const [x,z]=point(land,d,a),h=land.height(x,z)-sea;
    for(const site of sites){
     const delta=Math.abs(h-site.target);
@@ -50,7 +50,7 @@ export function seedSketches(land,point,along,index,rng,add){
   const n=watch?2:!shell&&!s.swims&&rng()<.36?2:1;
   for(let j=0;j<n;j++){
    const len=s.length*(.82+.34*rng()),height=len*s.height;
-   const spread=shell?2.4:s.amphibious?.18:s.swims?.74:watch?.32:1.08;
+   const spread=shell?3.4:s.amphibious?.18:s.swims?.74:watch?.32:1.08;
    const x=site.x+(2*rng()-1)*spread,z=site.z+(2*rng()-1)*spread;
    const bed=land.height(x,z),depth=sea-bed;
    if(s.swims?depth<height*1.45:id==='milk-star'?(depth<.025||depth>.37):bed>sea+1.24||depth>-.034)continue;
@@ -60,7 +60,7 @@ export function seedSketches(land,point,along,index,rng,add){
     x,y,z,bedY:bed,homeX:x,homeZ:z,homeAlong:site.along,lifeStage:'adult',maxAge:24*(s.length>.09?940:150),
     ...(shell?{shellForm:((index%4)+4)%4,shellSeed:(land.seed+index*73)>>>0}:{}),
     ...(s.amphibious?{shoreX:sites[1].x,shoreZ:sites[1].z}:{}),
-    ...(watch||id==='pink-thread'||id==='petal-mite'?{perchX:x,perchZ:z,seatSide:j?1:-1}:{}),
+    ...(watch||id==='pink-thread'||id==='petal-mite'?{perchX:watch?site.x:x,perchZ:watch?site.z:z,seatSide:j?1:-1}:{}),
     state:watch?'watching':s.swims?'swimming':'foraging',gait:rng()*6.28});
   }
  }
