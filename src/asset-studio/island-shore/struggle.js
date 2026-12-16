@@ -65,7 +65,7 @@ function resist(actor,force,fx,fz,vertical,dt,share){
  a.escapeX=x;a.escapeZ=z;
 }
 
-export function struggle(grip,hand,placed,handler,loose){
+export function struggle(grip,hand,placed,handler,loose,onSculptRelease){
  const sculpts=[];
  // Placed assets already have mass and a body in the grip. Keep the
  // response local to that constraint, without moving the AI proxy too.
@@ -117,6 +117,7 @@ export function struggle(grip,hand,placed,handler,loose){
    const route={speciesId:link.speciesId,len:link.len,x:p.x,y:p.y,z:p.z};
    startEscape(route,actor.angle,handler);
    loose.set(item.body,route.releaseAlarm);
+   onSculptRelease?.(item.body,route);
   }
   for(const {a,angle,saved,item,passive} of actors){
    delete item.pose;delete item.restOffset;delete item.turn;

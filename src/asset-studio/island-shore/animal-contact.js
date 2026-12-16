@@ -11,7 +11,7 @@ export function animalMass(a){
  const height=a.kind?width:a.height??.3*l;
  return 600*l*width*height;
 }
-function available(a){
+export function available(a){
  if(a.alive===false||a.carried||a.sessile)return false;
  if(a.kind)return !!a.present;
  if(a.len!=null)return a.emerged&&a.visibility>=.15;

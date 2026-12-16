@@ -16,7 +16,7 @@ const flightless=a=>a.downy||(a.targetAge!=null&&a.plumageAge<a.natalSite?.plan?
 
 // Only sample the handler at the instant the hand opens. The saved heading,
 // elapsed time and pose are plain data shared by local and worker ticks.
-export function startEscape(a,angle,handler){
+export function startEscape(a,angle,handler,scale=1){
  if(handler){
   const dx=a.x-handler.x,dz=a.z-handler.z;
   if(Math.hypot(dx,dz)>.08)angle=Math.atan2(dz,dx);
@@ -25,7 +25,7 @@ export function startEscape(a,angle,handler){
  const length=bodyLength(a)*(a.sizeScale??1);
  const speed=bird?(fly?clamp(17*length,3.8,7.5):.65):
   speeds[id]??clamp(length*5.8,.36,3.8);
- const duration=bird?3.2:burrowers.has(id)||id==='marsh-periwinkle'?2.8:1.65+.55*Math.min(length,1);
+ const duration=scale*(bird?3.2:burrowers.has(id)||id==='marsh-periwinkle'?2.8:1.65+.55*Math.min(length,1));
  const x=Math.cos(angle),z=Math.sin(angle);
  a.releaseAlarm={x,z,speed,fly,bird,duration,left:duration,swim:aquaticSpecies.has(id)||id==='brief-squid'};
  Object.assign(a,{fear:1,alertStage:2,alertTimer:duration,panicTimer:duration,threatX:a.x-.2*x,threatZ:a.z-.2*z,

@@ -1,3 +1,4 @@
+import {watchHandler} from './island-shore/handling-memory.js';
 import {advanceAlarm} from './island-shore/release-response.js';
 import {localStock} from './coastal-food.js';
 import {coachwhipReady,duneActivity,duneExposure,duneMeal,mouseCricketReady,mouseHunt,spiderReady,flowerHeights as heights,huntingHeight} from './coastal-dunes.js';
@@ -114,6 +115,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
  for(const a of sites){
   const bee=a.kind==='bees',mouse=a.kind==='mice',snake=a.kind==='snakes';
   if(a.carried)continue;
+  if(a.handMemory&&dt>0)watchHandler(a,stimuli,seaLevel);
   if(a.releaseAlarm){
    advanceAlarm(a,dt);
    if(bioHours>=a.vacantUntil)continue;

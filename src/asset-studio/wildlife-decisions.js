@@ -1,4 +1,5 @@
 import {CoastalFaunaSim,resolveEffectiveLand} from './coastal-fauna.js';
+import {alertNeighbors} from './island-shore/handling-memory.js';
 import {StimulusField} from './coastal-ai.js';
 import {CoastalEcologySim} from './coastal-ecology.js';
 import {linkDuneFamilies} from './coastal-dunes.js';
@@ -36,7 +37,8 @@ export function applyAnimalRipple(sea,event){
 
 // The same event is applied at the same point in worker and replay ticks.
 export function applyDisturbances({sim,eco},events){
- for(const {args,medium} of events){
+ for(const {args,medium,grab} of events){
+  if(grab){alertNeighbors(sim,grab,grab.radius,grab.caught);continue;}
   if(medium)eco.recordDisturbance(medium,args[4]);
   sim.stimuli.emit(...args);
  }
@@ -50,7 +52,7 @@ export function advanceDecisionTick({sim,eco},habitat,input){
   if(input.disturbances)applyDisturbances({sim,eco},input.disturbances);
   eco.setCanopyState(input.canopy);
   eco.advanceRealSeconds(dt,input.climate,input.wind,input.weather);
-  sim.stimuli.setPlayer(input.player,dt);
+  sim.stimuli.setPlayer(input.player,dt,input.aim);
   for(const a of sim.agents){a.prevSimX=a.x;a.prevSimY=a.y;a.prevSimZ=a.z;}
   if(input.stream){
    const localLand=resolveEffectiveLand(land,physics);

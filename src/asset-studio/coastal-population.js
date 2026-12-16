@@ -78,6 +78,8 @@ export function rememberSector(sim, key) {
   if(a.guild==='hermitCrabs')row.push(a.shellFit,a.shellWait??0);
   if(a.guild==='marshPeriwinkles')row.push(a.climb??0);
   if(a.guild==='sheepsheadMinnows')row.push(a.dryHours??0,a.color,a.accent,a.basinX,a.basinZ,!!a.brood);
+  // The preceding species-specific fields occupy indices 0–22.
+  if(a.handMemory?.until>sim.time)row[23]={...a.handMemory};
   rows.push(row);
  }
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
@@ -207,6 +209,7 @@ export function openSector(sim,key,habitat,create,random) {
    accent:accent??spec.accent,burrowRadius:width*.92,y:spec.bedY+height*.92}:null;
   const a=create({...spec,...traits,sex:sex??spec.sex,slot,age:age+elapsed,maxAge,lifeStage,growth,energy,satiation,
    len,width,height,wingSpan,rank,hasNest:cycle==null && spec.hasNest},true);
+  if(row[23]?.until>sim.time)a.handMemory={...row[23]};
   if(!isFlier(a.guild))Object.assign(a,{lifeStage,growth,sizeScale});
   if(id==='marsh-periwinkle'){
    a.climb=a.stem?row[17]??0:0;
@@ -370,7 +373,7 @@ function compact(a){
  const pouch=a.brood && {start:a.brood.start,cycle:a.brood.cycle,hatched:a.brood.hatched,
   phase:a.brood.phase,remaining:a.brood.remaining};
  const bird=isSeabird(a.guild)?{billMeal:a.billMeal,wingSpan:a.wingSpan,nestStart:a.nestStart,hasNest:a.hasNest,nestX:a.nestX,nestZ:a.nestZ,nestY:a.nestY,downy:a.downy}:null;
- return {...bird,...(guild==='dragonlets'?{flight:dragonletFlight(a)}:null),...(guild==='kelpFlies'||guild==='sandGnats'?{landing:flyLanding(a)}:null),...(guild==='tigerBeetles'?{escape:beetleEscape(a)}:null),...(guild==='ghostCrabs'?{hideTime:ghostHideTime(a)}:null),...(guild==='beachHoppers'?{coverTime:a.coverTime??0,burrowDepth:a.burrowDepth??0}:null),...(guild==='hermitCrabs'?{shellWait:a.shellWait??0}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
+ return {...bird,...(a.handMemory?{handMemory:{...a.handMemory}}:null),...(guild==='dragonlets'?{flight:dragonletFlight(a)}:null),...(guild==='kelpFlies'||guild==='sandGnats'?{landing:flyLanding(a)}:null),...(guild==='tigerBeetles'?{escape:beetleEscape(a)}:null),...(guild==='ghostCrabs'?{hideTime:ghostHideTime(a)}:null),...(guild==='beachHoppers'?{coverTime:a.coverTime??0,burrowDepth:a.burrowDepth??0}:null),...(guild==='hermitCrabs'?{shellWait:a.shellWait??0}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
   growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours,hypoxiaHours,shortageHours};
 }
 

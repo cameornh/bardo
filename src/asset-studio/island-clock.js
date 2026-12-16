@@ -1,3 +1,5 @@
+import {watchSculpts} from './island-shore/handling-memory.js';
+
 // Keep physics on its own elapsed-time clock. Bound recovery after a stall,
 // and apply backpressure before queuing more than 300 ms of wind poses.
 export function advanceIsland(physics,view,wind,seconds){
@@ -28,9 +30,10 @@ export function advanceIsland(physics,view,wind,seconds){
    const steps=stride??Math.min(9,clock.animalSteps),dt=steps/120;
    const {fauna,land,ecology,weather}=view.garden;
    view.islandShore?.updateMounds(physics);
+   if(physics.shore?.waryBodies?.size)watchSculpts(physics.shore,view);
    const local=()=>{
     if(view.garden.calendarHours===null)ecology?.advanceRealSeconds(dt,land.climate,wind,weather);
-    fauna.sim.stimuli.setPlayer(view.firstPerson?view.camera.position:null,dt);
+    fauna.sim.stimuli.setPlayer(view.firstPerson?view.camera.position:null,dt,view.aimedGrab?.());
     if(stride)for(const a of fauna.sim.agents){
      a.prevSimX=a.x;a.prevSimY=a.y;a.prevSimZ=a.z;
     }

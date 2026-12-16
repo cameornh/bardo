@@ -1,3 +1,4 @@
+import {watchHandler} from './island-shore/handling-memory.js';
 import {advanceAlarm} from './island-shore/release-response.js';
 import {forecastMotion,commitMotion} from './wildlife-insect-motion.js';
 import {recordSwashMeal} from './coastal-meal-audit.js';
@@ -219,6 +220,7 @@ export function stepInsects(sites,dt,ctx){
  if(!ecology?.insects)return;
  for(const a of sites){
   if(a.carried)continue;
+  if(a.handMemory&&dt>0)watchHandler(a,ctx.stimuli,seaLevel);
   a.feeding=null;
   a.sheltered=false;
   if((ctx.bioHours??0)<a.vacantUntil){

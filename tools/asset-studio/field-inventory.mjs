@@ -119,25 +119,25 @@ future(21,'Animals','Shallows',['Great blue herons','Snowy egrets','Additional s
 future(21,'Animals','Gulf visitors',['Green sea turtles','Loggerhead sea turtles'],'Seasonal marine turtle visits and feeding.');
 // Describe only responses that can be observed in the live beach.
 const handling=[
- [['sanderling','laughing-gull','royal-tern','wilsons-plover','american-oystercatcher'],'Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover.'],
- [['blue-crab','speckled-crab','ghost-crab','fiddler-crab'],'Legs paddle or tuck during a pull. Released crabs scuttle or swim away.'],
- [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. In water the fish darts away and dives on release.'],
- [['hermit-crab','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away.'],
- [['coquina-clam','mole-crab'],'Digs back into the sand after release.'],
- [['sand-field-cricket'],'Stops calling and jumps away when released.'],
- [['marsh-conehead'],'Falls silent and retreats down the stem after handling.'],
- [['bees','mice','spiders','snakes'],'Flees the handler or seeks cover before returning to normal activity.'],
- [['spanish-mackerel','brief-squid','cownose-ray'],'Breaks off its route and makes a sustained escape burst after release.'],
+ [['sanderling','laughing-gull','royal-tern','wilsons-plover','american-oystercatcher'],'Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner.'],
+ [['blue-crab','speckled-crab','ghost-crab','fiddler-crab'],'Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming.'],
+ [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.'],
+ [['hermit-crab','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],
+ [['coquina-clam','mole-crab'],'Digs back into the sand after release and remains sensitive to disturbances nearby.'],
+ [['sand-field-cricket'],'Falls silent and jumps away. Another reach nearby can startle it again.'],
+ [['marsh-conehead'],'Falls silent and retreats down the stem when handled or startled by a nearby grab.'],
+ [['bees','mice','spiders','snakes'],'Flees or seeks cover. After a close call it responds to a hand from farther away.'],
+ [['spanish-mackerel','brief-squid','cownose-ray'],'Breaks off its route to escape a grab and stays wary of nearby reaches in the water.'],
  [['moon-jelly','sea-nettle'],'Pulses faster when released in water and drifts with the current.'],
  [['portuguese-man-o-war'],'Drifts with the wind and current after release.'],
- [['bay-scallop'],'Claps its valves and swims away in bursts after handling.'],
- [['grass-shrimp'],'Flicks its tail and bursts away underwater after release.'],
- [['atlantic-stingray'],'Undulates its fins while held and swims away on release.'],
- [['racerunner'],'Wriggles in the grip and sprints away on release.'],
- [['beach-hopper'],'Leaps away after release.'],
- [['sand-gnat','kelp-fly','dragonlet'],'Flies away from the hand on release.'],
- [['tiger-beetle'],'Sprints away when released.'],
- [['diamondback-terrapin'],'Scrambles away on land or dives away in water.']
+ [['bay-scallop'],'Claps its valves and swims in bursts after handling. Repeated disturbance can trigger another escape.'],
+ [['grass-shrimp'],'Flicks its tail and bursts away underwater. Further reaches can startle it from farther away.'],
+ [['atlantic-stingray'],'Undulates its fins while held and swims away on release. Stays alert to more reaches in the water.'],
+ [['racerunner'],'Wriggles in the grip and sprints away on release. Can dodge another reach while still wary.'],
+ [['beach-hopper'],'Leaps away after release or a nearby grab and stays alert for the next approach.'],
+ [['sand-gnat','kelp-fly','dragonlet'],'Flies away from a grab and becomes quicker to dodge subsequent reaches.'],
+ [['tiger-beetle'],'Sprints away when released. May start running before the next grab closes.'],
+ [['diamondback-terrapin'],'Scrambles on land or dives in water. A recent scare increases the distance at which it retreats.']
 ];
 for(const r of records){
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];

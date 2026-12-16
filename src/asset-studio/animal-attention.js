@@ -14,7 +14,18 @@ register('pinfish baitfish killifish pompano red-drum spotted-seatrout southern-
 register('bonnethead-shark atlantic-stingray cownose-ray spanish-mackerel','water',3.6,1.4,1.7);
 register('blue-crab speckled-crab grass-shrimp bay-scallop','water',1.2,.55,.8);
 register('mole-crab coquina-clam marsh-periwinkle','substrate',.65,.36,.7);
-export const attentionProfile=id=>profiles.get(id);
+// Extra coastal residents have their own routine player logic. Share the
+// sensory checks below while they are wary after a hand encounter.
+const handlingProfiles=new Map([
+ ['wilsons-plover',profiles.get('sanderling')],['american-oystercatcher',profiles.get('sanderling')],
+ ['brief-squid',profiles.get('pompano')],
+ ['diamondback-terrapin',{medium:'shore',range:5,alarmRange:1.8,retention:2}],
+ ['mice',{medium:'air',range:6,alarmRange:2.8,retention:1}],
+ ['snakes',{medium:'air',range:6,alarmRange:2.8,retention:1}],
+ ...['bees','spiders','marsh-conehead','sand-field-cricket'].map(k=>[k,{medium:'air',range:2,alarmRange:.7,retention:1}])
+]);
+export const attentionProfile=id=>profiles.get(id)??handlingProfiles.get(id);
+export const vigilance=(a,time)=>a.handMemory?clamp((a.handMemory.until-time)/35,0,3):0;
 
 export function notice(a,id,kind,x,y,z,score,time,retention=1){
  if(score<=.08||!Number.isFinite(x+y+z+time))return;
@@ -41,17 +52,21 @@ export function advanceGaze(a,dt,time){
 }
 
 export function perceivePlayer(a,field,seaLevel){
- const p=field.player, profile=profiles.get(a.speciesId);
- if(!p||!profile)return 0;
+ const p=field.player;
+ if(!p)return 0;
+ const wary=vigilance(a,field.time);
+ const profile=wary?attentionProfile(a.kind??a.speciesId):profiles.get(a.speciesId);
+ if(!profile)return 0;
+ const range=profile.range*(1+.34*wary);
  const dx=p.x-a.x,dz=p.z-a.z,h2=dx*dx+dz*dz;
- if(h2>profile.range**2)return 0;
+ if(h2>range**2)return 0;
  const foot=p.y-1.62;
  const aquatic=profile.medium==='water';
  if(aquatic&&foot>seaLevel+.05)return 0;
  if(!aquatic&&p.y<seaLevel-.10&&a.y>seaLevel+.05)return 0;
  const nearestY=clamp(a.y,foot,p.y);
  const dist=Math.hypot(dx,dz,nearestY-a.y);
- if(dist>=profile.range)return 0;
+ if(dist>=range)return 0;
  const footSense=profile.medium==='substrate';
  if(footSense&&(p.speed<.18||Math.abs(foot-a.y)>.48))return 0;
  const aimY=footSense?foot:aquatic?Math.min(seaLevel-.03,p.y):p.y;
@@ -68,9 +83,9 @@ export function perceivePlayer(a,field,seaLevel){
  }
  const closing=Math.max(0,-(dx*p.vx+dz*p.vz)/Math.max(.1,Math.sqrt(h2)));
  // A resting observer earns a glance. Rapid approach increases the flight distance.
- const danger=clamp(1-dist/(profile.alarmRange*(1+Math.min(1,closing*.24))),0,1);
- const score=.22+.56*(1-dist/profile.range)+.25*danger;
- notice(a,'player','player',p.x,aimY,p.z,score,field.time,profile.retention);
+ const danger=clamp(1-dist/(profile.alarmRange*(1+1.15*wary+Math.min(1,closing*.24))),0,1);
+ const score=.22+.56*(1-dist/range)+.25*danger;
+ notice(a,'player','player',p.x,aimY,p.z,score,field.time,profile.retention*(1+wary));
  return danger*danger*(.8+Math.min(.65,closing*.20));
 }
 

@@ -215,7 +215,8 @@ export class StimulusField {
   this._senseOut = {threat: 0, looming: 0, nearDist: Infinity, threatX: 0, threatZ: 0, kind: 'none'};
  }
 
- setPlayer(position,dt){
+ setPlayer(position,dt,aim=null){
+  this._aim=aim;
   if(!position){this.player=null;return;}
   const {x,y,z}=position,old=this.player;
   const vx=old&&dt>0?(x-old.x)/dt:0,vz=old&&dt>0?(z-old.z)/dt:0;
@@ -231,7 +232,7 @@ export class StimulusField {
  }
 
  clear() {
-  this.player=null;this.time=0;this.eventsDirty=true;this.eventRevision++;
+  this.player=null;this._aim=null;this.time=0;this.eventsDirty=true;this.eventRevision++;
   for (let i = 0; i < this.slots.length; i++) this.slots[i].active = false;
  }
 

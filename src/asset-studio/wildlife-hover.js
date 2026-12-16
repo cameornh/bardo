@@ -15,6 +15,7 @@ function describe(a){
  const state=singingInsects.has(a)?'calling':a.stateLabel||a.state;
  return [a.scientific?name+' ('+a.scientific+')':name,a.adult===false?'nymph':a.stage,state,
   a.gazeWeight>.35&&a.attention&&'attending to '+a.attention.kind,
+  a.handMemory&&!a.carried&&!a.releaseAlarm&&'wary of handling',
   a.fear>.25&&'fear '+Math.round(a.fear*100)+'%'].filter(Boolean).join(' · ');
 }
 

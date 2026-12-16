@@ -89,6 +89,11 @@ export class DecisionRunner{
  }
  // A scoop changes the next habitat input. It needn't replay every
  // pending ecology tick unless the hand actually takes an animal.
+ queueGrab({x,y,z},radius,caught){
+  if(!this.worker||!this.graph)return false;
+  (this.disturbances??=[]).push({grab:{x,y,z,radius,caught}});
+  return true;
+ }
  queueDisturbance(args,medium){
   if(!this.worker||!this.graph)return false;
   (this.disturbances??=[]).push({args,medium});return true;

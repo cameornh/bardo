@@ -103,6 +103,9 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
   syncCursor();
  }
  if(dual){
+  // Only an intentional reach enters the wildlife simulation. Neither
+  // idle hand markers nor ordinary editor camera motion are threats.
+  view.aimedGrab=()=>hand?.phase==='aim'?{x:hand.point.x,y:hand.point.y,z:hand.point.z,radius:hand.radius}:null;
   keys=handShift(left=>{shift=left;focus(+shift);},toggleFast);
   win.addEventListener('keydown',keys.change,true);win.addEventListener('keyup',keys.change,true);
   win.addEventListener('blur',keys.reset);

@@ -240,7 +240,7 @@ const inventory=[
   "id": "mole-crab",
   "name": "Atlantic Mole Crab",
   "latin": "Emerita talpoida",
-  "note": "Sand Flea / Anomura. Digs back into the sand after release."
+  "note": "Sand Flea / Anomura. Digs back into the sand after release and remains sensitive to disturbances nearby."
  },
  {
   "status": "Beach",
@@ -249,7 +249,7 @@ const inventory=[
   "id": "beach-hopper",
   "name": "Atlantic Beach Hopper",
   "latin": "Americorchestia megalophthalma",
-  "note": "Sand Flea / Amphipod. Leaps away after release."
+  "note": "Sand Flea / Amphipod. Leaps away after release or a nearby grab and stays alert for the next approach."
  },
  {
   "status": "Beach",
@@ -258,7 +258,7 @@ const inventory=[
   "id": "ghost-crab",
   "name": "Atlantic Ghost Crab",
   "latin": "Ocypode quadrata",
-  "note": "Terrestrial Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away."
+  "note": "Terrestrial Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming."
  },
  {
   "status": "Beach",
@@ -267,7 +267,7 @@ const inventory=[
   "id": "fiddler-crab",
   "name": "Sand Fiddler Crab",
   "latin": "Leptuca pugilator",
-  "note": "Intertidal Swale Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away."
+  "note": "Intertidal Swale Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming."
  },
  {
   "status": "Beach",
@@ -276,7 +276,7 @@ const inventory=[
   "id": "blue-crab",
   "name": "Atlantic Blue Crab",
   "latin": "Callinectes sapidus",
-  "note": "Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away."
+  "note": "Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming."
  },
  {
   "status": "Beach",
@@ -285,7 +285,7 @@ const inventory=[
   "id": "speckled-crab",
   "name": "Speckled Swimming Crab",
   "latin": "Arenaeus cribrarius",
-  "note": "Surf Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away."
+  "note": "Surf Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming."
  },
  {
   "status": "Beach",
@@ -294,7 +294,7 @@ const inventory=[
   "id": "bay-scallop",
   "name": "Bay Scallop",
   "latin": "Argopecten irradians",
-  "note": "Benthic Bivalve. Claps its valves and swims away in bursts after handling."
+  "note": "Benthic Bivalve. Claps its valves and swims in bursts after handling. Repeated disturbance can trigger another escape."
  },
  {
   "status": "Beach",
@@ -303,7 +303,7 @@ const inventory=[
   "id": "sand-gnat",
   "name": "Saltmarsh Sand Gnat",
   "latin": "Culicoides furens",
-  "note": "Biting Midge / Gnat. Flies away from the hand on release."
+  "note": "Biting Midge / Gnat. Flies away from a grab and becomes quicker to dodge subsequent reaches."
  },
  {
   "status": "Beach",
@@ -312,7 +312,7 @@ const inventory=[
   "id": "kelp-fly",
   "name": "Wrack Kelp Fly",
   "latin": "Coelopa / Ephydridae",
-  "note": "Wrack Shore Fly. Flies away from the hand on release."
+  "note": "Wrack Shore Fly. Flies away from a grab and becomes quicker to dodge subsequent reaches."
  },
  {
   "status": "Beach",
@@ -321,7 +321,7 @@ const inventory=[
   "id": "dragonlet",
   "name": "Seaside Dragonlet",
   "latin": "Erythrodiplax berenice",
-  "note": "Aerial Insect Predator. Flies away from the hand on release."
+  "note": "Aerial Insect Predator. Flies away from a grab and becomes quicker to dodge subsequent reaches."
  },
  {
   "status": "Beach",
@@ -330,7 +330,7 @@ const inventory=[
   "id": "sanderling",
   "name": "Sanderling",
   "latin": "Calidris alba",
-  "note": "Swash Shorebird. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover."
+  "note": "Swash Shorebird. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
  },
  {
   "status": "Beach",
@@ -339,7 +339,7 @@ const inventory=[
   "id": "laughing-gull",
   "name": "Laughing Gull",
   "latin": "Leucophaeus atricilla",
-  "note": "Coastal Larid Gull. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover."
+  "note": "Coastal Larid Gull. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
  },
  {
   "status": "Beach",
@@ -348,7 +348,7 @@ const inventory=[
   "id": "royal-tern",
   "name": "Royal Tern",
   "latin": "Thalasseus maximus",
-  "note": "Plunge-Diving Tern. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover."
+  "note": "Plunge-Diving Tern. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
  },
  {
   "status": "Beach",
@@ -357,7 +357,7 @@ const inventory=[
   "id": "baitfish",
   "name": "Bay Anchovy & Silverside",
   "latin": "Anchoa mitchilli",
-  "note": "Anchovy and silverside share one schooling form. The scientific name describes the anchovy. The tail beats against the grip. In water the fish darts away and dives on release."
+  "note": "Anchovy and silverside share one schooling form. The scientific name describes the anchovy. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
  },
  {
   "status": "Beach",
@@ -366,7 +366,7 @@ const inventory=[
   "id": "red-drum",
   "name": "Red Drum",
   "latin": "Sciaenops ocellatus",
-  "note": "Inshore Predator. The tail beats against the grip. In water the fish darts away and dives on release."
+  "note": "Inshore Predator. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
  },
  {
   "status": "Beach",
@@ -375,7 +375,7 @@ const inventory=[
   "id": "spotted-seatrout",
   "name": "Spotted Seatrout",
   "latin": "Cynoscion nebulosus",
-  "note": "Inshore Predator. The tail beats against the grip. In water the fish darts away and dives on release."
+  "note": "Inshore Predator. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
  },
  {
   "status": "Beach",
@@ -384,7 +384,7 @@ const inventory=[
   "id": "southern-flounder",
   "name": "Southern Flounder",
   "latin": "Paralichthys lethostigma",
-  "note": "Inshore Predator. The tail beats against the grip. In water the fish darts away and dives on release."
+  "note": "Inshore Predator. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
  },
  {
   "status": "Beach",
@@ -393,7 +393,7 @@ const inventory=[
   "id": "pompano",
   "name": "Juvenile Florida Pompano",
   "latin": "Trachinotus carolinus",
-  "note": "Surf-Zone Predator. The tail beats against the grip. In water the fish darts away and dives on release."
+  "note": "Surf-Zone Predator. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
  },
  {
   "status": "Beach",
@@ -402,7 +402,7 @@ const inventory=[
   "id": "pinfish",
   "name": "Gulf Pinfish",
   "latin": "Lagodon rhomboides",
-  "note": "Seagrass & Reef Bream. The tail beats against the grip. In water the fish darts away and dives on release."
+  "note": "Seagrass & Reef Bream. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
  },
  {
   "status": "Beach",
@@ -411,7 +411,7 @@ const inventory=[
   "id": "killifish",
   "name": "Sheepshead Minnow",
   "latin": "Cyprinodon variegatus",
-  "note": "Swale Pond Minnow. The tail beats against the grip. In water the fish darts away and dives on release."
+  "note": "Swale Pond Minnow. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
  },
  {
   "status": "Beach",
@@ -420,7 +420,7 @@ const inventory=[
   "id": "atlantic-stingray",
   "name": "Atlantic Stingray",
   "latin": "Hypanus sabinus",
-  "note": "Rajiform Batoid. Undulates its fins while held and swims away on release."
+  "note": "Rajiform Batoid. Undulates its fins while held and swims away on release. Stays alert to more reaches in the water."
  },
  {
   "status": "Beach",
@@ -429,7 +429,7 @@ const inventory=[
   "id": "bonnethead-shark",
   "name": "Juvenile Bonnethead Shark",
   "latin": "Sphyrna tiburo",
-  "note": "Coastal Hammerhead. The tail beats against the grip. In water the fish darts away and dives on release."
+  "note": "Coastal Hammerhead. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
  },
  {
   "status": "Beach",
@@ -438,7 +438,7 @@ const inventory=[
   "id": "coquina-clam",
   "name": "Variable Coquina Clam",
   "latin": "Donax variabilis",
-  "note": "Swash Bivalve. Digs back into the sand after release."
+  "note": "Swash Bivalve. Digs back into the sand after release and remains sensitive to disturbances nearby."
  },
  {
   "status": "Beach",
@@ -447,7 +447,7 @@ const inventory=[
   "id": "hermit-crab",
   "name": "Thin-Striped Hermit Crab",
   "latin": "Clibanarius vittatus",
-  "note": "Shell-Carrying Crab. Withdraws into the shell before cautiously moving away."
+  "note": "Shell-Carrying Crab. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat."
  },
  {
   "status": "Beach",
@@ -456,7 +456,7 @@ const inventory=[
   "id": "tiger-beetle",
   "name": "Eastern Beach Tiger Beetle",
   "latin": "Habroscelimorpha dorsalis",
-  "note": "Cursorial Beach Beetle. Sprints away when released."
+  "note": "Cursorial Beach Beetle. Sprints away when released. May start running before the next grab closes."
  },
  {
   "status": "Beach",
@@ -465,7 +465,7 @@ const inventory=[
   "id": "racerunner",
   "name": "Six-Lined Racerunner",
   "latin": "Aspidoscelis sexlineata",
-  "note": "Foredune Whiptail Lizard. Wriggles in the grip and sprints away on release."
+  "note": "Foredune Whiptail Lizard. Wriggles in the grip and sprints away on release. Can dodge another reach while still wary."
  },
  {
   "status": "Beach",
@@ -474,7 +474,7 @@ const inventory=[
   "id": "grass-shrimp",
   "name": "Daggerblade Grass Shrimp",
   "latin": "Palaemonetes pugio",
-  "note": "Seagrass Caridean Shrimp. Flicks its tail and bursts away underwater after release."
+  "note": "Seagrass Caridean Shrimp. Flicks its tail and bursts away underwater. Further reaches can startle it from farther away."
  },
  {
   "status": "Beach",
@@ -483,7 +483,7 @@ const inventory=[
   "id": "marsh-periwinkle",
   "name": "Saltmarsh Periwinkle",
   "latin": "Littoraria irrorata",
-  "note": "Intertidal Marsh Snail. Withdraws into the shell before cautiously moving away."
+  "note": "Intertidal Marsh Snail. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat."
  },
  {
   "status": "Beach",
@@ -492,7 +492,7 @@ const inventory=[
   "id": "wilsons-plover",
   "name": "Wilson’s plover",
   "latin": "Anarhynchus wilsonia",
-  "note": "Beach-nesting plover. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover."
+  "note": "Beach-nesting plover. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
  },
  {
   "status": "Beach",
@@ -501,7 +501,7 @@ const inventory=[
   "id": "american-oystercatcher",
   "name": "American oystercatcher",
   "latin": "Haematopus palliatus",
-  "note": "Shellfish-feeding shorebird. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover."
+  "note": "Shellfish-feeding shorebird. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
  },
  {
   "status": "Beach",
@@ -510,7 +510,7 @@ const inventory=[
   "id": "diamondback-terrapin",
   "name": "Diamondback terrapin",
   "latin": "Malaclemys terrapin",
-  "note": "Estuarine turtle. Scrambles away on land or dives away in water."
+  "note": "Estuarine turtle. Scrambles on land or dives in water. A recent scare increases the distance at which it retreats."
  },
  {
   "status": "Beach",
@@ -519,7 +519,7 @@ const inventory=[
   "id": "bees",
   "name": "Leafcutter bee",
   "latin": "Megachile sp.",
-  "note": "Visits open dune flowers. Flees the handler or seeks cover before returning to normal activity."
+  "note": "Visits open dune flowers. Flees or seeks cover. After a close call it responds to a hand from farther away."
  },
  {
   "status": "Beach",
@@ -528,7 +528,7 @@ const inventory=[
   "id": "mice",
   "name": "Choctawhatchee beach mouse",
   "latin": "Peromyscus polionotus allophrys",
-  "note": "Feeds on grass seeds and crickets. Flees the handler or seeks cover before returning to normal activity."
+  "note": "Feeds on grass seeds and crickets. Flees or seeks cover. After a close call it responds to a hand from farther away."
  },
  {
   "status": "Beach",
@@ -537,7 +537,7 @@ const inventory=[
   "id": "spiders",
   "name": "Dune wolf spider",
   "latin": "Arctosa sp.",
-  "note": "Hunts near ground level. Flees the handler or seeks cover before returning to normal activity."
+  "note": "Hunts near ground level. Flees or seeks cover. After a close call it responds to a hand from farther away."
  },
  {
   "status": "Beach",
@@ -546,7 +546,7 @@ const inventory=[
   "id": "snakes",
   "name": "Eastern coachwhip",
   "latin": "Masticophis flagellum",
-  "note": "Hunts along the dune edge. Flees the handler or seeks cover before returning to normal activity."
+  "note": "Hunts along the dune edge. Flees or seeks cover. After a close call it responds to a hand from farther away."
  },
  {
   "status": "Beach",
@@ -555,7 +555,7 @@ const inventory=[
   "id": "sand-field-cricket",
   "name": "Sand field cricket",
   "latin": "Gryllus firmus",
-  "note": "Sings from warm, dry sand. Stops calling and jumps away when released."
+  "note": "Sings from warm, dry sand. Falls silent and jumps away. Another reach nearby can startle it again."
  },
  {
   "status": "Beach",
@@ -564,7 +564,7 @@ const inventory=[
   "id": "marsh-conehead",
   "name": "Marsh conehead",
   "latin": "Neoconocephalus palustris",
-  "note": "Calls from emergent stems. Falls silent and retreats down the stem after handling."
+  "note": "Calls from emergent stems. Falls silent and retreats down the stem when handled or startled by a nearby grab."
  },
  {
   "status": "Beach",
@@ -600,7 +600,7 @@ const inventory=[
   "id": "brief-squid",
   "name": "Atlantic brief squid",
   "latin": "Lolliguncula brevis",
-  "note": "Appears during brief school visits. Breaks off its route and makes a sustained escape burst after release."
+  "note": "Appears during brief school visits. Breaks off its route to escape a grab and stays wary of nearby reaches in the water."
  },
  {
   "status": "Beach",
@@ -609,7 +609,7 @@ const inventory=[
   "id": "spanish-mackerel",
   "name": "Spanish mackerel",
   "latin": "Scomberomorus maculatus",
-  "note": "A seasonal hunting school. Breaks off its route and makes a sustained escape burst after release."
+  "note": "A seasonal hunting school. Breaks off its route to escape a grab and stays wary of nearby reaches in the water."
  },
  {
   "status": "Beach",
@@ -618,7 +618,7 @@ const inventory=[
   "id": "cownose-ray",
   "name": "Cownose ray",
   "latin": "Rhinoptera bonasus",
-  "note": "A seasonal visitor to shallow feeding grounds. Breaks off its route and makes a sustained escape burst after release."
+  "note": "A seasonal visitor to shallow feeding grounds. Breaks off its route to escape a grab and stays wary of nearby reaches in the water."
  },
  {
   "status": "Beach",

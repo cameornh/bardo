@@ -60,6 +60,17 @@ test('worker publishes a sustained flight away from the handler after a two-hand
  for(let i=0;i<40;i++)await tick();
  assert.ok(!bird.releaseAlarm&&bird.state!=='flushing');
  assert.ok(runner.stats.ticks>=52);
+ assert.ok(bird.handMemory.until>sim.time+29);
+ const first=bird.handMemory.until,invalidations=runner.stats.invalidations;
+ fauna.view.activePhysics=physics;
+ physics.islandClock.decisions=runner;
+ const miss=new Vector3(bird.x+1,bird.y,bird.z);
+ assert.equal(fauna.beginGrab(miss,.1),0);
+ miss.x+=40;
+ await tick();
+ assert.ok(bird.handMemory.until>first&&bird.releaseAlarm&&bird.vx<0);
+ assert.equal(runner.stats.invalidations,invalidations);
+ assert.equal(runner.stats.localTicks,1);
 });
 
 function testWorker(t){

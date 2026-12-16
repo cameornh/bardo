@@ -74,7 +74,7 @@ export function habitatInput(view,physics,wind){
   }
  }
  return {seed:land.seed,barrierRunup:land.barrierRunup,climate:land.climate,wind,weather:weather&&pick(weather,['mode','pressureHpa','rainIntensity','rainRateMmHr','cloudCover','stormDarkness','surfaceWetness','fogDensity','airTemperature','windSpeed']),
-  water,sand,perches,bodies,broken,edits,liveShore:!!physics.shore,
+  water,sand,perches,bodies,broken,edits,liveShore:!!physics.shore,aim:view.aimedGrab?.(),
   strandFragments:props?.strandFragments?.size?props.strandFragments:undefined,canopy:garden.reeds?.avgCanopyIntact??1,player:firstPerson?{x:camera.position.x,y:camera.position.y,z:camera.position.z}:null};
 }
 

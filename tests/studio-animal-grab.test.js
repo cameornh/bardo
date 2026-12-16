@@ -5,6 +5,8 @@ import {initialRunup} from '../src/asset-studio/barrier-geology.js';
 import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
 import {stepDuneSites} from '../src/asset-studio/coastal-dune-fauna.js';
 import {stepInsects} from '../src/asset-studio/coastal-insects.js';
+import {StimulusField} from '../src/asset-studio/coastal-ai.js';
+import {alertNeighbors,watchHandler,rememberHand,alertSculpts,releasedSculpt,watchSculpts} from '../src/asset-studio/island-shore/handling-memory.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
 import {REGIONAL_FAUNA,CoastalFaunaSim,CoastalFaunaView,collectFaunaEllipsoids} from '../src/asset-studio/coastal-fauna.js';
 import {stepVisitors,stepGulfHunters} from '../src/asset-studio/gulf-visitors.js';
@@ -81,11 +83,12 @@ test('live hand carries the entire articulated pose and releases each mobile sho
   hand.drop();
   assert.ok(!a.carried&&!fauna.hand&&!world.handSectors,id);
   if(passive){
-   assert.ok(!a.releaseAlarm,id);
+   assert.ok(!a.releaseAlarm&&!a.handMemory,id);
    assert.equal(!!a.pulseTime,id!=='portuguese-man-o-war',id);
    continue;
   }
   assert.ok(a.vx<0&&a.alertStage===2&&a.releaseAlarm,id);
+  assert.equal(a.handMemory.until,35,id+' remembers restraint');
   if(group){
    const dune=group==='duneSites',insect=group==='callSites',x=a.x,y=insect?.28:.15;
    a.y=y;
@@ -122,6 +125,96 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  }
  assert.ok(forms.size>=43);
  t.diagnostic(forms.size+' mobile and drifting forms');
+});
+
+function gull(x,y=.13,z=0){
+ return {x,y,z,yaw:0,speciesId:'laughing-gull',len:.32,height:.13,emerged:true,visibility:1};
+}
+
+test('pickup startles nearby witnesses once, including at a distant drop, and respects terrain and water',()=>{
+ const sim=new CoastalFaunaSim(2187),fauna=view(sim),a=gull(0),near=gull(2),far=gull(14),other=gull(28);
+ const hidden=gull(1),shielded=gull(-2),held=gull(1);
+ hidden.emerged=false;held.carried=true;
+ const mouse={kind:'mice',size:.1,present:true,x:.7,y:.1,z:0};
+ const fish={...gull(0,-.48),speciesId:'baitfish',len:.07};
+ sim.land={height:x=>x<-.3&&x>-1.6?2:x<.2?-1:0};
+ sim.agents=[a,near,far,other,hidden,held,shielded,fish];
+ sim.sectorRecords.set('gulf:0',{duneSites:[mouse]});
+ const grip=grab(fauna,new Vector3(0,.13,0));
+ assert.ok(near.releaseAlarm&&near.vx>0&&near.airborne);
+ assert.ok(mouse.escapeTime>0&&mouse.vx>0);
+ assert.ok(fish.releaseAlarm&&fish.handMemory);
+ assert.ok(near.handMemory.until<35);
+ for(const b of [hidden,held,shielded,far,other])assert.ok(!b.handMemory);
+ const first=near.handMemory.until;
+ grip.step(new Vector3(26,.13,0));grip.drop();
+ assert.equal(near.handMemory.until,first);
+ assert.ok(other.releaseAlarm&&other.vx>0&&!far.handMemory);
+ assert.equal(a.handMemory.until,35);
+ const diver={...gull(0,-.4),speciesId:'pinfish'};
+ sim.agents=[diver];
+ alertNeighbors(sim,{x:0,y:1.2,z:0},.1,true);
+ assert.ok(!diver.handMemory);
+ alertNeighbors(sim,{x:.5,y:-.4,z:0},.1,true);
+ assert.ok(diver.vx<0&&diver.releaseAlarm.swim);
+});
+
+test('a wary bird reacts farther out with repeated approaches, but calms down without reinforcement',()=>{
+ const field=new StimulusField(),a=gull(0),p={x:6,y:1.62,z:0};
+ field.setPlayer(p,.1);field.step(.1);
+ const now=field.time;
+ rememberHand(a,now);field.step(4);watchHandler(a,field,0);
+ assert.ok(!a.releaseAlarm&&a.attention?.kind==='player');
+ rememberHand(a,field.time);field.step(4);watchHandler(a,field,0);
+ assert.ok(a.releaseAlarm&&a.vx<0);
+ const expiry=a.handMemory.until;
+ assert.equal(expiry,now+70);
+ for(let i=0;i<8;i++)rememberHand(a,field.time);
+ assert.equal(a.handMemory.until,field.time+120);
+ for(let i=0;i<115;i++)stepEscape(a,1/30,{land:{height:()=>0},time:i/30,seaLevel:0});
+ field.setPlayer(null,.1);field.step(121);watchHandler(a,field,0);
+ assert.ok(!a.handMemory&&!a.releaseAlarm);
+ field.setPlayer({x:a.x+4,y:1.62,z:a.z},.1);
+ assert.equal(field.senseThreat(a,null,0).threat,0);
+});
+
+test('near misses accumulate without grabbing, and an aimed hand only prompts a single dodge',()=>{
+ const sim=new CoastalFaunaSim(),a=gull(0),fauna=view(sim);
+ sim.agents=[a];sim.land={height:()=>0};
+ const p=new Vector3(1,.13,0);
+ assert.equal(fauna.beginGrab(p,.1),0);
+ const first=a.handMemory.until;
+ assert.ok(first>5&&first<35&&a.vx<0&&!a.carried);
+ assert.equal(fauna.beginGrab(p,.1),0);
+ assert.ok(a.handMemory.until>first);
+ const tick=()=>stepEscape(a,.04,{land:sim.land,time:0,seaLevel:0});
+ for(let i=0;i<90;i++)tick();
+ const field=sim.stimuli,expiry=a.handMemory.until;
+ field.step(4);watchHandler(a,field,0);assert.ok(!a.releaseAlarm);
+ const aim={x:a.x-.6,y:a.y,z:a.z,radius:.1};
+ field.setPlayer(null,.04,aim);watchHandler(a,field,0);
+ assert.ok(a.releaseAlarm&&a.vx>0);
+ for(let i=0;i<90;i++){tick();field.step(.04);aim.x=a.x-.6;aim.y=a.y;watchHandler(a,field,0);}
+ assert.ok(!a.releaseAlarm);assert.equal(a.handMemory.until,expiry);
+});
+
+test('wariness survives a population checkpoint on the right individual and ages on the simulation clock',()=>{
+ const land=new Wetland(2187),sim=new CoastalFaunaSim(),eco=new CoastalEcologySim();
+ sim.spawnSector(0,land);
+ sim.step(.05,land,null,null,eco);
+ const a=sim.agents.find(b=>b.speciesId==='laughing-gull');
+ rememberHand(a,sim.time);
+ const saved=JSON.parse(JSON.stringify(sim.populationSnapshot()));
+ const next=new CoastalFaunaSim(),web=new CoastalEcologySim();
+ next.restorePopulation(saved,land,web);
+ const wary=next.agents.filter(b=>b.handMemory);
+ assert.equal(wary.length,1);
+ assert.equal(wary[0].speciesId,a.speciesId);
+ assert.equal(wary[0].slot,a.slot);
+ assert.equal(wary[0].handMemory.until,a.handMemory.until);
+ next.time+=36;
+ next.step(.05,land,null,null,web);
+ assert.ok(!wary[0].handMemory);
 });
 
 test('a fleeing fish turns along the waterline instead of charging onto dry sand',()=>{
@@ -201,7 +294,8 @@ test('a placed crab pushes back on its own rigid grip while an inert sculpt foll
  const animal=g.items.find(i=>i.record.instance.id===crab.id);
  const inert=g.items.find(i=>i!==animal);
  const escaping=new Map();
- const release=struggle(g,null,fauna.placedLinks,{x:1,z:0},escaping);
+ const shore={escaping,sim,pools:{ground:()=>2},sea:{height:()=>0}};
+ const release=struggle(g,null,fauna.placedLinks,{x:1,z:0},escaping,(body,a)=>releasedSculpt(shore,body,a));
  assert.ok(animal.resist&&!inert.resist&&!g.carrier);
  g.target.x+=.32;
  advancePhysicalGrip(sim,1/120);
@@ -211,9 +305,18 @@ test('a placed crab pushes back on its own rigid grip while an inert sculpt foll
  assert.equal(sim.sphereGrip,null);
  assert.equal(escaping.size,1);
  const vx=animal.body.linvel().x;
- const shore={escaping,sim,pools:{ground:()=>2},sea:{height:()=>0}};
+ assert.equal(shore.waryBodies.size,1);
  for(let i=0;i<40;i++)advanceSculpts(shore,1/120);
  assert.ok(animal.body.linvel().x<0&&animal.body.linvel().x<vx);
  for(let i=0;i<240;i++)advanceSculpts(shore,1/120);
  assert.equal(escaping.size,0);
+ sim.time=5;
+ watchSculpts(shore,{aimedGrab:()=>({x:-.28,y:2,z:0,radius:.1})});
+ assert.ok(escaping.get(animal.body).x>0);
+ alertSculpts(shore,fauna.placedLinks,{x:.38,y:2,z:0},.1,false);
+ assert.equal(escaping.size,1);
+ assert.ok(escaping.get(animal.body).x<0);
+ assert.ok(shore.waryBodies.get(animal.body).handMemory.until>35);
+ sim.time=150;watchSculpts(shore,{});
+ assert.equal(shore.waryBodies.size,0);
 });

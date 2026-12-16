@@ -17,6 +17,7 @@ import {shoreMouths,bedMouths,countBedGrazer} from './coastal-crab-budget.js';
 import {gnatsPerSector,fliesPerSector,dragonletsPerSector} from './coastal-fliers.js';
 import {isResidentFish} from './coastal-resident-fish.js';
 import {isMollusk} from './coastal-mollusks.js';
+import {alertNeighbors,alertSculpts,rememberHand,watchHandler} from './island-shore/handling-memory.js';
 import {stepEscape} from './island-shore/release-response.js';
 import {turnCarried} from './island-shore/hand-tilt.js';
 import {WildlifeHover} from './wildlife-hover.js';
@@ -1993,6 +1994,7 @@ export class CoastalFaunaSim {
     if((isResidentFish(a.guild)||isMollusk(a.guild)||a.guild==='seagrassShrimp'||a.guild==='beachHoppers'||a.guild==='ghostCrabs'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||a.guild==='moleCrabs'||a.guild==='baitfish'||ecology?.hunterBudgets?.[a.guild]||ecology?.seabirdBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
      a.emerged=a.emerged && frac>0 && ecology.foodAt(a.guild==='swimmingCrabs'?a.speciesId:a.guild,a.foodSector)>.02;
     }
+    if(a.handMemory&&dt>0)watchHandler(a,this.stimuli,seaLevel);
     if(a.releaseAlarm)a.emerged=true;
     a.activity = guildActivity.get(a.guild) ?? 1.0;
     if (!a.emerged) continue;
@@ -2041,6 +2043,7 @@ export class CoastalFaunaSim {
       if(v.carried)continue;
       v.id??=key+'/'+v.speciesId+'/'+i;
       if(v.presence==null)syncVisitorPresence(v,ecology,0);
+      if(v.handMemory&&dt>0)watchHandler(v,this.stimuli,seaLevel);
       if(v.speciesId==='cownose-ray'||v.speciesId==='spanish-mackerel'||v.speciesId==='brief-squid'){
        if(!(ecology?.migration?.[v.speciesId]?.mass>0) || !(v.visibility*v.presence>.15))continue;
        pushBucket(v.speciesId==='cownose-ray'?'raysAndSharks':'predatorsSea',sk,v);
@@ -3756,12 +3759,22 @@ export class CoastalFaunaView {
    this.endGrab();
    const hand=[];
    collectHand(this.sim,point,radius,hand,aimed);
-   if(!hand.length)return 0;
+   const physics=this.view.activePhysics;
+   const caught=hand.length>0||!!physics?.sphereGrip?.items?.some(i=>i.record?.asset?.fauna);
+   alertSculpts(physics?.shore,this.sim.placedLinks,point,radius,caught);
+   if(!hand.length){
+    // A near miss is still alarming. Let the worker process it in tick order.
+    const decisions=physics?.islandClock?.decisions;
+    if(!decisions?.queueGrab?.(point,radius,caught))alertNeighbors(this.sim,point,radius,caught);
+    return 0;
+   }
    // Reserve the visible contacts before replaying unpublished worker ticks.
    // Otherwise a fast swimmer can leave the hand during the handoff itself.
    this.hand=hand;
    this.sim.handSectors=new Set(hand.map(item=>item.sector));
    this.sim.beforeWorldEdit?.('grab');
+   hand[0].pickup={x:point.x,y:point.y,z:point.z,radius};
+   alertNeighbors(this.sim,point,radius,true);
    return hand.length;
   }
   this.sim.beforeWorldEdit?.('grab');this.endGrab();this.hand=[];
@@ -3781,7 +3794,18 @@ export class CoastalFaunaView {
   }
  }
  endGrab(){
+  const first=this.hand?.[0],pickup=first?.pickup;
+  if(pickup){
+   // Warn a different group at the drop site. The whole handful is still
+   // marked carried so nobody receives their own alarm.
+   const a=first.animal;
+   if(Math.hypot(a.x-pickup.x,a.y-pickup.y,a.z-pickup.z)>1.5+pickup.radius){
+    alertNeighbors(this.sim,a,pickup.radius,true);
+    alertSculpts(this.view.activePhysics?.shore,this.sim.placedLinks,a,pickup.radius,true);
+   }
+  }
   for(const {animal} of this.hand??[]){
+   if(pickup&&animal.alive!==false&&animal.releaseAlarm)rememberHand(animal,this.sim.time??0);
    animal.carried=false;animal.forageX=animal.x;animal.forageZ=animal.z;
    if(animal.kind&&this.sim.land)animal.bed=this.sim.land.height(animal.x,animal.z);
   }

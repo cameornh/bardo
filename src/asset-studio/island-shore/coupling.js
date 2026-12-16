@@ -1,5 +1,6 @@
 import {Pools,CELL,key} from './pools.js';
 import {weatherGrains,supportLoads,solidBed} from './structure.js';
+import {releasedSculpt} from './handling-memory.js';
 import {advanceSculpts} from './release-response.js';
 import {struggle} from './struggle.js';
 import {RollingStones} from './stones.js';
@@ -66,7 +67,7 @@ export class ShoreCoupling{
    }
  }
  grabAnimals(grip,hand,placed,handler){
-  this.release=struggle(grip,hand,placed,handler,this.escaping??=new Map());
+  this.release=struggle(grip,hand,placed,handler,this.escaping??=new Map(),(body,a)=>releasedSculpt(this,body,a));
  }
  releaseAnimals(){this.release?.();this.release=null;}
  support(dt){
