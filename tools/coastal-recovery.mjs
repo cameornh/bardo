@@ -3,6 +3,7 @@
 import {CoastalEcologySim,GUILD_KEYS} from '../src/asset-studio/coastal-ecology.js';
 import {marshError} from '../src/asset-studio/coastal-marsh.js';
 import {preyTransferError} from '../src/asset-studio/coastal-meal-audit.js';
+import {seedCacheErrors} from '../src/asset-studio/coastal-dunes.js';
 import {nestResiduals} from '../src/asset-studio/coastal-nest-audit.js';
 import {insectTransferError} from '../src/asset-studio/coastal-insect-audit.js';
 import {baitTransferError} from '../src/asset-studio/coastal-baitfish.js';
@@ -38,6 +39,7 @@ export function residuals(e){
   kelpFlyTransfers:preyTransferError(e,'kelpFlies',e.flierBudgets.kelpFlies),
   racerunnerTransfers:preyTransferError(e,'racerunners',e.duneHunterBudgets.racerunners),
   beeTransfers:worst(nestResiduals(e,'bees')),spiderTransfers:worst(nestResiduals(e,'spiders')),
+  seedStores:worst(seedCacheErrors(e)),mouseTransfers:worst(nestResiduals(e,'mice')),coachwhipTransfers:worst(nestResiduals(e,'snakes')),
   cricketTransfers:insectTransferError(e,'sand-field-cricket'),
   coneheadTransfers:insectTransferError(e,'marsh-conehead'),
   beetleTransfers:preyTransferError(e,'tigerBeetles',e.duneHunterBudgets.tigerBeetles),

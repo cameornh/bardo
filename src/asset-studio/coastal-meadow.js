@@ -12,6 +12,24 @@ const unit=x=>Math.min(1,Math.max(0,x));
 const mix=(a,b,t)=>a+(b-a)*t;
 export const initialMeadow=(cover=1)=>habitats.map(()=>cover);
 
+// Track the fraction of available bed light intercepted by attached algae.
+// Suspended sediment already limits photosynthesis. Storm turbidity alone
+// must not count as a second loss of leaf area after the film washes off.
+// New stretches inherit the untracked meadow's history.
+// The transmission range and daylight hours are model parameters.
+export function supportedCanopy(eco,key,h,bedLight,transmission){
+ const cell=key===null?null:eco.foodPatches.seagrassHealth?.cells[key];
+ const previous=cell?.shade??eco.meadowShade;
+ const deficit=unit((.49-transmission)/.16);
+ const hours=deficit>previous?48:72;
+ const shade=previous+(deficit-previous)*-Math.expm1(-h*unit(bedLight)/hours);
+ if(cell)cell.shade=shade;
+ else if(key===null)eco.meadowShade=shade;
+ // Brief shading can draw on stored reserves. Existing excess leaves
+ // return to the bed through normal shedding as growth slows.
+ return 1-.85*unit((shade-.12)/.55);
+}
+
 export function scourMeadow(eco,h,f){
  const scour=Math.max(0,f.waveEnergy-3)/5.5*Math.max(0,(f.windSpeed-14)/22)**2;
  // Mobile mineral fraction of each bottom, separate from organic sediment.

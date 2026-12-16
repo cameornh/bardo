@@ -1,4 +1,4 @@
-import {scourMeadow,regrowMeadow} from './coastal-meadow.js';
+import {scourMeadow,regrowMeadow,supportedCanopy} from './coastal-meadow.js';
 import {advanceHabitat} from './coastal-food.js';
 import {bladeTransmission} from './coastal-bed-life.js';
 
@@ -38,7 +38,6 @@ export function advancePlankton(eco,h,f,washedOut,biodeposits=0){
  // can uproot shoots. The existing clipping flux accounts for lost mass.
  // Keep wind stress distinct above the wave-energy cap.
  const rooted=scourMeadow(eco,h,f);
- const capacity=1.7*rooted;
  let spread=0;
  const air=-Math.expm1(-h*(.15+.095*f.waveEnergy));
  // The mixed layer trades animals with deeper water. More grazers
@@ -58,13 +57,16 @@ export function advancePlankton(eco,h,f,washedOut,biodeposits=0){
   // Light reaching the blades falls with suspended cells and attached algae.
   // Colonization from surviving rhizomes still requires light and nutrients.
   const bedLight=f.marineLight*Math.exp(-.32*p-1.45*eco.turbidityAt(key));
-  const bladeLight=bedLight*bladeTransmission(film,grass);
+  const transmission=bladeTransmission(film,grass);
+  const bladeLight=bedLight*transmission;
+  const supported=rooted*supportedCanopy(eco,key,h,bedLight,transmission);
+  const capacity=1.7*supported;
   const nutrients=n/(.32+n);
   const suitability=temp*bladeLight/(.21+bladeLight)*nutrients;
   spread+=share*suitability;
-  const density=grass/Math.max(1e-6,rooted);
+  const density=grass/Math.max(1e-6,supported);
   const leaf=Math.min(n-growth,Math.max(0,capacity-grass),
-   h*.54*(.15*rooted+grass)*Math.max(0,1-density/1.7)*suitability);
+   h*.54*(.15*supported+grass)*Math.max(0,1-density/1.7)*suitability);
   const coat=Math.min(n-growth-leaf,h*.95*temp*grass*bedLight/(.25+bedLight)*nutrients/(1+film));
   const shed=Math.min(1,h*(.019+.032*density+.052*(1-aerobic)))*grass;
   const slough=h*(.11+.06*f.waveEnergy+.18/(1+grass))*film;

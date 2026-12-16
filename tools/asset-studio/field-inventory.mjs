@@ -8,7 +8,8 @@ const add=(status,kind,habitat,id,name,latin='',note='')=>records.push({status,k
 const guilds={wetland:'Marsh & swale',foredune:'Foredune',woodland:'Woodland',scrub:'Dune scrub',pioneer:'Open beach'};
 for(const s of COASTAL_SPECIES){
  add('Beach','Plants & algae',guilds[s.guild],s.id,s.name,s.scientificName,
-  s.id==='coastal-reed'?'One general wetland reed form.':'');
+  s.id==='coastal-reed'?'One general wetland reed form.':
+  s.id==='sea-oats'?'Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
 }
 const habitats={
  'Open beach':['mole-crab','beach-hopper','ghost-crab','kelp-fly','sanderling','laughing-gull','coquina-clam','tiger-beetle','wilsons-plover'],
@@ -17,19 +18,23 @@ const habitats={
  'Seagrass & seabed':['bay-scallop','pinfish','southern-flounder','grass-shrimp','atlantic-stingray'],
  'Dune scrub':['racerunner']
 };
+const feedingNotes={
+ 'grass-shrimp':'Grazes algae from seagrass. Thinning blades leave less shelter from predators.',
+ pinfish:'Feeds on blade algae and small animals. Dense seagrass screens prey and shelters the fish.'
+};
 for(const s of REGIONAL_FAUNA){
  const place=Object.keys(habitats).find(key=>habitats[key].includes(s.id));
  add('Beach','Animals',place,s.id,s.commonName,s.scientific,
-  s.id==='baitfish'?'Anchovy and silverside share one schooling form. The scientific name describes the anchovy.':s.group);
+  s.id==='baitfish'?'Anchovy and silverside share one schooling form. The scientific name describes the anchovy.':feedingNotes[s.id]??s.group);
 }
 function group(status,kind,place,rows){
  for(const row of rows)add(status,kind,place,...row);
 }
 group('Beach','Animals','Foredune',[
  ['bees','Leafcutter bee','Megachile sp.','Visits open dune flowers.'],
- ['mice','Choctawhatchee beach mouse','Peromyscus polionotus allophrys','Feeds on grass seeds and crickets.'],
+ ['mice','Choctawhatchee beach mouse','Peromyscus polionotus allophrys','Seeds and crickets help feed the litter. A mouse may carry surplus grain to a nearby burrow. Uneaten seeds can sprout.'],
  ['spiders','Dune wolf spider','Arctosa sp.','Hunts near ground level.'],
- ['snakes','Eastern coachwhip','Masticophis flagellum','Hunts along the dune edge.'],
+ ['snakes','Eastern coachwhip','Masticophis flagellum','Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches.'],
  ['sand-field-cricket','Sand field cricket','Gryllus firmus','Sings from warm, dry sand.']
 ]);
 group('Beach','Animals','Marsh & swale',[
@@ -52,12 +57,12 @@ group('Beach','Animals','Seagrass & seabed',[
  ['spionid','Spionid worm','Spionidae','Paired palps feed at a tube opening. Shown as a sample of the local worm population.']
 ]);
 group('Beach','Plants & algae','Seagrass & seabed',[
- ['seagrass-bed','Turtle grass','Thalassia testudinum','Broad ribbon blades with rounded tips.'],
- ['shoal-grass','Shoal grass','Halodule wrightii','Narrow leaves with notched tips.'],
- ['manatee-grass','Manatee grass','Syringodium filiforme','Cylindrical leaves.'],
+ ['seagrass-bed','Turtle grass','Thalassia testudinum','Broad ribbon blades with rounded tips. A short bloom can feed the meadow, but prolonged shade thins the canopy.'],
+ ['shoal-grass','Shoal grass','Halodule wrightii','Narrow leaves with notched tips. The canopy thins after sustained shading and regrows as light returns.'],
+ ['manatee-grass','Manatee grass','Syringodium filiforme','Cylindrical leaves. Shares the meadow’s response to prolonged shade and clearing.'],
  ['benthic-algae','Benthic macroalgae','','Upright segments rooted in sediment.'],
  ['algal-crust','Encrusting algae','','Low growth on limestone.'],
- ['epiphytes','Blade algae','','Attached film and pale colonies on living seagrass.']
+ ['epiphytes','Blade algae','','Films on seagrass blades intercept light. Nutrient enrichment can thicken them, while shrimp and pinfish graze them down.']
 ]);
 group('Beach','Animals','Water column',[
  ['zooplankton','Zooplankton','','A millimetre-scale copepod with long antennae, swimming legs and a forked tail.']

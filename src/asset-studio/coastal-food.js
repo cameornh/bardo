@@ -44,6 +44,7 @@ function poolFor(eco,source){
  const stage=stages.get(source);
  if(stage){
   const {id}=stage;
+  if(id==='seedBank'||(source==='dune.seeds' && eco.seedBank))return eco.seedBank;
   if(id==='coachwhipNest'||(source==='dune.snakes' && eco.coachwhipNest))return eco.coachwhipNest;
   if(id==='spiderBrood'||(source==='dune.spiders' && eco.spiderBrood))return eco.spiderBrood;
   if(id==='mouseBurrow'||(source==='dune.mice' && eco.mouseBurrow))return eco.mouseBurrow;

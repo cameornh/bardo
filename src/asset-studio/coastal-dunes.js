@@ -1,4 +1,4 @@
-import {openNestAudit,nestDisposal} from './coastal-nest-audit.js';
+import {duneFamilies,openNestAudit,recordBrood,nestDisposal} from './coastal-nest-audit.js';
 import {insectMass,insectCatch} from './coastal-insects.js';
 import {initialCover,prepareSuccession,growPatch,recordSuccession} from './coastal-succession.js';
 import {advanceHabitat,exchangeAdults,stageKeys,remainingLoss,takeStage,changeFood,recycleStage,localStock,PATCH_COUNT} from './coastal-food.js';
@@ -35,11 +35,12 @@ const brood=stageKeys('beeNest',['provisions','pupae'],0,[plants,'dune.bees','du
 const young=stageKeys('mouseBurrow',['nursing','weaned'],0,[plants,'dune.mice','dune.seeds',cricket]);
 const sacs=stageKeys('spiderBrood',['eggs','spiderlings'],0,[plants,'dune.spiders','dune.bees',cricket]);
 const clutch=stageKeys('coachwhipNest',['eggs','young'],0,[plants,'dune.snakes','dune.mice']);
-const sources=[...pools,plants,cricket,'detritusPool',...brood,...young,...sacs,...clutch];
+const caches=stageKeys('seedBank',['carried','buried'],0,['dune.mice','dune.seeds']);
+const sources=[...pools,plants,cricket,'detritusPool',...brood,...young,...sacs,...clutch,...caches];
 // Biomass per unit of local stock. These are relative model weights, not counts.
 export const nectarMass=.004;
 const mass=[nectarMass,.02,.03,.004,.015,.003,.005,1,insectMass.adults,1];
-const [nectar,fruit,seeds,bees,mice,spiders,snakes,cover,adults,litter,provisions,pupae,nursing,weaned,eggs,spiderlings,snakeEggs,hatchlings]=sources.keys();
+const [nectar,fruit,seeds,bees,mice,spiders,snakes,cover,adults,litter,provisions,pupae,nursing,weaned,eggs,spiderlings,snakeEggs,hatchlings,carriedSeed,buriedSeed]=sources.keys();
 
 // The regional census includes young. Only independent residents can feed,
 // migrate or be caught outside. Older saves contain adults alone.
@@ -56,10 +57,13 @@ export function linkDuneFamilies(eco,saved){
    }
   });
  }
- link('bees','beeNest','provisions','pupae');
- link('spiders','spiderBrood','eggs','spiderlings');
- link('snakes','coachwhipNest','eggs','young');
- link('mice','mouseBurrow','nursing','weaned');
+ // Wind and foragers can only reach loose grain. Keep the aggregate
+ // seed census (including stores) compatible with older experiments.
+ link('seeds','seedBank','carried','buried');
+ for(const name in duneFamilies){
+  const [house,first,second]=duneFamilies[name];
+  link(name,house,first,second);
+ }
 }
 
 // Approximate dry, rooted sand across the elevation range of mouse sites.
@@ -83,6 +87,27 @@ function raiseLitter(row,p,dry,gain){
  const room=Math.max(0,space-row[nursing]-row[weaned]);
  return Math.min(room*mass[mice],gain*.55*space*sat(row[mice]/.3));
 }
+// A mouse can carry surplus grain separately from what it ate. Newly
+// collected seed is inaccessible to other foragers until it is uncovered.
+// These are relative rates for a mixed dune seed bank.
+function collectSeed(meal,loose){
+ return Math.min(loose,.22*meal*sat(loose/.3));
+}
+function settleCaches(r,cache,share,dt,delivery,wash){
+ const stored=r[carriedSeed]*delivery;
+ r[carriedSeed]-=stored;
+ r[buriedSeed]+=stored;
+ const spoiled=r[buriedSeed]*-Math.expm1(-dt*(.002+.12*wash));
+ r[buriedSeed]-=spoiled;
+ const uncovered=r[buriedSeed]*-Math.expm1(-dt*(.012+.08*sat(r[mice]/.4)+.35*wash));
+ r[buriedSeed]-=uncovered;
+ r[seeds]+=uncovered;
+ const unit=mass[seeds]*share;
+ cache.stored+=stored*unit;
+ cache.spoiled+=spoiled*unit;
+ cache.uncovered+=uncovered*unit;
+ return spoiled*mass[seeds];
+}
 function developMice(r,p,b,dt,dry,food,share){
  const space=burrowSpace(p,r[cover],dry);
  const care=sat(r[mice]/Math.max(.01,r[nursing]*.65));
@@ -93,6 +118,7 @@ function developMice(r,p,b,dt,dry,food,share){
  const dead=Math.max(0,r[nursing]+r[weaned]-milk-pups)*mass[mice];
  const wean=milk*-Math.expm1(-dt/20);
  const recruit=pups*-Math.expm1(-dt*dry*food/12);
+ recordBrood(b.nest,share,r[nursing]-milk,r[weaned]-pups,wean,recruit);
  r[nursing]=milk-wean;
  r[weaned]=pups+wean-recruit;
  r[mice]+=recruit;
@@ -116,15 +142,12 @@ function developBees(r,p,b,dt,warm,disturbance,share){
  const housed=Math.min(1,space/Math.max(1e-12,r[provisions]+r[pupae]));
  const loss=1-housed*Math.exp(-dt*(.001+.32*(1-space)**3+1.6*disturbance));
  const dead=(r[provisions]+r[pupae])*loss;
- const unit=mass[bees]*share;
- b.nest.firstLoss+=r[provisions]*loss*unit;
- b.nest.secondLoss+=r[pupae]*loss*unit;
+ const firstLoss=r[provisions]*loss,secondLoss=r[pupae]*loss;
  r[provisions]*=1-loss;
  r[pupae]*=1-loss;
  const molt=r[provisions]*-Math.expm1(-dt*warm/17);
  const emerge=r[pupae]*-Math.expm1(-dt*warm*space/12);
- b.nest.advanced+=molt*unit;
- b.nest.emerged+=emerge*unit;
+ recordBrood(b.nest,share,firstLoss,secondLoss,molt,emerge);
  r[provisions]-=molt;
  r[pupae]+=molt-emerge;
  r[bees]+=emerge;
@@ -134,12 +157,22 @@ function developBees(r,p,b,dt,warm,disturbance,share){
 }
 
 
-export function ensureNestAudits(eco,budgets=eco.duneBudgets){
- for(const index of [bees,spiders]){
-  const name=names[index],b=budgets[name];
-  b.nest??=openNestAudit(eco,name,b,mass[index]);
+const families=Object.keys(duneFamilies);
+export function ensureNestAudits(eco,budgets=eco.duneBudgets,saved){
+ for(const name of families){
+  const b=budgets[name];
+  if(saved&&!saved[duneFamilies[name][0]])delete b.nest;
+  b.nest??=openNestAudit(eco,name,b,mass[names.indexOf(name)]);
  }
+ if(saved&&!saved.seedBank)delete budgets.seeds.cache;
+ budgets.seeds.cache??={openingLoad:eco.seedBank.carried*mass[seeds],openingStore:eco.seedBank.buried*mass[seeds],
+  collected:0,stored:0,uncovered:0,spoiled:0,sprouted:0};
  return budgets;
+}
+export function seedCacheErrors(eco){
+ const b=eco.duneBudgets.seeds.cache;
+ return [eco.seedBank.carried*mass[seeds]-b.openingLoad-b.collected+b.stored,
+  eco.seedBank.buried*mass[seeds]-b.openingStore-b.stored+b.uncovered+b.spoiled+b.sprouted];
 }
 export function startDuneBudgets(eco){
  const budgets=Object.fromEntries(names.map((name,i)=>[name,{
@@ -322,11 +355,7 @@ function developSpiders(r,b,dt,warm,shelter,food,disturbance,share){
  const dead=(r[eggs]-carried+r[spiderlings]-free)*mass[spiders];
  const hatch=carried*-Math.expm1(-dt*warm/18);
  const mature=free*-Math.expm1(-dt*warm*food*shelter/22);
- const unit=mass[spiders]*share;
- b.nest.firstLoss+=(r[eggs]-carried)*unit;
- b.nest.secondLoss+=(r[spiderlings]-free)*unit;
- b.nest.advanced+=hatch*unit;
- b.nest.emerged+=mature*unit;
+ recordBrood(b.nest,share,r[eggs]-carried,r[spiderlings]-free,hatch,mature);
  r[eggs]=carried-hatch;
  r[spiderlings]=free-mature+hatch;
  r[spiders]+=mature;
@@ -355,6 +384,7 @@ function developSnakes(r,b,dt,day,warm,refuge,disturbance,share){
  const dead=((r[snakeEggs]-clutch)+(r[hatchlings]-young))*mass[snakes];
  const hatch=clutch*-Math.expm1(-dt*warm*sat((day-210)/20)/21);
  const recruit=young*-Math.expm1(-dt*warm*prey*refuge/110);
+ recordBrood(b.nest,share,r[snakeEggs]-clutch,r[hatchlings]-young,hatch,recruit);
  r[snakeEggs]=clutch-hatch;
  r[hatchlings]=young-recruit+hatch;
  r[snakes]+=recruit;
@@ -408,6 +438,13 @@ export function duneMeal(eco,key,kind,day,temp=26){
  const eaten=kind==='snakes'?catchMouse(eco,key,portion):
   takeStage(eco,sources[food],key,portion*mass[food],mass[food],kind==='mouseCricket'?'mouse':food===adults,24);
  if(!eaten)return 0;
+ if(food===seeds){
+  const requested=collectSeed(eaten*PATCH_COUNT/mass[seeds],localStock(eco,sources[seeds],key));
+  const taken=-changeFood(eco,sources[seeds],key,-requested/PATCH_COUNT);
+  const added=changeFood(eco,sources[carriedSeed],key,taken);
+  if(added<taken)changeFood(eco,sources[seeds],key,taken-added);
+  eco.duneBudgets.seeds.cache.collected+=added*mass[seeds];
+ }
  const growth=assimilate(row,meal,eaten*PATCH_COUNT)/PATCH_COUNT;
  const patch=eco.succession.patches[key]??eco.succession.background;
  const nest=fundYoung(consumer,row,patch,dryGround(eco.tide),day,growth*PATCH_COUNT)/PATCH_COUNT;
@@ -456,18 +493,30 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
  const flight=warm*sun*sat((12-f.windSpeed)/7)*sat(1-f.overwashFlux);
  const disturbance=sat(f.overwashFlux+eco.externalState.sandDisturbance);
  const state=eco.succession,budgets=eco.duneBudgets,dry=dryGround(f.tide);
+ const beforeLoss=[],cache=budgets.seeds.cache;
+ const delivery=-Math.expm1(-h/1.25);
  let drift;
  advanceHabitat(eco,sources,(r,key,share)=>{
   const p=key===null?state.background:state.patches[key];
   r[seeds]=Math.max(0,r[seeds]+(drift.get(key)??0));
+  const spoiled=settleCaches(r,cache,share,dt,delivery,sat(f.overwashFlux));
+  budgets.seeds.mortality+=spoiled*share;
+  // Both seed beds experience the same moisture, burial and salt. Split
+  // successful germination by origin before any feeding or ripening.
+  const viable=r[seeds]+r[buriedSeed];
   const {dead,sprouts}=growPatch(p,dt,f,eco.cycles.soilSalinity,Math.max(0,r[cover]-.15),
-   Math.min(r[seeds]*mass[seeds],Math.max(0,1.85-r[cover])),warm,Math.max(0,r[litter]-.05));
-  const beeBudget=budgets.bees,spiderBudget=budgets.spiders;
-  const beeStart=beeBudget.mortality+beeBudget.waste,spiderStart=spiderBudget.mortality+spiderBudget.waste;
-  let debris=dead+developBees(r,p,beeBudget,dt,warm,disturbance,share);
+   Math.min(viable*mass[seeds],Math.max(0,1.85-r[cover])),warm,Math.max(0,r[litter]-.05));
+  const storedSprouts=viable>0?sprouts*r[buriedSeed]/viable:0;
+  r[buriedSeed]-=storedSprouts/mass[seeds];
+  cache.sprouted+=storedSprouts*share;
+  for(let i=0;i<families.length;i++){
+   const b=budgets[families[i]];
+   beforeLoss[i]=b.mortality+b.waste;
+  }
+  let debris=dead+spoiled+developBees(r,p,budgets.bees,dt,warm,disturbance,share);
   const foodSupply=mouseFood(day,f.airTemperature,r[seeds],r[adults]);
   debris+=developMice(r,p,budgets.mice,dt,dry,foodSupply,share);
-  r[seeds]-=sprouts/mass[seeds];r[cover]+=sprouts-dead;
+  r[seeds]-=(sprouts-storedSprouts)/mass[seeds];r[cover]+=sprouts-dead;
   eco.energyFlow.germination+=sprouts*share;
   budgets.seeds.germinated+=sprouts*share;
   for(const name in state.cover)state.cover[name]+=share*p[name];
@@ -509,7 +558,11 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   budgets.fruit.ripened+=ripe*share;
   budgets.seeds.ripened+=ripe*share;
   const search=dt*activity.mice*dry*r[mice],hunt=mouseHunt(day,f.airTemperature,r[seeds],r[adults]);
-  feed('mice',mouseDemand(seeds,search,r[seeds],hunt));
+  const eaten=feed('mice',mouseDemand(seeds,search,r[seeds],hunt));
+  const load=collectSeed(eaten/mass[seeds],r[seeds]);
+  r[seeds]-=load;
+  r[carriedSeed]+=load;
+  cache.collected+=load*mass[seeds]*share;
   feed('mouseCricket',mouseDemand(adults,search,r[seeds],hunt));
   const shelter=spiderShelter(p,r[cover]);
   const forage=spiderForage(visitsPossible*exposure,sun,r[bees],r[adults]);
@@ -547,11 +600,18 @@ export function advanceDunes(eco,h,f,hour=f.solarHour??(f.marineLight?12:0),dura
   r[litter]=recycleStage(eco,before,debris,share);
   // Every loss in this patch shares the same remaining litter capacity.
   const fraction=debris>0?sat((r[litter]-before)/debris):0;
-  nestDisposal(beeBudget.nest,beeBudget.mortality+beeBudget.waste-beeStart,fraction);
-  nestDisposal(spiderBudget.nest,spiderBudget.mortality+spiderBudget.waste-spiderStart,fraction);
+  for(let i=0;i<families.length;i++){
+   const b=budgets[families[i]];
+   nestDisposal(b.nest,b.mortality+b.waste-beforeLoss[i],fraction);
+  }
  },(keys,columns)=>{
   drift=prepareSuccession(state,keys,columns[seeds],dt,f.alongWind);
   const read=(i,k)=>columns[i].mean*(columns[i].f.cells[k]?.weight??columns[i].bg);
+  // Most trips end in the same 48 m stretch. A small share of mice
+  // carry grain over a shared boundary toward dry burrow sites. Once
+  // buried, it no longer drifts with either the carrier or the wind.
+  exchangeAdults(keys,columns[carriedSeed],.05*delivery,k=>
+   burrowSpace(state.patches[k],read(cover,k),dry));
   exchangeAdults(keys,columns[snakes],-.5*Math.expm1(-.008*h*activity.snakes),k=>{
    const p=state.patches[k],vigor=read(cover,k);
    return snakeRefuge(p,vigor,dry)*sat(3*read(mice,k))*duneExposure(p,vigor);

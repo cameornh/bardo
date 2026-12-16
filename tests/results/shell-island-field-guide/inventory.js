@@ -15,7 +15,7 @@ const inventory=[
   "id": "sea-oats",
   "name": "Sea oats",
   "latin": "Uniola paniculata",
-  "note": ""
+  "note": "Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores."
  },
  {
   "status": "Beach",
@@ -402,7 +402,7 @@ const inventory=[
   "id": "pinfish",
   "name": "Gulf Pinfish",
   "latin": "Lagodon rhomboides",
-  "note": "Seagrass & Reef Bream. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
+  "note": "Feeds on blade algae and small animals. Dense seagrass screens prey and shelters the fish. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
  },
  {
   "status": "Beach",
@@ -474,7 +474,7 @@ const inventory=[
   "id": "grass-shrimp",
   "name": "Daggerblade Grass Shrimp",
   "latin": "Palaemonetes pugio",
-  "note": "Seagrass Caridean Shrimp. Flicks its tail and bursts away underwater. Further reaches can startle it from farther away."
+  "note": "Grazes algae from seagrass. Thinning blades leave less shelter from predators. Flicks its tail and bursts away underwater. Further reaches can startle it from farther away."
  },
  {
   "status": "Beach",
@@ -528,7 +528,7 @@ const inventory=[
   "id": "mice",
   "name": "Choctawhatchee beach mouse",
   "latin": "Peromyscus polionotus allophrys",
-  "note": "Feeds on grass seeds and crickets. Flees or seeks cover. After a close call it responds to a hand from farther away."
+  "note": "Seeds and crickets help feed the litter. A mouse may carry surplus grain to a nearby burrow. Uneaten seeds can sprout. Flees or seeks cover. After a close call it responds to a hand from farther away."
  },
  {
   "status": "Beach",
@@ -546,7 +546,7 @@ const inventory=[
   "id": "snakes",
   "name": "Eastern coachwhip",
   "latin": "Masticophis flagellum",
-  "note": "Hunts along the dune edge. Flees or seeks cover. After a close call it responds to a hand from farther away."
+  "note": "Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches. Flees or seeks cover. After a close call it responds to a hand from farther away."
  },
  {
   "status": "Beach",
@@ -681,7 +681,7 @@ const inventory=[
   "id": "seagrass-bed",
   "name": "Turtle grass",
   "latin": "Thalassia testudinum",
-  "note": "Broad ribbon blades with rounded tips."
+  "note": "Broad ribbon blades with rounded tips. A short bloom can feed the meadow, but prolonged shade thins the canopy."
  },
  {
   "status": "Beach",
@@ -690,7 +690,7 @@ const inventory=[
   "id": "shoal-grass",
   "name": "Shoal grass",
   "latin": "Halodule wrightii",
-  "note": "Narrow leaves with notched tips."
+  "note": "Narrow leaves with notched tips. The canopy thins after sustained shading and regrows as light returns."
  },
  {
   "status": "Beach",
@@ -699,7 +699,7 @@ const inventory=[
   "id": "manatee-grass",
   "name": "Manatee grass",
   "latin": "Syringodium filiforme",
-  "note": "Cylindrical leaves."
+  "note": "Cylindrical leaves. Shares the meadow’s response to prolonged shade and clearing."
  },
  {
   "status": "Beach",
@@ -726,7 +726,7 @@ const inventory=[
   "id": "epiphytes",
   "name": "Blade algae",
   "latin": "",
-  "note": "Attached film and pale colonies on living seagrass."
+  "note": "Films on seagrass blades intercept light. Nutrient enrichment can thicken them, while shrimp and pinfish graze them down."
  },
  {
   "status": "Beach",

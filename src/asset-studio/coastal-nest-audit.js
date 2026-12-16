@@ -1,8 +1,13 @@
 // Relative tissue mass. Stage counts are adult equivalents and include no
 // free mass at emergence. Old saves start this finer audit at their census.
-const stages={bees:['beeNest','provisions','pupae'],spiders:['spiderBrood','eggs','spiderlings']};
+export const duneFamilies={
+ bees:['beeNest','provisions','pupae','nectar'],
+ mice:['mouseBurrow','nursing','weaned','seeds'],
+ spiders:['spiderBrood','eggs','spiderlings','bees'],
+ snakes:['coachwhipNest','eggs','young','mice']
+};
 function census(eco,name,unit){
- const [house,first,second]=stages[name],pool=eco[house];
+ const [house,first,second]=duneFamilies[name],pool=eco[house];
  return [pool[first]*unit,pool[second]*unit,pool[name]*unit];
 }
 const total=row=>Object.values(row).reduce((s,x)=>s+x,0);
@@ -13,6 +18,14 @@ export function openNestAudit(eco,name,b,unit){
  const opening={food:intake(b),waste:b.waste,cost:b.respiration,loss:b.mortality,caught:caught(b)};
  return {opening,stock:census(eco,name,unit),unit,funded:0,grown:0,advanced:0,emerged:0,
   firstLoss:0,secondLoss:0,adultLoss:0,recycled:0,exported:0};
+}
+
+export function recordBrood(a,share,firstLoss,secondLoss,advanced,emerged){
+ const unit=a.unit*share;
+ a.firstLoss+=firstLoss*unit;
+ a.secondLoss+=secondLoss*unit;
+ a.advanced+=advanced*unit;
+ a.emerged+=emerged*unit;
 }
 
 export function nestDisposal(a,debris,fraction){
@@ -34,9 +47,16 @@ export function nestResiduals(eco,name){
   mortality:loss-a.firstLoss-a.secondLoss-a.adultLoss,
   debris:loss+waste-a.recycled-a.exported
  };
- const food=name==='bees'?'nectar':'bees',source=eco.duneBudgets[food];
+ const food=duneFamilies[name][3],source=eco.duneBudgets[food];
  for(const [path,account] of [['observed','predators'],['background','catches']]){
   errors[path]=(b[path]['dune.'+food]??0)-(source[account][name]??0);
+  if(name==='mice'||name==='spiders'){
+   // Only adult crickets are taken by these two hunters. Older saves may
+   // predate stage-specific receipts, so use the insect audit's baseline.
+   const {baseline,caught}=eco.insectBudgets['sand-field-cricket'].audit;
+   const paid=(b[path]['sand-field-cricket.adults']??0)-(baseline[path][name+'.adults']??0);
+   errors[path+'Crickets']=paid-caught[path][name].adults;
+  }
  }
  return errors;
 }

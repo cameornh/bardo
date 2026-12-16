@@ -116,6 +116,7 @@ export class CoastalEcologySim {
   this.foodPatches={};
   this.carrionBudget=startCarrion();
   this.meadowCover=1;
+  this.meadowShade=0;
   this.meadowBeds=initialMeadow();
   this.suspendedBed=initialMeadow(0);
   this.mealCredits={};
@@ -1346,9 +1347,7 @@ export class CoastalEcologySim {
   else {
    // A missing family record was restored as adults alone. Rebase its
    // stage history even if the save retained the aggregate food budget.
-   if(!snapshot.beeNest)delete this.duneBudgets.bees.nest;
-   if(!snapshot.spiderBrood)delete this.duneBudgets.spiders.nest;
-   ensureNestAudits(this);
+   ensureNestAudits(this,this.duneBudgets,snapshot);
   }
   if(!snapshot.duneHunterBudgets)this.duneHunterBudgets=startDuneHunters(this);
   splitPreyCredits(this);
@@ -1417,8 +1416,8 @@ export class CoastalEcologySim {
   return {
    seed: this.seed, liveCalendar:this.liveCalendar,individualExchange:this.individualExchange,
    externalState: {...this.externalState},
-   ecoHours: this.ecoHours,grazerExposure:this.grazerExposure,meadowCover:this.meadowCover,meadowBeds:[...this.meadowBeds],suspendedBed:[...this.suspendedBed],
-   dunes: {...this.dunes},beeNest:{...this.beeNest},mouseBurrow:{...this.mouseBurrow},spiderBrood:{...this.spiderBrood},coachwhipNest:{...this.coachwhipNest},
+   ecoHours: this.ecoHours,grazerExposure:this.grazerExposure,meadowCover:this.meadowCover,meadowShade:this.meadowShade,meadowBeds:[...this.meadowBeds],suspendedBed:[...this.suspendedBed],
+   dunes: {...this.dunes},seedBank:{...this.seedBank},beeNest:{...this.beeNest},mouseBurrow:{...this.mouseBurrow},spiderBrood:{...this.spiderBrood},coachwhipNest:{...this.coachwhipNest},
    duneBudgets:structuredClone(this.duneBudgets),
    succession: structuredClone(this.succession),
    insects: structuredClone(this.insects),
@@ -1466,6 +1465,7 @@ export class CoastalEcologySim {
    + `Dunes · ${Object.entries(this.dunes).map(([k,v])=>k+" "+v.toFixed(2)).join(" · ")}\n`
    + `Wrack ${this.resources.wrack.toFixed(2)} -> Dune N ${this.cycles.duneNutrients.toFixed(2)} · Flora ${this.cycles.duneFloraVigor.toFixed(2)} · Seagrass ${this.cycles.seagrassHealth.toFixed(2)} · Meadow ${Math.round(this.meadowCover*100)}% · Stab ${this.cycles.duneStability.toFixed(2)}\n`
    + `Phyto/Zoo ${this.resources.phytoplankton.toFixed(2)}/${this.resources.plankton.toFixed(2)} · Microbes ${this.resources.microbes.toFixed(2)} · Dissolved organics ${this.resources.dissolvedOrganics.toFixed(2)} · Protozoa ${this.resources.protozoa.toFixed(2)} · Meiofauna ${this.resources.meiofauna.toFixed(2)} · Sediment food ${this.resources.sedimentFood.toFixed(2)} · Marine DO ${Math.round(this.resources.marineOxygen*100)}%\n`
+   + `Mouse seed stores ${this.seedBank.buried.toFixed(3)} · In transit ${this.seedBank.carried.toFixed(4)} · Sprouted from stores ${(100*this.duneBudgets.seeds.cache.sprouted/Math.max(1e-12,this.duneBudgets.seeds.germinated)).toFixed(1)}% of germination\n`
    + `Bed worms ${this.resources.bedWorms.toFixed(2)} · Blade algae ${this.resources.epiphytes.toFixed(2)} · Filtered/h ${((this.fluxes.filtered??0)+(this.fluxes.moles?.meals.phytoplankton??0)).toFixed(2)}\n`
    + `Mole/Bait ${this.guilds.moleCrabs.toFixed(2)}/${this.guilds.baitfish.toFixed(2)} · Birds ${birds.toFixed(2)} · Cap ${this.energyFlow.captures} / Birth ${this.energyFlow.births}${activeTxt}\nHatched ${this.energyFlow.hatchlings} · Other deaths ${this.energyFlow.deaths} · Arrivals ${this.energyFlow.immigrants} · Departures ${this.energyFlow.emigrants}\nNest eggs laid ${this.energyFlow.nestEggs} · Taken ${this.energyFlow.eggsTaken} eggs / ${this.energyFlow.chicksTaken} chicks · Food shared ${this.energyFlow.provisioned.toFixed(2)}`;
  }

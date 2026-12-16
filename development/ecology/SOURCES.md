@@ -182,3 +182,8 @@ Reused the [sand field cricket and marsh conehead species accounts](../audio/SOU
 - [Quantitative measurement of benthic foraminifera sediment reworking](https://jm.copernicus.org/articles/44/401/2025/) · Chat · Sediment relief as an aggregate sign of benthic activity. The simulated patch is a visual proxy.
 
 The cordgrass patches reuse the periwinkle farming study by [Silliman and Newell](https://doi.org/10.1073/pnas.2535227100) listed above.
+
+## 2026-12-16
+
+- [National Park Service, Perdido Key beach mouse](https://home.nps.gov/guis/learn/nature/pk-beach-mouse.htm) describes seed storage and germination of uneaten seeds. The simulation borrows this behavior for the Choctawhatchee subspecies. [Florida FWC](https://myfwc.com/wildlifehabitats/profiles/mammals/land/choctawhatchee-beach-mouse/) documents its diet.
+- [Resilience to shading in turtle grass on the Florida Gulf coast](https://repository.library.noaa.gov/view/noaa/39495/noaa_39495_DS1.pdf) informs the delayed response of leaf area to limited light. The meadow shares one response across grass species. The simulated timing and nutrient doses are experimental.
