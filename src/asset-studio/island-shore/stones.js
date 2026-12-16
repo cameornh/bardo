@@ -64,7 +64,9 @@ export class RollingStones{
   const id=stoneId(g);
   let s=this.local.get(id);
   if(!s){
-   s=makeBody(g,g.grain.stone?this.background(g,'travel'):0,g.grain.stone?this.background(g,'speed'):0,tile);
+   const background=g.grain.stone&&!g.grain.generation;
+   s=makeBody(g,background?this.background(g,'travel'):0,background?this.background(g,'speed'):0,tile);
+   s.groupId=g.id;s.id=id;
    this.local.set(id,s);
   }else if(tile)s.tile=tile;
   return s;
@@ -72,6 +74,12 @@ export class RollingStones{
  carry(g,st){
   if(!g.grain||g.wrackSector)return;
   const s=this.track(g,st.key?.split(':')[0]);
+  if(!s.held&&s.stone&&this.motion.rocks){
+   const pose=st.swashHeld;
+   s.px=g.x+st.dx+(pose?.dx??0);s.pz=g.z+st.dz+(pose?.dz??0);
+   s.floor=g.baseH+st.dy+(g.seat??0)+(pose?.bedRise??0)+(pose?.lift??0);
+   s.lift=s.wx=s.wy=s.wz=0;
+  }
   s.carrier=st;s.held=true;s.speed=0;this.cues=null;
   const p=st.swashHeld;
   if(p){

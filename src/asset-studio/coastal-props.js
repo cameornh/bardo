@@ -13,6 +13,7 @@ import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL,
 import {posedLobe,overlapsLobe,woodClearance} from './island-shore/prop-contact.js';
 import {solidBed} from './island-shore/structure.js';
 import {poseHeld,detachPoint} from './island-shore/held-pose.js';
+import {replayFracture} from './island-shore/rock-fracture.js';
 import {applyCut,strandGrip,releaseLinks,pairWrack,grainSample} from './island-shore/strand-pull.js';
 import {looseGrain,bindBedload,bedloadPose,writeMovingPart,grainTravel,MAX_SWASH_TRAVEL} from './shore-bedload.js';
 import {backshoreExtension,strandTrace} from './coastal-morphology.js';
@@ -1245,9 +1246,9 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
       const dy=Math.sqrt(Math.max(0,1.55-f*f-l*l));
       const chip=(i<3?.09+.17*random():.021+.084*random())*L;
       const shade=tone*(.49+1.23*random());
-      pushEllipsoid(a+axes[0]*f+axes[3]*l+axes[6]*dy,y+axes[1]*f+axes[4]*l+axes[7]*dy,
+      if(pushEllipsoid(a+axes[0]*f+axes[3]*l+axes[6]*dy,y+axes[1]*f+axes[4]*l+axes[7]*dy,
        b+axes[2]*f+axes[5]*l+axes[8]*dy,
-       makeAxes(.39*f-tilt*u,1,.47*l-tilt*v,u,v,chip,.31*chip,.19*chip),shade,shade*.87,shade*.69,.87,i<3?38:12);
+       makeAxes(.39*f-tilt*u,1,.47*l-tilt*v,u,v,chip,.31*chip,.19*chip),shade,shade*.87,shade*.69,.87,i<3?38:12))ellipsoids.at(-1).inclusion=true;
      }
     }
     pushItem({x,y:bed+.15,z,r:L*.67,materialId:'coquina-rock',label:'Exposed coquina shelf'});
@@ -1583,7 +1584,7 @@ function uploadPropRows(mesh, rows) {
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
   nAttr.setXYZ(idx, e.nx, e.ny, e.nz);
   colAttr.setXYZW(idx, e.r, e.g, e.b, e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
-  ecoAttr.setXY(idx, e.ecoKind ?? 0,e.shoreStone?-1:0);
+  ecoAttr.setXY(idx, e.ecoKind ?? 0,e.scratch!=null?-2-e.scratch:e.shoreStone?-1:0);
  }
  if (rows.length > 0) {
   for(const name of movingAttributes)g.attributes[name].clearUpdateRanges();
@@ -2109,7 +2110,8 @@ export class CoastalPropsView {
   if (!tile) {
    const [x,z]=key.split(',').map(Number);
    tile = coastalPropsForTile(land, x, z,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore);
-   for(const cut of this.cuts.get(key)??[])applyCut(tile,cut);
+   for(const cut of this.cuts.get(key)??[])(cut.rock?replayFracture:applyCut)(tile,cut);
+   this.view.sea?.stones?.motion?.rocks?.marks.bind(key,tile);
    this.view?.islandShore?.markStones?.(tile);
    this.tiles.set(key, tile);
    for (const g of tile.groups || []) {

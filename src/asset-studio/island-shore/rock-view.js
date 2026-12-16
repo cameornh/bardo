@@ -1,0 +1,67 @@
+import * as T from 'three';
+import {SLOTS,STROKES} from './rock-contact.js';
+
+// A single additive batch. Project the covariance of a moving point
+// (isotropic core plus velocity over the shutter) into the camera plane.
+const vertexShader=`
+ attribute vec3 origin,velocity;
+ attribute float age;
+ varying vec2 offset;
+ varying float heat;
+ void main(){
+  vec3 p=origin+age*velocity-vec3(0.,4.905*age*age,0.);
+  vec3 v=(modelViewMatrix*vec4(p,1.)).xyz;
+  vec3 streak=mat3(modelViewMatrix)*(velocity-vec3(0.,9.81*age,0.))*.005;
+  vec4 clip=projectionMatrix*vec4(v,1.);
+  vec3 x=vec3(1.,0.,v.x/max(.001,-v.z)),y=vec3(0.,1.,v.y/max(.001,-v.z));
+  vec2 d=vec2(dot(x,streak),dot(y,streak));
+  float s=pow(.0016*(1.-.54*age/.16),2.);
+  float a=sqrt(s*dot(x,x)+d.x*d.x),b=(s*dot(x,y)+d.x*d.y)/a;
+  float c=sqrt(max(1.e-10,s*dot(y,y)+d.y*d.y-b*b));
+  offset=position.xy*3.;
+  clip.xy+=vec2(a*offset.x,b*offset.x+c*offset.y)*vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
+  heat=1.-age/.16;
+  gl_Position=clip;
+ }`;
+const fragmentShader=`
+ varying vec2 offset;
+ varying float heat;
+ void main(){
+  float r=dot(offset,offset);
+  float glow=exp(-.5*r)*heat;
+  gl_FragColor=vec4(mix(vec3(1.,.29,.06),vec3(1.,.96,.75),heat*heat),glow);
+ }`;
+
+export class RockView{
+ constructor(view){
+  this.texture=new T.DataTexture(null,2*STROKES,SLOTS,T.RGBAFormat,T.FloatType);
+  const geometry=new T.InstancedBufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
+  geometry.setIndex([0,1,2,0,2,3]);
+  for(const [name,d] of [['origin',3],['velocity',3],['age',1]])
+   geometry.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(d*48),d));
+  this.mesh=new T.Mesh(geometry,new T.ShaderMaterial({vertexShader,fragmentShader,
+   transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}));
+  this.mesh.visible=this.mesh.frustumCulled=false;
+  view.scene.add(this.mesh);
+ }
+ update(rocks){
+  const {mesh,texture}=this;
+  mesh.visible=!!rocks?.flashes.length;
+  if(!rocks)return;
+  if(this.marks!==rocks.marks||this.revision!==rocks.marks.revision){
+   this.marks=rocks.marks;this.revision=rocks.marks.revision;
+   texture.image.data=rocks.marks.data;texture.needsUpdate=true;
+  }
+  if(!mesh.visible)return;
+  const g=mesh.geometry,{origin,velocity,age}=g.attributes;
+  g.instanceCount=rocks.flashes.length;
+  rocks.flashes.forEach(({p,v,time},i)=>{
+   origin.setXYZ(i,p.x,p.y,p.z);velocity.setXYZ(i,v.x,v.y,v.z);age.setX(i,rocks.time-time);
+  });
+  origin.needsUpdate=velocity.needsUpdate=age.needsUpdate=true;
+ }
+ dispose(){
+  this.texture.dispose();this.mesh.removeFromParent();this.mesh.geometry.dispose();this.mesh.material.dispose();
+ }
+}

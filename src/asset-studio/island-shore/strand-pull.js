@@ -10,8 +10,8 @@ const volume=e=>length(e,'a')*length(e,'b')*length(e,'n');
 const isWrack=g=>g.wrackSector&&g.grain;
 
 // Worker-safe subset. Never retain the full render tile or its pose methods.
-export function grainSample({id,x,z,grain,baseH,mass,wrackSector,wrackRank}){
- return {id,x,z,grain,baseH,mass,wrackSector,wrackRank};
+export function grainSample({id,x,z,grain,baseH,mass,wrackSector,wrackRank,stoneId}){
+ return {id,x,z,grain,baseH,mass,wrackSector,wrackRank,stoneId};
 }
 
 // Couple the nearest overlapping clumps in each unhandled windrow. Store
@@ -258,6 +258,7 @@ export function strandGrip(props,sim,point,radius,sizeOf){
   delta.copy(c.position).sub(start);
   for(const item of props.hand??[]){
    const {st,pin}=item;
+   if(st.g.grain?.stone)continue;
    if(st.span&&!st.locked){
     if(st.span.b===item&&opposed(st,dt)){
      const peer=st.span.a.grip.carrier;

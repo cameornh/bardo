@@ -92,6 +92,7 @@ export function attachFinish(material,uniforms,water){
 // Preserve the island's distribution, physical anchors, masses and burial.
 // Only mark the existing mineral families, never a live encrusting animal.
 export function markStones(tile){
+ for(const g of tile.groups??[])if(g.grain?.stone)for(const i of g.indices)tile.ellipsoids[i].shoreStone=true;
  for(const item of tile.items){
   if(!['coquina-rock','pebble-dark','pebble-quartz'].includes(item.materialId))continue;
   for(const index of item.anchor?.indices??[])tile.ellipsoids[index].shoreStone=true;
@@ -100,6 +101,8 @@ export function markStones(tile){
 export function attachStoneFinish(mat,uniforms){
  Object.assign(mat.uniforms,uniforms);
  mat.vertexShader='varying float vStone;\n'+replace(mat.vertexShader,'vFade=fade;','vStone=propEco.y;\n');
+ // Keep the full local ray for marked stones at either projection distance.
+ mat.vertexShader=mat.vertexShader.replace('if(z<nearDepth+8.*depthExtent)', 'if(propEco.y< -1.5||z<nearDepth+8.*depthExtent)');
  let source=sampleBands(mat.fragmentShader);
  source=replace(source,'r2/=1.+mark',`
     if(vStone<-.5&&shoreAmount>0.){
@@ -118,7 +121,24 @@ export function attachStoneFinish(mat,uniforms){
                   +.38*(chip.a-.5)-.48*pore,shoreAmount);
      normal=normalize(normal+shoreAmount*.21*vec3(chip.g-.5,0.,chip.a-.5));
     }
+    if(vStone< -1.5 && closeView){
+     vec3 local=normalize(closest+toEye*surfaceDepth);
+     float aa=clamp(length(fwidth(local))*.45,.0007,.07),scratch=0.;
+     int row=int(-vStone-1.5);
+     for(int j=0;j<textureSize(stoneStrokes,0).x;j+=2){
+      vec4 start=texelFetch(stoneStrokes,ivec2(j,row),0);
+      if(start.w==0.)break;
+      vec4 end=texelFetch(stoneStrokes,ivec2(j+1,row),0);
+      vec3 d=end.xyz-start.xyz;
+      vec3 q=start.xyz+d*clamp(dot(local-start.xyz,d)/max(1.e-9,dot(d,d)),0.,1.);
+      float dist=length(local-normalize(q));
+      float width=start.w*(.82+.55*mark);
+      scratch=max(scratch,end.w*min(1.,width/aa)*(1.-smoothstep(width-aa,width+aa,dist)));
+     }
+     float fleck=coastalMark(local.xy*31.+local.z*8.);
+     painted=mix(painted,vec3(.84,.78,.68)+mark*.18,scratch*clamp(.82+fleck*.66,.28,1.));
+    }
  `);
- mat.fragmentShader='varying float vStone;uniform sampler2D shoreMinerals;uniform float shoreAmount;\n'+source;
+ mat.fragmentShader='varying float vStone;uniform highp sampler2D stoneStrokes;uniform sampler2D shoreMinerals;uniform float shoreAmount;\n'+source;
  mat.needsUpdate=true;
 }

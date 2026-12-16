@@ -1,0 +1,223 @@
+import {Vector3,Quaternion} from 'three';
+import {key} from './pools.js';
+import {splitStone,chipShelf} from './rock-fracture.js';
+
+const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
+const center=s=>new Vector3(s.px,s.floor+s.lift+.5*s.thickness,s.pz);
+const velocity=s=>new Vector3(s.vx,s.vy,s.vz);
+const axis=(e,k)=>new Vector3(e[k+'x'],e[k+'y'],e[k+'z']);
+const R=Math.sqrt(1.71); // Opaque covariance surface in coastal-props.
+export const SLOTS=64,STROKES=64;
+const tag=(key,g,i)=>key+':'+g.id+':'+(g.grain?.generation??0)+':'+i;
+
+// A short ring of material-space line segments per touched lobe. No
+// screen-space trails, texture allocations or uploads on idle frames.
+class Scratches{
+ constructor(){
+  this.data=new Float32Array(SLOTS*STROKES*8);
+  this.ids=new Map();this.rows=[];this.next=0;this.revision=0;
+ }
+ bind(key,tile){
+  if(!this.ids.size)return;
+  for(const g of tile.groups)if(g.outcrop||g.grain?.stone)
+   for(const i of g.indices){
+    const row=this.ids.get(tag(key,g,i));
+    if(row){row.e=tile.ellipsoids[i];row.e.scratch=row.slot;}
+   }
+ }
+ draw(props,key,g,i,e,point,other,now,width,pressure){
+  const id=tag(key,g,i);
+  let row=this.ids.get(id);
+  if(!row){
+   const slot=this.next++%SLOTS,prev=this.rows[slot];
+   if(prev){
+    if(prev.e.scratch===slot)delete prev.e.scratch;
+    this.ids.delete(prev.id);
+   }
+   this.data.fill(0,slot*STROKES*8,(slot+1)*STROKES*8);
+   row={slot,id,e,n:0};this.ids.set(id,row);this.rows[slot]=row;
+   e.scratch=slot;props.signature=undefined;
+  }
+  const join=row.point&&row.other===other&&now-row.time<.095&&point.distanceToSquared(row.point)<.55;
+  const from=join?row.point:point;
+  if(join&&from.distanceToSquared(point)<width*width*.2){row.time=now;return;}
+  const k=8*(row.slot*STROKES+row.n++%STROKES);
+  from.toArray(this.data,k);point.toArray(this.data,k+4);
+  this.data[k+3]=width;this.data[k+7]=pressure;
+  row.other=other;row.point=point;row.time=now;this.revision++;
+ }
+}
+
+// Orient the stroke in the same local basis used by the pixel ray. Invert
+// swash roll first. Manual wrist rotation is already in the source axes.
+function localDirection(e,dir){
+ const u=axis(e,'a'),v=axis(e,'b'),w=axis(e,'n');
+ return new Vector3(u.dot(dir)/u.lengthSq(),v.dot(dir)/v.lengthSq(),w.dot(dir)/w.lengthSq()).normalize();
+}
+export class RockContacts{
+ constructor(shore){
+  this.shore=shore;this.shelves=[];this.near=[];this.breaks=new Map();this.chips=new Map();
+  this.marks=new Scratches();this.flashes=[];this.time=0;this.seed=1729;
+ }
+ shelf(key,tile,g){
+  // Keep the actual tilted faces, including the shell-rich ridges.
+  // A whole shelf produces just one (deepest) impulse per substep.
+  const lobes=[];
+  for(const i of g.indices){
+   const e=tile.ellipsoids[i];
+   const axes=['a','b','n'].map(k=>axis(e,k).multiplyScalar(R));
+   const radii=axes.map(v=>v.length());
+   lobes.push({i,inclusion:e.inclusion,origin:axis(e,'c'),axes:axes.map(v=>v.normalize()),radii,bound:Math.max(...radii)});
+  }
+  this.shelves.push({key,id:g.id,x:g.x,z:g.z,r:g.r*1.55,lobes});
+ }
+ begin(dt){
+  this.time+=dt;this.dt=dt;this.near.length=0;
+  while(this.flashes.length&&this.time-this.flashes[0].time>.16)this.flashes.shift();
+ }
+ candidates(bodies,steps,bins,bucket,maxSweep){
+  if(!this.shelves.length)return steps;
+  const admit=(s,shelf)=>{
+   if(!s.awake||!s.stone||Math.abs(s.px-shelf.x)>shelf.r+s.sweep||Math.abs(s.pz-shelf.z)>shelf.r+s.sweep)return;
+   s.paired=true;this.near.push(s,shelf);
+   steps=Math.max(steps,Math.min(48,Math.ceil(this.dt*(s.speed+Math.abs(s.vy))/s.radius)));
+  };
+  for(const shelf of this.shelves){
+   const range=shelf.r+maxSweep;
+   if((2*range/bucket+2)**2>bodies.length){
+    for(const s of bodies)admit(s,shelf);
+   }else{
+    for(let i=Math.floor((shelf.x-range)/bucket);i<=Math.floor((shelf.x+range)/bucket);i++)
+     for(let j=Math.floor((shelf.z-range)/bucket);j<=Math.floor((shelf.z+range)/bucket);j++)
+      for(let s=bins.get(key(i,j));s;s=s.next)admit(s,shelf);
+   }
+  }
+  return steps;
+ }
+ // Sweep from the previous physics sample. The hand integration has
+ // already run, so feeding its position in as a new origin would teleport.
+ prepare(s,dt){
+  const st=s.carrier,p=st.swashHeld;
+  const x=st.g.x+st.dx+(p?.dx??0),z=st.g.z+st.dz+(p?.dz??0);
+  const y=st.g.baseH+st.dy+(st.g.seat??0)+(p?.bedRise??0)+(p?.lift??0);
+  s.goalX=x;s.goalY=y;s.goalZ=z;
+  s.vx=(x-s.px)/dt;s.vy=(y-s.floor)/dt;s.vz=(z-s.pz)/dt;
+  s.speed=Math.hypot(s.vx,s.vz);s.awake=true;
+  if(st.span){
+   const {a,b,length}=st.span;
+   const axis=b.grip.target.clone().sub(a.grip.target);
+   const force=Math.min(a.grip.forceLimit,b.grip.forceLimit,Math.max(0,axis.length()-length)*2400);
+   const strength=(s.stone==='coquina-rock'?420:900)+s.thickness*3200;
+   st.span.damage=Math.max(0,st.span.damage+dt*4*(force/strength-1));
+   if(length>.035&&st.span.damage>=1)this.queue(s,axis.normalize(),force*.002);
+  }
+ }
+ project(s){
+  const st=s.carrier,d=new Vector3(s.px-s.goalX,s.floor-s.goalY,s.pz-s.goalZ);
+  if(d.lengthSq()<1e-14)return;
+  st.dx+=d.x;st.dy+=d.y;st.dz+=d.z;
+  st.vx=s.vx;st.vy=s.vy;st.vz=s.vz;
+  for(const item of st.handles??[]){
+   const c=item.grip.carrier;
+   c.position.add(d);
+   const n=d.clone().normalize(),inward=c.velocity.dot(n);
+   if(inward<0)c.velocity.addScaledVector(n,-inward);
+  }
+  this.shore.props._applyGroupTransform(st);this.shore.props.signature=undefined;
+ }
+ queue(s,normal,energy){
+  if(s.length<.032||(s.generation??0)>=2||s.groupId==null||this.breaks.has(s))return;
+  this.breaks.set(s,{normal,energy});
+ }
+ damage(s,n,energy){
+  // Effective work to open a weathered section. A narrow cobble is
+  // easier to cleave than a dense quartz pebble. Only substantial strikes
+  // contribute to a short burst of repeated impacts.
+  const coquina=s.stone==='coquina-rock';
+  const threshold=(coquina?300:1850)*s.length*s.thickness;
+  const ratio=energy/threshold;
+  if(ratio<.23)return;
+  s.cracking=(s.cracking??0)*Math.exp(-.48*(this.time-(s.struck??0)))+ratio;
+  s.struck=this.time;
+  if(s.cracking>=1)this.queue(s,n,energy);
+ }
+ rub(s,b,point,n,tangent,approach,load,surface){
+  const {props,sea,land,sim}=this.shore;
+  const speed=tangent.length(),inv=s.invMass+(b?.invMass??0);
+  if(approach>1.55){
+   const energy=.5*approach*approach/inv;
+   this.damage(s,n,energy);
+   if(b)this.damage(b,n.clone().negate(),energy);
+  }
+  if(speed<.045||load<.00001||(!s.held&&!b?.held&&speed<.6))return;
+  const mark=(body,normal,other,face)=>{
+   const key=face?.key??body.tile;
+   if(key==null)return;
+   const tile=props._loadTile(key,land,sim.sandTerrain);
+   const g=tile.groups[face?.id??body.groupId];
+   if(!g)return;
+   const i=face?.i??g.indices[0],e=tile.ellipsoids[i];
+   const p=face?.local??localDirection(e,normal.clone().applyQuaternion(new Quaternion().copy(body.rotation).invert()));
+   const width=clamp(.0021/Math.hypot(e.ax,e.ay,e.az),.006,.092);
+   this.marks.draw(props,key,g,i,e,p,other,this.time,width,clamp(.42+load*inv,.45,.92));
+  };
+  mark(s,n,b?.id??surface.key+':'+surface.id);
+  mark(b,n.clone().negate(),s.id,surface);
+  // Hard mineral contact can flash briefly. Suppress flashes in water,
+  // for limestone against limestone and for ordinary low-energy rolling.
+  if(speed<.85||speed*load*inv<.07||this.time<Math.max(s.nextFlash??0,b?.nextFlash??0)||
+    (s.stone==='coquina-rock'&&(!b||b.stone==='coquina-rock'))||
+    sea.height(point.x,point.z)>=point.y-.006)return;
+  s.nextFlash=this.time+.075;
+  if(b)b.nextFlash=s.nextFlash;
+  const rand=()=>((this.seed=Math.imul(1664525,this.seed)+1013904223>>>0)/4294967296);
+  for(let i=0;i<4&&this.flashes.length<48;i++){
+   const v=tangent.clone().multiplyScalar((.23+rand()*.85)/speed);
+   v.add(new Vector3(rand()-.5,rand()*.74,rand()-.5)).addScaledVector(n,-.21*rand());
+   this.flashes.push({time:this.time,p:point.clone(),v});
+  }
+ }
+ solve(){
+  for(let k=0;k<this.near.length;k+=2){
+   const s=this.near[k],shelf=this.near[k+1],p=center(s);
+   let best=0,hit;
+   for(const lobe of shelf.lobes){
+    const {i,origin,axes,radii,bound}=lobe;
+    if(p.distanceToSquared(origin)>(bound+Math.max(s.radius,.5*s.thickness))**2)continue;
+    const d=p.clone().sub(origin),n=new Vector3(),local=new Vector3();
+    let r2=0;
+    for(let j=0;j<3;j++){
+     const a=axes[j],r=radii[j]+Math.hypot(s.radius*a.x,.5*s.thickness*a.y,s.radius*a.z);
+     const u=d.dot(a)/r;
+     r2+=u*u;local.setComponent(j,u);n.addScaledVector(a,u/r);
+    }
+    if(r2>=1||r2<1.e-12)continue;
+    const depth=(1-Math.sqrt(r2))*Math.sqrt(r2)/n.length();
+    if(depth<=best)continue;
+    best=depth;local.normalize();
+    const point=origin.clone();
+    for(let j=0;j<3;j++)point.addScaledVector(axes[j],radii[j]*local.getComponent(j));
+    hit={lobe,n:n.normalize(),point,face:{key:shelf.key,id:shelf.id,i,local}};
+   }
+   if(!hit)continue;
+   const {n,point,face}=hit,v=velocity(s),approach=-v.dot(n),tangent=v.clone().addScaledVector(n,approach);
+   const j=Math.max(0,approach)*(s.held?1:1.16);
+   if(approach>2.2&&hit.lobe.inclusion){
+    const energy=.5*approach**2/s.invMass;
+    if(energy>1.5+320*hit.lobe.bound**2&&!this.chips.has(shelf))
+     this.chips.set(shelf,{lobe:hit.lobe,energy,n});
+   }
+   if(approach>0||s.held)this.rub(s,null,point,n.clone().negate(),tangent,approach,(j+Math.min(.2,best/this.dt))/s.invMass,face);
+   v.addScaledVector(n,j).addScaledVector(tangent,-Math.min(.8,.34*j/(tangent.length()||1)));
+   s.vx=v.x;s.vy=v.y;s.vz=v.z;
+   s.px+=best*n.x;s.pz+=best*n.z;
+   if(s.held)s.floor+=best*n.y;else s.lift=Math.max(0,s.lift+best*n.y);
+  }
+ }
+ finish(){
+  for(const [s,{normal,energy}] of this.breaks)splitStone(this.shore,s,normal,energy);
+  this.breaks.clear();
+  for(const [shelf,{lobe,energy,n}] of this.chips)chipShelf(this.shore,shelf,lobe,energy,n);
+  this.chips.clear();
+ }
+}

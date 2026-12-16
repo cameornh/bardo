@@ -3,6 +3,7 @@ import {weatherGrains,supportLoads,solidBed} from './structure.js';
 import {releasedSculpt} from './handling-memory.js';
 import {advanceSculpts} from './release-response.js';
 import {struggle} from './struggle.js';
+import {RockContacts} from './rock-contact.js';
 import {RollingStones} from './stones.js';
 import {TimberSwash} from './timber-swash.js';
 import {StrandBed} from './strand-bed.js';
@@ -47,6 +48,7 @@ export class ShoreCoupling{
   this.stones=this.sea.stones=new RollingStones(this.sea,this.pools.ground,x,z);
   this.stones.motion.props=this.props;
   if(this.props?._loadTile){
+   this.stones.motion.rocks=new RockContacts(this);
    this.strandBed=new StrandBed(this.sim,this.props,perchSurface);
    this.timber=this.stones.motion.timber=new TimberSwash(this);
   }
@@ -61,7 +63,8 @@ export class ShoreCoupling{
     const tile=coastalPropsForTile(this.land,i,j,this.props?.crownsForTile,this.props?.view?.spectralOptics,true);
     for(const g of tile.groups){
      if(!g.indices.length)continue;
-     if(g.timber)this.timber?.track(i+','+j,g);
+     if(g.outcrop)this.stones.motion.rocks?.shelf(i+','+j,tile,g);
+     else if(g.timber)this.timber?.track(i+','+j,g);
      else if(g.grain&&!g.wrackSector)this.stones.track(g,i+','+j);
     }
    }
@@ -120,6 +123,7 @@ export class ShoreCoupling{
  }
  dispose(){
   this.releaseAnimals();
+  for(const row of this.stones?.motion.rocks?.marks.rows??[])delete row.e.scratch;
   if(this.sea.parkedHand===this.sim.beachHands?.parked)delete this.sea.parkedHand;
   if(this.sea.stones===this.stones)delete this.sea.stones;
   if(this.sea.pools===this.pools){

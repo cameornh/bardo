@@ -135,5 +135,7 @@
 
 ## 2026-12-16
 
+- [Olivier St-laurent, The Most Realistic Game, 4:11](https://www.youtube.com/watch?v=pRxf0iEnzio&t=251s) · Thin, persistent pale scratch strokes on the rock under a smaller stone. Visual reference for [rock contact](SHORELINE.md#breakable-stones). The fracture thresholds and contact model are local approximations.
+
 - [Florida State Parks, Geology of the Coquina Rocks](https://www.floridastateparks.org/learn/geology-coquina-rocks) · Exposure and burial of cemented shell beds along the Atlantic coast · Chat
 - [USGS, Geologic setting of the northwestern Florida coast](https://pubs.usgs.gov/of/2004/1217/setting.html) · Sandy barrier coast as the regional baseline for Shell Island · Chat

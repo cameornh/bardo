@@ -94,7 +94,11 @@ function accelerate(s,dt,sea,props){
 
 // Normal restitution plus a friction impulse at the contact patch. Inverse
 // inertia of the rounded collision envelope is 5 / (2 m r²).
-function collide(a,b){
+function collide(a,b,rocks){
+ if(a.held&&b.held){
+  // Pieces captured by one grab share a rigid pose.
+  for(const h of a.carrier.handles??[])for(const v of b.carrier.handles??[])if(v.grip===h.grip)return;
+ }
  const dx=b.px-a.px,dz=b.pz-a.pz,r=a.radius+b.radius;
  if(dx*dx+dz*dz>=r*r)return;
  const dy=b.floor+b.lift+.5*b.thickness-a.floor-a.lift-.5*a.thickness;
@@ -102,22 +106,31 @@ function collide(a,b){
  if(Math.abs(dy)>=height)return;
  // Oblique and overhead impacts use the normal of the expanded ellipsoid.
  // Seated pieces move tangentially to the bed rather than sinking under it.
- const air=a.lift>0||b.lift>0;
+ const air=a.lift>0||b.lift>0||a.held||b.held;
  const d2=dx*dx+dz*dz+(dy*r/height)**2;
  if(d2>=r*r)return;
  const y=air?dy*(r/height)**2:0;
  const n=Math.hypot(dx,y,dz),nx=n?dx/n:1,ny=n?y/n:0,nz=n?dz/n:0;
- const wA=a.lift||ny<0?a.invMass:0,wB=b.lift||ny>0?b.invMass:0;
+ const wA=a.held||a.lift||ny<0?a.invMass:0,wB=b.held||b.lift||ny>0?b.invMass:0;
  const inv=a.invMass+b.invMass;
  const denom=inv*(nx*nx+nz*nz)+(wA+wB)*ny*ny;
  const overlap=n?(r*r-d2)/(Math.sqrt(n*n+(r*r-d2)*(1+ny*ny*((r/height)**2-1)))+n):r;
  const separation=overlap/denom;
  a.px-=nx*separation*a.invMass;a.pz-=nz*separation*a.invMass;
  b.px+=nx*separation*b.invMass;b.pz+=nz*separation*b.invMass;
- a.lift=Math.max(0,a.lift-ny*separation*wA);
- b.lift=Math.max(0,b.lift+ny*separation*wB);
+ if(a.held)a.floor-=ny*separation*wA;else a.lift=Math.max(0,a.lift-ny*separation*wA);
+ if(b.held)b.floor+=ny*separation*wB;else b.lift=Math.max(0,b.lift+ny*separation*wB);
  a.awake=b.awake=true;
  const approach=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny+(a.vz-b.vz)*nz;
+ if(rocks&&a.stone&&b.stone&&(approach>.15||a.held||b.held)){
+  const normal=new Vector3(nx,ny,nz);
+  const tangent=new Vector3(a.vx-b.vx,a.vy-b.vy,a.vz-b.vz).addScaledVector(normal,-approach);
+  const spin=new Vector3(a.wx*a.radius+b.wx*b.radius,a.wy*a.radius+b.wy*b.radius,a.wz*a.radius+b.wz*b.radius);
+  tangent.add(spin.cross(normal));
+  const t=a.radius/r;
+  const point=new Vector3(a.px+(b.px-a.px)*t,a.floor+a.lift+.5*a.thickness+dy*a.thickness/(2*height),a.pz+(b.pz-a.pz)*t);
+  rocks.rub(a,b,point,normal,tangent,approach,(Math.max(0,approach)+Math.min(.2,overlap/rocks.dt))/denom);
+ }
  if(approach<=0)return;
  const j=1.16*approach/denom;
  const slip=(a.vz-b.vz)*nx-(a.vx-b.vx)*nz-a.wy*a.radius-b.wy*b.radius;
@@ -141,11 +154,14 @@ export class SwashBodies{
   this.held=[];this.bins=new Map();this.bodies=[];this.pairs=[];this.revision=0;
  }
  advance(local,sea,bed,dt,changed){
-  const {bodies,bins,pairs,props}=this;
+  const {bodies,bins,pairs,props,rocks}=this;
+  rocks?.begin(dt);
   bodies.length=pairs.length=this.held.length=0;bins.clear();
   let steps=1,active=0,restRadius=0,maxSweep=0;
   for(const s of local.values()){
-   if(s.held){
+   const heldRock=s.held&&s.stone&&rocks&&s.carrier;
+   if(heldRock)rocks.prepare(s,dt);
+   else if(s.held){
     if(this.timber&&s.carrier){
      const st=s.carrier,p=st.swashHeld;
      s.px=st.g.x+st.dx+(p?.dx??0);s.pz=st.g.z+st.dz+(p?.dz??0);
@@ -155,14 +171,14 @@ export class SwashBodies{
     }
     continue;
    }
-   if(changed||s.i==null){
+   if(!heldRock&&(changed||s.i==null)){
     const prev=s.i==null?undefined:s.floor;
     ground(s,bed,true);
     // Lowering the sand removes support. Preserve altitude until gravity
     // closes the gap, ignoring sub-millimetre changes from wind ripples.
     if(prev!=null&&(s.lift>0||prev-s.floor>.001))s.lift=Math.max(0,s.lift+prev-s.floor);
    }
-   s.awake=accelerate(s,dt,sea,props);
+   if(!heldRock)s.awake=accelerate(s,dt,sea,props);
    s.paired=false;s.order=bodies.length;bodies.push(s);
    const id=key(Math.floor(s.px/bucket),Math.floor(s.pz/bucket));
    s.next=bins.get(id);bins.set(id,s);
@@ -173,6 +189,7 @@ export class SwashBodies{
   this.active=active;
   if(this.timber)steps=this.timber.candidates(this.held.length?bodies.concat(this.held):bodies,dt,bins,bucket,this.held.length?Infinity:maxSweep);
   if(!active&&!this.timber?.pairs.length)return;
+  if(rocks)steps=rocks.candidates(bodies,steps,bins,bucket,maxSweep);
   // One swept broad phase per water tick. Only close pairs need substeps.
   for(const s of bodies){
    if(!s.awake)continue;
@@ -193,6 +210,7 @@ export class SwashBodies{
     if(!s.awake||step&&!s.paired)continue;
     const interval=s.paired?sub:dt;
     s.px+=interval*s.vx;s.pz+=interval*s.vz;
+    if(s.held){s.floor+=interval*s.vy;continue;}
     if(s.lift>0||s.vy){
      s.lift+=interval*s.vy;
      if(s.lift<=0){
@@ -201,11 +219,13 @@ export class SwashBodies{
      }
     }
    }
-   for(let k=0;k<pairs.length;k+=2)collide(pairs[k],pairs[k+1]);
+   for(let k=0;k<pairs.length;k+=2)collide(pairs[k],pairs[k+1],rocks);
+   rocks?.solve();
    this.timber?.solve((step+1)/steps,dt);
   }
   for(const s of bodies){
    if(!s.awake)continue;
+   if(s.held){rocks.project(s);continue;}
    const prev=s.floor;
    ground(s,bed,false);
    if(s.lift>0||prev-s.floor>Math.max(.01,.45*dt*s.speed))s.lift=Math.max(0,s.lift+prev-s.floor);
@@ -223,5 +243,6 @@ export class SwashBodies{
     s.indexX=s.px;s.indexZ=s.pz;this.revision++;
    }
   }
+  rocks?.finish();
  }
 }

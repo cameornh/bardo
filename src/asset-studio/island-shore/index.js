@@ -1,3 +1,4 @@
+import {RockView} from './rock-view.js';
 import {PoolView,coupleMaterial,coupleLight} from './pool-view.js';
 import {ShoreCoupling,refreshStormRoots} from './coupling.js';
 import {solidBed} from './structure.js';
@@ -27,7 +28,8 @@ export class IslandShore{
   this.view=view;this.markStones=markStones;this.updateMounds=updateMounds;this.grains=new HeldGrains(view);this.patch=new EditPatch();
   this.film=createFilm(view.renderer,cpu);
   this.bands=new SurfBands();
-  this.uniforms={surfBands:{value:this.bands.texture},runupField:{value:null},runupCenter:{value:new Vector2()},
+  this.rocks=new RockView(view);
+  this.uniforms={stoneStrokes:{value:this.rocks.texture},surfBands:{value:this.bands.texture},runupField:{value:null},runupCenter:{value:new Vector2()},
    shoreMinerals:{value:makeTexture()},shoreAmount:{value:1}};
   this.local=new PoolView(this.uniforms,view.renderer);
   this.attached=new WeakSet();
@@ -87,6 +89,7 @@ export class IslandShore{
   const {garden,sea,oceanView,sand,activePhysics}=this.view;
   this.locate(garden.land,sea.seaLevel);
   this.bands.update(oceanView.bands);
+  this.rocks.update(sea.stones?.motion?.rocks);
   this.local.update(sea.pools,this.view.camera.position);
   // Recenter the high-resolution spray/film history on a new disturbance.
   // Finite pools, erosion and wet deposits persist in world space.
@@ -129,6 +132,6 @@ export class IslandShore{
   this.tick=tick;this.sea=sea;
  }
  dispose(){
-  this.warmSand?.dispose();this.local?.tex.dispose();this.grains.update(null);this.film.dispose();this.bands.texture.dispose();this.uniforms.shoreMinerals.value.dispose();
+  this.rocks.dispose();this.warmSand?.dispose();this.local?.tex.dispose();this.grains.update(null);this.film.dispose();this.bands.texture.dispose();this.uniforms.shoreMinerals.value.dispose();
  }
 }
