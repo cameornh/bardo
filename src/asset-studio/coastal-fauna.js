@@ -1,5 +1,7 @@
 import {drawCoastalFish,fishProfiles} from './fish-form.js';
 import {fishGLSL,fishUniforms} from './fish-skin.js';
+import {beachBirds,drawBeachBird} from './beach-birds.js';
+import {beachBirdGLSL} from './beach-bird-skin.js';
 import {drawTerrapin} from './terrapin.js';
 import {terrapinGLSL} from './terrapin-skin.js';
 import {drawCoquina,coquinaGLSL} from './coquina.js';
@@ -2684,7 +2686,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const sourceDistance=focalPixels?dist*150/(focalPixels*size):dist/detailDistance;
   if(rawA.fishSpine)resolveFishSpine(rawA.fishSpine);
   drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact,dimensions,calls);
-  if(sim.joinAnimals&&sourceDistance<3.8&&!out[first]?.coquina&&!out[first]?.fish&&!out[first]?.terrapin)connectPose(out,first,dimensions.len);
+  if(sim.joinAnimals&&sourceDistance<3.8&&!out[first]?.coquina&&!out[first]?.fish&&!out[first]?.terrapin&&!out[first]?.bird)connectPose(out,first,dimensions.len);
   let position=a;
   if(interpolate){
    const x=(rawA.prevSimX-a.x)*lag,y=(rawA.prevSimY-a.y)*lag,z=(rawA.prevSimZ-a.z)*lag;
@@ -2929,8 +2931,12 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
 
   if (shorebirdForms[a.speciesId]) {
    const firstLobe=out.length;
-   renderShorebird(a,out,birdPrimitives,dens,detailFull,detailMid,featherDetail,dimensions,calls?.gape(a));
-   joinBodySkin(out,firstLobe,a,true,true,dimensions);
+   if(sim.shapedBeachBirds&&beachBirds[a.speciesId]){
+    drawBeachBird(a,out,pushEllipsoid,dens,dist,dimensions,sim.land?.climate?.dayOfYear,calls?.gape(a));
+   }else{
+    renderShorebird(a,out,birdPrimitives,dens,detailFull,detailMid,featherDetail,dimensions,calls?.gape(a));
+    joinBodySkin(out,firstLobe,a,true,true,dimensions);
+   }
    // Match the prop/terrain correction on the draw pose only. Feet and shadow
    // travel with the perch; camera-dependent ground LOD never enters the IK.
    if(!a.airborne&&a.state!=='afloat'&&groundContact?.land){
@@ -3245,6 +3251,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  const trunk=e.trunk;
  core[i4+3]=trunk?.width ?? 0;
  if(e.fish){core.set(e.fish.tag,i4);axis.set(e.fish.frame,i4);buffers.mate.set(e.fish.mate,i4);}
+ if(e.bird){core.set(e.bird.tag,i4);axis.set(e.bird.frame,i4);buffers.mate.set(e.bird.pose,i4);}
  if(e.terrapin)core.set(e.terrapin.tag,i4);
  if(e.coquina){core[i4]=e.coquina;core[i4+3]=-4;}
  if(e.nx !== undefined){
@@ -3291,6 +3298,7 @@ export class CoastalFaunaView {
   this.sim.alignNests=!!view.islandShore;
   this.sim.coquinaValves=!!view.islandShore;
   this.sim.shapedFish=!!view.islandShore;
+  this.sim.shapedBeachBirds=!!view.islandShore;
   this.sim.shapedTerrapin=!!view.islandShore;
   this.ellipsoids = [];
   this.hover = new WildlifeHover();
@@ -3452,7 +3460,7 @@ export class CoastalFaunaView {
    }
   `;
 
-  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL+terrapinGLSL:'') + `
+  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL+terrapinGLSL+beachBirdGLSL:'') + `
    float skinDistance(vec2 d,float width){
     float h=max(0.,1.-abs(d.x-d.y)/width);
     return min(d.x,d.y)-.25*width*h*h;
@@ -3541,7 +3549,8 @@ export class CoastalFaunaView {
       // this pixel so a close, foreshortened face meets both eye lenses.
       vec3 front=normalize(vec3(vBrushFront,vFlatBlend));
       vec3 ray=normalize(front*length(cameraPosition-vCenter)-vFlatN*vThick);
-      if(vCore.w == -8.)terrapinSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
+      if(vCore.w == -9.)beachBirdSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);
+      else if(vCore.w == -8.)terrapinSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -5.)fishBody(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal);
       else fishDetail(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal);
       formOffset=axes*(vBrush.xyz*(vFlatN+ray*dome));
@@ -3717,8 +3726,8 @@ export class CoastalFaunaView {
      vec2 off = vec2(a * vG.x, b * vG.x + minor * vG.y);
      float depth=cV.z;
      #ifdef ISLAND_FORMS
-      if(instCore.w == -8.){
-       // A terrapin's centre plane lies within the beach shadow bias.
+      if(instCore.w <= -8.){
+       // A small animal’s centre plane can lie within the beach shadow bias.
        // Cast from the sunward cap, including the depth slope of its
        // projected covariance on the bank.
        vec3 u=vec3(av.x,bv.x,cv.x)/a;

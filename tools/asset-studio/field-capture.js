@@ -1,3 +1,4 @@
+import {stepBipedIK} from '../../src/asset-studio/coastal-kinematics.js';
 import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 import {lookoutSeat,mountLookout,timberWalk,stepSketch} from '../../src/asset-studio/sketch-fauna/behavior.js';
 import {sketchById} from '../../src/asset-studio/sketch-fauna/residents.js';
@@ -109,11 +110,15 @@ export async function openField(){
  };
  function take(id){
   allowProps=sites.has(id)&&id!=='spionid';
+  const wader=id==='sanderling'||id==='wilsons-plover';
+  const light=land.climate;
+  // Winter plumage for the sanderling, nesting season for the plover.
+  if(id==='sanderling')land.setClimate({...light,dayOfYear:26},view.groundSurface);
   const bask=id==='diamondback-terrapin';
   const [sx,sz]=hammock.get(id)??worldAtShore(land,bask?17:14,3);
   const box=new Box3();
   const dir=new Vector3(.36,.46,1);
-  const margin=1.43;
+  const margin=wader?1.19:1.43;
   wildlife.agents=[];
   wildlife.sectorRecords=new Map();
   reeds.instances=[];reeds.placed=[];reeds.placedSet=new Set();reeds.signature=undefined;
@@ -166,6 +171,11 @@ export async function openField(){
    if(key==='callSites')y=bed+(a.perch||.007);
    if(['sand-gnat','kelp-fly','dragonlet'].includes(id))y=bed+.22;
    Object.assign(a,{x,y,z,bed,bedY:bed,homeX:x,homeZ:z,visibility:1,presence:1,present:true,adult:true,yaw:a.underTimber?a.yaw:timber?Math.PI:0,burrowX:undefined,airborne:false});
+   if(wader){
+    a.yaw=1.38;
+    a.y=bed+(id==='sanderling'?.046+a.height*.54:a.len*.18+.48*a.height);
+    a.state='walking';a.pitch=0;a.tucked=false;
+   }
    if(key)wildlife.sectorRecords.set('gulf:0',{[key]:[a]});
    else {
     wildlife._initAgentRig(a,land);wildlife.agents=[a];
@@ -179,8 +189,11 @@ export async function openField(){
       return subject;
      });
     }
-    // Photograph takeoff with the same escape controller and rig as the beach.
-    if(a.bipedRig){
+    if(wader){
+     stepBipedIK(a,1/60,land,0,0,0,false,false,0);
+     dir.set(id==='sanderling'?.224:.455,.247,1).applyAxisAngle(new Vector3(0,1,0),-a.yaw);
+    }else if(a.bipedRig){
+     // Photograph takeoff with the same escape controller and rig as the beach.
      startEscape(a,0);
      for(let i=0;i<17;i++){
       a.phase+=6.5/60;
@@ -264,17 +277,17 @@ export async function openField(){
   view.headlamp=!['floating-sargassum','live-sea-star','pen-shell','pen-nacre','ribbed-valve','petal-mite','pink-thread','sargassum-wrack','spionid'].includes(id);
   const intensity=view.headlampIntensity;
   // Low, raking daylight picks out the ridges on a basking shell.
-  const light=land.climate;
-  if(bask){
+  if(bask||wader){
    view.headlamp=false;
-   view.applyClimate({...light,solarHour:10.6,cloudCover:.03},view.groundSurface);
+   view.applyClimate({...land.climate,solarHour:wader?10.9:10.6,cloudCover:.03},view.groundSurface);
   }
   if(fishProfiles[id])view.headlampIntensity=id==='southern-flounder'?1.24:1.13;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
   if(id==='sand-dollar')view.headlampIntensity=1.35;
   if(id==='shell-calc'||id==='coquina-clam')view.headlampIntensity=1.1;
   draw.call(view);
-  if(bask)view.applyClimate(light,view.groundSurface);
+  if(id==='sanderling')land.setClimate(light,view.groundSurface);
+  if(bask||wader)view.applyClimate(light,view.groundSurface);
   // The swash can move a shell completely out of a macro frame.
   if(id==='sand-dollar'||id==='shell-calc'||id==='sea-star'||id==='ribbed-valve'||id==='sargassum-wrack'){
    const site=sites.get(id);

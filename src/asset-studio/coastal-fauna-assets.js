@@ -6,6 +6,7 @@ import {predators} from './coastal-predators.js';
 // Each fauna asset uses canonical multi-stamp SDF volumes + surface-projected Gaussian marks
 // so users can inspect, sculpt, paint, animate, and drop animals directly into Wind Garden.
 import {sculptShorebird,shorebirdForms} from './shorebird-form.js';
+import {beachBirds,sculptBeachBird} from './beach-birds.js';
 import {sculptBonnethead} from './bonnethead.js';
 import {Vector3} from 'three';
 import {material, part, stamp, LIMITS} from './model.js';
@@ -287,6 +288,8 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187, live=false) {
  } else if(speciesId==='diamondback-terrapin'){
   terrapinForm((f,y,s,l,w,h,color)=>addStamp('sphere','add',[s*.28,(.21+y)*.28,f*.28],
    [w*.28,h*.28,l*.28],color[0]>.42?'bird-slate':color[0]<.10?'fauna-eye-gloss':color[0]>.30?'mole-crab-shell':'fish-dorsum',.002));
+ } else if (live&&beachBirds[speciesId]) {
+  sculptBeachBird(speciesId,body,addStamp,mountMark,UP);
  } else if (shorebirdForms[speciesId]) {
   sculptShorebird(speciesId,body,addStamp,mountMark,UP);
  } else if (speciesId === 'atlantic-stingray') {
