@@ -1,5 +1,6 @@
 import {sculptFish,fishProfiles} from './fish-form.js';
 import {terrapinForm} from './barrier-residents.js';
+import {sculptTerrapin} from './terrapin.js';
 import {predators} from './coastal-predators.js';
 // Procedural Asset Studio sculpts for all 19 St. Andrews / Shell Island coastal animal species.
 // Each fauna asset uses canonical multi-stamp SDF volumes + surface-projected Gaussian marks
@@ -281,6 +282,8 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187, live=false) {
   for (const s of [-1, 0, 1]) {
    mountMark(body, `eye-${s === 0 ? 'c' : s > 0 ? 'r' : 'l'}`, [s * 0.056, 0.044, 0.115], [s * 0.28, 0.15, 0.94], UP, 0.022, 0.26, 0.02, 'scallop-mantle', 'dab');
   }
+ } else if(speciesId==='diamondback-terrapin'&&live){
+  sculptTerrapin(body,addStamp);
  } else if(speciesId==='diamondback-terrapin'){
   terrapinForm((f,y,s,l,w,h,color)=>addStamp('sphere','add',[s*.28,(.21+y)*.28,f*.28],
    [w*.28,h*.28,l*.28],color[0]>.42?'bird-slate':color[0]<.10?'fauna-eye-gloss':color[0]>.30?'mole-crab-shell':'fish-dorsum',.002));

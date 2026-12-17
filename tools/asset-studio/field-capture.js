@@ -109,7 +109,8 @@ export async function openField(){
  };
  function take(id){
   allowProps=sites.has(id)&&id!=='spionid';
-  const [sx,sz]=hammock.get(id)??worldAtShore(land,14,3);
+  const bask=id==='diamondback-terrapin';
+  const [sx,sz]=hammock.get(id)??worldAtShore(land,bask?17:14,3);
   const box=new Box3();
   const dir=new Vector3(.36,.46,1);
   const margin=1.43;
@@ -154,11 +155,12 @@ export async function openField(){
    }
    const medium=REGIONAL_FAUNA.find(s=>s.id===id)?.medium;
    const wet=sketchById.get(id)?.swims||['submerged','swale-water'].includes(medium)||['visitors','mackerel','squid'].includes(key);
-   const [x,z]=(a.onPerch||a.underTimber)&&timber?[a.x,a.z]:wet&&id!=='portuguese-man-o-war'?worldAtShore(land,-115,4):[sx,sz];
+   const [x,z]=(a.onPerch||a.underTimber)&&timber?[a.x,a.z]:wet&&!bask&&id!=='portuguese-man-o-war'?worldAtShore(land,-115,4):[sx,sz];
    const bed=land.height(x,z);
    const flat=['blue-crab','speckled-crab','bay-scallop','southern-flounder','atlantic-stingray'].includes(id);
    let y=(a.onPerch||a.underTimber)&&timber?a.y:bed+(a.height??.02)*(sketchById.has(id)?.5:.75);
-   if(wet&&!flat)y=id==='portuguese-man-o-war'?0:Math.max(bed+.35,-1.42);
+   if(wet&&!flat&&!bask)y=id==='portuguese-man-o-war'?0:Math.max(bed+.35,-1.42);
+   if(bask){a.state='basking';y=bed+.53*a.height;}
    if(id==='portuguese-man-o-war'){a.state='stranded';y=bed+.01;}
    if(key==='duneSites')y=bed+({bees:.14,spiders:.006,mice:.035,snakes:.017})[id];
    if(key==='callSites')y=bed+(a.perch||.007);
@@ -229,6 +231,7 @@ export async function openField(){
   if(id==='marsh-conehead')dir.x=-.58;
   if(id==='floating-sargassum'||id==='live-sea-star')dir.y=3;
   if(id==='coquina-clam')dir.set(.22,1.93,1);
+  if(id==='diamondback-terrapin')dir.set(.721,.65,1);
   if(id==='live-sand-dollar'||id==='sand-dollar'||id==='shell-calc'){
    const a=sites.get(id).viewAngle;
    dir.set(Math.cos(a),id==='sand-dollar'?4.8:id==='shell-calc'?2.42:3.8,Math.sin(a));
@@ -260,11 +263,18 @@ export async function openField(){
   camera.updateMatrixWorld(true);
   view.headlamp=!['floating-sargassum','live-sea-star','pen-shell','pen-nacre','ribbed-valve','petal-mite','pink-thread','sargassum-wrack','spionid'].includes(id);
   const intensity=view.headlampIntensity;
+  // Low, raking daylight picks out the ridges on a basking shell.
+  const light=land.climate;
+  if(bask){
+   view.headlamp=false;
+   view.applyClimate({...light,solarHour:10.6,cloudCover:.03},view.groundSurface);
+  }
   if(fishProfiles[id])view.headlampIntensity=id==='southern-flounder'?1.24:1.13;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
   if(id==='sand-dollar')view.headlampIntensity=1.35;
   if(id==='shell-calc'||id==='coquina-clam')view.headlampIntensity=1.1;
   draw.call(view);
+  if(bask)view.applyClimate(light,view.groundSurface);
   // The swash can move a shell completely out of a macro frame.
   if(id==='sand-dollar'||id==='shell-calc'||id==='sea-star'||id==='ribbed-valve'||id==='sargassum-wrack'){
    const site=sites.get(id);

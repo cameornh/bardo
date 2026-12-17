@@ -517,7 +517,7 @@ const inventory=[
   "id": "diamondback-terrapin",
   "name": "Diamondback terrapin",
   "latin": "Malaclemys terrapin",
-  "note": "Estuarine turtle. Scrambles on land or dives in water. A recent scare increases the distance at which it retreats."
+  "note": "Look for nested rings on each shell plate, a knobby ridge down the back and a spotted neck. Paddles through brackish shallows and climbs onto sandy banks to bask. Scrambles on land or dives in water. A recent scare increases the distance at which it retreats."
  },
  {
   "status": "Beach",
