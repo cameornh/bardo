@@ -1,4 +1,5 @@
 import {drawSmallBed} from './coastal-small-bed.js';
+import {recordBedAbsence} from './coastal-bed-travel.js';
 import {seedBedAnimals,moveBedResident,recycleBedAnimal} from './coastal-bed-animals.js';
 import {drawCoastalFish,fishProfiles} from './fish-form.js';
 import {fishGLSL,fishUniforms} from './fish-skin.js';
@@ -648,6 +649,7 @@ export class CoastalFaunaSim {
 
  restorePopulation(state,land,ecology) {
   this.beforeWorldEdit?.('restore');
+  const previousLand=this.land;
   if(state.seed!==land.seed) throw new Error('Population belongs to a different island');
   land.setClimate(state.climate);
   this.seed=state.seed;
@@ -660,6 +662,15 @@ export class CoastalFaunaSim {
   this.carcasses=structuredClone(state.carcasses??[]);
   this.hiddenRemains=structuredClone(state.hiddenRemains??[]);
   this.archive=new Map([...state.archive,...state.active]);
+  // Legacy saves also stored a full pose in each inactive sector. We do
+  // not know when it left the active set, so start its travel clock now.
+  if(this.smallBedWildlife)for(const [key,entry] of state.archive){
+   if(!entry.bedResidents||entry.bedAwaySince!=null)continue;
+   const saved=structuredClone(entry);
+   const terrain=previousLand?._baseLandForSand===land?previousLand:land;
+   recordBedAbsence(saved,terrain,state.swaleLevel??swaleWater(this),this.time);
+   this.archive.set(key,saved);
+  }
   this.racerunnerColonies=new Map(structuredClone(state.racerunnerColonies??[]));
   this.beetleColonies=new Map(structuredClone(state.beetleColonies??[]));
   this.dragonletColonies=new Map(structuredClone(state.dragonletColonies??[]));
@@ -1143,7 +1154,11 @@ export class CoastalFaunaSim {
    if(this.smallBedWildlife)seedBedAnimals(land,this.sectorRecords.get(secKey),
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+28797)),pushAgent,this.ecology,secKey);
    this.sectorRecords.get(secKey).creation={traits:rng.cursor,sex:crabSex.cursor,exchange:exchangeRng.cursor,seaLevel,editedBed:!!land._sandTerrainRef};
-   openSector(this,secKey,habitat,pushAgent,exchangeRng);
+   // Sampling a return must not consume recruitment or trait randomness.
+   const epoch=Math.floor(Math.max(this.time,this.bioHours/.08)/30);
+   const bedRandom=this.smallBedWildlife&&this.archive.has(secKey)?
+    makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+90211+epoch)):null;
+   openSector(this,secKey,habitat,pushAgent,exchangeRng,bedRandom);
   };
   const lizardSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8231));
   const beetleSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8219));

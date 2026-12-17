@@ -693,7 +693,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     if(!vp && ['coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key)){
      const [x,,z]=(key==='diamondback-terrapin'?land.regionalView('lagoon'):views.beach).target;
      sim.beforeWorldEdit?.('survey');
-     sim.ensureSectorsAround(x,z,land);
+     sim.ensureSectorsAround(x,z,sim.smallBedWildlife?(sim.land??land):land);
      vp=smallWildlifeView(sim,land,key,{x,z},groundContact,nextShellForm);
     }
     if(vp?.shellForm!=null)nextShellForm=(vp.shellForm+1)%4;

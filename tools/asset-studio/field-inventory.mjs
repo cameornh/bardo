@@ -121,13 +121,13 @@ group('Shore finds','Remains','Seagrass & seabed',[
 
 const bedNotes={
  bedDiatoms:'Light and dissolved nutrients feed this ochre film. Waves scour it and brittle stars collect some of the material.',
- sandAmphipods:'Broad hind limbs paddle in the sand. These amphipods filter suspended phytoplankton and are prey for ribbon worms.',
- grassCeriths:'Look for a pointed, ribbed shell beside seagrass. These small grazers remove algae growing on the blades.',
- brittleStars:'Five jointed arms curl over the sand. The population eats organic particles and grazes the diatom film.',
- ribbonWorms:'A narrow, copper-striped hunter that follows nearby sand amphipods and strikes within reach.',
- ghostShrimp:'Look for unequal claws and a translucent fan tail. Feeding on organic sand and irrigating burrows increases local oxygen demand.',
- clamWorms:'Paired paddles move in waves down a segmented red-brown body as this worm searches for food in the sediment.',
- grassIsopods:'A flattened, olive grazer with seven pairs of walking legs. It settles in seagrass and browses the film on the blades.'
+ sandAmphipods:'Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Ribbon worms hunt them.',
+ grassCeriths:'A small grazer with a pointed, ribbed shell. Watch closely beside seagrass blades. It covers only a few millimetres in several seconds.',
+ brittleStars:'Five jointed arms curl over the bottom as this slow crawler collects organic particles and grazes the diatom film.',
+ ribbonWorms:'Follow the copper stripe to see this hunter turn toward a nearby sand amphipod. It has to get close enough to strike.',
+ ghostShrimp:'Unequal claws and a translucent fan tail distinguish this shrimp. Look for it on open sand or watch how a sand rim confines it in a shallow pool.',
+ clamWorms:'Paired paddles move in waves down the red-brown body as it searches the sediment. Watch it turn back at the edge of the water.',
+ grassIsopods:'This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts.'
 };
 for(const s of smallBed)add(s.aggregate?'Aggregate':'Beach',s.aggregate?'Plants & algae':'Animals',
  'Seagrass & seabed',s.id,s.name,s.scientific,bedNotes[s.pool]+' Look under Microhabitats in the transect menu.');

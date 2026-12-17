@@ -1,5 +1,6 @@
 import {bedAnimals,bedById} from './coastal-bed-stocks.js';
 import {changeFood,FAUNA_SECTOR_M} from './coastal-food.js';
+import {bedPassable} from './coastal-bed-travel.js';
 import {advanceAlarm} from './island-shore/release-response.js';
 
 const {hypot,cos,sin,atan2,min,max}=Math;
@@ -129,8 +130,13 @@ export function stepBedAnimal(a,dt,ctx){
  const speed=s.speed*pace*(a.ashore?.24:1)*(a.feedTimer>1.4&&!startled?.14:1);
  a.gait+=dt*(.65+speed/a.len*6);
  a.vx=speed*cos(a.yaw);a.vz=speed*sin(a.yaw);
- a.x+=a.vx*dt;a.z+=a.vz*dt;
- a.bedY=land.height(a.x,a.z);
+ const x=a.x+a.vx*dt,z=a.z+a.vz*dt,next=land.height(x,z);
+ if(bedPassable(floor,next,speed*dt,water-clearance)){
+  a.x=x;a.z=z;a.bedY=next;
+ }else{
+  a.vx=a.vz=0;a.bedY=floor;
+  a.bearing=a.yaw+Math.PI;a.stateTimer=1.2;
+ }
  a.y=a.bedY+clearance;
  a.state=a.stateLabel=startled?'escaping':a.ashore?'seeking water':prey?'tracking prey':'foraging';
  if(!startled&&!a.ashore&&a.feedTimer<=0&&a.satiation<=.72){

@@ -1,4 +1,5 @@
 import {canSettle} from './coastal-bed-animals.js';
+import {recordBedAbsence,returnBedPose} from './coastal-bed-travel.js';
 import {bedById} from './coastal-bed-stocks.js';
 import {shelterHopper} from './coastal-hoppers.js';
 import {cycleDuneBroods} from './coastal-dune-broods.js';
@@ -97,6 +98,7 @@ export function rememberSector(sim, key) {
 
 export function archiveSector(sim,key) {
  const saved=rememberSector(sim,key);
+ recordBedAbsence(saved,sim.land,swaleWater(sim),sim.time);
  const rec=sim.sectorRecords.get(key);
  for(const [guild,{id,ledger}] of Object.entries(colonies)){
   const sites=rec.habitat?.get(id),records=sim[ledger];
@@ -136,10 +138,17 @@ export function archiveSector(sim,key) {
   }
  }
  sim.archive.set(key,saved);
- if (sim.archive.size>64) sim.archive.delete(sim.archive.keys().next().value);
+ if(sim.archive.size>64){
+  // Prefer to forget freely mixed sectors before a player-made enclosure.
+  let oldest=sim.archive.keys().next().value;
+  if(sim.smallBedWildlife)for(const [name,entry] of sim.archive){
+   if(!entry.rows.some(row=>row[24]?.pocket)){oldest=name;break;}
+  }
+  sim.archive.delete(oldest);
+ }
 }
 
-export function openSector(sim,key,habitat,create,random) {
+export function openSector(sim,key,habitat,create,random,bedRandom) {
  const rec=sim.sectorRecords.get(key);
  rec.habitat=habitat;
  rec.create=create;
@@ -186,6 +195,9 @@ export function openSector(sim,key,habitat,create,random) {
  sim.archive.delete(key);
  random.restore(saved.randomState);
  const elapsed=Math.max(0,sim.bioHours-saved.hour);
+ // A calendar jump can advance ecology at zero physics dt. Convert that
+ // interval at the beach's 0.08 ecological hours per movement second.
+ const awaySeconds=saved.bedAwaySince==null?null:Math.max(sim.time-saved.bedAwaySince,elapsed/.08);
  // Pre-resident saves have no identities to restore for this cohort.
  sim.agents=sim.agents.filter(a=>a.sectorKey!==key||(a.bedAnimal&&!saved.bedResidents));
  rec.nurseries=[];
@@ -196,12 +208,15 @@ export function openSector(sim,key,habitat,create,random) {
   const sites=habitat.get(id);
   // A migrant can outlive the meadow or settle on an unsurveyed shore.
   // Restore the individual without making its destination a nursery.
-  if(row[24]&&sim.smallBedWildlife&&bedById.has(id)){
+  if(saved.bedResidents&&sim.smallBedWildlife&&bedById.has(id)){
    if(age+elapsed>=maxAge)continue;
    const s=bedById.get(id);
+   const pose=awaySeconds==null?row[24]:returnBedPose(sim.land,rec.seagrass,s,row[24]?.pocket,
+    swaleWater(sim),.5*height*sizeScale,awaySeconds,bedRandom);
+   if(!pose)continue;
    const a=create({speciesId:id,commonName:s.name,scientific:s.scientific,guild:s.pool,bedAnimal:true,
-    skipNursery:true,slot,len,width,height,wingSpan,rank,age:age+elapsed,maxAge,lifeStage,growth,...row[24]},true);
-   Object.assign(a,{energy,satiation,sizeScale,...row[24]});
+    skipNursery:true,slot,len,width,height,wingSpan,rank,age:age+elapsed,maxAge,lifeStage,growth,...pose},true);
+   Object.assign(a,{energy,satiation,sizeScale,...pose});
    if(row[23]?.until>sim.time)a.handMemory={...row[23]};
    continue;
   }

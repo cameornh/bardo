@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Vector3} from 'three';
 import {Wetland} from '../src/asset-studio/wetland.js';
-import {CoastalFaunaSim,CoastalFaunaView,collectFaunaEllipsoids,worldAtShore} from '../src/asset-studio/coastal-fauna.js';
+import {CoastalFaunaSim,CoastalFaunaView,collectFaunaEllipsoids,worldAtShore,resolveEffectiveLand} from '../src/asset-studio/coastal-fauna.js';
 import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
-import {exchange} from '../src/asset-studio/coastal-population.js';
+import {openBottom,samplePocket} from '../src/asset-studio/coastal-bed-travel.js';
+import {stepBedAnimal} from '../src/asset-studio/coastal-bed-animals.js';
+import {archiveSector,exchange} from '../src/asset-studio/coastal-population.js';
 import {bedAnimals,bedById} from '../src/asset-studio/coastal-bed-stocks.js';
 import {DecisionWorld} from '../src/asset-studio/wildlife-decisions.js';
 import {habitatInput} from '../src/asset-studio/wildlife-habitat.js';
@@ -61,6 +63,15 @@ test('seabed transects resolve mobile residents, independent of camera, detail a
   assert.ok(a&&Math.hypot(a.x-x,a.z-z)>1e-6,id);
  }
  assert.ok(Math.abs(eco.marineBalance())<1e-9);
+ // Both solvers must reconstruct the same animals from the compact census.
+ for(const [i,along] of [864,12].entries()){
+  const [x,z]=worldAtShore(land,-12,along);
+  eco.advanceRealSeconds(.05,land.climate,wind);
+  sim.ensureSectorsAround(x,z,land);
+  sim.step(.05,land,wind,null,eco);
+  worker.step({...input,stream:{x,z},dt:.05,tick:11+i});
+  assert.deepEqual(pose(sim),pose(worker.root.sim));
+ }
 });
 
 test('each seabed animal travels with the live hand, resists, drops and escapes on the edited floor',()=>{
@@ -111,8 +122,29 @@ test('a crossing changes home sector and survives save, travel and return withou
  const [farX,farZ]=worldAtShore(land,-12,864);
  sim.ensureSectorsAround(farX,farZ,land);
  assert.ok(residents(sim).some(b=>b.sectorIdx===18));
- sim.ensureSectorsAround(x,z,land);
- assert.deepEqual(pose(sim).filter(row=>['gulf:0','gulf:1'].includes(row[1])).sort(),before);
+ const away=JSON.parse(JSON.stringify(sim.populationSnapshot()));
+ const archived=away.archive.flatMap(([,v])=>v.rows.filter(r=>bedById.has(r[0])));
+ assert.equal(archived.length,before.length);
+ assert.ok(archived.every(row=>row.length===17));
+ const home=()=>{
+  sim.ensureSectorsAround(x,z,land);
+  return pose(sim).filter(row=>['gulf:0','gulf:1'].includes(row[1])).sort();
+ };
+ const roster=rows=>rows.map(([id,key,,,,,,food])=>[id,key,food]).sort();
+ const after=home();
+ assert.notDeepEqual(after,before);
+ assert.deepEqual(roster(after),roster(before));
+ for(const [,key,u,y,v] of after){
+  assert.equal('gulf:'+Math.floor((u*ALONG_DIR_X+v*ALONG_DIR_Z)/48),key);
+  assert.ok(y<0&&y>land.height(u,v));
+ }
+ sim.restorePopulation(away,land,eco);
+ assert.deepEqual(home(),after);
+ sim.restorePopulation(away,land,eco);
+ sim.time+=180;
+ const later=home();
+ assert.notDeepEqual(later,after);
+ assert.deepEqual(roster(later),roster(after));
 });
 
 test('hunters take real prey once, leave held animals alone and respect local tissue budgets',()=>{
@@ -159,4 +191,102 @@ test('old saves gain the residents once, depleted and bare habitat do not create
  eco.cycles.seagrassHealth=.8;
  recruit();recruit();
  assert.deepEqual(far().map(a=>a.speciesId).sort(),ids);
+});
+
+test('a sand rim keeps one resident local across streaming, save and replay, including legacy saves',()=>{
+ const {sim,land,eco}=beach();
+ const a=residents(sim).find(a=>a.speciesId==='ghost-shrimp'),{x,z}=a;
+ a.handMemory={until:35,retry:2,close:false};
+ const old=sim.populationSnapshot().active[0][1];
+ const [u,v]=worldAtShore(land,-12,864);
+ const dist=(i,j)=>Math.hypot(i-x,j-z);
+ const st={version:1,offset(i,j){
+  const d=dist(i,j);
+  return d>.30&&d<.46?3:0;
+ }};
+ const edited=resolveEffectiveLand(land,{sandTerrain:st});
+ sim.ensureSectorsAround(u,v,edited);
+ const away=JSON.parse(JSON.stringify(sim.populationSnapshot()));
+ const record=away.archive.find(([k])=>k==='gulf:0');
+ const held=record[1].rows.find(row=>row[0]===a.speciesId);
+ assert.deepEqual(held[24],{pocket:[x,z]});
+ assert.deepEqual(held[23],a.handMemory);
+ const back=(seconds,hours=0)=>{
+  sim.restorePopulation(away,edited,eco);
+  sim.time+=seconds;sim.bioHours+=hours;
+  sim.ensureSectorsAround(x,z,edited);
+  const [b,...extra]=residents(sim).filter(b=>b.sectorIdx===0&&b.speciesId===a.speciesId);
+  assert.equal(extra.length,0);
+  assert.ok(Math.abs(b.y-edited.height(b.x,b.z)-.5*b.height*b.sizeScale)<1e-7);
+  return b;
+ };
+ const immediate=back(0);assert.equal(dist(immediate.x,immediate.z),0);
+ const soon=back(1);
+ assert.ok(dist(soon.x,soon.z)>0&&dist(soon.x,soon.z)<=bedById.get(a.speciesId).speed);
+ assert.deepEqual(soon.handMemory,a.handMemory);
+ const jumped=back(0,.08);
+ assert.equal(dist(jumped.x,jumped.z),dist(soon.x,soon.z));
+ const later=back(7200);
+ assert.ok(dist(later.x,later.z)>.023&&dist(later.x,later.z)<=.3);
+ assert.ok(!later.handMemory);
+ record[1]=old;
+ const legacy=back(7200);
+ assert.ok(dist(legacy.x,legacy.z)<=.3);
+ assert.equal(old.bedAwaySince,undefined);
+ assert.equal(old.rows.find(r=>r[0]===a.speciesId)[24].x,x);
+});
+
+test('pocket travel samples connected paths within the speed budget, including after a gate opens',()=>{
+ let gate=false,seed=28;
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ // Two chambers with a low opening at the far end of the divider.
+ const basin={height(x,z){
+  if(Math.abs(z)>.57||x<-.33||x>.65)return .5;
+  return x>.11&&x<.29&&(!gate||z<.36)?.2:-.4;
+ }};
+ assert.ok(!openBottom(basin,0,0,0));
+ const sample=(time,speed=.02)=>samplePocket(basin,[0,0],-.005,speed,time,random);
+ assert.deepEqual(sample(0),[0,0]);
+ for(let i=0;i<100;i++)assert.ok(sample(1000)[0]<.11);
+ gate=true;
+ let crossed=0;
+ for(let i=0;i<200;i++){
+  const [x,z]=sample(24);
+  assert.ok(x<.29&&Math.hypot(x,z)<=.48+1e-8);
+  assert.ok(sample(120,.0018)[0]<.11);
+  const [u,v]=sample(120);
+  assert.ok(basin.height(u,v)<0);
+  if(u>.29&&v<.3)crossed++;
+ }
+ assert.ok(crossed>0&&crossed<200);
+ // Two wet squares touching only at a corner are disconnected.
+ const diagonal={height:(x,z)=>x*z>0?-.4:1};
+ for(let i=0;i<20;i++){
+  const [x,z]=samplePocket(diagonal,[-.04,-.04],0,.02,200,random);
+  assert.ok(x<0&&z<0);
+ }
+});
+
+test('a loaded resident turns at a steep rim and enclosed records survive ordinary archive pressure',()=>{
+ const {sim,land}=beach();
+ const a=residents(sim).find(a=>a.speciesId==='ghost-shrimp'),{x,z}=a;
+ const flat={height:(u,v)=>Math.hypot(u-x,v-z)<.06?-.4:.1};
+ Object.assign(a,{y:-.4+.5*a.height*a.sizeScale,yaw:0,bearing:0,stateTimer:10,satiation:1});
+ let edge=0;
+ for(let i=1;i<=160;i++){
+  stepBedAnimal(a,.05,{land:flat,seaLevel:0,time:i*.05});
+  const d=Math.hypot(a.x-x,a.z-z);
+  assert.ok(d<.06);
+  edge=Math.max(edge,d);
+ }
+ assert.ok(edge>.05);
+ const trapped={rows:[[a.speciesId]]};
+ trapped.rows[0][24]={pocket:[x,z]};
+ sim.archive.set('gulf:-10',trapped);
+ for(let i=1;i<=63;i++)sim.archive.set('gulf:'+i,{rows:[]});
+ sim.land=land;
+ archiveSector(sim,'gulf:0');
+ assert.equal(sim.archive.size,64);
+ assert.equal(sim.archive.get('gulf:-10'),trapped);
+ assert.ok(!sim.archive.has('gulf:1'));
 });

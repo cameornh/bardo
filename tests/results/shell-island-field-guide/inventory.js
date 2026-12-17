@@ -987,7 +987,7 @@ const inventory=[
   "id": "sand-amphipod",
   "name": "Burrowing sand amphipod",
   "latin": "Haustoriidae",
-  "note": "Broad hind limbs paddle in the sand. These amphipods filter suspended phytoplankton and are prey for ribbon worms. Look under Microhabitats in the transect menu."
+  "note": "Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Ribbon worms hunt them. Look under Microhabitats in the transect menu."
  },
  {
   "status": "Beach",
@@ -996,7 +996,7 @@ const inventory=[
   "id": "grass-cerith",
   "name": "Grass cerith",
   "latin": "Bittiolum varium",
-  "note": "Look for a pointed, ribbed shell beside seagrass. These small grazers remove algae growing on the blades. Look under Microhabitats in the transect menu."
+  "note": "A small grazer with a pointed, ribbed shell. Watch closely beside seagrass blades. It covers only a few millimetres in several seconds. Look under Microhabitats in the transect menu."
  },
  {
   "status": "Beach",
@@ -1005,7 +1005,7 @@ const inventory=[
   "id": "dwarf-brittle-star",
   "name": "Dwarf brittle star",
   "latin": "Amphipholis squamata",
-  "note": "Five jointed arms curl over the sand. The population eats organic particles and grazes the diatom film. Look under Microhabitats in the transect menu."
+  "note": "Five jointed arms curl over the bottom as this slow crawler collects organic particles and grazes the diatom film. Look under Microhabitats in the transect menu."
  },
  {
   "status": "Beach",
@@ -1014,7 +1014,7 @@ const inventory=[
   "id": "ribbon-worm",
   "name": "Hunting ribbon worm",
   "latin": "Hoplonemertea",
-  "note": "A narrow, copper-striped hunter that follows nearby sand amphipods and strikes within reach. Look under Microhabitats in the transect menu."
+  "note": "Follow the copper stripe to see this hunter turn toward a nearby sand amphipod. It has to get close enough to strike. Look under Microhabitats in the transect menu."
  },
  {
   "status": "Beach",
@@ -1023,7 +1023,7 @@ const inventory=[
   "id": "ghost-shrimp",
   "name": "Burrowing ghost shrimp",
   "latin": "Callichirus major",
-  "note": "Look for unequal claws and a translucent fan tail. Feeding on organic sand and irrigating burrows increases local oxygen demand. Look under Microhabitats in the transect menu."
+  "note": "Unequal claws and a translucent fan tail distinguish this shrimp. Look for it on open sand or watch how a sand rim confines it in a shallow pool. Look under Microhabitats in the transect menu."
  },
  {
   "status": "Beach",
@@ -1032,7 +1032,7 @@ const inventory=[
   "id": "clam-worm",
   "name": "Clam worm",
   "latin": "Alitta succinea",
-  "note": "Paired paddles move in waves down a segmented red-brown body as this worm searches for food in the sediment. Look under Microhabitats in the transect menu."
+  "note": "Paired paddles move in waves down the red-brown body as it searches the sediment. Watch it turn back at the edge of the water. Look under Microhabitats in the transect menu."
  },
  {
   "status": "Beach",
@@ -1041,7 +1041,7 @@ const inventory=[
   "id": "grass-isopod",
   "name": "Grass flat isopod",
   "latin": "Idoteidae",
-  "note": "A flattened, olive grazer with seven pairs of walking legs. It settles in seagrass and browses the film on the blades. Look under Microhabitats in the transect menu."
+  "note": "This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts. Look under Microhabitats in the transect menu."
  },
  {
   "status": "Planned",
