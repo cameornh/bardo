@@ -1,3 +1,4 @@
+import {extendedProbe,followRoute,floorBelow,bodyClearance} from './wildlife-routes.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 import {sampleReachable,pitch,limit} from './wildlife-paths.js';
 import {bedById} from './coastal-bed-stocks.js';
@@ -37,10 +38,17 @@ export function recordBedAbsence(saved,land,level,now){
  saved.bedAwaySince=now;
  for(const row of saved.rows){
   if(!row[24]||!bedById.has(row[0]))continue;
-  const {x,z}=row[24];
+  const {x,z,y}=row[24];
+  const half=.5*row[10]*(row[14]??1);
+  const anchor=extendedProbe({x,z,y,len:row[8],width:row[9],height:row[10],sizeScale:row[14]},land,'bottom',
+   (a,b,d)=>bedPassable(a,b,d,level-half));
+  if(anchor){row[24]={pocket:anchor};continue;}
   // The census ends at field 16 unless a handling deadline is still live.
   if(openBottom(land,x,z,level))row.length=row[23]?24:17;
-  else row[24]={pocket:[x,z]};
+  else{
+   const shore=land.shoreDistance?.(x,z);
+   row[24]={pocket:shore>=0&&shore<225?[x,z,y]:[x,z]};
+  }
  }
 }
 
@@ -64,10 +72,12 @@ function openSite(land,plots,s,level,random){
 }
 
 export function returnBedPose(land,plots,s,pocket,level,clearance,seconds,random){
- const point=pocket?samplePocket(land,pocket,level-clearance,s.speed,seconds,random):
+ const point=pocket?.length===3?followRoute(land,pocket,s.speed,seconds,random,'bottom',
+  (a,b,d)=>bedPassable(a,b,d,level-clearance),bodyClearance({len:s.span,width:s.span*s.width,height:2*clearance}),level):
+  pocket?samplePocket(land,pocket,level-clearance,s.speed,seconds,random):
   openSite(land,plots,s,level,random);
  if(!point)return;
- const [x,z]=point,bedY=land.height(x,z);
- return {x,z,bedY,y:bedY+clearance,homeX:x,homeZ:z,homeAlong:x*ALONG_DIR_X+z*ALONG_DIR_Z,
+ const [x,z,y]=point,bedY=y==null?land.height(x,z):floorBelow(land,x,z,y);
+ return {x,z,bedY,y:y??bedY+clearance,...(y!=null?{confined:true}:null),homeX:x,homeZ:z,homeAlong:x*ALONG_DIR_X+z*ALONG_DIR_Z,
   gait:random()*Math.PI*2,yaw:random()*Math.PI*2,state:'foraging',stateLabel:s.form};
 }

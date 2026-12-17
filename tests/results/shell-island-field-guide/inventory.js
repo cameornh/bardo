@@ -1044,6 +1044,24 @@ const inventory=[
   "note": "This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts. Look under Microhabitats in the transect menu."
  },
  {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "variegated-urchin",
+  "name": "Variegated sea urchin",
+  "latin": "Lytechinus variegatus",
+  "note": "Short, pale spines part around five rows of tube feet. This slow grazer crops blades in living seagrass meadows, returning scraps to the sediment. Look under Microhabitats in the transect menu."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "florida-sea-cucumber",
+  "name": "Florida sea cucumber",
+  "latin": "Holothuria floridana",
+  "note": "Look for the mottled back and small feeding tentacles sweeping the sand. It digests organic particles and leaves the rest on the bottom. Look under Microhabitats in the transect menu."
+ },
+ {
   "status": "Planned",
   "kind": "Plants & algae",
   "habitat": "Marsh & swale",
@@ -1620,29 +1638,7 @@ const inventory=[
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
   "id": null,
-  "name": "Variegated sea urchin",
-  "latin": "",
-  "note": "Check grass grazing, sediment turnover and shellfish predation on suitable bottoms.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
   "name": "Arbacia sea urchin",
-  "latin": "",
-  "note": "Check grass grazing, sediment turnover and shellfish predation on suitable bottoms.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Florida sea cucumber",
   "latin": "",
   "note": "Check grass grazing, sediment turnover and shellfish predation on suitable bottoms.",
   "item": 16,

@@ -194,7 +194,63 @@ function grassIsopod(line,t,fine){
  }
 }
 
-const anatomy={sandAmphipods:sandHopper,grassCeriths:cerith,brittleStars:brittleStar,ribbonWorms:ribbon,
+// The test is a flattened dome. Stagger spine roots on the surface instead
+// of emitting a flat starburst. Leave five paired lanes for the tube feet.
+function urchin(line,t,fine){
+ const plum=[.237,.136,.171],sage=[.42,.48,.26],lime=[.64,.68,.406],bone=[.86,.814,.62];
+ const n=fine?630:87;
+ line(-.017,0,.227,.017,0,.227,.307,olive,.66,.94);
+ for(let i=0;i<n;i++){
+  const h=1.7*(i+.5)/n-.7,r=Math.sqrt(1-h*h);
+  const a=i*2.39996323+.045*sin(i*71),c=cos(a),s=sin(a);
+  const foot=cos(5*a+.5*h)>.91;
+  const x=.317*r*c,y=.317*r*s,z=.26+.24*h;
+  const reach=(foot?.123+.043*sin(3*t+i):.103+.048*sin(i*63)**2)*(1-.25*h*h);
+  const lean=(foot?.058:.012)*sin(i*4.55+t*.6);
+  const u=c*r-s*lean,v=s*r+c*lean,w=h*1.1;
+  const R=fine?(foot?.007:.0105):.022;
+  const base=i%4===0?plum:olive;
+  if(fine)line(x-.049*u,y-.049*v,z-.049*w,x+.046*u,y+.046*v,z+.046*w,.021,foot?plum:base);
+  const X=x+reach*u,Y=y+reach*v,Z=z+reach*w;
+  line(x+.026*u,y+.026*v,z+.026*w,X,Y,Z,R,foot?plum:i%3===1?lime:i%7===4?bone:sage);
+  if(fine&&(foot||i%3===1))line(X,Y,Z,X+.014*u,Y+.014*v,Z+.014*w,foot?.008:.005,bone);
+ }
+}
+
+// A travelling contraction passes down a soft, bent body. Papillae are
+// scattered over the back, with paired rows of walking feet underneath.
+function cucumber(line,t,fine){
+ const leather=[.27,.169,.074],tan=[.455,.32,.184],umber=[.15,.088,.045],sand=[.69,.559,.34];
+ const n=fine?44:15;
+ const center=u=>.053*sin(5.7*u-.54*t)+.021*cos(9*u+t*.7);
+ for(let i=0;i<n;i++){
+  const u=i/(n-1),x=.425-.852*u,y=center(u);
+  const r=.124*(.55+.45*(1-(2*u-1)**6))*(1+.047*sin(22*u-2*t)+.023*sin(65*u));
+  const h=.78*r,dx=.454/n;
+  line(x-dx,y,h,x+dx,y,h,r,i%7===2?[.302,.195,.092]:leather,.71,.43);
+  if(fine)for(let j=0;j<12;j++){
+   const a=(j+.42*sin(72*i+5*j)-5.5)*.258;
+   const c=cos(a),s=sin(a),b=sin(9.3*i+6.14*j)+.6*sin(i*.72-j);
+   const X=x+.008*sin(i*27+j),Y=y+.994*r*s,Z=h+.81*r*c;
+   const papilla=(j+3*i)%7===0,span=papilla?.015:.003;
+   const paint=b>.59?umber:b<-1.23?sand:b<-.34?tan:leather;
+   line(X,Y,Z,X+.006,Y+s*span,Z+c*span,papilla?.008:.009,paint,.53);
+   if(papilla)line(X+.004,Y+s*.006,Z+c*.006,X+.007,Y+s*.021,Z+c*.021,.0045,sand);
+  }
+  if(i%2===0)for(const q of [-1,1]){
+   const v=y+.69*q*r;
+   line(x,v,.46*h,x+.017*sin(4*t-i*.8+q),v+q*.016,.006,.008,horn);
+  }
+ }
+ for(let j=0;j<12;j++){
+  const a=2*PI*j/12,k=.022+.009*sin(t*3+j);
+  const y=center(0)+.062*cos(a),z=.035+.023*sin(a);
+  line(.453,center(0)+.024*cos(a),.044,.478+k,y,z,.007,ochre);
+  if(fine)for(const q of [-1,1])line(.476+k,y,z,.497+k,y+q*.01,z*.74,.006,cream);
+ }
+}
+
+const anatomy={variegatedUrchins:urchin,seaCucumbers:cucumber,sandAmphipods:sandHopper,grassCeriths:cerith,brittleStars:brittleStar,ribbonWorms:ribbon,
  ghostShrimp,clamWorms:clamWorm,grassIsopods:grassIsopod};
 export function drawSmallBed(p,bed,width,rows,ellipsoid,visibility){
  const species=bedById.get(p.speciesId);
@@ -207,7 +263,7 @@ export function drawSmallBed(p,bed,width,rows,ellipsoid,visibility){
  function line(u,v,h,U,V,H,r,color,thickness=1,overlap=.65){
   const X=.5*size*((u+U)*c+(v+V)*s),Z=.5*size*((u+U)*s-(v+V)*c);
   const ax=(U-u)*c+(V-v)*s,az=(U-u)*s-(V-v)*c,ay=H-h+dx*ax+dz*az;
-  const l=hypot(ax,az),scale=size*(.5+overlap*r/hypot(ax,ay,az));
+  const l=hypot(ax,az)||1e-10,scale=size*(.5+overlap*r/hypot(ax,ay,az));
   const e=ellipsoid(rows,x+X,y+.5*size*(h+H)+dx*X+dz*Z,z+Z,
    ax*scale,ay*scale,az*scale,-az*r*size/l,0,ax*r*size/l,thickness,...color,visibility,.064,p.ashore?0:1,.65,0,0,0);
   if(e){e.micro=true;e.bedAligned=true;}

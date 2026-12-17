@@ -9,7 +9,9 @@ export const smallBed=[
  {id:'ribbon-worm',speed:.009,width:.081,height:.062,food:'sandAmphipods',yield:.48,flux:'wormPredation',pool:'ribbonWorms',name:'Hunting ribbon worm',scientific:'Hoplonemertea',form:'Probing for small crustaceans',span:.033,half:.018,bed:true,animal:true},
  {id:'ghost-shrimp',pool:'ghostShrimp',name:'Burrowing ghost shrimp',scientific:'Callichirus major',form:'Sorting sand at a burrow',span:.082,bed:true,animal:true,speed:.023,width:.19,height:.13,food:'sedimentFood',yield:.36,flux:'shrimpSorting'},
  {id:'clam-worm',pool:'clamWorms',name:'Clam worm',scientific:'Alitta succinea',form:'Probing organic sediment',span:.067,bed:true,animal:true,speed:.014,width:.11,height:.053,food:'sedimentFood',yield:.38,flux:'clamProbing'},
- {id:'grass-isopod',pool:'grassIsopods',name:'Grass flat isopod',scientific:'Idoteidae',form:'Browsing epiphytes',span:.014,bed:true,animal:true,speed:.012,width:.26,height:.115,food:'epiphytes',yield:.39,flux:'isopodBrowsing',meadow:true}
+ {id:'grass-isopod',pool:'grassIsopods',name:'Grass flat isopod',scientific:'Idoteidae',form:'Browsing epiphytes',span:.014,bed:true,animal:true,speed:.012,width:.26,height:.115,food:'epiphytes',yield:.39,flux:'isopodBrowsing',meadow:true},
+ {id:'variegated-urchin',pool:'variegatedUrchins',name:'Variegated sea urchin',scientific:'Lytechinus variegatus',form:'Cropping seagrass',span:.086,bed:true,animal:true,speed:.0045,width:.98,height:.64,food:'seagrassHealth',yield:.35,flux:'urchinGrazing',meadow:true,cohort:2},
+ {id:'florida-sea-cucumber',pool:'seaCucumbers',name:'Florida sea cucumber',scientific:'Holothuria floridana',form:'Sifting surface sediment',span:.174,bed:true,animal:true,speed:.0028,width:.255,height:.19,food:'sedimentFood',yield:.29,flux:'cucumberSifting',cohort:2}
 ];
 export const bedAnimals=smallBed.filter(s=>s.animal);
 export const bedById=new Map(bedAnimals.map(s=>[s.id,s]));
@@ -21,7 +23,8 @@ export function splitBenthos(r,previous,budget){
  for(const [to,from,share] of [
   ['bedDiatoms','marineNutrients',.14],['sandAmphipods','plankton',.09],
   ['grassCeriths','epiphytes',.12],['brittleStars','sedimentFood',.085],['ribbonWorms','bedWorms',.046],
-  ['ghostShrimp','sedimentFood',.046],['clamWorms','bedWorms',.065],['grassIsopods','epiphytes',.074]
+  ['ghostShrimp','sedimentFood',.046],['clamWorms','bedWorms',.065],['grassIsopods','epiphytes',.074],
+  ['variegatedUrchins','epiphytes',.075],['seaCucumbers','sedimentFood',.034]
  ]){
   if(previous?.[to]!==undefined)continue;
   const split=share*Math.max(0,r[from]-.02);
@@ -33,7 +36,7 @@ export function splitBenthos(r,previous,budget){
 
 // Called before the plankton step credits production. Pass only the
 // remaining uncommitted food so simultaneous demands cannot double-spend.
-export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat){
+export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat,leaves){
  const d=row[12]-.02,a=row[13]-.02,c=row[14]-.02,t=row[15]-.02,w=row[16]-.02;
  const active=h*temp*air;
  const eat=(stock,food,rate,half)=>Math.min(food,active*rate*stock*food/(half+food));
@@ -50,6 +53,18 @@ export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat){
  const sort=eat(shrimp,s-collect,.081,.37);
  const probe=eat(clam,s-collect-sort,.089,.29);
  const browse=eat(isopod,coat-scrape,.076,.083);
+ // Charge grazing against surviving blades and sifting against sediment
+ // left by the other deposit feeders. Rejected material stays on the bed.
+ const urchin=row[20]-.02,cucumber=row[21]-.02;
+ const cut=eat(urchin,leaves,.066,.44);
+ const sift=eat(cucumber,Math.max(0,s-collect-sort-probe),.085,.28);
+ const deadU=loss(urchin),deadCuke=loss(cucumber);
+ row[11]-=cut;
+ row[20]+=.35*cut-deadU;
+ row[21]+=.29*sift-deadCuke;
+ row[4]+=deadU+deadCuke+.65*cut-.29*sift;
+ b.urchinGrazing+=share*cut;
+ b.cucumberSifting+=share*sift;
  const deadS=loss(shrimp),deadL=loss(clam),deadI=loss(isopod);
  row[17]+=.36*sort-deadS;
  row[18]+=.38*probe-deadL;
@@ -73,6 +88,6 @@ export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat){
  b.cerithGrazing+=share*scrape;
  b.starGathering+=share*(collect+graze);
  b.wormPredation+=share*hunt;
- return {use:.085*(filter+scrape+collect+graze+hunt+sort+probe+browse),gain:.38*fix};
+ return {use:.085*(filter+scrape+collect+graze+hunt+sort+probe+browse+cut+sift),gain:.38*fix};
 }
-export const bedFluxes={diatomGrowth:0,amphipodFeeding:0,cerithGrazing:0,starGathering:0,wormPredation:0,shrimpSorting:0,clamProbing:0,isopodBrowsing:0};
+export const bedFluxes={diatomGrowth:0,amphipodFeeding:0,cerithGrazing:0,starGathering:0,wormPredation:0,shrimpSorting:0,clamProbing:0,isopodBrowsing:0,urchinGrazing:0,cucumberSifting:0};

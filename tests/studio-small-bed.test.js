@@ -30,6 +30,7 @@ test('light, food, oxygen and prey limit distinct transfers without same-step re
  close(trial({epiphytes:.02}).marineBudget.cerithGrazing);
  close(trial({epiphytes:.02}).marineBudget.isopodBrowsing);
  const barren=trial({sedimentFood:.02}).marineBudget;
+ close(barren.cucumberSifting);
  close(barren.shrimpSorting);close(barren.clamProbing);
  const noBurrows=trial({ghostShrimp:.02}).marineBudget;
  assert.ok(b.decomposition>noBurrows.decomposition&&b.oxygenUse>noBurrows.oxygenUse);
@@ -38,6 +39,11 @@ test('light, food, oxygen and prey limit distinct transfers without same-step re
  close(trial({bedDiatoms:.02,sedimentFood:.02}).marineBudget.starGathering);
  const hypoxic=trial({marineOxygen:.02}).marineBudget;
  for(const k in bedFluxes)if(k!=='diatomGrowth')close(hypoxic[k]);
+ const uncut=trial({variegatedUrchins:.02});
+ close(uncut.cycles.seagrassHealth-fed.cycles.seagrassHealth,b.urchinGrazing);
+ const undisturbed=trial({seaCucumbers:.02});
+ close(undisturbed.resources.sedimentFood-fed.resources.sedimentFood,
+  fed.resources.seaCucumbers-live().resources.seaCucumbers);
  const safe=trial({ribbonWorms:.02});
  close(safe.resources.sandAmphipods-fed.resources.sandAmphipods,b.wormPredation);
  const ungrazed=trial({grassCeriths:.02,grassIsopods:.02});
@@ -73,7 +79,7 @@ test('the pre-expansion save funds newcomers from older pools and legacy scenes 
  close(copy.marineBalance());
 });
 
-test('all eight populations persist through startup and a month of day and night',t=>{
+test('all ten populations persist through startup and a month of day and night',t=>{
  const e=live();e.reset(2187,land.climate);
  let peak=0;
  for(let day=0;day<30;day++){

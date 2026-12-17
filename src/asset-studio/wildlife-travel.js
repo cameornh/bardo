@@ -1,3 +1,5 @@
+import {barriers,blocked} from './wildlife-barriers.js';
+import {extendedProbe,followRoute,bodyClearance,floorBelow,stableSlope} from './wildlife-routes.js';
 // Offscreen movement is a census operation. Never run a path search per
 // frame, consume the recruitment RNG, or use the viewing distance as time.
 import {randomSequence} from './family.js';
@@ -41,14 +43,17 @@ function passage(a,mode,level){
   (mode==='bottom'?to<=level-height*.32||to<from:to>=floor||to>from);
 }
 
-function connected(land,x,z,toX,toZ,pass){
+function connected(land,x,z,toX,toZ,pass,y=Infinity,mode){
  const span=Math.hypot(toX-x,toZ-z);
  if(span>limit*cell+1e-6)return false;
  const count=Math.max(1,Math.ceil(span/pitch));
- let h=land.height(x,z);
+ let h=floorBelow(land,x,z,y);
  for(let j=1;j<=count;j++){
-  const next=land.height(x+(toX-x)*j/count,z+(toZ-z)*j/count);
+  const dx=(toX-x)/count,dz=(toZ-z)/count,u=x+dx*j,v=z+dz*j;
+  const next=floorBelow(land,u,v,y);
   if(!pass(h,next,span/count))return false;
+  if((mode==='land'||mode==='shore'||mode==='bottom')&&
+    !stableSlope(land,u-dx,v-dz,y,u,v,h,next,span/count,mode==='bottom'?1:1.15))return false;
   h=next;
  }
  return true;
@@ -58,13 +63,15 @@ function connected(land,x,z,toX,toZ,pass){
 // when they are wider than the search. Only a blocked animal keeps its x,z.
 export function travelPocket(a,land,level){
  const mode=travelMode(a);
- if(mode==='air'||a.sessile||a.natalSite||a.hidden>0||a.state==='consumed'||a.state==='dried')return;
+ if(a.sessile||a.natalSite||a.hidden>0||a.state==='consumed'||a.state==='dried')return;
  const {x,z}=a;
  if(!Number.isFinite(x+z))return;
  const water=mode==='swim'||mode==='bottom'||mode==='drift';
  const shore=water?land.shoreDistance?.(x,z):undefined;
- const start=land.height(x,z);
+ const start=floorBelow(land,x,z,a.y);
  const can=passage(a,mode,level);
+ const enclosure=extendedProbe(a,land,mode,can);
+ if(enclosure||mode==='air')return enclosure;
  // Fish already share a hydrological basin. A separate anchor is needed
  // only if a barrier cuts the individual off from that basin.
  if(a.basinX!=null&&((x===a.basinX&&z===a.basinZ)||connected(land,x,z,a.basinX,a.basinZ,can)))return;
@@ -73,7 +80,7 @@ export function travelPocket(a,land,level){
  if(water&&shore>=0&&shore<225){
   // A shoreline coordinate is only a survey boundary. A shallow edge
   // contiguous with the open bay need not be treated as a closed pond.
-  if(shore<225-reach)return [x,z];
+  if(shore<225-reach)return [x,z,a.y??start];
   const u=x+reach*INLAND_DIR_X,v=z+reach*INLAND_DIR_Z;
   return land.shoreDistance(u,v)>=225&&connected(land,x,z,u,v,can)?undefined:[x,z];
  }
@@ -117,6 +124,7 @@ function drawOpen(land,a,mode,level,speed,random){
   const u=r*Math.cos(theta),v=.34*r*Math.sin(theta);
   const x=bx+u*ALONG_DIR_X+v*INLAND_DIR_X,z=bz+u*ALONG_DIR_Z+v*INLAND_DIR_Z;
   const h=land.height(x,z);
+  if(blocked(barriers(land),bx,a.y,bz,x,a.y+h-bed,z,bodyClearance(a)))continue;
   if(mode==='air'&&a.airborne)return [x,z];
   if(can(bed,h,r)&&Math.abs(bed-h)<.04+.24*r&&
      (a.basinX==null||connected(land,bx,bz,x,z,can)))return [x,z];
@@ -136,9 +144,11 @@ export function placeReturn(sim,key,a,index,seconds,pocket,level,land=sim.land){
  const mode=travelMode(a),id=idOf(a),random=draws(sim,key,a,index);
  const speed=pace[id]??Math.max(.015,Math.min(1.1,bodyLength(a)*(mode==='swim'?1.45:.9)));
  const oldBed=land.height(a.x,a.z),lift=a.y-oldBed;
- const [x,z]=pocket?sampleReachable(land,pocket,speed,seconds,random,passage(a,mode,level)):
+ const can=passage(a,mode,level);
+ const [x,z,altitude]=pocket?.length===3?followRoute(land,pocket,speed,seconds,random,mode,can,bodyClearance(a),level):
+  pocket?sampleReachable(land,pocket,speed,seconds,random,can):
   drawOpen(land,a,mode,level,speed,random);
- const bed=land.height(x,z),depth=Math.max(0,level-bed);
+ const bed=altitude==null?land.height(x,z):floorBelow(land,x,z,altitude),depth=Math.max(0,level-bed);
  const clearance=.5*(a.height??.2*bodyLength(a))*(a.sizeScale??1);
  let y=bed+lift;
  if(mode==='swim'&&depth>0){
@@ -147,6 +157,7 @@ export function placeReturn(sim,key,a,index,seconds,pocket,level,land=sim.land){
  }else if(mode==='bottom')y=bed+Math.max(0,Math.min(depth,lift));
  else if(mode==='drift')y=bed+(depth<=a.size*.19?.079*a.size:id==='portuguese-man-o-war'?depth+.045*a.size:.62*depth);
  else if(!a.airborne&&a.len!=null)y=bed+Math.max(0,lift);
+ if(altitude!=null)y=altitude;
  Object.assign(a,{x,y,z,yaw:random()*Math.PI*2});
  if(a.len!=null)a.bedY=bed;
  else a.bed=bed;
@@ -218,30 +229,32 @@ export function returnSites(sim,land,key,saved,group,level,seed){
 }
 
 // Scripted migration, retreat and schooling can propose a location on the
-// opposite side of a wall. Check only bodies that actually returned confined.
+// opposite side of a wall. Sweep active steps too, including vertical takeoff through a roof.
 export function checkReturnStep(a,x,y,z,land,level,time){
  if(a.carried||a.alive===false)return;
+ const field=barriers(land);
+ const hit=field&&blocked(field,x,y,z,a.x,a.y,a.z,bodyClearance(a));
+ if(!hit&&!a.confined)return;
  const mode=travelMode(a);
- if(mode==='air'){delete a.confined;return;}
- if((x!==a.x||z!==a.z)&&!connected(land,x,z,a.x,a.z,passage(a,mode,level))){
+ if(hit||mode!=='air'&&(x!==a.x||z!==a.z)&&!connected(land,x,z,a.x,a.z,passage(a,mode,level),y,mode)){
   if(idOf(a)==='cownose-ray'){
    a.offsetX=(a.offsetX??0)+x-a.x;a.offsetZ=(a.offsetZ??0)+z-a.z;
   }
-  const bed=land.height(x,z);
-  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vz:0,yaw:a.yaw+Math.PI});
+  const bed=floorBelow(land,x,z,y);
+  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.yaw+Math.PI});
   if(a.len!=null)a.bedY=bed;
   else a.bed=bed;
  }
- if(time>=(a.nextExitCheck??0)){
+ if(a.confined&&time>=(a.nextExitCheck??0)){
   a.nextExitCheck=time+2+(a.rank??.25);
   if(!travelPocket(a,land,level))delete a.confined;
  }
 }
 
-export function rememberConfined(sector){
- const held=[];
+export function rememberConfined(sector,field,held=[]){
  for(const group of groups)for(const a of sector[group]??[]){
-  if(a.confined&&!a.carried)held.push([a,a.x,a.y,a.z]);
+  if(a.carried||!a.confined&&!field)continue;
+  held.push(a,a.x,a.y,a.z);
  }
  return held;
 }

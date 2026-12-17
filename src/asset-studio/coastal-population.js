@@ -101,7 +101,7 @@ export function rememberSector(sim, key, away=false) {
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
   [s.parent.speciesId,s.start,s.cycle,s.hatched,s.phase,s.remaining]);
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
- return {bedResidents:sim.smallBedWildlife||undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+ return {bedResidents:sim.smallBedWildlife?2:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -208,8 +208,11 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
  // A calendar jump can advance ecology at zero physics dt. Convert that
  // interval at the beach's 0.08 ecological hours per movement second.
  const awaySeconds=saved.bedAwaySince==null?null:Math.max(sim.time-saved.bedAwaySince,elapsed/.08);
- // Pre-resident saves have no identities to restore for this cohort.
- sim.agents=sim.agents.filter(a=>a.sectorKey!==key||(a.bedAnimal&&!saved.bedResidents));
+ // Older beaches have no census for later cohorts. Preserve those new
+ // settlers once, without resurrecting deaths from a recorded cohort.
+ const cohort=Number(saved.bedResidents??0);
+ sim.agents=sim.agents.filter(a=>a.sectorKey!==key||
+  (a.bedAnimal&&(bedById.get(a.speciesId)?.cohort??1)>cohort));
  rec.nurseries=[];
  // Restore parents first. A year away invalidates last year's nesting window.
  const dependent=[];

@@ -225,3 +225,8 @@ The cordgrass patches reuse the periwinkle farming study by [Silliman and Newell
 - [Texas A&M at Galveston, common clam worm](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Alitta+succinea) informs the estuarine habitat and sediment association of *Alitta succinea*.
 - [Barry and colleagues, seagrass-associated macroinvertebrates on Florida’s Gulf Coast](https://repository.library.noaa.gov/view/noaa/62286/noaa_62286_DS1.pdf#page=17) informs grazing on blade films by grass flat isopods.
 - [Boström and Mattila, habitat choice by isopod grazers](https://pubmed.ncbi.nlm.nih.gov/28308048/) compares food and shelter in seagrass habitats including the Gulf of Mexico.
+
+### Seagrass grazers and deposit feeders
+
+- The [St. Joseph Bay field experiment](https://www.frontiersin.org/journals/marine-science/articles/10.3389/fmars.2022.892219/full) documents variegated sea urchins grazing turtlegrass on the Florida Panhandle. The simulation debits a shared seagrass stock. Individual plant clipping and recruitment outbreaks remain open.
+- The [Florida Museum seagrass account](https://www.floridamuseum.ufl.edu/southflorida/habitats/seagrasses/life/) describes slow movement and sediment ingestion in Florida sea cucumbers. The [Florida Keys survey](https://proceedings.gcfi.org/wp-content/uploads/2018/10/GCFI_69_81.pdf) describes patchy habitat use. The model tracks organic matter in surface sediment. Body dimensions, transfer rates and movement speeds are provisional.

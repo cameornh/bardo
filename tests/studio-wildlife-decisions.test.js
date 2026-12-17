@@ -254,3 +254,28 @@ test('a render refresh preserves the worker while authored wildlife moves and re
  inst.transform.position[0]=8;sim.syncPlaced(library,land);assert.equal(edits,2);assert.equal(link.x,8);
  library.world.instances.length=0;sim.syncPlaced(library,land);assert.equal(edits,3);assert.equal(sim.placedLinks.length,0);
 });
+
+test('a released gull stays under a rigid roof on repeated worker ticks, then escapes when it moves',{timeout:30000},async t=>{
+ const {bird,fauna,sim,view,physics,wind,local}=fixture(true);
+ sim.habitatTravel=true;
+ const {runner,thread}=testWorker(t);
+ const {x,z}=bird,y=view.garden.land.height(x,z)+.3;
+ const roof={x,y:y+.56,z};
+ physics.bodies=new Map([['roof',{body:{isFixed:()=>true},colliders:[{
+  shape:{halfExtents:{x:8,y:.012,z:8}},translation:()=>roof,rotation:()=>({x:0,y:0,z:0,w:1})
+ }]}]]);
+ const tick=async()=>{
+  runner.enqueue(view,physics,wind,1/15,local);
+  while(runner.pending.length)await once(thread,'message');
+  assert.equal(runner.reason,undefined);
+ };
+ fauna.view={islandShore:{}};
+ Object.assign(bird,{x,y,z,airborne:false,tucked:true,emerged:true,visibility:1,state:'loafing'});
+ assert.equal(fauna.beginGrab(new Vector3(x,y,z),.1),1);
+ const release=struggle({},fauna.hand,null,{x:x-1,z});
+ release();fauna.endGrab();
+ for(let i=0;i<8;i++){await tick();assert.ok(bird.y<roof.y);}
+ roof.x+=18;
+ for(let i=0;i<10;i++)await tick();
+ assert.ok(bird.y>roof.y&&runner.stats.ticks>=18);
+});

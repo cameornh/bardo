@@ -292,3 +292,29 @@ test('a loaded resident turns at a steep rim and enclosed records survive ordina
  assert.equal(sim.archive.get('gulf:-10'),trapped);
  assert.ok(!sim.archive.has('gulf:1'));
 });
+
+test('a seven-species save adds just the new cohorts and never resurrects recorded deaths',()=>{
+ const {sim,land,eco}=beach();
+ const saved=JSON.parse(JSON.stringify(sim.populationSnapshot()));
+ for(const [,record] of saved.active){
+  record.bedResidents=true;
+  record.rows=record.rows.filter(([id])=>bedById.get(id)?.cohort!==2&&id!=='clam-worm');
+ }
+ sim.restorePopulation(saved,land,eco);
+ const expected=ids.filter(id=>id!=='clam-worm');
+ assert.deepEqual(residents(sim).map(a=>a.speciesId).sort(),expected);
+ sim.restorePopulation(JSON.parse(JSON.stringify(sim.populationSnapshot())),land,eco);
+ assert.deepEqual(residents(sim).map(a=>a.speciesId).sort(),expected);
+});
+
+test('each new grazer debits its actual food patch and returns waste to the bed',()=>{
+ for(const id of ['florida-sea-cucumber','variegated-urchin']){
+  const {sim,land,eco}=beach(),s=bedById.get(id),a=residents(sim).find(a=>a.speciesId===id);
+  Object.assign(a,{feedTimer:0,satiation:.2,foodSector:a.sectorKey});
+  const source=s.meadow?eco.cycles:eco.resources;
+  const food=source[s.food],stock=eco.resources[s.pool],flux=eco.marineBudget[s.flux];
+  stepBedAnimal(a,.05,{land,time:0,seaLevel:0,ecology:eco,alongWorldFn:()=>a.homeAlong});
+  assert.ok(eco.marineBudget[s.flux]>flux&&source[s.food]<food&&eco.resources[s.pool]>stock,id);
+  assert.ok(Math.abs(eco.marineBalance())<1e-9);
+ }
+});

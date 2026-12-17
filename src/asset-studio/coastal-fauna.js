@@ -1,3 +1,4 @@
+import {bindBarriers,barriers} from './wildlife-barriers.js';
 import {archiveSites,returnSites,checkReturnStep,rememberConfined,travelPocket} from './wildlife-travel.js';
 import {drawSmallBed} from './coastal-small-bed.js';
 import {recordBedAbsence} from './coastal-bed-travel.js';
@@ -75,6 +76,7 @@ export const MAX_FAUNA_ELLIPSOIDS = 16384;
 export const MAX_SOFT_FAUNA_ELLIPSOIDS = 4096;
 
 export function resolveEffectiveLand(land, physics) {
+ if(land&&physics)bindBarriers(land,physics);
  const st = physics?.sandTerrain;
  if (!land || !st) return land;
  if (land._sandTerrainRef === st) return land;
@@ -1898,6 +1900,8 @@ export class CoastalFaunaSim {
     }
     activeLand = this._proxyLand;
    }
+   if(this.habitatTravel&&physics)bindBarriers(activeLand,physics);
+   const obstacles=this.habitatTravel&&barriers(activeLand);
    this.land = activeLand;
    if (!this.agents.length && !this.loadedSectors.size && !this.archive.size && !this.carcasses.length && !this.time) this.spawn(activeLand,ecology);
    const dt = clamp(dtSec || 0, 0, 0.08);
@@ -2096,7 +2100,7 @@ export class CoastalFaunaSim {
    const insectCtx={wildlife,windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
    const confinedSites=[];
    for(const [key,sector] of this.sectorRecords){
-    if(sector.hasConfinedSites)confinedSites.push(...rememberConfined(sector));
+    if(sector.hasConfinedSites||obstacles)rememberConfined(sector,obstacles,confinedSites);
     // Use the same start-of-step positions as the resident predator lists.
     // The passage budget already pays for these hunters, so never add them
     // to the resident population or charge another meal.
@@ -2311,7 +2315,8 @@ export class CoastalFaunaSim {
     if(sector.squid)stepGulfHunters(sector.squid,dt,ctx);
     if(sector.visitors)stepVisitors(sector.visitors,dt,ctx,true);
    }
-   for(const [a,x,y,z] of confinedSites)checkReturnStep(a,x,y,z,activeLand,seaLevel,t);
+   for(let i=0;i<confinedSites.length;i+=4)
+    checkReturnStep(confinedSites[i],confinedSites[i+1],confinedSites[i+2],confinedSites[i+3],activeLand,seaLevel,t);
    if(dt>0)resolveDrifterMeals(this._flat.drifters,ctx);
    wildlife?.begin(this.agents.length,dt);
    for (let i = 0; i < this.agents.length; i++) {
@@ -2357,7 +2362,7 @@ export class CoastalFaunaSim {
      if(!a.bedAnimal&&!directForagers.has(a.speciesId)&&!sketchById.has(a.speciesId))a.foodSupply=foodSupply(ecology,a.guild,a.speciesId,a.foodSector,a.bedCanopy);
      updateAgentAI(a,dt,ctx,false);
     }
-    if(a.confined)checkReturnStep(a,fromX,fromY,fromZ,activeLand,seaLevel,t);
+    if(a.confined||obstacles)checkReturnStep(a,fromX,fromY,fromZ,activeLand,seaLevel,t);
    }
 
    // Both paths now span the same step. Avoidance feeds the next swim update.
@@ -3928,6 +3933,7 @@ export class CoastalFaunaView {
    }
    activeLand = this._viewProxyLand;
   }
+  if(this.sim.habitatTravel&&physics)bindBarriers(activeLand,physics);
   this._activeLand = activeLand;
   const pos = camera?.position ?? camera;
   if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.z)) {
@@ -3949,6 +3955,7 @@ export class CoastalFaunaView {
    // A paused survey streams habitat without advancing decisions or time.
    if((paused||clock?.surveyPaused)&&pos&&this.sim.streamKey(pos.x,pos.z,land)!==this.sim._lastStreamKey){
     this.sim.beforeWorldEdit?.('survey');
+    if(this.sim.habitatTravel&&physics)bindBarriers(land,physics);
     this.sim.ensureSectorsAround(pos.x,pos.z,this.sim.land??land);
    }
    if(!sea.stones){

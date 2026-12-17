@@ -1,3 +1,4 @@
+import {barriers,blocked} from './wildlife-barriers.js';
 export const pitch=.04,cell=2*pitch,limit=30; // 2.4 m of local travel, sampled every 4 cm
 
 // Four-connected shortest paths prevent crossing dry corners or cutting
@@ -66,7 +67,8 @@ export function travelBedGroups(tile,key,land,time,edits,sand){
    if(prev>=sea-.04)continue;
    for(let i=1;i<=n;i++){
     const next=height(g.x+i*dx/n,g.z+i*dz/n);
-    if(next>=sea-.04||Math.abs(next-prev)>Math.abs(d)/n){
+    if(next>=sea-.04||Math.abs(next-prev)>Math.abs(d)/n||
+       blocked(barriers(land),g.x,prev+.012,g.z,g.x+i*dx/n,next+.012,g.z+i*dz/n,.01)){
      dx*=(i-1)/n;dz*=(i-1)/n;break;
     }
     prev=next;

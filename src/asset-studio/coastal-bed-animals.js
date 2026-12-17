@@ -1,5 +1,6 @@
 import {bedAnimals,bedById} from './coastal-bed-stocks.js';
 import {changeFood,FAUNA_SECTOR_M} from './coastal-food.js';
+import {floorBelow,stableSlope} from './wildlife-routes.js';
 import {bedPassable} from './coastal-bed-travel.js';
 import {advanceAlarm} from './island-shore/release-response.js';
 
@@ -74,7 +75,7 @@ function feed(a,s,ctx,prey){
 export function stepBedAnimal(a,dt,ctx){
  if(!(dt>0))return;
  const s=bedById.get(a.speciesId),{land,time,seaLevel,ecology}=ctx;
- const floor=land.height(a.x,a.z),clearance=.5*a.height*a.sizeScale;
+ const floor=floorBelow(land,a.x,a.z,a.y),clearance=.5*a.height*a.sizeScale;
  const water=ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??seaLevel;
  a.ashore=water<floor+clearance;
  const alarm=a.releaseAlarm;
@@ -130,8 +131,8 @@ export function stepBedAnimal(a,dt,ctx){
  const speed=s.speed*pace*(a.ashore?.24:1)*(a.feedTimer>1.4&&!startled?.14:1);
  a.gait+=dt*(.65+speed/a.len*6);
  a.vx=speed*cos(a.yaw);a.vz=speed*sin(a.yaw);
- const x=a.x+a.vx*dt,z=a.z+a.vz*dt,next=land.height(x,z);
- if(bedPassable(floor,next,speed*dt,water-clearance)){
+ const x=a.x+a.vx*dt,z=a.z+a.vz*dt,next=floorBelow(land,x,z,a.y);
+ if(bedPassable(floor,next,speed*dt,water-clearance)&&stableSlope(land,a.x,a.z,a.y,x,z,floor,next,speed*dt,1)){
   a.x=x;a.z=z;a.bedY=next;
  }else{
   a.vx=a.vz=0;a.bedY=floor;

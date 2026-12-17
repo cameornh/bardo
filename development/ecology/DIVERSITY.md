@@ -7,11 +7,11 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 75 | 35 | 40 |
-| Invertebrates | 130–180 | 155 | 39 | 116 |
+| Invertebrates | 130–180 | 155 | 41 | 114 |
 | Vertebrates | 50–70 | 60 | 20 | 40 |
-| Total | 245–335 | 290 | 94 | 196 |
+| Total | 245–335 | 290 | 96 | 194 |
 
-Count a shared model once, even when it represents a guild. Exclude the eight imagined residents, six finds, microscopic effects and life stages. Track fungi separately. Seven [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms and grass flat isopods. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+Count a shared model once, even when it represents a guild. Exclude the eight imagined residents, six finds, microscopic effects and life stages. Track fungi separately. Nine [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins and Florida sea cucumbers. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
 
 ## Order of work
 
@@ -38,7 +38,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 18 | Plants | Seagrass & seabed | Widgeon grass, Star grass, Sea lettuce, Mermaid’s wineglass, Green sea grapes | Separate brackish rooting sites from drift and attached algae. |
 | 16 | Invertebrates | Seagrass & seabed | Burrowing mud shrimp, Parchment tube worm, Lugworm, Bamboo worm, Plumed worm | Track oxygenation and burial around tubes and burrows. |
 | 16 | Invertebrates | Shallows | Eastern oyster, Atlantic oyster drill, Flatback mud crab, Green porcelain crab, Crested oyster, Ivory barnacle, Hooked mussel | Build reefs from recruited shellfish and test shelter, filtration and predation. |
-| 16 | Invertebrates | Seagrass & seabed | Variegated sea urchin, Arbacia sea urchin, Florida sea cucumber, Heart urchin, Royal sea star, Lined sea star, Long-spined brittle star | Check grass grazing, sediment turnover and shellfish predation on suitable bottoms. |
+| 16 | Invertebrates | Seagrass & seabed | Arbacia sea urchin, Heart urchin, Royal sea star, Lined sea star, Long-spined brittle star | Check grass grazing, sediment turnover and shellfish predation on suitable bottoms. |
 | 16 | Invertebrates | Seagrass & seabed | Bay hermit crab, Arrow shrimp, Longnose spider crab, Skeleton shrimp, Tube-building amphipod, Dwarf sea hare | Compare shelter and grazing before and after blade loss. |
 | 16 | Invertebrates | Seagrass & seabed | Lightning whelk, Pear whelk, Lettered olive, Shark eye moon snail, Florida fighting conch, Crown conch, Banded tulip | Route snail feeding and mortality into recognizable empty shells. |
 | 16 | Invertebrates | Shallows | Southern quahog, Atlantic surfclam, Sunray venus clam, Cross-barred venus, Atlantic jackknife clam, Buttercup lucine, Transverse ark | Match burial, filtration or symbiosis to sediment and oxygen. |
