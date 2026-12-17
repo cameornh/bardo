@@ -244,10 +244,13 @@ function skip(a,dt,fleeing,retreat){
   return 0;
  }
  const shuffle=!fleeing&&(a.shellSeed??a.id)%5===2;
+ // Extend during the first push off and tuck in during the last landing.
+ const extension=clamp(Math.min(u,steps-u)*3,0,1);
+ a.footExtension=extension*extension*(3-2*extension);
  const q=u%1,air=clamp((q-.09)/.78,0,1);
  const flight=seconds*.78/(fleeing?1.19:1);
  a.stepPhase=u*Math.PI;
- a.shellRoll=(shuffle?.09:.229)*cos(a.stepPhase);
+ a.shellRoll=(shuffle?.09:.229)*cos(a.stepPhase)*a.footExtension;
  a.hopHeight=shuffle?.004*sin(Math.PI*q):4.905*flight*flight*air*(1-air);
  return (shuffle?.8:1.94)*(.26+1.24*sin(Math.PI*q));
 }
@@ -339,10 +342,9 @@ export function stepSketch(a,dt,ctx,placed,consume){
   a.yaw+=dt*9*Math.sin(3.8*a.gait);
  }
  if(s.id==='pink-thread')speed*=.92+.78*Math.cos(a.gait);
- // Tuck the feet away for the first half second, or while approached.
  if(shell)speed*=hopSpeed;
  if(watch)speed*=Math.max(0,cos(heading-a.yaw));
- a.retracted=retreat;a.speed=speed;
+ a.speed=speed;
  a.vx=speed*Math.cos(a.yaw);a.vz=speed*Math.sin(a.yaw);
  const x=a.x+a.vx*dt,z=a.z+a.vz*dt;
  const bed=land.height(x,z),depth=seaLevel-bed;
@@ -354,6 +356,10 @@ export function stepSketch(a,dt,ctx,placed,consume){
  }else{
   if(watch)a.stepFloor=timberFloor(a,x,z,bed);
   a.x=x;a.z=z;a.bedY=bed;
+ }
+ if(shell){
+  a.retracted=!a.speed;
+  if(a.retracted)a.footExtension=a.hopHeight=a.shellRoll=0;
  }
  a.y=(watch?Math.max(a.bedY,a.stepFloor??-Infinity):a.bedY)+h+(shell?a.hopHeight:0);
  if(s.amphibious){
@@ -369,7 +375,7 @@ export function stepSketch(a,dt,ctx,placed,consume){
  a.state=retreat?'shell-retracted':fleeing?s.swims&&!a.grounded?'jetting away':'scurrying away':
   gravel?a.haulId?'carrying a pebble':'collecting pebbles':
   a.grounded?!a.footPace?'resting':a.ashore?'crawling on shore':'walking on the seabed':
-  prey?'stalking':returnHome?'returning to perch':shell?!speed?'resting':(a.shellSeed??a.id)%5===2?'hobbling':'skipping':
+  prey?'stalking':returnHome?'returning to perch':shell?a.retracted?'resting':(a.shellSeed??a.id)%5===2?'hobbling':'skipping':
   s.swims?'swimming':'foraging';
  a.stateLabel=a.state;
  if(forage&&(!s.swims||seaLevel>a.y))eat(a,s,ctx,prey,consume);

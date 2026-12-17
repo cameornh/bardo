@@ -56,20 +56,22 @@ export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment,close=de
  }
  const shape={oval,line,eye,ribbon,C,t,move,detail,mid,surface,close,down};
  if(id==='hobbleshell'){
-  const fold=a.retracted,roll=fold?0:struggling?.21*sin(t):a.shellRoll??0;
+  const fold=!struggling&&(a.retracted||a.state==='resting');
+  const extension=fold?0:struggling?1:a.footExtension??1;
+  const roll=fold?0:struggling?.21*sin(t):a.shellRoll??0;
   const form=a.shellForm??0,seed=a.shellSeed??a.id;
   const {sole,pivot:[px,py,pz,r]}=shellFit(form,seed);
-  const c=cos(roll),s=sin(roll),height=(fold?-.45:-.326)-sole;
+  const c=cos(roll),s=sin(roll),height=-spec.height*.5+.134*extension-sole;
   const rot=([f,h,b])=>[f,h*c-b*s,h*s+b*c];
   const base=[0,height+sole*(1-c)+pz*s,pz*(1-c)-sole*s];
   surface(shellSurface(form,seed,detail?2:mid?1:0),rot,base,.72);
-  if(!fold)for(const side of [-1,1]){
+  if(extension>.04)for(const side of [-1,1]){
    const cycle=struggling?t:a.stepPhase??0,k=side*sin(cycle);
    const run=Math.min(1,move);
    const root=rot([px,py-.48*r,pz+side*.42*r]).map((v,i)=>v+base[i]);
-   const x=px+.057*k,h=-.44+.067*Math.max(0,-side*cos(cycle))*run;
+   const x=px+.057*k*extension,h=-.44+.067*Math.max(0,-side*cos(cycle))*run*extension;
    const ankle=[x,h,pz+side*.064];
-   ribbon([root,[px+.026*k,-.366,pz+.055*side],ankle,[x+.039,h-.005,pz+.066*side]],.016,deepPlum,.74);
+   ribbon([root,[px+.026*k*extension,-.44+.074*extension,pz+.055*side],ankle,[x+.039*extension,h-.005,pz+.066*side]],.016,deepPlum,.74);
   }
   return;
  }

@@ -1,4 +1,4 @@
-import {lookoutSeat,mountLookout,timberWalk} from '../../src/asset-studio/sketch-fauna/behavior.js';
+import {lookoutSeat,mountLookout,timberWalk,stepSketch} from '../../src/asset-studio/sketch-fauna/behavior.js';
 import {sketchById} from '../../src/asset-studio/sketch-fauna/residents.js';
 import {startEscape,stepEscape} from '../../src/asset-studio/island-shore/release-response.js';
 import {microLife,sampleView} from '../../src/asset-studio/coastal-microhabitat.js';
@@ -152,10 +152,13 @@ export async function openField(){
    else {
     wildlife._initAgentRig(a,land);wildlife.agents=[a];
     if(id==='hobbleshell'){
-     // Photograph the four naturally seeded growth forms in one frame.
+     // Show the four growth forms, with a walker among resting shells.
      wildlife.agents=[0,1,2,3].map((form,j)=>{
       const p=shellForms.get(form),px=x+.325*(j-1.5),floor=land.height(px,z);
-      return {...p,x:px,z,y:floor+.5*p.height,bedY:floor,yaw:j%2?.49:-.44,visibility:1,emerged:true};
+      const subject={...p,x:px,z,y:floor+.5*p.height,bedY:floor,yaw:j%2?.49:-.44,visibility:1,emerged:true};
+      subject.burstTime=j===1?.1:2;
+      stepSketch(subject,.025,{land,time:1,seaLevel:sea.seaLevel},false);
+      return subject;
      });
     }
     // Photograph takeoff with the same escape controller and rig as the beach.

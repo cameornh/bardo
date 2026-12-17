@@ -537,7 +537,7 @@ const inventory=[
   "id": "hobbleshell",
   "name": "Hobbleshell",
   "latin": "Imagined species",
-  "note": "Stands still for long stretches between short hops on nearly black, plum-colored feet. Growth ridges follow the bends and forks of each individual shell."
+  "note": "Pulls its dark plum feet inside and settles onto the sand between short bursts of hops. An empty shell often lies on its side with the opening exposed."
  },
  {
   "status": "Beach",

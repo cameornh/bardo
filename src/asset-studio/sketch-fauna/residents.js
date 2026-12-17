@@ -6,7 +6,7 @@ export const sketches=[
  {id:'mudbean',name:'Forkclaw crab',guild:'mudbeans',length:.056,width:1.52,height:.56,pace:.105,
   food:{benthicAlgae:.65,wrack:.35},color:[.247,.139,.084],zone:'Open beach',note:'Holds its long, forked arms above the sand when startled. Grazes the damp strand.'},
  {id:'hobbleshell',name:'Hobbleshell',guild:'hobbleshells',length:.285,width:.65,height:.92,pace:.072,
-  food:{benthicAlgae:.6,wrack:.4},color:[.699,.626,.49],zone:'Open beach',note:'Stands still for long stretches between short hops on nearly black, plum-colored feet. Growth ridges follow the bends and forks of each individual shell.'},
+  food:{benthicAlgae:.6,wrack:.4},color:[.699,.626,.49],zone:'Open beach',note:'Pulls its dark plum feet inside and settles onto the sand between short bursts of hops. An empty shell often lies on its side with the opening exposed.'},
  {id:'violet-lookout',name:'Shingle skipper',guild:'violetLookouts',length:.098,width:.50,height:1.33,pace:.26,
   food:{petalMites:.4,pinkThreads:.3,bedWorms:.3},color:[.083,.078,.106],zone:'Open beach',note:'Watches from branches and rocks. Bends down and curls its nose around pebbles to tend a crescent below its perch.'},
  {id:'checker-curl',name:'Tide nautilus',guild:'checkerCurls',length:.119,width:.49,height:.77,pace:.155,swims:true,amphibious:true,
@@ -58,10 +58,10 @@ export function seedSketches(land,point,along,index,rng,add,bay=false){
    add({speciesId:id,guild:s.guild,commonName:s.name,scientific:'Imagined species',rank:.05+.22*rng(),
     len,width:len*s.width,height,wingSpan:0,color:[...s.color],accent:[.97,.84,.73],skipNursery:true,
     x,y,z,bedY:bed,homeX:x,homeZ:z,homeAlong:site.along,lifeStage:'adult',maxAge:24*(s.length>.09?940:150),
-    ...(shell?{shellForm:((index%4)+4)%4,shellSeed:(land.seed+index*73)>>>0}:{}),
+    ...(shell?{shellForm:((index%4)+4)%4,shellSeed:(land.seed+index*73)>>>0,retracted:true,stateLabel:'resting'}:{}),
     ...(s.amphibious?{shoreX:sites[1].x,shoreZ:sites[1].z}:{}),
     ...(watch||id==='pink-thread'||id==='petal-mite'?{perchX:watch?site.x:x,perchZ:watch?site.z:z,seatSide:j?1:-1}:{}),
-    state:watch?'watching':s.swims?'swimming':'foraging',gait:rng()*6.28});
+    state:shell?'resting':watch?'watching':s.swims?'swimming':'foraging',gait:rng()*6.28});
   }
  }
 }

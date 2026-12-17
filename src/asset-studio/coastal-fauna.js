@@ -1,4 +1,5 @@
 import {sketchById,seedSketches} from './sketch-fauna/residents.js';
+import {leaveShell} from './sketch-fauna/shell-remains.js';
 import {lookoutSeat,mountLookout,timberWalk} from './sketch-fauna/behavior.js';
 import {establishCrescents} from './sketch-fauna/shingle.js';
 import {RollingStones} from './island-shore/stones.js';
@@ -2351,6 +2352,7 @@ export class CoastalFaunaSim {
    }
    if (hadDead) this.agents = this.agents.filter(a => {
     if(a.alive!==false)return true;
+    if(this.sketchWildlife&&a.speciesId==='hobbleshell')leaveShell(a,ecology);
     if(a.guild==='marshPeriwinkles')returnSnailShell(a,this.sectorRecords.get(a.sectorKey)?.vacantShells);
     if(a.shellFit)releaseShell(a,this.sectorRecords.get(a.sectorKey)?.vacantShells);
     return false;

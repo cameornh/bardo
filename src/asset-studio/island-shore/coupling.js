@@ -60,7 +60,7 @@ export class ShoreCoupling{
    for(let i=Math.floor((x-r)/REED_TILE);i<=Math.floor((x+r)/REED_TILE);i++){
     const id=key(i,j);if(this.tiles.has(id))continue;
     this.tiles.add(id);
-    const tile=coastalPropsForTile(this.land,i,j,this.props?.crownsForTile,this.props?.view?.spectralOptics,true);
+    const tile=coastalPropsForTile(this.land,i,j,this.props?.crownsForTile,this.props?.view?.spectralOptics,true,this.props?.view?.sketchWildlife);
     for(const g of tile.groups){
      if(!g.indices.length)continue;
      if(g.outcrop)this.stones.motion.rocks?.shelf(i+','+j,tile,g);
@@ -116,6 +116,7 @@ export class ShoreCoupling{
   this.pools.advance(this.timer,version!==this.version);
   if(this.stones){
    this.props?.syncJellyStrandings?.(this.land,st,this.stones);
+   this.props?.syncEmptyShells?.(this.land,st,this.stones);
    const focus=this.pools.focus;
    if(focus&&focus!==this.lastFocus){this.trackShore(focus.x,focus.z,3);this.lastFocus=focus;}
    this.stones.advance(this.timer,version!==this.version);
