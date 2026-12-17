@@ -195,3 +195,5 @@ The cordgrass patches reuse the periwinkle farming study by [Silliman and Newell
 - [NOAA, Sargassum](https://oceanservice.noaa.gov/news/sargassum/welcome.html) informs the floating mats, drifting supply and stranding.
 - [Prey selection in Luidia clathrata](https://pubmed.ncbi.nlm.nih.gov/28311602/) informs the link to small mollusks. The simulation uses the local coquina stock.
 - [Hilber, sand dollar feeding](https://digitalcommons.usf.edu/etd/3874/) informs the use of food in sediment. The model groups sediment organics into one resource.
+- [Florida Museum, Osborn et al., figure 95](https://flmnhbulletin.com/index.php/flmnh/article/download/flmnh-vol57-no3/vol57-no3#page=146) shows the top, underside and profile of a modern *Mellita tenuis* from Tampa Bay. The five openings, petal layout and feeding grooves follow this specimen.
+- [Keyhole sand dollar, Florida field guide](https://beachnut.app/guide/keyhole-sand-dollar) informs the contrast between the dark, short spines of a live animal and a bare bleached test.

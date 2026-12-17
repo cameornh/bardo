@@ -1,3 +1,4 @@
+import {dollarGLSL} from './sand-dollar.js';
 import {originPresent} from './coastal-origins.js';
 import {greyStar} from './shore-sources.js';
 import {pebbleSite} from './sketch-fauna/shingle.js';
@@ -795,11 +796,13 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
      const dn = surfaceNormalAndSlope(land, dxp, dzp, dh);
      const rad = 0.032 + 0.016 * rng();
      const yaw=rng()*Math.PI*2;
-     const axes = makeAxes(dn.nx, dn.ny, dn.nz, Math.cos(yaw), Math.sin(yaw), rad * 2, rad * 0.96, 0.008);
+     const axes = makeAxes(dn.nx, dn.ny, dn.nz, Math.cos(yaw), Math.sin(yaw), rad * 2, rad * (liveShore?.90:.96), liveShore?rad*.146:.008);
      const shade = 0.85 + 0.30 * rng();
-     if (pushEllipsoid(dxp, dh + 0.004, dzp, axes, 0.16 * shade, 0.13 * shade, 0.085 * shade, 0.78, 46)) {
+     const y=dh+(liveShore?.074*rad:.004);
+     if (pushEllipsoid(dxp, y, dzp, axes, (liveShore?.235:.16)*shade, (liveShore?.137:.13)*shade, .085*shade, .78, 46)) {
+      if(liveShore)ellipsoids.at(-1).dollar=6;
       addedDollar = true;
-      pushItem({x:dxp,y:dh+.004,z:dzp,r:rad,materialId:'live-sand-dollar',label:PROP_LABELS['live-sand-dollar']});
+      pushItem({x:dxp,y,z:dzp,r:rad,...(liveShore?{viewAngle:yaw+Math.PI*.5}:{}),materialId:'live-sand-dollar',label:PROP_LABELS['live-sand-dollar']});
      }
      activeGroup = null;
     }
@@ -1060,9 +1063,13 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
      const rad = 0.028 + 0.014 * rng();
      const shell=beginGroup(px, pz, rad * 1.4, 0.12, false);
      shell.grain=looseGrain(2*rad,.010,1.40,dn,false);
-     const axes = makeAxes(dn.nx, dn.ny, dn.nz, Math.cos(yaw), Math.sin(yaw), rad * 2, rad * (0.94 + 0.06 * rng()), 0.005);
-     if (pushEllipsoid(px, dh + 0.003, pz, axes, 0.88, 0.85, 0.79, 0.72, 32)) {
-      pushItem({x: px, y: dh + 0.01, z: pz, r: 0.22, materialId: 'sand-dollar', label: PROP_LABELS['sand-dollar']});
+     // Stranded discs slide flat. The rigid body still supplies rotation when active.
+     if(liveShore)shell.grain.roll=0;
+     const axes = makeAxes(dn.nx, dn.ny, dn.nz, Math.cos(yaw), Math.sin(yaw), rad * 2, rad * ((liveShore?.87:.94) + .06*rng()), liveShore?rad*.132:.005);
+     const y=dh+(liveShore?.078*rad:.003);
+     if (pushEllipsoid(px, y, pz, axes, .88, .85, .79, .72, 32)) {
+      if(liveShore)ellipsoids.at(-1).dollar=5;
+      pushItem({x:px, z:pz, ...(liveShore?{y,r:rad,viewAngle:yaw+Math.PI*.5}:{y:dh+.01,r:.22}), materialId: 'sand-dollar', label: PROP_LABELS['sand-dollar']});
      }
      activeGroup = null;
     }
@@ -1518,6 +1525,10 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
    // the flat film on the bed. Retain the low opacity of an intact mat.
    vSoft+=max(smoothstep(.32,.8,abs(A.y)/max(.0001,lA)),smoothstep(.37,.81,lC/max(.0001,lA)));
   }
+  #ifdef KEYHOLE_DOLLARS
+   // Negative tags keep both forms out of the seagrass blade range.
+   if(propColor.a<=-5.){vFinish=-propColor.a;vRough=vFinish==6.?.78:.72;}
+  #endif
   vFade=fade;
   #ifdef LIVE_BLADES
   ${bladeVertexGLSL}
@@ -1530,7 +1541,11 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
   // A single tangent projection can expand without bound when the camera
   // grazes a long Gaussian. Bound the visible volume first, then intersect
   // each pixel ray in its unit covariance space.
-  if(z<nearDepth+8.*depthExtent){
+  bool useRay=z<nearDepth+8.*depthExtent;
+  #ifdef KEYHOLE_DOLLARS
+   useRay=useRay||vFinish>4.5;
+  #endif
+  if(useRay){
    if(abs(determinant(basis))<=max(1.e-28,1.e-7*lA*lB*lC)){
     gl_Position=vec4(2.,2.,2.,1.);return;
    }
@@ -1560,6 +1575,12 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
     vHaze=1.-exp(-dist*.00028*max(1.,hazeDensity));
    #endif
    uvG=vec2(0.);vFrontOffset=vec3(0.);
+   #ifdef KEYHOLE_DOLLARS
+    if(vFinish>4.5){
+     vFrontOffset=A/lA;
+     vBrushUV=vec4(lC/lA,lC/lB,length(propAxisA)*371.,0.);
+    }
+   #endif
    gl_Position=vec4(ndc,0.,1.);return;
   }
   vEyeLocal=vec4(0.);vRayLocal=vec3(0.);
@@ -1687,7 +1708,7 @@ function uploadPropRows(mesh, rows) {
   aAttr.setXYZ(idx, e.ax, e.ay, e.az);
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
   nAttr.setXYZ(idx, e.nx, e.ny, e.nz);
-  colAttr.setXYZW(idx, e.r, e.g, e.b, e.jellyRing?3.75:e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
+  colAttr.setXYZW(idx, e.r, e.g, e.b, e.dollar?-e.dollar:e.jellyRing?3.75:e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
   ecoAttr.setXY(idx, e.ecoKind ?? 0,e.scratch!=null?-2-e.scratch:e.shoreStone?-1:0);
  }
  if (rows.length > 0) {
@@ -1820,7 +1841,7 @@ export class CoastalPropsView {
   };
   this.uniforms.rootDustAmount={value:1};
   this.uniforms.rootSandColor=view.groundMaterial?.uniforms?.color??{value:new T.Color(0xe8dec8)};
-  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + reflectedSurfaceClip + coastalBrush + coastalDustGLSL + `
+  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + reflectedSurfaceClip + coastalBrush + coastalDustGLSL + (isOpaque&&view.islandShore?dollarGLSL:'') + `
    uniform vec2 viewport;
    uniform mat4 projectionMatrix;
    uniform vec3 hazeColor;
@@ -1848,6 +1869,12 @@ export class CoastalPropsView {
     }
     if(r2>3.1684)discard;
     float surfaceDepth=sqrt(max(0.,${isOpaque ? `${propRadiusSquared}-r2` : '1.-r2/3.1684'}));
+    #ifdef KEYHOLE_DOLLARS
+     vec3 dollarPigment=vBaseCol,dollarNormal=vec3(0.);
+     if(vFinish>4.5){
+      keyholeDollar(closest,toEye,vFrontOffset,vSurfNorm,vBrushUV.xyz,vFinish-5.,surfaceDepth,dollarPigment,dollarNormal);
+     }
+    #endif
     vec2 grainOffset=closeView?(closest.xy+surfaceDepth*toEye.xy):vec2(surfaceDepth);
     float mark=coastalMark(vBrushUV.xy+grainOffset*vBrushUV.zw),brush=mix(.18,.88,smoothstep(.25,.85,vRough));
     vec2 raftUV=vBrushUV.xy+grainOffset*vBrushUV.zw;
@@ -1922,6 +1949,9 @@ export class CoastalPropsView {
      painted*=.78+.38*mark+.36*fleck;
     }
     vec3 normal=normalize(vSurfNorm+vDomeNormal*hit);
+    #ifdef KEYHOLE_DOLLARS
+     if(vFinish>4.5){painted=dollarPigment;normal=dollarNormal;}
+    #endif
     float dust=filteredSandDust(gap,.5*fwidth(gap),mark)*smoothstep(.025,.38,surface.y-benthicDatum);
     // Sediment gathers against the bed and catches on upper ledges. Keep
     // the coating thin on flexible shoots and preserve sponge openings.
@@ -1995,7 +2025,7 @@ export class CoastalPropsView {
    transparent: false,
    depthWrite: true,
    side: T.DoubleSide,
-   defines: {...(view.beachDetail?{ISLAND_AERIAL:1}:{}),...(view.spectralOptics?{LIVE_BLADES:1}:{})},
+   defines: {...(view.beachDetail?{ISLAND_AERIAL:1}:{}),...(view.spectralOptics?{LIVE_BLADES:1}:{}),...(view.islandShore?{KEYHOLE_DOLLARS:1}:{})},
    vertexShader: propsVertex,
    fragmentShader: makeFrag(true)
   });
@@ -2104,20 +2134,34 @@ export class CoastalPropsView {
 
  habitatView(land, origin, key){
   const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
-  const shoal=key==='shoal',meadow=key==='meadow',nacre=key==='nacre',wanted=key==='live-sea-star'?key:shoal?'shoal-grass':nacre?'pen-nacre':meadow?'seagrass-bed':'sea-whip';
+  const bleached=key==='sand-dollar',dollar=bleached||key==='live-sand-dollar';
+  const shoal=key==='shoal',meadow=key==='meadow',nacre=key==='nacre';
+  const wanted=dollar||key==='live-sea-star'?key:shoal?'shoal-grass':nacre?'pen-nacre':meadow?'seagrass-bed':'sea-whip';
   const sea=land.climate?.seaLevelOffset??0;
   let best,score=-Infinity;
   for(let ring=0;ring<=3&&!best;ring++)for(let dz=-ring;dz<=ring;dz++)for(let dx=-ring;dx<=ring;dx++){
    if(Math.max(Math.abs(dx),Math.abs(dz))!==ring)continue;
    const tile=this.tiles.get((tx+dx)+','+(tz+dz))??coastalPropsForTile(land,tx+dx,tz+dz,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore);
    for(const it of tile.items){
-    if(it.materialId!==wanted||!originPresent(it.anchor,this.ecology)||it.stage==='recruit'||sea-it.y<.41)continue;
+    if(it.materialId!==wanted||!originPresent(it.anchor,this.ecology)||it.stage==='recruit')continue;
+    if(bleached?it.y-sea<.16:sea-it.y<.41)continue;
+    if(dollar&&it.anchor.manual)continue;
     const quality=it.r-.001*Math.hypot(it.x-origin[0],it.z-origin[2]);
     if(quality>score){score=quality;best=it;}
    }
   }
   if(!best)return;
   const {x,y,z}=best,angle=best.viewAngle??.65;
+  if(dollar){
+   // Find a naturally occupied patch, including any travel since stranding.
+   const g=best.anchor,water=this.view.sea,sand=this.view.activePhysics?.sandTerrain??this.view.sand;
+   const body=bleached&&water?.stones?.body(g);
+   const slide=bleached&&!body?grainTravel(g,water,land,sand):0;
+   const cx=body?body.px:x+slide*(g.grain?.ux??0),cz=body?body.pz:z+slide*(g.grain?.uz??0);
+   const cy=bedloadHeight(land,sand,cx,cz)+y-g.baseH+(body?.lift||0);
+   const reach=best.r*1.35;
+   return {sample:true,position:[cx+reach*Math.cos(angle),cy+best.r*2.95,cz+reach*Math.sin(angle)],target:[cx,cy,cz]};
+  }
   const distance=key==='live-sea-star'?best.r*2.72:shoal?.32:nacre?.27:meadow?(this.view?.spectralOptics?.62:.92):
    Math.max(.46,best.r*(this.view?.spectralOptics?3.45:4.5));
   const px=x+distance*Math.cos(angle),pz=z+distance*Math.sin(angle);

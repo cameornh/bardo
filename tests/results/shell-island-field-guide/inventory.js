@@ -734,8 +734,8 @@ const inventory=[
   "habitat": "Seagrass & seabed",
   "id": "live-sand-dollar",
   "name": "Live sand dollar",
-  "latin": "",
-  "note": "Feeds on organic matter in the sand. Empty tests can travel shoreward and bleach."
+  "latin": "Mellita tenuis",
+  "note": "A coat of short spines gives this sand dollar its velvety brown surface. It feeds on organic matter in shallow sand beds."
  },
  {
   "status": "Beach",
@@ -908,8 +908,8 @@ const inventory=[
   "habitat": "Open beach",
   "id": "sand-dollar",
   "name": "Bleached sand dollar",
-  "latin": "",
-  "note": "Dead sand dollars leave fragile skeletons called tests. Surf sorts them onto sand where they gradually bleach.",
+  "latin": "Mellita tenuis",
+  "note": "Surf carries the fragile skeleton, or test, ashore. Five pairs of pore rows form a flower on top. Turn it over to see the feeding grooves that lead to the mouth.",
   "sources": [
    "live-sand-dollar"
   ]

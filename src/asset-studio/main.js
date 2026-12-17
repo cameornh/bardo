@@ -654,7 +654,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const group=document.createElement('optgroup');
    group.label='Natural origins';
    for(const [id,label] of [['needle-palm','Needle palm'],['dwarf-palmetto','Dwarf palmetto'],
-    ['live-sea-star','Gray sea star'],['floating-sargassum','Floating Sargassum']])group.append(new Option(label,id));
+    ['live-sea-star','Gray sea star'],['floating-sargassum','Floating Sargassum'],
+    ['live-sand-dollar','Live sand dollar'],['sand-dollar','Bleached sand dollar']])group.append(new Option(label,id));
    $('transect').append(group);
   }
   let nextShellForm;
@@ -737,6 +738,11 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    if(views&&key==='palms'){
     vp=land.palmView(view.garden.reeds.assets,views.scrub.target);
     if(!vp)return notice('No mature cabbage palm in the nearby hammock.');
+   }
+   if(views&&liveBeach&&(key==='live-sand-dollar'||key==='sand-dollar')){
+    const origin=key==='sand-dollar'?views.beach:views.nearshore;
+    vp=view.garden?.props.habitatView(land,origin.target,key);
+    if(!vp)return notice('No exposed sand dollars of this kind nearby.');
    }
    if(views&&(key==='meadow'||key==='shoal'||key==='ledge'||key==='nacre'||key==='live-sea-star')){
     vp=view.garden?.props.habitatView(land,views.nearshore.target,key);

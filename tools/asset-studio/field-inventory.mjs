@@ -60,7 +60,7 @@ group('Beach','Animals','Seagrass & seabed',[
  ['pore-sponge','Porous mound sponge','','A second sponge growth form on limestone.'],
  ['sea-whip','Sea whip','Gorgonian coral','A branching colony anchored on a ledge.'],
  ['pen-shell','Stiff pen shell','Atrina sp.','Filters phytoplankton while anchored point first in sand. Detached valves can expose nacre.'],
- ['live-sand-dollar','Live sand dollar','','Feeds on organic matter in the sand. Empty tests can travel shoreward and bleach.'],
+ ['live-sand-dollar','Live sand dollar','Mellita tenuis','A coat of short spines gives this sand dollar its velvety brown surface. It feeds on organic matter in shallow sand beds.'],
  ['spionid','Spionid worm','Spionidae','Paired palps feed at a tube opening. Shown as a sample of the local worm population.']
 ]);
 group('Beach','Plants & algae','Seagrass & seabed',[
@@ -99,7 +99,7 @@ group('Beach','Animals','Seagrass & seabed',[
 ]);
 group('Shore finds','Remains','Open beach',[
  ['sea-star','Dried sea star','Luidia clathrata','Waves carry the remains of gray sea stars onto the strand. Exposed arms dry between tides.',['live-sea-star']],
- ['sand-dollar','Bleached sand dollar','','Dead sand dollars leave fragile skeletons called tests. Surf sorts them onto sand where they gradually bleach.',['live-sand-dollar']],
+ ['sand-dollar','Bleached sand dollar','Mellita tenuis','Surf carries the fragile skeleton, or test, ashore. Five pairs of pore rows form a flower on top. Turn it over to see the feeding grooves that lead to the mouth.',['live-sand-dollar']],
  ['shell-calc','Mollusk shell','','Coquina clams leave paired valves and periwinkles leave spiral shells. Swash sorts the empty shells along older waterlines.',['coquina-clam','marsh-periwinkle']],
  ['sargassum-wrack','Sargassum wrack','Sargassum spp.','Onshore drift delivers floating algae to the swash. Falling water leaves windrows for beach scavengers.',['floating-sargassum']]
 ]);

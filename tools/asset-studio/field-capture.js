@@ -68,6 +68,7 @@ export async function openField(){
   const tile=coastalPropsForTile(land,tx,tz,null,true,true,true);
   for(const item of tile.items){
    const id=item.materialId;
+   if(id==='sand-dollar'&&item.y<sea.seaLevel+.4)continue;
    if(id==='sargassum-wrack'&&(!item.anchor?.wrackBank||wrackSize(item.anchor,g.ecology)<.78))continue;
    if(subjects.includes(id)&&!sites.has(id)&&originPresent(item.anchor,g.ecology))sites.set(id,item);
   }
@@ -210,7 +211,7 @@ export async function openField(){
     x+=.013*Math.cos(w.yaw);z+=.013*Math.sin(w.yaw);y+=.005;
     dir.x=Math.sin(w.yaw);dir.z=-Math.cos(w.yaw);
    }
-   const size=r*({"epiphytes":.093,"spionid":.84,"live-sand-dollar":1.55,"benthic-algae":1.42,"pore-sponge":1.5,"pen-shell":1.35,"sea-sponge":1.5,"sea-whip":1.63,"sea-star":.47,"sand-dollar":.39,"shell-calc":.25,"seagrass-bed":.45,"shoal-grass":.45,"manatee-grass":.44}[id]??1);
+   const size=r*({"epiphytes":.093,"spionid":.84,"live-sand-dollar":1.16,"benthic-algae":1.42,"pore-sponge":1.5,"pen-shell":1.35,"sea-sponge":1.5,"sea-whip":1.63,"sea-star":.47,"sand-dollar":1.16,"shell-calc":.25,"seagrass-bed":.45,"shoal-grass":.45,"manatee-grass":.44}[id]??1);
    box.setFromCenterAndSize(new Vector3(x,y,z),new Vector3(size*2,size*1.5,size*1.6));
    if(id==='sea-whip')box.translate(new Vector3(0,.06,0));
    if(id==='benthic-algae')box.translate(new Vector3(0,.04,0));
@@ -224,8 +225,10 @@ export async function openField(){
   if(['spiders','bees','mice','sand-field-cricket'].includes(id))dir.z=-1;
   if(id==='marsh-conehead')dir.x=-.58;
   if(id==='floating-sargassum'||id==='live-sea-star')dir.y=3;
-  if(id==='live-sand-dollar')dir.y=.75;
-  if(id==='sand-dollar')dir.y=4;
+  if(id==='live-sand-dollar'||id==='sand-dollar'){
+   const a=sites.get(id).viewAngle;
+   dir.set(Math.cos(a),id==='sand-dollar'?4.8:3.8,Math.sin(a));
+  }
   if(['petal-mite','milk-star','pink-thread'].includes(id))dir.set(.6,1.64,1);
   if(id==='milk-star')dir.set(.95,1.46,.48);
   if(id==='mudbean')dir.set(1,.29,.32);
@@ -250,7 +253,10 @@ export async function openField(){
   camera.updateProjectionMatrix();
   controls.update();
   camera.updateMatrixWorld(true);
-  view.headlamp=!['floating-sargassum','live-sea-star','live-sand-dollar','sand-dollar','shell-calc','pen-shell','pen-nacre','ribbed-valve','petal-mite','pink-thread','coquina-clam','sargassum-wrack','spionid'].includes(id);
+  view.headlamp=!['floating-sargassum','live-sea-star','shell-calc','pen-shell','pen-nacre','ribbed-valve','petal-mite','pink-thread','coquina-clam','sargassum-wrack','spionid'].includes(id);
+  const intensity=view.headlampIntensity;
+  if(id==='live-sand-dollar')view.headlampIntensity=.38;
+  if(id==='sand-dollar')view.headlampIntensity=1.35;
   draw.call(view);
   // The swash can move a shell completely out of a macro frame.
   if(id==='sand-dollar'||id==='shell-calc'||id==='sea-star'||id==='ribbed-valve'||id==='sargassum-wrack'){
@@ -264,6 +270,7 @@ export async function openField(){
     draw.call(view);
    }
   }
+  view.headlampIntensity=intensity;
   if(errors.length)throw Error(errors.join('\n'));
   return {data:renderer.domElement.toDataURL('image/webp',.94),log:[fauna.ellipsoids.length,height.toFixed(3)]};
  }
