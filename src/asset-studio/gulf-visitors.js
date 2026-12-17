@@ -1,3 +1,4 @@
+import {drawCoastalFish} from './fish-form.js';
 import {advanceAlarm} from './island-shore/release-response.js';
 import {drifterWindage} from './gulf-offshore.js';
 import {seatPose} from './fauna-contact.js';
@@ -270,7 +271,7 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
 
 // Local axes are forward, vertical and across. Keep a continuous disc profile
 // on the ray and use backlighting with depth writes to avoid underwater halos.
-export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=null,record){
+export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=null,record,fishPixels=null){
  for(const v of visitors){
   const r=v.size, distance=camera?hypot(camera.x-v.x,camera.y-v.y,camera.z-v.z):0;
   const reach=min(limit, r*185);
@@ -328,6 +329,8 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=n
     line(point(.62,-.025,side*.08),point(reach,-.085,side*.11),.022,flesh);
     lobe(reach,-.085,side*.11,.085,.026,.036,flesh);
    }
+  }else if(v.speciesId===mackerel&&fishPixels!==null){
+   drawCoastalFish(out,v,2*r,fade,fishPixels?distance*150/(2*r*fishPixels):distance,oval);
   }else if(v.speciesId===mackerel){
    const steel=[.06,.21,.26],silver=[.55,.68,.71],beat=.15*sin(p);
    lobe(.1,0,0,.84,.166,.11,silver);

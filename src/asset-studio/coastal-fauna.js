@@ -1,3 +1,5 @@
+import {drawCoastalFish,fishProfiles} from './fish-form.js';
+import {fishGLSL,fishUniforms} from './fish-skin.js';
 import {drawCoquina,coquinaGLSL} from './coquina.js';
 import {sketchById,seedSketches} from './sketch-fauna/residents.js';
 import {leaveShell} from './sketch-fauna/shell-remains.js';
@@ -2591,7 +2593,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   // vertex shader can bury a whole cricket or separate it from its legs.
   if(groundContact?.land)for(let i=first;i<out.length;i++)out[i].bedAligned=true;
   if(rec.squid)drawVisitors(rec.squid,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record);
-  if(rec.mackerel)drawVisitors(rec.mackerel,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record);
+  if(rec.mackerel)drawVisitors(rec.mackerel,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record,sim.shapedFish?focalPixels:null);
   if(rec.visitors)drawVisitors(rec.visitors,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record);
  }
 
@@ -2680,7 +2682,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const sourceDistance=focalPixels?dist*150/(focalPixels*size):dist/detailDistance;
   if(rawA.fishSpine)resolveFishSpine(rawA.fishSpine);
   drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact,dimensions,calls);
-  if(sim.joinAnimals&&sourceDistance<3.8&&!out[first]?.coquina)connectPose(out,first,dimensions.len);
+  if(sim.joinAnimals&&sourceDistance<3.8&&!out[first]?.coquina&&!out[first]?.fish)connectPose(out,first,dimensions.len);
   let position=a;
   if(interpolate){
    const x=(rawA.prevSimX-a.x)*lag,y=(rawA.prevSimY-a.y)*lag,z=(rawA.prevSimZ-a.z)*lag;
@@ -3174,8 +3176,10 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
 
   const firstLobe=out.length;
   // Fish share articulated spine segments and species-specific proportions.
-  if(predators[a.speciesId] && a.fishSpine && detailMid){
-   drawInshoreFish(out,a,dens,detailFull,dimensions);
+  const shaped=sim.shapedFish&&fishProfiles[a.speciesId];
+  if(shaped||(predators[a.speciesId] && a.fishSpine && detailMid)){
+   if(shaped)drawCoastalFish(out,a,dimensions.len,dens,dist,pushEllipsoid);
+   else drawInshoreFish(out,a,dens,detailFull,dimensions);
    pitchFishLobes(out,firstLobe,a);
    if(a.speciesId==='southern-flounder'&&a.state==='ambushing'){
     const lift=Math.max(0,a.y-a.bedY-Math.max(.01,.46*dimensions.height));
@@ -3237,6 +3241,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  dstProps[i4] = e.thirdRatio; dstProps[i4 + 1] = e.density; dstProps[i4 + 2] = e.soft; dstProps[i4 + 3] = e.bedAligned ? -1-e.underwater : e.underwater;
  const trunk=e.trunk;
  core[i4+3]=trunk?.width ?? 0;
+ if(e.fish){core.set(e.fish.tag,i4);axis.set(e.fish.frame,i4);buffers.mate.set(e.fish.mate,i4);}
  if(e.coquina){core[i4]=e.coquina;core[i4+3]=-4;}
  if(e.nx !== undefined){
   core[i4]=e.nx;core[i4+1]=e.ny;core[i4+2]=e.nz;core[i4+3]=e.skin?-3:e.bend?-2:-1;
@@ -3281,6 +3286,7 @@ export class CoastalFaunaView {
   this.sim.joinAnimals=!!view.liveStudio;
   this.sim.alignNests=!!view.islandShore;
   this.sim.coquinaValves=!!view.islandShore;
+  this.sim.shapedFish=!!view.islandShore;
   this.ellipsoids = [];
   this.hover = new WildlifeHover();
   this.maxDist = 68;
@@ -3328,6 +3334,7 @@ export class CoastalFaunaView {
 
   this.uniforms = {
    ...wetlandSurfaceUniforms(),
+   ...(view.islandShore?fishUniforms:{}),
    ...view.uniforms,
    sunDirection: view.uniforms.sunDirection ?? {value: new T.Vector3(-0.6, 1, 0.5).normalize()},
    sunColor: view.uniforms.sunColor ?? {value: new T.Color(1.1, 1.02, 0.88)},
@@ -3422,8 +3429,11 @@ export class CoastalFaunaView {
     if(instTint.a<0.){
      vFlatN=sNorm*cutoff;vBrushFront=front.xy;vFlatBlend=front.z;
     }
-    #ifdef COQUINA_VALVES
-     if(instCore.w == -4.){
+    #ifdef ISLAND_FORMS
+     if(instCore.w < -4.5){
+      vFlatN=sNorm*cutoff;vBrushFront=front.xy;vFlatBlend=front.z;
+      vRimNormal=instAxis/lA;vDomeNormal=instSide/lB;vBrush=vec4(radii,0.);
+     }else if(instCore.w == -4.){
       vFlatN=sNorm*cutoff;vBrushFront=front.xy;vFlatBlend=front.z;
       vFrame=vec4(instAxis/lA,lC/lA);vMate=vec4(instSide/lB,lC/lB);
      }
@@ -3437,7 +3447,7 @@ export class CoastalFaunaView {
    }
   `;
 
-  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL:'') + `
+  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL:'') + `
    float skinDistance(vec2 d,float width){
     float h=max(0.,1.-abs(d.x-d.y)/width);
     return min(d.x,d.y)-.25*width*h*h;
@@ -3513,17 +3523,29 @@ export class CoastalFaunaView {
       }
      }
     }
-    #ifdef COQUINA_VALVES
-     if(vCore.w< -3.5)covered=vDensity>.23&&g2<1.91;
+    #ifdef ISLAND_FORMS
+     if(vCore.w< -3.5)covered=vDensity>.23&&g2<(vCore.w< -4.5?2.58:1.91);
     #endif
     if(!covered)discard;`
     : `float alpha=clamp(surf,0.,1.);if(alpha<.03)discard;`}
-    #ifdef COQUINA_VALVES
-     vec3 valveTint=vTint,valveNormal;
-     if(vCore.w< -3.5)coquinaValve(vFlatN,normalize(vec3(vBrushFront,vFlatBlend)),vFrame.xyz,vMate.xyz,
-                                 vec2(vFrame.w,vMate.w),vCore.x,false,dome,valveTint,valveNormal);
+    #ifdef ISLAND_FORMS
+     vec3 formTint=vTint,formNormal,formOffset;
+     if(vCore.w< -4.5){
+      mat3 axes=mat3(vRimNormal,vDomeNormal,normalize(cross(vRimNormal,vDomeNormal)));
+      // Each splat has its own centre ray. Reconstruct the ray through
+      // this pixel so a close, foreshortened face meets both eye lenses.
+      vec3 front=normalize(vec3(vBrushFront,vFlatBlend));
+      vec3 ray=normalize(front*length(cameraPosition-vCenter)-vFlatN*vThick);
+      if(vCore.w == -5.)fishBody(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal);
+      else fishDetail(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal);
+      formOffset=axes*(vBrush.xyz*(vFlatN+ray*dome));
+     }else if(vCore.w == -4.)coquinaValve(vFlatN,normalize(vec3(vBrushFront,vFlatBlend)),vFrame.xyz,vMate.xyz,
+                                 vec2(vFrame.w,vMate.w),vCore.x,false,dome,formTint,formNormal);
     #endif
     vec3 pSurf=rim+vFrontW*(vThick*dome);
+    #ifdef ISLAND_FORMS
+     if(vCore.w< -4.5)pSurf=vCenter+formOffset;
+    #endif
     if (clipWaves && belowReflector(pSurf)) discard;
 
     vec4 dclip=projectionMatrix*viewMatrix*vec4(pSurf,1.);
@@ -3546,8 +3568,8 @@ export class CoastalFaunaView {
      normal*=inversesqrt(max(dot(normal,normal),.00001));
      nSurf=paired?normalize(mix(nSurf,normal,joinWeight)):normalize(nSurf+blend*normal);
     }
-    #ifdef COQUINA_VALVES
-     if(vCore.w< -3.5)nSurf=valveNormal;
+    #ifdef ISLAND_FORMS
+     if(vCore.w< -3.5)nSurf=formNormal;
     #endif
     float sunVis = sampleSunShadow(pSurf, nSurf);
     vec3 pigment=vCore.w == -2. ? bonnetheadPigment(dot(nSurf,vTint)) : vTint;
@@ -3568,8 +3590,8 @@ export class CoastalFaunaView {
     }
     if(paired&&joinWeight>0.)pigment=mix(pigment,mod(floor(vMate.w/vec3(1.,256.,65536.)),256.)/255.,joinWeight);
     vec3 painted=coastalDye(pigment,bristle,vBrush.w);
-    #ifdef COQUINA_VALVES
-     if(vCore.w< -3.5)painted=valveTint;
+    #ifdef ISLAND_FORMS
+     if(vCore.w< -3.5)painted=formTint;
     #endif
     vec4 material=vec4(vMat.x,vMat.y,1.,0.);
     // Thin vanes transmit broad daylight to the reverse side. Pigment stays
@@ -3628,7 +3650,7 @@ export class CoastalFaunaView {
   `;
 
   this.material = new T.ShaderMaterial({
-   defines:view.islandShore?{COQUINA_VALVES:1}:{},
+   defines:view.islandShore?{ISLAND_FORMS:1}:{},
    uniforms: this.uniforms,
    transparent: false,
    depthWrite: true,
@@ -3782,6 +3804,9 @@ export class CoastalFaunaView {
    );
    group.updateMatrixWorld(true);
    const swings = computePlacedMarkSwings(link, link.speed || 0, t);
+   if(this.sim.shapedFish&&fishProfiles[link.speciesId]?.tail[1]>.92){
+    for(const i of [0,1,3,4])swings['tail-ray-'+i]=swings['tail-mid'];
+   }
    if(this.sim.coquinaValves&&link.speciesId==='coquina-clam')swings['siphon-r']=swings.siphon;
    view.paintView?.setMarkSwings(link.id, swings);
   }

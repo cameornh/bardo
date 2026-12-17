@@ -357,7 +357,8 @@ const inventory=[
   "id": "baitfish",
   "name": "Bay Anchovy & Silverside",
   "latin": "Anchoa mitchilli",
-  "note": "Anchovy and silverside share one schooling form. The scientific name describes the anchovy. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
+  "note": "Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.",
+  "group": "Bony fish"
  },
  {
   "status": "Beach",
@@ -366,7 +367,8 @@ const inventory=[
   "id": "red-drum",
   "name": "Red Drum",
   "latin": "Sciaenops ocellatus",
-  "note": "Inshore Predator. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
+  "note": "Look for a black spot just above the base of the tail. The copper back fades to a pale belly. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.",
+  "group": "Bony fish"
  },
  {
   "status": "Beach",
@@ -375,7 +377,8 @@ const inventory=[
   "id": "spotted-seatrout",
   "name": "Spotted Seatrout",
   "latin": "Cynoscion nebulosus",
-  "note": "Inshore Predator. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
+  "note": "Black spots run down the olive back and onto the broad tail. Look for the long jaw and a deep notch between the dorsal fins. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.",
+  "group": "Bony fish"
  },
  {
   "status": "Beach",
@@ -384,7 +387,8 @@ const inventory=[
   "id": "southern-flounder",
   "name": "Southern Flounder",
   "latin": "Paralichthys lethostigma",
-  "note": "Inshore Predator. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
+  "note": "Both eyes look up from the mottled side. Long fin fringes trace the edge of the flat body as it settles into the sand. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.",
+  "group": "Bony fish"
  },
  {
   "status": "Beach",
@@ -393,7 +397,8 @@ const inventory=[
   "id": "pompano",
   "name": "Juvenile Florida Pompano",
   "latin": "Trachinotus carolinus",
-  "note": "Surf-Zone Predator. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
+  "note": "The deep silver body narrows sharply at the yellow forked tail. Two tall, swept fins face each other across the body. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.",
+  "group": "Bony fish"
  },
  {
   "status": "Beach",
@@ -402,7 +407,8 @@ const inventory=[
   "id": "pinfish",
   "name": "Gulf Pinfish",
   "latin": "Lagodon rhomboides",
-  "note": "Feeds on blade algae and small animals. Dense seagrass screens prey and shelters the fish. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
+  "note": "A black shoulder spot interrupts the narrow gold stripes. Dense seagrass shelters the fish as it feeds on blade algae and small animals. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.",
+  "group": "Bony fish"
  },
  {
   "status": "Beach",
@@ -411,7 +417,8 @@ const inventory=[
   "id": "killifish",
   "name": "Sheepshead Minnow",
   "latin": "Cyprinodon variegatus",
-  "note": "Swale Pond Minnow. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too."
+  "note": "A small upturned mouth, dark bars and a rounded tail distinguish this swale fish. Males can show a blue nape and orange belly. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.",
+  "group": "Bony fish"
  },
  {
   "status": "Beach",
@@ -681,7 +688,8 @@ const inventory=[
   "id": "spanish-mackerel",
   "name": "Spanish mackerel",
   "latin": "Scomberomorus maculatus",
-  "note": "A seasonal hunting school. Breaks off its route to escape a grab and stays wary of nearby reaches in the water."
+  "note": "This seasonal hunter has gold spots, a dark first dorsal fin and rows of finlets leading to a deeply forked tail. Breaks off its route to escape a grab and stays wary of nearby reaches in the water.",
+  "group": "Bony fish"
  },
  {
   "status": "Beach",

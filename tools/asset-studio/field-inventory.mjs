@@ -1,4 +1,5 @@
 import {sketches} from '../../src/asset-studio/sketch-fauna/residents.js';
+import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 // The two main rosters come from production. The additional lists cover
 // separate dune, visitor and benthic emitters. One row per visual identity.
 import {COASTAL_SPECIES} from '../../src/asset-studio/coastal-flora.js';
@@ -27,12 +28,17 @@ const fieldNotes={
  'coquina-clam':'The short, angular end carries two siphons. A muscular foot pulls the rounded end into wet sand. Some shells have dark rays across their growth rings, while others are almost plain.',
  'marsh-periwinkle':'Grazes algal film along the swale edge and climbs cordgrass as the tide rises.',
  'grass-shrimp':'Grazes algae from seagrass. Thinning blades leave less shelter from predators.',
- pinfish:'Feeds on blade algae and small animals. Dense seagrass screens prey and shelters the fish.'
+ 'spotted-seatrout':'Black spots run down the olive back and onto the broad tail. Look for the long jaw and a deep notch between the dorsal fins.',
+ 'southern-flounder':'Both eyes look up from the mottled side. Long fin fringes trace the edge of the flat body as it settles into the sand.',
+ 'red-drum':'Look for a black spot just above the base of the tail. The copper back fades to a pale belly.',
+ pompano:'The deep silver body narrows sharply at the yellow forked tail. Two tall, swept fins face each other across the body.',
+ killifish:'A small upturned mouth, dark bars and a rounded tail distinguish this swale fish. Males can show a blue nape and orange belly.',
+ pinfish:'A black shoulder spot interrupts the narrow gold stripes. Dense seagrass shelters the fish as it feeds on blade algae and small animals.'
 };
 for(const s of REGIONAL_FAUNA){
  const place=Object.keys(habitats).find(key=>habitats[key].includes(s.id));
  add('Beach','Animals',place,s.id,s.commonName,s.scientific,
-  s.id==='baitfish'?'Anchovy and silverside share one schooling form. The scientific name describes the anchovy.':fieldNotes[s.id]??s.group);
+  s.id==='baitfish'?'Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy.':fieldNotes[s.id]??s.group);
 }
 for(const s of sketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
 function group(status,kind,place,rows){
@@ -53,7 +59,7 @@ group('Beach','Animals','Gulf visitors',[
  ['sea-nettle','Sea nettle','Chrysaora spp.','Long tentacles trail beneath a striped bell.'],
  ['portuguese-man-o-war','Portuguese man o’ war','Physalia physalis','A floating colony. Shown stranded on sand.'],
  ['brief-squid','Atlantic brief squid','Lolliguncula brevis','Appears during brief school visits.'],
- ['spanish-mackerel','Spanish mackerel','Scomberomorus maculatus','A seasonal hunting school.'],
+ ['spanish-mackerel','Spanish mackerel','Scomberomorus maculatus','This seasonal hunter has gold spots, a dark first dorsal fin and rows of finlets leading to a deeply forked tail.'],
  ['cownose-ray','Cownose ray','Rhinoptera bonasus','A seasonal visitor to shallow feeding grounds.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
@@ -156,6 +162,7 @@ const handling=[
  [['diamondback-terrapin'],'Scrambles on land or dives in water. A recent scare increases the distance at which it retreats.']
 ];
 for(const r of records){
+ if(fishProfiles[r.id])r.group='Bony fish';
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];
  if(note)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+note;
 }

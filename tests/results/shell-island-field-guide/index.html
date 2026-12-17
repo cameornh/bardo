@@ -70,7 +70,7 @@ footer{color:var(--quiet);border-top:1px solid var(--rule);font-size:13px;paddin
 <header>
 <div><div class="kicker">Ecology field guide · 17 December 2026</div>
 <h1>Shell Island Beach</h1>
-<p>Browse coastal life and the traces it leaves. Select a screenshot for the full frame. The eight <a href="#imagined" id="imagined">imagined animals</a> come from a sketch. Shore finds trace back to the organisms that produced them.</p></div>
+<p>Browse coastal life and the traces it leaves. Compare <a href="#fish" id="fish">bony fish</a> or explore the eight <a href="#imagined" id="imagined">imagined animals</a> from a sketch. Select a screenshot for the full frame. Shore finds trace back to the organisms that produced them.</p></div>
 <dl id="totals"></dl>
 </header>
 <div class="controls">
@@ -148,7 +148,7 @@ viewer.onclick=e=>{if(e.target===viewer)viewer.close()};
 function render(){
  const query=normalize(search.value.trim());
  const rows=inventory.filter(r=>(active==='All'||group(r)===active)&&(!place.value||r.habitat===place.value)
-  &&normalize([r.name,r.latin,r.note,r.kind,label(r)].join(' ')).includes(query));
+  &&normalize([r.name,r.latin,r.note,r.kind,r.group,label(r)].join(' ')).includes(query));
  for(const b of el('tabs').children)b.setAttribute('aria-pressed',String(active===b.textContent));
  photos=[];el('list').replaceChildren();
  for(const [i,k] of tabs.slice(1).entries()){
@@ -181,11 +181,11 @@ function render(){
  el('count').textContent=rows.length+' of '+inventory.length+' entries · '+photos.length+' screenshots';
  el('none').hidden=rows.length>0;
 }
-function showImagined(){
- active='Animals';place.value='';search.value='Imagined species';render();
+for(const [id,term] of [['imagined','Imagined species'],['fish','Bony fish']]){
+ const select=()=>{active='Animals';place.value='';search.value=term;render()};
+ el(id).onclick=e=>{e.preventDefault();select()};
+ if(location.hash==='#'+id)select();
 }
-el('imagined').onclick=e=>{e.preventDefault();showImagined()};
-if(location.hash==='#imagined')showImagined();
 search.oninput=place.onchange=render;
 el('reset').onclick=()=>{search.value=place.value='';active='All';render();search.focus()};
 render();

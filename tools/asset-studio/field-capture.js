@@ -1,3 +1,4 @@
+import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 import {lookoutSeat,mountLookout,timberWalk,stepSketch} from '../../src/asset-studio/sketch-fauna/behavior.js';
 import {sketchById} from '../../src/asset-studio/sketch-fauna/residents.js';
 import {startEscape,stepEscape} from '../../src/asset-studio/island-shore/release-response.js';
@@ -245,8 +246,9 @@ export async function openField(){
   }
   const worm=wildlife.agents[0];
   if(id==='pink-thread'&&worm?.underTimber)dir.set(Math.cos(worm.shelterYaw),.96,Math.sin(worm.shelterYaw));
+  if(fishProfiles[id])dir.set(.19,id==='southern-flounder'?3.8:.128,1);
   const center=box.getCenter(new Vector3()),size=box.getSize(new Vector3());
-  const height=Math.max(size.y,size.x*.75,size.z*.72)*margin*(id==='portuguese-man-o-war'?1.04:id==='spiders'?1.19:['petal-mite','milk-star'].includes(id)?1.31:1);
+  const height=Math.max(size.y,size.x*.75,size.z*.72)*margin*(fishProfiles[id]?.849:id==='portuguese-man-o-war'?1.04:id==='spiders'?1.19:['petal-mite','milk-star'].includes(id)?1.31:1);
   const distance=Math.max(allowProps&&animals.has(id)?.28:sites.has(id)?(id==='spionid'?.19:id==='epiphytes'?.82:['sand-dollar','shell-calc','sea-star'].includes(id)?1.65:Math.min(1.45,Math.max(.42,-center.y*.82))):plants.has(id)?2.25:id==='tiger-beetle'?2.52:1.72,(sites.has(id)?1.32:1.9)*height);
 
   if(id==='epiphytes')center.y+=.088;
@@ -258,6 +260,7 @@ export async function openField(){
   camera.updateMatrixWorld(true);
   view.headlamp=!['floating-sargassum','live-sea-star','pen-shell','pen-nacre','ribbed-valve','petal-mite','pink-thread','sargassum-wrack','spionid'].includes(id);
   const intensity=view.headlampIntensity;
+  if(fishProfiles[id])view.headlampIntensity=id==='southern-flounder'?1.24:1.13;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
   if(id==='sand-dollar')view.headlampIntensity=1.35;
   if(id==='shell-calc'||id==='coquina-clam')view.headlampIntensity=1.1;

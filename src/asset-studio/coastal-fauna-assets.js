@@ -1,3 +1,4 @@
+import {sculptFish,fishProfiles} from './fish-form.js';
 import {terrapinForm} from './barrier-residents.js';
 import {predators} from './coastal-predators.js';
 // Procedural Asset Studio sculpts for all 19 St. Andrews / Shell Island coastal animal species.
@@ -394,6 +395,8 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187, live=false) {
    const side = s > 0 ? 'r' : 'l';
    mountMark(body, `tentacle-${side}`, [s * 0.028, cy - 0.028, 0.068], [s * 0.48, 0.32, 0.82], UP, 0.064, 0.20, 0.10, 'racerunner-stripe', 'ribbon', 0.88, 0.60);
   }
+ } else if(live&&fishProfiles[speciesId]){
+  sculptFish(fishProfiles[speciesId],body,addStamp,mountMark);
  } else {
   const profile=predators[speciesId];
   const flat=speciesId==='southern-flounder';
