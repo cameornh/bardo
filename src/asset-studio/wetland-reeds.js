@@ -971,7 +971,7 @@ export class WetlandReeds{
    // Scale the outer fade distance by crown height. Keep the
    // longer range of trees, tall shrubs and the kilometre-scale stands.
    const specMax=this.balanced?Math.min(authoredRange,Math.max(60,48*(maxY-minY))):authoredRange;
-   return {specMax,conform,guild:a.ecology?.palmRole==='regional'?'scrub':SPECIES_BY_ID.get(a.speciesId??a.id?.replace(/^example-/,''))?.guild,ranges:lodRangesForMaxDist(specMax),halfH,radius};
+   return {specMax,conform,guild:a.ecology?.palmRole==='regional'?'scrub':SPECIES_BY_ID.get(a.speciesId??a.id?.replace(/^example-/,''))?.guild??a.ecology?.guild,ranges:lodRangesForMaxDist(specMax),halfH,radius};
   });
   for(const [variant,a] of assets.entries()){
    if(!instancedReed(a))continue;

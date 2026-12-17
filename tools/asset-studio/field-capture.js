@@ -132,7 +132,8 @@ export async function openField(){
    const asset=plants.get(id);
    props.contact.update(land,{x:sx,z:sz},view.sand,view.activePhysics?.sandTerrain);
    const base=new Vector3(sx,props.contact.height(sx,sz),sz);
-   const ins={id:'specimen',assetId:asset.id,transform:{position:base.toArray(),rotation:[0,0,0],scale:[1,1,1]}};
+   const scale=asset.ecology?.naturalScale??1;
+   const ins={id:'specimen',assetId:asset.id,transform:{position:base.toArray(),rotation:[0,0,0],scale:[scale,scale,scale]}};
    reeds.instances=[ins];
    reeds.placed=[plantedCrown(ins,reeds.assets.indexOf(asset))];
    reeds.placedSet=new Set(reeds.placed);
@@ -140,10 +141,10 @@ export async function openField(){
     const m=reedPartMatrix(p);
     for(const point of [new Vector3(),new Vector3(0,p.stamps[0].size[1]*2,0),
      ...(p.marks??[]).map(mark=>new Vector3(...mark.root).addScaledVector(new Vector3(...mark.axis),mark.length))]){
-     box.expandByPoint(point.applyMatrix4(m).add(base));
+     box.expandByPoint(point.applyMatrix4(m).multiplyScalar(scale).add(base));
     }
    }
-   dir.y=box.max.y-base.y>1?.13:.58;
+   dir.y=id==='sea-oxeye'?1.05:box.max.y-base.y>1?.13:.58;
   }else if(animals.has(id)){
    const {a:subject,key}=animals.get(id);
    let a={...subject};

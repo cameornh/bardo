@@ -19,6 +19,10 @@ export function reedFamily(library,regional=false){
  if(regional)for(const a of library.assets){
   if(a.ecology?.palmRole==='regional'&&!assets.includes(a))assets.push(a);
  }
+ if(regional)for(const m of library.families.find(f=>f.id==='example-salt-marsh')?.members??[]){
+  const a=library.assets.find(a=>a.id===m.assetId);
+  if(a&&!assets.includes(a))assets.push(a);
+ }
  return assets;
 }
 export function instancedReed(asset){

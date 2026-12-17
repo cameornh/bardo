@@ -6,10 +6,10 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
-| Plants and algae | 65–85 | 75 | 35 | 40 |
+| Plants and algae | 65–85 | 75 | 39 | 36 |
 | Invertebrates | 130–180 | 155 | 41 | 114 |
 | Vertebrates | 50–70 | 60 | 20 | 40 |
-| Total | 245–335 | 290 | 96 | 194 |
+| Total | 245–335 | 290 | 100 | 190 |
 
 Count a shared model once, even when it represents a guild. Exclude the eight imagined residents, six finds, microscopic effects and life stages. Track fungi separately. Nine [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins and Florida sea cucumbers. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
 
@@ -17,7 +17,7 @@ Count a shared model once, even when it represents a guild. Exclude the eight im
 
 1. Keep item 14 active. The nest checks now reconcile both seabirds with their predators through repeated visits and saves. Trace the next step into predator maintenance and offspring. Extend the checks to raccoons when they arrive.
 2. Couple eastern oysters, oyster drills and porcelain crabs to hard substrate. Test settlement, filtration, competition, shell deposits and low oxygen. Connect larvae to item 15.
-3. Grow the vegetation and its consumers together. Start with sea oxeye, saltgrass, glasswort and saltwort along a salinity gradient, then beach bean, coastal groundcherry, pollinators and wrack scavengers. Test winter gaps, storm burial and patch recovery.
+3. Grow the vegetation and its consumers together. Sea oxeye, saltgrass, perennial glasswort and saltwort now occupy separate, overlapping marsh elevations. Follow with saltmarsh bulrush, beach bean, coastal groundcherry, pollinators and wrack scavengers. Test winter gaps, storm burial and patch recovery.
 4. Introduce estuary nursery fish and shorebird visitors in small groups once their prey can support them. Use real absence windows. Leave large predators and occasional mammals until prey budgets can sustain a visit.
 
 Each candidate needs a range and habitat check, a visible form, an origin, a resource or habitat interaction, a loss or departure path, save and load checks and an in-scene guide image. Give every new animal an independent identity, habitat-appropriate movement, hand contact, resistance, release and recovery. Test relocation across food patches and saves. Active saves preserve the animal. Include each new animal in the [travel tests](../../tests/studio-wildlife-travel.test.js) and resample open habitat from the census when the region returns. Where an animal can be confined, test whether the return point is reachable in the time away. Local stocks can fund settlement and feeding. Reserve aggregate-only treatment for microscopic life. Exercise aged worlds, local depletion and recovery away from spawn. Measure the busy beach at 200% LOD before expanding always-active populations.
@@ -28,7 +28,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 
 | Item | Group | Habitat | Candidates | First interaction to verify |
 | --- | --- | --- | --- | --- |
-| 18 | Plants | Marsh & swale | Sea oxeye, Saltgrass, Perennial glasswort, Saltwort, Saltmarsh bulrush | Salt exposure and flood duration sort the high and low marsh. |
+| 18 | Plants | Marsh & swale | Saltmarsh bulrush | Salt exposure and flood duration sort the high and low marsh. |
 | 18 | Plants | Marsh & swale | Pickerelweed, Duck potato, Gulf coast spikerush, Maidencane, Southern cattail | Freshwater swales open and close as the water table changes. |
 | 18 | Plants | Open beach | Beach bean, Coastal groundcherry, Beach croton, Seaside spurge, Seabeach amaranth | Salt spray, burial and wrack nutrients govern establishment. |
 | 18 | Plants | Foredune | Seaside goldenrod, Blanketflower, Beach evening primrose, Dune sandspur, Beach cordgrass | Flowering time and seed set change insect and mouse food. |

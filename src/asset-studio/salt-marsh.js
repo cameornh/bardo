@@ -1,0 +1,86 @@
+// A patch grows from a stable seed bank, independent of the render radius.
+// Sample a representative year of the same Gulf tide used by the ocean.
+// Eight-hour offsets drift through the diurnal cycle over the lunar month.
+import {panamaTide} from './coastal-astronomy.js';
+
+let highWater;
+export function inundation(height){
+ if(!highWater){
+  highWater=Float64Array.from({length:365*3},(_,i)=>{
+   const tide=panamaTide(i*8);
+   return tide.astroTideM+tide.stericM;
+  }).sort();
+ }
+ let lo=0,hi=highWater.length;
+ while(lo<hi){
+  const mid=(lo+hi)>>>1;
+  if(highWater[mid]<height)lo=mid+1;else hi=mid;
+ }
+ return 1-lo/highWater.length;
+}
+
+// Broad, overlapping recruitment envelopes, not local survey measurements.
+// Flood and salinity ranges are fractions. Spacing is in metres.
+export const marshScale=1/3;
+export const marshPlants=[
+ {id:'sea-oxeye',name:'Sea oxeye',scientificName:'Borrichia frutescens',
+  salt:[.19,.88],flood:[0,.13],spacing:.50,spread:.84,shoots:4,moisture:.10,
+  note:'Silver-green leaves and yellow flower heads mark the better drained edge of the upper marsh.'},
+ {id:'saltgrass',name:'Saltgrass',scientificName:'Distichlis spicata',
+  salt:[.16,1],flood:[0,.28],spacing:.23,spread:1.25,shoots:9,moisture:.22,
+  note:'Rhizomes send up rows of short, stiff blades in brackish and salty high marsh.'},
+ {id:'perennial-glasswort',name:'Perennial glasswort',scientificName:'Salicornia ambigua',
+  salt:[.46,1],flood:[.015,.45],spacing:.21,spread:.74,shoots:6,moisture:.55,
+  note:'Jointed green shoots fork above a creeping base on damp salt flats. Older tips flush rusty red.'},
+ {id:'saltwort',name:'Saltwort',scientificName:'Batis maritima',
+  salt:[.34,1],flood:[.002,.34],spacing:.29,spread:1.03,shoots:6,moisture:.42,
+  note:'Thick, opposite leaves crowd the arching stems of a spreading mat on the saline marsh margin.'}
+];
+export const marshById=new Map(marshPlants.map(p=>[p.id,p]));
+const ramp=x=>Math.max(0,Math.min(1,x));
+export function marshSuitability(spec,e,datum){
+ const dz=e.elevation-datum;
+ if(dz<-.08||dz>.84||e.moisture<spec.moisture||e.salinity<spec.salt[0])return 0;
+ const wet=inundation(dz),[low,high]=spec.flood;
+ const flooding=ramp((high-wet)/.075)*(low?ramp((wet-low)/.035):1);
+ return flooding*ramp((e.salinity-spec.salt[0])/.16)*ramp((spec.salt[1]+.09-e.salinity)/.13)*
+  ramp((e.moisture-spec.moisture)/.18)*ramp((.53-e.slope)/.32)*
+  (1-e.sandMobility)*(e.duneCover??1);
+}
+
+export function recruitMarsh(land,tx,tz,tile,out,variants,rand){
+ // A founder must compete for a gap. Each new rooted shoot must still
+ // survive its own flooding regime, including across a steep creek bank.
+ const datum=land.climate.seaLevelOffset;
+ const shore=land.shoreDistance((tx+.5)*tile,(tz+.5)*tile);
+ if(shore<28||shore>335)return;
+ for(let i=0;i<22;i++){
+  const x=(tx+rand())*tile,z=(tz+rand())*tile;
+  const y=land.height(x,z);
+  if(y<datum-.08||y>datum+.84)continue;
+  const seedbed=land.environment(x,z,y);
+  let total=0,spec;
+  for(const s of marshPlants){
+   if(!variants.has(s.id))continue;
+   const weight=marshSuitability(s,seedbed,datum);
+   if(weight>0){total+=weight;if(rand()*total<weight)spec=s;}
+  }
+  if(!spec||rand()>total)continue;
+  const heading=rand()*Math.PI*2,stem='stand/'+tx+'/'+tz+'/marsh-'+i;
+  for(let j=0;j<spec.shoots;j++){
+   const angle=heading+(j%2?Math.PI:0)+(rand()-.5)*(spec.id==='saltgrass'?.54:2.7);
+   const reach=spec.spread*Math.ceil(j/2)*2/spec.shoots;
+   const px=x+Math.cos(angle)*reach,pz=z+Math.sin(angle)*reach;
+   const e=j?land.environment(px,pz):seedbed;
+   const fit=marshSuitability(spec,e,datum);
+   const occupied=Math.floor(px/tile)!==tx||Math.floor(pz/tile)!==tz||
+    out.some(p=>(p.x-px)**2+(p.z-pz)**2<spec.spacing**2);
+   if(occupied||fit<=rand()*.72){if(!j)break;continue;}
+   out.push({id:stem+'/'+j,speciesId:spec.id,variant:variants.get(spec.id),
+    x:px,z:pz,y:e.elevation,terrainY:e.elevation,slopeX:e.slopeX,slopeZ:e.slopeZ,
+    size:marshScale*(.70+.34*fit)*(.86+rand()*.32),yaw:angle,subVariant:rand()<.5?0:1,
+    vitality:fit,leanX:.06*e.windDirX,leanZ:.06*e.windDirZ,hueShift:(rand()-.5)*.13,
+    origin:j?'vegetative spread':'seed bank',...(j?{parent:stem+'/0'}:{})});
+  }
+ }
+}

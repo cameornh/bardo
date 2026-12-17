@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {inventory} from '../tools/asset-studio/field-inventory.mjs';
+import {marshPlants} from '../src/asset-studio/salt-marsh.js';
 import {COASTAL_SPECIES} from '../src/asset-studio/coastal-flora.js';
 import {REGIONAL_FAUNA} from '../src/asset-studio/coastal-fauna.js';
 
@@ -11,7 +12,8 @@ test('the published guide covers the live rosters and keeps future forms separat
  const script=readFileSync(new URL('inventory.js',dir),'utf8');
  assert.deepEqual(JSON.parse(script.slice('const inventory='.length,-2)),inventory);
  const current=new Set(inventory.filter(r=>r.status==='Beach').map(r=>r.id));
- for(const {id} of [...COASTAL_SPECIES,...REGIONAL_FAUNA])assert.ok(current.has(id),id);
+ for(const {id} of [...COASTAL_SPECIES,...marshPlants,...REGIONAL_FAUNA])assert.ok(current.has(id),id);
+ assert.deepEqual(inventory.filter(r=>r.group==='Salt marsh').map(r=>r.id).sort(),marshPlants.map(s=>s.id).sort());
  assert.ok(current.has('spionid')&&current.has('epiphytes'));
  for(const id of ['needle-palm','dwarf-palmetto','live-sea-star','floating-sargassum'])assert.ok(current.has(id),id);
  assert.ok(!current.has('sea-star')&&!current.has('sargassum-wrack'));
@@ -55,7 +57,7 @@ test('natural diversity totals reconcile with named batches, excluding remains, 
   assert.ok(!names.has(name),r.name);
   names.add(name);
  }
- assert.deepEqual(living,{Plants:35,Invertebrates:41,Vertebrates:20});
- assert.deepEqual(planned,{Plants:40,Invertebrates:114,Vertebrates:40});
- assert.equal(inventory.filter(r=>r.status==='Planned').length,196);
+ assert.deepEqual(living,{Plants:39,Invertebrates:41,Vertebrates:20});
+ assert.deepEqual(planned,{Plants:36,Invertebrates:114,Vertebrates:40});
+ assert.equal(inventory.filter(r=>r.status==='Planned').length,192);
 });

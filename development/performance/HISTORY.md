@@ -2,6 +2,27 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## December 17 sustained playback
+
+Run the [sustained beach check](../../tests/studio-sustained-beach.html?passes=6) on seed 2187 at 200% LOD and 85% resolution. Each pass visits wildlife, foredune, swale and nearshore in the same live world. Each view settles for 1.4 s and measures 7.5 s. Even passes add four five-sided pens to the worker’s animal obstacle input only. The check uses 20 fixed Rapier colliders without drawing them. It does not measure pile dynamics. The default three passes take about 107 s of playback. Six passes take about 214 s, with 180 s sampled.
+
+Headless Chrome on a Mac with Radeon Pro 560X, Metal and an 807 × 498 drawing buffer reported WebGPU for hearing, schooling and spine poses. The CPU worker ran all recorded decision and food ticks, with no local replay. Physics speed uses elapsed solver time divided by elapsed wall time. Wildlife speed uses the published wildlife clock, which can lag by a batch. Values below are means of the four windows in each pass.
+
+| Pass | Original physics | Revised physics | Revised wildlife | Revised FPS | Decision ms/tick | Prepare results ms/tick |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.960× | 0.985× | 0.995× | 15.4 | 36.9 | 11.4 |
+| 2 | 1.000× | 0.980× | 0.977× | 15.0 | 36.9 | 11.8 |
+| 3 | 0.759× | 0.862× | 0.850× | 14.8 | 63.4 | 12.3 |
+| 4 | — | 0.947× | 0.937× | 15.0 | 57.6 | 11.5 |
+| 5 | — | 0.999× | 1.000× | 15.0 | 43.2 | 14.1 |
+| 6 | — | 0.962× | 0.952× | 15.0 | 52.4 | 12.9 |
+
+Over the matching first three passes the original averaged 0.907× and 22.0 FPS, and the revised run averaged 0.943× and 15.0 FPS. The worst per-view p95 draw interval fell from 220 to 108 ms. The first wildlife sample rose from 0.843× to 0.942×. The six-pass run with the four new marsh species averaged **0.956× physics, 0.952× wildlife and 15.0 FPS**. The final eight windows averaged 0.980× physics. Three of 24 windows fell below 0.90×, with a low of 0.734× in nearshore on pass three. These are individual runs. The late slowdown varies in severity and coincided with longer CPU decision times. Machine load and the changing ecology were not isolated.
+
+The [presentation clock](../../src/asset-studio/playback-pacing.js) now uses smoothed worker time per 15 Hz decision, including preparation for transfer. It reserves headroom at 20 FPS above 57% capacity used and at 15 FPS above 66%, with recovery thresholds of 42% and 54%. Light loads retain the normal 60 FPS ceiling. A 20 FPS-only trial averaged 0.935× over six passes and fell to 0.670× on one view. The 120 Hz physics and 15 Hz decision steps, resolution and requested LOD are unchanged. [Pacing checks](../../tests/studio-sustained-beach.test.js) cover both thresholds and recovery. The worker now indexes animal state during loading and reconciles intervening edits before play. [Handoff checks](../../tests/studio-wildlife-decisions.test.js) compare immediate and delayed starts against local decisions.
+
+A separate CPU profile on a seeded sector found about half of samples under individual decisions and roughly a quarter in preparing the state graph. We removed temporary key/value pairs from its retirement sweep. Rewriting general object enumeration was slower. A finer terrain cache plus cached barrier cells preserved six successive state digests over the comparison but made no clear difference to tick cost, so both experiments were dropped. Next sample a sustained slow window on the target device, especially crab foot placement and local food transfers, and compare disturbance and storm workloads.
+
 ## December 17 first grab
 
 On the Radeon Pro 560X Mac, headless Chrome with Metal, [live swash view](../../tests/asset-studio.html?test=wetland&seed=2187), 1072 × 720 window, 85% resolution and automatic LOD, a first 6.3 L scoop took **1,614 ms before and 31 and 42 ms after** from pointer release to the pickup readout. These are individual runs. Hold at 50% across and 78% down the canvas for about 230 ms, release and observe the first sand volume message. Both revised runs had the browser cache disabled. The second animation callback after release arrived after 144 and 147 ms respectively. This measures frame scheduling only. Neither timing measures display latency or sustained throughput.

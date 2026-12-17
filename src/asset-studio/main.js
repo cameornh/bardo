@@ -1048,7 +1048,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const next=await preparation.prepare();
    if(!next||!preparation.ready)return;
    view.islandShore.prepareSand(next.groundMaterial);
-   next.islandClock?.decisions?.prepare(view.garden);
+   await next.islandClock?.decisions?.prepare(view.garden);
+   if(disposed||physics||!preparation.ready)return;
    $('physics-status').textContent='Collision shapes ready. Grab something or press Play physics.';
   }catch(e){notice('Physics preparation failed. Play or grab to retry. '+e.message);}
  }
@@ -1588,7 +1589,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  const beachPresentation=new BeachPresentation();
  let lastPulse=-1;
  function tick(now){if(disposed||stop)return;frame=requestAnimationFrame(tick);if(squidSeek||now-lastDraw<1000/60-.3)return;const decisions=physics?.islandClock?.decisions;
- if(!beachPresentation.due(now,playing&&!clock.paused&&decisions?.worker&&decisions.pacing.rate<.88))return;
+ if(!beachPresentation.due(now,playing&&!clock.paused&&decisions?.worker&&(decisions.pacing.busy||decisions.pacing.rate<.88),decisions?.pacing.constrained))return;
  if(physics?.islandClock)physics.islandClock.surveyPaused=!playing;
  lastDraw=now;view.beachDetail?.sample(now);const dt=clock.frame(now);
  if(!clock.paused)stepEcoCycle(dt,now);

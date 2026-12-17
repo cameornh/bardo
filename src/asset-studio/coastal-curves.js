@@ -73,5 +73,5 @@ export function coastalStudy(mode){
 }
 
 const grasses=new Set(['coastal-reed','sea-oats','bitter-panic','railroad-vine','needlerush',
- 'gulf-bluestem','smooth-cordgrass','saltmeadow-cordgrass','seashore-dropseed','gulf-muhly','broomsedge']);
+ 'saltgrass','gulf-bluestem','smooth-cordgrass','saltmeadow-cordgrass','seashore-dropseed','gulf-muhly','broomsedge']);
 export const usesCoastalCurves=asset=>grasses.has(asset?.speciesId);

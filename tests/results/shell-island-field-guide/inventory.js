@@ -235,6 +235,46 @@ const inventory=[
  },
  {
   "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Marsh & swale",
+  "id": "sea-oxeye",
+  "name": "Sea oxeye",
+  "latin": "Borrichia frutescens",
+  "note": "Silver-green leaves and yellow flower heads mark the better drained edge of the upper marsh.",
+  "group": "Salt marsh"
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Marsh & swale",
+  "id": "saltgrass",
+  "name": "Saltgrass",
+  "latin": "Distichlis spicata",
+  "note": "Rhizomes send up rows of short, stiff blades in brackish and salty high marsh.",
+  "group": "Salt marsh"
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Marsh & swale",
+  "id": "perennial-glasswort",
+  "name": "Perennial glasswort",
+  "latin": "Salicornia ambigua",
+  "note": "Jointed green shoots fork above a creeping base on damp salt flats. Older tips flush rusty red.",
+  "group": "Salt marsh"
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Marsh & swale",
+  "id": "saltwort",
+  "name": "Saltwort",
+  "latin": "Batis maritima",
+  "note": "Thick, opposite leaves crowd the arching stems of a spreading mat on the saline marsh margin.",
+  "group": "Salt marsh"
+ },
+ {
+  "status": "Beach",
   "kind": "Animals",
   "habitat": "Open beach",
   "id": "mole-crab",
@@ -1060,50 +1100,6 @@ const inventory=[
   "name": "Florida sea cucumber",
   "latin": "Holothuria floridana",
   "note": "Look for the mottled back and small feeding tentacles sweeping the sand. It digests organic particles and leaves the rest on the bottom. Look under Microhabitats in the transect menu."
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Sea oxeye",
-  "latin": "",
-  "note": "Salt exposure and flood duration sort the high and low marsh.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Saltgrass",
-  "latin": "",
-  "note": "Salt exposure and flood duration sort the high and low marsh.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Perennial glasswort",
-  "latin": "",
-  "note": "Salt exposure and flood duration sort the high and low marsh.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Marsh & swale",
-  "id": null,
-  "name": "Saltwort",
-  "latin": "",
-  "note": "Salt exposure and flood duration sort the high and low marsh.",
-  "item": 18,
-  "category": "Plants"
  },
  {
   "status": "Planned",

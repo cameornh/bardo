@@ -1,3 +1,4 @@
+import {marshById,recruitMarsh} from './salt-marsh.js';
 import {recruitPalms} from './hammock-palms.js';
 import {barrierCell, barrierFacies, barrierHeight, barrierGLSL, inletStrength, inletOffset, sedimentCore} from './barrier-geology.js';
 // Barrier-island geomorphology, continuous coastal environmental fields and
@@ -579,8 +580,13 @@ export class Wetland {
   const speciesPool = [];
   const recruits = new Map();
   const regional=this.regionalPalms?new Map():null;
+  let marsh;
   if (Array.isArray(assetsOrCount)) {
    for (const [variant, a] of assetsOrCount.entries()) {
+    if(marshById.has(a?.speciesId)){
+     (marsh??=new Map()).set(a.speciesId,variant);
+     continue;
+    }
     if(a?.ecology?.palmRole){
      if(a.ecology.palmRole==='regional')regional?.set(a.id,variant);
      if(a.ecology.palmRole==='recruit')recruits.set(a.speciesId,variant);
@@ -594,7 +600,7 @@ export class Wetland {
    if (count === 1) speciesPool.push({variant: 0, spec: COASTAL_SPECIES[0]});
    else for (let v = 0; v < Math.min(count, COASTAL_SPECIES.length); v++) speciesPool.push({variant: v, spec: COASTAL_SPECIES[v]});
   }
-  if (!speciesPool.length) return [];
+  if (!speciesPool.length&&!marsh) return [];
 
   const salt = (Math.floor(hash(tx, tz) * 4294967296) ^ this.seed) >>> 0;
   const r = randomSequence(salt);
@@ -740,6 +746,7 @@ export class Wetland {
    }
   }
   if(regional?.size)recruitPalms(this,tx,tz,REED_TILE,out,regional,randomSequence(salt^0x46e6f825));
+  if(marsh)recruitMarsh(this,tx,tz,REED_TILE,out,marsh,randomSequence(salt^0x319de156));
   return out;
  }
 

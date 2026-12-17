@@ -1,3 +1,4 @@
+import {marshPlants} from '../../src/asset-studio/salt-marsh.js';
 import {readFileSync} from 'node:fs';
 import {smallBed} from '../../src/asset-studio/coastal-bed-stocks.js';
 import {sketches} from '../../src/asset-studio/sketch-fauna/residents.js';
@@ -15,6 +16,7 @@ for(const s of COASTAL_SPECIES){
   s.id==='coastal-reed'?'One general wetland reed form.':
   s.id==='sea-oats'?'Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
 }
+for(const s of marshPlants)add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
 const habitats={
  'Open beach':['mole-crab','beach-hopper','ghost-crab','kelp-fly','sanderling','laughing-gull','coquina-clam','tiger-beetle','wilsons-plover'],
  'Marsh & swale':['fiddler-crab','sand-gnat','dragonlet','killifish','marsh-periwinkle','diamondback-terrapin'],
@@ -170,6 +172,7 @@ const handling=[
  [['diamondback-terrapin'],'Scrambles on land or dives in water. A recent scare increases the distance at which it retreats.']
 ];
 for(const r of records){
+ if(marshPlants.some(s=>s.id===r.id))r.group='Salt marsh';
  if(fishProfiles[r.id])r.group='Bony fish';
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];
  if(note)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+note;

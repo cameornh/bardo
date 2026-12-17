@@ -230,3 +230,8 @@ The cordgrass patches reuse the periwinkle farming study by [Silliman and Newell
 
 - The [St. Joseph Bay field experiment](https://www.frontiersin.org/journals/marine-science/articles/10.3389/fmars.2022.892219/full) documents variegated sea urchins grazing turtlegrass on the Florida Panhandle. The simulation debits a shared seagrass stock. Individual plant clipping and recruitment outbreaks remain open.
 - The [Florida Museum seagrass account](https://www.floridamuseum.ufl.edu/southflorida/habitats/seagrasses/life/) describes slow movement and sediment ingestion in Florida sea cucumbers. The [Florida Keys survey](https://proceedings.gcfi.org/wp-content/uploads/2018/10/GCFI_69_81.pdf) describes patchy habitat use. The model tracks organic matter in surface sediment. Body dimensions, transfer rates and movement speeds are provisional.
+
+### Salt marsh vegetation
+
+- [UF/IFAS salt marsh overview](https://ask.ifas.ufl.edu/publication/FA272), the [Florida Natural Areas Inventory salt marsh account](https://www.fnai.org/PDFs/NC/Salt_Marsh_Final_2010.pdf) and the [Florida Native Plant Society salt flat community](https://www.fnps.org/native-plant-community-details/salt-flat) inform the overlapping elevation and salinity ranges. The tide comes from the beach model. Flood tolerances, spacing, phenology and growth rates are provisional.
+- [Florida Wildflower Foundation sea oxeye](https://www.flawildflowers.org/flower-friday-borrichia-frutescens/), [UF/IFAS saltgrass](https://plant-directory.ifas.ufl.edu/plant-directory/distichlis-spicata/) and [Texas A&M Galveston saltwort](https://txmarspecies.tamug.edu/vegdetails.cfm?scinameID=Batis+maritima) inform shoot shapes and vegetative spread.

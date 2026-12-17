@@ -23,11 +23,13 @@ function publish(){
 self.onmessage=({data})=>{
  try{
   if(data.preview){
-   // Do not bind habitat or encode a worker baseline until the main
-   // thread has sent its final changes, in the same ID namespace.
+   // Index resident fields and rig links while loading. No decision is
+   // taken here. Init reconciles the intervening edits before the first tick.
    const graph=new WildlifeState();
-   graph.apply(data.preview);
-   preview=graph;return;
+   graph.encode(graph.apply(data.preview));
+   graph.rows=null;
+   preview=graph;
+   self.postMessage({prepared:true,epoch:data.epoch});return;
   }
   if(data.init){
    clearTimeout(publishTimer);publishTimer=null;count=0;solveMs=0;ripples=[];
@@ -49,6 +51,7 @@ self.onmessage=({data})=>{
   }
  }catch(e){
   clearTimeout(publishTimer);publishTimer=null;world=null;
-  self.postMessage({epoch,retry:e.message});
+  if(data.preview)self.postMessage({prepared:true,epoch:data.epoch,retry:e.message});
+  else self.postMessage({epoch,retry:e.message});
  }
 };

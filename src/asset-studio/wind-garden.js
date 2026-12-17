@@ -1,3 +1,4 @@
+import {marshPlants} from './salt-marsh.js';
 import {initialRunup} from './barrier-geology.js';
 // St. Andrews State Park / Shell Island coastal beach ecosystem assembly.
 // All 20 botanical species and 13 coastal animal assets are generated procedurally
@@ -7,7 +8,7 @@ import {Wetland} from './wetland.js';
 import {randomSequence} from './family.js';
 import {DEFAULT_COASTAL_CLIMATE} from './coastal-climate.js';
 import {
- COASTAL_SPECIES, SPECIES_BY_ID, growCoastalSpecies,
+ COASTAL_SPECIES, SPECIES_BY_ID, growCoastalSpecies, growMarshPlant,
  growCrown, growCoastalPalm, installCoastalMaterials, speciesSuitability
 } from './coastal-flora.js';
 import {installCoastalFaunaAssets, installCoastalFaunaMaterials} from './coastal-fauna-assets.js';
@@ -27,9 +28,9 @@ const FOCAL_IDS = [
 export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOverrides = null, live=false) {
  const rng = randomSequence(seed);
  const family = library.families.find(f => f.id === 'example-rushes');
- const previousPalms = library.families.find(f => f.id === 'example-panhandle-palms');
- const oldIds = [...family.members, ...(previousPalms?.members ?? [])].map(m => m.assetId);
- if(previousPalms)library.families = library.families.filter(f => f !== previousPalms);
+ const seasonal=library.families.filter(f=>f.id==='example-panhandle-palms'||f.id==='example-salt-marsh');
+ const oldIds=[...family.members,...seasonal.flatMap(f=>f.members)].map(m=>m.assetId);
+ library.families=library.families.filter(f=>!seasonal.includes(f));
  library.assets = library.assets.filter(a => !oldIds.includes(a.id));
 
  const climate = {...DEFAULT_COASTAL_CLIMATE, ...(climateOverrides || {})};
@@ -82,6 +83,14 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
  addPalm('dwarf-palmetto','-young','Young dwarf palmetto',{maturity:.15},'regional');
  addPalm('needle-palm','-young','Young needle palm',{maturity:.15},'regional');
  library.families.push({id:'example-panhandle-palms',name:'Panhandle palms',members:palmMembers});
+ if(live){
+  const members=marshPlants.map((spec,i)=>{
+   const a=growMarshPlant(spec,seed^Math.imul(0x1be5ae7,i+1));
+   library.assets.push(a);
+   return {assetId:a.id,weight:1};
+  });
+  library.families.push({id:'example-salt-marsh',name:'Salt marsh',members});
+ }
  installCoastalFaunaAssets(library, seed, live);
 
  // Place a curated 6-species focal transect near the opening swale/foredune bank

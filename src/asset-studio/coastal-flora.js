@@ -8,6 +8,7 @@ import {randomSequence} from './family.js';
 import {brushFrame} from './gaussian-marks.js';
 import {buildPalm, palmProfiles} from './coastal-palms.js';
 import {nectarGuilds} from './coastal-phenology.js';
+import {marshScale} from './salt-marsh.js';
 import {jointDefaults} from './physics-data.js';
 
 const TAU = 2 * Math.PI;
@@ -2071,4 +2072,105 @@ export function phenotypicPlasticity(spec, env, rng) {
  const leanZ = (env.windDirZ ?? 0.906308) * bend;
  const vitality = clamp(0.76 + 0.36 * suit - 0.18 * windStress * (spec.guild === 'scrub' ? 1.2 : 0.4), 0.65, 1.15);
  return {sizeScale, leanX, leanZ, vitality};
+}
+
+// Low salt-marsh stands use the same rooted flexures as the dune flora.
+// Heights and root spacing describe one shoot cluster, not the whole clone.
+export function growMarshPlant(spec,seed){
+ const {id,name,scientificName}=spec,rng=randomSequence(seed);
+ const asset={id:'example-'+id,speciesId:id,name,spacing:.05,duration:3,parts:[],
+  ecology:{guild:'wetland',scientificName,maxRenderDist:110,conform:.75,naturalScale:marshScale}};
+ const rot=TAU*rng();
+ const shoot=(i,n,rise,radius,tilt,material)=>{
+  const phi=rot+i*GOLDEN,rad=radius*Math.sqrt(i/n);
+  const foot=new Vector3(rad*Math.cos(phi),.008,rad*Math.sin(phi));
+  const segment=makeSegment('base-'+i,'Rooted shoot '+(i+1),foot,axisVec(phi,tilt),
+   rise*(.82+.29*rng()),.025,'ground',material,42,1.6,310);
+  asset.parts.push(segment.section);
+  return segment;
+ };
+ const outward=(angle,y)=>new Vector3(Math.cos(angle),y,Math.sin(angle));
+ if(id==='sea-oxeye'){
+  for(let i=0;i<8;i++){
+   const {section:s,length:L}=shoot(i,8,i<5?.51:.28,.10,.07+i*.097,'dune-culm');
+   for(let j=0;j<10;j++)for(let side=0;side<2;side++){
+    const phi=rot+i+j*1.57+side*Math.PI;
+    addRibbon(s,'leaf-'+j+'-'+side,mountOnCapsule(s,L*(.075+.087*j),phi),
+     outward(phi,.14+j*.08),UP,(.162-.007*j)*(.9+.2*rng()),.27,-.26,.42,'woolly-leaf',1.26,.05);
+   }
+   if(i>=5)continue;
+   const tip=mountOnCapsule(s,L,rot,.01);
+   addDab(s,'bloom-disc',tip,new Vector3(.1,1,.05),UP,.036,.65,.02,.17,'rush-tip');
+   s.marks.at(-1).color='#c57a19';
+   for(let j=0;j<11;j++){
+    const phi=rot+j*TAU/11;
+    addRibbon(s,'ray-'+j,tip,outward(phi,.48+.3*rng()),UP,
+     .056+.009*rng(),.24,-.19,.4,'dune-bloom-gold',1.42,.02);
+   }
+  }
+ }else if(id==='saltgrass'){
+  for(let i=0;i<11;i++){
+   const {section:s,length:L}=shoot(i,11,.30,.12,.12+rng()*.62,'cordgrass-blade');
+   const plane=rot+i*GOLDEN;
+   for(let j=0;j<10;j++){
+    const phi=plane+Math.PI*(j%2)+centered(rng)*.14;
+    addRibbon(s,'blade-'+j,mountOnCapsule(s,L*(.08+.092*j),phi),
+     outward(phi,.27+j*.15),UP,(.167-.005*j)*(.85+.3*rng()),.051,-.32,.36,
+     j===0?'reed-husk':i%3?'cordgrass-blade':'glaucous-blade',.78,.69);
+   }
+   if(i%2===0)for(let j=0;j<6;j++){
+    const phi=plane+Math.PI*(j%2);
+    addDab(s,'spikelet-'+j,mountOnCapsule(s,L*(.86+.026*j),phi),
+     outward(phi,2.4),UP,.046,.15,.07,.31,'reed-husk');
+   }
+  }
+ }else if(id==='perennial-glasswort'){
+  for(let i=0;i<9;i++){
+   const {section:s,length:L}=shoot(i,9,.17,.105,.14+.1*i,'succulent-leaf');
+   // Opposing, nearly upright lateral shoots. Thicker green sleeves
+   // overlap the fine central stem, leaving narrow necks at the joints.
+   for(let j=0;j<5;j++){
+    const phi=rot+i+j*1.54;
+    addDab(s,'node-'+j,mountOnCapsule(s,L*j/5,phi),
+     outward(phi,10),UP,.047,.28,.02,.18,'succulent-leaf');
+    if(j%2)continue;
+    for(let k=0;k<2;k++){
+     const a=phi+k*Math.PI,root=mountOnCapsule(s,L*(j+.4)/5,a);
+     const length=.105-.009*j+.025*rng(),dir=outward(a,1.15+.26*j);
+     addDab(s,'fork-'+j+'-'+k,root,dir,UP,length,.116,.12,.24,'succulent-leaf');
+     addDab(s,'joint-'+j+'-'+k,root,dir,UP,length*.51,.26,.10,.24,'elder-leaf');
+    }
+   }
+   addDab(s,'bloom-tip',mountOnCapsule(s,L,rot,.01),outward(rot,7),UP,.052,.23,.05,.2,
+    i%3?'elder-leaf':'purslane-stem');
+   s.marks.at(-1).color=i%3?'#97a34a':'#ab6746';
+  }
+ }else if(id==='saltwort'){
+  for(let i=0;i<9;i++){
+   const {section:s,length:L}=shoot(i,9,.29,.115,.33+i*.18,'dune-culm');
+   for(let j=0;j<7;j++)for(let k=0;k<2;k++){
+    const a=rot+GOLDEN*i+j*1.55+k*Math.PI;
+    addDab(s,'leaf-'+j+'-'+k,mountOnCapsule(s,L*(.14+j*.128),a),
+     outward(a,.74+.15*j),UP,.087+.024*rng(),.165,.23,.33,j<2?'succulent-leaf':'elder-leaf');
+   }
+   addDab(s,'bloom-spike',mountOnCapsule(s,L,rot,.12),outward(rot,3),UP,.043,.32,.05,.2,'dune-culm');
+  }
+ }else throw Error('Unknown marsh plant '+id);
+ // Author in larger local units so the studio's 25 mm minimum stamp
+ // radius can represent an 8 mm culm. Keep each mount on the cylinder
+ // or endcap. Planting applies the inverse scale to collision and drawing.
+ for(const p of asset.parts){
+  const stem=p.stamps[0],length=stem.size[1]*2;
+  p.transform.position=p.transform.position.map(v=>v/marshScale);
+  p.joint.anchor=p.transform.position.slice();
+  stem.size[1]/=marshScale;
+  stem.position[1]=stem.size[1];
+  for(const m of p.marks){
+   // Petals and paired shoots may share a mount in the source form.
+   const [x,y,z]=m.root;
+   m.root=[x,y+Math.min(length,y)*(1/marshScale-1),z];
+   m.length/=marshScale;
+  }
+ }
+ return asset;
 }

@@ -42,9 +42,9 @@ The [handling tests](../../tests/studio-animal-grab.test.js) cover nearby and di
 
 Items 1–13 have a first pass. All eight broader sections in items 14–21 still need work. Keep the count of forms separate from progress on behavior, food accounting, reproduction and seasonal validation.
 
-The [expanded diversity backlog](DIVERSITY.md) lists 194 more visible natural forms and their first interactions. Shell Island currently covers 96 of the 290 working slots (33%). There are 35 of 75 plants and algae, 41 of 155 invertebrates and 20 of 60 vertebrates. The old 71% estimate used a smaller checklist that included population effects.
+The [expanded diversity backlog](DIVERSITY.md) lists 190 more visible natural forms and their first interactions. Shell Island currently covers 100 of the 290 working slots (34%). There are 39 of 75 plants and algae, 41 of 155 invertebrates and 20 of 60 vertebrates. The old 71% estimate used a smaller checklist that included population effects.
 
-The [field guide](../../tests/results/shell-island-field-guide/index.html) has 104 visible forms including eight imagined animals, five aggregate effects and six shore finds. Its 115 captures and 196 planned entries include two additional proposals outside the natural roster, marine larvae and litter fungi. Every visible addition needs a recognizable form and a refreshed screenshot. Count shared forms once and keep microscopic populations at aggregate scale.
+The [field guide](../../tests/results/shell-island-field-guide/index.html) has 108 visible forms including eight imagined animals, five aggregate effects and six shore finds. Its 119 captures and 192 planned entries include two additional proposals outside the natural roster, marine larvae and litter fungi. Every visible addition needs a recognizable form and a refreshed screenshot. Count shared forms once and keep microscopic populations at aggregate scale.
 
 **Animal travel.** The [return tests](../../tests/studio-wildlife-travel.test.js) exercise the mobile roster across Gulf and bay sectors, winter visitors, constrained ground and water paths, mobile bed cover and microscopic samples. Active saves keep exact poses. On unload, keep the census, durable habitat sites and any essential local anchors. [Travel checks](TRANSFERS.md#animal-travel) cover rigid parts, sand ceilings and multi-tile walls. Check changing tides and gate history, and test the cost of many simultaneous pools on a heavily edited beach.
 
@@ -63,6 +63,19 @@ The Microhabitats transects show millimetre-scale copepods, swale midge larvae a
 **Natural origins.** Use the Natural origins transects to find wild needle palms, dwarf palmettos, gray sea stars, floating Sargassum, exposed variable coquinas, live sand dollars and their bleached tests. Both palms remain available for planting. The [sand dollar](../../src/asset-studio/sand-dollar.js) uses one flattened Gaussian with five open lunules, paired pore rows and branching food grooves underneath. Its contact shape is still a solid disc. The [checks](../../tests/studio-sand-dollar.test.js) cover both habitats, initial seating and rotation in the swash. The [coquina](../../src/asset-studio/coquina.js) has paired hinged valves. Its stranded halves can face either way up. The [checks](../../tests/studio-coquina.test.js) cover the hinge, foot and siphon poses, burial, sector identity and turned shells. Contact still uses a convex proxy for each loose valve. The guide pairs six shore finds with the organisms that supply them. [Source and drift checks](TRANSFERS.md#natural-origins) cover new worlds, older saves and two weeks of day and night. Next, compare seasonal abundance with local surveys, follow individual wrack and shell deposits between adjacent sectors after storms and test long-term palm recruitment under a changing canopy.
 
 For every plant or animal change, update `tools/asset-studio/field-inventory.mjs` and refresh the affected screenshots with `node tools/asset-studio/field-guide.mjs --capture <preview-url> <disposable-browser-port> <ids...>`. Omit IDs for the full set. Rebuild the standalone copy with `node tools/asset-studio/field-guide.mjs --portable /private/tmp/Shell-Island-Field-Guide.html`. The guide tests check the rosters and unique image files.
+
+### Salt marsh
+
+[Sea oxeye, saltgrass, perennial glasswort and saltwort](../../tests/results/shell-island-field-guide/index.html#marsh) establish in open gaps and spread vegetatively. Local salinity, moisture, slope, sand movement and the fraction of a representative year flooded by the Gulf tide affect establishment. The [recruitment check](../../tests/studio-salt-marsh.test.js) compares 121 back-barrier tiles on seed 2187 with the same tiles reconstructed in reverse order using the worker’s planting information. Prior species retain their original sites.
+
+| Plant | Crowns | From vegetative spread | Mean elevation |
+| --- | ---: | ---: | ---: |
+| Perennial glasswort | 165 | 131 | 0.12 m |
+| Saltwort | 174 | 138 | 0.23 m |
+| Saltgrass | 810 | 697 | 0.45 m |
+| Sea oxeye | 152 | 61 | 0.59 m |
+
+These are simulated distributions from one seed. The plants have seasonal organs and regenerate from stable sites on reload. Item 18 still needs persistent survival and recruitment through storms, competition between expanding clones across tile boundaries and links to marsh consumers.
 
 ## Evidence
 

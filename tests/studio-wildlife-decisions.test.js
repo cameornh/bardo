@@ -84,11 +84,12 @@ function testWorker(t){
  return {runner,thread};
 }
 
-test('a preloaded worker catches up to preview feeding and player disturbances before its first decision',{timeout:30000},async t=>{
+for(const wait of [true,false])test('worker catches up to preview meals and disturbances on '+(wait?'prepared':'immediate')+' Play',{timeout:30000},async t=>{
  const {runner,thread}=testWorker(t);
  const w=fixture(),reference=fixture();
  const before=w.sim.beforeWorldEdit;
- runner.prepare(w.view.garden);
+ const prepared=runner.prepare(w.view.garden);
+ if(wait)await prepared;
  assert.ok(runner.preview);
  assert.equal(w.sim.beforeWorldEdit,before);
  assert.equal(runner.ready,undefined);
@@ -110,7 +111,9 @@ test('a preloaded worker catches up to preview feeding and player disturbances b
   assert.deepEqual(w.eco.resources,reference.eco.resources);
   assert.deepEqual(w.eco.energyFlow,reference.eco.energyFlow);
  }
+ await prepared;
  assert.equal(runner.preview,null);
+ assert.equal(runner.finishPreview,null);
 });
 
 test('worker publishes prey removal, meals, sector debit and player edits in simulation order',{timeout:30000},async t=>{

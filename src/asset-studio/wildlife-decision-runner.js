@@ -21,10 +21,16 @@ export class DecisionRunner{
   const graph=new WildlifeState(),root={sim:garden.fauna.sim,eco:garden.ecology};
   try{
    const preview=graph.encode(root);
-   this.worker.postMessage({preview},[preview.fields.buffer,preview.values.buffer]);
+   this.worker.postMessage({preview,epoch:this.epoch},[preview.fields.buffer,preview.values.buffer]);
    // Only the per-field baselines are needed to compute the first patch.
    graph.rows=null;graph.fields=null;graph.values=null;
    this.preview={graph,root};
+   // Let loading wait for the worker's baseline, without blocking an
+   // immediate Play or pickup. Those messages follow it in queue order.
+   return new Promise(resolve=>{
+    this.finishPreview=()=>{clearTimeout(timer);this.finishPreview=null;resolve();};
+    const timer=setTimeout(this.finishPreview,10000);
+   });
   }catch(e){this.reason=e.message;this.discard();}
  }
  start(view,physics,wind){
@@ -57,6 +63,11 @@ export class DecisionRunner{
   this.timer=setTimeout(()=>{this.reason='Decision worker timed out';this.dispose();},10000);
  }
  receive(data){
+  if(data.prepared){
+   this.finishPreview?.();
+   if(data.retry&&data.epoch===this.epoch){this.reason=data.retry;this.discard();}
+   return;
+  }
   if(data.epoch!==this.epoch||!this.worker)return;
   if(data.solved!==undefined){
    this.solvedTicks=Math.max(this.solvedTicks,data.solved);
@@ -184,6 +195,7 @@ export class DecisionRunner{
   }
  }
  discard(){
+  this.finishPreview?.();
   clearTimeout(this.timer);this.epoch++;this.ready=false;this.flight=0;
   if(this.root?.sim)this.root.sim.beforeWorldEdit=null;
   this.pending.length=0;this.graph=null;this.preview=null;this.worker?.terminate();this.worker=null;

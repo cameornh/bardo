@@ -24,9 +24,12 @@ export class WildlifeState {
   const firstKey=this.keys.length;
   this.epoch=(this.epoch??0)+1;
   const id=this.visit(root);
-  for(const [key,obj] of this.nodes){
+  // Most nodes survive each publication. Avoid allocating an [id, object]
+  // pair for every rig joint and record just to find the retired ones.
+  for(const key of this.nodes.keys()){
    const entry=this.last[key];
    if(entry?.epoch===this.epoch)continue;
+   const obj=this.nodes.get(key);
    if(obj.alive===false)this.rows.push({id:key,changes:['alive',false]});
    this.retired.push(key);this.free.push(key);this.ids.delete(obj);this.nodes.delete(key);delete this.last[key];
   }
