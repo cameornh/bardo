@@ -124,7 +124,11 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187, live=false) {
  const meta = SP_META_MAP.get(speciesId);
  if (!meta) throw Error(`Unknown coastal fauna species: ${speciesId}`);
  const rng = randomSequence(seed);
- const drop = FAUNA_DROP_PROFILE[speciesId] || {defaultScale: 0.24, sculptScale: 1, medium: meta.medium, hoverHeight: 0.05};
+ // Give the editor enough samples across a thin valve at its minimum
+ // grid spacing. The placement transform returns it to two centimetres.
+ const drop = live&&speciesId==='coquina-clam'
+  ? {...FAUNA_DROP_PROFILE[speciesId],sculptScale:8,defaultScale:.0125,hoverHeight:0}
+  : FAUNA_DROP_PROFILE[speciesId] || {defaultScale: 0.24, sculptScale: 1, medium: meta.medium, hoverHeight: 0.05};
  const S = drop.sculptScale || 1;
  const body = part(meta.commonName, []);
  body.id = 'body';
@@ -296,6 +300,30 @@ export function growCoastalFaunaAsset(speciesId, seed = 2187, live=false) {
   mountMark(body, 'tail', [0, 0.042, -0.20], [0, 0.02, -0.99], UP, 0.58, 0.046, 0.04, 'stingray-skin', 'ribbon', 0.9, 0.88);
  } else if (speciesId === 'bonnethead-shark') {
   sculptBonnethead(body,addStamp,mountMark,UP);
+ } else if (speciesId === 'coquina-clam'&&live) {
+  // Editable counterpart of the wild valves. A short, blunt shoulder
+  // under the beak blends into a long rounded anterior at +Z.
+  const cy=.048;
+  addStamp('sphere','add',[-.005,cy,0],[.054,.009,.091],'fiddler-carapace',.003);
+  for(const s of [-1,1]){
+   const h=cy+s*.015;
+   addStamp('sphere','add',[.003,h,-.026],[.057,.028,.069],'crab-speckle-cream',.003);
+   addStamp('sphere','add',[-.015,h,.032],[.042,.021,.067],'crab-speckle-cream',.012);
+   addStamp('sphere','add',[.042,h,-.033],[.023,.019,.029],'coquina-pastel',.011);
+  }
+  // Paint through both walls so the rays follow the surface, including
+  // after editing. They fan out from the beak and widen with age.
+  for(const [i,z] of [-.082,-.036,.042,.112].entries()){
+   for(let k=1;k<=13;k++){
+    const t=.079*k,w=(i%2?.015:.010)*t+.001;
+    const x=.054-.112*t;
+    addStamp('sphere','paint',[x,cy,-.034+(z+.034)*t],[w,.054,w*1.28],
+     i%2?'coquina-pastel':'fiddler-carapace',0);
+   }
+  }
+  mountMark(body,'foot',[-.039,cy,.067],[-.6,-.29,.76],UP,.051,.39,.23,'ghost-crab-shell','ribbon',.95,.12);
+  for(const side of [-1,1])mountMark(body,side<0?'siphon':'siphon-r',[side*.012,cy,-.095],
+   [side*.12,.47,-.86],UP,side<0?.026:.035,.28,-.12,'ghost-crab-shell','ribbon',1,.38);
  } else if (speciesId === 'coquina-clam') {
   const cy = 0.075;
   addStamp('sphere', 'add', [0, cy, 0.015], [0.056, 0.044, 0.092], 'coquina-pastel', 0.025);

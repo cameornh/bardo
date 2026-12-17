@@ -1,3 +1,4 @@
+import {coquinaGLSL,coquinaSeed,valveDepth} from './coquina.js';
 import {dollarGLSL} from './sand-dollar.js';
 import {originPresent} from './coastal-origins.js';
 import {greyStar} from './shore-sources.js';
@@ -619,7 +620,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
    activeGroup = prevGroup;
    return {ok: ok1, sh, group: g};
   }
-  const axes = makeAxes(nx, ny, nz, dx, dz, size * (0.95 + 0.22 * rng()), size * 0.45, size * 0.18);
+  const outline = rng();
   const pRoll = rng();
   const col = allowBlackened && pRoll > 0.84
    ? [0.22 * wet, 0.22 * wet, 0.21 * wet]
@@ -628,6 +629,22 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
     : pRoll < 0.68
      ? [0.80 * wet, 0.66 * wet, 0.58 * wet]
      : [0.70 * wet, 0.67 * wet, 0.65 * wet];
+  if(liveShore){
+   // Reuse the original size and outline draws. Shell sorting, other
+   // beach finds and saved group identities must keep the same sequence.
+   const len=.012+.010*(size-.026)/.036,h=len*.22,y=sh+.5*h;
+   const concave=outline<.38;
+   const axes=makeAxes(nx,ny,nz,dx,dz,len,len*.34,valveDepth*h);
+   if(concave)for(let i=3;i<9;i++)axes[i]*=-1;
+   g.r=len*.6;
+   g.grain=looseGrain(len,h,1.53,{nx,ny,nz},land.shoreDistance(sx,sz)>135);
+   g.grain.roll=0;
+   const ok=pushEllipsoid(sx,y,sz,axes,...col,rough,maxRangeOver||(20+8*rng()));
+   if(ok)ellipsoids.at(-1).coquina=coquinaSeed(len);
+   activeGroup=prevGroup;
+   return {ok,sh,group:g,valve:{y,r:len*.5,viewAngle:yaw+Math.PI*.5,concave}};
+  }
+  const axes = makeAxes(nx, ny, nz, dx, dz, size * (0.95 + 0.22 * outline), size * 0.45, size * 0.18);
   const ok = pushEllipsoid(sx, sh + size * 0.015, sz, axes, col[0], col[1], col[2], rough, maxRangeOver || (20 + 8 * rng()));
   activeGroup = prevGroup;
   return {ok, sh, group: g};
@@ -1101,7 +1118,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
      const res = emitShell(sx, sz, true);
      if (res?.ok && !addedShell) {
       activeGroup = res.group;
-      pushItem({x: sx, y: res.sh + 0.018, z: sz, r: 0.34, materialId: 'shell-calc', label: PROP_LABELS['shell-calc']});
+      pushItem({x: sx, y: res.sh + 0.018, z: sz, r: 0.34, ...res.valve, materialId: 'shell-calc', label: PROP_LABELS['shell-calc']});
       activeGroup = null;
       addedShell = true;
      }
@@ -1525,9 +1542,9 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
    // the flat film on the bed. Retain the low opacity of an intact mat.
    vSoft+=max(smoothstep(.32,.8,abs(A.y)/max(.0001,lA)),smoothstep(.37,.81,lC/max(.0001,lA)));
   }
-  #ifdef KEYHOLE_DOLLARS
+  #ifdef SHELL_SURFACES
    // Negative tags keep both forms out of the seagrass blade range.
-   if(propColor.a<=-5.){vFinish=-propColor.a;vRough=vFinish==6.?.78:.72;}
+   if(propColor.a<=-5.){vFinish=-propColor.a;vRough=vFinish>7.?.32:vFinish==6.?.78:.72;}
   #endif
   vFade=fade;
   #ifdef LIVE_BLADES
@@ -1542,7 +1559,7 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
   // grazes a long Gaussian. Bound the visible volume first, then intersect
   // each pixel ray in its unit covariance space.
   bool useRay=z<nearDepth+8.*depthExtent;
-  #ifdef KEYHOLE_DOLLARS
+  #ifdef SHELL_SURFACES
    useRay=useRay||vFinish>4.5;
   #endif
   if(useRay){
@@ -1575,9 +1592,10 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
     vHaze=1.-exp(-dist*.00028*max(1.,hazeDensity));
    #endif
    uvG=vec2(0.);vFrontOffset=vec3(0.);
-   #ifdef KEYHOLE_DOLLARS
+   #ifdef SHELL_SURFACES
     if(vFinish>4.5){
      vFrontOffset=A/lA;
+     if(vFinish>7.){vSurfNorm=C/lC;vDomeNormal=vec3(0.);}
      vBrushUV=vec4(lC/lA,lC/lB,length(propAxisA)*371.,0.);
     }
    #endif
@@ -1708,7 +1726,7 @@ function uploadPropRows(mesh, rows) {
   aAttr.setXYZ(idx, e.ax, e.ay, e.az);
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
   nAttr.setXYZ(idx, e.nx, e.ny, e.nz);
-  colAttr.setXYZW(idx, e.r, e.g, e.b, e.dollar?-e.dollar:e.jellyRing?3.75:e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
+  colAttr.setXYZW(idx, e.r, e.g, e.b, e.dollar?-e.dollar:e.coquina?-7-e.coquina:e.jellyRing?3.75:e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
   ecoAttr.setXY(idx, e.ecoKind ?? 0,e.scratch!=null?-2-e.scratch:e.shoreStone?-1:0);
  }
  if (rows.length > 0) {
@@ -1841,7 +1859,7 @@ export class CoastalPropsView {
   };
   this.uniforms.rootDustAmount={value:1};
   this.uniforms.rootSandColor=view.groundMaterial?.uniforms?.color??{value:new T.Color(0xe8dec8)};
-  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + reflectedSurfaceClip + coastalBrush + coastalDustGLSL + (isOpaque&&view.islandShore?dollarGLSL:'') + `
+  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + reflectedSurfaceClip + coastalBrush + coastalDustGLSL + (isOpaque&&view.islandShore?dollarGLSL+coquinaGLSL:'') + `
    uniform vec2 viewport;
    uniform mat4 projectionMatrix;
    uniform vec3 hazeColor;
@@ -1869,10 +1887,14 @@ export class CoastalPropsView {
     }
     if(r2>3.1684)discard;
     float surfaceDepth=sqrt(max(0.,${isOpaque ? `${propRadiusSquared}-r2` : '1.-r2/3.1684'}));
-    #ifdef KEYHOLE_DOLLARS
-     vec3 dollarPigment=vBaseCol,dollarNormal=vec3(0.);
-     if(vFinish>4.5){
-      keyholeDollar(closest,toEye,vFrontOffset,vSurfNorm,vBrushUV.xyz,vFinish-5.,surfaceDepth,dollarPigment,dollarNormal);
+    #ifdef SHELL_SURFACES
+     vec3 shellPigment=vBaseCol,shellNormal=vec3(0.);
+     if(vFinish>7.){
+      coquinaValve(closest,toEye,vFrontOffset,cross(vSurfNorm,vFrontOffset),vBrushUV.xy,
+                   vFinish-7.,true,surfaceDepth,shellPigment,shellNormal);
+      r2=min(r2,1.);
+     }else if(vFinish>4.5){
+      keyholeDollar(closest,toEye,vFrontOffset,vSurfNorm,vBrushUV.xyz,vFinish-5.,surfaceDepth,shellPigment,shellNormal);
      }
     #endif
     vec2 grainOffset=closeView?(closest.xy+surfaceDepth*toEye.xy):vec2(surfaceDepth);
@@ -1949,8 +1971,8 @@ export class CoastalPropsView {
      painted*=.78+.38*mark+.36*fleck;
     }
     vec3 normal=normalize(vSurfNorm+vDomeNormal*hit);
-    #ifdef KEYHOLE_DOLLARS
-     if(vFinish>4.5){painted=dollarPigment;normal=dollarNormal;}
+    #ifdef SHELL_SURFACES
+     if(vFinish>4.5){painted=shellPigment;normal=shellNormal;}
     #endif
     float dust=filteredSandDust(gap,.5*fwidth(gap),mark)*smoothstep(.025,.38,surface.y-benthicDatum);
     // Sediment gathers against the bed and catches on upper ledges. Keep
@@ -2025,7 +2047,7 @@ export class CoastalPropsView {
    transparent: false,
    depthWrite: true,
    side: T.DoubleSide,
-   defines: {...(view.beachDetail?{ISLAND_AERIAL:1}:{}),...(view.spectralOptics?{LIVE_BLADES:1}:{}),...(view.islandShore?{KEYHOLE_DOLLARS:1}:{})},
+   defines: {...(view.beachDetail?{ISLAND_AERIAL:1}:{}),...(view.spectralOptics?{LIVE_BLADES:1}:{}),...(view.islandShore?{SHELL_SURFACES:1}:{})},
    vertexShader: propsVertex,
    fragmentShader: makeFrag(true)
   });

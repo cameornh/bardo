@@ -438,7 +438,7 @@ const inventory=[
   "id": "coquina-clam",
   "name": "Variable Coquina Clam",
   "latin": "Donax variabilis",
-  "note": "Swash Bivalve. Digs back into the sand after release and remains sensitive to disturbances nearby."
+  "note": "The short, angular end carries two siphons. A muscular foot pulls the rounded end into wet sand. Some shells have dark rays across their growth rings, while others are almost plain. Digs back into the sand after release and remains sensitive to disturbances nearby."
  },
  {
   "status": "Beach",
@@ -921,7 +921,7 @@ const inventory=[
   "id": "shell-calc",
   "name": "Mollusk shell",
   "latin": "",
-  "note": "Coquina clams leave paired valves and periwinkles leave spiral shells. Swash sorts the empty shells along older waterlines.",
+  "note": "The surf sorts coquina valves and spiral periwinkle shells along older waterlines. Turn a coquina valve over to see the violet lining inside.",
   "sources": [
    "coquina-clam",
    "marsh-periwinkle"

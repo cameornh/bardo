@@ -187,7 +187,7 @@ export function reduceActors(rows,owners,eye,scale,out,water,compact=false){
   let j=i+1;
   const a=owners[i],soft=rows[i].soft>=.42;
   if(a)while(j<rows.length&&owners[j]===a&&(rows[j].soft>=.42)===soft)j++;
-  if(rows[i].skin){for(let k=i;k<j;k++)out.push(rows[k]);}
+  if(rows[i].skin||rows[i].coquina){for(let k=i;k<j;k++)out.push(rows[k]);}
   else if(j-i===1)out.push(rows[i]);
   else reduceGaussians(rows,budgetFor(rows,i,j,eye,scale,water),out,true,i,j,compact);
   i=j;

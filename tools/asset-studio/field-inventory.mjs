@@ -24,6 +24,7 @@ const fieldNotes={
  'royal-tern':'Incubates a single egg in a sparsely lined scrape on the beach.',
  'wilsons-plover':'Nests on open sand. Up to three speckled eggs sit among scattered bits of lining.',
  'american-oystercatcher':'Probes for shellfish and returns to a scrape on the sand to incubate up to two eggs.',
+ 'coquina-clam':'The short, angular end carries two siphons. A muscular foot pulls the rounded end into wet sand. Some shells have dark rays across their growth rings, while others are almost plain.',
  'marsh-periwinkle':'Grazes algal film along the swale edge and climbs cordgrass as the tide rises.',
  'grass-shrimp':'Grazes algae from seagrass. Thinning blades leave less shelter from predators.',
  pinfish:'Feeds on blade algae and small animals. Dense seagrass screens prey and shelters the fish.'
@@ -100,7 +101,7 @@ group('Beach','Animals','Seagrass & seabed',[
 group('Shore finds','Remains','Open beach',[
  ['sea-star','Dried sea star','Luidia clathrata','Waves carry the remains of gray sea stars onto the strand. Exposed arms dry between tides.',['live-sea-star']],
  ['sand-dollar','Bleached sand dollar','Mellita tenuis','Surf carries the fragile skeleton, or test, ashore. Five pairs of pore rows form a flower on top. Turn it over to see the feeding grooves that lead to the mouth.',['live-sand-dollar']],
- ['shell-calc','Mollusk shell','','Coquina clams leave paired valves and periwinkles leave spiral shells. Swash sorts the empty shells along older waterlines.',['coquina-clam','marsh-periwinkle']],
+ ['shell-calc','Mollusk shell','','The surf sorts coquina valves and spiral periwinkle shells along older waterlines. Turn a coquina valve over to see the violet lining inside.',['coquina-clam','marsh-periwinkle']],
  ['sargassum-wrack','Sargassum wrack','Sargassum spp.','Onshore drift delivers floating algae to the swash. Falling water leaves windrows for beach scavengers.',['floating-sargassum']]
 ]);
 group('Shore finds','Remains','Seagrass & seabed',[

@@ -40,12 +40,13 @@ export function seatPose(out,start,a,physical,bed,position=a,dimensions=a,incuba
  const radius=Math.max(.004,a.size||0,.5*Math.max(dimensions.width||0,dimensions.len||0));
  const near=incubating||position.y-floor<radius*2+.1||gap<radius*2+.1;
  let shift=near&&!out[start].bedAligned?displayBedOffset(floor,physicalHeight,gap,radius):0;
- if(near&&!digging(a)){
+ const clam=out[start].coquina&&!a.carried;
+ if(near&&!digging(a)&&!(clam&&a.burrowDepth>.002)){
   // Walkers with no jump or swim phase need a planted contact even when
   // the physical envelope includes a safety margin wider than their legs.
   // An incubating bird settles with its clutch even if the wider support
   // used for landing still rests on the rim of an excavation.
-  if(incubating||(!a.carried&&!a.airborne&&(a.speciesId==='ghost-crab'||a.speciesId==='fiddler-crab'||a.speciesId==='hermit-crab')))shift=-Infinity;
+  if(incubating||clam||(!a.carried&&!a.airborne&&(a.speciesId==='ghost-crab'||a.speciesId==='fiddler-crab'||a.speciesId==='hermit-crab')))shift=-Infinity;
   const d=Math.min(.05,radius);
   const gx=(bed.height(position.x+d,position.z)-bed.height(position.x-d,position.z))/(2*d);
   const gz=(bed.height(position.x,position.z+d)-bed.height(position.x,position.z-d))/(2*d);

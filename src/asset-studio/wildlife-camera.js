@@ -83,9 +83,10 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
  let subject,best=Infinity,formRank=Infinity;
  for(const a of candidates){
   if(drifter?!['moon-jelly','sea-nettle','portuguese-man-o-war'].includes(a.speciesId):
-   a.speciesId!==(barrier||sketch?key:gnat?'sand-gnat':beetle?'tiger-beetle':squid?'brief-squid':'killifish'))continue;
+   a.speciesId!==(barrier||sketch||key==='coquina-clam'?key:gnat?'sand-gnat':beetle?'tiger-beetle':squid?'brief-squid':'killifish'))continue;
   if(a.alive===false||a.emerged===false||(a.visibility??1)*(a.presence??1)<.15)continue;
   if(squid && (!(a.presence>0) || cohort && a.visit!==cohort.visits || a.consumedVisit && a.consumedVisit===a.visit))continue;
+  if(key==='coquina-clam'&&(a.carried||a.burrowDepth>.0065))continue;
   if(beetle && (a.lifeStage==='juvenile'||a.state==='burrowed'||land.height(a.x,a.z)<(sim.swaleLevel??0)+.025))continue;
   const score=Math.hypot(a.x-origin.x,a.z-origin.z)+(beetle&&a.airborne?45:0)+(barrier&&a.natalSite?1e4:0)+((key==='violet-lookout'||key==='petal-mite'||key==='pink-thread')&&!a.onPerch&&!a.underTimber?250:0);
   const rank=key==='hobbleshell'&&preferredForm!=null?(a.shellForm-preferredForm+4)%4:0;
@@ -98,6 +99,17 @@ export function smallWildlifeSeat(sim,land,key,subject,displayBed){
  const beetle=key==='beetle',squid=key==='squid',drifter=key==='drifters',gnat=key==='gnats';
  const {x,y,z,yaw,size}=subject;
  const sketch=sketchById.get(key);
+ if(key==='coquina-clam'){
+  const L=subject.len*(subject.sizeScale??1);
+  const d=Math.max(.026,L*1.52),az=yaw+Math.PI*.5;
+  const ex=x+d*Math.cos(az),ez=z+d*Math.sin(az);
+  const grid=displayBed?.land?new CoastalGroundContact():null;
+  grid?.update(displayBed.land,{x:ex,z:ez},displayBed.wind,displayBed.edits);
+  const bed=grid?faunaContact(grid):land;
+  const floor=bed.height(x,z),cy=floor+L*.22-(subject.burrowDepth??0);
+  const eye=Math.max(cy+d*1.53,bed.height(ex,ez)+.04);
+  return {sample:true,target:[x,cy,z],position:[ex,eye,ez]};
+ }
  if(sketch){
   // The live contact is a read-only view of the current camera grid.
   // Sample the prospective camera on its own grid, including sand mounds.

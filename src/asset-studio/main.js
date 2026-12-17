@@ -655,7 +655,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    group.label='Natural origins';
    for(const [id,label] of [['needle-palm','Needle palm'],['dwarf-palmetto','Dwarf palmetto'],
     ['live-sea-star','Gray sea star'],['floating-sargassum','Floating Sargassum'],
-    ['live-sand-dollar','Live sand dollar'],['sand-dollar','Bleached sand dollar']])group.append(new Option(label,id));
+    ['coquina-clam','Variable coquina clam'],['live-sand-dollar','Live sand dollar'],['sand-dollar','Bleached sand dollar']])group.append(new Option(label,id));
    $('transect').append(group);
   }
   let nextShellForm;
@@ -679,7 +679,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    if(key==='swash'&&view.islandShore)vp=view.islandShore.pose(land,sea.seaLevel);
    if(['strandlines','lagoon','inlet','overwash'].includes(key))vp=land?.regionalView(key);
    const sketch=view.sketchWildlife&&sketchById.has(key);
-   if(views&&(sketch||['minnows','gnats','drifters','squid','beetle','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key))){
+   if(views&&(sketch||['minnows','gnats','drifters','squid','beetle','coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key))){
     const {sim,groundContact}=view.garden.fauna;
     if(sketch){
      const {x,z}=view.camera.position;
@@ -689,7 +689,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
      }
     }
     vp=smallWildlifeView(sim,land,key,view.camera.position,groundContact,nextShellForm);
-    if(!vp && ['wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key)){
+    if(!vp && ['coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key)){
      const [x,,z]=(key==='diamondback-terrapin'?land.regionalView('lagoon'):views.beach).target;
      sim.beforeWorldEdit?.('survey');
      sim.ensureSectorsAround(x,z,land);

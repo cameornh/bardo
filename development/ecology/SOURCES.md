@@ -197,3 +197,5 @@ The cordgrass patches reuse the periwinkle farming study by [Silliman and Newell
 - [Hilber, sand dollar feeding](https://digitalcommons.usf.edu/etd/3874/) informs the use of food in sediment. The model groups sediment organics into one resource.
 - [Florida Museum, Osborn et al., figure 95](https://flmnhbulletin.com/index.php/flmnh/article/download/flmnh-vol57-no3/vol57-no3#page=146) shows the top, underside and profile of a modern *Mellita tenuis* from Tampa Bay. The five openings, petal layout and feeding grooves follow this specimen.
 - [Keyhole sand dollar, Florida field guide](https://beachnut.app/guide/keyhole-sand-dollar) informs the contrast between the dark, short spines of a live animal and a bare bleached test.
+- [Bailey-Matthews National Shell Museum, variable coquina](https://shells.shellmuseum.org/shell/donax-variabilis/) informs the offset beak, long rounded front, truncated rear and range of ray patterns on *Donax variabilis*.
+- [Texas A&M Galveston, coquina clam](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Donax+variabilis) informs the crossing growth lines and radial sculpture, scalloped inner margin and variation in color.
