@@ -12,6 +12,7 @@ export const microLife=[
  {id:'meiofauna',name:'Reworked sediment',form:'Meiofaunal activity',pool:'meiofauna',half:.12,span:.045,bed:true},
  {id:'swale-larvae',name:'Swale insect larvae',form:'Midge larva',pool:'swaleLarvae',half:.65,span:.012,bed:true,swale:true},
 ];
+export {hash as siteHash};
 function hash(n){
  n=Math.imul(n^(n>>>16),0x7feb352d);
  n=Math.imul(n^(n>>>15),0x846ca68b);

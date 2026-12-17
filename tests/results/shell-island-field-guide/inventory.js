@@ -833,7 +833,7 @@ const inventory=[
   "id": "marine-bacteria",
   "name": "Marine bacteria",
   "latin": "",
-  "note": "A coated floc of marine snow after two hours with few protozoan grazers. Compare with Protozoa."
+  "note": "With few protozoan grazers, a pale, wispy film coats the darker fragments of marine snow. Compare the same floc after two hours of heavier grazing under Protozoa."
  },
  {
   "status": "Aggregate",
@@ -842,7 +842,7 @@ const inventory=[
   "id": "protozoa",
   "name": "Protozoa",
   "latin": "",
-  "note": "Indirect evidence of grazing. With more protozoa, the same patch of marine snow carries less bacterial film after two hours."
+  "note": "Two hours of heavier grazing leave a thinner bacterial coating and expose more of the underlying debris. Compare with Marine bacteria."
  },
  {
   "status": "Aggregate",
@@ -860,7 +860,7 @@ const inventory=[
   "id": "meiofauna",
   "name": "Meiofauna",
   "latin": "",
-  "note": "Small depressions and displaced grains mark a patch of reworked sediment."
+  "note": "Look for shallow, meandering grooves and grains pushed up along their edges. These traces show where tiny animals have disturbed the sediment."
  },
  {
   "status": "Beach",

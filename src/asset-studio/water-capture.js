@@ -238,6 +238,7 @@ export class WaterCapture{
   view.uniforms.clipFloor.value=-1e10;u.clipWaves.value=false;
   if(mirrorOnly)return;
   view.drawObjects(camera);
+  if(!u.submerged.value)view.garden?.fauna?.drawAggregates?.(r,camera,u);
   view.garden?.reeds.draw(r,camera,u.submerged.value?1:-1);
   const ocean=view.oceanView;
   const dryPolished=!sea&&!view.garden&&!view.nonPolishedLiquid;
@@ -342,6 +343,9 @@ export class WaterCapture{
      u.sceneColor.value=this.source.texture;u.sceneDepth.value=this.source.depthTexture;
     }
    }
+   // Depth-test against the resolved bed and water surface. Blending before
+   // the sight-path pass would attenuate a nearby floc at the seabed's depth.
+   if(u.submerged.value)view.garden.fauna?.drawAggregates?.(r,camera,u);
    const clouds=view.garden.clouds,column=clouds.column;
    const flight=!u.submerged.value&&column&&(view.headlamp||
     (column.cover>0&&camera.position.y-column.seaLevel>=1000*column.base));

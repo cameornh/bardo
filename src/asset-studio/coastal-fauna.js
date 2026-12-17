@@ -37,6 +37,7 @@ import {turnCarried} from './island-shore/hand-tilt.js';
 import {WildlifeHover} from './wildlife-hover.js';
 import {drawTubeWorms} from './coastal-bed-life.js';
 import {drawRafts} from './shore-sources.js';
+import {AGGREGATE_LIMIT,aggregateFragment} from './coastal-aggregates.js';
 import {drawMicroLife} from './coastal-microlife.js';
 import {digging,seatPose} from './fauna-contact.js';
 import {seabirdGuild} from './coastal-seabirds.js';
@@ -3253,6 +3254,9 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  if(e.fish){core.set(e.fish.tag,i4);axis.set(e.fish.frame,i4);buffers.mate.set(e.fish.mate,i4);}
  if(e.bird){core.set(e.bird.tag,i4);axis.set(e.bird.frame,i4);buffers.mate.set(e.bird.pose,i4);}
  if(e.terrapin)core.set(e.terrapin.tag,i4);
+ if(e.aggregate){
+  core[i4]=e.aggregate.x;core[i4+1]=e.aggregate.y;core[i4+2]=e.aggregate.z;
+ }
  if(e.coquina){core[i4]=e.coquina;core[i4+3]=-4;}
  if(e.nx !== undefined){
   core[i4]=e.nx;core[i4+1]=e.ny;core[i4+2]=e.nz;core[i4+3]=e.skin?-3:e.bend?-2:-1;
@@ -3408,6 +3412,9 @@ export class CoastalFaunaView {
     float minor = sqrt(max(0.005, yy - b * b));
     float softC = clamp(instProps.z, 0.0, 1.0);
     float cutoff = mix(1.65, 2.25, softC)+(instCore.w>0.?.40:0.);
+    #ifdef COASTAL_AGGREGATES
+     cutoff=3.;
+    #endif
     vGaussian = position.xy * cutoff;
     vec2 off = vec2(a * vGaussian.x, b * vGaussian.x + minor * vGaussian.y);
     vec4 clip = projectionMatrix * v;
@@ -3455,6 +3462,10 @@ export class CoastalFaunaView {
     vTint = instTint.rgb;
     vMat = instMat;
     vDensity = instProps.y * (1. - smoothstep(fadeDistance - 5.0, fadeDistance + 2.0, dist));
+    #ifdef COASTAL_AGGREGATES
+     // Preserve integrated extinction when the pixel filter widens small grains.
+     vDensity*=min(1.,length(cross(px,py))/(a*minor));
+    #endif
     vSoft = softC;
     vUnderwater = instProps.w<0. ? -1.-instProps.w : instProps.w;
    }
@@ -3756,6 +3767,20 @@ export class CoastalFaunaView {
   this.softMesh.frustumCulled = false;
   this.softMesh.renderOrder = 3;
   view.scene.add(this.softMesh);
+
+  // Translucent flocs need the water path to their own centres. A separate
+  // draw keeps the opaque background depth available for the ocean resolve.
+  if(view.liveStudio&&view.spectralOptics){
+   const aggregate=initInstanced(AGGREGATE_LIMIT);
+   this.aggregateBuffers=aggregate.bufs;
+   this.aggregateRows=[];
+   this.aggregateMesh=new T.Mesh(aggregate.g,new T.ShaderMaterial({
+    defines:{COASTAL_AGGREGATES:1},uniforms:{...this.uniforms},
+    transparent:true,depthWrite:false,depthTest:true,vertexShader,fragmentShader:lighting+aggregateFragment
+   }));
+   this.aggregateMesh.frustumCulled=false;
+   this.aggregateMesh.visible=false;
+  }
  }
 
  get activeAgentCount() {
@@ -3908,7 +3933,7 @@ export class CoastalFaunaView {
   if(this.view.liveStudio&&this.view.spectralOptics&&this.groundContact?.land){
    if(ecology?.origins)drawRafts(land,sea,ecology,pos,worldAtShore,this.ellipsoids,pushSegment,this.hover.record);
    drawTubeWorms(land,ecology,pos,this.groundContact,this.sim.time,this.ellipsoids,pushSegment,this.hover.record);
-   drawMicroLife({land,eco:ecology,eye:pos,bed:this.groundContact,time:this.sim.time,
+   drawMicroLife({land,eco:ecology,eye:pos,camera,bed:this.groundContact,time:this.sim.time,
     level:sea?.seaLevel??land.climate.seaLevelOffset,
     pixels:focalPixels},this.ellipsoids,pushEllipsoid,this.hover.record);
   }
@@ -3923,9 +3948,13 @@ export class CoastalFaunaView {
   let oCount = 0;
   let sCount = 0;
   const forward = camera?.getWorldDirection?.(this.softForward);
+  if(this.aggregateRows)this.aggregateRows.length=0;
   for (let i = 0; i < drawRows.length; i++) {
    const e = drawRows[i];
-   if (e.soft >= 0.42) {
+   if(e.aggregate){
+    e.depth=forward?forward.x*e.cx+forward.y*e.cy+forward.z*e.cz:0;
+    this.aggregateRows.push(e);
+   }else if (e.soft >= 0.42) {
     if (sCount < MAX_SOFT_FAUNA_ELLIPSOIDS) {
      this.softIndices[sCount] = i;
      this.softOrder[sCount] = sCount;
@@ -3946,6 +3975,23 @@ export class CoastalFaunaView {
   }
   updateFaunaInstances(this.mesh, oCount);
   updateFaunaInstances(this.softMesh, sCount);
+  if(this.aggregateRows){
+   const particles=this.aggregateRows;
+   particles.sort((a,b)=>b.depth-a.depth);
+   for(let i=0;i<particles.length;i++)uploadEllipsoidInstance(this.aggregateBuffers,i,particles[i]);
+   updateFaunaInstances(this.aggregateMesh,particles.length);
+  }
+ }
+
+ drawAggregates(renderer,camera,water){
+  const mesh=this.aggregateMesh;
+  if(!mesh?.visible)return;
+  const u=mesh.material.uniforms;
+  if(u.submerged!==water.submerged){
+   for(const key of ['submerged','color','absorption','scattering','opacity','ior','columnState','columnOrigin',
+    'columnBed','columnPigment','columnFlux','columnFluxOrigin','columnFocus'])u[key]=water[key];
+  }
+  renderer.render(mesh,camera);
  }
 
  drawShadows(renderer, shadowCamera) {
@@ -4067,6 +4113,8 @@ export class CoastalFaunaView {
   this.softMesh.removeFromParent();
   this.softGeometry.dispose();
   this.softMaterial.dispose();
+  this.aggregateMesh?.geometry.dispose();
+  this.aggregateMesh?.material.dispose();
   this.shadowMaterial.dispose();
  }
 }

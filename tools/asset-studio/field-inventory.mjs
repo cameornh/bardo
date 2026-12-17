@@ -87,14 +87,14 @@ group('Beach','Animals','Marsh & swale',[
  ['swale-larvae','Swale insect larvae','','A red midge larva flexes on the flooded pond bed.']
 ]);
 group('Aggregate','Other organisms','Water column',[
- ['marine-bacteria','Marine bacteria','','A coated floc of marine snow after two hours with few protozoan grazers. Compare with Protozoa.'],
- ['protozoa','Protozoa','','Indirect evidence of grazing. With more protozoa, the same patch of marine snow carries less bacterial film after two hours.']
+ ['marine-bacteria','Marine bacteria','','With few protozoan grazers, a pale, wispy film coats the darker fragments of marine snow. Compare the same floc after two hours of heavier grazing under Protozoa.'],
+ ['protozoa','Protozoa','','Two hours of heavier grazing leave a thinner bacterial coating and expose more of the underlying debris. Compare with Marine bacteria.']
 ]);
 group('Aggregate','Plants & algae','Water column',[
  ['phytoplankton','Phytoplankton','','A bloom seen through the water column. Algal pigment changes the colour of the water.']
 ]);
 group('Aggregate','Animals','Seagrass & seabed',[
- ['meiofauna','Meiofauna','','Small depressions and displaced grains mark a patch of reworked sediment.']
+ ['meiofauna','Meiofauna','','Look for shallow, meandering grooves and grains pushed up along their edges. These traces show where tiny animals have disturbed the sediment.']
 ]);
 group('Beach','Plants & algae','Woodland',[
  ['needle-palm','Needle palm','Rhapidophyllum hystrix','Scattered adults grow in sheltered, damp litter. Young offsets emerge beside the parent clump.'],

@@ -1,4 +1,5 @@
-import {Vector3} from 'three';
+import {Frustum,Matrix4,Sphere,Vector3} from 'three';
+import {drawAggregates} from './coastal-aggregates.js';
 import {waterSites} from './coastal-microhabitat.js';
 
 const glass=[.48,.76,.74],ivory=[.9,.81,.54],honey=[.79,.39,.045],umber=[.24,.084,.017];
@@ -36,41 +37,6 @@ function anatomy(p,t,stroke){
    stroke(-.244,0,-.234,0,.014,brown,0,.084);
    break;
   }
-  case 'microbes':{
-   // Only the organic aggregate is resolved. Protozoan grazing already
-   // reduces its bacterial coating in the plankton budget.
-   // Irregular detritus with tufts of pale material. The dark fragments
-   // stay in place when a grazer has stripped most of the coating.
-   for(let i=0;i<5;i++){
-    const x=.065*sin(17*i+phase)+.055*(i-2),y=.075*cos(7*i+phase);
-    stroke(x-.058,y,x+.043,y+.062*sin(5*i),.036+.012*cos(i),i%2?umber:[.39,.25,.09],.21,-.04);
-   }
-   for(let i=0;i<100*p.amount*p.amount;i++){
-    const a=i*2.4+phase,r=.039*Math.sqrt(i)*(.83+.19*sin(i*7));
-    const x=r*cos(a),y=r*.71*sin(a)+.047*sin(16*x+phase);
-    const b=7*i+.18*sin(beat),dx=.038*cos(b),dy=.041*sin(b);
-    const z=.066*cos(5*i);
-    const radius=.009+.009*(1+cos(i*13));
-    stroke(x-dx,y-dy,x+dx,y+dy,radius,i%3?ivory:[.54,.38,.14],.34,z);
-    if(i%3===0)stroke(x+dx,y+dy,x+dx*2.4,y+dy*.9,.004,glass,.39,z);
-   }
-   break;
-  }
-  case 'meiofauna':{
-   // A patch of disturbed sediment, shallow pits and displaced grains.
-   for(let i=0;i<16*p.amount;i++){
-    const a=phase+2.4*i,r=(.105+.03*sin(i*13))*Math.sqrt(i),x=cos(a)*r,y=sin(a)*r*.7;
-    const dx=.03*cos(17*a),dy=.03*sin(17*a);
-    stroke(x-dx,y-dy,x+dx,y+dy,.026,[.23,.14,.073],.68,-.045);
-    for(let j=0;j<5;j++){
-     const h=a+j*1.4+.32*sin(j*13+i),q=.038+.01*sin(h*7);
-     const u=x+q*cos(h),v=y+q*sin(h);
-     stroke(u,v,u+.018*cos(h),v+.018*sin(h),.009+.004*sin(i+j),
-      j%2?ivory:[.61,.43,.23],.35,-.036);
-    }
-   }
-   break;
-  }
   case 'swaleLarvae':{
    let x=-.42,y=0;
    for(let i=1;i<=14;i++){
@@ -86,8 +52,10 @@ function anatomy(p,t,stroke){
  }
 }
 
-export function drawMicroLife({land,eco,eye,bed,time,level,pixels},rows,ellipsoid,record){
+export function drawMicroLife({land,eco,eye,bed,time,level,pixels,camera},rows,ellipsoid,record){
  if(!eco?.foodAt||!eye)return;
+ const patches=[];
+ let frustum,bounds;
  function emit(p){
   const {s,x,z}=p;
   const y=s.bed?bed.height(x,z):p.y;
@@ -96,6 +64,19 @@ export function drawMicroLife({land,eco,eye,bed,time,level,pixels},rows,ellipsoi
   const size=p.size;
   const width=size*pixels/Math.max(.03,dist);
   if(width<.65)return;
+  if(s.pool==='microbes'||s.pool==='meiofauna'){
+   if(camera?.isPerspectiveCamera){
+    if(!frustum){
+     camera.updateWorldMatrix(true,false);
+     frustum=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+     bounds=new Sphere();
+    }
+    bounds.center.set(x,y,z);bounds.radius=size*.85;
+    if(!frustum.intersectsSphere(bounds))return;
+   }
+   patches.push({p,width});
+   return;
+  }
   const start=rows.length;
   const a=s.bed?p.yaw:.32*sin(p.phase+time*.37);
   const X=s.bed?new Vector3(cos(a),0,sin(a)):new Vector3(cos(a),sin(a),0);
@@ -117,4 +98,5 @@ export function drawMicroLife({land,eco,eye,bed,time,level,pixels},rows,ellipsoi
   record({speciesId:s.id,commonName:s.name,state:s.form},start,rows.length);
  }
  waterSites(land,eco,eye,time,emit,null,level);
+ if(patches.length)drawAggregates(patches,bed,time,rows,ellipsoid,record);
 }
