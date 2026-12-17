@@ -5,9 +5,9 @@ import {wrackLoad} from './coastal-detritus.js';
 // is a multiple of mean edible stock. Regional growth scales all shares.
 export const PATCH_COUNT=128;
 export const FAUNA_SECTOR_M=48;
-const mixing={marshScrapes:0,grassWounds:0,marshFungi:0,wrack:.12,plankton:1.4,phytoplankton:1.6,marineNutrients:1.8,marineOxygen:2,microbes:.16,dissolvedOrganics:1.15,protozoa:.74,meiofauna:.035,sedimentFood:.04,bedWorms:.025,epiphytes:.035,seagrassHealth:.006,benthicAlgae:.08,swaleLarvae:.16};
+const mixing={marshScrapes:0,grassWounds:0,wrack:.12,plankton:1.4,phytoplankton:1.6,marineNutrients:1.8,marineOxygen:2,microbes:.16,dissolvedOrganics:1.15,protozoa:.74,meiofauna:.035,sedimentFood:.04,bedWorms:.025,epiphytes:.035,seagrassHealth:.006,benthicAlgae:.08,swaleLarvae:.16};
 // Keep each pool's solver reserve inaccessible, including at local scale.
-const reserves={marshScrapes:0,grassWounds:0,marshFungi:0,seagrassHealth:.15,detritusPool:.05,duneNutrients:.08,swaleNutrients:.08,duneFloraVigor:.15,swaleFloraVigor:.15};
+const reserves={marshScrapes:0,grassWounds:0,seagrassHealth:.15,detritusPool:.05,duneNutrients:.08,swaleNutrients:.08,duneFloraVigor:.15,swaleFloraVigor:.15};
 // Keep the downstream habitat of a landing available for recycling.
 // Allocate receiving cells on events, so repeated integration cannot churn them.
 const returns={

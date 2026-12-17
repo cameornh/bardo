@@ -4,7 +4,6 @@ import {stepEscape} from './island-shore/release-response.js';
 import {barrierTraits,stepBarrierResident} from './barrier-residents.js';
 import {aquaticSpecies as AQUATIC_SPECIES,packReserves,reserveRates,advanceReserves,reserveInputs,reserveOutputs} from './wildlife-metabolism.js';
 import {shellRefuge,withdrawHermit} from './coastal-hermits.js';
-import {grazeFungi} from './coastal-marsh.js';
 import {usableRefuge} from './coastal-dune-broods.js';
 import {climbStem,marshCover,stemIntact} from './coastal-periwinkles.js';
 import {takeBite} from './coastal-carrion.js';
@@ -3885,11 +3884,7 @@ function aiMarshPeriwinkle(a, dt, ctx, isPlaced, s) {
    a.x += a.vx * dt; a.z += a.vz * dt;
    grazeDiet(a, ctx, dt * 0.025, dt);
    a.state = 'grazing';
-   const key=a.foodSector??a.sectorKey;
-   const mouths=Math.max(bedMouths.marshPeriwinkles,ctx.bedCounts?.get(key)?.marshPeriwinkles??0);
-   const fungi=isPlaced || a.isPlaced || home || !cover || !(a.satiation<1)?0:grazeFungi(ecology,key,grazingEffort(ctx,dt,mouths));
-   if(fungi)a.satiation=Math.min(1,a.satiation+fungi*1000);
-   a.stateLabel = fungi?'grazing fungal growth on cordgrass':'grazing algal film along swale rim';
+   a.stateLabel = 'grazing algal film along swale rim';
   }
  const scSz = a.sizeScale ?? 1;
  const sup = cachedGroundSupport(a, land, Math.max(0.03, (a.len || 0.019) * scSz * 1.4));

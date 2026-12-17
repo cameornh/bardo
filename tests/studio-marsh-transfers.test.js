@@ -19,7 +19,7 @@ function check(e){
  for(const [k,x] of Object.entries(residuals(e)))assert.ok(x<1e-9,k+' '+x);
 }
 
-test('grazing wounds precede fungal production, feeding and recycling through two reloads',t=>{
+test('grazing wounds recycle directly into the swale through two reloads',t=>{
  const control=new CoastalEcologySim(),removed=new CoastalEcologySim();
  removed.transfer(snail,null,5,0,undefined,site);
  let copy=reload(control.snapshot());
@@ -30,45 +30,46 @@ test('grazing wounds precede fungal production, feeding and recycling through tw
   }
   if(i===0){
    assert.ok(control.cycles.grassWounds>0);
-   close(control.cycles.marshFungi);
+   close(control.molluskBudgets[snail].marsh.recycled);
   }
-  if(i===1)assert.ok(control.cycles.marshFungi>0);
+  assert.ok(!('marshFungi' in control.cycles));
+  if(i===1)assert.ok(control.molluskBudgets[snail].marsh.recycled>0);
   if(i===4 || i===75)copy=reload(copy.snapshot());
   assert.deepEqual(control.molluskBudgets[snail],copy.molluskBudgets[snail]);
  }
  const m=control.molluskBudgets[snail].marsh;
- for(const key of ['rasped','invaded','grazed','recycled','overflow','respired'])assert.ok(m[key]>0,key);
+ for(const key of ['rasped','recycled','overflow'])assert.ok(m[key]>0,key);
  close(removed.foodAt('grassWounds',site));
- close(removed.foodAt('marshFungi',site));
- assert.ok(removed.foodAt('marshFungi','bay:1')>0);
+ assert.ok(removed.foodAt('grassWounds','bay:1')>0);
  assert.ok(removed.foodAt('swaleFloraVigor',site)>control.foodAt('swaleFloraVigor',site));
  t.diagnostic(JSON.stringify({m,intact:control.cycles.swaleFloraVigor,removed:removed.foodAt('swaleFloraVigor',site)}));
- copy.cycles.marshFungi+=.001;
+ copy.cycles.grassWounds+=.001;
  close(residuals(copy).marsh,.001);
 });
 
-test('a snail at a live culm harvests local fungus once, including across a save before settlement',()=>{
+test('a snail at a live culm harvests local algae once, including across a save before settlement',()=>{
  const land=new Wetland(2187),sim=new CoastalFaunaSim(2187),e=new CoastalEcologySim();
  sim.spawnSector(0,land,'bay');
  const a=sim.agents.find(p=>p.guild===snail && p.stem);
  e.step(8);
- const near=e.foodAt('marshFungi',site),other=e.foodAt('marshFungi','bay:1');
+ const near=e.foodAt('benthicAlgae',site),other=e.foodAt('benthicAlgae','bay:1');
  Object.assign(a,{foodSector:site,satiation:.1,fear:0});
  const ctx={land,ecology:e,windSpd:0,windX:0,windZ:0,seaLevel:a.bedY-.25,
   time:1,waterHeightAtFn:()=>ctx.seaLevel,elapsedHours:.05};
  updateAgentAI({...a,isPlaced:true},.05,ctx,true);
- close(e.foodAt('marshFungi',site),near);
+ close(e.foodAt('benthicAlgae',site),near);
  updateAgentAI(a,.05,ctx);
- const b=e.molluskBudgets[snail],meal=b.observed.marshFungi;
+ const b=e.molluskBudgets[snail],meal=b.observed.benthicAlgae;
  assert.ok(meal>0);
- close(near-e.foodAt('marshFungi',site),meal*PATCH_COUNT);
- close(other,e.foodAt('marshFungi','bay:1'));
+ assert.match(a.stateLabel,/algal film/);
+ close(near-e.foodAt('benthicAlgae',site),meal*PATCH_COUNT);
+ close(other,e.foodAt('benthicAlgae','bay:1'));
  assert.ok(e.foodAt('marshScrapes',site)>0);
  const copy=reload(e.snapshot());
  const paid=e.energyFlow.replacedFeeding;
  for(const world of [copy,e]){
   world.step(.25);
-  close(world.energyFlow.replacedFeeding-paid,meal+b.observed.benthicAlgae);
+  close(world.energyFlow.replacedFeeding-paid,meal);
   close(world.cycles.marshScrapes);
   check(world);
  }
@@ -102,22 +103,41 @@ test('only blue crabs can take snails in a flooded patch and a passing wave chan
 
 test('older saves start the marsh balance at their existing stocks',()=>{
  const e=new CoastalEcologySim();
- // Begin before any fungal meal, as in a pre-marsh save.
  e.step(.25);
  const save=e.snapshot();
  delete save.molluskBudgets[snail].audit;
  delete save.molluskBudgets[snail].marsh;
- for(const k of ['marshScrapes','grassWounds','marshFungi']){
+ for(const k of ['marshScrapes','grassWounds']){
   delete save.cycles[k];
   delete save.foodPatches[k];
  }
- delete save.molluskBudgets[snail].background.marshFungi;
  const copy=reload(save);
  copy.step(1);
  check(copy);
 });
 
-test('a controlled hourly blue crab removal reduces wounds and fungal damage locally',t=>{
+test('older fungal stores disappear on restore without changing the snail balance or current wounds',()=>{
+ const e=new CoastalEcologySim();
+ e.step(8);
+ const save=e.snapshot(),b=save.molluskBudgets[snail];
+ save.cycles.marshFungi=.01;
+ save.foodPatches.marshFungi={cells:{[site]:{meal:{paid:.002}}}};
+ b.marsh.invaded=.005;
+ for(const ledger of [b.observed,b.background]){
+  ledger.marshFungi=.001;
+  b.opening-=.001;
+ }
+ const copy=reload(save);
+ close(copy.cycles.grassWounds,e.cycles.grassWounds);
+ close(copy.guilds[snail],e.guilds[snail]);
+ check(copy);
+ copy.step(1);
+ check(copy);
+ assert.ok(!JSON.stringify(copy.snapshot()).includes('marshFungi'));
+ assert.deepEqual(copy.molluskBudgets[snail],reload(copy.snapshot()).molluskBudgets[snail]);
+});
+
+test('a controlled hourly blue crab removal reduces grazing wounds locally',t=>{
  const control=new CoastalEcologySim(),hunted=new CoastalEcologySim();
  for(let i=0;i<24;i++){
   // Fixed catch to isolate the cascade from changes in the hunting rate.
@@ -127,7 +147,7 @@ test('a controlled hourly blue crab removal reduces wounds and fungal damage loc
   check(hunted);
  }
  const delta={};
- for(const key of [snail,'grassWounds','marshFungi','swaleFloraVigor']){
+ for(const key of [snail,'grassWounds','swaleFloraVigor']){
   delta[key]=hunted.foodAt(key,site)-control.foodAt(key,site);
   assert.ok(key==='swaleFloraVigor'?delta[key]>0:delta[key]<0,key);
  }

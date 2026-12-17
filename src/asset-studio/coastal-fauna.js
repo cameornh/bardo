@@ -1805,7 +1805,7 @@ export class CoastalFaunaSim {
      rank: (i + 0.3) / Math.max(1, nPeri), len, width: len * 0.68, height: len * 0.78,
      color: [0.52, 0.48, 0.42], accent: [0.70, 0.64, 0.56],
      x: bx, y: sup + Math.max(0.007, len * 0.48), z: bz, bedY: sup,
-     state: 'grazing', stateLabel: 'grazing microfungi along swale rim',
+     state: 'grazing', stateLabel: 'grazing algal film along swale rim',
     });
    }
    for(const profile of hunterSpecies){
@@ -3815,7 +3815,7 @@ export class CoastalFaunaView {
   if(this.view.liveStudio&&this.view.spectralOptics&&this.groundContact?.land){
    drawTubeWorms(land,ecology,pos,this.groundContact,this.sim.time,this.ellipsoids,pushSegment,this.hover.record);
    drawMicroLife({land,eco:ecology,eye:pos,bed:this.groundContact,time:this.sim.time,
-    reeds:this.view.garden?.reeds,physics,level:sea?.seaLevel??land.climate.seaLevelOffset,
+    level:sea?.seaLevel??land.climate.seaLevelOffset,
     pixels:focalPixels},this.ellipsoids,pushEllipsoid,this.hover.record);
   }
 

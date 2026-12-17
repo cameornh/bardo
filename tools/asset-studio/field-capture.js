@@ -260,11 +260,10 @@ export async function openField(){
 // This session retains the natural canopy, planted roots, fauna and water.
 // The two grazing exposures use the same camera, time and occupied floc.
 function microField(view,draw,errors){
- const {garden:{land,reeds,fauna,ecology},camera,renderer,controls,sea}=view;
+ const {garden:{land,fauna,ecology},camera,renderer,controls,sea}=view;
  const ids=[...microLife.map(s=>s.id),'phytoplankton','protozoa'];
  const views=land.transectViewpoints(),time=fauna.sim.time;
  const original={...ecology.resources};
- if(!ecology.cycles.marshFungi)ecology.step(.5,land.climate);
  function grazed(protozoa){
   const e=new CoastalEcologySim();
   Object.assign(e.resources,{protozoa,microbes:.8,dissolvedOrganics:.6});
@@ -280,7 +279,7 @@ function microField(view,draw,errors){
   const bloom=id==='phytoplankton',floc=id==='marine-bacteria'||id==='protozoa';
   if(floc)ecology.resources.microbes=high;
   const s=microLife.find(s=>s.id===(bloom?'zooplankton':floc?'marine-bacteria':id));
-  const vp=sampleView(s,land,ecology,views,reeds,view.activePhysics,view.sand,time,sea.seaLevel);
+  const vp=sampleView(s,land,ecology,views,view.activePhysics,view.sand,time,sea.seaLevel);
   if(!vp)throw Error('No occupied site for '+id);
   if(id==='marine-bacteria')ecology.resources.microbes=low;
   controls.target.fromArray(vp.target);
@@ -295,7 +294,7 @@ function microField(view,draw,errors){
   }
   camera.updateProjectionMatrix();controls.update();camera.updateMatrixWorld(true);
   view.headlamp=!bloom;
-  view.headlampIntensity=s.bed?.38:s.leaf?.26:.47;
+  view.headlampIntensity=s.bed?.38:.47;
   for(let i=0;i<2;i++){
    fauna.modelKey=null;
    draw.call(view);

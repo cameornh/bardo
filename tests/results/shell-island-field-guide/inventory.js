@@ -483,7 +483,7 @@ const inventory=[
   "id": "marsh-periwinkle",
   "name": "Saltmarsh Periwinkle",
   "latin": "Littoraria irrorata",
-  "note": "Intertidal Marsh Snail. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat."
+  "note": "Grazes algal film along the swale edge and climbs cordgrass as the tide rises. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat."
  },
  {
   "status": "Beach",
@@ -817,15 +817,6 @@ const inventory=[
   "name": "Swale insect larvae",
   "latin": "",
   "note": "A red midge larva flexes on the flooded pond bed."
- },
- {
-  "status": "Beach",
-  "kind": "Fungi",
-  "habitat": "Marsh & swale",
-  "id": "cordgrass-fungi",
-  "name": "Cordgrass fungi",
-  "latin": "",
-  "note": "A patch of growth along a grazing scar on smooth cordgrass."
  },
  {
   "status": "Aggregate",

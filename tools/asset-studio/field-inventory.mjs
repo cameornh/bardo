@@ -24,6 +24,7 @@ const fieldNotes={
  'royal-tern':'Incubates a single egg in a sparsely lined scrape on the beach.',
  'wilsons-plover':'Nests on open sand. Up to three speckled eggs sit among scattered bits of lining.',
  'american-oystercatcher':'Probes for shellfish and returns to a scrape on the sand to incubate up to two eggs.',
+ 'marsh-periwinkle':'Grazes algal film along the swale edge and climbs cordgrass as the tide rises.',
  'grass-shrimp':'Grazes algae from seagrass. Thinning blades leave less shelter from predators.',
  pinfish:'Feeds on blade algae and small animals. Dense seagrass screens prey and shelters the fish.'
 };
@@ -75,9 +76,6 @@ group('Beach','Animals','Water column',[
 ]);
 group('Beach','Animals','Marsh & swale',[
  ['swale-larvae','Swale insect larvae','','A red midge larva flexes on the flooded pond bed.']
-]);
-group('Beach','Fungi','Marsh & swale',[
- ['cordgrass-fungi','Cordgrass fungi','','A patch of growth along a grazing scar on smooth cordgrass.']
 ]);
 group('Aggregate','Other organisms','Water column',[
  ['marine-bacteria','Marine bacteria','','A coated floc of marine snow after two hours with few protozoan grazers. Compare with Protozoa.'],

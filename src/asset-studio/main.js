@@ -691,8 +691,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const micro=live&&microLife.find(s=>s.id===key);
    if(micro&&views){
     const {fauna,ecology,reeds}=view.garden;
-    vp=sampleView(micro,land,ecology,views,reeds,view.activePhysics,view.sand,fauna.sim.time,sea.seaLevel);
-    if(!vp)return notice(micro.leaf?'No colonized smooth cordgrass found near the swale.':'No occupied sample found in this stretch of water.');
+    vp=sampleView(micro,land,ecology,views,view.activePhysics,view.sand,fauna.sim.time,sea.seaLevel);
+    if(!vp)return notice('No occupied sample found in this stretch of water.');
     fauna.modelKey=null;
    }
    if(live&&views&&key==='spionid'){
