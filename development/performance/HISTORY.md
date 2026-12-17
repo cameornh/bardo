@@ -2,6 +2,14 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## December 17 first grab
+
+On the Radeon Pro 560X Mac, headless Chrome with Metal, [live swash view](../../tests/asset-studio.html?test=wetland&seed=2187), 1072 × 720 window, 85% resolution and automatic LOD, a first 6.3 L scoop took **1,614 ms before and 31 and 42 ms after** from pointer release to the pickup readout. These are individual runs. Hold at 50% across and 78% down the canvas for about 230 ms, release and observe the first sand volume message. Both revised runs had the browser cache disabled. The second animation callback after release arrived after 144 and 147 ms respectively. This measures frame scheduling only. Neither timing measures display latency or sustained throughput.
+
+An intermediate profile showed 175 ms on the main thread to initialize the wildlife decision graph after the first pickup. Sending the initial state at load and updating it at handoff reduced that call to 58 ms in a follow-up profile. Local preview continues to own animal and food state until play. The worker receives current changes before making a decision. The extra baseline stays in memory until handoff or reset. Publication can still lag the pickup. In one run the first wildlife batch was still pending at the 1.6 s check.
+
+The first grab and Play share the ready world. Reset, restoring an authored world and returning from the asset editor rebuild it. Edits invalidate old shapes. The browser check covered repeated scoops, pause, reset, switching modes during preparation and two Play requests while a reset was loading. Only one wind worker and one decision worker started for that last world. [Preparation tests](../../tests/studio-physics-preparation.test.js) cover cancellation and zero initial solver steps. [Decision tests](../../tests/studio-wildlife-decisions.test.js) compare preview feeding and disturbances through handoff against local ticks.
+
 ## December 16 wildlife check
 
 The [four-view beach test](../../tests/studio-rod-beach.html) ran with its baseline load, physics playing, seed 2187, 200% LOD and 85% resolution (807 × 498 on a Radeon Pro 560X). Each camera settled for three seconds before 7.5 seconds of sampling. Wildlife ran first and included worker startup. Each cell gives FPS, physics speed and the 95th percentile frame interval.

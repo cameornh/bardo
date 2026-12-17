@@ -14,10 +14,27 @@ export class DecisionRunner{
   worker.onmessage=({data})=>this.receive(data);
   worker.onerror=worker.onmessageerror=()=>{this.reason='Decision worker unavailable';this.dispose();};
  }
+ // Send the expensive first snapshot while loading. The preview still owns
+ // its animals and food. No edits, clocks or commands go to the worker yet.
+ prepare(garden){
+  if(!this.worker||this.graph||this.preview)return;
+  const graph=new WildlifeState(),root={sim:garden.fauna.sim,eco:garden.ecology};
+  try{
+   const preview=graph.encode(root);
+   this.worker.postMessage({preview},[preview.fields.buffer,preview.values.buffer]);
+   // Only the per-field baselines are needed to compute the first patch.
+   graph.rows=null;graph.fields=null;graph.values=null;
+   this.preview={graph,root};
+  }catch(e){this.reason=e.message;this.discard();}
+ }
  start(view,physics,wind){
   const {fauna,land,ecology}=view.garden,sim=fauna.sim;
-  this.graph=new WildlifeState();
-  const root={sim,eco:ecology};
+  // Capture every change since preparation, including a grab on this tick.
+  // Replaced populations and subsequent restarts get a fresh snapshot.
+  const preview=this.preview;this.preview=null;
+  const primed=!!preview&&preview.root.sim===sim&&preview.root.eco===ecology;
+  this.graph=primed?preview.graph:new WildlifeState();
+  const root=primed?preview.root:{sim,eco:ecology};
   this.root=root;this.view=view;this.physics=physics;this.streamKey=sim._lastStreamKey;
   sim.ecology=ecology;
   sim.land=resolveEffectiveLand(land,physics);sim.stimuli.land=sim.land;fauna._activeLand=sim.land;
@@ -31,7 +48,7 @@ export class DecisionRunner{
   this.graph.last=[];this.graph.values=null;this.graph.fields=null;
   this.receivedTicks=0;this.solvedTicks=0;this.recentRipples=[];
   this.definition={...definition,state:undefined};
-  this.worker.postMessage({epoch:++this.epoch,init:definition},[definition.state.fields.buffer,definition.state.values.buffer]);
+  this.worker.postMessage({epoch:++this.epoch,init:definition,primed},[definition.state.fields.buffer,definition.state.values.buffer]);
   this.watchdog();
  }
  watchdog(){
@@ -161,7 +178,7 @@ export class DecisionRunner{
  discard(){
   clearTimeout(this.timer);this.epoch++;this.ready=false;this.flight=0;
   if(this.root?.sim)this.root.sim.beforeWorldEdit=null;
-  this.pending.length=0;this.graph=null;this.worker?.terminate();this.worker=null;
+  this.pending.length=0;this.graph=null;this.preview=null;this.worker?.terminate();this.worker=null;
  }
  dispose(){this.sync();this.discard();}
 }

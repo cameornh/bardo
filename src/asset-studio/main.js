@@ -66,6 +66,7 @@ import {heldMass} from './sound-work.js';
 import {StudioSound} from './studio-sound.js';
 import {BirdCalls} from './bird-gape.js';
 import {StudioPhysics} from './physics.js';
+import {PhysicsPreparation} from './physics-preparation.js';
 import {jointDefaults,recordForceKey,sampleForces} from './physics-data.js';
 import {LibraryStore} from './storage.js';
 import {Baker} from './baker.js';
@@ -125,9 +126,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  </aside>
  <footer><button id="studio-play">Play physics</button><button id="studio-key">Record force key</button><button id="studio-delete-key">Delete key</button><label>Time <output id="studio-time-label">0.00 s</output><input id="studio-time" type="range" min="0" max="3" step=".01" value="0"></label><label>Duration (s)<input id="studio-duration" type="number" min=".1" max="120" step=".1" value="3"></label><select id="studio-keys" aria-label="Part keyframes"><option value="">No part keys</option></select></footer>
  </main>`;
- const $=id=>document.getElementById('studio-'+id),loaded=await store.load();let library=installEquipment(loaded.library),mode='world',selectedAsset=library.assets[0].id,selectedPart=library.assets[0].parts[0].id,selectedMaterial=library.materials[0].id,selectedInstance=library.world.instances[0]?.id,worldTool=live&&[undefined,'nudge','select'].includes(test.tool)?'lift':test.tool??'select',time=0,playTime=0,playing=false,previewPose=false,stroke=false,lastStroke=null,history=new History(),saveTimer,saveChain=Promise.resolve(),disposed=false,frame=0,dirty=new Set(),baking=false,validating=false,bakeMs=0,stop=false,physics=null,physicsBuilding=false,physicsEpoch=0,forceDrag=null,simulationTotal=0;
+ const $=id=>document.getElementById('studio-'+id),loaded=await store.load();let library=installEquipment(loaded.library),mode='world',selectedAsset=library.assets[0].id,selectedPart=library.assets[0].parts[0].id,selectedMaterial=library.materials[0].id,selectedInstance=library.world.instances[0]?.id,worldTool=live&&[undefined,'nudge','select'].includes(test.tool)?'lift':test.tool??'select',time=0,playTime=0,playing=false,previewPose=false,stroke=false,lastStroke=null,history=new History(),saveTimer,saveChain=Promise.resolve(),disposed=false,frame=0,dirty=new Set(),baking=false,validating=false,bakeMs=0,stop=false,physics=null,forceDrag=null,simulationTotal=0;
  const notice=(s)=>{$('notice').textContent=s;},backend=s=>{$('diagnostics').textContent=s;},currentAsset=()=>library.assets.find(a=>a.id===selectedAsset)||library.assets[0],currentPart=()=>currentAsset().parts.find(p=>p.id===selectedPart)||currentAsset().parts[0],currentMaterial=()=>library.materials.find(m=>m.id===selectedMaterial)||library.materials[0],currentInstance=()=>library.world.instances.find(i=>i.id===selectedInstance),currentPose=()=>mode==='asset'?currentPart().transform:currentInstance()?.transform;
  if(library.world.instances.length){selectedAsset=library.world.instances[0].assetId;selectedPart=currentAsset().parts[0].id;}
+ const preparation=new PhysicsPreparation(buildPhysics);
  const begin=()=>{resetPhysics();history.push(library);};
  if(live)installIslandFinishes(installSpectralPresets(library));
  const observationId=live&&test.id==='wetland'&&params.get('photometeor');
@@ -245,7 +247,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  const clock=view.studioClock=new StudioClock(performance.now());
  const lightning=view.stormElectricity?lightningControls(view,$,clock):null;
  const fireStudy=lightning?fireControls(view,$,notice,async()=>{
-  if(clock.paused||physicsBuilding)return null;
+  if(clock.paused||(!liveBeach&&preparation.building))return null;
   if(!physics)await startPhysics();
   return playing&&!clock.paused?physics:null;
  }):null;
@@ -477,7 +479,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    applyWeatherRegime($('weather-regime').value);
   };
   if($('lightning-btn'))$('lightning-btn').onclick=async()=>{
-   if(!view.garden||physicsBuilding)return;
+   if(!view.garden||(!liveBeach&&preparation.building))return;
    if(lightning&&clock.paused)return notice('Resume the world with P to trigger another flash.');
    if(!physics)await startPhysics();
    if(!physics?.materialWorld?.lightning)return;
@@ -589,7 +591,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    jump.onclick=async()=>{
     if(squidSeek){squidSeek.abort();return;}
     const garden=view.garden,sim=garden?.fauna.sim;
-    if(!sim || physicsBuilding || !garden.ecology.migration['brief-squid'])return;
+    if(!sim || preparation.building || !garden.ecology.migration['brief-squid'])return;
     if(walk.enabled)endWalk();
     const controller=new AbortController();
     squidSeek=controller;
@@ -814,9 +816,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   if(mode==='asset'&&next==='world'&&worldCamera){
    view.camera.position.copy(worldCamera.position);view.controls.target.copy(worldCamera.target);view.controls.update();worldCamera=null;
   }
-  if(next==='asset'&&view.firstPerson)endWalk();resetPhysics();mode=next;if(mode==='world'&&currentInstance()){selectedAsset=currentInstance().assetId;selectedPart=currentAsset().parts[0].id;}playing=false;previewPose=false;view.showBrush(null,1);view.controls.enabled=true;refresh();sync();ensureVisible();if(mode==='asset')view.frameAuthoredAsset(currentAsset());}
+  if(next==='asset'&&view.firstPerson)endWalk();resetPhysics();mode=next;if(mode==='world'&&currentInstance()){selectedAsset=currentInstance().assetId;selectedPart=currentAsset().parts[0].id;}playing=false;previewPose=false;view.showBrush(null,1);view.controls.enabled=true;refresh();sync();ensureVisible();if(mode==='asset')view.frameAuthoredAsset(currentAsset());else void prepareBeach();}
  function removeUnused(){const keys=new Set(library.assets.flatMap(a=>a.parts.map(p=>a.id+':'+p.id)));for(const [key,g]of view.cache)if(!keys.has(key)){g.dispose();view.cache.delete(key);view.surfaces.delete(key);}}
- function restore(next){resetPhysics();sea.reset();sand.reset();library=next;selectionValid();dirty.clear();for(const g of view.cache.values())g.dispose();view.cache.clear();view.surfaces.clear();refresh();sync();ensureVisible();if($('tool').value==='detail'&&markBrush.selected)chooseMark(markBrush.selected);changed(false);}
+ function restore(next){resetPhysics();sea.reset();sand.reset();library=next;selectionValid();dirty.clear();for(const g of view.cache.values())g.dispose();view.cache.clear();view.surfaces.clear();refresh();sync();ensureVisible();if($('tool').value==='detail'&&markBrush.selected)chooseMark(markBrush.selected);changed(false);void prepareBeach();}
  const groups=[...new Set(MATERIAL_FIELDS.map(f=>f[2]))];$('material-fields').innerHTML=groups.map(group=>`<details ${group==='Appearance'?'open':''}><summary>${group}</summary>${MATERIAL_FIELDS.filter(f=>f[2]===group).map(([key,label,,min,max,step])=>`<label>${label}<input id="studio-mat-${key}" type="number" min="${min}" max="${max}" step="${step}" data-material="${key}"></label>`).join('')}</details>`).join('');
  if(live){
   const details=$('mat-smokeYield').closest('details');
@@ -828,7 +830,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   $('flame-strength').onchange=e=>materialChange('flameStrength',e.target.valueAsNumber);
  }
  $('controls').onclick=()=>{const hidden=document.getElementById('asset-studio').classList.toggle('hide-controls');$('controls').textContent=hidden?'Show controls':'Hide controls';$('controls').setAttribute('aria-expanded',String(!hidden));};
- $('mode').onchange=()=>switchMode($('mode').value);$('edit').onclick=()=>switchMode('asset');$('assets').onchange=()=>{resetPhysics();selectedAsset=$('assets').value;if(mode==='world')selectedInstance=library.world.instances.find(i=>i.assetId===selectedAsset)?.id;selectedPart=currentAsset().parts[0].id;time=0;refresh();sync();ensureVisible();if(mode==='asset')view.frameAuthoredAsset(currentAsset());};$('parts').onchange=()=>{selectedPart=$('parts').value;sync();};$('materials').onchange=()=>{selectedMaterial=$('materials').value;syncMaterial();};$('instances').onchange=()=>{selectedInstance=$('instances').value;selectedAsset=currentInstance()?.assetId||selectedAsset;selectedPart=currentAsset().parts[0].id;sync();};$('ground').onchange=()=>{begin();sea.reset();sand.reset();library.world.groundMaterialId=$('ground').value;changed();};
+ $('mode').onchange=()=>switchMode($('mode').value);$('edit').onclick=()=>switchMode('asset');$('assets').onchange=()=>{resetPhysics();selectedAsset=$('assets').value;if(mode==='world')selectedInstance=library.world.instances.find(i=>i.assetId===selectedAsset)?.id;selectedPart=currentAsset().parts[0].id;time=0;refresh();sync();ensureVisible();if(mode==='asset')view.frameAuthoredAsset(currentAsset());else void prepareBeach();};$('parts').onchange=()=>{selectedPart=$('parts').value;sync();};$('materials').onchange=()=>{selectedMaterial=$('materials').value;syncMaterial();};$('instances').onchange=()=>{selectedInstance=$('instances').value;selectedAsset=currentInstance()?.assetId||selectedAsset;selectedPart=currentAsset().parts[0].id;sync();};$('ground').onchange=()=>{begin();sea.reset();sand.reset();library.world.groundMaterialId=$('ground').value;changed();};
  $('test').value=test.id;
  if(typeof __STUDIO_TEST_PAGES__!=='undefined'){
   const pages=document.createElement('select'),link=document.createElement('a');
@@ -989,23 +991,51 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   view.camera.position.copy(seat.ear);view.controls.target.copy(seat.target);view.controls.update();
  }
  $('frame').onclick=()=>mode==='asset'?view.frameAuthoredAsset(currentAsset()):frameWorldTest();
- async function startPhysics(){
-  if(physicsBuilding)return;
-  const generation=++physicsEpoch;physicsBuilding=true;notice('Preparing collision shapes…');
+ async function buildPhysics(current){
+  const next=await StudioPhysics.create(clone(library),mode,selectedAsset,Number($('gravity').value),view.sea,view.sand);
   try{
-   const next=await StudioPhysics.create(clone(library),mode,selectedAsset,Number($('gravity').value),view.sea,view.sand);
-   if(generation===physicsEpoch&&!disposed&&next.stand){
+   if(current()&&next.stand){
     const useRust=view.garden&&params.get('wildlife')==='rust';
     if(liveBeach&&next.stand.windWorld)next.stand.windWorld.shoreReference=true;
     const [,perception]=await Promise.all([startWindWorker(next.stand),useRust?startPerception():null]);
-    if(view.garden){
+    if(current()&&view.garden){
      const policy=params.get('wildlife');
      const decisions=view.beachDetail&&!policy?startDecisionWorker():null;
      next.islandClock={animalSteps:0,wildlifeStride:8,perception,decisions,wildlife:!decisions&&!useRust&&policy!=='local'?startWildlifeWorker():null};
     }
    }
-   if(generation!==physicsEpoch||disposed){next.dispose();return;}
+   if(!current())return next;
    if(live&&next.materialWorld)next.materialWorld.fire=new FireDynamics(next.materialWorld,library.world.wetlandSeed??2187);
+   return next;
+  }catch(e){next.dispose();throw e;}
+ }
+ async function prepareBeach(){
+  if(!liveBeach||mode!=='world'||!view.garden||disposed||physics)return;
+  try{
+   const next=await preparation.prepare();
+   if(!next||!preparation.ready)return;
+   view.islandShore.prepareSand(next.groundMaterial);
+   next.islandClock?.decisions?.prepare(view.garden);
+   $('physics-status').textContent='Collision shapes ready. Grab something or press Play physics.';
+  }catch(e){notice('Physics preparation failed. Play or grab to retry. '+e.message);}
+ }
+ async function startPhysics(){
+  if(disposed||physics)return;
+  try{
+   if(!preparation.ready){
+    if(!preparation.building)notice('Preparing collision shapes…');
+    if(!await preparation.prepare())return;
+   }
+   const next=preparation.take();
+   if(!next)return; // Another waiting tool already started this world.
+   physics=next;
+   // Keep the preview clock, live weather and authored scene independent
+   // until an interaction starts play. Settings may have changed meanwhile.
+   if(liveBeach&&next.pondSea&&library.world.climate){
+    const climate=library.world.climate;
+    next.materialWorld.air.temperature=273.15+climate.airTemperature;
+    next.materialWorld.air.humidity=climate.relativeHumidity;
+   }
    if(sound.active)next.setImpactListener(sound.report);
    if(next.islandClock){
     const weather=view.garden.weather;
@@ -1020,15 +1050,18 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
      :Math.max(sea.height(x,z),sand.height(x,z));
     islandTimer=setInterval(stepIsland,25);
    }
-   clock.islandAt=performance.now();physics=next;view.islandShore?.connect(next);next.onGroundDisturb=(ev)=>view.garden?.onGroundDisturb?.(ev,next);fields.settings(physics);physics.wind=wind();if(mode==='world')test.start?.(physics);playing=true;previewPose=false;
+   view.islandShore?.connect(next);
+   next.onGroundDisturb=ev=>view.garden?.onGroundDisturb?.(ev,next);
+   fields.settings(next);next.wind=wind();
+   if(mode==='world')test.start?.(next);
+   clock.islandAt=performance.now();playing=true;previewPose=false;
    view.gizmo.detach();$('play').textContent='Pause physics';
    notice(next.skipped.length?next.skipped.join(' · '):'Physics running. Reset restores the authored poses and ground.');
    if(pendingGround){const run=pendingGround;pendingGround=null;run();}
   }catch(e){
-   if(generation===physicsEpoch){pendingGround=null;dropSphere();notice('Physics did not start: '+e.message);}
-  }finally{
-   physicsBuilding=false;
-   if(!disposed&&!physics&&pendingGround&&generation!==physicsEpoch)void startPhysics();
+   if(physics&&!playing)resetPhysics();
+   else dropSphere();
+   notice('Physics did not start: '+e.message);
   }
  }
  let islandTimer;
@@ -1040,9 +1073,16 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    weather.lightningFlash=0;weather.storm.last=weather.storm.preview=null;
    weather.storm.upper.length=0;
   }
-  clearInterval(islandTimer);if(view?.wetland?.weather)view.wetland.weather.onGroundStrike=null;pendingGround=null;dropSphere();sea.release();physicsEpoch++;playing=false;forceDrag=null;view?.controls&&(view.controls.enabled=true);physics?.dispose();physics=null;if(view?.firstPerson)view.controls.enabled=false;fields.read(null);time=0;previewPose=false;$('play').textContent='Play physics';$('physics-status').textContent='Physics is stopped. Authoring poses are preserved.';view?.showForce(null,null);view?.garden?.resetDisturbances?.();view?.animate(0,false);}
+  clearInterval(islandTimer);if(view?.wetland?.weather)view.wetland.weather.onGroundStrike=null;pendingGround=null;dropSphere();sea.release();preparation.reset();playing=false;forceDrag=null;view?.controls&&(view.controls.enabled=true);physics?.dispose();physics=null;if(view?.firstPerson)view.controls.enabled=false;fields.read(null);time=0;previewPose=false;$('play').textContent='Play physics';$('physics-status').textContent='Physics is stopped. Authoring poses are preserved.';view?.showForce(null,null);view?.garden?.resetDisturbances?.();view?.animate(0,false);}
  $('play').onclick=()=>{if(!physics)return startPhysics();if(playing)physics.islandClock?.decisions?.sync();clock.islandAt=performance.now();playing=!playing;$('play').textContent=playing?'Pause physics':'Resume physics';notice(playing?'Physics running.':'Physics paused. You can orbit or probe the scene.');};
- $('physics-reset').onclick=()=>{resetPhysics();sea.reset();sand.reset();refresh();sync();};$('nudge').onclick=()=>{if(mode==='asset')$('tool').value='nudge';else worldTool='nudge';attach();notice('Drag on an object while physics runs. Drag direction and length set the applied force.');};
+ $('physics-reset').onclick=()=>{
+  resetPhysics();sea.reset();sand.reset();refresh();sync();
+  if(liveBeach&&view.garden){
+   notice('Physics reset. The next grab starts physics.');
+   return prepareBeach();
+  }
+ };
+ $('nudge').onclick=()=>{if(mode==='asset')$('tool').value='nudge';else worldTool='nudge';attach();notice('Drag on an object while physics runs. Drag direction and length set the applied force.');};
  $('time').oninput=()=>{if(physics){playing=false;$('play').textContent='Play physics';}time=Number($('time').value);$('time-label').textContent=time.toFixed(2)+' s';syncDrive();};
  $('key').onclick=()=>{if(mode!=='asset'||!currentPart().joint)return notice('Attach this part to a joint first.');const t=time,drive=readDrive();begin();recordForceKey(currentPart(),t,drive.force,drive.torque);time=t;changed(false);notice('Recorded force / torque key at '+t.toFixed(2)+' s.');};
  $('delete-key').onclick=()=>{const t=time;begin();currentPart().forceKeys=(currentPart().forceKeys||[]).filter(k=>Math.abs(k.time-t)>.015);time=t;changed(false);};
@@ -1062,7 +1102,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  $('joint-type').onchange=()=>editJoint({type:$('joint-type').value});for(const k of ['looseness','stiffness','damping','extensionStiffness','breakForce'])$('joint-'+k).onchange=()=>editJoint({[k]:Number($('joint-'+k).value)});
  document.querySelectorAll('[data-anchor]').forEach(e=>e.onchange=()=>{const anchor=[...(currentPart().joint?.anchor||[0,0,0])];anchor[Number(e.dataset.anchor)]=Number(e.value);editJoint({anchor});});
  document.querySelectorAll('[data-joint-axis]').forEach(e=>e.onchange=()=>{const axis=[...(currentPart().joint?.axis||[0,0,1])];axis[Number(e.dataset.jointAxis)]=Number(e.value);editJoint({axis});});$('anchor-pivot').onclick=()=>editJoint({anchor:[...currentPart().pivot]});
- $('gravity').onchange=()=>{const g=Number($('gravity').value);if(!Number.isFinite(g)||g<0||g>30){$('gravity').value=9.81;return;}if(physics)physics.world.gravity={x:0,y:-g,z:0};};
+ $('gravity').onchange=()=>{const g=Number($('gravity').value);if(!Number.isFinite(g)||g<0||g>30){$('gravity').value=9.81;return;}if(physics)physics.world.gravity={x:0,y:-g,z:0};
+  else if(liveBeach){preparation.reset();void prepareBeach();}
+ };
 
  let strokeEdited=false,strokeSide=null,guide=null;
  function readBrush(hit,invert){
@@ -1283,7 +1325,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    if(!grabbed){dropSphere(false);notice('No movable material in this sphere. Try a different spot or radius.');}
   };
   if(physics){if(!playing){playing=true;$('play').textContent='Pause physics';}run();}
-  else{pendingGround=run;if(!physicsBuilding)startPhysics();}
+  else{pendingGround=run;void startPhysics();}
  }
  window.addEventListener('blur',dropSphere);
 
@@ -1538,8 +1580,19 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(gripCursor)updateSphere();if(physics){physics.motorEnabled=$('motors').checked;try{if(playing&&!physics.islandClock)simulationTotal+=physics.advance(dt);view.applyPhysics(physics);}catch(e){playing=false;notice(e.message);}$('physics-status').textContent=`CPU · Rapier WASM · ${view.garden?(view.garden.reeds.canopy?'canopy worker · ':'local canopy · '):''}${physics.islandClock?(physics.islandClock.decisions?.worker?'CPU worker · decisions and food · ':physics.islandClock.wildlife?physics.islandClock.wildlife.backend+' (wildlife hearing, schools and poses) · ':physics.islandClock.perception?'Rust/WASM wildlife · ':'JS wildlife · '):''}${physics.bodies.size} bodies / ${physics.matter.count} loose parcels / ${physics.joints.length} body joints (${physics.broken} broken) / ${physics.structures.reduce((n,s)=>n+s.brokenBonds,0)} broken bonds / ${physics.structures.reduce((n,s)=>n+Math.max(0,s.bodies.size-1),0)} separated pieces / ${physics.colliderCount} colliders · ${physics.paintedHinges.count} painted hinges${physics.stand?.windWorld?' · wind samples ('+(physics.stand.windRunner?.active?'CPU worker':'CPU local')+'): '+physics.stand.windWorld.joints.length+' joints ('+physics.stand.windWorld.broken+' broken)':''}${physics.matter.meltedMass?' · '+physics.matter.meltedMass.toFixed(2)+' kg melted':''}\n${physics.time.toFixed(2)} s simulated · ${physics.lastStepMs.toFixed(2)} ms last step\nCarved proxy spacing ≤ ${physics.maxProxySpacing.toFixed(3)} m`;if(playing){time=physics.time%currentAsset().duration;$('time').value=time;$('time-label').textContent=time.toFixed(2)+' s';}}else {view.animate(0,false);if(view.sea){authoredWater.advance(sea);sea.advance(dt,authoredWater.collideDrop,sound.active?sound.authoredDrop:undefined);}if(view.sand){sandTime+=dt;view.sand.advance(dt,windAt(wind(),sandTime),view.groundSurface)};}
  }
  try{view.draw();}catch(e){stop=true;cancelAnimationFrame(frame);notice(e.message);return;}hover.update(now,playing||view.sea||view.sand);if(sound.active){try{sound.update(now,wind(),physics,!physics||playing);}catch(error){stopSound('Sound paused · '+error.message);}}frames++;if(now-rateAt>1000){fields.read(physics);$('comparison').textContent=physics&&test.readout?test.readout(physics):'';if(library.world.climate)syncClimateUI();$('rates').textContent=`${(frames*1000/(now-rateAt)).toFixed(1)} FPS · ${mode==='asset'?'Asset editor':'World preview'} · ${clock.paused?'All paused':Math.min(1,simulationTotal*1000/(now-rateAt)).toFixed(2)+'× physics'} · ${view.gaussianCount} surface splats · ${view.paintView.batches.reduce((n,b)=>n+b.rows.length,0)} painted details · ${view.implicitCount} implicit parts${baking?' · rebuilding surface':''}`;frames=0;simulationTotal=0;rateAt=now;}}
+ window.addEventListener('pagehide',()=>{disposed=true;preparation.reset();clearInterval(islandTimer);document.removeEventListener('visibilitychange',resetClock);cancelAnimationFrame(frame);clearTimeout(saveTimer);mouse.dispose();hover.dispose();ghost.dispose();physics?.islandClock?.decisions?.discard();physics?.dispose();baker.dispose();view.dispose();},{once:true});
+ if(liveBeach&&view.garden){
+  // Populate the visible habitat and compile its initial programs before
+  // taking the wildlife snapshot. No physics time is charged for loading.
+  boot.mark('Drawing the beach and loading nearby habitat');
+  view.animate(0,false);
+  view.draw();
+  boot.mark('Preparing beach collision shapes, wind and wildlife');
+  await prepareBeach();
+  if(disposed)return;
+  clock.frameAt=clock.islandAt=rateAt=performance.now();
+ }
  frame=requestAnimationFrame(tick);boot.finish();
  // Diagnostics are read-only; numerical oracle is also available from the UI.
- window.__assetStudio={get diagnostics(){return {test:test.id,fire:physics?.materialWorld?.fire?.snapshot()??null,mode,paused:clock.paused,visualSeconds:clock.visualSeconds,wildlifeCompute:physics?.islandClock?.decisions?{backend:physics.islandClock.decisions.worker?'CPU decision worker':'local JS',reason:physics.islandClock.decisions.reason,...physics.islandClock.decisions.stats,pending:physics.islandClock.decisions.pending.length}:physics?.islandClock?.wildlife?{backend:physics.islandClock.wildlife.backend,validated:physics.islandClock.wildlife.validation,reason:physics.islandClock.wildlife.reason,...physics.islandClock.wildlife.stats}:null,animalTime:view.garden?.fauna.sim.time,soundsPlayed:{...sound.heard},assets:library.assets.length,materials:library.materials.length,placements:library.world.instances.length,implicit:view.implicitCount,water:!!view.sea,waterTime:view.sea?.time,drops:view.sea?.drops.length,wind:wind(),camera:view.camera.position.toArray(),baking,backend:baker.backend,validation:baker.validation,graphicsLost:!!view.failed,splats:[...view.surfaces.values()].reduce((n,s)=>n+s.positions.length/3,0),bakeMs,physics:physics?.diagnostics()||null,physicsBuilding,weather:view.garden?.weather?.snapshot()??null,ecology:view.garden?.ecology?.snapshot()??null,fauna:view.garden?.fauna?{active:view.garden.fauna.activeAgentCount,total:view.garden.fauna.agents.length,placed:view.garden.fauna.sim.placedLinks.length,stimuli:view.garden.fauna.sim.stimuli.activeCount,ellipsoids:view.garden.fauna.geometry.instanceCount,byGuild:view.garden.fauna.activeCountsByGuild(),sampleStates:view.garden.fauna.agents.filter(a=>a.speciesId==='ghost-crab'||a.speciesId==='baitfish'||a.speciesId==='fiddler-crab').slice(0,12).map(a=>({id:a.id,speciesId:a.speciesId,state:a.state,alertStage:a.alertStage,fear:+((a.fear||0).toFixed(2)),hunger:+((a.hunger||0).toFixed(2)),speed:+((a.speed||0).toFixed(2)),support:a.crabRig?.supportCount}))}:null};}};
- window.addEventListener('pagehide',()=>{disposed=true;clearInterval(islandTimer);document.removeEventListener('visibilitychange',resetClock);cancelAnimationFrame(frame);clearTimeout(saveTimer);mouse.dispose();hover.dispose();ghost.dispose();physics?.islandClock?.decisions?.discard();physics?.dispose();baker.dispose();view.dispose();},{once:true});
+ window.__assetStudio={get diagnostics(){return {test:test.id,fire:physics?.materialWorld?.fire?.snapshot()??null,mode,paused:clock.paused,visualSeconds:clock.visualSeconds,wildlifeCompute:physics?.islandClock?.decisions?{backend:physics.islandClock.decisions.worker?'CPU decision worker':'local JS',reason:physics.islandClock.decisions.reason,...physics.islandClock.decisions.stats,pending:physics.islandClock.decisions.pending.length}:physics?.islandClock?.wildlife?{backend:physics.islandClock.wildlife.backend,validated:physics.islandClock.wildlife.validation,reason:physics.islandClock.wildlife.reason,...physics.islandClock.wildlife.stats}:null,animalTime:view.garden?.fauna.sim.time,soundsPlayed:{...sound.heard},assets:library.assets.length,materials:library.materials.length,placements:library.world.instances.length,implicit:view.implicitCount,water:!!view.sea,waterTime:view.sea?.time,drops:view.sea?.drops.length,wind:wind(),camera:view.camera.position.toArray(),baking,backend:baker.backend,validation:baker.validation,graphicsLost:!!view.failed,splats:[...view.surfaces.values()].reduce((n,s)=>n+s.positions.length/3,0),bakeMs,physics:physics?.diagnostics()||null,physicsBuilding:preparation.building,physicsPrepared:preparation.ready,weather:view.garden?.weather?.snapshot()??null,ecology:view.garden?.ecology?.snapshot()??null,fauna:view.garden?.fauna?{active:view.garden.fauna.activeAgentCount,total:view.garden.fauna.agents.length,placed:view.garden.fauna.sim.placedLinks.length,stimuli:view.garden.fauna.sim.stimuli.activeCount,ellipsoids:view.garden.fauna.geometry.instanceCount,byGuild:view.garden.fauna.activeCountsByGuild(),sampleStates:view.garden.fauna.agents.filter(a=>a.speciesId==='ghost-crab'||a.speciesId==='baitfish'||a.speciesId==='fiddler-crab').slice(0,12).map(a=>({id:a.id,speciesId:a.speciesId,state:a.state,alertStage:a.alertStage,fear:+((a.fear||0).toFixed(2)),hunger:+((a.hunger||0).toFixed(2)),speed:+((a.speed||0).toFixed(2)),support:a.crabRig?.supportCount}))}:null};}};
 }

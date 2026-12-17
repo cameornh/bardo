@@ -84,6 +84,35 @@ function testWorker(t){
  return {runner,thread};
 }
 
+test('a preloaded worker catches up to preview feeding and player disturbances before its first decision',{timeout:30000},async t=>{
+ const {runner,thread}=testWorker(t);
+ const w=fixture(),reference=fixture();
+ const before=w.sim.beforeWorldEdit;
+ runner.prepare(w.view.garden);
+ assert.ok(runner.preview);
+ assert.equal(w.sim.beforeWorldEdit,before);
+ assert.equal(runner.ready,undefined);
+ for(const f of [w,reference]){
+  f.local();
+  assert.equal(f.crab.alive,false);
+  f.eco.recordDisturbance('water',.85);
+  f.sim.stimuli.emit(f.bait.x,f.bait.y,f.bait.z,'splash',.85,4.5);
+  f.hunter.energy=.31;
+ }
+ for(let i=0;i<3;i++){
+  reference.local();
+  runner.enqueue(w.view,w.physics,w.wind,w.dt,w.local);
+  while(runner.pending.length)await once(thread,'message');
+  assert.equal(runner.reason,undefined);
+  assert.equal(runner.stats.ticks,i+1);
+  assert.equal(w.sim.time,reference.sim.time);
+  assert.deepEqual(w.sim.agents.map(a=>[a.id,a.energy,a.fear,a.x,a.z]),reference.sim.agents.map(a=>[a.id,a.energy,a.fear,a.x,a.z]));
+  assert.deepEqual(w.eco.resources,reference.eco.resources);
+  assert.deepEqual(w.eco.energyFlow,reference.eco.energyFlow);
+ }
+ assert.equal(runner.preview,null);
+});
+
 test('worker publishes prey removal, meals, sector debit and player edits in simulation order',{timeout:30000},async t=>{
  const {runner,thread}=testWorker(t);
  const w=fixture(),r=fixture(),before=w.eco.foodAt('moleCrabs',w.hunter.foodSector);

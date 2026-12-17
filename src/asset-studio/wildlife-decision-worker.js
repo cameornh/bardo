@@ -1,4 +1,5 @@
 import {DecisionWorld} from './wildlife-decisions.js';
+import {WildlifeState} from './wildlife-state.js';
 
 import {installWildlifeCompute} from './wildlife-compute-service.js';
 import {WildlifeRunner} from './wildlife-runner.js';
@@ -10,7 +11,7 @@ const bridge={postMessage:data=>service.onmessage({data})};
 const spatial=new WildlifeRunner(bridge,true);
 installWildlifeCompute(service);
 
-let world,epoch,publishTimer,count=0,solveMs=0,ripples=[];
+let world,preview,epoch,publishTimer,count=0,solveMs=0,ripples=[];
 function publish(){
  clearTimeout(publishTimer);publishTimer=null;
  if(!count||!world)return;
@@ -21,9 +22,19 @@ function publish(){
 }
 self.onmessage=({data})=>{
  try{
+  if(data.preview){
+   // Do not bind habitat or encode a worker baseline until the main
+   // thread has sent its final changes, in the same ID namespace.
+   const graph=new WildlifeState();
+   graph.apply(data.preview);
+   preview=graph;return;
+  }
   if(data.init){
    clearTimeout(publishTimer);publishTimer=null;count=0;solveMs=0;ripples=[];
-   epoch=data.epoch;world=new DecisionWorld(data.init);world.habitat.spatial=spatial;self.postMessage({epoch,ready:true});return;
+   epoch=data.epoch;
+   if(data.primed&&!preview)throw Error('Missing wildlife preview');
+   world=new DecisionWorld(data.init,data.primed?preview:undefined);preview=null;
+   world.habitat.spatial=spatial;self.postMessage({epoch,ready:true});return;
   }
   if(data.epoch!==epoch||!world)return;
   const start=performance.now();

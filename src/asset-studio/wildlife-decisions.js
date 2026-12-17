@@ -10,8 +10,8 @@ import {createHabitat} from './wildlife-habitat.js';
 import {WildlifeState} from './wildlife-state.js';
 
 export class DecisionWorld {
- constructor(packet){
-  this.graph=new WildlifeState();
+ constructor(packet,graph=new WildlifeState()){
+  this.graph=graph;
   this.root=this.graph.apply(packet.state);
   const {sim,eco}=this.root;
   Object.setPrototypeOf(sim,CoastalFaunaSim.prototype);
