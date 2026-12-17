@@ -1,5 +1,6 @@
 import {Line3,Quaternion,Sphere,Triangle,Vector3} from 'three';
-import {stepTilt,turnPatch} from './island-shore/hand-tilt.js';
+import {stepTilt,turnPatch,dampSwing} from './island-shore/hand-tilt.js';
+import {latchLoads,swingLoads,swingAnimals} from './island-shore/carried-load.js';
 import {plantPulls} from './island-shore/plant-pull.js';
 import {fluidMaterial} from './physics-data.js';
 import {recordLoad} from './fracture.js';
@@ -173,7 +174,13 @@ export function gripDisplayCenter(sim,target,radius,out){
   sample(anchor,s.offset,s.mass);
  }
  const chunk=sim.heldChunk;
- if(chunk)sample(chunk.body.translation(),chunk.offset,chunk.body.mass());
+ if(chunk){
+  anchor.copy(chunk.body.translation());
+  if(chunk.anchor&&!g.appliedTilt){
+   anchor.add(closest.copy(chunk.anchor).applyQuaternion(chunk.body.rotation())).sub(chunk.anchor);
+  }
+  sample(anchor,chunk.offset,chunk.body.mass());
+ }
  for(const p of sim.heldDeposit?.packets??[])sample(p.body.translation(),p.gripOffset,p.body.mass());
  if(g.carrier)sample(g.carrier.position,zero,Math.max(.001,g.mass-total));
  if(total){
@@ -186,7 +193,9 @@ export function gripDisplayCenter(sim,target,radius,out){
 const zero=new Vector3();
 export function advancePhysicalGrip(sim,dt){
  const g=sim.sphereGrip;
+ if(sim.shore)latchLoads(sim,g);
  if(g.tilt!=null)stepTilt(sim,g,dt);
+ if(sim.shore)swingLoads(sim,g,dt);
  if(sim.shore&&sim.stand&&g.items.length)plantPulls(sim,g,dt);
  for(const item of g.items){
   if(item.region!=null){
@@ -203,11 +212,14 @@ export function advancePhysicalGrip(sim,dt){
   item.resist?.(force,velocity,dt);
   force.multiplyScalar(item.mass);
   recordLoad(item.record,force,site,null,item.region);
-  if(b.isDynamic())b.applyImpulseAtPoint(force.multiplyScalar(dt),site,true);
+  if(b.isDynamic()){
+   if(sim.shore&&!g.appliedTilt&&!g.parcels?.has(b))dampSwing(b,site,g,dt);
+   b.applyImpulseAtPoint(force.multiplyScalar(dt),site,true);
+  }
  }
  for(const s of g.soft){
   if(s.rod?!sim.paintedHinges.rodWorld?.rods.has(s.body):!sim.fabrics?.objects.has(s.body))continue;
-  if(g.rotation)turnPatch(s,g,dt);
+  if(g.rotation&&(!sim.shore||g.appliedTilt))turnPatch(s,g,dt);
   if(s.rod){
    const grip=s.constraint??={index:s.ids[0],t:s.w[1]??0,compliance:.008,target:new Vector3(),lambda:new Vector3()};
    grip.target.copy(g.target).add(s.offset);grip.maxForce=(g.forceLimit??handForce)*s.mass/g.mass;
@@ -231,6 +243,7 @@ export function advancePhysicalGrip(sim,dt){
   const c=g.carrier;
   pull(g,zero,c.position,c.velocity,sim.world.gravity,dt);
   g.struggle?.(force,c,dt);
+  if(sim.shore)swingAnimals(sim,g,dt);
   g.strandForce?.(force,c,dt);
   c.velocity.addScaledVector(force,dt).addScaledVector(sim.world.gravity,dt);
   c.position.addScaledVector(c.velocity,dt);

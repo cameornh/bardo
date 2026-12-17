@@ -1,7 +1,7 @@
 import {Euler,Quaternion,Vector3} from 'three';
 import {pinch,drapeWrack} from './wrack-drape.js';
-import {woodClearance} from './prop-contact.js';
-import {timberSwing,swingFloor} from './timber-swing.js';
+import {propClearance} from './prop-contact.js';
+import {propSwing,swingFloor} from './grip-swing.js';
 
 const angles=new Euler(0,0,0,'YZX');
 export const orientation=st=>new Quaternion().setFromEuler(angles.set(st.pitch,st.yaw??0,st.roll,'YZX'));
@@ -26,8 +26,9 @@ function latch(item,point){
   pivot.add(new Vector3(wash.dx,wash.dy,wash.dz));
  }
  item.local=point.clone().sub(pivot).applyQuaternion(item.rest.clone().invert());
+ // Wrack already solves the hanging sections as a flexible strand.
+ if(!st.g.wrackSector)item.swing=propSwing(item,point);
  if(st.wood){
-  item.swing=timberSwing(st,point,item.rest);
   const e=st.tile.ellipsoids[st.g.indices[0]];
   if(Math.hypot(e.ax,e.az)>.001)grip.tiltAxis??=new Vector3(-e.az,0,e.ax).normalize();
  }
@@ -40,6 +41,7 @@ export function attachPoint(item,grip,point,radius){
  if(st.g.wrackSector&&st.g.indices.length)pinch(st,item,point,radius);
  if(st.handles.size===2){
   const [a,b]=st.handles;
+  if(a.swing?.offset.lengthSq())latch(a,actual(a));
   const rest=b.local.clone().sub(a.local);
   st.span={a,b,firstTurn:a.grip.rotation?.clone().invert(),length:Math.max(.001,rest.length()),rest:rest.normalize(),damage:0};
  }
@@ -92,14 +94,27 @@ function placeGroup(st,rot,pos){
  st.pitch=angles.x;st.yaw=angles.y;st.roll=angles.z;
  st.dx=pos.x-st.g.x;st.dy=pos.y-st.g.baseH;st.dz=pos.z-st.g.z;
 }
-const origin=new Vector3();
+const origin=new Vector3(),inverseWash=new Quaternion();
+function placeProp(props,item,pivot,local,rot){
+ const {st}=item,wash=st.swashHeld;
+ origin.copy(local).applyQuaternion(rot).negate().add(pivot);
+ if(wash){
+  origin.x-=wash.dx;origin.y-=wash.dy;origin.z-=wash.dz;
+  if(item.lobe){
+   rot=inverseWash.copy(wash.rotation).invert().multiply(rot);
+   origin.sub(item.lobe.clone().applyQuaternion(rot));
+  }
+ }
+ placeGroup(st,rot,origin);
+ if(st.drape)return;
+ props._applyGroupTransform(st);
+ // Refresh the wave rotation for contact even between draw calls.
+ if(wash&&st.g.load)props.grainPose(st.g,st.tile,props.land,props.view.activePhysics.sandTerrain);
+}
 // The carrier needs the floor at the new angle before it clamps the hand.
 // Consume exactly one physics step, even when a grip also moves other props.
-export function heldTimberFloor(props,item,point,sim){
- return swingFloor(item,point,sim,rot=>{
-  placeGroup(item.st,rot,origin.copy(item.local).applyQuaternion(rot).negate().add(point));
-  props._applyGroupTransform(item.st);
- });
+export function heldPropFloor(props,item,point,sim){
+ return swingFloor(item,point,sim,(rot,pivot,local)=>placeProp(props,item,pivot,local,rot));
 }
 export function poseHeld(props,item,point){
  const {st,grip}=item,sim=props.view.activePhysics;
@@ -107,7 +122,7 @@ export function poseHeld(props,item,point){
  if(st.span&&item!==st.span.b)return true;
  if(item.swing&&!st.span){
   // Direct physics callers may omit the carrier's floor callback.
-  if(item.swing.dt)point.y=Math.max(point.y,heldTimberFloor(props,item,point,sim));
+  if(item.swing.dt)point.y=Math.max(point.y,heldPropFloor(props,item,point,sim));
   // The floor pass placed every branch. Only repeat the transform if
   // the carrier was subsequently raised, e.g. by another held object.
   const y=item.swing.posedY;
@@ -142,25 +157,19 @@ export function poseHeld(props,item,point){
    rot=new Quaternion().setFromUnitVectors(rest.clone().applyQuaternion(rot),diff).multiply(rot);
   }
   pivot=actual(brace);local=brace.local;
+ }else if(item.swing){
+  local=item.swing.local;
+  pivot=item.swing.offset.clone();
+  if(item.baseline)pivot.applyQuaternion(item.baseline);
+  if(grip.rotation)pivot.applyQuaternion(grip.rotation);
+  pivot.add(point);
  }else if(!st.wood&&!st.drape&&!grip.rotation)return false;
- const pos=local.clone().applyQuaternion(rot).negate().add(pivot);
- const wash=st.swashHeld;
- if(wash){
-  pos.x-=wash.dx;pos.y-=wash.dy;pos.z-=wash.dz;
-  if(item.lobe){
-   rot=new Quaternion().copy(wash.rotation).invert().multiply(rot);
-   pos.sub(item.lobe.clone().applyQuaternion(rot));
-  }
- }
- placeGroup(st,rot,pos);
+ placeProp(props,item,pivot,local,rot);
  if(st.drape){
   drapeWrack(st,sim,grip.dt??1/90);
- }else{
-  props._applyGroupTransform(st);
-  if(st.wood&&(grip.rotation||st.span)){
-   const penetration=-woodClearance(st,(x,z)=>sim.matter.groundHeight(sim,x,z));
-   if(penetration>0){st.dy+=penetration;props._applyGroupTransform(st);}
-  }
+ }else if((st.wood||item.swing)&&(grip.rotation||st.span)){
+  const penetration=-propClearance(st,(x,z)=>sim.matter.groundHeight(sim,x,z));
+  if(penetration>0){st.dy+=penetration;props._applyGroupTransform(st);}
  }
  for(const h of st.handles)h.offset.copy(center(st)).sub(actual(h));
  props.signature=undefined;

@@ -18,7 +18,7 @@ export function posedLobe(e,shift,out){
 
 // Nearest point on an oriented ellipsoid. A bounding sphere alone can
 // select a metre of empty space alongside a long, narrow branch.
-export function overlapsLobe(e,p,r,size=1){
+export function overlapsLobe(e,p,r,size=1,nearest){
  const x=p.x-e.cx,y=p.y-e.cy,z=p.z-e.cz;
  if(x*x+y*y+z*z>(r+size*e.boundR)**2)return false;
  const a=size*size*(e.ax**2+e.ay**2+e.az**2),b=size*size*(e.bx**2+e.by**2+e.bz**2),c=size*size*(e.nx**2+e.ny**2+e.nz**2);
@@ -29,24 +29,31 @@ export function overlapsLobe(e,p,r,size=1){
   for(const [nx,ny,nz,d] of e.planes){
    if(nx*u/a+ny*v/b+nz*w/c>d+r*Math.sqrt(nx*nx/a+ny*ny/b+nz*nz/c))return false;
   }
-  return true;
+  if(!nearest)return true;
  }
  const norm=t=>(u/(t+a))**2+(v/(t+b))**2+(w/(t+c))**2;
- if(norm(0)<=1)return true;
+ if(norm(0)<=1){nearest?.copy(p);return true;}
  let lo=0,hi=Math.hypot(u,v,w);
  for(let i=0;i<20;i++){
   const mid=(lo+hi)*.5;
   if(norm(mid)>1)lo=mid;else hi=mid;
  }
- return lo*lo*((u/(lo+a))**2/a+(v/(lo+b))**2/b+(w/(lo+c))**2/c)<=r*r;
+ if(lo*lo*((u/(lo+a))**2/a+(v/(lo+b))**2/b+(w/(lo+c))**2/c)>r*r)return false;
+ if(nearest){
+  const l=size*u/(lo+a),m=size*v/(lo+b),n=size*w/(lo+c);
+  nearest.set(e.cx+l*e.ax+m*e.bx+n*e.nx,e.cy+l*e.ay+m*e.by+n*e.ny,e.cz+l*e.az+m*e.bz+n*e.nz);
+ }
+ return true;
 }
 
 // Sample the lower envelope of perpendicular slices along each wood
 // segment. Include the exact lowest point, even on a tilted or forked log.
-export function woodClearance(st,height,dx=0,dy=0,dz=0,contact){
+const sample={};
+export function propClearance(st,height,dx=0,dy=0,dz=0,contact){
  let clearance=Infinity;
  for(const i of st.g.indices){
-  const e=st.tile.ellipsoids[i],cross=Math.hypot(e.by,e.ny);
+  const source=st.tile.ellipsoids[i],e=st.swashHeld?posedLobe(source,0,sample):source;
+  const cross=Math.hypot(e.by,e.ny);
   const n=Math.max(2,Math.ceil(2*Math.hypot(e.ax,e.az)/.095));
   for(let j=0;j<=n+1;j++){
    const t=j>n?-e.ay/(Math.hypot(e.ay,cross)||1):2*j/n-1;
@@ -63,3 +70,4 @@ export function woodClearance(st,height,dx=0,dy=0,dz=0,contact){
  }
  return clearance;
 }
+export {propClearance as woodClearance};

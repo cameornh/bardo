@@ -1244,15 +1244,15 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
      grip.carrier={position:point.clone(),velocity:new THREE.Vector3(),
       floor:p=>{
        let floor=-Infinity;
-       for(const {st,offset} of garden?.props?.hand??[]){
+       for(const {st,offset,swing} of garden?.props?.hand??[]){
         const wash=physics.shore&&st.swashHeld;
-        const bed=st.wood?garden.props.woodFloor(st,p,offset,physics):
+        const bed=st.wood||swing?.dt?garden.props.woodFloor(st,p,offset,physics):
          physics.matter.groundHeight(physics,p.x+offset.x+(wash?.dx??0),p.z+offset.z+(wash?.dz??0))
          -offset.y-(st.g.seat??0)-(wash?.bedRise??0)-(wash?.lift??0);
         floor=Math.max(floor,bed);
        }
-       for(const {animal,offset} of garden?.fauna?.hand??[])
-        floor=Math.max(floor,physics.matter.groundHeight(physics,p.x+offset.x,p.z+offset.z)-offset.y+(animal.kind?0:animal.height??0)*.45);
+       for(const {animal,offset,clearance} of garden?.fauna?.hand??[])
+        floor=Math.max(floor,physics.matter.groundHeight(physics,p.x+offset.x,p.z+offset.z)-offset.y+(clearance??(animal.kind?0:animal.height??0)*.45));
        if(sea.held?.length&&!physics.sea)floor=Math.max(floor,physics.matter.groundHeight(physics,p.x,p.z));
        return floor;
       },

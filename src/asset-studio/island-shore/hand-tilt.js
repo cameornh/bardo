@@ -13,6 +13,23 @@ function drive(body,item,g,dt){
  const s=v.length();
  if(s>1e-8)v.multiplyScalar(2*Math.atan2(s,Math.abs(error.w))*(error.w<0?-1:1)/s);
  v.multiplyScalar(400).addScaledVector(body.angvel(),-40).multiplyScalar(dt/(1+40*dt+400*dt*dt));
+ angularImpulse(body,g,dt);
+}
+
+// A point spring damps the velocity of the contact, but a long load can
+// swing about a stationary contact for many seconds. Resist that swing
+// without imposing an orientation or braking spin along the lever.
+export function dampSwing(body,site,g,dt){
+ w.copy(site).sub(body.worldCom());
+ const r=w.length();
+ if(r<.001)return;
+ v.copy(body.angvel());
+ v.addScaledVector(w,-v.dot(w)/(r*r));
+ if(v.lengthSq()<1e-9)return;
+ v.multiplyScalar(Math.expm1(-dt*Math.min(14,3/Math.sqrt(r))));
+ angularImpulse(body,g,dt);
+}
+function angularImpulse(body,g,dt){
  frame.copy(body.rotation()).multiply(error.copy(body.principalInertiaLocalFrame()));
  v.applyQuaternion(frame.invert()).multiply(body.principalInertia()).applyQuaternion(frame.invert());
  const share=body.mass()/Math.max(.001,g.mass);
@@ -79,24 +96,29 @@ export function stepTilt(sim,g,dt){
   }
   for(const {offset} of hands?.sea?.held??[])v.fromArray(offset).applyQuaternion(delta).toArray(offset);
   for(const p of sim.heldDeposit?.packets??[])p.gripOffset.applyQuaternion(delta);
-  // Loose grains have locked rotations. Turn their relative joint anchors
-  // with the selection so the internal constraints don't fight the hand.
-  for(const joint of g.grainJoints??[]){
-   if(!joint.isValid())continue;
-   frame.copy(joint.body1().rotation());
-   v.copy(joint.anchor1()).applyQuaternion(frame).applyQuaternion(delta).applyQuaternion(frame.invert());
-   joint.setAnchor1(v);
-  }
+  turnGrainJoints(g,delta);
   if(chunk){
    chunk.offset.applyQuaternion(delta);
    chunk.target.copy(g.target).add(chunk.offset);
   }
  }
+ if(sim.shore&&!g.appliedTilt)return;
  // Parcel bodies lock all three angular axes. Avoid a WASM torque
  // calculation per grain per substep, even after the wrist has stopped.
  if(g.packets?.length)g.parcels??=new Set(g.packets.map(p=>p.body));
  for(const item of g.items)if(!g.parcels?.has(item.body))drive(item.body,item,g,dt);
  if(chunk)drive(chunk.body,chunk,g,dt);
+}
+
+// Loose grains have locked rotations. Turn their relative joint anchors
+// with the selection so the internal constraints don't fight the hand.
+export function turnGrainJoints(g,rotation){
+ for(const joint of g.grainJoints??[]){
+  if(!joint.isValid())continue;
+  frame.copy(joint.body1().rotation());
+  v.copy(joint.anchor1()).applyQuaternion(frame).applyQuaternion(rotation).applyQuaternion(frame.invert());
+  joint.setAnchor1(v);
+ }
 }
 
 // The live pose is generated in its normal frame. Turn the completed

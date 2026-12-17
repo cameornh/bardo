@@ -13,7 +13,7 @@ import {CoastalGroundContact} from './coastal-ground-contact.js';
 import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL, benthicWave} from './coastal-benthos.js';
 import {posedLobe,overlapsLobe,woodClearance} from './island-shore/prop-contact.js';
 import {solidBed} from './island-shore/structure.js';
-import {poseHeld,detachPoint,heldTimberFloor} from './island-shore/held-pose.js';
+import {poseHeld,detachPoint,heldPropFloor} from './island-shore/held-pose.js';
 import {gels,gelDeposits,jellyDeposit,previousStranding} from './island-shore/gels.js';
 import {jointPlanes,hitCell,rockTop} from './island-shore/rock-shape.js';
 import {replayFracture} from './island-shore/rock-fracture.js';
@@ -2474,7 +2474,17 @@ export class CoastalPropsView {
      center.z+(p?.dz??0)-point.z)>radius+g.r*size)continue;
    const st=this._activateGroup(key,tile,g);st.sleeping=false;st.held=true;st.onSand=false;
    if(liveShore&&g.shift){st.dy+=g.shift;center.y+=g.shift;g.shift=0;this._applyGroupTransform(st);}
-   if(p){st.swashHeld={...p};delete st.swashReleaseTime;this.view.sea?.stones?.carry(g,st);}
+   if(p){
+    st.swashHeld={...p};delete st.swashReleaseTime;
+    const stones=this.view.sea?.stones;
+    stones?.carry(g,st);
+    // Carry may have just promoted background roll to a tracked body.
+    // Latch in its actual frame, including the first hand on a new tile.
+    if(liveShore&&!p.rotation&&stones?.body(g)?.rotation){
+     st.swashHeld.rotation=stones.body(g).rotation;
+     this.grainPose(g,tile,this.land,this.sand);
+    }
+   }
    this.hand.push({st,offset:center.sub(point),size});
   }
   if(liveShore&&this.view.activePhysics?.shore)strandGrip(this,this.view.activePhysics,point,radius,wrackSize);
@@ -2483,7 +2493,7 @@ export class CoastalPropsView {
  woodFloor(st,point,offset,sim){
   if(st.locked)return -Infinity;
   const item=st.handles?.size===1&&st.handles.values().next().value;
-  if(item?.swing?.dt)return heldTimberFloor(this,item,point,sim);
+  if(item?.swing?.dt)return heldPropFloor(this,item,point,sim);
   const dx=point.x+offset.x-st.g.x-st.dx,dz=point.z+offset.z-st.g.z-st.dz;
   const stn=sim.sandTerrain;
   const clearance=woodClearance(st,(x,z)=>solidBed(stn,x,z,sim.matter.groundHeight(sim,x,z)),dx,0,dz);

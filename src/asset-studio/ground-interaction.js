@@ -1,4 +1,5 @@
 import {gripAcceleration} from './physical-hand.js';
+import {dampSwing} from './island-shore/hand-tilt.js';
 import {sphereScoop,sampledPackets,dampPackets} from './sphere-scoop.js';
 import {Box3,Vector3} from 'three';
 import {CELL,chunkPackets,impactResponse} from './ground-tools.js';
@@ -91,6 +92,27 @@ export function liftGround(sim,point,radius,height){
   const collider=body.collider(i);collider.soundMaterial=m;sim.soundContacts?.watch(collider);
  }
  const chunk={cut:c,key,body,handful,material:m,loose,wet:damp?wet:0,reserved:!!sim.sphereGrip?.bounded,packetCount:count,target:c.top.clone(),offset:c.top.clone().sub(point)};
+ if(sim.shore&&chunk.reserved){
+  // A grazing cut may contain only a sliver on one side of the sphere.
+  // Apply the spring at the nearest parcel, not at a point in empty air.
+  const origin=body.translation(),anchor=new Vector3();
+  let nearest=Infinity;
+  for(let i=0;i<body.numColliders();i++){
+   if(handful){
+    // The one-time bed clearance moved the body. Its colliders still
+    // report their pre-clearance positions until the next world step.
+    const p=handful.packets[i];
+    anchor.copy(p.gripOffset);
+    anchor.setLength(Math.max(0,anchor.length()-p.radius));
+   }else{
+    const hit=body.collider(i).projectPoint(origin,true);
+    if(!hit)continue;
+    anchor.copy(hit.point).sub(origin);
+   }
+   const d=anchor.lengthSq();
+   if(d<nearest){nearest=d;chunk.anchor=anchor.clone();}
+  }
+ }
  if(sim.materialWorld){
   chunk.scale=new Vector3(1,1,1);
   const bounds=c.vertices?new Box3().setFromArray(c.vertices):null;
@@ -144,9 +166,18 @@ export function stepChunks(sim,dt){
   const other=sim.beachHands?.parked;
   if(c===sim.heldChunk||c===other?.heldChunk){
    // A force-limited grip keeps the chunk in the rigid contact solver while dragging.
-   const accel=c.target.clone().sub(b.translation()).multiplyScalar(420)
-    .addScaledVector(b.linvel(),-40).sub(sim.world.gravity).clampLength(0,gripAcceleration(c===sim.heldChunk?sim.sphereGrip:other.sphereGrip));
-   b.applyImpulse(accel.multiplyScalar(m*dt),true);
+   const grip=c===sim.heldChunk?sim.sphereGrip:other.sphereGrip;
+   const local=c.anchor&&grip&&!grip.appliedTilt?c.anchor:null;
+   const site=local?local.clone().applyQuaternion(b.rotation()).add(b.translation()):b.translation();
+   const accel=c.target.clone().sub(site);
+   if(local)accel.add(local);
+   accel.multiplyScalar(420).addScaledVector(local?b.velocityAtPoint(site):b.linvel(),-40)
+    .sub(sim.world.gravity).clampLength(0,gripAcceleration(grip)).multiplyScalar(m*dt);
+   if(local){
+    dampSwing(b,site,grip,dt);
+    b.applyImpulseAtPoint(accel,site,true);
+   }
+   else b.applyImpulse(accel,true);
   }
   if(sim.wind.speed){
    const angle=sim.wind.heading*Math.PI/180,relative=new Vector3(Math.cos(angle),0,Math.sin(angle)).multiplyScalar(sim.wind.speed).sub(b.linvel());

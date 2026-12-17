@@ -249,7 +249,10 @@ export function strandGrip(props,sim,point,radius,sizeOf){
    item.end=farEnd(st,point,radius);
   }
  }
- if(!wrack&&!wood)return;
+ if(!wrack&&!wood){
+  grip.strandForce=(_force,_carrier,dt)=>scheduleSwings(props.hand,grip,dt);
+  return;
+ }
  const links=props.links=wrack?nearby(props,point,radius,sizeOf):[];
  const start=point.clone(),delta=new Vector3(),bend=new Vector3(),spring=new Vector3();
  grip.strandForce=(force,c,dt)=>{
@@ -258,7 +261,7 @@ export function strandGrip(props,sim,point,radius,sizeOf){
   delta.copy(c.position).sub(start);
   for(const item of props.hand??[]){
    const {st,pin}=item;
-   if(st.g.grain?.stone||st.g.grain?.gel)continue;
+   if(!st.wood&&!isWrack(st.g))continue;
    if(st.span&&!st.locked){
     if(st.span.b===item&&opposed(st,dt)){
      const peer=st.span.a.grip.carrier;
@@ -286,11 +289,8 @@ export function strandGrip(props,sim,point,radius,sizeOf){
     if(tension>.9+st.g.mass*5&&delta.length()>.036&&grip.target.distanceTo(c.position)>.39&&
        tear(props,item,grip,c,farEnd(st,c.position,item.radius)??item.end))item.end=null;
    }
-   if(item.swing&&!item.st.span&&!item.st.locked){
-    if(grip.rotation&&grip.appliedTilt!==0)item.swing.speed=0;
-    else item.swing.dt=dt;
-   }
   }
+  scheduleSwings(props.hand,grip,dt);
   for(let j=links.length-1;j>=0;j--){
    const link=links[j],{other:s,v,travel}=link;
    if(s.handles?.size){links.splice(j,1);continue;}
@@ -309,4 +309,12 @@ export function strandGrip(props,sim,point,radius,sizeOf){
   }
   if(locked){force.copy(sim.world.gravity).negate();c.velocity.set(0,0,0);}
  };
+}
+
+function scheduleSwings(hand,grip,dt){
+ for(const {swing,st} of hand??[]){
+  if(!swing||st.span||st.locked)continue;
+  if(grip.rotation&&grip.appliedTilt!==0)swing.speed=0;
+  else swing.dt=dt;
+ }
 }
