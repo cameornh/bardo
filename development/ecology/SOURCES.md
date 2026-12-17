@@ -208,3 +208,16 @@ The cordgrass patches reuse the periwinkle farming study by [Silliman and Newell
 - [Cornell Lab, Wilson’s Plover identification](https://www.allaboutbirds.org/guide/Wilsons_Plover/id) · Proportions of the heavy bill, broad head and single breast band, including differences between the sexes.
 - [Cornell Lab, Wilson’s Plover photo gallery](https://www.allaboutbirds.org/guide/Wilsons_Plover/photo-gallery) · The standing and feeding views guided the pale legs, white brow and placement of the markings around the eye.
 - [UNOLS, Images of marine snow by the Video Plankton Recorder](https://csw.unols.org/images-of-marine-snow-by-the-video-plankton-recorder/) · December 17 aggregate pass. The compact fragments, loose clusters and fine connections informed the suspended flocs in the marine bacteria and protozoa comparison.
+
+### Regional diversity and the small seabed community
+
+- [Northwest Florida Water Management District, St. Andrew Bay watershed characterization](https://nwfwater.com/content/download/15287/106869/St.AndrewBay%20Watershed%20Char.pdf#page=45) provides regional context for the balance of plants, vertebrates and invertebrates. The smaller roster targets are project choices.
+- [UF/IFAS, Dune restoration and enhancement for the Florida Panhandle](https://ask.ifas.ufl.edu/publication/SG156) describes the beach, dune, swale, grassland and scrub zones used to group planned plants.
+- [Florida DEP, recommended native beach and dune plants](https://floridadep.gov/sites/default/files/Recommended-Beach-and-Dune-Plants-2021_0.pdf) provides region codes to check before adding a candidate to a seed.
+- [Northeastern Gulf shelf benthic production](https://pmc.ncbi.nlm.nih.gov/articles/PMC12209883/) supports a light-dependent producer on the sediment alongside phytoplankton.
+- [Sandy beach assessment, haustoriid amphipods](https://www.fws.gov/doiddata/dwh-ar-documents/907/DWH-AR0259276.pdf#page=37) describes shallow burial and suspension feeding, distinct from wrack hoppers.
+- [Smithsonian, Bittiinae systematics](https://repository.si.edu/server/api/core/bitstreams/50b07333-5dd0-4c12-8329-377613fea28d/content#page=31) informs the cerith spire, ribs and shell proportions.
+- [SeaLifeBase, grass cerith ecology](https://www.sealifebase.org/Ecology/SpeciesEcologySummary.php?GenusName=Bittiolum&SpeciesName=varium&StockCode=26128) describes grazing and seagrass use. The model uses blade algae as the food pool.
+- [MarLIN, Amphipholis squamata](https://www.marlin.ac.uk/species/detail/2071) describes the small disc, scaled plates, arm spines and sheltered habitats.
+- [SeaLifeBase, dwarf brittle star](https://sealifebase.org/FieldGuide/FieldGuideSummary.php?GenusName=Amphipholis&SpeciesName=squamata&print=&sps=) describes surface deposit feeding.
+- [McDermott, observations on feeding by estuarine hoplonemerteans](https://www.vliz.be/imisdocs/publications/391438.pdf) documents small crustacean prey. The particular amphipod pairing and encounter rates remain provisional.

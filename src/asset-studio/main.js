@@ -30,7 +30,7 @@ import {startWindWorker} from './wind-runner.js';
 import {bindScreenBlend,screenBlendControls,writeScreenBlendParams} from './screen-blend.js';
 import {briefSquidSurvey} from './coastal-migration.js';
 import {advanceSurveyCalendar,seekSquidVisit} from './squid-visit.js';
-import {microLife,sampleView} from './coastal-microhabitat.js';
+import {microSurvey as microLife,sampleView} from './coastal-microhabitat.js';
 import {tubeWormView,wildlifeView,smallWildlifeView,smallWildlifeSeat} from './wildlife-camera.js';
 import {supportedOptic} from './polished-view.js';
 import {installEquipment,placementPose} from './studio-equipment.js';

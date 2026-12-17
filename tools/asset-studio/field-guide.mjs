@@ -6,7 +6,7 @@
 import {readFile,writeFile,readdir} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {inventory} from './field-inventory.mjs';
-import {microLife} from '../../src/asset-studio/coastal-microhabitat.js';
+import {microSurvey as microLife} from '../../src/asset-studio/coastal-microhabitat.js';
 
 const dir=new URL('../../tests/results/shell-island-field-guide/',import.meta.url);
 const ids=inventory.filter(r=>r.id).map(r=>r.id).sort();

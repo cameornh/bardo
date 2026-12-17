@@ -135,6 +135,26 @@ function sediment({seed,amount},detail,put){
  }
 }
 
+// Ochre films accumulate in irregular patches across the sand grains.
+// No individual cell geometry. Fade the grain-scale coverage in by area.
+function diatoms({seed,amount},detail,put){
+ for(let i=0;i<15;i++){
+  const k=seed+1073*i,a=hash(k+3)*PI*2,r=.39*hash(k+4)**.7;
+  const x=r*cos(a),y=.75*r*sin(a),angle=.45*sin(a)+i*.09;
+  const c=cos(angle),s=sin(angle),length=.052+.075*hash(k+2);
+  put(x,y,.0018,angle,length,.041,i%3?olive:detritus,.68*amount);
+  if(!detail)continue;
+  const count=16+82*detail;
+  for(let j=0;j<count;j++){
+   const b=k+j*9+12,u=length*(hash(b)+hash(b+1)-1)*1.8;
+   const v=.088*(hash(b+2)+hash(b+3)-1)+.019*sin(38*u+a);
+   const rad=.0018+.012*hash(b+4)**3;
+   put(x+c*u-s*v,y+s*u+c*v,.0022,angle+hash(b+5),rad*1.8,rad,
+    hash(b+7)<.25?rust:j%4?olive:detritus,amount*(.42+.87*hash(b+6))*Math.min(1,count-j));
+  }
+ }
+}
+
 export function drawAggregates(patches,bed,time,rows,ellipsoid,record){
  // Reserve a coarse footprint for each site, then apportion the rest by
  // projected area. One full patch costs at most 364 base + 1533 fine
@@ -146,7 +166,7 @@ export function drawAggregates(patches,bed,time,rows,ellipsoid,record){
   const share=budget*width*width/area;
   const fine=Math.min(1,(width/154)**2,(share-364)/1533);
   const blend=Math.max(0,Math.min(1,(width-10)/24,(share-364)/130));
-  const shape=p.s.bed?sediment:marineSnow;
+  const shape=p.s.pool==='bedDiatoms'?diatoms:p.s.bed?sediment:marineSnow;
   function fade(weight){
    return weight===1?put:(x,y,z,a,l,r,c,t)=>put(x,y,z,a,l,r,c,t*weight);
   }

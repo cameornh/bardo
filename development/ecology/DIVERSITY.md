@@ -1,0 +1,67 @@
+# Shell Island diversity backlog
+
+[Ecology priorities](BACKLOG.md) · [Field guide](../../tests/results/shell-island-field-guide/index.html#planned) · [Evidence](SOURCES.md)
+
+These are targets for recognizable forms across the whole simulated coast, including seasonal visitors. The [St Andrew Bay watershed inventory](https://nwfwater.com/content/download/15287/106869/St.AndrewBay%20Watershed%20Char.pdf#page=45) covers a much larger area and more habitats. It informs the emphasis on invertebrates. The numbers below are design choices for a representative slice of that diversity. A beach visit should reveal different subsets with tide, season, substrate and distance inland.
+
+| Visible natural forms | Goal | Working roster | In the beach | Remaining |
+| --- | ---: | ---: | ---: | ---: |
+| Plants and algae | 65–85 | 75 | 35 | 40 |
+| Invertebrates | 130–180 | 155 | 36 | 119 |
+| Vertebrates | 50–70 | 60 | 20 | 40 |
+| Total | 245–335 | 290 | 91 | 199 |
+
+Count a shared model once, even when it represents a guild. Exclude the eight imagined residents, six finds, microscopic effects and life stages. Track fungi separately. The initial pass added burrowing sand amphipods, grass ceriths, dwarf brittle stars and hunting ribbon worms. The associated diatom film counts as an aggregate. [Checks](../../tests/studio-small-bed.test.js) cover food transfers, persistence and transects.
+
+## Order of work
+
+1. Keep item 14 active. The nest checks now reconcile both seabirds with their predators through repeated visits and saves. Trace the next step into predator maintenance and offspring. Extend the checks to raccoons when they arrive.
+2. Follow up the small seabed pass with ghost shrimp and the oxygen response of their burrows. Couple eastern oysters, oyster drills and porcelain crabs to hard substrate. Test settlement, filtration, competition, shell deposits and low oxygen. Connect larvae to item 15.
+3. Grow the vegetation and its consumers together. Start with sea oxeye, saltgrass, glasswort and saltwort along a salinity gradient, then beach bean, coastal groundcherry, pollinators and wrack scavengers. Test winter gaps, storm burial and patch recovery.
+4. Introduce estuary nursery fish and shorebird visitors in small groups once their prey can support them. Use real absence windows. Leave large predators and occasional mammals until prey budgets can sustain a visit.
+
+Each candidate needs a range and habitat check, a visible form, an origin, a resource or habitat interaction, a loss or departure path, save and load checks and an in-scene guide image. Reuse local stocks for small or dense animals. Give mobile animals movement, response to handling and appropriate refuge or escape behavior. Exercise aged worlds, local depletion and recovery away from spawn. Measure the busy beach at 200% LOD before expanding always-active populations.
+
+## Candidate batches
+
+The field guide reads this table directly. Move a name from a row into the live inventory when its screenshot and ecology are ready. The item numbers refer to the main backlog. Names are candidates for the wider Southeast and Gulf habitat range. A single seed should never have to contain the entire list.
+
+| Item | Group | Habitat | Candidates | First interaction to verify |
+| --- | --- | --- | --- | --- |
+| 18 | Plants | Marsh & swale | Sea oxeye, Saltgrass, Perennial glasswort, Saltwort, Saltmarsh bulrush | Salt exposure and flood duration sort the high and low marsh. |
+| 18 | Plants | Marsh & swale | Pickerelweed, Duck potato, Gulf coast spikerush, Maidencane, Southern cattail | Freshwater swales open and close as the water table changes. |
+| 18 | Plants | Open beach | Beach bean, Coastal groundcherry, Beach croton, Seaside spurge, Seabeach amaranth | Salt spray, burial and wrack nutrients govern establishment. |
+| 18 | Plants | Foredune | Seaside goldenrod, Blanketflower, Beach evening primrose, Dune sandspur, Beach cordgrass | Flowering time and seed set change insect and mouse food. |
+| 18 | Plants | Dune scrub | Sand heath, Gopher apple, Sand holly, Myrtle oak, Chapman oak | Fruit, acorns and cover return as sandy ridges stabilize. |
+| 18 | Plants | Dune scrub | Woody goldenrod, Frostweed, Adam’s needle, Dune blueberry, Coastalplain honeycombhead | Stagger the nectar supply across scrub openings. |
+| 18 | Plants | Woodland | Southern live oak, Yaupon holly, Red bay, Southern magnolia, Sparkleberry | Canopy gaps alter understory light, berries and litter. |
+| 18 | Plants | Seagrass & seabed | Widgeon grass, Star grass, Sea lettuce, Mermaid’s wineglass, Green sea grapes | Separate brackish rooting sites from drift and attached algae. |
+| 16 | Invertebrates | Seagrass & seabed | Burrowing ghost shrimp, Burrowing mud shrimp, Parchment tube worm, Lugworm, Clam worm, Bamboo worm, Plumed worm | Track oxygenation and burial around tubes and burrows. |
+| 16 | Invertebrates | Shallows | Eastern oyster, Atlantic oyster drill, Flatback mud crab, Green porcelain crab, Crested oyster, Ivory barnacle, Hooked mussel | Build reefs from recruited shellfish and test shelter, filtration and predation. |
+| 16 | Invertebrates | Seagrass & seabed | Variegated sea urchin, Arbacia sea urchin, Florida sea cucumber, Heart urchin, Royal sea star, Lined sea star, Long-spined brittle star | Check grass grazing, sediment turnover and shellfish predation on suitable bottoms. |
+| 16 | Invertebrates | Seagrass & seabed | Bay hermit crab, Arrow shrimp, Longnose spider crab, Grass flat isopod, Skeleton shrimp, Tube-building amphipod, Dwarf sea hare | Compare shelter and grazing before and after blade loss. |
+| 16 | Invertebrates | Seagrass & seabed | Lightning whelk, Pear whelk, Lettered olive, Shark eye moon snail, Florida fighting conch, Crown conch, Banded tulip | Route snail feeding and mortality into recognizable empty shells. |
+| 16 | Invertebrates | Shallows | Southern quahog, Atlantic surfclam, Sunray venus clam, Cross-barred venus, Atlantic jackknife clam, Buttercup lucine, Transverse ark | Match burial, filtration or symbiosis to sediment and oxygen. |
+| 16 | Invertebrates | Shallows | Pink shrimp, Brown shrimp, White shrimp, Lesser blue crab, Lady crab, Calico box crab, Florida stone crab | Test nursery cover, molting, migration and prey size. |
+| 16 | Invertebrates | Marsh & swale | Gulf marsh fiddler crab, Marsh mud crab, Purple marsh crab, Marsh tree crab, Ribbed mussel, Coffee bean snail, Saltmarsh isopod | Connect burrows and stem refuges to tidal exposure. |
+| 16 | Invertebrates | Shallows | Atlantic horseshoe crab, Speckled purse crab, Sand-burrowing isopod, Mysid shrimp, Albuneid mole crab, Atlantic mantis shrimp, Sand-burrowing anemone | Test surf delivery, nocturnal emergence and forage access at low tide. |
+| 16 | Invertebrates | Seagrass & seabed | Stout sea squirt, Encrusting bryozoan, Feather hydroid, Tube anemone, Common jingle shell, Atlantic slipper snail, Calcareous tube worm | Settle colonies on existing hard surfaces and compete for food. |
+| 21 | Invertebrates | Gulf visitors | Cannonball jellyfish, Beroe comb jelly, Sea walnut, Blue button, By-the-wind sailor, Violet sea snail, Pelagic gooseneck barnacle | Distinguish active swimming, wind-driven arrivals and rafting. |
+| 19 | Invertebrates | Open beach | Rove beetle, Beach darkling beetle, Wrack isopod, Shore fly, Beach earwig, Wrack springtail, Carrion beetle | Let wrack moisture and decay sort scavengers and their predators. |
+| 19 | Invertebrates | Foredune | American sand wasp, Sweat bee, Southeastern blueberry bee, Mining bee, Scoliid wasp, Longhorn bee, Carpenter bee | Track flowering windows, nesting substrate and prey provisioning. |
+| 19 | Invertebrates | Foredune | Seaside grasshopper, American bird grasshopper, Saltmarsh caterpillar moth, Common buckeye, Gulf fritillary, Fiery skipper, Gulf Coast solitary digger wasp | Check host plants, nectar access and seasonal peaks. |
+| 19 | Invertebrates | Dune scrub | Florida harvester ant, Pyramid ant, Acrobat ant, Antlion, Velvet ant, Sand cockroach, Burrowing scarab | Couple seed transport, litter breakdown and sandy nest sites. |
+| 19 | Invertebrates | Woodland | Golden silk orb-weaver, Green lynx spider, Jumping spider, Bark scorpion, Florida woods cockroach, Bess beetle, Millipede | Contrast foliage hunters with deadwood and litter residents. |
+| 19 | Invertebrates | Marsh & swale | Eastern pondhawk, Rambur’s forktail, Water strider, Backswimmer, Predaceous diving beetle, Giant water bug, Ramshorn snail | Test emergence, predation and local loss as pools dry out. |
+| 17 | Vertebrates | Open beach | Raccoon | Charge raids against exposed eggs and chicks at night. |
+| 19 | Vertebrates | Dune scrub | Gray fox, Virginia opossum, Seminole bat | Gate infrequent visits on access to connected upland habitat and food. |
+| 19 | Vertebrates | Marsh & swale | Green treefrog, Squirrel treefrog, Southern toad, Eastern narrow-mouthed toad | Require suitable freshwater periods for breeding and recruitment. |
+| 19 | Vertebrates | Dune scrub | Eastern glass lizard, Green anole, Black racer, Gopher tortoise | Test basking, plant cover, prey encounters and dry refuges. |
+| 19 | Vertebrates | Woodland | Northern mockingbird, Yellow-rumped warbler, Eastern screech-owl, Red-shouldered hawk | Couple cover, seasonal prey and fruit to foraging visits. |
+| 20 | Vertebrates | Shallows | Gulf flounder, Atlantic croaker, Striped mullet, Gulf menhaden, Bluefish | Compare buried prey, algal grazing, plankton filtration and pursuit. |
+| 20 | Vertebrates | Seagrass & seabed | Gulf pipefish, Lined seahorse, Naked goby, Spot, Scaled sardine | Check grass refuge, reef shelter and schooling across age classes. |
+| 21 | Vertebrates | Shallows | Great blue heron, Snowy egret, Ruddy turnstone, Semipalmated plover, Willet | Match hunting depths and seasonal stopovers to exposed prey. |
+| 21 | Vertebrates | Gulf visitors | Bottlenose dolphin, Brown pelican, Osprey, Black skimmer, Blacktip shark, Green sea turtle, Loggerhead sea turtle | Budget feeding visits, departure and long absences. |
+| 21 | Vertebrates | Open beach | Least tern, Snowy plover | Test passage, disturbance and nesting only where appropriate. |
+| 15 | Life stages | Water column | Marine invertebrate larvae | Move larval food and recruits between plankton and benthic stocks. |
+| 18 | Other organisms | Woodland | Litter fungi | Follow damp leaf decomposition into nutrients and visible fruiting. |

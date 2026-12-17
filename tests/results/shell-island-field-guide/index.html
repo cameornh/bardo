@@ -14,6 +14,7 @@ header{padding:38px 0 24px;display:flex;align-items:end;justify-content:space-be
 h1,h2,h3,p,dl,dd{margin:0}
 h1,h2,dd{font-family:Georgia,serif;font-weight:400;line-height:1.05}
 h1{font-size:clamp(34px,4vw,56px);letter-spacing:-.035em;margin:6px 0 12px}
+header a{color:var(--accent);text-underline-offset:3px}
 header p{max-width:650px;color:var(--quiet)}
 dl{display:flex;gap:clamp(15px,3vw,48px);padding-bottom:4px}
 dl div{display:flex;flex-direction:column-reverse;gap:4px}
@@ -49,6 +50,7 @@ h3{font-size:17px;line-height:1.27;font-weight:620}
 .note{font-size:14px;color:var(--quiet);margin-top:4px}
 .source{display:block;border:0;background:none;color:var(--accent);text-align:left;font-weight:550;font-size:14px;padding:6px 0;text-decoration:underline;text-underline-offset:3px}
 .planned .grid{gap:0 26px}
+.candidates{margin:6px 0;line-height:1.55}
 .planned article{border-top:1px solid var(--rule);padding:4px 0 16px}
 .planned .eyebrow{color:#865128}
 dialog{background:var(--paper);color:inherit;padding:0;width:min(850px,96vw);border:0;border-radius:8px;max-height:95dvh}
@@ -61,7 +63,8 @@ dialog img{display:block;width:100%;height:auto;max-height:65dvh;object-fit:cont
 #none{padding:50px 0;text-align:center}
 #none p{margin-bottom:18px}
 footer{color:var(--quiet);border-top:1px solid var(--rule);font-size:13px;padding:22px 0 36px}
-@media(min-width:791px) and (max-width:1200px){header{flex-wrap:nowrap;padding:24px 0 18px;gap:24px}header p{font-size:14px}dl{gap:20px;flex-shrink:0}dd{font-size:32px}.controls{gap:8px;padding:10px 0}nav button{padding:8px 9px;font-size:13px}.filter{gap:5px}input,select{font-size:13px;padding:8px}input{width:175px}.results{margin:14px 0 17px}}
+@media(min-width:791px) and (max-width:1200px){header{flex-wrap:nowrap;padding:24px 0 18px;gap:24px}header a{color:var(--accent);text-underline-offset:3px}
+header p{font-size:14px}dl{gap:20px;flex-shrink:0}dd{font-size:32px}.controls{gap:8px;padding:10px 0}nav button{padding:8px 9px;font-size:13px}.filter{gap:5px}input,select{font-size:13px;padding:8px}input{width:175px}.results{margin:14px 0 17px}}
 @media(max-width:790px){.controls{position:static}header{padding-top:25px}nav button{padding:6px 9px}.filter{width:100%}input,select{flex:1;min-width:120px}.results{display:block}summary{text-align:left;margin-top:8px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}h3{font-size:15px}.latin{font-size:15px}.eyebrow{font-size:10px}.viewer{padding:8px}.viewer button{padding:6px 9px}.note{font-size:13px}}
 @media(max-width:460px){.planned .grid{grid-template-columns:1fr}dt{font-size:10px}dd{font-size:32px}h2{font-size:26px}}
 </style>
@@ -70,7 +73,7 @@ footer{color:var(--quiet);border-top:1px solid var(--rule);font-size:13px;paddin
 <header>
 <div><div class="kicker">Ecology field guide · 17 December 2026</div>
 <h1>Shell Island Beach</h1>
-<p>Browse coastal life and the traces it leaves. Compare <a href="#fish" id="fish">bony fish</a> or explore the eight <a href="#imagined" id="imagined">imagined animals</a> from a sketch. Select a screenshot for the full frame. Shore finds trace back to the organisms that produced them.</p></div>
+<p>Browse coastal life and the traces it leaves. Compare <a href="#fish" id="fish">bony fish</a> or explore the eight <a href="#imagined" id="imagined">imagined animals</a> from a sketch. Explore <a href="#microhabitats">five new seabed close-ups</a> or see <a href="#planned">planned additions</a>. Select a screenshot for the full frame. Shore finds trace back to the organisms that produced them.</p></div>
 <dl id="totals"></dl>
 </header>
 <div class="controls">
@@ -82,7 +85,7 @@ footer{color:var(--quiet);border-top:1px solid var(--rule);font-size:13px;paddin
 <details><summary>How to read this guide</summary>
 <p>Each beach entry has a visible form. Some represent groups, including a shared model for anchovies and silversides. Stages of the same animal count once. Two sponge shapes have separate entries.</p>
 <p>These are staged close-ups from the Shell Island Beach renderer, seed 2187. The capture isolates specimens, adjusts the lens and camera light, and disables painterly filters. The seabed colonies are photographed at their generated sites. Framing and lighting vary, so apparent size and background can differ from a natural encounter.</p>
-<p>Planned entries follow ecology backlog items 15–21. Broad proposals count once each. No additional land plant species are named yet. Shore finds show the effects of mortality, transport and weathering. Aggregate views show population effects without resolving individual microscopic organisms.</p></details></div>
+<p>Planned entries follow ecology backlog items 15–21. The working roster aims for 75 plants and algae, 155 invertebrates and 60 vertebrates. It counts living natural forms once and tracks life stages, fungi and imagined animals separately. Shore finds show the effects of mortality, transport and weathering. Aggregate views show population effects without resolving individual microscopic organisms.</p></details></div>
 <div id="list"></div>
 <div hidden id="none"><p>No matches for these filters.</p><button class="clear" id="reset">Clear filters</button></div>
 <footer>Shell Island Beach · Seed 2187 · Habitat labels identify a typical setting for each entry.</footer>
@@ -105,7 +108,7 @@ const intros=[
  'Flowering plants, grasses, shrubs, trees and visible algal growth.',
  'Residents, seasonal visitors and bottom-dwelling colonies.',
  'The water, organic debris and sediment show the combined effects of tiny organisms. The two marine snow views compare different grazing levels at the same site.',
- 'Future species and broader groups. Each entry names its backlog item.',
+ 'Candidate groups by habitat and backlog item. Search for a name or filter by habitat to narrow the list.',
  'Shells, dried animals and wrack left by waves on the beach or seabed.'
 ];
 const group=r=>r.status==='Beach'?r.kind:r.status;
@@ -148,7 +151,7 @@ viewer.onclick=e=>{if(e.target===viewer)viewer.close()};
 function render(){
  const query=normalize(search.value.trim());
  const rows=inventory.filter(r=>(active==='All'||group(r)===active)&&(!place.value||r.habitat===place.value)
-  &&normalize([r.name,r.latin,r.note,r.kind,r.group,label(r)].join(' ')).includes(query));
+  &&normalize([r.name,r.latin,r.note,r.kind,r.category,r.group,label(r)].join(' ')).includes(query));
  for(const b of el('tabs').children)b.setAttribute('aria-pressed',String(active===b.textContent));
  photos=[];el('list').replaceChildren();
  for(const [i,k] of tabs.slice(1).entries()){
@@ -160,6 +163,22 @@ function render(){
   node(node(section,'h2',k),'small',String(subset.length));
   node(section,'p',intros[i],'intro');
   const grid=node(section,'div','','grid');
+  if(k==='Planned'){
+   // One interaction per batch keeps long candidate lists skimmable.
+   const batches=new Map();
+   for(const r of subset){
+    if(!batches.has(r.note))batches.set(r.note,[]);
+    batches.get(r.note).push(r);
+   }
+   for(const [reason,batch] of batches){
+    const r=batch[0],article=node(grid,'article');
+    node(article,'div',label(r),'eyebrow');
+    node(article,'h3',r.category+' · '+batch.length);
+    node(article,'p',batch.map(c=>c.name).join(' · '),'candidates');
+    node(article,'p',reason,'note');
+   }
+   continue;
+  }
   for(const r of subset){
    const article=node(grid,'article');
    if(r.id){
@@ -181,12 +200,24 @@ function render(){
  el('count').textContent=rows.length+' of '+inventory.length+' entries · '+photos.length+' screenshots';
  el('none').hidden=rows.length>0;
 }
-for(const [id,term] of [['imagined','Imagined species'],['fish','Bony fish']]){
- const select=()=>{active='Animals';place.value='';search.value=term;render()};
- el(id).onclick=e=>{e.preventDefault();select()};
- if(location.hash==='#'+id)select();
+const presets=new Map([
+ ['#imagined',['Animals','','Imagined species']],
+ ['#fish',['Animals','','Bony fish']],
+ ['#microhabitats',['All','Seagrass & seabed','Microhabitats']],
+ ['#seabed',['All','Seagrass & seabed','']],
+ ['#planned',['Planned','','']]
+]);
+function navigate(){
+ [active,place.value,search.value]=presets.get(location.hash)??['All','',''];
+ render();
 }
+for(const a of document.querySelectorAll('header a')){
+ a.onclick=event=>{
+  if(!event.metaKey&&!event.ctrlKey&&location.hash===a.hash){event.preventDefault();navigate()}
+ };
+}
+window.addEventListener('hashchange',navigate);
 search.oninput=place.onchange=render;
 el('reset').onclick=()=>{search.value=place.value='';active='All';render();search.focus()};
-render();
+navigate();
 </script></body></html>

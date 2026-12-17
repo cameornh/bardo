@@ -97,3 +97,40 @@ test('two nesting days with background raids, brief visits and continuous observ
   assert.ok(peak<.025);
  }
 });
+
+test('repeated visits pay the right predator for each gull and tern life stage across two saves',t=>{
+ function run(reload){
+  const e=world(2187,145);
+  let worst=0;
+  for(let i=0;i<48;i++){
+   if(i%8===0){
+    for(const [parent,key] of [[gull,here],[tern,next]]){
+     for(const [pred,egg] of [[crab,true],[gull,true],[crab,false]]){
+      const source=parent+(egg?'.eggs':'.chicks');
+      const meals=(pred===crab?e.ghostCrabBudget:e.seabirdBudgets[gull]).observed;
+      const before=meals[source]??0;
+      const stage=egg?'eggsTaken':'chicksTaken',b=e.seabirdBudgets[parent],taken=b[stage];
+      assert.ok(e.recordNestRaid(pred,parent,egg,egg?.32:.48,key,{}));
+      assert.ok(meals[source]>before);
+      close(meals[source]-before,b[stage]-taken);
+     }
+     assert.equal(e.recordNestRaid(gull,parent,false,.48,key,{}),0);
+    }
+    if(reload&&(i===8||i===32))e.restore(JSON.parse(JSON.stringify(e.snapshot())));
+   }
+   advance(e,145+Math.floor(i/24),i%24,1);
+   worst=Math.max(worst,residuals(e).nestRaids);
+   balance(e);
+  }
+  t.diagnostic('Peak raid discrepancy '+worst);
+  return e;
+ }
+ const e=run(true),control=run(false);
+ assert.deepEqual(e.seabirdBudgets,control.seabirdBudgets);
+ assert.deepEqual(e.ghostCrabBudget,control.ghostCrabBudget);
+ assert.deepEqual(e.foodPatches,control.foodPatches);
+ // Prove the check catches the right fault even if total food still agrees.
+ e.seabirdBudgets[gull].eggsTaken+=.001;
+ e.seabirdBudgets[tern].eggsTaken-=.001;
+ close(residuals(e).nestRaids,.001);
+});

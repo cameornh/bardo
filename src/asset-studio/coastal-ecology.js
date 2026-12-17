@@ -1,3 +1,4 @@
+import {splitBenthos,bedFluxes} from './coastal-bed-stocks.js';
 import {startOrigins,advanceOrigins,landingRate} from './coastal-origins.js';
 import {sketches,sketchDiets} from './sketch-fauna/residents.js';
 import {activityClimate,guildActivity} from './wildlife-activity.js';
@@ -15,7 +16,7 @@ import {birdMortality,birdYield,guanoShare,isSeabird,legacyConsumer,linkSeabirds
 import {hunterBalance,hunterMortality,hunterRates,hunterYield,isHunter,settleHunters,startHunters} from './coastal-hunter-budget.js';
 import {recordBaitMeal,startBaitAudit,drifterFeedingCost,baitMortality,baitFeedingCost,baitYield,baitfishBalance,baitfishRates,settleBaitfish,startBaitfish} from './coastal-baitfish.js';
 import {initialMeadow,meadowAt,suspensionAt} from './coastal-meadow.js';
-import {bedSuspension,advancePlankton,marineStocks,marineBudget,marineBalance} from './coastal-plankton.js';
+import {bedSuspension,advancePlankton,stocksFor,marineBudget,marineBalance} from './coastal-plankton.js';
 import {noteShoreLevel,exposedShare,startCarrion,reserveCarrion,advanceCarrion,carrionBalance} from './coastal-carrion.js';
 import {crabStock,swimmingSpecies,finiteColony,changeFood,creditMeal,mealChannel,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
 import {blueOnlyPrey,acceptsPrey,localOffset,bedMeal,dietFor,feedingRates,hourlyLocalMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
@@ -138,6 +139,7 @@ export class CoastalEcologySim {
    benthicAlgae: 1.0,
    swaleLarvae: 1.0
   };
+  if('origins' in this)splitBenthos(this.resources);
   this.guilds = {
    moleCrabs: 1.0,
    beachHoppers: 1.0,
@@ -898,7 +900,7 @@ export class CoastalEcologySim {
  depositFood(source,sector,amount){
   if(!Object.hasOwn(this.resources,source) || !(amount>0) || !Number.isFinite(amount))return 0;
   const added=changeFood(this,source,sector,amount);
-  if(marineStocks.includes(source))this.marineBudget.deposits+=added;
+  if(stocksFor(this).includes(source))this.marineBudget.deposits+=added;
   this.energyFlow.deposited+=added;
   if(source==='wrack')this.shoreBudget.deposits+=added;
   return added;
@@ -1103,7 +1105,7 @@ export class CoastalEcologySim {
    else this.baitfishBudget.mortality+=amount;
   }
   if(consumer==='marshPeriwinkles' && source==='benthicAlgae')noteScrapes(this,sector,amount);
-  if(marineStocks.includes(source))this.marineBudget.meals+=amount;
+  if(stocksFor(this).includes(source))this.marineBudget.meals+=amount;
   if(source==='wrack')this.shoreBudget.wrackMeals+=amount;
   if(carrion)this.shoreBudget.litterMeals+=amount;
   // The credited part of filtration is absent from the midpoint flux.
@@ -1115,7 +1117,7 @@ export class CoastalEcologySim {
   this.energyFlow.withdrawn+=amount;
   this.energyFlow.carrion+=reserved;
   const marine=submergedDeath||(!consumer && (isMollusk(source)||source==='pinfish'||source==='seagrassShrimp'))||source==='swimmingCrabs'||(source==='moleCrabs' && (!consumer||consumer==='swimmingCrabs')) || (!consumer && (source==='baitfish'||isHunter(source))) || ['seagrassShrimp','pinfish','rays','swimmingCrabs','surfFish','redDrum','spottedSeatrout','southernFlounder','coastalSharks'].includes(consumer)
-   && (marineStocks.includes(source)||source==='baitfish'||source==='seagrassShrimp'||isMollusk(source));
+   && (stocksFor(this).includes(source)||source==='baitfish'||source==='seagrassShrimp'||isMollusk(source));
   const disposition=this._distribute(amount,consumer,efficiency,sector,reserved,marine,stageKey||source,crabId);
   if(insect && !consumer){
    singerBudget.audit.returned+=disposition.recycled;
@@ -1384,6 +1386,11 @@ export class CoastalEcologySim {
     this.resources[key]=split+.02;
     this.marineBudget.opening+=.02;
    }
+  }
+  if('origins' in this){
+   splitBenthos(this.resources,snapshot.resources,this.marineBudget);
+   this.marineBudget={...bedFluxes,...this.marineBudget};
+   if(snapshot.marineBudget?.bedMeals===undefined)this.marineBudget=marineBudget(this);
   }
   this.hunterBudgets={...startHunters(this,undefined,true),...structuredClone(snapshot.hunterBudgets)};
   for(const b of Object.values(this.hunterBudgets)){

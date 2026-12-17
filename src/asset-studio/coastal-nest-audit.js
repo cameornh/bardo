@@ -60,3 +60,20 @@ export function nestResiduals(eco,name){
  }
  return errors;
 }
+
+// Reconcile each parent and stage separately. An overpayment on a gull
+// scrape must never cancel out a missed debit on a nearby tern scrape.
+export function raidResiduals(eco){
+ const gull=eco.seabirdBudgets.laughingGulls,crab=eco.ghostCrabBudget;
+ const errors={};
+ for(const parent of ['laughingGulls','royalTerns']){
+  for(const stage of ['eggs','chicks']){
+   const source=parent+'.'+stage;
+   const intake=b=>(b.observed[source]??0)+(b.background[source]??0);
+   const gullMeal=intake(gull);
+   errors[source]=eco.seabirdBudgets[parent][stage+'Taken']-intake(crab)-gullMeal;
+   if(stage==='chicks')errors[parent+'.forbiddenGullMeal']=gullMeal;
+  }
+ }
+ return errors;
+}

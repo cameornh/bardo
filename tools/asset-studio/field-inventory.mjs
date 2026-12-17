@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+import {smallBed} from '../../src/asset-studio/coastal-bed-stocks.js';
 import {sketches} from '../../src/asset-studio/sketch-fauna/residents.js';
 import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 // The two main rosters come from production. The additional lists cover
@@ -117,30 +119,29 @@ group('Shore finds','Remains','Seagrass & seabed',[
  ['pen-nacre','Exposed pen shell nacre','','A dead pen shell sheds its valves. Short rolls and abrasion expose the lustrous inner layer close to the parent bed.',['pen-shell']]
 ]);
 
-// References are item numbers in development/ecology/BACKLOG.md. Keep groups
-// at the specificity of the proposal. A food pool alone earns no live card.
-function future(item,kind,habitat,names,reason){
- for(const name of names){
-  add('Planned',kind,habitat,null,name,'',reason);
-  records.at(-1).item=item;
+const bedNotes={
+ bedDiatoms:'Light and dissolved nutrients feed this ochre film. Waves scour it and brittle stars collect some of the material.',
+ sandAmphipods:'Broad hind limbs paddle in the sand. These amphipods filter suspended phytoplankton and are prey for ribbon worms.',
+ grassCeriths:'Look for a pointed, ribbed shell beside seagrass. These small grazers remove algae growing on the blades.',
+ brittleStars:'Five jointed arms curl over the sand. The population eats organic particles and grazes the diatom film.',
+ ribbonWorms:'A narrow, unsegmented hunter with a copper stripe. Small crustaceans support the local population.'
+};
+for(const s of smallBed)add(s.aggregate?'Aggregate':'Beach',s.aggregate?'Plants & algae':'Animals',
+ 'Seagrass & seabed',s.id,s.name,s.scientific,bedNotes[s.pool]+' Look under Microhabitats in the transect menu.');
+
+// Keep proposals in the human-readable ecology backlog. One row is a
+// batch with shared habitat and a first check. Give each candidate a card.
+const backlog=readFileSync(new URL('../../development/ecology/DIVERSITY.md',import.meta.url),'utf8');
+const kinds={Plants:'Plants & algae',Invertebrates:'Animals',Vertebrates:'Animals','Life stages':'Animals','Other organisms':'Other organisms'};
+for(const row of backlog.split('\n')){
+ if(!/^\| \d+ \|/.test(row))continue;
+ const [item,category,habitat,names,reason]=row.slice(1,-1).split('|').map(s=>s.trim());
+ if(!kinds[category]||!reason)throw Error('Invalid diversity batch '+row);
+ for(const name of names.split(', ')){
+  add('Planned',kinds[category],habitat,null,name,'',reason);
+  Object.assign(records.at(-1),{item:Number(item),category});
  }
 }
-future(15,'Plants & algae','Seagrass & seabed',['Benthic microalgae'],'Separate microscopic producers from the existing larger algae.');
-future(15,'Animals','Water column',['Marine invertebrate larvae'],'Link drifting larvae to the food web.');
-future(16,'Animals','Seagrass & seabed',['Burrowing shrimp','Marine amphipods','Grazing marine snails','Sea urchins','Oysters'],'Extend the seafloor community and its feeding interactions.');
-future(17,'Animals','Open beach',['Raccoons'],'Search for exposed nests at night.');
-future(18,'Other organisms','Woodland',['Litter fungi'],'Break down fallen plant material.');
-future(19,'Animals','Foredune',['Grasshoppers','Additional native bees','Moths','Ants','Additional beetles'],'Dune food web candidate. The species is still open.');
-future(19,'Animals','Marsh & swale',['Frogs'],'Explore predation on swale insects.');
-future(19,'Animals','Dune scrub',['Songbirds','Additional snakes','Bats','Owls','Hawks','Foxes','Other visiting mammals'],'Dune food web candidate. The species is still open.');
-future(20,'Animals','Shallows',['Gulf flounder'],'Ambush prey from the bottom.');
-future(20,'Animals','Shallows',['Atlantic croaker'],'Search for buried prey.');
-future(20,'Animals','Shallows',['Striped mullet'],'Graze algae and detritus.');
-future(20,'Animals','Shallows',['Gulf menhaden'],'Filter plankton from the water.');
-future(20,'Animals','Shallows',['Bluefish'],'Chase schooling prey.');
-future(21,'Animals','Gulf visitors',['Bottlenose dolphins','Brown pelicans','Ospreys','Black skimmers','Larger coastal sharks'],'Model feeding visits, departures and long absences.');
-future(21,'Animals','Shallows',['Great blue herons','Snowy egrets','Additional seasonal shorebirds'],'Track passage and foraging in the shallows.');
-future(21,'Animals','Gulf visitors',['Green sea turtles','Loggerhead sea turtles'],'Seasonal marine turtle visits and feeding.');
 // Describe only responses that can be observed in the live beach.
 const handling=[
  [['sanderling','laughing-gull','royal-tern','wilsons-plover','american-oystercatcher'],'Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner.'],

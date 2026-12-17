@@ -38,3 +38,24 @@ test('each visible entry has its own screenshot and no planned entry gets a subs
   hashes.add(hash);
  }
 });
+
+test('natural diversity totals reconcile with named batches, excluding remains, sketches and aggregates',()=>{
+ const vertebrates=new Set(['sanderling','laughing-gull','royal-tern','wilsons-plover','american-oystercatcher',
+  'baitfish','red-drum','spotted-seatrout','southern-flounder','pompano','pinfish','killifish',
+  'atlantic-stingray','bonnethead-shark','spanish-mackerel','cownose-ray','racerunner','diamondback-terrapin','mice','snakes']);
+ const names=new Set(),living={Plants:0,Invertebrates:0,Vertebrates:0},planned={...living};
+ for(const r of inventory){
+  if(r.status==='Beach'&&r.latin!=='Imagined species'){
+   living[r.kind==='Plants & algae'?'Plants':vertebrates.has(r.id)?'Vertebrates':'Invertebrates']++;
+  }else if(r.status==='Planned'){
+   if(Object.hasOwn(planned,r.category))planned[r.category]++;
+   assert.ok(r.note.length>0&&r.category);
+  }
+  const name=r.name.toLowerCase();
+  assert.ok(!names.has(name),r.name);
+  names.add(name);
+ }
+ assert.deepEqual(living,{Plants:35,Invertebrates:36,Vertebrates:20});
+ assert.deepEqual(planned,{Plants:40,Invertebrates:119,Vertebrates:40});
+ assert.equal(inventory.filter(r=>r.status==='Planned').length,201);
+});

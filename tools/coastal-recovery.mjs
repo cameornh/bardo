@@ -5,7 +5,7 @@ import {originError} from '../src/asset-studio/coastal-origins.js';
 import {marshError} from '../src/asset-studio/coastal-marsh.js';
 import {preyTransferError} from '../src/asset-studio/coastal-meal-audit.js';
 import {seedCacheErrors} from '../src/asset-studio/coastal-dunes.js';
-import {nestResiduals} from '../src/asset-studio/coastal-nest-audit.js';
+import {nestResiduals,raidResiduals} from '../src/asset-studio/coastal-nest-audit.js';
 import {insectTransferError} from '../src/asset-studio/coastal-insect-audit.js';
 import {baitTransferError} from '../src/asset-studio/coastal-baitfish.js';
 import {changeFood} from '../src/asset-studio/coastal-food.js';
@@ -55,6 +55,7 @@ export function residuals(e){
   moleTransfers:preyTransferError(e,'moleCrabs',e.moleCrabBudget),
   crabTransfers:preyTransferError(e,'swimmingCrabs',e.swimmingCrabBudget),
   hunters:Math.max(...Object.keys(e.hunterBudgets).map(k=>worst(e.hunterBalance(k)))),
+  nestRaids:worst(raidResiduals(e)),
   seabirds:Math.max(...Object.keys(e.seabirdBudgets).map(k=>worst(e.seabirdBalance(k)))),
   carrion:Math.abs(carrionError),insects:Math.max(...Object.keys(e.insectBudgets).map(k=>Math.abs(e.insectBalance(k)))),
   dunes:Math.max(...Object.keys(e.duneBudgets).map(k=>Math.abs(e.duneBalance(k)))),

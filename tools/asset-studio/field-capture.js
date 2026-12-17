@@ -3,7 +3,7 @@ import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 import {lookoutSeat,mountLookout,timberWalk,stepSketch} from '../../src/asset-studio/sketch-fauna/behavior.js';
 import {sketchById} from '../../src/asset-studio/sketch-fauna/residents.js';
 import {startEscape,stepEscape} from '../../src/asset-studio/island-shore/release-response.js';
-import {microLife,sampleView} from '../../src/asset-studio/coastal-microhabitat.js';
+import {microSurvey as microLife,sampleView} from '../../src/asset-studio/coastal-microhabitat.js';
 import {CoastalEcologySim} from '../../src/asset-studio/coastal-ecology.js';
 import {advancePlankton,marineBudget} from '../../src/asset-studio/coastal-plankton.js';
 import {visitRafts} from '../../src/asset-studio/shore-sources.js';

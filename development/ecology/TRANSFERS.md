@@ -4,6 +4,18 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+## Small seabed animals
+
+The [local reactions](../../src/asset-studio/coastal-bed-stocks.js) run on the CPU alongside plankton in each tracked 48 m stretch and in the regional remainder. Only unspent food from the start of a step is available. Photosynthesis supplies oxygen. Light, turbidity, nutrients and scour govern the diatom film. Grass ceriths remove epiphytes, burrowing amphipods filter phytoplankton, hunting ribbon worms eat amphipods and dwarf brittle stars collect film and detritus. Deaths and unassimilated food return to sediment. Older live saves partition existing stock and book only the five new reserve floors as opening mass.
+
+Seed 2187, four-day startup and 30 further days from day 155. The peak absolute marine residual at daily checkpoints was below 2 × 10⁻¹². All five populations remained above reserve. [Tests](../../tests/studio-small-bed.test.js) also remove food, light, oxygen and canopy, compare a local prey addition with a distant stretch, reload active patches and check camera independence. The transects sample occupied positions on the local bottom. A rendered specimen represents local abundance. Positions and poses do not drive feeding. Rates and the particular predator-prey pairing are simulation assumptions.
+
+A separate annual run used the live feature flags, seed 2187, and the [recovery driver](../../tools/coastal-recovery.mjs) every two hours for days 1–365. Daily minima above reserve were 0.228 for diatoms, 0.0211 for amphipods, 0.0432 for ceriths, 0.0862 for brittle stars and 0.00495 for ribbon worms. The largest daily marine residual was 6.59 × 10⁻¹¹ or less. Test other seeds, severe storms and movement between intact and damaged beds next.
+
+## Seabird nests
+
+The [recovery checks](../../tools/coastal-recovery.mjs) now compare cumulative egg and chick losses for each parent species with observed and background meals reported independently by ghost crabs and laughing gulls. Gulls may take eggs only. The [48-hour trial](../../tests/studio-nest-residency.test.js) starts on day 145, seed 2187. It revisits two Gulf stretches every eight hours, reloads twice with meal credits outstanding and compares the result with uninterrupted play. The maximum discrepancy was below 4 × 10⁻¹⁹ in normalized mass. Transferring 0.001 of loss between parents trips the check even though the regional total still balances.
+
 ## Natural origins
 
 **2026-12-17 · Shell Island Beach.** Needle palm and dwarf palmetto establish in moist, sheltered litter above the water table. The generator tests salinity, spray, dune exposure, sand mobility and a nearby shelter plant. Seed-grown adults can have nearby young, including basal offsets on needle palms. In the [seed 2187 survey](../../tests/studio-natural-origins.test.js), four needle palms and sixteen dwarf palmettos occupied the sampled tiles. The canopy worker reproduced the same sites. The palms recruit at world generation. Individual flowering, germination and seed dispersal over subsequent years remain open.

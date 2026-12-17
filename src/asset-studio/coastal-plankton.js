@@ -1,3 +1,4 @@
+import {bedPools,bedFluxes,feedBenthos} from './coastal-bed-stocks.js';
 import {scourMeadow,regrowMeadow,supportedCanopy} from './coastal-meadow.js';
 import {advanceHabitat} from './coastal-food.js';
 import {bladeTransmission} from './coastal-bed-life.js';
@@ -9,10 +10,13 @@ import {bladeTransmission} from './coastal-bed-life.js';
 // Gulf shelf oxygen coupling: doi:10.5194/bg-12-2063-2015.
 export const marineStocks=['marineNutrients','phytoplankton','plankton','microbes','sedimentFood','bedWorms','epiphytes','dissolvedOrganics','protozoa','meiofauna'];
 const columns=[...marineStocks,'marineOxygen','seagrassHealth'];
+const liveColumns=[...columns,...bedPools];
+const liveStocks=[...marineStocks,...bedPools];
+export const stocksFor=eco=>eco.resources.bedDiatoms===undefined?marineStocks:liveStocks;
 const oxygenIndex=columns.indexOf('marineOxygen'),grassIndex=columns.indexOf('seagrassHealth');
-const total=eco=>marineStocks.reduce((v,k)=>v+eco.resources[k],eco.cycles.seagrassHealth);
+const total=eco=>stocksFor(eco).reduce((v,k)=>v+eco.resources[k],eco.cycles.seagrassHealth);
 export function marineBudget(eco){
- return {opening:total(eco),bedMeals:0,excretion:0,biodeposits:0,grassStranded:0,grassGrowth:0,
+ return {...(eco.resources.bedDiatoms!==undefined?bedFluxes:{}),opening:total(eco),bedMeals:0,excretion:0,biodeposits:0,grassStranded:0,grassGrowth:0,
   leafFall:0,filmGrowth:0,wormFeeding:0,deposits:0,meals:0,filterFeeding:0,drifterIntake:0,
   imports:0,exports:0,sedimentExport:0,sedimentOverflow:0,runoff:0,burial:0,production:0,grazing:0,settling:0,
   decomposition:0,recycling:0,oxygenUse:0,oxygenGain:0};
@@ -48,7 +52,8 @@ export function advancePlankton(eco,h,f,washedOut,biodeposits=0){
  const sea=[1.55,1.3,1.95-1.55*exposure,.24];
  const runoff=h*washedOut;
  b.runoff+=runoff;
- advanceHabitat(eco,columns,(row,key,share)=>{
+ const extended=eco.resources.bedDiatoms!==undefined;
+ advanceHabitat(eco,extended?liveColumns:columns,(row,key,share)=>{
   const n=row[0]-.02,p=row[1]-.02,z=row[2]-.02,m=row[3]-.02,s=row[4]-.02,o=row[oxygenIndex]-.02;
   const worms=row[5]-.02,film=row[6]-.02,grass=row[grassIndex]-.15;
   const dissolved=row[7]-.02,proto=row[8]-.02,meio=row[9]-.02;
@@ -103,10 +108,14 @@ export function advancePlankton(eco,h,f,washedOut,biodeposits=0){
   const browse=Math.min(s-tissue-decay-removed,h*.78*temp*meio*s/(.3+s)/(1+1.4*meio)*aerobic);
   const meioLoss=h*(.07+.18*(1-aerobic))*meio;
   const sift=Math.min(meio-meioLoss,h*.031*worms*meio/(.55+meio)*meio/(.09+meio)*aerobic);
+  const bed=extended?feedBenthos(row,h,temp,bedLight,aerobic,lift,share,b,
+   Math.max(0,n-growth-leaf-coat),Math.max(0,p-settling-grazing),
+   Math.max(0,s-tissue-decay-removed-browse),Math.max(0,film-slough)):null;
   const recycled=.68*decay+.55*turnover+.35*loss+.64*uptake+.3*(bacterialGrazing+capture+browse+sift);
-  const demand=.42*recycled+.07*grazing+.12*ingestion+.026*h*grass;
+  const demand=.42*recycled+.07*grazing+.12*ingestion+.026*h*grass+(bed?.use??0);
   const respiration=Math.min(o,demand);
-  const oxygen=.38*(growth+leaf+coat)+air*(f.doSaturation-row[oxygenIndex]);
+  const produced=.38*(growth+leaf+coat)+(bed?.gain??0);
+  const oxygen=produced+air*(f.doSaturation-row[oxygenIndex]);
   // Oxygen limitation also throttles mineralization at the anoxic limit.
   const mineral=demand>0?recycled*respiration/demand:0;
   row[0]+=mineral-growth-leaf-coat;
@@ -144,12 +153,12 @@ export function advancePlankton(eco,h,f,washedOut,biodeposits=0){
   b.exports+=share*offshore;
   b.recycling+=share*mineral;
   b.oxygenUse+=share*respiration;
-  b.oxygenGain+=share*.38*(growth+leaf+coat);
+  b.oxygenGain+=share*produced;
  });
  // Recolonize open substrate over seasons, including from offshore seed.
  regrowMeadow(eco,h,spread);
  // The cap applies to regional means. Local deposits may exceed it.
- for(const k of marineStocks){
+ for(const k of stocksFor(eco)){
   if(eco.resources[k]>5){
    if(k==='sedimentFood')b.sedimentOverflow+=eco.resources[k]-5;
    b.exports+=eco.resources[k]-5;
