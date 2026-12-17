@@ -6,6 +6,10 @@
 
 **Item 14 is active.** The [transfer checks](TRANSFERS.md) now follow mouse meals into nursing and weaning, and coachwhip catches into eggs and hatchlings, alongside the insect and spider checks. Next, reconcile gull and tern egg and chick losses with the meals of nest raiders across visits and saves. The [seagrass experiment](TRANSFERS.md) and [mouse seed stores](RECOVERY.md) advance items 16 and 18. Field calibration is still open.
 
+### Ground nests
+
+[Contact checks](../../tests/studio-nest-contact.test.js) cover laughing gulls, royal terns, Wilson’s plovers and American oystercatchers. The lining follows the local slope, each egg keeps its speckles and the halves settle separately as it opens. Color and shadow passes share the same bed height. In the live beach preview, a 15 cm excavation under a gull nest lowered the clutch and the incubating adult together. This corrects display contact only. Nest positions, brood timing and flood losses stay in the simulation. Check egg transport separately if a future change lets storm waves dislodge individual eggs.
+
 ### Imagined animals
 
 The [eight imagined animals](../../tests/results/shell-island-field-guide/index.html#imagined) use the supplied sketch IMG_0057.jpg. Use **Transect → Imagined animals** to find one on the live beach. The [real-species view](../../?scene=asset-studio&test=wetland&sketches=0) omits the experiment. The [resident profiles](../../src/asset-studio/sketch-fauna/residents.js) retain the transect links and population keys for renamed animals. Sizes, feeding rates and behavior are invented.

@@ -24,18 +24,18 @@ const broods = {
 };
 export function calendarManaged(id){return !!broods[id] || id==='sanderling'||id==='pompano';}
 
-// Store the shell and its markings in a single pose in the nest scrape. The
-// clutch can follow an edited sand bed vertically without acquiring a roll.
+// The shell and its markings stay in a single pose in the scrape.
+const eggWidth=.018,eggLift=eggWidth*.71,eggRows=7;
 function nestClutch(x,z,plan,land){
  const seed=Math.sin(x*17.71+z*37.31)*43758.5453,angle=2*Math.PI*(seed-Math.floor(seed));
  const shells=[],bed=land.height(x,z);
  for(let i=0;i<plan.count;i++){
   const t=angle+i*2.39996,r=plan.count===1?0:.045;
-  const ex=x+r*Math.cos(t),ez=z+r*Math.sin(t),w=.018;
+  const ex=x+r*Math.cos(t),ez=z+r*Math.sin(t),w=eggWidth;
   const heading=t+Math.PI+.18*Math.sin(i+angle),c=Math.cos(heading),s=Math.sin(heading);
-  const ey=land.height(ex,ez)-bed+w*.71;
+  const ey=land.height(ex,ez)-bed+eggLift;
   shells.push([ex,ey,ez,1.4*w*c,0,1.4*w*s,-w*s,0,w*c,.96,.59,.51,.33,.96,.1,0]);
-  for(let k=0;k<6;k++){
+  for(let k=0;k<eggRows-1;k++){
    const phi=angle+k*2.39996,q=.35+.12*(k%4);
    const u=1.4*w*q*Math.cos(phi),v=w*q*Math.sin(phi);
    shells.push([ex+u*c-v*s,ey+w*.96*Math.sqrt(1-q*q),ez+u*s+v*c,.0023,0,0,0,0,.0015,.55,.17,.11,.06,.94,.1,0]);
@@ -263,7 +263,7 @@ export function syncNurseries(sim,land,makeYoung){
       while(sim.agents.some(b=>b.guild===parent.guild && b.sectorKey===parent.sectorKey && b.slot===slot))slot++;
       Object.assign(a,{slot,billMeal:0,rank:.04+i*.015,energy:.65,satiation:.6,shortageHours:0,hasNest:false});
       a.natalIndex=i;a.hatchProgress=hatching?-i*.13:1;
-      if(hatching){const shell=s.clutch[i*7];a.x=shell[0];a.z=shell[2];}
+      if(hatching){const shell=s.clutch[i*eggRows];a.x=shell[0];a.z=shell[2];}
      }
      s.children.push(a);sim.agents.push(a);
     }
@@ -290,7 +290,7 @@ export function syncNurseries(sim,land,makeYoung){
  if(lost)sim.agents=sim.agents.filter(a=>a.alive!==false);
 }
 
-export function drawNurseries(sim,camera,maxDist,out,push){
+export function drawNurseries(sim,camera,maxDist,out,push,nestBed=null){
  for(const rec of sim.sectorRecords?.values()||[])for(const site of rec.nurseries||[]){
   const {plan,phase,parent}=site;
   if(phase==='inactive'||phase==='fledged'||plan.type==='buried'||plan.type==='nursery')continue;
@@ -300,26 +300,42 @@ export function drawNurseries(sim,camera,maxDist,out,push){
   let x=carried?parent.x:site.x,y=carried?parent.y-parent.height*.31:site.y,z=carried?parent.z:site.z;
   if(camera&&Math.hypot(x-camera.x,y-camera.y,z-camera.z)>Math.min(maxDist,bird?28:3))continue;
   if(bird){
-   y=sim.land.height(x,z);
+   const first=out.length,bed=nestBed??sim.land;
+   y=bed.height(x,z);
    const lining=parent.speciesId==='laughing-gull'?26:5;
    for(let i=0;i<lining;i++){
     const t=i*2.39996+site.start,r=.083+.028*Math.sin(i*3.7);
     const angle=t+.9+.65*Math.sin(i*19),length=.016+.011*Math.cos(i*2.2);
     const px=x+r*Math.cos(t),pz=z+r*Math.sin(t),tone=.83+.17*Math.cos(i);
-    push(out,px,sim.land.height(px,pz)+.001,pz,length*Math.cos(angle),.003*Math.sin(i),length*Math.sin(angle),-.0024*Math.sin(angle),0,.0024*Math.cos(angle),.47,.32*tone,.22*tone,.12*tone,.79,.18,0);
+    const dx=length*Math.cos(angle),dz=length*Math.sin(angle);
+    const rise=nestBed ? .5*(bed.height(px+dx,pz+dz)-bed.height(px-dx,pz-dz)) : .003*Math.sin(i);
+    push(out,px,bed.height(px,pz)+.001,pz,dx,rise,dz,-.0024*Math.sin(angle),0,.0024*Math.cos(angle),.47,.32*tone,.22*tone,.12*tone,.79,.18,0);
    }
-   if(phase==='eggs')for(const [ex,dy,ez,...shape] of site.clutch.slice(0,7*(site.remaining??plan.count)))push(out,ex,y+dy,ez,...shape);
+   // A new slope can put adjacent eggs at different heights. Translate all
+   // six speckles with their shell, without changing the saved clutch.
+   if(phase==='eggs')for(let i=0;i<(site.remaining??plan.count);i++){
+    const start=i*eggRows,[x0,y0,z0]=site.clutch[start];
+    const base=nestBed?bed.height(x0,z0)+eggLift-y0:y;
+    for(let j=start;j<start+eggRows;j++){
+     const [ex,dy,ez,...shape]=site.clutch[j];
+     push(out,ex,base+dy,ez,...shape);
+    }
+   }
    for(const chick of site.children){
     const t=chick.hatchProgress;
     if(t>=1||t===undefined)continue;
-    const shell=site.clutch[chick.natalIndex*7],progress=Math.max(0,t);
+    const shell=site.clutch[chick.natalIndex*eggRows],progress=Math.max(0,t);
     const [ex,dy,ez,ax,ay,az,sx,sy,sz]=shell;
     for(const sign of [-1,1]){
      const spread=sign*(.38+progress*.94);
-     push(out,ex+spread*ax,y+dy-progress*.008,ez+spread*az,ax*.65,ay+sign*progress*.009,az*.65,
+     const px=ex+spread*ax,pz=ez+spread*az;
+     const seat=nestBed?bed.height(px,pz)+eggLift:y+dy;
+     push(out,px,seat-progress*.008,pz,ax*.65,ay+sign*progress*.009,az*.65,
       sx,sy,sz,.91,.59,.51,.33,.96*(1-progress*progress),.10,0);
     }
    }
+   // Both color and shadow passes must skip their extra sand displacement.
+   if(nestBed)for(let i=first;i<out.length;i++)out[i].bedAligned=true;
    continue;
   }
   if(phase!=='eggs')continue;

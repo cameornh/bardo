@@ -19,14 +19,18 @@ const habitats={
  'Seagrass & seabed':['bay-scallop','pinfish','southern-flounder','grass-shrimp','atlantic-stingray'],
  'Dune scrub':['racerunner']
 };
-const feedingNotes={
+const fieldNotes={
+ 'laughing-gull':'Look for a ring of dry stems around up to three speckled eggs on the sand.',
+ 'royal-tern':'Incubates a single egg in a sparsely lined scrape on the beach.',
+ 'wilsons-plover':'Nests on open sand. Up to three speckled eggs sit among scattered bits of lining.',
+ 'american-oystercatcher':'Probes for shellfish and returns to a scrape on the sand to incubate up to two eggs.',
  'grass-shrimp':'Grazes algae from seagrass. Thinning blades leave less shelter from predators.',
  pinfish:'Feeds on blade algae and small animals. Dense seagrass screens prey and shelters the fish.'
 };
 for(const s of REGIONAL_FAUNA){
  const place=Object.keys(habitats).find(key=>habitats[key].includes(s.id));
  add('Beach','Animals',place,s.id,s.commonName,s.scientific,
-  s.id==='baitfish'?'Anchovy and silverside share one schooling form. The scientific name describes the anchovy.':feedingNotes[s.id]??s.group);
+  s.id==='baitfish'?'Anchovy and silverside share one schooling form. The scientific name describes the anchovy.':fieldNotes[s.id]??s.group);
 }
 for(const s of sketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
 function group(status,kind,place,rows){

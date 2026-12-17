@@ -339,7 +339,7 @@ const inventory=[
   "id": "laughing-gull",
   "name": "Laughing Gull",
   "latin": "Leucophaeus atricilla",
-  "note": "Coastal Larid Gull. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
+  "note": "Look for a ring of dry stems around up to three speckled eggs on the sand. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
  },
  {
   "status": "Beach",
@@ -348,7 +348,7 @@ const inventory=[
   "id": "royal-tern",
   "name": "Royal Tern",
   "latin": "Thalasseus maximus",
-  "note": "Plunge-Diving Tern. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
+  "note": "Incubates a single egg in a sparsely lined scrape on the beach. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
  },
  {
   "status": "Beach",
@@ -492,7 +492,7 @@ const inventory=[
   "id": "wilsons-plover",
   "name": "Wilson’s plover",
   "latin": "Anarhynchus wilsonia",
-  "note": "Beach-nesting plover. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
+  "note": "Nests on open sand. Up to three speckled eggs sit among scattered bits of lining. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
  },
  {
   "status": "Beach",
@@ -501,7 +501,7 @@ const inventory=[
   "id": "american-oystercatcher",
   "name": "American oystercatcher",
   "latin": "Haematopus palliatus",
-  "note": "Shellfish-feeding shorebird. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
+  "note": "Probes for shellfish and returns to a scrape on the sand to incubate up to two eggs. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
  },
  {
   "status": "Beach",

@@ -2578,7 +2578,8 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  const maxD2 = maxDist * maxDist;
  const displayBed=groundContact?.land?groundContact:sim.land;
 
- drawNurseries(sim,cameraPos,maxDist,out,pushEllipsoid);
+ const nestBed=groundContact?.land&&sim.alignNests!==false?groundContact:null;
+ drawNurseries(sim,cameraPos,maxDist,out,pushEllipsoid,nestBed);
  for(const rec of sim.sectorRecords?.values()??[]){
   const first=out.length;
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record);
@@ -2686,7 +2687,10 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    position={x:a.x+x,y:a.y+y,z:a.z+z};
   }
   record?.(rawA,first,out.length);
-  if(groundContact?.land)seatPose(out,first,a,sim.land,displayBed,position,dimensions);
+  if(groundContact?.land){
+   const incubating=!!nestBed&&a.state==='incubating'&&!a.onPerch&&!a.carried&&!a.airborne;
+   seatPose(out,first,a,sim.land,displayBed,position,dimensions,incubating);
+  }
  }
  return out;
 }
@@ -3267,6 +3271,7 @@ export class CoastalFaunaView {
   this.sim.spectralWildlife=!!view.spectralOptics;
   this.sim.sketchWildlife=!!view.sketchWildlife;
   this.sim.joinAnimals=!!view.liveStudio;
+  this.sim.alignNests=!!view.islandShore;
   this.ellipsoids = [];
   this.hover = new WildlifeHover();
   this.maxDist = 68;
