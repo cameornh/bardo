@@ -1014,7 +1014,34 @@ const inventory=[
   "id": "ribbon-worm",
   "name": "Hunting ribbon worm",
   "latin": "Hoplonemertea",
-  "note": "A narrow, unsegmented hunter with a copper stripe. Small crustaceans support the local population. Look under Microhabitats in the transect menu."
+  "note": "A narrow, copper-striped hunter that follows nearby sand amphipods and strikes within reach. Look under Microhabitats in the transect menu."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "ghost-shrimp",
+  "name": "Burrowing ghost shrimp",
+  "latin": "Callichirus major",
+  "note": "Look for unequal claws and a translucent fan tail. Feeding on organic sand and irrigating burrows increases local oxygen demand. Look under Microhabitats in the transect menu."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "clam-worm",
+  "name": "Clam worm",
+  "latin": "Alitta succinea",
+  "note": "Paired paddles move in waves down a segmented red-brown body as this worm searches for food in the sediment. Look under Microhabitats in the transect menu."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "grass-isopod",
+  "name": "Grass flat isopod",
+  "latin": "Idoteidae",
+  "note": "A flattened, olive grazer with seven pairs of walking legs. It settles in seagrass and browses the film on the blades. Look under Microhabitats in the transect menu."
  },
  {
   "status": "Planned",
@@ -1461,17 +1488,6 @@ const inventory=[
   "kind": "Animals",
   "habitat": "Seagrass & seabed",
   "id": null,
-  "name": "Burrowing ghost shrimp",
-  "latin": "",
-  "note": "Track oxygenation and burial around tubes and burrows.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
   "name": "Burrowing mud shrimp",
   "latin": "",
   "note": "Track oxygenation and burial around tubes and burrows.",
@@ -1495,17 +1511,6 @@ const inventory=[
   "habitat": "Seagrass & seabed",
   "id": null,
   "name": "Lugworm",
-  "latin": "",
-  "note": "Track oxygenation and burial around tubes and burrows.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Clam worm",
   "latin": "",
   "note": "Track oxygenation and burial around tubes and burrows.",
   "item": 16,
@@ -1715,17 +1720,6 @@ const inventory=[
   "habitat": "Seagrass & seabed",
   "id": null,
   "name": "Longnose spider crab",
-  "latin": "",
-  "note": "Compare shelter and grazing before and after blade loss.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Grass flat isopod",
   "latin": "",
   "note": "Compare shelter and grazing before and after blade loss.",
   "item": 16,

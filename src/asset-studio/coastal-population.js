@@ -1,3 +1,5 @@
+import {canSettle} from './coastal-bed-animals.js';
+import {bedById} from './coastal-bed-stocks.js';
 import {shelterHopper} from './coastal-hoppers.js';
 import {cycleDuneBroods} from './coastal-dune-broods.js';
 import {isSeabird} from './coastal-seabirds.js';
@@ -80,12 +82,17 @@ export function rememberSector(sim, key) {
   if(a.guild==='sheepsheadMinnows')row.push(a.dryHours??0,a.color,a.accent,a.basinX,a.basinZ,!!a.brood);
   // The preceding species-specific fields occupy indices 0–22.
   if(a.handMemory?.until>sim.time)row[23]={...a.handMemory};
+  if(a.bedAnimal){
+   const {x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,releaseAlarm}=a;
+   row[24]={x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,
+    releaseAlarm:releaseAlarm?{...releaseAlarm}:undefined};
+  }
   rows.push(row);
  }
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
   [s.parent.speciesId,s.start,s.cycle,s.hatched,s.phase,s.remaining]);
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
- return {hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+ return {bedResidents:sim.smallBedWildlife||undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -179,13 +186,25 @@ export function openSector(sim,key,habitat,create,random) {
  sim.archive.delete(key);
  random.restore(saved.randomState);
  const elapsed=Math.max(0,sim.bioHours-saved.hour);
- sim.agents=sim.agents.filter(a=>a.sectorKey!==key);
+ // Pre-resident saves have no identities to restore for this cohort.
+ sim.agents=sim.agents.filter(a=>a.sectorKey!==key||(a.bedAnimal&&!saved.bedResidents));
  rec.nurseries=[];
  // Restore parents first. A year away invalidates last year's nesting window.
  const dependent=[];
  for (const row of saved.rows) {
   const [id,slot,age,maxAge,lifeStage,growth,energy,satiation,len,width,height,wingSpan,cycle,natalIndex,sizeScale,rank,sex,clawRight,color,accent,clawTip,floodHours,sheltered]=row;
   const sites=habitat.get(id);
+  // A migrant can outlive the meadow or settle on an unsurveyed shore.
+  // Restore the individual without making its destination a nursery.
+  if(row[24]&&sim.smallBedWildlife&&bedById.has(id)){
+   if(age+elapsed>=maxAge)continue;
+   const s=bedById.get(id);
+   const a=create({speciesId:id,commonName:s.name,scientific:s.scientific,guild:s.pool,bedAnimal:true,
+    skipNursery:true,slot,len,width,height,wingSpan,rank,age:age+elapsed,maxAge,lifeStage,growth,...row[24]},true);
+   Object.assign(a,{energy,satiation,sizeScale,...row[24]});
+   if(row[23]?.until>sim.time)a.handMemory={...row[23]};
+   continue;
+  }
   if(id==='hermit-crab' && (replace.has('hermitCrabs') || age+elapsed>=maxAge) && row[17])rec.vacantShells?.push(row[17]);
   if (!sites?.length || replace.has(sites[0].guild))continue;
   // The regional solver already settled mortality during the absence.
@@ -713,6 +732,13 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
  for(const [id,sites] of rec.habitat){
   if(!sites.length)continue;
   const guild=sites[0].guild;
+  if(sites[0].bedAnimal){
+   // Only fill vacancies from an extant local stock. Never retire a moved
+   // or handled individual just because this patch has fewer food cells.
+   if(!groups.get(id)?.length&&rec.create&&canSettle(bedById.get(id),sim.ecology,key,sites[0])
+      &&rec.random()<-Math.expm1(-hours/18))rec.create({...sites[0],vacant:false,age:0},true);
+   continue;
+  }
   if(skipColonies && finiteColony(guild))continue;
   const fiddler=guild==='fiddlerCrabs',hermit=guild==='hermitCrabs';
   const swimming=guild==='swimmingCrabs',species=swimming?id:guild;

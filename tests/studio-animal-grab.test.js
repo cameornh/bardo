@@ -1,3 +1,6 @@
+import {inventory} from '../tools/asset-studio/field-inventory.mjs';
+import {bedById} from '../src/asset-studio/coastal-bed-stocks.js';
+import {sketchById} from '../src/asset-studio/sketch-fauna/residents.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Vector3} from 'three';
@@ -46,6 +49,15 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  }
  for(const a of sim.agents)forms.set(a.speciesId,{a});
  for(const {id} of REGIONAL_FAUNA)assert.ok(forms.has(id),id);
+ // New guide entries must participate in this pickup/release exercise or
+ // the corresponding per-species tests in sketch-fauna or bed-residents.
+ // Fixed inventory of older substrate and microscopic systems only.
+ const olderSystems=new Set(['sea-sponge','pore-sponge','sea-whip','pen-shell','live-sand-dollar',
+  'spionid','zooplankton','swale-larvae','live-sea-star']);
+ for(const {kind,status,id} of inventory){
+  if(kind!=='Animals'||status!=='Beach'||olderSystems.has(id))continue;
+  assert.ok(forms.has(id)||sketchById.has(id)||bedById.has(id),id+' needs a resident and live hand coverage');
+ }
  const p=new Vector3(1,1,1),goal=new Vector3(3,4,-2);
  const world=new CoastalFaunaSim(2187),fauna=view(world);
  world.land={height:()=>0,climate:land.climate};

@@ -679,9 +679,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    if(key==='swash'&&view.islandShore)vp=view.islandShore.pose(land,sea.seaLevel);
    if(['strandlines','lagoon','inlet','overwash'].includes(key))vp=land?.regionalView(key);
    const sketch=view.sketchWildlife&&sketchById.has(key);
-   if(views&&(sketch||['minnows','gnats','drifters','squid','beetle','coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key))){
+   const micro=live&&microLife.find(s=>s.id===key);
+   if(views&&(sketch||micro?.animal||['minnows','gnats','drifters','squid','beetle','coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key))){
     const {sim,groundContact}=view.garden.fauna;
-    if(sketch){
+    if(sketch||micro?.animal){
      const {x,z}=view.camera.position;
      if(sim.streamKey(x,z,land)!==sim._lastStreamKey){
       sim.beforeWorldEdit?.('survey');
@@ -698,8 +699,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     if(vp?.shellForm!=null)nextShellForm=(vp.shellForm+1)%4;
     if(!vp)return notice(key==='squid'?briefSquidSurvey(view.garden.ecology):'None active nearby under current conditions.');
    }
-   const micro=live&&microLife.find(s=>s.id===key);
-   if(micro&&views){
+   if(micro&&!micro.animal&&views){
     const {fauna,ecology,reeds}=view.garden;
     vp=sampleView(micro,land,ecology,views,view.activePhysics,view.sand,fauna.sim.time,sea.seaLevel);
     if(!vp)return notice('No occupied sample found in this stretch of water.');

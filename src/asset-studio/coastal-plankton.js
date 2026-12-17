@@ -83,7 +83,10 @@ export function advancePlankton(eco,h,f,washedOut,biodeposits=0){
   const ingestion=Math.min(.35*s,h*.85*temp*worms*s/(.34+s)*aerobic/(1+.24*Math.max(0,worms-1.8)));
   const tissue=.36*ingestion;
   const mortality=h*(.046+.11*worms/(1+worms)+.24*(1-aerobic))*worms;
-  const decay=Math.min(.8*s,h*.65*temp*m*s/(.5+s)*aerobic*(1+.65*worms/(.6+worms)));
+  // Irrigated burrows increase the sediment exposed to aerobic breakdown.
+  // Recycling below charges the resulting oxygen demand to the same water.
+  const burrows=extended?Math.max(0,row[17]-.02):0;
+  const decay=Math.min(.8*s,(1+.14*burrows/(.06+burrows))*h*.65*temp*m*s/(.5+s)*aerobic*(1+.65*worms/(.6+worms)));
   const turnover=h*.18*temp*m;
 
   // Leachate and sloppy feeding supply dissolved material. Route bacterial

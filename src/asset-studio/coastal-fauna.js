@@ -1,3 +1,5 @@
+import {drawSmallBed} from './coastal-small-bed.js';
+import {seedBedAnimals,moveBedResident,recycleBedAnimal} from './coastal-bed-animals.js';
 import {drawCoastalFish,fishProfiles} from './fish-form.js';
 import {fishGLSL,fishUniforms} from './fish-skin.js';
 import {beachBirds,drawBeachBird} from './beach-birds.js';
@@ -898,8 +900,9 @@ export class CoastalFaunaSim {
   this._lastStreamKey = '';
  }
 
- spawn(land) {
+ spawn(land,ecology=this.ecology) {
   this.resetPopulation(land);
+  if(this.smallBedWildlife)this.ecology=ecology;
   for (let s = -ACTIVE_SECTOR_RADIUS; s <= ACTIVE_SECTOR_RADIUS; s++) {
    this.spawnSector(s, land, 'gulf');
   }
@@ -935,6 +938,11 @@ export class CoastalFaunaSim {
     if (this.spawnSector(s, land, 'bay')) changed = true;
    }
   }
+
+  // A distant hand release may be followed by a stream update before the
+  // next decision. Transfer the resident before archiving its old sector.
+  if(this.smallBedWildlife)for(const a of this.agents)if(a.bedAnimal)
+   moveBedResident(a,this,Math.floor(alongFromWorld(a.x,a.z)/FAUNA_SECTOR_M),land);
 
   // Evict distant sectors cleanly while preserving all user-placed assets
   const keepEvictRad = ACTIVE_SECTOR_RADIUS + 1;
@@ -1132,6 +1140,8 @@ export class CoastalFaunaSim {
    if(land.barrierRunup)barrierResidents(land,worldAtShore,band,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+7229)),pushAgent);
    if(this.sketchWildlife)seedSketches(land,worldAtShore,aMid,sectorIdx,
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,band==='bay'?23843:23741)),pushAgent,band==='bay');
+   if(this.smallBedWildlife)seedBedAnimals(land,this.sectorRecords.get(secKey),
+    makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+28797)),pushAgent,this.ecology,secKey);
    this.sectorRecords.get(secKey).creation={traits:rng.cursor,sex:crabSex.cursor,exchange:exchangeRng.cursor,seaLevel,editedBed:!!land._sandTerrainRef};
    openSector(this,secKey,habitat,pushAgent,exchangeRng);
   };
@@ -1170,6 +1180,7 @@ export class CoastalFaunaSim {
     spec.slot=sites.length;
     sites.push(spec);
    }
+   if(spec.bedAnimal&&spec.vacant)return;
    return create(spec,returning);
   };
 
@@ -1870,7 +1881,7 @@ export class CoastalFaunaSim {
     activeLand = this._proxyLand;
    }
    this.land = activeLand;
-   if (!this.agents.length && !this.loadedSectors.size && !this.archive.size && !this.carcasses.length && !this.time) this.spawn(activeLand);
+   if (!this.agents.length && !this.loadedSectors.size && !this.archive.size && !this.carcasses.length && !this.time) this.spawn(activeLand,ecology);
    const dt = clamp(dtSec || 0, 0, 0.08);
    this.ecology=ecology;
    this.swaleLevel=sea?.seaLevel;
@@ -1916,6 +1927,7 @@ export class CoastalFaunaSim {
    // Zero-allocation sector-bucketed spatial lists for O(1) per-agent neighbor lookups across 240+ m coastlines
    const kinds = ['drifters','forageFish','hoppers', 'moleCrabs', 'ghostCrabs', 'fiddlers', 'swimmingCrabs', 'scallops', 'birds', 'raysAndSharks', 'predatorsSea', 'fishSurface', 'shrimp', 'snails', 'dunePrey', 'dunePredators'];
    if(this.sketchWildlife)kinds.push('sketchPrey');
+   if(this.smallBedWildlife)kinds.push('bedPrey');
    if (!this._buckets) {
     this._buckets = {};
     this._flat = {};
@@ -1990,10 +2002,11 @@ export class CoastalFaunaSim {
    for (let i = 0; i < this.agents.length; i++) {
     const a = this.agents[i];
     if (a.alive === false) continue;
+    const feedingIndex=Math.floor(alongFromWorld(a.x,a.z)/FAUNA_SECTOR_M);
+    if(a.bedAnimal)moveBedResident(a,this,feedingIndex,activeLand);
     const sk = a.sectorKey || `${a.band || 'gulf'}:${a.sectorIdx || 0}`;
     if (!a.sectorKey) a.sectorKey = sk;
     // Establish prey locations before any animal gets its turn to hunt.
-    const feedingIndex=Math.floor(alongFromWorld(a.x,a.z)/FAUNA_SECTOR_M);
     a.foodSector=feedingIndex===a.sectorIdx?sk:(a.band||'gulf')+':'+feedingIndex;
     countBedGrazer(bedCounts,a);
     if(a.guild==='pinfish'||a.guild==='seagrassShrimp'||a.guild==='swimmingCrabs'||a.guild==='bayScallops'){
@@ -2028,6 +2041,7 @@ export class CoastalFaunaSim {
     a.activity = guildActivity.get(a.guild) ?? 1.0;
     if (!a.emerged) continue;
     const sp = a.speciesId;
+    if(a.bedAnimal&&sp==='sand-amphipod')pushBucket('bedPrey',sk,a);
     if(this.sketchWildlife&&sketchById.has(sp))pushBucket('sketchPrey',sk,a);
     if (sp === 'beach-hopper') { pushBucket('hoppers', sk, a); pushBucket('dunePrey', sk, a); }
     else if (sp === 'mole-crab') pushBucket('moleCrabs', sk, a);
@@ -2247,6 +2261,7 @@ export class CoastalFaunaSim {
      return !!ch;
     },
     onDeath: (dead, cause) => {
+     if(dead.bedAnimal)return recycleBedAnimal(ecology,dead);
      const bedAtDead = activeLand.height(dead.x, dead.z);
      const terrestrial = bedAtDead >= seaLevel - 0.02;
      const sector=dead.foodSector??dead.sectorKey;
@@ -2317,7 +2332,7 @@ export class CoastalFaunaSim {
       a.wingPractice=(a.wingPractice||0)*Math.exp(-4*dt);
       a.begPose=(a.begPose||0)*Math.exp(-6*dt);
      }
-     if(!directForagers.has(a.speciesId)&&!sketchById.has(a.speciesId))a.foodSupply=foodSupply(ecology,a.guild,a.speciesId,a.foodSector,a.bedCanopy);
+     if(!a.bedAnimal&&!directForagers.has(a.speciesId)&&!sketchById.has(a.speciesId))a.foodSupply=foodSupply(ecology,a.guild,a.speciesId,a.foodSector,a.bedCanopy);
      updateAgentAI(a,dt,ctx,false);
     }
    }
@@ -2686,8 +2701,12 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const size=Math.max(.01,dimensions.len||0,dimensions.width||0,dimensions.wingSpan||0,dimensions.height||0);
   const sourceDistance=focalPixels?dist*150/(focalPixels*size):dist/detailDistance;
   if(rawA.fishSpine)resolveFishSpine(rawA.fishSpine);
-  drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact,dimensions,calls);
-  if(sim.joinAnimals&&sourceDistance<3.8&&!out[first]?.coquina&&!out[first]?.fish&&!out[first]?.terrapin&&!out[first]?.bird)connectPose(out,first,dimensions.len);
+  if(a.bedAnimal){
+   const pixels=cameraPos?dimensions.len*(focalPixels||600)/Math.max(.02,dist):200;
+   if(pixels<.65)continue;
+   drawSmallBed(a,displayBed,pixels,out,pushEllipsoid,vis*fade);
+  }else drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact,dimensions,calls);
+  if(!a.bedAnimal&&sim.joinAnimals&&sourceDistance<3.8&&!out[first]?.coquina&&!out[first]?.fish&&!out[first]?.terrapin&&!out[first]?.bird)connectPose(out,first,dimensions.len);
   let position=a;
   if(interpolate){
    const x=(rawA.prevSimX-a.x)*lag,y=(rawA.prevSimY-a.y)*lag,z=(rawA.prevSimZ-a.z)*lag;
@@ -2697,7 +2716,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    position={x:a.x+x,y:a.y+y,z:a.z+z};
   }
   record?.(rawA,first,out.length);
-  if(groundContact?.land){
+  if(!a.bedAnimal&&groundContact?.land){
    const incubating=!!nestBed&&a.state==='incubating'&&!a.onPerch&&!a.carried&&!a.airborne;
    seatPose(out,first,a,sim.land,displayBed,position,dimensions,incubating);
   }
@@ -3297,6 +3316,7 @@ export class CoastalFaunaView {
   this.view = view;
   this.sim = new CoastalFaunaSim(2187);
   this.sim.spectralWildlife=!!view.spectralOptics;
+  this.sim.smallBedWildlife=!!view.islandShore;
   this.sim.sketchWildlife=!!view.sketchWildlife;
   this.sim.joinAnimals=!!view.liveStudio;
   this.sim.alignNests=!!view.islandShore;
@@ -3792,7 +3812,7 @@ export class CoastalFaunaView {
  }
 
  configure(land) {
-  this.sim.spawn(land);
+  this.sim.spawn(land,this.view?.garden?.ecology);
  }
 
  syncPlaced(library, land) {
@@ -4056,6 +4076,10 @@ export class CoastalFaunaView {
   for(const {animal} of this.hand??[]){
    if(pickup&&animal.alive!==false&&animal.releaseAlarm)rememberHand(animal,this.sim.time??0);
    animal.carried=false;animal.forageX=animal.x;animal.forageZ=animal.z;
+   if(animal.bedAnimal&&this.sim.land){
+    animal.falling=true;
+    moveBedResident(animal,this.sim,Math.floor(alongFromWorld(animal.x,animal.z)/FAUNA_SECTOR_M),this.sim.land);
+   }
    if(animal.kind&&this.sim.land)animal.bed=this.sim.land.height(animal.x,animal.z);
   }
   if(this.sim.handSectors){this.sim.handSectors=null;this.sim._lastStreamKey=null;}

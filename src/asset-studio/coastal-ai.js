@@ -1,3 +1,4 @@
+import {stepBedAnimal} from './coastal-bed-animals.js';
 import {sketchById} from './sketch-fauna/residents.js';
 import {stepSketch} from './sketch-fauna/behavior.js';
 import {stepEscape} from './island-shore/release-response.js';
@@ -1069,7 +1070,7 @@ function stepPhysiology(a, dt, ctx, isPlaced, exposure) {
    a.sizeScale = 1.0;
   }
  }
- if (!isPlaced && !isDuneHunter(a.guild) && !hunterProfiles[a.speciesId] && a.guild!=='pinfish' && a.guild!=='marshPeriwinkles' && a.guild!=='hermitCrabs' && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
+ if (!isPlaced && !a.bedAnimal && !isDuneHunter(a.guild) && !hunterProfiles[a.speciesId] && a.guild!=='pinfish' && a.guild!=='marshPeriwinkles' && a.guild!=='hermitCrabs' && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
   a.reproEnergy = (a.reproEnergy || 0) + dt * 0.065;
   if (a.reproEnergy >= 1.0 && ctx.onBirth) {
    a.reproEnergy = 0;
@@ -3953,6 +3954,7 @@ function runAgentAI(a, dt, ctx, isPlaced) {
  stepPhysiology(a, dt, ctx, isPlaced, localW.exp);
  if (a.alive === false) return;
 
+ if(a.bedAnimal){stepBedAnimal(a,dt,ctx);return;}
  if(a.releaseAlarm){stepEscape(a,dt,ctx);return;}
  if(sketchById.has(sp)){stepSketch(a,dt,ctx,isPlaced,consumePrey);return;}
  if(barrierTraits[sp]){stepBarrierResident(a,dt,ctx,isPlaced,consumePrey);return;}

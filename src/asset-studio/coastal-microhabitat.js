@@ -1,6 +1,4 @@
 // Representative forms for existing, local stocks. Samples are read-only. A site belongs to a world cell even when no viewer is there.
-import {bedPatch} from './coastal-props.js';
-import {benthicHabitat} from './coastal-benthos.js';
 import {smallBed} from './coastal-bed-stocks.js';
 import {Vector3} from 'three';
 import {FAUNA_SECTOR_M} from './coastal-food.js';
@@ -44,24 +42,15 @@ export function waterSites(land,eco,eye,time,visit,only,level=land.climate.seaLe
   const y=land.height(x,z),depth=level-y;
   if(depth<.055||depth>5)continue;
   const key=sector(x,z,bay);
-  // At most one extra colony or small animal per marine cell. Use the
-  // opposite half of the cell from the original sediment sample. Selecting
-  // a transect only filters this same distribution.
+  // Preserve film sites from the original five-way survey. Mobile animals
+  // are owned and rendered exclusively by the wildlife simulation.
   if(!swale&&eco.resources?.bedDiatoms!==undefined){
-   const a=seed+311,s=smallBed[Math.floor(hash(a)*smallBed.length)];
-   if(!only||s===only){
+   const a=seed+311,s=smallBed[0];
+   if(hash(a)<.2&&(!only||s===only)){
     const px=x+(x<(i+.5)*cell ? .39 : -.39)*cell;
     const pz=z+(z<(j+.5)*cell ? .38 : -.38)*cell;
     const py=land.height(px,pz),k=sector(px,pz,bay);
-    let amount=cover(eco,s,k);
-    if(s.pool==='grassCeriths'){
-     const wx=px+land.x,wz=pz+land.z;
-     const slope=Math.hypot(land.height(px+.12,pz)-py,land.height(px,pz+.12)-py)/.12;
-     const habitat=benthicHabitat(level-py,shore,slope,bedPatch(wx,wz));
-     const leaves=Math.max(0,eco.canopyAt(k,py,along(wx,wz))-.15);
-     amount*=leaves/(.075+leaves)*Math.min(1,2.6*habitat.cover);
-    }
-    if(s.pool==='bedDiatoms')amount*=Math.exp(-.23*(level-py));
+    const amount=cover(eco,s,k)*Math.exp(-.23*(level-py));
     if(level-py>.055&&level-py<5&&hash(a+1)<amount&&(only||Math.abs(py-eye.y)<.48)){
      visit({s,key:k,id:s.id+'/'+i+'/'+j,x:px,y:py,z:pz,amount,phase:6.283*hash(a+2),seed:a,
       yaw:6.283*hash(a+3),size:s.span*(.86+.25*hash(a+4))});
@@ -98,14 +87,11 @@ export function sampleView(s,land,eco,views,physics,wind,time,level=land.climate
  if(!best)return null;
  const target=new Vector3(best.x,best.y,best.z);
  const dir=s.bed?new Vector3(0,.95,.312):new Vector3(0,.11,.994);
- if(s.pool==='grassCeriths'||s.pool==='sandAmphipods'){
-  dir.set(Math.sin(best.yaw),s.pool==='grassCeriths'?.76:1.65,-Math.cos(best.yaw)).normalize();
- }
  const position=target.clone().addScaledVector(dir,s.bed?.074:.049);
  if(s.bed){
   const bed=new CoastalGroundContact();
   bed.update(land,position,wind,physics?.sandTerrain);
-  const h=s.pool==='grassCeriths'?.17:s.pool==='sandAmphipods'?.105:s.pool==='bedDiatoms'?.003:.055;
+  const h=s.pool==='bedDiatoms'?.003:.055;
   const surface=bed.height(best.x,best.z);
   if(smallBed.includes(s)&&surface>level-.065)return null;
   position.y+=surface+h*best.size-target.y;

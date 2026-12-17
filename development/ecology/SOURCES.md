@@ -221,3 +221,7 @@ The cordgrass patches reuse the periwinkle farming study by [Silliman and Newell
 - [MarLIN, Amphipholis squamata](https://www.marlin.ac.uk/species/detail/2071) describes the small disc, scaled plates, arm spines and sheltered habitats.
 - [SeaLifeBase, dwarf brittle star](https://sealifebase.org/FieldGuide/FieldGuideSummary.php?GenusName=Amphipholis&SpeciesName=squamata&print=&sps=) describes surface deposit feeding.
 - [McDermott, observations on feeding by estuarine hoplonemerteans](https://www.vliz.be/imisdocs/publications/391438.pdf) documents small crustacean prey. The particular amphipod pairing and encounter rates remain provisional.
+- [US Fish and Wildlife Service, burrowing shrimp in Gulf shoreline habitats](https://www.fws.gov/doiddata/dwh-ar-documents/907/DWH-AR0259276.pdf#page=110) describes beach ghost shrimp, sediment reworking and oxygenated burrow walls. The strength of the simulated decay response is provisional.
+- [Texas A&M at Galveston, common clam worm](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Alitta+succinea) informs the estuarine habitat and sediment association of *Alitta succinea*.
+- [Barry and colleagues, seagrass-associated macroinvertebrates on Florida’s Gulf Coast](https://repository.library.noaa.gov/view/noaa/62286/noaa_62286_DS1.pdf#page=17) informs grazing on blade films by grass flat isopods.
+- [Boström and Mattila, habitat choice by isopod grazers](https://pubmed.ncbi.nlm.nih.gov/28308048/) compares food and shelter in seagrass habitats including the Gulf of Mexico.

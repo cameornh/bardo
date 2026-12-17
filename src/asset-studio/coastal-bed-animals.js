@@ -1,0 +1,153 @@
+import {bedAnimals,bedById} from './coastal-bed-stocks.js';
+import {changeFood,FAUNA_SECTOR_M} from './coastal-food.js';
+import {advanceAlarm} from './island-shore/release-response.js';
+
+const {hypot,cos,sin,atan2,min,max}=Math;
+const tau=2*Math.PI;
+
+// Reuse the sector's surveyed bottom. Keep mobile settlers out of the
+// camera's microscopic sample grid, including when looking through a lens.
+export function seedBedAnimals(land,rec,random,create,ecology,key){
+ const level=land.climate?.seaLevelOffset??0;
+ const sand=rec.seagrass.filter(p=>level-p.bed>.16&&level-p.bed<4.8);
+ const blades=sand.filter(p=>p.patch>=.36);
+ let amphipod;
+ for(const s of bedAnimals){
+  const plots=s.meadow?blades:sand;
+  if(!plots.length)continue;
+  const site=plots[Math.floor(random()*plots.length)];
+  // Some patches have a hunter near an amphipod. Keep separate refuges
+  // elsewhere so the starting population is not one guaranteed meal.
+  const pair=s.food==='sandAmphipods'&&rec.sectorIdx%3===0&&amphipod;
+  const angle=tau*random(),offset=pair?.085:.09+.34*random();
+  const x=(pair||site).x+offset*cos(angle),z=(pair||site).z+offset*sin(angle);
+  const bed=land.height(x,z);
+  if(bed>level-.09)continue;
+  const len=s.span*(.86+.26*random()),height=len*s.height;
+  const spec={speciesId:s.id,commonName:s.name,scientific:s.scientific,guild:s.pool,
+   bedAnimal:true,skipNursery:true,lifeStage:'adult',rank:0,len,width:len*s.width,height,wingSpan:0,
+   x,y:bed+.5*height,z,homeX:x,homeZ:z,homeAlong:(pair||site).homeAlong??site.a,bedY:bed,
+   gait:tau*random(),state:'foraging',stateLabel:s.form};
+  if(s.pool==='sandAmphipods')amphipod=spec;
+  spec.vacant=!canSettle(s,ecology,key,site);
+  create(spec);
+ }
+}
+
+export function canSettle(s,e,key,site){
+ return (e?.foodAt?.(s.pool,key)??1)>.02001 &&
+  (e?.foodAt?.('marineOxygen',key)??1)>.075 &&
+  (!s.meadow||(e?.canopyAt?.(key,site?.bed??site?.bedY,site?.a??site?.homeAlong)??1)>.15);
+}
+
+// Small, explicit bites move tissue between the same finite pools as the
+// background consumers. The next regional step sees only the remainder.
+function transfer(e,key,source,target,want,efficiency){
+ const eaten=-changeFood(e,source,key,-want);
+ if(!(eaten>0))return 0;
+ const kept=changeFood(e,target,key,eaten*efficiency);
+ const residue=changeFood(e,'sedimentFood',key,eaten-kept);
+ if(kept+residue<eaten)changeFood(e,source,key,eaten-kept-residue);
+ return kept+residue;
+}
+export function recycleBedAnimal(e,a){
+ if(e?.marineBudget)transfer(e,a.foodSector??a.sectorKey,a.guild,'sedimentFood',mealMass(a),1);
+}
+const mealMass=a=>1e-7+min(3e-6,a.len*a.width*a.height*.065);
+function feed(a,s,ctx,prey){
+ const e=ctx.ecology,key=a.foodSector??a.sectorKey;
+ if(!e?.marineBudget)return;
+ if(prey&&hypot(a.x-prey.x,a.z-prey.z)>.52*a.len)return;
+ const bite=mealMass(prey||a);
+ const intake=transfer(e,prey?.foodSector??key,s.food,s.pool,bite,s.yield);
+ a.feedTimer=2.3+1.1*cos(a.phase+a.gait);
+ if(!intake)return;
+ e.marineBudget[s.flux]+=intake;
+ if(prey){
+  prey.alive=false;prey.visibility=0;prey.deathCause='predation';
+ }
+ a.satiation=min(1,a.satiation+.22*intake/bite);
+ a.state='feeding';a.stateLabel=s.form;
+}
+
+export function stepBedAnimal(a,dt,ctx){
+ if(!(dt>0))return;
+ const s=bedById.get(a.speciesId),{land,time,seaLevel,ecology}=ctx;
+ const floor=land.height(a.x,a.z),clearance=.5*a.height*a.sizeScale;
+ const water=ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??seaLevel;
+ a.ashore=water<floor+clearance;
+ const alarm=a.releaseAlarm;
+ if(!alarm)a.fear=max(0,a.fear-dt*.45);
+ if(a.y>floor+clearance+.0003){
+  // A hand can release a bottom dweller metres above its substrate.
+  const wet=a.y<water;
+  a.vy=max(wet?-.13:-9,a.vy-dt*(wet?1.1:9.81));
+  a.y=max(floor+clearance,a.y+dt*a.vy);
+  a.falling=a.y>floor+clearance;
+  a.state=a.stateLabel=wet?'sinking':'falling';
+  return;
+ }
+ // Even a long descent leaves a short escape response on landing.
+ if(alarm)advanceAlarm(a,dt);
+ a.falling=false;a.vy=0;
+ const sense=ctx.stimuli?.senseThreat(a,null,seaLevel);
+ const startled=alarm||(sense?.threat??0)>.24;
+ let heading=a.yaw,prey;
+ if(startled){
+  heading=alarm?atan2(alarm.z,alarm.x):atan2(a.z-sense.threatZ,a.x-sense.threatX);
+  a.fear=1;
+ }else if(s.food==='sandAmphipods'&&a.satiation<.72){
+  let range=.19;
+  for(const p of ctx.nearList?.('bedPrey',a)??[]){
+   if(p.carried||p.alive===false||p.falling)continue;
+   const d=hypot(p.x-a.x,p.z-a.z,p.y-a.y);
+   if(d<range){prey=p;range=d;}
+  }
+  if(prey)heading=atan2(prey.z-a.z,prey.x-a.x);
+ }
+ // Persistent turns and a phased gait on the simulation clock. Probe
+ // downhill on exposure instead of steering back to the spawn point.
+ a.stateTimer-=dt;
+ if(a.stateTimer<=0){
+  const wave=sin(a.phase*7+time*.74);
+  a.stateTimer=2.1+1.55*wave;
+  a.bearing=a.yaw+1.4*sin(time*1.31+5*a.phase);
+  if(a.ashore||land.height(a.x+.09*cos(a.bearing),a.z+.09*sin(a.bearing))>water-.02){
+   let best=Infinity;
+   for(let j=0;j<8;j++){
+    const h=a.yaw+j*tau/8,y=land.height(a.x+.17*cos(h),a.z+.17*sin(h));
+    if(y<best){best=y;a.bearing=h;}
+   }
+  }
+ }
+ if(!prey&&!startled)heading=(a.bearing??a.yaw)+.22*sin(time*2+a.phase);
+ const delta=atan2(sin(heading-a.yaw),cos(heading-a.yaw));
+ a.yaw+=max(-dt*5,min(dt*5,delta));
+ const pulse=.5+.5*sin(time*2.7+a.phase);
+ const burst=s.pool==='sandAmphipods'||s.pool==='grassIsopods';
+ const pace=startled?3.6:prey?2.4:burst?.13+2.6*pulse**4:.45+.55*pulse;
+ const speed=s.speed*pace*(a.ashore?.24:1)*(a.feedTimer>1.4&&!startled?.14:1);
+ a.gait+=dt*(.65+speed/a.len*6);
+ a.vx=speed*cos(a.yaw);a.vz=speed*sin(a.yaw);
+ a.x+=a.vx*dt;a.z+=a.vz*dt;
+ a.bedY=land.height(a.x,a.z);
+ a.y=a.bedY+clearance;
+ a.state=a.stateLabel=startled?'escaping':a.ashore?'seeking water':prey?'tracking prey':'foraging';
+ if(!startled&&!a.ashore&&a.feedTimer<=0&&a.satiation<=.72){
+  const canopy=!s.meadow||(ecology?.canopyAt?.(a.foodSector,a.bedY,ctx.alongWorldFn(land,a.x,a.z))??1)>.15;
+  if(canopy&&(ecology?.foodAt?.('marineOxygen',a.foodSector)??1)>.075)feed(a,s,ctx,prey);
+ }
+ if(a.ashore)a.energy=max(0,a.energy-dt*.002);
+}
+
+// Move ownership with a crossing animal. Unloaded neighbours are never
+// created from a decision tick. A held animal retains its hand-sector pin.
+export function moveBedResident(a,sim,index,land){
+ if(a.carried)return;
+ const band=land.shoreDistance(a.x,a.z)>225?'bay':'gulf';
+ if(a.sectorIdx===index&&a.band===band)return;
+ const key=band+':'+index;
+ if(!sim.sectorRecords.has(key))return;
+ a.sectorIdx=index;a.band=band;a.sectorKey=key;
+ a.homeAlong=(index+.5)*FAUNA_SECTOR_M;
+}

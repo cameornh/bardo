@@ -1,3 +1,4 @@
+import {bedById} from './coastal-bed-stocks.js';
 import {faunaContact} from './island-shore/support.js';
 import {sketchById} from './sketch-fauna/residents.js';
 import {barrierTraits} from './barrier-residents.js';
@@ -83,7 +84,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
  let subject,best=Infinity,formRank=Infinity;
  for(const a of candidates){
   if(drifter?!['moon-jelly','sea-nettle','portuguese-man-o-war'].includes(a.speciesId):
-   a.speciesId!==(barrier||sketch||key==='coquina-clam'?key:gnat?'sand-gnat':beetle?'tiger-beetle':squid?'brief-squid':'killifish'))continue;
+   a.speciesId!==(barrier||sketch||bedById.has(key)||key==='coquina-clam'?key:gnat?'sand-gnat':beetle?'tiger-beetle':squid?'brief-squid':'killifish'))continue;
   if(a.alive===false||a.emerged===false||(a.visibility??1)*(a.presence??1)<.15)continue;
   if(squid && (!(a.presence>0) || cohort && a.visit!==cohort.visits || a.consumedVisit && a.consumedVisit===a.visit))continue;
   if(key==='coquina-clam'&&(a.carried||a.burrowDepth>.0065))continue;
@@ -99,6 +100,17 @@ export function smallWildlifeSeat(sim,land,key,subject,displayBed){
  const beetle=key==='beetle',squid=key==='squid',drifter=key==='drifters',gnat=key==='gnats';
  const {x,y,z,yaw,size}=subject;
  const sketch=sketchById.get(key);
+ if(subject.bedAnimal){
+  const L=subject.len*subject.sizeScale;
+  const side=key==='grass-cerith'?.77:key==='sand-amphipod'?.52:.34;
+  const d=Math.max(.067,L*1.32);
+  const ex=x+d*side*Math.sin(yaw),ez=z-d*side*Math.cos(yaw);
+  const grid=new CoastalGroundContact();
+  grid.update(displayBed?.land??land,{x:ex,z:ez},displayBed?.wind,displayBed?.edits);
+  const cy=subject.carried||subject.falling?y:grid.height(x,z)+.5*subject.height*subject.sizeScale;
+  const eye=Math.max(cy+d*Math.sqrt(1-side*side),grid.height(ex,ez)+.034);
+  return {sample:true,target:[x,cy,z],position:[ex,eye,ez]};
+ }
  if(key==='coquina-clam'){
   const L=subject.len*(subject.sizeScale??1);
   const d=Math.max(.026,L*1.52),az=yaw+Math.PI*.5;

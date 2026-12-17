@@ -124,7 +124,10 @@ const bedNotes={
  sandAmphipods:'Broad hind limbs paddle in the sand. These amphipods filter suspended phytoplankton and are prey for ribbon worms.',
  grassCeriths:'Look for a pointed, ribbed shell beside seagrass. These small grazers remove algae growing on the blades.',
  brittleStars:'Five jointed arms curl over the sand. The population eats organic particles and grazes the diatom film.',
- ribbonWorms:'A narrow, unsegmented hunter with a copper stripe. Small crustaceans support the local population.'
+ ribbonWorms:'A narrow, copper-striped hunter that follows nearby sand amphipods and strikes within reach.',
+ ghostShrimp:'Look for unequal claws and a translucent fan tail. Feeding on organic sand and irrigating burrows increases local oxygen demand.',
+ clamWorms:'Paired paddles move in waves down a segmented red-brown body as this worm searches for food in the sediment.',
+ grassIsopods:'A flattened, olive grazer with seven pairs of walking legs. It settles in seagrass and browses the film on the blades.'
 };
 for(const s of smallBed)add(s.aggregate?'Aggregate':'Beach',s.aggregate?'Plants & algae':'Animals',
  'Seagrass & seabed',s.id,s.name,s.scientific,bedNotes[s.pool]+' Look under Microhabitats in the transect menu.');

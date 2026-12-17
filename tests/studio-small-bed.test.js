@@ -28,6 +28,11 @@ test('light, food, oxygen and prey limit distinct transfers without same-step re
  close(trial({},0).marineBudget.diatomGrowth);
  close(trial({marineNutrients:.02}).marineBudget.diatomGrowth);
  close(trial({epiphytes:.02}).marineBudget.cerithGrazing);
+ close(trial({epiphytes:.02}).marineBudget.isopodBrowsing);
+ const barren=trial({sedimentFood:.02}).marineBudget;
+ close(barren.shrimpSorting);close(barren.clamProbing);
+ const noBurrows=trial({ghostShrimp:.02}).marineBudget;
+ assert.ok(b.decomposition>noBurrows.decomposition&&b.oxygenUse>noBurrows.oxygenUse);
  close(trial({phytoplankton:.02}).marineBudget.amphipodFeeding);
  close(trial({sandAmphipods:.02}).marineBudget.wormPredation);
  close(trial({bedDiatoms:.02,sedimentFood:.02}).marineBudget.starGathering);
@@ -35,8 +40,8 @@ test('light, food, oxygen and prey limit distinct transfers without same-step re
  for(const k in bedFluxes)if(k!=='diatomGrowth')close(hypoxic[k]);
  const safe=trial({ribbonWorms:.02});
  close(safe.resources.sandAmphipods-fed.resources.sandAmphipods,b.wormPredation);
- const ungrazed=trial({grassCeriths:.02});
- close(ungrazed.resources.epiphytes-fed.resources.epiphytes,b.cerithGrazing);
+ const ungrazed=trial({grassCeriths:.02,grassIsopods:.02});
+ close(ungrazed.resources.epiphytes-fed.resources.epiphytes,b.cerithGrazing+b.isopodBrowsing);
 });
 
 test('a local prey pulse feeds local hunters and survives a round trip without new biomass',()=>{
@@ -68,7 +73,7 @@ test('the pre-expansion save funds newcomers from older pools and legacy scenes 
  close(copy.marineBalance());
 });
 
-test('all five populations persist through startup and a month of day and night',t=>{
+test('all eight populations persist through startup and a month of day and night',t=>{
  const e=live();e.reset(2187,land.climate);
  let peak=0;
  for(let day=0;day<30;day++){
@@ -80,10 +85,10 @@ test('all five populations persist through startup and a month of day and night'
  close(peak);
 });
 
-test('every new transect resolves the same occupied, rendered site across LOD and camera moves',()=>{
+test('the diatom transect resolves the same occupied, rendered site across LOD and camera moves',()=>{
  const e=live();e.reset(2187,land.climate);
  const prior=save(e);
- for(const s of smallBed){
+ for(const s of smallBed.filter(s=>s.aggregate)){
   assert.equal(inventory.find(r=>r.id===s.id).status,s.aggregate?'Aggregate':'Beach');
   const v=sampleView(s,land,e,views,null,null,0);
   assert.ok(v,s.id);
@@ -109,6 +114,5 @@ test('every new transect resolves the same occupied, rendered site across LOD an
   e.resources[s.pool]=.02;
   assert.equal(sampleView(s,land,e,views,null,null,0),null);
  }
- const bare=live();bare.cycles.seagrassHealth=.15;
- assert.equal(sampleView(smallBed.find(s=>s.pool==='grassCeriths'),land,bare,views,null,null,0),null);
+
 });

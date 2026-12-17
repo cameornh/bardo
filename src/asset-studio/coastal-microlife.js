@@ -1,4 +1,3 @@
-import {drawSmallBed} from './coastal-small-bed.js';
 import {Frustum,Matrix4,Sphere,Vector3} from 'three';
 import {drawAggregates} from './coastal-aggregates.js';
 import {waterSites} from './coastal-microhabitat.js';
@@ -66,7 +65,7 @@ export function drawMicroLife({land,eco,eye,bed,time,level,pixels,camera},rows,e
   const size=p.size;
   const width=size*pixels/Math.max(.03,dist);
   if(width<.65)return;
-  if(s.aggregate||s.animal){
+  if(s.aggregate){
    if(camera?.isPerspectiveCamera){
     if(!frustum){
      camera.updateWorldMatrix(true,false);
@@ -76,17 +75,10 @@ export function drawMicroLife({land,eco,eye,bed,time,level,pixels,camera},rows,e
     bounds.center.set(x,y,z);bounds.radius=size*.85;
     if(!frustum.intersectsSphere(bounds))return;
    }
-   if(s.aggregate){
-    patches.push({p,width});
-    return;
-   }
-  }
-  const start=rows.length;
-  if(s.animal){
-   drawSmallBed(p,time,bed,width,rows,ellipsoid);
-   record({speciesId:s.id,commonName:s.name,scientific:s.scientific,state:s.form},start,rows.length);
+   patches.push({p,width});
    return;
   }
+  const start=rows.length;
   const a=s.bed?p.yaw:.32*sin(p.phase+time*.37);
   const X=s.bed?new Vector3(cos(a),0,sin(a)):new Vector3(cos(a),sin(a),0);
   const Y=s.bed?new Vector3(sin(a),0,-cos(a)):new Vector3(-sin(a),cos(a),0);

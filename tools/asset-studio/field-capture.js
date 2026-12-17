@@ -1,3 +1,4 @@
+import {smallWildlifeView} from '../../src/asset-studio/wildlife-camera.js';
 import {stepBipedIK} from '../../src/asset-studio/coastal-kinematics.js';
 import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 import {lookoutSeat,mountLookout,timberWalk,stepSketch} from '../../src/asset-studio/sketch-fauna/behavior.js';
@@ -39,7 +40,12 @@ export async function openField(){
  controls.enableDamping=false;controls.minDistance=.01;
  view.painterlySettings=null;
  view.patchUnionSettings=null;
- if(closeups)return microField(view,draw,errors);
+ if(closeups){
+  // Initialize the ground contact grid, water pass and scene origin before
+  // choosing a millimetre-scale target for the very first shot.
+  draw.call(view);
+  return microField(view,draw,errors);
+ }
  const animals=new Map(),plants=new Map(),shellForms=new Map();
  for(const a of library.assets)if(a.speciesId && a.ecology && a.ecology.palmRole!=='recruit' && (!plants.has(a.speciesId)||plants.get(a.speciesId).parts.length<a.parts.length))plants.set(a.speciesId,a);
  const sim=new CoastalFaunaSim(2187);
@@ -329,7 +335,8 @@ function microField(view,draw,errors){
   const bloom=id==='phytoplankton',floc=id==='marine-bacteria'||id==='protozoa';
   if(floc)ecology.resources.microbes=high;
   const s=microLife.find(s=>s.id===(bloom?'zooplankton':floc?'marine-bacteria':id));
-  const vp=sampleView(s,land,ecology,views,view.activePhysics,view.sand,time,sea.seaLevel);
+  const vp=s.animal?smallWildlifeView(fauna.sim,land,id,camera.position,fauna.groundContact)
+   :sampleView(s,land,ecology,views,view.activePhysics,view.sand,time,sea.seaLevel);
   if(!vp)throw Error('No occupied site for '+id);
   if(id==='marine-bacteria')ecology.resources.microbes=low;
   controls.target.fromArray(vp.target);
@@ -345,9 +352,18 @@ function microField(view,draw,errors){
   camera.updateProjectionMatrix();controls.update();camera.updateMatrixWorld(true);
   view.headlamp=!bloom;
   view.headlampIntensity=s.bed?.38:.47;
-  for(let i=0;i<2;i++){
+  // A cold first frame can still contain just the water clear color.
+  const probe=document.createElement('canvas');
+  probe.width=probe.height=16;
+  const c=probe.getContext('2d');
+  for(let i=0;i<5;i++){
    fauna.modelKey=null;
    draw.call(view);
+   if(i<1)continue;
+   c.drawImage(renderer.domElement,0,0,16,16);
+   const p=c.getImageData(0,0,16,16).data;
+   if(p.some((v,j)=>Math.abs(v-p[j%4])>6))break;
+   if(i===4)throw Error('Empty close-up for '+id+' '+JSON.stringify({vp,eye:camera.position,at:controls.target}));
   }
   if(errors.length)throw Error(errors.join('\n'));
   return {data:renderer.domElement.toDataURL('image/webp',.94)};

@@ -11,7 +11,7 @@ export function packReserves(a,dt,ctx,exposure,row,i=0){
  const rest=resting.has(a.state)||a.alertStage===1||(fly&&a.state==='sheltering');
  const airborne=a.airborne||(!rest&&(fly||sp==='dragonlet'));
  const wind=ctx.windSpd||0,windCost=airborne&&wind*exposure>.5;
- const water=aquaticSpecies.has(sp)&&!a.ashore;
+ const water=(a.bedAnimal||aquaticSpecies.has(sp))&&!a.ashore;
  const hungerOverride=a.hunger!==undefined && a._calcHunger!==undefined && Math.abs(a.hunger-a._calcHunger)>.02;
  const fastWalker=sp==='ghost-crab'||sp==='bonnethead-shark'||sp==='pompano';
  const cruise=a.airborne ? 5.2 : predators[sp]?.cruise??(fastWalker ? .65 : .25);

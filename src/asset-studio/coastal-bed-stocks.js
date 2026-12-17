@@ -1,21 +1,27 @@
-// Small, mostly sedentary animals share the existing 48 m food patches.
+// Habitat-scale nutrient pools support autonomous residents on 48 m food patches.
 // Mass is in the marine ledger's nutrient equivalents. Rates are provisional
 // ecological-hour rates, not estimates of wild abundance or turnover.
 export const smallBed=[
  {id:'benthic-microalgae',pool:'bedDiatoms',name:'Benthic microalgae',scientific:'Microphytobenthos',form:'Diatom film on sand',span:.068,half:.068,bed:true,aggregate:true},
- {id:'sand-amphipod',pool:'sandAmphipods',name:'Burrowing sand amphipod',scientific:'Haustoriidae',form:'Filtering in wet sand',span:.009,half:.045,bed:true,animal:true},
- {id:'grass-cerith',pool:'grassCeriths',name:'Grass cerith',scientific:'Bittiolum varium',form:'Grazing blade algae',span:.0065,half:.036,bed:true,animal:true},
- {id:'dwarf-brittle-star',pool:'brittleStars',name:'Dwarf brittle star',scientific:'Amphipholis squamata',form:'Collecting organic particles',span:.028,half:.04,bed:true,animal:true},
- {id:'ribbon-worm',pool:'ribbonWorms',name:'Hunting ribbon worm',scientific:'Hoplonemertea',form:'Probing for small crustaceans',span:.033,half:.018,bed:true,animal:true}
+ {id:'sand-amphipod',speed:.026,width:.29,height:.32,food:'phytoplankton',yield:.40,flux:'amphipodFeeding',reverse:true,pool:'sandAmphipods',name:'Burrowing sand amphipod',scientific:'Haustoriidae',form:'Filtering in wet sand',span:.009,half:.045,bed:true,animal:true},
+ {id:'grass-cerith',speed:.0018,width:.35,height:.34,food:'epiphytes',yield:.43,flux:'cerithGrazing',meadow:true,reverse:true,pool:'grassCeriths',name:'Grass cerith',scientific:'Bittiolum varium',form:'Grazing blade algae',span:.0065,half:.036,bed:true,animal:true},
+ {id:'dwarf-brittle-star',speed:.006,width:.84,height:.055,food:'sedimentFood',yield:.34,flux:'starGathering',pool:'brittleStars',name:'Dwarf brittle star',scientific:'Amphipholis squamata',form:'Collecting organic particles',span:.028,half:.04,bed:true,animal:true},
+ {id:'ribbon-worm',speed:.009,width:.081,height:.062,food:'sandAmphipods',yield:.48,flux:'wormPredation',pool:'ribbonWorms',name:'Hunting ribbon worm',scientific:'Hoplonemertea',form:'Probing for small crustaceans',span:.033,half:.018,bed:true,animal:true},
+ {id:'ghost-shrimp',pool:'ghostShrimp',name:'Burrowing ghost shrimp',scientific:'Callichirus major',form:'Sorting sand at a burrow',span:.082,bed:true,animal:true,speed:.023,width:.19,height:.13,food:'sedimentFood',yield:.36,flux:'shrimpSorting'},
+ {id:'clam-worm',pool:'clamWorms',name:'Clam worm',scientific:'Alitta succinea',form:'Probing organic sediment',span:.067,bed:true,animal:true,speed:.014,width:.11,height:.053,food:'sedimentFood',yield:.38,flux:'clamProbing'},
+ {id:'grass-isopod',pool:'grassIsopods',name:'Grass flat isopod',scientific:'Idoteidae',form:'Browsing epiphytes',span:.014,bed:true,animal:true,speed:.012,width:.26,height:.115,food:'epiphytes',yield:.39,flux:'isopodBrowsing',meadow:true}
 ];
+export const bedAnimals=smallBed.filter(s=>s.animal);
+export const bedById=new Map(bedAnimals.map(s=>[s.id,s]));
 export const bedPools=smallBed.map(s=>s.pool);
 
 // Partition previously pooled biomass when opening an older live beach.
-// The five new inedible reserve floors are booked separately.
+// The new inedible reserve floors are booked separately.
 export function splitBenthos(r,previous,budget){
  for(const [to,from,share] of [
   ['bedDiatoms','marineNutrients',.14],['sandAmphipods','plankton',.09],
-  ['grassCeriths','epiphytes',.12],['brittleStars','sedimentFood',.085],['ribbonWorms','bedWorms',.046]
+  ['grassCeriths','epiphytes',.12],['brittleStars','sedimentFood',.085],['ribbonWorms','bedWorms',.046],
+  ['ghostShrimp','sedimentFood',.046],['clamWorms','bedWorms',.065],['grassIsopods','epiphytes',.074]
  ]){
   if(previous?.[to]!==undefined)continue;
   const split=share*Math.max(0,r[from]-.02);
@@ -40,6 +46,19 @@ export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat){
  const graze=eat(t,d-scour,.056,.16);
  const deadA=loss(a),deadC=loss(c),deadT=loss(t),deadW=loss(w);
  const hunt=eat(w,a-deadA,.079,.085);
+ const shrimp=row[17]-.02,clam=row[18]-.02,isopod=row[19]-.02;
+ const sort=eat(shrimp,s-collect,.081,.37);
+ const probe=eat(clam,s-collect-sort,.089,.29);
+ const browse=eat(isopod,coat-scrape,.076,.083);
+ const deadS=loss(shrimp),deadL=loss(clam),deadI=loss(isopod);
+ row[17]+=.36*sort-deadS;
+ row[18]+=.38*probe-deadL;
+ row[19]+=.39*browse-deadI;
+ row[4]+=deadS+deadL+deadI-.36*sort-.38*probe+.61*browse;
+ row[6]-=browse;
+ b.shrimpSorting+=share*sort;
+ b.clamProbing+=share*probe;
+ b.isopodBrowsing+=share*browse;
  row[12]+=fix-scour-graze;
  row[13]+=.40*filter-deadA-hunt;
  row[14]+=.43*scrape-deadC;
@@ -54,6 +73,6 @@ export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat){
  b.cerithGrazing+=share*scrape;
  b.starGathering+=share*(collect+graze);
  b.wormPredation+=share*hunt;
- return {use:.085*(filter+scrape+collect+graze+hunt),gain:.38*fix};
+ return {use:.085*(filter+scrape+collect+graze+hunt+sort+probe+browse),gain:.38*fix};
 }
-export const bedFluxes={diatomGrowth:0,amphipodFeeding:0,cerithGrazing:0,starGathering:0,wormPredation:0};
+export const bedFluxes={diatomGrowth:0,amphipodFeeding:0,cerithGrazing:0,starGathering:0,wormPredation:0,shrimpSorting:0,clamProbing:0,isopodBrowsing:0};

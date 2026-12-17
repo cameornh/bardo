@@ -7,20 +7,20 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 75 | 35 | 40 |
-| Invertebrates | 130–180 | 155 | 36 | 119 |
+| Invertebrates | 130–180 | 155 | 39 | 116 |
 | Vertebrates | 50–70 | 60 | 20 | 40 |
-| Total | 245–335 | 290 | 91 | 199 |
+| Total | 245–335 | 290 | 94 | 196 |
 
-Count a shared model once, even when it represents a guild. Exclude the eight imagined residents, six finds, microscopic effects and life stages. Track fungi separately. The initial pass added burrowing sand amphipods, grass ceriths, dwarf brittle stars and hunting ribbon worms. The associated diatom film counts as an aggregate. [Checks](../../tests/studio-small-bed.test.js) cover food transfers, persistence and transects.
+Count a shared model once, even when it represents a guild. Exclude the eight imagined residents, six finds, microscopic effects and life stages. Track fungi separately. Seven [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms and grass flat isopods. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
 
 ## Order of work
 
 1. Keep item 14 active. The nest checks now reconcile both seabirds with their predators through repeated visits and saves. Trace the next step into predator maintenance and offspring. Extend the checks to raccoons when they arrive.
-2. Follow up the small seabed pass with ghost shrimp and the oxygen response of their burrows. Couple eastern oysters, oyster drills and porcelain crabs to hard substrate. Test settlement, filtration, competition, shell deposits and low oxygen. Connect larvae to item 15.
+2. Couple eastern oysters, oyster drills and porcelain crabs to hard substrate. Test settlement, filtration, competition, shell deposits and low oxygen. Connect larvae to item 15.
 3. Grow the vegetation and its consumers together. Start with sea oxeye, saltgrass, glasswort and saltwort along a salinity gradient, then beach bean, coastal groundcherry, pollinators and wrack scavengers. Test winter gaps, storm burial and patch recovery.
 4. Introduce estuary nursery fish and shorebird visitors in small groups once their prey can support them. Use real absence windows. Leave large predators and occasional mammals until prey budgets can sustain a visit.
 
-Each candidate needs a range and habitat check, a visible form, an origin, a resource or habitat interaction, a loss or departure path, save and load checks and an in-scene guide image. Reuse local stocks for small or dense animals. Give mobile animals movement, response to handling and appropriate refuge or escape behavior. Exercise aged worlds, local depletion and recovery away from spawn. Measure the busy beach at 200% LOD before expanding always-active populations.
+Each candidate needs a range and habitat check, a visible form, an origin, a resource or habitat interaction, a loss or departure path, save and load checks and an in-scene guide image. Give every new animal an independent identity, habitat-appropriate movement, hand contact, resistance, release and recovery. Test relocation across food patches and saves. Local stocks can fund settlement and feeding. Reserve aggregate-only treatment for microscopic life. Exercise aged worlds, local depletion and recovery away from spawn. Measure the busy beach at 200% LOD before expanding always-active populations.
 
 ## Candidate batches
 
@@ -36,10 +36,10 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 18 | Plants | Dune scrub | Woody goldenrod, Frostweed, Adam’s needle, Dune blueberry, Coastalplain honeycombhead | Stagger the nectar supply across scrub openings. |
 | 18 | Plants | Woodland | Southern live oak, Yaupon holly, Red bay, Southern magnolia, Sparkleberry | Canopy gaps alter understory light, berries and litter. |
 | 18 | Plants | Seagrass & seabed | Widgeon grass, Star grass, Sea lettuce, Mermaid’s wineglass, Green sea grapes | Separate brackish rooting sites from drift and attached algae. |
-| 16 | Invertebrates | Seagrass & seabed | Burrowing ghost shrimp, Burrowing mud shrimp, Parchment tube worm, Lugworm, Clam worm, Bamboo worm, Plumed worm | Track oxygenation and burial around tubes and burrows. |
+| 16 | Invertebrates | Seagrass & seabed | Burrowing mud shrimp, Parchment tube worm, Lugworm, Bamboo worm, Plumed worm | Track oxygenation and burial around tubes and burrows. |
 | 16 | Invertebrates | Shallows | Eastern oyster, Atlantic oyster drill, Flatback mud crab, Green porcelain crab, Crested oyster, Ivory barnacle, Hooked mussel | Build reefs from recruited shellfish and test shelter, filtration and predation. |
 | 16 | Invertebrates | Seagrass & seabed | Variegated sea urchin, Arbacia sea urchin, Florida sea cucumber, Heart urchin, Royal sea star, Lined sea star, Long-spined brittle star | Check grass grazing, sediment turnover and shellfish predation on suitable bottoms. |
-| 16 | Invertebrates | Seagrass & seabed | Bay hermit crab, Arrow shrimp, Longnose spider crab, Grass flat isopod, Skeleton shrimp, Tube-building amphipod, Dwarf sea hare | Compare shelter and grazing before and after blade loss. |
+| 16 | Invertebrates | Seagrass & seabed | Bay hermit crab, Arrow shrimp, Longnose spider crab, Skeleton shrimp, Tube-building amphipod, Dwarf sea hare | Compare shelter and grazing before and after blade loss. |
 | 16 | Invertebrates | Seagrass & seabed | Lightning whelk, Pear whelk, Lettered olive, Shark eye moon snail, Florida fighting conch, Crown conch, Banded tulip | Route snail feeding and mortality into recognizable empty shells. |
 | 16 | Invertebrates | Shallows | Southern quahog, Atlantic surfclam, Sunray venus clam, Cross-barred venus, Atlantic jackknife clam, Buttercup lucine, Transverse ark | Match burial, filtration or symbiosis to sediment and oxygen. |
 | 16 | Invertebrates | Shallows | Pink shrimp, Brown shrimp, White shrimp, Lesser blue crab, Lady crab, Calico box crab, Florida stone crab | Test nursery cover, molting, migration and prey size. |
