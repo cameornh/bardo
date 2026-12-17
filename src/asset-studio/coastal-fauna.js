@@ -6,6 +6,7 @@ import {seedBedAnimals,moveBedResident,recycleBedAnimal} from './coastal-bed-ani
 import {drawCoastalFish,fishProfiles} from './fish-form.js';
 import {fishGLSL,fishUniforms} from './fish-skin.js';
 import {beachBirds,drawBeachBird} from './beach-birds.js';
+import {beachMouseGLSL} from './beach-mouse-skin.js';
 import {beachBirdGLSL} from './beach-bird-skin.js';
 import {drawTerrapin} from './terrapin.js';
 import {terrapinGLSL} from './terrapin-skin.js';
@@ -2635,7 +2636,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  drawNurseries(sim,cameraPos,maxDist,out,pushEllipsoid,nestBed);
  for(const rec of sim.sectorRecords?.values()??[]){
   const first=out.length;
-  if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record);
+  if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels);
   if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null);
   // Seat these small residents once. A second sand displacement in the
   // vertex shader can bury a whole cricket or separate it from its legs.
@@ -3299,6 +3300,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  const trunk=e.trunk;
  core[i4+3]=trunk?.width ?? 0;
  if(e.fish){core.set(e.fish.tag,i4);axis.set(e.fish.frame,i4);buffers.mate.set(e.fish.mate,i4);}
+ if(e.mouse){core.set(e.mouse.tag,i4);axis.set(e.mouse.frame,i4);buffers.mate.set(e.mouse.pose,i4);}
  if(e.bird){core.set(e.bird.tag,i4);axis.set(e.bird.frame,i4);buffers.mate.set(e.bird.pose,i4);}
  if(e.terrapin)core.set(e.terrapin.tag,i4);
  if(e.aggregate){
@@ -3352,6 +3354,7 @@ export class CoastalFaunaView {
   this.sim.coquinaValves=!!view.islandShore;
   this.sim.shapedFish=!!view.islandShore;
   this.sim.shapedBeachBirds=!!view.islandShore;
+  this.sim.shapedBeachMouse=!!view.islandShore;
   this.sim.shapedTerrapin=!!view.islandShore;
   this.ellipsoids = [];
   this.hover = new WildlifeHover();
@@ -3520,7 +3523,7 @@ export class CoastalFaunaView {
    }
   `;
 
-  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL+terrapinGLSL+beachBirdGLSL:'') + `
+  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL+terrapinGLSL+beachBirdGLSL+beachMouseGLSL:'') + `
    float skinDistance(vec2 d,float width){
     float h=max(0.,1.-abs(d.x-d.y)/width);
     return min(d.x,d.y)-.25*width*h*h;
@@ -3609,7 +3612,8 @@ export class CoastalFaunaView {
       // this pixel so a close, foreshortened face meets both eye lenses.
       vec3 front=normalize(vec3(vBrushFront,vFlatBlend));
       vec3 ray=normalize(front*length(cameraPosition-vCenter)-vFlatN*vThick);
-      if(vCore.w == -9.)beachBirdSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);
+      if(vCore.w == -10.)beachMouseSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);
+      else if(vCore.w == -9.)beachBirdSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);
       else if(vCore.w == -8.)terrapinSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -5.)fishBody(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal);
       else fishDetail(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal);

@@ -52,7 +52,7 @@ function group(status,kind,place,rows){
 }
 group('Beach','Animals','Foredune',[
  ['bees','Leafcutter bee','Megachile sp.','Visits open dune flowers.'],
- ['mice','Choctawhatchee beach mouse','Peromyscus polionotus allophrys','Seeds and crickets help feed the litter. A mouse may carry surplus grain to a nearby burrow. Uneaten seeds can sprout.'],
+ ['mice','Choctawhatchee beach mouse','Peromyscus polionotus allophrys','Look for a buff back, white cheeks and a pale, short-haired tail. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout.'],
  ['spiders','Dune wolf spider','Arctosa sp.','Hunts near ground level.'],
  ['snakes','Eastern coachwhip','Masticophis flagellum','Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches.'],
  ['sand-field-cricket','Sand field cricket','Gryllus firmus','Sings from warm, dry sand.']

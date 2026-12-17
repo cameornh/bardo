@@ -647,7 +647,7 @@ const inventory=[
   "id": "mice",
   "name": "Choctawhatchee beach mouse",
   "latin": "Peromyscus polionotus allophrys",
-  "note": "Seeds and crickets help feed the litter. A mouse may carry surplus grain to a nearby burrow. Uneaten seeds can sprout. Flees or seeks cover. After a close call it responds to a hand from farther away."
+  "note": "Look for a buff back, white cheeks and a pale, short-haired tail. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. Flees or seeks cover. After a close call it responds to a hand from farther away."
  },
  {
   "status": "Beach",

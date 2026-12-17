@@ -235,3 +235,8 @@ The cordgrass patches reuse the periwinkle farming study by [Silliman and Newell
 
 - [UF/IFAS salt marsh overview](https://ask.ifas.ufl.edu/publication/FA272), the [Florida Natural Areas Inventory salt marsh account](https://www.fnai.org/PDFs/NC/Salt_Marsh_Final_2010.pdf) and the [Florida Native Plant Society salt flat community](https://www.fnps.org/native-plant-community-details/salt-flat) inform the overlapping elevation and salinity ranges. The tide comes from the beach model. Flood tolerances, spacing, phenology and growth rates are provisional.
 - [Florida Wildflower Foundation sea oxeye](https://www.flawildflowers.org/flower-friday-borrichia-frutescens/), [UF/IFAS saltgrass](https://plant-directory.ifas.ufl.edu/plant-directory/distichlis-spicata/) and [Texas A&M Galveston saltwort](https://txmarspecies.tamug.edu/vegdetails.cfm?scinameID=Batis+maritima) inform shoot shapes and vegetative spread.
+
+### Choctawhatchee beach mouse
+
+- The [US Fish and Wildlife Service species account](https://www.fws.gov/species/choctawhatchee-beach-mouse-peromyscus-polionotus-allophrys) gives adult proportions, coat variation and the short fur on the tail. The model uses about 83 mm from nose to rump and a tail about 55 mm long. The back and tail stripe vary with the resident.
+- The [Service photograph](https://www.fws.gov/media/choctawhatchee-beach-mouse) informed ear shape, eye placement and whiskers. The guide shows the lighter adult coat. Breathing, paw timing and tail flexion are animation choices.

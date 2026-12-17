@@ -174,7 +174,8 @@ export async function openField(){
    if(wet&&!flat&&!bask)y=id==='portuguese-man-o-war'?0:Math.max(bed+.35,-1.42);
    if(bask){a.state='basking';y=bed+.53*a.height;}
    if(id==='portuguese-man-o-war'){a.state='stranded';y=bed+.01;}
-   if(key==='duneSites')y=bed+({bees:.14,spiders:.006,mice:.035,snakes:.017})[id];
+   if(key==='duneSites')y=bed+({bees:.14,spiders:.006,mice:0,snakes:.017})[id];
+   if(id==='mice')a.state='resting';
    if(key==='callSites')y=bed+(a.perch||.007);
    if(['sand-gnat','kelp-fly','dragonlet'].includes(id))y=bed+.22;
    Object.assign(a,{x,y,z,bed,bedY:bed,homeX:x,homeZ:z,visibility:1,presence:1,present:true,adult:true,yaw:a.underTimber?a.yaw:timber?Math.PI:0,burrowX:undefined,airborne:false});
@@ -247,7 +248,8 @@ export async function openField(){
   if(id==='portuguese-man-o-war')dir.y=3.2;
   if(id==='cownose-ray'){dir.y=.85;dir.z=1.5;}
   if(id==='cownose-ray'||id==='atlantic-stingray')dir.x=1.2;
-  if(['spiders','bees','mice','sand-field-cricket'].includes(id))dir.z=-1;
+  if(['spiders','bees','sand-field-cricket'].includes(id))dir.z=-1;
+  if(id==='mice')dir.set(.78,.415,-1);
   if(id==='marsh-conehead')dir.x=-.58;
   if(id==='floating-sargassum'||id==='live-sea-star')dir.y=3;
   if(id==='coquina-clam')dir.set(.22,1.93,1);

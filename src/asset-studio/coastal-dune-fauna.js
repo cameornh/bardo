@@ -1,3 +1,4 @@
+import {drawBeachMouse} from './beach-mouse.js';
 import {watchHandler} from './island-shore/handling-memory.js';
 import {advanceAlarm} from './island-shore/release-response.js';
 import {localStock} from './coastal-food.js';
@@ -226,7 +227,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
  }
 }
 
-export function drawDunes(sites,camera,limit,out,land,oval,span,record){
+export function drawDunes(sites,camera,limit,out,land,oval,span,record,mouseTime=null,focalPixels=0){
  for(const a of sites){
   if(!a.present)continue;
   const d=camera?Math.hypot(camera.x-a.x,camera.y-a.y,camera.z-a.z):0;
@@ -253,6 +254,9 @@ export function drawDunes(sites,camera,limit,out,land,oval,span,record){
    }
    body(.014,.019,0,.034,.017,.021,dark);
    for(const k of [-1,1])body(.026,.026,k*.016,.004,.004,.004,tan);
+  }else if(a.kind==='mice'&&mouseTime!==null){
+   const pixels=a.size*(focalPixels||600)/Math.max(.02,d);
+   drawBeachMouse(a,base,land,mouseTime,pixels,alpha,out,oval);
   }else if(a.kind==='mice'){
    body(-.009,.025,0,.045,.025,.024,tan);
    body(.004,.017,0,.038,.016,.0245,cream);
