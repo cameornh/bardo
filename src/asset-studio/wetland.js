@@ -1,3 +1,4 @@
+import {recruitPalms} from './hammock-palms.js';
 import {barrierCell, barrierFacies, barrierHeight, barrierGLSL, inletStrength, inletOffset, sedimentCore} from './barrier-geology.js';
 // Barrier-island geomorphology, continuous coastal environmental fields and
 // travel-order-independent plant recruitment calibrated to St. Andrews State Park /
@@ -577,9 +578,11 @@ export class Wetland {
  crowns(tx, tz, assetsOrCount = COASTAL_SPECIES.length) {
   const speciesPool = [];
   const recruits = new Map();
+  const regional=this.regionalPalms?new Map():null;
   if (Array.isArray(assetsOrCount)) {
    for (const [variant, a] of assetsOrCount.entries()) {
     if(a?.ecology?.palmRole){
+     if(a.ecology.palmRole==='regional')regional?.set(a.id,variant);
      if(a.ecology.palmRole==='recruit')recruits.set(a.speciesId,variant);
      continue;
     }
@@ -736,25 +739,52 @@ export class Wetland {
     }
    }
   }
+  if(regional?.size)recruitPalms(this,tx,tz,REED_TILE,out,regional,randomSequence(salt^0x46e6f825));
   return out;
  }
 
  // Frame a real established crown. This local search runs only on a camera request.
- palmView(assets, origin) {
+ palmView(assets, origin, species='cabbage-palm', placed=[]) {
   const tx = Math.floor(origin[0]/REED_TILE), tz = Math.floor(origin[2]/REED_TILE);
   let best, distance = Infinity;
-  for(let ring=0; ring<=2 && !best; ring++){
+  const tall=species==='cabbage-palm';
+  for(let ring=0; ring<=(tall?2:12) && !best; ring++){
    for(let dz=-ring; dz<=ring; dz++)for(let dx=-ring; dx<=ring; dx++){
     if(Math.max(Math.abs(dx),Math.abs(dz))!==ring)continue;
     for(const p of this.crowns(tx+dx,tz+dz,assets)){
-     if(p.speciesId!=='cabbage-palm' || assets[p.variant]?.ecology?.palmRole)continue;
+     if(p.speciesId!==species||(tall?assets[p.variant]?.ecology?.palmRole:assets[p.variant]?.palm?.maturity<.63))continue;
+     if(placed.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<=1.1))continue;
      const d=Math.hypot(p.x-origin[0],p.z-origin[2]);
      if(d<distance){best=p;distance=d;}
     }
    }
   }
   if(!best)return null;
-  const {x,y,z,size}=best, reach=14.5*size;
+  const {x,y,z,size}=best;
+  if(!tall){
+   // Low fan palms grow underneath other crowns. Approach through the
+   // widest gap in the understory rather than through the host tree.
+   const nearby=[...placed],reach=3.1*size;
+   for(let i=Math.floor((x-5)/REED_TILE);i<=Math.floor((x+5)/REED_TILE);i++)
+    for(let j=Math.floor((z-5)/REED_TILE);j<=Math.floor((z+5)/REED_TILE);j++)
+     for(const p of this.crowns(i,j,assets))if(p.id!==best.id&&Math.hypot(p.x-x,p.z-z)<5)nearby.push(p);
+   let position,least=Infinity;
+   for(let k=0;k<16;k++){
+    const dx=Math.cos(k*Math.PI/8),dz=Math.sin(k*Math.PI/8);
+    let penalty=0;
+    for(const p of nearby){
+     const u=Math.min(reach,Math.max(0,dx*(p.x-x)+dz*(p.z-z)));
+     const dist=Math.hypot(p.x-x-u*dx,p.z-z-u*dz);
+     penalty+=Math.max(0,1.55-dist)**2;
+    }
+    if(penalty>=least)continue;
+    least=penalty;
+    const px=x+dx*reach,pz=z+dz*reach;
+    position=[px,Math.max(y+2.45*size,this.height(px,pz)+1.7),pz];
+   }
+   return {target:[x,y+.67*size,z],position};
+  }
+  const reach=14.5*size;
   const eyeX=x-INLAND_DIR_X*reach, eyeZ=z-INLAND_DIR_Z*reach;
   return {target:[x,y+4*size,z],position:[eyeX,Math.max(y+2*size,this.height(eyeX,eyeZ)+1.7),eyeZ]};
  }

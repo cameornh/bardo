@@ -1,6 +1,7 @@
 // CPU reference experiments only. Use the production clock and food web without
 // rendering or advancing the user's world. All stock units are normalized.
 import {CoastalEcologySim,GUILD_KEYS} from '../src/asset-studio/coastal-ecology.js';
+import {originError} from '../src/asset-studio/coastal-origins.js';
 import {marshError} from '../src/asset-studio/coastal-marsh.js';
 import {preyTransferError} from '../src/asset-studio/coastal-meal-audit.js';
 import {seedCacheErrors} from '../src/asset-studio/coastal-dunes.js';
@@ -34,6 +35,7 @@ export function residuals(e){
  const worst=balance=>Math.max(...Object.values(balance).map(Math.abs));
  return {baitfish:worst(e.baitfishBalance()),baitTransfers:baitTransferError(e),shrimpTransfers:preyTransferError(e,'seagrassShrimp',e.shrimpBudget),
   marsh:marshError(e),
+  ...(e.origins?{origins:originError(e.origins)}:{}),
   dragonletTransfers:preyTransferError(e,'dragonlets',e.flierBudgets.dragonlets),
   gnatTransfers:preyTransferError(e,'sandGnats',e.flierBudgets.sandGnats),
   kelpFlyTransfers:preyTransferError(e,'kelpFlies',e.flierBudgets.kelpFlies),

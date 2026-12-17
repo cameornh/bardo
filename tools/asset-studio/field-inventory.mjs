@@ -5,7 +5,7 @@ import {COASTAL_SPECIES} from '../../src/asset-studio/coastal-flora.js';
 import {REGIONAL_FAUNA} from '../../src/asset-studio/coastal-fauna.js';
 
 const records=[];
-const add=(status,kind,habitat,id,name,latin='',note='')=>records.push({status,kind,habitat,id,name,latin,note});
+const add=(status,kind,habitat,id,name,latin='',note='',sources)=>records.push({status,kind,habitat,id,name,latin,note,...(sources?{sources}:{})});
 const guilds={wetland:'Marsh & swale',foredune:'Foredune',woodland:'Woodland',scrub:'Dune scrub',pioneer:'Open beach'};
 for(const s of COASTAL_SPECIES){
  add('Beach','Plants & algae',guilds[s.guild],s.id,s.name,s.scientificName,
@@ -59,8 +59,8 @@ group('Beach','Animals','Seagrass & seabed',[
  ['sea-sponge','Gulf reef sponge','','Attached to hardbottom.'],
  ['pore-sponge','Porous mound sponge','','A second sponge growth form on limestone.'],
  ['sea-whip','Sea whip','Gorgonian coral','A branching colony anchored on a ledge.'],
- ['pen-shell','Stiff pen shell','Atrina sp.','A live bivalve embedded point first in sand.'],
- ['live-sand-dollar','Live sand dollar','','Living bed form. Feeding remains open work.'],
+ ['pen-shell','Stiff pen shell','Atrina sp.','Filters phytoplankton while anchored point first in sand. Detached valves can expose nacre.'],
+ ['live-sand-dollar','Live sand dollar','','Feeds on organic matter in the sand. Empty tests can travel shoreward and bleach.'],
  ['spionid','Spionid worm','Spionidae','Paired palps feed at a tube opening. Shown as a sample of the local worm population.']
 ]);
 group('Beach','Plants & algae','Seagrass & seabed',[
@@ -87,19 +87,25 @@ group('Aggregate','Plants & algae','Water column',[
 group('Aggregate','Animals','Seagrass & seabed',[
  ['meiofauna','Meiofauna','','Small depressions and displaced grains mark a patch of reworked sediment.']
 ]);
-group('Placed only','Plants & algae','Dune scrub',[
- ['needle-palm','Needle palm','Rhapidophyllum hystrix','Manual planting only. Natural recruitment is unfinished.'],
- ['dwarf-palmetto','Dwarf palmetto','Sabal minor','Manual planting only. Natural recruitment is unfinished.']
+group('Beach','Plants & algae','Woodland',[
+ ['needle-palm','Needle palm','Rhapidophyllum hystrix','Scattered adults grow in sheltered, damp litter. Young offsets emerge beside the parent clump.'],
+ ['dwarf-palmetto','Dwarf palmetto','Sabal minor','Seeds from fallen fruit establish below trees along freshwater margins, clear of salt spray.']
+]);
+group('Beach','Plants & algae','Gulf surface',[
+ ['floating-sargassum','Floating Sargassum','Sargassum spp.','Gold floats buoy the branches. Sunlit offshore growth supplies drifting mats that can wash onto the beach.']
+]);
+group('Beach','Animals','Seagrass & seabed',[
+ ['live-sea-star','Gray sea star','Luidia clathrata','A five-armed predator of small clams on sandy bottoms. Strong surf can carry its remains ashore.']
 ]);
 group('Shore finds','Remains','Open beach',[
- ['sea-star','Dried sea star','','The living predator and stranding process are planned.'],
- ['sand-dollar','Bleached sand dollar','','A bleached test. Linking it to a sand dollar’s death and transport is unfinished.'],
- ['shell-calc','Mollusk shell','','A strandline shell still needs a mollusk source and a path to shore.'],
- ['sargassum-wrack','Sargassum wrack','Sargassum spp.','Washed-up fronds still need an offshore source and drift to shore.']
+ ['sea-star','Dried sea star','Luidia clathrata','Waves carry the remains of gray sea stars onto the strand. Exposed arms dry between tides.',['live-sea-star']],
+ ['sand-dollar','Bleached sand dollar','','Dead sand dollars leave fragile skeletons called tests. Surf sorts them onto sand where they gradually bleach.',['live-sand-dollar']],
+ ['shell-calc','Mollusk shell','','Coquina clams leave paired valves and periwinkles leave spiral shells. Swash sorts the empty shells along older waterlines.',['coquina-clam','marsh-periwinkle']],
+ ['sargassum-wrack','Sargassum wrack','Sargassum spp.','Onshore drift delivers floating algae to the swash. Falling water leaves windrows for beach scavengers.',['floating-sargassum']]
 ]);
 group('Shore finds','Remains','Seagrass & seabed',[
- ['ribbed-valve','Ribbed shell valve','','A detached valve still needs a source bivalve and transport.'],
- ['pen-nacre','Exposed pen shell nacre','','The exposed inner shell still needs a link to a living pen shell.']
+ ['ribbed-valve','Ribbed shell valve','','After a bay scallop dies, currents shift its detached valves into pockets of coarse shell gravel.',['bay-scallop']],
+ ['pen-nacre','Exposed pen shell nacre','','A dead pen shell sheds its valves. Short rolls and abrasion expose the lustrous inner layer close to the parent bed.',['pen-shell']]
 ]);
 
 // References are item numbers in development/ecology/BACKLOG.md. Keep groups
@@ -112,7 +118,7 @@ function future(item,kind,habitat,names,reason){
 }
 future(15,'Plants & algae','Seagrass & seabed',['Benthic microalgae'],'Separate microscopic producers from the existing larger algae.');
 future(15,'Animals','Water column',['Marine invertebrate larvae'],'Link drifting larvae to the food web.');
-future(16,'Animals','Seagrass & seabed',['Burrowing shrimp','Marine amphipods','Grazing marine snails','Sea urchins','Oysters','Living sea stars'],'Extend the seafloor community and its feeding interactions.');
+future(16,'Animals','Seagrass & seabed',['Burrowing shrimp','Marine amphipods','Grazing marine snails','Sea urchins','Oysters'],'Extend the seafloor community and its feeding interactions.');
 future(17,'Animals','Open beach',['Raccoons'],'Search for exposed nests at night.');
 future(18,'Other organisms','Woodland',['Litter fungi'],'Break down fallen plant material.');
 future(19,'Animals','Foredune',['Grasshoppers','Additional native bees','Moths','Ants','Additional beetles'],'Dune food web candidate. The species is still open.');
@@ -151,6 +157,5 @@ const handling=[
 for(const r of records){
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];
  if(note)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+note;
- if(r.status==='Placed only'||r.status==='Shore finds')r.unfinished=true;
 }
 export const inventory=records;

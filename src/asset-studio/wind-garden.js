@@ -65,7 +65,7 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
   generated.set(spec.id, a);
  }
  // The St. Andrews inventory records saw and cabbage palms. Dwarf and needle
- // palms belong to wetter regional hammocks and enter this world through placement.
+ // palms also establish in sheltered freshwater hammocks in the live beach.
  const palmMembers = ['saw-palmetto', 'cabbage-palm'].map(id=>({assetId:'example-'+id, weight:1}));
  const addPalm = (species, suffix, label, options, role) => {
   const id='example-'+species+suffix;

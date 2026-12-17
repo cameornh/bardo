@@ -54,7 +54,8 @@ function consumers(e,prey){
  if(prey==='marshPeriwinkles')return {laughingGulls:e.seabirdBudgets.laughingGulls,swimmingCrabs:e.swimmingCrabBudget};
  if(prey==='bayScallops')return {rays:e.hunterBudgets.rays,swimmingCrabs:e.swimmingCrabBudget};
  if(prey==='moleCrabs')return {...e.hunterBudgets,...e.seabirdBudgets,ghostCrabs:e.ghostCrabBudget,swimmingCrabs:e.swimmingCrabBudget};
- return {...e.hunterBudgets,...e.seabirdBudgets,pinfish:e.fishBudgets.pinfish,swimmingCrabs:e.swimmingCrabBudget};
+ const stars=prey==='coquinaClams'&&e.origins?{'live-sea-star':e.origins.bed['live-sea-star']}:null;
+ return {...stars,...e.hunterBudgets,...e.seabirdBudgets,pinfish:e.fishBudgets.pinfish,swimmingCrabs:e.swimmingCrabBudget};
 }
 
 // Shore budgets can restart independently of the hunter and bird counters.
@@ -123,7 +124,7 @@ export function preyTransferError(e,prey,b){
   const row=a.rows[id],p=totals[id];
   if(row)error=Math.max(error,mealError(row));
   if(row && (strandConsumer(prey)||prey==='moleCrabs'||prey==='coquinaClams'||prey==='marshPeriwinkles')){
-   const marine=e.hunterBudgets[id] || id==='swimmingCrabs';
+   const marine=e.hunterBudgets[id] || id==='swimmingCrabs'||id==='live-sea-star';
    error=Math.max(error,Math.abs(row.recycled-row.sediment-row.litter-row.guano),
     marine?row.litter:row.sediment,e.seabirdBudgets[id]?0:row.guano,
     -row.sediment,-row.litter,-row.guano);

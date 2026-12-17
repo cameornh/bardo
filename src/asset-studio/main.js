@@ -56,6 +56,8 @@ import {AuthoredWaveContacts} from './authored-wave-contacts.js';
 import {looseKind} from './loose-matter.js';
 import {windAt} from './wind.js';
 import {Wetland} from './wetland.js';
+import {visitRafts} from './shore-sources.js';
+import {worldAtShore} from './coastal-fauna.js';
 import {DEFAULT_COASTAL_CLIMATE,climateAtmosphere,gulfTideState,stationPressure,lunarGeometry,seasonalRegime} from './coastal-climate.js';
 import {WindSand} from './wind-sand.js';
 import {WindSea} from './ocean.js';
@@ -648,6 +650,13 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     }
    };
   }
+  if(liveBeach&&$('transect')){
+   const group=document.createElement('optgroup');
+   group.label='Natural origins';
+   for(const [id,label] of [['needle-palm','Needle palm'],['dwarf-palmetto','Dwarf palmetto'],
+    ['live-sea-star','Gray sea star'],['floating-sargassum','Floating Sargassum']])group.append(new Option(label,id));
+   $('transect').append(group);
+  }
   let nextShellForm;
   if(view.sketchWildlife){
    const group=document.createElement('optgroup');
@@ -707,11 +716,29 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     vp=view.garden?.props.washView(land,views.beach.target);
     if(!vp)return notice('No loose stones or shells near this waterline.');
    }
+   if(views&&liveBeach&&(key==='needle-palm'||key==='dwarf-palmetto')){
+    const reeds=view.garden.reeds;
+    vp=land.palmView(reeds.assets,views.scrub.target,key,reeds.placed);
+    if(!vp)return notice('No established palm in the nearby freshwater hammock.');
+   }
+   if(views&&liveBeach&&key==='floating-sargassum'){
+    const [x,y,z]=views.nearshore.target;
+    let closest=Infinity;
+    visitRafts(land,sea,view.garden.ecology,{x,y,z},72,worldAtShore,p=>{
+     const d=Math.hypot(x-p.x,z-p.z)+Math.max(0,land.shoreDistance(p.x,p.z)+19)*3;
+     if(d<closest){
+      const reach=4.2*p.r;
+      vp={target:[p.x,p.y,p.z],position:[p.x+.28*reach,p.y+reach,p.z+.55*reach]};
+      closest=d;
+     }
+    });
+    if(!vp)return notice('No drifting Sargassum nearby.');
+   }
    if(views&&key==='palms'){
     vp=land.palmView(view.garden.reeds.assets,views.scrub.target);
     if(!vp)return notice('No mature cabbage palm in the nearby hammock.');
    }
-   if(views&&(key==='meadow'||key==='shoal'||key==='ledge'||key==='nacre')){
+   if(views&&(key==='meadow'||key==='shoal'||key==='ledge'||key==='nacre'||key==='live-sea-star')){
     vp=view.garden?.props.habitatView(land,views.nearshore.target,key);
     if(!vp)return notice('No submerged site found along this part of the coast.');
    }

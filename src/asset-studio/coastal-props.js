@@ -1,3 +1,5 @@
+import {originPresent} from './coastal-origins.js';
+import {greyStar} from './shore-sources.js';
 import {pebbleSite} from './sketch-fauna/shingle.js';
 import {oldShell,appendShell} from './sketch-fauna/shell-remains.js';
 import {bladeVertexGLSL,bladeFragmentGLSL} from './seagrass-blades.js';
@@ -64,6 +66,7 @@ export const PROP_LABELS = Object.freeze({
  'sea-whip': 'Sea-whip gorgonian',
  'benthic-algae': 'Benthic macroalgae',
  'live-sand-dollar': 'Live sand dollar bed',
+ 'live-sea-star': 'Gray sea star',
  'pen-shell': 'Stiff pen shell (Atrina)',
  'sand-dollar': 'Bleached sand dollar',
  'sea-star': 'Dried sea star',
@@ -599,6 +602,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
   const wet = sh < sea + 0.25 ? 0.80 : 1.0;
   const rough = sh < sea + 0.25 ? 0.26 : 0.44;
   // The empty shell presents a large area for its submerged weight.
+  if(liveShore)g.origin=roll<.20?'spiral-shell':'coquina-shell';
   g.grain=looseGrain(size, size*(roll<.20?.60:.28),1.53,{nx,ny,nz},land.shoreDistance(sx,sz)>135);
   if (roll < 0.20) {
    const bodyAxes = makeAxes(nx, ny, nz, dx, dz, size * 1.15, size * 0.36, size * 0.30);
@@ -929,6 +933,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
   end(x,z,r,materialId,label,source){
    const mat=bank&&materialId==='sargassum-wrack';
    if(mat)activeGroup.wrackBank=true;
+   if(liveShore&&materialId==='sargassum-wrack')activeGroup.origin='sargassum-wrack';
    if(source==='strandline'||source==='storm line'){
     // Waterlogged strands slide as a whole. Their thin profile gives little
     // leverage to roll them; intact logs and rooted plants stay anchored.
@@ -1330,6 +1335,24 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
   if(hasBeach)previousStranding(land,sea,x0,z0,REED_TILE,randomSequence(tileHash(tx,tz,land.seed^0x261ec31)),emit);
  }
 
+ // These are stable sampling sites. A change to the bed population or
+ // strandline stock must never renumber a saved edit or wake a moved shell.
+ if(liveShore){
+  if(hasNearshore){
+   tileBudget=ellipsoids.length+140;
+   greyStar(land,x0,z0,REED_TILE,sea,randomSequence(tileHash(tx,tz,land.seed^0x4d36ec1)),beginGroup,push3DSegment,pushItem);
+   activeGroup=null;
+  }
+  for(const g of groups){
+   const it=items[g.itemIndices[0]],id=it?.materialId;
+   if(id==='sand-dollar'||id==='sea-star'||id==='pen-nacre'||id==='ribbed-valve'||
+     id==='live-sand-dollar'||id==='pen-shell'||id==='live-sea-star')g.origin=id;
+   if(!g.origin)continue;
+   g.originRank=tileHash(Math.floor(g.x*1000),Math.floor(g.z*1000),land.seed^0x774ba91)>>>27;
+   if(it)it.origin=g.origin;
+  }
+ }
+
  // Record the bed plane in each resting object's own axes. Picking a log up
  // carries its dusty underside with it. No terrain lookup is needed per frame.
  for(const group of groups){
@@ -1381,6 +1404,7 @@ function wrackSector(x,z,bay){
 // stock. Groups are visual samples of the pool, never additional biomass.
 const massPerUnit=19/(1-reserve('wrack'));
 export function wrackSize(group,ecology,manual=group?.manual){
+ if(!manual&&!originPresent(group,ecology))return 0;
  if(!group?.wrackSector||!ecology)return 1;
  const floor=reserve('wrack');
  const available=Math.max(0,ecology.foodAt('wrack',manual?.parcel?.sector??group.wrackSector)-floor);
@@ -1390,7 +1414,9 @@ export function wrackSize(group,ecology,manual=group?.manual){
   const {amount,supply}=manual.parcel;
   return amount>0?Math.cbrt(amount*massPerUnit/group.mass*Math.min(1,available/supply)):0;
  }
- const stock=available/(1-floor);
+ const s=group.origin==='sargassum-wrack'&&ecology.origins;
+ const share=s?Math.min(1,s.rafts.stranded/Math.max(1e-9,.8*(ecology.resources.wrack-floor))):1;
+ const stock=available*share/(1-floor);
  const t=Math.min(1,Math.max(0,(stock-.68*group.wrackRank)/.32));
  const scale=t*t*(3-2*t)*Math.min(1.42,stock**.23);
  return scale<.01?0:scale;
@@ -2062,7 +2088,7 @@ export class CoastalPropsView {
   let best,cost=Infinity;
   for(let radius=0;radius<=3&&!best;radius++)for(let dz=-radius;dz<=radius;dz++)for(let dx=-radius;dx<=radius;dx++){
    if(Math.max(Math.abs(dx),Math.abs(dz))!==radius)continue;
-   const tile=this.tiles.get((tx+dx)+','+(tz+dz))??coastalPropsForTile(land,tx+dx,tz+dz,this.crownsForTile,this.view?.spectralOptics);
+   const tile=this.tiles.get((tx+dx)+','+(tz+dz))??coastalPropsForTile(land,tx+dx,tz+dz,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore);
    for(const g of tile.groups??[]){
     if(!g.grain||!g.indices.length||Math.abs(g.baseH-datum)>.19)continue;
     const score=Math.abs(g.baseH-datum+.035)+.001*Math.hypot(g.x-origin[0],g.z-origin[2])+.012/g.indices.length;
@@ -2078,25 +2104,25 @@ export class CoastalPropsView {
 
  habitatView(land, origin, key){
   const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
-  const shoal=key==='shoal',meadow=key==='meadow',nacre=key==='nacre',wanted=shoal?'shoal-grass':nacre?'pen-nacre':meadow?'seagrass-bed':'sea-whip';
+  const shoal=key==='shoal',meadow=key==='meadow',nacre=key==='nacre',wanted=key==='live-sea-star'?key:shoal?'shoal-grass':nacre?'pen-nacre':meadow?'seagrass-bed':'sea-whip';
   const sea=land.climate?.seaLevelOffset??0;
   let best,score=-Infinity;
   for(let ring=0;ring<=3&&!best;ring++)for(let dz=-ring;dz<=ring;dz++)for(let dx=-ring;dx<=ring;dx++){
    if(Math.max(Math.abs(dx),Math.abs(dz))!==ring)continue;
-   const tile=this.tiles.get((tx+dx)+','+(tz+dz))??coastalPropsForTile(land,tx+dx,tz+dz,this.crownsForTile,this.view?.spectralOptics);
+   const tile=this.tiles.get((tx+dx)+','+(tz+dz))??coastalPropsForTile(land,tx+dx,tz+dz,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore);
    for(const it of tile.items){
-    if(it.materialId!==wanted||it.stage==='recruit'||sea-it.y<.41)continue;
+    if(it.materialId!==wanted||!originPresent(it.anchor,this.ecology)||it.stage==='recruit'||sea-it.y<.41)continue;
     const quality=it.r-.001*Math.hypot(it.x-origin[0],it.z-origin[2]);
     if(quality>score){score=quality;best=it;}
    }
   }
   if(!best)return;
   const {x,y,z}=best,angle=best.viewAngle??.65;
-  const distance=shoal?.32:nacre?.27:meadow?(this.view?.spectralOptics?.62:.92):
+  const distance=key==='live-sea-star'?best.r*2.72:shoal?.32:nacre?.27:meadow?(this.view?.spectralOptics?.62:.92):
    Math.max(.46,best.r*(this.view?.spectralOptics?3.45:4.5));
   const px=x+distance*Math.cos(angle),pz=z+distance*Math.sin(angle);
-  const py=Math.max(land.height(px,pz)+.09,Math.min(sea-.18,y+distance*(nacre?.83:.43)));
-  return {position:[px,py,pz],target:[x,y+(shoal?-.045:nacre?0:meadow?.025:.04),z]};
+  const py=Math.max(land.height(px,pz)+.09,Math.min(sea-.18,y+distance*(key==='live-sea-star'?1.26:nacre?.83:.43)));
+  return {position:[px,py,pz],target:[x,y+(shoal?-.045:nacre||key==='live-sea-star'?0:meadow?.025:.04),z]};
  }
 
  // Sample physical grain positions regardless of which tiles the renderer drew.
@@ -2392,7 +2418,7 @@ export class CoastalPropsView {
      const st = this._activateGroup(key, tile, g);
      this._applyGroupTransform(st);
      st.sleeping = st.wood||!!this.view.sea?.stones?.body(g) || !(sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x + st.dx, g.z + st.dz)) > 0.010);
-    } else if (!g.fixed && !g.timber && !this.view.sea?.stones?.body(g) && sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x,g.z))>.010) {
+    } else if (!g.fixed && originPresent(g,this.ecology) && !g.timber && !this.view.sea?.stones?.body(g) && sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x,g.z))>.010) {
      const st = this._activateGroup(key, tile, g);
      st.sleeping = false;
     }
@@ -2844,7 +2870,7 @@ export class CoastalPropsView {
    let activated=false;
    for (const [key, tile] of this.tiles.entries()) {
     for (const g of tile.groups || []) {
-     if (g.fixed&&!g.manual) continue;
+     if ((g.fixed&&!g.manual)||!originPresent(g,this.ecology)) continue;
      const current=g.manual;
      if(current?.held||water?.stones?.body(g))continue;
      if(g.timber){
@@ -2878,6 +2904,8 @@ export class CoastalPropsView {
   const scale=this.view.beachDetail?pixelScale(this.view,camera):0;
   const medium=scale?waterDetail(this.view,camera.position):null;
   const level=medium?Math.round(medium.level*10):0;
+  const originsVersion=this.ecology?.origins?.version;
+  if(originsVersion!==this.originsVersion){this.originsVersion=originsVersion;this.signature=undefined;}
   const motionRevision=water?.stones?.motion?.revision;
   if(motionRevision!==this.motionRevision){this.motionRevision=motionRevision;this.signature=undefined;}
   if(scale!==this.lastScale||medium?.under!==this.lastUnder||level!==this.lastLevel){
@@ -2978,6 +3006,7 @@ export class CoastalPropsView {
     }
    }
    for (const e of tile.ellipsoids) {
+    if(e.anchor?.origin&&!originPresent(e.anchor,this.ecology))continue;
     const body=e.movingPart&&water?.stones?.body(e.movingPart.load.group);
     const dx=e.cx+(body?.dx??0)-ex,dy=(body&&!body.held?(body.floor??e.cy)+body.lift:e.cy)-ey,dz=e.cz+(body?.dz??0)-ez;
     const motionPad=e.movingPart?MAX_SWASH_TRAVEL:0;
@@ -3010,6 +3039,7 @@ export class CoastalPropsView {
     else rows.push(range>e.maxRange?{...e,maxRange:range}:e);
    }
    for (const it of tile.items) {
+    if(!originPresent(it.anchor,this.ecology))continue;
     const body=it.load&&water?.stones?.body(it.load.group);
     if(Math.hypot(it.x+(body?.dx??0)-ex,it.z+(body?.dz??0)-ez)<=55+(it.load?MAX_SWASH_TRAVEL:0))items.push(it);
    }

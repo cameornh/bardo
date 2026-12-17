@@ -4,6 +4,18 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+## Natural origins
+
+**2026-12-17 · Shell Island Beach.** Needle palm and dwarf palmetto establish in moist, sheltered litter above the water table. The generator tests salinity, spray, dune exposure, sand mobility and a nearby shelter plant. Seed-grown adults can have nearby young, including basal offsets on needle palms. In the [seed 2187 survey](../../tests/studio-natural-origins.test.js), four needle palms and sixteen dwarf palmettos occupied the sampled tiles. The canopy worker reproduced the same sites. The palms recruit at world generation. Individual flowering, germination and seed dispersal over subsequent years remain open.
+
+The [coastal model](../../src/asset-studio/coastal-origins.js) runs on the CPU with the wildlife decisions. Sand dollars consume sediment food, pen shells filter phytoplankton and gray sea stars eat coquina clams. Deaths and predator catches add to a separate record of potential remains, so an empty shell provides no second meal. Surf moves loose remains, exposure weathers them, and burial and export remove them. The two forms of loose mollusk shell draw on coquina clams and marsh periwinkles. Bay scallops supply ribbed valves. Pen shells supply exposed nacre, sand dollars leave bleached tests and gray sea stars leave dried bodies.
+
+Floating Sargassum grows in light and enters from the Gulf. Drift supplies a finite nearshore stock. Onshore forcing and tide drive stranding, which credits the existing wrack budget separately from torn seagrass. The view samples moving rafts and stable sites from these regional amounts. A particular dried specimen has no individual parent ID. Transport rates, food conversion, oxygen thresholds and visual density are experimental. Player-moved shells keep their edits as regional abundance changes.
+
+The [numerical tests](../../tests/studio-natural-origins.test.js) start a coast after 96 hours of prehistory, then advance 14 days with changing sunlight from day 155. At the same time of day, sediment feeders retained 95% of their opening stock, pen shells 89% and sea stars 75%. A fixed-light run also retained all three. Daily errors in the food and source accounts stayed below 1e-9 normalized units. The tests cover an exhausted nearshore supply, delayed deposition, legacy saves, identical worker and local transfers and deterministic sampling across camera positions. Use **Transect → Natural origins** for the four living subjects and **Shore finds** in the [guide](../../tests/results/shell-island-field-guide/index.html) for the seven source comparisons.
+
+## Other transfer checks
+
 **2026-12-16 · Beach mouse and coachwhip families.** The CPU ecology model follows seeds and adult crickets into mouse tissue, nursing young and weaned pups. Only independent mice are available to coachwhips. Both families account for development, adult growth, respiration, waste, stage deaths and the share that fits in local litter. A missing family history starts at the saved census. Carried and buried seeds have [separate balances](RECOVERY.md).
 
 In the [48-hour comparison](../../tests/studio-nest-transfers.test.js) on seed 2187, day 170, one visit displaced 1.0325 background seed meals, 1.0086 cricket meals and 1.0010 mouse catches. The comparison continued through 80 days of dune development, including summer hatching. Three reloads preserved both families and their budgets. Errors stayed below 1e−11 normalized units. The [residency test](../../tests/studio-coastal-residency.test.js) also passed a week of visits or continuous hunting followed by three days away.

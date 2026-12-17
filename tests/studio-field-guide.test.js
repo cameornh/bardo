@@ -13,8 +13,13 @@ test('the published guide covers the live rosters and keeps future forms separat
  const current=new Set(inventory.filter(r=>r.status==='Beach').map(r=>r.id));
  for(const {id} of [...COASTAL_SPECIES,...REGIONAL_FAUNA])assert.ok(current.has(id),id);
  assert.ok(current.has('spionid')&&current.has('epiphytes'));
- assert.ok(!current.has('sea-star')&&!current.has('needle-palm'));
+ for(const id of ['needle-palm','dwarf-palmetto','live-sea-star','floating-sargassum'])assert.ok(current.has(id),id);
+ assert.ok(!current.has('sea-star')&&!current.has('sargassum-wrack'));
  for(const row of inventory){
+  if(row.status==='Shore finds'){
+   assert.ok(row.sources?.length,row.name);
+   for(const source of row.sources)assert.ok(current.has(source),source);
+  }
   assert.ok(row.name&&row.habitat);
   assert.equal(!row.id,row.status==='Planned',row.name);
   if(!row.id)assert.ok(row.item>=15&&row.item<=21,row.name);

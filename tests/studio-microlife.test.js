@@ -92,12 +92,13 @@ test('aggregate evidence follows bacterial grazing and algal pigment, without in
  assert.ok(!microLife.some(s=>['protozoa','phytoplankton'].includes(s.id)));
 });
 
-test('guide separates population effects from visible forms and tracks every unfinished origin',()=>{
+test('guide separates population effects from visible forms and distinguishes remains from living sources',()=>{
  for(const s of microLife)assert.ok(inventory.some(r=>r.id===s.id));
  for(const id of ['marine-bacteria','protozoa','phytoplankton','meiofauna']){
   assert.equal(inventory.find(r=>r.id===id).status,'Aggregate');
  }
- const origins=inventory.filter(r=>['Placed only','Shore finds'].includes(r.status));
- assert.equal(origins.length,8);
- assert.ok(origins.every(r=>r.unfinished&&r.id&&r.note));
+ const finds=inventory.filter(r=>r.status==='Shore finds');
+ assert.equal(finds.length,6);
+ assert.ok(finds.every(r=>!r.unfinished&&r.id&&r.note));
+ assert.ok(!inventory.some(r=>r.status==='Placed only'||r.unfinished));
 });

@@ -971,7 +971,7 @@ export class WetlandReeds{
    // Scale the outer fade distance by crown height. Keep the
    // longer range of trees, tall shrubs and the kilometre-scale stands.
    const specMax=this.balanced?Math.min(authoredRange,Math.max(60,48*(maxY-minY))):authoredRange;
-   return {specMax,conform,guild:SPECIES_BY_ID.get(a.speciesId??a.id?.replace(/^example-/,''))?.guild,ranges:lodRangesForMaxDist(specMax),halfH,radius};
+   return {specMax,conform,guild:a.ecology?.palmRole==='regional'?'scrub':SPECIES_BY_ID.get(a.speciesId??a.id?.replace(/^example-/,''))?.guild,ranges:lodRangesForMaxDist(specMax),halfH,radius};
   });
   for(const [variant,a] of assets.entries()){
    if(!instancedReed(a))continue;
@@ -1482,7 +1482,7 @@ export class WetlandReeds{
     else{if(eff<=(meta.source?ranges.d01Lo:ranges.d12Lo)-pad||d>=Math.max(specMax,minRange)+2.5)return;}
     if(!this.placedSet.has(s)&&!inView(s.x,s.y+meta.halfH*s.size,s.z,meta.radius*s.size,d))return;
     if(d<minDist)minDist=d;
-    s._successionScale=this.placedSet.has(s)?1:crownScale(this.succession,SPECIES_BY_ID.get(s.speciesId)?.guild,s.x,s.z);
+    s._successionScale=this.placedSet.has(s)?1:crownScale(this.succession,meta.guild,s.x,s.z);
     if(lod===2&&meta.source){
      const span=Math.max(.12,meta.radius-.35)*s.size*s._successionScale;
      // Contact poses include the site transform. Wind samples are local.

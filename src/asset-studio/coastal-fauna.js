@@ -29,6 +29,7 @@ import {stepEscape} from './island-shore/release-response.js';
 import {turnCarried} from './island-shore/hand-tilt.js';
 import {WildlifeHover} from './wildlife-hover.js';
 import {drawTubeWorms} from './coastal-bed-life.js';
+import {drawRafts} from './shore-sources.js';
 import {drawMicroLife} from './coastal-microlife.js';
 import {digging,seatPose} from './fauna-contact.js';
 import {seabirdGuild} from './coastal-seabirds.js';
@@ -3813,6 +3814,7 @@ export class CoastalFaunaView {
   this.hover.reset();
   collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,1,focalPixels,calls);
   if(this.view.liveStudio&&this.view.spectralOptics&&this.groundContact?.land){
+   if(ecology?.origins)drawRafts(land,sea,ecology,pos,worldAtShore,this.ellipsoids,pushSegment,this.hover.record);
    drawTubeWorms(land,ecology,pos,this.groundContact,this.sim.time,this.ellipsoids,pushSegment,this.hover.record);
    drawMicroLife({land,eco:ecology,eye:pos,bed:this.groundContact,time:this.sim.time,
     level:sea?.seaLevel??land.climate.seaLevelOffset,

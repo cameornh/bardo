@@ -1,0 +1,155 @@
+import {recordSwashMeal} from './coastal-meal-audit.js';
+
+// The plankton and mollusk ledgers track tissue. Tests, valves and dried
+// bodies are separate *occurrence* tracers, never a second edible ration.
+// Rates use accelerated ecological hours. Opening cohorts represent an
+// established coast with the same sources and turnover before time zero.
+const clamp=x=>Math.max(0,Math.min(1,x));
+const fraction=(rate,h)=>-Math.expm1(-rate*h);
+const feeders={
+ 'live-sand-dollar':{food:'sedimentFood',initial:.18,intake:.077,loss:.014},
+ 'pen-shell':{food:'phytoplankton',initial:.16,intake:.113,loss:.012},
+ 'live-sea-star':{food:'coquinaClams',initial:.045,intake:.191,loss:.009}
+};
+// [living source, reference loss per hour, mobility, weathering, burial]
+// Seafloor valves settle after a short roll. Beach finds need swash and
+// exposure to dry. A bleached test takes longer than a stranded sea star.
+const paths={
+ 'sand-dollar':['live-sand-dollar',.014,.42,.09,.032],
+ 'pen-nacre':['pen-shell',.012,.32,.12,.026],
+ 'sea-star':['live-sea-star',.009,.27,.26,.109],
+ 'ribbed-valve':['bayScallops',.11,.56,.32,.043],
+ 'coquina-shell':['coquinaClams',.12,.78,.42,.055],
+ 'spiral-shell':['marshPeriwinkles',.12,.36,.28,.036]
+};
+const bottom=id=>id==='pen-nacre'||id==='ribbed-valve';
+function losses(b){
+ let total=b.mortality;
+ for(const row of [b.catches,b.predators])for(const k in row)total+=row[k];
+ return total;
+}
+
+// Rebase the accounts after the coast's four-day spin-up without
+// resetting any living stock, weathered finds or drifting rafts.
+export function startOrigins(e,prior){
+ const bed={},drift={};
+ for(const id in feeders){
+  const mass=prior?.bed[id].mass??feeders[id].initial;
+  bed[id]={mass,opening:mass,meals:0,returned:0,deaths:0};
+ }
+ bed['live-sea-star'].observed={};
+ bed['live-sea-star'].background={coquinaClams:0};
+ for(const id in paths){
+  const [source,input,mobility,age,burial]=paths[id];
+  const stock=bed[source]?.mass??Math.max(0,e.guilds[source]-.02);
+  const rate=input*stock;
+  const loose=prior?.drift[id].loose??rate/(mobility+.09);
+  const fresh=prior?.drift[id].fresh??loose*mobility/(age+.04);
+  const settled=prior?.drift[id].settled??fresh*age/burial;
+  const reference=prior?.drift[id].reference??(settled||input);
+  drift[id]={loose,fresh,settled,reference,opening:loose+fresh+settled,
+   input:0,exported:0,paid:bed[source]?0:losses(e.molluskBudgets[source])};
+ }
+ const {offshore=3,approach=1.2,along=0,inland=0,stranded=Math.max(0,e.resources.wrack-.02)*.8}=prior?.rafts??{};
+ const s={bed,drift,version:0,cover:{},rafts:{offshore,approach,opening:offshore+approach,
+  landed:0,growth:0,incoming:0,exported:0,along,inland,stranded}};
+ refreshCover(s);
+ return s;
+}
+
+// Both midpoint probes read the same committed drift. Only the accepted
+// step debits the inshore stock and credits the existing wrack budget.
+export function landingRate(s,f,h,capacity){
+ const drive=clamp(.46+.049*f.onshoreWindMs+.12*f.waveEnergy+.23*f.tide.strandingPulse);
+ return Math.min(capacity,s.rafts.approach*(h>0?fraction(.96*drive,h)/h:.96*drive));
+}
+
+function advanceRafts(s,h,f,q,wrack){
+ const r=s.rafts,light=clamp(f.marineLight),warmth=clamp(f.waterTempFactor);
+ const incoming=.32*h*f.season.sargassumFlux;
+ const growth=r.offshore*h*.28*light*warmth*clamp(1-r.offshore/6);
+ const current=clamp(.47+.052*f.onshoreWindMs+.06*f.waveEnergy);
+ const moved=r.offshore*fraction(.36*current,h);
+ const lost=(r.offshore-moved)*fraction(.034+.055*(1-current),h);
+ const swept=(r.approach-h*q.offshore)*fraction(.045+.21*(1-current),h);
+ r.offshore+=incoming+growth-moved-lost;
+ r.approach+=moved-h*q.offshore-swept;
+ r.incoming+=incoming;r.growth+=growth;r.exported+=lost+swept;r.landed+=h*q.offshore;
+ r.inland+=h*current*4;
+ r.along+=h*f.alongWind*.42;
+ // Keep the Sargassum share separate from storm-sheared seagrass.
+ const available=Math.max(0,wrack-.02);
+ const loss=h*(q.wrackGrazed+q.fragmentation+q.remobilized);
+ const before=Math.max(0,available+loss-h*q.wrackStranding);
+ r.stranded=Math.min(available,Math.min(r.stranded,before)*(1-clamp(loss/(before||1)))+h*q.offshore);
+}
+
+export function advanceOrigins(e,h,f,q){
+ const s=e.origins,oxygen=clamp((e.resources.marineOxygen-.02)/.32);
+ // Feeding slows on ordinary nights. Only a deeper oxygen deficit
+ // drives hypoxic mortality in the sheltered seabed population.
+ const hypoxia=clamp((.19-e.resources.marineOxygen)/.17);
+ const waves=clamp(f.waveEnergy/2),current=clamp(.42+.04*f.onshoreWindMs+.38*waves+.22*f.tide.strandingPulse);
+ advanceRafts(s,h,f,q,e.resources.wrack);
+ for(const id in feeders){
+  const {food,intake,loss}=feeders[id],b=s.bed[id];
+  const predator=food==='coquinaClams',pool=predator?e.guilds:e.resources;
+  const edible=Math.max(0,pool[food]-.02),rate=intake*oxygen*f.waterTempFactor*edible/(edible+.4);
+  const meal=Math.min(edible,b.mass*h*rate);
+  const gain=meal*.46*clamp(1-b.mass/(2.2*feeders[id].initial));
+  const death=b.mass*fraction(loss+.07*hypoxia+.019*waves*waves,h);
+  pool[food]-=meal;
+  if(predator){
+   const clams=e.molluskBudgets[food];
+   b.background[food]+=meal;
+   clams.catches[id]=(clams.catches[id]??0)+meal;
+   const waste=meal-gain,bed=Math.min(waste,Math.max(0,5-e.resources.sedimentFood));
+   e.resources.sedimentFood+=bed;e.marineBudget.biodeposits+=bed;
+   recordSwashMeal(clams.audit,id,false,meal,gain,0,bed,0,0,waste-bed);
+  }else e.marineBudget.bedMeals+=meal;
+  const returned=Math.min((predator?0:meal-gain)+death,Math.max(0,5-e.resources.marineNutrients));
+  e.resources.marineNutrients+=returned;e.marineBudget.excretion+=returned;
+  b.mass+=gain-death;b.meals+=meal;b.deaths+=death;b.returned+=meal-gain+death;
+ }
+ for(const id in paths){
+  const [source,,mobility,age,burial]=paths[id],p=s.drift[id];
+  const total=s.bed[source]?.deaths??losses(e.molluskBudgets[source]);
+  const input=Math.max(0,total-p.paid);
+  p.paid=total;p.input+=input;
+  // Move only material present at the start of this interval. Storms
+  // dislodge more shells but can also sweep deposits beyond the shelf.
+  const local=bottom(id),drive=local?.28+.96*waves:current*(.28+1.6*waves);
+  const moved=p.loose*fraction(mobility*drive,h);
+  const offshore=(p.loose-moved)*fraction(.055+.1*(1-current),h);
+  const aged=p.fresh*fraction(age*(local?.34+waves:.19+.97*f.daylight),h);
+  const swept=(p.fresh-aged)*fraction(.018+.072*waves,h);
+  const buried=p.settled*fraction(burial*(.72+waves),h);
+  p.loose+=input-moved-offshore;p.fresh+=moved-aged-swept;p.settled+=aged-buried;
+  p.exported+=offshore+swept+buried;
+ }
+ refreshCover(s);
+}
+function refreshCover(s){
+ // Quantize changes in abundance rather than rebuilding streamed tiles
+ // every frame. A fixed sampling rank keeps surviving objects in place.
+ for(const id in s.bed)updateCover(s,id,s.bed[id].mass/feeders[id].initial);
+ for(const id in s.drift)updateCover(s,id,s.drift[id].settled/s.drift[id].reference);
+}
+function updateCover(s,id,amount){
+ const count=Math.round(32*clamp(amount));
+ if(count!==(s.cover[id]??32)){s.cover[id]=count;s.version++;}
+}
+
+export function originPresent(group,eco){
+ const id=group?.origin,s=eco?.origins;
+ if(!id||!s||group.manual)return true;
+ return group.originRank<(s.cover[id]??32);
+}
+
+export function originError(s){
+ const r=s.rafts;
+ let err=Math.abs(r.opening+r.growth+r.incoming-r.exported-r.landed-r.approach-r.offshore);
+ for(const b of Object.values(s.bed))err=Math.max(err,Math.abs(b.opening+b.meals-b.returned-b.mass));
+ for(const p of Object.values(s.drift))err=Math.max(err,Math.abs(p.opening+p.input-p.exported-p.loose-p.fresh-p.settled));
+ return err;
+}

@@ -10,8 +10,8 @@ const volume=e=>length(e,'a')*length(e,'b')*length(e,'n');
 const isWrack=g=>g.wrackSector&&g.grain;
 
 // Worker-safe subset. Never retain the full render tile or its pose methods.
-export function grainSample({id,x,z,grain,baseH,mass,wrackSector,wrackRank,stoneId}){
- return {id,x,z,grain,baseH,mass,wrackSector,wrackRank,stoneId};
+export function grainSample({id,x,z,grain,baseH,mass,wrackSector,wrackRank,stoneId,origin,originRank}){
+ return {id,x,z,grain,baseH,mass,wrackSector,wrackRank,stoneId,origin,originRank};
 }
 
 // Couple the nearest overlapping clumps in each unhandled windrow. Store

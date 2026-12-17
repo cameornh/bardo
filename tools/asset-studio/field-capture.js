@@ -4,13 +4,15 @@ import {startEscape,stepEscape} from '../../src/asset-studio/island-shore/releas
 import {microLife,sampleView} from '../../src/asset-studio/coastal-microhabitat.js';
 import {CoastalEcologySim} from '../../src/asset-studio/coastal-ecology.js';
 import {advancePlankton,marineBudget} from '../../src/asset-studio/coastal-plankton.js';
+import {visitRafts} from '../../src/asset-studio/shore-sources.js';
+import {originPresent} from '../../src/asset-studio/coastal-origins.js';
 import {visitTubeWorms} from '../../src/asset-studio/coastal-bed-life.js';
 // Isolated specimen photography. Use the live Shell Island pipeline and
 // seeded beach residents. Never load a user's library or alter spawn rates.
 import {startStudioApp} from '../../src/asset-studio/main.js';
 import {StudioView} from '../../src/asset-studio/view.js';
 import {REGIONAL_FAUNA,CoastalFaunaSim,worldAtShore,collectFaunaEllipsoids} from '../../src/asset-studio/coastal-fauna.js';
-import {coastalPropsForTile} from '../../src/asset-studio/coastal-props.js';
+import {coastalPropsForTile,wrackSize} from '../../src/asset-studio/coastal-props.js';
 import {REED_TILE} from '../../src/asset-studio/wetland.js';
 import {plantedCrown,reedPartMatrix} from '../../src/asset-studio/reed-stand.js';
 import {Box3,Vector3} from 'three';
@@ -56,17 +58,18 @@ export async function openField(){
   if(!animals.has(id)||animals.get(id).a.len<a.len)animals.set(id,{a});
  }
  const sites=new Map();
- const subjects=['seagrass-bed','shoal-grass','manatee-grass','sea-whip','sea-sponge','pen-shell','live-sand-dollar','benthic-algae','algal-crust','pore-sponge','sea-star','sargassum-wrack','ribbed-valve','pen-nacre','shell-calc','sand-dollar'];
+ const subjects=['live-sea-star','seagrass-bed','shoal-grass','manatee-grass','sea-whip','sea-sponge','pen-shell','live-sand-dollar','benthic-algae','algal-crust','pore-sponge','sea-star','sargassum-wrack','ribbed-valve','pen-nacre','shell-calc','sand-dollar'];
  const seen=new Set();
  for(let i=0;i<90&&sites.size<subjects.length;i++)for(const d of [-44,-21,-60,6,14,245,270]){
   const [x,z]=worldAtShore(land,d,(i%2?-i:i)*REED_TILE*.5);
   const tx=Math.floor(x/REED_TILE),tz=Math.floor(z/REED_TILE);
   if(seen.has(tx+','+tz))continue;
   seen.add(tx+','+tz);
-  const tile=coastalPropsForTile(land,tx,tz,null,true);
+  const tile=coastalPropsForTile(land,tx,tz,null,true,true,true);
   for(const item of tile.items){
    const id=item.materialId;
-   if(subjects.includes(id)&&!sites.has(id))sites.set(id,item);
+   if(id==='sargassum-wrack'&&(!item.anchor?.wrackBank||wrackSize(item.anchor,g.ecology)<.78))continue;
+   if(subjects.includes(id)&&!sites.has(id)&&originPresent(item.anchor,g.ecology))sites.set(id,item);
   }
  }
  // Resolve real occupied sites without adding to any food pool.
@@ -76,7 +79,16 @@ export async function openField(){
    if(w.feeding>.4)sites.set('spionid',{...w,r:.025});
   });
  }
+ const [rx,rz]=worldAtShore(land,-26,0);
+ visitRafts(land,sea,g.ecology,{x:rx,y:sea.seaLevel,z:rz},60,worldAtShore,p=>{
+  if(!sites.has('floating-sargassum')||sites.get('floating-sargassum').r<p.r)sites.set('floating-sargassum',p);
+ });
  sites.set('epiphytes',sites.get('seagrass-bed'));
+ const hammock=new Map();
+ for(const id of ['needle-palm','dwarf-palmetto']){
+  const vp=land.palmView(reeds.assets,land.transectViewpoints().scrub.target,id,reeds.placed);
+  if(vp)hammock.set(id,[vp.target[0],vp.target[2]]);
+ }
  const ids=[...plants.keys(),...animals.keys(),...sites.keys()];
  const info=()=>[ids,view.liveStudio,view.studioClock.paused,renderer.domElement.width,renderer.domElement.height,land.seed];
  reeds.streamCanopy=false;
@@ -93,7 +105,7 @@ export async function openField(){
  };
  function take(id){
   allowProps=sites.has(id)&&id!=='spionid';
-  const [sx,sz]=worldAtShore(land,14,3);
+  const [sx,sz]=hammock.get(id)??worldAtShore(land,14,3);
   const box=new Box3();
   const dir=new Vector3(.36,.46,1);
   const margin=1.43;
@@ -192,7 +204,7 @@ export async function openField(){
   }else if(sites.has(id)){
    let {x,y,z,r}=sites.get(id);
    props.contact.update(land,{x,z},view.sand,view.activePhysics?.sandTerrain);
-   y+=props.contact.height(x,z)-land.height(x,z);
+   if(id!=='floating-sargassum')y+=props.contact.height(x,z)-land.height(x,z);
    if(id==='spionid'){
     const w=sites.get(id);
     x+=.013*Math.cos(w.yaw);z+=.013*Math.sin(w.yaw);y+=.005;
@@ -211,6 +223,7 @@ export async function openField(){
   if(id==='cownose-ray'||id==='atlantic-stingray')dir.x=1.2;
   if(['spiders','bees','mice','sand-field-cricket'].includes(id))dir.z=-1;
   if(id==='marsh-conehead')dir.x=-.58;
+  if(id==='floating-sargassum'||id==='live-sea-star')dir.y=3;
   if(id==='live-sand-dollar')dir.y=.75;
   if(id==='sand-dollar')dir.y=4;
   if(['petal-mite','milk-star','pink-thread'].includes(id))dir.set(.6,1.64,1);
@@ -237,10 +250,10 @@ export async function openField(){
   camera.updateProjectionMatrix();
   controls.update();
   camera.updateMatrixWorld(true);
-  view.headlamp=!['petal-mite','pink-thread','coquina-clam','sargassum-wrack','spionid'].includes(id);
+  view.headlamp=!['floating-sargassum','live-sea-star','live-sand-dollar','sand-dollar','shell-calc','pen-shell','pen-nacre','ribbed-valve','petal-mite','pink-thread','coquina-clam','sargassum-wrack','spionid'].includes(id);
   draw.call(view);
   // The swash can move a shell completely out of a macro frame.
-  if(id==='sand-dollar'||id==='shell-calc'||id==='sea-star'||id==='ribbed-valve'){
+  if(id==='sand-dollar'||id==='shell-calc'||id==='sea-star'||id==='ribbed-valve'||id==='sargassum-wrack'){
    const site=sites.get(id);
    const tile=props.tiles.get(Math.floor(site.x/REED_TILE)+','+Math.floor(site.z/REED_TILE));
    const anchor=tile?.items.find(q=>q.materialId===id&&q.x===site.x&&q.z===site.z)?.anchor;

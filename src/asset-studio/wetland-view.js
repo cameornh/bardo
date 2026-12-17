@@ -511,7 +511,7 @@ export class WetlandView{
   }
   this.props=new CoastalPropsView(view,lighting+coastalCausticReceiver);
   Object.assign(this.props.uniforms,this.sunCaustics.uniforms);
-  this.ecology=new CoastalEcologySim({briefSquid:!!view.spectralOptics,barrierWildlife:!!view.spectralOptics,sketchWildlife:!!view.sketchWildlife,shoreGels:!!view.islandShore});
+  this.ecology=new CoastalEcologySim({briefSquid:!!view.spectralOptics,barrierWildlife:!!view.spectralOptics,sketchWildlife:!!view.sketchWildlife,shoreGels:!!view.islandShore,naturalOrigins:!!view.islandShore});
   this.props.ecology=this.ecology;
   this.weather=new CoastalWeatherSim(2187,{evolvingClouds:!!view.beachDetail,electricity:view.stormElectricity});
   this.fauna=new CoastalFaunaView(view,lighting+coastalCausticReceiver);
@@ -580,7 +580,8 @@ export class WetlandView{
   this.uniforms.coastProfile.value.fromArray(land.coastProfile??[0,0,0,0]);
   const climate=library.world.climate??land.climate;
   this.setClimate(climate,climateAtmosphere(climate,land.sandMaterial,this.weather),this.weather);
-  const assets=reedFamily(library);
+  land.regionalPalms=!!this.view.islandShore;
+  const assets=reedFamily(library,land.regionalPalms);
   const placed=library.world.instances.filter(i=>assets.some(a=>instancedReed(a)&&a.id===i.assetId));
   this.reeds.configure(assets,library.materials,placed);
   for(const s of this.reeds.placed){

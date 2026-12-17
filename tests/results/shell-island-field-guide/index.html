@@ -47,6 +47,7 @@ article{min-width:0}
 h3{font-size:17px;line-height:1.27;font-weight:620}
 .latin{font:italic 16px/1.5 Georgia,serif;color:var(--quiet)}
 .note{font-size:14px;color:var(--quiet);margin-top:4px}
+.source{display:block;border:0;background:none;color:var(--accent);text-align:left;font-weight:550;font-size:14px;padding:6px 0;text-decoration:underline;text-underline-offset:3px}
 .planned .grid{gap:0 26px}
 .planned article{border-top:1px solid var(--rule);padding:4px 0 16px}
 .planned .eyebrow{color:#865128}
@@ -69,7 +70,7 @@ footer{color:var(--quiet);border-top:1px solid var(--rule);font-size:13px;paddin
 <header>
 <div><div class="kicker">Ecology field guide · 17 December 2026</div>
 <h1>Shell Island Beach</h1>
-<p>Browse coastal life and the traces it leaves. Select a screenshot for the full frame. The eight <a href="#imagined" id="imagined">imagined animals</a> come from a sketch. Planned species and unfinished origins are listed separately.</p></div>
+<p>Browse coastal life and the traces it leaves. Select a screenshot for the full frame. The eight <a href="#imagined" id="imagined">imagined animals</a> come from a sketch. Shore finds trace back to the organisms that produced them.</p></div>
 <dl id="totals"></dl>
 </header>
 <div class="controls">
@@ -81,7 +82,7 @@ footer{color:var(--quiet);border-top:1px solid var(--rule);font-size:13px;paddin
 <details><summary>How to read this guide</summary>
 <p>Each beach entry has a visible form. Some represent groups, including a shared model for anchovies and silversides. Stages of the same animal count once. Two sponge shapes have separate entries.</p>
 <p>These are staged close-ups from the Shell Island Beach renderer, seed 2187. The capture isolates specimens, adjusts the lens and camera light, and disables painterly filters. The seabed colonies are photographed at their generated sites. Framing and lighting vary, so apparent size and background can differ from a natural encounter.</p>
-<p>Planned entries follow ecology backlog items 15–21. Broad proposals count once each. No additional land plant species are named yet. Unfinished origins include manually planted palms and finds whose appearance still needs a source. Aggregate views show population effects without resolving individual microscopic organisms.</p></details></div>
+<p>Planned entries follow ecology backlog items 15–21. Broad proposals count once each. No additional land plant species are named yet. Shore finds show the effects of mortality, transport and weathering. Aggregate views show population effects without resolving individual microscopic organisms.</p></details></div>
 <div id="list"></div>
 <div hidden id="none"><p>No matches for these filters.</p><button class="clear" id="reset">Clear filters</button></div>
 <footer>Shell Island Beach · Seed 2187 · Habitat labels identify a typical setting for each entry.</footer>
@@ -99,21 +100,21 @@ const node=(parent,type,value,cls)=>{
  if(value)child.textContent=value;
  parent.append(child);return child;
 };
-const tabs=['All','Plants & algae','Animals','Aggregate','Planned','Unfinished origins'];
+const tabs=['All','Plants & algae','Animals','Aggregate','Planned','Shore finds'];
 const intros=[
  'Flowering plants, grasses, shrubs, trees and visible algal growth.',
  'Residents, seasonal visitors and bottom-dwelling colonies.',
  'The water, organic debris and sediment show the combined effects of tiny organisms. The two marine snow views compare different grazing levels at the same site.',
  'Future species and broader groups. Each entry names its backlog item.',
- 'These palms and shore finds are visible. Their natural recruitment, source or journey to the beach is still unfinished.'
+ 'Shells, dried animals and wrack left by waves on the beach or seabed.'
 ];
-const group=r=>r.unfinished?'Unfinished origins':r.status==='Beach'?r.kind:r.status;
-const label=r=>(r.status==='Aggregate'?'Aggregate · ':'')+(r.unfinished?(r.status==='Shore finds'?'Shore find':'Placed only')+' · ':'')+r.habitat+(r.item?' · Item '+r.item:'');
+const group=r=>r.status==='Beach'?r.kind:r.status;
+const label=r=>(r.status==='Aggregate'?'Aggregate · ':'')+r.habitat+(r.item?' · Item '+r.item:'');
 const photo=r=>r.image||'./'+r.id+'.webp';
 const viewer=el('viewer'),place=el('place'),search=el('search');
 const normalize=s=>s.toLowerCase().replaceAll(/[’' -]/g,'');
 let active='All',photos=[],index=0;
-for(const [k,match] of [['Visible forms',r=>r.status==='Beach'],['Aggregate',r=>r.status==='Aggregate'],['Unfinished',r=>r.unfinished||r.status==='Planned']]){
+for(const [k,match] of [['Visible forms',r=>r.status==='Beach'],['Aggregate',r=>r.status==='Aggregate'],['Shore finds',r=>r.status==='Shore finds'],['Planned',r=>r.status==='Planned']]){
  const d=node(el('totals'),'div');
  node(d,'dt',k);node(d,'dd',String(inventory.filter(match).length));
 }
@@ -129,10 +130,12 @@ function identify(p,r){
  if(r.latin)node(p,'div',r.latin,'latin');
  if(r.note)node(p,'p',r.note,'note');
 }
-function show(i){
- index=(i+photos.length)%photos.length;
- const r=photos[index];
- el('position').textContent=(index+1)+' / '+photos.length;
+let sequence=[];
+function show(i,entries=sequence){
+ sequence=entries;
+ index=(i+sequence.length)%sequence.length;
+ const r=sequence[index];
+ el('position').textContent=(index+1)+' / '+sequence.length;
  el('large').src=photo(r);el('large').alt=r.name;
  el('caption').replaceChildren();identify(el('caption'),r);
  if(!viewer.open)viewer.showModal();
@@ -163,9 +166,16 @@ function render(){
     const b=node(article,'button','','photo');
     b.setAttribute('aria-label','Enlarge '+r.name);
     const img=node(b,'img');img.alt=r.name;img.loading='lazy';img.width=816;img.height=612;img.src=photo(r);
-    const n=photos.push(r)-1;b.onclick=()=>show(n);
+    const n=photos.push(r)-1;b.onclick=()=>show(n,photos);
    }
    identify(article,r);
+   if(r.sources){
+    const living=r.sources.map(id=>inventory.find(x=>x.id===id));
+    for(const source of living){
+     const compare=node(article,'button','Compare with '+source.name,'source');
+     compare.onclick=()=>show(0,[source,r]);
+    }
+   }
   }
  }
  el('count').textContent=rows.length+' of '+inventory.length+' entries · '+photos.length+' screenshots';

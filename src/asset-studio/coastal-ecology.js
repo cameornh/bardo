@@ -1,3 +1,4 @@
+import {startOrigins,advanceOrigins,landingRate} from './coastal-origins.js';
 import {sketches,sketchDiets} from './sketch-fauna/residents.js';
 import {activityClimate,guildActivity} from './wildlife-activity.js';
 import {advanceMarsh,startMarsh,restoreMarsh,noteScrapes} from './coastal-marsh.js';
@@ -99,8 +100,9 @@ const CYCLE_BOUNDS = {
 const h2 = (res, halfSat = 1.0) => Math.max(0, res) / (halfSat + Math.max(0, res));
 
 export class CoastalEcologySim {
- constructor({briefSquid=false,barrierWildlife=false,sketchWildlife=false,shoreGels=false}={}) {
+ constructor({briefSquid=false,barrierWildlife=false,sketchWildlife=false,shoreGels=false,naturalOrigins=false}={}) {
   if(shoreGels)this.jellyStrandings=[];
+  if(naturalOrigins)this.origins=null;
   this.sketchWildlife=sketchWildlife;
   this.briefSquid=briefSquid;this.barrierWildlife=barrierWildlife;
   this.reset();
@@ -108,6 +110,7 @@ export class CoastalEcologySim {
 
  reset(seed = 2187, climate = null) {
   this.seed = seed >>> 0;
+  if(this.origins)this.origins=null;
   this.ecoHours = 0;
   const day=climate?.dayOfYear??DEFAULT_COASTAL_CLIMATE.dayOfYear;
   this.insects=initialInsects(day);
@@ -244,6 +247,7 @@ export class CoastalEcologySim {
   this.shoreCrabBudgets=startShoreCrabs(this);
   this.fishBudgets=startFish(this);
   this.molluskBudgets=startMollusks(this);
+  if(this.origins!==undefined)this.origins=startOrigins(this,this.origins);
   this.shrimpBudget=startCrabBudget(this,'seagrassShrimp');
   this.swimmingCrabBudget=startCrabBudget(this,'swimmingCrabs');
   this.shrimpBudget.audit=startPreyAudit(this,'seagrassShrimp',this.shrimpBudget);
@@ -386,9 +390,10 @@ export class CoastalEcologySim {
   const seagrassShear = 0.065 * Math.max(0, f.waveEnergy - 1.35) * C.seagrassHealth;
   // Shear is potential exposure. The protected root stock cannot strand.
   const clipped=seagrassShear*Math.max(0,C.seagrassHealth-.15)/C.seagrassHealth;
-  const offshore =
+  const interception =
    0.60 * f.wrackSubsidy * (0.72 + 0.28 * f.season.sargassumFlux) * (0.86 + 0.28 * f.tide.strandingPulse)
    * (1 + .55 * R.wrack / (1 + R.wrack));
+  const offshore=this.origins?landingRate(this.origins,f,h,interception):interception;
   // Existing mats intercept incoming drift. Without supply they cannot
   // grow. Crowded strandlines lose loose material back to the surf.
   const wrackStranding=offshore+.65*clipped;
@@ -712,6 +717,7 @@ export class CoastalEcologySim {
    advancePlankton(this,h,f2,q.washedOut,this.marineBudget.biodeposits-priorDeposits);
    for(const guild in f2.flightHabitats)distributeFliers(this,h,q.flight.rates[guild],f2.flightHabitats[guild],guild);
    advanceMarsh(this,h,q,f2);
+   if(this.origins)advanceOrigins(this,h,f2,q);
    mixFood(this,h,k2.fluxes);
    noteShoreLevel(this,f2.tide);
    advanceCarrion(this,h,f2.avianRoostBoost,f2.tide);
@@ -1405,6 +1411,7 @@ export class CoastalEcologySim {
   this.molluskBudgets.coquinaClams.audit??=startPreyAudit(this,'coquinaClams',this.molluskBudgets.coquinaClams);
   this.molluskBudgets.marshPeriwinkles.audit??=startPreyAudit(this,'marshPeriwinkles',this.molluskBudgets.marshPeriwinkles);
   restoreMarsh(this);
+  if(this.origins&&!snapshot.origins)this.origins=startOrigins(this);
   this.molluskBudgets.bayScallops.audit??=startPreyAudit(this,'bayScallops',this.molluskBudgets.bayScallops);
   for(const k of shoreCrabs)this.shoreCrabBudgets[k].audit??=startPreyAudit(this,k,this.shoreCrabBudgets[k]);
   if(!snapshot.hopperBudget)this.hopperBudget=startHoppers(this);
@@ -1420,6 +1427,7 @@ export class CoastalEcologySim {
 
  snapshot() {
   return {
+   ...(this.origins?{origins:structuredClone(this.origins)}:{}),
    ...(this.sketchWildlife?{emptyHobbleshells:structuredClone(this.emptyHobbleshells)}:{}),
    seed: this.seed, liveCalendar:this.liveCalendar,individualExchange:this.individualExchange,
    externalState: {...this.externalState},

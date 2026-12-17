@@ -726,7 +726,7 @@ const inventory=[
   "id": "pen-shell",
   "name": "Stiff pen shell",
   "latin": "Atrina sp.",
-  "note": "A live bivalve embedded point first in sand."
+  "note": "Filters phytoplankton while anchored point first in sand. Detached valves can expose nacre."
  },
  {
   "status": "Beach",
@@ -735,7 +735,7 @@ const inventory=[
   "id": "live-sand-dollar",
   "name": "Live sand dollar",
   "latin": "",
-  "note": "Living bed form. Feeding remains open work."
+  "note": "Feeds on organic matter in the sand. Empty tests can travel shoreward and bleach."
  },
  {
   "status": "Beach",
@@ -855,24 +855,40 @@ const inventory=[
   "note": "Small depressions and displaced grains mark a patch of reworked sediment."
  },
  {
-  "status": "Placed only",
+  "status": "Beach",
   "kind": "Plants & algae",
-  "habitat": "Dune scrub",
+  "habitat": "Woodland",
   "id": "needle-palm",
   "name": "Needle palm",
   "latin": "Rhapidophyllum hystrix",
-  "note": "Manual planting only. Natural recruitment is unfinished.",
-  "unfinished": true
+  "note": "Scattered adults grow in sheltered, damp litter. Young offsets emerge beside the parent clump."
  },
  {
-  "status": "Placed only",
+  "status": "Beach",
   "kind": "Plants & algae",
-  "habitat": "Dune scrub",
+  "habitat": "Woodland",
   "id": "dwarf-palmetto",
   "name": "Dwarf palmetto",
   "latin": "Sabal minor",
-  "note": "Manual planting only. Natural recruitment is unfinished.",
-  "unfinished": true
+  "note": "Seeds from fallen fruit establish below trees along freshwater margins, clear of salt spray."
+ },
+ {
+  "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Gulf surface",
+  "id": "floating-sargassum",
+  "name": "Floating Sargassum",
+  "latin": "Sargassum spp.",
+  "note": "Gold floats buoy the branches. Sunlit offshore growth supplies drifting mats that can wash onto the beach."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "live-sea-star",
+  "name": "Gray sea star",
+  "latin": "Luidia clathrata",
+  "note": "A five-armed predator of small clams on sandy bottoms. Strong surf can carry its remains ashore."
  },
  {
   "status": "Shore finds",
@@ -880,9 +896,11 @@ const inventory=[
   "habitat": "Open beach",
   "id": "sea-star",
   "name": "Dried sea star",
-  "latin": "",
-  "note": "The living predator and stranding process are planned.",
-  "unfinished": true
+  "latin": "Luidia clathrata",
+  "note": "Waves carry the remains of gray sea stars onto the strand. Exposed arms dry between tides.",
+  "sources": [
+   "live-sea-star"
+  ]
  },
  {
   "status": "Shore finds",
@@ -891,8 +909,10 @@ const inventory=[
   "id": "sand-dollar",
   "name": "Bleached sand dollar",
   "latin": "",
-  "note": "A bleached test. Linking it to a sand dollar’s death and transport is unfinished.",
-  "unfinished": true
+  "note": "Dead sand dollars leave fragile skeletons called tests. Surf sorts them onto sand where they gradually bleach.",
+  "sources": [
+   "live-sand-dollar"
+  ]
  },
  {
   "status": "Shore finds",
@@ -901,8 +921,11 @@ const inventory=[
   "id": "shell-calc",
   "name": "Mollusk shell",
   "latin": "",
-  "note": "A strandline shell still needs a mollusk source and a path to shore.",
-  "unfinished": true
+  "note": "Coquina clams leave paired valves and periwinkles leave spiral shells. Swash sorts the empty shells along older waterlines.",
+  "sources": [
+   "coquina-clam",
+   "marsh-periwinkle"
+  ]
  },
  {
   "status": "Shore finds",
@@ -911,8 +934,10 @@ const inventory=[
   "id": "sargassum-wrack",
   "name": "Sargassum wrack",
   "latin": "Sargassum spp.",
-  "note": "Washed-up fronds still need an offshore source and drift to shore.",
-  "unfinished": true
+  "note": "Onshore drift delivers floating algae to the swash. Falling water leaves windrows for beach scavengers.",
+  "sources": [
+   "floating-sargassum"
+  ]
  },
  {
   "status": "Shore finds",
@@ -921,8 +946,10 @@ const inventory=[
   "id": "ribbed-valve",
   "name": "Ribbed shell valve",
   "latin": "",
-  "note": "A detached valve still needs a source bivalve and transport.",
-  "unfinished": true
+  "note": "After a bay scallop dies, currents shift its detached valves into pockets of coarse shell gravel.",
+  "sources": [
+   "bay-scallop"
+  ]
  },
  {
   "status": "Shore finds",
@@ -931,8 +958,10 @@ const inventory=[
   "id": "pen-nacre",
   "name": "Exposed pen shell nacre",
   "latin": "",
-  "note": "The exposed inner shell still needs a link to a living pen shell.",
-  "unfinished": true
+  "note": "A dead pen shell sheds its valves. Short rolls and abrasion expose the lustrous inner layer close to the parent bed.",
+  "sources": [
+   "pen-shell"
+  ]
  },
  {
   "status": "Planned",
@@ -1000,16 +1029,6 @@ const inventory=[
   "habitat": "Seagrass & seabed",
   "id": null,
   "name": "Oysters",
-  "latin": "",
-  "note": "Extend the seafloor community and its feeding interactions.",
-  "item": 16
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Seagrass & seabed",
-  "id": null,
-  "name": "Living sea stars",
   "latin": "",
   "note": "Extend the seafloor community and its feeding interactions.",
   "item": 16

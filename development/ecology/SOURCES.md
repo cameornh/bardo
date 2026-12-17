@@ -187,3 +187,11 @@ The cordgrass patches reuse the periwinkle farming study by [Silliman and Newell
 
 - [National Park Service, Perdido Key beach mouse](https://home.nps.gov/guis/learn/nature/pk-beach-mouse.htm) describes seed storage and germination of uneaten seeds. The simulation borrows this behavior for the Choctawhatchee subspecies. [Florida FWC](https://myfwc.com/wildlifehabitats/profiles/mammals/land/choctawhatchee-beach-mouse/) documents its diet.
 - [Resilience to shading in turtle grass on the Florida Gulf coast](https://repository.library.noaa.gov/view/noaa/39495/noaa_39495_DS1.pdf) informs the delayed response of leaf area to limited light. The meadow shares one response across grass species. The simulated timing and nutrient doses are experimental.
+
+## 2026-12-17
+
+- [Florida Native Plant Society, needle palm](https://www.fnps.org/plant/rhapidophyllum-hystrix) informs the sheltered sites, salt sensitivity and clumping habit.
+- [NC State Extension, dwarf palmetto](https://plants.ces.ncsu.edu/plants/sabal-minor/common-name/dwarf-palmetto/) informs the understory habitat and seed-grown young.
+- [NOAA, Sargassum](https://oceanservice.noaa.gov/news/sargassum/welcome.html) informs the floating mats, drifting supply and stranding.
+- [Prey selection in Luidia clathrata](https://pubmed.ncbi.nlm.nih.gov/28311602/) informs the link to small mollusks. The simulation uses the local coquina stock.
+- [Hilber, sand dollar feeding](https://digitalcommons.usf.edu/etd/3874/) informs the use of food in sediment. The model groups sediment organics into one resource.

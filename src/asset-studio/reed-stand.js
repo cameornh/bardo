@@ -7,7 +7,7 @@ import {REED_TILE} from './wetland.js';
 const rad=Math.PI/180;
 export const MAX_ACTIVE_CROWNS=12;
 export const MAX_WIND_REFERENCE_PARTS=224;
-export function reedFamily(library){
+export function reedFamily(library,regional=false){
  const members=library.families.find(f=>f.id==='example-rushes')?.members??[];
  const assets=members.map(m=>library.assets.find(a=>a.id===m.assetId));
  const local=new Set(assets.map(a=>a?.speciesId));
@@ -15,6 +15,9 @@ export function reedFamily(library){
  for(const a of library.assets){
   const role=a.ecology?.palmRole;
   if(role && !assets.includes(a) && (placed.has(a.id) || (role==='recruit'&&local.has(a.speciesId))))assets.push(a);
+ }
+ if(regional)for(const a of library.assets){
+  if(a.ecology?.palmRole==='regional'&&!assets.includes(a))assets.push(a);
  }
  return assets;
 }
@@ -63,7 +66,7 @@ function breakGroundJoint(sim,state,r){
 
 export class ReedStand{
  constructor(sim,library){
-  this.sim=sim;this.library=library;this.assets=reedFamily(library);this.materials=new Map(library.materials.map(m=>[m.id,m]));
+  this.sim=sim;this.library=library;this.assets=reedFamily(library,sim?.sand?.landscape?.regionalPalms);this.materials=new Map(library.materials.map(m=>[m.id,m]));
   this.planted=new Map();
   for(const i of library.world.instances){
    const variant=this.assets.findIndex(a=>instancedReed(a)&&a.id===i.assetId);
