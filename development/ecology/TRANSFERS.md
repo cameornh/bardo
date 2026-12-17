@@ -4,6 +4,16 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+## Animal travel
+
+On the live beach, active saves restore exact positions. On eviction, [resident and colony records](../../src/asset-studio/coastal-population.js) keep demographic and feeding history. [Other visitors and insects](../../src/asset-studio/wildlife-travel.js) keep their encounter slots, including spent visits. A burrow, nest, feeding patch or school route is still a place in the world. The animal’s last moving pose can be discarded. The CPU wildlife worker and its local fallback use the same simulation clock, terrain and independent seeded draws. Visual detail does not select the distribution.
+
+On return, terrestrial and aquatic residents sample around regenerated habitat slots. Flying animals can clear low sand walls. Drifters return to water or strand at their local margin, and passing hunters advance along their routes. A blocked walker or swimmer retains an anchor. The [local search](../../src/asset-studio/wildlife-paths.js) checks slope or water clearance along feasible paths and weights the destinations by path length and elapsed time. Scripted movement remains constrained after return until an exit opens or the player moves the animal. The shared basin is enough for killifish with a clear route to it.
+
+[Regression coverage](../../tests/studio-wildlife-travel.test.js) spans 58 sector-managed forms, including the seven described below. Two other crawlers, live sand dollars and gray sea stars, use time-dependent positions around their bed sites when a tile is created. They stop at local barriers and preserve explicit player edits. Zooplankton and swale larvae resolve from local stocks. The two sponge forms, sea whips, pen shells and tube worms stay with their substrates. The guide counts these as 67 animal entries. A ten-sector round trip on seed 2187 returned 1,841 bodies and encounter slots with no change in counts at a fixed ecological date. Separate winter coverage includes sanderlings.
+
+The initial escape test looks up to 2.4 m in cardinal directions, at 30 cm intervals on unmodified terrain and 4 cm for possible edits. The local search checks every 4 cm and caps path length at 2.4 m. It uses the current terrain and water datum. Large enclosures, thin walls, changing tide and gate histories, solid objects and overhead barriers can defeat this approximation. The archives are bounded and favor restricted records. Player-placed assets retain their explicit transforms.
+
 ## Small seabed animals
 
 The [CPU food model](../../src/asset-studio/coastal-bed-stocks.js) couples eight pools to plankton on each tracked 48 m stretch and in the regional remainder. Light, turbidity, nutrients and scour govern the photosynthetic diatom film. Grass ceriths and grass flat isopods graze blade algae. Burrowing amphipods filter phytoplankton. Dwarf brittle stars collect film and detritus. Ghost shrimp and clam worms draw on the organic sediment remaining after other consumers. Burrow irrigation increases aerobic decomposition and charges the water column for oxygen. This approximates sediment exchange without excavating a tunnel. Deaths and unassimilated food return to sediment. Older saves partition existing food and book only newly introduced reserve floors as opening mass.

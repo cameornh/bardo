@@ -21,7 +21,7 @@ function beach(){
  const land=new Wetland(2187),sim=new CoastalFaunaSim(2187);
  const eco=new CoastalEcologySim({naturalOrigins:true,barrierWildlife:true});
  eco.reset(2187,land.climate);
- sim.smallBedWildlife=true;sim.ecology=eco;
+ sim.smallBedWildlife=true;sim.habitatTravel=true;sim.ecology=eco;
  sim.spawnSector(0,land,'gulf');
  const tick=()=>{
   eco.advanceRealSeconds(.05,land.climate,wind);
@@ -71,6 +71,8 @@ test('seabed transects resolve mobile residents, independent of camera, detail a
   sim.step(.05,land,wind,null,eco);
   worker.step({...input,stream:{x,z},dt:.05,tick:11+i});
   assert.deepEqual(pose(sim),pose(worker.root.sim));
+  const all=s=>s.agents.map(a=>[a.speciesId,a.x,a.y,a.z,a.confined]);
+  assert.deepEqual(all(sim),all(worker.root.sim));
  }
 });
 

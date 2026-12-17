@@ -1,3 +1,4 @@
+import {archiveSites,checkpointPose,placeReturn,travelClock,travelPocket} from './wildlife-travel.js';
 import {canSettle} from './coastal-bed-animals.js';
 import {recordBedAbsence,returnBedPose} from './coastal-bed-travel.js';
 import {bedById} from './coastal-bed-stocks.js';
@@ -53,7 +54,7 @@ const colonies={
 // The generated sites describe habitat area, not a minimum resident count.
 // The ledger stores demographic state, never rigs, meshes or target references.
 // Compact colonies outlive the 64 full sector records.
-export function rememberSector(sim, key) {
+export function rememberSector(sim, key, away=false) {
  const rows = [];
  const shells=sim.sectorRecords.get(key).vacantShells?.slice();
  for (const a of sim.agents) {
@@ -83,6 +84,13 @@ export function rememberSector(sim, key) {
   if(a.guild==='sheepsheadMinnows')row.push(a.dryHours??0,a.color,a.accent,a.basinX,a.basinZ,!!a.brood);
   // The preceding species-specific fields occupy indices 0–22.
   if(a.handMemory?.until>sim.time)row[23]={...a.handMemory};
+  if(sim.habitatTravel&&!a.bedAnimal){
+   if(!away)row[24]=checkpointPose(a);
+   else if(!colonies[colonyKey(a)]){
+    const pocket=travelPocket(a,sim.land,swaleWater(sim));
+    if(pocket)row[24]={pocket};
+   }
+  }
   if(a.bedAnimal){
    const {x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,releaseAlarm}=a;
    row[24]={x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,
@@ -97,7 +105,8 @@ export function rememberSector(sim, key) {
 }
 
 export function archiveSector(sim,key) {
- const saved=rememberSector(sim,key);
+ const saved=rememberSector(sim,key,true);
+ if(sim.habitatTravel)archiveSites(saved,sim.land,swaleWater(sim),sim.time);
  recordBedAbsence(saved,sim.land,swaleWater(sim),sim.time);
  const rec=sim.sectorRecords.get(key);
  for(const [guild,{id,ledger}] of Object.entries(colonies)){
@@ -105,8 +114,9 @@ export function archiveSector(sim,key) {
   if(!sites?.length)continue;
   // Retain one regional coast of lightweight colonies independently of
   // the full animal archive. Empty rosters are meaningful here.
-  const residents=sim.agents.filter(a=>a.sectorKey===key && colonyKey(a)===guild && a.alive!==false).map(compact);
-  records.set(key,{hour:sim.bioHours,band:rec.band,sectorIdx:rec.sectorIdx,
+  const residents=sim.agents.filter(a=>a.sectorKey===key && colonyKey(a)===guild && a.alive!==false)
+   .map(a=>compactAway(sim,a,saved));
+  records.set(key,{hour:sim.bioHours,...(sim.habitatTravel?{awaySince:saved.awaySince,awayHour:saved.hour}:null),band:rec.band,sectorIdx:rec.sectorIdx,
    sites:sites.map(({slot,homeAlong,transit,nestStart,hasNest,nestX,nestZ,nestY,podId,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,stem,bedY,basinX,basinZ,refuge})=>
     ({slot,homeAlong,transit,nestStart,hasNest,nestX,nestZ,nestY,podId,len,width,height,sex,speciesId,guild,clawRight,color,accent,clawTip,burrowY,stem,bedY,basinX,basinZ,refuge})),residents});
   const field=colonies[guild].patrol??colonies[guild].emergence;
@@ -132,7 +142,7 @@ export function archiveSector(sim,key) {
   saved.rows=saved.rows.filter(row=>row[0]!==id);
   if(records.size>PATCH_COUNT){
    const fields=sim.ecology?.foodPatches;
-   const keys=[...records.keys()].filter(k=>k!==key && !sim.archive.has(k));
+   const keys=[...records.keys()].filter(k=>k!==key && !sim.archive.has(k) && !records.get(k).residents.some(a=>a.pocket));
    const pooled=keys.find(k=>!fields?.[guild]?.cells[k] && !fields?.wrack?.cells[k]);
    records.delete(pooled??keys[0]);
   }
@@ -141,8 +151,8 @@ export function archiveSector(sim,key) {
  if(sim.archive.size>64){
   // Prefer to forget freely mixed sectors before a player-made enclosure.
   let oldest=sim.archive.keys().next().value;
-  if(sim.smallBedWildlife)for(const [name,entry] of sim.archive){
-   if(!entry.rows.some(row=>row[24]?.pocket)){oldest=name;break;}
+  if(sim.smallBedWildlife||sim.habitatTravel)for(const [name,entry] of sim.archive){
+   if(!entry.confined&&!entry.rows.some(row=>row[24]?.pocket)){oldest=name;break;}
   }
   sim.archive.delete(oldest);
  }
@@ -188,7 +198,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   if(replace.size){
    rec.nurseries=rec.nurseries?.filter(s=>!replace.has(colonyKey(s.parent)));
    sim.agents=sim.agents.filter(a=>a.sectorKey!==key || !replace.has(colonyKey(a)));
-   for(const colony of returning)restoreColony(rec,colony);
+   for(const colony of returning)restoreColony(rec,colony,sim,key);
   }
   return;
  }
@@ -258,7 +268,12 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   if(id==='fiddler-crab' && sheltered)restoreBurrow(a);
   Object.assign(a,{energy,satiation});
   a.hunger=a._calcHunger=1-(.65*energy+.35*satiation);
-  if (cycle!=null) dependent.push({a,cycle,natalIndex});
+  if(sim.habitatTravel){
+   if(saved.awaySince!=null&&cycle==null)
+    placeReturn(sim,key,a,slot,travelClock(sim,saved),row[24]?.pocket,swaleWater(sim));
+   else if(row[24]?.x!=null)Object.assign(a,row[24]);
+  }
+  if (cycle!=null) dependent.push({a,cycle,natalIndex,pose:sim.habitatTravel&&saved.awaySince==null&&row[24]?.x!=null});
  }
  if (elapsed<24*90) {
   for(const [id,start,cycle,hatched,phase,remaining] of saved.sites){
@@ -268,13 +283,13 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
    for(const child of dependent){
     if(child.a.speciesId!==id || child.cycle!==cycle)continue;
     Object.assign(child.a,{natalSite:site,natalIndex:child.natalIndex});
-    if(isSeabird(child.a.guild))Object.assign(child.a,{airborne:false,x:site.x,z:site.z,y:site.y+child.a.len*.31});
+    if(!child.pose&&isSeabird(child.a.guild))Object.assign(child.a,{airborne:false,x:site.x,z:site.z,y:site.y+child.a.len*.31});
     site.children.push(child.a);
    }
   }
  }
  for(const {a} of dependent)if((a.guild==='sheepsheadMinnows'||a.guild==='baitfish') && !a.natalSite)releaseMinnow(a,a.guild==='baitfish'?.064:undefined);
- for(const colony of returning)restoreColony(rec,colony);
+ for(const colony of returning)restoreColony(rec,colony,sim,key);
  if(elapsed>0) exchange(sim,key,rec,elapsed,true);
 }
 
@@ -411,13 +426,45 @@ function compact(a){
   growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours,hypoxiaHours,shortageHours};
 }
 
-function restoreColony(rec,colony){
+// Old archives have the census hour but no departure timestamp. Active
+// sectors are rebuilt separately from their exact checkpoint.
+export function migrateTravelClocks(sim){
+ for(const {ledger} of Object.values(colonies))for(const c of sim[ledger].values()){
+  if(c.awaySince!=null)continue;
+  c.awaySince=sim.time;c.awayHour=c.hour;
+  for(const record of c.residents){delete record.flight;delete record.landing;}
+ }
+}
+
+// The transient landing and flight positions only belong in an active save.
+function compactAway(sim,a,saved){
+ const record=compact(a);
+ if(sim.habitatTravel){
+  delete record.flight;delete record.landing;
+  const pocket=travelPocket(a,sim.land,swaleWater(sim));
+  if(pocket){
+   record.pocket=pocket;
+   if(saved)saved.confined=true;
+  }
+ }
+ return record;
+}
+
+function restoreColony(rec,colony,sim,key){
+ const restore=a=>{
+  const live=materialize(rec,a);
+  if(live&&sim.habitatTravel&&colony.awaySince!=null&&!a.dependent){
+   const seconds=travelClock(sim,colony);
+   placeReturn(sim,key,live,a.slot,seconds,a.pocket,swaleWater(sim));
+  }
+  return live;
+ };
  const parent=colony.residents.find(a=>a.pouch);
- const site=parent && materialize(rec,parent)?.brood;
+ const site=parent && restore(parent)?.brood;
  if(site)Object.assign(site,parent.pouch);
  for(const a of colony.residents){
   if(a===parent)continue;
-  const live=materialize(rec,a);
+  const live=restore(a);
   if(live && a.dependent && site){
    live.natalSite=site;
    if(isSeabird(live.guild))Object.assign(live,{airborne:false,x:site.x,z:site.z,y:site.y+live.len*.31});
@@ -443,7 +490,7 @@ function materialize(rec,a){
  if(a.guild==='shorebirds')traits.wingSpan=a.len*1.95;
  const live=rec.create({...site,...traits,foodSector:a.sectorKey,skipNursery:isSeabird(a.guild) && (a.dependent || a.lifeStage!=='adult') || fish&&!a.pouch || a.guild==='coastalSharks' && !nurseryAnchor(a)},true);
  Object.assign(live,traits);
- if(a.guild==='dragonlets' && flight)Object.assign(live,flight);
+ if(a.guild==='dragonlets' && flight?.x!=null)Object.assign(live,flight);
  if(a.guild==='tigerBeetles')restoreBeetle(live,escape);
  if(a.guild==='kelpFlies'||a.guild==='sandGnats')restoreFly(live,landing);
  if((a.guild==='coastalSharks'||a.guild==='rays') && live.brood && a.pouch)Object.assign(live.brood,a.pouch);
@@ -572,7 +619,7 @@ function exchangeSchools(sim,coast,hours,randomFor){
    if(!d || d.residents.length<c.residents.length+4 || d.residents.length<=(source?.residents.length??0))continue;
    const pods=new Map();
    for(const a of d.residents){
-    if(a.carried||a.isPlaced||a.natalSite||a.dependent||a.movedHour===sim.bioHours||
+    if(a.pocket||a.confined||a.carried||a.isPlaced||a.natalSite||a.dependent||a.movedHour===sim.bioHours||
        (a.brood?.phase??a.pouch?.phase??'inactive')!=='inactive')continue;
     const id=d.sites[a.slot%d.sites.length].podId;
     if(!pods.has(id))pods.set(id,[]);
@@ -695,7 +742,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   }
   if(guild==='baitfish')releaseOrphans(c);
   if(!c.rec){
-   c.residents=c.residents.map(a=>live.has(a)?compact(a):a);
+   c.residents=c.residents.map(a=>live.has(a)?compactAway(sim,a):a);
    continue;
   }
   const rec=c.rec;
@@ -734,7 +781,7 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
      donors.set(a.sectorKey,group);
     }
     group.count++;
-    if(group.stock>.02 && !a.flooded && (a.brood?.phase??a.pouch?.phase??'inactive')==='inactive' && !a.carried && !a.isPlaced && !(a.airY>0) && a.movedHour!==sim.bioHours)group.available.push(a);
+    if(group.stock>.02 && !a.pocket && !a.confined && !a.flooded && (a.brood?.phase??a.pouch?.phase??'inactive')==='inactive' && !a.carried && !a.isPlaced && !(a.airY>0) && a.movedHour!==sim.bioHours)group.available.push(a);
    }
    continue;
   }

@@ -63,8 +63,15 @@ export function waterSites(land,eco,eye,time,visit,only,level=land.climate.seaLe
    if(hash(a)>=amount)continue;
    const phase=hash(a+1)*6.283,t=time*.42+phase;
    // Small bounded excursions cannot carry a sample across its parent cell.
-   const px=s.bed?x:x+.003*Math.cos(t),pz=s.bed?z:z+.003*Math.sin(t);
-   const py=s.bed?y:level-(.24+.5*hash(a+2)+.002*Math.sin(t*.8))*Math.min(depth,2.4);
+   const crawl=s.swale&&eco.origins;
+   const radius=crawl?.008:s.bed?0:.003;
+   let px=x+radius*Math.cos(t),pz=z+radius*Math.sin(t);
+   let py=s.bed?y:level-(.24+.5*hash(a+2)+.002*Math.sin(t*.8))*Math.min(depth,2.4);
+   if(crawl){
+    const bed=land.height(px,pz);
+    if(bed<level-.01&&Math.abs(bed-y)<radius)py=bed;
+    else{px=x;pz=z;}
+   }
    if(!only&&Math.abs(py-eye.y)>.48)continue;
    visit({s,key,id:s.id+'/'+i+'/'+j,x:px,y:py,z:pz,amount,phase,seed:a,
     yaw:6.283*hash(a+3),size:s.span*(.86+.25*hash(a+4))});

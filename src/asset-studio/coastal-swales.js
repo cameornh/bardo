@@ -110,7 +110,7 @@ export function cycleSwales(sim,coast,hours,randomFor){
    let donor,fish;
    for(const q of nearby){
     if(q===p || q.depth<.1 || q.fish.length<=p.fish.length+1 || q.fish.length<=(donor?.fish.length??0))continue;
-    const candidate=q.fish.find(a=>!a.dependent && !a.natalSite && !a.brood && !a.pouch && a.movedHour!==sim.bioHours);
+    const candidate=q.fish.find(a=>!a.pocket && !a.confined && !a.dependent && !a.natalSite && !a.brood && !a.pouch && a.movedHour!==sim.bioHours);
     if(!candidate || crossingHeight(land,q,p,sim.swaleRoutes.cache)>water-.06)continue;
     donor=q;fish=candidate;
    }

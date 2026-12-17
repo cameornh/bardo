@@ -1,4 +1,5 @@
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
+import {sampleReachable,pitch,limit} from './wildlife-paths.js';
 import {bedById} from './coastal-bed-stocks.js';
 
 // The moving and unloaded animals both follow the edited bottom. A tide can
@@ -7,7 +8,6 @@ export function bedPassable(from,to,run,ceiling){
  return (from>ceiling||to<=ceiling)&&Math.abs(to-from)<=run+1e-6;
 }
 
-const pitch=.04,cell=2*pitch,limit=30; // 2.4 m of local travel, sampled every 4 cm
 function corridor(land,x,z,bed,dx,dz,ceiling){
  for(let i=1;i<=2*limit;i++){
   const h=land.height(x+i*dx,z+i*dz);
@@ -44,46 +44,9 @@ export function recordBedAbsence(saved,land,level,now){
  }
 }
 
-// Four-connected shortest paths prevent crossing dry corners or cutting
-// through a spit. Only build this temporary field when a pocket reopens.
-// The travel budget bounds path length, while the random walk spreads at
-// sqrt(time) after several seconds of persistent motion.
 export function samplePocket(land,[x,z],ceiling,speed,seconds,random){
- const start=land.height(x,z);
- if(start>ceiling)speed*=.24;
- const budget=Math.min(limit*cell,speed*Math.max(0,seconds));
- if(!budget)return [x,z];
- const radius=Math.floor(budget/cell),side=2*radius+1,count=side*side;
- const depth=new Int16Array(count).fill(-1),queue=new Uint16Array(count);
- const heights=new Float64Array(count),center=radius*(side+1);
- queue[0]=center;depth[center]=0;heights[center]=start;
- const persistence=5; // seconds before a typical turn
- const spread2=Math.max(cell*cell,2*speed*speed*seconds*persistence);
- let picked=center,total=1,tail=1;
- const steps=[[1,pitch,0],[-1,-pitch,0],[side,0,pitch],[-side,0,-pitch]];
- for(let head=0;head<tail;head++){
-  const i=queue[head],d=depth[i];
-  if(d>=radius)continue;
-  const u=x+(i%side-radius)*cell,v=z+(Math.floor(i/side)-radius)*cell;
-  for(const [delta,dx,dz] of steps){
-   const j=i+delta;
-   if(depth[j]!==-1)continue;
-   const mid=land.height(u+dx,v+dz);
-   if(!bedPassable(heights[i],mid,pitch,ceiling))continue;
-   const h=land.height(u+2*dx,v+2*dz);
-   if(!bedPassable(mid,h,pitch,ceiling))continue;
-   depth[j]=d+1;heights[j]=h;queue[tail++]=j;
-   const distance=(d+1)*cell,weight=Math.exp(-distance*distance/(2*spread2));
-   // Weighted reservoir draw, without retaining a second list of targets.
-   total+=weight;
-   if(random()*total<weight)picked=j;
-  }
- }
- // A final short step gives even a slow snail movement below grid scale.
- const u=x+(picked%side-radius)*cell,v=z+(Math.floor(picked/side)-radius)*cell;
- const run=Math.min(pitch,budget-depth[picked]*cell)*Math.sqrt(random()),angle=random()*Math.PI*2;
- const px=u+run*Math.cos(angle),pz=v+run*Math.sin(angle);
- return bedPassable(heights[picked],land.height(px,pz),run,ceiling)?[px,pz]:[u,v];
+ if(land.height(x,z)>ceiling)speed*=.24;
+ return sampleReachable(land,[x,z],speed,seconds,random,(a,b,d)=>bedPassable(a,b,d,ceiling));
 }
 
 function openSite(land,plots,s,level,random){

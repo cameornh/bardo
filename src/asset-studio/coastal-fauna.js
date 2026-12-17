@@ -1,3 +1,4 @@
+import {archiveSites,returnSites,checkReturnStep,rememberConfined,travelPocket} from './wildlife-travel.js';
 import {drawSmallBed} from './coastal-small-bed.js';
 import {recordBedAbsence} from './coastal-bed-travel.js';
 import {seedBedAnimals,moveBedResident,recycleBedAnimal} from './coastal-bed-animals.js';
@@ -52,7 +53,7 @@ import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {foodSupply} from './coastal-diets.js';
 import {singingInsects,seedCallSites,stepInsects,drawInsects,insectDisplayY} from './coastal-insects.js';
 import {seedBriefSquid,seedMackerel,stepGulfHunters,seedVisitors,syncVisitorPresence,squidSurveyVisibility,resolveSurveyedSquid,stepVisitors,interceptFish,resolveDrifterMeals,drawVisitors} from './gulf-visitors.js';
-import {archiveSector, exchange, exchangeColonies, openSector, rememberSector} from './coastal-population.js';
+import {archiveSector, exchange, exchangeColonies, openSector, rememberSector, migrateTravelClocks} from './coastal-population.js';
 import {advanceGaze} from './animal-attention.js';
 import {renderShorebird,shorebirdForms} from './shorebird-form.js';
 import {growNestling} from './shorebird-brood.js';
@@ -664,11 +665,14 @@ export class CoastalFaunaSim {
   this.archive=new Map([...state.archive,...state.active]);
   // Legacy saves also stored a full pose in each inactive sector. We do
   // not know when it left the active set, so start its travel clock now.
-  if(this.smallBedWildlife)for(const [key,entry] of state.archive){
-   if(!entry.bedResidents||entry.bedAwaySince!=null)continue;
+  for(const [key,entry] of state.archive){
+   const legacyBed=this.smallBedWildlife&&entry.bedResidents&&entry.bedAwaySince==null;
+   if(!legacyBed&&!(this.habitatTravel&&entry.awaySince==null))continue;
    const saved=structuredClone(entry);
    const terrain=previousLand?._baseLandForSand===land?previousLand:land;
-   recordBedAbsence(saved,terrain,state.swaleLevel??swaleWater(this),this.time);
+   const level=state.swaleLevel??swaleWater(this);
+   if(legacyBed)recordBedAbsence(saved,terrain,level,this.time);
+   if(this.habitatTravel)archiveSites(saved,terrain,level,this.time);
    this.archive.set(key,saved);
   }
   this.racerunnerColonies=new Map(structuredClone(state.racerunnerColonies??[]));
@@ -700,6 +704,7 @@ export class CoastalFaunaSim {
   this.minnowColonies=new Map(structuredClone(state.minnowColonies??[]));
   this.swaleLevel=state.swaleLevel;
   this.shrimpColonies=new Map(structuredClone(state.shrimpColonies??[]));
+  if(this.habitatTravel)migrateTravelClocks(this);
   for(const [key] of state.active){
    const [band,index]=key.split(':');
    this.spawnSector(Number(index),land,band);
@@ -1101,9 +1106,10 @@ export class CoastalFaunaSim {
   const key='gulf:'+index,loaded=this.sectorRecords.get(key)?.squid;
   if(loaded)return loaded;
   const saved=this.archive.get(key),visit=this.ecology?.migration?.['brief-squid']?.visits;
-  if(saved?.squid && (this.bioHours-saved.hour<24 || saved.squid.some(v=>v.visit>0 && v.visit===visit)))return saved.squid;
+  const ongoing=saved?.squid?.some(v=>v.visit>0&&v.visit===visit);
   const mid=(index+.5)*FAUNA_SECTOR_M;
-  return seedBriefSquid(land,worldAtShore,mid,makeRng(sectorHash(this.seed,land.seed,index,1249)));
+  return returnSites(this,land,key,saved,'squid',swaleWater(this),ongoing?null:
+   ()=>seedBriefSquid(land,worldAtShore,mid,makeRng(sectorHash(this.seed,land.seed,index,1249))));
  }
 
  surveySquidPassage(origin,land,sea){
@@ -1867,17 +1873,14 @@ export class CoastalFaunaSim {
     });
    }
    const saved=this.archive.get(secKey);
-   this.sectorRecords.get(secKey).duneSites=(saved && this.bioHours-saved.hour<24 ? saved.duneSites : null)
-    ??seedDuneSites(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,941)));
-   this.sectorRecords.get(secKey).callSites=(saved && this.bioHours-saved.hour<24 ? saved.callSites : null)
-    ??seedCallSites(land,worldAtShore,aMid,swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,822)));
-   this.sectorRecords.get(secKey).visitors=(saved && this.bioHours-saved.hour<24 ? saved.visitors : null)
-    ??seedVisitors(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,727)),seagrass);
-   this.sectorRecords.get(secKey).mackerel=(saved && this.bioHours-saved.hour<24 ? saved.mackerel : null)
-    ??seedMackerel(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,765)));
-   if(this.spectralWildlife){
-    this.sectorRecords.get(secKey).squid=this.squidSchoolAt(sectorIdx,land);
-   }
+   const sector=this.sectorRecords.get(secKey);
+   const roster=(group,seed)=>returnSites(this,land,secKey,saved,group,swaleWater(this),seed);
+   sector.duneSites=roster('duneSites',()=>seedDuneSites(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,941))));
+   sector.callSites=roster('callSites',()=>seedCallSites(land,worldAtShore,aMid,swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,822))));
+   sector.visitors=roster('visitors',()=>seedVisitors(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,727)),seagrass));
+   sector.mackerel=roster('mackerel',()=>seedMackerel(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,765))));
+   if(this.spectralWildlife)sector.squid=this.squidSchoolAt(sectorIdx,land);
+   if(this.habitatTravel&&saved&&rememberConfined(sector).length)sector.hasConfinedSites=true;
    finishSector();
    return true;
   }
@@ -2091,7 +2094,9 @@ export class CoastalFaunaSim {
 
    // Insert reachable insects before building the sector prey lists.
    const insectCtx={wildlife,windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
+   const confinedSites=[];
    for(const [key,sector] of this.sectorRecords){
+    if(sector.hasConfinedSites)confinedSites.push(...rememberConfined(sector));
     // Use the same start-of-step positions as the resident predator lists.
     // The passage budget already pays for these hunters, so never add them
     // to the resident population or charge another meal.
@@ -2306,6 +2311,7 @@ export class CoastalFaunaSim {
     if(sector.squid)stepGulfHunters(sector.squid,dt,ctx);
     if(sector.visitors)stepVisitors(sector.visitors,dt,ctx,true);
    }
+   for(const [a,x,y,z] of confinedSites)checkReturnStep(a,x,y,z,activeLand,seaLevel,t);
    if(dt>0)resolveDrifterMeals(this._flat.drifters,ctx);
    wildlife?.begin(this.agents.length,dt);
    for (let i = 0; i < this.agents.length; i++) {
@@ -2331,6 +2337,7 @@ export class CoastalFaunaSim {
     a.visibility = Math.min(1, a.visibility + dt * 2.5);
     a.phase += dt * (2.5 + 4.0 * (a.activity ?? 1));
     if(a.carried)continue;
+    const fromX=a.x,fromY=a.y,fromZ=a.z;
     if(a.targetAge!==undefined&&a.plumageAge!==a.targetAge){
      const gap=a.targetAge-a.plumageAge;
      growNestling(a,Math.abs(gap)<.005?a.targetAge:a.plumageAge-gap*Math.expm1(-3*dt));
@@ -2350,6 +2357,7 @@ export class CoastalFaunaSim {
      if(!a.bedAnimal&&!directForagers.has(a.speciesId)&&!sketchById.has(a.speciesId))a.foodSupply=foodSupply(ecology,a.guild,a.speciesId,a.foodSector,a.bedCanopy);
      updateAgentAI(a,dt,ctx,false);
     }
+    if(a.confined)checkReturnStep(a,fromX,fromY,fromZ,activeLand,seaLevel,t);
    }
 
    // Both paths now span the same step. Avoidance feeds the next swim update.
@@ -3332,6 +3340,7 @@ export class CoastalFaunaView {
   this.sim = new CoastalFaunaSim(2187);
   this.sim.spectralWildlife=!!view.spectralOptics;
   this.sim.smallBedWildlife=!!view.islandShore;
+  this.sim.habitatTravel=!!view.islandShore;
   this.sim.sketchWildlife=!!view.sketchWildlife;
   this.sim.joinAnimals=!!view.liveStudio;
   this.sim.alignNests=!!view.islandShore;
@@ -4088,8 +4097,16 @@ export class CoastalFaunaView {
     alertSculpts(this.view.activePhysics?.shore,this.sim.placedLinks,a,pickup.radius,true);
    }
   }
-  for(const {animal} of this.hand??[]){
+  for(const {animal,sector} of this.hand??[]){
    if(pickup&&animal.alive!==false&&animal.releaseAlarm)rememberHand(animal,this.sim.time??0);
+   if(this.sim.habitatTravel&&this.sim.land&&!animal.bedAnimal){
+    delete animal.confined;
+    if(travelPocket(animal,this.sim.land,swaleWater(this.sim))){
+     animal.confined=true;
+     const rec=this.sim.sectorRecords.get(sector);
+     if(rec&&animal.len==null)rec.hasConfinedSites=true;
+    }
+   }
    animal.carried=false;animal.forageX=animal.x;animal.forageZ=animal.z;
    if(animal.bedAnimal&&this.sim.land){
     animal.falling=true;

@@ -1,3 +1,4 @@
+import {travelBedGroups} from './wildlife-paths.js';
 import {coquinaGLSL,coquinaSeed,valveDepth} from './coquina.js';
 import {dollarGLSL} from './sand-dollar.js';
 import {originPresent} from './coastal-origins.js';
@@ -2163,7 +2164,9 @@ export class CoastalPropsView {
   let best,score=-Infinity;
   for(let ring=0;ring<=3&&!best;ring++)for(let dz=-ring;dz<=ring;dz++)for(let dx=-ring;dx<=ring;dx++){
    if(Math.max(Math.abs(dx),Math.abs(dz))!==ring)continue;
-   const tile=this.tiles.get((tx+dx)+','+(tz+dz))??coastalPropsForTile(land,tx+dx,tz+dz,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore);
+   const tileKey=(tx+dx)+','+(tz+dz),loaded=this.tiles.get(tileKey);
+   const tile=loaded??coastalPropsForTile(land,tx+dx,tz+dz,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore);
+   if(!loaded&&this.view?.islandShore)this._travelBed(tile,tileKey,land,this.view.physics?.sandTerrain);
    for(const it of tile.items){
     if(it.materialId!==wanted||!originPresent(it.anchor,this.ecology)||it.stage==='recruit')continue;
     if(bleached?it.y-sea<.16:sea-it.y<.41)continue;
@@ -2465,6 +2468,12 @@ export class CoastalPropsView {
   }
  }
 
+ _travelBed(tile,key,land,sandTerrain){
+  const sim=this.view.garden?.fauna?.sim;
+  const seconds=Math.max(sim?.time??0,(this.ecology?.ecoHours??0)/.08);
+  travelBedGroups(tile,key,land,seconds,this.settledEdits,sandTerrain);
+ }
+
  _loadTile(key,land,sandTerrain){
   let tile = this.tiles.get(key);
   if (!tile) {
@@ -2475,6 +2484,7 @@ export class CoastalPropsView {
     else if(cut.jelly)appendGelDeposit(tile,land.depositionHabitat??land,cut.jelly);
     else (cut.rock?replayFracture:applyCut)(tile,cut);
    }
+   if(this.view?.islandShore)this._travelBed(tile,key,land,sandTerrain);
    this.view.sea?.stones?.motion?.rocks?.marks.bind(key,tile);
    this.view?.islandShore?.markStones?.(tile);
    this.tiles.set(key, tile);
