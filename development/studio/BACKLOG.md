@@ -23,7 +23,7 @@ Preserve recoverable authored operations, clay, terrain and saved libraries. For
 
 The live studio offers an Iridescent materials group in the material and brush pickers and editable soap bubble, gasoline sheen and baroque pearl assets. Coatings follow placed material and smooth part joins. Library round trips retain existing swatches, objects and placements.
 
-- The studio separates saved material coefficients from transient field state. Future beach integration should measure parity against the studio fixtures before applying the same material reactions there.
+- The studio separates saved material coefficients from transient field state. Future beach integration should measure parity against the studio fixtures before applying the same material reactions there. Use the [construction tests](../physics/CONSTRUCTION.md) to separate what a player can make by hand from what a supplied joint, heat brush or sample enables in the editor.
 
 ## Original editor priorities
 

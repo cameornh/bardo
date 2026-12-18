@@ -8,6 +8,12 @@ Design a camera-independent simulation LOD experiment for repeating machinery an
 
 Keep the original interaction geometry. Changing the view must preserve world evolution. Verify contact, conservation and wake-up behavior before adopting any shortcut.
 
+## Emergent construction
+
+[Construction from first principles](CONSTRUCTION.md) owns the dependency order, material transitions, beach resource checks and failure tests. First prove a hand-tied knot can tighten, bear load, slip and be untied. Repeat with harvested strips. In parallel, compare an open fire, a choked enclosure and a ventilated one with the same fuel. These are planned tests.
+
+Feed a loaded rope winding around a support into the repeating-motion experiment once available. A barely slipping wrap can look periodic while the free end runs out. Compare the predicted release time against full stepping and wake on a changed load, wetting or contact.
+
 ## Evidence
 
 - [Beach materials and fire](SHORELINE.md#beach-materials-and-fire) · December 16. The [two-hand replay](../../tests/studio-gel-preview.html?test=wetland) measured the first tear after 70 cm of hand travel on amber glue, 30.8 cm on jellyfish gel and 14 cm on green film. [Cohesion checks](../../tests/studio-gel-cohesion.test.js) cover progressive peel, deformation, hand resistance and tear order at two time steps. [Deposit checks](../../tests/studio-emission-deposits.test.js) cover ground contact, taper and release of overlapping sections. The [jellyfish checks](../../tests/studio-jelly-gels.test.js) cover refloating, terminal stranding, worker publication and tile reload. Shell glue and rock film still form only at generation. Their replenishment and source depletion remain open. The five to seven connected sections can tear at their joins. Subdivision inside a section remains open. The [tests](../../tests/studio-beach-materials.test.js) exercise peel, force failure, load transfer, rebound, temporary lubrication, inclined contact, settled sand and ash. Check sustained loads across tile eviction and generalize bonds to user-placed objects. In one 765 × 442 waterline run at 200% LOD, the unperturbed and held intervals measured 27.4 FPS at 0.87× and 41.7 FPS at 0.99×. The pickup handler took 13.1 ms. The first held frame still dipped to 11.8 FPS equivalent, then the interval after release ran at 27.7 FPS at 0.83×. Repeat over multiple views before drawing conclusions about speed.
@@ -40,7 +46,7 @@ For larger systems, investigate adaptive scheduling, conservative spatial fields
 ## Material and interaction goals
 
 - **Generalized material properties:** continuous wetness-dependent cohesion, adhesion, yielding, settling, drag and particulate emission rather than dry/wet behavior tiers. Previously wet sand retains some shape memory as it dries; stress can break unsupported structures. New materials should eventually be property variations, not new hardcoded behavior trees. Existing continuous sand work is a starting point, not a finished general material system.
-- **Coupled air/water fields:** pressure, velocity, water/air temperature and air humidity, with debug views. Fields and experimental GPU coupling exist; broader external effects remain future work. Evaporation, condensation from humidity, heat-driven motion and clouds require a separate user-directed scope. Currently condensation is rain-generated surface water, not atmospheric phase change.
+- **Coupled air and water.** Retain field diagnostics for pressure, velocity, temperature and humidity. The studio already evaporates surface moisture into sparse, ventilated air. Rain can wet surfaces. Track atmospheric condensation, buoyancy-driven flow, sealed volumes and pressure work separately in the [construction plan](CONSTRUCTION.md#heat-air-and-water). Cloud formation remains a wider environment problem. Keep experimental GPU coupling measurable against the CPU reference.
 
 - **Objects/player:** carved terrain and cup-to-cup contacts, natural angular response with water damping, external forces on the player at restrained strength, reliable first-person fallback and floating with the eyes above water. Keep the preferred spontaneous large bubbles, at the requested smaller size.
 

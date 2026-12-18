@@ -151,3 +151,32 @@
 - [University of Kent, flame spectra and two-colour thermometry, chapter 3](https://kar.kent.ac.uk/86431/1/529408.pdf#page=82) · Incandescent soot continuum and CH and C₂ band locations for the gas component. Chat.
 - [Potassium and sodium flame emission spectra in biomass combustion](https://www.jstage.jst.go.jp/article/jie/96/9/96_367/_article) · Evidence for alkali emission in biomass flames. Salt exposure and line strengths in the beach are approximate. Chat.
 - [Royal Society of Chemistry, Flame tests using metal salts](https://edu.rsc.org/resources/flame-tests-using-metal-salts/1875.article) · Qualitative color references for the material and dune sample controls. Chat.
+
+## 2026-12-17
+
+- [Steve Mould, engineering demonstrations](https://www.youtube.com/@SteveMould/videos) · Source of physical puzzles to reconstruct from general laws. Chat.
+- [Steve Mould, Heron’s fountain](https://www.youtube.com/watch?v=D07aJB0Blzw) · A finite pressure reservoir can produce a jet until the available head runs out. Chat.
+- [Steve Mould, mechanical circuits](https://www.youtube.com/watch?v=QrkiJZKJfpY) · Loads, stored energy and damping in coupled moving parts. Chat.
+- [Steve Mould, siphons in washing machines](https://www.youtube.com/watch?v=Cg8KQfaT9xY) · Priming, outlet height and air breaks. Chat.
+- [Nguyen et al., early turbulence and pulsatile flows in a Tesla valve](https://www.nature.com/articles/s41467-021-23009-y) · Check direction-dependent flow resistance across flow rates. Chat.
+- [National Park Service, coastal sediments and sand colors](https://www.nps.gov/articles/coastal-sediments-sand-colors.htm) · Distinguish quartz-rich sand from carbonate shell debris. Chat.
+- [USGS, Atlantic Coastal Plain heavy mineral sands](https://www.usgs.gov/centers/gggsc/science/critical-mineral-resources-heavy-mineral-sands-us-atlantic-coastal-plain) · Regional occurrence alone cannot establish a workable local ore supply. Chat.
+- [Florida Museum, Seminole basketry techniques](https://www.floridamuseum.ufl.edu/sflarch/ethnographic-collections/seminole-baskets/technique/) · Preparation and interlacing of palmetto strips. Chat.
+- [Corning, how glass is made](https://www.corning.com/worldwide/en/innovation/materials-science/glass/how-glass-made.html) · Silica, fluxes and the heat needed for glassmaking. Chat.
+- [Brick Development Association, UK clay brickmaking](https://www.brick.org.uk/uploads/downloads/09.-The-UK-Clay-Brickmaking-Process-General-Guide-2023.f1678701625.pdf#page=15) · Drying, firing range and cooling of clay bodies. Chat.
+- [ChemPRIME, reduction of metals](https://chem.libretexts.org/Bookshelves/General_Chemistry/ChemPRIME_%28Moore_et_al.%29/22%3A_Metals/22.05%3A_Reduction_of_Metals) · Iron oxides, reducing gases, fuel and slag. Chat.
+- [USGS, how to cook a Yellowstone rhyolite](https://www.usgs.gov/observatories/yvo/news/how-cook-a-yellowstone-rhyolite-one-part-mantle-one-part-crust) · Partial melting and composition of silicate melts. Chat.
+- [University of Arizona, Richard F. Caris Mirror Lab FAQ](https://mirrorlab.arizona.edu/content/faq) · Distinguish shaping, grinding and polishing optical surfaces. Chat.
+- [US Department of Energy, Improving Process Heating System Performance](https://www1.eere.energy.gov/manufacturing/tech_assistance/pdfs/proc_heat_sourcebook.pdf#page=23) · Balance heating against exhaust, wall and opening losses. Chat.
+- [University of Florida IFAS, evaporative cooling](https://edis.ifas.ufl.edu/publication/AE069/pdf#page=1) · Check the wet-bulb limit against humidity. Chat.
+- [OpenStax, phase change and latent heat](https://openstax.org/books/physics/pages/11-3-phase-change-and-latent-heat) · Water energy budgets for melting, freezing and boiling. Chat.
+- [IAPWS, industrial formulation for water and steam](https://iapws.org/technical-guidance/release/IF97-Rev) · Reference saturation, enthalpy and specific volume over pressure. Chat.
+- [NOAA, does the ocean freeze?](https://oceanservice.noaa.gov/facts/oceanfreeze.html) · Salinity, freezing point and brine rejection. Chat.
+- [National Snow and Ice Data Center, snow](https://nsidc.org/learn/parts-cryosphere/snow) · Growth of ice crystals in clouds and survival during descent. Chat.
+- [OpenStax, the second law of thermodynamics](https://openstax.org/books/university-physics-volume-2/pages/4-summary) · Heat engine and refrigerator energy balances and bounds. Chat.
+- [Engineering Statics, flexible belt friction](https://engineeringstatics.org/Chapter_09-flexible-belt-friction.html) · Check tension ratios at impending slip as wrap angle changes. Chat.
+- [OpenStax, simple machines](https://openstax.org/books/college-physics-2e/pages/9-5-simple-machines) · Compare force, torque, travel and useful work. Chat.
+- [OpenStax, Archimedes’ principle and buoyancy](https://openstax.org/books/university-physics-volume-1/pages/14-4-archimedes-principle-and-buoyancy) · Displaced fluid and support of floating hulls. Chat.
+- [NASA Glenn, four forces on an airplane](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/four-forces-on-an-airplane/) · Separate lift, weight, thrust and drag. Chat.
+- [Untangling the Mechanics and Topology in the Frictional Response of Long Overhand Elastic Knots](https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.115.118302) · Measure how bending, self-contact and friction affect knot tightening. Chat.
+- [MIT, How strong is your knot?](https://news.mit.edu/2020/model-how-strong-knot-0102) · Compare crossing order, twist and sliding in knots tied with the same cord. Chat.
