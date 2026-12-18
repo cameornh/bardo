@@ -1,6 +1,7 @@
+import {crownHierarchy} from './crown-hierarchy.js';
 import {growthOnDay} from './coastal-phenology.js';
 import * as T from 'three';
-import {gaussianBudget,reduceGaussians,spatialOrder} from './gaussian-budget.js';
+import {gaussianBudget,prepareCrownCuts,reduceGaussians,spatialOrder} from './gaussian-budget.js';
 
 // Convert the actual ribbon strokes, including seasonal and material channels.
 // Templates are shared by all plants of a variant. No world positions are cached.
@@ -14,6 +15,7 @@ export function crownSource(g,seasonal=false,compact=false){
    ax:A.x,ay:A.y,az:A.z,bx:B.x,by:B.y,bz:B.z,nx:C.x,ny:C.y,nz:C.z,
    r:a.tint.getX(i),g:a.tint.getY(i),b:a.tint.getZ(i),rough:a.foliageOptics.getY(i),
    trans:a.foliageOptics.getX(i),season:a.foliageOptics.getW(i),density:1,soft:0});
+  if(compact)rows[rows.length-1].hinge=a.leafRoot?.getW(i)??-1;
  }
  if(!seasonal)return prepare(rows,compact);
  // A date window is categorical. A fruit and a leaf cannot share a
@@ -28,7 +30,8 @@ export function crownSource(g,seasonal=false,compact=false){
 }
 
 function prepare(rows,compact){
- const source=spatialOrder(rows);
+ const plan=compact&&rows.length>1?crownHierarchy(rows):null;
+ const source=plan?plan.ordered:spatialOrder(rows);
  source.compact=compact;
  source.nodes=new Map();
  source.cuts=new Map();
@@ -36,10 +39,16 @@ function prepare(rows,compact){
  // or a few very thin blades. Compare their ink areas at a common footprint.
  const area=lobes=>lobes.reduce((sum,e)=>sum+
   Math.hypot(e.ax,e.ay,e.az)*Math.hypot(e.bx,e.by,e.bz),0);
- const reference=[];
- reduceGaussians(source,Math.min(source.length,37),reference);
- const ratio=area(source)/Math.max(1e-10,area(reference));
- source.widthGain=Math.max(.5,Math.min(1.36,.7*ratio+.10));
+ const measureWidth=reference=>{
+  const ratio=area(source)/Math.max(1e-10,area(reference));
+  return Math.max(.5,Math.min(1.36,.7*ratio+.10));
+ };
+ if(plan)prepareCrownCuts(source,plan.splits,measureWidth);
+ else{
+  const reference=[];
+  reduceGaussians(source,Math.min(source.length,37),reference);
+  source.widthGain=measureWidth(reference);
+ }
  return source;
 }
 

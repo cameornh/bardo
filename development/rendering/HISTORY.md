@@ -4,6 +4,26 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+### 2026-12-18 · Connected Gaussian silhouettes
+
+The live Shell Island renderer uses a plant's authored stems, leaf attachments and tips to choose splits. Stems and leaves separate early, then individual paths split into finer strokes. Each seasonal layer has a separate tree. The CPU fits each template once and shares it across sites. Animated wildlife keeps its anatomical order and refits from the current pose. Static props and opaque placed assets can shift a split to a nearby gap. All use the existing per-object sample budget. A long run of stroke centres crossing the grain can take precedence over repeated parallel axes.
+
+The smooth union samples the polynomial smooth minimum at facing boundaries within each group and fits the change back to the Gaussians. This is a local approximation. It limits filling to nearby lobes within one owner and one seasonal layer, leaving wider openings alone. Transparent joins use less displacement. The CPU changes only draw proxies. The GPU still projects covariance and handles lighting, and specialized skins, swept curves, full-detail models, physics and picking keep their original paths.
+
+[Before, after and full-detail masks](../../tests/results/gaussian-lod/comparison.png) · [Numerical regression](../../tests/studio-lod-silhouette.test.js)
+
+Seed 2187, compared with revision `7f2ecf9`. Each row covers the persistent layers of sea oats, bitter panicgrass, saw palmetto, sand live oak, slash pine and cabbage palm from three azimuths. These CPU orthographic masks approximate the crisp foliage pixel filter and optical density. Overlap is the sum of the lesser alpha divided by the sum of the greater alpha at each pixel. Area error is the mean absolute relative difference from full detail.
+
+| Radius input | Prior overlap | Revised overlap | Prior area error | Revised area error |
+| --- | ---: | ---: | ---: | ---: |
+| 17 px | 47.3% | 55.5% | 21.0% | 19.7% |
+| 30 px | 53.8% | 62.3% | 19.3% | 18.0% |
+| 45 px | 57.6% | 69.9% | 21.0% | 13.6% |
+| 75 px | 66.0% | 81.7% | 19.0% | 9.6% |
+| All 72 | 56.2% | 67.3% | 20.1% | 15.2% |
+
+The largest overlap gains were in bitter panicgrass and sea oats. Saw palmetto and cabbage palm still lose fan area at some sizes, and small sea oat tips can remain isolated. The live preview ran in Chrome WebGL2 over Metal on a Radeon Pro 560X. Checked foredune, scrub, palm, timber and submerged meadow views. Auto LOD selected 33% on recalibration. With wind running, the 38% foredune pan advanced 5.46 simulation seconds in about 5.5 seconds. A 200% scrub sample showed 15 FPS and 1.00× physics. These are short checks, with frame spikes during travel. Compare identical motion on both machines before drawing conclusions about speed.
+
 **2026-12-09 · Shell Island progressive rendering.** Projected area controls a binary Gaussian hierarchy on the CPU. Authored crowns share cached cuts and taper into mixed stands. Animated wildlife and coastal prop batches retain separate transparency, material and motion groups. Opaque placed surfaces and paint share the reduction, while optical volumes, implicit solids and swept curves retain specialized rendering. Keep the original geometry for interaction and simulation. Beyond 840–1150 m the terrain carries continuous habitat cover to atmospheric extinction, including views from above the canopy streaming radius. Seed 2187, Chrome Intel UHD 630, 860 × 557, local bounce off, paused simulation, 33% auto distance. The (-8,28,-18) survey ran at 24.0 FPS, a low grass view at 19.9 and a 3 m/s pan at 16.8. A separate 46% run measured 14.3 on that pan. Before sharing root contact, pose and small cuts the pan fell to 6–7 FPS. With physics running in the dense grass view, 860 × 557 at 46% gave 10.4 FPS and 1.01× physics, 585 × 378 at 33% gave 16.8 FPS and 0.99× physics. Paused reverse views at 180, 1100 and 3200 m ran at 30–34 FPS, including the offshore whitecap filter. Confirmed the opposite direction through 3600 m. Compare at fixed settings before claiming a speedup. Check travel stalls on new tiles and reduce CPU packing cost further.
 
 Same-camera GPU alpha-area checks for sea oats, bitter panicgrass, saw palmetto, live oak, slash pine and cabbage palm from three angles averaged approximately 15% absolute error at both 45 and 17 projected radius inputs. A broadside panicgrass cut overfilled by 79%. Improve split placement along blades and branches, compare silhouettes as well as area and automate the pose, season and camera sweeps. Keep testing the last wildlife and prop fades at streaming limits, subpixel water patterns and horizon haze at extreme altitude. Reference for hierarchical transitions https://arxiv.org/abs/2406.12080

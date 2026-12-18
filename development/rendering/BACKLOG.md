@@ -4,12 +4,13 @@
 
 ## Resume here
 
-Compare progressive Gaussian cuts during camera motion with wind physics running. Extend the 48-pixel crown checks to more viewing distances, especially broadside panicgrass and the gaps between oak branches. Profile GPU color patch union at full resolution during travel. Check patch stability across the color tolerance and brush-stroke stability on moving animals and layered transparency. Check highlight clipping at the 3× bounce default and 50× maximum. Compare moving silhouettes through waves as animals surface.
+The [72 fixed views](../../tests/studio-lod-silhouette.test.js) now check four sizes and three angles. [Compare the silhouettes](../../tests/results/gaussian-lod/comparison.png). Next check remaining clumps in palmetto fans, thin sea oat tips and seasonal layers during wind and camera motion. Profile GPU color patch union at full resolution during travel. Check patch stability across the color tolerance and brush-stroke stability on moving animals and layered transparency. Check highlight clipping at the 3× bounce default and 50× maximum. Compare moving silhouettes through waves as animals surface.
 
-Compare full and reduced silhouettes, area and color at identical poses and distances. Extend the checks across seasons, viewing angles, props and wildlife. Measure cold streaming after rapid camera jumps, especially the time until the remote canopy covers the terrain. Check bay-side speckling at high altitude. Keep optical volumes and swept curves on their specialized paths until measured.
+Extend the CPU mask comparison to GPU color and alpha at matching poses. Check seasonal growth, steep downward views, moving props and wildlife, including the final handoff to one Gaussian. Measure cold streaming after rapid camera jumps, especially the time until the remote canopy covers the terrain. Check bay-side speckling at high altitude. Keep optical volumes and swept curves on their specialized paths until measured.
 
 ## Evidence
 
+- [Connected Gaussian silhouettes, fixed-view scores and live playback](HISTORY.md#2026-12-18--connected-gaussian-silhouettes)
 - [Beach transect captures of shoal grass, turtle grass, sea whip and the Gulf tiger beetle](../../tests/results/coastal-species/shell-island.webp). Check unresolved blades and the legibility of fully extended sea whip polyps across additional lighting conditions.
 - [Visual comparisons and optical experiments](HISTORY.md)
 

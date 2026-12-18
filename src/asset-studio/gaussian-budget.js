@@ -1,3 +1,4 @@
+import {rebase,unionSilhouette} from './lod-silhouette.js';
 import {waterScale} from './coastal-water-column.js';
 import {eigenSymmetric3} from './coastal-lod.js';
 
@@ -13,19 +14,8 @@ export function gaussianBudget(count,pixels){
  return Math.min(count,1+.13*resolved*resolved);
 }
 
-// The benthos shader reconstructs the holdfast from centre minus offset.
-// Rebase every cluster and fractional split onto the original holdfast.
-function rebase(out,source){
- if(source.benthic){
-  const [x,y,z,trait]=source.benthic;
-  out.benthic=[x+out.cx-source.cx,y+out.cy-source.cy,z+out.cz-source.cz,trait];
- }
- if(source.deposit){
-  const sx=source.anchor?.slopeX??0,sz=source.anchor?.slopeZ??0;
-  const gap=source.deposit[3]-(out.cy-source.cy)+sx*(out.cx-source.cx)+sz*(out.cz-source.cz);
-  out.deposit=[out.ay-sx*out.ax-sz*out.az,out.by-sx*out.bx-sz*out.bz,
-   out.ny-sx*out.nx-sz*out.nz,Math.max(-3,Math.min(-1,gap))];
- }
+function permeable(e,animal){
+ return animal?e.soft>=.42:e.maxRange<0||e.opacity<.999;
 }
 
 function moments(rows,lo,hi,animal,compact){
@@ -33,6 +23,7 @@ function moments(rows,lo,hi,animal,compact){
  if(rows.nodes?.has(key))return rows.nodes.get(key);
  let mass=0,x=0,y=0,z=0,xx=0,xy=0,xz=0,yy=0,yz=0,zz=0,r=0,g=0,b=0,rough=0;
  let dominant=rows[lo],largest=0,trans=0;
+ let px=0,py=0,pz=0,pxy=0,pxz=0,pyz=0;
  for(let i=lo;i<hi;i++){
   const e=rows[i],a=e.ax,d=e.ay,h=e.az;
   const u=animal?e.sx:e.bx,v=animal?e.sy:e.by,w=animal?e.sz:e.bz;
@@ -51,23 +42,56 @@ function moments(rows,lo,hi,animal,compact){
   x+=dx*t;y+=dy*t;z+=dz*t;
   // Parallel-axis theorem. Keep second moments centred for large world coordinates.
   const k=weight*(1-t);
+  if(compact){
+   px+=k*dx*dx;py+=k*dy*dy;pz+=k*dz*dz;
+   pxy+=k*dx*dy;pxz+=k*dx*dz;pyz+=k*dy*dz;
+  }
   xx+=weight*(a*a+u*u+l*l)+k*dx*dx;xy+=weight*(a*d+u*v+l*m)+k*dx*dy;
   xz+=weight*(a*h+u*w+l*n)+k*dx*dz;yy+=weight*(d*d+v*v+m*m)+k*dy*dy;
   yz+=weight*(d*h+v*w+m*n)+k*dy*dz;zz+=weight*(h*h+w*w+n*n)+k*dz*dz;
   r+=e.r*weight;g+=e.g*weight;b+=e.b*weight;rough+=(e.rough??.5)*weight;
  }
+ // A row of parallel strokes has two directions: the strokes themselves
+ // and the line of their centres. Recover the latter where they cross the
+ // grain. Redistribute variance at constant trace, without random rotations.
+ const spread=px+py+pz;
+ if(compact&&spread>1e-18){
+  const {ax:a,ay:b,az:c}=dominant;
+  const along=(a*a*px+b*b*py+c*c*pz+2*(a*b*pxy+a*c*pxz+b*c*pyz))/Math.max(1e-18,a*a+b*b+c*c);
+  const trace=xx+yy+zz;
+  const across=Math.max(0,1-along/spread-.12)/.88;
+  const coherence=Math.max(0,1-3*(px*py+py*pz+pz*px-pxy*pxy-pxz*pxz-pyz*pyz)/(spread*spread));
+  const t=.46*across*across*coherence*Math.min(1,3*spread/trace);
+  const k=t*trace/spread;
+  xx=xx*(1-t)+k*px;xy=xy*(1-t)+k*pxy;xz=xz*(1-t)+k*pxz;
+  yy=yy*(1-t)+k*py;yz=yz*(1-t)+k*pyz;zz=zz*(1-t)+k*pz;
+ }
  const {vectors:[A,B,C],values}=eigenSymmetric3(xx/mass,xy/mass,xz/mass,yy/mass,yz/mass,zz/mass);
- const p=Math.sqrt(values[0]),width=Math.sqrt(values[1]),thickness=Math.sqrt(values[2]);
+ const width=Math.sqrt(values[1]),thickness=Math.sqrt(values[2]);
+ let p=Math.sqrt(values[0]);
+ if(rows.tree&&compact&&rows[lo].part===rows[hi-1].part&&rows[lo].hinge===rows[hi-1].hinge){
+  // Match both end caps of a continuous stem/leaf, including a thin tip
+  // which carries little optical mass but makes the visible attachment.
+  let low=Infinity,high=-Infinity;
+  for(let i=lo;i<hi;i++){
+   const e=rows[i],d=(e.cx-x)*A[0]+(e.cy-y)*A[1]+(e.cz-z)*A[2];
+   const half=.93*Math.abs(e.ax*A[0]+e.ay*A[1]+e.az*A[2]);
+   low=Math.min(low,d-half);high=Math.max(high,d+half);
+  }
+  const shift=(low+high)*.5;
+  x+=shift*A[0];y+=shift*A[1];z+=shift*A[2];
+  p=Math.max(p,(high-low)/2.52);
+  values[0]=p*p;
+ }
  // A merged cluster includes the empty space between its source strokes.
  // Keep its principal axis. Concentrate optical depth onto a narrower
  // cross-section, with a smaller correction for already opaque solids.
- const permeable=animal?dominant.soft>=.42:dominant.maxRange<0||dominant.opacity<.999;
  const slenderness=1-width/p;
  const area=Math.sqrt(values[0]*values[1]+(values[0]+values[1])*values[2]);
  const crown=rows.nodes&&dominant.density!==undefined;
  const shrinkLimit=dominant.density===undefined ? .16*slenderness : .12*(1+.4*slenderness);
  const unfilled=crown ? Math.max(0,1-mass/(1.35*area)) : 0;
- const squeeze=compact&&!permeable ? shrinkLimit+.24*unfilled : 0;
+ const squeeze=compact&&!permeable(dominant,animal) ? shrinkLimit+.24*unfilled : 0;
  const q=width*(1-squeeze),s=thickness*(1-squeeze);
  const gain=squeeze?area/Math.sqrt(p*p*q*q+(p*p+q*q)*s*s):1;
  const out={...dominant,cx:x,cy:y,cz:z,ax:p*A[0],ay:p*A[1],az:p*A[2],nx:s*C[0],ny:s*C[1],nz:s*C[2],
@@ -98,14 +122,29 @@ function moments(rows,lo,hi,animal,compact){
 
 // Axis signs are interchangeable for ellipsoids. Choose the nearer sign
 // before morphing, so an eigenvector reversal cannot collapse an axis.
-function morph(parent,child,t,animal,emerging){
+function morph(parent,child,t,animal,emerging,joined=false){
  const out={...child};
  for(const key of ['cx','cy','cz','r','g','b','rough'])out[key]=parent[key]+((child[key]??parent[key])-parent[key])*t;
+ // When axes exchange roles at a transverse split, two individually
+ // shortest sign choices can make them coincide halfway through the turn.
+ // Keep the oriented area of the frame in the same hemisphere.
+ let reverse;
+ if(joined&&!emerging){
+  const sx=animal?'sx':'bx',sy=animal?'sy':'by',sz=animal?'sz':'bz';
+  const aa=parent.ax*child.ax+parent.ay*child.ay+parent.az*child.az;
+  const bb=parent[sx]*child[sx]+parent[sy]*child[sy]+parent[sz]*child[sz];
+  const ab=parent.ax*child[sx]+parent.ay*child[sy]+parent.az*child[sz];
+  const ba=parent[sx]*child.ax+parent[sy]*child.ay+parent[sz]*child.az;
+  if((aa*bb-ab*ba)*(aa<0?-1:1)*(bb<0?-1:1)<0){
+   const a2=e=>e.ax**2+e.ay**2+e.az**2,b2=e=>e[sx]**2+e[sy]**2+e[sz]**2;
+   reverse=aa*aa*b2(parent)*b2(child)<bb*bb*a2(parent)*a2(child)?'a':animal?'s':'b';
+  }
+ }
  for(const prefix of animal?['a','s']:['a','b','n']){
   const x=prefix+'x',y=prefix+'y',z=prefix+'z';
   if(child[x]===undefined)continue;
   const sign=parent[x]*child[x]+parent[y]*child[y]+parent[z]*child[z]<0?-1:1;
-  const k=emerging?0:sign*(1-t);
+  const k=emerging?0:(prefix===reverse?-sign:sign)*(1-t);
   out[x]=k*parent[x]+t*child[x];out[y]=k*parent[y]+t*child[y];out[z]=k*parent[z]+t*child[z];
  }
  if(!animal)rebase(out,child);
@@ -125,29 +164,104 @@ function morph(parent,child,t,animal,emerging){
  return out;
 }
 
-// Stable bisection of spatially ordered strokes. Animated rows retain their
-// anatomical emission order, so flapping or turning cannot reshuffle a cut.
+// Each static crown node has one fixed fit for its whole lifetime. Look
+// at the other paths present when it first appears. Bake those joins once
+// per template, instead of running the neighbour search for every site
+// every time the camera moves. The leaves are always the original strokes.
+export function prepareCrownCuts(source,splits,measureWidth){
+ const sample=node=>node.hi-node.lo===1?source[node.lo]:
+  moments(source,node.lo,node.hi,false,node!==source.tree);
+ source.tree.row=sample(source.tree);
+ for(const node of splits){
+  node.left.row=sample(node.left);
+  node.right.row=sample(node.right);
+ }
+ const reference=[];
+ appendPlanned(reference,Math.min(37,source.length),source.tree);
+ source.widthGain=measureWidth(reference);
+ // Each active interval ends where its next neighbour starts. Retain
+ // their unmodified fits so that a join cannot propagate across the cut.
+ const active=[],previous=new Int32Array(source.length);
+ for(const node of splits){
+  const {left,right,lo,hi}=node;
+  const prev=lo>0?active[previous[lo]]:null,next=active[hi];
+  active[lo]=left.row;active[right.lo]=right.row;
+  previous[right.lo]=lo;
+  if(hi<source.length)previous[hi]=right.lo;
+  if(!left.left&&!right.left)continue;
+  const cut=prev?[prev,left.row,right.row]:[left.row,right.row];
+  const i=cut.length-2;
+  if(next)cut.push(next);
+  const budget=node.split+1;
+  const gain=1+(source.widthGain-1)*(1-budget/source.length);
+  unionSilhouette(cut,budget,source.length,{gain});
+  if(left.left)left.row=cut[i];
+  if(right.left)right.row=cut[i+1];
+ }
+ source.nodes.clear();
+}
+
+function appendPlanned(out,budget,node){
+ const {left,right,split,row}=node;
+ if(!left||budget<=split+.001){out.push(row);return;}
+ if(budget>=split+1){
+  appendPlanned(out,budget,left);
+  appendPlanned(out,budget,right);
+ }else{
+  const f=budget-split,t=f*f*(3-2*f);
+  out.push(morph(row,left.row,t,false,false,true),morph(row,right.row,t,false,true));
+ }
+}
+
+// Animated rows retain anatomical emission order, so flapping or turning
+// cannot reshuffle a cut. Refit their joins from the current pose.
 export function reduceGaussians(rows,budget,out,animal=false,lo=0,hi=rows.length,compact=false){
- appendCut(rows,budget,out,animal,lo,hi,compact,true);
+ if(compact&&rows.tree&&lo===0&&hi===rows.length&&budget<hi)return appendPlanned(out,budget,rows.tree);
+ const start=out.length;
+ const emerging=appendCut(rows,budget,out,animal,lo,hi,compact,true);
+ if(compact&&budget>1&&budget<hi-lo){
+  unionSilhouette(out,budget,hi-lo,{start,animal,emerging,soft:permeable(rows[lo],animal)});
+ }
+}
+// A median can fall inside a small, disconnected detail. Look for a
+// substantially larger break nearby in the fixed local order. Posed animal
+// rows never use this test, since a moving limb could change the partition.
+function splitAtGap(rows,lo,hi,mid){
+ const reach=Math.min(4,Math.floor((hi-lo)/5));
+ let best=mid,score=0;
+ for(let i=mid-reach;i<=mid+reach;i++){
+  const a=rows[i-1],b=rows[i];
+  const d=(a.cx-b.cx)**2+(a.cy-b.cy)**2+(a.cz-b.cz)**2;
+  const size=a.ax*a.ax+a.ay*a.ay+a.az*a.az+b.ax*b.ax+b.ay*b.ay+b.az*b.az;
+  const gap=(d-size)/(1+Math.abs(i-mid));
+  if(gap>score){score=gap;best=i;}
+ }
+ return best;
 }
 function appendCut(rows,budget,out,animal,lo,hi,compact,wholeObject){
  const count=hi-lo;
  if(count<=1||budget>=count){for(let i=lo;i<hi;i++)out.push(rows[i]);return;}
- const mid=lo+Math.ceil(count/2);
+ let mid=lo+Math.ceil(count/2);
+ if(compact&&!animal&&count>=5&&budget>1.001&&!permeable(rows[lo],false))mid=splitAtGap(rows,lo,hi,mid);
  if(budget<2){
   const root=moments(rows,lo,hi,animal,compact&&!wholeObject);
   if(budget<=1.001){out.push(root);return;}
   const t=(budget-1)**2*(5-2*budget);
   const a=mid===lo+1?rows[lo]:moments(rows,lo,mid,animal,compact);
   const b=hi===mid+1?rows[mid]:moments(rows,mid,hi,animal,compact);
-  out.push(morph(root,a,t,animal,false),morph(root,b,t,animal,true));
-  return;
+  const next=morph(root,b,t,animal,true);
+  out.push(morph(root,a,t,animal,false,compact),next);
+  return out.length-1;
  }
  // Alternate which subtree gets the next fractional split.
  const right=Math.floor(budget/2);
- const l=Math.min(right+1,budget-right);
- appendCut(rows,l,out,animal,lo,mid,compact,false);
- appendCut(rows,budget-l,out,animal,mid,hi,compact,false);
+ const extra=Math.min(right+1,budget-right);
+ // A gap can produce unequal halves. Spend the odd split on the larger
+ // side, then transfer any unused slots once a side reaches full detail.
+ const l=Math.min(mid-lo,Math.max(budget-(hi-mid),mid-lo>=hi-mid?extra:budget-extra));
+ const first=appendCut(rows,l,out,animal,lo,mid,compact,false);
+ const second=appendCut(rows,budget-l,out,animal,mid,hi,compact,false);
+ return first??second;
 }
 
 // Estimate the full extent from centres and widths. Using the whole group
