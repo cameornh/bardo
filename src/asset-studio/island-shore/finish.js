@@ -105,8 +105,11 @@ export function attachStoneFinish(mat,uniforms){
   vStone=propEco.y;
   vBlock=propEco.y<-.5&&propEco.x<=-3.?-3.-propEco.x:-1.;
  `);
- mat.vertexShader=mat.vertexShader.replace('if(z<nearDepth+8.*depthExtent)',
-  'if(vBlock>=0.||propEco.y< -1.5||z<nearDepth+8.*depthExtent)');
+ // Plane clipping and contact marks need the local eye and ray even when
+ // the footprint would normally use the cheaper tangent projection.
+ mat.vertexShader=replace(mat.vertexShader,'if(useRay){',`
+  useRay=useRay||vBlock>=0.||vStone< -1.5;
+ `);
  // For clipped Gaussians these three varyings hold the inverse-transpose
  // frame, so a changing view or wrist rotation cannot rotate the grain.
  mat.vertexShader=replace(mat.vertexShader,'gl_Position=vec4(ndc,0.,1.);',`
@@ -175,7 +178,7 @@ export function attachStoneFinish(mat,uniforms){
      normal=normalize(mat3(vSurfNorm,vDomeNormal,vFrontOffset)*
        (facet+.115*rockP+(.27+.18*pits)*relief*shoreAmount));
     }else if(vStone<-.5&&shoreAmount>0.){
-     vec3 q=closest+toEye*surfaceDepth;
+     vec3 q=closeView?closest+toEye*surfaceDepth:vec3(uvG,surfaceDepth);
      vec4 chip=texture2D(shoreMinerals,(q.xy+q.z*.53)*.19);
      painted*=.94+.28*(chip.g-.5)+.45*(chip.a-.5)-.29*chip.b;
     }

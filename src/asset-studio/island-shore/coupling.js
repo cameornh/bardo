@@ -1,4 +1,3 @@
-import {BeachCordage} from './cordage.js';
 import {Pools,CELL,key} from './pools.js';
 import {weatherGrains,supportLoads,solidBed} from './structure.js';
 import {releasedSculpt} from './handling-memory.js';
@@ -26,7 +25,6 @@ export function refreshStormRoots(reeds){
 export class ShoreCoupling{
  constructor(sim){
   if(sim.stand?.windWorld)sim.stand.windWorld.shoreReference=true;
-  this.cordage=new BeachCordage(this);
   this.sim=sim;this.sea=sim.pondSea;this.timer=0;this.weatherTime=0;
   const st=sim.sandTerrain,land=st.base.landscape,terrain=new Map();
   let barrier;
@@ -101,7 +99,6 @@ export class ShoreCoupling{
    const {body,cut}=other.heldChunk,v=body.linvel();
    this.touch(body.translation(),Math.hypot(v.x,v.y,v.z),cut.radius);
   }
-  this.cordage.step(dt);
   this.timer+=dt;this.weatherTime+=dt;
   if(this.timer<1/24-1e-8)return;
   if(this.weatherTime>=.16){
@@ -113,7 +110,6 @@ export class ShoreCoupling{
   // Integrate loose props on the same clock as swash. A slow draw or
   // a paused camera must not accelerate a drop or skip bed contact.
   this.timber?.prepare(this.timer);
-  this.cordage.loads(this.timer);
   if(this.props?.dynamicGroups.size&&this.props.stepDynamic(this.timer,this.land,sim.sandTerrain))
    this.props.signature=undefined;
   const st=sim.sandTerrain,version=st.version+','+st.base.version+','+(st.shoreBed?.version??0)+','+(st.base.landscape?.barrierRevision??0);

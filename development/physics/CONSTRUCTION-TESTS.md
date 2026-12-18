@@ -2,7 +2,7 @@
 
 [Construction priorities](CONSTRUCTION.md) · [Physics backlog](BACKLOG.md)
 
-December 17, 2026. The isolated benches use supplied stock. Shell Island now also has a live test using gathered plant material. Local preview on macOS, Intel Core i9-8950HK, Chrome at 1280 × 930. The solvers run on the CPU independently of the view.
+December 17, 2026. The isolated benches use supplied stock. Local preview on macOS, Intel Core i9-8950HK, Chrome at 1280 × 930. The solvers run on the CPU independently of the view.
 
 ## Threading a cord
 
@@ -22,21 +22,11 @@ The first discrete-contact trial let the middle of the cord pass through itself 
 
 The 68-segment, 1.955 m cord runs at 240 Hz with a 3 N limit per grip. Peak local stretch in the threaded replay reached 5.5% despite the extension projection. The 1.8% projection target is not a hard bound under contact. The WebGPU strain check covered 19,924 segment samples with maximum absolute difference 1.75 × 10⁻⁷ against the CPU reference. **Check strain** can also run on CPU alone. This check measures samples and does not accelerate dynamics.
 
-**Next.** Measure force versus extension at finer discretizations. Test high sliding speeds, multiple wraps and sustained loading. The withdrawal control undoes a loose pass. Loosening a fully cinched knot and lifting a body by a stopper still need dedicated tests. Compare swept strand contact against the simpler live winding model before extending full knot handling to harvested curves.
+**Next.** Measure force versus extension at finer discretizations. Test high sliding speeds, multiple wraps and sustained loading. The withdrawal control undoes a loose pass. Loosening a fully cinched knot and lifting a body by a stopper still need dedicated tests.
 
-## Harvested cordage
+## Retired winding experiment
 
-[Try the beach transect](../../?scene=asset-studio&test=wetland&seed=2187&transect=cordage) · [Controls](SHORELINE.md#harvested-cordage) · [Numerical checks](../../tests/studio-cordage.test.js)
-
-December 17, 2026. In the live Chrome preview at 1280 × 930, seed 2187, two stranded seagrass fragments yielded 5.80 m of cord. Winding two turns around each of two driftwood branches left 4.86 m between the wraps. With only the upper piece held, the lower 4.2 kg piece rose 1.55 m from its original pose and tension settled at 41.2 N. Pinching the lower wrap and pressing U brought tension to zero. The freed wood fell to within 3.1 cm of its original elevation. These are one loading history and two particular branches. The observed result depends on grip, slack, burial and how quickly the hand moves.
-
-![The upper driftwood piece carries the lower one in Shell Island](cord-lift.png)
-
-![Close view of the two turns on the suspended branch](cord-wrap.png)
-
-The CPU updates the slack span at up to 60 Hz and exchanges loads with the existing timber solver at about 24 Hz. The renderer samples Gaussian strands along the resulting curve. Solving on the timber clock and distributing the reaction over hand steps removed a jitter seen when hoisting a forked log by a lighter fragment. The tests cover lifting a loose body, the slack control, overload slip, unwinding, regripping, the local wrack debit and tile eviction. The camera can leave tied wood behind without deleting the connection.
-
-**Limits.** Twisting and winding are assisted hand actions. Fiber yields, density, tail preload, wet friction and stripping limits are estimates for play. The capstan approximation uses winding angle and a tucked tail. It permits slip, pays out length and can release under overload. It does not resolve individual crossings, axial migration along tapered branches or arbitrary knots. The loose span contacts the bed and both tied branches. General obstacle routing, abrasion, severing, harvesting individual living stems and persistence beyond a beach visit remain open.
+December 18, 2026. The [lift](cord-lift.png) and [wrap](cord-wrap.png) from the December 17 prototype used a command to convert vegetation into a line and another to prescribe turns around wood. The 4.2 kg lift demonstrated load transfer under those assumptions. It provided no evidence that the fibers would hold together or stay wrapped on their own. Those actions and the prescribed attachments have been removed from Shell Island. The [strand experiment](#threading-a-cord) remains a separate test with supplied material.
 
 ## Ventilation and phase changes
 

@@ -1,4 +1,3 @@
-import {CordView} from './cord-view.js';
 import {establishCrescents} from '../sketch-fauna/shingle.js';
 import {gels} from './gels.js';
 import {RockView} from './rock-view.js';
@@ -28,7 +27,6 @@ export function waterline(land,datum){
 export class IslandShore{
  constructor(view,select,cpu){
   this.refreshStormRoots=refreshStormRoots;
-  this.cords=new CordView(view);
   this.view=view;this.markStones=markStones;this.updateMounds=updateMounds;this.grains=new HeldGrains(view);this.patch=new EditPatch();
   this.film=createFilm(view.renderer,cpu);
   this.bands=new SurfBands();
@@ -37,7 +35,7 @@ export class IslandShore{
    shoreMinerals:{value:makeTexture()},shoreAmount:{value:1}};
   this.local=new PoolView(this.uniforms,view.renderer);
   this.attached=new WeakSet();
-  select.prepend(new Option('Swash detail','swash'),new Option('Plant fibres near driftwood','cordage'),new Option('Driftwood','timber'),
+  select.prepend(new Option('Swash detail','swash'),new Option('Driftwood','timber'),
    new Option('Wrack mat','wrack-mat'),new Option('Coquina shelf','coquina'),
    ...Object.entries(gels).map(([id,g])=>new Option(g.label,id)));
   const label=document.createElement('label'),toggle=document.createElement('input');
@@ -45,7 +43,7 @@ export class IslandShore{
   toggle.onchange=()=>{this.uniforms.shoreAmount.value=Number(toggle.checked);};
   label.append(toggle,' Shoreline finish');
   const info=document.createElement('small');
-  info.textContent='Pools, stones, gels and cordage · CPU · Swash field · '+this.film.label;
+  info.textContent='Interaction pools, stones and gels · CPU · Swash field · '+this.film.label;
   select.closest('label').after(label,info);
  }
  connect(sim){
@@ -106,7 +104,6 @@ export class IslandShore{
  }
  update(){
   const {garden,sea,oceanView,sand,activePhysics}=this.view;
-  this.cords.update(activePhysics?.shore?.cordage);
   this.locate(garden.land,sea.seaLevel);
   this.bands.update(oceanView.bands);
   this.rocks.update(sea.stones?.motion?.rocks);
@@ -152,6 +149,6 @@ export class IslandShore{
   this.tick=tick;this.sea=sea;
  }
  dispose(){
-  this.cords.dispose();this.rocks.dispose();this.warmSand?.dispose();this.local?.tex.dispose();this.grains.update(null);this.film.dispose();this.bands.texture.dispose();this.uniforms.shoreMinerals.value.dispose();
+  this.rocks.dispose();this.warmSand?.dispose();this.local?.tex.dispose();this.grains.update(null);this.film.dispose();this.bands.texture.dispose();this.uniforms.shoreMinerals.value.dispose();
  }
 }

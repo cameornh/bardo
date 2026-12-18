@@ -8,17 +8,6 @@ December 16, 2026 · [Physics backlog](BACKLOG.md) · [Research index](SOURCES.m
 
 **[Shell Island Beach](../../?scene=asset-studio&test=wetland)** starts muted at the waterline. Use **Enable studio sound** to listen for this visit. Press **Play physics**, aim at the edge of the surf and hold left click. The hand starts at 14.6 cm radius. Right click while aiming to cycle through the five radii of 80, 34.2, 14.6, 6.2 and 2.7 cm. Release left click to lift, then click again to drop. The hand reports litres and wetness. A large wet cut may exceed the new 1,650 N limit. Drop successive small wet cuts on two supported sides, bridge the gap and let waves reach the feet. **Shoreline finish** toggles the grain, stone and foam shading only.
 
-### Harvested cordage
-
-Open [Plant fibers near driftwood](../../?scene=asset-studio&test=wetland&seed=2187&transect=cordage). The transect searches existing deposits and fallen wood. Other seeds can require carrying the wood closer together.
-
-1. Grab the loose seagrass in the center of the view. Fallen palmetto fans and loose dune grass also work. Press **T** to twist the held fibers into one length of cord. Other objects in that grip drop. You start with both tips together.
-2. Move the hand close to an exposed branch. Adjust depth with the wheel. **R** lays two turns and leaves the other tip in hand. A thin limb uses less cord. Tap **Left Shift** if you need to bring the other piece closer with your free hand.
-3. Carry the tip to the second piece and press **R**. Grab the wood away from its wraps. Lift or drag until the slack runs out. A buried branch may hold fast and a sharp pull can strip the turns off.
-4. Pinch the turns themselves and press **R** to take up one more turn, or **U** to unwind that end. A loose cord can be picked back up along its length. Use a colored tip to wind it again.
-
-[Live lift and release measurements](CONSTRUCTION-TESTS.md#harvested-cordage) · [View the wrap](cord-wrap.png) · [View both pieces](cord-lift.png)
-
 ### Contact checks
 
 - The live menu has one beach. Old shoreline bookmarks keep their seed and other query parameters. Historical snapshots, saved worlds and the isolated test remain separate.

@@ -4,6 +4,8 @@
 
 ## Resume here
 
+The [coquina check](HISTORY.md#2026-12-18--coquina-at-distance) now includes the color pass and the transition beyond nearby prop tiles. Check partly buried beds at grazing angles on other seeds, especially where the terrain simplifies under them. Compare long trunks at the last visible distance before extending the range of moving objects.
+
 The [72 fixed views](../../tests/studio-lod-silhouette.test.js) now check four sizes and three angles. [Compare the silhouettes](../../tests/results/gaussian-lod/comparison.png). Next check remaining clumps in palmetto fans, thin sea oat tips and seasonal layers during wind and camera motion. Profile GPU color patch union at full resolution during travel. Check patch stability across the color tolerance and brush-stroke stability on moving animals and layered transparency. Check highlight clipping at the 3× bounce default and 50× maximum. Compare moving silhouettes through waves as animals surface.
 
 Extend the CPU mask comparison to GPU color and alpha at matching poses. Check seasonal growth, steep downward views, moving props and wildlife, including the final handoff to one Gaussian. Measure cold streaming after rapid camera jumps, especially the time until the remote canopy covers the terrain. Check bay-side speckling at high altitude. Keep optical volumes and swept curves on their specialized paths until measured.

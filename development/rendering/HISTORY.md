@@ -4,6 +4,34 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+### 2026-12-18 · Coquina at distance
+
+[Coquina shelf transect](../../?scene=asset-studio&test=wetland&seed=2187&transect=coquina) · [Numerical checks](../../tests/studio-shelf-lod.test.js)
+
+At 10 m, the same paused view with the previous projection choice and with the corrected one. Both use 40% detail.
+
+| Previous projection | Corrected projection |
+| --- | --- |
+| ![Sand with a shadow and no shelf](../../tests/results/gaussian-lod/shelf-before.png) | ![The jointed shelf and two loose blocks above their shadows](../../tests/results/gaussian-lod/shelf-after.png) |
+
+A shader substitution still looked for the old near-camera branch after shell rendering changed it. The plane clipper received an empty ray for distant faces. The checked shader insertion now keeps local rays for faceted rocks, fracture pieces and contact marks. Ordinary pebbles have a projected grain fallback. The shadow pass uses the main camera's range fade. Long driftwood used to request up to 128 m from tiles that only guaranteed 86 m. It now finishes fading within that radius.
+
+The CPU generates the fixed bed alone from the same seed outside the 86 m prop radius. Edited beds use their original indices to recover chipped faces. Only nearby tiles load loose material and contacts. The normal projected Gaussian budget coarsens the distant rows. The final size fade spans roughly 151–216 m. At low detail the last few pixels may fall below coverage earlier.
+
+Local Chrome 159, macOS, AMD Radeon Pro 560X via ANGLE Metal, WebGL2, seed 2187, 807 × 601 render target. Isolated the shelf rows of the live prop pass, cleared the target to transparent and counted covered pixels. Excluding terrain and water isolates the projection failure from burial and swash. With the old ray choice, coverage was zero at each distance below. No WebGL errors were reported.
+
+| Distance | 25% detail | 200% detail |
+| --- | ---: | ---: |
+| 5 m | 40,047 | 40,047 |
+| 12 m | 6,905 | 6,905 |
+| 25 m | 1,597 | 1,597 |
+| 55 m | 330 | 330 |
+| 85 m | 127 | 138 |
+| 115 m | 60 | 78 |
+| 140 m | 31 | 50 |
+
+The loose pair covered 600 and 601 pixels at 12 m, respectively. The cached distant tile query averaged 0.047 ms over 200 calls at the paused 10 m view. This measures just the warm CPU lookup. It excludes tile generation on travel, graphics and physics. Recheck cold streaming and low-angle occlusion when changing the terrain or prop ranges.
+
 ### 2026-12-18 · Connected Gaussian silhouettes
 
 The live Shell Island renderer uses a plant's authored stems, leaf attachments and tips to choose splits. Stems and leaves separate early, then individual paths split into finer strokes. Each seasonal layer has a separate tree. The CPU fits each template once and shares it across sites. Animated wildlife keeps its anatomical order and refits from the current pose. Static props and opaque placed assets can shift a split to a nearby gap. All use the existing per-object sample budget. A long run of stroke centres crossing the grain can take precedence over repeated parallel axes.

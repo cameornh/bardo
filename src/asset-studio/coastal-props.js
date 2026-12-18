@@ -14,8 +14,7 @@ import {pixelScale,reduceProps} from './gaussian-budget.js';
 import {SettledEdits} from './settled-edits.js';
 import {sandGrip,sandSupport} from './sand-support.js';
 import {entrain} from './coastal-bubbles.js';
-import {fibreStock} from './island-shore/cordage.js';
-import {FAUNA_SECTOR_M,PATCH_COUNT,reserve,relocateWrack,changeFood} from './coastal-food.js';
+import {FAUNA_SECTOR_M,reserve,relocateWrack} from './coastal-food.js';
 import {CoastalGroundContact} from './coastal-ground-contact.js';
 import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL, benthicWave} from './coastal-benthos.js';
 import {posedLobe,overlapsLobe,woodClearance} from './island-shore/prop-contact.js';
@@ -47,6 +46,9 @@ import {reflectedSurfaceClip} from './wave-surface.js';
 import {wetlandSurfaceUniforms} from './wetland-surface.js';
 
 const PROP_MAX_DIST = 86;
+// Fixed outcrops can span several metres. Only their visual rows extend
+// past the moving prop tiles. Keep the last 30% for the shader fade.
+const SHELF_RANGE = 216;
 const MAX_TILE_ELLIPSOIDS = 340;
 
 export const PROP_LABELS = Object.freeze({
@@ -227,6 +229,15 @@ function appendGelDeposit({groups,items,ellipsoids},land,parts){
 }
 
 export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=false, liveShore=false, sketchWildlife=false) {
+ return buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWildlife,false);
+}
+
+function shelfRandom(land,tx,tz){
+ const rng=randomSequence(tileHash(tx,tz,land.seed^0x6d91a81));
+ return rng()<.17?rng:null;
+}
+
+function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWildlife,shelfOnly){
  if (!land) return {ellipsoids: [], items: [], groups: []};
  land=land.depositionHabitat??land;
  const sea = land.climate?.seaLevelOffset ?? 0;
@@ -288,6 +299,11 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
   appendProp(ellipsoids,activeGroup,cx,cy,cz,axes,r,g,b,rough,maxRange,ecoKind);
   return true;
  };
+
+ if(shelfOnly){
+  if(hasBeach||hasNearshore)emitShelf();
+  return finishProps(land,sea,liveShore,ellipsoids,groups,items);
+ }
 
  // Full 3D cylindrical spline segment helper with round volume & guaranteed sky-facing normal axis C
  const push3DSegment = (x0s, y0s, z0s, x1s, y1s, z1s, rad, col, rough, maxR, overlap = 1.56) => {
@@ -1286,9 +1302,10 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
 
  // A few eroded shell beds crop out through the sand. Append them on an
  // independent stream so existing finds retain their indices and positions.
- if(liveShore&&(hasBeach||hasNearshore)){
-  const random=randomSequence(tileHash(tx,tz,land.seed^0x6d91a81));
-  if(random()<.17){
+ if(liveShore&&(hasBeach||hasNearshore))emitShelf();
+ function emitShelf(){
+  const random=shelfRandom(land,tx,tz);
+  if(random){
    let place,loss=Infinity;
    for(let site=0;site<14;site++){
     const x=x0+2+random()*(REED_TILE-4),z=z0+2+random()*(REED_TILE-4);
@@ -1336,6 +1353,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
     }
     bank.mass=volume*2200;
     pushItem({x,y:bed+.15,z,r:L*.67,materialId:'coquina-rock',label:'Exposed coquina shelf'});
+    if(shelfOnly)return;
     // Smaller detached blocks start on the apron. Weight, not a grab
     // exception, limits how far the hand can lift each one.
     for(const side of [-1,1]){
@@ -1379,6 +1397,15 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
   }
  }
 
+ const tile=finishProps(land,sea,liveShore,ellipsoids,groups,items);
+ if(liveShore&&sketchWildlife&&(hasBeach||hasBay)&&minH<sea+1.14&&maxH>sea+.12){
+  const shell=oldShell(land,x0,z0,REED_TILE,randomSequence(tileHash(tx,tz,land.seed^0x7cae421)));
+  if(shell)appendShell(tile,land,shell,appendProp);
+ }
+ return tile;
+}
+
+function finishProps(land,sea,liveShore,ellipsoids,groups,items){
  // Record the bed plane in each resting object's own axes. Picking a log up
  // carries its dusty underside with it. No terrain lookup is needed per frame.
  for(const group of groups){
@@ -1412,12 +1439,7 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
   if(!g.outcrop&&g.grain?.stone!=='coquina-rock')continue;
   for(const i of g.indices)ellipsoids[i].planes=jointPlanes(ellipsoids[i]);
  }
- const tile={ellipsoids,items,groups};
- if(liveShore&&sketchWildlife&&(hasBeach||hasBay)&&minH<sea+1.14&&maxH>sea+.12){
-  const shell=oldShell(land,x0,z0,REED_TILE,randomSequence(tileHash(tx,tz,land.seed^0x7cae421)));
-  if(shell)appendShell(tile,land,shell,appendProp);
- }
- return tile;
+ return {ellipsoids,items,groups};
 }
 
 // A generated windrow describes potential landing sites. Thin whole clumps
@@ -1430,7 +1452,6 @@ function wrackSector(x,z,bay){
 // stock. Groups are visual samples of the pool, never additional biomass.
 const massPerUnit=19/(1-reserve('wrack'));
 export function wrackSize(group,ecology,manual=group?.manual){
- if(group?.harvested)return 0;
  if(!manual&&!originPresent(group,ecology))return 0;
  if(!group?.wrackSector||!ecology)return 1;
  const floor=reserve('wrack');
@@ -1463,6 +1484,9 @@ function writeWrack(a,i,load,e){
 const propEcoGLSL = /* glsl */`
  attribute vec2 propEco;
  uniform vec4 ecoProps;
+ float propFade(float maxRange,float dist,bool frond){
+  return 1.-smoothstep(maxRange*(frond?.44:.70),maxRange,dist);
+ }
  void applyPropEco(inout vec3 centerW, inout vec3 A, inout vec3 B, inout vec3 C, float rawC){
   if(propEco.x > 0.5 && propEco.x < 1.5){
    if(propEco.x>1.2&&propEco.x<1.3){
@@ -1502,7 +1526,7 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
   float maxRange=abs(propCenter.w);
   float dist=length(cameraPosition-propCenter.xyz);
   bool frond=propEco.x==1.375;
-  float fade=1.-smoothstep(maxRange*(frond?.44:.70),maxRange,dist);
+  float fade=propFade(maxRange,dist,frond);
   if(fade<=.015){gl_Position=vec4(2.,2.,2.,1.);return;}
   vSoft=propCenter.w<0.?1.:0.;
   vec3 centerW=propCenter.xyz+vec3(0.,bedShift,0.);
@@ -1648,6 +1672,9 @@ const propsShadowVertex = benthicPoseGLSL + propEcoGLSL + /* glsl */`
  attribute float bedShift;attribute vec4 propCenter,propColor;
  attribute vec3 propAxisA,propAxisB,propAxisC;
  varying vec2 vG;
+ #ifdef SHORE_SHADOWS
+  uniform vec3 propEye;
+ #endif
  void main(){
   if(propCenter.w < 0.0 || (length(propAxisC) < 0.014 && benthicStroke.w!=.5)){
    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -1657,6 +1684,14 @@ const propsShadowVertex = benthicPoseGLSL + propEcoGLSL + /* glsl */`
   vec3 centerW=propCenter.xyz+vec3(0.,bedShift,0.);
   vec3 A = propAxisA, B = propAxisB, C = propAxisC;
   applyPropEco(centerW, A, B, C, length(propAxisC));
+  #ifdef SHORE_SHADOWS
+   // Use the viewer's range, not distance to the light's shadow camera.
+   bool frond=propEco.x==1.375;
+   float fade=propFade(max(.001,propCenter.w),length(propEye-propCenter.xyz),frond);
+   if(propCenter.w==0.||fade<=.02){gl_Position=vec4(2.,2.,2.,1.);vG=vec2(9.);return;}
+   if(!frond)A*=fade;
+   B*=fade;C*=fade;
+  #endif
   vec3 tint=propColor.rgb;
   if(!poseBenthos(centerW,A,B,C,tint,(floor(benthicStroke.w)==1.?(propEco.x<0.?-propEco.x:ecoProps.y):(floor(benthicStroke.w)==4.?ecoProps.z:1.)))){gl_Position=vec4(2.,2.,2.,1.);vG=vec2(9.);return;}
   vec3 wPos = centerW + A * position.x + B * position.y;
@@ -2063,7 +2098,9 @@ export class CoastalPropsView {
    vertexShader: propsVertex,
    fragmentShader: makeFrag(false)
   });
+  if(view.islandShore)this.uniforms.propEye={value:new T.Vector3()};
   this.shadowMaterial = new T.ShaderMaterial({
+   defines:view.islandShore?{SHORE_SHADOWS:1}:{},
    uniforms: this.uniforms,
    colorWrite: false,
    depthWrite: true,
@@ -2086,6 +2123,7 @@ export class CoastalPropsView {
   this.vp = new T.Matrix4();
   this.bounds = new T.Box3();
   this.tiles = new Map();
+  this.distantShelves = new Map();
   this.visibleItems = [];
   this.lastSeed = undefined;
   this.lastCamWorld = new T.Matrix4();
@@ -2100,54 +2138,13 @@ export class CoastalPropsView {
   this._lastSandVersion = 0;
  }
 
- // Survey only extant plant fragments and wood. Do not insert demo props.
- fibreView(land,origin){
-  const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
-  const wood=[],leaves=[];
-  for(let j=tz-2;j<=tz+2;j++)for(let i=tx-2;i<=tx+2;i++){
-   const key=i+','+j;
-   const tile=this.tiles.get(key)??(this.cuts.has(key)?this._loadTile(key,land,this.view.sand):
-    coastalPropsForTile(land,i,j,this.crownsForTile,this.view.spectralOptics,true,this.view.sketchWildlife));
-   for(const g of tile.groups){
-    const it=tile.items[g.itemIndices[0]];
-    if(!it||it.y<(this.view.sea?.seaLevel??0)+.06)continue;
-    if(g.timber)wood.push(it);
-    else if(fibreStock(it.materialId)&&wrackSize(g,this.ecology)>.78){
-     const e=tile.ellipsoids[g.indices[Math.floor(g.indices.length/2)]];
-     leaves.push({x:e.cx,y:e.cy+(g.shift??0),z:e.cz,m:g.mass*wrackSize(g,this.ecology)**3});
-    }
-   }
-  }
-  let best,score=Infinity;
-  for(const leaf of leaves){
-   let a=Infinity,b=Infinity;
-   for(const it of wood){
-    const d=Math.hypot(leaf.x-it.x,leaf.z-it.z);
-    if(d<a){b=a;a=d;}else if(d<b)b=d;
-   }
-   // Avoid aiming through a driftwood crown or a buried strand.
-   if(leaf.y<land.height(leaf.x,leaf.z)-.01)continue;
-   const cost=.35*a+Math.min(24,b)-24*leaf.m+Math.max(0,.66-a)*6;
-   if(cost<score){score=cost;best=leaf;}
-  }
-  if(!best)return;
-  const {x,y,z}=best;
-  const nearest=wood.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));
-  const a=nearest[0],b=nearest[1];
-  if(!a||!b)return {position:[x+1,y+1.6,z+1],target:[x,y,z]};
-  // Look across the pair so a second branch is visible to either side.
-  const yaw=Math.atan2(a.z-b.z,a.x-b.x);
-  const d=Math.min(4.8,Math.max(1.45,Math.hypot(x-b.x,z-b.z)*1.38));
-  return {position:[x-d*Math.sin(yaw)*.68,y+d*1.18,z+d*Math.cos(yaw)*.68],target:[x,y,z]};
- }
  strandView(land,origin,kind){
-  if(kind==='cordage')return this.fibreView(land,origin);
   const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
   const rock=kind==='coquina',wood=kind==='timber',gel=gels[kind];
   let best,matNormal,score=-Infinity;
   for(let r=0;r<=(rock?18:gel?10:6)&&(!best||rock&&score<0||gel&&score<.12);r++)for(let j=tz-r;j<=tz+r;j++)for(let i=tx-r;i<=tx+r;i++){
    if(Math.max(Math.abs(i-tx),Math.abs(j-tz))!==r)continue;
-   if(rock&&randomSequence(tileHash(i,j,land.seed^0x6d91a81))()>=.17)continue;
+   if(rock&&!shelfRandom(land,i,j))continue;
    const x=(i+.5)*REED_TILE,z=(j+.5)*REED_TILE;
    if(Math.abs(land.shoreDistance(x,z)-8)>27)continue;
    const key=i+','+j;
@@ -2361,7 +2358,7 @@ export class CoastalPropsView {
   this.lastShell=0;
   this.sensoryGrains?.clear();
   this.movingRows=[];this.gelRows=[];
-  this.tiles.clear();
+  this.tiles.clear();this.distantShelves.clear();
   this.visibleItems = [];
   this.signature = undefined;
   this.lastSeed = undefined;
@@ -2376,7 +2373,7 @@ export class CoastalPropsView {
 
  resetDisturbances() {
   this.lastShell=0;
-  if(this.cuts.size)this.tiles.clear();
+  if(this.cuts.size){this.tiles.clear();this.distantShelves.clear();}
   this.hand=null;
   for (const st of this.dynamicGroups.values()) {
    st.g.manual=null;
@@ -2517,29 +2514,13 @@ export class CoastalPropsView {
   travelBedGroups(tile,key,land,seconds,this.settledEdits,sandTerrain);
  }
 
- consumeFibre(st,size){
-  const key=st.key.split(':')[0],g=st.g;
-  if(g.harvested)return;
-  if(g.wrackSector&&this.ecology){
-   this.view.garden?.fauna?.sim?.beforeWorldEdit?.('wrack harvest');
-   // Local deposits are measured per sector. changeFood debits the
-   // regional mean and redistributes that debit to the source sector.
-   changeFood(this.ecology,'wrack',st.parcel?.sector??g.wrackSector,-g.mass*size**3/(massPerUnit*PATCH_COUNT));
-  }
-  const edits=this.cuts.get(key)??[];
-  edits.push({harvest:g.id});this.cuts.set(key,edits);
-  g.harvested=true;g.manual=null;
-  this.dynamicGroups.delete(st.key);this.settledEdits.delete(st.key);
-  this.signature=undefined;
- }
  _loadTile(key,land,sandTerrain){
   let tile = this.tiles.get(key);
   if (!tile) {
    const [x,z]=key.split(',').map(Number);
    tile = coastalPropsForTile(land, x, z,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore,this.view?.sketchWildlife);
    for(const cut of this.cuts.get(key)??[]){
-    if(cut.harvest!=null)tile.groups[cut.harvest].harvested=true;
-    else if(cut.shell)appendShell(tile,land.depositionHabitat??land,cut.shell,appendProp);
+    if(cut.shell)appendShell(tile,land.depositionHabitat??land,cut.shell,appendProp);
     else if(cut.jelly)appendGelDeposit(tile,land.depositionHabitat??land,cut.jelly);
     else (cut.rock?replayFracture:applyCut)(tile,cut);
    }
@@ -2553,7 +2534,7 @@ export class CoastalPropsView {
      const st = this._activateGroup(key, tile, g);
      this._applyGroupTransform(st);
      st.sleeping = st.wood||!!this.view.sea?.stones?.body(g) || !(sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x + st.dx, g.z + st.dz)) > 0.010);
-    } else if (!g.harvested && !g.fixed && originPresent(g,this.ecology) && !g.timber && !this.view.sea?.stones?.body(g) && sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x,g.z))>.010) {
+    } else if (!g.fixed && originPresent(g,this.ecology) && !g.timber && !this.view.sea?.stones?.body(g) && sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x,g.z))>.010) {
      const st = this._activateGroup(key, tile, g);
      st.sleeping = false;
     }
@@ -2832,9 +2813,7 @@ export class CoastalPropsView {
      st.vx -= hx * 2.2 * dt;
      st.vz -= hz * 2.2 * dt;
     }
-    // A lifted end pivots on the remaining contact. Forcing the branch
-    // flat every tick otherwise pins long, forked pieces to the beach.
-    const rotBlend = Math.min(1, dt * 10)*Math.max(0,1-2*(st.lifting??0));
+    const rotBlend = Math.min(1, dt * 10);
     st.pitch += (targetPitch - st.pitch) * rotBlend;
     st.roll += (targetRoll - st.roll) * rotBlend;
     st.vPitch *= Math.exp(-12 * dt);
@@ -2852,10 +2831,6 @@ export class CoastalPropsView {
    if(st.wood&&st.supported){
     st.dy-=woodClearance(st,(x,z)=>solidBed(sandTerrain,x,z,hAt(x,z)));
     this._applyGroupTransform(st);
-   }
-   if(st.windings||st.lifting){
-    const drag=Math.exp(-3.5*dt);
-    st.vPitch*=drag;st.vRoll*=drag;st.lifting=0;
    }
    if(st.wood&&st.sleeping)sim?.shore?.strandBed?.index(st.key,st.tile,g);
    if(st.supported)this._placeWrack(st,land);
@@ -2981,6 +2956,42 @@ export class CoastalPropsView {
   }
  }
 
+ // The same independent seed produces a sparse draw-only ring. Never load
+ // a distant physics tile, register a collider or bring a detached flake back
+ // to its source. Only edited beds need the original indices for replay.
+ _distantShelves(land,cx,cz,eye,keep){
+  const cache=this.distantShelves,rad=Math.ceil((SHELF_RANGE+3)/REED_TILE);
+  if(this.shelfX!==cx||this.shelfZ!==cz||!cache.size){
+   this.shelfX=cx;this.shelfZ=cz;
+   for(const [key,t] of cache)if(Math.abs(t.x-cx)>rad||Math.abs(t.z-cz)>rad)cache.delete(key);
+   for(let x=cx-rad;x<=cx+rad;x++)for(let z=cz-rad;z<=cz+rad;z++){
+    if(!shelfRandom(land,x,z))continue;
+    const key=x+','+z;
+    if(!cache.has(key))cache.set(key,{x,z,key});
+   }
+  }
+  const near=new Set(keep.map(t=>t.key));
+  for(const entry of cache.values()){
+   const {x,z,key}=entry;
+   if(near.has(key))continue;
+   this.bounds.min.set(x*REED_TILE-2,-3,z*REED_TILE-2);
+   this.bounds.max.set((x+1)*REED_TILE+2,3,(z+1)*REED_TILE+2);
+   if(this.bounds.distanceToPoint(eye)>SHELF_RANGE||!this.frustum.intersectsBox(this.bounds))continue;
+   const cuts=this.cuts.get(key);
+   if(!entry.tile||entry.edits!==(cuts?.length??0)){
+    const chipped=cuts?.some(c=>c.flake);
+    const tile=buildProps(land,x,z,this.crownsForTile,this.view.spectralOptics,true,false,!chipped);
+    if(chipped)for(const cut of cuts)if(cut.flake)replayFracture(tile,cut);
+    const bank=tile.groups.find(g=>g.outcrop);
+    const ellipsoids=bank?bank.indices.map(i=>tile.ellipsoids[i]):[];
+    for(const row of ellipsoids)row.shoreStone=true;
+    entry.tile={groups:[],items:[],ellipsoids};
+    entry.edits=cuts?.length??0;
+   }
+   if(entry.tile.ellipsoids.length)keep.push(entry);
+  }
+ }
+
  update(land, camera, dt = 0, sandTerrain = null) {
   this.land=land;this.sand=sandTerrain;
   if (!land) {this.mesh.visible = false; this.softMesh.visible = false; return;}
@@ -2994,7 +3005,7 @@ export class CoastalPropsView {
   }
   if (land.seed !== this.lastSeed) {
    this.hand=null;
-   this.tiles.clear();
+   this.tiles.clear();this.distantShelves.clear();
    this.dynamicGroups.clear();
    this.settledEdits.clear();this.cuts.clear();this.strandFragments?.clear();this.sensoryGrains?.clear();this.links=null;
    this._lastSandVersion = 0;
@@ -3011,7 +3022,7 @@ export class CoastalPropsView {
    let activated=false;
    for (const [key, tile] of this.tiles.entries()) {
     for (const g of tile.groups || []) {
-     if (g.harvested||(g.fixed&&!g.manual)||!originPresent(g,this.ecology)) continue;
+     if ((g.fixed&&!g.manual)||!originPresent(g,this.ecology)) continue;
      const current=g.manual;
      if(current?.held||water?.stones?.body(g))continue;
      if(g.timber){
@@ -3042,6 +3053,7 @@ export class CoastalPropsView {
    }
   }
   camera.updateMatrixWorld();
+  u.propEye?.value.copy(camera.position);
   const scale=this.view.beachDetail?pixelScale(this.view,camera):0;
   const medium=scale?waterDetail(this.view,camera.position):null;
   const level=medium?Math.round(medium.level*10):0;
@@ -3081,7 +3093,7 @@ export class CoastalPropsView {
    if(Math.hypot(edit.x-ex,edit.z-ez)<PROP_MAX_DIST+tilePad)displaced.add(id.split(':')[0]);
   }
   for(const st of this.dynamicGroups.values()){
-   if(!st.sleeping||st.windings)displaced.add(st.key.split(':')[0]);
+   if(!st.sleeping)displaced.add(st.key.split(':')[0]);
   }
   const includeTile=(x,z)=>{
     const key=x+','+z;
@@ -3098,6 +3110,8 @@ export class CoastalPropsView {
    }
   }
   for(const key of displaced)includeTile(...key.split(',').map(Number));
+  if(this.view.islandShore&&scale&&Math.abs(ey)<SHELF_RANGE+3)
+   this._distantShelves(land,cx,cz,eye,keep);
   camera.getWorldDirection(this.camDir);
   const dirQuant = [Math.round(this.camDir.x * 16), Math.round(this.camDir.y * 16), Math.round(this.camDir.z * 16)].join(',');
   const quant=scale?4:1;
@@ -3147,11 +3161,17 @@ export class CoastalPropsView {
     }
    }
    for (const e of tile.ellipsoids) {
-    if(e.anchor?.harvested||e.anchor?.origin&&!originPresent(e.anchor,this.ecology))continue;
+    if(e.anchor?.origin&&!originPresent(e.anchor,this.ecology))continue;
     const body=e.movingPart&&water?.stones?.body(e.movingPart.load.group);
     const dx=e.cx+(body?.dx??0)-ex,dy=(body&&!body.held?(body.floor??e.cy)+body.lift:e.cy)-ey,dz=e.cz+(body?.dz??0)-ez;
     const motionPad=e.movingPart?MAX_SWASH_TRAVEL:0;
-    const range=scale&&e.maxRange>0?Math.max(e.maxRange,Math.min(PROP_MAX_DIST,(e.anchor?.r??e.boundR)*scale*.62)):Math.abs(e.maxRange);
+    let range=Math.abs(e.maxRange);
+    if(scale&&e.maxRange>0){
+     range=Math.max(range,Math.min(PROP_MAX_DIST,(e.anchor?.r??e.boundR)*scale*.62));
+     // Some long trunks had authored ranges beyond the tile they live in.
+     // Complete their fade before eviction, even at a corner of the tile.
+     if(this.view.islandShore)range=e.anchor?.outcrop?SHELF_RANGE:Math.min(range,PROP_MAX_DIST);
+    }
     const lim = range + 2 + motionPad;
     const d2 = dx * dx + dy * dy + dz * dz;
     if (d2 > lim * lim) continue;
@@ -3169,7 +3189,7 @@ export class CoastalPropsView {
     )) continue;
     if(e.movingPart){
      if(e.gel){this.gelRows.push(e.movingPart);continue;}
-     this.movingRows.push(range>e.maxRange?{...e.movingPart,source:{...e,maxRange:range}}:e.movingPart);
+     this.movingRows.push(range!==e.maxRange?{...e.movingPart,source:{...e,maxRange:range}}:e.movingPart);
      if(e.anchor?.wrackBank&&d2<(FROND_RANGE+motionPad+2)**2){
       for(const part of wrackFronds(e)){
        if(d2<(part.source.maxRange+motionPad+2)**2)this.movingRows.push(part);
@@ -3177,10 +3197,10 @@ export class CoastalPropsView {
      }
     }
     else if (e.maxRange < 0) softRows.push(e);
-    else rows.push(range>e.maxRange?{...e,maxRange:range}:e);
+    else rows.push(range!==e.maxRange?{...e,maxRange:range}:e);
    }
    for (const it of tile.items) {
-    if(it.anchor?.harvested||!originPresent(it.anchor,this.ecology))continue;
+    if(!originPresent(it.anchor,this.ecology))continue;
     const body=it.load&&water?.stones?.body(it.load.group);
     if(Math.hypot(it.x+(body?.dx??0)-ex,it.z+(body?.dz??0)-ez)<=55+(it.load?MAX_SWASH_TRAVEL:0))items.push(it);
    }
@@ -3252,7 +3272,7 @@ export class CoastalPropsView {
    this.softMesh.geometry.dispose();
    this.softMaterial.dispose();
    this.shadowMaterial.dispose();
-   this.tiles.clear();
+   this.tiles.clear();this.distantShelves.clear();
   }
 
   drawShadows(renderer, shadowCamera) {

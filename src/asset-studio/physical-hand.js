@@ -24,7 +24,6 @@ export function fixtureDepth(sim,ray,limit,pixelAngle=0,ignoreFluids=false){
  if(!sim)return limit;
  const rigid=sim.R&&sim.world.castRay(new sim.R.Ray(ray.origin,ray.direction),limit,true,
   undefined,undefined,undefined,undefined,ignoreFluids?solidGrabCollider:undefined);
- if(sim.shore?.cordage)limit=sim.shore.cordage.depth(ray,limit,pixelAngle);
  if(rigid)limit=Math.min(limit,rigid.timeOfImpact);
  for(const rod of sim.paintedHinges.rodWorld?.rods??[]){
   for(const [i,e] of rod.edges.entries()){
@@ -245,9 +244,6 @@ export function advancePhysicalGrip(sim,dt){
   pull(g,zero,c.position,c.velocity,sim.world.gravity,dt);
   g.struggle?.(force,c,dt);
   if(sim.shore)swingAnimals(sim,g,dt);
-  // A cord pull is a sustained external load over the slower timber tick.
-  const reaction=sim.shore?.cordage?.reactions.get(g);
-  if(reaction)force.addScaledVector(reaction,1/Math.max(.05,g.mass));
   g.strandForce?.(force,c,dt);
   c.velocity.addScaledVector(force,dt).addScaledVector(sim.world.gravity,dt);
   c.position.addScaledVector(c.velocity,dt);
