@@ -5,6 +5,7 @@ import {releasedSculpt} from './handling-memory.js';
 import {advanceSculpts} from './release-response.js';
 import {struggle} from './struggle.js';
 import {RockContacts} from './rock-contact.js';
+import {trackRoof} from '../shelter-geometry.js';
 import {RollingStones} from './stones.js';
 import {TimberSwash} from './timber-swash.js';
 import {StrandBed} from './strand-bed.js';
@@ -68,7 +69,10 @@ export class ShoreCoupling{
      if(!g.indices.length)continue;
      if(g.outcrop)this.stones.motion.rocks?.shelf(i+','+j,tile,g);
      else if(g.timber)this.timber?.track(i+','+j,g);
-     else if(g.grain&&!g.wrackSector)this.stones.track(g,i+','+j);
+     else if(g.grain&&!g.wrackSector){
+      const body=this.stones.track(g,i+','+j);
+      if(this.props?.view?.sketchWildlife)trackRoof(body,tile,g);
+     }
     }
    }
  }

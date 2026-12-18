@@ -906,13 +906,27 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
     cobble.grain=looseGrain(len,thk*1.3,2.35,rn,false);
     cobble.grain.stone='coquina-rock';
     const axes = makeAxes(rn.nx, rn.ny, rn.nz, Math.cos(yaw), Math.sin(yaw), len, wid * 0.5, thk * 0.65);
+    // Some broad slabs lie obliquely with a buried heel and a clear rim.
+    // Rotate the actual covariance frame before clipping its mineral faces.
+    // Use existing variation so deposition and saved group IDs stay stable.
+    let stoneY=seatH+thk*.08;
+    if(liveShore&&k===0&&rh>sea+.045&&len>.163){
+     const pitch=.36+.16*Math.sin(yaw*5)**2;
+     const c=Math.cos(pitch),s=Math.sin(pitch),ratio=len/(1.3*thk);
+     for(let i=0;i<3;i++){
+      const a=axes[i],n=axes[i+6];
+      axes[i]=a*c+n*ratio*s;
+      axes[i+6]=n*c-a*s/ratio;
+     }
+     stoneY=seatH+Math.hypot(len*s*.5,thk*c*.65)*.86;
+    }
     const isSub = rh < sea - 0.04;
     const wet = rh < sea + 0.28 ? 0.68 : 1.0;
     const tone = (0.86 + 0.24 * rng()) * wet;
     const col = isSub
      ? [0.32 * (0.85 + 0.25 * rng()), 0.35 * (0.85 + 0.25 * rng()), 0.25 * (0.85 + 0.25 * rng())]
      : [0.47 * tone, 0.43 * tone, 0.35 * tone];
-    const ok = pushEllipsoid(rx, seatH + thk * 0.08, rz, axes, col[0], col[1], col[2], rh < sea + 0.28 ? 0.34 : 0.88, 58 + 14 * rng());
+    const ok = pushEllipsoid(rx, stoneY, rz, axes, col[0], col[1], col[2], rh < sea + 0.28 ? 0.34 : 0.88, 58 + 14 * rng());
     if (ok && !placedCobble) {
      pushItem({x: rx, y: seatH + thk * 0.16, z: rz, r: Math.max(0.28, len * 0.7), materialId: 'coquina-rock', label: PROP_LABELS['coquina-rock']});
      placedCobble = true;

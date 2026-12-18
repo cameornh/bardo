@@ -3964,7 +3964,7 @@ const SPECIES_HANDLERS = {
 export function updateAgentAI(a,dt,ctx,isPlaced=false){
  runAgentAI(a,dt,ctx,isPlaced);
  // Movement and smoothing can finish on the uphill side of the starting sample.
- if(ctx.land && a.alive!==false && !digging(a) && Number.isFinite(a.y)){
+ if(ctx.land && !a.refuge&&!a.coverGoal&&!a.coverRun&&a.alive!==false && !digging(a) && Number.isFinite(a.y)){
   a.y=Math.max(a.y,cachedLandHeight(a,ctx.land)+.5*(a.height||0)*(a.sizeScale??1));
  }
  advanceGaze(a,dt,ctx.time);

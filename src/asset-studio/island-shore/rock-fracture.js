@@ -4,6 +4,7 @@ import {Vector3} from 'three';
 import {axes,cutCell,determinant,piece,solidVolume} from './rock-shape.js';
 import {bindBedload,looseGrain} from '../shore-bedload.js';
 import {attachPoint} from './held-pose.js';
+import {trackRoof} from '../shelter-geometry.js';
 import {grainSample} from './strand-pull.js';
 
 const vec=(e,k)=>new Vector3(e[k+'x'],e[k+'y'],e[k+'z']);
@@ -93,6 +94,7 @@ export function splitStone(shore,s,normal,energy){
  const bodies=pieces.map((part,k)=>{
   sample.set(part.id,grainSample(part));
   const b=stones.track(part,key);
+  if(props.view?.sketchWildlife)trackRoof(b,tile,part);
   b.floor=stones.bed(b.x,b.z);b.lift=Math.max(0,part.baseH-b.floor);
   b.invMass=s.invMass/(k?ratio:1-ratio);
   b.vx=s.vx+axis.x*speed*(k-ratio);b.vy=s.vy+axis.y*speed*(k-ratio);b.vz=s.vz+axis.z*speed*(k-ratio);

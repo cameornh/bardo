@@ -2,9 +2,9 @@
 // ledger uses the same units as the other resident guilds.
 export const sketches=[
  {id:'petal-mite',name:'Petal mite',guild:'petalMites',length:.029,width:.9,height:.51,pace:.048,
-  food:{wrack:1},color:[.245,.083,.047],zone:'Open beach',note:'A long rust-colored snout emerges from a coat of pale bristles. Searches driftwood crevices for washed-up scraps.'},
+  food:{wrack:1},color:[.245,.083,.047],zone:'Open beach',note:'A long rust-colored snout emerges from a coat of pale bristles. Searches driftwood for scraps and darts out when a shelter is lifted.'},
  {id:'mudbean',name:'Fork crab',guild:'mudbeans',length:.056,width:1.52,height:.56,pace:.105,
-  food:{benthicAlgae:.65,wrack:.35},color:[.247,.139,.084],zone:'Open beach',note:'Holds its long, forked arms above the sand when startled. Grazes the damp strand.'},
+  food:{benthicAlgae:.65,wrack:.35},color:[.247,.139,.084],zone:'Open beach',note:'Holds its long, forked arms above the sand when startled. Grazes the damp strand and takes cover beneath raised rock edges and low roofs.'},
  {id:'hobbleshell',name:'Hobbleshell',guild:'hobbleshells',length:.285,width:.65,height:.92,pace:.072,
   food:{benthicAlgae:.6,wrack:.4},color:[.699,.626,.49],zone:'Open beach',note:'Pulls its dark plum feet inside and settles onto the sand between short bursts of hops. An empty shell often lies on its side with the opening exposed.'},
  {id:'violet-lookout',name:'Shingle skipper',guild:'violetLookouts',length:.098,width:.50,height:1.33,pace:.26,
@@ -14,7 +14,7 @@ export const sketches=[
  {id:'blue-veilfin',name:'Blue veilfin',guild:'blueVeilfins',length:.57,width:.68,height:.36,pace:.41,swims:true,
   food:{checkerCurls:.2,baitfish:.28,seagrassShrimp:.12,bedWorms:.4},color:[.047,.101,.163],zone:'Shallows',note:'A blunt snout and long feeding arms lead a blue mantle with paired markings and a fine fringe. Jets away from sudden movement.'},
  {id:'pink-thread',name:'Driftwood worm',guild:'pinkThreads',length:.026,width:.26,height:.26,pace:.016,
-  food:{wrack:1},color:[.582,.331,.246],zone:'Open beach',note:'A soft nap covers its pale clay-colored segments. Shelters in damp sand under driftwood. Lifting the log exposes the worm.'},
+  food:{wrack:1},color:[.582,.331,.246],zone:'Open beach',note:'A soft nap covers its pale clay-colored segments. Slips under driftwood and low stone rims. Stays on the sand when the roof moves.'},
  {id:'milk-star',name:'Milk star',guild:'milkStars',length:.032,width:.92,height:.42,pace:.044,
   food:{phytoplankton:1},color:[.796,.736,.611],zone:'Shallows',note:'A six-lobed ivory filter feeder with three recessed openings that shivers across the wet bed in short bursts.'}
 ];

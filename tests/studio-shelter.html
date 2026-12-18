@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Island shelter</title>
+<style>
+ #asset-studio{display:block!important;height:auto!important}
+ #asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+ #asset-studio .studio-viewport{width:640px;height:480px}
+ body:has(#results){overflow:auto!important;height:auto}
+ body:has(#results) #asset-studio{display:none!important}
+ #results{display:flex;flex-wrap:wrap}
+ figure{margin:0;width:33%} img{width:100%} pre{width:100%;white-space:pre-wrap}
+</style>
+<script type="module">
+import {startStudioApp} from '../src/asset-studio/main.js';
+import {StudioView} from '../src/asset-studio/view.js';
+import {displayedLobe} from '../src/asset-studio/island-shore/prop-contact.js';
+import {Vector3} from 'three';
+import {occupiedRock} from '../src/asset-studio/wildlife-camera.js';
+
+const draw=StudioView.prototype.draw,results=document.createElement('section');
+const report=document.createElement('pre'),errors=[];
+let view;
+try{
+ history.replaceState(null,'','?test=wetland&seed=2187');
+ StudioView.prototype.draw=function(){view=this;};
+ await startStudioApp();
+ const frame=()=>new Promise(r=>requestAnimationFrame(r));
+ for(let i=0;!view&&i<300;i++)await frame();
+ const {renderer,garden,controls,camera,sea}=view;
+ renderer.debug.onShaderError=(gl,p,v,f)=>errors.push(gl.getShaderInfoLog(v),gl.getShaderInfoLog(f),gl.getProgramInfoLog(p));
+ if(!view.activePhysics)await document.getElementById('studio-play').onclick();
+ for(let i=0;!view.activePhysics&&i<300;i++)await frame();
+ if(!view.studioClock.paused)document.getElementById('studio-full-pause').click();
+ const physics=view.activePhysics;
+ const {props,fauna,land,ecology}=garden,{sim}=fauna;
+ sim.beforeWorldEdit?.('survey');
+ const tick=()=>sim.step(.05,land,{speed:2,x:1,z:1},sea,ecology,physics,garden.weather);
+ tick();
+ const position=occupiedRock(sim,camera.position);
+ if(!position)throw Error('No occupied rock on seed 2187');
+ const a=sim.agents.find(a=>a.refuge?.key===position.key);
+ const {x,z,id,speciesId}=a;
+ controls.enableDamping=false;
+ const transect=document.getElementById('studio-transect');
+ transect.value='occupied-rock';transect.onchange();
+ if(controls.target.distanceTo(new Vector3(...position.target))>.001)throw Error('Camera missed occupied rock');
+ function capture(label){
+  draw.call(view);
+  const figure=document.createElement('figure'),img=new Image(),caption=document.createElement('figcaption');
+  img.src=renderer.domElement.toDataURL('image/webp',.94);img.alt=caption.textContent=label;
+  figure.append(img,caption);results.append(figure);
+ }
+ draw.call(view);tick();
+ const [key,index]=position.key.split(':'),tile=props.tiles.get(key),g=tile.groups[index];
+ const e=displayedLobe(tile.ellipsoids[g.indices[0]],{},1),point=new Vector3(e.cx,e.cy+.025,e.cz);
+ const trace={id,speciesId,key:position.key,first:a.state};
+ capture('Occupied');
+ props.beginGrab(point,.09,g);
+ trace.grabbed=props.hand.map(h=>h.st.key);
+ trace.animals=fauna.beginGrab(point,.09);
+ props.moveGrab(point.clone().add(new Vector3(0,.23,0)));
+ tick();capture('Raised');
+ for(let i=0;i<11;i++)tick();
+ capture('After 0.6 s');
+ const distance=Math.hypot(x-a.x,z-a.z);
+ if(trace.animals||a.state!=='scurrying away'||distance<.03)errors.push('No independent escape');
+ report.textContent=JSON.stringify({...trace,state:a.state,distance,errors});
+}catch(error){report.textContent=error.stack;}
+finally{
+ window.dispatchEvent(new Event('pagehide'));StudioView.prototype.draw=draw;
+ results.id='results';results.append(report);document.body.append(results);
+}
+</script>

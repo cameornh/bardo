@@ -122,7 +122,7 @@ function closestMeal(a,s,ctx){
  for(const bucket of ['sketchPrey','shrimp','forageFish']){
   if(bucket==='shrimp'&&!s.food.seagrassShrimp||bucket==='forageFish'&&!s.food.baitfish)continue;
   for(const p of ctx.nearList?.(bucket,a)??[]){
-   if(!s.food[p.guild]||p.alive===false||p.carried||!p.emerged||p.visibility<=.05)continue;
+   if(p.refuge||!s.food[p.guild]||p.alive===false||p.carried||!p.emerged||p.visibility<=.05)continue;
    const d=(a.x-p.x)**2+(a.y-p.y)**2+(a.z-p.z)**2;
    if(d<limit){limit=d;best=p;}
   }
@@ -302,6 +302,7 @@ export function stepSketch(a,dt,ctx,placed,consume){
  const hungry=!placed&&ctx.ecology&&a.feedTimer<=0&&a.satiation<(hunter?.25:.73)&&time>=(a.digestUntil??0);
  // Leave the lookout to feed, then return after a short spell on the sand.
  const forage=hungry&&!fleeing&&looking==null&&!a.haulId&&!a.probe;
+ if(ctx.shelters?.step(a,dt,time,fleeing,hungry))return;
  const timber=s.id==='petal-mite'||s.id==='pink-thread';
  if(timber&&timberWalk(a,dt,land,seaLevel,fleeing)){
   if(forage)eat(a,s,ctx,null,consume);

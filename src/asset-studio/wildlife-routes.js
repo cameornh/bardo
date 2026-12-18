@@ -14,8 +14,11 @@ export function bodyClearance(a){
 // the top. Under the arch use the unraised floor and sweep its packets.
 export function floorBelow(land,x,z,y){
  const st=land._sandTerrainRef;
- const top=land.height(x,z);
- if(!st?.shoreBed?.islands?.length||top<=y)return top;
+ if(!st?.shoreBed?.islands?.length)return land.height(x,z);
+ if(y!==-Infinity){
+  const top=land.height(x,z);
+  if(top<=y)return top;
+ }
  const base=land._baseLandForSand;
  return (base.faunaHeight??base.height).call(base,x,z)+(st.base?.driftHeight?.(x,z)??0)+(st.version?st.offset(x,z):0);
 }

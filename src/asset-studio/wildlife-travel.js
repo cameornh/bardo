@@ -172,7 +172,12 @@ export function placeReturn(sim,key,a,index,seconds,pocket,level,land=sim.land){
 
 export function checkpointPose(a){
  const {x,y,z,bedY,yaw,airborne,vx,vy,vz,confined}=a;
- return {x,y,z,bedY,yaw,airborne,vx,vy,vz,confined};
+ const pose={x,y,z,bedY,yaw,airborne,vx,vy,vz,confined};
+ if(a.refuge||a.coverGoal||a.coverRun){
+  const {refuge,coverGoal,coverRun,seekingAfter,homeX,homeZ,state,stateLabel}=a;
+  Object.assign(pose,{refuge,coverGoal,coverRun,seekingAfter,homeX,homeZ,state,stateLabel,onPerch:false,underTimber:false});
+ }
+ return pose;
 }
 
 function compactSite(a,land,level){

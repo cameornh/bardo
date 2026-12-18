@@ -26,6 +26,9 @@ export function collectHand(sim,point,radius,hand,aimed){
   // can be well outside the torso, but should not inflate nearby grabs.
   const extent=a.kind?Math.min(.05,bodyLength(a)*.6):.5*Math.max(bodyLength(a),a.width??0);
   if(a!==aimed&&x*x+y*y+z*z>(radius+extent)**2)return;
+  // A broad grip on the roof must leave the hidden floor occupant.
+  // A direct pick through the entrance is still a normal animal grab.
+  if(a.refuge&&a!==aimed&&point.y>a.y+.5*a.height*(a.sizeScale??1))return;
   a.carried=true;
   hand.push({animal:a,offset:new Vector3(x,y,z),mass:animalMass(a),sector:key});
  }

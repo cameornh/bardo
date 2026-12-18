@@ -178,3 +178,16 @@ export function blocked(field,x,y,z,u,v,w,r,separating=false){
  }
  return false;
 }
+
+// Local roof candidates only. The narrow phase still sweeps the true
+// rotated hulls, capsules and sand grains, never their bounding boxes.
+export function nearbyBarriers(field,x,z,r){
+ const out=new Set();
+ if(field&&x+r>=field.minX&&x-r<=field.maxX&&z+r>=field.minZ&&z-r<=field.maxZ)
+  for(let i=bin(x-r);i<=bin(x+r);i++)for(let j=bin(z-r);j<=bin(z+r);j++){
+   for(const p of field.bins.get(key(i,j))??[]){
+    if(Math.abs(x-p.x)<=r+p.hx&&Math.abs(z-p.z)<=r+p.hz)out.add(p);
+   }
+  }
+ return out;
+}

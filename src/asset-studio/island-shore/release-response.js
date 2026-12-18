@@ -26,6 +26,9 @@ export function startEscape(a,angle,handler,scale=1){
  if(a.speciesId==='violet-lookout'){
   a.onPerch=false;a.jumping=false;a.landAt=0;a.haulId=null;a.fetchIndex=null;a.probe=null;
  }
+ if(a.refuge||a.coverGoal||a.coverRun){
+  a.refuge=a.coverGoal=a.coverRun=null;a.seekingAfter=0;
+ }
  if(a.speciesId==='petal-mite'||a.speciesId==='pink-thread'){a.onPerch=false;a.underTimber=false;}
  if(a.swimY!=null)a.swimY=a.y;
  const id=a.speciesId,bird=birds.has(id),fly=bird&&!flightless(a)||fliers.has(id);

@@ -89,7 +89,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   if(squid && (!(a.presence>0) || cohort && a.visit!==cohort.visits || a.consumedVisit && a.consumedVisit===a.visit))continue;
   if(key==='coquina-clam'&&(a.carried||a.burrowDepth>.0065))continue;
   if(beetle && (a.lifeStage==='juvenile'||a.state==='burrowed'||land.height(a.x,a.z)<(sim.swaleLevel??0)+.025))continue;
-  const score=Math.hypot(a.x-origin.x,a.z-origin.z)+(beetle&&a.airborne?45:0)+(barrier&&a.natalSite?1e4:0)+((key==='violet-lookout'||key==='petal-mite'||key==='pink-thread')&&!a.onPerch&&!a.underTimber?250:0);
+  const score=Math.hypot(a.x-origin.x,a.z-origin.z)+(a.refuge?1000:0)+(beetle&&a.airborne?45:0)+(barrier&&a.natalSite?1e4:0)+((key==='violet-lookout'||key==='petal-mite'||key==='pink-thread')&&!a.onPerch&&!a.underTimber?250:0);
   const rank=key==='hobbleshell'&&preferredForm!=null?(a.shellForm-preferredForm+4)%4:0;
   if(rank<formRank||(rank===formRank&&score<best)){formRank=rank;best=score;subject=a;}
  }
@@ -165,4 +165,25 @@ export function smallWildlifeSeat(sim,land,key,subject,displayBed){
  }
  const lift=beetle?.045:squid?.11:gnat?.045:drifter?.18*reach:.57;
  return {target:[x,y,z],position:[ex,Math.max(y+lift,land.height(ex,ez)+.06),ez]};
+}
+
+// Frame the exposed lip of an occupied cobble without moving its occupants.
+// Cycle unique roofs, even when two residents share a crevice.
+export function occupiedRock(sim,origin,last,level=sim.swaleLevel){
+ const roofs=new Map();
+ for(const a of sim.agents){
+  const p=a.refuge;
+  if(p?.kind!=='rock'||a.alive===false||a.carried||!a.emerged||a.visibility<.15)continue;
+  if(a.bedY<(level??-Infinity)+(a.speciesId==='mudbean'?-.06:0))continue;
+  if(!roofs.has(p.key))roofs.set(p.key,a);
+ }
+ const candidates=[...roofs.values()];
+ if(!candidates.length)return;
+ const d=a=>Math.hypot(a.x-origin.x,a.z-origin.z);
+ if(!roofs.has(last))candidates.sort((a,b)=>d(a)-d(b));
+ const subject=candidates[(candidates.indexOf(roofs.get(last))+1)%candidates.length];
+ const {x,y,z,refuge:p}=subject;
+ const az=p.bearing+.42;
+ return {sample:true,key:p.key,target:[(p.cx+x)*.5,y+.026,(p.cz+z)*.5],
+  position:[x+.38*Math.cos(az),y+.34,z+.38*Math.sin(az)]};
 }

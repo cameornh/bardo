@@ -566,7 +566,7 @@ const inventory=[
   "id": "petal-mite",
   "name": "Petal mite",
   "latin": "Imagined species",
-  "note": "A long rust-colored snout emerges from a coat of pale bristles. Searches driftwood crevices for washed-up scraps."
+  "note": "A long rust-colored snout emerges from a coat of pale bristles. Searches driftwood for scraps and darts out when a shelter is lifted."
  },
  {
   "status": "Beach",
@@ -575,7 +575,7 @@ const inventory=[
   "id": "mudbean",
   "name": "Fork crab",
   "latin": "Imagined species",
-  "note": "Holds its long, forked arms above the sand when startled. Grazes the damp strand."
+  "note": "Holds its long, forked arms above the sand when startled. Grazes the damp strand and takes cover beneath raised rock edges and low roofs."
  },
  {
   "status": "Beach",
@@ -620,7 +620,7 @@ const inventory=[
   "id": "pink-thread",
   "name": "Driftwood worm",
   "latin": "Imagined species",
-  "note": "A soft nap covers its pale clay-colored segments. Shelters in damp sand under driftwood. Lifting the log exposes the worm."
+  "note": "A soft nap covers its pale clay-colored segments. Slips under driftwood and low stone rims. Stays on the sand when the roof moves."
  },
  {
   "status": "Beach",

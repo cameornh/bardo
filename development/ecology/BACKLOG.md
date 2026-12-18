@@ -8,7 +8,7 @@
 
 ### Shelter and escape
 
-[Clearance experiments](SHELTER.md) found that an undercut can admit a worm while excluding a crab. A ridge across the entrance can deny both access. Next, give nearby animals reachable cover under movable objects and recheck escape as the bed changes. Empty hobbleshells need deeper chambers and sponges need real passages before they can house residents.
+[Live shelter](SHELTER.md) lets Fork crabs, petal mites and driftwood worms use the space under stones, wood, raised objects and sand arches. Choose **Occupied rock** in Transect view, then lift the stone. The [checks](../../tests/studio-animal-shelter.test.js) cover entry, competition, flooding, exposure, save and restore, and the same escape on the worker and main thread. Next test whether individual predators can reach inside and how trapped animals respond to prolonged flooding. Empty hobbleshells need deeper chambers and sponges need real passages before they can house residents.
 
 ### Species behavior and ground nests
 

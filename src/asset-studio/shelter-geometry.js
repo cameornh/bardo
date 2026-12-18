@@ -1,0 +1,202 @@
+// Compact physical supports, independent of visibility and draw LOD. Only
+// changes to loose props travel with the other worker forcing each tick.
+import {bindBedload,bedloadPose} from './shore-bedload.js';
+import {REED_TILE} from './wetland.js';
+import {coastalPropsForTile,perchSurface} from './coastal-props.js';
+import {posedLobe} from './island-shore/prop-contact.js';
+import {rockTop} from './island-shore/rock-shape.js';
+import {barriers,blocked,nearbyBarriers} from './wildlife-barriers.js';
+import {floorBelow} from './wildlife-routes.js';
+
+function shapes(tile,g,moving=false){
+ const rows=[];
+ for(const i of g.indices){
+  const e=tile.ellipsoids[i];
+  if(e.maxRange<0||(!e.planes&&Math.hypot(e.bx,e.by,e.bz)<.01))continue;
+  const p=moving?posedLobe(e,0,{}):e;
+  const {cx,cy,cz,ax,ay,az,bx,by,bz,nx,ny,nz,planes}=p;
+  rows.push({cx,cy,cz,ax,ay,az,bx,by,bz,nx,ny,nz,planes});
+ }
+ return rows;
+}
+const solid=g=>g.timber||g.outcrop||g.grain?.stone&&g.grain.length>.056;
+// Keep a compact copy of each potentially useful wave-driven slab. The
+// physics tile can be released while the body rolls away from its origin.
+const sources=new WeakMap(),settled=new WeakMap();
+export function trackRoof(body,tile,g){
+ if(!body||!g.grain?.stone||!solid(g))return;
+ const ellipsoids=shapes(tile,g);
+ if(!ellipsoids.length)return;
+ const group={x:g.x,z:g.z,baseH:g.baseH,grain:g.grain,stoneId:body.id,
+  indices:ellipsoids.map((_,i)=>i),itemIndices:[]};
+ const load=bindBedload({ellipsoids},group);
+ sources.set(body,{load,group,ellipsoids});
+}
+export function shelterChanges(props,land,sand,near=()=>true){
+ const rows=new Map();
+ const sea=props?.view?.sea;
+ for(const [key,edit] of props?.settledEdits??[]){
+  const cover=settled.get(edit);
+  if(cover&&(near(cover.x,cover.z)||near(edit.x,edit.z)))rows.set(key,cover.parts);
+ }
+ for(const body of sea?.stones?.local?.values()??[]){
+  if(!body.stone||body.held||!body.revision&&!body.generation&&!body.travel)continue;
+  const s=sources.get(body);
+  if(!s||!near(body.px,body.pz)&&!near(body.birthX,body.birthZ))continue;
+  const key=body.tile+':'+body.groupId;
+  if(props.dynamicGroups?.has(key)||rows.has(key))continue;
+  if(s.revision!==body.revision||s.floor!==body.floor){
+   bedloadPose(s.load,sea,land,sand);
+   s.cover=shapes(s,s.group,true);
+   s.revision=body.revision;s.floor=body.floor;
+  }
+  rows.set(key,s.cover);
+ }
+ for(const [key,st] of props?.dynamicGroups??[]){
+  const {tile,g}=st;
+  if(!g||!solid(g))continue;
+  const edit=props.settledEdits?.get(key);
+  const body=g.grain&&sea?.stones?.body(g);
+  const relevant=near(g.x,g.z)||near(g.x+st.dx,g.z+st.dz)||body&&near(body.px,body.pz);
+  // Remember even distant construction once, before the source tile
+  // unloads. Only publish it when a resident can use it.
+  if(!relevant&&(!edit||st.held||settled.has(edit)))continue;
+  if(g.grain)props.grainPose(g,tile,land,sand);
+  const cover=shapes(tile,g,true);
+  if(relevant)rows.set(key,cover);
+  if(edit&&!st.held)settled.set(edit,{x:g.x,z:g.z,parts:cover});
+ }
+ return rows;
+}
+
+function surface(e,key){
+ const {cx:x,cy:y,cz:z,ax,az,bx,bz,nx,nz}=e;
+ const shape=e.planes?rockTop(e):perchSurface(e);
+ if(!shape)return;
+ const r=1.55*Math.hypot(ax,az,bx,bz,nx,nz);
+ return {x,y,z,ax,az,bx,bz,r,key,shape,kind:e.planes?'rock':'wood'};
+}
+
+export class ShelterGeometry{
+ constructor(){this.tiles=new Map();}
+ bind(land,level,changes){
+  const base=land._baseLandForSand??land;
+  if(this.base!==base||base.barrierRevision!==this.revision){
+   this.base=base;this.revision=base.barrierRevision;this.tiles.clear();
+  }
+  this.land=land;this.level=level;this.field=barriers(land);
+  this.changed=changes;this.loose=[];
+  for(const [key,parts] of changes??[])for(const e of parts){
+   const p=surface(e,key);
+   if(p)this.loose.push(p);
+  }
+ }
+ tile(i,j,cache){
+  const id=i+','+j;
+  if(this.tiles.has(id))return this.tiles.get(id);
+  // Retain only large physical lobes. Never load a render tile for a query.
+  const tile=cache?.get(id)??coastalPropsForTile(this.base,i,j,null,true,true,true);
+  const rows=[];
+  for(const g of tile.groups)if(solid(g)){
+   for(const e of shapes(tile,g)){
+    const p=surface(e,id+':'+g.id);
+    if(p){if(g.grain)p.datum=g.baseH;rows.push(p);}
+   }
+  }
+  if(this.tiles.size>=96)this.tiles.delete(this.tiles.keys().next().value);
+  this.tiles.set(id,rows);return rows;
+ }
+ nearby(x,z,range,cache){
+  const parts=[];
+  const close=p=>Math.abs(p.x-x)<=range+p.r&&Math.abs(p.z-z)<=range+p.r;
+  for(const p of this.loose)if(close(p))parts.push(p);
+  const cell=v=>Math.floor(v/REED_TILE);
+  for(let i=cell(x-range-.32);i<=cell(x+range+.32);i++)
+   for(let j=cell(z-range-.32);j<=cell(z+range+.32);j++){
+    for(const p of this.tile(i,j,cache))if(close(p)&&!this.changed?.has(p.key))parts.push(p);
+   }
+  return parts;
+ }
+}
+
+// Sweep the body along the floor under a roof. A column that cuts into
+// the torso disqualifies the spot even if the centre has plenty of air.
+export class Passage{
+ constructor(geometry,a,parts){
+  this.geo=geometry;this.parts=parts;this.token={};
+  const scale=a.sizeScale??1;
+  this.h=a.height*scale;
+  this.r=.44*Math.max(a.width,a.len)*scale;
+  this.maxDepth=a.speciesId==='mudbean'?.06:.003;
+  this.reach=Math.min(.38,.13+3.5*a.len*scale);
+ }
+ floor(x,z){return floorBelow(this.geo.land,x,z,-Infinity);}
+ column(x,z,bed,roof){
+  const {field}=this.geo,head=bed+this.h;
+  if(field&&blocked(field,x,bed+.001,z,x,head,z,.0004))return false;
+  let cover;
+  if(roof)this.gap=Infinity;
+  for(const p of this.parts){
+   if(Math.abs(p.x-x)>p.r||Math.abs(p.z-z)>p.r)continue;
+   if(p.datum!=null&&p.sample!==this.token){
+    p.shift=this.floor(p.x,p.z)-p.datum;
+    p.sample=this.token;
+   }
+   const shift=p.shift??0;
+   const top=p.shape.height(x,z)+shift;
+   if(top<=bed+.001)continue;
+   const low=p.shape.height(x,z,true)+shift;
+   if(low<head)return false;
+   if(roof&&low<=head+this.reach&&low-bed<this.gap){
+    cover=p;this.gap=low-bed;
+   }
+  }
+  if(!roof)return true;
+  if(field&&blocked(field,x,head,z,x,head+this.reach,z,0)){
+   // Measure clearance once at the centre so a few centimetres of lift
+   // can expose a resident before the roof has left the search volume.
+   let lo=head,hi=head+this.reach;
+   for(let i=0;i<7;i++){
+    const mid=(lo+hi)/2;
+    if(blocked(field,x,head,z,x,mid,z,0))hi=mid;else lo=mid;
+   }
+   if(hi-bed<this.gap){this.gap=hi-bed;return 'built';}
+  }
+  return cover;
+ }
+ fit(x,z,roof=false){
+  const y=this.floor(x,z),r=this.r;
+  if(this.geo.level-y>this.maxDepth)return false;
+  const c=this.column(x,z,y,roof);
+  if(!c)return false;
+  for(const [i,j] of around){
+   const u=x+r*i,v=z+r*j,h=this.floor(u,v);
+   if(Math.abs(h-y)>r*.92+.004||!this.column(u,v,Math.max(h,y),false))return false;
+  }
+  return c;
+ }
+ clear(a,x,z){
+  const dx=x-a.x,dz=z-a.z,d=Math.hypot(dx,dz),n=Math.max(1,Math.ceil(d/Math.max(.009,this.r*.74)));
+  let u=a.x,v=a.z,y=this.floor(u,v);
+  for(let i=1;i<=n;i++){
+   const f=i/n,px=a.x+dx*f,pz=a.z+dz*f;
+   const h=this.floor(px,pz);
+   if(Math.abs(h-y)>d/n+.004||!this.fit(px,pz))return false;
+   if(this.geo.field&&blocked(this.geo.field,u,y+.5*this.h,v,px,h+.5*this.h,pz,.43*this.h))return false;
+   u=px;v=pz;y=h;
+  }
+  return true;
+ }
+ // Test the rotated solid, not a designated building or recipe. Search
+ // the nearest portion of wide spans too, even when the centre is distant.
+ roofs(a,range){
+  const out=[];
+  for(const p of nearbyBarriers(this.geo.field,a.x,a.z,range)){
+   const x=p.x+Math.max(-.76*p.hx,Math.min(.76*p.hx,a.x-p.x));
+   const z=p.z+Math.max(-.76*p.hz,Math.min(.76*p.hz,a.z-p.z));
+   out.push({x,z,ax:p.hx,az:0,bx:0,bz:p.hz,kind:'built'});
+  }
+  return out.concat(this.parts);
+ }
+}
+const around=[[1,0],[-1,0],[0,1],[0,-1],[.707,.707],[.707,-.707],[-.707,.707],[-.707,-.707]];

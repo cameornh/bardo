@@ -1,3 +1,4 @@
+import {activeShelterChanges} from './animal-shelter.js';
 import {bindBarriers,setBarriers} from './wildlife-barriers.js';
 import {RollingStones} from './island-shore/stones.js';
 import {Pools} from './island-shore/pools.js';
@@ -76,7 +77,8 @@ export function habitatInput(view,physics,wind){
   }
  }
  const barriers=fauna.sim.habitatTravel?bindBarriers(land,physics):null;
- return {barriers,seed:land.seed,barrierRunup:land.barrierRunup,climate:land.climate,wind,weather:weather&&pick(weather,['mode','pressureHpa','rainIntensity','rainRateMmHr','cloudCover','stormDarkness','surfaceWetness','fogDensity','airTemperature','windSpeed']),
+ const shelterEdits=fauna.sim.habitatTravel&&fauna.sim.sketchWildlife?activeShelterChanges(fauna.sim,props,land,st):undefined;
+ return {barriers,shelterEdits,seed:land.seed,barrierRunup:land.barrierRunup,climate:land.climate,wind,weather:weather&&pick(weather,['mode','pressureHpa','rainIntensity','rainRateMmHr','cloudCover','stormDarkness','surfaceWetness','fogDensity','airTemperature','windSpeed']),
   water,sand,perches,bodies,broken,edits,liveShore:!!physics.shore,aim:view.aimedGrab?.(),
   strandFragments:props?.strandFragments?.size?props.strandFragments:undefined,canopy:garden.reeds?.avgCanopyIntact??1,player:firstPerson?{x:camera.position.x,y:camera.position.y,z:camera.position.z}:null};
 }
@@ -133,7 +135,7 @@ export class WildlifeHabitat {
   }
   if(input.barriers!==undefined)this.barriers=input.barriers;
   if(sim.habitatTravel)setBarriers(land,this.barriers,sand?.shoreBed);
-  const physics={barriers:this.barriers??null,sandTerrain,bodies:new Map(input.bodies.map(([id,p,v])=>[id,{body:{translation:()=>p,linvel:()=>v}}])),
+  const physics={shelterEdits:input.shelterEdits,barriers:this.barriers??null,sandTerrain,bodies:new Map(input.bodies.map(([id,p,v])=>[id,{body:{translation:()=>p,linvel:()=>v}}])),
    stand:{parked:new Map(input.broken.map(id=>[id,{saved:new Map([['base-0',{jointBroken:true}]])}]))},islandClock:{wildlife:this.spatial?.ready?this.spatial:null}};
   // Every split adds exactly one child. Refresh just the affected cues.
   for(const [key,rows] of input.strandFragments??[])if(rows.size!==props.strandFragments?.get(key)?.size)

@@ -1,3 +1,4 @@
+import {Shelters,activeShelterChanges} from './animal-shelter.js';
 import {bindBarriers,barriers} from './wildlife-barriers.js';
 import {archiveSites,returnSites,checkReturnStep,rememberConfined,travelPocket} from './wildlife-travel.js';
 import {drawSmallBed} from './coastal-small-bed.js';
@@ -873,6 +874,7 @@ export class CoastalFaunaSim {
  }
 
  resetPopulation(land) {
+  this._shelters=undefined;
   this.land = land;
   this.time = 0;
   this.nextId = 1;
@@ -1171,7 +1173,11 @@ export class CoastalFaunaSim {
    const epoch=Math.floor(Math.max(this.time,this.bioHours/.08)/30);
    const bedRandom=this.smallBedWildlife&&this.archive.has(secKey)?
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+90211+epoch)):null;
+   const fresh=!this.archive.has(secKey);
    openSector(this,secKey,habitat,pushAgent,exchangeRng,bedRandom);
+   if(fresh&&this.habitatTravel&&this.sketchWildlife){
+    (this._shelters??=new Shelters()).seed(this,land,seaLevel,secKey,habitatTiles);
+   }
    if(this.speciesCare)for(const site of this.sectorRecords.get(secKey).nurseries??[]){
     if(!site.care&&site.plan.type==='nest')linkResidents(site,this.agents);
    }
@@ -2293,8 +2299,10 @@ export class CoastalFaunaSim {
    for(const rec of this.sectorRecords.values())for(const site of rec.nurseries??[]){
     if(site.plan.type==='nest'&&(site.phase==='eggs'||site.phase==='young'))nests.push(site);
    }
+   const shelters=this.habitatTravel&&this.sketchWildlife?(this._shelters??=new Shelters()):null;
+   if(shelters)shelters.begin(this,activeLand,seaLevel,physics?.shelterEdits??activeShelterChanges(this,physics?.shore?.props,activeLand,sandTerrain));
    const ctx = {
-    wildlife,bedCounts,nests,nestCare:this.nestCare,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
+    shelters,wildlife,bedCounts,nests,nestCare:this.nestCare,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
     marshStand:this.marshStand,stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
     seaLevel, windSpd, windX, windZ,
     nearList,
