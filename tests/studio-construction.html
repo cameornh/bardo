@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cord contact and threading</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./construction.css">
+</head>
+<body>
+<main>
+<header>
+  <h1>Cord contact</h1>
+  <nav><a href="./studio-ventilation.html">Fire &amp; water →</a></nav>
+</header>
+<section class="bar">
+  <button id="thread" class="primary">Thread &amp; pull</button>
+  <button id="miss">Miss the loop</button>
+  <button id="back">Thread &amp; back out</button>
+  <button id="reset">Reset loop</button>
+  <button id="straight">Straight cord</button>
+  <label>Friction <input id="mu" type="range" min="0" max="1" value=".58" step=".01"><output id="coeff">0.58</output></label>
+</section>
+<div class="scene">
+  <canvas id="view" aria-label="Two-hand cord simulation"></canvas>
+  <div class="overlay"><output id="stage">Loose crossing</output><output id="hands"></output></div>
+</div>
+<div id="measurements" class="metrics">
+  <label>End separation<output id="span"></output></label>
+  <label>Grip force<output id="force"></output></label>
+  <label>Peak stretch<output id="strain"></output></label>
+  <label>Simulation time<output id="time"></output></label>
+</div>
+<section class="bar">
+  <button id="pause">Pause</button>
+  <button id="manual" disabled>Take over</button>
+  <button id="drop">Release both</button>
+  <button id="save">Save pose</button>
+  <button id="restore" disabled>Restore pose</button>
+  <button id="camera">Fit view</button>
+  <button id="focus">Zoom to middle</button>
+</section>
+<p>Click a strand to pinch it. Move across the table, scroll to raise or lower, then click to drop. Hold <kbd>Left Shift</kbd> for the other hand. Right-drag to orbit. Scroll with a free hand to zoom.</p>
+<footer><span>CPU · XPBD at 240 Hz</span><button id="audit">Check strain</button><output id="result"></output></footer>
+</main>
+<script type="module" src="./studio-construction.js"></script>
+</body></html>

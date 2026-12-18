@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ventilation and phase changes</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./construction.css">
+<style>
+.panel{display:grid;grid-template-columns:minmax(210px,1fr) 2.6fr;gap:18px;border-block:1px solid #c1cec6;padding:16px 0}
+figure{margin:0}svg{width:100%;display:block;background:#fff;border:1px solid #dde2db;border-radius:4px}
+figcaption,.chart-head{font-size:14px;margin-bottom:8px;font-weight:600;min-height:32px;display:flex;align-items:center;justify-content:space-between}
+.chart-head select{padding:4px 6px;font-size:14px}#legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px}
+#legend span::before,th span::before{content:'';display:inline-block;border-top:3px solid var(--line);width:16px;vertical-align:middle;margin-right:6px}
+table{width:100%;font-size:14px;white-space:nowrap;border-collapse:collapse}
+td,th{text-align:right;padding:9px 6px;border-bottom:1px solid #d7dfd9}
+th:first-child{text-align:left}thead th{font-weight:500;color:#485e57;font-size:13px}
+tbody tr:last-child{background:#e2ebe5}
+.scroll{overflow:auto;margin:8px 0 16px}
+#readout{display:block;margin-top:7px;font-size:14px}
+#trace{height:clamp(195px,25vw,320px);display:block;width:100%}
+#wall{height:clamp(170px,21vw,265px)}
+@media(max-width:760px){.panel{grid-template-columns:1fr}#wall{height:150px}.bar label{width:100%;justify-content:space-between}.chart-head{flex-wrap:wrap}}
+</style>
+</head><body>
+<main>
+<header><h1>Fire &amp; water</h1><nav><a href="./studio-construction.html">← Cord contact</a></nav></header>
+<section class="bar">
+  <button id="dry" class="primary">Dry wood</button>
+  <button id="wet">Wet wood</button>
+  <button id="cold">Cold air · no ignition</button>
+  <button id="pause">Pause</button>
+  <button id="reset">Restart</button>
+  <label>Speed <select id="speed"><option>1×</option><option>4×</option><option selected>10×</option><option>60×</option><option>240×</option></select></label>
+  <output id="clock"></output>
+</section>
+<section class="bar">
+  <label>Lower gap <input id="low" type="range" min="0" max="50" value="2"><output id="lo"></output></label>
+  <label>Upper gap <input id="high" type="range" min="0" max="50" value="2"><output id="hi"></output></label>
+  <label>Outside <input id="ambient" type="range" min="-25" max="45" value="20"><output id="air"></output></label>
+</section>
+<section class="panel">
+<figure>
+  <figcaption>Adjustable wall · section</figcaption>
+  <svg id="wall" viewBox="0 0 280 200" role="img" aria-label="Diagram of the wall, openings and neutral height">
+    <defs><marker id="arrow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path fill="#155e81" d="M0 0L8 4L0 8Z"/></marker></defs>
+    <rect id="gas" x="28" y="16" width="168" height="168"/>
+    <path d="M196 16H28V184H196" fill="none" stroke="#435755" stroke-width="6"/>
+    <rect id="panel" x="193" width="6" fill="#435755"/>
+    <path id="neutral" stroke="#425d57" stroke-dasharray="4,4"/>
+    <path id="flow" stroke="#155e81" fill="none" stroke-width="2" marker-mid="url(#arrow)" marker-end="url(#arrow)"/>
+    <g fill="#193835" font-size="12"><text id="inside" x="44" y="48"/><text id="outside" x="207" y="97"/>
+    <text id="sample" x="44" y="115"/><text id="burn" x="44" y="164"/></g>
+    <path d="M43 125H125" stroke="#5184a1" stroke-width="4"/><path d="M43 174H125" stroke="#98603b" stroke-width="6"/>
+  </svg>
+  <output id="readout"></output>
+</figure>
+<figure>
+  <div class="chart-head"><label>History <select id="graph"><option value="air">Air temperature (°C)</option><option value="o2">Oxygen remaining (%)</option><option value="power">Flame power (kW)</option><option value="water">Sample temperature (°C)</option><option value="ice">Ice (g)</option><option value="steam">Steam released (g)</option></select></label></div>
+  <canvas id="trace" aria-label="Selected quantity against elapsed simulation time"></canvas>
+  <div id="legend"></div>
+</figure>
+</section>
+<div class="scroll"><table><thead><tr><th>1 m³ chamber</th><th>Air</th><th>Inflow</th><th>O₂ left</th><th>Flame</th><th>Heat released</th><th>Sample</th><th>Ice</th><th>Steam out</th></tr></thead><tbody></tbody></table></div>
+<p id="setup"></p>
+<p>Move either gap while running. The low opening control has both gaps combined at the bottom. Oxygen is relative to fresh air. Steam is cumulative. The diagram shows a mixed air volume at atmospheric pressure.</p>
+<footer>CPU · Heat and combustion at 8 Hz · Supplied material samples</footer>
+</main>
+<script type="module" src="./studio-ventilation.js"></script></body></html>

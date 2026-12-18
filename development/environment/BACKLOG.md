@@ -2,6 +2,10 @@
 
 [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## World continuity
+
+Plan for [one connected world](../../DEVELOPMENT_BACKLOG.md#constraints-and-preferences-to-preserve). Exercise the same water, salt and heat model across a warm shore, a cold region and their transition. Carry ice back into warmer air and account for melting and runoff. Snow requires crystal growth and survival through the air column. Neither process should check a region name. Keep Shell Island’s existing climate. Track conservation during travel and unloading, including carried stock that cannot be sourced locally.
+
 ## Resume here
 
 Compare simulated low-cloud bases and post-storm ice persistence with Panhandle observations. Check distant cloud frequency across seeds, accelerated storm cost and whether distant rain shafts agree with local weather. Check thin upper decks at grazing angles and compare shaft contrast across seeds against IMG_9448. Compare the twilight cloud transition while crossing an upper deck in a fast-moving front. Recheck the underwater fade during storms and blooms. Check spray visibility as the wind turns through a hurricane eyewall.

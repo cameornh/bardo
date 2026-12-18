@@ -10,7 +10,7 @@ Keep the original interaction geometry. Changing the view must preserve world ev
 
 ## Emergent construction
 
-[Construction from first principles](CONSTRUCTION.md) owns the dependency order, material transitions, beach resource checks and failure tests. First prove a hand-tied knot can tighten, bear load, slip and be untied. Repeat with harvested strips. In parallel, compare an open fire, a choked enclosure and a ventilated one with the same fuel. These are planned tests.
+[Construction from first principles](CONSTRUCTION.md) owns the dependency order, material transitions, beach resource checks and failure tests. The [isolated experiments](CONSTRUCTION-TESTS.md) compare an overhand knot against a missed and a withdrawn pass, and measure combustion, draft and fresh water phase changes. Next lift a loose body with a stopper, measure creep and undo a tightened knot. Derive ventilation from built walls and test leaks. Harvested fibers, shore fuel and live-world coupling remain open.
 
 Feed a loaded rope winding around a support into the repeating-motion experiment once available. A barely slipping wrap can look periodic while the free end runs out. Compare the predicted release time against full stepping and wake on a changed load, wetting or contact.
 

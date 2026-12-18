@@ -180,3 +180,4 @@
 - [NASA Glenn, four forces on an airplane](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/four-forces-on-an-airplane/) · Separate lift, weight, thrust and drag. Chat.
 - [Untangling the Mechanics and Topology in the Frictional Response of Long Overhand Elastic Knots](https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.115.118302) · Measure how bending, self-contact and friction affect knot tightening. Chat.
 - [MIT, How strong is your knot?](https://news.mit.edu/2020/model-how-strong-knot-0102) · Compare crossing order, twist and sliding in knots tied with the same cord. Chat.
+- [EnergyPlus Engineering Reference, airflow through vertical openings](https://windows.lbl.gov/sites/default/files/engineeringreference.pdf#page=552) · Height-dependent pressure difference, neutral plane and two-way exchange through a single opening. Chat.
