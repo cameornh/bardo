@@ -20,6 +20,7 @@ import {moleYield} from './coastal-mole-crabs.js';
 import {isDuneHunter} from './coastal-dune-hunters.js';
 import {hopperAccessible,hopperContact,probingHopper,shelterHopper,hopperYield,strandMouths} from './coastal-hoppers.js';
 import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduction.js';
+import {tending,relieving} from './shorebird-families.js';
 import {defendNest} from './coastal-nest-care.js';
 import {digestRaidFood,spendRaidFood} from './coastal-raid-food.js';
 import {predators as hunterProfiles,patrolDistance} from './coastal-predators.js';
@@ -1104,11 +1105,28 @@ function advanceSidewaysYaw(currentYaw, vx, vz, dt = 0) {
 }
 
 // A returning adult can locate a hungry chick that has walked away from the scrape.
+// An attending bird steers into the wind to maintain a ground track.
+// Keep airspeed separate from the wind-displaced speed of the last frame.
+function familyApproach(a,dx,dz,dist,dt,wind,cruise){
+ const drift=.2*Math.min(1,dist/3),wx=wind.wx*drift,wz=wind.wz*drift;
+ const scale=Math.min(cruise/dist,1.55);
+ const x=dx*scale-wx,z=dz*scale-wz,heading=Math.atan2(z,x);
+ const alignment=Math.max(.24,Math.cos(heading-a.yaw));
+ a.speed=a.state==='landing'?(a.approachSpeed??a.speed):Math.min(cruise,a.speed||0);
+ smoothSteer(a,heading,dt,{maxYawRate:3,yawAccel:6,targetSpeed:alignment*Math.min(cruise*1.3,Math.hypot(x,z)),
+  speedRate:5,rollGain:.2,maxRoll:.38,kp:3});
+ a.approachSpeed=a.speed;
+ a.vx=Math.cos(a.yaw)*a.speed+wx;a.vz=Math.sin(a.yaw)*a.speed+wz;
+ a.x+=a.vx*dt;a.z+=a.vz*dt;
+ a.speed=Math.hypot(a.vx,a.vz);
+}
+
 function chickToProvision(adult) {
+ if(adult.brood?.care&&adult.guild==='royalTerns'&&!(adult.billMeal>0))return;
  if(adult.brood?.phase!=='young'||(!(adult.billMeal>0) && adult.satiation<.38))return;
  return adult.brood.children?.find(chick=>chick.alive!==false&&!chick.carried&&
   (chick.hatchProgress??1)>=1&&(chick.satiation<.42||chick.state==='begging')&&
-  Math.hypot(chick.x-adult.brood.x,chick.z-adult.brood.z)<3.5);
+  Math.hypot(chick.x-adult.brood.x,chick.z-adult.brood.z)<(adult.brood.care?(adult.guild==='royalTerns'?36:9):3.5));
 }
 
 const _aiState = {
@@ -2754,7 +2772,7 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
   const wrackRes = ecology ? clamp((ecology.foodAt?.("wrack",a.foodSector)??ecology.resources.wrack) ?? 0.6, 0.05, 1.5) : 0.72;
   const availFood = clamp((meal ? 0.96 : 0) + (targetPrey ? 0.78 : 0) + wrackRes * 0.45, 0.25, 0.98);
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: a.energy, fatigue: a.fatigue, foodAvail: availFood, windEase}, {wSafe: 2.5, wForage: 1.25, wRest: 1.25, wExplore: 0.65, satiatedRest: 0.68, hysteresis: 0.18});
-  const breeding = activeNest(a.brood);
+  const breeding = activeNest(a.brood)&&(!a.brood.care||a.brood.phase!=='eggs'||tending(a));
   const galeGround = (localW.spd > 13.5 || rainInt > 0.46) && a.fear < 0.30;
   a.hood=clamp((Math.cos(2*Math.PI*((land.climate?.dayOfYear??155)-145)/365)+.32)*1.7,0,1);
   const seaY=waterHeightAtFn(sea,land,a.x,a.z);
@@ -2763,7 +2781,7 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
   const hungryChick=!isPlaced&&chickToProvision(a);
   const nearMeal=meal&&!a.airborne&&Math.hypot(meal.x-a.x,meal.z-a.z)<4;
   const resumeMeal=a.mealMemory&&meal&&(a.satiation??1)<.72&&(nearMeal||a.stamina>.20)&&cyber.activeDrive!=='escape';
-  const guardEggs=breeding && a.brood.phase==='eggs' && a.energy>.48 && a.satiation>.32;
+  const guardEggs=breeding && a.brood.phase==='eggs' && (a.brood.care||a.energy>.48&&a.satiation>.32);
   const wantRest = ((cyber.activeDrive === 'rest'&&!resumeMeal) || guardEggs || hungryChick || galeGround || wasWashed || (wasAfloat && time<a.floatUntil)) && a.fear < 0.22;
   if(wasWashed)a.floatUntil=time+3;
   const lastY=a.y;
@@ -2777,6 +2795,7 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
    const targetNest = breeding && a.hasNest && !isPlaced && !galeGround;
    let rx = isPlaced ? (a.anchorX ?? a.x) : (targetNest ? (hungryChick?.x ?? a.nestX ?? a.roostX ?? a.x) : (a.roostX ?? a.x));
    let rz = isPlaced ? (a.anchorZ ?? a.z) : (targetNest ? (hungryChick?.z ?? a.nestZ ?? a.roostZ ?? a.z) : (a.roostZ ?? a.z));
+   if(targetNest&&relieving(a))rx+=.38;
    const stayOnWater=(wasWashed||wasAfloat)&&seaY-bedRaw>(a.height||.11)*.38;
    const waterRest=!targetNest&&!galeGround&&!isPlaced&&a.waterRestX!==undefined;
    if(waterRest){rx=a.waterRestX;rz=a.waterRestZ;}
@@ -2802,17 +2821,20 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
     rz=perch.z+Math.sin(upwindYaw+Math.PI*.5)*3;
     notice(a,'roost','perch',perch.x,perch.y,perch.z,.48,time,.7);
    }
-   if(stayOnWater&&!landingSupport){rx=a.x;rz=a.z;}
+   if(stayOnWater&&!landingSupport&&!(targetNest&&a.brood.care)){rx=a.x;rz=a.z;}
    const dx = rx - a.x, dz = rz - a.z;
    const dist = Math.hypot(dx, dz);
    a.landingRange=dist;
    if (goAround || dist > (landingSupport ? .18 : .55)) {
-    const spd = Math.min(5.2, Math.max(landingSupport ? .35 : 2.0, dist * 1.4));
-    smoothSteer(a, Math.atan2(dz, dx), dt, {maxYawRate: 3.0, yawAccel: 5.5, targetSpeed: spd, speedRate: 3.2, rollGain: 0.20, maxRoll: 0.38});
-    a.vx = Math.cos(a.yaw) * a.speed + localW.wx * 0.20;
-    a.vz = Math.sin(a.yaw) * a.speed + localW.wz * 0.20;
-    a.x += a.vx * dt; a.z += a.vz * dt;
-    a.speed = Math.hypot(a.vx, a.vz);
+    if(a.brood?.care)familyApproach(a,dx,dz,dist,dt,localW,5.2);
+    else{
+     const spd = Math.min(5.2, Math.max(landingSupport ? .35 : 2.0, dist * 1.4));
+     smoothSteer(a, Math.atan2(dz, dx), dt, {maxYawRate: 3.0, yawAccel: 5.5, targetSpeed: spd, speedRate: 3.2, rollGain: 0.20, maxRoll: 0.38});
+     a.vx = Math.cos(a.yaw) * a.speed + localW.wx * 0.20;
+     a.vz = Math.sin(a.yaw) * a.speed + localW.wz * 0.20;
+     a.x += a.vx * dt; a.z += a.vz * dt;
+     a.speed = Math.hypot(a.vx, a.vz);
+    }
     a.airborne = true;
     a.state = goAround?'circling':'landing';
     a.stateLabel = goAround?'circling the flooded perch':galeGround ? 'dropping to lee shelter in gale' : (targetNest ? 'flying back to nest scrape' : 'gliding down toward roost');
@@ -2826,9 +2848,10 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
      if(Math.hypot(rx-a.x,rz-a.z)<.006){a.x=rx;a.z=rz;}
     }
     if (targetNest) {
-     a.tucked = a.brood.phase==='eggs';
+     if(a.brood.care){a.x+=dx*Math.min(1,dt*5);a.z+=dz*Math.min(1,dt*5);}
+     a.tucked = a.brood.phase==='eggs'&&!relieving(a);
      a.state = a.tucked?'incubating':'brood-guard';
-     a.stateLabel = a.tucked?'incubating nest scrape':'attending chicks';
+     a.stateLabel = a.tucked?'incubating nest scrape':relieving(a)?'relieving mate':'attending chicks';
     } else {
      a.state = 'loafing';
      a.stateLabel = galeGround ? 'sheltered low windward in storm' : (a.preening ? 'preening plumage windward' : 'loafing windward on berm');
@@ -3050,15 +3073,15 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
   a.tucked = false;
 
   const galeRoost = (localW.spd > 14.5 || rainInt > 0.48) && a.fear < 0.25 && a.divePhase === 'patrol';
-  const atBrood=activeNest(a.brood);
+  const atBrood=activeNest(a.brood)&&(!a.brood.care||a.brood.phase!=='eggs'||tending(a));
   const hungryChick=!isPlaced&&chickToProvision(a);
   if(a.billMeal>0 && !hungryChick){
    // The chick may have fledged, died or finished feeding during the trip.
    a.satiation=Math.min(1,a.satiation+a.billMeal);
    a.billMeal=0;
   }
-  const rx=atBrood?(hungryChick?.x??a.nestX):a.roostX,rz=atBrood?(hungryChick?.z??a.nestZ):a.roostZ;
-  const guardEgg=atBrood && a.brood.phase==='eggs' && a.energy>.48 && a.satiation>.32;
+  const rx=atBrood?(hungryChick?.x??a.nestX)+(relieving(a)?.4:0):a.roostX,rz=atBrood?(hungryChick?.z??a.nestZ):a.roostZ;
+  const guardEgg=atBrood && a.brood.phase==='eggs' && (a.brood.care||a.energy>.48&&a.satiation>.32);
   const wantsRoost=(cyber.activeDrive==='rest'||guardEgg||hungryChick||galeRoost)&&a.fear<.25&&rx!==undefined;
   const roostFlooded=wantsRoost&&(waterHeightAtFn(sea,land,rx,rz)>land.height(rx,rz)+(a.height||.1)*.74 ||
    (!a.airborne && waterHeightAtFn(sea,land,a.x,a.z)>land.height(a.x,a.z)+(a.height||.1)*.74));
@@ -3068,19 +3091,22 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
    const dist = Math.hypot(dx, dz);
    if (dist > 0.65) {
     a.airborne = true;
-    const spd = Math.min(5.6, Math.max(2.0, dist * 1.4));
-    smoothSteer(a, Math.atan2(dz, dx), dt, {maxYawRate: 2.8, yawAccel: 5.0, targetSpeed: spd, speedRate: 3.2, rollGain: 0.20, maxRoll: 0.36});
-    a.vx = Math.cos(a.yaw) * a.speed + localW.wx * 0.20;
-    a.vz = Math.sin(a.yaw) * a.speed + localW.wz * 0.20;
-    a.x += a.vx * dt; a.z += a.vz * dt;
-    a.speed = Math.hypot(a.vx, a.vz);
+    if(a.brood?.care)familyApproach(a,dx,dz,dist,dt,localW,5.6);
+    else{
+     const spd = Math.min(5.6, Math.max(2.0, dist * 1.4));
+     smoothSteer(a, Math.atan2(dz, dx), dt, {maxYawRate: 2.8, yawAccel: 5.0, targetSpeed: spd, speedRate: 3.2, rollGain: 0.20, maxRoll: 0.36});
+     a.vx = Math.cos(a.yaw) * a.speed + localW.wx * 0.20;
+     a.vz = Math.sin(a.yaw) * a.speed + localW.wz * 0.20;
+     a.x += a.vx * dt; a.z += a.vz * dt;
+     a.speed = Math.hypot(a.vx, a.vz);
+    }
     const supH = cachedGroundSupport(a, land, 0.08);
     a.bedY = supH;
     a.y = Math.max(supH + 0.18, waterHeightAtFn(sea,land,a.x,a.z)+.10, lerp(a.y || supH + 1.5, Math.max(supH, seaLevel) + Math.min(2.2, dist * 0.45), Math.min(1, dt * 2.5)));
     a.pitch = -0.24;
     a.headYaw = 0;
     a.state = 'landing';
-    a.stateLabel = galeRoost ? 'gliding to sheltered foreshore roost in gale' : 'gliding down to foreshore roost';
+    a.stateLabel = atBrood&&a.brood.care ? (hungryChick?'bringing a fish to the chick':'returning to the scrape') : galeRoost ? 'gliding to sheltered foreshore roost in gale' : 'gliding down to foreshore roost';
    } else {
     a.airborne = false;
     a.vx = 0; a.vz = 0; a.speed = 0; a.yawVel = 0; a.smoothYawRate = 0;
@@ -3100,7 +3126,7 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
    }
    if(!a.airborne&&atBrood){
     a.x+=dx*Math.min(1,dt*4);a.z+=dz*Math.min(1,dt*4);
-    a.tucked=a.brood.phase==='eggs';a.state=a.tucked?'incubating':'brood-guard';a.stateLabel=a.tucked?'incubating a single egg':'attending chick';
+    a.tucked=a.brood.phase==='eggs'&&!relieving(a);a.state=a.tucked?'incubating':'brood-guard';a.stateLabel=a.tucked?'incubating a single egg':relieving(a)?'relieving mate':'attending chick';
     if(a.tucked)a.y=a.bedY+a.height*.62;
    }
    stepBipedIK(a, dt, land, a.vx, a.vz, a.speed, a.airborne, false, time);

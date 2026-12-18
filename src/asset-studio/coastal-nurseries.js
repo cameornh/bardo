@@ -1,3 +1,4 @@
+import {bindPair,linkResidents,shoreCare} from './shorebird-families.js';
 import {assignRecruit} from './coastal-food.js';
 import {bedMouths} from './coastal-crab-budget.js';
 import {swaleWater,releaseMinnow} from './coastal-swales.js';
@@ -26,18 +27,20 @@ export function calendarManaged(id){return !!broods[id] || id==='sanderling'||id
 
 // The shell and its markings stay in a single pose in the scrape.
 const eggWidth=.018,eggLift=eggWidth*.71,eggRows=7;
-function nestClutch(x,z,plan,land){
+function nestClutch(x,z,plan,land,egg){
+ const w=egg?egg[1]/2:eggWidth,l=egg?egg[0]/2:1.4*w;
  const seed=Math.sin(x*17.71+z*37.31)*43758.5453,angle=2*Math.PI*(seed-Math.floor(seed));
  const shells=[],bed=land.height(x,z);
  for(let i=0;i<plan.count;i++){
-  const t=angle+i*2.39996,r=plan.count===1?0:.045;
-  const ex=x+r*Math.cos(t),ez=z+r*Math.sin(t),w=eggWidth;
+  const t=angle+i*(egg?2*Math.PI/plan.count:2.39996);
+  const r=plan.count===1?0:egg?l*1.14:.045;
+  const ex=x+r*Math.cos(t),ez=z+r*Math.sin(t);
   const heading=t+Math.PI+.18*Math.sin(i+angle),c=Math.cos(heading),s=Math.sin(heading);
-  const ey=land.height(ex,ez)-bed+eggLift;
-  shells.push([ex,ey,ez,1.4*w*c,0,1.4*w*s,-w*s,0,w*c,.96,.59,.51,.33,.96,.1,0]);
+  const ey=land.height(ex,ez)-bed+w*.71;
+  shells.push([ex,ey,ez,l*c,0,l*s,-w*s,0,w*c,.96,.59,.51,.33,.96,.1,0]);
   for(let k=0;k<eggRows-1;k++){
    const phi=angle+k*2.39996,q=.35+.12*(k%4);
-   const u=1.4*w*q*Math.cos(phi),v=w*q*Math.sin(phi);
+   const u=l*q*Math.cos(phi),v=w*q*Math.sin(phi);
    shells.push([ex+u*c-v*s,ey+w*.96*Math.sqrt(1-q*q),ez+u*s+v*c,.0023,0,0,0,0,.0015,.55,.17,.11,.06,.94,.1,0]);
   }
  }
@@ -58,7 +61,11 @@ export function registerNursery(rec,a,land,water){
  if(['pelagic','nursery','brooding'].includes(plan.type)&&bed>=sea-.02)return;
  const y=plan.type==='attached'?bed+.013:plan.type==='pelagic'?Math.min(sea-.012,Math.max(bed+.02,a.y)):bed;
  const site={parent:a,plan,x,y,z,start:a.nestStart??plan.start+Math.floor(Math.abs(seed)*plan.spread),phase:'inactive',children:[],cycle:-1};
- if(plan.type==='nest')site.clutch=nestClutch(x,z,plan,land);
+ if(plan.type==='nest'){
+  const egg=rec.speciesCare&&shoreCare[a.guild]?.egg;
+  site.clutch=nestClutch(x,z,plan,land,egg);
+  if(egg)site.eggLift=egg[1]*.355;
+ }
  sites.push(site);
  a.brood=site;
 }
@@ -115,7 +122,7 @@ export function syncArchivedBroods(sim,land,colonies,id){
   if(c.shark && day<broods['bonnethead-shark'].start)c.shark.nurseryUsed=false;
   if(c.broodDay===day)continue;
   c.broodDay=day;
-  const parent=c.residents.find(a=>a.pouch)??c.residents.find(nurseryAnchor);
+  const parent=c.residents.find(a=>a.pouch?.care&&a.pouch.care.anchor===a.slot)??c.residents.find(a=>a.pouch)??c.residents.find(nurseryAnchor);
   if(!parent)continue;
   const plan=broods[id];
   if(plan.type==='nest' && !parent.pouch && land.height(parent.nestX,parent.nestZ)<=(land.climate?.seaLevelOffset??0)+.10)continue;
@@ -123,16 +130,26 @@ export function syncArchivedBroods(sim,land,colonies,id){
    cycle:-1,phase:'inactive',...parent.pouch,children:c.residents.filter(a=>a.dependent)};
   if(plan.type==='nest'){
    site.x=parent.nestX;site.z=parent.nestZ;
-   site.clutch=nestClutch(site.x,site.z,plan,land);
+   if(sim.speciesCare)site.y=land.height(site.x,site.z);
+   site.clutch=nestClutch(site.x,site.z,plan,land,site.care&&shoreCare[parent.guild]?.egg);
   }
+  if(site.care)bindPair(site,parent,c.residents.find(a=>a!==parent&&a.pouch?.care));
+  else if(sim.speciesCare&&plan.type==='nest')linkResidents(site,c.residents);
   for(const child of site.children)child.natalSite=site;
   const proxy={land,swaleLevel:sim.swaleLevel,agents:c.residents,ecology:sim.ecology,sectorRecords:[{nurseries:[site],shark:c.shark,capacity:c.sites.length}]};
-  syncNurseries(proxy,land,()=>({...parent,raidFood:null,pouch:null,natalSite:site,age:0,lifeStage:'juvenile',
+  syncNurseries(proxy,land,()=>({...parent,raidFood:null,brood:null,pouch:null,natalSite:site,age:0,lifeStage:'juvenile',
    ...(plan.type==='nest'?{x:site.x,z:site.z,hasNest:false}:null)}));
   c.residents=proxy.agents;
   const {start,cycle,phase,hatched,remaining}=site;
   parent.pouch={start,cycle,phase,hatched,remaining};
   if(site.exposureHours)parent.pouch.exposureHours=site.exposureHours;
+  if(site.care){
+   parent.pouch.care={...site.care};
+   if(site.mate)site.mate.pouch=parent.pouch;
+   // Compact residents cannot keep references into the temporary nursery.
+   delete parent.brood;
+   if(site.mate)delete site.mate.brood;
+  }
   for(const child of c.residents){
    child.dependent=!!child.natalSite;
    delete child.natalSite;
@@ -212,6 +229,12 @@ export function syncNurseries(sim,land,makeYoung){
       a.sex==='M' && a.lifeStage==='adult' && a.alive!==false && !a.carried && a.energy>.25);
      s.remaining=wet && mate && !p.carried && (sim.ecology?.foodAt?.(p.guild,p.sectorKey)??1)>.02 ? fundBrood(s,sim.ecology):0;
      if(s.remaining)spendReserve(mate,.022,sim.ecology);
+    }else if(s.care){
+     if(!s.mate&&sim.speciesCare)linkResidents(s,sim.agents);
+     const female=s.parent.sex==='F'?s.parent:s.mate;
+     // Egg production is charged once. Both adults pay for their own care.
+     s.remaining=s.mate&&s.mate.alive!==false&&present.has(s.mate)&&female
+      ?fundBrood({parent:female,plan:s.plan},sim.ecology):0;
     }else s.remaining=s.parent.guild==='coastalSharks'?s.plan.count:fundBrood(s,sim.ecology);
    }
    const hatching=s.phase==='eggs'&&s.cycle===cycle&&age>=0&&age<1;
@@ -229,7 +252,8 @@ export function syncNurseries(sim,land,makeYoung){
      if(rec.shark.nurseryUsed)continue;
      rec.shark.nurseryUsed=true;
     }
-    const survival=Math.min(1,supply/.65,shark?1:(parent.energy??1)/.36);
+    const condition=s.care?Math.max(parent.energy,s.mate?.energy??0):parent.energy??1;
+    const survival=Math.min(1,supply/.65,shark?1:condition/.36);
     const survivors=Math.floor((s.remaining??s.plan.count)*survival+(parent.rank??.5)%1);
     for(let i=0;i<survivors && sim.agents.length<1800;i++){
      // Same .05 local biomass weight as a returning patrol, scaled by volume.
@@ -274,7 +298,7 @@ export function syncNurseries(sim,land,makeYoung){
     if(s.plan.type==='nest'){
      a.targetAge=age;
      if(a.plumageAge===undefined||a.alive===false||(a.dependent && isSeabird(a.guild)))growNestling(a,age);
-     a.downy=phase==='young';a.sizeScale=1;
+     a.downy=phase==='young'&&(!s.care||age<s.plan.flight);a.sizeScale=1;
      if(a.downy&&!a.carried)a.y=land.height(a.x,a.z)+a.len*.31;
      continue;
     }
@@ -302,7 +326,7 @@ export function drawNurseries(sim,camera,maxDist,out,push,nestBed=null){
   let x=carried?parent.x:site.x,y=carried?parent.y-parent.height*.31:site.y,z=carried?parent.z:site.z;
   if(camera&&Math.hypot(x-camera.x,y-camera.y,z-camera.z)>Math.min(maxDist,bird?28:3))continue;
   if(bird){
-   const first=out.length,bed=nestBed??sim.land;
+   const first=out.length,bed=nestBed??sim.land,lift=site.eggLift??eggLift;
    y=bed.height(x,z);
    const lining=parent.speciesId==='laughing-gull'?26:5;
    for(let i=0;i<lining;i++){
@@ -317,7 +341,7 @@ export function drawNurseries(sim,camera,maxDist,out,push,nestBed=null){
    // six speckles with their shell, without changing the saved clutch.
    if(phase==='eggs')for(let i=0;i<(site.remaining??plan.count);i++){
     const start=i*eggRows,[x0,y0,z0]=site.clutch[start];
-    const base=nestBed?bed.height(x0,z0)+eggLift-y0:y;
+    const base=nestBed?bed.height(x0,z0)+lift-y0:y;
     for(let j=start;j<start+eggRows;j++){
      const [ex,dy,ez,...shape]=site.clutch[j];
      push(out,ex,base+dy,ez,...shape);
@@ -331,7 +355,7 @@ export function drawNurseries(sim,camera,maxDist,out,push,nestBed=null){
     for(const sign of [-1,1]){
      const spread=sign*(.38+progress*.94);
      const px=ex+spread*ax,pz=ez+spread*az;
-     const seat=nestBed?bed.height(px,pz)+eggLift:y+dy;
+     const seat=nestBed?bed.height(px,pz)+lift:y+dy;
      push(out,px,seat-progress*.008,pz,ax*.65,ay+sign*progress*.009,az*.65,
       sx,sy,sz,.91,.59,.51,.33,.96*(1-progress*progress),.10,0);
     }

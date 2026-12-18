@@ -42,6 +42,14 @@ The [four-view beach check](../../tests/studio-rod-beach.html) ran the baseline 
 
 The [recovery checks](../../tools/coastal-recovery.mjs) now compare cumulative egg and chick losses for each parent species with observed and background meals reported independently by ghost crabs and laughing gulls. Gulls may take eggs only. The [48-hour trial](../../tests/studio-nest-residency.test.js) starts on day 145, seed 2187. It revisits two Gulf stretches every eight hours, reloads twice with meal credits outstanding and compares the result with uninterrupted play. The maximum discrepancy was below 4 × 10⁻¹⁹ in normalized mass. Transferring 0.001 of loss between parents trips the check even though the regional total still balances.
 
+### Shared care at four beach nests
+
+The [family tests](../../tests/studio-shorebird-families.test.js) use Gulf stretch 0, seed 2187. Each breeding pair shares a single clutch. The female pays the egg cost once, each parent keeps its own reserves and a returning adult must reach the scrape before it can cover eggs. In the wind test on day 153 the gull and tern each have a sitter within 13 simulation seconds. Holding each sitter leaves its mate to fly in and cover the eggs. Holding both birds for three ecological hours loses the clutch. The same exposure rules apply to plovers and oystercatchers.
+
+The [species accounts](SOURCES.md#care-and-development-at-beach-nests) inform how food gets to chicks. A plover chick pays the local hopper stock directly. A gull can transfer a portion of its own meal. An oystercatcher or tern can offer only the portion of a successful catch held in its bill. The oystercatcher check follows a flight to the flat, a 0.14 ration split between gut and bill, a return flight and an alarm before delivery. The feeding check supplies abundant prey to separate care from hatch failure. A tern chick in a group can receive fish only from its own family.
+
+Active saves retain parent slots and the current watch. The off-camera check hatches a single brood per gull or tern pair across the change from day 153 to 175, then reconnects both adults on return. No new bird is generated to replace a parent lost from the saved roster. Regional biomass and local representative counts remain distinct.
+
 ### Defense, disturbance and raider reserves
 
 The [live nest tests](../../tests/studio-nest-care.test.js) use seed 2187, Gulf stretch 0. On day 153, each of the two parent species drove off both kinds of raider and returned to incubation. A moving crab retreated toward its actual burrow when a tern intercepted it. A crab could still take a small downy chick with its parent six metres away. The same unattended scrape was discoverable at three metres in the open, but only at closer range under the higher cover setting. This uses local vegetation vigor as a proxy for cover. Removing the five local prey stocks before hatching reduced the same tern brood from one chick to zero.

@@ -39,7 +39,7 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
  const {ellipsoid,span,segment,foot,primaries}=tools;
  const tern=a.speciesId==='royal-tern',plover=a.speciesId==='wilsons-plover',oyster=a.speciesId==='american-oystercatcher',sander=a.speciesId==='sanderling'||plover;
  const age=a.plumageAge??Infinity, juv=Number.isFinite(age);
- const p=birdAnatomy(a.speciesId,age,a.natalSite?.plan.young);
+ const p=birdAnatomy(a.speciesId,age,a.natalSite?.plan.flight??a.natalSite?.plan.young);
  const fx=Math.cos(a.yaw),fz=Math.sin(a.yaw),L=dimensions.len;
  const rig=a.bipedRig, probing=rig?.neckPitch||0, pitch=a.pitch||0,roll=a.roll||0;
  const emerge=ramp(0,.88,a.hatchProgress??1);

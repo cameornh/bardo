@@ -48,7 +48,7 @@ export function beachBirdPose(a,day=15){
 export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0){
  density*=ramp(0,.88,a.hatchProgress??1);
  if(density<.002)return;
- const {p,plover,lower,adult,wing,plumage,seed,az,tilt,radius,bill,pitch,roll,head,tail,spread}=beachBirdPose(a,day);
+ const {p,plover,lower,adult,wing,plumage,seed,az,tilt,radius,bill,pitch,roll,head,tail,spread:normalSpread}=beachBirdPose(a,day);
  const L=dimensions.len,fx=Math.cos(a.yaw),fz=Math.sin(a.yaw);
  const c=Math.cos(pitch),s=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
  const world=([x,y,z],k)=>{
@@ -99,17 +99,19 @@ export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0){
   const r=plover?.0195:.0153;
   shape('eye',3,face(.246*radius,.127*radius,side*.858*radius),gaze,brow,r,r*.94,r*.68,[.004,.0032,.003],.125);
  }
- if(dist>19&&spread<.02)return;
+ if(dist>19&&normalSpread<.02)return;
  const rig=a.bipedRig;
- if(spread>.02)link('tail',4,[-.18,.018,0],[-tail-.006,.043,0],.017,.054,quill);
+ if(normalSpread>.02)link('tail',4,[-.18,.018,0],[-tail-.006,.043,0],.017,.054,quill);
  for(const side of [-1,1]){
+  const feint=plover&&!a.airborne&&!a.carried&&a.distraction>0&&side===(a.sex==='M'?1:-1);
+  const spread=feint?a.distraction:normalSpread;
   const fan=.022+.039*spread;
   link('tail',4,[-.16,.019,side*.014],[-tail,.037,side*fan],.018,.06,pale);
   if(spread>.02){
    // Span is measured tip-to-tip, including the body. The upper arm
    // and hand rotate around the same wrist and carry the same white bar.
    const half=(dimensions.wingSpan||L*2)*.5/L;
-   const flap=rig?.wingFlap||0,outer=rig?.wingOuterFlap??flap;
+   const flap=feint?-.52:rig?.wingFlap||0,outer=feint?-.57:rig?.wingOuterFlap??flap;
    const sh=[.012,.049,.083*side],wrist=[mix(-.16,.104,spread),.05+flap*half*.46*spread,side*(.105+(.49*half-.105)*spread)];
    const tip=[mix(-p.wing,-.231,spread),.049+outer*half*.81*spread,side*mix(.039,half,spread)];
    link('arm',5,sh,wrist,.158,.026,back,forward,.49);

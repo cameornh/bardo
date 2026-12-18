@@ -243,5 +243,17 @@ The cordgrass patches reuse the periwinkle farming study by [Silliman and Newell
 
 ### Nest defense and disturbance
 
-- [Audubon Florida beach docent manual, page 8](https://fl.audubon.org/sites/default/files/audubon_beachdocentmanual_april2016.pdf#page=8) informed guarding and short defensive flights. Shell Island currently represents one parent per scrape.
+- [Audubon Florida beach docent manual, page 8](https://fl.audubon.org/sites/default/files/audubon_beachdocentmanual_april2016.pdf#page=8) informed guarding and short defensive flights.
 - [Florida Fish and Wildlife Conservation Commission on bird disturbance](https://myfwc.com/viewing/how/bird-disturbance/) describes the risks of repeatedly flushing nesting birds. The [model](../../src/asset-studio/coastal-nest-care.js) uses a provisional disturbance threshold and recovery rate. Neither is a measured safe disturbance limit.
+
+
+### Care and development at beach nests
+
+The [live family profiles](../../src/asset-studio/shorebird-families.js) use the usual breeding unit for each bird. All four normally share incubation. This choice applies to these four species only.
+
+- [Audubon on Wilson’s plover](https://www.audubon.org/field-guide/bird/wilsons-plover) describes the usual male night shift, female daytime incubation, mobile self-feeding young and first flight at about three weeks. [Breeding observations in Brazil](https://www.scielo.br/scielo.php?pid=S1519-69842020000100081&script=sci_arttext&tlng=en) describe distraction displays and measurements of a clutch. The 35 × 25 mm egg is a size reference from the same species, outside the modeled region.
+- [Audubon on the American oystercatcher](https://www.audubon.org/field-guide/bird/american-oystercatcher) distinguishes typical pairs and occasional trios, first flight around five weeks and at least two months of parental feeding. [American Oystercatcher Working Group](https://amoywg.org/american-oystercatcher/breeding/) informed adult warnings and shellfish delivery. [Cornell](https://www.allaboutbirds.org/guide/American_Oystercatcher/lifehistory) informed the 57 × 40 mm egg.
+- [Audubon on the laughing gull](https://www.audubon.org/field-guide/bird/laughing-gull) describes nest attendance, early feeding by regurgitation and later wandering near cover. [Cornell](https://www.allaboutbirds.org/guide/Laughing_Gull/lifehistory) gives incubation and nestling periods and the size range for the 53 × 36 mm egg.
+- [Audubon on the royal tern](https://www.audubon.org/field-guide/bird/royal-tern) describes a single egg in most nests, grouping within two to three days, recognition by voice and feeding after first flight. [Cornell](https://www.allaboutbirds.org/guide/Royal_Tern/lifehistory) informed the 65 × 44 mm egg. The simulation uses family membership for recognition. The local care window of 120 days approximates part of the much longer period that families can remain together.
+
+The three-, four- and five-hour turns for terns, gulls and oystercatchers are tuning values. The plover uses 06:00 and 18:00 local solar time as approximate changes of watch. Food and safety can override all four schedules. The crèche search distance, display distances and flight speeds are also simulation choices.

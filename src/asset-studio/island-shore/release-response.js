@@ -14,7 +14,7 @@ const speeds={
  'sand-gnat':.54,'kelp-fly':.85,dragonlet:1.65,'blue-crab':.65,'speckled-crab':.65
 };
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
-const flightless=a=>a.downy||(a.targetAge!=null&&a.plumageAge<a.natalSite?.plan?.young-.05);
+const flightless=a=>a.downy||(a.targetAge!=null&&a.plumageAge<(a.natalSite?.plan?.flight??a.natalSite?.plan?.young)-.05);
 
 // Only sample the handler at the instant the hand opens. The saved heading,
 // elapsed time and pose are plain data shared by local and worker ticks.

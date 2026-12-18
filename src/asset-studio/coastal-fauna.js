@@ -61,6 +61,7 @@ import {renderShorebird,shorebirdForms} from './shorebird-form.js';
 import {growNestling} from './shorebird-brood.js';
 import {FishNeighborhood, pitchFishLobes} from './fish-swimming.js';
 import {syncArchivedBroods,registerNursery, syncNurseries, calendarManaged, broodStage, walkChick, drawNurseries} from './coastal-nurseries.js';
+import {seedPairs,rotateCare,linkResidents} from './shorebird-families.js';
 import {attendClutch} from './coastal-nest-care.js';
 import {drawBonnethead,bonnetheadPigment} from './bonnethead.js';
 import {coastalBrush,coastalCovarianceFrame} from './coastal-brush.js';
@@ -1163,12 +1164,16 @@ export class CoastalFaunaSim {
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,band==='bay'?23843:23741)),pushAgent,band==='bay');
    if(this.smallBedWildlife)seedBedAnimals(land,this.sectorRecords.get(secKey),
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+28797)),pushAgent,this.ecology,secKey);
+   if(this.speciesCare)seedPairs(this,secKey,land,habitat,pushAgent);
    this.sectorRecords.get(secKey).creation={traits:rng.cursor,sex:crabSex.cursor,exchange:exchangeRng.cursor,seaLevel,editedBed:!!land._sandTerrainRef};
    // Sampling a return must not consume recruitment or trait randomness.
    const epoch=Math.floor(Math.max(this.time,this.bioHours/.08)/30);
    const bedRandom=this.smallBedWildlife&&this.archive.has(secKey)?
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+90211+epoch)):null;
    openSector(this,secKey,habitat,pushAgent,exchangeRng,bedRandom);
+   if(this.speciesCare)for(const site of this.sectorRecords.get(secKey).nurseries??[]){
+    if(!site.care&&site.plan.type==='nest')linkResidents(site,this.agents);
+   }
   };
   const lizardSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8231));
   const beetleSex=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+8219));
@@ -1229,6 +1234,7 @@ export class CoastalFaunaSim {
     const pt = hamBasins[c % Math.max(1, hamBasins.length)] || refBay;
     rec.gnatClouds.push(gnatMargin(land,pt.x+lerp(-1.5,1.5,rng()),pt.z+lerp(-1.5,1.5,rng()),seaLevel,rng()*Math.PI*2));
    }
+   if(this.speciesCare)rec.speciesCare=true;
    this.sectorRecords.set(secKey, rec);
    this._rebuildGlobalAux();
 
@@ -1338,6 +1344,7 @@ export class CoastalFaunaSim {
   for (const pod of baitPods) this.baitPodsMap.set(pod.key, pod);
 
   this.sectorRecords.set(secKey, {band: 'gulf', sectorIdx, swales, gnatClouds, baitPods, seagrass});
+  if(this.speciesCare)this.sectorRecords.get(secKey).speciesCare=true;
   this._rebuildGlobalAux();
 
   const nOf = (id, phaseOff = 0) => stratifiedCount(sectorIdx, rateFor(id), phaseOff);
@@ -1917,6 +1924,9 @@ export class CoastalFaunaSim {
     for(const site of rec.nurseries??[])attendClutch(site,elapsedHours,ecology);
    }
    this.syncCalendar(activeLand);
+   if(this.speciesCare)for(const rec of this.sectorRecords.values()){
+    for(const site of rec.nurseries??[])if(site.care)rotateCare(site,activeLand.climate);
+   }
    this.time += dt;
    const t = this.time;
    const climate = activeLand.climate;
@@ -2357,7 +2367,7 @@ export class CoastalFaunaSim {
      chickMetabolism(a,dt,ctx);
      if(!a.alive)continue;
      if(a.releaseAlarm)stepEscape(a,dt,ctx);
-     else walkChick(a,dt,activeLand,t,sea,this.stimuli.senseThreat(a,null,seaLevel).threat,ecology);
+     else walkChick(a,dt,activeLand,t,sea,this.stimuli.senseThreat(a,null,seaLevel).threat,ecology,nests);
      advanceGaze(a,dt,t);
     }else {
      if(a.targetAge!==undefined){
@@ -3356,6 +3366,7 @@ export class CoastalFaunaView {
   this.sim.joinAnimals=!!view.liveStudio;
   this.sim.alignNests=!!view.islandShore;
   this.sim.nestCare=!!view.islandShore;
+  this.sim.speciesCare=!!view.islandShore;
   this.sim.coquinaValves=!!view.islandShore;
   this.sim.shapedFish=!!view.islandShore;
   this.sim.shapedBeachBirds=!!view.islandShore;

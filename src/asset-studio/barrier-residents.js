@@ -1,4 +1,5 @@
 import {stepBipedIK} from './coastal-kinematics.js';
+import {tending,relieving} from './shorebird-families.js';
 import {provisionChick} from './coastal-reproduction.js';
 
 export const barrierSpecies=[
@@ -49,34 +50,79 @@ export function stepBarrierResident(a,dt,ctx,placed,consume){
  const {land,ecology:eco,seaLevel,time}=ctx, turtle=a.guild==='terrapins',plover=a.guild==='wilsonsPlovers';
  const sense=ctx.stimuli?.senseThreat(a,null,seaLevel),alert=(sense?.threat??0)>.18;
  const hx=a.homeX??a.anchorX??a.x,hz=a.homeZ??a.anchorZ??a.z;
+ const family=a.brood?.care;
+ if(family){
+  a.fear=alert?Math.max(a.fear??0,sense.threat):Math.max(0,(a.fear??0)-dt*.6);
+  a.tucked=false;
+  if(alert)for(const c of a.brood.children){
+   if(c.alive!==false&&Math.hypot(c.x-a.x,c.z-a.z)<10)c.familyAlarm=time+2.5;
+  }
+ }
  const bx=a.nestX??hx,bz=a.nestZ??hz;
  const hour=land.climate.solarHour;
  const bask=turtle && hour>10 && hour<16 && Math.sin(time*.012+a.id*.7)>.48;
- const eggs=a.brood?.phase==='eggs' && a.brood.remaining>0,young=a.brood?.children?.find(c=>c.alive!==false&&c.satiation<.7);
+ const eggs=a.brood?.phase==='eggs' && a.brood.remaining>0,young=a.brood?.children?.find(c=>c.alive!==false&&(!family||!c.carried)&&c.satiation<.7);
  const night=hour<5.5||hour>19.5;
  const wadingLimit=a.len*.29, flooded=land.height(hx,hz)<seaLevel-wadingLimit;
  const flushing=!turtle && !a.downy && seaLevel-land.height(a.x,a.z)>wadingLimit;
- const visitNest=eggs && (turtle?land.climate.dayOfYear===a.brood.start:a.satiation>.37);
- const rest=turtle?bask||visitNest:night||flooded||visitNest||(!plover&&!!young&&a.satiation>.4);
+ const visitNest=eggs && (turtle?land.climate.dayOfYear===a.brood.start:family?tending(a):a.satiation>.37);
+ const deliver=family&&!plover&&young&&a.billMeal>0;
+ const escort=family&&plover&&a.brood.phase==='young'&&a.brood.children.find(c=>c.alive!==false&&!c.carried);
+ const rest=turtle?bask||visitNest:night||flooded||visitNest||(family?deliver:!plover&&!!young&&a.satiation>.4);
  const wiggle=rest?.14:.95,phase=time*.064+(typeof a.id==='number'?a.id:0);
  let tx=(rest?bx:hx)+wiggle*Math.sin(phase),tz=(rest?bz:hz)+wiggle*Math.cos(.71*phase);
- if(alert){tx=turtle?hx:a.x+(a.x-sense.threatX)*3;tz=turtle?hz:a.z+(a.z-sense.threatZ)*3;}
+ if(family){
+  if(visitNest){tx=bx+(relieving(a)?.35:0);tz=bz;}
+  else if(deliver){tx=young.x;tz=young.z;}
+  else if(escort&&a.satiation>.24){tx=escort.x+(a.sex==='M'?.52:-.52);tz=escort.z+.25;}
+  else if(rest){tx+=a.sex==='M'?.92:-.92;}
+ }
+ const distract=family&&plover&&alert&&(eggs||escort)&&!flushing&&
+  Math.hypot(a.x-bx,a.z-bz)<6&&Math.hypot(sense.threatX-bx,sense.threatZ-bz)<5;
+ if(distract){
+  // A close threat draws the bird out of the scrape on a low, uneven run.
+  const away=Math.atan2(sense.threatZ-bz,sense.threatX-bx)+(a.sex==='M'?1:-1)*.85;
+  tx=bx+7*Math.cos(away);tz=bz+7*Math.sin(away);
+ }else if(alert){tx=turtle?hx:a.x+(a.x-sense.threatX)*3;tz=turtle?hz:a.z+(a.z-sense.threatZ)*3;}
+ if(family&&plover)a.distraction=distract ? .5+.13*Math.sin(time*12) : 0;
  const dx=tx-a.x,dz=tz-a.z,dist=Math.hypot(dx,dz);
- const speed=Math.min(dist/Math.max(.0001,dt),turtle?(alert?.38:.12):(flushing?1.9:alert?.96:.34));
+ const commute=family&&!alert&&!escort&&dist>(a.airborne ? .7 : 5);
+ const speed=Math.min(dist/Math.max(.0001,dt),turtle?(alert?.38:.12):commute?Math.min(4.2,1.7*dist):
+  flushing?1.9:distract ? .57+.19*Math.sin(time*12) : alert?.96:.34);
  const moving=dist>.07 && dt>0;
  a.vx=moving?speed*dx/dist:0;a.vz=moving?speed*dz/dist:0;
  if(moving)a.yaw=Math.atan2(a.vz,a.vx);
  a.x+=a.vx*dt;a.z+=a.vz*dt;
  const bed=land.height(a.x,a.z),depth=seaLevel-bed;
+ const lastY=a.y;
  a.bedY=bed;a.airborne=flushing;
  a.y=turtle?Math.max(bed+a.height*.53,depth>.16?seaLevel-.13:bed):bed+.48*a.height+a.len*.18;
+ if(family&&!alert){
+  const target=commute?Math.max(a.y,seaLevel)+Math.min(1.35,dist*.28):a.y;
+  a.y=Math.max(a.y,lastY+limit(-dt*2.6,dt*2,target-lastY));
+  a.airborne=flushing||commute||a.y>bed+.48*a.height+a.len*.18+.05;
+ }
  if(flushing)a.y=Math.max(a.y,seaLevel+a.height*.8+Math.min(a.len,Math.max(0,depth-wadingLimit)*1.8));
- const atNest=Math.hypot(a.x-bx,a.z-bz)<.65;
- const feeding=!flushing&&!alert&&!rest&&(turtle?depth>.05:depth<.14&&depth>-.30);
+ const atNest=Math.hypot(a.x-bx,a.z-bz)<(family?.19:.65);
+ const feeding=!a.airborne&&!alert&&!rest&&(turtle?depth>.05:depth<.14&&depth>-.30);
  a.state=flushing?'flying to dry ground':alert?(turtle?'diving':'retreating'):atNest&&visitNest?(turtle?'laying':'incubating'):rest?(atNest?(turtle?'basking':'roosting'):'heading to bank'):feeding?(turtle?'grazing':'probing'):'walking';
+ if(distract)a.state='drawing danger away from the scrape';
+ if(family&&!alert&&!flushing){
+  if(a.airborne)a.state=deliver?'carrying shellfish to chick':visitNest?'flying to the scrape':'flying to the flats';
+  else if(visitNest&&relieving(a))a.state='relieving mate';
+  else if(visitNest&&atNest){a.tucked=true;a.y=bed+.62*a.height;}
+  else if(deliver)a.state=dist<.3?'offering shellfish':'bringing shellfish to chick';
+  else if(escort&&!feeding)a.state='guarding brood';
+ }
  a.stateLabel=a.state;
- if(!turtle && a.bipedRig)stepBipedIK(a,dt,land,a.vx,a.vz,speed,flushing,feeding,time);
- if(!plover&&young&&atNest&&!turtle&&Math.hypot(a.x-young.x,a.z-young.z)<1)provisionChick(a,young,dt,eco);
+ if(!turtle && a.bipedRig)stepBipedIK(a,dt,land,a.vx,a.vz,speed,a.airborne,feeding,time);
+ if(!family&&!plover&&young&&atNest&&!turtle&&Math.hypot(a.x-young.x,a.z-young.z)<1)provisionChick(a,young,dt,eco);
+ // Keep an actual fraction of a successful catch out of the adult's gut.
+ const reserveCatch=before=>{
+  if(!family||plover||!young||a.billMeal>0)return;
+  a.billMeal=Math.min(.09,Math.max(0,a.satiation-before));
+  a.satiation-=a.billMeal;
+ };
  if(!feeding || placed || !eco || a.feedTimer>0 || time<(a.digestUntil??0) || a.satiation>.83)return;
  const sector=a.foodSector??a.sectorKey;
  const options=Object.entries(barrierDiets[a.guild]);
@@ -86,7 +132,8 @@ export function stepBarrierResident(a,dt,ctx,placed,consume){
   for(const p of (ctx.nearList?.(bucket,a)??ctx[bucket]??[])){
    if(p.guild!==guild || !p.emerged || p.alive===false || p.carried ||
     Math.hypot(a.x-p.x,a.z-p.z)>.08+a.len*.45 || Math.abs(a.y-p.y)>.14+a.len*.3)continue;
-   if(consume(a,p,.14,ctx)){a.lastMeal=guild;return;}
+   const before=a.satiation;
+   if(consume(a,p,.14,ctx)){a.lastMeal=guild;reserveCatch(before);return;}
   }
  }
  // Exposed Gulf sand supports hoppers and coquinas. The inner bay supports
@@ -100,7 +147,7 @@ export function stepBarrierResident(a,dt,ctx,placed,consume){
  if(!source){a.feedTimer=1.7;return;}
  const paid=eco.transfer(source,a.guild,.000028*(a.len/.2),.35,undefined,sector,0,true);
  a.feedTimer=paid>0?3.4:1.7;
- if(paid>0){a.satiation=limit(0,1,a.satiation+.14*paid);a.lastMeal=source;}
+ if(paid>0){const before=a.satiation;a.satiation=limit(0,1,a.satiation+.14*paid);a.lastMeal=source;reserveCatch(before);}
 }
 
 const shell=[.19,.205,.113],rim=[.38,.34,.20],skin=[.51,.55,.51],ink=[.065,.076,.069];

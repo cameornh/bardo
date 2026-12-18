@@ -73,7 +73,7 @@ header p{font-size:14px}dl{gap:20px;flex-shrink:0}dd{font-size:32px}.controls{ga
 <header>
 <div><div class="kicker">Ecology field guide · 17 December 2026</div>
 <h1>Shell Island Beach</h1>
-<p>Browse coastal life and the traces it leaves. Compare <a href="#fish" id="fish">bony fish</a>, see which animals take part in <a href="#nests">nest raids</a> or explore the eight <a href="#imagined" id="imagined">imagined animals</a> from a sketch. Explore <a href="#marsh">salt marsh plants</a> and <a href="#microhabitats">seabed close-ups</a> or see <a href="#planned">planned additions</a>. Select a screenshot for the full frame. Shore finds trace back to the organisms that produced them.</p></div>
+<p>Browse coastal life and the traces it leaves. Compare <a href="#fish" id="fish">bony fish</a> or <a href="#families">four nesting pairs</a>. See which animals take part in <a href="#nests">nest raids</a> or explore the eight <a href="#imagined" id="imagined">imagined animals</a> from a sketch. Explore <a href="#marsh">salt marsh plants</a> and <a href="#microhabitats">seabed close-ups</a> or see <a href="#planned">planned additions</a>. Select a screenshot for the full frame. Shore finds trace back to the organisms that produced them.</p></div>
 <dl id="totals"></dl>
 </header>
 <div class="controls">
@@ -203,6 +203,7 @@ function render(){
 }
 const presets=new Map([
  ['#nests',['Animals','','nest raids']],
+ ['#families',['Animals','','Shared care']],
  ['#mouse',['Animals','','Choctawhatchee beach mouse']],
  ['#imagined',['Animals','','Imagined species']],
  ['#fish',['Animals','','Bony fish']],

@@ -1,3 +1,4 @@
+import {covers} from './shorebird-families.js';
 import {eatRaidMeal,spendRaidFood} from './coastal-raid-food.js';
 
 // Energy is a fraction of an adult's reserve. Counts represent nursery cohorts
@@ -57,6 +58,7 @@ function exposed(raider,site,p,ctx){
  if(adult===raider||raider.brood===site||!activeNest(site))return false;
  if(site.phase==='young'&&(raider.speciesId==='laughing-gull'||!p.downy||p.alive===false||
     p.carried||p.growth>.25||p.len>raider.len*3))return false;
+ if(site.care)return !covers(adult,p)&&!covers(site.mate,p)&&ctx.land.height(p.x,p.z)>=(ctx.sea?.height?.(p.x,p.z)??ctx.seaLevel)-.02;
  if(adult.alive!==false&&!adult.carried&&!adult.airborne&&adult.state!=='afloat'&&
     Math.hypot(adult.x-p.x,adult.z-p.z)<1.25)return false;
  return ctx.land.height(p.x,p.z)>=(ctx.sea?.height?.(p.x,p.z)??ctx.seaLevel)-.02;

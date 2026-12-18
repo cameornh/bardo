@@ -25,12 +25,12 @@ const habitats={
  'Dune scrub':['racerunner']
 };
 const fieldNotes={
- 'laughing-gull':'Look for up to three speckled eggs in a ring of dry stems. Parents swoop at crabs and other gulls during nest raids. Hungry gulls can also steal eggs.',
- 'royal-tern':'Incubates one egg in a shallow scrape. Parents fly low at intruders during nest raids. Repeated disturbance can cost the clutch.',
+ 'laughing-gull':'Shared care. Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders during nest raids while the other stays with the eggs.',
+ 'royal-tern':'Shared care. The pair takes turns on a single egg and can defend it during nest raids. Chicks gather on dry sand with nearby broods. Each pair brings fish to its own young, even after first flight.',
  'ghost-crab':'During nest raids, hungry crabs can take exposed eggs and small downy chicks. Watch them retreat toward cover when a parent swoops.',
  sanderling:'Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale winter head and breast turn rusty in spring.',
- 'wilsons-plover':'A heavy black bill and a single breast band distinguish this plover. It nests on open sand, with up to three speckled eggs among scattered bits of lining.',
- 'american-oystercatcher':'Probes for shellfish and returns to a scrape on the sand to incubate up to two eggs.',
+ 'wilsons-plover':'Shared care. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. Chicks pick up their own prey within hours of hatching.',
+ 'american-oystercatcher':'Shared care. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months.',
  'diamondback-terrapin':'Look for nested rings on each shell plate, a knobby ridge down the back and a spotted neck. Paddles through brackish shallows and climbs onto sandy banks to bask.',
  'coquina-clam':'The short, angular end carries two siphons. A muscular foot pulls the rounded end into wet sand. Some shells have dark rays across their growth rings, while others are almost plain.',
  'marsh-periwinkle':'Grazes algal film along the swale edge and climbs cordgrass as the tide rises.',

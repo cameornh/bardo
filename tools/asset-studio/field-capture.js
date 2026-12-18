@@ -4,6 +4,7 @@ import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 import {lookoutSeat,mountLookout,timberWalk,stepSketch} from '../../src/asset-studio/sketch-fauna/behavior.js';
 import {sketchById} from '../../src/asset-studio/sketch-fauna/residents.js';
 import {startEscape,stepEscape} from '../../src/asset-studio/island-shore/release-response.js';
+import {bindPair,shoreCare} from '../../src/asset-studio/shorebird-families.js';
 import {registerNursery} from '../../src/asset-studio/coastal-nurseries.js';
 import {defendNest} from '../../src/asset-studio/coastal-nest-care.js';
 import {microSurvey as microLife,sampleView} from '../../src/asset-studio/coastal-microhabitat.js';
@@ -51,7 +52,7 @@ export async function openField(){
  const animals=new Map(),plants=new Map(),shellForms=new Map();
  for(const a of library.assets)if(a.speciesId && a.ecology && a.ecology.palmRole!=='recruit' && (!plants.has(a.speciesId)||plants.get(a.speciesId).parts.length<a.parts.length))plants.set(a.speciesId,a);
  const sim=new CoastalFaunaSim(2187);
- sim.spectralWildlife=true;sim.sketchWildlife=true;
+ sim.spectralWildlife=true;sim.sketchWildlife=true;sim.speciesCare=true;
  for(let i=-12;i<12;i++)for(const band of ['gulf','bay']){
   sim.spawnSector(i,land,band);
   const rec=sim.sectorRecords.get(band+':'+i);
@@ -118,7 +119,7 @@ export async function openField(){
  };
  function take(id){
   allowProps=sites.has(id)&&id!=='spionid';
-  const wader=id==='sanderling'||id==='wilsons-plover';
+  const wader=id==='sanderling'||id==='wilsons-plover'||id==='american-oystercatcher';
   const light=land.climate;
   // Winter plumage for the sanderling, nesting season for the plover.
   if(id==='sanderling')land.setClimate({...light,dayOfYear:26},view.groundSurface);
@@ -199,24 +200,45 @@ export async function openField(){
       return subject;
      });
     }
-    if(wader){
-     stepBipedIK(a,1/60,land,0,0,0,false,false,0);
-     dir.set(id==='sanderling'?.224:.455,.247,1).applyAxisAngle(new Vector3(0,1,0),-a.yaw);
-    }else if(id==='royal-tern'||id==='laughing-gull'){
-     // Catch the beginning of a defensive pass, with the scrape still in frame.
-     const rec={nurseries:[]};
+    if(shoreCare[a.guild]){
+     // Frame the two residents from one generated territory at a changeover
+     // or at the start of the free adult's defensive pass.
+     const pair=sim.agents.find(b=>b.guild===a.guild&&b.brood?.mate&&b.brood.parent===b).brood;
+     const rec={nurseries:[],speciesCare:true};
      wildlife.sectorRecords.set('gulf:0',rec);
-     Object.assign(a,{brood:null,nestX:x,nestZ:z,nestY:bed,hasNest:true,energy:.8,stamina:1,
-      y:bed+.12,carried:false,onPerch:false,fear:0,divePhase:'patrol',state:'incubating'});
-     registerNursery(rec,a,land);
-     a.brood.phase='eggs';a.brood.remaining=a.brood.plan.count;
-     const r={...animals.get('ghost-crab').a,x:x+1.6,z,y:land.height(x+1.6,z)+.05,hunger:.9,
-      emerged:true,visibility:1,alertStage:0,airborne:false,carried:false};
-     for(let i=0;i<9;i++){
-      a.phase+=6.5/60;
-      if(!defendNest(a,1/60,{land,time:i/60,seaLevel:0,ghostCrabs:[r]}))throw Error('No defensive pass for '+id);
+     const prepare=(bird,px,pz,yaw)=>{
+      const floor=land.height(px,pz);
+      const b={...bird,x:px,z:pz,y:floor+bird.len*.18+.48*bird.height,bedY:floor,
+       brood:null,nestX:x,nestZ:z,nestY:bed,hasNest:true,energy:.8,stamina:1,bipedRig:null,
+       carried:false,airborne:false,onPerch:false,fear:0,divePhase:'patrol',state:'standing',
+       visibility:1,emerged:true,pitch:0,yaw,tucked:false};
+      wildlife._initAgentRig(b,land);
+      return b;
+     };
+     a=prepare(pair.parent,x+(wader?-1.12*a.len:0),z+.065,.3);
+     const mate=prepare(pair.mate,x,z,Math.PI-.48);
+     wildlife.agents=[a,mate];
+     registerNursery(rec,mate,land);
+     const site=mate.brood;
+     bindPair(site,mate,a,{watch:mate.slot,relief:wader?a.slot:null});
+     site.phase='eggs';site.remaining=site.plan.count;
+     Object.assign(mate,{state:'incubating',tucked:true,y:bed+.62*mate.height});
+     stepBipedIK(mate,1/60,land,0,0,0,false,false,0);
+     if(wader){
+      stepBipedIK(a,1/60,land,0,0,0,false,false,0);
+      dir.set(.38,.54,1);
+     }else{
+      const r={...animals.get('ghost-crab').a,x:x+1.6,z,y:land.height(x+1.6,z)+.05,hunger:.9,
+       emerged:true,visibility:1,alertStage:0,airborne:false,carried:false};
+      for(let i=0;i<9;i++){
+       a.phase+=6.5/60;
+       if(!defendNest(a,1/60,{land,time:i/60,seaLevel:0,ghostCrabs:[r]}))throw Error('No defensive pass for '+id);
+      }
+      dir.set(1.16,id==='royal-tern'?1.79:1.28,1);
      }
-     dir.set(1.16,id==='royal-tern'?1.79:1.28,1);
+    }else if(wader){
+     stepBipedIK(a,1/60,land,0,0,0,false,false,0);
+     dir.set(.224,.247,1).applyAxisAngle(new Vector3(0,1,0),-a.yaw);
     }else if(a.bipedRig){
      // Photograph takeoff with the same escape controller and rig as the beach.
      startEscape(a,0);

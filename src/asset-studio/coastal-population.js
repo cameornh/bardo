@@ -1,3 +1,4 @@
+import {bindPair,retainPair,linkResidents} from './shorebird-families.js';
 import {archiveSites,checkpointPose,placeReturn,travelClock,travelPocket} from './wildlife-travel.js';
 import {canSettle} from './coastal-bed-animals.js';
 import {recordBedAbsence,returnBedPose} from './coastal-bed-travel.js';
@@ -96,12 +97,14 @@ export function rememberSector(sim, key, away=false) {
    row[24]={x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,
     releaseAlarm:releaseAlarm?{...releaseAlarm}:undefined};
   }
+  if(a.brood?.care)row[26]={nestX:a.brood.x,nestZ:a.brood.z,hasNest:true,skipNursery:false,billMeal:a.billMeal??0};
   if(a.raidFood)row[25]={food:{...a.raidFood},cooldown:Math.max(0,(a.digestUntil??0)-sim.time)};
   rows.push(row);
  }
  const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>{
   const row=[s.parent.speciesId,s.start,s.cycle,s.hatched,s.phase,s.remaining];
   if(s.exposureHours)row.push(s.exposureHours);
+  if(s.care)row[7]={...s.care};
   return row;
  });
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
@@ -259,7 +262,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
    :colonies[spec.guild]?.driftDays?{color:color??spec.color,accent:accent??spec.accent}:id==='ghost-crab'?{clawRight:clawRight??spec.clawRight,color:color??spec.color,
    accent:accent??spec.accent,burrowRadius:width*.92,y:spec.bedY+height*.92}:null;
   const a=create({...spec,...traits,sex:sex??spec.sex,slot,age:age+elapsed,maxAge,lifeStage,growth,energy,satiation,
-   len,width,height,wingSpan,rank,hasNest:cycle==null && spec.hasNest},true);
+   len,width,height,wingSpan,rank,hasNest:cycle==null && spec.hasNest,...row[26]},true);
   if(row[23]?.until>sim.time)a.handMemory={...row[23]};
   if(!isFlier(a.guild))Object.assign(a,{lifeStage,growth,sizeScale});
   if(id==='marsh-periwinkle'){
@@ -287,11 +290,16 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   if (cycle!=null) dependent.push({a,cycle,natalIndex,pose:sim.habitatTravel&&saved.awaySince==null&&row[24]?.x!=null});
  }
  if (elapsed<24*90) {
-  for(const [id,start,cycle,hatched,phase,remaining,exposureHours] of saved.sites){
+  for(const [id,start,cycle,hatched,phase,remaining,exposureHours,care] of saved.sites){
    const site=rec.nurseries.find(s=>s.parent.speciesId===id);
    if (!site) continue;
    Object.assign(site,{start,cycle,hatched,phase,remaining:remaining??site.plan.count});
    if(exposureHours)site.exposureHours=exposureHours;
+   if(care){
+    const mate=sim.agents.find(a=>a.sectorKey===key&&a.speciesId===id&&a!==site.parent&&a.lifeStage==='adult'&&
+     (a.slot===care.anchor||a.slot===care.partner));
+    bindPair(site,site.parent,mate,care);
+   }
    for(const child of dependent){
     if(child.a.speciesId!==id || child.cycle!==cycle)continue;
     Object.assign(child.a,{natalSite:site,natalIndex:child.natalIndex});
@@ -434,6 +442,7 @@ function compact(a){
  const pouch=a.brood && {start:a.brood.start,cycle:a.brood.cycle,hatched:a.brood.hatched,
   phase:a.brood.phase,remaining:a.brood.remaining};
  if(a.brood?.exposureHours)pouch.exposureHours=a.brood.exposureHours;
+ if(a.brood?.care)pouch.care={...a.brood.care};
  const bird=isSeabird(a.guild)?{billMeal:a.billMeal,wingSpan:a.wingSpan,nestStart:a.nestStart,hasNest:a.hasNest,nestX:a.nestX,nestZ:a.nestZ,nestY:a.nestY,downy:a.downy}:null;
  const raid=a.raidFood?{raidFood:{...a.raidFood},digestUntil:a.digestUntil}:null;
  return {...bird,...raid,...(a.handMemory?{handMemory:{...a.handMemory}}:null),...(guild==='dragonlets'?{flight:dragonletFlight(a)}:null),...(guild==='kelpFlies'||guild==='sandGnats'?{landing:flyLanding(a)}:null),...(guild==='tigerBeetles'?{escape:beetleEscape(a)}:null),...(guild==='ghostCrabs'?{hideTime:ghostHideTime(a)}:null),...(guild==='beachHoppers'?{coverTime:a.coverTime??0,burrowDepth:a.burrowDepth??0}:null),...(guild==='hermitCrabs'?{shellWait:a.shellWait??0}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
@@ -473,18 +482,21 @@ function restoreColony(rec,colony,sim,key){
   }
   return live;
  };
- const parent=colony.residents.find(a=>a.pouch);
+ const parent=colony.residents.find(a=>a.pouch?.care&&a.pouch.care.anchor===a.slot)??colony.residents.find(a=>a.pouch);
  const site=parent && restore(parent)?.brood;
  if(site)Object.assign(site,parent.pouch);
+ let mate;
  for(const a of colony.residents){
   if(a===parent)continue;
   const live=restore(a);
+  if(live&&a.pouch?.care)mate=live;
   if(live && a.dependent && site){
    live.natalSite=site;
    if(isSeabird(live.guild))Object.assign(live,{airborne:false,x:site.x,z:site.z,y:site.y+live.len*.31});
    site.children.push(live);
   }
  }
+ if(site?.care)bindPair(site,site.parent,mate);
 }
 
 function restoreBurrow(a){
@@ -764,6 +776,7 @@ export function exchangeColonies(sim,hours,guild,randomFor){
    for(const a of c.residents)if(a.natalSite && !c.residents.includes(a.natalSite.parent))releaseShrimp(a);
   }
   const carriesYoung=isSeabird(guild)||guild==='coastalSharks'||guild==='rays'||guild==='baitfish'||guild==='beachHoppers'||guild==='seagrassShrimp'||guild==='sheepsheadMinnows';
+  if(isSeabird(guild))for(const site of rec.nurseries??[])if(site.parent.guild===guild)retainPair(site,c.residents);
   if(carriesYoung && rec.nurseries)rec.nurseries=rec.nurseries.filter(s=>s.parent.guild!==guild||c.residents.includes(s.parent));
   for(const a of c.residents){
    if(live.has(a))retain.add(a);
@@ -774,7 +787,10 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   }
   if(carriesYoung && !rec.nurseries?.some(s=>s.parent.guild===guild)){
    const parent=c.residents.find(a=>live.has(a) && nurseryAnchor(a));
-   if(parent)registerNursery(rec,parent,sim.land,swaleWater(sim));
+   if(parent){
+    registerNursery(rec,parent,sim.land,swaleWater(sim));
+    if(sim.speciesCare&&parent.brood?.plan.type==='nest')linkResidents(parent.brood,c.residents);
+   }
   }
  }
  if(retain.size!==live.size)sim.agents=sim.agents.filter(a=>!live.has(a)||retain.has(a));
@@ -1030,14 +1046,16 @@ function updateSeabirds(sim,coast,hours,guild){
   // A temporarily absent parent interrupts provisioning. Losing the last
   // attending adult leaves no parent to resume care.
   const parent=c.residents.find(a=>a.brood||a.pouch);
+  const mate=c.residents.find(a=>a!==parent&&(a.brood?.care||a.pouch?.care));
   c.residents=c.residents.filter(a=>{
    if(!dependent(a)||a.carried)return true;
    // Resolve a pending return trip once offscreen. Only transfer the fish
    // actually caught before departure, never a second background catch.
-   if(!c.rec && parent?.billMeal>0 && parent.pouch?.phase==='young' && a.satiation<.78){
-    provisionChick(parent,a,hours/.08,eco,true);
+   const donor=parent?.billMeal>0?parent:mate;
+   if(!c.rec && donor?.billMeal>0 && donor.pouch?.phase==='young' && a.satiation<.78){
+    provisionChick(donor,a,hours/.08,eco,true);
    }
-   const supply=parent && !parent.carried?food:0;
+   const supply=(parent&&!parent.carried||mate&&!mate.carried)?food:0;
    a.shortageHours=Math.max(0,(a.shortageHours??0)+hours*Math.max(-2,1-supply/.28));
    if(parent && a.shortageHours<18+24*a.growth)return true;
    a.alive=false;

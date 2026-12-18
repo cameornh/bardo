@@ -564,7 +564,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     sim.syncCalendar();
     const closest=new Map();
     for(const rec of sim.sectorRecords.values())for(const site of rec.nurseries??[]){
-     if(site.phase==='inactive'||(site.phase==='eggs'&&['buried','pouch'].includes(site.plan.type)))continue;
+     if(site.phase==='inactive'||(site.phase==='eggs'&&(!site.remaining&&site.care||['buried','pouch'].includes(site.plan.type))))continue;
      const a=site.phase==='eggs'?(site.plan.type==='brooding'?site.parent:site):site.children.find(c=>c.alive!==false);
      if(!a)continue;
      const key=site.parent.speciesId+'/'+site.phase;
@@ -580,8 +580,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     const y=eggs&&bird?sim.land.height(a.x,a.z):a.y;
     const angle=bird&&!eggs?a.yaw+1.14:.58;
     view.controls.target.set(a.x,y,a.z);view.camera.position.set(a.x+reach*Math.cos(angle),y+reach*.58,a.z+reach*Math.sin(angle));view.controls.update();
-    const chickStage=a.hatchProgress<1?'hatching':a.plumageAge<8?'downy chick':'feathering chick';
-    const stage=eggs?(bird?'nest with '+site.plan.count+(site.plan.count===1?' egg':' eggs'):'eggs'):site.phase==='fledged'?'fledgling':bird?chickStage:site.plan.type==='nursery'?'pup':'young';
+    const chickStage=site.care&&a.plumageAge>=site.plan.flight?'dependent fledgling':a.hatchProgress<1?'hatching':a.plumageAge<8?'downy chick':'feathering chick';
+    const eggCount=site.care?site.remaining:site.plan.count;
+    const stage=eggs?(bird?'nest with '+eggCount+(eggCount===1?' egg':' eggs'):'eggs'):site.phase==='fledged'?'fledgling':bird?chickStage:site.plan.type==='nursery'?'pup':'young';
     notice(site.parent.commonName.replace(/^Juvenile /,'')+' · '+stage+' · day '+Math.floor(sim.land.climate?.dayOfYear??155));
    };
   }

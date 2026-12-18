@@ -1,6 +1,6 @@
-// The nest has one representative parent. A normal feeding trip is not
-// simulated as a disturbance. Pressure accumulates in ecological hours
-// during forced absences and recedes during actual attendance.
+// Only forced absences accumulate exposure. One adult can cover for the
+// other, but a bird still on its way back cannot protect the eggs.
+import {covers,partnerOf,onWatch} from './shorebird-families.js';
 import {activeNest} from './coastal-reproduction.js';
 import {startEscape} from './island-shore/release-response.js';
 import {stepBipedIK} from './coastal-kinematics.js';
@@ -8,20 +8,23 @@ import {stepBipedIK} from './coastal-kinematics.js';
 const seabird=a=>a.guild==='laughingGulls'||a.guild==='royalTerns';
 const distance2=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
 
+const displaced=(a,site)=>a&&(a.carried||a.alive===false||a.releaseAlarm||
+ (a.fear>.35&&(a.airborne||distance2(a,site)>=1.25**2)));
 export function attendClutch(site,hours,eco){
  const parent=site.parent;
- if(!(hours>0)||site.phase!=='eggs'||!seabird(parent)||!activeNest(site))return;
- const forced=parent.carried||parent.alive===false||parent.releaseAlarm||
-  (parent.fear>.35&&(parent.airborne||distance2(parent,site)>=1.25**2));
- if(!forced&&!site.exposureHours)return;
- const sitting=!forced&&!parent.airborne&&parent.state!=='afloat'&&distance2(parent,site)<1.25**2;
+ if(!(hours>0)||site.phase!=='eggs'||(!site.care&&!seabird(parent))||!activeNest(site))return;
+ const p=displaced(parent,site),m=displaced(site.mate,site);
+ if(!p&&!m&&!site.exposureHours)return;
+ const sitting=(!p&&covers(parent,site))||(!m&&covers(site.mate,site));
+ const forced=!sitting&&(p||m);
  site.exposureHours=Math.max(0,(site.exposureHours??0)+hours*(forced?1:sitting?-2:0));
  if(site.exposureHours<3)return;
  // Settle just the remaining eggs. The spent clutch stays empty through
  // reload and the calendar transition to the chick stage.
  const lost=site.remaining??site.plan.count;
  site.remaining=0;
- eco?.recordAbandonedEggs?.(parent.guild,parent.sectorKey,lost);
+ if(seabird(parent))eco?.recordAbandonedEggs?.(parent.guild,parent.sectorKey,lost);
+ else if(eco?.energyFlow)eco.energyFlow.abandonedEggs=(eco.energyFlow.abandonedEggs??0)+lost;
 }
 
 // Look near real eggs or a vulnerable chick. Only a hungry, mobile raider
@@ -56,6 +59,10 @@ export function defendNest(a,dt,ctx){
  if(!site||!(dt>0)||ctx.paused||a.isPlaced||a.alive===false||a.carried||a.releaseAlarm||a.fear>.21||
     a.energy<.35||a.stamina<.22||a.state==='afloat'||a.divePhase==='diving'||a.divePhase==='rising'||
     ctx.windSpd>13.5||ctx.weather?.rainIntensity>.46||!activeNest(site)||distance2(a,site)>4.5**2)return false;
+ const partner=site.care&&partnerOf(a);
+ // The free adult can intercept an intruder without flushing its mate.
+ if(onWatch(a)&&partner&&partner.alive!==false&&!partner.carried&&partner.emerged!==false&&
+    partner.energy>.35&&partner.stamina>.22&&partner.fear<.21&&distance2(partner,site)<4.5**2)return false;
  const r=intruder(a,ctx);
  if(!r)return false;
  const dx=r.x-a.x,dz=r.z-a.z,d=Math.hypot(dx,dz);
