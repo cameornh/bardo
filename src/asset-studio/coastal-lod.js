@@ -86,21 +86,20 @@ export function isPrimaryCoastalMark(mark,index){
 export function eigenSymmetric3(c00,c01,c02,c11,c12,c22){
  const a=[c00,c01,c02,c01,c11,c12,c02,c12,c22];
  const v=[1,0,0,0,1,0,0,0,1];
- const pairs=[[0,1],[0,2],[1,2]];
  for(let sweep=0;sweep<8;sweep++){
-  for(const [p,q] of pairs){
+  let changed=false;
+  for(let p=0;p<2;p++)for(let q=p+1;q<3;q++){
    const apq=a[p*3+q];
    if(Math.abs(apq)<1e-13)continue;
+   changed=true;
    const app=a[p*3+p],aqq=a[q*3+q];
    const tau=(aqq-app)/(2*apq);
    const t=tau>=0?1/(tau+Math.sqrt(1+tau*tau)):-1/(-tau+Math.sqrt(1+tau*tau));
    const c=1/Math.sqrt(1+t*t),s=t*c;
-   for(let k=0;k<3;k++){
-    if(k===p||k===q)continue;
-    const akp=a[k*3+p],akq=a[k*3+q];
-    a[k*3+p]=a[p*3+k]=c*akp-s*akq;
-    a[k*3+q]=a[q*3+k]=s*akp+c*akq;
-   }
+   // In 3D there is just one axis outside the rotation plane.
+   const other=3-p-q,akp=a[other*3+p],akq=a[other*3+q];
+   a[other*3+p]=a[p*3+other]=c*akp-s*akq;
+   a[other*3+q]=a[q*3+other]=s*akp+c*akq;
    a[p*3+p]=c*c*app-2*s*c*apq+s*s*aqq;
    a[q*3+q]=s*s*app+2*s*c*apq+c*c*aqq;
    a[p*3+q]=a[q*3+p]=0;
@@ -110,12 +109,19 @@ export function eigenSymmetric3(c00,c01,c02,c11,c12,c22){
     v[k*3+q]=s*vkp+c*vkq;
    }
   }
+  // A whole sweep below the existing cutoff leaves all later sweeps idle.
+  if(!changed)break;
  }
- const cols=[0,1,2].map(j=>({val:Math.max(1e-6,a[j*3+j]),vec:[v[j],v[3+j],v[6+j]]})).sort((x,y)=>y.val-x.val);
- const v0=cols[0].vec,v1=cols[1].vec,v2=cols[2].vec;
- const cross=[v0[1]*v1[2]-v0[2]*v1[1],v0[2]*v1[0]-v0[0]*v1[2],v0[0]*v1[1]-v0[1]*v1[0]];
- if(cross[0]*v2[0]+cross[1]*v2[1]+cross[2]*v2[2]<0){v2[0]=-v2[0];v2[1]=-v2[1];v2[2]=-v2[2];}
- return {values:cols.map(c=>c.val),vectors:[v0,v1,v2]};
+ // Stable descending order, including ties after the variance floor. Each
+ // swap reverses handedness, so negate the last axis on odd permutations.
+ const values=[Math.max(1e-6,a[0]),Math.max(1e-6,a[4]),Math.max(1e-6,a[8])];
+ let i=0,j=1,k=2,sign=1;
+ if(values[i]<values[j]){const t=i;i=j;j=t;sign=-sign;}
+ if(values[j]<values[k]){const t=j;j=k;k=t;sign=-sign;}
+ if(values[i]<values[j]){const t=i;i=j;j=t;sign=-sign;}
+ return {values:[values[i],values[j],values[k]],vectors:[
+  [v[i],v[3+i],v[6+i]],[v[j],v[3+j],v[6+j]],[sign*v[k],sign*v[3+k],sign*v[6+k]]
+ ]};
 }
 
 function outerScaled(vx,vy,vz,scale,out){

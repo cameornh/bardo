@@ -76,16 +76,16 @@ test('worker replies change the admitted pace gradually and long pauses remain b
 
 test('the busy presentation clock retains its phase through jitter and releases the cap when pressure clears',()=>{
  const clock=new BeachPresentation();
- assert.equal(clock.due(1,true),true);
- assert.equal(clock.due(51,true),true);
- assert.equal(clock.due(75,true),false);
- assert.equal(clock.due(109,true),true);
- assert.equal(clock.due(149,true),false);
- assert.equal(clock.due(151,true),true);
- assert.equal(clock.due(317,true),true);
- assert.equal(clock.due(320,true),false);
- assert.equal(clock.due(322,false),true);
- assert.equal(clock.due(337,true),true);
+ assert.equal(clock.due(1,20),true);
+ assert.equal(clock.due(51,20),true);
+ assert.equal(clock.due(75,20),false);
+ assert.equal(clock.due(109,20),true);
+ assert.equal(clock.due(149,20),false);
+ assert.equal(clock.due(151,20),true);
+ assert.equal(clock.due(317,20),true);
+ assert.equal(clock.due(320,20),false);
+ assert.equal(clock.due(322,60),true);
+ assert.equal(clock.due(337,20),true);
 });
 
 test('half-hour exchange publishes residents, food and continuing random streams together',()=>{

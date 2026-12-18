@@ -6,6 +6,20 @@ import {fitStands} from '../src/asset-studio/stand-lod.js';
 import {exampleWorlds} from '../src/asset-studio/example-worlds.js';
 import {reedFamily} from '../src/asset-studio/reed-stand.js';
 import {crownGeometry} from '../src/asset-studio/wetland-reeds.js';
+import {eigenSymmetric3} from '../src/asset-studio/coastal-lod.js';
+
+test('diagonal covariance keeps stable ties and right-handed axes in every size order',()=>{
+ for(const x of [0,1,2])for(const y of [0,1,2])for(const z of [0,1,2]){
+  const sizes=[x,y,z].map(x=>Math.max(1e-6,x));
+  const order=[0,1,2].sort((a,b)=>sizes[b]-sizes[a]);
+  const {values,vectors:[u,v,w]}=eigenSymmetric3(x,0,0,y,0,z);
+  assert.deepEqual(values,order.map(i=>sizes[i]));
+  assert.equal(u[order[0]],1);
+  assert.equal(v[order[1]],1);
+  const cross=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+  assert.ok(w.every((x,i)=>x===cross[i]));
+ }
+});
 
 const anchor={};
 const row=i=>({cx:i*.02,cy:0,cz:0,ax:.01,ay:0,az:0,bx:0,by:.01,bz:0,nx:0,ny:0,nz:.01,

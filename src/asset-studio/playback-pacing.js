@@ -1,28 +1,37 @@
 // Pace admissions to the measured capacity of the solver. A short queue
 // absorbs scheduling jitter while retaining room for a late worker reply.
 export class WildlifePacing {
- constructor(){this.rate=1;this.cost=0;this.admission=1;this.busy=false;this.constrained=false;this.load=0;}
+ constructor(){this.rate=1;this.cost=0;this.admission=1;this.load=0;this.hz=60;this.clearSeconds=0;}
  record(count,busyMs,dt){
   if(!(count>0&&busyMs>0&&dt>0))return;
   const cost=busyMs/count;
   this.cost=this.cost?this.cost+.22*(cost-this.cost):cost;
-  // Prefer a steady 20 Hz presentation to saturating the device with
-  // extra draws while biology already consumes most of its tick budget.
-  // Separate thresholds and a time-weighted average ignore a single costly
-  // sector load, and let faster machines present at their usual rate.
+  // The solver and renderer run concurrently. A worker spending 40 ms
+  // of a 67 ms tick in JS still has time to run alongside a 30 Hz view.
+  // Smooth short bursts, but step down early if unfinished ticks pile up.
   const seconds=count*dt;
   this.load+=(Math.min(1,cost/(1000*dt))-this.load)*-Math.expm1(-seconds/1.5);
-  if(this.load>.57)this.busy=true;
-  else if(this.load<.42)this.busy=false;
-  // Use a four-refresh interval on 60 Hz displays when there is less
-  // than a third of the tick left for other work. Keep every physics step.
-  if(this.load>.66)this.constrained=true;
-  else if(this.load<.54)this.constrained=false;
+  // Only spend the last bit of headroom after two seconds with no
+  // queue pressure. Different entry and recovery thresholds prevent
+  // rapid switches between two, three and four refreshes per draw.
+  const steady=this.clearSeconds>=2;
+  const high=steady ? .91 : .76, medium=steady ? .74 : .68;
+  if(this.load>high-(this.hz===15 ? .06 : 0))this.hz=15;
+  else if(this.load>medium-(this.hz<=20 ? .08 : 0))this.hz=20;
+  else if(this.load>(this.hz<=30 ? .40 : .50))this.hz=30;
+  else this.hz=60;
   const sustainable=Math.min(1,1000*dt/this.cost);
   this.rate+=Math.max(-.10,Math.min(.06,sustainable-this.rate));
  }
+ get presentationHz(){
+  if(this.clearSeconds<0||this.rate<.88)return 15;
+  return this.hz;
+ }
  seconds(wall,queued){
   const elapsed=Math.min(.2,Math.max(0,wall));
+  // Only count unsolved ticks. Waiting for a batched publication is
+  // normal. Keep the reserve briefly after recovery to avoid oscillation.
+  this.clearSeconds=queued>=3 ? -1.5 : Math.min(2,this.clearSeconds+elapsed);
   // A reply can release several slots at once. Ease back to full speed
   // over wall time so a burst of replies doesn't produce a burst of motion.
   const target=queued<=1?1:this.rate;
@@ -36,10 +45,10 @@ export class WildlifePacing {
 export class BeachPresentation {
  constructor(){this.reset();}
  reset(){this.next=0;}
- due(now,pressure,constrained=false){
-  if(!pressure){this.reset();return true;}
+ due(now,hz){
+  if(hz===60){this.reset();return true;}
   if(now+.4<this.next)return false;
-  const interval=constrained?1000/15:50;
+  const interval=1000/hz;
   this.next=this.next?this.next+(1+Math.max(0,Math.floor((now+.4-this.next)/interval)))*interval:now+interval;
   return true;
  }

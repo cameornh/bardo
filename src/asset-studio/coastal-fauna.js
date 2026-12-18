@@ -1944,6 +1944,19 @@ export class CoastalFaunaSim {
    const wildlife=physics?.islandClock?.wildlife;
    this.stimuli.wildlife=wildlife;
    const activities=wildlife?.activities(climate,wind,weather);
+   // Emergence reads the opening ledger. Hundreds of neighbours share a
+   // stock, but each meal later in the step must see the previous debit.
+   const opening=this._openingStock??=new Map();
+   for(const sectors of opening.values())sectors.clear();
+   const openingStock=(source,key)=>{
+    let sectors=opening.get(source);
+    if(!sectors)opening.set(source,sectors=new Map());
+    const cached=sectors.get(key);
+    if(cached!==undefined)return cached;
+    const amount=ecology.foodAt(source,key);
+    sectors.set(key,amount);
+    return amount;
+   };
    const guildFraction = this._guildFraction ??= new Map();
    const guildActivity = this._guildActivity ??= new Map();
    guildFraction.clear();
@@ -2057,10 +2070,10 @@ export class CoastalFaunaSim {
 
     let frac = guildFraction.get(a.guild) ?? 1.0;
     if(this.sketchWildlife&&sketchById.has(a.speciesId)&&ecology){
-     frac=clamp(((ecology.foodAt(a.guild,sk)??0)-.02)/.49,0,1);
+     frac=clamp(((openingStock(a.guild,sk)??0)-.02)/.49,0,1);
     }
     if(barrierTraits[a.speciesId] && ecology){
-     const stock=ecology.foodAt(a.guild,sk)??0;
+     const stock=openingStock(a.guild,sk)??0;
      const day=climate.dayOfYear;
      const winter=a.guild==='wilsonsPlovers'&&(day<65||day>285);
      frac=winter?0:Math.min(frac,Math.max(0,(stock-.02)/.49));
@@ -2072,7 +2085,7 @@ export class CoastalFaunaSim {
     if(a.carried&&this.handSectors)continue;
     a.emerged = rank <= frac;
     if((isResidentFish(a.guild)||isMollusk(a.guild)||a.guild==='seagrassShrimp'||a.guild==='beachHoppers'||a.guild==='ghostCrabs'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||a.guild==='moleCrabs'||a.guild==='baitfish'||ecology?.hunterBudgets?.[a.guild]||ecology?.seabirdBudgets?.[a.guild]) && ecology?.foodAt && !a.isPlaced){
-     a.emerged=a.emerged && frac>0 && ecology.foodAt(a.guild==='swimmingCrabs'?a.speciesId:a.guild,a.foodSector)>.02;
+     a.emerged=a.emerged && frac>0 && openingStock(a.guild==='swimmingCrabs'?a.speciesId:a.guild,a.foodSector)>.02;
     }
     if(a.handMemory&&dt>0)watchHandler(a,this.stimuli,seaLevel);
     if(a.releaseAlarm||a.handMemory?.watchUntil>t)a.emerged=true;

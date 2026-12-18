@@ -2,6 +2,24 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## December 18 frame pacing and Gaussian fitting
+
+The [sustained beach test](../../tests/studio-sustained-beach.html?passes=3) ran in headless Chrome on the Radeon Pro 560X with Metal. All runs used seed 2187, 200% LOD and 85% resolution (807 × 498 pixels). Each row averages 12 windows of 7.5 seconds after the usual settling time. The last two runs used separate checkouts back to back. [Measurements by view](sustained-beach-2026-12-18.json) include the middle pass with 20 rigid colliders. The p95 column averages the individual windows’ 95th percentiles. Decisions and food ran in the CPU worker with WebGPU spatial kernels and no local replay.
+
+| Run | FPS | Physics | Wildlife | Lowest physics | Mean p95 ms | Solve ms/tick | Pack ms/tick |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original, first run | 16.0 | 0.989× | 0.990× | 0.861× | 75.9 | 36.8 | 11.5 |
+| Original, repeat | 15.2 | 0.949× | 0.955× | 0.628× | 81.9 | 50.1 | 12.7 |
+| Revised | 16.4 | 0.958× | 0.952× | 0.688× | 80.2 | 49.2 | 13.0 |
+
+After one full circuit, the last eight windows averaged 15.0 FPS and 0.976× physics in the repeat baseline and 17.1 FPS and 0.996× after the change. The first wildlife window remains costly. Its p95 draw interval rose from 125.8 to 135.9 ms in that comparison. Load varied even between runs of the original, so these numbers describe this machine and session.
+
+A preliminary six-pass run at more conservative recovery thresholds stayed at 15.0 FPS with 0.962× physics, including four consecutive real-time windows that never left the lowest drawing rate. The [revised scheduler](../../src/asset-studio/playback-pacing.js) tracks unfinished ticks as well as worker cost. It allows 30 FPS at moderate load and can recover to 20 FPS after sustained pressure subsides. Three unsolved ticks reserve 1.5 seconds at 15 FPS. Solved ticks awaiting publication do not count as backlog. The ceiling remains 60 FPS. No physics or decision steps were removed.
+
+The covariance fit stops after a whole Jacobi sweep performs no rotations and uses a stable three-axis sort. A Node comparison on 4,000 seeded positive semidefinite matrices and four degenerate or near-diagonal cases gave identical binary results. The median of five runs of 80,080 fits fell from 189 to 60 ms. This measures the eigensolver alone. [Regression coverage](../../tests/studio-gaussian-budget.test.js) includes axis order, ties and handedness.
+
+The emergence pass shares food checks within each stock and feeding sector until the first animal acts. Meals still rescale every tracked cell in accounting order. Interleaving the original and revised workers over 200 identical CPU ticks reduced food queries from 835,791 to 723,170. Full tick time was within 2% and the serialized changes matched. A separate 300-tick check also gave identical changes. A larger resident layout and a split graph traversal failed to improve packing consistently and were dropped.
+
 ## December 17 sustained playback
 
 Run the [sustained beach check](../../tests/studio-sustained-beach.html?passes=6) on seed 2187 at 200% LOD and 85% resolution. Each pass visits wildlife, foredune, swale and nearshore in the same live world. Each view settles for 1.4 s and measures 7.5 s. Even passes add four five-sided pens to the worker’s animal obstacle input only. The check uses 20 fixed Rapier colliders without drawing them. It does not measure pile dynamics. The default three passes take about 107 s of playback. Six passes take about 214 s, with 180 s sampled.

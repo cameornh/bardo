@@ -298,11 +298,15 @@ export function changeFood(eco,source,key,delta,id){
   if(!dest.cells[key])track(dest,key,eco.seed,false,undefined,f);
  }
  const after=before+change;
- f.sum=0;
- for(const c of orderedCells(f)){
-  c.weight=after>0?Math.max(0,(before*c.weight+(c===target?change*PATCH_COUNT:0))/after):1;
-  f.sum+=c.weight;
+ // Keep the same summation order. No other cell reads the partial sum.
+ const cells=orderedCells(f),localChange=change*PATCH_COUNT;
+ let sum=0;
+ for(let i=0;i<cells.length;i++){
+  const c=cells[i];
+  c.weight=after>0?Math.max(0,(before*c.weight+(c===target?localChange:0))/after):1;
+  sum+=c.weight;
  }
+ f.sum=sum;
  pool[name]=reserve(source)+after;
  return change;
 }

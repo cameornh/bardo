@@ -1590,7 +1590,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  const beachPresentation=new BeachPresentation();
  let lastPulse=-1;
  function tick(now){if(disposed||stop)return;frame=requestAnimationFrame(tick);if(squidSeek||now-lastDraw<1000/60-.3)return;const decisions=physics?.islandClock?.decisions;
- if(!beachPresentation.due(now,playing&&!clock.paused&&decisions?.worker&&(decisions.pacing.busy||decisions.pacing.rate<.88),decisions?.pacing.constrained))return;
+ if(!beachPresentation.due(now,playing&&!clock.paused&&decisions?.worker?decisions.pacing.presentationHz:60))return;
  if(physics?.islandClock)physics.islandClock.surveyPaused=!playing;
  lastDraw=now;view.beachDetail?.sample(now);const dt=clock.frame(now);
  if(!clock.paused)stepEcoCycle(dt,now);

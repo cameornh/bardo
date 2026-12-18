@@ -182,6 +182,25 @@ test('state publications preserve aliasing, removals and same-size shape changes
  assert.ok(copy.s.has(old));
 });
 
+test('neighbouring fish share an opening stock check and see the next tick’s depletion',()=>{
+ const {sim,eco,bait,view,wind,physics}=fixture();
+ const other={...bait,id:sim.nextId++};
+ sim.agents=[bait,other];
+ const original=eco.foodAt;
+ let reads=0,stock=1;
+ eco.foodAt=function(source,sector){
+  if(source==='baitfish'&&sector){reads++;return stock;}
+  return original.call(this,source,sector);
+ };
+ for(const expected of [true,false,true]){
+  stock=expected?1:.02;
+  reads=0;
+  sim.step(0,view.garden.land,wind,null,eco,physics);
+  assert.equal(reads,1);
+  assert.deepEqual(sim.agents.map(a=>a.emerged),[expected,expected]);
+ }
+});
+
 test('full seeded resident population and spatial food ledger follow the local tick',async()=>{
  const {DecisionWorld}=await import('../src/asset-studio/wildlife-decisions.js');
  const land=new Wetland(2187),eco=new CoastalEcologySim(),sim=new CoastalFaunaSim();
