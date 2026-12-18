@@ -1,7 +1,10 @@
+import {eatRaidMeal,spendRaidFood} from './coastal-raid-food.js';
+
 // Energy is a fraction of an adult's reserve. Counts represent nursery cohorts
 // for broadcast spawners, individual offspring for the bird scrapes.
 const investment={nest:.059,nursery:.105,attached:.027,pelagic:.018,brooding:.044,pouch:.021,buried:.052};
 export function spendReserve(parent,amount,eco){
+ if(parent.raidFood)spendRaidFood(parent,amount,'breeding');
  parent.energy=Math.max(0,(parent.energy??1)-amount);
  if(eco?.energyFlow)eco.energyFlow.breedingCost+=amount;
 }
@@ -29,6 +32,7 @@ export function provisionChick(adult,chick,dt,eco,billOnly=false){
  if(!(cost>0))return 0;
  const delivered=Math.min(carried,cost);
  if(delivered)adult.billMeal-=delivered;
+ if(adult.raidFood)spendRaidFood(adult,cost-delivered,'shared');
  adult.satiation-=cost-delivered;
  chick.satiation+=cost/.38;
  if(eco?.energyFlow)eco.energyFlow.provisioned+=cost;
@@ -79,6 +83,7 @@ export function broodTarget(raider,ctx,limit2){
 }
 
 export function raidBrood(raider,target,ctx){
+ if(ctx.nestCare&&(raider.alive===false||raider.carried||raider.airborne||raider.releaseAlarm||raider.alertStage>=2))return false;
  if(ctx.paused||raider.isPlaced||ctx.time<(raider.digestUntil??0)||Math.hypot(raider.x-target.x,raider.z-target.z)>.26)return false;
  const egg=target.phase==='eggs',site=egg?target:target.natalSite;
  if(!site||raider.hunger<.34||(!egg&&(site.phase!=='young'||!site.children.includes(target)))||!exposed(raider,site,target,ctx))return false;
@@ -90,8 +95,11 @@ export function raidBrood(raider,target,ctx){
  else {target.alive=false;target.visibility=0;target.deathCause='predation';}
  if(eco?.energyFlow)eco.energyFlow[egg?'eggsTaken':'chicksTaken']++;
  raider.digestUntil=ctx.time+9+gain*12;
- raider.satiation=Math.min(1,raider.satiation+gain*fraction);
- raider.energy=Math.min(1,raider.energy+.35*gain*fraction);
+ if(ctx.nestCare)eatRaidMeal(raider,gain*fraction);
+ else{
+  raider.satiation=Math.min(1,raider.satiation+gain*fraction);
+  raider.energy=Math.min(1,raider.energy+.35*gain*fraction);
+ }
  raider.captures=(raider.captures??0)+1;
  raider.feedTimer=1.3;raider.state='feeding';raider.stateLabel=egg?'feeding on a nest egg':'feeding on a hatchling';
  return true;

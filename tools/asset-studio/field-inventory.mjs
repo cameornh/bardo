@@ -25,8 +25,9 @@ const habitats={
  'Dune scrub':['racerunner']
 };
 const fieldNotes={
- 'laughing-gull':'Look for a ring of dry stems around up to three speckled eggs on the sand.',
- 'royal-tern':'Incubates a single egg in a sparsely lined scrape on the beach.',
+ 'laughing-gull':'Look for up to three speckled eggs in a ring of dry stems. Parents swoop at crabs and other gulls during nest raids. Hungry gulls can also steal eggs.',
+ 'royal-tern':'Incubates one egg in a shallow scrape. Parents fly low at intruders during nest raids. Repeated disturbance can cost the clutch.',
+ 'ghost-crab':'During nest raids, hungry crabs can take exposed eggs and small downy chicks. Watch them retreat toward cover when a parent swoops.',
  sanderling:'Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale winter head and breast turn rusty in spring.',
  'wilsons-plover':'A heavy black bill and a single breast band distinguish this plover. It nests on open sand, with up to three speckled eggs among scattered bits of lining.',
  'american-oystercatcher':'Probes for shellfish and returns to a scrape on the sand to incubate up to two eggs.',

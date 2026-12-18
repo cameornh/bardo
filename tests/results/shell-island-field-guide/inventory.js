@@ -298,7 +298,7 @@ const inventory=[
   "id": "ghost-crab",
   "name": "Atlantic Ghost Crab",
   "latin": "Ocypode quadrata",
-  "note": "Terrestrial Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming."
+  "note": "During nest raids, hungry crabs can take exposed eggs and small downy chicks. Watch them retreat toward cover when a parent swoops. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming."
  },
  {
   "status": "Beach",
@@ -379,7 +379,7 @@ const inventory=[
   "id": "laughing-gull",
   "name": "Laughing Gull",
   "latin": "Leucophaeus atricilla",
-  "note": "Look for a ring of dry stems around up to three speckled eggs on the sand. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
+  "note": "Look for up to three speckled eggs in a ring of dry stems. Parents swoop at crabs and other gulls during nest raids. Hungry gulls can also steal eggs. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
  },
  {
   "status": "Beach",
@@ -388,7 +388,7 @@ const inventory=[
   "id": "royal-tern",
   "name": "Royal Tern",
   "latin": "Thalasseus maximus",
-  "note": "Incubates a single egg in a sparsely lined scrape on the beach. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
+  "note": "Incubates one egg in a shallow scrape. Parents fly low at intruders during nest raids. Repeated disturbance can cost the clutch. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
  },
  {
   "status": "Beach",

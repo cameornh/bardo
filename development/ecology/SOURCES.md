@@ -240,3 +240,8 @@ The cordgrass patches reuse the periwinkle farming study by [Silliman and Newell
 
 - The [US Fish and Wildlife Service species account](https://www.fws.gov/species/choctawhatchee-beach-mouse-peromyscus-polionotus-allophrys) gives adult proportions, coat variation and the short fur on the tail. The model uses about 83 mm from nose to rump and a tail about 55 mm long. The back and tail stripe vary with the resident.
 - The [Service photograph](https://www.fws.gov/media/choctawhatchee-beach-mouse) informed ear shape, eye placement and whiskers. The guide shows the lighter adult coat. Breathing, paw timing and tail flexion are animation choices.
+
+### Nest defense and disturbance
+
+- [Audubon Florida beach docent manual, page 8](https://fl.audubon.org/sites/default/files/audubon_beachdocentmanual_april2016.pdf#page=8) informed guarding and short defensive flights. Shell Island currently represents one parent per scrape.
+- [Florida Fish and Wildlife Conservation Commission on bird disturbance](https://myfwc.com/viewing/how/bird-disturbance/) describes the risks of repeatedly flushing nesting birds. The [model](../../src/asset-studio/coastal-nest-care.js) uses a provisional disturbance threshold and recovery rate. Neither is a measured safe disturbance limit.

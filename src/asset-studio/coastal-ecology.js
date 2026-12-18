@@ -1200,19 +1200,37 @@ export class CoastalEcologySim {
 
  // A manually jumped calendar can show a nest before the solver's first
  // laying season. Fund a single opening cohort, never refill a spent one.
+ _openClutch(parent,sector,b){
+  if(b.openingEggs||b.openingChicks||b.laid)return;
+  const mass=-changeFood(this,parent,sector,-.059*Math.max(0,this.foodAt(parent,sector)-.02)/PATCH_COUNT);
+  if(mass>0){
+   b.laid+=mass;
+   changeFood(this,parent+'.eggs',sector,mass);
+  }
+ }
+
+ recordAbandonedEggs(parent,sector,count){
+  if(!sector||!isSeabird(parent)||!(count>0))return 0;
+  const b=this.seabirdBudgets[parent],source=parent+'.eggs';
+  this._openClutch(parent,sector,b);
+  const flow=this.energyFlow;
+  flow.abandonedEggs=(flow.abandonedEggs??0)+count;
+  const amount=-changeFood(this,source,sector,-this.foodAt(source,sector)*count*.002/PATCH_COUNT);
+  if(!(amount>0))return 0;
+  b.eggLoss+=amount;
+  creditMeal(this,source,sector,amount,24,'eggLoss');
+  flow.withdrawn+=amount;
+  this._distribute(amount,null,0,sector,0,false,parent);
+  return amount;
+ }
+
  recordNestRaid(consumer,parent,egg,flux,sector,site){
   if(parent==='seabirds')parent='laughingGulls';
   if(consumer==='seabirds')consumer='laughingGulls';
   const b=this.seabirdBudgets[parent],stage=egg?'eggs':'chicks',source=parent+'.'+stage;
   if(!isSeabird(parent)||!(flux>0)||this.foodAt(consumer,sector)<=.02||
      !(consumer==='ghostCrabs'||(egg&&consumer==='laughingGulls')))return 0;
-  if(site && sector && !b.openingEggs&&!b.openingChicks&&!b.laid){
-   const mass=-changeFood(this,parent,sector,-.059*Math.max(0,this.foodAt(parent,sector)-.02)/PATCH_COUNT);
-   if(mass>0){
-    b.laid+=mass;
-    changeFood(this,parent+'.eggs',sector,mass);
-   }
-  }
+  if(site&&sector)this._openClutch(parent,sector,b);
   if(site && sector && !egg && !b.openingChicks&&!b.hatched){
    const mass=-changeFood(this,parent+'.eggs',sector,-b.eggs);
    b.hatched+=mass;
@@ -1489,6 +1507,8 @@ export class CoastalEcologySim {
    + `Phyto/Zoo ${this.resources.phytoplankton.toFixed(2)}/${this.resources.plankton.toFixed(2)} · Microbes ${this.resources.microbes.toFixed(2)} · Dissolved organics ${this.resources.dissolvedOrganics.toFixed(2)} · Protozoa ${this.resources.protozoa.toFixed(2)} · Meiofauna ${this.resources.meiofauna.toFixed(2)} · Sediment food ${this.resources.sedimentFood.toFixed(2)} · Marine DO ${Math.round(this.resources.marineOxygen*100)}%\n`
    + `Mouse seed stores ${this.seedBank.buried.toFixed(3)} · In transit ${this.seedBank.carried.toFixed(4)} · Sprouted from stores ${(100*this.duneBudgets.seeds.cache.sprouted/Math.max(1e-12,this.duneBudgets.seeds.germinated)).toFixed(1)}% of germination\n`
    + `Bed worms ${this.resources.bedWorms.toFixed(2)} · Blade algae ${this.resources.epiphytes.toFixed(2)} · Filtered/h ${((this.fluxes.filtered??0)+(this.fluxes.moles?.meals.phytoplankton??0)).toFixed(2)}\n`
-   + `Mole/Bait ${this.guilds.moleCrabs.toFixed(2)}/${this.guilds.baitfish.toFixed(2)} · Birds ${birds.toFixed(2)} · Cap ${this.energyFlow.captures} / Birth ${this.energyFlow.births}${activeTxt}\nHatched ${this.energyFlow.hatchlings} · Other deaths ${this.energyFlow.deaths} · Arrivals ${this.energyFlow.immigrants} · Departures ${this.energyFlow.emigrants}\nNest eggs laid ${this.energyFlow.nestEggs} · Taken ${this.energyFlow.eggsTaken} eggs / ${this.energyFlow.chicksTaken} chicks · Food shared ${this.energyFlow.provisioned.toFixed(2)}`;
+   + `Mole/Bait ${this.guilds.moleCrabs.toFixed(2)}/${this.guilds.baitfish.toFixed(2)} · Birds ${birds.toFixed(2)} · Cap ${this.energyFlow.captures} / Birth ${this.energyFlow.births}${activeTxt}\nHatched ${this.energyFlow.hatchlings} · Other deaths ${this.energyFlow.deaths} · Arrivals ${this.energyFlow.immigrants} · Departures ${this.energyFlow.emigrants}\nNest eggs laid ${this.energyFlow.nestEggs} · Taken ${this.energyFlow.eggsTaken} eggs / ${this.energyFlow.chicksTaken} chicks · Food shared ${this.energyFlow.provisioned.toFixed(2)}`
+   + (this.energyFlow.nestRepulses||this.energyFlow.abandonedEggs
+    ? ` · Raiders turned away ${this.energyFlow.nestRepulses??0} · Eggs abandoned ${this.energyFlow.abandonedEggs??0}` : '');
  }
 }

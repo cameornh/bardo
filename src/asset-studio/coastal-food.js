@@ -506,7 +506,7 @@ function habitatKeys(eco,sources,drivers){
  // Resolve recent observed losses first, then food gradients and older history.
  for(const source of sources){
   const f=fields[source];
-  if(f && stages.has(source))for(const k of f.keys)if((f.cells[k].meal?.paid||f.cells[k].ghostMeal?.paid||f.cells[k].gullMeal?.paid||f.cells[k].chickLoss?.paid||f.cells[k].paid||f.cells[k].hunts?.paid||f.cells[k].beetleHunts?.paid||f.cells[k].mouseHunts?.paid) && keys.size<PATCH_COUNT/2)keys.add(k);
+  if(f && stages.has(source))for(const k of f.keys)if((f.cells[k].meal?.paid||f.cells[k].ghostMeal?.paid||f.cells[k].gullMeal?.paid||f.cells[k].eggLoss?.paid||f.cells[k].chickLoss?.paid||f.cells[k].paid||f.cells[k].hunts?.paid||f.cells[k].beetleHunts?.paid||f.cells[k].mouseHunts?.paid) && keys.size<PATCH_COUNT/2)keys.add(k);
  }
  for(const source of sources){
   const f=fields[source];
@@ -622,7 +622,7 @@ const channels={racerunners:'racerunnerMeal',tigerBeetles:'tigerBeetleMeal',bait
  seagrassShrimp:'shrimpMeal',swimmingCrabs:'swimmerMeal',redDrum:'drumMeal',
  spottedSeatrout:'troutMeal',southernFlounder:'flounderMeal',surfFish:'surfMeal',
  rays:'rayMeal',coastalSharks:'sharkMeal','cownose-ray':'cownoseMeal','spanish-mackerel':'mackerelMeal','brief-squid':'squidMeal'};
-const lossChannels=['residentLoss','baitLoss','hunterLoss','bedLoss','birdLoss','chickLoss'];
+const lossChannels=['residentLoss','baitLoss','hunterLoss','bedLoss','birdLoss','eggLoss','chickLoss'];
 const localChannels=[...Object.values(channels),...lossChannels];
 export const mealChannel=guild=>channels[guild]??'meal';
 export function creditMeal(eco,source,key,amount,remaining=.25,channel='meal'){

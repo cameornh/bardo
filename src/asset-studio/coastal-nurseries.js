@@ -127,11 +127,12 @@ export function syncArchivedBroods(sim,land,colonies,id){
   }
   for(const child of site.children)child.natalSite=site;
   const proxy={land,swaleLevel:sim.swaleLevel,agents:c.residents,ecology:sim.ecology,sectorRecords:[{nurseries:[site],shark:c.shark,capacity:c.sites.length}]};
-  syncNurseries(proxy,land,()=>({...parent,pouch:null,natalSite:site,age:0,lifeStage:'juvenile',
+  syncNurseries(proxy,land,()=>({...parent,raidFood:null,pouch:null,natalSite:site,age:0,lifeStage:'juvenile',
    ...(plan.type==='nest'?{x:site.x,z:site.z,hasNest:false}:null)}));
   c.residents=proxy.agents;
   const {start,cycle,phase,hatched,remaining}=site;
   parent.pouch={start,cycle,phase,hatched,remaining};
+  if(site.exposureHours)parent.pouch.exposureHours=site.exposureHours;
   for(const child of c.residents){
    child.dependent=!!child.natalSite;
    delete child.natalSite;
@@ -201,6 +202,7 @@ export function syncNurseries(sim,land,makeYoung){
     s.children=[];
    }
    if(phase!=='inactive'&&cycle!==s.cycle){
+    if(s.exposureHours)s.exposureHours=0;
     if(s.plan.type==='brooding'||s.plan.type==='attached'||s.plan.type==='pelagic'){
      const p=s.parent;
      const attached=s.plan.type==='attached';

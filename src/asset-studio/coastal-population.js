@@ -96,10 +96,14 @@ export function rememberSector(sim, key, away=false) {
    row[24]={x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,
     releaseAlarm:releaseAlarm?{...releaseAlarm}:undefined};
   }
+  if(a.raidFood)row[25]={food:{...a.raidFood},cooldown:Math.max(0,(a.digestUntil??0)-sim.time)};
   rows.push(row);
  }
- const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>
-  [s.parent.speciesId,s.start,s.cycle,s.hatched,s.phase,s.remaining]);
+ const sites = (sim.sectorRecords.get(key).nurseries ?? []).map(s =>{
+  const row=[s.parent.speciesId,s.start,s.cycle,s.hatched,s.phase,s.remaining];
+  if(s.exposureHours)row.push(s.exposureHours);
+  return row;
+ });
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
  return {bedResidents:sim.smallBedWildlife?2:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
@@ -270,6 +274,10 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   if(id==='ghost-crab' && row[21]>elapsed/.08)restoreGhost(a,row[21]-elapsed/.08);
   if(id==='fiddler-crab' && sheltered)restoreBurrow(a);
   Object.assign(a,{energy,satiation});
+  if(row[25]){
+   a.raidFood={...row[25].food};
+   a.digestUntil=sim.time+Math.max(0,row[25].cooldown-elapsed/.08);
+  }
   a.hunger=a._calcHunger=1-(.65*energy+.35*satiation);
   if(sim.habitatTravel){
    if(saved.awaySince!=null&&cycle==null)
@@ -279,10 +287,11 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   if (cycle!=null) dependent.push({a,cycle,natalIndex,pose:sim.habitatTravel&&saved.awaySince==null&&row[24]?.x!=null});
  }
  if (elapsed<24*90) {
-  for(const [id,start,cycle,hatched,phase,remaining] of saved.sites){
+  for(const [id,start,cycle,hatched,phase,remaining,exposureHours] of saved.sites){
    const site=rec.nurseries.find(s=>s.parent.speciesId===id);
    if (!site) continue;
    Object.assign(site,{start,cycle,hatched,phase,remaining:remaining??site.plan.count});
+   if(exposureHours)site.exposureHours=exposureHours;
    for(const child of dependent){
     if(child.a.speciesId!==id || child.cycle!==cycle)continue;
     Object.assign(child.a,{natalSite:site,natalIndex:child.natalIndex});
@@ -424,8 +433,10 @@ function compact(a){
   growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours,hypoxiaHours,shortageHours}=a;
  const pouch=a.brood && {start:a.brood.start,cycle:a.brood.cycle,hatched:a.brood.hatched,
   phase:a.brood.phase,remaining:a.brood.remaining};
+ if(a.brood?.exposureHours)pouch.exposureHours=a.brood.exposureHours;
  const bird=isSeabird(a.guild)?{billMeal:a.billMeal,wingSpan:a.wingSpan,nestStart:a.nestStart,hasNest:a.hasNest,nestX:a.nestX,nestZ:a.nestZ,nestY:a.nestY,downy:a.downy}:null;
- return {...bird,...(a.handMemory?{handMemory:{...a.handMemory}}:null),...(guild==='dragonlets'?{flight:dragonletFlight(a)}:null),...(guild==='kelpFlies'||guild==='sandGnats'?{landing:flyLanding(a)}:null),...(guild==='tigerBeetles'?{escape:beetleEscape(a)}:null),...(guild==='ghostCrabs'?{hideTime:ghostHideTime(a)}:null),...(guild==='beachHoppers'?{coverTime:a.coverTime??0,burrowDepth:a.burrowDepth??0}:null),...(guild==='hermitCrabs'?{shellWait:a.shellWait??0}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
+ const raid=a.raidFood?{raidFood:{...a.raidFood},digestUntil:a.digestUntil}:null;
+ return {...bird,...raid,...(a.handMemory?{handMemory:{...a.handMemory}}:null),...(guild==='dragonlets'?{flight:dragonletFlight(a)}:null),...(guild==='kelpFlies'||guild==='sandGnats'?{landing:flyLanding(a)}:null),...(guild==='tigerBeetles'?{escape:beetleEscape(a)}:null),...(guild==='ghostCrabs'?{hideTime:ghostHideTime(a)}:null),...(guild==='beachHoppers'?{coverTime:a.coverTime??0,burrowDepth:a.burrowDepth??0}:null),...(guild==='hermitCrabs'?{shellWait:a.shellWait??0}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
   growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours,hypoxiaHours,shortageHours};
 }
 

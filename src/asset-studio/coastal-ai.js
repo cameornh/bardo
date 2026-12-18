@@ -20,6 +20,8 @@ import {moleYield} from './coastal-mole-crabs.js';
 import {isDuneHunter} from './coastal-dune-hunters.js';
 import {hopperAccessible,hopperContact,probingHopper,shelterHopper,hopperYield,strandMouths} from './coastal-hoppers.js';
 import {activeNest,broodTarget,raidBrood,spendReserve} from './coastal-reproduction.js';
+import {defendNest} from './coastal-nest-care.js';
+import {digestRaidFood,spendRaidFood} from './coastal-raid-food.js';
 import {predators as hunterProfiles,patrolDistance} from './coastal-predators.js';
 import {bedExposure,shrimpCover,swimmerExposure,availability,canHunt,dietFor,bedMeal,sanderlingDiet,patrolDiet,ambushAccess} from './coastal-diets.js';
 const lifespanDays = {
@@ -1041,11 +1043,13 @@ function stepPhysiology(a, dt, ctx, isPlaced, exposure) {
  const fromWorker=ctx.wildlife?.readReserves(a,reserveRow,rates);
  if(!fromWorker)reserveRates(reserveRow,0,rates,0);
  advanceReserves(reserveRow,rates,localReserves);
+ if(a.raidFood)digestRaidFood(a,reserveRow,localReserves);
  a.energy=localReserves[0];
  if(!reserveRow[13])a.satiation=localReserves[1];
  a.stamina=localReserves[2];
- if(!isPlaced && (a.state==='incubating'||a.state==='brood-guard') && activeNest(a.brood)){
-  const cost=Math.min(a.energy,dt*(a.state==='incubating'?.00065:.0009));
+ if(!isPlaced && (a.state==='incubating'||a.state==='brood-guard'||a.state==='nest-defense') && activeNest(a.brood)){
+  const cost=Math.min(a.energy,dt*(a.state==='nest-defense'?.003:a.state==='incubating'?.00065:.0009));
+  if(a.raidFood)spendRaidFood(a,cost,'care');
   a.energy-=cost;
   if(ctx.ecology?.energyFlow)ctx.ecology.energyFlow.careCost+=cost;
  }
@@ -2724,6 +2728,7 @@ function aiLaughingGull(a, dt, ctx, isPlaced, s) {
    a.threatX = sense.threatX;
    a.threatZ = sense.threatZ;
   }
+  if(ctx.nestCare&&!isPlaced&&defendNest(a,dt,ctx))return;
   const windEase = clamp(1 - localW.spd / 11, 0, 1);
   const meal=isPlaced?null:findMeal(a,carcasses,time,dt,a.state==='searching'&&a.fear<.22);
   const checkingSite=meal&&meal===a.mealMemory;
@@ -3010,6 +3015,7 @@ function aiRoyalTern(a, dt, ctx, isPlaced, s) {
   a.hood=clamp((Math.cos(2*Math.PI*((land.climate?.dayOfYear??155)-130)/365)+.12)*1.8,0,1);
   const sense = stimuli ? stimuli.senseThreat(a, null, seaLevel) : {threat: 0};
   if (sense.threat > 0.28) a.fear = Math.min(1, Math.max(a.fear, sense.threat));
+  if(ctx.nestCare&&!isPlaced&&defendNest(a,dt,ctx))return;
   const windEase = clamp(1 - localW.spd / 12, 0, 1);
 
   let detectedPrey = null;

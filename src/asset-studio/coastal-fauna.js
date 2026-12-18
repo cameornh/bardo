@@ -61,6 +61,7 @@ import {renderShorebird,shorebirdForms} from './shorebird-form.js';
 import {growNestling} from './shorebird-brood.js';
 import {FishNeighborhood, pitchFishLobes} from './fish-swimming.js';
 import {syncArchivedBroods,registerNursery, syncNurseries, calendarManaged, broodStage, walkChick, drawNurseries} from './coastal-nurseries.js';
+import {attendClutch} from './coastal-nest-care.js';
 import {drawBonnethead,bonnetheadPigment} from './bonnethead.js';
 import {coastalBrush,coastalCovarianceFrame} from './coastal-brush.js';
 import * as T from 'three';
@@ -729,7 +730,7 @@ export class CoastalFaunaSim {
    const bed=land.height(x,z), water=land.climate?.seaLevelOffset??0;
    const terrestrial=['nest','buried','pouch'].includes(site.plan.type);
    const y=terrestrial?bed+len*.27:Math.min(water-.015,bed+Math.max(.025,(water-bed)*.35));
-   const a=Object.assign(new Resident(),p,{id:this.nextId++,x,y,z,bedY:bed,homeX:x,homeZ:z,len,width:len*p.width/p.len,height:len*p.height/p.len,
+   const a=Object.assign(new Resident(),p,{raidFood:null,id:this.nextId++,x,y,z,bedY:bed,homeX:x,homeZ:z,len,width:len*p.width/p.len,height:len*p.height/p.len,
     wingSpan:len*(p.wingSpan||0)/p.len, brood:null,natalSite:site,hasNest:false,perch:null,alive:true,emerged:true,visibility:1,
     lifeStage:'juvenile',growth:0,sizeScale:1,rank:.04+i*.015,age:0,reproEnergy:0,airborne:false,
     roostX:x,roostZ:z,onPerch:false,tucked:false,headYaw:0,pitch:0,roll:0,speed:0,preening:false,
@@ -1912,6 +1913,9 @@ export class CoastalFaunaSim {
    const seaLevel = sea?.seaLevel ?? activeLand.climate?.seaLevelOffset ?? 0;
    advanceRemains(this,dt,elapsedHours,seaLevel);
    this.bioHours+=elapsedHours;
+   if(this.nestCare&&dt>0&&elapsedHours>0)for(const rec of this.sectorRecords.values()){
+    for(const site of rec.nurseries??[])attendClutch(site,elapsedHours,ecology);
+   }
    this.syncCalendar(activeLand);
    this.time += dt;
    const t = this.time;
@@ -2211,7 +2215,7 @@ export class CoastalFaunaSim {
     const ang = ((id * 2.39996) % (Math.PI * 2));
     const rad = Math.min(0.45, Math.max(0.08, (parent.len || 0.06) * 2.2));
     const child = Object.assign(new Resident(), parent, {
-     id,
+     id,raidFood:null,
      isPlaced: false,
      alive: true,
      visibility: 1,
@@ -2266,7 +2270,7 @@ export class CoastalFaunaSim {
     if(site.plan.type==='nest'&&(site.phase==='eggs'||site.phase==='young'))nests.push(site);
    }
    const ctx = {
-    wildlife,bedCounts,nests,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
+    wildlife,bedCounts,nests,nestCare:this.nestCare,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
     marshStand:this.marshStand,stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
     seaLevel, windSpd, windX, windZ,
     nearList,
@@ -3351,6 +3355,7 @@ export class CoastalFaunaView {
   this.sim.sketchWildlife=!!view.sketchWildlife;
   this.sim.joinAnimals=!!view.liveStudio;
   this.sim.alignNests=!!view.islandShore;
+  this.sim.nestCare=!!view.islandShore;
   this.sim.coquinaValves=!!view.islandShore;
   this.sim.shapedFish=!!view.islandShore;
   this.sim.shapedBeachBirds=!!view.islandShore;

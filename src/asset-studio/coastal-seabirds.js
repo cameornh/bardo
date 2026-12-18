@@ -173,13 +173,16 @@ function settleBrood(eco,k,h,f,food){
   b.chicksTaken+=raid(eco,row,key,share,h,fields[CHICK],CHICK,CRAB,.012*exposure,f.avianRoostBoost);
   const ready=row[EGG]*-Math.expm1(-days/plan.eggs);
   const hatched=ready*(1-.65*Math.min(1,f.overwashFlux))*provision;
+  // A witnessed loss replaces background failure, never a successful hatch.
+  const missed=ready-hatched;
+  const replaced=paidIntake(eco,fields[EGG],key,h,missed,'eggLoss');
   const demand=row[CHICK]*-Math.expm1(-days*(.002+.09*(1-provision)));
   const loss=demand-paidIntake(eco,fields[CHICK],key,h,demand,'chickLoss');
   const fledged=(row[CHICK]-loss)*-Math.expm1(-days/plan.young);
-  row[EGG]+=laid-ready;row[CHICK]+=hatched-loss-fledged;row[ADULT]+=fledged-laid;
+  row[EGG]+=laid-ready+replaced;row[CHICK]+=hatched-loss-fledged;row[ADULT]+=fledged-laid;
   b.laid+=share*laid;b.hatched+=share*hatched;b.fledged+=share*fledged;
-  b.eggLoss+=share*(ready-hatched);b.chickLoss+=share*loss;
-  const debris=ready-hatched+loss,litter=Math.min(Math.max(0,3.2-row[LITTER]),debris);
+  b.eggLoss+=share*(missed-replaced);b.chickLoss+=share*loss;
+  const debris=missed-replaced+loss,litter=Math.min(Math.max(0,3.2-row[LITTER]),debris);
   row[LITTER]+=litter;b.litter+=share*litter;b.overflow+=share*(debris-litter);
   eco.shoreBudget.mealWaste+=share*litter;
  },undefined,k==='royalTerns'?ternGrounds:null);

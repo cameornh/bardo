@@ -4,6 +4,8 @@ import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 import {lookoutSeat,mountLookout,timberWalk,stepSketch} from '../../src/asset-studio/sketch-fauna/behavior.js';
 import {sketchById} from '../../src/asset-studio/sketch-fauna/residents.js';
 import {startEscape,stepEscape} from '../../src/asset-studio/island-shore/release-response.js';
+import {registerNursery} from '../../src/asset-studio/coastal-nurseries.js';
+import {defendNest} from '../../src/asset-studio/coastal-nest-care.js';
 import {microSurvey as microLife,sampleView} from '../../src/asset-studio/coastal-microhabitat.js';
 import {CoastalEcologySim} from '../../src/asset-studio/coastal-ecology.js';
 import {advancePlankton,marineBudget} from '../../src/asset-studio/coastal-plankton.js';
@@ -200,6 +202,21 @@ export async function openField(){
     if(wader){
      stepBipedIK(a,1/60,land,0,0,0,false,false,0);
      dir.set(id==='sanderling'?.224:.455,.247,1).applyAxisAngle(new Vector3(0,1,0),-a.yaw);
+    }else if(id==='royal-tern'||id==='laughing-gull'){
+     // Catch the beginning of a defensive pass, with the scrape still in frame.
+     const rec={nurseries:[]};
+     wildlife.sectorRecords.set('gulf:0',rec);
+     Object.assign(a,{brood:null,nestX:x,nestZ:z,nestY:bed,hasNest:true,energy:.8,stamina:1,
+      y:bed+.12,carried:false,onPerch:false,fear:0,divePhase:'patrol',state:'incubating'});
+     registerNursery(rec,a,land);
+     a.brood.phase='eggs';a.brood.remaining=a.brood.plan.count;
+     const r={...animals.get('ghost-crab').a,x:x+1.6,z,y:land.height(x+1.6,z)+.05,hunger:.9,
+      emerged:true,visibility:1,alertStage:0,airborne:false,carried:false};
+     for(let i=0;i<9;i++){
+      a.phase+=6.5/60;
+      if(!defendNest(a,1/60,{land,time:i/60,seaLevel:0,ghostCrabs:[r]}))throw Error('No defensive pass for '+id);
+     }
+     dir.set(1.16,id==='royal-tern'?1.79:1.28,1);
     }else if(a.bipedRig){
      // Photograph takeoff with the same escape controller and rig as the beach.
      startEscape(a,0);
@@ -250,6 +267,7 @@ export async function openField(){
   if(id==='cownose-ray'||id==='atlantic-stingray')dir.x=1.2;
   if(['spiders','bees','sand-field-cricket'].includes(id))dir.z=-1;
   if(id==='mice')dir.set(.78,.415,-1);
+  if(id==='ghost-crab')dir.set(1,.82,.51);
   if(id==='marsh-conehead')dir.x=-.58;
   if(id==='floating-sargassum'||id==='live-sea-star')dir.y=3;
   if(id==='coquina-clam')dir.set(.22,1.93,1);
