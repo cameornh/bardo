@@ -6,8 +6,13 @@ const vec=()=>new Vector3();
 const center=vec(),radial=vec(),binormal=vec(),tangent=vec(),normal=vec(),across=vec();
 const frame=new Quaternion(),start=new Quaternion(),end=new Quaternion();
 const straw=[.63,.39,.18],blue=[.054,.32,.38],red=[.66,.14,.047];
-const rings=18,steps=6;
-export function cordSurface(display,r){
+export function cordSurface(display,r,byLength=false){
+  // A long beach line and its tightly wound turns can differ 30x in
+  // segment length. Reserve one sample per edge and distribute the rest
+  // by arc length. The original bench keeps its fixed sampling.
+  const rings=byLength?9:18;
+  const room=Math.floor((display.budget-2)/rings)-r.edges.length;
+  const spacing=Math.max(.004,r.arc.at(-1)/Math.max(1,room));
   const [position,cov0,cov1,n,t,color]=display.arrays;
   let count=0;
   function splat(p,axis,face,length,width,depth,rgb,light){
@@ -20,9 +25,10 @@ export function cordSurface(display,r){
     face.toArray(n,o);axis.toArray(t,o);
     for(let j=0;j<3;j++)color[o+j]=rgb[j]*light;
   }
-  if(r.edges.length*steps*rings+2>display.budget)throw Error('Cord exceeds display budget');
+  if(room<(byLength?1:5*r.edges.length))throw Error('Cord exceeds display budget');
   for(const [i,e] of r.edges.entries()){
     const a=r.p[i],b=r.p[i+1],length=a.distanceTo(b);
+    const steps=byLength?Math.max(1,Math.ceil(length/spacing)):6;
     start.copy(e.frame).slerp(r.edges[i-1]?.frame??e.frame,.5);
     end.copy(e.frame).slerp(r.edges[i+1]?.frame??e.frame,.5);
     for(let k=0;k<steps;k++){
@@ -34,10 +40,10 @@ export function cordSurface(display,r){
         radial.set(Math.cos(angle),Math.sin(angle),0).applyQuaternion(frame);
         binormal.set(-Math.sin(angle),Math.cos(angle),0).applyQuaternion(frame);
         const strand=j*6*Math.PI/rings,crest=.5+.5*Math.cos(strand);
-        tangent.set(0,0,1).applyQuaternion(frame).addScaledVector(binormal,.64).normalize();
+        tangent.set(0,0,1).applyQuaternion(frame).addScaledVector(binormal,byLength?.28:.64).normalize();
         normal.crossVectors(tangent,radial).multiplyScalar(.19*Math.sin(strand)).add(radial).normalize();
         center.lerpVectors(a,b,u).addScaledVector(radial,e.r*(.88+.1*crest));
-        splat(center,tangent,normal,length/steps*.59,.18*e.r,.07*e.r,tint,.65+.35*crest);
+        splat(center,tangent,normal,length/steps*.59,(byLength?.34:.18)*e.r,(byLength?.12:.07)*e.r,tint,.65+.35*crest);
       }
     }
   }

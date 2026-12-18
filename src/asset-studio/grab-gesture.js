@@ -26,7 +26,16 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
  scene.add(disk);view.handIndicator=scene;scene.visible=false;
  let hand=null,id=null,rightDown=false,pending=null,replaying=false;
  const disks=[disk],dots=[],slots=[null,null],target=new Vector3();
- let index=0,shift=false,lastX,lastY,keys;
+ let index=0,joined=false,borrowed=false,lastX,lastY,keys;
+ const separation=new Vector3();
+ function join(on){
+  joined=on;
+  if(on){
+   borrowed=!hand&&!!slots[1-index];
+   if(borrowed)focus(1-index);
+   if(hand&&slots[1-index])separation.subVectors(slots[1-index].point,hand.point);
+  }else if(borrowed){borrowed=false;focus(1-index);}
+ }
  const cursor=canvas.style.cursor,arrow=dual?doc.createElement('span'):null;
  function syncCursor(){
   if(!arrow)return;
@@ -75,14 +84,25 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
   const camera=view.camera,sim=simulation();
   scene.visible=dual?enabled():!!hand;
   scene.userData.phase=hand?.phase;
+  if(hand){
+   if(hand.direction)placeCursor(hand,camera);
+   else view.ray(hand,false).at(hand.distance,hand.point);
+   const peer=slots[1-index];
+   if(joined&&hand.phase==='held'&&peer){
+    peer.point.copy(hand.point).add(separation);
+    const parked=sim?.beachHands?.parked;
+    if(parked?.sphereGrip){
+     parked.sphereGrip.target.copy(peer.point);
+     parked.heldDeposit?.grip.target.copy(peer.point);
+     const chunk=parked.heldChunk;
+     if(chunk)chunk.target.copy(peer.point).add(chunk.offset);
+    }
+   }
+  }
   for(let i=0;i<disks.length;i++){
    const active=i===index,h=active?hand:slots[i],d=disks[i],dot=dots[i];
    d.visible=!!h;
    if(h){
-    if(active){
-     if(h.direction)placeCursor(h,camera);
-     else view.ray(h,false).at(h.distance,h.point);
-    }
     target.copy(h.point);d.position.copy(target);
     if(h.phase==='held')gripDisplayCenter(active?sim:sim?.beachHands?.parked,target,h.radius,d.position);
     d.quaternion.copy(camera.quaternion);d.scale.setScalar(h.radius);
@@ -108,7 +128,7 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
   // Only an intentional reach enters the wildlife simulation. Neither
   // idle hand markers nor ordinary editor camera motion are threats.
   view.aimedGrab=()=>hand?.phase==='aim'?{x:hand.point.x,y:hand.point.y,z:hand.point.z,radius:hand.radius}:null;
-  keys=handShift(left=>{shift=left;focus(+shift);},toggleFast);
+  keys=handShift(join,toggleFast,()=>focus(1-index));
   win.addEventListener('keydown',keys.change,true);win.addEventListener('keyup',keys.change,true);
   win.addEventListener('blur',keys.reset);
  }
@@ -124,8 +144,10 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
  const accept=e=>{
   if(hand?.phase!=='aim'||e.button!==0)return;
   stop(e);id=null;
+  if(joined&&slots[1-index])separation.subVectors(slots[1-index].point,hand.point);
   hand.phase='held';draw();
-  acquire(hand,hand.point.clone(),index);focus(+shift);
+  acquire(hand,hand.point.clone(),index);
+  if(joined&&hand&&slots[1-index])separation.subVectors(slots[1-index].point,hand.point);
  };
  function aim(e){
   if(!enabled()){clear();return;}
@@ -192,9 +214,12 @@ export function bindGrabGesture(view,{enabled,primary,canAim,simulation,radius,s
   if(!hand)return;
   keys?.use();stop(e);const px=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
   if(dual&&hand.phase==='held'&&e.altKey&&simulation()?.sphereGrip){
-   const grip=simulation().sphereGrip;
-   grip.tiltAxis??=new Vector3(1,0,0).applyQuaternion(view.camera.quaternion);
-   grip.tilt=Math.max(-1.45,Math.min(1.45,(grip.tilt??0)+px*.004));
+   const sim=simulation();
+   for(const grip of [sim.sphereGrip,joined&&sim.beachHands?.parked.sphereGrip]){
+    if(!grip)continue;
+    grip.tiltAxis??=new Vector3(1,0,0).applyQuaternion(view.camera.quaternion);
+    grip.tilt=Math.max(-1.45,Math.min(1.45,(grip.tilt??0)+px*.004));
+   }
    return;
   }
   const scale=Math.exp(Math.max(-1,Math.min(1,px*.0016)));

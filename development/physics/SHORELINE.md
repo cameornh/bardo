@@ -8,6 +8,17 @@ December 16, 2026 · [Physics backlog](BACKLOG.md) · [Research index](SOURCES.m
 
 **[Shell Island Beach](../../?scene=asset-studio&test=wetland)** starts muted at the waterline. Use **Enable studio sound** to listen for this visit. Press **Play physics**, aim at the edge of the surf and hold left click. The hand starts at 14.6 cm radius. Right click while aiming to cycle through the five radii of 80, 34.2, 14.6, 6.2 and 2.7 cm. Release left click to lift, then click again to drop. The hand reports litres and wetness. A large wet cut may exceed the new 1,650 N limit. Drop successive small wet cuts on two supported sides, bridge the gap and let waves reach the feet. **Shoreline finish** toggles the grain, stone and foam shading only.
 
+### Harvested cordage
+
+Open [Plant fibers near driftwood](../../?scene=asset-studio&test=wetland&seed=2187&transect=cordage). The transect searches existing deposits and fallen wood. Other seeds can require carrying the wood closer together.
+
+1. Grab the loose seagrass in the center of the view. Fallen palmetto fans and loose dune grass also work. Press **T** to twist the held fibers into one length of cord. Other objects in that grip drop. You start with both tips together.
+2. Move the hand close to an exposed branch. Adjust depth with the wheel. **R** lays two turns and leaves the other tip in hand. A thin limb uses less cord. Tap **Left Shift** if you need to bring the other piece closer with your free hand.
+3. Carry the tip to the second piece and press **R**. Grab the wood away from its wraps. Lift or drag until the slack runs out. A buried branch may hold fast and a sharp pull can strip the turns off.
+4. Pinch the turns themselves and press **R** to take up one more turn, or **U** to unwind that end. A loose cord can be picked back up along its length. Use a colored tip to wind it again.
+
+[Live lift and release measurements](CONSTRUCTION-TESTS.md#harvested-cordage) · [View the wrap](cord-wrap.png) · [View both pieces](cord-lift.png)
+
 ### Contact checks
 
 - The live menu has one beach. Old shoreline bookmarks keep their seed and other query parameters. Historical snapshots, saved worlds and the isolated test remain separate.
@@ -25,7 +36,7 @@ Press **Play physics** and select a gel from the transect menu. Get close and us
 
 | Transect | Where to look | What to try |
 | --- | --- | --- |
-| [Amber shell glue](../../?scene=asset-studio&test=wetland&transect=shell-glue) | Beside shell deposits | Press a dab against a loose stone and then against a second piece or driftwood. Lift one, brace the other with left Shift and pull them apart. |
+| [Amber shell glue](../../?scene=asset-studio&test=wetland&transect=shell-glue) | Beside shell deposits | Press a dab against a loose stone and then against a second piece or driftwood. Lift one, tap Left Shift to grasp the other and pull them apart. |
 | [Blue spring gel](../../?scene=asset-studio&test=wetland&transect=jelly-gel) | On the flattened bells of washed-up moon jellies and sea nettles | Drop it over firm sand. Watch it compress and rebound. |
 | [Green slick gel](../../?scene=asset-studio&test=wetland&transect=slick-film) | Near coquina or algal crust | Rub a loose stone across it and compare the slide to an untreated piece. The film wears off over seven dry seconds or faster in water. |
 
@@ -35,7 +46,7 @@ Press **Play physics** and select a gel from the transect menu. Get close and us
 
 Shell glue curves around a valve and green slick gel spreads beside rock or algae. The initial strandline includes flattened jellyfish from earlier tides. Look for four pale rings on a moon jelly. During play, a stranded moon jelly or sea nettle can refloat until it dries out. Once the ecology simulation retires it, the spent bell can leave a new patch of blue spring gel on gently sloping ground. The residue adds no extra food. The solver skips overlapping deposits and limits new ones to three per 18 m tile. Seaweed alone produces no blue gel.
 
-Use the smallest grip on one edge and lift slowly to peel up the rest. A sharp tug can snap a strand. For a steadier test, brace the far end with one hand, hold **Left Shift** to use the other and pull. A broad grip can take the whole mat. Amber draws into a long thread and relaxes slowly. Blue recoils more quickly. Green film parts after a short pull.
+Use the smallest grip on one edge and lift slowly to peel up the rest. A sharp tug can snap a strand. For a steadier test, brace the far end with one hand, tap **Left Shift** to use the other and pull. A broad grip can take the whole mat. Amber draws into a long thread and relaxes slowly. Blue recoils more quickly. Green film parts after a short pull.
 
 The [two-hand replay](../../tests/studio-gel-preview.html?test=wetland) moves one grip about 1.4 cm per water tick and leaves the other in place. The measurements below are for the three sampled deposits. Each has its own footprint and thickness. The first tear also depends on speed, direction and how much of the mat the hand encloses.
 
@@ -75,7 +86,7 @@ The [emission model](../../src/asset-studio/fire-spectrum.js) estimates gas temp
 
 ### Breakable stones
 
-Open the [Coquina shelf](../../?scene=asset-studio&test=wetland&transect=coquina) and press **Play physics**. Drop a loose block hard onto the ledge or strike two stones together. Use small grips at opposite ends of a cobble and hold left Shift to pull with the other hand. Each hand retains a piece. The rooted shelf can lose wedges from its exposed edges.
+Open the [Coquina shelf](../../?scene=asset-studio&test=wetland&transect=coquina) and press **Play physics**. Drop a loose block hard onto the ledge or strike two stones together. Use small grips at opposite ends of a cobble and tap Left Shift to pull with the other hand. Each hand retains a piece. The rooted shelf can lose wedges from its exposed edges.
 
 Press a dark or quartz pebble against a rock and drag it to draw. The [reference at 4:11](https://www.youtube.com/watch?v=pRxf0iEnzio&t=251s) shows the thin marks. In the simulation, a fast scrape or hard strike just above dry grass or stranded wrack can kindle a small fire. Try the same gesture in the wash. Underwater contact and coquina against coquina produce no sparks.
 
@@ -94,7 +105,7 @@ The [waterline replay](../../tests/studio-shore-timing.html?test=wetland) ran wi
 
 Use **Play** and the **Transect view** menu. While aiming with left click held, right-click to cycle down to a small grip. Release left to take hold, move or scroll to pull and click again to drop.
 
-The right hand is active by default. Hold **left Shift** for the left hand. The other target stays fixed in the world, even when the camera turns. Each tiny white point marks a hand target. The larger disks retain their depth and resistance feedback. Empty hands follow the camera near the bottom corners. Double-tap **left Shift** to toggle 8× travel on or off. A click, drag or wheel adjustment while switching hands cancels the tap sequence. When you return to a held grip the in-scene pointer resumes at that hand, including after a camera move.
+The right hand is active by default. Tap **Left Shift** to switch hands. The other target stays fixed in the world, even when the camera turns. Hold **Left Shift** while moving or scrolling to translate both grips by the same distance. Releasing the key keeps the same hand selected. Alt/Option + wheel while holding Left Shift tilts both grips. Each tiny white point marks a hand target. The larger disks retain their depth and resistance feedback. Empty hands follow the camera near the bottom corners. Double-tap **left Shift** to toggle 8× travel on or off. A click, drag or wheel adjustment while switching hands cancels the tap sequence. When you return to a held grip the in-scene pointer resumes at that hand, including after a camera move.
 
 **Alt/Option + wheel** tilts the whole active grip about its center. The plain wheel changes reach. Gripping timber keeps the axis across the log. Other loads turn about the camera’s horizontal axis at the start of the tilt. An angular spring turns rigid objects and a dug handful, while loose grains, droplets and the held points on deformable objects move with the grip. Pinning both ends of a log constrains it to the line between the hands. Move one hand to change that line or pull the ends apart.
 

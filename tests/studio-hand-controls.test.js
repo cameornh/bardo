@@ -139,3 +139,43 @@ test('the two water scoops rotate independently across a focus change',()=>{
  assert.ok(a.distanceTo(v(.1).applyQuaternion(q))<1e-9);
  assert.ok(b.distanceTo(v(.1).applyQuaternion(q.clone().invert()))<1e-9);
 });
+
+test('left Shift taps select the opposite grip and a hold translates both with fixed world separation',async()=>{
+ const {bindGrabGesture}=await import('../src/asset-studio/grab-gesture.js');
+ const {Ray}=await import('three');
+ const host=()=>{
+  const listeners={};
+  return {addEventListener(type,fn){(listeners[type]??=[]).push(fn);},
+   emit(type,data){for(const fn of listeners[type]??[])fn({type,preventDefault(){},stopImmediatePropagation(){},...data});}};
+ };
+ const win=host(),canvas=Object.assign(host(),{ownerDocument:{defaultView:win,createElement:()=>({style:{},setAttribute(){}})},
+  parentElement:{append(){}},style:{},clientWidth:800,clientHeight:500,focus(){},setPointerCapture(){}});
+ const camera=new PerspectiveCamera(55,1.6,.04,500);
+ const view={camera,canvas,pick:()=>null,ray:e=>new Ray(camera.position,new Vector3(e.clientX/500-.8,0,-1).normalize())};
+ const sim={paintedHinges:{}},hands=new BeachHands(sim);
+ let fast=false;
+ const ui=bindGrabGesture(view,{dual:true,enabled:()=>true,primary:()=>true,simulation:()=>sim,radius:()=>.1,
+  select:i=>hands.select(i),toggleFast:()=>{fast=!fast;},acquire:(_,p)=>{sim.sphereGrip={target:p};}});
+ function grab(x){
+  const e={clientX:x,clientY:200,pointerId:1,isPrimary:true,button:0};
+  canvas.emit('pointerdown',e);win.emit('pointerup',e);
+ }
+ const shift=(type,t)=>win.emit(type,{timeStamp:t,code:'ShiftLeft'});
+ const tap=t=>{shift('keydown',t);shift('keyup',t+70);};
+ grab(180);const right=sim.sphereGrip;
+ tap(0);assert.equal(ui.index,1);grab(565);const left=sim.sphereGrip;
+ const start=right.target.clone(),offset=start.clone().sub(left.target);
+ shift('keydown',400);
+ canvas.emit('pointermove',{clientX:635,clientY:220});ui.draw();
+ const dot=()=>view.handIndicator.children[1].position;
+ assert.ok(right.target.distanceTo(start)>.08);
+ assert.ok(right.target.clone().sub(dot()).distanceTo(offset)<1e-8);
+ canvas.emit('wheel',{deltaY:150,deltaMode:0});
+ assert.ok(right.target.clone().sub(dot()).distanceTo(offset)<1e-8);
+ shift('keyup',520);assert.equal(ui.index,1);
+ const parked=right.target.clone();camera.position.y+=1;ui.draw();
+ assert.ok(right.target.equals(parked));
+ tap(800);assert.equal(ui.index,0);assert.ok(!fast);
+ tap(1000);assert.equal(ui.index,1);assert.ok(fast);
+ shift('keydown',1800);shift('keyup',2650);assert.equal(ui.index,1);
+});

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {handShift} from '../src/asset-studio/island-shore/hand-controls.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {CordBench,cordStock,cordHz} from '../src/experiments/construction/cord.js';
 import {threadCord} from '../src/experiments/construction/threading.js';
@@ -103,12 +104,25 @@ function onTable(e,h){
 // jumps to the other hand's position. Scroll only changes vertical reach.
 let rebase=true;
 function select(hand){if(active!==hand){active=hand;rebase=true;}}
-window.addEventListener('keydown',e=>{if(e.code==='ShiftLeft')select(1);});
-window.addEventListener('keyup',e=>{if(e.code==='ShiftLeft')select(0);});
-window.addEventListener('blur',()=>select(0));
+let joined=false,borrowed=false;
+const shift=handShift(on=>{
+  joined=on;
+  if(on)borrowed=!bench.hands[active]&&!!bench.hands[1-active];
+  if(borrowed)select(1-active);
+  if(!on)borrowed=false;
+},()=>{},()=>select(1-active));
+window.addEventListener('keydown',shift.change);
+window.addEventListener('keyup',shift.change);
+window.addEventListener('blur',shift.reset);
+function moveHand(p){
+  const other=bench.hands[1-active];
+  if(joined&&other)other.goal.add(p.clone().sub(bench.hands[active].goal));
+  bench.move(active,p);
+}
 controls.addEventListener('change',()=>{rebase=true;});
 canvas.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;
+  shift.use();
   takeOver();
   if(bench.hands[active]){bench.release(active);return;}
   const g=bench.pick(ray(e),Math.max(.012,camera.position.distanceTo(controls.target)*4/canvas.clientHeight));
@@ -120,13 +134,15 @@ canvas.addEventListener('pointermove',e=>{
   const p=onTable(e,g.goal.y);
   if(!p)return;
   if(rebase){offset[active].subVectors(g.goal,p);rebase=false;}
-  bench.move(active,p.add(offset[active]));
+  if(e.movementX||e.movementY)shift.use();
+  moveHand(p.add(offset[active]));
 });
 canvas.addEventListener('wheel',e=>{
   const g=bench.hands[active];
   if(!g||replay)return;
   e.stopImmediatePropagation();e.preventDefault();
-  g.goal.y=T.MathUtils.clamp(g.goal.y-e.deltaY*(e.deltaMode ? .018 : .00075),.011,.95);
+  shift.use();
+  moveHand(g.goal.clone().setY(T.MathUtils.clamp(g.goal.y-e.deltaY*(e.deltaMode ? .018 : .00075),.011,.95)));
   rebase=true;
 },{capture:true,passive:false});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());

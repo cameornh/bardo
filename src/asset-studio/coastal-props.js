@@ -14,7 +14,8 @@ import {pixelScale,reduceProps} from './gaussian-budget.js';
 import {SettledEdits} from './settled-edits.js';
 import {sandGrip,sandSupport} from './sand-support.js';
 import {entrain} from './coastal-bubbles.js';
-import {FAUNA_SECTOR_M,reserve,relocateWrack} from './coastal-food.js';
+import {fibreStock} from './island-shore/cordage.js';
+import {FAUNA_SECTOR_M,PATCH_COUNT,reserve,relocateWrack,changeFood} from './coastal-food.js';
 import {CoastalGroundContact} from './coastal-ground-contact.js';
 import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL, benthicWave} from './coastal-benthos.js';
 import {posedLobe,overlapsLobe,woodClearance} from './island-shore/prop-contact.js';
@@ -1429,6 +1430,7 @@ function wrackSector(x,z,bay){
 // stock. Groups are visual samples of the pool, never additional biomass.
 const massPerUnit=19/(1-reserve('wrack'));
 export function wrackSize(group,ecology,manual=group?.manual){
+ if(group?.harvested)return 0;
  if(!manual&&!originPresent(group,ecology))return 0;
  if(!group?.wrackSector||!ecology)return 1;
  const floor=reserve('wrack');
@@ -2098,7 +2100,48 @@ export class CoastalPropsView {
   this._lastSandVersion = 0;
  }
 
+ // Survey only extant plant fragments and wood. Do not insert demo props.
+ fibreView(land,origin){
+  const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
+  const wood=[],leaves=[];
+  for(let j=tz-2;j<=tz+2;j++)for(let i=tx-2;i<=tx+2;i++){
+   const key=i+','+j;
+   const tile=this.tiles.get(key)??(this.cuts.has(key)?this._loadTile(key,land,this.view.sand):
+    coastalPropsForTile(land,i,j,this.crownsForTile,this.view.spectralOptics,true,this.view.sketchWildlife));
+   for(const g of tile.groups){
+    const it=tile.items[g.itemIndices[0]];
+    if(!it||it.y<(this.view.sea?.seaLevel??0)+.06)continue;
+    if(g.timber)wood.push(it);
+    else if(fibreStock(it.materialId)&&wrackSize(g,this.ecology)>.78){
+     const e=tile.ellipsoids[g.indices[Math.floor(g.indices.length/2)]];
+     leaves.push({x:e.cx,y:e.cy+(g.shift??0),z:e.cz,m:g.mass*wrackSize(g,this.ecology)**3});
+    }
+   }
+  }
+  let best,score=Infinity;
+  for(const leaf of leaves){
+   let a=Infinity,b=Infinity;
+   for(const it of wood){
+    const d=Math.hypot(leaf.x-it.x,leaf.z-it.z);
+    if(d<a){b=a;a=d;}else if(d<b)b=d;
+   }
+   // Avoid aiming through a driftwood crown or a buried strand.
+   if(leaf.y<land.height(leaf.x,leaf.z)-.01)continue;
+   const cost=.35*a+Math.min(24,b)-24*leaf.m+Math.max(0,.66-a)*6;
+   if(cost<score){score=cost;best=leaf;}
+  }
+  if(!best)return;
+  const {x,y,z}=best;
+  const nearest=wood.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));
+  const a=nearest[0],b=nearest[1];
+  if(!a||!b)return {position:[x+1,y+1.6,z+1],target:[x,y,z]};
+  // Look across the pair so a second branch is visible to either side.
+  const yaw=Math.atan2(a.z-b.z,a.x-b.x);
+  const d=Math.min(4.8,Math.max(1.45,Math.hypot(x-b.x,z-b.z)*1.38));
+  return {position:[x-d*Math.sin(yaw)*.68,y+d*1.18,z+d*Math.cos(yaw)*.68],target:[x,y,z]};
+ }
  strandView(land,origin,kind){
+  if(kind==='cordage')return this.fibreView(land,origin);
   const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
   const rock=kind==='coquina',wood=kind==='timber',gel=gels[kind];
   let best,matNormal,score=-Infinity;
@@ -2474,13 +2517,29 @@ export class CoastalPropsView {
   travelBedGroups(tile,key,land,seconds,this.settledEdits,sandTerrain);
  }
 
+ consumeFibre(st,size){
+  const key=st.key.split(':')[0],g=st.g;
+  if(g.harvested)return;
+  if(g.wrackSector&&this.ecology){
+   this.view.garden?.fauna?.sim?.beforeWorldEdit?.('wrack harvest');
+   // Local deposits are measured per sector. changeFood debits the
+   // regional mean and redistributes that debit to the source sector.
+   changeFood(this.ecology,'wrack',st.parcel?.sector??g.wrackSector,-g.mass*size**3/(massPerUnit*PATCH_COUNT));
+  }
+  const edits=this.cuts.get(key)??[];
+  edits.push({harvest:g.id});this.cuts.set(key,edits);
+  g.harvested=true;g.manual=null;
+  this.dynamicGroups.delete(st.key);this.settledEdits.delete(st.key);
+  this.signature=undefined;
+ }
  _loadTile(key,land,sandTerrain){
   let tile = this.tiles.get(key);
   if (!tile) {
    const [x,z]=key.split(',').map(Number);
    tile = coastalPropsForTile(land, x, z,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore,this.view?.sketchWildlife);
    for(const cut of this.cuts.get(key)??[]){
-    if(cut.shell)appendShell(tile,land.depositionHabitat??land,cut.shell,appendProp);
+    if(cut.harvest!=null)tile.groups[cut.harvest].harvested=true;
+    else if(cut.shell)appendShell(tile,land.depositionHabitat??land,cut.shell,appendProp);
     else if(cut.jelly)appendGelDeposit(tile,land.depositionHabitat??land,cut.jelly);
     else (cut.rock?replayFracture:applyCut)(tile,cut);
    }
@@ -2494,7 +2553,7 @@ export class CoastalPropsView {
      const st = this._activateGroup(key, tile, g);
      this._applyGroupTransform(st);
      st.sleeping = st.wood||!!this.view.sea?.stones?.body(g) || !(sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x + st.dx, g.z + st.dz)) > 0.010);
-    } else if (!g.fixed && originPresent(g,this.ecology) && !g.timber && !this.view.sea?.stones?.body(g) && sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x,g.z))>.010) {
+    } else if (!g.harvested && !g.fixed && originPresent(g,this.ecology) && !g.timber && !this.view.sea?.stones?.body(g) && sandTerrain?.version > 0 && Math.abs(sandTerrain.offset(g.x,g.z))>.010) {
      const st = this._activateGroup(key, tile, g);
      st.sleeping = false;
     }
@@ -2773,7 +2832,9 @@ export class CoastalPropsView {
      st.vx -= hx * 2.2 * dt;
      st.vz -= hz * 2.2 * dt;
     }
-    const rotBlend = Math.min(1, dt * 10);
+    // A lifted end pivots on the remaining contact. Forcing the branch
+    // flat every tick otherwise pins long, forked pieces to the beach.
+    const rotBlend = Math.min(1, dt * 10)*Math.max(0,1-2*(st.lifting??0));
     st.pitch += (targetPitch - st.pitch) * rotBlend;
     st.roll += (targetRoll - st.roll) * rotBlend;
     st.vPitch *= Math.exp(-12 * dt);
@@ -2791,6 +2852,10 @@ export class CoastalPropsView {
    if(st.wood&&st.supported){
     st.dy-=woodClearance(st,(x,z)=>solidBed(sandTerrain,x,z,hAt(x,z)));
     this._applyGroupTransform(st);
+   }
+   if(st.windings||st.lifting){
+    const drag=Math.exp(-3.5*dt);
+    st.vPitch*=drag;st.vRoll*=drag;st.lifting=0;
    }
    if(st.wood&&st.sleeping)sim?.shore?.strandBed?.index(st.key,st.tile,g);
    if(st.supported)this._placeWrack(st,land);
@@ -2946,7 +3011,7 @@ export class CoastalPropsView {
    let activated=false;
    for (const [key, tile] of this.tiles.entries()) {
     for (const g of tile.groups || []) {
-     if ((g.fixed&&!g.manual)||!originPresent(g,this.ecology)) continue;
+     if (g.harvested||(g.fixed&&!g.manual)||!originPresent(g,this.ecology)) continue;
      const current=g.manual;
      if(current?.held||water?.stones?.body(g))continue;
      if(g.timber){
@@ -3016,7 +3081,7 @@ export class CoastalPropsView {
    if(Math.hypot(edit.x-ex,edit.z-ez)<PROP_MAX_DIST+tilePad)displaced.add(id.split(':')[0]);
   }
   for(const st of this.dynamicGroups.values()){
-   if(!st.sleeping)displaced.add(st.key.split(':')[0]);
+   if(!st.sleeping||st.windings)displaced.add(st.key.split(':')[0]);
   }
   const includeTile=(x,z)=>{
     const key=x+','+z;
@@ -3082,7 +3147,7 @@ export class CoastalPropsView {
     }
    }
    for (const e of tile.ellipsoids) {
-    if(e.anchor?.origin&&!originPresent(e.anchor,this.ecology))continue;
+    if(e.anchor?.harvested||e.anchor?.origin&&!originPresent(e.anchor,this.ecology))continue;
     const body=e.movingPart&&water?.stones?.body(e.movingPart.load.group);
     const dx=e.cx+(body?.dx??0)-ex,dy=(body&&!body.held?(body.floor??e.cy)+body.lift:e.cy)-ey,dz=e.cz+(body?.dz??0)-ez;
     const motionPad=e.movingPart?MAX_SWASH_TRAVEL:0;
@@ -3115,7 +3180,7 @@ export class CoastalPropsView {
     else rows.push(range>e.maxRange?{...e,maxRange:range}:e);
    }
    for (const it of tile.items) {
-    if(!originPresent(it.anchor,this.ecology))continue;
+    if(it.anchor?.harvested||!originPresent(it.anchor,this.ecology))continue;
     const body=it.load&&water?.stones?.body(it.load.group);
     if(Math.hypot(it.x+(body?.dx??0)-ex,it.z+(body?.dz??0)-ez)<=55+(it.load?MAX_SWASH_TRAVEL:0))items.push(it);
    }

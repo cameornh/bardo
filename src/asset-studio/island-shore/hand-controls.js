@@ -1,7 +1,8 @@
 import {Quaternion,Vector3} from 'three';
 
-// A held Shift is momentary. Only a short, unused tap can start a double tap.
-export function handShift(focus,toggleFast){
+// Join immediately for motion. Only a short, unused release changes selection.
+// Both taps of a travel shortcut toggle, restoring the original selection.
+export function handShift(join,toggleFast,toggle=()=>{}){
  let down=false,used=false,start=0,last=-Infinity;
  return {
   change(e){
@@ -10,18 +11,19 @@ export function handShift(focus,toggleFast){
     if(down||e.ctrlKey||e.metaKey||e.target?.isContentEditable||
        /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName))return;
     down=true;start=e.timeStamp;used=!!e.altKey;
-    focus(true);
+    join(true);
    }else if(down){
     down=false;
-    focus(false);
+    join(false);
     const tap=!used&&e.timeStamp-start<=240;
     const double=tap&&start-last<=320;
     last=tap&&!double?e.timeStamp:-Infinity;
+    if(tap)toggle();
     if(double)toggleFast();
    }
   },
   use(){used=true;last=-Infinity;},
-  reset(){down=false;last=-Infinity;focus(false);}
+  reset(){down=false;last=-Infinity;join(false);}
  };
 }
 

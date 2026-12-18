@@ -710,7 +710,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     vp=tubeWormView(land,view.garden.ecology,views.nearshore.target,view.sand,view.activePhysics?.sandTerrain);
     if(!vp)return notice('No feeding spionid worms found on this stretch.');
    }
-   if(view.islandShore&&views&&(gels[key]||['timber','wrack-mat','coquina'].includes(key))){
+   if(view.islandShore&&views&&(gels[key]||['cordage','timber','wrack-mat','coquina'].includes(key))){
     vp=view.garden.props.strandView(land,views.beach.target,key);
     if(!vp)return notice('No exposed site nearby.');
    }
@@ -802,7 +802,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(mode==='asset')$('stamp-count').textContent=currentPart().stamps.length+' / '+LIMITS.stamps+' stamps on this part';
  view.paintView.select(selectedPart,mode==='asset'&&tool==='detail'&&!physics?markBrush.selected:null);
  $('hint').textContent=view.firstPerson?`WASD: walk · Shift: fast travel · ${document.pointerLockElement===view.canvas?'mouse: look':'right-drag to look'} · Space: jump / float · ${live?'hold left: aim · release: grab · click: drop':'click: tool'} · wheel: held distance · Esc: orbit`:(gesture[tool]||'')+' · right drag: orbit · Shift + right drag: pan · wheel: zoom · WASD/QE: move (Shift: fast travel) · F: '+(mode==='asset'?'frame asset':'frame placements');
- if(liveBeach)$('hint').textContent=$('hint').textContent.replace('Shift: fast travel','Double-tap left Shift to toggle fast travel')+' · Hold left Shift for the other hand · Alt/Option + wheel tilts the hand';
+ if(liveBeach)$('hint').textContent=$('hint').textContent.replace('Shift: fast travel','Double-tap left Shift to toggle fast travel')+' · Tap left Shift to switch hands · Hold to move both · Alt/Option + wheel tilts the hand · T twist held plant fibres · R wind tip · U unwind';
  if(physics||view.firstPerson){ghost.visible=false;view.gizmo.detach();return;}view.attach(selectedInstance,selectedPart,mode==='asset'?$('tool').value:worldTool);}
  function refresh(surfaceOnly=false){hover.invalidate();const active=new Set(mode==='asset'?[selectedAsset]:library.world.instances.map(i=>i.assetId));for(const [key,g]of view.cache)if(!active.has(key.split(':')[0])){g.dispose();view.cache.delete(key);view.surfaces.delete(key);}view.rebuild(library,mode,selectedAsset);
  $('optic-mode').closest('label').hidden=!view.opticalParts.length;
@@ -1218,13 +1218,14 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   view.gizmo.enabled=orbit&&owner==='tool'&&!!view.gizmo.object;
   if(owner==='tool'&&!view.gizmo.enabled)mouse.captureToolDrag(e.pointerId);
  },true);
+ function dropSelection(){
+  const hands=physics?.beachHands;
+  if(physics){dropBodies(physics);releaseChunk(physics);}
+  physics?.shore?.releaseAnimals();view.garden?.props?.endGrab?.();view.garden?.fauna?.endGrab?.();
+  sea.release();hands?.syncAnimals();
+ }
  function dropSphere(all=true){
   const hands=physics?.beachHands;
-  function dropSelection(){
-   if(physics){dropBodies(physics);releaseChunk(physics);}
-   physics?.shore?.releaseAnimals();view.garden?.props?.endGrab?.();view.garden?.fauna?.endGrab?.();
-   sea.release();hands?.syncAnimals();
-  }
   if(all)handUI?.reset();else handUI?.clear();
   if(gripCursor||hands&&physics.sphereGrip)dropSelection();
   if(all&&hands?.parked.sphereGrip){
@@ -1294,6 +1295,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     physics.beachHands??=new BeachHands(physics,view.garden,sea);
     physics.beachHands.select(handUI.index);
    }
+   if(aimPoint&&physics.shore?.cordage?.pinch(point,radius)){
+    notice('Holding cord · R winds a tip or takes up slack · U frees a wrap');return;
+   }
    let grabbed=(aimPoint?physicalGrip:grabBodies)(physics,point,radius,hit);
    if(view.garden?.props?.beginGrab?.(point,radius,hit.propGroup))grabbed++;
    if(view.garden?.fauna?.beginGrab?.(point,radius,hit.animal))grabbed++;
@@ -1357,6 +1361,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     gesture.contactSize=Math.min(radius,Math.cbrt(gesture.mass/soundMat.density));
     sound.report(handlingSound('pickup',point,gesture.material,gesture.contactSize,gesture.mass));
    }
+   if(physics.shore?.cordage?.stock().length)notice('Plant fibres in hand · T to twist cord');
    if(!grabbed){dropSphere(false);notice('No movable material in this sphere. Try a different spot or radius.');}
   };
   if(physics){if(!playing){playing=true;$('play').textContent='Pause physics';}run();}
@@ -1421,6 +1426,15 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(forceDrag){if(forceDrag.hinge&&physics)forceDrag.hinge.until=physics.time+(e.type==='pointerup'?Math.max(0,Math.min(5,Number($('force-duration').value)||0)):0);if(physics&&e.type==='pointerup'&&(!forceDrag.hinge||forceDrag.throughBlade))physics.addPulse(physics.drag?.key??forceDrag.key,forceDrag.localPoint,forceDrag.force,Number($('force-duration').value)||0,forceDrag.loose);physics?.clearDrag();view.showForce(null,null);forceDrag=null;view.controls.enabled=!walk.enabled;}if(!stroke)return;stroke=false;guide=null;lastStroke=null;view.controls.enabled=!walk.enabled;if(strokeEdited){pump();changed(false);}strokeEdited=false;};window.addEventListener('pointerup',endStroke);window.addEventListener('pointercancel',endStroke);canvas.addEventListener('lostpointercapture',endStroke);window.addEventListener('blur',endStroke);canvas.addEventListener('pointerleave',()=>{if(!stroke){view.showBrush(null,1);ghost.visible=false;}});
  const moveKeys=new Set(),flyCodes=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE',...(liveBeach?[]:['ShiftLeft','ShiftRight'])]);
  window.addEventListener('keydown',e=>{
+  if(liveBeach&&mode==='world'&&!clock.paused&&['KeyT','KeyR','KeyU'].includes(e.code)&&
+    !e.ctrlKey&&!e.metaKey&&!e.altKey&&!/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)&&!e.target?.isContentEditable){
+   if(e.repeat)return;
+   const line=physics?.shore?.cordage;
+   if(!line||!gripCursor||gripCursor.phase!=='held')return notice('Grab plant fibres or a cord tip first.');
+   const msg=e.code==='KeyT'?line.twist(dropSelection):e.code==='KeyU'?line.undo():line.wind();
+   if(physics.sphereGrip?.cord?.release)dropSphere(false);
+   notice(msg);return;
+  }
   if(e.code==='KeyP'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)&&!e.target?.isContentEditable){
    if(!e.repeat)pauseButton.click();
    return;
