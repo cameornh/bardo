@@ -52,19 +52,23 @@ export function conditionLiquid(s,pa){
 // Expel only the volatile component. The departing mass carries its own
 // sensible heat as well as the latent heat consumed on the plateau.
 export function ventLiquid(s,cell){
+ // An earlier parcel in this heat step may already have raised the pressure.
+ if(s.pocket&&s.pressurePa!==s.pocket.pressure)conditionLiquid(s,s.pocket.pressure);
  const m=s.material,wet=m.waterContent>.5;
  const mass=activeMass(s),liquidH=m.heatCapacity*s.boilK+m.latentHeat;
  const latent=wet?WATER_LATENT:vaporHeat(m);
- const kg=Math.min(mass,wet?s.bulkWater:mass,mass*Math.max(0,s.h-liquidH)/latent);
+ let kg=Math.min(mass,wet?s.bulkWater:mass,mass*Math.max(0,s.h-liquidH)/latent);
+ if(kg>0&&s.pocket)kg=s.pocket.flash(s,kg,latent);
  if(!(kg>0))return 0;
  const water=wet?kg:Math.min(s.bulkWater,kg*s.bulkWater/mass);
- cell.water+=water;cell.vapour+=kg-water;
+ if(!s.pocket){cell.water+=water;cell.vapour+=kg-water;}
  s.bulkWater=Math.max(0,s.bulkWater-water);
  s.lost=Math.min(1,s.lost+kg/s.mass);
  const surplus=Math.max(0,mass*(s.h-liquidH)-kg*latent);
  if(mass-kg<=1e-9){s.h=liquidH;cell.heat+=surplus;}
  else s.h=liquidH+surplus/(mass-kg);
- conditionLiquid(s,s.pressurePa);
+ if(s.pocket)s.pocket.receive(water,kg-water,8.314*latent/((m.vaporEntropy??88)*m.boilingPoint),s.t);
+ conditionLiquid(s,s.pocket?.pressure??s.pressurePa);
  return kg;
 }
 export const poreMass=s=>Math.max(.000001,s.area*.008*s.material.porosity*1000);
@@ -83,7 +87,8 @@ export function react(s,air,cell,dt,windSpeed,fire){
   if(s.sparkJ){heat(s,s.sparkJ);s.sparkJ=0;}
  }
  // A submerged surface exchanges with the contacting liquid through the graph.
- if(!s.submerged&&!s.immersed){
+ if(s.pocket)s.pocket.evaporate(s,dt);
+ else if(!s.submerged&&!s.immersed){
  const absolute=Math.min(1600,s.t),room=Math.min(1600,gas.temperature);
  const exposed=s.area*(s.treatment?2:1);
  const conv=(8+2*Math.sqrt(windSpeed))*exposed;

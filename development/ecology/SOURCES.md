@@ -266,3 +266,7 @@ The three-, four- and five-hour turns for terns, gulls and oystercatchers are tu
 - [Florida Keys National Marine Sanctuary, final environmental impact statement, volume 1](https://nmsfloridakeys.blob.core.windows.net/floridakeys-prod/media/blueprint/2024-feis-vol-1.pdf#page=131) · Invertebrates living in sponge canals.
 - [University of Miami, internal morphology and infauna of loggerhead sponges](https://scholarship.miami.edu/esploro/outputs/graduate/Characterizing-Internal-Morphology-and-Infauna-of/991032024720202976) · Internal variation motivates checking canal dimensions.
 - [Grass shrimp refuge experiments](https://doi.org/10.1016/S0022-0981(03)00122-9) · Predator-dependent refuge effectiveness. The simulation's strike geometry and dimensions are approximations.
+
+## Salmon crown coral
+
+The [World Register of Marine Species overview of octocorals](https://www.marinespecies.org/octocorallia/index.php) inspired the branching support and eight tentacles per polyp. The salmon crown, its flammable resin, the blue flame and the stranded bundles are fictional.

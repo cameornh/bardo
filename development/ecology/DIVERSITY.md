@@ -11,7 +11,7 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | Vertebrates | 50–70 | 60 | 20 | 40 |
 | Total | 245–335 | 290 | 100 | 190 |
 
-Count a shared model once, even when it represents a guild. Exclude the eight imagined residents, six finds, microscopic effects and life stages. Track fungi separately. Nine [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins and Florida sea cucumbers. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+Count a shared model once, even when it represents a guild. Exclude the nine imagined residents, six finds, microscopic effects and life stages. Track fungi separately. Nine [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins and Florida sea cucumbers. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
 
 ## Order of work
 

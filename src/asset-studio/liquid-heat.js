@@ -5,6 +5,8 @@ import {wrackSize} from './coastal-props.js';
 import {nearbyFuel} from './lightning-heat.js';
 import {activeMass,conditionLiquid,surfaceState,phaseState,heat} from './material-reactions.js';
 import {localPressure,waterSaturationK} from './boiling.js';
+import {coralFuel,coralFinish} from './island-shore/crown-coral.js';
+import {VesselPressure} from './vessel-pressure.js';
 import {gels} from './island-shore/gels.js';
 
 const sphere=4*Math.PI/3;
@@ -28,7 +30,10 @@ export function steep(fibre,bath,dt){
  const f=fibre.treatment??={bleach:0,binder:0,flake:0,bond:0};
  f.bleach+=(1-f.bleach)*(-Math.expm1(-.065*rate*dt));
  const solid=Math.max(0,activeMass(bath)-bath.bulkWater);
- const uptake=Math.min(solid*(bath.material.binder??0),Math.max(0,.08*fibre.mass-f.binder));
+ const affinity=bath.material.binder??0;
+ // Pigment loss needs a near-boiling gel. Adhesion depends on the dry solids separately.
+ if(affinity&&bath.t>bath.boilK-1.5)f.white=1-(1-(f.white??0))*Math.exp(-.14*rate*dt);
+ const uptake=Math.min(solid*affinity,Math.max(0,.09*affinity*fibre.mass-f.binder));
  const kg=uptake*(-Math.expm1(-.12*rate*dt));
  if(kg>0){
   bath.lost+=kg/bath.mass;
@@ -82,7 +87,7 @@ function touches(sim,f,bath){
 export class LiquidHeat{
  constructor(){
   this.drops=new WeakMap();this.sections=new Map();this.serial=0;
-  this.crust=new Set();
+  this.crust=new Set();this.pressureSolver=new VesselPressure();this.exhaustKg=0;
   this.time=0;this.emissions=[];this.wind={speed:0,heading:0};this.vaporizedKg=0;
  }
  pressure(sim,s){
@@ -94,7 +99,7 @@ export class LiquidHeat{
   return localPressure(pa,y,head,s.deposit?s.material.density:1025,Math.abs(sim.world.gravity?.y??9.81),air.temperature);
  }
  condition(sim,s){
-  conditionLiquid(s,this.pressure(sim,s));
+  conditionLiquid(s,s.pocket?.pressure??this.pressure(sim,s));
   return s;
  }
  support(sim,x,z,from,to){
@@ -168,6 +173,10 @@ export class LiquidHeat{
  }
  target(sim,hit){
   const g=hit.propGroup,shore=sim.shore;
+  if(g?.coral&&shore?.props&&sim.materialWorld.lightning){
+   for(const [key,tile] of shore.props.tiles)if(tile.groups[g.id]===g)
+    return sim.materialWorld.fire.admit(coralFuel(sim,key,tile,g.itemIndices[0]));
+  }
   if(g?.grain?.gel&&shore?.stones){
    const b=shore.stones.track(g);
    if(b.floor==null)b.floor=g.baseH;
@@ -222,7 +231,8 @@ export class LiquidHeat{
   this.vessels=byBody;this.wind=sim.wind;
   for(const s of this.crust)if(!s.deposit.h||s.bulkWater>1e-9)this.crust.delete(s);
   while(this.emissions.length&&this.emissions[0].time<=this.time-1)this.emissions.shift();
-  const baths=[],fibres=[];
+  const baths=nodes.filter(liquid),fibres=[];
+  this.pressureSolver.connect(sim,this,baths);
   for(const s of nodes){
    if(s.wrack){s.immersed=false;fibres.push(s);}
    if(!liquid(s)){
@@ -236,7 +246,6 @@ export class LiquidHeat{
     const seaK=273.15+(sim.shore?.land?.climate?.waterTempC??sim.materialWorld.air.temperature-273.15);
     heat(s,(seaK-s.t)*cap*(-Math.expm1(-dt*800*s.area/cap)));
    }
-   baths.push(s);
    if((s.drop||s.gelBody||s.deposit)&&byBody.size){
     const r=s.radius+.005;
     sim.world.collidersWithAabbIntersectingAabb(s.position,new Vector3(r,r,r),c=>{
@@ -272,12 +281,13 @@ export class LiquidHeat{
   }
  }
  finish(sim,s,kg,dt){
+  if(s.coral)coralFinish(sim,s,dt);
   if(s.wrack){
    setCoating(s,dt);
    const {key,index}=s.wrack,g=sim.shore?.props?.tiles.get(key)?.items[index]?.anchor;
    if(g&&s.treatment){
     g.treatment=s.treatment;
-    const shade=Math.round(20*g.treatment.bleach*(.5+.4*g.treatment.flake));
+    const shade=Math.round(32*(g.treatment.white??0)+20*g.treatment.bleach*(.5+.4*g.treatment.flake));
     if(g.shade!==shade){g.shade=shade;sim.shore.props.signature=undefined;}
    }
   }
@@ -285,7 +295,7 @@ export class LiquidHeat{
   if(s.deposit&&s.residue)this.crust.add(s);
   s.rate=kg/dt;
   this.vaporizedKg+=kg;
-  if(s.rate>1e-8&&this.emissions.length<128){
+  if(!s.pocket&&s.rate>1e-8&&this.emissions.length<128){
    const height=s.gelBody?s.gelBody.thickness*.5:s.deposit?0:s.radius*.8;
    this.emissions.push({time:this.time,position:s.position.clone(),y:s.position.y+height,
     rate:s.rate,radius:s.radius,wet:s.material.waterContent>.5});

@@ -69,7 +69,7 @@ export async function openField(){
   if(!animals.has(id)||animals.get(id).a.len<a.len)animals.set(id,{a});
  }
  const sites=new Map();
- const subjects=['live-sea-star','seagrass-bed','shoal-grass','manatee-grass','sea-whip','sea-sponge','pen-shell','live-sand-dollar','benthic-algae','algal-crust','pore-sponge','sea-star','sargassum-wrack','ribbed-valve','pen-nacre','shell-calc','sand-dollar'];
+ const subjects=['crown-coral','live-sea-star','seagrass-bed','shoal-grass','manatee-grass','sea-whip','sea-sponge','pen-shell','live-sand-dollar','benthic-algae','algal-crust','pore-sponge','sea-star','sargassum-wrack','ribbed-valve','pen-nacre','shell-calc','sand-dollar'];
  const seen=new Set();
  for(let i=0;i<90&&sites.size<subjects.length;i++)for(const d of [-44,-21,-60,6,14,245,270]){
   const [x,z]=worldAtShore(land,d,(i%2?-i:i)*REED_TILE*.5);
@@ -278,9 +278,14 @@ export async function openField(){
    }
    const size=r*({"epiphytes":.093,"spionid":.84,"live-sand-dollar":1.16,"benthic-algae":1.42,"pore-sponge":1.5,"pen-shell":1.35,"sea-sponge":1.5,"sea-whip":1.63,"sea-star":.47,"sand-dollar":1.16,"shell-calc":1.16,"seagrass-bed":.45,"shoal-grass":.45,"manatee-grass":.44}[id]??1);
    box.setFromCenterAndSize(new Vector3(x,y,z),new Vector3(size*2,size*1.5,size*1.6));
+   if(id==='crown-coral'){
+    const {x,y,z,h,viewAngle:a}=sites.get(id).anchor.coral.colony;
+    box.setFromCenterAndSize(new Vector3(x,y+.51*h,z),new Vector3(h*1.3,h*1.12,h*.46));
+    dir.set(Math.cos(a),.17,Math.sin(a));
+   }
    if(id==='sea-whip')box.translate(new Vector3(0,.06,0));
    if(id==='benthic-algae')box.translate(new Vector3(0,.04,0));
-   dir.y=["epiphytes","sea-whip","seagrass-bed","shoal-grass","manatee-grass","benthic-algae"].includes(id)?.33:1.5;
+   if(id!=='crown-coral')dir.y=["epiphytes","sea-whip","seagrass-bed","shoal-grass","manatee-grass","benthic-algae"].includes(id)?.33:1.5;
   }
   if(box.isEmpty())throw Error('No geometry for '+id);
   if(['sea-nettle','moon-jelly'].includes(id))dir.y=.72;
@@ -339,6 +344,7 @@ export async function openField(){
   }
   if(fishProfiles[id])view.headlampIntensity=id==='southern-flounder'?1.24:1.13;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
+  if(id==='crown-coral')view.headlampIntensity=.72;
   if(id==='sea-sponge')view.headlampIntensity=.85;
   if(id==='pore-sponge')view.headlampIntensity=.49;
   if(id==='sand-dollar')view.headlampIntensity=1.35;

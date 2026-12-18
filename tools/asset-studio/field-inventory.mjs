@@ -1,7 +1,7 @@
 import {marshPlants} from '../../src/asset-studio/salt-marsh.js';
 import {profile} from '../../src/asset-studio/shelter-traits.js';
 import {readFileSync} from 'node:fs';
-import {smallBed} from '../../src/asset-studio/coastal-bed-stocks.js';
+import {smallBed,crownCoral} from '../../src/asset-studio/coastal-bed-stocks.js';
 import {sketches} from '../../src/asset-studio/sketch-fauna/residents.js';
 import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 // The two main rosters come from production. The additional lists cover
@@ -49,6 +49,7 @@ for(const s of REGIONAL_FAUNA){
  add('Beach','Animals',place,s.id,s.commonName,s.scientific,
   s.id==='baitfish'?'Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy.':fieldNotes[s.id]??s.group);
 }
+add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined species',crownCoral.note);
 for(const s of sketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
 function group(status,kind,place,rows){
  for(const row of rows)add(status,kind,place,...row);

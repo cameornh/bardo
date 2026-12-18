@@ -1,4 +1,5 @@
 import {TimberJoins,timberSurfaceGLSL} from './island-shore/timber-surface.js';
+import {coralSite,growCrown,withdrawn} from './island-shore/crown-coral.js';
 import {spongeFrame,spongeGLSL} from './sponge-surface.js';
 import {trackRoof} from './shelter-geometry.js';
 import {hollowSponges} from './refuge-interiors.js';
@@ -1426,8 +1427,21 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
   const shell=oldShell(land,x0,z0,REED_TILE,randomSequence(tileHash(tx,tz,land.seed^0x7cae421)));
   if(shell)appendShell(tile,land,shell,appendProp);
  }
+ if(liveShore&&sketchWildlife&&(hasNearshore||hasBeach)){
+  for(const lamp of [false,true]){
+   if(lamp?!hasBeach:!hasNearshore)continue;
+   const random=coralRandom(land,tx,tz,lamp);
+   const site=coralSite(land,x0,z0,REED_TILE,random,lamp);
+   if(!site)continue;
+   tileBudget=ellipsoids.length+512;
+   growCrown(site,random,beginGroup,push3DSegment,pushItem,ellipsoids);
+   activeGroup=null;
+  }
+ }
  return tile;
 }
+
+const coralRandom=(land,tx,tz,lamp)=>randomSequence(tileHash(tx,tz,land.seed^(lamp?0x2741de:0xc09a1)));
 
 function finishProps(land,sea,liveShore,ellipsoids,groups,items){
  // Record the bed plane in each resting object's own axes. Picking a log up
@@ -1805,7 +1819,9 @@ function uploadPropRows(mesh, rows) {
   nAttr.setXYZ(idx, e.nx, e.ny, e.nz);
   const film=e.anchor?.treatment;
   const fade=film?.bleach?film.bleach*(.5+.4*film.flake):0;
-  colAttr.setXYZW(idx, e.r+fade*(.64-e.r), e.g+fade*(.53-e.g), e.b+fade*(.24-e.b), e.sponge?-9-e.sponge:e.dollar?-e.dollar:e.coquina?-7-e.coquina:e.jellyRing?3.75:e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
+  const white=film?.white??0;
+  const char=e.anchor?.coral?.char??0,albedo=char?1-.058*char:1;
+  colAttr.setXYZW(idx, (e.r*albedo+fade*(.64-e.r))*(1-white)+.92*white, (e.g*albedo+fade*(.53-e.g))*(1-white)+.895*white, (e.b*albedo+fade*(.24-e.b))*(1-white)+.81*white, e.sponge?-9-e.sponge:e.dollar?-e.dollar:e.coquina?-7-e.coquina:e.jellyRing?3.75:e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
   ecoAttr.setXY(idx, e.ecoKind ?? 0,e.scratch!=null?-2-e.scratch:e.shoreStone?-1:0);
  }
  if (rows.length > 0) {
@@ -2261,6 +2277,22 @@ export class CoastalPropsView {
   return {target:[x,y+.01,z],position:[x+2.1*INLAND_DIR_X+.7*ALONG_DIR_X,y+.53,z+2.1*INLAND_DIR_Z+.7*ALONG_DIR_Z]};
  }
 
+ coralView(land,origin,lamp){
+  const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
+  const bed=land.depositionHabitat??land;
+  for(let ring=0;ring<=15;ring++)for(let dx=-ring;dx<=ring;dx++)for(let dz=-ring;dz<=ring;dz++){
+   if(Math.max(Math.abs(dx),Math.abs(dz))!==ring)continue;
+   const i=tx+dx,j=tz+dz;
+   if(!coralSite(bed,i*REED_TILE,j*REED_TILE,REED_TILE,coralRandom(bed,i,j,lamp),lamp))continue;
+   const tile=this._loadTile(i+','+j,land,this.view?.activePhysics?.sandTerrain);
+   const g=tile.groups.find(g=>g.coral?.lamp===lamp&&(lamp||g.coral.attached));
+   if(!g)continue;
+   const {x,y,z,h,viewAngle:a}=g.coral.colony;
+   const cx=x+(g.manual?.dx??0),cy=y+(g.manual?.dy??0)+.5*h,cz=z+(g.manual?.dz??0);
+   const range=h*(lamp?2.6:1.45);
+   return {target:[cx,cy+(lamp?.28:0)*h,cz],position:[cx+range*Math.cos(a),cy+(lamp?.95:.24)*h,cz+range*Math.sin(a)]};
+  }
+ }
  habitatView(land, origin, key){
   const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
   const bleached=key==='sand-dollar',dollar=bleached||key==='live-sand-dollar';
@@ -2480,6 +2512,11 @@ export class CoastalPropsView {
   if(this.view?.islandShore&&tile.items[g.itemIndices[0]]?.materialId==='driftwood')st.wood=true;
   const settled = this.settledEdits.get(key);
   if (settled) {
+   if(g.coral){
+    Object.assign(g.coral,{attached:!!settled.attached,shed:settled.shed,char:settled.char,loss:settled.loss});
+    g.fixed=g.coral.attached;
+    if(!g.fixed)for(const i of g.indices)tile.ellipsoids[i].benthic=null;
+   }
    st.parcel=settled.parcel;
    st.onSand=settled.onSand;st.embedded=settled.embedded;
    if(st.onSand&&g.grain)st.swashHeld={travel:0,dx:0,dy:0,dz:0};
@@ -2708,7 +2745,7 @@ export class CoastalPropsView {
    // The broad bound includes tall branches. Test the actual lobes so
    // picking a nearby shell doesn't uproot the entire meadow.
    if(liveShore&&!g.fixed){
-    if(!g.indices.some(i=>overlapsLobe(displayedLobe(tile.ellipsoids[i],lobe,size),point,radius)))continue;
+    if(!g.indices.some(i=>!withdrawn(tile.ellipsoids[i])&&overlapsLobe(displayedLobe(tile.ellipsoids[i],lobe,size),point,radius)))continue;
    }else if(g.fixed && g!==target){
     if(g===target?.substrate&&radius<g.r*.4)continue;
     if(g.substrate?.manual?.held&&!current){
@@ -2718,11 +2755,13 @@ export class CoastalPropsView {
     }
     if(!g.indices.some(i=>{
      const e=tile.ellipsoids[i];
+     if(withdrawn(e))return false;
      return Math.hypot(e.cx-point.x,e.cy+(g.shift??0)-point.y,e.cz-point.z)<=radius+Math.max(Math.hypot(e.ax,e.ay,e.az),Math.hypot(e.bx,e.by,e.bz),Math.hypot(e.nx,e.ny,e.nz));
     }))continue;
    }else if(g!==target&&Math.hypot(center.x+(p?.dx??0)-point.x,center.y+(p?.dy??0)-point.y,
      center.z+(p?.dz??0)-point.z)>radius+g.r*size)continue;
    const st=this._activateGroup(key,tile,g);st.sleeping=false;st.held=true;st.onSand=false;
+   if(g.coral&&!g.coral.shed){g.coral.retract=3;this.signature=undefined;}
    if(liveShore&&g.shift){st.dy+=g.shift;center.y+=g.shift;g.shift=0;this._applyGroupTransform(st);}
    if(p){
     st.swashHeld={...p};delete st.swashReleaseTime;
@@ -2763,6 +2802,7 @@ export class CoastalPropsView {
    const {st,size}=item;
    if(detachPoint(item))continue;
    st.held=false;st.sleeping=false;
+   if(st.g.coral?.attached){st.locked=false;st.sleeping=true;continue;}
    if(st.wood){
     st.embedded=!!st.locked;st.locked=false;
     if(st.embedded){st.sleeping=true;this._savePose(st);continue;}
@@ -2791,13 +2831,18 @@ export class CoastalPropsView {
  _savePose(st){
   this.settledEdits.set(st.key,{dx:st.dx,dy:st.dy,dz:st.dz,pitch:st.pitch,roll:st.roll,yaw:st.yaw,
    onSand:st.onSand,embedded:st.embedded,depositOrigin:st.depositOrigin,depositAtRelease:st.depositAtRelease,parcel:st.parcel,
+   ...(st.g.coral?{coral:true,attached:st.g.coral.attached,shed:st.g.coral.shed,char:st.g.coral.char,loss:st.g.coral.loss}:{}),
    wrack:!!st.g.wrackSector,x:st.g.x+st.dx,z:st.g.z+st.dz});
  }
  stepDynamic(dt, land, sandTerrain = null) {
   let anyMoved = false;
   const eStep = 0.24;
   for (const st of this.dynamicGroups.values()) {
-   if (st.held || (st.sleeping&&!st.onSand)) continue;
+   if(!st.held&&st.g.coral?.retract>0){
+    st.g.coral.retract-=dt;
+    if(st.g.coral.retract<=0)this.signature=undefined;
+   }
+   if (st.held || st.g.coral?.attached || (st.sleeping&&!st.onSand)) continue;
    // Once a stone rolls off a built support, bedload owns its new
    // contact. Rechecking the abandoned seat would teleport it back.
    if(st.sleeping&&st.g.grain?.stone&&this.view.sea?.stones?.distance(st.g))continue;
@@ -3241,7 +3286,7 @@ export class CoastalPropsView {
     }
    }
    for (const e of tile.ellipsoids) {
-    if(e.wallOnly)continue;
+    if(e.wallOnly||e.polyp&&withdrawn(e))continue;
     if(e.anchor?.origin&&!originPresent(e.anchor,this.ecology))continue;
     const body=e.movingPart&&water?.stones?.body(e.movingPart.load.group);
     const dx=e.cx+(body?.dx??0)-ex,dy=(body&&!body.held?(body.floor??e.cy)+body.lift:e.cy)-ey,dz=e.cz+(body?.dz??0)-ez;
@@ -3317,7 +3362,9 @@ export class CoastalPropsView {
     const it=tile.items[g.itemIndices[0]]??(liveShore&&g.grain?.stone?stoneLabel(g.grain):null);
     if(!it||liveShore&&!wrackSize(g,this.ecology))continue;
     for(const i of g.indices){
-     const source=tile.ellipsoids[i],e=liveShore?displayedLobe(source,lobe):posedLobe(source,g.shift??0,lobe),y=e.cy;
+     const source=tile.ellipsoids[i];
+     if(source.polyp&&withdrawn(source))continue;
+     const e=liveShore?displayedLobe(source,lobe):posedLobe(source,g.shift??0,lobe),y=e.cy;
      hit.set(e.cx,y,e.cz);
      if(hit.distanceToSquared(ray.origin)>(Math.abs(e.maxRange)+2)**2||ray.distanceSqToPoint(hit)>e.boundR**2)continue;
      transform.set(e.ax,e.bx,e.nx,e.cx,e.ay,e.by,e.ny,y,e.az,e.bz,e.nz,e.cz,0,0,0,1);

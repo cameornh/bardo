@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import {Vector3} from 'three';
 import {loadPhysics,StudioPhysics} from '../src/asset-studio/physics.js';
 import {installCoastalMaterials} from '../src/asset-studio/coastal-flora.js';
-import {seedLibrary} from '../src/asset-studio/model.js';
+import {seedLibrary,stamp,transform} from '../src/asset-studio/model.js';
 import {MaterialWorld} from '../src/asset-studio/material-world.js';
 import {LooseMatter} from '../src/asset-studio/loose-matter.js';
 import {MaterialBed,BED_CELL} from '../src/asset-studio/material-bed.js';
 import {FireDynamics} from '../src/asset-studio/fire-dynamics.js';
 import {LiquidHeat,setCoating} from '../src/asset-studio/liquid-heat.js';
 import {gels} from '../src/asset-studio/island-shore/gels.js';
+import {discharge} from '../src/asset-studio/vessel-pressure.js';
 import {ATM,waterSaturationK,boilingPoint,localPressure} from '../src/asset-studio/boiling.js';
 import {surfaceState,activeMass,heat,conditionLiquid,ventLiquid,exchangePair,react} from '../src/asset-studio/material-reactions.js';
 
@@ -164,6 +165,7 @@ test('hot bath, finite binder uptake, air drying and rewetting have distinct eff
   }
   if(!hot){assert.equal(f.treatment,undefined);return;}
   assert.ok(f.treatment.bleach>.8);
+  if(id)assert.ok(f.treatment.white>.95);else assert.equal(f.treatment.white,undefined);
   close(f.treatment.bond,0);
   close(activeMass(b)-b.bulkWater+f.treatment.binder,.35*(1-m.waterContent));
   w.liquids.connect(sim,[f],new Map(),link,dt);
@@ -178,7 +180,9 @@ test('hot bath, finite binder uptake, air drying and rewetting have distinct eff
  }
  soak('slick-film',false);
  close(soak(null,true),0);
- assert.ok(soak('slick-film',true)>.48);
+ assert.ok(soak('shell-glue',true)>.48);
+ assert.ok(soak('slick-film',true)<.1);
+ assert.ok(soak('wrack-gel',true)<.2);
 });
 test('a dropped water parcel settles in a physical vessel, then boils on the contacted floor',async t=>{
  const {sim,w,box,bottom}=await vessel();
@@ -255,4 +259,118 @@ test('tearing a treated leaf splits the deposited polymer, water and heat betwee
  assert.notEqual(g.treatment,child.treatment);
  other.submerged=true;setCoating(other,10);
  close(child.treatment.bond,0);close(g.treatment.bond,.5);
+});
+
+async function pressureTest(t,gap=0,slide=false){
+ const {sim,w,box,d,tick,bottom}=await vessel();
+ for(const site of bottom)site.material={...site.material,waterAffinity:0};
+ t.after(()=>sim.world.free());
+ const half=slide?.0799:.1;
+ box('cover','stone',0,(slide?.474:.512)+gap+.007,0,[half,.007,half]);
+ const cover=sim.bodies.get('cover').body;
+ sim.world.step();
+ const s=w.liquids.drop(sim,d);
+ heat(s,s.mass*water.heatCapacity*86);
+ tick();
+ function step(n){
+  for(let i=0;i<n;i++){
+   const dt=1/120;
+   w.liquids.pressureSolver.advance(sim,w.liquids,dt);
+   sim.world.timestep=dt;sim.world.step();sim.time+=dt;w.step(sim,dt);
+  }
+ }
+ return {sim,w,s,cover,step};
+}
+test('trapped vapour raises the plateau and a free cover lifts and vents',async t=>{
+ const {sim,w,s,cover,step}=await pressureTest(t);
+ const p=s.pocket;
+ assert.ok(p&&p.pressure>ATM+5000&&p.steam>0&&s.boilK>374);
+ assert.equal(p.g.leak,0);
+ close(p.steam+s.mass,4*Math.PI*.02**3*1000/3,1e-8);
+ assert.equal(w.liquids.emissions.length,0);
+ cover.setBodyType(sim.R.RigidBodyType.Dynamic,true);
+ step(10);
+ assert.ok(cover.translation().y>.54);
+ assert.ok(!s.pocket&&w.liquids.exhaustKg>0);
+});
+test('a thin peripheral opening relieves pressure at the seam',async t=>{
+ const {w,s,step}=await pressureTest(t,.0004);
+ const p=s.pocket;
+ close(p.g.leak,4*.16*.0004,1e-7);
+ const initial=p.pressure;
+ step(8);
+ assert.ok(p.pressure<initial&&w.liquids.exhaustKg>0);
+ close(w.liquids.emissions[0].position.y,.5122,.00005);
+});
+test('a guided face moves against gravity and expands the chamber',async t=>{
+ const {sim,s,cover,step}=await pressureTest(t,0,true);
+ const p=s.pocket,V=p.V,y=cover.translation().y;
+ cover.setBodyType(sim.R.RigidBodyType.Dynamic,true);
+ const zero={x:0,y:0,z:0},j=sim.R.JointData.prismatic({x:0,y:y-.4,z:0},zero,{x:0,y:1,z:0});
+ const joint=sim.world.createImpulseJoint(j,sim.bodies.get('bottom').body,cover,true);
+ joint.setLimits(0,.026);
+ step(4);
+ assert.ok(cover.translation().y>y+.002&&p.V>V);
+ close(cover.translation().x,0,.0001);
+ assert.ok(p.g.leak>0);
+});
+test('a hollow sculpt splits at weak bonds under internal load while a strong copy holds',async t=>{
+ for(const weak of [false,true]){
+  const l=seedLibrary(),asset=l.assets[0],p=asset.parts[0];
+  p.physics={fixed:true};
+  const stone=l.materials.find(m=>m.id==='stone');
+  Object.assign(stone,{tensileStrength:weak?1200:1e8,fractureDelay:.01});
+  p.stamps=[stamp('box','add',[0,0,0],[.22,.22,.22],'stone',0),
+   stamp('box','subtract',[0,0,0],[.098,.098,.098],'stone',0)];
+  l.world.groundMaterialId='stone';l.world.wind={speed:0,heading:0};
+  l.world.instances=[{id:'case',assetId:asset.id,transform:{...transform(),position:[0,1,0]}}];
+  const sim=await StudioPhysics.create(l,'world','starter',0);
+  t.after(()=>sim.world.free());
+  const w=sim.materialWorld;
+  w.liquids=new LiquidHeat();
+  sim.matter.addPackets(sim,'batch',water,[{position:new Vector3(0,1,0),radius:.022,volume:.000044}]);
+  for(let i=0;i<16;i++)sim.step();
+  const s=w.loose.get('batch/water');
+  heat(s,s.mass*water.heatCapacity*107);
+  for(let i=0;i<15;i++)sim.step();
+  assert.ok(s.pocket?.pressure>ATM);
+  for(let i=0;i<40;i++)sim.step();
+  assert.equal(sim.structures[0].brokenBonds>0,weak);
+  if(weak)assert.ok(w.liquids.exhaustKg>0);
+ }
+});
+
+test('two parcels share one headspace and a small central vent has a finite flow area',async t=>{
+ const {sim,w,box,d,tick}=await vessel();
+ t.after(()=>sim.world.free());
+ for(const sign of [-1,1])box('panel'+sign,'stone',0,.519,.0505*sign,[.1,.007,.0495]);
+ sim.world.step();
+ const second={...d,x:.04};
+ sim.pondSea.drops.push(second);
+ const s=w.liquids.drop(sim,d),cold=w.liquids.drop(sim,second);
+ heat(s,86*s.mass*water.heatCapacity);tick();
+ assert.ok(s.pocket&&s.pocket===cold.pocket);
+ close(s.pocket.g.leak,.002*.16,1e-7);
+ assert.equal(w.liquids.pressureSolver.pockets.size,1);
+});
+
+test('condensation on cooler walls returns latent heat without venting through a closed lid',async t=>{
+ const {s,step,w}=await pressureTest(t);
+ const p=s.pocket,steam=p.steam,air=p.air;
+ const surfaces=[...new Set(p.g.faces.flatMap(f=>f.record.field.sites))];
+ const wet=()=>surfaces.reduce((m,s)=>m+s.water,0);
+ const prior=wet();
+ step(10);
+ assert.ok(steam>p.steam);
+ close(wet()-prior,steam-p.steam,1e-9);
+ close(p.air,air);
+ assert.equal(w.liquids.exhaustKg,0);
+});
+
+test('vent flow scales with opening area and saturates at the sonic limit',()=>{
+ const flow=(a,p)=>discharge(a,240000,p,390,461.5);
+ assert.equal(flow(.0001,240000),0);
+ assert.ok(flow(.0001,205000)>0&&flow(.0001,205000)<flow(.0001,101325));
+ close(flow(.0001,101325),flow(.0001,5000));
+ close(flow(.0002,101325),2*flow(.0001,101325));
 });

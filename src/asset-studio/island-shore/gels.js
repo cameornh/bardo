@@ -7,14 +7,14 @@ import {orientation} from './held-pose.js';
 // strain, damping ratio, peel and rupture strains, and creep per second.
 export const gels={
  'shell-glue':{label:'Amber shell glue',tint:[.56,.285,.11],density:1.12,viscosity:5.5,rebound:.065,friction:.91,strength:340,
-  waterContent:.74,boilingPoint:375.1,binder:.31,heatDamage:.012,
+  waterContent:.74,boilingPoint:375.1,binder:.88,heatDamage:.012,
   cohesion:{elastic:86,damping:.91,peel:1.08,rupture:4.9,creep:1.55}},
  // Retain the original material key for saved items and transect links.
  'wrack-gel':{label:'Blue spring gel',tint:[.115,.265,.37],density:1.07,viscosity:.65,rebound:.89,friction:.46,
   waterContent:.95,boilingPoint:373.75,binder:.08,heatDamage:.087,
   cohesion:{elastic:174,damping:.28,peel:.49,rupture:2.6,creep:.025}},
  'slick-film':{label:'Green slick gel',tint:[.163,.31,.106],density:1.035,viscosity:1.7,rebound:.04,friction:.036,
-  waterContent:.90,boilingPoint:374.2,binder:.88,heatDamage:.004,
+  waterContent:.90,boilingPoint:374.2,binder:.035,heatDamage:.004,
   cohesion:{elastic:57,damping:.68,peel:.36,rupture:1.04,creep:.75}}
 };
 

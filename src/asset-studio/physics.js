@@ -261,6 +261,8 @@ export class StudioPhysics {
   this.airflow=windAt(this.windSettings,this.time,0,0,this.gust??={});
   this.stand?.step(dt);
   if(this.structures.length)beforeFractureStep(this);
+  const liquids=this.materialWorld?.liquids;
+  liquids?.pressureSolver.advance(this,liquids,dt);
   const pool=!this.sea&&(this.pondDensity||this.matter.beds.size)?(x,z)=>this.matter.liquidColumn(this,x,z):null;
   const bodyAir=this._bodyAir??={speed:0,heading:0,turbulence:0};
   const bodyGust=this.bodyGust??={};

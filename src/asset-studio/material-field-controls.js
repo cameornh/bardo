@@ -55,7 +55,7 @@ export function bindFieldTools($,api){
    if(hit?.reedSite){const state=sim.stand?.activate(hit.reedSite);if(state&&action!=='probe')state.fieldActive=true;}
    s=world.target(sim,hit);
   }
-  if(bulkAction&&!s?.zone&&!s?.group&&!s?.deposit&&!s?.gelBody&&!s?.drop&&!s?.wrack){api.notice('Choose a sculpt, detached parcel or puddle.');return;}
+  if(bulkAction&&!s?.zone&&!s?.group&&!s?.deposit&&!s?.gelBody&&!s?.drop&&!s?.wrack&&!s?.coral){api.notice('Choose a sculpt, detached parcel or puddle.');return;}
   if(!world.apply(s,action,power))api.notice('Select a placed part or point at a material surface.');
  };
  function showStrength(){
@@ -75,8 +75,9 @@ export function bindFieldTools($,api){
   const c=w.air.at(s.position,false),air=w.air.read(c),percent=v=>(v*100).toFixed(1)+'%';
   $('field-readout').textContent=[
    s.material.name+' · '+(s.t-273.15).toFixed(1)+' °C · '+s.volts.toFixed(2)+' V · '+s.watts.toFixed(2)+' W',
+   ...(s.pocket?[`Gas space ${(1000*s.pocket.V).toFixed(3)} L · ${((s.pocket.pressure-s.pocket.ambient)/1000).toFixed(2)} kPa gauge · ${(s.pocket.g.leak*1e6).toFixed(2)} mm² opening`]:[]),
    ...(s.boilK?[(s.residue?'Dry residue':'Boils at '+(s.boilK-273.15).toFixed(1)+' °C')+' · '+(s.pressurePa/1000).toFixed(2)+' kPa · '+(1000*(s.rate??0)).toFixed(3)+' g/s vapour · '+(1000*s.mass).toFixed(2)+' g left']:[]),
-   ...(s.treatment?['Fading '+percent(s.treatment.bleach)+' · flakes '+percent(s.treatment.flake)+' · dry bond '+percent(s.treatment.bond)]:[]),
+   ...(s.treatment?['Fading '+percent(s.treatment.bleach)+(s.treatment.white?' · whitening '+percent(s.treatment.white):'')+' · flakes '+percent(s.treatment.flake)+' · dry bond '+percent(s.treatment.bond)]:[]),
    ...(s.surge?['Last surge · '+s.surge.amps.toFixed(1)+' A peak · '+s.surge.volts.toFixed(1)+' V peak · '+s.surge.joules.toFixed(1)+' J']:[]),
    ...(s.core?['Interior '+(s.core.t-273.15).toFixed(1)+' °C · melted '+percent(s.core.melt)]:[]),
    'Surface water '+(1000*s.water/s.area).toFixed(1)+' g/m² · melted '+percent(s.melt)+' · mass transferred '+percent(s.lost),

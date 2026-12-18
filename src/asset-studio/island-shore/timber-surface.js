@@ -30,7 +30,7 @@ export class TimberJoins{
   const groups=new Map();
   for(let i=0;i<rows.length;i++){
    const e=rows[i],g=e.anchor;
-   if(!g?.timber||e.maxRange<=0)continue;
+   if(!(g?.timber||g?.coral&&!e.polyp&&!e.twine)||e.maxRange<=0)continue;
    const d2=(e.cx-eye.x)**2+(e.cy-eye.y)**2+(e.cz-eye.z)**2;
    // Do not keep fading marks alive as an invisible blend partner.
    if(d2>(.70*e.maxRange)**2)continue;
@@ -61,7 +61,8 @@ export class TimberJoins{
     }
     for(let j=0;j<9;j++)data[used+j]=m[j];
     data[used+9]=offset.x;data[used+10]=offset.y;data[used+11]=offset.z;
-    data[used+12]=b.e.r;data[used+13]=b.e.g;data[used+14]=b.e.b;
+    const pigment=1-.058*(b.e.anchor.coral?.char??0);
+    data[used+12]=b.e.r*pigment;data[used+13]=b.e.g*pigment;data[used+14]=b.e.b*pigment;
     data[used+15]=b.e.rough;
     data[used+16]=b.e.cx*.37;data[used+17]=b.e.cz*.37;
     data[used+18]=b.u;data[used+19]=b.v;

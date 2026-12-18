@@ -19,14 +19,16 @@ function drawBoiling(liquids,time,wind,put){
    const phase=i*2.4+e.time*12.8;
    const r=e.radius*.78*Math.sqrt((i+.35)/n);
    const x=p.x+Math.cos(phase)*r,z=p.z+Math.sin(phase)*r;
-   if(age<.17){
+   if(!e.jet&&age<.17){
     const w=Math.min(.006,e.radius*.13)*(.45+.34*Math.sin(phase)+age*2.4);
     put(x,e.y+age*.06,z,w,w*.83,mist,.78*strength,0,1,0,0,-1.25);
    }
    if(e.wet&&i%3===0){
     const w=.01+age*.042;
-    put(x+age*(drift*Math.cos(angle)+.015*Math.sin(phase)),e.y+.012+age*(.19+.05*Math.cos(phase)),
-     z+age*drift*Math.sin(angle),w,1.7*w,mist,.115*strength*(1-age)**2);
+    const travel=e.jet ? .19*(-Math.expm1(-age*5)) : 0;
+    put(x+age*(drift*Math.cos(angle)+.015*Math.sin(phase))+travel*(e.jet?.x??0),
+     e.y+.012+age*(.19+.05*Math.cos(phase))+travel*(e.jet?.y??0),
+     z+age*drift*Math.sin(angle)+travel*(e.jet?.z??0),w,1.7*w,mist,(e.jet?.22:.115)*strength*(1-age)**2);
    }
   }
  }

@@ -43,6 +43,8 @@ function bands(...spec){
 }
 const gas=bands([431.4,1],[473.7,.46],[516.5,.24],[563.6,.045]);
 const lines={
+ // A blue-weighted molecular band mixture for low-soot resin flames.
+ blue:bands([431.4,.7],[465,1],[483,.38],[516.5,.09]),
  sodium:bands([589,2],[589.6,1]),
  // Ease the clipped violet into display gamut to retain a lilac fringe.
  potassium:bands([404.5,1],[766.5,.18],[769.9,.09]).map(v=>.12+.88*v),

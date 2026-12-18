@@ -1,5 +1,6 @@
 import {Vector3} from 'three';
 import {attachPoint,opposed,fibreToughness} from './held-pose.js';
+import {coralFuel} from './crown-coral.js';
 import {tether,drapeWrack} from './wrack-drape.js';
 import {bindBedload} from '../shore-bedload.js';
 
@@ -243,7 +244,9 @@ export function strandGrip(props,sim,point,radius,sizeOf){
  for(const item of props.hand){
   const {st}=item;
   attachPoint(item,grip,point,radius);
-  if(st.wood){
+  if(st.g.coral?.attached){
+   st.locked=true;wood=true;
+  }else if(st.wood){
    if(st.span){wood=true;continue;}
    item.pin=woodAnchor(st,sim,point,radius);
    st.locked=!!item.pin;wood=true;
@@ -265,6 +268,21 @@ export function strandGrip(props,sim,point,radius,sizeOf){
   delta.copy(c.position).sub(start);
   for(const item of props.hand??[]){
    const {st,pin}=item;
+   if(st.g.coral?.attached){
+    const arm=Math.max(.045,start.distanceTo(new Vector3(st.g.x,st.g.baseH,st.g.z)));
+    const pull=Math.min(grip.forceLimit,grip.target.distanceTo(c.position)*155*st.g.mass);
+    if(pull*arm<1.35){locked=true;continue;}
+    st.locked=false;st.g.fixed=false;st.g.coral.attached=false;
+    for(const row of st.origEllipsoids){
+     row.vals.benthic=null;
+     st.tile.ellipsoids[row.idx].benthic=null;
+    }
+    props._savePose(st);
+    const key=st.key.split(':')[0];
+    if(sim.materialWorld?.fire)sim.materialWorld.fire.admit(coralFuel(sim,key,st.tile,st.g.itemIndices[0]));
+    props.signature=undefined;
+    continue;
+   }
    if(!st.wood&&!isWrack(st.g))continue;
    if(st.span&&!st.locked){
     if(st.span.b===item&&opposed(st,dt)){

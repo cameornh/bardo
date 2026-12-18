@@ -562,6 +562,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Animals",
+  "habitat": "Nearshore",
+  "id": "crown-coral",
+  "name": "Salmon crown coral",
+  "latin": "Imagined species",
+  "note": "The pale polyps on this offshore fan withdraw when touched. A detached arm sheds its polyps as it dries and can burn with a bright blue flame. Look for bundles tied with pale cord on the upper beach."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
   "habitat": "Open beach",
   "id": "petal-mite",
   "name": "Petal mite",

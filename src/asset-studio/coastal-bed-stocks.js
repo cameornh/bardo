@@ -14,7 +14,15 @@ export const smallBed=[
  {id:'florida-sea-cucumber',pool:'seaCucumbers',name:'Florida sea cucumber',scientific:'Holothuria floridana',form:'Sifting surface sediment',span:.174,bed:true,animal:true,speed:.0028,width:.255,height:.19,food:'sedimentFood',yield:.29,flux:'cucumberSifting',cohort:2}
 ];
 export const bedAnimals=smallBed.filter(s=>s.animal);
-export const bedById=new Map(bedAnimals.map(s=>[s.id,s]));
+// Sessile colonies share the seabed species index. Each fan lives on its
+// own substrate tile and keeps its broken arms in the shore edit journal.
+// They do not enter the mobile residents' patch migration or biomass pools.
+export const crownCoral={
+ id:'crown-coral',name:'Salmon crown coral',zone:'Nearshore',sessile:true,animal:true,
+ depth:[1.48,5.25],offshore:[24,105],span:.85,
+ note:'The pale polyps on this offshore fan withdraw when touched. A detached arm sheds its polyps as it dries and can burn with a bright blue flame. Look for bundles tied with pale cord on the upper beach.'
+};
+export const bedById=new Map([...bedAnimals,crownCoral].map(s=>[s.id,s]));
 export const bedPools=smallBed.map(s=>s.pool);
 
 // Partition previously pooled biomass when opening an older live beach.

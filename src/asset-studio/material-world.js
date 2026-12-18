@@ -278,7 +278,7 @@ export class MaterialWorld {
   if(!s)return false;this.probe=s;const level=clamp(strength,.01,5);
   if(tool==='heat'||tool==='cool')heat(s,(tool==='heat'?6e5:-6e5)*s.area*level);
   else if(tool==='bulkHeat'||tool==='bulkCool'){
-   if(!s.zone&&!s.deposit&&!s.group&&!s.gelBody&&!s.drop&&!s.wrack)return false;
+   if(!s.zone&&!s.deposit&&!s.group&&!s.gelBody&&!s.drop&&!s.wrack&&!s.coral)return false;
    const dose=(tool==='bulkHeat'?1:-1)*400000*level;
    for(const site of s.zone??[s]){
     heat(site,dose*activeMass(site));

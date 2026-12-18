@@ -22,7 +22,7 @@ const band = (x, lo, hi, soft = 0.25) => smooth((x - lo) / soft + 0.5) * smooth(
 
 export const BITTER_PANIC_COLOR = '#80896d';
 
-export function installCoastalMaterials(library) {
+export function installCoastalMaterials(library,live=false) {
  // Update Wind Garden sand to bright Panhandle Appalachian quartz sugar-sand,
  // and ocean/swale water to clear Gulf emerald-turquoise.
  const sand = library.materials.find(m => m.id === 'sand');
@@ -118,6 +118,15 @@ export function installCoastalMaterials(library) {
   defs.push([id,name,tint??color,opts]);
  }
 
+ if(live){
+  // Imagined resinous protein axis. A low-soot vapour and a blue
+  // trace emitter use the same spectral and thermal paths as other fuels.
+  const axis={...baseHerb,density:840,porosity:.24,roughness:.67,moisture:.24,
+   ignitionTemperature:515,fuelEnergy:2.55e7,burnRate:.006,smokeYield:.001,
+   flameEmitter:'blue',flameStrength:.86};
+  defs.push(['crown-coral','Salmon crown coral','#f96253',axis],
+   ['coral-lamp','Coral lamp','#d24934',{...axis,moisture:.026}]);
+ }
  for (const [id, name, color, opts] of defs) {
   const idx = library.materials.findIndex(m => m.id === id);
   if (idx >= 0) {

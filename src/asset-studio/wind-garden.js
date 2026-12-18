@@ -40,7 +40,7 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
   heading: climate.prevailingWindHeading,
   turbulence: 0.72
  };
- installCoastalMaterials(library);
+ installCoastalMaterials(library,live);
  installCoastalFaunaMaterials(library);
  if(live)installIslandFinishes(library);
 
