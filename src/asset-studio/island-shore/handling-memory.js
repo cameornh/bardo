@@ -4,9 +4,18 @@ import {startEscape} from './release-response.js';
 
 // Simulation seconds. A glance, a near miss and direct restraint are different
 // experiences. Store a deadline so archived sectors and worker replay agree.
-export function rememberHand(a,time,seconds=35){
- const left=Math.max(0,(a.handMemory?.until??0)-time);
- a.handMemory={until:time+Math.min(120,left+seconds),retry:time+2,close:false};
+export function rememberHand(a,time,seconds=35,restrained=false){
+ const previous=a.handMemory,left=Math.max(0,(previous?.until??0)-time);
+ const m=a.handMemory={until:time+Math.min(120,left+seconds),retry:time+2,close:false};
+ if(restrained&&a.releaseAlarm?.bird){
+  // Keep the last dangerous location after the handler moves out of sight.
+  // An immediate commute back to the scrape would undo the entire flush.
+  m.x=a.x;m.z=a.z;
+  m.watchUntil=time+a.releaseAlarm.duration+(a.releaseAlarm.fly?8:3)+Math.min(10,left*.2);
+ }else if(previous?.watchUntil>time){
+  // Seeing a nearby grab must not erase the bird's own release site.
+  m.x=previous.x;m.z=previous.z;m.watchUntil=previous.watchUntil;
+ }
 }
 
 // Check only previously startled animals. Ordinary observation in the editor

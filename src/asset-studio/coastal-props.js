@@ -17,7 +17,7 @@ import {entrain} from './coastal-bubbles.js';
 import {FAUNA_SECTOR_M,reserve,relocateWrack} from './coastal-food.js';
 import {CoastalGroundContact} from './coastal-ground-contact.js';
 import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL, benthicWave} from './coastal-benthos.js';
-import {posedLobe,overlapsLobe,woodClearance} from './island-shore/prop-contact.js';
+import {posedLobe,overlapsLobe,woodClearance,displayShift,displayedLobe,wrackPose,seatLooseProp} from './island-shore/prop-contact.js';
 import {solidBed} from './island-shore/structure.js';
 import {poseHeld,detachPoint,heldPropFloor} from './island-shore/held-pose.js';
 import {gels,gelDeposits,jellyDeposit,previousStranding} from './island-shore/gels.js';
@@ -970,6 +970,8 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
   },
   end(x,z,r,materialId,label,source){
    const mat=bank&&materialId==='sargassum-wrack';
+   if(liveShore&&source!=='strandline'&&source!=='storm line')
+    Object.defineProperty(activeGroup,'litter',{value:activeGroup.indices.map(i=>ellipsoids[i])});
    if(mat)activeGroup.wrackBank=true;
    if(liveShore&&materialId==='sargassum-wrack')activeGroup.origin='sargassum-wrack';
    if(source==='strandline'||source==='storm line'){
@@ -1372,7 +1374,10 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
  }
  if(liveShore){
   pairWrack(groups);
-  for(const g of groups)if(items[g.itemIndices[0]]?.materialId==='driftwood')g.timber=true;
+  for(const g of groups)if(items[g.itemIndices[0]]?.materialId==='driftwood'){
+   g.timber=true;
+   Object.defineProperty(g,'woodSupport',{value:{g,tile:{ellipsoids}}});
+  }
   const random=randomSequence(tileHash(tx,tz,land.seed^0x127bbe3));
   const emit=parts=>appendGelDeposit({groups,items,ellipsoids},land,parts);
   gelDeposits(groups,items,ellipsoids,land,sea,random,emit);
@@ -1472,13 +1477,13 @@ export function wrackSize(group,ecology,manual=group?.manual){
 
 // Wrack slides without rolling. Shrink every lobe and fine branch about
 // the same bed contact, always starting from the unmodified source.
+const wrackScratch={};
 function writeWrack(a,i,load,e){
- const g=load.group,m=load.manual,p=load.pose,s=load.drawSize;
- const x=g.x+(m?.dx??0),y=g.baseH+(m?.dy??0),z=g.z+(m?.dz??0);
- a.propCenter.setXYZW(i,x+p.dx+s*(e.cx-x),y+p.dy+s*(e.cy-y),z+p.dz+s*(e.cz-z),s?e.maxRange:0);
- a.propAxisA.setXYZ(i,s*e.ax,s*e.ay,s*e.az);
- a.propAxisB.setXYZ(i,s*e.bx,s*e.by,s*e.bz);
- a.propAxisC.setXYZ(i,s*e.nx,s*e.ny,s*e.nz);
+ const v=wrackPose(e,load,0,wrackScratch);
+ a.propCenter.setXYZW(i,v.cx,v.cy,v.cz,v.maxRange);
+ a.propAxisA.setXYZ(i,v.ax,v.ay,v.az);
+ a.propAxisB.setXYZ(i,v.bx,v.by,v.bz);
+ a.propAxisC.setXYZ(i,v.nx,v.ny,v.nz);
 }
 
 const propEcoGLSL = /* glsl */`
@@ -2351,7 +2356,7 @@ export class CoastalPropsView {
     return e?e.maxRange<0?null:perchSurface(e)?.shape:shape;
    }).filter(Boolean);
   };
-  p.displayOffset=()=>current()?.anchor?.shift??0;
+  p.displayOffset=()=>displayShift(current());
  }
 
  configure() {
@@ -2642,7 +2647,7 @@ export class CoastalPropsView {
    // The broad bound includes tall branches. Test the actual lobes so
    // picking a nearby shell doesn't uproot the entire meadow.
    if(liveShore&&!g.fixed){
-    if(!g.indices.some(i=>overlapsLobe(posedLobe(tile.ellipsoids[i],g.shift??0,lobe),point,radius,size)))continue;
+    if(!g.indices.some(i=>overlapsLobe(displayedLobe(tile.ellipsoids[i],lobe,size),point,radius)))continue;
    }else if(g.fixed && g!==target){
     if(g===target?.substrate&&radius<g.r*.4)continue;
     if(g.substrate?.manual?.held&&!current){
@@ -2937,8 +2942,17 @@ export class CoastalPropsView {
      // A skipper and its load share the display bed, even during the lift.
      const supported=wash?.rotation&&!wash.skipper&&(wash.lift>0||sand?.shoreBed?.islands?.length&&reference>sand.height(wx,wz)+.01);
      root.shift=offBed||supported?0:this.contact.height(wx,wz)-reference;
+     if(this.view.islandShore){
+      const resting=!offBed&&!supported&&!wash?.skipper&&!root.fixed&&!root.grain?.gel;
+      root.seatMat=resting&&root.wrackBank;
+      // A log can bridge a hollow. Keep the physical support for sand and
+      // perches, lowering the display only if the entire span is clear.
+      const restingWood=root.woodSupport&&(!manual||manual.sleeping&&!manual.held&&!manual.onSand);
+      root.restDrop=0;
+      if(restingWood||resting&&(root.load||root.litter))seatLooseProp(root,this.contact);
+     }
     }
-    let offset=root.shift;
+    let offset=root.seatMat||root.restDrop?displayShift(e):root.shift;
     if(e.blade && e.grassRoot && !root.manual && !root.load){
      // Each shoot has its own rhizome node. A bed ripple can hide a whole
      // short blade if every shoot inherits the height of the patch center.
@@ -3235,7 +3249,7 @@ export class CoastalPropsView {
     const it=tile.items[g.itemIndices[0]]??(liveShore&&g.grain?.stone?stoneLabel(g.grain):null);
     if(!it||liveShore&&!wrackSize(g,this.ecology))continue;
     for(const i of g.indices){
-     const e=posedLobe(tile.ellipsoids[i],g.shift??0,lobe),y=e.cy;
+     const source=tile.ellipsoids[i],e=liveShore?displayedLobe(source,lobe):posedLobe(source,g.shift??0,lobe),y=e.cy;
      hit.set(e.cx,y,e.cz);
      if(hit.distanceToSquared(ray.origin)>(Math.abs(e.maxRange)+2)**2||ray.distanceSqToPoint(hit)>e.boundR**2)continue;
      transform.set(e.ax,e.bx,e.nx,e.cx,e.ay,e.by,e.ny,y,e.az,e.bz,e.nz,e.cz,0,0,0,1);

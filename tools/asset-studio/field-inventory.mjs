@@ -152,7 +152,7 @@ for(const row of backlog.split('\n')){
 }
 // Describe only responses that can be observed in the live beach.
 const handling=[
- [['sanderling','laughing-gull','royal-tern','wilsons-plover','american-oystercatcher'],'Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner.'],
+ [['sanderling','laughing-gull','royal-tern','wilsons-plover','american-oystercatcher'],'Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush.'],
  [['blue-crab','speckled-crab','ghost-crab','fiddler-crab'],'Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming.'],
  [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.'],
  [['hermit-crab','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],

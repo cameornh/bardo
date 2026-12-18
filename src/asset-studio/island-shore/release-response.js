@@ -38,9 +38,44 @@ export function startEscape(a,angle,handler,scale=1){
  Object.assign(a,{fear:1,alertStage:2,alertTimer:duration,panicTimer:duration,threatX:a.x-.2*x,threatZ:a.z-.2*z,
   escapeX:x,escapeZ:z,vx:x*speed,vz:z*speed,vy:0,prevSimX:a.x,prevSimY:a.y,prevSimZ:a.z,
   state:fly?'flushing':'escaping',stateLabel:fly?'taking flight':'fleeing',feedTimer:0});
- if(bird)Object.assign(a,{airborne:fly,preening:false,tucked:false,onPerch:false,perch:null,probing:false});
+ if(bird)Object.assign(a,{airborne:fly,preening:false,tucked:false,onPerch:false,perch:null,probing:false,distraction:0});
  if(a.len==null)a.escapeTime=duration;
  if(a.kind){a.rest=0;a.alarm=duration;a.yaw=angle;if(a.kind==='sand-field-cricket')a.hop=.32;}
+}
+
+// After flushing, settle well away from the disturbance before resuming
+// a nest commute, brooding, or probing. Never land a bird in deep water.
+export function watchLanding(a,dt,ctx){
+ const m=a.handMemory;
+ if(!(m?.watchUntil>ctx.time)||a.releaseAlarm)return false;
+ const {land,time}=ctx,bed=land.height(a.x,a.z);
+ const water=ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??ctx.seaLevel;
+ const h=(a.height??.04)*(a.sizeScale??1);
+ const overWater=water-bed>h*.72;
+ // Leave flightless chicks to the ordinary shallow-water recovery path.
+ if(overWater&&flightless(a))return false;
+ if(dt<=0)return true;
+ const floor=overWater?water+1.2:bed+h*.5+(a.downy?0:(a.bipedRig?.legH??0)*(a.sizeScale??1));
+ const dx=m.x-a.x,dz=m.z-a.z;
+ // Bank across the escape bearing over open water until there is a
+ // landing site, keeping the release point off the wing.
+ const angle=Math.atan2(dz,dx)+(overWater?Math.PI*.5:0)-a.yaw;
+ const turn=Math.atan2(Math.sin(angle),Math.cos(angle));
+ const aloft=overWater||!flightless(a)&&a.y>floor+.035;
+ const speed=overWater?3.8:aloft?Math.min(2.8,(a.y-floor)*3):Math.min(.28,Math.abs(turn)*.17);
+ a.yaw+=clamp(turn,-dt*3,dt*3);
+ a.vx=Math.cos(a.yaw)*speed;a.vz=Math.sin(a.yaw)*speed;
+ a.x+=a.vx*dt;a.z+=a.vz*dt;
+ a.bedY=land.height(a.x,a.z);
+ const y=overWater?a.y+clamp(floor-a.y,-dt*2.6,dt*2.6):Math.max(floor+(a.bedY-bed),a.y-dt*2.6);
+ a.vy=(y-a.y)/dt;a.y=y;
+ a.airborne=aloft;a.speed=speed;a.tucked=a.probing=a.preening=false;
+ a.state=overWater?'circling':aloft?'landing':'watching';
+ a.stateLabel=overWater?'circling over water':aloft?'landing away from danger':'watching the release site';
+ a.fear=Math.max(.23,Math.min(.64,(m.watchUntil-time)*.09));
+ a.headYaw=.49*Math.sin(time*3.1+(a.phase??0))*Math.min(1,m.watchUntil-time);
+ if(a.bipedRig)stepBipedIK(a,dt,land,a.vx,a.vz,speed,aloft,false,time);
+ return true;
 }
 
 // Dune sites and passing ocean visitors already have their own evasion

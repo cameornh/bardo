@@ -134,3 +134,26 @@ test('a multi-tile sand wall contains a resident even across negative tile bound
  sandTerrain.change(40,0,-1.25);
  assert.equal(travelPocket({...a,x:0,z:0},land,-1),undefined);
 });
+
+test('a release can separate from overlapping sand but cannot cross it or a cage',t=>{
+ const {land,update}=cage(t);
+ const frame=update(),p={position:{x:0,y:1.1,z:0},radius:.10};
+ setBarriers(land,frame,{version:1,islands:[{packets:[p]}]});
+ for(const speciesId of ['wilsons-plover','ghost-crab','pinfish']){
+  const a=actor(speciesId);
+  const move=(from,to)=>{
+   a.x=to;
+   checkReturnStep(a,from,1.1,0,land,0,1);
+   return a.x;
+  };
+  assert.equal(move(.11,.22),.11);
+  a.releaseAlarm={x:-1,z:0};
+  assert.equal(move(.11,-.3),.11);
+  assert.ok(a.releaseAlarm.x>0);
+  assert.equal(move(.11,.22),.22);
+  assert.equal(move(.22,-.3),.22);
+  assert.equal(move(.22,8),.22);
+  a.y=4;checkReturnStep(a,.22,1.1,0,land,0,1);
+  assert.equal(a.y,1.1);
+ }
+});

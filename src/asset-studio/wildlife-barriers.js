@@ -118,11 +118,15 @@ export function bindBarriers(land,physics){
 
 // Segment vs a dilated box or hull in local coordinates. A capsule uses
 // the closest distance between the sweep and the collider's central segment.
-function hits(p,x,y,z,dx,dy,dz,r){
+function hits(p,x,y,z,dx,dy,dz,r,separating){
  const a=p.axes,g=p.g;
  x-=p.x;y-=p.y;z-=p.z;
  if(!a){
-  const t=Math.max(0,Math.min(1,-(x*dx+y*dy+z*dz)/(dx*dx+dy*dy+dz*dz||1)));
+  // The same handful can release an animal and sand with overlapping
+  // margins. Allow an escape only if the entire sweep moves outward.
+  const radial=x*dx+y*dy+z*dz;
+  if(separating&&radial>=0&&(dx||dy||dz))return false;
+  const t=Math.max(0,Math.min(1,-radial/(dx*dx+dy*dy+dz*dz||1)));
   return (x+dx*t)**2+(y+dy*t)**2+(z+dz*t)**2<(g.radius+r)**2;
  }
  const u=x*a[0]+y*a[1]+z*a[2],v=x*a[3]+y*a[4]+z*a[5],w=x*a[6]+y*a[7]+z*a[8];
@@ -159,7 +163,7 @@ function hits(p,x,y,z,dx,dy,dz,r){
  return hi>1e-7&&lo<=1;
 }
 
-export function blocked(field,x,y,z,u,v,w,r){
+export function blocked(field,x,y,z,u,v,w,r,separating=false){
  if(!field||Math.min(x,u)>field.maxX+r||Math.max(x,u)<field.minX-r||
     Math.min(z,w)>field.maxZ+r||Math.max(z,w)<field.minZ-r)return false;
  const x0=Math.min(x,u)-r,x1=Math.max(x,u)+r,z0=Math.min(z,w)-r,z1=Math.max(z,w)+r;
@@ -169,7 +173,7 @@ export function blocked(field,x,y,z,u,v,w,r){
   if(!list)continue;
   for(const p of list){
    if(p.x+p.hx<x0||p.x-p.hx>x1||p.y+p.hy<y0||p.y-p.hy>y1||p.z+p.hz<z0||p.z-p.hz>z1)continue;
-   if(hits(p,x,y,z,u-x,v-y,w-z,r))return true;
+   if(hits(p,x,y,z,u-x,v-y,w-z,r,separating))return true;
   }
  }
  return false;

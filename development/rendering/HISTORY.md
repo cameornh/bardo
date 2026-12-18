@@ -4,6 +4,16 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+### 2026-12-18 · Sand and strandline contact
+
+[Swash](../../?scene=asset-studio&test=wetland&seed=2187&transect=swash) · [Wrack mat](../../?scene=asset-studio&test=wetland&seed=2187&transect=wrack-mat) · [Contact checks](../../tests/studio-beach-continuity.test.js)
+
+The beach and the handful both started at `#e8dec8`. The old loose material then darkened uniformly with the wettest part of the pile. Held sand, dropped volumes and settled layers now share the beach sediment, light and wave fields. Steep faces sample the same grain atlas on vertical planes. The pile averages packet moisture by volume, independently of its cohesion. Settled bed layers use the local water table. Seed 2187 live pickups included a dry 17% handful and wet mounds at 51% and 88%. The shared color uniform stayed unchanged.
+
+Near the wrack transect, seven of 34 mat lobes within 14 m had an estimated gap above 5 mm before the correction. The largest gap was about 53 mm. The same rows with per-lobe support had no gap above 2 mm after rounding. Nearby checks covered 63 stones, 14 shells and three stranded ribbons. At the plover transect a five-part log touched its physical bed but cleared the displayed triangles by 66 mm. Sampling the lower envelope brought its nearest contact to zero. These are geometric estimates from selected views. A bent branch can still bridge a hollow.
+
+Support corrections follow the color and shadow draws, picking and perch display. The original rigid poses, terrain edits and swash motion remain independent of those offsets. The deposit test also checks submerged limestone ledges now that they have anchors.
+
 ### 2026-12-18 · Coquina at distance
 
 [Coquina shelf transect](../../?scene=asset-studio&test=wetland&seed=2187&transect=coquina) · [Numerical checks](../../tests/studio-shelf-lod.test.js)

@@ -29,7 +29,7 @@ export function wrackFronds(e){
   const source={cx,cy,cz,ax:x*.51,ay:y*.51,az:z*.51,
    bx:-z*width/flat,by:0,bz:x*width/flat,
    nx:-x*y*depth/(flat*span),ny:flat*depth/span,nz:-z*y*depth/(flat*span),
-   r:e.r*shade,g:e.g*shade,b:e.b*shade,rough:.91,maxRange,ecoKind:1.375,anchor:e.anchor,
+   r:e.r*shade,g:e.g*shade,b:e.b*shade,rough:.91,maxRange,ecoKind:1.375,anchor:e.anchor,matStem:e,
    // Reuse the root-offset attribute so seasonal thinning preserves connections.
    benthic:[cx-e.cx,cy-e.cy+h*.45,cz-e.cz,0]};
   parts.push({source,load,frond:true});

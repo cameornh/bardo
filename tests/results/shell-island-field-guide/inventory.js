@@ -370,7 +370,7 @@ const inventory=[
   "id": "sanderling",
   "name": "Sanderling",
   "latin": "Calidris alba",
-  "note": "Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale winter head and breast turn rusty in spring. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
+  "note": "Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale winter head and breast turn rusty in spring. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush."
  },
  {
   "status": "Beach",
@@ -379,7 +379,7 @@ const inventory=[
   "id": "laughing-gull",
   "name": "Laughing Gull",
   "latin": "Leucophaeus atricilla",
-  "note": "Shared care. Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders during nest raids while the other stays with the eggs. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
+  "note": "Shared care. Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders during nest raids while the other stays with the eggs. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush."
  },
  {
   "status": "Beach",
@@ -388,7 +388,7 @@ const inventory=[
   "id": "royal-tern",
   "name": "Royal Tern",
   "latin": "Thalasseus maximus",
-  "note": "Shared care. The pair takes turns on a single egg and can defend it during nest raids. Chicks gather on dry sand with nearby broods. Each pair brings fish to its own young, even after first flight. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
+  "note": "Shared care. The pair takes turns on a single egg and can defend it during nest raids. Chicks gather on dry sand with nearby broods. Each pair brings fish to its own young, even after first flight. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush."
  },
  {
   "status": "Beach",
@@ -539,7 +539,7 @@ const inventory=[
   "id": "wilsons-plover",
   "name": "Wilson’s plover",
   "latin": "Anarhynchus wilsonia",
-  "note": "Shared care. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. Chicks pick up their own prey within hours of hatching. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
+  "note": "Shared care. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. Chicks pick up their own prey within hours of hatching. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush."
  },
  {
   "status": "Beach",
@@ -548,7 +548,7 @@ const inventory=[
   "id": "american-oystercatcher",
   "name": "American oystercatcher",
   "latin": "Haematopus palliatus",
-  "note": "Shared care. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months. Adults beat their wings when lifted and fly away on release. Dependent chicks run for cover. Nearby birds can also take off. Repeated attempts make them flee sooner."
+  "note": "Shared care. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush."
  },
  {
   "status": "Beach",

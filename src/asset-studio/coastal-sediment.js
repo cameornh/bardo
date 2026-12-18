@@ -59,10 +59,16 @@ export const coastalSedimentGLSL = /* glsl */`
              +sedimentCorner(cell+ivec2(1),a-1.+2.*unskew));
  }
 
- void shadeCoastalSediment(sampler2D atlas,vec2 world,vec2 dx,vec2 dy,float span,
+ void shadeCoastalSediment(sampler2D atlas,vec2 world,float height,vec2 dx,vec2 dy,float span,
                            vec2 wind,float shore,float waterDepth,float wetness,float mobility,
                            vec3 grain,float flecks,inout vec3 base,inout vec3 normal){
   const vec2 inland=vec2(.422618,.906308),alongshore=vec2(.906308,-.422618);
+  #ifdef SHORE_VOLUME
+   vec2 vertical=vec2(dFdx(height),dFdy(height));
+   vec3 weights=normal*normal;
+   weights*=weights;
+   weights/=max(.0001,weights.x+weights.y+weights.z);
+  #endif
   float wash=smoothstep(-8.,0.,shore)*(1.-smoothstep(13.,28.,shore));
   float broad=sedimentNoise(world*.082).x*(1.-smoothstep(1.6,8.,span));
   vec3 bend=sedimentNoise(world*.29+vec2(17.,-8.))*(1.-smoothstep(.55,2.8,span));
@@ -127,13 +133,26 @@ export const coastalSedimentGLSL = /* glsl */`
   float resolved=1.-smoothstep(.045,.24,span/pitch);
   if(resolved>0. && (relief>0.||flecks>0.)){
    vec4 g=sedimentGrains(atlas,world,dx,dy,pitch);
+   vec3 slope=vec3(g.g,0.,g.b);
+   #ifdef SHORE_VOLUME
+    // Keep the top continuous with the beach. Turn the same grain atlas
+    // up steep sides and undercuts instead of stretching it into stripes.
+    g*=weights.y;slope*=weights.y;
+    if(weights.x>.001){
+     vec4 side=sedimentGrains(atlas,vec2(height,world.y),vec2(vertical.x,dx.y),vec2(vertical.y,dy.y),pitch);
+     g+=weights.x*side;slope.yz+=weights.x*side.gb;
+    }
+    if(weights.z>.001){
+     vec4 side=sedimentGrains(atlas,vec2(world.x,height),vec2(dx.x,vertical.x),vec2(dy.x,vertical.y),pitch);
+     g+=weights.z*side;slope.xy+=weights.z*side.gb;
+    }
+   #endif
    float mark=(.45*relief*g.r+flecks*1.15*g.a)*resolved;
    // Fine dark inclusions are sparse in the dune, concentrated along swash
    // lags. The filtered atlas integrates them out at viewing distance.
    float inclusions=smoothstep(.08,.24,-g.r)*(.145+.06*bend.x+.22*lag+.38*submerged)*resolved;
    base*=vec3(1.)+mark*vec3(.94,1.,1.07)
         -vec3(1.,.96,.84)*inclusions*min(1.,relief);
-   vec2 slope=g.gb*(1.65*relief*resolved*(1.-.52*wetness));
-   normal=normalize(normal-vec3(slope.x,0.,slope.y));
+   normal=normalize(normal-slope*(1.65*relief*resolved*(1.-.52*wetness)));
   }
  }`;

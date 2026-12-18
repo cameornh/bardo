@@ -233,7 +233,8 @@ export function returnSites(sim,land,key,saved,group,level,seed){
 export function checkReturnStep(a,x,y,z,land,level,time){
  if(a.carried||a.alive===false)return;
  const field=barriers(land);
- const hit=field&&blocked(field,x,y,z,a.x,a.y,a.z,bodyClearance(a));
+ const alarm=a.releaseAlarm;
+ const hit=field&&blocked(field,x,y,z,a.x,a.y,a.z,bodyClearance(a),!!alarm);
  if(!hit&&!a.confined)return;
  const mode=travelMode(a);
  if(hit||mode!=='air'&&(x!==a.x||z!==a.z)&&!connected(land,x,z,a.x,a.z,passage(a,mode,level),y,mode)){
@@ -242,6 +243,13 @@ export function checkReturnStep(a,x,y,z,land,level,time){
   }
   const bed=floorBelow(land,x,z,y);
   Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.yaw+Math.PI});
+  if(alarm){
+   // Escape steering uses its own bearing. Changing only yaw left
+   // animals running into the same wall until the alarm timed out.
+   const angle=Math.atan2(alarm.z,alarm.x)+2.4;
+   a.escapeX=alarm.x=Math.cos(angle);
+   a.escapeZ=alarm.z=Math.sin(angle);
+  }
   if(a.len!=null)a.bedY=bed;
   else a.bed=bed;
  }

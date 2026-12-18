@@ -33,8 +33,17 @@ function response(a,offset){
  if(!a||a.alive===false||a.sessile||/(?:^|-)(?:oyster|barnacle|sponge|coral|sea-whip)$/.test(a.speciesId))return;
  const passive=['moon-jelly','sea-nettle','portuguese-man-o-war'].includes(a.speciesId);
  const withdraw=['marsh-periwinkle','coquina-clam','hermit-crab'].includes(a.speciesId);
- const angle=Math.hypot(offset.x,offset.z)>.002?Math.atan2(offset.z,offset.x):a.yaw||0;
+ const angle=offset&&Math.hypot(offset.x,offset.z)>.002?Math.atan2(offset.z,offset.x):a.yaw||0;
  return {length:bodyLength(a),angle,passive,withdraw,elapsed:0,dt:0,burst:1,beat:a.phase||0};
+}
+
+// A quick pickup can end before the force constraint has taken a step.
+// The biology hand also works without a rigid-body grip.
+export function releaseWildAnimal(a,handler,actor=response(a)){
+ if(!actor||a.alive===false)return;
+ if(actor.passive){
+  if(a.speciesId!=='portuguese-man-o-war')a.pulseTime=1.8;
+ }else startEscape(a,actor.angle,handler);
 }
 
 // Both free wildlife and rigid animal sculpts push back at the point of
@@ -119,13 +128,12 @@ export function struggle(grip,hand,placed,handler,loose,onSculptRelease){
    loose.set(item.body,route.releaseAlarm);
    onSculptRelease?.(item.body,route);
   }
-  for(const {a,angle,saved,item,passive} of actors){
+  for(const actor of actors){
+   const {a,saved,item}=actor;
    delete item.pose;delete item.restOffset;delete item.turn;
    if(a.alive===false)continue;
    Object.assign(a,saved);
-   if(passive){
-    if(a.speciesId!=='portuguese-man-o-war')a.pulseTime=1.8;
-   }else startEscape(a,angle,handler);
+   releaseWildAnimal(a,handler,actor);
   }
  };
 }

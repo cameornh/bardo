@@ -31,7 +31,10 @@ test('washed mats slide flat, stay intact and share the coastal geometry cap',()
   const tile=coastalPropsForTile(land,x,z);
   assert.ok(tile.ellipsoids.length<=340);
   for(const e of tile.ellipsoids){
-   if(e.cy<-.3&&!e.anchor&&!e.benthic&&e.cy-land.height(e.cx,e.cz)<.35){
+   // Ledges now have an anchor for the colonies they support. Continue
+   // checking ungrouped deposits too, without counting living benthos.
+   const ledge=tile.items[e.anchor?.itemIndices[0]]?.materialId==='limestone-ledge';
+   if(e.cy<-.3&&(!e.anchor||ledge)&&!e.benthic&&e.cy-land.height(e.cx,e.cz)<.35){
     assert.ok(e.deposit.every(Number.isFinite));ledges++;
    }
   }

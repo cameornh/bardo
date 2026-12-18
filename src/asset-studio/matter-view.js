@@ -14,6 +14,17 @@ import {medium,interfaceOptics} from './water-optics.js';
 // Opaque fused materials keep their own surface shading. Transmissive melts
 // and authored liquids use the shared reflection, refraction and volume pass.
 export const usesLiquidOptics=(material,liquid)=>liquid&&!(material.fromSolid&&material.opacity===1);
+// The physics island stores peak wetness for cohesion. One freshly soaked
+// grain should not recolor the entire surface of a partially dried pile.
+export function sandWetness(packets,wet){
+ let total=0,water=0;
+ for(const p of packets){
+  const volume=p.radius**3;
+  total+=volume;
+  water+=volume*(p.shoreWet??p.group?.surfaceMoisture??p.group?.wet??wet??0);
+ }
+ return total>0?Math.max(0,Math.min(1,water/total)):0;
+}
 const SPRAY_CAP=4096;
 function mulberry32(seed){
  let s=(seed>>>0)||1;
@@ -114,6 +125,8 @@ export class MatterView{
   this.thrownSand?.dispose();this.thrownSand=null;this.sprayGrains=[];this.seenGroundGroups.clear();this.lastSprayTime=null;this.spraySerial=0;this.meshes.clear();this.beds.clear();this.last=-1;this.lastHandful=undefined;this.state=null;
  }
  material(m,water,radius,deposit=false){
+  if(!water&&this.view.islandShore&&this.view.garden?.sandSurface&&
+     m.phase==='granular'&&m.id===this.view.groundSurface?.id)return this.view.garden.sandSurface(deposit);
   const uniforms=liquidUniforms(this.view.oceanView.uniforms,m);
   uniforms.clipFloor=this.view.uniforms.clipFloor;uniforms.grainMap=this.view.uniforms.grainMap;uniforms.grain={value:new THREE.Vector3(...grainParams(m))};uniforms.thickness={value:2*radius};uniforms.parcelClouded={value:0};
   const coated=this.view.spectralOptics && uniforms.coat.value.x>0;
@@ -318,11 +331,13 @@ export class MatterView{
    if(!g.packets.length&&!this.meshes.has(key))continue;
    const mesh=this.surface(key,g),size=mesh.size,packets=g.packets;
    mesh.visible=!!packets.length;if(!packets.length)continue;
-   mesh.material.uniforms.parcelClouded.value=g.thermal?.trapped||0;
-   if(g.wet!==undefined&&g.kind===1){
+   const uniforms=mesh.material.uniforms;
+   if(uniforms.pileWet)uniforms.pileWet.value=sandWetness(packets,g.wet);
+   else if(g.wet!==undefined&&g.kind===1){
     mesh.material.uniforms.color.value.set(g.material.color).multiplyScalar(1-.40*g.wet);
     mesh.material.uniforms.properties.value.x=g.material.roughness*(1-.36*g.wet);
    }
+   if(uniforms.parcelClouded)uniforms.parcelClouded.value=g.thermal?.trapped||0;
    // Held parcels are rigid in local space. Extract the same Gaussian
    // union as a released island once, then only update its pose.
    const carried=g===handful||g===other?.handful;

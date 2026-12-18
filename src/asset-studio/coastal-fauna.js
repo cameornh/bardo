@@ -38,7 +38,8 @@ import {gnatsPerSector,fliesPerSector,dragonletsPerSector} from './coastal-flier
 import {isResidentFish} from './coastal-resident-fish.js';
 import {isMollusk} from './coastal-mollusks.js';
 import {alertNeighbors,alertSculpts,rememberHand,watchHandler} from './island-shore/handling-memory.js';
-import {stepEscape} from './island-shore/release-response.js';
+import {stepEscape,watchLanding} from './island-shore/release-response.js';
+import {releaseWildAnimal} from './island-shore/struggle.js';
 import {turnCarried} from './island-shore/hand-tilt.js';
 import {WildlifeHover} from './wildlife-hover.js';
 import {drawTubeWorms} from './coastal-bed-life.js';
@@ -2074,7 +2075,7 @@ export class CoastalFaunaSim {
      a.emerged=a.emerged && frac>0 && ecology.foodAt(a.guild==='swimmingCrabs'?a.speciesId:a.guild,a.foodSector)>.02;
     }
     if(a.handMemory&&dt>0)watchHandler(a,this.stimuli,seaLevel);
-    if(a.releaseAlarm)a.emerged=true;
+    if(a.releaseAlarm||a.handMemory?.watchUntil>t)a.emerged=true;
     a.activity = guildActivity.get(a.guild) ?? 1.0;
     if (!a.emerged) continue;
     const sp = a.speciesId;
@@ -2367,7 +2368,7 @@ export class CoastalFaunaSim {
      chickMetabolism(a,dt,ctx);
      if(!a.alive)continue;
      if(a.releaseAlarm)stepEscape(a,dt,ctx);
-     else walkChick(a,dt,activeLand,t,sea,this.stimuli.senseThreat(a,null,seaLevel).threat,ecology,nests);
+     else if(!watchLanding(a,dt,ctx))walkChick(a,dt,activeLand,t,sea,this.stimuli.senseThreat(a,null,seaLevel).threat,ecology,nests);
      advanceGaze(a,dt,t);
     }else {
      if(a.targetAge!==undefined){
@@ -4093,6 +4094,7 @@ export class CoastalFaunaView {
    this.hand=hand;
    this.sim.handSectors=new Set(hand.map(item=>item.sector));
    this.sim.beforeWorldEdit?.('grab');
+   for(const {animal} of hand)delete animal.releaseAlarm;
    hand[0].pickup={x:point.x,y:point.y,z:point.z,radius};
    alertNeighbors(this.sim,point,radius,true);
    return hand.length;
@@ -4125,7 +4127,10 @@ export class CoastalFaunaView {
    }
   }
   for(const {animal,sector} of this.hand??[]){
-   if(pickup&&animal.alive!==false&&animal.releaseAlarm)rememberHand(animal,this.sim.time??0);
+   if(pickup&&animal.alive!==false){
+    if(!animal.releaseAlarm)releaseWildAnimal(animal,this.view.camera?.position);
+    if(animal.releaseAlarm)rememberHand(animal,this.sim.time??0,35,true);
+   }
    if(this.sim.habitatTravel&&this.sim.land&&!animal.bedAnimal){
     delete animal.confined;
     if(travelPocket(animal,this.sim.land,swaleWater(this.sim))){

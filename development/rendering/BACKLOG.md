@@ -4,6 +4,8 @@
 
 ## Resume here
 
+[Placed sand and loose finds](HISTORY.md#2026-12-18--sand-and-strandline-contact) now use the live sediment shader and local display contacts. Compare wet and dry faces of a single connected pile as it erodes. Current wetness is one volume-weighted value per pile. Check grounding at oblique angles when a large mat drapes across an edited ledge.
+
 The [coquina check](HISTORY.md#2026-12-18--coquina-at-distance) now includes the color pass and the transition beyond nearby prop tiles. Check partly buried beds at grazing angles on other seeds, especially where the terrain simplifies under them. Compare long trunks at the last visible distance before extending the range of moving objects.
 
 The [72 fixed views](../../tests/studio-lod-silhouette.test.js) now check four sizes and three angles. [Compare the silhouettes](../../tests/results/gaussian-lod/comparison.png). Next check remaining clumps in palmetto fans, thin sea oat tips and seasonal layers during wind and camera motion. Profile GPU color patch union at full resolution during travel. Check patch stability across the color tolerance and brush-stroke stability on moving animals and layered transparency. Check highlight clipping at the 3× bounce default and 50× maximum. Compare moving silhouettes through waves as animals surface.

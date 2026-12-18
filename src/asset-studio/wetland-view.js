@@ -127,6 +127,37 @@ const habitat=`
   return mix(c2,c3,(t-.68)/.32);
  }`;
 
+// A loose volume has its own transform and moisture. Everything else,
+// including the sediment atlas, runup field, lighting and caustics, comes
+// from the active beach. Never displace it by the terrain edits below it.
+export function beachSandSurface(terrain,deposit=false){
+ const material=new T.ShaderMaterial({
+  uniforms:{...terrain.uniforms,pileWet:{value:-1}},
+  defines:{...terrain.defines,SHORE_VOLUME:1,GROUND_PATCH:1},
+  transparent:deposit,side:deposit?T.FrontSide:T.DoubleSide,
+  vertexShader:wetlandGLSL+coastalFieldsGLSL+habitat+`
+   attribute float layerDepth;
+   varying vec3 worldPosition;
+   varying vec4 pileSurface;
+   varying vec2 duneSlope,editSlope;
+   void main(){
+    worldPosition=(modelMatrix*vec4(position,1.)).xyz;
+    vec3 n=normalize(transpose(inverse(mat3(modelMatrix)))*normal);
+    pileSurface=vec4(n,layerDepth);
+    duneSlope=editSlope=vec2(0.);
+    standCover=0.;
+    CoastalField cf=sampleCoastalField(worldPosition.xz,worldPosition.y,length(n.xz));
+    vCoastalA=vec4(cf.moisture,cf.salinity,cf.windExposure,cf.saltSpray);
+    vCoastalB=vec4(cf.sandMobility,cf.organicMatter,cf.rosemaryInhibition,cf.d);
+    gl_Position=projectionMatrix*viewMatrix*vec4(worldPosition,1.);
+   }`,
+  fragmentShader:'uniform float pileWet; varying vec4 pileSurface;\n'+terrain.fragmentShader
+   .replace('gl_FragColor=vec4(groundColor,1.);','gl_FragColor=vec4(groundColor,smoothstep(.0006,.012,pileSurface.w));')
+ });
+ material.defaultAttributeValues.layerDepth=[1];
+ return material;
+}
+
 // The sun and point lights see a small part of the camera-centred coastal grid.
 // Store its original triangles in concentric rings so a shadow camera can issue
 // one bounded draw. Heights, winding and the normal colour mesh are shared.
@@ -312,9 +343,14 @@ export class WetlandView{
      `float lift=0.;${isPatch?'gl_FragDepth=localEdited(p.xz,0)?gl_FragCoord.z:min(1.,gl_FragCoord.z+.0006*(1.-gl_FragCoord.z));':'gl_FragDepth=gl_FragCoord.z;'}`)
     .replace('vec3 prior=n;',`vec2 bedDx=dFdx(p.xz),bedDy=dFdy(p.xz);
      float span=clamp(max(length(bedDx),length(bedDy)),0.0001,200.);
-     ${isPatch?'if(!granular)discard;':'if(sandPatchActive&&granular&&localEdited(p.xz,0))discard;'}
+     #ifdef SHORE_VOLUME
+      if(pileSurface.w<.0006)discard;
+      float farMix=0.;
+     #else
+      ${isPatch?'if(!granular)discard;':'if(sandPatchActive&&granular&&localEdited(p.xz,0))discard;'}
+      float farMix=${isPatch?'0.':'smoothstep(72.,180.,length(p.xz-cameraPosition.xz))'};
+     #endif
      if(clipWaves&&belowReflector(p))discard;
-     float farMix=${isPatch?'0.':'smoothstep(72.,180.,length(p.xz-cameraPosition.xz))'};
      float h=p.y;vec2 slope=duneSlope;
      if(farMix>0.&&!clipWaves){
       float exact=landHeight(p.xz),dx=clamp(span,.35,5.);
@@ -326,7 +362,12 @@ export class WetlandView{
      vec3 prior=n;`)
     .replace('vec3 prior=n;',`
     float camDist=length(cameraPosition-p);
-    n=normalize(vec3(slope.x+n.x/n.y,1.,slope.y+n.z/n.y));
+    #ifdef SHORE_VOLUME
+     n=normalize(pileSurface.xyz);
+     sSlope=vec2(0.);
+    #else
+     n=normalize(vec3(slope.x+n.x/n.y,1.,slope.y+n.z/n.y));
+    #endif
     vec3 bedNormal=n;
     // Porous beach-sand van Genuchten (1980) capillary retention + wave-runup swash margin
     float dShore=vCoastalB.w;
@@ -340,13 +381,16 @@ export class WetlandView{
     float alphaVG=1.65/max(.15,coastalClimateA.z);
     vec2 wSand=p.xz+survey;
     float Se=h<=coastalClimateA.x*tideFactor+.02?1.:pow(1.+pow(max(1e-6,alphaVG*psi),3.2),-.6875);
+    #ifdef SHORE_VOLUME
+     if(pileWet>=0.)Se=pileWet;
+    #endif
     float rainWet=clamp(weatherA.x,0.,1.);
     float rainPatch=rainWet>.002?(.82+.18*landNoise(wSand*.18)):0.;
     float SeEff=max(Se,rainWet*rainPatch*.88);
     // Gentle dry-only wind-drift wave bed contribution (never applied to submerged seafloor/swash)
     float sMod=fade*.18*smoothstep(.05,.45,cfSandMobility)*(1.-SeEff*.90)/(1.+camDist*.045);
     n=normalize(n+vec3(sSlope.x,0.,sSlope.y)*sMod);
-    shadeCoastalSediment(grainMap,wSand,bedDx,bedDy,span,coastalClimateB.yz,dShore,
+    shadeCoastalSediment(grainMap,wSand,p.y,bedDx,bedDy,span,coastalClimateB.yz,dShore,
                         coastalClimateA.x*tideFactor-h,SeEff,cfSandMobility,grain,fleckAmount,base,n);
     float beachCover=1.,zoneD=dShore;
     float coastAlong=dot(wSand,vec2(.906308,-.422618));
@@ -440,7 +484,13 @@ export class WetlandView{
       #endif
       vec4 d=projectionMatrix*viewMatrix*vec4(at,1.);
       gl_FragDepth=clamp(.5+.5*d.z/d.w,0.,1.);
-     }vec2 finish=groundFinish(p.xz);`)
+     }
+     #ifdef SHORE_VOLUME
+      vec2 finish=vec2(0.);
+     #else
+      vec2 finish=groundFinish(p.xz);
+     #endif
+    `)
     .replace('props.x=mix(props.x,min(props.x,.13),wet*.84);',`
      props.x=mix(props.x,min(props.x,.13),wet*.84);
      props.x=mix(props.x,.09,seepFilm*.92);`)
@@ -483,6 +533,7 @@ export class WetlandView{
   this.shadowGrid=view.shadows?new CoastalShadowGrid(this.geometry,view.shadows.terrainShadowMat):null;
   if(sharedPatch){
    const mat=this.terrain;
+   this.sandSurface=deposit=>beachSandSurface(mat,deposit);
    mat.uniforms.shorePatch={value:false};
    mat.vertexShader='uniform bool shorePatch;\n'+mat.vertexShader
     .replace('vec2 p0=landPoint();','vec2 p0=shorePatch?position.xz:landPoint();')

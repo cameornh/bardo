@@ -14,7 +14,7 @@ import {Wetland} from '../src/asset-studio/wetland.js';
 import {REGIONAL_FAUNA,CoastalFaunaSim,CoastalFaunaView,collectFaunaEllipsoids} from '../src/asset-studio/coastal-fauna.js';
 import {stepVisitors,stepGulfHunters} from '../src/asset-studio/gulf-visitors.js';
 import {groups} from '../src/asset-studio/island-shore/animal-contact.js';
-import {stepEscape,startEscape,advanceSculpts} from '../src/asset-studio/island-shore/release-response.js';
+import {stepEscape,startEscape,advanceSculpts,watchLanding} from '../src/asset-studio/island-shore/release-response.js';
 import {struggle} from '../src/asset-studio/island-shore/struggle.js';
 import {growCoastalFaunaAsset,installCoastalFaunaMaterials} from '../src/asset-studio/coastal-fauna-assets.js';
 import {seedLibrary} from '../src/asset-studio/model.js';
@@ -331,4 +331,43 @@ test('a placed crab pushes back on its own rigid grip while an inert sculpt foll
  assert.ok(shore.waryBodies.get(animal.body).handMemory.until>35);
  sim.time=150;watchSculpts(shore,{});
  assert.equal(shore.waryBodies.size,0);
+});
+
+test('even a grip released before a force step flushes shorebirds and delays the commute back',()=>{
+ for(const speciesId of ['wilsons-plover','american-oystercatcher','sanderling','royal-tern','laughing-gull']){
+  const sim=new CoastalFaunaSim(2187),fauna=view(sim),a={...gull(0),speciesId,distraction:1};
+  sim.agents=[a];sim.land={height:()=>0};
+  fauna.view.camera={position:{x:-1,z:0}};
+  const ctx={land:sim.land,seaLevel:0,time:0};
+  const point=new Vector3(0,a.y,0);
+  startEscape(a,Math.PI); // still fleeing a previous disturbance
+  assert.equal(fauna.beginGrab(point,.08),1);
+  fauna.endGrab();
+  assert.ok(a.releaseAlarm.x>.9&&a.airborne&&!a.distraction,speciesId);
+  for(let i=1;i<=150;i++){
+   sim.time=ctx.time=i/25;
+   if(a.releaseAlarm)stepEscape(a,.04,ctx);
+   else assert.ok(watchLanding(a,.04,ctx),speciesId);
+  }
+  assert.ok(a.x>9&&!a.airborne&&a.state==='watching'&&a.fear>0,speciesId);
+  assert.ok(Math.cos(a.yaw)<-.95);
+  const remaining=a.handMemory.watchUntil-ctx.time;
+  assert.ok(remaining>4);
+  rememberHand(a,ctx.time,5);
+  assert.equal(a.handMemory.watchUntil-ctx.time,remaining);
+  assert.equal(watchLanding(a,.04,{...ctx,time:a.handMemory.watchUntil}),false);
+  assert.equal(fauna.beginGrab(new Vector3(a.x,a.y,a.z),.08),1);
+  fauna.endGrab();
+  assert.ok(a.handMemory.watchUntil-sim.time>a.releaseAlarm.duration+8);
+ }
+});
+
+test('a handled bird circles over deep water while a grounded chick stays flightless',()=>{
+ const ctx={land:{height:()=>-1},seaLevel:0,time:4},a={...gull(10,1),handMemory:{x:0,z:0,watchUntil:10}};
+ for(let i=0;i<50;i++)assert.ok(watchLanding(a,.04,ctx));
+ assert.ok(a.airborne&&a.y>1&&Math.hypot(a.x,a.z)>9);
+ a.downy=true;a.airborne=false;
+ assert.equal(watchLanding(a,.04,ctx),false);
+ ctx.land.height=()=>0;a.y=.08;
+ assert.ok(watchLanding(a,.04,ctx)&&!a.airborne);
 });
