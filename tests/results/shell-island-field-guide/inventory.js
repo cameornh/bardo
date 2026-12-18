@@ -60,7 +60,7 @@ const inventory=[
   "id": "prickly-pear",
   "name": "Coastal prickly pear",
   "latin": "Opuntia humifusa",
-  "note": ""
+  "note": "Low chains of flattened pads bear tiny bristle clusters on both faces. Yellow flowers along the rim give way to red fruit."
  },
  {
   "status": "Beach",
@@ -573,7 +573,7 @@ const inventory=[
   "kind": "Animals",
   "habitat": "Open beach",
   "id": "mudbean",
-  "name": "Forkclaw crab",
+  "name": "Fork crab",
   "latin": "Imagined species",
   "note": "Holds its long, forked arms above the sand when startled. Grazes the damp strand."
  },

@@ -316,6 +316,10 @@ export async function openField(){
   const height=Math.max(size.y,size.x*.75,size.z*.72)*margin*(fishProfiles[id]?.849:id==='portuguese-man-o-war'?1.04:id==='spiders'?1.19:['petal-mite','milk-star'].includes(id)?1.31:1);
   const distance=Math.max(allowProps&&animals.has(id)?.28:sites.has(id)?(id==='spionid'?.19:id==='epiphytes'?.82:['sand-dollar','shell-calc','sea-star'].includes(id)?1.65:Math.min(1.45,Math.max(.42,-center.y*.82))):plants.has(id)?2.25:id==='tiger-beetle'?2.52:1.72,(sites.has(id)?1.32:1.9)*height);
 
+  if(id==='prickly-pear'){
+   dir.set(-.85,.53,-1);
+   center.y+=.018;
+  }
   if(id==='epiphytes')center.y+=.088;
   controls.target.copy(center);
   camera.position.copy(center).addScaledVector(dir.normalize(),distance);

@@ -53,7 +53,10 @@ export class StudioWalk {
   p.y+=this.speedY*dt;
   const grounded=p.y<=bed+EYE;
   if(grounded){
-   if(!this.wasGrounded&&this.speedY<-.75)this.onContact?.({x:p.x,y:bed+.006,z:p.z},-this.speedY,false);
+   if(!this.wasGrounded&&this.speedY<-.75){
+    this.onContact?.({x:p.x,y:bed+.006,z:p.z},-this.speedY,false);
+    this.view.activePhysics?.shore?.bedPores?.press(p.x,p.z,.115,720-360*this.speedY);
+   }
    p.y=bed+EYE;this.speedY=Math.max(0,this.speedY);
   }
   const distance=step*Math.hypot(strafe,ahead),speed=dt>0?distance/dt:0;
@@ -70,6 +73,7 @@ export class StudioWalk {
     const localWater=wet?this.view.sea.height(x,z):-Infinity;
     const action=waterborne?(p.y<localWater-.08?'submerged-stroke':'surface-stroke'):(wet?'wade':'footfall');
     const y=action==='submerged-stroke'?p.y-.18:wet?localWater+.018:bed+.012;
+    if(grounded&&!waterborne)this.view.activePhysics?.shore?.bedPores?.press(x,z,.085,720+95*gaitSpeed);
     this.onContact?.({x,y,z},gaitSpeed*(waterborne?.35:.36),wet,action);
    }
   }else if(!grounded||distance===0)this.stride=0;

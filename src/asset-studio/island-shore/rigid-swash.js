@@ -1,5 +1,6 @@
 // Loose beach finds have individual world positions and angular momentum.
 // Sparse contacts stay on the CPU, next to the authoritative water/bed samples.
+import {waterPressure} from './water-entry.js';
 import {GelMats} from './gel-cohesion.js';
 import {GelLinks,gels,gripFactor,impactGel,updateGel} from './gels.js';
 import {Quaternion,Vector3} from 'three';
@@ -36,12 +37,18 @@ function ground(s,bed,changed){
  s.sx=(du+c*v)/CELL;s.sz=(dv+c*u)/CELL;
 }
 
-function accelerate(s,dt,sea,props){
+function accelerate(s,dt,sea,props,pores){
  const h=s.thickness,density=s.relativeDensity;
  const level=sea.height(s.px,s.pz),depth=level-s.floor-s.lift;
  if(s.dropped&&s.vy<-.12&&s.wet===0&&depth>0&&level>s.floor+.01){
   entrain(sea,s.px,s.pz,Math.min(1.6,-s.vy*s.radius),.12*s.vx,.12*s.vz);
   props?.onWaterEntry?.(s.material,{x:s.px,y:level,z:s.pz},s.radius,1/s.invMass,-s.vy);
+ }
+ if(s.lift>0&&!s.gel&&!s.matKey){
+  s.wet=depth>0?waterPressure(s,depth,sea.flow(s.px,s.pz),dt):0;
+  s.vy-=dt*9.81*(1-s.wet/density);
+  s.speed=Math.hypot(s.vx,s.vz);
+  return true;
  }
  const wet=s.wet=clamp(depth/h,0,1);
  const gravity=9.81*(1-wet/density);
@@ -78,7 +85,9 @@ function accelerate(s,dt,sea,props){
  const step=dt*(contact?1/1.4:1);
  const drag=(s.gel?.84+.16*gels[s.gel].viscosity:.84)*wet/(density*h);
  const ax=contact?-normal*s.sx:0,az=contact?-normal*s.sz:0;
- const friction=contact?normal*gripFactor(s)*((s.generation?.46:.14)+.043*clamp(s.length/h-1,0,2)+.16*(1-wet)):0;
+ let friction=contact?normal*gripFactor(s)*((s.generation?.46:.14)+.043*clamp(s.length/h-1,0,2)+.16*(1-wet)):0;
+ if(contact&&s.speed>0&&!wet&&pores?.contacts.length)
+  friction*=1+.32*pores.suction(s.px,s.pz);
  const head=drag*Math.hypot(ux,uz);
  const tx=s.vx+step*(ax+head*ux),tz=s.vz+step*(az+head*uz);
  if(tx*tx+tz*tz<=(step*friction)**2){
@@ -189,12 +198,35 @@ function candidate(a,b,pairs,dt,steps){
  return Math.max(steps,Math.min(48,Math.ceil(dt*travel)));
 }
 
+function rotate(s,dt){
+ const omega=Math.hypot(s.wx,s.wy,s.wz);
+ if(omega){
+  axis.set(s.wx,s.wy,s.wz).multiplyScalar(1/omega);
+  s.rotation.premultiply(delta.setFromAxisAngle(axis,omega*dt)).normalize();
+  s.angle+=omega*dt;
+ }
+}
+
+function move(s,dt,props,pores){
+ s.px+=dt*s.vx;s.pz+=dt*s.vz;
+ if(s.held){s.floor+=dt*s.vy;return;}
+ if(s.lift>0||s.vy){
+  s.lift+=dt*s.vy;
+  if(s.lift<=0){
+   if(s.vy<-.12&&pores)pores.press(s.px,s.pz,s.radius,(9.81-s.vy/.035)/s.invMass);
+   if(s.dropped&&s.vy<-.5)props?.onLand?.(s.material,{x:s.px,y:s.floor,z:s.pz},s.radius,1/s.invMass,-s.vy);
+   if(s.gel)impactGel(s,-s.vy);
+   s.dropped=false;s.lift=0;s.vy=s.vy<-.55?-s.vy*(gels[s.gel]?.rebound??.12):0;
+  }
+ }
+}
+
 export class SwashBodies{
  constructor(){
   this.mats=new GelMats();this.gels=new GelLinks();this.held=[];this.bins=new Map();this.bodies=[];this.pairs=[];this.revision=0;
  }
  advance(local,sea,bed,dt,changed){
-  const {bodies,bins,pairs,props,rocks}=this;
+  const {bodies,bins,pairs,props,rocks,bedPores}=this;
   rocks?.begin(dt);
   bodies.length=pairs.length=this.held.length=0;bins.clear();
   let steps=1,active=0,restRadius=0,maxSweep=0;
@@ -221,7 +253,14 @@ export class SwashBodies{
     // closes the gap, ignoring sub-millimetre changes from wind ripples.
     if(prev!=null&&(s.lift>0||prev-s.floor>.001))s.lift=Math.max(0,s.lift+prev-s.floor);
    }
-   if(!sweptHand)s.awake=accelerate(s,dt,sea,props);
+   s.flight=0;
+   if(!sweptHand){
+    if(s.lift>0&&!s.gel&&!s.matKey){
+     const travel=dt*(Math.abs(s.vy)+9.81*dt+.25*s.speed);
+     s.flight=Math.min(32,Math.max(1,Math.ceil(travel/Math.max(.004,.4*s.thickness))));
+     s.awake=true;
+    }else s.awake=accelerate(s,dt,sea,props,bedPores);
+   }
    s.paired=false;s.order=bodies.length;bodies.push(s);
   }
   if(this.gels.links.length)this.gels.advance(dt,local,this.timber);
@@ -258,15 +297,15 @@ export class SwashBodies{
    for(const s of bodies){
     if(!s.awake||step&&!s.paired)continue;
     const interval=s.paired?sub:dt;
-    s.px+=interval*s.vx;s.pz+=interval*s.vz;
-    if(s.held){s.floor+=interval*s.vy;continue;}
-    if(s.lift>0||s.vy){
-     s.lift+=interval*s.vy;
-     if(s.lift<=0){
-      if(s.dropped&&s.vy<-.5)props?.onLand?.(s.material,{x:s.px,y:s.floor,z:s.pz},s.radius,1/s.invMass,-s.vy);
-      if(s.gel)impactGel(s,-s.vy);
-      s.dropped=false;s.lift=0;s.vy=s.vy<-.55?-s.vy*(gels[s.gel]?.rebound??.12):0;
-     }
+    if(!s.flight){move(s,interval,props,bedPores);continue;}
+    // Resolve the crossing locally. A thin valve can enter and leave
+    // within one swash tick. Never multiply the work of unrelated pairs.
+    const count=s.paired?Math.ceil(s.flight/steps):s.flight;
+    const h=interval/count;
+    for(let i=0;i<count;i++){
+     accelerate(s,h,sea,props,bedPores);
+     move(s,h,props,bedPores);
+     rotate(s,h);
     }
    }
    for(let k=0;k<pairs.length;k+=2)collide(pairs[k],pairs[k+1],rocks,this.gels);
@@ -279,12 +318,7 @@ export class SwashBodies{
    const prev=s.floor;
    ground(s,bed,false);
    if(s.lift>0||prev-s.floor>Math.max(.01,.45*dt*s.speed))s.lift=Math.max(0,s.lift+prev-s.floor);
-   const omega=Math.hypot(s.wx,s.wy,s.wz);
-   if(omega){
-    axis.set(s.wx,s.wy,s.wz).multiplyScalar(1/omega);
-    s.rotation.premultiply(delta.setFromAxisAngle(axis,omega*dt)).normalize();
-    s.angle+=omega*dt;
-   }
+   if(!s.flight)rotate(s,dt);
    s.dx=s.px-s.x;s.dz=s.pz-s.z;
    s.travel=s.dx*s.ux+s.dz*s.uz;
    s.speed=Math.hypot(s.vx,s.vz);s.revision++;

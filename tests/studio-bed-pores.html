@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Island wet sand contact</title>
+<style>
+ #asset-studio{display:block!important;height:auto!important}
+ #asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+ #asset-studio .studio-viewport{width:640px;height:480px}
+ body:has(#results){overflow:auto!important;height:auto}
+ body:has(#results) #asset-studio{display:none!important}
+ #results{display:flex;flex-wrap:wrap}
+ figure{margin:0;width:33%} img{width:100%} pre{width:100%;white-space:pre-wrap}
+</style>
+<script type="module">
+import {startStudioApp} from '../src/asset-studio/main.js';
+import {StudioView} from '../src/asset-studio/view.js';
+import {waterline} from '../src/asset-studio/island-shore/index.js';
+
+const draw=StudioView.prototype.draw,results=document.createElement('section');
+const report=document.createElement('pre'),errors=[];
+let view;
+try{
+ history.replaceState(null,'','?test=wetland&seed=2187');
+ StudioView.prototype.draw=function(){view=this;};
+ await startStudioApp();
+ const frame=()=>new Promise(r=>requestAnimationFrame(r));
+ for(let i=0;!view&&i<300;i++)await frame();
+ const {renderer,garden,controls,camera,sea}=view;
+ renderer.debug.onShaderError=(gl,p,v,f)=>errors.push(gl.getShaderInfoLog(v),gl.getShaderInfoLog(f),gl.getProgramInfoLog(p));
+ if(!view.activePhysics)await document.getElementById('studio-play').onclick();
+ for(let i=0;!view.activePhysics&&i<300;i++)await frame();
+ if(!view.studioClock.paused)document.getElementById('studio-full-pause').click();
+ const {shore,sandTerrain}=view.activePhysics;
+ const pores=shore.bedPores;
+ sea.setWind(1,48);sea.sampleTime(5);
+ const {x,y:z}=waterline(garden.land,sea.seaLevel+.12),y=sandTerrain.height(x,z);
+ controls.enableDamping=false;controls.minDistance=.01;
+ camera.position.set(x+.22,y+.94,z+.48);controls.target.set(x,y,z);controls.update();
+ function capture(label){
+  draw.call(view);
+  const figure=document.createElement('figure'),img=new Image(),caption=document.createElement('figcaption');
+  img.src=renderer.domElement.toDataURL();img.alt=caption.textContent=label;
+  figure.append(img,caption);results.append(figure);
+ }
+ capture('Before');
+ pores.press(x,z,.085,970);
+ capture('Contact');
+ const drawdown=pores.suction(x,z);
+ pores.advance(3);
+ capture('After 3 seconds');
+ report.textContent=JSON.stringify({drawdown,recovered:pores.suction(x,z),errors,depth:sea.height(x,z)-y});
+}catch(error){report.textContent=error.stack;}
+finally{
+ window.dispatchEvent(new Event('pagehide'));StudioView.prototype.draw=draw;
+ results.id='results';results.append(report);document.body.append(results);
+}
+</script>

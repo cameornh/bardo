@@ -53,7 +53,7 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
  const generated = new Map();
  for (const spec of COASTAL_SPECIES) {
   const assetSeed = Math.floor(rng() * 4294967296);
-  const a = growCoastalSpecies(spec.id, assetSeed);
+  const a = growCoastalSpecies(spec.id, assetSeed, {live});
   a.ecology = {
    guild: spec.guild,
    scientificName: spec.scientificName,

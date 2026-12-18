@@ -609,6 +609,54 @@ function growGoldenaster(id, name, seed) {
 //    obovate succulent cladode pads, pale needle areoles & golden/maroon flowers)
 //    Abrahamson & Rubinstein (1976): branching prostrate pads anchoring xeric dunes.
 // ---------------------------------------------------------------------------
+// The basal joint trails along the ground. Daughter pads grow from successive
+// rims with their broad axes roughly in the plane of the parent.
+function growDuneCactus(id,name,seed){
+ const rng=randomSequence(seed),yaw=TAU*rng(),parts=[];
+ const run=new Vector3(Math.cos(yaw),0,Math.sin(yaw));
+ const across=new Vector3(-run.z,0,run.x);
+ function pad(i,parent,rise,spread,turn,length){
+  const dir=run.clone().multiplyScalar(Math.cos(rise)).addScaledVector(UP,Math.sin(rise))
+   .addScaledVector(across,spread).normalize();
+  const base=parent?parent.tip.clone().addScaledVector(parent.dir,-.009):new Vector3(0,.032,0);
+  const seg=makeSegment('pad-'+i,'Cladode '+(i+1),base,dir,length,.025,
+    parent?.section.id??'ground','succulent-leaf',i?210:320,4.5,1300);
+  const p=seg.section;
+  parts.push(p);
+  const normal=worldDirToLocal(dir,across.clone().applyAxisAngle(UP,turn+.18*centered(rng)));
+  const phi=Math.atan2(normal.z,normal.x);
+  const width=.55+.15*rng();
+  addRibbon(p,'cladode-face-'+i,mountOnCapsule(p,.002,phi),UP,normal,length,width,
+   .08*centered(rng),.015,'succulent-leaf',1.31,.08);
+  p.marks[0].color=['#77814b','#899655','#94a360','#82934f','#a0aa61'][i];
+  // A single editable bristle brush seeds the paired rows on both faces.
+  addDab(p,'areole-field-'+i,mountOnCapsule(p,length*.5,phi),normal,UP,.038,.06,0,0,'sea-oat-plume');
+  if(i===2||i===4){
+   const root=mountOnCapsule(p,length,phi,1.31);
+   const pole=worldDirToLocal(dir,UP).addScaledVector(UP,1.3).normalize();
+   const east=pole.clone().cross(normal).normalize(),north=east.clone().cross(pole);
+   addDab(p,'bloom-calyx',mountOnCapsule(p,length-.019,phi),pole,east,.036,.38,0,.04,'succulent-leaf');
+   p.marks.at(-1).color='#909849';
+   for(let j=0;j<12;j++){
+    const a=j*GOLDEN,radial=east.clone().multiplyScalar(Math.cos(a)).addScaledVector(north,Math.sin(a));
+    const petal=radial.clone().multiplyScalar(j<7?.86:.48).addScaledVector(pole,j<7?.55:.9);
+    addDab(p,'bloom-petal-'+j,root,petal,pole,.04+.008*rng(),.32,.15,.08,'dune-bloom-gold');
+    p.marks.at(-1).color=j<7?'#ffce48':'#ffdf63';
+   }
+   addDab(p,'bloom-heart',root,pole,east,.036,.4,0,.05,'dune-bloom-gold');
+   p.marks.at(-1).color='#cc761b';
+   addDab(p,'fruit-tuna',root,pole,east,.056,.42,0,.04,'cactus-fruit');
+  }
+  return seg;
+ }
+ const root=pad(0,null,.16,0,1.48,.194);
+ const left=pad(1,root,.57,-.68,-.48,.179);
+ pad(2,left,1.29,-.32,-.76,.159);
+ const right=pad(3,root,1.68,.48,.45,.199);
+ pad(4,right,2.13,.33,.92,.153);
+ return {id,name,spacing:.05,duration:3,parts};
+}
+
 function growPricklyPear(id, name, seed) {
  const rng = randomSequence(seed);
  const asset = {id, name, spacing: 0.05, duration: 3, parts: []};
@@ -2050,7 +2098,8 @@ export const SPECIES_BY_ID = new Map(COASTAL_SPECIES.map(s => [s.id, s]));
 export function growCoastalSpecies(speciesId, seed, overrides = {}) {
  const spec = SPECIES_BY_ID.get(speciesId);
  if (!spec) throw Error('Unknown coastal species: ' + speciesId);
- const asset = spec.grow('example-' + spec.id, overrides.name ?? spec.name, seed);
+ const grow = overrides.live && speciesId==='prickly-pear' ? growDuneCactus : spec.grow;
+ const asset = grow('example-' + spec.id, overrides.name ?? spec.name, seed);
  asset.speciesId = spec.id;
  return asset;
 }

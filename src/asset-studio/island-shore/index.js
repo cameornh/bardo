@@ -1,3 +1,4 @@
+import {MAX_CONTACTS} from './bed-pores.js';
 import {establishCrescents} from '../sketch-fauna/shingle.js';
 import {gels} from './gels.js';
 import {RockView} from './rock-view.js';
@@ -31,7 +32,8 @@ export class IslandShore{
   this.film=createFilm(view.renderer,cpu);
   this.bands=new SurfBands();
   this.rocks=new RockView(view);
-  this.uniforms={rockPlanes:this.rocks.facets,stoneStrokes:{value:this.rocks.texture},surfBands:{value:this.bands.texture},runupField:{value:null},runupCenter:{value:new Vector2()},
+  this.uniforms={poreCount:{value:0},poreDraw:{value:new Float32Array(MAX_CONTACTS*4)},
+   rockPlanes:this.rocks.facets,stoneStrokes:{value:this.rocks.texture},surfBands:{value:this.bands.texture},runupField:{value:null},runupCenter:{value:new Vector2()},
    shoreMinerals:{value:makeTexture()},shoreAmount:{value:1}};
   this.local=new PoolView(this.uniforms,view.renderer);
   this.attached=new WeakSet();
@@ -108,6 +110,7 @@ export class IslandShore{
   this.bands.update(oceanView.bands);
   this.rocks.update(sea.stones?.motion?.rocks);
   this.local.update(sea.pools,this.view.camera.position);
+  this.uniforms.poreCount.value=activePhysics?.shore?.bedPores?.pack(this.uniforms.poreDraw.value)??0;
   // Recenter the high-resolution spray/film history on a new disturbance.
   // Finite pools, erosion and wet deposits persist in world space.
   const focus=sea.pools?.focus??{x:this.home.x,z:this.home.y};

@@ -1,3 +1,4 @@
+import {faceNormal} from './water-entry.js';
 import {INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../coastal-climate.js';
 import {makeBody,SwashBodies} from './rigid-swash.js';
 import {MAX_SWASH_TRAVEL} from '../shore-bedload.js';
@@ -118,6 +119,7 @@ export class RollingStones{
   s.floor=this.bed(s.px,s.pz);
   s.lift=Math.max(0,y-s.floor);
   s.wet=0;s.dropped=true;
+  faceNormal(s,st.tile.ellipsoids?.[st.g.indices?.[0]],st.g.load?.parts);
   s.material=st.tile.items[st.g.itemIndices[0]]?.materialId??s.stone;
   s.vx=st.vx;s.vy=st.vy;s.vz=st.vz;s.speed=Math.hypot(s.vx,s.vz);
   s.wx=st.vPitch;s.wz=st.vRoll;

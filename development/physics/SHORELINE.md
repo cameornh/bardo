@@ -8,6 +8,27 @@ December 16, 2026 · [Physics backlog](BACKLOG.md) · [Research index](SOURCES.m
 
 **[Shell Island Beach](../../?scene=asset-studio&test=wetland)** starts muted at the waterline. Use **Enable studio sound** to listen for this visit. Press **Play physics**, aim at the edge of the surf and hold left click. The hand starts at 14.6 cm radius. Right click while aiming to cycle through the five radii of 80, 34.2, 14.6, 6.2 and 2.7 cm. Release left click to lift, then click again to drop. The hand reports litres and wetness. A large wet cut may exceed the new 1,650 N limit. Drop successive small wet cuts on two supported sides, bridge the gap and let waves reach the feet. **Shoreline finish** toggles the grain, stone and foam shading only.
 
+### Wet sand and skipping
+
+December 18, 2026 · [Sources](SOURCES.md#2026-12-18) · [Numerical checks](../../tests/studio-shore-pressure.test.js) · [Wet sand preview](../../tests/studio-bed-pores.html)
+
+A footfall, landing, direct ground strike or falling loose object loads the wet surface layer. Dense sand dilates under shear. A larger patch of surface water feeds the newly opened pores, so the sand lightens beyond the contact and briefly resists sliding more strongly. Loose deposits can compact and express water under a lighter load. The patch spreads as its peak fades. Fresh swash erases it. In the seed 2187 preview the normalised draw at the centre fell from 1 to about 0.0016 in three seconds.
+
+This is a reversible surface film estimate. The CPU keeps at most 16 recent contacts and the ground shader evaluates their signed contribution. The 0.42 mm film, spreading rate, load estimates and recovery times are tuning values. Initial porosity and positive bed relief approximate packing. There is no permanent consolidation, resolved groundwater flow or change in bulk water inventory from this effect. Check repeated loading of a freshly deposited mound against a compacted bed at matching saturation.
+
+Previously a 90 × 12 mm test piece thrown at 11 m/s entered the water once at each of three inclinations. A freely moving rigid beach find now presents its rotating broad face to the relative flow. Immersion determines wetted area and buoyancy. Pressure resists normal slip more than edgewise motion for a thin body. With the leading edge raised, this can redirect horizontal momentum upwards. The crossing is subdivided locally up to 32 times per contact interval. There is no skip event, target angle or injected upward impulse.
+
+| Calm water, 2 m deep | Horizontal speed | Leading edge | Water entries at 24 Hz | Outcome |
+| --- | ---: | ---: | ---: | --- |
+| Thin test piece | 11 m/s | +18° | 7 | Six exits, then sank |
+| Same piece | 11 m/s | level or −18° | 1 | Sank |
+| Same piece | 3 m/s | +18° | 1 | Sank |
+| 90 × 85 mm control | 11 m/s | +18° | 1 | Sank |
+| Generated coquina, 91 × 32 mm | 15 m/s | +18° | 3 | Two exits, then sank |
+| Same cobble | 15 m/s | level | 1 | Sank |
+
+The releases start 30 mm above calm water, descending at 0.85 m/s. The coquina comes from seed 2187, tile (−4, −2), using its existing assigned mass. Entry distances were 0.48, 2.96 and 4.60 m at 24 Hz versus 0.47, 2.96 and 4.57 m at 120 Hz. Flow-relative kinetic energy decreases in the pressure step. These are prescribed release conditions passed through the carry and release solver. A player still needs to impart the speed and orientation. Measure typical hand releases in waves next. The pressure model uses a representative ellipse and applies the resultant at the centre. It omits pressure torque, spin stabilisation and resolved wake displacement. Background transport and gel cohesion retain their own solvers.
+
 ### Contact checks
 
 - The live menu has one beach. Old shoreline bookmarks keep their seed and other query parameters. Historical snapshots, saved worlds and the isolated test remain separate.

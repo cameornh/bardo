@@ -162,7 +162,7 @@ export function facePlanes(e){
 }
 export function rockTop(e){
  const faces=facePlanes(e);
- return {height(x,z){
+ return {height(x,z,underside=false){
   let low=-Infinity,high=Infinity;
   for(const {n,d} of faces){
    const r=d-n.x*(x-e.cx)-n.z*(z-e.cz);
@@ -170,7 +170,7 @@ export function rockTop(e){
    else if(n.y< -1e-7)low=Math.max(low,r/n.y);
    else if(r<0)return -Infinity;
   }
-  return high>=low?e.cy+high:-Infinity;
+  return high>=low?e.cy+(underside?low:high):-Infinity;
  }};
 }
 

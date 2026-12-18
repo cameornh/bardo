@@ -6,6 +6,10 @@
 
 **Item 14 is active.** The [transfer checks](TRANSFERS.md) now follow mouse meals into nursing and weaning, and coachwhip catches into eggs and hatchlings, alongside the insect and spider checks. The [nest audit](TRANSFERS.md#seabird-nests) reconciles gull and tern eggs and chicks with crab and gull meals across visits and saves. The [live raid checks](../../tests/studio-nest-care.test.js) now trace a meal through gut contents, reserves, maintenance and breeding. An isolated stretch stayed empty of both birds and ghost crabs for 48 hours with or without a resident observer. Extend the checks to other diets and to seasonal losses, recolonization and reproduction across several years. The [seagrass experiment](TRANSFERS.md) and [mouse seed stores](RECOVERY.md) advance items 16 and 18. Field calibration is still open.
 
+### Shelter and escape
+
+[Clearance experiments](SHELTER.md) found that an undercut can admit a worm while excluding a crab. A ridge across the entrance can deny both access. Next, give nearby animals reachable cover under movable objects and recheck escape as the bed changes. Empty hobbleshells need deeper chambers and sponges need real passages before they can house residents.
+
 ### Species behavior and ground nests
 
 For each animal, establish the social unit, number and roles of carers, foraging, threat response and stages of independence from species accounts. Record sources and separate measured behavior from simulation choices. A species that lays and leaves needs no attending adult. Keep each visible animal independently mobile and grabbable where its biology permits.
@@ -57,6 +61,8 @@ The [expanded diversity backlog](DIVERSITY.md) lists 190 more visible natural fo
 The [field guide](../../tests/results/shell-island-field-guide/index.html) has 108 visible forms including eight imagined animals, five aggregate effects and six shore finds. Its 119 captures and 192 planned entries include two additional proposals outside the natural roster, marine larvae and litter fungi. Every visible addition needs a recognizable form and a refreshed screenshot. Count shared forms once and keep microscopic populations at aggregate scale.
 
 **Animal travel.** The [return tests](../../tests/studio-wildlife-travel.test.js) exercise the mobile roster across Gulf and bay sectors, winter visitors, constrained ground and water paths, mobile bed cover and microscopic samples. Active saves keep exact poses. On unload, keep the census, durable habitat sites and any essential local anchors. [Travel checks](TRANSFERS.md#animal-travel) cover rigid parts, sand ceilings and multi-tile walls. Check changing tides and gate history, and test the cost of many simultaneous pools on a heavily edited beach.
+
+**December 18 field guide.** [Coastal prickly pear](../../tests/results/shell-island-field-guide/prickly-pear.webp) now grows low chains of fleshy pads with paired bristle fields, yellow flowers and seasonal red fruit. [Fork crab](../../tests/results/shell-island-field-guide/mudbean.webp) keeps its existing save identity and food ledger. Both portraits were recaptured. Roster counts are unchanged.
 
 **Small seabed animals.** The [Microhabitats transects](../../tests/results/shell-island-field-guide/index.html#microhabitats) locate existing amphipods, grass ceriths, dwarf brittle stars, hunting ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated urchins and Florida sea cucumbers. All nine can move across patches, be carried and escape after release. [Local food and handling checks](TRANSFERS.md#small-seabed-animals) cover meals, oxygen demand, worker replay and persistence. Remaining work includes attachment to specific blades, excavated burrow geometry, movement through damaged beds and population calibration.
 

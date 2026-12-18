@@ -191,6 +191,7 @@ export function strikeGround(sim,point,force,water=sim.sea,waterMaterial=null){
  const m=tile?{...base,moisture:Math.min(1,tile.water/tile.mass),youngModulus:base.youngModulus*strength,
   yieldStress:base.yieldStress*strength,cohesion:base.cohesion*strength,adhesion:base.adhesion*strength}:base;
  const {reach,dent,recovery}=impactResponse(m,force);
+ if(!water)sim.shore?.bedPores?.press(point.x,point.z,Math.min(reach,CELL),force);
  if(!water)sim.soundContacts?.impulse(point,m,Math.min(reach,CELL),force);
  // Project onto actual collision shapes so a bulk impulse only reaches things touching the ground.
  sim.stand?.around(point,Math.min(4,4*reach));

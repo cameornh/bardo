@@ -25,6 +25,7 @@ import {
  isPrimaryCoastalMark,
  lodRangesForMaxDist
 } from './coastal-lod.js';
+import {padSurface} from './prickly-pear.js';
 import {markProfile,ribbonWidth} from './gaussian-marks.js';
 import {MAX_ACTIVE_CROWNS,instancedReed,crownTransform,plantedCrown,reedPartMatrix} from './reed-stand.js';
 
@@ -158,7 +159,9 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false){
   const sections=coastalCrown?(lod===1?(isWoody?2:3):(isWoody?4:5)):(coarse?2:lod===1?4:10);
   const stemBaseW=coastalCrown&&lod===1?(isWoody?1.06:1.18):1.0;
   const stemGrow=coastalCrown?(lod===0?(isWoody?1.06:1.18):lod===1?1.12:1.0):1.0;
-  if(!study?.stem({length,right,up,radius:stem.size[0],emit:surface(cane,null,0,0)}))for(let k=0;k<sections;k++){
+  const pad=p.id.startsWith('pad-')&&p.marks.find(mark=>mark.id.startsWith('cladode-face-'));
+  if(pad)padSurface(pad,p.marks.find(mark=>mark.id.startsWith('areole-field-')),lod,lobe);
+  else if(!study?.stem({length,right,up,radius:stem.size[0],emit:surface(cane,null,0,0)}))for(let k=0;k<sections;k++){
    const t=(k+.5)/sections;
    lobe(up.clone().multiplyScalar(length*k/sections),up.clone().multiplyScalar(length*(k+1)/sections),
     stem.size[0]*(isWoody?(.64-.05*t):(.57-.13*t))*stemBaseW,right,cane.clone().lerp(basalTone,(1-t)*.55),null,0,.56,0,stemGrow);
@@ -170,6 +173,7 @@ export function crownGeometry(asset,materials,lod,study=null,compact=false){
     r*.72,right,cane.clone().lerp(basalTone,.35),null,0,.58,coastalCrown?0.35:0,1);
   }
   for(const [j,mark] of seasonalMarks(species,p).entries()){
+   if(pad&&(mark===pad||mark.id.startsWith('areole-field-')))continue;
    const isDab=mark.kind==='dab';
    const spike=mark.id.startsWith('spikelet')||mark.id.startsWith('oat-')||mark.id.startsWith('panicle-');
    const isWoodyLeaf=mark.materialId==='oak-leaf'||mark.materialId==='pine-needle'||mark.materialId==='myrtle-leaf'||mark.materialId==='rosemary-needle';

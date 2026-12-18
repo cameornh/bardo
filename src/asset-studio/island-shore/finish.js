@@ -1,3 +1,4 @@
+import {MAX_CONTACTS} from './bed-pores.js';
 import {sampleBands} from './bands.js';
 import {EXTENT} from './swash.js';
 
@@ -21,6 +22,19 @@ vec4 runup(vec2 p){
  vec4 b=mix(texelFetch(runupField,i+ivec2(0,1),0),texelFetch(runupField,i+ivec2(1),0),s.x);
  return mix(a,b,s.y)*(1.-smoothstep(.36,.49,edge));
 }
+`;
+const pores=`
+ uniform int poreCount;
+ uniform vec4 poreDraw[${MAX_CONTACTS}];
+ float drawnFilm(vec2 xz){
+  float sum=0.;
+  for(int i=0;i<poreCount;i++){
+   vec4 p=poreDraw[i];
+   vec2 d=xz-p.xy;
+   sum+=p.w*exp(-dot(d,d)*p.z);
+  }
+  return clamp(sum,-1.,1.);
+ }
 `;
 const sediment=`
  float quartz=shoreAmount*(1.-smoothstep(15.,26.,dShore))*(1.-smoothstep(15.,37.,camDist));
@@ -51,6 +65,12 @@ const sediment=`
   // a smooth, reflective sheet. Retain rain and the native ground moisture.
   float film=max(sheen,max(rainWet*rainPatch,.18*SeEff+.28*wash.x));
   seepFilm=mix(seepFilm,film,local*quartz);
+  if(poreCount>0){
+   float draw=drawnFilm(bedUV+warp*.012)*quartz*(1.-flooded);
+   // Recessed menisci reduce both surface gloss and wet-sand darkening.
+   seepFilm=mix(seepFilm,step(draw,0.),abs(draw));
+   base*=1.+max(SeEff,wash.x)*(max(0.,draw)*vec3(.38,.44,.51)+min(0.,draw)*.14);
+  }
   base*=1.+quartz*local*SeEff*(1.-flooded)*(1.-sheen)*(1.-.73*wash.x)*vec3(.69,.54,.35);
  }
 `;
@@ -83,7 +103,7 @@ export function attachFinish(material,uniforms,water){
   source=replace(source,'float depth=10.;','float contactDepth=10.;\n');
   source=replace(source,'depth=max(.04,surface.y-', 'contactDepth=max(0.,surface.y-cameraPosition.y-dot(viewMatrix[1].xyz,bed));\n');
   source=replace(source,'return saltWater*vec2(breakerWash',froth);
- }else source=replace(source,'// Organic humus accumulation',sediment);
+ }else source=pores+replace(source,'// Organic humus accumulation',sediment);
  material.vertexShader=sampleBands(material.vertexShader);
  material.fragmentShader=shared+sampleBands(source);
  material.needsUpdate=true;

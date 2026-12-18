@@ -257,3 +257,9 @@ The [live family profiles](../../src/asset-studio/shorebird-families.js) use the
 - [Audubon on the royal tern](https://www.audubon.org/field-guide/bird/royal-tern) describes a single egg in most nests, grouping within two to three days, recognition by voice and feeding after first flight. [Cornell](https://www.allaboutbirds.org/guide/Royal_Tern/lifehistory) informed the 65 × 44 mm egg. The simulation uses family membership for recognition. The local care window of 120 days approximates part of the much longer period that families can remain together.
 
 The three-, four- and five-hour turns for terns, gulls and oystercatchers are tuning values. The plover uses 06:00 and 18:00 local solar time as approximate changes of watch. Food and safety can override all four schedules. The crèche search distance, display distances and flight speeds are also simulation choices.
+
+## 2026-12-18
+
+- [Missouri Department of Conservation, eastern prickly pear](https://mdc.mo.gov/discover-nature/field-guide/eastern-prickly-pear) · Low growth habit, flattened segments and bristle clusters.
+- [NC State Extension, eastern prickly pear](https://plants.ces.ncsu.edu/plants/opuntia-humifusa/common-name/eastern-prickly-pear-cactus/) · Yellow flowers and ripening fruit on the pad margins.
+- [Florida Sea Grant, sponges in the Florida Keys](https://gis.myfwc.com/FKNMS_WQPP/docs/wqpp/data/20170426/Sponges_Keys_to_Keys_FSG_20170426.pdf#page=2) · Examples of small invertebrates sheltered by the canal system. Local host and resident pairings still need evidence.

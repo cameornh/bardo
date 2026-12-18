@@ -181,3 +181,9 @@
 - [Untangling the Mechanics and Topology in the Frictional Response of Long Overhand Elastic Knots](https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.115.118302) · Measure how bending, self-contact and friction affect knot tightening. Chat.
 - [MIT, How strong is your knot?](https://news.mit.edu/2020/model-how-strong-knot-0102) · Compare crossing order, twist and sliding in knots tied with the same cord. Chat.
 - [EnergyPlus Engineering Reference, airflow through vertical openings](https://windows.lbl.gov/sites/default/files/engineeringreference.pdf#page=552) · Height-dependent pressure difference, neutral plane and two-way exchange through a single opening. Chat.
+
+## 2026-12-18
+
+- [The Action Lab, This Material Gets Bigger When You Squish It](https://www.youtube.com/watch?v=Pw3AvKcHeTw) · User reference. Foot contact at 0:14, sand and water in a bottle at 1:15, varying initial packing at 3:35.
+- [Arnold Verruijt, Soil Mechanics, chapter 12](https://uceb.eu/DATA/CivBook/20.%20Arnold%20Verruijt%20-%20Soil%20Mechanics%20Handbook.pdf#page=76) · Dilatancy of dense sand, temporary pore pressure changes and effective stress.
+- [Clanet, Hersen and Bocquet, Secrets of successful stone-skipping](https://pubmed.ncbi.nlm.nih.gov/14702075/) · Inclination and speed in spinning disc experiments informed the choice of test throws. The solver has no preferred angle.

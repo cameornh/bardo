@@ -13,6 +13,7 @@ const add=(status,kind,habitat,id,name,latin='',note='',sources)=>records.push({
 const guilds={wetland:'Marsh & swale',foredune:'Foredune',woodland:'Woodland',scrub:'Dune scrub',pioneer:'Open beach'};
 for(const s of COASTAL_SPECIES){
  add('Beach','Plants & algae',guilds[s.guild],s.id,s.name,s.scientificName,
+  s.id==='prickly-pear'?'Low chains of flattened pads bear tiny bristle clusters on both faces. Yellow flowers along the rim give way to red fruit.':
   s.id==='coastal-reed'?'One general wetland reed form.':
   s.id==='sea-oats'?'Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
 }

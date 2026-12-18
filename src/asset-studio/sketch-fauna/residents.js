@@ -3,7 +3,7 @@
 export const sketches=[
  {id:'petal-mite',name:'Petal mite',guild:'petalMites',length:.029,width:.9,height:.51,pace:.048,
   food:{wrack:1},color:[.245,.083,.047],zone:'Open beach',note:'A long rust-colored snout emerges from a coat of pale bristles. Searches driftwood crevices for washed-up scraps.'},
- {id:'mudbean',name:'Forkclaw crab',guild:'mudbeans',length:.056,width:1.52,height:.56,pace:.105,
+ {id:'mudbean',name:'Fork crab',guild:'mudbeans',length:.056,width:1.52,height:.56,pace:.105,
   food:{benthicAlgae:.65,wrack:.35},color:[.247,.139,.084],zone:'Open beach',note:'Holds its long, forked arms above the sand when startled. Grazes the damp strand.'},
  {id:'hobbleshell',name:'Hobbleshell',guild:'hobbleshells',length:.285,width:.65,height:.92,pace:.072,
   food:{benthicAlgae:.6,wrack:.4},color:[.699,.626,.49],zone:'Open beach',note:'Pulls its dark plum feet inside and settles onto the sand between short bursts of hops. An empty shell often lies on its side with the opening exposed.'},

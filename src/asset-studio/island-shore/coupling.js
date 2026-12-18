@@ -1,3 +1,4 @@
+import {BedPores} from './bed-pores.js';
 import {Pools,CELL,key} from './pools.js';
 import {weatherGrains,supportLoads,solidBed} from './structure.js';
 import {releasedSculpt} from './handling-memory.js';
@@ -43,10 +44,12 @@ export class ShoreCoupling{
    return solidBed(st,x,z,bed,CELL*.44);
   });
   this.sea.pools=this.pools;
+  this.bedPores=new BedPores(sim);
  }
  startStones(land,x,z){
   this.stones=this.sea.stones=new RollingStones(this.sea,this.pools.ground,x,z);
   this.stones.motion.props=this.props;
+  this.stones.motion.bedPores=this.bedPores;
   if(this.props?._loadTile){
    this.stones.motion.rocks=new RockContacts(this);
    this.strandBed=new StrandBed(this.sim,this.props,perchSurface);
@@ -114,6 +117,7 @@ export class ShoreCoupling{
    this.props.signature=undefined;
   const st=sim.sandTerrain,version=st.version+','+st.base.version+','+(st.shoreBed?.version??0)+','+(st.base.landscape?.barrierRevision??0);
   this.pools.advance(this.timer,version!==this.version);
+  this.bedPores.advance(this.timer);
   if(this.stones){
    this.props?.syncJellyStrandings?.(this.land,st,this.stones);
    this.props?.syncEmptyShells?.(this.land,st,this.stones);
