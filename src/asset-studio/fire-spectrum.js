@@ -6,7 +6,7 @@ import {clamp,OXYGEN_ENERGY,ROOM} from './material-air.js';
 export const emitters={
  auto:'From fuel and exposure',none:'No mineral traces',sodium:'Sodium · yellow',
  potassium:'Potassium · lilac',lithium:'Lithium · crimson',copper:'Copper compounds · blue-green',
- calcium:'Calcium · orange-red',strontium:'Strontium · red'
+ blue:'Molecular bands · blue',calcium:'Calcium · orange-red',strontium:'Strontium · red'
 };
 const sat=x=>clamp(x,0,1);
 function normalize(rgb){

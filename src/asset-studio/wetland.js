@@ -1,3 +1,4 @@
+import {varyCrowns} from './individual-traits.js';
 import {marshById,recruitMarsh} from './salt-marsh.js';
 import {recruitPalms} from './hammock-palms.js';
 import {barrierCell, barrierFacies, barrierHeight, barrierGLSL, inletStrength, inletOffset, sedimentCore} from './barrier-geology.js';
@@ -747,6 +748,7 @@ export class Wetland {
   }
   if(regional?.size)recruitPalms(this,tx,tz,REED_TILE,out,regional,randomSequence(salt^0x46e6f825));
   if(marsh)recruitMarsh(this,tx,tz,REED_TILE,out,marsh,randomSequence(salt^0x319de156));
+  if(this.regionalPalms)varyCrowns(this.seed,out);
   return out;
  }
 

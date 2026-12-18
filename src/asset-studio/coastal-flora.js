@@ -124,8 +124,7 @@ export function installCoastalMaterials(library,live=false) {
   const axis={...baseHerb,density:840,porosity:.24,roughness:.67,moisture:.24,
    ignitionTemperature:515,fuelEnergy:2.55e7,burnRate:.006,smokeYield:.001,
    flameEmitter:'blue',flameStrength:.86};
-  defs.push(['crown-coral','Salmon crown coral','#f96253',axis],
-   ['coral-lamp','Coral lamp','#d24934',{...axis,moisture:.026}]);
+  defs.push(['crown-coral','Salmon crown coral','#f96253',axis]);
  }
  for (const [id, name, color, opts] of defs) {
   const idx = library.materials.findIndex(m => m.id === id);

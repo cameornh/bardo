@@ -2,6 +2,8 @@
 
 [Ecology priorities](BACKLOG.md) · [Field guide](../../tests/results/shell-island-field-guide/index.html#planned) · [Evidence](SOURCES.md)
 
+[Individual variation](../../src/asset-studio/individual-traits.js) in the live beach uses independent, bounded uniform samples for brightness and colour balance. Animal proportions continue to follow their species and life stage. Plant crowns also vary by up to 6.5% around their existing size and retain part of their site tint. Identity and world seed keep the samples consistent during movement and level changes. These are art ranges. The [distribution checks](../../tests/studio-individual-traits.test.js) measure spread, kurtosis and repeatability. All 120 field guide photographs were refreshed together.
+
 These are targets for recognizable forms across the whole simulated coast, including seasonal visitors. The [St Andrew Bay watershed inventory](https://nwfwater.com/content/download/15287/106869/St.AndrewBay%20Watershed%20Char.pdf#page=45) covers a much larger area and more habitats. It informs the emphasis on invertebrates. The numbers below are design choices for a representative slice of that diversity. A beach visit should reveal different subsets with tide, season, substrate and distance inland.
 
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |

@@ -36,6 +36,18 @@ export function sizeFlames(sources,measure) {
 }
 
 export function sourcePoint(site, rand, sim, time) {
+ // Emit along the surviving material in the burning section.
+ if(site.stock){
+  const {key,index}=site.stock,tile=sim.shore.props.tiles.get(key),g=tile?.items[index]?.anchor;
+  const k=g?.sections.find(k=>k.index===index);
+  if(k?.lobes?.length){
+   const e=tile.ellipsoids[k.lobes[Math.floor(rand()*k.lobes.length)]],t=rand()*1.22-.61;
+   // The flame roots on the surviving surface, including the broad
+   // faces of a flat fork. Choose points in the lobe's own frame.
+   const a=rand()*Math.PI*2,r=1.34*Math.sqrt(1-t*t),u=r*Math.cos(a),v=r*Math.sin(a);
+   return [e.cx+e.ax*t+e.bx*u+e.nx*v,e.cy+e.ay*t+e.by*u+e.ny*v+(g.shift??0),e.cz+e.az*t+e.bz*u+e.nz*v];
+  }
+ }
  const radius = Math.min(.85, Math.max(.025,site.radius));
  // Several tongues feed from slowly moving patches, with fine scatter
  // inside each patch. A new tracer continues a thread already in flight.

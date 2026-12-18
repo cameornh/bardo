@@ -1,0 +1,341 @@
+// Short rigid stock and free cord. Only the cord's own links constrain
+// length. The contents of a winding are discovered by contact each step.
+import {Vector3,Quaternion,Euler} from 'three';
+import {XpbdRod} from '../../xpbd-rod.js';
+import {orientation} from './held-pose.js';
+
+const v=()=>new Vector3(),Y=new Vector3(0,1,0),angles=new Euler(0,0,0,'YZX');
+const pivot=st=>new Vector3(st.g.x+st.dx,st.g.baseH+st.dy,st.g.z+st.dz);
+const delta=new Quaternion(),lever=v(),spin=v(),impulse=v(),tmp=v(),tangent=v(),normal=v();
+const rotate=(b,change)=>{
+ const a=change.length();
+ if(a>1e-10)b.q.premultiply(delta.setFromAxisAngle(change.multiplyScalar(1/a),Math.min(.22,a))).normalize();
+};
+
+function makeBody(st){
+ const {g,tile}=st,shaft=g.shaft;
+ const axis=v().fromArray(shaft.axis),q=orientation(st),o=new Vector3(g.x,g.baseH,g.z);
+ const local=v(),points=[];
+ let total=0;
+ for(const {idx,vals:e} of st.origEllipsoids){
+  const row=tile.ellipsoids[idx];
+  if(row.polyp||row.spent)continue;
+  const p=new Vector3(e.cx,e.cy,e.cz).sub(o);
+  const r=Math.hypot(e.nx,e.ny,e.nz);
+  const w=Math.hypot(e.ax,e.ay,e.az)*Math.hypot(e.bx,e.by,e.bz)*r;
+  local.addScaledVector(p,w);total+=w;
+  const d=new Vector3(e.ax,e.ay,e.az).multiplyScalar(.63);
+  points.push({p:p.clone().add(d),r},{p:p.sub(d),r});
+ }
+ local.divideScalar(total||1);
+ for(const a of points)a.p.sub(local);
+ const pos=pivot(st).add(tmp.copy(local).applyQuaternion(q));
+ return {st,pos,q,local,axis,points,prev:pos.clone(),before:q.clone(),base:v(),dir:v(),
+  radius:shaft.r*(tile.ellipsoids[g.indices[0]].remaining??1),length:shaft.length,
+  inertia:1/(.086*g.r*g.r),vel:new Vector3(st.vx,st.vy,st.vz),omega:v(),mass:g.mass};
+}
+
+function frame(b){
+ b.base.copy(b.local).negate().applyQuaternion(b.q).add(b.pos);
+ b.dir.copy(b.axis).applyQuaternion(b.q);
+}
+
+function begin(b,dt,gravity,fraction){
+ const {st,pos,q}=b;
+ b.prev.copy(pos);b.before.copy(q);
+ b.w=st.held?0:1/b.mass;
+ if(st.held){
+  q.slerp(b.targetQ,fraction);
+  pos.lerp(b.target,fraction);
+ }else{
+  b.vel.y+=gravity*dt;pos.addScaledVector(b.vel,dt);
+  rotate(b,tmp.copy(b.omega).multiplyScalar(dt));
+ }
+ frame(b);
+}
+
+// Directional inverse mass at the contact and its displacement since
+// prediction. A rope particle has translation only. A free shaft can roll.
+function mobility(b,p,n){
+ if(!b||!b.w)return 0;
+ if(!b.q)return b.w;
+ return b.w*(1+b.inertia*spin.crossVectors(lever.subVectors(p,b.pos),n).lengthSq());
+}
+function motion(b,p,out){
+ if(!b)return out.setScalar(0);
+ if(!b.q)return out.subVectors(b.pos,b.prev);
+ delta.copy(b.before).multiply(delta2.copy(b.q).invert());
+ return out.subVectors(p,b.pos).applyQuaternion(delta).add(b.prev).sub(p).negate();
+}
+const delta2=new Quaternion();
+function project(b,p,j){
+ if(!b?.w)return;
+ if(b.q){
+  spin.crossVectors(lever.subVectors(p,b.pos),j).multiplyScalar(b.inertia*b.w);
+  rotate(b,spin);
+ }
+ b.pos.addScaledVector(j,b.w);
+ if(b.q)frame(b);
+}
+function contact(a,b,p,n,gap,mu){
+ const w=mobility(a,p,n)+mobility(b,p,n);
+ if(!w)return;
+ const load=-gap/w;
+ impulse.copy(n).multiplyScalar(load);
+ motion(a,p,tangent);tangent.sub(motion(b,p,tmp));
+ tangent.addScaledVector(n,-n.dot(tangent));
+ const slip=tangent.length();
+ if(slip>1e-10){
+  tangent.divideScalar(slip);
+  const wt=mobility(a,p,tangent)+mobility(b,p,tangent);
+  impulse.addScaledVector(tangent,-Math.min(mu*load,slip/wt));
+ }
+ project(a,p,impulse);project(b,p,impulse.negate());
+}
+
+const hit=v(),rel=v(),point=v();
+function against(a,b,p,r,mu){
+ if(!b.radius)return;
+ const d=rel.subVectors(p,b.base).dot(b.dir);
+ const limit=b.radius+r;
+ if(d< -limit||d>b.length+limit)return;
+ normal.copy(rel).addScaledVector(b.dir,-Math.min(b.length,Math.max(0,d)));
+ const l2=normal.lengthSq();
+ if(l2>=limit*limit||l2<1e-16)return;
+ const l=Math.sqrt(l2);
+ normal.multiplyScalar(1/l);
+ contact(a,b,hit.copy(p).addScaledVector(normal,-r),normal,l-limit,mu);
+}
+function ground(b,floor){
+ if(!b.w)return;
+ let gap=0;
+ for(const a of b.points){
+  point.copy(a.p).applyQuaternion(b.q).add(b.pos);point.y-=a.r;
+  const d=point.y-floor(point.x,point.z);
+  if(d<gap){gap=d;hit.copy(point);}
+ }
+ if(gap<0){
+  // Keep any initial overlap out of the reconstructed velocity. A bed
+  // correction is not a bounce or a source of angular momentum.
+  const depth=Math.min(-gap,Math.max(0,-gap+motion(b,hit,tmp).y));
+  if(depth>0){b.pos.y+=depth;b.prev.y+=depth;frame(b);hit.y+=depth;}
+  if(gap+depth<0)contact(b,null,hit,Y,gap+depth,.63);
+ }
+}
+
+function finish(b,dt){
+ const {st,pos,q}=b;
+ b.vel.subVectors(pos,b.prev).divideScalar(dt).clampLength(0,12);
+ delta.copy(q).multiply(delta2.copy(b.before).invert());
+ b.omega.set(delta.x,delta.y,delta.z).multiplyScalar((delta.w<0?-2:2)/dt).clampLength(0,24);
+ if(!st.held){
+  b.vel.multiplyScalar(Math.exp(-.68*dt));b.omega.multiplyScalar(Math.exp(-2.8*dt));
+  frame(b);
+  angles.setFromQuaternion(q,'YZX');
+  st.pitch=angles.x;st.yaw=angles.y;st.roll=angles.z;
+  st.dx=b.base.x-st.g.x;st.dy=b.base.y-st.g.baseH;st.dz=b.base.z-st.g.z;
+  st.vx=b.vel.x;st.vy=b.vel.y;st.vz=b.vel.z;
+ }
+}
+
+function makeCord(st){
+ const {points,radius,splice}=st.g.cord;
+ const rod=new XpbdRod({points,radius,lineDensity:270*Math.PI*radius**2,extensionLimit:.003,damping:4,friction:.95});
+ // String limit of the rod. Free hinges and finite extension, no memory
+ // of a helical rest shape after the contents have slipped out.
+ rod.edges.forEach((e,i)=>{
+  e.len/=1+(st.g.cord.strain??0);
+  rod.tie(i,i+1,e.len,2e-8);
+ });
+ if(splice)rod.tie(0,points.length-1,0,1e-8);
+ if(st.savedCord)st.savedCord.forEach((p,i)=>rod.p[i].fromArray(p));
+ // Precondition the high mass contrast between a long rigid shaft
+ // and millimetre samples of the same length of string.
+ const nodes=rod.p.map((pos,i)=>({pos,prev:rod.prev[i],w:Math.min(rod.w[i],1100)}));
+ return {rod,nodes,radius,st};
+}
+
+export function pinchCord(item,p,r){
+ const {st}=item,c=st.line??=makeCord(st);
+ let best=Infinity,near;
+ item.knuckles=[];
+ for(const [i,{pos}] of c.nodes.entries()){
+  if(![i-1,i].some(j=>j>=0&&j<st.g.indices.length&&!st.tile.ellipsoids[st.g.indices[j]].spent))continue;
+  const d=pos.distanceTo(p),hold={pos,offset:pos.clone().sub(p)};
+  if(d<best){best=d;near=hold;}
+  if(d<=r)item.knuckles.push(hold);
+ }
+ if(!item.knuckles.length&&near)item.knuckles.push(near);
+ item.at=p.clone();item.next=p.clone();
+ item.swing=null;
+}
+
+function solveCord(c,bodies,dt,floor,iteration){
+ const {st,rod,nodes}=c;
+ rod.solveTies(dt);
+ if(!c.broken&&iteration%2===0)rod.limitExtension();
+ for(const h of st.handles??[]){
+  for(const k of h.knuckles){
+   tmp.copy(k.offset);
+   if(h.baseline)tmp.applyQuaternion(h.baseline);
+   if(h.grip.rotation)tmp.applyQuaternion(h.grip.rotation);
+   k.pos.copy(tmp.add(h.at));
+  }
+ }
+ for(let i=0;i<nodes.length;i++){
+  const node=nodes[i],p=node.pos,radius=node.radius;
+  if(!radius)continue;
+  for(const b of bodies)against(node,b,p,radius,rod.friction);
+  const gap=p.y-radius-floor(p.x,p.z);
+  if(gap<0)contact(node,null,p,Y,gap,.68);
+  // Nonadjacent turns and the return strand cannot pass through one another.
+  for(let j=i-2;j>=0;j--){
+   if(i===nodes.length-1&&!j&&st.g.cord.splice)continue;
+   const other=nodes[j],d2=p.distanceToSquared(other.pos);
+   if(!other.radius||d2>=(radius+other.radius)**2||d2<1e-16)continue;
+   normal.subVectors(p,other.pos).normalize();
+   contact(node,other,p,normal,Math.sqrt(d2)-radius-other.radius,.58);
+  }
+ }
+}
+
+export function drawCord(st){
+ const c=st.line??=makeCord(st),{tile,g}=st,mean=v();
+ let count=0;
+ for(let i=0;i<c.rod.edges.length;i++){
+  const a=c.rod.p[i],b=c.rod.p[i+1],e=tile.ellipsoids[g.indices[i]];
+  if(e.spent)continue;
+  const dir=point.subVectors(b,a);
+  mean.add(a);count++;
+  e.cx=(a.x+b.x)*.5;e.cy=(a.y+b.y)*.5;e.cz=(a.z+b.z)*.5;
+  e.ax=dir.x*.73;e.ay=dir.y*.73;e.az=dir.z*.73;
+  if(dir.lengthSq()<1e-14)continue;
+  dir.normalize();
+  normal.crossVectors(dir,Math.abs(dir.y)>.96?tmp.set(1,0,0):Y).normalize().multiplyScalar(c.radius*.78*(e.remaining??1));
+  tangent.crossVectors(dir,normal);
+  e.bx=normal.x;e.by=normal.y;e.bz=normal.z;e.nx=tangent.x;e.ny=tangent.y;e.nz=tangent.z;
+  e.boundR=Math.hypot(e.ax,e.ay,e.az)+2*c.radius;
+ }
+ if(!count)return;
+ mean.divideScalar(count);
+ st.dx=mean.x-g.x;st.dy=mean.y-g.baseH;st.dz=mean.z-g.z;
+ for(const k of g.sections){
+  const e=tile.ellipsoids[k.lobes[Math.floor(k.lobes.length/2)]];
+  Object.assign(tile.items[k.index],{x:e.cx,y:e.cy,z:e.cz});
+ }
+}
+
+function bedSampler(land,sand){
+ // Cache a local grid of heights for the solver iterations only. Sample
+ // edited sand in world coordinates, including underneath the distal ends.
+ const cache=new Map(),read=(i,j)=>{
+  const key=i+j*16777216;
+  let h=cache.get(key);
+  if(h===undefined){
+   const x=i*.08,z=j*.08;
+   h=sand?.height?.(x,z)??land.height(x,z)+(sand?.offset(x,z)??0);
+   cache.set(key,h);
+  }
+  return h;
+ };
+ return (x,z)=>{
+  const u=x/.08,v=z/.08,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
+  return (1-b)*((1-a)*read(i,j)+a*read(i+1,j))+b*((1-a)*read(i,j+1)+a*read(i+1,j+1));
+ };
+}
+
+function stock(g){return !g.fixed&&(g.shaft||g.cord)&&g.mass>1e-6;}
+export function solveStock(props,dt,land,sand){
+ const active=new Set();
+ for(const st of props.dynamicGroups.values())if(stock(st.g)&&(!st.sleeping||st.held))active.add(st);
+ if(!active.size||!(dt>0))return false;
+ // Wake neighbouring stock by spacing, regardless of origin or species.
+ const nearby=[];
+ for(const [key,tile] of props.tiles)for(const g of tile.groups){
+  if(stock(g)&&!active.has(g.manual))nearby.push({key,tile,g});
+ }
+ for(const st of active){
+  const p=pivot(st);
+  for(const {key,tile,g} of nearby){
+   if(active.has(g.manual))continue;
+   if(Math.hypot(p.x-g.x-(g.manual?.dx??0),p.z-g.z-(g.manual?.dz??0))>g.r+st.g.r)continue;
+   active.add(props._activateGroup(key,tile,g));
+  }
+ }
+ const bodies=[],cords=[],floor=bedSampler(land,sand);
+ for(const st of active){
+  st.sleeping=false;
+  if(st.g.cord){
+   const c=st.line??=makeCord(st);
+   const size=i=>{
+    const e=st.tile.ellipsoids[st.g.indices[i]];
+    return !e||e.spent?0:c.radius*(e.remaining??1);
+   };
+   for(let i=0;i<c.nodes.length;i++){
+    const node=c.nodes[i];
+    node.radius=Math.max(size(i),size(i-1));
+    if(!node.radius){
+     c.rod.w[i]=node.w=0;
+     c.rod.vel[i].setScalar(0);
+    }
+   }
+   if(st.g.sections.some(k=>k.spent)){
+    c.broken=true;
+    c.rod.ties=c.rod.ties.filter(t=>t.b===t.a+1?size(t.a):size(0)&&size(c.nodes.length-2));
+   }
+   cords.push(c);continue;
+  }
+  const radius=st.g.shaft.r*(st.tile.ellipsoids[st.g.indices[0]].remaining??1);
+  if(!st.bodyState||st.bodyState.radius!==radius||Math.abs(st.bodyState.mass-st.g.mass)>.015*st.bodyState.mass){
+   const old=st.bodyState;
+   st.bodyState=makeBody(st);
+   if(old)st.bodyState.omega.copy(old.omega);
+  }
+  const b=st.bodyState;
+  if(st.held){
+   b.targetQ=orientation(st);b.target=pivot(st).add(tmp.copy(b.local).applyQuaternion(b.targetQ));
+  }
+  bodies.push(b);
+ }
+ const hz=cords.length?240:120;
+ const steps=Math.min(32,Math.max(1,Math.ceil(dt*hz-1e-6))),h=Math.min(1/hz,dt/steps);
+ const gravity=props.view.activePhysics?.world?.gravity?.y??-9.81;
+ for(let step=steps;step>0;step--){
+  for(const b of bodies)begin(b,h,gravity,1/step);
+  for(const c of cords){
+   for(const hand of c.st.handles??[])hand.at.lerp(hand.next,1/step);
+   c.rod.begin(h,gravity);
+  }
+  for(let k=0;k<6;k++){
+   for(const b of bodies){
+    if(!b.w)continue;
+    for(const other of bodies)if(other!==b&&b.radius){
+     against(b,other,b.base,b.radius,.78);
+     against(b,other,point.copy(b.base).addScaledVector(b.dir,b.length),b.radius,.78);
+    }
+    if(k%2)ground(b,floor);
+   }
+   for(const c of cords)solveCord(c,bodies,h,floor,k);
+  }
+  for(const b of bodies)finish(b,h);
+  for(const c of cords){
+   if(!c.broken)c.rod.limitExtension();
+   c.rod.finish(h);
+  }
+ }
+ let calm=true;
+ for(const b of bodies){
+  if(b.st.held||b.vel.lengthSq()>.001||b.omega.lengthSq()>.018)calm=false;
+  if(!b.st.held)props._applyGroupTransform(b.st);
+ }
+ for(const c of cords){
+  if(c.st.held||c.rod.vel.some(v=>v.lengthSq()>.012))calm=false;
+  drawCord(c.st);
+ }
+ for(const st of active){
+  st.restTime=calm?(st.restTime??0)+dt:0;
+  if(st.restTime>.36){st.sleeping=true;st.vx=st.vy=st.vz=0;st.bodyState=null;}
+  props._savePose(st);
+ }
+ return true;
+}

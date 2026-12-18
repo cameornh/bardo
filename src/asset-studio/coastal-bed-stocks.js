@@ -20,7 +20,7 @@ export const bedAnimals=smallBed.filter(s=>s.animal);
 export const crownCoral={
  id:'crown-coral',name:'Salmon crown coral',zone:'Nearshore',sessile:true,animal:true,
  depth:[1.48,5.25],offshore:[24,105],span:.85,
- note:'The pale polyps on this offshore fan withdraw when touched. A detached arm sheds its polyps as it dries and can burn with a bright blue flame. Look for bundles tied with pale cord on the upper beach.'
+ note:'Flat, forked arms bear pale polyps that open and fold as they feed. They retract when touched. Detached arms shed their polyps as they dry and burn slowly with a blue flame. Look for bundles wound with reed cord on the upper beach.'
 };
 export const bedById=new Map([...bedAnimals,crownCoral].map(s=>[s.id,s]));
 export const bedPools=smallBed.map(s=>s.pool);

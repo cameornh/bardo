@@ -61,7 +61,7 @@ export class TimberJoins{
     }
     for(let j=0;j<9;j++)data[used+j]=m[j];
     data[used+9]=offset.x;data[used+10]=offset.y;data[used+11]=offset.z;
-    const pigment=1-.058*(b.e.anchor.coral?.char??0);
+    const pigment=1-.058*(b.e.char??0);
     data[used+12]=b.e.r*pigment;data[used+13]=b.e.g*pigment;data[used+14]=b.e.b*pigment;
     data[used+15]=b.e.rough;
     data[used+16]=b.e.cx*.37;data[used+17]=b.e.cz*.37;

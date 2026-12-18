@@ -214,7 +214,7 @@ export function benthicWave(band, time, out){
 export const benthicPoseGLSL = /* glsl */`
  attribute vec4 benthicStroke;
  uniform vec4 benthicWaveA,benthicWaveB;
- uniform vec2 benthicHeading;
+ uniform vec2 benthicHeading,benthicFeeding;
  uniform float benthicDay,benthicDatum;
  float bedSurge(vec4 wave,vec2 root,float depth){
   return cos(dot(root,wave.xy)+wave.z)*wave.w*exp(-length(wave.xy)*depth);
@@ -224,6 +224,16 @@ export const benthicPoseGLSL = /* glsl */`
   if(kind<.5)return true;
   float trait=fract(benthicStroke.w),size=1.,flex=.18;
   vec3 offset=benthicStroke.xyz,root=center-offset;
+  if(kind==7.){
+   // A shared phase per mouth. Fold the tentacles inward during capture,
+   // pause, then extend to intercept another drifting particle.
+   float cycle=fract(trait+benthicFeeding.x*(.10+.064*trait));
+   float open=(1.-smoothstep(.54,.77,cycle))+smoothstep(.81,1.,cycle);
+   float extension=mix(.13,1.,open*smoothstep(0.,.32,benthicFeeding.y));
+   mat3 fold=mat3(extension,0.,0., 0.,.48+.52*extension,0., 0.,0.,extension);
+   center=root+fold*offset; A=fold*A; B=fold*B; C=fold*C;
+   return true;
+  }
   if(kind<1.5){
    float summer=.5+.5*cos((benthicDay-221.)*.017214);
    float age=fract(benthicDay*(5./365.)+trait);

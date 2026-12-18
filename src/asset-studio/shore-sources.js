@@ -1,3 +1,4 @@
+import {pigmentAnimal} from './individual-traits.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 import {randomSequence} from './family.js';
 
@@ -86,6 +87,7 @@ export function drawRafts(land,sea,eco,eye,worldAtShore,rows,segment,record){
     prev=tip;
    }
   }
+  if(land.regionalPalms)pigmentAnimal(land.seed,{speciesId:'floating-sargassum',id:seed},rows,start,rows.length);
   record({speciesId:'floating-sargassum',commonName:'Floating Sargassum',state:'drifting on the Gulf surface'},start,rows.length);
  });
 }

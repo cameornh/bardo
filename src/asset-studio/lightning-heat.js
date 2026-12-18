@@ -1,4 +1,4 @@
-import {coralFuel} from './island-shore/crown-coral.js';
+import {stockFuel} from './island-shore/stock-heat.js';
 import {Vector3} from 'three';
 import {REED_TILE} from './wetland.js';
 import {coastalPropsForTile,wrackSize} from './coastal-props.js';
@@ -58,18 +58,18 @@ export function nearbyFuel(sim,x,z){
  }
  if(live){
   for(const [id,edit] of props.settledEdits.nearby(x,z,pad)){
-   if((edit.wrack||edit.coral)&&Math.hypot(edit.x-x,edit.z-z)<=pad)tiles.add(id.split(':')[0]);
+   if((edit.wrack||edit.coral||edit.cord)&&Math.hypot(edit.x-x,edit.z-z)<=pad)tiles.add(id.split(':')[0]);
   }
-  for(const st of props.dynamicGroups.values())if((st.g.wrackSector||st.g.coral)&&
+  for(const st of props.dynamicGroups.values())if((st.g.wrackSector||st.g.sections)&&
     Math.hypot(st.g.x+st.dx-x,st.g.z+st.dz-z)<=pad)tiles.add(st.key.split(':')[0]);
  }
  const pos=new Vector3();
  for(const key of tiles){
   const tile=props._loadTile(key,live,sim.sandTerrain);
   for(const [index,p] of tile.items.entries()){
-   if(p.anchor?.coral){
-    if(!p.anchor.coral.attached&&p.y>water(sim,p.x,p.z)&&Math.hypot(p.x-x,p.z-z)<reach+p.r)
-     found.push(coralFuel(sim,key,tile,index));
+   if(p.anchor?.sections){
+    if(!p.anchor.fixed&&p.y>water(sim,p.x,p.z)&&Math.hypot(p.x-x,p.z-z)<reach+p.r)
+     found.push(stockFuel(sim,key,tile,index));
    }else if(p.anchor?.wrackSector){
     const r=locateWrack(sim,tile,index,pos);
     if(!r||Math.hypot(pos.x-x,pos.z-z)>reach+r)continue;
@@ -229,8 +229,8 @@ export class LightningHeat {
  }
  update(sim,nodes,dt){
   for(const s of this.sites.values()){
-   if(s.coral){
-    const {key,index}=s.coral,p=sim.shore.props.tiles.get(key)?.items[index];
+   if(s.stock){
+    const {key,index}=s.stock,p=sim.shore.props.tiles.get(key)?.items[index];
     if(p){
      s.position.set(p.x,p.y+(p.anchor.shift??0),p.z);
      s.offset=s.position.y-bed(sim,p.x,p.z);
@@ -249,7 +249,7 @@ export class LightningHeat {
    nodes.push(s);
   }
   for(const s of nodes){
-   if(!s.material.fuelEnergy||s.t<350&&!s.sparkJ&&!s.wrack&&!s.coral)continue;
+   if(!s.material.fuelEnergy||s.t<350&&!s.sparkJ&&!s.wrack&&!s.stock)continue;
    const {x,y,z}=s.position;
    if(y<=water(sim,x,z)){
     addWater(s,s.area*2);

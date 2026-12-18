@@ -21,7 +21,7 @@ export function gripSwing(offset,moment){
 // several small shells from all converging on the centre of the sphere.
 export function propSwing(item,point){
  const {st,rest,local}=item;
- const lobes=st.g.indices.map(i=>posedLobe(st.tile.ellipsoids[i],0,{}));
+ const lobes=st.g.indices.filter(i=>!st.tile.ellipsoids[i].spent).map(i=>posedLobe(st.tile.ellipsoids[i],0,{}));
  let total=0,dist=Infinity;
  const pivot=point.clone(),com=new Vector3();
  for(const e of lobes){
@@ -33,6 +33,15 @@ export function propSwing(item,point){
   }
  }
  if(!total)return null;
+ // A sphere enclosing a length of stock braces it at multiple points.
+ // A pinch at one end still lets it swing around that contact.
+ if(st.g.shaft){
+  const {axis,length,r}=st.g.shaft;
+  const along=new Vector3(...axis);
+  const mid=local.dot(along);
+  const span=Math.sqrt(Math.max(0,item.radius**2-local.lengthSq()+mid*mid));
+  if(Math.min(length,mid+span)-Math.max(0,mid-span)>4*r)return null;
+ }
  const offset=pivot.clone().sub(point);
  // Project the parallel-axis term and the solid ellipsoid's own moment
  // onto the swing axis. Both inertia and gravity torque scale with mass.

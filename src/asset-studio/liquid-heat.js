@@ -5,7 +5,7 @@ import {wrackSize} from './coastal-props.js';
 import {nearbyFuel} from './lightning-heat.js';
 import {activeMass,conditionLiquid,surfaceState,phaseState,heat} from './material-reactions.js';
 import {localPressure,waterSaturationK} from './boiling.js';
-import {coralFuel,coralFinish} from './island-shore/crown-coral.js';
+import {admitStock,nearestFuel,linkStock,finishStock} from './island-shore/stock-heat.js';
 import {VesselPressure} from './vessel-pressure.js';
 import {gels} from './island-shore/gels.js';
 
@@ -173,9 +173,9 @@ export class LiquidHeat{
  }
  target(sim,hit){
   const g=hit.propGroup,shore=sim.shore;
-  if(g?.coral&&shore?.props&&sim.materialWorld.lightning){
+  if(g?.sections&&shore?.props&&sim.materialWorld.lightning){
    for(const [key,tile] of shore.props.tiles)if(tile.groups[g.id]===g)
-    return sim.materialWorld.fire.admit(coralFuel(sim,key,tile,g.itemIndices[0]));
+    return admitStock(sim,key,tile,g,g.sections.find(k=>k.id===hit.propSection)?.index??nearestFuel(tile,g,hit.point));
   }
   if(g?.grain?.gel&&shore?.stones){
    const b=shore.stones.track(g);
@@ -263,6 +263,10 @@ export class LiquidHeat{
     });
    }
   }
+  for(const s of nodes)if(s.stock){
+   const tile=sim.shore.props.tiles.get(s.stock.key);
+   if(tile)linkStock(s,tile,sim.materialWorld.lightning.sites,link);
+  }
   let sun;
   for(const s of baths){
    if(warm(s))for(const b of baths){
@@ -281,7 +285,7 @@ export class LiquidHeat{
   }
  }
  finish(sim,s,kg,dt){
-  if(s.coral)coralFinish(sim,s,dt);
+  if(s.stock)finishStock(sim,s,dt);
   if(s.wrack){
    setCoating(s,dt);
    const {key,index}=s.wrack,g=sim.shore?.props?.tiles.get(key)?.items[index]?.anchor;

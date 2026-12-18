@@ -1,6 +1,7 @@
 import {Vector3} from 'three';
 import {attachPoint,opposed,fibreToughness} from './held-pose.js';
-import {coralFuel} from './crown-coral.js';
+import {pinchCord} from './stock-contact.js';
+import {admitStock} from './stock-heat.js';
 import {tether,drapeWrack} from './wrack-drape.js';
 import {bindBedload} from '../shore-bedload.js';
 
@@ -244,6 +245,7 @@ export function strandGrip(props,sim,point,radius,sizeOf){
  for(const item of props.hand){
   const {st}=item;
   attachPoint(item,grip,point,radius);
+  if(st.g.cord)pinchCord(item,point,radius);
   if(st.g.coral?.attached){
    st.locked=true;wood=true;
   }else if(st.wood){
@@ -279,7 +281,7 @@ export function strandGrip(props,sim,point,radius,sizeOf){
     }
     props._savePose(st);
     const key=st.key.split(':')[0];
-    if(sim.materialWorld?.fire)sim.materialWorld.fire.admit(coralFuel(sim,key,st.tile,st.g.itemIndices[0]));
+    admitStock(sim,key,st.tile,st.g);
     props.signature=undefined;
     continue;
    }

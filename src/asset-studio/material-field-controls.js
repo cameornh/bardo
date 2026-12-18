@@ -55,7 +55,7 @@ export function bindFieldTools($,api){
    if(hit?.reedSite){const state=sim.stand?.activate(hit.reedSite);if(state&&action!=='probe')state.fieldActive=true;}
    s=world.target(sim,hit);
   }
-  if(bulkAction&&!s?.zone&&!s?.group&&!s?.deposit&&!s?.gelBody&&!s?.drop&&!s?.wrack&&!s?.coral){api.notice('Choose a sculpt, detached parcel or puddle.');return;}
+  if(bulkAction&&!s?.zone&&!s?.group&&!s?.deposit&&!s?.gelBody&&!s?.drop&&!s?.wrack&&!s?.stock){api.notice('Choose a sculpt, detached parcel or puddle.');return;}
   if(!world.apply(s,action,power))api.notice('Select a placed part or point at a material surface.');
  };
  function showStrength(){

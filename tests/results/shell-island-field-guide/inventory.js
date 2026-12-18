@@ -566,7 +566,7 @@ const inventory=[
   "id": "crown-coral",
   "name": "Salmon crown coral",
   "latin": "Imagined species",
-  "note": "The pale polyps on this offshore fan withdraw when touched. A detached arm sheds its polyps as it dries and can burn with a bright blue flame. Look for bundles tied with pale cord on the upper beach."
+  "note": "Flat, forked arms bear pale polyps that open and fold as they feed. They retract when touched. Detached arms shed their polyps as they dry and burn slowly with a blue flame. Look for bundles wound with reed cord on the upper beach."
  },
  {
   "status": "Beach",

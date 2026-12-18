@@ -1,3 +1,4 @@
+import {pigmentAnimal} from './individual-traits.js';
 import {FAUNA_SECTOR_M} from './coastal-food.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 
@@ -79,6 +80,7 @@ export function drawTubeWorms(land,eco,eye,bed,time,rows,segment,record){
    }
   }
   for(let i=start;i<rows.length;i++)rows[i].bedAligned=true;
+  if(land.regionalPalms)pigmentAnimal(land.seed,{speciesId:'spionid',id:x+'/'+z},rows,start,rows.length);
   record?.({speciesId:'spionid',commonName:'Spionid worm',scientific:'Spionidae',state:feeding>.02?'sweeping sediment':'retracted'},start,rows.length);
  });
 }

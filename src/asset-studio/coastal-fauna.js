@@ -1,3 +1,4 @@
+import {pigmentAnimal} from './individual-traits.js';
 import {orientTenant} from './refuge-interiors.js';
 import {Shelters,activeShelterChanges} from './animal-shelter.js';
 import {bindBarriers,barriers} from './wildlife-barriers.js';
@@ -2688,10 +2689,11 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  const maxD2 = maxDist * maxDist;
  // In the live view we join the final LOD after posing. Direct callers
  // (including full resolution previews) use the same per-owner boundaries.
- if(sim.joinAnimals&&!outside){
+ if(sim.joinAnimals){
   const track=record;
   record=(a,first,end)=>{
-   connectActor(out,first,a,cameraPos,focalPixels);
+   pigmentAnimal(sim.seed,a,out,first,end);
+   if(!outside)connectActor(out,first,a,cameraPos,focalPixels);
    track?.(a,first,end);
   };
  }

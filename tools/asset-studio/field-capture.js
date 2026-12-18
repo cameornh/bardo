@@ -1,3 +1,4 @@
+import {varyCrowns} from '../../src/asset-studio/individual-traits.js';
 import {smallWildlifeView} from '../../src/asset-studio/wildlife-camera.js';
 import {stepBipedIK} from '../../src/asset-studio/coastal-kinematics.js';
 import {fishProfiles} from '../../src/asset-studio/fish-form.js';
@@ -135,10 +136,13 @@ export async function openField(){
    const asset=plants.get(id);
    props.contact.update(land,{x:sx,z:sz},view.sand,view.activePhysics?.sandTerrain);
    const base=new Vector3(sx,props.contact.height(sx,sz),sz);
-   const scale=asset.ecology?.naturalScale??1;
+   const specimen={id:'specimen',speciesId:id,size:asset.ecology?.naturalScale??1};
+   varyCrowns(land.seed,[specimen]);
+   const scale=specimen.size;
    const ins={id:'specimen',assetId:asset.id,transform:{position:base.toArray(),rotation:[0,0,0],scale:[scale,scale,scale]}};
    reeds.instances=[ins];
    reeds.placed=[plantedCrown(ins,reeds.assets.indexOf(asset))];
+   reeds.placed[0].hueShift=specimen.hueShift;
    reeds.placedSet=new Set(reeds.placed);
    for(const p of asset.parts){
     const m=reedPartMatrix(p);

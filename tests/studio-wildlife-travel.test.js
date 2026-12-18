@@ -12,7 +12,7 @@ import {inventory} from '../tools/asset-studio/field-inventory.mjs';
 
 const id=a=>a.kind??a.speciesId;
 const waterSamples=['zooplankton','swale-larvae'];
-const fixed=['sea-sponge','pore-sponge','sea-whip','pen-shell','spionid'];
+const fixed=['sea-sponge','pore-sponge','sea-whip','crown-coral','pen-shell','spionid'];
 const crawlers=['live-sand-dollar','live-sea-star'];
 const animals=inventory.filter(r=>r.kind==='Animals'&&r.status==='Beach').map(r=>r.id);
 const mobile=animals.filter(k=>![...fixed,...waterSamples,...crawlers].includes(k));

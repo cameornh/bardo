@@ -30,7 +30,7 @@ export class FirePlume{
   if(this.sources.length)sizeFlames(this.sources,(source,w,area)=>{
    const s=source.site,profile=flameProfile(w,area);
    Object.assign(source,profile);
-   source.size=clamp(Math.sqrt(area/Math.PI)*.48,.016,.39);
+   source.size=clamp(Math.sqrt(area/Math.PI)*.48,.016,s.stock?s.radius*.95:.39);
    if(profile.height>this.height){this.height=profile.height;this.puffHz=profile.hz;}
    s.puffPhase??=s.position.x*.7+s.position.z*.48;
    source.flicker=s.flicker??1;
@@ -52,7 +52,8 @@ export class FirePlume{
    life:kind?2.2+this.random()*1.3:Math.max(.105,height/speed*spread*1.13),
    size:size*spread,phase,rise:speed,origin:site,vy:speed*(kind?.45:.92),vx:0,vz:0,
    fire:true,spectrum:kind?null:site.spectrum,brightness:flicker,soot:site.smokeRate/Math.max(1e-8,site.burning)});
-  if(!site.fireAnchor||site.record||site.group)site.fireAnchor=[site.position.x,y,site.position.z];
+  if(site.stock)site.fireAnchor=site.position.toArray();
+  else if(!site.fireAnchor||site.record||site.group)site.fireAnchor=[site.position.x,y,site.position.z];
  }
  step(dt,wind,sim){
   if(!this.sources.length&&!this.particles.length&&!this.brands.list.length&&!this.ash.grains.length){this.clock=0;return;}
