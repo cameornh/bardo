@@ -1,4 +1,5 @@
 import {AIR_CAPACITY,clamp,ROOM,saturation} from './material-air.js';
+import {boilingPoint,waterSaturationK} from './boiling.js';
 
 const WATER_LATENT=2.26e6;
 // Enthalpy per kilogram of remaining substrate. The two plateaus absorb energy
@@ -7,11 +8,12 @@ const vaporHeat=m=>WATER_LATENT*m.waterContent+(1-m.waterContent)*Math.max(18000
 export function enthalpyAt(m,t,liquid=t>m.meltingPoint){
  return m.heatCapacity*t+(liquid?m.latentHeat:0)+(t>m.boilingPoint?vaporHeat(m):0);
 }
-export function phaseState(m,h){
- const cp=m.heatCapacity,fusion=m.meltingPoint*cp,boil=m.boilingPoint*cp+m.latentHeat;
+export function phaseState(m,h,boilK){
+ const cp=m.heatCapacity,fusion=m.meltingPoint*cp,boil=(boilK??m.boilingPoint)*cp+m.latentHeat;
  const melt=m.latentHeat?clamp((h-fusion)/m.latentHeat,0,1):Number(h>=fusion);
- const gas=clamp((h-boil)/vaporHeat(m),0,1);
- return {t:Math.max(50,(h-melt*m.latentHeat-gas*vaporHeat(m))/cp),melt,gas};
+ const latent=boilK!=null&&m.waterContent>.5?WATER_LATENT:vaporHeat(m);
+ const gas=clamp((h-boil)/latent,0,1);
+ return {t:Math.max(50,(h-melt*m.latentHeat-gas*latent)/cp),melt,gas};
 }
 export function surfaceState(material,key,position,area=1,mass=area*.008*material.density){
  mass=Math.max(.001,mass);area=Math.max(.001,area);
@@ -26,7 +28,7 @@ export function heat(s,joules,dt=.125){
  if(joules===0)return;
  const m=s.material,previous=s.melt;
  s.h=clamp(s.h+joules/activeMass(s),m.heatCapacity*50,enthalpyAt(m,12000));
- Object.assign(s,phaseState(m,s.h));
+ Object.assign(s,phaseState(m,s.h,s.boilK));
  if(m.waterContent>.5&&s.melt!==previous){
   const prior=s.trapped||0,frozen=previous-s.melt;
   if(frozen>0)s.trapped=(s.trapped||0)+m.waterContent*frozen*(-Math.expm1(-frozen/(.09*dt)));
@@ -35,6 +37,36 @@ export function heat(s,joules,dt=.125){
  }
 }
 export const activeMass=s=>Math.max(1e-9,s.mass*(1-s.lost));
+// Recompute the local plateau without changing energy. A pressure drop
+// alone can put a hot liquid into the two-phase interval.
+export function conditionLiquid(s,pa){
+ const m=s.material;
+ s.pressurePa=pa;
+ const water=clamp(s.bulkWater/activeMass(s),0,1);
+ s.residue=m.waterContent>.5&&water<1e-7&&s.lost<1-1e-9;
+ s.boilK=s.residue?Infinity:Math.max(m.meltingPoint,boilingPoint(m,pa,water));
+ Object.assign(s,phaseState(m,s.h,s.boilK));
+ if(s.residue)s.melt=0;
+}
+
+// Expel only the volatile component. The departing mass carries its own
+// sensible heat as well as the latent heat consumed on the plateau.
+export function ventLiquid(s,cell){
+ const m=s.material,wet=m.waterContent>.5;
+ const mass=activeMass(s),liquidH=m.heatCapacity*s.boilK+m.latentHeat;
+ const latent=wet?WATER_LATENT:vaporHeat(m);
+ const kg=Math.min(mass,wet?s.bulkWater:mass,mass*Math.max(0,s.h-liquidH)/latent);
+ if(!(kg>0))return 0;
+ const water=wet?kg:Math.min(s.bulkWater,kg*s.bulkWater/mass);
+ cell.water+=water;cell.vapour+=kg-water;
+ s.bulkWater=Math.max(0,s.bulkWater-water);
+ s.lost=Math.min(1,s.lost+kg/s.mass);
+ const surplus=Math.max(0,mass*(s.h-liquidH)-kg*latent);
+ if(mass-kg<=1e-9){s.h=liquidH;cell.heat+=surplus;}
+ else s.h=liquidH+surplus/(mass-kg);
+ conditionLiquid(s,s.pressurePa);
+ return kg;
+}
 export const poreMass=s=>Math.max(.000001,s.area*.008*s.material.porosity*1000);
 const mobility=m=>m.permeability/(m.permeability+1e-12);
 export function addWater(s,kg){
@@ -44,22 +76,25 @@ export function addWater(s,kg){
 export function react(s,air,cell,dt,windSpeed,fire){
  const m=s.material,gas=air.read(cell),mass=activeMass(s),cap=mass*m.heatCapacity;
  let vaporized=0;
+ if(s.boilK)s.evaporated=0;
  s.burning=0;
- if(fire&&s.submerged){
+ if(fire&&(s.submerged||s.immersed)){
   s.spectrum=null;s.flameW=s.glowW=s.smokeRate=0;
   if(s.sparkJ){heat(s,s.sparkJ);s.sparkJ=0;}
  }
  // A submerged surface exchanges with the contacting liquid through the graph.
- if(!s.submerged){
+ if(!s.submerged&&!s.immersed){
  const absolute=Math.min(1600,s.t),room=Math.min(1600,gas.temperature);
- const conv=(8+2*Math.sqrt(windSpeed))*s.area;
- const radiative=m.emissivity*5.67e-8*s.area*(absolute+room)*(absolute*absolute+room*room);
+ const exposed=s.area*(s.treatment?2:1);
+ const conv=(8+2*Math.sqrt(windSpeed))*exposed;
+ const radiative=m.emissivity*5.67e-8*exposed*(absolute+room)*(absolute*absolute+room*room);
  const capacity=cap*AIR_CAPACITY/(cap+AIR_CAPACITY),exchange=(gas.temperature-s.t)*capacity*(-Math.expm1(-dt*(conv+radiative)/capacity));
  heat(s,exchange,dt);cell.heat-=exchange;
  // Liquid on a hot face can flash to steam even in saturated air. Take the
  // latent heat from the substrate, including energy stored in phase changes.
- if(s.water>0&&s.t>373.15){
-  const excess=mass*(s.h-enthalpyAt(m,373.15));
+ const filmK=s.filmK??(s.pressurePa?waterSaturationK(s.pressurePa):373.15);
+ if(s.water>0&&s.t>filmK){
+  const excess=mass*(s.h-enthalpyAt(m,filmK));
   const steam=Math.min(s.water,Math.max(0,excess)/WATER_LATENT);
   vaporized+=steam;
   s.water-=steam;cell.water+=steam;heat(s,-steam*WATER_LATENT);
@@ -67,8 +102,8 @@ export function react(s,air,cell,dt,windSpeed,fire){
  const roomWet=gas.water/saturation(s.t),wet=s.water/poreMass(s);
  // Free film evaporates; pores retain water according to affinity. At the
  // dew point even a non-porous surface condenses a thin film.
- const target=poreMass(s)*m.waterAffinity*(1-s.melt)*clamp(roomWet,0,1);
- const transfer=s.area*dt*(.00015+.003*mobility(m))*(1+.14*Math.sqrt(windSpeed));
+ const target=poreMass(s)*m.waterAffinity*(1-s.melt)*clamp(roomWet,0,1)*(s.treatment ? .22 : 1);
+ const transfer=s.area*dt*(s.treatment?4:1)*(.00015+.003*mobility(m))*(1+.14*Math.sqrt(windSpeed));
  let uptake=0;
  if(roomWet>1||s.water<target){
   uptake=Math.min(gas.water,Math.max(0,target-s.water)+Math.max(0,roomWet-1)*.008*s.area,
@@ -78,15 +113,16 @@ export function react(s,air,cell,dt,windSpeed,fire){
   uptake=-Math.min(s.water,Math.max(0,s.water-target),demand,(s.t-50)*cap/WATER_LATENT);
  }
  s.water+=uptake;cell.water-=uptake;heat(s,uptake*WATER_LATENT);
- if(uptake<=0&&s.melt>0&&s.bulkWater>0&&roomWet<1){
+ if(uptake<=0&&s.melt>0&&s.bulkWater>0&&roomWet<1&&!(s.boilK&&s.gas)){
   const evap=Math.min(s.bulkWater,Math.max(0,.985-s.lost)*s.mass,
    s.area*dt*.00065*(1-roomWet)*(1+.18*Math.sqrt(windSpeed))*s.melt,
    (s.t-50)*cap/WATER_LATENT);
+  if(s.boilK)s.evaporated+=evap;
   s.lost+=evap/s.mass;s.bulkWater-=evap;cell.water+=evap;heat(s,-evap*WATER_LATENT);
  }
  // Boil off only the vapour supported by the enthalpy balance. The
  // remaining mass retains its enthalpy on the liquid side of the plateau.
- if(s.gas>0&&s.lost<.985){
+ if(!s.boilK&&s.gas>0&&s.lost<.985){
   const fraction=Math.min(.985-s.lost,(1-s.lost)*s.gas);
   const evaporated=s.mass*fraction;
   vaporized+=evaporated;
@@ -107,6 +143,11 @@ export function react(s,air,cell,dt,windSpeed,fire){
   const energy=kg*m.fuelEnergy;heat(s,energy*.32);cell.heat+=energy*.68;
  }
  }
+ if(s.boilK){
+  const vapor=ventLiquid(s,cell);
+  s.evaporated+=vapor;vaporized+=vapor;
+  if(s.residue)s.melt=0;
+ }
  const char=m.fuelEnergy>0?1-s.fuel:0;
  const wetFinish=1-Math.exp(-Math.max(0,s.water-m.moisture*s.mass)/(s.area*.12));
  s.finish=clamp(.92*char+.28*wetFinish,0,.96);
@@ -118,13 +159,15 @@ export function exchangePair(a,b,area,dt){
  const ma=a.material,mb=b.material;
  const k=(2*ma.thermalConductivity*mb.thermalConductivity)/(ma.thermalConductivity+mb.thermalConductivity||1);
  const ca=activeMass(a)*ma.heatCapacity,cb=activeMass(b)*mb.heatCapacity,c=ca*cb/(ca+cb);
- const q=(b.t-a.t)*c*(-Math.expm1(-dt*k*area/(.016*c)));
+ // Circulation shortens the conductive boundary layer in a liquid.
+ const length=(a.boilK&&a.melt||b.boilK&&b.melt) ? .0006 : .016;
+ const q=(b.t-a.t)*c*(-Math.expm1(-dt*k*area/(length*c)));
  heat(a,q,dt);heat(b,-q,dt);
  const wa=a.water/poreMass(a),wb=b.water/poreMass(b);
  const [from,to]=wa>wb?[a,b]:[b,a];
  const amount=Math.min(from.water,Math.abs(wa-wb)*dt*area*.075*mobility(to.material)*to.material.waterAffinity);
  from.water-=addWater(to,amount);
- for(const [source,sink] of [[a,b],[b,a]])if(source.melt>0&&source.bulkWater>0){
+ for(const [source,sink] of [[a,b],[b,a]])if(!sink.boilK&&!sink.immersed&&source.melt>0&&source.bulkWater>0){
   const available=Math.max(0,.985-source.lost)*source.mass;
   const accepted=addWater(sink,Math.min(available,source.bulkWater,dt*area*source.melt*mobility(sink.material)*sink.material.waterAffinity));
   source.bulkWater-=accepted;source.lost+=accepted/source.mass;

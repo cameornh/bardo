@@ -38,7 +38,7 @@ function tension(edge,dt){
  // Delayed recovery in the tacky gels, almost purely elastic in the bell.
  const target=Math.max(0,Math.min(strain*.53,m.rupture*.34));
  edge.creep+=(target-edge.creep)*(1-Math.exp(-dt*(target>edge.creep?m.creep:.86)));
- const load=strain/m.rupture;
+ const load=strain/(m.rupture*(1-.75*Math.max(a.heatDamage??0,b.heatDamage??0)));
  // A sustained thinning neck fatigues. Unload early and it recovers.
  edge.damage=Math.max(0,edge.damage+dt*(load>.63?7*(load-.63):-.75));
  if(load>=1||edge.damage>=1){

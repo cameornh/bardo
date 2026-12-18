@@ -3,11 +3,12 @@ import {BED_CELL} from './material-bed.js';
 import {clamp} from './material-air.js';
 
 const options=pairs=>pairs.map(([v,name])=>`<option value="${v}">${name}</option>`).join('');
-export const fieldControls=`<fieldset><legend>Material interactions</legend>
+export const fieldControls=live=>`<fieldset><legend>Material interactions</legend>
  <label>Material action<select id="studio-field-action">${options([['probe','Probe'],['heat','Heat pulse'],['cool','Cold pulse'],['bulkHeat','Heat material volume'],['bulkCool','Cool material volume'],['wet','Add water'],['positive','Attach supply'],['return','Attach return'],['unpin','Remove electrode']])}</select></label>
  <label>Intensity <output id="studio-field-amount"></output><input id="studio-field-power" type="range" min=".02" max="3" step=".02" value="1"></label>
  <div class="studio-row"><button id="studio-field-pick">Point at surface</button><button id="studio-field-selected">Apply to selected part</button></div>
  <label>Air temperature (°C)<input id="studio-air-temp" type="number" min="-50" max="150" step="1" value="20"></label>
+ ${live?'<label>Surface pressure (kPa)<input id="studio-air-pressure" type="number" min="1" max="5000" step="any" placeholder="Local weather"></label>':''}
  <label>Relative humidity (%)<input id="studio-air-rh" type="number" min="0" max="100" step="1" value="45"></label>
  <label>Field display<select id="studio-field-display">${options([['natural','Natural appearance'],['temperature','Temperature · cold to hot'],['fusion','Liquid fraction · solid to liquid'],['moisture','Surface water and air humidity'],['charge','Electric potential · low to high'],['reaction','Burning, smoke and vapour']])}</select></label>
  <small>Point to heat one connected material region, or apply volume heat to the whole selected part. Attach supply and return at different points to drive current. Reset physics clears the experiment.</small>
@@ -15,6 +16,10 @@ export const fieldControls=`<fieldset><legend>Material interactions</legend>
 export function bindFieldTools($,api){
  const settings=sim=>{
   const temp=Number($('air-temp').value),rh=Number($('air-rh').value);
+  if(sim.materialWorld.liquids){
+   const p=$('air-pressure')?.valueAsNumber;
+   sim.materialWorld.air.pressurePa=Number.isFinite(p)?1000*clamp(p,1,5000):undefined;
+  }
   if(Number.isFinite(temp))sim.materialWorld.air.temperature=273.15+clamp(temp,-50,150);
   if(Number.isFinite(rh))sim.materialWorld.air.humidity=clamp(rh,0,100)/100;
  };
@@ -50,7 +55,7 @@ export function bindFieldTools($,api){
    if(hit?.reedSite){const state=sim.stand?.activate(hit.reedSite);if(state&&action!=='probe')state.fieldActive=true;}
    s=world.target(sim,hit);
   }
-  if(bulkAction&&!s?.zone&&!s?.group&&!s?.deposit){api.notice('Choose a sculpt, detached parcel or puddle.');return;}
+  if(bulkAction&&!s?.zone&&!s?.group&&!s?.deposit&&!s?.gelBody&&!s?.drop&&!s?.wrack){api.notice('Choose a sculpt, detached parcel or puddle.');return;}
   if(!world.apply(s,action,power))api.notice('Select a placed part or point at a material surface.');
  };
  function showStrength(){
@@ -63,13 +68,15 @@ export function bindFieldTools($,api){
  $('field-selected').onclick=()=>use(null,true);
  $('field-pick').onclick=()=>api.choose();
  $('field-display').onchange=()=>api.display($('field-display').value);
- for(const id of ['air-temp','air-rh'])$(id).onchange=()=>{const sim=api.current();if(sim)settings(sim);};
+ for(const id of ['air-temp','air-rh','air-pressure'])if($(id))$(id).onchange=()=>{const sim=api.current();if(sim)settings(sim);};
  function read(sim){
   const w=sim?.materialWorld,s=w?.probe;
   if(!s){$('field-readout').textContent='Choose a surface or apply to the selected part.';return;}
   const c=w.air.at(s.position,false),air=w.air.read(c),percent=v=>(v*100).toFixed(1)+'%';
   $('field-readout').textContent=[
    s.material.name+' · '+(s.t-273.15).toFixed(1)+' °C · '+s.volts.toFixed(2)+' V · '+s.watts.toFixed(2)+' W',
+   ...(s.boilK?[(s.residue?'Dry residue':'Boils at '+(s.boilK-273.15).toFixed(1)+' °C')+' · '+(s.pressurePa/1000).toFixed(2)+' kPa · '+(1000*(s.rate??0)).toFixed(3)+' g/s vapour · '+(1000*s.mass).toFixed(2)+' g left']:[]),
+   ...(s.treatment?['Fading '+percent(s.treatment.bleach)+' · flakes '+percent(s.treatment.flake)+' · dry bond '+percent(s.treatment.bond)]:[]),
    ...(s.surge?['Last surge · '+s.surge.amps.toFixed(1)+' A peak · '+s.surge.volts.toFixed(1)+' V peak · '+s.surge.joules.toFixed(1)+' J']:[]),
    ...(s.core?['Interior '+(s.core.t-273.15).toFixed(1)+' °C · melted '+percent(s.core.melt)]:[]),
    'Surface water '+(1000*s.water/s.area).toFixed(1)+' g/m² · melted '+percent(s.melt)+' · mass transferred '+percent(s.lost),

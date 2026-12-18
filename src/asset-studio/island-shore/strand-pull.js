@@ -1,5 +1,5 @@
 import {Vector3} from 'three';
-import {attachPoint,opposed} from './held-pose.js';
+import {attachPoint,opposed,fibreToughness} from './held-pose.js';
 import {tether,drapeWrack} from './wrack-drape.js';
 import {bindBedload} from '../shore-bedload.js';
 
@@ -154,6 +154,10 @@ function tear(props,item,grip,c,anchor){
  if(!cut)return false;
  const peer=st.span&&(st.span.a===item?st.span.b:st.span.a);
  const child=applyCut(tile,cut);
+ if(g.treatment){
+  const sim=props.view.activePhysics;
+  sim.materialWorld?.liquids?.splitWrack(sim,key,g,child,cut.share);
+ }
  let edits=props.cuts.get(key);
  if(!edits)props.cuts.set(key,edits=[]);
  edits.push(cut);props.sensoryGrains?.delete(key);
@@ -214,7 +218,7 @@ function nearby(props,point,radius,sizeOf){
    if(home.distanceTo(center)>.87*(st.g.r+size*g.r)+.055)continue;
    const other=props._activateGroup(key,tile,g);
    other.swashHeld={...p};other.held=true;other.sleeping=false;
-   links.push({other,size,...tether(st,other),dx:other.dx,dy:other.dy,dz:other.dz,travel:new Vector3(),v:new Vector3()});
+   links.push({other,size,sourceGroup:st.g,...tether(st,other),dx:other.dx,dy:other.dy,dz:other.dz,travel:new Vector3(),v:new Vector3()});
    break;
   }
  }
@@ -286,7 +290,7 @@ export function strandGrip(props,sim,point,radius,sizeOf){
     sim.shore.strandBed?.follow?.(item.st);
    }else if(item.end){
     const tension=Math.max(.02,st.g.mass)*bend.copy(force).add(sim.world.gravity).length();
-    if(tension>.9+st.g.mass*5&&delta.length()>.036&&grip.target.distanceTo(c.position)>.39&&
+    if(tension>(.9+st.g.mass*5)*fibreToughness(st.g)&&delta.length()>.036&&grip.target.distanceTo(c.position)>.39&&
        tear(props,item,grip,c,farEnd(st,c.position,item.radius)??item.end))item.end=null;
    }
   }
@@ -295,10 +299,12 @@ export function strandGrip(props,sim,point,radius,sizeOf){
    const link=links[j],{other:s,v,travel}=link;
    if(s.handles?.size){links.splice(j,1);continue;}
    spring.copy(link.source.p).sub(link.origin).sub(travel);
-   if(spring.length()>.19||delta.length()>.10&&grip.target.distanceTo(c.position)>.39){
+   const bond=Math.sqrt((link.sourceGroup.treatment?.bond??0)*(s.g.treatment?.bond??0));
+   const gain=1+3*bond,stretch=1+.4*bond;
+   if(spring.length()>.19*stretch||delta.length()>.10*stretch&&grip.target.distanceTo(c.position)>.39*stretch){
     letGo(props,link);links.splice(j,1);continue;
    }
-   spring.multiplyScalar(210).addScaledVector(v,-15);
+   spring.multiplyScalar(210*gain).addScaledVector(v,-15*Math.sqrt(gain));
    force.addScaledVector(spring,-s.g.mass/(grip.mass+s.g.mass));
    v.addScaledVector(spring,dt).addScaledVector(sim.world.gravity,dt);
    travel.addScaledVector(v,dt);

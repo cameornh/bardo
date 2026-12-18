@@ -27,13 +27,16 @@ export class FireDynamics{
   if(sites.size>=capacity){
    let cold;
    for(const s of sites.values()){
-    if(s.t<340&&!s.burning&&!s.sparkJ&&!this.brands.list.some(b=>b.rest===s)&&s!==this.world.probe&&(!cold||s.t<cold.t))cold=s;
+    if(!s.treatment&&s.t<340&&!s.burning&&!s.sparkJ&&!this.brands.list.some(b=>b.rest===s)&&s!==this.world.probe&&(!cold||s.t<cold.t))cold=s;
    }
    if(!cold)return null;
    if(cold.fuel<1)this.exhausted.set(cold.key,[cold.fuel,cold.charFuel??0]);
    sites.delete(cold.key);
   }
-  const s=surfaceState(p.material,p.key,p.position,Math.PI*p.r*p.r);
+  const mass=this.world.liquids?p.wrack?.mass:undefined;
+  // Thin strands only occupy part of their footprint.
+  const area=mass?Math.min(Math.PI*p.r*p.r,mass/(.008*p.material.density)):Math.PI*p.r*p.r;
+  const s=surfaceState(p.material,p.key,p.position,area,mass);
   s.radius=p.r;s.offset=p.offset;s.saltExposure=p.saltExposure;
   if(p.wrack){
    s.wrack=p.wrack;

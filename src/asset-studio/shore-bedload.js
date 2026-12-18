@@ -136,6 +136,10 @@ export function bedloadPose(load,sea,land,sand,manual){
   rotate(v,9,e.nx,e.ny,e.nz,ux,uz,c,s,q);
   // A short-lived compression spreads laterally at fixed volume.
   // Picking and rendering read these same deformed axes and bottom.
+  if(body?.gel&&body.concentration){
+   const scale=body.thickness/grain.thickness;
+   for(let k=4;k<12;k+=3)v[k]*=scale;
+  }
   if(body?.gel&&body.squeeze>.001){
    const h=1-body.squeeze,r=1/Math.sqrt(h);
    for(let i=3;i<12;i+=3){v[i]*=r;v[i+1]*=h;v[i+2]*=r;}

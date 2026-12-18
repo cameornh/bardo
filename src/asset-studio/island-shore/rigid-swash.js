@@ -167,7 +167,7 @@ function collide(a,b,rocks,links){
   rocks.rub(a,b,point,normal,tangent,approach,(Math.max(0,approach)+Math.min(.2,overlap/rocks.dt))/denom);
  }
  if(approach<=0)return;
- const rebound=a.gel||b.gel?Math.max(gels[a.gel]?.rebound??0,gels[b.gel]?.rebound??0):.16;
+ const rebound=a.gel||b.gel?Math.max(gelRebound(a),gelRebound(b)):.16;
  if(a.gel||b.gel){impactGel(a,approach);impactGel(b,approach);}
  const j=(approach<.47?1:1+rebound)/denom*approach;
  const slip=(a.vz-b.vz)*nx-(a.vx-b.vx)*nz-a.wy*a.radius-b.wy*b.radius;
@@ -188,6 +188,10 @@ export function settleSpin(s,load){
  if(!speed||s.held)return;
  const keep=Math.max(0,1-load*(s.generation?.53:.23)/speed);
  s.wx*=keep;s.wy*=keep;s.wz*=keep;
+}
+
+function gelRebound(s){
+ return (gels[s.gel]?.rebound??0)*(1-.95*(s.heatDamage??0));
 }
 
 function candidate(a,b,pairs,dt,steps){
@@ -211,12 +215,21 @@ function move(s,dt,props,pores){
  s.px+=dt*s.vx;s.pz+=dt*s.vz;
  if(s.held){s.floor+=dt*s.vy;return;}
  if(s.lift>0||s.vy){
+  if(s.gel&&s.vy<=0){
+   const sim=props?.view?.activePhysics;
+   const y=s.floor+s.lift,top=sim?.materialWorld?.liquids?.support(sim,s.px,s.pz,y,y+dt*s.vy);
+   if(top>s.floor){
+    s.lift=top-s.floor;s.vy=s.vy<-.55?-s.vy*gelRebound(s):0;
+    const drag=Math.exp(-20*dt*gels[s.gel].friction);
+    s.vx*=drag;s.vz*=drag;return;
+   }
+  }
   s.lift+=dt*s.vy;
   if(s.lift<=0){
    if(s.vy<-.12&&pores)pores.press(s.px,s.pz,s.radius,(9.81-s.vy/.035)/s.invMass);
    if(s.dropped&&s.vy<-.5)props?.onLand?.(s.material,{x:s.px,y:s.floor,z:s.pz},s.radius,1/s.invMass,-s.vy);
    if(s.gel)impactGel(s,-s.vy);
-   s.dropped=false;s.lift=0;s.vy=s.vy<-.55?-s.vy*(gels[s.gel]?.rebound??.12):0;
+   s.dropped=false;s.lift=0;s.vy=s.vy<-.55?-s.vy*(s.gel?gelRebound(s):.12):0;
   }
  }
 }

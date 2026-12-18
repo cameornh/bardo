@@ -75,7 +75,7 @@ export function nearbyFuel(sim,x,z){
     // A freshly lifted wet strand retains its original water content.
     const datum=sim.pondSea?.seaLevel??0;
     const exposure=clamp((Math.min(ground,p.anchor.baseH)-datum-.14)/.42,0,1);
-    collect('litter/'+key+'/'+index,pos,p.materialId,r,pos.y-ground,{key,index,exposure});
+    collect('litter/'+key+'/'+index,pos,p.materialId,r,pos.y-ground,{key,index,exposure,mass:p.anchor.mass*wrackSize(p.anchor,props.ecology)**3});
    }else litter(p);
   }
  }

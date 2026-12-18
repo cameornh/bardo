@@ -39,7 +39,7 @@ function bore(velocity,level,datum,depth){
 export class RollingStones{
  constructor(sea,bed,x,z){
   this.sea=sea;this.bed=bed;this.x=x;this.z=z;
-  this.local=new Map();this.motion=new SwashBodies();
+  this.local=new Map();this.gelBodies=new Set();this.motion=new SwashBodies();
   // The unbounded coast shares integrated states by bed elevation and
   // submerged weight. Interacted stones have their own local current,
   // slope, position and velocity, independent of prop streaming.
@@ -70,6 +70,7 @@ export class RollingStones{
    if(this.motion.rocks&&g.grain.stone&&g.mass>0)s.invMass=1/g.mass;
    s.groupId=g.id;s.id=id;
    this.local.set(id,s);
+   if(s.gel)this.gelBodies.add(s);
    if(s.matKey)this.motion.mats.register(s,g.baseH);
   }else if(tile)s.tile=tile;
   return s;
@@ -85,6 +86,7 @@ export class RollingStones{
    }
    s.mat.active=true;
   }
+  if(s.gel&&s.concentration)g.mass=1/s.invMass;
   if(!s.held&&(this.motion.rocks||s.matKey)){
    const pose=st.swashHeld;
    s.px=g.x+st.dx+(pose?.dx??0);s.pz=g.z+st.dz+(pose?.dz??0);

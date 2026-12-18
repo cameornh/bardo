@@ -165,7 +165,7 @@ export class LooseMatter{
    g.age+=dt;
    const m=g.material,liquid=g.kind===2;
    const shear=Math.max(0,wind.speed-entrainment(m)-32*((g.surfaceMoisture??m.moisture)-m.moisture)),packets=g.packets;
-   const pressure=liquid?Math.min(8,3.5/(1+m.viscosity)):0;
+   const pressure=liquid&&!g.thermal?.residue?Math.min(8,3.5/(1+m.viscosity)):0;
    for(let i=packets.length-1;i>=0;i--){
     const p=packets[i],r=p.radius;
     if(p.resting&&!p.sphereHeld&&!g.grip&&!shear&&!sea&&!p.island.wash)continue;
@@ -205,10 +205,12 @@ export class LooseMatter{
      p.wasInWater=inWater;p.arrival=arrival;p.fallSpeed=speed;
     }
     if(sim.pondDensity&&m.id==='water'&&pos.y<=surface+r*.15&&v.y<=0){
+     if(g.thermal?.boilK)takeDeposit(g.thermal,p.volume*m.density);
      world.removeRigidBody(p.body);packets.splice(i,1);this.count--;continue;
     }
     if(sea&&m.id===sim.groundMaterial.id&&pos.y<=surface+r*.15){
      if(!g.merged||sim.time-g.merged>.12)sea.splash(pos.x,pos.z,Math.min(1.2,.35+Math.abs(v.y)*.12));
+     if(g.thermal?.boilK)takeDeposit(g.thermal,p.volume*m.density);
      g.merged=sim.time;sea.mergedVolume=(sea.mergedVolume||0)+p.volume;world.removeRigidBody(p.body);packets.splice(i,1);this.count--;continue;
     }
     const joinsGround=sim.sandTerrain&&m.id===sim.groundMaterial.id;

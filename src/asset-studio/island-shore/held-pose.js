@@ -59,6 +59,11 @@ export function detachPoint(item){
  st.drape=null;return false;
 }
 
+// Dried blades flake under load. A polymer coating reinforces the surface.
+export function fibreToughness(g){
+ const film=g.treatment;
+ return film?1-.55*film.flake+.55*film.bond:1;
+}
 // Opposed point constraints share one rigid pose. Project the extension
 // away from the braced hand. Forces are bounded even for distant targets.
 export function opposed(st,dt){
@@ -67,7 +72,7 @@ export function opposed(st,dt){
  const {a,b,length}=span;
  const extra=a.grip.target.distanceTo(b.grip.target)-length;
  const effort=Math.min(a.grip.forceLimit,b.grip.forceLimit,Math.max(0,extra)*(st.wood?1580:68));
- let limit=2.2+3*st.g.mass;
+ let limit=(2.2+3*st.g.mass)*fibreToughness(st.g);
  if(st.wood){
   const mid=actual(a).clone().lerp(actual(b),.5);
   let dist=Infinity,r=.08;

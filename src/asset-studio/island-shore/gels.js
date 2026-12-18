@@ -7,11 +7,14 @@ import {orientation} from './held-pose.js';
 // strain, damping ratio, peel and rupture strains, and creep per second.
 export const gels={
  'shell-glue':{label:'Amber shell glue',tint:[.56,.285,.11],density:1.12,viscosity:5.5,rebound:.065,friction:.91,strength:340,
+  waterContent:.74,boilingPoint:375.1,binder:.31,heatDamage:.012,
   cohesion:{elastic:86,damping:.91,peel:1.08,rupture:4.9,creep:1.55}},
  // Retain the original material key for saved items and transect links.
  'wrack-gel':{label:'Blue spring gel',tint:[.115,.265,.37],density:1.07,viscosity:.65,rebound:.89,friction:.46,
+  waterContent:.95,boilingPoint:373.75,binder:.08,heatDamage:.087,
   cohesion:{elastic:174,damping:.28,peel:.49,rupture:2.6,creep:.025}},
  'slick-film':{label:'Green slick gel',tint:[.163,.31,.106],density:1.035,viscosity:1.7,rebound:.04,friction:.036,
+  waterContent:.90,boilingPoint:374.2,binder:.88,heatDamage:.004,
   cohesion:{elastic:57,damping:.68,peel:.36,rupture:1.04,creep:.75}}
 };
 
@@ -108,7 +111,7 @@ export function previousStranding(land,sea,x0,z0,span,random,emit){
  }
 }
 
-export const gripFactor=s=>s.film>0?.055:s.gel?gels[s.gel].friction/.4:1;
+export const gripFactor=s=>s.film>0?.055:s.gel?(gels[s.gel].friction+.44*(s.concentration??0))/.4:1;
 export function impactGel(s,speed){
  if(!s.gel)return;
  s.squeeze=Math.min(.38,Math.max(s.squeeze||0,speed*.095));
@@ -153,8 +156,8 @@ export class GelLinks{
  touch(a,b){
   // A torn internal seam cannot re-weld just because its ends touch.
   if(a.matKey&&a.matKey===b.matKey)return;
-  if(a.gel==='slick-film'&&!b.wood)b.film=7;
-  if(b.gel==='slick-film')a.film=7;
+  if(a.gel==='slick-film'&&!b.wood)b.film=7*(1-(a.concentration??0));
+  if(b.gel==='slick-film')a.film=7*(1-(b.concentration??0));
   if(b.gel==='shell-glue'&&a.gel!=='shell-glue')[a,b]=[b,a];
   if(a.gel!=='shell-glue'||a.cooldown>0||b.gel==='slick-film')return;
   let count=0;
@@ -179,7 +182,7 @@ export class GelLinks{
    const k=7400,c=1.6*Math.sqrt(k/Math.max(.2,W));
    const j=new Vector3(b.vx-a.vx,b.vy-a.vy,b.vz-a.vz).multiplyScalar(c+dt*k).addScaledVector(gap,-k);
    j.multiplyScalar(dt/(1+dt*W*(c+dt*k)));
-   if(gap.length()>.072||j.length()>dt*gels[a.gel].strength){
+   if(gap.length()>.072||j.length()>dt*gels[a.gel].strength*(1-.9*(a.heatDamage??0))){
     a.cooldown=.24;continue;
    }
    this.links[n++]=link;

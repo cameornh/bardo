@@ -51,6 +51,7 @@ export class Pools{
  constructor(sea,ground){
   this.sea=sea;this.ground=ground;this.nodes=new Map();this.boundary=new Map();this.cells=new Map();this.revision=0;
   this.initial=0;this.exchange=0;this.infiltration=0;this.transit=0;this.returned=0;
+  this.evaporated=0;this.absorbed=0;
  }
  get(x,z){return this.cells.get(key(Math.round(x/CELL),Math.round(z/CELL)));}
  surface(x,z,open){return this.cells.size?samplePool(this.cells,x,z,open):open;}

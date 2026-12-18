@@ -1803,7 +1803,9 @@ function uploadPropRows(mesh, rows) {
   aAttr.setXYZ(idx, e.ax, e.ay, e.az);
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
   nAttr.setXYZ(idx, e.nx, e.ny, e.nz);
-  colAttr.setXYZW(idx, e.r, e.g, e.b, e.sponge?-9-e.sponge:e.dollar?-e.dollar:e.coquina?-7-e.coquina:e.jellyRing?3.75:e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
+  const film=e.anchor?.treatment;
+  const fade=film?.bleach?film.bleach*(.5+.4*film.flake):0;
+  colAttr.setXYZW(idx, e.r+fade*(.64-e.r), e.g+fade*(.53-e.g), e.b+fade*(.24-e.b), e.sponge?-9-e.sponge:e.dollar?-e.dollar:e.coquina?-7-e.coquina:e.jellyRing?3.75:e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
   ecoAttr.setXY(idx, e.ecoKind ?? 0,e.scratch!=null?-2-e.scratch:e.shoreStone?-1:0);
  }
  if (rows.length > 0) {
@@ -2830,6 +2832,11 @@ export class CoastalPropsView {
       delete st.swashReleaseTime;
      }
     }else pile=null;
+   }
+   if(g.wrackSector&&st.vy<=0){
+    const sim=this.view.activePhysics,base=g.baseH+st.dy+(g.seat??0);
+    const top=sim?.materialWorld?.liquids?.support(sim,wx,wz,before,base);
+    if(top>(pile?.height??hAt(wx,wz)))pile={height:top,hx:0,hz:0};
    }
    const groundNow=pile?.height??hAt(wx,wz);
    const hx = pile?.hx??(hAt(wx + eStep, wz) - hAt(wx - eStep, wz)) / (2 * eStep);

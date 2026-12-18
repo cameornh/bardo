@@ -149,7 +149,7 @@ export class MaterialWorld {
   }
  }
  ground(sim,x,z,create=true,explicit=false,refresh=false){
-  for(const bed of sim.matter.beds.values()){const s=bed.thermalAt(x,z);if(s)return s;}
+  for(const bed of sim.matter.beds.values()){const s=bed.thermalAt(x,z,!!this.liquids&&bed.liquid&&create);if(s)return s;}
   const i=Math.floor(x/CELL),j=Math.floor(z/CELL),key=groundKey(i,j);
   let tile=this.tiles.get(key);
   if(tile&&refresh&&sim.matter.beds.size){
@@ -226,6 +226,14 @@ export class MaterialWorld {
    }
    if(!s){
     const area=4*volume**(2/3);s=surfaceState(g.material,key,center,area,Math.min(volume,area*.008)*g.material.density);
+    if(this.liquids&&g.kind===2){
+     if(g.material.initialTemperature>g.material.boilingPoint){
+      // The authored parcel starts as liquid, even when superheated.
+      s.h=g.material.initialTemperature*g.material.heatCapacity+g.material.latentHeat;
+     }
+     s.mass=volume*g.material.density;s.water=g.material.moisture*s.mass;s.bulkWater=g.material.waterContent*s.mass;
+     g.thermal=s;
+    }
     if(g.skin?.length){
      s.local=v();splitSkin(g.skin,[s]);
      s.electrode=g.skin.find(site=>site.electrode!=null)?.electrode??null;
@@ -235,6 +243,7 @@ export class MaterialWorld {
     this.loose.set(key,s);
    }
    s.position.copy(center);s.group=g;s.radius=Math.cbrt(volume)*.4;
+   if(this.liquids&&g.kind===2)this.liquids.condition(sim,s);
    g.surfaceMoisture=clamp(s.water/s.mass,0,1);
   }
   for(const [key,s] of this.loose)if(!sim.matter.parts.get(key)?.packets.length){
@@ -254,6 +263,8 @@ export class MaterialWorld {
   }
  }
  target(sim,hit){
+  const natural=this.liquids?.target(sim,hit);
+  if(natural)return natural;
   if(hit.bedMaterial){const site=sim.matter.beds.get(hit.bedMaterial)?.thermalAt(hit.point.x,hit.point.z,true);if(site)return site;}
   if(hit.mark){const owner=sim.bodies.get(hit.bodyKey)??sim.get(hit.instanceId,hit.partId);const s=owner?.field.sites.find(s=>s.mark===hit.mark.id);if(s)return s;}
   if(hit.loose&&!hit.bedMaterial){this.collectLoose(sim);
@@ -267,7 +278,7 @@ export class MaterialWorld {
   if(!s)return false;this.probe=s;const level=clamp(strength,.01,5);
   if(tool==='heat'||tool==='cool')heat(s,(tool==='heat'?6e5:-6e5)*s.area*level);
   else if(tool==='bulkHeat'||tool==='bulkCool'){
-   if(!s.zone&&!s.deposit&&!s.group)return false;
+   if(!s.zone&&!s.deposit&&!s.group&&!s.gelBody&&!s.drop&&!s.wrack)return false;
    const dose=(tool==='bulkHeat'?1:-1)*400000*level;
    for(const site of s.zone??[s]){
     heat(site,dose*activeMass(site));
@@ -291,6 +302,7 @@ export class MaterialWorld {
    remaining:duration,power:joulesPerKg/duration});
  }
  step(sim,dt){
+  if(this.liquids)this.liquids.time+=dt;
   this.plume.step(dt,sim.wind,sim);
   this.clock+=dt;if(this.clock<INTERVAL-1e-8)return;this.clock-=INTERVAL;
   if(sim.matter.beds.size)for(const t of this.tiles.values())this.ground(sim,t.position.x,t.position.z,false,false,true);
@@ -308,8 +320,17 @@ export class MaterialWorld {
    this.heaters=this.heaters.filter(h=>h.remaining>0);
   }
   this.collectLoose(sim);
-  const nodes=[],edges=[],byBody=new Map(),seen=new Set();
-  const link=(a,b,area)=>{if(!a||!b||a===b)return;const k=a.key<b.key?a.key+'|'+b.key:b.key+'|'+a.key;if(seen.has(k))return;seen.add(k);edges.push({a,b,area:Math.max(.00001,area)});};
+  const nodes=[],edges=[],byBody=new Map(),seen=new Map();
+  const link=(a,b,area,accumulate=false)=>{
+   if(!a||!b||a===b)return;
+   const k=a.key<b.key?a.key+'|'+b.key:b.key+'|'+a.key,prior=seen.get(k);
+   if(prior){
+    if(accumulate)prior.area=Math.min(a.area,b.area,prior.area+area);
+    return;
+   }
+   const edge={a,b,area:Math.max(.00001,area)};
+   seen.set(k,edge);edges.push(edge);
+  };
   const bodies=[...sim.bodies.values(),...sim.chunks.values()].filter(r=>r.field);
   for(const r of bodies){this.positionBody(r);byBody.set(r.body.handle,r);
    nodes.push(...r.field.sites);for(const pair of r.field.pairs)link(...pair);}
@@ -360,7 +381,10 @@ export class MaterialWorld {
      const handle=other.parent()?.handle,rigid=byBody.get(handle),loose=parcelOwners.get(handle);
      if(!rigid&&(!loose||loose===s))return;
      const contact=c.contactCollider(other,.003);
-     if(contact)link(s,loose??nearest(rigid.field.sites,contact.point2),p.radius**2);
+     if(contact){
+      const bath=s.boilK&&rigid;
+      link(s,loose??nearest(rigid.field.sites,contact.point2),p.radius**2*(bath?Math.PI:1),bath);
+     }
     });
    }
    const bottom=sim.sea?.height(s.position.x,s.position.z)??sim.matter.groundHeight(sim,s.position.x,s.position.z);
@@ -389,7 +413,9 @@ export class MaterialWorld {
    nodes.push(s);
   }
   this.fire?.prepare(sim);
+  this.liquids?.collect(sim,nodes);
   this.lightning?.update(sim,nodes,INTERVAL);
+  this.liquids?.connect(sim,nodes,byBody,link,INTERVAL);
   for(const {a,b,area} of edges)exchangePair(a,b,area,INTERVAL);
   if(this.activeCircuit){
    chargeNetwork(nodes,edges,INTERVAL);
@@ -399,6 +425,7 @@ export class MaterialWorld {
    const c=this.air.at(s.position)||{heat:0,water:0,oxygenUsed:0,smoke:0,vapour:0};
    const dt=s.deposit?Math.max(INTERVAL,sim.time-(s.lastExchange??sim.time)):INTERVAL;
    const vaporized=react(s,this.air,c,dt,sim.wind.speed,this.fire);
+   this.liquids?.finish(sim,s,vaporized,dt);
    const voiced=!!this.fire&&s.material.fuelEnergy>0;
    if(voiced&&(s.burning>0||vaporized>1e-6)){
     s.steam=vaporized/dt;
@@ -407,10 +434,16 @@ export class MaterialWorld {
    if(this.reportSound)reactionSounds(s,vaporized,dt,this.reportSound,voiced);
    if(s.deposit){
     s.lastExchange=sim.time;
-    if(s.lost){s.deposit.h=activeMass(s)/(s.material.density*BED_CELL**2);s.mass=activeMass(s);s.lost=0;sim.matter.beds.get(s.material.id).version++;}
+    if(s.lost){s.deposit.h=s.lost>=1?0:activeMass(s)/(s.material.density*BED_CELL**2);s.mass=activeMass(s);s.lost=0;sim.matter.beds.get(s.material.id).version++;}
    }else if(s.group?.thermal&&s.lost){
     const remaining=1-s.lost,g=s.group;
-    for(const p of g.packets){p.island?.restore?.();p.volume*=remaining;p.radius*=Math.cbrt(remaining);const c=p.body.collider(0);c.setRadius(p.radius);c.setMass(p.volume*s.material.density);}
+    if(s.boilK&&remaining<=1e-9){this.liquids.removeGroup(sim,s);continue;}
+    if(s.boilK)s.area*=remaining**(2/3);
+    for(const p of g.packets){
+     p.island?.restore?.();p.volume*=remaining;p.radius*=Math.cbrt(remaining);
+     const c=p.body.collider(0);c.setRadius(p.radius);c.setMass(p.volume*s.material.density);
+     if(s.boilK)p.body.recomputeMassPropertiesFromColliders();
+    }
     g.radius=g.packets[0]?.radius??g.radius;s.mass=activeMass(s);s.lost=0;
    }
   }

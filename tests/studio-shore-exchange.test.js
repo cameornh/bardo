@@ -18,7 +18,7 @@ import {releaseChunk,moveChunk} from '../src/asset-studio/ground-interaction.js'
 import {dropBodies} from '../src/asset-studio/sphere-grip.js';
 
 function balance(p){
- const residual=p.volume()+p.transit+p.infiltration-p.initial-p.exchange;
+ const residual=p.volume()+p.transit+p.infiltration+p.evaporated+p.absorbed-p.initial-p.exchange;
  assert.ok(Math.abs(residual)<1e-9,'balance error '+residual);
  assert.ok([...p.cells.values()].every(c=>c.d>=0&&Number.isFinite(c.d)));
 }

@@ -132,6 +132,19 @@ test('overlapping wrack shares gentle swash and parts under a strong differentia
  head=.42;assert.ok(grainTravel(a,sea,land)>.19);assert.equal(grainTravel(b,sea,land),0);
 });
 
+test('a dry film shares more of a lift between strands and still lets go under a hard pull',t=>{
+ const lift=bond=>{
+  const {props,tile,step}=setup(t,true,()=>0);
+  for(const g of tile.groups)g.treatment={bond,flake:bond};
+  for(let i=1;i<=65;i++)step(.002*i);
+  assert.equal(props.links.length,1);
+  const h=tile.groups[1].manual.dy;
+  step(1.8,45);assert.equal(props.links.length,0);
+  props.endGrab();
+  return h;
+ };
+ assert.ok(lift(.8)>lift(0)+.012);
+});
 test('neighboring wrack follows gentle motion and releases under strain, with conserved torn masses',t=>{
  const {props,tile,step}=setup(t,true,()=>0);
  assert.equal(props.links.length,1);

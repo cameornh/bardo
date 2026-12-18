@@ -20,7 +20,7 @@ function makeDrape(st){
     if(d<best){best=d;join=[n,other];}
    }
    if(j)addLink(part[j-1],n,.93);
-   if(j>=2)addLink(part[j-2],n,.13);
+   if(j>=2)addLink(part[j-2],n,.13*(1-.6*(st.g.treatment?.flake??0)));
    part.push(n);
   }
   if(join)addLink(...join,.78);

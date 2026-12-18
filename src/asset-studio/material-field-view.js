@@ -4,6 +4,33 @@ import * as THREE from 'three';
 import {clamp} from './material-air.js';
 
 const capacity=1536;
+// Short lived surface bubbles and a cooling, drifting plume of condensed
+// droplets. The heat graph supplies the emission rate, never the renderer.
+function drawBoiling(liquids,time,wind,put){
+ let count=0;
+ const drift=.045*Math.min(5,wind.speed),angle=wind.heading*Math.PI/180;
+ for(const e of liquids.emissions){
+  const age=time-e.time;
+  if(age>=1)continue;
+  const strength=Math.min(1,Math.sqrt(e.rate/.001)),p=e.position;
+  const n=Math.ceil(10*strength);
+  for(let i=0;i<n;i++){
+   if(++count>350)return;
+   const phase=i*2.4+e.time*12.8;
+   const r=e.radius*.78*Math.sqrt((i+.35)/n);
+   const x=p.x+Math.cos(phase)*r,z=p.z+Math.sin(phase)*r;
+   if(age<.17){
+    const w=Math.min(.006,e.radius*.13)*(.45+.34*Math.sin(phase)+age*2.4);
+    put(x,e.y+age*.06,z,w,w*.83,mist,.78*strength,0,1,0,0,-1.25);
+   }
+   if(e.wet&&i%3===0){
+    const w=.01+age*.042;
+    put(x+age*(drift*Math.cos(angle)+.015*Math.sin(phase)),e.y+.012+age*(.19+.05*Math.cos(phase)),
+     z+age*drift*Math.sin(angle),w,1.7*w,mist,.115*strength*(1-age)**2);
+   }
+  }
+ }
+}
 const vertex=`
 attribute vec3 center,sigma,majorAxis;attribute vec4 tint;
 attribute float phase;
@@ -59,6 +86,12 @@ export class MaterialFieldView {
     float density=exp(-.5*r);
     vec3 edge=mix(vec3(1.),vec3(1.,.32,.10),glow*(1.-density));
     gl_FragColor=front.x==0.?vec4(color.rgb*lit*edge,color.a*density):plumeLight(lit,r);
+    if(front.x==-1.25){
+     float rim=exp(-3.6*pow(abs(r-1.36),2.));
+     vec2 glint=offset-vec2(-.43,.62);
+     float shine=exp(-9.*dot(glint,glint));
+     gl_FragColor=vec4(lit*color.rgb*(.44*rim+shine),color.a*(.69*rim+shine+.12*density));
+    }
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
    }`,transparent:true,depthWrite:false});
@@ -69,7 +102,8 @@ export class MaterialFieldView {
   const g=this.mesh.geometry,m=this.mesh.material;
   const fieldChanged=world!==this.world||mode!==this.mode||world.version!==this.version;
   const visiblePlume=mode==='natural'||mode==='reaction';
-  if(fieldChanged||(visiblePlume&&world.plume.version!==this.plumeVersion)){
+  const boiling=world.liquids?.emissions.length;
+  if(fieldChanged||(visiblePlume&&(world.plume.version!==this.plumeVersion||boiling))){
    const debug=mode!=='natural';m.depthTest=!debug;m.uniforms.debug.value=Number(debug);
    let n=fieldChanged?0:this.fieldCount;
    const put=(x,y,z,r,h,col,alpha,ax=0,ay=1,az=0,glow=0,phase=0,spectrum=null)=>{
@@ -108,9 +142,27 @@ export class MaterialFieldView {
       put(x,y,z,.42,.48,mist,1-Math.exp(-35*fog));
      }
     }
+    // The last few grams of dry solute can lie below the minimum
+    // thickness for a continuous liquid surface.
+    if(visiblePlume&&world.liquids?.crust.size){
+     let grains=0;
+     for(const s of world.liquids.crust){
+      if(grains>=140)break;
+      const {x,y,z}=s.position,phase=52*x+87*z;
+      const count=Math.min(60,Math.ceil(s.mass*2400));
+      for(let i=0;i<count;i++){
+       const a=phase+i*2.4+.48*Math.sin(i*41.7);
+       const r=.059*(1+.26*Math.cos(a*3)+.23*Math.sin(a*8))*Math.sqrt((i+1)/count);
+       const size=.0027+.0019*Math.sin(i*52+phase);
+       put(x+r*Math.cos(a),y+.001,z+r*Math.sin(a),size,size*.62,[.79,.77,.69],.65);
+       grains++;
+      }
+     }
+    }
     this.fieldCount=n;
    }
    if(visiblePlume){
+    if(boiling)drawBoiling(world.liquids,world.liquids.time,world.liquids.wind,put);
     if(world.fire)m.uniforms.drift.value.fromArray(world.plume.drift);
     // Overlap oriented ellipses along two successive segments of each path.
     // A bright narrow foot and a cooling, tapering tip read as one tongue.
