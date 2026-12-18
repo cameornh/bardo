@@ -4,6 +4,16 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+### 2026-12-18 · Driftwood joints
+
+[Original](../../tests/results/shell-island-driftwood/before.webp) · [Smoothed](../../tests/results/shell-island-driftwood/after.webp) · [One piece](../../tests/results/shell-island-driftwood/joint.webp) · [Same pose after a break](../../tests/results/shell-island-driftwood/separate.webp) · [Checks](../../tests/studio-timber-surface.test.js)
+
+On the live beach, adjacent Gaussian sections of each log share a surface. The CPU groups visible sections after detail selection by their current owner, since tile-local numbers repeat and a cut can place new ends at the same point. The GPU combines squared falloffs in the overlapping covariance frames, then solves for depth and blends the gradient, pigment, roughness and local grain. It considers up to eight neighbors per ray. Fading and subpixel sections keep their ordinary rendering. Shadows, shelter, grabs and collisions use the original shapes.
+
+The beach comparison uses seed 2187 at 13:00. In the isolated check, the two sections have axial radius 0.73 m, transverse radius 0.23 m and centers 0.76 axial radii to either side. At the midpoint their equal field contributions predict a projected thickness of 109.67 pixels at 3 m. WebGL measured 110. Splitting the log in place with `applyCut` restored the 97-pixel waist and matched the unblended control at every pixel before image encoding.
+
+On the Radeon Pro 560X at 200% detail, alternating the wood path off and on for the isolated opaque props draw at 816 × 510 added 2.43 ms in the timber close-up, 0.42 ms at wildlife and 0.19 ms at the foredune. Preparing the wood data took 0.02–0.20 ms per rebuild. The [four-view test](../../tests/studio-sustained-beach.html) at 807 × 498 averaged 14.68 FPS and 0.685× physics over three passes, then 15.10 FPS and 0.921× on unchanged c0e2d4e. The last passes averaged 14.98 FPS and 0.959× versus 14.97 FPS and 0.991×. Worker timings varied substantially across the sequential runs. Repeat under stable load before attributing the difference in physics speed to rendering.
+
 ### 2026-12-18 · Animal surfaces and sponge canals
 
 [Occupied canal](../../tests/results/shell-island-shelter/sponge.webp) · [Gulf reef sponge](../../tests/results/shell-island-field-guide/sea-sponge.webp) · [Porous mound](../../tests/results/shell-island-field-guide/pore-sponge.webp) · [Checks](../../tests/studio-animal-surfaces.test.js)

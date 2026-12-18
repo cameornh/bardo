@@ -1,3 +1,4 @@
+import {TimberJoins,timberSurfaceGLSL} from './island-shore/timber-surface.js';
 import {spongeFrame,spongeGLSL} from './sponge-surface.js';
 import {trackRoof} from './shelter-geometry.js';
 import {hollowSponges} from './refuge-interiors.js';
@@ -1539,6 +1540,9 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
   varying vec4 vEyeLocal;varying vec3 vRayLocal;
  varying vec3 worldPos,vFrontOffset,vBaseCol,vSurfNorm,vDomeNormal;
  varying float vFade,vSoft,vRough,vHaze,vFinish;
+ #ifdef SHELL_SURFACES
+  flat varying int vTimber;
+ #endif
  // Empty shells keep the animal's fitted tangent curvature as they roll.
  vec3 shellBend(mat3 axes,vec2 p){
   vec2 slope=benthicStroke.xy*p+benthicStroke.zz*p.yx;
@@ -1618,7 +1622,8 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
   // each pixel ray in its unit covariance space.
   bool useRay=z<nearDepth+8.*depthExtent;
   #ifdef SHELL_SURFACES
-   useRay=useRay||vFinish>4.5;
+   vTimber=propEco.y>=2.&&propEco.x==0.?int(propEco.y)-2:-1;
+   useRay=useRay||vFinish>4.5||vTimber>=0;
   #endif
   if(useRay){
    if(abs(determinant(basis))<=max(1.e-28,1.e-7*lA*lB*lC)){
@@ -1651,7 +1656,9 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
    #endif
    uvG=vec2(0.);vFrontOffset=vec3(0.);
    #ifdef SHELL_SURFACES
-    if(vFinish>4.5){
+    if(vTimber>=0){
+     vSurfNorm=gradients[0];vDomeNormal=gradients[1];vFrontOffset=gradients[2];
+    }else if(vFinish>4.5){
      vFrontOffset=A/lA;
      if(vFinish>7.){vSurfNorm=C/lC;vDomeNormal=vec3(0.);}
      vBrushUV=vec4(lC/lA,lC/lB,length(propAxisA)*371.,0.);
@@ -1927,9 +1934,10 @@ export class CoastalPropsView {
    sunColor: view.uniforms.sunColor,
    hazeColor: view.uniforms.hazeColor
   };
+  if(view.islandShore)this.uniforms.timberJoins=new TimberJoins();
   this.uniforms.rootDustAmount={value:1};
   this.uniforms.rootSandColor=view.groundMaterial?.uniforms?.color??{value:new T.Color(0xe8dec8)};
-  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + reflectedSurfaceClip + coastalBrush + coastalDustGLSL + (isOpaque&&view.islandShore?dollarGLSL+coquinaGLSL+spongeGLSL:'') + `
+  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + reflectedSurfaceClip + coastalBrush + coastalDustGLSL + (isOpaque&&view.islandShore?dollarGLSL+coquinaGLSL+spongeGLSL+timberSurfaceGLSL(propRadiusSquared):'') + `
    uniform vec2 viewport;
    uniform mat4 projectionMatrix;
    uniform vec3 hazeColor;
@@ -1957,9 +1965,18 @@ export class CoastalPropsView {
     }
     if(r2>3.1684)discard;
     float surfaceDepth=sqrt(max(0.,${isOpaque ? `${propRadiusSquared}-r2` : '1.-r2/3.1684'}));
+    float rough=vRough;
     #ifdef SHELL_SURFACES
      vec3 shellPigment=vBaseCol,shellNormal=vec3(0.);
-     if(vFinish>=10.){
+     vec3 grain=vec3(0.,1.,rough);
+     if(vTimber>=0){
+      vec3 grad;
+      bool joined=timberSurface(closest,toEye,r2,surfaceDepth,shellPigment,grad,grain);
+      if(joined)r2=min(r2,1.);
+      else grad=closest+toEye*surfaceDepth;
+      shellNormal=normalize(mat3(vSurfNorm,vDomeNormal,vFrontOffset)*grad);
+      rough=grain.z;
+     }else if(vFinish>=10.){
       spongeSurface(closest,toEye,vFrontOffset,vSurfNorm,vBrushUV.xy,vFinish>10.5,surfaceDepth,shellPigment,shellNormal);
       r2=min(r2,1.);
      }else if(vFinish>7.){
@@ -1971,7 +1988,10 @@ export class CoastalPropsView {
      }
     #endif
     vec2 grainOffset=closeView?(closest.xy+surfaceDepth*toEye.xy):vec2(surfaceDepth);
-    float mark=coastalMark(vBrushUV.xy+grainOffset*vBrushUV.zw),brush=mix(.18,.88,smoothstep(.25,.85,vRough));
+    float mark=coastalMark(vBrushUV.xy+grainOffset*vBrushUV.zw),brush=mix(.18,.88,smoothstep(.25,.85,rough));
+    #ifdef SHELL_SURFACES
+     if(vTimber>=0)mark=grain.x+grain.y*mark;
+    #endif
     vec2 raftUV=vBrushUV.xy+grainOffset*vBrushUV.zw;
     if(vFinish==2.){
      // Cross the two brush directions so lobes read as a loose tangle.
@@ -2029,7 +2049,7 @@ export class CoastalPropsView {
      painted+=vec3(.22,.143,.03)*smoothstep(.32,.74,tangle+.42*mark);
     }
     #ifdef SHELL_SURFACES
-     if(vFinish>=10.)painted=coastalDye(shellPigment,mark,brush);
+     if(vFinish>=10.||vTimber>=0)painted=coastalDye(shellPigment,mark,brush);
     #endif
     if(vFinish==1.||vFinish>=10.){
      vec3 q=surface*${view.sketchWildlife&&view.islandShore?'145.':'65.'};
@@ -2053,7 +2073,8 @@ export class CoastalPropsView {
     }
     vec3 normal=normalize(vSurfNorm+vDomeNormal*hit);
     #ifdef SHELL_SURFACES
-     if(vFinish>4.5){if(vFinish<10.)painted=shellPigment;normal=shellNormal;}
+     if(vTimber>=0)normal=shellNormal;
+     else if(vFinish>4.5){if(vFinish<10.)painted=shellPigment;normal=shellNormal;}
     #endif
     float dust=filteredSandDust(gap,.5*fwidth(gap),mark)*smoothstep(.025,.38,surface.y-benthicDatum);
     // Sediment gathers against the bed and catches on upper ledges. Keep
@@ -2065,7 +2086,7 @@ export class CoastalPropsView {
     float silt=vFinish<0.? .16*skirt : (.43*skirt+.19*cap)*(vFinish>.5?.58:1.);
     dust=rootDustAmount*clamp(dust+wet*silt*clamp(.92+.75*mark,.25,1.4),0.,1.);
     painted=mix(painted,coastalDye(rootSandColor,mark,.38),dust*.87);
-    vec4 material=vec4(mix(vRough,.91,dust),0.,1.,0.);
+    vec4 material=vec4(mix(rough,.91,dust),0.,1.,0.);
     vec3 radiance=dot(vDomeNormal,vDomeNormal)>0.
      ?shadeOriented(painted,normal,surface,material,sampleSunShadow(surface,normal),0.)
      :shade(painted,normal,surface,material);
@@ -3267,6 +3288,7 @@ export class CoastalPropsView {
   }
   for(const part of this.movingRows)rows.push(part.source);
   uploadPropRows(this.mesh, rows);
+  this.uniforms.timberJoins?.upload(this.mesh.geometry,rows,eye,scale);
   this.view.islandShore?.rocks?.upload(this.mesh.geometry,rows);
   for(const part of this.gelRows)softRows.push(part.source);
   uploadPropRows(this.softMesh, softRows);
@@ -3318,6 +3340,7 @@ export class CoastalPropsView {
  }
 
   dispose() {
+   this.uniforms.timberJoins?.dispose();
    this.mesh.removeFromParent();
    this.mesh.geometry.dispose();
    this.mesh.material.dispose();
