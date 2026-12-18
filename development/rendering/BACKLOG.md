@@ -4,6 +4,8 @@
 
 ## Resume here
 
+[Animal surfaces and sponge canals](HISTORY.md#2026-12-18--animal-surfaces-and-sponge-canals) now preserve openings and blend compatible parts at the displayed detail. Check multi-way joints, grazing views inside adjacent canals, and the match to the contact and shadow shapes when tilted.
+
 [Placed sand and loose finds](HISTORY.md#2026-12-18--sand-and-strandline-contact) now use the live sediment shader and local display contacts. Compare wet and dry faces of a single connected pile as it erodes. Current wetness is one volume-weighted value per pile. Check grounding at oblique angles when a large mat drapes across an edited ledge.
 
 The [coquina check](HISTORY.md#2026-12-18--coquina-at-distance) now includes the color pass and the transition beyond nearby prop tiles. Check partly buried beds at grazing angles on other seeds, especially where the terrain simplifies under them. Compare long trunks at the last visible distance before extending the range of moving objects.

@@ -271,8 +271,9 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
 
 // Local axes are forward, vertical and across. Keep a continuous disc profile
 // on the ray and use backlighting with depth writes to avoid underwater halos.
-export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=null,record,fishPixels=null){
+export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=null,record,fishPixels=null,outside=null){
  for(const v of visitors){
+  if(outside?.(v))continue;
   const r=v.size, distance=camera?hypot(camera.x-v.x,camera.y-v.y,camera.z-v.z):0;
   const reach=min(limit, r*185);
   if(distance>=reach||v.visibility<=0)continue;

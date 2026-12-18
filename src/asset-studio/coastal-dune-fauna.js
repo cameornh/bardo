@@ -232,8 +232,9 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
  }
 }
 
-export function drawDunes(sites,camera,limit,out,land,oval,span,record,mouseTime=null,focalPixels=0){
+export function drawDunes(sites,camera,limit,out,land,oval,span,record,mouseTime=null,focalPixels=0,outside=null){
  for(const a of sites){
+  if(outside?.(a))continue;
   if(!a.present)continue;
   const d=camera?Math.hypot(camera.x-a.x,camera.y-a.y,camera.z-a.z):0;
   const range=Math.min(limit,Math.max(3,Math.min(32,a.size*170)));

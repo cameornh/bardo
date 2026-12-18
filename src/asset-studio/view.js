@@ -690,7 +690,7 @@ export class StudioView{
  const hotPaths=this.spectralOptics&&this.garden&&!this.renderer.getRenderTarget()?this.oceanView.capture.prepareHeat(this):null;
  const paint=this.painterlySettings;
  const finish=paint&&(paint.anisotropy||paint.kuwahara||paint.brush||hotPaths)&&!this.renderer.getRenderTarget()
-  ?(this.painterlyFinish??=new PainterlyFinish()):null;
+  ?(this.painterlyFinish??=new PainterlyFinish(!!this.islandShore)):null;
  const capture=finish&&(paint.brush||hotPaths)&&!union&&!bounce;
  if(capture)finish.begin(this.renderer);
  if(union)union.begin(this.renderer);

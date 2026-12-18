@@ -2,6 +2,34 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## December 18 wildlife and sponge surfaces
+
+[Raw timings and settings](sustained-beach-surfaces-2026-12-18.json) · [Repeat the six-pass check](../../tests/studio-sustained-beach.html?passes=6)
+
+The user saw about 10 FPS and 0.5× physics. To separate startup cost from a growing backlog, the same Mac ran the previous commit and the updated beach at fixed settings. Headless Chrome used Metal on the Radeon Pro 560X, seed 2187, 200% LOD and 85% resolution. Each circuit covers wildlife, foredune, swale and nearshore. Every other pass includes 20 extra rigid colliders. Decisions and food run on the CPU in the worker. Spatial kernels used WebGPU throughout, with zero local replay ticks.
+
+The first three rows average 12 windows of 7.5 seconds at 807 × 498. The six-pass check uses 24 windows and includes the final correction for rays grazing a sponge. The repeat first passes used the same 807 × 498 test canvas inside a larger browser window. The four large views cover the first circuit only in a 1920 × 1080 viewport at the same resolution setting (1632 × 918 drawn), except the 50% run at 960 × 540. The last row repeats the three-pass standard test after the sky and filter changes. Each p95 is the mean of the individual window percentiles. Solve and pack times are per wildlife tick. The machine and scene affect these numbers, especially the first circuit.
+
+| Run | FPS | Physics | Wildlife | Lowest physics | Mean p95 ms | Solve ms | Pack ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original at 84afb70 | 24.3 | 0.986× | 0.990× | 0.912× | 61.5 | 33.1 | 10.2 |
+| Intermediate without worker warmup | 24.5 | 0.978× | 0.982× | 0.729× | 62.4 | 29.4 | 8.7 |
+| Revised | 26.0 | 1.000× | 1.002× | 0.998× | 54.4 | 27.9 | 8.8 |
+| Revised, six passes | 26.0 | 0.999× | 1.001× | 0.996× | 53.9 | 27.3 | 8.8 |
+| Original, repeat first pass | 20.5 | 0.991× | 1.002× | 0.968× | 72.0 | 35.4 | 10.6 |
+| Revised, repeat first pass | 24.2 | 0.995× | 1.011× | 0.985× | 63.4 | 33.8 | 9.6 |
+| Original, large view | 11.2 | 0.987× | 1.004× | 0.973× | 120.0 | 39.0 | 10.9 |
+| Before sky and filter changes, large view | 11.6 | 0.990× | 0.995× | 0.980× | 115.5 | 34.4 | 9.5 |
+| Final, large view | 11.8 | 0.992× | 0.999× | 0.981× | 111.8 | 29.2 | 8.4 |
+| Final, large view at 50% | 22.7 | 0.998× | 0.998× | 0.993× | 63.8 | 30.4 | 8.7 |
+| Final, standard view | 26.4 | 0.999× | 1.001× | 0.995× | 52.2 | 27.4 | 8.6 |
+
+The intermediate version still fell to 13.7 FPS and 0.729× in the first wildlife window. During loading the worker now exercises movement, food and publication on a disposable world for up to 24 ticks with a 2.1 second time budget. It decodes the original state again before Play. [Parity tests](../../tests/studio-wildlife-decisions.test.js) compare the first real decision, positions and energy with a fresh CPU run. Exact-coordinate terrain caches distribute lattice points across more slots. Active residents keep stable storage as new shelter, feeding and flood state appears. In particular, the first flood exchange formerly deleted a field on every active fiddler crab.
+
+The presentation loop uses worker reply time as well as queue pressure, up to the existing 60 FPS limit. It skips building poses outside a padded camera volume while keeping carried, airborne and potentially shadow-casting animals. It resolves empty foliage pixels directly from base depth and color. [Sponge rendering](../rendering/HISTORY.md#2026-12-18--animal-surfaces-and-sponge-canals) retains the contact patches while drawing one surface per colony. None of these choices changes simulation distance or the fixed wildlife timestep.
+
+The larger viewport reproduced the low frame rate in the foredune and swale. The 0.5× physics report remains open. The final live renderer draws the sky at clear depth after opaque terrain, filters only brush footprints capable of covering the current pixel and fixes the 49 Kuwahara sample memberships at shader construction. Feeding the original and revised GPU filters identical day and night inputs at 510 × 306 produced at most one 8-bit step of difference per RGB channel. These changes give modest gains at high resolution. Compare the 50% alternative separately, keeping LOD fixed. No resolution slider defaults changed.
+
 ## December 18 frame pacing and Gaussian fitting
 
 The [sustained beach test](../../tests/studio-sustained-beach.html?passes=3) ran in headless Chrome on the Radeon Pro 560X with Metal. All runs used seed 2187, 200% LOD and 85% resolution (807 × 498 pixels). Each row averages 12 windows of 7.5 seconds after the usual settling time. The last two runs used separate checkouts back to back. [Measurements by view](sustained-beach-2026-12-18.json) include the middle pass with 20 rigid colliders. The p95 column averages the individual windows’ 95th percentiles. Decisions and food ran in the CPU worker with WebGPU spatial kernels and no local replay.

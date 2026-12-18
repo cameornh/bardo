@@ -747,7 +747,7 @@ const inventory=[
   "id": "sea-sponge",
   "name": "Gulf reef sponge",
   "latin": "",
-  "note": "Attached to hardbottom. Look down a canal for a small resident. Larger growths can have two separate openings."
+  "note": "Look for a broad, porous wall with a rounded lip. Two openings can share one base, with room for a small resident in each canal."
  },
  {
   "status": "Beach",
@@ -756,7 +756,7 @@ const inventory=[
   "id": "pore-sponge",
   "name": "Porous mound sponge",
   "latin": "",
-  "note": "Grows on limestone. A submerged opening can shelter a small invertebrate if the passage fits its body."
+  "note": "A low, porous mound on limestone. Look past the rolled rim for a small invertebrate sheltering in the submerged passage."
  },
  {
   "status": "Beach",

@@ -31,7 +31,15 @@ const common=`varying vec2 uvScreen;uniform sampler2D image,structure;uniform ve
  vec3 color(vec2 uv){return texture2D(image,uv).rgb;}
  vec2 tangentAt(vec2 uv){
   vec2 d=texture2D(structure,uv).rg*2.-1.;
-  float angle=.5*atan(d.y,d.x);return vec2(cos(angle),sin(angle));
+  #ifdef ISLAND_FINISH
+   // The bisector between +X and d is the half-angle tangent. Use
+   // the complementary form near -X to avoid subtracting equal values.
+   float m=length(d)+abs(d.x);
+   if(m<1.e-8)return vec2(1.,0.);
+   return normalize(d.x>=0.?vec2(m,d.y):vec2(abs(d.y),d.y<0.?-m:m));
+  #else
+   float angle=.5*atan(d.y,d.x);return vec2(cos(angle),sin(angle));
+  #endif
  }`;
 const tensor=common+`
  void main(){
@@ -70,17 +78,35 @@ const smooth=common+`
   }
   gl_FragColor=vec4(mix(base.rgb,sum/weights,strength),base.a);
  }`;
+// Metal can compile nested loops with dynamic quadrant indices into a
+// branch per sample per quadrant. Resolve the same 49 taps up front, in
+// the same order. The two center axes belong to both adjacent quadrants.
+function fixedQuadrants(){
+ let taps='';
+ for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++){
+  const rgb=x||y?`color(uvScreen+vec2(${x}.,${y}.)*pixel*radius/3.)`:'base.rgb';
+  taps+=`{vec3 c=${rgb};`;
+  for(let k=0;k<4;k++)if((k%2?x>=0:x<=0)&&(k<2?y<=0:y>=0))
+   taps+=`sums[${k}]+=c;squares[${k}]+=c*c;`;
+  taps+='}\n';
+ }
+ return taps;
+}
 const kuwahara=common+`
  void main(){
   vec4 base=texture2D(image,uvScreen);
   vec3 sums[4],squares[4];
   for(int k=0;k<4;k++){sums[k]=vec3(0.);squares[k]=vec3(0.);}
+  #ifdef ISLAND_FINISH
+   ${fixedQuadrants()}
+  #else
   for(int y=-3;y<=3;y++)for(int x=-3;x<=3;x++){
    vec3 c=color(uvScreen+vec2(x,y)*pixel*radius/3.);
    for(int k=0;k<4;k++){
     if(((k%2==0)?x<=0:x>=0)&&((k<2)?y<=0:y>=0)){sums[k]+=c;squares[k]+=c*c;}
    }
   }
+  #endif
   vec3 pigment=vec3(0.);float total=0.;
   for(int k=0;k<4;k++){
    vec3 mean=sums[k]/16.,v=max(vec3(0.),squares[k]/16.-mean*mean);
@@ -113,6 +139,11 @@ const paint=common+thermalFinishGLSL+`
    vec4 clip=worldToClip*vec4(world,1.);if(clip.w<=0.)continue;
    vec2 uv=.5+.5*clip.xy/clip.w;
    if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))continue;
+   vec2 dp=(uvScreen-uv)/pixel/(cell/mpp);
+   #ifdef ISLAND_FINISH
+    // Coverage is zero past 1.38 along and .55 across a stroke.
+    if(dot(dp,dp)>2.25||best>=.70+.30*noise.z)continue;
+   #endif
    float dz=texture2D(depthMap,uv).r;
    if(sky!=(dz>=.9999999))continue;
    if(!sky&&abs(eye(dz)-clip.w)>max(.035,clip.w*.009+cell*.32))continue;
@@ -121,7 +152,6 @@ const paint=common+thermalFinishGLSL+`
    vec2 fallback=vec2(cos(noise.z*2.2-.8),sin(noise.z*2.2-.8));
    if(dot(t,fallback)<0.)fallback=-fallback;
    t=normalize(mix(fallback,t,smoothstep(.12,.72,coherence)));
-   vec2 dp=(uvScreen-uv)/pixel/(cell/mpp);
    float along=dot(dp,t)/(1.06+.32*noise.y);
    float across=dot(dp,vec2(-t.y,t.x))+.14*(noise.x-.5)*along*along;
    float taper=sqrt(max(0.,1.-along*along));
@@ -167,7 +197,7 @@ const present=`varying vec2 uvScreen;uniform sampler2D image,depthMap;
  }`;
 
 export class PainterlyFinish{
- constructor(){
+ constructor(island=false){
   this.camera=new T.Camera();this.size=new T.Vector2();
   this.tri=new T.BufferGeometry();
   this.tri.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
@@ -175,7 +205,7 @@ export class PainterlyFinish{
   for(const k of ['image','structure','depthMap','strength','radius','focalPixels','inverseProjection','cameraWorld','worldToClip'])u[k]={value:null};
   u.worldToClip.value=new T.Matrix4();
   const pass=(name,fragmentShader,opts={})=>{
-   const mesh=new T.Mesh(this.tri,new T.ShaderMaterial({name,uniforms:u,vertexShader,fragmentShader,
+   const mesh=new T.Mesh(this.tri,new T.ShaderMaterial({name,uniforms:u,vertexShader,fragmentShader,defines:island?{ISLAND_FINISH:1}:{},
     blending:T.NoBlending,depthTest:false,depthWrite:false,toneMapped:false,...opts}));
    mesh.frustumCulled=false;return mesh;
   };

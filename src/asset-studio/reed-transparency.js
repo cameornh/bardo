@@ -128,6 +128,18 @@ const resolveFragment=`
   ivec2 p=ivec2(gl_FragCoord.xy);
   ivec2 bp=presentBase?clamp(ivec2(floor(gl_FragCoord.xy*baseScale)),ivec2(0),textureSize(baseColor,0)-1):p;
   vec4 accum=presentBase?vec4(texelFetch(baseColor,bp,0).rgb,1.):vec4(0.);
+  #if defined(ISLAND_FOLIAGE) && !defined(BYTE_LAYERS)
+   // Empty pixels still need the original depth for objects behind the
+   // foliage. The range pass clears to (1,1) and writes (z,-z), so the
+   // second channel is an exact coverage mask even at the far plane.
+   if(presentBase && patchBlend==0. && texelFetch(reedRange,p,0).g>0.){
+    gl_FragDepth=texelFetch(baseDepth,bp,0).r;
+    gl_FragColor=accum;
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    return;
+   }
+  #endif
   vec4 d3=DENSITY(layer3,fine3),d2=DENSITY(layer2,fine2),d1=DENSITY(layer1,fine1),d0=DENSITY(layer0,fine0);
   #ifdef ISLAND_FOLIAGE
    vec4 background=accum;

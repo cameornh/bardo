@@ -23,8 +23,16 @@ export class WildlifePacing {
   const sustainable=Math.min(1,1000*dt/this.cost);
   this.rate+=Math.max(-.10,Math.min(.06,sustainable-this.rate));
  }
+ // Include time waiting behind other ticks, message delivery and main
+ // thread stalls. Only relax the 30 Hz cap on sustained early replies.
+ response(ms,dt){
+  const delay=ms/(1000*dt);
+  this.delay=(this.delay??1)*.9+delay*.1;
+  this.spare=this.delay<(this.spare ? .94 : .78);
+ }
  get presentationHz(){
   if(this.clearSeconds<0||this.rate<.88)return 15;
+  if(this.hz===30&&this.clearSeconds>=2&&this.load<.65&&this.spare)return 60;
   return this.hz;
  }
  seconds(wall,queued){

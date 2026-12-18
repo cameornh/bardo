@@ -84,6 +84,23 @@ function testWorker(t){
  return {runner,thread};
 }
 
+test('warming the beach leaves the first real meal and clocks untouched',{timeout:30000},async t=>{
+ const {runner,thread}=testWorker(t),w=fixture(),reference=fixture();
+ const before=w.sim.time;
+ await runner.prepare(w.view.garden,w.view,w.physics,w.wind);
+ assert.equal(runner.reason,undefined);
+ assert.equal(w.sim.time,before);
+ assert.deepEqual(w.eco.resources,reference.eco.resources);
+ reference.local();
+ runner.enqueue(w.view,w.physics,w.wind,w.dt,()=>assert.fail('Expected a prepared worker'));
+ while(runner.pending.length)await once(thread,'message');
+ assert.equal(runner.stats.ticks,1);
+ assert.equal(w.sim.time,reference.sim.time);
+ const poses=w=>w.sim.agents.map(a=>[a.id,a.energy,a.fear,a.x,a.z]);
+ assert.deepEqual(poses(w),poses(reference));
+ assert.deepEqual(w.eco.energyFlow,reference.eco.energyFlow);
+});
+
 for(const wait of [true,false])test('worker catches up to preview meals and disturbances on '+(wait?'prepared':'immediate')+' Play',{timeout:30000},async t=>{
  const {runner,thread}=testWorker(t);
  const w=fixture(),reference=fixture();

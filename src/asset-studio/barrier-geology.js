@@ -25,8 +25,8 @@ export function inletStrength(along,d,spacing){
  const offset=Math.abs(along-inlet-inletOffset(d));
  return (1-smooth(.48,1.72,offset/width))*smooth(-94,-40,d)*(1-smooth(277,323,d));
 }
-export function barrierFacies(along,d,extra,spacing,runup){
- const {inlet,fan,sill}=barrierCell(along,spacing);
+export function barrierFacies(along,d,extra,spacing,runup,cell=barrierCell(along,spacing)){
+ const {inlet,fan,sill}=cell;
  if(d<=-94 || d>=323 || (Math.abs(along-inlet)>116 && Math.abs(along-fan)>122))return {cut:0,shoal:0,throat:0,sheet:0};
  const mouth=Math.max(1-smooth(-15,55,d),smooth(195,268,d));
  const offset=Math.abs(along-inlet-inletOffset(d)),width=9+11*mouth;
@@ -41,9 +41,9 @@ export function barrierFacies(along,d,extra,spacing,runup){
 }
 export function barrierHeight(h,along,d,extra,spacing,runup){
  if(!runup || d<=-94 || d>=323)return h;
- const {fan,inlet,sill}=barrierCell(along,spacing);
+ const cell=barrierCell(along,spacing),{fan,inlet,sill}=cell;
  if(Math.abs(along-inlet)>116 && Math.abs(along-fan)>122)return h;
- const f=barrierFacies(along,d,extra,spacing,runup);
+ const f=barrierFacies(along,d,extra,spacing,runup,cell);
  // The runup threshold is also the physical saddle elevation. Preserve a
  // connected low path through the ridge before a new storm spreads its fan.
  const saddle=bell((along-fan)/11)*smooth(-3,10,d)*(1-smooth(50+extra,70+extra,d));

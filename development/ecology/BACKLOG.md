@@ -8,7 +8,7 @@
 
 ### Shelter and escape
 
-[Live shelter](SHELTER.md) covers 36 animal types under stones, wood, player-built roofs and sand arches. Of those, 23 also check the size and condition of hollow hobbleshells and sponge canals. Use **Transect view → Occupied shelters** to inspect a rock, shell or sponge. [Tests](../../tests/studio-shelter-interiors.test.js) cover finite entry, blocked exits, transport, oxygen loss and predator reach through openings. Next test prolonged burial, winding paths, water exchange inside sponges and sealed moving shelters across unloads. Validate real host pairings and whole-beach speed at 200% detail.
+[Live shelter](SHELTER.md) covers 36 animal types under stones, wood, player-built roofs and sand arches. Of those, 23 also check the size and condition of hollow hobbleshells and sponge canals. Use **Transect view → Occupied shelters** to inspect a rock, shell or sponge. [Tests](../../tests/studio-shelter-interiors.test.js) cover finite entry, blocked exits, transport, oxygen loss and predator reach through openings. Next test prolonged burial, winding paths, water exchange inside sponges and sealed moving shelters across unloads. The [occupied canal](../../tests/results/shell-island-shelter/sponge.webp) and [200% LOD timings](../performance/HISTORY.md#december-18-wildlife-and-sponge-surfaces) cover the updated sponges. Validate real host pairings and repeat on a heavily edited shore.
 
 ### Species behavior and ground nests
 

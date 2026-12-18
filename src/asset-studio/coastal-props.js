@@ -1,3 +1,4 @@
+import {spongeFrame,spongeGLSL} from './sponge-surface.js';
 import {trackRoof} from './shelter-geometry.js';
 import {hollowSponges} from './refuge-interiors.js';
 import {travelBedGroups} from './wildlife-paths.js';
@@ -1441,7 +1442,7 @@ function finishProps(land,sea,liveShore,ellipsoids,groups,items){
   group.slopeZ=slopeZ;
   for(const index of group.indices){
    const e=ellipsoids[index];
-   if(e.benthic)continue;
+   if(e.benthic||e.wallOnly)continue;
    const bed=land.height(e.cx,e.cz);
    const gap=Math.max(-1,Math.min(1,e.cy-bed));
    // Negative w identifies sediment deposits. Positive w belongs to living benthos.
@@ -1451,7 +1452,7 @@ function finishProps(land,sea,liveShore,ellipsoids,groups,items){
  }
  // Ungrouped ledges, pen shells and sand dollars also touch the bed.
  for(const e of ellipsoids){
-  if(e.cy>=sea||e.benthic||e.deposit)continue;
+  if(e.cy>=sea||e.benthic||e.deposit||e.wallOnly)continue;
   const h=land.height(e.cx,e.cz),gap=e.cy-h;
   if(gap>.4)continue;
   const sx=(land.height(e.cx+.1,e.cz)-h)*10,sz=(land.height(e.cx,e.cz+.1)-h)*10;
@@ -1528,7 +1529,7 @@ const propEcoGLSL = /* glsl */`
   }
  }`;
 
-const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* glsl */`
+const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* glsl */`
  attribute float bedShift;attribute vec4 propCenter,propColor;
  attribute vec3 propAxisA,propAxisB,propAxisC;
  uniform vec2 viewport;
@@ -1560,6 +1561,9 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
   if(propEco.x>1.2&&propEco.x<1.5)tint*=1.+.16*(1.-smoothstep(.45,1.3,ecoProps.w));
   float rootY=centerW.y-benthicStroke.y;
   if(!poseBenthos(centerW,A,B,C,tint,(floor(benthicStroke.w)==1.?(propEco.x<0.?-propEco.x:ecoProps.y):(floor(benthicStroke.w)==4.?ecoProps.z:1.)))){gl_Position=vec4(2.,2.,2.,1.);return;}
+  #ifdef SHELL_SURFACES
+   spongeFrame(propColor.a,centerW,A,B,C);
+  #endif
   vec4 v=viewMatrix*vec4(centerW,1.);
   float z=-v.z;
   float lA=length(A),lB=length(B),lC=length(C);
@@ -1593,7 +1597,7 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
   }
   #ifdef SHELL_SURFACES
    // Negative tags keep both forms out of the seagrass blade range.
-   if(propColor.a<=-5.){vFinish=-propColor.a;vRough=vFinish>7.?.32:vFinish==6.?.78:.72;}
+   if(propColor.a<=-5.){vFinish=-propColor.a;vRough=vFinish>=10.?.84:vFinish>7.?.32:vFinish==6.?.78:.72;}
   #endif
   vFade=fade;
   #ifdef LIVE_BLADES
@@ -1603,6 +1607,11 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
   vec3 bedAxes=coated?benthicStroke.xyz:vec3(A.y,B.y,C.y);
   float bedGap=coated?-2.-benthicStroke.w:centerW.y-rootY;
   vec2 grainFrequency=vec2(length(propAxisA)*2.4,length(propAxisB)*7.);
+  if(vFinish>=10.){
+   bedGap+=bedAxes.z*(.385/.104);
+   if(vFinish>10.5)bedGap+=bedAxes.x*(.46/.59/.51);
+   bedAxes*=vec3(vFinish>10.5?1.66:1.,1.,.5)/vec3(.51,.51,.104);
+  }
   mat3 gradients=gaussianGradientFrame(M);
   // A single tangent projection can expand without bound when the camera
   // grazes a long Gaussian. Bound the visible volume first, then intersect
@@ -1690,7 +1699,7 @@ const propsVertex = aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCova
   gl_Position=clip;
  }`;
 
-const propsShadowVertex = benthicPoseGLSL + propEcoGLSL + /* glsl */`
+const propsShadowVertex = spongeFrame + benthicPoseGLSL + propEcoGLSL + /* glsl */`
  attribute float bedShift;attribute vec4 propCenter,propColor;
  attribute vec3 propAxisA,propAxisB,propAxisC;
  varying vec2 vG;
@@ -1698,7 +1707,7 @@ const propsShadowVertex = benthicPoseGLSL + propEcoGLSL + /* glsl */`
   uniform vec3 propEye;
  #endif
  void main(){
-  if(propCenter.w < 0.0 || (length(propAxisC) < 0.014 && benthicStroke.w!=.5)){
+  if(propCenter.w < 0.0 || (length(propAxisC) < 0.014 && benthicStroke.w!=.5 && propColor.a> -10.)){
    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
    vG = vec2(9.0);
    return;
@@ -1707,6 +1716,7 @@ const propsShadowVertex = benthicPoseGLSL + propEcoGLSL + /* glsl */`
   vec3 A = propAxisA, B = propAxisB, C = propAxisC;
   applyPropEco(centerW, A, B, C, length(propAxisC));
   #ifdef SHORE_SHADOWS
+   spongeFrame(propColor.a,centerW,A,B,C);
    // Use the viewer's range, not distance to the light's shadow camera.
    bool frond=propEco.x==1.375;
    float fade=propFade(max(.001,propCenter.w),length(propEye-propCenter.xyz),frond);
@@ -1786,7 +1796,7 @@ function uploadPropRows(mesh, rows) {
   aAttr.setXYZ(idx, e.ax, e.ay, e.az);
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
   nAttr.setXYZ(idx, e.nx, e.ny, e.nz);
-  colAttr.setXYZW(idx, e.r, e.g, e.b, e.dollar?-e.dollar:e.coquina?-7-e.coquina:e.jellyRing?3.75:e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
+  colAttr.setXYZW(idx, e.r, e.g, e.b, e.sponge?-9-e.sponge:e.dollar?-e.dollar:e.coquina?-7-e.coquina:e.jellyRing?3.75:e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
   ecoAttr.setXY(idx, e.ecoKind ?? 0,e.scratch!=null?-2-e.scratch:e.shoreStone?-1:0);
  }
  if (rows.length > 0) {
@@ -1919,7 +1929,7 @@ export class CoastalPropsView {
   };
   this.uniforms.rootDustAmount={value:1};
   this.uniforms.rootSandColor=view.groundMaterial?.uniforms?.color??{value:new T.Color(0xe8dec8)};
-  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + reflectedSurfaceClip + coastalBrush + coastalDustGLSL + (isOpaque&&view.islandShore?dollarGLSL+coquinaGLSL:'') + `
+  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + reflectedSurfaceClip + coastalBrush + coastalDustGLSL + (isOpaque&&view.islandShore?dollarGLSL+coquinaGLSL+spongeGLSL:'') + `
    uniform vec2 viewport;
    uniform mat4 projectionMatrix;
    uniform vec3 hazeColor;
@@ -1949,7 +1959,10 @@ export class CoastalPropsView {
     float surfaceDepth=sqrt(max(0.,${isOpaque ? `${propRadiusSquared}-r2` : '1.-r2/3.1684'}));
     #ifdef SHELL_SURFACES
      vec3 shellPigment=vBaseCol,shellNormal=vec3(0.);
-     if(vFinish>7.){
+     if(vFinish>=10.){
+      spongeSurface(closest,toEye,vFrontOffset,vSurfNorm,vBrushUV.xy,vFinish>10.5,surfaceDepth,shellPigment,shellNormal);
+      r2=min(r2,1.);
+     }else if(vFinish>7.){
       coquinaValve(closest,toEye,vFrontOffset,cross(vSurfNorm,vFrontOffset),vBrushUV.xy,
                    vFinish-7.,true,surfaceDepth,shellPigment,shellNormal);
       r2=min(r2,1.);
@@ -2014,7 +2027,11 @@ export class CoastalPropsView {
      float tangle=coastalMark(raftUV.yx*4.6+mark*.024);
      painted*=clamp(.86+1.35*mark+1.85*tangle,.19,2.7);
      painted+=vec3(.22,.143,.03)*smoothstep(.32,.74,tangle+.42*mark);
-    }else if(vFinish==1.){
+    }
+    #ifdef SHELL_SURFACES
+     if(vFinish>=10.)painted=coastalDye(shellPigment,mark,brush);
+    #endif
+    if(vFinish==1.||vFinish>=10.){
      vec3 q=surface*${view.sketchWildlife&&view.islandShore?'145.':'65.'};
      q+=.46*sin(q.zxy*.84+sin(q.yzx*.64));
      vec3 rnd=fract(floor(q)*.1031);
@@ -2036,7 +2053,7 @@ export class CoastalPropsView {
     }
     vec3 normal=normalize(vSurfNorm+vDomeNormal*hit);
     #ifdef SHELL_SURFACES
-     if(vFinish>4.5){painted=shellPigment;normal=shellNormal;}
+     if(vFinish>4.5){if(vFinish<10.)painted=shellPigment;normal=shellNormal;}
     #endif
     float dust=filteredSandDust(gap,.5*fwidth(gap),mark)*smoothstep(.025,.38,surface.y-benthicDatum);
     // Sediment gathers against the bed and catches on upper ledges. Keep
@@ -3196,6 +3213,7 @@ export class CoastalPropsView {
     }
    }
    for (const e of tile.ellipsoids) {
+    if(e.wallOnly)continue;
     if(e.anchor?.origin&&!originPresent(e.anchor,this.ecology))continue;
     const body=e.movingPart&&water?.stones?.body(e.movingPart.load.group);
     const dx=e.cx+(body?.dx??0)-ex,dy=(body&&!body.held?(body.floor??e.cy)+body.lift:e.cy)-ey,dz=e.cz+(body?.dz??0)-ez;

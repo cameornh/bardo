@@ -18,7 +18,8 @@ import {leaveShell} from './sketch-fauna/shell-remains.js';
 import {lookoutSeat,mountLookout,timberWalk} from './sketch-fauna/behavior.js';
 import {establishCrescents} from './sketch-fauna/shingle.js';
 import {RollingStones} from './island-shore/stones.js';
-import {connectPose} from './fauna-joins.js';
+import {connectActor} from './fauna-joins.js';
+import {PoseVisibility} from './fauna-visibility.js';
 import {drawSketch} from './sketch-fauna/forms.js';
 import {collectHand} from './island-shore/animal-contact.js';
 import {moundHeight} from './island-shore/support.js';
@@ -101,10 +102,11 @@ export function resolveEffectiveLand(land, physics) {
  }
  // Foot support, water clearance and visibility repeatedly sample the same
  // coordinates within a tick. Cache exact doubles and both mutable bed versions.
- const n=8192,px=new Float64Array(n).fill(NaN),pz=new Float64Array(n),height=new Float64Array(n);
+ const n=16384,px=new Float64Array(n).fill(NaN),pz=new Float64Array(n),height=new Float64Array(n);
  const edit=new Float64Array(n),drift=new Float64Array(n);
  proxy.height=(x,z)=>{
-  const slot=(Math.imul(Math.floor(x*512),73856093)^Math.imul(Math.floor(z*512),19349663))&(n-1);
+  const hash=Math.imul(Math.floor(x*512),73856093)^Math.imul(Math.floor(z*512),19349663);
+  const slot=(hash^(hash>>>16))&(n-1);
   const e=st.version+(base.barrierRevision??0)+(st.shoreBed?.version??0),w=st.base?.version??0;
   if(x===px[slot]&&z===pz[slot]&&edit[slot]===e&&drift[slot]===w)return height[slot];
   const h=sample(x,z);
@@ -385,6 +387,13 @@ export class Resident {
  _bLand; _bSandVer; _bx; _bz; _bYaw; _bSurfMax; _bSlopeMag; _bSlopePitch; _bSlopeRoll;
  _bDownX; _bDownZ; _bExtraClear;
  brood; natalSite; downy; natalIndex; hatchProgress; targetAge; plumageAge; boutTime; broodSeed;
+ // Keep the same layout as animals discover cover, encounter flooding
+ // or start feeding. Adding slots to an already wide instance mid-tick
+ // can move all of its state onto the slow dictionary path in V8.
+ underTimber; coverRun; coverGoal; seekingAfter; gait; lastMeal; skipNursery; seatSide;
+ shellForm; shellSeed; shoreX; shoreZ; bedAnimal; vacant; ashore; falling; bearing; raidFood;
+ flooded; floodHours; hypoxiaHours; companion; nextPeckMeal; jellyX; jellyZ; jellyRisk; jellyUntil;
+ mealMemory; nextFoodScan; pauseBiteUntil; _cExp; _cExpValid; _cSandVer; _cWindDirX; _cWindDirZ;
  bout; boutX; boutZ; turnVelocity; sitPose; begTime; begPose; wingPractice;
 }
 
@@ -2673,24 +2682,33 @@ function flightFeathers(out, a, dens, wx, wy, wz, tx, ty, tz, fx, fz, chord) {
 
 const birdPrimitives={ellipsoid:pushEllipsoid,span:pushSpanEllipsoid,segment:pushSegment,foot:webbedFoot,primaries:flightFeathers};
 
-export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null, record = null, detailDistance = 1, focalPixels = 0, calls = null, props = null) {
+export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null, record = null, detailDistance = 1, focalPixels = 0, calls = null, props = null, outside = null) {
  out.length = 0;
  if (!sim?.agents?.length && !sim?.carcasses?.length && !sim?.sectorRecords?.size) return out;
  const maxD2 = maxDist * maxDist;
+ // In the live view we join the final LOD after posing. Direct callers
+ // (including full resolution previews) use the same per-owner boundaries.
+ if(sim.joinAnimals&&!outside){
+  const track=record;
+  record=(a,first,end)=>{
+   connectActor(out,first,a,cameraPos,focalPixels);
+   track?.(a,first,end);
+  };
+ }
  const displayBed=groundContact?.land?groundContact:sim.land;
 
  const nestBed=groundContact?.land&&sim.alignNests!==false?groundContact:null;
  drawNurseries(sim,cameraPos,maxDist,out,pushEllipsoid,nestBed);
  for(const rec of sim.sectorRecords?.values()??[]){
   const first=out.length;
-  if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels);
-  if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null);
+  if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside);
+  if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside);
   // Seat these small residents once. A second sand displacement in the
   // vertex shader can bury a whole cricket or separate it from its legs.
   if(groundContact?.land)for(let i=first;i<out.length;i++)out[i].bedAligned=true;
-  if(rec.squid)drawVisitors(rec.squid,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record);
-  if(rec.mackerel)drawVisitors(rec.mackerel,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record,sim.shapedFish?focalPixels:null);
-  if(rec.visitors)drawVisitors(rec.visitors,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record);
+  if(rec.squid)drawVisitors(rec.squid,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record,null,outside);
+  if(rec.mackerel)drawVisitors(rec.mackerel,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record,sim.shapedFish?focalPixels:null,outside);
+  if(rec.visitors)drawVisitors(rec.visitors,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record,null,outside);
  }
 
  // Terrestrial scavenged carcasses returned to detritus/wrack cycle
@@ -2727,6 +2745,8 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
 
  for (const rawA of sim.agents) {
   if (out.length >= MAX_FAUNA_ELLIPSOIDS) break;
+  const culled=outside?.(rawA);
+  if(culled&&rawA.burrowX===undefined)continue;
   const vis = rawA.visibility ?? 1;
   // Still emit burrows for burrowed crabs within range!
   const dx = cameraPos ? rawA.x - cameraPos.x : 0;
@@ -2755,7 +2775,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    }
   }
 
-  if (vis <= 0.03 || fade <= 0.03) continue;
+  if (culled || vis <= 0.03 || fade <= 0.03) continue;
   const sc = rawA.sizeScale ?? 1;
   const lag=sim.poseLag;
   const interpolate=lag>0 && rawA.prevSimX!=null && !rawA.carried && !rawA.haulId && !rawA.probe &&
@@ -2782,7 +2802,6 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    if(pixels<.65)continue;
    drawSmallBed(a,displayBed,pixels,out,pushEllipsoid,vis*fade);
   }else drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact,dimensions,calls);
-  if(!a.bedAnimal&&sim.joinAnimals&&sourceDistance<3.8&&!out[first]?.coquina&&!out[first]?.fish&&!out[first]?.terrapin&&!out[first]?.bird)connectPose(out,first,dimensions.len);
   if(a.refuge?.door&&!a.carried)orientTenant(out,first,a,props);
   let position=a;
   if(interpolate){
@@ -3398,6 +3417,7 @@ export class CoastalFaunaView {
   this.sim.habitatTravel=!!view.islandShore;
   this.sim.sketchWildlife=!!view.sketchWildlife;
   this.sim.joinAnimals=!!view.liveStudio;
+  if(view.liveStudio)this.visibility=new PoseVisibility();
   this.sim.alignNests=!!view.islandShore;
   this.sim.nestCare=!!view.islandShore;
   this.sim.speciesCare=!!view.islandShore;
@@ -4029,12 +4049,13 @@ export class CoastalFaunaView {
    this.sim.poseLag=Math.max(0,1-(now-decisions.publishedAt)/(1000*clock.wildlifeStride/120))||0;
    const q=camera.quaternion,bed=this.groundContact;
    const key=[this.sim.time,this.sim.poseLag,decisions.epoch,calls?.revision,pos.x,pos.y,pos.z,q?.x,q?.y,q?.z,q?.w,
-    this.maxDist,focalPixels,this.view.beachDetail.compactMidrange,water?.under,water?.level,bed?.editVersion,bed?.windVersion];
+    camera.aspect,camera.fov,camera.zoom,this.maxDist,focalPixels,this.view.beachDetail.compactMidrange,water?.under,water?.level,bed?.editVersion,bed?.windVersion];
    if(now-this.modelBuiltAt<120&&this.modelKey?.every((value,i)=>value===key[i]))return;
    this.modelKey=key;this.modelBuiltAt=now;
   }else this.modelKey=null;
   this.hover.reset();
-  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,1,focalPixels,calls,this.view.garden?.props);
+  const outside=focalPixels&&camera.isPerspectiveCamera?this.visibility?.update(camera,this.view.garden?.skyUniforms?.sunDirection?.value):null;
+  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,1,focalPixels,calls,this.view.garden?.props,outside);
   if(this.view.liveStudio&&this.view.spectralOptics&&this.groundContact?.land){
    if(ecology?.origins)drawRafts(land,sea,ecology,pos,worldAtShore,this.ellipsoids,pushSegment,this.hover.record);
    drawTubeWorms(land,ecology,pos,this.groundContact,this.sim.time,this.ellipsoids,pushSegment,this.hover.record);
@@ -4049,7 +4070,7 @@ export class CoastalFaunaView {
   }
   // Keep the full pose for contact and hover. Only compact the drawing stream.
   const drawRows=focalPixels?reduceActors(this.ellipsoids,this.hover.owners,pos,
-   focalPixels,this.compactRows??=[],water,this.view.beachDetail.compactMidrange):this.ellipsoids;
+   focalPixels,this.compactRows??=[],water,this.view.beachDetail.compactMidrange,!!outside):this.ellipsoids;
   let oCount = 0;
   let sCount = 0;
   const forward = camera?.getWorldDirection?.(this.softForward);

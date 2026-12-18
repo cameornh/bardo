@@ -15,13 +15,15 @@ export class DecisionRunner{
   worker.onerror=worker.onmessageerror=()=>{this.reason='Decision worker unavailable';this.dispose();};
  }
  // Send the expensive first snapshot while loading. The preview still owns
- // its animals and food. No edits, clocks or commands go to the worker yet.
- prepare(garden){
+ // its animals and food. A disposable worker copy exercises the hot paths.
+ prepare(garden,view,physics,wind){
   if(!this.worker||this.graph||this.preview)return;
   const graph=new WildlifeState(),root={sim:garden.fauna.sim,eco:garden.ecology};
   try{
    const preview=graph.encode(root);
-   this.worker.postMessage({preview,epoch:this.epoch},[preview.fields.buffer,preview.values.buffer]);
+   const warm=view&&{input:habitatInput(view,physics,wind),props:habitatPlanting(garden),
+    material:garden.land.sandMaterial,coastVersion:garden.land.coastVersion};
+   this.worker.postMessage({preview,warm,epoch:this.epoch},[preview.fields.buffer,preview.values.buffer]);
    // Only the per-field baselines are needed to compute the first patch.
    graph.rows=null;graph.fields=null;graph.values=null;
    this.preview={graph,root};
@@ -70,6 +72,8 @@ export class DecisionRunner{
   }
   if(data.epoch!==this.epoch||!this.worker)return;
   if(data.solved!==undefined){
+   const ticket=this.pending[data.solved-this.receivedTicks-1];
+   if(ticket?.sent!=null)this.pacing.response(performance.now()-ticket.sent,ticket.input.dt);
    this.solvedTicks=Math.max(this.solvedTicks,data.solved);
    return;
   }
@@ -151,7 +155,7 @@ export class DecisionRunner{
    // Seal mutable wave/terrain input at its physics tick, including queued ticks.
    if(this.disturbances)input.disturbances=this.disturbances;
    const {barriers,...mutable}=input;
-   this.pending.push({input:{...structuredClone(mutable),barriers}});
+   this.pending.push({input:{...structuredClone(mutable),barriers},sent:performance.now()});
    this.disturbances=null;
   }catch(e){this.reason=e.message;this.dispose();local();this.stats.localTicks++;return;}
   try{this.dispatch();}catch(e){this.reason=e.message;this.dispose();}

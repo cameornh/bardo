@@ -340,8 +340,9 @@ export function insectDisplayY(a,bed){
 
 // Body coordinates in millimetres, along the spine, lateral and dorsal.
 // Coneheads grip an emergent blade with the cone pointing up the stem.
-export function drawInsects(sites,camera,limit,out,span,record,bed){
+export function drawInsects(sites,camera,limit,out,span,record,bed,outside=null){
  for(const a of sites){
+  if(outside?.(a))continue;
   if(!a.present)continue;
   const distance=camera?Math.hypot(a.x-camera.x,a.y-camera.y,a.z-camera.z):0;
   if(distance>Math.min(limit,15))continue;

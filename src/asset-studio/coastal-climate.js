@@ -471,7 +471,11 @@ export function coastalSkyMaterial(uniforms = {}) {
    void main(){
     worldDir=position;
     vec4 clip=projectionMatrix*vec4(mat3(viewMatrix)*(normalize(position)*500.),1.);
-    gl_Position=vec4(clip.xy,min(clip.z,clip.w*.999999),clip.w);
+    #ifdef ISLAND_BACKGROUND
+     gl_Position=clip.xyww;
+    #else
+     gl_Position=vec4(clip.xy,min(clip.z,clip.w*.999999),clip.w);
+    #endif
    }`,
   fragmentShader: `
    uniform vec3 sunDirection,sunColor,skyZenith,skyHorizon,hazeColor,lightningDir;

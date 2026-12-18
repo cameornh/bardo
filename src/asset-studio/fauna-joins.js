@@ -1,3 +1,14 @@
+// Apply the same skin to each resolved pose, including site animals,
+// visitors and benthos. Existing analytic bodies keep their shader tags.
+// Below ~20 pixels the transition is smaller than one pixel.
+export function connectActor(rows,start,a,eye,scale){
+ if(rows.length-start<2)return;
+ const e=rows[start];
+ const length=(a.len||a.size||.02)*(a.sizeScale||1);
+ if(eye&&scale&&((e.cx-eye.x)**2+(e.cy-eye.y)**2+(e.cz-eye.z)**2)>(scale*length/20)**2)return;
+ connectPose(rows,start,length);
+}
+
 // Choose an anatomical neighbor within this animal only. Test the actual
 // ellipsoid support in the direction of contact. Skip eyes, surface samples,
 // plumage, markings and translucent membranes. Limit the work on dense coats.
@@ -5,7 +16,7 @@ export function connectPose(rows,first,length){
  const parts=[];
  for(let i=first;i<rows.length&&parts.length<96;i++){
   const e=rows[i];
-  if(e.nx!=null||e.plumage||e.trans||e.retroreflection||e.soft>.21||e.rough<.17||e.r+e.g+e.b<.055)continue;
+  if(e.nx!=null||e.coquina||e.bird||e.fish||e.mouse||e.terrapin||e.aggregate||e.veil||e.plumage||e.trans||e.retroreflection||e.soft>.21||e.rough<.17||e.r+e.g+e.b<.055)continue;
   const a=Math.hypot(e.ax,e.ay,e.az),b=Math.hypot(e.sx,e.sy,e.sz),c=b*e.thirdRatio;
   if(Math.min(a,b,c)<length*.011||Math.max(a,b,c)<length*.042)continue;
   parts.push({e,a,b,c,reach:Math.max(a,b,c),best:-Infinity});

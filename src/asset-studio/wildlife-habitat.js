@@ -17,12 +17,15 @@ const pick=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]]));
 // Nearby animals often sample exactly the same burrow, stem or foot position.
 // A collision in the table only costs a lookup. Always compare the original
 // double coordinates before reusing a value.
-function cachedSurface(read){
- const count=8192, xs=new Float64Array(count).fill(NaN),zs=new Float64Array(count);
+function cachedSurface(read,count=8192){
+ const xs=new Float64Array(count).fill(NaN),zs=new Float64Array(count);
  const values=new Float64Array(count),epochs=new Uint32Array(count);
  let epoch=1;
  const sample=(x,z)=>{
-  const i=(Math.imul(Math.floor(x*64),73856093)^Math.imul(Math.floor(z*64),19349663))&(count-1);
+  // Bed nodes fall on multiples of 1/8 m. Fold in the high hash bits
+  // so they can use the entire table even when their low bits are zero.
+  const hash=Math.imul(Math.floor(x*512),73856093)^Math.imul(Math.floor(z*512),19349663);
+  const i=(hash^(hash>>>16))&(count-1);
   if(epochs[i]!==epoch||xs[i]!==x||zs[i]!==z){
    values[i]=read(x,z);xs[i]=x;zs[i]=z;epochs[i]=epoch;
   }
@@ -151,7 +154,7 @@ export function createHabitat(seed,climate,material,props,coastVersion,barrierRu
  const land=new Wetland(seed,climate,material,coastVersion,barrierRunup);
  land.regionalPalms=!!props?.regionalPalms;
  // Exact-coordinate bed cache is invalidated when a new storm changes the profile.
- land.height=cachedSurface(land.height.bind(land));
+ land.height=cachedSurface(land.height.bind(land),32768);
  land.shoreDistance=cachedSurface(land.shoreDistance.bind(land));
  return new WildlifeHabitat(land,props);
 }

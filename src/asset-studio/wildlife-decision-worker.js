@@ -23,8 +23,19 @@ function publish(){
 self.onmessage=({data})=>{
  try{
   if(data.preview){
-   // Index resident fields and rig links while loading. No decision is
-   // taken here. Init reconciles the intervening edits before the first tick.
+   // Compile decisions, terrain queries and delta encoding on disposable
+   // state during startup. Decode the untouched packet again for Play so
+   // neither the clock, random streams nor a single meal can leak across.
+   if(data.warm){
+    const {input,props,material,coastVersion}=data.warm;
+    const {seed,climate,barrierRunup}=input;
+    const dry=new DecisionWorld({state:data.preview,seed,climate,barrierRunup,props,material,coastVersion});
+    const until=performance.now()+2100;
+    for(let tick=1;tick<=24&&performance.now()<until;tick++){
+     dry.step({...input,tick,heardThrough:tick-1,dt:1/15});
+     if(tick%2===0)dry.graph.encode(dry.root);
+    }
+   }
    const graph=new WildlifeState();
    graph.encode(graph.apply(data.preview));
    graph.rows=null;

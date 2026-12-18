@@ -70,7 +70,13 @@ const vertexShader=`
    offset*=PLANET_RADIUS;
   #endif
   vec4 clip=projectionMatrix*vec4(d,0.);
-  clip.xy+=offset*2./pixels*clip.w;clip.z=.9999*clip.w;gl_Position=clip;
+  clip.xy+=offset*2./pixels*clip.w;
+  #ifdef ISLAND_BACKGROUND
+   clip.z=clip.w;
+  #else
+   clip.z=.9999*clip.w;
+  #endif
+  gl_Position=clip;
   light=mix(vec3(1.),hue,.62)*vis*night*(1.+pulse)*min(2.,.058*exp2(.68*(5.-mag)));
   #ifdef CHROMATIC_SCINTILLATION
    float colorPulse=scint*smoothstep(1.5,7.,air)*(sin(11.7*t+seed)+.47*sin(18.8*t-seed));

@@ -764,7 +764,9 @@ export function exchangeColonies(sim,hours,guild,randomFor){
   if(guild==='marshPeriwinkles')delete c.exposed;
   if(guild==='fiddlerCrabs'){
    delete c.exposed;
-   for(const a of c.residents)delete a.flooded;
+   // Temporary flood state is a reserved slot on active residents. Deleting
+   // it put every crab on the slow property path after the first exchange.
+   for(const a of c.residents)if(live.has(a))a.flooded=undefined;else delete a.flooded;
   }
   if(guild==='baitfish')releaseOrphans(c);
   if(!c.rec){

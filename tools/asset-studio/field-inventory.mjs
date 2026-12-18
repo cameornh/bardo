@@ -72,8 +72,8 @@ group('Beach','Animals','Gulf visitors',[
  ['cownose-ray','Cownose ray','Rhinoptera bonasus','A seasonal visitor to shallow feeding grounds.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
- ['sea-sponge','Gulf reef sponge','','Attached to hardbottom. Look down a canal for a small resident. Larger growths can have two separate openings.'],
- ['pore-sponge','Porous mound sponge','','Grows on limestone. A submerged opening can shelter a small invertebrate if the passage fits its body.'],
+ ['sea-sponge','Gulf reef sponge','','Look for a broad, porous wall with a rounded lip. Two openings can share one base, with room for a small resident in each canal.'],
+ ['pore-sponge','Porous mound sponge','','A low, porous mound on limestone. Look past the rolled rim for a small invertebrate sheltering in the submerged passage.'],
  ['sea-whip','Sea whip','Gorgonian coral','A branching colony anchored on a ledge.'],
  ['pen-shell','Stiff pen shell','Atrina sp.','Filters phytoplankton while anchored point first in sand. Detached valves can expose nacre.'],
  ['live-sand-dollar','Live sand dollar','Mellita tenuis','A coat of short spines gives this sand dollar its velvety brown surface. It feeds on organic matter in shallow sand beds.'],

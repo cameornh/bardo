@@ -36,7 +36,7 @@ export function hollowSponges(tile,append){
    const slot=lobes.pop();
    append(rows,g,cx,cy,cz,axes,...tone.map(v=>v*tint),.84,39,0);
    const e=rows.at(-1);
-   e.porous=true;
+   e.porous=true;e.wallOnly=true;
    if(slot==null)return rows.length-1;
    rows[slot]=rows.pop();g.indices.pop();
    return slot;
@@ -68,7 +68,11 @@ export function hollowSponges(tile,append){
        .029*R*u,.087*H,.029*R*v],.94+.082*Math.sin(a));
     if(lip)rim.push(j);
    }
-   const base=patch(X,y+.115*H,Z,[.51*R,0,0,0,0,.51*R,0,.104*H,0],.34);
+   const c=.51*R*Math.cos(phase),s=.51*R*Math.sin(phase);
+   const base=patch(X,y+.115*H,Z,[c,0,s,-s,0,c,0,.104*H,0],1);
+   // Keep the wall samples for contact, grabs and measuring both portals.
+   // Only the first floor submits the blended exterior to the renderer.
+   if(!l){rows[base].wallOnly=false;rows[base].sponge=count;}
    g.openings.push({rim,base,radius:.148*R,kind:'sponge'});
   }
  }

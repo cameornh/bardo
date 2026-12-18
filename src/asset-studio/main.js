@@ -1067,7 +1067,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const next=await preparation.prepare();
    if(!next||!preparation.ready)return;
    view.islandShore.prepareSand(next.groundMaterial);
-   await next.islandClock?.decisions?.prepare(view.garden);
+   await next.islandClock?.decisions?.prepare(view.garden,view,next,library.world.wind);
    if(disposed||physics||!preparation.ready)return;
    $('physics-status').textContent='Collision shapes ready. Grab something or press Play physics.';
   }catch(e){notice('Physics preparation failed. Play or grab to retry. '+e.message);}

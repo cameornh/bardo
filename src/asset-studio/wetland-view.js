@@ -262,6 +262,18 @@ export class WetlandView{
   this.starlight=new CoastalStars(this.sky,this.skyUniforms,view.spectralOptics,!!view.upperSky);
   if(view.upperSky)this.upperSky=new UpperSky(this.sky.material,view.upperSky);
   this.sky.renderOrder=-1000;
+  if(view.islandShore){
+   // Draw at clear depth after opaque terrain. The depth test can reject
+   // covered pixels before running the atmospheric and celestial shaders.
+   this.sky.renderOrder=1000;
+   this.sky.material.defines.ISLAND_BACKGROUND=1;
+   this.sky.material.depthTest=true;
+   for(const points of [this.starlight.stars,this.starlight.planets]){
+    points.renderOrder=1001;
+    points.material.depthTest=true;
+    points.material.defines.ISLAND_BACKGROUND=1;
+   }
+  }
   this.sky.frustumCulled=false;
   this.sky.visible=false;
   view.scene.add(this.sky);

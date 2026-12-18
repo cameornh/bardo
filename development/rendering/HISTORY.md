@@ -4,6 +4,14 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+### 2026-12-18 · Animal surfaces and sponge canals
+
+[Occupied canal](../../tests/results/shell-island-shelter/sponge.webp) · [Gulf reef sponge](../../tests/results/shell-island-field-guide/sea-sponge.webp) · [Porous mound](../../tests/results/shell-island-field-guide/pore-sponge.webp) · [Checks](../../tests/studio-animal-surfaces.test.js)
+
+Previously each sponge exposed its physical patches as separate ovals. The live view now projects one covariance for the colony. Rays in its local frame resolve a continuous surface with a rounded lip, a recessed throat and a floor. Two canals merge on the outside and retain separate entrances. The 25 contact samples per canal stay in the simulation. In the occupied view on seed 2187, the rim midpoint was 0.25 mm from the target over the grass isopod. This checks alignment at the opening. Contact and shadows still approximate the outer profile.
+
+The live view now finds compatible neighbors for each animal after choosing its display detail, including insects, dune residents and visiting animals. Each substantial part can blend with its closest compatible neighbor by shape and tint. The extra search considers up to 96 parts per group and stops below about 20 pixels of projected length. Single continuous bodies retain their own shape functions. Eyes, deliberate markings, hair, feathers, translucent surfaces and the individual grains in microscopic aggregates keep their separate edges. The field guide was recaptured for all 69 animal entries.
+
 ### 2026-12-18 · Sand and strandline contact
 
 [Swash](../../?scene=asset-studio&test=wetland&seed=2187&transect=swash) · [Wrack mat](../../?scene=asset-studio&test=wetland&seed=2187&transect=wrack-mat) · [Contact checks](../../tests/studio-beach-continuity.test.js)
