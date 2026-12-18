@@ -289,7 +289,7 @@ const inventory=[
   "id": "beach-hopper",
   "name": "Atlantic Beach Hopper",
   "latin": "Americorchestia megalophthalma",
-  "note": "Sand Flea / Amphipod. Leaps away after release or a nearby grab and stays alert for the next approach."
+  "note": "Sand Flea / Amphipod. Leaps away after release or a nearby grab and stays alert for the next approach. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -298,7 +298,7 @@ const inventory=[
   "id": "ghost-crab",
   "name": "Atlantic Ghost Crab",
   "latin": "Ocypode quadrata",
-  "note": "During nest raids, hungry crabs can take exposed eggs and small downy chicks. Watch them retreat toward cover when a parent swoops. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming."
+  "note": "During nest raids, hungry crabs can take exposed eggs and small downy chicks. Watch them retreat toward cover when a parent swoops. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -307,7 +307,7 @@ const inventory=[
   "id": "fiddler-crab",
   "name": "Sand Fiddler Crab",
   "latin": "Leptuca pugilator",
-  "note": "Intertidal Swale Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming."
+  "note": "Intertidal Swale Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -316,7 +316,7 @@ const inventory=[
   "id": "blue-crab",
   "name": "Atlantic Blue Crab",
   "latin": "Callinectes sapidus",
-  "note": "Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming."
+  "note": "Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Can take cover beneath a low overhang underwater."
  },
  {
   "status": "Beach",
@@ -325,7 +325,7 @@ const inventory=[
   "id": "speckled-crab",
   "name": "Speckled Swimming Crab",
   "latin": "Arenaeus cribrarius",
-  "note": "Surf Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming."
+  "note": "Surf Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Can take cover beneath a low overhang underwater."
  },
  {
   "status": "Beach",
@@ -370,7 +370,7 @@ const inventory=[
   "id": "sanderling",
   "name": "Sanderling",
   "latin": "Calidris alba",
-  "note": "Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale winter head and breast turn rusty in spring. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush."
+  "note": "Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale winter head and breast turn rusty in spring. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A narrow bill can reach sheltered prey through a clear opening."
  },
  {
   "status": "Beach",
@@ -397,7 +397,7 @@ const inventory=[
   "id": "baitfish",
   "name": "Bay Anchovy & Silverside",
   "latin": "Anchoa mitchilli",
-  "note": "Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.",
+  "note": "Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
   "group": "Bony fish"
  },
  {
@@ -427,7 +427,7 @@ const inventory=[
   "id": "southern-flounder",
   "name": "Southern Flounder",
   "latin": "Paralichthys lethostigma",
-  "note": "Both eyes look up from the mottled side. Long fin fringes trace the edge of the flat body as it settles into the sand. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.",
+  "note": "Both eyes look up from the mottled side. Long fin fringes trace the edge of the flat body as it settles into the sand. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Can take cover beneath a low overhang underwater.",
   "group": "Bony fish"
  },
  {
@@ -447,7 +447,7 @@ const inventory=[
   "id": "pinfish",
   "name": "Gulf Pinfish",
   "latin": "Lagodon rhomboides",
-  "note": "A black shoulder spot interrupts the narrow gold stripes. Dense seagrass shelters the fish as it feeds on blade algae and small animals. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.",
+  "note": "A black shoulder spot interrupts the narrow gold stripes. Dense seagrass shelters the fish as it feeds on blade algae and small animals. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
   "group": "Bony fish"
  },
  {
@@ -457,7 +457,7 @@ const inventory=[
   "id": "killifish",
   "name": "Sheepshead Minnow",
   "latin": "Cyprinodon variegatus",
-  "note": "A small upturned mouth, dark bars and a rounded tail distinguish this swale fish. Males can show a blue nape and orange belly. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.",
+  "note": "A small upturned mouth, dark bars and a rounded tail distinguish this swale fish. Males can show a blue nape and orange belly. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
   "group": "Bony fish"
  },
  {
@@ -494,7 +494,7 @@ const inventory=[
   "id": "hermit-crab",
   "name": "Thin-Striped Hermit Crab",
   "latin": "Clibanarius vittatus",
-  "note": "Shell-Carrying Crab. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat."
+  "note": "Shell-Carrying Crab. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -503,7 +503,7 @@ const inventory=[
   "id": "tiger-beetle",
   "name": "Eastern Beach Tiger Beetle",
   "latin": "Habroscelimorpha dorsalis",
-  "note": "Cursorial Beach Beetle. Sprints away when released. May start running before the next grab closes."
+  "note": "Cursorial Beach Beetle. Sprints away when released. May start running before the next grab closes. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -512,7 +512,7 @@ const inventory=[
   "id": "racerunner",
   "name": "Six-Lined Racerunner",
   "latin": "Aspidoscelis sexlineata",
-  "note": "Foredune Whiptail Lizard. Wriggles in the grip and sprints away on release. Can dodge another reach while still wary."
+  "note": "Foredune Whiptail Lizard. Wriggles in the grip and sprints away on release. Can dodge another reach while still wary. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -521,7 +521,7 @@ const inventory=[
   "id": "grass-shrimp",
   "name": "Daggerblade Grass Shrimp",
   "latin": "Palaemonetes pugio",
-  "note": "Grazes algae from seagrass. Thinning blades leave less shelter from predators. Flicks its tail and bursts away underwater. Further reaches can startle it from farther away."
+  "note": "Grazes algae from seagrass. Thinning blades leave less shelter from predators. Flicks its tail and bursts away underwater. Further reaches can startle it from farther away. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -530,7 +530,7 @@ const inventory=[
   "id": "marsh-periwinkle",
   "name": "Saltmarsh Periwinkle",
   "latin": "Littoraria irrorata",
-  "note": "Grazes algal film along the swale edge and climbs cordgrass as the tide rises. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat."
+  "note": "Grazes algal film along the swale edge and climbs cordgrass as the tide rises. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -539,7 +539,7 @@ const inventory=[
   "id": "wilsons-plover",
   "name": "Wilson’s plover",
   "latin": "Anarhynchus wilsonia",
-  "note": "Shared care. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. Chicks pick up their own prey within hours of hatching. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush."
+  "note": "Shared care. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. Chicks pick up their own prey within hours of hatching. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A narrow bill can reach sheltered prey through a clear opening."
  },
  {
   "status": "Beach",
@@ -548,7 +548,7 @@ const inventory=[
   "id": "american-oystercatcher",
   "name": "American oystercatcher",
   "latin": "Haematopus palliatus",
-  "note": "Shared care. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush."
+  "note": "Shared care. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A narrow bill can reach sheltered prey through a clear opening."
  },
  {
   "status": "Beach",
@@ -557,7 +557,7 @@ const inventory=[
   "id": "diamondback-terrapin",
   "name": "Diamondback terrapin",
   "latin": "Malaclemys terrapin",
-  "note": "Look for nested rings on each shell plate, a knobby ridge down the back and a spotted neck. Paddles through brackish shallows and climbs onto sandy banks to bask. Scrambles on land or dives in water. A recent scare increases the distance at which it retreats."
+  "note": "Look for nested rings on each shell plate, a knobby ridge down the back and a spotted neck. Paddles through brackish shallows and climbs onto sandy banks to bask. Scrambles on land or dives in water. A recent scare increases the distance at which it retreats. Can take cover beneath a low overhang at the water’s edge."
  },
  {
   "status": "Beach",
@@ -566,7 +566,7 @@ const inventory=[
   "id": "petal-mite",
   "name": "Petal mite",
   "latin": "Imagined species",
-  "note": "A long rust-colored snout emerges from a coat of pale bristles. Searches driftwood for scraps and darts out when a shelter is lifted."
+  "note": "A long rust-colored snout emerges from a coat of pale bristles. Searches driftwood for scraps and darts out when a shelter is lifted. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -575,7 +575,7 @@ const inventory=[
   "id": "mudbean",
   "name": "Fork crab",
   "latin": "Imagined species",
-  "note": "Holds its long, forked arms above the sand when startled. Grazes the damp strand and takes cover beneath raised rock edges and low roofs."
+  "note": "Holds its long, forked arms above the sand when startled. Grazes the damp strand and takes cover beneath raised rock edges and low roofs. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -584,7 +584,7 @@ const inventory=[
   "id": "hobbleshell",
   "name": "Hobbleshell",
   "latin": "Imagined species",
-  "note": "Pulls its dark plum feet inside and settles onto the sand between short bursts of hops. An empty shell often lies on its side with the opening exposed."
+  "note": "Pulls its dark plum feet inside and settles onto the sand between short bursts of hops. An empty shell often lies on its side with the opening exposed. Can take cover beneath a low overhang on exposed ground. After death the hollow case can house a much smaller animal."
  },
  {
   "status": "Beach",
@@ -593,7 +593,7 @@ const inventory=[
   "id": "violet-lookout",
   "name": "Shingle skipper",
   "latin": "Imagined species",
-  "note": "Watches from branches and rocks. Bends down and curls its nose around pebbles to tend a crescent below its perch."
+  "note": "Watches from branches and rocks. Bends down and curls its nose around pebbles to tend a crescent below its perch. Can take cover beneath a low overhang on exposed ground. Can probe an opening for prey within reach of its nose."
  },
  {
   "status": "Beach",
@@ -602,7 +602,7 @@ const inventory=[
   "id": "checker-curl",
   "name": "Tide nautilus",
   "latin": "Imagined species",
-  "note": "Rests and walks on the seabed between swims. Hauls itself over damp sand on its mauve arms."
+  "note": "Rests and walks on the seabed between swims. Hauls itself over damp sand on its mauve arms. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -611,7 +611,7 @@ const inventory=[
   "id": "blue-veilfin",
   "name": "Blue veilfin",
   "latin": "Imagined species",
-  "note": "A blunt snout and long feeding arms lead a blue mantle with paired markings and a fine fringe. Jets away from sudden movement."
+  "note": "A blunt snout and long feeding arms lead a blue mantle with paired markings and a fine fringe. Jets away from sudden movement. Can take cover beneath a low overhang underwater."
  },
  {
   "status": "Beach",
@@ -620,7 +620,7 @@ const inventory=[
   "id": "pink-thread",
   "name": "Driftwood worm",
   "latin": "Imagined species",
-  "note": "A soft nap covers its pale clay-colored segments. Slips under driftwood and low stone rims. Stays on the sand when the roof moves."
+  "note": "A soft nap covers its pale clay-colored segments. Slips under driftwood and low stone rims. Stays on the sand when the roof moves. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -629,7 +629,7 @@ const inventory=[
   "id": "milk-star",
   "name": "Milk star",
   "latin": "Imagined species",
-  "note": "A six-lobed ivory filter feeder with three recessed openings that shivers across the wet bed in short bursts."
+  "note": "A six-lobed ivory filter feeder with three recessed openings that shivers across the wet bed in short bursts. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -647,7 +647,7 @@ const inventory=[
   "id": "mice",
   "name": "Choctawhatchee beach mouse",
   "latin": "Peromyscus polionotus allophrys",
-  "note": "Look for a buff back, white cheeks and a pale, short-haired tail. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. Flees or seeks cover. After a close call it responds to a hand from farther away."
+  "note": "Look for a buff back, white cheeks and a pale, short-haired tail. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. Flees or seeks cover. After a close call it responds to a hand from farther away. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -656,7 +656,7 @@ const inventory=[
   "id": "spiders",
   "name": "Dune wolf spider",
   "latin": "Arctosa sp.",
-  "note": "Hunts near ground level. Flees or seeks cover. After a close call it responds to a hand from farther away."
+  "note": "Hunts near ground level. Flees or seeks cover. After a close call it responds to a hand from farther away. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -665,7 +665,7 @@ const inventory=[
   "id": "snakes",
   "name": "Eastern coachwhip",
   "latin": "Masticophis flagellum",
-  "note": "Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches. Flees or seeks cover. After a close call it responds to a hand from farther away."
+  "note": "Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches. Flees or seeks cover. After a close call it responds to a hand from farther away. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -674,7 +674,7 @@ const inventory=[
   "id": "sand-field-cricket",
   "name": "Sand field cricket",
   "latin": "Gryllus firmus",
-  "note": "Sings from warm, dry sand. Falls silent and jumps away. Another reach nearby can startle it again."
+  "note": "Sings from warm, dry sand. Falls silent and jumps away. Another reach nearby can startle it again. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -683,7 +683,7 @@ const inventory=[
   "id": "marsh-conehead",
   "name": "Marsh conehead",
   "latin": "Neoconocephalus palustris",
-  "note": "Calls from emergent stems. Falls silent and retreats down the stem when handled or startled by a nearby grab."
+  "note": "Calls from emergent stems. Falls silent and retreats down the stem when handled or startled by a nearby grab. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -747,7 +747,7 @@ const inventory=[
   "id": "sea-sponge",
   "name": "Gulf reef sponge",
   "latin": "",
-  "note": "Attached to hardbottom."
+  "note": "Attached to hardbottom. Look down a canal for a small resident. Larger growths can have two separate openings."
  },
  {
   "status": "Beach",
@@ -756,7 +756,7 @@ const inventory=[
   "id": "pore-sponge",
   "name": "Porous mound sponge",
   "latin": "",
-  "note": "A second sponge growth form on limestone."
+  "note": "Grows on limestone. A submerged opening can shelter a small invertebrate if the passage fits its body."
  },
  {
   "status": "Beach",
@@ -1027,7 +1027,7 @@ const inventory=[
   "id": "sand-amphipod",
   "name": "Burrowing sand amphipod",
   "latin": "Haustoriidae",
-  "note": "Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Ribbon worms hunt them. Look under Microhabitats in the transect menu."
+  "note": "Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Ribbon worms hunt them. Look under Microhabitats in the transect menu. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1036,7 +1036,7 @@ const inventory=[
   "id": "grass-cerith",
   "name": "Grass cerith",
   "latin": "Bittiolum varium",
-  "note": "A small grazer with a pointed, ribbed shell. Watch closely beside seagrass blades. It covers only a few millimetres in several seconds. Look under Microhabitats in the transect menu."
+  "note": "A small grazer with a pointed, ribbed shell. Watch closely beside seagrass blades. It covers only a few millimetres in several seconds. Look under Microhabitats in the transect menu. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1045,7 +1045,7 @@ const inventory=[
   "id": "dwarf-brittle-star",
   "name": "Dwarf brittle star",
   "latin": "Amphipholis squamata",
-  "note": "Five jointed arms curl over the bottom as this slow crawler collects organic particles and grazes the diatom film. Look under Microhabitats in the transect menu."
+  "note": "Five jointed arms curl over the bottom as this slow crawler collects organic particles and grazes the diatom film. Look under Microhabitats in the transect menu. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1054,7 +1054,7 @@ const inventory=[
   "id": "ribbon-worm",
   "name": "Hunting ribbon worm",
   "latin": "Hoplonemertea",
-  "note": "Follow the copper stripe to see this hunter turn toward a nearby sand amphipod. It has to get close enough to strike. Look under Microhabitats in the transect menu."
+  "note": "Follow the copper stripe to see this hunter turn toward a nearby sand amphipod. It has to get close enough to strike. Look under Microhabitats in the transect menu. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1072,7 +1072,7 @@ const inventory=[
   "id": "clam-worm",
   "name": "Clam worm",
   "latin": "Alitta succinea",
-  "note": "Paired paddles move in waves down the red-brown body as it searches the sediment. Watch it turn back at the edge of the water. Look under Microhabitats in the transect menu."
+  "note": "Paired paddles move in waves down the red-brown body as it searches the sediment. Watch it turn back at the edge of the water. Look under Microhabitats in the transect menu. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1081,7 +1081,7 @@ const inventory=[
   "id": "grass-isopod",
   "name": "Grass flat isopod",
   "latin": "Idoteidae",
-  "note": "This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts. Look under Microhabitats in the transect menu."
+  "note": "This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts. Look under Microhabitats in the transect menu. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1090,7 +1090,7 @@ const inventory=[
   "id": "variegated-urchin",
   "name": "Variegated sea urchin",
   "latin": "Lytechinus variegatus",
-  "note": "Short, pale spines part around five rows of tube feet. This slow grazer crops blades in living seagrass meadows, returning scraps to the sediment. Look under Microhabitats in the transect menu."
+  "note": "Short, pale spines part around five rows of tube feet. This slow grazer crops blades in living seagrass meadows, returning scraps to the sediment. Look under Microhabitats in the transect menu. Can take cover beneath a low overhang underwater."
  },
  {
   "status": "Beach",
@@ -1099,7 +1099,7 @@ const inventory=[
   "id": "florida-sea-cucumber",
   "name": "Florida sea cucumber",
   "latin": "Holothuria floridana",
-  "note": "Look for the mottled back and small feeding tentacles sweeping the sand. It digests organic particles and leaves the rest on the bottom. Look under Microhabitats in the transect menu."
+  "note": "Look for the mottled back and small feeding tentacles sweeping the sand. It digests organic particles and leaves the rest on the bottom. Look under Microhabitats in the transect menu. Can take cover beneath a low overhang underwater."
  },
  {
   "status": "Planned",

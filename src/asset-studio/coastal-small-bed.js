@@ -255,7 +255,7 @@ const anatomy={variegatedUrchins:urchin,seaCucumbers:cucumber,sandAmphipods:sand
 export function drawSmallBed(p,bed,width,rows,ellipsoid,visibility){
  const species=bedById.get(p.speciesId);
  const {x,z}=p,size=p.len*p.sizeScale,yaw=p.yaw+(species.reverse?PI:0),c=cos(yaw),s=sin(yaw);
- const grounded=bed&&!p.carried&&!p.falling;
+ const grounded=bed&&!p.carried&&!p.falling&&p.refuge?.gap==null&&!p.coverGoal;
  const y=grounded?bed.height(x,z):p.y-.5*p.height*p.sizeScale;
  const step=.4*size;
  const dx=grounded?(bed.height(x+step,z)-bed.height(x-step,z))/(2*step):0;

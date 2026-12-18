@@ -1,4 +1,5 @@
 import {marshPlants} from '../../src/asset-studio/salt-marsh.js';
+import {profile} from '../../src/asset-studio/shelter-traits.js';
 import {readFileSync} from 'node:fs';
 import {smallBed} from '../../src/asset-studio/coastal-bed-stocks.js';
 import {sketches} from '../../src/asset-studio/sketch-fauna/residents.js';
@@ -71,8 +72,8 @@ group('Beach','Animals','Gulf visitors',[
  ['cownose-ray','Cownose ray','Rhinoptera bonasus','A seasonal visitor to shallow feeding grounds.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
- ['sea-sponge','Gulf reef sponge','','Attached to hardbottom.'],
- ['pore-sponge','Porous mound sponge','','A second sponge growth form on limestone.'],
+ ['sea-sponge','Gulf reef sponge','','Attached to hardbottom. Look down a canal for a small resident. Larger growths can have two separate openings.'],
+ ['pore-sponge','Porous mound sponge','','Grows on limestone. A submerged opening can shelter a small invertebrate if the passage fits its body.'],
  ['sea-whip','Sea whip','Gorgonian coral','A branching colony anchored on a ledge.'],
  ['pen-shell','Stiff pen shell','Atrina sp.','Filters phytoplankton while anchored point first in sand. Detached valves can expose nacre.'],
  ['live-sand-dollar','Live sand dollar','Mellita tenuis','A coat of short spines gives this sand dollar its velvety brown surface. It feeds on organic matter in shallow sand beds.'],
@@ -178,5 +179,16 @@ for(const r of records){
  if(fishProfiles[r.id])r.group='Bony fish';
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];
  if(note)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+note;
+ const cover=profile({speciesId:r.id});
+ if(cover){
+  const habitat=cover.water==='wet'?'underwater':cover.water==='shore'?'at the water’s edge':'on exposed ground';
+  r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+'Can take cover beneath a low overhang '+habitat+'.';
+  if(cover.interior)r.note+=typeof cover.water==='number'?' A dry, empty hobbleshell can offer a snug hiding place.':
+   ' A sufficiently wide shell opening or submerged sponge canal can also provide cover.';
+  if(r.id==='hobbleshell')r.note+=' After death the hollow case can house a much smaller animal.';
+  if(r.id==='violet-lookout')r.note+=' Can probe an opening for prey within reach of its nose.';
+ }
+ if(['sanderling','wilsons-plover','american-oystercatcher'].includes(r.id))
+  r.note+=' A narrow bill can reach sheltered prey through a clear opening.';
 }
 export const inventory=records;

@@ -59,6 +59,9 @@ const mealMass=a=>1e-7+min(3e-6,a.len*a.width*a.height*.065);
 function feed(a,s,ctx,prey){
  const e=ctx.ecology,key=a.foodSector??a.sectorKey;
  if(!e?.marineBudget)return;
+ // A hidden amphipod filtered out of the pursuit list must not turn
+ // into a credit against the regional stock at the end of the stride.
+ if(ctx.shelters&&s.food==='sandAmphipods'&&!prey)return;
  if(prey&&hypot(a.x-prey.x,a.z-prey.z)>.52*a.len)return;
  const bite=mealMass(prey||a);
  const intake=transfer(e,prey?.foodSector??key,s.food,s.pool,bite,s.yield);
@@ -101,7 +104,7 @@ export function stepBedAnimal(a,dt,ctx){
  }else if(s.food==='sandAmphipods'&&a.satiation<.72){
   let range=.19;
   for(const p of ctx.nearList?.('bedPrey',a)??[]){
-   if(p.carried||p.alive===false||p.falling)continue;
+   if(p.carried||p.alive===false||p.falling||p.refuge?.gap!=null&&!ctx.shelters?.canReach(a,p,true))continue;
    const d=hypot(p.x-a.x,p.z-a.z,p.y-a.y);
    if(d<range){prey=p;range=d;}
   }

@@ -39,9 +39,9 @@ test('a roof is usable only if the animal can traverse the whole approach',()=>{
  assert.equal(fits('pink-thread',x=>Math.abs(x-e.cx+.047)<.006?gap+.013:floor),false);
 });
 
-// Match the inner ring and dark back wall in appendShell. A narrow worm
-// could bend, but treating the entire case as an empty room is unsafe.
-test('hobbleshell sockets admit slender cross sections without guaranteeing depth',()=>{
+// Measure the actual inner ring and recessed back. A short case can
+// still have a wide enough lip without admitting a whole worm.
+test('empty hobbleshells have usable depth and retain variation in clearance',()=>{
  const shell=sketchById.get('hobbleshell'),worm=sketchById.get('pink-thread');
  const mite=sketchById.get('petal-mite'),crab=sketchById.get('mudbean');
  const sockets=[0,1,2,3].map(form=>{
@@ -61,7 +61,8 @@ test('hobbleshell sockets admit slender cross sections without guaranteeing dept
   const rim=Math.hypot(...[0,3,6].map(i=>new Vector3().fromArray(inner.axes,i).dot(radial)));
   return {diameter:2*(span-rim),depth:center(lip).sub(center(back)).dot(axis)-wall};
  });
- assert.ok(sockets.every(s=>s.diameter>worm.width*worm.length&&s.depth<worm.length));
+ assert.ok(sockets.every(s=>s.diameter>worm.width*worm.length&&s.depth>0));
+ assert.ok(sockets.some(s=>s.depth>worm.length));
  assert.ok(sockets.some(s=>s.diameter>mite.width*mite.length));
  assert.ok(sockets.some(s=>s.diameter<mite.width*mite.length));
  assert.ok(sockets.every(s=>s.diameter<crab.width*crab.length));

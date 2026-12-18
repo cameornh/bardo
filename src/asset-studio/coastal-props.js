@@ -1,3 +1,5 @@
+import {trackRoof} from './shelter-geometry.js';
+import {hollowSponges} from './refuge-interiors.js';
 import {travelBedGroups} from './wildlife-paths.js';
 import {coquinaGLSL,coquinaSeed,valveDepth} from './coquina.js';
 import {dollarGLSL} from './sand-dollar.js';
@@ -1416,6 +1418,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
   }
  }
 
+ if(liveShore&&sketchWildlife)hollowSponges({ellipsoids,items,groups},appendProp);
  const tile=finishProps(land,sea,liveShore,ellipsoids,groups,items);
  if(liveShore&&sketchWildlife&&(hasBeach||hasBay)&&minH<sea+1.14&&maxH>sea+.12){
   const shell=oldShell(land,x0,z0,REED_TILE,randomSequence(tileHash(tx,tz,land.seed^0x7cae421)));
@@ -2012,15 +2015,19 @@ export class CoastalPropsView {
      painted*=clamp(.86+1.35*mark+1.85*tangle,.19,2.7);
      painted+=vec3(.22,.143,.03)*smoothstep(.32,.74,tangle+.42*mark);
     }else if(vFinish==1.){
-     vec3 q=surface*65.;
+     vec3 q=surface*${view.sketchWildlife&&view.islandShore?'145.':'65.'};
      q+=.46*sin(q.zxy*.84+sin(q.yzx*.64));
      vec3 rnd=fract(floor(q)*.1031);
      rnd+=dot(rnd,rnd.yzx+33.33);
      rnd=fract((rnd.xxy+rnd.yzz)*rnd.zyx);
      vec3 delta=fract(q)-.5+.26*(rnd-.5);
      float aa=clamp(length(fwidth(q))*.28,.02,.38);
+     ${view.sketchWildlife&&view.islandShore?`
+     float radius=.115+.165*rnd.y;
+     float pore=1.-smoothstep(radius-aa,radius+aa,length(delta));
+     painted*=clamp(.98+.31*mark-.56*pore,.28,1.2);`:`
      float pore=1.-smoothstep(.29-aa,.29+aa,length(delta));
-     painted*=1.-.86*pore;
+     painted*=1.-.86*pore;`}
     }
     if(gap<1. && surface.y<benthicDatum && vFinish==0.){
      vec2 mineral=surface.xz+surface.y*vec2(-.67,.87);
@@ -2521,7 +2528,7 @@ export class CoastalPropsView {
    const tile=this._loadTile(key,land,sandTerrain);
    const g=appendShell(tile,land.depositionHabitat??land,shell,appendProp);
    edits.push({shell});this.cuts.set(key,edits);
-   stones.track(g,key);
+   trackRoof(stones.track(g,key),tile,g);
    this.sensoryGrains?.delete(key);
    this.signature=undefined;
   }

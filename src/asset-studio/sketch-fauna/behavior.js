@@ -122,7 +122,7 @@ function closestMeal(a,s,ctx){
  for(const bucket of ['sketchPrey','shrimp','forageFish']){
   if(bucket==='shrimp'&&!s.food.seagrassShrimp||bucket==='forageFish'&&!s.food.baitfish)continue;
   for(const p of ctx.nearList?.(bucket,a)??[]){
-   if(p.refuge||!s.food[p.guild]||p.alive===false||p.carried||!p.emerged||p.visibility<=.05)continue;
+   if(p.refuge?.gap!=null&&!ctx.shelters?.canReach(a,p)||!s.food[p.guild]||p.alive===false||p.carried||!p.emerged||p.visibility<=.05)continue;
    const d=(a.x-p.x)**2+(a.y-p.y)**2+(a.z-p.z)**2;
    if(d<limit){limit=d;best=p;}
   }

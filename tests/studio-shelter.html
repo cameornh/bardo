@@ -15,7 +15,7 @@ import {startStudioApp} from '../src/asset-studio/main.js';
 import {StudioView} from '../src/asset-studio/view.js';
 import {displayedLobe} from '../src/asset-studio/island-shore/prop-contact.js';
 import {Vector3} from 'three';
-import {occupiedRock} from '../src/asset-studio/wildlife-camera.js';
+import {occupiedInterior,occupiedRock} from '../src/asset-studio/wildlife-camera.js';
 
 const draw=StudioView.prototype.draw,results=document.createElement('section');
 const report=document.createElement('pre'),errors=[];
@@ -64,6 +64,32 @@ try{
  capture('After 0.6 s');
  const distance=Math.hypot(x-a.x,z-a.z);
  if(trace.animals||a.state!=='scurrying away'||distance<.03)errors.push('No independent escape');
+ view.headlamp=true;
+ for(const kind of ['shell','sponge']){
+  const vp=occupiedInterior(sim,kind,camera.position);
+  if(!vp){errors.push('No occupied '+kind);continue;}
+  transect.value='occupied-'+kind;transect.onchange();
+  if(controls.target.distanceTo(new Vector3(...vp.target))>.001)errors.push('Missed '+kind);
+  const tenant=sim.agents.find(b=>b.id===vp.key);
+  trace[kind]={species:tenant.speciesId,id:tenant.id};
+  capture('Occupied '+kind);
+  const [host,idx]=tenant.refuge.key.split(':'),T=props.tiles.get(host),G=T.groups[idx];
+  const O=G.openings[tenant.refuge.index];
+  const sides=O.rim.map(i=>displayedLobe(T.ellipsoids[i],{},1));
+  const lip=new Vector3(...['cx','cy','cz'].map(k=>(sides[0][k]+sides[1][k])/2));
+  trace[kind].offset=lip.distanceTo(controls.target);
+  if(trace[kind].offset>.01)errors.push('Displayed opening missed '+kind);
+  if(kind==='shell'){
+   const grab=new Vector3(sides[0].cx,sides[0].cy,sides[0].cz),y=tenant.y;
+   props.beginGrab(grab,.025,G);
+   if(!props.hand.some(h=>h.st.g===G))errors.push('Shell missed');
+   props.moveGrab(grab.clone().add(new Vector3(0,.32,0)));
+   tick();draw.call(view);tick();
+   trace[kind].rise=tenant.y-y;
+   if(!tenant.refuge?.door||Math.abs(trace[kind].rise-.32)>.015)errors.push('Tenant left moving case');
+   props.endGrab();
+  }
+ }
  report.textContent=JSON.stringify({...trace,state:a.state,distance,errors});
 }catch(error){report.textContent=error.stack;}
 finally{

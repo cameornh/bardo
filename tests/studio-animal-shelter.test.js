@@ -177,9 +177,9 @@ test('occupied cobbles contain existing residents, survive save, and lift in wor
  sim.smallBedWildlife=sim.speciesCare=sim.sketchWildlife=sim.spectralWildlife=sim.habitatTravel=true;
  sim.spawn(land,eco);
  const origin={x:0,z:0};
- const locations=()=>sim.agents.filter(a=>a.refuge).map(a=>[a.speciesId,a.x,a.z,a.refuge.key]).sort();
+ const locations=()=>sim.agents.filter(a=>a.refuge?.gap!=null).map(a=>[a.speciesId,a.x,a.y,a.z,a.refuge.key,a.refuge.index]).sort();
  const initial=locations();
- assert.ok(initial.length>1);
+ for(const kind of ['shell','sponge','rock'])assert.ok(sim.agents.some(a=>a.refuge?.kind===kind),kind);
  sim.restorePopulation(sim.populationSnapshot(),land,eco);
  assert.deepEqual(locations(),initial);
  const site=occupiedRock(sim,origin);
@@ -211,6 +211,10 @@ test('occupied cobbles contain existing residents, survive save, and lift in wor
   worker.step(structuredClone({...input,dt:.05,tick:k+1}));
  }
  const b=worker.root.sim.agents.find(a=>a.id===id);
+ for(const tenant of sim.agents.filter(a=>a.refuge?.door)){
+  const copy=worker.root.sim.agents.find(a=>a.id===tenant.id);
+  assert.deepEqual([copy.x,copy.y,copy.z,copy.refuge?.key],[tenant.x,tenant.y,tenant.z,tenant.refuge.key]);
+ }
  assert.equal(a.state,'scurrying away');
  assert.ok(Math.hypot(a.x-x,a.z-z)>.03&&Math.abs(a.y-y)<.1);
  assert.deepEqual([a.x,a.y,a.z,a.state],[b.x,b.y,b.z,b.state]);

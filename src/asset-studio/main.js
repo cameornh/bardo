@@ -31,7 +31,7 @@ import {bindScreenBlend,screenBlendControls,writeScreenBlendParams} from './scre
 import {briefSquidSurvey} from './coastal-migration.js';
 import {advanceSurveyCalendar,seekSquidVisit} from './squid-visit.js';
 import {microSurvey as microLife,sampleView} from './coastal-microhabitat.js';
-import {occupiedRock,tubeWormView,wildlifeView,smallWildlifeView,smallWildlifeSeat} from './wildlife-camera.js';
+import {occupiedInterior,occupiedRock,tubeWormView,wildlifeView,smallWildlifeView,smallWildlifeSeat} from './wildlife-camera.js';
 import {supportedOptic} from './polished-view.js';
 import {installEquipment,placementPose} from './studio-equipment.js';
 import {grabBodies,dropBodies} from './sphere-grip.js';
@@ -660,16 +660,21 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    $('transect').append(group);
   }
   let nextShellForm,lastRoof;
+  const lastTenant={};
   if(view.sketchWildlife){
    const group=document.createElement('optgroup');
-   group.label='Imagined animals';
+   group.label='Occupied shelters';
    group.append(new Option('Occupied rock','occupied-rock'));
-   for(const s of sketches)group.append(new Option(s.name,s.id));
+   group.append(new Option('Occupied hobbleshell','occupied-shell'),new Option('Occupied sponge','occupied-sponge'));
    $('transect').append(group);
+   const imagined=document.createElement('optgroup');
+   imagined.label='Imagined animals';
+   for(const s of sketches)imagined.append(new Option(s.name,s.id));
+   $('transect').append(imagined);
   }
   if($('find-fauna'))$('find-fauna').onclick=()=>{
    const select=$('transect');
-   const selectedAnimal=select.value==='occupied-rock'||sketchById.has(select.value)||live && ['spionid','squid','beetle','drifters','gnats','minnows','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
+   const selectedAnimal=select.value.startsWith('occupied-')||sketchById.has(select.value)||live && ['spionid','squid','beetle','drifters','gnats','minnows','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
    if(!selectedAnimal && !microLife.some(s=>s.id===select.value) && select.value!=='nearshore' && select.value!=='school')select.value='wildlife';
    select.onchange();
   };
@@ -685,6 +690,12 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     vp=occupiedRock(sim,view.camera.position,lastRoof,sea?.seaLevel);
     if(!vp)return notice('No occupied rocks on this stretch.');
     lastRoof=vp.key;
+   }
+   if(view.sketchWildlife&&(key==='occupied-shell'||key==='occupied-sponge')){
+    const kind=key.slice(9);
+    vp=occupiedInterior(view.garden.fauna.sim,kind,view.camera.position,lastTenant[kind]);
+    if(!vp)return notice('No occupied '+(kind==='shell'?'hobbleshells':'sponges')+' on this stretch.');
+    lastTenant[kind]=vp.key;
    }
    const sketch=view.sketchWildlife&&sketchById.has(key);
    const micro=live&&microLife.find(s=>s.id===key);

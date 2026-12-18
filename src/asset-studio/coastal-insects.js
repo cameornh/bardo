@@ -245,6 +245,10 @@ export function stepInsects(sites,dt,ctx){
    advanceAlarm(a,dt);
   }
   if(!a.present)continue;
+  if(ctx.shelters?.step(a,dt,time,a.alarm>0,false)){
+   a.alarm=Math.max(0,(a.alarm??0)-dt);
+   continue;
+  }
   const pose=ctx.wildlife?.insectMotion(a,dt,seaLevel,player,marsh);
   if(pose)commitMotion(a,pose,land,seaLevel,marsh);
   else{
@@ -283,7 +287,8 @@ export function stepInsects(sites,dt,ctx){
 }
 
 export function canSing(a){
- return a.present&&a.adult&&!a.carried&&!a.alarm&&!a.travel&&!a.hop&&!a.feeding&&!a.sheltered;
+ return a.present&&a.adult&&!a.carried&&!a.alarm&&!a.travel&&!a.hop&&!a.feeding&&!a.sheltered&&
+  a.refuge?.gap==null&&!a.coverGoal&&!a.coverRun;
 }
 
 // SINA 481ss2 (24.8 C): ~22 ms half-widths, widening pulse intervals.
@@ -328,7 +333,7 @@ export function insectSignal(kind,random,rate,variant){
 // Only the drawing and pointer hit test follow the triangulated display
 // surface. Preserve hop and climbing heights relative to the simulation bed.
 export function insectDisplayY(a,bed){
- if(!bed||a.carried)return a.y;
+ if(!bed||a.carried||a.refuge?.gap!=null||a.coverGoal)return a.y;
  const lift=a.kind===cricket&&!a.hop ? .007*((a.adult?1:.62)*(.96+.04*a.voice)-1) : 0;
  return bed.height(a.x,a.z)+(a.y-a.bed)+lift;
 }

@@ -1,3 +1,4 @@
+import {orientTenant} from './refuge-interiors.js';
 import {Shelters,activeShelterChanges} from './animal-shelter.js';
 import {bindBarriers,barriers} from './wildlife-barriers.js';
 import {archiveSites,returnSites,checkReturnStep,rememberConfined,travelPocket} from './wildlife-travel.js';
@@ -2132,7 +2133,12 @@ export class CoastalFaunaSim {
    }
 
    // Insert reachable insects before building the sector prey lists.
-   const insectCtx={wildlife,windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
+   const shelters=this.habitatTravel&&this.sketchWildlife?(this._shelters??=new Shelters()):null;
+   if(shelters){
+    shelters.begin(this,activeLand,seaLevel,physics?.shelterEdits??activeShelterChanges(this,physics?.shore?.props,activeLand,sandTerrain));
+    shelters.ecology=ecology;
+   }
+   const insectCtx={shelters,wildlife,windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
    const confinedSites=[];
    for(const [key,sector] of this.sectorRecords){
     if(sector.hasConfinedSites||obstacles)rememberConfined(sector,obstacles,confinedSites);
@@ -2208,7 +2214,7 @@ export class CoastalFaunaSim {
     pod.worldZ = wz;
    }
 
-   const nearList = (kind, agent) => {
+   const neighbors = (kind, agent) => {
     const sk = agent.sectorKey ?? agent.foodSector;
     const nMap = this._nearBySector[kind];
     if (nMap && sk && sectorMeta.has(sk)) {
@@ -2229,6 +2235,13 @@ export class CoastalFaunaSim {
     if (pList) for (let i = 0; i < pList.length; i++) out.push(pList[i]);
     return out;
    };
+
+   const nearList=shelters?(kind,a)=>{
+    const list=neighbors(kind,a);
+    if(!list?.some(p=>p.refuge?.gap!=null))return list;
+    return list.filter(p=>p===a||p.refuge?.gap==null||
+     Math.abs(a.x-p.x)<1.5&&Math.abs(a.z-p.z)<1.5&&shelters.canReach(a,p));
+   }:neighbors;
 
    const newBirths = this._newBirths ??= [];
    newBirths.length = 0;
@@ -2299,8 +2312,6 @@ export class CoastalFaunaSim {
    for(const rec of this.sectorRecords.values())for(const site of rec.nurseries??[]){
     if(site.plan.type==='nest'&&(site.phase==='eggs'||site.phase==='young'))nests.push(site);
    }
-   const shelters=this.habitatTravel&&this.sketchWildlife?(this._shelters??=new Shelters()):null;
-   if(shelters)shelters.begin(this,activeLand,seaLevel,physics?.shelterEdits??activeShelterChanges(this,physics?.shore?.props,activeLand,sandTerrain));
    const ctx = {
     shelters,wildlife,bedCounts,nests,nestCare:this.nestCare,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
     marshStand:this.marshStand,stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
@@ -2662,7 +2673,7 @@ function flightFeathers(out, a, dens, wx, wy, wz, tx, ty, tz, fx, fz, chord) {
 
 const birdPrimitives={ellipsoid:pushEllipsoid,span:pushSpanEllipsoid,segment:pushSegment,foot:webbedFoot,primaries:flightFeathers};
 
-export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null, record = null, detailDistance = 1, focalPixels = 0, calls = null) {
+export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out = [], groundContact = null, record = null, detailDistance = 1, focalPixels = 0, calls = null, props = null) {
  out.length = 0;
  if (!sim?.agents?.length && !sim?.carcasses?.length && !sim?.sectorRecords?.size) return out;
  const maxD2 = maxDist * maxDist;
@@ -2772,6 +2783,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    drawSmallBed(a,displayBed,pixels,out,pushEllipsoid,vis*fade);
   }else drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact,dimensions,calls);
   if(!a.bedAnimal&&sim.joinAnimals&&sourceDistance<3.8&&!out[first]?.coquina&&!out[first]?.fish&&!out[first]?.terrapin&&!out[first]?.bird)connectPose(out,first,dimensions.len);
+  if(a.refuge?.door&&!a.carried)orientTenant(out,first,a,props);
   let position=a;
   if(interpolate){
    const x=(rawA.prevSimX-a.x)*lag,y=(rawA.prevSimY-a.y)*lag,z=(rawA.prevSimZ-a.z)*lag;
@@ -2781,7 +2793,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    position={x:a.x+x,y:a.y+y,z:a.z+z};
   }
   record?.(rawA,first,out.length);
-  if(!a.bedAnimal&&groundContact?.land){
+  if(!a.bedAnimal&&a.refuge?.gap==null&&!a.coverGoal&&groundContact?.land){
    const incubating=!!nestBed&&a.state==='incubating'&&!a.onPerch&&!a.carried&&!a.airborne;
    seatPose(out,first,a,sim.land,displayBed,position,dimensions,incubating);
   }
@@ -4022,7 +4034,7 @@ export class CoastalFaunaView {
    this.modelKey=key;this.modelBuiltAt=now;
   }else this.modelKey=null;
   this.hover.reset();
-  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,1,focalPixels,calls);
+  collectFaunaEllipsoids(this.sim, pos, this.maxDist, this.ellipsoids,this.groundContact,this.hover.record,1,focalPixels,calls,this.view.garden?.props);
   if(this.view.liveStudio&&this.view.spectralOptics&&this.groundContact?.land){
    if(ecology?.origins)drawRafts(land,sea,ecology,pos,worldAtShore,this.ellipsoids,pushSegment,this.hover.record);
    drawTubeWorms(land,ecology,pos,this.groundContact,this.sim.time,this.ellipsoids,pushSegment,this.hover.record);

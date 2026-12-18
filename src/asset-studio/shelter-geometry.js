@@ -1,3 +1,5 @@
+import {openings} from './refuge-interiors.js';
+import {body,profile} from './shelter-traits.js';
 // Compact physical supports, independent of visibility and draw LOD. Only
 // changes to loose props travel with the other worker forcing each tick.
 import {bindBedload,bedloadPose} from './shore-bedload.js';
@@ -9,6 +11,7 @@ import {barriers,blocked,nearbyBarriers} from './wildlife-barriers.js';
 import {floorBelow} from './wildlife-routes.js';
 
 function shapes(tile,g,moving=false){
+ if(g.openings)return openings(tile,g,moving);
  const rows=[];
  for(const i of g.indices){
   const e=tile.ellipsoids[i];
@@ -19,12 +22,27 @@ function shapes(tile,g,moving=false){
  }
  return rows;
 }
-const solid=g=>g.timber||g.outcrop||g.grain?.stone&&g.grain.length>.056;
+const solid=g=>g.openings||g.timber||g.outcrop||g.grain?.stone&&g.grain.length>.056;
 // Keep a compact copy of each potentially useful wave-driven slab. The
 // physics tile can be released while the body rolls away from its origin.
 const sources=new WeakMap(),settled=new WeakMap();
 export function trackRoof(body,tile,g){
- if(!body||!g.grain?.stone||!solid(g))return;
+ if(!body||!solid(g))return;
+ if(g.openings){
+  // A remote patch of the outer whorl can become the new bottom when
+  // the case rolls. Keep all support axes, without retaining the tile.
+  const slots=g.indices,copy=i=>slots.indexOf(i);
+  const mouths=g.openings.map(o=>({...o,rim:o.rim.map(copy),base:copy(o.base)}));
+  const ellipsoids=slots.map(i=>{
+   const {cx,cy,cz,ax,ay,az,bx,by,bz,nx,ny,nz}=tile.ellipsoids[i];
+   return {cx,cy,cz,ax,ay,az,bx,by,bz,nx,ny,nz};
+  });
+  const group={x:g.x,z:g.z,baseH:g.baseH,grain:g.grain,stoneId:body.id,
+   openings:mouths,indices:slots.map((_,i)=>i),itemIndices:[]};
+  sources.set(body,{group,ellipsoids,load:bindBedload({ellipsoids},group),journal:!!g.emptyShell?.serial});
+  return;
+ }
+ if(!g.grain?.stone)return;
  const ellipsoids=shapes(tile,g);
  if(!ellipsoids.length)return;
  const group={x:g.x,z:g.z,baseH:g.baseH,grain:g.grain,stoneId:body.id,
@@ -40,8 +58,8 @@ export function shelterChanges(props,land,sand,near=()=>true){
   if(cover&&(near(cover.x,cover.z)||near(edit.x,edit.z)))rows.set(key,cover.parts);
  }
  for(const body of sea?.stones?.local?.values()??[]){
-  if(!body.stone||body.held||!body.revision&&!body.generation&&!body.travel)continue;
   const s=sources.get(body);
+  if(body.held||!s?.journal&&!body.revision&&!body.generation&&!body.travel)continue;
   if(!s||!near(body.px,body.pz)&&!near(body.birthX,body.birthZ))continue;
   const key=body.tile+':'+body.groupId;
   if(props.dynamicGroups?.has(key)||rows.has(key))continue;
@@ -70,6 +88,7 @@ export function shelterChanges(props,land,sand,near=()=>true){
 }
 
 function surface(e,key){
+ if(e.kind)return {...e,key,r:e.depth+e.radius,interior:true};
  const {cx:x,cy:y,cz:z,ax,az,bx,bz,nx,nz}=e;
  const shape=e.planes?rockTop(e):perchSurface(e);
  if(!shape)return;
@@ -100,10 +119,14 @@ export class ShelterGeometry{
   for(const g of tile.groups)if(solid(g)){
    for(const e of shapes(tile,g)){
     const p=surface(e,id+':'+g.id);
-    if(p){if(g.grain)p.datum=g.baseH;rows.push(p);}
+    if(p){
+     if(p.interior){p.baseX=g.x;p.baseZ=g.z;p.baseY=g.baseH;}
+     else if(g.grain)p.datum=g.baseH;
+     rows.push(p);
+    }
    }
   }
-  if(this.tiles.size>=96)this.tiles.delete(this.tiles.keys().next().value);
+  if(this.tiles.size>=640)this.tiles.delete(this.tiles.keys().next().value);
   this.tiles.set(id,rows);return rows;
  }
  nearby(x,z,range,cache){
@@ -113,7 +136,13 @@ export class ShelterGeometry{
   const cell=v=>Math.floor(v/REED_TILE);
   for(let i=cell(x-range-.32);i<=cell(x+range+.32);i++)
    for(let j=cell(z-range-.32);j<=cell(z+range+.32);j++){
-    for(const p of this.tile(i,j,cache))if(close(p)&&!this.changed?.has(p.key))parts.push(p);
+    for(const p of this.tile(i,j,cache))if(close(p)&&!this.changed?.has(p.key)){
+     if(!p.interior){parts.push(p);continue;}
+     // Static deposits follow the supporting bed at the anchor, not
+     // the point below the tenant. A carried case already has a pose.
+     const y=p.y+floorBelow(this.land,p.baseX,p.baseZ,-Infinity)-p.baseY;
+     parts.push({...p,y});
+    }
    }
   return parts;
  }
@@ -124,11 +153,11 @@ export class ShelterGeometry{
 export class Passage{
  constructor(geometry,a,parts){
   this.geo=geometry;this.parts=parts;this.token={};
-  const scale=a.sizeScale??1;
-  this.h=a.height*scale;
-  this.r=.44*Math.max(a.width,a.len)*scale;
-  this.maxDepth=a.speciesId==='mudbean'?.06:.003;
-  this.reach=Math.min(.38,.13+3.5*a.len*scale);
+  Object.assign(this,body(a));
+  const water=profile(a)?.water;
+  this.maxDepth=typeof water==='number'?water:Infinity;
+  this.minDepth=water==='wet'?this.h:-Infinity;
+  this.reach=Math.min(.55,.13+3.5*this.l);
  }
  floor(x,z){return floorBelow(this.geo.land,x,z,-Infinity);}
  column(x,z,bed,roof){
@@ -137,7 +166,7 @@ export class Passage{
   let cover;
   if(roof)this.gap=Infinity;
   for(const p of this.parts){
-   if(Math.abs(p.x-x)>p.r||Math.abs(p.z-z)>p.r)continue;
+   if(p.interior||Math.abs(p.x-x)>p.r||Math.abs(p.z-z)>p.r)continue;
    if(p.datum!=null&&p.sample!==this.token){
     p.shift=this.floor(p.x,p.z)-p.datum;
     p.sample=this.token;
@@ -166,7 +195,7 @@ export class Passage{
  }
  fit(x,z,roof=false){
   const y=this.floor(x,z),r=this.r;
-  if(this.geo.level-y>this.maxDepth)return false;
+  if(this.geo.level-y>this.maxDepth||this.geo.level-y<this.minDepth)return false;
   const c=this.column(x,z,y,roof);
   if(!c)return false;
   for(const [i,j] of around){
@@ -196,7 +225,7 @@ export class Passage{
    const z=p.z+Math.max(-.76*p.hz,Math.min(.76*p.hz,a.z-p.z));
    out.push({x,z,ax:p.hx,az:0,bx:0,bz:p.hz,kind:'built'});
   }
-  return out.concat(this.parts);
+  return out.concat(this.parts.filter(p=>!p.interior));
  }
 }
 const around=[[1,0],[-1,0],[0,1],[0,-1],[.707,.707],[.707,-.707],[-.707,.707],[-.707,-.707]];

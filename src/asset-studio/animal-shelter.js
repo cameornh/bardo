@@ -1,21 +1,31 @@
 import {Passage,ShelterGeometry,shelterChanges} from './shelter-geometry.js';
 
-// Speed in m/s, comfortable search distance and preferred strand elevation.
-// All three residents stay on the floor when the roof moves.
-const traits={
- mudbean:{run:.39,range:1.8,strand:.24},
- 'petal-mite':{run:.19,range:1.1,strand:.65},
- 'pink-thread':{run:.087,range:.68,strand:.54}
-};
+import {room,settleInside,interiorStep,predatorAccess} from './shelter-access.js';
+import {profile,body,established,inCover,swimmers} from './shelter-traits.js';
+
+function residents(sim){
+ const rows=sim.agents.filter(profile);
+ for(const a of sim.placedLinks??[])if(profile(a))rows.push(a);
+ for(const rec of sim.sectorRecords?.values()??[]){
+  for(const list of [rec.duneSites,rec.callSites])if(list)for(const a of list)if(profile(a))rows.push(a);
+ }
+ return rows;
+}
 // Include both ends of a move so a distant displaced stone cannot
 // leave an invisible roof at its old location. Allow for the next stride.
 export function activeShelterChanges(sim,props,land,sand){
- const residents=sim.agents.filter(a=>traits[a.speciesId]);
- const near=(x,z)=>residents.some(a=>Math.abs(a.x-x)<3&&Math.abs(a.z-z)<3);
+ if(!props)return;
+ const bins=new Set(),cell=x=>Math.floor(x/4);
+ for(const a of residents(sim))bins.add(cell(a.x)*1048576+cell(a.z));
+ const near=(x,z)=>{
+  for(let i=cell(x-3);i<=cell(x+3);i++)for(let j=cell(z-3);j<=cell(z+3);j++)
+   if(bins.has(i*1048576+j))return true;
+  return false;
+ };
  return shelterChanges(props,land,sand,near);
 }
 const variation=a=>Number.isFinite(a.id)?a.id:Math.round(a.phase??0);
-const radius=a=>.48*Math.max(a.len,a.width)*(a.sizeScale??1);
+const radius=a=>body(a).r*1.09;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const samples=[[0,0],[.42,0],[-.42,0],[.65,0],[-.65,0],[0,.52],[0,-.52],[.46,.38],[.46,-.38]];
 const turns=[0,.54,-.54,1.1,-1.1,1.62,-1.62,2.3,-2.3,Math.PI];
@@ -23,7 +33,8 @@ const direction=(a,p)=>Math.atan2(p.z-a.z,p.x-a.x);
 
 function available(a,p,others){
  for(const b of others){
-  if(b===a||!b.emerged||b.carried||b.alive===false)continue;
+  if(b===a||b.emerged===false||b.present===false||b.carried||b.alive===false)continue;
+  if(Math.abs(b.x-p.x)>.6&&!b.coverGoal||Math.abs(b.z-p.z)>.6&&!b.coverGoal)continue;
   const gap=radius(a)+radius(b);
   if(distance(b,p)<gap||b.coverGoal&&distance(b.coverGoal,p)<gap)return false;
  }
@@ -40,7 +51,8 @@ function route(a,p,pass){
  }
 }
 function choose(a,pass,others,spawn){
- const {strand,range}=traits[a.speciesId];
+ const {range}=profile(a);
+ const strand=a.speciesId==='mudbean'?.24:a.speciesId==='pink-thread'?.54:a.speciesId==='petal-mite'?.65:0;
  const sites=[];
  for(const roof of pass.roofs(a,spawn?16:range)){
   if(spawn&&roof.kind==='wood')continue;
@@ -49,7 +61,7 @@ function choose(a,pass,others,spawn){
   for(const [i,j] of samples){
    const x=roof.x+i*ax+j*bx,z=roof.z+i*az+j*bz;
    const d=Math.hypot(a.x-x,a.z-z);
-   if(d>(spawn?16:range)||!available(a,{x,z},others))continue;
+   if(d>(spawn?16:range))continue;
    const floor=pass.floor(x,z);
    if(spawn&&floor-pass.geo.level>1.25)continue;
    const cost=d+(spawn?4:.17)*Math.abs(floor-pass.geo.level-strand);
@@ -61,7 +73,7 @@ function choose(a,pass,others,spawn){
  for(const {x,z,roof} of sites){
   if(++attempts>80)break;
   const c=pass.fit(x,z,true);
-  if(!c)continue;
+  if(!c||!available(a,{x,z},others))continue;
   const p={x,z,gap:pass.gap,kind:c.kind??'built',key:c.key,cx:c.x,cz:c.z,bearing:direction(roof,{x,z})};
   if(spawn){
    // Require an open approach before placing any established resident.
@@ -79,11 +91,13 @@ function choose(a,pass,others,spawn){
 }
 function ground(a,pass){
  a.bedY=pass.floor(a.x,a.z);a.y=a.bedY+.5*pass.h;
+ if(a.kind){a.bed=a.bedY;if(a.size)a.y=a.bed;}
+ if(a.swimY!=null)a.swimY=a.y;
  a.vy=0;a.onPerch=a.underTimber=false;
 }
 function hide(a,p,time,pass){
  a.refuge=p;a.coverGoal=null;a.coverRun=null;
- a.homeX=a.x;a.homeZ=a.z;
+ if(established.has(a.speciesId)){a.homeX=a.x;a.homeZ=a.z;}
  a.vx=a.vz=a.speed=0;
  ground(a,pass);
  a.state='sheltering';
@@ -97,7 +111,7 @@ function walk(a,pass,target,speed,dt,running){
  const ds=Math.min(speed*dt,distance(a,target));
  const dx=Math.cos(bearing)*ds,dz=Math.sin(bearing)*ds;
  a.vx=dx/dt;a.vz=dz/dt;a.speed=ds/dt;
- a.x+=dx;a.z+=dz;a.gait=(a.gait??0)+ds*3.8/a.len;
+ a.x+=dx;a.z+=dz;a.gait=(a.gait??0)+ds*3.8/pass.l;
  ground(a,pass);
  a.state=a.stateLabel=running?'scurrying away':'seeking cover';
 }
@@ -110,13 +124,26 @@ function run(a,p,time){
 export class Shelters extends ShelterGeometry{
  begin(sim,land,level,changes){
   this.bind(land,level,changes);
-  this.occupants=sim.agents.filter(a=>traits[a.speciesId]);
-  for(const a of sim.placedLinks??[])if(traits[a.speciesId])this.occupants.push(a);
+  this.occupants=residents(sim);
+  this.ecology=sim.ecology;
+  this.lookups=0;
+ }
+ canReach(predator,prey,contact=false){
+  return predatorAccess(this,predator,prey,contact);
  }
  seed(sim,land,level,key,cache){
   this.begin(sim,land,level,this.changed);
   for(const a of this.occupants){
    if(a.isPlaced||a.sectorKey!==key||a.refuge||a.confined||a.carried||a.alive===false)continue;
+   // Search for an established tenant in the same habitat, without
+   // adding a body or moving an animal out of a burrow or a school.
+   if((a.bedAnimal&&profile(a).interior||a.speciesId==='pink-thread'||a.speciesId==='petal-mite'||a.speciesId==='beach-hopper'&&a.id%4===0)&&a.id%3!==0){
+    const range=a.bedAnimal?4.5:a.speciesId==='beach-hopper'?29:14;
+    const pass=new Passage(this,a,this.nearby(a.x,a.z,range,cache));
+    const p=room(a,pass,this.occupants,range,true);
+    if(p){a.homeX=p.x;a.homeZ=p.z;settleInside(a,p,pass,sim.time);continue;}
+   }
+   if(!established.has(a.speciesId))continue;
    // Keep established foragers on bark, at wrack and on open sand too.
    if(a.id%(a.speciesId==='mudbean'?5:3)===0)continue;
    const parts=this.nearby(a.x,a.z,16,cache);
@@ -128,17 +155,35 @@ export class Shelters extends ShelterGeometry{
   }
  }
  step(a,dt,time,fleeing,hungry){
-  const trait=traits[a.speciesId];
-  if(!trait)return false;
-  const searching=!a.refuge&&!a.coverGoal&&!a.coverRun;
+  const trait=profile(a);
+  if(!trait||!(dt>0)||a.carried||a.releaseAlarm)return false;
+  const searching=!inCover(a)&&!a.coverGoal&&!a.coverRun;
   if(searching&&(a.onPerch||time<(a.seekingAfter??0)))return false;
-  const range=searching||a.coverGoal?trait.range:.45;
+  if(searching&&!established.has(a.speciesId)){
+   if(a.airborne||a.airY>0||a.hop||a.falling||a.jumping||a.burrowDepth>0||a.hidden>0||a.climb>0||a.haulId||a.juvenileBuried)return false;
+   if(a.bedAnimal&&a.y>a.bedY+body(a).h+.001)return false;
+   // Spread speculative searches across updates. Occupied rooms, moving
+   // animals and nearby edits are rechecked without a turn in this queue.
+   if(this.lookups++>=14&&!fleeing)return false;
+   a.seekingAfter=time+1.9+Math.abs(variation(a)%11)*.16;
+   if(!fleeing&&hungry)return false;
+  }
+  const range=searching||a.coverGoal?trait.range+.18:.48;
   const pass=new Passage(this,a,this.nearby(a.x,a.z,range));
-  if(a.refuge){
+  if(a.kind==='marsh-conehead'&&a.coverGoal&&!a.coverGoal.cursor&&!a.coverGoal.leaving&&a.y>a.bed+pass.h){
+   // Come down the stem before taking the first step towards a refuge.
+   const drop=Math.min(a.y-a.bed-pass.h*.5,.85*dt);
+   a.y-=drop;a.gait=(a.gait??0)+190*drop;a.state='climbing';
+   return true;
+  }
+  if(a.refuge?.door||a.coverGoal?.door){
+   if(interiorStep(a,pass,time,dt,fleeing,hungry,run))return true;
+  }
+  if(inCover(a)){
    const roof=pass.fit(a.x,a.z,true);
    if(!roof||pass.gap>a.refuge.gap+Math.max(.017,pass.h)){
     run(a,a.refuge,time);
-   }else if(hungry&&!fleeing&&time>=a.seekingAfter){
+   }else if((hungry||a.kind)&&!fleeing&&time>=a.seekingAfter){
     a.refuge=null;a.seekingAfter=time+3.1;
     return false;
    }else{
@@ -150,13 +195,18 @@ export class Shelters extends ShelterGeometry{
   if(a.coverRun){
    const r=a.coverRun;
    if(time>=r.until){
-    a.coverRun=null;a.homeX=a.x;a.homeZ=a.z;
+    a.coverRun=null;if(established.has(a.speciesId)){a.homeX=a.x;a.homeZ=a.z;}
     a.shelterX=a.shelterZ=null;
     return false;
    }
    a.fear=1;a.alertStage=2;
    // In a rising tide, accept a wet first step towards higher ground.
    const depth=this.level-pass.floor(a.x,a.z);
+   if(depth<pass.minDepth){
+    pass.minDepth=depth-.001;
+    const h=.04;
+    r.angle=Math.atan2(pass.floor(a.x,a.z-h)-pass.floor(a.x,a.z+h),pass.floor(a.x-h,a.z)-pass.floor(a.x+h,a.z));
+   }
    if(depth>pass.maxDepth){
     pass.maxDepth=depth+.001;
     const h=.035;
@@ -174,12 +224,20 @@ export class Shelters extends ShelterGeometry{
    return true;
   }
   if(searching){
-   a.seekingAfter=time+1.1+.11*(variation(a)%9);
-   a.coverGoal=choose(a,pass,this.occupants,false);
+   if(established.has(a.speciesId))a.seekingAfter=time+1.1+.11*(variation(a)%9);
+   if(!pass.parts.length&&!this.field)return false;
+   a.coverGoal=room(a,pass,this.occupants,trait.range,false)??choose(a,pass,this.occupants,false);
+   if(!a.coverGoal)return false;
+   if(a.speciesId==='racerunner'&&a.refuge){a.duneRefuge=a.refuge;a.refuge=null;}
+   if(a.kind==='marsh-conehead'&&a.y>a.bed+pass.h)return true;
+   if(a.coverGoal.door)return interiorStep(a,pass,time,dt,fleeing,hungry,run);
   }
   const goal=a.coverGoal;
   if(!goal)return false;
   const target=goal.via??goal;
+  if(swimmers.has(a.speciesId)&&a.y>pass.floor(a.x,a.z)+pass.h*.5+dt*trait.run){
+   a.y-=dt*trait.run;a.swimY=a.y;a.state=a.stateLabel='diving for cover';return true;
+  }
   // The full route was checked when choosing. Sweep only the next
   // stride on subsequent ticks, including newly placed obstructions.
   const speed=trait.run*(fleeing?1:.48);

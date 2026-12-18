@@ -173,7 +173,7 @@ export function placeReturn(sim,key,a,index,seconds,pocket,level,land=sim.land){
 export function checkpointPose(a){
  const {x,y,z,bedY,yaw,airborne,vx,vy,vz,confined}=a;
  const pose={x,y,z,bedY,yaw,airborne,vx,vy,vz,confined};
- if(a.refuge||a.coverGoal||a.coverRun){
+ if(a.refuge?.gap!=null||a.coverGoal||a.coverRun){
   const {refuge,coverGoal,coverRun,seekingAfter,homeX,homeZ,state,stateLabel}=a;
   Object.assign(pose,{refuge,coverGoal,coverRun,seekingAfter,homeX,homeZ,state,stateLabel,onPerch:false,underTimber:false});
  }
@@ -184,7 +184,7 @@ function compactSite(a,land,level){
  // Retain the habitat origin and encounter history, including spent visits,
  // vacancies, handling and food. Discard the moving body and its path.
  const {x,y,z,bed,surface,datum,vx,vy,vz,yaw,stepX,stepY,stepZ,offsetX,offsetZ,
-  seekX,seekZ,releaseAlarm,confined,...site}=a;
+  seekX,seekZ,releaseAlarm,confined,refuge,coverGoal,coverRun,seekingAfter,...site}=a;
  const pocket=travelPocket(a,land,level);
  if(pocket)site.pocket=pocket;
  return site;

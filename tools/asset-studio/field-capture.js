@@ -280,11 +280,12 @@ export async function openField(){
    box.setFromCenterAndSize(new Vector3(x,y,z),new Vector3(size*2,size*1.5,size*1.6));
    if(id==='sea-whip')box.translate(new Vector3(0,.06,0));
    if(id==='benthic-algae')box.translate(new Vector3(0,.04,0));
-   dir.y=["epiphytes","sea-whip","seagrass-bed","shoal-grass","manatee-grass","benthic-algae","sea-sponge"].includes(id)?.33:1.5;
+   dir.y=["epiphytes","sea-whip","seagrass-bed","shoal-grass","manatee-grass","benthic-algae"].includes(id)?.33:1.5;
   }
   if(box.isEmpty())throw Error('No geometry for '+id);
   if(['sea-nettle','moon-jelly'].includes(id))dir.y=.72;
   if(id==='portuguese-man-o-war')dir.y=3.2;
+  if(id==='sea-sponge'||id==='pore-sponge')dir.y=4.5;
   if(id==='cownose-ray'){dir.y=.85;dir.z=1.5;}
   if(id==='cownose-ray'||id==='atlantic-stingray')dir.x=1.2;
   if(['spiders','bees','sand-field-cricket'].includes(id))dir.z=-1;
@@ -322,8 +323,10 @@ export async function openField(){
   }
   if(id==='epiphytes')center.y+=.088;
   controls.target.copy(center);
-  camera.position.copy(center).addScaledVector(dir.normalize(),distance);
-  camera.fov=2*Math.atan(height*.5/distance)*180/Math.PI;
+  // Keep a short optical path down into submerged openings.
+  const range=id==='sea-sponge'?Math.max(.35,.96*height):distance;
+  camera.position.copy(center).addScaledVector(dir.normalize(),range);
+  camera.fov=2*Math.atan(height*.5/range)*180/Math.PI;
   camera.updateProjectionMatrix();
   controls.update();
   camera.updateMatrixWorld(true);
@@ -336,6 +339,8 @@ export async function openField(){
   }
   if(fishProfiles[id])view.headlampIntensity=id==='southern-flounder'?1.24:1.13;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
+  if(id==='sea-sponge')view.headlampIntensity=.85;
+  if(id==='pore-sponge')view.headlampIntensity=.49;
   if(id==='sand-dollar')view.headlampIntensity=1.35;
   if(id==='shell-calc'||id==='coquina-clam')view.headlampIntensity=1.1;
   draw.call(view);

@@ -94,7 +94,7 @@ export function rememberSector(sim, key, away=false) {
   }
   if(a.bedAnimal){
    const {x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,releaseAlarm}=a;
-   row[24]={x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,
+   row[24]={...(!away&&sim.habitatTravel?checkpointPose(a):{}),x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,
     releaseAlarm:releaseAlarm?{...releaseAlarm}:undefined};
   }
   if(a.brood?.care)row[26]={nestX:a.brood.x,nestZ:a.brood.z,hasNest:true,skipNursery:false,billMeal:a.billMeal??0};

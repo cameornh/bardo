@@ -67,7 +67,7 @@ function startle(a,point,radius,caught,time,land,level,aim=false){
  const intensity=1-dist/range;
  if(aim&&intensity<.26)return false;
  // Freeze under intact cover. A geometry change will trigger the dash.
- if(a.refuge){a.fear=1;return false;}
+ if(a.refuge?.gap!=null){a.fear=1;return false;}
  if(!aim)rememberHand(a,time,(caught?10:5)+intensity*(caught?12:10));
  notice(a,'hand','hand',point.x,point.y,point.z,.7+intensity,time,1.5+2*intensity);
  if(intensity<.26&&!a.releaseAlarm){

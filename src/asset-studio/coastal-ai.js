@@ -950,6 +950,7 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  const {ecology,time=0,bioHours=0}=ctx;
  if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
      !canHunt(predator,prey,ecology) || !canReachFlat(predator,prey,ctx) || ((prey.visibility??1)<=.05 && !probingHopper(predator,prey))) return false;
+ if(prey.refuge?.gap!=null&&!ctx.shelters?.canReach(predator,prey,true))return false;
  if(predator.guild==='racerunners'){
   if((predator.activity??1)<racerunnerActivityFloor || predator.state==='sheltered' ||
      predator.state==='wind-sheltering'||predator.state==='sprinting-cover'||predator.state==='basking')return false;
@@ -3745,13 +3746,13 @@ function aiRacerunner(a, dt, ctx, isPlaced, s) {
   const water=ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??seaLevel??0;
   const flooded=water>land.height(a.x,a.z)+.005;
   const escape=cyber.activeDrive==='escape'||a.fear>.34;
-  const root=a.refuge;
+  const root=a.duneRefuge??a.refuge;
   const rootWater=root?(ctx.waterHeightAtFn?.(ctx.sea,land,root.x,root.z)??seaLevel??0):water;
   const shelter=!isPlaced && usableRefuge(ecology,a.sectorKey,root,rootWater);
   const storm=rainInt>.30 || localW.saltation>.42;
   // A chilled animal basks in place until warm enough to seek cover.
   if(flooded || (shelter && (escape || (!thermalOk && airTRace>=21.5) || storm))){
-   const dx=shelter?a.refuge.x-a.x:INLAND_DIR_X,dz=shelter?a.refuge.z-a.z:INLAND_DIR_Z;
+   const dx=shelter?root.x-a.x:INLAND_DIR_X,dz=shelter?root.z-a.z:INLAND_DIR_Z;
    const distance=Math.hypot(dx,dz);
    if(shelter && distance<.16 && !flooded){
     a.vx=a.vz=a.speed=0;
@@ -3964,7 +3965,7 @@ const SPECIES_HANDLERS = {
 export function updateAgentAI(a,dt,ctx,isPlaced=false){
  runAgentAI(a,dt,ctx,isPlaced);
  // Movement and smoothing can finish on the uphill side of the starting sample.
- if(ctx.land && !a.refuge&&!a.coverGoal&&!a.coverRun&&a.alive!==false && !digging(a) && Number.isFinite(a.y)){
+ if(ctx.land && a.refuge?.gap==null&&!a.coverGoal&&!a.coverRun&&a.alive!==false && !digging(a) && Number.isFinite(a.y)){
   a.y=Math.max(a.y,cachedLandHeight(a,ctx.land)+.5*(a.height||0)*(a.sizeScale??1));
  }
  advanceGaze(a,dt,ctx.time);
@@ -3986,6 +3987,14 @@ function runAgentAI(a, dt, ctx, isPlaced) {
  stepPhysiology(a, dt, ctx, isPlaced, localW.exp);
  if (a.alive === false) return;
 
+ if(!sketchById.has(sp)&&ctx.shelters?.step(a,dt,ctx.time,(a.fear??0)>.27||a.alertTimer>0,
+   a.feedTimer<=0&&a.satiation<.55)){
+  // Normal movement handlers are paused under cover. Their startle
+  // timers must still wind down or a frightened resident never feeds.
+  if(a.alertTimer>0)a.alertTimer=Math.max(0,a.alertTimer-dt);
+  if(!a.coverRun)a.fear=Math.max(0,(a.fear??0)-dt*.45);
+  return;
+ }
  if(a.bedAnimal){stepBedAnimal(a,dt,ctx);return;}
  if(a.releaseAlarm){stepEscape(a,dt,ctx);return;}
  if(a.handMemory&&watchLanding(a,dt,ctx))return;

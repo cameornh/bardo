@@ -8,7 +8,7 @@
 
 ### Shelter and escape
 
-[Live shelter](SHELTER.md) lets Fork crabs, petal mites and driftwood worms use the space under stones, wood, raised objects and sand arches. Choose **Occupied rock** in Transect view, then lift the stone. The [checks](../../tests/studio-animal-shelter.test.js) cover entry, competition, flooding, exposure, save and restore, and the same escape on the worker and main thread. Next test whether individual predators can reach inside and how trapped animals respond to prolonged flooding. Empty hobbleshells need deeper chambers and sponges need real passages before they can house residents.
+[Live shelter](SHELTER.md) covers 36 animal types under stones, wood, player-built roofs and sand arches. Of those, 23 also check the size and condition of hollow hobbleshells and sponge canals. Use **Transect view → Occupied shelters** to inspect a rock, shell or sponge. [Tests](../../tests/studio-shelter-interiors.test.js) cover finite entry, blocked exits, transport, oxygen loss and predator reach through openings. Next test prolonged burial, winding paths, water exchange inside sponges and sealed moving shelters across unloads. Validate real host pairings and whole-beach speed at 200% detail.
 
 ### Species behavior and ground nests
 

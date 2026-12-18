@@ -187,3 +187,18 @@ export function occupiedRock(sim,origin,last,level=sim.swaleLevel){
  return {sample:true,key:p.key,target:[(p.cx+x)*.5,y+.026,(p.cz+z)*.5],
   position:[x+.38*Math.cos(az),y+.34,z+.38*Math.sin(az)]};
 }
+
+// Look down a real occupied opening. Repeated searches cycle through hosts.
+export function occupiedInterior(sim,kind,origin,last){
+ const options=sim.agents.filter(a=>a.refuge?.kind===kind&&a.refuge.door&&a.alive!==false&&a.emerged&&!a.carried);
+ if(!options.length)return;
+ // Favor openings where the tenant will be legible down the passage.
+ const score=a=>Math.hypot(a.x-origin.x,a.z-origin.z)/
+  (.22+Math.max(a.width,a.height)*(a.sizeScale??1)/a.refuge.gap);
+ const index=options.findIndex(a=>a.id===last);
+ if(index<0)options.sort((a,b)=>score(a)-score(b));
+ const a=options[(index+1)%options.length],o=a.refuge.door;
+ const d=Math.max(kind==='shell'?.14:.087,7.5*o.radius);
+ return {sample:true,key:a.id,target:[o.x,o.y,o.z],
+  position:[o.x-d*o.dx,o.y-d*o.dy+.055*d,o.z-d*o.dz]};
+}
