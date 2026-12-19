@@ -159,7 +159,11 @@ export class FireDynamics{
    const phase=2*Math.PI*profile.hz*(sim.time??0)+.7*p.x+.48*p.z;
    const pulse=1+.45*Math.sin(phase)+.18*Math.sin(1.61*phase);
    const reach=Math.min(3,Math.max(.28,profile.height*1.45));
-   const near=[],r0=Math.max(.018,s.area/Math.PI);
+   // Resolve centimetre-scale fuel instead of diluting its radiation
+   // over the minimum footprint used for coarse vegetation patches.
+   const fine=!!s.stock?.area;
+   const near=[],r0=Math.max(fine?.0004:.018,s.area/Math.PI);
+   const plumeArea=r0+(fine?.0016:.01);
    let sumR=0,sumC=0;
    // View factors and intermittent hot gas contact are gathered before
    // distributing energy. Subdivision cannot multiply the transfer budget.
@@ -174,7 +178,7 @@ export class FireDynamics{
     const center=Math.max(.08,dy+.12)*tilt;
     const width=.25*r0+.026*reach*reach;
     const contact=s.flameW>0&&d2<reach*reach&&dy>-.16&&dy<reach
-     ? pulse*Math.exp(-(across*across+(along-center)**2)/width)*Math.min(1,b.area/(r0+.01)) : 0;
+     ? pulse*Math.exp(-(across*across+(along-center)**2)/width)*Math.min(1,b.area/plumeArea) : 0;
     if(projected+contact<.0001)continue;
     near.push({b,projected,contact});sumR+=projected;sumC+=contact;
    }

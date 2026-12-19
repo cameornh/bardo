@@ -1,6 +1,7 @@
 // Short rigid stock and free cord. Only the cord's own links constrain
 // length. The contents of a winding are discovered by contact each step.
 import {Vector3,Quaternion,Euler} from 'three';
+import {StrandContacts} from '../../experiments/construction/strand-contact.js';
 import {XpbdRod} from '../../xpbd-rod.js';
 import {orientation} from './held-pose.js';
 
@@ -14,8 +15,8 @@ const rotate=(b,change)=>{
 
 function makeBody(st){
  const {g,tile}=st,shaft=g.shaft;
- const axis=v().fromArray(shaft.axis),q=orientation(st),o=new Vector3(g.x,g.baseH,g.z);
- const local=v(),points=[];
+ const axis=shaft?v().fromArray(shaft.axis):v(),q=orientation(st),o=new Vector3(g.x,g.baseH,g.z);
+ const local=v(),points=[],logs=[];
  let total=0;
  for(const {idx,vals:e} of st.origEllipsoids){
   const row=tile.ellipsoids[idx];
@@ -25,26 +26,35 @@ function makeBody(st){
   const w=Math.hypot(e.ax,e.ay,e.az)*Math.hypot(e.bx,e.by,e.bz)*r;
   local.addScaledVector(p,w);total+=w;
   const d=new Vector3(e.ax,e.ay,e.az).multiplyScalar(.63);
+  if(st.wood&&r>.002){
+   const extent=new Vector3(e.ax,e.ay,e.az),length=extent.length();
+   d.copy(extent);
+   logs.push({offset:p.clone().sub(extent),axis:extent.normalize(),length:length*2,r,base:v(),dir:v()});
+  }
   points.push({p:p.clone().add(d),r},{p:p.sub(d),r});
  }
  local.divideScalar(total||1);
  for(const a of points)a.p.sub(local);
  const pos=pivot(st).add(tmp.copy(local).applyQuaternion(q));
  return {st,pos,q,local,axis,points,prev:pos.clone(),before:q.clone(),base:v(),dir:v(),
-  radius:shaft.r*(tile.ellipsoids[g.indices[0]].remaining??1),length:shaft.length,
+  logs,radius:shaft?shaft.r*(tile.ellipsoids[g.indices[0]].remaining??1):0,length:shaft?.length??0,
   inertia:1/(.086*g.r*g.r),vel:new Vector3(st.vx,st.vy,st.vz),omega:v(),mass:g.mass};
 }
 
 function frame(b){
  b.base.copy(b.local).negate().applyQuaternion(b.q).add(b.pos);
  b.dir.copy(b.axis).applyQuaternion(b.q);
+ for(const log of b.logs){
+  log.base.copy(log.offset).applyQuaternion(b.q).add(b.base);
+  log.dir.copy(log.axis).applyQuaternion(b.q);
+ }
 }
 
 function begin(b,dt,gravity,fraction){
  const {st,pos,q}=b;
  b.prev.copy(pos);b.before.copy(q);
- b.w=st.held?0:1/b.mass;
- if(st.held){
+ b.w=st.held||st.embedded||st.locked?0:1/b.mass;
+ if(!b.w){
   q.slerp(b.targetQ,fraction);
   pos.lerp(b.target,fraction);
  }else{
@@ -95,16 +105,39 @@ function contact(a,b,p,n,gap,mu){
 
 const hit=v(),rel=v(),point=v();
 function against(a,b,p,r,mu){
- if(!b.radius)return;
- const d=rel.subVectors(p,b.base).dot(b.dir);
- const limit=b.radius+r;
- if(d< -limit||d>b.length+limit)return;
- normal.copy(rel).addScaledVector(b.dir,-Math.min(b.length,Math.max(0,d)));
+ if(b.logs.length){
+  for(const log of b.logs)onSpine(a,b,p,r,mu,log,log.r);
+ }else if(b.radius)onSpine(a,b,p,r,mu,b,b.radius);
+}
+function onSpine(a,b,p,r,mu,spine,radius){
+ const d=rel.subVectors(p,spine.base).dot(spine.dir);
+ const limit=radius+r;
+ if(d< -limit||d>spine.length+limit)return;
+ normal.copy(rel).addScaledVector(spine.dir,-Math.min(spine.length,Math.max(0,d)));
  const l2=normal.lengthSq();
  if(l2>=limit*limit||l2<1e-16)return;
  const l=Math.sqrt(l2);
  normal.multiplyScalar(1/l);
  contact(a,b,hit.copy(p).addScaledVector(normal,-r),normal,l-limit,mu);
+}
+// Closest points of the two finite spines. Retain endpoint support
+// for nearly parallel cylinders, where the contact is a whole line.
+function logContact(a,b){
+ const reach=a.st.g.r+b.st.g.r+.1;
+ if(a.pos.distanceToSquared(b.pos)>reach*reach)return;
+ for(const s of a.logs)for(const t of b.logs){
+  const dot=s.dir.dot(t.dir),den=1-dot*dot;
+  if(den<.0001){
+   for(const u of [.04,.96])onSpine(a,b,point.copy(s.base).addScaledVector(s.dir,u*s.length),s.r,.64,t,t.r);
+   continue;
+  }
+  rel.subVectors(s.base,t.base);
+  const along=rel.dot(s.dir),across=rel.dot(t.dir);
+  let x=Math.max(0,Math.min(s.length,(dot*across-along)/den));
+  const y=Math.max(0,Math.min(t.length,across+dot*x));
+  x=Math.max(0,Math.min(s.length,dot*y-along));
+  onSpine(a,b,point.copy(s.base).addScaledVector(s.dir,x),s.r,.64,t,t.r);
+ }
 }
 function ground(b,floor){
  if(!b.w)return;
@@ -128,7 +161,7 @@ function finish(b,dt){
  b.vel.subVectors(pos,b.prev).divideScalar(dt).clampLength(0,12);
  delta.copy(q).multiply(delta2.copy(b.before).invert());
  b.omega.set(delta.x,delta.y,delta.z).multiplyScalar((delta.w<0?-2:2)/dt).clampLength(0,24);
- if(!st.held){
+ if(b.w){
   b.vel.multiplyScalar(Math.exp(-.68*dt));b.omega.multiplyScalar(Math.exp(-2.8*dt));
   frame(b);
   angles.setFromQuaternion(q,'YZX');
@@ -139,20 +172,23 @@ function finish(b,dt){
 }
 
 function makeCord(st){
- const {points,radius,splice}=st.g.cord;
- const rod=new XpbdRod({points,radius,lineDensity:270*Math.PI*radius**2,extensionLimit:.003,damping:4,friction:.95});
+ const {points,radius}=st.g.cord;
+ const rod=new XpbdRod({points,radius,lineDensity:270*Math.PI*radius**2,extensionLimit:.003,damping:4,friction:.80});
  // String limit of the rod. Free hinges and finite extension, no memory
  // of a helical rest shape after the contents have slipped out.
  rod.edges.forEach((e,i)=>{
   e.len/=1+(st.g.cord.strain??0);
   rod.tie(i,i+1,e.len,2e-8);
  });
- if(splice)rod.tie(0,points.length-1,0,1e-8);
- if(st.savedCord)st.savedCord.forEach((p,i)=>rod.p[i].fromArray(p));
+
+ if(st.savedCord?.length===rod.p.length)st.savedCord.forEach((p,i)=>rod.p[i].fromArray(p));
  // Precondition the high mass contrast between a long rigid shaft
  // and millimetre samples of the same length of string.
- const nodes=rod.p.map((pos,i)=>({pos,prev:rod.prev[i],w:Math.min(rod.w[i],1100)}));
- return {rod,nodes,radius,st};
+ for(let i=0;i<rod.w.length;i++)rod.w[i]=Math.min(rod.w[i],245);
+ const nodes=rod.p.map((pos,i)=>({pos,prev:rod.prev[i],w:rod.w[i]}));
+ const contact=new StrandContacts(rod);
+ const order=contact.boxes.map((box,index)=>({...box,index}));
+ return {rod,nodes,radius,st,contact,order};
 }
 
 export function pinchCord(item,p,r){
@@ -161,40 +197,65 @@ export function pinchCord(item,p,r){
  item.knuckles=[];
  for(const [i,{pos}] of c.nodes.entries()){
   if(![i-1,i].some(j=>j>=0&&j<st.g.indices.length&&!st.tile.ellipsoids[st.g.indices[j]].spent))continue;
-  const d=pos.distanceTo(p),hold={pos,offset:pos.clone().sub(p)};
+  const d=pos.distanceTo(p),hold={index:i,lambda:v(),target:v(),offset:pos.clone().sub(p),compliance:.000075};
   if(d<best){best=d;near=hold;}
   if(d<=r)item.knuckles.push(hold);
  }
- if(!item.knuckles.length&&near)item.knuckles.push(near);
+ if(r<=.03&&near)item.knuckles=[near];
+ else if(!item.knuckles.length&&near)item.knuckles.push(near);
  item.at=p.clone();item.next=p.clone();
  item.swing=null;
 }
 
 function solveCord(c,bodies,dt,floor,iteration){
  const {st,rod,nodes}=c;
- rod.solveTies(dt);
- if(!c.broken&&iteration%2===0)rod.limitExtension();
- for(const h of st.handles??[]){
+ if(iteration<5)for(const h of st.handles??[]){
   for(const k of h.knuckles){
    tmp.copy(k.offset);
    if(h.baseline)tmp.applyQuaternion(h.baseline);
    if(h.grip.rotation)tmp.applyQuaternion(h.grip.rotation);
-   k.pos.copy(tmp.add(h.at));
+   if(!iteration)k.lambda.setScalar(0);
+   k.target.copy(tmp.add(h.at));
+   // Keep the drive point inside a small trust region of the previous
+   // solved point so a fast drag cannot spear a tight crossing.
+   const prev=rod.prev[k.index];
+   k.target.sub(prev).clampLength(0,c.radius*.83).add(prev);
+   k.maxForce=Math.min(46,h.grip.forceLimit??46)/h.knuckles.length;
+   rod.solveGrab(dt,k);
   }
  }
+ rod.solveTies(dt);
+ // Leave the last sweeps for tension and collision only. Projecting
+ // length after contact can silently invert a tight over/under crossing.
+ if(!c.broken){rod.limitExtension();if(iteration>=5)rod.limitExtension();}
  for(let i=0;i<nodes.length;i++){
   const node=nodes[i],p=node.pos,radius=node.radius;
   if(!radius)continue;
   for(const b of bodies)against(node,b,p,radius,rod.friction);
   const gap=p.y-radius-floor(p.x,p.z);
   if(gap<0)contact(node,null,p,Y,gap,.68);
-  // Nonadjacent turns and the return strand cannot pass through one another.
-  for(let j=i-2;j>=0;j--){
-   if(i===nodes.length-1&&!j&&st.g.cord.splice)continue;
-   const other=nodes[j],d2=p.distanceToSquared(other.pos);
-   if(!other.radius||d2>=(radius+other.radius)**2||d2<1e-16)continue;
-   normal.subVectors(p,other.pos).normalize();
-   contact(node,other,p,normal,Math.sqrt(d2)-radius-other.radius,.58);
+ }
+ // Sweep finite segments, including the gaps between the particles.
+ // Insertion sort follows the previous order for slowly moving loops.
+ const boxes=c.order;
+ for(let i=0;i<boxes.length;i++){
+  const box=boxes[i],j=box.index,a=rod.p[j],b=rod.p[j+1],r=rod.edges[j].r;
+  box.min.copy(a).min(b).min(rod.prev[j]).min(rod.prev[j+1]).addScalar(-r);
+  box.max.copy(a).max(b).max(rod.prev[j]).max(rod.prev[j+1]).addScalar(r);
+  let k=i;
+  while(k&&boxes[k-1].min.x>box.min.x){boxes[k]=boxes[k-1];k--;}
+  boxes[k]=box;
+ }
+ for(let i=0;i<boxes.length;i++){
+  const a=boxes[i],m=a.index;
+  if(!rod.edges[m].r)continue;
+  for(let j=i+1;j<boxes.length;j++){
+   const b=boxes[j],n=b.index;
+   if(b.min.x>a.max.x)break;
+   if(!rod.edges[n].r||a.max.y<b.min.y||b.max.y<a.min.y||a.max.z<b.min.z||b.max.z<a.min.z)continue;
+   const lo=Math.min(m,n),hi=Math.max(m,n);
+   if(rod.arc[hi]-rod.arc[lo+1]<=rod.edges[m].r+rod.edges[n].r)continue;
+   c.contact.pair(rod,hi,lo);
   }
  }
 }
@@ -218,6 +279,9 @@ export function drawCord(st){
  }
  if(!count)return;
  mean.divideScalar(count);
+ let reach=0;
+ for(const node of c.nodes)if(node.radius)reach=Math.max(reach,mean.distanceToSquared(node.pos));
+ g.r=Math.sqrt(reach)+c.radius;
  st.dx=mean.x-g.x;st.dy=mean.y-g.baseH;st.dz=mean.z-g.z;
  for(const k of g.sections){
   const e=tile.ellipsoids[k.lobes[Math.floor(k.lobes.length/2)]];
@@ -246,22 +310,35 @@ function bedSampler(land,sand){
 
 function stock(g){return !g.fixed&&(g.shaft||g.cord)&&g.mass>1e-6;}
 export function solveStock(props,dt,land,sand){
- const active=new Set();
+ const active=new Set(),movingWood=[];
+ for(const st of props.dynamicGroups.values())if(st.wood){
+  st.stockStep=false;
+  if(st.held||!st.sleeping)movingWood.push(st);
+ }
+ // A moved branch can wake a resting winding, in either direction.
+ for(const st of props.dynamicGroups.values())if(st.g.cord&&st.sleeping&&movingWood.length){
+  const p=pivot(st);
+  if(movingWood.some(o=>p.distanceTo(pivot(o))<=st.g.r+o.g.r+.04))active.add(st);
+ }
  for(const st of props.dynamicGroups.values())if(stock(st.g)&&(!st.sleeping||st.held))active.add(st);
- if(!active.size||!(dt>0))return false;
+ if(!active.size||!(dt>0)){
+  for(const st of movingWood)st.bodyState=null;
+  return false;
+ }
  // Wake neighbouring stock by spacing, regardless of origin or species.
  const nearby=[];
  for(const [key,tile] of props.tiles)for(const g of tile.groups){
-  if(stock(g)&&!active.has(g.manual))nearby.push({key,tile,g});
+  if((stock(g)||g.timber)&&!active.has(g.manual))nearby.push({key,tile,g});
  }
  for(const st of active){
   const p=pivot(st);
   for(const {key,tile,g} of nearby){
-   if(active.has(g.manual))continue;
+   if(active.has(g.manual)||g.timber&&!st.g.cord||st.wood&&!g.cord)continue;
    if(Math.hypot(p.x-g.x-(g.manual?.dx??0),p.z-g.z-(g.manual?.dz??0))>g.r+st.g.r)continue;
    active.add(props._activateGroup(key,tile,g));
   }
  }
+ for(const st of movingWood)if(!active.has(st))st.bodyState=null;
  const bodies=[],cords=[],floor=bedSampler(land,sand);
  for(const st of active){
   st.sleeping=false;
@@ -273,6 +350,7 @@ export function solveStock(props,dt,land,sand){
    };
    for(let i=0;i<c.nodes.length;i++){
     const node=c.nodes[i];
+    if(i<c.rod.edges.length)c.rod.edges[i].r=size(i);
     node.radius=Math.max(size(i),size(i-1));
     if(!node.radius){
      c.rod.w[i]=node.w=0;
@@ -281,18 +359,24 @@ export function solveStock(props,dt,land,sand){
    }
    if(st.g.sections.some(k=>k.spent)){
     c.broken=true;
-    c.rod.ties=c.rod.ties.filter(t=>t.b===t.a+1?size(t.a):size(0)&&size(c.nodes.length-2));
+    c.rod.ties=c.rod.ties.filter(t=>size(t.a));
    }
    cords.push(c);continue;
   }
-  const radius=st.g.shaft.r*(st.tile.ellipsoids[st.g.indices[0]].remaining??1);
+  const radius=(st.g.shaft?.r??0)*(st.tile.ellipsoids[st.g.indices[0]].remaining??1);
+  if(st.wood)st.stockStep=true;
   if(!st.bodyState||st.bodyState.radius!==radius||Math.abs(st.bodyState.mass-st.g.mass)>.015*st.bodyState.mass){
    const old=st.bodyState;
    st.bodyState=makeBody(st);
    if(old)st.bodyState.omega.copy(old.omega);
   }
   const b=st.bodyState;
-  if(st.held){
+  if(st.wood&&!st.held){
+   b.q.copy(orientation(st));
+   b.pos.copy(pivot(st)).add(tmp.copy(b.local).applyQuaternion(b.q));
+   b.vel.set(st.vx,st.vy,st.vz);
+  }
+  if(st.held||st.embedded||st.locked){
    b.targetQ=orientation(st);b.target=pivot(st).add(tmp.copy(b.local).applyQuaternion(b.targetQ));
   }
   bodies.push(b);
@@ -303,13 +387,19 @@ export function solveStock(props,dt,land,sand){
  for(let step=steps;step>0;step--){
   for(const b of bodies)begin(b,h,gravity,1/step);
   for(const c of cords){
-   for(const hand of c.st.handles??[])hand.at.lerp(hand.next,1/step);
+   for(const hand of c.st.handles??[]){
+    // Bound the distance a pin can sweep in one substep. Tight cinches
+    // can lag behind a fast mouse while tension spreads along the cord.
+    hand.at.add(tmp.subVectors(hand.next,hand.at).multiplyScalar(1/step).clampLength(0,c.radius*.88));
+   }
    c.rod.begin(h,gravity);
   }
-  for(let k=0;k<6;k++){
+  for(let k=0;k<(cords.length?7:6);k++){
    for(const b of bodies){
     if(!b.w)continue;
-    for(const other of bodies)if(other!==b&&b.radius){
+    for(const other of bodies)if(other!==b&&b.logs.length&&other.logs.length){
+     logContact(b,other);
+    }else if(other!==b&&b.radius){
      against(b,other,b.base,b.radius,.78);
      against(b,other,point.copy(b.base).addScaledVector(b.dir,b.length),b.radius,.78);
     }
@@ -319,7 +409,6 @@ export function solveStock(props,dt,land,sand){
   }
   for(const b of bodies)finish(b,h);
   for(const c of cords){
-   if(!c.broken)c.rod.limitExtension();
    c.rod.finish(h);
   }
  }

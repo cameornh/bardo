@@ -39,7 +39,7 @@ export function attachPoint(item,grip,point,radius){
  (st.handles??=new Set()).add(item);
  latch(item,point);
  if(st.g.wrackSector&&st.g.indices.length)pinch(st,item,point,radius);
- if(st.handles.size===2){
+ if(st.handles.size===2&&!st.g.cord){
   const [a,b]=st.handles;
   if(a.swing?.offset.lengthSq())latch(a,actual(a));
   const rest=b.local.clone().sub(a.local);

@@ -1,6 +1,7 @@
 import {CoastalFaunaSim,resolveEffectiveLand} from './coastal-fauna.js';
 import {alertNeighbors} from './island-shore/handling-memory.js';
 import {StimulusField} from './coastal-ai.js';
+import {bindReef} from './island-shore/reef-feeding.js';
 import {CoastalEcologySim} from './coastal-ecology.js';
 import {linkDuneFamilies} from './coastal-dunes.js';
 import {linkSeabirds} from './coastal-seabirds.js';
@@ -50,6 +51,7 @@ export function advanceDecisionTick({sim,eco},habitat,input){
   const dt=input.dt;
   const {land,sea,physics}=habitat.apply(input,sim,eco);
   if(input.disturbances)applyDisturbances({sim,eco},input.disturbances);
+  bindReef(eco,land);
   eco.setCanopyState(input.canopy);
   eco.advanceRealSeconds(dt,input.climate,input.wind,input.weather);
   sim.stimuli.setPlayer(input.player,dt,input.aim);

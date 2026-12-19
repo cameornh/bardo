@@ -122,7 +122,7 @@ export function installCoastalMaterials(library,live=false) {
   // Imagined resinous protein axis. A low-soot vapour and a blue
   // trace emitter use the same spectral and thermal paths as other fuels.
   const axis={...baseHerb,density:840,porosity:.24,roughness:.67,moisture:.24,
-   ignitionTemperature:515,fuelEnergy:2.55e7,burnRate:.006,smokeYield:.001,
+   thermalConductivity:.55,ignitionTemperature:515,fuelEnergy:2.55e7,burnRate:.006,smokeYield:.001,
    flameEmitter:'blue',flameStrength:.86};
   defs.push(['crown-coral','Salmon crown coral','#f96253',axis]);
  }

@@ -71,9 +71,10 @@ export function wear(tile,g,k,fuel,charFuel){
 // Partition the existing geometry at a consumed joint. Item indices stay
 // stable so the thermal history follows the falling pieces. The same cut
 // replays on the unposed tile before the movement journal is restored.
-export function splitStock(tile,{group,joint},props,key){
+export function splitStock(tile,{group,joint,cut=false},props,key){
  const g=tile.groups[group],st=g.manual;
- const children=g.sections.filter(k=>k.parent===joint);
+ const children=g.sections.filter(k=>cut?k.id===joint:k.parent===joint);
+ let detached;
  for(const root of children){
   const ids=new Set([root.id]);
   for(const k of g.sections)if(ids.has(k.parent))ids.add(k.id);
@@ -87,20 +88,29 @@ export function splitStock(tile,{group,joint},props,key){
   const mass=sections.reduce((s,k)=>s+k.mass*(k.fuel??1),0);
   g.mass=Math.max(0,g.mass-mass);
   const i=root.lobes[0],e=tile.ellipsoids[i],o=st?.origEllipsoids.find(a=>a.idx===i).vals??e;
-  const axis=new Vector3(o.ax,o.ay,o.az),length=axis.length()*1.26;
+  const start=root.origin?new Vector3(...root.origin):new Vector3(o.cx-.63*o.ax,o.cy-.63*o.ay,o.cz-.63*o.az);
+  const axis=new Vector3(o.ax,o.ay,o.az),length=2*start.distanceTo(new Vector3(o.cx,o.cy,o.cz));
   const shaft={axis:axis.normalize().toArray(),length,r:Math.hypot(o.nx,o.ny,o.nz)/(e.remaining||1)};
-  const coral={...g.coral,sections,attached:false,shed:true};
-  const child={id:tile.groups.length,x:o.cx-.63*o.ax,z:o.cz-.63*o.az,baseH:o.cy-.63*o.ay,
-   r:g.r,mass,fixed:false,indices,itemIndices,sections,shaft,coral};
+  const coral={...g.coral,sections,attached:false,shed:g.coral.shed||!cut};
+  const child={id:tile.groups.length,x:start.x,z:start.z,baseH:start.y,
+   r:0,mass,fixed:false,indices,itemIndices,sections,shaft,coral};
   tile.groups.push(child);
-  for(const j of indices)tile.ellipsoids[j].anchor=child;
+  for(const j of indices){
+   const row=tile.ellipsoids[j];
+   row.anchor=child;
+   const p=st?.origEllipsoids.find(a=>a.idx===j).vals??row;
+   child.r=Math.max(child.r,Math.hypot(p.cx-start.x,p.cy-start.y,p.cz-start.z)+row.boundR);
+   if(!row.polyp)row.benthic=null;
+  }
+  detached=child;
   for(const j of itemIndices)tile.items[j].anchor=child;
   if(!props)continue;
   const part=props._activateGroup(key,tile,child);
   for(const k of ['pitch','roll','yaw','vx','vy','vz'])part[k]=st[k];
-  part.dx=e.cx-.63*e.ax-child.x;
-  part.dy=e.cy-.63*e.ay-child.baseH;
-  part.dz=e.cz-.63*e.az-child.z;
+  const t=.5*length/Math.hypot(o.ax,o.ay,o.az);
+  part.dx=e.cx-t*e.ax-child.x;
+  part.dy=e.cy-t*e.ay-child.baseH;
+  part.dz=e.cz-t*e.az-child.z;
   part.origEllipsoids=st.origEllipsoids.filter(a=>indices.includes(a.idx));
   part.origItems=st.origItems.filter(a=>itemIndices.includes(a.idx));
   st.origEllipsoids=st.origEllipsoids.filter(a=>!indices.includes(a.idx));
@@ -111,8 +121,9 @@ export function splitStock(tile,{group,joint},props,key){
  if(children.length&&props){
   props._savePose(st);
   const edits=props.cuts.get(key)??[];
-  edits.push({burnThrough:{group,joint}});props.cuts.set(key,edits);
+  edits.push({stockCut:{group,joint,cut}});props.cuts.set(key,edits);
  }
+ return detached;
 }
 
 export function finishStock(sim,s,dt){

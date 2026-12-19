@@ -1350,6 +1350,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
       floor:p=>{
        let floor=-Infinity;
        for(const {st,offset,swing} of garden?.props?.hand??[]){
+        if(st.g.cord)continue;
         const wash=physics.shore&&st.swashHeld;
         const bed=st.wood||swing?.dt?garden.props.woodFloor(st,p,offset,physics):
          physics.matter.groundHeight(physics,p.x+offset.x+(wash?.dx??0),p.z+offset.z+(wash?.dz??0))

@@ -1,3 +1,4 @@
+import {filterCoral} from './island-shore/reef-feeding.js';
 import {bedPools,bedFluxes,feedBenthos} from './coastal-bed-stocks.js';
 import {scourMeadow,regrowMeadow,supportedCanopy} from './coastal-meadow.js';
 import {advanceHabitat} from './coastal-food.js';
@@ -115,7 +116,8 @@ export function advancePlankton(eco,h,f,washedOut,biodeposits=0){
    Math.max(0,n-growth-leaf-coat),Math.max(0,p-settling-grazing),
    Math.max(0,s-tissue-decay-removed-browse),Math.max(0,film-slough),Math.max(0,grass-shed)):null;
   const recycled=.68*decay+.55*turnover+.35*loss+.64*uptake+.3*(bacterialGrazing+capture+browse+sift);
-  const demand=.42*recycled+.07*grazing+.12*ingestion+.026*h*grass+(bed?.use??0);
+  const meal=eco.sketchWildlife?filterCoral(eco,key,row,h,share,z-loss,temp*aerobic):0;
+  const demand=.094*meal+.42*recycled+.07*grazing+.12*ingestion+.026*h*grass+(bed?.use??0);
   const respiration=Math.min(o,demand);
   const produced=.38*(growth+leaf+coat)+(bed?.gain??0);
   const oxygen=produced+air*(f.doSaturation-row[oxygenIndex]);

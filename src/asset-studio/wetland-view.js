@@ -1,3 +1,4 @@
+import {bindReef} from './island-shore/reef-feeding.js';
 import {CoastalStars} from './coastal-stars.js';
 import {UpperSky} from './upper-sky.js';
 import {coastalGroundAxis,sampleSandPchip,PATCH_SUBDIVISIONS} from './coastal-ground-contact.js';
@@ -638,7 +639,7 @@ export class WetlandView{
  }
 
  configure(land,library){
-  this.land=land;this.uniforms.survey.value.set(land.x,land.z);
+  this.land=land;bindReef(this.ecology,land);this.uniforms.survey.value.set(land.x,land.z);
   this.uniforms.barrierRunup.value=land.barrierRunup??0;
   this.uniforms.coastProfile.value.fromArray(land.coastProfile??[0,0,0,0]);
   const climate=library.world.climate??land.climate;

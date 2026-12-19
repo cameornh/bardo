@@ -1,7 +1,8 @@
 import {Vector3} from 'three';
-import {attachPoint,opposed,fibreToughness} from './held-pose.js';
+import {noteColony} from './reef-feeding.js';
+import {attachPoint,detachPoint,opposed,fibreToughness} from './held-pose.js';
 import {pinchCord} from './stock-contact.js';
-import {admitStock} from './stock-heat.js';
+import {admitStock,splitStock,nearestFuel} from './stock-heat.js';
 import {tether,drapeWrack} from './wrack-drape.js';
 import {bindBedload} from '../shore-bedload.js';
 
@@ -237,6 +238,54 @@ export function releaseLinks(props){
  props.links=null;
 }
 
+// Follow load from the pinch toward the anchor. A wider grasp braces
+// everything inside it. A second grip supplies the reaction on loose stock.
+function breakCrown(props,item,sim,carrier,pull,peer){
+ const {st,grip,radius}=item,{tile,g}=st,sections=g.sections;
+ const byId=new Map(sections.map(k=>[k.id,k]));
+ const held=sections.find(k=>k.index===item.section);
+ if(!held||!(pull>0))return false;
+ const peerPath=new Set();
+ for(let p=peer&&sections.find(k=>k.index===peer.section);p;p=byId.get(p.parent))peerPath.add(p);
+ let root=held;
+ const local=item.local.clone().add(new Vector3(g.x,g.baseH,g.z));
+ // Test the base of each short contiguous span in material coordinates.
+ while(root.parent>=0&&!peerPath.has(byId.get(root.parent))&&
+  local.distanceTo(new Vector3(...root.origin))<radius)root=byId.get(root.parent);
+ // The second hand may be lower on the same branch. Split on the
+ // distal side and transfer the correct grip regardless of grab order.
+ if(peerPath.has(root)){
+  if(peer.section===item.section||!peer.grip.carrier)return false;
+  return breakCrown(props,peer,sim,peer.grip.carrier,pull,item);
+ }
+ const e=tile.ellipsoids[root.lobes[0]];
+ const depth=Math.hypot(e.nx,e.ny,e.nz),width=Math.hypot(e.bx,e.by,e.bz);
+ const lever=Math.max(depth,local.distanceTo(new Vector3(...root.origin)));
+ // Approximate elliptical section modulus about the weaker axis.
+ const failure=1.65e6*Math.PI*.25*width*depth*depth;
+ if(pull*lever<failure)return false;
+ const key=st.key.split(':')[0];
+ const piece=root.parent<0?g:splitStock(tile,{group:g.id,joint:root.id,cut:true},props,key);
+ if(!piece)return false;
+ if(piece!==g){
+  detachPoint(item);
+  st.held=!!st.handles.size;st.locked=st.held&&g.fixed;st.sleeping=g.fixed;
+  if(g.fixed)noteColony(props,g);
+  grip.mass=Math.max(.001,grip.mass-g.mass);
+ }else{
+  noteColony(props,g,[]);
+  g.fixed=g.coral.attached=false;
+  detachPoint(item);
+ }
+ const part=item.st=piece.manual;
+ part.locked=part.sleeping=false;part.held=true;
+ attachPoint(item,grip,carrier.position,radius);
+ props._savePose(part);
+ admitStock(sim,key,tile,piece);
+ props.signature=undefined;
+ return true;
+}
+
 export function strandGrip(props,sim,point,radius,sizeOf){
  const grip=sim?.sphereGrip;
  if(!grip?.bounded||!props.hand.length)return;
@@ -246,8 +295,10 @@ export function strandGrip(props,sim,point,radius,sizeOf){
   const {st}=item;
   attachPoint(item,grip,point,radius);
   if(st.g.cord)pinchCord(item,point,radius);
-  if(st.g.coral?.attached){
-   st.locked=true;wood=true;
+  if(st.g.coral){
+   item.section=nearestFuel(st.tile,st.g,point);
+   st.locked=st.g.coral.attached;
+   wood=true;
   }else if(st.wood){
    if(st.span){wood=true;continue;}
    item.pin=woodAnchor(st,sim,point,radius);
@@ -270,19 +321,22 @@ export function strandGrip(props,sim,point,radius,sizeOf){
   delta.copy(c.position).sub(start);
   for(const item of props.hand??[]){
    const {st,pin}=item;
-   if(st.g.coral?.attached){
-    const arm=Math.max(.045,start.distanceTo(new Vector3(st.g.x,st.g.baseH,st.g.z)));
-    const pull=Math.min(grip.forceLimit,grip.target.distanceTo(c.position)*155*st.g.mass);
-    if(pull*arm<1.35){locked=true;continue;}
-    st.locked=false;st.g.fixed=false;st.g.coral.attached=false;
-    for(const row of st.origEllipsoids){
-     row.vals.benthic=null;
-     st.tile.ellipsoids[row.idx].benthic=null;
+   if(st.g.coral){
+    const rooted=st.g.coral.attached;
+    const span=st.span;
+    if(span){
+     // Resolve a two-handed pull once. Both claims must stay on the
+     // right pieces if a parent is pulled away from a held tip.
+     if(span.b===item){
+      const extra=grip.target.distanceTo(span.a.grip.target)-span.length;
+      const pull=Math.min(grip.forceLimit,span.a.grip.forceLimit,extra*1580);
+      if(pull>0)breakCrown(props,item,sim,c,pull,span.a);
+     }
+     if(item.st.g.fixed)locked=true;
+    }else if(rooted){
+     const pull=Math.min(grip.forceLimit,grip.target.distanceTo(c.position)*155*st.g.mass);
+     if(!breakCrown(props,item,sim,c,pull,null))locked=true;
     }
-    props._savePose(st);
-    const key=st.key.split(':')[0];
-    admitStock(sim,key,st.tile,st.g);
-    props.signature=undefined;
     continue;
    }
    if(!st.wood&&!isWrack(st.g))continue;
