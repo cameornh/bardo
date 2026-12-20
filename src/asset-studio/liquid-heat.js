@@ -5,6 +5,7 @@ import {wrackSize} from './coastal-props.js';
 import {nearbyFuel} from './lightning-heat.js';
 import {activeMass,conditionLiquid,surfaceState,phaseState,heat} from './material-reactions.js';
 import {localPressure,waterSaturationK} from './boiling.js';
+import {patchLoads} from './particle-heat.js';
 import {woodFuel,finishFibres} from './island-shore/fibre-heat.js';
 import {admitStock,nearestFuel,linkStock,finishStock} from './island-shore/stock-heat.js';
 import {VesselPressure} from './vessel-pressure.js';
@@ -132,7 +133,7 @@ export class LiquidHeat{
   if(!parent)return;
   const other={...parent,key:'litter/'+key+'/'+index,wrack:parent.wrack&&{...parent.wrack,index},stock:parent.stock&&{...parent.stock,index},
    treatment:child.treatment,position:parent.position.clone(),electrode:null};
-  for(const name of ['mass','area','bulkWater','water','sparkJ','imbibedJ']){
+  for(const name of ['mass','area','bulkWater','water',...patchLoads,'imbibedJ']){
    if(!parent[name])continue;
    other[name]=parent[name]*share;parent[name]*=1-share;
   }
@@ -283,7 +284,7 @@ export class LiquidHeat{
  }
  finish(sim,s,kg,dt){
   if(s.stock?.timber||s.wrack)finishFibres(sim,s);
-  else if(s.stock)finishStock(sim,s,dt);
+  else if(s.stock)finishStock(sim,s);
   if(s.treatment)setCoating(s,dt);
   if(s.treatment&&(s.wrack||s.stock)&&s.stock?.band==null){
    const {key,index}=s.wrack??s.stock,g=sim.shore?.props?.tiles.get(key)?.items[index]?.anchor;

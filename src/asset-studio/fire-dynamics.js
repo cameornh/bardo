@@ -5,11 +5,12 @@ import {activeMass,addWater,heat,surfaceState} from './material-reactions.js';
 import {nearbyFuel} from './lightning-heat.js';
 import {FirePlume,flameProfile} from './fire-plume.js';
 import {flameSpectrum} from './fire-spectrum.js';
+import {hotSkin,advanceSkin,disperse} from './particle-heat.js';
 import {Firebrands} from './firebrands.js';
 
 const fraction=x=>clamp(x,0,1);
 const capacity=192;
-const initial=()=>({releasedJ:0,airJ:0,solidJ:0,escapedJ:0,transportJ:0,burnedKg:0,oxygenKg:0,smokeKg:0,ventedKg:0});
+const initial=()=>({releasedJ:0,pyrolysisJ:0,airJ:0,solidJ:0,escapedJ:0,transportJ:0,burnedKg:0,oxygenKg:0,smokeKg:0,ventedKg:0});
 
 // Surface flux into the decomposition front of a charring porous fuel.
 // Resistance of the residual char is in series with the hot surface film.
@@ -45,16 +46,26 @@ export class FireDynamics{
    if(cold.fuel<1)this.exhausted.set(cold.key,[cold.fuel,cold.charFuel??0]);
    sites.delete(cold.key);
   }
-  const mass=this.world.liquids?(p.stock??p.wrack)?.mass:undefined;
+  const kg=p.mass??p.stock?.mass??p.wrack?.mass;
+  const mass=kg>0?kg:undefined;
   // Thin strands only occupy part of their footprint.
-  const surface=p.stock?.area??Math.PI*p.r*p.r;
+  const surface=p.area??p.stock?.area??Math.PI*p.r*p.r;
   const thickness=p.stock?.area ? .005 : .008;
-  const area=mass?Math.min(surface,mass/(thickness*p.material.density)):surface;
+  const area=p.area??(mass?Math.min(surface,mass/(thickness*p.material.density)):surface);
   const s=surfaceState(p.material,p.key,p.position,area,mass);
+  // The coarse surface defaults should never add material to a shaving.
+  if(mass&&mass<s.mass){
+   s.water*=mass/s.mass;s.bulkWater*=mass/s.mass;s.mass=mass;
+  }
+  if(area>0)s.area=area;
   s.radius=p.r;s.offset=p.offset;s.saltExposure=p.saltExposure;
+  // A dormant fuel bed has many thin surfaces inside its 8 mm inventory.
+  // For resolved pieces use the volume to exposed area ratio instead.
+  const resolved=p.stock?.area||p.area||mass&&!p.wrack;
+  s.skinDepth=p.skinDepth??(resolved?undefined:.00015);
   if(p.stock){
    s.stock=p.stock;s.fuel=p.stock.fuel;s.charFuel=p.stock.charFuel;
-   if(p.stock.shed)s.water=.026*s.mass;
+   if(p.stock.moisture!=null)s.water=p.stock.moisture*s.mass;
   }
   if(p.wrack){
    s.wrack=p.wrack;
@@ -87,58 +98,50 @@ export class FireDynamics{
   }
   this.flux.length=0;this.sound.length=0;
  }
+ quench(s){disperse(s);}
  react(s,c,dt,wind,airK){
   s.spectrum=null;
   s.flameW=s.glowW=s.smokeRate=0;
   const m=s.material;
   if(!(s.fuel>0&&m.burnRate>0)){
-   if(s.sparkJ){heat(s,s.sparkJ);s.sparkJ=0;}
+   if(s.sparkJ)disperse(s);
    return;
   }
   const mass=activeMass(s),wet=(s.water+s.bulkWater)/mass;
-  // A hot speck can light a few fibres without heating the whole plant.
-  // Thermally active mass grows only from retained combustion heat. Fuel,
-  // oxygen and smoke still use the parent site's finite inventories.
-  let front=0;
-  if(s.sparkJ){
-   const loss=s.sparkJ*(-Math.expm1(-dt*(.85+.12*wind)));
-   s.sparkJ-=loss;heat(s,loss);
-   const cost=m.heatCapacity*Math.max(1,m.ignitionTemperature+50-s.t)+wet*2.26e6;
-   // Require enough heat after cooling to kindle at least 5 μg of fibre.
-   if(s.t>m.ignitionTemperature||wet>=.17||s.sparkJ<cost*5e-9){
-    heat(s,s.sparkJ);s.sparkJ=0;
-   }else{
-    front=Math.min(s.sparkJ/cost,mass*s.fuel);
-   }
-  }
-  if(!front&&s.t<=Math.min(420,m.ignitionTemperature-100))return;
-  const dry=1/(1+26*wet)**2;
+  const front=s.sparkJ?hotSkin(s,c):null;
+  const temperature=front?.t??s.t;
+  if(!front&&temperature<=Math.min(420,m.ignitionTemperature-100))return;
+  const dry=1/(1+26*(front?s.bulkWater/mass:wet))**2;
   const available=Math.max(0,AIR_OXYGEN-c.oxygenUsed),o2=available/AIR_OXYGEN;
   const t=this.totals,energy=m.fuelEnergy;
   // Char and unconverted solid are fractions of the *same* inventory.
   // A porous solid leaves a reactive char skeleton. Liquids and wax do not.
   const porous=m.phase==='solid'&&m.porosity>.1;
   const coal=Math.min(s.fuel,s.charFuel??0)*mass;
-  const activation=front?1:fraction((s.t-m.ignitionTemperature+42)/90);
-  const area=s.stock?.activeArea??s.area;
+  const activation=fraction((temperature-m.ignitionTemperature+42)/90);
+  const area=front?.area??s.stock?.activeArea??s.area;
   if(!(area>0))return;
   const limit=.014+.009*fraction(m.burnRate/.08);
   // The bulk site has one temperature. Resolve a driving temperature
   // drop to the cooler interior, approximated at its initial temperature.
-  const resistance=.005+.0015/Math.max(.001,m.thermalConductivity);
-  const incident=(s.t-m.initialTemperature)/resistance;
-  const surface=porous&&!front?Math.min(limit,frontFlux(m,incident,coal/area)):limit;
+  const resistance=.005+Math.min(.0015,front?.d??Infinity)/Math.max(.001,m.thermalConductivity);
+  const incident=(temperature-m.initialTemperature)/resistance;
+  const surface=porous?Math.min(limit,frontFlux(m,incident,coal/area)):limit;
   const rate=Math.min(mass*m.burnRate,area*surface);
-  const pyrolysis=front?Math.min(rate,front*4.5*(1-(wet/.17)**4)):rate*activation*dry;
-  const decomposed=Math.max(0,Math.min(s.fuel*mass-coal,pyrolysis*dt));
+  const pyrolysis=rate*activation*dry;
+  const accessible=front?Math.min(front.kg,s.sparkJ/160000):mass;
+  const decomposed=Math.max(0,Math.min(s.fuel*mass-coal,accessible,pyrolysis*dt));
   const residue=porous?decomposed*(.12+.10*fraction(m.porosity)):0;
   const gas=decomposed-residue;
-  const mixing=fraction((o2-.46)/.35)*(front?1:fraction((s.t-m.ignitionTemperature+14)/45));
+  const mixing=fraction((o2-.46)/.35)*fraction((temperature-m.ignitionTemperature+14)/45);
   const flaming=Math.min(gas*mixing,available*OXYGEN_ENERGY/energy);
-  const oxidation=fraction((s.t-405)/135)*fraction(o2/.55)*dry;
+  const oxidation=fraction((temperature-405)/135)*fraction(o2/.55)*dry;
   const glowing=Math.min(coal,Math.max(0,available*OXYGEN_ENERGY/energy-flaming),
    dt*area*.0029*oxidation*(.78+.11*Math.sqrt(wind))*fraction(coal/(.012*mass)));
-  if(!decomposed&&!glowing)return;
+  if(!decomposed&&!glowing){
+   if(front)advanceSkin(s,front,c,dt,wind,airK,0);
+   return;
+  }
   const burned=flaming+glowing,vented=gas-flaming;
   if(glowing)this.plume.ash.shed(s,glowing,flameProfile(flaming*energy/dt,area));
   const smoke=Math.min(burned,m.smokeYield*(flaming*(1+1.6*(1-mixing))+glowing*2.3));
@@ -158,15 +161,19 @@ export class FireDynamics{
   t.releasedJ+=q;
   // Fraction retained by hot solids, radiated and carried in the plume.
   // Converting unburned material to vapour withdraws sensible heat too.
-  const retained=(flaming*.095+glowing*.27)*energy;
+  const outgoing=(flaming*.32+glowing*.19)*energy;
+  const returned=(front?.returnView??0)*outgoing;
+  const retained=(flaming*.095+glowing*.27)*energy+returned;
+  const availableHeat=front?s.sparkJ:Math.max(0,(s.t-355)*mass*m.heatCapacity);
+  const spent=Math.min(decomposed*160000,availableHeat);
+  t.pyrolysisJ+=spent;
   if(front){
-   const evaporated=Math.min(s.water,wet*decomposed,retained/2.26e6);
-   s.water-=evaporated;c.water+=evaporated;
-   s.sparkJ=Math.max(0,s.sparkJ+retained-evaporated*2.26e6-decomposed*160000);
-  }else heat(s,retained-Math.min(decomposed*160000,Math.max(0,(s.t-355)*mass*m.heatCapacity)));
+   s.dryKg=Math.max(0,s.dryKg-decomposed);
+   advanceSkin(s,front,c,dt,wind,airK,retained-spent);
+  }else heat(s,retained-spent);
   t.solidJ+=retained;
   if(q>0){
-   const radiant=(flaming*.32+glowing*.19)*energy;
+   const radiant=outgoing-returned;
    this.flux.push({site:s,c,radiant,plume:q-radiant-retained});
   }
  }

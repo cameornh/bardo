@@ -2861,7 +2861,7 @@ export class CoastalPropsView {
  _savePose(st){
   this.settledEdits.set(st.key,{dx:st.dx,dy:st.dy,dz:st.dz,pitch:st.pitch,roll:st.roll,yaw:st.yaw,
    onSand:st.onSand,embedded:st.embedded,depositOrigin:st.depositOrigin,depositAtRelease:st.depositAtRelease,parcel:st.parcel,
-   ...(st.g.sections?{fuel:Object.fromEntries(st.g.sections.map(k=>[k.id,[k.fuel??1,k.charFuel??0]]))}:{}),
+   ...(st.g.sections?{fuel:Object.fromEntries(st.g.sections.map(k=>[k.id,[k.fuel??1,k.charFuel??0,k.shed,k.moisture]]))}:{}),
    ...(st.g.rings?{rings:savedRings(st.tile,st.g)}:st.g.dryMass!=null?{fibres:[st.g.fuel,st.g.charFuel]}:{}),
    ...(st.restingOn?.length?{supportedByBody:true}:{}),
    ...(st.line?{cord:st.line.rod.p.map(p=>p.toArray()),severed:st.g.cord.cuts?.slice()}:{}),

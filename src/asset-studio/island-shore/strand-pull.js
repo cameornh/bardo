@@ -3,7 +3,7 @@ import {Vector3} from 'three';
 import {noteColony} from './reef-feeding.js';
 import {weakestSection} from './timber-load.js';
 import {fixedReaction,gripReaction,finishReaction,releaseReaction,integratePoint,reaction} from './grip-reaction.js';
-import {assess,composite,ellipse} from './residual-section.js';
+import {assess,composite,ellipse,soundFraction} from './residual-section.js';
 import {attachPoint,detachPoint,orientation} from './held-pose.js';
 import {pinchCord} from './stock-contact.js';
 import {admitStock,splitStock,nearestFuel} from './stock-heat.js';
@@ -367,13 +367,15 @@ function breakCrown(props,item,sim,peer){
  const o=new Vector3(...root.origin).sub(new Vector3(g.x,g.baseH,g.z)).applyQuaternion(orientation(st))
   .add(new Vector3(g.x+st.dx,g.baseH+st.dy,g.z+st.dz));
  const b=new Vector3(e.bx,e.by,e.bz),n=new Vector3(e.nx,e.ny,e.nz);
- const face=composite([ellipse(o,b,n,material)],axis(e).normalize());
+ const key=st.key.split(':')[0];
+ const site=sim.materialWorld?.lightning?.sites.get('stock/'+key+'/'+root.index);
+ const section=ellipse(o,b,n,material,1,()=>soundFraction(material,site??root,root.fuel??1));
+ const face=composite([section],axis(e).normalize());
  if(!face)return false;
  const moment=item.reaction.p.clone().sub(o).cross(item.reaction.f);
  const result=assess(face,item.reaction.f,moment);
  sim.onSectionLoad?.(st,face,item.reaction.f,moment,result);
  if(!(result.ratio>1))return false;
- const key=st.key.split(':')[0];
  const piece=root.parent<0?g:splitStock(tile,{group:g.id,joint:root.id,cut:true},props,key);
  if(!piece)return false;
  if(piece!==g){

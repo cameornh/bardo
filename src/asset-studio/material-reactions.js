@@ -1,4 +1,5 @@
 import {AIR_CAPACITY,clamp,ROOM,saturation} from './material-air.js';
+import {bondFraction} from './thermal-strength.js';
 import {boilingPoint,waterSaturationK} from './boiling.js';
 
 const WATER_LATENT=2.26e6;
@@ -91,7 +92,7 @@ export function react(s,air,cell,dt,windSpeed,fire){
  s.burning=0;
  if(fire&&(s.submerged||s.immersed)){
   s.spectrum=null;s.flameW=s.glowW=s.smokeRate=0;
-  if(s.sparkJ){heat(s,s.sparkJ);s.sparkJ=0;}
+  if(s.sparkJ)fire.quench(s);
  }
  // A submerged surface exchanges with the contacting liquid through the graph.
  if(s.pocket)s.pocket.evaporate(s,dt);
@@ -164,7 +165,7 @@ export function react(s,air,cell,dt,windSpeed,fire){
  const wetFinish=1-Math.exp(-surfaceWater(s)/(s.area*.12));
  s.finish=clamp(.92*char+.28*wetFinish,0,.96);
  s.scale=clamp(1+m.expansion*(s.t-m.initialTemperature),.86,1.18);
- s.strength=clamp((1-.97*s.melt)*(1-s.lost)*(m.fuelEnergy>0?.06+.94*s.fuel:1),.002,1);
+ s.strength=fire&&m.fuelEnergy>0?bondFraction(m,s):clamp((1-.97*s.melt)*(1-s.lost)*(m.fuelEnergy>0?.06+.94*s.fuel:1),.002,1);
  return vaporized;
 }
 export function exchangePair(a,b,area,dt){

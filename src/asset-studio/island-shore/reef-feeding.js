@@ -50,7 +50,7 @@ export function noteColony(props,g,remaining=g.sections){
  props.view.garden?.fauna?.sim.beforeWorldEdit?.('coral disturbance');
  const c=g.coral.colony,key=sector(c.x,c.z);
  trackHabitat(eco,'plankton',key);
- eco.reefEdits[c.id]={key,removed:c.mouths-remaining.filter(k=>k.mouth&&!k.spent).length,
+ eco.reefEdits[c.id]={key,removed:c.mouths-remaining.filter(k=>k.mouth&&!k.spent&&!k.shed).length,
   closedUntil:g.manual?.held&&remaining.length?Infinity:eco.ecoHours+.08*Math.max(0,g.coral.retract??0)};
 }
 

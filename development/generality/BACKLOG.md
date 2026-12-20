@@ -14,11 +14,10 @@ A species can have a characteristic diet, gait, anatomy or learned response. A m
 
 ## Resume here
 
-**5 of the 14 original findings remain open.** [Items 1–8 and 11 are resolved](#evidence-of-progress). Next, take item 9. Compare the same spark energy delivered to dry wood, damp wood and shavings. Track the mass reached by heat before ignition and the strength left after charring.
+**4 of the 14 original findings remain open.** [Items 1–9 and 11 are resolved](#evidence-of-progress). Next, take item 10. Clear a gel deposit and measure recovery with and without a producer. Compare continuous simulation with unloading and revisiting the same site.
 
 ## Priority 2 · Matter, energy and transport
 
-9. **Heat and sparks.** [Mineral sparks](../../src/asset-studio/island-shore/rock-sparks.js) include a list of fine fuels. [Stock heat](../../src/asset-studio/island-shore/stock-heat.js) tracks a simplified drying and shedding state. Derive local heated mass from thermal penetration, exposed surface, particle residence and water. Let mechanical bonds weaken as tissue dries and chars. Compare one dry twig, its shavings, wet shavings, a new fibre with the same measured properties and oxygen starvation. Preserve the finite spark energy ledger.
 10. **Growth, stranding and recovery.** [Gel deposits](../../src/asset-studio/island-shore/gels.js) sample source ids and probabilities at generation. Distinguish equilibrium world initialization from ongoing synthesis. Model supply from producers, transport, decomposition and loss with a stock balance. Clear a tile and follow recovery with and without producers. Compare first load to a long-running undisturbed control. Never create a renewable source by unloading a tile.
 
 ## Priority 3 · Anatomy, perception and behaviour
@@ -28,6 +27,8 @@ A species can have a characteristic diet, gait, anatomy or learned response. A m
 14. **Presence versus interaction.** [Animal contact](../../src/asset-studio/island-shore/animal-contact.js) combines visibility, life state and species fallback in availability. Separate occupancy and actual occlusion from display fading. Derive reach and mass from the active individual and its anatomy. Test a hidden animal under movable cover, a transient swimmer and an unloaded population sampled back into an enclosure. Changing view or LOD alone must leave the outcome unchanged.
 
 ## Evidence of progress
+
+- **9 · Resolved.** [Particle heating and bond loss](../physics/SHORELINE.md#particle-heating-and-bond-loss) depend on contact time, exposed mass, water and the load-bearing section. In the [five-sample comparison](../../tests/studio-particle-heat.html), 6.5 mJ ignited dry shavings and an unfamiliar fibre with the same properties. The intact twig and wet control remained cold enough to avoid a flame. The oxygen-free sample charred. [Tests](../../tests/studio-particle-heat.test.js) account for contact work, heat, water, fuel and oxygen and isolate failure to the dried tip.
 
 - **8 · Resolved.** [Surface coatings](../physics/CONSTRUCTION-TESTS.md#surface-coatings) carry finite solids and solvent. Wet grip and cured shear strength depend on coverage and area. [Regression tests](../../tests/studio-coatings.test.js) check detachment, new chemistry, dilution, rinsing, pigment balance, 24 facets and 12 simultaneous contacts. [Interactive comparison](../../tests/studio-coatings.html).
 

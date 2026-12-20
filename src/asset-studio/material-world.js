@@ -1,3 +1,4 @@
+import {sharePatch} from './particle-heat.js';
 import {shareTreatment} from './surface-film.js';
 import {checkTimber} from './island-shore/timber-load.js';
 import {burnStem} from './island-shore/fibre-heat.js';
@@ -31,6 +32,7 @@ function splitSkin(oldSites,newSites){
   const total=targets.reduce((sum,s)=>sum+shares.get(s).weight,0);
   for(const s of targets){
    const a=shares.get(s),w=a.weight/total,left=activeMass(old)*w;
+   sharePatch(s,old,w);
    if(old.imbibedJ)s.imbibedJ=(s.imbibedJ??0)+w*old.imbibedJ;
    if(old.treatment)s.treatment=shareTreatment(s.treatment,old.treatment,w);
    if(old.charFuel)a.char=(a.char??0)+old.charFuel*left;

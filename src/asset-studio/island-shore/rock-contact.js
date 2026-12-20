@@ -14,6 +14,15 @@ const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 const center=s=>new Vector3(s.px,s.floor+s.lift+.5*s.thickness,s.pz);
 const velocity=s=>new Vector3(s.vx,s.vy,s.vz);
 const axis=(e,k)=>new Vector3(e[k+'x'],e[k+'y'],e[k+'z']);
+// Asperity work per unit area is stress times slip. Heat spreads about
+// two diffusion lengths during contact. The 1 mm run and conversion
+// of closing speed to grain slip are unresolved scales.
+export function flashFraction(m,speed){
+ if(!m)return 0;
+ const run=.001,capacity=m.density*m.heatCapacity;
+ const rise=.5*m.yieldStress*(1-m.porosity)*Math.sqrt(speed*run/(capacity*m.thermalConductivity));
+ return clamp((rise-900)/500,0,1);
+}
 const R=Math.sqrt(1.71); // Opaque covariance surface in coastal-props.
 export const SLOTS=64,STROKES=64;
 const tag=(key,g,i)=>key+':'+g.id+':'+(g.grain?.generation??0)+':'+i;
@@ -228,11 +237,14 @@ export class RockContacts{
    mark(s,n,b?.id??surface.key+':'+surface.id);
    mark(b,n.clone().negate(),s.id,surface);
   }
-  // Hard mineral contact can flash briefly. Suppress flashes in water,
-  // for limestone against limestone and for ordinary low-energy rolling.
   if(!strike&&(speed<.85||speed*load*inv<.07)||this.time<Math.max(s.nextFlash??0,b?.nextFlash??0)||
-    (s.stone==='coquina-rock'&&(!b||b.stone==='coquina-rock'))||
     sea.height(point.x,point.z)>=point.y-.006)return;
+  const palette=sim.materialWorld?.palette,slip=Math.hypot(speed,approach);
+  // Either surface can shed a hot fragment. Mechanical-only contact
+  // fixtures have no thermal library and use the full work allowance.
+  const hot=palette?Math.max(flashFraction(palette.get(s.stone),slip),
+   flashFraction(palette.get(b?.stone??surface?.materialId),slip)):1;
+  if(!hot)return;
   s.nextFlash=this.time+.075;
   if(b)b.nextFlash=s.nextFlash;
   const rand=()=>((this.seed=Math.imul(1664525,this.seed)+1013904223>>>0)/4294967296);
@@ -240,7 +252,7 @@ export class RockContacts{
    const v=tangent.clone().multiplyScalar((.23+rand()*.85)/Math.max(.1,speed));
    v.add(new Vector3(rand()-.5,rand()*.74,rand()-.5)).addScaledVector(n,-.21*rand());
    const p=point.clone();
-   this.sparks.eject(p,v,Math.min(.14,work*.015));
+   this.sparks.eject(p,v,Math.min(.14,work*.015*hot));
    if(this.flashes.length<48)this.flashes.push({time:this.time,p,v});
   }
  }

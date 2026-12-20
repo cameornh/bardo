@@ -16,6 +16,8 @@ Use the [slipped reed hitch](CONSTRUCTION-TESTS.md#coral-lamps) as a loaded cont
 
 ## Evidence
 
+- [Particle heating and bond loss](SHORELINE.md#particle-heating-and-bond-loss) · December 20. [Compare five samples](../../tests/studio-particle-heat.html) under a fixed heat pulse. [Tests](../../tests/studio-particle-heat.test.js) cover finite particle energy, thermal penetration, drying, oxygen starvation, splitting and local attachment failure. Treat the assumed fibre thickness, contact time and tissue stiffness as estimates when calibrating the fire model.
+
 - [Wind-shaped sand and ground contact](SHORELINE.md#wind-shaped-sand-and-ground-contact) · December 20. Fine sand now responds to wind and broken stems. [Regression tests](../../tests/studio-shore-history.test.js) conserve transport through wind reversal and shelter loss. The original site matched an uninterrupted control exactly with a second wet site 112 m away. A 20 m continuous field and 25 reordered patches agreed within 0.000002. [Travel and return](../../tests/studio-shore-history.html) also passed in WebGL 2. Measure prolonged high winds with widely scattered pools at 200% detail.
 
 - [Wet sand and skipping](SHORELINE.md#wet-sand-and-skipping) · December 18. Temporary film draw and recovery work under moving loads. Test persistent packing and drainage under repeated shear. A generated coquina cobble skipped twice over calm water. Measure real hand releases, rotational response and the pressure footprint in moving surf.

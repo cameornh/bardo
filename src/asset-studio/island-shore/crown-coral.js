@@ -115,6 +115,7 @@ function emitSkeleton(g,tree,base,side,h,random,segment,item,rows){
    const mass=length*width*thickness*840*1.38;
    patch={id:c.sections.length,parent,mass,area:Math.PI*(width+thickness)*length,
     lobes:[rows.length-1],origin:a.toArray()};
+   if(c.lamp)patch.moisture=.026; // The stranded cuttings start air-dry.
    parent=patch.id;c.sections.push(patch);
    e.boundR=length*.84+width+thickness;e.section=patch.id;
    g.mass+=mass;

@@ -227,3 +227,11 @@ These sources informed the chat request for general section failure and burn-rat
 - [Abaqus, contact cohesive behavior](https://abaqus.uclouvain.be/English/SIMACAEITNRefMap/simaitn-c-cohesivebehavior.htm) informs separation into normal and shear traction and the combined load criterion.
 - [Preparations of Poly(lactic acid) Dispersions in Water for Coating Applications](https://pmc.ncbi.nlm.nih.gov/articles/PMC8400580/) describes film formation during drying. The beach uses an illustrative set fraction and has no polymer particle solver.
 - [The effect of surface roughness on friction and film thickness in transition from EHL to mixed lubrication](https://www.sciencedirect.com/science/article/pii/S0301679X18303852) informs load sharing between covered and exposed contact. The coefficients for beach gel are estimates.
+
+### Particle heating and bond loss
+
+- [Virginia Tech, transient thermal resistance](https://html.me.vt.edu/content/dam/html_me_vt_edu/documents/W5.pdf#page=1) informs the square-root dependence of penetration depth on diffusivity and contact time in the [surface calculation](../../src/asset-studio/particle-heat.js).
+- [Cellulose spot fire ignition by hot metal particles](https://www.sciencedirect.com/science/article/pii/S1540748914000844) motivates varying particle size and temperature. The [contact test](../../tests/studio-particle-heat.test.js) uses illustrative mineral fragments and beach fuels.
+- [Effect of drought stress on bending stiffness in petioles of Caladium bicolor](https://pubmed.ncbi.nlm.nih.gov/24190949/) informs the contribution of water to support in soft tissue. The [attachment calculation](../../src/asset-studio/thermal-strength.js) estimates this contribution for the fictional coral.
+- [USDA Forest Products Laboratory, Wood Handbook, chapter 4](https://research.fs.usda.gov/treesearch/37428) distinguishes moisture in wood from free surface water. The [heated log comparison](SHORELINE.md#particle-heating-and-bond-loss) checks sensitivity to drying in stiff material.
+- [Penn State, traction and flash temperature](https://www.me.psu.edu/chang/me462/handouts/traction.pdf#page=9) informs the relation between sliding speed, material properties and brief contact heating in the [stone calculation](../../src/asset-studio/island-shore/rock-contact.js). Grain scale and energy partition are estimates.

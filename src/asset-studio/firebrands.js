@@ -1,6 +1,7 @@
 import {Vector3} from 'three';
 import {clamp,AIR_OXYGEN,OXYGEN_ENERGY} from './material-air.js';
 import {activeMass,heat} from './material-reactions.js';
+import {depositHeat} from './particle-heat.js';
 import {sourcePoint} from './combustion-plume.js';
 
 // Glowing cylindrical char fragments. SI units. Douglas-fir dimensions set
@@ -79,7 +80,8 @@ export class Firebrands{
   for(const b of this.list){
    b.age+=dt;b.prev[0]=b.x;b.prev[1]=b.y;b.prev[2]=b.z;
    const area=b.d*b.length;
-   if(!b.rest){
+   const resting=!!b.rest;
+   if(!resting){
     const lift=b.lift*Math.exp(-Math.max(0,b.y-b.y0)/Math.max(.1,b.height)-b.age*1.6);
     const rel=Math.hypot(wx-b.vx,lift-b.vy,wz-b.vz);
     const drag=-Math.expm1(-.6*area*rel*dt/b.kg);
@@ -112,8 +114,8 @@ export class Firebrands{
    // Limit the energy held by the glowing particle. Excess combustion
    // heat and the sensible heat of oxidized mass leave with the gas.
    const stored=Math.min(.28*release,Math.max(0,(1380-b.t)*b.kg*cp)+loss+contact);
-   const toTarget=contact+(target?.material?.fuelEnergy>0?.42*release:0);
-   if(toTarget){heat(target,toTarget,dt);stats.impactJ+=toTarget;}
+   const toTarget=contact+(target?.material?.phase==='solid'?.42*release:0);
+   if(toTarget){depositHeat(target,toTarget,area,dt,0,resting);stats.impactJ+=toTarget;}
    if(c){
     c.heat+=loss+release-stored-(toTarget-contact)+burn*cp*(b.t-ambient);
     c.oxygenUsed+=release/OXYGEN_ENERGY;c.smoke+=burn*.045;

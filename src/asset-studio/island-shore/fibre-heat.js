@@ -1,3 +1,4 @@
+import {sharePatch} from '../particle-heat.js';
 import {Vector3} from 'three';
 
 import {sectionLog,nearestRing,finishRing} from './timber-sections.js';
@@ -97,13 +98,14 @@ export function finishFibres(sim,s){
 export function fuelState(s){
  const {fuel,charFuel,water,bulkWater,h,t,melt,gas,strength,finish}=s;
  const state={fuel,charFuel,water,bulkWater,h,t,melt,gas,strength,finish};
+ sharePatch(state,s,1);
  if(s.treatment||s.imbibedJ)Object.assign(state,{mass:s.mass,lost:s.lost,area:s.area,imbibedJ:s.imbibedJ,
   treatment:s.treatment&&{...s.treatment}});
  return state;
 }
 export function stemScars(r){
  if(!r.field)return;
- const spent=r.field.sites.filter(s=>s.treatment||s.material.fuelEnergy>0&&s.fuel<1);
+ const spent=r.field.sites.filter(s=>s.sparkJ||s.treatment||s.material.fuelEnergy>0&&s.fuel<1);
  if(spent.length)return new Map(spent.map(s=>[s.key,fuelState(s)]));
 }
 

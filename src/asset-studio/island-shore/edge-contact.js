@@ -16,6 +16,7 @@ import {cutSolid} from './solid-cut.js';
 import {cutBlade} from './blade-cut.js';
 import {cutRod} from './cut-span.js';
 import {cutCord,drawCord} from './stock-contact.js';
+import {soundFraction} from '../thermal-strength.js';
 import {splitStock,spanExtent} from './stock-heat.js';
 
 const vec=(...p)=>new Vector3(...p);
@@ -24,7 +25,9 @@ const endpoint=(p,v,d)=>p.clone().addScaledVector(v,d);
 
 function hitSpan(sweeps,a,b,r,target,material,left){
  const hit=contactStroke(sweeps,a,b,r);
- if(!hit)return;
+ if(hit)return scoreSpan(hit,a,b,r,target,material,left);
+}
+function scoreSpan(hit,a,b,r,target,material,left){
  const grain=b.clone().sub(a).normalize();
  hit.u=hit.q.clone().sub(a).dot(grain);
  if(!scoreCut(hit,target,grain,r,material,left))return;
@@ -69,8 +72,14 @@ export function strikeProp(shore,sweeps,key,tile,g){
   }
   const index=rod?g.indices.indexOf(i):0;
   const strokes=rod?elementSweeps(sweeps,rod,[index,index+1],[a,b],rod.edges[index]):sweeps;
-  const result=hitSpan(strokes,a,b,r,e,material,
-   1-.85*(e.coal??k?.charFuel??g.charFuel??0)/Math.max(.001,e.left??k?.fuel??g.fuel??1));
+  const contact=contactStroke(strokes,a,b,r);
+  if(!contact)continue;
+  const sites=sim.materialWorld?.lightning?.sites;
+  const site=sites?.get(k?'stock/'+key+'/'+k.index:e.band!=null?
+   'wood/'+key+'/'+g.itemIndices[0]+'/'+e.band:'litter/'+key+'/'+g.itemIndices[0]);
+  const left=e.left??k?.fuel??g.fuel??1;
+  const strength=material?soundFraction(material,site??k??{fuel:left,charFuel:e.coal??g.charFuel},left):1;
+  const result=scoreSpan(contact,a,b,r,e,material,strength);
   if(!result)continue;
   const {hit,grain}=result,st=props._activateGroup(key,tile,g);
   if(g.cord){

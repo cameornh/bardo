@@ -1,5 +1,6 @@
 // Spatial discretisation lives on the wood, independent of render LOD.
 // Partition the real Gaussian strokes only when heat first reaches a log.
+import {sharePatch} from '../particle-heat.js';
 import {shareTreatment} from '../surface-film.js';
 import {Vector3} from 'three';
 const V=(...p)=>new Vector3(...p);
@@ -169,7 +170,10 @@ export function divideRings(sim,key,tile,parts){
    if(!b)continue;
    const share=b.stock.mass/old.stock.mass;
    const next={...old,...b,radius:b.r,mass:b.stock.mass,area:b.stock.area,
-    water:water*share,bulkWater:bulkWater*share,sparkJ:(old.sparkJ??0)*share};
+    water:water*share,bulkWater:bulkWater*share};
+   const patch={};
+   sharePatch(patch,old,share);
+   Object.assign(next,patch);
    if(old.treatment){
     next.mass=old.mass*share;
     next.treatment=shareTreatment(null,old.treatment,share);

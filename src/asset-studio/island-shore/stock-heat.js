@@ -1,3 +1,6 @@
+import {layerFails} from '../thermal-strength.js';
+import {noteColony} from './reef-feeding.js';
+import {patchLoads} from '../particle-heat.js';
 import {shortenRow} from './cut-span.js';
 import {Vector3} from 'three';
 
@@ -17,8 +20,10 @@ export function stockFuel(sim,key,tile,index){
  const p=tile.items[index],g=p.anchor,material=sim.materialWorld.palette.get(p.materialId);
  const position=new Vector3(p.x,p.y,p.z),ground=sim.matter.groundHeight(sim,p.x,p.z);
  const k=g.sections.find(k=>k.index===index);
+ // Lateral area of a strand with known gauge, including curved stock.
+ const area=k.area??(g.cord?.radius?2*k.mass/(material.density*g.cord.radius):undefined);
  return {key:'stock/'+key+'/'+index,position,material,r:p.r,offset:p.y-ground,
-  stock:{key,index,group:g.id,mass:k.mass,area:k.area,shed:g.coral?.shed,fuel:k.fuel??1,charFuel:k.charFuel??0}};
+  stock:{key,index,group:g.id,mass:k.mass,area,moisture:k.moisture,fuel:k.fuel??1,charFuel:k.charFuel??0}};
 }
 
 export function admitStock(sim,key,tile,g,chosen){
@@ -46,7 +51,9 @@ export function linkStock(s,tile,sites,link){
 // Remove cross-sectional material in proportion to consumed dry mass.
 // Apply to both the displayed and reference splats so picking, movement
 // and reloading all see the same surviving shell of fuel.
-export function wear(tile,g,k,fuel,charFuel){
+export function wear(tile,g,k,fuel,charFuel,shed=false,moisture){
+ if(moisture!=null)k.moisture=moisture;
+ if(shed)releaseLayer(tile,g,k);
  const was=k.fuel??1;
  g.mass=Math.max(0,g.mass+(fuel-was)*k.mass);
  k.fuel=fuel;k.charFuel=charFuel;
@@ -114,7 +121,7 @@ function divideSpan(tile,g,k,t,props,key){
  const old=sites?.get('stock/'+key+'/'+k.index);
  if(old){
   const next={...old,key:'stock/'+key+'/'+child.index,stock:{...old.stock,index:child.index}};
-  for(const field of ['water','bulkWater','mass','area','sparkJ'])if(old[field]!=null){
+  for(const field of ['water','bulkWater','mass','area',...patchLoads])if(old[field]!=null){
    next[field]=old[field]*(1-t);old[field]*=t;
   }
   for(const [site,part] of [[old,k],[next,child]]){
@@ -151,7 +158,7 @@ export function splitStock(tile,{group,joint,cut=false,fraction},props,key){
   const start=root.origin?new Vector3(...root.origin):new Vector3(o.cx-.63*o.ax,o.cy-.63*o.ay,o.cz-.63*o.az);
   const axis=new Vector3(o.ax,o.ay,o.az),length=2*start.distanceTo(new Vector3(o.cx,o.cy,o.cz));
   const shaft={axis:axis.normalize().toArray(),length,r:Math.hypot(o.nx,o.ny,o.nz)/(e.remaining||1)};
-  const coral={...g.coral,sections,attached:false,shed:g.coral.shed||!cut};
+  const coral={...g.coral,sections,attached:false,shed:g.coral.shed||!sections.some(k=>k.mouth&&!k.shed)};
   const child={id:tile.groups.length,x:start.x,z:start.z,baseH:start.y,
    r:0,mass,fixed:false,indices,itemIndices,sections,shaft,coral};
   tile.groups.push(child);
@@ -186,21 +193,29 @@ export function splitStock(tile,{group,joint,cut=false,fraction},props,key){
  return detached;
 }
 
-export function finishStock(sim,s,dt){
+function releaseLayer(tile,g,k){
+ if(k.shed)return;
+ k.shed=true;
+ for(const i of g.indices){
+  const e=tile.ellipsoids[i];
+  if(e.section===k.id&&e.polyp)e.severed=true;
+ }
+ if(g.coral)g.coral.shed=!g.sections.some(p=>p.mouth&&!p.shed);
+}
+
+export function finishStock(sim,s){
  const {key,index}=s.stock,props=sim.shore.props;
  const tile=props.tiles.get(key),g=tile?.items[index]?.anchor;
  if(!g?.sections)return;
  const group=s.stock.group=g.id;
  const c=g.coral,k=g.sections.find(k=>k.index===index);
- if(c&&!c.shed&&!s.submerged&&(s.water<.055*s.mass||s.t>355||s.burning)){
-  if(c.lastLoss!==sim.time){
-   c.lastLoss=sim.time;
-   c.loss=Math.min(1,(c.loss??0)+dt*(s.burning?1.5:.52));
-   c.shed=c.loss>=1;
-   props.signature=undefined;
-  }
+ if(k.mouth&&!k.shed&&!c?.shed&&layerFails(s.material,s)){
+  releaseLayer(tile,g,k);
+  if(!g.manual)props._activateGroup(key,tile,g).sleeping=true;
+  if(c?.attached)noteColony(props,g);
+  props.signature=undefined;
  }
- s.stock.shed=c?.shed;
+ k.moisture=s.water/s.mass;
  if(s.fuel<1&&wear(tile,g,k,s.fuel,s.charFuel)){
   props.signature=undefined;
   if(!g.manual)props._activateGroup(key,tile,g).sleeping=true;
@@ -208,10 +223,11 @@ export function finishStock(sim,s,dt){
   if(k.spent&&g.shaft)splitStock(tile,{group,joint:k.id},props,key);
  }
  const id=key+':'+group;
- if(!props.settledEdits.has(id)&&g.manual&&!c?.attached)props._savePose(g.manual);
+ if(!props.settledEdits.has(id)&&g.manual&&(!c?.attached||k.shed||s.fuel<1))props._savePose(g.manual);
  const edit=props.settledEdits.get(id);
  if(edit){
   if(c){edit.shed=c.shed;edit.loss=c.loss;}
-  if(s.fuel<1)(edit.fuel??=[])[k.id]=[k.fuel,k.charFuel];
+  const row=(edit.fuel??=[])[k.id]??=[];
+  row[0]=k.fuel??1;row[1]=k.charFuel??0;row[2]=k.shed;row[3]=k.moisture;
  }
 }

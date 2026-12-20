@@ -64,7 +64,7 @@ function loadsOnStock(sim,st,cells){
 function crossSection(cells,axis,point,material){
  const parts=[];
  for(const c of cells){
-  const {e,a,p,site}=c;
+  const {e,a,p,site,g}=c;
   if(e.spent)continue;
   const length=axis.dot(a);
   if(Math.abs(length)<1e-7)continue;
@@ -73,7 +73,7 @@ function crossSection(cells,axis,point,material){
   const project=d=>d.addScaledVector(a,-axis.dot(d)/length);
   const origin=p.clone().addScaledVector(a,t);
   parts.push(ellipse(origin,project(v(e,'b')),project(v(e,'n')),material,length/a.length(),
-   ()=>soundFraction(material,site??{fuel:e.left,charFuel:e.coal},e.left??1)));
+   ()=>soundFraction(material,site??{fuel:e.left??g.fuel,charFuel:e.coal??g.charFuel},e.left??g.fuel??1)));
  }
  return composite(parts,axis);
 }
@@ -89,7 +89,8 @@ export function weakestSection(sim,st,boundary){
  const cells=g.indices.map(i=>{
   const e=tile.ellipsoids[i];
   const a=v(e,'a'),mass=e.dryKg??a.length()*v(e,'b').length()*v(e,'n').length();
-  return {p:v(e,'c'),a,e,mass:mass*(e.left??1),site:sites?.get(ringKey(key,index,e.band))};
+  const site=sites?.get(e.band==null?'litter/'+key+'/'+index:ringKey(key,index,e.band));
+  return {p:v(e,'c'),a,e,g,mass:mass*(e.left??1),site};
  });
  if(!cells.length)return;
  if(!cells[0].e.dryKg){

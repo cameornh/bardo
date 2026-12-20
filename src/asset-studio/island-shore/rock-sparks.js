@@ -1,65 +1,74 @@
-// Contact sparks are short ballistic heat carriers. The visible pulse can
-// fade before the particle lands. Only a small, hot piece of the contact
-// work is available, and one landing can transfer that energy only once.
-import {activeMass} from '../material-reactions.js';
+// Mineral work leaves the contact once, as a ballistic heat carrier. The
+// visible pulse can fade before it lands. Resolve the first crossed surface
+// during descent, even if one step takes the particle into the bed.
+import {mineralContact} from '../particle-heat.js';
+import {activeMass,addWater} from '../material-reactions.js';
 
-const fine=new Set(['dune-culm','reed-husk','reed-blade','sea-oat-plume','broomsedge-straw',
- 'muhly-plume','bluestem-copper','glaucous-blade','pine-needle','seagrass-wrack','sargassum-wrack']);
 export class MineralSparks{
  constructor(){
   this.airborne=[];this.time=0;this.emittedJ=0;this.landedJ=0;
+  this.flightLossJ=0;this.reboundJ=0;this.quenchedJ=0;this.escapedJ=0;
  }
  eject(p,v,joules){
-  if(joules<=0||this.airborne.length>=64)return;
+  if(!(joules>0)||this.airborne.length>=64)return;
   this.emittedJ+=joules;
   this.airborne.push({p,v,joules,age:0});
  }
+ get airborneJ(){return this.airborne.reduce((sum,s)=>sum+s.joules,0);}
  advance(dt,sim,sea){
   this.time+=dt;
   if(!this.airborne.length)return;
   const world=sim.materialWorld,lightning=world?.lightning,fire=world?.fire;
-  if(!lightning||!fire){this.airborne.length=0;return;}
-  // A crown promoted to a physical body owns its own material sites.
-  // Build this short list once per airborne tick, never on idle frames.
-  const active=world.nodes.filter(s=>s.record&&s.radius&&fine.has(s.material.id));
+  if(!lightning||!fire){this.escapedJ+=this.airborneJ;this.airborne.length=0;return;}
+  // Active physical bodies already have their own material samples.
+  const active=world.nodes.filter(s=>s.record&&s.radius);
   let kept=0;
   for(const spark of this.airborne){
-   const {p,v,joules}=spark,t=spark.age+=dt;
+   const {p,v,joules,age}=spark,t=spark.age=Math.min(.40,age+dt);
    const x=p.x+t*v.x,z=p.z+t*v.z,y=p.y+t*(v.y-4.905*t);
-   if(t>.40||y<=sea.height(x,z))continue;
-   if(v.y>9.81*t||y>sim.matter.groundHeight(sim,x,z)+.65){
-    this.airborne[kept++]=spark;continue;
-   }
-   // One local search serves a shower and successive strokes. Avoid
-   // generating foliage or walking every beach tile for each particle.
-   if(sim.stand&&sim.sand?.landscape&&(!this.last||this.time-this.last.at>.65||
-     (x-this.last.x)**2+(z-this.last.z)**2>.32**2)){
+   const bed=sim.matter.groundHeight(sim,x,z),water=sea.height(x,z);
+   const rising=v.y>9.81*t;
+   if(!rising&&y<bed+.65&&sim.stand&&sim.sand?.landscape&&(!this.last||
+      this.time-this.last.at>.65||(x-this.last.x)**2+(z-this.last.z)**2>.32**2)){
     fire.discover(sim,x,z,.64);
     this.last={x,z,at:this.time};
    }
-   const bed=sim.matter.groundHeight(sim,x,z);
-   const prev=t-dt,from=p.y+prev*(v.y-4.905*prev);
-   let hit,top=-Infinity;
+   let hit,first=Infinity;
    const contact=s=>{
-    if(!fine.has(s.material.id)||s.fuel<=0||s.submerged||!s.radius)return;
+    if(!s.radius||s.submerged||s.immersed||s.material.fuelEnergy>0&&s.fuel<=0)return;
     const q=s.position,r=s.radius;
-    if((x-q.x)**2+(z-q.z)**2>r*r)return;
-    const surface=q.y+Math.min(.12,.44*r);
-    if(surface<bed||surface<top||y>surface||from<Math.max(bed-.003,q.y-r))return;
-    hit=s;top=surface;
+    const top=q.y+Math.min(.12,.44*r);
+    if(top<y)return;
+    const fall=v.y*v.y+19.62*(p.y-top);
+    // A spark already within a patch meets it at the apex.
+    const at=Math.max(age,(v.y+Math.sqrt(Math.max(0,fall)))/9.81);
+    if(at>t||at>=first)return;
+    const px=p.x+at*v.x,pz=p.z+at*v.z;
+    if((px-q.x)**2+(pz-q.z)**2>r*r)return;
+    const py=p.y+at*(v.y-4.905*at);
+    if(py<q.y-r||py<sim.matter.groundHeight(sim,px,pz)||py<=sea.height(px,pz))return;
+    hit=s;first=at;
    };
-   for(const s of lightning.sites.values())contact(s);
-   for(const s of active)contact(s);
+   if(!rising){
+    for(const s of lightning.sites.values())contact(s);
+    for(const s of active)contact(s);
+   }
    if(!hit){
-    if(y>bed)this.airborne[kept++]=spark;
+    if(y<=water&&water>=bed)this.quenchedJ+=joules;
+    else if(y<=bed||t>=.40)this.escapedJ+=joules;
+    else this.airborne[kept++]=spark;
     continue;
    }
+   // The weather reservoir supplies missing pore water, with a short
+   // retention time for rain intercepted by the exposed skin.
    const weather=lightning.weather;
-   const wet=Math.max((hit.water+hit.bulkWater)/activeMass(hit),.4*(weather?.fuelWetness??0));
-   if(wet>=.17||weather?.rainRateMmHr>.3||top<=sea.height(x,z))continue;
-   const delivered=joules*Math.exp(-3*t)*(1-(wet/.17)**3);
-   hit.sparkJ=(hit.sparkJ??0)+delivered;
-   this.landedJ+=delivered;
+   const wet=.4*(weather?.fuelWetness??0);
+   addWater(hit,Math.max(0,wet*activeMass(hit)-hit.water));
+   const speed=Math.hypot(v.x,v.z,v.y-9.81*first);
+   const {incident,transferred}=mineralContact(hit,joules,first,speed,(weather?.rainRateMmHr??0)/3600);
+   this.flightLossJ+=joules-incident;
+   this.reboundJ+=incident-transferred;
+   this.landedJ+=transferred;
   }
   this.airborne.length=kept;
  }

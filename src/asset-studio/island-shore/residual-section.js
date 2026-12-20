@@ -1,6 +1,7 @@
 // Local section coordinates are metres. Each patch contributes its actual
 // centroid and central second moments. Adjacent materials share axial strain
 // and curvature, not stress. Keep geometry separate from the live heat field.
+import {soundFraction} from '../thermal-strength.js';
 import {Vector3} from 'three';
 import {section,separationEnergy} from './section-mechanics.js';
 import {grainAxis} from './hull-section.js';
@@ -17,30 +18,7 @@ export function normalStrength(material,cosine){
  return material.tensileStrength/(1+(1/transverse-1)*unit(weak));
 }
 
-function retention(material,s,remaining){
- if(!s)return 1;
- const fuel=s.fuel??1;
- // Fuel includes char. A ring already shrank with mass loss, whereas a
- // collider still occupies its original volume. Never remove that area twice.
- const sound=unit((fuel-(s.charFuel??0))/Math.max(1e-12,remaining));
- const lost=(1-unit(s.lost??0))*(1-unit(s.melt??0));
- const combustible=material.fuelEnergy>0;
- const base=material.initialTemperature??293.15;
- const rise=combustible?Math.max(0,(s.t??base)-base)/Math.max(1,(material.ignitionTemperature??600)-base):0;
- // Smooth estimate for a bulk thermal sample. Strength halves at the
- // onset of pyrolysis. A resolved colder core has its own temperature.
- const thermal=1/(1+rise**4);
- const bound=unit((s.strength??1)/Math.max(1e-12,remaining));
- return Math.min(lost*(combustible?sound:1),bound)*thermal;
-}
-
-export function soundFraction(material,site,remaining=1){
- if(!site)return 1;
- const skin=retention(material,site,remaining);
- if(!site.core)return skin;
- const core=site.core;
- return (skin*site.mass+retention(material,core,1)*core.mass)/(core.mass+site.mass);
-}
+export {soundFraction};
 
 // The two material samples bound a linear field along a connected solid.
 // Never use heat from another, disconnected piece of the same material.
