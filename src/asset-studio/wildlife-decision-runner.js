@@ -41,7 +41,7 @@ export class DecisionRunner{
   // Replaced populations and subsequent restarts get a fresh snapshot.
   const preview=this.preview;this.preview=null;
   const primed=!!preview&&preview.root.sim===sim&&preview.root.eco===ecology;
-  this.sentBarriers=undefined;
+  this.sentBarriers=this.sentImpacts=undefined;
   this.graph=primed?preview.graph:new WildlifeState();
   const root=primed?preview.root:{sim,eco:ecology};
   this.root=root;this.view=view;this.physics=physics;this.streamKey=sim._lastStreamKey;
@@ -110,9 +110,12 @@ export class DecisionRunner{
   const ticks=this.pending.slice(this.flight).map(({input})=>{
    // The worker retains unchanged collision geometry. Keep every pending
    // reference for replay, which can start at any tick in this batch.
-   if(input.barriers===this.sentBarriers)return {...input,barriers:undefined};
+   const packet={...input};
+   if(input.barriers===this.sentBarriers)packet.barriers=undefined;
+   if(input.impacts===this.sentImpacts)packet.impacts=undefined;
    this.sentBarriers=input.barriers;
-   return input;
+   this.sentImpacts=input.impacts;
+   return packet;
   });
   this.worker.postMessage({epoch:this.epoch,ticks});
   if(!this.flight)this.watchdog();
@@ -154,8 +157,8 @@ export class DecisionRunner{
    input.dt=dt;input.heardThrough=this.receivedTicks;input.tick=this.receivedTicks+this.pending.length+1;
    // Seal mutable wave/terrain input at its physics tick, including queued ticks.
    if(this.disturbances)input.disturbances=this.disturbances;
-   const {barriers,...mutable}=input;
-   this.pending.push({input:{...structuredClone(mutable),barriers},sent:performance.now()});
+   const {barriers,impacts,...mutable}=input;
+   this.pending.push({input:{...structuredClone(mutable),barriers,impacts},sent:performance.now()});
    this.disturbances=null;
   }catch(e){this.reason=e.message;this.dispose();local();this.stats.localTicks++;return;}
   try{this.dispatch();}catch(e){this.reason=e.message;this.dispose();}

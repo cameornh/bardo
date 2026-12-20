@@ -383,12 +383,19 @@ export class DuneContacts{
       substrate=new Float32Array(3*heights.length);
       for(let i=0;i<=n;i++)for(let j=0;j<=n;j++){
        const k=3*(i*(n+1)+j),x=tx*L+i*L/n,z=tz*L+j*L/n,bedX=x+driftOffsetX(z);
-       substrate[k]=sand.landscape.height(x,z)+(sand.aeolian?.sample(x,z)??0);
+       substrate[k]=sand.landscape.height(x,z);
        substrate[k+1]=bedX%L;substrate[k+2]=(z+driftOffsetZ(bedX))%L;
       }
       this.substrates.set(key,substrate);
      }
-     for(let i=0;i<heights.length;i++)heights[i]=substrate[3*i]+sand.transportHeight(substrate[3*i+1],substrate[3*i+2]);
+     if(sand.aeolian&&substrate.fineVersion!==sand.aeolian.version){
+      substrate.fine??=new Float32Array(heights.length);
+      for(let i=0;i<=n;i++)for(let j=0;j<=n;j++)
+       substrate.fine[i*(n+1)+j]=sand.aeolian.sample(tx*L+i*L/n,tz*L+j*L/n);
+      substrate.fineVersion=sand.aeolian.version;
+     }
+     for(let i=0;i<heights.length;i++)
+      heights[i]=substrate[3*i]+(substrate.fine?.[i]??0)+sand.transportHeight(substrate[3*i+1],substrate[3*i+2]);
     }else heights=revision?base.slice():base;
     if(revision)sim.sandTerrain.addTileHeights(heights,tx,tz);
    }else{

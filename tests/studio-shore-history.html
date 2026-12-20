@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8"><title>Shell Island wind and swash</title>
+<style>
+ body{background:#18232c;color:white;font:14px system-ui}
+ #asset-studio{display:block!important;height:auto!important}
+ #asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+ #asset-studio .studio-viewport{width:min(1000px,98vw);height:min(580px,74vh)}
+ pre{white-space:pre-wrap}
+</style>
+<section id="panel">
+ <button id="start">Load beach</button>
+ <button id="wind" disabled>Reverse wind</button>
+ <button id="coast" disabled>Travel 80 m along shore</button>
+ <button id="back" disabled>Return to swash</button>
+ <pre></pre>
+</section>
+<script type="module">
+import {startStudioApp} from '../src/asset-studio/main.js';
+import {StudioView} from '../src/asset-studio/view.js';
+import {waterline} from '../src/asset-studio/island-shore/index.js';
+import {INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../src/asset-studio/coastal-climate.js';
+const panel=document.querySelector('#panel'),status=panel.querySelector('pre');
+const report=s=>status.textContent+=s+'\n';
+const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+const button=id=>panel.querySelector('#'+id);
+window.addEventListener('error',e=>report(e.error?.stack??e.message));
+window.addEventListener('unhandledrejection',e=>report(e.reason));
+button('start').onclick=async function(){
+ this.disabled=true;
+ const url=new URL(location.href);url.searchParams.set('test','wetland');url.searchParams.set('seed',2187);
+ history.replaceState(null,'',url);
+ const draw=StudioView.prototype.draw;
+ let view;
+ try{
+  StudioView.prototype.draw=function(){view=this;};
+  await startStudioApp();
+  while(!view)await frame();
+  document.body.prepend(panel);
+  if(!view.activePhysics)await document.getElementById('studio-play').onclick();
+  while(!view.activePhysics)await frame();
+  if(!view.studioClock.paused)document.getElementById('studio-full-pause').click();
+  const {garden,sea,camera,controls,sand,renderer,islandShore:shore,activePhysics:sim}=view;
+  renderer.debug.onShaderError=(gl,p,v,f)=>report([gl.getProgramInfoLog(p),gl.getShaderInfoLog(v),gl.getShaderInfoLog(f)].join(' ').slice(0,700));
+  report(shore.film.label);
+  const {x,y:z}=waterline(garden.land,0);
+  controls.enableDamping=false;
+  function pose(along,inland){
+   let low=-16,high=16;
+   const u=x+iz*along,v=z-ix*along;
+   for(let i=0;i<13;i++){
+    const c=(low+high)*.5;
+    if(sand.height(u+c*ix,v+c*iz)<sea.seaLevel)low=c;else high=c;
+   }
+   const a=u+ix*(high+inland),b=v+iz*(high+inland);
+   const height=sand.height(a,b);
+   camera.position.set(a+ix*1.65+iz,height+1.1,b+iz*1.65-ix);
+   controls.target.set(a,height,b);controls.update();camera.updateMatrixWorld();
+   return {x:a,z:b};
+  }
+  const visit=(along,inland=0)=>{
+   const p=pose(along,inland);
+   if(!inland)sea.ripple(p.x,p.z,.038,false,3);
+   for(let i=0;i<8;i++)sim.step();
+   view.applyPhysics(sim);draw.call(view);
+   const pages=[...shore.history.pages.values()];
+   report('Along shore '+along+' m · '+pages.filter(p=>p.active).length+' active patches · '+pages.length+' retained · wind revision '+sand.aeolian.version);
+  };
+  button('coast').onclick=()=>visit(80);
+  button('back').onclick=()=>visit(0);
+  button('wind').onclick=()=>{
+   const wind={speed:15,heading:sand.aeolian.climate.prevailingWindHeading+180};
+   for(let i=0;i<120;i++)sand.advance(1/12,wind,sim.groundMaterial);
+   visit(0,15);
+  };
+  for(const id of ['coast','back','wind'])button(id).disabled=false;
+  visit(0);
+ }catch(e){document.body.prepend(panel);report(e.stack);StudioView.prototype.draw=draw;}
+};
+</script>

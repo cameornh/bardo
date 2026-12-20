@@ -84,6 +84,7 @@ export function habitatInput(view,physics,wind){
  const barriers=fauna.sim.habitatTravel?bindBarriers(land,physics):null;
  const shelterEdits=fauna.sim.habitatTravel&&fauna.sim.sketchWildlife?activeShelterChanges(fauna.sim,props,land,st):undefined;
  return {barriers,shelterEdits,seed:land.seed,barrierRunup:land.barrierRunup,climate:land.climate,wind,weather:weather&&pick(weather,['mode','pressureHpa','rainIntensity','rainRateMmHr','cloudCover','stormDarkness','surfaceWetness','fogDensity','airTemperature','windSpeed']),
+  windBed:st?.base.aeolian?.history.state,impacts:st?.base.aeolian?.ripples,
   water,sand,perches,bodies,broken,edits,liveShore:!!physics.shore,aim:view.aimedGrab?.(),
   strandFragments:props?.strandFragments?.size?props.strandFragments:undefined,canopy:garden.reeds?.avgCanopyIntact??1,player:firstPerson?{x:camera.position.x,y:camera.position.y,z:camera.position.z}:null};
 }
@@ -111,6 +112,7 @@ export class WildlifeHabitat {
    Object.assign(base,{bed:sand.bed,version:sand.driftVersion,depositedBed:sand.depositedBed,landscape:land});
    if(this.formation)prepareAeolianBed(base,land,{formation:this.formation});
    else base.aeolian=null;
+   base.aeolian?.restore(input.windBed,input.impacts);
   }
   const w=input.water,sea=w&&(this.sea??=Object.create(WindSea.prototype));
   if(w){

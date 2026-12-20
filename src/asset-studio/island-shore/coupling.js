@@ -133,7 +133,9 @@ export class ShoreCoupling{
   if(active&&this.props?.stepDynamic?.(this.timer,this.land,sim.sandTerrain))
    this.props.signature=undefined;
   const st=sim.sandTerrain,version=st.version+','+st.base.version+','+(st.shoreBed?.version??0)+','+(st.base.landscape?.barrierRevision??0);
+  st.base.aeolian?.shelter(sim.stand);
   this.pools.advance(this.timer,version!==this.version);
+  this.advanceFilm?.();
   this.bedPores.advance(this.timer);
   if(this.stones){
    this.props?.syncJellyStrandings?.(this.land,st,this.stones);

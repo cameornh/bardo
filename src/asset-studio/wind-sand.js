@@ -53,7 +53,7 @@ export class WindSand{
  random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
  height(x,z){return this.driftHeight(x,z)+(this.landscape?.height(x,z)??0);}
  driftHeight(x,z,bed=this.bed){
-  const h=this.aeolian?.sample(x,z)??0;
+  const h=this.aeolian?.sample(x,z,1,1,bed===this.depositedBed)??0;
   return h+this.driftLayer(x,z,bed);
  }
  driftLayer(x,z,bed=this.bed){
@@ -95,6 +95,7 @@ export class WindSand{
   const rawExcess=Math.max(0,wind.speed-entrainment(effMaterial));
   const stabMult=Number.isFinite(this.landscape?.sandMobilityMultiplier)?Math.max(0.5,Math.min(1.6,this.landscape.sandMobilityMultiplier)):1.0;
   const excess=Math.min(70,rawExcess*stabMult*(1-0.82*rainWet));
+  if(this.aeolian?.advance(dt,wx,wz,excess))this.version++;
   this.clock+=dt;
   if(this.clock>=.08){if(excess||this.grains.length)this.transfer(wx,wz,excess,effMaterial,Math.min(.15,this.clock));this.clock%=.08;}
   this.credit=excess?Math.min(24,this.credit+dt*excess*11):0;

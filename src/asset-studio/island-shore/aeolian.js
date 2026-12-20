@@ -1,10 +1,7 @@
 import {SPECIES_BY_ID} from '../coastal-flora.js';
 import {REED_TILE,Wetland,waterSurfaceHeight,plantedCrowns} from '../wetland.js';
 import {entrainment} from '../wind-sand.js';
-
-// Initial mobile layer, in metres. Like the larger dune profile it records
-// the generating climate. A gust doesn't turn or erase yesterday's deposits.
-// The live wind bed, excavations and loose deposits are superposed on it.
+import {WindHistory,direction,responseSites,layerDepth,rippleStep} from './wind-history.js';
 const clamp=x=>Math.min(1,Math.max(0,x));
 const ramp=x=>clamp(x)**2*(3-2*clamp(x));
 export const STEP=.1875,COUNT=REED_TILE/STEP,PERIOD=256,GRAIN_STEP=.03125;
@@ -16,25 +13,12 @@ const index=(i,j)=>(i&K)+(j&K)*PERIOD;
 // downhill creep limits face steepness and lateral diffusion joins crests.
 // This is a representative fetch, not a resolved saltation trajectory.
 export function rippleBed(seed,steps=32){
- let h=new Float64Array(PERIOD**2),d=h.slice();
+ let h=new Float64Array(PERIOD**2);
  for(let i=0;i<h.length;i++){
   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
   h[i]=(seed/4294967296-.5)*.0008;
  }
- for(let tick=0;tick<steps;tick++){
-  d.fill(0);
-  for(let j=0;j<PERIOD;j++)for(let i=0;i<PERIOD;i++){
-   const a=index(i,j),b=index(i+1,j),c=index(i,j+1);
-   const slope=(h[b]-h[index(i-1,j)])/(2*GRAIN_STEP);
-   const splash=.00105*Math.tanh(21*slope);
-   const along=.12*(h[a]-h[b]),across=.17*(h[a]-h[c]);
-   // The uniform through-flux cancels on this periodic domain.
-   d[a]-=splash+along+across;
-   d[b]+=along;d[c]+=across;
-   d[index(i+2,j)]+=.56*splash;d[index(i+3,j)]+=.44*splash;
-  }
-  for(let i=0;i<h.length;i++)h[i]+=d[i];
- }
+ for(let tick=0;tick<steps;tick++)h=rippleStep(h,PERIOD,GRAIN_STEP,1,0);
  return h;
 }
 
@@ -45,6 +29,20 @@ export function supply(h,fringe){
  // Capillary retention of the generating substrate above its water table.
  const saturation=(1+(1.65*Math.max(0,h)/Math.max(.15,fringe))**3.2)**(-.6875);
  return ramp((.82-saturation)/.65);
+}
+
+// Most contact queries touch only a few nodes of an 18 m page. Resolve
+// those nodes once per wind revision. A rendered page uses the same sum,
+// including the float rounding at every contribution.
+function mixNode(page,i){
+ if(page.ready[i])return;
+ let h=0,m=0;
+ for(let k=0;k<page.terms.length;k++){
+  const t=page.terms[k];
+  h=Math.fround(h+t.relief[i]*t.f);
+  m=Math.fround(m+t.mobile[i]*t.f);
+ }
+ page.field.relief[i]=h;page.field.mobile[i]=m;page.ready[i]=1;
 }
 
 export class AeolianBed{
@@ -64,7 +62,34 @@ export class AeolianBed{
   this.wx=Math.cos(a);this.wz=Math.sin(a);
   this.strength=ramp((climate.prevailingWindSpeed-threshold)/3);
   this.pages=new Map();this.sources=new Map();
-  this.ripples=rippleBed(land.seed);
+  this.history=new WindHistory();
+  this.responses=new Map();this.profiles=new Map();
+  this.ripples=this.initialRipples=rippleBed(land.seed);
+  this.impact=(x,z)=>{
+   this.ripples=rippleStep(this.ripples,PERIOD,GRAIN_STEP,this.wx*x+this.wz*z,this.wx*z-this.wz*x);
+  };
+ }
+ get version(){return this.history.state.version;}
+ advance(dt,wx,wz,excess){
+  return this.history.advance(dt,wx,wz,excess,this.impact);
+ }
+ restore(state,ripples){
+  if(!state)return;
+  if(state.version<this.version)this.pages.clear();
+  this.history.state=state;
+  if(ripples)this.ripples=ripples;
+ }
+ // Breakage only changes future wind shelter. Record the surviving fraction
+ // of rooted stems, including complete uprooting before a plant is parked.
+ shelter(stand){
+  if(!stand?.active?.size)return;
+  for(const {site,records} of stand.active.values()){
+   let count=0,lost=0;
+   for(const r of records)if(r.part.joint?.parentId==='ground'){
+    count++;if(r.jointBroken)lost++;
+   }
+   if(lost)this.history.shelter(site,1-lost/count);
+  }
  }
  roots(i,j){
   const key=gridKey(i,j);
@@ -81,17 +106,81 @@ export class AeolianBed{
   if(this.sources.size>=180)this.sources.delete(this.sources.keys().next().value);
   this.sources.set(key,roots);return roots;
  }
- page(tx,tz){
-  const key=gridKey(tx,tz),saved=this.pages.get(key);
-  if(saved)return saved;
-  const field=this.solve(tx,tz);
-  if(this.pages.size>=384)this.pages.delete(this.pages.keys().next().value);
-  this.pages.set(key,field);return field;
+ page(tx,tz,original=false,at=-1,quad=false){
+  const key=gridKey(tx,tz),state=this.history.state;
+  let saved=this.pages.get(key);
+  if(!saved){
+   const initial=this.solve(tx,tz);
+   saved={initial,dry:this.profile(tx,tz).dry};
+   if(this.pages.size>=384)this.pages.delete(this.pages.keys().next().value);
+   this.pages.set(key,saved);
+  }
+  if(original||!state.version||!saved.dry)return saved.initial;
+  if(saved.version!==state.version){
+   // Release old references to response fields when a gust passes.
+   if(this.epoch!==state.version){
+    for(const p of this.pages.values())p.terms=null;
+    this.epoch=state.version;
+   }
+   saved.version=state.version;
+   saved.terms=this.combine(tx,tz,saved.initial,state);
+   // Reuse private samples. A complete page handed to a caller stays immutable.
+   if(!saved.ready){
+    saved.field={relief:new Float32Array(COUNT**2),mobile:new Float32Array(COUNT**2)};
+    saved.ready=new Uint8Array(COUNT**2);
+   }else saved.ready.fill(0);
+  }
+  if(saved.terms){
+   if(at<0){
+    for(let i=0;i<COUNT**2;i++)mixNode(saved,i);
+    saved.ready=saved.terms=null;
+   }else{
+    mixNode(saved,at);
+    if(quad){
+     mixNode(saved,at+1);mixNode(saved,at+COUNT);mixNode(saved,at+COUNT+1);
+    }
+   }
+  }
+  return saved.field;
  }
- solve(tx,tz){
-  const {wx,wz,habitat:land}=this;
+ combine(tx,tz,initial,state){
+  const {dose,weights}=state,terms=[];
+  const add=({relief,mobile},f)=>terms.push({relief,mobile,f});
+  add(initial,Math.exp(-dose));
+  const {settled,nearby}=responseSites(state,tx*REED_TILE,tz*REED_TILE,REED_TILE);
+  // A response is a fixed pair of export/import fields, never a clock.
+  // Dropping it only trades memory for the cost of another survey.
+  let identity=Array.from(settled.values(),r=>r.x+','+r.z+','+r.remaining).join('/');
+  let previous=null;
+  for(let s=0;s<=nearby.length;s++){
+   const change=nearby[s],end=change??state;
+   const p=previous?Math.exp(previous.dose-dose):0,q=Math.exp(end.dose-dose);
+   for(let k=0;k<weights.length;k++){
+    const f=end.weights[k]*q-(previous?previous.weights[k]*p:0);
+    if(f<1e-8)continue;
+    const key=gridKey(tx,tz)+':'+k+':'+identity;
+    let response=this.responses.get(key);
+    if(!response){
+     const [x,z]=direction(k);
+     response=this.solve(tx,tz,x,z,1,settled.size?settled:null);
+     if(this.responses.size>=384)this.responses.delete(this.responses.keys().next().value);
+     this.responses.set(key,response);
+    }
+    add(response,f);
+   }
+   if(change){
+    settled.set(change.x+','+change.z,change);
+    identity+='/'+change.x+','+change.z+','+change.remaining;
+    previous=change;
+   }
+  }
+  return terms;
+ }
+ profile(tx,tz){
+  const key=gridKey(tx,tz),saved=this.profiles.get(key);
+  if(saved)return saved;
+  const land=this.habitat;
   const x0=tx*REED_TILE,z0=tz*REED_TILE;
-  const {capillaryFringe}=land.hydrology;
   // Sample the smooth source terrain once per 75 cm. Aprons cover all
   // derivative and transport taps, including flux from adjacent pages.
   const stride=COUNT/4+5,h=new Float32Array(stride*stride);
@@ -102,11 +191,21 @@ export class AeolianBed{
    const v=land.height(x,z)-wt;
    h[i+j*stride]=v;high=Math.max(high,v);
   }
+  const profile={h,stride,dry:supply(high,land.hydrology.capillaryFringe)>0};
+  if(this.profiles.size>=384)this.profiles.delete(this.profiles.keys().next().value);
+  this.profiles.set(key,profile);
+  return profile;
+ }
+ solve(tx,tz,wx=this.wx,wz=this.wz,strength=this.strength,changed=null){
+  const {h,stride,dry}=this.profile(tx,tz),{capillaryFringe}=this.habitat.hydrology;
+  const x0=tx*REED_TILE,z0=tz*REED_TILE;
   const relief=new Float32Array(COUNT**2),mobile=relief.slice();
-  if(!supply(high,capillaryFringe)||!this.strength)return {relief,mobile};
+  if(!dry||!strength)return {relief,mobile};
   const pad=3,n=COUNT+2*pad,drag=new Float32Array(n*n),flux=drag.slice();
   for(let b=tz-1;b<=tz+1;b++)for(let a=tx-1;a<=tx+1;a++)for(const root of this.roots(a,b)){
-   const {width:r,obstruction:q}=root;
+   const r=root.width;
+   const q=root.obstruction*(changed?.get(root.x+','+root.z)?.remaining??1);
+   if(!q)continue;
    const u=(root.x-x0)/STEP+pad,v=(root.z-z0)/STEP+pad,reach=6*r/STEP;
    if(u+reach<0||v+reach<0||u-reach>=n||v-reach>=n)continue;
    for(let j=Math.max(0,Math.ceil(v-reach));j<=Math.min(n-1,v+reach);j++)
@@ -123,7 +222,7 @@ export class AeolianBed{
    const x=(i-pad)/4+2,z=(j-pad)/4+2,a=Math.floor(x),b=Math.floor(z);
    const at=k=>tap(h,a+b*stride+k,stride,x-a,z-b);
    const y=at(0),slope=(wx*(at(1)-at(-1))+wz*(at(stride)-at(-stride)))/(8*STEP);
-   const k=i+j*n,loose=this.strength*supply(y,capillaryFringe)/(1+2.6*drag[k]);
+   const k=i+j*n,loose=strength*supply(y,capillaryFringe)/(1+2.6*drag[k]);
    flux[k]=loose*(1+.63*Math.tanh(4*slope));
    if(i>=pad&&i<n-pad&&j>=pad&&j<n-pad)mobile[idx(i-pad,j-pad)]=loose;
   }
@@ -136,31 +235,31 @@ export class AeolianBed{
   for(let j=0;j<COUNT;j++)for(let i=0;i<COUNT;i++){
    const k=i+pad+(j+pad)*n;
    const incoming=tap(flux,k+offset,n,fx,fz);
-   relief[idx(i,j)]=.085*(incoming-flux[k]);
+   relief[idx(i,j)]=layerDepth*(incoming-flux[k]);
   }
   return {relief,mobile};
  }
- node(i,j){
+ node(i,j,original){
   const a=Math.floor(i/COUNT),b=Math.floor(j/COUNT);
-  const page=this.page(a,b);
-  return [page,idx(i-a*COUNT,j-b*COUNT)];
+  const k=idx(i-a*COUNT,j-b*COUNT);
+  return [this.page(a,b,original,k),k];
  }
- sample(x,z,weight=1,detail=1){
+ sample(x,z,weight=1,detail=1,original=false){
   const u=x/STEP,v=z/STEP,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
   const tx=Math.floor(i/COUNT),tz=Math.floor(j/COUNT);
   const p=i-tx*COUNT,q=j-tz*COUNT,k=idx(p,q);
   let bed,mobility;
   if(p===COUNT-1||q===COUNT-1){
-   const points=[this.node(i,j),this.node(i+1,j),this.node(i,j+1),this.node(i+1,j+1)];
+   const points=[this.node(i,j,original),this.node(i+1,j,original),this.node(i,j+1,original),this.node(i+1,j+1,original)];
    const read=f=>tap(points.map(([t,l])=>t[f][l]),0,2,a,b);
    bed=read('relief');mobility=read('mobile');
   }else{
-   const page=this.page(tx,tz);
+   const page=this.page(tx,tz,original,k,true);
    bed=tap(page.relief,k,COUNT,a,b);mobility=tap(page.mobile,k,COUNT,a,b);
   }
   if(!mobility||!detail)return weight*bed;
   const s=(this.wx*x+this.wz*z)/GRAIN_STEP,t=(this.wx*z-this.wz*x)/GRAIN_STEP;
-  const l=Math.floor(s),m=Math.floor(t),c=s-l,d=t-m,h=this.ripples;
+  const l=Math.floor(s),m=Math.floor(t),c=s-l,d=t-m,h=original?this.initialRipples:this.ripples;
   const ripple=(1-d)*((1-c)*h[index(l,m)]+c*h[index(l+1,m)])+d*((1-c)*h[index(l,m+1)]+c*h[index(l+1,m+1)]);
   return weight*bed+detail*mobility*ripple;
  }

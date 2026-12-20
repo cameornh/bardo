@@ -1,27 +1,13 @@
 import {MAX_CONTACTS} from './bed-pores.js';
 import {sampleBands} from './bands.js';
-import {EXTENT} from './swash.js';
+import {runupGLSL} from './film-grid.js';
 
 // Sampling is explicit on devices without OES_texture_float_linear. Fade
 // toward native sediment and whitewater before reaching the survey boundary.
 const shared=`
-uniform highp sampler2D runupField;
 uniform sampler2D shoreMinerals;
 uniform float shoreAmount;
-uniform vec2 runupCenter;
-
-vec4 runup(vec2 p){
- vec2 uv=(p-runupCenter)/${EXTENT}.;
- float edge=length(uv);
- if(edge>=.49)return vec4(0.);
- ivec2 size=textureSize(runupField,0);
- vec2 x=(uv+.5)*vec2(size)-.5;
- ivec2 i=ivec2(x);
- vec2 s=fract(x);
- vec4 a=mix(texelFetch(runupField,i,0),texelFetch(runupField,i+ivec2(1,0),0),s.x);
- vec4 b=mix(texelFetch(runupField,i+ivec2(0,1),0),texelFetch(runupField,i+ivec2(1),0),s.x);
- return mix(a,b,s.y)*(1.-smoothstep(.36,.49,edge));
-}
+${runupGLSL}
 `;
 const pores=`
  uniform int poreCount;

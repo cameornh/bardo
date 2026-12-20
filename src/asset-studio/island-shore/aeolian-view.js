@@ -27,16 +27,19 @@ export class AeolianView{
   const bed=sand?.aeolian;
   if(!bed)return;
   const a=Math.floor(eye.x/span)-1,b=Math.floor(eye.z/span)-1;
-  const full=this.bed!==bed||a!==this.a||b!==this.b;
+  const full=this.bed!==bed||this.fineVersion!==bed.version||a!==this.a||b!==this.b;
   const out=this.field.image.data;
   if(this.bed!==bed){
    this.bed=bed;this.version=undefined;
    this.heading.set(bed.wx,bed.wz);
+  }
+  if(this.ripples!==bed.ripples){
+   this.ripples=bed.ripples;
    for(let j=0;j<=PERIOD;j++)for(let i=0;i<=PERIOD;i++)
     out[4*(j*side+i)+2]=half(bed.ripples[(j%PERIOD)*PERIOD+i%PERIOD]);
   }
   if(full){
-   this.a=a;this.b=b;this.origin.set(a*span,b*span);
+   this.a=a;this.b=b;this.fineVersion=bed.version;this.origin.set(a*span,b*span);
    for(let j=0;j<3;j++)for(let i=0;i<3;i++){
     const page=bed.page(a+i,b+j);
     for(let y=0;y<COUNT;y++){
