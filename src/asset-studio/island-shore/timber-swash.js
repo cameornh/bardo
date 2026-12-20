@@ -1,4 +1,5 @@
-import {dissipated} from './contact-work.js';
+import {Vector3} from 'three';
+import {balance,impact} from './work-balance.js';
 import {gels} from './gels.js';
 import {key} from './pools.js';
 
@@ -150,12 +151,12 @@ export class TimberSwash{
     +ny*((st.held?log.sy/dt:st.vy)-s.vy)+lever*(st.spin??0);
    const k=inv+lever*lever*inertia;
    const jn=(1+(gels[s.gel]?.rebound??.1))*clamp(approach,0,12)/k;
-   if(s.faceted&&jn>0){
+   if(s.faceted){
     let contacts=this.impacts.get(s);
     if(!contacts)this.impacts.set(s,contacts=new Map());
     let pool=contacts.get(st);
-    if(!pool)contacts.set(st,pool={remaining:0});
-    pool.remaining+=dissipated(approach,jn,k);
+    if(!pool)contacts.set(st,pool=balance('swash',st,s,new Vector3(x-s.radius*nx,y-.5*s.thickness*ny,z-s.radius*nz)));
+    impact(pool,approach,jn,k);
    }
    if(b){
     s.px+=correction*nx*b;s.pz+=correction*nz*b;s.lift=Math.max(0,s.lift+correction*ny*by);

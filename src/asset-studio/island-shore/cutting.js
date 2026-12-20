@@ -7,6 +7,7 @@ const clamp=x=>Math.max(0,Math.min(x,1));
 const ridges=new WeakMap();
 export function spend(sweep,joules,point,allOrNothing=false){
  let used=Math.max(0,Math.min(sweep.work,sweep.budget?.left??Infinity,joules));
+ if(allOrNothing&&used<joules)return 0;
  if(sweep.pay&&used)used=sweep.pay(sweep,point,used,allOrNothing);
  if(!used)return 0;
  sweep.work-=used;

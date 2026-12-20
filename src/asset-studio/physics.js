@@ -1,3 +1,4 @@
+import {beforeRigidEdges,rigidContacts,resolveRigidEdges} from './island-shore/rigid-edge-work.js';
 import {seatDetachedStems} from './island-shore/plant-pull.js';
 import {RodRigidContacts} from './rod-rigid-contact.js';
 import {RodWorld} from '../xpbd-rod.js';
@@ -359,7 +360,14 @@ export class StudioPhysics {
   if(this.sand)this.sand.advance(dt,this.wind,this.groundMaterial);
   this.sandTerrain?.advance(dt,this.wind,this.soundContacts?.report);if(this.cuts.nodes.size)this.cuts.relax(dt);
   if(!this.flatFloor&&!this.sea||this.matter.beds.size&&[...this.matter.beds.values()].some(b=>!b.liquid))this.dunes.update(this);
-  if(this.matter.parts.size||this.matter.beds.size)this.matter.update(this,dt);this.world.step(this.soundContacts?.queue??this.reedContacts?.events,this.reedContacts?.hooks);this.soundContacts?.drain();this.bearing?.advance(this,dt);if(this.sea||this.pondSea)for(const record of this.bodies.values())waveImpact(this,record);releaseOverloaded(this,loads,dt,links);if(this.structures.length||this.sawnParts?.size)advanceFractures(this,dt);this.time+=dt;this.steps++;
+  if(this.matter.parts.size||this.matter.beds.size)this.matter.update(this,dt);
+  const edges=this.shore?.stones?.motion?.rocks&&beforeRigidEdges(this);
+  if(this.shore)this.shore.edgeBodies=edges?.records;
+  this.world.step(this.soundContacts?.queue??this.reedContacts?.events,this.reedContacts?.hooks);
+  const contacts=edges&&rigidContacts(this,edges);
+  this.soundContacts?.drain();this.bearing?.advance(this,dt);if(this.sea||this.pondSea)for(const record of this.bodies.values())waveImpact(this,record);releaseOverloaded(this,loads,dt,links);if(this.structures.length||this.sawnParts?.size)advanceFractures(this,dt);
+  if(contacts)resolveRigidEdges(this,contacts,dt);
+  this.time+=dt;this.steps++;
   if(this.shoreReference&&this.broken)seatDetachedStems(this.bodies);
   for(const r of this.bodies.values()){const p=r.body.translation(),rot=r.body.rotation();if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.z)||!Number.isFinite(rot.x)||!Number.isFinite(rot.y)||!Number.isFinite(rot.z)||!Number.isFinite(rot.w))throw Error('Physics stopped: non-finite body state');if(this.reference&&this.broken>0){const ox=r.instance.transform.position[0],oz=r.instance.transform.position[2],dx=p.x-ox,dz=p.z-oz,radXZ=Math.hypot(dx,dz);if((r.jointBroken&&radXZ>1.45)||radXZ>2.8){const nx=dx/radXZ,nz=dz/radXZ;p.x=ox+nx*1.45;p.z=oz+nz*1.45;r.body.setTranslation(p,false);const lv=r.body.linvel(),vr=lv.x*nx+lv.z*nz;if(vr>0)r.body.setLinvel({x:lv.x-vr*nx,y:lv.y,z:lv.z-vr*nz},false);}}_v1.set(p.x,p.y,p.z);_q1.set(rot.x,rot.y,rot.z,rot.w);if(r.field.scale===1)r.matrix.compose(_v1,_q1,r.scale);else r.matrix.compose(_v1,_q1,_v2.copy(r.scale).multiplyScalar(r.field.scale));}
   if(this.paintedHinges.drawnCandidates?.size||this.paintedHinges.rodWorld?.rods.size){

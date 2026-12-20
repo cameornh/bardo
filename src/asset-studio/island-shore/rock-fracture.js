@@ -1,5 +1,6 @@
 // Detached mineral pieces stay in the original tile's edit journal. The
 // collision solver, both hands and the renderer all see the same new ids.
+import {debris} from './work-balance.js';
 import {Vector3} from 'three';
 import {axes,cutCell,determinant,piece,solidVolume,MIN_VOLUME} from './rock-shape.js';
 import {separationEnergy} from './section-mechanics.js';
@@ -65,7 +66,7 @@ export function replayFracture(tile,cut){
  return pieces;
 }
 
-export function splitStone(shore,s,normal,energy,glance,partition){
+export function splitStone(shore,s,normal,energy,glance,partition,book,cost){
  const {props,stones,land,sim}=shore,key=s.tile;
  const tile=props._loadTile(key,land,sim.sandTerrain),g=tile.groups[s.groupId];
  if(!g?.grain?.stone||stones.body(g)!==s)return;
@@ -80,7 +81,8 @@ export function splitStone(shore,s,normal,energy,glance,partition){
  const cells=partition??cutCell(e,direction,null,Infinity,bevel);
  if(!cells){s.tooSmall=true;return;}
  if(!partition){
-  energy-=cells.area*toughness;
+  cost=cells.area*toughness;
+  energy-=cost;
   if(energy<=0)return;
  }
  const {a,b,ratio,whole}=cells,gen=(s.generation??0)+1;
@@ -101,6 +103,11 @@ export function splitStone(shore,s,normal,energy,glance,partition){
  stones.local.delete(s.id);
  // Limit the release energy to a small share of the dissipated work.
  const speed=Math.min(1.25,Math.sqrt(.08*energy*s.invMass/(ratio*(1-ratio))));
+ if(book?.elasticAfter){
+  book.remaining+=book.elasticAfter+book.kineticAfter;
+  book.elasticAfter=book.kineticAfter=0;
+ }
+ debris(book,cost,.5*speed**2*ratio*(1-ratio)/s.invMass,mass*Math.min(ratio,1-ratio));
  const bodies=pieces.map((part,k)=>{
   sample.set(part.id,grainSample(part));
   const b=stones.track(part,key);
@@ -131,7 +138,8 @@ export function splitStone(shore,s,normal,energy,glance,partition){
 // Debit the struck block, then update collision, support and replay from
 // the same remaining solid. A second strike can only cut what is left.
 export const spallWorkPerVolume=250000;
-export function chipShelf(shore,shelf,lobe,energy,normal,local){
+export function chipShelf(shore,shelf,lobe,energy,normal,local,book){
+ const available=energy;
  const {key,id}=shelf,{props,land,sim,stones,strandBed}=shore;
  const tile=props._loadTile(key,land,sim.sandTerrain),g=tile.groups[id],i=lobe.i;
  if(!g?.outcrop||!g.indices.includes(i)||!shelf.lobes.includes(lobe))return;
@@ -174,6 +182,7 @@ export function chipShelf(shore,shelf,lobe,energy,normal,local){
  if(strandBed?.records.has(key+':'+id))strandBed.index(key+':'+id,tile,g);
  const s=stones.track(part,key);
  const v=normal.clone().add(new Vector3(0,.35,0)).normalize().multiplyScalar(Math.min(2.3,Math.sqrt(.05*Math.max(0,energy)/mass)));
+ debris(book,available-energy,.5*mass*v.lengthSq(),mass);
  s.invMass=1/mass;s.floor=stones.bed(s.x,s.z);s.lift=Math.max(0,part.baseH-s.floor);
  s.vx=v.x;s.vy=v.y;s.vz=v.z;s.speed=Math.hypot(v.x,v.z);
  s.dropped=true;s.material=s.stone;stones.motion.revision++;

@@ -1,3 +1,4 @@
+import {balance,motion} from './island-shore/work-balance.js';
 import {Quaternion,Vector3} from 'three';
 
 const vec=()=>new Vector3(),up=new Vector3(0,1,0);
@@ -114,6 +115,19 @@ export class RodRigidContacts {
       tangent.divideScalar(speed);
       const wt=wr+inverseAt(mass,hit.point1,tangent);
       if(wt>1e-12)reaction.addScaledVector(tangent,-Math.min(speed/wt,impulse*Math.sqrt(r.friction*collider.friction())));
+    }
+    const shore=this.sim.shore,source=body&&shore?.edgeBodies?.get(body.handle);
+    if(source?.planar){
+      const contacts=shore.rodImpacts??=new Map();
+      if(!contacts.has(body))contacts.set(body,new Map());
+      const pairs=contacts.get(body),edge=r.edges[i];
+      if(!pairs.has(edge))pairs.set(edge,balance('rod',source.r,r,vec().copy(hit.point1)));
+      // Integrate the actual combined friction and normal impulse. A
+      // positional projection can add speed and must never pay for a cut.
+      const j=reaction.length(),direction=scratch.copy(reaction).divideScalar(j);
+      const k=wr+inverseAt(mass,hit.point1,direction);
+      const speed=-relative.dot(direction);
+      motion(pairs.get(edge),j,.5*speed**2/k,.5*(speed-j*k)**2/k);
     }
     a.addScaledVector(reaction,wa*dt);b.addScaledVector(reaction,wb*dt);
     if(mass)body.applyImpulseAtPoint(spin.copy(reaction).negate(),hit.point1,true);

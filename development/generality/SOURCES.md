@@ -4,7 +4,9 @@
 
 ## 2026-12-20
 
-- [Pressure and transfer controls](../../tests/studio-boiling.test.js) and [bulk melting](../../tests/studio-bulk-melt.test.js) close original finding 11. [Contact work](../../tests/studio-contact-work.test.js), [timber sweeps](../../tests/studio-edge-contact.test.js) and [mineral impacts](../../tests/studio-rocks.test.js) cover the first part of finding 1. See [the original list](https://github.com/cameornh/bardo/blob/c887efd/development/generality/BACKLOG.md).
+- [Impact, energy and momentum controls](../../tests/studio-fracture-balance.test.js) close finding 1. [Contact measurements](../physics/SHORELINE.md#contact-work-and-fracture) give the two step sizes, the comparison under three drives and the beach timings.
+
+- [Pressure and transfer controls](../../tests/studio-boiling.test.js) and [bulk melting](../../tests/studio-bulk-melt.test.js) close original finding 11. [Contact work](../../tests/studio-contact-work.test.js), [timber sweeps](../../tests/studio-edge-contact.test.js) and [mineral impacts](../../tests/studio-rocks.test.js) establish the earlier controls for finding 1. See [the original list](https://github.com/cameornh/bardo/blob/c887efd/development/generality/BACKLOG.md).
 
 - The project owner's simulation-first instruction and edge wear counterexample motivated this track. [Baseline source](https://github.com/cameornh/bardo/tree/c4e47e4d4d726b82cf5472cd4f540de0ac1db41f/src/asset-studio) fixes the pre-audit state for comparison. Each backlog item links the live implementation. The findings identify plausible failure modes from code review. Their frequency during ordinary play is unmeasured.
 - [Physics and materials references](../physics/SOURCES.md) hold measurements for contact, fracture, combustion and flow. Keep future subject-specific research in its owning track and link its tests here.

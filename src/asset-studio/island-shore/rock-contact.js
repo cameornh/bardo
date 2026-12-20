@@ -1,3 +1,5 @@
+import {gripReaction} from './grip-reaction.js';
+import {balance,impact as normalWork,settle} from './work-balance.js';
 import {contactWork} from './contact-work.js';
 import {Vector3,Quaternion} from 'three';
 import {facePlanes,MIN_VOLUME} from './rock-shape.js';
@@ -62,7 +64,7 @@ function localDirection(e,dir){
 }
 export class RockContacts{
  constructor(shore){
-  this.shore=shore;this.shelves=[];this.near=[];this.breaks=new Map();this.chips=new Map();
+  this.shore=shore;this.shelves=[];this.near=[];this.books=[];this.breaks=new Map();this.chips=new Map();
   this.sparks=new MineralSparks();this.marks=new Scratches();this.flashes=[];this.time=0;this.seed=1729;
  }
  refit(lobe,e){
@@ -116,18 +118,17 @@ export class RockContacts{
   s.vx=(x-s.px)/dt;s.vy=(y-s.floor)/dt;s.vz=(z-s.pz)/dt;
   s.speed=Math.hypot(s.vx,s.vz);s.awake=true;
   if(st.span&&s.stone){
-   const {a,b,length}=st.span;
+   const {a,b}=st.span;
    const left=a.grip.carrier.position,right=b.grip.carrier.position;
    const axis=right.clone().sub(left).normalize();
-   const stiffness=2400;
-   const extension=b.grip.target.clone().sub(a.grip.target).dot(axis)-length;
-   const load=Math.min(a.grip.forceLimit,b.grip.forceLimit,Math.max(0,extension)*stiffness);
-   if(load>0){
+   const book=gripReaction(st.span,axis,dt);
+   this.books.push(book);
+   if(book.impulse>0){
     const row=st.tile.ellipsoids[st.g.indices[0]];
     const material=this.shore.sim.materialWorld?.palette?.get(s.stone);
     const failed=spanFailure(row,s.rotation,new Vector3(x,y+.5*s.thickness,z),left,right,
-     axis.multiplyScalar(load),.5*load*load/stiffness,material);
-    if(failed)this.breaks.set(s,failed);
+     axis.multiplyScalar(book.impulse/dt),book.elasticAfter,material);
+    if(failed)this.breaks.set(s,{...failed,book});
    }
   }
  }
@@ -144,14 +145,14 @@ export class RockContacts{
   }
   this.shore.props._applyGroupTransform(st);this.shore.props.signature=undefined;
  }
- queue(s,normal,energy,glance){
+ queue(s,normal,energy,glance,book){
   if(s.tile==null||s.tooSmall||s.volume<2*MIN_VOLUME||s.groupId==null||this.breaks.has(s))return;
-  this.breaks.set(s,{normal,energy,glance});
+  this.breaks.set(s,{normal,energy,glance,book});
  }
- damage(s,n,energy,tangent,approach){
+ damage(s,n,energy,tangent,approach,book){
   if(s.tile==null||s.tooSmall||s.groupId==null||s.volume<2*MIN_VOLUME)return;
   const oblique=tangent&&tangent.length()>.35*approach;
-  this.queue(s,n,energy,oblique?tangent.clone().normalize():null);
+  this.queue(s,n,energy,oblique?tangent.clone().normalize():null,book);
  }
  rub(s,b,point,n,tangent,approach,load,surface,work=contactWork(approach,load,s.invMass+(b?.invMass??0))){
   if(!work.total)return;
@@ -161,6 +162,16 @@ export class RockContacts{
   // Reserve only particles that actually left the interface. A wet
   // contact or full particle pool keeps this energy at the contact.
   const emitted=this.sparks.emittedJ-before;
+  const book=balance('mineral',s,b,point);
+  normalWork(book,work.approach,work.normalImpulse,work.normalK);
+  if(work.tangentK>0){
+   const initial=.5*work.slip**2/work.tangentK;
+   book.kineticBefore+=initial;book.kineticAfter+=initial-work.shear;
+   book.frictionImpulse=work.frictionImpulse;
+  }
+  book.emitted=emitted;
+  book.remaining=work.total-emitted;
+  this.books.push(book);
   const retained=Math.max(0,1-emitted/work.total);
   const shelf=surface?.shelf,lobe=surface?.lobe;
   const share=b||lobe?.faces||lobe?.inclusion ? .5 : 1;
@@ -175,14 +186,14 @@ export class RockContacts{
     const force=direction.clone().multiplyScalar(-load/this.dt)
      .addScaledVector(slide.clone().normalize(),-Math.abs(work.frictionImpulse)/this.dt);
     const chip=contactFailure(row,body.rotation,center(body),point,force,(impact+friction)*share,material);
-    if(chip){this.breaks.set(body,chip);return;}
+    if(chip){this.breaks.set(body,{...chip,book});return;}
    }
-   if(impact>0)this.damage(body,direction,impact*share,slide,approach);
+   if(impact>0)this.damage(body,direction,impact*share,slide,approach,book);
   };
   react(s,1);if(b)react(b,-1);
   const shelfWork=shelf?impact*(1-share):0;
   if(shelfWork>(this.chips.get(shelf)?.energy??0)&&(!lobe.faces||shelfWork>=MIN_VOLUME*spallWorkPerVolume)){
-   this.chips.set(shelf,{lobe,energy:shelfWork,n:n.clone().negate(),local:surface.local});
+   this.chips.set(shelf,{lobe,book,energy:shelfWork,n:n.clone().negate(),local:surface.local});
   }
   this.shore.onContactWork?.({...work,emitted,first:(impact+friction)*share,second:b?(impact+friction)*share:shelfWork});
  }
@@ -294,9 +305,11 @@ export class RockContacts{
   }
  }
  finish(){
-  for(const [s,{normal,energy,glance,partition}] of this.breaks)splitStone(this.shore,s,normal,energy,glance,partition);
+  for(const [s,{normal,energy,glance,partition,book,cost}] of this.breaks)splitStone(this.shore,s,normal,energy,glance,partition,book,cost);
   this.breaks.clear();
-  for(const [shelf,{lobe,energy,n,local}] of this.chips)chipShelf(this.shore,shelf,lobe,energy,n,local);
+  for(const [shelf,{lobe,energy,n,local,book}] of this.chips)chipShelf(this.shore,shelf,lobe,energy,n,local,book);
+  for(const book of this.books)settle(this.shore,book);
+  this.books.length=0;
   this.chips.clear();
  }
 }

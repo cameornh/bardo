@@ -2,7 +2,7 @@ import {Quaternion,Vector3} from 'three';
 
 // A line element carries distributed mass as two endpoint lumps. Split
 // it in material coordinates. The coincident free ends share no constraint.
-export function cutRod(rod,i,t){
+export function cutRod(rod,i,t,book){
  const e=rod.edges[i];
  if(!e||e.cut)return;
  // Keep each new interval at least 0.2 mm long where possible so
@@ -10,6 +10,9 @@ export function cutRod(rod,i,t){
  const eps=Math.min(.5,.0002/e.len);
  t=Math.max(eps,Math.min(1-eps,t));
  const m=e.mass;
+ // The mass moved to the coincident tips takes the interpolated
+ // velocity. Its lost kinetic energy is the weighted variance.
+ if(book)book.remeshLoss+=.25*m*t*(1-t)*rod.vel[i].distanceToSquared(rod.vel[i+1]);
  const remap=j=>j>i?j+2:j;
  for(const g of [rod.grab,rod.handGrip,rod.otherHandGrip])if(g){
   if(g.index===i&&g.t){

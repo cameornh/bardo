@@ -9,7 +9,7 @@ function failure(partition,normal,point,force,work,material){
  const cost=face.area*separationEnergy(material);
  if(cost>work)return;
  const moment=point.clone().sub(face.origin).cross(force);
- if(face.tension(force,moment)>material.tensileStrength)return {partition,energy:work-cost,normal};
+ if(face.tension(force,moment)>material.tensileStrength)return {partition,energy:work-cost,cost,normal};
 }
 
 // Resolve the same failure criterion across the section between two
@@ -46,6 +46,9 @@ export function edgeFailure(row,rotation,center,sweep,material){
  if(failed&&sweep.pay){
   const lateral=line.cross(n).normalize().multiplyScalar(Math.sign(slip));
   if(sweep.pay(sweep,point,work,true,lateral)<work)return;
+  // This second charge drives the lip, not the receiving notch.
+  const book=sweep.balance;
+  if(book){book.separation-=work;book.remaining+=work;failed.book=book;}
  }
  return failed;
 }

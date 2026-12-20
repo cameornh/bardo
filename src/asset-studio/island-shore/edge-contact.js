@@ -5,8 +5,9 @@ import {REED_TILE} from '../wetland.js';
 import {severBonds} from '../fracture.js';
 import {mineralEdges,contactStroke,scoreCut} from './cutting.js';
 import {hullEdges,poseEdges} from './hull-edges.js';
+import {closeSweeps} from './work-balance.js';
 import {rigidEndpoint} from './contact-work.js';
-import {sampleTargets,stoneEndpoint,edgeFrame,inTargetFrame} from './edge-motion.js';
+import {sampleTargets,stoneEndpoint,edgeFrame,inTargetFrame,elementSweeps,withinSweep} from './edge-motion.js';
 import {edgeFailure} from './edge-load.js';
 import {splitStone} from './rock-fracture.js';
 import {sliceFibres} from './strand-pull.js';
@@ -44,8 +45,9 @@ export function strikeProp(shore,sweeps,key,tile,g){
    return st;
   }};
  }
- sweeps=inTargetFrame(sweeps,target);
- if(!sweeps.length)return false;
+ let rod=g.cord&&g.manual?.line?.rod;
+ if(!g.cord)sweeps=inTargetFrame(sweeps,target);
+ if(!rod&&!sweeps.length)return false;
  const material=sim.materialWorld?.palette.get(tile.items[g.itemIndices[0]]?.materialId);
  const wash=g.manual?.swashHeld??(g.wrackSector&&props.grainPose(g,tile,shore.land,sim.sandTerrain));
  for(const i of g.indices){
@@ -57,14 +59,24 @@ export function strikeProp(shore,sweeps,key,tile,g){
   const r=Math.max(.001,g.cord?.radius??Math.min(axis(e,'b').length(),axis(e,'n').length()));
   const k=g.sections?.find(k=>k.id===e.section);
   const scale=g.cord?.radius ? .5/.73 : k?.origin?spanExtent(tile,g,k):1;
-  const result=hitSpan(sweeps,endpoint(p,d,-scale),endpoint(p,d,scale),r,e,material,
+  const a=endpoint(p,d,-scale),b=endpoint(p,d,scale);
+  // Materialize a dormant winding only once a ridge reaches a link.
+  if(g.cord&&!rod&&sweeps.frame){
+   if(!contactStroke(sweeps,a,b,r))continue;
+   const st=props._activateGroup(key,tile,g);
+   drawCord(st);
+   rod=st.line.rod;
+  }
+  const index=rod?g.indices.indexOf(i):0;
+  const strokes=rod?elementSweeps(sweeps,rod,[index,index+1],[a,b],rod.edges[index]):sweeps;
+  const result=hitSpan(strokes,a,b,r,e,material,
    1-.85*(e.coal??k?.charFuel??g.charFuel??0)/Math.max(.001,e.left??k?.fuel??g.fuel??1));
   if(!result)continue;
   const {hit,grain}=result,st=props._activateGroup(key,tile,g);
   if(g.cord){
    drawCord(st);
    const index=g.indices.indexOf(i);
-   cutCord(st,index,.5+hit.q.clone().sub(p).dot(d)*.73/d.lengthSq(),props,key);
+   cutCord(st,index,.5+hit.q.clone().sub(p).dot(d)*.73/d.lengthSq(),props,key,hit.sweep.balance);
    st.sleeping=false;
    props._savePose(st);props.signature=undefined;
    return true;
@@ -94,7 +106,8 @@ function looseStock(shore,sweeps,p,reach){
  const {props,land,sim}=shore,tiles=new Set(),pad=reach+2.6;
  if(!sweeps.length){
   for(const st of props.dynamicGroups.values()){
-   if(!shore.edgePoses.get(st)?.old||st.g.spent)continue;
+   const pose=shore.edgePoses.get(st);
+   if(!(pose?.old||pose?.changed)||st.g.spent)continue;
    if(Math.hypot(p.x-st.g.x-st.dx,p.z-st.g.z-st.dz)>reach+st.g.r)continue;
    if(strikeProp(shore,sweeps,st.key.split(':')[0],st.tile,st.g))return true;
   }
@@ -173,19 +186,25 @@ export function cutRigid(sim,sweeps,p,reach){
 
 export function cutFlexible(sim,sweeps){
  for(const rod of sim.paintedHinges?.rodWorld?.rods??[]){
+  if(!withinSweep(sweeps,rod))continue;
   for(let i=rod.edges.length-1;i>=0;i--){
    const e=rod.edges[i];
    if(e.cut)continue;
-   const cut=hitSpan(sweeps,rod.p[i],rod.p[i+1],e.r,e,rod.material);
-   if(cut)cutRod(rod,i,cut.hit.u/rod.p[i].distanceTo(rod.p[i+1]));
+   const strokes=elementSweeps(sweeps,rod,[i,i+1],[rod.p[i],rod.p[i+1]],e);
+   const cut=hitSpan(strokes,rod.p[i],rod.p[i+1],e.r,e,rod.material);
+   if(cut)cutRod(rod,i,cut.hit.u/rod.p[i].distanceTo(rod.p[i+1]),cut.hit.sweep.balance);
   }
  }
  for(const body of sim.fabrics?.objects.keys()??[]){
+  if(!withinSweep(sweeps,body))continue;
   if(body.cutMesh){cutSheet(sim.fabrics,body,sweeps);continue;}
   const point=i=>vec().fromArray(body.positions,3*i);
   const radius=body.fibreRadius??.0015;
   for(const link of body.links){
-   if(link.broken||!hitSpan(sweeps,point(link.a),point(link.b),radius,link,body.cutMaterial))continue;
+   if(link.broken)continue;
+   const a=point(link.a),b=point(link.b);
+   const strokes=elementSweeps(sweeps,body,[link.a,link.b],[a,b],link);
+   if(!hitSpan(strokes,a,b,radius,link,body.cutMaterial))continue;
    link.broken=true;body.broken++;body.contactSleeping=false;
    const touches=ids=>ids.includes(link.a)&&ids.includes(link.b);
    for(const bend of body.bends)if(touches([bend.a,bend.b,bend.c]))bend.broken=true;
@@ -208,7 +227,8 @@ function resolve(shore,source,previous,edges,dt,p,r,near){
  const sweeps=edgeFrame(shore,source,previous,edges,dt);
  if(!sweeps.length&&!near)return [];
  const reach=r+(near?dt*22:Math.max(...sweeps.map(a=>a.span)));
- if(!looseStock(shore,sweeps,p,reach)&&!cutRigid(shore.sim,sweeps,p,reach)&&sweeps.length)cutFlexible(shore.sim,sweeps);
+ sweeps.frame.bounds={p,reach};
+ if(!looseStock(shore,sweeps,p,reach)&&!cutRigid(shore.sim,sweeps,p,reach))cutFlexible(shore.sim,sweeps);
  return sweeps.frame.loaded;
 }
 
@@ -251,8 +271,10 @@ export function advanceEdges(shore,dt){
    const material=sim.materialWorld.palette.get(s.stone);
    const failed=edgeFailure(e,s.rotation,p,sweep,material);
    if(!failed)continue;
-   splitStone(shore,s,failed.normal,failed.energy,null,failed.partition);
+   splitStone(shore,s,failed.normal,failed.energy,null,failed.partition,failed.book,failed.cost);
    break;
   }
  }
+ closeSweeps(shore);
+ shore.solvedEdges=undefined;
 }

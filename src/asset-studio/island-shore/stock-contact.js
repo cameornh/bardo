@@ -230,9 +230,9 @@ export function refineCord(tile,{group,index,t}){
  for(const h of st.handles??[])for(const grip of h.knuckles??[])if(grip.index>index)grip.index+=2;
 }
 
-export function cutCord(st,index,t,props,key){
+export function cutCord(st,index,t,props,key,book){
  const rod=st.line.rod;
- const split={group:st.g.id,index,t:cutRod(rod,index,t)};
+ const split={group:st.g.id,index,t:cutRod(rod,index,t,book)};
  refineCord(st.tile,split);
  st.line=cordContacts(st,rod);
  const edits=props.cuts.get(key)??[];

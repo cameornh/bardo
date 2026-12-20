@@ -1,3 +1,5 @@
+import {elementSweeps} from './edge-motion.js';
+import {lineContact} from './flexible-motion.js';
 import {spend} from './cutting.js';
 import {Triangle,Vector3} from 'three';
 import {createFabricBody,fabricTopology} from '../../fabric-mesh.js';
@@ -58,25 +60,42 @@ function rebuild(world,body,mesh,triangles,arrays,parents){
  mesh.onCut?.(triangles,parents);
 }
 
+// Subdivision preserves momentum. Subtract one unchanged node velocity
+// before summing so a common drift cannot dominate the small difference.
+function relativeKinetic({velocities:v,mass}){
+ let sum=0;
+ for(let i=1;i<mass.length;i++){
+  const k=3*i;
+  sum+=mass[i]*((v[k]-v[0])**2+(v[k+1]-v[1])**2+(v[k+2]-v[2])**2);
+ }
+ return .5*sum;
+}
+
 export function cutSheet(world,body,sweeps){
  const mesh=body.cutMesh,material=body.cutMaterial;
- for(const sweep of sweeps){
-  if(sweep.work<=0||sweep.budget?.left===0)continue;
-  const {old,e,stroke}=sweep,quad=[old.a,old.b,e.b,e.a];
-  const normal=old.b.clone().sub(old.a).cross(stroke).normalize();
-  if(!normal.lengthSq())continue;
-  const {triangles}=mesh,changes=new Map();
-  let cost=0;
-  for(let i=0;i<triangles.length;i+=3){
-   if(mesh.enabled&&!mesh.enabled(mesh.parents?.[i/3]??i/3))continue;
-   const ids=triangles.slice(i,i+3),points=ids.map(j=>at(body.positions,j));
-   const line=trace(points,normal,quad);
+ const groups=new Map(),{triangles}=mesh;
+ for(let i=0;i<triangles.length;i+=3){
+  if(mesh.enabled&&!mesh.enabled(mesh.parents?.[i/3]??i/3))continue;
+  const ids=Array.from(triangles.slice(i,i+3)),points=ids.map(j=>at(body.positions,j));
+  for(const sweep of elementSweeps(sweeps,body,ids,points)){
+   if(sweep.work<=0||sweep.budget?.left===0)continue;
+   const {old,e,stroke}=sweep;
+   const normal=old.b.clone().sub(old.a).cross(stroke).normalize();
+   if(!normal.lengthSq())continue;
+   const line=trace(points,normal,[old.a,old.b,e.b,e.a]);
    if(!line)continue;
-   cost+=line.length*(material.thickness??.00065)*(material.cutEnergy??1800);
-   changes.set(i,{ids,points,...line});
+   let group=groups.get(e);
+   if(!group)groups.set(e,group={sweep,changes:new Map(),cost:0});
+   if(sweep.work>group.sweep.work)group.sweep=sweep;
+   group.cost+=line.length*(material.thickness??.00065)*(material.cutEnergy??1800);
+   group.changes.set(i,{ids,points,normal,old,...line});
   }
-  if(!changes.size||cost>Math.min(sweep.work,sweep.budget?.left??Infinity))continue;
-  if(spend(sweep,cost,sweep.e.a.clone().lerp(sweep.e.b,.5),true)<cost)continue;
+ }
+ for(const {sweep,cost,changes} of groups.values()){
+  if(cost>Math.min(sweep.work,sweep.budget?.left??Infinity))continue;
+  const contact=lineContact(body,changes);
+  if(sweep.target)sweep.target.endpoint=contact.endpoint;
+  if(spend(sweep,cost,contact.point,true)<cost)continue;
   const arrays={rest:[...body.rest],positions:[...body.positions],velocities:[...body.velocities]};
   const output=[],parents=[],crossings=new Map();
   const vertex=(ids,weights)=>{
@@ -92,7 +111,7 @@ export function cutSheet(world,body,sweeps){
    const source=mesh.parents?.[index/3]??index/3;
    const hit=changes.get(index);
    if(!hit){parents.push(source);output.push(...triangles.slice(index,index+3));continue;}
-   const {ids,points,a,b}=hit,face=new Triangle(...points);
+   const {ids,points,a,b,normal,old}=hit,face=new Triangle(...points);
    const tip=p=>vertex(ids,face.getBarycoord(p,V()).toArray());
    function rim(end,side){
     const i=ids[end.i],j=ids[end.j],k=key(i,j)+'/'+side;
@@ -124,7 +143,9 @@ export function cutSheet(world,body,sweeps){
    }
    while(parents.length<output.length/3)parents.push(source);
   }
+  const before=sweep.balance&&relativeKinetic(body);
   rebuild(world,body,mesh,output,arrays,parents);
+  if(sweep.balance)sweep.balance.remeshLoss+=Math.max(0,before-relativeKinetic(body));
   return true;
  }
  return false;
