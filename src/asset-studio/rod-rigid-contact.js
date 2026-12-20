@@ -67,6 +67,7 @@ export class RodRigidContacts {
     for(const entry of candidates){
       const {collider:c,bounded,low,high}=entry;
       for(let i=0;i<rod.edges.length;i++){
+        if(rod.edges[i].cut)continue;
         const a=rod.p[i],b=rod.p[i+1];
         const radius=i===rod.edges.length-1?Math.max(rod.endRadius,rod.edges[i].r):rod.edges[i].r;
         if(bounded&&(Math.max(a.x,b.x)+radius<low.x||Math.min(a.x,b.x)-radius>high.x||

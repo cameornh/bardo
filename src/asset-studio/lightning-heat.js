@@ -1,3 +1,4 @@
+import {woodFuel,burningPatch} from './island-shore/fibre-heat.js';
 import {stockFuel} from './island-shore/stock-heat.js';
 import {Vector3} from 'three';
 import {REED_TILE} from './wetland.js';
@@ -58,16 +59,21 @@ export function nearbyFuel(sim,x,z){
  }
  if(live){
   for(const [id,edit] of props.settledEdits.nearby(x,z,pad)){
-   if((edit.wrack||edit.coral||edit.cord)&&Math.hypot(edit.x-x,edit.z-z)<=pad)tiles.add(id.split(':')[0]);
+   if((edit.wrack||edit.fibres||edit.coral||edit.cord)&&Math.hypot(edit.x-x,edit.z-z)<=pad)tiles.add(id.split(':')[0]);
   }
-  for(const st of props.dynamicGroups.values())if((st.g.wrackSector||st.g.sections)&&
+  for(const st of props.dynamicGroups.values())if((st.g.wrackSector||st.g.timber||st.g.blade||st.g.sections)&&
     Math.hypot(st.g.x+st.dx-x,st.g.z+st.dz-z)<=pad)tiles.add(st.key.split(':')[0]);
  }
  const pos=new Vector3();
  for(const key of tiles){
   const tile=props._loadTile(key,live,sim.sandTerrain);
   for(const [index,p] of tile.items.entries()){
-   if(p.anchor?.sections){
+   if(p.anchor?.spent)continue;
+   if(p.anchor?.timber||p.anchor?.blade){
+    if(index!==p.anchor.itemIndices[0]||p.y<=water(sim,p.x,p.z)||Math.hypot(p.x-x,p.z-z)>reach+p.r)continue;
+    const wood=woodFuel(sim,key,tile,p.anchor,new Vector3(x,p.y,z));
+    if(wood)found.push(wood);
+   }else if(p.anchor?.sections){
     if(!p.anchor.fixed&&p.y>water(sim,p.x,p.z)&&Math.hypot(p.x-x,p.z-z)<reach+p.r)
      found.push(stockFuel(sim,key,tile,index));
    }else if(p.anchor?.wrackSector){
@@ -232,7 +238,8 @@ export class LightningHeat {
    if(s.stock){
     const {key,index}=s.stock,p=sim.shore.props.tiles.get(key)?.items[index];
     if(p){
-     s.position.set(p.x,p.y+(p.anchor.shift??0),p.z);
+     if(s.stock.timber)burningPatch(s,sim.shore.props.tiles.get(key),p.anchor);
+     else s.position.set(p.x,p.y+(p.anchor.shift??0),p.z);
      s.offset=s.position.y-bed(sim,p.x,p.z);
     }
    }

@@ -175,6 +175,22 @@ The [timing page](../../tests/studio-shore-timing.html?test=wetland) runs physic
 - In the separate eight-pour test over 21 m, peak active cells fell from 6,006 to 912. Two warm runs averaged 6.34–7.13 ms per old water step and 0.42–0.44 ms per new step. The regression checks volume balance on all 288 steps. It places no pass threshold on wall time. In the final scene run, finite water cost 1.20 ms per frame after pouring and 0.30 ms after dropping sand.
 - Measure a longer warmed session and repeated digs on the live beach. Keep the first draw separate from pickup, check the interaction of the decision budget with physics speed and watch memory use with many persistent depressions.
 
+### Cutting edges and burning fibres
+
+Start physics at the [coquina shelf](../../tests/asset-studio.html?test=wetland&seed=2187&transect=coquina). Hold a stone, tap Left Shift to change hands and strike near its rim with another stone. A glancing blow biases the flake toward the struck face. Pick up a piece with a thin, exposed ridge. Tilt it with Option or Alt and the wheel. Draw that edge across a strand, or work one spot on [a log](../../tests/asset-studio.html?test=wetland&seed=2187&transect=timber). Stroke along the log for a split and across it for a shorter piece.
+
+The CPU checks the swept segments where newly exposed faces meet adjacent facets. The included angle, rock type, speed and direction set the work available to the whole stroke. The target's cross section, grain, tensile strength, prior cuts and heat damage determine resistance. The separation energies are estimates. The simulation has no knife identity, cutting command or crafting recipe. The [edge tests](../../tests/studio-edge-contact.test.js) exercise a fractured stone on timber, then isolate contact with individual plant parts, rods and fabric. A separate [winding test](../../tests/studio-crown-coral.test.js) checks loss of tension and replay.
+
+A live reed sheds individual blades as loose litter. Trunks and branches currently release at existing physical joints, and sheets open along existing links. A log can split in either direction. It carries fuel, char and water into the new pieces. Only bodies with a fracture grid, attached parts, fibres or other separable elements can take a cut. Extending this to arbitrary solid shapes, measuring wear and resolving smaller notches are open work.
+
+| After 0.5 seconds | After 17 seconds |
+| --- | --- |
+| ![Fire starting on a heated spot on the driftwood](wood-ignition.webp) | ![Fire spreading along the same log with a smoke plume](wood-burning.webp) |
+
+These frames use the same camera and a strong initial heat pulse at seed 2187. After 62.5 simulated seconds the piece had fallen from 4.20 to 2.53 kg. The pulse tests the response to heat. The burn rate still needs calibration. Ignition and flames follow a growing patch in the wood's own coordinates. A loose piece still shares one fuel inventory and thins over its full length. A standing stem retains its unburnt core and loses mass as the surface burns. Detached leaf blades inherit the source's heat and moisture. Other materials follow their existing fuel, moisture, softening, melting and phase-change properties.
+
+The beach shader lights drifting smoke, airborne ash and settled deposits with the sky, direct sun and local lights. In a fixed-particle check with all other illumination removed, the ratio of summed red to blue channel values for ash changed from 9.23 under a warm lamp to 1.08 under neutral sun. For smoke it changed from 51.1 to 1.02. This checks directional and color response. It does not measure the absolute brightness or multiple scattering of a real plume.
+
 ## Play the isolated test
 
 Open [Shoreline](../../tests/beach-shoreline.html) from **Beach and sand** in the development server. The test has its own 12.8 × 9.6 m patch. It never reads or writes the saved island, terrain or clay.

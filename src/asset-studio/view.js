@@ -714,7 +714,7 @@ export class StudioView{
   this.screenBlend??=new ScreenBlend();
   this.screenBlend.draw(this.renderer,this.blendSettings);
  }else if(this.screenBlend){this.screenBlend.dispose();this.screenBlend=null;}
- this.fieldView?.draw(this.renderer,this.camera,this.activePhysics?.materialWorld,this.fieldDisplay);
+ this.fieldView?.draw(this.renderer,this.camera,this.activePhysics?.materialWorld,this.fieldDisplay,!!this.islandShore);
  if(this.eyeScene?.children.some(o=>o.visible)){this.renderer.autoClear=false;this.renderer.render(this.eyeScene,this.camera);}
  const finishDepth=(capture?finish.frame:union?.frame??(bounce?this.surfaceBounce.frame:null))?.depthTexture;
  if(this.patchUnionSettings?.radius&&!this.renderer.getRenderTarget()){

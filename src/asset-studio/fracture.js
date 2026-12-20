@@ -268,6 +268,17 @@ export function detachSphere(sim,r,center,radius){
  }
  return separate(sim,r,componentsOf(r)).filter(piece=>selected.has(piece.regions[0]));
 }
+// Share the existing island rebuild and momentum transfer with contact cuts.
+export function severBonds(sim,r,bonds){
+ const s=r.structure;
+ for(const bond of bonds)if(!bond.broken){
+  bond.broken=true;s.brokenBonds++;
+ }
+ r.net=null;r.stressLayout=null;
+ const groups=componentsOf(r);
+ if(groups.length>1)separate(sim,r,groups);
+}
+
 export function advanceFractures(sim,dt){
  for(const s of sim.structures)for(const r of [...s.bodies])evaluate(sim,r,dt);
 }

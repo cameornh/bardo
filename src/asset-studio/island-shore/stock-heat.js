@@ -37,6 +37,7 @@ export function linkStock(s,tile,sites,link){
  if(!g?.sections)return;
  const k=g.sections.find(k=>k.index===s.stock.index);
  if(k.parent<0||!s.fuel)return;
+ if(g.cord?.cuts?.some(i=>tile.ellipsoids[g.indices[i]].section===k.id))return;
  const parent=sites.get('stock/'+s.stock.key+'/'+g.sections.find(p=>p.id===k.parent).index);
  if(parent?.fuel)link(s,parent,Math.min(s.area,parent.area)*.42);
 }

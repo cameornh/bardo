@@ -107,7 +107,8 @@ export class FireDynamics{
   const porous=m.phase==='solid'&&m.porosity>.1;
   const coal=Math.min(s.fuel,s.charFuel??0)*mass;
   const activation=front?1:fraction((s.t-m.ignitionTemperature+42)/90);
-  const rate=Math.min(mass*m.burnRate,s.area*(.014+.009*fraction(m.burnRate/.08)));
+  const area=s.stock?.activeArea??s.area;
+  const rate=Math.min(mass*m.burnRate,area*(.014+.009*fraction(m.burnRate/.08)));
   const pyrolysis=front?Math.min(rate,front*4.5*(1-(wet/.17)**4)):rate*activation*dry;
   const decomposed=Math.max(0,Math.min(s.fuel*mass-coal,pyrolysis*dt));
   const residue=porous?decomposed*(.12+.10*fraction(m.porosity)):0;
@@ -116,10 +117,10 @@ export class FireDynamics{
   const flaming=Math.min(gas*mixing,available*OXYGEN_ENERGY/energy);
   const oxidation=fraction((s.t-405)/135)*fraction(o2/.55)*dry;
   const glowing=Math.min(coal,Math.max(0,available*OXYGEN_ENERGY/energy-flaming),
-   dt*s.area*.0029*oxidation*(.78+.11*Math.sqrt(wind))*fraction(coal/(.012*mass)));
+   dt*area*.0029*oxidation*(.78+.11*Math.sqrt(wind))*fraction(coal/(.012*mass)));
   if(!decomposed&&!glowing)return;
   const burned=flaming+glowing,vented=gas-flaming;
-  if(glowing)this.plume.ash.shed(s,glowing,flameProfile(flaming*energy/dt,s.area));
+  if(glowing)this.plume.ash.shed(s,glowing,flameProfile(flaming*energy/dt,area));
   const smoke=Math.min(burned,m.smokeYield*(flaming*(1+1.6*(1-mixing))+glowing*2.3));
   const q=burned*energy,oxygen=q/OXYGEN_ENERGY;
   s.fuel=Math.max(0,s.fuel-(gas+glowing)/mass);
@@ -153,7 +154,7 @@ export class FireDynamics{
   const t=this.totals,wind=sim.wind,speed=wind.speed,rad=wind.heading*Math.PI/180;
   const wx=Math.cos(rad),wz=Math.sin(rad);
   for(const {site:s,c,radiant,plume} of this.flux){
-   const p=s.position,profile=flameProfile(s.flameW,s.area);
+   const p=s.position,area=s.stock?.activeArea??s.area,profile=flameProfile(s.flameW,area);
    // Short bursts of plume contact with nearby fine fuel. Independent
    // of display particles, their RNG and whether a camera sees this fire.
    const phase=2*Math.PI*profile.hz*(sim.time??0)+.7*p.x+.48*p.z;
@@ -162,7 +163,7 @@ export class FireDynamics{
    // Resolve centimetre-scale fuel instead of diluting its radiation
    // over the minimum footprint used for coarse vegetation patches.
    const fine=!!s.stock?.area;
-   const near=[],r0=Math.max(fine?.0004:.018,s.area/Math.PI);
+   const near=[],r0=Math.max(fine?.0004:.018,area/Math.PI);
    const plumeArea=r0+(fine?.0016:.01);
    let sumR=0,sumC=0;
    // View factors and intermittent hot gas contact are gathered before

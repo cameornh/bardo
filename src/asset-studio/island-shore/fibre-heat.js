@@ -1,0 +1,129 @@
+import {Vector3} from 'three';
+
+// One moving fuel inventory per loose piece. Thin strokes expose more
+// surface per kg than a thick trunk. Keep the unburnt reference mass.
+export function woodFuel(sim,key,tile,g,hit){
+ const index=g.itemIndices[0],p=tile.items[index],material=sim.materialWorld.palette.get(p.materialId);
+ if(!material?.fuelEnergy||g.spent)return;
+ const position=new Vector3(p.x,p.y,p.z);
+ let area=0,nearest=Infinity,seed=0,u=0;
+ for(const i of g.indices){
+  const e=tile.ellipsoids[i];
+  const axis=new Vector3(e.ax,e.ay,e.az),center=new Vector3(e.cx,e.cy,e.cz);
+  const t=Math.max(-1,Math.min(1,axis.dot((hit??position).clone().sub(center))/(axis.lengthSq()||1)));
+  const gap=center.addScaledVector(axis,t).distanceToSquared(hit??position);
+  if(gap<nearest){seed=i;u=t;nearest=gap;}
+  area+=4*Math.PI*axis.length()*Math.hypot(e.bx,e.by,e.bz);
+ }
+ const mass=g.dryMass??g.mass;
+ const active=tile.ellipsoids[seed];
+ position.set(active.cx+u*active.ax,active.cy+u*active.ay,active.cz+u*active.az);
+ return {key:'litter/'+key+'/'+index,material,position,r:p.r,
+  offset:p.y-sim.matter.groundHeight(sim,p.x,p.z),
+  stock:{timber:true,key,index,seed,u,mass,area,fuel:g.fuel??1,charFuel:g.charFuel??0}};
+}
+
+// A heated patch advances as fuel is consumed. Its centre follows a
+// material coordinate, including after a lift or turn. The thermal
+// inventory is shared by the piece, so overlapping fires can't double it.
+export function burningPatch(s,tile,g){
+ const w=s.stock;
+ if(!g.indices.includes(w.seed)){w.seed=g.indices[0];w.u=0;}
+ const a=tile.ellipsoids[w.seed],p=s.position;
+ p.set(a.cx+w.u*a.ax,a.cy+w.u*a.ay+(g.shift??0),a.cz+w.u*a.az);
+ const radius=w.reach=.072+(2*g.r+.08)*Math.sqrt(Math.max(0,1-s.fuel));
+ let area=0;
+ const spans=w.spans??=[];
+ spans.length=0;
+ for(const i of g.indices){
+  const e=tile.ellipsoids[i],x=p.x-e.cx,y=p.y-e.cy-(g.shift??0),z=p.z-e.cz;
+  const len=Math.hypot(e.ax,e.ay,e.az)||1;
+  const t=(x*e.ax+y*e.ay+z*e.az)/(len*len);
+  const q=radius*radius-(x*x+y*y+z*z-t*t*len*len);
+  if(q<=0)continue;
+  const d=Math.sqrt(q)/len,lo=Math.max(-1,t-d),hi=Math.min(1,t+d);
+  if(hi<=lo)continue;
+  area+=2*Math.PI*(hi-lo)*len*Math.hypot(e.bx,e.by,e.bz);
+  spans.push({i,lo,hi,area});
+ }
+ w.activeArea=Math.min(s.area,area);
+ s.radius=Math.min(radius,g.r);
+}
+
+export function charFibres(tile,g,fuel,coal){
+ const left=Math.max(0,fuel);
+ g.dryMass??=g.mass;
+ g.fuel=left;g.charFuel=coal;
+ g.mass=g.dryMass*left;
+ const band=Math.ceil(100*left),char=Math.round(15*Math.min(1,2*(1-left)+coal));
+ if(g.charBand===band&&g.char===char)return false;
+ g.charBand=band;g.char=char;g.spent=!band;
+ // Recede across the fibres, leaving a porous, brittle char layer.
+ const scale=Math.sqrt(Math.max(.0001,left));
+ for(const [k,i] of g.indices.entries()){
+  const e=tile.ellipsoids[i],factor=scale/(e.fibreRadius??1);
+  e.char=char;e.spent=g.spent;e.fibreRadius=scale;
+  for(const row of [e,g.manual?.origEllipsoids[k]?.vals])if(row){
+   for(const name of ['bx','by','bz','nx','ny','nz'])row[name]*=factor;
+  }
+ }
+ if(g.manual)g.manual.bodyState=null;
+ return true;
+}
+
+export function finishFibres(sim,s){
+ const state=s.wrack??s.stock,{key,index}=state;
+ const props=sim.shore?.props,tile=props?.tiles.get(key),g=tile?.items[index]?.anchor;
+ if(!g||s.fuel>=1)return;
+ if(!g.manual)props._activateGroup(key,tile,g).sleeping=true;
+ if(!charFibres(tile,g,s.fuel,s.charFuel??0))return;
+ for(const h of g.manual.handles??[])h.grip.mass=Math.max(.001,h.grip.mass-(state.lastMass??g.dryMass)+g.mass);
+ state.lastMass=g.mass;
+ props._savePose(g.manual);props.signature=undefined;
+ if(g.timber){
+  const bed=sim.shore.strandBed;
+  if(g.spent)bed?.remove(g.manual.key);
+  else if(bed?.records.has(g.manual.key))bed.index(g.manual.key,tile,g);
+ }
+}
+
+// Keep just the damaged material samples when an individual plant hands
+// back to the shared wind solve. Never write scars to the shared template.
+export function fuelState(s){
+ const {fuel,charFuel,water,bulkWater,h,t,melt,gas,strength,finish}=s;
+ return {fuel,charFuel,water,bulkWater,h,t,melt,gas,strength,finish};
+}
+export function stemScars(r){
+ if(!r.field)return;
+ const spent=r.field.sites.filter(s=>s.material.fuelEnergy>0&&s.fuel<1);
+ if(spent.length)return new Map(spent.map(s=>[s.key,fuelState(s)]));
+}
+
+// Rigid stems retain the mass of the unburnt core. Preserve a small
+// residual mineral fraction when the organic shell burns out.
+export function burnStem(r){
+ const {field,body}=r;
+ let damage=0,total=0;
+ for(const s of field.sites){
+  if(s.mark)continue;
+  total+=s.mass+(s.core?.mass??0);
+  if(s.material.fuelEnergy>0)damage+=s.mass*(1-s.fuel);
+ }
+ if(!damage)return;
+ const lost=damage/total;
+ r.scorch=Math.min(1,2.8*lost);
+ if(Math.abs(lost-(r.burnedFraction??0))<.002)return;
+ r.burnedFraction=lost;
+ for(let i=0;i<body.numColliders();i++){
+  const samples=field.mapping[i];
+  if(!samples?.[0]?.material.fuelEnergy)continue;
+  let gone=0,mass=0;
+  for(const s of samples){
+   mass+=s.mass+(s.core?.mass??0);gone+=s.mass*(1-s.fuel);
+  }
+  const fraction=1-.98*gone/mass;
+  body.collider(i).setMass(field.rest[i].mass*fraction);
+ }
+ body.recomputeMassPropertiesFromColliders();
+ r.mass=body.mass();body.wakeUp();
+}

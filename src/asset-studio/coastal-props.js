@@ -1,8 +1,10 @@
+import {appendBlade} from './island-shore/blade-cut.js';
 import {coralRandom,noteColony} from './island-shore/reef-feeding.js';
 import {wear,splitStock} from './island-shore/stock-heat.js';
 import {solveStock,drawCord} from './island-shore/stock-contact.js';
 import {pigmentBed} from './individual-traits.js';
 import {TimberJoins,timberSurfaceGLSL} from './island-shore/timber-surface.js';
+import {charFibres} from './island-shore/fibre-heat.js';
 import {coralSite,growCrown,withdrawn} from './island-shore/crown-coral.js';
 import {spongeFrame,spongeGLSL} from './sponge-surface.js';
 import {trackRoof} from './shelter-geometry.js';
@@ -2477,7 +2479,7 @@ export class CoastalPropsView {
 
  resetDisturbances() {
   this.lastShell=0;
-  if(this.cuts.size||[...this.dynamicGroups.values()].some(st=>st.g.sections)){
+  if(this.cuts.size||[...this.dynamicGroups.values()].some(st=>st.g.sections||st.g.dryMass!=null)){
    this.tiles.clear();this.distantShelves?.clear();
   }
   this.hand=null;
@@ -2526,7 +2528,12 @@ export class CoastalPropsView {
     if(!g.fixed)for(const i of g.indices)if(!tile.ellipsoids[i].polyp)tile.ellipsoids[i].benthic=null;
    }
    g.manual=st;
+   if(settled.fibres)charFibres(tile,g,...settled.fibres);
    if(settled.fuel)for(const k of g.sections??[])if(settled.fuel[k.id])wear(tile,g,k,...settled.fuel[k.id]);
+   if(g.cord&&settled.severed){
+    g.cord.cuts=settled.severed.slice();
+    for(const i of g.cord.cuts)tile.ellipsoids[g.indices[i]].severed=true;
+   }
    st.savedCord=settled.cord;
    st.parcel=settled.parcel;
    st.onSand=settled.onSand;st.embedded=settled.embedded;
@@ -2635,7 +2642,8 @@ export class CoastalPropsView {
    const [x,z]=key.split(',').map(Number);
    tile = coastalPropsForTile(land, x, z,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore,this.view?.sketchWildlife);
    for(const cut of this.cuts.get(key)??[]){
-    if(cut.shell)appendShell(tile,land.depositionHabitat??land,cut.shell,appendProp);
+    if(cut.blade)appendBlade(tile,cut.blade);
+    else if(cut.shell)appendShell(tile,land.depositionHabitat??land,cut.shell,appendProp);
     else if(cut.stockCut||cut.burnThrough)splitStock(tile,cut.stockCut??cut.burnThrough);
     else if(cut.jelly)appendGelDeposit(tile,land.depositionHabitat??land,cut.jelly);
     else (cut.rock?replayFracture:applyCut)(tile,cut);
@@ -2848,7 +2856,8 @@ export class CoastalPropsView {
   this.settledEdits.set(st.key,{dx:st.dx,dy:st.dy,dz:st.dz,pitch:st.pitch,roll:st.roll,yaw:st.yaw,
    onSand:st.onSand,embedded:st.embedded,depositOrigin:st.depositOrigin,depositAtRelease:st.depositAtRelease,parcel:st.parcel,
    ...(st.g.sections?{fuel:Object.fromEntries(st.g.sections.map(k=>[k.id,[k.fuel??1,k.charFuel??0]]))}:{}),
-   ...(st.line?{cord:st.line.rod.p.map(p=>p.toArray())}:{}),
+   ...(st.g.dryMass!=null?{fibres:[st.g.fuel,st.g.charFuel]}:{}),
+   ...(st.line?{cord:st.line.rod.p.map(p=>p.toArray()),severed:st.g.cord.cuts?.slice()}:{}),
    ...(st.g.coral?{coral:true,attached:st.g.coral.attached,shed:st.g.coral.shed,loss:st.g.coral.loss}:{}),
    wrack:!!st.g.wrackSector,x:st.g.x+st.dx,z:st.g.z+st.dz});
  }
@@ -2860,7 +2869,7 @@ export class CoastalPropsView {
     st.g.coral.retract-=dt;
     if(st.g.coral.retract<=0)this.signature=undefined;
    }
-   if (st.held || st.stockStep || st.g.shaft || st.g.cord || (st.sleeping&&!st.onSand)) continue;
+   if (st.g.spent || st.held || st.stockStep || st.g.shaft || st.g.cord || (st.sleeping&&!st.onSand)) continue;
    // Once a stone rolls off a built support, bedload owns its new
    // contact. Rechecking the abandoned seat would teleport it back.
    if(st.sleeping&&st.g.grain?.stone&&this.view.sea?.stones?.distance(st.g))continue;

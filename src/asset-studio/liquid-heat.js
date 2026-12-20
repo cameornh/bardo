@@ -5,6 +5,7 @@ import {wrackSize} from './coastal-props.js';
 import {nearbyFuel} from './lightning-heat.js';
 import {activeMass,conditionLiquid,surfaceState,phaseState,heat} from './material-reactions.js';
 import {localPressure,waterSaturationK} from './boiling.js';
+import {woodFuel,finishFibres} from './island-shore/fibre-heat.js';
 import {admitStock,nearestFuel,linkStock,finishStock} from './island-shore/stock-heat.js';
 import {VesselPressure} from './vessel-pressure.js';
 import {gels} from './island-shore/gels.js';
@@ -157,22 +158,41 @@ export class LiquidHeat{
  }
  // New pieces inherit the same treatment, but split extensive quantities.
  splitWrack(sim,key,g,child,share){
-  const sites=sim.materialWorld.lightning.sites;
+  const sites=sim.materialWorld.lightning?.sites;
+  if(!sites)return;
   const parent=sites.get('litter/'+key+'/'+g.itemIndices[0]);
   const index=child.itemIndices[0];
-  child.treatment={...g.treatment,binder:g.treatment.binder*share};
-  g.treatment.binder*=1-share;
+  if(g.treatment){
+   child.treatment={...g.treatment,binder:g.treatment.binder*share};
+   g.treatment.binder*=1-share;
+  }
   if(!parent)return;
-  const other={...parent,key:'litter/'+key+'/'+index,wrack:{...parent.wrack,index},
+  const other={...parent,key:'litter/'+key+'/'+index,wrack:parent.wrack&&{...parent.wrack,index},stock:parent.stock&&{...parent.stock,index},
    treatment:child.treatment,position:parent.position.clone(),electrode:null};
   for(const name of ['mass','area','bulkWater','water','sparkJ']){
    if(!parent[name])continue;
    other[name]=parent[name]*share;parent[name]*=1-share;
   }
+  for(const [site,part] of [[other,child],[parent,g]]){
+   const state=site.stock??site.wrack;
+   if(state.timber){delete state.spans;delete state.activeArea;}
+   state.mass=site.mass;state.lastMass=part.mass;site.radius=part.r;
+   state.area=site.area;
+  }
   sites.set(other.key,other);
  }
  target(sim,hit){
   const g=hit.propGroup,shore=sim.shore;
+  if((g?.timber||g?.blade)&&shore?.props&&sim.materialWorld.fire){
+   for(const [key,tile] of shore.props.tiles)if(tile.groups[g.id]===g){
+    const p=woodFuel(sim,key,tile,g,hit.point);
+    if(p){
+     const s=sim.materialWorld.fire.admit(p);
+     if(s?.stock&&!s.burning)Object.assign(s.stock,{seed:p.stock.seed,u:p.stock.u});
+     return s;
+    }
+   }
+  }
   if(g?.sections&&shore?.props&&sim.materialWorld.lightning){
    for(const [key,tile] of shore.props.tiles)if(tile.groups[g.id]===g)
     return admitStock(sim,key,tile,g,g.sections.find(k=>k.id===hit.propSection)?.index??nearestFuel(tile,g,hit.point));
@@ -285,7 +305,8 @@ export class LiquidHeat{
   }
  }
  finish(sim,s,kg,dt){
-  if(s.stock)finishStock(sim,s,dt);
+  if(s.stock?.timber||s.wrack)finishFibres(sim,s);
+  else if(s.stock)finishStock(sim,s,dt);
   if(s.wrack){
    setCoating(s,dt);
    const {key,index}=s.wrack,g=sim.shore?.props?.tiles.get(key)?.items[index]?.anchor;

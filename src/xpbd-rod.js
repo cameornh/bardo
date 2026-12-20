@@ -78,6 +78,7 @@ export class XpbdRod {
     // Relative-frame error in material coordinates separates bending and twist.
     for(let k=0;k<n-1;k++){
       const i=reverse?n-2-k:k,a=this.edges[i],b=this.edges[i+1],joint=this.joints[i];
+      if(a.cut||b.cut)continue;
       target.copy(a.frame).multiply(joint.rest);
       logRotation(rel.copy(target).invert().multiply(b.frame),rotation);
       for(let c=0;c<2;c++){
@@ -94,6 +95,7 @@ export class XpbdRod {
     // gradient per component. In particular, rolling around Z costs no stretch.
     for(let k=0;k<n;k++){
       const i=reverse?n-1-k:k,e=this.edges[i],a=this.p[i],b=this.p[i+1],wa=this.w[i],wb=this.w[i+1],alpha=e.stretch*invDt2;
+      if(e.cut)continue;
       for(let c=0;c<3;c++){
         d.copy(Z).applyQuaternion(e.frame).multiplyScalar(e.len);
         g.crossVectors(axes[c],d);
@@ -125,7 +127,7 @@ export class XpbdRod {
     for(let i=0;i<rows.length;i++){
       const r=rows[i],prev=rows[i-1],a=this.p[i],b=this.p[i+1],wa=this.w[i],wb=this.w[i+1];
       r.axis.subVectors(b,a);const len=r.axis.length(),excess=len-this.edges[i].len*(1+this.extensionLimit);
-      r.active=excess>0&&wa+wb>0;r.lower=0;r.change=0;
+      r.active=!this.edges[i].cut&&excess>0&&wa+wb>0;r.lower=0;r.change=0;
       if(!r.active)continue;
       r.axis.divideScalar(len);r.pivot=wa+wb;r.rhs=-excess;
       if(prev?.active){
@@ -161,6 +163,9 @@ export class XpbdRod {
     const joints=this.joints,edges=this.edges;
     for(let i=0;i<joints.length;i++){
       const j=joints[i],a=edges[i],b=edges[i+1];
+      if(a.cut||b.cut){
+        j.lower=j.rhs=0;j.pivot=1;j.axis.setScalar(0);continue;
+      }
       target.copy(a.frame).multiply(j.rest);j.axis.copy(Z).applyQuaternion(target);
       rel.copy(target).invert().multiply(b.frame);
       const angle=2*Math.atan2(rel.w<0?-rel.z:rel.z,Math.abs(rel.w));
@@ -200,6 +205,7 @@ export class XpbdRod {
 
 const u=v(),h=v(),offset=v(),normal=v(),motion=v(),tmp=v();
 function contact(a,i,b,j,world,tip=false){
+  if(a.edges[i].cut||b.edges[j].cut)return;
   const p=a.p[i],r=b.p[j],radius=(tip?a.endRadius:a.edges[i].r)+b.edges[j].r;
   u.subVectors(a.p[i+1],p);h.subVectors(b.p[j+1],r);offset.subVectors(p,r);
   const uu=u.lengthSq(),hh=h.lengthSq(),uh=u.dot(h),uo=u.dot(offset),ho=h.dot(offset),den=uu*hh-uh*uh;

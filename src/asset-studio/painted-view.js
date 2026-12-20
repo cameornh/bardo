@@ -68,6 +68,10 @@ function sectionMark(m,points=m.points){
 }
 function refreshSweep(g,mark,points){
  const surface=curveSurface(sectionMark(mark,points));
+ if(mark.segments){
+  g.index.array.set(surface.indices);
+  g.index.needsUpdate=true;
+ }
  const {position,normal}=g.attributes;
  position.array.set(surface.positions);normal.array.set(surface.normals);
  position.needsUpdate=normal.needsUpdate=true;
@@ -249,7 +253,7 @@ function* strokeBatches(owned){
    mesh.matrix.copy(row.fallen??row.detached??(sim?owner.matrix:owner.matrixWorld));mesh.matrixWorldNeedsUpdate=true;
    if(row.points){
     if(row.version!==b.version){
-     refreshSweep(sweep,row.directors?{...row.mark,directors:row.directors}:row.mark,row.points);proxy?.update(row.points);b.version=row.version;
+     refreshSweep(sweep,row.directors?{...row.mark,directors:row.directors,segments:row.xpbd?.rod.edges}:row.mark,row.points);proxy?.update(row.points);b.version=row.version;
     }
     continue;
    }

@@ -1,0 +1,186 @@
+// Live beach only. The stone supplies the moving geometry. Each target
+// spends work at its own fibres, joints or cohesive interfaces.
+import {Vector3} from 'three';
+import {REED_TILE} from '../wetland.js';
+import {severBonds} from '../fracture.js';
+import {mineralEdges,sweepEdges,contactStroke,scoreCut} from './cutting.js';
+import {sliceFibres} from './strand-pull.js';
+import {cutBlade} from './blade-cut.js';
+import {drawCord} from './stock-contact.js';
+import {splitStock} from './stock-heat.js';
+
+const vec=(...p)=>new Vector3(...p);
+const axis=(e,k)=>vec(e[k+'x'],e[k+'y'],e[k+'z']);
+const endpoint=(p,v,d)=>p.clone().addScaledVector(v,d);
+
+function hitSpan(sweeps,a,b,r,target,material,left){
+ const hit=contactStroke(sweeps,a,b,r);
+ if(!hit)return;
+ const grain=b.clone().sub(a).normalize();
+ hit.u=hit.q.clone().sub(a).dot(grain);
+ if(!scoreCut(hit,target,grain,r,material,left))return;
+ return {hit,grain};
+}
+
+export function strikeProp(shore,sweeps,key,tile,g){
+ const {props,sim}=shore;
+ const material=sim.materialWorld?.palette.get(tile.items[g.itemIndices[0]]?.materialId);
+ const wash=g.manual?.swashHeld??(g.wrackSector&&props.grainPose(g,tile,shore.land,sim.sandTerrain));
+ for(const i of g.indices){
+  const e=tile.ellipsoids[i];
+  if(e.polyp||e.spent||e.severed)continue;
+  const p=axis(e,'c'),d=axis(e,'a');
+  if(wash)p.add(vec(wash.dx,wash.dy,wash.dz));
+  p.y+=g.shift??0;
+  const r=Math.max(.001,g.cord?.radius??Math.min(axis(e,'b').length(),axis(e,'n').length()));
+  const k=g.sections?.find(k=>k.id===e.section);
+  const scale=g.cord ? .69 : 1;
+  const result=hitSpan(sweeps,endpoint(p,d,-scale),endpoint(p,d,scale),r,e,material,
+   1-.85*(k?.charFuel??g.charFuel??0)/Math.max(.001,k?.fuel??g.fuel??1));
+  if(!result)continue;
+  const {hit,grain}=result,st=props._activateGroup(key,tile,g);
+  if(g.cord){
+   drawCord(st);
+   const index=g.indices.indexOf(i);
+   (g.cord.cuts??=[]).push(index);
+   e.severed=true;st.sleeping=false;
+   props._savePose(st);props.signature=undefined;
+   return true;
+  }
+  if(g.coral){
+   if(k.parent<0)continue;
+   splitStock(tile,{group:g.id,joint:k.id,cut:true},props,key);
+   props.signature=undefined;return true;
+  }
+  // Axial strokes open a radial split. A transverse chop breaks fibres
+  // across the shank at the point of contact.
+  const rip=Math.abs(grain.dot(hit.stroke.clone().normalize()))>.76;
+  const dir=rip?hit.sweep.e.normal.clone().projectOnPlane(grain).normalize():grain;
+  if(dir.lengthSq()<.9)continue;
+  if(wash||g.shift)st.swashHeld={dx:wash?.dx??0,dy:(wash?.dy??0)+(g.shift??0),dz:wash?.dz??0};
+  if(sliceFibres(props,st,hit.q,dir,rip))return true;
+ }
+ return false;
+}
+
+function looseStock(shore,sweeps,p,reach){
+ const {props,land,sim}=shore,tiles=new Set(),pad=reach+2.6;
+ for(let i=Math.floor((p.x-pad)/REED_TILE);i<=Math.floor((p.x+pad)/REED_TILE);i++)
+ for(let j=Math.floor((p.z-pad)/REED_TILE);j<=Math.floor((p.z+pad)/REED_TILE);j++)tiles.add(i+','+j);
+ // A carried log or a loose end may be far from its birth tile.
+ for(const st of props.dynamicGroups.values())if(Math.hypot(p.x-st.g.x-st.dx,p.z-st.g.z-st.dz)<reach+st.g.r)
+  tiles.add(st.key.split(':')[0]);
+ for(const key of tiles){
+  const tile=props._loadTile(key,land,sim.sandTerrain);
+  for(const g of tile.groups){
+   if(g.spent||!(g.timber||g.blade||g.wrackSector||g.cord||g.coral))continue;
+   if(Math.hypot(g.x+(g.manual?.dx??0)-p.x,g.z+(g.manual?.dz??0)-p.z)>reach+g.r+(g.wrackSector?7:0))continue;
+   if(strikeProp(shore,sweeps,key,tile,g))return true;
+  }
+ }
+ return false;
+}
+
+export function cutRigid(sim,sweeps,p,reach){
+ // Materialize the same nearby plant parts as a hand or wind impulse.
+ sim.stand?.around(p,reach);
+ for(const r of sim.stand?.records.values()??[]){
+  if(vec().copy(r.body.translation()).distanceToSquared(p)>(reach+(r.probeRadius??5)+2)**2)continue;
+  if(cutBlade(sim,sweeps,r,p,reach))return true;
+ }
+ for(const links of [sim.joints,sim.internalLinks])for(const l of links??[]){
+  const r=l.child;
+  if(l.severed||!r.field?.shapes)continue;
+  const body=r.body,base=vec().copy(body.translation()),rotation=body.rotation();
+  if(base.distanceToSquared(p)>(reach+(r.probeRadius??5))**2)continue;
+  for(const shape of r.field.shapes){
+   const center=vec(...shape.center).multiply(r.scale).applyQuaternion(rotation).add(base);
+   const half=vec(...(shape.half??[shape.radius,shape.radius+(shape.halfHeight??0),shape.radius])).multiply(r.scale);
+   const sizes=half.toArray(),long=sizes.indexOf(Math.max(...sizes)),length=sizes[long];
+   const d=vec().setComponent(long,length).applyQuaternion(rotation);
+   const radius=Math.max(.001,Math.min(...sizes));
+   const material=sim.materialWorld.palette.get(shape.materialId);
+   if(hitSpan(sweeps,endpoint(center,d,-1),endpoint(center,d,1),radius,l,material,r.materialStrength)){
+    // Let the regular joint release path handle supports and collision masks.
+    l.severed=true;body.wakeUp();return true;
+   }
+  }
+ }
+ for(const structure of sim.structures??[])for(const r of structure.bodies){
+  const pos=r.body.translation(),q=r.body.rotation();
+  if(vec().copy(pos).distanceToSquared(p)>(reach+(r.probeRadius??5))**2)continue;
+  const grid=structure.grid,point=i=>vec(...grid.nodes[i].center).multiply(r.scale).applyQuaternion(q).add(pos);
+  const broken=[];
+  for(const bond of grid.bonds){
+   if(bond.broken||structure.owners[bond.a]!==r||structure.owners[bond.b]!==r)continue;
+   // The grid already knows which local faces run along the fibre or
+   // lamination. Use its effective interface strength and material axes.
+   const radius=Math.sqrt(bond.area/Math.PI);
+   const hit=contactStroke(sweeps,point(bond.a),point(bond.b),radius);
+   if(!hit)continue;
+   const m=grid.nodes[bond.a].material;
+   const grain=vec(1,0,0).applyQuaternion(q);
+   if(scoreCut(hit,bond,grain,radius,{...m,tensileStrength:bond.strength},r.materialStrength))broken.push(bond);
+  }
+  if(broken.length){severBonds(sim,r,broken);return true;}
+ }
+ return false;
+}
+
+export function cutFlexible(sim,sweeps){
+ for(const rod of sim.paintedHinges?.rodWorld?.rods??[]){
+  for(const [i,e] of rod.edges.entries()){
+   if(e.cut||!hitSpan(sweeps,rod.p[i],rod.p[i+1],e.r,e,rod.material))continue;
+   e.cut=true;
+   if(rod.ties)rod.ties=rod.ties.filter(t=>Math.min(t.a,t.b)>i||Math.max(t.a,t.b)<=i);
+  }
+ }
+ for(const body of sim.fabrics?.objects.keys()??[]){
+  const point=i=>vec().fromArray(body.positions,3*i);
+  const radius=body.fibreRadius??.0015;
+  for(const link of body.links){
+   if(link.broken||!hitSpan(sweeps,point(link.a),point(link.b),radius,link,body.cutMaterial))continue;
+   link.broken=true;body.broken++;body.contactSleeping=false;
+   const touches=ids=>ids.includes(link.a)&&ids.includes(link.b);
+   for(const bend of body.bends)if(touches([bend.a,bend.b,bend.c]))bend.broken=true;
+   body.angles=body.angles.filter(a=>!touches([a.a,a.b,a.c]));
+   body.rods=body.rods.filter(a=>!touches(a.nodes));
+   const surface=sim.fabrics.contacts.surfaces.get(body);
+   if(surface){
+    if(!surface.open){
+     const prior=surface.faceEnabled;
+     surface.open=new Set();
+     surface.faceEnabled=i=>!surface.open.has(i)&&(!prior||prior(i));
+    }
+    surface.faces.forEach(({triangle},i)=>{if(touches(triangle.ids))surface.open.add(i);});
+   }
+  }
+ }
+}
+
+export function advanceEdges(shore,dt){
+ const {sim,stones,props}=shore;
+ for(const s of stones.local.values()){
+  if(!s.stone||!s.generation||(!s.tile&&!s.carrier))continue;
+  if(!s.held&&(!s.awake||Math.hypot(s.vx,s.vy,s.vz)<.35)){
+   s.lastEdges=null;continue;
+  }
+  const tile=s.carrier?.tile??props._loadTile(s.tile,shore.land,sim.sandTerrain);
+  const g=tile.groups[s.groupId],e=g&&tile.ellipsoids[g.indices[0]];
+  if(!e?.planes)continue;
+  const p=axis(e,'c'),wash=s.carrier?.swashHeld;
+  if(s.held){
+   if(wash)p.add(vec(wash.dx,wash.dy,wash.dz));
+  }else{
+   p.add(vec(s.dx,s.floor+s.lift-g.baseH-(g.manual?.dy??0)-(g.seat??0),s.dz));
+  }
+  const edges=mineralEdges(e,s.rotation,p,s.stone);
+  const sweeps=sweepEdges(s.lastEdges,edges,1/s.invMass,dt);
+  s.lastEdges=edges;
+  if(!sweeps.length)continue;
+  const reach=g.r+Math.max(...sweeps.map(a=>a.span));
+  if(looseStock(shore,sweeps,p,reach))continue;
+  if(cutRigid(sim,sweeps,p,reach))continue;
+  cutFlexible(sim,sweeps);
+ }
+}

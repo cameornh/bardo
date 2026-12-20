@@ -102,23 +102,34 @@ function clip(e,lo,hi){
 // Keep every original lobe on exactly one side, cutting long continuous
 // strokes where they cross the section. Store the cut in world coordinates
 // so a returned tile can replay the split without retaining a renderer.
-function partition(st,point,anchor){
+function partition(st,point,anchor,plane){
  const {tile,g}=st,dir=point.clone().sub(anchor).normalize();
- const origin=point.clone().lerp(anchor,st.wood?.61:.44);
+ const origin=plane?.origin??point.clone().lerp(anchor,st.wood?.61:.44);
+ if(plane)dir.copy(plane.dir);
  const sides=[[],[]],wash=st.swashHeld;
  for(const index of g.indices){
   const e={...tile.ellipsoids[index]};
   delete e.anchor;delete e.movingPart;
   e.cx+=wash?.dx??0;e.cy+=wash?.dy??0;e.cz+=wash?.dz??0;
   const d=mid(e).sub(origin).dot(dir),a=axis(e).dot(dir);
-  if(Math.abs(a)>.028&&Math.abs(d)<.77*Math.abs(a)){
+  const b=new Vector3(e.bx,e.by,e.bz),n=new Vector3(e.nx,e.ny,e.nz);
+  const r=Math.hypot(b.dot(dir),n.dot(dir));
+  if(plane?.rip&&r>.003&&Math.abs(d)<.85*r&&Math.abs(a)<.55*r){
+   // Cleave parallel to this stroke's grain, preserving both lengths.
+   const u=b.clone().multiplyScalar(b.dot(dir)).addScaledVector(n,n.dot(dir)).divideScalar(r);
+   const half=b.clone().multiplyScalar(-n.dot(dir)/r).addScaledVector(n,b.dot(dir)/r);
+   for(const sign of [-1,1]){
+    const width=.5*(1+sign*d/r),c=mid(e).addScaledVector(u,sign*(1-width));
+    sides[sign>0?1:0].push({...e,cx:c.x,cy:c.y,cz:c.z,bx:u.x*width,by:u.y*width,bz:u.z*width,nx:half.x,ny:half.y,nz:half.z});
+   }
+  }else if(Math.abs(a)>(plane ? .007 : .028)&&Math.abs(d)<(plane ? .93 : .77)*Math.abs(a)){
    sides[a>0?0:1].push(clip(e,-1,-d/a));
    sides[a>0?1:0].push(clip(e,-d/a,1));
   }else sides[d>0?1:0].push(e);
  }
  const weights=sides.map(rows=>rows.reduce((n,e)=>n+volume(e),0)),total=weights[0]+weights[1];
  if(!total||Math.min(...weights)<.018*total)return;
- return {id:g.id,sides,share:weights[1]/total};
+ return {id:g.id,sides,share:weights[1]/total,remaining:g.fuel,coal:g.charFuel};
 }
 
 export function applyCut(tile,cut){
@@ -126,10 +137,14 @@ export function applyCut(tile,cut){
  if(g.tangle){delete g.tangle.tangle;delete g.tangle;}
  const child={...g,id:tile.groups.length,itemIndices:[tile.items.length]};
  tile.groups.push(child);tile.items.push({...oldItem,anchor:child});
- const mass=g.mass;
+ const mass=cut.remaining==null?g.mass:(g.dryMass??g.mass)*cut.remaining;
  for(const [k,part] of [g,child].entries()){
   part.indices=[];delete part.manual;delete part.load;delete part.sampleStamp;
   part.mass=mass*(k?cut.share:1-cut.share);
+  if(cut.remaining!=null){
+   part.fuel=cut.remaining;part.charFuel=cut.coal;part.dryMass=part.mass/cut.remaining;
+  }
+  if(k&&part.timber)Object.defineProperty(part,'woodSupport',{value:{g:part,tile}});
   const center=new Vector3();let sum=0,bottom=Infinity;
   for(const row of cut.sides[k]){
    const index=slots.shift()??tile.ellipsoids.length;
@@ -156,11 +171,26 @@ function tear(props,item,grip,c,anchor){
  const cut=partition(st,point,anchor);
  if(!cut)return false;
  const peer=st.span&&(st.span.a===item?st.span.b:st.span.a);
+ const [left,right]=separateFibres(props,st,cut),child=right.g;
+ left.sleeping=left.embedded=!!st.wood&&!peer;right.held=true;
+ if(peer){
+  peer.st=left;left.held=true;peer.pin=peer.end=null;
+  peer.grip.mass=Math.max(.001,peer.grip.mass-child.mass);
+  attachPoint(peer,peer.grip,peer.grip.carrier.position,peer.radius);
+ }else if(st.wood)props.view.activePhysics.shore.strandBed?.index(left.key,tile,g);
+ props._savePose(left);
+ item.st=right;item.pin=item.end=null;
+ attachPoint(item,grip,point,item.radius);
+ grip.mass=Math.max(.001,grip.mass-g.mass);
+ return true;
+}
+
+function separateFibres(props,st,cut){
+ const {tile,g}=st,key=st.key.split(':')[0],sim=props.view.activePhysics;
  const child=applyCut(tile,cut);
- if(g.treatment){
-  const sim=props.view.activePhysics;
-  sim.materialWorld?.liquids?.splitWrack(sim,key,g,child,cut.share);
- }
+ sim.materialWorld?.liquids?.splitWrack(sim,key,g,child,cut.share);
+ sim.shore?.strandBed?.remove(st.key);
+ sim.shore?.timber?.logs.delete(st.key);
  let edits=props.cuts.get(key);
  if(!edits)props.cuts.set(key,edits=[]);
  edits.push(cut);props.sensoryGrains?.delete(key);
@@ -176,17 +206,25 @@ function tear(props,item,grip,c,anchor){
   left.parcel={...st.parcel,amount:st.parcel.amount*(1-cut.share)};
   right.parcel={...st.parcel,amount:st.parcel.amount*cut.share};
  }
- left.sleeping=left.embedded=!!st.wood&&!peer;right.held=true;
- if(peer){
-  peer.st=left;left.held=true;peer.pin=peer.end=null;
-  peer.grip.mass=Math.max(.001,peer.grip.mass-child.mass);
-  attachPoint(peer,peer.grip,peer.grip.carrier.position,peer.radius);
- }else if(st.wood)props.view.activePhysics.shore.strandBed?.index(left.key,tile,g);
- props._savePose(left);
- item.st=right;item.pin=item.end=null;
- attachPoint(item,grip,point,item.radius);
- grip.mass=Math.max(.001,grip.mass-g.mass);
  props.signature=undefined;
+ return [left,right];
+}
+
+export function sliceFibres(props,st,origin,dir,rip){
+ const cut=partition(st,origin,origin,{origin,dir,rip});
+ if(!cut)return false;
+ const mass=st.g.mass,parts=separateFibres(props,st,cut);
+ for(const part of parts){
+  for(const k of ['vx','vy','vz','vPitch','vRoll'])part[k]=st[k];
+  props._savePose(part);
+ }
+ for(const item of st.handles??[]){
+  const p=item.grip.carrier.position;
+  item.st=parts[p.clone().sub(origin).dot(dir)>0?1:0];
+  item.st.held=true;item.pin=item.end=null;
+  item.grip.mass=Math.max(.001,item.grip.mass-mass+item.st.g.mass);
+  attachPoint(item,item.grip,p,item.radius);
+ }
  return true;
 }
 

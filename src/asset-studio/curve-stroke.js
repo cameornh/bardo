@@ -71,6 +71,14 @@ export function curveSurface(mark){
    indices.push(0,j+1,j,end,end+j,end+j+1);
   }
  }
+ // Collapse only the triangles spanning severed rod edges. Preserve
+ // vertex indices so existing view buffers and material frames stay valid.
+ if(mark.segments?.some(e=>e.cut)){
+  for(let k=0;k<indices.length;k+=3){
+   const u=(lobes[2*indices[k]]+lobes[2*indices[k+1]]+lobes[2*indices[k+2]])/3;
+   if(mark.segments[Math.floor(u*(points.length-1))]?.cut)indices[k+1]=indices[k+2]=indices[k];
+  }
+ }
  return {positions,normals,lobes,indices};
 }
 

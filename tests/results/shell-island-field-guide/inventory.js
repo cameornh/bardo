@@ -6,7 +6,7 @@ const inventory=[
   "id": "coastal-reed",
   "name": "Coastal wetland reed",
   "latin": "Phragmites / Cladium",
-  "note": "One general wetland reed form."
+  "note": "This wetland reed has flexible leaf blades. A sharp stone can strip a blade from its sheath or sever the supporting stem."
  },
  {
   "status": "Beach",
@@ -15,7 +15,7 @@ const inventory=[
   "id": "sea-oats",
   "name": "Sea oats",
   "latin": "Uniola paniculata",
-  "note": "Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores."
+  "note": "Cut blades fall as loose plant litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores."
  },
  {
   "status": "Beach",
@@ -114,7 +114,7 @@ const inventory=[
   "id": "sand-pine",
   "name": "Coastal sand pine",
   "latin": "Pinus clausa",
-  "note": ""
+  "note": "The trunk supports a branching crown. Repeated cuts into one section weaken its support, especially where fire has charred the wood."
  },
  {
   "status": "Beach",
@@ -566,7 +566,7 @@ const inventory=[
   "id": "crown-coral",
   "name": "Salmon crown coral",
   "latin": "Imagined species",
-  "note": "A wide trunk fans into flattened forks. Pale polyps catch zooplankton and fold their tentacles inward when touched. Broken tips shed their polyps as they dry and burn slowly with a blue flame. Look for short bundles tied with a slipped reed hitch on the upper beach and along tidal inlet banks."
+  "note": "A wide trunk fans into flattened forks. Pale polyps catch zooplankton and fold their tentacles inward when touched. Broken tips shed their polyps as they dry and burn slowly with a blue flame. Look for short bundles tied with a slipped reed hitch on the upper beach and along tidal inlet banks. An exposed stone edge can sever the winding."
  },
  {
   "status": "Beach",

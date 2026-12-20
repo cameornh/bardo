@@ -64,14 +64,15 @@ export function replayFracture(tile,cut){
  return pieces;
 }
 
-export function splitStone(shore,s,normal,energy){
+export function splitStone(shore,s,normal,energy,glance){
  const {props,stones,land,sim}=shore,key=s.tile;
  const tile=props._loadTile(key,land,sim.sandTerrain),g=tile.groups[s.groupId];
  if(!g?.grain?.stone||stones.body(g)!==s)return;
  const old=s.carrier,handles=[...old?.handles??[]],mass=g.mass;
  const e=tile.ellipsoids[g.indices[0]],frame=axes(e).map(v=>v.applyQuaternion(s.rotation));
  const direction=new Vector3(...frame.map(v=>normal.dot(v))).normalize();
- const cells=cutCell(e,direction);
+ const bevel=glance&&new Vector3(...frame.map(v=>glance.dot(v))).normalize();
+ const cells=cutCell(e,direction,null,Infinity,bevel);
  if(!cells){s.tooSmall=true;return;}
  const {a,b,ratio,whole}=cells,gen=(s.generation??0)+1;
  const axis=offset(frame,b.center.clone().sub(a.center)).normalize();

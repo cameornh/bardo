@@ -11,7 +11,7 @@ export function sizeFlames(sources,measure) {
  const footprints=sources.map(({site,power})=>{
   const pos=axes.map(key=>site.position[key]/.6), cell=pos.map(Math.floor);
   const frac=pos.map((value,i)=>value-cell[i]);
-  const area=site.area??Math.PI*site.radius**2, footprint=[];
+  const area=site.stock?.activeArea??site.area??Math.PI*site.radius**2, footprint=[];
   for(let z=0;z<2;z++)for(let y=0;y<2;y++)for(let x=0;x<2;x++){
    const weight=(x?frac[0]:1-frac[0])*(y?frac[1]:1-frac[1])*(z?frac[2]:1-frac[2]);
    if(!weight)continue;
@@ -39,9 +39,12 @@ export function sourcePoint(site, rand, sim, time) {
  // Emit along the surviving material in the burning section.
  if(site.stock){
   const {key,index}=site.stock,tile=sim.shore.props.tiles.get(key),g=tile?.items[index]?.anchor;
-  const k=g?.sections.find(k=>k.index===index);
+  const spans=site.stock.spans;
+  const k=g?.timber?{lobes:g.indices}:g?.sections?.find(k=>k.index===index);
   if(k?.lobes?.length){
-   const e=tile.ellipsoids[k.lobes[Math.floor(rand()*k.lobes.length)]],t=rand()*1.22-.61;
+   const draw=rand(),span=spans?.find(s=>s.area>=draw*spans.at(-1).area);
+   const e=tile.ellipsoids[span?.i??k.lobes[Math.floor(draw*k.lobes.length)]];
+   const t=span?span.lo+(span.hi-span.lo)*rand():rand()*1.22-.61;
    // The flame roots on the surviving surface, including the broad
    // faces of a flat fork. Choose points in the lobe's own frame.
    const a=rand()*Math.PI*2,r=1.34*Math.sqrt(1-t*t),u=r*Math.cos(a),v=r*Math.sin(a);

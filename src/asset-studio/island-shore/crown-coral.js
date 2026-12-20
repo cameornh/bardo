@@ -169,7 +169,7 @@ export function growCrown(site,random,begin,segment,item,rows){
 }
 
 export function withdrawn(e){
- if(e.spent)return true;
+ if(e.spent||e.severed)return true;
  if(!e.polyp)return false;
  const c=e.anchor.coral;
  return c.shed||c.loss>=e.polyp;

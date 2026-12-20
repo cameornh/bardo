@@ -98,7 +98,7 @@ export class AshFall{
    }
    const shade=.29+.24*Math.sin(g.phase);
    put(g.x,g.y,g.z,s,g.rest?.0012:s*.31,[shade,shade*.97,shade*.91],
-    Math.min(.83,(60-g.age)*.3),g.rest?0:Math.sin(phase),g.rest?1:Math.cos(phase),0);
+    Math.min(.83,(60-g.age)*.3),g.rest?0:Math.sin(phase),g.rest?1:Math.cos(phase),0,0,-3);
   }
  }
 }

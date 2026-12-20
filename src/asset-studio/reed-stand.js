@@ -1,3 +1,5 @@
+import {burnStem,stemScars} from './island-shore/fibre-heat.js';
+import {hideBlade} from './island-shore/blade-cut.js';
 // Shared wind solves keep an unbounded habitat affordable. A local impact
 // forks the same authored bodies and flexures at their current poses.
 import {Vector3,Quaternion,Euler,Matrix4} from 'three';
@@ -235,7 +237,11 @@ export class ReedStand{
     r.body.setLinvel(saved?.velocity??new Vector3().copy(other.body.linvel()).applyQuaternion(rot).multiplyScalar(site.size),true);
     r.body.setAngvel(saved?.spin??new Vector3().copy(other.body.angvel()).applyQuaternion(rot),true);
     const hinges=sim.paintedHinges.parts.get(r.key)||[],windHinges=this.windWorld.paintedHinges.parts.get(other.key)||[];
-    hinges.forEach((h,i)=>{const prev=saved?.hinges[i]??windHinges[i];if(prev){h.angle=prev.angle;h.velocity=prev.velocity;}});
+    hinges.forEach((h,i)=>{const prev=saved?.hinges[i]??windHinges[i];if(prev){if(prev.severed)hideBlade(h);h.angle=prev.angle;h.velocity=prev.velocity;}});
+    if(saved?.scars){
+     for(const s of r.field.sites)if(saved.scars.has(s.key))Object.assign(s,saved.scars.get(s.key));
+     sim.materialWorld.mechanics(r);burnStem(r);
+    }
     if(saved?saved.jointBroken:other.jointBroken)breakGroundJoint(sim,state,r);
    }
   }
@@ -247,10 +253,12 @@ export class ReedStand{
   for(const r of state.records){
    let ancestor=r;
    while(ancestor&&!ancestor.jointBroken)ancestor=byId.get(ancestor.part.joint.parentId);
-   if(!ancestor)continue;
-   saved.set(r.part.id,{matrix:r.matrix.clone(),jointBroken:!!r.jointBroken,
+   const hinges=sim.paintedHinges.parts.get(r.key)??[];
+   const scars=sim.shore&&stemScars(r);
+   if(!ancestor&&!scars&&!hinges.some(h=>h.severed))continue;
+   saved.set(r.part.id,{scars,scorch:r.scorch,matrix:r.matrix.clone(),jointBroken:!!r.jointBroken,
     velocity:new Vector3().copy(r.body.linvel()),spin:new Vector3().copy(r.body.angvel()),
-    hinges:(sim.paintedHinges.parts.get(r.key)??[]).map(h=>({mark:h.mark,angle:h.angle,velocity:h.velocity}))});
+    hinges:hinges.map(h=>({mark:h.mark,angle:h.angle,velocity:h.velocity,severed:h.severed}))});
   }
   if(saved.size)this.parked.set(state.site.id,{site:state.site,saved});
   const dmg=this.summarizeCrownDamage(state.records,state.site);

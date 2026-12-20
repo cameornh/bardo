@@ -474,7 +474,9 @@ ${ecoFloraGLSL}
       shift=mix(shift,texelFetch(poses,ivec2(3,next),0).xyz,skin.y);
      }
      if(leafRoot.w>=0.){
-      float angle=texelFetch(angles,ivec2(int(leafRoot.w),row),0).r,co=cos(angle),si=sin(angle);
+      float angle=texelFetch(angles,ivec2(int(leafRoot.w),row),0).r;
+      if(angle>9.){gl_Position=vec4(2.,2.,2.,1.);return;}
+      float co=cos(angle),si=sin(angle);
       world=leafRoot.xyz+rotateLeaf(position-leafRoot.xyz,co,si);axis=rotateLeaf(axis,co,si);width=rotateLeaf(width,co,si);
      }
      world=frame*world+shift;axis=frame*axis;width=frame*width;
@@ -560,6 +562,12 @@ ${ecoFloraGLSL}
     vec3 hueTint=vec3(1.+siteSlope.z*.55,1.+siteSlope.z*.20,1.-siteSlope.z*.60);
     dCol=applyEcoFlora(tint*(abs(vit-1.)<.001?vec3(1.):vitShift)*hueTint,site.xyz);
     #ifdef LIVE_FIRE
+    #if REED_LOD < 2
+    if(growthPose.y>=0.){
+     float scorch=texelFetch(poses,ivec2(0,int(growthPose.y)+int(skin.w)),0).w;
+     dCol=mix(dCol,vec3(.018,.011,.006),scorch);
+    }
+    #endif
     // Compare root identities, not individual swaying leaf positions.
     for(int j=0;j<scarCount;j++){
      vec3 root=burnedRoots[j];
@@ -1066,11 +1074,12 @@ export class WetlandReeds{
     const pose=prior??mat.elements;
     liveKeys.add(key);if(!prior)this.filtered.set(key,pose.slice());
     this.poses.image.data.set(pose,16*count);
+    this.poses.image.data[16*count+3]=record?.scorch??0;
     this.poses.image.data[16*count+15]=Number(!record?.jointBroken);
     const image=this.angles.image,offset=image.width*count;
     image.data.fill(0,offset,offset+p.marks.length);
     for(const h of saved?.hinges??(sample?stand.windWorld:owner).paintedHinges.parts.get(record?.key)??[]){
-     image.data[offset+this.markIndices[site.variant][j].get(h.mark.id)]=h.angle;
+     image.data[offset+this.markIndices[site.variant][j].get(h.mark.id)]=h.severed?10:h.angle;
     }
     count++;
    }
@@ -1679,7 +1688,9 @@ export class WetlandReeds{
          shift=mix(shift,texelFetch(poses,ivec2(3,next),0).xyz,skin.y);
         }
         if(leafRoot.w>=0.){
-         float angle=texelFetch(angles,ivec2(int(leafRoot.w),row),0).r,co=cos(angle),si=sin(angle);
+         float angle=texelFetch(angles,ivec2(int(leafRoot.w),row),0).r;
+         if(angle>9.){gl_Position=vec4(2.,2.,2.,1.);return;}
+         float co=cos(angle),si=sin(angle);
          world=leafRoot.xyz+rotateLeaf(position-leafRoot.xyz,co,si);axis=rotateLeaf(axis,co,si);width=rotateLeaf(width,co,si);
         }
         world=frame*world+shift;axis=frame*axis;width=frame*width;

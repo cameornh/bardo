@@ -509,3 +509,22 @@ test('two opposed grips split a loose fork in either grip order and each retains
   }
  }
 });
+
+test('a swept edge severs the actual lamp winding and the gap survives reload',async()=>{
+ const {strikeProp}=await import('../src/asset-studio/island-shore/edge-contact.js');
+ const {sweepEdges}=await import('../src/asset-studio/island-shore/cutting.js');
+ const {sim,props,land,locate}=coast(),{g,tile,key}=locate(true);
+ props.view.sea=null;
+ const cord=tile.groups[g.coral.colony.cord],row=tile.ellipsoids[cord.indices[21]];
+ const edge=y=>[{a:new Vector3(row.cx-.01,row.cy+y,row.cz),b:new Vector3(row.cx+.01,row.cy+y,row.cz),
+  normal:new Vector3(0,-1,0),sharp:.85}];
+ assert.ok(strikeProp({sim,props,land},sweepEdges(edge(.05),edge(-.01),1,1/24),key,tile,cord));
+ const [i]=cord.cord.cuts;
+ assert.ok(tile.ellipsoids[cord.indices[i]].severed);
+ props.stepDynamic(1/24,land);
+ const rod=cord.manual.line.rod;
+ assert.equal(rod.ties.length,rod.edges.length-1);
+ props.tiles.clear();props.dynamicGroups.clear();
+ const restored=props._loadTile(key,land);
+ assert.ok(restored.ellipsoids[restored.groups[cord.id].indices[i]].severed);
+});

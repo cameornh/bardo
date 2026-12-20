@@ -62,6 +62,9 @@ export class StudioPhysics {
  removeRod(rod){return this.paintedHinges.rodWorld?.rods.delete(rod)??false;}
  addFabric(source,triangles=source.triangles,options={}) {
   const body=source instanceof Deformable ? source : createFabricBody(source);
+  if(this.shore&&source.material){
+   body.cutMaterial=source.material;body.fibreRadius=source.material.thickness ? .5*source.material.thickness : undefined;
+  }
   const world=this.fabrics??new FabricContactWorld();
   const floorHeight=this.sandTerrain ? (x,z)=>this.sandTerrain.height(x,z) : null;
   const collide=options.collide??(dt=>body.collide(null,dt,world.contacts.skin,options.spheres,floorHeight));

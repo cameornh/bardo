@@ -205,7 +205,10 @@ export function pinchCord(item,p,r){
  let best=Infinity,near;
  item.knuckles=[];
  for(const [i,{pos}] of c.nodes.entries()){
-  if(![i-1,i].some(j=>j>=0&&j<st.g.indices.length&&!st.tile.ellipsoids[st.g.indices[j]].spent))continue;
+  if(![i-1,i].some(j=>{
+   const e=st.tile.ellipsoids[st.g.indices[j]];
+   return e&&!e.spent&&!e.severed;
+  }))continue;
   const d=pos.distanceTo(p),hold={index:i,lambda:v(),target:v(),offset:pos.clone().sub(p),compliance:.000075};
   if(d<best){best=d;near=hold;}
   if(d<=r)item.knuckles.push(hold);
@@ -274,7 +277,7 @@ export function drawCord(st){
  let count=0;
  for(let i=0;i<c.rod.edges.length;i++){
   const a=c.rod.p[i],b=c.rod.p[i+1],e=tile.ellipsoids[g.indices[i]];
-  if(e.spent)continue;
+  if(e.spent||e.severed)continue;
   const dir=point.subVectors(b,a);
   mean.add(a);count++;
   e.cx=(a.x+b.x)*.5;e.cy=(a.y+b.y)*.5;e.cz=(a.z+b.z)*.5;
@@ -320,7 +323,7 @@ function bedSampler(land,sand){
 function stock(g){return !g.fixed&&(g.shaft||g.cord)&&g.mass>1e-6;}
 export function solveStock(props,dt,land,sand){
  const active=new Set(),movingWood=[];
- for(const st of props.dynamicGroups.values())if(st.wood){
+ for(const st of props.dynamicGroups.values())if(st.wood&&!st.g.spent){
   st.stockStep=false;
   if(st.held||!st.sleeping)movingWood.push(st);
  }
@@ -337,7 +340,7 @@ export function solveStock(props,dt,land,sand){
  // Wake neighbouring stock by spacing, regardless of origin or species.
  const nearby=[];
  for(const [key,tile] of props.tiles)for(const g of tile.groups){
-  if((stock(g)||g.timber)&&!active.has(g.manual))nearby.push({key,tile,g});
+  if(!g.spent&&(stock(g)||g.timber)&&!active.has(g.manual))nearby.push({key,tile,g});
  }
  for(const st of active){
   const p=pivot(st);
@@ -355,7 +358,7 @@ export function solveStock(props,dt,land,sand){
    const c=st.line??=makeCord(st);
    const size=i=>{
     const e=st.tile.ellipsoids[st.g.indices[i]];
-    return !e||e.spent?0:c.radius*(e.remaining??1);
+    return !e||e.spent||e.severed?0:c.radius*(e.remaining??1);
    };
    for(let i=0;i<c.nodes.length;i++){
     const node=c.nodes[i];
@@ -369,7 +372,7 @@ export function solveStock(props,dt,land,sand){
    for(const hand of st.handles??[])for(const {index} of hand.knuckles){
     c.rod.w[index]=c.nodes[index].w=Math.min(245,c.rod.w[index]);
    }
-   if(st.g.sections.some(k=>k.spent)){
+   if(st.g.cord.cuts?.length||st.g.sections.some(k=>k.spent)){
     c.broken=true;
     c.rod.ties=c.rod.ties.filter(t=>size(t.a));
    }

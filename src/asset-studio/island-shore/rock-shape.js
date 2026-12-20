@@ -83,7 +83,29 @@ function measure(faces){
 export function solidVolume(e){
  return measure(polyhedron(e.planes??jointPlanes(e))).volume*determinant(axes(e));
 }
-export function cutCell(e,direction,point,maxVolume=Infinity){
+// A fresh arris is the finite overlap of two surviving facets. Measure
+// the included angle in metres, not in the stretched covariance frame.
+export function cuttingEdges(e){
+ if(!e.planes?.some(p=>p[4]))return [];
+ const frame=axes(e),faces=facePlanes(e),edges=[];
+ const metric=p=>vec().addScaledVector(frame[0],p.x).addScaledVector(frame[1],p.y).addScaledVector(frame[2],p.z);
+ for(const {plane,points} of polyhedron(e.planes)){
+  if(!plane?.[4])continue;
+  const i=e.planes.indexOf(plane),n=faces[i].n;
+  for(let k=0;k<points.length;k++){
+   const a=points[k],b=points[(k+1)%points.length],u=metric(a),v=metric(b);
+   if(u.distanceToSquared(v)<.002**2)continue;
+   const j=faces.findIndex(({n,d},j)=>j!==i&&Math.abs(n.dot(u)-d)<1e-7&&Math.abs(n.dot(v)-d)<1e-7);
+   if(j<0||j<i&&e.planes[j][4])continue;
+   const other=faces[j].n,angle=Math.acos(Math.max(-1,Math.min(1,-n.dot(other))));
+   if(angle>1.96)continue;
+   edges.push({a,b,i,j,angle});
+  }
+ }
+ return edges;
+}
+
+export function cutCell(e,direction,point,maxVolume=Infinity,glance){
  const faces=polyhedron(e.planes??jointPlanes(e)),whole=measure(faces),frame=axes(e);
  const det=determinant(frame);
  if(whole.volume*det<2*MIN_VOLUME||maxVolume<MIN_VOLUME)return;
@@ -94,7 +116,11 @@ export function cutCell(e,direction,point,maxVolume=Infinity){
   return [Math.min(...a),Math.max(...a)];
  };
  let n;
- if(point){
+ if(glance){
+  // An oblique strike runs a shallow fracture in from the struck rim.
+  // Reversing the tangential impulse selects the opposite bevel.
+  n=direction.clone().addScaledVector(glance,-.78);
+ }else if(point){
   n=direction.clone().multiplyScalar(.76).addScaledVector(point,.52);
   n.x+=point.x>=0?.37:-.37;n.y+=point.y>=0?.25:-.25;
  }else{
@@ -109,7 +135,7 @@ export function cutCell(e,direction,point,maxVolume=Infinity){
  }
  n.normalize();
  const [low,high]=bounds(n);
- let d=point?Math.max(low+.62*(high-low),Math.min(n.dot(point)-.10*(high-low),low+.80*(high-low)))
+ let d=glance?low+.726*(high-low):point?Math.max(low+.62*(high-low),Math.min(n.dot(point)-.10*(high-low),low+.80*(high-low)))
             :whole.center.dot(n)+.047*(high-low);
  // Small end pieces can still cleave if a more central cut fits two grains.
  let lo=low,hi=high;

@@ -15,8 +15,9 @@ const guilds={wetland:'Marsh & swale',foredune:'Foredune',woodland:'Woodland',sc
 for(const s of COASTAL_SPECIES){
  add('Beach','Plants & algae',guilds[s.guild],s.id,s.name,s.scientificName,
   s.id==='prickly-pear'?'Low chains of flattened pads bear tiny bristle clusters on both faces. Yellow flowers along the rim give way to red fruit.':
-  s.id==='coastal-reed'?'One general wetland reed form.':
-  s.id==='sea-oats'?'Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
+  s.id==='coastal-reed'?'This wetland reed has flexible leaf blades. A sharp stone can strip a blade from its sheath or sever the supporting stem.':
+  s.id==='sand-pine'?'The trunk supports a branching crown. Repeated cuts into one section weaken its support, especially where fire has charred the wood.':
+  s.id==='sea-oats'?'Cut blades fall as loose plant litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
 }
 for(const s of marshPlants)add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
 const habitats={
@@ -49,7 +50,7 @@ for(const s of REGIONAL_FAUNA){
  add('Beach','Animals',place,s.id,s.commonName,s.scientific,
   s.id==='baitfish'?'Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy.':fieldNotes[s.id]??s.group);
 }
-add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined species',crownCoral.note);
+add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined species',crownCoral.note+' An exposed stone edge can sever the winding.');
 for(const s of sketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
 function group(status,kind,place,rows){
  for(const row of rows)add(status,kind,place,...row);

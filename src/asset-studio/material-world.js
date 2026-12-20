@@ -1,3 +1,5 @@
+import {burnStem} from './island-shore/fibre-heat.js';
+import {hideBlade} from './island-shore/blade-cut.js';
 import {Box3,Vector3} from 'three';
 import {CombustionPlume} from './combustion-plume.js';
 import {releaseMelt,conductInterior} from './bulk-melt.js';
@@ -453,7 +455,13 @@ export class MaterialWorld {
   for(const r of bodies){
    for(const s of r.field.sites)if(s.core)conductInterior(s,INTERVAL);
    for(const [a,b,area] of r.field.pairs)if(a.core&&b.core)conductInterior(a,INTERVAL,b,area);
+   if(sim.shore&&r.isPlant)for(const site of r.field.sites){
+    if(!site.mark||!site.material.fuelEnergy||site.fuel>.001)continue;
+    const hinge=sim.paintedHinges.parts.get(r.key)?.find(h=>h.mark.id===site.mark);
+    if(hinge)hideBlade(hinge);
+   }
    this.mechanics(r);
+   if(sim.shore&&r.isPlant)burnStem(r);
    if(r.part&&releaseMelt(sim,r))changedBodies=true;
   }
   if(changedBodies){
@@ -490,7 +498,7 @@ export class MaterialWorld {
     c.setShape(new c.shape.constructor(rest.vertices.map(x=>x*scale),rest.indices));
    }
    c.setTranslationWrtParent(f.rest[i].center.clone().multiplyScalar(scale));
-   c.setMass(f.rest[i].mass);
+   if(!r.burnedFraction)c.setMass(f.rest[i].mass);
   }
   if(r.structure&&(r.fieldStrength||bonded.some(s=>s.strength<.9999))){
    r.fieldStrength??=new Map();

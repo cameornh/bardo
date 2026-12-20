@@ -6,6 +6,7 @@ import {advanceSculpts} from './release-response.js';
 import {struggle} from './struggle.js';
 import {RockContacts} from './rock-contact.js';
 import {trackRoof} from '../shelter-geometry.js';
+import {advanceEdges} from './edge-contact.js';
 import {RollingStones} from './stones.js';
 import {TimberSwash} from './timber-swash.js';
 import {StrandBed} from './strand-bed.js';
@@ -128,6 +129,7 @@ export class ShoreCoupling{
    const focus=this.pools.focus;
    if(focus&&focus!==this.lastFocus){this.trackShore(focus.x,focus.z,3);this.lastFocus=focus;}
    this.stones.advance(this.timer,version!==this.version);
+   if(this.stones.motion.rocks)advanceEdges(this,this.timer);
   }
   this.timer=0;this.version=version;
  }

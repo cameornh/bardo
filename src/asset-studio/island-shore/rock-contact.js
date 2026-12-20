@@ -135,11 +135,11 @@ export class RockContacts{
   }
   this.shore.props._applyGroupTransform(st);this.shore.props.signature=undefined;
  }
- queue(s,normal,energy){
+ queue(s,normal,energy,glance){
   if(s.tooSmall||s.volume<2*MIN_VOLUME||s.groupId==null||this.breaks.has(s))return;
-  this.breaks.set(s,{normal,energy});
+  this.breaks.set(s,{normal,energy,glance});
  }
- damage(s,n,energy){
+ damage(s,n,energy,tangent,approach){
   // Effective work to open a weathered section. A narrow cobble is
   // easier to cleave than a dense quartz pebble. Only substantial strikes
   // contribute to a short burst of repeated impacts.
@@ -149,15 +149,18 @@ export class RockContacts{
   if(ratio<.23)return;
   s.cracking=(s.cracking??0)*Math.exp(-.48*(this.time-(s.struck??0)))+ratio;
   s.struck=this.time;
-  if(s.cracking>=1)this.queue(s,n,energy);
+  if(s.cracking>=1){
+   const oblique=tangent&&tangent.length()>.35*approach;
+   this.queue(s,n,energy,oblique?tangent.clone().normalize():null);
+  }
  }
  rub(s,b,point,n,tangent,approach,load,surface){
   const {props,sea,land,sim}=this.shore;
   const speed=tangent.length(),inv=s.invMass+(b?.invMass??0);
   if(approach>1.55){
    const energy=.5*approach*approach/inv;
-   this.damage(s,n,energy);
-   if(b)this.damage(b,n.clone().negate(),energy);
+   this.damage(s,n,energy,tangent,approach);
+   if(b)this.damage(b,n.clone().negate(),energy,tangent.clone().negate(),approach);
   }
   const strike=approach>2.4;
   if(load<.00001||(!strike&&(speed<.045||(!s.held&&!b?.held&&speed<.6))))return;
@@ -266,7 +269,7 @@ export class RockContacts{
   }
  }
  finish(){
-  for(const [s,{normal,energy}] of this.breaks)splitStone(this.shore,s,normal,energy);
+  for(const [s,{normal,energy,glance}] of this.breaks)splitStone(this.shore,s,normal,energy,glance);
   this.breaks.clear();
   for(const [shelf,{lobe,energy,n,local}] of this.chips)chipShelf(this.shore,shelf,lobe,energy,n,local);
   this.chips.clear();

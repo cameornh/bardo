@@ -22,14 +22,14 @@ export class TimberSwash{
    st=props._activateGroup(log.tile,tile,g);
    props._applyGroupTransform(st);st.sleeping=true;
   }
-  if(!st.wood)return;
+  if(!st.wood||st.g.spent)return;
   if(!st.embedded&&!st.locked&&strandBed?.records.has(st.key))strandBed.follow(st);
   return st;
  }
  prepare(dt){
   const {props,sea}=this.shore;
   for(const st of props.dynamicGroups.values()){
-   if(st.wood)this.track(st.key.split(':')[0],st.g);
+   if(st.wood&&!st.g.spent)this.track(st.key.split(':')[0],st.g);
    if(st.held&&(st.wood||st.g.grain?.stone||st.g.grain?.gel)){
     // A grab can start well beyond the initial surf patch.
     const x=st.g.x+st.dx+(st.swashHeld?.dx??0),z=st.g.z+st.dz+(st.swashHeld?.dz??0);
@@ -40,7 +40,7 @@ export class TimberSwash{
   }
   for(const log of this.logs.values()){
    const current=props.dynamicGroups.get(log.id);
-   if(current?.held||current?.embedded||current?.locked)continue;
+   if(current?.g.spent||current?.held||current?.embedded||current?.locked)continue;
    if(sea.height(log.x,log.z)<log.y-.04&&!current?.floating&&!current?.spin)continue;
    const st=current??this.wake(log);
    if(!st||st.embedded)continue;

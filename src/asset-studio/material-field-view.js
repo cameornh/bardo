@@ -58,7 +58,7 @@ void main(){
  vec4 clip=projectionMatrix*c;clip.xy+=px*2./viewport*clip.w;
  // Grounded ash is a thin layer. Put the footprint on its local plane
  // so a constant billboard depth cannot cut a straight chord through it.
- if(phase< -1.5){
+ if(phase== -2.){
   vec3 ray=plumePoint-cameraPosition;
   if(abs(ray.y)>.0001){
    float t=clamp((center.y-cameraPosition.y)/ray.y,.6,1.5);
@@ -78,16 +78,32 @@ export class MaterialFieldView {
   const g=new THREE.InstancedBufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);
   for(const [name,size] of [['center',3],['sigma',3],['majorAxis',3],['tint',4],['phase',1],['tip',3],['bodyColor',3]])g.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(capacity*size),size).setUsage(THREE.DynamicDrawUsage));
-  const mat=new THREE.ShaderMaterial({uniforms:{drift:{value:new THREE.Vector3()},viewport:uniforms.viewport,environment:uniforms.environment,sunDirection:uniforms.sunDirection,sunColor:uniforms.sunColor,debug:{value:0}},vertexShader:vertex,
+  const mat=new THREE.ShaderMaterial({uniforms:{...uniforms,drift:{value:new THREE.Vector3()},debug:{value:0}},vertexShader:vertex,
    fragmentShader:lighting+`
    varying vec4 color;varying vec2 offset;varying float glow;uniform float debug;
    ${fireFrontGLSL}
    void main(){float r=dot(offset,offset);if(r>6.7)discard;
     vec3 n=normalize(vec3(offset.x*.32,1.,offset.y*.32));
     vec3 lit=mix(.5+env(n,1.),vec3(1.),max(debug,glow));
+    #ifdef SHORE_PLUME
+    if(debug==0.&&(front.x== -1.||front.x== -2.||front.x== -3.)){
+     vec3 eye=normalize(cameraPosition-plumePoint),spec;
+     // Smoke scatters even when lit from behind. A flake has two faces,
+     // while deposited ash only receives light from above the bed.
+     bool smoke=front.x== -1.,dust=front.x== -2.;
+     vec3 normal=dust?vec3(0.,1.,0.):normalize(eye+.21*vec3(offset.x,offset.y,0.));
+     float vis=sampleSunShadow(plumePoint,normal);
+     vec3 local=studioIrradiance(plumePoint,normal,eye,1.,spec);
+     if(!dust)local+=studioIrradiance(plumePoint,-normal,eye,1.,spec);
+     float mu=dot(eye,normalize(sunDirection));
+     float direct=smoke?.26+.52*pow(max(0.,-mu),4.):dust?max(0.,sunDirection.y):abs(mu);
+     vec3 sky=smoke?.282094792*environment[0]:env(normal,1.);
+     lit=max(vec3(.001),sky+vis*sunColor*direct+local*(smoke?.68:1.));
+    }
+    #endif
     float density=exp(-.5*r);
     vec3 edge=mix(vec3(1.),vec3(1.,.32,.10),glow*(1.-density));
-    gl_FragColor=front.x==0.?vec4(color.rgb*lit*edge,color.a*density):plumeLight(lit,r);
+    gl_FragColor=(front.x==0.||front.x== -3.)?vec4(color.rgb*lit*edge,color.a*density):plumeLight(lit,r);
     if(front.x==-1.25){
      float rim=exp(-3.6*pow(abs(r-1.36),2.));
      vec2 glint=offset-vec2(-.43,.62);
@@ -99,9 +115,13 @@ export class MaterialFieldView {
    }`,transparent:true,depthWrite:false});
   this.mesh=new THREE.Mesh(g,mat);this.mesh.frustumCulled=false;this.scene.add(this.mesh);
  }
- draw(renderer,camera,world,mode='natural'){
+ draw(renderer,camera,world,mode='natural',shore=false){
   if(!world)return;
   const g=this.mesh.geometry,m=this.mesh.material;
+  if(shore!==!!m.defines.SHORE_PLUME){
+   if(shore)m.defines.SHORE_PLUME=1;else delete m.defines.SHORE_PLUME;
+   m.needsUpdate=true;
+  }
   const fieldChanged=world!==this.world||mode!==this.mode||world.version!==this.version;
   const visiblePlume=mode==='natural'||mode==='reaction';
   const boiling=world.liquids?.emissions.length;
