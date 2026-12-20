@@ -68,9 +68,13 @@ The sparse CPU solver looks for local enclosures around hot finite liquids using
 
 ## Coral lamps
 
-[Salmon crown coral](../../src/asset-studio/island-shore/crown-growth.js) grows a continuous resinous skeleton. Each bend and fork carries the load from its downstream fan. A small grip near a tip breaks off a short piece. Grab lower or use a wider grip to take a larger fork. The break lies at a sampled cross-section, spaced about 4.5 cm or closer along the straight span. The broken material retains its mass and temperature history. Polyps retract on contact and eventually shed as a piece dries or burns.
+[Salmon crown coral](../../src/asset-studio/island-shore/crown-growth.js) grows a continuous resinous skeleton. Each bend and fork carries the load from its downstream fan. A small grip near a tip breaks off a short piece. Grab lower or use a wider grip to take a larger fork. The break lies at a sampled cross-section, spaced about 4.5 cm or closer along the straight span. The broken material retains its mass and temperature history. On contact the tentacles fold in and the polyp heads remain visible. The tissue eventually sheds as a piece dries or burns.
 
-Select **Coral lamp** on the beach transect. The starter arrangement uses seven short cuttings from the same growth law. A single [reed cord](../../src/asset-studio/island-shore/reed-binding.js) makes two turns with a tucked loop and two free tails. The [CPU solver](../../src/asset-studio/island-shore/stock-contact.js) runs at 240 Hz while handling cord. It checks swept segment crossings, finite grip force, tension, friction and contact with the ground and loose wood. Only adjacent nodes have length constraints. The knot has no attachment to its contents.
+Select **Coral lamp** or **Coral lamp on inlet bank** in the transect menu. The starter arrangement uses seven short cuttings from the same growth law. A single [reed cord](../../src/asset-studio/island-shore/reed-binding.js) makes two turns with a tucked loop and two free tails. The [CPU solver](../../src/asset-studio/island-shore/stock-contact.js) steps active cord at 240 Hz and increases to 360 Hz during handling. It checks swept segment crossings, finite grip force, tension, friction and contact with the ground and loose wood. Only adjacent nodes have length constraints. The knot has no attachment to its contents.
+
+The cut ends rest on the wind-deposited surface. Each has a flat contact footprint. The two turns compress the shanks and friction resists sliding. In seed 2187 the open beach and inlet bundles each kept seven cuttings upright through three nearby sand excavations, including a tile reload in the numerical test. Removing the supporting sand itself can still topple the bundle.
+
+![Inlet bank after three nearby excavations](coral-lamp-bank.webp)
 
 1. In seed 2187 use the middle hand size to brace the upper forks. Tap Left Shift to switch hands. Use the smallest grip on the short free tail sticking out to the right, then pull it outward to draw the fold through the crossing.
 2. Lift the cuttings clear of the loose turns, then pinch the other end and draw the cord straight. Leave some slack while feeding the end through a loop.
@@ -83,6 +87,6 @@ Use **Material interactions → Heat material volume** at intensity 1.2 on a dry
 ![Unlit bundle on the beach](coral-lamp.webp)
 ![The same bundle after ignition](coral-lamp-lit.webp)
 
-In the full beach preview, the selected lamp had a shorter cord than the numerical fixture. With both ends held, its 1.23 m strand opened to a 1.18 m span. Nonadjacent samples at least four links apart stayed more than eight radii apart in the final pose.
+In the live inlet preview, after the lamp settled, the two hands drew the ends of the 1.47 m cord 1.35 m apart. On the upper beach the same pull sometimes tightened a crossing and left part of the cord looped. Feed some slack back into the hitch before trying again.
 
 ![Reed strand drawn clear of the released cuttings](coral-lamp-untied.webp)

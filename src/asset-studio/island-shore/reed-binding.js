@@ -35,11 +35,13 @@ export function slippedHitch(base,angle,R,r){
  return curve.getSpacedPoints(Math.ceil(curve.getLength()/(2.17*r)));
 }
 
-export function windCord(base,angle,rad,begin,segment,item,rows){
+export function windCord(base,angle,rad,waist,begin,segment,item,rows){
  const radius=rad*.325;
- const points=slippedHitch(base,angle,3*rad+radius,radius);
+ // The two turns flank a waist ten strand radii above the tail datum.
+ const start=base.clone();start.y+=waist-10*radius;
+ const points=slippedHitch(start,angle,3*rad+radius,radius);
  const g=begin(base.x,base.z,.3,0,false);g.baseH=base.y;
- g.cord={points:points.map(p=>p.toArray()),radius,strain:.018};
+ g.cord={points:points.map(p=>p.toArray()),radius,strain:.082};
  g.sections=[];
  for(let i=1;i<points.length;i++){
   const a=points[i-1],b=points[i],id=Math.floor((i-1)/9);

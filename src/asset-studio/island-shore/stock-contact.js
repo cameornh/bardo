@@ -31,13 +31,23 @@ function makeBody(st){
    d.copy(extent);
    logs.push({offset:p.clone().sub(extent),axis:extent.normalize(),length:length*2,r,base:v(),dir:v()});
   }
-  points.push({p:p.clone().add(d),r},{p:p.sub(d),r});
+  if(!g.shaft?.cut||row.section!==0)points.push({p:p.clone().add(d),r},{p:p.sub(d),r});
+ }
+ const radius=shaft?shaft.r*(tile.ellipsoids[g.indices[0]].remaining??1):0;
+ // A cut has a flat footprint. Using the end of an elongated display
+ // splat puts the foot below the ground and balances it on one point.
+ if(shaft?.cut){
+  const u=axis.clone().cross(new Vector3(1,0,0)).normalize(),n=u.clone().cross(axis);
+  for(let i=0;i<8;i++){
+   const a=Math.PI*i/4;
+   points.push({p:u.clone().multiplyScalar(radius*Math.cos(a)).addScaledVector(n,radius*Math.sin(a)),r:0});
+  }
  }
  local.divideScalar(total||1);
  for(const a of points)a.p.sub(local);
  const pos=pivot(st).add(tmp.copy(local).applyQuaternion(q));
  return {st,pos,q,local,axis,points,prev:pos.clone(),before:q.clone(),base:v(),dir:v(),
-  logs,radius:shaft?shaft.r*(tile.ellipsoids[g.indices[0]].remaining??1):0,length:shaft?.length??0,
+  logs,radius,length:shaft?.length??0,
   inertia:1/(.086*g.r*g.r),vel:new Vector3(st.vx,st.vy,st.vz),omega:v(),mass:g.mass};
 }
 
@@ -125,18 +135,18 @@ function onSpine(a,b,p,r,mu,spine,radius){
 function logContact(a,b){
  const reach=a.st.g.r+b.st.g.r+.1;
  if(a.pos.distanceToSquared(b.pos)>reach*reach)return;
- for(const s of a.logs)for(const t of b.logs){
+ for(const s of a.spines)for(const t of b.spines){
   const dot=s.dir.dot(t.dir),den=1-dot*dot;
-  if(den<.0001){
-   for(const u of [.04,.96])onSpine(a,b,point.copy(s.base).addScaledVector(s.dir,u*s.length),s.r,.64,t,t.r);
-   continue;
+  if(den<.0001||!a.logs.length&&!b.logs.length&&den<.05){
+   for(const u of [0,1])onSpine(a,b,point.copy(s.base).addScaledVector(s.dir,u*s.length),s.r??s.radius,.64,t,t.r??t.radius);
+   if(den<.0001)continue;
   }
   rel.subVectors(s.base,t.base);
   const along=rel.dot(s.dir),across=rel.dot(t.dir);
   let x=Math.max(0,Math.min(s.length,(dot*across-along)/den));
   const y=Math.max(0,Math.min(t.length,across+dot*x));
   x=Math.max(0,Math.min(s.length,dot*y-along));
-  onSpine(a,b,point.copy(s.base).addScaledVector(s.dir,x),s.r,.64,t,t.r);
+  onSpine(a,b,point.copy(s.base).addScaledVector(s.dir,x),s.r??s.radius,.64,t,t.r??t.radius);
  }
 }
 function ground(b,floor){
@@ -178,13 +188,12 @@ function makeCord(st){
  // of a helical rest shape after the contents have slipped out.
  rod.edges.forEach((e,i)=>{
   e.len/=1+(st.g.cord.strain??0);
+  rod.arc[i+1]=rod.arc[i]+e.len;
   rod.tie(i,i+1,e.len,2e-8);
  });
 
  if(st.savedCord?.length===rod.p.length)st.savedCord.forEach((p,i)=>rod.p[i].fromArray(p));
- // Precondition the high mass contrast between a long rigid shaft
- // and millimetre samples of the same length of string.
- for(let i=0;i<rod.w.length;i++)rod.w[i]=Math.min(rod.w[i],245);
+
  const nodes=rod.p.map((pos,i)=>({pos,prev:rod.prev[i],w:rod.w[i]}));
  const contact=new StrandContacts(rod);
  const order=contact.boxes.map((box,index)=>({...box,index}));
@@ -231,7 +240,7 @@ function solveCord(c,bodies,dt,floor,iteration){
  for(let i=0;i<nodes.length;i++){
   const node=nodes[i],p=node.pos,radius=node.radius;
   if(!radius)continue;
-  for(const b of bodies)against(node,b,p,radius,rod.friction);
+  for(const b of bodies)against(node,b,p,radius,b.logs.length?rod.friction:1.1);
   const gap=p.y-radius-floor(p.x,p.z);
   if(gap<0)contact(node,null,p,Y,gap,.68);
  }
@@ -352,10 +361,13 @@ export function solveStock(props,dt,land,sand){
     const node=c.nodes[i];
     if(i<c.rod.edges.length)c.rod.edges[i].r=size(i);
     node.radius=Math.max(size(i),size(i-1));
-    if(!node.radius){
-     c.rod.w[i]=node.w=0;
-     c.rod.vel[i].setScalar(0);
-    }
+    // A freely hanging turn must carry only the weight of the line.
+    // Limit mass contrast more strongly just at the driven contacts.
+    c.rod.w[i]=node.w=node.radius?Math.min(2800,1/c.rod.mass[i]):0;
+    if(!node.radius)c.rod.vel[i].setScalar(0);
+   }
+   for(const hand of st.handles??[])for(const {index} of hand.knuckles){
+    c.rod.w[index]=c.nodes[index].w=Math.min(245,c.rod.w[index]);
    }
    if(st.g.sections.some(k=>k.spent)){
     c.broken=true;
@@ -379,9 +391,10 @@ export function solveStock(props,dt,land,sand){
   if(st.held||st.embedded||st.locked){
    b.targetQ=orientation(st);b.target=pivot(st).add(tmp.copy(b.local).applyQuaternion(b.targetQ));
   }
+  b.spines??=b.logs.length?b.logs:[b];
   bodies.push(b);
  }
- const hz=cords.length?240:120;
+ const hz=cords.length?(bodies.some(b=>b.st.held)||cords.some(c=>c.st.held)?360:240):120;
  const steps=Math.min(32,Math.max(1,Math.ceil(dt*hz-1e-6))),h=Math.min(1/hz,dt/steps);
  const gravity=props.view.activePhysics?.world?.gravity?.y??-9.81;
  for(let step=steps;step>0;step--){
@@ -397,12 +410,7 @@ export function solveStock(props,dt,land,sand){
   for(let k=0;k<(cords.length?7:6);k++){
    for(const b of bodies){
     if(!b.w)continue;
-    for(const other of bodies)if(other!==b&&b.logs.length&&other.logs.length){
-     logContact(b,other);
-    }else if(other!==b&&b.radius){
-     against(b,other,b.base,b.radius,.78);
-     against(b,other,point.copy(b.base).addScaledVector(b.dir,b.length),b.radius,.78);
-    }
+    for(const other of bodies)if(other!==b)logContact(b,other);
     if(k%2)ground(b,floor);
    }
    for(const c of cords)solveCord(c,bodies,h,floor,k);

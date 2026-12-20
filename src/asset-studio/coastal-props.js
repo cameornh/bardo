@@ -1432,11 +1432,12 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
   const shell=oldShell(land,x0,z0,REED_TILE,randomSequence(tileHash(tx,tz,land.seed^0x7cae421)));
   if(shell)appendShell(tile,land,shell,appendProp);
  }
- if(liveShore&&sketchWildlife&&(hasNearshore||hasBeach)){
+ const lampHabitat=hasBeach||land.barrierRunup&&minD<241&&maxD>26;
+ if(liveShore&&sketchWildlife&&(hasNearshore||lampHabitat)){
   for(const lamp of [false,true]){
-   if(lamp?!hasBeach:!hasNearshore)continue;
+   if(lamp?!lampHabitat:!hasNearshore)continue;
    const random=coralRandom(land,tx,tz,lamp);
-   const site=coralSite(land,x0,z0,REED_TILE,random,lamp);
+   const site=coralSite(land,x0,z0,REED_TILE,random,lamp,groups);
    if(!site)continue;
    tileBudget=ellipsoids.length+1200;
    growCrown(site,random,beginGroup,push3DSegment,pushItem,ellipsoids);
@@ -1815,7 +1816,8 @@ function uploadPropRows(mesh, rows) {
    else shoots.push({root:e.grassRoot,start:idx,end:idx+1});
   }
   const mark=e.benthic??e.deposit??e.shellBend;
-  g.attributes.benthicStroke.setXYZW(idx,mark?.[0]??0,mark?.[1]??0,mark?.[2]??0,mark?.[3]??0);
+  const folded=e.polyp&&e.anchor.coral.retract>0&&e.benthic;
+  g.attributes.benthicStroke.setXYZW(idx,mark?.[0]??0,mark?.[1]??0,mark?.[2]??0,folded?8:(mark?.[3]??0));
   cAttr.setXYZW(idx, e.cx, e.cy, e.cz, e.maxRange);
   aAttr.setXYZ(idx, e.ax, e.ay, e.az);
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
@@ -2280,15 +2282,16 @@ export class CoastalPropsView {
   return {target:[x,y+.01,z],position:[x+2.1*INLAND_DIR_X+.7*ALONG_DIR_X,y+.53,z+2.1*INLAND_DIR_Z+.7*ALONG_DIR_Z]};
  }
 
- coralView(land,origin,lamp){
+ coralView(land,origin,lamp,bank=false){
   const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
   const bed=land.depositionHabitat??land;
   for(let ring=0;ring<=15;ring++)for(let dx=-ring;dx<=ring;dx++)for(let dz=-ring;dz<=ring;dz++){
    if(Math.max(Math.abs(dx),Math.abs(dz))!==ring)continue;
    const i=tx+dx,j=tz+dz;
-   if(!coralSite(bed,i*REED_TILE,j*REED_TILE,REED_TILE,coralRandom(bed,i,j,lamp),lamp))continue;
+   const site=coralSite(bed,i*REED_TILE,j*REED_TILE,REED_TILE,coralRandom(bed,i,j,lamp),lamp);
+   if(!site||bank&&!site.bank)continue;
    const tile=this._loadTile(i+','+j,land,this.view?.activePhysics?.sandTerrain);
-   const g=tile.groups.find(g=>g.coral?.lamp===lamp&&(lamp||g.coral.attached));
+   const g=tile.groups.find(g=>g.coral?.lamp===lamp&&(lamp||g.coral.attached)&&(!bank||g.coral.colony.bank));
    if(!g)continue;
    const {x,y,z,h,viewAngle:a}=g.coral.colony;
    const cx=x+(g.manual?.dx??0),cy=y+(g.manual?.dy??0)+.5*h,cz=z+(g.manual?.dz??0);
@@ -2756,7 +2759,7 @@ export class CoastalPropsView {
    const p=this.land?this.grainPose(g,tile,this.land,this.sand):null;
    // The broad bound includes tall branches. Test the actual lobes so
    // picking a nearby shell doesn't uproot the entire meadow.
-   if(liveShore&&!g.fixed){
+   if(liveShore&&(!g.fixed||g.coral&&g!==target)){
     if(!g.indices.some(i=>!withdrawn(tile.ellipsoids[i])&&overlapsLobe(displayedLobe(tile.ellipsoids[i],lobe,size),point,radius)))continue;
    }else if(g.fixed && g!==target){
     if(g===target?.substrate&&radius<g.r*.4)continue;
@@ -3062,7 +3065,7 @@ export class CoastalPropsView {
      const wx=x+(wash?.dx??0),wz=z+(wash?.dz??0);
      // The pose owns the rolling lift and the bed difference along its trip.
      const reference=root.baseH+(manual?.dy??0)+(manual?root.seat??0:0)+(wash?.bedRise??0);
-     const offBed=root.outcrop||root.timber||manual?.g.shaft||manual?.g.cord||manual?.wood||manual?.onSand||manual?.held||manual&&!manual.sleeping&&!manual.supported;
+     const offBed=root.outcrop||root.timber||root.shaft?.cut||root.cord||manual?.g.shaft||manual?.wood||manual?.onSand||manual?.held||manual&&!manual.sleeping&&!manual.supported;
      // The terrain triangles omit three-dimensional piles. Keep the actual
      // support while flying or resting above the terrain on packed sand.
      // A skipper and its load share the display bed, even during the lift.

@@ -671,12 +671,12 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const imagined=document.createElement('optgroup');
    imagined.label='Imagined animals';
    for(const s of sketches)imagined.append(new Option(s.name,s.id));
-   imagined.append(new Option('Salmon crown coral','crown-coral'),new Option('Coral lamp','coral-lamp'));
+   imagined.append(new Option('Salmon crown coral','crown-coral'),new Option('Coral lamp','coral-lamp'),new Option('Coral lamp on inlet bank','coral-lamp-bank'));
    $('transect').append(imagined);
   }
   if($('find-fauna'))$('find-fauna').onclick=()=>{
    const select=$('transect');
-   const selectedAnimal=['crown-coral','coral-lamp'].includes(select.value)||select.value.startsWith('occupied-')||sketchById.has(select.value)||live && ['spionid','squid','beetle','drifters','gnats','minnows','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
+   const selectedAnimal=['crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||sketchById.has(select.value)||live && ['spionid','squid','beetle','drifters','gnats','minnows','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
    if(!selectedAnimal && !microLife.some(s=>s.id===select.value) && select.value!=='nearshore' && select.value!=='school')select.value='wildlife';
    select.onchange();
   };
@@ -756,9 +756,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     });
     if(!vp)return notice('No drifting Sargassum nearby.');
    }
-   if(views&&view.sketchWildlife&&(key==='crown-coral'||key==='coral-lamp')){
-    const lamp=key==='coral-lamp';
-    vp=view.garden?.props.coralView(land,(lamp?views.beach:views.nearshore).target,lamp);
+   if(views&&view.sketchWildlife&&['crown-coral','coral-lamp','coral-lamp-bank'].includes(key)){
+    const lamp=key!=='crown-coral',bank=key==='coral-lamp-bank';
+    const start=bank?land.regionalView('inlet'):lamp?views.beach:views.nearshore;
+    vp=start&&view.garden?.props.coralView(land,start.target,lamp,bank);
     if(!vp)return notice('No matching site nearby.');
    }
    if(views&&key==='palms'){

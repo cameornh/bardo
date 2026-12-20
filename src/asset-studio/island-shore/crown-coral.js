@@ -3,20 +3,57 @@
 import {crownCoral} from '../coastal-bed-stocks.js';
 import {Vector3} from 'three';
 import {crownGrowth,cutting} from './crown-growth.js';
+import {ALONG_DIR_X as ax,ALONG_DIR_Z as az} from '../coastal-climate.js';
+import {barrierCell,inletOffset} from '../barrier-geology.js';
+import {WindSand} from '../wind-sand.js';
 import {windCord} from './reed-binding.js';
 
 const tau=2*Math.PI;
-export function coralSite(land,x0,z0,width,random,lamp){
- if(random()>(lamp?.105:.34))return;
- const datum=land.climate?.seaLevelOffset??0;
- for(let i=0;i<9;i++){
+// Survey the undisturbed wind deposits, including in unloaded tiles.
+// Later digging must move the loose stock without rerolling its origin.
+const deposits=new WeakMap();
+function originalBed(land){
+ if(!land.sandMaterial)return land;
+ let bed=deposits.get(land);
+ if(!bed){
+  bed=new WindSand(land);
+  bed.prepareCoast(land.sandMaterial);
+  deposits.set(land,bed);
+ }
+ return bed;
+}
+
+function channel(land,x,z,d){
+ const along=ax*(x+land.x)+az*(z+land.z);
+ return along-barrierCell(along,land.coastProfile[3]).inlet-inletOffset(d);
+}
+
+export function coralSite(land,x0,z0,width,random,lamp,groups){
+ const draw=random();
+ const banks=lamp&&draw<=.5&&land.barrierRunup&&land.coastProfile&&Math.abs(channel(land,x0+width/2,z0+width/2,0))<62;
+ if(!banks&&draw>(lamp?.105:.34))return;
+ const datum=land.climate?.seaLevelOffset??0,bed=lamp?originalBed(land):land;
+ const attempts=banks?40:lamp?26:9;
+ for(let i=0;i<attempts;i++){
   const x=x0+width*(.08+.84*random()),z=z0+width*(.08+.84*random());
-  const d=land.shoreDistance(x,z),y=land.height(x,z);
-  if(lamp?d<3||d>26||y<datum+.29||y>datum+1.55:
-   -d<crownCoral.offshore[0]||-d>crownCoral.offshore[1]||datum-y<crownCoral.depth[0]||datum-y>crownCoral.depth[1])continue;
-  if(Math.hypot(land.height(x+.3,z)-y,land.height(x,z+.3)-y)>.076)continue;
+  const d=land.shoreDistance(x,z),y=bed.height(x,z);
+  let bank=false;
+  if(lamp){
+   if(y<datum+.22||y>datum+1.55)continue;
+   if(banks&&d>26&&d<241){
+    // Follow either edge of the meandering throat. Check the water
+    // itself so a high ridge beside a channel doesn't count as a bank.
+    const off=channel(land,x,z,d),toward=Math.sign(off)*Math.min(11,Math.abs(off));
+    bank=Math.abs(off)<33&&land.height(x-ax*toward,z-az*toward)<datum-.08;
+   }
+   if(!bank&&(d<3||d>26||draw>.105||y<datum+.29))continue;
+   const dx=bed.height(x+.1,z)-bed.height(x-.1,z),dz=bed.height(x,z+.1)-bed.height(x,z-.1);
+   if(Math.hypot(dx,dz)>.010)continue;
+   if(groups?.some(g=>(g.timber||g.outcrop||g.grain?.stone)&&Math.hypot(g.x-x,g.z-z)<g.r+.24))continue;
+  }else if(-d<crownCoral.offshore[0]||-d>crownCoral.offshore[1]||datum-y<crownCoral.depth[0]||datum-y>crownCoral.depth[1]||
+   Math.hypot(land.height(x+.3,z)-y,land.height(x,z+.3)-y)>.076)continue;
   const a=random()*tau,h=(lamp?.298:crownCoral.span)*(.88+.4*random());
-  return {x,y,z,a,h,lamp};
+  return {x,y,z,a,h,lamp,bank};
  }
 }
 
@@ -28,10 +65,9 @@ function emitSkeleton(g,tree,base,side,h,random,segment,item,rows){
  const yAxis=c.shed?tree.end.clone().sub(tree.base).normalize():up;
  const xAxis=new Vector3(yAxis.y,-yAxis.x,0).normalize();
  const zAxis=xAxis.clone().cross(yAxis);
- const splay=c.splay??0,axis=up.clone().addScaledVector(side,splay).normalize();
  const point=p=>{
   const d=p.clone().sub(tree.base);
-  return base.clone().addScaledVector(side,h*d.dot(xAxis)).addScaledVector(axis,h*d.dot(yAxis)).addScaledVector(normal,h*d.dot(zAxis));
+  return base.clone().addScaledVector(side,h*d.dot(xAxis)).addScaledVector(up,h*d.dot(yAxis)).addScaledVector(normal,h*d.dot(zAxis));
  };
  const tint=.85+.24*random(),rose=.155+.097*random();
  let patch;
@@ -64,7 +100,11 @@ function emitSkeleton(g,tree,base,side,h,random,segment,item,rows){
   let a=point(branch.base);
   for(let i=1;i<=steps;i++){
    const b=point(branch.at(i/steps).p),profile=branch.at((i-.5)/steps);
-   const width=h*profile.width,thickness=h*profile.depth;
+   // Select similarly gauged stock through the shank. Leave the palm
+   // free to flare out to its natural width at the first fork.
+   const gauge=branch===tree&&c.gauge;
+   const width=gauge?gauge+Math.max(0,h*profile.width-gauge)*Math.max(0,3*i/steps-2):h*profile.width;
+   const thickness=gauge||h*profile.depth;
    const dir=b.clone().sub(a),length=dir.length();
    const v=Math.min(1,.18+1.2*b.distanceTo(base)/h);
    segment(...a.toArray(),...b.toArray(),width,[(1.15+.43*v)*tint,rose+.13*v,.11+.135*v],.68,40,2.03);
@@ -94,16 +134,16 @@ function emitSkeleton(g,tree,base,side,h,random,segment,item,rows){
  }
  g.r=far;
  const end=point(tree.end),stem=end.sub(base);
- g.shaft={axis:stem.clone().normalize().toArray(),length:stem.length(),r:1.33*h*tree.at(.18).depth};
+ g.shaft={cut:!!c.gauge,axis:stem.clone().normalize().toArray(),length:stem.length(),r:c.gauge||1.33*h*tree.at(.18).depth};
 }
 
 export function growCrown(site,random,begin,segment,item,rows){
  const {x,y,z,a,h,lamp}=site,root=new Vector3(x,y+(lamp?.002:-.008),z);
- const colony={id:x+','+z,speciesId:lamp?null:crownCoral.id,x,y,z,h,viewAngle:a+Math.PI/2};
- function material(tree,base,side,scale,splay=0){
+ const colony={id:x+','+z,speciesId:lamp?null:crownCoral.id,x,y,z,h,bank:site.bank,viewAngle:a+Math.PI/2};
+ function material(tree,base,side,scale,gauge=0){
   const g=begin(base.x,base.z,scale,0,!lamp);
   g.baseH=base.y;
-  g.coral={colony,splay,attached:!lamp,shed:lamp,lamp,sections:[]};
+  g.coral={colony,gauge,attached:!lamp,shed:lamp,lamp,sections:[]};
   g.sections=g.coral.sections;
   emitSkeleton(g,tree,base,side,scale,random,segment,item,rows);
   return g;
@@ -115,21 +155,22 @@ export function growCrown(site,random,begin,segment,item,rows){
   return;
  }
  // Pack real cuttings about one central shaft. There is no bundle body.
- const radius=.056*h;
+ const radius=.056*h,waist=.24*h;
  colony.arms=[];
  for(let i=0;i<7;i++){
   const tree=cutting(crownGrowth(random),random);
-  const dir=across(a+tau*(i-1)/6),base=root.clone().addScaledVector(dir,i?2*radius:0);
+  const dir=across(a+tau*(i-1)/6);
+  const base=root.clone().addScaledVector(dir,i?2*radius:0);
   const scale=h*(.86+.21*random())/tree.extent;
-  const g=material(tree,base,dir,scale,i?.105:0);
+  const g=material(tree,base,dir,scale,radius);
   colony.arms.push(g.id);
  }
- colony.cord=windCord(root,colony.viewAngle,radius,begin,segment,item,rows);
+ colony.cord=windCord(root,colony.viewAngle,radius,waist,begin,segment,item,rows);
 }
 
 export function withdrawn(e){
  if(e.spent)return true;
  if(!e.polyp)return false;
  const c=e.anchor.coral;
- return c.shed||c.loss>=e.polyp||c.retract>0;
+ return c.shed||c.loss>=e.polyp;
 }

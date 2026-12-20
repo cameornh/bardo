@@ -224,12 +224,12 @@ export const benthicPoseGLSL = /* glsl */`
   if(kind<.5)return true;
   float trait=fract(benthicStroke.w),size=1.,flex=.18;
   vec3 offset=benthicStroke.xyz,root=center-offset;
-  if(kind==7.){
+  if(kind==7.||kind==8.){
    // A shared phase per mouth. Fold the tentacles inward during capture,
    // pause, then extend to intercept another drifting particle.
    float cycle=fract(trait+benthicFeeding.x*(.10+.064*trait));
    float open=(1.-smoothstep(.54,.77,cycle))+smoothstep(.81,1.,cycle);
-   float extension=mix(.13,1.,open*smoothstep(0.,.32,benthicFeeding.y));
+   float extension=kind==8.?.32:mix(.13,1.,open*smoothstep(0.,.32,benthicFeeding.y));
    mat3 fold=mat3(extension,0.,0., 0.,.48+.52*extension,0., 0.,0.,extension);
    center=root+fold*offset; A=fold*A; B=fold*B; C=fold*C;
    return true;

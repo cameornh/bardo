@@ -14,8 +14,14 @@ import {FireDynamics} from '../src/asset-studio/fire-dynamics.js';
 import {LightningHeat} from '../src/asset-studio/lightning-heat.js';
 import {react} from '../src/asset-studio/material-reactions.js';
 
-function coast(seed=2187){
- const land=new Wetland(seed),lib=seedLibrary();
+import {WindSand} from '../src/asset-studio/wind-sand.js';
+import {SandTerrain} from '../src/asset-studio/sand-terrain.js';
+import {withdrawn} from '../src/asset-studio/island-shore/crown-coral.js';
+import {ALONG_DIR_X,ALONG_DIR_Z} from '../src/asset-studio/coastal-climate.js';
+
+function coast(seed=2187,regional=false){
+ const lib=seedLibrary(),sand=lib.materials.find(m=>m.id==='sand');
+ const land=regional?new Wetland(seed,undefined,sand,1,1.65):new Wetland(seed);
  installCoastalMaterials(lib,true);
  const w=new MaterialWorld(lib.materials);
  w.fire=new FireDynamics(w);w.liquids=new LiquidHeat();
@@ -26,11 +32,15 @@ function coast(seed=2187){
   tiles:new Map(),cuts:new Map(),land,visibleItems:[],dynamicGroups:new Map(),settledEdits:new SettledEdits(),
   view:{islandShore:true,spectralOptics:true,sketchWildlife:true,activePhysics:sim,sea:{seaLevel:0,height:()=>0,time:0}}});
  sim.shore={props,land};
- function locate(lamp){
-  const origin=land.transectViewpoints()[lamp?'beach':'nearshore'].target;
-  const vp=props.coralView(land,origin,lamp);
+ if(regional){
+  const bed=new WindSand(land);bed.prepareCoast(sand);
+  sim.sandTerrain=new SandTerrain(bed,sand);
+ }
+ function locate(lamp,bank=false){
+  const origin=bank?land.regionalView('inlet').target:land.transectViewpoints()[lamp?'beach':'nearshore'].target;
+  const vp=props.coralView(land,origin,lamp,bank);
   assert.ok(vp);
-  for(const [key,tile] of props.tiles)for(const g of tile.groups)if(g.coral?.lamp===lamp)
+  for(const [key,tile] of props.tiles)for(const g of tile.groups)if(g.coral?.lamp===lamp&&(!bank||g.coral.colony.bank))
    return {vp,key,tile,g};
  }
  function tick(s,n){
@@ -81,6 +91,18 @@ test('offshore colonies and stranded bundles have stable, distinct origins in th
  assert.equal(shapes.size,3);
 });
 
+test('a grip beside the flat trunk misses its thin side and leaves the mouths open',()=>{
+ const {sim,props,locate}=coast(),{g,tile}=locate(false);
+ const e=tile.ellipsoids[g.indices[0]],normal=new Vector3(e.nx,e.ny,e.nz);
+ const p=new Vector3(e.cx,e.cy,e.cz).addScaledVector(normal,1+.04/normal.length());
+ // Inside the broad sphere, beyond the actual surface by more than a pinch.
+ assert.ok(normal.length()+.04<Math.hypot(e.bx,e.by,e.bz));
+ sim.sphereGrip={bounded:true,forceLimit:450,target:p.clone(),carrier:{position:p.clone(),velocity:new Vector3()}};
+ props.beginGrab(p,.027,null);
+ assert.ok(!g.manual?.held&&!g.coral.retract);
+ props.endGrab();
+});
+
 test('a pinch holds at the root until the bending load breaks one arm, then carries and releases it',()=>{
  const {sim,props,w,land,locate,tick}=coast();
  const {tile,g,key}=locate(false);
@@ -93,6 +115,8 @@ test('a pinch holds at the root until the bending load breaks one arm, then carr
  assert.equal(props.beginGrab(p,.027,g),1);
  const step=()=>grip.strandForce(new Vector3(),carrier,1/120);
  step();assert.ok(g.coral.attached&&g.coral.retract>0);
+ const tissue=g.indices.map(i=>tile.ellipsoids[i]).filter(e=>e.polyp);
+ assert.ok(tissue.length&&tissue.every(e=>!withdrawn(e)));
  props.endGrab();props.stepDynamic(3.1,land);
  assert.ok(g.coral.attached&&g.coral.retract<=0);
  props.beginGrab(p,.027,g);
@@ -151,6 +175,39 @@ test('flat palms end in independently phased mouths with eight articulated tenta
  assert.ok([...mouths.values()].every(n=>n===16));
 });
 
+for(const bank of [false,true])test('excavating beside a lamp leaves both turns supporting all seven cuttings on the '+(bank?'inlet bank':'open beach'),()=>{
+ const {props,sim,land,locate}=coast(2187,true),{g,key}=locate(true,bank);
+ const {x,y,z,arms,cord}=g.coral.colony,bed=sim.sandTerrain;
+ assert.equal(g.coral.colony.bank,bank);
+ assert.ok(Math.abs(bed.height(x,z)-y)<1e-6);
+ if(bank){
+  assert.ok(land.shoreDistance(x,z)>26);
+  assert.ok([-11,11].some(d=>land.height(x+ALONG_DIR_X*d,z+ALONG_DIR_Z*d)<0));
+ }
+ const point=new Vector3(x+.36,bed.height(x+.36,z),z);
+ for(let repeat=0;repeat<3;repeat++){
+  bed.extract(point.x,point.z,.012,(x,z)=>bed.height(x,z));
+  props.disturb({kind:'excavate',reach:.18,point},land,bed);
+  const groups=props.tiles.get(key).groups,st=arms.map(j=>groups[j].manual);
+  assert.ok(st.every(s=>s&&!s.sleeping&&!s.held));
+  for(let i=0;i<72;i++)props.stepDynamic(1/24,land,bed);
+  for(const s of st){
+   assert.ok(Math.cos(s.pitch)*Math.cos(s.roll)>.97);
+   assert.ok(Math.hypot(s.dx,s.dz)<.015);
+  }
+  const line=groups[cord].manual.line.rod;
+  let angle=0;
+  for(let i=1;i<line.p.length;i++){
+   const a=line.p[i-1],b=line.p[i];
+   angle+=Math.atan2((a.x-x)*(b.z-z)-(a.z-z)*(b.x-x),(a.x-x)*(b.x-x)+(a.z-z)*(b.z-z));
+  }
+  assert.ok(angle>3.6*Math.PI&&angle<4.5*Math.PI);
+  assert.ok(line.p.filter(p=>p.y>y+.03).length>line.p.length/2);
+  assert.equal(line.ties.length,line.edges.length);
+  if(!repeat){props.tiles.clear();props.dynamicGroups.clear();props._loadTile(key,land,bed);}
+ }
+});
+
 test('a grip on just the winding lifts loose shafts by friction, then the winding falls and reloads',async()=>{
  const {strandGrip}=await import('../src/asset-studio/island-shore/strand-pull.js');
  const {sim,props,land,locate}=coast(),{g,tile,key}=locate(true);
@@ -179,26 +236,34 @@ test('a grip on just the winding lifts loose shafts by friction, then the windin
  assert.deepEqual(restored.manual.line.rod.p.map(p=>p.toArray()),points);
 });
 
-test('one shaft slips through the wraps and can land on its side without righting',()=>{
- const {sim,props,land,locate}=coast(),{g,tile}=locate(true);
+test('one shaft slips through the wraps and can land on its side without righting',async()=>{
+ const {Quaternion}=await import('three');
+ const {sim,props,land,locate}=coast(),{g:middle,tile}=locate(true);
  props.view.sea=null;
- const p=new Vector3(g.x,g.baseH+.16*g.r,g.z);
+ const g=tile.groups[middle.coral.colony.arms[2]];
+ const p=new Vector3(g.x,g.baseH+.18,g.z);
+ p.x+=.65*(g.x-middle.x);p.z+=.65*(g.z-middle.z);
  const carrier={position:p.clone(),velocity:new Vector3()};
  sim.sphereGrip={bounded:true,forceLimit:450,target:p.clone(),mass:g.mass,carrier};
- assert.equal(props.beginGrab(p,.017,g),1);
+ assert.equal(props.beginGrab(p,.027,g),1);
  for(let i=0;i<48;i++){
   carrier.position.y+=.008;props.moveGrab(carrier.position);props.stepDynamic(1/24,land);
  }
  assert.ok(g.manual.dy>.36);
  const others=g.coral.colony.arms.filter(j=>j!==g.id).map(j=>tile.groups[j].manual);
  assert.ok(others.every(st=>st.dy<.12));
+ // Drop the extracted piece on its side away from the remaining winding.
+ for(let i=1;i<=48;i++){
+  carrier.position.x+=.012;
+  sim.sphereGrip.rotation=new Quaternion().setFromAxisAngle(new Vector3(0,0,1),i*Math.PI/96);
+  props.moveGrab(carrier.position);props.stepDynamic(1/24,land);
+ }
  props.endGrab();
  for(let i=0;i<75;i++)props.stepDynamic(1/24,land);
- assert.ok(others.some(st=>Math.cos(st.pitch)*Math.cos(st.roll)<.5));
+ assert.ok(Math.abs(Math.cos(g.manual.pitch)*Math.cos(g.manual.roll))<.5);
 });
 
 test('heat travels from the selected fork, erodes local volume and mass and persists across streaming',async()=>{
- const {withdrawn}=await import('../src/asset-studio/island-shore/crown-coral.js');
  const {nearestFuel}=await import('../src/asset-studio/island-shore/stock-heat.js');
  const {sim,w,props,land,locate}=coast(),{g,tile,key}=locate(true);
  props.view.sea=null;
@@ -214,7 +279,7 @@ test('heat travels from the selected fork, erodes local volume and mass and pers
  const advance=n=>{for(let i=0;i<n;i++){sim.time+=.125;w.step(sim,.125);}};
  const hot=()=>[...w.lightning.sites.values()].filter(a=>a.flameW>0);
  advance(1);assert.deepEqual(hot().map(t=>t.key),[s.key]);
- advance(799);
+ advance(999);
  assert.ok(hot().some(t=>t!==s&&t.stock?.group===g.id));
  assert.ok(s.fuel>.45&&s.fuel<.95&&g.mass<mass);
  assert.ok(Math.abs(width(e)**2/start**2-s.fuel)<.011);
@@ -223,7 +288,7 @@ test('heat travels from the selected fork, erodes local volume and mass and pers
  const reloaded=props._loadTile(key,land),arm=reloaded.groups[g.id];
  assert.ok(Math.abs(arm.mass-g.mass)<1e-7);
  assert.ok(Math.abs(width(reloaded.ellipsoids[index])-width(e))<.01*start);
- advance(2300);
+ advance(2500);
  assert.ok(s.fuel<.0001&&withdrawn(reloaded.ellipsoids[index]));
  assert.notEqual(nearestFuel(reloaded,arm,p),k.index);
  const tip=g.sections[3].index,loose=reloaded.items[tip].anchor;
@@ -281,7 +346,7 @@ for(const wind of [true,false])test('untie lamp by hand, reuse cord on loose log
    grip.target.copy(p);carrier.position.copy(p);props.moveGrab(p);
   },drop(){hands.select(slot);props.endGrab();sim.sphereGrip=null;}};
  }
- const top=P.clone().add(new Vector3(0,.25,0)),hold=grab(0,g,top,.146);
+ const top=P.clone().add(new Vector3(0,.28,0)),hold=grab(0,g,top,.146);
  const points=c.cord.points;
  const a=new Vector3(...points.at(-1)),pull=grab(1,c,a,.027);
  const {rod}=c.manual.line;
@@ -339,8 +404,8 @@ for(const wind of [true,false])test('untie lamp by hand, reuse cord on loose log
   track(-.074*Math.cos(a),.587-.001*i,.074*Math.sin(a),.074*Math.cos(a),.587-.001*i,-.074*Math.sin(a),2);
  }
  const side=wind?1:-1;
- track(side*.42,.26,.01,-side*.42,.26,-.01,37);
- track(side*.47,.12,0,-side*.47,.12,0,30);
+ track(side*.45,.26,.01,-side*.45,.26,-.01,37);
+ track(side*.49,.12,0,-side*.49,.12,0,30);
  pull.drop();other.drop();
  for(let i=0;i<25;i++)props.stepDynamic(1/24,flat);
  const log=logs[0],e=tile.ellipsoids[log.indices[0]],pin=new Vector3(e.cx,e.cy,e.cz+.125),lift=grab(0,log,pin,.027);

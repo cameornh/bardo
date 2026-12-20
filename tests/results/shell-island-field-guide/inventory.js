@@ -566,7 +566,7 @@ const inventory=[
   "id": "crown-coral",
   "name": "Salmon crown coral",
   "latin": "Imagined species",
-  "note": "A wide trunk fans into flattened forks. Pale polyps take zooplankton from the water and retract when touched. Broken tips shed their polyps as they dry and burn slowly with a blue flame. Look for short bundles tied with a slipped reed hitch on the upper beach."
+  "note": "A wide trunk fans into flattened forks. Pale polyps catch zooplankton and fold their tentacles inward when touched. Broken tips shed their polyps as they dry and burn slowly with a blue flame. Look for short bundles tied with a slipped reed hitch on the upper beach and along tidal inlet banks."
  },
  {
   "status": "Beach",
