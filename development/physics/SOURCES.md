@@ -235,3 +235,8 @@ These sources informed the chat request for general section failure and burn-rat
 - [Effect of drought stress on bending stiffness in petioles of Caladium bicolor](https://pubmed.ncbi.nlm.nih.gov/24190949/) informs the contribution of water to support in soft tissue. The [attachment calculation](../../src/asset-studio/thermal-strength.js) estimates this contribution for the fictional coral.
 - [USDA Forest Products Laboratory, Wood Handbook, chapter 4](https://research.fs.usda.gov/treesearch/37428) distinguishes moisture in wood from free surface water. The [heated log comparison](SHORELINE.md#particle-heating-and-bond-loss) checks sensitivity to drying in stiff material.
 - [Penn State, traction and flash temperature](https://www.me.psu.edu/chang/me462/handouts/traction.pdf#page=9) informs the relation between sliding speed, material properties and brief contact heating in the [stone calculation](../../src/asset-studio/island-shore/rock-contact.js). Grain scale and energy partition are estimates.
+
+### Gel supply and recovery
+
+- [Ecophysiology of Extant Marine Bivalvia](https://journals.ku.edu/treatiseonline/article/download/6583/6019#page=11) describes particle sorting and mucus-bound rejects. [The recovery comparison](SHORELINE.md#gel-supply-and-recovery) uses bivalve filtration as a proxy for secretion. The amber material's adhesion and yield are fictional.
+- [Microphytobenthic extracellular polymers and bacterial degradation in intertidal sediments](https://aslopubs.onlinelibrary.wiley.com/doi/10.4319/lo.2013.58.4.1463) motivates distinct algal production and breakdown terms in the [deposit balance](../../src/asset-studio/coastal-deposits.js). The transfer rates are simulation estimates.

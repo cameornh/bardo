@@ -14,11 +14,7 @@ A species can have a characteristic diet, gait, anatomy or learned response. A m
 
 ## Resume here
 
-**4 of the 14 original findings remain open.** [Items 1–9 and 11 are resolved](#evidence-of-progress). Next, take item 10. Clear a gel deposit and measure recovery with and without a producer. Compare continuous simulation with unloading and revisiting the same site.
-
-## Priority 2 · Matter, energy and transport
-
-10. **Growth, stranding and recovery.** [Gel deposits](../../src/asset-studio/island-shore/gels.js) sample source ids and probabilities at generation. Distinguish equilibrium world initialization from ongoing synthesis. Model supply from producers, transport, decomposition and loss with a stock balance. Clear a tile and follow recovery with and without producers. Compare first load to a long-running undisturbed control. Never create a renewable source by unloading a tile.
+**3 of the 14 original findings remain open.** [Items 1–11 are resolved](#evidence-of-progress). Next, take item 12. Measure a predator's path into a refuge and compare it with an equally sized opening in a player-built structure.
 
 ## Priority 3 · Anatomy, perception and behaviour
 
@@ -27,6 +23,8 @@ A species can have a characteristic diet, gait, anatomy or learned response. A m
 14. **Presence versus interaction.** [Animal contact](../../src/asset-studio/island-shore/animal-contact.js) combines visibility, life state and species fallback in availability. Separate occupancy and actual occlusion from display fading. Derive reach and mass from the active individual and its anatomy. Test a hidden animal under movable cover, a transient swimmer and an unloaded population sampled back into an enclosure. Changing view or LOD alone must leave the outcome unchanged.
 
 ## Evidence of progress
+
+- **10 · Resolved.** [Gel supply and recovery](../physics/SHORELINE.md#gel-supply-and-recovery) now track dissolved supply, production, drift, stranding, decay and export. After 24 ecological hours the [clearing comparison](../../tests/studio-gel-recovery.html) recovered 54.7% with active producers, 7.2% from residual drift and zero without either. [Tests](../../tests/studio-gel-recovery.test.js) compare late discovery, repeated stripping and simultaneous old and new pieces at the same site. A dried jelly has no continuing source.
 
 - **9 · Resolved.** [Particle heating and bond loss](../physics/SHORELINE.md#particle-heating-and-bond-loss) depend on contact time, exposed mass, water and the load-bearing section. In the [five-sample comparison](../../tests/studio-particle-heat.html), 6.5 mJ ignited dry shavings and an unfamiliar fibre with the same properties. The intact twig and wet control remained cold enough to avoid a flame. The oxygen-free sample charred. [Tests](../../tests/studio-particle-heat.test.js) account for contact work, heat, water, fuel and oxygen and isolate failure to the dried tip.
 

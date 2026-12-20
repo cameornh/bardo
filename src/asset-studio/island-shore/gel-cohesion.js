@@ -7,12 +7,11 @@ const centerY=s=>s.floor+s.lift+.5*s.thickness;
 // spatial neighbor. Folding, crossing a tile or touching the torn ends
 // cannot change the topology. The authoritative bodies outlive draw tiles.
 function join(a,b){
+ // A newly resolved layer cannot stitch itself to a transported strip.
+ if(a.peeled||b.peeled)return;
  const rest=Math.hypot(b.birthX-a.birthX,b.birthZ-a.birthZ,b.restY-a.restY);
  const scale=Math.max(.028,Math.min(.072,rest));
- const m=gels[a.gel].cohesion;
- // Tune acceleration rather than force so thinner deposits stay pliable.
- const mass=1/(a.invMass+b.invMass),k=m.elastic*mass/scale;
- const edge={a,b,rest,scale,k,damping:2*m.damping*Math.sqrt(k*mass),creep:0,damage:0};
+ const edge={a,b,rest,scale,creep:0,damage:0};
  a.nextGel=b.prevGel=edge;
  a.mat.edges.push(edge);
 }
@@ -29,11 +28,14 @@ function pull(s,x,y,z){
 }
 
 function tension(edge,dt){
- const {a,b,rest,scale,k,damping}=edge;
+ const {a,b,rest,scale}=edge;
  const dx=b.px-a.px,dy=centerY(b)-centerY(a),dz=b.pz-a.pz;
  const d=Math.hypot(dx,dy,dz);
  if(d<1e-7)return;
  const m=gels[a.gel].cohesion;
+ // Use the surviving cross section after secretion, erosion or boiling.
+ const mass=1/(a.invMass+b.invMass),k=m.elastic*mass/scale;
+ const damping=2*m.damping*Math.sqrt(k*mass);
  const strain=(d-rest)/scale;
  // Delayed recovery in the tacky gels, almost purely elastic in the bell.
  const target=Math.max(0,Math.min(strain*.53,m.rupture*.34));
@@ -82,14 +84,21 @@ export class GelMats{
    if(!mat.active||!mat.edges.some(({a,b,broken})=>!broken&&(a.held||b.held||a.awake||b.awake)))continue;
    // A pull can propagate across multiple links within the same tick.
    // Integrate every member of this connected chain at the same cadence.
-   for(const s of mat.sections)if(s){
+   for(const s of mat.sections)if(s&&!s.dormant){
     s.paired=true;
     if(s.held){
      (s.reaction??=new Vector3()).set(0,0,0);
      this.hands.push(s);
     }
    }
-   for(const link of mat.edges)if(!link.broken)this.live.push(link);
+   for(const link of mat.edges)if(!link.broken){
+    const {a,b}=link;
+    if(a.dormant||b.dormant){
+     // A trace film cannot carry a free end. Two resting sections
+     // can still thicken side by side as new material arrives.
+     if(a.peeled||b.peeled)link.broken=true;
+    }else this.live.push(link);
+   }
   }
  }
  solve(dt,step){
@@ -134,7 +143,7 @@ function gather(s,load){
  const origin=parts[0].source,p=load.pose;
  tangent.set(0,0,0);
  for(const edge of [s.prevGel,s.nextGel]){
-  if(!edge||edge.broken)continue;
+  if(!edge||edge.broken||edge.a.dormant||edge.b.dormant)continue;
   const other=edge.a===s?edge.b:edge.a;
   if(!Number.isFinite(other.floor))continue;
   tip(other,neighbor);
@@ -166,7 +175,7 @@ export function stretchFold(s,load){
  const part=load.parts[1],edge=s.nextGel;
  part.strandReach=0;
  if(s.peeled)gather(s,load);
- if(!edge||edge.broken||!s.mat.active)return;
+ if(!edge||edge.broken||!s.mat.active||edge.b.dormant||s.dormant)return;
  const {b,rest,scale}=edge;
  if(!(s.peeled||b.peeled)||!Number.isFinite(b.floor))return;
  const origin=load.parts[0].source,p=load.pose,v=part.rotated;

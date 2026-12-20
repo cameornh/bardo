@@ -1,3 +1,4 @@
+import {GelLayers} from './gel-layers.js';
 import {boundaryFilm} from './gels.js';
 import {faceNormal} from './water-entry.js';
 import {INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../coastal-climate.js';
@@ -40,7 +41,7 @@ function bore(velocity,level,datum,depth){
 export class RollingStones{
  constructor(sea,bed,x,z){
   this.sea=sea;this.bed=bed;this.x=x;this.z=z;
-  this.local=new Map();this.gelBodies=new Set();this.motion=new SwashBodies();
+  this.local=new Map();this.gelBodies=new Set();this.layers=new GelLayers();this.motion=new SwashBodies();
   // The unbounded coast shares integrated states by bed elevation and
   // submerged weight. Interacted stones have their own local current,
   // slope, position and velocity, independent of prop streaming.
@@ -62,7 +63,7 @@ export class RollingStones{
  }
  body(g){return g.grain&&this.local.get(stoneId(g));}
  distance(g){return this.body(g)?.travel??this.background(g,'travel');}
- track(g,tile){
+ track(g,tile,stock=this.motion.props?.ecology?.gelStock){
   const id=stoneId(g);
   let s=this.local.get(id);
   if(!s){
@@ -71,7 +72,10 @@ export class RollingStones{
    if(this.motion.rocks&&g.grain.stone&&g.mass>0)s.invMass=1/g.mass;
    s.groupId=g.id;s.id=id;
    this.local.set(id,s);
-   if(s.gel)this.gelBodies.add(s);
+   if(s.gel){
+    this.gelBodies.add(s);
+    if(g.deposit)this.layers.bind(s,g.deposit,stock);
+   }
    if(s.matKey)this.motion.mats.register(s,g.baseH);
   }else if(tile)s.tile=tile;
   return s;
@@ -87,7 +91,7 @@ export class RollingStones{
    }
    s.mat.active=true;
   }
-  if(s.bulkWater!=null||s.film)g.mass=1/s.invMass;
+  if(s.gel||s.bulkWater!=null||s.film)g.mass=1/s.invMass;
   if(!s.held&&(this.motion.rocks||s.matKey)){
    const pose=st.swashHeld;
    s.px=g.x+st.dx+(pose?.dx??0);s.pz=g.z+st.dz+(pose?.dz??0);

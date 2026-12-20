@@ -1,6 +1,6 @@
 import {drawCoastalFish} from './fish-form.js';
 import {advanceAlarm} from './island-shore/release-response.js';
-import {drifterWindage} from './gulf-offshore.js';
+import {drifterWindage,drifterUnits} from './gulf-offshore.js';
 import {seatPose} from './fauna-contact.js';
 import {FAUNA_SECTOR_M,localStock} from './coastal-food.js';
 import {gulfPassages,schoolShare,catchBriefSquid} from './coastal-migration.js';
@@ -241,13 +241,16 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
   const range=hypot(v.x-v.homeX,v.z-v.homeZ);
   v.visibility=min(1,v.visibility+dt*.4,(46-range)/6,(180-v.dry)/22);
   if(v.visibility<=0){
-   if(v.dry>=180 && eco?.recordStranding?.(v.speciesId,v.stage,v.foodSector,v.presence)){
+   const paid=v.dry>=180&&eco?.recordStranding?.(v.speciesId,v.stage,v.foodSector,v.presence);
+   if(paid){
     // Publish the spent bell with the same worker transaction as the
     // litter credit. Only the physical residue passes to the shore solver.
     const remains=eco.jellyStrandings;
     if(remains&&(v.speciesId===moon||v.speciesId==='sea-nettle')){
      const {speciesId,x,z,yaw,size}=v;
-     remains.push({serial:(remains.at(-1)?.serial??0)+1,speciesId,x,z,yaw,size});
+     const share=min(1,paid/(drifterUnits(v.stage)*.001));
+     const loss=eco.gelStock?.['wrack-gel'].loss??0;
+     remains.push({serial:(remains.at(-1)?.serial??0)+1,speciesId,x,z,yaw,size,share,loss});
      if(remains.length>16)remains.shift();
     }
     // A dead animal cannot refloat or repeatedly spend the same slot.

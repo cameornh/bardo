@@ -20,19 +20,20 @@ export const gels={
 };
 
 // A separate random stream keeps existing shells, wood and stone ids stable.
-// Only a few patches of stranded material retain enough hydrated gel.
-// Follow a valve margin or the damp apron of a rock.
+// Sample collection sites once in world coordinates. Preserve the
+// original spatial thinning and stream order so existing seed locations
+// and subsequent prop ids do not move. These are potential footprints
+// even on a sterile coast. They confer no stock or renewal rate.
 // Section order defines the connected path. Make the complete
 // path before publishing anything so a truncated tile can't leave a bead.
 export function gelDeposits(groups,items,ellipsoids,land,sea,random,emit){
  const seen=new Set();
  for(const g of groups){
-  if(!g.indices.length||g.baseH<sea-.16||g.baseH>sea+1.42||g.grain?.gel)continue;
+  if(!(g.cupped||g.roughBed)||!g.indices.length||g.baseH<sea-.16||g.baseH>sea+1.42)continue;
+  const glue=g.cupped,id=glue?'shell-glue':'slick-film';
+  const coverage=g.outcrop?.88:.17;
+  if(seen.has(id)||random()>coverage)continue;
   const source=items[g.itemIndices[0]]?.materialId??g.grain?.stone;
-  const id=g.outcrop||source==='algal-crust'||g.grain?.stone==='coquina-rock'?'slick-film':
-   source==='shell-calc'||source==='ribbed-valve'?'shell-glue':null;
-  if(!id||seen.has(id)||random()>(g.outcrop?.88:.17))continue;
-  const glue=id==='shell-glue';
   // Use the long axis of a real source lobe. On a ledge start at the
   // outermost exposed edge instead of in the middle of a buried block.
   let e=ellipsoids[g.indices[0]];
@@ -76,9 +77,9 @@ export function gelDeposits(groups,items,ellipsoids,land,sea,random,emit){
 
 // A flattened bell is the deposit. The seven soft strips can be peeled
 // independently. Two pairs of horseshoe marks travel with the inner folds.
-export function jellyDeposit({speciesId:source,x,z,yaw=0,size:r},land){
+export function jellyDeposit({speciesId:source,x,z,yaw=0,size:r,serial,loss=0,share=1},land){
  if(source!=='moon-jelly'&&source!=='sea-nettle')return [];
- const id='wrack-gel',key=id+'/'+x+'/'+z,c=Math.cos(yaw),s=Math.sin(yaw);
+ const id='wrack-gel',key=id+'/'+x+'/'+z+(serial==null?'':'/'+serial),c=Math.cos(yaw),s=Math.sin(yaw);
  const parts=[];
  for(let j=-3;j<=3;j++){
   const t=j/3,edge=t*t,side=Math.sign(j)||1;
@@ -93,13 +94,13 @@ export function jellyDeposit({speciesId:source,x,z,yaw=0,size:r},land){
   if(Math.abs(j)===1&&source==='moon-jelly'){
    for(const sign of [-1,1])lobes[sign<0?2:3]=[sign*.129,-side*.24,side*sign*.45,.184,.68,.32,'ring'];
   }
-  parts.push({id,key,source,x:px,z:pz,y:land.height(px,pz),l,w,h,turn:yaw+.06*t,center:j===0,lobes});
+  parts.push({id,key,source,serial,share,loss,x:px,z:pz,y:land.height(px,pz),l,w,h,turn:yaw+.06*t,center:j===0,lobes});
  }
  return parts;
 }
 
-// Remains from earlier tides keep the transect usable before the first
-// live stranding. Sample exposed strandline sand independently of vegetation.
+// Opening inventory from earlier tides, dated to world hour zero.
+// Even on first discovery much later, all intervening losses apply.
 export function previousStranding(land,sea,x0,z0,span,random,emit){
  if(random()>.46)return;
  for(let i=0;i<14;i++){
@@ -131,6 +132,7 @@ export function updateGel(s,dt){
 
 const axes=[new Vector3(1,0,0),new Vector3(0,1,0),new Vector3(0,0,1)];
 function present(owner,local,shore){
+ if(owner.dormant)return false;
  if(owner.g)return shore?.props.dynamicGroups.get(owner.key)===owner;
  if(owner.body)return owner.body.isValid()&&shore?.rigidSurfaces?.some(b=>b.native===owner);
  return local.get(owner.id)===owner;

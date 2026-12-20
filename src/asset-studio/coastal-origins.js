@@ -59,8 +59,11 @@ export function startOrigins(e,prior){
 
 // Both midpoint probes read the same committed drift. Only the accepted
 // step debits the inshore stock and credits the existing wrack budget.
+export function landingDrive(f){
+ return clamp(.46+.049*f.onshoreWindMs+.12*f.waveEnergy+.23*f.tide.strandingPulse);
+}
 export function landingRate(s,f,h,capacity){
- const drive=clamp(.46+.049*f.onshoreWindMs+.12*f.waveEnergy+.23*f.tide.strandingPulse);
+ const drive=landingDrive(f);
  return Math.min(capacity,s.rafts.approach*(h>0?fraction(.96*drive,h)/h:.96*drive));
 }
 

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gel recovery after clearing</title>
+<style>
+ *{box-sizing:border-box}
+ body{max-width:850px;padding:0 20px;margin:4vh auto;color:#172c38;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+ header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+ h1{font-size:23px;line-height:1.25;margin:0}
+ p,small{color:#4c6270}p{margin:10px 0 20px}
+ form{display:grid;grid-template-columns:1fr 1fr;gap:15px 30px;margin:20px 0}
+ label{display:grid;grid-template-columns:1fr auto;gap:5px}
+ input{width:100%;margin:0;grid-column:1/-1;accent-color:#056f68}
+ button{background:white;border:1px solid #b7c3cb;color:inherit;border-radius:4px;padding:4px 12px;font:inherit}
+ svg{display:block;width:100%}
+ table{border-collapse:collapse;width:100%;margin:12px 0}
+ th,td{border-bottom:1px solid #dae3e8;text-align:right;padding:8px 0;font-weight:400}
+ th{font-size:13px;color:#4c6270}
+ th:first-child,td:first-child{text-align:left}
+ td:first-child:before{content:'';display:inline-block;width:20px;margin-right:8px;border-bottom:3px solid var(--ink);vertical-align:middle}
+ @media(max-width:570px){body{font-size:14px}form{grid-template-columns:1fr}th{font-size:12px}td:first-child{max-width:130px}}
+</style>
+<header><h1>Gel recovery after clearing</h1><small>CPU · 15 min per step</small></header>
+<p>Each site starts at equilibrium. At hour zero the first three sites lose their whole layer. Compare ongoing production with material already in the water and a site with neither supply.</p>
+<form id="controls">
+ <label>Elapsed ecological time<output for="hour"></output><input id="hour" type="range" min="0" max="240" value="24"></label>
+ <label>Producer activity<output for="activity"></output><input id="activity" type="range" min="0" max="200" value="100" step="5"></label>
+ <label>Onshore wind<output for="wind"></output><input id="wind" type="range" min="-20" max="20" value="4"></label>
+ <label>Wave energy<output for="wave"></output><input id="wave" type="range" min="0" max="3" step=".1" value=".8"></label>
+</form>
+<svg viewBox="0 0 720 233" role="img" aria-label="Fraction of the original layer present over ten ecological days"></svg>
+<table>
+ <thead><tr><th>Site</th><th>Delivered</th><th>Lost</th><th>On bed</th></tr></thead>
+ <tbody></tbody>
+</table>
+<header><small id="balance"></small><button type="reset" form="controls">Reset</button></header>
+<p>All quantities are percentages of the original layer. Delivery counts material reaching the bed. Loss includes washout and decomposition. The undisturbed control keeps the original weather and producers. Shellfish filtration and algae in sunlight drive producer activity in the beach.</p>
+<script type="module">
+ import {openCatchment,advanceCatchment,stockError,remaining} from '../src/asset-studio/coastal-deposits.js';
+ const form=document.querySelector('form'),plot=document.querySelector('svg');
+ const start={waterTempFactor:1,onshoreWindMs:4,waveEnergy:.8,tide:{strandingPulse:.2}};
+ const opening=openCatchment(start,1).bed;
+ const percent=x=>(x*100/opening).toFixed(1)+'%';
+ const number=id=>form.elements[id].valueAsNumber;
+ function sample(label,color,f,a,clear,flush=false){
+  const s=openCatchment(start,1);
+  if(flush){s.exported+=s.drift;s.drift=0;}
+  const layer={id:'m',cleared:clear?s.bed:0},stock={m:s},curve=[];
+  let cells,error;
+  for(let i=0;i<=960;i++){
+   const mass=remaining(layer,stock);
+   curve.push(mass/opening);
+   if(i===number('hour')*4){
+    const lost=(clear?0:opening)+s.landed-mass;
+    cells=[s.landed,Math.max(0,lost),mass];
+    error=Math.abs(stockError(s))/opening;
+   }
+   advanceCatchment(s,.25,f,a);
+  }
+  return {label,color,cells,curve,error};
+ }
+ function update(){
+  for(const [i,suffix] of [' h','%',' m/s','×'].entries()){
+   const out=form.querySelectorAll('output')[i];
+   out.value=number(out.htmlFor[0])+suffix;
+  }
+  const f={...start,onshoreWindMs:number('wind'),waveEnergy:number('wave')};
+  const rows=[sample('Local production','#00756c',f,number('activity')/100,true),
+   sample('Drift only','#bb5822',f,0,true),sample('No supply','#6756ad',f,0,true,true),
+   sample('Undisturbed','#697c87',start,1,false)];
+  const max=Math.max(1.1,...rows.map(r=>Math.max(...r.curve)));
+  const x=h=>51+h*2.7,y=v=>200-182*v/max;
+  let chart='';
+  for(let i=0;i<=max;i+=max>1.5?.5:.25){
+   chart+='<path stroke="#dbe4e8" d="M51 '+y(i)+'H699"/><text x="42" y="'+(y(i)+4)+'" text-anchor="end">'+(i*100)+'%</text>';
+  }
+  for(let h=0;h<=240;h+=48)chart+='<text x="'+x(h)+'" y="223" text-anchor="middle">'+h+' h</text>';
+  const now=number('hour');
+  chart+='<path d="M'+x(now)+' 12V200" stroke="#456072" stroke-dasharray="3 4"/>';
+  for(const r of [...rows].reverse()){
+   const d=r.curve.map((v,i)=>x(i/4).toFixed(1)+','+y(v).toFixed(2)).join(' ');
+   chart+='<polyline fill="none" stroke-width="2.4" stroke="'+r.color+'" points="'+d+'"/><circle fill="'+r.color+'" cx="'+x(now)+'" cy="'+y(r.curve[now*4])+'" r="4"/>';
+  }
+  plot.innerHTML='<g fill="#536775" font-size="13">'+chart+'</g>';
+  document.querySelector('tbody').innerHTML=rows.map(r=>
+   '<tr style="--ink:'+r.color+'"><td>'+r.label+'</td>'+r.cells.map(v=>'<td>'+percent(v)+'</td>').join('')+'</tr>').join('');
+  document.getElementById('balance').textContent='Largest relative balance error  '+Math.max(...rows.map(r=>r.error)).toExponential(1);
+ }
+ form.oninput=update;
+ form.onreset=()=>queueMicrotask(update);
+ update();
+</script>
+</html>

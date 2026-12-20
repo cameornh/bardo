@@ -54,11 +54,11 @@ Press **Play physics** and select a gel from the transect menu. Get close and us
 | --- | --- | --- |
 | ![Amber glue following a shell](shore-gel-amber.png) | ![Blue gel with four pale rings on a flattened moon jelly](shore-gel-blue.png) | ![Green film near coquina](shore-gel-green.png) |
 
-Shell glue curves around a valve and green slick gel spreads beside rock or algae. The initial strandline includes flattened jellyfish from earlier tides. Look for four pale rings on a moon jelly. During play, a stranded moon jelly or sea nettle can refloat until it dries out. Once the ecology simulation retires it, the spent bell can leave a new patch of blue spring gel on gently sloping ground. The residue adds no extra food. The solver skips overlapping deposits and limits new ones to three per 18 m tile. Seaweed alone produces no blue gel.
+Shell glue curves around a valve and green slick gel spreads beside rock or algae. The initial strandline includes flattened jellyfish from earlier tides. Look for four pale rings on a moon jelly. During play, a stranded moon jelly or sea nettle can refloat until it dries out. Once the ecology simulation retires it, the spent bell can leave a new patch of blue spring gel on gently sloping ground. The residue adds no extra food. A later stranding at the same spot has a separate body, age and mass. Seaweed alone produces no blue gel. See [supply and recovery](#gel-supply-and-recovery).
 
 Use the smallest grip on one edge and lift slowly to peel up the rest. A sharp tug can snap a strand. For a steadier test, brace the far end with one hand, tap **Left Shift** to use the other and pull. A broad grip can take the whole mat. Amber draws into a long thread and relaxes slowly. Blue recoils more quickly. Green film parts after a short pull.
 
-The [two-hand replay](../../tests/studio-gel-preview.html?test=wetland) moves one grip about 1.4 cm per water tick and leaves the other in place. The measurements below are for the three sampled deposits. Each has its own footprint and thickness. The first tear also depends on speed, direction and how much of the mat the hand encloses.
+The December 16 [two-hand replay](../../tests/studio-gel-preview.html?test=wetland) moves one grip about 1.4 cm per water tick and leaves the other in place. The measurements below are for the three sampled deposits. Each has its own footprint and thickness. The first tear also depends on speed, direction and how much of the mat the hand encloses.
 
 | Deposit | Hand travel to first tear | Largest lift outside the grip | Under tension | After release of tension |
 | --- | ---: | ---: | --- | --- |
@@ -79,6 +79,29 @@ Open the [live beach replay](../../tests/studio-tide-preview.html?test=wetland) 
 | ![Grass catches fire](shore-ignition.png) | ![Smoke and flame bending in the wind](shore-fire.png) | ![Glowing ember over sand](shore-ember.png) | ![Ash below the stems](shore-ash.png) |
 
 The GPU uses a shared turbulent field carried by the plume to shape the luminous fronts and smoke within the projected Gaussians. Flame age, entrainment and cooling control the contours and emission. This approximates flame sheets without a 3D fluid grid. Firebrands still transport heat in the CPU simulation. Char oxidation sheds up to 192 visual ash samples at a time. They drift, settle, follow excavation, wash away and expire after a minute. Ash has no separate grab or ignition behavior.
+
+### Gel supply and recovery
+
+December 20 · [Adjustable comparison](../../tests/studio-gel-recovery.html) · [Numerical checks](../../tests/studio-gel-recovery.test.js) · [Biological references](SOURCES.md#gel-supply-and-recovery)
+
+The [coastal ecology](../../src/asset-studio/coastal-deposits.js) integrates a finite, nonfood supply for each representative catchment. Water exchange imports dissolved material and exports unused precursor. Actual bivalve filtration and illuminated benthic algae drive conversion into amber and green material respectively. The suspended stock can wash offshore or strand under the same wind, waves and tide used for wrack. Stranded material loses mass to decomposition and wave scour. An empty shell or a rock marks a collecting surface. Moving it does not create another producer.
+
+The CPU solves first-order transfers on accepted ecological steps. One stock unit equals the hydrated reference mass of a receiving section. The opening inventory plus imports equals remaining precursor, drift and bed stock plus exports, decomposition and washout. The model accounts for nonfood matrix separately from the food web. It assumes regional mixing, fixed seeded collection footprints and estimated rates. It does not track individual dissolved molecules, local nutrient competition or water paths between individual rocks.
+
+[Local sections](../../src/asset-studio/island-shore/gel-layers.js) retain the difference from an undisturbed bed. Over an interval, multiply any previous difference by the exponential of the negative integrated loss rate. This also gives the correction after a long absence. A peeled strip enters the ordinary contact and heat simulation. Only incoming material can form a new layer in the vacated space. Below 0.4 mm a film retains its inventory without a separate graspable body. A new section has a distinct identity. On the original bed, incoming gel mixes with the actual water, solutes and heat left after coating or boiling. A paid jellyfish stranding delivers one dated pulse and has no continuing inlet. Remains from earlier tides age from world start. A steep surface exports a bell that cannot settle.
+
+The comparison starts from constant forcing with 4 m/s onshore wind, wave energy 0.8, tide pulse 0.2, temperature factor 1 and 15-minute steps. Clear the whole bed at hour zero. The drift-only case stops production while retaining material already in transit. The empty case also removes that drift.
+
+| Ecological hours | Active producers | Drift only | No supply | Undisturbed |
+| ---: | ---: | ---: | ---: | ---: |
+| 6 | 17.94% | 9.29% | 0% | 100% |
+| 24 | 54.66% | 7.17% | 0% | 100% |
+| 72 | 90.68% | 1.48% | 0% | 100% |
+| 240 | 99.96% | 0.006% | 0% | 100% |
+
+- Under fixed conditions, 600 hours from an empty bed converged to the initialized control within 0.00000001 stock units. With Shell Island seed 2187 and changing daylight, the four-day opening simulation gave 1.072 units of amber and 0.852 green. After two further weeks at the same solar hour the stocks were 1.001 and 0.813 respectively.
+- On tile (−1, −2), the test lifted all eleven sections, rebuilt the tile repeatedly and gripped the newly deposited material while the old pieces remained held. A second test compared continuous updates with a 96-hour gap under changing wind and supply. Both paths agreed within 10⁻¹⁰ kg.
+- The local CPU took a median 0.030 ms per update for two reservoirs and 512 attached sections over nine runs of 2,000 steps. This measures stock updates alone. The [in-engine replay](../../tests/studio-gel-preview.html?test=wetland&seed=2187) tore amber, blue and green at 60.2, 29.4 and 15.4 cm of hand travel in this run.
 
 ### Flame colors
 

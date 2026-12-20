@@ -1,4 +1,6 @@
 // Roll the whole piece about its deposited position under the current wave.
+import {remaining} from './coastal-deposits.js';
+import {resolved} from './island-shore/gel-layers.js';
 import {stretchFold} from './island-shore/gel-cohesion.js';
 import {INLAND_DIR_X,INLAND_DIR_Z} from './coastal-climate.js';
 import {DEPOSIT_REACH} from './shore-deposits.js';
@@ -112,7 +114,8 @@ function freeTravel(g,sea,land,sand,manual,recordRelease){
 }
 
 // The whole shell (including its spire) has one pivot and one bed contact.
-export function bedloadPose(load,sea,land,sand,manual){
+const upright={x:0,y:0,z:0,w:1};
+export function bedloadPose(load,sea,land,sand,manual,stock){
  const {group:g,grain,parts,pose}=load;
  const x=g.x+(manual?.dx??0),z=g.z+(manual?.dz??0);
  const {ux,uz,length,thickness}=grain;
@@ -120,7 +123,10 @@ export function bedloadPose(load,sea,land,sand,manual){
  const heightAt=(px,pz)=>bedloadHeight(land,sand,px,pz);
  const body=(sea?.stones??sea?.previewShingle)?.body(g);
  const travel=body?.travel??grainTravel(g,sea,land,sand,manual,true);
- const q=pose.rotation=body?.rotation;
+ const depth=g.deposit?(body?.thickness??thickness*remaining(g.deposit,stock)):thickness;
+ const q=pose.rotation=body?.rotation??(depth!==thickness?upright:undefined);
+ pose.hidden=g.deposit&&(body?body.dormant:depth<resolved);
+ const scale=g.deposit?depth/thickness:1;
  pose.revision=body?.revision;
  pose.lift=body?.lift??0;
  pose.skipper=body?.skipper;
@@ -130,16 +136,14 @@ export function bedloadPose(load,sea,land,sand,manual){
  const c=Math.cos(angle),s=Math.sin(angle),pivot=parts[0].source;
  let restBottom=Infinity,rotatedBottom=Infinity;
  for(const {source:e,rotated:v} of parts){
-  rotate(v,0,e.cx-pivot.cx,e.cy-pivot.cy,e.cz-pivot.cz,ux,uz,c,s,q);
+  const rise=g.deposit?(scale-1)*(e.elevation-pivot.elevation):0;
+  rotate(v,0,e.cx-pivot.cx,e.cy-pivot.cy+rise,e.cz-pivot.cz,ux,uz,c,s,q);
   rotate(v,3,e.ax,e.ay,e.az,ux,uz,c,s,q);
   rotate(v,6,e.bx,e.by,e.bz,ux,uz,c,s,q);
-  rotate(v,9,e.nx,e.ny,e.nz,ux,uz,c,s,q);
+  // Deposition and depletion change the thickness along the material
+  // normal, including when the piece is tilted in a hand.
+  rotate(v,9,e.nx*scale,e.ny*scale,e.nz*scale,ux,uz,c,s,q);
   // A short-lived compression spreads laterally at fixed volume.
-  // Picking and rendering read these same deformed axes and bottom.
-  if(body?.gel&&body.concentration){
-   const scale=body.thickness/grain.thickness;
-   for(let k=4;k<12;k+=3)v[k]*=scale;
-  }
   if(body?.gel&&body.squeeze>.001){
    const h=1-body.squeeze,r=1/Math.sqrt(h);
    for(let i=3;i<12;i+=3){v[i]*=r;v[i+1]*=h;v[i+2]*=r;}
@@ -179,6 +183,10 @@ export function bindBedload(tile,g){
 
 export function writeMovingPart(geometry,index,load,part){
  const e=part.source,v=part.rotated,p=load.pose,center=load.parts[0].source,a=geometry.attributes;
+ if(p.hidden){
+  a.propAxisA.setXYZ(index,0,0,0);a.propAxisB.setXYZ(index,0,0,0);a.propAxisC.setXYZ(index,0,0,0);
+  return;
+ }
  if(p.travel||p.rotation){
   if(part.proxy){
    // Use the original load's pivot and contact lift, even for merged strokes.

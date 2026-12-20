@@ -138,7 +138,7 @@ export class ShoreCoupling{
   this.advanceFilm?.();
   this.bedPores.advance(this.timer);
   if(this.stones){
-   this.props?.syncJellyStrandings?.(this.land,st,this.stones);
+   this.props?.syncDeposits?.(this.land,st,this.stones);
    this.props?.syncEmptyShells?.(this.land,st,this.stones);
    const focus=this.pools.focus;
    if(focus&&focus!==this.lastFocus){this.trackShore(focus.x,focus.z,3);this.lastFocus=focus;}

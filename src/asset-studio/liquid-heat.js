@@ -189,12 +189,13 @@ export class LiquidHeat{
   if(shore?.stones){
    const pos=new Vector3();
    if(heaters.length)for(const b of shore.stones.gelBodies??[]){
-    if(!Number.isFinite(b.floor)||this.sections.has(b))continue;
+    if(b.dormant||!Number.isFinite(b.floor)||this.sections.has(b))continue;
     center(b,pos);
     if(heaters.some(s=>pos.distanceToSquared(s.position)<2.25))this.gel(sim,b);
    }
    for(const [b,s] of this.sections){
     if(shore.stones.local.get(b.id)!==b){this.sections.delete(b);continue;}
+    if(b.dormant)continue;
     center(b,s.position);s.submerged=s.position.y<=sea?.height(b.px,b.pz);
     nodes.push(s);
    }

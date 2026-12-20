@@ -32,6 +32,7 @@ import {benthicHabitat, meadow, seaWhip, reefSponge, macroalga, benthicPoseGLSL,
 import {posedLobe,overlapsLobe,woodClearance,displayShift,displayedLobe,wrackPose,seatLooseProp} from './island-shore/prop-contact.js';
 import {solidBed} from './island-shore/structure.js';
 import {poseHeld,detachPoint,heldPropFloor} from './island-shore/held-pose.js';
+import {presentLayer} from './island-shore/gel-layers.js';
 import {gels,gelDeposits,jellyDeposit,previousStranding} from './island-shore/gels.js';
 import {jointPlanes,hitCell,rockTop} from './island-shore/rock-shape.js';
 import {replayFracture} from './island-shore/rock-fracture.js';
@@ -214,7 +215,8 @@ function appendGelDeposit({groups,items,ellipsoids},land,parts){
    const px=x+u*l*c-v*w*s,pz=z+u*l*s+v*w*c;
    const py=land.height(px,pz),normal=u||v?surfaceNormalAndSlope(land,px,pz,py):n;
    const axes=makeAxes(normal.nx,normal.ny,normal.nz,Math.cos(turn+da),Math.sin(turn+da),a*l,b*w,.54*d*h);
-   return {px,pz,py:py+(detail==='ring'?.81:detail==='rim'?.48:.39*d)*h,axes,detail};
+   const elevation=(detail==='ring'?.81:detail==='rim'?.48:.39*d)*h;
+   return {px,pz,py:py+elevation,axes,detail,elevation};
   });
   sections.push({p,n,strokes});
  }
@@ -227,13 +229,18 @@ function appendGelDeposit({groups,items,ellipsoids},land,parts){
    fixed:false,indices:[],itemIndices:[items.length]};
   groups.push(g);
   g.grain=looseGrain(length,h,m.density,n,false);
-  g.grain.gel=id;g.grain.matKey=key;g.grain.section=section;g.grain.mobility=0;g.gelSource=source;g.matCenter=p.center;
+  // The footprint survives harvesting. New material at the same
+  // coordinates has its own body and must never alias a carried piece.
+  g.deposit=p;
+  if(p.serial!=null||p.cycle)g.stoneId=key+'/'+(p.section??section);
+  g.grain.gel=id;g.grain.matKey=key;g.grain.section=p.section??section;g.grain.mobility=0;g.gelSource=source;g.matCenter=p.center;
   if(p.center)g.matNormal=p.turn+Math.PI/2;
-  for(const {px,py,pz,axes,detail} of strokes){
+  for(const {px,py,pz,axes,detail,elevation} of strokes){
    const tint=detail==='ring'?[.72,.54,.448]:detail==='rim'?[.36,.46,.48]:m.tint;
    appendProp(ellipsoids,g,px,py,pz,axes,...tint,.12,-22,0);
    if(detail==='ring')ellipsoids.at(-1).jellyRing=true;
    ellipsoids.at(-1).gel=id;
+   ellipsoids.at(-1).elevation=elevation;
   }
   items.push({x,y:strokes[0].py,z,r:g.r,materialId:id,label:m.label,anchor:g});
  }
@@ -917,6 +924,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
     const cobble=beginGroup(rx, rz, len * 0.65, Math.max(0.45, len * 12), false);
     cobble.grain=looseGrain(len,thk*1.3,2.35,rn,false);
     cobble.grain.stone='coquina-rock';
+    if(liveShore)cobble.roughBed=true;
     const axes = makeAxes(rn.nx, rn.ny, rn.nz, Math.cos(yaw), Math.sin(yaw), len, wid * 0.5, thk * 0.65);
     // Some broad slabs lie obliquely with a buried heel and a clear rim.
     // Rotate the actual covariance frame before clipping its mineral faces.
@@ -1164,6 +1172,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
      const res = emitShell(sx, sz, true);
      if (res?.ok && !addedShell) {
       activeGroup = res.group;
+      if(liveShore)activeGroup.cupped=true;
       pushItem({x: sx, y: res.sh + 0.018, z: sz, r: 0.34, ...res.valve, materialId: 'shell-calc', label: PROP_LABELS['shell-calc']});
       activeGroup = null;
       addedShell = true;
@@ -1252,6 +1261,10 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
     const materialId=sponge?'pore-sponge':algae?'algal-crust':stone?'reef-chip':valve?'ribbed-valve':'shell-grit';
     const group=beginGroup(x,z,radius,2200*radius**3,true);
     group.seafloor=true;
+    if(liveShore){
+     if(algae)group.roughBed=true;
+     if(valve)group.cupped=true;
+    }
     const axes=(a,b,c,dir=yaw)=>makeAxes(nx,ny,nz,Math.cos(dir),Math.sin(dir),2*a,b,c);
     const base=axes(radius,radius*(.45+.42*random()),radius*(sponge ? .16 : stone ? .31 : .24));
     const shade=stone ? .22+random()*.21 : .24+random()*.55;
@@ -1349,7 +1362,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
     const axis=Math.atan2(ALONG_DIR_Z,ALONG_DIR_X)+.7*(random()-.5);
     const u=Math.cos(axis),v=Math.sin(axis),L=1.05+.85*random(),H=L*(.22+.10*random());
     const bank=beginGroup(x,z,L,1900*L*H*H,true);
-    bank.outcrop=true;
+    bank.outcrop=true;bank.roughBed=true;
     // Break up a sloping shell bed at uneven intervals. The thinner
     // upper layer pinches out and exposes ledges at the waterline.
     tileBudget=ellipsoids.length+22;
@@ -1389,7 +1402,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
      const y=land.height(a,b),n=surfaceNormalAndSlope(land,a,b,y);
      const len=.38+.31*random(),w=len*(.58+.18*random()),h=len*(.37+.11*random());
      const block=beginGroup(a,b,len*.62,Math.PI/6*len*w*h*2200);
-     block.grain=looseGrain(len,h,2.2,n,false);block.grain.stone='coquina-rock';
+     block.grain=looseGrain(len,h,2.2,n,false);block.grain.stone='coquina-rock';block.roughBed=true;
      pushEllipsoid(a,y+h*.35,b,makeAxes(n.nx,n.ny,n.nz,u,v,len,w*.5,h*.5),
       .37,.30,.21,.86,62);
      pushItem({x:a,y:y+h*.27,z:b,r:len*.54,materialId:'coquina-rock',label:'Loose coquina block'});
@@ -1600,7 +1613,7 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
   mat3 basis=mat3(viewMatrix)*M;
   vec3 depthAxes=vec3(basis[0].z,basis[1].z,basis[2].z);
   float depthExtent=1.78*length(depthAxes);
-  if(z+depthExtent<=nearDepth||any(greaterThan(abs(v.xy),(z+reach)/focal+reach))){
+  if(reach<=0.||z+depthExtent<=nearDepth||any(greaterThan(abs(v.xy),(z+reach)/focal+reach))){
    gl_Position=vec4(2.,2.,2.,1.);return;
   }
   #ifdef LIVE_BLADES
@@ -2242,7 +2255,7 @@ export class CoastalPropsView {
    const tile=this.tiles.get(key)??(gel&&this.cuts.has(key)?this._loadTile(key,land,this.view.sand):
     coastalPropsForTile(land,i,j,this.crownsForTile,this.view.spectralOptics,true));
    for(const g of tile.groups){
-    if(!(gel?g.grain?.gel===kind&&g.matCenter:rock?g.outcrop:wood?g.timber&&g.indices.length>3:g.wrackBank&&wrackSize(g,this.ecology)>.4))continue;
+    if(!(gel?g.grain?.gel===kind&&g.matCenter&&presentLayer(g,this.ecology,this.view.sea?.stones):rock?g.outcrop:wood?g.timber&&g.indices.length>3:g.wrackBank&&wrackSize(g,this.ecology)>.4))continue;
     const it=tile.items[g.itemIndices[0]];
     const s=gel?it.y-(this.view.sea?.seaLevel??0):rock?it.y-(this.view.sea?.seaLevel??land.climate?.seaLevelOffset??0)-.15:it.r+g.indices.length*.025;
     if(s>score){
@@ -2584,31 +2597,37 @@ export class CoastalPropsView {
   }
  }
 
- // Read committed wildlife events without consuming or mutating the worker's
- // queue. Journal additions in order with fractures to keep group ids stable.
+ // Append along with cuts and fractures so a tile rebuild preserves
+ // both a moved section and a younger layer at its original position.
+ addLayer(key,parts,land,sandTerrain,stones){
+  const tile=this._loadTile(key,land,sandTerrain),first=tile.groups.length;
+  if(!appendGelDeposit(tile,land.depositionHabitat??land,parts))return false;
+  const edits=this.cuts.get(key)??[];
+  edits.push({layer:parts});this.cuts.set(key,edits);
+  for(let i=first;i<tile.groups.length;i++)stones.track(tile.groups[i],key,this.ecology?.gelStock);
+  this.sensoryGrains?.delete(key);
+  this.signature=undefined;
+  return true;
+ }
+
+ syncDeposits(land,sandTerrain,stones){
+  const stock=this.ecology?.gelStock;
+  if(stock)stones.layers.advance(stock,(key,part)=>this.addLayer(key,[part],land,sandTerrain,stones));
+  this.syncJellyStrandings(land,sandTerrain,stones);
+ }
+
+ // Read committed wildlife events without consuming the worker queue.
+ // Identical landing coordinates are possible on successive tides.
  syncJellyStrandings(land,sandTerrain,stones){
   const rows=this.ecology?.jellyStrandings;
-  if(!rows?.length){this.lastStranding=0;return;}
-  if(rows.at(-1).serial===this.lastStranding)return;
+  if(!rows?.length||rows.at(-1).serial===this.lastStranding)return;
   for(const event of rows){
    if(event.serial<=this.lastStranding)continue;
    this.lastStranding=event.serial;
    const {x,z}=event,key=Math.floor(x/REED_TILE)+','+Math.floor(z/REED_TILE);
-   const edits=this.cuts.get(key)??[];
-   // Repeated strandings on the same patch share a deposit. Keep long
-   // accelerated high tides from adding unbounded bodies to one tile.
-   if(edits.filter(e=>e.jelly).length>=3)continue;
-   const tile=this._loadTile(key,land,sandTerrain);
-   if(tile.groups.some(g=>g.matCenter&&g.grain.gel==='wrack-gel'&&Math.hypot(g.x-x,g.z-z)<event.size))continue;
-   // Use the same stable reference bed on reload. Swash lifts the lobes
-   // to the current, potentially edited sand surface.
-   const bed=land.depositionHabitat??land;
-   const first=tile.groups.length,parts=jellyDeposit(event,bed);
-   if(!appendGelDeposit(tile,bed,parts))continue;
-   edits.push({jelly:parts});this.cuts.set(key,edits);
-   for(let i=first;i<tile.groups.length;i++)stones.track(tile.groups[i],key);
-   this.sensoryGrains?.delete(key);
-   this.signature=undefined;
+   if(this.cuts.get(key)?.some(e=>(e.layer??e.jelly)?.[0].serial===event.serial))continue;
+   const parts=jellyDeposit(event,land.depositionHabitat??land);
+   if(!this.addLayer(key,parts,land,sandTerrain,stones))this.exportedBells=(this.exportedBells??0)+(event.share??1);
   }
  }
 
@@ -2651,7 +2670,7 @@ export class CoastalPropsView {
     else if(cut.shell)appendShell(tile,land.depositionHabitat??land,cut.shell,appendProp);
     else if(cut.cordCut)refineCord(tile,cut.cordCut);
     else if(cut.stockCut||cut.burnThrough)splitStock(tile,cut.stockCut??cut.burnThrough);
-    else if(cut.jelly)appendGelDeposit(tile,land.depositionHabitat??land,cut.jelly);
+    else if(cut.layer||cut.jelly)appendGelDeposit(tile,land.depositionHabitat??land,cut.layer??cut.jelly);
     else (cut.rock?replayFracture:applyCut)(tile,cut);
    }
    if(this.view?.islandShore)this._travelBed(tile,key,land,sandTerrain);
@@ -2693,7 +2712,7 @@ export class CoastalPropsView {
   for(const key of nearby){
    const tile=this._loadTile(key,land,sandTerrain);
    for (const g of tile.groups || []) {
-    if ((g.fixed&&!g.manual)||!wrackSize(g,this.ecology)) continue;
+    if ((g.fixed&&!g.manual)||!wrackSize(g,this.ecology)||!presentLayer(g,this.ecology,this.view.sea?.stones)) continue;
     const current=this.dynamicGroups.get(key+':'+g.id);
     if(current?.held||g.timber&&ev.kind!=='impulse')continue;
     const x=g.x+(current?.dx??0),z=g.z+(current?.dz??0);
@@ -2755,7 +2774,7 @@ export class CoastalPropsView {
    // At finger scale pick one continuous piece of cord at a crossing.
    if(target?.cord&&radius<=.03&&g!==target)continue;
    const size=wrackSize(g,this.ecology);
-   if(!size)continue;
+   if(!size||!presentLayer(g,this.ecology,this.view.sea?.stones))continue;
    const current=this.dynamicGroups.get(key+':'+g.id);
    const center=new T.Vector3(g.x+(current?.dx??0),g.baseH+(current?.dy??0),g.z+(current?.dz??0));
    const body=this.view.sea?.stones?.body(g);
@@ -2994,7 +3013,7 @@ export class CoastalPropsView {
   if(!g.grain||!g.indices.length)return null;
   const load=g.load??bindBedload(tile,g);
   if(g.manual&&this.view.sea?.stones)load.manual=g.manual;
-  return bedloadPose(load,this.view.sea,land,sand??this.view.sand,load.manual);
+  return bedloadPose(load,this.view.sea,land,sand??this.view.sand,load.manual,this.ecology?.gelStock);
  }
 
  updateWash(land,sand,fullUpload=false){
@@ -3004,7 +3023,7 @@ export class CoastalPropsView {
    for(const [i,part] of this.gelRows.entries()){
     const {load}=part;
     if(load.stamp!==stamp){
-     bedloadPose(load,this.view.sea,land,sand??this.view.sand,load.manual);
+     bedloadPose(load,this.view.sea,land,sand??this.view.sand,load.manual,this.ecology?.gelStock);
      load.stamp=stamp;
     }
     writeMovingPart(geometry,first+i,load,part);
@@ -3171,7 +3190,7 @@ export class CoastalPropsView {
    this._lastSandVersion = 0;
    this.signature = undefined;
    this.lastSeed = land.seed;
-   this.lastStranding=0;
+   this.lastStranding=0;this.exportedBells=0;
    this.lastShell=0;
   }
   if (!sandTerrain && this.dynamicGroups.size > 0) {
@@ -3396,7 +3415,7 @@ export class CoastalPropsView {
    for(const tile of this.tiles.values())for(const g of tile.groups){
     if(g.fixed?!grab&&!(liveShore&&g.sections):!liveShore)continue;
     const it=tile.items[g.itemIndices[0]]??(liveShore&&g.grain?.stone?stoneLabel(g.grain):null);
-    if(!it||liveShore&&!wrackSize(g,this.ecology))continue;
+    if(!it||liveShore&&(!wrackSize(g,this.ecology)||!presentLayer(g,this.ecology,this.view.sea?.stones)))continue;
     for(const i of g.indices){
      const source=tile.ellipsoids[i];
      if(withdrawn(source))continue;

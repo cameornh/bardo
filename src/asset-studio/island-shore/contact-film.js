@@ -4,6 +4,7 @@ import {addShare,coverage,cure,fraction,slipFactor,solutes,unit} from '../surfac
 // 8 g/m² corresponds to about 8 micrometres at water density.
 const loading=.008;
 const sites=new WeakMap();
+export const gelSite=b=>sites.get(b);
 
 // Bearing in an anchored mat depends on the same hydrated fraction and
 // boundary friction as a film transferred to a loose surface.

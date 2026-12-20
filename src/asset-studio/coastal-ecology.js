@@ -1,4 +1,5 @@
 import {splitBenthos,bedFluxes} from './coastal-bed-stocks.js';
+import {startDeposits,advanceDeposits,production,rebaseDeposits} from './coastal-deposits.js';
 import {startOrigins,advanceOrigins,landingRate} from './coastal-origins.js';
 import {sketches,sketchDiets} from './sketch-fauna/residents.js';
 import {activityClimate,guildActivity} from './wildlife-activity.js';
@@ -21,7 +22,7 @@ import {noteShoreLevel,exposedShare,startCarrion,reserveCarrion,advanceCarrion,c
 import {crabStock,swimmingSpecies,finiteColony,changeFood,creditMeal,mealChannel,localStock,mixFood,PATCH_COUNT,takeStage} from './coastal-food.js';
 import {blueOnlyPrey,acceptsPrey,localOffset,bedMeal,dietFor,feedingRates,hourlyLocalMeal,hourlyNectar,splitPreyCredits} from './coastal-diets.js';
 import {advanceMigration,initialMigration,visitorStrike} from './coastal-migration.js';
-import {initialOffshore} from './gulf-offshore.js';
+import {initialOffshore,drifterUnits} from './gulf-offshore.js';
 import {advanceDrifters,initialDrifters} from './gulf-recruitment.js';
 import {initialSuccession} from './coastal-succession.js';
 import {linkDuneFamilies,advanceDunes,initialDunes,nectarMass,startDuneBudgets,duneBalance,duneWithdrawal,ensureNestAudits} from './coastal-dunes.js';
@@ -217,6 +218,12 @@ export class CoastalEcologySim {
   this.startShoreBudget();
   this.baitfishBudget=startBaitfish(this);
   if(!climate)advanceMigration(this,0,this);
+  if(this.jellyStrandings){
+   const f=this.forcing(climate);
+   f.flightHabitats=flightHabitats(this);
+   const {filtered}=this._derivatives(this.resources,this.guilds,this.cycles,f,.25).fluxes;
+   this.gelStock=startDeposits(f,production(f,filtered,this.resources.benthicAlgae));
+  }
   if(climate){
    // Evaluate the food web over preceding light/dark cycles, finishing at
    // the selected season and solar hour without advancing the player clock.
@@ -228,6 +235,7 @@ export class CoastalEcologySim {
     this.step(1,past);
    }
    this.ecoHours=0;
+   if(this.gelStock)rebaseDeposits(this.gelStock);
    this.carrionBudget=startCarrion(this.carrionBudget);
    for(const key in this.energyFlow)this.energyFlow[key]=0;
    this.seabirdBudgets=startSeabirds(this,this.seabirdBudgets);
@@ -720,6 +728,7 @@ export class CoastalEcologySim {
    for(const guild in f2.flightHabitats)distributeFliers(this,h,q.flight.rates[guild],f2.flightHabitats[guild],guild);
    advanceMarsh(this,h,q,f2);
    if(this.origins)advanceOrigins(this,h,f2,q);
+   if(this.gelStock)advanceDeposits(this.gelStock,h,f2,q.filtered,midR.benthicAlgae);
    mixFood(this,h,k2.fluxes);
    noteShoreLevel(this,f2.tide);
    advanceCarrion(this,h,f2.avianRoostBoost,f2.tide);
@@ -1130,7 +1139,7 @@ export class CoastalEcologySim {
  // Only terminal drying spends stock. A live animal can refloat repeatedly.
  recordStranding(id,stage,sector,presence){
   if(!this.drifters[id] || !['young','adult'].includes(stage) || !(presence>0))return 0;
-  const units=stage==='young'?.006:.02;
+  const units=drifterUnits(stage);
   const amount=takeStage(this,id+'.'+stage,sector,units*.001*Math.min(1,presence),units);
   this.energyFlow.drifterStranding+=amount;
   this.energyFlow.withdrawn+=amount;
@@ -1165,7 +1174,7 @@ export class CoastalEcologySim {
    stock=localStock(this,source,hunter.foodSector);
    if(!(stock>0))return 0;
   }
-  const units=stage==='young'?.006:.02;
+  const units=drifterUnits(stage);
   const amount=-units*changeFood(this,id+'.'+stage,sector,-.001*Math.min(1,presence));
   if(!(amount>0))return 0;
   prey.state='consumed';
@@ -1182,7 +1191,7 @@ export class CoastalEcologySim {
 
  _feedDrifter(source,stage,sector,stock,amount,baitEater){
   // Stage equivalents match stranding. Recycle any surplus at saturation.
-  const units=stage==='adult'?.02:.006;
+  const units=drifterUnits(stage);
   const gain=units*changeFood(this,source,sector,Math.min(.35*amount/units,Math.max(0,1-stock)/PATCH_COUNT));
   creditMeal(this,source,sector,amount);
   this.energyFlow.captures++;
@@ -1453,6 +1462,7 @@ export class CoastalEcologySim {
  snapshot() {
   return {
    ...(this.origins?{origins:structuredClone(this.origins)}:{}),
+   ...(this.gelStock?{gelStock:structuredClone(this.gelStock),jellyStrandings:structuredClone(this.jellyStrandings)}:{}),
    ...(this.sketchWildlife?{emptyHobbleshells:structuredClone(this.emptyHobbleshells),reefEdits:structuredClone(this.reefEdits)}:{}),
    seed: this.seed, liveCalendar:this.liveCalendar,individualExchange:this.individualExchange,
    externalState: {...this.externalState},
