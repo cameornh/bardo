@@ -15,7 +15,7 @@ export function crownSource(g,seasonal=false,compact=false){
    ax:A.x,ay:A.y,az:A.z,bx:B.x,by:B.y,bz:B.z,nx:C.x,ny:C.y,nz:C.z,
    r:a.tint.getX(i),g:a.tint.getY(i),b:a.tint.getZ(i),rough:a.foliageOptics.getY(i),
    trans:a.foliageOptics.getX(i),season:a.foliageOptics.getW(i),density:1,soft:0});
-  if(compact)rows[rows.length-1].hinge=a.leafRoot?.getW(i)??-1;
+  if(seasonal||compact)rows[rows.length-1].hinge=a.leafRoot?.getW(i)??-1;
  }
  if(!seasonal)return prepare(rows,compact);
  // A date window is categorical. A fruit and a leaf cannot share a
@@ -27,6 +27,25 @@ export function crownSource(g,seasonal=false,compact=false){
  }
  const layers=Array.from(groups.values(),group=>prepare(group,compact));
  return {layers,count:rows.length};
+}
+
+// Fit each moving fragment independently. A reduced Gaussian must never
+// straddle a cut. Leave the shared, uncut template untouched.
+export function survivingCrown(source,owner){
+ const layers=[];
+ let count=0;
+ for(const layer of source.layers){
+  const groups=new Map();
+  for(const row of layer){
+   const part=owner(row.part,row.hinge);
+   if(part==null)continue;
+   if(!groups.has(part))groups.set(part,[]);
+   groups.get(part).push(part===row.part?row:{...row,part});
+   count++;
+  }
+  for(const rows of groups.values())layers.push(prepare(rows,layer.compact));
+ }
+ return {layers,count};
 }
 
 function prepare(rows,compact){

@@ -1,3 +1,4 @@
+import {nearbyFragments,restingHit} from './island-shore/fragment-journal.js';
 import {Line3,Quaternion,Sphere,Triangle,Vector3} from 'three';
 import {stepTilt,turnPatch,dampSwing} from './island-shore/hand-tilt.js';
 import {latchLoads,swingLoads,swingAnimals} from './island-shore/carried-load.js';
@@ -25,6 +26,11 @@ export function fixtureDepth(sim,ray,limit,pixelAngle=0,ignoreFluids=false){
  const rigid=sim.R&&sim.world.castRay(new sim.R.Ray(ray.origin,ray.direction),limit,true,
   undefined,undefined,undefined,undefined,ignoreFluids?solidGrabCollider:undefined);
  if(rigid)limit=Math.min(limit,rigid.timeOfImpact);
+ if(sim.stand?.fragmentTiles?.size&&Number.isFinite(limit)){
+  for(const site of nearbyFragments(sim.stand,ray.at(limit*.5,new Vector3()),limit*.5))
+   for(const batch of sim.stand.parked.get(site.id).batches)for(const r of batch.bodies)
+    limit=restingHit(r,ray,limit)?.distance??limit;
+ }
  for(const rod of sim.paintedHinges.rodWorld?.rods??[]){
   for(const [i,e] of rod.edges.entries()){
    const miss=ray.distanceSqToSegment(rod.p[i],rod.p[i+1],rayPoint,closest),distance=rayPoint.distanceTo(ray.origin);
@@ -117,6 +123,7 @@ export function physicalGrip(sim,center,radius,hit){
   // A visible needle spray or leaf can be well outside its stem capsule.
   // Use only the material point actually enclosed by the selection.
   if(sim.shore&&hit?.reedSite&&record?.instance?.id===hit.reedSite.id&&record.part.id===hit.partId&&
+     (!record.sawn||hit.bodyKey===record.key||hit.mark&&sim.paintedHinges.parts.get(record.sawn.root.key)?.some(h=>h.mark.id===hit.mark.id&&h.owner===record))&&
      hit.point?.distanceToSquared(center)<=radius**2)point=hit.point.clone();
   if(!point)return;
   const local=point.clone().sub(body.translation()).applyQuaternion(new Quaternion().copy(body.rotation()).invert());

@@ -1,3 +1,4 @@
+import {area as faceArea,interfacePolygon,remnants} from './crack-topology.js';
 import {Vector3} from 'three';
 import {boxFaces,clip,hullShape} from '../fracture-cells.js';
 
@@ -50,7 +51,7 @@ function split(s,n,d,tag){
   lo=Math.min(lo,t);hi=Math.max(hi,t);
  }
  if(!faces.length)return;
- const whole=()=>s.faces?s:{...hullShape(faces,s.materialId),grainAxis:grainAxis(s)};
+ const whole=()=>asHull(s);
  if(hi<1e-6)return [whole(),null];
  if(lo> -1e-6)return [null,whole()];
  const parts=[1,-1].map(sign=>{
@@ -63,35 +64,45 @@ function split(s,n,d,tag){
   return parts[0].volume>parts[1].volume?[whole(),null]:[null,whole()];
  return parts;
 }
-function faceArea(points){
- const [a,...rim]=points;
- let area=0;
- for(let i=1;i<rim.length;i++)area+=.5*rim[i].clone().sub(a).cross(rim[i-1].clone().sub(a)).length();
- return area;
-}
+const asHull=s=>s.faces&&s.volume?s:{...hullShape(solidFaces(s),s.materialId),grainAxis:grainAxis(s)};
 
 export function clipSolid(shapes,n,d,scale){
- const halves=[[],[]],patches=[];
+ const halves=[[],[]],patches=[],caps=[[],[]],originals=new Map();
  let area=0;
+ function patch(shape,lips,rim,pair){
+  const points=rim.map(p=>p.clone().multiply(scale)),size=faceArea(points);
+  if(size<1e-10)return;
+  patches.push({points,size,shape,pair,lips});
+  area+=size;
+ }
  for(const s of shapes){
   const pair=split(s,n,d,'slice');
   if(!pair)return;
   const [a,b]=pair;
+  originals.set(s,a&&b?asHull(s):a??b);
   if(a)halves[0].push(a);
   if(b)halves[1].push(b);
-  if(!a||!b)continue;
-  const points=a.faces.at(-1).points.map(p=>p.clone().multiply(scale));
-  const size=faceArea(points);
-  patches.push({points,size,shape:s});
-  area+=size;
+  if(a&&b){
+   patch(s,[a.faces.at(-1),b.faces.at(-1)],a.faces.at(-1).points,pair);
+  }else{
+   // A later strike can coincide exactly with an internal decomposition
+   // face. Charge its intact overlap once and exclude already open lips.
+   for(const f of (a??b).faces)if(Math.abs(n.dot(f.normal))>1-1e-10&&Math.abs(n.dot(f.points[0])-d)<1e-7)
+    caps[a?0:1].push({s,f});
+  }
  }
- if(area>1e-8&&halves.every(h=>h.length))return {halves,area,patches};
+ for(const a of caps[0])for(const b of caps[1]){
+  const rim=interfacePolygon(a.f,b.f);
+  if(rim)patch(a.s,[a.f,b.f],rim);
+ }
+ if(area>1e-8&&halves.every(h=>h.length))return {halves,area,patches,originals};
 }
 
 // Subtract a finite convex volume. Each failed half-space exits into
 // the host. Only the intersection leaves with the chip. Price only new
 // surfaces on that chip, never the host's internal decomposition faces.
-export function excavate(shapes,planes,scale){
+export function excavate(shapes,planes,scale,front){
+ const cells=[];
  const host=[],chip=[],tag={},patches=[];
  let area=0,volume=0;
  for(const shape of shapes){
@@ -108,6 +119,17 @@ export function excavate(shapes,planes,scale){
    host.push(shape.faces?shape:{...hullShape(solidFaces(shape),shape.materialId),grainAxis:grainAxis(shape)});
    continue;
   }
+  cells.push({outside,inner,shape});
+ }
+ // The swept wedge can extend over another surface behind a void.
+ // Only remove material connected to the struck section.
+ const keep=new Set();
+ if(front&&cells.length>1){
+  const seeds=new Set(cells.filter(c=>front.some(p=>p.shape===c.shape)).map(c=>c.inner));
+  for(const group of remnants(cells.map(c=>c.inner)))if(group.some(h=>seeds.has(h)))for(const h of group)keep.add(h);
+ }
+ for(const {outside,inner,shape} of cells){
+  if(front&&cells.length>1&&!keep.has(inner)){host.push(asHull(shape));continue;}
   for(const h of [...outside,inner])for(const f of h.faces)if(f.neighbor===tag){
    f.neighbor='slice';
    if(h!==inner)continue;

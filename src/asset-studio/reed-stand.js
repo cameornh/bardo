@@ -1,3 +1,4 @@
+import {canPark,nearbyFragments,restoreFragments,storeFragments} from './island-shore/fragment-journal.js';
 import {burnStem,stemScars} from './island-shore/fibre-heat.js';
 import {hideBlade} from './island-shore/blade-cut.js';
 // Shared wind solves keep an unbounded habitat affordable. A local impact
@@ -79,7 +80,7 @@ export class ReedStand{
    if(variant>=0)this.planted.set(i.id,plantedCrown(i,variant));
   }
   this.proxies=this.assets.map(a=>instancedReed(a)?a.parts.map(collisionProxy):[]);
-  this.parked=new Map();this.active=new Map();this.records=new Map();this.tiles=new Map();this.persistentDamage=new Map();this.nextSurvey=0;this.samples=[];this.exposures=this.assets.map(()=>[]);
+  this.fragmentTiles=new Map();this.parked=new Map();this.active=new Map();this.records=new Map();this.tiles=new Map();this.persistentDamage=new Map();this.nextSurvey=0;this.samples=[];this.exposures=this.assets.map(()=>[]);
  }
  isPlanted(id){return this.planted.has(id);}
  eligible(crown){for(const s of this.planted.values())if(Math.hypot(s.x-crown.x,s.z-crown.z)<=1.1)return false;return true;}
@@ -207,18 +208,24 @@ export class ReedStand{
   const sim=this.sim,known=this.active.get(site.id);
   if(known){known.last=sim.time;return known;}
   const asset=this.assets[site.variant];if(!instancedReed(asset))return;
-  if(this.active.size>=MAX_ACTIVE_CROWNS&&[...this.active.values()].filter(s=>!s.records.some(r=>r.sawn)).length>=MAX_ACTIVE_CROWNS){
-   const candidates=[...this.active.values()].filter(s=>!s.fieldActive&&!s.records.some(r=>r.sawn)&&s.records.every(r=>
-    (!sim.shore||(!sim.sphereGrip?.items.some(i=>i.record===r)&&!sim.beachHands?.parked.sphereGrip?.items.some(i=>i.record===r)))&&r.key!==sim.drag?.key&&!sim.pulses.some(f=>f.key===r.key)&&!sim.paintedHinges.parts.get(r.key)?.some(h=>h.cursorForce)));
-   const stale=candidates.filter(s=>direct||sim.time-s.last>2).sort((a,b)=>a.last-b.last)[0];
-   if(!stale)return;
-   this.release(stale);
+  const journal=this.parked.get(site.id);
+  if((direct||!journal?.records)&&this.active.size>=MAX_ACTIVE_CROWNS){
+   const candidates=[...this.active.values()].filter(s=>(direct||sim.time-s.last>2)&&canPark(sim,s));
+   const stale=candidates.sort((a,b)=>a.last-b.last)[0];
+   // Moving cuts remain in the live solver until they settle. Limit the
+   // ordinary wind forks independently while that transient is in flight.
+   if(stale)this.release(stale);
+   else if(!journal?.records&&[...this.active.values()].filter(s=>!s.cut).length>=MAX_ACTIVE_CROWNS)return;
   }
   const state={site,records:[],links:[],last:sim.time};
   const im=crownTransform(site),instance=placement(site,asset);
   for(const [j,p] of asset.parts.entries()){
-   const r=sim.instantiatePart(this.library,this.materials,instance,asset,p,im,this.proxies[site.variant][j],asset.parts.length);
+   const r=sim.instantiatePart(this.library,this.materials,instance,asset,p,im,this.proxies[site.variant][j],asset.parts.length,journal?.records&&journal.saved.get(p.id));
    if(r){this.records.set(r.key,r);state.records.push(r);}
+  }
+  if(journal?.records){
+   restoreFragments(this,state,journal);
+   this.parked.delete(site.id);this.active.set(site.id,state);return state;
   }
   // Bind in the authored rest pose, then inherit current motion, so waking
   // a wind-bent stem never resets its spring's neutral angle.
@@ -248,7 +255,23 @@ export class ReedStand{
   this.parked.delete(site.id);this.active.set(site.id,state);return state;
  }
  release(state){
-  if(state.records.some(r=>r.sawn))return;
+  if(state.cut&&!canPark(this.sim,state))return false;
+  const sim=this.sim;
+  if(state.cut)storeFragments(this,state);
+  else this.parkPose(state);
+  for(const l of state.links){const i=sim.joints.indexOf(l);if(i>=0){sim.world.removeImpulseJoint(l.joint,false);sim.joints.splice(i,1);}}
+  for(const r of state.records){
+   sim.paintedHinges.count-=sim.paintedHinges.parts.get(r.key)?.length??0;sim.paintedHinges.parts.delete(r.key);
+   const i=sim.parcelObstacles.indexOf(r.obstacle);if(i>=0)sim.parcelObstacles.splice(i,1);
+   sim.reedContacts.owners.delete(r.body.handle);sim.colliderCount-=r.body.numColliders();
+   sim.fractureMotion?.delete(r.body.handle);
+   sim.world.removeRigidBody(r.body);this.records.delete(r.key);sim.bodies.delete(r.key);
+  }
+  this.active.delete(state.site.id);
+  sim._flexDegLen=-1;
+  return true;
+ }
+ parkPose(state){
   const sim=this.sim;
   const saved=new Map(),byId=new Map(state.records.map(r=>[r.part.id,r]));
   for(const r of state.records){
@@ -266,16 +289,12 @@ export class ReedStand{
   if(dmg&&(dmg.intactFrac<0.98||dmg.heightScale<0.92||Math.abs(dmg.dropY)>0.03)){
    this.persistentDamage.set(state.site.id,dmg);
   }
-  for(const l of state.links){const i=sim.joints.indexOf(l);if(i>=0){sim.world.removeImpulseJoint(l.joint,false);sim.joints.splice(i,1);}}
-  for(const r of state.records){
-   sim.paintedHinges.count-=sim.paintedHinges.parts.get(r.key)?.length??0;sim.paintedHinges.parts.delete(r.key);
-   const i=sim.parcelObstacles.indexOf(r.obstacle);if(i>=0)sim.parcelObstacles.splice(i,1);
-   sim.reedContacts.owners.delete(r.body.handle);sim.colliderCount-=r.body.numColliders();
-   sim.world.removeRigidBody(r.body);this.records.delete(r.key);sim.bodies.delete(r.key);
-  }
-  this.active.delete(state.site.id);
+ }
+ wakeFragments(point,radius){
+  for(const site of nearbyFragments(this,point,radius))this.activate(site,false);
  }
  around(point,radius){
+  this.wakeFragments(point,radius);
   if(point.y-radius>14||point.y+radius<-2.5)return;
   const sim=this.sim,margin=radius+2.5;
   const visit=c=>{
@@ -330,6 +349,15 @@ export class ReedStand{
   }
   if(sim.time<this.nextSurvey)return;
   this.nextSurvey=sim.time+.12;
+  for(const state of this.active.values())if(state.cut&&sim.time-state.last>2)this.release(state);
+  // Falling branches can reach a stored assembly far from its stump.
+  if(this.fragmentTiles.size)for(const state of [...this.active.values()])if(state.cut)for(const r of state.records){
+   if(r.body.isSleeping())continue;
+   const speed=new Vector3().copy(r.body.linvel()).length()+new Vector3().copy(r.body.angvel()).length()*r.probeCenter.length();
+   if(speed<=.025)continue;
+   const center=r.probeCenter.clone().applyQuaternion(r.body.rotation()).add(r.body.translation());
+   this.wakeFragments(center,r.probeRadius+speed*.12);
+  }
   for(const r of sim.bodies.values())if(!this.records.has(r.key)){
    const center=r.probeCenter.clone().applyQuaternion(r.body.rotation()).add(r.body.translation());
    const lv=r.body.linvel();

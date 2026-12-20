@@ -1,3 +1,4 @@
+import {restingHit} from './island-shore/fragment-journal.js';
 import {solidOptics} from './material-reactions.js';
 import {planarSurface} from './surface-support.js';
 import {Mesh,Vector3} from 'three';
@@ -121,9 +122,18 @@ export class SectionView{
  clearOptics(mesh){for(const child of [...mesh.children]){this.view.frozenOptics.delete(child);mesh.remove(child);}}
  update(sim){
   if(this.sim!==sim){this.clear();this.sim=sim;}
-  const batches=sim?.sawnParts?[...sim.structures,...sim.sawnParts]:sim?.structures;
-  for(const s of batches||[]){
-   if(s.bodies.size<=1&&!s.meltRevision)continue;
+  const live=new Set(sim?.sawnParts);
+  for(const entry of sim?.stand?.parked?.values()??[])for(const batch of entry.batches??[]){
+   const range=batch.root.asset.ecology?.maxRenderDist??280;
+   for(const r of batch.bodies)if(r.center.distanceToSquared(this.view.camera.position)<(range+r.radius)**2){
+    live.add(batch);break;
+   }
+  }
+  for(const [s,batch] of this.meshes)if(s.sawn&&!live.has(s)){
+   this.disposeBatch(batch);this.meshes.delete(s);
+  }
+  for(const s of [...sim?.structures??[],...live]){
+   if(!s.sawn&&s.bodies.size<=1&&!s.meltRevision)continue;
    if(!s.bodies.size&&!this.meshes.has(s))continue;
    let batch=this.meshes.get(s);
    if(!batch){
@@ -160,18 +170,27 @@ export class SectionView{
  pick(raycaster,nearest){
   if(!this.meshes.size)return nearest;
   const ray=new this.sim.R.Ray(raycaster.ray.origin,raycaster.ray.direction);
-  for(const {pieces} of this.meshes.values())for(const r of pieces.keys())for(let i=0;i<r.body.numColliders();i++){
-   const hit=r.body.collider(i).castRayAndGetNormal(ray,nearest?.distance??raycaster.far,true);
-   if(!hit||nearest&&hit.timeOfImpact>=nearest.distance)continue;
-   nearest={point:raycaster.ray.at(hit.timeOfImpact,new Vector3()),distance:hit.timeOfImpact,normal:new Vector3().copy(hit.normal),
-    bodyKey:r.key,instanceId:r.instance.id,partId:r.part.id,assetId:r.asset.id,materialId:r.field.shapes[i].materialId};
+  for(const {pieces} of this.meshes.values())for(const r of pieces.keys()){
+   if(!r.body){
+    nearest=restingHit(r,raycaster.ray,nearest?.distance??raycaster.far)??nearest;
+    continue;
+   }
+   if(!r.body.isValid())continue;
+   for(let i=0;i<r.body.numColliders();i++){
+    const hit=r.body.collider(i).castRayAndGetNormal(ray,nearest?.distance??raycaster.far,true);
+    if(!hit||nearest&&hit.timeOfImpact>=nearest.distance)continue;
+    nearest={point:raycaster.ray.at(hit.timeOfImpact,new Vector3()),distance:hit.timeOfImpact,normal:new Vector3().copy(hit.normal),
+     bodyKey:r.key,instanceId:r.instance.id,partId:r.part.id,assetId:r.asset.id,materialId:r.field.shapes[i].materialId};
+   }
   }
   return nearest;
  }
+ disposeBatch({root,pieces}){
+  if(root)root.visible=true;
+  for(const mesh of pieces.values()){this.clearOptics(mesh);mesh.removeFromParent();mesh.geometry.dispose();}
+ }
  clear(){
-  for(const {root,pieces} of this.meshes.values()){
-   if(root)root.visible=true;for(const mesh of pieces.values()){this.clearOptics(mesh);mesh.removeFromParent();mesh.geometry.dispose();}
-  }
+  for(const batch of this.meshes.values())this.disposeBatch(batch);
   this.meshes.clear();
  }
 }

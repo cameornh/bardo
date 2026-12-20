@@ -1,6 +1,8 @@
 import {Matrix3,Quaternion,Vector3} from 'three';
 import {fractureBoxes,fractureGrid,islands,nearestRegion} from './fracture-grid.js';
 import {cellShapes,fractureCells,mergeBoxes} from './fracture-cells.js';
+import {burnStem} from './island-shore/fibre-heat.js';
+import {bindHull} from './island-shore/fragment-journal.js';
 import {sectionFailure} from './island-shore/hull-stress.js';
 import {charBondStrength} from './char-fracture.js';
 import {belowBondYield,factorNetwork,networkLayout,solveBonds} from './fracture-stress.js';
@@ -338,18 +340,17 @@ function separate(sim,r,groups,cut){
    if(r.obstacle)sim.parcelObstacles.splice(sim.parcelObstacles.indexOf(r.obstacle),1);
    Object.assign(r,fresh);sim.bodies.set(key,r);rec=r;
   }
-  if(rec.obstacle){
-   const o=rec.obstacle;o.matrix=()=>rec.matrix;o.fragments=shapes;o.local.makeEmpty();
-   for(const shape of shapes){
-    const p=new Vector3(...shape.center),h=new Vector3(...shape.half);
-    o.local.expandByPoint(p.clone().sub(h));o.local.expandByPoint(p.add(h));
-   }
-  }
+  if(rec.obstacle)bindHull(rec,shapes);
   if(cut){
    rec.structure=null;rec.forceSamples=[];rec.stressSections=null;rec.regions=shapes;rec.sawn=s;
    rec.notches=priorNotches?.filter(mark=>cut.sideOf(mark.point)===j);
    rec.weakSections=rec.notches?.filter(mark=>mark.depth);
    rec.kerf=0;rec.regionMass=rec.mass;
+   if(rec.isPlant&&sim.stand?.records.has(r.key)){
+    const state=sim.stand.active.get(rec.instance.id);
+    state.cut=true;
+    if(j){state.records.push(rec);sim.stand.records.set(key,rec);}
+   }
   }else{
    rec.forceSamples=[];assignRegions(rec,s,ids);
   }
@@ -414,7 +415,11 @@ function separate(sim,r,groups,cut){
    Object.assign(item,{record:host,body:host.body,region:null,mass:host.mass});
   }
  }
- sim.materialWorld?.inherit(previousField,records);
+ if(cut)for(const h of sim.paintedHinges.parts.get(s.root.key)??[])if(h.owner===r){
+  h.owner=owner(h.anchor);h.initialized=false;
+ }
+ sim.materialWorld?.inherit(previousField,records,cut&&owner);
+ if(cut&&r.isPlant)for(const rec of records)burnStem(rec,true);
  sim.world.removeRigidBody(old);sim.colliderCount-=originalColliders;
  return records;
 }

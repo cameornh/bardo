@@ -32,7 +32,8 @@ export function hideBlade(h){
 export function cutBlade(sim,sweeps,record,p,reach){
  const shore=sim.shore;
  if(!shore?.props)return false;
- for(const h of sim.paintedHinges.parts.get(record.key)??[]){
+ for(const h of sim.paintedHinges.parts.get(record.sawn?.root.key??record.key)??[]){
+  if(record.sawn&&h.owner!==record)continue;
   const m=h.mark;
   if(h.hidden||m.kind!=='ribbon')continue;
   const root=new Vector3(...m.root),matrix=record.matrix,length=m.length*record.scale.x;

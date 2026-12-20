@@ -162,7 +162,7 @@ export class StudioPhysics {
   }
   for(const initial of this.bodies.values())this.attachPartJoint(library,initial);
  }
- instantiatePart(library,materials,i,asset,p,im,original,partCount){
+ instantiatePart(library,materials,i,asset,p,im,original,partCount,saved){
     const R=this.R,reed=!!this.reedContacts&&instancedReed(asset);
     const m=im.clone().multiply(partTransform(p)),position=new THREE.Vector3(),rotation=new THREE.Quaternion(),scale=new THREE.Vector3();m.decompose(position,rotation,scale);
     const proxy={...original,shapes:[]},loose=new Map();
@@ -216,14 +216,14 @@ export class StudioPhysics {
     // Use the same section for weight, displaced volume and bending.
     const radius=reed&&proxy.shapes.length===1&&proxy.shapes[0].type==='capsule'?stemRadius(proxy.shapes[0],mat):0;
     if(this.shore&&radius)proxy.shapes[0]={...proxy.shapes[0],radius};
-    const record=makeBody(proxy.shapes,recordKey,p.physics?.fixed,p.stamps);
+    const record=makeBody(saved?.regions??proxy.shapes,recordKey,p.physics?.fixed,p.stamps,1,saved?.p,saved?.q);
     if(radius){
      record.stemMaterial=mat;record.stemRadius=radius;
      if(this.reference)record.stemShape=proxy.shapes[0];
     }
     if(!reed)attachStructure(this,record,proxy.shapes,materials,anchor,section,makeBody);
     this.paintedHinges.attach(record,materials);
-    this.materialWorld?.attachMarks(record,this.paintedHinges.parts.get(record.key));
+    if(!saved)this.materialWorld?.attachMarks(record,this.paintedHinges.parts.get(record.key));
     this.maxProxySpacing=Math.max(this.maxProxySpacing,proxy.spacing*Math.max(...scale.toArray()));
     return record;
  }

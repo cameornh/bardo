@@ -106,7 +106,7 @@ export function stemScars(r){
 
 // Rigid stems retain the mass of the unburnt core. Preserve a small
 // residual mineral fraction when the organic shell burns out.
-export function burnStem(r){
+export function burnStem(r,remapped=false){
  const {field,body}=r;
  let damage=0,total=0;
  for(const s of field.sites){
@@ -114,10 +114,13 @@ export function burnStem(r){
   total+=s.mass+(s.core?.mass??0);
   if(s.material.fuelEnergy>0)damage+=s.mass*(1-s.fuel);
  }
- if(!damage)return;
+ if(!damage){
+  if(remapped){r.scorch=0;r.burnedFraction=0;}
+  return;
+ }
  const lost=damage/total;
  r.scorch=Math.min(1,2.8*lost);
- if(Math.abs(lost-(r.burnedFraction??0))<.002)return;
+ if(!remapped&&Math.abs(lost-(r.burnedFraction??0))<.002)return;
  r.burnedFraction=lost;
  for(let i=0;i<body.numColliders();i++){
   const samples=field.mapping[i];
@@ -127,8 +130,12 @@ export function burnStem(r){
    mass+=s.mass+(s.core?.mass??0);gone+=s.mass*(1-s.fuel);
   }
   const fraction=1-.98*gone/mass;
-  body.collider(i).setMass(field.rest[i].mass*fraction);
+  // Replacement colliders already share the surviving mass. Rebase the
+  // unburnt reference so the next thermal tick cannot spend the loss again.
+  if(remapped)field.rest[i].mass=body.collider(i).mass()/fraction;
+  else body.collider(i).setMass(field.rest[i].mass*fraction);
  }
+ if(remapped)return;
  body.recomputeMassPropertiesFromColliders();
  r.mass=body.mass();body.wakeUp();
 }

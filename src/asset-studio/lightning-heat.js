@@ -39,7 +39,7 @@ export function nearbyFuel(sim,x,z){
   found.push({key,position:new Vector3(p.x,y,p.z),material,r,offset,soilWetness,wrack,saltExposure});
  };
  function plant(p){
-  if(stand.active.has(p.id)||Math.hypot(p.x-x,p.z-z)>reach+.4)return;
+  if(stand.active.has(p.id)||stand.parked?.get(p.id)?.records||Math.hypot(p.x-x,p.z-z)>reach+.4)return;
   const parts=stand.assets[p.variant]?.parts??[];
   // Represent exposed basal fibres with the authored stem or dry sheath.
   const burns=m=>sim.materialWorld.palette.get(m.materialId)?.fuelEnergy;
@@ -114,6 +114,7 @@ export class LightningHeat {
   return target;
  }
  survey(sim,x,z){
+  sim.stand?.wakeFragments?.({x,z},0);
   const world=sim.materialWorld;
   const floor=bed(sim,x,z),sea=water(sim,x,z);
   let y=Math.max(floor,sea),direct=null;

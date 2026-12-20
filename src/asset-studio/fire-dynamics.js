@@ -67,6 +67,7 @@ export class FireDynamics{
   return s;
  }
  discover(sim,x,z,radius){
+  sim.stand?.wakeFragments?.({x,z},radius);
   for(const p of nearbyFuel(sim,x,z)){
    if(Math.hypot(p.position.x-x,p.position.z-z)<radius+p.r)this.admit(p);
   }

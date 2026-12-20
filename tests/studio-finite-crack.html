@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Cut stem residency check</title>
+<style>body{font:15px system-ui;background:#252b31;color:white}section{display:flex}figure{margin:6px}canvas{width:31vw;max-width:460px;display:block}</style>
+<section></section><pre>Preparing the cut…</pre>
+<script type="module">
+import {Vector3} from 'three';
+import {StudioPhysics} from '../src/asset-studio/physics.js';
+import {StudioView} from '../src/asset-studio/view.js';
+import {seedLibrary} from '../src/asset-studio/model.js';
+import {exampleWorlds} from '../src/asset-studio/example-worlds.js';
+import {cutSolid} from '../src/asset-studio/island-shore/solid-cut.js';
+
+const status=document.querySelector('pre'),V=(...v)=>new Vector3(...v);
+let sim,view;
+try{
+ const library=exampleWorlds.find(w=>w.id==='wetland').create(null,2187);
+ library.world.instances=[];
+ sim=await StudioPhysics.create(library,'world');
+ sim.shore={};
+ const {stand}=sim,site={variant:12,x:0,y:0,z:0,yaw:0,id:'specimen',size:1};
+ const state=stand.activate(site),trunk=state.records[0];
+ const edge=x=>({a:V(x,1+.4*x,-.06),b:V(x,1+.4*x,.06)});
+ const old=edge(.28),e=edge(-.28);
+ if(!cutSolid(sim,trunk,[{e,old,stroke:e.a.clone().sub(old.a),work:1000}]))throw Error('Missed trunk');
+ trunk.body.setTranslation(V(.22,.22,0),true);
+ trunk.matrix.setPosition(.22,.22,0);
+ const width=420,height=360,canvas=document.createElement('canvas');
+ document.body.appendChild(canvas);
+ view=new StudioView(canvas,()=>{},()=>{},{liveStudio:true,preserveDrawingBuffer:true});
+ view.resizeObserver.disconnect();view.renderer.setPixelRatio(1);view.renderer.setSize(width,height,false);
+ view.camera.aspect=width/height;view.camera.updateProjectionMatrix();view.uniforms.viewport.value.set(width,height);
+ const blank=seedLibrary();blank.world.instances=[];blank.materials=library.materials;
+ view.rebuild(blank,'world',blank.assets[0].id);
+ view.camera.position.set(.72,1.85,1.25);view.controls.target.set(.1,1.1,0);view.controls.update();
+ function draw(label){
+  view.applyPhysics(sim);view.draw();
+  const frame=document.createElement('figure'),copy=document.createElement('canvas');
+  copy.width=width;copy.height=height;copy.getContext('2d').drawImage(canvas,0,0);
+  frame.append(copy,label);document.querySelector('section').append(frame);
+  const batch=[...view.sectionView.meshes.values()];
+  if(batch.length!==1||batch[0].pieces.size!==2)throw Error('Wrong piece count '+label);
+  return copy.getContext('2d').getImageData(0,0,width,height).data;
+ }
+ const first=draw('Active');
+ for(const r of state.records)r.body.sleep();
+ if(!stand.release(state))throw Error('Did not park');
+ const second=draw('Unloaded');
+ stand.tiles.clear();stand.activate(site);
+ const third=draw('Restored');
+ const diff=other=>first.reduce((n,x,i)=>n+(other[i]!==x),0);
+ canvas.remove();
+ status.textContent='Changed color channels on unload and restore  '+diff(second)+' / '+diff(third);
+}catch(e){status.textContent=e.stack;}
+finally{if(sim){sim.shore=null;sim.dispose();}view?.dispose();}
+</script>

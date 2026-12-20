@@ -119,7 +119,7 @@ export class MaterialWorld {
   }
  }
  positionBody(r){const pos=r.body.translation(),rot=r.body.rotation();for(const s of r.field.sites)s.position.copy(s.local).multiplyScalar(r.field.scale).applyQuaternion(rot).add(pos);}
- inherit(prior,records){
+ inherit(prior,records,owner){
   if(!prior)return;
   const fresh=records.flatMap(r=>r.field.sites.map(s=>{s.record=r;return s;}));
   const ids=new Set(fresh.map(s=>s.material.id));
@@ -142,9 +142,10 @@ export class MaterialWorld {
   }
   // Point attachments and electrodes move to exactly one surviving owner.
   for(const s of prior.sites){
-   const candidates=records.flatMap(r=>r.field.sites.filter(x=>x.material.id===s.material.id&&!x.mark));
+   const pieces=owner?[owner(s.local)]:records;
+   const candidates=pieces.flatMap(r=>r.field.sites.filter(x=>x.material.id===s.material.id&&!x.mark));
    const host=candidates.sort((a,b)=>a.local.distanceToSquared(s.local)-b.local.distanceToSquared(s.local))[0]
-    ?? records.flatMap(r=>r.field.sites).sort((a,b)=>a.local.distanceToSquared(s.local)-b.local.distanceToSquared(s.local))[0];
+    ?? pieces.flatMap(r=>r.field.sites).sort((a,b)=>a.local.distanceToSquared(s.local)-b.local.distanceToSquared(s.local))[0];
    if(!host)continue;
    if(s.mark){s.record=host.record;host.record.field.sites.push(s);host.record.field.pairs.push([host,s,s.area*.04]);}
    else if(s.electrode!=null)host.electrode=s.electrode;
@@ -462,7 +463,7 @@ export class MaterialWorld {
    for(const [a,b,area] of r.field.pairs)if(a.core&&b.core)conductInterior(a,INTERVAL,b,area);
    if(sim.shore&&r.isPlant)for(const site of r.field.sites){
     if(!site.mark||!site.material.fuelEnergy||site.fuel>.001)continue;
-    const hinge=sim.paintedHinges.parts.get(r.key)?.find(h=>h.mark.id===site.mark);
+    const hinge=sim.paintedHinges.parts.get(r.sawn?.root.key??r.key)?.find(h=>h.mark.id===site.mark);
     if(hinge)hideBlade(hinge);
    }
    this.mechanics(r);

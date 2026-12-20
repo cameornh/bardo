@@ -105,9 +105,10 @@ export function assess(face,force,moment){
  let weight=0,cx=0,cy=0,price=0;
  for(const p of pieces){
   const sound=unit(p.condition());
+  p.ratio=0;p.cost=sound*p.price;
   p.e=p.modulus*sound;
   const w=p.e*p.area;
-  weight+=w;cx+=w*p.x;cy+=w*p.y;price+=sound*p.price;
+  weight+=w;cx+=w*p.x;cy+=w*p.y;price+=p.cost;
  }
  if(!weight)return {ratio:Infinity,price:0};
  cx/=weight;cy/=weight;
@@ -132,7 +133,8 @@ export function assess(face,force,moment){
   const strain=axial/weight+(p.x-cx)*dx+(p.y-cy)*dy+peak;
   // Maximum tensile principal stress with mean transverse shear.
   const tension=.5*strain+Math.hypot(.5*strain,shear);
-  ratio=Math.max(ratio,tension*p.modulus/p.strength);
+  p.ratio=tension*p.modulus/p.strength;
+  ratio=Math.max(ratio,p.ratio);
  }
  return {ratio,price};
 }

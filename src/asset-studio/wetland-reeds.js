@@ -4,7 +4,7 @@ import {seasonalMarks,plantWindow,growthOnDay,seasonVertex} from './coastal-phen
 import {coastalDustGLSL} from './coastal-brush.js';
 import * as T from 'three';
 import {pixelScale} from './gaussian-budget.js';
-import {crownSource,crownCut,writeCrownCuts} from './crown-budget.js';
+import {crownSource,crownCut,survivingCrown,writeCrownCuts} from './crown-budget.js';
 import {crownFootprint,fitStands} from './stand-lod.js';
 import {ReedTransparency} from './reed-transparency.js';
 import {waveHeight} from './wave-surface.js';
@@ -315,6 +315,30 @@ const reducedWindGLSL=`
  }
 `;
 
+// Uncut plants use the ordinary row. A cut part has a spare angle row
+// mapping each surviving leaf anchor to its fragment's exact pose. Both
+// the visible and shadow passes use the same table.
+const poseSectionGLSL=`
+ int base=int(growthPose.y),row=base+int(skin.w);
+ int table=int(texelFetch(poses,ivec2(1,row),0).w)-1;
+ if(leafRoot.w<0.&&table>=0){gl_Position=vec4(2.);return;}
+ int owner=row;
+ if(table>=0)owner=int(texelFetch(angles,ivec2(int(leafRoot.w),table),0).r);
+ mat3 frame=basisAt(owner);vec3 shift=texelFetch(poses,ivec2(3,owner),0).xyz;
+ if(table<0&&skin.y>0.&&texelFetch(poses,ivec2(3,base+int(skin.z)),0).w>.5){
+  int next=base+int(skin.x);
+  frame=frame*(1.-skin.y)+basisAt(next)*skin.y;
+  shift=mix(shift,texelFetch(poses,ivec2(3,next),0).xyz,skin.y);
+ }
+ if(leafRoot.w>=0.){
+  float angle=texelFetch(angles,ivec2(int(leafRoot.w),row),0).r;
+  if(angle>9.){gl_Position=vec4(2.,2.,2.,1.);return;}
+  float co=cos(angle),si=sin(angle);
+  world=leafRoot.xyz+rotateLeaf(position-leafRoot.xyz,co,si);axis=rotateLeaf(axis,co,si);width=rotateLeaf(width,co,si);
+ }
+ world=frame*world+shift;axis=frame*axis;width=frame*width;
+`;
+
  const reedVertex=wetlandSurfaceGLSL+`
  #if defined(WRITE_PROJECTION) || defined(READ_PROJECTION)
  uniform ivec2 projectionSpan;
@@ -467,21 +491,7 @@ ${ecoFloraGLSL}
    float c=cos(site.w),s=sin(site.w);
    #if REED_LOD < 2
     if(growthPose.y>=0.){
-     int base=int(growthPose.y),row=base+int(skin.w);
-     if(leafRoot.w<0.&&texelFetch(poses,ivec2(1,row),0).w>.5){gl_Position=vec4(2.);return;}
-     mat3 frame=basisAt(row);vec3 shift=texelFetch(poses,ivec2(3,row),0).xyz;
-     if(skin.y>0.&&texelFetch(poses,ivec2(3,base+int(skin.z)),0).w>.5){
-      int next=base+int(skin.x);
-      frame=frame*(1.-skin.y)+basisAt(next)*skin.y;
-      shift=mix(shift,texelFetch(poses,ivec2(3,next),0).xyz,skin.y);
-     }
-     if(leafRoot.w>=0.){
-      float angle=texelFetch(angles,ivec2(int(leafRoot.w),row),0).r;
-      if(angle>9.){gl_Position=vec4(2.,2.,2.,1.);return;}
-      float co=cos(angle),si=sin(angle);
-      world=leafRoot.xyz+rotateLeaf(position-leafRoot.xyz,co,si);axis=rotateLeaf(axis,co,si);width=rotateLeaf(width,co,si);
-     }
-     world=frame*world+shift;axis=frame*axis;width=frame*width;
+     ${poseSectionGLSL}
     }
     if(growthPose.z<.5){
      if(foliageOptics.y<.98){
@@ -1052,16 +1062,22 @@ export class WetlandReeds{
   if(stand?.parked)for(const s of stand.parked.values())if(Math.hypot(s.site.x-camera.x,s.site.z-camera.z)<farEnd+45)states.push(s);
   let rows=0;
   for(const state of states)rows+=this.assets[state.site.variant].parts.length;
+  let nextRow=rows;
+  for(const state of states)if(state.cut||state.batches)rows+=state.records.size??state.records.length;
   if(rows>this.poses.image.height)for(const tex of [this.poses,this.angles]){
    const channels=tex===this.poses?16:tex.image.width;
    const height=this.detail?.compactMidrange?2**Math.ceil(Math.log2(rows)):rows;
    tex.dispose();tex.image={width:tex.image.width,height,data:new Float32Array(channels*height)};
   }
+  const previous=this.sectionSources;
+  this.sectionSources=new Map();
   let count=0,slotsKey='';
   for(const state of states){
    const alpha=state.inverse?windAlpha:localAlpha;
    const site=state.site,parts=this.assets[site.variant].parts,owner=state.inverse?stand.windWorld:sim;
    const sample=state.saved?stand.sample(site):null;
+   const base=count,source=(state.cut||state.batches)&&this.speciesMeta[site.variant].source;
+   let signature='';
    slots.set(site.id,count);
    slotsKey+=(slotsKey?'|':'')+site.id+'='+count;
    for(const [j,p] of parts.entries()){
@@ -1077,14 +1093,46 @@ export class WetlandReeds{
     liveKeys.add(key);if(!prior)this.filtered.set(key,pose.slice());
     this.poses.image.data.set(pose,16*count);
     this.poses.image.data[16*count+3]=record?.scorch??0;
-    this.poses.image.data[16*count+7]=Number(!!record?.sawn);
+    const table=record?.sawn?nextRow++:-1;
+    this.poses.image.data[16*count+7]=table+1;
     this.poses.image.data[16*count+15]=Number(!record?.jointBroken);
     const image=this.angles.image,offset=image.width*count;
     image.data.fill(0,offset,offset+p.marks.length);
+    if(source&&table>=0)signature+='|'+j;
+    const owners=table>=0?new Map():null;
+    if(owners)image.data.fill(count,image.width*table,image.width*table+p.marks.length);
     for(const h of saved?.hinges??(sample?stand.windWorld:owner).paintedHinges.parts.get(record?.key)??[]){
-     image.data[offset+this.markIndices[site.variant][j].get(h.mark.id)]=h.severed?10:h.angle;
+     const column=this.markIndices[site.variant][j].get(h.mark.id);
+     image.data[offset+column]=h.severed?10:h.angle;
+     if(source&&h.severed)signature+='!'+j+'.'+column;
+     if(!owners||h.severed)continue;
+     const fragment=saved?state.records.get(h.owner):h.owner;
+     if(!fragment||fragment===record)continue;
+     if(!owners.has(fragment)){
+      const slot=owners.size?nextRow++:table;
+      owners.set(fragment,slot);
+      tmpMat.multiplyMatrices(fragment.matrix,this.inverseParts[site.variant][j]);
+      this.poses.image.data.set(tmpMat.elements,16*slot);
+     }
+     image.data[image.width*table+column]=owners.get(fragment);
+     if(source)signature+='+'+column+'='+(owners.get(fragment)-base);
     }
     count++;
+   }
+   if(signature){
+    slotsKey+=signature;
+    let entry=previous?.get(site.id);
+    if(entry?.source!==source||entry.signature!==signature){
+     const image=this.angles.image;
+     const reduced=survivingCrown(source,(part,hinge)=>{
+      const row=base+part,table=this.poses.image.data[16*row+7]-1;
+      if(hinge<0)return table>=0?null:part;
+      if(image.data[image.width*row+hinge]>9)return null;
+      return table>=0?image.data[image.width*table+hinge]-base:part;
+     });
+     entry={source,signature,reduced};
+    }
+    this.sectionSources.set(site.id,entry);
    }
   }
   for(const key of this.filtered.keys())if(!liveKeys.has(key))this.filtered.delete(key);
@@ -1516,7 +1564,8 @@ export class WetlandReeds{
     s._worldPose=slots.has(s.id);
     const sample=!s._worldPose&&windDmgByVar?.[variant]?.intactFrac===1?stand.sample(s):null;
     s._windBase=slots.get(s._worldPose?s.id:sample?.site.id);
-    s._cut=crownCut(meta.source,span*pixels/Math.max(.1,d),d/Math.max(specMax,minRange),day,s.x,s.z);
+    const source=s._worldPose?this.sectionSources?.get(s.id)?.reduced??meta.source:meta.source;
+    s._cut=crownCut(source,span*pixels/Math.max(.1,d),d/Math.max(specMax,minRange),day,s.x,s.z);
      if(!s._cut.length)return;
     }
     rows.push(s);
@@ -1628,16 +1677,21 @@ export class WetlandReeds{
      nearest={point:hit.clone(),normal:hit.clone().sub(q).normalize(),distance,partId:part.id,mark,materialId:mark?.materialId??s.materialId,
       instanceId:effSite.id,reedSite:effSite,assetName:asset.name,assetId:this.placed.some(s=>s.id===effSite.id)?asset.id:undefined};
     };
-    if(!r?.sawn)accept(d2,(r?.field?.shapes?.[0]?.radius??s.size[0])*effSite.size+.03);
+    if(!r?.sawn&&!sim?.stand?.parked.get(effSite.id)?.saved.get(part.id)?.sawn)accept(d2,(r?.field?.shapes?.[0]?.radius??s.size[0])*effSite.size+.03);
     if(!includeMarks)continue;
     const sample=r?null:sim?.stand?.sample(effSite);
     const hinges=r?sim.paintedHinges.parts.get(r.key):sim?.stand?.parked.get(effSite.id)?.saved.get(part.id)?.hinges??sim?.stand?.windWorld?.paintedHinges.parts.get(sample?.site.id+':'+part.id);
-    const transform=v=>v.applyMatrix4(matrix);
+    let pose=matrix;
+    const transform=v=>v.applyMatrix4(pose);
     for(const mark of part.marks){
      if(growthOnDay(plantWindow(asset.speciesId??asset.id?.replace(/^example-/,''),mark.id),this.uniforms.coastalDay.value,effSite.x,effSite.z)<.04)continue;
+     const hinge=hinges?.find(h=>h.mark.id===mark.id);
+     if(hinge?.severed)continue;
+     const owner=r?.sawn?hinge?.owner:sim?.stand?.parked.get(effSite.id)?.records?.get(hinge?.owner);
+     pose=owner?.matrix??matrix;
      const root=new T.Vector3(...mark.root);
      if(ray.distanceSqToPoint(transform(start.copy(root)))>(1.8*mark.length*effSite.size)**2)continue;
-     const angle=hinges?.find(h=>h.mark.id===mark.id)?.angle??0;
+     const angle=hinge?.angle??0;
      const along=new T.Vector3(...mark.axis),up=new T.Vector3(...mark.up),side=along.clone().cross(up).normalize();
      along.applyAxisAngle(side,angle);up.applyAxisAngle(side,angle);
      if(mark.kind==='dab'){
@@ -1694,21 +1748,7 @@ export class WetlandReeds{
        axis*=growth;width*=growth;
        float c=cos(site.w),s=sin(site.w);
        ${withSkin?`if(growthPose.y>=0.){
-        int base=int(growthPose.y),row=base+int(skin.w);
-        if(leafRoot.w<0.&&texelFetch(poses,ivec2(1,row),0).w>.5){gl_Position=vec4(2.);return;}
-        mat3 frame=basisAt(row);vec3 shift=texelFetch(poses,ivec2(3,row),0).xyz;
-        if(skin.y>0.&&texelFetch(poses,ivec2(3,base+int(skin.z)),0).w>.5){
-         int next=base+int(skin.x);
-         frame=frame*(1.-skin.y)+basisAt(next)*skin.y;
-         shift=mix(shift,texelFetch(poses,ivec2(3,next),0).xyz,skin.y);
-        }
-        if(leafRoot.w>=0.){
-         float angle=texelFetch(angles,ivec2(int(leafRoot.w),row),0).r;
-         if(angle>9.){gl_Position=vec4(2.,2.,2.,1.);return;}
-         float co=cos(angle),si=sin(angle);
-         world=leafRoot.xyz+rotateLeaf(position-leafRoot.xyz,co,si);axis=rotateLeaf(axis,co,si);width=rotateLeaf(width,co,si);
-        }
-        world=frame*world+shift;axis=frame*axis;width=frame*width;
+        ${poseSectionGLSL}
        }
        if(growthPose.z<.5){
         if(foliageOptics.y<.98){

@@ -242,7 +242,7 @@ In the earlier [sustained beach check](../../tests/studio-sustained-beach.html?p
 
 For a separate CPU timing, start the same seed at the timber viewpoint (−10.650, −29.794) with a 12 m tracking radius. Advance the sea, wood and swash at 24 Hz. Time just the [edge pass](../../src/asset-studio/island-shore/edge-contact.js) over 120 steps after 24 warmup steps. With 466 tracked beach finds and no hand input, one paired run measured 0.30 ms mean at c887efd and 0.42 ms after the change. The 95th percentiles were 0.91 ms and 0.81 ms. This excludes drawing and the cost of a fracture under load.
 
-The live beach runs these sparse, variable-topology operations on the CPU. The existing GPU paths draw projected Gaussian surfaces. The model approximates authored surfaces by collision hulls and estimates separation energies and contact work. It samples notch depths in 3 mm increments and stops refining a host above 48 convex cells. The final crack still crosses the plane. Unmeshed networks can only lose existing links. A cut crown retains foliage on its upper part and stays active. Large stands need a streaming test. See [simulation generality](../generality/BACKLOG.md) for paired controls, including the remaining work on crack extent.
+The live beach runs these sparse, variable-topology operations on the CPU. The existing GPU paths draw projected Gaussian surfaces. The model approximates authored surfaces by collision hulls and estimates separation energies and contact work. It samples notch depths in 3 mm increments and stops refining a host above 48 convex cells. Unmeshed networks can only lose existing links.
 
 | After 0.5 seconds | After 17 seconds |
 | --- | --- |
@@ -255,6 +255,16 @@ The [load calculation](../../src/asset-studio/island-shore/timber-load.js) now u
 A [porous fuel front](../../src/asset-studio/fire-dynamics.js) limits mass loss as heat passes through residual char. In the dry bench test a 500 K temperature drop at the initial thermal resistance corresponds to 50 kW/m². The central mass loss rate was 10.24 g/m²/s against 9.9 in the [untreated pine control](SOURCES.md#2026-12-20). This single calibration point uses a prescribed hot surface and fresh air. Check a separate exposure, water content and strength before drawing conclusions about real burn-through time.
 
 The beach shader lights drifting smoke, airborne ash and settled deposits with the sky, direct sun and local lights. In a fixed-particle check with all other illumination removed, the ratio of summed red to blue channel values for ash changed from 9.23 under a warm lamp to 1.08 under neutral sun. For smoke it changed from 51.1 to 1.02. This checks directional and color response. It does not measure the absolute brightness or multiple scattering of a real plume.
+
+### Finite cracks and sleeping fragments
+
+The [section solver](../../src/asset-studio/island-shore/hull-stress.js) shares [face connectivity](../../src/asset-studio/island-shore/crack-topology.js) with swept cutting edges. The blade selects the section containing its contact. Under load all surviving bridges contribute stiffness, and the bridge containing the peak tensile stress can open if there is enough separation work. A break can cross one connected planar section in a step. Voids, point contacts and previously opened faces interrupt it. The solver does not trace a continuously curving crack tip.
+
+Open faces keep their pairing through later clipping in material coordinates. Only hulls sharing intact area transmit load. When the last path opens, each connected remnant gets its own body. Grip points, joints, leaves and their fuel follow the piece containing their attachment. A second cut into a charred section starts with the mass that remains.
+
+The [in-memory journal](../../src/asset-studio/island-shore/fragment-journal.js) stores a cold, resting plant assembly with its fragments, joints, scars and unfinished cuts across tile eviction within a session. Sleeping bodies qualify immediately. For small spring vibrations the motion must stay within 3 mm for a second with speed below 25 mm/s. Active handling, external joints, heating and immersion keep it live. Nearby physical contacts and heat sources can wake it at a transported piece. Aiming and drawing use the stored surfaces directly.
+
+The [CPU tests](../../tests/studio-finite-crack.test.js) cut a hollow beam beside a disconnected plate, load its remaining bridge before and after heating, and revisit parallel grooves. A pine felled on a level platform in still air settled and left the solver after 6.51 simulated seconds. A separate stress test explicitly slept each of 240 cut trees. At most 72 additional rigid bodies stayed live, with 228 stored assemblies after six out-of-order revisits. Moving or hot assemblies can exceed that count. Stored memory scales with the damage retained. The [420 × 360 render check](../../tests/studio-finite-crack.html) found zero changed color channels on unloading and restoring an oblique cut.
 
 ### Residual strength
 
