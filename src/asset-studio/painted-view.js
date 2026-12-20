@@ -68,7 +68,13 @@ function sectionMark(m,points=m.points){
 }
 function refreshSweep(g,mark,points){
  const surface=curveSurface(sectionMark(mark,points));
- if(mark.segments){
+ if(mark.segments&&g.attributes.position.array.length!==surface.positions.length){
+  g.dispose();
+  g.setAttribute('position',new T.Float32BufferAttribute(surface.positions,3));
+  g.setAttribute('normal',new T.Float32BufferAttribute(surface.normals,3));
+  g.setAttribute('lobe',new T.Float32BufferAttribute(surface.lobes,2));
+  g.setIndex(surface.indices);
+ }else if(mark.segments){
   g.index.array.set(surface.indices);
   g.index.needsUpdate=true;
  }
@@ -230,7 +236,7 @@ function* strokeBatches(owned){
      const jaw=bill<0?null:rows[bill].mark;
      const sweep=geometry(jaw?[...rows,{mark:{...jaw,length:jaw.length*.94,width:jaw.width*.74}}]:rows,materials);
      sweep.instanceCount=rows.length;
-     const proxy=['analytic','volume'].includes(m.section)?curveProxy(m,materials.get(m.materialId),this.material.uniforms,this.lighting):null;
+     const proxy=['analytic','volume'].includes(m.section)&&!row.xpbd?.rod.edges.some(e=>e.cut)?curveProxy(m,materials.get(m.materialId),this.material.uniforms,this.lighting):null;
      proxy?.update(row.points);
      const mesh=new T.Mesh(proxy?.geometry??sweep,proxy?.shader??this.material);mesh.matrixAutoUpdate=false;
      this.batches.push({mesh,sweep,proxy,owner,rows,bill,id,part:p,assetId:asset.id});this.scene.add(mesh);
@@ -253,7 +259,11 @@ function* strokeBatches(owned){
    mesh.matrix.copy(row.fallen??row.detached??(sim?owner.matrix:owner.matrixWorld));mesh.matrixWorldNeedsUpdate=true;
    if(row.points){
     if(row.version!==b.version){
-     refreshSweep(sweep,row.directors?{...row.mark,directors:row.directors,segments:row.xpbd?.rod.edges}:row.mark,row.points);proxy?.update(row.points);b.version=row.version;
+     if(proxy&&row.xpbd?.rod.edges.some(e=>e.cut)){
+      proxy.geometry.dispose();proxy.shader.dispose();b.proxy=null;
+      mesh.geometry=sweep;mesh.material=this.material;
+     }
+     refreshSweep(sweep,row.directors?{...row.mark,directors:row.directors,segments:row.xpbd?.rod.edges}:row.mark,row.points);b.proxy?.update(row.points);b.version=row.version;
     }
     continue;
    }

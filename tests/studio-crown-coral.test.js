@@ -528,3 +528,24 @@ test('a swept edge severs the actual lamp winding and the gap survives reload',a
  const restored=props._loadTile(key,land);
  assert.ok(restored.ellipsoids[restored.groups[cord.id].indices[i]].severed);
 });
+
+test('a cut inside a branch partitions the original hot material and replays both intervals',async()=>{
+ const {splitStock}=await import('../src/asset-studio/island-shore/stock-heat.js');
+ const {sim,w,props,land,locate}=coast(),{g,tile,key}=locate(true);
+ const k=g.sections[2],slot=k.lobes[0],e=tile.ellipsoids[slot],kg=k.mass;
+ const rowLength=r=>Math.hypot(r.ax,r.ay,r.az);
+ const before=rowLength(e),total=g.mass;
+ props._activateGroup(key,tile,g);
+ const site=w.target(sim,{propGroup:g,point:new Vector3(e.cx,e.cy,e.cz)});
+ const water=site.water,original=site.mass;
+ const child=splitStock(tile,{group:g.id,joint:k.id,fraction:.28,cut:true},props,key);
+ const tail=child.sections[0],other=w.lightning.sites.get('stock/'+key+'/'+tail.index);
+ assert.ok(Math.abs(k.mass-.28*kg)<1e-9&&Math.abs(child.mass+g.mass-total)<1e-8);
+ assert.ok(Math.abs(other.mass+site.mass-original)<1e-8&&Math.abs(other.water+site.water-water)<1e-8);
+ assert.ok(Math.abs(rowLength(tile.ellipsoids[slot])-.28*before)<1e-9);
+ assert.ok(Math.abs(rowLength(tile.ellipsoids[tail.lobes[0]])-.72*before)<1e-9);
+ props.tiles.clear();props.dynamicGroups.clear();
+ const replay=props._loadTile(key,land);
+ assert.ok(Math.abs(replay.groups[child.id].mass-child.mass)<1e-9);
+ assert.ok(Math.abs(rowLength(replay.ellipsoids[slot])-.28*before)<1e-9);
+});

@@ -1,5 +1,13 @@
 # Bardo
 
+## First principle for every change
+
+Bardo is a simulation sandbox. Start upstream. Identify the state, interactions, constraints and conservation laws that could produce the requested observation. Implement the smallest reusable physical or biological model that explains when the outcome happens, when it fails and what else it implies. Use the requested example as a test case. Never encode a desired outcome as a recipe, item check, use counter, scripted success, hidden attachment or one-off force. A stone edge can lose material under load, stay sharp or expose a keener edge. Sharpness should come from the surviving geometry.
+
+Before coding, trace the existing causal path and look for another system with the same underlying need. Let intrinsic properties, anatomy, environment, initial conditions and boundary conditions vary. Keep the law shared. Check a changed material, scale, orientation or arrangement and a control where the effect should disappear. Account for displaced mass, momentum and energy, and state the resolution and assumptions of approximations. If a general solution is out of reach, document the missing mechanism in the [generality backlog](development/generality/BACKLOG.md) and report the limitation honestly. Do not fake the example.
+
+## Development
+
 Previous tests are development snapshots. Do not change their behavior or implementation unless the user explicitly requests it. New experiments belong in isolated modules; shared changes must not silently alter previous tests.
 
 This is a local engine experiment. Keep the interface limited to functional test controls and diagnostics; avoid branding, promotional copy, and decorative UI.

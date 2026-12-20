@@ -11,6 +11,18 @@ const fraction=x=>clamp(x,0,1);
 const capacity=192;
 const initial=()=>({releasedJ:0,airJ:0,solidJ:0,escapedJ:0,transportJ:0,burnedKg:0,oxygenKg:0,smokeKg:0,ventedKg:0});
 
+// Surface flux into the decomposition front of a charring porous fuel.
+// Resistance of the residual char is in series with the hot surface film.
+// The effective heat of gasification includes surface losses. This bounds
+// transport, not an extra heat sink on top of the enthalpy balance below.
+export function frontFlux(m,incident,charKgPerArea){
+ const rho=m.charDensity??.32*m.density;
+ const layer=charKgPerArea/rho;
+ const k=m.charConductivity??.12;
+ const resistance=1+100*layer/k;
+ return Math.max(0,incident)/(resistance*(m.effectiveGasificationHeat??3.35e6));
+}
+
 export class FireDynamics{
  constructor(world,seed=2187){
   this.world=world;
@@ -108,7 +120,14 @@ export class FireDynamics{
   const coal=Math.min(s.fuel,s.charFuel??0)*mass;
   const activation=front?1:fraction((s.t-m.ignitionTemperature+42)/90);
   const area=s.stock?.activeArea??s.area;
-  const rate=Math.min(mass*m.burnRate,area*(.014+.009*fraction(m.burnRate/.08)));
+  if(!(area>0))return;
+  const limit=.014+.009*fraction(m.burnRate/.08);
+  // The bulk site has one temperature. Resolve a driving temperature
+  // drop to the cooler interior, approximated at its initial temperature.
+  const resistance=.005+.0015/Math.max(.001,m.thermalConductivity);
+  const incident=(s.t-m.initialTemperature)/resistance;
+  const surface=porous&&!front?Math.min(limit,frontFlux(m,incident,coal/area)):limit;
+  const rate=Math.min(mass*m.burnRate,area*surface);
   const pyrolysis=front?Math.min(rate,front*4.5*(1-(wet/.17)**4)):rate*activation*dry;
   const decomposed=Math.max(0,Math.min(s.fuel*mass-coal,pyrolysis*dt));
   const residue=porous?decomposed*(.12+.10*fraction(m.porosity)):0;

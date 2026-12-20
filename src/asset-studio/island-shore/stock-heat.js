@@ -1,3 +1,4 @@
+import {shortenRow} from './cut-span.js';
 import {Vector3} from 'three';
 
 export function nearestFuel(tile,g,hit){
@@ -69,12 +70,70 @@ export function wear(tile,g,k,fuel,charFuel){
  return true;
 }
 
+const center=e=>new Vector3(e.cx,e.cy,e.cz);
+const lengthAxis=e=>new Vector3(e.ax,e.ay,e.az);
+export function spanExtent(tile,g,k){
+ const index=k.lobes[0],row=g.manual?.origEllipsoids.find(o=>o.idx===index)?.vals??tile.ellipsoids[index];
+ return center(row).distanceTo(new Vector3(...k.origin))/lengthAxis(row).length();
+}
+
+// Insert a material boundary at the physical stroke. Move the terminal
+// tissue and all outgoing branches with the distal interval. Keep stable
+// ids for earlier heat, grips and replay events.
+function divideSpan(tile,g,k,t,props,key){
+ const slot=k.lobes[0],e=tile.ellipsoids[slot],st=g.manual;
+ const extent=spanExtent(tile,g,k);
+ const left=row=>shortenRow(row,0,t,extent),right=row=>shortenRow(row,t,1,extent);
+ const id=1+Math.max(...g.sections.map(s=>s.id));
+ const o=st?.origEllipsoids.find(p=>p.idx===slot);
+ const rest=o?.vals??e,proximal=left(rest),distal=right(rest);
+ const origin=center(distal).addScaledVector(lengthAxis(distal),-extent).toArray();
+ const tail=tile.ellipsoids.push({...right(e),section:id})-1;
+ tile.ellipsoids[slot]=left(e);
+ g.indices.splice(g.indices.indexOf(slot)+1,0,tail);
+ for(const i of g.indices){
+  const p=tile.ellipsoids[i];
+  if(p.section===k.id&&p.polyp)p.section=id;
+ }
+ const child={...k,id,origin,lobes:[tail],parent:k.id,index:tile.items.length,mass:k.mass*(1-t),area:k.area*(1-t)};
+ k.mass*=t;k.area*=t;k.mouth=false;
+ for(const j of g.sections)if(j.parent===k.id)j.parent=id;
+ g.sections.splice(g.sections.indexOf(k)+1,0,child);
+ const item=tile.items[k.index];
+ const point=(e,k)=>({x:e.cx,y:e.cy,z:e.cz,r:Math.sqrt(k.area/Math.PI)});
+ tile.items.push({...item,...point(tile.ellipsoids[tail],child)});
+ Object.assign(item,point(tile.ellipsoids[slot],k));
+ g.itemIndices.push(child.index);
+ if(st){
+  o.vals=proximal;
+  st.origEllipsoids.splice(st.origEllipsoids.indexOf(o)+1,0,{idx:tail,vals:distal});
+  Object.assign(st.origItems.find(o=>o.idx===k.index),point(proximal,k));
+  st.origItems.push({idx:child.index,...point(distal,child)});
+ }
+ const sites=props?.view.activePhysics?.materialWorld?.lightning?.sites;
+ const old=sites?.get('stock/'+key+'/'+k.index);
+ if(old){
+  const next={...old,key:'stock/'+key+'/'+child.index,stock:{...old.stock,index:child.index}};
+  for(const field of ['water','bulkWater','mass','area','sparkJ'])if(old[field]!=null){
+   next[field]=old[field]*(1-t);old[field]*=t;
+  }
+  for(const [site,part] of [[old,k],[next,child]]){
+   site.position=center(tile.ellipsoids[part.lobes[0]]);
+   site.radius=tile.items[part.index].r;
+   Object.assign(site.stock,{mass:part.mass,area:part.area});
+  }
+  sites.set(next.key,next);
+ }
+ return id;
+}
+
 // Partition the existing geometry at a consumed joint. Item indices stay
 // stable so the thermal history follows the falling pieces. The same cut
 // replays on the unposed tile before the movement journal is restored.
-export function splitStock(tile,{group,joint,cut=false},props,key){
+export function splitStock(tile,{group,joint,cut=false,fraction},props,key){
  const g=tile.groups[group],st=g.manual;
- const children=g.sections.filter(k=>cut?k.id===joint:k.parent===joint);
+ const at=fraction==null?joint:divideSpan(tile,g,g.sections.find(k=>k.id===joint),fraction,props,key);
+ const children=g.sections.filter(k=>cut?k.id===at:k.parent===joint);
  let detached;
  for(const root of children){
   const ids=new Set([root.id]);
@@ -122,7 +181,7 @@ export function splitStock(tile,{group,joint,cut=false},props,key){
  if(children.length&&props){
   props._savePose(st);
   const edits=props.cuts.get(key)??[];
-  edits.push({stockCut:{group,joint,cut}});props.cuts.set(key,edits);
+  edits.push({stockCut:{group,joint,cut,fraction}});props.cuts.set(key,edits);
  }
  return detached;
 }

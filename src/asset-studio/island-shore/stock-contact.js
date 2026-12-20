@@ -3,6 +3,7 @@
 import {Vector3,Quaternion,Euler} from 'three';
 import {StrandContacts} from '../../experiments/construction/strand-contact.js';
 import {XpbdRod} from '../../xpbd-rod.js';
+import {cutRod,shortenRow} from './cut-span.js';
 import {orientation} from './held-pose.js';
 
 const v=()=>new Vector3(),Y=new Vector3(0,1,0),angles=new Euler(0,0,0,'YZX');
@@ -194,12 +195,49 @@ function makeCord(st){
   rod.tie(i,i+1,e.len,2e-8);
  });
 
+ for(const {index,t} of st.g.cord.splits??[])cutRod(rod,index,t);
  if(st.savedCord?.length===rod.p.length)st.savedCord.forEach((p,i)=>rod.p[i].fromArray(p));
 
+ return cordContacts(st,rod);
+}
+function cordContacts(st,rod){
+ const radius=st.g.cord.radius;
  const nodes=rod.p.map((pos,i)=>({pos,prev:rod.prev[i],w:rod.w[i]}));
  const contact=new StrandContacts(rod);
  const order=contact.boxes.map((box,index)=>({...box,index}));
  return {rod,nodes,radius,st,contact,order};
+}
+
+// Insert two real end particles. The intervening zero-material edge
+// marks a topology break and owns neither a constraint nor any fuel.
+export function refineCord(tile,{group,index,t}){
+ const g=tile.groups[group],cord=g.cord,st=g.manual;
+ const slot=g.indices[index],row=tile.ellipsoids[slot];
+ const part=(row,a,b)=>shortenRow(row,a,b,.5/.73);
+ const gap=tile.ellipsoids.push({...part(row,t,t),severed:true})-1;
+ const tail=tile.ellipsoids.push(part(row,t,1))-1;
+ tile.ellipsoids[slot]=part(row,0,t);
+ g.indices.splice(index+1,0,gap,tail);
+ const segment=g.sections.find(k=>k.id===row.section);
+ segment.lobes.splice(segment.lobes.indexOf(slot)+1,0,tail);
+ (cord.splits??=[]).push({index,t});
+ cord.cuts=(cord.cuts??[]).map(i=>i>index?i+2:i);
+ cord.cuts.push(index+1);
+ if(!st)return;
+ const prior=st.origEllipsoids[index].vals;
+ st.origEllipsoids.splice(index,1,{idx:slot,vals:part(prior,0,t)},
+  {idx:gap,vals:part(prior,t,t)},{idx:tail,vals:part(prior,t,1)});
+ for(const h of st.handles??[])for(const grip of h.knuckles??[])if(grip.index>index)grip.index+=2;
+}
+
+export function cutCord(st,index,t,props,key){
+ const rod=st.line.rod;
+ const split={group:st.g.id,index,t:cutRod(rod,index,t)};
+ refineCord(st.tile,split);
+ st.line=cordContacts(st,rod);
+ const edits=props.cuts.get(key)??[];
+ edits.push({cordCut:split});props.cuts.set(key,edits);
+ drawCord(st);
 }
 
 export function pinchCord(item,p,r){
@@ -241,7 +279,7 @@ function solveCord(c,bodies,dt,floor,iteration){
  rod.solveTies(dt);
  // Leave the last sweeps for tension and collision only. Projecting
  // length after contact can silently invert a tight over/under crossing.
- if(!c.broken){rod.limitExtension();if(iteration>=5)rod.limitExtension();}
+ rod.limitExtension();if(iteration>=5)rod.limitExtension();
  for(let i=0;i<nodes.length;i++){
   const node=nodes[i],p=node.pos,radius=node.radius;
   if(!radius)continue;
@@ -365,7 +403,12 @@ export function solveStock(props,dt,land,sand){
    };
    for(let i=0;i<c.nodes.length;i++){
     const node=c.nodes[i];
-    if(i<c.rod.edges.length)c.rod.edges[i].r=size(i);
+    if(i<c.rod.edges.length){
+     const e=c.rod.edges[i];
+     e.r=size(i);
+     // The extension solve must stop at both cuts and burned gaps.
+     if(!e.r)e.cut=true;
+    }
     node.radius=Math.max(size(i),size(i-1));
     // A freely hanging turn must carry only the weight of the line.
     // Limit mass contrast more strongly just at the driven contacts.
@@ -376,7 +419,6 @@ export function solveStock(props,dt,land,sand){
     c.rod.w[index]=c.nodes[index].w=Math.min(245,c.rod.w[index]);
    }
    if(st.g.cord.cuts?.length||st.g.sections.some(k=>k.spent)){
-    c.broken=true;
     c.rod.ties=c.rod.ties.filter(t=>size(t.a));
    }
    cords.push(c);continue;

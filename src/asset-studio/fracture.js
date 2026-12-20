@@ -1,6 +1,7 @@
 import {Matrix3,Quaternion,Vector3} from 'three';
 import {fractureBoxes,fractureGrid,islands,nearestRegion} from './fracture-grid.js';
 import {cellShapes,fractureCells,mergeBoxes} from './fracture-cells.js';
+import {sectionFailure} from './island-shore/hull-stress.js';
 import {charBondStrength} from './char-fracture.js';
 import {belowBondYield,factorNetwork,networkLayout,solveBonds} from './fracture-stress.js';
 
@@ -41,7 +42,7 @@ export function recordLoad(r,force,point,torque,region){
 }
 export function beforeFractureStep(sim){
  sim.fractureMotion??=new Map();sim.fractureMotion.clear();
- for(const s of sim.structures)for(const r of s.bodies){
+ for(const s of sim.sawnParts?[...sim.structures,...sim.sawnParts]:sim.structures)for(const r of s.bodies){
   sim.fractureMotion.set(r.body.handle,r);
   r.forceSamples.length=0;r.impactImpulse=0;r.priorVelocity=vec(r.body.linvel());r.priorSpin=vec(r.body.angvel());
  }
@@ -73,7 +74,7 @@ function contactLoads(sim,r,dt){
      else if(otherBody?.isDynamic())relative.sub(otherBody.velocityAtPoint(point));
      if(relative.dot(normal)<-.8)r.impactImpulse+=impulse;
     }
-    if(otherBody?.handle===sim.ground.handle&&normal.y>.98&&slow)floor.push({force,point});
+    if(!r.sawn&&otherBody?.handle===sim.ground.handle&&normal.y>.98&&slow)floor.push({force,point});
     else recordLoad(r,force,point);
    }
   }));
@@ -281,6 +282,12 @@ export function severBonds(sim,r,bonds){
 
 export function advanceFractures(sim,dt){
  for(const s of sim.structures)for(const r of [...s.bodies])evaluate(sim,r,dt);
+ for(const s of sim.sawnParts??[])for(const r of [...s.bodies]){
+  if(sim.fractureMotion?.get(r.body.handle)!==r||r.body.isSleeping()&&!r.forceSamples.length)continue;
+  contactLoads(sim,r,dt);
+  const split=sectionFailure(sim,r,dt);
+  if(split)separatePlane(sim,r,split.geometry,split.side);
+ }
 }
 function worldInertia(body){
  const m=body.effectiveAngularInertia();
@@ -301,7 +308,7 @@ export function separatePlane(sim,r,geometry,sideOf){
 
 function separate(sim,r,groups,cut){
  const s=cut?.batch??r.structure,old=r.body,rot=new Quaternion().copy(old.rotation()),origin=vec(old.translation()),spin=vec(old.angvel()),v=vec(old.linvel());
- const previousRegions=r.regions,previousField=r.field;
+ const previousRegions=r.regions,previousField=r.field,priorNotches=r.notches;
  if(!cut){
   fractureCells(s.grid);
   const held=regionAt(r,s.anchor);
@@ -339,7 +346,9 @@ function separate(sim,r,groups,cut){
    }
   }
   if(cut){
-   rec.structure=null;rec.forceSamples=null;rec.regions=shapes;rec.sawn=s;
+   rec.structure=null;rec.forceSamples=[];rec.stressSections=null;rec.regions=shapes;rec.sawn=s;
+   rec.notches=priorNotches?.filter(mark=>cut.sideOf(mark.point)===j);
+   rec.weakSections=rec.notches?.filter(mark=>mark.depth);
    rec.kerf=0;rec.regionMass=rec.mass;
   }else{
    rec.forceSamples=[];assignRegions(rec,s,ids);

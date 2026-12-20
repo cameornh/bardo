@@ -15,9 +15,9 @@ const guilds={wetland:'Marsh & swale',foredune:'Foredune',woodland:'Woodland',sc
 for(const s of COASTAL_SPECIES){
  add('Beach','Plants & algae',guilds[s.guild],s.id,s.name,s.scientificName,
   s.id==='prickly-pear'?'Low chains of flattened pads bear tiny bristle clusters on both faces. Yellow flowers along the rim give way to red fruit.':
-  s.id==='coastal-reed'?'This wetland reed has flexible leaf blades. A sharp stone can separate a leaf from its sheath or cut through the stalk between joints. The rooted section stays behind.':
-  s.id==='sand-pine'?'The trunk supports a branching crown. Repeated strokes at the same height can fell the tree, leaving a sloping stump that follows the cut.':
-  s.id==='sea-oats'?'A cut across a stalk leaves its base rooted. Detached blades fall as loose plant litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
+  s.id==='coastal-reed'?'Flexible blades grow from a jointed stem. A cut between joints leaves the lower stalk rooted. A partly cut stem can still support its leaves.':
+  s.id==='sand-pine'?'Look for woody chips below a fresh notch. A narrowing strip of wood supports the crown until it breaks under load or the cut reaches through.':
+  s.id==='sea-oats'?'The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
 }
 for(const s of marshPlants)add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
 const habitats={
@@ -50,7 +50,7 @@ for(const s of REGIONAL_FAUNA){
  add('Beach','Animals',place,s.id,s.commonName,s.scientific,
   s.id==='baitfish'?'Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy.':fieldNotes[s.id]??s.group);
 }
-add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined species',crownCoral.note+' An exposed stone edge can sever the winding.');
+add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined species',crownCoral.note+' A cut can divide a branch between forks. The tip carries its polyps with it. The cord on a stranded bundle can separate between twists.');
 for(const s of sketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
 function group(status,kind,place,rows){
  for(const row of rows)add(status,kind,place,...row);

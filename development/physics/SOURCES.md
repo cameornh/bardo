@@ -198,3 +198,10 @@
 ## Trapped steam and vent flow
 
 [NASA Glenn on mass flow choking](https://www.grc.nasa.gov/www/k-12/airplane/mflchk.html) gives the compressible flow limit at Mach 1. The beach approximates a gap as an orifice with a single discharge coefficient and a well-mixed upstream gas. It does not resolve the jet or two-phase flow inside the opening.
+
+## 2026-12-20
+
+These sources informed the chat request for general section failure and burn-rate calibration.
+
+- [Terzi et al., fire performance of treated Scots pine, Table 2](https://www.fpl.fs.usda.gov/documnts/pdf2011/fpl_2011_terzi001.pdf#page=6) gives the untreated reference at 50 kW/m². The [dry fuel check](../../tests/studio-fracture-work.test.js) compares the central 80% of mass loss. This one point informed the effective front resistance and heat of gasification. It is calibration data. The bench prescribes a temperature drop and supplies fresh air, so it cannot validate heat transfer from the simulated fire to a log.
+- [USDA Forest Products Laboratory, Wood Handbook, Chapter 17](https://research.fs.usda.gov/download/treesearch/7146.pdf#page=9) provides context for wood heat release, fuel properties and exposure conditions. The beach still needs independent tests of water content, airflow, section size, charring depth and strength during fire.

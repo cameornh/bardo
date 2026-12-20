@@ -1,7 +1,8 @@
 // Detached mineral pieces stay in the original tile's edit journal. The
 // collision solver, both hands and the renderer all see the same new ids.
 import {Vector3} from 'three';
-import {axes,cutCell,determinant,piece,solidVolume} from './rock-shape.js';
+import {axes,cutCell,determinant,piece,solidVolume,MIN_VOLUME} from './rock-shape.js';
+import {separationEnergy} from './section-mechanics.js';
 import {bindBedload,looseGrain} from '../shore-bedload.js';
 import {attachPoint} from './held-pose.js';
 import {trackRoof} from '../shelter-geometry.js';
@@ -64,16 +65,24 @@ export function replayFracture(tile,cut){
  return pieces;
 }
 
-export function splitStone(shore,s,normal,energy,glance){
+export function splitStone(shore,s,normal,energy,glance,partition){
  const {props,stones,land,sim}=shore,key=s.tile;
  const tile=props._loadTile(key,land,sim.sandTerrain),g=tile.groups[s.groupId];
  if(!g?.grain?.stone||stones.body(g)!==s)return;
  const old=s.carrier,handles=[...old?.handles??[]],mass=g.mass;
  const e=tile.ellipsoids[g.indices[0]],frame=axes(e).map(v=>v.applyQuaternion(s.rotation));
+ // In a convex body the smaller cap volume cannot exceed the cut
+ // area times the diameter. Cull low-energy impacts before clipping.
+ const toughness=separationEnergy(sim.materialWorld?.palette?.get(s.stone)??{cutEnergy:300});
+ if(!partition&&energy*4*frame.reduce((l,v)=>l+v.length(),0)<MIN_VOLUME*toughness)return;
  const direction=new Vector3(...frame.map(v=>normal.dot(v))).normalize();
  const bevel=glance&&new Vector3(...frame.map(v=>glance.dot(v))).normalize();
- const cells=cutCell(e,direction,null,Infinity,bevel);
+ const cells=partition??cutCell(e,direction,null,Infinity,bevel);
  if(!cells){s.tooSmall=true;return;}
+ if(!partition){
+  energy-=cells.area*toughness;
+  if(energy<=0)return;
+ }
  const {a,b,ratio,whole}=cells,gen=(s.generation??0)+1;
  const axis=offset(frame,b.center.clone().sub(a.center)).normalize();
  const cut={rock:true,id:g.id,parts:[]};
@@ -108,7 +117,7 @@ export function splitStone(shore,s,normal,energy,glance){
  // were bracing opposite ends, each hand keeps its respective fragment.
  if(handles.length===2&&handles[0].grip.carrier.position.dot(axis)>handles[1].grip.carrier.position.dot(axis))handles.reverse();
  handles.forEach((item,k)=>{
-  const part=pieces[k],st=props._activateGroup(key,tile,part),b=bodies[k];
+  const host=partition?Number(handles[k].grip.carrier.position.clone().sub(mid).dot(normal)>normal.dot(partition.points[0])):k,part=pieces[host],st=part.manual??props._activateGroup(key,tile,part),b=bodies[host];
   st.held=true;st.vx=b.vx;st.vy=b.vy;st.vz=b.vz;
   st.swashHeld={travel:0,dx:0,dy:0,dz:0,bedRise:0,lift:0,rotation:b.rotation};
   item.st=st;item.grip.mass=Math.max(.001,item.grip.mass-mass+part.mass);
@@ -116,6 +125,7 @@ export function splitStone(shore,s,normal,energy,glance){
   attachPoint(item,item.grip,item.grip.carrier.position,item.radius);
  });
  stones.motion.revision++;
+ return bodies;
 }
 
 // Debit the struck block, then update collision, support and replay from

@@ -4,12 +4,15 @@ import {Vector3} from 'three';
 import {REED_TILE} from '../wetland.js';
 import {severBonds} from '../fracture.js';
 import {mineralEdges,sweepEdges,contactStroke,scoreCut} from './cutting.js';
+import {edgeFailure} from './edge-load.js';
+import {splitStone} from './rock-fracture.js';
 import {sliceFibres} from './strand-pull.js';
 import {cutSheet} from './sheet-cut.js';
 import {cutSolid} from './solid-cut.js';
 import {cutBlade} from './blade-cut.js';
-import {drawCord} from './stock-contact.js';
-import {splitStock} from './stock-heat.js';
+import {cutRod} from './cut-span.js';
+import {cutCord,drawCord} from './stock-contact.js';
+import {splitStock,spanExtent} from './stock-heat.js';
 
 const vec=(...p)=>new Vector3(...p);
 const axis=(e,k)=>vec(e[k+'x'],e[k+'y'],e[k+'z']);
@@ -36,7 +39,7 @@ export function strikeProp(shore,sweeps,key,tile,g){
   p.y+=g.shift??0;
   const r=Math.max(.001,g.cord?.radius??Math.min(axis(e,'b').length(),axis(e,'n').length()));
   const k=g.sections?.find(k=>k.id===e.section);
-  const scale=g.cord ? .69 : 1;
+  const scale=g.cord?.radius ? .5/.73 : k?.origin?spanExtent(tile,g,k):1;
   const result=hitSpan(sweeps,endpoint(p,d,-scale),endpoint(p,d,scale),r,e,material,
    1-.85*(e.coal??k?.charFuel??g.charFuel??0)/Math.max(.001,e.left??k?.fuel??g.fuel??1));
   if(!result)continue;
@@ -44,14 +47,14 @@ export function strikeProp(shore,sweeps,key,tile,g){
   if(g.cord){
    drawCord(st);
    const index=g.indices.indexOf(i);
-   (g.cord.cuts??=[]).push(index);
-   e.severed=true;st.sleeping=false;
+   cutCord(st,index,.5+hit.q.clone().sub(p).dot(d)*.73/d.lengthSq(),props,key);
+   st.sleeping=false;
    props._savePose(st);props.signature=undefined;
    return true;
   }
   if(g.coral){
-   if(k.parent<0)continue;
-   splitStock(tile,{group:g.id,joint:k.id,cut:true},props,key);
+   const fraction=Math.min(.99,Math.max(.01,hit.u/(2*scale*d.length())));
+   splitStock(tile,{group:g.id,joint:k.id,cut:true,fraction},props,key);
    props.signature=undefined;return true;
   }
   // Axial strokes open a radial split. A transverse chop breaks fibres
@@ -145,10 +148,11 @@ export function cutRigid(sim,sweeps,p,reach){
 
 export function cutFlexible(sim,sweeps){
  for(const rod of sim.paintedHinges?.rodWorld?.rods??[]){
-  for(const [i,e] of rod.edges.entries()){
-   if(e.cut||!hitSpan(sweeps,rod.p[i],rod.p[i+1],e.r,e,rod.material))continue;
-   e.cut=true;
-   if(rod.ties)rod.ties=rod.ties.filter(t=>Math.min(t.a,t.b)>i||Math.max(t.a,t.b)<=i);
+  for(let i=rod.edges.length-1;i>=0;i--){
+   const e=rod.edges[i];
+   if(e.cut)continue;
+   const cut=hitSpan(sweeps,rod.p[i],rod.p[i+1],e.r,e,rod.material);
+   if(cut)cutRod(rod,i,cut.hit.u/rod.p[i].distanceTo(rod.p[i+1]));
   }
  }
  for(const body of sim.fabrics?.objects.keys()??[]){
@@ -178,7 +182,7 @@ export function cutFlexible(sim,sweeps){
 export function advanceEdges(shore,dt){
  const {sim,stones,props}=shore;
  for(const s of stones.local.values()){
-  if(!s.stone||!s.generation||(!s.tile&&!s.carrier))continue;
+  if(!s.stone||(!s.tile&&!s.carrier))continue;
   if(!s.held&&(!s.awake||Math.hypot(s.vx,s.vy,s.vz)<.35)){
    s.lastEdges=null;continue;
   }
@@ -191,13 +195,18 @@ export function advanceEdges(shore,dt){
   }else{
    p.add(vec(s.dx,s.floor+s.lift-g.baseH-(g.manual?.dy??0)-(g.seat??0),s.dz));
   }
-  const edges=mineralEdges(e,s.rotation,p,s.stone);
+  const edges=mineralEdges(e,s.rotation,p);
   const sweeps=sweepEdges(s.lastEdges,edges,1/s.invMass,dt);
   s.lastEdges=edges;
   if(!sweeps.length)continue;
   const reach=g.r+Math.max(...sweeps.map(a=>a.span));
-  if(looseStock(shore,sweeps,p,reach))continue;
-  if(cutRigid(sim,sweeps,p,reach))continue;
-  cutFlexible(sim,sweeps);
+  if(!looseStock(shore,sweeps,p,reach)&&!cutRigid(sim,sweeps,p,reach))cutFlexible(sim,sweeps);
+  const material=sim.materialWorld.palette.get(s.stone);
+  for(const sweep of sweeps){
+   const failed=edgeFailure(e,s.rotation,p,sweep,material);
+   if(!failed)continue;
+   splitStone(shore,s,failed.normal,failed.energy,null,failed.partition);
+   break;
+  }
  }
 }

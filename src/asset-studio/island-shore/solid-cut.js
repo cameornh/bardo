@@ -1,58 +1,34 @@
 import {Vector3,Quaternion} from 'three';
-import {boxFaces,clip,hullShape} from '../fracture-cells.js';
+import {solidFaces,clipSolid,excavate,grainAxis} from './hull-section.js';
+export {solidFaces,clipSolid} from './hull-section.js';
 import {separatePlane} from '../fracture.js';
-import {scoreCut} from './cutting.js';
+import {spend} from './cutting.js';
+import {separationEnergy} from './section-mechanics.js';
 
 const V=(...args)=>new Vector3(...args);
-const cache=new WeakMap();
-const notches=new WeakMap();
 
 // A knapped flake can have several facets in contact in a single swing.
 // Let each find a nearby compatible notch instead of erasing the preceding
 // facet's progress. Keep the plane in material coordinates while it moves.
-function notchAt(r,n,d,p,radius){
- let list=notches.get(r);
- if(!list){list=[];notches.set(r,list);}
- const index=list.findIndex(k=>Math.abs(k.n.dot(n))>.91&&Math.abs(k.n.dot(p)-k.d)<.25*radius+.004);
+function notchAt(r,n,d,p,radius,a,b,travel){
+ const list=r.notches??=[];
+ const index=list.findIndex(k=>{
+  const metres=Math.abs(k.n.dot(p)-k.d)/k.n.clone().divide(r.scale).length();
+  if(Math.abs(k.n.dot(n))<=.91||metres>=.25*radius+.004)return false;
+  if(!k.travel)return true;
+  // Collinear cuts from opposite faces or at disjoint positions along
+  // the blade must not excavate each other's grooves.
+  const x=k.line.dot(a),y=k.line.dot(b);
+  return k.travel.dot(travel)>0&&Math.max(x,y)>k.lo&&Math.min(x,y)<k.hi;
+ });
  if(index>=0){
   const [entry]=list.splice(index,1);list.unshift(entry);
   return entry;
  }
- const entry={n,d,kerf:0};
+ const entry={n,d,kerf:0,point:p.clone().multiply(r.scale)};
  if(list.length>=24)list.pop();
  list.unshift(entry);
  return entry;
-}
-
-// Only tessellate curved primitives on first edge contact. Subsequent
-// strokes clip the actual surviving hull, including all earlier cut faces.
-export function solidFaces(s){
- if(s.faces)return s.faces;
- if(cache.has(s))return cache.get(s);
- let faces=[];
- if(s.type==='box')faces=boxFaces(s);
- else if(s.type==='ball'||s.type==='capsule'){
-  const c=V(...s.center),h=s.halfHeight??0;
-  let prior;
-  for(const sign of [-1,1])for(let j=0;j<=4;j++){
-   if(!h&&sign>0&&!j)continue;
-   const t=(sign<0?j-4:j)*Math.PI/8;
-   const ring=Array.from({length:16},(_,i)=>{
-    const a=i*Math.PI/8;
-    return c.clone().add(V(Math.cos(a)*Math.cos(t)*s.radius,h*sign+s.radius*Math.sin(t),Math.sin(a)*Math.cos(t)*s.radius));
-   });
-   if(prior)for(let i=0;i<16;i++){
-    const k=(i+1)%16,points=[prior[i],ring[i],ring[k],prior[k]];
-    if(sign<0&&j===1)points.pop();
-    if(sign>0&&j===4)points.splice(2,1);
-    const normal=points[1].clone().sub(points[0]).cross(points[2].clone().sub(points[0])).normalize();
-    faces.push({normal,points});
-   }
-   prior=ring;
-  }
- }
- cache.set(s,faces);
- return faces;
 }
 
 // Intersect both finite triangles of the swept ridge with a convex solid.
@@ -72,31 +48,6 @@ function overlap(faces,tri){
   polygon=next;
  }
  return polygon;
-}
-
-export function clipSolid(shapes,n,d,scale){
- const halves=[[],[]];
- let area=0;
- for(const s of shapes){
-  const faces=solidFaces(s);
-  if(!faces.length)return;
-  for(const j of [0,1]){
-   const sign=j?-1:1;
-   const piece=clip(faces,n.clone().multiplyScalar(sign),sign*d,'slice');
-   if(piece.length<4)continue;
-   const hull=hullShape(piece,s.materialId);
-   if(hull.volume<1e-11||Math.min(...hull.half)<1e-6)continue;
-   halves[j].push(hull);
-   const cap=piece.at(-1);
-   if(j||cap.neighbor!=='slice'||faces.includes(cap))continue;
-   // Older cut faces may survive. Only charge for this new surface.
-   if(Math.abs(cap.normal.dot(n)-1)>1e-7||Math.abs(n.dot(cap.points[0])-d)>1e-7)continue;
-   const [a,...rim]=cap.points;
-   for(let i=1;i<rim.length;i++)area+=.5*rim[i].clone().sub(a).multiply(scale)
-    .cross(rim[i-1].clone().sub(a).multiply(scale)).length();
-  }
- }
- if(area>1e-8&&halves.every(h=>h.length))return {halves,area};
 }
 
 export function cutSolid(sim,r,sweeps){
@@ -125,21 +76,88 @@ export function cutSolid(sim,r,sweeps){
    if((n.dot(anchor)>d)!==!!(r.isPlant&&!r.body.isFixed())){n.negate();d=-d;}
    const partition=clipSolid(shapes,n,d,r.scale);
    if(!partition)continue;
-   const material=sim.materialWorld.palette.get(shape.materialId);
-   const size=shape.half??[0,1,0],long=size.indexOf(Math.max(...size));
-   const grain=V().setComponent(long,1).applyQuaternion(rot);
    const radius=Math.sqrt(partition.area/Math.PI);
-   const mark=notchAt(r,n,d,point,radius);
-   const through=scoreCut({sweep,stroke},mark,grain,radius,material,r.materialStrength);
-   r.kerf=Math.max(r.kerf??0,mark.kerf);
-   if(!through)return false;
-   const side=p=>Number(mark.n.dot(p.clone().divide(r.scale))>mark.d);
+   const motion=stroke.clone().applyQuaternion(inv).normalize();
+   const mark=notchAt(r,n,d,point,radius,f.clone().multiply(r.scale),c.clone().multiply(r.scale),motion);
    const cut=mark.n===n?partition:clipSolid(shapes,mark.n,mark.d,r.scale);
-   if(!cut)return false;
-   notches.delete(r);
-   separatePlane(sim,r,cut.halves,side);
-   return true;
+   if(!cut)continue;
+   const price=({patches})=>patches.reduce((sum,{shape,size})=>{
+    const material=sim.materialWorld.palette.get(shape.materialId);
+    return sum+size*separationEnergy(material,motion.getComponent(grainAxis(shape)))*Math.max(.05,r.materialStrength??1);
+   },0);
+   const required=price(cut),work=Math.min(sweep.work,sweep.budget?.left??Infinity,Math.max(0,required-mark.kerf));
+   spend(sweep,work);
+   mark.kerf+=work;
+   r.kerf=Math.max(r.kerf??0,mark.kerf/required);
+   if(mark.kerf>=required-1e-8){
+    const side=p=>Number(mark.n.dot(p.clone().divide(r.scale))>mark.d);
+    r.notches.splice(r.notches.indexOf(mark),1);
+    separatePlane(sim,r,cut.halves,side);
+    return true;
+   }
+   const removed=bite(r,mark,sweep,inv,local,cut,price);
+   if(removed){
+    const slots=r.notches;
+    const [host,chip]=separatePlane(sim,r,removed.halves,removed.side);
+    host.notches=slots;
+    chip.notches=chip.weakSections=null;
+    host.kerf=mark.kerf/required;
+    host.weakSections=slots.filter(m=>m.depth);
+    chip.offcut=true;
+    // Reserve part of the local work for opening the gap. Apply equal
+    // and opposite impulses, limited by the pair's reduced mass.
+    const outward=mark.travel.clone().applyQuaternion(rot).negate();
+    const reduced=1/(chip.body.invMass()+host.body.invMass());
+    const impulse=outward.multiplyScalar(Math.sqrt(2*reduced*removed.release));
+    const pos=chip.body.worldCom();
+    chip.body.applyImpulse(impulse,true);
+    if(host.body.isDynamic())host.body.applyImpulseAtPoint(impulse.negate(),pos,true);
+   }
+   return false;
   }
  }
  return false;
+}
+
+// A finite wedge advancing from the exposed edge. Use material metres
+// throughout, including under nonuniform scale. Leave work below chip
+// resolution in the local crack instead of creating tiny rigid bodies.
+function bite(r,mark,sweep,inv,local,cut,price){
+ const scale=r.scale,shapes=r.field.shapes;
+ const normal=mark.n.clone().divide(scale).normalize();
+ if(!mark.travel){
+  const a=local(sweep.e.a).multiply(scale),b=local(sweep.e.b).multiply(scale);
+  const line=b.clone().sub(a).projectOnPlane(normal).normalize();
+  const travel=line.clone().cross(normal);
+  if(travel.dot(sweep.stroke.clone().applyQuaternion(inv))<0)travel.negate();
+  if(travel.lengthSq()<.99)return;
+  const across=cut.patches.flatMap(f=>f.points.map(p=>p.dot(travel)));
+  Object.assign(mark,{line,travel,start:Math.min(...across),depth:0,lo:line.dot(a),hi:line.dot(b),
+   taper:Math.min(.6,Math.tan((sweep.e.angle??.34)/2))});
+ }
+ const {line,travel,start,lo,hi,taper}=mark;
+ const reach=Math.max(...[sweep.e.a,sweep.e.b].map(p=>local(p).multiply(scale).dot(travel)))-start;
+ const step=.003;
+ if(reach-mark.depth<step||shapes.length>48)return;
+ function plane(axis,d){
+  const n=axis.multiply(scale),length=n.length();
+  return {n:n.divideScalar(length),d:d/length};
+ }
+ const offset=mark.d/mark.n.clone().divide(scale).length();
+ const planes=[plane(line.clone(),hi),plane(line.clone().negate(),-lo)];
+ let best,low=mark.depth,high=reach;
+ for(let i=0;i<9&&high-low>=step;i++){
+  const depth=low+Math.max(1,Math.floor((high-low)/step*.5))*step;
+  const walls=[-1,1].map(sign=>plane(normal.clone().multiplyScalar(sign).addScaledVector(travel,taper),
+   sign*offset+taper*(start+depth)));
+  const trial=excavate(shapes,[...planes,...walls],scale);
+  if(!trial){low=depth;continue;}
+  const cost=price(trial),release=Math.min(.025*cost,.5*trial.volume*500);
+  if(cost+release>mark.kerf){high=depth-.5*step;continue;}
+  best={...trial,cost,release,depth};low=depth;
+ }
+ if(!best||best.volume<1e-7)return;
+ mark.depth=best.depth;
+ mark.kerf-=best.cost+best.release;
+ return best;
 }

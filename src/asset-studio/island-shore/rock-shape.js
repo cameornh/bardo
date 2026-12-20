@@ -86,17 +86,17 @@ export function solidVolume(e){
 // A fresh arris is the finite overlap of two surviving facets. Measure
 // the included angle in metres, not in the stretched covariance frame.
 export function cuttingEdges(e){
- if(!e.planes?.some(p=>p[4]))return [];
+ if(!e.planes?.length)return [];
  const frame=axes(e),faces=facePlanes(e),edges=[];
  const metric=p=>vec().addScaledVector(frame[0],p.x).addScaledVector(frame[1],p.y).addScaledVector(frame[2],p.z);
  for(const {plane,points} of polyhedron(e.planes)){
-  if(!plane?.[4])continue;
+  if(!plane)continue;
   const i=e.planes.indexOf(plane),n=faces[i].n;
   for(let k=0;k<points.length;k++){
    const a=points[k],b=points[(k+1)%points.length],u=metric(a),v=metric(b);
    if(u.distanceToSquared(v)<.002**2)continue;
    const j=faces.findIndex(({n,d},j)=>j!==i&&Math.abs(n.dot(u)-d)<1e-7&&Math.abs(n.dot(v)-d)<1e-7);
-   if(j<0||j<i&&e.planes[j][4])continue;
+   if(j<0||j<i)continue;
    const other=faces[j].n,angle=Math.acos(Math.max(-1,Math.min(1,-n.dot(other))));
    if(angle>1.96)continue;
    edges.push({a,b,i,j,angle});
@@ -148,7 +148,12 @@ export function cutCell(e,direction,point,maxVolume=Infinity,glance){
   }
   const a=measure(trim(faces,[n.x,n.y,n.z,d,1]));
   if(a.volume*det>=MIN_VOLUME&&b.volume*det>=MIN_VOLUME){
-   return {a,b,whole,ratio:b.volume/(a.volume+b.volume)};
+   const points=trim(faces,[n.x,n.y,n.z,d,1]).at(-1).points;
+   const metric=p=>vec().addScaledVector(frame[0],p.x).addScaledVector(frame[1],p.y).addScaledVector(frame[2],p.z);
+   const [first,...rim]=points.map(metric);
+   let area=0;
+   for(let i=1;i<rim.length;i++)area+=.5*rim[i].clone().sub(first).cross(rim[i-1].clone().sub(first)).length();
+   return {a,b,whole,area,ratio:b.volume/(a.volume+b.volume)};
   }
   if(a.volume<b.volume)lo=d;else hi=d;
   d=(lo+hi)/2;
@@ -210,4 +215,18 @@ export function hitCell(ray,planes,point){
   if(lo>hi||hi<0)return null;
  }
  return ray.at(lo<0?hi:lo,point);
+}
+
+// Clip in the current (possibly sheared) covariance frame. The contact
+// supplies a metric plane and receives the exact rim for stress integration.
+export function mineralSection(e,frame,n,d,minVolume){
+ const aPlane=[...frame.map(v=>n.dot(v)),d,1];
+ const faces=polyhedron(e.planes??jointPlanes(e)),left=trim(faces,aPlane);
+ const rim=left.find(f=>f.plane===aPlane);
+ if(!rim)return;
+ const a=measure(left),b=measure(trim(faces,[...aPlane.slice(0,4).map(x=>-x),1]));
+ const det=determinant(frame);
+ if(Math.min(a.volume,b.volume)*det<minVolume)return;
+ const points=rim.points.map(p=>vec().addScaledVector(frame[0],p.x).addScaledVector(frame[1],p.y).addScaledVector(frame[2],p.z));
+ return {a,b,whole:measure(faces),ratio:b.volume/(a.volume+b.volume),points};
 }

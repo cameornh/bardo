@@ -35,7 +35,7 @@ function trace(points,normal,quad){
  return {a,b,length};
 }
 
-function rebuild(world,body,mesh,triangles,arrays){
+function rebuild(world,body,mesh,triangles,arrays,parents){
  const pins=[];
  body.pinned.forEach((p,i)=>{if(p)pins.push(i);});
  const material=body.cutMaterial,broken=body.broken;
@@ -53,8 +53,9 @@ function rebuild(world,body,mesh,triangles,arrays){
  body.broken=broken+1;body.contactSleeping=false;
  mesh.triangles=triangles;
  const surface=world.contacts.surfaces.get(body);
- world.contacts.add(body,triangles,null,surface?.spheres);
- mesh.onCut?.(triangles);
+ mesh.parents=parents;
+ world.contacts.add(body,triangles,mesh.enabled?i=>mesh.enabled(parents[i]):null,surface?.spheres);
+ mesh.onCut?.(triangles,parents);
 }
 
 export function cutSheet(world,body,sweeps){
@@ -67,6 +68,7 @@ export function cutSheet(world,body,sweeps){
   const {triangles}=mesh,changes=new Map();
   let cost=0;
   for(let i=0;i<triangles.length;i+=3){
+   if(mesh.enabled&&!mesh.enabled(mesh.parents?.[i/3]??i/3))continue;
    const ids=triangles.slice(i,i+3),points=ids.map(j=>at(body.positions,j));
    const line=trace(points,normal,quad);
    if(!line)continue;
@@ -76,7 +78,7 @@ export function cutSheet(world,body,sweeps){
   if(!changes.size||cost>Math.min(sweep.work,sweep.budget?.left??Infinity))continue;
   spend(sweep,cost);
   const arrays={rest:[...body.rest],positions:[...body.positions],velocities:[...body.velocities]};
-  const output=[],crossings=new Map();
+  const output=[],parents=[],crossings=new Map();
   const vertex=(ids,weights)=>{
    const id=arrays.rest.length/3;
    for(const source of Object.values(arrays)){
@@ -87,8 +89,9 @@ export function cutSheet(world,body,sweeps){
    return id;
   };
   for(let index=0;index<triangles.length;index+=3){
+   const source=mesh.parents?.[index/3]??index/3;
    const hit=changes.get(index);
-   if(!hit){output.push(...triangles.slice(index,index+3));continue;}
+   if(!hit){parents.push(source);output.push(...triangles.slice(index,index+3));continue;}
    const {ids,points,a,b}=hit,face=new Triangle(...points);
    const tip=p=>vertex(ids,face.getBarycoord(p,V()).toArray());
    function rim(end,side){
@@ -119,8 +122,9 @@ export function cutSheet(world,body,sweeps){
     const i=ids[b.i],j=ids[b.j];
     output.push(i,j,n,j,m,r,j,r,n,i,n,l,i,l,m,j,ids[k],m,ids[k],i,m);
    }
+   while(parents.length<output.length/3)parents.push(source);
   }
-  rebuild(world,body,mesh,output,arrays);
+  rebuild(world,body,mesh,output,arrays,parents);
   return true;
  }
  return false;

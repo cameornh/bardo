@@ -33,6 +33,28 @@ export function shapePoints(points,simplify,limit=64){
 // with the tangent, so an inflection never changes which face is uppermost.
 export function curveSurface(mark){
  const {points,radius,section,twist,flatten,taper}=mark;
+ // Interpolate each connected run independently. A disconnected end
+ // must never steer the spline or the end cap of its former neighbour.
+ if(mark.segments?.some(e=>e.cut)){
+  const out={positions:[],normals:[],lobes:[],indices:[]};
+  let start=0;
+  const last=points.length-1;
+  for(let end=0;end<=last;end++){
+   if(end<last&&!mark.segments[end].cut)continue;
+   if(end>start){
+    const firstWidth=1-taper*start/last;
+    const span=curveSurface({...mark,segments:null,points:points.slice(start,end+1),
+     directors:mark.directors?.slice(start,end),radius:radius*firstWidth,
+     taper:taper*(end-start)/last/firstWidth,twist:twist*(end-start)/last});
+    const shift=out.positions.length/3;
+    for(const id of span.indices)out.indices.push(id+shift);
+    for(let i=0;i<span.lobes.length;i+=2)out.lobes.push((start+(end-start)*span.lobes[i])/last,span.lobes[i+1]);
+    out.positions.push(...span.positions);out.normals.push(...span.normals);
+   }
+   start=end+1;
+  }
+  return out;
+ }
  const path=new CatmullRomCurve3(points.map(xyz));
  const tube=section==='tube',sides=tube?10:3;
  const steps=Math.max(8,4*(points.length-1),Math.ceil(Math.abs(twist)/12));
@@ -69,14 +91,6 @@ export function curveSurface(mark){
   for(let j=1;j<sides-1;j++){
    const end=steps*sides;
    indices.push(0,j+1,j,end,end+j,end+j+1);
-  }
- }
- // Collapse only the triangles spanning severed rod edges. Preserve
- // vertex indices so existing view buffers and material frames stay valid.
- if(mark.segments?.some(e=>e.cut)){
-  for(let k=0;k<indices.length;k+=3){
-   const u=(lobes[2*indices[k]]+lobes[2*indices[k+1]]+lobes[2*indices[k+2]])/3;
-   if(mark.segments[Math.floor(u*(points.length-1))]?.cut)indices[k+1]=indices[k+2]=indices[k];
   }
  }
  return {positions,normals,lobes,indices};

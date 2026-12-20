@@ -2,7 +2,7 @@ import {applyRings,savedRings,sectionLog,timberSkin} from './island-shore/timber
 import {appendBlade} from './island-shore/blade-cut.js';
 import {coralRandom,noteColony} from './island-shore/reef-feeding.js';
 import {wear,splitStock} from './island-shore/stock-heat.js';
-import {solveStock,drawCord} from './island-shore/stock-contact.js';
+import {solveStock,drawCord,refineCord} from './island-shore/stock-contact.js';
 import {pigmentBed} from './individual-traits.js';
 import {TimberJoins,timberSurfaceGLSL} from './island-shore/timber-surface.js';
 import {charFibres} from './island-shore/fibre-heat.js';
@@ -2647,6 +2647,7 @@ export class CoastalPropsView {
     if(cut.sectionLog!=null)sectionLog(tile,tile.groups[cut.sectionLog]);
     else if(cut.blade)appendBlade(tile,cut.blade);
     else if(cut.shell)appendShell(tile,land.depositionHabitat??land,cut.shell,appendProp);
+    else if(cut.cordCut)refineCord(tile,cut.cordCut);
     else if(cut.stockCut||cut.burnThrough)splitStock(tile,cut.stockCut??cut.burnThrough);
     else if(cut.jelly)appendGelDeposit(tile,land.depositionHabitat??land,cut.jelly);
     else (cut.rock?replayFracture:applyCut)(tile,cut);

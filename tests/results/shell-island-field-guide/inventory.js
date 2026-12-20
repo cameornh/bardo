@@ -6,7 +6,7 @@ const inventory=[
   "id": "coastal-reed",
   "name": "Coastal wetland reed",
   "latin": "Phragmites / Cladium",
-  "note": "This wetland reed has flexible leaf blades. A sharp stone can separate a leaf from its sheath or cut through the stalk between joints. The rooted section stays behind."
+  "note": "Flexible blades grow from a jointed stem. A cut between joints leaves the lower stalk rooted. A partly cut stem can still support its leaves."
  },
  {
   "status": "Beach",
@@ -15,7 +15,7 @@ const inventory=[
   "id": "sea-oats",
   "name": "Sea oats",
   "latin": "Uniola paniculata",
-  "note": "A cut across a stalk leaves its base rooted. Detached blades fall as loose plant litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores."
+  "note": "The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores."
  },
  {
   "status": "Beach",
@@ -114,7 +114,7 @@ const inventory=[
   "id": "sand-pine",
   "name": "Coastal sand pine",
   "latin": "Pinus clausa",
-  "note": "The trunk supports a branching crown. Repeated strokes at the same height can fell the tree, leaving a sloping stump that follows the cut."
+  "note": "Look for woody chips below a fresh notch. A narrowing strip of wood supports the crown until it breaks under load or the cut reaches through."
  },
  {
   "status": "Beach",
@@ -566,7 +566,7 @@ const inventory=[
   "id": "crown-coral",
   "name": "Salmon crown coral",
   "latin": "Imagined species",
-  "note": "A wide trunk fans into flattened forks. Pale polyps catch zooplankton and fold their tentacles inward when touched. Broken tips shed their polyps as they dry and burn slowly with a blue flame. Look for short bundles tied with a slipped reed hitch on the upper beach and along tidal inlet banks. An exposed stone edge can sever the winding."
+  "note": "A wide trunk fans into flattened forks. Pale polyps catch zooplankton and fold their tentacles inward when touched. Broken tips shed their polyps as they dry and burn slowly with a blue flame. Look for short bundles tied with a slipped reed hitch on the upper beach and along tidal inlet banks. A cut can divide a branch between forks. The tip carries its polyps with it. The cord on a stranded bundle can separate between twists."
  },
  {
   "status": "Beach",

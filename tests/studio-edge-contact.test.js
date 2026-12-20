@@ -118,14 +118,17 @@ test('a real rod and a triangle sheet lose load paths through the cut',()=>{
  const rodWorld=new RodWorld(),rod=rodWorld.add({points:[[-.2,0,0],[-.05,0,0],[.05,0,0],[.2,0,0]],radius:.002,pins:[0],extensionLimit:.05});
  const triangles=[0,1,2],body=createFabricBody({positions:[-.1,0,0,.1,0,0,.1,0,.2],triangles,material:{density:.2}});
  const fabrics=new FabricContactWorld();fabrics.add(body,triangles);
+ const total=rod.mass.reduce((a,b)=>a+b);
  cutFlexible({paintedHinges:{rodWorld},fabrics},pass());
- assert.deepEqual(rod.edges.map(e=>!!e.cut),[false,true,false]);
+ assert.ok(Math.abs(total-rod.mass.reduce((a,b)=>a+b))<1e-12);
+ assert.ok(rod.p[2].length()<1e-7&&rod.p[2].equals(rod.p[3]));
+ assert.deepEqual(rod.edges.map(e=>!!e.cut),[false,false,true,false,false]);
  assert.ok(body.broken&&body.links.some(l=>l.broken));
  assert.equal(fabrics.contacts.surfaces.get(body).faceEnabled(0),false);
- rod.p[2].x+=.2;rod.p[3].x+=.2;
+ for(const p of rod.p.slice(3))p.x+=.2;
  rod.begin(1/120,0);
  rod.solve(1/120,false);rod.limitExtension();
- assert.ok(rod.p[2].x-rod.p[1].x>.29);
+ assert.ok(rod.p[3].x-rod.p[2].x>.19);
 });
 
 test('a strike releases a real stem and a loose leaf survives wind hand-off',async()=>{
@@ -204,7 +207,7 @@ test('a fire beneath a span weakens the middle under gravity before consuming th
     offset:.015,material:world.palette.get('driftwood')});
    kindling.water=0;world.apply(kindling,'heat',5);
    const land={height:x=>sim.matter.groundHeight(null,x)};
-   for(let i=0;i<1600&&tile.groups.length===1;i++){
+   for(let i=0;i<2400&&tile.groups.length===1;i++){
     sim.time+=.125;world.step(sim,.125);
     for(let j=0;j<15;j++)solveStock(props,1/120,land);
    }
@@ -221,10 +224,10 @@ test('a fire beneath a span weakens the middle under gravity before consuming th
  }
 });
 
-test('work dulls the contacting ridge without dulling other ridges on the stone',()=>{
+test('spending separation work alone cannot change the geometry or sharpness of a ridge',()=>{
  const rock=strike()[1],edges=()=>mineralEdges(rock,new Quaternion(),V(),'pebble-quartz');
  const before=edges(),index=before.findIndex(e=>e.sharp>.01),e=before[index];
  assert.ok(index>=0);
  scoreCut({stroke:V(0,-1,0),sweep:{e,work:4}}, {},V(1,0,0),.1,{cutEnergy:2500});
- edges().forEach((edge,i)=>assert.ok(i===index?edge.sharp<e.sharp:edge.sharp===before[i].sharp));
+ assert.deepEqual(edges(),before);
 });

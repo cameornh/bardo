@@ -78,11 +78,37 @@ test('resting contact and gentle rolling do not break or spark',t=>{
  assert.equal(rocks.flashes.length,0);
 });
 
+test('a sideways contact detaches a thin lip and preserves the smaller solid through replay',t=>{
+ const {a,tile,stones,rocks,props,sim,step}=rig(t),s=stones.body(a);
+ step();
+ const row=Object.assign(tile.ellipsoids[0],{ax:.03,ay:0,az:0,bx:0,by:.03,bz:0,nx:0,ny:0,nz:.02,
+  planes:[[-1,0,0,1],[.18,1,0,.18,1],[.18,-1,0,.18],[0,0,1,1],[0,0,-1,1]]});
+ sim.materialWorld={palette:new Map([[s.stone,{tensileStrength:2.5e6,crackOpening:.00004}]])};
+ const before=solidVolume(row),kg=a.mass;
+ rocks.dt=1/24;
+ rocks.rub(s,null,V(s.px+.03,s.floor+s.lift+.5*s.thickness,s.pz),V(0,1,0),V(),.5,20/24,{key,id:1,i:1});
+ rocks.finish();
+ assert.equal(tile.groups.length,3);
+ const replay=sample();
+ for(const cut of structuredClone(props.cuts.get(key)))replayFracture(replay,cut);
+ for(const {groups,ellipsoids} of [tile,replay]){
+  assert.ok(groups[2].mass>0&&groups[2].mass<kg*.01);
+  assert.ok(Math.abs(groups[0].mass+groups[2].mass-kg)<1e-10);
+  assert.ok(Math.abs(solidVolume(ellipsoids[0])+solidVolume(ellipsoids[2])-before)<1e-11);
+ }
+});
+
 test('an opposed pull keeps a fragment in each hand and the two release independently',t=>{
- const {a,props,stones,step,hold}=rig(t);
+ const {a,props,stones,step,hold,sim}=rig(t);
+ const mineral={tensileStrength:2.5e6,crackOpening:.00004};
+ sim.materialWorld={palette:new Map([[a.grain.stone,mineral]])};
  const left=hold(V(a.x-.055,.04,0)),parked=props.hand;props.hand=null;
  const right=hold(V(a.x+.055,.04,0));
  left.target.x-=.5;right.target.x+=.5;
+ step(5);
+ assert.equal(parked[0].st.g,props.hand[0].st.g);
+ // Identical geometry and extension, but a weakly cemented sample.
+ mineral.tensileStrength=50000;
  step(5);
  const L=parked[0].st,R=props.hand[0].st;
  assert.notEqual(L.g,R.g);assert.ok(stones.body(L.g).held&&stones.body(R.g).held);

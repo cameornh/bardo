@@ -36,7 +36,7 @@ export class XpbdRod {
       this.mass[i]+=m/2;this.mass[i+1]+=m/2;
       // A scalar rotational inertia preconditions the frame projection. The
       // centerline carries translation; roll is a separate angular degree of freedom.
-      const edge={len,r,frame,previous:frame.clone(),omega:v(),iw:1/(m*(len*len/12+r*r/2)),stretch:stretch*len,lambda:v()};
+      const edge={len,mass:m,r,frame,previous:frame.clone(),omega:v(),iw:1/(m*(len*len/12+r*r/2)),stretch:stretch*len,lambda:v()};
       if(i){
         const softness=flexibility?.[i]??1;
         if(!Number.isFinite(softness)||softness<0)throw Error('Invalid rod flexibility');
@@ -194,7 +194,7 @@ export class XpbdRod {
     for(let i=0;i<this.edges.length;i++){min.min(this.p[i+1]);max.max(this.p[i+1]);radius=Math.max(radius,this.edges[i].r);}
     min.addScalar(-radius);max.addScalar(radius);
   }
-  maxStrain(){return Math.max(...this.edges.map((e,i)=>Math.abs(this.p[i].distanceTo(this.p[i+1])/e.len-1)));}
+  maxStrain(){return Math.max(...this.edges.map((e,i)=>e.cut?0:Math.abs(this.p[i].distanceTo(this.p[i+1])/e.len-1)));}
   twistAt(i){
     const e=this.edges[i],next=this.edges[i+1];
     target.copy(e.frame).multiply(this.joints[i].rest);

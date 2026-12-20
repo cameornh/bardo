@@ -4,6 +4,7 @@ import {MineralSparks} from './rock-sparks.js';
 import {gels,gripFactor,impactGel} from './gels.js';
 import {settleSpin} from './rigid-swash.js';
 import {key} from './pools.js';
+import {contactFailure,spanFailure} from './edge-load.js';
 import {splitStone,chipShelf} from './rock-fracture.js';
 
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
@@ -115,11 +116,18 @@ export class RockContacts{
   s.speed=Math.hypot(s.vx,s.vz);s.awake=true;
   if(st.span&&s.stone){
    const {a,b,length}=st.span;
-   const axis=b.grip.target.clone().sub(a.grip.target);
-   const force=Math.min(a.grip.forceLimit,b.grip.forceLimit,Math.max(0,axis.length()-length)*2400);
-   const strength=(s.stone==='coquina-rock'?420:900)+s.thickness*3200;
-   st.span.damage=Math.max(0,st.span.damage+dt*4*(force/strength-1));
-   if(length>.035&&st.span.damage>=1)this.queue(s,axis.normalize(),force*.002);
+   const left=a.grip.carrier.position,right=b.grip.carrier.position;
+   const axis=right.clone().sub(left).normalize();
+   const stiffness=2400;
+   const extension=b.grip.target.clone().sub(a.grip.target).dot(axis)-length;
+   const load=Math.min(a.grip.forceLimit,b.grip.forceLimit,Math.max(0,extension)*stiffness);
+   if(load>0){
+    const row=st.tile.ellipsoids[st.g.indices[0]];
+    const material=this.shore.sim.materialWorld?.palette?.get(s.stone);
+    const failed=spanFailure(row,s.rotation,new Vector3(x,y+.5*s.thickness,z),left,right,
+     axis.multiplyScalar(load),.5*load*load/stiffness,material);
+    if(failed)this.breaks.set(s,failed);
+   }
   }
  }
  project(s){
@@ -136,37 +144,40 @@ export class RockContacts{
   this.shore.props._applyGroupTransform(st);this.shore.props.signature=undefined;
  }
  queue(s,normal,energy,glance){
-  if(s.tooSmall||s.volume<2*MIN_VOLUME||s.groupId==null||this.breaks.has(s))return;
+  if(s.tile==null||s.tooSmall||s.volume<2*MIN_VOLUME||s.groupId==null||this.breaks.has(s))return;
   this.breaks.set(s,{normal,energy,glance});
  }
  damage(s,n,energy,tangent,approach){
-  // Effective work to open a weathered section. A narrow cobble is
-  // easier to cleave than a dense quartz pebble. Only substantial strikes
-  // contribute to a short burst of repeated impacts.
-  const coquina=s.stone==='coquina-rock';
-  const threshold=(coquina?300:1850)*s.length*s.thickness;
-  const ratio=energy/threshold;
-  if(ratio<.23)return;
-  s.cracking=(s.cracking??0)*Math.exp(-.48*(this.time-(s.struck??0)))+ratio;
-  s.struck=this.time;
-  if(s.cracking>=1){
-   const oblique=tangent&&tangent.length()>.35*approach;
-   this.queue(s,n,energy,oblique?tangent.clone().normalize():null);
-  }
+  if(s.tile==null||s.tooSmall||s.groupId==null||s.volume<2*MIN_VOLUME)return;
+  const oblique=tangent&&tangent.length()>.35*approach;
+  this.queue(s,n,energy,oblique?tangent.clone().normalize():null);
  }
  rub(s,b,point,n,tangent,approach,load,surface){
   const {props,sea,land,sim}=this.shore;
   const speed=tangent.length(),inv=s.invMass+(b?.invMass??0);
-  if(approach>1.55){
-   const energy=.5*approach*approach/inv;
-   this.damage(s,n,energy,tangent,approach);
-   if(b)this.damage(b,n.clone().negate(),energy,tangent.clone().negate(),approach);
-  }
+  const impact=.5*Math.max(0,approach)**2/inv;
+  const friction=Math.min(.34*load*speed,.5*speed*speed/inv);
+  const share=b ? .5 : 1;
+  const react=(body,sign)=>{
+   if(body.tile==null||this.breaks.has(body))return;
+   const direction=n.clone().multiplyScalar(sign),slide=tangent.clone().multiplyScalar(sign);
+   const material=sim.materialWorld?.palette?.get(body.stone);
+   if(material&&load>0&&impact+friction>0){
+    const tile=props._loadTile(body.tile,land,sim.sandTerrain);
+    const row=tile.ellipsoids[tile.groups[body.groupId]?.indices[0]];
+    const force=direction.clone().multiplyScalar(-load/this.dt)
+     .addScaledVector(slide,-friction/Math.max(1e-12,speed*speed*this.dt));
+    const chip=contactFailure(row,body.rotation,center(body),point,force,(impact+friction)*share,material);
+    if(chip){this.breaks.set(body,chip);return;}
+   }
+   if(impact>0)this.damage(body,direction,impact*share,slide,approach);
+  };
+  react(s,1);if(b)react(b,-1);
   const strike=approach>2.4;
   if(load<.00001||(!strike&&(speed<.045||(!s.held&&!b?.held&&speed<.6))))return;
   const mark=(body,normal,other,face)=>{
    const key=face?.key??body.tile;
-   if(key==null)return;
+   if(key==null||!props)return;
    const tile=props._loadTile(key,land,sim.sandTerrain);
    const g=tile.groups[face?.id??body.groupId];
    if(!g)return;
@@ -197,7 +208,7 @@ export class RockContacts{
   s.nextFlash=this.time+.075;
   if(b)b.nextFlash=s.nextFlash;
   const rand=()=>((this.seed=Math.imul(1664525,this.seed)+1013904223>>>0)/4294967296);
-  const work=.5*Math.max(0,approach)**2/inv+Math.min(.34*load*speed,.5*speed*speed/inv);
+  const work=impact+friction;
   for(let i=0;i<4;i++){
    const v=tangent.clone().multiplyScalar((.23+rand()*.85)/Math.max(.1,speed));
    v.add(new Vector3(rand()-.5,rand()*.74,rand()-.5)).addScaledVector(n,-.21*rand());
@@ -269,7 +280,7 @@ export class RockContacts{
   }
  }
  finish(){
-  for(const [s,{normal,energy,glance}] of this.breaks)splitStone(this.shore,s,normal,energy,glance);
+  for(const [s,{normal,energy,glance,partition}] of this.breaks)splitStone(this.shore,s,normal,energy,glance,partition);
   this.breaks.clear();
   for(const [shelf,{lobe,energy,n,local}] of this.chips)chipShelf(this.shore,shelf,lobe,energy,n,local);
   this.chips.clear();

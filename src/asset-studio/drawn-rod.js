@@ -31,7 +31,15 @@ function attach(h,world){
     side.applyQuaternion(new Quaternion().setFromUnitVectors(axis,tangent));axis=tangent;
     return side.clone().transformDirection(frame).applyQuaternion(e.frame.clone().invert());
   });
-  return {rod,localRoot,localSides};
+  const profile=m.points.map(p=>p.slice(3));
+  rod.material=h.paint;
+  rod.onSplit=(i,t)=>{
+    const value=profile[i].map((x,k)=>x*(1-t)+(profile[i+1][k]??x)*t);
+    profile.splice(i+1,0,value,value.slice());
+    localSides.splice(i+1,0,localSides[i].clone(),localSides[i].clone());
+    if(h.grip>i)h.grip+=2;
+  };
+  return {rod,localRoot,localSides,profile};
 }
 export function stepDrawnRods(manager,dt,wind,gravity,time,terrain){
   const active=[];
@@ -65,7 +73,7 @@ export function stepDrawnRods(manager,dt,wind,gravity,time,terrain){
   world.advance(dt);
   for(const h of active){
     const {rod,localSides}=h.xpbd,inverse=h.owner.matrix.clone().multiply(strokeFrame(h.mark)).invert();
-    h.points=rod.p.map((p,i)=>[...p.clone().applyMatrix4(inverse).toArray(),...h.mark.points[i].slice(3)]);
+    h.points=rod.p.map((p,i)=>[...p.clone().applyMatrix4(inverse).toArray(),...h.xpbd.profile[i]]);
     h.directors=rod.edges.map((e,i)=>localSides[i].clone().applyQuaternion(e.frame).transformDirection(inverse));
     h.version=(h.version??0)+1;
   }
