@@ -58,6 +58,7 @@ export class LooseMatter{
  addPackets(sim,key,material,packets,groundTool=false,id=key+'/'+material.id,capillary=material.phase==='granular'&&material.moisture>.001,reserved=false){
   if(!reserved&&this.activeCount+packets.length>768)throw Error('This physics preview exceeds the 768 loose parcel budget.');
   const kind=looseKind(material);
+  if(sim.shore?.grainStrength&&material.phase==='granular'&&material.porosity>0)capillary=true;
   const group={key,material,kind,capillary,wet:material.moisture,packets,groundTool,age:0,radius:packets[0].radius};this.parts.set(id,group);
   for(const p of packets)this.createBody(sim,p,group,id);
   this.count+=packets.length;
@@ -65,9 +66,11 @@ export class LooseMatter{
  }
  createBody(sim,p,{material,kind,capillary},id){
    const {world,R}=sim;
-   const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.position.x,p.position.y,p.position.z)
-    .setLinearDamping(kind===2?.8:.3).setAngularDamping(3).lockRotations().setCcdEnabled(true));
-   const shape=R.ColliderDesc.ball(p.radius).setMass(p.volume*material.density)
+   const desc=R.RigidBodyDesc.dynamic().setTranslation(p.position.x,p.position.y,p.position.z)
+    .setLinearDamping(kind===2?.8:.3).setAngularDamping(3).setCcdEnabled(true);
+   if(!capillary||!sim.shore?.grainStrength)desc.lockRotations();
+   const body=world.createRigidBody(desc);
+   const shape=R.ColliderDesc.ball(p.radius).setMass(p.pores?p.mass:p.volume*material.density)
     .setRestitution(.015).setFriction(kind===2?.018:material.friction+.18*material.moisture);
    if(!capillary&&sim.sandTerrain&&material.id===sim.groundMaterial.id)shape.setCollisionGroups(0x0002fff9);
    if(material.phase==='gas'){shape.setSensor(true);body.setGravityScale(0,true);body.setLinearDamping(1.8);}
@@ -103,7 +106,7 @@ export class LooseMatter{
     for(const p of island.packets){
      this.createBody(sim,p,p.group,p.group.key+'/'+p.group.material.id);
      const c=p.body.collider(0);
-     c.setFriction(p.group.material.friction+1.25*p.adhesion);
+     c.setFriction(p.group.material.friction+(p.pores?0:1.25*p.adhesion));
      c.soundMaterial=p.group.soundMaterial;
      p.body.sleep();
     }
@@ -137,12 +140,12 @@ export class LooseMatter{
   const {world,sea,wind}=sim;
   const countBefore=this.count;
   sim.shore?.strandBed?.settle(this.parts.values(),dt);
-  this.capillary.step(this.parts.values(),dt,(x,z,p)=>p?.strandSeat??this.groundHeight(sim,x,z));
+  this.capillary.step(this.parts.values(),dt,(x,z,p)=>p?.strandSeat??this.groundHeight(sim,x,z),sim.shore?.grainStrength);
   sim.shore?.support(dt);
   if(sim.pondSea&&(this.count>160||this.capillary.islands.some(i=>i.restore)))this.pagePiles(sim,dt);
   // Static friction carries steady buoyancy on the bed. Check the foot
   // and rotate a second probe through the pile for passing waves.
-  if(sim.pondSea)for(const island of this.capillary.islands){
+  if(sim.pondSea&&!sim.shore?.grainStrength)for(const island of this.capillary.islands){
    const foot=island.support;
    if(!foot?.resting)continue;
    island.wash=false;
@@ -205,6 +208,11 @@ export class LooseMatter{
      p.wasInWater=inWater;p.arrival=arrival;p.fallSpeed=speed;
     }
     if(sim.pondDensity&&m.id==='water'&&pos.y<=surface+r*.15&&v.y<=0){
+     if(sim.shore?.grainStrength){
+      const pools=sim.shore.pools;
+      pools.exchange+=p.volume;
+      pools.distribute({x:pos.x,z:pos.z,r,vx:v.x,vy:v.y,vz:v.z},p.volume);
+     }
      if(g.thermal?.boilK)takeDeposit(g.thermal,p.volume*m.density);
      world.removeRigidBody(p.body);packets.splice(i,1);this.count--;continue;
     }
@@ -224,11 +232,12 @@ export class LooseMatter{
     }
     // A load-bearing wet contact remains in the physical pile. Loose grains
     // return their entire volume to the terrain when their support is too weak.
-    if(floorContact&&g.capillary&&p.contacts&&p.yield*26000*(p.contacts/(2+p.contacts))>m.density*9.81*r)floorContact=false;
+    if(floorContact&&g.capillary&&p.contacts&&(p.pores?p.bondArea>0:p.yield*26000*(p.contacts/(2+p.contacts))>m.density*9.81*r))floorContact=false;
     if(floorContact&&sim.soundContacts&&!g.capillary&&p.arrival>.12){
      sim.soundContacts.motion({x:pos.x,y:this.groundHeight(sim,pos.x,pos.z)+.006,z:pos.z},m,sim.groundMaterial,2*r,p.volume*m.density,p.arrival,undefined,true);
     }
     if(floorContact&&joinsGround){
+     if(p.pores)sim.shore.pools.bury(pos.x,pos.z,p.pores.water,p.pores.excessHeat);
      sim.sandTerrain.deposit(pos.x,pos.z,p.volume);
      world.removeRigidBody(p.body);packets.splice(i,1);this.count--;continue;
     }
@@ -245,7 +254,10 @@ export class LooseMatter{
     // A sinking grain and a submerged pocket of another fluid displace the
     // surrounding water. Only their exposed area receives direct wind load.
     const submerged=Math.max(0,Math.min(1,.5+(surface-pos.y)/(2*r)));
-    if(submerged>0){
+    if(p.pores){
+     const displaced=p.volume*(sim.pondDensity??1000)*p.pores.immersion;
+     if(displaced)p.body.applyImpulse({x:0,y:-dt*displaced*world.gravity.y,z:0},true);
+    }else if(submerged>0){
      const flow=(sea??sim.pondSea)?.flow(pos.x,pos.z)??stillWater,displaced=p.volume*(sim.pondDensity??sim.waterDensity)*submerged;
      const drag=Math.min(.4*p.body.mass(),dt*displaced*(2+.45*Math.hypot(flow.x-v.x,flow.y-v.y,flow.z-v.z)));
      p.body.applyImpulse({x:(flow.x-v.x)*drag,y:(flow.y-v.y)*drag-dt*displaced*world.gravity.y,z:(flow.z-v.z)*drag},true);

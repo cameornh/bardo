@@ -1,0 +1,72 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sand bearing and water contact</title>
+<style>
+ #asset-studio{position:absolute!important;left:-960px}
+ #asset-studio .studio-viewport{width:640px;height:400px}
+ body:has(#results){overflow:auto!important;height:auto}
+ body:has(#results) #asset-studio{display:none!important}
+ #results{display:flex;flex-wrap:wrap}
+ figure{margin:0;width:min(49vw,640px)}img{width:100%}pre{width:100%;white-space:pre-wrap}
+</style>
+<script type="module">
+import {startStudioApp} from '../src/asset-studio/main.js';
+import {StudioView} from '../src/asset-studio/view.js';
+import {waterline} from '../src/asset-studio/island-shore/index.js';
+import {INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../src/asset-studio/coastal-climate.js';
+import {layWall} from './shore-wall-fixture.js';
+
+// Inspect the actual obstacle and its lee without the storm surge in
+// studio-shore-exchange. Only initial packet positions and tide are supplied.
+const draw=StudioView.prototype.draw,results=document.createElement('section');
+const report=document.createElement('pre');
+let view;
+try{
+ history.replaceState(null,'','?test=wetland&seed=2187');
+ StudioView.prototype.draw=function(){view=this;};
+ await startStudioApp();
+ const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+ for(let i=0;!view&&i<300;i++)await frame();
+ if(!view.activePhysics)await document.getElementById('studio-play').onclick();
+ for(let i=0;!view.activePhysics&&i<300;i++)await frame();
+ if(!view.studioClock.paused)document.getElementById('studio-full-pause').click();
+ const {renderer,garden,controls,camera,sea,activePhysics:sim}=view;
+ // Use the same zero datum as the numerical test. The starting tide
+ // varies with the beach clock and would put the wall on a different slope.
+ const {x,y:z}=waterline(garden.land,0);
+ const bed=sim.matter.groundHeight(sim,x,z);
+ // A calm initial sea must not inherit breaking crests or spray that
+ // were already travelling when the interactive world finished loading.
+ sim.wind={speed:0,heading:0,turbulence:0};
+ sea.reset();sea.seaLevel=bed-.10;sea.sampleTime(.5);
+ const pools=sim.shore.pools,u=x+.375*ix,v=z+.375*iz;
+ const behind=()=>pools.get(u,v)?.d??0;
+ controls.enableDamping=false;
+ camera.position.set(x+ix*2.1+iz*1.4,bed+1.16,z+iz*2.1-ix*1.4);
+ controls.target.set(x,bed+.12,z);controls.update();
+ function capture(label,n){
+  for(let j=0;j<n;j++)sim.step();
+  view.applyPhysics(sim);draw.call(view);
+  const figure=document.createElement('figure'),img=new Image(),caption=document.createElement('figcaption');
+  img.src=renderer.domElement.toDataURL();img.alt=caption.textContent=label;
+  figure.append(img,caption);results.append(figure);
+ }
+ capture('Low water',12);
+ layWall(sim,x,z);
+ capture('Two courses after settling',180);
+ const rise=pools.get(x,z).bed-bed;
+ sea.seaLevel=bed+.17;
+ capture('Rising water',200);
+ const overCrest=()=>pools.get(x,z).d;
+ const middle=overCrest(),lee=behind(),front=pools.get(x-.25*ix,z-.25*iz)?.d??0;
+ sea.seaLevel=bed+.46;
+ capture('Overtopping',240);
+ const balance=pools.volume()+pools.transit+pools.infiltration+pools.evaporated+pools.absorbed-pools.initial-pools.exchange;
+ report.textContent='CPU · settled rise '+rise.toFixed(3)+' m · front and lee depths at intermediate tide '+front.toFixed(3)+' m and '+lee.toFixed(3)+' m · lee after overtopping '+behind().toFixed(3)+' m · water residual '+balance.toExponential(2)+' m³';
+ if(!(rise>.24&&middle<.001&&lee<.01&&front>lee&&overCrest()>.001&&behind()>lee&&Math.abs(balance)<1e-8)||renderer.getContext().getError())throw Error('Check wall, wetting front and renderer');
+}catch(e){report.textContent+='\n'+e.stack;}
+finally{
+ window.dispatchEvent(new Event('pagehide'));StudioView.prototype.draw=draw;
+ results.id='results';results.append(report);document.body.prepend(results);
+}
+</script>

@@ -53,6 +53,9 @@ export class Pools{
   this.sea=sea;this.ground=ground;this.nodes=new Map();this.boundary=new Map();this.cells=new Map();this.revision=0;
   this.initial=0;this.exchange=0;this.infiltration=0;this.transit=0;this.returned=0;
   this.evaporated=0;this.absorbed=0;
+  this.grainUptake=0;this.recoveredFilm=0;this.grainEvaporation=0;this.buriedWater=0;
+  this.bedHeat=0;this.evaporatedHeat=0;
+  this.reservoirImpulse={x:0,z:0};this.bedImpulse={x:0,z:0};
   // Keep only water that actually infiltrated a perched column. This
   // storage is a subset of cumulative infiltration, never free water.
   this.pores=new Map();
@@ -169,10 +172,59 @@ export class Pools{
   sea.ripple(point.x,point.z,Math.min(.045,radius*.16),false,2.8);
   return true;
  }
+ // Transfer actual volume to the moving pore inventory. At the analytic
+ // boundary the reservoir supplies exactly the water that enters the grains.
+ imbibe(c,demand){
+  const v=c?Math.min(demand,c.d*AREA):demand;
+  if(c){
+   if(!v)return 0;
+   c.carried*=1-v/(c.d*AREA);
+   c.d=Math.max(0,c.d-v/AREA);
+   project(c);this.revision++;
+  }else this.exchange+=v;
+  this.infiltration+=v;this.grainUptake+=v;
+  return v;
+ }
+ liftFilm(x,z,area,capacity){
+  const k=key(Math.round(x/CELL),Math.round(z/CELL)),p=this.pores.get(k);
+  if(!p||!(capacity>0))return 0;
+  const v=Math.min(capacity,p.depth*Math.min(AREA,area));
+  p.depth-=v/AREA;
+  if(p.depth<=0)this.pores.delete(k);
+  else p.stain=p.depth/this.capacity;
+  this.recoveredFilm+=v;this.revision++;
+  return v;
+ }
+ bury(x,z,v,heat=0){
+  if(!v)return;
+  this.buriedWater+=v;this.bedHeat+=heat;
+  // Keep the surface skin locally. Excess remains in the subsurface.
+  if(!(this.capacity>0))return;
+  const i=Math.round(x/CELL),j=Math.round(z/CELL),k=key(i,j);
+  const p=this.pores.get(k)??{x:i*CELL,z:j*CELL,depth:0};
+  p.depth=Math.min(this.capacity,p.depth+v/AREA);
+  p.stain=p.depth/this.capacity;this.pores.set(k,p);this.revision++;
+ }
+ // Horizontal reaction changes both the sampled velocity and next discharge.
+ // Vertical impulse is supported by the bed in a depth-averaged column.
+ react(c,jx,jz){
+  if(!c){
+   this.reservoirImpulse.x+=jx;this.reservoirImpulse.z+=jz;return;
+  }
+  if(c.d>0){
+   const m=1000*c.d*AREA;
+   c.vx+=jx/m;c.vz+=jz/m;
+   c.du=(c.du??0)+jx/m;c.dw=(c.dw??0)+jz/m;
+   this.revision++;
+  }
+ }
  land(drop){
   if(!drop.poolVolume||drop.held)return;
   const v=drop.poolVolume;drop.poolVolume=0;this.transit-=v;
   this.returned+=v;
+  this.distribute(drop,v);
+ }
+ distribute(drop,v){
   const {x,z}=drop;
   const here=this.get(x,z);
   if(here?.weight!==1||here.age>1)this.activate(x,z,2*drop.r);
@@ -187,7 +239,9 @@ export class Pools{
   }
   for(const {c,w} of cells){
    const added=v*w/(total*AREA);
-   c.d+=added;c.carried=(c.carried??0)+added;c.foam=Math.min(1,c.foam+v*w*45);c.wet=1;project(c);
+   c.d+=added;
+   this.react(c,1000*AREA*added*((drop.vx??0)-c.vx),1000*AREA*added*((drop.vz??0)-c.vz));
+   c.carried=(c.carried??0)+added;c.foam=Math.min(1,c.foam+v*w*45);c.wet=1;project(c);
   }
   this.revision++;
   if(this.lastRelease!==drop.releaseId||drop.releaseId===undefined){
@@ -240,7 +294,8 @@ export class Pools{
    for(let f=0;f<4;f++){
     const k=c.k+steps[f],b=cells.get(k);
     const finite=!!(c.finite||b?.finite);
-    if(b&&k<c.k||!finite&&!c.diff&&!b?.diff)continue;
+    const kick=c.du||c.dw||b?.du||b?.dw;
+    if(b&&k<c.k||!finite&&!c.diff&&!b?.diff&&!kick)continue;
     const [dx,dz]=faces[f],x=c.x+dx*CELL,z=c.z+dz*CELL;
     let bed,level,depth,head;
     if(b){bed=b.bed;level=b.datum;depth=b.d;head=b.head;}
@@ -259,6 +314,10 @@ export class Pools{
     const right=Math.max(0,head-sill)-(finite?0:Math.max(0,level-sill));
     const rate=Math.min(.232,dt*Math.sqrt(9.81*Math.max(.012,depth,c.d))/CELL);
     let flux=(left-right)*rate;
+    if(kick){
+     const velocity=dx?dx*((c.du??0)+(b?.du??0)):dz*((c.dw??0)+(b?.dw??0));
+     flux+=.5*dt/CELL*velocity*Math.max(0,(velocity>0?c.head:head)-sill);
+    }
     if(finite&&b){
      // Each +x/+z face owns one damped discharge. Limit by the donor's
      // available depth above the sill even when momentum reverses.
@@ -285,6 +344,7 @@ export class Pools{
   for(const [k,c] of cells){
    c.d=Math.max(0,c.d+c.delta);
    const scale=CELL/(2*dt*Math.max(.018,c.d));
+   c.du=c.dw=0;
    c.vx=c.mx*scale*c.weight;c.vz=c.mz*scale*c.weight;
    // Open water already includes infiltration in the reservoir. Only
    // retained water can soak in without immediate replenishment.

@@ -201,7 +201,8 @@ export class MatterView{
   const waterYAt=(qx,qz)=>land?waterSurfaceHeight(land,qx,qz,wSpd):(seaLevel!==null?seaLevel+0.03:-1e6);
   for(const k of this.seenGroundGroups)if(!sim.matter.parts.has(k))this.seenGroundGroups.delete(k);
   for(const [key,g] of sim.matter.parts){
-   if(g.capillary||!g.groundTool||g.kind!==1||this.seenGroundGroups.has(key))continue;
+   if(!g.groundTool||g.kind!==1||this.seenGroundGroups.has(key))continue;
+   if(g.capillary&&(!sim.shore?.grainStrength||g.packets.some(p=>p.shoreWet>0)))continue;
    this.seenGroundGroups.add(key);
    const mode=key.startsWith('ground-')?'drop':'impulse';
    const nP=g.packets.length||1;
@@ -355,7 +356,7 @@ export class MatterView{
     mesh.samples.every((q,i)=>{
      const p=packets[i];
      return q.face===p.strandFace&&q.serial===p.serial&&q.radius===p.radius&&q.held===!!(p.held||p.sphereHeld||p.group.grip)&&
-      Math.abs(q.wet-(p.group.surfaceMoisture??p.group.wet))<.01&&q.pos.distanceToSquared(p.position)<.002**2;
+      Math.abs(q.wet-(p.shoreWet??p.group.surfaceMoisture??p.group.wet))<.01&&q.pos.distanceToSquared(p.position)<.002**2;
     });
    if(reuse&&mesh.editVersion===sim.sandTerrain?.version&&mesh.windVersion===sim.sand?.version&&
       mesh.eyeX===bed?.ex&&mesh.eyeZ===bed?.ez)continue;
@@ -390,7 +391,7 @@ export class MatterView{
     const {x,y,z}=p.position,settled=g.kind===2&&y-r<(sim.sand?.height(x,z)||0)+r*.18;
     // Spread damp grains across their neighbors. Normalize at the
     // original isolated radius so a lone grain doesn't inflate as it wets.
-    const wet=p.group?.capillary?(p.group.surfaceMoisture??p.group.wet):0;
+    const wet=p.group?.capillary?(p.shoreWet??p.group.surfaceMoisture??p.group.wet):0;
     const {width,gain}=packetKernel(wet);
     const rx=p.radius*(settled?1.65:width),ry=p.radius*(settled?.64:width),cy=y-(settled?.38*r:0);
     const ix=(x-origin.x)/cell.x,iy=(cy-origin.y)/cell.y,iz=(z-origin.z)/cell.z;
@@ -413,7 +414,7 @@ export class MatterView{
    grid.update();
    if(damp){
     mesh.samples=packets.map(p=>({serial:p.serial,face:p.strandFace,radius:p.radius,pos:p.position.clone(),
-     wet:p.group.surfaceMoisture??p.group.wet,held:!!(p.held||p.sphereHeld||p.group.grip)}));
+     wet:p.shoreWet??p.group.surfaceMoisture??p.group.wet,held:!!(p.held||p.sphereHeld||p.group.grip)}));
     const count=Math.min(grid.geometry.drawRange.count,grid.geometry.attributes.position.count);
     if((mesh.geometry.attributes.position?.count??-1)<count){
      mesh.geometry.dispose();mesh.geometry=new THREE.BufferGeometry();

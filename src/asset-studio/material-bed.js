@@ -94,6 +94,10 @@ export class MaterialBed{
   // A shallow liquid keeps a thin film. Grain friction and cohesion permit a finite slope.
   const film=this.liquid?.002:.0015,keys=[...this.nodes.values()];
   if(!this.liquid)this.saltate(dt,wind,wx,wz,shear,keys,floor);
+  // Record the signed transport of the liquid that actually crossed each
+  // face. A reaction from immersed solids feeds back on the next discharge.
+  const current=this.liquid&&this.sim?.shore?.grainStrength;
+  if(current)for(const c of keys)c.mx=c.mz=0;
   const support=new Map(),flux=new Float64Array(directions.length);
   const elevation=(x,z)=>{
    const k=bedKey(x,z);let h=support.get(k);
@@ -115,18 +119,29 @@ export class MaterialBed{
     const level=elevation(x,z)+(this.at(x,z)?.h||0);
     const diff=(base+c.h-level)/(dist*dist)-threshold*BED_CELL/dist;
     const drift=Math.max(0,dx*wx+dz*wz)*shear*.00013*dt/dist;
-    const value=level===Infinity?0:Math.max(0,diff)*spread*.55+Math.min(c.h*.03,drift);
+    const kick=current&&dist===1?((c.du??0)*dx+(c.dw??0)*dz)*dt*c.h/BED_CELL:0;
+    const value=level===Infinity?0:Math.max(0,diff)*spread*.55+Math.min(c.h*.03,drift)+kick;
     flux[k]=value>1e-6?value:0;demand+=flux[k];
    }
    if(!demand)continue;
    const scale=Math.min(1,(c.h-film)/demand)*(this.liquid?(c.thermal?.melt??1):1);
    let amount=0;
    for(let k=0;k<directions.length;k++)if(flux[k]){
-    amount+=this.move(c,c.x+directions[k][0],c.z+directions[k][1],flux[k]*scale);
+    const [dx,dz]=directions[k],flow=this.move(c,c.x+dx,c.z+dz,flux[k]*scale);
+    amount+=flow;
+    if(current&&flow){
+     const b=this.at(c.x+dx,c.z+dz);
+     c.mx+=dx*flow;c.mz+=dz*flow;
+     b.mx=(b.mx??0)+dx*flow;b.mz=(b.mz??0)+dz*flow;
+    }
    }
    moved+=amount;
    if(sound&&amount>.00001)sound.record(c.x*BED_CELL,c.z*BED_CELL,area*amount,
     Math.min(BED_CELL,demand/Math.max(.001,spread)),amount/dt);
+  }
+  if(current)for(const c of this.nodes.values()){
+   const scale=BED_CELL/(2*dt*Math.max(film,c.h));
+   c.vx=c.mx*scale;c.vz=c.mz*scale;c.du=c.dw=0;
   }
   if(moved>0)this.version++;
   sound?.flush(dt,(x,z)=>floor(x,z)+this.sample(x,z),m,substrate,this.liquid,reportSound);

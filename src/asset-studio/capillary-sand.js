@@ -19,7 +19,10 @@ export class CapillarySand{
     candidates.add(island);island.present=0;island.cached=true;
    }
    if(island)island.present++;
-   if(!island||!p.resting||g.grip||p.sphereHeld||p.held||p.scoured||Math.abs(p.lastWet-(p.shoreWet??g.surfaceMoisture??g.wet))>(p.shoreWet==null?.001:.02)||p.body&&!p.body.isSleeping()){
+   const changed=p.pores&&Math.abs(p.lastBond-p.pores.suction)>Math.max(1,.02*p.lastBond);
+   const wet=p.shoreWet??g.surfaceMoisture??g.wet;
+   if(!island||!p.resting||g.grip||p.sphereHeld||p.held||p.scoured||changed||
+      Math.abs(p.lastWet-wet)>(p.shoreWet==null?.001:.02)||p.body&&!p.body.isSleeping()){
     if(island)island.cached=false;
     else moving.push(p);
    }
@@ -27,9 +30,12 @@ export class CapillarySand{
   for(const island of candidates){
    const p=island.support;
    const bed=p&&groundHeight?groundHeight(p.position.x,p.position.z,p):null;
-   if(!island.cached||island.present!==island.population||!p||!groundHeight||
+   const lost=groundHeight&&island.feet?.some(q=>q.resting&&
+    Math.abs(q.bedDatum-groundHeight(q.position.x,q.position.z,q))>q.radius*.08);
+   if(lost||!island.cached||island.present!==island.population||!p||!groundHeight||
       p.position.y-bed>p.radius*1.08||bed>island.supportHeight+.008){
     island.restore?.();
+    if(lost)for(const q of island.packets){q.quiet=0;q.resting=false;q.body.wakeUp();}
     if(island.cached&&p&&bed>island.supportHeight+.008){p.quiet=0;p.body.wakeUp();}
     island.cached=false;
     for(const grain of island.packets)moving.push(grain);
@@ -49,7 +55,7 @@ export class CapillarySand{
   }
   return resting;
  }
- step(groups,dt,groundHeight){
+ step(groups,dt,groundHeight,constitutive){
   groups=Array.from(groups);
   const resting=this.restingIslands(groups,groundHeight);
   const grains=[];
@@ -58,15 +64,15 @@ export class CapillarySand{
    if(!g.capillary)continue;
    const groupWet=g.surfaceMoisture??g.wet;
    g.memory=Math.max(g.memory??0,groupWet);
-   const bulk=capillaryStrength(groupWet,g.memory);
+   const bulk=!constitutive&&capillaryStrength(groupWet,g.memory);
    if(g.soundMaterial?.moisture!==groupWet)g.soundMaterial={...g.material,moisture:groupWet};
    for(const p of g.packets){
     if(p.island?.cached)continue;
     const wet=p.shoreWet??groupWet;
-    const strength=p.scoured?{adhesion:0,yield:0}:p.shoreWet==null?bulk:capillaryStrength(wet,g.memory);
-    if(p.lastWet!==wet){
+    const strength=constitutive?constitutive(p,g):p.scoured?{adhesion:0,yield:0}:p.shoreWet==null?bulk:capillaryStrength(wet,g.memory);
+    if(p.lastWet!==wet||constitutive&&p.adhesion!==strength.adhesion){
      const c=p.body.collider(0);
-     c.setFriction(g.material.friction+1.25*strength.adhesion);
+     c.setFriction(g.material.friction+(constitutive?0:1.25*strength.adhesion));
      c.soundMaterial=g.soundMaterial;p.lastWet=wet;
     }
     p.root=p;p.contacts=0;p.group=g;
@@ -90,11 +96,13 @@ export class CapillarySand{
    if(link.a.island?.cached&&link.b.island?.cached)continue;
    const {a,b}=link,dist=a.position.distanceTo(b.position),span=a.radius+b.radius;
    const adhesion=Math.min(a.adhesion,b.adhesion);
-   if(!active.has(a)||!active.has(b)||a.held!==b.held||dist>link.rest+span*(.06+.53*adhesion)||adhesion<.001){
+   if(!active.has(a)||!active.has(b)||adhesion<.001){this.links.delete(key);continue;}
+   const reach=constitutive?span*Math.min(a.pores.reach,b.pores.reach):span*(.06+.53*adhesion);
+   if((!constitutive&&a.held!==b.held)||dist>link.rest+reach){
     this.links.delete(key);continue;
    }
    a.contacts++;b.contacts++;root(b).root=root(a);
-   if(dist<1e-7)continue;
+   if(constitutive||dist<1e-7)continue;
    const dx=(b.position.x-a.position.x)/dist,dy=(b.position.y-a.position.y)/dist,dz=(b.position.z-a.position.z)/dist;
    // Contacts resist compression. A bridge only pulls under tension.
    // Share shear velocity sequentially so a many-contact grain cannot
@@ -124,10 +132,11 @@ export class CapillarySand{
     for(let k=z-1;k<=z+1&&a.contacts<MAX_CONTACTS;k++)for(const b of buckets.get(i+','+j+','+k)??[]){
      if(a.contacts>=MAX_CONTACTS||b.contacts>=MAX_CONTACTS||a.group.material.id!==b.group.material.id||a.held!==b.held)continue;
      const adhesion=Math.min(a.adhesion,b.adhesion),span=a.radius+b.radius;
-     if(adhesion<.001||a.position.distanceToSquared(b.position)>span**2*(1+.28*adhesion)**2)continue;
+     const capture=constitutive?Math.min(a.pores.reach,b.pores.reach):.28*adhesion;
+     if(adhesion<.001||a.position.distanceToSquared(b.position)>span**2*(1+capture)**2)continue;
      const key=a.serial>b.serial?a.serial+','+b.serial:b.serial+','+a.serial;
      if(this.links.has(key))continue;
-     this.links.set(key,{a,b,rest:span,offset:b.position.clone().sub(a.position)});a.contacts++;b.contacts++;root(b).root=root(a);
+     this.links.set(key,{a,b,rest:constitutive?Math.max(span,a.position.distanceTo(b.position)):span,offset:constitutive?null:b.position.clone().sub(a.position)});a.contacts++;b.contacts++;root(b).root=root(a);
     }
    const key=x+','+y+','+z;
    if(!buckets.has(key))buckets.set(key,[]);

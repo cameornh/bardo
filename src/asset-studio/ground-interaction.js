@@ -49,11 +49,12 @@ export function liftGround(sim,point,radius,height){
   for(const p of packets){
    p.leavingCut=true;p.body.collider(0).setCollisionGroups(0x0002fffb);
   }
+  if(sim.shore?.liftSand)for(const p of packets)sim.shore.liftSand(p,m,wet);
   group.wet=wet;group.sourceTile=skin;group.grip={target:point.clone()};sim.heldDeposit=group;
   if(sim.materialWorld){
    sim.materialWorld.collectLoose(sim);
    const state=sim.materialWorld.loose.get(key+'/'+m.id);
-   if(state){state.water=Math.max(state.water,wet*state.mass);group.surfaceMoisture=state.water/state.mass;}
+   if(state&&!sim.shore?.grainStrength){state.water=Math.max(state.water,wet*state.mass);group.surfaceMoisture=state.water/state.mass;}
   }
   sim.dunes.next=0;sim.dunes.update(sim);
   return true;
@@ -71,8 +72,9 @@ export function liftGround(sim,point,radius,height){
    radius=Math.max(radius,r);
    const y=sim.matter.groundHeight(sim,p.position.x,p.position.z);
    clearance=Math.max(clearance,y+r-p.position.y);
+   sim.shore.liftSand?.(p,m,wet);
    sim.world.createCollider(R.ColliderDesc.ball(r).setTranslation(off.x,off.y,off.z)
-    .setMass(m.density*p.volume).setRestitution(.015).setFriction(m.friction),body);
+    .setMass(p.mass??m.density*p.volume).setRestitution(.015).setFriction(m.friction),body);
    p.position.copy(off);
   }
   // Resolve the initial overlap once. Bed, props and other sand remain
@@ -153,9 +155,9 @@ export function releaseChunk(sim,finishDrag=false){
  if(c.wet){
   sim.shore?.pools.activate(origin.x,origin.z,c.cut.radius);
   group.wet=c.wet;group.surfaceMoisture=c.wet;
-  if(sim.shore)for(const p of packets)p.shoreWet=c.wet;
+  if(sim.shore)for(const p of packets)p.shoreWet??=c.wet;
   const state=sim.materialWorld?.loose.get(c.key+'/'+c.material.id);
-  if(state)state.water=Math.max(state.water,c.wet*state.mass);
+  if(state&&!sim.shore?.grainStrength)state.water=Math.max(state.water,c.wet*state.mass);
  }
  for(const p of packets)p.body.setLinvel(p.velocity,true);
 }

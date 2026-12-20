@@ -1,3 +1,4 @@
+import {initPores,strength,takeWater,wetMass} from './grain-bridges.js';
 import {BedPores} from './bed-pores.js';
 import {Pools,CELL,key} from './pools.js';
 import {weatherGrains,supportLoads,solidBed} from './structure.js';
@@ -28,6 +29,7 @@ export function refreshStormRoots(reeds){
 export class ShoreCoupling{
  constructor(sim){
   sim.stand?.windWorld?.prepareShoreReference();
+  this.grainStrength=strength;
   this.sim=sim;this.sea=sim.pondSea;this.timer=0;this.weatherTime=0;
   const st=sim.sandTerrain,land=st.base.landscape,terrain=new Map();
   let barrier;
@@ -81,9 +83,17 @@ export class ShoreCoupling{
   this.release=struggle(grip,hand,placed,handler,this.escaping??=new Map(),(body,a)=>releasedSculpt(this,body,a));
  }
  releaseAnimals(){this.release?.();this.release=null;}
+ // Newly excavated substrate has its own background moisture. Debit any
+ // additional retained surface film once, before creating the hand colliders.
+ liftSand(p,material,wet){
+  const s=initPores(p,{material,wet}),{x,z}=p.position;
+  const film=this.pools.liftFilm(x,z,p.volume/(2*p.radius),s.capacity-s.water);
+  if(film)takeWater(p,film);
+  wetMass(p);
+ }
  support(dt){
   const {matter,world}=this.sim;
-  supportLoads(matter.capillary,(x,z,p)=>p.strandSeat??matter.groundHeight(this.sim,x,z),world.gravity.y,dt);
+  supportLoads(matter.capillary,(x,z,p)=>p.strandSeat??matter.groundHeight(this.sim,x,z),world.gravity.y,dt,world);
  }
  touch(p,speed,r=.15){
   const sea=this.sea;
@@ -109,8 +119,9 @@ export class ShoreCoupling{
   }
   this.timer+=dt;this.weatherTime+=dt;
   if(this.timer<1/24-1e-8)return;
+  if(sim.matter.parts.size)weatherGrains(sim,this.timer,this.pools);
   if(this.weatherTime>=.16){
-   weatherGrains(sim,this.weatherTime,this.pools);this.weatherTime=0;
+   this.weatherTime=0;
    updateMounds(sim);
    const bed=sim.sandTerrain.shoreBed;
    if(bed!==this.wallBed){this.wallBed=bed;this.pools.barriers(bed?.islands??[]);}
