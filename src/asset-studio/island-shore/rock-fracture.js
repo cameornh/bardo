@@ -1,5 +1,6 @@
 // Detached mineral pieces stay in the original tile's edit journal. The
 // collision solver, both hands and the renderer all see the same new ids.
+import {filmShare} from './contact-film.js';
 import {debris} from './work-balance.js';
 import {Vector3} from 'three';
 import {axes,cutCell,determinant,piece,solidVolume,MIN_VOLUME} from './rock-shape.js';
@@ -114,6 +115,10 @@ export function splitStone(shore,s,normal,energy,glance,partition,book,cost){
   if(props.view?.sketchWildlife)trackRoof(b,tile,part);
   b.floor=stones.bed(b.x,b.z);b.lift=Math.max(0,part.baseH-b.floor);
   b.invMass=s.invMass/(k?ratio:1-ratio);
+  if(s.film){
+   b.film=filmShare(s.film,k?ratio:1-ratio);
+   stones.motion?.gels?.coated.add(b);
+  }
   b.vx=s.vx+axis.x*speed*(k-ratio);b.vy=s.vy+axis.y*speed*(k-ratio);b.vz=s.vz+axis.z*speed*(k-ratio);
   b.wx=s.wx;b.wy=s.wy;b.wz=s.wz;b.speed=Math.hypot(b.vx,b.vz);
   b.dropped=true;b.material=b.stone;b.wet=s.wet;

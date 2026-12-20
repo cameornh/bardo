@@ -1,5 +1,6 @@
 // Short rigid stock and free cord. Only the cord's own links constrain
 // length. The contents of a winding are discovered by contact each step.
+import {slipFactor} from '../surface-film.js';
 import {Vector3,Quaternion,Euler} from 'three';
 import {StrandContacts} from '../../experiments/construction/strand-contact.js';
 import {XpbdRod} from '../../xpbd-rod.js';
@@ -177,6 +178,7 @@ function contact(a,b,p,n,gap,mu,patch){
  if(slip>1e-10){
   tangent.divideScalar(slip);
   const wt=mobility(a,p,tangent)+mobility(b,p,tangent);
+  mu*=Math.min(slipFactor(a.st?.g?.film),slipFactor((b?.native??b?.st?.g)?.film));
   if(wt>1e-12)impulse.addScaledVector(tangent,-Math.min(mu*load,slip/wt));
  }
  // Position multipliers have units kg m. Divide by h for the impulse,

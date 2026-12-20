@@ -7,6 +7,8 @@ import {assess,composite,ellipse} from './residual-section.js';
 import {attachPoint,detachPoint,orientation} from './held-pose.js';
 import {pinchCord} from './stock-contact.js';
 import {admitStock,splitStock,nearestFuel} from './stock-heat.js';
+import {contactArea,shearCapacity,fibreShear} from '../surface-film.js';
+import {filmShare} from './contact-film.js';
 import {tether,drapeWrack} from './wrack-drape.js';
 import {bindBedload} from '../shore-bedload.js';
 
@@ -144,6 +146,10 @@ export function applyCut(tile,cut){
  const g=tile.groups[cut.id],oldItem=tile.items[g.itemIndices[0]],slots=g.indices.slice();
  if(g.tangle){delete g.tangle.tangle;delete g.tangle;}
  const child={...g,id:tile.groups.length,itemIndices:[tile.items.length]};
+ if(g.film){
+  child.film=filmShare(g.film,cut.share);
+  g.film=filmShare(g.film,1-cut.share);
+ }
  tile.groups.push(child);tile.items.push({...oldItem,anchor:child});
  const mass=cut.remaining==null?g.mass:(g.dryMass??g.mass)*cut.remaining;
  for(const [k,part] of [g,child].entries()){
@@ -195,6 +201,10 @@ function separateFibres(props,st,cut){
  }
  props.dynamicGroups.delete(st.key);props.settledEdits.delete(st.key);
  const left=props._activateGroup(key,tile,g),right=props._activateGroup(key,tile,child);
+ if(g.film){
+  const coated=sim.shore?.stones?.motion?.gels?.coated;
+  coated?.delete(st);coated?.add(left);coated?.add(right);
+ }
  if(st.parcel){
   left.parcel={...st.parcel,amount:st.parcel.amount*(1-cut.share)};
   right.parcel={...st.parcel,amount:st.parcel.amount*cut.share};
@@ -515,13 +525,19 @@ export function strandGrip(props,sim,point,radius,sizeOf){
     link.leader=piece;
    }
    spring.copy(link.source.p).sub(link.origin).sub(travel);
-   const bond=Math.sqrt((link.leader.g.treatment?.bond??0)*(s.g.treatment?.bond??0));
-   const gain=1+3*bond,stretch=1+.4*bond;
+   // A small crossing carries less than a broad one. Only the shared
+   // patches transmit coating stress, in parallel with the dry tangle.
+   const a=link.source,b=link.handle.pins[0].n;
+   // Estimate compressible relief from the two strand radii.
+   const area=Math.min(a.area,b.area,contactArea(a.r,.025*Math.min(a.r,b.r),b.r));
+   const adhesiveN=shearCapacity(area,fibreShear(link.leader.g.treatment),fibreShear(s.g.treatment));
+   const limit=210*.19+adhesiveN/s.g.mass;
+   const stiffness=limit/.19;
    // Viscous resistance is relative to the material point, so common
    // motion cannot load or unload the connection between blades.
    const relative=(link.relative??=new Vector3()).subVectors(link.source.p,link.source.last).divideScalar(dt).sub(v);
-   spring.multiplyScalar(210*gain).addScaledVector(relative,15*Math.sqrt(gain));
-   if(spring.length()>210*gain*.19*stretch){
+   spring.multiplyScalar(stiffness).addScaledVector(relative,15*Math.sqrt(stiffness/210));
+   if(spring.length()>limit){
     letGo(props,link);links.splice(j,1);continue;
    }
    (link.source.load??=new Vector3()).addScaledVector(spring,-s.g.mass);

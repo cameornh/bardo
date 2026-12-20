@@ -3,7 +3,8 @@
 import {contactWork} from './contact-work.js';
 import {waterPressure} from './water-entry.js';
 import {GelMats} from './gel-cohesion.js';
-import {GelLinks,gels,gripFactor,impactGel,updateGel} from './gels.js';
+import {contactArea} from '../surface-film.js';
+import {GelLinks,boundaryFilm,gels,gripFactor,impactGel,updateGel} from './gels.js';
 import {Quaternion,Vector3} from 'three';
 import {entrain} from '../coastal-bubbles.js';
 import {CELL,key} from './pools.js';
@@ -138,9 +139,9 @@ export function collide(a,b,rocks,links){
  if(d2>=r*r)return;
  // An unlifted slick coating wets touching pieces. Do not treat its
  // whole footprint as a rigid puck wedged underneath an existing rock.
- const film=a.matKey&&a.gel==='slick-film'?a:b.matKey&&b.gel==='slick-film'?b:null;
+ const film=boundaryFilm(a)?a:boundaryFilm(b)?b:null;
  if(film&&(!film.peeled||film.peeling)){
-  links.touch(a,b);
+  links.touch(a,b,null,null,contactArea(a.radius,r-Math.sqrt(d2),b.radius));
   impactGel(film,Math.abs(a.vy-b.vy));
   return;
  }
@@ -155,7 +156,11 @@ export function collide(a,b,rocks,links){
  b.px+=nx*separation*b.invMass;b.pz+=nz*separation*b.invMass;
  if(a.held)a.floor-=ny*separation*wA;else a.lift=Math.max(0,a.lift-ny*separation*wA);
  if(b.held)b.floor+=ny*separation*wB;else b.lift=Math.max(0,b.lift+ny*separation*wB);
- if(a.gel||b.gel)links.touch(a,b);
+ if(a.gel||b.gel){
+  const u=a.radius/r;
+  const point=new Vector3(a.px+(b.px-a.px)*u,a.floor+a.lift+.5*a.thickness+dy*a.thickness/(2*height),a.pz+(b.pz-a.pz)*u);
+  links.touch(a,b,point,null,contactArea(a.radius,overlap,b.radius),new Vector3(nx,ny,nz));
+ }
  a.awake=b.awake=true;
  const approach=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny+(a.vz-b.vz)*nz;
  if(approach<=0)return;
@@ -247,7 +252,7 @@ export class SwashBodies{
   let steps=1,active=0,restRadius=0,maxSweep=0;
   for(const s of local.values()){
    if(s.skipper&&!s.held)continue;
-   if(s.gel||s.film)updateGel(s,dt);
+   if(s.gel)updateGel(s,dt);
    if(s.peeling&&(!s.held||Math.hypot(s.px-s.birthX,s.pz-s.birthZ,s.floor-s.peelFloor)>s.radius))s.peeling=false;
    const sweptHand=s.held&&rocks&&s.carrier;
    if(sweptHand)rocks.prepare(s,dt);
@@ -278,7 +283,7 @@ export class SwashBodies{
    }
    s.paired=false;s.order=bodies.length;bodies.push(s);
   }
-  if(this.gels.links.length)this.gels.advance(dt,local,this.timber);
+  if(this.gels.patches.size||this.gels.coated.size)this.gels.advance(dt,local,this.timber,sea);
   for(const s of bodies){
    const id=key(Math.floor(s.px/bucket),Math.floor(s.pz/bucket));
    s.next=bins.get(id);bins.set(id,s);

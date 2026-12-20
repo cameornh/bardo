@@ -56,7 +56,25 @@ December 18, 2026. In the live studio or Shell Island Beach, put water in a holl
 - The [shore gels](../../src/asset-studio/island-shore/gels.js) start near 100.6 °C for blue, 101.0 °C for green and 101.9 °C for amber at sea level. These estimates rise with concentration. Blue loses bounce, green becomes less slippery and amber loses adhesive strength with prolonged heating. Each section loses mass and thickness as water leaves.
 - Hold loose seagrass in near-boiling slime, then take it out and let it dry. All three gels gradually bleach the blade ivory white. Hot water alone fades it toward straw. Amber shell glue deposits the strongest binder. The blue and green coatings give much less grip. Rewetting weakens the bond and immersion leaches the coating. [Pull tests](../../tests/studio-strand-pull.test.js) compare lift under the same hand motion and verify that a hard pull still parts the strands.
 
-In the live beach preview at seed 2187, repeated small heat pulses kept a generated seagrass strand in contact with amber glue for about 125 simulated seconds. The blade reached 99.5 °C, picked up 8.17 g of coating and reached over 99% whitening. Its bond fraction rose from zero while wet to 0.566 after 675 s of drying. This check advanced the material clock with contact positions held fixed. The whitening and bond strengths are invented material properties. Twisting, interlocking fibers and carrying a rope load remain separate problems.
+### Surface coatings
+
+[Compare contact areas, dilution and rinsing](../../tests/studio-coatings.html) · [Numerical checks](../../tests/studio-coatings.test.js) · [References](SOURCES.md#coating-transfer-and-slip)
+
+A fresh gel contact transfers a thin layer of the donor mixture. Its water can evaporate or return from the sea. Hydrated lubricant reduces friction, and flowing water removes mobile solids faster than set polymer. The [contact calculation](../../src/asset-studio/island-shore/gels.js) sums distinct facets, limits the combined footprint to the available donor area and applies opposite impulses at the material points. A finite circular patch can also resist relative rotation between rolling pieces.
+
+| Wet amber contact | Maximum force in pure shear |
+| --- | ---: |
+| 5 cm² | 87.5 N |
+| 10 cm² | 175 N |
+| 10 cm² divided into 24 facets | 175 N |
+
+The same prescribed motion gave the same shear reaction before and after subdivision. Twelve receivers could share one dab. Overloading it still broke the connection. The green coating gave 9% of bare grip on first contact and full grip after eight seconds in room air. Saturation suppressed evaporation. Rewetting restored some slip until flow removed the remaining lubricant.
+
+[Steeping](../../src/asset-studio/fibre-coating.js) uses porosity, grain and water affinity. Heat fades pigment, and a dissolved extracting agent can remove the remaining colour independently of binder uptake. The simulation tracks the resulting trace pigment states on the substrate. A detached blade kept the same water, pigment, binder and strength as a matching attached sample. A cut divides extensive quantities between pieces. Fresh water receives the polymer it removes. Open-sea rinsing records the material exported.
+
+The test uses a 15 g fibre sample with 60 cm² of exposed area. Half that area contacts a 350 g amber bath near 97 °C for 50 seconds. After 30 minutes of drying, a 1 cm² crossing of matching coated fibres supports about 17 N in shear. Adding 700 g of water to the original bath reduces uptake from about 1.53 g to 0.51 g and the limit to about 11.5 N. Rinsing the undiluted sample for 45 seconds and drying it for another 30 minutes leaves about 0.75 g and a limit near 12 N. The existing strand solver still handles mechanical tangling separately.
+
+These are illustrative material coefficients. Each receiving body or thermal sample has a uniform coating over its estimated patch. This cannot localize separate wet streaks on one face. The model treats the sea and air as reservoirs and books export to them. A native collider retains its base inertia for trace films. The sparse contact calculation stays on the CPU. In 40 batches of 100 settled steps each, median times per step were 0.042 ms for 12 independent patches and 0.170 ms for 48. These timings exclude rendering and the rest of the beach.
 
 ## Trapped steam
 

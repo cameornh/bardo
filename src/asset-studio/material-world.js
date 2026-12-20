@@ -1,3 +1,4 @@
+import {shareTreatment} from './surface-film.js';
 import {checkTimber} from './island-shore/timber-load.js';
 import {burnStem} from './island-shore/fibre-heat.js';
 import {hideBlade} from './island-shore/blade-cut.js';
@@ -30,6 +31,8 @@ function splitSkin(oldSites,newSites){
   const total=targets.reduce((sum,s)=>sum+shares.get(s).weight,0);
   for(const s of targets){
    const a=shares.get(s),w=a.weight/total,left=activeMass(old)*w;
+   if(old.imbibedJ)s.imbibedJ=(s.imbibedJ??0)+w*old.imbibedJ;
+   if(old.treatment)s.treatment=shareTreatment(s.treatment,old.treatment,w);
    if(old.charFuel)a.char=(a.char??0)+old.charFuel*left;
    a.mass+=old.mass*w;a.remaining+=left;a.energy+=old.h*left;a.water+=old.water*w;
    a.trapped+=(old.trapped||0)*left;a.bulk+=old.bulkWater*w;a.fuel+=old.fuel*left;a.charge+=old.volts*old.area*w;
@@ -422,7 +425,7 @@ export class MaterialWorld {
   this.fire?.prepare(sim);
   this.liquids?.collect(sim,nodes);
   this.lightning?.update(sim,nodes,INTERVAL);
-  this.liquids?.connect(sim,nodes,byBody,link,INTERVAL);
+  this.liquids?.connect(sim,nodes,byBody,link,INTERVAL,edges);
   for(const {a,b,area} of edges)exchangePair(a,b,area,INTERVAL);
   if(this.activeCircuit){
    chargeNetwork(nodes,edges,INTERVAL);

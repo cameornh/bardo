@@ -14,11 +14,10 @@ A species can have a characteristic diet, gait, anatomy or learned response. A m
 
 ## Resume here
 
-**6 of the 14 original findings remain open.** [Items 1–7 and 11 are resolved](#evidence-of-progress). Next, take item 8. Track how much coating reaches each surface, how it changes and what strength remains after separation or rinsing.
+**5 of the 14 original findings remain open.** [Items 1–8 and 11 are resolved](#evidence-of-progress). Next, take item 9. Compare the same spark energy delivered to dry wood, damp wood and shavings. Track the mass reached by heat before ignition and the strength left after charring.
 
 ## Priority 2 · Matter, energy and transport
 
-8. **Adhesion, slip and coatings.** [Gel contacts](../../src/asset-studio/island-shore/gels.js) choose glue and lubricating film by id, set film time directly and cap the number of links. [Steeping](../../src/asset-studio/liquid-heat.js) requires wrack and couples whitening to a binder flag. Track finite deposited solids, pigment, solvent, contact area, cure and interfacial shear strength. Compare the same fibres before and after detachment, dilute the bath, rinse the coating and split a contact into smaller facets. The maximum force should follow total area and film state.
 9. **Heat and sparks.** [Mineral sparks](../../src/asset-studio/island-shore/rock-sparks.js) include a list of fine fuels. [Stock heat](../../src/asset-studio/island-shore/stock-heat.js) tracks a simplified drying and shedding state. Derive local heated mass from thermal penetration, exposed surface, particle residence and water. Let mechanical bonds weaken as tissue dries and chars. Compare one dry twig, its shavings, wet shavings, a new fibre with the same measured properties and oxygen starvation. Preserve the finite spark energy ledger.
 10. **Growth, stranding and recovery.** [Gel deposits](../../src/asset-studio/island-shore/gels.js) sample source ids and probabilities at generation. Distinguish equilibrium world initialization from ongoing synthesis. Model supply from producers, transport, decomposition and loss with a stock balance. Clear a tile and follow recovery with and without producers. Compare first load to a long-running undisturbed control. Never create a renewable source by unloading a tile.
 
@@ -29,6 +28,8 @@ A species can have a characteristic diet, gait, anatomy or learned response. A m
 14. **Presence versus interaction.** [Animal contact](../../src/asset-studio/island-shore/animal-contact.js) combines visibility, life state and species fallback in availability. Separate occupancy and actual occlusion from display fading. Derive reach and mass from the active individual and its anatomy. Test a hidden animal under movable cover, a transient swimmer and an unloaded population sampled back into an enclosure. Changing view or LOD alone must leave the outcome unchanged.
 
 ## Evidence of progress
+
+- **8 · Resolved.** [Surface coatings](../physics/CONSTRUCTION-TESTS.md#surface-coatings) carry finite solids and solvent. Wet grip and cured shear strength depend on coverage and area. [Regression tests](../../tests/studio-coatings.test.js) check detachment, new chemistry, dilution, rinsing, pigment balance, 24 facets and 12 simultaneous contacts. [Interactive comparison](../../tests/studio-coatings.html).
 
 - **7 · Resolved.** [Connected chambers](../physics/CONSTRUCTION-TESTS.md#connected-chambers) derive gas volumes, liquid levels and passages from occupied space. The [tests](../../tests/studio-cavities.test.js) follow mass, enthalpy and boundary work across a moving divider, a rotated neck, stacked chambers, an offset vent, a porous plug and a solid backing. Compare the [outlets](../../tests/studio-cavities.html) with and without a blocked passage.
 - **6 · Resolved.** [Granular bridges and erosion](../physics/SHORELINE.md#granular-bridges-and-erosion) use pore water, packing and contact forces. [Regression tests](../../tests/studio-granular-bridges.test.js) compare a wave and a finite pour, reverse the current, remove a bearing and vary the number of parcels eightfold at equal mass and section. The [wall preview](../../tests/studio-granular-bridges.html) checks both the sheltered side and overtopping.

@@ -1,6 +1,7 @@
 // Combine active inventories before solving phase equilibrium. Enthalpy
 // and fuel are specific quantities. Water and surface film are masses.
 // A phase fraction is never a conserved quantity in a transfer.
+import {addShare,dissolved,soluteKeys} from './surface-film.js';
 import {activeMass,phaseState,surfaceState} from './material-reactions.js';
 
 export function emptyInventory(material,key,position,area){
@@ -17,6 +18,9 @@ export function mixInventory(dest,source,kg){
   if(name==='charFuel'&&!dest[name]&&!source[name])continue;
   dest[name]=(prior*(dest[name]??0)+kg*(source[name]??0))/total;
  }
+ if(source.solutes||dest.solutes||soluteKeys.some(k=>source.material[k]||dest.material[k])){
+  addShare(dissolved(dest),dissolved(source),fraction);
+ }
  dest.water+=source.water*fraction;
  dest.bulkWater+=source.bulkWater*fraction;
  dest.mass=total;dest.lost=0;
@@ -25,6 +29,7 @@ export function mixInventory(dest,source,kg){
 export function withdraw(source,kg){
  const prior=activeMass(source),remaining=Math.max(0,1-kg/prior);
  source.mass=prior*remaining;source.lost=0;
+ if(source.solutes)addShare(source.solutes,source.solutes,remaining-1);
  source.water*=remaining;source.bulkWater*=remaining;
 }
 

@@ -221,3 +221,9 @@ These sources informed the chat request for general section failure and burn-rat
 - [PoreSpy, SNOW network extraction](https://porespy.org/examples/networks/tutorials/snow_basic.html) informed the separation of wide cavities and narrow passages. The [local partition](../../src/asset-studio/vessel-geometry.js) uses empty cube widths on wall-aligned cells and a clearance flood. Its merge threshold is a simulation approximation.
 - [Engineering Thermodynamics, enthalpy and specific enthalpy](https://pressbooks.bccampus.ca/thermo1/chapter/thermodynamic-properties-of-a-state/) explains flow work in an open system. The [chamber solver](../../src/asset-studio/vessel-pressure.js) carries that energy with discharged gas and accounts separately for work by a moving boundary.
 - [COMSOL, theory for Darcy’s law](https://doc.comsol.com/6.4/doc/com.comsol.help.battery/BatteryDesignModuleUsersGuide.pdf#page=758) informs the dependence of porous flow on pressure gradient, permeability and viscosity. The [plug test](../../tests/studio-cavities.test.js) varies permeability and adds a solid backing. It does not calibrate a particular material.
+
+### Coating transfer and slip
+
+- [Abaqus, contact cohesive behavior](https://abaqus.uclouvain.be/English/SIMACAEITNRefMap/simaitn-c-cohesivebehavior.htm) informs separation into normal and shear traction and the combined load criterion.
+- [Preparations of Poly(lactic acid) Dispersions in Water for Coating Applications](https://pmc.ncbi.nlm.nih.gov/articles/PMC8400580/) describes film formation during drying. The beach uses an illustrative set fraction and has no polymer particle solver.
+- [The effect of surface roughness on friction and film thickness in transition from EHL to mixed lubrication](https://www.sciencedirect.com/science/article/pii/S0301679X18303852) informs load sharing between covered and exposed contact. The coefficients for beach gel are estimates.

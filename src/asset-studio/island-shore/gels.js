@@ -1,20 +1,21 @@
 import {Vector3} from 'three';
+import {slipFactor,shearCapacity,unit} from '../surface-film.js';
+import {coat,weatherFilm,filmOn,bridgeStress,boundaryGrip} from './contact-film.js';
 import {center,materialPoint} from './contact-point.js';
 
 // Shoreline analogues, not measured specimens. Tuned for hand-scale play.
-// Viscosity controls drag and impact recovery. Strength is the external
-// adhesive bond limit (N). Cohesion is separate: acceleration per unit
-// strain, damping ratio, peel and rupture strains, and creep per second.
+// Bulk cohesion governs tearing within a deposit. Wet tack is shear
+// stress (Pa) of a saturated interface. Mobile fractions are kg/kg dry.
 export const gels={
- 'shell-glue':{label:'Amber shell glue',tint:[.56,.285,.11],density:1.12,viscosity:5.5,rebound:.065,friction:.91,strength:340,
-  waterContent:.74,boilingPoint:375.1,binder:.88,heatDamage:.012,
+ 'shell-glue':{label:'Amber shell glue',tint:[.56,.285,.11],density:1.12,viscosity:5.5,rebound:.065,friction:.91,wetShear:175000,
+  waterContent:.74,boilingPoint:375.1,binder:.88,extractant:.075,heatDamage:.012,
   cohesion:{elastic:86,damping:.91,peel:1.08,rupture:4.9,creep:1.55}},
  // Retain the original material key for saved items and transect links.
  'wrack-gel':{label:'Blue spring gel',tint:[.115,.265,.37],density:1.07,viscosity:.65,rebound:.89,friction:.46,
-  waterContent:.95,boilingPoint:373.75,binder:.08,heatDamage:.087,
+  waterContent:.95,boilingPoint:373.75,binder:.08,extractant:.30,heatDamage:.087,
   cohesion:{elastic:174,damping:.28,peel:.49,rupture:2.6,creep:.025}},
  'slick-film':{label:'Green slick gel',tint:[.163,.31,.106],density:1.035,viscosity:1.7,rebound:.04,friction:.036,
-  waterContent:.90,boilingPoint:374.2,binder:.035,heatDamage:.004,
+  waterContent:.90,boilingPoint:374.2,binder:.035,extractant:.21,lubricant:.64,heatDamage:.004,
   cohesion:{elastic:57,damping:.68,peel:.36,rupture:1.04,creep:.75}}
 };
 
@@ -111,17 +112,20 @@ export function previousStranding(land,sea,x0,z0,span,random,emit){
  }
 }
 
-export const gripFactor=s=>s.film>0?.055:s.gel?(gels[s.gel].friction+.44*(s.concentration??0))/.4:1;
+export const gripFactor=s=>slipFactor(filmOn(s))*(s.gel?(gels[s.gel].friction+.44*(s.concentration??0))/.4:1);
+// A low-shear mat spreads under load while a load-bearing mat supports it.
+export function boundaryFilm(s){
+ return s.matKey&&boundaryGrip(s,gels[s.gel])<.5;
+}
 export function impactGel(s,speed){
  if(!s.gel)return;
  s.squeeze=Math.min(.38,Math.max(s.squeeze||0,speed*.095));
 }
 export function updateGel(s,dt){
- if(s.film>0)s.film=Math.max(0,s.film-dt*(1+2*s.wet));
  if(s.gel){
   const mu=gels[s.gel].viscosity;
   s.squeeze=(s.squeeze||0)*Math.exp(-dt*15/(.6+mu));
-  if(s.cooldown>0)s.cooldown-=dt;
+  if(s.cooldown)s.cooldown=0; // legacy readout of the last tick's torn area
  }
 }
 
@@ -132,60 +136,152 @@ function present(owner,local,shore){
  return local.get(owner.id)===owner;
 }
 
-// Sparse, compliant contact welds. Each couples a gel to one touched
-// body. Multiple welds let the same dab join two otherwise separate props.
+// Group facets on the same pair before solving for its velocity. A finer
+// tessellation must not apply damping, adhesion or hand limits repeatedly.
+const footprint=a=>Math.PI*a.radius*a.radius;
 export class GelLinks{
- constructor(){this.links=[];}
- touch(a,b,point,element){
-  // A torn internal seam cannot re-weld just because its ends touch.
-  if(a.matKey&&a.matKey===b.matKey)return;
-  if(a.gel==='slick-film'&&!b.g&&!b.body)b.film=7*(1-(a.concentration??0));
-  if(b.gel==='slick-film')a.film=7*(1-(b.concentration??0));
-  if(b.gel==='shell-glue'&&a.gel!=='shell-glue')[a,b]=[b,a];
-  if(a.gel!=='shell-glue'||a.cooldown>0||b.gel==='slick-film')return;
-  let count=0;
-  for(const link of this.links){
-   if(link.a===a&&link.b===b||link.b===a&&link.a===b)return;
-   if(link.a===a||link.b===a)count++;
-  }
-  if(count>=5)return;
-  // Attach to the two material points that actually met. A bond follows
-  // translation, rotation and link deformation until rupture or remeshing.
-  const p=point??center(a);
-  this.links.push({a,b,left:materialPoint(a,p),right:materialPoint(b,p,element)});
+ constructor(){
+  this.links=[];this.coated=new Set();this.patches=new Map();
+  this.out={intake:0,vapour:0,water:0,solids:0,binder:0,lubricant:0,extractant:0,energy:0};
  }
- advance(dt,local,timber){
+ index(patch){
+  let row=this.patches.get(patch.a);
+  if(!row)this.patches.set(patch.a,row=new Map());
+  row.set(patch.b,patch);
+ }
+ touch(a,b,point,element,area,normal,facet){
+  if(a.matKey&&a.matKey===b.matKey)return;
+  if(!a.gel||(gels[b.gel]?.wetShear??0)>(gels[a.gel]?.wetShear??0))[a,b]=[b,a];
+  const m=gels[a.gel];
+  if(!m)return;
+  const surface=footprint(a);
+  area=Math.min(area??surface,surface);
+  if(!(area>0))return;
+  // Distinct facets can contribute their own area. A repeated solver
+  // substep on one facet can enlarge its patch but cannot duplicate it.
+  let patch=this.patches.get(a)?.get(b);
+  if(!patch){
+   patch={a,b,requested:0,areas:new Map()};
+   this.index(patch);
+  }
+  const key=facet??element?.edge??b;
+  const before=patch.areas.get(key)??0;
+  if(area>before){
+   patch.areas.set(key,area);
+   patch.requested=Math.min(surface,patch.requested+area-before);
+  }
+  if(coat(a,m,b,patch.requested))this.coated.add(b);
+  if(patch.left||!bridgeStress(a,m,b))return;
+  const p=point??center(a);
+  const n=normal?.clone()??center(b).sub(center(a)).normalize();
+  if(!n.lengthSq())n.y=1;
+  if(a.rotation)n.applyQuaternion(a.rotation.clone().invert());
+  const rest=a.rotation&&b.rotation?a.rotation.clone().invert().multiply(b.rotation):null;
+  Object.assign(patch,{rest,left:materialPoint(a,p),right:materialPoint(b,p,element),normal:n,area});
+  this.links.push(patch);
+ }
+ advance(dt,local,timber,sea){
+  // Keep only surviving bonds between contact sweeps.
+  this.patches.clear();
+  const sim=timber?.shore?.sim,humidity=sim?.materialWorld?.air?.humidity??.45;
+  const flux=.0026*(1-unit(humidity))*(1+.14*Math.sqrt(sim?.wind?.speed??0));
+  for(const owner of this.coated){
+   if(!present(owner,local,timber?.shore)){this.coated.delete(owner);continue;}
+   let wet=unit(owner.wet??Number(!!owner.submerged));
+   if(sea&&(owner.held||owner.body||owner.g)){
+    const p=center(owner);
+    const h=owner.thickness??2*(owner.g?.r??owner.radius??Math.sqrt(filmOn(owner).area/Math.PI));
+    wet=unit(.5+(sea.height(p.x,p.z)-p.y)/Math.max(.001,h));
+   }
+   if(!weatherFilm(owner,dt,this.out,wet,flux))this.coated.delete(owner);
+  }
+  if(!this.links.length)return;
   let n=0;
+  const totals=new Map();
   for(const link of this.links){
    const {a,b,left,right}=link;
    if(!present(a,local,timber?.shore)||!present(b,local,timber?.shore)||!left.valid()||!right.valid())continue;
-   const p=left.read(),q=right.read(),gap=p.clone().sub(q);
-   p.lerp(q,.5);
-   // Implicit Kelvin-Voigt response along three orthogonal axes. Measure
-   // the trial load before applying any part of it, including for two grips.
-   const k=7400;
-   const rows=axes.map(axis=>{
-    const l=left.at(p,axis),r=right.at(p,axis);
-    const W=(a.held?0:l.inverse)+(b.held?0:r.inverse);
-    const c=1.6*Math.sqrt(k/Math.max(.2,W));
-    const j=dt*((r.speed-l.speed)*(c+dt*k)-gap.dot(axis)*k)/(1+dt*W*(c+dt*k));
-    return {l,r,j};
-   });
-   const load=Math.sqrt(rows.reduce((sum,row)=>sum+row.j**2,0));
-   if(gap.length()>.072||load>dt*gels[a.gel].strength*(1-.9*(a.heatDamage??0))){
-    a.cooldown=.24;continue;
-   }
+   totals.set(a,(totals.get(a)??0)+link.requested);
    this.links[n++]=link;
-   if(load<1e-7)continue;
-   // Limit the common impulse to the existing hand acceleration budget.
-   let scale=1;
-   for(const {l,r} of rows){
-    if(a.held&&l.inverse)scale=Math.min(scale,1.25/(load*l.inverse));
-    if(b.held&&r.inverse)scale=Math.min(scale,1.25/(load*r.inverse));
-   }
-   for(const {l,r,j} of rows)if(j){l.push(scale*j);r.push(-scale*j);}
-   if(b.g)b.sleeping=false;
   }
   this.links.length=n;
+  for(const link of this.links){
+   const {a,b,left,right}=link;
+   const p=left.read(),q=right.read();
+   link.gap=p.clone().sub(q);link.p=p.lerp(q,.5);
+   link.area=link.requested*Math.min(1,footprint(a)/totals.get(a));
+   link.shearPa=bridgeStress(a,gels[a.gel],b);
+   link.capacity=shearCapacity(link.area,link.shearPa);
+   link.axis=link.normal.clone();
+   if(a.rotation)link.axis.applyQuaternion(a.rotation);
+   link.impulse=new Vector3();link.couple=new Vector3();
+  }
+  // A chain of finite patches couples translation and rotation. Solve
+  // for the *total* impulse, updating only its increment on each sweep.
+  for(let pass=0;pass<5&&this.links.length;pass++){
+   n=0;let changed=false;
+   for(const link of this.links){
+    const prescribed=link.a.held||link.b.held||!link.rest;
+    if(pass&&prescribed){this.links[n++]=link;continue;}
+    if(solveBridge(link,dt))this.links[n++]=link;
+    else link.a.cooldown=link.area/footprint(link.a); // diagnostic of torn area only
+    if(link.changed)changed=true;
+   }
+   this.links.length=n;
+   if(!changed)break;
+  }
+  for(const link of this.links)this.index(link);
  }
+}
+
+function solveBridge(link,dt){
+ const {a,b,p,left,right,gap,area,capacity,impulse,couple}=link;
+ const k=3.7e6*area,h=dt*(.012+dt)*k;
+ const trial=impulse.clone();
+ const rows=axes.map((axis,i)=>{
+  const l=left.at(p,axis),r=right.at(p,axis);
+  const W=(a.held?0:l.inverse)+(b.held?0:r.inverse);
+  const change=(h*(r.speed-l.speed)-dt*k*gap.dot(axis)-impulse.getComponent(i))/(1+h*W);
+  trial.setComponent(i,trial.getComponent(i)+change);
+  return {l,r};
+ });
+
+ // Integrate traction over a disc with second moment A²/(4π).
+ const turns=link.rest&&!a.held&&!b.held;
+ const torque=couple.clone(),moment=area/(4*Math.PI);
+ let invA,invB;
+ if(turns){
+  invA=2.5*a.invMass/a.radius**2;invB=2.5*b.invMass/b.radius**2;
+  const rotation=b.rotation.clone().multiply(link.rest.clone().invert()).multiply(a.rotation.clone().invert());
+  const sign=2*Math.sign(rotation.w);
+  for(const name of ['x','y','z']){
+   const key='w'+name;
+   torque[name]+=(moment*(h*(b[key]-a[key])+dt*k*sign*rotation[name])-couple[name])/(1+h*moment*(invA+invB));
+  }
+ }
+ // Compare the normal and tangential loads and bending stress together.
+ const normal=trial.dot(link.axis),shear2=Math.max(0,trial.lengthSq()-normal**2);
+ const broken=!capacity||shear2+(normal/.85)**2+torque.lengthSq()/moment>(dt*capacity)**2||gap.length()*k>capacity;
+ if(broken){trial.setScalar(0);torque.setScalar(0);}
+ const load=trial.length();
+ if(load&&(a.held||b.held)){
+  let scale=1;
+  for(const {l,r} of rows){
+   if(a.held&&l.inverse)scale=Math.min(scale,1.25/(load*l.inverse));
+   if(b.held&&r.inverse)scale=Math.min(scale,1.25/(load*r.inverse));
+  }
+  trial.multiplyScalar(scale);
+ }
+ for(let i=0;i<3;i++){
+  const j=trial.getComponent(i)-impulse.getComponent(i);
+  if(j){rows[i].l.push(j);rows[i].r.push(-j);}
+ }
+ if(turns)for(const name of ['x','y','z']){
+  const t=torque[name]-couple[name];
+  a['w'+name]+=t*invA;b['w'+name]-=t*invB;
+ }
+ link.changed=impulse.distanceToSquared(trial)+couple.distanceToSquared(torque)/moment>1e-18;
+ impulse.copy(trial);couple.copy(torque);
+ if(b.g&&load)b.sleeping=false;
+ return !broken;
 }

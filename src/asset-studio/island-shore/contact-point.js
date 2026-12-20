@@ -98,5 +98,11 @@ export function materialPoint(owner,p,link){
  const local=p.clone().sub(center(owner)).applyQuaternion(frame(owner).invert());
  return {valid:()=>!owner.g?.spent&&(!owner.body||owner.body.isValid()),
   read:()=>local.clone().applyQuaternion(frame(owner)).add(center(owner)),
-  at:(p,n)=>pointEndpoint(owner,p,n,V(owner.vx,owner.vy,owner.vz).dot(n))};
+  at(p,n){
+   const speed=V(owner.vx,owner.vy,owner.vz).dot(n);
+   // Prescribed motion without a physical hand has no receiving mass.
+   // Writing a reaction into it would feed one patch's load into the next.
+   if(owner.held&&!(owner.carrier??owner).handles?.size)return {...fixed,speed};
+   return pointEndpoint(owner,p,n,speed);
+  }};
 }

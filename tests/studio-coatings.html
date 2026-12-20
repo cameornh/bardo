@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Surface coatings</title>
+<style>
+ *{box-sizing:border-box}
+ body{font:15px/1.5 system-ui,sans-serif;color:#1b2834;background:#fafbfc;max-width:880px;margin:4vh auto;padding:0 20px;font-variant-numeric:tabular-nums}
+ h1,h2{line-height:1.25;margin:0}h1{font-size:23px}h2{font-size:18px;margin-top:30px}
+ p{color:#506277;margin:8px 0 16px}
+ header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px}
+ header span{font-size:13px;color:#506277}
+ section{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px;margin:18px 0}
+ label{display:grid;grid-template-columns:1fr auto;gap:5px 10px}
+ input{width:100%;margin:0;accent-color:#195d70;grid-column:1/-1}
+ button,select{font:inherit;padding:5px 8px}
+ table{width:100%;border-collapse:collapse;font-size:14px}
+ th,td{font-weight:400;text-align:right;padding:8px;border-bottom:1px solid #d6dfe7}
+ th{color:#506277;font-size:13px}
+ :is(th,td):first-child{text-align:left;padding-left:0}
+ td:last-child{font-weight:600}
+ .scroll{overflow:auto}
+ #loads{display:grid;grid-template-columns:auto 1fr auto;gap:8px 14px;align-items:center}
+ .bar{background:#e1e9ed;height:14px}
+ .bar i{background:#246479;height:100%;display:block}
+ #cut{background:#398274}
+ @media(max-width:560px){body{margin:16px 0;padding:0 12px;font-size:14px}section{grid-template-columns:1fr}th,td{padding:6px 4px}h2{margin-top:20px}p{margin:6px 0}}
+</style>
+<header><h1>Surface coatings</h1><span>CPU · Shell Island material solver</span></header>
+<p>Compare the shear limits of a fresh gel contact and two treated fibres. Each measurement starts with fresh material.</p>
+<form>
+ <header>
+  <label>Material <select name="material"></select></label>
+  <button type="reset">Reset</button>
+ </header>
+ <section>
+  <label>Contact area <output></output><input name="area" type="range" min=".25" max="10" step=".25" value="1"></label>
+  <label>Contact facets <output></output><input name="facets" type="range" min="1" max="24" value="8"></label>
+ </section>
+ <h2>Wet contact</h2>
+ <p>Both patches cover the same area. The bars show the maximum shear force before separation.</p>
+ <div id="loads">
+  <span>Single patch</span><div class="bar"><i id="whole"></i></div><output></output>
+  <span id="count"></span><div class="bar"><i id="cut"></i></div><output></output>
+ </div>
+ <p id="slip"></p>
+ <h2>Fibre treatment</h2>
+ <p>Soak a 15 g sample for 50 s in a 350 g bath at 97 °C. Compare air drying with a freshwater rinse followed by the same drying time.</p>
+ <section>
+  <label>Water added to bath <output></output><input name="water" type="range" min="0" max="1400" step="50" value="0"></label>
+  <label>Air drying per cycle <output></output><input name="dry" type="range" min="0" max="60" value="30"></label>
+  <label>Rinse duration <output></output><input name="rinse" type="range" min="0" max="120" step="5" value="45"></label>
+ </section>
+ <div class="scroll">
+  <table>
+   <thead><tr><th>Sample</th><th>Binder (mg)</th><th>Set (mg)</th><th>Whitened</th><th>Shear (kPa)</th><th>Limit (N)</th></tr></thead>
+   <tbody></tbody>
+  </table>
+ </div>
+ <p>The limit assumes two equally coated surfaces. The deposits and rates are simulation estimates.</p>
+</form>
+<script type="module">
+import {treatment,bridge,gels} from './studio-coatings.js';
+import {gripFactor} from '../src/asset-studio/island-shore/gels.js';
+import {shearCapacity} from '../src/asset-studio/surface-film.js';
+const form=document.forms[0],get=id=>document.getElementById(id);
+for(const [id,m] of Object.entries(gels))form.elements.material.add(new Option(m.label,id));
+function value(key,unit){
+ const input=form.elements[key];
+ input.parentElement.querySelector('output').value=input.value+unit;
+ return Number(input.value);
+}
+function refresh(){
+ const id=form.elements.material.value,area=value('area',' cm²')*.0001,n=value('facets','');
+ const base=bridge(area,1,id),split=bridge(area,n,id);
+ get('count').textContent=n+(n===1?' facet':' facets');
+ for(const [key,rig] of [['whole',base],['cut',split]]){
+  const bar=get(key);
+  bar.style.width=100*rig.capacity/Math.max(1,base.capacity,split.capacity)+'%';
+  bar.parentNode.nextElementSibling.value=rig.capacity.toFixed(2)+' N';
+ }
+ const slide=bridge(area,n,id);
+ const grip=()=>Math.round(100*gripFactor(slide.b))+'%';
+ const start=grip();
+ slide.step(8);
+ get('slip').textContent='Grip on the coated piece is '+start+' of bare grip on contact and '+grip()+' after 8 s in air.';
+ const result=treatment(gels[id],value('water',' g')/1000,value('dry',' min')*60,value('rinse',' s'),area);
+ const body=document.querySelector('tbody');
+ body.replaceChildren();
+ for(const [label,f] of [['Before rinse',result.before],['After rinse',result.film]]){
+  const row=body.insertRow();
+  for(const text of [label,(f.binder*1e6).toFixed(1),(f.cured*1e6).toFixed(1),Math.round(100*(f.white??0))+'%',
+   (f.shearPa/1000).toFixed(2),shearCapacity(area,f.shearPa).toFixed(2)])row.insertCell().textContent=text;
+ }
+}
+form.oninput=refresh;
+form.onreset=()=>requestAnimationFrame(refresh);
+refresh();
+</script>
+</html>

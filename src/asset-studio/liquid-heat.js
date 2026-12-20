@@ -8,7 +8,11 @@ import {localPressure,waterSaturationK} from './boiling.js';
 import {woodFuel,finishFibres} from './island-shore/fibre-heat.js';
 import {admitStock,nearestFuel,linkStock,finishStock} from './island-shore/stock-heat.js';
 import {VesselPressure} from './vessel-pressure.js';
+import {registerGel,syncGel} from './island-shore/contact-film.js';
 import {gels} from './island-shore/gels.js';
+import {accessibility,diffuse,steep,setCoating} from './fibre-coating.js';
+import {shareTreatment} from './surface-film.js';
+export {steep,setCoating};
 
 const sphere=4*Math.PI/3;
 const unit=x=>Math.max(0,Math.min(1,x));
@@ -16,65 +20,22 @@ const center=(b,p=new Vector3())=>p.set(b.px,b.floor+b.lift+b.thickness*.5,b.pz)
 const liquid=s=>s.group?.kind===2||s.depositBed?.liquid||s.drop||s.gelBody;
 const warm=s=>s.t>325||s.burning>0||s.sparkJ>0;
 const diskArea=r=>Math.PI*r*r;
-
-// Heat opens the leaf surface. Suspended polymer deposits a finite coating
-// on exposed fibres. Drying sets that film and makes thin leaves brittle.
-// These are illustrative kinetics, not measured yields for a species.
-export function steep(fibre,bath,dt){
- if(!bath.bulkWater||!bath.melt||!fibre.wrack||bath.residue)return;
- fibre.immersed=true;
- // Capillary uptake counts against the water available for evaporation.
- const film=Math.min(bath.bulkWater*.05,Math.max(0,.21*activeMass(fibre)-fibre.water)*(-Math.expm1(-dt)));
- bath.bulkWater-=film;bath.lost+=film/bath.mass;fibre.water+=film;
- const rate=unit((bath.t-326)/45)*unit((fibre.t-312)/45);
- if(!rate)return;
- const f=fibre.treatment??={bleach:0,binder:0,flake:0,bond:0};
- f.bleach+=(1-f.bleach)*(-Math.expm1(-.065*rate*dt));
- const solid=Math.max(0,activeMass(bath)-bath.bulkWater);
- const affinity=bath.material.binder??0;
- // Pigment loss needs a near-boiling gel. Adhesion depends on the dry solids separately.
- if(affinity&&bath.t>bath.boilK-1.5)f.white=1-(1-(f.white??0))*Math.exp(-.14*rate*dt);
- const uptake=Math.min(solid*affinity,Math.max(0,.09*affinity*fibre.mass-f.binder));
- const kg=uptake*(-Math.expm1(-.12*rate*dt));
- if(kg>0){
-  bath.lost+=kg/bath.mass;
-  f.binder+=kg;
-  const mass=activeMass(fibre);
-  // Transfer the polymer at the bath temperature. Its share cannot
-  // include the latent heat of the water that remains in the vessel.
-  const coatingH=fibre.material.heatCapacity*bath.t;
-  heat(bath,kg*(bath.h-coatingH));
-  fibre.h=(mass*fibre.h+kg*coatingH)/(mass+kg);
-  Object.assign(fibre,phaseState(fibre.material,fibre.h));
-  fibre.mass+=kg;
- }
-}
-export function setCoating(s,dt){
- const f=s.treatment;
- if(!f)return;
- const wet=(s.water+s.bulkWater)/activeMass(s);
- const dry=s.immersed||s.submerged?0:unit((.20-wet)/.135);
- f.flake=f.bleach*dry;
- f.bond=unit(f.binder/(.045*s.mass))*f.flake;
- // Washing hydrates the film immediately, then leaches the soluble part.
- if(s.submerged&&f.binder){
-  const kg=f.binder*(-Math.expm1(-.04*dt));
-  f.binder-=kg;s.mass-=kg;
- }
-}
+const halfDepth=s=>s.gelBody?s.gelBody.thickness*.5:s.radius;
 
 // Use the same moving strand geometry as picking. A film has a broad
 // footprint but only wets material within a few mm of its surface.
 function touches(sim,f,bath){
- const p=bath.position,depth=bath.gelBody?bath.gelBody.thickness*.5:bath.radius;
+ const p=bath.position,depth=halfDepth(bath);
  if(!f.radius||p.distanceToSquared(f.position)>(bath.radius+f.radius)**2)return false;
  const props=sim.shore?.props;
- if(!props)return Math.abs(p.y-f.position.y)<depth+.018;
- const {key,index}=f.wrack,tile=props.tiles.get(key),g=tile?.items[index]?.anchor;
+ const owner=f.wrack??f.stock;
+ if(!props||!owner)return Math.abs(p.y-f.position.y)<depth+.018;
+ const {key,index}=owner,tile=props.tiles.get(key),g=tile?.items[index]?.anchor;
  if(!g)return false;
  const size=wrackSize(g,props.ecology),lobe={};
  if(!size)return false;
  for(const i of g.indices){
+  if(owner.band!=null&&tile.ellipsoids[i].band!==owner.band)continue;
   const e=displayedLobe(tile.ellipsoids[i],lobe,size);
   if(Math.abs(e.cy-p.y)>Math.hypot(e.ay,e.by,e.ny)+depth+.005)continue;
   if(overlapsLobe(e,p,bath.radius))return true;
@@ -140,6 +101,7 @@ export class LiquidHeat{
   s=surfaceState(m,'gel/'+b.id,center(b),diskArea(b.radius),kg);
   s.mass=kg;s.bulkWater=kg*m.waterContent;
   s.radius=b.radius;s.gelBody=b;s.originalMass=kg;
+  registerGel(b,s);
   this.sections.set(b,s);
   return this.condition(sim,s);
  }
@@ -162,14 +124,15 @@ export class LiquidHeat{
   if(!sites)return;
   const parent=sites.get('litter/'+key+'/'+g.itemIndices[0]);
   const index=child.itemIndices[0];
-  if(g.treatment){
-   child.treatment={...g.treatment,binder:g.treatment.binder*share};
-   g.treatment.binder*=1-share;
+  const film=parent?.treatment??g.treatment;
+  if(film){
+   child.treatment=shareTreatment(null,film,share);
+   shareTreatment(film,film,-share);g.treatment=film;
   }
   if(!parent)return;
   const other={...parent,key:'litter/'+key+'/'+index,wrack:parent.wrack&&{...parent.wrack,index},stock:parent.stock&&{...parent.stock,index},
    treatment:child.treatment,position:parent.position.clone(),electrode:null};
-  for(const name of ['mass','area','bulkWater','water','sparkJ']){
+  for(const name of ['mass','area','bulkWater','water','sparkJ','imbibedJ']){
    if(!parent[name])continue;
    other[name]=parent[name]*share;parent[name]*=1-share;
   }
@@ -241,20 +204,23 @@ export class LiquidHeat{
    let budget=2;
    for(const s of nodes)if(liquid(s)&&warm(s)&&!(s.nextSoak>sim.time)){
     const p=s.position;
-    for(const f of nearbyFuel(sim,p.x,p.z))if(f.wrack&&p.distanceToSquared(f.position)<(f.r+s.radius+.12)**2)world.fire.admit(f);
+    for(const f of nearbyFuel(sim,p.x,p.z))if(accessibility(f.material)&&p.distanceToSquared(f.position)<(f.r+s.radius+.12)**2)world.fire.admit(f);
     s.nextSoak=sim.time+1;
     if(!--budget)break;
    }
   }
  }
- connect(sim,nodes,byBody,link,dt){
+ connect(sim,nodes,byBody,link,dt,edges){
   this.vessels=byBody;this.wind=sim.wind;
   for(const s of this.crust)if(!s.deposit.h||s.bulkWater>1e-9)this.crust.delete(s);
   while(this.emissions.length&&this.emissions[0].time<=this.time-1)this.emissions.shift();
   const baths=nodes.filter(liquid),fibres=[];
   this.pressureSolver.connect(sim,this,baths);
   for(const s of nodes){
-   if(s.wrack){s.immersed=false;fibres.push(s);}
+   if(!liquid(s)&&(s.treatment||accessibility(s.material))){
+    s.immersed=false;
+    if((!s.record||s.mark!=null)&&s.radius&&!s.deposit&&!s.group)fibres.push(s);
+   }
    if(!liquid(s)){
     if(s.water&&warm(s))s.filmK=waterSaturationK(this.pressure(sim,s));
     continue;
@@ -292,15 +258,23 @@ export class LiquidHeat{
   }
   let sun;
   for(const s of baths){
-   if(warm(s))for(const b of baths){
+   if(warm(s)||s.solutes?.binder||s.solutes?.extractant||s.solutes?.lubricant)for(const b of baths){
     if(s===b||s.position.distanceToSquared(b.position)>(s.radius+b.radius)**2)continue;
+    if(Math.abs(s.position.y-b.position.y)>halfDepth(s)+halfDepth(b))continue;
     link(s,b,Math.min(s.area,b.area)*.3);
    }
    for(const f of fibres){
     if(!touches(sim,f,s))continue;
     link(s,f,Math.min(f.area,s.area)*.5);
-    steep(f,s,dt);
+    if(!edges)steep(f,s,dt,Math.min(f.area,s.area)*.5);
    }
+  }
+  // Use the heat graph's deduplicated contacts for native solids, beds,
+  // packets and strands alike. A bounding sphere alone cannot wet a face.
+  if(edges&&baths.length)for(const {a,b,area} of edges){
+   if(liquid(a)&&liquid(b))diffuse(a,b,area,dt);
+   else if(liquid(a))steep(b,a,dt,area);
+   else if(liquid(b))steep(a,b,dt,area);
   }
   for(const f of fibres)if(f.treatment&&!f.immersed&&!f.submerged&&sim.shore?.land?.climate){
    sun??=solarGeometry(sim.shore.land.climate,sim.materialWorld.lightning?.weather).globalWm2;
@@ -310,11 +284,17 @@ export class LiquidHeat{
  finish(sim,s,kg,dt){
   if(s.stock?.timber||s.wrack)finishFibres(sim,s);
   else if(s.stock)finishStock(sim,s,dt);
-  if(s.wrack){
-   setCoating(s,dt);
-   const {key,index}=s.wrack,g=sim.shore?.props?.tiles.get(key)?.items[index]?.anchor;
-   if(g&&s.treatment){
-    g.treatment=s.treatment;
+  if(s.treatment)setCoating(s,dt);
+  if(s.treatment&&(s.wrack||s.stock)&&s.stock?.band==null){
+   const {key,index}=s.wrack??s.stock,g=sim.shore?.props?.tiles.get(key)?.items[index]?.anchor;
+   if(g){
+    const f=g.treatment=s.treatment;
+    const added=f.binder-(f.carried??0);
+    if(added&&g.mass>0){
+     g.mass+=added;
+     for(const h of g.manual?.handles??[])h.grip.mass=Math.max(.001,h.grip.mass+added);
+     f.carried=f.binder;
+    }
     const shade=Math.round(32*(g.treatment.white??0)+20*g.treatment.bleach*(.5+.4*g.treatment.flake));
     if(g.shade!==shade){g.shade=shade;sim.shore.props.signature=undefined;}
    }
@@ -331,17 +311,17 @@ export class LiquidHeat{
   const b=s.gelBody;
   if(b){
    b.heatDamage=(b.heatDamage??0)+(1-(b.heatDamage??0))*(-Math.expm1(-s.material.heatDamage*unit((s.t-336)/40)*dt));
-   b.concentration=unit((1-activeMass(s)/s.originalMass)/s.material.waterContent);
    b.invMass=1/activeMass(s);
+   syncGel(b,s);
    if(b.carrier)b.carrier.g.mass=activeMass(s);
   }
-  if(!(s.lost>0)||(!b&&!s.drop))return;
+  if(!s.lost||(!b&&!s.drop))return;
   const left=1-s.lost;
   if(b){b.thickness*=left;b.revision++;}
   else{
    const d=s.drop,sea=sim.pondSea??sim.sea;
    if(d.poolVolume&&sea.pools){
-    const dv=d.poolVolume*s.lost;
+    const dv=d.poolVolume*Math.max(0,s.lost);
     sea.pools.transit-=dv;d.poolVolume-=dv;
     const evaporated=Math.min(dv,(s.evaporated??0)/s.material.density);
     sea.pools.evaporated+=evaporated;

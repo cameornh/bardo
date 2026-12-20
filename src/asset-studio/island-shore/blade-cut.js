@@ -78,6 +78,10 @@ export function cutBlade(sim,sweeps,record,p,reach){
    const loose=world.liquids?.target(sim,{propGroup:st.g,point:points[2]});
    if(loose){
     Object.assign(loose,fuelState(site));
+    if(loose.treatment){
+     st.g.treatment=loose.treatment;
+     loose.treatment.carried=loose.treatment.binder; // already in site.mass
+    }
     if(world.probe===site)world.probe=loose;
    }
   }

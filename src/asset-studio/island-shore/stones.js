@@ -1,3 +1,4 @@
+import {boundaryFilm} from './gels.js';
 import {faceNormal} from './water-entry.js';
 import {INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../coastal-climate.js';
 import {makeBody,SwashBodies} from './rigid-swash.js';
@@ -86,7 +87,7 @@ export class RollingStones{
    }
    s.mat.active=true;
   }
-  if(s.gel&&s.concentration)g.mass=1/s.invMass;
+  if(s.bulkWater!=null||s.film)g.mass=1/s.invMass;
   if(!s.held&&(this.motion.rocks||s.matKey)){
    const pose=st.swashHeld;
    s.px=g.x+st.dx+(pose?.dx??0);s.pz=g.z+st.dz+(pose?.dz??0);
@@ -96,7 +97,7 @@ export class RollingStones{
   }
   if(s.matKey&&!s.peeled){
    s.peeled=true;
-   if(s.gel==='slick-film'){s.peeling=true;s.peelFloor=s.floor;}
+   if(boundaryFilm(s)){s.peeling=true;s.peelFloor=s.floor;}
   }
   s.carrier=st;s.held=true;s.speed=0;this.cues=null;
   const p=st.swashHeld;

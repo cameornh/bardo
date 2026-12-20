@@ -96,11 +96,14 @@ export function finishFibres(sim,s){
 // back to the shared wind solve. Never write scars to the shared template.
 export function fuelState(s){
  const {fuel,charFuel,water,bulkWater,h,t,melt,gas,strength,finish}=s;
- return {fuel,charFuel,water,bulkWater,h,t,melt,gas,strength,finish};
+ const state={fuel,charFuel,water,bulkWater,h,t,melt,gas,strength,finish};
+ if(s.treatment||s.imbibedJ)Object.assign(state,{mass:s.mass,lost:s.lost,area:s.area,imbibedJ:s.imbibedJ,
+  treatment:s.treatment&&{...s.treatment}});
+ return state;
 }
 export function stemScars(r){
  if(!r.field)return;
- const spent=r.field.sites.filter(s=>s.material.fuelEnergy>0&&s.fuel<1);
+ const spent=r.field.sites.filter(s=>s.treatment||s.material.fuelEnergy>0&&s.fuel<1);
  if(spent.length)return new Map(spent.map(s=>[s.key,fuelState(s)]));
 }
 

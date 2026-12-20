@@ -4,6 +4,7 @@ import {Vector3,Quaternion} from 'three';
 import {orientation} from './held-pose.js';
 import {pointEndpoint} from './contact-point.js';
 import {finishOf,mixFinish,queryShape,recordImpact,worldFrame} from './mixed-contact.js';
+import {contactArea} from '../surface-film.js';
 import {gels,gripFactor} from './gels.js';
 import {impact} from './work-balance.js';
 
@@ -16,7 +17,7 @@ function patch(surface,st,s,t){
  const native=surface.native;
  center.set(s.px,s.floor+s.lift+.5*s.thickness,s.pz);
  if(!native)center.addScaledVector(delta.set(surface.sx,surface.sy,surface.sz),1-t);
- let depth=0,link,friction;
+ let depth=0,link,friction,radius=Infinity;
  function spine(origin,axis,length,r,mu,rod,i){
   if(!(r>0))return;
   const u=clamp(delta.subVectors(center,origin).dot(axis),0,length);
@@ -32,7 +33,7 @@ function patch(surface,st,s,t){
   else delta.divideScalar(d);
   const distance=gap/(d+Math.sqrt(d*d+gap*(1+delta.y**2*(ratio-1))));
   if(distance<=depth)return;
-  depth=distance;normal.copy(delta);friction=mu;
+  depth=distance;radius=r;normal.copy(delta);friction=mu;
   point.copy(origin).addScaledVector(axis,u).addScaledVector(normal,r);
   link=rod?{rod,edge:rod.edges[i],weights:[[i,1-u/length],[i+1,u/length]]}:null;
  }
@@ -47,7 +48,7 @@ function patch(surface,st,s,t){
    const n=hit.normal1;
    const radius=Math.sqrt((1-n.y*n.y)*s.radius**2+n.y*n.y*(s.thickness*.5)**2);
    const d=radius-Math.max(s.radius,.5*s.thickness)-hit.distance;
-   if(d>depth){depth=d;normal.copy(n);point.copy(hit.point1);friction=part.friction;}
+   if(d>depth){depth=d;radius=Infinity;normal.copy(n);point.copy(hit.point1);friction=part.friction;}
   }
   // Evaluate torque on today's body at the same material point.
   point.sub(b.pos).applyQuaternion(rot.copy(b.q).invert());
@@ -80,7 +81,7 @@ function patch(surface,st,s,t){
  }
  if(!depth)return;
  if(!native)center.set(s.px,s.floor+s.lift+.5*s.thickness,s.pz);
- return {depth,link,friction};
+ return {depth,link,friction,radius};
 }
 
 // Equal and opposite impulses, evaluated about both COMs. Only the
@@ -114,7 +115,7 @@ export function solveSurface(system,surface,st,s,t,dt){
    const l=a(tangent),r=b(tangent),kt=l.inverse+r.inverse;
    const mu=mixFinish(hit.friction??finishOf(shore.props,st),
     s.friction??shore.sim?.materialWorld?.palette?.get(s.stone??s.material)?.friction??.64);
-   const jt=kt>0?Math.min(mu*gripFactor(s)*j,slip/kt):0;
+   const jt=kt>0?Math.min(mu*gripFactor(s)*gripFactor(owner)*j,slip/kt):0;
    l.push(-jt);r.push(jt);
    if(book&&jt){
     impact(book,slip,jt,kt);book.impulse-=jt;
@@ -122,7 +123,7 @@ export function solveSurface(system,surface,st,s,t,dt){
    }
   }
  }
- if(s.gel)shore.stones.motion.gels.touch(s,owner,point,link);
+ if(s.gel)shore.stones.motion.gels.touch(s,owner,point,link,contactArea(s.radius,hit.depth,hit.radius),normal);
  if(!(inv>.02*(w+u)))return;
  const correction=Math.min(.12,hit.depth)/inv;
  if(w){
