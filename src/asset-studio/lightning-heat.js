@@ -1,3 +1,4 @@
+import {updateRings} from './island-shore/timber-sections.js';
 import {woodFuel,burningPatch} from './island-shore/fibre-heat.js';
 import {stockFuel} from './island-shore/stock-heat.js';
 import {Vector3} from 'three';
@@ -59,7 +60,7 @@ export function nearbyFuel(sim,x,z){
  }
  if(live){
   for(const [id,edit] of props.settledEdits.nearby(x,z,pad)){
-   if((edit.wrack||edit.fibres||edit.coral||edit.cord)&&Math.hypot(edit.x-x,edit.z-z)<=pad)tiles.add(id.split(':')[0]);
+   if((edit.wrack||edit.rings||edit.fibres||edit.coral||edit.cord)&&Math.hypot(edit.x-x,edit.z-z)<=pad)tiles.add(id.split(':')[0]);
   }
   for(const st of props.dynamicGroups.values())if((st.g.wrackSector||st.g.timber||st.g.blade||st.g.sections)&&
     Math.hypot(st.g.x+st.dx-x,st.g.z+st.dz-z)<=pad)tiles.add(st.key.split(':')[0]);
@@ -234,13 +235,14 @@ export class LightningHeat {
   return y;
  }
  update(sim,nodes,dt){
+  if(sim.shore?.props&&sim.materialWorld?.fire)updateRings(sim);
   for(const s of this.sites.values()){
    if(s.stock){
     const {key,index}=s.stock,p=sim.shore.props.tiles.get(key)?.items[index];
     if(p){
      if(s.stock.timber)burningPatch(s,sim.shore.props.tiles.get(key),p.anchor);
      else s.position.set(p.x,p.y+(p.anchor.shift??0),p.z);
-     s.offset=s.position.y-bed(sim,p.x,p.z);
+     s.offset=s.position.y-bed(sim,s.position.x,s.position.z);
     }
    }
    if(s.wrack){

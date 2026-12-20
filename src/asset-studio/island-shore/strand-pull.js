@@ -1,3 +1,4 @@
+import {divideRings} from './timber-sections.js';
 import {Vector3} from 'three';
 import {noteColony} from './reef-feeding.js';
 import {attachPoint,detachPoint,opposed,fibreToughness} from './held-pose.js';
@@ -95,6 +96,7 @@ function clip(e,lo,hi){
  const t=(lo+hi)/2,s=(hi-lo)/2;
  const c={...e,cx:e.cx+t*e.ax,cy:e.cy+t*e.ay,cz:e.cz+t*e.az,ax:e.ax*s,ay:e.ay*s,az:e.az*s};
  c.boundR=length(c,'a')+length(c,'b')+length(c,'n');
+ if(c.dryKg)c.dryKg*=s;
  if(c.deposit)c.deposit=[s*c.deposit[0],...c.deposit.slice(1)];
  return c;
 }
@@ -120,7 +122,7 @@ function partition(st,point,anchor,plane){
    const half=b.clone().multiplyScalar(-n.dot(dir)/r).addScaledVector(n,b.dot(dir)/r);
    for(const sign of [-1,1]){
     const width=.5*(1+sign*d/r),c=mid(e).addScaledVector(u,sign*(1-width));
-    sides[sign>0?1:0].push({...e,cx:c.x,cy:c.y,cz:c.z,bx:u.x*width,by:u.y*width,bz:u.z*width,nx:half.x,ny:half.y,nz:half.z});
+    sides[sign>0?1:0].push({...e,dryKg:e.dryKg&&e.dryKg*width,cx:c.x,cy:c.y,cz:c.z,bx:u.x*width,by:u.y*width,bz:u.z*width,nx:half.x,ny:half.y,nz:half.z});
    }
   }else if(Math.abs(a)>(plane ? .007 : .028)&&Math.abs(d)<(plane ? .93 : .77)*Math.abs(a)){
    sides[a>0?0:1].push(clip(e,-1,-d/a));
@@ -141,7 +143,11 @@ export function applyCut(tile,cut){
  for(const [k,part] of [g,child].entries()){
   part.indices=[];delete part.manual;delete part.load;delete part.sampleStamp;
   part.mass=mass*(k?cut.share:1-cut.share);
-  if(cut.remaining!=null){
+  if(g.rings){
+   part.dryMass=cut.sides[k].reduce((s,e)=>s+e.dryKg,0);
+   part.mass=cut.sides[k].reduce((s,e)=>s+e.dryKg*(e.left??1),0);
+   part.fuel=part.mass/part.dryMass;
+  }else if(cut.remaining!=null){
    part.fuel=cut.remaining;part.charFuel=cut.coal;part.dryMass=part.mass/cut.remaining;
   }
   if(k&&part.timber)Object.defineProperty(part,'woodSupport',{value:{g:part,tile}});
@@ -188,7 +194,8 @@ function tear(props,item,grip,c,anchor){
 function separateFibres(props,st,cut){
  const {tile,g}=st,key=st.key.split(':')[0],sim=props.view.activePhysics;
  const child=applyCut(tile,cut);
- sim.materialWorld?.liquids?.splitWrack(sim,key,g,child,cut.share);
+ if(g.rings)divideRings(sim,key,tile,[g,child]);
+ else sim.materialWorld?.liquids?.splitWrack(sim,key,g,child,cut.share);
  sim.shore?.strandBed?.remove(st.key);
  sim.shore?.timber?.logs.delete(st.key);
  let edits=props.cuts.get(key);

@@ -285,7 +285,10 @@ export class LiquidHeat{
   }
   for(const s of nodes)if(s.stock){
    const tile=sim.shore.props.tiles.get(s.stock.key);
-   if(tile)linkStock(s,tile,sim.materialWorld.lightning.sites,link);
+   if(s.stock.band!=null){
+    const other=sim.materialWorld.lightning.sites.get('wood/'+s.stock.key+'/'+s.stock.index+'/'+(s.stock.band-1));
+    if(other?.fuel&&s.fuel)link(s,other,Math.min(s.area,other.area)*.12);
+   }else if(tile)linkStock(s,tile,sim.materialWorld.lightning.sites,link);
   }
   let sun;
   for(const s of baths){

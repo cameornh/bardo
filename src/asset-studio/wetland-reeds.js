@@ -467,6 +467,7 @@ ${ecoFloraGLSL}
    #if REED_LOD < 2
     if(growthPose.y>=0.){
      int base=int(growthPose.y),row=base+int(skin.w);
+     if(leafRoot.w<0.&&texelFetch(poses,ivec2(1,row),0).w>.5){gl_Position=vec4(2.);return;}
      mat3 frame=basisAt(row);vec3 shift=texelFetch(poses,ivec2(3,row),0).xyz;
      if(skin.y>0.&&texelFetch(poses,ivec2(3,base+int(skin.z)),0).w>.5){
       int next=base+int(skin.x);
@@ -1075,6 +1076,7 @@ export class WetlandReeds{
     liveKeys.add(key);if(!prior)this.filtered.set(key,pose.slice());
     this.poses.image.data.set(pose,16*count);
     this.poses.image.data[16*count+3]=record?.scorch??0;
+    this.poses.image.data[16*count+7]=Number(!!record?.sawn);
     this.poses.image.data[16*count+15]=Number(!record?.jointBroken);
     const image=this.angles.image,offset=image.width*count;
     image.data.fill(0,offset,offset+p.marks.length);
@@ -1614,7 +1616,7 @@ export class WetlandReeds{
      nearest={point:hit.clone(),normal:hit.clone().sub(q).normalize(),distance,partId:part.id,mark,materialId:mark?.materialId??s.materialId,
       instanceId:effSite.id,reedSite:effSite,assetName:asset.name,assetId:this.placed.some(s=>s.id===effSite.id)?asset.id:undefined};
     };
-    accept(d2,s.size[0]*effSite.size+.03);
+    if(!r?.sawn)accept(d2,(r?.field?.shapes?.[0]?.radius??s.size[0])*effSite.size+.03);
     if(!includeMarks)continue;
     const sample=r?null:sim?.stand?.sample(effSite);
     const hinges=r?sim.paintedHinges.parts.get(r.key):sim?.stand?.parked.get(effSite.id)?.saved.get(part.id)?.hinges??sim?.stand?.windWorld?.paintedHinges.parts.get(sample?.site.id+':'+part.id);
@@ -1681,6 +1683,7 @@ export class WetlandReeds{
        float c=cos(site.w),s=sin(site.w);
        ${withSkin?`if(growthPose.y>=0.){
         int base=int(growthPose.y),row=base+int(skin.w);
+        if(leafRoot.w<0.&&texelFetch(poses,ivec2(1,row),0).w>.5){gl_Position=vec4(2.);return;}
         mat3 frame=basisAt(row);vec3 shift=texelFetch(poses,ivec2(3,row),0).xyz;
         if(skin.y>0.&&texelFetch(poses,ivec2(3,base+int(skin.z)),0).w>.5){
          int next=base+int(skin.x);

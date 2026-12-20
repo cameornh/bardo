@@ -7,7 +7,7 @@ function noise(i){
  let x=Math.imul(i+53,0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);
  return ((x^(x>>>16))>>>0)/4294967296;
 }
-function boxFaces(box){
+export function boxFaces(box){
  const faces=[];
  for(const axis of axes)for(const sign of [-1,1]){
   const normal=[0,0,0];normal[axis]=sign;
@@ -20,7 +20,7 @@ function boxFaces(box){
  }
  return faces;
 }
-function clip(faces,normal,offset,neighbor){
+export function clip(faces,normal,offset,neighbor){
  const next=[],rim=[];
  for(const face of faces){
   const points=[];let a=face.points.at(-1),da=normal.dot(a)-offset;
@@ -46,7 +46,7 @@ function clip(faces,normal,offset,neighbor){
  }
  return next;
 }
-function hullShape(faces,materialId){
+export function hullShape(faces,materialId){
  const points=[...new Set(faces.flatMap(f=>f.points))];
  const lower=new Vector3(Infinity,Infinity,Infinity),upper=lower.clone().negate();
  for(const p of points){lower.min(p);upper.max(p);}

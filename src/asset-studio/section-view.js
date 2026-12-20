@@ -121,24 +121,28 @@ export class SectionView{
  clearOptics(mesh){for(const child of [...mesh.children]){this.view.frozenOptics.delete(child);mesh.remove(child);}}
  update(sim){
   if(this.sim!==sim){this.clear();this.sim=sim;}
-  for(const s of sim?.structures||[]){
+  const batches=sim?.sawnParts?[...sim.structures,...sim.sawnParts]:sim?.structures;
+  for(const s of batches||[]){
    if(s.bodies.size<=1&&!s.meltRevision)continue;
    if(!s.bodies.size&&!this.meshes.has(s))continue;
    let batch=this.meshes.get(s);
    if(!batch){
     const r=s.root,root=this.view.groups.get(r.instance.id)?.children.find(o=>o.userData.partId===r.part.id);
+    if(s.sawn){batch={root,pieces:new Map()};this.meshes.set(s,batch);}
+    else{
     if(!root)continue;
     const surface=this.view.surfaces.get(r.asset.id+':'+r.part.id)??planarSurface(r.part.stamps,r.asset.spacing)??bakeFast(r.part.stamps,r.asset.spacing);
     batch={root,skin:partitionSkin(s,surface),pieces:new Map()};this.meshes.set(s,batch);
+    }
    }
-   batch.root.visible=false;
+   if(batch.root)batch.root.visible=false;
    if(batch.count!==s.bodies.size||batch.meltRevision!==s.meltRevision){
     batch.meltRevision=s.meltRevision;
     for(const [r,mesh] of batch.pieces)if(!s.bodies.has(r)){
      this.clearOptics(mesh);mesh.removeFromParent();mesh.geometry.dispose();batch.pieces.delete(r);
     }
     const changed=[...s.bodies].filter(r=>batch.pieces.get(r)?.userData.regions!==r.regions);
-    for(const [r,surface] of fragmentSurfaces(s,batch.skin,changed)){
+    for(const [r,surface] of s.sawn?changed.map(r=>[r,planeSurface(r)]):fragmentSurfaces(s,batch.skin,changed)){
      const geometry=this.view.geometry(surface,this.view.library.materials);let mesh=batch.pieces.get(r);
      if(mesh){this.clearOptics(mesh);mesh.geometry.dispose();mesh.geometry=geometry;}
      else{mesh=new Mesh(geometry,this.view.material);this.view.bindFinish(mesh,()=>r);mesh.matrixAutoUpdate=false;this.view.assetScene.add(mesh);batch.pieces.set(r,mesh);}
@@ -166,8 +170,50 @@ export class SectionView{
  }
  clear(){
   for(const {root,pieces} of this.meshes.values()){
-   root.visible=true;for(const mesh of pieces.values()){this.clearOptics(mesh);mesh.removeFromParent();mesh.geometry.dispose();}
+   if(root)root.visible=true;for(const mesh of pieces.values()){this.clearOptics(mesh);mesh.removeFromParent();mesh.geometry.dispose();}
   }
   this.meshes.clear();
  }
+}
+
+// Sample only the exposed part of each planar polygon. A scan along the
+// triangle's longest edge also handles the thin rims left by oblique cuts.
+export function planeSurface(r){
+ const shapes=r.field.shapes,triangles=[];
+ let area=0;
+ for(const shape of shapes)for(const face of shape.faces){
+  const {points,normal}=face;
+  for(let i=2;i<points.length;i++){
+   const a=points[0],b=points[i-1],c=points[i];
+   const cross=new Vector3().subVectors(b,a).cross(new Vector3().subVectors(c,a));
+   const size=cross.length();
+   if(size<1e-12)continue;
+   area+=size/2;
+   const [u,v,w]=[[a,b,c],[b,c,a],[c,a,b]].sort(([a,b],[c,d])=>c.distanceToSquared(d)-a.distanceToSquared(b))[0];
+   triangles.push({shape,normal,u,v,w,size});
+  }
+ }
+ const spacing=Math.max(.0008,Math.sqrt(area/9500),Math.min(r.asset.spacing??.025,Math.sqrt(area)/30));
+ const out=emptySurface(spacing);out.seamPlanes=[];
+ const p=new Vector3(),q=new Vector3();
+ for(const {shape,normal,u,v,w,size} of triangles){
+  const length=u.distanceTo(v),rows=Math.ceil(size/length/spacing);
+  for(let i=0;i<rows;i++){
+   const t=(i+.36)/rows,count=Math.ceil(length*(1-t)/spacing);
+   for(let j=0;j<count;j++){
+    p.copy(u).lerp(v,(j+.5)/count).lerp(w,t);
+    q.copy(p).addScaledVector(normal,1e-6);
+    if(shapes.some(s=>s!==shape&&s.faces.every(f=>f.normal.dot(q)<=f.normal.dot(f.points[0]))))continue;
+    out.positions.push(...p.toArray());out.normals.push(...normal.toArray());out.materials.push(shape.materialId);
+    out.supportMin.push(-Infinity,-Infinity,-Infinity);out.supportMax.push(Infinity,Infinity,Infinity);
+    let closest=null,dist=Infinity;
+    for(const f of shape.faces)if(f.neighbor==='slice'&&f.normal!==normal){
+     const d=f.normal.dot(f.points[0]),gap=d-f.normal.dot(p);
+     if(gap<dist){dist=gap;closest=[...f.normal.toArray(),d];}
+    }
+    out.seamPlanes.push(...(closest??[0,0,0,0]));
+   }
+  }
+ }
+ return out;
 }

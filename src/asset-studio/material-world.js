@@ -1,3 +1,4 @@
+import {checkTimber} from './island-shore/timber-load.js';
 import {burnStem} from './island-shore/fibre-heat.js';
 import {hideBlade} from './island-shore/blade-cut.js';
 import {Box3,Vector3} from 'three';
@@ -450,6 +451,7 @@ export class MaterialWorld {
    }
   }
   this.fire?.transfer(sim,nodes,INTERVAL);
+  checkTimber(sim);
   this.air.advance(INTERVAL,sim.wind);
   let changedBodies=false;
   for(const r of bodies){

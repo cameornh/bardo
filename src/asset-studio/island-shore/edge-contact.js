@@ -5,6 +5,8 @@ import {REED_TILE} from '../wetland.js';
 import {severBonds} from '../fracture.js';
 import {mineralEdges,sweepEdges,contactStroke,scoreCut} from './cutting.js';
 import {sliceFibres} from './strand-pull.js';
+import {cutSheet} from './sheet-cut.js';
+import {cutSolid} from './solid-cut.js';
 import {cutBlade} from './blade-cut.js';
 import {drawCord} from './stock-contact.js';
 import {splitStock} from './stock-heat.js';
@@ -36,7 +38,7 @@ export function strikeProp(shore,sweeps,key,tile,g){
   const k=g.sections?.find(k=>k.id===e.section);
   const scale=g.cord ? .69 : 1;
   const result=hitSpan(sweeps,endpoint(p,d,-scale),endpoint(p,d,scale),r,e,material,
-   1-.85*(k?.charFuel??g.charFuel??0)/Math.max(.001,k?.fuel??g.fuel??1));
+   1-.85*(e.coal??k?.charFuel??g.charFuel??0)/Math.max(.001,e.left??k?.fuel??g.fuel??1));
   if(!result)continue;
   const {hit,grain}=result,st=props._activateGroup(key,tile,g);
   if(g.cord){
@@ -56,6 +58,11 @@ export function strikeProp(shore,sweeps,key,tile,g){
   // across the shank at the point of contact.
   const rip=Math.abs(grain.dot(hit.stroke.clone().normalize()))>.76;
   const dir=rip?hit.sweep.e.normal.clone().projectOnPlane(grain).normalize():grain;
+  if(!rip){
+   const edge=hit.sweep.e;
+   const plane=edge.b.clone().sub(edge.a).cross(hit.stroke).normalize();
+   if(Math.abs(plane.dot(grain))>.38)dir.copy(plane);
+  }
   if(dir.lengthSq()<.9)continue;
   if(wash||g.shift)st.swashHeld={dx:wash?.dx??0,dy:(wash?.dy??0)+(g.shift??0),dz:wash?.dz??0};
   if(sliceFibres(props,st,hit.q,dir,rip))return true;
@@ -87,6 +94,15 @@ export function cutRigid(sim,sweeps,p,reach){
  for(const r of sim.stand?.records.values()??[]){
   if(vec().copy(r.body.translation()).distanceToSquared(p)>(reach+(r.probeRadius??5)+2)**2)continue;
   if(cutBlade(sim,sweeps,r,p,reach))return true;
+ }
+ if(sim.shore){
+  for(const r of sim.bodies.values()){
+   if(!r.cutFactory||!r.field?.shapes)continue;
+   const center=r.probeCenter.clone().applyQuaternion(r.body.rotation()).add(r.body.translation());
+   if(center.distanceToSquared(p)>(reach+r.probeRadius)**2)continue;
+   if(cutSolid(sim,r,sweeps))return true;
+  }
+  return false;
  }
  for(const links of [sim.joints,sim.internalLinks])for(const l of links??[]){
   const r=l.child;
@@ -136,6 +152,7 @@ export function cutFlexible(sim,sweeps){
   }
  }
  for(const body of sim.fabrics?.objects.keys()??[]){
+  if(body.cutMesh){cutSheet(sim.fabrics,body,sweeps);continue;}
   const point=i=>vec().fromArray(body.positions,3*i);
   const radius=body.fibreRadius??.0015;
   for(const link of body.links){

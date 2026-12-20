@@ -15,9 +15,9 @@ const guilds={wetland:'Marsh & swale',foredune:'Foredune',woodland:'Woodland',sc
 for(const s of COASTAL_SPECIES){
  add('Beach','Plants & algae',guilds[s.guild],s.id,s.name,s.scientificName,
   s.id==='prickly-pear'?'Low chains of flattened pads bear tiny bristle clusters on both faces. Yellow flowers along the rim give way to red fruit.':
-  s.id==='coastal-reed'?'This wetland reed has flexible leaf blades. A sharp stone can strip a blade from its sheath or sever the supporting stem.':
-  s.id==='sand-pine'?'The trunk supports a branching crown. Repeated cuts into one section weaken its support, especially where fire has charred the wood.':
-  s.id==='sea-oats'?'Cut blades fall as loose plant litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
+  s.id==='coastal-reed'?'This wetland reed has flexible leaf blades. A sharp stone can separate a leaf from its sheath or cut through the stalk between joints. The rooted section stays behind.':
+  s.id==='sand-pine'?'The trunk supports a branching crown. Repeated strokes at the same height can fell the tree, leaving a sloping stump that follows the cut.':
+  s.id==='sea-oats'?'A cut across a stalk leaves its base rooted. Detached blades fall as loose plant litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
 }
 for(const s of marshPlants)add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
 const habitats={

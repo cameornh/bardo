@@ -101,6 +101,8 @@ function contact(a,b,p,n,gap,mu){
  const w=mobility(a,p,n)+mobility(b,p,n);
  if(!w)return;
  const load=-gap/w;
+ if(a?.st?.g.rings&&n.y>.45&&a.st.bearings.length<32)a.st.bearings.push(p.clone());
+ if(b?.st?.g.rings&&n.y<-.45&&b.st.bearings.length<32)b.st.bearings.push(p.clone());
  impulse.copy(n).multiplyScalar(load);
  motion(a,p,tangent);tangent.sub(motion(b,p,tmp));
  tangent.addScaledVector(n,-n.dot(tangent));
@@ -333,6 +335,7 @@ export function solveStock(props,dt,land,sand){
   if(movingWood.some(o=>p.distanceTo(pivot(o))<=st.g.r+o.g.r+.04))active.add(st);
  }
  for(const st of props.dynamicGroups.values())if(stock(st.g)&&(!st.sleeping||st.held))active.add(st);
+ for(const st of movingWood)if(st.g.rings)active.add(st);
  if(!active.size||!(dt>0)){
   for(const st of movingWood)st.bodyState=null;
   return false;
@@ -345,7 +348,7 @@ export function solveStock(props,dt,land,sand){
  for(const st of active){
   const p=pivot(st);
   for(const {key,tile,g} of nearby){
-   if(active.has(g.manual)||g.timber&&!st.g.cord||st.wood&&!g.cord)continue;
+   if(active.has(g.manual)||!st.g.rings&&(g.timber&&!st.g.cord||st.wood&&!g.cord))continue;
    if(Math.hypot(p.x-g.x-(g.manual?.dx??0),p.z-g.z-(g.manual?.dz??0))>g.r+st.g.r)continue;
    active.add(props._activateGroup(key,tile,g));
   }
@@ -380,6 +383,9 @@ export function solveStock(props,dt,land,sand){
   }
   const radius=(st.g.shaft?.r??0)*(st.tile.ellipsoids[st.g.indices[0]].remaining??1);
   if(st.wood)st.stockStep=true;
+  const shore=props.view.activePhysics?.shore;
+  if(shore&&st.g.rings&&st.g.fuel<1)(shore.hotTimber??=new Set()).add(st);
+  if(st.g.rings)st.bearings=[];
   if(!st.bodyState||st.bodyState.radius!==radius||Math.abs(st.bodyState.mass-st.g.mass)>.015*st.bodyState.mass){
    const old=st.bodyState;
    st.bodyState=makeBody(st);

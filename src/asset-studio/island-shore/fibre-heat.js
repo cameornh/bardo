@@ -1,11 +1,15 @@
 import {Vector3} from 'three';
 
-// One moving fuel inventory per loose piece. Thin strokes expose more
+import {sectionLog,nearestRing,finishRing} from './timber-sections.js';
+
+// Subdivide substantial timber on first heating. Thin strokes expose more
 // surface per kg than a thick trunk. Keep the unburnt reference mass.
 export function woodFuel(sim,key,tile,g,hit){
  const index=g.itemIndices[0],p=tile.items[index],material=sim.materialWorld.palette.get(p.materialId);
  if(!material?.fuelEnergy||g.spent)return;
  const position=new Vector3(p.x,p.y,p.z);
+ if(g.timber)sectionLog(tile,g,sim.shore.props,key);
+ if(g.rings)return nearestRing(sim,key,tile,g,hit??position);
  let area=0,nearest=Infinity,seed=0,u=0;
  for(const i of g.indices){
   const e=tile.ellipsoids[i];
@@ -23,11 +27,11 @@ export function woodFuel(sim,key,tile,g,hit){
   stock:{timber:true,key,index,seed,u,mass,area,fuel:g.fuel??1,charFuel:g.charFuel??0}};
 }
 
-// A heated patch advances as fuel is consumed. Its centre follows a
-// material coordinate, including after a lift or turn. The thermal
-// inventory is shared by the piece, so overlapping fires can't double it.
+// Short twigs and blades fit within one thermal sample. The burning
+// patch follows the material as the piece moves.
 export function burningPatch(s,tile,g){
  const w=s.stock;
+ if(w.band!=null)return;
  if(!g.indices.includes(w.seed)){w.seed=g.indices[0];w.u=0;}
  const a=tile.ellipsoids[w.seed],p=s.position;
  p.set(a.cx+w.u*a.ax,a.cy+w.u*a.ay+(g.shift??0),a.cz+w.u*a.az);
@@ -75,6 +79,7 @@ export function finishFibres(sim,s){
  const state=s.wrack??s.stock,{key,index}=state;
  const props=sim.shore?.props,tile=props?.tiles.get(key),g=tile?.items[index]?.anchor;
  if(!g||s.fuel>=1)return;
+ if(state.band!=null)return finishRing(sim,s,tile,g);
  if(!g.manual)props._activateGroup(key,tile,g).sleeping=true;
  if(!charFibres(tile,g,s.fuel,s.charFuel??0))return;
  for(const h of g.manual.handles??[])h.grip.mass=Math.max(.001,h.grip.mass-(state.lastMass??g.dryMass)+g.mass);

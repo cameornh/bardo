@@ -13,6 +13,7 @@ import {LiquidHeat} from '../src/asset-studio/liquid-heat.js';
 import {FireDynamics} from '../src/asset-studio/fire-dynamics.js';
 import {LightningHeat} from '../src/asset-studio/lightning-heat.js';
 import {sourcePoint} from '../src/asset-studio/combustion-plume.js';
+import {solveStock} from '../src/asset-studio/island-shore/stock-contact.js';
 import {applyCut,sliceFibres} from '../src/asset-studio/island-shore/strand-pull.js';
 import {RodWorld} from '../src/xpbd-rod.js';
 import {createFabricBody} from '../src/fabric-mesh.js';
@@ -99,14 +100,16 @@ test('a charred log thins, splits lengthwise and carries its fuel and water to b
  const site=world.target(sim,{point:V(4,.01,4),propGroup:wood});
  assert.ok(world.apply(site,'bulkHeat',1.8));
  for(let i=0;i<68;i++){sim.time+=.125;world.step(sim,.125);}
- assert.ok(wood.mass<.08&&row.bz<.01&&row.char>0);
+ const hot=tile.ellipsoids.find(e=>e.band===site.stock.band);
+ assert.ok(wood.mass<.08&&hot.bz<.01&&hot.char>0);
+ assert.ok(tile.ellipsoids.some(e=>e.bz>hot.bz));
  assert.ok(sourcePoint(site,()=>.34,sim,3).every(Number.isFinite));
- const kg=wood.mass,water=site.water;
+ const kg=wood.mass,water=[...world.lightning.sites.values()].reduce((sum,s)=>sum+s.water,0);
  assert.ok(sliceFibres(props,wood.manual,V(4,.01,4),V(0,0,1),true));
- assert.ok(tile.ellipsoids.every(e=>e.ax===.23&&Math.abs(e.bz)<.009));
+ assert.ok(tile.ellipsoids.every(e=>e.ax<=.23&&Math.abs(e.bz)<.009));
  assert.ok(Math.abs(tile.groups.reduce((a,g)=>a+g.mass,0)-kg)<1e-8);
  const fuel=[...world.lightning.sites.values()];
- assert.equal(fuel.length,2);
+ assert.equal(fuel.length,6);
  assert.ok(Math.abs(fuel.reduce((a,s)=>a+s.water,0)-water)<1e-9);
  assert.ok(Math.abs(fuel.reduce((a,s)=>a+s.fuel*s.mass,0)-kg)<1e-8);
 });
@@ -186,4 +189,42 @@ test('repeated edge strokes at the same section fell a coastal sand pine',async(
   for(let i=0;i<4;i++)sim.step();
   assert.ok(trunk.jointBroken);
  }finally{sim.dispose();}
+});
+
+test('a fire beneath a span weakens the middle under gravity before consuming the ends',()=>{
+ for(const supported of [true,false]){
+   const {tile,sim,props,wood,row,world}=scene();
+   Object.assign(wood,{mass:4.2,r:1.1});
+   Object.assign(row,{cy:.22,ax:1,bz:.034,ny:.034});
+   sim.matter.groundHeight=(_,x)=>(supported||Math.abs(x-4)>.88) ? .186 : 0;
+   const s=world.target(sim,{point:V(4,.22,4),propGroup:wood});
+   sim.groundMaterial=world.palette.get('sand');
+   sim.R={Ray:class{}};sim.world.castRay=()=>null;
+   const kindling=world.fire.admit({key:'kindling',position:V(4,.015,4),r:.155,
+    offset:.015,material:world.palette.get('driftwood')});
+   kindling.water=0;world.apply(kindling,'heat',5);
+   const land={height:x=>sim.matter.groundHeight(null,x)};
+   for(let i=0;i<1600&&tile.groups.length===1;i++){
+    sim.time+=.125;world.step(sim,.125);
+    for(let j=0;j<15;j++)solveStock(props,1/120,land);
+   }
+   assert.ok(s.fuel<.9&&s.fuel>0);
+   assert.equal(tile.groups.length,supported?1:2);
+   const ends=tile.ellipsoids.filter(e=>Math.abs(e.cx-4)>.85);
+   assert.ok(ends.length>=2&&ends.every(e=>(e.left??1)>.99));
+   assert.ok(tile.groups.every(g=>g.mass>1.9));
+   if(!supported){
+    for(let i=0;i<240;i++)solveStock(props,1/120,land);
+    const [a,b]=tile.groups.map(g=>g.manual);
+    assert.ok(a.roll*b.roll<0&&a.dy<-.06&&b.dy<-.06);
+   }
+ }
+});
+
+test('work dulls the contacting ridge without dulling other ridges on the stone',()=>{
+ const rock=strike()[1],edges=()=>mineralEdges(rock,new Quaternion(),V(),'pebble-quartz');
+ const before=edges(),index=before.findIndex(e=>e.sharp>.01),e=before[index];
+ assert.ok(index>=0);
+ scoreCut({stroke:V(0,-1,0),sweep:{e,work:4}}, {},V(1,0,0),.1,{cutEnergy:2500});
+ edges().forEach((edge,i)=>assert.ok(i===index?edge.sharp<e.sharp:edge.sharp===before[i].sharp));
 });

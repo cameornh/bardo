@@ -207,8 +207,8 @@ export class ReedStand{
   const sim=this.sim,known=this.active.get(site.id);
   if(known){known.last=sim.time;return known;}
   const asset=this.assets[site.variant];if(!instancedReed(asset))return;
-  if(this.active.size>=MAX_ACTIVE_CROWNS){
-   const candidates=[...this.active.values()].filter(s=>!s.fieldActive&&s.records.every(r=>
+  if(this.active.size>=MAX_ACTIVE_CROWNS&&[...this.active.values()].filter(s=>!s.records.some(r=>r.sawn)).length>=MAX_ACTIVE_CROWNS){
+   const candidates=[...this.active.values()].filter(s=>!s.fieldActive&&!s.records.some(r=>r.sawn)&&s.records.every(r=>
     (!sim.shore||(!sim.sphereGrip?.items.some(i=>i.record===r)&&!sim.beachHands?.parked.sphereGrip?.items.some(i=>i.record===r)))&&r.key!==sim.drag?.key&&!sim.pulses.some(f=>f.key===r.key)&&!sim.paintedHinges.parts.get(r.key)?.some(h=>h.cursorForce)));
    const stale=candidates.filter(s=>direct||sim.time-s.last>2).sort((a,b)=>a.last-b.last)[0];
    if(!stale)return;
@@ -248,6 +248,7 @@ export class ReedStand{
   this.parked.delete(site.id);this.active.set(site.id,state);return state;
  }
  release(state){
+  if(state.records.some(r=>r.sawn))return;
   const sim=this.sim;
   const saved=new Map(),byId=new Map(state.records.map(r=>[r.part.id,r]));
   for(const r of state.records){

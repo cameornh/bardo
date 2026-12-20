@@ -6,7 +6,7 @@ const inventory=[
   "id": "coastal-reed",
   "name": "Coastal wetland reed",
   "latin": "Phragmites / Cladium",
-  "note": "This wetland reed has flexible leaf blades. A sharp stone can strip a blade from its sheath or sever the supporting stem."
+  "note": "This wetland reed has flexible leaf blades. A sharp stone can separate a leaf from its sheath or cut through the stalk between joints. The rooted section stays behind."
  },
  {
   "status": "Beach",
@@ -15,7 +15,7 @@ const inventory=[
   "id": "sea-oats",
   "name": "Sea oats",
   "latin": "Uniola paniculata",
-  "note": "Cut blades fall as loose plant litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores."
+  "note": "A cut across a stalk leaves its base rooted. Detached blades fall as loose plant litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores."
  },
  {
   "status": "Beach",
@@ -114,7 +114,7 @@ const inventory=[
   "id": "sand-pine",
   "name": "Coastal sand pine",
   "latin": "Pinus clausa",
-  "note": "The trunk supports a branching crown. Repeated cuts into one section weaken its support, especially where fire has charred the wood."
+  "note": "The trunk supports a branching crown. Repeated strokes at the same height can fell the tree, leaving a sloping stump that follows the cut."
  },
  {
   "status": "Beach",

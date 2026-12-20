@@ -32,7 +32,12 @@ function attach(view,sim){
     const b=study.body;
     for(const p of [b.rest,b.positions,b.previous])for(let i=0;i<p.length;i+=3){p[i]+=x;p[i+1]+=y;p[i+2]+=z;}
     const floor=(px,pz)=>sim.sandTerrain.height(px,pz);
-    sim.addFabric(b,study.descriptor.triangles,{begin:dt=>{
+    sim.addFabric(b,study.descriptor.triangles,{
+     material:study.kind==='slime'?undefined:study.descriptor.material,
+     onCut:triangles=>{
+      study.descriptor.triangles=triangles;
+      display.shadow.dispose();display.shadow=materialShadow(study);view.deformableCasters=display.shadow.scene;
+     },begin:dt=>{
       study.time=sim.time;study.updateFold(dt,sim.time,x);b.begin(dt,{gravity:-sim.world.gravity.y,damping:study.squeeze?28:study.crumpled?9:.5});
     },finish:dt=>{if(study.crumpled)b.collide(null,dt,sim.fabrics.contacts.skin,[],floor);b.finish(dt);}});
   }

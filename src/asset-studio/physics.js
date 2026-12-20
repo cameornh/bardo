@@ -62,8 +62,11 @@ export class StudioPhysics {
  removeRod(rod){return this.paintedHinges.rodWorld?.rods.delete(rod)??false;}
  addFabric(source,triangles=source.triangles,options={}) {
   const body=source instanceof Deformable ? source : createFabricBody(source);
-  if(this.shore&&source.material){
-   body.cutMaterial=source.material;body.fibreRadius=source.material.thickness ? .5*source.material.thickness : undefined;
+  const material=source.material??options.material;
+  if(this.shore&&material){
+   body.cutMaterial=material;body.fibreRadius=material.thickness ? .5*material.thickness : undefined;
+   if(triangles?.length&&material.density&&material.volumeCompliance===undefined&&!options.faceEnabled)
+    body.cutMesh={triangles:Array.from(triangles),onCut:options.onCut};
   }
   const world=this.fabrics??new FabricContactWorld();
   const floorHeight=this.sandTerrain ? (x,z)=>this.sandTerrain.height(x,z) : null;
@@ -206,9 +209,19 @@ export class StudioPhysics {
      if(reed)this.reedContacts.owners.set(body.handle,i.id);
      if(this.materialWorld)this.materialWorld.bind(record,shapes);
      else record.field={scale:1};
+     record.cutFactory=makeBody;record.cutAnchor=anchor;
      record.nextProbe=(this.bodies.size%7)*.024;this.bodies.set(recordKey,record);return record;
     };
-    const record=makeBody(proxy.shapes,recordKey,p.physics?.fixed,p.stamps);
+    // Instanced stems use a support envelope wider than the visible cane.
+    // In the live beach match its mean bark radius (see crownGeometry).
+    // Carry over the wind solver's integrated mass through the hand-off.
+    let densityScale=1;
+    if(this.shore&&reed&&proxy.shapes.length===1&&proxy.shapes[0].type==='capsule'){
+     const s=proxy.shapes[0],radius=s.radius*(mat.density>=620?.615:.505);
+     densityScale=(s.radius/radius)**2*(s.halfHeight+2*s.radius/3)/(s.halfHeight+2*radius/3);
+     proxy.shapes[0]={...s,radius};
+    }
+    const record=makeBody(proxy.shapes,recordKey,p.physics?.fixed,p.stamps,densityScale);
     if(!reed)attachStructure(this,record,proxy.shapes,materials,anchor,section,makeBody);
     this.paintedHinges.attach(record,materials);
     this.materialWorld?.attachMarks(record,this.paintedHinges.parts.get(record.key));

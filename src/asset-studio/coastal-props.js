@@ -1,3 +1,4 @@
+import {applyRings,savedRings,sectionLog,timberSkin} from './island-shore/timber-sections.js';
 import {appendBlade} from './island-shore/blade-cut.js';
 import {coralRandom,noteColony} from './island-shore/reef-feeding.js';
 import {wear,splitStock} from './island-shore/stock-heat.js';
@@ -2528,7 +2529,8 @@ export class CoastalPropsView {
     if(!g.fixed)for(const i of g.indices)if(!tile.ellipsoids[i].polyp)tile.ellipsoids[i].benthic=null;
    }
    g.manual=st;
-   if(settled.fibres)charFibres(tile,g,...settled.fibres);
+   if(settled.rings)applyRings(tile,g,settled.rings);
+   else if(settled.fibres)charFibres(tile,g,...settled.fibres);
    if(settled.fuel)for(const k of g.sections??[])if(settled.fuel[k.id])wear(tile,g,k,...settled.fuel[k.id]);
    if(g.cord&&settled.severed){
     g.cord.cuts=settled.severed.slice();
@@ -2642,7 +2644,8 @@ export class CoastalPropsView {
    const [x,z]=key.split(',').map(Number);
    tile = coastalPropsForTile(land, x, z,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore,this.view?.sketchWildlife);
    for(const cut of this.cuts.get(key)??[]){
-    if(cut.blade)appendBlade(tile,cut.blade);
+    if(cut.sectionLog!=null)sectionLog(tile,tile.groups[cut.sectionLog]);
+    else if(cut.blade)appendBlade(tile,cut.blade);
     else if(cut.shell)appendShell(tile,land.depositionHabitat??land,cut.shell,appendProp);
     else if(cut.stockCut||cut.burnThrough)splitStock(tile,cut.stockCut??cut.burnThrough);
     else if(cut.jelly)appendGelDeposit(tile,land.depositionHabitat??land,cut.jelly);
@@ -2856,7 +2859,7 @@ export class CoastalPropsView {
   this.settledEdits.set(st.key,{dx:st.dx,dy:st.dy,dz:st.dz,pitch:st.pitch,roll:st.roll,yaw:st.yaw,
    onSand:st.onSand,embedded:st.embedded,depositOrigin:st.depositOrigin,depositAtRelease:st.depositAtRelease,parcel:st.parcel,
    ...(st.g.sections?{fuel:Object.fromEntries(st.g.sections.map(k=>[k.id,[k.fuel??1,k.charFuel??0]]))}:{}),
-   ...(st.g.dryMass!=null?{fibres:[st.g.fuel,st.g.charFuel]}:{}),
+   ...(st.g.rings?{rings:savedRings(st.tile,st.g)}:st.g.dryMass!=null?{fibres:[st.g.fuel,st.g.charFuel]}:{}),
    ...(st.line?{cord:st.line.rod.p.map(p=>p.toArray()),severed:st.g.cord.cuts?.slice()}:{}),
    ...(st.g.coral?{coral:true,attached:st.g.coral.attached,shed:st.g.coral.shed,loss:st.g.coral.loss}:{}),
    wrack:!!st.g.wrackSector,x:st.g.x+st.dx,z:st.g.z+st.dz});
@@ -3351,6 +3354,7 @@ export class CoastalPropsView {
      }
     }
     else if (e.maxRange < 0) softRows.push(e);
+    else if(e.axialShare)rows.push(timberSkin(e,range));
     else rows.push(range!==e.maxRange?{...e,maxRange:range}:e);
    }
    for (const it of tile.items) {

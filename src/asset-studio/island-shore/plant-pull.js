@@ -11,7 +11,7 @@ export function plantPulls(sim,grip,dt){
  loads.clear();
  const joints=grip.plantJoints??=new Map();
  joints.clear();
- for(const l of sim.joints)if(sim.stand.records.has(l.child.key))joints.set(l.child,l);
+ for(const l of sim.joints)if((sim.stand.records.has(l.child.key)||l.child.sawn&&l.child.isPlant))joints.set(l.child,l);
  for(const item of grip.items){
   const {record,body}=item;
   if(!joints.has(record)||!body.isValid())continue;
@@ -29,7 +29,7 @@ export function plantPulls(sim,grip,dt){
    const lever=arm.cross(direction).length();
    // Circular section modulus pi*r^3/4. Limit the hand-induced bending
    // moment separately from the authored axial and passive wind limits.
-   const radius=r.part.stamps[0].size[0]*r.scale.x;
+   const radius=(r.field?.shapes?.[0]?.radius??r.part.stamps[0].size[0])*r.scale.x;
    const capacity=(l.j.breakForce??50000)*l.support;
    const moment=Math.max(.4,Math.PI/4*radius**3*5e6)*l.support;
    const effort=Math.hypot(tension/capacity,tension*lever/moment);

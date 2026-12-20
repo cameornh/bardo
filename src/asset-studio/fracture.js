@@ -286,31 +286,46 @@ function worldInertia(body){
  const m=body.effectiveAngularInertia();
  return new Matrix3().set(m.m11,m.m12,m.m13,m.m21,m.m22,m.m23,m.m31,m.m32,m.m33);
 }
-function separate(sim,r,groups){
- const s=r.structure,old=r.body,rot=new Quaternion().copy(old.rotation()),origin=vec(old.translation()),spin=vec(old.angvel()),v=vec(old.linvel());
+// Share body replacement, thermodynamics and momentum transfer between
+// bond fracture and a cut through the interior of a collider.
+export function separatePlane(sim,r,geometry,sideOf){
+ const batch=r.sawn??{sawn:true,root:r,bodies:new Set(),makeBody:r.cutFactory,serial:0};
+ (sim.sawnParts??=new Set()).add(batch);
+ if(r.structure){
+  const s=r.structure;
+  s.bodies.delete(r);s.meltRevision=(s.meltRevision??0)+1;
+  for(const i of r.regions)s.owners[i]=null;
+ }
+ return separate(sim,r,geometry,{geometry,sideOf,batch});
+}
+
+function separate(sim,r,groups,cut){
+ const s=cut?.batch??r.structure,old=r.body,rot=new Quaternion().copy(old.rotation()),origin=vec(old.translation()),spin=vec(old.angvel()),v=vec(old.linvel());
  const previousRegions=r.regions,previousField=r.field;
- fractureCells(s.grid);
- const held=regionAt(r,s.anchor);
- groups.sort((a,b)=>Number(b.includes(held))-Number(a.includes(held))||b.length-a.length);
+ if(!cut){
+  fractureCells(s.grid);
+  const held=regionAt(r,s.anchor);
+  groups.sort((a,b)=>Number(b.includes(held))-Number(a.includes(held))||b.length-a.length);
+ }
  const originalColliders=old.numColliders(),records=[];
  const jointLinks=[...sim.joints,...sim.internalLinks].filter(l=>l.parent===r||l.child===r);
  // Capture all incident attachments before replacing the old collider/body.
  for(const l of jointLinks)sim.world.removeImpulseJoint(l.joint,true);
- const mass=old.isDynamic()?old.mass():r.regions.reduce((sum,i)=>sum+s.grid.nodes[i].mass,0)*(r.massScale??1);
- const geometry=groups.map(ids=>cellShapes(s.grid,ids));
+ const mass=old.isDynamic()?old.mass():cut?null:r.regions.reduce((sum,i)=>sum+s.grid.nodes[i].mass,0)*(r.massScale??1);
+ const geometry=cut?.geometry??groups.map(ids=>cellShapes(s.grid,ids));
  const scaledVolume=r.scale.x*r.scale.y*r.scale.z;
  const pieceMass=geometry.map(shapes=>shapes.reduce((sum,p)=>{
   const volume=p.volume??8*p.half[0]*p.half[1]*p.half[2];
   return sum+volume*scaledVolume*sim.materialWorld.palette.get(p.materialId).density;
  },0));
- const densityScale=mass/pieceMass.reduce((a,b)=>a+b,0);
+ const densityScale=mass==null?1:mass/pieceMass.reduce((a,b)=>a+b,0);
  for(const [j,ids] of groups.entries()){
   const shapes=geometry[j];
-  const key=j?r.key.split('#fragment')[0]+'#fragment'+(++s.serial):r.key;
+  const key=j&&cut?s.root.key+'#plane'+(++s.serial):j?r.key.split('#fragment')[0]+'#fragment'+(++s.serial):r.key;
   // Create colliders at the current pose so CCD starts at the fracture site.
   const fresh=s.makeBody(shapes,key,!j&&old.isFixed(),r.part.stamps,densityScale,origin,rot);
   fresh.matrix.compose(origin,rot,fresh.scale);
-  fresh.massScale=pieceMass[j]*densityScale/ids.reduce((sum,i)=>sum+s.grid.nodes[i].mass,0);
+  if(!cut)fresh.massScale=pieceMass[j]*densityScale/ids.reduce((sum,i)=>sum+s.grid.nodes[i].mass,0);
   let rec=fresh;
   if(!j){
    if(r.obstacle)sim.parcelObstacles.splice(sim.parcelObstacles.indexOf(r.obstacle),1);
@@ -323,9 +338,15 @@ function separate(sim,r,groups){
     o.local.expandByPoint(p.clone().sub(h));o.local.expandByPoint(p.add(h));
    }
   }
-  rec.forceSamples=[];assignRegions(rec,s,ids);s.bodies.add(rec);records.push(rec);
+  if(cut){
+   rec.structure=null;rec.forceSamples=null;rec.regions=shapes;rec.sawn=s;
+   rec.kerf=0;rec.regionMass=rec.mass;
+  }else{
+   rec.forceSamples=[];assignRegions(rec,s,ids);
+  }
+  s.bodies.add(rec);records.push(rec);
  }
- const centroid=records.reduce((c,rec)=>c.addScaledVector(rec.body.worldCom(),rec.body.mass()/mass),new Vector3());
+ const centroid=!old.isDynamic()?origin:records.reduce((c,rec)=>c.addScaledVector(rec.body.worldCom(),rec.body.mass()/mass),new Vector3());
  // The curved primitive's original analytic collider becomes a row proxy
  // on first break. Preserve its angular momentum as well as its total mass.
  if(old.isDynamic()&&spin.lengthSq()>0){
@@ -343,12 +364,47 @@ function separate(sim,r,groups){
   const velocity=spin.clone().cross(vec(rec.body.worldCom()).sub(centroid)).add(v);
   rec.body.setLinvel(velocity,true);rec.body.setAngvel(spin,true);
  }
+ const owner=p=>cut?records[cut.sideOf(p)]:structureBody(r,p,previousRegions);
  for(const l of jointLinks){
-  if(l.parent===r)l.parent=structureBody(r,l.anchorParent,previousRegions);
-  if(l.child===r)l.child=structureBody(r,l.anchorChild,previousRegions);
+  if(l.parent===r)l.parent=owner(l.anchorParent);
+  if(l.child===r){
+   l.child=owner(l.anchorChild);
+   if(cut)for(const rec of records)rec.jointBroken=rec!==l.child;
+  }
   sim.rebindJoint(l);
  }
- for(const f of sim.drag?[...sim.pulses,sim.drag]:sim.pulses)if(f.key===r.key&&!f.loose)f.key=structureBody(r,f.localPoint,previousRegions).key;
+ for(const f of sim.drag?[...sim.pulses,sim.drag]:sim.pulses)if(f.key===r.key&&!f.loose)f.key=owner(f.localPoint).key;
+ if(cut){
+  sim._flexDegLen=-1;
+  if(r.isPlant){
+   const owners=sim.reedContacts.owners;
+   const prior=owners.get(old.handle);
+   owners.delete(old.handle);
+   // Retain self-contact filtering within each connected crown. The two
+   // new surfaces must support each other, and loose wood can hit sand.
+   for(const rec of records){
+    const attached=jointLinks.some(l=>l.child===rec);
+    rec.jointBroken=!attached;
+    owners.set(rec.body.handle,attached?prior:rec.key+'#'+rec.body.handle);
+    if(!attached)for(const c of rec.colliders)c.setCollisionGroups(0x0008ffff);
+   }
+   for(const l of jointLinks)if(records.includes(l.parent)){
+    const stack=[l.child];
+    while(stack.length){
+     const child=stack.pop();
+     if(!child.isPlant)continue;
+     owners.set(child.body.handle,owners.get(l.parent.body.handle));
+     for(const next of sim.joints)if(next.parent===child)stack.push(next.child);
+    }
+   }
+  }
+  for(const grip of [sim.sphereGrip,sim.beachHands?.parked?.sphereGrip])for(const item of grip?.items??[]){
+   if(item.body!==old||!item.local)continue;
+   const host=owner(item.local);
+   grip.mass+=host.mass-item.mass;
+   Object.assign(item,{record:host,body:host.body,region:null,mass:host.mass});
+  }
+ }
  sim.materialWorld?.inherit(previousField,records);
  sim.world.removeRigidBody(old);sim.colliderCount-=originalColliders;
  return records;
