@@ -2538,6 +2538,7 @@ export class CoastalPropsView {
     for(const i of g.cord.cuts)tile.ellipsoids[g.indices[i]].severed=true;
    }
    st.savedCord=settled.cord;
+   st.validateContacts=settled.supportedByBody;
    st.parcel=settled.parcel;
    st.onSand=settled.onSand;st.embedded=settled.embedded;
    if(st.onSand&&g.grain)st.swashHeld={travel:0,dx:0,dy:0,dz:0};
@@ -2862,6 +2863,7 @@ export class CoastalPropsView {
    onSand:st.onSand,embedded:st.embedded,depositOrigin:st.depositOrigin,depositAtRelease:st.depositAtRelease,parcel:st.parcel,
    ...(st.g.sections?{fuel:Object.fromEntries(st.g.sections.map(k=>[k.id,[k.fuel??1,k.charFuel??0]]))}:{}),
    ...(st.g.rings?{rings:savedRings(st.tile,st.g)}:st.g.dryMass!=null?{fibres:[st.g.fuel,st.g.charFuel]}:{}),
+   ...(st.restingOn?.length?{supportedByBody:true}:{}),
    ...(st.line?{cord:st.line.rod.p.map(p=>p.toArray()),severed:st.g.cord.cuts?.slice()}:{}),
    ...(st.g.coral?{coral:true,attached:st.g.coral.attached,shed:st.g.coral.shed,loss:st.g.coral.loss}:{}),
    wrack:!!st.g.wrackSector,x:st.g.x+st.dx,z:st.g.z+st.dz});

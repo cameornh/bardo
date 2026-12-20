@@ -6,6 +6,15 @@ const mid=vec(),half=vec(),axis=vec(),orientation=new Quaternion(),normal=vec(),
 const extent=vec(),direction=vec();
 const lever=vec(),cross=vec(),reaction=vec(),scratch=vec(),linear=vec(),spin=vec();
 
+// Rapier returns a view of shared WASM scratch space for the tensor.
+// Snapshot all six entries before the next native call can overwrite them.
+export function rigidMobility(body){
+  if(!body.isDynamic())return null;
+  const com=body.worldCom(),inverse=body.effectiveInvMass();
+  const {m11,m12,m13,m22,m23,m33}=body.effectiveWorldInvInertia();
+  return {com,inverse,inertia:{m11,m12,m13,m22,m23,m33}};
+}
+
 // The scalar inverse mass at a contact includes rotation about the body's
 // centre of mass. Rapier supplies the world-space tensor and locked axes.
 export function inverseAt(mass,point,direction){
@@ -42,7 +51,10 @@ export class RodRigidContacts {
         // of mass and inverse inertia stay fixed until the next rigid step.
         const body=entry.body;
         if(body&&!this.masses.has(body)){
-          this.masses.set(body,body.isDynamic()?{com:body.worldCom(),inertia:body.effectiveWorldInvInertia(),inverse:body.effectiveInvMass()}:null);
+          // Leave the historical rod experiments on their recorded path.
+          const mass=sim.shore?rigidMobility(body):body.isDynamic()?
+            {com:body.worldCom(),inertia:body.effectiveWorldInvInertia(),inverse:body.effectiveInvMass()}:null;
+          this.masses.set(body,mass);
         }
         entry.mass=this.masses.get(body);
         const type=c.shapeType(),types=sim.R.ShapeType;

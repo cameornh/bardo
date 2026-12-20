@@ -5,6 +5,8 @@ import {StrandContacts} from '../../experiments/construction/strand-contact.js';
 import {XpbdRod} from '../../xpbd-rod.js';
 import {cutRod,shortenRow} from './cut-span.js';
 import {orientation} from './held-pose.js';
+import {contactIslands,rigidSurfaces,startRigid,predictRigid,commitRigid,projectRigid,
+ inverseRigid,queryShape,mixFinish,finishOf,recordImpact} from './mixed-contact.js';
 
 const v=()=>new Vector3(),Y=new Vector3(0,1,0),angles=new Euler(0,0,0,'YZX');
 const pivot=st=>new Vector3(st.g.x+st.dx,st.g.baseH+st.dy,st.g.z+st.dz);
@@ -54,7 +56,7 @@ function makeBody(st){
  local.divideScalar(total||1);
  for(const a of points)a.p.sub(local);
  const pos=pivot(st).add(tmp.copy(local).applyQuaternion(q));
- return {st,pos,q,local,axis,points,prev:pos.clone(),before:q.clone(),base:v(),dir:v(),
+ return {st,pos,q,local,axis,points,fresh:true,prev:pos.clone(),before:q.clone(),base:v(),dir:v(),
   logs,radius,length:shaft?.length??0,
   inertia:g.rings?1/Math.max(1e-8,second/(total||1)-local.lengthSq()):1/(.086*g.r*g.r),
   vel:new Vector3(st.vx,st.vy,st.vz),omega:st.stockSpin??v(),mass:g.mass};
@@ -72,7 +74,7 @@ function frame(b){
 function begin(b,dt,gravity,fraction){
  const {st,pos,q}=b;
  b.prev.copy(pos);b.before.copy(q);
- b.w=st.held||st.embedded||st.locked?0:1/b.mass;
+ b.w=st.held||st.embedded||st.locked||st.g.fixed?0:1/b.mass;
  if(!b.w){
   q.slerp(b.targetQ,fraction);
   pos.lerp(b.target,fraction);
@@ -88,6 +90,7 @@ function begin(b,dt,gravity,fraction){
 function mobility(b,p,n){
  if(!b||!b.w)return 0;
  if(!b.q)return b.w;
+ if(b.native)return inverseRigid(b,p,n);
  return b.w*(1+b.inertia*spin.crossVectors(lever.subVectors(p,b.pos),n).lengthSq());
 }
 function motion(b,p,out){
@@ -97,27 +100,52 @@ function motion(b,p,out){
  return out.subVectors(p,b.pos).applyQuaternion(delta).add(b.prev).sub(p).negate();
 }
 const delta2=new Quaternion();
-function project(b,p,j){
+function project(b,p,j,split=false){
  if(!b?.w)return;
+ if(b.native)return projectRigid(b,p,j,split);
  if(b.q){
   spin.crossVectors(lever.subVectors(p,b.pos),j).multiplyScalar(b.inertia*b.w);
+  const angle=spin.length();
   rotate(b,spin);
+  if(split&&angle>1e-10)b.before.premultiply(delta).normalize();
  }
  b.pos.addScaledVector(j,b.w);
+ if(split)b.prev.addScaledVector(j,b.w);
  if(b.q)frame(b);
 }
+function support(st,other){
+ if(st&&other&&!st.restingOn.includes(other))st.restingOn.push(other);
+}
 function contact(a,b,p,n,gap,mu,patch){
+ if(b){
+  support(a.st,b.st??b.body);support(b.st,a.st??a.body);
+ }
  const w=mobility(a,p,n)+mobility(b,p,n);
- if(!w)return;
+ if(!(w>1e-12))return;
+ motion(a,p,tangent);tangent.sub(motion(b,p,tmp));
+ const closing=-n.dot(tangent);
+ // Separate overlap present when importing motion or assembling new
+ // pieces (including two sides of a cut) without imparting velocity.
+ // An internal constraint can maintain compression at zero speed.
+ if(b&&(b.native||(a.q&&(a.fresh||b.fresh)))){
+  const depth=Math.max(0,-gap-Math.max(0,closing));
+  if(depth>0){
+   impulse.copy(n).multiplyScalar(depth/w);
+   project(a,p,impulse,true);project(b,p,impulse.negate(),true);
+   gap+=depth;
+  }
+ }
+ if(b?.credits)recordImpact(b.credits,b.native,a.st.line?.rod??a.st,p,closing/b.h,
+  Math.min(-gap,Math.max(0,closing))/(w*b.h),w);
+ if(gap>=0)return;
  const load=-gap/w;
  impulse.copy(n).multiplyScalar(load);
- motion(a,p,tangent);tangent.sub(motion(b,p,tmp));
  tangent.addScaledVector(n,-n.dot(tangent));
  const slip=tangent.length();
  if(slip>1e-10){
   tangent.divideScalar(slip);
   const wt=mobility(a,p,tangent)+mobility(b,p,tangent);
-  impulse.addScaledVector(tangent,-Math.min(mu*load,slip/wt));
+  if(wt>1e-12)impulse.addScaledVector(tangent,-Math.min(mu*load,slip/wt));
  }
  // Position multipliers have units kg m. Divide by h for the impulse,
  // then by the whole solve duration to recover the mean bearing force.
@@ -141,10 +169,16 @@ function bearing(body,p,j,sign,ground){
 }
 
 const hit=v(),rel=v(),point=v();
-function against(a,b,p,r,mu){
- if(b.logs.length){
-  for(const log of b.logs)onSpine(a,b,p,r,mu,log,log.r);
- }else if(b.radius)onSpine(a,b,p,r,mu,b,b.radius);
+function against(a,b,p,r){
+ for(const s of b.spines){
+  const mu=mixFinish(a.friction,s.friction??b.friction);
+  if(s.shape)onShape(a,b,p,r,mu,s);
+  else onSpine(a,b,p,r,mu,s,s.r??s.radius);
+ }
+}
+function onShape(a,b,p,r,mu,s,dir,length){
+ const result=queryShape(b,s,p,r,dir,length);
+ if(result)contact(a,b,hit.copy(result.point1),normal.copy(result.normal1),result.distance,mu);
 }
 function onSpine(a,b,p,r,mu,spine,radius){
  const d=rel.subVectors(p,spine.base).dot(spine.dir);
@@ -160,20 +194,33 @@ function onSpine(a,b,p,r,mu,spine,radius){
 // Closest points of the two finite spines. Retain endpoint support
 // for nearly parallel cylinders, where the contact is a whole line.
 function logContact(a,b){
- const reach=a.st.g.r+b.st.g.r+.1;
+ const reach=a.st.g.r+(b.reach??b.st.g.r)+.1;
  if(a.pos.distanceToSquared(b.pos)>reach*reach)return;
  for(const s of a.spines)for(const t of b.spines){
+  const mu=mixFinish(a.friction,t.friction??b.friction);
+  if(t.shape){
+   onShape(a,b,s.base,s.r??s.radius,mu,t,s.dir,s.length);
+   continue;
+  }
   const dot=s.dir.dot(t.dir),den=1-dot*dot;
-  if(den<.0001||!a.logs.length&&!b.logs.length&&den<.05){
-   for(const u of [0,1])onSpine(a,b,point.copy(s.base).addScaledVector(s.dir,u*s.length),s.r??s.radius,.64,t,t.r??t.radius);
-   if(den<.0001)continue;
+  if(den<.05){
+   const lo=rel.subVectors(t.base,s.base).dot(s.dir),hi=lo+dot*t.length;
+   const start=Math.max(0,Math.min(lo,hi)),end=Math.min(s.length,Math.max(lo,hi));
+   if(end>start+1e-6){
+    onSpine(a,b,point.copy(s.base).addScaledVector(s.dir,start),s.r??s.radius,mu,t,t.r??t.radius);
+    onSpine(a,b,point.copy(s.base).addScaledVector(s.dir,end),s.r??s.radius,mu,t,t.r??t.radius);
+    if(den<.0001)continue;
+   }else if(den<.0001){
+    onSpine(a,b,point.copy(s.base).addScaledVector(s.dir,Math.max(0,Math.min(s.length,start))),s.r??s.radius,mu,t,t.r??t.radius);
+    continue;
+   }
   }
   rel.subVectors(s.base,t.base);
   const along=rel.dot(s.dir),across=rel.dot(t.dir);
   let x=Math.max(0,Math.min(s.length,(dot*across-along)/den));
   const y=Math.max(0,Math.min(t.length,across+dot*x));
   x=Math.max(0,Math.min(s.length,dot*y-along));
-  onSpine(a,b,point.copy(s.base).addScaledVector(s.dir,x),s.r??s.radius,.64,t,t.r??t.radius);
+  onSpine(a,b,point.copy(s.base).addScaledVector(s.dir,x),s.r??s.radius,mu,t,t.r??t.radius);
  }
 }
 function ground(b,floor){
@@ -231,7 +278,7 @@ function finish(b,dt){
 
 function makeCord(st){
  const {points,radius}=st.g.cord;
- const rod=new XpbdRod({points,radius,lineDensity:270*Math.PI*radius**2,extensionLimit:.003,damping:4,friction:.80});
+ const rod=new XpbdRod({points,radius,lineDensity:270*Math.PI*radius**2,extensionLimit:.003,damping:4,friction:st.g.friction??.80});
  // String limit of the rod. Free hinges and finite extension, no memory
  // of a helical rest shape after the contents have slipped out.
  rod.edges.forEach((e,i)=>{
@@ -247,7 +294,7 @@ function makeCord(st){
 }
 function cordContacts(st,rod){
  const radius=st.g.cord.radius;
- const nodes=rod.p.map((pos,i)=>({pos,prev:rod.prev[i],w:rod.w[i]}));
+ const nodes=rod.p.map((pos,i)=>({st,pos,prev:rod.prev[i],w:rod.w[i]}));
  const contact=new StrandContacts(rod);
  const order=contact.boxes.map((box,index)=>({...box,index}));
  return {rod,nodes,radius,st,contact,order};
@@ -328,7 +375,8 @@ function solveCord(c,bodies,dt,floor,iteration){
  for(let i=0;i<nodes.length;i++){
   const node=nodes[i],p=node.pos,radius=node.radius;
   if(!radius)continue;
-  for(const b of bodies)against(node,b,p,radius,b.logs.length?rod.friction:1.1);
+  node.friction=rod.friction;
+  for(const b of bodies)against(node,b,p,radius);
   const gap=p.y-radius-floor(p.x,p.z);
   if(gap<0)contact(node,null,p,Y,gap,.68);
  }
@@ -405,41 +453,23 @@ function bedSampler(land,sand){
  };
 }
 
-function stock(g){return !g.fixed&&(g.shaft||g.cord)&&g.mass>1e-6;}
 export function solveStock(props,dt,land,sand){
- const active=new Set(),movingWood=[];
- for(const st of props.dynamicGroups.values())if(st.wood&&!st.g.spent){
-  st.stockStep=false;
-  if(st.held||!st.sleeping)movingWood.push(st);
+ if(!(dt>0))return false;
+ const rigids=rigidSurfaces(props,dt),shore=props.view?.activePhysics?.shore;
+ if(shore){
+  shore.rigidSurfaces=rigids;
+  shore.mixedImpacts??=new Map();
  }
- // A moved branch can wake a resting winding, in either direction.
- for(const st of props.dynamicGroups.values())if(st.g.cord&&st.sleeping&&movingWood.length){
-  const p=pivot(st);
-  if(movingWood.some(o=>p.distanceTo(pivot(o))<=st.g.r+o.g.r+.04))active.add(st);
- }
- for(const st of props.dynamicGroups.values())if(stock(st.g)&&(!st.sleeping||st.held))active.add(st);
- for(const st of movingWood)if(st.g.rings)active.add(st);
- if(!active.size||!(dt>0)){
-  for(const st of movingWood)st.bodyState=null;
-  return false;
- }
- // Wake neighbouring stock by spacing, regardless of origin or species.
- const nearby=[];
- for(const [key,tile] of props.tiles)for(const g of tile.groups){
-  if(!g.spent&&(stock(g)||g.timber)&&!active.has(g.manual))nearby.push({key,tile,g});
- }
+ const islands=contactIslands(props,dt,rigids);
+ if(!islands.length)return false;
+ const floor=bedSampler(land,sand);
+ for(const {stock,external} of islands)solveIsland(props,dt,floor,shore,stock,external);
+ return true;
+}
+function solveIsland(props,dt,floor,shore,active,external){
+ const bodies=[],cords=[];
  for(const st of active){
-  const p=pivot(st);
-  for(const {key,tile,g} of nearby){
-   if(active.has(g.manual)||!st.g.rings&&(g.timber&&!st.g.cord||st.wood&&!g.cord))continue;
-   if(Math.hypot(p.x-g.x-(g.manual?.dx??0),p.z-g.z-(g.manual?.dz??0))>g.r+st.g.r)continue;
-   active.add(props._activateGroup(key,tile,g));
-  }
- }
- for(const st of movingWood)if(!active.has(st))st.bodyState=null;
- const bodies=[],cords=[],floor=bedSampler(land,sand);
- for(const st of active){
-  st.sleeping=false;
+  st.sleeping=false;st.restingOn=[];
   if(st.g.cord){
    const c=st.line??=makeCord(st);
    const size=i=>{
@@ -470,7 +500,6 @@ export function solveStock(props,dt,land,sand){
   }
   const radius=(st.g.shaft?.r??0)*(st.tile.ellipsoids[st.g.indices[0]].remaining??1);
   if(st.wood)st.stockStep=true;
-  const shore=props.view.activePhysics?.shore;
   if(shore&&st.g.rings)(shore.hotTimber??=new Set()).add(st);
   if(st.g.rings)st.reactions=[];
   if(!st.bodyState||st.bodyState.radius!==radius||Math.abs(st.bodyState.mass-st.g.mass)>(st.g.rings?0:.015*st.bodyState.mass)){
@@ -485,18 +514,28 @@ export function solveStock(props,dt,land,sand){
    b.pos.copy(pivot(st)).add(tmp.copy(b.local).applyQuaternion(b.q));
    b.vel.set(st.vx,st.vy,st.vz);
   }
-  if(st.held||st.embedded||st.locked){
+  if(st.held||st.embedded||st.locked||st.g.fixed){
    b.targetQ=orientation(st);b.target=pivot(st).add(tmp.copy(b.local).applyQuaternion(b.targetQ));
   }
+  b.friction=finishOf(props,st);
   b.spines??=b.logs.length?b.logs:[b];
   bodies.push(b);
  }
  const hz=cords.length?(bodies.some(b=>b.st.held)||cords.some(c=>c.st.held)?360:240):120;
  const steps=Math.min(32,Math.max(1,Math.ceil(dt*hz-1e-6))),h=Math.min(1/hz,dt/steps);
  const gravity=props.view.activePhysics?.world?.gravity?.y??-9.81;
+ // Native pairs already have a contact manifold. Visit each other
+ // unordered pair once per iteration, independent of insertion order.
+ const surfaces=bodies.concat(external),pairs=[];
+ for(let i=0;i<bodies.length;i++)for(let j=i+1;j<surfaces.length;j++)pairs.push(bodies[i],surfaces[j]);
+ for(const b of external){
+  startRigid(b,steps*h,steps);
+  b.spines=b.parts;b.credits=shore?.mixedImpacts;
+ }
  for(const b of bodies)if(b.st.g.rings)b.forceScale=1/(steps*h*h);
  for(let step=steps;step>0;step--){
   for(const b of bodies)begin(b,h,gravity,1/step);
+  for(const b of external)predictRigid(b,h);
   for(const c of cords){
    for(const hand of c.st.handles??[]){
     // Bound the distance a pin can sweep in one substep. Tight cinches
@@ -506,18 +545,19 @@ export function solveStock(props,dt,land,sand){
    c.rod.begin(h,gravity);
   }
   for(let k=0;k<(cords.length?7:6);k++){
-   for(const b of bodies){
-    if(!b.w)continue;
-    for(const other of bodies)if(other!==b)logContact(b,other);
-    if(k%2)ground(b,floor);
+   for(let i=0;i<pairs.length;i+=2){
+    const a=pairs[i],b=pairs[i+1];
+    if(a.w||b.w)logContact(a,b);
    }
-   for(const c of cords)solveCord(c,bodies,h,floor,k);
+   if(k%2)for(const b of bodies)ground(b,floor);
+   for(const c of cords)solveCord(c,surfaces,h,floor,k);
   }
-  for(const b of bodies)finish(b,h);
+  for(const b of bodies){finish(b,h);b.fresh=false;}
   for(const c of cords){
    c.rod.finish(h);
   }
  }
+ for(const b of external)commitRigid(b);
  let calm=true;
  for(const b of bodies){
   if(b.st.held||b.vel.lengthSq()>.001||b.omega.lengthSq()>.018)calm=false;
@@ -532,5 +572,4 @@ export function solveStock(props,dt,land,sand){
   if(st.restTime>.36){st.sleeping=true;st.vx=st.vy=st.vz=0;st.bodyState=null;}
   props._savePose(st);
  }
- return true;
 }

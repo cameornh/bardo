@@ -69,7 +69,7 @@ export class ShoreCoupling{
     for(const g of tile.groups){
      if(!g.indices.length)continue;
      if(g.outcrop)this.stones.motion.rocks?.shelf(i+','+j,tile,g);
-     else if(g.timber)this.timber?.track(i+','+j,g);
+     else if(g.timber||g.cord||g.shaft)this.timber?.track(i+','+j,g);
      else if(g.grain&&!g.wrackSector){
       const body=this.stones.track(g,i+','+j);
       if(this.props?.view?.sketchWildlife)trackRoof(body,tile,g);
@@ -118,7 +118,8 @@ export class ShoreCoupling{
   // Integrate loose props on the same clock as swash. A slow draw or
   // a paused camera must not accelerate a drop or skip bed contact.
   this.timber?.prepare(this.timer);
-  if(this.props?.dynamicGroups.size&&this.props.stepDynamic(this.timer,this.land,sim.sandTerrain))
+  const active=this.props?.dynamicGroups?.size||sim.bodies?.size||sim.chunks?.size||this.rigidSurfaces?.length;
+  if(active&&this.props?.stepDynamic?.(this.timer,this.land,sim.sandTerrain))
    this.props.signature=undefined;
   const st=sim.sandTerrain,version=st.version+','+st.base.version+','+(st.shoreBed?.version??0)+','+(st.base.landscape?.barrierRevision??0);
   this.pools.advance(this.timer,version!==this.version);

@@ -4,7 +4,9 @@ import {Quaternion,Vector3} from 'three';
 import {balance,impact,payFrom} from './work-balance.js';
 import {sampleFlexible,elementTarget} from './flexible-motion.js';
 import {orientation} from './held-pose.js';
-import {fixed,rigidEndpoint,exchangeWork} from './contact-work.js';
+import {stockEndpoint} from './contact-point.js';
+export {stoneEndpoint} from './contact-point.js';
+import {rigidEndpoint,exchangeWork} from './contact-work.js';
 import {sweepEdges} from './cutting.js';
 
 const V=(...args)=>new Vector3(...args);
@@ -45,68 +47,6 @@ export function sampleTargets(shore){
  return {moving,solids};
 }
 
-// Scalar velocity and inverse mass along n, plus the conjugate impulse.
-// Use the degrees of freedom each solver actually advances.
-function linear(s,n,w,speed){
- return {speed,inverse:w,push(j){
-  s.vx=(s.vx??0)+j*w*n.x;s.vy=(s.vy??0)+j*w*n.y;s.vz=(s.vz??0)+j*w*n.z;
- }};
-}
-
-function heldEndpoint(st,s,n,w,speed){
- const grips=st?.handles??[];
- let mass=0,momentum=0;
- for(const {grip} of grips){
-  mass+=grip.mass;
-  momentum+=grip.mass*grip.carrier.velocity.dot(n);
- }
- // A kinematically sampled prop can have no hand (e.g. recorded motion).
- // For physical holds always re-read velocity after any earlier impulses.
- if(mass>0){w=1/mass;speed=momentum*w;}
- const base=linear(s,n,w,speed);
- return {speed,inverse:w,push(j){
-  base.push(j);
-  if(s!==st&&st)linear(st,n,w,speed).push(j);
-  for(const {grip} of grips)grip.carrier.velocity.addScaledVector(n,j*w);
- }};
-}
-
-export function stoneEndpoint(s,center,p,n,travel){
- const w=s.invMass;
- if(s.held)return heldEndpoint(s.carrier,s,n,w,travel);
- const arm=p.clone().sub(center).cross(n),iw=2.5*w/(s.radius*s.radius);
- const speed=V(s.vx,s.vy,s.vz).dot(n)+arm.dot(V(s.wx,s.wy,s.wz));
- const base=linear(s,n,w,speed);
- return {speed,inverse:w+arm.lengthSq()*iw,push(j){
-  base.push(j);
-  s.wx+=arm.x*j*iw;s.wy+=arm.y*j*iw;s.wz+=arm.z*j*iw;
-  s.awake=true;s.speed=Math.hypot(s.vx,s.vz);
- }};
-}
-
-function stockEndpoint(st,p,n,travel){
- if(!st||st.embedded||st.locked||st.g.fixed||!(st.g.mass>0))return fixed;
- const w=1/st.g.mass;
- if(st.held)return heldEndpoint(st,st,n,w,travel);
- const b=st.bodyState;
- if(b){
-  const arm=p.clone().sub(b.pos).cross(n),iw=w*b.inertia;
-  return {speed:n.dot(b.vel)+arm.dot(b.omega),inverse:w+arm.lengthSq()*iw,push(j){
-   b.vel.addScaledVector(n,j*w);b.omega.addScaledVector(arm,j*iw);
-   st.vx=b.vel.x;st.vy=b.vel.y;st.vz=b.vel.z;st.sleeping=false;
-  }};
- }
- const lever=(p.z-st.g.z-st.dz)*n.x-(p.x-st.g.x-st.dx)*n.z;
- const iw=3*w/Math.max(.03,st.g.r**2);
- const d=n.clone();
- if(st.supported&&n.y<0)d.y=0;
- const speed=V(st.vx,st.vy,st.vz).dot(d)+lever*(st.spin??0);
- const base=linear(st,d,w,speed);
- return {speed,inverse:w*d.lengthSq()+lever*lever*iw,push(j){
-  base.push(j);st.spin=(st.spin??0)+j*lever*iw;st.sleeping=false;
- }};
-}
-
 function displacement(p,pose){
  if(!pose?.old)return V();
  const old=p.clone().sub(pose.p).applyQuaternion(pose.q.clone().invert()).applyQuaternion(pose.old.q).add(pose.old.p);
@@ -133,7 +73,8 @@ function against(frame,target){
  const strokes=sweepEdges(old,current,1/inv,dt);
  if(!strokes.length)return strokes;
  const pool=shore.rodImpacts?.get(source.id.body)?.get(target?.element)
-  ??shore.timber?.impacts?.get(source.id)?.get(target);
+  ??shore.mixedImpacts?.get(source.id)?.get(target?.bodyRef??target)
+  ??shore.timber?.impacts?.get(source.id)?.get(target?.element??target);
  const budget=strokes[0].budget;
  const {left,remaining}=budget;
  budget.left=Math.max(0,budget.left-frame.spent);

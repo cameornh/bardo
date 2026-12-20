@@ -1,5 +1,5 @@
 import {Vector3} from 'three';
-import {orientation} from './held-pose.js';
+import {center,materialPoint} from './contact-point.js';
 
 // Shoreline analogues, not measured specimens. Tuned for hand-scale play.
 // Viscosity controls drag and impact recovery. Strength is the external
@@ -125,38 +125,21 @@ export function updateGel(s,dt){
  }
 }
 
-function pos(b){
- return b.wood?new Vector3(b.g.x+b.dx,b.g.baseH+b.dy,b.g.z+b.dz):
-  new Vector3(b.px,b.floor+b.lift+.5*b.thickness,b.pz);
-}
-function inv(b){return b.held||b.locked||b.embedded?0:b.wood?1/Math.max(.03,b.g.mass):b.invMass;}
-function kick(b,j,w){
- if(b.held){
-  // The hand is position-driven over this tick. Feed the reaction into
-  // its next velocity, shared across grips rather than repeated per grip.
-  const handles=(b.wood?b:b.carrier)?.handles;
-  for(const {grip} of handles??[]){
-   const c=grip.carrier;
-   // The impulse needed to lift a log can be huge for a tiny dab.
-   // Limit the velocity change on the driven hand, even with free wood.
-   const inertia=Math.max(.15,(grip.mass||0)*handles.size);
-   if(c)c.velocity.addScaledVector(j,1/Math.max(inertia,j.length()/1.25));
-  }
- }else if(w){
-  if(b.wood&&j.lengthSq()>1e-8)b.sleeping=false;
-  b.vx+=w*j.x;b.vy+=w*j.y;b.vz+=w*j.z;
-  b.awake=true;b.speed=Math.hypot(b.vx,b.vz);
- }
+const axes=[new Vector3(1,0,0),new Vector3(0,1,0),new Vector3(0,0,1)];
+function present(owner,local,shore){
+ if(owner.g)return shore?.props.dynamicGroups.get(owner.key)===owner;
+ if(owner.body)return owner.body.isValid()&&shore?.rigidSurfaces?.some(b=>b.native===owner);
+ return local.get(owner.id)===owner;
 }
 
 // Sparse, compliant contact welds. Each couples a gel to one touched
 // body. Multiple welds let the same dab join two otherwise separate props.
 export class GelLinks{
  constructor(){this.links=[];}
- touch(a,b){
+ touch(a,b,point,element){
   // A torn internal seam cannot re-weld just because its ends touch.
   if(a.matKey&&a.matKey===b.matKey)return;
-  if(a.gel==='slick-film'&&!b.wood)b.film=7*(1-(a.concentration??0));
+  if(a.gel==='slick-film'&&!b.g&&!b.body)b.film=7*(1-(a.concentration??0));
   if(b.gel==='slick-film')a.film=7*(1-(b.concentration??0));
   if(b.gel==='shell-glue'&&a.gel!=='shell-glue')[a,b]=[b,a];
   if(a.gel!=='shell-glue'||a.cooldown>0||b.gel==='slick-film')return;
@@ -166,28 +149,42 @@ export class GelLinks{
    if(link.a===a||link.b===a)count++;
   }
   if(count>=5)return;
-  const rest=pos(a).sub(pos(b));
-  if(b.wood)rest.applyQuaternion(orientation(b).invert());
-  this.links.push({a,b,rest});
+  // Attach to the two material points that actually met. A bond follows
+  // translation, rotation and link deformation until rupture or remeshing.
+  const p=point??center(a);
+  this.links.push({a,b,left:materialPoint(a,p),right:materialPoint(b,p,element)});
  }
  advance(dt,local,timber){
   let n=0;
   for(const link of this.links){
-   const {a,b,rest}=link;
-   if(local.get(a.id)!==a||(b.wood?timber?.shore.props.dynamicGroups.get(b.key)!==b:local.get(b.id)!==b))continue;
-   const gap=pos(a).sub(pos(b)).sub(b.wood?rest.clone().applyQuaternion(orientation(b)):rest);
-   const wa=inv(a),wb=inv(b),W=wa+wb;
-   // Backward Euler Kelvin-Voigt bond, with a peak-load and extension
-   // cutoff. Relative velocity includes both opposed moving hands.
-   const k=7400,c=1.6*Math.sqrt(k/Math.max(.2,W));
-   const j=new Vector3(b.vx-a.vx,b.vy-a.vy,b.vz-a.vz).multiplyScalar(c+dt*k).addScaledVector(gap,-k);
-   j.multiplyScalar(dt/(1+dt*W*(c+dt*k)));
-   if(gap.length()>.072||j.length()>dt*gels[a.gel].strength*(1-.9*(a.heatDamage??0))){
+   const {a,b,left,right}=link;
+   if(!present(a,local,timber?.shore)||!present(b,local,timber?.shore)||!left.valid()||!right.valid())continue;
+   const p=left.read(),q=right.read(),gap=p.clone().sub(q);
+   p.lerp(q,.5);
+   // Implicit Kelvin-Voigt response along three orthogonal axes. Measure
+   // the trial load before applying any part of it, including for two grips.
+   const k=7400;
+   const rows=axes.map(axis=>{
+    const l=left.at(p,axis),r=right.at(p,axis);
+    const W=(a.held?0:l.inverse)+(b.held?0:r.inverse);
+    const c=1.6*Math.sqrt(k/Math.max(.2,W));
+    const j=dt*((r.speed-l.speed)*(c+dt*k)-gap.dot(axis)*k)/(1+dt*W*(c+dt*k));
+    return {l,r,j};
+   });
+   const load=Math.sqrt(rows.reduce((sum,row)=>sum+row.j**2,0));
+   if(gap.length()>.072||load>dt*gels[a.gel].strength*(1-.9*(a.heatDamage??0))){
     a.cooldown=.24;continue;
    }
    this.links[n++]=link;
-   if(j.lengthSq()<1e-14)continue;
-   kick(a,j,wa);kick(b,j.negate(),wb);
+   if(load<1e-7)continue;
+   // Limit the common impulse to the existing hand acceleration budget.
+   let scale=1;
+   for(const {l,r} of rows){
+    if(a.held&&l.inverse)scale=Math.min(scale,1.25/(load*l.inverse));
+    if(b.held&&r.inverse)scale=Math.min(scale,1.25/(load*r.inverse));
+   }
+   for(const {l,r,j} of rows)if(j){l.push(scale*j);r.push(-scale*j);}
+   if(b.g)b.sleeping=false;
   }
   this.links.length=n;
  }

@@ -72,7 +72,7 @@ export function elementTarget(frame,body,ids,points,element){
  if(sample&&sample.positions.length!==(body.positions?.length??3*body.p.length))return;
  const pose=sample?.changed?motion(ids.map(i=>at(sample.previous,i)),points):null;
  const mass=ids.reduce((m,i)=>m+(w[i]?1/w[i]:0),0);
- return {pose,element,inverse:mass?1/mass:0,endpoint(p,n){
+ return {pose,element,bodyRef:body,inverse:mass?1/mass:0,endpoint(p,n){
   const weights=shapeWeights(points,p);
   return materialEndpoint(body,ids.map((id,i)=>[id,weights[i]]),n);
  }};

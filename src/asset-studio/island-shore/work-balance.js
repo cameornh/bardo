@@ -111,6 +111,8 @@ export function closeSweeps(shore){
   }
  }
  shore.rodImpacts?.clear();
+ for(const row of shore.mixedImpacts?.values()??[])for(const book of row.values())settle(shore,book);
+ shore.mixedImpacts?.clear();
  for(const contacts of shore.timber?.impacts?.values()??[]){
   for(const book of contacts.values())if(book.kind)settle(shore,book);
  }

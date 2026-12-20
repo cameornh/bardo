@@ -1,9 +1,9 @@
-import {inverseAt} from '../rod-rigid-contact.js';
+import {inverseAt,rigidMobility} from '../rod-rigid-contact.js';
 
 export const fixed={speed:0,inverse:0,push(){}};
 export function rigidEndpoint(body,p,n){
  if(body.isFixed())return fixed;
- const mass=body.isDynamic()?{com:body.worldCom(),inertia:body.effectiveWorldInvInertia(),inverse:body.effectiveInvMass()}:null;
+ const mass=rigidMobility(body);
  return {speed:n.dot(body.velocityAtPoint(p)),inverse:inverseAt(mass,p,n),
   push:j=>{if(mass)body.applyImpulseAtPoint(n.clone().multiplyScalar(j),p,true);}};
 }
