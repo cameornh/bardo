@@ -1,4 +1,5 @@
 import {Euler,Quaternion,Vector3} from 'three';
+import {releaseReaction} from './grip-reaction.js';
 import {pinch,drapeWrack} from './wrack-drape.js';
 import {propClearance} from './prop-contact.js';
 import {propSwing,swingFloor} from './grip-swing.js';
@@ -36,6 +37,8 @@ function latch(item,point){
 export function attachPoint(item,grip,point,radius){
  const {st}=item;
  item.grip=grip;item.radius=radius;
+ item.reaction=item.bearing=item.deflection=item.rate=item.carried=item.drive=null;
+ item.driveTime=0;item.pointImpulse=null;
  (st.handles??=new Set()).add(item);
  latch(item,point);
  if(st.g.wrackSector&&st.g.indices.length)pinch(st,item,point,radius);
@@ -43,47 +46,57 @@ export function attachPoint(item,grip,point,radius){
   const [a,b]=st.handles;
   if(a.swing?.offset.lengthSq())latch(a,actual(a));
   const rest=b.local.clone().sub(a.local);
-  st.span={a,b,firstTurn:a.grip.rotation?.clone().invert(),length:Math.max(.001,rest.length()),rest:rest.normalize(),damage:0};
+  // Locate the centre of mass relative to the grip chord once. That
+  // projection is invariant under rigid rotation and translation.
+  const p=actual(a),axis=actual(b).clone().sub(p);
+  let moment=0,mass=0;
+  for(const i of st.g.indices){
+   const e=st.tile.ellipsoids[i];
+   if(e.spent)continue;
+   const m=e.dryKg!=null?e.dryKg*(e.left??1):
+    Math.hypot(e.ax,e.ay,e.az)*Math.hypot(e.bx,e.by,e.bz)*Math.hypot(e.nx,e.ny,e.nz);
+   moment+=m*eCenter(e).sub(p).dot(axis);
+   mass+=m;
+  }
+  const share=mass*axis.lengthSq()>1e-12?moment/(mass*axis.lengthSq()):.5;
+  st.span={a,b,share,firstTurn:a.grip.rotation?.clone().invert(),length:Math.max(.001,rest.length()),rest:rest.normalize()};
  }
 }
 export function detachPoint(item){
  const {st}=item;
  if(!st.handles)return false;
+ releaseReaction(st.span);releaseReaction(item);
+ item.reaction=item.bearing=null;
  st.handles.delete(item);st.span=null;
  const remaining=st.handles.values().next().value;
  if(remaining){
-  if(st.locked&&item.pin)remaining.pin=item.pin;
+  if(!st.locked)remaining.reaction=null;
+  remaining.carried=null;
   latch(remaining,actual(remaining));
   return true;
  }
  st.drape=null;return false;
 }
 
-// Dried blades flake under load. A polymer coating reinforces the surface.
-export function fibreToughness(g){
- const film=g.treatment;
- return film?1-.55*film.flake+.55*film.bond:1;
-}
-// Opposed point constraints share one rigid pose. Project the extension
-// away from the braced hand. Forces are bounded even for distant targets.
-export function opposed(st,dt){
- const span=st.span;
- if(!span||st.locked||span.length<.04)return false;
- const {a,b,length}=span;
- const extra=a.grip.target.distanceTo(b.grip.target)-length;
- const effort=Math.min(a.grip.forceLimit,b.grip.forceLimit,Math.max(0,extra)*(st.wood?1580:68));
- let limit=(2.2+3*st.g.mass)*fibreToughness(st.g);
- if(st.wood){
-  const mid=actual(a).clone().lerp(actual(b),.5);
-  let dist=Infinity,r=.08;
-  for(const i of st.g.indices){
-   const e=st.tile.ellipsoids[i],d=mid.distanceToSquared(eCenter(e));
-   if(d<dist){dist=d;r=Math.hypot(e.bx,e.by,e.bz);}
-  }
-  limit=Math.max(48,Math.PI*r*r*24500);
+// A rigid pair removes only one coordinate. Project both predictions,
+// including their radial velocity, in the mass metric. The selected
+// UI slot has no physical meaning. Flexible material solves its own
+// segment constraints and must never acquire this straight chord.
+function align(span){
+ const {a,b,length}=span,c=a.grip.carrier,d=b.grip.carrier;
+ const axis=d.position.clone().sub(c.position),dist=axis.length();
+ if(dist<1e-9)return null;
+ axis.divideScalar(dist);
+ if(!a.st.drape){
+  const ma=a.grip.mass||a.st.g.mass,mb=b.grip.mass||b.st.g.mass;
+  const t=mb/(ma+mb);
+  c.position.addScaledVector(axis,(dist-length)*t);
+  d.position.addScaledVector(axis,(length-dist)*(1-t));
+  const speed=d.velocity.dot(axis)-c.velocity.dot(axis);
+  c.velocity.addScaledVector(axis,speed*t);
+  d.velocity.addScaledVector(axis,-speed*(1-t));
  }
- span.damage=Math.max(0,span.damage+dt*(effort/limit-1)*6);
- return span.damage>=1;
+ return axis;
 }
 function eCenter(e){return new Vector3(e.cx,e.cy,e.cz);}
 function wristPose(item){
@@ -140,9 +153,7 @@ export function poseHeld(props,item,point){
  }
  let pivot=point,local=item.local,rot=wristPose(item);
  if(st.span){
-  const {a,b,length,rest}=st.span;
-  const brace=sim.beachHands?.focus===a.grip.slot?b:a;
-  const free=brace===a?b:a;
+  const {a,rest}=st.span;
   // Both holds keep their twist when focus changes. The second latch
   // already includes the orientation at which it joined the first.
   if(a.grip.rotation){
@@ -150,18 +161,9 @@ export function poseHeld(props,item,point){
    if(st.span.firstTurn)rot.premultiply(st.span.firstTurn);
    rot.premultiply(a.grip.rotation);
   }
-  const diff=actual(b).clone().sub(actual(a));
-  const dist=diff.length();
-  if(dist>1e-6){
-   diff.divideScalar(dist);
-   if(!st.drape||dist>length){
-    const correction=diff.clone().multiplyScalar((length-dist)*(brace===a?1:-1));
-    actual(free).add(correction);
-    free.grip.carrier.velocity.addScaledVector(diff,-free.grip.carrier.velocity.dot(diff));
-   }
-   rot=new Quaternion().setFromUnitVectors(rest.clone().applyQuaternion(rot),diff).multiply(rot);
-  }
-  pivot=actual(brace);local=brace.local;
+  const diff=align(st.span);
+  if(diff)rot=new Quaternion().setFromUnitVectors(rest.clone().applyQuaternion(rot),diff).multiply(rot);
+  pivot=actual(a);local=a.local;
  }else if(item.swing){
   local=item.swing.local;
   pivot=item.swing.offset.clone();

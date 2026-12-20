@@ -2,6 +2,7 @@ import {Line3,Quaternion,Sphere,Triangle,Vector3} from 'three';
 import {stepTilt,turnPatch,dampSwing} from './island-shore/hand-tilt.js';
 import {latchLoads,swingLoads,swingAnimals} from './island-shore/carried-load.js';
 import {fluidMaterial} from './physics-data.js';
+import {driveStiffness,driveDamping,reaction} from './island-shore/grip-reaction.js';
 import {recordLoad} from './fracture.js';
 import {nearestRegion} from './fracture-grid.js';
 
@@ -148,7 +149,7 @@ export function bindHeldGrains(sim,packets){
 export function gripAcceleration(grip){
  return grip?.bounded?Math.min(grip.forceLimit?540:270,(grip.forceLimit??handForce)/Math.max(.001,grip.mass)):180;
 }
-function pull(grip,offset,pos,velocity,gravity,dt,stiffness=155,damping=23,limit=gripAcceleration(grip)){
+function pull(grip,offset,pos,velocity,gravity,dt,stiffness=driveStiffness,damping=driveDamping,limit=gripAcceleration(grip)){
  return force.copy(grip.target).add(offset).sub(pos).multiplyScalar(stiffness).addScaledVector(velocity,-damping)
   .sub(gravity).multiplyScalar(1/(1+damping*dt+stiffness*dt*dt)).clampLength(0,limit);
 }
@@ -191,7 +192,7 @@ export function gripDisplayCenter(sim,target,radius,out){
 }
 const zero=new Vector3();
 export function advancePhysicalGrip(sim,dt){
- const g=sim.sphereGrip;
+ const g=sim.sphereGrip,batch=sim.beachHands?.batch;
  if(sim.shore)latchLoads(sim,g);
  if(g.tilt!=null)stepTilt(sim,g,dt);
  if(sim.shore)swingLoads(sim,g,dt);
@@ -209,17 +210,28 @@ export function advancePhysicalGrip(sim,dt){
   pull(g,item.offset,site,velocity,sim.world.gravity,dt);
   item.resist?.(force,velocity,dt);
   force.multiplyScalar(item.mass);
+  if(sim.shore)reaction(item,site,force);
   recordLoad(item.record,force,site,null,item.region);
   if(b.isDynamic()){
-   if(sim.shore&&!g.appliedTilt&&!g.parcels?.has(b))dampSwing(b,site,g,dt);
-   b.applyImpulseAtPoint(force.multiplyScalar(dt),site,true);
+   const apply=(at,f)=>{
+    if(sim.shore&&!g.appliedTilt&&!g.parcels?.has(b))dampSwing(b,at,g,dt);
+    b.applyImpulseAtPoint(f.multiplyScalar(dt),at,true);
+   };
+   if(batch){
+    const at=site.clone(),f=force.clone();
+    batch.impulses.push(()=>apply(at,f));
+   }else apply(site,force);
   }
  }
  for(const s of g.soft){
-  if(s.rod?!sim.paintedHinges.rodWorld?.rods.has(s.body):!sim.fabrics?.objects.has(s.body))continue;
+  if(s.rod?!sim.paintedHinges.rodWorld?.rods.has(s.body):!sim.fabrics?.objects.has(s.body)){
+   if(sim.shore)s.reaction=null;
+   continue;
+  }
   if(g.rotation&&(!sim.shore||g.appliedTilt))turnPatch(s,g,dt);
   if(s.rod){
    const grip=s.constraint??={index:s.ids[0],t:s.w[1]??0,compliance:.008,target:new Vector3(),lambda:new Vector3()};
+   grip.hz=sim.paintedHinges.rodWorld.hz;
    grip.target.copy(g.target).add(s.offset);grip.maxForce=(g.forceLimit??handForce)*s.mass/g.mass;
    s.slot=sim.beachHands?.index===1?'otherHandGrip':'handGrip';
    s.body[s.slot]=grip;continue;
@@ -233,17 +245,36 @@ export function advancePhysicalGrip(sim,dt){
   // Integrate the attachment spring implicitly and share the Newton budget.
   const stiffness=Math.min(9000,155+18/Math.max(.001,s.mass));
   pull(g,s.offset,site,speed,sim.world.gravity,dt,stiffness,2*Math.sqrt(stiffness),(g.forceLimit??handForce)/g.mass).multiplyScalar(s.mass*dt);
-  s.ids.forEach((id,i)=>{
-   closest.fromArray(s.body.velocities,3*id).addScaledVector(force,s.w[i]*s.body.inverseMass[id]).toArray(s.body.velocities,3*id);
+  if(sim.shore)reaction(s,site,speed.copy(force).divideScalar(dt));
+  const apply=j=>s.ids.forEach((id,i)=>{
+   closest.fromArray(s.body.velocities,3*id).addScaledVector(j,s.w[i]*s.body.inverseMass[id]).toArray(s.body.velocities,3*id);
   });
+  if(batch){
+   const j=force.clone();
+   batch.impulses.push(()=>apply(j));
+  }else apply(force);
  }
  if(g.carrier){
   const c=g.carrier;
-  pull(g,zero,c.position,c.velocity,sim.world.gravity,dt);
+  if(sim.shore){c.mobile=true;c.limit=gripAcceleration(g);}
+  // Gravity is an external acceleration, outside the implicit spring.
+  // Compensate it at rest within the same force limit as any other load.
+  pull(g,zero,c.position,c.velocity,sim.shore?zero:sim.world.gravity,dt);
+  if(sim.shore)force.sub(sim.world.gravity).clampLength(0,gripAcceleration(g));
   g.struggle?.(force,c,dt);
   if(sim.shore)swingAnimals(sim,g,dt);
   g.strandForce?.(force,c,dt);
   c.velocity.addScaledVector(force,dt).addScaledVector(sim.world.gravity,dt);
+  if(batch){
+   batch.carriers.push({slot:sim.beachHands.index,predict:()=>predictCarrier(c,dt),move:()=>c.move(c.position,c.velocity)});
+  }else{
+   predictCarrier(c,dt);
+   c.move(c.position,c.velocity);
+  }
+ }
+}
+
+function predictCarrier(c,dt){
   c.position.addScaledVector(c.velocity,dt);
   const floor=c.floor?.(c.position);
   if(c.position.y<floor){
@@ -252,6 +283,4 @@ export function advancePhysicalGrip(sim,dt){
    const slip=Math.max(0,1-.6*Math.max(0,-c.velocity.y)/Math.max(lateral,1e-8));
    c.velocity.y=Math.max(0,c.velocity.y);c.velocity.x*=slip;c.velocity.z*=slip;
   }
-  c.move(c.position,c.velocity);
- }
 }

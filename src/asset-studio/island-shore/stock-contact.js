@@ -4,6 +4,8 @@ import {Vector3,Quaternion,Euler} from 'three';
 import {StrandContacts} from '../../experiments/construction/strand-contact.js';
 import {XpbdRod} from '../../xpbd-rod.js';
 import {cutRod,shortenRow} from './cut-span.js';
+import {splitUnderLoad} from './timber-load.js';
+import {carriedMass,pointLimit,reaction,driveStiffness,driveDamping} from './grip-reaction.js';
 import {orientation} from './held-pose.js';
 import {contactIslands,rigidSurfaces,startRigid,predictRigid,commitRigid,projectRigid,
  inverseRigid,queryShape,mixFinish,finishOf,recordImpact} from './mixed-contact.js';
@@ -76,8 +78,27 @@ function begin(b,dt,gravity,fraction){
  b.prev.copy(pos);b.before.copy(q);
  b.w=st.held||st.embedded||st.locked||st.g.fixed?0:1/b.mass;
  if(!b.w){
+  if(b.driven){
+   b.w=1/carriedMass(st);
+   b.h=dt;b.left=1/fraction;
+  }
   q.slerp(b.targetQ,fraction);
   pos.lerp(b.target,fraction);
+  // Spread the measured acceleration over the fine steps. End at the
+  // free hand velocity so a stationary stop cancels its full impulse.
+  if(b.driven){
+   if(b.steps>1)pos.addScaledVector(b.dv,-dt*(b.left-1)/(b.steps-1));
+   // The carrier is already integrated. Advance only the difference
+   // caused by contact, including the response of that same spring.
+   // Without this the line gets a fresh jerk at every coarse update.
+   const change=tmp.subVectors(b.aim,b.target).multiplyScalar(driveStiffness).addScaledVector(b.feedback,-driveDamping)
+    .divideScalar(1+dt*(driveDamping+driveStiffness*dt));
+   change.add(b.accel).clampLength(0,b.cap).sub(b.accel);
+   b.response.addScaledVector(change,1/b.steps);
+   b.feedback.addScaledVector(change,dt);
+   pos.addScaledVector(b.feedback,dt);
+   b.target.addScaledVector(b.feedback,dt);
+  }
  }else{
   b.vel.y+=gravity*dt;pos.addScaledVector(b.vel,dt);
   rotate(b,tmp.copy(b.omega).multiplyScalar(dt));
@@ -89,7 +110,7 @@ function begin(b,dt,gravity,fraction){
 // prediction. A rope particle has translation only. A free shaft can roll.
 function mobility(b,p,n){
  if(!b||!b.w)return 0;
- if(!b.q)return b.w;
+ if(!b.q||b.driven)return b.w;
  if(b.native)return inverseRigid(b,p,n);
  return b.w*(1+b.inertia*spin.crossVectors(lever.subVectors(p,b.pos),n).lengthSq());
 }
@@ -103,6 +124,17 @@ const delta2=new Quaternion();
 function project(b,p,j,split=false){
  if(!b?.w)return;
  if(b.native)return projectRigid(b,p,j,split);
+ if(b.driven){
+  // Swing and wrist rotation were advanced by the hand solver. Project
+  // the carrier translation here. A collision changes its velocity for
+  // the remaining substeps as well as the next hand prediction.
+  b.pos.addScaledVector(j,b.w);
+  b.target.addScaledVector(j,b.w);
+  if(split)b.prev.addScaledVector(j,b.w);
+  else b.feedback.addScaledVector(j,b.w/b.h);
+  frame(b);
+  return;
+ }
  if(b.q){
   spin.crossVectors(lever.subVectors(p,b.pos),j).multiplyScalar(b.inertia*b.w);
   const angle=spin.length();
@@ -151,8 +183,8 @@ function contact(a,b,p,n,gap,mu,patch){
  // then by the whole solve duration to recover the mean bearing force.
  if(patch){
   for(const aPoint of patch)if(aPoint.weight>0)bearing(a,aPoint.hit,impulse,aPoint.weight,true);
- }else if(a?.st?.g.rings)bearing(a,p,impulse,1,!b);
- if(b?.st?.g.rings)bearing(b,p,impulse,-1,false);
+ }else if(a?.recordsLoads)bearing(a,p,impulse,1,!b);
+ if(b?.recordsLoads)bearing(b,p,impulse,-1,false);
  project(a,p,impulse);project(b,p,impulse.negate());
 }
 
@@ -224,7 +256,7 @@ function logContact(a,b){
  }
 }
 function ground(b,floor){
- if(!b.w)return;
+ if(!b.w||b.driven)return;
  let gap=0;
  for(const a of b.points){
   point.copy(a.p).applyQuaternion(b.q).add(b.pos);point.y-=a.r;
@@ -266,7 +298,7 @@ function finish(b,dt){
  b.vel.subVectors(pos,b.prev).divideScalar(dt).clampLength(0,12);
  delta.copy(q).multiply(delta2.copy(b.before).invert());
  b.omega.set(delta.x,delta.y,delta.z).multiplyScalar((delta.w<0?-2:2)/dt).clampLength(0,24);
- if(b.w){
+ if(b.w&&!b.driven){
   b.vel.multiplyScalar(Math.exp(-.68*dt));b.omega.multiplyScalar(Math.exp(-2.8*dt));
   frame(b);
   angles.setFromQuaternion(q,'YZX');
@@ -364,7 +396,7 @@ function solveCord(c,bodies,dt,floor,iteration){
    // solved point so a fast drag cannot spear a tight crossing.
    const prev=rod.prev[k.index];
    k.target.sub(prev).clampLength(0,c.radius*.83).add(prev);
-   k.maxForce=Math.min(46,h.grip.forceLimit??46)/h.knuckles.length;
+   k.maxForce=Math.min(46,pointLimit(h))/h.knuckles.length;
    rod.solveGrab(dt,k);
   }
  }
@@ -501,7 +533,6 @@ function solveIsland(props,dt,floor,shore,active,external){
   const radius=(st.g.shaft?.r??0)*(st.tile.ellipsoids[st.g.indices[0]].remaining??1);
   if(st.wood)st.stockStep=true;
   if(shore&&st.g.rings)(shore.hotTimber??=new Set()).add(st);
-  if(st.g.rings)st.reactions=[];
   if(!st.bodyState||st.bodyState.radius!==radius||Math.abs(st.bodyState.mass-st.g.mass)>(st.g.rings?0:.015*st.bodyState.mass)){
    const old=st.bodyState;
    st.bodyState=makeBody(st);
@@ -509,6 +540,12 @@ function solveIsland(props,dt,floor,shore,active,external){
    if(old)st.bodyState.omega.copy(old.omega);
   }
   const b=st.bodyState;
+  // A prescribed trajectory has no carrier to integrate. Only return
+  // impulses when all its supports have a live velocity integration.
+  b.driven=!!(st.held&&!st.locked&&!st.embedded&&!st.g.fixed&&st.handles?.size);
+  if(b.driven)for(const h of st.handles)if(!h.grip.carrier?.mobile)b.driven=false;
+  b.recordsLoads=st.g.rings||b.driven;
+  if(b.recordsLoads)st.reactions=[];
   if(st.wood&&!st.held){
    b.q.copy(orientation(st));
    b.pos.copy(pivot(st)).add(tmp.copy(b.local).applyQuaternion(b.q));
@@ -516,6 +553,25 @@ function solveIsland(props,dt,floor,shore,active,external){
   }
   if(st.held||st.embedded||st.locked||st.g.fixed){
    b.targetQ=orientation(st);b.target=pivot(st).add(tmp.copy(b.local).applyQuaternion(b.targetQ));
+   if(b.driven){
+    (b.aim??=v()).copy(b.target);
+    (b.feedback??=v()).setScalar(0);
+    (b.dv??=v()).setScalar(0);
+    (b.accel??=v()).setScalar(0);b.cap=0;
+    (b.response??=v()).setScalar(0);
+    for(const item of st.handles)if(item.driveTime){
+     b.cap+=item.grip.carrier.limit;
+     if(item.reaction&&item.pointImpulse){
+      item.reaction.f.copy(item.pointImpulse).divideScalar(item.driveTime);
+      item.pointImpulse.setScalar(0);
+      b.accel.addScaledVector(item.reaction.f,1/b.mass);
+     }
+     const c=item.grip.carrier;
+     b.dv.add(c.velocity).addScaledVector(tmp.subVectors(item.start,c.position),1/item.driveTime);
+     item.driveTime=0;
+    }
+    b.dv.divideScalar(st.handles.size);
+   }
   }
   b.friction=finishOf(props,st);
   b.spines??=b.logs.length?b.logs:[b];
@@ -532,7 +588,8 @@ function solveIsland(props,dt,floor,shore,active,external){
   startRigid(b,steps*h,steps);
   b.spines=b.parts;b.credits=shore?.mixedImpacts;
  }
- for(const b of bodies)if(b.st.g.rings)b.forceScale=1/(steps*h*h);
+ for(const b of bodies)if(b.recordsLoads){b.forceScale=1/(steps*h*h);b.steps=steps;}
+ for(const {st} of cords)for(const hand of st.handles??[])reaction(hand,hand.at,tmp.setScalar(0));
  for(let step=steps;step>0;step--){
   for(const b of bodies)begin(b,h,gravity,1/step);
   for(const b of external)predictRigid(b,h);
@@ -554,6 +611,13 @@ function solveIsland(props,dt,floor,shore,active,external){
   }
   for(const b of bodies){finish(b,h);b.fresh=false;}
   for(const c of cords){
+   // XPBD stores a position multiplier for each sampled material point.
+   // Sum the final multipliers once per substep, never per iteration.
+   for(const hand of c.st.handles??[]){
+    const {p,f}=hand.reaction;
+    p.copy(hand.at);
+    for(const k of hand.knuckles)f.addScaledVector(k.lambda,1/(steps*h*h));
+   }
    c.rod.finish(h);
   }
  }
@@ -561,13 +625,32 @@ function solveIsland(props,dt,floor,shore,active,external){
  let calm=true;
  for(const b of bodies){
   if(b.st.held||b.vel.lengthSq()>.001||b.omega.lengthSq()>.018)calm=false;
-  if(!b.st.held)props._applyGroupTransform(b.st);
+  if(b.driven){
+   for(const h of b.st.handles)if(h.reaction){
+    const f=h.reaction.f;
+    f.addScaledVector(b.response,b.mass/b.st.handles.size).clampLength(0,pointLimit(h));
+   }
+   const shift=tmp.subVectors(b.target,b.aim);
+   if(shift.lengthSq()>1e-18||b.feedback.lengthSq()>1e-18){
+    const st=b.st;
+    st.dx+=shift.x;st.dy+=shift.y;st.dz+=shift.z;
+    st.vx+=b.feedback.x;st.vy+=b.feedback.y;st.vz+=b.feedback.z;
+    for(const {grip} of st.handles){
+     grip.carrier.position.add(shift);grip.carrier.velocity.add(b.feedback);
+    }
+    props._applyGroupTransform(st);
+   }
+   // Resolve mixed contact loads while these multipliers still belong
+   // to this pose, including on a cold, unsectioned length of stock.
+   if(b.st.wood&&(b.st.reactions.length||b.st.span)&&splitUnderLoad(props.view.activePhysics,props,b.st))continue;
+  }else if(!b.st.held)props._applyGroupTransform(b.st);
  }
  for(const c of cords){
   if(c.st.held||c.rod.vel.some(v=>v.lengthSq()>.012))calm=false;
   drawCord(c.st);
  }
  for(const st of active){
+  if(st.g.manual!==st)continue;
   st.restTime=calm?(st.restTime??0)+dt:0;
   if(st.restTime>.36){st.sleeping=true;st.vx=st.vy=st.vz=0;st.bodyState=null;}
   props._savePose(st);

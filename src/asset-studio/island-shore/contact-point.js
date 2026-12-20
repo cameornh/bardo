@@ -1,6 +1,7 @@
 import {Vector3,Quaternion} from 'three';
 import {fixed,rigidEndpoint} from './contact-work.js';
 import {materialEndpoint} from './flexible-motion.js';
+import {carriedMass} from './grip-reaction.js';
 import {orientation} from './held-pose.js';
 
 const V=(...args)=>new Vector3(...args);
@@ -21,7 +22,7 @@ function heldEndpoint(st,s,n,w,speed){
  }
  // A kinematically sampled prop can have no hand (e.g. recorded motion).
  // For physical holds always re-read velocity after any earlier impulses.
- if(mass>0){w=1/mass;speed=momentum*w;}
+ if(mass>0){w=1/carriedMass(st);speed=momentum/mass;}
  const base=linear(s,n,w,speed);
  return {speed,inverse:w,push(j){
   base.push(j);

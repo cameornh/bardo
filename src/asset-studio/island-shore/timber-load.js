@@ -16,7 +16,14 @@ function loadsOnStock(sim,st,cells){
  if(!mass)return [];
  center.divideScalar(mass);
  const hands=[];
- for(const h of st.handles??[])if(h.grip.carrier)hands.push(h.grip.carrier.position);
+ for(const h of st.handles??[]){
+  if(!h.grip.carrier)continue;
+  if(st.locked||st.span){
+   if(h.reaction)loads.push(h.reaction);
+   if(h.bearing)loads.push(h.bearing);
+  }
+  hands.push(h.bearing?.p??h.grip.carrier.position);
+ }
  const net=V(),torque=V();
  for(const l of loads){
   net.add(l.f);torque.add(l.p.clone().sub(center).cross(l.f));
@@ -32,7 +39,7 @@ function loadsOnStock(sim,st,cells){
   if(hands.length>1){
    const arm=hands[1].clone().sub(hands[0]);
    if(arm.lengthSq()>1e-10){
-    const f=torque.clone().cross(arm).divideScalar(arm.lengthSq());
+    const f=torque.clone().cross(arm).addScaledVector(arm,.5*arm.dot(net)).divideScalar(arm.lengthSq());
     loads.push({p:hands[1],f});
     torque.sub(arm.cross(f));net.sub(f);
    }
@@ -71,19 +78,41 @@ function crossSection(cells,axis,point,material){
  return composite(parts,axis);
 }
 
-export function weakestSection(sim,st){
- const {tile,g}=st,index=g.itemIndices[0],material=sim.materialWorld.palette.get(tile.items[index].materialId);
- const key=st.key.split(':')[0],sites=sim.materialWorld.lightning?.sites;
+// Unrated, weathered stock in worlds without a material library uses a
+// low effective section strength. Rated material always supplies its own
+// stress limit, whether the pull is opposed, clamped or carried by fill.
+const unrated={tensileStrength:6e4};
+export function weakestSection(sim,st,boundary){
+ const {tile,g}=st,index=g.itemIndices[0];
+ const material=sim.materialWorld?.palette?.get(tile.items[index].materialId)??unrated;
+ const key=st.key.split(':')[0],sites=sim.materialWorld?.lightning?.sites;
  const cells=g.indices.map(i=>{
   const e=tile.ellipsoids[i];
-  return {p:v(e,'c'),a:v(e,'a'),e,mass:e.dryKg*(e.left??1),site:sites?.get(ringKey(key,index,e.band))};
+  const a=v(e,'a'),mass=e.dryKg??a.length()*v(e,'b').length()*v(e,'n').length();
+  return {p:v(e,'c'),a,e,mass:mass*(e.left??1),site:sites?.get(ringKey(key,index,e.band))};
  });
  if(!cells.length)return;
- const loads=loadsOnStock(sim,st,cells);
+ if(!cells[0].e.dryKg){
+  const volume=cells.reduce((s,c)=>s+c.mass,0);
+  for(const c of cells)c.mass*=g.mass/(volume||1);
+ }
+ const loads=boundary?.loads??loadsOnStock(sim,st,cells);
  if(!loads.length)return;
- const stem=cells.reduce((a,b)=>a.e.dryKg>b.e.dryKg?a:b),dir=stem.a.clone().normalize();
+ const stem=cells.reduce((a,b)=>a.mass>b.mass?a:b),dir=stem.a.clone().normalize();
  let weakest;
- for(const {p} of cells){
+ // The two end loads can be on the same long strip. Probe the clear
+ // span and the face of the support even before thermal subdivision.
+ let samples=cells;
+ if(boundary){
+  const contacts=loads.map(l=>l.p).sort((a,b)=>a.dot(dir)-b.dot(dir));
+  const min=contacts[0].dot(dir),max=contacts.at(-1).dot(dir);
+  samples=[];
+  if(boundary.rim)samples.push({p:boundary.rim});
+  for(let i=1;i<contacts.length;i++)if(contacts[i].dot(dir)>contacts[i-1].dot(dir)+1e-8)
+   samples.push({p:contacts[i].clone().lerp(contacts[i-1],.5)});
+  for(const c of cells)if(c.p.dot(dir)>min&&c.p.dot(dir)<max)samples.push(c);
+ }
+ for(const {p} of samples){
   const face=crossSection(cells,dir,p,material);
   if(!face)continue;
   const {force,moment}=wrench(face,loads);
@@ -95,6 +124,11 @@ export function weakestSection(sim,st){
  return weakest;
 }
 
+export function splitUnderLoad(sim,props,st){
+ const fail=weakestSection(sim,st);
+ return !!fail&&sliceFibres(props,st,fail.point,fail.dir,false);
+}
+
 export function checkTimber(sim){
  const pending=sim.shore?.hotTimber;
  if(!pending?.size)return;
@@ -102,8 +136,7 @@ export function checkTimber(sim){
  for(const st of pending){
   if(st.g.manual!==st)continue;
   if(st.g.spent){strandBed?.remove(st.key);continue;}
-  const fail=weakestSection(sim,st);
-  if(fail&&sliceFibres(props,st,fail.point,fail.dir,false))continue;
+  if(splitUnderLoad(sim,props,st))continue;
   if(strandBed?.records.has(st.key))strandBed.index(st.key,st.tile,st.g);
  }
  pending.clear();

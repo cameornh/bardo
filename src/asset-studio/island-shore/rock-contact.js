@@ -122,12 +122,13 @@ export class RockContacts{
    const left=a.grip.carrier.position,right=b.grip.carrier.position;
    const axis=right.clone().sub(left).normalize();
    const book=gripReaction(st.span,axis,dt);
+   st.span.sink=this.shore;
    this.books.push(book);
    if(book.impulse>0){
     const row=st.tile.ellipsoids[st.g.indices[0]];
     const material=this.shore.sim.materialWorld?.palette?.get(s.stone);
     const failed=spanFailure(row,s.rotation,new Vector3(x,y+.5*s.thickness,z),left,right,
-     axis.multiplyScalar(book.impulse/dt),book.elasticAfter,material);
+     book.force,book.elasticAfter,material);
     if(failed)this.breaks.set(s,{...failed,book});
    }
   }

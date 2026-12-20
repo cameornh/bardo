@@ -54,6 +54,10 @@ export function advanceGrip(sim,dt){
  }
 }
 export function dropBodies(sim){
+ if(sim.shore){
+  for(const h of sim.sphereGrip?.items??[])h.reaction=null;
+  for(const h of sim.sphereGrip?.soft??[])h.reaction=null;
+ }
  for(const s of sim.sphereGrip?.soft??[])if(s.constraint&&s.body[s.slot]===s.constraint)s.body[s.slot]=null;
  for(const joint of sim.sphereGrip?.grainJoints??[])if(joint.isValid())sim.world.removeImpulseJoint(joint,true);
  const other=sim.beachHands?.parked.sphereGrip;

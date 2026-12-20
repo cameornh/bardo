@@ -251,7 +251,14 @@ export function contactIslands(props,dt,rigids){
  for(const seed of active){
   if(seen.has(seed))continue;
   if(!links.has(seed)&&!seed.g.rings&&!seed.g.shaft&&!seed.g.cord){
-   seed.bodyState=null;seed.restingOn=null;continue;
+   seed.bodyState=null;seed.restingOn=null;
+   if(seed.reactions)seed.reactions.length=0;
+   // No contact solve consumed this interval. A future collision must
+   // not average the load over all the time spent travelling freely.
+   for(const h of seed.handles??[]){
+    h.driveTime=0;h.pointImpulse?.setScalar(0);
+   }
+   continue;
   }
   const pending=[seed],stock=[],external=[];
   seen.add(seed);

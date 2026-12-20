@@ -31,11 +31,19 @@ export class BeachHands{
    if(sim.sphereGrip)advance(sim,dt);
   }else{
    try{
+    // Sample both drives against the same state. Commit impulses only
+    // after both grips have measured velocities, then project the pair
+    // after both carriers have predicted their unconstrained positions.
+    const batch=this.batch={impulses:[],carriers:[],constraints:[]};
     this.select(0);
     if(sim.sphereGrip)advance(sim,dt);
     this.select(1);
     if(sim.sphereGrip)advance(sim,dt);
-   }finally{this.select(index);}
+    for(const solve of batch.constraints)solve();
+    for(const apply of batch.impulses)apply();
+    for(const c of batch.carriers){this.select(c.slot);c.predict();}
+    for(const c of batch.carriers){this.select(c.slot);c.move();}
+   }finally{this.batch=null;this.select(index);}
   }
  }
  syncAnimals(){

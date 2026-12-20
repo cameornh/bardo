@@ -1,7 +1,10 @@
 import {divideRings} from './timber-sections.js';
 import {Vector3} from 'three';
 import {noteColony} from './reef-feeding.js';
-import {attachPoint,detachPoint,opposed,fibreToughness} from './held-pose.js';
+import {weakestSection} from './timber-load.js';
+import {fixedReaction,gripReaction,finishReaction,releaseReaction,integratePoint,reaction} from './grip-reaction.js';
+import {assess,composite,ellipse} from './residual-section.js';
+import {attachPoint,detachPoint,orientation} from './held-pose.js';
 import {pinchCord} from './stock-contact.js';
 import {admitStock,splitStock,nearestFuel} from './stock-heat.js';
 import {tether,drapeWrack} from './wrack-drape.js';
@@ -38,19 +41,33 @@ export function pairWrack(groups){
 // An estimate of passive sand pressure on the covered part of each segment.
 // Exclude the hand volume: that material is being excavated with the grip.
 export function woodAnchor(st,sim,point,radius){
- let retention=0,best=0,anchor;
+ let retention=0,nearest=Infinity,rim,spread=0;
+ const anchor=new Vector3();
+ // Excavation belongs to the union of the held volumes. Reversing
+ // which hand arrives first must leave the same bearing footprint.
+ const holes=st.handles?.size?[...st.handles].map(h=>({p:h.grip.carrier?.position??point,r:h.radius})):[{p:point,r:radius}];
+ function clearance(p){
+  let d=Infinity;
+  for(const hole of holes)d=Math.min(d,p.distanceTo(hole.p)-hole.r);
+  return d;
+ }
+ function sample(p,force,lever){
+  if(!(force>0))return;
+  retention+=force;anchor.addScaledVector(p,force);
+  spread+=force*p.distanceToSquared(point);
+  if(lever<nearest){nearest=lever;rim=p;}
+ }
  const {matter}=sim;
  for(const i of st.g.indices){
   const e=st.tile.ellipsoids[i],r=length(e,'b'),l=length(e,'a');
   const count=Math.max(3,Math.ceil(2*l/.08));
   for(let j=0;j<count;j++){
    const p=mid(e).addScaledVector(axis(e),2*(j+.5)/count-1);
-   const lever=p.distanceTo(point);
-   if(lever<radius+.025)continue;
+   const lever=clearance(p);
+   if(lever<.025)continue;
    const cover=Math.max(0,matter.groundHeight(sim,p.x,p.z)-p.y-.2*r);
    const force=58000*cover*2*r*(2*l/count);
-   retention+=force;
-   if(force*lever>best){best=force*lever;anchor=p;}
+   sample(p,force,lever);
   }
  }
  // Include individual resting parcels, even a narrow ridge that hasn't
@@ -62,34 +79,23 @@ export function woodAnchor(st,sim,point,radius){
    // A load supported exclusively by the wood moves with it. Only
    // surrounding fill can brace a section against a bending load.
    if(p.strandId===st.key&&(!p.island?.support||p.island.support.strandId===st.key))continue;
-   const q=p.position,lever=point.distanceTo(q);
-   if(lever<radius+p.radius)continue;
+   const q=p.position,lever=clearance(q);
+   if(lever<p.radius)continue;
    for(const i of st.g.indices){
     const e=st.tile.ellipsoids[i],a=axis(e),b=mid(e),r=length(e,'b');
     const u=Math.max(-1,Math.min(1,q.clone().sub(b).dot(a)/(a.lengthSq()||1)));
     b.addScaledVector(a,u);
     if(Math.hypot(q.x-b.x,q.z-b.z)>r+p.radius||q.y<b.y||q.y-b.y>r+.48)continue;
     const force=p.volume*group.material.density*9.81*1.6;
-    retention+=force;
-    if(force*lever>best){best=force*lever;anchor=b;}
+    sample(b,force,lever);
     break;
    }
   }
  }
- if(!anchor||retention<3)return;
- const arm=point.distanceTo(anchor);
- const section=point.clone().lerp(anchor,.61);
- let closest=Infinity,r=.05;
- for(const i of st.g.indices){
-  const e=st.tile.ellipsoids[i],a=axis(e),q=section.clone().sub(mid(e));
-  q.addScaledVector(a,-Math.max(-1,Math.min(1,q.dot(a)/(a.lengthSq()||1))));
-  const dist=q.length()-length(e,'b');
-  if(dist<closest){closest=dist;r=length(e,'b');}
- }
- // Effective flaw-limited bending stress for weathered deadwood. A
- // short lever or pulling along the fibres makes extraction more likely.
- const moment=Math.max(2.4,3.8e5*Math.PI*r**3/4);
- return {anchor,retention,moment,arm,damage:0};
+ if(retention<3)return;
+ anchor.divideScalar(retention);
+ const radiusOfGyration=Math.sqrt(Math.max(0,spread/retention-anchor.distanceToSquared(point)));
+ return {anchor,retention,rim,buried:true,lever:Math.max(.04,radiusOfGyration),age:0};
 }
 
 function clip(e,lo,hi){
@@ -171,26 +177,6 @@ export function applyCut(tile,cut){
  return child;
 }
 
-function tear(props,item,grip,c,anchor){
- const {st}=item,{tile,g}=st,key=st.key.split(':')[0];
- const point=c.position;
- const cut=partition(st,point,anchor);
- if(!cut)return false;
- const peer=st.span&&(st.span.a===item?st.span.b:st.span.a);
- const [left,right]=separateFibres(props,st,cut),child=right.g;
- left.sleeping=left.embedded=!!st.wood&&!peer;right.held=true;
- if(peer){
-  peer.st=left;left.held=true;peer.pin=peer.end=null;
-  peer.grip.mass=Math.max(.001,peer.grip.mass-child.mass);
-  attachPoint(peer,peer.grip,peer.grip.carrier.position,peer.radius);
- }else if(st.wood)props.view.activePhysics.shore.strandBed?.index(left.key,tile,g);
- props._savePose(left);
- item.st=right;item.pin=item.end=null;
- attachPoint(item,grip,point,item.radius);
- grip.mass=Math.max(.001,grip.mass-g.mass);
- return true;
-}
-
 function separateFibres(props,st,cut){
  const {tile,g}=st,key=st.key.split(':')[0],sim=props.view.activePhysics;
  const child=applyCut(tile,cut);
@@ -242,36 +228,75 @@ function inheritSpin(parts,omega){
 export function sliceFibres(props,st,origin,dir,rip){
  const cut=partition(st,origin,origin,{origin,dir,rip});
  if(!cut)return false;
+ releaseReaction(st.span);
+ for(const h of st.handles??[])releaseReaction(h);
  const mass=st.g.mass,parts=separateFibres(props,st,cut);
  for(const part of parts){
   for(const k of ['vx','vy','vz','vPitch','vRoll'])part[k]=st[k];
  }
  if(st.g.rings&&st.bodyState)inheritSpin(parts,st.bodyState.omega);
  for(const part of parts)props._savePose(part);
+ if(st.locked&&st.support){
+  const {anchor}=st.support;
+  const fixed=parts[anchor.clone().sub(origin).dot(dir)>0?1:0];
+  fixed.support=st.support;fixed.sleeping=fixed.embedded=true;
+  props.view.activePhysics.shore?.strandBed?.index(fixed.key,fixed.tile,fixed.g);
+  props._savePose(fixed);
+ }
  for(const item of st.handles??[]){
   const p=item.grip.carrier.position;
   item.st=parts[p.clone().sub(origin).dot(dir)>0?1:0];
-  item.st.held=true;item.pin=item.end=null;
+  item.st.held=true;item.st.locked=!!item.st.support;
+  if(item.st.wood&&!item.st.locked)props.view.activePhysics.shore?.strandBed?.follow?.(item.st);
   item.grip.mass=Math.max(.001,item.grip.mass-mass+item.st.g.mass);
   attachPoint(item,item.grip,p,item.radius);
+ }
+ if(st.drape){
+  for(const part of parts)inheritDrape(part,st.drape);
+  for(const node of st.drape.nodes)node.successor=parts[node.p.clone().sub(origin).dot(dir)>0?1:0];
  }
  return true;
 }
 
-// A small hand can pinch a branch of the mat. Its free end resists rapid
-// acceleration. Nearby strands are connected by finite, damped tethers.
-function farEnd(st,point,radius){
- let arm=radius+.085,anchor;
- for(const i of st.g.indices){
-  const e=st.tile.ellipsoids[i];
-  for(const k of [-1,1]){
-   const p=mid(e).addScaledVector(axis(e),k);
-   p.x+=st.swashHeld?.dx??0;p.z+=st.swashHeld?.dz??0;p.y+=st.swashHeld?.dy??0;
-   const d=p.distanceTo(point);
-   if(d>arm){arm=d;anchor=p;}
+// Remeshing must not stop the moving end and immediately pull it a
+// second time. Transfer the old material velocity to each new sample.
+function inheritDrape(part,old){
+ if(!part.drape)return;
+ for(const node of part.drape.nodes){
+  let best=Infinity;
+  for(const {part:row} of old.pieces)for(let i=1;i<row.length;i++){
+   const a=row[i-1],b=row[i],axis=b.p.clone().sub(a.p);
+   const t=Math.min(1,Math.max(0,node.p.clone().sub(a.p).dot(axis)/(axis.lengthSq()||1)));
+   const p=a.p.clone().lerp(b.p,t),dist=node.p.distanceToSquared(p);
+   if(dist>=best)continue;
+   best=dist;
+   node.last.copy(a.last).lerp(b.last,t).sub(p).add(node.p);
   }
  }
- return anchor;
+}
+
+// Only the stretch links carry tension across a blade. The apparent
+// section includes water and gaps between fibres. The film and a drying
+// crack change the connected fraction of that same area.
+function tearLoadedLink(props,sim,st){
+ const {g,tile}=st,film=g.treatment;
+ const material=sim.materialWorld?.palette?.get(tile.items[g.itemIndices[0]].materialId);
+ const cohesion=(material?.cohesion??12000)*.125*(film?1-.55*film.flake+.55*film.bond:1);
+ let worst=1,link;
+ for(const l of st.drape.links){
+  if(l.bend||!(l.tension>0))continue;
+  const ratio=l.tension/(cohesion*Math.min(l.a.area,l.b.area));
+  if(ratio>worst){worst=ratio;link=l;}
+ }
+ if(!link)return;
+ const {a,b}=link;
+ // Map a stretched edge back to its portion of the current stroke.
+ // If the contact joins two strokes, cut between the two endpoints.
+ const same=a.e===b.e;
+ const dir=same?axis(a.e):b.p.clone().sub(a.p);
+ const origin=same?mid(a.e).addScaledVector(dir,.5*(a.t+b.t)):a.p.clone().lerp(b.p,.5);
+ if(same&&st.swashHeld)origin.add(new Vector3(st.swashHeld.dx,st.swashHeld.dy,st.swashHeld.dz));
+ if(dir.lengthSq()>1e-10)sliceFibres(props,st,origin,dir.normalize(),false);
 }
 function nearby(props,point,radius,sizeOf){
  const links=[];
@@ -289,7 +314,7 @@ function nearby(props,point,radius,sizeOf){
    if(home.distanceTo(center)>.87*(st.g.r+size*g.r)+.055)continue;
    const other=props._activateGroup(key,tile,g);
    other.swashHeld={...p};other.held=true;other.sleeping=false;
-   links.push({other,size,sourceGroup:st.g,...tether(st,other),dx:other.dx,dy:other.dy,dz:other.dz,travel:new Vector3(),v:new Vector3()});
+   links.push({other,size,leader:st,...tether(st,other),dx:other.dx,dy:other.dy,dz:other.dz,travel:new Vector3(),v:new Vector3()});
    break;
   }
  }
@@ -308,11 +333,12 @@ export function releaseLinks(props){
 
 // Follow load from the pinch toward the anchor. A wider grasp braces
 // everything inside it. A second grip supplies the reaction on loose stock.
-function breakCrown(props,item,sim,carrier,pull,peer){
+function breakCrown(props,item,sim,peer){
+ const carrier=item.grip.carrier;
  const {st,grip,radius}=item,{tile,g}=st,sections=g.sections;
  const byId=new Map(sections.map(k=>[k.id,k]));
  const held=sections.find(k=>k.index===item.section);
- if(!held||!(pull>0))return false;
+ if(!held||!item.reaction?.f.lengthSq())return false;
  const peerPath=new Set();
  for(let p=peer&&sections.find(k=>k.index===peer.section);p;p=byId.get(p.parent))peerPath.add(p);
  let root=held;
@@ -324,14 +350,19 @@ function breakCrown(props,item,sim,carrier,pull,peer){
  // distal side and transfer the correct grip regardless of grab order.
  if(peerPath.has(root)){
   if(peer.section===item.section||!peer.grip.carrier)return false;
-  return breakCrown(props,peer,sim,peer.grip.carrier,pull,item);
+  return breakCrown(props,peer,sim,item);
  }
  const e=tile.ellipsoids[root.lobes[0]];
- const depth=Math.hypot(e.nx,e.ny,e.nz),width=Math.hypot(e.bx,e.by,e.bz);
- const lever=Math.max(depth,local.distanceTo(new Vector3(...root.origin)));
- // Approximate elliptical section modulus about the weaker axis.
- const failure=1.65e6*Math.PI*.25*width*depth*depth;
- if(pull*lever<failure)return false;
+ const material=sim.materialWorld?.palette?.get(tile.items[root.index].materialId)??{tensileStrength:1.65e6};
+ const o=new Vector3(...root.origin).sub(new Vector3(g.x,g.baseH,g.z)).applyQuaternion(orientation(st))
+  .add(new Vector3(g.x+st.dx,g.baseH+st.dy,g.z+st.dz));
+ const b=new Vector3(e.bx,e.by,e.bz),n=new Vector3(e.nx,e.ny,e.nz);
+ const face=composite([ellipse(o,b,n,material)],axis(e).normalize());
+ if(!face)return false;
+ const moment=item.reaction.p.clone().sub(o).cross(item.reaction.f);
+ const result=assess(face,item.reaction.f,moment);
+ sim.onSectionLoad?.(st,face,item.reaction.f,moment,result);
+ if(!(result.ratio>1))return false;
  const key=st.key.split(':')[0];
  const piece=root.parent<0?g:splitStock(tile,{group:g.id,joint:root.id,cut:true},props,key);
  if(!piece)return false;
@@ -354,100 +385,147 @@ function breakCrown(props,item,sim,carrier,pull,peer){
  return true;
 }
 
+// A boundary is a point with a finite force budget or a fixed bearing.
+// Use the very same reactions for support release and section loading.
+function releaseBoundary(sim,st){
+ st.locked=st.embedded=false;st.support=null;
+ for(const h of st.handles){
+  releaseReaction(h);
+  h.bearing=h.reaction=null;
+ }
+ sim.shore.strandBed?.follow?.(st);
+}
+
+function testStock(props,sim,st,handles,blocked){
+ const {support}=st,loads=[];
+ for(const h of handles){
+  // This pass evaluates only the blocked modes. Weight and bearing
+  // forces are resolved with the other contacts in the stock solve.
+  if(blocked)loads.push({p:h.reaction.p,f:h===st.span.a?blocked.clone().negate():blocked});
+  else if(h.reaction)loads.push(h.reaction);
+  if(h.bearing)loads.push(h.bearing);
+ }
+ if(!loads.length)return false;
+ if(support){
+  const demand=new Vector3(),moment=new Vector3();
+  for(const h of handles)if(h.bearing){
+   demand.add(h.bearing.f);moment.add(h.bearing.torque);
+  }
+  if(Math.hypot(demand.length(),moment.length()/(support.lever??Infinity))>support.retention){
+   releaseBoundary(sim,st);
+   return true;
+  }
+ }
+ if(st.g.coral){
+  const [a,b]=handles;
+  return breakCrown(props,b??a,sim,b?a:null);
+ }
+ if(!st.wood)return false;
+ const fail=weakestSection(sim,st,{loads,rim:support?.rim});
+ return !!fail&&sliceFibres(props,st,fail.point,fail.dir,false);
+}
+
+function solveHolds(props,sim,item,dt){
+ const {st}=item,span=st.span;
+ if(span&&span.b!==item)return;
+ if(st.locked){
+  const handles=[...st.handles];
+  // Re-sample the covered footprint while held. Removing the fill
+  // releases the original material point without needing to re-grab.
+  if(st.support.buried&&(st.support.age+=dt)>=.1){
+   const h=handles[0];
+   st.support=woodAnchor(st,sim,h.grip.carrier.position,h.radius);
+   if(!st.support){releaseBoundary(sim,st);return;}
+  }
+  const books=handles.map(h=>fixedReaction(h,st.support,dt));
+  const broken=testStock(props,sim,st,handles);
+  for(const [i,h] of handles.entries())finishReaction(sim.shore,books[i],h,broken);
+ }else if(span){
+  const {a,b}=span;
+  const axis=b.grip.carrier.position.clone().sub(a.grip.carrier.position).normalize();
+  const book=gripReaction(span,axis,dt);
+  const broken=testStock(props,sim,st,[a,b],book.force);
+  finishReaction(sim.shore,book,span,broken);
+ }
+}
+
 export function strandGrip(props,sim,point,radius,sizeOf){
- const grip=sim?.sphereGrip;
- if(!grip?.bounded||!props.hand.length)return;
+ const grip=sim?.sphereGrip,hand=props.hand;
+ if(!grip?.bounded||!hand.length)return;
  grip.slot=sim.beachHands?.index??0;
- let wrack=false,wood=false;
- for(const item of props.hand){
+ grip.points=hand;
+ let wrack=false;
+ for(const item of hand){
   const {st}=item;
   attachPoint(item,grip,point,radius);
   if(st.g.cord)pinchCord(item,point,radius);
   if(st.g.coral){
    item.section=nearestFuel(st.tile,st.g,point);
    st.locked=st.g.coral.attached;
-   wood=true;
+   st.support=st.locked?{anchor:new Vector3(st.g.x+st.dx,st.g.baseH+st.dy,st.g.z+st.dz),retention:Infinity}:null;
   }else if(st.wood){
-   if(st.span){wood=true;continue;}
-   item.pin=woodAnchor(st,sim,point,radius);
-   st.locked=!!item.pin;wood=true;
+   st.support=woodAnchor(st,sim,point,radius);
+   st.locked=!!st.support;
+   st.embedded=false;
    if(!st.locked)sim.shore.strandBed?.follow?.(st);
   }else if(isWrack(st.g)){
    wrack=true;
-   item.end=farEnd(st,point,radius);
   }
  }
- if(!wrack&&!wood){
-  grip.strandForce=(_force,_carrier,dt)=>scheduleSwings(props.hand,grip,dt);
-  return;
- }
  const links=props.links=wrack?nearby(props,point,radius,sizeOf):[];
- const start=point.clone(),delta=new Vector3(),bend=new Vector3(),spring=new Vector3();
+ const spring=new Vector3();
  grip.strandForce=(force,c,dt)=>{
   grip.dt=dt;
   let locked=false;
-  delta.copy(c.position).sub(start);
-  for(const item of props.hand??[]){
-   const {st,pin}=item;
-   if(st.g.coral){
-    const rooted=st.g.coral.attached;
-    const span=st.span;
-    if(span){
-     // Resolve a two-handed pull once. Both claims must stay on the
-     // right pieces if a parent is pulled away from a held tip.
-     if(span.b===item){
-      const extra=grip.target.distanceTo(span.a.grip.target)-span.length;
-      const pull=Math.min(grip.forceLimit,span.a.grip.forceLimit,extra*1580);
-      if(pull>0)breakCrown(props,item,sim,c,pull,span.a);
-     }
-     if(item.st.g.fixed)locked=true;
-    }else if(rooted){
-     const pull=Math.min(grip.forceLimit,grip.target.distanceTo(c.position)*155*st.g.mass);
-     if(!breakCrown(props,item,sim,c,pull,null))locked=true;
+  for(const item of hand){
+   const {st}=item;
+   if(st.g.cord)continue;
+   if(c.mobile&&!st.locked&&!st.drape){
+    (item.drive??=new Vector3()).copy(force).multiplyScalar(st.g.mass);
+    if(st.wood||st.g.shaft){
+     if(!item.driveTime)(item.start??=new Vector3()).copy(c.position);
+     item.driveTime+=dt;
     }
-    continue;
    }
-   if(!st.wood&&!isWrack(st.g))continue;
-   if(st.span&&!st.locked){
-    if(st.span.b===item&&opposed(st,dt)){
-     const peer=st.span.a.grip.carrier;
-     if(tear(props,item,grip,c,peer.position)&&st.wood){
-      sim.shore.strandBed?.follow?.(st.span.a.st);
-      sim.shore.strandBed?.follow?.(item.st);
-     }
+   if(st.drape){
+    if(!st.span||st.span.b===item)tearLoadedLink(props,sim,st);
+   }else if(st.locked||st.span){
+    // Rolling contacts integrate their blocked mode on the swash clock.
+    if(!st.g.grain?.stone&&(!st.span||st.span.b===item)){
+     const batch=sim.beachHands?.batch;
+     if(batch&&st.span)batch.constraints.push(()=>solveHolds(props,sim,item,dt));
+     else solveHolds(props,sim,item,dt);
     }
-   }else if(pin&&st.locked){
-    const axis=bend.copy(start).sub(pin.anchor).normalize();
-    // Static support already carries gravity. Only the requested pull
-    // should accumulate damage while the hand is stationary.
-    const load=spring.copy(grip.target).sub(c.position);
-    const effort=Math.min(grip.forceLimit,load.length()*155*st.g.mass/(1+23*dt+155*dt*dt));
-    const transverse=Math.sqrt(Math.max(0,1-(axis.dot(load)/(load.length()||1))**2));
-    const strength=pin.moment/(pin.arm*(.16+.84*transverse));
-    const limit=Math.min(pin.retention,strength);
-    pin.damage+=dt*Math.max(0,effort/limit-1)*6;
-    if(pin.damage<1){locked=true;continue;}
-    st.locked=false;
-    if(strength<pin.retention)tear(props,item,grip,c,pin.anchor);
-    sim.shore.strandBed?.follow?.(item.st);
-   }else if(item.end){
-    const tension=Math.max(.02,st.g.mass)*bend.copy(force).add(sim.world.gravity).length();
-    if(tension>(.9+st.g.mass*5)*fibreToughness(st.g)&&delta.length()>.036&&grip.target.distanceTo(c.position)>.39&&
-       tear(props,item,grip,c,farEnd(st,c.position,item.radius)??item.end))item.end=null;
+   }else{
+    reaction(item,c.position,item.drive??force.clone().multiplyScalar(st.g.mass));
+    integratePoint(item,dt);
    }
+   if(item.st.locked)locked=true;
   }
-  scheduleSwings(props.hand,grip,dt);
+  scheduleSwings(hand,grip,dt);
   for(let j=links.length-1;j>=0;j--){
    const link=links[j],{other:s,v,travel}=link;
    if(s.handles?.size){links.splice(j,1);continue;}
+   // A cut replaced the nodes. Follow the original material point
+   // only while its side remains carried, never a stale drape.
+   if(link.leader.g.manual!==link.leader){
+    const piece=link.source.successor;
+    if(!piece?.drape||!hand.some(h=>h.st===piece)){letGo(props,link);links.splice(j,1);continue;}
+    link.source=piece.drape.nodes.reduce((a,b)=>a.p.distanceToSquared(link.source.p)<b.p.distanceToSquared(link.source.p)?a:b);
+    link.leader=piece;
+   }
    spring.copy(link.source.p).sub(link.origin).sub(travel);
-   const bond=Math.sqrt((link.sourceGroup.treatment?.bond??0)*(s.g.treatment?.bond??0));
+   const bond=Math.sqrt((link.leader.g.treatment?.bond??0)*(s.g.treatment?.bond??0));
    const gain=1+3*bond,stretch=1+.4*bond;
-   if(spring.length()>.19*stretch||delta.length()>.10*stretch&&grip.target.distanceTo(c.position)>.39*stretch){
+   // Viscous resistance is relative to the material point, so common
+   // motion cannot load or unload the connection between blades.
+   const relative=(link.relative??=new Vector3()).subVectors(link.source.p,link.source.last).divideScalar(dt).sub(v);
+   spring.multiplyScalar(210*gain).addScaledVector(relative,15*Math.sqrt(gain));
+   if(spring.length()>210*gain*.19*stretch){
     letGo(props,link);links.splice(j,1);continue;
    }
-   spring.multiplyScalar(210*gain).addScaledVector(v,-15*Math.sqrt(gain));
-   force.addScaledVector(spring,-s.g.mass/(grip.mass+s.g.mass));
+   (link.source.load??=new Vector3()).addScaledVector(spring,-s.g.mass);
+   if(link.source.fixed)force.addScaledVector(spring,-s.g.mass/Math.max(.001,grip.mass));
    v.addScaledVector(spring,dt).addScaledVector(sim.world.gravity,dt);
    travel.addScaledVector(v,dt);
    if(travel.y<0){travel.y=0;v.y=0;}

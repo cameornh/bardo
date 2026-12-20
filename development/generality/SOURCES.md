@@ -4,6 +4,8 @@
 
 ## 2026-12-20
 
+- [Point loads and support controls](../../tests/studio-hold-reaction.test.js) close item 4. Compare the [former grip correction](https://github.com/cameornh/bardo/blob/9729ca1/src/asset-studio/island-shore/held-pose.js) and [pull estimates](https://github.com/cameornh/bardo/blob/9729ca1/src/asset-studio/island-shore/strand-pull.js) with the [new point reactions](../../src/asset-studio/island-shore/grip-reaction.js). [Measurements and limits](../physics/SHORELINE.md#grip-reactions) cover force, work, rope slip and the different physics step sizes.
+
 - [Mixed contact checks](../../tests/studio-mixed-contact.test.js) close item 3. Compare the [original pair selection](https://github.com/cameornh/bardo/blob/1f5eade/src/asset-studio/island-shore/stock-contact.js) with the [current surface and wake rules](../../src/asset-studio/island-shore/mixed-contact.js). The [measurements](../physics/SHORELINE.md#mixed-contacts) include the offset inertia control, a loaded stack, slip, release and contact work. [Knot reuse](../../tests/studio-crown-coral.test.js) and [span failure](../../tests/studio-edge-contact.test.js) check that compression still carries load.
 
 - [Section tests](../../tests/studio-residual-section.test.js), [grab and release](../../tests/studio-shore-contacts.test.js) and the [heated span](../../tests/studio-edge-contact.test.js) cover finding 2. [Measurements and assumptions](../physics/SHORELINE.md#residual-strength) include beam orientation, different ways of loading the beam, heat, contact work and CPU timing.
