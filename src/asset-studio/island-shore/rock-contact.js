@@ -1,3 +1,4 @@
+import {contactWork} from './contact-work.js';
 import {Vector3,Quaternion} from 'three';
 import {facePlanes,MIN_VOLUME} from './rock-shape.js';
 import {MineralSparks} from './rock-sparks.js';
@@ -5,7 +6,7 @@ import {gels,gripFactor,impactGel} from './gels.js';
 import {settleSpin} from './rigid-swash.js';
 import {key} from './pools.js';
 import {contactFailure,spanFailure} from './edge-load.js';
-import {splitStone,chipShelf} from './rock-fracture.js';
+import {splitStone,chipShelf,spallWorkPerVolume} from './rock-fracture.js';
 
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 const center=s=>new Vector3(s.px,s.floor+s.lift+.5*s.thickness,s.pz);
@@ -152,27 +153,42 @@ export class RockContacts{
   const oblique=tangent&&tangent.length()>.35*approach;
   this.queue(s,n,energy,oblique?tangent.clone().normalize():null);
  }
- rub(s,b,point,n,tangent,approach,load,surface){
-  const {props,sea,land,sim}=this.shore;
-  const speed=tangent.length(),inv=s.invMass+(b?.invMass??0);
-  const impact=.5*Math.max(0,approach)**2/inv;
-  const friction=Math.min(.34*load*speed,.5*speed*speed/inv);
-  const share=b ? .5 : 1;
+ rub(s,b,point,n,tangent,approach,load,surface,work=contactWork(approach,load,s.invMass+(b?.invMass??0))){
+  if(!work.total)return;
+  const {props,land,sim}=this.shore;
+  const before=this.sparks.emittedJ;
+  this.trace(s,b,point,n,tangent,approach,load,surface,work.total);
+  // Reserve only particles that actually left the interface. A wet
+  // contact or full particle pool keeps this energy at the contact.
+  const emitted=this.sparks.emittedJ-before;
+  const retained=Math.max(0,1-emitted/work.total);
+  const shelf=surface?.shelf,lobe=surface?.lobe;
+  const share=b||lobe?.faces||lobe?.inclusion ? .5 : 1;
+  const impact=work.normal*retained,friction=work.shear*retained;
   const react=(body,sign)=>{
    if(body.tile==null||this.breaks.has(body))return;
    const direction=n.clone().multiplyScalar(sign),slide=tangent.clone().multiplyScalar(sign);
    const material=sim.materialWorld?.palette?.get(body.stone);
-   if(material&&load>0&&impact+friction>0){
+   if(material&&load>0){
     const tile=props._loadTile(body.tile,land,sim.sandTerrain);
     const row=tile.ellipsoids[tile.groups[body.groupId]?.indices[0]];
     const force=direction.clone().multiplyScalar(-load/this.dt)
-     .addScaledVector(slide,-friction/Math.max(1e-12,speed*speed*this.dt));
+     .addScaledVector(slide.clone().normalize(),-Math.abs(work.frictionImpulse)/this.dt);
     const chip=contactFailure(row,body.rotation,center(body),point,force,(impact+friction)*share,material);
     if(chip){this.breaks.set(body,chip);return;}
    }
    if(impact>0)this.damage(body,direction,impact*share,slide,approach);
   };
   react(s,1);if(b)react(b,-1);
+  const shelfWork=shelf?impact*(1-share):0;
+  if(shelfWork>(this.chips.get(shelf)?.energy??0)&&(!lobe.faces||shelfWork>=MIN_VOLUME*spallWorkPerVolume)){
+   this.chips.set(shelf,{lobe,energy:shelfWork,n:n.clone().negate(),local:surface.local});
+  }
+  this.shore.onContactWork?.({...work,emitted,first:(impact+friction)*share,second:b?(impact+friction)*share:shelfWork});
+ }
+ trace(s,b,point,n,tangent,approach,load,surface,work){
+  const speed=tangent.length(),inv=s.invMass+(b?.invMass??0);
+  const {props,sea,land,sim}=this.shore;
   const strike=approach>2.4;
   if(load<.00001||(!strike&&(speed<.045||(!s.held&&!b?.held&&speed<.6))))return;
   const mark=(body,normal,other,face)=>{
@@ -208,7 +224,6 @@ export class RockContacts{
   s.nextFlash=this.time+.075;
   if(b)b.nextFlash=s.nextFlash;
   const rand=()=>((this.seed=Math.imul(1664525,this.seed)+1013904223>>>0)/4294967296);
-  const work=impact+friction;
   for(let i=0;i<4;i++){
    const v=tangent.clone().multiplyScalar((.23+rand()*.85)/Math.max(.1,speed));
    v.add(new Vector3(rand()-.5,rand()*.74,rand()-.5)).addScaledVector(n,-.21*rand());
@@ -259,14 +274,13 @@ export class RockContacts{
    const {n,point,face}=hit,v=velocity(s),approach=-v.dot(n),tangent=v.clone().addScaledVector(n,approach);
    const j=Math.max(0,approach)*(s.held||approach<.55?1:1+(gels[s.gel]?.rebound??.16));
    if(s.gel)impactGel(s,approach);
-   if(s.stone&&approach>2.2&&(hit.lobe.faces||hit.lobe.inclusion)){
-    const energy=.5*approach**2/s.invMass;
-    if(energy>1.5+320*Math.min(.14,hit.lobe.bound)**2&&!this.chips.has(shelf))
-     this.chips.set(shelf,{lobe:hit.lobe,energy,n,local:face.local});
-   }
-   if(s.stone&&(approach>0||s.held))this.rub(s,null,point,n.clone().negate(),tangent,approach,(j+Math.min(.2,best/this.dt))/s.invMass,face);
    const friction=(s.generation?.73:.49)*gripFactor(s);
-   v.addScaledVector(n,j).addScaledVector(tangent,-Math.min(1,friction*j/(tangent.length()||1)));
+   const speed=tangent.length(),drag=Math.min(speed,friction*j);
+   if(s.stone&&j>0){
+    const work=contactWork(approach,j/s.invMass,s.invMass,speed,drag/s.invMass,s.invMass);
+    this.rub(s,null,point,n.clone().negate(),tangent,approach,work.normalImpulse,{...face,shelf,lobe:hit.lobe},work);
+   }
+   v.addScaledVector(n,j).addScaledVector(tangent,-drag/(speed||1));
    if(n.y>0)settleSpin(s,j*n.y);
    s.vx=v.x;s.vy=v.y;s.vz=v.z;
    // The normal projection alone moves a resting chip downslope by

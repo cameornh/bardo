@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Vector3,Quaternion} from 'three';
+import R from '@dimforge/rapier3d-compat';
+import {boxFaces,clip,hullShape} from '../src/asset-studio/fracture-cells.js';
 import {cuttingEdges,cutCell,axes,piece,solidVolume} from '../src/asset-studio/island-shore/rock-shape.js';
 import {mineralEdges,sweepEdges,scoreCut,contactStroke} from '../src/asset-studio/island-shore/cutting.js';
 import {advanceEdges,cutFlexible} from '../src/asset-studio/island-shore/edge-contact.js';
@@ -230,4 +232,66 @@ test('spending separation work alone cannot change the geometry or sharpness of 
  assert.ok(index>=0);
  scoreCut({stroke:V(0,-1,0),sweep:{e,work:4}}, {},V(1,0,0),.1,{cutEnergy:2500});
  assert.deepEqual(edges(),before);
+});
+
+function passTimber(va,vb,dt,materialId='pebble-quartz',stationary=false){
+ const {sim,props,wood,tile,row}=scene(),events=[];
+ const s={stone:materialId,groupId:1,faceted:true,tile:'0,0',rotation:new Quaternion().setFromUnitVectors(V(1,0,0),V(0,-1,0)),
+  invMass:.5,radius:.04,px:4,pz:4,floor:.04,dx:0,dz:0,lift:0,vx:0,vy:va,vz:0,wx:0,wy:0,wz:0,awake:!stationary};
+ const edge={cx:4,cy:.07,cz:4,ax:.03,ay:0,az:0,bx:0,by:.03,bz:0,nx:0,ny:0,nz:.02,
+  planes:[[-1,0,0,1],[.18,1,0,.18,1],[.18,-1,0,.18],[0,0,1,1],[0,0,-1,1]]};
+ tile.ellipsoids.push(edge);
+ tile.groups.push({id:1,x:4,z:4,r:.06,baseH:s.floor,indices:[1]});
+ wood.mass=2;
+ const st=props._activateGroup('0,0',tile,wood);
+ sim.shore.stones.local.set('tool',s);
+ sim.shore.onContactWork=e=>events.push(e);
+ advanceEdges(sim.shore,dt);
+ s.lift+=dt*va;
+ st.dy+=dt*vb;st.vy=vb;
+ props._applyGroupTransform(st);
+ advanceEdges(sim.shore,dt);
+ return {events,s,st,kerf:row.kerf??0};
+}
+test('timber and a sharp edge see relative motion, including a sleeping edge and a common translation',()=>{
+ for(const dt of [1/24,1/48]){
+  const still=passTimber(-3,-3,dt);
+  assert.equal(still.kerf,0);assert.equal(still.events.length,0);
+  const strokes=[passTimber(-1,0,dt),passTimber(0,1,dt,'pebble-dark',true),passTimber(2,3,dt)];
+  for(const {events,kerf,s,st} of strokes){
+   assert.equal(events.length,1);
+   assert.ok(kerf>0&&kerf<1);
+   assert.ok(Math.abs(kerf-strokes[0].kerf)<1e-9);
+   const {speed,impulse,work}=events[0];
+   assert.ok(Math.abs(1-speed)<1e-9);
+   assert.ok(Math.abs(s.vy-st.vy+1-impulse)<1e-9);
+   assert.ok(Math.abs(.5*(1-(s.vy-st.vy)**2)-work)<1e-9);
+  }
+ }
+});
+
+test('a non-mineral rigid wedge wakes untouched stock and recoils on its first cut',async t=>{
+ await R.init();
+ const {sim,wood,row}=scene();
+ const world=new R.World(sim.world.gravity);
+ t.after(()=>world.free());
+ const body=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(4,.01,3.95));
+ let faces=boxFaces({center:[0,0,0],half:[.03,.03,.02]});
+ for(const sign of [1,-1]){
+  const n=V(.18,sign,0);
+  faces=clip(faces,n.clone().normalize(),.0054/n.length(),'slice');
+ }
+ const shape=hullShape(faces,'driftwood');
+ const vertices=faces.flatMap(f=>f.points.flatMap(p=>p.toArray()));
+ world.createCollider(R.ColliderDesc.convexHull(new Float32Array(vertices)).setMass(2),body);
+ body.setRotation(new Quaternion().setFromAxisAngle(V(0,1,0),-Math.PI/2),true);
+ body.setLinvel(V(0,0,1),true);
+ sim.bodies.set('wedge',{body,field:{shapes:[shape]},probeCenter:V(),probeRadius:.05,cutFactory:true,scale:V(1,1,1)});
+ advanceEdges(sim.shore,.02);
+ assert.equal(wood.manual,undefined);
+ body.setTranslation(V(4,.01,3.97),true);
+ advanceEdges(sim.shore,.02);
+ assert.ok(row.kerf>0&&row.kerf<1);
+ assert.ok(wood.manual.vz>0&&body.linvel().z<1);
+ assert.ok(Math.abs(2*body.linvel().z+wood.mass*wood.manual.vz-2)<1e-6);
 });

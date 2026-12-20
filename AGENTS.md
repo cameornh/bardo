@@ -4,7 +4,9 @@
 
 Bardo is a simulation sandbox. Start upstream. Identify the state, interactions, constraints and conservation laws that could produce the requested observation. Implement the smallest reusable physical or biological model that explains when the outcome happens, when it fails and what else it implies. Use the requested example as a test case. Never encode a desired outcome as a recipe, item check, use counter, scripted success, hidden attachment or one-off force. A stone edge can lose material under load, stay sharp or expose a keener edge. Sharpness should come from the surviving geometry.
 
-Before coding, trace the existing causal path and look for another system with the same underlying need. Let intrinsic properties, anatomy, environment, initial conditions and boundary conditions vary. Keep the law shared. Check a changed material, scale, orientation or arrangement and a control where the effect should disappear. Account for displaced mass, momentum and energy, and state the resolution and assumptions of approximations. If a general solution is out of reach, document the missing mechanism in the [generality backlog](development/generality/BACKLOG.md) and report the limitation honestly. Do not fake the example.
+Before coding, trace the existing causal path and look for another system with the same underlying need. Let intrinsic properties, anatomy, environment, initial conditions and boundary conditions vary. Keep the law shared. Check a changed material, scale, orientation or arrangement and a control where the effect should disappear. Account for displaced mass, momentum and energy, and state the resolution and assumptions of approximations. Resolve shortcuts in new work at their source before shipping. If the underlying mechanism is still missing, state the limitation plainly and leave that behavior out.
+
+The [generality backlog](development/generality/BACKLOG.md) is a finite cleanup of the original audit. A new entry must point to a pre-existing issue missed in that audit. Never use it to defer a shortcut in a new feature. Retire resolved entries with evidence.
 
 ## Development
 

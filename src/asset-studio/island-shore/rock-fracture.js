@@ -17,7 +17,7 @@ function dimensions(row,volume){
  // volume. Keep the swash footprint proportional to material actually left.
  const length=Math.min(Math.max(a,b,c),1.44*Math.cbrt(volume));
  const thickness=Math.min(c,Math.sqrt(volume/length)*1.18);
- return {length,thickness,volume};
+ return {length,thickness,volume,faceted:!!row.planes};
 }
 
 function record(props,key,cut){
@@ -130,6 +130,7 @@ export function splitStone(shore,s,normal,energy,glance,partition){
 
 // Debit the struck block, then update collision, support and replay from
 // the same remaining solid. A second strike can only cut what is left.
+export const spallWorkPerVolume=250000;
 export function chipShelf(shore,shelf,lobe,energy,normal,local){
  const {key,id}=shelf,{props,land,sim,stones,strandBed}=shore;
  const tile=props._loadTile(key,land,sim.sandTerrain),g=tile.groups[id],i=lobe.i;
@@ -139,10 +140,11 @@ export function chipShelf(shore,shelf,lobe,energy,normal,local){
  if(e.planes){
   const direction=new Vector3(...frame.map(v=>normal.dot(v))).normalize();
   // Effective spalling work per volume for this weathered bed (J/m³).
-  const cells=cutCell(e,direction,local,energy/250000);
+  const cells=cutCell(e,direction,local,energy/spallWorkPerVolume);
   if(!cells)return;
   const {a,b}=cells,volume=b.volume*determinant(frame);
   shelf.volume??=g.indices.reduce((v,j)=>v+solidVolume(tile.ellipsoids[j]),0);
+  energy-=volume*spallWorkPerVolume;
   const mass=g.mass*(volume/shelf.volume);
   if(!(mass>0&&mass<g.mass))return;
   const c=vec(e,'c').add(offset(frame,b.center)),row=piece(e,b,frame,c);
@@ -159,7 +161,9 @@ export function chipShelf(shore,shelf,lobe,energy,normal,local){
   const grain=looseGrain(length,thickness,2.2,{nx:0,ny:1,nz:0},false);
   grain.stone='coquina-rock';grain.generation=1;
   const mass=2200*Math.PI/6*length*thickness*2*frame[1].length();
-  if(mass>=g.mass)return;
+  const toughness=separationEnergy(sim.materialWorld?.palette?.get(grain.stone)??{cutEnergy:300});
+  energy-=Math.PI*.25*length*thickness*toughness;
+  if(energy<=0||mass>=g.mass)return;
   const flake={x:e.cx,z:e.cz,baseH:e.cy-thickness/2,seat:0,shift:0,grain,mass,r:length*.62,stoneId:key+':flake:'+i};
   cut={rock:true,flake,index:i,id};
  }
@@ -169,7 +173,7 @@ export function chipShelf(shore,shelf,lobe,energy,normal,local){
  record(props,key,cut).set(part.id,grainSample(part));
  if(strandBed?.records.has(key+':'+id))strandBed.index(key+':'+id,tile,g);
  const s=stones.track(part,key);
- const v=normal.clone().add(new Vector3(0,.35,0)).normalize().multiplyScalar(Math.min(2.3,Math.sqrt(.05*energy/mass)));
+ const v=normal.clone().add(new Vector3(0,.35,0)).normalize().multiplyScalar(Math.min(2.3,Math.sqrt(.05*Math.max(0,energy)/mass)));
  s.invMass=1/mass;s.floor=stones.bed(s.x,s.z);s.lift=Math.max(0,part.baseH-s.floor);
  s.vx=v.x;s.vy=v.y;s.vz=v.z;s.speed=Math.hypot(v.x,v.z);
  s.dropped=true;s.material=s.stone;stones.motion.revision++;

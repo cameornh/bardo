@@ -1,5 +1,6 @@
 import {Quaternion,Vector3} from 'three';
-import {activeMass,heat,phaseState,surfaceState} from './material-reactions.js';
+import {activeMass,heat} from './material-reactions.js';
+import {emptyInventory,mixInventory,equilibrate} from './material-transfer.js';
 import {seedMatter} from './loose-matter.js';
 import {separateMeltRegions,structureBody} from './fracture.js';
 
@@ -68,14 +69,10 @@ function emit(sim,r,zone,available){
  }
  if(weight>0)velocity.copy(r.body.velocityAtPoint(center.divideScalar(weight)));
  for(const p of packets)p.body.setLinvel(p.velocity.add(velocity).sub(mean),true);
- const state=surfaceState(liquid,id,center,4*volume**(2/3),mass);
- state.mass=mass;state.h=0;state.fuel=0;state.water=0;state.bulkWater=0;
- for(const s of samples){
-  const share=activeMass(s)/mass;state.h+=s.h*share;state.fuel+=s.fuel*share;
-  if(s.charFuel)state.charFuel=(state.charFuel??0)+s.charFuel*share;
-  state.water+=s.water;state.bulkWater+=s.bulkWater;
- }
- Object.assign(state,phaseState(liquid,state.h),{group:g,radius:Math.cbrt(volume)*.4});
+ const state=emptyInventory(liquid,id,center,4*volume**(2/3));
+ for(const s of samples)mixInventory(state,s,activeMass(s));
+ Object.assign(state,{group:g,radius:Math.cbrt(volume)*.4});
+ equilibrate(sim,[state],true);
  sim.materialWorld.loose.set(id,state);g.thermal=state;
  if(zone.includes(sim.materialWorld.probe))sim.materialWorld.probe=state;
  sim.matter.meltedMass+=mass;

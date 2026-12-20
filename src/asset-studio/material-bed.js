@@ -1,4 +1,5 @@
 import {depositState,mixDeposit,takeDeposit} from './deposit-heat.js';
+import {equilibrate} from './material-transfer.js';
 import {SurfaceWork} from './sound-work.js';
 import {entrainment,repose,launchGrain,driftGrain} from './wind-sand.js';
 
@@ -11,15 +12,21 @@ const area=BED_CELL**2;
 export const bedKey=(x,z)=>Math.abs(x)<2**24&&Math.abs(z)<2**24?x+2**25*z:x+','+z;
 const directions=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,Math.SQRT2],[-1,-1,Math.SQRT2],[1,-1,Math.SQRT2],[-1,1,Math.SQRT2]];
 export class MaterialBed{
- constructor(material,liquid){this.material=material;this.liquid=liquid;this.nodes=new Map();this.version=0;this.grains=[];this.grainCredit=0;this.seed=71;this.thermalCells=[];this.thermalCursor=0;}
+ constructor(material,liquid,sim){this.sim=sim;this.material=material;this.liquid=liquid;this.nodes=new Map();this.version=0;this.grains=[];this.grainCredit=0;this.seed=71;this.thermalCells=[];this.thermalCursor=0;}
  at(x,z){return this.nodes.get(bedKey(x,z));}
  add(x,z,volume,owner,thermal=null){
   const u=x/BED_CELL,v=z/BED_CELL,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
   const corners=[[i,j,(1-a)*(1-b)],[i+1,j,a*(1-b)],[i,j+1,(1-a)*b],[i+1,j+1,a*b]];
   if(this.nodes.size+corners.filter(([x,z,w])=>w>0&&!this.at(x,z)).length>MAX_BED_NODES)return false;
+  const changed=[];
   for(const [x,z,w] of corners)if(w){
-   const c=this.node(x,z,owner);mixDeposit(this,c,volume*w,thermal,BED_CELL);c.h+=volume*w/area;
-  }this.version++;return true;
+   const c=this.node(x,z,owner),dest=mixDeposit(this,c,volume*w,thermal,BED_CELL);
+   c.h+=volume*w/area;
+   if(dest)changed.push(dest);
+  }
+  if(thermal){takeDeposit(thermal,volume*this.material.density);changed.push(thermal);}
+  if(changed.length)equilibrate(this.sim,changed,this.liquid);
+  this.version++;return true;
  }
  node(x,z,owner){
   const k=bedKey(x,z);let c=this.nodes.get(k);
@@ -52,9 +59,11 @@ export class MaterialBed{
  move(c,nx,nz,amount){
   if(amount<=0||(!this.at(nx,nz)&&this.nodes.size>=MAX_BED_NODES))return 0;
   const neighbour=this.node(nx,nz,c.owner);
-  mixDeposit(this,neighbour,amount*area,c.thermal,BED_CELL);
+  const dest=mixDeposit(this,neighbour,amount*area,c.thermal,BED_CELL);
   if(c.thermal)takeDeposit(c.thermal,amount*area*this.material.density);
-  neighbour.h+=amount;c.h-=amount;return amount;
+  neighbour.h+=amount;c.h-=amount;
+  if(dest)equilibrate(this.sim,c.thermal?[dest,c.thermal]:[dest],this.liquid);
+  return amount;
  }
  random(){this.seed=(Math.imul(1664525,this.seed)+1013904223)>>>0;return this.seed/4294967296;}
  saltate(dt,wind,wx,wz,shear,cells,floor){

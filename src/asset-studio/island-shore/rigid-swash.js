@@ -1,5 +1,6 @@
 // Loose beach finds have individual world positions and angular momentum.
 // Sparse contacts stay on the CPU, next to the authoritative water/bed samples.
+import {contactWork} from './contact-work.js';
 import {waterPressure} from './water-entry.js';
 import {GelMats} from './gel-cohesion.js';
 import {GelLinks,gels,gripFactor,impactGel,updateGel} from './gels.js';
@@ -116,7 +117,7 @@ function accelerate(s,dt,sea,props,pores){
 
 // Normal restitution plus a friction impulse at the contact patch. Inverse
 // inertia of the rounded collision envelope is 5 / (2 m r²).
-function collide(a,b,rocks,links){
+export function collide(a,b,rocks,links){
  if(a.held&&b.held){
   // Pieces captured by one grab share a rigid pose.
   for(const h of a.carrier.handles??[])for(const v of b.carrier.handles??[])if(v.grip===h.grip)return;
@@ -157,15 +158,6 @@ function collide(a,b,rocks,links){
  if(a.gel||b.gel)links.touch(a,b);
  a.awake=b.awake=true;
  const approach=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny+(a.vz-b.vz)*nz;
- if(rocks&&a.stone&&b.stone&&(approach>.15||a.held||b.held)){
-  const normal=new Vector3(nx,ny,nz);
-  const tangent=new Vector3(a.vx-b.vx,a.vy-b.vy,a.vz-b.vz).addScaledVector(normal,-approach);
-  const spin=new Vector3(a.wx*a.radius+b.wx*b.radius,a.wy*a.radius+b.wy*b.radius,a.wz*a.radius+b.wz*b.radius);
-  tangent.add(spin.cross(normal));
-  const t=a.radius/r;
-  const point=new Vector3(a.px+(b.px-a.px)*t,a.floor+a.lift+.5*a.thickness+dy*a.thickness/(2*height),a.pz+(b.pz-a.pz)*t);
-  rocks.rub(a,b,point,normal,tangent,approach,(Math.max(0,approach)+Math.min(.2,overlap/rocks.dt))/denom);
- }
  if(approach<=0)return;
  const rebound=a.gel||b.gel?Math.max(gelRebound(a),gelRebound(b)):.16;
  if(a.gel||b.gel){impactGel(a,approach);impactGel(b,approach);}
@@ -173,6 +165,16 @@ function collide(a,b,rocks,links){
  const slip=(a.vz-b.vz)*nx-(a.vx-b.vx)*nz-a.wy*a.radius-b.wy*b.radius;
  const limit=.38*j*Math.min(gripFactor(a),gripFactor(b));
  const jt=clamp(slip/(3.5*inv),-limit,limit);
+ if(rocks&&a.stone&&b.stone&&(approach>.15||a.held||b.held)){
+  const normal=new Vector3(nx,ny,nz);
+  const tangent=new Vector3(-nz,0,nx).multiplyScalar(slip);
+  const t=a.radius/r;
+  const point=new Vector3(a.px+(b.px-a.px)*t,a.floor+a.lift+.5*a.thickness+dy*a.thickness/(2*height),a.pz+(b.pz-a.pz)*t);
+  // The swash solver transfers tangential momentum in the horizontal
+  // plane and changes yaw. Include exactly these degrees of freedom.
+  const work=contactWork(approach,j,denom,slip,jt,inv*(nx*nx+nz*nz+2.5));
+  rocks.rub(a,b,point,normal,tangent,approach,j,null,work);
+ }
  const fx=j*nx-jt*nz,fz=j*nz+jt*nx;
  a.vx-=fx*a.invMass;a.vz-=fz*a.invMass;a.vy-=ny*j*wA;
  b.vx+=fx*b.invMass;b.vz+=fz*b.invMass;b.vy+=ny*j*wB;

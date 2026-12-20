@@ -3,8 +3,8 @@
 import {bindHeldGrains} from './physical-hand.js';
 import {Vector3} from 'three';
 import {BED_CELL} from './material-bed.js';
-import {activeMass,phaseState,surfaceState} from './material-reactions.js';
-import {takeDeposit} from './deposit-heat.js';
+import {surfaceState} from './material-reactions.js';
+import {emptyInventory,mixInventory,withdraw,equilibrate} from './material-transfer.js';
 
 // On a live sphere grab, integrate the portion of each finite deposit cell
 // inside the sphere. Subcell samples also cover grips smaller than one bed cell.
@@ -55,19 +55,18 @@ export function disturbDeposit(sim,bed,point,force=null,radius=1.65*BED_CELL,lay
  if(!samples.length||sim.matter.activeCount+samples.length>768)return false;
  const key='handful-'+(++sim.chunkSerial);
  const group=sim.matter.addPackets(sim,key,m,samples.map(s=>s.packet),true,key);
- const state=surfaceState(m,key,point.clone(),4*total**(2/3),total*m.density);
- state.mass=total*m.density;state.h=0;state.fuel=0;state.water=0;state.bulkWater=0;
+ const state=emptyInventory(m,key,new Vector3(),4*total**(2/3));
+ const changed=[state];
  for(const {cell,packet} of samples){
   const kg=packet.volume*m.density;
   const source=cell.thermal??surfaceState(m,'',packet.position,area,kg);
-  const share=kg/activeMass(source);
-  state.trapped+=(source.trapped||0)*packet.volume/total;state.h+=source.h*packet.volume/total;state.fuel+=source.fuel*packet.volume/total;
-  if(source.charFuel)state.charFuel=(state.charFuel??0)+source.charFuel*packet.volume/total;
-  state.water+=source.water*share;state.bulkWater+=source.bulkWater*share;
-  if(cell.thermal)takeDeposit(cell.thermal,kg);
+  state.position.addScaledVector(packet.position,packet.volume/total);
+  mixInventory(state,source,kg);
+  if(cell.thermal){withdraw(cell.thermal,kg);changed.push(cell.thermal);}
   cell.h=Math.max(0,cell.h-packet.volume/area);
  }
- Object.assign(state,phaseState(m,state.h),{group,radius:Math.cbrt(total)*.4});
+ Object.assign(state,{group,radius:Math.cbrt(total)*.4});
+ equilibrate(sim,changed,bed.liquid);
  group.thermal=state;sim.materialWorld.loose.set(key,state);bed.version++;
  if(samples.some(s=>s.cell.thermal&&s.cell.thermal===sim.materialWorld.probe))sim.materialWorld.probe=state;
  if(layerBottom){

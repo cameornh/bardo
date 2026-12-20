@@ -234,10 +234,9 @@ export class LooseMatter{
     }
     if(floorContact){
      let bed=this.beds.get(m.id);
-     if(!bed){bed=new MaterialBed(m,liquid);this.beds.set(m.id,bed);}
+     if(!bed){bed=new MaterialBed(m,liquid,sim);this.beds.set(m.id,bed);}
      if(bed.add(pos.x,pos.z,p.volume,p.owner??(g.groundTool?'ground:'+m.id:g.key),g.thermal)){
       if(g.thermal){
-       takeDeposit(g.thermal,p.volume*m.density);
        if(packets.length===1&&sim.materialWorld.probe===g.thermal)sim.materialWorld.probe=bed.thermalAt(pos.x,pos.z);
       }
       world.removeRigidBody(p.body);packets.splice(i,1);this.count--;continue;

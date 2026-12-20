@@ -1,9 +1,12 @@
-// Live beach only. The stone supplies the moving geometry. Each target
-// spends work at its own fibres, joints or cohesive interfaces.
+// Live beach only. Geometric ridges and target motion define the sweep.
+// Each target spends work at its own fibres, joints or cohesive interfaces.
 import {Vector3} from 'three';
 import {REED_TILE} from '../wetland.js';
 import {severBonds} from '../fracture.js';
-import {mineralEdges,sweepEdges,contactStroke,scoreCut} from './cutting.js';
+import {mineralEdges,contactStroke,scoreCut} from './cutting.js';
+import {hullEdges,poseEdges} from './hull-edges.js';
+import {rigidEndpoint} from './contact-work.js';
+import {sampleTargets,stoneEndpoint,edgeFrame,inTargetFrame} from './edge-motion.js';
 import {edgeFailure} from './edge-load.js';
 import {splitStone} from './rock-fracture.js';
 import {sliceFibres} from './strand-pull.js';
@@ -29,6 +32,20 @@ function hitSpan(sweeps,a,b,r,target,material,left){
 
 export function strikeProp(shore,sweeps,key,tile,g){
  const {props,sim}=shore;
+ // Unvisited stock is still a possible receiver. Wake it lazily, on
+ // the first real intersection, and let the ground take vertical load.
+ let target=g.manual;
+ if(!target&&sweeps.frame&&g.mass>0&&!g.fixed&&!g.cord){
+  target={g,activate(){
+   if(g.manual)return g.manual;
+   const st=props._activateGroup(key,tile,g);
+   const floor=sim.matter?.groundHeight?.(sim,g.x+st.dx,g.z+st.dz);
+   st.supported=g.baseH+st.dy<=floor+.002;
+   return st;
+  }};
+ }
+ sweeps=inTargetFrame(sweeps,target);
+ if(!sweeps.length)return false;
  const material=sim.materialWorld?.palette.get(tile.items[g.itemIndices[0]]?.materialId);
  const wash=g.manual?.swashHeld??(g.wrackSector&&props.grainPose(g,tile,shore.land,sim.sandTerrain));
  for(const i of g.indices){
@@ -75,6 +92,14 @@ export function strikeProp(shore,sweeps,key,tile,g){
 
 function looseStock(shore,sweeps,p,reach){
  const {props,land,sim}=shore,tiles=new Set(),pad=reach+2.6;
+ if(!sweeps.length){
+  for(const st of props.dynamicGroups.values()){
+   if(!shore.edgePoses.get(st)?.old||st.g.spent)continue;
+   if(Math.hypot(p.x-st.g.x-st.dx,p.z-st.g.z-st.dz)>reach+st.g.r)continue;
+   if(strikeProp(shore,sweeps,st.key.split(':')[0],st.tile,st.g))return true;
+  }
+  return false;
+ }
  for(let i=Math.floor((p.x-pad)/REED_TILE);i<=Math.floor((p.x+pad)/REED_TILE);i++)
  for(let j=Math.floor((p.z-pad)/REED_TILE);j<=Math.floor((p.z+pad)/REED_TILE);j++)tiles.add(i+','+j);
  // A carried log or a loose end may be far from its birth tile.
@@ -92,18 +117,18 @@ function looseStock(shore,sweeps,p,reach){
 }
 
 export function cutRigid(sim,sweeps,p,reach){
- // Materialize the same nearby plant parts as a hand or wind impulse.
- sim.stand?.around(p,reach);
+ // A stationary edge can meet an active body without waking the whole stand.
+ if(sweeps.length)sim.stand?.around(p,reach);
  for(const r of sim.stand?.records.values()??[]){
   if(vec().copy(r.body.translation()).distanceToSquared(p)>(reach+(r.probeRadius??5)+2)**2)continue;
-  if(cutBlade(sim,sweeps,r,p,reach))return true;
+  if(cutBlade(sim,inTargetFrame(sweeps,r),r,p,reach))return true;
  }
  if(sim.shore){
   for(const r of sim.bodies.values()){
    if(!r.cutFactory||!r.field?.shapes)continue;
    const center=r.probeCenter.clone().applyQuaternion(r.body.rotation()).add(r.body.translation());
    if(center.distanceToSquared(p)>(reach+r.probeRadius)**2)continue;
-   if(cutSolid(sim,r,sweeps))return true;
+   if(cutSolid(sim,r,inTargetFrame(sweeps,r)))return true;
   }
   return false;
  }
@@ -179,30 +204,51 @@ export function cutFlexible(sim,sweeps){
  }
 }
 
+function resolve(shore,source,previous,edges,dt,p,r,near){
+ const sweeps=edgeFrame(shore,source,previous,edges,dt);
+ if(!sweeps.length&&!near)return [];
+ const reach=r+(near?dt*22:Math.max(...sweeps.map(a=>a.span)));
+ if(!looseStock(shore,sweeps,p,reach)&&!cutRigid(shore.sim,sweeps,p,reach)&&sweeps.length)cutFlexible(shore.sim,sweeps);
+ return sweeps.frame.loaded;
+}
+
 export function advanceEdges(shore,dt){
  const {sim,stones,props}=shore;
+ const {moving,solids}=sampleTargets(shore);
+ const travel=dt*22;
+ for(const pose of solids){
+  const {id:r,p,r:radius,old}=pose;
+  const near=moving.some(other=>other!==pose&&p.distanceToSquared(other.p)<(radius+other.r+travel)**2);
+  if(!old&&!near)continue;
+  const local=hullEdges(r.field.shapes,r.scale);
+  if(!local.length)continue;
+  const current=poseEdges(local,pose);
+  const source={id:r,inverse:r.body.invMass(),endpoint:(q,n)=>rigidEndpoint(r.body,q,n)};
+  resolve(shore,source,old?poseEdges(local,old):current,current,dt,p,radius,near);
+ }
  for(const s of stones.local.values()){
-  if(!s.stone||(!s.tile&&!s.carrier))continue;
-  if(!s.held&&(!s.awake||Math.hypot(s.vx,s.vy,s.vz)<.35)){
-   s.lastEdges=null;continue;
-  }
+  if(!s.stone||(!s.tile&&!s.carrier)||s.faceted===false)continue;
+  const passive=!s.held&&!s.awake;
+  const near=passive&&s.faceted&&moving.some(({p,r})=>
+   Math.abs(p.x-s.px)<r+travel+s.radius&&Math.abs(p.z-s.pz)<r+travel+s.radius);
+  if(passive&&!near){s.lastEdges=null;continue;}
   const tile=s.carrier?.tile??props._loadTile(s.tile,shore.land,sim.sandTerrain);
   const g=tile.groups[s.groupId],e=g&&tile.ellipsoids[g.indices[0]];
-  if(!e?.planes)continue;
+  s.faceted=!!e?.planes;
+  if(!s.faceted)continue;
   const p=axis(e,'c'),wash=s.carrier?.swashHeld;
   if(s.held){
    if(wash)p.add(vec(wash.dx,wash.dy,wash.dz));
   }else{
    p.add(vec(s.dx,s.floor+s.lift-g.baseH-(g.manual?.dy??0)-(g.seat??0),s.dz));
   }
-  const edges=mineralEdges(e,s.rotation,p);
-  const sweeps=sweepEdges(s.lastEdges,edges,1/s.invMass,dt);
+  const edges=mineralEdges(e,s.rotation,p),previous=s.lastEdges??(passive?edges:null);
   s.lastEdges=edges;
-  if(!sweeps.length)continue;
-  const reach=g.r+Math.max(...sweeps.map(a=>a.span));
-  if(!looseStock(shore,sweeps,p,reach)&&!cutRigid(sim,sweeps,p,reach))cutFlexible(sim,sweeps);
-  const material=sim.materialWorld.palette.get(s.stone);
-  for(const sweep of sweeps){
+  if(!edges.length||previous?.length!==edges.length)continue;
+  const source={id:s,inverse:s.invMass,endpoint:(q,n,v)=>stoneEndpoint(s,p,q,n,v)};
+  const crossing=near||moving.some(other=>p.distanceToSquared(other.p)<(g.r+other.r+travel)**2);
+  for(const sweep of resolve(shore,source,previous,edges,dt,p,g.r,crossing)){
+   const material=sim.materialWorld.palette.get(s.stone);
    const failed=edgeFailure(e,s.rotation,p,sweep,material);
    if(!failed)continue;
    splitStone(shore,s,failed.normal,failed.energy,null,failed.partition);

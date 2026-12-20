@@ -267,10 +267,35 @@ class Pocket{
 
 export class VesselPressure{
  pockets=new Set();
+ // Resolve membership atomically. Adding a second copy of the batch
+ // before releasing the first would artificially compress the gas.
+ transfer(sim,liquids,sites){
+  const affected=new Set();
+  for(const s of sites){
+   const old=s.pocket;
+   const present=s.mass*(1-s.lost)>1e-12;
+   let next=null;
+   if(present)for(const p of this.pockets)if(inside(p.g,s.position)){next=p;break;}
+   if(old&&old!==next){
+    const i=old.members.indexOf(s);
+    if(i>=0)old.members.splice(i,1);
+    affected.add(old);
+   }
+   s.pocket=next;
+   if(next){
+    if(next!==old)next.members.push(s);
+    affected.add(next);
+   }else if(present)liquids.condition(sim,s);
+  }
+  for(const p of affected){
+   p.update();
+   for(const s of p.members)conditionLiquid(s,p.pressure);
+  }
+ }
  advance(sim,liquids,dt){
   for(const p of this.pockets)if(!p.advance(sim,liquids,dt)){
    p.vent(sim,liquids,1,dt);
-   for(const s of p.members)s.pocket=null;
+   for(const s of p.members){s.pocket=null;liquids.condition(sim,s);}
    this.pockets.delete(p);
   }
  }

@@ -41,7 +41,13 @@ export function edgeFailure(row,rotation,center,sweep,material){
  if(!path2)return;
  const work=Math.min(spent*slip**2/path2,sweep.budget?.remaining??Infinity);
  const force=side.multiplyScalar(-work/slip).addScaledVector(n,-spent*advance/path2);
- return loadedLip(row,rotation,center,e,e.a.clone().lerp(e.b,.5),force,work,material);
+ const point=e.a.clone().lerp(e.b,.5);
+ const failed=loadedLip(row,rotation,center,e,point,force,work,material);
+ if(failed&&sweep.pay){
+  const lateral=line.cross(n).normalize().multiplyScalar(Math.sign(slip));
+  if(sweep.pay(sweep,point,work,true,lateral)<work)return;
+ }
+ return failed;
 }
 
 // A contact impulse can break the same lip while the tool is stationary.

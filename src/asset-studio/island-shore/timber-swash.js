@@ -1,3 +1,4 @@
+import {dissipated} from './contact-work.js';
 import {gels} from './gels.js';
 import {key} from './pools.js';
 
@@ -6,7 +7,7 @@ import {key} from './pools.js';
 const clamp=(x,min,max)=>Math.max(min,Math.min(x,max));
 export class TimberSwash{
  constructor(shore){
-  this.shore=shore;this.logs=new Map();this.pairs=[];
+  this.shore=shore;this.logs=new Map();this.pairs=[];this.impacts=new Map();
  }
  track(tile,g){
   const id=tile+':'+g.id;
@@ -81,7 +82,7 @@ export class TimberSwash{
  // is still a candidate when the wood is the moving body.
  candidates(bodies,dt,bins,bucket,maxSweep){
   const {props}=this.shore,pairs=this.pairs;
-  pairs.length=0;
+  pairs.length=0;this.impacts.clear();
   let steps=1;
   for(const log of this.logs.values()){
    let st=props.dynamicGroups.get(log.id);
@@ -147,7 +148,15 @@ export class TimberSwash{
    const lever=(z-log.z)*nx-(x-log.x)*nz,inertia=3*w/Math.max(.03,log.r**2);
    const approach=nx*((st.held?log.sx/dt:st.vx)-s.vx)+nz*((st.held?log.sz/dt:st.vz)-s.vz)
     +ny*((st.held?log.sy/dt:st.vy)-s.vy)+lever*(st.spin??0);
-   const jn=(1+(gels[s.gel]?.rebound??.1))*clamp(approach,0,12)/(inv+lever*lever*inertia);
+   const k=inv+lever*lever*inertia;
+   const jn=(1+(gels[s.gel]?.rebound??.1))*clamp(approach,0,12)/k;
+   if(s.faceted&&jn>0){
+    let contacts=this.impacts.get(s);
+    if(!contacts)this.impacts.set(s,contacts=new Map());
+    let pool=contacts.get(st);
+    if(!pool)contacts.set(st,pool={remaining:0});
+    pool.remaining+=dissipated(approach,jn,k);
+   }
    if(b){
     s.px+=correction*nx*b;s.pz+=correction*nz*b;s.lift=Math.max(0,s.lift+correction*ny*by);
     s.vx+=jn*nx*b;s.vz+=jn*nz*b;s.vy+=jn*ny*by;s.awake=true;

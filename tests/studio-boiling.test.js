@@ -5,6 +5,7 @@ import {loadPhysics,StudioPhysics} from '../src/asset-studio/physics.js';
 import {installCoastalMaterials} from '../src/asset-studio/coastal-flora.js';
 import {seedLibrary,stamp,transform} from '../src/asset-studio/model.js';
 import {MaterialWorld} from '../src/asset-studio/material-world.js';
+import {disturbDeposit} from '../src/asset-studio/deposit-tools.js';
 import {LooseMatter} from '../src/asset-studio/loose-matter.js';
 import {MaterialBed,BED_CELL} from '../src/asset-studio/material-bed.js';
 import {FireDynamics} from '../src/asset-studio/fire-dynamics.js';
@@ -373,4 +374,66 @@ test('vent flow scales with opening area and saturates at the sonic limit',()=>{
  assert.ok(flow(.0001,205000)>0&&flow(.0001,205000)<flow(.0001,101325));
  close(flow(.0001,101325),flow(.0001,5000));
  close(flow(.0002,101325),2*flow(.0001,101325));
+});
+
+test('hot liquid keeps its pressure and energy through deposition and a partial lift, then flashes on venting',async t=>{
+ const {sim,w,s,cover}=await pressureTest(t);
+ const p=s.pocket,pressure=p.pressure;
+ // Set a single-phase liquid between the two saturation temperatures.
+ heat(s,activeMass(s)*(.5*(s.boilK+waterSaturationK(ATM))*water.heatCapacity+water.latentHeat-s.h));
+ const mass=activeMass(s),energy=mass*s.h,waterKg=s.bulkWater;
+ const bed=new MaterialBed(water,true,sim);
+ sim.matter.beds.set(water.id,bed);
+ sim.matter.groundHeight=()=>.412;
+ // Complete the transfer between heat ticks. A subsequent heat tick
+ // must not be needed to correct a transient atmospheric phase state.
+ sim.pondSea.drops.length=0;
+ assert.ok(bed.add(0,0,mass/water.density,'bath',s));
+ const bottom=bed.thermalAt(0,0);
+ close(s.mass,0);
+ assert.equal(p.members.length,1);assert.equal(bottom.pocket,p);
+ close(bottom.pressurePa,pressure);close(bottom.boilK,waterSaturationK(pressure));
+ assert.ok(bottom.t>waterSaturationK(ATM));close(bottom.gas,0);
+ assert.ok(disturbDeposit(sim,bed,new Vector3(.03,.413,0),null,.05));
+ const lifted=sim.heldDeposit.thermal;
+ assert.equal(lifted.pocket,p);assert.equal(p.members.length,2);
+ close(lifted.gas,0);close(bottom.gas,0);
+ close(lifted.pressurePa,pressure);close(p.pressure,pressure);
+ close(lifted.bulkWater+bottom.bulkWater,waterKg);
+ close(lifted.mass+bottom.mass,mass);
+ close(lifted.h*lifted.mass+bottom.h*bottom.mass,energy);
+ // A portion moved to a different volume must use the pressure there.
+ bed.move(bottom.deposit,1,0,bottom.deposit.h/2);
+ const exposed=bed.at(1,0).thermal;
+ assert.ok(!exposed.pocket&&exposed.boilK<bottom.boilK&&exposed.gas>0);
+ assert.equal(bottom.pocket,p);assert.equal(lifted.pocket,p);
+ close(lifted.h*lifted.mass+bottom.h*bottom.mass+exposed.h*exposed.mass,energy);
+ const contents=lifted.h;
+ cover.setTranslation({x:0,y:1,z:0},true);sim.world.step();
+ w.liquids.pressureSolver.advance(sim,w.liquids,1/120);
+ assert.ok(!lifted.pocket&&lifted.gas>0);close(lifted.h,contents);
+ const cell=gas(),kg=ventLiquid(lifted,cell);
+ assert.ok(kg>0);close(cell.water,kg);
+ close(activeMass(lifted)*lifted.h+kg*(lifted.h+2.26e6),contents*lifted.mass,1e-5);
+});
+
+test('mixed brine uses the combined water inventory immediately in every receiving cell',()=>{
+ const material=mat('brine'),world=live();
+ world.air.pressurePa=200000;
+ const sim={materialWorld:world,matter:{groundHeight:()=>0},world:{gravity:{y:-9.81}}};
+ const bed=new MaterialBed(material,true,sim);
+ const a=surfaceState(material,'a',new Vector3(),.1,.24),b=surfaceState(material,'b',new Vector3(),.1,.56);
+ a.bulkWater=.15;b.bulkWater=.53;
+ a.water=.002;b.water=.009;
+ a.h=material.heatCapacity*378+material.latentHeat;
+ b.h=material.heatCapacity*384+material.latentHeat;
+ const energy=a.mass*a.h+b.mass*b.h;
+ for(const site of [a,b])assert.ok(bed.add(.5*BED_CELL,.5*BED_CELL,site.mass/material.density,'batch',site));
+ close(a.mass+b.mass,0);
+ assert.equal(bed.nodes.size,4);
+ for(const {thermal:s} of bed.nodes.values()){
+  close(s.mass,.2);close(s.bulkWater,.17);close(s.water,.011/4);close(s.mass*s.h,energy/4);
+  close(s.boilK,boilingPoint(material,s.pressurePa,.85));
+  assert.ok(s.pressurePa>199000);close(s.gas,0);
+ }
 });

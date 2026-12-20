@@ -76,7 +76,7 @@ export function cutSheet(world,body,sweeps){
    changes.set(i,{ids,points,...line});
   }
   if(!changes.size||cost>Math.min(sweep.work,sweep.budget?.left??Infinity))continue;
-  spend(sweep,cost);
+  if(spend(sweep,cost,sweep.e.a.clone().lerp(sweep.e.b,.5),true)<cost)continue;
   const arrays={rest:[...body.rest],positions:[...body.positions],velocities:[...body.velocities]};
   const output=[],parents=[],crossings=new Map();
   const vertex=(ids,weights)=>{

@@ -7,6 +7,7 @@ import {jointDefaults} from '../src/asset-studio/physics-data.js';
 import {StudioPhysics} from '../src/asset-studio/physics.js';
 import {activeMass,heat,surfaceState} from '../src/asset-studio/material-reactions.js';
 import {conductInterior,releaseMelt} from '../src/asset-studio/bulk-melt.js';
+import {LiquidHeat} from '../src/asset-studio/liquid-heat.js';
 import {MaterialBed,BED_CELL} from '../src/asset-studio/material-bed.js';
 
 const near=(a,b,tol=1e-6)=>assert.ok(Math.abs(a-b)<tol,`${a} vs ${b}`);
@@ -134,4 +135,20 @@ test('freezing rate controls trapped inclusions and remelting clears them',()=>{
  assert.ok(slow.trapped<.08&&fast.trapped>.9);
  heat(fast,ice.latentHeat+1);
  assert.equal(fast.trapped,0);
+});
+
+test('a newly released melt uses local pressure before the first material tick',async()=>{
+ const sim=await StudioPhysics.create(specimen(),'world','wax',0);
+ try{
+  const world=sim.materialWorld;
+  world.liquids=new LiquidHeat();
+  world.air.pressurePa=200000;
+  const r=sim.get('wax','sample'),m=r.field.sites[0].material;
+  const h=m.heatCapacity*(m.boilingPoint+1)+m.latentHeat;
+  for(const s of r.field.sites.flatMap(s=>[s,s.core]))heat(s,(h-s.h)*activeMass(s));
+  releaseMelt(sim,r);
+  const state=[...world.loose.values()][0];
+  assert.ok(state.pressurePa>190000&&state.boilK>m.boilingPoint+1);
+  near(state.h,h);near(state.t,m.boilingPoint+1);near(state.gas,0);
+ }finally{sim.dispose();}
 });

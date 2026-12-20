@@ -2,6 +2,7 @@ import {Vector3,Quaternion} from 'three';
 import {solidFaces,clipSolid,excavate,grainAxis} from './hull-section.js';
 export {solidFaces,clipSolid} from './hull-section.js';
 import {separatePlane} from '../fracture.js';
+import {releaseWork,rigidEndpoint} from './contact-work.js';
 import {spend} from './cutting.js';
 import {separationEnergy} from './section-mechanics.js';
 
@@ -85,8 +86,9 @@ export function cutSolid(sim,r,sweeps){
     const material=sim.materialWorld.palette.get(shape.materialId);
     return sum+size*separationEnergy(material,motion.getComponent(grainAxis(shape)))*Math.max(.05,r.materialStrength??1);
    },0);
-   const required=price(cut),work=Math.min(sweep.work,sweep.budget?.left??Infinity,Math.max(0,required-mark.kerf));
-   spend(sweep,work);
+   const required=price(cut),contact=point.clone().multiply(r.scale).applyQuaternion(rot).add(r.body.translation());
+   const work=spend(sweep,required-mark.kerf,contact);
+   if(!work)continue;
    mark.kerf+=work;
    r.kerf=Math.max(r.kerf??0,mark.kerf/required);
    if(mark.kerf>=required-1e-8){
@@ -107,11 +109,8 @@ export function cutSolid(sim,r,sweeps){
     // Reserve part of the local work for opening the gap. Apply equal
     // and opposite impulses, limited by the pair's reduced mass.
     const outward=mark.travel.clone().applyQuaternion(rot).negate();
-    const reduced=1/(chip.body.invMass()+host.body.invMass());
-    const impulse=outward.multiplyScalar(Math.sqrt(2*reduced*removed.release));
     const pos=chip.body.worldCom();
-    chip.body.applyImpulse(impulse,true);
-    if(host.body.isDynamic())host.body.applyImpulseAtPoint(impulse.negate(),pos,true);
+    releaseWork(rigidEndpoint(chip.body,pos,outward),rigidEndpoint(host.body,pos,outward),removed.release);
    }
    return false;
   }

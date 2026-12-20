@@ -1483,6 +1483,7 @@ function finishProps(land,sea,liveShore,ellipsoids,groups,items){
  if(liveShore)for(const g of groups){
   if(!g.outcrop&&g.grain?.stone!=='coquina-rock')continue;
   for(const i of g.indices)ellipsoids[i].planes=jointPlanes(ellipsoids[i]);
+  if(g.grain)g.grain.faceted=true;
  }
  return {ellipsoids,items,groups};
 }

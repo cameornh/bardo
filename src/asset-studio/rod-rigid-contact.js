@@ -7,7 +7,7 @@ const lever=vec(),cross=vec(),reaction=vec(),scratch=vec(),linear=vec(),spin=vec
 
 // The scalar inverse mass at a contact includes rotation about the body's
 // centre of mass. Rapier supplies the world-space tensor and locked axes.
-function inverseAt(mass,point,direction){
+export function inverseAt(mass,point,direction){
   if(!mass)return 0;
   lever.copy(point).sub(mass.com);
   cross.crossVectors(lever,direction);

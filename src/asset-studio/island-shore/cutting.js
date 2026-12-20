@@ -5,14 +5,19 @@ import {separationEnergy} from './section-mechanics.js';
 const clamp=x=>Math.max(0,Math.min(x,1));
 // Plane arrays are retained in the fracture journal across tile eviction.
 const ridges=new WeakMap();
-export function spend(sweep,joules){
- const used=Math.max(0,Math.min(sweep.work,sweep.budget?.left??Infinity,joules));
+export function spend(sweep,joules,point,allOrNothing=false){
+ let used=Math.max(0,Math.min(sweep.work,sweep.budget?.left??Infinity,joules));
+ if(sweep.pay&&used)used=sweep.pay(sweep,point,used,allOrNothing);
+ if(!used)return 0;
  sweep.work-=used;
- if(!sweep.budget)return;
+ if(!sweep.budget)return used;
  sweep.budget.left-=used;
  sweep.budget.remaining-=used;
  sweep.spent=(sweep.spent??0)+used;
+ return used;
 }
+
+export const edgeSharpness=angle=>angle>1.96?0:clamp((2.02-angle)/1.46)**2;
 
 export function mineralEdges(e,rotation,center){
  if(!e?.planes)return [];
@@ -23,7 +28,7 @@ export function mineralEdges(e,rotation,center){
  const world=p=>center.clone().addScaledVector(frame[0],p.x).addScaledVector(frame[1],p.y).addScaledVector(frame[2],p.z);
  return raw.map(({a,b,i,j,angle})=>{
   const normal=faces[i].n.clone().add(faces[j].n).normalize().applyQuaternion(rotation);
-  const sharp=clamp((2.02-angle)/1.46)**2;
+  const sharp=edgeSharpness(angle);
   return {a:world(a),b:world(b),normal,sharp,angle};
  });
 }
@@ -91,11 +96,12 @@ export function scoreCut(hit,target,grain,r,material,remaining=1){
  // Localize a notch in material coordinates. Separated blows cannot
  // accumulate at the opposite end of the same log.
  const u=hit.u??0;
- if(Math.abs(u-(target.kerfAt??u))>Math.max(.012,1.6*r))target.kerf=0;
+ const same=Math.abs(u-(target.kerfAt??u))<=Math.max(.012,1.6*r);
+ const kerf=same?target.kerf??0:0;
+ const spent=spend(sweep,required*(1-kerf),hit.q);
+ if(!spent)return false;
  target.kerfAt=u;
- const spent=Math.min(sweep.work,sweep.budget?.left??Infinity,required*(1-(target.kerf??0)));
- target.kerf=(target.kerf??0)+spent/required;
- spend(sweep,spent);
+ target.kerf=kerf+spent/required;
  if(target.kerf<.999999)return false;
  target.kerf=0;
  return true;
