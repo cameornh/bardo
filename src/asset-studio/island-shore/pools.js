@@ -65,6 +65,12 @@ export class Pools{
  get(x,z){return this.cells.get(key(Math.round(x/CELL),Math.round(z/CELL)));}
  saturation(x,z){return this.pores.get(key(Math.round(x/CELL),Math.round(z/CELL)))?.stain??0;}
  surface(x,z,open){return this.cells.size?samplePool(this.cells,x,z,open):open;}
+ // A point in a trapped layer has its own waterline, even if another
+ // layer or the outdoor surface occupies the very same horizontal cell.
+ surfaceAt(point){
+  const p=this.sea.cavities?.at(point);
+  return p?p.fill?p.level:-Infinity:this.sea.height(point.x,point.z);
+ }
  snapshot(){
   if(this.cells.size){
    const data=new Float64Array(this.cells.size*6);
@@ -133,6 +139,7 @@ export class Pools{
  // grips. In deep water a whole column cannot give more than it contains.
  lift(point,radius,bedHeight){
   const sea=this.sea;
+  if(sea.cavities?.at(point))return false;
   // Reaching for an airborne object must not seed a pool below the hand.
   if(!this.get(point.x,point.z)&&point.y-radius>sea.openHeight(point.x,point.z)+.45)return false;
   this.activate(point.x,point.z,radius);
@@ -218,8 +225,22 @@ export class Pools{
    this.revision++;
   }
  }
+ // Free water inside a solid assembly lives in finite parcels. A
+ // submerged aperture can also draw from the open reservoir or pool.
+ availableAt(p){
+  const c=this.get(p.x,p.z);
+  return c?c.d*AREA:Infinity;
+ }
+ withdrawAt(p,v){
+  const c=this.get(p.x,p.z);
+  if(c){
+   c.carried*=Math.max(0,1-v/(c.d*AREA));
+   c.d=Math.max(0,c.d-v/AREA);project(c);this.revision++;
+  }else this.exchange+=v;
+  this.transit+=v;
+ }
  land(drop){
-  if(!drop.poolVolume||drop.held)return;
+  if(!drop.poolVolume||drop.held||this.sea.cavities?.at(drop))return;
   const v=drop.poolVolume;drop.poolVolume=0;this.transit-=v;
   this.returned+=v;
   this.distribute(drop,v);

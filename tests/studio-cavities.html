@@ -1,0 +1,118 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Connected chambers</title>
+<style>
+ body{font:15px/1.5 system-ui,sans-serif;max-width:920px;margin:3vh auto;padding:0 20px;color:#1b2834;background:#fafbfc}
+ h1{font-size:21px;margin:0}p,figcaption{color:#516476}
+ main{display:flex;flex-wrap:wrap;gap:32px;align-items:center}
+ figure{margin:0;text-align:center}canvas{display:block;max-width:100%;width:320px}
+ section{flex:1;min-width:min(100%,360px)}
+ table{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse}
+ td,th{padding:8px 5px;text-align:right;border-bottom:1px solid #d6dfe7}
+ :is(td,th):first-child{text-align:left}
+ button,select{font:inherit;margin:5px 4px 6px 0;padding:5px 10px}
+ output{display:block;margin:14px 0;font-variant-numeric:tabular-nums}
+ label{display:block}
+ @media(max-width:760px){
+  body{font-size:14px;margin:12px auto;padding:0 14px} h1{font-size:19px} p,output{margin:8px 0}
+  main{gap:8px} figure{width:100%}canvas{width:170px;margin:auto}td,th{padding:5px}
+ }
+</style>
+<h1>Connected chambers</h1>
+<p>CPU pressure solver · 120 Hz · fixed walls · 16 cm square interior</p>
+<main>
+ <figure><canvas width="640" height="840"></canvas><figcaption>Diagonal section through both chambers</figcaption></figure>
+ <section>
+  <label>Upper outlet <select id="outlet"><option>Open</option><option>Porous</option><option>Sealed</option></select></label>
+  <label><input type="checkbox" id="blocked"> Block passage between chambers</label>
+  <p>Each run adds 1.5 kJ to hot water in the lower chamber. Compare how much vapor reaches the upper chamber and escapes.</p>
+  <button id="run">Run 1 second</button>
+  <button id="step">Step 0.05 s</button>
+  <button id="reset">Reset</button>
+  <output id="status">Loading physics…</output>
+  <table>
+   <thead><tr><th>Chamber</th><th>Gauge kPa</th><th>Gas L</th><th>Vapor mg</th></tr></thead>
+   <tbody></tbody>
+  </table>
+  <output id="budget"></output>
+  <p>Blue shows water. Warmer shading indicates greater pressure. The section shows the cells used for the pressure calculation.</p>
+ </section>
+</main>
+<script type="module">
+import {vesselRig} from './studio-cavity-fixture.js';
+import {conditionLiquid,heat,ventLiquid} from '../src/asset-studio/material-reactions.js';
+
+const ui=id=>document.getElementById(id);
+const ctx=document.querySelector('canvas').getContext('2d');
+const dt=1/120;
+let rig,water,steps=0,initial=0,timer;
+async function reset(){
+ clearInterval(timer);
+ rig?.sim.world.free();rig=null;
+ rig=await vesselRig();
+ const {walls,plate,box,drop,connect,liquids,sim}=rig;
+ walls(.224);
+ for(const sign of [-1,0,1])plate(.112+sign*.008,sign*.007,sign*.007);
+ plate(.228,0,0,.003);
+ if(ui('outlet').value!=='Open'){
+  const k=ui('outlet').value==='Porous'?2e-12:0;
+  box(0,.228,0,.003,.004,.003,{porosity:.8,permeability:k});
+ }
+ water=drop(.032,.025);connect();
+ if(ui('blocked').checked){box(0,.112,0,.006,.004,.006);connect();}
+ initial=water.mass;steps=0;
+ liquids.condition(sim,water);
+ heat(water,(water.boilK-water.t)*water.material.heatCapacity*water.mass+1500);
+ draw();
+}
+function tick(){
+ const {solver,w,advance,liquids,sim}=rig;
+ for(let i=0;i<6;i++){
+  conditionLiquid(water,water.pocket.pressure);
+  const vapor=ventLiquid(water,w.air.at(water.position));
+  liquids.finish(sim,water,vapor,dt);
+  advance(dt);steps++;liquids.time=sim.time=steps*dt;
+ }
+ draw();
+}
+function draw(){
+ const {point,solver,liquids}=rig;
+ const lower=water.pocket,upper=solver.at(point(0,.18,0));
+ const grid=lower.g.grid,[xs,ys,zs]=grid.cuts;
+ const mm=x=>x*3000;
+ ctx.clearRect(0,0,640,840);
+ const origin=grid.anchor.translation();
+ // Slice along x = z. Cut at every plane intersection in either direction.
+ const cuts=[...new Set([...xs,...zs])].sort((a,b)=>a-b);
+ for(let j=1;j<ys.length;j++)for(let i=1;i<cuts.length;i++){
+  const x=(cuts[i-1]+cuts[i])/2,y=(ys[j]+ys[j-1])/2;
+  if(Math.abs(x)>.101||y<-.02||y>.26)continue;
+  const k=grid.indexOf(point(x,y+origin.y-1,x)),p=grid.regions[grid.label[k]]?.pocket;
+  if(!p&&!grid.solid[k])continue;
+  const left=320+mm(cuts[i-1]),top=760-mm(ys[j]+origin.y-1),width=mm(cuts[i]-cuts[i-1]),h=mm(ys[j]-ys[j-1]);
+  const kPa=p?(p.pressure-p.ambient)/1000:0;
+  const porous=grid.solid[k]?.permeability;
+  ctx.fillStyle=p?'hsl(32 84% '+(94-Math.min(38,kPa*1.7))+'%)':porous?'#b58e60':'#475767';
+  ctx.fillRect(left,top,width+.5,h+.5);
+  if(p?.fill){
+   const wet=Math.min(h,Math.max(0,mm(p.level-ys[j-1]-origin.y)));
+   ctx.fillStyle='#3282bd';ctx.fillRect(left,top+h-wet,width+.5,wet);
+  }
+  if(p){ctx.strokeStyle='#44556625';ctx.strokeRect(left,top,width,h);}
+ }
+ const gauge=p=>Math.abs(p.pressure-p.ambient)<.5?'0.000':((p.pressure-p.ambient)/1000).toFixed(3);
+ const row=(name,p)=>'<tr><td>'+name+'</td><td>'+gauge(p)+'</td><td>'+(p.V*1000).toFixed(3)+'</td><td>'+(p.steam*1e6).toFixed(2)+'</td></tr>';
+ document.querySelector('tbody').innerHTML=row('Upper',upper)+row('Lower',lower);
+ ui('status').value=(steps*dt).toFixed(2)+' s  ·  '+(water.t-273.15).toFixed(2)+' °C water';
+ const accounted=water.mass+upper.steam+lower.steam+liquids.exhaustKg+solver.budget.condensedKg;
+ ui('budget').value='Escaped '+(liquids.exhaustKg*1e6).toFixed(2)+' mg  ·  Condensed '+(solver.budget.condensedKg*1e6).toFixed(2)+' mg  ·  Water balance error '+(Math.abs(initial-accounted)*1e6).toFixed(4)+' mg';
+}
+await reset();
+ui('reset').onclick=ui('outlet').onchange=ui('blocked').onchange=reset;
+ui('step').onclick=()=>{clearInterval(timer);tick();};
+ui('run').onclick=async()=>{
+ await reset();
+ timer=setInterval(()=>{tick();if(steps>=120)clearInterval(timer);},50);
+};
+</script>

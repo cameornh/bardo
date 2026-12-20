@@ -241,7 +241,7 @@ export class WindSea {
  }
  appendDrop(drop){
   if(this.drops.length>=MAX_PARCELS){
-   const index=this.drops.findIndex(p=>!p.held);
+   const index=this.drops.findIndex(p=>!p.held&&!p.flow&&!this.cavities?.at(p));
    if(index<0)return;
    this.returnDrop(this.drops[index]);this.drops.splice(index,1);
   }
@@ -456,6 +456,7 @@ export class WindSea {
    const from=collide?{x:d.x,y:d.y,z:d.z}:null;
    d.vy-=9.81*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;
    if(from)collide(d,from,onHit);
+   if(this.cavities?.at(d))continue;
    if(this.bedHeight&&d.vy<0&&d.y-d.r<=this.bedHeight(d.x,d.z)&&this.bedHeight(d.x,d.z)>this.height(d.x,d.z)){
     onHit?.(d,-d.vy,true);this.drops.splice(i,1);this.returnDrop(d);continue;}
    if(d.vy<0&&d.y+d.r<=this.height(d.x,d.z)){

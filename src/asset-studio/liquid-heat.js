@@ -91,12 +91,12 @@ export class LiquidHeat{
   this.crust=new Set();this.pressureSolver=new VesselPressure();this.exhaustKg=0;
   this.time=0;this.emissions=[];this.wind={speed:0,heading:0};this.vaporizedKg=0;
  }
- pressure(sim,s){
+ pressure(sim,s,airOnly=false){
   const {x,y,z}=s.position,air=sim.materialWorld.air;
   const climate=sim.shore?.land?.climate??sim.sand?.landscape?.climate??{};
   const pa=air.pressurePa??100*stationPressure(climate,sim.materialWorld.lightning?.weather);
   const sea=sim.pondSea??sim.sea;
-  const head=Math.max(0,(sea?.height(x,z)??-Infinity)-y,s.deposit?.h*.5||0);
+  const head=airOnly?0:Math.max(0,(sea?.pools?.surfaceAt?.(s.position)??sea?.height(x,z)??-Infinity)-y,s.deposit?.h*.5||0);
   return localPressure(pa,y,head,s.deposit?s.material.density:1025,Math.abs(sim.world.gravity?.y??9.81),air.temperature);
  }
  condition(sim,s){
@@ -212,13 +212,13 @@ export class LiquidHeat{
   }
   const sea=sim.pondSea??sim.sea;
   if(sea?.drops&&!g)for(const d of sea.drops){
-   if((d.held||d.poolVolume||d.releaseId)&&hit.point.distanceTo(d)<1.3*d.r)return this.drop(sim,d);
+   if((d.held||d.poolVolume||d.releaseId||d.flow)&&hit.point.distanceTo(d)<1.3*d.r)return this.drop(sim,d);
   }
  }
  collect(sim,nodes){
   const world=sim.materialWorld,shore=sim.shore,sea=sim.pondSea??sim.sea;
   if(sea?.drops)for(const d of sea.drops){
-   if(d.r>0&&(d.held||d.poolVolume||d.releaseId))nodes.push(this.drop(sim,d));
+   if(d.r>0&&(d.held||d.poolVolume||d.releaseId||d.flow))nodes.push(this.drop(sim,d));
   }
   const heaters=nodes.filter(warm);
   for(const s of world.lightning?.sites.values()??[])if(warm(s))heaters.push(s);
@@ -261,7 +261,7 @@ export class LiquidHeat{
    }
    this.condition(sim,s);
    // The surrounding sea is the ambient heat reservoir for submerged gel.
-   if(s.gelBody&&s.submerged){
+   if(s.gelBody&&s.submerged&&!s.pocket){
     const cap=activeMass(s)*s.material.heatCapacity;
     const seaK=273.15+(sim.shore?.land?.climate?.waterTempC??sim.materialWorld.air.temperature-273.15);
     heat(s,(seaK-s.t)*cap*(-Math.expm1(-dt*800*s.area/cap)));

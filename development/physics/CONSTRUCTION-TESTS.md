@@ -66,7 +66,24 @@ The [vessel tests](../../tests/studio-boiling.test.js) lift a free lid, vent thr
 
 [Transfers](../../src/asset-studio/material-transfer.js) carry mass, specific enthalpy, water, surface moisture and fuel into the receiving volume. Update both inventories before recomputing the gas space. Then [assign each portion its local pressure](../../src/asset-studio/vessel-pressure.js) and solve for phase. The hot water test deposits a whole batch, lifts part of it and moves half the remaining deposit past the seal. It checks the phase immediately, before the next heat step. Water outside starts flashing while water inside stays liquid. Opening the cover lets the rest flash. The test balances the energy carried away by vapor. Two unequal brine parcels also mix over four cells. Each cell's boiling point follows its resulting water fraction. A [melt test](../../tests/studio-bulk-melt.test.js) releases molten wax 1 K above its standard boiling point into 200 kPa air and checks that no gas appears.
 
-The sparse CPU solver looks for local enclosures around hot finite liquids using six directions in the floor frame with a 1.6 m search range per ray. Simple panels give the most reliable seams. Oblique and curved faces use samples. A wide opening vents to the environment. One loose batch has one temperature and the sea remains a reservoir. Connected pipe networks, terrain-only enclosures, resolved bubbles and a self-sustaining engine cycle remain open. The estimates do not establish real vessel pressure ratings.
+### Connected chambers
+
+In the [two-chamber preview](../../tests/studio-cavities.html), choose the upper outlet and run one second. Each run starts with the same hot water and adds 1.5 kJ. Three staggered openings connect the two levels. Blocking the middle opening isolates the lower chamber even with the lid vent open.
+
+| Outlet and passage | Upper gauge pressure | Lower gauge pressure | Vapor escaped |
+| --- | ---: | ---: | ---: |
+| Open | 0.000 kPa | −0.073 kPa | 11.75 mg |
+| Porous | 9.511 kPa | 9.511 kPa | 0.02 mg |
+| Sealed | 9.554 kPa | 9.553 kPa | 0.00 mg |
+| Open with blocked passage | 0.000 kPa | 13.463 kPa | 0.00 mg |
+
+The [CPU geometry solver](../../src/asset-studio/vessel-geometry.js) samples the union of solid colliders in a local wall frame. It preserves aligned panel edges, ranks free cells by the largest empty cube covering them and floods wide spaces toward narrow passages. A neck narrower than about one quarter of the smaller chamber diameter can sustain a pressure difference. Shared faces give opening areas. Solid layers along a face normal add their resistance in series. The permeability multiplier rises quadratically from zero at 20% porosity to one at full porosity. These thresholds are modeling choices. The original [choked discharge law](SOURCES.md#trapped-steam-and-vent-flow) caps gas flow.
+
+[Air and vapor](../../src/asset-studio/vessel-pressure.js) carry mass, sensible energy, phase energy and flow work. When geometry changes, the overlap of old and new gas spaces sets the share of each inventory. Closed expansion does work on the boundary. The ledger reports that work and ambient displacement separately. A pressure load acts at the area centroid of each oriented collider face. [Water](../../src/asset-studio/vessel-water.js) occupies a separate level in each chamber, computed by filling its cells bottom up in world gravity. A submerged opening can transfer mobile water parcels or exchange with a finite outdoor pool. Each transfer carries its source heat and preserves pool ownership. The ordinary sea remains a reservoir outside the local pool.
+
+[Regression tests](../../tests/studio-cavities.test.js) compare a tilted stepped flask, a blocked diagonal passage, a backed permeable layer, two water levels below the outdoor surface, head-driven exchange, gas escaping against water pressure and unequal liquid loads either side of a moving partition. The heating test checks the energy in water, walls, gas and exhaust to 0.00001 J and water mass to 10⁻¹² kg. In a local CPU run with two chambers and an 11 × 9 × 11 grid, median pressure step time was 0.04 ms with fixed walls. With a moving lid, reusing unchanged connectivity reduced the median from 4.38 to 0.89 ms including the rigid step over 240 steps after warm-up. These measurements apply to the fixture.
+
+The neighborhood extends 1.6 m in each direction from a finite bath, existing chamber or wall touching an active pool. The solver skips searches reaching 512 candidate colliders or exceeding 36 intervals on an axis. It samples curved and skew faces and reserves at least 2% of each cavity as gas space. Pressure and temperature are well mixed within each compartment. The open shoreline still uses a surface grid. The simulation does not resolve individual bubbles, a liquid jet inside a neck, terrain-only enclosures, long pipe networks or a full engine cycle. The results cannot establish real pressure ratings.
 
 ## Coral lamps
 

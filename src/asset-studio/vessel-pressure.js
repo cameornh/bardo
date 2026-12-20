@@ -1,133 +1,12 @@
-import {Vector3,Quaternion} from 'three';
 import {recordLoad} from './fracture.js';
 import {activeMass,conditionLiquid,heat} from './material-reactions.js';
 import {waterSaturationK} from './boiling.js';
+import {candidates,changed,overlaps,voids,waterline} from './vessel-geometry.js';
+import {wetFraction,moveWater} from './vessel-water.js';
 
 const airR=287.05,steamR=461.5;
-const vec=p=>new Vector3().copy(p);
-const basis=i=>new Vector3().setComponent(i,1);
-const range=1.6,epsilon=1e-5;
-const displacement=s=>activeMass(s)/s.material.density;
-
-// Work in the bottom collider's frame. Six short inside-out casts give a
-// local control volume. Resolve seams at panel boundaries, even for a slit
-// much smaller than the physics contact skin. Curved faces use quadrature.
-function enclosure(sim,seed,records){
- const {world,R}=sim;
- const filter=c=>!c.isSensor()&&records.has(c.parent()?.handle);
- const cast=(dir,origin=seed)=>world.castRay(new R.Ray(origin,dir),range,true,undefined,undefined,undefined,sim.ground,filter);
- const floor=cast(new Vector3(0,-1,0));
- if(!floor||floor.timeOfImpact<epsilon)return;
- const q=new Quaternion().copy(floor.collider.rotation());
- const axes=[0,1,2].map(i=>basis(i).applyQuaternion(q));
- const center=seed.clone(),half=[];
- // An opening can lie directly above the boiling site. Probe either
- // side of a missed centreline before ruling out a perforated panel.
- function panel(direction,lateral){
-  const hit=cast(direction);
-  if(hit)return hit;
-  const left=cast(direction,seed.clone().addScaledVector(lateral,-.012));
-  const right=left&&cast(direction,seed.clone().addScaledVector(lateral,.012));
-  if(right&&Math.abs(left.timeOfImpact-right.timeOfImpact)<epsilon)return left;
- }
- for(const [i,axis] of axes.entries()){
-  const lateral=axes[(i+1)%3];
-  const a=panel(axis,lateral),b=a&&panel(axis.clone().negate(),lateral);
-  if(!b||Math.min(a.timeOfImpact,b.timeOfImpact)<epsilon)return;
-  half.push(.5*(a.timeOfImpact+b.timeOfImpact));
-  center.addScaledVector(axis,.5*(a.timeOfImpact-b.timeOfImpact));
- }
- const volume=8*half[0]*half[1]*half[2];
- if(volume<1e-6)return;
- const candidates=[],radius=Math.hypot(...half)+.004;
- world.collidersWithAabbIntersectingAabb(center,new Vector3(radius,radius,radius),c=>{
-  if(!filter(c))return true;
-  const record=records.get(c.parent().handle),entry={record};
-  if(c.shapeType()===R.ShapeType.Cuboid){
-   const h=c.halfExtents(),r=new Quaternion().copy(c.rotation()),pos=vec(c.translation()).sub(center);
-   const dims=[0,1,2].map(i=>basis(i).applyQuaternion(r));
-   const bounds=axes.map(axis=>{
-    const d=pos.dot(axis),w=dims.map(n=>Math.abs(axis.dot(n)));
-    if(Math.max(...w)<.9999999)return;
-    const extent=h.x*w[0]+h.y*w[1]+h.z*w[2];
-    return [d-extent,d+extent];
-   });
-   if(bounds.every(Boolean))entry.bounds=bounds;
-  }
-  candidates.push(entry);return candidates.length<384;
- });
- if(!candidates.length||candidates.length>=384)return;
- const faces=[],panels=new Map(),complex=candidates.some(e=>!e.bounds);
- let leak=0,largest=0,outlet,jet;
- for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){
-  const u=(axis+1)%3,v=(axis+2)%3,normal=axes[axis].clone().multiplyScalar(sign);
-  const face=center.clone().addScaledVector(normal,half[axis]);
-  const cuts=i=>{
-   const h=half[i],points=new Set([-h,h]);
-   for(const e of candidates)if(e.bounds)for(const x of e.bounds[i])if(x>-h&&x<h)points.add(x);
-   if(complex)for(let k=1;k<7;k++)points.add(h*(2*k/7-1));
-   // Ignore sub-skin seams from the float32 Rapier transforms of flush
-   // faces. Keep the full outer dimensions when snapping panel edges.
-   const sorted=[...points].sort((a,b)=>a-b),result=[-h];
-   for(const x of sorted)if(x-result.at(-1)>epsilon&&x<h-epsilon)result.push(x);
-   result.push(h);
-   return result;
-  };
-  const xs=cuts(u),ys=cuts(v);
-  if(xs.length*ys.length>2500)return;
-  let missing=0;
-  const patches=new Map();
-  for(let i=1;i<xs.length;i++)for(let j=1;j<ys.length;j++){
-   const x=(xs[i-1]+xs[i])*.5,y=(ys[j-1]+ys[j])*.5;
-   const area=(xs[i]-xs[i-1])*(ys[j]-ys[j-1]);
-   if(area<1e-12)continue;
-   const point=face.clone().addScaledVector(axes[u],x).addScaledVector(axes[v],y);
-   let record;
-   if(complex){
-    const dir=point.clone().sub(center).normalize();
-    const hit=world.castRay(new R.Ray(center,dir),radius*1.25,false,undefined,undefined,undefined,sim.ground,filter);
-    if(hit){record=records.get(hit.collider.parent().handle);point.copy(center).addScaledVector(dir,hit.timeOfImpact);}
-   }else{
-    const p=sign*half[axis];
-    record=candidates.find(({bounds:b})=>b[axis][0]<=p+epsilon&&b[axis][1]>=p-epsilon&&
-     b[u][0]<=x&&x<=b[u][1]&&b[v][0]<=y&&y<=b[v][1])?.record;
-   }
-   if(!record){
-    missing+=area;
-    if(area>largest){outlet=point;jet=normal;largest=area;}
-    continue;
-   }
-   let patch=patches.get(record);
-   if(!patch){patch={record,normal,area:0,point:new Vector3()};patches.set(record,patch);}
-   patch.point.addScaledVector(point,area);
-   patch.area+=area;
-  }
-  if(missing>half[u]*half[v])return;
-  leak+=missing;
-  for(const patch of patches.values()){
-   patch.point.divideScalar(patch.area);
-   const b=patch.record.body;
-   panels.set(b,{p:b.translation(),q:b.rotation(),n:b.numColliders()});
-   faces.push(patch);
-  }
- }
- if(!faces.length)return;
- return {volume,faces,center,axes,half,panels,leak,outlet,jet};
-}
-
-function moved(g){
- for(const [body,{p,q,n}] of g.panels){
-  if(!body.isValid()||body.numColliders()!==n)return true;
-  const a=body.translation(),b=body.rotation();
-  if(Math.abs(a.x-p.x)+Math.abs(a.y-p.y)+Math.abs(a.z-p.z)+Math.abs(b.x-q.x)+Math.abs(b.y-q.y)+Math.abs(b.z-q.z)+Math.abs(b.w-q.w)>epsilon)return true;
- }
- return false;
-}
-
-function inside(g,p){
- const delta=vec(p).sub(g.center);
- return g.axes.every((a,i)=>Math.abs(delta.dot(a))<g.half[i]+epsilon);
-}
+const displacement=s=>Math.max(0,s.mass*(1-s.lost))/s.material.density;
+const fields=['air','steam','other','otherRT','waterRef','otherRef'];
 
 // Isentropic orifice with a discharge coefficient. Limit downstream ratio
 // at Mach one. Both air and vapours cross in the upstream mass proportions.
@@ -139,20 +18,32 @@ export function discharge(area,up,down,T,R){
 class Pocket{
  constructor(g,pa,T){
   this.g=g;this.ambient=pa;this.T=T;this.members=[];
-  this.steam=this.other=this.otherRT=0;
+  this.steam=this.other=this.otherRT=this.waterRef=this.otherRef=0;
   this.air=null;this.pressure=pa;
  }
- volume(){
-  const g=this.g;
-  return Math.max(.02*g.volume,g.volume-this.members.reduce((sum,s)=>sum+displacement(s),0));
- }
- capacity(){
-  return Math.max(.001,718*this.air+1450*this.steam+900*this.other);
- }
+ get energy(){return this.capacity()*this.T+this.waterRef+this.otherRef;}
+ get mass(){return this.air+this.steam+this.other;}
+ get gasConstant(){return this.air*airR+this.steam*steamR+this.otherRT;}
+ capacity(){return 718*this.air+1450*this.steam+900*this.other;}
  update(){
-  this.V=this.volume();
+  const volume=this.members.reduce((sum,s)=>sum+displacement(s),0);
+  this.V=Math.max(.02*this.g.volume,this.g.volume-volume);
   this.air??=this.ambient*this.V/(airR*this.T);
-  this.pressure=(this.air*airR+this.steam*steamR+this.otherRT)*this.T/this.V;
+  this.pressure=this.gasConstant*this.T/this.V;
+  if(this.fill!==volume||this.container!==this.g){
+   this.container=this.g;this.fill=volume;
+   this.level=waterline(this.g,volume);
+  }
+ }
+ resize(previous,budget){
+  this.update();
+  if(!previous||previous===this.V)return;
+  // Integral of P dV for a closed ideal mixture between geometry updates.
+  const C=this.capacity(),before=this.T;
+  this.T*=Math.pow(previous/this.V,this.gasConstant/C);
+  budget.workJ+=C*(before-this.T);
+  budget.ambientWorkJ+=this.ambient*(this.V-previous);
+  this.pressure=this.gasConstant*this.T/this.V;
  }
  // Limit a flash by the saturation pressure reached during the same heat
  // step. Unspent energy stays in the liquid, ready to flash on release.
@@ -181,101 +72,144 @@ class Pocket{
   const dew=waterSaturationK(this.steam*steamR*this.T/this.V);
   const kg=Math.min(s.bulkWater,activeMass(s)*.05,Math.max(0,s.t-dew)*s.area*dt*32/2.26e6);
   if(!kg)return;
+  const h=s.h;
   s.bulkWater-=kg;s.lost+=kg/s.mass;s.evaporated+=kg;
   heat(s,-kg*2.26e6);
-  this.receive(kg,0,airR,s.t);
+  this.receive(kg,0,airR,s.t,h+2.26e6);
   conditionLiquid(s,this.pressure);
  }
- receive(water,other,R,T){
+ receive(water,other,R,T,h){
   const c=1450*water+900*other;
   this.T+=(T-this.T)*c/(this.capacity()+c);
+  // Carry the difference between the liquid enthalpy datum (including
+  // both phase changes) and the sensible energy of the gas mixture.
+  this.waterRef+=water*(h-1450*T);
+  this.otherRef+=other*(h-900*T);
   this.steam+=water;this.other+=other;this.otherRT+=other*R;
   this.update();
  }
- vent(sim,liquids,fraction,dt){
-  const water=this.steam*fraction,other=this.other*fraction;
-  this.air*=1-fraction;this.otherRT*=1-fraction;this.steam-=water;this.other-=other;
-  if(!(water+other>0))return;
-  const p=this.g.outlet??this.g.center,cell=sim.materialWorld.air.at(p);
-  if(cell){cell.water+=water;cell.vapour+=other;}
-  liquids.exhaustKg+=water+other;
-  if(liquids.emissions.length<128&&water+other>1e-10){
-   const last=this.plume;
-   if(last&&liquids.time-last.time<.08){last.rate+=(water+other)/.08;return;}
-   this.plume={time:liquids.time,position:p.clone(),y:p.y,rate:(water+other)/Math.max(.08,dt),
-    radius:Math.max(.012,Math.sqrt(this.g.leak/Math.PI)),jet:this.g.jet,wet:water>=other};
-   liquids.emissions.push(this.plume);
-  }
- }
- advance(sim,liquids,dt){
-  // Revisit openings as well as known moving walls. A new object can
-  // plug a gap without disturbing any of the original boundary panels.
-  if(moved(this.g)||this.g.leak&&liquids.time>=(this.refresh??0)){
-   this.refresh=liquids.time+.125;
-   const next=enclosure(sim,this.g.center,liquids.vessels);
-   if(!next){
-    // A departing lid or fragment is the last known outlet.
-    const open=this.g.faces.find(f=>f.record.body.isValid()&&f.record.body.isDynamic());
-    if(open){this.g.outlet=open.point;this.g.jet=open.normal;}
-    return false;
-   }
-   this.g=next;
-  }
-  const prev=this.V;
-  this.update();
-  // Expansion does work. Relax to the wetted walls and the liquid through
-  // finite heat exchange. Condensate deposits as film on the cold face.
-  this.T*=Math.pow(prev/this.V,.34);
-  const C=this.capacity();
+ exchange(dt,budget){
   const exchange=(s,area,h)=>{
    if(!s)return;
+   const C=this.capacity();
    const joules=(s.t-this.T)*Math.min(C,activeMass(s)*s.material.heatCapacity)*(-Math.expm1(-dt*h*area/C));
-   this.T+=joules/C;heat(s,-joules);
+   this.T+=joules/C;heat(s,-joules);budget.heatJ+=joules;
   };
   for(const s of this.members)exchange(s,s.area,65);
   for(const f of this.g.faces){
-   const sites=f.record.field?.sites;
+   const sites=f.sites??f.record.field?.sites;
    if(!sites?.length)continue;
    const s=sites.reduce((a,b)=>a.position.distanceToSquared(f.point)<b.position.distanceToSquared(f.point)?a:b);
    exchange(s,f.area,8);
    if(this.steam>0){
     const dew=waterSaturationK(this.steam*steamR*this.T/this.V);
     const kg=Math.min(this.steam,Math.max(0,dew-s.t)*90*f.area*dt/2.26e6);
-    if(kg){this.steam-=kg;s.water+=kg;heat(s,kg*2.26e6);}
+    if(!kg)continue;
+    const ref=this.waterRef*kg/this.steam,joules=ref+kg*1450*this.T;
+    this.steam-=kg;this.waterRef-=ref;
+    s.water+=kg;heat(s,joules);budget.heatJ-=joules;budget.condensedKg+=kg;
    }
   }
   this.update();
-  const {ambient,pressure,g,T,V}=this;
-  const delta=pressure-ambient;
-  if(g.leak){
-   const mass=this.air+this.steam+this.other;
-   if(delta>0){
-    const out=discharge(g.leak,pressure,ambient,T,pressure*V/(mass*T))*dt;
-    this.vent(sim,liquids,Math.min(delta/pressure,out/mass),dt);
-   }else this.air+=Math.min(-delta*V/(airR*T),dt*discharge(g.leak,ambient,pressure,T,airR));
-   this.update();
-  }
-  const gauge=this.pressure-ambient;
-  if(Math.abs(gauge)>.01)for(const {record,normal,area,point} of g.faces){
+ }
+ load(dt,gravity){
+  const density=this.fill?this.members.reduce((m,s)=>m+s.mass*(1-s.lost),0)/this.fill:0;
+  for(const {record,normal,area,point} of this.g.faces){
+   const gauge=this.pressure-this.ambient+density*gravity*Math.max(0,this.level-point.y);
+   if(Math.abs(gauge)<.01)continue;
    const force=normal.clone().multiplyScalar(gauge*area);
    recordLoad(record,force,point);
    if(record.body.isDynamic())record.body.applyImpulseAtPoint(force.multiplyScalar(dt),point,true);
   }
-  return true;
+ }
+}
+
+function exhaust(sim,liquids,p,fraction,dt,port,budget,enthalpy){
+ const water=p.steam*fraction,other=p.other*fraction;
+ const point=port?.far??p.g.outlet??p.g.center,air=sim.materialWorld.air;
+ budget.exhaustJ+=enthalpy;budget.exhaustAirKg+=p.air*fraction;
+ // Outdoor cells store sensible excess over the ambient reservoir.
+ const cell=air.at(point);
+ if(cell){
+  cell.water+=water;cell.vapour+=other;
+  cell.heat+=fraction*p.capacity()*(p.T-air.temperature);
+ }
+ if(!(water+other>0))return;
+ liquids.exhaustKg+=water+other;
+ if(liquids.emissions.length>=128||water+other<=1e-10)return;
+ const last=p.plume;
+ if(last&&liquids.time-last.time<.08){last.rate+=(water+other)/.08;return;}
+ p.plume={time:liquids.time,position:point.clone(),y:point.y,rate:(water+other)/Math.max(.08,dt),
+  radius:Math.max(.012,Math.sqrt((port?.area??p.g.leak)/Math.PI)),jet:port?.normal??p.g.jet,wet:water>=other};
+ liquids.emissions.push(p.plume);
+}
+
+// Move a single parcel of upstream composition. Its enthalpy includes
+// flow work, so expansion cools the donor and compression heats the receiver.
+function gasFlow(sim,liquids,port,area,dt,budget,backPressure=0){
+ const a=port.source.pocket,b=port.destination?.pocket;
+ const delta=a.pressure-(b?.pressure??a.ambient);
+ if(Math.abs(delta)<1e-6||!area)return;
+ const src=delta>0?a:b,dst=delta>0?b:a;
+ const T=src?.T??sim.materialWorld.air.temperature;
+ const up=src?.pressure??a.ambient,down=(dst?.pressure??a.ambient)+backPressure;
+ if(up<=down)return;
+ const R=src?src.gasConstant/src.mass:airR,cv=src?src.capacity()/src.mass:718;
+ let kg=dt*discharge(area,up,down,T,R);
+ if(port.resistance){
+  const density=up/(R*T);
+  kg=Math.min(kg,dt*area*density*(up-down)/(1.81e-5*port.resistance));
+ }
+ // Limit a finite step at pressure equalization, including the change in
+ // each mixture's heat capacity. Do not overshoot in a very small cavity.
+ const h=(cv+R)*T;
+ function difference(m){
+  const from=src?(src.gasConstant-m*R)*(src.capacity()*T-m*h)/((src.capacity()-m*cv)*src.V):up;
+  const to=dst?(dst.gasConstant+m*R)*(dst.capacity()*dst.T+m*h)/((dst.capacity()+m*cv)*dst.V)+backPressure:down;
+  return from-to;
+ }
+ if(src)kg=Math.min(kg,src.capacity()*T/h);
+ if(difference(kg)<0){
+  let lo=0;
+  for(let i=0;i<30;i++){
+   const mid=(lo+kg)/2;
+   if(difference(mid)>0)lo=mid;else kg=mid;
+  }
+  kg=lo;
+ }
+ if(!kg)return;
+ const f=src?kg/src.mass:0;
+ if(dst){
+  const energy=dst.capacity()*dst.T+kg*h;
+  if(src)for(const k of fields)dst[k]+=src[k]*f;
+  else{dst.air+=kg;budget.intakeAirKg+=kg;budget.intakeJ+=kg*h;}
+  dst.T=energy/dst.capacity();dst.update();
+ }else exhaust(sim,liquids,src,f,dt,port,budget,kg*h+f*(src.waterRef+src.otherRef));
+ if(src){
+  const energy=src.capacity()*T-kg*h;
+  for(const k of fields)src[k]*=1-f;
+  src.T=energy/src.capacity();src.update();
  }
 }
 
 export class VesselPressure{
  pockets=new Set();
+ grids=[];
+ budget={workJ:0,ambientWorkJ:0,heatJ:0,condensedKg:0,exhaustJ:0,exhaustAirKg:0,intakeJ:0,intakeAirKg:0,
+  liquidInKg:0,liquidOutKg:0,liquidInJ:0,liquidOutJ:0};
+ at(point){
+  for(const grid of this.grids){
+   const p=grid.at(point)?.pocket;
+   if(p)return p;
+  }
+ }
  // Resolve membership atomically. Adding a second copy of the batch
  // before releasing the first would artificially compress the gas.
  transfer(sim,liquids,sites){
   const affected=new Set();
   for(const s of sites){
-   const old=s.pocket;
-   const present=s.mass*(1-s.lost)>1e-12;
-   let next=null;
-   if(present)for(const p of this.pockets)if(inside(p.g,s.position)){next=p;break;}
+   const old=s.pocket,present=s.mass*(1-s.lost)>1e-12;
+   const next=present?this.at(s.position):null;
    if(old&&old!==next){
     const i=old.members.indexOf(s);
     if(i>=0)old.members.splice(i,1);
@@ -288,39 +222,153 @@ export class VesselPressure{
    }else if(present)liquids.condition(sim,s);
   }
   for(const p of affected){
-   p.update();
+   p.resize(p.V,this.budget);
    for(const s of p.members)conditionLiquid(s,p.pressure);
   }
  }
+ // Cache both successes and misses. A cold finite parcel can still
+ // displace air. Only heat ticks search for newly inserted obstacles.
+ discover(sim,liquids,baths){
+  const grids=[],seen=new Set(),old=this.grids;
+  if(!liquids.vessels?.size)return grids;
+  const visit=point=>{
+   if(grids.some(g=>g.at(point)))return;
+   const entries=candidates(sim,liquids.vessels,point);
+   if(!entries.length)return;
+   const key=entries.map(e=>e.c.handle).join('/');
+   if(seen.has(key))return;
+   seen.add(key);
+   const cached=old.find(g=>g.key===key);
+   const grid=cached&&!changed(cached)?cached:voids(sim,entries,cached);
+   if(grid){grid.key=key;grids.push(grid);}
+  };
+  for(const p of this.pockets)visit(p.g.center);
+  for(const s of baths)if(!s.residue)visit(s.position);
+  const pools=(sim.pondSea??sim.sea)?.pools;
+  if(pools?.cells?.size)for(const {body} of liquids.vessels.values()){
+   if(!body.isValid()||grids.some(g=>g.bodies.has(body)))continue;
+   const p=body.translation(),c=pools.get(p.x,p.z);
+   if(c?.d>0&&Math.abs(p.y-c.surface)<1.6)visit(p);
+  }
+  return grids;
+ }
+ rebuild(sim,liquids,baths){
+  const grids=this.discover(sim,liquids,baths);
+  const air=sim.materialWorld.air;
+  const active=new Set(),incoming=new Map(),members=new Map();
+  const prior=this.pockets;
+  for(const p of prior){
+   const previousMembers=p.members;
+   for(const s of previousMembers)s.pocket=null;
+   p.members=[];
+   const g=p.g;
+   const next=grids.find(grid=>grid===g.grid)??grids.find(grid=>grid.anchor.handle===g.grid.anchor.handle)
+    ??grids.find(grid=>grid.at(g.center));
+   const parts=next===g.grid?new Map([[g,g.volume]]):next?overlaps(g,next):new Map();
+   if(!parts.size){
+    const open=g.faces.find(f=>f.record.body.isValid()&&f.record.body.isDynamic());
+    if(open){g.outlet=open.point;g.jet=open.normal;}
+    exhaust(sim,liquids,p,1,.125,null,this.budget,p.energy);
+    continue;
+   }
+   // Snapshot before reusing objects. Splitting a moving volume must
+   // neither inject another atmosphere nor duplicate any vapour.
+   const state={V:p.V,sensible:p.T*p.capacity()};
+   for(const k of fields)state[k]=p[k];
+   if(parts.size>1){
+    // A divider traps a share of the free gas on either side. Liquid
+    // displacement follows its parcels, so it cannot also count as air.
+    const occupied=new Map();
+    for(const s of previousMembers){
+     const other=next.at(s.position);
+     occupied.set(other,(occupied.get(other)??0)+displacement(s));
+    }
+    for(const [target,v] of parts)parts.set(target,Math.max(.02*v,v-(occupied.get(target)??0)));
+   }
+   const total=[...parts.values()].reduce((a,b)=>a+b,0);
+   for(const [target,dv] of parts){
+    active.add(target);
+    if(!incoming.has(target))incoming.set(target,[]);
+    incoming.get(target).push({p,state,f:dv/total});
+   }
+  }
+  for(const s of baths){
+   if(s.residue||s.mass*(1-s.lost)<=1e-12)continue;
+   for(const grid of grids){
+    const g=grid.at(s.position);
+    if(!g)continue;
+    active.add(g);
+    if(!members.has(g))members.set(g,[]);
+    members.get(g).push(s);
+    break;
+   }
+  }
+  // Include initially dry chambers reachable in either direction.
+  const adjacent=new Map();
+  for(const grid of grids)for(const g of grid.regions)if(g){
+   g.pocket=null;
+   const sea=sim.pondSea??sim.sea;
+   for(const port of g.ports)if(!port.destination){
+    const {x,y,z}=port.far;
+    if(sea?.pools?.get?.(x,z)?.d>0&&sea.height(x,z)>y-port.rise*.5)active.add(g);
+   }else{
+    for(const [a,b] of [[g,port.destination],[port.destination,g]]){
+     if(!adjacent.has(a))adjacent.set(a,[]);
+     adjacent.get(a).push(b);
+    }
+   }
+  }
+  for(const g of active)for(const neighbour of adjacent.get(g)??[])active.add(neighbour);
+  this.grids=grids;this.pockets=new Set();
+  for(const g of active){
+   const sites=members.get(g)??[],contributions=incoming.get(g)??[];
+   const ambient=liquids.pressure(sim,{position:g.center},true);
+   const p=contributions.find(c=>!this.pockets.has(c.p))?.p??new Pocket(g,ambient,air.temperature);
+   this.pockets.add(p);
+   p.g=g;g.pocket=p;p.ambient=ambient;p.members=sites;
+   for(const s of sites)s.pocket=p;
+   let previous=0;
+   if(contributions.length){
+    for(const k of fields)p[k]=0;
+    let sensible=0;
+    for(const {state,f} of contributions){
+     for(const k of fields)p[k]+=state[k]*f;
+     previous+=state.V*f;sensible+=state.sensible*f;
+    }
+    p.T=sensible/p.capacity();
+   }
+   p.resize(previous,this.budget);
+  }
+ }
  advance(sim,liquids,dt){
-  for(const p of this.pockets)if(!p.advance(sim,liquids,dt)){
-   p.vent(sim,liquids,1,dt);
-   for(const s of p.members){s.pocket=null;liquids.condition(sim,s);}
-   this.pockets.delete(p);
+  if(!this.pockets.size)return;
+  const sites=[];
+  for(const p of this.pockets)for(const s of p.members){
+   if(s.drop)s.position.copy(s.drop);
+   sites.push(s);
+  }
+  if(this.grids.some(changed)){
+   this.rebuild(sim,liquids,sites);
+   for(const s of sites)liquids.condition(sim,s);
+  }else if(sites.some(s=>this.at(s.position)!==s.pocket))this.transfer(sim,liquids,sites);
+  const gravity=Math.abs(sim.world.gravity?.y??9.81);
+  for(const p of this.pockets)p.exchange(dt,this.budget);
+  for(const p of this.pockets)for(const port of p.g.ports){
+   const {wet,exposed,backPressure}=wetFraction(port,sim,gravity);
+   if(wet>0)moveWater(sim,liquids,port,wet,dt,gravity,this.budget);
+   if(wet<1)gasFlow(sim,liquids,port,port.area*(1-wet),dt,this.budget);
+   // Gas on the dry side can displace a flooded outlet once pressure
+   // overcomes its water head. There is no open gas path below that.
+   if(exposed>0)gasFlow(sim,liquids,port,port.area*exposed,dt,this.budget,backPressure);
+  }
+  for(const p of this.pockets){
+   p.load(dt,gravity);
+   for(const s of p.members)if(s.pressurePa!==p.pressure)conditionLiquid(s,p.pressure);
   }
  }
  connect(sim,liquids,baths){
-  for(const p of this.pockets){
-   for(const s of p.members)s.pocket=null;
-   p.members.length=0;
-  }
-  if(!liquids.vessels.size){
-   for(const p of this.pockets)p.vent(sim,liquids,1,.125);
-   this.pockets.clear();return;
-  }
-  for(const s of baths){
-   if(s.t<Math.min(320,s.boilK-2)||s.residue)continue;
-   if([...this.pockets].some(p=>inside(p.g,s.position)))continue;
-   const g=enclosure(sim,s.position,liquids.vessels);
-   if(g)this.pockets.add(new Pocket(g,liquids.pressure(sim,s),sim.materialWorld.air.temperature));
-  }
-  for(const p of this.pockets){
-   for(const s of baths)if(!s.pocket&&inside(p.g,s.position)){
-    s.pocket=p;p.members.push(s);
-   }
-   if(p.members.length)p.ambient=liquids.pressure(sim,p.members[0]);
-   p.update();
-   if(!p.members.length&&p.g.leak&&Math.abs(p.pressure-p.ambient)<1&&p.steam+p.other<1e-9)this.pockets.delete(p);
-  }
+  const sea=sim.pondSea??sim.sea;
+  this.rebuild(sim,liquids,baths);
+  if(sea)sea.cavities=this.pockets.size?this:null;
  }
 }
