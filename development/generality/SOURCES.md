@@ -4,6 +4,8 @@
 
 ## 2026-12-20
 
+- [Section tests](../../tests/studio-residual-section.test.js), [grab and release](../../tests/studio-shore-contacts.test.js) and the [heated span](../../tests/studio-edge-contact.test.js) cover finding 2. [Measurements and assumptions](../physics/SHORELINE.md#residual-strength) include beam orientation, different ways of loading the beam, heat, contact work and CPU timing.
+- The USDA Forest Products Laboratory [Wood Handbook, chapter 5](https://www.fpl.fs.usda.gov/documnts/fplgtr/fplgtr190/chapter_05.pdf#page=29) describes the dependence of strength on grain angle. The section calculation uses Hankinson interpolation with exponent two and the existing bond model’s transverse strength estimate. [FPL-GTR-299](https://www.fpl.fs.usda.gov/documnts/fplgtr/fpl_gtr299.pdf#page=43) informs the distinction between char, heated wood and the remaining sound cross section. Neither reference calibrates these beach materials or the temperature curve used here.
 - [Impact, energy and momentum controls](../../tests/studio-fracture-balance.test.js) close finding 1. [Contact measurements](../physics/SHORELINE.md#contact-work-and-fracture) give the two step sizes, the comparison under three drives and the beach timings.
 
 - [Pressure and transfer controls](../../tests/studio-boiling.test.js) and [bulk melting](../../tests/studio-bulk-melt.test.js) close original finding 11. [Contact work](../../tests/studio-contact-work.test.js), [timber sweeps](../../tests/studio-edge-contact.test.js) and [mineral impacts](../../tests/studio-rocks.test.js) establish the earlier controls for finding 1. See [the original list](https://github.com/cameornh/bardo/blob/c887efd/development/generality/BACKLOG.md).

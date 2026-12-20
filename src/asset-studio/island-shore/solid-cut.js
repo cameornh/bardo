@@ -5,6 +5,7 @@ import {separatePlane} from '../fracture.js';
 import {releaseWork,rigidEndpoint} from './contact-work.js';
 import {resolveBite} from './work-balance.js';
 import {spend} from './cutting.js';
+import {condition} from './residual-section.js';
 import {separationEnergy} from './section-mechanics.js';
 
 const V=(...args)=>new Vector3(...args);
@@ -85,7 +86,8 @@ export function cutSolid(sim,r,sweeps){
    if(!cut)continue;
    const price=({patches})=>patches.reduce((sum,{shape,size})=>{
     const material=sim.materialWorld.palette.get(shape.materialId);
-    return sum+size*separationEnergy(material,motion.getComponent(grainAxis(shape)))*Math.max(.05,r.materialStrength??1);
+    const left=condition(r,shape,mark.point)();
+    return sum+size*separationEnergy(material,motion.getComponent(grainAxis(shape)))*Math.max(.05,left);
    },0);
    const required=price(cut),contact=point.clone().multiply(r.scale).applyQuaternion(rot).add(r.body.translation());
    const work=spend(sweep,required-mark.kerf,contact);

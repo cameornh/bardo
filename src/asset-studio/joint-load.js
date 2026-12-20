@@ -1,3 +1,4 @@
+import {rootFailure} from './island-shore/plant-pull.js';
 import {recordLoad} from './fracture.js';
 import {sectionFailure} from './structural-section.js';
 import {Quaternion, Vector3} from 'three';
@@ -73,11 +74,26 @@ export function releaseOverloaded(sim,records,dt,links=sim.joints){
  const children=sim._childrenMap??=new Map();
  for(const arr of children.values())arr.length=0;
  for(let i=0;i<links.length;i++){const l=links[i];let list=children.get(l.parent);if(!list){list=[];children.set(l.parent,list);}list.push(l.child);}
+ // A reaction can transmit an impact through a branch to its mounting.
+ // Pass the same work records up the tree, once per distinct contact.
+ const contacts=sim.shore?.edgeBodies;
+ function transmit(child,parent){
+  const credits=contacts.get(child.body.handle)?.credits;
+  if(!credits)return;
+  const mount=contacts.get(parent.body.handle);
+  if(!mount)return;
+  const receipts=mount.credits??=[];
+  for(const book of credits)if(!receipts.includes(book))receipts.push(book);
+ }
  const total=r=>{
   const w=loads.get(r);if(!w)return null;
   if(!w.summed){
    const cl=children.get(r);
-   if(cl)for(let i=0;i<cl.length;i++){const b=total(cl[i]);if(b){w.force.add(b.force);w.moment.add(b.moment);}}
+   if(cl)for(let i=0;i<cl.length;i++){
+    const b=total(cl[i]);if(!b)continue;
+    w.force.add(b.force);w.moment.add(b.moment);
+    if(contacts)transmit(cl[i],r);
+   }
    w.summed=true;
   }
   return w;
@@ -88,13 +104,21 @@ export function releaseOverloaded(sim,records,dt,links=sim.joints){
   _anchor.copy(l.anchorChild).applyQuaternion(_q1).add(_v1);
   _v2.crossVectors(_anchor,w.force);
   _moment.subVectors(w.moment,_v2);
-  if(l.parent?.forceSamples)recordLoad(l.parent,w.force,_anchor,_moment);
+  if(l.parent?.forceSamples){
+   if(contacts&&!loads.has(l.parent))transmit(l.child,l.parent);
+   recordLoad(l.parent,w.force,_anchor,_moment);
+  }
   if(l.child.forceSamples)recordLoad(l.child,_v3.copy(w.force).negate(),_anchor,_v4.copy(_moment).negate());
   const lever=Math.max(.05,Math.cbrt(l.child.fluidVolume)*.5);
   const load=Math.hypot(w.force.length(),_moment.length()/lever);
-  const pulled=sim.shore&&sim.sphereGrip?.plantFatigue?.get(l)>=.105;
-  const sectionLeft=1-(l.kerf??0);
-  if(l.severed||(l.section?sectionFailure(sim,l,w.force,_moment,dt):pulled||load>(l.j.breakForce??50000)*l.support*sectionLeft*Math.min(l.child.materialStrength??1,l.parent?.materialStrength??1))){
+  let failed=l.severed;
+  if(!failed&&l.section)failed=sectionFailure(sim,l,w.force,_moment,dt);
+  if(!failed&&!l.section){
+   const stem=(sim.shore||sim.shoreReference)&&l.child.isPlant;
+   failed=stem?rootFailure(sim,l,w.force,_moment,_q1):undefined;
+   failed??=load>(l.j.breakForce??50000)*l.support*(1-(l.kerf??0))*Math.min(l.child.materialStrength??1,l.parent?.materialStrength??1);
+  }
+  if(failed){
    if(sim.reedContacts?.owners.has(cb.handle)&&l.j.parentId==='ground'){
     const cols=l.child.colliders,nCols=cols?cols.length:cb.numColliders();
     for(let k=0;k<nCols;k++)(cols?cols[k]:cb.collider(k)).setCollisionGroups(0x0008ffff);

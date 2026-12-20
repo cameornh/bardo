@@ -1,7 +1,6 @@
 import {Line3,Quaternion,Sphere,Triangle,Vector3} from 'three';
 import {stepTilt,turnPatch,dampSwing} from './island-shore/hand-tilt.js';
 import {latchLoads,swingLoads,swingAnimals} from './island-shore/carried-load.js';
-import {plantPulls} from './island-shore/plant-pull.js';
 import {fluidMaterial} from './physics-data.js';
 import {recordLoad} from './fracture.js';
 import {nearestRegion} from './fracture-grid.js';
@@ -196,7 +195,6 @@ export function advancePhysicalGrip(sim,dt){
  if(sim.shore)latchLoads(sim,g);
  if(g.tilt!=null)stepTilt(sim,g,dt);
  if(sim.shore)swingLoads(sim,g,dt);
- if(sim.shore&&sim.stand&&g.items.length)plantPulls(sim,g,dt);
  for(const item of g.items){
   if(item.region!=null){
    const owner=item.record.structure.owners[item.region];

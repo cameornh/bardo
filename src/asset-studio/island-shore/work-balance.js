@@ -31,6 +31,17 @@ export function payFrom(book,amount,all=false){
  return paid;
 }
 
+// Quasi-static loading is tested against material strength. A transient
+// impact must also cover the whole new surface before anything is spent.
+export function paySection(credits,price){
+ if(!credits)return true;
+ let available=0;
+ for(const book of credits)available+=book.remaining;
+ if(available<price)return false;
+ for(const book of credits)price-=payFrom(book,price);
+ return true;
+}
+
 // Work stored at a notch can be spent by a later stroke. Resolve the
 // provisional debit at the moment the geometry (and hence mass) is known.
 export function resolveBite(sweep,stored,release=0,mass=0){

@@ -32,7 +32,7 @@ export function flotationSamples(shapes,scale){
 export function applyEnvironment(record,sea,waterDensity,wind,gravity,dt,column,soundContacts){
  if(!sea&&!column&&!wind.speed&&!record.isPlant){record.wetFraction=0;return;}
  const b=record.body;
- if(!b.isDynamic()&&!record.structure)return;
+ if(!b.isDynamic()&&!record.structure&&!record.sawn)return;
  const dynamic=b.isDynamic(),needsSamples=!!record.forceSamples;
  const mass=(record.field?.scale===1&&record.mass!==undefined)?record.mass:b.mass();
  if(!needsSamples){
@@ -88,7 +88,9 @@ export function applyEnvironment(record,sea,waterDensity,wind,gravity,dt,column,
   const wet=pool?Math.max(0,Math.min(_pt.y+r,level)-Math.max(_pt.y-r,pool.bottom))/(2*r):
    Math.max(0,Math.min(1,.5+(level-_pt.y)/(2*r)));
   if(!wet&&!wind.speed&&!record.isPlant)continue;
-  const portion=sample.volume/record.fluidVolume,limit=mass*portion*.38/dt;
+  // A fixed mounting has no free-flight velocity to limit. Its reaction
+  // still passes through the surviving material above the mount.
+  const portion=sample.volume/record.fluidVolume,limit=!dynamic&&record.sawn?Infinity:mass*portion*.38/dt;
   if(needsSamples)_vel.copy(b.velocityAtPoint(_pt));
   else _vel.crossVectors(_angvel,_arm.subVectors(_pt,_com)).add(_linvel);
   _force.set(0,0,0);

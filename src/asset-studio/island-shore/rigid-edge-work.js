@@ -81,6 +81,7 @@ function contact(pair,n,pa,pb,j){
  const v=prior(a,pa).sub(prior(b,pb)).dot(n);
  const end=vec(a.body.velocityAtPoint(pa)).sub(b.body.velocityAtPoint(pb)).dot(n);
  const loss=.5*j*(v+end);
+ if(v>0)pair.closing=true;
  pair.impulse+=j;
  pair.loss+=loss;
  if(!(v>0&&loss>0))return;
@@ -155,16 +156,22 @@ export function rigidContacts(sim,step){
    g.after=(g.after??0)+snapshot(e.body).kinetic;
   }
  }
+ // Make the same finite work available before the section test. A
+ // contact in static equilibrium can bear weight with zero impact work.
+ for(const pair of pairs){
+  const {a,b,impulse,loss,point}=pair,g=root(a);
+  if(!pair.closing)continue;
+  const share=g.loss>0?Math.max(0,loss)/g.loss:0,before=share*g.before;
+  pair.available=Math.max(0,Math.min(loss,share*(g.before-g.after)));
+  const book=pair.book=motion(balance('rigid',a.r,b.r,point),impulse,before,before-pair.available);
+  for(const end of [a,b])(end.credits??=[]).push(book);
+ }
  return pairs;
 }
 
 export function resolveRigidEdges(sim,pairs,dt){
- for(const {a,b,impulse,loss,hits,point} of pairs??[]){
-  const g=root(a);
-  if(!(loss>0&&g.before>g.after))continue;
-  const share=loss/g.loss,before=share*g.before;
-  const available=Math.min(loss,share*(g.before-g.after));
-  const book=motion(balance('rigid',a.r,b.r,point),impulse,before,before-available);
+ for(const {a,b,loss,hits,book,available} of pairs??[]){
+  if(!book)continue;
   for(const hit of hits.values()){
    const {e,entry,point,offset,n}=hit;
    if(a.r.body!==a.body||b.r.body!==b.body||!book.remaining)break;

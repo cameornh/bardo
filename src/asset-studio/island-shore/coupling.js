@@ -27,7 +27,7 @@ export function refreshStormRoots(reeds){
 
 export class ShoreCoupling{
  constructor(sim){
-  if(sim.stand?.windWorld)sim.stand.windWorld.shoreReference=true;
+  sim.stand?.windWorld?.prepareShoreReference();
   this.sim=sim;this.sea=sim.pondSea;this.timer=0;this.weatherTime=0;
   const st=sim.sandTerrain,land=st.base.landscape,terrain=new Map();
   let barrier;

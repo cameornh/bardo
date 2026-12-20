@@ -280,12 +280,12 @@ export function severBonds(sim,r,bonds){
  if(groups.length>1)separate(sim,r,groups);
 }
 
-export function advanceFractures(sim,dt){
+export function advanceFractures(sim,dt,contacts){
  for(const s of sim.structures)for(const r of [...s.bodies])evaluate(sim,r,dt);
  for(const s of sim.sawnParts??[])for(const r of [...s.bodies]){
   if(sim.fractureMotion?.get(r.body.handle)!==r||r.body.isSleeping()&&!r.forceSamples.length)continue;
   contactLoads(sim,r,dt);
-  const split=sectionFailure(sim,r,dt);
+  const split=sectionFailure(sim,r,dt,contacts?.get(r.body.handle)?.credits);
   if(split)separatePlane(sim,r,split.geometry,split.side);
  }
 }

@@ -2,7 +2,8 @@
 // lattice belongs to the old shape. Cache quadrature until geometry changes.
 import {Vector3,Quaternion} from 'three';
 import {clipSolid} from './hull-section.js';
-import {section} from './section-mechanics.js';
+import {hullSection,assess,wrench} from './residual-section.js';
+import {paySection} from './work-balance.js';
 
 const V=(...a)=>new Vector3(...a);
 function massCenter(shapes,scale,palette){
@@ -22,7 +23,7 @@ function massCenter(shapes,scale,palette){
    kg+=vol*density;
   }
  }
- return {kg,center:center.multiply(scale).divideScalar(kg)};
+ return {kg:kg*scale.x*scale.y*scale.z,center:center.multiply(scale).divideScalar(kg)};
 }
 
 function sections(r,palette){
@@ -42,18 +43,17 @@ function sections(r,palette){
   const part=clipSolid(shapes,n,d,scale);
   if(!part)continue;
   const normal=n.clone().divide(scale).normalize();
-  const face=section(part.patches.map(p=>p.points),normal);
+  const face=hullSection(r,palette,part.patches,normal);
   if(!face)continue;
   const [minus,plus]=part.halves.map(s=>massCenter(s,scale,palette));
   const share=plus.kg/(plus.kg+minus.kg);
-  const strength=part.patches.reduce((sum,p)=>sum+p.size*palette.get(p.shape.materialId).tensileStrength,0)/face.area;
   const side=p=>Number(normal.dot(p)>normal.dot(face.origin));
-  candidates.push({face,n,d,share,side,strength,center:plus.center});
+  candidates.push({face,n,d,share,side,minus,plus});
  }
  return candidates;
 }
 
-export function sectionFailure(sim,r,dt){
+export function sectionFailure(sim,r,dt,credits){
  const b=r.body,inv=new Quaternion().copy(b.rotation()).invert();
  const loads=r.forceSamples.map(s=>({
   f:s.force.clone().applyQuaternion(inv),
@@ -65,39 +65,34 @@ export function sectionFailure(sim,r,dt){
  const alpha=V().copy(b.angvel()).sub(r.priorSpin).applyQuaternion(inv).divideScalar(dt);
  for(const {f} of loads)net.add(f);
  const gravity=V().copy(sim.world.gravity).applyQuaternion(inv);
- let worst=1,result;
+ let worst=1,result,price;
  for(const c of r.stressSections??=sections(r,sim.materialWorld.palette)){
-  const {face,center,side,share,strength}=c;
-  // Balance loads on the positive half with its share of rigid
-  // acceleration. Uniform free fall contributes no bending load.
-  const m=r.mass*share,arm=center.clone().sub(b.localCom());
-  const force=b.isFixed()?gravity.clone().multiplyScalar(m):net.clone().multiplyScalar(-share)
-   .addScaledVector(alpha.clone().cross(arm),-m)
-   .addScaledVector(spin.clone().cross(spin.clone().cross(arm)),-m);
-  const moment=center.clone().sub(face.origin).cross(force);
-  for(const {p,f,torque} of loads){
-   if(side(p)===0)continue;
-   force.add(f);moment.add(p.clone().sub(face.origin).cross(f));
-   if(torque)moment.add(torque);
+  const {face,side,share,minus,plus}=c;
+  // Evaluate the unmounted half directly. A fixed Rapier body may report
+  // zero mass, so integrate its actual density and scaled volume.
+  const reverse=b.isFixed()&&!!side(r.cutAnchor);
+  const {kg,center}=reverse?minus:plus;
+  const m=r.mass*share;
+  const {force,moment}=wrench(face,loads,reverse);
+  const weight=gravity.clone().multiplyScalar(reverse?-kg:kg);
+  if(!b.isFixed()){
+   const arm=center.clone().sub(b.localCom());
+   // Uniform acceleration, including free fall, cannot bend a section.
+   weight.copy(net).multiplyScalar(-share)
+    .addScaledVector(alpha.clone().cross(arm),-m)
+    .addScaledVector(spin.clone().cross(spin.clone().cross(arm)),-m);
   }
-  if(b.isFixed()&&side(r.cutAnchor)){
-   const support=net.clone().addScaledVector(gravity,r.mass).negate();
-   force.add(support);
-   // A fixed mount takes the full residual moment. Compute bending
-   // from the unmounted half instead of assuming a pin reaction.
-   moment.copy(center).sub(arm).sub(face.origin).cross(gravity).multiplyScalar(-r.mass)
-    .add(center.clone().sub(face.origin).cross(gravity).multiplyScalar(m));
-   for(const {p,f,torque} of loads)if(!side(p)){
-    moment.sub(p.clone().sub(face.origin).cross(f));
-    if(torque)moment.sub(torque);
-   }
-  }
-  const ratio=face.tension(force,moment)/(strength*Math.max(.01,r.materialStrength??1));
-  if(ratio>worst){result=c;worst=ratio;}
+  force.add(weight);moment.add(center.clone().sub(face.origin).cross(weight));
+  const check=assess(face,force,moment);
+  sim.onSectionLoad?.(r,face,force,moment,check);
+  if(check.ratio>worst){result=c;worst=check.ratio;price=check.price;}
  }
  if(!result)return;
  const {n,d,side}=result,part=clipSolid(r.field.shapes,n,d,r.scale);
  if(!part)return;
+ // A transient impact and the knife edge can be two observations of
+ // the same event. Debit the shared loss before replacing either body.
+ if(!paySection(credits,price))return;
  if(side(r.cutAnchor)!==Number(!!(r.isPlant&&!b.isFixed()))){
   part.halves.reverse();
   return {geometry:part.halves,side:p=>1-side(p)};

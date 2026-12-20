@@ -1,5 +1,5 @@
 import {beforeRigidEdges,rigidContacts,resolveRigidEdges} from './island-shore/rigid-edge-work.js';
-import {seatDetachedStems} from './island-shore/plant-pull.js';
+import {seatDetachedStems,stemRadius} from './island-shore/plant-pull.js';
 import {RodRigidContacts} from './rod-rigid-contact.js';
 import {RodWorld} from '../xpbd-rod.js';
 import {FabricContactWorld} from '../fabric-contact.js';
@@ -213,21 +213,34 @@ export class StudioPhysics {
      record.cutFactory=makeBody;record.cutAnchor=anchor;
      record.nextProbe=(this.bodies.size%7)*.024;this.bodies.set(recordKey,record);return record;
     };
-    // Instanced stems use a support envelope wider than the visible cane.
-    // In the live beach match its mean bark radius (see crownGeometry).
-    // Carry over the wind solver's integrated mass through the hand-off.
-    let densityScale=1;
-    if(this.shore&&reed&&proxy.shapes.length===1&&proxy.shapes[0].type==='capsule'){
-     const s=proxy.shapes[0],radius=s.radius*(mat.density>=620?.615:.505);
-     densityScale=(s.radius/radius)**2*(s.halfHeight+2*s.radius/3)/(s.halfHeight+2*radius/3);
-     proxy.shapes[0]={...s,radius};
+    // Use the same section for weight, displaced volume and bending.
+    const radius=reed&&proxy.shapes.length===1&&proxy.shapes[0].type==='capsule'?stemRadius(proxy.shapes[0],mat):0;
+    if(this.shore&&radius)proxy.shapes[0]={...proxy.shapes[0],radius};
+    const record=makeBody(proxy.shapes,recordKey,p.physics?.fixed,p.stamps);
+    if(radius){
+     record.stemMaterial=mat;record.stemRadius=radius;
+     if(this.reference)record.stemShape=proxy.shapes[0];
     }
-    const record=makeBody(proxy.shapes,recordKey,p.physics?.fixed,p.stamps,densityScale);
     if(!reed)attachStructure(this,record,proxy.shapes,materials,anchor,section,makeBody);
     this.paintedHinges.attach(record,materials);
     this.materialWorld?.attachMarks(record,this.paintedHinges.parts.get(record.key));
     this.maxProxySpacing=Math.max(this.maxProxySpacing,proxy.spacing*Math.max(...scale.toArray()));
     return record;
+ }
+ // The reference world is created before the live shore is attached.
+ // Its broad plant envelopes include empty air. Use the same material
+ // volume as the individual bodies before either wind solver starts.
+ prepareShoreReference(){
+  if(this.shoreReference)return;
+  this.shoreReference=true;
+  for(const r of this.bodies.values())if(r.stemShape){
+   const radius=r.stemRadius;
+   r.colliders[0].setRadius(radius*r.scale.x);
+   r.body.recomputeMassPropertiesFromColliders();
+   r.mass=r.body.mass();
+   r.floats=flotationSamples([{...r.stemShape,radius}],r.scale);
+   r.fluidVolume=r.floats.reduce((sum,p)=>sum+p.volume,0);
+  }
  }
  attachPartJoint(library,initial){
    if(initial.structure&&initial.structure.root!==initial)return;
@@ -343,6 +356,7 @@ export class StudioPhysics {
     }
     _v3.add(_v4).clampLength(0,j.type==='flexure'?450000:100000);
     if(this.soundContacts)this.soundContacts.joint(link,_v2.length(),_v3.dot(_v2),dt);
+    if((this.shore||this.shoreReference)&&child.isPlant)(link.flexTorque??=new THREE.Vector3()).copy(_v3);
     if(child.forceSamples)recordLoad(child,_zero,this.worldPoint(child,link.anchorChild),_v3);
     b.addTorque(_v3,true);
     if(parent){_v3.negate();if(parent.forceSamples)recordLoad(parent,_zero,this.worldPoint(parent,link.anchorParent),_v3);a.addTorque(_v3,true);}
@@ -365,7 +379,7 @@ export class StudioPhysics {
   if(this.shore)this.shore.edgeBodies=edges?.records;
   this.world.step(this.soundContacts?.queue??this.reedContacts?.events,this.reedContacts?.hooks);
   const contacts=edges&&rigidContacts(this,edges);
-  this.soundContacts?.drain();this.bearing?.advance(this,dt);if(this.sea||this.pondSea)for(const record of this.bodies.values())waveImpact(this,record);releaseOverloaded(this,loads,dt,links);if(this.structures.length||this.sawnParts?.size)advanceFractures(this,dt);
+  this.soundContacts?.drain();this.bearing?.advance(this,dt);if(this.sea||this.pondSea)for(const record of this.bodies.values())waveImpact(this,record);releaseOverloaded(this,loads,dt,links);if(this.structures.length||this.sawnParts?.size)advanceFractures(this,dt,edges?.records);
   if(contacts)resolveRigidEdges(this,contacts,dt);
   this.time+=dt;this.steps++;
   if(this.shoreReference&&this.broken)seatDetachedStems(this.bodies);

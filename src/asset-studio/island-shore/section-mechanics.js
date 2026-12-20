@@ -41,7 +41,7 @@ export function section(polygons,normal){
   for(const [x,y] of corners)peak=Math.max(peak,axial+x*dx+y*dy);
   return peak;
  }
- return {area,origin,normal,tension};
+ return {area,origin,normal,tension,u,v,xx,xy,yy,corners};
 }
 
 // Effective energy per projected area (both new surfaces). Materials

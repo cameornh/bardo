@@ -18,13 +18,17 @@ function makeBody(st){
  const {g,tile}=st,shaft=g.shaft;
  const axis=shaft?v().fromArray(shaft.axis):v(),q=orientation(st),o=new Vector3(g.x,g.baseH,g.z);
  const local=v(),points=[],logs=[];
- let total=0;
+ let total=0,second=0;
  for(const {idx,vals:e} of st.origEllipsoids){
   const row=tile.ellipsoids[idx];
   if(row.polyp||row.spent)continue;
   const p=new Vector3(e.cx,e.cy,e.cz).sub(o);
   const r=Math.hypot(e.nx,e.ny,e.nz);
-  const w=Math.hypot(e.ax,e.ay,e.az)*Math.hypot(e.bx,e.by,e.bz)*r;
+  const half=Math.hypot(e.ax,e.ay,e.az),width=Math.hypot(e.bx,e.by,e.bz);
+  const w=g.rings?row.dryKg*(row.left??1):half*width*r;
+  // Mean transverse inertia of the axial strips about their common
+  // centre, including offsets when one side has burnt away.
+  if(g.rings)second+=w*(p.lengthSq()+half*half/3+(width*width+r*r)/8);
   local.addScaledVector(p,w);total+=w;
   const d=new Vector3(e.ax,e.ay,e.az).multiplyScalar(.63);
   if(st.wood&&r>.002){
@@ -32,7 +36,10 @@ function makeBody(st){
    d.copy(extent);
    logs.push({offset:p.clone().sub(extent),axis:extent.normalize(),length:length*2,r,base:v(),dir:v()});
   }
-  if(!g.shaft?.cut||row.section!==0)points.push({p:p.clone().add(d),r},{p:p.sub(d),r});
+  if(!g.shaft?.cut||row.section!==0){
+   const area=r*d.length();
+   points.push({p:p.clone().add(d),r,area},{p:p.sub(d),r,area});
+  }
  }
  const radius=shaft?shaft.r*(tile.ellipsoids[g.indices[0]].remaining??1):0;
  // A cut has a flat footprint. Using the end of an elongated display
@@ -49,7 +56,8 @@ function makeBody(st){
  const pos=pivot(st).add(tmp.copy(local).applyQuaternion(q));
  return {st,pos,q,local,axis,points,prev:pos.clone(),before:q.clone(),base:v(),dir:v(),
   logs,radius,length:shaft?.length??0,
-  inertia:1/(.086*g.r*g.r),vel:new Vector3(st.vx,st.vy,st.vz),omega:v(),mass:g.mass};
+  inertia:g.rings?1/Math.max(1e-8,second/(total||1)-local.lengthSq()):1/(.086*g.r*g.r),
+  vel:new Vector3(st.vx,st.vy,st.vz),omega:st.stockSpin??v(),mass:g.mass};
 }
 
 function frame(b){
@@ -98,12 +106,10 @@ function project(b,p,j){
  b.pos.addScaledVector(j,b.w);
  if(b.q)frame(b);
 }
-function contact(a,b,p,n,gap,mu){
+function contact(a,b,p,n,gap,mu,patch){
  const w=mobility(a,p,n)+mobility(b,p,n);
  if(!w)return;
  const load=-gap/w;
- if(a?.st?.g.rings&&n.y>.45&&a.st.bearings.length<32)a.st.bearings.push(p.clone());
- if(b?.st?.g.rings&&n.y<-.45&&b.st.bearings.length<32)b.st.bearings.push(p.clone());
  impulse.copy(n).multiplyScalar(load);
  motion(a,p,tangent);tangent.sub(motion(b,p,tmp));
  tangent.addScaledVector(n,-n.dot(tangent));
@@ -113,7 +119,25 @@ function contact(a,b,p,n,gap,mu){
   const wt=mobility(a,p,tangent)+mobility(b,p,tangent);
   impulse.addScaledVector(tangent,-Math.min(mu*load,slip/wt));
  }
+ // Position multipliers have units kg m. Divide by h for the impulse,
+ // then by the whole solve duration to recover the mean bearing force.
+ if(patch){
+  for(const aPoint of patch)if(aPoint.weight>0)bearing(a,aPoint.hit,impulse,aPoint.weight,true);
+ }else if(a?.st?.g.rings)bearing(a,p,impulse,1,!b);
+ if(b?.st?.g.rings)bearing(b,p,impulse,-1,false);
  project(a,p,impulse);project(b,p,impulse.negate());
+}
+
+// Merge iterations on the same contact patch. Preserve the couple about
+// the first sample even as the contact slides over that patch.
+function bearing(body,p,j,sign,ground){
+ const loads=body.st.reactions,k=sign*body.forceScale;
+ for(const sample of loads)if(ground===sample.ground&&p.distanceToSquared(sample.p)<1e-6){
+  sample.f.addScaledVector(j,k);
+  sample.torque.addScaledVector(lever.subVectors(p,sample.p).cross(j),k);
+  return;
+ }
+ loads.push({p:p.clone(),f:j.clone().multiplyScalar(k),torque:v(),ground});
 }
 
 const hit=v(),rel=v(),point=v();
@@ -158,6 +182,10 @@ function ground(b,floor){
  for(const a of b.points){
   point.copy(a.p).applyQuaternion(b.q).add(b.pos);point.y-=a.r;
   const d=point.y-floor(point.x,point.z);
+  if(b.st.g.rings){
+   a.gap=d;
+   (a.hit??=v()).copy(point);
+  }
   if(d<gap){gap=d;hit.copy(point);}
  }
  if(gap<0){
@@ -165,7 +193,24 @@ function ground(b,floor){
   // correction is not a bounce or a source of angular momentum.
   const depth=Math.min(-gap,Math.max(0,-gap+motion(b,hit,tmp).y));
   if(depth>0){b.pos.y+=depth;b.prev.y+=depth;frame(b);hit.y+=depth;}
-  if(gap+depth<0)contact(b,null,hit,Y,gap+depth,.63);
+  if(gap+depth>=0)return;
+  if(b.st.g.rings){
+   // Distribute the pressure over the penetrating footprint. The area
+   // times compression quadrature is one contact constraint. Apply its
+   // resultant once at the centre of pressure and retain each reaction.
+   let weight=0,compression=0;hit.setScalar(0);
+   for(const a of b.points){
+    a.hit.y+=depth;
+    const d=Math.max(0,-a.gap-depth);
+    a.weight=a.area*d;
+    weight+=a.weight;compression+=a.weight*d;
+    hit.addScaledVector(a.hit,a.weight);
+   }
+   if(weight>0){
+    for(const a of b.points)a.weight/=weight;
+    contact(b,null,hit.divideScalar(weight),Y,-compression/weight,.63,b.points);
+   }
+  }else contact(b,null,hit,Y,gap+depth,.63);
  }
 }
 
@@ -426,11 +471,12 @@ export function solveStock(props,dt,land,sand){
   const radius=(st.g.shaft?.r??0)*(st.tile.ellipsoids[st.g.indices[0]].remaining??1);
   if(st.wood)st.stockStep=true;
   const shore=props.view.activePhysics?.shore;
-  if(shore&&st.g.rings&&st.g.fuel<1)(shore.hotTimber??=new Set()).add(st);
-  if(st.g.rings)st.bearings=[];
-  if(!st.bodyState||st.bodyState.radius!==radius||Math.abs(st.bodyState.mass-st.g.mass)>.015*st.bodyState.mass){
+  if(shore&&st.g.rings)(shore.hotTimber??=new Set()).add(st);
+  if(st.g.rings)st.reactions=[];
+  if(!st.bodyState||st.bodyState.radius!==radius||Math.abs(st.bodyState.mass-st.g.mass)>(st.g.rings?0:.015*st.bodyState.mass)){
    const old=st.bodyState;
    st.bodyState=makeBody(st);
+   st.stockSpin=null;
    if(old)st.bodyState.omega.copy(old.omega);
   }
   const b=st.bodyState;
@@ -448,6 +494,7 @@ export function solveStock(props,dt,land,sand){
  const hz=cords.length?(bodies.some(b=>b.st.held)||cords.some(c=>c.st.held)?360:240):120;
  const steps=Math.min(32,Math.max(1,Math.ceil(dt*hz-1e-6))),h=Math.min(1/hz,dt/steps);
  const gravity=props.view.activePhysics?.world?.gravity?.y??-9.81;
+ for(const b of bodies)if(b.st.g.rings)b.forceScale=1/(steps*h*h);
  for(let step=steps;step>0;step--){
   for(const b of bodies)begin(b,h,gravity,1/step);
   for(const c of cords){

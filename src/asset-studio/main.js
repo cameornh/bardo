@@ -1060,7 +1060,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   try{
    if(current()&&next.stand){
     const useRust=view.garden&&params.get('wildlife')==='rust';
-    if(liveBeach&&next.stand.windWorld)next.stand.windWorld.shoreReference=true;
+    if(liveBeach)next.stand.windWorld?.prepareShoreReference();
     const [,perception]=await Promise.all([startWindWorker(next.stand),useRust?startPerception():null]);
     if(current()&&view.garden){
      const policy=params.get('wildlife');

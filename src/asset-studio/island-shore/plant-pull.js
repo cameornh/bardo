@@ -1,44 +1,48 @@
-import {Vector3} from 'three';
+import {Quaternion,Vector3} from 'three';
+import {paySection} from './work-balance.js';
+import {clipSolid} from './hull-section.js';
+import {assess,composite,ellipse,hullSection,soundFraction} from './residual-section.js';
 
-const direction=new Vector3(),arm=new Vector3(),anchor=new Vector3();
+// Mean of the base and tip radii used by crownGeometry before visual LOD.
+export const stemRadius=(shape,m)=>shape.radius*(m.density>=620?.615:.505);
 
-// A light shoot pinned in the ground can transmit far more force than is
-// needed to accelerate it in free flight. Resolve the blocked travel as a
-// reaction at the joint, without imparting that impulse to the freed shoot.
-export function plantPulls(sim,grip,dt){
- const fatigue=grip.plantFatigue??=new Map();
- const loads=grip.plantLoads??=new Map();
- loads.clear();
- const joints=grip.plantJoints??=new Map();
- joints.clear();
- for(const l of sim.joints)if((sim.stand.records.has(l.child.key)||l.child.sawn&&l.child.isPlant))joints.set(l.child,l);
- for(const item of grip.items){
-  const {record,body}=item;
-  if(!joints.has(record)||!body.isValid())continue;
-  anchor.copy(item.local).applyQuaternion(body.rotation()).add(body.translation());
-  direction.copy(grip.target).add(item.offset).sub(anchor);
-  const extension=direction.length();
-  if(extension<=.055)continue;
-  const share=grip.forceLimit*item.mass/Math.max(.001,grip.mass);
-  const tension=Math.min(share,1900*(extension-.055));
-  direction.normalize();
-  let weakest,ratio=0;
-  for(let l=joints.get(record);l;l=joints.get(l.parent)){
-   const r=l.child,b=r.body;
-   arm.copy(l.anchorChild).applyQuaternion(b.rotation()).add(b.translation()).sub(anchor);
-   const lever=arm.cross(direction).length();
-   // Circular section modulus pi*r^3/4. Limit the hand-induced bending
-   // moment separately from the authored axial and passive wind limits.
-   const radius=(r.field?.shapes?.[0]?.radius??r.part.stamps[0].size[0])*r.scale.x;
-   const capacity=(l.j.breakForce??50000)*l.support;
-   const moment=Math.max(.4,Math.PI/4*radius**3*5e6)*l.support;
-   const effort=Math.hypot(tension/capacity,tension*lever/moment);
-   if(effort>ratio){weakest=l;ratio=effort;}
-  }
-  if(weakest)loads.set(weakest,(loads.get(weakest)??0)+ratio);
+const axis=new Vector3(0,1,0),inverse=new Quaternion(),force=new Vector3(),moment=new Vector3(),arm=new Vector3();
+function rootSection(sim,l){
+ const {child:r,anchorChild:p}=l;
+ const shapes=r.field.shapes;
+ if(r.sawn){
+  const part=clipSolid(shapes,axis,p.y/r.scale.y,r.scale);
+  return part&&hullSection(r,sim.materialWorld.palette,part.patches,axis);
  }
- for(const l of fatigue.keys())if(!loads.has(l))fatigue.delete(l);
- for(const [l,ratio] of loads)fatigue.set(l,Math.max(0,(fatigue.get(l)??0)+dt*Math.min(2,ratio-1)));
+ const site=r.field.mapping?.[0]?.[0];
+ const material=site?.material??r.stemMaterial;
+ const radius=r.stemRadius;
+ if(!(radius>0)||!material)return;
+ const face=ellipse(p,new Vector3(radius*r.scale.x,0,0),new Vector3(0,0,radius*r.scale.z),
+  material,1,()=>soundFraction(material,site)*l.support);
+ return composite([face],axis);
+}
+
+// Joint force and moment come from the momentum balance of the whole
+// distal subtree. The elastic torque was already applied to the child in
+// prepareLoads. Remove it here to include the actual bending reaction.
+// Parent and child already have opposite torques in the subtree sum.
+export function rootFailure(sim,l,f,t,rotation=l.child.body.rotation()){
+ const r=l.child;
+ if(l.sectionField!==r.field){
+  l.sectionField=r.field;
+  l.rootFace=rootSection(sim,l);
+ }
+ const face=l.rootFace;
+ if(!face)return;
+ inverse.copy(rotation).invert();
+ force.copy(f).applyQuaternion(inverse);
+ moment.copy(t);
+ if(l.flexTorque)moment.sub(l.flexTorque);
+ moment.applyQuaternion(inverse).add(arm.subVectors(l.anchorChild,face.origin).cross(force));
+ const result=assess(face,force,moment);
+ sim.onSectionLoad?.(r,face,force,moment,result);
+ return result.ratio>1&&paySection(sim.shore?.edgeBodies?.get(r.body.handle)?.credits,result.price);
 }
 
 // A severed wind reference has a flat floor. The hurricane can rotate

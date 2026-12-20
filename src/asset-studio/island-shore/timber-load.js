@@ -1,64 +1,96 @@
 import {Vector3} from 'three';
 import {sliceFibres} from './strand-pull.js';
+import {ringKey} from './timber-sections.js';
+import {assess,composite,ellipse,soundFraction,wrench} from './residual-section.js';
 
-const v=(e,k)=>new Vector3(e[k+'x'],e[k+'y'],e[k+'z']);
-const radius=e=>Math.hypot(e.nx,e.ny,e.nz);
+const V=(...p)=>new Vector3(...p);
+const v=(e,k)=>V(e[k+'x'],e[k+'y'],e[k+'z']);
 
-// Sum vertical forces about a section in the material frame. Nearby
-// bearings isolate short spans. A freely falling piece has no reactions.
-export function weakestSection(sim,st){
- const {tile,g}=st,rows=g.indices.map(i=>tile.ellipsoids[i]);
- if(!rows.length)return;
- const stem=rows.reduce((a,b)=>radius(a)*v(a,'a').length()>radius(b)*v(b,'a').length()?a:b);
- const dir=v(stem,'a').normalize(),origin=v(stem,'c'),loads=[],bearings=[];
- const horiz=Math.hypot(dir.x,dir.z),gravity=Math.abs(sim.world.gravity.y);
- const at=p=>p.clone().sub(origin).dot(dir);
- let low=Infinity,high=-Infinity;
- for(const e of rows){
-  const c=v(e,'c'),a=v(e,'a'),r=radius(e),half=Math.abs(dir.dot(a)),u=at(c);
-  if(!e.spent){low=Math.min(low,u-half);high=Math.max(high,u+half);}
-  loads.push({u,force:gravity*e.dryKg*(e.left??1)});
-  if(e.spent)continue;
-  for(const t of [-1,0,1]){
-   const p=c.clone().addScaledVector(a,t);
-   const h=sim.matter.groundHeight(sim,p.x,p.z);
-   if(p.y-r<=h+.004)bearings.push(at(p));
+// Resolve what is left after rigid translation and rotation. Loose stock
+// uses the same scalar inverse inertia as the stock contact solver.
+// In free fall there is no contact impulse and all weight cancels.
+function loadsOnStock(sim,st,cells){
+ const loads=st.reactions?.slice()??[],center=V();
+ let mass=0;
+ for(const c of cells){center.addScaledVector(c.p,c.mass);mass+=c.mass;}
+ if(!mass)return [];
+ center.divideScalar(mass);
+ const hands=[];
+ for(const h of st.handles??[])if(h.grip.carrier)hands.push(h.grip.carrier.position);
+ const net=V(),torque=V();
+ for(const l of loads){
+  net.add(l.f);torque.add(l.p.clone().sub(center).cross(l.f));
+  if(l.torque)torque.add(l.torque);
+ }
+ if(hands.length){
+  // A prescribed pose supplies the unbalanced force and couple. Two
+  // separated bearings take the bending part as opposite point forces.
+  const gravity=V().copy(sim.world.gravity);
+  for(const c of cells)loads.push({p:c.p,f:gravity.clone().multiplyScalar(c.mass)});
+  net.addScaledVector(gravity,mass).negate();
+  torque.negate().sub(hands[0].clone().sub(center).cross(net));
+  if(hands.length>1){
+   const arm=hands[1].clone().sub(hands[0]);
+   if(arm.lengthSq()>1e-10){
+    const f=torque.clone().cross(arm).divideScalar(arm.lengthSq());
+    loads.push({p:hands[1],f});
+    torque.sub(arm.cross(f));net.sub(f);
+   }
+  }
+  loads.push({p:hands[0],f:net,torque});
+ }else{
+  const spin=st.bodyState?.omega??V();
+  if(!loads.length&&!spin.lengthSq())return [];
+  const alpha=torque.multiplyScalar((st.bodyState?.inertia??0)/mass);
+  for(const c of cells){
+   const arm=c.p.clone().sub(center);
+   const f=net.clone().divideScalar(mass).add(alpha.clone().cross(arm))
+    .add(spin.clone().cross(spin.clone().cross(arm))).multiplyScalar(-c.mass);
+   loads.push({p:c.p,f});
   }
  }
- for(const p of st.bearings??[])bearings.push(at(p));
- for(const h of st.handles??[])if(h.grip.carrier)bearings.push(at(h.grip.carrier.position));
+ return loads;
+}
+
+// Intersect each surviving axial strip with the section plane. Projection
+// along the grain gives the affine ellipse of an oblique intersection.
+function crossSection(cells,axis,point,material){
+ const parts=[];
+ for(const c of cells){
+  const {e,a,p,site}=c;
+  if(e.spent)continue;
+  const length=axis.dot(a);
+  if(Math.abs(length)<1e-7)continue;
+  const t=axis.dot(point.clone().sub(p))/length;
+  if(t< -1||t>=1)continue;
+  const project=d=>d.addScaledVector(a,-axis.dot(d)/length);
+  const origin=p.clone().addScaledVector(a,t);
+  parts.push(ellipse(origin,project(v(e,'b')),project(v(e,'n')),material,length/a.length(),
+   ()=>soundFraction(material,site??{fuel:e.left,charFuel:e.coal},e.left??1)));
+ }
+ return composite(parts,axis);
+}
+
+export function weakestSection(sim,st){
+ const {tile,g}=st,index=g.itemIndices[0],material=sim.materialWorld.palette.get(tile.items[index].materialId);
+ const key=st.key.split(':')[0],sites=sim.materialWorld.lightning?.sites;
+ const cells=g.indices.map(i=>{
+  const e=tile.ellipsoids[i];
+  return {p:v(e,'c'),a:v(e,'a'),e,mass:e.dryKg*(e.left??1),site:sites?.get(ringKey(key,index,e.band))};
+ });
+ if(!cells.length)return;
+ const loads=loadsOnStock(sim,st,cells);
+ if(!loads.length)return;
+ const stem=cells.reduce((a,b)=>a.e.dryKg>b.e.dryKg?a:b),dir=stem.a.clone().normalize();
  let weakest;
- for(const row of rows){
-  if(!(row.left<.999))continue;
-  const c=v(row,'c'),u=at(c);
-  if(Math.min(u-low,high-u)<.012)continue;
-  let left=-Infinity,right=Infinity;
-  for(const b of bearings){
-   if(b<=u)left=Math.max(b,left);
-   if(b>=u)right=Math.min(b,right);
-  }
-  let moment=0;
-  if(Number.isFinite(left+right)&&right-left>.001){
-   // Simply supported beam, reactions evaluated from point weights.
-   for(const load of loads)if(load.u>=left&&load.u<=right){
-    moment+=load.force*(Math.min(u,load.u)-left)*(right-Math.max(u,load.u))/(right-left);
-   }
-  }else if(bearings.length&&!Number.isFinite(left+right)){
-   // A gripped or supported overhang.
-   for(const load of loads)if(load.u<u?!Number.isFinite(left):!Number.isFinite(right))
-    moment+=load.force*Math.abs(load.u-u);
-  }
-  let capacity=0;
-  for(const e of rows){
-   if(e.spent||Math.abs(at(v(e,'c'))-u)>Math.abs(v(e,'a').dot(dir))+.00001)continue;
-   const r=radius(e),b=v(e,'b').length(),left=e.left??1;
-   // A char crust carries very little tensile load. The section modulus
-   // depends on the actual remaining radii, including longitudinal cuts.
-   const sound=Math.max(0,1-(e.coal??0)/Math.max(left,1e-9));
-   capacity+=3.8e5*Math.PI*r*b*Math.min(r,b)*.25*(.008+.992*sound**2);
-  }
-  const ratio=capacity?moment*horiz/capacity:Infinity;
-  if(ratio>1&&(!weakest||ratio>weakest.ratio))weakest={point:c,dir,ratio,moment:moment*horiz,capacity};
+ for(const {p} of cells){
+  const face=crossSection(cells,dir,p,material);
+  if(!face)continue;
+  const {force,moment}=wrench(face,loads);
+  const result=assess(face,force,moment);
+  sim.onSectionLoad?.(st,face,force,moment,result);
+  if(result.ratio>1&&(!weakest||result.ratio>weakest.ratio))
+   weakest={point:face.origin,dir,ratio:result.ratio,moment:moment.length()};
  }
  return weakest;
 }

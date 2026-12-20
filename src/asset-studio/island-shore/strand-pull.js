@@ -217,14 +217,37 @@ function separateFibres(props,st,cut){
  return [left,right];
 }
 
+// Each centre inherits the velocity at its old material point. Offsetting
+// both around their shared centre keeps the total linear momentum intact.
+function inheritSpin(parts,omega){
+ const center=new Vector3(),centers=[];
+ let total=0;
+ for(const {tile,g} of parts){
+  const p=new Vector3();
+  for(const i of g.indices){
+   const e=tile.ellipsoids[i];
+   p.addScaledVector(mid(e),e.dryKg*(e.left??1));
+  }
+  center.add(p);total+=g.mass;
+  centers.push(p.divideScalar(g.mass||1));
+ }
+ center.divideScalar(total||1);
+ for(const [i,part] of parts.entries()){
+  const dv=centers[i].sub(center).cross(omega).negate();
+  part.vx+=dv.x;part.vy+=dv.y;part.vz+=dv.z;
+  part.stockSpin=omega.clone();
+ }
+}
+
 export function sliceFibres(props,st,origin,dir,rip){
  const cut=partition(st,origin,origin,{origin,dir,rip});
  if(!cut)return false;
  const mass=st.g.mass,parts=separateFibres(props,st,cut);
  for(const part of parts){
   for(const k of ['vx','vy','vz','vPitch','vRoll'])part[k]=st[k];
-  props._savePose(part);
  }
+ if(st.g.rings&&st.bodyState)inheritSpin(parts,st.bodyState.omega);
+ for(const part of parts)props._savePose(part);
  for(const item of st.handles??[]){
   const p=item.grip.carrier.position;
   item.st=parts[p.clone().sub(origin).dot(dir)>0?1:0];
