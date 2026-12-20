@@ -19,13 +19,13 @@ export class PoolView{
   this.tex.needsUpdate=true;
  }
  update(pools,eye){
-  if(!pools?.cells.size){this.active.value=false;this.pools=null;return;}
+  if(!pools?.cells.size&&!pools?.pores?.size){this.active.value=false;this.pools=null;return;}
   const i=Math.round(eye.x/CELL),j=Math.round(eye.z/CELL);
   if(this.pools===pools&&this.revision===pools.revision&&i===this.i&&j===this.j)return;
   this.i=i;this.j=j;this.pools=pools;this.revision=pools.revision;
   let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
   const visible=this.visible??=[];visible.length=0;
-  for(const c of pools.cells.values()){
+  for(const field of [pools.cells,pools.pores])if(field)for(const c of field.values()){
    if(!c.bias&&!c.blend&&!c.stain&&c.foam<.001)continue;
    const x=c.x/CELL,z=c.z/CELL;
    if(Math.max(Math.abs(x-i),Math.abs(z-j))>=N/2-2)continue;
@@ -42,7 +42,9 @@ export class PoolView{
   for(const c of visible){
    const x=c.x/CELL,z=c.z/CELL,k=4*(x-x0+n*(z-z0));
    const edge=Math.min(1,(N/2-2-Math.max(Math.abs(x-i),Math.abs(z-j)))/margin);
-   data[k]=c.bias*edge;data[k+1]=c.stain*edge;
+   data[k+1]=Math.max(data[k+1],c.stain*edge);
+   if(c.bias===undefined)continue;
+   data[k]=c.bias*edge;
    data[k+2]=c.foam*c.weight*edge;data[k+3]=c.blend*edge;
   }
   this.tex.needsUpdate=true;
@@ -108,7 +110,7 @@ export function coupleMaterial(mat,uniforms){
  if(mat.fragmentShader.includes('vec3 radiance=opticalSurface(surface,n,-1.,air);'))
   mat.fragmentShader=mat.fragmentShader.replace(/void main\s*\(/,contactSlope+'void main(');
  mat.fragmentShader=mat.fragmentShader
-  .replace('float dark=wash.x', 'wash.xy=max(wash.xy,poolAt(bedUV).gb);float dark=wash.x')
+  .replace('float dark=max(0.,wash.x', 'wash.xy=max(wash.xy,poolAt(bedUV).gb);float dark=max(0.,wash.x')
   .replace('float tail=track.y','track.y=max(track.y,poolAt(surface.xz).b);float tail=track.y')
   .replace('vec3 radiance=opticalSurface(surface,n,-1.,air);',`
     vec2 extra=contactSlope(surface.xz)*(1.-smoothstep(.045,.16,span));

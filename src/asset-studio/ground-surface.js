@@ -7,7 +7,7 @@ import {SAND_SIDE,SAND_METRES} from './wind-sand.js';
 import {studioHorizon} from './sculpt-backdrop.js';
 import {surfaceRelief} from './surface-grain.js';
 
-const bed=`
+export const displacementGLSL=`
  uniform bool granular;uniform sampler2D sandBed,localBed;uniform vec2 localOrigin;uniform vec4 localExtent;
  varying vec2 editSlope;
  float localSample(ivec2 c,ivec2 last){
@@ -49,7 +49,8 @@ const bed=`
   }
   return m>.0003;
  }
- float sandHeight(vec2 q){
+`;
+const bed=displacementGLSL+` float sandHeight(vec2 q){
   #ifdef COASTAL_DRIFT_BED
   q=coastalBedPoint(q);
   #endif

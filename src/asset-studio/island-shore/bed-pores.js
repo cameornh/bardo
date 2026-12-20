@@ -18,7 +18,7 @@ export class BedPores{
   if(!bed||!sea||m?.phase!=='granular')return;
   const depth=sea.height(x,z)-bed.height(x,z);
   if(depth>.003)return;
-  const water=Math.max(sat(1+depth/.65),sea.pools?.get(x,z)?.wet??0,
+  const water=Math.max(sat(1+depth/.65),sea.pools?.get(x,z)?.wet??0,sea.pools?.saturation?.(x,z)??0,
    bed.base.landscape?.environment?.(x,z)?.moisture??0);
   // Positive relief from a fresh pour is looser than the intertidal bed.
   const r=Math.min(.42,Math.max(.016,radius));

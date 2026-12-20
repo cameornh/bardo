@@ -1,6 +1,8 @@
 // Exact vertex-safe rendered-terrain height & chord matcher for Shell Island Beach.
 // Matches groundGrid() triangles + granular WindSand vertex displacement identically
 // across main camera, mirror reflection, and directional shadow passes (zero drift).
+import {islandBedGLSL,packedHeightGLSL} from './island-shore/aeolian-view.js';
+import {gridContactGLSL} from './island-shore/terrain-grid.js';
 import * as T from 'three';
 import {wetlandGLSL} from './wetland.js';
 import {SAND_SIDE, SAND_METRES} from './wind-sand.js';
@@ -84,6 +86,11 @@ uniform vec2 landEye, localOrigin;
 uniform vec4 localExtent;
 uniform sampler2D sandBed, localBed;
 
+#ifdef ISLAND_GRID
+${packedHeightGLSL}
+${islandBedGLSL}
+${gridContactGLSL}
+#else
 float wetlandSnap(float eye, float s){
  float c = eye / s;
  float f = floor(c);
@@ -95,6 +102,7 @@ float wetlandSandHeight(vec2 q){
  return (dot(h, vec2(65280.0, 255.0)) / 65535.0 - 0.5) * 4.0;
 }
 
+#endif
 bool wetlandLocalEdited(vec2 q){
  if(localExtent.z < localExtent.x) return false;
  vec2 p = q / ${CELL.toFixed(5)} - localOrigin;
@@ -110,9 +118,14 @@ bool wetlandLocalEdited(vec2 q){
 float wetlandVertexSand(vec2 q){
  if(!granular) return 0.0;
  float fade = 1.0 - smoothstep(25.0, 65.0, length(landEye - q));
+ #ifdef ISLAND_GRID
+ return sandHeight(q)*fade+islandRelief(q,landEye);
+ #else
  return wetlandSandHeight(q) * fade;
+ #endif
 }
 
+#ifndef ISLAND_GRID
 vec3 wetlandGridRing(float p, float pPrevEdge, float orig, float base, float step, float sgn){
  float first = orig + sgn * (base + step);
  if((p - first) * sgn <= 0.0){
@@ -152,10 +165,15 @@ vec3 wetlandGridBounds1D(float p, float eye){
  return wetlandGridRing(p, b4, s5, 139.5, 12.0, sgn);
 }
 
+#endif
 float wetlandSurfaceDelta(vec2 p, float hBase){
  if(!useWetlandSurface) return 0.0;
  float dEye = length(p - landEye);
  if(dEye >= 180.0) return 0.0;
+ #ifdef ISLAND_GRID
+ if(sandPatchActive && granular && wetlandLocalEdited(p))return wetlandVertexSand(p);
+ return (islandTriangle(p,landEye)-hBase)*(1.-smoothstep(72.,180.,dEye));
+ #else
  if(max(abs(p.x - landEye.x), abs(p.y - landEye.y)) <= 4.5){
   return granular ? wetlandVertexSand(p) : 0.0;
  }
@@ -180,6 +198,7 @@ float wetlandSurfaceDelta(vec2 p, float hBase){
   hTri = h11 + (1.0 - fx) * (h01 - h11) + (1.0 - fz) * (h10 - h11);
  }
  return (hTri - hBase) * (1.0 - smoothstep(72.0, 180.0, dEye));
+ #endif
 }
 `;
 
@@ -200,7 +219,7 @@ export function wetlandSurfaceUniforms() {
 }
 
 export function bindWetlandSurfaceUniforms(target, source) {
- for (const key of ['granular', 'sandPatchActive', 'survey', 'coastProfile', 'barrierRunup', 'landEye', 'localOrigin', 'localExtent', 'sandBed', 'localBed']) {
+ for (const key of ['driftOrigin','bedHeading','granular', 'sandPatchActive', 'survey', 'coastProfile', 'barrierRunup', 'landEye', 'localOrigin', 'localExtent', 'sandBed', 'localBed']) {
   if (source[key] !== undefined) target[key] = source[key];
  }
  if (!target.useWetlandSurface) target.useWetlandSurface = {value: true};

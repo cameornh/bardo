@@ -7,7 +7,7 @@ import {releaseMelt,conductInterior} from './bulk-melt.js';
 import {BED_CELL} from './material-bed.js';
 import {reactionSounds,workSound} from './sound-work.js';
 import {MaterialAir,clamp} from './material-air.js';
-import {surfaceState,heat,addWater,react,exchangePair,chargeNetwork,activeMass,phaseState} from './material-reactions.js';
+import {surfaceWater,surfaceState,heat,addWater,react,exchangePair,chargeNetwork,activeMass,phaseState} from './material-reactions.js';
 
 export const GROUND_FIELD_CELL=.65;
 const CELL=GROUND_FIELD_CELL, MAX_GROUND=150, INTERVAL=.125;
@@ -181,6 +181,7 @@ export class MaterialWorld {
    for(const bed of sim.matter.beds.values())if(bed.sample(p.x,p.z)>.003)material=bed.material;
    tile=surfaceState(material,'ground/'+key,p,CELL**2);tile.i=i;tile.j=j;tile.radius=CELL*.53;this.tiles.set(key,tile);
   }
+  if(tile&&sim.shore)tile.porousBed=true;
   return tile;
  }
  liftSkin(tile,sites){
@@ -395,7 +396,9 @@ export class MaterialWorld {
    if(s.position.y-s.radius<bottom+.08)link(s,this.ground(sim,s.position.x,s.position.z),s.area*.25);
   }
   for(const t of [...this.tiles.values()]){
-   const active=Math.abs(t.t-t.material.initialTemperature)>4||Math.abs(t.volts)>.25||t.electrode!=null||t.water>t.mass*t.material.moisture+.004;
+   // Equilibrating bound moisture in a newly allocated surface cell is
+   // not a spill. Propagating that signal woke a square of ambient sand.
+   const active=Math.abs(t.t-t.material.initialTemperature)>4||Math.abs(t.volts)>.25||t.electrode!=null||surfaceWater(t)>.004;
    for(const [di,dj] of offsets){
     const n=this.ground(sim,(t.i+di+.5)*CELL,(t.j+dj+.5)*CELL,active);
     if(n)link(t,n,CELL*.008);

@@ -44,7 +44,7 @@ export class ShoreCoupling{
    let bed=y+st.base.driftHeight(x,z)+st.offset(x,z)+(sim.cuts?.offset(x,z)||0);
    for(const layer of sim.matter.beds.values())if(!layer.liquid)bed+=layer.sample(x,z);
    return solidBed(st,x,z,bed,CELL*.44);
-  });
+  },sim.groundMaterial);
   this.sea.pools=this.pools;
   this.bedPores=new BedPores(sim);
  }

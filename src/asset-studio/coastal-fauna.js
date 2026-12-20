@@ -3484,7 +3484,7 @@ export class CoastalFaunaView {
    fadeDistance: {value: this.maxDist * 2.5},
   };
 
-  const vertexShader = wetlandSurfaceGLSL + coastalCovarianceFrame + `
+  const vertexShader = (view.islandShore?'#define ISLAND_GRID 1\n':'')+wetlandSurfaceGLSL + coastalCovarianceFrame + `
    attribute vec3 instCenter, instAxis, instSide;
    attribute vec4 instTint,instCore,instFrame;
    attribute vec4 instProps, instMat, instMate;
@@ -3828,7 +3828,7 @@ export class CoastalFaunaView {
    depthWrite: true,
    depthTest: true,
    side: T.DoubleSide,
-   vertexShader: wetlandSurfaceGLSL + `
+   vertexShader: (view.islandShore?'#define ISLAND_GRID 1\n':'')+wetlandSurfaceGLSL + `
     attribute vec3 instCenter, instAxis, instSide;
     attribute vec4 instProps, instMat, instMate;
     #ifdef ISLAND_FORMS

@@ -1,10 +1,13 @@
+import {islandGrid} from './island-shore/terrain-grid.js';
+import {packedHeightGLSL,AeolianView,islandGroundVertex,islandTerrainGLSL} from './island-shore/aeolian-view.js';
+import {displacementGLSL,sandReliefShader} from './ground-surface.js';
 import {bindReef} from './island-shore/reef-feeding.js';
 import {CoastalStars} from './coastal-stars.js';
 import {UpperSky} from './upper-sky.js';
 import {coastalGroundAxis,sampleSandPchip,PATCH_SUBDIVISIONS} from './coastal-ground-contact.js';
 import {CoastalCloudVolume,aerialVeilGLSL,cloudShadowGLSL,cloudSkyGLSL} from './coastal-clouds.js';
 import * as T from 'three';
-import {REED_TILE,wetlandGLSL,coastalFieldsGLSL} from './wetland.js';
+import {plantedCrowns,wetlandGLSL,coastalFieldsGLSL} from './wetland.js';
 import {reedFamily,instancedReed} from './reed-stand.js';
 import {WetlandReeds,ecoFloraGLSL} from './wetland-reeds.js';
 import {CoastalPropsView} from './coastal-props.js';
@@ -164,6 +167,16 @@ export function beachSandSurface(terrain,deposit=false){
 // one bounded draw. Heights, winding and the normal colour mesh are shared.
 export class CoastalShadowGrid {
  constructor(grid,material){
+  this.corner=new T.Vector3();
+  if(grid.userData.rings){
+   this.rings=grid.userData.rings;
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',grid.getAttribute('position'));
+   g.setAttribute('gridStep',grid.getAttribute('gridStep'));
+   g.setIndex(grid.index);
+   this.mesh=new T.Mesh(g,material);this.mesh.frustumCulled=false;
+   return;
+  }
   const pos=grid.getAttribute('position'),step=grid.getAttribute('gridStep');
   const side=Math.sqrt(pos.count),mid=(side-1)/2,indices=new grid.index.array.constructor(grid.index.count);
   this.extents=[];
@@ -185,13 +198,17 @@ export class CoastalShadowGrid {
   g.setIndex(new T.BufferAttribute(indices,1));
   this.mesh=new T.Mesh(g,material);
   this.mesh.frustumCulled=false;
-  this.corner=new T.Vector3();
  }
  fit(camera,eye){
   let radius=0;
   for(let z=-1;z<=1;z+=2)for(let y=-1;y<=1;y+=2)for(let x=-1;x<=1;x+=2){
    const p=this.corner.set(x,y,z).unproject(camera);
    radius=Math.max(radius,Math.abs(p.x-eye.x),Math.abs(p.z-eye.y));
+  }
+  if(this.rings){
+   const r=this.rings.find(r=>r.extent>=radius)??this.rings.at(-1);
+   this.mesh.geometry.setDrawRange(0,r.count);
+   return;
   }
   let rings=1;
   while(rings<this.extents.length && this.extents[rings-1]<=radius)rings++;
@@ -205,7 +222,7 @@ const lattice=`attribute vec2 gridStep;
 
 export class WetlandView{
  constructor(view,lighting){
-  this.view=view;this.geometry=groundGrid();
+  this.view=view;this.geometry=view.islandShore?islandGrid():groundGrid();
   const oceanU=view.oceanView?.uniforms;
   const slopeFallback=()=>{
    if(!this._fallbackSlopeTex){
@@ -547,11 +564,23 @@ export class WetlandView{
   if(sharedPatch){
    const mat=this.terrain;
    this.sandSurface=deposit=>beachSandSurface(mat,deposit);
+   this.aeolian=new AeolianView(this.uniforms,sharedPatch.cpu?null:view.renderer);
+   const packedBed=displacementGLSL+packedHeightGLSL;
+   if(view.shadows){
+    const caster=view.shadows.terrainShadowMat,patch=view.shadows.sandPatchShadowMat;
+    caster.vertexShader=patch.vertexShader=wetlandGLSL+packedBed+islandTerrainGLSL+
+     'void main(){gl_Position=projectionMatrix*viewMatrix*vec4(islandPoint(),1.);}';
+    caster.uniforms=this.uniforms;
+    patch.uniforms={...this.uniforms,shorePatch:{value:true}};
+    patch.defaultAttributeValues.gridStep=[1,1];
+    caster.needsUpdate=patch.needsUpdate=true;
+   }
    mat.uniforms.shorePatch={value:false};
-   mat.vertexShader='uniform bool shorePatch;\n'+mat.vertexShader
-    .replace('vec2 p0=landPoint();','vec2 p0=shorePatch?position.xz:landPoint();')
-    .replace('vec3 local=localSurface(p);','vec3 local=shorePatch?vec3(position.y,0.,0.):localSurface(p);');
-   mat.fragmentShader='uniform bool shorePatch;\n'+mat.fragmentShader
+   mat.vertexShader=wetlandGLSL+coastalFieldsGLSL+habitat+packedBed+islandGroundVertex;
+   mat.fragmentShader='uniform bool shorePatch;uniform vec2 bedHeading;\n'+mat.fragmentShader
+    .replace(sandReliefShader,packedBed)
+    .replaceAll('coastalClimateB.yz','bedHeading')
+    .replace('coastalClimateB.z+wCoord.y*coastalClimateB.y','bedHeading.y+wCoord.y*bedHeading.x')
     .replace('if(sandPatchActive&&granular&&localEdited(p.xz,0))discard;',
      'if(shorePatch?!granular:(sandPatchActive&&granular&&localEdited(p.xz,0)))discard;')
     .replace('float lift=0.;gl_FragDepth=gl_FragCoord.z;',
@@ -654,11 +683,7 @@ export class WetlandView{
    s.slopeX=(land.height(s.x+0.4,s.z)-y)/0.4;
    s.slopeZ=(land.height(s.x,s.z+0.4)-y)/0.4;
   }
-  this.props.crownsForTile=(tx,tz,habitat=land)=>{
-   const nearby=habitat.crowns(tx,tz,assets).filter(s=>this.reeds.placed.every(p=>Math.hypot(p.x-s.x,p.z-s.z)>1.1));
-   const placedHere=this.reeds.placed.filter(p=>Math.floor(p.x/REED_TILE)===tx&&Math.floor(p.z/REED_TILE)===tz);
-   return placedHere.length?nearby.concat(placedHere.map(p=>({...p,speciesId:assets[p.variant]?.speciesId}))):nearby;
-  };
+  this.props.crownsForTile=(tx,tz,habitat=land)=>plantedCrowns(habitat,tx,tz,assets,this.reeds.placed);
   this.fauna.sim.marshCrowns=this.props.crownsForTile;
   this.fauna.sim.marshAssets=assets;
   this.props.configure();
@@ -737,6 +762,7 @@ export class WetlandView{
   const near=Math.max(.03,(Math.abs(view.camera.position.y)-9)*.012);
   if(view.camera.near!==near){view.camera.near=near;view.camera.updateProjectionMatrix();}
   this.uniforms.landEye.value.set(view.camera.position.x,view.camera.position.z);
+  this.aeolian?.update(view.sand,view.camera.position,this.land);
   const paused=view.studioClock?.paused;
   const simClock=paused&&this._lastSimClock!=null?this._lastSimClock:(view.sea?.time??view.activePhysics?.time??(typeof performance!=='undefined'?performance.now()*.001:time));
   const rawDt=simClock-(this._lastSimClock??simClock);
@@ -811,6 +837,7 @@ export class WetlandView{
   this.sky.geometry.dispose();
   this.sky.material.dispose();
   this.shadowGrid?.dispose();
+  this.aeolian?.dispose();
   this._fallbackSlopeTex?.dispose();
   this.geometry.dispose();
   this.terrain.dispose();

@@ -1,3 +1,4 @@
+import {retainedWater} from '../material-reactions.js';
 import {INLAND_DIR_X,INLAND_DIR_Z} from '../coastal-climate.js';
 
 // World indices are independent of map seed, camera, render origin and LOD.
@@ -48,12 +49,18 @@ export function samplePool(map,x,z,open){
 }
 
 export class Pools{
- constructor(sea,ground){
+ constructor(sea,ground,substrate){
   this.sea=sea;this.ground=ground;this.nodes=new Map();this.boundary=new Map();this.cells=new Map();this.revision=0;
   this.initial=0;this.exchange=0;this.infiltration=0;this.transit=0;this.returned=0;
   this.evaporated=0;this.absorbed=0;
+  // Keep only water that actually infiltrated a perched column. This
+  // storage is a subset of cumulative infiltration, never free water.
+  this.pores=new Map();
+  this.capacity=substrate?retainedWater({area:1,material:substrate,melt:0})/1000:0;
+  this.drainage=(substrate?.permeability??0)*1000*9.81/.001;
  }
  get(x,z){return this.cells.get(key(Math.round(x/CELL),Math.round(z/CELL)));}
+ saturation(x,z){return this.pores.get(key(Math.round(x/CELL),Math.round(z/CELL)))?.stain??0;}
  surface(x,z,open){return this.cells.size?samplePool(this.cells,x,z,open):open;}
  snapshot(){
   if(this.cells.size){
@@ -90,6 +97,7 @@ export class Pools{
   this.boundary.clear();
  }
  activate(x,z,radius=0,barrier=false){
+  let wet=false;
   const n=Math.ceil((radius+.58)/CELL),u=Math.round(x/CELL),v=Math.round(z/CELL);
   for(let j=v-n;j<=v+n;j++)for(let i=u-n;i<=u+n;i++){
    const k=key(i,j),distance=Math.hypot(i-u,j-v)*CELL;
@@ -103,16 +111,19 @@ export class Pools{
    const lee=barrier&&((i-barrier.u)*barrier.ix+(j-barrier.v)*barrier.iz>0)&&
     Math.abs((i-barrier.u)*barrier.iz-(j-barrier.v)*barrier.ix)<2.4;
    if(current&&barrier){current.finite=Math.max(current.finite??0,weight);current.lee||=lee;}
-   if(current){current.age=0;current.weight=Math.max(current.weight,weight);project(current);continue;}
+   if(current){wet||=current.d>0;current.age=0;current.weight=Math.max(current.weight,weight);project(current);continue;}
    const x=i*CELL,z=j*CELL,bed=this.ground(x,z),ocean=this.sea.openHeight(x,z,false);
    const d=Math.max(0,ocean-bed);
+   wet||=d>0;
    this.initial+=d*AREA;
    this.boundary.delete(k);
    const c=cell(x,z,k,bed,ocean,weight,d);
    if(barrier){c.finite=weight;c.lee=lee;}
    this.cells.set(k,c);
   }
-  this.focus={x,z};this.revision++;
+  this.focus={x,z};
+  if(wet)this.wetFocus=this.focus;
+  this.revision++;
  }
  volume(){let v=0;for(const c of this.cells.values())v+=c.d;return v*AREA;}
  // Withdraw the actual intersection. Extra subcolumns resolve very small
@@ -165,7 +176,7 @@ export class Pools{
   const {x,z}=drop;
   const here=this.get(x,z);
   if(here?.weight!==1||here.age>1)this.activate(x,z,2*drop.r);
-  this.focus={x,z};
+  this.focus=this.wetFocus={x,z};
   const r=Math.max(CELL*1.45,2*drop.r);
   let total=0;const cells=[];
   const n=Math.ceil(r/CELL);
@@ -197,6 +208,16 @@ export class Pools{
   return h;
  }
  advance(dt,changed=false){
+  // Unit-gradient drainage through the same skin used for condensation.
+  // A quiet hydraulic column can retire while its surface is still damp.
+  if(this.pores.size){
+   for(const [k,p] of this.pores){
+    p.depth-=dt*this.drainage;
+    if(p.depth<=0)this.pores.delete(k);
+    else p.stain=p.depth/this.capacity;
+   }
+   this.revision++;
+  }
   const {cells}=this;if(!cells.size)return;
   this.nodes.clear();
   if(changed)this.boundary.clear();
@@ -280,6 +301,12 @@ export class Pools{
    c.carried=c.d?clamp((c.carried??0)+c.tracerDelta,0,c.d)*(1-loss/c.d):0;
    if(c.carried>.00012)c.weight=1;
    c.d-=loss;lost+=loss;
+   if(loss>0&&this.capacity>0){
+    let p=this.pores.get(k);
+    if(!p)this.pores.set(k,p={x:c.x,z:c.z,depth:0});
+    p.depth=Math.min(this.capacity,p.depth+loss);
+    p.stain=p.depth/this.capacity;
+   }
    c.wet=c.d>.0003?1:Math.max(0,c.wet-dt/65);
    c.foam=Math.min(1,c.foam*decay+Math.min(.22,5*c.flow)*Math.max(0,1-c.d/.18));
    project(c);

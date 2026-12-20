@@ -1,16 +1,18 @@
 import {bedGLSL,waterCoefficientsGLSL} from './coastal-water-column.js';
 // The interface and detached liquid use the same linear-light transport.
 // Reconstruct metres along the view ray from the original (pre-water) depth.
-export const medium = /* glsl */`
+export const sceneProjection = /* glsl */`
  uniform sampler2D sceneColor,sceneDepth;
  uniform vec2 viewport;
- uniform vec3 color;
- uniform float absorption,scattering,opacity,ior;
  uniform mat4 inverseProjection;
  vec3 viewPoint(vec2 uv,float depth){
   vec4 h=inverseProjection*vec4(uv*2.-1.,depth*2.-1.,1.);
   return h.xyz/h.w;
  }
+`;
+export const medium=sceneProjection+/* glsl */`
+ uniform vec3 color;
+ uniform float absorption,scattering,opacity,ior;
  vec3 litWaterPath(vec3 incident,float travel,vec3 direct,float verticalCos){
   float concentration=.3+1.6*opacity;
   vec3 tint=vec3(.009)+.14*color;

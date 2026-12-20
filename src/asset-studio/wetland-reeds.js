@@ -12,6 +12,7 @@ import {medium} from './water-optics.js';
 import {visibleCanopyTiles,canopyFadeGLSL} from './canopy-rings.js';
 import {CanopyStream} from './canopy-stream.js';
 import {REED_TILE} from './wetland.js';
+import {CoastalGroundContact} from './coastal-ground-contact.js';
 import {reedRootCache} from './reed-root-cache.js';
 import {groundGridTriangleHeight,wetlandSurfaceGLSL,wetlandSurfaceUniforms} from './wetland-surface.js';
 import {crownScale} from './coastal-succession.js';
@@ -782,7 +783,7 @@ export class WetlandReeds{
    this.uniforms.burnedRoots={value:Array.from({length:12},()=>new T.Vector3())};
   }
   const fastDefine=(view.stormElectricity?'#define LIVE_FIRE 1\n':'')+(hasFastShadow?'#define HAS_FAST_SUN_SHADOW 1\n':'');
-  this.transparency=new ReedTransparency(this.group,this.uniforms,this.curves?'#define CURVE_STUDY 1\n'+reedVertex:reedVertex,waveHeight,fastDefine+lighting+medium+coastalDustGLSL+`
+  this.transparency=new ReedTransparency(this.group,this.uniforms,(this.liveShore?'#define ISLAND_GRID 1\n':'')+(this.curves?'#define CURVE_STUDY 1\n':'')+reedVertex,waveHeight,fastDefine+lighting+medium+coastalDustGLSL+`
    #if defined(CRISP_FOLIAGE) && REED_LOD < 2
    vec3 botanicalDye(vec3 color){return color*exp2(reedMark*vBrush.z*vec3(.94,.79,.66));}
    #else
@@ -1257,10 +1258,21 @@ export class WetlandReeds{
   }
   if(moved)this.signature=undefined;
   // All splats on an upright plant share the same triangle under its root.
-  if(this.detail?.compactMidrange&&(this.contactCache?.land!==land||this.contactCache.ex!==camera.x||this.contactCache.ez!==camera.z)){
+  if(!this.liveShore&&this.detail?.compactMidrange&&(this.contactCache?.land!==land||this.contactCache.ex!==camera.x||this.contactCache.ez!==camera.z)){
    this.contactCache=reedRootCache(land,camera.x,camera.z);
   }
-  const rootHeight=this.detail?.compactMidrange?this.contactCache.refresh(view.sand):reedRootSampler(land,view.sand,camera.x,camera.z);
+  let rootHeight;
+  if(this.liveShore&&view.sand?.aeolian){
+   const contact=this.rootContact??=new CoastalGroundContact();
+   contact.update(land,camera,view.sand);
+   rootHeight=site=>{
+    const d=Math.hypot(site.x-camera.x,site.z-camera.z);
+    if(d>=180)return 0;
+    const t=Math.max(0,(d-72)/108);
+    return (contact.height(site.x,site.z)-(site.terrainY??land.height(site.x,site.z)))*(1-t*t*(3-2*t));
+   };
+   rootHeight.outsideDrift=site=>Math.max(Math.abs(site.x-camera.x),Math.abs(site.z-camera.z))>75;
+  }else rootHeight=this.detail?.compactMidrange&&this.contactCache?this.contactCache.refresh(view.sand):reedRootSampler(land,view.sand,camera.x,camera.z);
   const driftChanged=this.lastDrift!==view.sand||this.lastDriftVersion!==view.sand?.version;
   this.lastDrift=view.sand;this.lastDriftVersion=view.sand?.version;
   const slots=this.uploadPoses(view.activePhysics,camera);
@@ -1656,7 +1668,7 @@ export class WetlandReeds{
     const mkShadow=(withSkin)=>new T.ShaderMaterial({
      uniforms:this.uniforms,
      colorWrite:false,depthWrite:true,depthTest:true,side:T.DoubleSide,
-     vertexShader:wetlandSurfaceGLSL+`
+     vertexShader:(this.liveShore?'#define ISLAND_GRID 1\n':'')+wetlandSurfaceGLSL+`
       attribute vec3 along,sideways,leafAxis,growthPose;attribute vec4 foliageOptics;
       ${seasonVertex}
       attribute vec4 quadLod,skin,leafRoot,site,siteTrait,siteSlope;

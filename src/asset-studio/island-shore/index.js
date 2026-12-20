@@ -8,7 +8,7 @@ import {solidBed} from './structure.js';
 import {Vector2,Mesh} from 'three';
 import {ALONG_DIR_X as ax,ALONG_DIR_Z as az,INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../coastal-climate.js';
 import {makeTexture} from '../../shoreline/props.js';
-import {createFilm,SURVEY,EXTENT,HZ} from './swash.js';
+import {createFilm,SIDE,SURVEY,EXTENT,HZ} from './swash.js';
 import {attachFinish,attachStoneFinish,markStones} from './finish.js';
 import {HeldGrains} from './handful.js';
 import {updateMounds,faunaContact} from './support.js';
@@ -29,6 +29,7 @@ export class IslandShore{
  constructor(view,select,cpu){
   this.refreshStormRoots=refreshStormRoots;
   this.view=view;this.markStones=markStones;this.updateMounds=updateMounds;this.grains=new HeldGrains(view);this.patch=new EditPatch();
+  this.cpu=cpu;
   this.film=createFilm(view.renderer,cpu);
   this.bands=new SurfBands();
   this.rocks=new RockView(view);
@@ -45,7 +46,8 @@ export class IslandShore{
   toggle.onchange=()=>{this.uniforms.shoreAmount.value=Number(toggle.checked);};
   label.append(toggle,' Shoreline finish');
   const info=document.createElement('small');
-  info.textContent='Interaction pools, stones and gels · CPU · Swash field · '+this.film.label;
+  info.textContent='Wind bed, pools, stones and gels · CPU · Swash · '+this.film.label;
+  this.diagnostics=info;
   select.closest('label').after(label,info);
  }
  connect(sim){
@@ -84,14 +86,17 @@ export class IslandShore{
  locate(land,datum){
   if(this.land===land&&this.barrierRevision===land.barrierRevision)return;
   this.land=land;this.barrierRevision=land.barrierRevision;
+  if(this.diagnostics)this.diagnostics.textContent='Wind bed, pools, stones and gels · CPU · Ground survey · '+
+   (this.view.garden?.aeolian?.survey.renderer?'WebGL 2':'CPU')+' · Swash · '+this.film.label;
   this.home=waterline(land,datum);
   this.center(land,this.home.x,this.home.y);
+  this.tick=undefined;
  }
  center(land,x,z){
-  this.uniforms.runupCenter.value.set(x,z);
+  // 2 m is an integer shift on both the survey and fine lattices.
+  this.uniforms.runupCenter.value.set(2*Math.round(x/2),2*Math.round(z/2));
   this.heights=new Float32Array(SURVEY*SURVEY);
   this.survey((k,x,z)=>{this.heights[k]=land.height(x,z);});
-  this.tick=undefined;
  }
  survey(callback){
   const {x,y:z}=this.uniforms.runupCenter.value;
@@ -111,12 +116,6 @@ export class IslandShore{
   this.rocks.update(sea.stones?.motion?.rocks);
   this.local.update(sea.pools,this.view.camera.position);
   this.uniforms.poreCount.value=activePhysics?.shore?.bedPores?.pack(this.uniforms.poreDraw.value)??0;
-  // Recenter the high-resolution spray/film history on a new disturbance.
-  // Finite pools, erosion and wet deposits persist in world space.
-  const focus=sea.pools?.focus??{x:this.home.x,z:this.home.y};
-  const origin=this.uniforms.runupCenter.value;
-  if(Math.max(Math.abs(focus.x-origin.x),Math.abs(focus.z-origin.y))>5)
-   this.center(garden.land,focus.x,focus.z);
   const sun=garden.sunCaustics;
   if(sun.grid&&!this.attached.has(sun.grid.material)){
    coupleLight(sun.grid.material);this.attached.add(sun.grid.material);
@@ -141,6 +140,11 @@ export class IslandShore{
   if(tick===this.tick&&sea===this.sea)return;
   const reset=this.tick===undefined||tick<this.tick||sea!==this.sea||tick-this.tick>HZ;
   if(reset)this.film.reset();
+  const focus=sea.pools?.wetFocus??{x:this.home.x,z:this.home.y};
+  const origin=this.uniforms.runupCenter.value;
+  const x0=origin.x,z0=origin.y;
+  if(Math.hypot(focus.x-x0,focus.z-z0)>5)this.center(garden.land,focus.x,focus.z);
+  const dx=(origin.x-x0)*SIDE/EXTENT,dz=(origin.y-z0)*SIDE/EXTENT;
   const field=this.film.forcing.image.data,st=activePhysics?.sandTerrain;
   this.survey((k,x,z)=>{
    const floor=this.heights[k]+(sand?.driftHeight(x,z)??0)+(st?.version?st.offset(x,z):0);
@@ -148,7 +152,7 @@ export class IslandShore{
    field[4*k+1]=sea.height(x,z);
   });
   const steps=reset?1:tick-this.tick;
-  for(let i=0;i<steps;i++)this.uniforms.runupField.value=this.film.step();
+  for(let i=0;i<steps;i++)this.uniforms.runupField.value=this.film.step(i?0:dx,i?0:dz);
   this.tick=tick;this.sea=sea;
  }
  dispose(){

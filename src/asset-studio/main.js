@@ -1,3 +1,4 @@
+import {prepareAeolianBed} from './island-shore/aeolian.js';
 import {sketches,sketchById} from './sketch-fauna/residents.js';
 import {LiquidHeat} from './liquid-heat.js';
 import {FireDynamics} from './fire-dynamics.js';
@@ -842,6 +843,9 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(surfaceOnly===true&&groundKind===1&&view.garden&&view.garden.land===sand.landscape){
   view.garden.bindPlantGroups();
  }else view.setLandscape(groundKind===1?sand.landscape:null,library);
+ if(liveBeach&&view.garden)prepareAeolianBed(sand,sand.landscape,{
+  assets:view.garden.fauna.sim.marshAssets,placed:view.garden.reeds.placed
+ });
  view.wetland?.weather.setMode(weatherMode);
  const atm=view.applyClimate(mode==='world'&&groundKind===1?library.world.climate:null,view.groundSurface,view.wetland?.weather??null);
  studyLights();

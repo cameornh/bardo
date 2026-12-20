@@ -73,6 +73,13 @@ export function ventLiquid(s,cell){
 }
 export const poreMass=s=>Math.max(.000001,s.area*.008*s.material.porosity*1000);
 const mobility=m=>m.permeability/(m.permeability+1e-12);
+// Kilograms that can leave the pores and form a free film. Saturated
+// retention is the same reservoir used by uptake, drying and condensation.
+export const retainedWater=s=>poreMass(s)*s.material.waterAffinity*(1-s.melt)*(s.treatment ? .22 : 1);
+export function surfaceWater(s){
+ const held=s.porousBed?Math.max(s.mass*s.material.moisture,retainedWater(s)):s.mass*s.material.moisture;
+ return Math.max(0,s.water-held);
+}
 export function addWater(s,kg){
  const absorbed=Math.min(kg,Math.max(0,poreMass(s)*s.material.waterAffinity+.08*s.area-s.water));
  s.water+=absorbed;return absorbed;
@@ -107,7 +114,7 @@ export function react(s,air,cell,dt,windSpeed,fire){
  const roomWet=gas.water/saturation(s.t),wet=s.water/poreMass(s);
  // Free film evaporates; pores retain water according to affinity. At the
  // dew point even a non-porous surface condenses a thin film.
- const target=poreMass(s)*m.waterAffinity*(1-s.melt)*clamp(roomWet,0,1)*(s.treatment ? .22 : 1);
+ const target=retainedWater(s)*clamp(roomWet,0,1);
  const transfer=s.area*dt*(s.treatment?4:1)*(.00015+.003*mobility(m))*(1+.14*Math.sqrt(windSpeed));
  let uptake=0;
  if(roomWet>1||s.water<target){
@@ -154,7 +161,7 @@ export function react(s,air,cell,dt,windSpeed,fire){
   if(s.residue)s.melt=0;
  }
  const char=m.fuelEnergy>0?1-s.fuel:0;
- const wetFinish=1-Math.exp(-Math.max(0,s.water-m.moisture*s.mass)/(s.area*.12));
+ const wetFinish=1-Math.exp(-surfaceWater(s)/(s.area*.12));
  s.finish=clamp(.92*char+.28*wetFinish,0,.96);
  s.scale=clamp(1+m.expansion*(s.t-m.initialTemperature),.86,1.18);
  s.strength=clamp((1-.97*s.melt)*(1-s.lost)*(m.fuelEnergy>0?.06+.94*s.fuel:1),.002,1);

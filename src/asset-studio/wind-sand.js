@@ -31,7 +31,7 @@ export class WindSand{
    this.bed[index(x,z)]=BASE+.011*rough;
   }
   this.grains=[];this.credit=0;this.seed=1733;this.version=0;this.clock=0;this.lastWindSpeed=0;
-  this.depositionSeed=null;this.depositedBed=null;
+  this.aeolian=null;this.depositionSeed=null;this.depositedBed=null;
  }
  prepareCoast(material){
   const land=this.landscape,climate=land?.depositionHabitat?.climate;
@@ -53,6 +53,10 @@ export class WindSand{
  random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
  height(x,z){return this.driftHeight(x,z)+(this.landscape?.height(x,z)??0);}
  driftHeight(x,z,bed=this.bed){
+  const h=this.aeolian?.sample(x,z)??0;
+  return h+this.driftLayer(x,z,bed);
+ }
+ driftLayer(x,z,bed=this.bed){
   if(this.landscape){x+=driftOffsetX(z);z+=driftOffsetZ(x);}
   return this.transportHeight(x,z,bed);
  }

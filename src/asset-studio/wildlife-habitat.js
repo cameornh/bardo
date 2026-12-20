@@ -1,10 +1,11 @@
+import {prepareAeolianBed} from './island-shore/aeolian.js';
 import {activeShelterChanges} from './animal-shelter.js';
 import {bindBarriers,setBarriers} from './wildlife-barriers.js';
 import {RollingStones} from './island-shore/stones.js';
 import {Pools} from './island-shore/pools.js';
 // Snapshot the external forcing once per biology tick. The worker samples the
 // same wave frames, edited bed, moving perches and rigid-body stimuli as the scene.
-import {Wetland,REED_TILE} from './wetland.js';
+import {Wetland,plantedCrowns} from './wetland.js';
 import {WindSea,SpectralBand} from './ocean.js';
 import {ShoreBreak} from './shore-break.js';
 import {ShoreDeposits} from './shore-deposits.js';
@@ -39,6 +40,7 @@ export function habitatPlanting(garden){
  if(!garden.props||!assets)return null;
  return {
   regionalPalms:!!garden.land?.regionalPalms,
+  formation:garden.view?.sand?.aeolian?.formation,
   assets:assets.map(a=>({id:a.id,name:a.name,speciesId:a.speciesId,ecology:{palmRole:a.ecology?.palmRole},
    parts:a.parts?.filter(p=>p.id==='base-0'||p.id==='tip-0').map(p=>({id:p.id,transform:{position:p.transform?.position}}))})),
   placed:(garden.reeds?.placed??[]).map(p=>({...p,speciesId:assets[p.variant]?.speciesId}))
@@ -88,13 +90,9 @@ export function habitatInput(view,physics,wind){
 
 export class WildlifeHabitat {
  constructor(land,props){
-  this.land=land;
+  this.land=land;this.formation=props?.formation;
   this.props=Object.assign(Object.create(CoastalPropsView.prototype),{view:{},tiles:new Map(),dynamicGroups:new Map(),settledEdits:new Map()});
-  if(props)this.props.crownsForTile=(tx,tz,habitat=land)=>{
-   const {assets,placed}=props;
-   const wild=habitat.crowns(tx,tz,assets).filter(s=>placed.every(p=>Math.hypot(p.x-s.x,p.z-s.z)>1.1));
-   return wild.concat(placed.filter(p=>Math.floor(p.x/REED_TILE)===tx&&Math.floor(p.z/REED_TILE)===tz));
-  };
+  if(props)this.props.crownsForTile=(tx,tz,habitat=land)=>plantedCrowns(habitat,tx,tz,props.assets,props.placed);
  }
  bindPlanting(sim,planting){
   if(!planting)return;
@@ -111,6 +109,8 @@ export class WildlifeHabitat {
    if(sand.shoreBed||sandTerrain.shoreBed)sandTerrain.shoreBed=sand.shoreBed;
    const base=sandTerrain.base??=Object.create(WindSand.prototype);
    Object.assign(base,{bed:sand.bed,version:sand.driftVersion,depositedBed:sand.depositedBed,landscape:land});
+   if(this.formation)prepareAeolianBed(base,land,{formation:this.formation});
+   else base.aeolian=null;
   }
   const w=input.water,sea=w&&(this.sea??=Object.create(WindSea.prototype));
   if(w){

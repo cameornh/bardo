@@ -12,7 +12,7 @@ uniform vec2 runupCenter;
 
 vec4 runup(vec2 p){
  vec2 uv=(p-runupCenter)/${EXTENT}.;
- float edge=max(abs(uv.x),abs(uv.y));
+ float edge=length(uv);
  if(edge>=.49)return vec4(0.);
  ivec2 size=textureSize(runupField,0);
  vec2 x=(uv+.5)*vec2(size)-.5;
@@ -46,9 +46,7 @@ const sediment=`
   vec4 fining=textureGrad(shoreMinerals,bedUV*3.77+.3,bedDx*3.77,bedDy*3.77);
   vec4 grit=textureGrad(shoreMinerals,transpose(spin)*bedUV*.54+warp*.036,transpose(spin)*bedDx*.54,transpose(spin)*bedDy*.54);
   vec3 wash=runup(bedUV+warp*.038).gba;
-  vec2 surveyEdge=abs(bedUV-runupCenter);
-  float local=1.-smoothstep(5.5,7.6,max(surveyEdge.x,surveyEdge.y));
-  float dark=wash.x*(1.-SeEff*.74);
+  float dark=max(0.,wash.x-SeEff);
   float sheen=smoothstep(.0001,.005,wash.z);
   float fleck=(speck.a-.5)*.60+(fining.a-.5)*.48+(grit.a-.5)*.44;
   float lag=smoothstep(.1,.75,wash.x)*(1.-smoothstep(.76,.98,wash.x));
@@ -63,15 +61,13 @@ const sediment=`
   n=normalize(n+vec3(speck.a-.5,0.,fining.a-.5)*.17*quartz*(1.-.84*sheen));
   // A high water table leaves damp sand even when there's no longer
   // a smooth, reflective sheet. Retain rain and the native ground moisture.
-  float film=max(sheen,max(rainWet*rainPatch,.18*SeEff+.28*wash.x));
-  seepFilm=mix(seepFilm,film,local*quartz);
+  seepFilm=max(seepFilm,quartz*sheen);
   if(poreCount>0){
    float draw=drawnFilm(bedUV+warp*.012)*quartz*(1.-flooded);
    // Recessed menisci reduce both surface gloss and wet-sand darkening.
    seepFilm=mix(seepFilm,step(draw,0.),abs(draw));
    base*=1.+max(SeEff,wash.x)*(max(0.,draw)*vec3(.38,.44,.51)+min(0.,draw)*.14);
   }
-  base*=1.+quartz*local*SeEff*(1.-flooded)*(1.-sheen)*(1.-.73*wash.x)*vec3(.69,.54,.35);
  }
 `;
 const froth=`

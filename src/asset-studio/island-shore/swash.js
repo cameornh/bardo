@@ -1,13 +1,23 @@
 import * as T from 'three';
 
-// A fixed, world-space patch. The live ocean is the boundary condition, never
+// A rolling window on the world lattice. The live ocean is the boundary condition, never
 // overwritten by the film. RGBA = signed inundation, pore moisture, foam, film (m).
 export const HZ=12, EXTENT=16, SIDE=128, SURVEY=41;
 const clamp=x=>Math.min(1,Math.max(0,x));
 const offsets=[[-1,0],[1,0],[0,-1],[0,1]];
 // The coarser forcing texture contains bed and instantaneous water elevation.
 // Interpolate explicitly so a float-renderable device needn't filter float textures.
-export function advanceFilm(old,next,forcing,n=SIDE,m=SURVEY){
+export function advanceFilm(old,next,forcing,n=SIDE,m=SURVEY,dx=0,dz=0){
+ if(dx||dz){
+  // The old texel for this world point lies at (i + dx, j + dz).
+  // Newly exposed rows are empty. Never wrap a wet front to the other side.
+  const shifted=new Float32Array(old.length);
+  if(Math.abs(dx)<n)for(let j=Math.max(0,-dz);j<Math.min(n,n-dz);j++){
+   const first=4*((j+dz)*n+Math.max(0,dx));
+   shifted.set(old.subarray(first,first+4*(n-Math.abs(dx))),4*(j*n+Math.max(0,-dx)));
+  }
+  old=shifted;
+ }
  const bed=new Float32Array(n*n),depth=new Float32Array(n*n);
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   const x=(i+.5)*(m-1)/n,y=(j+.5)*(m-1)/n,a=Math.floor(x),b=Math.floor(y),s=x-a,t=y-b;
@@ -49,6 +59,12 @@ export function advanceFilm(old,next,forcing,n=SIDE,m=SURVEY){
 
 const fragmentShader=`
 uniform sampler2D historyField, forcingField;
+uniform ivec2 filmScroll;
+vec4 previous(ivec2 i){
+ ivec2 p=i+filmScroll;
+ if(any(lessThan(p,ivec2(0)))||any(greaterThanEqual(p,textureSize(historyField,0))))return vec4(0.);
+ return texelFetch(historyField,p,0);
+}
 vec2 levels(ivec2 u){
  vec2 x=(vec2(u)+.5)*float(textureSize(forcingField,0).x-1)/float(textureSize(historyField,0).x);
  ivec2 i=ivec2(x);
@@ -60,14 +76,14 @@ vec2 levels(ivec2 u){
 }
 void main(){
  ivec2 i=ivec2(gl_FragCoord.xy);
- vec4 prev=texelFetch(historyField,i,0);
+ vec4 prev=previous(i);
  vec2 c=levels(i);
  float h=c.y,head=c.x+max(prev.a,h),film=prev.a,carry=0.,convergence=0.,prior=0.,spread=0.;
  for(int k=0;k<4;k++){
   ivec2 j=i+ivec2(k==0?-1:k==1?1:0,k==2?-1:k==3?1:0);
   if(any(lessThan(j,ivec2(0)))||any(greaterThanEqual(j,textureSize(historyField,0))))continue;
   vec2 d=levels(j);
-  vec4 adj=texelFetch(historyField,j,0);
+  vec4 adj=previous(j);
   float dh=d.x+max(adj.a,d.y)-head;
   float flux=clamp(dh*.16,-prev.a*.22,adj.a*.22);
   film+=flux;
@@ -99,7 +115,7 @@ class GPUFilm{
   this.write=this.read.clone();
   this.scene=new T.Scene();this.camera=new T.Camera();
   const material=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{
-   historyField:{value:null},forcingField:{value:this.forcing}
+   filmScroll:{value:new T.Vector2()},historyField:{value:null},forcingField:{value:this.forcing}
   },vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader});
   this.quad=new T.Mesh(new T.PlaneGeometry(2,2),material);this.quad.frustumCulled=false;this.scene.add(this.quad);
   this.reset();
@@ -109,7 +125,8 @@ class GPUFilm{
   try{r.setRenderTarget(this.read);r.setClearColor(0,0);r.clearColor();}
   finally{r.setClearColor(color,alpha);r.setRenderTarget(target);}
  }
- step(){
+ step(dx=0,dz=0){
+  this.quad.material.uniforms.filmScroll.value.set(dx,dz);
   const r=this.renderer,target=r.getRenderTarget();
   this.forcing.needsUpdate=true;
   this.quad.material.uniforms.historyField.value=this.read.texture;
@@ -134,7 +151,8 @@ function check(renderer){
     f[k*4]=.015*(k%m-2)+.012*Math.sin(k);
     f[k*4+1]=.04*Math.sin(.82*step+k*.12)+.0007;
    }
-   probe.step();advanceFilm(a,b,f,n,m);[a,b]=[b,a];
+   const dx=step===4?3:0,dz=step===4?-2:0;
+   probe.step(dx,dz);advanceFilm(a,b,f,n,m,dx,dz);[a,b]=[b,a];
   }
   renderer.readRenderTargetPixels(probe.read,0,0,n,n,b);
   for(let i=0;i<a.length;i++)error=Math.max(error,Math.abs(a[i]-b[i]));
@@ -157,8 +175,8 @@ export function createFilm(renderer,cpu){
  const forcing=texture(SURVEY),field=texture(SIDE);
  let scratch=new Float32Array(SIDE*SIDE*4);
  return {label:'CPU reference',forcing,reset(){field.image.data.fill(0);},
-  step(){
-   advanceFilm(field.image.data,scratch,forcing.image.data);
+  step(dx=0,dz=0){
+   advanceFilm(field.image.data,scratch,forcing.image.data,SIDE,SURVEY,dx,dz);
    [scratch,field.image.data]=[field.image.data,scratch];field.needsUpdate=true;return field;
   },
   dispose(){field.dispose();forcing.dispose();}

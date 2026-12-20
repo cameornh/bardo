@@ -332,6 +332,17 @@ function baldSeedAt(cx, cz) {
  };
 }
 
+// The scene, wildlife and the initial wind bed must agree on the sites
+// left available around planted crowns. Only the wind bed freezes its inputs.
+export function plantedCrowns(land,tx,tz,assets,placed){
+ const crowns=land.crowns(tx,tz,assets).filter(s=>placed.every(p=>Math.hypot(p.x-s.x,p.z-s.z)>1.1));
+ for(const p of placed){
+  if(Math.floor(p.x/REED_TILE)===tx&&Math.floor(p.z/REED_TILE)===tz)
+   crowns.push({...p,speciesId:assets[p.variant]?.speciesId??p.speciesId});
+ }
+ return crowns;
+}
+
 export class Wetland {
  constructor(seed, climate = DEFAULT_COASTAL_CLIMATE, sandMaterial = null, coastVersion = 0, runup = 0) {
   this.coastVersion = coastVersion;

@@ -1,3 +1,4 @@
+import {gridHeight,gridVertex,PITCH} from './island-shore/terrain-grid.js';
 import {CELL} from './ground-tools.js';
 export const PATCH_SUBDIVISIONS=3;
 function pchip1D(p0,p1,p2,p3,t){
@@ -54,19 +55,45 @@ export class CoastalGroundContact{
  constructor(){
   this.x=new Float64Array(coastalGroundAxis.length);this.z=this.x.slice();
   this.nodes=new Map();this.substrate=new Map();
+  this.cacheVertex=(i,j,s)=>{
+   let nodes=this.levels.get(s);
+   if(!nodes)this.levels.set(s,nodes=new Map());
+   const k=i+1048576*j;
+   let h=nodes.get(k);
+   if(h===undefined){
+    h=gridVertex(i*s,j*s,s,this.ex,this.ez,this.islandSample);
+    nodes.set(k,h);
+   }
+   return h;
+  };
+  this.islandSample=(x,z)=>{
+   const k=(x+1048576*z)/PITCH;
+   let h=this.substrate.get(k);
+   if(h===undefined){h=this.land.height(x,z);this.substrate.set(k,h);}
+   return this.sampleVertex(x,z,0,h);
+  };
+  this.levels=new Map();
  }
  update(land,eye,wind,edits){
   const moved=eye.x!==this.ex||eye.z!==this.ez;
   if(!moved&&this.land===land&&this.wind===wind&&this.edits===edits&&
-    this.windVersion===wind?.version&&this.editVersion===edits?.version)return false;
-  if(moved||land!==this.land)this.substrate.clear();
-  if(moved){moveAxis(this.x,eye.x);moveAxis(this.z,eye.z);}
+    this.barrier===land.barrierRevision&&this.aeolian===wind?.aeolian&&this.windVersion===wind?.version&&this.editVersion===edits?.version)return false;
+  if(land!==this.land||this.barrier!==land.barrierRevision||this.aeolian!==wind?.aeolian||
+    (moved&&!wind?.aeolian)||this.substrate.size>32768)this.substrate.clear();
+  this.barrier=land.barrierRevision;this.aeolian=wind?.aeolian;
+  if(this.aeolian){for(const entries of this.levels.values())entries.clear();}
+  else if(moved){moveAxis(this.x,eye.x);moveAxis(this.z,eye.z);}
   this.land=land;this.wind=wind;this.edits=edits;this.ex=eye.x;this.ez=eye.z;
   this.windVersion=wind?.version;this.editVersion=edits?.version;this.nodes.clear();this.cell=null;
   return true;
  }
  sampleVertex(x,z,edit,bed){
-  const t=Math.max(0,Math.min(1,(Math.hypot(x-this.ex,z-this.ez)-25)/40));
+  const d=Math.hypot(x-this.ex,z-this.ez),t=Math.max(0,Math.min(1,(d-25)/40));
+  if(this.aeolian){
+   const a=Math.max(0,Math.min(1,(d-9)/8)),b=Math.max(0,Math.min(1,(d-2.25)/2.75));
+   return bed+(d<17?this.aeolian.sample(x,z,1-a*a*(3-2*a),1-b*b*(3-2*b)):0)
+    +(t<1?(1-t*t*(3-2*t))*(this.wind.driftLayer(x,z)+edit):0);
+  }
   return bed+(1-t*t*(3-2*t))*((this.wind?.driftHeight(x,z)??0)+edit);
  }
  node(i,j){
@@ -103,6 +130,7 @@ export class CoastalGroundContact{
     return (u+v-1)*this.editNode(i+1,j+1)+(1-u)*this.editNode(i,j+1)+(1-v)*this.editNode(i+1,j);
    }
   }
+  if(this.aeolian)return gridHeight(x,z,this.ex,this.ez,this.cacheVertex);
   // Adjacent feet, knees and Gaussian support points usually hit the same
   // displayed triangle pair. Retain its vertices until the mesh changes.
   let c=this.cell;

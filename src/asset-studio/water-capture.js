@@ -3,7 +3,7 @@ import {airPathGLSL} from './coastal-clouds.js';
 import * as THREE from 'three';
 import {CoastalHeat,coastalRefractionGLSL} from './coastal-heat.js';
 import {BED_SIDE,submergedEye,planktonPigment,columnGLSL,updateWaterColumn} from './coastal-water-column.js';
-import {medium} from './water-optics.js';
+import {medium,sceneProjection} from './water-optics.js';
 
 export class WaterCapture{
  constructor(uniforms,lighting){
@@ -39,7 +39,7 @@ export class WaterCapture{
    uniform vec3 marineHorizon;
    #endif
    void main(){vec2 uv=gl_FragCoord.xy/viewport;
-    #ifdef COASTAL_HEAT
+    #if defined(COASTAL_HEAT) && !defined(COMPOSITE_HEAT)
     uv=coastalHeatUv(uv);
     #endif
     float d=texture2D(sceneDepth,uv).r;
@@ -113,7 +113,7 @@ export class WaterCapture{
  prepareHeat(view){
   if(!view.garden||submergedEye(view,view.camera.position))return null;
   const now=view.studioClock?.visualSeconds??performance.now()*.001;
-  this.heat??=new CoastalHeat(!!view.spectralOptics);
+  this.heat??=new CoastalHeat(!!view.spectralOptics,!!view.islandShore);
   this.heat.update(view,now);
   return this.heat.paths.hasHot?this.heat.paths.hotTexture:null;
  }
@@ -268,7 +268,7 @@ export class WaterCapture{
    if(!view.spectralOptics||!this.heat)this.prepareHeat(view);
    if(!this.heatCopy){
     u.seaMirage={value:0};u.mirageShore={value:new THREE.Vector3()};u.uThermalPaths={value:this.heat.paths.texture};u.uHeatTime={value:0};
-    this.heatCopy=new THREE.ShaderMaterial({name:'Coastal air refraction',uniforms:u,defines:{COASTAL_HEAT:1,...(view.spectralOptics?{ISLAND_REFRACTION:1}:{})},
+    this.heatCopy=new THREE.ShaderMaterial({name:'Coastal air refraction',uniforms:u,defines:{COASTAL_HEAT:1,...(view.spectralOptics?{ISLAND_REFRACTION:1}:{}),...(view.islandShore?{COMPOSITE_HEAT:1}:{})},
      depthFunc:THREE.AlwaysDepth,vertexShader:this.wetCopy.vertexShader,fragmentShader:this.wetCopy.fragmentShader});
    }
    const now=view.studioClock?.visualSeconds??performance.now()*.001;
@@ -349,7 +349,11 @@ export class WaterCapture{
    const clouds=view.garden.clouds,column=clouds.column;
    const flight=!u.submerged.value&&column&&(view.headlamp||
     (column.cover>0&&camera.position.y-column.seaLevel>=1000*column.base));
-   const target=flight?this._ensureTarget('flightTarget',w,h):output;
+   // The near vegetation and optical layers have their own depth resolve.
+   // Bend the complete sightline once, after that resolve, including depth.
+   const refract=view.islandShore&&!u.submerged.value&&(u.seaMirage.value>.001||this.heat.paths.data.some(v=>v>0));
+   const image=refract?this._ensureTarget('airTarget',w,h):output;
+   const target=flight?this._ensureTarget('flightTarget',w,h):image;
    r.setRenderTarget(target);
    view.garden.reeds.draw(r,camera,nearSide,!!u.submerged.value,this.gardenBase);
    if(sea)r.render(ocean.effectsScene,camera);
@@ -360,6 +364,27 @@ export class WaterCapture{
       image:{value:target.texture},depthMap:{value:target.depthTexture}},
      vertexShader:this.wetCopy.vertexShader,fragmentShader:flightFragment});
     this.copy.material=this.flightCopy;
+    r.setRenderTarget(image);r.render(this.copyScene,camera);
+   }
+   if(refract){
+    if(!this.airCopy){
+     const depth={value:image.depthTexture};
+     this.airCopy=new THREE.ShaderMaterial({
+      name:'Refracted coast',defines:{COMPOSITE_HEAT:1,ISLAND_REFRACTION:1},
+      depthFunc:THREE.AlwaysDepth,depthWrite:true,blending:THREE.NoBlending,
+      uniforms:{...u,sceneColor:{value:image.texture},sceneDepth:depth,bulkDepth:depth},
+      vertexShader:this.wetCopy.vertexShader,
+      fragmentShader:sceneProjection+`uniform sampler2D bulkDepth;`+coastalRefractionGLSL+`
+       void main(){
+        vec2 uv=coastalHeatUv(gl_FragCoord.xy/viewport);
+        gl_FragColor=texture2D(sceneColor,uv);
+        gl_FragDepth=texture2D(sceneDepth,uv).r;
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+       }`
+     });
+    }
+    this.copy.material=this.airCopy;
     r.setRenderTarget(output);r.render(this.copyScene,camera);
    }
   }else{
@@ -394,5 +419,5 @@ export class WaterCapture{
    }
   }
  }
- dispose(){this.flightTarget?.dispose();this.flightCopy?.dispose();this.submergedCopy?.dispose();this.heat?.dispose();this.heatCopy?.dispose();this.opticsBg?.dispose();this.opticsSource?.dispose();this.opticsBounce?.dispose();this.copyDepthMat?.dispose();this.gardenBase?.dispose();this.source.dispose();this.mirror.dispose();this.bulk.dispose();this.copy.geometry.dispose();this.wetCopy.dispose();this.dryCopy.dispose();}
+ dispose(){this.flightTarget?.dispose();this.flightCopy?.dispose();this.submergedCopy?.dispose();this.airCopy?.dispose();this.airTarget?.dispose();this.heat?.dispose();this.heatCopy?.dispose();this.opticsBg?.dispose();this.opticsSource?.dispose();this.opticsBounce?.dispose();this.copyDepthMat?.dispose();this.gardenBase?.dispose();this.source.dispose();this.mirror.dispose();this.bulk.dispose();this.copy.geometry.dispose();this.wetCopy.dispose();this.dryCopy.dispose();}
 }

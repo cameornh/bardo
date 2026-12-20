@@ -1,0 +1,110 @@
+<!doctype html>
+<meta charset="utf-8"><title>Shell Island ground contact</title>
+<style>
+ body{background:#18232c;color:#fff;font:14px system-ui}
+ #asset-studio{display:block!important;height:auto!important}
+ #asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+ #asset-studio .studio-viewport{width:min(1100px,98vw);height:min(630px,77vh)}
+ pre{white-space:pre-wrap}
+</style>
+<section id="panel">
+ <button id="start">Check beach ground</button>
+ <button id="walk" disabled>Move along beach</button>
+ <button id="detail" disabled>Inspect dry sand</button>
+ <button id="wash" disabled>Inspect waterline</button>
+ <pre id="results"></pre>
+</section>
+<script type="module">
+import * as T from 'three';
+import {StudioView} from '../src/asset-studio/view.js';
+import {startStudioApp} from '../src/asset-studio/main.js';
+import {CoastalGroundContact} from '../src/asset-studio/coastal-ground-contact.js';
+import {wetlandSurfaceGLSL} from '../src/asset-studio/wetland-surface.js';
+import {waterline} from '../src/asset-studio/island-shore/index.js';
+import {INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../src/asset-studio/coastal-climate.js';
+
+const button=id=>document.getElementById(id),panel=button('panel');
+const report=msg=>panel.querySelector('pre').textContent+=msg+'\n';
+const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+window.addEventListener('error',e=>report(e.message));
+window.addEventListener('unhandledrejection',e=>report(e.reason));
+function compare(view){
+ const {renderer:r,garden,sand}=view;
+ if(!r.extensions.has('EXT_color_buffer_float'))return 'Float readback unavailable';
+ const n=96,out=new T.WebGLRenderTarget(n,n,{type:T.FloatType,depthBuffer:false});
+ const scene=new T.Scene(),camera=new T.Camera(),entry=r.getRenderTarget();
+ const geometry=new T.PlaneGeometry(2,2),cpu=new CoastalGroundContact();
+ const mat=new T.ShaderMaterial({
+  uniforms:garden.reeds.uniforms,
+  vertexShader:'void main(){ gl_Position=vec4(position.xy,0.,1.); }',
+  fragmentShader:'#define ISLAND_GRID 1\n'+wetlandSurfaceGLSL+`
+   void main(){
+    vec2 f=(gl_FragCoord.xy-48.)/48.;
+    vec2 p=landEye+f*f*f*18.;
+    gl_FragColor=vec4(islandTriangle(p,landEye),islandRelief(p,landEye),0.,1.);
+   }`
+ });
+ const plane=new T.Mesh(geometry,mat);plane.frustumCulled=false;scene.add(plane);
+ try{
+  const eye=view.camera.position;
+  cpu.update(garden.land,eye,sand);
+  const data=new Float32Array(n*n*4);
+  r.setRenderTarget(out);r.render(scene,camera);
+  r.readRenderTargetPixels(out,0,0,n,n,data);
+  let max=0,peak=0;
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+   const x=eye.x+((i+.5-48)/48)**3*18,z=eye.z+((j+.5-48)/48)**3*18;
+   max=Math.max(max,Math.abs(cpu.height(x,z)-data[4*(i+j*n)]));
+   peak=Math.max(peak,Math.abs(data[4*(i+j*n)+1]));
+  }
+  if(!(max<.003&&peak>0))throw Error('Ground mismatch in m '+max+' peak relief '+peak);
+  return n*n+' GPU contacts · max difference '+(max*1000).toFixed(3)+' mm · peak relief '+(peak*1000).toFixed(1)+' mm';
+ }finally{r.setRenderTarget(entry);mat.dispose();geometry.dispose();out.dispose();}
+}
+button('start').onclick=async function(){
+ this.disabled=true;
+ const url=new URL(location.href);url.searchParams.set('test','wetland');url.searchParams.set('seed',2187);
+ history.replaceState(null,'',url);
+ const draw=StudioView.prototype.draw;
+ let view;
+ StudioView.prototype.draw=function(...args){
+  if(!view){
+   view=this;
+   view.renderer.debug.onShaderError=(gl,program,v,f)=>report([gl.getProgramInfoLog(program),gl.getShaderInfoLog(v),gl.getShaderInfoLog(f)].join(' ').slice(0,900));
+  }
+  return draw.apply(this,args);
+ };
+ try{
+  await startStudioApp();
+  while(!view)await frame();
+  document.body.prepend(panel);
+  const {garden,sea,camera,controls,sand}=view;
+  const {x,y:z}=waterline(garden.land,sea.seaLevel);
+  const point=(d,h,l=0)=>{
+   const u=x+d*ix+l*iz,v=z+d*iz-l*ix;
+   return [u,sand.height(u,v)+h,v];
+  };
+  const set=(eye,aim)=>{
+   camera.position.fromArray(eye);controls.target.fromArray(aim);controls.update();
+  };
+  const pose=(d=0)=>set(point(10+d,1.43),point(20+d,.55,3));
+  button('detail').onclick=()=>set(point(14,.55),point(15,.01,1));
+  button('wash').onclick=()=>set(point(3,1.22,2),point(0,0));
+  button('walk').onclick=async function(){
+   this.disabled=true;
+   const t=performance.now();
+   for(;;){
+    const f=Math.min(1,(performance.now()-t)/6000);
+    pose(3*Math.sin(2*Math.PI*f));if(f===1)break;
+    await frame();
+   }
+   this.disabled=false;
+  };
+  for(const id of ['detail','wash','walk'])button(id).disabled=false;
+  pose();
+  await frame();await frame();
+  report('Swash · '+view.islandShore.film.label+' · '+compare(view));
+ }catch(e){document.body.prepend(panel);report(e.stack);}
+ finally{StudioView.prototype.draw=draw;}
+};
+</script>
