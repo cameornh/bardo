@@ -219,7 +219,7 @@ export function wetlandSurfaceUniforms() {
 }
 
 export function bindWetlandSurfaceUniforms(target, source) {
- for (const key of ['driftOrigin','bedHeading','granular', 'sandPatchActive', 'survey', 'coastProfile', 'barrierRunup', 'landEye', 'localOrigin', 'localExtent', 'sandBed', 'localBed']) {
+ for (const key of ['driftOrigin','bedHeading','landCell','granular', 'sandPatchActive', 'survey', 'coastProfile', 'barrierRunup', 'landEye', 'localOrigin', 'localExtent', 'sandBed', 'localBed']) {
   if (source[key] !== undefined) target[key] = source[key];
  }
  if (!target.useWetlandSurface) target.useWetlandSurface = {value: true};

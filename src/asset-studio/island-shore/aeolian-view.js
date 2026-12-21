@@ -96,10 +96,10 @@ export const islandBedGLSL=aeolianGLSL+surveyGLSL+`
   if(!granular)return h;
   return h+islandRelief(p,landEye)+sandHeight(p)*(1.-smoothstep(25.,65.,length(p-landEye)));
  }
- float islandSample(vec2 p,float s){return islandBase(p,islandNode(p,s,landEye).x);}
- float islandVertex(vec2 p,float s){
+ float islandSample(vec2 p,float s){return islandBase(p,islandNode(p,s).x);}
+ float islandVertex(vec2 p,float s,vec2 eye){
   float h=islandSample(p,s);
-  vec3 m=islandParent(p,s,landEye);
+  vec3 m=islandParent(p,s,eye);
   if(m.z>0.)h=mix(h,.5*(islandSample(p-m.xy,s)+islandSample(p+m.xy,s)),m.z);
   return h;
  }
@@ -113,8 +113,8 @@ export const islandTerrainGLSL=`
  uniform bool shorePatch;
  ${islandBedGLSL}
  vec3 islandPoint(){
-  vec2 p=shorePatch?position.xz:islandGridPoint(position.xz,gridStep.x,landEye);
-  float h=shorePatch?islandBase(p,landHeight(p)):islandVertex(p,gridStep.x);
+  vec2 p=shorePatch?position.xz:islandGridPoint(position.xz,gridStep.x);
+  float h=shorePatch?islandBase(p,landHeight(p)):islandVertex(p,gridStep.x,landEye);
   float d=length(p-landEye);
   if(granular&&d<65.)h+=(shorePatch?position.y:localSurface(p).x)*(1.-smoothstep(25.,65.,d));
   return vec3(p.x,h,p.y);
@@ -146,7 +146,7 @@ export const islandGroundVertex=islandTerrainGLSL+`
    h=landHeight(p);
    duneSlope=(h-vec2(landHeight(p+vec2(.3,0)),landHeight(p+vec2(0,.3))))/.3;
   }else{
-   vec3 node=islandNode(p,gridStep.x,landEye);
+   vec3 node=islandNode(p,gridStep.x);
    h=node.x;duneSlope=node.yz;
   }
   if(coastalOverlay==0&&h<coastalClimateA.x-.6){

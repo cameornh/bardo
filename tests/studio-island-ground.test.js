@@ -8,6 +8,7 @@ import {advanceFilm} from '../src/asset-studio/island-shore/swash.js';
 import {DataUtils} from 'three';
 import {WindSand} from '../src/asset-studio/wind-sand.js';
 import {AeolianView} from '../src/asset-studio/island-shore/aeolian-view.js';
+import {bindWetlandSurfaceUniforms} from '../src/asset-studio/wetland-surface.js';
 import {side} from '../src/asset-studio/island-shore/terrain-survey.js';
 import {PoolView} from '../src/asset-studio/island-shore/pool-view.js';
 import {Pools,AREA} from '../src/asset-studio/island-shore/pools.js';
@@ -159,6 +160,26 @@ test('only infiltrated water leaves a damp trace after a free column retires',()
  assert.equal(view.active.value,false);
  assert.equal(pools.pores.size,0);
  view.tex.dispose();
+});
+
+test('ground and contact shaders share the signed cell even between survey refreshes',()=>{
+ const u={},contact={},view=new AeolianView(u),land={height:surface};
+ bindWetlandSurfaceUniforms(contact,u);
+ const sample=(x,z)=>{
+  view.update(null,{x,z},land);
+  assert.deepEqual([...contact.landCell.value],[Math.floor(x/PITCH),Math.floor(z/PITCH)]);
+  return u.sandBed.value.version;
+ };
+ // These positions round to the same GPU coordinates, on opposite sides
+ // of both a mesh edge and a transport page boundary.
+ const e=1e-7;
+ assert.equal(Math.fround(18-e),Math.fround(18+e));
+ const a=sample(18-e,-18-e);
+ const b=sample(18+e,-18+e);
+ assert.ok(b>a);
+ assert.equal(sample(18+PITCH,-18+PITCH),b);
+ assert.ok(sample(18+2*PITCH,-18+2*PITCH)>b);
+ view.dispose();
 });
 
 test('CPU fallback packs transport and world heights together and invalidates on land edits',()=>{

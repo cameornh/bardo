@@ -20,6 +20,8 @@ Extend the CPU mask comparison to GPU color and alpha at matching poses. Check s
 
 ## Evidence
 
+- [Sand ridge seams, before and after views and GPU coverage checks](HISTORY.md#sand-ridge-seams)
+
 - [Connected Gaussian silhouettes, fixed-view scores and live playback](HISTORY.md#2026-12-18--connected-gaussian-silhouettes)
 - [Beach transect captures of shoal grass, turtle grass, sea whip and the Gulf tiger beetle](../../tests/results/coastal-species/shell-island.webp). Check unresolved blades and the legibility of fully extended sea whip polyps across additional lighting conditions.
 - [Visual comparisons and optical experiments](HISTORY.md)

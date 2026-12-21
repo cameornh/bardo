@@ -4,6 +4,14 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+### Sand ridge seams
+
+December 21, Shell Island Beach, seed 2187. Compare the foreground sand [before](../../tests/results/shell-island-seams/near-before.jpg) and [after](../../tests/results/shell-island-seams/near-after.jpg), then the longer seams beside the coquina [before](../../tests/results/shell-island-seams/far-before.jpg) and [after](../../tests/results/shell-island-seams/far-after.jpg).
+
+The openings remained with the ocean hidden and the terrain drawn in a solid color. Floating-point division could put an edge on the wrong cell or treat an even vertex as an odd one during the transition to coarser triangles. The mesh, elevation survey and contact shaders now share the same integer camera cell. Only the display grid uses this origin. Wind transport and saved sand heights are unchanged.
+
+The [WebGL 2 check](../../tests/studio-island-seams.html) compares GPU coordinates against the CPU grid, checks both sides of all 13 joins and draws a solid terrain mask with every ray aimed below the horizon. In six views, mismatched shared vertices fell from 1,030 to zero out of 9,984 and uncovered pixels from 164 to zero out of 1,382,400. The [CPU survey fallback](../../tests/studio-island-seams.html?survey=cpu) also passed. The [contact comparison](../../tests/studio-island-ground.html) measured a maximum difference of 0.272 mm over 9,216 samples.
+
 ### 2026-12-18 · Driftwood joints
 
 [Original](../../tests/results/shell-island-driftwood/before.webp) · [Smoothed](../../tests/results/shell-island-driftwood/after.webp) · [One piece](../../tests/results/shell-island-driftwood/joint.webp) · [Same pose after a break](../../tests/results/shell-island-driftwood/separate.webp) · [Checks](../../tests/studio-timber-surface.test.js)

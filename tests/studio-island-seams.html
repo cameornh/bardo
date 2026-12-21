@@ -1,0 +1,94 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Island terrain seams</title>
+<pre id="results">Checking shared vertices and ground coverage…</pre>
+<script type="module">
+import * as T from 'three';
+import {Wetland,wetlandGLSL} from '../src/asset-studio/wetland.js';
+import {seedLibrary} from '../src/asset-studio/model.js';
+import {WindSand} from '../src/asset-studio/wind-sand.js';
+import {displacementGLSL} from '../src/asset-studio/ground-surface.js';
+import {wetlandSurfaceUniforms} from '../src/asset-studio/wetland-surface.js';
+import {prepareAeolianBed} from '../src/asset-studio/island-shore/aeolian.js';
+import {AeolianView,packedHeightGLSL,islandTerrainGLSL} from '../src/asset-studio/island-shore/aeolian-view.js';
+import {islandGrid,gridPoint,RADIUS,LEVELS} from '../src/asset-studio/island-shore/terrain-grid.js';
+
+function check(){
+ const r=new T.WebGLRenderer(),u=wetlandSurfaceUniforms();
+ if(!r.extensions.has('EXT_color_buffer_float'))throw Error('Requires WebGL2 float readback');
+ const land=new Wetland(2187,undefined,seedLibrary().materials.find(m=>m.id==='sand'),1,.6);
+ const cpu=new URLSearchParams(location.search).get('survey')==='cpu';
+ const sand=new WindSand(land),bed=new AeolianView(u,cpu?null:r);
+ prepareAeolianBed(sand,land,{assets:[]});
+ u.survey.value.set(land.x,land.z);u.coastProfile.value.fromArray(land.coastProfile);
+ u.barrierRunup.value=land.barrierRunup;u.granular.value=true;u.shorePatch={value:false};
+ const grid=islandGrid(),{position,gridStep}=grid.attributes;
+ const n=2*RADIUS+2,height=n*LEVELS,points=new T.BufferGeometry();
+ points.setAttribute('position',position);points.setAttribute('gridStep',gridStep);
+ const shader=wetlandGLSL+displacementGLSL+packedHeightGLSL+islandTerrainGLSL;
+ // Draw one pixel per vertex, including duplicates on opposite sides of a join.
+ const vertices=new T.Points(points,new T.ShaderMaterial({uniforms:u,depthTest:false,
+  vertexShader:shader+`
+   varying vec3 samplePoint;
+   void main(){
+    samplePoint=islandPoint();
+    vec2 pixel=vec2(gl_VertexID%${n},gl_VertexID/${n})+.5;
+    gl_Position=vec4(2.*pixel/vec2(${n}.,${height}.)-1.,0.,1.);
+    gl_PointSize=1.;
+   }`,
+  fragmentShader:'varying vec3 samplePoint;void main(){gl_FragColor=vec4(samplePoint,1.);}'
+ }));
+ const ground=new T.Mesh(grid,new T.ShaderMaterial({uniforms:u,
+  vertexShader:shader+'void main(){gl_Position=projectionMatrix*viewMatrix*vec4(islandPoint(),1.);}',
+  fragmentShader:'void main(){gl_FragColor=vec4(1.);}'
+ }));
+ vertices.frustumCulled=ground.frustumCulled=false;
+ const target=new T.WebGLRenderTarget(n,height,{type:T.FloatType,depthBuffer:false});
+ const mask=new T.WebGLRenderTarget(640,360);
+ const data=new Float32Array(n*height*4),pixels=new Uint8Array(mask.width*mask.height*4);
+ const camera=new T.PerspectiveCamera(36,mask.width/mask.height,.03,10000);
+ let misplaced=0,split=0,shared=0,holes=0;
+ // Oblique beach views, exact boundaries, either side of zero and travel across a survey page.
+ const poses=[[-180.175,8.34,1.18,-2.825,-4.34],[-206,12,6,17,-15],
+  [-.001,.001,1,1,1],[.001,-.001,1,-1,1],[18-1e-7,-18,1,1,-1],[18+1e-7,-18,1,-1,-1]];
+ try{
+  for(const [x,z,h,dx,dz] of poses){
+   camera.position.set(x,land.height(x,z)+h,z);
+   camera.lookAt(x+dx,camera.position.y-.45*Math.hypot(dx,dz),z+dz);
+   u.landEye.value.set(x,z);bed.update(sand,camera.position,land);
+   r.setRenderTarget(target);r.render(vertices,camera);
+   r.readRenderTargetPixels(target,0,0,n,height,data);
+   const edges=new Map();
+   for(let k=0;k<position.count;k++){
+    const s=gridStep.getX(k),i=position.getX(k)/s,j=position.getZ(k)/s;
+    const [a,b]=gridPoint(i,j,s,x,z),p=4*k;
+    if(data[p]!==a||data[p+2]!==b||data[p+3]!==1)misplaced++;
+    const key=a+','+b;
+    if(k>=n*n&&Math.max(Math.abs(i),Math.abs(j))===RADIUS/2){
+     const q=edges.get(key);
+     shared++;
+     if(q===undefined||data[p]!==data[q]||data[p+1]!==data[q+1]||data[p+2]!==data[q+2])split++;
+    }
+    edges.set(key,p);
+   }
+   // All rays point below the horizon. Even the shallowest must hit this continuous bed.
+   r.setRenderTarget(mask);r.render(ground,camera);
+   r.readRenderTargetPixels(mask,0,0,mask.width,mask.height,pixels);
+   for(let i=0;i<pixels.length;i+=4)if(!pixels[i])holes++;
+  }
+  return {renderer:'WebGL 2',survey:bed.survey.renderer?'GPU':'CPU',poses:poses.length,
+   vertices:position.count*poses.length,misplaced,shared,split,
+   rays:mask.width*mask.height*poses.length,holes};
+ }finally{
+  r.setRenderTarget(null);mask.dispose();target.dispose();vertices.material.dispose();ground.material.dispose();
+  points.dispose();grid.dispose();bed.dispose();r.dispose();
+ }
+}
+const panel=document.getElementById('results');
+try{
+ const result=check();
+ panel.textContent=JSON.stringify(result,null,2);
+ if(result.misplaced||result.split||result.holes)throw Error('Terrain seam regression');
+ panel.textContent+='\nPASS';
+}catch(e){panel.textContent+='\n'+e.stack;throw e;}
+</script>

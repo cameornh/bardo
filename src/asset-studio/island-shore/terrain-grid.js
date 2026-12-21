@@ -70,19 +70,32 @@ export function gridHeight(x,z,ex,ez,vertex){
  return (u+v-1)*vertex(i+1,j+1,s)+(1-v)*a+(1-u)*b;
 }
 
-export const gridVertexGLSL=`
- vec2 islandGridPoint(vec2 offset,float s,vec2 eye){
-  vec2 center=2.*floor(eye/(2.*s));
-  vec2 p=clamp(floor(eye/s)+offset/s,center-${R}.,center+${R}.);
-  if(s>=${outer.toFixed(1)})return p*s;
-  if(abs(p.x-center.x)==${R}.)p.y+=sign(p.x-center.x)*mod(p.y,2.);
-  if(abs(p.y-center.y)==${R}.)p.x+=sign(p.y-center.y)*mod(p.x,2.);
-  return p*s;
+// The camera's finest cell is computed once, before conversion to GPU floats.
+// Signed shifts give floor division on both sides of the world origin.
+export const gridOriginGLSL=`
+ uniform ivec2 landCell;
+ ivec2 islandCenter(int level){return 2*(landCell>>(level+1));}
+`;
+
+export const gridVertexGLSL=gridOriginGLSL+`
+ int islandLevel(float s){return int(log2(s/${PITCH})+.5);}
+ // Offsets and vertices are lattice points. Reciprocal multiplication can
+ // turn an even coordinate into e.g. 31.999998, reversing its edge parity.
+ ivec2 islandIndex(vec2 p,float s){return ivec2(round(p/s));}
+ vec2 islandGridPoint(vec2 offset,float s){
+  int level=islandLevel(s);
+  ivec2 center=islandCenter(level);
+  ivec2 p=clamp((landCell>>level)+islandIndex(offset,s),center-${R},center+${R});
+  if(s<${outer.toFixed(1)}){
+   if(abs(p.x-center.x)==${R})p.y+=sign(p.x-center.x)*(p.y&1);
+   if(abs(p.y-center.y)==${R})p.x+=sign(p.y-center.y)*(p.x&1);
+  }
+  return vec2(p)*s;
  }
  vec3 islandParent(vec2 p,float s,vec2 eye){
   vec2 d=abs(p-eye)/s;
   float t=smoothstep(${start}.,${end}.,max(d.x,d.y));
-  vec2 delta=mod(p/s,2.)*vec2(s,-s);
+  vec2 delta=vec2(islandIndex(p,s)&1)*vec2(s,-s);
   if(s>=${outer.toFixed(1)}||dot(delta,delta)==0.)t=0.;
   return vec3(delta,t);
  }
@@ -92,13 +105,17 @@ export const gridContactGLSL=`
  float islandTriangle(vec2 p,vec2 eye){
   float s=${PITCH};
   for(int l=1;l<${LEVELS};l++){
-   vec2 d=abs(p-floor(eye/(2.*s))*(2.*s));
+   vec2 d=abs(p-vec2(islandCenter(l-1))*s);
    if(max(d.x,d.y)<=${R}.*s)break;
    s*=2.;
   }
-  vec2 q=floor(p/s)*s,f=fract(p/s);
-  float a=islandVertex(q+vec2(s,0.),s),b=islandVertex(q+vec2(0.,s),s);
-  if(f.x+f.y<=1.)return (1.-f.x-f.y)*islandVertex(q,s)+f.x*a+f.y*b;
-  return (f.x+f.y-1.)*islandVertex(q+s,s)+(1.-f.y)*a+(1.-f.x)*b;
+  // Contacts can be between vertices. Use the signed distance to the
+  // nearest node so an exact vertex has zero fractional offset.
+  vec2 q=vec2(islandIndex(p,s))*s;
+  q-=vec2(lessThan(p,q))*s;
+  vec2 f=clamp((p-q)/s,0.,1.);
+  float a=islandVertex(q+vec2(s,0.),s,eye),b=islandVertex(q+vec2(0.,s),s,eye);
+  if(f.x+f.y<=1.)return (1.-f.x-f.y)*islandVertex(q,s,eye)+f.x*a+f.y*b;
+  return (f.x+f.y-1.)*islandVertex(q+s,s,eye)+(1.-f.y)*a+(1.-f.x)*b;
  }
 `;

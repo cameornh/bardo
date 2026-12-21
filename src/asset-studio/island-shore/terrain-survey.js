@@ -1,7 +1,7 @@
 import {Camera,DataTexture,DataUtils,HalfFloatType,LinearFilter,Mesh,NoBlending,
  PlaneGeometry,RGBAFormat,ShaderMaterial,WebGLRenderTarget} from 'three';
 import {wetlandGLSL} from '../wetland.js';
-import {LEVELS,PITCH,RADIUS} from './terrain-grid.js';
+import {LEVELS,PITCH,RADIUS,gridOriginGLSL} from './terrain-grid.js';
 import {COUNT} from './aeolian.js';
 
 // One sampler for every consumer, including the foliage and animal shaders.
@@ -12,17 +12,16 @@ const halfWidth=RADIUS+3,block=halfWidth*2,cols=Math.floor(side/block);
 const height=side+Math.ceil(LEVELS/cols)*block;
 export const atlasSize=`vec2(${side}.,${height}.)`;
 export const surveyGLSL=`
- vec3 islandNode(vec2 p,float s,vec2 eye){
-  int l=int(log2(s/${PITCH})+.5);
+ vec3 islandNode(vec2 p,float s){
+  int l=islandLevel(s);
   ivec2 tile=ivec2(l%${cols},l/${cols})*${block}+ivec2(${halfWidth},${halfWidth+side});
-  ivec2 q=ivec2(round(p/s)-2.*floor(eye/(2.*s)));
+  ivec2 q=islandIndex(p,s)-islandCenter(l);
   vec4 t=texelFetch(sandBed,tile+q,0);
   return vec3(t.x+t.y,t.zw);
  }
 `;
-const shader=wetlandGLSL+`
+const shader=wetlandGLSL+gridOriginGLSL+`
  uniform sampler2D transport;
- uniform vec2 landEye;
  void main(){
   ivec2 cell=ivec2(gl_FragCoord.xy);
   if(cell.y<${side}){
@@ -33,8 +32,8 @@ const shader=wetlandGLSL+`
   ivec2 tile=cell/${block};
   int l=tile.x+tile.y*${cols};
   if(l>=${LEVELS}||tile.x>=${cols})discard;
-  float s=${PITCH}*exp2(float(l));
-  vec2 p=(vec2(cell-tile*${block})-${halfWidth}.+2.*floor(landEye/(2.*s)))*s;
+  float s=${PITCH}*float(1<<l);
+  vec2 p=vec2(cell-tile*${block}-${halfWidth}+islandCenter(l))*s;
   float h=landHeight(p),hi=floor(h*8.)*.125;
   vec2 g=(h-vec2(landHeight(p+vec2(.3,0.)),landHeight(p+vec2(0.,.3))))/.3;
   gl_FragColor=vec4(hi,h-hi,g);
@@ -44,12 +43,14 @@ const shader=wetlandGLSL+`
 export class TerrainSurvey{
  constructor(renderer,u,transport){
   this.transport=transport;
+  this.cell=new Int32Array(2);
+  u.landCell={value:this.cell};
   if(renderer?.extensions?.has('EXT_color_buffer_float')||renderer?.extensions?.has('EXT_color_buffer_half_float')){
    this.target=new WebGLRenderTarget(side,height,{type:HalfFloatType,depthBuffer:false,minFilter:LinearFilter,magFilter:LinearFilter});
    this.camera=new Camera();
    this.mesh=new Mesh(new PlaneGeometry(2,2),new ShaderMaterial({
     depthTest:false,depthWrite:false,blending:NoBlending,uniforms:{
-     landEye:u.landEye,survey:u.survey,barrierRunup:u.barrierRunup,coastProfile:u.coastProfile,transport:{value:transport}
+     landCell:u.landCell,survey:u.survey,barrierRunup:u.barrierRunup,coastProfile:u.coastProfile,transport:{value:transport}
     },vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:shader
    }));
    this.mesh.frustumCulled=false;
@@ -61,7 +62,9 @@ export class TerrainSurvey{
   u.sandBed={value:this.texture};
  }
  update(land,eye){
-  const x=Math.floor(eye.x/(2*PITCH)),z=Math.floor(eye.z/(2*PITCH));
+  // The mesh can advance one cell without moving the two-cell survey window.
+  this.cell[0]=Math.floor(eye.x/PITCH);this.cell[1]=Math.floor(eye.z/PITCH);
+  const x=this.cell[0]>>1,z=this.cell[1]>>1;
   const moved=this.land!==land||this.revision!==land.barrierRevision||this.x!==x||this.z!==z;
   const changed=this.version!==this.transport.version;
   if(!moved&&!changed)return;
