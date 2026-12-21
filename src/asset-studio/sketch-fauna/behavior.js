@@ -1,3 +1,4 @@
+import {withinStrike} from '../shelter-traits.js';
 import {gatherTarget} from './shingle.js';
 import {sketchById} from './residents.js';
 
@@ -133,7 +134,7 @@ function eat(a,s,ctx,prey,consume){
  const sector=a.foodSector??a.sectorKey,eco=ctx.ecology;
  if(prey){
   const d=Math.hypot(a.x-prey.x,a.y-prey.y,a.z-prey.z);
-  if(d<.64*a.len+.014&&consume(a,prey,.115,ctx))a.lastMeal=prey.guild;
+  if((prey.refuge?.gap!=null||d<.64*a.len+.014)&&consume(a,prey,.115,ctx))a.lastMeal=prey.guild;
   return;
  }
  // Grazing pays for a small bite from an existing resource. Animal
@@ -311,7 +312,7 @@ export function stepSketch(a,dt,ctx,placed,consume){
  const prey=forage&&hunter?closestMeal(a,s,ctx):null;
  // Take a reachable mite before leaving a log. Once on the sand a
  // grazer high up the timber is no longer within the skipper's reach.
- if(watch&&prey&&Math.hypot(a.x-prey.x,a.y-prey.y,a.z-prey.z)<.64*a.len+.014){
+ if(watch&&prey&&withinStrike(a,prey,ctx,Math.hypot(a.x-prey.x,a.y-prey.y,a.z-prey.z)<.64*a.len+.014)){
   eat(a,s,ctx,prey,consume);return;
  }
  const gravel=watch?gatherTarget(a,perch,ctx,placed||forage||fleeing):null;

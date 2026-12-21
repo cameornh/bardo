@@ -51,8 +51,7 @@ function route(a,p,pass){
  }
 }
 function choose(a,pass,others,spawn){
- const {range}=profile(a);
- const strand=a.speciesId==='mudbean'?.24:a.speciesId==='pink-thread'?.54:a.speciesId==='petal-mite'?.65:0;
+ const {range,strand}=profile(a);
  const sites=[];
  for(const roof of pass.roofs(a,spawn?16:range)){
   if(spawn&&roof.kind==='wood')continue;

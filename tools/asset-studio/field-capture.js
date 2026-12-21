@@ -1,6 +1,6 @@
 import {varyCrowns} from '../../src/asset-studio/individual-traits.js';
 import {smallWildlifeView} from '../../src/asset-studio/wildlife-camera.js';
-import {stepBipedIK} from '../../src/asset-studio/coastal-kinematics.js';
+import {stepBipedIK,stepCrabIK} from '../../src/asset-studio/coastal-kinematics.js';
 import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 import {lookoutSeat,mountLookout,timberWalk,stepSketch} from '../../src/asset-studio/sketch-fauna/behavior.js';
 import {sketchById} from '../../src/asset-studio/sketch-fauna/residents.js';
@@ -128,7 +128,7 @@ export async function openField(){
   const [sx,sz]=hammock.get(id)??worldAtShore(land,bask?17:14,3);
   const box=new Box3();
   const dir=new Vector3(.36,.46,1);
-  const margin=wader?1.19:1.43;
+  const margin=wader?1.19:animals.get(id)?.a.crabRig?1.68:1.43;
   wildlife.agents=[];
   wildlife.sectorRecords=new Map();
   reeds.instances=[];reeds.placed=[];reeds.placedSet=new Set();reeds.signature=undefined;
@@ -243,6 +243,10 @@ export async function openField(){
     }else if(wader){
      stepBipedIK(a,1/60,land,0,0,0,false,false,0);
      dir.set(.224,.247,1).applyAxisAngle(new Vector3(0,1,0),-a.yaw);
+    }else if(a.crabRig){
+     // A newly seated rig starts with both digits at the body centre.
+     // Pose the limbs before taking bounds, just as for the waders.
+     stepCrabIK(a,1/60,land,0,0,0);
     }else if(a.bipedRig){
      // Photograph takeoff with the same escape controller and rig as the beach.
      startEscape(a,0);

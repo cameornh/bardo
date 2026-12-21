@@ -1,3 +1,4 @@
+import {withinStrike} from './shelter-traits.js';
 import {bedAnimals,bedById} from './coastal-bed-stocks.js';
 import {changeFood,FAUNA_SECTOR_M} from './coastal-food.js';
 import {floorBelow,stableSlope} from './wildlife-routes.js';
@@ -62,7 +63,7 @@ function feed(a,s,ctx,prey){
  // A hidden amphipod filtered out of the pursuit list must not turn
  // into a credit against the regional stock at the end of the stride.
  if(ctx.shelters&&s.food==='sandAmphipods'&&!prey)return;
- if(prey&&hypot(a.x-prey.x,a.z-prey.z)>.52*a.len)return;
+ if(prey&&!withinStrike(a,prey,ctx,hypot(a.x-prey.x,a.z-prey.z)<=.52*a.len))return;
  const bite=mealMass(prey||a);
  const intake=transfer(e,prey?.foodSector??key,s.food,s.pool,bite,s.yield);
  a.feedTimer=2.3+1.1*cos(a.phase+a.gait);
@@ -104,7 +105,7 @@ export function stepBedAnimal(a,dt,ctx){
  }else if(s.food==='sandAmphipods'&&a.satiation<.72){
   let range=.19;
   for(const p of ctx.nearList?.('bedPrey',a)??[]){
-   if(p.carried||p.alive===false||p.falling||p.refuge?.gap!=null&&!ctx.shelters?.canReach(a,p,true))continue;
+   if(p.carried||p.alive===false||p.falling||p.refuge?.gap!=null&&!ctx.shelters?.canReach(a,p))continue;
    const d=hypot(p.x-a.x,p.z-a.z,p.y-a.y);
    if(d<range){prey=p;range=d;}
   }

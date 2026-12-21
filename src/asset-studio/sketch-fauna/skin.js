@@ -1,3 +1,4 @@
+import {nose} from './residents.js';
 // Bake the exterior of a compact smooth union in body space. One covariance
 // per surface cell, with both tangent axes on the zero set. Interiors and
 // hidden intersections emit nothing. Moving parts retain their own frames.
@@ -104,11 +105,11 @@ export function skipperSkin(detail,flexing=false){
   body([.004,.211,0],[.143,.186,.174],.084,-.25);
   body([.035,.338,0],[.139,.144,.168],.099);
   // A continuous bridge hooks down from the brow, with a heavier free tip.
-  span([.106,.317,0],[.195,.29,0],.075,.052,.056);
+  span([.106,.317,0],nose.bridge,.075,nose.rootRadius,.056);
   if(flexing)return;
-  span([.195,.29,0],[.237,.223,0],.052,.043,.021);
-  span([.237,.223,0],[.252,.124,0],.043,.051,.019);
-  body([.253,.111,0],[.058,.074,.064],.028,-.09);
+  span(nose.bridge,nose.bend,nose.rootRadius,nose.bendRadius,.021);
+  span(nose.bend,nose.end,nose.bendRadius,nose.endRadius,.019);
+  body(nose.bulb,nose.radii,.028,-.09);
  },(x,y,z)=>{
   const tip=max(0,min(1,(x-.17)*10))*max(0,min(1,(.255-y)*7));
   return [.077+.018*tip,.074,.102].map(c=>c*(1+.025*cos(30*y+3*z)));

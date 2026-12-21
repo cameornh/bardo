@@ -1,3 +1,4 @@
+import {withinStrike} from './shelter-traits.js';
 import {drawBeachMouse} from './beach-mouse.js';
 import {watchHandler} from './island-shore/handling-memory.js';
 import {advanceAlarm} from './island-shore/release-response.js';
@@ -190,26 +191,27 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   const prey=snake&&coachwhipReady(eco,key)?'mice':spider&&spiderReady(eco,key,'spiders')?'bees':null;
   let target=null,best=reach;
   if(prey)for(const b of sites){
-   if(b.refuge?.gap!=null&&!ctx.shelters?.canReach(a,b))continue;
    if(!b.present||b.carried||b.kind!==prey||b.y-b.bed>huntingHeight)continue;
    const d=Math.hypot(a.x-b.x,a.z-b.z);
-   if(d<best&&(!snake||(d<reach*(b.cover?.length?1:exposure)&&canSpot(b,a,d,land,seaLevel,exposure)))){best=d;target=b;}
+   if(d>=best||snake&&(d>=reach*(b.cover?.length?1:exposure)||!canSpot(b,a,d,land,seaLevel,exposure)))continue;
+   if(b.refuge?.gap!=null&&!ctx.shelters?.canReach(a,b))continue;
+   best=d;target=b;
   }
   const hunt=mouse && mouseCricketReady(eco,key) && (a.rank+.618*a.visits)%1<mouseHunt(day,temp,
    localStock(eco,'dune.seeds',key),localStock(eco,'sand-field-cricket.adults',key));
   if(hunt||(spider&&spiderReady(eco,key,'cricket')))for(const b of crickets){
-   if(b.refuge?.gap!=null&&!ctx.shelters?.canReach(a,b))continue;
    if(b.kind!=='sand-field-cricket'||!b.present||!b.adult||b.carried||b.hop||b.sheltered||b.bed<=seaLevel||b.y-b.bed>.025)continue;
    const d=Math.hypot(a.x-b.x,a.z-b.z);
-   if(d<best && (d>.022||Math.abs(a.y-b.y)<=.04) && clearRun(a,b,d,land,seaLevel)){best=d;target=b;}
+   if(d>=best||d<=.022&&Math.abs(a.y-b.y)>.04||!clearRun(a,b,d,land,seaLevel))continue;
+   if(b.refuge?.gap!=null&&!ctx.shelters?.canReach(a,b))continue;
+   best=d;target=b;
   }
   const theta=a.rank*19+2.4*a.visits;
   const dx=returning?a.burrow.x-a.x:flee?a.x-threat.x:target?target.x-a.x:a.homeX-a.x+(bee?0:Math.cos(theta)*reach);
   const dz=returning?a.burrow.z-a.z:flee?a.z-threat.z:target?target.z-a.z:a.homeZ-a.z+(bee?0:Math.sin(theta)*reach);
   const dist=Math.hypot(dx,dz),speed=profiles[a.kind][3]*(flee||target?3:1);
-  if(dt>0&&!flee&&dist<(snake?.12:.022)){
+  if(dt>0&&!flee&&withinStrike(a,target,ctx,dist<(snake?.12:.022))){
    a.state='resting';
-   if(target?.refuge?.gap!=null&&!ctx.shelters?.canReach(a,target,true))continue;
    if(target||bee||mouse){
     const eaten=duneMeal(eco,key,target?.kind==='sand-field-cricket'?(mouse?'mouseCricket':'cricket'):a.kind,day,temp);
     if(eaten){

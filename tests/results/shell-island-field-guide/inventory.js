@@ -298,7 +298,7 @@ const inventory=[
   "id": "ghost-crab",
   "name": "Atlantic Ghost Crab",
   "latin": "Ocypode quadrata",
-  "note": "During nest raids, hungry crabs can take exposed eggs and small downy chicks. Watch them retreat toward cover when a parent swoops. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
+  "note": "During nest raids, hungry crabs can take exposed eggs and small downy chicks. Watch them retreat toward cover when a parent swoops. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",
@@ -307,7 +307,7 @@ const inventory=[
   "id": "fiddler-crab",
   "name": "Sand Fiddler Crab",
   "latin": "Leptuca pugilator",
-  "note": "Intertidal Swale Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
+  "note": "Intertidal Swale Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. The male’s small claw fits into narrower gaps than the large display claw."
  },
  {
   "status": "Beach",
@@ -316,7 +316,7 @@ const inventory=[
   "id": "blue-crab",
   "name": "Atlantic Blue Crab",
   "latin": "Callinectes sapidus",
-  "note": "Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Can take cover beneath a low overhang underwater."
+  "note": "Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Can take cover beneath a low overhang underwater. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",
@@ -325,7 +325,7 @@ const inventory=[
   "id": "speckled-crab",
   "name": "Speckled Swimming Crab",
   "latin": "Arenaeus cribrarius",
-  "note": "Surf Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Can take cover beneath a low overhang underwater."
+  "note": "Surf Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Can take cover beneath a low overhang underwater. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",
@@ -370,7 +370,7 @@ const inventory=[
   "id": "sanderling",
   "name": "Sanderling",
   "latin": "Calidris alba",
-  "note": "Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale winter head and breast turn rusty in spring. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A narrow bill can reach sheltered prey through a clear opening."
+  "note": "Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale winter head and breast turn rusty in spring. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip."
  },
  {
   "status": "Beach",
@@ -379,7 +379,7 @@ const inventory=[
   "id": "laughing-gull",
   "name": "Laughing Gull",
   "latin": "Leucophaeus atricilla",
-  "note": "Shared care. Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders during nest raids while the other stays with the eggs. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush."
+  "note": "Shared care. Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders during nest raids while the other stays with the eggs. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip."
  },
  {
   "status": "Beach",
@@ -388,7 +388,7 @@ const inventory=[
   "id": "royal-tern",
   "name": "Royal Tern",
   "latin": "Thalasseus maximus",
-  "note": "Shared care. The pair takes turns on a single egg and can defend it during nest raids. Chicks gather on dry sand with nearby broods. Each pair brings fish to its own young, even after first flight. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush."
+  "note": "Shared care. The pair takes turns on a single egg and can defend it during nest raids. Chicks gather on dry sand with nearby broods. Each pair brings fish to its own young, even after first flight. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip."
  },
  {
   "status": "Beach",
@@ -494,7 +494,7 @@ const inventory=[
   "id": "hermit-crab",
   "name": "Thin-Striped Hermit Crab",
   "latin": "Clibanarius vittatus",
-  "note": "Shell-Carrying Crab. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Shell-Carrying Crab. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",
@@ -539,7 +539,7 @@ const inventory=[
   "id": "wilsons-plover",
   "name": "Wilson’s plover",
   "latin": "Anarhynchus wilsonia",
-  "note": "Shared care. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. Chicks pick up their own prey within hours of hatching. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A narrow bill can reach sheltered prey through a clear opening."
+  "note": "Shared care. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. Chicks pick up their own prey within hours of hatching. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip."
  },
  {
   "status": "Beach",
@@ -548,7 +548,7 @@ const inventory=[
   "id": "american-oystercatcher",
   "name": "American oystercatcher",
   "latin": "Haematopus palliatus",
-  "note": "Shared care. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A narrow bill can reach sheltered prey through a clear opening."
+  "note": "Shared care. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip."
  },
  {
   "status": "Beach",
@@ -602,7 +602,7 @@ const inventory=[
   "id": "violet-lookout",
   "name": "Shingle skipper",
   "latin": "Imagined species",
-  "note": "Watches from branches and rocks. Bends down and curls its nose around pebbles to tend a crescent below its perch. Can take cover beneath a low overhang on exposed ground. Can probe an opening for prey within reach of its nose."
+  "note": "Watches from branches and rocks. Bends down and curls its nose around pebbles to tend a crescent below its perch. Can take cover beneath a low overhang on exposed ground. Its flexible nose can dip beneath an edge, provided the thick tip still fits."
  },
  {
   "status": "Beach",
@@ -656,7 +656,7 @@ const inventory=[
   "id": "mice",
   "name": "Choctawhatchee beach mouse",
   "latin": "Peromyscus polionotus allophrys",
-  "note": "Look for a buff back, white cheeks and a pale, short-haired tail. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. Flees or seeks cover. After a close call it responds to a hand from farther away. Can take cover beneath a low overhang on exposed ground."
+  "note": "Look for a buff back, white cheeks and a pale, short-haired tail. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle. Flees or seeks cover. After a close call it responds to a hand from farther away. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -665,7 +665,7 @@ const inventory=[
   "id": "spiders",
   "name": "Dune wolf spider",
   "latin": "Arctosa sp.",
-  "note": "Hunts near ground level. Flees or seeks cover. After a close call it responds to a hand from farther away. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
+  "note": "Hunts near ground level. A low roof can shield a cricket if the spider cannot bring its jaws close enough. Flees or seeks cover. After a close call it responds to a hand from farther away. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -674,7 +674,7 @@ const inventory=[
   "id": "snakes",
   "name": "Eastern coachwhip",
   "latin": "Masticophis flagellum",
-  "note": "Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches. Flees or seeks cover. After a close call it responds to a hand from farther away. Can take cover beneath a low overhang on exposed ground."
+  "note": "Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches. A mouse can escape a strike by retreating beyond the reach of the snake’s head. Flees or seeks cover. After a close call it responds to a hand from farther away. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -1063,7 +1063,7 @@ const inventory=[
   "id": "ribbon-worm",
   "name": "Hunting ribbon worm",
   "latin": "Hoplonemertea",
-  "note": "Follow the copper stripe to see this hunter turn toward a nearby sand amphipod. It has to get close enough to strike. Look under Microhabitats in the transect menu. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Follow the copper stripe to see this hunter turn toward a nearby sand amphipod. A narrow crevice can stop the strike even after the worm has closed the distance. Look under Microhabitats in the transect menu. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",

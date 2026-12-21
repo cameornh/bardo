@@ -1,3 +1,4 @@
+import {withinStrike} from './shelter-traits.js';
 import {stepBedAnimal} from './coastal-bed-animals.js';
 import {sketchById} from './sketch-fauna/residents.js';
 import {stepSketch} from './sketch-fauna/behavior.js';
@@ -1496,7 +1497,7 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
     const dx = best.x - a.x, dz = best.z - a.z;
     const d = Math.max(0.01, Math.hypot(dx, dz));
     const reachable=!(stranded||bestIsCarcass) || Math.abs(land.height(best.x,best.z)-bedRaw)<.08;
-    if (d < (stranded ? stranded.size+.04 : .26) && reachable) {
+    if (reachable && withinStrike(a,best,ctx,d < (stranded ? stranded.size+.04 : .26))) {
      if(stranded){
       const amount=ecology?.consumeDrifter?.(stranded,a);
       if(amount>0){
@@ -2686,7 +2687,7 @@ function aiSanderling(a, dt, ctx, isPlaced, s) {
     const stitchOsc = Math.sin(time * 2.4 + idNum * 3.1);
     probing = !!nearPrey || stitchOsc > -0.15;
     if(nearPrey)notice(a,nearPrey.id,'prey',nearPrey.x,nearPrey.y,nearPrey.z,.65,time,.55);
-    if (nearPrey && bestPD2 > 0.08 * 0.08) {
+    if (nearPrey && !withinStrike(a,nearPrey,ctx,bestPD2 <= 0.08 * 0.08)) {
      dirX = nearPrey.x - a.x; dirZ = nearPrey.z - a.z;
      tgtSpd = 0.62;
     } else {

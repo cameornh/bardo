@@ -3,9 +3,9 @@
 export const shorebirdForms = {
  'laughing-gull': {width:.102, keel:.093, head:.083, neck:.253, crown:.165, bill:.123, tail:.47, chord:.125, wrist:.49, sweep:.27},
  'royal-tern':    {width:.106, keel:.09, head:.078, neck:.292, crown:.151, bill:.158, tail:.50, chord:.097, wrist:.45, sweep:.37},
- 'wilsons-plover': {width:.148,keel:.14,head:.109,neck:.218,crown:.209,bill:.109,tail:.35,chord:.145,wrist:.53,sweep:.23},
+ 'wilsons-plover': {slenderBill:true,width:.148,keel:.14,head:.109,neck:.218,crown:.209,bill:.109,tail:.35,chord:.145,wrist:.53,sweep:.23},
  'american-oystercatcher': {width:.126,keel:.13,head:.086,neck:.238,crown:.177,bill:.222,tail:.38,chord:.14,wrist:.54,sweep:.26},
- 'sanderling':    {width:.148, keel:.142, head:.096, neck:.235, crown:.195, bill:.131, tail:.36, chord:.139, wrist:.55, sweep:.23}
+ 'sanderling':    {slenderBill:true,width:.148, keel:.142, head:.096, neck:.235, crown:.195, bill:.131, tail:.36, chord:.139, wrist:.55, sweep:.23}
 };
 const mix=(a,b,t)=>a+(b-a)*t;
 const ramp=(lo,hi,t)=>{const x=Math.max(0,Math.min(1,(t-lo)/(hi-lo)));return x*x*(3-2*x);};
@@ -25,6 +25,12 @@ export function birdAnatomy(id,age=Infinity,fledge=43){
   head:mix(.125,adult.head,growth.face),neck:mix(.196,adult.neck,growth.body),
   crown:mix(.224,adult.crown,growth.face),bill:mix(.077,adult.bill,.35*growth.body+.65*growth.face),
   tailLength:mix(.208,adult.tail,growth.tail)};
+}
+
+export const neckStroke={forward:.09,down:.10};
+export function billProfile(p){
+ return {hinge:.90*p.head,base:p.head*(p.slenderBill?.135:.23),
+  height:p.head*(p.slenderBill?.145:.215),tip:p.head*.12};
 }
 
 // One convex breast leads into a shallower rear body, with the rump carried
@@ -62,9 +68,9 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
  const beg=a.begPose||0,tilt=(a.gazePitch||0)*look+beg*.74-probing*1.10-(tern||sander?.025:.13);
  const peck=a.state==='pecking'||a.state==='probing';
  const contact=peck&&Number.isFinite(a.bedY)?ramp(.12,.72,probing):0;
- const neutral=p.crown+beg*.075-probing*.10;
+ const neutral=p.crown+beg*.075-probing*neckStroke.down;
  const headLift=contact?mix(neutral,(a.bedY-a.y)/L+.014-p.bill*tilt,contact):neutral;
- const faceAt=p.neck+probing*.09;
+ const faceAt=p.neck+probing*neckStroke.forward;
  const origin=point(faceAt,headLift,0);
  const headPoint=(f,y,s)=>[origin[0]+L*(hfx*f-hfz*s),origin[1]+L*y,origin[2]+L*(hfz*f+hfx*s)];
  function face(f,y,s,long,wide,high,col,slope=0,rough=.48){
@@ -78,12 +84,12 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
   face(-p.head*(.16+1-extent),p.head*(.35+.14*extent),0,p.head*1.05*extent,p.head*.85,p.head*.54,cap);
   if(tern&&full)for(let i=-1;i<=1;i++)face(-p.head*(1.14-.12*Math.abs(i)),p.head*.23,i*p.head*.28,p.head*.54,p.head*.21,p.head*.10,cap,p.head*.15);
  }
- const billBase=.90*p.head;
+ const {hinge:billBase,base,height,tip}=billProfile(p);
  // The maxilla lifts slightly. Both halves pivot in the moving head frame,
  // including a chick's raised begging pose. Keep the resting silhouette.
  const upper=tilt+.105*gape,thickness=1-.32*gape;
- face(billBase+p.bill*.31,-.01+p.bill*.30*upper,0,p.bill*.46,p.head*(sander?.135:.23),p.head*(sander?.145:.215)*thickness,bill,p.bill*.46*upper,.24);
- face(billBase+p.bill*.72,-.011+p.bill*.72*upper,0,p.bill*.32,p.head*.12,p.head*.105*thickness,bill,p.bill*.32*(upper-(tern||sander?0:.17)),.24);
+ face(billBase+p.bill*.31,-.01+p.bill*.30*upper,0,p.bill*.46,base,height*thickness,bill,p.bill*.46*upper,.24);
+ face(billBase+p.bill*.72,-.011+p.bill*.72*upper,0,p.bill*.32,tip,p.head*.105*thickness,bill,p.bill*.32*(upper-(tern||sander?0:.17)),.24);
  if(gape>0){
   const angle=Math.atan(tilt-beg*.60)-(sander?.31:juv?.53:.49)*gape;
   const dx=Math.cos(angle)*p.bill,dy=Math.sin(angle)*p.bill;

@@ -1,4 +1,6 @@
 import {marshPlants} from '../../src/asset-studio/salt-marsh.js';
+import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
+import {crabForms} from '../../src/asset-studio/crab-form.js';
 import {profile} from '../../src/asset-studio/shelter-traits.js';
 import {readFileSync} from 'node:fs';
 import {smallBed,crownCoral} from '../../src/asset-studio/coastal-bed-stocks.js';
@@ -57,9 +59,9 @@ function group(status,kind,place,rows){
 }
 group('Beach','Animals','Foredune',[
  ['bees','Leafcutter bee','Megachile sp.','Visits open dune flowers.'],
- ['mice','Choctawhatchee beach mouse','Peromyscus polionotus allophrys','Look for a buff back, white cheeks and a pale, short-haired tail. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout.'],
- ['spiders','Dune wolf spider','Arctosa sp.','Hunts near ground level.'],
- ['snakes','Eastern coachwhip','Masticophis flagellum','Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches.'],
+ ['mice','Choctawhatchee beach mouse','Peromyscus polionotus allophrys','Look for a buff back, white cheeks and a pale, short-haired tail. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle.'],
+ ['spiders','Dune wolf spider','Arctosa sp.','Hunts near ground level. A low roof can shield a cricket if the spider cannot bring its jaws close enough.'],
+ ['snakes','Eastern coachwhip','Masticophis flagellum','Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches. A mouse can escape a strike by retreating beyond the reach of the snake’s head.'],
  ['sand-field-cricket','Sand field cricket','Gryllus firmus','Sings from warm, dry sand.']
 ]);
 group('Beach','Animals','Marsh & swale',[
@@ -131,7 +133,7 @@ const bedNotes={
  sandAmphipods:'Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Ribbon worms hunt them.',
  grassCeriths:'A small grazer with a pointed, ribbed shell. Watch closely beside seagrass blades. It covers only a few millimetres in several seconds.',
  brittleStars:'Five jointed arms curl over the bottom as this slow crawler collects organic particles and grazes the diatom film.',
- ribbonWorms:'Follow the copper stripe to see this hunter turn toward a nearby sand amphipod. It has to get close enough to strike.',
+ ribbonWorms:'Follow the copper stripe to see this hunter turn toward a nearby sand amphipod. A narrow crevice can stop the strike even after the worm has closed the distance.',
  ghostShrimp:'Unequal claws and a translucent fan tail distinguish this shrimp. Look for it on open sand or watch how a sand rim confines it in a shallow pool.',
  clamWorms:'Paired paddles move in waves down the red-brown body as it searches the sediment. Watch it turn back at the edge of the water.',
  grassIsopods:'This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts.',
@@ -188,9 +190,13 @@ for(const r of records){
   if(cover.interior)r.note+=typeof cover.water==='number'?' A dry, empty hobbleshell can offer a snug hiding place.':
    ' A sufficiently wide shell opening or submerged sponge canal can also provide cover.';
   if(r.id==='hobbleshell')r.note+=' After death the hollow case can house a much smaller animal.';
-  if(r.id==='violet-lookout')r.note+=' Can probe an opening for prey within reach of its nose.';
+  if(r.id==='violet-lookout')r.note+=' Its flexible nose can dip beneath an edge, provided the thick tip still fits.';
  }
- if(['sanderling','wilsons-plover','american-oystercatcher'].includes(r.id))
-  r.note+=' A narrow bill can reach sheltered prey through a clear opening.';
+ if(shorebirdForms[r.id])
+  r.note+=' A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip.';
+ if(crabForms[r.id]){
+  if(crabForms[r.id].largeClaw)r.note+=' The male’s small claw fits into narrower gaps than the large display claw.';
+  else r.note+=' Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside.';
+ }
 }
 export const inventory=records;

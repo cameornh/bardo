@@ -1,4 +1,5 @@
 import {openings} from './refuge-interiors.js';
+import {clear} from './shelter-clearance.js';
 import {body,profile} from './shelter-traits.js';
 // Compact physical supports, independent of visibility and draw LOD. Only
 // changes to loose props travel with the other worker forcing each tick.
@@ -6,7 +7,7 @@ import {bindBedload,bedloadPose} from './shore-bedload.js';
 import {REED_TILE} from './wetland.js';
 import {coastalPropsForTile,perchSurface} from './coastal-props.js';
 import {posedLobe} from './island-shore/prop-contact.js';
-import {rockTop} from './island-shore/rock-shape.js';
+import {facePlanes,rockTop} from './island-shore/rock-shape.js';
 import {barriers,blocked,nearbyBarriers} from './wildlife-barriers.js';
 import {floorBelow} from './wildlife-routes.js';
 
@@ -90,10 +91,11 @@ export function shelterChanges(props,land,sand,near=()=>true){
 function surface(e,key){
  if(e.kind)return {...e,key,r:e.depth+e.radius,interior:true};
  const {cx:x,cy:y,cz:z,ax,az,bx,bz,nx,nz}=e;
- const shape=e.planes?rockTop(e):perchSurface(e);
+ const faces=e.planes&&facePlanes(e);
+ const shape=faces?rockTop(e,faces):perchSurface(e);
  if(!shape)return;
  const r=1.55*Math.hypot(ax,az,bx,bz,nx,nz);
- return {x,y,z,ax,az,bx,bz,r,key,shape,kind:e.planes?'rock':'wood'};
+ return {x,y,z,ax,az,bx,bz,r,key,shape,faces,kind:e.planes?'rock':'wood'};
 }
 
 export class ShelterGeometry{
@@ -154,6 +156,8 @@ export class Passage{
  constructor(geometry,a,parts){
   this.geo=geometry;this.parts=parts;this.token={};
   Object.assign(this,body(a));
+  // The inscribed core sweeps continuously between footprint checks.
+  this.core=.5*Math.min(this.w,this.h);
   const water=profile(a)?.water;
   this.maxDepth=typeof water==='number'?water:Infinity;
   this.minDepth=water==='wet'?this.h:-Infinity;
@@ -211,7 +215,7 @@ export class Passage{
    const f=i/n,px=a.x+dx*f,pz=a.z+dz*f;
    const h=this.floor(px,pz);
    if(Math.abs(h-y)>d/n+.004||!this.fit(px,pz))return false;
-   if(this.geo.field&&blocked(this.geo.field,u,y+.5*this.h,v,px,h+.5*this.h,pz,.43*this.h))return false;
+   if(!clear(this.geo,{x:u,y:y+.5*this.h,z:v},{x:px,y:h+.5*this.h,z:pz},this.core,this.parts))return false;
    u=px;v=pz;y=h;
   }
   return true;

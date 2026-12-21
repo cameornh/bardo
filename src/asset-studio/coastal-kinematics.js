@@ -1,3 +1,4 @@
+import {crabForms,clawPose} from './crab-form.js';
 import {spineOffsets} from './wildlife-spines.js';
 import {bedRevision} from './fauna-contact.js';
 // Analytical inverse kinematics, decentralized arthropod gait coordination,
@@ -10,6 +11,7 @@ import {bedRevision} from './fauna-contact.js';
 // - Sfakiotakis, Lane & Davies (1999) / Lighthill (1971): carangiform vs subcarangiform waves
 // - Domenici & Blake (1997): Mauthner-cell C-start escape kinematics
 
+const _claw={};
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const smoothstep = (t) => {
@@ -195,7 +197,7 @@ export function createCrabRig(agent, land = null) {
  const hw = width * 0.5;
  const hl = len * 0.5;
  const ht = height * 0.5;
- const isSwimming = agent.speciesId === 'blue-crab' || agent.speciesId === 'speckled-crab';
+ const isSwimming = !!crabForms[agent.speciesId]?.paddles;
  const isGhost = agent.speciesId === 'ghost-crab';
 
  const legs = [];
@@ -324,7 +326,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
  const swimBlend = clamp(agent.pelagicSwim || 0, 0, 1);
  rig.pelagicSwim = swimBlend;
  const sandVer = land ? (bedRevision(land)) : -1;
- const isFiddler = agent.speciesId === 'fiddler-crab';
+ const isFiddler = !!crabForms[agent.speciesId]?.largeClaw;
  const isMaleFiddler = isFiddler && agent.sex === 'M';
  const state = agent.state || 'active';
 
@@ -372,11 +374,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
    }
    claw.waveAngle = lift;
    claw.open = clawOpen;
-   const shS = s * hw * 0.72, shF = hl * 0.82, shU = -ht * 0.05;
-   const elS = s * hw * 1.18 * spread, elF = hl * (1.12 + sweepFwd), elU = ht * (0.1 + lift * 0.65);
-   const tpS = s * hw * (isMajorFiddler ? 0.68 * (0.9 + spread * 0.12) : 0.72 * spread);
-   const tpF = hl * (isMajorFiddler ? 1.48 + sweepFwd : 1.38 + strike * 0.38);
-   const tpU = ht * (0.05 + lift * 1.15);
+   const {shS,shF,shU,elS,elF,elU,tpS,tpF,tpU}=clawPose(_claw,hw,hl,ht,s,isMajorFiddler,spread,sweepFwd,lift,strike);
 
    claw.shX = bodyX + b.lx * shS + b.fx * shF + b.ux * shU;
    claw.shY = bodyY + b.ly * shS + b.fy * shF + b.uy * shU;
@@ -644,11 +642,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
   }
   claw.waveAngle = lift;
   claw.open = clawOpen;
-  const shS = s * hw * 0.72, shF = hl * 0.82, shU = -ht * 0.05;
-  const elS = s * hw * 1.18 * spread, elF = hl * (1.12 + sweepFwd), elU = ht * (0.1 + lift * 0.65);
-  const tpS = s * hw * (isMajorFiddler ? 0.68 * (0.9 + spread * 0.12) : 0.72 * spread);
-  const tpF = hl * (isMajorFiddler ? 1.48 + sweepFwd : 1.38 + strike * 0.38);
-  const tpU = ht * (0.05 + lift * 1.15);
+  const {shS,shF,shU,elS,elF,elU,tpS,tpF,tpU}=clawPose(_claw,hw,hl,ht,s,isMajorFiddler,spread,sweepFwd,lift,strike);
 
   claw.shX = bodyX + b.lx * shS + b.fx * shF + b.ux * shU;
   claw.shY = bodyY + b.ly * shS + b.fy * shF + b.uy * shU;

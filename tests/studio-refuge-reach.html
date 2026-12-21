@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sheltered prey · Feeding reach</title>
+<style>
+ *{box-sizing:border-box}
+ body{max-width:890px;margin:4vh auto;padding:0 20px 25px;color:#1c3440;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+ header,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+ h1{font-size:23px;margin:0}p,small,figcaption{color:#4b636f}
+ p{margin:8px 0 18px}
+ .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 28px}
+ label{display:grid;grid-template-columns:1fr auto;gap:5px}
+ input{margin:0;accent-color:#0a726c}
+ input[type=range]{width:100%;grid-column:1/-1}
+ button{background:white;border:1px solid #adc1c8;color:inherit;border-radius:4px;padding:4px 12px;font:inherit}
+ button,input,select{cursor:pointer}
+ .line{margin:14px 0}select{color:inherit;font:inherit}
+ table{border-collapse:collapse;width:100%;margin:16px 0}
+ th,td{border-bottom:1px solid #dae3e8;text-align:right;padding:8px 0;font-weight:400}
+ th{font-size:13px;color:#4b636f}
+ th:first-child,td:first-child{text-align:left}
+ .hit{color:#096a62;font-weight:600}
+ figure{margin:0}figcaption{font-size:13px;margin:0 0 6px}
+ svg{display:block;width:100%;background:#f4f7f7}
+ .key{display:flex;gap:12px;font-size:13px}
+ .key span:before{display:inline-block;content:'';background:var(--ink);width:.72em;height:.72em;border-radius:50%;margin-right:5px}
+ #note{font-size:14px;margin-top:12px}
+ @media(max-width:560px){body{font-size:14px;margin:18px auto}th{font-size:12px}.pair{gap:14px}.views{grid-template-columns:1fr}th:first-child{width:22%}}
+</style>
+<header><h1>Sheltered prey</h1><small>CPU · Shell Island feeding model</small></header>
+<p>Can a sanderling reach a small animal under cover? Compare the same opening between cut rocks and three placed blocks. Both birds stay at their own fixed distance from the entrance.</p>
+<form id="controls">
+ <div class="pair">
+  <label>Opening width<output for="width"></output><input id="width" type="range" min="4" max="18" value="8"></label>
+  <label>Opening height<output for="height"></output><input id="height" type="range" min="8" max="28" value="16"></label>
+  <label>Prey depth<output for="depth"></output><input id="depth" type="range" min="2" max="30" value="12"></label>
+  <label>Turn from entrance<output for="turn"></output><input id="turn" type="range" min="0" max="180" step="5" value="0"></label>
+ </div>
+ <div class="line"><label><input id="plug" type="checkbox">Insert a 0.3 mm divider</label><button type="reset">Reset</button></div>
+</form>
+<table aria-live="polite">
+ <thead><tr><th>Sanderling</th><th>Maximum reach</th><th>Rock crevice</th><th>Placed tunnel</th></tr></thead>
+ <tbody id="rows"></tbody>
+</table>
+<div class="line">
+ <label>Show <select id="bird"><option>Adult</option><option>Juvenile</option></select></label>
+ <div class="key"><span style="--ink:#137d73">Clear</span><span style="--ink:#bd4b32">Blocked</span><span style="--ink:#ad6d00">Prey</span></div>
+</div>
+<div class="pair views">
+ <figure><figcaption>Side · Neck, head and bill</figcaption><svg id="side" viewBox="-76 -86 116 92"></svg></figure>
+ <figure><figcaption>Above · Roof removed for visibility</figcaption><svg id="top" viewBox="-76 -46 116 92"></svg></figure>
+</div>
+<p id="note"></p>
+<small>Try 4 mm width and 2 mm depth. The juvenile’s shorter bill is also thinner. The drawings show the collision shapes at the rock crevice. The table checks each structure independently.</small>
+<script type="module">
+ import {trial} from './studio-refuge-fixture.js';
+ const $=id=>document.getElementById(id);
+ const mm=v=>1000*v;
+ const result=t=>t.caught?'<td class="hit">In reach</td>':'<td>Out of reach</td>';
+ function draw({hunter,prey,rock},plan,{width,height,plug,turn}){
+  const y=p=>plan?mm(p.z):-mm(p.y);
+  const rect=(x,y,w,h,fill='#c7d4d6')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
+  const disk=(x,y,r,color)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`;
+  let svg=plan?rect(0,-46,40,46-width/2)+rect(0,width/2,40,46-width/2)
+   :rect(0,-height-36,40,36)+rect(-76,0,116,6,'#ded6c6');
+  if(plug)svg+=rect(2.85,plan?-width/2:-height,.3,plan?width:height,'#263f4a');
+  for(const {a,b,r,ok} of rock.path??[]){
+   const ink=ok?'#137d73':'#bd4b32';
+   svg+=`<line x1="${mm(a.x)}" y1="${y(a)}" x2="${mm(b.x)}" y2="${y(b)}" stroke="${ink}" stroke-width="${mm(2*r)}" stroke-opacity=".58" stroke-linecap="round"/>`;
+   svg+=`<line x1="${mm(a.x)}" y1="${y(a)}" x2="${mm(b.x)}" y2="${y(b)}" stroke="${ink}" stroke-width=".55"/>`;
+  }
+  const x=mm(hunter.x);
+  if(plan)svg+=`<path d="M${x} 0 l${14*Math.cos(turn)} ${14*Math.sin(turn)}" stroke="#1c3440" stroke-width=".7" stroke-dasharray="2 1"/>`;
+  svg+=disk(x,y(hunter),1.25,'#1c3440')+disk(mm(prey.x),y(prey),1.5,'#ad6d00');
+  svg+='<path d="M-71 -5h10m0 -1v2m-10 0v-2" stroke="#334c55" stroke-width=".45"/><text x="-71" y="-8" font-size="3.6" fill="#334c55">10 mm</text>';
+  $(plan?'top':'side').innerHTML=svg;
+ }
+ function update(){
+  const params={plug:$('plug').checked};
+  for(const input of document.querySelectorAll('input[type=range]')){
+   params[input.id]=+input.value;
+   input.previousElementSibling.value=input.value+(input.id==='turn'?'°':' mm');
+  }
+  const {width,height,depth,turn,plug}=params;
+  const options={width:width/1000,height:height/1000,depth:depth/1000,turn:turn*Math.PI/180,plug};
+  const trials=[trial(options),trial({...options,juvenile:true,scale:.7,stand:.028,lift:.035})];
+  $('rows').innerHTML=trials.map(({rock,placed},i)=>
+   `<tr><td>${i?'Juvenile':'Adult'}</td><td>${mm(rock.reach).toFixed(1)} mm</td>${result(rock)}${result(placed)}</tr>`).join('');
+  const t=trials[$('bird').selectedIndex];
+  for(const plan of [false,true])draw(t,plan,{...params,turn:options.turn});
+  $('note').textContent=t.rock.caught?'One clear feeding pose is shown. The dashed line marks the bird’s heading.':
+   t.rock.path?'One blocked pose is shown. No tested pose clears the opening.':
+   'No feeding pose reaches the prey within the bird’s turning and extension limits.';
+ }
+ $('controls').oninput=$('bird').onchange=update;
+ $('controls').onreset=()=>{$('bird').selectedIndex=0;requestAnimationFrame(update);};
+ update();
+</script>
+</html>

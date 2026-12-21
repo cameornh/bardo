@@ -1868,7 +1868,7 @@ function perchTop(e){
 }
 // Vertical intersection with the opaque Gaussian envelope. Projecting the three
 // axes onto xz gives the footprint and the slope of its central plane.
-const propRadiusSquared=1.71;
+export const propRadiusSquared=1.71;
 export function perchSurface(e){
  const part=e.movingPart, pose=part?.load.pose, rolling=!!(pose?.travel||pose?.rotation);
  const v=rolling?part.rotated:null, pivot=rolling?part.load.parts[0].source:e;

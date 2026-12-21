@@ -74,6 +74,7 @@ import * as T from 'three';
 import {INLAND_DIR_X, INLAND_DIR_Z, ALONG_DIR_X, ALONG_DIR_Z} from './coastal-climate.js';
 import {wrackCenter, bedPatch} from './coastal-props.js';
 import {waveHeight, reflectedSurfaceClip} from './wave-surface.js';
+import {crabForms,cheliped} from './crab-form.js';
 import {groundSupportHeight, createCrabRig, createBipedRig, stepBipedIK, createRayRig, createFishSpine, resolveFishSpine, solveFishSpine, solveLizardSpine, computePlacedMarkSwings} from './coastal-kinematics.js';
 import {StimulusField, initAgentDrives, plantGullOnPerch, updateAgentAI} from './coastal-ai.js';
 import {wetlandSurfaceGLSL, wetlandSurfaceUniforms} from './wetland-surface.js';
@@ -485,7 +486,7 @@ export class CoastalFaunaSim {
 
  _initAgentRig(agent, land) {
   const sp = agent.speciesId;
-  if (sp === 'ghost-crab' || sp === 'fiddler-crab' || sp === 'blue-crab' || sp === 'speckled-crab' || sp === 'hermit-crab') {
+  if (crabForms[sp]) {
    createCrabRig(agent, land);
   } else if (sp === 'baitfish' || !!predators[sp] || sp === 'pompano' || sp === 'pinfish' || sp === 'killifish' || sp === 'bonnethead-shark') {
    agent.fishSpine = createFishSpine();
@@ -2923,14 +2924,14 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
     const claws = a.crabRig.claws;
     for (let c = 0; c < claws.length; c++) {
      const cl = claws[c];
-     const isMaj = isFiddler && a.sex === 'M' && ((a.clawRight ? 1 : -1) === cl.side);
+     const shape = cheliped(a,cl.side), isMaj = shape.major === true;
      const cr = isMaj ? dimensions.width * 0.20 : hw * 0.22;
      const col = isMaj ? a.accent : a.color;
-     pushSegment(out, cl.shX, cl.shY, cl.shZ, cl.elX, cl.elY, cl.elZ, cr * 0.78, col[0], col[1], col[2], 0.97 * dens, 0.08, 0, 0.85, 0.28, 0.0, 0.04, 0.04);
+     pushSegment(out, cl.shX, cl.shY, cl.shZ, cl.elX, cl.elY, cl.elZ, hw * shape.arm, col[0], col[1], col[2], 0.97 * dens, 0.08, 0, 0.85, 0.28, 0.0, 0.04, 0.04);
      const dx = cl.tipX - cl.elX, dy = cl.tipY - cl.elY, dz = cl.tipZ - cl.elZ;
      const openLift = (cl.open || 0.14) * cr * 2.1;
-     pushSegment(out, cl.elX, cl.elY, cl.elZ, cl.tipX, cl.tipY - openLift * 0.25, cl.tipZ, isMaj ? cr * 1.18 : cr * 0.90, a.accent[0], a.accent[1], a.accent[2], 0.98 * dens, 0.07, 0, 0.68, 0.24, 0.0, 0.02, 0.05);
-     pushSegment(out, cl.elX + dx * 0.35, cl.elY + dy * 0.35 + cr * 0.32, cl.elZ + dz * 0.35, cl.tipX + dx * 0.08, cl.tipY + openLift, cl.tipZ + dz * 0.08, isMaj ? cr * 0.56 : cr * 0.44, 0.94, 0.91, 0.84, 0.97 * dens, 0.08, 0, 0.75, 0.22, 0.0, 0.02, 0.06);
+     pushSegment(out, cl.elX, cl.elY, cl.elZ, cl.tipX, cl.tipY - openLift * 0.25, cl.tipZ, hw * shape.palm, a.accent[0], a.accent[1], a.accent[2], 0.98 * dens, 0.07, 0, 0.68, 0.24, 0.0, 0.02, 0.05);
+     pushSegment(out, cl.elX + dx * shape.hinge, cl.elY + dy * shape.hinge + cr * 0.32, cl.elZ + dz * shape.hinge, cl.tipX + dx * shape.overhang, cl.tipY + openLift, cl.tipZ + dz * shape.overhang, hw * shape.finger, 0.94, 0.91, 0.84, 0.97 * dens, 0.08, 0, 0.75, 0.22, 0.0, 0.02, 0.06);
     }
     const eyeRaise = a.alertStage === 1 ? 1.55 : 1.22+.24*(a.gazeWeight||0);
     const lean=Math.sin(a.gazeYaw||0)*(a.gazeWeight||0)*hw*.15;
@@ -2979,12 +2980,12 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
     }
     const claws = a.crabRig.claws;
     for (let c = 0; c < claws.length; c++) {
-     const cl = claws[c];
-     pushSegment(out, cl.shX, cl.shY, cl.shZ, cl.elX, cl.elY, cl.elZ, hw * 0.13, a.accent[0], a.accent[1], a.accent[2], 0.96 * dens, 0.07, uw, 0.88, 0.22, 0.0, 0.0, 0.04);
+     const cl = claws[c], shape = cheliped(a,cl.side);
+     pushSegment(out, cl.shX, cl.shY, cl.shZ, cl.elX, cl.elY, cl.elZ, hw * shape.arm, a.accent[0], a.accent[1], a.accent[2], 0.96 * dens, 0.07, uw, 0.88, 0.22, 0.0, 0.0, 0.04);
      const dx = cl.tipX - cl.elX, dy = cl.tipY - cl.elY, dz = cl.tipZ - cl.elZ;
      const openLift = (cl.open || 0.14) * hw * 0.22;
-     pushSegment(out, cl.elX, cl.elY, cl.elZ, cl.tipX, cl.tipY - openLift * 0.2, cl.tipZ, hw * 0.11, a.clawTip[0], a.clawTip[1], a.clawTip[2], 0.97 * dens, 0.06, uw, 0.78, 0.20, 0.0, 0.0, 0.05);
-     pushSegment(out, cl.elX + dx * 0.38, cl.elY + dy * 0.38 + hw * 0.05, cl.elZ + dz * 0.38, cl.tipX + dx * 0.05, cl.tipY + openLift, cl.tipZ + dz * 0.05, hw * 0.065, a.clawTip[0] * 0.95, a.clawTip[1] * 0.95, a.clawTip[2] * 0.95, 0.96 * dens, 0.06, uw, 0.78, 0.20, 0.0, 0.0, 0.06);
+     pushSegment(out, cl.elX, cl.elY, cl.elZ, cl.tipX, cl.tipY - openLift * 0.2, cl.tipZ, hw * shape.palm, a.clawTip[0], a.clawTip[1], a.clawTip[2], 0.97 * dens, 0.06, uw, 0.78, 0.20, 0.0, 0.0, 0.05);
+     pushSegment(out, cl.elX + dx * shape.hinge, cl.elY + dy * shape.hinge + hw * 0.05, cl.elZ + dz * shape.hinge, cl.tipX + dx * shape.overhang, cl.tipY + openLift, cl.tipZ + dz * shape.overhang, hw * shape.finger, a.clawTip[0] * 0.95, a.clawTip[1] * 0.95, a.clawTip[2] * 0.95, 0.96 * dens, 0.06, uw, 0.78, 0.20, 0.0, 0.0, 0.06);
     }
    } else {
     for (const s of [-1, 1]) {

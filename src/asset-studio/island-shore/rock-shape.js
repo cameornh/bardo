@@ -191,8 +191,7 @@ export function facePlanes(e){
   return {n:n.divideScalar(l),d:d/l};
  });
 }
-export function rockTop(e){
- const faces=facePlanes(e);
+export function rockTop(e,faces=facePlanes(e)){
  return {height(x,z,underside=false){
   let low=-Infinity,high=Infinity;
   for(const {n,d} of faces){

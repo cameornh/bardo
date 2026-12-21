@@ -150,15 +150,20 @@ function hits(p,x,y,z,dx,dy,dz,r,separating){
    lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));
    if(lo>hi)return false;
   }
- }else{
-  const f=g.planes;
-  for(let i=0;i<f.length;i+=4){
-   const d=f[i]*du+f[i+1]*dv+f[i+2]*dw;
-   const gap=f[i+3]+r-f[i]*u-f[i+1]*v-f[i+2]*w;
-   if(Math.abs(d)<1e-10){if(gap<0)return false;continue;}
-   if(d>0)hi=Math.min(hi,gap/d);else lo=Math.max(lo,gap/d);
-   if(lo>hi)return false;
-  }
+ }else return clipsHull(g.planes,u,v,w,du,dv,dw,r);
+ return hi>1e-7&&lo<=1;
+}
+
+// Clip in metres in the frame of the normalized face planes. A natural
+// cut stone uses the very same dilation and edge convention as a rigid hull.
+export function clipsHull(f,u,v,w,du,dv,dw,r){
+ let lo=0,hi=1;
+ for(let i=0;i<f.length;i+=4){
+  const d=f[i]*du+f[i+1]*dv+f[i+2]*dw;
+  const gap=f[i+3]+r-f[i]*u-f[i+1]*v-f[i+2]*w;
+  if(Math.abs(d)<1e-10){if(gap<0)return false;continue;}
+  if(d>0)hi=Math.min(hi,gap/d);else lo=Math.max(lo,gap/d);
+  if(lo>hi)return false;
  }
  return hi>1e-7&&lo<=1;
 }
