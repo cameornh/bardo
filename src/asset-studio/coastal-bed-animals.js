@@ -3,7 +3,7 @@ import {bedAnimals,bedById} from './coastal-bed-stocks.js';
 import {changeFood,FAUNA_SECTOR_M} from './coastal-food.js';
 import {floorBelow,stableSlope} from './wildlife-routes.js';
 import {bedPassable} from './coastal-bed-travel.js';
-import {advanceAlarm} from './island-shore/release-response.js';
+import {advanceAlarm,power,respondToCue} from './wildlife-defence.js';
 
 const {hypot,cos,sin,atan2,min,max}=Math;
 const tau=2*Math.PI;
@@ -82,7 +82,7 @@ export function stepBedAnimal(a,dt,ctx){
  const floor=floorBelow(land,a.x,a.z,a.y),clearance=.5*a.height*a.sizeScale;
  const water=ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??seaLevel;
  a.ashore=water<floor+clearance;
- const alarm=a.releaseAlarm;
+ let alarm=a.releaseAlarm;
  if(!alarm)a.fear=max(0,a.fear-dt*.45);
  if(a.y>floor+clearance+.0003){
   // A hand can release a bottom dweller metres above its substrate.
@@ -94,9 +94,13 @@ export function stepBedAnimal(a,dt,ctx){
   return;
  }
  // Even a long descent leaves a short escape response on landing.
- if(alarm)advanceAlarm(a,dt);
  a.falling=false;a.vy=0;
  const sense=ctx.stimuli?.senseThreat(a,null,seaLevel);
+ if(ctx.habitatTravel&&sense?.threat>.24){
+  respondToCue(a,a.attention,time,.24);
+  alarm=a.releaseAlarm;
+ }
+ if(alarm)advanceAlarm(a,dt);
  const startled=alarm||(sense?.threat??0)>.24;
  let heading=a.yaw,prey;
  if(startled){
@@ -132,7 +136,7 @@ export function stepBedAnimal(a,dt,ctx){
  const pulse=.5+.5*sin(time*2.7+a.phase);
  const burst=s.pool==='sandAmphipods'||s.pool==='grassIsopods';
  const pace=startled?3.6:prey?2.4:burst?.13+2.6*pulse**4:.45+.55*pulse;
- const speed=s.speed*pace*(a.ashore?.24:1)*(a.feedTimer>1.4&&!startled?.14:1);
+ const speed=s.speed*pace*(alarm?power(a):1)*(a.ashore?.24:1)*(a.feedTimer>1.4&&!startled?.14:1);
  a.gait+=dt*(.65+speed/a.len*6);
  a.vx=speed*cos(a.yaw);a.vz=speed*sin(a.yaw);
  const x=a.x+a.vx*dt,z=a.z+a.vz*dt,next=floorBelow(land,x,z,a.y);

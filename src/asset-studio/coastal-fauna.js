@@ -41,6 +41,7 @@ import {shoreMouths,bedMouths,countBedGrazer} from './coastal-crab-budget.js';
 import {gnatsPerSector,fliesPerSector,dragonletsPerSector} from './coastal-fliers.js';
 import {isResidentFish} from './coastal-resident-fish.js';
 import {isMollusk} from './coastal-mollusks.js';
+import {exert,respondToCue} from './wildlife-defence.js';
 import {alertNeighbors,alertSculpts,rememberHand,watchHandler} from './island-shore/handling-memory.js';
 import {stepEscape,watchLanding} from './island-shore/release-response.js';
 import {releaseWildAnimal} from './island-shore/struggle.js';
@@ -369,7 +370,7 @@ export class Resident {
  _lLand; _lSandVer; _lDirX; _lDirZ; _lx; _lz; _lgx; _lgz; _lexp;
  // Drives and attention
  energy; satiation; stamina; lifeStage; growth; sizeScale; maxAge; age; reproEnergy; hunger; _calcHunger;
- fear; fatigue; alertStage; alertTimer; threatX; threatZ; _hxThreatX; _hxThreatZ;
+ releaseAlarm; handMemory; fear; fatigue; alertStage; alertTimer; threatX; threatZ; _hxThreatX; _hxThreatZ;
  inspectUntil; nextInspection; patchRichness; patchTime; forageX; forageZ; feedTimer; preyTarget;
  castBias; cyber; activity; attention; gazeYaw; gazePitch; gazeWeight; digestUntil; captures;
  // Burrowers, shore invertebrates and reptiles
@@ -1956,6 +1957,7 @@ export class CoastalFaunaSim {
    const perception=physics?.islandClock?.perception;
    this.stimuli.perception=perception;
    this.stimuli.land=activeLand;
+   this.stimuli.sharedDefence=!!this.habitatTravel;
    this.stimuli.step(dt,t);
    this.stimuli.harvestWorld(activeLand, sea, physics, this.placedLinks, dt);
 
@@ -2149,7 +2151,7 @@ export class CoastalFaunaSim {
     shelters.begin(this,activeLand,seaLevel,physics?.shelterEdits??activeShelterChanges(this,physics?.shore?.props,activeLand,sandTerrain));
     shelters.ecology=ecology;
    }
-   const insectCtx={shelters,wildlife,windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
+   const insectCtx={habitatTravel:this.habitatTravel,shelters,wildlife,windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
    const confinedSites=[];
    for(const [key,sector] of this.sectorRecords){
     if(sector.hasConfinedSites||obstacles)rememberConfined(sector,obstacles,confinedSites);
@@ -2323,7 +2325,15 @@ export class CoastalFaunaSim {
    for(const rec of this.sectorRecords.values())for(const site of rec.nurseries??[]){
     if(site.plan.type==='nest'&&(site.phase==='eggs'||site.phase==='young'))nests.push(site);
    }
+   // Only a few active pursuits per thousand residents. Validate one
+   // index hint per pursuer instead of rebuilding an island-wide map.
+   const resolveThreat=(id,r)=>{
+    if(id==null)return;
+    if(this.agents[r.index]?.id!==id)r.index=this.agents.findIndex(p=>p.id===id);
+    return this.agents[r.index];
+   };
    const ctx = {
+    habitatTravel:this.habitatTravel,resolveThreat:this.habitatTravel?resolveThreat:null,
     shelters,wildlife,bedCounts,nests,nestCare:this.nestCare,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
     marshStand:this.marshStand,stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
     seaLevel, windSpd, windX, windZ,
@@ -2411,7 +2421,14 @@ export class CoastalFaunaSim {
      chickMetabolism(a,dt,ctx);
      if(!a.alive)continue;
      if(a.releaseAlarm)stepEscape(a,dt,ctx);
-     else if(!watchLanding(a,dt,ctx))walkChick(a,dt,activeLand,t,sea,this.stimuli.senseThreat(a,null,seaLevel).threat,ecology,nests);
+     else{
+      if(this.habitatTravel&&a.stamina<1)exert(a,0,dt);
+      if(!watchLanding(a,dt,ctx)){
+       const danger=this.stimuli.senseThreat(a,null,seaLevel).threat;
+       walkChick(a,dt,activeLand,t,sea,danger,ecology,nests);
+       if(this.habitatTravel&&dt>0&&a.hatchProgress>=1)respondToCue(a,a.attention,t);
+      }
+     }
      advanceGaze(a,dt,t);
     }else {
      if(a.targetAge!==undefined){
@@ -4151,7 +4168,7 @@ export class CoastalFaunaView {
    this.hand=hand;
    this.sim.handSectors=new Set(hand.map(item=>item.sector));
    this.sim.beforeWorldEdit?.('grab');
-   for(const {animal} of hand)delete animal.releaseAlarm;
+   for(const {animal} of hand)animal.releaseAlarm=undefined;
    hand[0].pickup={x:point.x,y:point.y,z:point.z,radius};
    alertNeighbors(this.sim,point,radius,true);
    return hand.length;
@@ -4185,7 +4202,7 @@ export class CoastalFaunaView {
   }
   for(const {animal,sector} of this.hand??[]){
    if(pickup&&animal.alive!==false){
-    if(!animal.releaseAlarm)releaseWildAnimal(animal,this.view.camera?.position);
+    if(!animal.releaseAlarm)releaseWildAnimal(animal,this.view.camera?.position,undefined,this.sim.time);
     if(animal.releaseAlarm)rememberHand(animal,this.sim.time??0,35,true);
    }
    if(this.sim.habitatTravel&&this.sim.land&&!animal.bedAnimal){

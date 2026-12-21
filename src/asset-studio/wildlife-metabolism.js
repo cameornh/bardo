@@ -45,10 +45,13 @@ export function reserveRates(row,i,rates,j){
  rates[j+1]=bmr*(.45+.90*work*power)*q;
  rates[j+2]=power;
 }
+export function muscleReserve(stamina,dt,work,power=1){
+ return work>1.25?Math.max(0,stamina-dt*.14*(work-1)*power):Math.min(1,stamina+dt*(work<.75?.22:.07));
+}
 export function advanceReserves(row,rates,result){
  const dt=row[0],energy=row[1],gut=row[2],stamina=row[3],work=row[8];
  const digest=Math.min(gut,dt*.055*rates[0]);
  result[0]=clamp((digest>0?Math.min(1,energy+digest*.88):energy)-rates[1]*dt,0,1);
  result[1]=digest>0?Math.max(0,gut-digest):gut;
- result[2]=work>1.25?Math.max(0,stamina-dt*.14*(work-1)*rates[2]):Math.min(1,stamina+dt*(work<.75?.22:.07));
+ result[2]=muscleReserve(stamina,dt,work,rates[2]);
 }

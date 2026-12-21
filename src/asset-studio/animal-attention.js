@@ -1,3 +1,11 @@
+import {barriers,blocked} from './wildlife-barriers.js';
+
+// A solid partition cuts off a sighting. Sound and substrate motion
+// are sampled separately and can still provide evidence of danger.
+export function obscured(land,a,x,y,z){
+ return !!land&&blocked(barriers(land),a.x,a.y,a.z,x,y??a.y,z,.001);
+}
+
 // Ranges and retention times are behavioral tuning in world metres and seconds.
 // One short-lived focus per animal. Goal memory survives changes of focus.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -28,6 +36,14 @@ const handlingProfiles=new Map([
  ...['bees','spiders','marsh-conehead','sand-field-cricket'].map(k=>[k,{medium:'air',range:2,alarmRange:.7,retention:1}])
 ]);
 export const attentionProfile=id=>profiles.get(id)??handlingProfiles.get(id);
+// For a small seabed animal without a measured range, use a local
+// disturbance footprint in body lengths, in the water around the animal.
+export function senses(a){
+ const known=attentionProfile(a.kind??a.speciesId);
+ if(known||!a.bedAnimal)return known;
+ const reach=Math.max(.04,Math.min(.45,5*a.len));
+ return {medium:'water',range:reach*2,alarmRange:reach,retention:.6+reach};
+}
 export const vigilance=(a,time)=>a.handMemory?clamp((a.handMemory.until-time)/35,0,3):0;
 
 export function notice(a,id,kind,x,y,z,score,time,retention=1){
@@ -35,7 +51,7 @@ export function notice(a,id,kind,x,y,z,score,time,retention=1){
  const old=a.attention;
  if(old&&(old.id!==id||old.kind!==kind)&&time<old.until&&score<old.score*Math.max(0,(old.until-time)/old.duration)+.09)return;
  const f=old??(a.attention={});
- Object.assign(f,{id,kind,x,y,z,score,until:time+retention,duration:retention});
+ Object.assign(f,{id,kind,x,y,z,score,until:time+retention,duration:retention,risk:0});
 }
 
 export function advanceGaze(a,dt,time){
@@ -58,7 +74,7 @@ export function perceivePlayer(a,field,seaLevel){
  const p=field.player;
  if(!p)return 0;
  const wary=vigilance(a,field.time);
- const profile=wary?attentionProfile(a.kind??a.speciesId):profiles.get(a.speciesId);
+ const profile=wary||(a.bedAnimal&&field.sharedDefence!==false)?senses(a):profiles.get(a.speciesId);
  if(!profile)return 0;
  const range=profile.range*(1+.34*wary);
  const dx=p.x-a.x,dz=p.z-a.z,h2=dx*dx+dz*dz;
@@ -73,6 +89,7 @@ export function perceivePlayer(a,field,seaLevel){
  const footSense=profile.medium==='substrate';
  if(footSense&&(p.speed<.18||Math.abs(foot-a.y)>.48))return 0;
  const aimY=footSense?foot:aquatic?Math.min(seaLevel-.03,p.y):p.y;
+ if(field.sharedDefence!==false&&!footSense&&obscured(field.land,a,p.x,aimY,p.z))return 0;
  if(!footSense&&field.land?.height){
   if(field.time>=(a.nextSightCheck??-Infinity)||a.sightRevision!==p.revision){
    a.nextSightCheck=field.time+.18;

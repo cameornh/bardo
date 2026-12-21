@@ -1,5 +1,7 @@
 import {startEscape} from './release-response.js';
-import {animalMass,bodyLength} from './animal-contact.js';
+import {locomotion} from '../wildlife-locomotion.js';
+import {power,exert,support,observeDanger} from '../wildlife-defence.js';
+import {animalMass} from './animal-contact.js';
 import {stepCrabIK,stepBipedIK,stepRayUndulation,stepScallopValves,solveFishSpine,solveLizardSpine} from '../coastal-kinematics.js';
 
 // World-space joints have to follow the *integrated* hand, even if the
@@ -14,51 +16,62 @@ function poseHeld(actor){
   a.pelagicSwim=1;
   stepCrabIK(a,dt,null,0,0,speed,true,2,t);
  }else if(a.bipedRig){
-  a.airborne=!a.downy;
+  a.airborne=!!actor.motor.flight;
   if(a.downy)a.wingPractice=burst*.7;
   stepBipedIK(a,dt,null,0,0,speed,true,false,t);
   a.headYaw=.45*Math.sin(beat*.63);
  }else if(a.rayRig)stepRayUndulation(a,dt,speed);
  else if(a.lizardSpine)solveLizardSpine(a,dt,speed,4*Math.sin(beat));
- else if(a.speciesId==='bay-scallop')stepScallopValves(a,dt,true,t);
- else if(a.speciesId==='grass-shrimp')a.tailFlex=burst;
- else if(a.speciesId==='dragonlet'){
+ else if(actor.motor.valves)stepScallopValves(a,dt,true,t);
+ else if(actor.motor.tail)a.tailFlex=burst;
+ else if(a.wingFore!=null){
   a.wingFore=.62*Math.sin(beat);a.wingHind=.55*Math.sin(beat-1.4);
- }else if(a.kind==='sand-field-cricket'||a.kind==='marsh-conehead'){
-  a.gait=beat;a.travel=.1;a.alarm=3;
+ }else if(a.kind&&a.voice!=null){
+  a.gait=beat;a.travel=.1;
  }
 }
 
-function response(a,offset){
- if(!a||a.alive===false||a.sessile||/(?:^|-)(?:oyster|barnacle|sponge|coral|sea-whip)$/.test(a.speciesId))return;
- const passive=['moon-jelly','sea-nettle','portuguese-man-o-war'].includes(a.speciesId);
- const withdraw=['marsh-periwinkle','coquina-clam','hermit-crab'].includes(a.speciesId);
+function heldResponse(a,offset){
+ if(!a||a.alive===false)return;
+ const motor=locomotion(a);
+ if(motor.fixed)return;
  const angle=offset&&Math.hypot(offset.x,offset.z)>.002?Math.atan2(offset.z,offset.x):a.yaw||0;
- return {length:bodyLength(a),angle,passive,withdraw,elapsed:0,dt:0,burst:1,beat:a.phase||0};
+ return {motor,link:a,length:motor.length,angle,passive:motor.passive,withdraw:motor.withdraw,
+  elapsed:0,dt:0,burst:1,beat:a.phase||0};
 }
 
 // A quick pickup can end before the force constraint has taken a step.
 // The biology hand also works without a rigid-body grip.
-export function releaseWildAnimal(a,handler,actor=response(a)){
+export function releaseWildAnimal(a,handler,actor=heldResponse(a),time=0){
  if(!actor||a.alive===false)return;
  if(actor.passive){
-  if(a.speciesId!=='portuguese-man-o-war')a.pulseTime=1.8;
- }else startEscape(a,actor.angle,handler);
+  if(actor.motor.bell)a.pulseTime=1.8;
+ }else startEscape(a,actor.angle,handler,1,'hand',time);
 }
 
 // Both free wildlife and rigid animal sculpts push back at the point of
 // contact. A packed handful shares acceleration by carried mass.
-function resist(actor,force,fx,fz,vertical,dt,share){
+function resist(actor,force,fx,fz,vertical,dt,share,shore,p=actor.a){
  actor.dt=dt;actor.elapsed+=dt;
  const {length}=actor,speed=Math.hypot(fx,fz);
  const dy=Math.abs(vertical)>2?-vertical/Math.max(1,Math.hypot(speed,vertical)):0;
  const lateral=Math.sqrt(1-.88*dy*dy);
  const beat=actor.beat+=dt*Math.min(34,9+4/Math.sqrt(length));
- const burst=actor.burst=(.25+.75*(.5+.5*Math.sin(beat))**2)*
+ const {motor:m,link}=actor;
+ const h=link.kind ? .25*length : (link.height??.25*length)*(link.sizeScale??1);
+ const ground=shore?.pools?.ground?.(p.x,p.z)??-Infinity;
+ const surface=shore?.sea?.height?.(p.x,p.z)??-Infinity;
+ const gait=support(m,p.y??0,ground,surface,Math.max(.001,h));
+ const purchase=gait.speed/Math.max(.001,m.flight,m.run,m.water);
+ const pulse=(.25+.75*(.5+.5*Math.sin(beat))**2)*
   (actor.withdraw ? .045+.95*Math.exp(-5*actor.elapsed) : 1);
  if(speed>.2)actor.angle=Math.atan2(-fz,-fx);
  const angle=actor.angle+.38*Math.sin(beat*.54),x=Math.cos(angle),z=Math.sin(angle);
- const effort=burst*Math.min(26,9+7*Math.sqrt(length))*share;
+ const burst=actor.burst=pulse*power(link);
+ // Limb momentum is intermittent in air. Sustained thrust requires a
+ // surface, wings or swimming. Share the load, never the fatigue.
+ const effort=burst*9.81*(.45+1.15*purchase)*share;
+ exert(link,Math.sqrt(pulse)*power(link),dt);
  force.x+=x*effort*lateral;force.z+=z*effort*lateral;force.y+=dy*effort*.75;
  // Rigid bodies integrate the impulse and angular response in Rapier.
  if(!actor.a)return;
@@ -74,25 +87,27 @@ function resist(actor,force,fx,fz,vertical,dt,share){
  a.escapeX=x;a.escapeZ=z;
 }
 
-export function struggle(grip,hand,placed,handler,loose,onSculptRelease){
+export function struggle(grip,hand,placed,handler,loose,onSculptRelease,shore){
  const sculpts=[];
  // Placed assets already have mass and a body in the grip. Keep the
  // response local to that constraint, without moving the AI proxy too.
  if(placed?.length)for(const item of grip.items){
   if(!item.record?.asset?.fauna||!item.body.isDynamic())continue;
   const link=placed.find(a=>a.id===item.record.instance.id);
-  const actor=response(link,item.offset);
+  const actor=heldResponse(link,item.offset);
   if(!actor||actor.passive)continue;
+  const previous=shore?.waryBodies?.get(item.body);
+  if(previous?.stamina!=null)actor.link=previous;
   loose?.delete(item.body);
   sculpts.push({actor,item,link});
-  item.resist=(force,v,dt)=>resist(actor,force,force.x+12*v.x,force.z+12*v.z,force.y-9.81+12*v.y,dt,1);
+  item.resist=(force,v,dt)=>resist(actor,force,force.x+12*v.x,force.z+12*v.z,force.y-9.81+12*v.y,dt,1,shore,item.body.translation());
  }
  const actors=[];
  for(const item of hand??[]){
   const {animal:a,offset}=item;
-  const actor=response(a,offset),mass=item.mass??animalMass(a);
+  const actor=heldResponse(a,offset),mass=item.mass??animalMass(a);
   if(!actor||!(mass>0))continue;
-  delete a.releaseAlarm;
+  a.releaseAlarm=undefined;
   const saved={};
   for(const k of ['state','stateLabel','pelagicSwim','retracted','wingPractice','airborne','headYaw','tailFlex','wingFore','wingHind'])
    saved[k]=a[k];
@@ -104,7 +119,8 @@ export function struggle(grip,hand,placed,handler,loose,onSculptRelease){
   if(a.bipedRig){a.onPerch=false;a.perch=null;a.tucked=false;a.preening=false;}
   if(a.crabRig)for(const leg of a.crabRig.legs)leg.inSwing=false;
   if(actor.withdraw)a.retracted=true;
-  Object.assign(a,{fear:1,alertStage:2,alertTimer:2,panicTimer:1.8,
+  observeDanger(a,'hand','hand',handler??a,1,shore?.sim?.time??0);
+  Object.assign(a,{fear:1,alertStage:2,
    state:'struggling',stateLabel:actor.withdraw?'withdrawing':'struggling'});
   poseHeld(actor);
  }
@@ -115,7 +131,7 @@ export function struggle(grip,hand,placed,handler,loose,onSculptRelease){
    const {a,mass}=actor;
    if(a.alive===false)continue;
    if(actor.passive){a.phase=(a.phase||0)+dt*2;continue;}
-   resist(actor,force,fx,fz,vertical,dt,mass/Math.max(mass,grip.mass));
+   resist(actor,force,fx,fz,vertical,dt,mass/Math.max(mass,grip.mass),shore);
   }
  };
  return ()=>{
@@ -123,8 +139,9 @@ export function struggle(grip,hand,placed,handler,loose,onSculptRelease){
   for(const {actor,item,link} of sculpts){
    if(!loose||!item.body.isValid()||link.alive===false)continue;
    const p=item.body.translation();
-   const route={speciesId:link.speciesId,len:link.len,x:p.x,y:p.y,z:p.z};
-   startEscape(route,actor.angle,handler);
+   const route={speciesId:link.speciesId,len:link.len,height:link.height,locomotion:link.locomotion,
+    stamina:actor.link.stamina,x:p.x,y:p.y,z:p.z};
+   startEscape(route,actor.angle,handler,1,'hand',shore?.sim?.time??0);
    loose.set(item.body,route.releaseAlarm);
    onSculptRelease?.(item.body,route);
   }
@@ -133,7 +150,7 @@ export function struggle(grip,hand,placed,handler,loose,onSculptRelease){
    delete item.pose;delete item.restOffset;delete item.turn;
    if(a.alive===false)continue;
    Object.assign(a,saved);
-   releaseWildAnimal(a,handler,actor);
+   releaseWildAnimal(a,handler,actor,shore?.sim?.time??0);
   }
  };
 }

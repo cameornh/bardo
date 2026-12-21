@@ -3,33 +3,13 @@ import {extendedProbe,followRoute,bodyClearance,floorBelow,stableSlope} from './
 // Offscreen movement is a census operation. Never run a path search per
 // frame, consume the recruitment RNG, or use the viewing distance as time.
 import {randomSequence} from './family.js';
-import {aquaticSpecies} from './wildlife-metabolism.js';
+import {muscleReserve} from './wildlife-metabolism.js';
+import {idOf,travelMode,travelSpeed} from './wildlife-locomotion.js';
 import {bodyLength,groups} from './island-shore/animal-contact.js';
 import {sampleReachable,limit,cell,pitch} from './wildlife-paths.js';
 import {ALONG_DIR_X,ALONG_DIR_Z,INLAND_DIR_X,INLAND_DIR_Z} from './coastal-climate.js';
 
-const birds=new Set(['royal-tern','laughing-gull','wilsons-plover','american-oystercatcher','sanderling']);
-const flies=new Set(['dragonlet','kelp-fly','sand-gnat','bees']);
-const swash=new Set(['mole-crab','coquina-clam','mudbean','checker-curl','diamondback-terrapin','fiddler-crab','marsh-conehead']);
-const drifting=new Set(['moon-jelly','sea-nettle','portuguese-man-o-war']);
-const bottom=new Set(['southern-flounder','atlantic-stingray','blue-crab','speckled-crab','bay-scallop','milk-star','live-sea-star','live-sand-dollar']);
-const pace={
- 'marsh-periwinkle':.002,'coquina-clam':.007,'mole-crab':.04,'bay-scallop':.025,
- 'grass-shrimp':.1,'pink-thread':.016,'petal-mite':.033,'hobbleshell':.072,
- 'milk-star':.044,'diamondback-terrapin':.09,'sand-field-cricket':.06,
- 'marsh-conehead':.04,
- mice:.35,spiders:.055,snakes:.22
-};
-const idOf=a=>a.kind??a.speciesId;
-export function travelMode(a){
- const id=idOf(a);
- if(a.bedAnimal||bottom.has(id))return 'bottom';
- if(flies.has(id)||birds.has(id)&&!a.downy&&!a.natalSite&&!a.dependent||a.airborne)return 'air';
- if(swash.has(id))return 'shore';
- if(drifting.has(id))return 'drift';
- if(aquaticSpecies.has(id)||id==='brief-squid')return 'swim';
- return 'land';
-}
+export {travelMode};
 
 function passage(a,mode,level){
  const height=a.kind?0:(a.height??.2*bodyLength(a))*(a.sizeScale??1);
@@ -139,10 +119,20 @@ function settled(a){
 
 // Called after creating the normal body, including its nursery, school or
 // burrow. A travel sample must never relocate the habitat itself.
+// Travel keeps physiological state and learned vigilance, never a frozen
+// evasion vector from a pursuer that may no longer be present.
+export function restoreReserve(a,stamina,elapsed=0){
+ if(stamina==null)return;
+ a.stamina=muscleReserve(stamina,elapsed,.9);
+ a.fatigue=1-a.stamina;
+}
+
 export function placeReturn(sim,key,a,index,seconds,pocket,level,land=sim.land){
+ restoreReserve(a,a.stamina,seconds);
+ if(a.handMemory?.until<=sim.time)a.handMemory=undefined;
  if(!pocket&&settled(a))return;
  const mode=travelMode(a),id=idOf(a),random=draws(sim,key,a,index);
- const speed=pace[id]??Math.max(.015,Math.min(1.1,bodyLength(a)*(mode==='swim'?1.45:.9)));
+ const speed=travelSpeed(a,mode);
  const oldBed=land.height(a.x,a.z),lift=a.y-oldBed;
  const can=passage(a,mode,level);
  const [x,z,altitude]=pocket?.length===3?followRoute(land,pocket,speed,seconds,random,mode,can,bodyClearance(a),level):
@@ -162,7 +152,6 @@ export function placeReturn(sim,key,a,index,seconds,pocket,level,land=sim.land){
  if(a.len!=null)a.bedY=bed;
  else a.bed=bed;
  if(a.swimFromX!=null)Object.assign(a,{swimFromX:x,swimFromY:y,swimFromZ:z});
- if(a.handMemory?.until<=sim.time)delete a.handMemory;
  if(pocket){
   // Prevent a school or scripted patrol from pulling a confined animal
   // straight through the barrier on its first active decision.
@@ -173,6 +162,10 @@ export function placeReturn(sim,key,a,index,seconds,pocket,level,land=sim.land){
 export function checkpointPose(a){
  const {x,y,z,bedY,yaw,airborne,vx,vy,vz,confined}=a;
  const pose={x,y,z,bedY,yaw,airborne,vx,vy,vz,confined};
+ if(a.releaseAlarm){
+  const {escapeX,escapeZ,alertStage,fear,alertTimer,panicTimer,state,stateLabel}=a;
+  Object.assign(pose,{releaseAlarm:{...a.releaseAlarm},escapeX,escapeZ,alertStage,fear,alertTimer,panicTimer,state,stateLabel});
+ }
  if(a.refuge?.gap!=null||a.coverGoal||a.coverRun){
   const {refuge,coverGoal,coverRun,seekingAfter,homeX,homeZ,state,stateLabel}=a;
   Object.assign(pose,{refuge,coverGoal,coverRun,seekingAfter,homeX,homeZ,state,stateLabel,onPerch:false,underTimber:false});
@@ -184,7 +177,9 @@ function compactSite(a,land,level){
  // Retain the habitat origin and encounter history, including spent visits,
  // vacancies, handling and food. Discard the moving body and its path.
  const {x,y,z,bed,surface,datum,vx,vy,vz,yaw,stepX,stepY,stepZ,offsetX,offsetZ,
-  seekX,seekZ,releaseAlarm,confined,refuge,coverGoal,coverRun,seekingAfter,...site}=a;
+  seekX,seekZ,releaseAlarm,escapeTime,escapeX,escapeZ,threatX,threatZ,attention,
+  confined,refuge,coverGoal,coverRun,seekingAfter,...site}=a;
+ if(releaseAlarm){site.alarm=site.hop=site.fear=site.alertStage=site.alertTimer=site.panicTimer=0;delete site.stateLabel;}
  const pocket=travelPocket(a,land,level);
  if(pocket)site.pocket=pocket;
  return site;
@@ -247,13 +242,13 @@ export function checkReturnStep(a,x,y,z,land,level,time){
    a.offsetX=(a.offsetX??0)+x-a.x;a.offsetZ=(a.offsetZ??0)+z-a.z;
   }
   const bed=floorBelow(land,x,z,y);
+  const back=x===a.x&&z===a.z?undefined:Math.atan2(z-a.z,x-a.x);
   Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.yaw+Math.PI});
-  if(alarm){
-   // Escape steering uses its own bearing. Changing only yaw left
-   // animals running into the same wall until the alarm timed out.
-   const angle=Math.atan2(alarm.z,alarm.x)+2.4;
-   a.escapeX=alarm.x=Math.cos(angle);
-   a.escapeZ=alarm.z=Math.sin(angle);
+  if(alarm&&back!=null){
+   // Native gaits may discover a collision after their proposed step.
+   // Turn back along that step. A roof alone needn't change the bearing.
+   a.escapeX=alarm.x=Math.cos(back);
+   a.escapeZ=alarm.z=Math.sin(back);
   }
   if(a.len!=null)a.bedY=bed;
   else a.bed=bed;

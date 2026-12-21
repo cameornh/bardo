@@ -3,7 +3,8 @@ import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
 import {crabForms} from '../../src/asset-studio/crab-form.js';
 import {profile} from '../../src/asset-studio/shelter-traits.js';
 import {readFileSync} from 'node:fs';
-import {smallBed,crownCoral} from '../../src/asset-studio/coastal-bed-stocks.js';
+import {locomotion} from '../../src/asset-studio/wildlife-locomotion.js';
+import {smallBed,bedById,crownCoral} from '../../src/asset-studio/coastal-bed-stocks.js';
 import {sketches} from '../../src/asset-studio/sketch-fauna/residents.js';
 import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 // The two main rosters come from production. The additional lists cover
@@ -183,6 +184,19 @@ for(const r of records){
  if(fishProfiles[r.id])r.group='Bony fish';
  const note=handling.find(([ids])=>ids.includes(r.id))?.[1];
  if(note)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+note;
+ if(r.kind==='Animals'&&r.status==='Beach'&&(note||sketches.some(s=>s.id===r.id)||bedById.has(r.id))){
+  const gait=locomotion({speciesId:r.id});
+  const response=gait.fixed||gait.passive?'':bedById.has(r.id)?
+   'After sinking back to the bottom, a tired animal makes a slower retreat.':
+   gait.bird?'A close pursuer can turn the escape. Struggling in a grip shortens the first burst.':
+   gait.dig?'Digging starts on contact with the bed and slows with fatigue.':
+   gait.withdraw?'While tucked in, it saves effort for its retreat.':
+   gait.water?'Immersion gives it purchase. A long struggle leaves less strength for the next swim.':
+   gait.flight?'A long struggle reduces the speed of its next flight.':
+   gait.leap?'Repeated struggles shorten its next leap.':
+   'It can push harder with a foothold. Struggling tires it and slows its retreat.';
+  if(response)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+response;
+ }
  const cover=profile({speciesId:r.id});
  if(cover){
   const habitat=cover.water==='wet'?'underwater':cover.water==='shore'?'at the water’s edge':'on exposed ground';

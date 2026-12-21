@@ -80,7 +80,7 @@ export class ShoreCoupling{
    }
  }
  grabAnimals(grip,hand,placed,handler){
-  this.release=struggle(grip,hand,placed,handler,this.escaping??=new Map(),(body,a)=>releasedSculpt(this,body,a));
+  this.release=struggle(grip,hand,placed,handler,this.escaping??=new Map(),(body,a)=>releasedSculpt(this,body,a),this);
  }
  releaseAnimals(){this.release?.();this.release=null;}
  // Newly excavated substrate has its own background moisture. Debit any

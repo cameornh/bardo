@@ -2,6 +2,7 @@ import {withinStrike} from './shelter-traits.js';
 import {stepBedAnimal} from './coastal-bed-animals.js';
 import {sketchById} from './sketch-fauna/residents.js';
 import {stepSketch} from './sketch-fauna/behavior.js';
+import {observeDanger,respondToCue} from './wildlife-defence.js';
 import {stepEscape,watchLanding} from './island-shore/release-response.js';
 import {barrierTraits,stepBarrierResident} from './barrier-residents.js';
 import {aquaticSpecies as AQUATIC_SPECIES,packReserves,reserveRates,advanceReserves,reserveInputs,reserveOutputs} from './wildlife-metabolism.js';
@@ -37,7 +38,7 @@ const lifespanDays = {
  'atlantic-stingray': 3650, 'bonnethead-shark': 4380,
 };
 
-import {advanceGaze,findMeal,notice,perceivePlayer,rememberMeal} from './animal-attention.js';
+import {advanceGaze,findMeal,notice,obscured,perceivePlayer,rememberMeal} from './animal-attention.js';
 import {inspectRipple, swimDepth, fishStartle} from './fish-swimming.js';
 import {calendarManaged} from './coastal-nurseries.js';
 // Emergent coastal behavioral ecology, sensory StimulusField, homeostatic drives,
@@ -425,7 +426,7 @@ export class StimulusField {
     const dz = p.z - agent.z;
     const dy = isAquatic ? (p.y ?? agent.y) - agent.y : 0;
     const d2 = dx * dx + dy * dy + dz * dz;
-    if (d2 > h2) continue;
+    if (d2 > h2||this.sharedDefence!==false&&obscured(this.land,agent,p.x,p.y,p.z)) continue;
     const dist = Math.sqrt(d2);
     const rvx = (p.vx || 0) - (agent.vx || 0);
     const rvz = (p.vz || 0) - (agent.vz || 0);
@@ -448,14 +449,17 @@ export class StimulusField {
     }
    }
   }
-  if(out.kind!=='none')notice(agent,out.sourceId??out.kind,out.kind,out.threatX,out.threatY??agent.y,out.threatZ,
-   .45+out.threat,this.time,1.2);
+  // Historical scenes retain their original gaze scores and timing.
+  if(this.sharedDefence===false&&out.kind!=='none')notice(agent,out.sourceId??out.kind,out.kind,
+   out.threatX,out.threatY??agent.y,out.threatZ,.45+out.threat,this.time,1.2);
   const danger=perceivePlayer(agent,this,seaLevel);
   if(danger>.04){
    if(danger>strongest){const p=this.player;out.sourceId='player';out.threatX=p.x;out.threatY=p.y;out.threatZ=p.z;
     out.kind='player';out.nearDist=Math.hypot(p.x-agent.x,p.z-agent.z);}
    out.threat+=danger;
   }
+  if(this.sharedDefence!==false&&out.kind!=='none')observeDanger(agent,out.kind,out.sourceId,
+   {x:out.threatX,y:out.threatY,z:out.threatZ},out.threat,this.time);
   return out;
  }
 }
@@ -1049,7 +1053,8 @@ function stepPhysiology(a, dt, ctx, isPlaced, exposure) {
  if(a.raidFood)digestRaidFood(a,reserveRow,localReserves);
  a.energy=localReserves[0];
  if(!reserveRow[13])a.satiation=localReserves[1];
- a.stamina=localReserves[2];
+ // Active locomotion charges the fast reserve once, from actual exertion.
+ if(!a.releaseAlarm)a.stamina=localReserves[2];
  if(!isPlaced && (a.state==='incubating'||a.state==='brood-guard'||a.state==='nest-defense') && activeNest(a.brood)){
   const cost=Math.min(a.energy,dt*(a.state==='nest-defense'?.003:a.state==='incubating'?.00065:.0009));
   if(a.raidFood)spendRaidFood(a,cost,'care');
@@ -3964,9 +3969,16 @@ const SPECIES_HANDLERS = {
  * wild ecosystem agents and placed Asset Studio animals (`isPlaced = true`).
  */
 export function updateAgentAI(a,dt,ctx,isPlaced=false){
+ const escaping=a.releaseAlarm;
  runAgentAI(a,dt,ctx,isPlaced);
+ // A fresh close threat can take over from routine avoidance. Keep the
+ // species' own feeding, shelter, brood and patrol choices for weaker cues.
+ if(a.attention?.risk&&ctx.resolveThreat&&!escaping&&!isPlaced&&a.alive!==false&&!a.bedAnimal&&!digging(a)&&
+    a.attention.kind!=='hand'&&dt>0){
+  respondToCue(a,a.attention,ctx.time);
+ }
  // Movement and smoothing can finish on the uphill side of the starting sample.
- if(ctx.land && a.refuge?.gap==null&&!a.coverGoal&&!a.coverRun&&a.alive!==false && !digging(a) && Number.isFinite(a.y)){
+ if(!escaping&&ctx.land && a.refuge?.gap==null&&!a.coverGoal&&!a.coverRun&&a.alive!==false && !digging(a) && Number.isFinite(a.y)){
   a.y=Math.max(a.y,cachedLandHeight(a,ctx.land)+.5*(a.height||0)*(a.sizeScale??1));
  }
  advanceGaze(a,dt,ctx.time);
@@ -3997,7 +4009,14 @@ function runAgentAI(a, dt, ctx, isPlaced) {
   return;
  }
  if(a.bedAnimal){stepBedAnimal(a,dt,ctx);return;}
- if(a.releaseAlarm){stepEscape(a,dt,ctx);return;}
+ if(a.releaseAlarm){
+  if(ctx.resolveThreat&&ctx.stimuli&&dt>0){
+   const r=a.releaseAlarm,p=r.kind==='predator'&&ctx.resolveThreat(r.sourceId,r);
+   ctx.stimuli.senseThreat(a,p?[p]:null,ctx.seaLevel);
+   respondToCue(a,a.attention,ctx.time);
+  }
+  stepEscape(a,dt,ctx);return;
+ }
  if(a.handMemory&&watchLanding(a,dt,ctx))return;
  if(sketchById.has(sp)){stepSketch(a,dt,ctx,isPlaced,consumePrey);return;}
  if(barrierTraits[sp]){stepBarrierResident(a,dt,ctx,isPlaced,consumePrey);return;}

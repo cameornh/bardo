@@ -1,6 +1,6 @@
 import {watchHandler} from './island-shore/handling-memory.js';
-import {advanceAlarm} from './island-shore/release-response.js';
-import {forecastMotion,commitMotion} from './wildlife-insect-motion.js';
+import {advanceAlarm,exert,observeDanger,respondToCue} from './wildlife-defence.js';
+import {forecastMotion,commitMotion,startleDistance} from './wildlife-insect-motion.js';
 import {recordSwashMeal} from './coastal-meal-audit.js';
 import {duneCost,duneYield} from './coastal-dune-hunters.js';
 import {advanceHabitat,exchangeAdults,localStock,recycleStage,remainingLoss,stageKeys} from './coastal-food.js';
@@ -240,10 +240,16 @@ export function stepInsects(sites,dt,ctx){
   const adults=sat(localStock(ecology,stages[2],a.foodSector)*(marsh?2:1.8)*habitat);
   a.adult=a.rank<adults;
   a.present=a.adult||a.rank<adults+(1-adults)*localStock(ecology,stages[1],a.foodSector)*habitat;
+  if(ctx.habitatTravel&&a.present&&player&&Math.abs(a.y-player.y)<2.3){
+   const d=Math.hypot(a.x-player.x,a.z-player.z);
+   const radius=startleDistance(a,player);
+   if(d<radius)respondToCue(a,observeDanger(a,'player','player',player,1-d/radius,time),time,.35);
+  }
   if(a.releaseAlarm){
    a.present=true;
    advanceAlarm(a,dt);
   }
+  else if(a.stamina<1)exert(a,0,dt);
   if(!a.present)continue;
   if(ctx.shelters?.step(a,dt,time,a.alarm>0,false)){
    a.alarm=Math.max(0,(a.alarm??0)-dt);

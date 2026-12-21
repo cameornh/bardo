@@ -1,5 +1,5 @@
 import {bindPair,retainPair,linkResidents} from './shorebird-families.js';
-import {archiveSites,checkpointPose,placeReturn,travelClock,travelPocket} from './wildlife-travel.js';
+import {archiveSites,checkpointPose,placeReturn,restoreReserve,travelClock,travelPocket} from './wildlife-travel.js';
 import {canSettle} from './coastal-bed-animals.js';
 import {recordBedAbsence,returnBedPose} from './coastal-bed-travel.js';
 import {bedById} from './coastal-bed-stocks.js';
@@ -84,6 +84,7 @@ export function rememberSector(sim, key, away=false) {
   if(a.guild==='marshPeriwinkles')row.push(a.climb??0);
   if(a.guild==='sheepsheadMinnows')row.push(a.dryHours??0,a.color,a.accent,a.basinX,a.basinZ,!!a.brood);
   // The preceding species-specific fields occupy indices 0–22.
+  if(sim.habitatTravel&&a.stamina!=null)row[27]=a.stamina;
   if(a.handMemory?.until>sim.time)row[23]={...a.handMemory};
   if(sim.habitatTravel&&!a.bedAnimal){
    if(!away)row[24]=checkpointPose(a);
@@ -237,6 +238,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
    const a=create({speciesId:id,commonName:s.name,scientific:s.scientific,guild:s.pool,bedAnimal:true,
     skipNursery:true,slot,len,width,height,wingSpan,rank,age:age+elapsed,maxAge,lifeStage,growth,...pose},true);
    Object.assign(a,{energy,satiation,sizeScale,...pose});
+   restoreReserve(a,row[27],awaySeconds??0);
    if(row[23]?.until>sim.time)a.handMemory={...row[23]};
    continue;
   }
@@ -263,6 +265,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
    accent:accent??spec.accent,burrowRadius:width*.92,y:spec.bedY+height*.92}:null;
   const a=create({...spec,...traits,sex:sex??spec.sex,slot,age:age+elapsed,maxAge,lifeStage,growth,energy,satiation,
    len,width,height,wingSpan,rank,hasNest:cycle==null && spec.hasNest,...row[26]},true);
+  restoreReserve(a,row[27]);
   if(row[23]?.until>sim.time)a.handMemory={...row[23]};
   if(!isFlier(a.guild))Object.assign(a,{lifeStage,growth,sizeScale});
   if(id==='marsh-periwinkle'){
@@ -445,7 +448,7 @@ function compact(a){
  if(a.brood?.care)pouch.care={...a.brood.care};
  const bird=isSeabird(a.guild)?{billMeal:a.billMeal,wingSpan:a.wingSpan,nestStart:a.nestStart,hasNest:a.hasNest,nestX:a.nestX,nestZ:a.nestZ,nestY:a.nestY,downy:a.downy}:null;
  const raid=a.raidFood?{raidFood:{...a.raidFood},digestUntil:a.digestUntil}:null;
- return {...bird,...raid,...(a.handMemory?{handMemory:{...a.handMemory}}:null),...(guild==='dragonlets'?{flight:dragonletFlight(a)}:null),...(guild==='kelpFlies'||guild==='sandGnats'?{landing:flyLanding(a)}:null),...(guild==='tigerBeetles'?{escape:beetleEscape(a)}:null),...(guild==='ghostCrabs'?{hideTime:ghostHideTime(a)}:null),...(guild==='beachHoppers'?{coverTime:a.coverTime??0,burrowDepth:a.burrowDepth??0}:null),...(guild==='hermitCrabs'?{shellWait:a.shellWait??0}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
+ return {...bird,...raid,...(a.stamina!=null?{stamina:a.stamina}:null),...(a.handMemory?{handMemory:{...a.handMemory}}:null),...(guild==='dragonlets'?{flight:dragonletFlight(a)}:null),...(guild==='kelpFlies'||guild==='sandGnats'?{landing:flyLanding(a)}:null),...(guild==='tigerBeetles'?{escape:beetleEscape(a)}:null),...(guild==='ghostCrabs'?{hideTime:ghostHideTime(a)}:null),...(guild==='beachHoppers'?{coverTime:a.coverTime??0,burrowDepth:a.burrowDepth??0}:null),...(guild==='hermitCrabs'?{shellWait:a.shellWait??0}:null),pouch,sheltered:a.alertStage===3,dependent:!!a.natalSite,sectorKey,sectorIdx,band,speciesId,guild,slot,homeAlong,age,maxAge,energy,satiation,
   growth,lifeStage,sizeScale,len,width,height,sex,rank,movedHour,natalIndex,clawRight,color,accent,clawTip,floodHours,shellFit,climb,basinX,basinZ,dryHours,hypoxiaHours,shortageHours};
 }
 
@@ -516,6 +519,7 @@ function materialize(rec,a){
  if(a.guild==='shorebirds')traits.wingSpan=a.len*1.95;
  const live=rec.create({...site,...traits,foodSector:a.sectorKey,skipNursery:isSeabird(a.guild) && (a.dependent || a.lifeStage!=='adult') || fish&&!a.pouch || a.guild==='coastalSharks' && !nurseryAnchor(a)},true);
  Object.assign(live,traits);
+ restoreReserve(live,traits.stamina);
  if(a.guild==='dragonlets' && flight?.x!=null)Object.assign(live,flight);
  if(a.guild==='tigerBeetles')restoreBeetle(live,escape);
  if(a.guild==='kelpFlies'||a.guild==='sandGnats')restoreFly(live,landing);

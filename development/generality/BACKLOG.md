@@ -14,14 +14,15 @@ A species can have a characteristic diet, gait, anatomy or learned response. A m
 
 ## Resume here
 
-**2 of the 14 original findings remain open.** [Items 1–12 are resolved](#evidence-of-progress). Next, take item 13. Compare escape effort after handling and pursuit with the same footing, fatigue and route. Test how a repeat encounter after travel changes the decision.
+**1 of the 14 original findings remains open.** [Items 1–13 are resolved](#evidence-of-progress). Next, take item 14. Hold occupancy and geometry fixed while changing camera distance and display detail. Then move the cover and repeat.
 
 ## Priority 3 · Anatomy, perception and behaviour
 
-13. **Restraint and escape.** [Struggle](../../src/asset-studio/island-shore/struggle.js) and [release](../../src/asset-studio/island-shore/release-response.js) use separate species lists, constant time windows and state resets. Feed handling, predator pursuit and other threats into the same sensory memory, locomotor capability, available footing and fatigue. Preserve distinctive motor patterns. Compare identical threats on land, submerged, exhausted and blocked by a wall. Repeated handling should affect a later choice, including after travel.
 14. **Presence versus interaction.** [Animal contact](../../src/asset-studio/island-shore/animal-contact.js) combines visibility, life state and species fallback in availability. Separate occupancy and actual occlusion from display fading. Derive reach and mass from the active individual and its anatomy. Test a hidden animal under movable cover, a transient swimmer and an unloaded population sampled back into an enclosure. Changing view or LOD alone must leave the outcome unchanged.
 
 ## Evidence of progress
+
+- **13 · Resolved.** [Restraint and escape](../ecology/BACKLOG.md#restraint-and-escape) share sensory evidence, locomotor traits and a finite muscle reserve. Effort while held carries over to release. [Try the comparison](../../tests/studio-wildlife-defence.html) or run the [numerical checks](../../tests/studio-wildlife-defence.test.js). At equal danger, the same unfamiliar runner covered 72 cm on dry ground, 12 cm submerged and 24 cm exhausted in 0.75 s after either a release or a predator encounter. A wall diverted the dash. After travel, a second handling changed how a gull responded to a later approach.
 
 - **12 · Resolved.** [Feeding reach](../ecology/SHELTER.md#feeding-reach) uses individual dimensions, joint limits and clearance along the approach and strike. In the [comparison](../../tests/studio-refuge-reach.html), the adult can reach deeper and the juvenile can enter a narrower gap with its bill. [Tests](../../tests/studio-refuge-reach.test.js) agree for all 2,200 equivalent rock and rigid tunnels. They also cover an unfamiliar animal with the same joints, a sliding barrier, withdrawal during a blocked climb and food accounting after the last stride.
 

@@ -1,5 +1,5 @@
 import {drawCoastalFish} from './fish-form.js';
-import {advanceAlarm} from './island-shore/release-response.js';
+import {advanceAlarm,exert,power,respondToCue} from './wildlife-defence.js';
 import {drifterWindage,drifterUnits} from './gulf-offshore.js';
 import {seatPose} from './fauna-contact.js';
 import {FAUNA_SECTOR_M,localStock} from './coastal-food.js';
@@ -47,19 +47,21 @@ export function seedVisitors(land,atShore,mid,rng,meadow=[]){
 // Store a short escape heading, never the shared sensory scratch record.
 function evading(v,dt,ctx){
  v.escapeTime=max(0,(v.escapeTime??0)-dt);
- if(v.releaseAlarm){
-  advanceAlarm(v,dt);
-  return true;
- }
  if(v.presence>.15&&v.visibility>.15){
   const s=ctx.stimuli?.senseThreat(v,null,ctx.seaLevel);
-  if(s?.threat>.18){
+  if(ctx.habitatTravel&&s?.threat>.18)respondToCue(v,v.attention,ctx.time,.18);
+  if(!v.releaseAlarm&&s?.threat>.18){
    const dx=v.x-s.threatX,dz=v.z-s.threatZ;
    const angle=hypot(dx,dz)>.01?Math.atan2(dz,dx):v.yaw;
    v.escapeX=cos(angle);v.escapeZ=sin(angle);
    v.escapeTime=.55;
   }
  }
+ if(v.releaseAlarm){
+  advanceAlarm(v,dt);
+  return true;
+ }
+ if(v.stamina<1)exert(v,0,dt);
  return v.escapeTime>0;
 }
 
@@ -184,8 +186,8 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
     v.offsetX=(x-v.x)/recovery-(v.seekX??0);
     v.offsetZ=(z-v.z)/recovery-(v.seekZ??0);
    }
-   v.offsetX=(v.offsetX??0)*recovery+(escape?v.escapeX*dt*2:0);
-   v.offsetZ=(v.offsetZ??0)*recovery+(escape?v.escapeZ*dt*2:0);
+   v.offsetX=(v.offsetX??0)*recovery+(escape?v.escapeX*dt*2*power(v):0);
+   v.offsetZ=(v.offsetZ??0)*recovery+(escape?v.escapeZ*dt*2*power(v):0);
    v.seekX=(v.seekX??0)*recovery;
    v.seekZ=(v.seekZ??0)*recovery;
    v.x+=v.offsetX+v.seekX;v.z+=v.offsetZ+v.seekZ;
@@ -714,7 +716,7 @@ export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
   const dz=escape?v.escapeZ:(prey?prey.z:v.homeZ+az*u+iz*w)-v.z;
   const turn=Math.atan2(dz,dx)-v.yaw;
   v.yaw+=Math.atan2(sin(turn),cos(turn))*(1-Math.exp(-dt*5));
-  const speed=squid?(escape?1.3:prey?.75:.20+.07*cos(v.phase)):(escape||prey?3.6:1.8);
+  const speed=escape?power(v)*(squid?1.3:3.6):squid?(prey?.75:.20+.07*cos(v.phase)):(prey?3.6:1.8);
   const travel=min(hypot(dx,dz),dt*speed);
   v.state=escape?(squid?'jetting away':'evading'):prey?.speciesId==='brief-squid'?'pursuing squid':prey?'pursuing baitfish':squid?'fin swimming':'cruising';
   v.vx=cos(v.yaw)*travel/dt;v.vz=sin(v.yaw)*travel/dt;

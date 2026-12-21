@@ -1,0 +1,66 @@
+import {bodyLength} from './island-shore/animal-contact.js';
+import {aquaticSpecies} from './wildlife-metabolism.js';
+import {shorebirdForms} from './shorebird-form.js';
+import {crabForms} from './crab-form.js';
+import {profile} from './shelter-traits.js';
+import {sketchById} from './sketch-fauna/residents.js';
+import {bedById} from './coastal-bed-stocks.js';
+
+// Long-range movement uses the same habitat and anatomy as a short burst.
+// Distinguish habitual travel from what is possible at an air/water boundary.
+const flies=new Set(['dragonlet','kelp-fly','sand-gnat','bees']);
+const swash=new Set(['mole-crab','coquina-clam','mudbean','checker-curl','diamondback-terrapin','fiddler-crab','marsh-conehead']);
+const drifting=new Set(['moon-jelly','sea-nettle','portuguese-man-o-war']);
+const bottom=new Set(['southern-flounder','atlantic-stingray','blue-crab','speckled-crab','bay-scallop','milk-star','live-sea-star','live-sand-dollar']);
+const pace={
+ 'marsh-periwinkle':.002,'coquina-clam':.007,'mole-crab':.04,'bay-scallop':.025,
+ 'grass-shrimp':.1,'pink-thread':.016,'petal-mite':.033,'hobbleshell':.072,
+ 'milk-star':.044,'diamondback-terrapin':.09,'sand-field-cricket':.06,
+ 'marsh-conehead':.04,
+ mice:.35,spiders:.055,snakes:.22
+};
+export const idOf=a=>a.kind??a.speciesId;
+export function travelMode(a){
+ const id=idOf(a);
+ if(a.bedAnimal||bottom.has(id))return 'bottom';
+ if(flies.has(id)||shorebirdForms[id]&&!a.downy&&!a.natalSite&&!a.dependent||a.airborne)return 'air';
+ if(swash.has(id))return 'shore';
+ if(drifting.has(id))return 'drift';
+ if(aquaticSpecies.has(id)||id==='brief-squid')return 'swim';
+ return 'land';
+}
+
+export function travelSpeed(a,mode){
+ return pace[idOf(a)]??Math.max(.015,Math.min(1.1,bodyLength(a)*(mode==='swim'?1.45:.9)));
+}
+
+// Additional effectors with no joint rig. These describe motor patterns.
+// Flight and swimming can be available together, as can walking and diving.
+const effectors={
+ 'mole-crab':{dig:true},'coquina-clam':{dig:true,withdraw:true},
+ 'hermit-crab':{withdraw:true},'marsh-periwinkle':{withdraw:true},
+ 'bay-scallop':{valves:true,jet:true},'grass-shrimp':{tail:true,jet:true},
+ 'beach-hopper':{leap:true},'sand-field-cricket':{leap:true},
+ 'diamondback-terrapin':{amphibious:true},
+ 'moon-jelly':{bell:true},'sea-nettle':{bell:true}
+};
+export const flightless=a=>!!(a.downy||a.dependent||a.targetAge!=null&&
+ a.plumageAge<(a.natalSite?.plan?.flight??a.natalSite?.plan?.young)-.05);
+
+export function locomotion(a){
+ const id=idOf(a),form=effectors[id]??{},sketch=sketchById.get(id);
+ const bed=bedById.get(id),mode=travelMode(a);
+ const bird=!!(shorebirdForms[id]||a.bipedRig);
+ const length=bodyLength(a)*(a.sizeScale??1),stride=Math.sqrt(9.81*length);
+ const swim=!!(aquaticSpecies.has(id)||mode==='swim'||sketch?.swims||form.amphibious);
+ const foot=!swim||!!(form.amphibious||crabForms[id]||sketch?.amphibious);
+ const pace=sketch?.pace??profile(a)?.run;
+ // Dynamic similarity at a comparable stride, or the animal's measured
+ // travelling gait when available. All velocities are metres per second.
+ const run=foot?(bed?.speed?3.6*bed.speed:bird ? .85*stride :
+  pace?Math.min(2.6*pace,1.85*stride):Math.min(1.7,Math.max(2*travelSpeed(a,mode),stride))):0;
+ const flight=bird?Math.min(7.5,3.65*stride):flies.has(id)?Math.min(2,1.8*stride):0;
+ const water=swim?Math.min(3.8,pace&&!bird?2.4*pace:Math.max(.35,5.8*length)):0;
+ return {length,bird,passive:drifting.has(id),fixed:!!(a.sessile||bed?.sessile||/(?:^|-)(?:oyster|barnacle|sponge|coral|sea-whip)$/.test(id)),
+  run,water,flight,...form,...a.locomotion,...(flightless(a)?{flight:0}:null)};
+}

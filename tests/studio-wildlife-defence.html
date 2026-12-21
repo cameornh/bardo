@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shell Island · Escape paths</title>
+<style>
+ *{box-sizing:border-box}
+ body{max-width:900px;padding:0 20px;margin:4vh auto;color:#1c3440;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+ header,nav,label{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+ h1{font-size:23px;margin:0}p,small{color:#4b636f}p{margin:6px 0 18px}
+ .controls,.plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 28px}
+ input{width:100%;margin:2px 0;accent-color:#0a726c}
+ button,input,select{cursor:pointer}
+ select,button{background:white;color:inherit;border:1px solid #adc1c8;border-radius:4px;font:inherit;padding:4px 9px}
+ figure{margin:20px 0 4px}figcaption{font-weight:600;margin-bottom:6px}
+ svg{display:block;width:100%;background:#f6f9fa}
+ table{border-collapse:collapse;width:100%;margin:10px 0}
+ th,td{text-align:right;padding:7px 0;border-bottom:1px solid #dae3e8;font-weight:400}
+ th:first-child{text-align:left}
+ i{display:inline-block;width:18px;border-top:3px solid;margin:0 7px 4px 0}
+ @media(max-width:660px){.plots,.controls{grid-template-columns:1fr}body{font-size:13px;padding:0 12px}figure{margin:8px 0 0}td,th{padding:6px 1px}}
+</style>
+<header><h1>Escape paths</h1><nav><small>CPU · 60 steps/s</small><button id="reset">Reset</button></nav></header>
+<p>Compare the same animal on open sand, in water and behind a wall. Each run starts at rest with one close encounter on the left.</p>
+<form class="controls">
+ <label>Animal <select id="animal"></select></label>
+ <label>Encounter <select id="cue"><option>Release</option><option>Approaching predator</option><option>No threat</option></select></label>
+ <label>Starting stamina <output id="reserve"></output><input id="stamina" type="range" min="0" max="100" value="90"></label>
+ <label>Water depth <output id="surface"></output><input id="depth" type="range" min="0" max="40" value="18"></label>
+ <label>Wall length <output id="span"></output><input id="length" type="range" min="0" max="200" value="70"></label>
+ <label>Time since encounter <output id="clock"></output><input id="time" type="range" min="1" max="180" value="54"></label>
+</form>
+<div class="plots">
+ <figure><figcaption>Paths from above</figcaption><svg viewBox="0 0 400 232" id="paths" role="img" aria-label="Animal paths around a wall"></svg></figure>
+ <figure><figcaption>Distance from release point</figcaption><svg viewBox="0 0 400 232" id="distance" role="img" aria-label="Distance over three seconds"></svg></figure>
+</div>
+<table>
+ <thead><tr><th scope="col">Surface</th><th>Distance</th><th>Stamina</th><th>Alarm</th><th>Movement</th></tr></thead>
+ <tbody></tbody>
+</table>
+<small>The wall is 20 cm ahead and 40 cm tall. The water run has a flat bed. All runs use the beach movement rules with approximate adult dimensions. The test stops tracking at the end of escape, before routine activity resumes.</small>
+<script type="module">
+import {REGIONAL_FAUNA} from '../src/asset-studio/coastal-fauna.js';
+import {StimulusField} from '../src/asset-studio/coastal-ai.js';
+import {startEscape,stepEscape} from '../src/asset-studio/island-shore/release-response.js';
+import {respondToCue} from '../src/asset-studio/wildlife-defence.js';
+import {setBarriers} from '../src/asset-studio/wildlife-barriers.js';
+
+const get=id=>document.getElementById(id);
+const roster=['ghost-crab','blue-crab','diamondback-terrapin','pinfish','sanderling']
+ .map(id=>REGIONAL_FAUNA.find(r=>r.id===id));
+for(const r of roster)get('animal').add(new Option(r.commonName));
+const value=id=>get(id).valueAsNumber;
+const tick=1/60,percent=x=>Math.round(100*x)+'%',metres=x=>x.toFixed(2)+' m';
+const lines=[['Dry sand','#137569',''],['Water','#3168bb','6 4'],['Sand with wall','#b34b1d','2 3']];
+function run(water,width,at){
+ const land={height:()=>0};
+ if(width)setBarriers(land,{version:1,parts:[{x:.2,y:.2,z:0,hx:.008,hy:.2,hz:width/2,
+  axes:[1,0,0,0,1,0,0,0,1],g:{box:[.008,.2,width/2]}}]});
+ const r=roster[get('animal').selectedIndex],len=(r.scaleRangeCm[0]+r.scaleRangeCm[1])/200;
+ const a={speciesId:r.id,len,width:.36*len,height:.29*len,x:0,y:.15*len,z:0,yaw:0,
+  id:1,alive:true,stamina:value('stamina')/100};
+ const p={id:2,x:-.15,y:a.y,z:0,width:.1,vx:2,vz:0};
+ if(get('cue').selectedIndex===0)startEscape(a,0,p);
+ if(get('cue').selectedIndex===1){
+  const field=new StimulusField();
+  field.senseThreat(a,[p],water);
+  respondToCue(a,a.attention,field.time);
+ }
+ const points=[];
+ let summary;
+ for(let i=0;i<=180;i++){
+  if(i&&a.releaseAlarm)stepEscape(a,tick,{time:i*tick,seaLevel:water,land});
+  const d=Math.hypot(a.x,a.z);
+  points.push({x:a.x,z:a.z,d});
+  if(i===at)summary=[metres(d),percent(a.stamina),percent(a.releaseAlarm?.risk??0),a.releaseAlarm?a.state:'at rest'];
+ }
+ return {points,summary};
+}
+const label=(x,y,s)=>'<text font-size="12" fill="#456170" x="'+x+'" y="'+y+'">'+s+'</text>';
+function draw(){
+ const at=value('time'),depth=value('depth')/100,width=value('length')/100;
+ get('clock').value=(tick*at).toFixed(2)+' s';
+ get('surface').value=value('depth')+' cm';
+ get('span').value=value('length')+' cm';
+ get('reserve').value=value('stamina')+'%';
+ const runs=[run(0,0,at),run(depth,0,at),run(0,width,at)];
+ const scale=Math.max(.5,...runs.flatMap(r=>r.points.map(p=>p.d)));
+ const extent=Math.max(.55,...runs.flatMap(r=>r.points.slice(0,at+1).map(p=>p.d)));
+ const k=Math.min(308/extent,92/Math.max(.12,width/2,...runs.flatMap(r=>r.points.slice(0,at+1).map(p=>Math.abs(p.z)))));
+ let plan='<path d="M40 116H382 M40 15V205" stroke="#bed1d7"/>';
+ if(width)plan+='<path d="M'+(40+.2*k)+' '+(116-width*k/2)+'v'+width*k+'" stroke="#65737b" stroke-width="5"/>';
+ plan+=label(14,222,'Start')+label(311,222,metres(300/k))+'<path d="M340 207v5" stroke="#65737b"/>';
+ let chart=label(8,20,metres(scale))+label(36,222,'0 s')+label(360,222,'3 s')+
+  '<path d="M42 26V202H380 M42 114H380 M42 26H380 M'+(42+at*338/180)+' 26V202" stroke="#c1d1d8" fill="none"/>';
+ function path(pts,i,n){
+  const [x,y]=pts[n];
+  return '<polyline fill="none" stroke-width="2.5" stroke="'+lines[i][1]+'" stroke-dasharray="'+lines[i][2]+'" points="'+
+   pts.join(' ')+'"/><circle r="'+(5-i)+'" cx="'+x+'" cy="'+y+'" fill="'+lines[i][1]+'"/>';
+ }
+ document.querySelector('tbody').innerHTML=runs.map(({points,summary},i)=>{
+  plan+=path(points.slice(0,at+1).map(p=>[40+p.x*k,116+p.z*k]),i,at);
+  chart+=path(points.map((p,j)=>[42+j*338/180,202-176*p.d/scale]),i,at);
+  return '<tr><th scope="row"><i style="border-color:'+lines[i][1]+'"></i>'+lines[i][0]+'</th><td>'+summary.join('</td><td>')+'</td></tr>';
+ }).join('');
+ get('paths').innerHTML=plan;
+ get('distance').innerHTML=chart;
+}
+document.querySelector('form').oninput=draw;
+get('reset').onclick=()=>{document.querySelector('form').reset();draw()};
+draw();
+</script>
+</html>

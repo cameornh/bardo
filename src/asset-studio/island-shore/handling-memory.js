@@ -1,5 +1,6 @@
-import {attentionProfile,notice,perceivePlayer,vigilance} from '../animal-attention.js';
+import {senses,perceivePlayer,vigilance} from '../animal-attention.js';
 import {available,groups} from './animal-contact.js';
+import {exert,observeDanger,respondToCue} from '../wildlife-defence.js';
 import {startEscape} from './release-response.js';
 
 // Simulation seconds. A glance, a near miss and direct restraint are different
@@ -11,7 +12,12 @@ export function rememberHand(a,time,seconds=35,restrained=false){
   // Keep the last dangerous location after the handler moves out of sight.
   // An immediate commute back to the scrape would undo the entire flush.
   m.x=a.x;m.z=a.z;
-  m.watchUntil=time+a.releaseAlarm.duration+(a.releaseAlarm.fly?8:3)+Math.min(10,left*.2);
+  const r=a.releaseAlarm;
+  // Watch for several sensory memory spans. A longer trip from the
+  // disturbance allows more time to scan before returning.
+  const span=senses(a)?.retention??1;
+  const watch=span*(1.25+Math.min(2.4,.42*r.motor.flight));
+  m.watchUntil=time+r.duration+watch+Math.min(4*span,left*.2);
  }else if(previous?.watchUntil>time){
   // Seeing a nearby grab must not erase the bird's own release site.
   m.x=previous.x;m.z=previous.z;m.watchUntil=previous.watchUntil;
@@ -25,7 +31,7 @@ export function watchHandler(a,field,seaLevel){
  const m=a.handMemory,time=field?.time??0;
  const level=vigilance(a,time);
  if(!level||a.alive===false||a.state==='consumed'||a.state==='dried'){
-  delete a.handMemory;return;
+  a.handMemory=undefined;return;
  }
  if(!available(a)||a.releaseAlarm)return;
  // A nervous animal may dodge a second reach before the grip closes.
@@ -39,7 +45,7 @@ export function watchHandler(a,field,seaLevel){
  a.fear=Math.max(a.fear??0,Math.min(.19,.12*level));
  if(danger<.012){m.close=false;return;}
  if(danger<.045||m.close||time<m.retry)return;
- startEscape(a,a.yaw??0,field.player,Math.min(1,.56+.16*level));
+ startEscape(a,a.yaw??0,field.player,Math.min(1,.56+.16*level),'player',time);
  m.close=true;m.retry=time+4;
 }
 
@@ -48,7 +54,7 @@ export function watchHandler(a,field,seaLevel){
 function startle(a,point,radius,caught,time,land,level,aim=false){
  const dx=a.x-point.x,dy=a.y-point.y,dz=a.z-point.z;
  if(Math.abs(dx)>19||Math.abs(dz)>19)return false;
- const profile=attentionProfile(a.kind??a.speciesId);
+ const profile=senses(a);
  if(!profile)return false;
  const wary=vigilance(a,time);
  const range=Math.min(18,profile.range*(aim?.21:caught?.96:.45)*(1+.52*wary));
@@ -69,18 +75,17 @@ function startle(a,point,radius,caught,time,land,level,aim=false){
  // Freeze under intact cover. A geometry change will trigger the dash.
  if(a.refuge?.gap!=null){a.fear=1;return false;}
  if(!aim)rememberHand(a,time,(caught?10:5)+intensity*(caught?12:10));
- notice(a,'hand','hand',point.x,point.y,point.z,.7+intensity,time,1.5+2*intensity);
  if(intensity<.26&&!a.releaseAlarm){
+  observeDanger(a,'hand','hand',point,intensity,time);
   a.fear=Math.max(a.fear??0,.22+intensity*.6);
   return false;
  }
- const old=a.releaseAlarm;
- startEscape(a,a.yaw??0,point,Math.min(1,.42+.44*intensity+.12*wary));
- if(old&&old.left>a.releaseAlarm.left){
-  a.releaseAlarm.left=a.releaseAlarm.duration=old.left;
-  if(a.len==null)a.escapeTime=old.left;
+ const strength=.42+.44*intensity;
+ if(a.releaseAlarm){
+  respondToCue(a,observeDanger(a,'hand','hand',point,strength,time),time);
+  return true;
  }
- return true;
+ return !!startEscape(a,a.yaw??0,point,strength,'hand',time);
 }
 
 export function alertNeighbors(sim,point,radius,caught){
@@ -133,7 +138,8 @@ export function watchSculpts(shore,view){
   if(!body.isValid()||!body.isDynamic()||a.handMemory.until<=sim.time){waryBodies.delete(body);continue;}
   if(held(sim,body)||shore.escaping?.has(body))continue;
   const {x,y,z}=body.translation();
-  Object.assign(a,{x,y,z,releaseAlarm:null});
+  if(a.lastRest!=null&&a.stamina<1)exert(a,0,Math.max(0,sim.time-a.lastRest));
+  Object.assign(a,{x,y,z,releaseAlarm:null,lastRest:sim.time});
   watchHandler(a,field,shore.sea.seaLevel??0);
   if(a.releaseAlarm)(shore.escaping??=new Map()).set(body,a.releaseAlarm);
  }

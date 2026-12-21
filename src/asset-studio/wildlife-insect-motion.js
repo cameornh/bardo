@@ -1,5 +1,5 @@
 // Snapshot only the inputs to one cricket or katydid movement decision.
-const inputs=['x','y','z','bed','phase','rank','voice','yaw','alarm','travel','hop','gait','rest','adult','perch','homeX','homeZ'];
+const inputs=['x','y','z','bed','phase','rank','voice','yaw','alarm','travel','hop','gait','rest','adult','perch','homeX','homeZ','stamina'];
 const outputs=['phase','yaw','alarm','travel','hop','gait','rest','state'];
 export function insectInputs(a){
  const copy={};
@@ -10,10 +10,11 @@ export function sameMotion(a,inputsAtDispatch){
  for(const key of inputs)if(a[key]!==inputsAtDispatch[key])return false;
  return true;
 }
+export const startleDistance=(a,player)=>.84+.32*a.rank+.09*Math.min(6,player?.speed??0);
 export function forecastMotion(a,dt,seaLevel,player,marsh){
   const dx=player?a.x-player.x:0,dz=player?a.z-player.z:0;
   const distance=player&&Math.abs(a.y-player.y)<2.3?Math.hypot(dx,dz):Infinity;
-  const startle=.84+.32*a.rank+.09*Math.min(6,player?.speed??0);
+  const startle=startleDistance(a,player);
   a.alarm=Math.max(0,a.alarm-dt);
   if(distance<startle){
    a.alarm=3+5*a.rank;
@@ -27,7 +28,7 @@ export function forecastMotion(a,dt,seaLevel,player,marsh){
   if(marsh){
    // Retreat down the sheltered side of the same stem, above the flood line.
    const target=Math.max(seaLevel+.055,a.bed+(a.adult?a.perch*(a.alarm>0?.42:1):.065));
-   const delta=Math.max(-dt*.85,Math.min(dt*.13,target-a.y));
+   const delta=Math.max(-dt*.85*Math.sqrt(a.stamina??1),Math.min(dt*.13,target-a.y));
    a.y+=delta;
    a.travel=Math.abs(delta)>.00001?1:0;
    if(a.travel)a.gait=((a.gait??0)+delta*190)%(2*Math.PI);
@@ -40,7 +41,7 @@ export function forecastMotion(a,dt,seaLevel,player,marsh){
     const homeward=(a.x-a.homeX)**2+(a.z-a.homeZ)**2>.25;
     a.yaw=homeward?Math.atan2(a.homeZ-a.z,a.homeX-a.x):a.phase;
    }
-   const stride=a.hop>0?Math.min(dt,a.hop)*1.22:Math.min(dt,a.travel)*.084;
+   const stride=a.hop>0?Math.min(dt,a.hop)*1.22*Math.sqrt(a.stamina??1):Math.min(dt,a.travel)*.084;
    a.travel=Math.max(0,a.travel-dt);
    a.hop=Math.max(0,a.hop-dt);
    if(stride){

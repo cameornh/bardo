@@ -1,7 +1,7 @@
 import {withinStrike} from './shelter-traits.js';
 import {drawBeachMouse} from './beach-mouse.js';
 import {watchHandler} from './island-shore/handling-memory.js';
-import {advanceAlarm} from './island-shore/release-response.js';
+import {advanceAlarm,exert,power,observeDanger,respondToCue} from './wildlife-defence.js';
 import {localStock} from './coastal-food.js';
 import {coachwhipReady,duneActivity,duneExposure,duneMeal,mouseCricketReady,mouseHunt,spiderReady,flowerHeights as heights,huntingHeight} from './coastal-dunes.js';
 import {plantWindow,growthOnDay} from './coastal-phenology.js';
@@ -122,6 +122,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
    advanceAlarm(a,dt);
    if(bioHours>=a.vacantUntil)continue;
   }
+  else if(a.stamina<1)exert(a,0,dt);
   const active=bee?sun&&temp>12&&ctx.windSpeed<12:mouse?activity.mice>0:snake?activity.snakes>0:true;
   a.present=active&&bioHours>=a.vacantUntil&&a.rank<localStock(eco,'dune.'+a.kind,key)*1.5&&a.bed>seaLevel;
  }
@@ -145,14 +146,22 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   const bee=a.kind==='bees',mouse=a.kind==='mice',snake=a.kind==='snakes';
   const player=stimuli?.player;
   let threat=player&&Math.hypot(player.x-a.x,player.y-a.y,player.z-a.z)<(mouse||snake?3:.55)?player:null;
-  if(a.escapeTime>0){
-   a.escapeTime=Math.max(0,a.escapeTime-dt);
-   threat={x:a.x-a.escapeX,z:a.z-a.escapeZ};
-  }
   if(mouse&&!threat&&activity.overlap)for(const b of sites){
    if(!b.present||b.kind!=='snakes')continue;
    const d=Math.hypot(a.x-b.x,a.z-b.z);
    if(d<1.2&&canSpot(a,b,d,land,seaLevel,exposure)){threat=b;break;}
+  }
+  if(ctx.habitatTravel&&threat&&dt>0&&!a.hidden){
+   const distance=Math.hypot(a.x-threat.x,a.z-threat.z);
+   const reach=threat===player?(mouse||snake?3:.55):1.2;
+   const kind=threat===player?'player':'predator';
+   const seen=observeDanger(a,kind,threat.id,threat,1-distance/reach,ctx.time);
+   respondToCue(a,seen,ctx.time,.35);
+  }
+  if(a.releaseAlarm)threat={x:a.x-a.escapeX,z:a.z-a.escapeZ};
+  else if(a.escapeTime>0){
+   a.escapeTime=Math.max(0,a.escapeTime-dt);
+   threat={x:a.x-a.escapeX,z:a.z-a.escapeZ};
   }
   if(mouse&&a.burrow&&dt>0){
    if(threat)a.retreat=4;
@@ -209,7 +218,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   const theta=a.rank*19+2.4*a.visits;
   const dx=returning?a.burrow.x-a.x:flee?a.x-threat.x:target?target.x-a.x:a.homeX-a.x+(bee?0:Math.cos(theta)*reach);
   const dz=returning?a.burrow.z-a.z:flee?a.z-threat.z:target?target.z-a.z:a.homeZ-a.z+(bee?0:Math.sin(theta)*reach);
-  const dist=Math.hypot(dx,dz),speed=profiles[a.kind][3]*(flee||target?3:1);
+  const dist=Math.hypot(dx,dz),speed=profiles[a.kind][3]*(flee?3*power(a):target?3:1);
   if(dt>0&&!flee&&withinStrike(a,target,ctx,dist<(snake?.12:.022))){
    a.state='resting';
    if(target||bee||mouse){

@@ -83,10 +83,7 @@ export function defendNest(a,dt,ctx){
  a.state='nest-defense';a.stateLabel=r.guild==='ghostCrabs'?'driving a crab from the brood':'driving a gull from the eggs';
  stepBipedIK(a,dt,ctx.land,a.vx,a.vz,a.speed,true,false,ctx.time);
  if(distance2(a,r)<.54**2&&Math.abs(a.y-r.y)<.62){
-  if(r.guild==='ghostCrabs'){
-   // Let its burrow controller choose a retreat or a defensive display.
-   r.threatX=a.x;r.threatZ=a.z;r.fear=1;r.alertStage=2;
-  }else startEscape(r,angle,a,.42);
+  startEscape(r,angle,a,1,'interception',ctx.time,a.id);
   if(ctx.ecology?.energyFlow){
    const flow=ctx.ecology.energyFlow;
    flow.nestRepulses=(flow.nestRepulses??0)+1;
