@@ -3,18 +3,13 @@
 import {ALONG_DIR_X as ax,ALONG_DIR_Z as az,INLAND_DIR_X as nx,INLAND_DIR_Z as nz} from '../coastal-climate.js';
 import {FAUNA_SECTOR_M as span,trackHabitat} from '../coastal-food.js';
 import {REED_TILE as size} from '../wetland.js';
-import {randomSequence} from '../family.js';
-import {coralSite} from './crown-coral.js';
+import {coralRandom,coralSite} from './crown-coral.js';
 import {mouths} from './crown-growth.js';
+
+export {coralRandom};
 
 const reefs=new WeakMap();
 const sector=(x,z)=>'gulf:'+Math.floor((x*ax+z*az)/span);
-
-export function coralRandom(land,tx,tz,lamp){
- let n=(Math.imul(tx,1597334677)^Math.imul(tz,3812015801)^land.seed^(lamp?0x2741de:0xc09a1))>>>0;
- n=Math.imul(n^(n>>>16),2246822519);
- return randomSequence((n^(n>>>13))>>>0);
-}
 
 export function bindReef(eco,terrain){
  if(!eco?.sketchWildlife||!terrain?.shoreDistance)return;

@@ -107,9 +107,22 @@ The neighborhood extends 1.6 m in each direction from a finite bath, existing ch
 
 [Salmon crown coral](../../src/asset-studio/island-shore/crown-growth.js) grows a continuous resinous skeleton. Each bend and fork carries the load from its downstream fan. A small grip near a tip breaks off a short piece. Grab lower or use a wider grip to take a larger fork. The break lies at a sampled cross-section, spaced about 4.5 cm or closer along the straight span. The broken material retains its mass and temperature history. On contact the tentacles fold in and the polyp heads remain visible. Each tip [loses its tissue](SHORELINE.md#particle-heating-and-bond-loss) when the pull of drying exceeds the remaining strength of the attachment.
 
-Select **Coral lamp** or **Coral lamp on inlet bank** in the transect menu. The starter arrangement uses seven short cuttings from the same growth law. A single [reed cord](../../src/asset-studio/island-shore/reed-binding.js) makes two turns with a tucked loop and two free tails. The [CPU solver](../../src/asset-studio/island-shore/stock-contact.js) steps active cord at 240 Hz and increases to 360 Hz during handling. It checks swept segment crossings, finite grip force, tension, friction and contact with the ground and loose wood. Only adjacent nodes have length constraints. The knot has no attachment to its contents.
+Select **Coral lamp** or **Coral lamp on inlet bank** in the transect menu. The starter arrangement uses seven loose cuttings from the same growth law. On the regional coast the nominal size is 1.04 m, up from 0.298 m. Each piece has enough straight stock for the two turns below its first fork. The visible stem radius accounts for the overlap of neighbouring Gaussians. A single [reed cord](../../src/asset-studio/island-shore/reed-binding.js) makes two turns with a tucked loop and two free tails. The [CPU solver](../../src/asset-studio/island-shore/stock-contact.js) steps active cord at 240 Hz and increases to 360 Hz during handling. It checks swept segment crossings, finite grip force, tension, friction and contact with the ground and loose wood. Only adjacent nodes have length constraints. The knot has no attachment to its contents.
 
-The cut ends rest on the wind-deposited surface. Each has a flat contact footprint. The two turns compress the shanks and friction resists sliding. In seed 2187 the open beach and inlet bundles each kept seven cuttings upright through three nearby sand excavations, including a tile reload in the numerical test. Removing the supporting sand itself can still topple the bundle.
+Lamps start cold. Each eligible stretch of upper beach or inlet bank has a tenth of the previous chance of holding a bundle. Nearby sites compete using their seeded draw, leaving at least 80 m between stands. A census of the same 4.608 km square centred on the origin in seed 2187 went from 66 bundles to five, three on the open beach and two at inlets. The five stand about 1.01–1.24 m tall. The offshore colony survey keeps its original distribution.
+
+![Large unlit bundle on the upper beach](coral-lamp-large.jpg)
+
+Each cut end rests on its own flat footprint on the wind-deposited bed. The two turns compress the shanks and friction resists sliding. In seed 2187 the open beach and inlet bundles each kept seven cuttings upright through three nearby sand excavations, including a tile reload in the numerical test. Removing the supporting sand itself can still topple the bundle.
+
+The cuttings slow the flow of loose sand in the same transport calculation as plants. The open-beach test measures about 4.7 cm of buildup at the thickest point and a matching volume lost nearby. When a cutting clears its footprint the old deposit remains and responds to subsequent wind. The grains clinging to the cut end are a surface effect in local coordinates. Waterlogged banks supply little windblown sand.
+
+![Sand coating and relief at the cut ends](coral-lamp-sand.jpg)
+![Larger bundle on the inlet bank](coral-lamp-inlet.jpg)
+
+### Shorter reference winding
+
+The following captures and two-log handling measurements use the earlier, smaller bundles. On the larger beach stand in seed 2187 the reed strand is 4.44 m long. The [large-stand checks](../../tests/studio-crown-coral.test.js) measure cord clearance, independent extraction of a cutting, sand transport, footing after digging and the burn response. The two-log lift still needs a full-length comparison.
 
 ![Inlet bank after three nearby excavations](coral-lamp-bank.webp)
 

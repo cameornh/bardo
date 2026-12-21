@@ -35,12 +35,21 @@ export function slippedHitch(base,angle,R,r){
  return curve.getSpacedPoints(Math.ceil(curve.getLength()/(2.17*r)));
 }
 
-export function windCord(base,angle,rad,waist,begin,segment,item,rows){
- const radius=rad*.325;
- // The two turns flank a waist ten strand radii above the tail datum.
- const start=base.clone();start.y+=waist-10*radius;
+// The loose path spans 15.1 radii vertically, plus a radius each side
+// and room for the bends.
+const gauge=.325,span=18;
+export function hitchClearance(rad){
+ return rad*span*gauge;
+}
+
+export function windCord(base,angle,rad,waist,begin,segment,item,rows,clearance=Infinity){
+ const radius=rad*gauge;
+ const start=base.clone();
+ start.y+=Math.max(0,Math.min(waist-10*radius,clearance-base.y-span*radius));
  const points=slippedHitch(start,angle,3*rad+radius,radius);
- const g=begin(base.x,base.z,.3,0,false);g.baseH=base.y;
+ // Include both free tails in the broad phase, at any winding scale.
+ const reach=points.reduce((r,p)=>Math.max(r,p.distanceTo(base)+radius),0);
+ const g=begin(base.x,base.z,Math.max(.3,reach),0,false);g.baseH=base.y;
  g.cord={points:points.map(p=>p.toArray()),radius,strain:.082};
  g.sections=[];
  for(let i=1;i<points.length;i++){

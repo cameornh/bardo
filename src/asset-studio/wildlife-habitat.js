@@ -11,7 +11,7 @@ import {ShoreBreak} from './shore-break.js';
 import {ShoreDeposits} from './shore-deposits.js';
 import {WindSand} from './wind-sand.js';
 import {SandTerrain} from './sand-terrain.js';
-import {unpackPerchSurface,CoastalPropsView} from './coastal-props.js';
+import {unpackPerchSurface,CoastalPropsView,standingStock} from './coastal-props.js';
 
 const pick=(o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]]));
 
@@ -111,7 +111,7 @@ export class WildlifeHabitat {
    if(sand.shoreBed||sandTerrain.shoreBed)sandTerrain.shoreBed=sand.shoreBed;
    const base=sandTerrain.base??=Object.create(WindSand.prototype);
    Object.assign(base,{bed:sand.bed,version:sand.driftVersion,depositedBed:sand.depositedBed,landscape:land});
-   if(this.formation)prepareAeolianBed(base,land,{formation:this.formation});
+   if(this.formation)prepareAeolianBed(base,land,{formation:this.formation,stock:standingStock});
    else base.aeolian=null;
    base.aeolian?.restore(input.windBed,input.impacts);
   }

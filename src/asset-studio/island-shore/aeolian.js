@@ -91,6 +91,16 @@ export class AeolianBed{
    if(lost)this.history.shelter(site,1-lost/count);
   }
  }
+ // Once the base has cleared its old footprint, stop intercepting
+ // incoming grains there. The previous lee deposit erodes on wind time.
+ checkFootprint(st){
+  const {g}=st,r=g.footprint.r;
+  if(st.vacated)return;
+  if(!g.spent&&Math.hypot(st.dx,st.dz)<2*r&&Math.abs(st.dy)<layerDepth&&
+     Math.cos(st.pitch)*Math.cos(st.roll)>.5)return;
+  this.history.shelter(g,0);
+  st.vacated=true;
+ }
  roots(i,j){
   const key=gridKey(i,j);
   if(this.sources.has(key))return this.sources.get(key);
@@ -102,6 +112,15 @@ export class AeolianBed{
    const width=Math.min(.68,.105+scale*spec.minClearance*.32);
    const obstruction=clamp((r.vitality??1)*height/(.6+height)*(1-(spec.conform??0)*.7));
    roots.push({x:r.x,z:r.z,width,obstruction});
+  }
+  // Integrate projected area in the mobile layer against the same
+  // asymmetric Gaussian as plant wakes. Broaden narrow obstructions
+  // to half a cell and dilute their drag to preserve the integral.
+  if(this.stock)for(const {x,z,footprint} of this.stock(this.habitat,i,j,this.crowns)){
+   const diameter=2*footprint.r,width=Math.max(STEP*.5,diameter);
+   const area=diameter*Math.min(footprint.height,layerDepth);
+   const kernel=Math.PI*width*width*(1+1/Math.sqrt(.23))/(2*.62);
+   roots.push({x,z,width,obstruction:area/kernel});
   }
   if(this.sources.size>=180)this.sources.delete(this.sources.keys().next().value);
   this.sources.set(key,roots);return roots;
@@ -265,7 +284,7 @@ export class AeolianBed{
  }
 }
 
-export function prepareAeolianBed(sand,land,{formation,assets,placed=[]}){
+export function prepareAeolianBed(sand,land,{formation,assets,placed=[],stock}){
  if(sand?.landscape!==land||!land?.sandMaterial||sand.aeolian?.land===land)return;
  // Cache eviction must never substitute today's plants for those that
  // shaped the original dunes. Only the inputs used by Wetland.crowns
@@ -278,7 +297,9 @@ export function prepareAeolianBed(sand,land,{formation,assets,placed=[]}){
  };
  const crowns=(i,j,habitat)=>plantedCrowns(habitat,i,j,formation.assets,formation.placed);
  const bed=new AeolianBed(land,formation.climate,formation.threshold,crowns);
- bed.formation=formation;bed.habitat.barrierRunup=formation.runup;
+ bed.formation=formation;bed.stock=stock;
+ bed.habitat.barrierRunup=formation.runup;
+ if(stock)bed.habitat.depositionHabitat=bed.habitat;
  bed.habitat.regionalPalms=formation.regionalPalms;
  // In older formations one flag controlled both recruitment and appearance.
  bed.habitat.varyPlantTraits=formation.varyPlantTraits??formation.regionalPalms;

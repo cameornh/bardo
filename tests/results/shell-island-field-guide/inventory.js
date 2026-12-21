@@ -575,7 +575,7 @@ const inventory=[
   "id": "crown-coral",
   "name": "Salmon crown coral",
   "latin": "Imagined species",
-  "note": "A wide trunk fans into flattened forks. Pale polyps catch zooplankton and fold their tentacles inward when touched. Drying can pull a polyp free from its tip while neighbouring polyps stay attached. Dry branches burn slowly with a blue flame. Look for short bundles tied with a slipped reed hitch on the upper beach and along tidal inlet banks. A cut can divide a branch between forks. The tip carries its polyps with it. The cord on a stranded bundle can separate between twists."
+  "note": "A wide trunk fans into flattened forks. Pale polyps catch zooplankton and fold their tentacles inward when touched. Drying can pull a polyp free from its tip while neighbouring polyps stay attached. Dry branches burn slowly with a blue flame. Rare waist-high bundles of seven cuttings stand on the upper beach and along tidal inlet banks. A slipped reed hitch holds them together. Windblown sand gathers around the cut ends. A cut can divide a branch between forks. The tip carries its polyps with it. The cord on a stranded bundle can separate between twists."
  },
  {
   "status": "Beach",

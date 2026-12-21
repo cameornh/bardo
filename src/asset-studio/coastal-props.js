@@ -4,9 +4,9 @@ import {coralRandom,noteColony} from './island-shore/reef-feeding.js';
 import {wear,splitStock} from './island-shore/stock-heat.js';
 import {solveStock,drawCord,refineCord} from './island-shore/stock-contact.js';
 import {pigmentBed} from './individual-traits.js';
-import {TimberJoins,timberSurfaceGLSL} from './island-shore/timber-surface.js';
+import {TimberJoins,timberSurfaceGLSL,propRadiusSquared} from './island-shore/timber-surface.js';
 import {charFibres} from './island-shore/fibre-heat.js';
-import {coralSite,growCrown,withdrawn} from './island-shore/crown-coral.js';
+import {coralSite,growCrown,originalBed,withdrawn} from './island-shore/crown-coral.js';
 import {spongeFrame,spongeGLSL} from './sponge-surface.js';
 import {trackRoof} from './shelter-geometry.js';
 import {hollowSponges} from './refuge-interiors.js';
@@ -254,6 +254,14 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
  return buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWildlife,false);
 }
 
+// Only regenerate the sparse candidate tiles for the wind survey. Use
+// the same obstruction and occupancy tests as the physical world.
+export function standingStock(land,i,j,crowns){
+ if(land.coastVersion!==1)return [];
+ if(!coralSite(land,i*REED_TILE,j*REED_TILE,REED_TILE,coralRandom(land,i,j,true),true))return [];
+ return coastalPropsForTile(land,i,j,crowns,true,true,true).groups.filter(g=>g.footprint);
+}
+
 export function naturalShelf(land,i,j){
  if(!shelfRandom(land,i,j)||Math.abs(land.shoreDistance((i+.5)*REED_TILE,(j+.5)*REED_TILE)-2)>26)return;
  return buildProps(land,i,j,null,true,true,false,true);
@@ -264,7 +272,7 @@ export function shelfRandom(land,tx,tz){
  return rng()<.17?rng:null;
 }
 
-function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWildlife,shelfOnly,cuts){
+function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWildlife,shelfOnly,cuts,windBed){
  if (!land) return {ellipsoids: [], items: [], groups: []};
  land=land.depositionHabitat??land;
  const sea = land.climate?.seaLevelOffset ?? 0;
@@ -1467,34 +1475,47 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
    const site=coralSite(land,x0,z0,REED_TILE,random,lamp,groups);
    if(!site)continue;
    tileBudget=ellipsoids.length+1200;
-   growCrown(site,random,beginGroup,push3DSegment,pushItem,ellipsoids);
+   // Survey the initial bed once, including the loose layer. A later
+   // edit or gust cannot reset an assembly's point of support.
+   const first=groups.length;
+   const floor=lamp&&land.coastVersion===1?originalBed(land):null;
+   const bed=floor&&{height:(x,z)=>floor.height(x,z)+(windBed?.sample(x,z,1,1,true)??0)};
+   if(bed)site.y=bed.height(site.x,site.z);
+   growCrown(site,random,beginGroup,push3DSegment,pushItem,ellipsoids,bed);
+   if(bed){
+    for(let i=first;i<groups.length;i++)coatGroup(bed,groups[i],ellipsoids);
+   }
    activeGroup=null;
   }
  }
  return tile;
 }
 
-function finishProps(land,sea,liveShore,ellipsoids,groups,items){
+function coatGroup(land,group,ellipsoids){
  // Record the bed plane in each resting object's own axes. Picking a log up
  // carries its dusty underside with it. No terrain lookup is needed per frame.
+ const slopeX=(land.height(group.x+.2,group.z)-group.baseH)/.2;
+ const slopeZ=(land.height(group.x,group.z+.2)-group.baseH)/.2;
+ group.slopeX=slopeX;
+ group.slopeZ=slopeZ;
+ for(const index of group.indices){
+  const e=ellipsoids[index];
+  if(e.benthic||e.wallOnly)continue;
+  const bed=land.height(e.cx,e.cz);
+  const gap=Math.max(-1,Math.min(1,e.cy-bed));
+  // Negative w identifies sediment deposits. Positive w belongs to living benthos.
+  e.deposit=[e.ay-slopeX*e.ax-slopeZ*e.az,e.by-slopeX*e.bx-slopeZ*e.bz,
+   e.ny-slopeX*e.nx-slopeZ*e.nz,-2-gap];
+ }
+}
+
+function finishProps(land,sea,liveShore,ellipsoids,groups,items){
  for(const group of groups){
   const item=items[group.itemIndices[0]];
   if(!item)continue;
   const loosePlant=item.source&&item.source!=='strandline'&&item.source!=='storm line';
   if(group.baseH>=sea+.025&&!group.seafloor&&!loosePlant&&!['driftwood','pine-cone','coquina-rock'].includes(item.materialId))continue;
-  const slopeX=(land.height(group.x+.2,group.z)-group.baseH)/.2;
-  const slopeZ=(land.height(group.x,group.z+.2)-group.baseH)/.2;
-  group.slopeX=slopeX;
-  group.slopeZ=slopeZ;
-  for(const index of group.indices){
-   const e=ellipsoids[index];
-   if(e.benthic||e.wallOnly)continue;
-   const bed=land.height(e.cx,e.cz);
-   const gap=Math.max(-1,Math.min(1,e.cy-bed));
-   // Negative w identifies sediment deposits. Positive w belongs to living benthos.
-   e.deposit=[e.ay-slopeX*e.ax-slopeZ*e.az,e.by-slopeX*e.bx-slopeZ*e.bz,
-    e.ny-slopeX*e.nx-slopeZ*e.nz,-2-gap];
-  }
+  coatGroup(land,group,ellipsoids);
  }
  // Ungrouped ledges, pen shells and sand dollars also touch the bed.
  for(const e of ellipsoids){
@@ -1670,7 +1691,7 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
   // each pixel ray in its unit covariance space.
   bool useRay=z<nearDepth+8.*depthExtent;
   #ifdef SHELL_SURFACES
-   vTimber=propEco.y>=2.&&propEco.x==0.?int(propEco.y)-2:-1;
+   vTimber=propEco.y>=2.&&propEco.x>=0.&&propEco.x<.5?int(propEco.y)-2:-1;
    useRay=useRay||vFinish>4.5||vTimber>=0;
   #endif
   if(useRay){
@@ -1857,7 +1878,9 @@ function uploadPropRows(mesh, rows) {
   const white=film?.white??0;
   const char=e.char??0,albedo=char?1-.058*char:1;
   colAttr.setXYZW(idx, (e.r*albedo+fade*(.64-e.r))*(1-white)+.92*white, (e.g*albedo+fade*(.53-e.g))*(1-white)+.895*white, (e.b*albedo+fade*(.24-e.b))*(1-white)+.81*white, e.sponge?-9-e.sponge:e.dollar?-e.dollar:e.coquina?-7-e.coquina:e.jellyRing?3.75:e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
-  ecoAttr.setXY(idx, e.ecoKind ?? 0,e.scratch!=null?-2-e.scratch:e.shoreStone?-1:e.holdfastHeight??0);
+  // The first channel below .5 is unused on dry stock. The second
+  // belongs to joins, mineral facets, and holdfast heights.
+  ecoAttr.setXY(idx,e.anchor?.footprint?.r??e.ecoKind??0,e.scratch!=null?-2-e.scratch:e.shoreStone?-1:e.holdfastHeight??0);
  }
  if (rows.length > 0) {
   for(const name of movingAttributes)g.attributes[name].clearUpdateRanges();
@@ -1881,7 +1904,7 @@ function perchTop(e){
 }
 // Vertical intersection with the opaque Gaussian envelope. Projecting the three
 // axes onto xz gives the footprint and the slope of its central plane.
-export const propRadiusSquared=1.71;
+export {propRadiusSquared};
 export function perchSurface(e){
  const part=e.movingPart, pose=part?.load.pose, rolling=!!(pose?.travel||pose?.rotation);
  const v=rolling?part.rotated:null, pivot=rolling?part.load.parts[0].source:e;
@@ -2322,15 +2345,25 @@ export class CoastalPropsView {
  coralView(land,origin,lamp,bank=false){
   const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
   const bed=land.depositionHabitat??land;
-  for(let ring=0;ring<=15;ring++)for(let dx=-ring;dx<=ring;dx++)for(let dz=-ring;dz<=ring;dz++){
-   if(Math.max(Math.abs(dx),Math.abs(dz))!==ring)continue;
+  // Search only the perimeter of each ring. Rare finds can be several
+  // inlets away. Only materialize actual candidates in the scene.
+  const limit=lamp&&bed.coastVersion===1?256:15;
+  for(let ring=0;ring<=limit;ring++)for(let dx=-ring;dx<=ring;dx++)
+   for(let dz=-ring;dz<=ring;dz+=Math.abs(dx)===ring?1:2*ring){
    const i=tx+dx,j=tz+dz;
    const site=coralSite(bed,i*REED_TILE,j*REED_TILE,REED_TILE,coralRandom(bed,i,j,lamp),lamp);
-   if(!site||bank&&!site.bank)continue;
+   if(!site||lamp&&bank!==site.bank)continue;
    const tile=this._loadTile(i+','+j,land,this.view?.activePhysics?.sandTerrain);
-   const g=tile.groups.find(g=>g.coral?.lamp===lamp&&(lamp||g.coral.attached)&&(!bank||g.coral.colony.bank));
+   const g=tile.groups.find(g=>g.coral?.lamp===lamp&&(lamp?g.coral.colony.bank===bank:g.coral.attached));
    if(!g)continue;
-   const {x,y,z,h,viewAngle:a}=g.coral.colony;
+   const {x,y,z,viewAngle:a}=g.coral.colony;
+   // Frame the actual fans. The longest cutting can extend well above
+   // the nominal stock size when the first fork sits low on its parent.
+   let h=g.coral.colony.h;
+   if(g.footprint)for(const id of g.coral.colony.arms)for(const k of tile.groups[id].indices){
+    const e=tile.ellipsoids[k];
+    h=Math.max(h,e.cy-y+Math.sqrt(propRadiusSquared)*Math.hypot(e.ay,e.by,e.ny));
+   }
    const cx=x+(g.manual?.dx??0),cy=y+(g.manual?.dy??0)+.5*h,cz=z+(g.manual?.dz??0);
    const range=h*(lamp?2.14:1.84);
    return {target:[cx,cy-(lamp?.067:0)*h,cz],position:[cx+range*Math.cos(a),cy+(lamp?.5:.24)*h,cz+range*Math.sin(a)]};
@@ -2685,7 +2718,8 @@ export class CoastalPropsView {
   let tile = this.tiles.get(key);
   if (!tile) {
    const [x,z]=key.split(',').map(Number);
-   tile=buildProps(land,x,z,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore,this.view?.sketchWildlife,false,this.cuts.get(key));
+   tile=buildProps(land,x,z,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore,this.view?.sketchWildlife,false,this.cuts.get(key),
+    sandTerrain?.base?.aeolian??this.view?.sand?.aeolian);
    for(const cut of this.cuts.get(key)??[]){
     if(cut.sectionLog!=null)sectionLog(tile,tile.groups[cut.sectionLog]);
     else if(cut.fringe)appendFrond(tile,cut.fringe);
@@ -2920,6 +2954,7 @@ export class CoastalPropsView {
   let anyMoved = solveStock(this,dt,land,sandTerrain);
   const eStep = 0.24;
   for (const st of this.dynamicGroups.values()) {
+   if(st.g.footprint)sandTerrain?.base?.aeolian?.checkFootprint?.(st);
    if(!st.held&&st.g.coral?.retract>0){
     st.g.coral.retract-=dt;
     if(st.g.coral.retract<=0)this.signature=undefined;

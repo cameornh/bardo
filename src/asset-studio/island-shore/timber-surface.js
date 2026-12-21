@@ -4,7 +4,15 @@ import {DataTexture,FloatType,Matrix3,RGBAFormat,Vector3} from 'three';
 // point q is the squared radius in that primitive's covariance frame. The
 // squared falloff has zero derivative at the edge, including at a fork with
 // three or more contributors. An isolated stroke retains q = 1.71.
+export const propRadiusSquared=1.71;
 const support=3.12;
+export {support as timberSupportSquared};
+// At the joint between two uniformly spaced sections each has axial
+// coordinate 1/overlap. Invert their summed squared falloffs to put
+// the visible isosurface at the measured radius of the shaft.
+export function joinedRadiusScale(overlap){
+ return 1/Math.sqrt(support-(support-propRadiusSquared)/Math.SQRT2-1/(overlap*overlap));
+}
 const width=256;
 function atlas(height){
  const tex=new DataTexture(new Float32Array(width*height*4),width,height,RGBAFormat,FloatType);

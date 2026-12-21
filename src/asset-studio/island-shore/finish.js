@@ -105,7 +105,7 @@ export function attachStoneFinish(mat,uniforms){
  Object.assign(mat.uniforms,uniforms);
  const varyings='varying float vStone;flat varying float vBlock;\n';
  mat.vertexShader=varyings+replace(mat.vertexShader,'vFade=fade;',`
-  vStone=propEco.y;
+  vStone=benthicStroke.w<-.5&&propEco.x>0.&&propEco.x<.5?propEco.x:min(propEco.y,0.);
   vBlock=propEco.y<-.5&&propEco.x<=-3.?-3.-propEco.x:-1.;
  `);
  // Plane clipping and contact marks need the local eye and ray even when
@@ -234,6 +234,22 @@ export function attachStoneFinish(mat,uniforms){
      }
      float fleck=coastalMark(local.xy*31.+local.z*8.);
      painted=mix(painted,vec3(.84,.78,.68)+mark*.18,scratch*clamp(.82+fleck*.66,.28,1.));
+    }
+ `);
+ // On a sediment-coated bearing surface, a positive spare channel
+ // carries the contact radius. Packed grains and isolated flecks fade
+ // into the usual airborne dust above the foot. Texture coordinates are
+ // local to the section so the grains travel with a lifted surface.
+ source=replace(source,'dust=rootDustAmount*',`
+    if(vFinish==0.&&vStone>0.&&vStone<.5&&gap<3.*vStone){
+     vec3 local=closeView?closest+toEye*surfaceDepth:vec3(uvG,surfaceDepth);
+     vec2 uv=vec2((local.y+.64*local.z)*vStone,gap);
+     vec4 grit=texture2D(shoreMinerals,uv*.69);
+     float coarse=texture2D(shoreMinerals,uv*.13).r-.5;
+     float height=gap/vStone+1.2*coarse+.34*mark;
+     float packedSand=1.-smoothstep(.10,1.20,height);
+     float scattered=(1.-smoothstep(.46,2.5,height))*smoothstep(.53,.74,grit.a+.12*mark);
+     dust=max(dust,shoreAmount*clamp(packedSand*(.98+1.35*(grit.a-.5))+scattered,0.,1.));
     }
  `);
  mat.fragmentShader=varyings+`

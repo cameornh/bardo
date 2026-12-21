@@ -1,18 +1,22 @@
 // Imagined gorgonian. One rooted colony with independently breakable fans.
 // The same curved branches, without living tissue, form stranded bundles.
+import {randomSequence} from '../family.js';
 import {crownCoral} from '../coastal-bed-stocks.js';
 import {Vector3} from 'three';
 import {crownGrowth,cutting} from './crown-growth.js';
 import {ALONG_DIR_X as ax,ALONG_DIR_Z as az} from '../coastal-climate.js';
 import {barrierCell,inletOffset} from '../barrier-geology.js';
 import {WindSand} from '../wind-sand.js';
-import {windCord} from './reed-binding.js';
+import {hitchClearance,windCord} from './reed-binding.js';
+import {joinedRadiusScale,propRadiusSquared} from './timber-surface.js';
 
 const tau=2*Math.PI;
+const sectionOverlap=2.03,radialScale=joinedRadiusScale(sectionOverlap);
+const shankFraction=.056,standHeight=1.04;
 // Survey the undisturbed wind deposits, including in unloaded tiles.
 // Later digging must move the loose stock without rerolling its origin.
 const deposits=new WeakMap();
-function originalBed(land){
+export function originalBed(land){
  if(!land.sandMaterial)return land;
  let bed=deposits.get(land);
  if(!bed){
@@ -28,8 +32,35 @@ function channel(land,x,z,d){
  return along-barrierCell(along,land.coastProfile[3]).inlet-inletOffset(d);
 }
 
+export function coralRandom(land,tx,tz,lamp){
+ let n=(Math.imul(tx,1597334677)^Math.imul(tz,3812015801)^land.seed^(lamp?0x2741de:0xc09a1))>>>0;
+ n=Math.imul(n^(n>>>16),2246822519);
+ return randomSequence((n^(n>>>13))>>>0);
+}
+
 export function coralSite(land,x0,z0,width,random,lamp,groups){
- const draw=random();
+ const rank=random();
+ const site=candidate(land,x0,z0,width,random,lamp,groups,rank);
+ if(!site||!lamp||land.coastVersion!==1)return site;
+ // Thin clusters by local priority. Compare eligible terrain, independent
+ // of load order and later movement. Reserve the full footprint of each
+ // tile since competing driftwood may shift a stand within it.
+ const separation=80,reach=Math.ceil(separation/width);
+ for(let j=-reach;j<=reach;j++)for(let i=-reach;i<=reach;i++){
+  if(!i&&!j||Math.hypot(Math.max(0,Math.abs(i)-1),Math.max(0,Math.abs(j)-1))*width>=separation)continue;
+  const rng=coralRandom(land,x0/width+i,z0/width+j,true),other=rng();
+  if(other>rank||other===rank&&(i>0||!i&&j>0))continue;
+  if(candidate(land,x0+i*width,z0+j*width,width,rng,true,null,other))return;
+ }
+ return site;
+}
+
+function candidate(land,x0,z0,width,random,lamp,groups,rank){
+ // Keep the early, unprofiled coast at its original stock size and
+ // density. On the barrier coast thin the same habitat lottery on both
+ // shores, independent of the living reef's draw.
+ const large=lamp&&land.coastVersion===1;
+ const draw=rank*(large?10:1);
  const banks=lamp&&draw<=.5&&land.barrierRunup&&land.coastProfile&&Math.abs(channel(land,x0+width/2,z0+width/2,0))<62;
  if(!banks&&draw>(lamp?.105:.34))return;
  const datum=land.climate?.seaLevelOffset??0,bed=lamp?originalBed(land):land;
@@ -47,12 +78,23 @@ export function coralSite(land,x0,z0,width,random,lamp,groups){
     bank=Math.abs(off)<33&&land.height(x-ax*toward,z-az*toward)<datum-.08;
    }
    if(!bank&&(d<3||d>26||draw>.105||y<datum+.29))continue;
-   const dx=bed.height(x+.1,z)-bed.height(x-.1,z),dz=bed.height(x,z+.1)-bed.height(x,z-.1);
-   if(Math.hypot(dx,dz)>.010)continue;
-   if(groups?.some(g=>(g.timber||g.outcrop||g.grain?.stone)&&Math.hypot(g.x-x,g.z-z)<g.r+.24))continue;
+   // Test the full bearing surface. A level point in a narrow hollow
+   // is insufficient when the outer cuttings stand on opposite slopes.
+   const span=large?3*shankFraction*standHeight:.1;
+   const dx=bed.height(x+span,z)-bed.height(x-span,z),dz=bed.height(x,z+span)-bed.height(x,z-span);
+   if(Math.hypot(dx,dz)>(large?.1*span:.010))continue;
+   if(large){
+    let relief=0;
+    for(let k=0;k<8;k++){
+     const angle=k*tau/8;
+     relief=Math.max(relief,Math.abs(bed.height(x+span*Math.cos(angle),z+span*Math.sin(angle))-y));
+    }
+    if(relief>.05*span)continue;
+   }
+   if(groups?.some(g=>(g.timber||g.outcrop||g.grain?.stone)&&Math.hypot(g.x-x,g.z-z)<g.r+(large?.46:.24)))continue;
   }else if(-d<crownCoral.offshore[0]||-d>crownCoral.offshore[1]||datum-y<crownCoral.depth[0]||datum-y>crownCoral.depth[1]||
    Math.hypot(land.height(x+.3,z)-y,land.height(x,z+.3)-y)>.076)continue;
-  const a=random()*tau,h=(lamp?.298:crownCoral.span)*(.88+.4*random());
+  const a=random()*tau,h=(large?standHeight:lamp?.298:crownCoral.span)*(.88+.4*random());
   return {x,y,z,a,h,lamp,bank};
  }
 }
@@ -97,19 +139,29 @@ function emitSkeleton(g,tree,base,side,h,random,segment,item,rows){
  let far=0;
  function grow(branch,parent){
   const steps=Math.max(3,Math.ceil(branch.length*h/.045));
+  // The portion in contact with the winding has a straight load axis.
+  // Beyond the first fork the original crown determines every bend.
+  const bearing=branch===tree&&g.footprint;
   let a=point(branch.base);
   for(let i=1;i<=steps;i++){
-   const b=point(branch.at(i/steps).p),profile=branch.at((i-.5)/steps);
+   const tip=bearing?branch.base.clone().lerp(branch.end,i/steps):branch.at(i/steps).p;
+   const b=point(tip),profile=branch.at((i-.5)/steps);
    // Select similarly gauged stock through the shank. Leave the palm
    // free to flare out to its natural width at the first fork.
    const gauge=branch===tree&&c.gauge;
-   const width=gauge?gauge+Math.max(0,h*profile.width-gauge)*Math.max(0,3*i/steps-2):h*profile.width;
+   let width=h*profile.width;
+   if(bearing)width=gauge;
+   else if(gauge)width=gauge+Math.max(0,width-gauge)*Math.max(0,3*i/steps-2);
    const thickness=gauge||h*profile.depth;
    const dir=b.clone().sub(a),length=dir.length();
    const v=Math.min(1,.18+1.2*b.distanceTo(base)/h);
-   segment(...a.toArray(),...b.toArray(),width,[(1.15+.43*v)*tint,rose+.13*v,.11+.135*v],.68,40,2.03);
+   segment(...a.toArray(),...b.toArray(),width,[(1.15+.43*v)*tint,rose+.13*v,.11+.135*v],.68,40,sectionOverlap);
    const e=rows.at(-1),w=dir.clone().cross(normal).normalize().multiplyScalar(width);
    const n=w.clone().cross(dir).normalize().multiplyScalar(thickness);
+   if(bearing){
+    e.radialScale=radialScale;
+    w.multiplyScalar(radialScale);n.multiplyScalar(radialScale);
+   }
    [e.bx,e.by,e.bz]=w.toArray();[e.nx,e.ny,e.nz]=n.toArray();
    // Every cross-section is a possible fracture and heat boundary.
    const mass=length*width*thickness*840*1.38;
@@ -138,12 +190,13 @@ function emitSkeleton(g,tree,base,side,h,random,segment,item,rows){
  g.shaft={cut:!!c.gauge,axis:stem.clone().normalize().toArray(),length:stem.length(),r:c.gauge||1.33*h*tree.at(.18).depth};
 }
 
-export function growCrown(site,random,begin,segment,item,rows){
+export function growCrown(site,random,begin,segment,item,rows,bed){
  const {x,y,z,a,h,lamp}=site,root=new Vector3(x,y+(lamp?.002:-.008),z);
  const colony={id:x+','+z,speciesId:lamp?null:crownCoral.id,x,y,z,h,bank:site.bank,viewAngle:a+Math.PI/2};
  function material(tree,base,side,scale,gauge=0){
   const g=begin(base.x,base.z,scale,0,!lamp);
   g.baseH=base.y;
+  if(gauge&&bed)g.footprint={r:gauge,height:tree.length*scale};
   g.coral={colony,gauge,attached:!lamp,shed:lamp,lamp,sections:[]};
   g.sections=g.coral.sections;
   emitSkeleton(g,tree,base,side,scale,random,segment,item,rows);
@@ -156,17 +209,26 @@ export function growCrown(site,random,begin,segment,item,rows){
   return;
  }
  // Pack real cuttings about one central shaft. There is no bundle body.
- const radius=.056*h,waist=.24*h;
+ const radius=shankFraction*h,waist=.24*h;
+ // Allow for the visible radius of the first flared section at the fork.
+ const flare=Math.sqrt(propRadiusSquared)*radius;
+ let clearance=Infinity;
  colony.arms=[];
  for(let i=0;i<7;i++){
   const tree=cutting(crownGrowth(random),random);
   const dir=across(a+tau*(i-1)/6);
   const base=root.clone().addScaledVector(dir,i?2*radius:0);
-  const scale=h*(.86+.21*random())/tree.extent;
+  // Each shaft has settled into the local relief under its own weight.
+  if(bed)base.y=bed.height(base.x,base.z);
+  // Choose stock with sufficient straight length to pass both turns
+  // below the fork, including any difference in footing.
+  const length=bed?hitchClearance(radius)+flare+root.y-base.y:0;
+  const scale=Math.max(h*(.86+.21*random())/tree.extent,length/tree.length);
   const g=material(tree,base,dir,scale,radius);
   colony.arms.push(g.id);
+  if(bed)clearance=Math.min(clearance,base.y+g.shaft.length-flare);
  }
- colony.cord=windCord(root,colony.viewAngle,radius,waist,begin,segment,item,rows);
+ colony.cord=windCord(root,colony.viewAngle,radius,waist,begin,segment,item,rows,clearance);
 }
 
 export function withdrawn(e){

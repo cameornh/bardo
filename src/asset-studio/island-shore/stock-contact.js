@@ -23,13 +23,21 @@ function makeBody(st){
  const {g,tile}=st,shaft=g.shaft;
  const axis=shaft?v().fromArray(shaft.axis):v(),q=orientation(st),o=new Vector3(g.x,g.baseH,g.z);
  const local=v(),points=[],logs=[];
+ // Keep the rounded side samples behind the cut plane even on thick
+ // stock where the radius exceeds the spacing between sections. The
+ // rim samples below supply the missing flat end, including at a tilt.
+ function sample(p,r,area){
+  if(shaft?.cut&&p.lengthSq()<4*r*r)r=Math.min(r,Math.max(0,p.dot(axis)));
+  points.push({p,r,area});
+ }
  let total=0,second=0;
  for(const {idx,vals:e} of st.origEllipsoids){
   const row=tile.ellipsoids[idx];
   if(row.polyp||row.spent)continue;
   const p=new Vector3(e.cx,e.cy,e.cz).sub(o);
-  const r=Math.hypot(e.nx,e.ny,e.nz);
-  const half=Math.hypot(e.ax,e.ay,e.az),width=Math.hypot(e.bx,e.by,e.bz);
+  const radialScale=row.radialScale??1;
+  const r=Math.hypot(e.nx,e.ny,e.nz)/radialScale;
+  const half=Math.hypot(e.ax,e.ay,e.az),width=Math.hypot(e.bx,e.by,e.bz)/radialScale;
   const w=g.rings?row.dryKg*(row.left??1):half*width*r;
   // Mean transverse inertia of the axial strips about their common
   // centre, including offsets when one side has burnt away.
@@ -43,7 +51,7 @@ function makeBody(st){
   }
   if(!g.shaft?.cut||row.section!==0){
    const area=r*d.length();
-   points.push({p:p.clone().add(d),r,area},{p:p.sub(d),r,area});
+   sample(p.clone().add(d),r,area);sample(p.sub(d),r,area);
   }
  }
  const radius=shaft?shaft.r*(tile.ellipsoids[g.indices[0]].remaining??1):0;

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Vector3,Ray} from 'three';
+import {Matrix3,Vector3,Ray} from 'three';
 import {BeachHands} from '../src/asset-studio/island-shore/hands.js';
-import {CoastalPropsView,coastalPropsForTile} from '../src/asset-studio/coastal-props.js';
+import {CoastalPropsView,coastalPropsForTile,standingStock} from '../src/asset-studio/coastal-props.js';
 import {SettledEdits} from '../src/asset-studio/settled-edits.js';
 import {bedById} from '../src/asset-studio/coastal-bed-stocks.js';
-import {Wetland} from '../src/asset-studio/wetland.js';
+import {Wetland,REED_TILE} from '../src/asset-studio/wetland.js';
 import {seedLibrary} from '../src/asset-studio/model.js';
 import {installCoastalMaterials} from '../src/asset-studio/coastal-flora.js';
 import {MaterialWorld} from '../src/asset-studio/material-world.js';
@@ -16,7 +16,9 @@ import {react} from '../src/asset-studio/material-reactions.js';
 
 import {WindSand} from '../src/asset-studio/wind-sand.js';
 import {SandTerrain} from '../src/asset-studio/sand-terrain.js';
-import {withdrawn} from '../src/asset-studio/island-shore/crown-coral.js';
+import {coralRandom,coralSite,withdrawn} from '../src/asset-studio/island-shore/crown-coral.js';
+import {propRadiusSquared,timberSupportSquared} from '../src/asset-studio/island-shore/timber-surface.js';
+import {prepareAeolianBed} from '../src/asset-studio/island-shore/aeolian.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from '../src/asset-studio/coastal-climate.js';
 
 function coast(seed=2187,regional=false){
@@ -34,6 +36,7 @@ function coast(seed=2187,regional=false){
  sim.shore={props,land};
  if(regional){
   const bed=new WindSand(land);bed.prepareCoast(sand);
+  prepareAeolianBed(bed,land,{assets:[],stock:standingStock});
   sim.sandTerrain=new SandTerrain(bed,sand);
  }
  function locate(lamp,bank=false){
@@ -143,8 +146,8 @@ test('a pinch holds at the root until the bending load breaks one arm, then carr
  assert.ok(s.position.distanceTo(xyz)<.001);
 });
 
-test('a lamp starts cold, burns blue on a finite fuel budget and goes out under water',()=>{
- const {sim,w,tick,locate}=coast();
+for(const regional of [false,true])test((regional?'large lamp':'lamp')+' starts cold, burns blue on a finite fuel budget and goes out under water',()=>{
+ const {sim,w,tick,locate}=coast(2187,regional);
  const {g,tile}=locate(true);
  const e=tile.ellipsoids[g.sections[2].lobes.at(-1)];
  const s=w.target(sim,{propGroup:g,point:new Vector3(e.cx,e.cy,e.cz)});
@@ -173,6 +176,85 @@ test('flat palms end in independently phased mouths with eight articulated tenta
  }
  assert.equal(mouths.size,g.coral.colony.mouths);
  assert.ok([...mouths.values()].every(n=>n===16));
+});
+
+// Evaluate the actual joined field at each knot node and segment midpoint.
+function checkWrap(tile,site){
+ const frames=site.arms.map(id=>tile.groups[id].indices.map(index=>{
+  const e=tile.ellipsoids[index];
+  return {center:new Vector3(e.cx,e.cy,e.cz),
+   inverse:new Matrix3().set(e.ax,e.bx,e.nx,e.ay,e.by,e.ny,e.az,e.bz,e.nz).invert()};
+ }));
+ const path=tile.groups[site.cord].cord.points.map(p=>new Vector3(...p));
+ const q=new Vector3(),limit=(timberSupportSquared-propRadiusSquared)**2;
+ function outside(p){
+  for(const sections of frames){
+   let density=0;
+   for(const {center,inverse} of sections){
+    const d2=q.subVectors(p,center).applyMatrix3(inverse).lengthSq();
+    density+=Math.max(0,timberSupportSquared-d2)**2;
+   }
+   assert.ok(density<limit,'rope centreline crosses a solid cutting');
+  }
+ }
+ path.forEach((p,i)=>{
+  outside(p);
+  if(i)outside(p.clone().lerp(path[i-1],.5));
+ });
+}
+
+test('large stranded bundles are scarce and spaced out across both shore types',()=>{
+ const {land}=coast(2187,true),bed=land.depositionHabitat;
+ const sites=[];
+ // Same 4.608 km square used for the old stock census (66 stands).
+ for(let i=-128;i<128;i++)for(let j=-128;j<128;j++){
+  if(!coralSite(bed,i*REED_TILE,j*REED_TILE,REED_TILE,coralRandom(bed,i,j,true),true))continue;
+  const stems=standingStock(bed,i,j);
+  if(!stems.length)continue;
+  assert.equal(stems.length,7);
+  const site=stems[0].coral.colony;
+  checkWrap(coastalPropsForTile(bed,i,j,null,true,true,true),site);
+  assert.ok(site.h>.9&&site.h<1.34);
+  assert.ok(sites.every(s=>Math.hypot(s.x-site.x,s.z-site.z)>=80));
+  sites.push(site);
+ }
+ assert.ok(sites.some(s=>s.bank)&&sites.some(s=>!s.bank));
+ assert.ok(sites.length<=8);
+});
+
+test('a stand redistributes sand and lifting a cutting leaves its wind deposit behind',()=>{
+ const {land,sim,props,locate}=coast(2187,true),{g:middle,key,tile}=locate(true);
+ const {arms,cord,h}=middle.coral.colony,bed=sim.sandTerrain,wind=bed.base.aeolian;
+ const [i,j]=key.split(',').map(Number),stems=arms.map(id=>tile.groups[id]);
+ const cable=tile.groups[cord].cord.points;
+ const length=cable.slice(1).reduce((sum,p,k)=>sum+new Vector3(...p).distanceTo(new Vector3(...cable[k])),0);
+ assert.ok(length>3.5);
+ for(const stem of stems){
+  const gap=stem.indices.map(k=>-2-tile.ellipsoids[k].deposit[3]);
+  assert.ok(Math.min(...gap)<stem.footprint.r&&Math.max(...gap)>.7*h);
+ }
+ const clear=new Map(stems.map(g=>[g.x+','+g.z,{remaining:0}]));
+ const bare=wind.solve(i,j,wind.wx,wind.wz,wind.strength,clear);
+ const delta=wind.solve(i,j).relief.map((v,k)=>v-bare.relief[k]);
+ assert.ok(Math.max(...delta)>.02&&Math.min(...delta)<-.01);
+ assert.ok(Math.abs(delta.reduce((sum,v)=>sum+v,0))<2e-6);
+ const g=stems[2],p=new Vector3(g.x,g.baseH+.125*h,g.z);
+ p.x+=.26*(g.x-middle.x);p.z+=.26*(g.z-middle.z);
+ const carrier={position:p.clone(),velocity:new Vector3()};
+ sim.sphereGrip={bounded:true,forceLimit:825,target:p.clone(),mass:g.mass,carrier};
+ const before=wind.sample(g.x,g.z);
+ assert.ok(before>.01);
+ assert.equal(props.beginGrab(p,.026,g),1);
+ for(let k=0;k<64;k++){
+  carrier.position.y+=.02;
+  props.moveGrab(carrier.position);props.stepDynamic(1/24,land,bed);
+ }
+ assert.ok(g.manual.dy>h);
+ assert.deepEqual(wind.history.state.losses.map(r=>[r.x,r.z,r.remaining]),[[g.x,g.z,0]]);
+ assert.equal(wind.sample(g.x,g.z),before);
+ props.endGrab();
+ wind.advance(60,wind.wx,wind.wz,12);
+ assert.ok(Math.abs(wind.sample(g.x,g.z)-before)>.001);
 });
 
 for(const bank of [false,true])test('excavating beside a lamp leaves both turns supporting all seven cuttings on the '+(bank?'inlet bank':'open beach'),()=>{
