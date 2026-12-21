@@ -425,18 +425,47 @@ function solveCord(c,bodies,dt,floor,iteration){
   while(k&&boxes[k-1].min.x>box.min.x){boxes[k]=boxes[k-1];k--;}
   boxes[k]=box;
  }
- for(let i=0;i<boxes.length;i++){
-  const a=boxes[i],m=a.index;
+ crossStrands(c,c);
+}
+
+// The same swept contact handles both folded strands and two free
+// lengths. Only neighbours on the same centreline share an arc metric.
+function crossStrands(left,right){
+ const self=left===right,{rod,order}=left,{rod:other,order:boxes}=right;
+ const before=left.contact.count;
+ const dry=self?rod.friction:mixFinish(rod.friction,other.friction);
+ const mu=dry*Math.min(left.grip,right.grip);
+ let start=0;
+ for(let i=0;i<order.length;i++){
+  const a=order[i],m=a.index;
   if(!rod.edges[m].r)continue;
-  for(let j=i+1;j<boxes.length;j++){
+  if(!self)while(start<boxes.length&&boxes[start].max.x<a.min.x)start++;
+  for(let j=self?i+1:start;j<boxes.length;j++){
    const b=boxes[j],n=b.index;
    if(b.min.x>a.max.x)break;
-   if(!rod.edges[n].r||a.max.y<b.min.y||b.max.y<a.min.y||a.max.z<b.min.z||b.max.z<a.min.z)continue;
-   const lo=Math.min(m,n),hi=Math.max(m,n);
-   if(rod.arc[hi]-rod.arc[lo+1]<=rod.edges[m].r+rod.edges[n].r)continue;
-   c.contact.pair(rod,hi,lo);
+   if(b.max.x<a.min.x||!other.edges[n].r||a.max.y<b.min.y||b.max.y<a.min.y||a.max.z<b.min.z||b.max.z<a.min.z)continue;
+   if(self){
+    const lo=Math.min(m,n),hi=Math.max(m,n);
+    if(rod.arc[hi]-rod.arc[lo+1]<=rod.edges[m].r+rod.edges[n].r)continue;
+    left.contact.pair(rod,hi,lo,rod,mu);
+   }else left.contact.pair(rod,m,n,other,mu);
   }
  }
+ if(!self&&left.contact.count!==before){
+  support(left.st,right.st);
+  support(right.st,left.st);
+ }
+}
+
+// A contact projection can put extension back into its two neighbouring
+// spans. Continue the coupled solve when this residual is appreciable.
+function needsRelaxation({rod}){
+ const limit=1+rod.extensionLimit+.01;
+ for(let i=0;i<rod.edges.length;i++){
+  const e=rod.edges[i];
+  if(!e.cut&&rod.p[i].distanceToSquared(rod.p[i+1])>(e.len*limit)**2)return true;
+ }
+ return false;
 }
 
 export function drawCord(st){
@@ -459,7 +488,13 @@ export function drawCord(st){
  if(!count)return;
  mean.divideScalar(count);
  let reach=0;
- for(const node of c.nodes)if(node.radius)reach=Math.max(reach,mean.distanceToSquared(node.pos));
+ // On restore and immediately after a cut the solver hasn't assigned
+ // node radii yet. Take bounds from surviving spans in the saved pose.
+ for(let i=0;i<c.rod.edges.length;i++){
+  const e=tile.ellipsoids[g.indices[i]];
+  if(e.spent||e.severed)continue;
+  reach=Math.max(reach,mean.distanceToSquared(c.rod.p[i]),mean.distanceToSquared(c.rod.p[i+1]));
+ }
  g.r=Math.sqrt(reach)+c.radius;
  st.dx=mean.x-g.x;st.dy=mean.y-g.baseH;st.dz=mean.z-g.z;
  for(const k of g.sections){
@@ -487,7 +522,7 @@ function bedSampler(land,sand){
  };
 }
 
-export function solveStock(props,dt,land,sand){
+export function solveStock(props,dt,land,sand,extraPasses=0){
  if(!(dt>0))return false;
  const rigids=rigidSurfaces(props,dt),shore=props.view?.activePhysics?.shore;
  if(shore){
@@ -497,15 +532,16 @@ export function solveStock(props,dt,land,sand){
  const islands=contactIslands(props,dt,rigids);
  if(!islands.length)return false;
  const floor=bedSampler(land,sand);
- for(const {stock,external} of islands)solveIsland(props,dt,floor,shore,stock,external);
+ for(const {stock,external} of islands)solveIsland(props,dt,floor,shore,stock,external,extraPasses);
  return true;
 }
-function solveIsland(props,dt,floor,shore,active,external){
+function solveIsland(props,dt,floor,shore,active,external,extraPasses){
  const bodies=[],cords=[];
  for(const st of active){
   st.sleeping=false;st.restingOn=[];
   if(st.g.cord){
    const c=st.line??=makeCord(st);
+   c.grip=slipFactor(st.g.film);
    const size=i=>{
     const e=st.tile.ellipsoids[st.g.indices[i]];
     return !e||e.spent||e.severed?0:c.radius*(e.remaining??1);
@@ -603,13 +639,16 @@ function solveIsland(props,dt,floor,shore,active,external){
    }
    c.rod.begin(h,gravity);
   }
-  for(let k=0;k<(cords.length?7:6);k++){
+  const passes=cords.length?7+extraPasses:6;
+  for(let k=0;k<passes;k++){
    for(let i=0;i<pairs.length;i+=2){
     const a=pairs[i],b=pairs[i+1];
     if(a.w||b.w)logContact(a,b);
    }
    if(k%2)for(const b of bodies)ground(b,floor);
    for(const c of cords)solveCord(c,surfaces,h,floor,k);
+   for(let i=0;i<cords.length;i++)for(let j=0;j<i;j++)crossStrands(cords[j],cords[i]);
+   if(k>=6&&k+1<passes&&!cords.some(needsRelaxation))break;
   }
   for(const b of bodies){finish(b,h);b.fresh=false;}
   for(const c of cords){

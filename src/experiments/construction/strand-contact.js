@@ -16,28 +16,28 @@ function distance(p,q,r,s,hit){
   hit.x=x;hit.y=y;
   return n.addScaledVector(u,x).addScaledVector(v,-y).length();
 }
-function separate(p,i,j,x,y,out){
-  return out.subVectors(p[i],p[j]).addScaledVector(temp.subVectors(p[i+1],p[i]),x)
-    .addScaledVector(temp.subVectors(p[j+1],p[j]),-y);
+function separate(p,q,i,j,x,y,out){
+  return out.subVectors(p[i],q[j]).addScaledVector(temp.subVectors(p[i+1],p[i]),x)
+    .addScaledVector(temp.subVectors(q[j+1],q[j]),-y);
 }
 export class StrandContacts{
   constructor(r){
     this.boxes=r.edges.map(()=>({min:new Vector3(),max:new Vector3()}));
     this.hit={};this.count=0;this.sweeps=0;
   }
-  pair(r,i,j){
-    const {prev,p,w}=r,h=this.hit,R=r.edges[i].r+r.edges[j].r;
-    const end=distance(p[i],p[i+1],p[j],p[j+1],h);
+  pair(r,i,j,other=r,mu=r.friction){
+    const {prev,p,w}=r,{p:q,prev:old}=other,h=this.hit,R=r.edges[i].r+other.edges[j].r;
+    const end=distance(p[i],p[i+1],q[j],q[j+1],h);
     // Distance between convex segments is Lipschitz in the largest
     // displacement of either endpoint. Skip sweeps outside that bound.
     const motion=Math.sqrt(Math.max(p[i].distanceToSquared(prev[i]),p[i+1].distanceToSquared(prev[i+1])))+
-      Math.sqrt(Math.max(p[j].distanceToSquared(prev[j]),p[j+1].distanceToSquared(prev[j+1])));
+      Math.sqrt(Math.max(q[j].distanceToSquared(old[j]),q[j+1].distanceToSquared(old[j+1])));
     if(end>R+motion)return;
     if(motion>R*.45||end<R*.5){
       let t=0;
       for(let k=0;k<16;k++){
         a.lerpVectors(prev[i],p[i],t);b.lerpVectors(prev[i+1],p[i+1],t);
-        c.lerpVectors(prev[j],p[j],t);d.lerpVectors(prev[j+1],p[j+1],t);
+        c.lerpVectors(old[j],q[j],t);d.lerpVectors(old[j+1],q[j+1],t);
         const gap=distance(a,b,c,d,h)-R;
         if(gap<1e-6||k===15)break;
         if(!motion||(t+=gap/motion)>1)return;
@@ -48,20 +48,21 @@ export class StrandContacts{
     if(n.lengthSq()<1e-18)n.crossVectors(u,v);
     if(n.lengthSq()<1e-18)return;
     n.normalize();
-    separate(p,i,j,x,y,delta);
+    separate(p,q,i,j,x,y,delta);
     const depth=R-delta.dot(n);
     if(depth<=0)return;
-    separate(prev,i,j,x,y,slip).sub(delta);
+    separate(prev,old,i,j,x,y,slip).sub(delta);
     slip.addScaledVector(n,-slip.dot(n));
-    const A=w[i]*(1-x),B=w[i+1]*x,C=w[j]*(1-y),D=w[j+1]*y;
+    const A=w[i]*(1-x),B=w[i+1]*x,C=other.w[j]*(1-y),D=other.w[j+1]*y;
     const inverseMass=A*(1-x)+B*x+C*(1-y)+D*y;
     if(!inverseMass)return;
-    const travel=slip.length(),mu=r.friction;
+    const travel=slip.length();
     const stick=travel<=mu*depth;
     delta.copy(n).multiplyScalar(depth).addScaledVector(slip,stick?1:.78*mu*depth/travel).divideScalar(inverseMass);
     p[i].addScaledVector(delta,A);p[i+1].addScaledVector(delta,B);
-    p[j].addScaledVector(delta,-C);p[j+1].addScaledVector(delta,-D);
+    q[j].addScaledVector(delta,-C);q[j+1].addScaledVector(delta,-D);
     this.count++;
+    this.onContact?.(i,j,x,y,other);
   }
   project(r){
     const {p,prev,edges,arc}=r;

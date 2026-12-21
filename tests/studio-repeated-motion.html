@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Repeated motion and material tests</title>
+<style>
+ :root{font:15px/1.45 system-ui,sans-serif;color:#1c303e;background:#fbfcfd;font-variant-numeric:tabular-nums}
+ body{max-width:1120px;margin:24px auto 40px;padding:0 22px}
+ h1,h2,p{margin:0}
+ h1{font-size:24px;font-weight:640;letter-spacing:-.4px}
+ h2{font-size:18px;margin-bottom:5px}
+ header,.controls,label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+ header{justify-content:space-between;padding-bottom:14px;border-bottom:2px solid #273c4b}
+ section{padding:18px 0;border-bottom:1px solid #bdcdd3;min-width:0}
+ p,small,header span{color:#496171;font-size:13px}
+ .controls{gap:10px 20px;font-size:14px;margin:12px 0}
+ select,button{font:inherit;padding:4px 7px;border:1px solid #9db1bb;background:white;border-radius:4px;color:inherit}
+ button{cursor:pointer;padding:5px 12px}
+ button:disabled{opacity:.6}
+ .two{display:grid;grid-template-columns:1fr 1.12fr;gap:28px;align-items:center}
+ .scroll{overflow:auto}
+ table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
+ th,td{font-weight:400;text-align:right;padding:6px 7px;border-bottom:1px solid #dce4e8}
+ th{color:#496171;font-size:13px}
+ tr>:first-child{text-align:left;padding-left:0}
+ tbody th{font-size:14px;color:inherit}
+ svg{display:block;width:100%;font:12px system-ui,sans-serif;color:#506571}
+ .caption{margin-top:8px;line-height:1.55}
+ .status{font-size:14px;min-height:22px;color:#135e5b;font-weight:550}
+ .error{color:#993520}
+ .legend{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:12px;margin-left:12px}
+ .legend span::before{content:"";display:inline-block;width:16px;height:3px;vertical-align:middle;margin-right:5px;background:var(--ink)}
+ input{accent-color:#166467}
+ @media(max-width:900px){.two{grid-template-columns:1fr;gap:12px}.chart{max-width:550px}body{margin:14px auto;padding:0 12px}th,td{padding:5px}}
+</style>
+<header><h1>Repeated motion and materials</h1><span>Isolated comparison · CPU physics</span></header>
+<section>
+ <h2>Pocket conveyor</h2>
+ <p>Four pockets lift material into a hopper for 640 seconds. Compare every step against advancing complete, verified turns.</p>
+ <div class="controls" id="drive">
+  <label>Shaft speed <select id="speed"><option>30</option><option selected>60</option><option>90</option><option>120</option></select> rpm</label>
+  <label>Hopper capacity <select id="capacity"><option>8</option><option selected>20</option><option>28</option><option>36</option></select> kg</label>
+  <label><input type="checkbox" id="pad" checked>Apply a brake from 155 to 339 s</label>
+ </div>
+ <div class="two">
+  <div class="chart" id="fill"></div>
+  <div class="scroll">
+   <table><thead><tr><th>Run</th><th>Steps solved</th><th>Skipped</th><th>In bin</th><th>Work</th></tr></thead><tbody id="compare"></tbody></table>
+   <p class="status caption" id="balance"></p>
+   <p id="pendulum" class="caption"></p>
+  </div>
+ </div>
+</section>
+<section>
+ <h2>Reed cord under load</h2>
+ <p>One stick rises and oscillates. Measure the lower end of the loose stick above the bed. A shock adds downward speed at the first crest.</p>
+ <form class="controls" id="rig">
+  <label>Loose stick <select id="mass"><option>140</option><option selected>280</option><option>420</option></select> g</label>
+  <label>Shock <select id="shock"><option>0.5</option><option>1.5</option><option selected>2.5</option></select> m/s</label>
+  <button id="rerun" type="submit">Run lift tests</button>
+  <small id="backend" role="status"></small>
+ </form>
+ <div class="two">
+  <div class="chart" id="clearance"></div>
+  <div class="scroll">
+   <table><thead><tr><th>Setup</th><th>Peak lift</th><th>At crossing</th><th>Tip drift</th><th>Bed return</th></tr></thead><tbody id="lifts"></tbody></table>
+   <p id="liftStatus" class="status caption" role="status"></p>
+  </div>
+ </div>
+ <p class="caption">“At crossing” shows peak strain on segments that made contact. Tip drift compares matching phases. Extra passes allow up to six more corrections for excess stretch. Bed return is timed from the start of oscillation. All runs use full steps.</p>
+</section>
+<section>
+ <h2>Amber coating after repeated rinses</h2>
+ <p>Each sample dries for 30 minutes before a shear test over 1 cm². Fresh water receives dissolved binder at each rinse.</p>
+ <div id="wash" class="controls">
+  <label>Rinse time <select id="seconds"><option>5</option><option selected>15</option><option>30</option><option>45</option></select> s</label>
+  <label>Applied shear <select id="load"><option>5</option><option selected>10</option><option>15</option><option>20</option></select> N</label>
+ </div>
+ <div class="two">
+  <div class="chart" id="strength"></div>
+  <div class="scroll">
+   <table><thead><tr><th>Rinsed</th><th>Binder lost</th><th>Final limit</th><th>First below load</th></tr></thead><tbody id="washResults"></tbody></table>
+   <p class="status caption" id="washStatus"></p>
+   <p>Limits apply after drying and bringing the fibres together again. While immersed, the coating contributes no dry shear strength.</p>
+  </div>
+ </div>
+</section>
+<script type="module" src="./studio-repeated-motion.js"></script>
+</html>
