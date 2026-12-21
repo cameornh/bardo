@@ -98,4 +98,56 @@ Reproduce with two triangles in millimetres, equal movable vertex masses and a 2
 - Five contact passes caught a single crossing when the proposed step ended at t = 0.5. With the full step both crossings escaped detection. At the midpoint the vertex was 4.5 mm through the other patch.
 - For the three vertex–face pairs, divide the initial gap in proportion to the two sides’ maximum approaching normal motions. Limit each vertex to the most restrictive fraction of its proposed displacement using equations 9–11 and 16 with a relaxation factor of 0.8. The projected separation along the starting normal stayed at least 2.28 mm over the full linear path. The first vertex advanced only 8.38 mm of the proposed 90 mm. A separate 30 mm slide parallel to the initial face passed in full with both methods.
 
-A single limit can stall a busy contact. A useful trial would refresh nearby pairs during the solve, retain the current friction and equal-and-opposite reactions, and compare crossings, slip and momentum at equal cost. Include fast folds, cord withdrawal, a taut wrap around rotating wood and a nearly frictionless slide. Measure the CPU baseline and any WebGPU variant in the same 200% beach run. This check did not cover edge pairs, rotating solids, existing intersections or real-time performance.
+The [follow-up](#planar-dat-comparison) tests repeated advances, edge pairs, momentum, sliding, rotating contact and the cost in Shell Island Beach.
+
+## Planar-DAT comparison
+
+**December 21, 2026.** Keep the live XPBD contact solver. The [isolated trial](../../src/experiments/planar-dat.js) adds the separating-plane motion bounds from [Chen et al., sections 3.2–3.4](https://arxiv.org/html/2604.15513v1) after the ordinary contact projection. It also compares their projection idea (DAP) with an identity metric, up to eight Dykstra sweeps and a final feasible fraction if the budget runs out. Both use 0.8 relaxation. The trial reports overlap when a pair has no usable separating plane and leaves recovery to XPBD.
+
+### Folds and sliding
+
+Run `node tools/planar-dat.mjs` and `node --test tests/planar-dat.test.js`. The [fold fixtures](../../src/experiments/dat-trials.js) enumerate all six vertex–face and nine edge–edge pairs after each of five layer projections. XPBD has 2 mm skin and the extra bound protects against crossing at zero thickness. The guard starts from the previous tick and updates its planes between advances toward each projected goal. Sample the signed separation of the witness 129 times per accepted segment of the last projection and again on the straight path between tick endpoints. This checks one witness per fixture. A positive value does not certify an entire mesh.
+
+For the double crossing above, the three-advance trial and the additional plain XPBD iterations had comparable CPU budgets. Times are median microseconds per step in Node 22.22.2 over 21 batches of 100 after warmup. Momentum error is the change from the free target with six 1 kg vertices over 1/60 s.
+
+| Method | µs | Travel of first moving vertex (mm) | Min along advances (mm) | Min along tick chord (mm) | Momentum error (kg m/s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| XPBD, 5 projections | 41.6 | 90 | −4.50 | −4.50 | <0.00001 |
+| XPBD, 9 projections | 86.7 | 90 | −4.50 | −4.50 | <0.00001 |
+| DAT, 1 advance | 46.6 | 8.38 | 12.50 | 12.50 | 15.12 |
+| DAT, 3 | 75.4 | 90 | 12.30 | 3.46 | 3.24 |
+| DAT, 5 | 92.3 | 90 | 12.44 | −0.52 | 1.60 |
+| DAT, 10 | 116.4 | 90 | 12.03 | −4.50 | <0.00001 |
+| DAP, 3 | 161.8 | 91.94 | 12.53 | 2.61 | 0.049 |
+
+The separate crossing-edge fixture also returned to a crossing chord after ten DAT advances. The ordinary single crossing stayed separated. All methods allowed a 30 mm tangent slide. A common translation restored linear momentum to within 0.00001 kg m/s in a free unequal-mass control. That translation cannot preserve pins and does not enforce angular momentum.
+
+### Cord and rotating support
+
+The rod trial uses ordinary XPBD stretch, bend, friction and velocity updates at 240 Hz. It limits the proposed tick once after the rod solve. The 40 mm radius support is a driven capsule. The trial advances both its endpoints by the more restrictive angle, reconstructs the arc and includes a bound on deviation from the chord. It skips pairs that already overlap the expanded clearance. It samples 33 instants per reconstructed tick. No freely rotating rigid body or knot is implied.
+
+| Five advances where enabled | XPBD | DAT | DAP |
+| --- | ---: | ---: | ---: |
+| Cord height after one 40 m/s impact, mm | −86.67 | 44.01 | 44.01 |
+| Travel in 0.25 s with zero friction, mm | 238.2 | 47.6 | 227.7 |
+| Travel with friction 0.45, mm | 111.4 | 33.8 | 113.2 |
+| Support progress toward 0.75 radians under a taut wrap | 0.750 | 0.619 | 0.651 |
+| Largest wrap strain | 5.37% | 2.29% | 20.46% |
+| Smallest wrap gap, mm | −0.0014 | 0.066 | −3.79 |
+
+Projection recovers most of the lost slip. In the wrap, 350 DAP pair evaluations and 46 DAT evaluations lacked an initial separator including rotation padding. These counts include repeated checks. Neither variant can promise a valid path when only the final pose survives the tick.
+
+### 200% beach load
+
+Open the [replay](../../tests/planar-dat-beach.html) with the local development server running. The page first compares 4,096 independent vertex–face and edge–edge pairs in WebGPU against the CPU implementation. Maximum absolute error over 16,384 motion limits was 0.0003733. The GPU pass tests independent pair arithmetic only. The shared-vertex reduction, contact corrections and both beach variants run on the CPU.
+
+Each method starts in a fresh frame. Seed 2187, 200% LOD, 85% resolution (807 × 498), same two test sheets, two projections per tick and the same camera poses. One 7.5 s sample per view per method on the Intel Mac. Each entry is FPS / beach clock rate / fabric CPU milliseconds per second.
+
+| View | XPBD | XPBD + DAT | XPBD + DAP |
+| --- | ---: | ---: | ---: |
+| Wildlife | 17.06 / 1.002× / 6.41 | 16.24 / 1.002× / 6.96 | 15.87 / 0.999× / 20.21 |
+| Foredune | 18.52 / 1.000× / 6.48 | 18.92 / 0.998× / 6.91 | 17.19 / 1.001× / 21.37 |
+| Swale | 19.98 / 1.002× / 6.35 | 20.00 / 1.000× / 7.00 | 20.00 / 1.000× / 20.17 |
+| Nearshore | 20.00 / 0.999× / 6.21 | 19.32 / 0.999× / 6.68 | 19.32 / 0.999× / 19.28 |
+
+Fabric step p95 was 0.2 ms for plain XPBD and DAT, 0.5–0.6 ms for DAP. The fabric clock ranged from 0.995× to 1.008×. The three-advance guards tightened 2,513 limits over 4,776 passes with candidates for DAT and 2,497 over 4,748 for DAP. These are short timing runs using the existing swept candidate cache and fixed pins. They do not cover contacts introduced outside that cache by projection, large stacks, free rigid-body reactions or RTX performance.
