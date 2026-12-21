@@ -14,7 +14,11 @@ A species can have a characteristic diet, gait, anatomy or learned response. A m
 
 ## Status
 
-**All 14 original findings are resolved.** The original audit is complete. The [project rule](../../AGENTS.md#first-principle-for-every-change) still applies to every change.
+**All 14 original findings are resolved. One overlooked issue is open.** The [project rule](../../AGENTS.md#first-principle-for-every-change) still applies to every change.
+
+## Incident light at the droplets
+
+15. **Open · Spectral illumination.** The [audit version](SOURCES.md#2026-12-21) combines wavelengths before applying an RGB tint to the bow. In the [low Sun comparison](../environment/HISTORY.md#low-sun-rainbows), a fourfold change in solar elevation from 2° to 0.5° reduced intensity while leaving the relative color of the incident beam fixed. Increasing volcanic aerosol optical depth also left the bow unchanged. Carry wavelength-dependent transmission along the light path to the scattering material. Use the same incident light for rain, mist and spray. Check ordinary daylight, grazing illumination through different air columns and fully shaded droplets. A red primary and secondary should be possible without a special sunset mode.
 
 ## Evidence of progress
 

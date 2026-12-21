@@ -107,3 +107,22 @@ In the [shoreline comparison](../../tests/studio-sea-spray.html), seed 2187 prod
 The [matched beach views](../../tests/studio-lenticular-cloud.html) reproduce the supplied photograph’s broad white cap and progressively narrower shaded tiers. A stable layer at 5 °C and 80% relative humidity reaches saturation after about 396 m of uplift in this approximation. In the offshore view, the visible crest measured 614 pixels across at 650 m of uplift and 242 pixels across at 440 m, relative to the zero-uplift control at the same exposure. The world-space crest holds its position while the wind carries fine edge texture through it.
 
 The WebGL 2 density cross-section agreed with the CPU reference to within one 8-bit level across 25,920 samples. The study retains highlights through the reflection and scene-color buffers on hardware supporting floating-point color targets. The photograph has finer filaments and deeper blue sky. Regional occurrence remains an open question, and the wave forcing is an explicit study control. [Meteorological references](SOURCES.md#2026-12-12)
+
+## Low Sun rainbows
+
+**December 21, 2026.** The [rain observation](../../tests/asset-studio.html?test=wetland&seed=2187&photometeor=bow) illuminates the drops with a beam that grows warmer until the Sun reaches 2°. The red, green and blue proportions then remain fixed at 1, 0.30 and 0.08. The [droplet response](../../src/asset-studio/photometeors.js) already includes dispersion. It combines 48 bands under equal-energy light into a fixed RGB table before the [sky](../../src/asset-studio/coastal-clouds.js) and [sea spray](../../src/asset-studio/sea-spray-view.js) apply the beam color.
+
+I measured the production sky pass in Chrome WebGL 2 on Intel UHD 630 via ANGLE Metal at [7a651fe](https://github.com/cameornh/bardo/commit/7a651fe). I used seed 2187, the bow observation climate, 9 mm/h of rain, a 1.65 m eye and a 1024 × 144 floating-point panorama. For each angle I subtracted a second rendering with only rain optics switched off. These are peak linear red contributions before tone mapping, over 38–44° and 49–55° from the antisolar direction. Each entry measures the light added by a bow alone.
+
+| Solar elevation | Primary | Secondary |
+| --- | ---: | ---: |
+| 16.76° morning preset | 0.3245 | 0.1475 |
+| 16.76° afternoon | 0.3245 | 0.1475 |
+| 2° | 0.01206 | 0.005484 |
+| 1° | 0.001496 | 0.0006771 |
+| 0.5° | 0.000189 | 0.00008595 |
+| 0.19° | 0 | 0 |
+
+At 1° the peak primary red signal fell to 0.46% of the morning value. Green still exceeded red and blue at some angles near 41.84°. At both 2° and 1° changing volcanic aerosol optical depth from 0 to 0.28 affected the forward scattering control but left the beam and both bow peaks unchanged at the precision shown. This checks illumination of rain only. The spray path was inspected in code. Display exposure and storm frequency were outside this comparison.
+
+[Generality item 15](../generality/BACKLOG.md#incident-light-at-the-droplets) records the missing dependency. For the next comparison, hold the rain geometry fixed and vary the Sun-to-drop path and aerosol content. Integrate the transmitted spectrum with each droplet response before converting to display color. Preserve loss of total light and the reversed outer bow. See [observations and sources](SOURCES.md#2026-12-21).

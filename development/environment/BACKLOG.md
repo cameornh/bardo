@@ -62,6 +62,8 @@ Remaining work includes mobile inlets, cumulative sediment transport for repeate
 
 ## Rainbows
 
+The [low Sun measurements](HISTORY.md#low-sun-rainbows) show why the current bow can look warm yet still retain a green band as it fades. [Generality item 15](../generality/BACKLOG.md#incident-light-at-the-droplets) owns the missing wavelength dependence. Keep the daytime, fog and dark controls when checking it.
+
 Shell Island evaluates primary and reversed secondary bows in illuminated rain and marine spray, a broader fogbow in fine mist, liquid-cloud coronas and irisation, and a 22° halo in ice cloud. The [spectral optics bench](../../tests/studio-spectral-optics.html) exposes the individual conditions. Its coastal check uses the production sky shader. In a 512 × 128 view, rain changed 1,694 pixels in the primary range and 2,094 in the secondary range. With the direct beam disabled, rain changed zero pixels in that comparison. [Atmospheric optics sources](SOURCES.md#2026-12-12).
 
 The [photometeor gallery](../../tests/studio-photometeors.html) pairs all 15 entries with actual live Shell Island Beach frames, three credited visual references each, a research paper and reproducible camera and weather settings. Liquid and ice layers can be compared under the same Moon, and a view above the cloud tops isolates the antisolar glory. The volcanic aerosol control defaults to zero. A 512-sample WebGL readback of the glory and aerosol responses agreed with a 384-wavelength CPU reference to within one 8-bit level per channel. The inferior mirage is a near-water solar image approximation. The presets demonstrate viewing conditions; the local occurrence rates and absolute brightness have not been calibrated.

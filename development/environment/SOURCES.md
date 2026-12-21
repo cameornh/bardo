@@ -170,3 +170,9 @@ Lightning and transient currents in the [live beach](../../tests/asset-studio.ht
 - [NASA, The Atmosphere… After Dark!](https://science.nasa.gov/sun/the-atmosphere-after-dark/) · Visibility of sprites to dark-adapted observers from the ground.
 - [NASA, Auroras](https://science.nasa.gov/sun/auroras/) · Changes in auroral color, extent and activity.
 - Chat · Two ice-halo photographs and ten aurora references supplied December 15. Used to compare arc contrast, gaps, folded curtains, diffuse emission and color layering.
+
+## 2026-12-21
+
+- Chat · Two supplied photographs of red rainbows, including a faint secondary arc over a beach. Used to identify the [low Sun control](HISTORY.md#low-sun-rainbows).
+- [WMO, Primary rainbow](https://cloudatlas.wmo.int/en/primary-rainbow.html) · Chat. Selective loss of shorter wavelengths in the light that reaches the drops and the geometry of a low Sun.
+- [NOAA, The Color of Clouds](https://www.noaa.gov/jetstream/clouds/color-of-clouds) · Chat. How the length of the atmospheric path affects the spectrum of direct illumination.

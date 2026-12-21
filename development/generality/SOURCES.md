@@ -2,6 +2,10 @@
 
 [Backlog](BACKLOG.md) · [All sources](../SOURCES.md)
 
+## 2026-12-21
+
+- Item 15 was already present at the audit baseline. The [solar tint](https://github.com/cameornh/bardo/blob/c887efd/src/asset-studio/coastal-climate.js#L389-L393) stops changing below 2°. The [droplet table](https://github.com/cameornh/bardo/blob/c887efd/src/asset-studio/photometeors.js#L43-L68) integrates equal-energy illumination before the [cloud pass](https://github.com/cameornh/bardo/blob/c887efd/src/asset-studio/coastal-clouds.js#L624-L635) and [spray pass](https://github.com/cameornh/bardo/blob/c887efd/src/asset-studio/sea-spray-view.js#L86-L89) multiply it by the beam color. See the [failed control and measurements](../environment/HISTORY.md#low-sun-rainbows) and [observations](../environment/SOURCES.md#2026-12-21).
+
 ## 2026-12-20
 
 - Item 14 compares the [previous grip](https://github.com/cameornh/bardo/blob/d67d691/src/asset-studio/island-shore/animal-contact.js) with [physical occupancy](../../src/asset-studio/wildlife-presence.js), [individual dimensions](../../src/asset-studio/wildlife-anatomy.js) and [posed contact](../../src/asset-studio/wildlife-envelope.js). The old grip lost emerged residents below 15% opacity, accepted an aimed body through cover and omitted growth scale from mass. The [controls](../../tests/studio-wildlife-contact.test.js) hold geometry fixed through a fade and move the obstruction while leaving shelter memory stale. See [measurements and assumptions](../ecology/BACKLOG.md#physical-contact-and-occupancy).

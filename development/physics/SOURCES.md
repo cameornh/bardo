@@ -240,3 +240,9 @@ These sources informed the chat request for general section failure and burn-rat
 
 - [Ecophysiology of Extant Marine Bivalvia](https://journals.ku.edu/treatiseonline/article/download/6583/6019#page=11) describes particle sorting and mucus-bound rejects. [The recovery comparison](SHORELINE.md#gel-supply-and-recovery) uses bivalve filtration as a proxy for secretion. The amber material's adhesion and yield are fictional.
 - [Microphytobenthic extracellular polymers and bacterial degradation in intertidal sediments](https://aslopubs.onlinelibrary.wiley.com/doi/10.4319/lo.2013.58.4.1463) motivates distinct algal production and breakdown terms in the [deposit balance](../../src/asset-studio/coastal-deposits.js). The transfer rates are simulation estimates.
+
+## 2026-12-21
+
+- [Chen, Hsu, Ayman and Macklin, Divide and Truncate](https://ankachan.github.io/Projects/DAT/) · Chat. The layered cloth and yarn examples prompted the [moving face comparison](FABRIC-CONTACT.md#two-crossings-in-one-step).
+- [Divide and Truncate, paper](https://arxiv.org/html/2604.15513v1) · Chat. Sections 3 and 6 describe separating planes, motion limits, rigid rotation and the consequences of stopping before convergence.
+- [Newton VBD contact documentation](https://github.com/newton-physics/newton/blob/main/docs/solvers/vbd.rst#penetration-free-truncation-dat) · Chat. The implementation distinguishes separated pairs from existing intersections, full mesh features from point samples and normal motion from the limit on travel between searches.

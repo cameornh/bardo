@@ -88,3 +88,14 @@ The following measures CPU milliseconds spent inside the fabric step per second 
 | Nearshore | 36.5 | 6.6 | 0.2 |
 
 The four existing fabric swatches have 1,140 nodes and 2,016 triangles in total. In a separate CPU-only Node check, all four ran with their authored wind and pins for 90 ticks at three substeps and three iterations. The last 75 ticks took a median 9.75 ms and p95 15.78 ms with cached contact. The initial uncached layer solver took 33.04 / 37.67 ms. The vertex-only control alongside the cached test took 4.51 / 5.64 ms. This measures physics in isolation on four draping swatches. Highly folded piles have a different number of nearby contact pairs.
+
+## Two crossings in one step
+
+**December 21, 2026.** An isolated CPU check in Node 22.22.2 compared the [existing layer solver](../../src/fabric-contact.js#L43-L65) at [7a651fe](https://github.com/cameornh/bardo/commit/7a651fe) with one application of the [Planar-DAT separating plane rule](SOURCES.md#2026-12-21). This is a check of one idea from the paper. The beach still uses its existing physics.
+
+Reproduce with two triangles in millimetres, equal movable vertex masses and a 2 mm contact distance. Over one linear step from t = 0 to 1, set s = 0.4(1 − 2t) and x = 45(2t − 1). The first triangle has vertices (−100, −100s, −100), (100, 100s, −100) and (0, 0, 150). The second has vertices (x, −4.5, 0), (x + 3, −4.5, 0) and (x, −4.5, 3). The signed vertical gap of its first vertex is 18(2t − 1)² − 4.5 mm. The point crosses inside the moving face at 25% and 75% of the step and finishes on its original side.
+
+- Five contact passes caught a single crossing when the proposed step ended at t = 0.5. With the full step both crossings escaped detection. At the midpoint the vertex was 4.5 mm through the other patch.
+- For the three vertex–face pairs, divide the initial gap in proportion to the two sides’ maximum approaching normal motions. Limit each vertex to the most restrictive fraction of its proposed displacement using equations 9–11 and 16 with a relaxation factor of 0.8. The projected separation along the starting normal stayed at least 2.28 mm over the full linear path. The first vertex advanced only 8.38 mm of the proposed 90 mm. A separate 30 mm slide parallel to the initial face passed in full with both methods.
+
+A single limit can stall a busy contact. A useful trial would refresh nearby pairs during the solve, retain the current friction and equal-and-opposite reactions, and compare crossings, slip and momentum at equal cost. Include fast folds, cord withdrawal, a taut wrap around rotating wood and a nearly frictionless slide. Measure the CPU baseline and any WebGPU variant in the same 200% beach run. This check did not cover edge pairs, rotating solids, existing intersections or real-time performance.
