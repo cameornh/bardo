@@ -1,7 +1,7 @@
 import {startEscape} from './release-response.js';
 import {locomotion} from '../wildlife-locomotion.js';
 import {power,exert,support,observeDanger} from '../wildlife-defence.js';
-import {animalMass} from './animal-contact.js';
+import {animalMass} from '../wildlife-anatomy.js';
 import {stepCrabIK,stepBipedIK,stepRayUndulation,stepScallopValves,solveFishSpine,solveLizardSpine} from '../coastal-kinematics.js';
 
 // World-space joints have to follow the *integrated* hand, even if the

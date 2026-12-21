@@ -1820,7 +1820,7 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
   a.bedY = supBed;
   const waterNow = waterHeightAtFn(sea, land, a.x, a.z);
   if (!isPlaced && waterNow - bedNow < clearance) {
-   a.visibility = 0; a.y = supBed + effH * 0.82;
+   outsideHabitat(a); a.y = supBed + effH * 0.82;
   } else if (waterNow - bedNow >= clearance) {
    const swimLift = a.pelagicSwim * 0.14;
    const targetY = a.state === 'hiding' ? supBed + effH * 0.68 : supBed + effH * 0.92 + swimLift;
@@ -2224,7 +2224,7 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
   a.bedY = bed;
   const waterY = waterHeightAtFn(sea, land, a.x, a.z);
   if (!isPlaced && waterY - bed < 0.11) {
-   a.visibility = 0; a.y = bed + 0.015;
+   outsideHabitat(a); a.y = bed + 0.015;
   } else if (waterY - bed >= 0.11) {
    const top = Math.min(seaLevel,waterY) - .065;
    const depth = Math.max(0,top-bed);
@@ -2386,7 +2386,7 @@ function aiPompano(a, dt, ctx, isPlaced, s) {
   const bed = cachedLandHeight(a, land); a.bedY = bed;
   const waterY = waterHeightAtFn(sea, land, a.x, a.z);
   if (!isPlaced && waterY - bed < 0.11) {
-   a.visibility = 0; a.y = bed + 0.015;
+   outsideHabitat(a); a.y = bed + 0.015;
   } else if (waterY - bed >= 0.11) {
    const top = Math.min(waterY,seaLevel)-.065;
    const cruiseBand = .42 + .18*Math.sin(time*.48 + idNum);
@@ -2444,7 +2444,7 @@ function aiPinfish(a, dt, ctx, isPlaced, s) {
   const bed = cachedLandHeight(a, land); a.bedY = bed;
   const waterY = waterHeightAtFn(sea, land, a.x, a.z);
   if (!isPlaced && waterY - bed < 0.11) {
-   a.visibility = 0; a.y = bed + 0.015;
+   outsideHabitat(a); a.y = bed + 0.015;
   } else if (waterY - bed >= 0.11) {
    const top = Math.min(waterY,seaLevel)-.065;
    const rise = .5+.5*Math.sin(time*.73 + idNum);
@@ -2485,7 +2485,7 @@ function aiKillifish(a, dt, ctx, isPlaced, s) {
   a.bedY = bedNow;
   const swaleTop = Math.min(seaLevel,ctx.waterHeightAtFn(ctx.sea,land,a.x,a.z))-.05;
   const wet=bedNow<seaLevel-.08 && (bedNow<=seaLevel-.16 || (land.environment?.(a.x,a.z,bedNow)?.moisture??.92)>=.84);
-  if(!isPlaced && !wet)a.visibility=0;
+  if(!isPlaced && !wet)outsideHabitat(a);
   if(wet && swaleTop>bedNow+.03 && a.state==='foraging')grazeDiet(a,ctx,dt*.036,dt);
   swimDepth(a,dt,bedNow,swaleTop,hypoxic ? swaleTop : grain?grain.y+.08:bedNow + .045 + .13*(.5+.5*Math.sin(time*.87+idNum)));
   solveFishSpine(a, dt, a.speed, a.smoothYawRate, a.cStartTimer, a.cStartDir, time,ctx.wildlife);
@@ -2562,7 +2562,7 @@ function aiBayScallop(a, dt, ctx, isPlaced, s) {
   const waterNow = waterHeightAtFn(sea, land, a.x, a.z);
   a.bedY = bedNow;
   a.speed = Math.hypot(a.vx || 0, a.vz || 0);
-  if (!isPlaced && waterNow - bedNow < 0.08) a.visibility = 0;
+  if (!isPlaced && waterNow - bedNow < 0.08) outsideHabitat(a);
   const effH = (a.height || 0.024) * (a.sizeScale ?? 1);
   const minCenterY = bedNow + Math.max(.01,effH * .39);
   const maxCenterY = waterNow - bedNow > 0.12 ? Math.max(minCenterY + 0.01, waterNow - 0.07) : minCenterY + 0.25;
@@ -3393,7 +3393,7 @@ function aiStingray(a, dt, ctx, isPlaced, s) {
   // the ray hanging in space as it crosses a descending sand ripple.
   const bed = land.height(a.x,a.z);
   const depth = waterHeightAtFn(sea,land,a.x,a.z)-bed;
-  if (!isPlaced && depth < .12) a.visibility = 0;
+  if (!isPlaced && depth < .12) outsideHabitat(a);
   const height = (a.height || .045)*scSz;
   const down = ['buried-resting','resting','settling','excavating'].includes(a.state);
   const lift = down ? 0 : a.state==='evading' ? 3.1 : .48+.24*Math.sin(time*1.15+idNum);
@@ -3471,7 +3471,7 @@ function aiBonnetheadShark(a, dt, ctx, isPlaced, s) {
   const bedNow = a._gRaw ?? land.height(a.x, a.z);
   const waterNow = waterHeightAtFn(sea, land, a.x, a.z);
   a.bedY = supBed;
-  if (!isPlaced && waterNow - bedNow < 0.24) a.visibility = 0;
+  if (!isPlaced && waterNow - bedNow < 0.24) outsideHabitat(a);
   const minSubY = supBed + (a.height || 0.11) * scSz * 0.78 + 0.05;
   const maxSubY = waterNow - bedNow > 0.28 ? Math.max(minSubY + 0.02, waterNow - 0.16) : minSubY + 0.15;
   const cruiseY = clamp(lerp(minSubY + 0.18, maxSubY, 0.5) + Math.sin(time * 0.65 + idNum) * 0.035, minSubY, maxSubY);
@@ -3875,7 +3875,7 @@ function aiGrassShrimp(a, dt, ctx, isPlaced, s) {
   const bedNow = a._gRaw ?? land.height(a.x, a.z);
   const waterNow = waterHeightAtFn(sea, land, a.x, a.z);
   a.bedY = supBed;
-  if (!isPlaced && waterNow - bedNow < 0.10) a.visibility = 0;
+  if (!isPlaced && waterNow - bedNow < 0.10) outsideHabitat(a);
   const effH = (a.height || 0.008) * scSz;
   const minSubY = supBed + Math.max(0.014, effH * 0.85);
   const maxSubY = waterNow - bedNow > 0.14 ? Math.max(minSubY + 0.006, waterNow - 0.075) : minSubY + 0.05;
@@ -3968,7 +3968,15 @@ const SPECIES_HANDLERS = {
  * Update one animal's behavioral AI + IK/spine locomotion. Works identically for
  * wild ecosystem agents and placed Asset Studio animals (`isPlaced = true`).
  */
+// A failed water or substrate constraint removes the local body until the
+// next habitat evaluation. Display opacity by itself has no such meaning.
+function outsideHabitat(a){
+ a.outOfHabitat=true;
+ a.visibility=0;
+}
+
 export function updateAgentAI(a,dt,ctx,isPlaced=false){
+ if(a.outOfHabitat)a.outOfHabitat=false;
  const escaping=a.releaseAlarm;
  runAgentAI(a,dt,ctx,isPlaced);
  // A fresh close threat can take over from routine avoidance. Keep the

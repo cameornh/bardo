@@ -12,15 +12,13 @@ For every change, state what carries the effect, where it comes from, what limit
 
 A species can have a characteristic diet, gait, anatomy or learned response. A material can have measured properties. A generated object can start in a particular arrangement. The concern is using identity, the player action or a desired outcome in place of an interaction. Keep deliberate artistic choices and cheap approximations when they preserve the relevant invariants. Measure the cost before increasing resolution. Do not replace one list of special cases with a larger parameter table that encodes the same outcomes.
 
-## Resume here
+## Status
 
-**1 of the 14 original findings remains open.** [Items 1–13 are resolved](#evidence-of-progress). Next, take item 14. Hold occupancy and geometry fixed while changing camera distance and display detail. Then move the cover and repeat.
-
-## Priority 3 · Anatomy, perception and behaviour
-
-14. **Presence versus interaction.** [Animal contact](../../src/asset-studio/island-shore/animal-contact.js) combines visibility, life state and species fallback in availability. Separate occupancy and actual occlusion from display fading. Derive reach and mass from the active individual and its anatomy. Test a hidden animal under movable cover, a transient swimmer and an unloaded population sampled back into an enclosure. Changing view or LOD alone must leave the outcome unchanged.
+**All 14 original findings are resolved.** The original audit is complete. The [project rule](../../AGENTS.md#first-principle-for-every-change) still applies to every change.
 
 ## Evidence of progress
+
+- **14 · Resolved.** [Animal contact](../ecology/BACKLOG.md#physical-contact-and-occupancy) uses the animal’s current occupancy, dimensions and pose, then checks the path against the present geometry. In the [interactive comparison](../../tests/studio-wildlife-contact.html), moving a coquina rock opened and closed access to a mite. All 336 settings agreed across views, even when the distant view drew nothing. The [numerical checks](../../tests/studio-wildlife-contact.test.js) include a returning animal in a cage, a visiting squid, a shell opening, a folded wing and an unfamiliar body at two scales.
 
 - **13 · Resolved.** [Restraint and escape](../ecology/BACKLOG.md#restraint-and-escape) share sensory evidence, locomotor traits and a finite muscle reserve. Effort while held carries over to release. [Try the comparison](../../tests/studio-wildlife-defence.html) or run the [numerical checks](../../tests/studio-wildlife-defence.test.js). At equal danger, the same unfamiliar runner covered 72 cm on dry ground, 12 cm submerged and 24 cm exhausted in 0.75 s after either a release or a predator encounter. A wall diverted the dash. After travel, a second handling changed how a gull responded to a later approach.
 

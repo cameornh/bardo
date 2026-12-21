@@ -1,5 +1,5 @@
 import {senses,perceivePlayer,vigilance} from '../animal-attention.js';
-import {available,groups} from './animal-contact.js';
+import {available,forEachAnimal} from '../wildlife-presence.js';
 import {exert,observeDanger,respondToCue} from '../wildlife-defence.js';
 import {startEscape} from './release-response.js';
 
@@ -91,13 +91,9 @@ function startle(a,point,radius,caught,time,land,level,aim=false){
 export function alertNeighbors(sim,point,radius,caught){
  const time=sim.time??0,level=sim.swaleLevel??sim.land?.climate?.seaLevelOffset??0;
  function check(a){
-  if(available(a))startle(a,point,radius,caught,time,sim.land,level);
+  if(available(a,sim.ecology))startle(a,point,radius,caught,time,sim.land,level);
  }
- for(const a of sim.agents)check(a);
- for(const rec of sim.sectorRecords.values())for(const group of groups){
-  const entries=rec[group];
-  if(entries)for(const a of entries)check(a);
- }
+ forEachAnimal(sim,check);
 }
 
 // Placed animals are driven by rigid bodies on the physics thread. Keep this

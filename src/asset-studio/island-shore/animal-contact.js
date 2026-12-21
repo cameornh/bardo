@@ -1,40 +1,103 @@
 import {Vector3} from 'three';
+import {available,forEachAnimal} from '../wildlife-presence.js';
+import {dimensions,animalMass,bodyLength} from '../wildlife-anatomy.js';
+import {envelope,nearestPoint,rayDistance} from '../wildlife-envelope.js';
+import {ShelterGeometry,shelterChanges} from '../shelter-geometry.js';
+import {clear} from '../shelter-clearance.js';
+import {bindBarriers} from '../wildlife-barriers.js';
+export {available,groups} from '../wildlife-presence.js';
+export {bodyLength,animalMass} from '../wildlife-anatomy.js';
 
-// These animals are owned by their habitat sector, not by the resident
-// roster. Never insert another copy into the food web to make one pickable.
-export const groups=['callSites','duneSites','visitors','mackerel','squid'];
-export const bodyLength=a=>a.len??(a.size==null ? .023 : a.speciesId ? 2*a.size : a.size);
-export function animalMass(a){
- const l=bodyLength(a),snake=a.kind==='snakes';
- const width=a.width??(snake ? .027 : .3*l);
- // A bee's height field is the height of its flower above the sand.
- const height=a.kind?width:a.height??.3*l;
- return 600*l*width*height;
-}
-export function available(a){
- if(a.alive===false||a.carried||a.sessile)return false;
- if(a.kind)return !!a.present;
- if(a.len!=null)return a.emerged&&a.visibility>=.15;
- return a.state!=='consumed'&&a.state!=='dried'&&a.visibility*(a.presence??(a.speciesId==='brief-squid'?0:1))>=.15;
+// The decision worker can be a tick behind the moving cover. Share its
+// static tile format, never its last choice of shelter or a drawn tile.
+const spaces=new WeakMap();
+function space(sim,physics,land,p,distance){
+ if(!land?.height)return;
+ if(physics?.bodies||physics?.barriers!==undefined)bindBarriers(land,physics);
+ let geo=spaces.get(sim);
+ if(!geo){geo=new ShelterGeometry();spaces.set(sim,geo);}
+ const near=(x,z)=>Math.abs(x-p.x)<distance+3&&Math.abs(z-p.z)<distance+3;
+ const props=physics?.shore?.props;
+ const edits=physics?.shelterEdits??(props?shelterChanges(props,land,physics.sandTerrain,near):sim._shelters?.changed);
+ geo.bind(land,sim.swaleLevel,edits);
+ // An in-process decision world already has the same immutable supports.
+ const existing=sim._shelters;
+ if(existing?.base===geo.base&&existing.revision===geo.revision)geo.tiles=existing.tiles;
+ return geo;
 }
 
-export function collectHand(sim,point,radius,hand,aimed){
- function contact(a,key){
-  if(!available(a))return;
-  const x=a.x-point.x,y=a.y-point.y,z=a.z-point.z;
-  // The aimed skin sample is already inside the sphere. A wing tip or tail
-  // can be well outside the torso, but should not inflate nearby grabs.
-  const extent=a.kind?Math.min(.05,bodyLength(a)*.6):.5*Math.max(bodyLength(a),a.width??0);
-  if(a!==aimed&&x*x+y*y+z*z>(radius+extent)**2)return;
-  // A broad grip on the roof must leave the hidden floor occupant.
-  // A direct pick through the entrance is still a normal animal grab.
-  if(a.refuge?.gap!=null&&a!==aimed&&(a.refuge.door||point.y>a.y+.5*(a.height??.008)*(a.sizeScale??1)))return;
+// A canal constrains contact only while the body is inside its current
+// volume. A remembered door can move, be removed or have a new occupant.
+function containingMouth(parts,a){
+ for(const o of parts){
+  if(!o.interior)continue;
+  const x=a.x-o.x,y=a.y-o.y,z=a.z-o.z,t=x*o.dx+y*o.dy+z*o.dz;
+  if(t>0&&t<o.depth&&x*x+y*y+z*z-t*t<o.radius*o.radius)return o;
+ }
+}
+
+function query(sim,p,radius,physics,ray,limit,onContact,sample){
+ let geo;
+ const land=sim.land;
+ forEachAnimal(sim,(a,key)=>{
+  const x=a.x-p.x,y=a.y-p.y,z=a.z-p.z;
+  const t=ray?Math.max(0,Math.min(limit,x*ray.direction.x+y*ray.direction.y+z*ray.direction.z)):0;
+  const dx=ray?x-ray.direction.x*t:x,dy=ray?y-ray.direction.y*t:y,dz=ray?z-ray.direction.z*t:z;
+  // Reject distant slots before resolving local stock or touching scenery.
+  const extent=Math.max(bodyLength(a)*1.2,a.width??0,a.kind?0:a.height??0,a.wingSpan??0)*(a.sizeScale??1);
+  if(!(dx*dx+dy*dy+dz*dz<=(radius+extent)**2)||!available(a,sim.ecology))return;
+  const size=dimensions(a);
+  if(!(size.l>0&&size.w>0&&size.h>0))return;
+  // A central body can fit in a much smaller bound than the broad
+  // locomotor span. Skip tile generation on empty reaches near that span.
+  if(!a.kind&&!a.wingSpan&&!a.crabRig&&!a.bipedRig&&a!==sample&&
+     dx*dx+dy*dy+dz*dz>(radius+.5*Math.max(size.l,size.w,size.h))**2)return;
+  geo??=space(sim,physics,land,p,ray?limit:radius);
+  // Sweep the entire approach, including intervening supports in a
+  // neighbouring tile. A hand starts at its centre, a pointer at the eye.
+  let parts=geo?.loose??[];
+  if(geo&&sim.habitatTravel&&land.environment){
+   const span=.5*Math.max(Math.abs(x),Math.abs(z));
+   parts=geo.nearby(p.x+x*.5,p.z+z*.5,span+extent);
+  }
+  const mouth=containingMouth(parts,a);
+  let hit,dist=ray?limit:radius+1e-9;
+  for(const e of envelope(a,size,land,mouth)){
+   let q,d;
+   if(ray){
+    d=rayDistance(e,ray);
+    if(!(d>=.001&&d<dist))continue;
+    q=ray.at(d,new Vector3());
+   }else{
+    q=nearestPoint(e,p);
+    d=q.distanceTo(p);
+    if(!(d<dist))continue;
+   }
+   if(geo&&!clear(geo,p,q,0,parts,mouth))continue;
+   hit=q;dist=d;
+   if(!ray)break;
+  }
+  // Pre-habitat callers can supply an observed surface point for an
+  // unposed body. Live hands and fully posed bodies never use this hint.
+  if(!hit&&sample===a&&a.yaw==null&&!sim.habitatTravel&&
+     (!geo||clear(geo,p,a,0,parts,mouth)))hit=p;
+  if(!hit)return;
+  if(ray)limit=dist;
+  onContact(a,key,size,hit,dist);
+ });
+}
+
+export function pickAnimal(sim,ray,nearest,limit,physics){
+ query(sim,ray.origin,0,physics,ray,Math.min(limit,nearest?.distance??Infinity),(animal,key,size,point,distance)=>{
+  nearest={animal,point,distance};
+ });
+ return nearest;
+}
+
+export function collectHand(sim,point,radius,hand,sample,physics){
+ query(sim,point,radius,physics,null,0,(a,sector,size)=>{
+  const offset=new Vector3(a.x-point.x,a.y-point.y,a.z-point.z);
   a.carried=true;
-  hand.push({animal:a,offset:new Vector3(x,y,z),mass:animalMass(a),sector:key});
- }
- for(const a of sim.agents)contact(a,a.sectorKey);
- for(const [key,rec] of sim.sectorRecords)for(const group of groups){
-  const list=rec[group];if(!list)continue;
-  for(const a of list)contact(a,key);
- }
+  hand.push({animal:a,offset,size,mass:animalMass(a,size),sector});
+ },sample);
 }

@@ -110,10 +110,7 @@ export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0){
   if(spread>.02){
    // Span is measured tip-to-tip, including the body. The upper arm
    // and hand rotate around the same wrist and carry the same white bar.
-   const half=(dimensions.wingSpan||L*2)*.5/L;
-   const flap=feint?-.52:rig?.wingFlap||0,outer=feint?-.57:rig?.wingOuterFlap??flap;
-   const sh=[.012,.049,.083*side],wrist=[mix(-.16,.104,spread),.05+flap*half*.46*spread,side*(.105+(.49*half-.105)*spread)];
-   const tip=[mix(-p.wing,-.231,spread),.049+outer*half*.81*spread,side*mix(.039,half,spread)];
+   const {sh,wrist,tip}=beachWing(a,p,side,L,dimensions,spread,feint);
    link('arm',5,sh,wrist,.158,.026,back,forward,.49);
    if(dist<8){
     for(let j=0;j<6;j++){
@@ -222,4 +219,14 @@ export function sculptBeachBird(id,body,stamp,mark,upHint){
  stroke('tail',[-.346,.03],[0,.052,-1],p.tail-.335,.58,white,.51);
  // The call animation hinges a second ribbon off this stroke when placed.
  stroke('bill',[x+r,y-.019],[0,-.08,1],p.bill,2*p.depth/p.bill,black,.81);
+}
+
+// Landmarks shared by the skin and the physical contact envelope.
+export function beachWing(a,p,side,L,dimensions,spread,feint){
+ const rig=a.bipedRig;
+ const half=(dimensions.wingSpan||L*2)*.5/L;
+ const flap=feint?-.52:rig?.wingFlap||0,outer=feint?-.57:rig?.wingOuterFlap??flap;
+ const sh=[.012,.049,.083*side],wrist=[mix(-.16,.104,spread),.05+flap*half*.46*spread,side*(.105+(.49*half-.105)*spread)];
+ const tip=[mix(-p.wing,-.231,spread),.049+outer*half*.81*spread,side*mix(.039,half,spread)];
+ return {sh,wrist,tip};
 }

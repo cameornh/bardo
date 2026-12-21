@@ -1,3 +1,4 @@
+import {handReach} from './grab-gesture.js';
 import {fireLamps} from './fire-light.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {finishIndex} from './spectral-optics.js';
@@ -513,7 +514,8 @@ export class StudioView{
   if(ignoreFluids&&fluidMaterial(this.library.materials[this.materialIndices.get(materialId)]))continue;
   normal.fromArray(s.normals,i).applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(part.matrixWorld));nearest={point:world.clone(),normal:normal.clone(),distance,partId:part.userData.partId,instanceId:group.userData.instanceId,localPoint:p.clone(),materialId,assetId:group.userData.assetId};}}
  if(this.garden){nearest=this.garden.reeds.pick(ray,nearest,this.activePhysics,marks);nearest=this.garden.props.pick(ray,nearest,grab);const fauna=this.garden.fauna;
-  nearest=(identify||(grab&&this.islandShore))?fauna.hover.pick(ray,fauna.ellipsoids,nearest,2/(this.camera.projectionMatrix.elements[5]*this.canvas.clientHeight)):fauna.pick(ray,nearest);
+  nearest=grab&&this.islandShore?fauna.pickGrab(ray,nearest,handReach):
+   identify?fauna.hover.pick(ray,fauna.ellipsoids,nearest,2/(this.camera.projectionMatrix.elements[5]*this.canvas.clientHeight)):fauna.pick(ray,nearest);
  }
  if(marks&&this.paintView?.batches.length)nearest=this.paintView.pick(ray,nearest);
  nearest=this.sectionView?.pick(this.raycaster,nearest)??nearest;

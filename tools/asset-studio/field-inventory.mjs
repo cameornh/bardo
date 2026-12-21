@@ -196,6 +196,24 @@ for(const r of records){
    gait.leap?'Repeated struggles shorten its next leap.':
    'It can push harder with a foothold. Struggling tires it and slows its retreat.';
   if(response)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+response;
+  const reach=shorebirdForms[r.id]?'A spread wing is within reach well beyond the body. It folds against the bird on landing.':
+   crabForms[r.id]?'An extended claw can be reached past the edge of a rock.':
+   r.id==='snakes'?'The narrow tail follows the bends of the body along the sand.':
+   r.id==='bees'?'Look for the small body just above the flower head.':
+   r.id==='mice'?'A mouse inside its burrow is out of reach.':
+   r.id==='sand-field-cricket'||r.id==='marsh-conehead'?'A nymph is smaller and much lighter than an adult.':
+   r.id==='bay-scallop'?'Reach the exposed shell above the seabed.':
+   r.id==='cownose-ray'||r.id==='atlantic-stingray'?'The flat disc extends well to either side of the head.':
+   r.id==='brief-squid'?'The mantle turns as the squid switches from swimming to jetting.':
+   r.id==='spanish-mackerel'?'A departing school may still be visible after it leaves the local stretch of water.':
+   r.id==='portuguese-man-o-war'?'The float remains within reach when stranded.':
+   gait.passive?'A stranded bell remains within reach until it dries out.':
+   profile({speciesId:r.id})?.interior?'Reach through the opening or lift the cover to expose it.':
+   profile({speciesId:r.id})?'A covering rock can be lifted without taking the animal underneath.':
+   bedById.has(r.id)||gait.dig?'Only exposed parts can be reached from above the sand.':
+   gait.water?'The flank is a broad target from the side and a narrow one from above.':
+   'The body occupies only a small part of the space between the wings.';
+  if(!gait.fixed)r.note+=' '+reach;
  }
  const cover=profile({speciesId:r.id});
  if(cover){

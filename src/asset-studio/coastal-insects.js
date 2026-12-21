@@ -1,3 +1,4 @@
+import {insectScale} from './wildlife-anatomy.js';
 import {watchHandler} from './island-shore/handling-memory.js';
 import {advanceAlarm,exert,observeDanger,respondToCue} from './wildlife-defence.js';
 import {forecastMotion,commitMotion,startleDistance} from './wildlife-insect-motion.js';
@@ -340,7 +341,7 @@ export function insectSignal(kind,random,rate,variant){
 // surface. Preserve hop and climbing heights relative to the simulation bed.
 export function insectDisplayY(a,bed){
  if(!bed||a.carried||a.refuge?.gap!=null||a.coverGoal)return a.y;
- const lift=a.kind===cricket&&!a.hop ? .007*((a.adult?1:.62)*(.96+.04*a.voice)-1) : 0;
+ const lift=a.kind===cricket&&!a.hop ? .007*(insectScale(a)-1) : 0;
  return bed.height(a.x,a.z)+(a.y-a.bed)+lift;
 }
 
@@ -352,7 +353,7 @@ export function drawInsects(sites,camera,limit,out,span,record,bed,outside=null)
   if(!a.present)continue;
   const distance=camera?Math.hypot(a.x-camera.x,a.y-camera.y,a.z-camera.z):0;
   if(distance>Math.min(limit,15))continue;
-  const marsh=a.kind===cone,scale=.001*(a.adult?1:.62)*(.96+.04*a.voice);
+  const marsh=a.kind===cone,scale=.001*insectScale(a);
   const base=insectDisplayY(a,bed);
   let fx=Math.cos(a.yaw),fy=0,fz=Math.sin(a.yaw);
   let nx=0,ny=1,nz=0;

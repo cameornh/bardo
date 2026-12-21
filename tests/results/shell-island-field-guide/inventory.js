@@ -280,7 +280,7 @@ const inventory=[
   "id": "mole-crab",
   "name": "Atlantic Mole Crab",
   "latin": "Emerita talpoida",
-  "note": "Sand Flea / Anomura. Digs back into the sand after release and remains sensitive to disturbances nearby. Digging starts on contact with the bed and slows with fatigue."
+  "note": "Sand Flea / Anomura. Digs back into the sand after release and remains sensitive to disturbances nearby. Digging starts on contact with the bed and slows with fatigue. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Beach",
@@ -289,7 +289,7 @@ const inventory=[
   "id": "beach-hopper",
   "name": "Atlantic Beach Hopper",
   "latin": "Americorchestia megalophthalma",
-  "note": "Sand Flea / Amphipod. Leaps away after release or a nearby grab and stays alert for the next approach. Repeated struggles shorten its next leap. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
+  "note": "Sand Flea / Amphipod. Leaps away after release or a nearby grab and stays alert for the next approach. Repeated struggles shorten its next leap. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -298,7 +298,7 @@ const inventory=[
   "id": "ghost-crab",
   "name": "Atlantic Ghost Crab",
   "latin": "Ocypode quadrata",
-  "note": "During nest raids, hungry crabs can take exposed eggs and small downy chicks. Watch them retreat toward cover when a parent swoops. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
+  "note": "During nest raids, hungry crabs can take exposed eggs and small downy chicks. Watch them retreat toward cover when a parent swoops. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",
@@ -307,7 +307,7 @@ const inventory=[
   "id": "fiddler-crab",
   "name": "Sand Fiddler Crab",
   "latin": "Leptuca pugilator",
-  "note": "Intertidal Swale Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. The male’s small claw fits into narrower gaps than the large display claw."
+  "note": "Intertidal Swale Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. The male’s small claw fits into narrower gaps than the large display claw."
  },
  {
   "status": "Beach",
@@ -316,7 +316,7 @@ const inventory=[
   "id": "blue-crab",
   "name": "Atlantic Blue Crab",
   "latin": "Callinectes sapidus",
-  "note": "Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Can take cover beneath a low overhang underwater. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
+  "note": "Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Immersion gives it purchase. A long struggle leaves less strength for the next swim. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang underwater. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",
@@ -325,7 +325,7 @@ const inventory=[
   "id": "speckled-crab",
   "name": "Speckled Swimming Crab",
   "latin": "Arenaeus cribrarius",
-  "note": "Surf Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Can take cover beneath a low overhang underwater. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
+  "note": "Surf Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Immersion gives it purchase. A long struggle leaves less strength for the next swim. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang underwater. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",
@@ -334,7 +334,7 @@ const inventory=[
   "id": "bay-scallop",
   "name": "Bay Scallop",
   "latin": "Argopecten irradians",
-  "note": "Benthic Bivalve. Claps its valves and swims in bursts after handling. Repeated disturbance can trigger another escape. Immersion gives it purchase. A long struggle leaves less strength for the next swim."
+  "note": "Benthic Bivalve. Claps its valves and swims in bursts after handling. Repeated disturbance can trigger another escape. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach the exposed shell above the seabed."
  },
  {
   "status": "Beach",
@@ -343,7 +343,7 @@ const inventory=[
   "id": "sand-gnat",
   "name": "Saltmarsh Sand Gnat",
   "latin": "Culicoides furens",
-  "note": "Biting Midge / Gnat. Flies away from a grab and becomes quicker to dodge subsequent reaches. A long struggle reduces the speed of its next flight."
+  "note": "Biting Midge / Gnat. Flies away from a grab and becomes quicker to dodge subsequent reaches. A long struggle reduces the speed of its next flight. The body occupies only a small part of the space between the wings."
  },
  {
   "status": "Beach",
@@ -352,7 +352,7 @@ const inventory=[
   "id": "kelp-fly",
   "name": "Wrack Kelp Fly",
   "latin": "Coelopa / Ephydridae",
-  "note": "Wrack Shore Fly. Flies away from a grab and becomes quicker to dodge subsequent reaches. A long struggle reduces the speed of its next flight."
+  "note": "Wrack Shore Fly. Flies away from a grab and becomes quicker to dodge subsequent reaches. A long struggle reduces the speed of its next flight. The body occupies only a small part of the space between the wings."
  },
  {
   "status": "Beach",
@@ -361,7 +361,7 @@ const inventory=[
   "id": "dragonlet",
   "name": "Seaside Dragonlet",
   "latin": "Erythrodiplax berenice",
-  "note": "Aerial Insect Predator. Flies away from a grab and becomes quicker to dodge subsequent reaches. A long struggle reduces the speed of its next flight."
+  "note": "Aerial Insect Predator. Flies away from a grab and becomes quicker to dodge subsequent reaches. A long struggle reduces the speed of its next flight. The body occupies only a small part of the space between the wings."
  },
  {
   "status": "Beach",
@@ -370,7 +370,7 @@ const inventory=[
   "id": "sanderling",
   "name": "Sanderling",
   "latin": "Calidris alba",
-  "note": "Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale winter head and breast turn rusty in spring. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip."
+  "note": "Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale winter head and breast turn rusty in spring. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip."
  },
  {
   "status": "Beach",
@@ -379,7 +379,7 @@ const inventory=[
   "id": "laughing-gull",
   "name": "Laughing Gull",
   "latin": "Leucophaeus atricilla",
-  "note": "Shared care. Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders during nest raids while the other stays with the eggs. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip."
+  "note": "Shared care. Both adults incubate up to three eggs and bring back partly digested food. One can swoop at intruders during nest raids while the other stays with the eggs. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip."
  },
  {
   "status": "Beach",
@@ -388,7 +388,7 @@ const inventory=[
   "id": "royal-tern",
   "name": "Royal Tern",
   "latin": "Thalasseus maximus",
-  "note": "Shared care. The pair takes turns on a single egg and can defend it during nest raids. Chicks gather on dry sand with nearby broods. Each pair brings fish to its own young, even after first flight. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip."
+  "note": "Shared care. The pair takes turns on a single egg and can defend it during nest raids. Chicks gather on dry sand with nearby broods. Each pair brings fish to its own young, even after first flight. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip."
  },
  {
   "status": "Beach",
@@ -397,7 +397,7 @@ const inventory=[
   "id": "baitfish",
   "name": "Bay Anchovy & Silverside",
   "latin": "Anchoa mitchilli",
-  "note": "Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
+  "note": "Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
   "group": "Bony fish"
  },
  {
@@ -407,7 +407,7 @@ const inventory=[
   "id": "red-drum",
   "name": "Red Drum",
   "latin": "Sciaenops ocellatus",
-  "note": "Look for a black spot just above the base of the tail. The copper back fades to a pale belly. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim.",
+  "note": "Look for a black spot just above the base of the tail. The copper back fades to a pale belly. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
   "group": "Bony fish"
  },
  {
@@ -417,7 +417,7 @@ const inventory=[
   "id": "spotted-seatrout",
   "name": "Spotted Seatrout",
   "latin": "Cynoscion nebulosus",
-  "note": "Black spots run down the olive back and onto the broad tail. Look for the long jaw and a deep notch between the dorsal fins. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim.",
+  "note": "Black spots run down the olive back and onto the broad tail. Look for the long jaw and a deep notch between the dorsal fins. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
   "group": "Bony fish"
  },
  {
@@ -427,7 +427,7 @@ const inventory=[
   "id": "southern-flounder",
   "name": "Southern Flounder",
   "latin": "Paralichthys lethostigma",
-  "note": "Both eyes look up from the mottled side. Long fin fringes trace the edge of the flat body as it settles into the sand. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Can take cover beneath a low overhang underwater.",
+  "note": "Both eyes look up from the mottled side. Long fin fringes trace the edge of the flat body as it settles into the sand. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater.",
   "group": "Bony fish"
  },
  {
@@ -437,7 +437,7 @@ const inventory=[
   "id": "pompano",
   "name": "Juvenile Florida Pompano",
   "latin": "Trachinotus carolinus",
-  "note": "The deep silver body narrows sharply at the yellow forked tail. Two tall, swept fins face each other across the body. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim.",
+  "note": "The deep silver body narrows sharply at the yellow forked tail. Two tall, swept fins face each other across the body. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above.",
   "group": "Bony fish"
  },
  {
@@ -447,7 +447,7 @@ const inventory=[
   "id": "pinfish",
   "name": "Gulf Pinfish",
   "latin": "Lagodon rhomboides",
-  "note": "A black shoulder spot interrupts the narrow gold stripes. Dense seagrass shelters the fish as it feeds on blade algae and small animals. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
+  "note": "A black shoulder spot interrupts the narrow gold stripes. Dense seagrass shelters the fish as it feeds on blade algae and small animals. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
   "group": "Bony fish"
  },
  {
@@ -457,7 +457,7 @@ const inventory=[
   "id": "killifish",
   "name": "Sheepshead Minnow",
   "latin": "Cyprinodon variegatus",
-  "note": "A small upturned mouth, dark bars and a rounded tail distinguish this swale fish. Males can show a blue nape and orange belly. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
+  "note": "A small upturned mouth, dark bars and a rounded tail distinguish this swale fish. Males can show a blue nape and orange belly. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
   "group": "Bony fish"
  },
  {
@@ -467,7 +467,7 @@ const inventory=[
   "id": "atlantic-stingray",
   "name": "Atlantic Stingray",
   "latin": "Hypanus sabinus",
-  "note": "Rajiform Batoid. Undulates its fins while held and swims away on release. Stays alert to more reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim."
+  "note": "Rajiform Batoid. Undulates its fins while held and swims away on release. Stays alert to more reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flat disc extends well to either side of the head."
  },
  {
   "status": "Beach",
@@ -476,7 +476,7 @@ const inventory=[
   "id": "bonnethead-shark",
   "name": "Juvenile Bonnethead Shark",
   "latin": "Sphyrna tiburo",
-  "note": "Coastal Hammerhead. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim."
+  "note": "Coastal Hammerhead. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flank is a broad target from the side and a narrow one from above."
  },
  {
   "status": "Beach",
@@ -485,7 +485,7 @@ const inventory=[
   "id": "coquina-clam",
   "name": "Variable Coquina Clam",
   "latin": "Donax variabilis",
-  "note": "The short, angular end carries two siphons. A muscular foot pulls the rounded end into wet sand. Some shells have dark rays across their growth rings, while others are almost plain. Digs back into the sand after release and remains sensitive to disturbances nearby. Digging starts on contact with the bed and slows with fatigue."
+  "note": "The short, angular end carries two siphons. A muscular foot pulls the rounded end into wet sand. Some shells have dark rays across their growth rings, while others are almost plain. Digs back into the sand after release and remains sensitive to disturbances nearby. Digging starts on contact with the bed and slows with fatigue. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Beach",
@@ -494,7 +494,7 @@ const inventory=[
   "id": "hermit-crab",
   "name": "Thin-Striped Hermit Crab",
   "latin": "Clibanarius vittatus",
-  "note": "Shell-Carrying Crab. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
+  "note": "Shell-Carrying Crab. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",
@@ -503,7 +503,7 @@ const inventory=[
   "id": "tiger-beetle",
   "name": "Eastern Beach Tiger Beetle",
   "latin": "Habroscelimorpha dorsalis",
-  "note": "Cursorial Beach Beetle. Sprints away when released. May start running before the next grab closes. It can push harder with a foothold. Struggling tires it and slows its retreat. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
+  "note": "Cursorial Beach Beetle. Sprints away when released. May start running before the next grab closes. It can push harder with a foothold. Struggling tires it and slows its retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -512,7 +512,7 @@ const inventory=[
   "id": "racerunner",
   "name": "Six-Lined Racerunner",
   "latin": "Aspidoscelis sexlineata",
-  "note": "Foredune Whiptail Lizard. Wriggles in the grip and sprints away on release. Can dodge another reach while still wary. It can push harder with a foothold. Struggling tires it and slows its retreat. Can take cover beneath a low overhang on exposed ground."
+  "note": "Foredune Whiptail Lizard. Wriggles in the grip and sprints away on release. Can dodge another reach while still wary. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -521,7 +521,7 @@ const inventory=[
   "id": "grass-shrimp",
   "name": "Daggerblade Grass Shrimp",
   "latin": "Palaemonetes pugio",
-  "note": "Grazes algae from seagrass. Thinning blades leave less shelter from predators. Flicks its tail and bursts away underwater. Further reaches can startle it from farther away. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Grazes algae from seagrass. Thinning blades leave less shelter from predators. Flicks its tail and bursts away underwater. Further reaches can startle it from farther away. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -530,7 +530,7 @@ const inventory=[
   "id": "marsh-periwinkle",
   "name": "Saltmarsh Periwinkle",
   "latin": "Littoraria irrorata",
-  "note": "Grazes algal film along the swale edge and climbs cordgrass as the tide rises. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Grazes algal film along the swale edge and climbs cordgrass as the tide rises. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -539,7 +539,7 @@ const inventory=[
   "id": "wilsons-plover",
   "name": "Wilson’s plover",
   "latin": "Anarhynchus wilsonia",
-  "note": "Shared care. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. Chicks pick up their own prey within hours of hatching. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip."
+  "note": "Shared care. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. Chicks pick up their own prey within hours of hatching. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip."
  },
  {
   "status": "Beach",
@@ -548,7 +548,7 @@ const inventory=[
   "id": "american-oystercatcher",
   "name": "American oystercatcher",
   "latin": "Haematopus palliatus",
-  "note": "Shared care. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip."
+  "note": "Shared care. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months. Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush. A close pursuer can turn the escape. Struggling in a grip shortens the first burst. A spread wing is within reach well beyond the body. It folds against the bird on landing. A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip."
  },
  {
   "status": "Beach",
@@ -557,7 +557,7 @@ const inventory=[
   "id": "diamondback-terrapin",
   "name": "Diamondback terrapin",
   "latin": "Malaclemys terrapin",
-  "note": "Look for nested rings on each shell plate, a knobby ridge down the back and a spotted neck. Paddles through brackish shallows and climbs onto sandy banks to bask. Scrambles on land or dives in water. A recent scare increases the distance at which it retreats. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Can take cover beneath a low overhang at the water’s edge."
+  "note": "Look for nested rings on each shell plate, a knobby ridge down the back and a spotted neck. Paddles through brackish shallows and climbs onto sandy banks to bask. Scrambles on land or dives in water. A recent scare increases the distance at which it retreats. Immersion gives it purchase. A long struggle leaves less strength for the next swim. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang at the water’s edge."
  },
  {
   "status": "Beach",
@@ -575,7 +575,7 @@ const inventory=[
   "id": "petal-mite",
   "name": "Petal mite",
   "latin": "Imagined species",
-  "note": "A long rust-colored snout emerges from a coat of pale bristles. Searches driftwood for scraps and darts out when a shelter is lifted. It can push harder with a foothold. Struggling tires it and slows its retreat. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
+  "note": "A long rust-colored snout emerges from a coat of pale bristles. Searches driftwood for scraps and darts out when a shelter is lifted. It can push harder with a foothold. Struggling tires it and slows its retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -584,7 +584,7 @@ const inventory=[
   "id": "mudbean",
   "name": "Fork crab",
   "latin": "Imagined species",
-  "note": "Holds its long, forked arms above the sand when startled. Grazes the damp strand and takes cover beneath raised rock edges and low roofs. It can push harder with a foothold. Struggling tires it and slows its retreat. Can take cover beneath a low overhang on exposed ground."
+  "note": "Holds its long, forked arms above the sand when startled. Grazes the damp strand and takes cover beneath raised rock edges and low roofs. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -593,7 +593,7 @@ const inventory=[
   "id": "hobbleshell",
   "name": "Hobbleshell",
   "latin": "Imagined species",
-  "note": "Pulls its dark plum feet inside and settles onto the sand between short bursts of hops. An empty shell often lies on its side with the opening exposed. It can push harder with a foothold. Struggling tires it and slows its retreat. Can take cover beneath a low overhang on exposed ground. After death the hollow case can house a much smaller animal."
+  "note": "Pulls its dark plum feet inside and settles onto the sand between short bursts of hops. An empty shell often lies on its side with the opening exposed. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground. After death the hollow case can house a much smaller animal."
  },
  {
   "status": "Beach",
@@ -602,7 +602,7 @@ const inventory=[
   "id": "violet-lookout",
   "name": "Shingle skipper",
   "latin": "Imagined species",
-  "note": "Watches from branches and rocks. Bends down and curls its nose around pebbles to tend a crescent below its perch. It can push harder with a foothold. Struggling tires it and slows its retreat. Can take cover beneath a low overhang on exposed ground. Its flexible nose can dip beneath an edge, provided the thick tip still fits."
+  "note": "Watches from branches and rocks. Bends down and curls its nose around pebbles to tend a crescent below its perch. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground. Its flexible nose can dip beneath an edge, provided the thick tip still fits."
  },
  {
   "status": "Beach",
@@ -611,7 +611,7 @@ const inventory=[
   "id": "checker-curl",
   "name": "Tide nautilus",
   "latin": "Imagined species",
-  "note": "Rests and walks on the seabed between swims. Hauls itself over damp sand on its mauve arms. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Rests and walks on the seabed between swims. Hauls itself over damp sand on its mauve arms. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -620,7 +620,7 @@ const inventory=[
   "id": "blue-veilfin",
   "name": "Blue veilfin",
   "latin": "Imagined species",
-  "note": "A blunt snout and long feeding arms lead a blue mantle with paired markings and a fine fringe. Jets away from sudden movement. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Can take cover beneath a low overhang underwater."
+  "note": "A blunt snout and long feeding arms lead a blue mantle with paired markings and a fine fringe. Jets away from sudden movement. Immersion gives it purchase. A long struggle leaves less strength for the next swim. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater."
  },
  {
   "status": "Beach",
@@ -629,7 +629,7 @@ const inventory=[
   "id": "pink-thread",
   "name": "Driftwood worm",
   "latin": "Imagined species",
-  "note": "A soft nap covers its pale clay-colored segments. Slips under driftwood and low stone rims. Stays on the sand when the roof moves. It can push harder with a foothold. Struggling tires it and slows its retreat. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
+  "note": "A soft nap covers its pale clay-colored segments. Slips under driftwood and low stone rims. Stays on the sand when the roof moves. It can push harder with a foothold. Struggling tires it and slows its retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -638,7 +638,7 @@ const inventory=[
   "id": "milk-star",
   "name": "Milk star",
   "latin": "Imagined species",
-  "note": "A six-lobed ivory filter feeder with three recessed openings that shivers across the wet bed in short bursts. It can push harder with a foothold. Struggling tires it and slows its retreat. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "A six-lobed ivory filter feeder with three recessed openings that shivers across the wet bed in short bursts. It can push harder with a foothold. Struggling tires it and slows its retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -647,7 +647,7 @@ const inventory=[
   "id": "bees",
   "name": "Leafcutter bee",
   "latin": "Megachile sp.",
-  "note": "Visits open dune flowers. Flees or seeks cover. After a close call it responds to a hand from farther away. A long struggle reduces the speed of its next flight."
+  "note": "Visits open dune flowers. Flees or seeks cover. After a close call it responds to a hand from farther away. A long struggle reduces the speed of its next flight. Look for the small body just above the flower head."
  },
  {
   "status": "Beach",
@@ -656,7 +656,7 @@ const inventory=[
   "id": "mice",
   "name": "Choctawhatchee beach mouse",
   "latin": "Peromyscus polionotus allophrys",
-  "note": "Look for a buff back, white cheeks and a pale, short-haired tail. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. Can take cover beneath a low overhang on exposed ground."
+  "note": "Look for a buff back, white cheeks and a pale, short-haired tail. The mouse brings its forepaws to its muzzle as it eats. Seeds and crickets help feed the litter. Surplus grain carried to a burrow can sprout. A cricket tucked deep under a stone can stay beyond the mouse’s muzzle. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. A mouse inside its burrow is out of reach. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -665,7 +665,7 @@ const inventory=[
   "id": "spiders",
   "name": "Dune wolf spider",
   "latin": "Arctosa sp.",
-  "note": "Hunts near ground level. A low roof can shield a cricket if the spider cannot bring its jaws close enough. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
+  "note": "Hunts near ground level. A low roof can shield a cricket if the spider cannot bring its jaws close enough. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -674,7 +674,7 @@ const inventory=[
   "id": "snakes",
   "name": "Eastern coachwhip",
   "latin": "Masticophis flagellum",
-  "note": "Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches. A mouse can escape a strike by retreating beyond the reach of the snake’s head. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. Can take cover beneath a low overhang on exposed ground."
+  "note": "Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches. A mouse can escape a strike by retreating beyond the reach of the snake’s head. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. The narrow tail follows the bends of the body along the sand. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -683,7 +683,7 @@ const inventory=[
   "id": "sand-field-cricket",
   "name": "Sand field cricket",
   "latin": "Gryllus firmus",
-  "note": "Sings from warm, dry sand. Falls silent and jumps away. Another reach nearby can startle it again. Repeated struggles shorten its next leap. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
+  "note": "Sings from warm, dry sand. Falls silent and jumps away. Another reach nearby can startle it again. Repeated struggles shorten its next leap. A nymph is smaller and much lighter than an adult. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -692,7 +692,7 @@ const inventory=[
   "id": "marsh-conehead",
   "name": "Marsh conehead",
   "latin": "Neoconocephalus palustris",
-  "note": "Calls from emergent stems. Falls silent and retreats down the stem when handled or startled by a nearby grab. It can push harder with a foothold. Struggling tires it and slows its retreat. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
+  "note": "Calls from emergent stems. Falls silent and retreats down the stem when handled or startled by a nearby grab. It can push harder with a foothold. Struggling tires it and slows its retreat. A nymph is smaller and much lighter than an adult. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place."
  },
  {
   "status": "Beach",
@@ -701,7 +701,7 @@ const inventory=[
   "id": "moon-jelly",
   "name": "Moon jelly",
   "latin": "Aurelia spp.",
-  "note": "A translucent bell with four central rings. Pulses faster when released in water and drifts with the current. A stranded bell can refloat or dry out and leave blue spring gel."
+  "note": "A translucent bell with four central rings. Pulses faster when released in water and drifts with the current. A stranded bell can refloat or dry out and leave blue spring gel. A stranded bell remains within reach until it dries out."
  },
  {
   "status": "Beach",
@@ -710,7 +710,7 @@ const inventory=[
   "id": "sea-nettle",
   "name": "Sea nettle",
   "latin": "Chrysaora spp.",
-  "note": "Long tentacles trail beneath a striped bell. Pulses faster when released in water and drifts with the current. A stranded bell can refloat or dry out and leave blue spring gel."
+  "note": "Long tentacles trail beneath a striped bell. Pulses faster when released in water and drifts with the current. A stranded bell can refloat or dry out and leave blue spring gel. A stranded bell remains within reach until it dries out."
  },
  {
   "status": "Beach",
@@ -719,7 +719,7 @@ const inventory=[
   "id": "portuguese-man-o-war",
   "name": "Portuguese man o’ war",
   "latin": "Physalia physalis",
-  "note": "A floating colony. Shown stranded on sand. Drifts with the wind and current after release."
+  "note": "A floating colony. Shown stranded on sand. Drifts with the wind and current after release. The float remains within reach when stranded."
  },
  {
   "status": "Beach",
@@ -728,7 +728,7 @@ const inventory=[
   "id": "brief-squid",
   "name": "Atlantic brief squid",
   "latin": "Lolliguncula brevis",
-  "note": "Appears during brief school visits. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim."
+  "note": "Appears during brief school visits. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The mantle turns as the squid switches from swimming to jetting."
  },
  {
   "status": "Beach",
@@ -737,7 +737,7 @@ const inventory=[
   "id": "spanish-mackerel",
   "name": "Spanish mackerel",
   "latin": "Scomberomorus maculatus",
-  "note": "This seasonal hunter has gold spots, a dark first dorsal fin and rows of finlets leading to a deeply forked tail. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim.",
+  "note": "This seasonal hunter has gold spots, a dark first dorsal fin and rows of finlets leading to a deeply forked tail. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. A departing school may still be visible after it leaves the local stretch of water.",
   "group": "Bony fish"
  },
  {
@@ -747,7 +747,7 @@ const inventory=[
   "id": "cownose-ray",
   "name": "Cownose ray",
   "latin": "Rhinoptera bonasus",
-  "note": "A seasonal visitor to shallow feeding grounds. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim."
+  "note": "A seasonal visitor to shallow feeding grounds. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The flat disc extends well to either side of the head."
  },
  {
   "status": "Beach",
@@ -1036,7 +1036,7 @@ const inventory=[
   "id": "sand-amphipod",
   "name": "Burrowing sand amphipod",
   "latin": "Haustoriidae",
-  "note": "Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Ribbon worms hunt them. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Look for short bursts of movement across wet sand. Broad hind limbs paddle as these amphipods filter phytoplankton. Ribbon worms hunt them. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1045,7 +1045,7 @@ const inventory=[
   "id": "grass-cerith",
   "name": "Grass cerith",
   "latin": "Bittiolum varium",
-  "note": "A small grazer with a pointed, ribbed shell. Watch closely beside seagrass blades. It covers only a few millimetres in several seconds. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "A small grazer with a pointed, ribbed shell. Watch closely beside seagrass blades. It covers only a few millimetres in several seconds. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1054,7 +1054,7 @@ const inventory=[
   "id": "dwarf-brittle-star",
   "name": "Dwarf brittle star",
   "latin": "Amphipholis squamata",
-  "note": "Five jointed arms curl over the bottom as this slow crawler collects organic particles and grazes the diatom film. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Five jointed arms curl over the bottom as this slow crawler collects organic particles and grazes the diatom film. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1063,7 +1063,7 @@ const inventory=[
   "id": "ribbon-worm",
   "name": "Hunting ribbon worm",
   "latin": "Hoplonemertea",
-  "note": "Follow the copper stripe to see this hunter turn toward a nearby sand amphipod. A narrow crevice can stop the strike even after the worm has closed the distance. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Follow the copper stripe to see this hunter turn toward a nearby sand amphipod. A narrow crevice can stop the strike even after the worm has closed the distance. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1072,7 +1072,7 @@ const inventory=[
   "id": "ghost-shrimp",
   "name": "Burrowing ghost shrimp",
   "latin": "Callichirus major",
-  "note": "Unequal claws and a translucent fan tail distinguish this shrimp. Look for it on open sand or watch how a sand rim confines it in a shallow pool. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat."
+  "note": "Unequal claws and a translucent fan tail distinguish this shrimp. Look for it on open sand or watch how a sand rim confines it in a shallow pool. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Beach",
@@ -1081,7 +1081,7 @@ const inventory=[
   "id": "clam-worm",
   "name": "Clam worm",
   "latin": "Alitta succinea",
-  "note": "Paired paddles move in waves down the red-brown body as it searches the sediment. Watch it turn back at the edge of the water. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "Paired paddles move in waves down the red-brown body as it searches the sediment. Watch it turn back at the edge of the water. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1090,7 +1090,7 @@ const inventory=[
   "id": "grass-isopod",
   "name": "Grass flat isopod",
   "latin": "Idoteidae",
-  "note": "This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
+  "note": "This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover."
  },
  {
   "status": "Beach",
@@ -1099,7 +1099,7 @@ const inventory=[
   "id": "variegated-urchin",
   "name": "Variegated sea urchin",
   "latin": "Lytechinus variegatus",
-  "note": "Short, pale spines part around five rows of tube feet. This slow grazer crops blades in living seagrass meadows, returning scraps to the sediment. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Can take cover beneath a low overhang underwater."
+  "note": "Short, pale spines part around five rows of tube feet. This slow grazer crops blades in living seagrass meadows, returning scraps to the sediment. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater."
  },
  {
   "status": "Beach",
@@ -1108,7 +1108,7 @@ const inventory=[
   "id": "florida-sea-cucumber",
   "name": "Florida sea cucumber",
   "latin": "Holothuria floridana",
-  "note": "Look for the mottled back and small feeding tentacles sweeping the sand. It digests organic particles and leaves the rest on the bottom. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Can take cover beneath a low overhang underwater."
+  "note": "Look for the mottled back and small feeding tentacles sweeping the sand. It digests organic particles and leaves the rest on the bottom. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater."
  },
  {
   "status": "Planned",

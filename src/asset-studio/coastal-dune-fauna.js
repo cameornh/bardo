@@ -1,3 +1,4 @@
+import {spinePoint} from './wildlife-anatomy.js';
 import {withinStrike} from './shelter-traits.js';
 import {drawBeachMouse} from './beach-mouse.js';
 import {watchHandler} from './island-shore/handling-memory.js';
@@ -259,7 +260,7 @@ export function drawDunes(sites,camera,limit,out,land,oval,span,record,mouseTime
   if(a.kind==='snakes'){
    let prev;
    for(let i=0;i<=24;i++){
-    const t=i/24,p=point(-t*1.1,0,.078*Math.sin(t*11)*Math.sin(t*12+a.phase));
+    const t=i/24,p=point(...spinePoint(a,t,a.size));
     const r=.018*(1-.91*t*t);
     const ground=land?.height(p[0],p[2])??a.bed;
     p[1]=r+(a.carried?Math.max(ground,a.y-.32*t*t):ground);

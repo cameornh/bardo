@@ -1,3 +1,4 @@
+import {dimensions} from './wildlife-anatomy.js';
 // Local travel speed (m/s), search radius (m), tolerated water above the
 // floor. "wet" requires immersion, "shore" accepts both sides of the tide.
 // A shell-bearing resident must pass with its own case. Ranges are tunings.
@@ -36,13 +37,8 @@ register('sand-field-cricket marsh-conehead',.152,.45,.003,true);
 export const profile=a=>profiles.get(a.speciesId??a.kind);
 export const established=new Set(['mudbean','petal-mite','pink-thread']);
 export const swimmers=new Set(['grass-shrimp','pinfish','baitfish','killifish','checker-curl','blue-veilfin','diamondback-terrapin']);
-// Site animals store a length or a call site rather than body dimensions.
-const siteSizes={mice:[.09,.035,.041],spiders:[.024,.017,.007],snakes:[.29,.026,.028],
- 'sand-field-cricket':[.021,.009,.009],'marsh-conehead':[.039,.009,.012]};
 export function body(a){
- const site=siteSizes[a.kind],s=a.sizeScale??1;
- const length=site?.[0]??a.len??a.size??.03,l=length*s;
- const w=(site?.[1]??a.width??.35*length)*s,h=(site?.[2]??a.height??.3*length)*s;
+ const {l,w,h}=dimensions(a,true);
  return {l,w,h,r:.44*Math.max(l,w),cross:.5*Math.max(h,w)};
 }
 export const inCover=a=>a.refuge?.gap!=null;

@@ -1,13 +1,13 @@
 import {barriers,blocked} from './wildlife-barriers.js';
 import {pitch,cell,limit} from './wildlife-paths.js';
 import {SAND_METRES} from './wind-sand.js';
-import {bodyLength} from './island-shore/animal-contact.js';
+import {dimensions} from './wildlife-anatomy.js';
 
 const reach=32,local=cell*limit;
 const axes=[[1,0],[-1,0],[0,1],[0,-1]];
 export function bodyClearance(a){
- const l=bodyLength(a);
- return Math.max(.001,.45*Math.min(a.width??.32*l,a.kind ? .25*l : a.height??.25*l)*(a.sizeScale??1));
+ const {w,h}=dimensions(a);
+ return Math.max(.001,.45*Math.min(w,h));
 }
 
 // A sand arch has a floor and a roof. The normal heightfield reports

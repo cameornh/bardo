@@ -1,5 +1,5 @@
 import {Quaternion,Vector3} from 'three';
-import {bodyLength} from './animal-contact.js';
+import {dimensions} from '../wildlife-anatomy.js';
 import {gripSwing,stepSwing} from './grip-swing.js';
 import {turnGrainJoints} from './hand-tilt.js';
 
@@ -48,7 +48,7 @@ function scoops(sim,g){
 }
 
 function animalLoad(item){
- const a=item.animal,l=bodyLength(a),w=a.width??.3*l,h=a.kind?w:a.height??w;
+ const a=item.animal,{l,w,h}=item.size??dimensions(a);
  const arm=item.offset.clone().clampLength(0,.5*Math.max(l,w,h));
  const s=gripSwing(arm,()=>arm.lengthSq()+(l*l+h*h)/20);
  if(!s)return null;

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shell Island · Animal contact</title>
+<style>
+ *{box-sizing:border-box}
+ body{max-width:850px;margin:3vh auto;padding:0 20px;color:#193844;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+ header,nav,label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ h1{font-size:23px;margin:0}p,small{color:#476371}p{margin:5px 0 14px}
+ form{display:grid;grid-template-columns:1fr 1fr;gap:10px 32px}
+ input{display:block;width:100%;margin:4px 0;accent-color:#087568}
+ button,input{cursor:pointer}
+ button{background:white;color:inherit;border:1px solid #a4b7be;border-radius:4px;font:inherit;padding:4px 10px}
+ svg{display:block;width:100%;background:#f5f8f9;margin:14px 0 8px}
+ text{font-size:14px;fill:#244653;font-weight:500;paint-order:stroke;stroke:#f5f8f9;stroke-width:4px}
+ table{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:9px}
+ th,td{text-align:right;border-bottom:1px solid #dce3e5;padding:6px 0;font-weight:400}
+ th:first-child{text-align:left}thead th{font-weight:600}
+ @media(max-width:580px){body{font-size:13px;padding:0 10px}form{column-gap:14px}table{font-size:12px}h1{font-size:18px}}
+</style>
+<header><h1>Animal contact</h1><nav><small>CPU · Seed 2187</small><button id="reset">Reset</button></nav></header>
+<p>Slide the coquina rock to the right to uncover a petal mite. Change the view and compare how much detail is drawn with what the hand can reach.</p>
+<form>
+ <div><label for="slide">Rock displacement <output id="shift"></output></label><input id="slide" type="range" min="0" max="32" value="0"></div>
+ <div><label for="radius">Hand radius <output id="reach"></output></label><input id="radius" type="range" min="4" max="20" value="18"></div>
+ <div><label for="distance">View distance <output id="range"></output></label><input id="distance" type="range" min=".2" max="80" step=".2" value="1"></div>
+ <div><label for="detail">Display detail <output id="lod"></output></label><input id="detail" type="range" min="25" max="200" step="5" value="100"></div>
+</form>
+<svg viewBox="0 0 800 376" role="img" aria-label="Vertical cross section through the hand, coquina rock and mite"></svg>
+<table>
+ <thead><tr><th scope="col">View</th><th>Gaussians</th><th>Mass</th><th>Hand contact</th></tr></thead>
+ <tbody aria-live="polite"></tbody>
+</table>
+<small>Section through a generated rock on a flat test bed. The dotted line runs from the centre of the hand to the nearest body surface. Counts include geometry hidden behind the rock.</small>
+<script type="module">
+ import {Vector3} from 'three';
+ import {Wetland} from '../src/asset-studio/wetland.js';
+ import {coastalPropsForTile} from '../src/asset-studio/coastal-props.js';
+ import {collectFaunaEllipsoids} from '../src/asset-studio/coastal-fauna.js';
+ import {sketchById} from '../src/asset-studio/sketch-fauna/residents.js';
+ import {rockTop} from '../src/asset-studio/island-shore/rock-shape.js';
+ import {animalMass,collectHand} from '../src/asset-studio/island-shore/animal-contact.js';
+ import {dimensions} from '../src/asset-studio/wildlife-anatomy.js';
+ import {envelope,nearestPoint} from '../src/asset-studio/wildlife-envelope.js';
+
+ const el=id=>document.getElementById(id),value=id=>el(id).valueAsNumber;
+ const tile=coastalPropsForTile(new Wetland(2187),-4,-2,null,true,true,true);
+ const stone=tile.groups.filter(g=>g.grain?.stone==='coquina-rock').sort((a,b)=>b.grain.length-a.grain.length)[0];
+ const e=tile.ellipsoids[stone.indices[0]],rock={...e,cx:0,cz:0};
+ rock.cy+=.034-rockTop(rock).height(0,0,true);
+ const surface=rockTop(rock);
+ const spec=sketchById.get('petal-mite'),len=spec.length;
+ const mite={speciesId:spec.id,len,width:len*spec.width,height:len*spec.height,alive:true,emerged:true,
+  x:0,y:.012,z:0,yaw:0,gait:0,phase:0,color:spec.color,visibility:1,sectorKey:'gulf:0'};
+ const sim={agents:[mite],land:{height:()=>0},habitatTravel:true,sectorRecords:new Map()};
+ const physics={shelterEdits:new Map([['stone',[rock]]])};
+ const point=new Vector3(0,.16,0),body=envelope(mite,dimensions(mite),sim.land)[0];
+ const target=nearestPoint(body,point);
+ const X=x=>255+960*x,Y=y=>353-960*y;
+ function measure(name,distance,detail){
+  const eye=new Vector3(0,mite.y,distance);
+  const n=collectFaunaEllipsoids(sim,eye,68,[],null,null,detail,600*detail).length;
+  const items=[];
+  collectHand(sim,point,value('radius')/100,items,null,physics);
+  const held=items.length>0;
+  mite.carried=false;
+  const mass=(1000*(items[0]?.mass??animalMass(mite))).toFixed(2);
+  const result=held?'Reached':point.distanceTo(target)>value('radius')/100?'Out of range':'Blocked';
+  return {held,row:'<tr><th scope="row">'+name+'</th><td>'+n+'</td><td>'+mass+' g</td><td>'+result+'</td></tr>'};
+ }
+ function draw(){
+  rock.cx=value('slide')/100;
+  el('shift').value=value('slide')+' cm';el('reach').value=value('radius')+' cm';
+  el('range').value=value('distance').toFixed(1)+' m';el('lod').value=value('detail')+'%';
+  const current=measure('Selected view',value('distance'),value('detail')/100);
+  document.querySelector('tbody').innerHTML=current.row+measure('Close · 200%',.25,2).row+measure('Beyond draw range',80,.25).row;
+  const roof=[],base=[];
+  for(let i=-200;i<=200;i++){
+   const x=rock.cx+i/1000,h=surface.height(x,0);
+   if(!Number.isFinite(h))continue;
+   roof.push(X(x)+','+Y(h));base.push(X(x)+','+Y(surface.height(x,0,true)));
+  }
+  const ink=current.held?'#047866':'#a24528';
+  document.querySelector('svg').innerHTML=`
+   <rect y="353" width="800" height="23" fill="#ebdec2"/>
+   <circle cx="255" cy="${Y(point.y)}" r="${value('radius')*9.6}" fill="#19758d" fill-opacity=".055" stroke="#478498" stroke-width="1.5"/>
+   <circle cx="255" cy="${Y(point.y)}" r="4" fill="#2e667c"/>
+   <text x="269" y="${Y(point.y)+4}">Hand centre</text>
+   <polygon points="${roof.concat(base.reverse()).join(' ')}" fill="#b9b2a6" stroke="#605b50"/>
+   <path d="M255 ${Y(point.y)+6} V${Y(target.y)}" stroke="${ink}" stroke-width="2.5" stroke-dasharray="4 4"/>
+   <text x="${X(rock.cx)-12}" y="${Y(rock.cy)+4}" text-anchor="middle" style="stroke:#b9b2a6">Coquina</text>
+   <ellipse cx="255" cy="${Y(mite.y)}" rx="${body.l*960}" ry="${body.h*960}" fill="${ink}"/>
+   <path d="M177 339 L231 341" stroke="#365663"/>
+   <text x="167" y="343" text-anchor="end">Petal mite</text>
+   <path d="M650 64 v7 h96 v-7" stroke="#44616a" fill="none" stroke-width="1.5"/>
+   <text x="698" y="57" text-anchor="middle">10 cm</text>`;
+ }
+ document.querySelector('form').oninput=draw;
+ el('reset').onclick=()=>{document.querySelector('form').reset();draw();};
+ draw();
+</script>
+</html>

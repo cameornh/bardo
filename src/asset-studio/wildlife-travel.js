@@ -5,14 +5,15 @@ import {extendedProbe,followRoute,bodyClearance,floorBelow,stableSlope} from './
 import {randomSequence} from './family.js';
 import {muscleReserve} from './wildlife-metabolism.js';
 import {idOf,travelMode,travelSpeed} from './wildlife-locomotion.js';
-import {bodyLength,groups} from './island-shore/animal-contact.js';
+import {groups} from './wildlife-presence.js';
+import {bodyLength,dimensions} from './wildlife-anatomy.js';
 import {sampleReachable,limit,cell,pitch} from './wildlife-paths.js';
 import {ALONG_DIR_X,ALONG_DIR_Z,INLAND_DIR_X,INLAND_DIR_Z} from './coastal-climate.js';
 
 export {travelMode};
 
 function passage(a,mode,level){
- const height=a.kind?0:(a.height??.2*bodyLength(a))*(a.sizeScale??1);
+ const height=dimensions(a).h;
  if(mode==='swim'||mode==='drift'){
   // A submerged ridge is passable if the body fits above it.
   const ceiling=level-Math.max(.003,height*(mode==='drift'?.22:.72));
@@ -139,7 +140,7 @@ export function placeReturn(sim,key,a,index,seconds,pocket,level,land=sim.land){
   pocket?sampleReachable(land,pocket,speed,seconds,random,can):
   drawOpen(land,a,mode,level,speed,random);
  const bed=altitude==null?land.height(x,z):floorBelow(land,x,z,altitude),depth=Math.max(0,level-bed);
- const clearance=.5*(a.height??.2*bodyLength(a))*(a.sizeScale??1);
+ const clearance=.5*dimensions(a).h;
  let y=bed+lift;
  if(mode==='swim'&&depth>0){
   const fraction=Math.max(.16,Math.min(.83,lift/Math.max(.001,level-oldBed)));

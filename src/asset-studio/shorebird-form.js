@@ -123,12 +123,8 @@ export function renderShorebird(a,out,tools,density,full,mid,detail,dimensions=a
   if(juv&&!tern&&p.tail>.05)lobe(-rear+.022,.042,s*tailSpread*p.tail,.029,.039,.008,tint(back,soot,p.tail));
   const exercise=a.wingPractice||0;
   if(a.airborne||exercise>.02){
-   const half=(dimensions.wingSpan||L*2.6)*.5/L*(a.divePhase==='diving'?.45:1);
-   const spread=a.airborne?1:exercise;
-   const flap=rig?.wingFlap||0,outer=rig?.wingOuterFlap??flap;
-   const sh=point(.05,.045,s*p.width*.72);
-   const wrist=point(mix(-.19,.12,spread),.05+flap*.47*half*spread,s*(p.width*.70+half*p.wrist*spread));
-   const tip=point(mix(-.43,-p.sweep,spread),.045+outer*.81*half*spread,s*(p.width*.6+half*spread));
+   const wing=shorebirdWing(a,p,s,L,dimensions);
+   const sh=point(...wing.sh),wrist=point(...wing.wrist),tip=point(...wing.tip);
    const hand=wrist.map((x,i)=>mix(x,tip[i],.49));
    span(out,...sh,...wrist,...vector(p.chord,0,0),.18,...back,density,.065,0,.48);
    span(out,...wrist,...hand,...vector(p.chord*.83,0,0),.15,...back,density,.065,0,.48);
@@ -183,4 +179,16 @@ export function sculptShorebird(id,body,stamp,mark,up){
   mount('wing-tip-'+suffix,pt(-.04,.031,w*.82),[s*.96,.10,-p.sweep],sander?.91:1.26,p.chord*1.2,tern?'bird-slate':'gull-hood-black','ribbon',-.09);
   mount('leg-'+suffix,pt(.012,-p.keel*.88,w*.43),[0,-1,.08],stand/L-p.keel*.88,.086,gull?'crab-claw-red':'fauna-eye-gloss');
  }
+}
+
+// Landmarks shared by the skin and the physical contact envelope.
+export function shorebirdWing(a,p,s,L,dimensions){
+ const rig=a.bipedRig;
+ const half=(dimensions.wingSpan||L*2.6)*.5/L*(a.divePhase==='diving'?.45:1);
+ const spread=a.airborne?1:a.wingPractice||0;
+ const flap=rig?.wingFlap||0,outer=rig?.wingOuterFlap??flap;
+ const sh=[.05,.045,s*p.width*.72];
+ const wrist=[mix(-.19,.12,spread),.05+flap*.47*half*spread,s*(p.width*.70+half*p.wrist*spread)];
+ const tip=[mix(-.43,-p.sweep,spread),.045+outer*.81*half*spread,s*(p.width*.6+half*spread)];
+ return {sh,wrist,tip};
 }

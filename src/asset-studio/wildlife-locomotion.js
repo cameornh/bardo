@@ -1,4 +1,4 @@
-import {bodyLength} from './island-shore/animal-contact.js';
+import {bodyLength} from './wildlife-anatomy.js';
 import {aquaticSpecies} from './wildlife-metabolism.js';
 import {shorebirdForms} from './shorebird-form.js';
 import {crabForms} from './crab-form.js';

@@ -2,8 +2,8 @@ import {drawCoastalFish} from './fish-form.js';
 import {advanceAlarm,exert,power,respondToCue} from './wildlife-defence.js';
 import {drifterWindage,drifterUnits} from './gulf-offshore.js';
 import {seatPose} from './fauna-contact.js';
-import {FAUNA_SECTOR_M,localStock} from './coastal-food.js';
-import {gulfPassages,schoolShare,catchBriefSquid} from './coastal-migration.js';
+import {catchBriefSquid} from './coastal-migration.js';
+import {gulfSector,drifterSupply,passageSupply,funded,visitorPresent} from './wildlife-presence.js';
 import {canHunt} from './coastal-diets.js';
 import {consumePrey,preyExposure} from './coastal-ai.js';
 import {INLAND_DIR_X as ix, INLAND_DIR_Z as iz, ALONG_DIR_X as ax, ALONG_DIR_Z as az} from './coastal-climate.js';
@@ -44,10 +44,15 @@ export function seedVisitors(land,atShore,mid,rng,meadow=[]){
  return visitors;
 }
 
+// Only older shoreline snapshots used a display threshold for encounters.
+function inWaterway(v,ctx,previous){
+ return ctx.habitatTravel?visitorPresent(v,ctx.ecology):previous;
+}
+
 // Store a short escape heading, never the shared sensory scratch record.
 function evading(v,dt,ctx){
  v.escapeTime=max(0,(v.escapeTime??0)-dt);
- if(v.presence>.15&&v.visibility>.15){
+ if(inWaterway(v,ctx,v.presence>.15&&v.visibility>.15)){
   const s=ctx.stimuli?.senseThreat(v,null,ctx.seaLevel);
   if(ctx.habitatTravel&&s?.threat>.18)respondToCue(v,v.attention,ctx.time,.18);
   if(!v.releaseAlarm&&s?.threat>.18){
@@ -106,7 +111,7 @@ function forageRay(v,dt,ctx){
  v.energy=Math.max(0,(v.energy??.65)-dt*.003);
  v.satiation=Math.max(0,(v.satiation??.4)-dt*.012);
  let prey=null, nearest=2.5**2;
- if(v.presence>.5 && v.visibility>.5 && v.satiation<.8 && ctx.time>=(v.digestUntil??0)){
+ if(inWaterway(v,ctx,v.presence>.5&&v.visibility>.5) && v.satiation<.8 && ctx.time>=(v.digestUntil??0)){
   for(const p of ctx.scallops){
    const d2=(p.x-v.x)**2+(p.z-v.z)**2;
    if(d2>=nearest || p.y>=v.surface || (p.visibility??1)<=.05 || !canHunt(v,p,ctx.ecology))continue;
@@ -133,11 +138,8 @@ export function syncVisitorPresence(v,eco,dt){
  // A school arrives together. Individual drifters occupy independent slots.
  if(eco?.drifters){
   const stock=eco.drifters[v.speciesId];
-  v.foodSector='gulf:'+Math.floor((ax*v.x+az*v.z)/FAUNA_SECTOR_M);
-  const adult=stock && localStock(eco,v.speciesId+'.adult',v.foodSector);
-  const young=stock && localStock(eco,v.speciesId+'.young',v.foodSector);
-  const supply=stock?adult+.55*young:
-   visitorSupply(eco,v);
+  v.foodSector=gulfSector(v);
+  const {adult,young,supply}=stock?drifterSupply(eco,v,v.foodSector):{supply:visitorSupply(eco,v)};
   v.rank??=v.speciesId===ray?v.route/(2*PI):v.phase/(2*PI);
   const target=supply<=0?0:clamp((supply-v.rank)*10+.5,0,1);
   v.presence??=target;
@@ -242,7 +244,8 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
   // Retire exported or desiccated visitors before admitting a new arrival.
   const range=hypot(v.x-v.homeX,v.z-v.homeZ);
   v.visibility=min(1,v.visibility+dt*.4,(46-range)/6,(180-v.dry)/22);
-  if(v.visibility<=0){
+  const departed=range>=46||v.dry>=180;
+  if(departed){
    const paid=v.dry>=180&&eco?.recordStranding?.(v.speciesId,v.stage,v.foodSector,v.presence);
    if(paid){
     // Publish the spent bell with the same worker transaction as the
@@ -266,7 +269,7 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
    v.vx=v.vz=v.dry=v.visibility=0;
    place(v,ctx,0);
   }
-  const sweep=dtWet && v.visibility>0 && Number.isFinite(fromY);
+  const sweep=dtWet && !departed && Number.isFinite(fromY);
   v.stepX=sweep?v.x-fromX:0;
   v.stepY=sweep?v.y-fromY:0;
   v.stepZ=sweep?v.z-fromZ:0;
@@ -475,11 +478,11 @@ function intersects(v,trace,hit){
 export function resolveDrifterMeals(drifters,ctx){
  if(ctx.paused||!ctx.ecology?.consumeDrifter)return;
  for(const v of drifters){
-  if(v.speciesId!=='sea-nettle'||v.state!=='drifting'||v.visibility<=0||v.presence<.05||
+  if(v.speciesId!=='sea-nettle'||v.state!=='drifting'||!inWaterway(v,ctx,v.visibility>0&&v.presence>=.05)||
      ctx.time<(v.digestUntil??0))continue;
   let trace;
   for(const m of ctx.nearList?.('drifters',v)??drifters){
-   if(m.speciesId!==moon||m.state!=='drifting'||m.visibility<=0||m.presence<=.05||m.size>.8*v.size||
+   if(m.speciesId!==moon||m.state!=='drifting'||!inWaterway(m,ctx,m.visibility>0&&m.presence>.05)||m.size>.8*v.size||
       Math.abs(m.x-v.x)>6*v.size||Math.abs(m.z-v.z)>6*v.size||Math.abs(m.y-v.y)>6*v.size)continue;
    trace??=makeTrace(v,ctx.land);
    if(!intersects(v,trace,(a,b,w)=>separationSquared(a,b,m,0,0,0)<=(w*v.size+.7*m.size)**2))continue;
@@ -493,14 +496,14 @@ export function resolveDrifterMeals(drifters,ctx){
 
 export function interceptFish(v,ctx){
  const {ecology:eco,time=0,land}=ctx;
- if(!eco?.recordDrifterCapture||ctx.paused||v.state!=='drifting'||v.visibility<=0||v.presence<.05)return;
+ if(!eco?.recordDrifterCapture||ctx.paused||v.state!=='drifting'||!inWaterway(v,ctx,v.visibility>0&&v.presence>=.05))return;
  const sailing=v.speciesId===sail,lunar=v.speciesId===moon,r=v.size;
  const potency=sailing?1:lunar?.18:.65;
  const limit=r*(sailing?.78:lunar?.09:.24), reach=r*(sailing?9:lunar?2:6);
  let trace;
  for(const f of ctx.nearList?.('forageFish',v)??[]){
   if(f.speciesId!=='baitfish'||f.carried||f.isPlaced||f.alive===false||!f.emerged||
-     f.visibility<=.05||!(f.len>0))continue;
+     (ctx.habitatTravel?f.outOfHabitat:f.visibility<=.05)||!(f.len>0))continue;
   let dx=(f.swimFromX??f.x)-f.x,dy=(f.swimFromY??f.y)-f.y,dz=(f.swimFromZ??f.z)-f.z;
   if(dx*dx+dy*dy+dz*dz>1)dx=dy=dz=0;
   // Translate the old fish position into the current bell frame. This
@@ -619,10 +622,6 @@ function drawDrifter(v,land,point,lobe,line,detail,close){
  }
 }
 
-function passageSupply(eco,v,key){
- const c=eco?.migration?.[v.speciesId];
- return c?.mass?schoolShare(c,key)*min(1,c.mass/gulfPassages[v.speciesId].size):0;
-}
 function presenceTarget(supply,rank){
  return supply>0?clamp((supply-rank)*10+.5,0,1):0;
 }
@@ -630,8 +629,8 @@ function presenceTarget(supply,rank){
 export function squidSurveyVisibility(v,eco,surface,bed){
  const cohort=eco.migration['brief-squid'];
  if(!cohort?.mass || v.consumedVisit===cohort.visits)return 0;
- const key='gulf:'+Math.floor((ax*v.x+az*v.z)/FAUNA_SECTOR_M);
- return presenceTarget(passageSupply(eco,v,key),v.rank)*hunterVisibility(surface-bed);
+ const supply=passageSupply(eco,v,gulfSector(v));
+ return funded(supply,v.rank)?presenceTarget(supply,v.rank)*hunterVisibility(surface-bed):0;
 }
 export function resolveSurveyedSquid(v,eco,surface,bed){
  if(squidSurveyVisibility(v,eco,surface,bed)<=.15)return false;
@@ -688,25 +687,25 @@ export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
  const eco=ctx.ecology;
  for(const v of school){
   if(v.carried)continue;
-  v.foodSector='gulf:'+Math.floor((ax*v.x+az*v.z)/FAUNA_SECTOR_M);
+  v.foodSector=gulfSector(v);
   const supply=eco?visitorSupply(eco,v):0;
   if(v.consumedVisit && v.consumedVisit===v.visit){v.presence=0;continue;}
   const target=presenceTarget(supply,v.rank);
   v.presence??=target;
   v.presence+=(target-v.presence)*(1-Math.exp(-dt*.7));
-  if(v.presence<.001 && !target&&!v.releaseAlarm)continue;
+  if(!target&&!v.releaseAlarm&&(ctx.habitatTravel||v.presence<.001))continue;
   const squid=v.speciesId==='brief-squid';
   v.route+=dt*(squid?.041:.085);
   v.satiation=max(0,v.satiation-.016*dt);
   const escape=evading(v,dt,ctx);
-  const hunting=!ctx.paused && !escape && target && v.presence>.5 && v.visibility>.5 && v.satiation<.8 &&
+  const hunting=!ctx.paused && !escape && target && inWaterway(v,ctx,v.presence>.5&&v.visibility>.5) && v.satiation<.8 &&
    ctx.time>=v.digestUntil && hypot(v.x-v.homeX,v.z-v.homeZ)<19;
   let prey=hunting && ctx.fishNeighborhood?.closestBait(v,squid?1.15:3.2,squid?1.15*v.size:Infinity);
   // A nearby exposed squid is an alternative when the bait school is out of reach.
   if(hunting && !prey && !squid){
    let reach=1.15;
    for(const candidate of squidNeighbors){
-    if(candidate.carried||candidate.consumedVisit||!(candidate.presence*candidate.visibility>.5))continue;
+    if(candidate.carried||candidate.consumedVisit||!inWaterway(candidate,ctx,candidate.presence*candidate.visibility>.5))continue;
     const dist=hypot(v.x-candidate.x,v.y-candidate.y,v.z-candidate.z);
     if(dist<reach){prey=candidate;reach=dist;}
    }
@@ -734,7 +733,7 @@ export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
    const diff=posture-(v.bodyYaw??v.yaw);
    v.bodyYaw=(v.bodyYaw??v.yaw)+Math.atan2(sin(diff),cos(diff))*(1-Math.exp(-6*dt));
   }
-  if(prey && v.visibility>.5 && hypot(prey.x-v.x,prey.z-v.z,prey.y-v.y)<v.size+.08){
+  if(prey && inWaterway(v,ctx,v.visibility>.5) && hypot(prey.x-v.x,prey.z-v.z,prey.y-v.y)<v.size+.08){
    if(prey.speciesId==='brief-squid'){
     if(catchBriefSquid(eco,.000008,v.foodSector)>0){
      prey.consumedVisit=prey.visit;prey.presence=0;

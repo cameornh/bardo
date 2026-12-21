@@ -1,0 +1,118 @@
+import {Vector3} from 'three';
+import {shorebirdForms,birdAnatomy,shorebirdWing} from './shorebird-form.js';
+import {beachBirds,beachWing} from './beach-birds.js';
+import {spinePoint} from './wildlife-anatomy.js';
+
+// Each ellipsoid has three orthogonal unit axes and three half extents.
+// A ray and a spherical hand query exactly the same posed body parts.
+const V=Vector3,up=new V(0,1,0);
+function oval(center,x,y,z,l,h,w){
+ return {center,x,y,z,l,h,w};
+}
+function segment(out,a,b,r,width=r,across=up){
+ const x=b.clone().sub(a),span=x.length();
+ if(!(span>0))return;
+ x.divideScalar(span);
+ const z=new V().crossVectors(x,across);
+ if(z.lengthSq()<1e-9)z.crossVectors(x,new V(1,0,0));
+ z.normalize();
+ out.push(oval(a.clone().lerp(b,.5),x,new V().crossVectors(z,x),z,span*.5+r,width,r));
+}
+
+function joints(out,limbs,keys,r){
+ for(const limb of limbs??[]){
+  let prev;
+  for(const k of keys){
+   const x=limb[k+'X'],y=limb[k+'Y'],z=limb[k+'Z'];
+   if(!Number.isFinite(x+y+z))break;
+   const next=new V(x,y,z);
+   if(prev)segment(out,prev,next,r);
+   prev=next;
+  }
+ }
+}
+
+function wings(out,a,l,forward,point){
+ const shore=shorebirdForms[a.speciesId],beach=beachBirds[a.speciesId];
+ const span=a.wingSpan*(a.sizeScale??1);
+ if(!shore){
+  if(span>0&&(a.airborne||a.wingFore!=null||a.flightTimer!=null)){
+   for(const side of [-1,1])segment(out,point(0,0,0),point(0,(a.wingFore??0)*.31*span,side*.5*span),.015*l,.11*l,forward);
+  }
+  return;
+ }
+ const p=birdAnatomy(a.speciesId,a.plumageAge,a.natalSite?.plan?.flight??a.natalSite?.plan?.young);
+ const size={wingSpan:span};
+ for(const side of [-1,1]){
+  const feint=beach&&a.distraction>0&&!a.airborne&&side===(a.sex==='M'?1:-1);
+  const spread=feint?a.distraction:a.airborne?1:a.wingPractice||0;
+  if(spread<=.02)continue;
+  const wing=beach?beachWing(a,beach,side,l,size,spread,feint):shorebirdWing(a,p,side,l,size);
+  const [root,wrist,tip]=[wing.sh,wing.wrist,wing.tip].map(([x,y,z])=>point(x*l,y*l,z*l));
+  segment(out,root,wrist,.022*l,p.chord*l,forward);
+  segment(out,wrist,tip,.016*l,.72*p.chord*l,forward);
+ }
+}
+
+export function envelope(a,{l,w,h},land,mouth){
+ const center=new V(a.x,a.y,a.z);
+ const yaw=a.bodyYaw??a.yaw??0;
+ const forward=mouth?new V(-mouth.dx,-mouth.dy,-mouth.dz):
+  new V(Math.cos(yaw),-(a.pitch||0),Math.sin(yaw)).normalize();
+ const side=forward.clone().cross(up);
+ if(side.lengthSq()<1e-9)side.set(-Math.sin(yaw),0,Math.cos(yaw));
+ side.normalize().applyAxisAngle(forward,a.roll||0);
+ const vertical=side.clone().cross(forward);
+ const point=(x,y,z)=>center.clone().addScaledVector(forward,x).addScaledVector(vertical,y).addScaledVector(side,z);
+ const out=[];
+ // A coachwhip is anchored at its head. Trace the same tapered spine
+ // along the supporting bed instead of extending half a body ahead of it.
+ if(a.kind==='snakes'){
+  let prev;
+  const lift=a.y-(land?.height(a.x,a.z)??a.y);
+  for(let i=0;i<=24;i++){
+   const t=i/24,p=point(...spinePoint(a,t,l)),r=.018*l/1.1*(1-.91*t*t);
+   p.y=(land?.height(p.x,p.z)??a.y)+lift+r;
+   if(prev)segment(out,prev,p,r);
+   else out.push(oval(p,forward,vertical,side,.034*l/1.1,h*.6,w*.81));
+   prev=p;
+  }
+  return out;
+ }
+ const foot=a.kind&&a.height==null&&a.perch==null&&a.refuge?.gap==null;
+ out.push(oval(point(0,foot?.5*h:0,0),forward,vertical,side,.5*l,.5*h,.5*w));
+ if(mouth)return out;
+ if(a.wingSpan||a.bipedRig)wings(out,a,l,forward,point);
+ joints(out,a.crabRig?.claws,['sh','el','tip'],.065*w);
+ joints(out,a.crabRig?.legs,['hip','knee','foot'],.028*w);
+ if(!a.airborne)joints(out,a.bipedRig?.legs,['hip','knee','foot'],.012*l);
+ return out;
+}
+
+export function rayDistance(e,ray){
+ const p=new V().subVectors(ray.origin,e.center),d=ray.direction;
+ const x=p.dot(e.x)/e.l,y=p.dot(e.y)/e.h,z=p.dot(e.z)/e.w;
+ const u=d.dot(e.x)/e.l,v=d.dot(e.y)/e.h,w=d.dot(e.z)/e.w;
+ const a=u*u+v*v+w*w,b=x*u+y*v+z*w,c=x*x+y*y+z*z-1;
+ if(c<=0)return 0;
+ if(b>=0||b*b<a*c)return Infinity;
+ return c/(-b+Math.sqrt(b*b-a*c));
+}
+
+// Euclidean closest point on a triaxial ellipsoid. Adding the hand radius
+// to each axis overestimates some overlaps and misses others near a tip.
+// The outside solution has one nonnegative Lagrange multiplier.
+export function nearestPoint(e,p){
+ const delta=new V().subVectors(p,e.center);
+ const x=delta.dot(e.x),y=delta.dot(e.y),z=delta.dot(e.z);
+ const l=e.l*e.l,h=e.h*e.h,w=e.w*e.w;
+ if(x*x/l+y*y/h+z*z/w<=1)return new V().copy(p);
+ let lo=0,hi=Math.sqrt(l*x*x+h*y*y+w*z*z);
+ for(let i=0;i<28;i++){
+  const t=(lo+hi)*.5;
+  if(l*x*x/(l+t)**2+h*y*y/(h+t)**2+w*z*z/(w+t)**2>1)lo=t;
+  else hi=t;
+ }
+ return e.center.clone().addScaledVector(e.x,x*l/(l+hi))
+  .addScaledVector(e.y,y*h/(h+hi)).addScaledVector(e.z,z*w/(w+hi));
+}

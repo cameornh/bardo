@@ -22,7 +22,8 @@ import {RollingStones} from './island-shore/stones.js';
 import {connectActor} from './fauna-joins.js';
 import {PoseVisibility} from './fauna-visibility.js';
 import {drawSketch} from './sketch-fauna/forms.js';
-import {collectHand} from './island-shore/animal-contact.js';
+import {collectHand,pickAnimal} from './island-shore/animal-contact.js';
+import {occupied,visitorPresent} from './wildlife-presence.js';
 import {moundHeight} from './island-shore/support.js';
 import {barrierSpecies,barrierTraits,barrierResidents,terrapinForm} from './barrier-residents.js';
 import {beachTigerBeetle} from './beach-tiger-beetle.js';
@@ -355,7 +356,7 @@ function gullDimensions(length){
 // Only references are reserved here. Rigs and memories are still built on demand.
 export class Resident {
  id; band; sectorIdx; sectorKey; slot; speciesId; guild; commonName; scientific; rank; sex;
- len; width; height; color; accent; wingSpan; emerged; visibility; alive; isPlaced; carried;
+ len; width; height; color; accent; wingSpan; emerged; visibility; outOfHabitat; alive; isPlaced; carried;
  x; y; z; vx; vy; vz; speed; phase; yaw; pitch; roll; yawVel; yawRate; smoothYawRate;
  bedY; airY; homeAlong; homeD; dOffset; homeX; homeZ; targetX; targetZ; stateTimer; state; stateLabel;
  // Reproduction, local feeding and presentation poses are updated in a
@@ -2165,9 +2166,10 @@ export class CoastalFaunaSim {
       if(v.carried)continue;
       v.id??=key+'/'+v.speciesId+'/'+i;
       if(v.presence==null)syncVisitorPresence(v,ecology,0);
+      if(this.habitatTravel&&!visitorPresent(v,ecology))continue;
       if(v.handMemory&&dt>0)watchHandler(v,this.stimuli,seaLevel);
       if(v.speciesId==='cownose-ray'||v.speciesId==='spanish-mackerel'||v.speciesId==='brief-squid'){
-       if(!(ecology?.migration?.[v.speciesId]?.mass>0) || !(v.visibility*v.presence>.15))continue;
+       if(!(ecology?.migration?.[v.speciesId]?.mass>0) || !this.habitatTravel&&!(v.visibility*v.presence>.15))continue;
        pushBucket(v.speciesId==='cownose-ray'?'raysAndSharks':'predatorsSea',sk,v);
       }else pushBucket('drifters',sk,v);
      }
@@ -2448,7 +2450,7 @@ export class CoastalFaunaSim {
     let bioCount = 0;
     for (let i = 0; i < this.agents.length; i++) {
      const a = this.agents[i];
-     if (!a.emerged || a.alive === false || (a.visibility ?? 0) <= 0.15) continue;
+     if(this.habitatTravel?!occupied(a,ecology)||a.carried:!a.emerged||a.alive===false||(a.visibility??0)<=.15)continue;
      const sp = a.speciesId;
      if (sp === 'beach-hopper' || sp === 'ghost-crab' || sp === 'fiddler-crab' || sp === 'kelp-fly' || sp === 'hermit-crab') bioCount++;
     }
@@ -4147,14 +4149,18 @@ export class CoastalFaunaView {
   this.mesh.material = this.material;
  }
 
+ pickGrab(ray,nearest,limit){
+  return pickAnimal(this.sim,ray,nearest,limit,this.view.activePhysics);
+ }
+
  beginGrab(point,radius,aimed){
-  // Use the published positions being aimed at. Only a possible
-  // capture requires a synchronous handoff from the decision worker.
+  // Use the last published physical poses. Only a possible capture
+  // requires a synchronous handoff from the decision worker.
   if(this.view?.islandShore){
    this.endGrab();
    const hand=[];
-   collectHand(this.sim,point,radius,hand,aimed);
    const physics=this.view.activePhysics;
+   collectHand(this.sim,point,radius,hand,this.sim.habitatTravel?null:aimed,physics);
    const caught=hand.length>0||!!physics?.sphereGrip?.items?.some(i=>i.record?.asset?.fauna);
    alertSculpts(physics?.shore,this.sim.placedLinks,point,radius,caught);
    if(!hand.length){
@@ -4163,7 +4169,7 @@ export class CoastalFaunaView {
     if(!decisions?.queueGrab?.(point,radius,caught))alertNeighbors(this.sim,point,radius,caught);
     return 0;
    }
-   // Reserve the visible contacts before replaying unpublished worker ticks.
+   // Reserve the physical contacts before replaying unpublished worker ticks.
    // Otherwise a fast swimmer can leave the hand during the handoff itself.
    this.hand=hand;
    this.sim.handSectors=new Set(hand.map(item=>item.sector));
