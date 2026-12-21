@@ -151,3 +151,48 @@ Each method starts in a fresh frame. Seed 2187, 200% LOD, 85% resolution (807 ×
 | Nearshore | 20.00 / 0.999× / 6.21 | 19.32 / 0.999× / 6.68 | 19.32 / 0.999× / 19.28 |
 
 Fabric step p95 was 0.2 ms for plain XPBD and DAT, 0.5–0.6 ms for DAP. The fabric clock ranged from 0.995× to 1.008×. The three-advance guards tightened 2,513 limits over 4,776 passes with candidates for DAT and 2,497 over 4,748 for DAP. These are short timing runs using the existing swept candidate cache and fixed pins. They do not cover contacts introduced outside that cache by projection, large stacks, free rigid-body reactions or RTX performance.
+
+## Swept projection follow-up
+
+**Keep XPBD as the live default.** The revised CPU projection fixes the two observed failures in the isolated comparisons. The new projection is useful for fast crossings, but spending the extra time on all candidate pairs brought no extra crossing prevention in the beach replay. Before using this as a selective fallback, test candidate refresh after corrections, reactions on a free rigid support and recovery from intervals the solver cannot certify.
+
+The [swept projection](../../src/experiments/swept-projection.js) corrects the endpoint the integrator actually uses. It transforms the sweep into the frame of a translating, rotating support. Subdivision bounds the deviation from a straight chord using the relative acceleration, with a tighter plane test for sliding contact. The solver checks the whole motion again after a correction. Corrections to a free contact island exclude translation and rotation in the mass metric. Only the XPBD contact change enters this adjustment. A prescribed or pinned boundary can exchange momentum with its surroundings. The experiment measures free-system momentum errors and respects prescribed motion. It does not calculate the reaction that would accelerate a free support.
+
+### Repeatable contact tests
+
+Run `node tools/planar-dat.mjs` and `node --test tests/planar-dat.test.js tests/swept-projection.test.js`. Intel Mac, Node 22.22.2, median of 21 batches of 100 ticks after warmup. Same fixtures as above. Both projections get up to 3 × 8 passes for sheets and 5 × 8 for cords. The revised solver can exit early. The fold gap is measured on the final endpoint chord. A negative value means the witness crossed the opposing feature.
+
+| Measurement | XPBD | Earlier projection | Swept projection |
+| --- | ---: | ---: | ---: |
+| Two folds, µs per tick | 36.4 | 163.0 | 307.7 |
+| Two folds, minimum gap in mm | −4.50 | 2.61 | 7.44 |
+| Two folds, travel in mm for 90 requested | 90.00 | 91.94 | 88.21 |
+| Linear momentum error in kg m/s | 3.02e−7 | 0.0491 | 3.76e−7 |
+| Angular momentum error in kg m²/s | 3.15e−9 | 0.1663 | 4.23e−8 |
+| Edge crossing, µs per tick | 20.2 | 153.7 | 255.2 |
+| Edge crossing, minimum gap in mm | −4.50 | 0.31 | 6.63 |
+| Rotation through a 0.75 rad wrap | 0.750 | 0.651 | 0.750 |
+| Peak wrap strain | 5.37% | 20.46% | 5.37% |
+| Minimum wrap gap in mm | −0.0014 | −3.79 | −0.000010 |
+| Travel without friction in mm | 238.2 | 227.7 | 238.2 |
+| Travel at friction 0.45 in mm | 111.4 | 113.2 | 115.2 |
+| Height after a 40 m/s crossing in mm | −86.67 | 44.01 | 44.00 |
+
+The swept single crossing left 2.92 mm clearance and the slide retained all 30 mm of travel. The wrap's overlap was within the 10 nm tolerance. Additional checks exercise unequal masses, both directions of rotation, a translating quarter turn with clear endpoints and an impossible pinned sweep. The latter must report an unresolved pair. The experimental path can still write uncertified endpoints on failure. A production implementation would need to reject or subdivide such a tick.
+
+### Order check at 200% LOD
+
+The [four-way replay](../../tests/planar-dat-beach.html?swept=1) and its [reverse order](../../tests/planar-dat-beach.html?swept=reverse) used seed 2187, the same camera coordinates, 85% resolution, two sheets and 7.5 s per view per method. Each entry gives FPS / beach speed / fabric CPU milliseconds per wall second. The methods and contact solves run on CPU. Both WebGPU checks were for the separate 4,096 independent Planar-DAT pair limits, with a maximum absolute difference of 0.0003733 from the CPU reference.
+
+| Order and view | XPBD | XPBD + DAT | Earlier projection | Swept projection |
+| --- | ---: | ---: | ---: | ---: |
+| Forward · wildlife | 15.46 / 0.972× / 7.68 | 15.60 / 0.987× / 7.16 | 14.93 / 0.984× / 20.62 | 15.06 / 0.995× / 18.51 |
+| Forward · foredune | 18.51 / 1.000× / 6.42 | 18.66 / 1.001× / 7.25 | 17.06 / 0.999× / 21.03 | 15.06 / 1.000× / 22.81 |
+| Forward · swale | 19.31 / 0.999× / 6.22 | 19.33 / 1.000× / 7.67 | 19.20 / 0.999× / 20.22 | 15.96 / 0.760× / 19.02 |
+| Forward · nearshore | 20.00 / 1.001× / 6.84 | 19.46 / 0.999× / 7.61 | 19.60 / 1.000× / 20.69 | 14.27 / 0.528× / 19.65 |
+| Reverse · wildlife | 14.93 / 0.919× / 8.11 | 15.06 / 0.980× / 8.12 | 14.93 / 0.979× / 20.05 | 15.20 / 0.992× / 17.17 |
+| Reverse · foredune | 14.93 / 0.983× / 8.24 | 14.79 / 0.992× / 10.05 | 18.65 / 1.001× / 20.89 | 18.78 / 0.998× / 18.41 |
+| Reverse · swale | 15.06 / 0.991× / 8.92 | 14.80 / 0.945× / 11.92 | 19.32 / 0.999× / 21.02 | 19.19 / 1.000× / 17.47 |
+| Reverse · nearshore | 14.93 / 0.985× / 8.29 | 15.07 / 0.996× / 9.40 | 19.46 / 1.000× / 20.81 | 20.00 / 1.000× / 17.82 |
+
+The p95 fabric step cost was 0.2 ms for XPBD and 0.4–0.8 ms for the new method. The swept run slowed down markedly in the last two views when run last. It reached 0.992–1.000× when run first. The magnitude of that slowdown did not reproduce, so these samples leave its cause open. In both orders the extra interval checks found zero crossings requiring projection and zero unresolved pairs (3,992 and 4,732 passes with candidates). They measure overhead in ordinary contact. The much costlier crossing trials above are the reason to reserve this for further selective testing.

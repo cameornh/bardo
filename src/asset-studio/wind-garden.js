@@ -1,4 +1,5 @@
 import {marshPlants} from './salt-marsh.js';
+import {myrtleOak} from './dune-scrub.js';
 import {initialRunup} from './barrier-geology.js';
 // St. Andrews State Park / Shell Island coastal beach ecosystem assembly.
 // All 20 botanical species and 13 coastal animal assets are generated procedurally
@@ -8,7 +9,7 @@ import {Wetland} from './wetland.js';
 import {randomSequence} from './family.js';
 import {DEFAULT_COASTAL_CLIMATE} from './coastal-climate.js';
 import {
- COASTAL_SPECIES, SPECIES_BY_ID, growCoastalSpecies, growMarshPlant,
+ COASTAL_SPECIES, SPECIES_BY_ID, growCoastalSpecies, growMarshPlant, growMyrtleOak,
  growCrown, growCoastalPalm, installCoastalMaterials, speciesSuitability
 } from './coastal-flora.js';
 import {installCoastalFaunaAssets, installCoastalFaunaMaterials} from './coastal-fauna-assets.js';
@@ -28,7 +29,7 @@ const FOCAL_IDS = [
 export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOverrides = null, live=false) {
  const rng = randomSequence(seed);
  const family = library.families.find(f => f.id === 'example-rushes');
- const seasonal=library.families.filter(f=>f.id==='example-panhandle-palms'||f.id==='example-salt-marsh');
+ const seasonal=library.families.filter(f=>['example-panhandle-palms','example-salt-marsh','example-dune-scrub'].includes(f.id));
  const oldIds=[...family.members,...seasonal.flatMap(f=>f.members)].map(m=>m.assetId);
  library.families=library.families.filter(f=>!seasonal.includes(f));
  library.assets = library.assets.filter(a => !oldIds.includes(a.id));
@@ -90,6 +91,9 @@ export function populateWindGarden(library, place, seed = GARDEN_SEED, climateOv
    return {assetId:a.id,weight:1};
   });
   library.families.push({id:'example-salt-marsh',name:'Salt marsh',members});
+  const shrub=growMyrtleOak(myrtleOak,seed^0x253ba42);
+  library.assets.push(shrub);
+  library.families.push({id:'example-dune-scrub',name:'Dune scrub',members:[{assetId:shrub.id,weight:1}]});
  }
  installCoastalFaunaAssets(library, seed, live);
 

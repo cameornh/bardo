@@ -1,5 +1,6 @@
 // Run with Node from the project root. Keep timing out of pass/fail checks.
 import {foldTrial,cordTrial} from '../src/experiments/dat-trials.js';
+import {sweptProject} from '../src/experiments/swept-projection.js';
 
 function time(trial){
  for(let i=0;i<150;i++)trial.run();
@@ -26,9 +27,13 @@ for(const kind of ['double','edges','single','slide']){
  rows.push({kind,iterations,us:time(extra),...extra.measure()});
  const projected=foldTrial(kind,{passes:3,sweeps:8});
  rows.push({kind,passes:3,sweeps:8,us:time(projected),...projected.measure()});
+ const swept=foldTrial(kind,{passes:3,sweeps:8,projector:sweptProject});
+ rows.push({kind,method:'swept',us:time(swept),...swept.measure()});
  for(const row of rows)console.log(JSON.stringify(row));
 }
 for(const kind of ['withdraw','wrap','crossing'])for(const passes of [0,1,3,5]){
  for(const friction of kind==='withdraw'?[0,.45]:[.45])for(const sweeps of passes===5?[0,8]:[0])
   console.log(JSON.stringify({kind,passes,friction,sweeps,...cordTrial(kind,{passes,friction,sweeps})}));
+ if(passes===5)for(const friction of kind==='withdraw'?[0,.45]:[.45])
+  console.log(JSON.stringify({kind,passes,friction,method:'swept',...cordTrial(kind,{passes,friction,sweeps:8,projector:sweptProject})}));
 }

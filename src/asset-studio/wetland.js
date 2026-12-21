@@ -1,6 +1,7 @@
 import {varyCrowns} from './individual-traits.js';
 import {marshById,recruitMarsh} from './salt-marsh.js';
 import {recruitPalms} from './hammock-palms.js';
+import {myrtleOak,recruitScrub} from './dune-scrub.js';
 import {barrierCell, barrierFacies, barrierHeight, barrierGLSL, inletStrength, inletOffset, sedimentCore} from './barrier-geology.js';
 // Barrier-island geomorphology, continuous coastal environmental fields and
 // travel-order-independent plant recruitment calibrated to St. Andrews State Park /
@@ -592,9 +593,10 @@ export class Wetland {
   const speciesPool = [];
   const recruits = new Map();
   const regional=this.regionalPalms?new Map():null;
-  let marsh;
+  let marsh,scrub;
   if (Array.isArray(assetsOrCount)) {
    for (const [variant, a] of assetsOrCount.entries()) {
+    if(a?.speciesId===myrtleOak.id){scrub=variant;continue;}
     if(marshById.has(a?.speciesId)){
      (marsh??=new Map()).set(a.speciesId,variant);
      continue;
@@ -759,6 +761,7 @@ export class Wetland {
   }
   if(regional?.size)recruitPalms(this,tx,tz,REED_TILE,out,regional,randomSequence(salt^0x46e6f825));
   if(marsh)recruitMarsh(this,tx,tz,REED_TILE,out,marsh,randomSequence(salt^0x319de156));
+  if(scrub!==undefined)recruitScrub(this,tx,tz,REED_TILE,out,scrub,randomSequence(salt^0x33dc853e));
   // Adding another plant family must not resample established individuals.
   if(this.varyPlantTraits)varyCrowns(this.seed,out);
   return out;
@@ -766,6 +769,9 @@ export class Wetland {
 
  // Frame a real established crown. This local search runs only on a camera request.
  palmView(assets, origin, species='cabbage-palm', placed=[]) {
+  return this.crownView(assets,origin,species,placed);
+ }
+ crownView(assets,origin,species,placed=[]){
   const tx = Math.floor(origin[0]/REED_TILE), tz = Math.floor(origin[2]/REED_TILE);
   let best, distance = Infinity;
   const tall=species==='cabbage-palm';

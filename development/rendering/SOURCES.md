@@ -126,3 +126,8 @@ The December 12 live studio and beach pass added these material references.
 - [Hanlon et al., Physiological color change in squid iridophores](https://pubmed.ncbi.nlm.nih.gov/2297784/) · Reflecting platelet groups in Atlantic brief squid mantle tissue.
 - [Bailey-Matthews National Shell Museum, stiff pen shell](https://shells.shellmuseum.org/shell/atrina-rigida/) · Specimen reference for the extent of the pearly lining.
 - [GIA, Observations on Pearls Reportedly from the Pinnidae Family](https://www.gia.edu/gems-gemology/fall-2014-observations-pinnidae-family-pen-pearls) · The appearance of pen shell pearls, including an attached blister pearl.
+
+## 2026-12-21
+
+- [UF/IFAS, River to Sea Preserve](https://blogs.ifas.ufl.edu/flaglerco/2023/06/01/take-yourself-on-a-field-trip-to-the-rocks-at-river-to-sea-preserve/) · The appearance of exposed Florida coquina and the habitats on its ledges. This Atlantic coast reference informs the shape of the occasional exposure. It gives no local abundance estimate for Shell Island.
+- [Microscopy of algae and cyanophytes on and inside Florida beach rock](https://academic.oup.com/mam/article-abstract/6/S2/672/6940751) · Surface colonization of the porous shell substrate. The larger hanging fronds and palette follow the supplied shoreline photographs.

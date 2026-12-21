@@ -57,7 +57,8 @@ test('natural diversity totals reconcile with named batches, excluding remains, 
   assert.ok(!names.has(name),r.name);
   names.add(name);
  }
- assert.deepEqual(living,{Plants:39,Invertebrates:41,Vertebrates:20});
- assert.deepEqual(planned,{Plants:36,Invertebrates:114,Vertebrates:40});
- assert.equal(inventory.filter(r=>r.status==='Planned').length,192);
+ assert.ok(inventory.some(r=>r.id==='myrtle-oak'&&r.status==='Beach'));
+ assert.deepEqual(living,{Plants:40,Invertebrates:41,Vertebrates:20});
+ assert.deepEqual(planned,{Plants:35,Invertebrates:114,Vertebrates:40});
+ assert.equal(inventory.filter(r=>r.status==='Planned').length,191);
 });

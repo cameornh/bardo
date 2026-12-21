@@ -34,6 +34,7 @@ function record(props,key,cut){
 export function replayFracture(tile,cut){
  const parent=tile.groups[cut.id],slots=parent.indices.slice();
  if(cut.flake){
+  parent.erosion=(parent.erosion??0)+1;
   let i=cut.index;
   if(cut.remainder){
    tile.ellipsoids[i].planes=cut.remainder;
@@ -183,6 +184,7 @@ export function chipShelf(shore,shelf,lobe,energy,normal,local,book){
  const [part]=replayFracture(tile,cut),mass=part.mass;
  if(cut.remainder)stones.motion.rocks.refit(lobe,e);
  else shelf.lobes.splice(shelf.lobes.indexOf(lobe),1);
+ cut.formation=g.formation;
  record(props,key,cut).set(part.id,grainSample(part));
  if(strandBed?.records.has(key+':'+id))strandBed.index(key+':'+id,tile,g);
  const s=stones.track(part,key);

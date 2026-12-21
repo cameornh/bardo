@@ -20,7 +20,7 @@ test('marsh flexures and seasonal organs survive a library round trip, with all 
  const palette=new Map(restored.materials.map(m=>[m.id,m]));
  const old=reedFamily(beach.create(null,2187),true);
  assert.deepEqual(assets.slice(0,old.length).map(a=>a.id),old.map(a=>a.id));
- assert.equal(assets.length,old.length+marshPlants.length);
+ assert.deepEqual(assets.slice(old.length).map(a=>a.speciesId),[...marshPlants.map(s=>s.id),'myrtle-oak']);
  for(const {id} of marshPlants){
   const asset=reedFamily(restored,true).find(a=>a.speciesId===id);
   assert.ok(instancedReed(asset),id);
@@ -54,14 +54,14 @@ test('flood-sorted colonies across the back barrier reproduce after travel, with
  const land=new Wetland(2187,undefined,null,1,1.65);land.regionalPalms=true;
  const worker=Object.assign(Object.create(Wetland.prototype),structuredClone(canopyHabitat(land)));
  const serialized=assets.map(({id,speciesId,name,ecology})=>({id,speciesId,name,ecology:{palmRole:ecology.palmRole}}));
- const old=assets.filter(a=>!marshById.has(a.speciesId)),tiles=new Map();
+ const old=reedFamily(beach.create(null,2187),true),tiles=new Map();
  const populations=new Map(marshPlants.map(s=>[s.id,[]]));
  for(let a=-145;a<145;a+=12)for(let d=198;d<310;d+=12){
   const [tx,tz]=worldAtShore(land,d,a).map(x=>Math.floor(x/REED_TILE));
   if(tiles.has(tx+','+tz))continue;
   const crowns=land.crowns(tx,tz,assets);
   tiles.set(tx+','+tz,{tx,tz,crowns});
-  const prior=crowns.filter(p=>!marshById.has(p.speciesId));
+  const prior=crowns.filter(p=>p.variant<old.length);
   assert.deepEqual(prior,land.crowns(tx,tz,old));
   for(const p of crowns){
    const spec=marshById.get(p.speciesId);

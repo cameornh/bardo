@@ -1,6 +1,7 @@
 import {MAX_CONTACTS} from './bed-pores.js';
 import {sampleBands} from './bands.js';
 import {runupGLSL} from './film-grid.js';
+import {turfGLSL} from './shell-bed.js';
 
 // Sampling is explicit on devices without OES_texture_float_linear. Fade
 // toward native sediment and whitewater before reaching the survey boundary.
@@ -124,10 +125,12 @@ export function attachStoneFinish(mat,uniforms){
  source=replace(source,'vec2 grainOffset=',`
     vec3 facet=vec3(0.),rockP=vec3(0.),origin=vec3(0.);
     float fresh=0.,edgeWear=0.;
+    vec4 bedding=vec4(0.);
     if(vBlock>=0.){
      int base=int(vBlock);
      vec4 header=rockPlane(base);
      int count=int(header.x);
+     bedding=rockPlane(base+count+1);
      origin=header.yzw;
      float nearT=1.e6,farT=-1.e6;
      vec3 runner=vec3(0.);float gap=1.e6;
@@ -179,6 +182,35 @@ export function attachStoneFinish(mat,uniforms){
      vec3 relief=vec3(shell.g-grit.r,grain.g-shell.r,grit.g-.5);
      normal=normalize(mat3(vSurfNorm,vDomeNormal,vFrontOffset)*
        (facet+.115*rockP+(.27+.18*pits)*relief*shoreAmount));
+     if(bedding.z>0.){
+      // Erosion picks out softer strata across joint boundaries. Resolve
+      // shell debris at a finer scale than the bands, in the rock frame.
+      vec3 beach=surface-vec3(0.,benthicDatum,0.);
+      float h=dot(bedding,vec4(rockP,1.));
+      float lift=texture2D(shoreMinerals,beach.xz*.34).r-.5;
+      float lamina=h+.052*lift+.007*warp.y;
+      vec2 section=vec2(.73*beach.x-.48*beach.z,lamina);
+      float stratum=texture2D(shoreMinerals,section*vec2(.13,1.07)).g;
+      float line=texture2D(shoreMinerals,section*vec2(.41,3.8)).r;
+      float eroded=(1.-smoothstep(.19,.44,.63*stratum+.37*line))*(1.-abs(normal.y));
+      vec2 gravel=q.xy+q.z*vec2(.25,1.35);
+      vec4 hashGrain=texture2D(shoreMinerals,gravel*.68);
+      vec4 gritFine=texture2D(shoreMinerals,gravel*vec2(.27,.58)+.015*warp);
+      float chips=gritFine.a+.27*shell.b+.26*(hashGrain.a-.5);
+      float bits=smoothstep(.65,.84,chips);
+      float pores=smoothstep(.54,.81,hashGrain.b+.67*(.53-gritFine.a)+.18*grain.b);
+      float wetting=1.-smoothstep(.15,.72,beach.y+.14*lift+.063*warp.x);
+      vec3 chalk=mix(albedo*vec3(1.14,1.03,.90),vec3(.97,.889,.78),.93*bits);
+      chalk*=clamp(.79+.51*stratum+.54*(line-.5)+1.37*(hashGrain.a-.5)+.72*(gritFine.a-.5)-.69*pores-.77*eroded,.12,1.68);
+      chalk*=mix(vec3(1.),vec3(.45,.52,.57),wetting*(1.-.63*fresh));
+      float cover=ledgeTurf(beach)*(.94+.36*eroded-.42*max(0.,normal.y));
+      float stain=smoothstep(.25,.62,cover+.41*warp.x+.19*(grit.a-.5))*(1.-fresh);
+      vec3 moss=mix(vec3(.072,.042,.016),vec3(.123,.212,.018),
+        smoothstep(.15,.91,cover+.61*lift+.26*warp.x));
+      moss*=.32+.88*hashGrain.g+.72*grit.a-.49*pits;
+      painted=mix(painted,mix(chalk,moss,.91*stain),shoreAmount);
+      normal=normalize(normal+vec3(.0,.74*(stratum-line),.0)*shoreAmount*(1.-abs(normal.y)));
+     }
     }else if(vStone<-.5&&shoreAmount>0.){
      vec3 q=closeView?closest+toEye*surfaceDepth:vec3(uvG,surfaceDepth);
      vec4 chip=texture2D(shoreMinerals,(q.xy+q.z*.53)*.19);
@@ -203,6 +235,7 @@ export function attachStoneFinish(mat,uniforms){
     }
  `);
  mat.fragmentShader=varyings+`
+ ${turfGLSL}
  uniform highp sampler2D stoneStrokes,rockPlanes;
  uniform sampler2D shoreMinerals;uniform float shoreAmount;
  vec4 rockPlane(int index){return texelFetch(rockPlanes,ivec2(index%256,index/256),0);}

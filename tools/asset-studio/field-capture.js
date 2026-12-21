@@ -99,9 +99,12 @@ export async function openField(){
   if(!sites.has('floating-sargassum')||sites.get('floating-sargassum').r<p.r)sites.set('floating-sargassum',p);
  });
  sites.set('epiphytes',sites.get('seagrass-bed'));
+ // Look across the seaward undercut from the sand. This ledge is part
+ // of the ordinary seed 2187 shoreline and stays fixed when the bed moves.
+ sites.set('algal-crust',{x:-831.93,y:.44,z:299.91,r:.30});
  const hammock=new Map();
- for(const id of ['needle-palm','dwarf-palmetto']){
-  const vp=land.palmView(reeds.assets,land.transectViewpoints().scrub.target,id,reeds.placed);
+ for(const id of ['needle-palm','dwarf-palmetto','myrtle-oak']){
+  const vp=land.crownView(reeds.assets,land.transectViewpoints().scrub.target,id,reeds.placed);
   if(vp)hammock.set(id,[vp.target[0],vp.target[2]]);
  }
  const ids=[...plants.keys(),...animals.keys(),...sites.keys()];
@@ -278,7 +281,7 @@ export async function openField(){
   }else if(sites.has(id)){
    let {x,y,z,r}=sites.get(id);
    props.contact.update(land,{x,z},view.sand,view.activePhysics?.sandTerrain);
-   if(id!=='floating-sargassum')y+=props.contact.height(x,z)-land.height(x,z);
+   if(id!=='floating-sargassum'&&id!=='algal-crust')y+=props.contact.height(x,z)-land.height(x,z);
    if(id==='spionid'){
     const w=sites.get(id);
     x+=.013*Math.cos(w.yaw);z+=.013*Math.sin(w.yaw);y+=.005;
@@ -335,6 +338,7 @@ export async function openField(){
    center.y+=.018;
   }
   if(id==='epiphytes')center.y+=.088;
+  if(id==='algal-crust')dir.set(.40,.22,1);
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
   const range=id==='sea-sponge'?Math.max(.35,.96*height):distance;
@@ -352,6 +356,7 @@ export async function openField(){
   }
   if(fishProfiles[id])view.headlampIntensity=id==='southern-flounder'?1.24:1.13;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
+  if(id==='algal-crust')view.headlamp=false;
   if(id==='crown-coral')view.headlampIntensity=.72;
   if(id==='sea-sponge')view.headlampIntensity=.85;
   if(id==='pore-sponge')view.headlampIntensity=.49;

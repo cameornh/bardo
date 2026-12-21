@@ -1,4 +1,5 @@
 import {marshPlants} from '../../src/asset-studio/salt-marsh.js';
+import {myrtleOak} from '../../src/asset-studio/dune-scrub.js';
 import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
 import {crabForms} from '../../src/asset-studio/crab-form.js';
 import {profile} from '../../src/asset-studio/shelter-traits.js';
@@ -23,6 +24,7 @@ for(const s of COASTAL_SPECIES){
   s.id==='sea-oats'?'The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
 }
 for(const s of marshPlants)add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
+add('Beach','Plants & algae','Dune scrub',myrtleOak.id,myrtleOak.name,myrtleOak.scientificName,myrtleOak.note);
 const habitats={
  'Open beach':['mole-crab','beach-hopper','ghost-crab','kelp-fly','sanderling','laughing-gull','coquina-clam','tiger-beetle','wilsons-plover'],
  'Marsh & swale':['fiddler-crab','sand-gnat','dragonlet','killifish','marsh-periwinkle','diamondback-terrapin'],
@@ -89,7 +91,7 @@ group('Beach','Plants & algae','Seagrass & seabed',[
  ['shoal-grass','Shoal grass','Halodule wrightii','Narrow leaves with notched tips. The canopy thins after sustained shading and regrows as light returns.'],
  ['manatee-grass','Manatee grass','Syringodium filiforme','Cylindrical leaves. Shares the meadow’s response to prolonged shade and clearing.'],
  ['benthic-algae','Benthic macroalgae','','Upright segments rooted in sediment.'],
- ['algal-crust','Encrusting algae','','Low growth on limestone.'],
+ ['algal-crust','Encrusting algae','','A thin green and brown film spreads across wet limestone. Short curtains of filamentous algae hang from sheltered coquina ledges. Fresh fractures expose bare rock.'],
  ['epiphytes','Blade algae','','Films on seagrass blades intercept light. Nutrient enrichment can thicken them, while shrimp and pinfish graze them down.']
 ]);
 group('Beach','Animals','Water column',[

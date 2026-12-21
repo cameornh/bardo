@@ -35,6 +35,7 @@ import {poseHeld,detachPoint,heldPropFloor} from './island-shore/held-pose.js';
 import {presentLayer} from './island-shore/gel-layers.js';
 import {gels,gelDeposits,jellyDeposit,previousStranding} from './island-shore/gels.js';
 import {jointPlanes,hitCell,rockTop} from './island-shore/rock-shape.js';
+import {exposeBed,ledgeFringe,turfRange} from './island-shore/shell-bed.js';
 import {replayFracture} from './island-shore/rock-fracture.js';
 import {applyCut,strandGrip,releaseLinks,pairWrack,grainSample} from './island-shore/strand-pull.js';
 import {looseGrain,bindBedload,bedloadHeight,bedloadPose,writeMovingPart,grainTravel,MAX_SWASH_TRAVEL} from './shore-bedload.js';
@@ -256,7 +257,7 @@ function shelfRandom(land,tx,tz){
  return rng()<.17?rng:null;
 }
 
-function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWildlife,shelfOnly){
+function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWildlife,shelfOnly,cuts){
  if (!land) return {ellipsoids: [], items: [], groups: []};
  land=land.depositionHabitat??land;
  const sea = land.climate?.seaLevelOffset ?? 0;
@@ -1393,6 +1394,8 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
      }
     }
     bank.mass=volume*2200;
+    // The local coordinates of a saved fracture belong to its original bed.
+    if(!cuts?.some(c=>c.flake&&!c.formation))exposeBed(bank,ellipsoids,axis,H,sea,makeAxes);
     pushItem({x,y:bed+.15,z,r:L*.67,materialId:'coquina-rock',label:'Exposed coquina shelf'});
     if(shelfOnly)return;
     // Smaller detached blocks start on the apron. Weight, not a grab
@@ -1495,7 +1498,7 @@ function finishProps(land,sea,liveShore,ellipsoids,groups,items){
  }
  if(liveShore)for(const g of groups){
   if(!g.outcrop&&g.grain?.stone!=='coquina-rock')continue;
-  for(const i of g.indices)ellipsoids[i].planes=jointPlanes(ellipsoids[i]);
+  for(const i of g.indices)ellipsoids[i].planes??=jointPlanes(ellipsoids[i]);
   if(g.grain)g.grain.faceted=true;
  }
  return {ellipsoids,items,groups};
@@ -1645,6 +1648,8 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
   bool coated=benthicStroke.w<-.5||vFinish==4.;
   vec3 bedAxes=coated?benthicStroke.xyz:vec3(A.y,B.y,C.y);
   float bedGap=coated?-2.-benthicStroke.w:centerW.y-rootY;
+  // A holdfast on hard substrate can be well above the sediment.
+  if(floor(benthicStroke.w)==4.)bedGap+=max(0.,propEco.y);
   vec2 grainFrequency=vec2(length(propAxisA)*2.4,length(propAxisB)*7.);
   if(vFinish>=10.){
    bedGap+=bedAxes.z*(.385/.104);
@@ -1844,7 +1849,7 @@ function uploadPropRows(mesh, rows) {
   const white=film?.white??0;
   const char=e.char??0,albedo=char?1-.058*char:1;
   colAttr.setXYZW(idx, (e.r*albedo+fade*(.64-e.r))*(1-white)+.92*white, (e.g*albedo+fade*(.53-e.g))*(1-white)+.895*white, (e.b*albedo+fade*(.24-e.b))*(1-white)+.81*white, e.sponge?-9-e.sponge:e.dollar?-e.dollar:e.coquina?-7-e.coquina:e.jellyRing?3.75:e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
-  ecoAttr.setXY(idx, e.ecoKind ?? 0,e.scratch!=null?-2-e.scratch:e.shoreStone?-1:0);
+  ecoAttr.setXY(idx, e.ecoKind ?? 0,e.scratch!=null?-2-e.scratch:e.shoreStone?-1:e.holdfastHeight??0);
  }
  if (rows.length > 0) {
   for(const name of movingAttributes)g.attributes[name].clearUpdateRanges();
@@ -2663,7 +2668,7 @@ export class CoastalPropsView {
   let tile = this.tiles.get(key);
   if (!tile) {
    const [x,z]=key.split(',').map(Number);
-   tile = coastalPropsForTile(land, x, z,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore,this.view?.sketchWildlife);
+   tile=buildProps(land,x,z,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore,this.view?.sketchWildlife,false,this.cuts.get(key));
    for(const cut of this.cuts.get(key)??[]){
     if(cut.sectionLog!=null)sectionLog(tile,tile.groups[cut.sectionLog]);
     else if(cut.blade)appendBlade(tile,cut.blade);
@@ -3092,7 +3097,7 @@ export class CoastalPropsView {
      const x=e.cx-(e.benthic?.[0]??0),z=e.cz-(e.benthic?.[2]??0);
      e.anchor={x,z,baseH:land.height(x,z)};
     }
-    const root=e.anchor;
+    const root=e.anchor.carrier?.anchor??e.anchor;
     if(root.sampleStamp!==stamp){
      root.sampleStamp=stamp;
      const manual=root.manual,wash=root.load?.pose;
@@ -3158,7 +3163,7 @@ export class CoastalPropsView {
    const cuts=this.cuts.get(key);
    if(!entry.tile||entry.edits!==(cuts?.length??0)){
     const chipped=cuts?.some(c=>c.flake);
-    const tile=buildProps(land,x,z,this.crownsForTile,this.view.spectralOptics,true,false,!chipped);
+    const tile=buildProps(land,x,z,this.crownsForTile,this.view.spectralOptics,true,false,!chipped,cuts);
     if(chipped)for(const cut of cuts)if(cut.flake)replayFracture(tile,cut);
     const bank=tile.groups.find(g=>g.outcrop);
     const ellipsoids=bank?bank.indices.map(i=>tile.ellipsoids[i]):[];
@@ -3330,6 +3335,7 @@ export class CoastalPropsView {
 
   let rows = [];
   let softRows = [];
+  const turf=[];
   const items = [];
   this.movingRows=[];this.gelRows=[];
   for (const {key,tile} of keep) {
@@ -3367,6 +3373,9 @@ export class CoastalPropsView {
      n4x * e.cx + n4y * e.cy + n4z * e.cz + c4 < -pad ||
      n5x * e.cx + n5y * e.cy + n5z * e.cz + c5 < -pad
     )) continue;
+    if(e.bedding&&e.anchor.outcrop&&d2<(turfRange+e.boundR+2)**2){
+     for(const blade of ledgeFringe(e,tile))if(d2<(blade.maxRange+e.boundR+2)**2)turf.push(blade);
+    }
     if(e.movingPart){
      if(e.gel){this.gelRows.push(e.movingPart);continue;}
      this.movingRows.push(range!==e.maxRange?{...e.movingPart,source:{...e,maxRange:range}}:e.movingPart);
@@ -3393,6 +3402,8 @@ export class CoastalPropsView {
    softRows=reduceProps(softRows,eye,scale,false,medium,compact);
    this.movingRows=reduceProps(this.movingRows,eye,scale,true,medium,compact);
   }
+  for(const blade of turf)rows.push(blade);
+  // updateWash writes all moving poses into the contiguous tail.
   for(const part of this.movingRows)rows.push(part.source);
   uploadPropRows(this.mesh, rows);
   this.uniforms.timberJoins?.upload(this.mesh.geometry,rows,eye,scale);

@@ -36,7 +36,7 @@ export class RockView{
  constructor(view){
   this.facets={value:new T.DataTexture(new Float32Array(1024),256,1,T.RGBAFormat,T.FloatType)};
   this.facets.value.needsUpdate=true;
-  this.shapes=[];this.origins=[];
+  this.shapes=[];this.origins=[];this.bedding=[];
   this.texture=new T.DataTexture(null,2*STROKES,SLOTS,T.RGBAFormat,T.FloatType);
   const geometry=new T.InstancedBufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
@@ -56,13 +56,14 @@ export class RockView{
   for(let i=0;i<rows.length;i++){
    const planes=rows[i].planes;
    if(!planes)continue;
-   if(this.shapes[count]!==planes)changed=true;
+   if(this.shapes[count]!==planes||this.bedding[count]!==rows[i].bedding)changed=true;
+   this.bedding[count]=rows[i].bedding;
    this.origins[count]=rows[i].mineralOrigin;
    this.shapes[count++]=planes;
    ids.setX(i,-3-size);
-   size+=1+planes.length;
+   size+=2+planes.length;
   }
-  this.shapes.length=this.origins.length=count;
+  this.shapes.length=this.origins.length=this.bedding.length=count;
   if(!changed)return;
   const height=2**Math.ceil(Math.log2(Math.max(1,size/256)));
   if(this.facets.value.image.height<height){
@@ -80,6 +81,7 @@ export class RockView{
     const k=(fresh?2:1)/Math.hypot(x,y,z);
     data[j++]=x*k;data[j++]=y*k;data[j++]=z*k;data[j++]=d*k;
    }
+   for(let k=0;k<4;k++)data[j++]=this.bedding[i]?.[k]??0;
   }
   this.facets.value.needsUpdate=true;
  }

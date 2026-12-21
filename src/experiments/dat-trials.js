@@ -19,7 +19,7 @@ function pose(t,edges){
 // Compare five actual layer projections with/without an additional guard.
 // Always enumerate all six vertex–face and nine edge–edge pairs, independent
 // of the candidate cache. This separates narrow phase quality from timing.
-export function foldTrial(kind,{passes=0,iterations=5,mass=1,recenter=false,sweeps=0}={}){
+export function foldTrial(kind,{passes=0,iterations=5,mass=1,recenter=false,sweeps=0,projector=truncate}={}){
  const edges=kind==='edges';
  const start=pose(0,edges);
  const target=kind==='slide'?start.map((p,i)=>p.clone().addScaledVector(vec(0,0,1),i<3?0:.03))
@@ -38,18 +38,25 @@ export function foldTrial(kind,{passes=0,iterations=5,mass=1,recenter=false,swee
   for(const j of ids)pairs.push([[a[i],a[(i+1)%3]],[b[j],b[(j+1)%3]]]);
  }
  const projected=target.map(p=>p.clone());
+ let unresolved=0;
  function run(observe){
+  unresolved=0;
   for(let i=0;i<6;i++)target[i].toArray(bodies[i<3?0:1].positions,3*(i%3));
   let limits=0;
   for(let k=0;k<iterations;k++){
+   if(projector!==truncate)for(let i=0;i<6;i++){
+    (nodes[i].before??=vec()).fromArray(bodies[i<3?0:1].positions,3*(i%3));
+   }
    solver.solve();
    if(!passes)continue;
    for(let i=0;i<6;i++){
     const body=bodies[i<3?0:1],offset=3*(i%3);
+    nodes[i].w=body.inverseMass[i%3];
     nodes[i].at.fromArray(body.previous,offset);
     nodes[i].goal.fromArray(body.positions,offset);
    }
-   const stats=truncate(nodes,pairs,passes,{sweeps,observe:k===iterations-1?observe:null});
+   const stats=projector(nodes,pairs,passes,{sweeps,observe:k===iterations-1?observe:null});
+   unresolved+=stats.unresolved??0;
    limits+=stats.hits;
    // Diagnostic for a free, isolated two-body system. A common translation
    // preserves every relative trajectory but is invalid in a pinned scene.
@@ -68,9 +75,12 @@ export function foldTrial(kind,{passes=0,iterations=5,mass=1,recenter=false,swee
   const path=[start];
   const limits=run(ps=>path.push(ps.map(p=>p.at.clone())));
   if(!passes)path.push(projected);
-  const residual=vec();
-  for(let i=0;i<6;i++)residual.addScaledVector(relative.subVectors(projected[i],target[i]),i<3?mass:1);
-  return {limits,advance:projected[3].distanceTo(start[3]),momentumError:residual.length()*60,
+  const residual=vec(),torque=vec();
+  for(let i=0;i<6;i++){
+   residual.addScaledVector(relative.subVectors(projected[i],target[i]),i<3?mass:1);
+   torque.addScaledVector(vec().crossVectors(start[i],relative),i<3?mass:1);
+  }
+  return {limits,unresolved,angularError:torque.length()*60,advance:projected[3].distanceTo(start[3]),momentumError:residual.length()*60,
    minGap:minGap(path,edges),chord:minGap([start,projected],edges)};
  }
  return {run,measure};
@@ -94,7 +104,7 @@ function minGap(path,edges){
 // The branch is a kinematically driven capsule with free angular progress.
 // Limit all its points together, then use the actual rotation, not its chord.
 // Interpolation error on an interval is at most radius * angle² / 8.
-export function cordTrial(kind,{passes=0,friction=.45,iterations=5,sweeps=0}={}){
+export function cordTrial(kind,{passes=0,friction=.45,iterations=5,sweeps=0,projector=truncate,rotation=.75}={}){
  const wrap=kind==='wrap',fast=kind==='crossing';
  const world=new RodWorld({hz:240,iterations,gravity:fast?0:-9.81});
  const dt=1/world.hz,L=.14,R=.04,r=.004,offset=.045;
@@ -118,21 +128,27 @@ export function cordTrial(kind,{passes=0,friction=.45,iterations=5,sweeps=0}={})
  };
  const scratch=vec(),a=vec(),b=vec(),bar=[vec(),vec()];
  const steps=fast?1:wrap?120:60;
+ let unresolved=0,pinError=0;
+ const drive={nodes:branch,pivot:vec(),travel:vec(),axis:vec(0,0,1),angle:0};
+ const pins=cord.p.map(p=>p.clone());
  for(let frame=1;frame<=steps;frame++){
   const before=angle;
-  goal=wrap?.75*frame/steps:0;
+  goal=wrap?rotation*frame/steps:0;
   world.advance(dt);
   if(passes){
    for(const [list,rod] of [[branch,wood],[rope,cord]])for(let i=0;i<list.length;i++){
-    list[i].at.copy(rod.prev[i]);list[i].goal.copy(rod.p[i]);
+    list[i].w=rod.w[i];list[i].at.copy(rod.prev[i]);list[i].goal.copy(rod.p[i]);
    }
-   const result=truncate(nodes,pairs,passes,{clearance:R+r,turn,sweeps});
-   limits+=result.hits;overlaps+=result.overlaps;
+   drive.angle=goal-before;
+   const result=projector(nodes,pairs,passes,{clearance:R+r,turn,sweeps,drive});
+   if(projector!==truncate)angle=Math.atan2(axis[1].y,axis[1].x);
+   limits+=result.hits;overlaps+=result.overlaps??0;unresolved+=result.unresolved??0;
    for(const [list,rod] of [[branch,wood],[rope,cord]]){
     list.forEach((p,i)=>rod.p[i].copy(p.at));rod.finish(dt);
    }
   }else angle=goal;
   maxStrain=Math.max(maxStrain,cord.maxStrain());
+  for(let i=0;i<pins.length;i++)if(!cord.w[i])pinError=Math.max(pinError,cord.p[i].distanceTo(pins[i]));
   // Sample the actual reconstructed physics tick, including rotational sweep.
   for(let j=0;j<=32;j++){
    const t=j/32;place(bar,before+t*(angle-before));
@@ -142,5 +158,5 @@ export function cordTrial(kind,{passes=0,friction=.45,iterations=5,sweeps=0}={})
    }
   }
  }
- return {limits,overlaps,minGap:min,angle,maxStrain,travel:cord.p[0].z+.22,height:cord.p[0].y,contacts:world.contacts};
+ return {limits,overlaps,unresolved,pinError,minGap:min,angle,maxStrain,travel:cord.p[0].z+.22,height:cord.p[0].y,contacts:world.contacts};
 }

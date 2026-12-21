@@ -275,6 +275,15 @@ const inventory=[
  },
  {
   "status": "Beach",
+  "kind": "Plants & algae",
+  "habitat": "Dune scrub",
+  "id": "myrtle-oak",
+  "name": "Myrtle oak",
+  "latin": "Quercus myrtifolia",
+  "note": "Low, many-stemmed evergreen thickets shelter the dry ridges behind the foredunes. Look for acorns among the short sprays of leaves in autumn."
+ },
+ {
+  "status": "Beach",
   "kind": "Animals",
   "habitat": "Open beach",
   "id": "mole-crab",
@@ -846,7 +855,7 @@ const inventory=[
   "id": "algal-crust",
   "name": "Encrusting algae",
   "latin": "",
-  "note": "Low growth on limestone."
+  "note": "A thin green and brown film spreads across wet limestone. Short curtains of filamentous algae hang from sheltered coquina ledges. Fresh fractures expose bare rock."
  },
  {
   "status": "Beach",
@@ -1314,17 +1323,6 @@ const inventory=[
   "habitat": "Dune scrub",
   "id": null,
   "name": "Sand holly",
-  "latin": "",
-  "note": "Fruit, acorns and cover return as sandy ridges stabilize.",
-  "item": 18,
-  "category": "Plants"
- },
- {
-  "status": "Planned",
-  "kind": "Plants & algae",
-  "habitat": "Dune scrub",
-  "id": null,
-  "name": "Myrtle oak",
   "latin": "",
   "note": "Fruit, acorns and cover return as sandy ridges stabilize.",
   "item": 18,

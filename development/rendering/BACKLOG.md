@@ -4,6 +4,8 @@
 
 ## Resume here
 
+[Coquina and algal turf](HISTORY.md#coquina-and-algal-turf) now share jointed shell beds, worn coves and patchy wet ledges. Keep the existing sparse placement. Check the fringe transition during travel through changing tides.
+
 [Driftwood joints](HISTORY.md#2026-12-18--driftwood-joints) now blend within each piece. Check dense root forks viewed end-on and their shadows as the log rolls. The surface uses up to eight neighbors per ray and the shadow still follows the individual sections.
 
 [Animal surfaces and sponge canals](HISTORY.md#2026-12-18--animal-surfaces-and-sponge-canals) now preserve openings and blend compatible parts at the displayed detail. Check multi-way joints, grazing views inside adjacent canals, and the match to the contact and shadow shapes when tilted.

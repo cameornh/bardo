@@ -1,6 +1,7 @@
 import {FabricContacts} from '../src/fabric-contact.js';
 import {guardLayers} from '../src/experiments/planar-dat.js';
 import {batchCheck} from './planar-dat-gpu.js';
+import {sweptProject} from '../src/experiments/swept-projection.js';
 
 const here=new URL(location.href),output=document.querySelector('#result'),button=document.querySelector('#run');
 if(here.searchParams.has('solver')&&window!==parent){
@@ -11,7 +12,8 @@ if(here.searchParams.has('solver')&&window!==parent){
   FabricContacts.prototype.solve=function(...args){
    if(this.surfaces.size!==2)return base.apply(this,args);
    this.solve=base;
-   window.trialGuard=guardLayers(this,3,here.searchParams.get('guard')==='dap'?8:0);
+   const mode=here.searchParams.get('guard');
+   window.trialGuard=guardLayers(this,3,mode==='dat'?0:8,mode==='swept'?sweptProject:undefined);
    return this.solve(...args);
   };
  }
@@ -40,6 +42,7 @@ if(here.searchParams.has('solver')&&window!==parent){
      const stats=frame.contentWindow.trialGuard?.stats();
      if(guard&&!stats?.calls)return done(null,'No guard calls');
      if(stats)output.textContent+='\n'+stats.calls+' passes with candidates, '+stats.limits+' tightened limits';
+     if(guard==='swept')output.textContent+=', '+stats.unresolved+' unresolved pairs';
      done({rows:data.rows,stats});
     }
    }
@@ -52,15 +55,23 @@ if(here.searchParams.has('solver')&&window!==parent){
   try{
    output.textContent='Checking independent contact pairs…';
    const pairs=await batchCheck();
-   output.textContent=JSON.stringify(pairs)+'\nCPU · XPBD';
+   output.textContent=JSON.stringify(pairs);
    if(pairs.withinTolerance===false)throw Error('GPU limits disagree with CPU');
-   const baseline=await trial(false,{});
-   const cameras=Object.fromEntries(baseline.rows.map(r=>[r.view,r.camera]));
-   output.textContent+='\n\nCPU · XPBD and Planar-DAT, up to three advances';
-   const guarded=await trial('dat',cameras);
-   output.textContent+='\n\nCPU · XPBD and projection, up to three advances and eight sweeps';
-   const projected=await trial('dap',cameras);
-   window.results={baseline,guarded,projected,pairs};
+   const variants=[
+    ['baseline',false,'XPBD'],
+    ['guarded','dat','XPBD and Planar-DAT, up to three advances'],
+    ['projected','dap','XPBD and projection, up to three advances and eight sweeps']
+   ];
+   if(here.searchParams.has('swept'))variants.push(['swept','swept','XPBD and relative swept projection']);
+   if(here.searchParams.get('swept')==='reverse')variants.reverse();
+   const results={pairs};
+   let cameras=JSON.parse(here.searchParams.get('cameras')??'null');
+   for(const [key,mode,label] of variants){
+    output.textContent+='\n\nCPU · '+label;
+    results[key]=await trial(mode,cameras??{});
+    cameras??=Object.fromEntries(results[key].rows.map(r=>[r.view,r.camera]));
+   }
+   window.results=results;
    output.textContent+='\nComplete';
   }catch(error){window.trialError=error.message;output.textContent+='\n'+error.message;}
   finally{button.disabled=false;}

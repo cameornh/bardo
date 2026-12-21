@@ -9,7 +9,7 @@ import {REED_TILE} from './wetland.js';
 
 const rad=Math.PI/180;
 export const MAX_ACTIVE_CROWNS=12;
-export const MAX_WIND_REFERENCE_PARTS=224;
+export const MAX_WIND_REFERENCE_PARTS=240;
 export function reedFamily(library,regional=false){
  const members=library.families.find(f=>f.id==='example-rushes')?.members??[];
  const assets=members.map(m=>library.assets.find(a=>a.id===m.assetId));
@@ -22,7 +22,7 @@ export function reedFamily(library,regional=false){
  if(regional)for(const a of library.assets){
   if(a.ecology?.palmRole==='regional'&&!assets.includes(a))assets.push(a);
  }
- if(regional)for(const m of library.families.find(f=>f.id==='example-salt-marsh')?.members??[]){
+ if(regional)for(const id of ['example-salt-marsh','example-dune-scrub'])for(const m of library.families.find(f=>f.id===id)?.members??[]){
   const a=library.assets.find(a=>a.id===m.assetId);
   if(a&&!assets.includes(a))assets.push(a);
  }

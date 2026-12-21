@@ -232,7 +232,8 @@ function sampleMarkItems(mark,partMatrix,colorOf,roughOf,weightScale=1){
  const isDab=mark.kind==='dab';
  const avgProf=ribbonWidth(0.5,...profile);
  const area=(isDab?1.45:1.10)*mark.length*mark.length*Math.max(0.04,mark.width*(isDab?1.0:avgProf));
- const mc=mark.id.startsWith('cladode-face-')&&mark.color?new T.Color(mark.color):colorOf(mark.materialId),rough=roughOf(mark.materialId);
+ const dyed=mark.id.startsWith('cladode-face-')||mark.materialId==='oak-leaf';
+ const mc=dyed&&mark.color?new T.Color(mark.color):colorOf(mark.materialId),rough=roughOf(mark.materialId);
  const trans=rough<0.55?0.36:0.44;
  const ts=isDab?[0.50]:[0.20,0.55,0.85];
  const nSeg=ts.length;

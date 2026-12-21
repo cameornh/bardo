@@ -8,13 +8,14 @@ const clamp=t=>Math.max(0,Math.min(1,t));
 
 // Normal points from the second feature to the first. Clamp both parameters
 // to the finite segments, including when one or both reduce to a point.
-export function edgeDistance(a,b,c,d,out){
+export function edgeDistance(a,b,c,d,out,weights){
  u.subVectors(b,a);v.subVectors(d,c);relative.subVectors(a,c);
  const uu=u.lengthSq(),vv=v.lengthSq(),uv=u.dot(v),du=u.dot(relative),dv=v.dot(relative);
  const det=uu*vv-uv*uv;
  let s=det>1e-12*uu*vv?clamp((uv*dv-vv*du)/det):0;
  const t=vv?clamp((dv+uv*s)/vv):0;
  s=uu?clamp((t*uv-du)/uu):0;
+ if(weights){weights[0]=1-s;weights[1]=s;weights[2]=t-1;weights[3]=-t;}
  return out.copy(relative).addScaledVector(u,s).addScaledVector(v,-t).length();
 }
 
@@ -109,7 +110,7 @@ export function truncate(nodes,pairs,passes,{turn,observe,clearance=0,gamma=.8,s
 
 // Reuse the layer solver's swept broad phase and enabled topology. This
 // adapter is a timing trial, not a bound on newly created projection pairs.
-export function guardLayers(contacts,passes=3,sweeps=0){
+export function guardLayers(contacts,passes=3,sweeps=0,projector=truncate){
  const work=new Map(),features=new WeakMap();
  const nodes=[],pairs=[];
  function vertices(f){
@@ -122,8 +123,13 @@ export function guardLayers(contacts,passes=3,sweeps=0){
   return array;
  }
  const solve=contacts.solve;
- let calls=0,limits=0;
+ let calls=0,limits=0,unresolved=0;
  contacts.solve=function(...args){
+  if(projector!==truncate)for(const body of this.surfaces.keys()){
+   if(!work.has(body))work.set(body,Array.from({length:body.count},node));
+   const list=work.get(body);
+   for(let i=0;i<list.length;i++)(list[i].before??=vec()).fromArray(body.positions,3*i);
+  }
   solve.apply(this,args);
   if(!this.pairs.length)return;
   pairs.length=0;nodes.length=0;
@@ -132,14 +138,15 @@ export function guardLayers(contacts,passes=3,sweeps=0){
    pairs.push(a.length===3?[b,a]:[a,b]);
   }
   for(const [body,list] of work)for(let i=0;i<list.length;i++){
-   const p=list[i];p.at.fromArray(body.previous,3*i);p.goal.fromArray(body.positions,3*i);
+   const p=list[i];p.w=body.inverseMass[i];p.at.fromArray(body.previous,3*i);p.goal.fromArray(body.positions,3*i);
    nodes.push(p);
   }
-  const result=truncate(nodes,pairs,passes,{sweeps});
+  const result=projector(nodes,pairs,passes,{sweeps});
+  unresolved+=result.unresolved??0;
   calls++;limits+=result.hits;
-  if(result.hits)for(const [body,list] of work)for(let i=0;i<list.length;i++){
+  if(result.hits||projector!==truncate)for(const [body,list] of work)for(let i=0;i<list.length;i++){
    if(body.inverseMass[i])list[i].at.toArray(body.positions,3*i);
   }
  };
- return {stats:()=>({calls,limits}),dispose(){contacts.solve=solve;work.clear();}};
+ return {stats:()=>({calls,limits,unresolved}),dispose(){contacts.solve=solve;work.clear();}};
 }

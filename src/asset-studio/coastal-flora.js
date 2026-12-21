@@ -2231,3 +2231,37 @@ export function growMarshPlant(spec,seed){
  }
  return asset;
 }
+
+// Low evergreen scrub. Unequal shoots emerge together at the root crown.
+// Alternate leafy sprays follow the local stem, shortening near its tip.
+export function growMyrtleOak(spec,seed){
+ const rng=randomSequence(seed),turn=rng()*TAU;
+ const asset={id:'example-'+spec.id,speciesId:spec.id,name:spec.name,spacing:.05,duration:3,parts:[],
+  ecology:{guild:'scrub',scientificName:spec.scientificName,maxRenderDist:240,conform:.05,canopyTint:[.115,.193,.078]}};
+ for(let i=0;i<9;i++){
+  const yaw=turn+GOLDEN*i+.22*centered(rng),out=Math.sqrt(i/8);
+  const foot=new Vector3(.085*out*Math.cos(yaw),.006,.085*out*Math.sin(yaw));
+  const rise=(1.09-.55*out*out)*(.87+.26*rng()),reach=out*(.69+.23*rng());
+  const dir=new Vector3(Math.cos(yaw)*reach,rise,Math.sin(yaw)*reach);
+  const {section:s,length:L}=makeSegment('bole-'+i,'Coppice stem '+(i+1),foot,dir,dir.length(),
+   .026+.013*(1-out),'ground','scrub-bark',960,72,3100);
+  asset.parts.push(s);
+  for(let j=0;j<17;j++){
+   const t=.22+.78*j/16,a=yaw+j*GOLDEN+.24*centered(rng);
+   const len=(.184+.111*Math.sin(Math.PI*t))*(.81+.34*rng());
+   const root=mountOnCapsule(s,t*L,a);
+   const slope=.22+.72*t;
+   const branch=new Vector3(Math.cos(a),slope,Math.sin(a));
+   addRibbon(s,'wood-'+j,root,branch,UP,len*.81,.047,.09,.09,'scrub-bark',.74,.62);
+   for(let k=0;k<5;k++){
+    const fan=(k-2)*.29,az=a+fan;
+    const blade=new Vector3(Math.cos(az),slope+.44*centered(rng),Math.sin(az));
+    addRibbon(s,'leaf-'+j+'-'+k,root,blade,UP,len*(.84+.35*rng()),.18+.108*rng(),
+     -.32+.42*rng(),.28,'oak-leaf',1.38,.29,1.18*centered(rng));
+    const flush=.62*t+.42*rng();
+    s.marks.at(-1).color=flush>.85?'#9d9c55':flush>.68?'#818d45':flush>.49?'#627637':'#485b32';
+   }
+  }
+ }
+ return asset;
+}
