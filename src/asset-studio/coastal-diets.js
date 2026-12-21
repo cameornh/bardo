@@ -1,4 +1,5 @@
 import {sketchDiets} from './sketch-fauna/residents.js';
+import {youngStage} from './coastal-fish-nursery.js';
 import {barrierDiets} from './barrier-residents.js';
 import {shellRefuge} from './coastal-hermits.js';
 import {ternDiet,ternPrey,ternVisibility} from './coastal-terns.js';
@@ -188,9 +189,9 @@ function dragonletShare(source,gnats,flies){
  return source==='sandGnats'?share:1-share;
 }
 
-export function hourlyLocalMeal(eco,guild,source,key){
+export function hourlyLocalMeal(eco,guild,source,key,preyStage){
  const stock=guild==='swimmingCrabs' && blueOnlyPrey(source)?eco.foodAt('blue-crab',key):localStock(eco,guild,key);
- const adults=edible(stock),x=edible(localStock(eco,source,key));
+ const adults=edible(stock),x=edible(localStock(eco,source,key))+(preyStage?localStock(eco,preyStage,key):0);
  if(guild==='moleCrabs'||guild==='shorebirds'||bedMeal(guild,source)){
   const grass=bedMouths[source]||guild==='southernFlounder'?eco.canopyAt(key):1;
   let access=preyAccess(guild,source,x+.02,grass)*intertidalAccess(guild,eco.tide);
@@ -535,8 +536,10 @@ export function canHunt(a,p,eco){
  if(!p.guild || !a.guild)return true;
  const prey=p.guild==='benthicMollusks'?'bayScallops':p.guild;
  const stockKey=prey==='swimmingCrabs' && swimmingSpecies(p.speciesId)?p.speciesId:prey;
- const stock=eco?.foodAt?.(stockKey,p.foodSector??p.sectorKey)??eco?.guilds?.[prey]??1;
+ const stage=youngStage(eco,p),key=p.foodSector??p.sectorKey;
+ const stock=stage?eco.foodAt(stage,key):eco?.foodAt?.(stockKey,key)??eco?.guilds?.[prey]??1;
+ const available=stock>(stage?0:.02);
 
- if(a.guild==='laughingGulls' && prey==='baitfish')return stock>.02 && !!gullDiet(eco,p.foodSector??a.foodSector)?.baitfish;
- return !!dietFor(a.guild,a.speciesId)?.[prey] && stock>.02;
+ if(a.guild==='laughingGulls' && prey==='baitfish')return available && !!gullDiet(eco,p.foodSector??a.foodSector)?.baitfish;
+ return !!dietFor(a.guild,a.speciesId)?.[prey] && available;
 }

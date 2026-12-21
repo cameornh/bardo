@@ -17,7 +17,7 @@ Count a shared model once, even when it represents a guild. Exclude the nine ima
 
 ## Order of work
 
-1. Keep item 14 active. The nest checks now reconcile both seabirds with their predators through repeated visits and saves. Trace the next step into predator maintenance and offspring. Extend the checks to raccoons when they arrive.
+1. Keep item 14 active. The nest checks now reconcile both seabirds with their predators through repeated visits and saves. Individual raid meals now reach predator maintenance and offspring. The [baitfish checks](TRANSFERS.md#baitfish-nursery) follow young through plankton feeding, jellyfish predation and recruitment. Extend the checks to raccoons when they arrive.
 2. Couple eastern oysters, oyster drills and porcelain crabs to hard substrate. Test settlement, filtration, competition, shell deposits and low oxygen. Connect larvae to item 15.
 3. Grow the vegetation and its consumers together. Sea oxeye, saltgrass, perennial glasswort and saltwort now occupy separate, overlapping marsh elevations. Follow with saltmarsh bulrush, beach bean, coastal groundcherry, pollinators and wrack scavengers. Test winter gaps, storm burial and patch recovery.
 4. Introduce estuary nursery fish and shorebird visitors in small groups once their prey can support them. Use real absence windows. Leave large predators and occasional mammals until prey budgets can sustain a visit.

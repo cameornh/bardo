@@ -1,4 +1,5 @@
 import {splitBenthos,bedFluxes} from './coastal-bed-stocks.js';
+import {openNursery,takeYoung} from './coastal-fish-nursery.js';
 import {startDeposits,advanceDeposits,production,rebaseDeposits} from './coastal-deposits.js';
 import {startOrigins,advanceOrigins,landingRate} from './coastal-origins.js';
 import {sketches,sketchDiets} from './sketch-fauna/residents.js';
@@ -44,7 +45,7 @@ import {
  INLAND_DIR_Z,
  climateHydrology,
  gulfTideState,stationPressure,
- seasonalRegime,
+ seasonalRegime,waterActivity,
  solarGeometry
 } from './coastal-climate.js';
 
@@ -240,7 +241,7 @@ export class CoastalEcologySim {
    for(const key in this.energyFlow)this.energyFlow[key]=0;
    this.seabirdBudgets=startSeabirds(this,this.seabirdBudgets);
    this.hunterBudgets=startHunters(this,this.hunterBudgets);
-   this.baitfishBudget=startBaitfish(this,this.baitfishBudget.shelf,this.baitfishBudget.eggs);
+   this.baitfishBudget=startBaitfish(this,this.baitfishBudget.shelf,this.baitfishBudget.eggs,this.baitfishBudget);
    this.flierBudgets=startFliers(this,this.flierBudgets);
    this.startShoreBudget();
    this.marineBudget=marineBudget(this);
@@ -328,7 +329,7 @@ export class CoastalEcologySim {
   const daylight = clamp(sol.globalWm2 / 820, 0.08, 1.35) * (1 - 0.35 * clamp(weather?.stormDarkness ?? 0, 0, 1));
   const tempFactor = clamp(Math.pow(1.55, (c.airTemperature - 27) / 10), 0.45, 1.65);
   const waterTempC = season.waterTempC;
-  const waterTempFactor = clamp(Math.pow(1.45, (waterTempC - 24.5) / 10), 0.50, 1.45);
+  const waterTempFactor = waterActivity(waterTempC);
   const rainWet = clamp(weather?.surfaceWetness ?? 0, 0, 1);
   const liveRain = weather ? clamp((weather.rainRateMmHr || 0) / 18, 0, 3.2) : 0;
   const sandTempC = c.airTemperature + clamp(sol.directWm2 / 85, 0, 12.5) * (1 - 0.55 * clamp(hyd.moistureIndex / 2.2, 0, 1)) * (1 - 0.65 * rainWet);
@@ -827,11 +828,11 @@ export class CoastalEcologySim {
  molluskBalance(k){return crabBalance(this,k,this.molluskBudgets[k]);}
  flierBalance(k){return flightBalance(this,k);}
  feedFlier(...args){return this.feedLocal(...args);}
- feedLocal(guild,source,sector,requested,effort=1,crabId){
+ feedLocal(guild,source,sector,requested,effort=1,crabId,preyStage){
   if(!(isDuneHunter(guild)||isShoreCrab(guild)||strandMouths[guild]||bedMeal(guild,source)||guild==='kelpFlies'||guild==='dragonlets')||!acceptsPrey(guild,source))return 0;
   const channel=mealChannel(guild);
   if(!sector||!(requested>0)||!(effort>0))return 0;
-  const hourly=hourlyLocalMeal(this,guild,source,sector);
+  const hourly=hourlyLocalMeal(this,guild,source,sector,preyStage);
   const meal=this.foodPatches[source]?.cells[sector]?.[channel];
   // Assimilating the meal increases local consumer biomass immediately.
   // Freeze the opening ceiling so that gain cannot fund another bite.
@@ -845,7 +846,7 @@ export class CoastalEcologySim {
    guild==='seagrassShrimp'?shrimpYield:guild==='swimmingCrabs'?swimmerYield:isHunter(guild)?hunterYield:
    guild==='moleCrabs'?moleYield:(guild==='shorebirds'||isSeabird(guild))?birdYield:
    guild==='beachHoppers'?hopperYield:guild==='ghostCrabs'?crabYield(source):isShoreCrab(guild)?shoreYield:flightYield(guild);
-  const fraction=this.transfer(source,guild,amount,efficiency,undefined,sector,0,true,false,crabId);
+  const fraction=this.transfer(source,guild,amount,efficiency,preyStage,sector,0,true,false,crabId);
   if(fraction>0)this.foodPatches[source].cells[sector][channel].limit??=limit;
   return amount/bite*fraction;
  }
@@ -1078,7 +1079,8 @@ export class CoastalEcologySim {
   if(insect)source=stage;
   if (!Object.hasOwn(pool,source) || !(requested > 0)) return 0;
   let amount = Math.min(requested, Math.max(0,pool[source]*units - (insect ? 0 : carrion ? .05 : .02)));
-  if(sector && insect && !consumer)amount=-changeFood(this,stageKey,sector,-amount/units)*units;
+  if(source==='baitfish'&&stage&&this.baitfishBudget.young)amount=takeYoung(this,stage,sector,requested,!consumer);
+  else if(sector && insect && !consumer)amount=-changeFood(this,stageKey,sector,-amount/units)*units;
   else if(sector && insect)amount=takeStage(this,stageKey,sector,amount,units,consumer==='tigerBeetles'?'beetle':false);
   else if(sector)amount=-changeFood(this,source,sector,-amount,crabId);
   else if((isHunter(source)||this._residentBudget(source)||source==='beachHoppers'||this.seabirdBudgets[source]) && amount===pool[source]-.02)pool[source]=.02;
@@ -1147,11 +1149,11 @@ export class CoastalEcologySim {
   return amount;
  }
 
- recordDrifterCapture(id,stage,sector,requested){
+ recordDrifterCapture(id,stage,sector,requested,preyStage){
   if(!this.drifters[id]||!sector||!(requested>0)||!['adult','young'].includes(stage))return 0;
   const source=id+'.'+stage, stock=localStock(this,source,sector);
   if(!(stock>0))return 0;
-  const amount=-changeFood(this,'baitfish',sector,-requested);
+  const amount=preyStage?takeYoung(this,preyStage,sector,requested):-changeFood(this,'baitfish',sector,-requested);
   if(!(amount>0))return 0;
   this.baitfishBudget.drifterMeals+=amount;
   return this._feedDrifter(source,stage,sector,stock,amount,id);
@@ -1286,13 +1288,14 @@ export class CoastalEcologySim {
   }
   if(preyGuild==='benthicMollusks' && predGuild==='cownose-ray')preyGuild='bayScallops';
   if(isMollusk(preyGuild) && !dietFor(predGuild)?.[preyGuild])return 0;
+  const insect=stage&&this.insects[preyGuild];
   const fraction = (isDuneHunter(predGuild)||strandMouths[predGuild]||bedMeal(predGuild,preyGuild))&&sector&&effort!==undefined&&acceptsPrey(predGuild,preyGuild)
-   ?this.feedLocal(predGuild,preyGuild,sector,flux*.018,effort,crabId)
+   ?this.feedLocal(predGuild,preyGuild,sector,flux*.018,effort,crabId,preyGuild==='baitfish'?stage:undefined)
    :predGuild==='dragonlets'&&sector&&dietFor(predGuild)[preyGuild]
    ?this.feedFlier(predGuild,preyGuild,sector,flux*.018)
    :Object.hasOwn(this.migration,predGuild)
-   ?visitorStrike(this,predGuild,preyGuild,flux*.018,sector)
-   :this.transfer(preyGuild,predGuild,flux * (stage ? .00045 : .018),predGuild==='swimmingCrabs'?swimmerYield:isResidentFish(predGuild)?fishYield:predGuild==='ghostCrabs'?crabYield(preyGuild):stage ? .4 : isHunter(predGuild)?hunterYield:.35,stage,sector,0,false,false,crabId);
+   ?visitorStrike(this,predGuild,preyGuild,flux*.018,sector,stage)
+   :this.transfer(preyGuild,predGuild,flux * (insect ? .00045 : .018),predGuild==='swimmingCrabs'?swimmerYield:isResidentFish(predGuild)?fishYield:predGuild==='ghostCrabs'?crabYield(preyGuild):insect ? .4 : isHunter(predGuild)?hunterYield:.35,stage,sector,0,false,false,crabId);
   if(!fraction)return 0;
   this.energyFlow.captures++;
   return fraction;
@@ -1327,7 +1330,7 @@ export class CoastalEcologySim {
   return 0;
  }
 
- recordDeath(guild, cause = 'starvation', terrestrial = false, sector, nutrition=0, crabId) {
+ recordDeath(guild, cause = 'starvation', terrestrial = false, sector, nutrition=0, crabId,stage) {
   this.energyFlow.deaths++;
   const share=terrestrial?Math.min(.8,Math.max(0,nutrition)):0;
   const local=sector && GUILD_KEYS.includes(guild);
@@ -1336,8 +1339,9 @@ export class CoastalEcologySim {
    const stock=Math.max(0,this.foodAt(guild,sector)-.02);
    request=this._adultLoss(guild,stock)/(PATCH_COUNT*(localCounts[guild]??1));
   }
-  const amount=request*this.transfer(guild,null,request,0,undefined,sector,share,false,!terrestrial && exposedShare(guild)!=null,crabId);
-  if(local && amount>0)creditMeal(this,guild,sector,amount,24,lossChannel(guild));
+  if(stage)request=this.foodAt(stage,sector)/(PATCH_COUNT*localCounts[guild]);
+  const amount=request*this.transfer(guild,null,request,0,stage,sector,share,false,!terrestrial && exposedShare(guild)!=null,crabId);
+  if(local && !stage && amount>0)creditMeal(this,guild,sector,amount,24,lossChannel(guild));
   const fraction=amount/.008;
   if(share && fraction)this.energyFlow.carcassRecycle++;
   return share*fraction;
@@ -1433,6 +1437,7 @@ export class CoastalEcologySim {
    }
   }
   if(!snapshot.baitfishBudget)this.baitfishBudget=startBaitfish(this);
+  if('origins' in this&&!this.baitfishBudget.young)openNursery(this.baitfishBudget);
   this.baitfishBudget.audit??=startBaitAudit(this,this.baitfishBudget);
   if(!snapshot.shoreBudget)this.startShoreBudget();
   if(!snapshot.shrimpBudget)this.shrimpBudget=startCrabBudget(this,'seagrassShrimp');

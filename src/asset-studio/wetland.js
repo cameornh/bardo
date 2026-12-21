@@ -759,7 +759,8 @@ export class Wetland {
   }
   if(regional?.size)recruitPalms(this,tx,tz,REED_TILE,out,regional,randomSequence(salt^0x46e6f825));
   if(marsh)recruitMarsh(this,tx,tz,REED_TILE,out,marsh,randomSequence(salt^0x319de156));
-  if(this.regionalPalms)varyCrowns(this.seed,out);
+  // Adding another plant family must not resample established individuals.
+  if(this.varyPlantTraits)varyCrowns(this.seed,out);
   return out;
  }
 

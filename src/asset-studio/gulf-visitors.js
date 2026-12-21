@@ -1,4 +1,5 @@
 import {drawCoastalFish} from './fish-form.js';
+import {fishLength,youngStage} from './coastal-fish-nursery.js';
 import {advanceAlarm,exert,power,respondToCue} from './wildlife-defence.js';
 import {drifterWindage,drifterUnits} from './gulf-offshore.js';
 import {seatPose} from './fauna-contact.js';
@@ -509,13 +510,14 @@ export function interceptFish(v,ctx){
   // Translate the old fish position into the current bell frame. This
   // sweeps the strands with the swell without counting shared drift twice.
   dx+=v.stepX; dy+=v.stepY; dz+=v.stepZ;
-  const maturity=clamp(f.len/.045,0,1), notice=.025+.28*maturity, range=reach+notice;
+  const length=eco.baitfishBudget?.young?fishLength(f):f.len;
+  const maturity=clamp(length/.045,0,1), notice=.025+.28*maturity, range=reach+notice;
   if(Math.abs(f.x-v.x)>range+Math.abs(dx)||Math.abs(f.z-v.z)>range+Math.abs(dz)||
      Math.abs(f.y-v.y)>range+Math.abs(dy)||f.y>level(ctx,f.x,f.z)||f.y<land.height(f.x,f.z))continue;
   trace??=makeTrace(v,land);
   let nearest=Infinity,awayX,awayZ;
   const contact=intersects(v,trace,(a,b,width)=>{
-   const d2=separationSquared(a,b,f,dx,dy,dz),radius=width*r+.15*f.len;
+   const d2=separationSquared(a,b,f,dx,dy,dz),radius=width*r+.15*length;
    if(d2<nearest||d2<=radius*radius){
     nearest=d2;
     awayX=f.x-(a[0]+b[0])*.5;
@@ -534,7 +536,7 @@ export function interceptFish(v,ctx){
    }
   }
   if(!contact)continue;
-  if(f.len>limit||time<(v.digestUntil??0)){
+  if(length>limit||time<(v.digestUntil??0)){
    if(!(time<(f.stingUntil??0))){
     f.state='evading';
     f.stateLabel='recoiling from a sting';
@@ -545,12 +547,12 @@ export function interceptFish(v,ctx){
    continue;
   }
   const sector=f.foodSector??v.foodSector;
-  const meal=.00012*(f.len/.065)**3;
-  if(!eco.recordDrifterCapture(v.speciesId,v.stage,sector,meal))continue;
+  const meal=.00012*(length/.065)**3;
+  if(!eco.recordDrifterCapture(v.speciesId,v.stage,sector,meal,youngStage(eco,f)))continue;
   f.alive=false;
   f.visibility=0;
   f.deathCause='predation';
-  v.digestUntil=time+2+10*f.len/limit;
+  v.digestUntil=time+2+10*length/limit;
   v.captures=(v.captures??0)+1;
  }
 }

@@ -1,6 +1,7 @@
 import {foodSupply} from './coastal-diets.js';
 import {PATCH_COUNT,relocateResident} from './coastal-food.js';
 import {feedingCapacity} from './coastal-resident-fish.js';
+import {youngStage} from './coastal-fish-nursery.js';
 
 const guild='sheepsheadMinnows';
 export const swaleWater=sim=>sim.swaleLevel??sim.ecology?.tide?.effectiveDatumM??sim.land?.climate?.seaLevelOffset??0;
@@ -40,7 +41,7 @@ export function releaseMinnow(a,adultLength=.052){
  a.natalSite=null;
 }
 export function growJuvenile(a,hours,eco){
- if(!(hours>0))return;
+ if(!(hours>0)||youngStage(eco,a))return;
  // Size tracks growth of the existing stock. Meals already pay for tissue.
  if(a.guild==='racerunners' && eco){
   const supply=foodSupply(eco,a.guild,a.speciesId,a.sectorKey);

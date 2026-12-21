@@ -1,4 +1,5 @@
 import {drifterFeedingCost,recordBaitMeal} from './coastal-baitfish.js';
+import {pelagicStages} from './coastal-fish-nursery.js';
 import {advanceHabitat,paidIntake,recycleStage,remainingLoss,stageKeys} from './coastal-food.js';
 // Offshore supply, growth and loss in the nearshore population. This is
 // evaluated once for the island, independent of streamed visual sectors.
@@ -7,6 +8,22 @@ import {advanceHabitat,paidIntake,recycleStage,remainingLoss,stageKeys} from './
 import {advanceShelf,drifterWindage,drifterSpecies as species} from './gulf-offshore.js';
 export {initialDrifters} from './gulf-offshore.js';
 const cohorts=new Map(species.map(id=>[id,stageKeys(id,['young','adult'],0,[id==='portuguese-man-o-war'?'baitfish':'plankton'])]));
+// Relative encounters per unit biomass, in order of decreasing vulnerability
+// to capture. A single clearance budget covers plankton, eggs and swimming fry.
+const clearance={'moon-jelly':[9,3,.3],'sea-nettle':[18,12,1.5]};
+function filterPrey(row,weights,capacity,n,share){
+ let density=Math.max(0,row[0]-.02);
+ for(let i=0;i<weights.length;i++)density+=weights[i]*row[i+4];
+ const volume=capacity/(.4+density);
+ let fish=0;
+ for(let i=0;i<weights.length;i++){
+  const meal=row[i+4]*Math.min(1,volume*weights[i]);
+  row[i+4]-=meal;
+  n[i===0?'eggPredation':'caught']+=share*meal;
+  fish+=meal;
+ }
+ return {plankton:Math.max(0,row[0]-.02)*Math.min(1,volume),fish};
+}
 // Exchange alongshore only across known boundaries. Use opening stocks
 // for both neighbours so a pulse cannot cross two stretches in one step.
 // Small wave-driven mixing persists in calm water. Wind favours downwind
@@ -43,14 +60,21 @@ export function advanceDrifters(eco,h,f){
   const offer=advanceShelf(shelf,id,dt,f,sailing?eco.guilds.baitfish:eco.resources.plankton);
   let incomingYoung=0,incomingAdult=0,outgoing=0;
   const stranding=Math.max(0,f.onshoreWindMs)*(sailing?.008:.002);
-  advanceHabitat(eco,[sailing?'baitfish':'plankton',...stages,'detritusPool'],(row,key,share)=>{
+  const nursery=eco.baitfishBudget?.young;
+  const weights=nursery&&clearance[id];
+  const fields=[sailing?'baitfish':'plankton',...stages,'detritusPool'];
+  if(weights)fields.push(...pelagicStages);
+  advanceHabitat(eco,fields,(row,key,share)=>{
    const [prey,young,adult,litter]=row;
    const edible=Math.max(0,prey-.02);
    const abundance=.3*young+adult;
    const demand=.004*dt*abundance;
    const paid=paidIntake(eco,stages[0],key,h,.004*dt*.3*young)
     +paidIntake(eco,stages[1],key,h,.004*dt*adult);
-   const intake=Math.min(edible,Math.max(0,demand-paid)*edible/(.4+edible)*(sailing?1:1.12-.24*f.daylight));
+   const remaining=Math.max(0,demand-paid);
+   const catchMix=weights?filterPrey(row,weights,remaining*(1.12-.24*f.daylight),nursery,share):null;
+   const primary=catchMix?.plankton??Math.min(edible,remaining*edible/(.4+edible)*(sailing?1:1.12-.24*f.daylight));
+   const intake=primary+(catchMix?.fish??0);
    const food=demand>0?Math.min(1,(paid+intake)/demand):0;
    // An observed catch already paid for tissue and waste at contact.
    // It relieves hunger but cannot fund a second gain in body mass.
@@ -70,7 +94,7 @@ export function advanceDrifters(eco,h,f){
    const nextYoung=young+recruits-growth-lostYoung;
    const nextAdult=adult+growth+immigrants-lostAdult;
    const excess=.006*Math.max(0,nextYoung-1)+.02*Math.max(0,nextAdult-1);
-   row[0]-=intake;
+   row[0]-=primary;
    row[1]=Math.min(1,Math.max(0,nextYoung));
    row[2]=Math.min(1,Math.max(0,nextAdult));
    const debris=.006*lostYoung+.02*(lostAdult-returning)+waste;
@@ -80,13 +104,15 @@ export function advanceDrifters(eco,h,f){
    outgoing+=share*.02*returning;
    eco.energyFlow.drifterRespiration+=share*respiration;
    eco.energyFlow.drifterEmigration+=share*excess;
-   if(sailing){
-    eco.baitfishBudget.drifterMeals+=share*intake;
+   const fish=sailing?intake:catchMix?.fish??0;
+   if(fish>0){
+    eco.baitfishBudget.drifterMeals+=share*fish;
     const retained=debris>0?Math.min(1,(row[3]-litter)/debris):0;
-    recordBaitMeal(eco,id,false,share*intake,share*(.02-.006)*growth,share*respiration,
-     share*waste*retained,share*waste*(1-retained));
+    const fraction=share*(fish/intake);
+    recordBaitMeal(eco,id,false,share*fish,fraction*(.02-.006)*growth,fraction*respiration,
+     fraction*waste*retained,fraction*waste*(1-retained));
    }
-   else eco.marineBudget.drifterIntake+=share*intake;
+   if(!sailing)eco.marineBudget.drifterIntake+=share*primary;
    eco.energyFlow.drifterFeeding+=share*intake;
    eco.energyFlow.drifterStranding+=share*beached;
   },(keys,columns)=>{

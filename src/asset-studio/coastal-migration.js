@@ -3,6 +3,7 @@ export {passages,gulfPassages,schoolShare} from './gulf-cohorts.js';
 import {recordMeal} from './coastal-meal-audit.js';
 import {bedExposure} from './coastal-diets.js';
 import {recordBaitMeal} from './coastal-baitfish.js';
+import {takeYoung} from './coastal-fish-nursery.js';
 import {advanceHabitat,changeFood,creditMeal,localStock,mealChannel,paidIntake,PATCH_COUNT,routeFood} from './coastal-food.js';
 
 const routes=Object.entries(gulfPassages);
@@ -56,28 +57,29 @@ function hourlyDemand(c,stock){
 
 // A strike represents a tenth of an hour of the local school's demand.
 // Limit outstanding meals to half an hour even if many animals strike at once.
-export function visitorStrike(eco,id,prey,request,sector){
+export function visitorStrike(eco,id,prey,request,sector,preyStage){
  const r=gulfPassages[id],c=eco.migration[id];
- if(!sector)return visitorMeal(eco,id,prey,request,sector);
+ if(!sector)return preyStage?0:visitorMeal(eco,id,prey,request,sector);
  if(!c.mass||r.prey!==prey)return 0;
- const stock=Math.max(0,localStock(eco,prey,sector)-.02)/r.typical;
+ const stock=(Math.max(0,localStock(eco,prey,sector)-.02)+(preyStage?localStock(eco,preyStage,sector):0))/r.typical;
  const cell=eco.foodPatches[prey]?.cells[sector];
  const share=schoolShare(c,sector);
  const local=hourlyDemand(c,stock)*share*access(eco,prey,sector);
  const pending=cell?.[mealChannel(id)]?.paid??0;
  const bite=Math.min(request,.1*local/PATCH_COUNT);
  if(!(bite>0)||pending+bite*PATCH_COUNT>.5*local+1e-12)return 0;
- return visitorMeal(eco,id,prey,bite,sector);
+ return visitorMeal(eco,id,prey,bite,sector,true,preyStage);
 }
 
-export function visitorMeal(eco,id,prey,request,sector,observed=true){
+export function visitorMeal(eco,id,prey,request,sector,observed=true,preyStage){
  const c=eco.migration[id],route=gulfPassages[id];
  if(!c.mass || route.prey!==prey || !(request>0))return 0;
  // Bound feeding even when many sectors are visited in one biological hour.
  const capacity=(1.15*c.arrival-c.mass)/.24;
- let amount=Math.min(request,eco.guilds[prey]-.02,capacity);
+ let amount=Math.min(request,preyStage?localStock(eco,preyStage,sector)/PATCH_COUNT:eco.guilds[prey]-.02,capacity);
  if(!(amount>0))return 0;
- if(sector)amount=-changeFood(eco,prey,sector,-amount);
+ if(preyStage)amount=takeYoung(eco,preyStage,sector,amount);
+ else if(sector)amount=-changeFood(eco,prey,sector,-amount);
  else eco.guilds[prey]-=amount;
  if(!(amount>0))return 0;
  settleMeal(eco,id,prey,amount,sector,observed);

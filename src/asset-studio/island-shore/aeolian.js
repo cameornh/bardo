@@ -272,7 +272,7 @@ export function prepareAeolianBed(sand,land,{formation,assets,placed=[]}){
  // and obstacle drag travel with the formation, never meshes or pages.
  formation??={
   climate:{...land.depositionHabitat.climate},threshold:entrainment(land.sandMaterial),
-  runup:land.barrierRunup,regionalPalms:land.regionalPalms,
+  runup:land.barrierRunup,regionalPalms:land.regionalPalms,varyPlantTraits:!!land.varyPlantTraits,
   assets:assets.map(({id,name,speciesId,ecology})=>({id,name,speciesId,ecology:{palmRole:ecology?.palmRole}})),
   placed:placed.map(({x,z,size,vitality,variant})=>({x,z,size,vitality,variant}))
  };
@@ -280,5 +280,7 @@ export function prepareAeolianBed(sand,land,{formation,assets,placed=[]}){
  const bed=new AeolianBed(land,formation.climate,formation.threshold,crowns);
  bed.formation=formation;bed.habitat.barrierRunup=formation.runup;
  bed.habitat.regionalPalms=formation.regionalPalms;
+ // In older formations one flag controlled both recruitment and appearance.
+ bed.habitat.varyPlantTraits=formation.varyPlantTraits??formation.regionalPalms;
  bed.land=land;sand.aeolian=bed;
 }

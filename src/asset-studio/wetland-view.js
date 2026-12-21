@@ -674,6 +674,7 @@ export class WetlandView{
   const climate=library.world.climate??land.climate;
   this.setClimate(climate,climateAtmosphere(climate,land.sandMaterial,this.weather),this.weather);
   land.regionalPalms=!!this.view.islandShore;
+  land.varyPlantTraits=!!this.view.islandShore;
   const assets=reedFamily(library,land.regionalPalms);
   const placed=library.world.instances.filter(i=>assets.some(a=>instancedReed(a)&&a.id===i.assetId));
   this.reeds.configure(assets,library.materials,placed);

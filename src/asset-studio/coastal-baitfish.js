@@ -2,20 +2,27 @@ import {recordMeal,mealError} from './coastal-meal-audit.js';
 // Regional nutrient equivalents. The .02 solver reserve is never a fish.
 // Rates are accelerated model parameters, shared by all streamed sectors.
 import {reserve} from './coastal-food.js';
+import {nurseryErrors,openNursery,progressNursery} from './coastal-fish-nursery.js';
 export const baitFeedingCost=.18,baitYield=.67;
 export const baitMortality=stock=>.08*stock*stock;
 const floor=reserve('baitfish');
-export function startBaitfish(eco,shelf=1,eggs=0){
- return {audit:startBaitAudit(eco),opening:eco.guilds.baitfish-floor,openingShelf:shelf,openingEggs:eggs,
+export function startBaitfish(eco,shelf=1,eggs=0,prior){
+ const b={audit:startBaitAudit(eco),opening:eco.guilds.baitfish-floor,openingShelf:shelf,openingEggs:eggs,
   shelf,eggs,observed:0,feeding:0,waste:0,overflow:0,respiration:0,mortality:0,spawn:0,hatch:0,failed:0,
   residentMeals:0,visibleMeals:0,visitorMeals:0,drifterMeals:0,arrivals:0,departures:0};
+ if('origins' in eco)openNursery(b,prior);
+ return b;
 }
 
 export function baitfishBalance(eco){
  const b=eco.baitfishBudget;
- const stock=b.opening+b.feeding-b.waste-b.respiration-b.mortality-b.spawn+b.hatch
+ const n=b.young;
+ // Predator accounts include all life stages. Only post-recruit removals
+ // came from the school, so exclude the catches already paid by the nursery.
+ const schoolInput=n?n.recruited+n.caught+n.eggPredation+n.observedDeaths:b.hatch;
+ const stock=b.opening+b.feeding-b.waste-b.respiration-b.mortality-b.spawn+schoolInput
   -b.residentMeals-b.visibleMeals-b.visitorMeals-b.drifterMeals+b.arrivals-b.departures;
- return {fish:eco.guilds.baitfish-floor-stock,eggs:b.eggs-(b.openingEggs+b.spawn-b.hatch-b.failed),
+ return {...(n?nurseryErrors(b):{}),fish:eco.guilds.baitfish-floor-stock,eggs:b.eggs-(b.openingEggs+b.spawn-b.hatch-b.failed-(n?.eggPredation??0)),
   shelf:b.shelf-(b.openingShelf+b.departures-b.arrivals)};
 }
 
@@ -40,23 +47,30 @@ export function settleBaitfish(eco,h,f,q){
  // Egg biomass is separate until first feeding. The individual nurseries
  // illustrate this population, so streaming a nest never charges it again.
  const dt=h/24,day=f.season.day;
- const ready=b.eggs*-Math.expm1(-dt);
- const hatch=ready*firstFeeding(eco.resources.plankton,eco.resources.marineOxygen);
  const stock=eco.guilds.baitfish-floor;
  const spawn=day>=113 && day<=251 ? Math.min(stock*.003*dt,(h*q.feeding+(q.paid??0))*.04) : 0;
- b.spawn+=spawn;
- b.hatch+=hatch;
- b.failed+=ready-hatch;
- b.eggs+=spawn-ready;
+ let local,returns=h*(q.waste+q.mortality);
+ if(b.young){
+  progressNursery(eco,h,f.waterTempFactor,spawn);
+  local=eco.guilds.baitfish-floor;
+ }else{
+  // Preserve the original one-step hatch for historical beaches.
+  const ready=b.eggs*-Math.expm1(-dt);
+  const hatch=ready*firstFeeding(eco.resources.plankton,eco.resources.marineOxygen);
+  b.spawn+=spawn;
+  b.hatch+=hatch;
+  b.failed+=ready-hatch;
+  b.eggs+=spawn-ready;
+  local=stock+hatch-spawn;
+  returns+=ready-hatch;
+ }
  // Water-column exchange redistributes a finite stock. Overflow goes
  // offshore as well, including any that cannot fit after a hatch.
- const local=stock+hatch-spawn;
  const net=Math.min(5-floor-local,(b.shelf-local)*.5*-Math.expm1(-.024*h));
  b.shelf-=net;
  b.arrivals+=Math.max(0,net);
  b.departures+=Math.max(0,-net);
  eco.guilds.baitfish=floor+local+net;
- const returns=h*(q.waste+q.mortality)+ready-hatch;
  const accepted=eco._credit(eco.resources,'sedimentFood',returns);
  eco.marineBudget.biodeposits+=accepted;
  b.overflow+=returns-accepted;

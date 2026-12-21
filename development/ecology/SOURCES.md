@@ -270,3 +270,11 @@ The three-, four- and five-hour turns for terns, gulls and oystercatchers are tu
 ## Salmon crown coral
 
 The [World Register of Marine Species overview of octocorals](https://www.marinespecies.org/octocorallia/index.php) inspired the branching support and eight tentacles per polyp. The salmon crown, its flammable resin, the blue flame and the stranded bundles are fictional.
+
+## 2026-12-21
+
+### Baitfish feeding and early survival
+
+- The [NOAA bay anchovy profile](https://repository.library.noaa.gov/view/noaa/2859/noaa_2859_DS1.pdf#page=66) describes a change in diet near 7 mm. The [Chesapeake Bay larval development study](https://www.sciencedirect.com/science/article/abs/pii/S0272771404000496) supports the shift from small protists, rotifers and nauplii toward larger copepods. Shell Island shares its smallest prey pool across taxa.
+- [Chesapeake Bay egg and larval losses](https://ian.umces.edu/publications/predation-mortality-of-bay-anchovy-anchoa-mitchilli-eggs-and-larvae-due-to-scyphomedusae-and-ctenophores-in-chesapeake-bay/) and [experimental moon jelly feeding](https://www.sciencedirect.com/science/article/pii/S0272771414001541) motivate competition between fish and plankton for a predator's feeding capacity. The experiments do not establish the local Gulf rates.
+- [Low oxygen in a larval food web](https://esajournals.onlinelibrary.wiley.com/doi/abs/10.1890/0012-9615%281997%29067%5B0489%3AVEOLDO%5D2.0.CO%3B2) informs the oxygen controls. The current model resolves local availability and uptake. Vertical avoidance of low oxygen and depth-dependent changes in encounter rates remain open.

@@ -13,6 +13,7 @@ import {takeBite} from './coastal-carrion.js';
 import {insectMass} from './coastal-insects.js';
 import {isFlier,gnatsPerSector,fliesPerSector} from './coastal-fliers.js';
 import {baitYield} from './coastal-baitfish.js';
+import {fishLength,youngStage,youngSupply} from './coastal-fish-nursery.js';
 import {isResidentFish,fishYield,feedingCapacity} from './coastal-resident-fish.js';
 import {filtrationCapacity,isBivalve,isMollusk,molluskYield} from './coastal-mollusks.js';
 import {hunterYield,isHunter} from './coastal-hunter-budget.js';
@@ -1011,8 +1012,9 @@ export function consumePrey(predator, prey, energyGain, ctx) {
   if(Math.hypot(predator.x-prey.x,predator.z-prey.z)>reach*preyExposure(prey,ecology,predator.guild))return false;
  }
  const insect=ecology?.insects?.[prey.kind];
- const stage=insect ? (prey.adult?'adults':'nymphs') : undefined;
+ const stage=insect ? (prey.adult?'adults':'nymphs') : youngStage(ecology,prey);
  if(insect)energyGain*=insectMass[stage]/insectMass.adults;
+ else if(stage)energyGain*=(fishLength(prey)/.065)**3;
  // A probe samples a quarter-hour share of the flock's feeding.
  // Ghost crabs make larger strikes against their hourly ration.
  const effort=predator.guild==='shorebirds'?.25/strandMouths.shorebirds
@@ -2201,7 +2203,17 @@ function aiBaitfish(a, dt, ctx, isPlaced, s) {
   }
 
   const waterY0 = waterHeightAtFn(sea, land, a.x, a.z);
-  if(a.state==='schooling' && waterY0-a.bedY>=.11)grazeDiet(a,ctx,dt*.032,dt);
+  if(a.state==='schooling' && waterY0-a.bedY>=.11){
+   const stage=youngStage(ecology,a);
+   if(stage){
+    // The patch solver pays larval intake. An additional adult bite would
+    // take zooplankton a second time and put the gain in the wrong cohort.
+    const key=a.foodSector??a.sectorKey;
+    const supply=ecology.foodAt(stage,key)>0?youngSupply(ecology,key,fishLength(a)):0;
+    a.satiation=Math.min(1,a.satiation+dt*.032*supply);
+    if(supply>0)a.stateLabel=stage==='baitfish.early'?'picking at tiny plankton':'chasing larger plankton';
+   }else grazeDiet(a,ctx,dt*.032,dt);
+  }
   const av = avoidShallowGradient(a, land, seaLevel, waterY0, 0.24, 0.95, dt, isPlaced);
   ax += av.avoidX * av.weight * 4.2;
   az += av.avoidZ * av.weight * 4.2;

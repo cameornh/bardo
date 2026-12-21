@@ -4,6 +4,7 @@ import {bedMouths} from './coastal-crab-budget.js';
 import {swaleWater,releaseMinnow} from './coastal-swales.js';
 import {nests,isSeabird} from './coastal-seabirds.js';
 import {firstFeeding} from './coastal-baitfish.js';
+import {firstLength,schoolLength,youngDays,youngSupply,growFry} from './coastal-fish-nursery.js';
 import {fundBrood,spendReserve} from './coastal-reproduction.js';
 import {foodSupply} from './coastal-diets.js';
 import {growNestling} from './shorebird-brood.js';
@@ -16,7 +17,7 @@ const broods = {
  'american-oystercatcher':{type:'nest',start:72,spread:48,eggs:27,young:62,count:2,hatch:.075,grown:.41},
  'diamondback-terrapin':{type:'buried',start:126,spread:44,eggs:68,young:72,count:4,hatch:.030,grown:.053},
  'killifish':        {type:'attached', start:89, spread:15, eggs:7, young:19, repeat:29, last:249, count:2, hatch:.0045, grown:.022},
- 'baitfish':         {type:'pelagic', start:113, spread:20, eggs:1, young:17, repeat:21, last:251, count:3, hatch:.0027, grown:.019},
+ 'baitfish':         {type:'pelagic', start:113, spread:20, eggs:1, young:youngDays, repeat:21, last:251, count:3, hatch:firstLength, grown:schoolLength},
  'atlantic-stingray':{type:'nursery', start:200, spread:24, eggs:0, young:74, count:1, hatch:.12, grown:.22},
  'bonnethead-shark': {type:'nursery', start:225, spread:29, eggs:0, young:78, count:2, hatch:.33, grown:.49},
  'racerunner':       {type:'buried', start:126, spread:28, eggs:47, young:44, count:2, hatch:.057, grown:.112},
@@ -167,6 +168,11 @@ export function hatchSupply(eco,parent){
  }
  if(parent.speciesId!=='baitfish'||!eco?.foodAt)return foodSupply(eco,parent.guild,parent.speciesId,sector);
  if(eco.foodAt('baitfish',sector)<=.02)return 0;
+ if(eco.baitfishBudget?.young){
+  // A viable spawn must have produced actual hatchlings in this water.
+  if(!(eco.foodAt('baitfish.early',sector)>0))return 0;
+  return youngSupply(eco,sector,firstLength);
+ }
  return firstFeeding(eco.foodAt('plankton',sector),eco.foodAt('marineOxygen',sector));
 }
 
@@ -188,6 +194,7 @@ export function syncNurseries(sim,land,makeYoung){
   if(rec.shark && day<broods['bonnethead-shark'].start)rec.shark.nurseryUsed=false;
   rec.broodDay=day;
   for(const s of rec.nurseries||[]){
+   const pelagic=s.plan.type==='pelagic'&&sim.ecology?.baitfishBudget?.young;
    // Linked dunes pay for buried eggs in cycleDuneBroods, even off camera.
    if(s.parent.guild==='racerunners' && sim.ecology?.duneHunterBudgets?.racerunners)continue;
    let {phase,cycle,age}=broodStage(s,day);
@@ -200,7 +207,7 @@ export function syncNurseries(sim,land,makeYoung){
     for(const a of s.children){
      if(a.alive===false){lost=true;continue;}
      if(s.plan.type==='nest')growNestling(a,s.plan.young+20);
-     else {
+     else if(!pelagic){
       a.len=s.plan.grown;
       a.width=a.len*s.parent.width/s.parent.len;
       a.height=a.len*s.parent.height/s.parent.len;
@@ -274,6 +281,13 @@ export function syncNurseries(sim,land,makeYoung){
        slot=parent.slot%stride;
        while(slots.has(slot))slot+=stride;
        Object.assign(a,{natalIndex:i,shortageHours:0});
+       if(pelagic){
+        const len=s.plan.hatch;
+        Object.assign(a,{len,width:len*parent.width/parent.len,height:len*parent.height/parent.len,
+         sizeScale:1,growth:0,wingSpan:0});
+        // Estimate an already established brood once, on first encounter.
+        growFry(a,24*age,supply,sim.ecology.waterTempC);
+       }
       }
       if(s.plan.type==='attached'){
        slot=parent.slot;
@@ -302,6 +316,8 @@ export function syncNurseries(sim,land,makeYoung){
      if(a.downy&&!a.carried)a.y=land.height(a.x,a.z)+a.len*.31;
      continue;
     }
+    // Loaded and archived fry grow together on the ecological clock.
+    if(pelagic)continue;
     a.growth=Math.min(1,age/s.plan.young);
     const length=s.plan.hatch+(s.plan.grown-s.plan.hatch)*a.growth;
     a.len=length;a.width=length*s.parent.width/s.parent.len;a.height=length*s.parent.height/s.parent.len;

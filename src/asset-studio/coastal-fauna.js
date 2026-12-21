@@ -1,4 +1,5 @@
 import {pigmentAnimal} from './individual-traits.js';
+import {bindReef} from './island-shore/reef-feeding.js';
 import {orientTenant} from './refuge-interiors.js';
 import {Shelters,activeShelterChanges} from './animal-shelter.js';
 import {bindBarriers,barriers} from './wildlife-barriers.js';
@@ -34,6 +35,7 @@ import {activityClimate} from './wildlife-activity.js';
 import {pixelScale,reduceActors} from './gaussian-budget.js';
 import {findDuneRefuge} from './coastal-dune-broods.js';
 import {swaleWater,growJuvenile} from './coastal-swales.js';
+import {youngStage} from './coastal-fish-nursery.js';
 import {anchorSnail,returnSnailShell} from './coastal-periwinkles.js';
 import {releaseShell} from './coastal-hermits.js';
 import {exposedShare,carcassPortions,addRemains,advanceRemains,prioritizeRemains} from './coastal-carrion.js';
@@ -939,6 +941,9 @@ export class CoastalFaunaSim {
  }
 
  spawn(land,ecology=this.ecology) {
+  // Both execution paths need the same reef survey before the first meal,
+  // including when the fauna simulation runs independently of a view.
+  bindReef(ecology,land);
   this.resetPopulation(land);
   if(this.smallBedWildlife)this.ecology=ecology;
   for (let s = -ACTIVE_SECTOR_RADIUS; s <= ACTIVE_SECTOR_RADIUS; s++) {
@@ -2364,7 +2369,7 @@ export class CoastalFaunaSim {
       ?(exposedShare(dead.guild)??clamp((dead.len||.08)*3.5,.25,.8)):0;
      const chick=dead.natalSite?.plan.type==='nest' && dead.natalSite.phase==='young';
      const nutrition=chick ? ecology?.recordChickDeath?.(dead.guild,dead.natalSite.parent.sectorKey,request)??0
-      : ecology?.recordDeath?.(dead.guild,cause,terrestrial,sector,request,dead.speciesId)??request;
+      : ecology?.recordDeath?.(dead.guild,cause,terrestrial,sector,request,dead.speciesId,youngStage(ecology,dead))??request;
      if (nutrition>0) {
       const supY = groundSupportHeight(activeLand, dead.x, dead.z, 0.04);
       addRemains(this,{

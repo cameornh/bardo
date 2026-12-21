@@ -44,6 +44,7 @@ function poolFor(eco,source){
  const stage=stages.get(source);
  if(stage){
   const {id}=stage;
+  if(id==='baitfish')return eco.baitfishBudget;
   if(id==='seedBank'||(source==='dune.seeds' && eco.seedBank))return eco.seedBank;
   if(id==='coachwhipNest'||(source==='dune.snakes' && eco.coachwhipNest))return eco.coachwhipNest;
   if(id==='spiderBrood'||(source==='dune.spiders' && eco.spiderBrood))return eco.spiderBrood;
@@ -176,7 +177,7 @@ export function assignRecruit(eco,guild,key,mass){
 }
 
 export function relocateResident(eco,guild,from,to,count,id){
- const mean=edible(eco.guilds[guild],guild);
+ const mean=edible(localStock(eco,guild),guild);
  if(!mean || from===to || !(count>=1))return 0;
  const f=eco.foodPatches[guild]??={keys:[],cells:{},sum:0};
  const ends=[from,to];

@@ -1,7 +1,7 @@
 // Only distant visual tiles are deferred. Keep the climate at first request,
 // even if the tide or weather changes while a batch is running.
-export function canopyHabitat({seed,x,z,coastProfile,barrierRunup,regionalPalms,climate,hydrology,windDirX,windDirZ}){
- return {seed,x,z,coastProfile,barrierRunup,regionalPalms,climate:{seaLevelOffset:climate.seaLevelOffset},hydrology:{...hydrology},windDirX,windDirZ};
+export function canopyHabitat({seed,x,z,coastProfile,barrierRunup,regionalPalms,varyPlantTraits,climate,hydrology,windDirX,windDirZ}){
+ return {seed,x,z,coastProfile,barrierRunup,regionalPalms,varyPlantTraits,climate:{seaLevelOffset:climate.seaLevelOffset},hydrology:{...hydrology},windDirX,windDirZ};
 }
 
 export class CanopyStream{

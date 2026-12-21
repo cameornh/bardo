@@ -14,6 +14,7 @@ import {projectSH} from '../sh.js';
 const DEG = Math.PI / 180;
 const TAU = Math.PI * 2;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+export const waterActivity = (tempC = 24.5) => clamp(Math.pow(1.45, (tempC - 24.5) / 10), 0.50, 1.45);
 
 // World cross-shore inland unit vector is (0.422618, 0.906308), i.e. heading +65°
 // (blowing from SSW Gulf toward NNE inland dunes; 0° -> +X, +90° -> +Z).

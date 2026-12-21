@@ -14,6 +14,7 @@ import {cycleSwales,swaleWater,growJuvenile,releaseMinnow} from './coastal-swale
 import {marshCover,placeOnStem,returnSnailShell,stemIntact} from './coastal-periwinkles.js';
 import {withdrawHermit,vacantShells,releaseShell,growHermits,settleHermit} from './coastal-hermits.js';
 import {cycleLarvae} from './coastal-larvae.js';
+import {fishLength,youngStage,youngSupply,growFry} from './coastal-fish-nursery.js';
 import {PATCH_COUNT,swimmingSpecies,finiteColony,relocateResident} from './coastal-food.js';
 import {isFlier,localEmergence,emergeFliers} from './coastal-fliers.js';
 import {spendReserve,activeNest,provisionChick} from './coastal-reproduction.js';
@@ -332,7 +333,10 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
  }
  if(!site)return false;
  const a=source.available.pop();
- if(!relocateResident(sim.ecology,a.guild,a.sectorKey,key,source.count,a.speciesId))return false;
+ const pool=youngStage(sim.ecology,a)??a.guild;
+ const count=source.cohorts?.get(pool)??source.count;
+ if(!relocateResident(sim.ecology,pool,a.sectorKey,key,count,a.speciesId))return false;
+ source.cohorts?.set(pool,count-1);
  source.count--;
  occupied.add(site.slot);
  Object.assign(a,{sectorKey:key,sectorIdx:rec.sectorIdx,foodSector:key,slot:site.slot,
@@ -621,13 +625,29 @@ function updateSchool(sim,key,c,hours){
  const prey=Math.max(0,eco.foodAt('plankton',key)-.02);
  // Only persistent local food failure adds losses beyond background turnover.
  const deficit=1-3*Math.min(1,prey/.24);
+ let lostYoung=0;
  c.residents=c.residents.filter(a=>{
   if(a.carried)return true;
+  const stage=youngStage(eco,a);
+  if(stage){
+   const water=a.foodSector??key;
+   const supply=eco.foodAt(stage,water)>0?youngSupply(eco,water,fishLength(a)):0;
+   a.shortageHours=Math.max(0,(a.shortageHours??0)+hours*(1-3*supply));
+   if(a.shortageHours>=12*(1+a.rank)){
+    eco.recordDeath('baitfish','starvation',false,water,0,a.speciesId,stage);
+    a.alive=false;
+    a.deathCause='starvation';
+    lostYoung++;
+    return false;
+   }
+   growFry(a,hours,supply,eco.waterTempC);
+   return true;
+  }
   if(stock<=.02)return false;
   a.shortageHours=Math.max(0,(a.shortageHours??0)+hours*deficit);
   return a.shortageHours<(a.lifeStage==='juvenile'?12:30)*(1+a.rank);
  });
- const lost=count-c.residents.length;
+ const lost=count-c.residents.length-lostYoung;
  if(lost && stock>.02){
   eco.transfer('baitfish',null,(stock-.02)*lost/count/PATCH_COUNT,0,undefined,key,0,false,true);
   eco.energyFlow.deaths+=lost;
@@ -671,6 +691,15 @@ function exchangeSchools(sim,coast,hours,randomFor){
   if(sites.length<2)continue;
   const batch=Math.min(4,space,sites.length,available.length,Math.floor((source.residents.length-c.residents.length)/2));
   const donor={count:source.residents.length,index:source.sectorIdx,available};
+  // An independent fish may still be below recruitment size. Transfer its
+  // share of its own cohort, even in a pod that also contains adults.
+  if(eco.baitfishBudget?.young){
+   const cohorts=donor.cohorts=new Map();
+   for(const a of source.residents){
+    const pool=youngStage(eco,a)??a.guild;
+    cohorts.set(pool,(cohorts.get(pool)??0)+1);
+   }
+  }
   const donors=new Map([[source.sectorIdx,donor]]);
   for(let i=0;i<batch;i++){
    const a=available.at(-1);

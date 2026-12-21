@@ -51,7 +51,7 @@ const fieldNotes={
 for(const s of REGIONAL_FAUNA){
  const place=Object.keys(habitats).find(key=>habitats[key].includes(s.id));
  add('Beach','Animals',place,s.id,s.commonName,s.scientific,
-  s.id==='baitfish'?'Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy.':fieldNotes[s.id]??s.group);
+  s.id==='baitfish'?'Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Newly hatched fish pick at tiny plankton. Around 7 mm long, they start taking more of the larger prey. Food shortages and low oxygen slow growth.':fieldNotes[s.id]??s.group);
 }
 add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined species',crownCoral.note+' A cut can divide a branch between forks. The tip carries its polyps with it. The cord on a stranded bundle can separate between twists.');
 for(const s of sketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
@@ -69,9 +69,9 @@ group('Beach','Animals','Marsh & swale',[
  ['marsh-conehead','Marsh conehead','Neoconocephalus palustris','Calls from emergent stems.']
 ]);
 group('Beach','Animals','Gulf visitors',[
- ['moon-jelly','Moon jelly','Aurelia spp.','A translucent bell with four central rings.'],
- ['sea-nettle','Sea nettle','Chrysaora spp.','Long tentacles trail beneath a striped bell.'],
- ['portuguese-man-o-war','Portuguese man o’ war','Physalia physalis','A floating colony. Shown stranded on sand.'],
+ ['moon-jelly','Moon jelly','Aurelia spp.','Four rings show through the bell. Alongside plankton, the short fringe can catch drifting eggs and very small fish.'],
+ ['sea-nettle','Sea nettle','Chrysaora spp.','Long tentacles trail beneath a striped bell. The nettle shares its feeding time between plankton, drifting eggs and small fish. Larger fry have a better chance of swimming clear.'],
+ ['portuguese-man-o-war','Portuguese man o’ war','Physalia physalis','A floating colony, shown stranded on sand. In the water its trailing strands catch small fish. A fry can still be vulnerable after it leaves the nursery.'],
  ['brief-squid','Atlantic brief squid','Lolliguncula brevis','Appears during brief school visits.'],
  ['spanish-mackerel','Spanish mackerel','Scomberomorus maculatus','This seasonal hunter has gold spots, a dark first dorsal fin and rows of finlets leading to a deeply forked tail.'],
  ['cownose-ray','Cownose ray','Rhinoptera bonasus','A seasonal visitor to shallow feeding grounds.']
@@ -93,14 +93,14 @@ group('Beach','Plants & algae','Seagrass & seabed',[
  ['epiphytes','Blade algae','','Films on seagrass blades intercept light. Nutrient enrichment can thicken them, while shrimp and pinfish graze them down.']
 ]);
 group('Beach','Animals','Water column',[
- ['zooplankton','Zooplankton','','A millimetre-scale copepod with long antennae, swimming legs and a forked tail.']
+ ['zooplankton','Zooplankton','','A millimetre-scale copepod with long antennae, swimming legs and a forked tail. Growing anchovies take an increasing share of their meals from this larger plankton.']
 ]);
 group('Beach','Animals','Marsh & swale',[
  ['swale-larvae','Swale insect larvae','','A red midge larva flexes on the flooded pond bed.']
 ]);
 group('Aggregate','Other organisms','Water column',[
  ['marine-bacteria','Marine bacteria','','With few protozoan grazers, a pale, wispy film coats the darker fragments of marine snow. Compare the same floc after two hours of heavier grazing under Protozoa.'],
- ['protozoa','Protozoa','','Two hours of heavier grazing leave a thinner bacterial coating and expose more of the underlying debris. Compare with Marine bacteria.']
+ ['protozoa','Protozoa','','Two hours of heavier grazing leave a thinner bacterial coating and expose more of the underlying debris. Compare with Marine bacteria. These tiny grazers also feed newly hatched fish.']
 ]);
 group('Aggregate','Plants & algae','Water column',[
  ['phytoplankton','Phytoplankton','','A bloom seen through the water column. Algal pigment changes the colour of the water.']

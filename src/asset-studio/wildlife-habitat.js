@@ -40,6 +40,7 @@ export function habitatPlanting(garden){
  if(!garden.props||!assets)return null;
  return {
   regionalPalms:!!garden.land?.regionalPalms,
+  varyPlantTraits:!!garden.land?.varyPlantTraits,
   formation:garden.view?.sand?.aeolian?.formation,
   assets:assets.map(a=>({id:a.id,name:a.name,speciesId:a.speciesId,ecology:{palmRole:a.ecology?.palmRole},
    parts:a.parts?.filter(p=>p.id==='base-0'||p.id==='tip-0').map(p=>({id:p.id,transform:{position:p.transform?.position}}))})),
@@ -155,6 +156,7 @@ export class WildlifeHabitat {
 export function createHabitat(seed,climate,material,props,coastVersion,barrierRunup=0){
  const land=new Wetland(seed,climate,material,coastVersion,barrierRunup);
  land.regionalPalms=!!props?.regionalPalms;
+ land.varyPlantTraits=!!props?.varyPlantTraits;
  // Exact-coordinate bed cache is invalidated when a new storm changes the profile.
  land.height=cachedSurface(land.height.bind(land),32768);
  land.shoreDistance=cachedSurface(land.shoreDistance.bind(land));

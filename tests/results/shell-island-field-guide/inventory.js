@@ -397,7 +397,7 @@ const inventory=[
   "id": "baitfish",
   "name": "Bay Anchovy & Silverside",
   "latin": "Anchoa mitchilli",
-  "note": "Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
+  "note": "Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Newly hatched fish pick at tiny plankton. Around 7 mm long, they start taking more of the larger prey. Food shortages and low oxygen slow growth. The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too. Immersion gives it purchase. A long struggle leaves less strength for the next swim. Reach through the opening or lift the cover to expose it. Can take cover beneath a low overhang underwater. A sufficiently wide shell opening or submerged sponge canal can also provide cover.",
   "group": "Bony fish"
  },
  {
@@ -701,7 +701,7 @@ const inventory=[
   "id": "moon-jelly",
   "name": "Moon jelly",
   "latin": "Aurelia spp.",
-  "note": "A translucent bell with four central rings. Pulses faster when released in water and drifts with the current. A stranded bell can refloat or dry out and leave blue spring gel. A stranded bell remains within reach until it dries out."
+  "note": "Four rings show through the bell. Alongside plankton, the short fringe can catch drifting eggs and very small fish. Pulses faster when released in water and drifts with the current. A stranded bell can refloat or dry out and leave blue spring gel. A stranded bell remains within reach until it dries out."
  },
  {
   "status": "Beach",
@@ -710,7 +710,7 @@ const inventory=[
   "id": "sea-nettle",
   "name": "Sea nettle",
   "latin": "Chrysaora spp.",
-  "note": "Long tentacles trail beneath a striped bell. Pulses faster when released in water and drifts with the current. A stranded bell can refloat or dry out and leave blue spring gel. A stranded bell remains within reach until it dries out."
+  "note": "Long tentacles trail beneath a striped bell. The nettle shares its feeding time between plankton, drifting eggs and small fish. Larger fry have a better chance of swimming clear. Pulses faster when released in water and drifts with the current. A stranded bell can refloat or dry out and leave blue spring gel. A stranded bell remains within reach until it dries out."
  },
  {
   "status": "Beach",
@@ -719,7 +719,7 @@ const inventory=[
   "id": "portuguese-man-o-war",
   "name": "Portuguese man o’ war",
   "latin": "Physalia physalis",
-  "note": "A floating colony. Shown stranded on sand. Drifts with the wind and current after release. The float remains within reach when stranded."
+  "note": "A floating colony, shown stranded on sand. In the water its trailing strands catch small fish. A fry can still be vulnerable after it leaves the nursery. Drifts with the wind and current after release. The float remains within reach when stranded."
  },
  {
   "status": "Beach",
@@ -864,7 +864,7 @@ const inventory=[
   "id": "zooplankton",
   "name": "Zooplankton",
   "latin": "",
-  "note": "A millimetre-scale copepod with long antennae, swimming legs and a forked tail."
+  "note": "A millimetre-scale copepod with long antennae, swimming legs and a forked tail. Growing anchovies take an increasing share of their meals from this larger plankton."
  },
  {
   "status": "Beach",
@@ -891,7 +891,7 @@ const inventory=[
   "id": "protozoa",
   "name": "Protozoa",
   "latin": "",
-  "note": "Two hours of heavier grazing leave a thinner bacterial coating and expose more of the underlying debris. Compare with Marine bacteria."
+  "note": "Two hours of heavier grazing leave a thinner bacterial coating and expose more of the underlying debris. Compare with Marine bacteria. These tiny grazers also feed newly hatched fish."
  },
  {
   "status": "Aggregate",
