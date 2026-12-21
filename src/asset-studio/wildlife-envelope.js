@@ -1,6 +1,7 @@
 import {Vector3} from 'three';
 import {shorebirdForms,birdAnatomy,shorebirdWing} from './shorebird-form.js';
 import {beachBirds,beachWing} from './beach-birds.js';
+import {links,spinePose} from './serpentine.js';
 import {spinePoint} from './wildlife-anatomy.js';
 
 // Each ellipsoid has three orthogonal unit axes and three half extents.
@@ -70,9 +71,10 @@ export function envelope(a,{l,w,h},land,mouth){
  if(a.kind==='snakes'){
   let prev;
   const lift=a.y-(land?.height(a.x,a.z)??a.y);
-  for(let i=0;i<=24;i++){
-   const t=i/24,p=point(...spinePoint(a,t,l)),r=.018*l/1.1*(1-.91*t*t);
-   p.y=(land?.height(p.x,p.z)??a.y)+lift+r;
+  for(let i=0;i<=links;i++){
+   const t=i/links,node=a.spine&&spinePose(a,i,land);
+   const p=node?new V(...node):point(...spinePoint(a,t,l)),r=node?node[3]:.018*l/1.1*(1-.91*t*t);
+   if(!node)p.y=(land?.height(p.x,p.z)??a.y)+lift+r;
    if(prev)segment(out,prev,p,r);
    else out.push(oval(p,forward,vertical,side,.034*l/1.1,h*.6,w*.81));
    prev=p;

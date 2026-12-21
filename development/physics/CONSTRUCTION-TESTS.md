@@ -120,9 +120,17 @@ The cuttings slow the flow of loose sand in the same transport calculation as pl
 ![Sand coating and relief at the cut ends](coral-lamp-sand.jpg)
 ![Larger bundle on the inlet bank](coral-lamp-inlet.jpg)
 
+### Reusing the beach winding
+
+In seed 2187, brace the upper forks with the second largest grip. Tap Left Shift to change hands. Pinch the short tail with the smallest grip and pull outwards to draw the fold through the crossing. Lift the cuttings clear, then take the other end and draw the strand straight. If the turn tightens, feed slack back before pulling again.
+
+Lay the cord across a shallow groove and rest two short curved pieces of driftwood across it. Bring the two ends up around the pair. Cross the ends five times, draw them tight in opposite directions and let go of both ends. Pick up one stick clear of the turns.
+
+The [two-hand regression](../../tests/studio-crown-coral.test.js) drives the simulated hands at 24 Hz with a 450 N grip limit. It uses the regional upper-beach bundle, 4.44 m of cord measured along the loaded path and 4.107 m at rest. The ends reached 3.85 m separation, with no remaining loop. The test prepares a groove and positions two intact curved pieces from the adjacent beach across the same strand. It lifts one end of one piece 1.44 m. The lowest measured end of the other piece stayed at least 0.617 m above the undisturbed datum over the next four seconds. The uncrossed control settled against the ground. The test drives hand positions directly and runs on dry land. Freehand input, lateral swinging and arbitrary loads can change the result.
+
 ### Shorter reference winding
 
-The following captures and two-log handling measurements use the earlier, smaller bundles. On the larger beach stand in seed 2187 the reed strand is 4.44 m long. The [large-stand checks](../../tests/studio-crown-coral.test.js) measure cord clearance, independent extraction of a cutting, sand transport, footing after digging and the burn response. The two-log lift still needs a full-length comparison.
+The following captures and measurements use the earlier, smaller bundles. The [large-stand checks](../../tests/studio-crown-coral.test.js) also measure cord clearance, independent extraction of a cutting, sand transport, footing after digging and the burn response.
 
 ![Inlet bank after three nearby excavations](coral-lamp-bank.webp)
 

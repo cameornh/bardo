@@ -1,3 +1,4 @@
+import {crawl,fitSpine,links,rememberSpine,sampleSpine,spineLength,spinePose} from './serpentine.js';
 import {spinePoint} from './wildlife-anatomy.js';
 import {withinStrike} from './shelter-traits.js';
 import {drawBeachMouse} from './beach-mouse.js';
@@ -117,6 +118,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   localStock(eco,'duneFloraVigor',key)):1;
  for(const a of sites){
   const bee=a.kind==='bees',mouse=a.kind==='mice',snake=a.kind==='snakes';
+  if(snake&&ctx.habitatTravel&&a.carried)fitSpine(a);
   if(a.carried)continue;
   if(a.handMemory&&dt>0)watchHandler(a,stimuli,seaLevel);
   if(a.releaseAlarm){
@@ -180,7 +182,14 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   }
   const flee=!!threat||returning;
   const reach=bee?.38:mouse?1.9:snake?4:.32;
-  if(!returning&&ctx.shelters?.step(a,dt,ctx.time,flee,false))continue;
+  if(snake&&ctx.habitatTravel){
+   fitSpine(a);
+   if(dt>0)rememberSpine(a);
+  }
+  if(!returning&&ctx.shelters?.step(a,dt,ctx.time,flee,false)){
+   if(snake&&ctx.habitatTravel)fitSpine(a);
+   continue;
+  }
   if(a.rest>0&&!flee){a.rest-=dt;continue;}
   if(bee&&!a.releaseAlarm){
    for(let i=0;i<a.flowers.length;i++){
@@ -235,6 +244,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   }
   a.state=flee?'escaping':target?'stalking':bee?'visiting flowers':'searching';
   const step=Math.min(dt*speed,dist),angle=Math.atan2(dz,dx);
+  if(snake&&ctx.habitatTravel){crawl(a,step,angle,land,seaLevel+.08);continue;}
   a.yaw+=Math.atan2(Math.sin(angle-a.yaw),Math.cos(angle-a.yaw))*Math.min(1,dt*12);
   const x=a.x+step*Math.cos(a.yaw),z=a.z+step*Math.sin(a.yaw),bed=land.height(x,z);
   if(bed<=seaLevel+.08){a.visits++;if(bee)a.index=(a.index+1)%a.flowers.length;continue;}
@@ -244,10 +254,10 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
  }
 }
 
-export function drawDunes(sites,camera,limit,out,land,oval,span,record,mouseTime=null,focalPixels=0,outside=null){
- for(const a of sites){
-  if(outside?.(a))continue;
-  if(!a.present)continue;
+export function drawDunes(sites,camera,limit,out,land,oval,span,record,mouseTime=null,focalPixels=0,outside=null,poseLag=0){
+ for(const resident of sites){
+  if(outside?.(resident)||!resident.present)continue;
+  const a=resident.spine?sampleSpine(resident,poseLag):resident;
   const d=camera?Math.hypot(camera.x-a.x,camera.y-a.y,camera.z-a.z):0;
   const range=Math.min(limit,Math.max(3,Math.min(32,a.size*170)));
   if(d>=range)continue;
@@ -259,19 +269,22 @@ export function drawDunes(sites,camera,limit,out,land,oval,span,record,mouseTime
   const dark=[.045,.031,.021],tan=[.55,.36,.19],cream=[.89,.78,.6],pink=[.68,.39,.3];
   if(a.kind==='snakes'){
    let prev;
-   for(let i=0;i<=24;i++){
-    const t=i/24,p=point(...spinePoint(a,t,a.size));
-    const r=.018*(1-.91*t*t);
-    const ground=land?.height(p[0],p[2])??a.bed;
-    p[1]=r+(a.carried?Math.max(ground,a.y-.32*t*t):ground);
+   const scale=a.spine?spineLength(a)/1.1:1;
+   for(let i=0;i<=links;i++){
+    const t=i/links,p=a.spine?spinePose(a,i,land):point(...spinePoint(a,t,a.size));
+    const r=a.spine?p.pop():.018*(1-.91*t*t);
+    if(!a.spine){
+     const ground=land?.height(p[0],p[2])??a.bed;
+     p[1]=r+(a.carried?Math.max(ground,a.y-.32*t*t):ground);
+    }
     if(i){
      const [dx,dy,dz]=p.map((n,j)=>(n-prev[j])*.42);
      span(out,prev[0]-dx,prev[1]-dy,prev[2]-dz,p[0]+dx,p[1]+dy,p[2]+dz,r,.06+.5*t,.046+.31*t,.033+.15*t,alpha,0,0);
     }
     prev=p;
    }
-   body(.014,.019,0,.034,.017,.021,dark);
-   for(const k of [-1,1])body(.026,.026,k*.016,.004,.004,.004,tan);
+   body(.014*scale,.019*scale,0,.034*scale,.017*scale,.021*scale,dark);
+   for(const k of [-1,1])body(.026*scale,.026*scale,k*.016*scale,.004*scale,.004*scale,.004*scale,tan);
   }else if(a.kind==='mice'&&mouseTime!==null){
    const pixels=a.size*(focalPixels||600)/Math.max(.02,d);
    drawBeachMouse(a,base,land,mouseTime,pixels,alpha,out,oval);
@@ -316,7 +329,7 @@ export function drawDunes(sites,camera,limit,out,land,oval,span,record,mouseTime
     line(knee,[x*2.4+.002*Math.sin(a.phase+i*3)*k,.0005,k*.014],.00075,dark);
    }
   }
-  record?.(a,first,out.length);
+  record?.(resident,first,out.length);
   for(let i=first;i<out.length;i++)out[i].bedAligned=true;
  }
 }

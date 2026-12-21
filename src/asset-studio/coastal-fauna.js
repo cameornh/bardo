@@ -2728,7 +2728,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  drawNurseries(sim,cameraPos,maxDist,out,pushEllipsoid,nestBed);
  for(const rec of sim.sectorRecords?.values()??[]){
   const first=out.length;
-  if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside);
+  if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag);
   if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside);
   // Seat these small residents once. A second sand displacement in the
   // vertex shader can bury a whole cricket or separate it from its legs.

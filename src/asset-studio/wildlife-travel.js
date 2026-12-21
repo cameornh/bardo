@@ -179,7 +179,7 @@ function compactSite(a,land,level){
  // vacancies, handling and food. Discard the moving body and its path.
  const {x,y,z,bed,surface,datum,vx,vy,vz,yaw,stepX,stepY,stepZ,offsetX,offsetZ,
   seekX,seekZ,releaseAlarm,escapeTime,escapeX,escapeZ,threatX,threatZ,attention,
-  confined,refuge,coverGoal,coverRun,seekingAfter,...site}=a;
+  confined,refuge,coverGoal,coverRun,seekingAfter,spine,...site}=a;
  if(releaseAlarm){site.alarm=site.hop=site.fear=site.alertStage=site.alertTimer=site.panicTimer=0;delete site.stateLabel;}
  const pocket=travelPocket(a,land,level);
  if(pocket)site.pocket=pocket;

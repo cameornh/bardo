@@ -43,13 +43,16 @@ test('stable backdunes recruit thickets across tiles without resampling the old 
  const scrub=land.transectViewpoints().scrub.target;
  const shot=land.crownView(assets,scrub,id);
  assert.ok(shot&&shot.position.every(Number.isFinite));
- let occupied=0,young=0;
+ let occupied=0,young=0,founders=0,largest=0,close=0;
  for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++){
   const x=Math.floor(scrub[0]/REED_TILE)+dx,z=Math.floor(scrub[2]/REED_TILE)+dz;
   const sites=land.crowns(x,z,assets);
   const oaks=sites.filter(s=>s.speciesId===id);
   if(!oaks.length)continue;
   occupied++;
+  largest=Math.max(largest,oaks.length);
+  founders+=oaks.filter(o=>!o.id.includes('-',o.id.lastIndexOf('/'))).length;
+  close+=oaks.filter(o=>oaks.filter(b=>b!==o&&Math.hypot(o.x-b.x,o.z-b.z)<1.8).length>=3).length;
   assert.deepEqual(sites.filter(s=>s.speciesId!==id),land.crowns(x,z,old));
   assert.deepEqual(worker.crowns(x,z,meta),sites);
   for(const p of oaks){
@@ -64,5 +67,7 @@ test('stable backdunes recruit thickets across tiles without resampling the old 
    }
   }
  }
- assert.ok(occupied>=5&&young>0);
+ // Abundance increases by filling the stands and leaving unsuitable ground open.
+ assert.ok(occupied>=5&&occupied<41&&young>0);
+ assert.ok(largest>=30&&founders>0&&close>founders);
 });

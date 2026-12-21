@@ -267,9 +267,47 @@ export function naturalShelf(land,i,j){
  return buildProps(land,i,j,null,true,true,false,true);
 }
 
+// The dune front is single-valued in z. Trace the same datum at either
+// end of each interval, including when its neighbour is unloaded.
+function shorelineZ(land,x){
+ let z=0;
+ for(let i=0;i<4;i++)z+=(1-land.shoreDistance(x,z))/INLAND_DIR_Z;
+ return z;
+}
+
+// A small fraction of the existing exposures are the centres of long
+// resistant beds. Resolve the closest source from coordinates alone. The
+// cache is bounded and independent of camera, load order and tide.
+const outcropColumns=new WeakMap();
+function regionalBed(land,tx,tz){
+ if(land.coastVersion!==1)return;
+ let cache=outcropColumns.get(land);
+ if(!cache||cache.seed!==land.seed||cache.x!==land.x||cache.z!==land.z){
+  cache={seed:land.seed,x:land.x,z:land.z,columns:[]};
+  outcropColumns.set(land,cache);
+ }
+ let section=cache.columns[tx&127];
+ if(!section||section.tx!==tx){
+  section=cache.columns[tx&127]={tx};
+  for(const offset of [0,-1,1,-2,2]){
+   const i=tx+offset,j=Math.floor(shorelineZ(land,(i+.5)*REED_TILE)/REED_TILE);
+   const draw=randomSequence(tileHash(i,j,land.seed^0x6d91a81))();
+   if(draw>=(Math.abs(offset)===2?.006:.016))continue;
+   const a=shorelineZ(land,tx*REED_TILE),b=shorelineZ(land,(tx+1)*REED_TILE);
+   const z=(a+b)*.5,angle=Math.atan2(b-a,REED_TILE);
+   const strength=tileHash(i,j,land.seed)/4294967296;
+   section.tz=Math.floor(z/REED_TILE);
+   section.bed={x:(tx+.5)*REED_TILE,z,angle,length:Math.hypot(REED_TILE,b-a),
+    source:i,strength,phase:tileHash(i,j,land.seed^0x42151)*Math.PI/2147483648};
+   break;
+  }
+ }
+ return section.tz===tz?section.bed:undefined;
+}
+
 export function shelfRandom(land,tx,tz){
  const rng=randomSequence(tileHash(tx,tz,land.seed^0x6d91a81));
- return rng()<.17?rng:null;
+ return rng()<.17||regionalBed(land,tx,tz)?rng:null;
 }
 
 function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWildlife,shelfOnly,cuts,windBed){
@@ -1373,6 +1411,12 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
     place={x,z,bed};loss=error;
     if(loss<.09)break;
    }
+   // Saved fracture planes belong to the bed on which they were cut.
+   const regional=!cuts?.some(c=>c.flake&&c.formation!==3)&&regionalBed(land,tx,tz);
+   if(regional){
+    const {x,z}=regional;
+    place={x,z,bed:land.height(x,z)};
+   }
    if(place){
     const {x,z,bed}=place;
     const axis=Math.atan2(ALONG_DIR_Z,ALONG_DIR_X)+.7*(random()-.5);
@@ -1410,7 +1454,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
     }
     bank.mass=volume*2200;
     // The local coordinates of a saved fracture belong to its original bed.
-    if(!cuts?.some(c=>c.flake&&!c.formation))exposeBed(bank,ellipsoids,axis,H,sea,makeAxes,land,cuts?.some(c=>c.flake&&c.formation===1));
+    if(!cuts?.some(c=>c.flake&&!c.formation))exposeBed(bank,ellipsoids,axis,H,sea,makeAxes,land,cuts?.some(c=>c.flake&&c.formation===1),regional);
     tileBudget=Math.max(tileBudget,ellipsoids.length+2);
     pushItem({x,y:bed+.15,z,r:L*.67,materialId:'coquina-rock',label:'Exposed coquina shelf'});
     if(shelfOnly)return;

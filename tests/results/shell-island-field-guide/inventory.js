@@ -280,7 +280,7 @@ const inventory=[
   "id": "myrtle-oak",
   "name": "Myrtle oak",
   "latin": "Quercus myrtifolia",
-  "note": "Low, many-stemmed evergreen thickets shelter the dry ridges behind the foredunes. Look for acorns among the short sprays of leaves in autumn."
+  "note": "Short evergreen crowns knit together on stable backdunes, leaving openings in mobile sand and damp swales. Look for acorns among the short sprays of leaves in autumn."
  },
  {
   "status": "Beach",
@@ -683,7 +683,7 @@ const inventory=[
   "id": "snakes",
   "name": "Eastern coachwhip",
   "latin": "Masticophis flagellum",
-  "note": "Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches. A mouse can escape a strike by retreating beyond the reach of the snake’s head. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. The narrow tail follows the bends of the body along the sand. Can take cover beneath a low overhang on exposed ground."
+  "note": "Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches. A mouse can escape a strike by retreating beyond the reach of the snake’s head. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. Look for bends travelling from head to tail. Each section of the body follows the track of the head, even through a turn. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",

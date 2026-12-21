@@ -279,3 +279,8 @@ The [World Register of Marine Species overview of octocorals](https://www.marine
 - [Chesapeake Bay egg and larval losses](https://ian.umces.edu/publications/predation-mortality-of-bay-anchovy-anchoa-mitchilli-eggs-and-larvae-due-to-scyphomedusae-and-ctenophores-in-chesapeake-bay/) and [experimental moon jelly feeding](https://www.sciencedirect.com/science/article/pii/S0272771414001541) motivate competition between fish and plankton for a predator's feeding capacity. The experiments do not establish the local Gulf rates.
 - [Low oxygen in a larval food web](https://esajournals.onlinelibrary.wiley.com/doi/abs/10.1890/0012-9615%281997%29067%5B0489%3AVEOLDO%5D2.0.CO%3B2) informs the oxygen controls. The current model resolves local availability and uptake. Vertical avoidance of low oxygen and depth-dependent changes in encounter rates remain open.
 - [UF/IFAS, Myrtle oak](https://ask.ifas.ufl.edu/publication/SG183) · Panhandle coastal scrub, the low woody growth form, leaves and acorns. The seed dispersal radius and growth bands are simulation estimates.
+
+### Backdune cover and locomotion
+
+- [UF/IFAS, Dune Restoration and Enhancement for the Florida Panhandle](https://ask.ifas.ufl.edu/publication/sg156) describes scrub on older dunes, including thickets of dwarf oaks interrupted by openings. The simulated stand counts are illustrative.
+- [Journal of Experimental Biology, lateral undulation and arboreal locomotion](https://webcentral.uc.edu/eProf/media/attachment/eprofmediafile_76.pdf#page=8) discusses posterior propagation of bends and sections following a common path. Applied as a kinematic approximation. The wavelength and curvature are tuning parameters.

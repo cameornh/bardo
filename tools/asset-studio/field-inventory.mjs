@@ -200,7 +200,7 @@ for(const r of records){
   if(response)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+response;
   const reach=shorebirdForms[r.id]?'A spread wing is within reach well beyond the body. It folds against the bird on landing.':
    crabForms[r.id]?'An extended claw can be reached past the edge of a rock.':
-   r.id==='snakes'?'The narrow tail follows the bends of the body along the sand.':
+   r.id==='snakes'?'Look for bends travelling from head to tail. Each section of the body follows the track of the head, even through a turn.':
    r.id==='bees'?'Look for the small body just above the flower head.':
    r.id==='mice'?'A mouse inside its burrow is out of reach.':
    r.id==='sand-field-cricket'||r.id==='marsh-conehead'?'A nymph is smaller and much lighter than an adult.':

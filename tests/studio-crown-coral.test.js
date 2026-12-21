@@ -413,8 +413,10 @@ test('a full grip tilts all the shafts and a burned turn opens the physical wind
  assert.ok(winding.p.every(p=>Number.isFinite(p.length())));
 });
 
-for(const wind of [true,false])test('untie lamp by hand, reuse cord on loose logs, lift just one log, crossings = '+wind,()=>{
- const {sim,props,land,locate}=coast(),{g,tile}=locate(true),{cord,viewAngle}=g.coral.colony;
+for(const large of [false,true])for(const wind of [true,false])test(
+ (large?'regional':'short')+' lamp, untie by hand, reuse cord on loose logs, lift just one log, crossings = '+wind,async t=>{
+ const {sim,props,land,locate}=coast(2187,large),{g,tile}=locate(true),{cord,viewAngle}=g.coral.colony;
+ const {Quaternion}=await import('three');
  const hands=new BeachHands(sim,{props});
  props.view.sea=null;
  const c=tile.groups[cord],P=new Vector3(g.x,g.baseH,g.z),N=new Vector3(Math.cos(viewAngle),0,Math.sin(viewAngle)),T=new Vector3(-N.z,0,N.x);
@@ -423,15 +425,17 @@ for(const wind of [true,false])test('untie lamp by hand, reuse cord on loose log
   const carrier={position:p.clone(),velocity:new Vector3()};
   const grip=sim.sphereGrip={bounded:true,forceLimit:450,target:p.clone(),mass:g.mass,carrier};
   assert.equal(props.beginGrab(p,r,g),r>.1?7:1);
+  assert.ok(props.hand.some(h=>h.st.g===g));
   return {carrier,move(p){
    hands.select(slot);
    grip.target.copy(p);carrier.position.copy(p);props.moveGrab(p);
   },drop(){hands.select(slot);props.endGrab();sim.sphereGrip=null;}};
  }
- const top=P.clone().add(new Vector3(0,.28,0)),hold=grab(0,g,top,.146);
+ const top=P.clone().add(new Vector3(0,large?.77*g.coral.colony.h:.28,0)),hold=grab(0,g,top,large?.342:.146);
  const points=c.cord.points;
  const a=new Vector3(...points.at(-1)),pull=grab(1,c,a,.027);
- const {rod}=c.manual.line;
+ const {rod}=c.manual.line; const length=rod.arc.at(-1),scale=large?length/1.39:1;
+ if(large)assert.ok(length>4);
  function step(h,p,n){
   const s=h.carrier.position.clone();
   for(let i=1;i<=n;i++){
@@ -440,27 +444,31 @@ for(const wind of [true,false])test('untie lamp by hand, reuse cord on loose log
  }
  assert.equal(rod.ties.length,rod.edges.length);
  // Draw out the slipped leg. Lift the cuttings out and pull both ends straight.
- step(pull,a.clone().addScaledVector(T,-.28).addScaledVector(N,.1).add(new Vector3(0,.075,0)),22);
- step(hold,top.clone().add(new Vector3(0,.45,0)),50);
- step(hold,top.clone().addScaledVector(N,-.6).add(new Vector3(0,.45,0)),40);
+ step(pull,a.clone().addScaledVector(T,-.28*scale).addScaledVector(N,.1*scale).add(new Vector3(0,.075*scale,0)),large?54:22);
+ step(hold,top.clone().add(new Vector3(0,.45*scale,0)),large?116:50);
+ step(hold,top.clone().addScaledVector(N,-.6*scale).add(new Vector3(0,.45*scale,0)),large?103:40);
  hold.drop();
  const other=grab(0,c,rod.p[0].clone(),.027);
- step(other,P.clone().addScaledVector(T,.84).addScaledVector(N,.15).add(new Vector3(0,.08,0)),65);
+ step(other,P.clone().addScaledVector(T,.84*scale).addScaledVector(N,.15*scale).add(new Vector3(0,.08*scale,0)),large?176:65);
+ const freeSpan=rod.p.at(-1).distanceTo(rod.p[0]);
  assert.ok(rod.p.at(-1).distanceTo(rod.p[0])>.9*rod.arc.at(-1));
  // A trapped loop could also produce a long end span under tension.
  for(let i=0;i<rod.p.length;i++)for(let j=0;j<i-3;j++){
   assert.ok(rod.p[i].distanceTo(rod.p[j])>2*c.cord.radius);
  }
  assert.ok(rod.maxStrain()<.08);
- // Lay the very same rope in a groove. Rest two loose driftwood
- // cylinders across it. No constraints are added to the wood.
- const center=P.clone().addScaledVector(N,1.55);
+ // Lay the same rope in a groove. Compare simple cylinders to two
+ // intact, curved pieces from the adjacent beach. Only translate and
+ // rotate the stock into the jig. Neither piece has any attachment.
+ const center=P.clone().addScaledVector(N,1.55*scale);
  center.z=Math.round(center.z/.08)*.08;
  const base=center.y+.25,S=Math.sign(T.x);
- const pos=(x,y,z)=>new Vector3(center.x+S*x,base+y,center.z+z);
+ const pos=(x,y,z)=>new Vector3(center.x+S*x*scale,base+y*scale,center.z+z*scale);
  const flat=Object.create(land);
- flat.height=(x,z)=>Math.hypot(x-center.x,z-center.z)<1.1?base-(Math.abs(z-center.z)<.145?.065:0):land.height(x,z);
+ const groove=large?.157:.145,depth=large?.080:.065;
+ flat.height=(x,z)=>Math.hypot(x-center.x,z-center.z)<1.1*scale?base-(Math.abs(z-center.z)<groove?depth:0):land.height(x,z);
  function track(x,y,z,d,e,f,n){
+  if(large)n*=2;
   const l=pull.carrier.position.clone(),r=other.carrier.position.clone();
   for(let i=1;i<=n;i++){
    pull.move(l.clone().lerp(pos(x,y,z),i/n));other.move(r.clone().lerp(pos(d,e,f),i/n));
@@ -469,8 +477,33 @@ for(const wind of [true,false])test('untie lamp by hand, reuse cord on loose log
  }
  const logs=[];
  track(-.68,.3,0,.68,.3,0,95);
- track(-.68,-.048,0,.68,-.048,0,34);
- for(const d of [-.038,.038]){
+ const level=large?-.019:-.048;
+ track(-.68,level,0,.68,level,0,34);
+ if(large){
+  const source=coastalPropsForTile(land,10,-10,null,true,true,true);
+  const bows=source.groups.filter(group=>group.timber&&group.indices.length===3);
+  assert.equal(bows.length,2);
+  for(const [j,log] of bows.entries()){
+   const rows=log.indices.map(k=>source.ellipsoids[k]);
+   const mid=rows[1],dir=new Vector3(rows[2].cx-rows[0].cx,rows[2].cy-rows[0].cy,rows[2].cz-rows[0].cz);
+   const q=new Quaternion().setFromUnitVectors(dir.normalize(),new Vector3(0,0,1));
+   const position=pos((j?1:-1)*.019,.055,0);
+   const group={...log,id:tile.groups.length,x:position.x,z:position.z,baseH:base,itemIndices:[tile.items.length],indices:[]};
+   tile.groups.push(group);
+   tile.items.push({...source.items[log.itemIndices[0]],x:position.x,y:position.y,z:position.z,anchor:group});
+   for(const row of rows){
+    const e={...row,anchor:group};
+    const center=new Vector3(e.cx-mid.cx,e.cy-mid.cy,e.cz-mid.cz).applyQuaternion(q).add(position);
+    e.cx=center.x;e.cy=center.y;e.cz=center.z;
+    for(const axis of ['a','b','n']){
+     const v=new Vector3(e[axis+'x'],e[axis+'y'],e[axis+'z']).applyQuaternion(q);
+     e[axis+'x']=v.x;e[axis+'y']=v.y;e[axis+'z']=v.z;
+    }
+    group.indices.push(tile.ellipsoids.length);tile.ellipsoids.push(e);
+   }
+   logs.push(group);
+  }
+ }else for(const d of [-.038,.038]){
   const {x,y,z}=pos(d,.032,0),r=.032,l=.38;
   const g={id:tile.groups.length,x,z,baseH:base,r:l,mass:.28,indices:[tile.ellipsoids.length],itemIndices:[tile.items.length],timber:true};
   tile.groups.push(g);
@@ -490,24 +523,28 @@ for(const wind of [true,false])test('untie lamp by hand, reuse cord on loose log
  track(side*.49,.12,0,-side*.49,.12,0,30);
  pull.drop();other.drop();
  for(let i=0;i<25;i++)props.stepDynamic(1/24,flat);
- const log=logs[0],e=tile.ellipsoids[log.indices[0]],pin=new Vector3(e.cx,e.cy,e.cz+.125),lift=grab(0,log,pin,.027);
+ const log=logs[0],e=tile.ellipsoids[log.indices[0]],pin=new Vector3(e.cx,e.cy,e.cz+(large?0:.125)),lift=grab(0,log,pin,.027);
  assert.ok(!logs[1].manual.held);
  let lowest=Infinity;
- for(let i=0;i<180;i++){
-  lift.move(pin.clone().add(new Vector3(0,.006*Math.min(i,80),0)));
+ const rise=large?120:80;
+ for(let i=0;i<rise+100;i++){
+  lift.move(pin.clone().add(new Vector3(0,(large?.012:.006)*Math.min(i,rise),0)));
   props.stepDynamic(1/24,flat);
   // Check both ends of the second piece. Its centre can rise just
   // by pivoting on an end buried in the sand.
-  const wood=tile.ellipsoids[logs[1].indices[0]];
-  const clearance=wood.cy-Math.abs(wood.ay)-.032-base;
-  assert.ok(clearance>-.003,'end penetrated bed by '+(-clearance));
-  if(i>=84)lowest=Math.min(lowest,clearance);
+  const clearance=Math.min(...logs[1].indices.map(k=>{
+   const wood=tile.ellipsoids[k];
+   return wood.cy-Math.abs(wood.ay)-Math.hypot(wood.nx,wood.ny,wood.nz)-base;
+  }));
+  assert.ok(clearance>-(large?depth:0)-.003,'end penetrated bed by '+(-clearance));
+  if(i>=rise+4)lowest=Math.min(lowest,clearance);
  }
  assert.ok(c.manual.line.rod===rod);
  assert.equal(rod.ties.length,rod.edges.length);
  assert.ok(log.manual.dy>.46);
  assert.ok(Number.isFinite(lowest));
- assert.ok(wind?lowest>.30:lowest<.02,'second lift '+lowest);
+ t.diagnostic('rest '+length.toFixed(3)+' m, opened '+freeSpan.toFixed(3)+' m, second log minimum '+lowest.toFixed(3)+' m');
+ assert.ok(wind?lowest>(large?.5:.30):lowest<.02,'second lift '+lowest);
 });
 
 test('polyp feeding removes live local prey, respects retraction and survives a cut and reload',async()=>{

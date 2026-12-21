@@ -200,7 +200,11 @@ At intermediate Gaussian counts, fitted lobes retain their long axis and concent
 
 ## Coquina and algal turf
 
-The live beach keeps the shelf placement stream, elevation tests and loose apron blocks. A survey of seed 2187 over two kilometres of shore, sampled at three cross-shore distances every eight metres, found 31 exposed beds among 249 distinct sampled tiles. These counts measure presence by tile. The longest observed gap between sightings was 168 m. Preserve stretches of uninterrupted beach.
+The live beach retains small exposures and loose apron blocks. A minority of exposure seeds now share a bed along the local shoreline for three to five neighbouring sections. Shared endpoints, dip and weathering in world coordinates carry the plates across streaming boundaries. Saved cuts replay on their own formation. The [surface test](../../tests/studio-shelf-flow.test.js) checks the exposed, connected rock above the sand on a 12.5 cm grid, as well as agreement between the full and distant generators.
+
+In seed 2187 the [two-kilometre survey](../../tests/studio-shell-bed.test.js) sampled three cross-shore distances every eight metres. Exposures went from 31 to 37 of 249 distinct tiles. Eleven belong to extended beds. The longest observed gap was 160 m. In the low five-section example, one connected footprint spanned 94.5 m in x and covered about 643 m² above the sand. Some of that rock lies under water. Preserve long sandy intervals.
+
+![A connected exposure on the upper shore near x −189 m in seed 2187](coquina-run.jpg)
 
 [Jointed beds](../../src/asset-studio/island-shore/shell-bed.js) now share a dip, a winding channel and the worn crest of a lower stratum. Where the channel opens, gaps in the solid expose sand and water. Thinner caps settle onto the lower faces. The same clipped Gaussians supply visible edges, support heights and fracture planes. Old saves with cuts retain their original joint geometry, so the recorded cuts still fit. The fine shell flecks, pores and thin bedding lines are shading detail.
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {Wetland} from '../src/asset-studio/wetland.js';
 import {initialRunup} from '../src/asset-studio/barrier-geology.js';
 import {coastalPropsForTile,naturalShelf} from '../src/asset-studio/coastal-props.js';
+import {SHELF_REACH} from '../src/asset-studio/island-shore/shell-bed.js';
 import {Pools,key,CELL,AREA} from '../src/asset-studio/island-shore/pools.js';
 import {seatShelf,spillLevels,shelfSurface,fallingSheets} from '../src/asset-studio/island-shore/shelf-flow.js';
 
@@ -86,4 +87,44 @@ test('a cold shelf fills the same pans as a live one without activating its simu
  const active=pools.get(x,z);
  active.d=0;pools.advance(1/24);
  assert.ok(pools.surface(x,z,open)<bias);
+});
+
+test('a regional pavement connects across streaming boundaries in actual exposed stone',()=>{
+ const sites=[[5,-8],[6,-8],[7,-9],[8,-9],[9,-10]];
+ const bed=new Map();
+ let previous,source;
+ for(const [i,j] of sites){
+  const tile=naturalShelf(land,i,j),g=tile.groups.find(g=>g.outcrop);
+  assert.equal(g.formation,3);
+  source??=g.platform.source;
+  assert.equal(g.platform.source,source);
+  assert.ok(g.r<SHELF_REACH);
+  const cells=shelfSurface(tile,g);
+  if(previous)assert.ok([...cells.keys()].some(k=>previous.has(k)));
+  previous=cells;
+  for(const [k,p] of cells)if(p.h>land.height(p.x,p.z))bed.set(k,p);
+ }
+ // Re-enter in reverse, with the full prop generator.
+ for(const [i,j] of sites.reverse()){
+  const tile=coastalPropsForTile(land,i,j,null,true,true);
+  const loose=naturalShelf(land,i,j);
+  const surface=t=>shelfSurface(t,t.groups.find(g=>g.outcrop));
+  assert.deepEqual(surface(tile),surface(loose));
+ }
+ let widest=0,largest=0;
+ while(bed.size){
+  const queue=[bed.values().next().value];
+  let min=Infinity,max=-Infinity;
+  bed.delete(queue[0].k);
+  for(const p of queue){
+   min=Math.min(min,p.x);max=Math.max(max,p.x);
+   for(const d of [-1,1,key(0,1),key(0,-1)]){
+    const c=bed.get(p.k+d);
+    if(c){queue.push(c);bed.delete(c.k);}
+   }
+  }
+  widest=Math.max(widest,max-min);
+  largest=Math.max(largest,queue.length*AREA);
+ }
+ assert.ok(widest>80&&largest>500);
 });

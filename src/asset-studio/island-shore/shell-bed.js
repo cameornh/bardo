@@ -7,12 +7,12 @@ import {randomSequence} from '../family.js';
 import {facePlanes,rockTop,subtractCavity,solidVolume} from './rock-shape.js';
 
 const ramp=x=>x<0?0:x>1?1:x*x*(3-2*x);
-export function exposeBed(bank,rows,axis,H,sea,makeAxes,land,oldLayout){
+export function exposeBed(bank,rows,axis,H,sea,makeAxes,land,oldLayout,regional){
  const {x,z,r:L,baseH:floor}=bank,u=Math.cos(axis),v=Math.sin(axis);
  const seed=(Math.round(x*523)+Math.round(z*1931))>>>0;
  const bedding=randomSequence(seed^0x4534),exposure=bedding();
- if(!oldLayout&&land&&exposure<.30){
-  platform(bank,rows,axis,sea,makeAxes,land,bedding,exposure);
+ if(!oldLayout&&land&&(regional||exposure<.30)){
+  platform(bank,rows,axis,sea,makeAxes,land,bedding,exposure,regional);
   return;
  }
  const rand=randomSequence(seed);
@@ -218,16 +218,22 @@ export function ledgeFringe(e,tile){
 // Bedding planes dip together. A sinuous fracture widens where opposing
 // edges weather away. The lowest course bridges some of the openings,
 // leaving pans with lower sills between the exposed ribs.
-export const SHELF_REACH=16;
-function platform(bank,rows,axis,sea,makeAxes,land,random,exposure){
+// Leave room for the outer bank of a regional exposure in adjoining
+// contact and water queries. Each section still fits the one-tile halo.
+export const SHELF_REACH=17.75;
+function platform(bank,rows,axis,sea,makeAxes,land,random,exposure,regional){
  const {x,z,baseH}=bank;
- const angle=axis-Math.PI*.5+(random()-.5)*.7;
+ const angle=regional?regional.angle:axis-Math.PI*.5+(random()-.5)*.7;
  const u=Math.cos(angle),v=Math.sin(angle);
- const strength=ramp((.24-exposure)/.19);
- const length=7+random()*6,back=(.52-.28*strength)*length+random()*.9;
- const width=1.55+random()*1.23,phase=6.28*random();
- const dip=.017+.065*random(),tilt=(random()-.5)*(.046+.14*strength);
- const high=Math.max(sea+.13,baseH+.03)+strength*(.59+.62*random());
+ const strength=regional?ramp((regional.strength-.24)/.76):ramp((.24-exposure)/.19);
+ const length=regional?regional.length+.76:7+random()*6;
+ const back=regional?length*.5:(.52-.28*strength)*length+random()*.9;
+ const width=regional?4.2+.58*Math.sin(regional.phase):1.55+random()*1.23;
+ const phase=regional?regional.phase:6.28*random();
+ // In a long exposure the joint axis runs alongshore, so the dip is
+ // across the bed. Drive the seam and its retreat by world distance.
+ const dip=regional?0:.017+.065*random(),tilt=regional?.025+.06*strength:(random()-.5)*(.046+.14*strength);
+ const high=regional?sea+.14+strength*.95:Math.max(sea+.13,baseH+.03)+strength*(.59+.62*random());
  const count=Math.ceil(length/(1.28+.44*random()));
  const span=length/count;
  const weather=randomSequence((Math.round(x*711)-Math.round(z*1403))>>>0);
@@ -270,15 +276,20 @@ function platform(bank,rows,axis,sea,makeAxes,land,random,exposure){
   reach=Math.max(reach,Math.hypot(a,b)+Math.hypot(halfWidth,halfLength)*1.28);
  }
  for(let i=0;i<count;i++){
-  const t=(i+.5)/count,a=t*length-back,mid=curves(t);
-  const spread=width*(.63+.36*Math.sin(Math.PI*t)+random()*.23);
+  const along=(i+.5)/count,a=along*length-back;
+  const t=regional?(x+u*a)/14:along;
+  const mid=curves(t)+(regional?.7+.96*Math.sin(2.43*t-phase):0);
+  const spread=width*(regional?.95+.22*Math.sin(Math.PI*t)+random()*.12:.63+.36*Math.sin(Math.PI*t)+random()*.23);
   const fissure=.04+.62*(.5+.5*Math.cos(16*t+phase))**2;
   const seat=land.height(x+u*a,z+v*a);
   const rim=elevation(a,mid);
-  const pan=Math.min(rim-.065,Math.max(seat-.12,sea-.12+.28*(1-t))+.08*Math.sin(13*t+phase));
+  const pan=Math.min(rim-.065,Math.max(seat-.12,sea-.12+.28*(regional?.5:1-t))+.08*Math.sin(13*t+phase));
   if(random()<.76)block(a,mid,span*(.5+.23*random()),spread*.8,Math.min(seat-.44,pan-.23),pan,angle,false);
   for(const sign of [-1,1]){
-   const run=spread*(.68+.57*random()),inner=fissure*(.51+random());
+   // Broad tongues turn into pinch-outs where joints widen. Both
+   // margins vary on scales longer than a plate or a streaming tile.
+   const edge=regional?1+.22*Math.sin(3.6*t+phase+sign*1.8)+.18*(random()-.5):.68+.57*random();
+   const run=spread*edge,inner=fissure*(.51+random());
    const w=Math.max(.37,.5*(run-inner));
    const b=mid+sign*(inner+w),offset=a+span*(random()-.5)*.4;
    const h=land.height(x+u*offset-v*b,z+v*offset+u*b);
@@ -286,11 +297,11 @@ function platform(bank,rows,axis,sea,makeAxes,land,random,exposure){
    // Weathering along one joint may remove most of a course right down
    // to the basal pan. The opposite rim need not recede at the same rate.
    const groove=ramp((Math.sin(17*t+sign*1.9+phase)+.43*Math.sin(33*t-phase)-.2)*1.4);
-   const intact=h-.018+.173*random()+strength*(cap-h);
+   const intact=h-.018+.173*random()+strength*(cap-h)+(regional?.038*(1-strength):0);
    const surface=intact-groove*.83*Math.max(0,intact-Math.max(h-.055,pan));
    const foot=Math.min(h-.29,pan-.18,surface-.38);
    const yaw=angle+1.02*(random()-.5);
-   const l=span*(.57+.36*random());
+   const l=span*((regional?.68:.57)+.36*random());
    const courses=Math.min(4,1+Math.floor(Math.max(0,surface-h)/.29+random()*.8));
    let bottom=foot;
    for(let j=0;j<courses;j++){
@@ -303,6 +314,7 @@ function platform(bank,rows,axis,sea,makeAxes,land,random,exposure){
    }
   }
  }
- bank.mass=2200*volume;bank.r=reach;bank.formation=2;bank.datum=sea;
+ bank.mass=2200*volume;bank.r=reach;bank.formation=regional?3:2;bank.datum=sea;
  bank.platform={x:x+u*(length*.48-back),y:.5*(high+sea),z:z+v*(length*.48-back),length,strength};
+ if(regional)bank.platform.source=regional.source;
 }

@@ -1,3 +1,4 @@
+import {fitSpine} from '../../src/asset-studio/serpentine.js';
 import {varyCrowns} from '../../src/asset-studio/individual-traits.js';
 import {smallWildlifeView} from '../../src/asset-studio/wildlife-camera.js';
 import {stepBipedIK,stepCrabIK} from '../../src/asset-studio/coastal-kinematics.js';
@@ -184,7 +185,7 @@ export async function openField(){
    if(wet&&!flat&&!bask)y=id==='portuguese-man-o-war'?0:Math.max(bed+.35,-1.42);
    if(bask){a.state='basking';y=bed+.53*a.height;}
    if(id==='portuguese-man-o-war'){a.state='stranded';y=bed+.01;}
-   if(key==='duneSites')y=bed+({bees:.14,spiders:.006,mice:0,snakes:.017})[id];
+   if(key==='duneSites')y=bed+({bees:.14,spiders:.006,mice:0,snakes:0})[id];
    if(id==='mice')a.state='resting';
    if(key==='callSites')y=bed+(a.perch||.007);
    if(['sand-gnat','kelp-fly','dragonlet'].includes(id))y=bed+.22;
@@ -194,6 +195,7 @@ export async function openField(){
     a.y=bed+(id==='sanderling'?.046+a.height*.54:a.len*.18+.48*a.height);
     a.state='walking';a.pitch=0;a.tucked=false;
    }
+   if(id==='snakes'){a.spine=null;a.phase=0;fitSpine(a);}
    if(key)wildlife.sectorRecords.set('gulf:0',{[key]:[a]});
    else {
     wildlife._initAgentRig(a,land);wildlife.agents=[a];
