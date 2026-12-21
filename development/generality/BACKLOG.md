@@ -14,7 +14,13 @@ A species can have a characteristic diet, gait, anatomy or learned response. A m
 
 ## Status
 
-**All 15 findings are resolved, including one omission from the original audit.** The [project rule](../../AGENTS.md#first-principle-for-every-change) still applies to every change.
+**15 resolved, one open.** Finding 16 is an omission from the original audit. The [standing rule](../../AGENTS.md#animal-movement-and-attention) applies to all future animals.
+
+## Animal movement and attention
+
+16. **Open · How a body turns, bears weight and looks around.** At the audit baseline the [dune controller](https://github.com/cameornh/bardo/blob/c887efd/src/asset-studio/coastal-dune-fauna.js#L225-L230) moved the animal by heading and speed. The [mouse](https://github.com/cameornh/bardo/blob/c887efd/src/asset-studio/beach-mouse.js#L10-L45) drew the head, paws and tail in that moving frame. The [same comparison](ANIMAL-MOTION.md#first-comparison) still gives a 97 mm tail sweep during a 16 mm step and no change of head direction on a change of attention. Start with the mouse. Preserve the coachwhip's path following, the birds' gaze and the existing leg rigs as controls.
+
+Work through the [existing animal groups and tests](ANIMAL-MOTION.md#existing-animals) by shared mechanism. Check whether an animal can turn, lose footing, pull against an obstacle and recover, and whether its perception and contacts agree with what is visible. Retire groups with regression evidence, then close the finding when every applicable group has passed. Keep new species out of this historical list.
 
 ## Incident light at the droplets
 

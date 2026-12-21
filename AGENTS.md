@@ -31,3 +31,11 @@ Read `DEVELOPMENT_BACKLOG.md` at the start of development work. Maintain its pri
 Whenever a Shell Island Beach plant or animal is added or updated, refresh its field guide entry and recapture its in-engine screenshot in the same change. Keep the checked-in guide, portable HTML and ecology backlog aligned. See `tools/asset-studio/field-guide.mjs` for selective capture. Verify the guide tests and inspect the new images. Microscopic life can be represented by aggregate effects. Treat placed-only plants and shore finds as unfinished until their natural origins are simulated.
 
 Every new visible Shell Island animal needs an independent simulation identity, habitat-appropriate movement, and live grab, carry and release behavior. Exercise those paths in tests, including reaction after release, travel and save/restore. A population pool can support animals but cannot substitute for them. Only microscopic life may use aggregate effects alone.
+
+## Animal movement and attention
+
+Apply this to every animal in every environment, including future additions and alternate life stages. Give the animal an intention and a persistent articulated body. Let it look at what it perceives or remembers, with independent eyes, head and neck where anatomy permits. Steering, propulsion and contact determine how the rest of the body follows through space. Allow sideways travel, backing up, gliding and drifting. Never pivot or snap the entire model onto a new heading.
+
+Use planted contacts and inverse kinematics for legs. Reaching, pushing, slipping and losing support must affect motion. Simulate tails and other trailing parts with mass, joint limits, damping, drag and collision. Where a tail, fin, wing or body wave supplies thrust, model its effort and the reaction of the medium. A passive part can lag, catch and pull back on the body. Keep the solved pose independent of the camera and share it across drawing, sensing, feeding, grabbing and collision.
+
+Test turns, stops, restraint and release, a change in attention and a change in support or flow appropriate to the animal. Check continuity between simulation ticks, across detail changes and on restore. See [movement checks and the existing animals](development/generality/ANIMAL-MOTION.md). The cleanup list covers earlier work only.

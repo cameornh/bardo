@@ -1,0 +1,52 @@
+# How animals move and look around
+
+[Generality 16](BACKLOG.md#animal-movement-and-attention) · [Standing rule](../../AGENTS.md#animal-movement-and-attention) · [Field guide](../../tests/results/shell-island-field-guide/index.html)
+
+A mouse can look over its shoulder, turn on its hind feet and catch its tail under a stick. Each action should affect what it can do next. If the mouse keeps pulling, the tail should load the body and the stick. If the stick slides, the mouse should feel the change. The same principle applies to a ray turning under a ledge or a bird balancing on a branch.
+
+## First comparison
+
+Run `node tools/asset-studio/animal-motion-audit.mjs`. The [diagnostic](../../tools/asset-studio/animal-motion-audit.mjs) samples the CPU simulation and the anatomical landmarks sent to the renderer on a level bed. It writes no world state. The [audit baseline](https://github.com/cameornh/bardo/tree/c887efd) and [current comparison](https://github.com/cameornh/bardo/tree/e62e894) gave identical results on Intel macOS with Node 22.22.2.
+
+| First mouse step | Body travel | Turn | Last tail segment travel | Travel of two paws at unchanged height |
+| --- | ---: | ---: | ---: | ---: |
+| Straight, 1/15 s | 16 mm | 0° | 16.38 mm | 19.75 mm each |
+| Goal 90° to the side, 1/15 s | 16 mm | 72° | 96.86 mm | 33.26 and 26.92 mm |
+| Straight, 1/60 s | 4 mm | 0° | 4.18 mm | 4.26 mm each |
+
+The [mouse model](../../src/asset-studio/beach-mouse.js) reconstructs the tail from body heading and stride phase. It has no previous tail momentum or obstacle load. The table measures segment centres. Unchanged paw height alone cannot establish whether the paw was supporting weight. Start recording stance, load and slip relative to the supporting surface before setting tolerances.
+
+For the gaze control, hold the body still and give it a single food observation on either side in separate trials. After 0.5 s the [attention solver](../../src/asset-studio/animal-attention.js) gave −61.52° and +61.52°. The mouse nose positions were identical. The [sanderling](../../src/asset-studio/beach-birds.js) given the same gaze angles turned its bill to −59.66° and +59.66°. This isolates the response to a chosen target. Test actual target selection and occlusion separately.
+
+## Work in order
+
+1. **Sight and reach.** Start with a stationary mouse. Choose a target from sensed cues, confidence, competing needs and memory. Bound eye rotation, neck bend and turning speed by anatomy. Let the trunk turn or the animal take a step when it needs more reach. Share the resulting eye and mouth positions with vision, [feeding](../../src/asset-studio/feeding-path.js) and contact. Move a target behind cover, change its hidden path and check that the observer searches the last plausible location until it senses new evidence. A blind or headless animal should use its own senses.
+2. **Support and propulsion.** Track a planted foot in the support's local coordinates. Solve limb reach with inverse kinematics and transfer the load through the joints. Friction limits a push. Loss of purchase should lead to a slip, a new step or a fall. Compare the same intended turn on sand, loose wood and a moving rigid support. Retain the [bird and crab leg rigs](../../src/asset-studio/coastal-kinematics.js) and test whether contact changes the resulting body motion. Use the same principle for opposed strokes against water and air. A held animal can expend effort without gaining ground.
+3. **Body and tail.** Keep the [coachwhip](../../src/asset-studio/serpentine.js) as a reference for bends propagating along a path. Its current horizontal link solver is kinematic. For a free tail or arm, integrate motion with finite mass, joint limits, elasticity, damping and medium drag. Distinguish actively driven joints from passive tissue. Pin a tip, reverse direction and release it. Check tension, reaction on the support, settling, penetration and energy added by the solver. A rigid shell turns with its own inertia. A sideways walker need not face its velocity.
+4. **One pose across systems.** Drive the body from perception and motor effort on simulation ticks. Interpolate solved joints between ticks. Share landmarks with the [hand and pointer](../../src/asset-studio/island-shore/animal-contact.js), [contact envelope](../../src/asset-studio/wildlife-envelope.js), shelter clearance, strikes and drawing. Check an actual mid-turn grab, opposing hands, release, immediate save and restore, and a worker handoff. Check the same paths at two step sizes and camera detail settings. Only an active or constrained body needs detailed history. Preserve the existing [distant population policy](../../src/asset-studio/wildlife-travel.js).
+
+## Existing animals
+
+These 70 animal entries occur in the field guide at both the original audit and December 21. Each appears once under its main comparison. The mouse failures above are measured. The table identifies what still needs testing across gaits and life stages, including controls that may already pass. Keep microscopic aggregates at their represented scale.
+
+| Animals | What to exercise |
+| --- | --- |
+| Choctawhatchee beach mouse, Six-Lined Racerunner, Diamondback terrapin | Start with the mouse. Plant fore and hind feet, turn on uneven ground and catch the tail on a twig. Keep the racerunner’s trunk flexion. Test the terrapin switching from grounded push to paddle under the same shell. |
+| Eastern coachwhip, Driftwood worm, Hunting ribbon worm, Clam worm, Swale insect larvae | Keep the [coachwhip turn](../ecology/coachwhip-turn.mp4) as a control. A bend must travel down the body. Obstruct the middle in a narrow gap, vary substrate grip and check whether the animal can advance, concertina or reverse. Use the appropriate segment drive for each form. |
+| Sanderling, Wilson’s plover, American oystercatcher, Laughing Gull, Royal Tern | Preserve planted feet, head motion and wing reach. Look aside while walking, then probe at the actual bill tip. Turn on a moving perch, remove it during weight transfer, and check takeoff, landing, swimming and age-appropriate wing use. |
+| Hobbleshell, Shingle skipper | Test alternating load on short legs, stepping turns and retraction under shell weight. A perched skipper should look before jumping and bend to lift a pebble by its flexible nose. Test the same reach with a heavier pebble. |
+| Atlantic Ghost Crab, Sand Fiddler Crab, Atlantic Blue Crab, Speckled Swimming Crab, Thin-Striped Hermit Crab, Fork crab | Preserve sideways walking. Check eye or stalk tracking separately from travel. Vary claw and shell loads, pull one foot off moving wood, and compare wading with paddle thrust. Include the fork crab’s long arms. |
+| Eastern Beach Tiger Beetle, Dune wolf spider, Petal mite, Sand field cricket, Marsh conehead, Atlantic Beach Hopper | Pin stance contacts to bark or sand. Compare turning in place, liftoff and landing with and without purchase. Test losing a rear contact during a jump and striking an antenna against a stem. |
+| Leafcutter bee, Saltmarsh Sand Gnat, Wrack Kelp Fly, Seaside Dragonlet | Follow a moving flower or landing site. Test hovering and banking in a gust, then transfer weight from wings to legs. A missed landing should change the flight path. |
+| Bay Anchovy & Silverside, Red Drum, Spotted Seatrout, Juvenile Florida Pompano, Gulf Pinfish, Sheepshead Minnow, Spanish mackerel, Juvenile Bonnethead Shark | Keep schooling and startle behavior. Compare a powered turn and a coast through reversing flow. The caudal stroke must displace water and an impeded tail must change thrust and turning. Check juveniles and the separate visitor path. |
+| Southern Flounder, Atlantic Stingray, Cownose ray | Compare bottom contact with free swimming. Test asymmetric fin load and the ray’s trailing tail against a ledge. A flounder should retain its own fin and body mechanics. |
+| Atlantic brief squid, Tide nautilus, Blue veilfin | Separate gaze, mantle orientation and jet direction. Check reverse travel, arm drag and a snagged tip. Compare the nautilus swimming and crawling with shell load. |
+| Moon jelly, Sea nettle, Portuguese man o’ war | Reverse the current while the bell or float is pinned. Tentacles should continue drifting and transmit tension. Compare active bell pulses with a wind-driven sail. Check prey contact along the actual strands. |
+| Daggerblade Grass Shrimp, Burrowing ghost shrimp, Atlantic Mole Crab, Burrowing sand amphipod, Grass flat isopod, Zooplankton | Compare appendage strokes, burrowing resistance and a free tail flick as applicable. Test sand removal under one side and a cross-current during a stroke. At plankton scale check net displacement and drag at the represented resolution. |
+| Saltmarsh Periwinkle, Grass cerith, Variable Coquina Clam, Bay Scallop | Test traction along an inclined wet surface, an anchored digging foot, and valve-driven escape separately. Vary shell mass and available substrate or water. |
+| Gray sea star, Dwarf brittle star, Live sand dollar, Variegated sea urchin, Florida sea cucumber, Milk star | Distribute traction across the contacting arms, feet or underside. Test partial purchase on a ledge and unilateral obstruction. A coarse contact patch can represent many tiny feet. |
+| Salmon crown coral, Sea whip, Gulf reef sponge, Porous mound sponge, Stiff pen shell, Spionid worm | Check only the parts that move. Compare anchored and dislodged responses to surge, bending, withdrawal or local feeding where present. A fixed colony can stay fixed. A tube worm’s palps can reach while its tube remains anchored. |
+
+## Evidence to close the finding
+
+For each shared mechanism, record the inputs, before and after measurements, a control with a changed load or support, and a fixed-camera turn or stop. Track stance slip, joint stretch, turn rate, target error, contact impulse and body speed where applicable. Check ordinary movement against the same animal under restraint. Compare CPU and worker results, verify any GPU path against the CPU reference, and measure full-beach cost at 200% detail with the 60 FPS cap. Reuse [snake continuity](../../tests/studio-snake-spine.test.js), [attention](../../tests/studio-animal-attention.test.js), [contact](../../tests/studio-wildlife-contact.test.js) and [release](../../tests/studio-wildlife-defence.test.js) tests. Refresh affected guide portraits with each implementation.

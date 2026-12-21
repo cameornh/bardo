@@ -20,6 +20,8 @@ The [myrtle oak survey](../../tests/studio-dune-scrub.test.js) found 402 stems a
 
 ### Species behavior and ground nests
 
+Use the [animal movement and attention rule](../../AGENTS.md#animal-movement-and-attention) when adding or revising animals. Document which parts sense, steer, push, bear weight and trail for each gait and life stage. [Generality 16](../generality/ANIMAL-MOTION.md) owns the existing movement gaps. Ecology keeps its own numbering and priorities.
+
 For each animal, establish the social unit, number and roles of carers, foraging, threat response and stages of independence from species accounts. Record sources and separate measured behavior from simulation choices. A species that lays and leaves needs no attending adult. Keep each visible animal independently mobile and grabbable where its biology permits.
 
 The [four nesting pairs](../../tests/results/shell-island-field-guide/index.html#families) share incubation. The [family checks](../../tests/studio-shorebird-families.test.js) cover physical handoffs, alarm, feeding, growth and persistence. A nearby gull or tern can intercept a hungry crab or rival gull while its partner covers the eggs. Forced absence accumulates only when neither bird covers the clutch. Wilson’s plovers can lead threats away and their young feed themselves. Oystercatchers return with shellfish. Tern chicks from nearby broods can gather on dry ground and receive fish only from their own parents.
