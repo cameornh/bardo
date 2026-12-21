@@ -5,6 +5,7 @@
 ## 2026-12-21
 
 - Item 15 was already present at the audit baseline. The [solar tint](https://github.com/cameornh/bardo/blob/c887efd/src/asset-studio/coastal-climate.js#L389-L393) stops changing below 2°. The [droplet table](https://github.com/cameornh/bardo/blob/c887efd/src/asset-studio/photometeors.js#L43-L68) integrates equal-energy illumination before the [cloud pass](https://github.com/cameornh/bardo/blob/c887efd/src/asset-studio/coastal-clouds.js#L624-L635) and [spray pass](https://github.com/cameornh/bardo/blob/c887efd/src/asset-studio/sea-spray-view.js#L86-L89) multiply it by the beam color. See the [failed control and measurements](../environment/HISTORY.md#low-sun-rainbows) and [observations](../environment/SOURCES.md#2026-12-21).
+- The [repeatable comparison](../../tests/studio-droplet-light.html) checks the [transmitted spectrum](../../src/asset-studio/droplet-illumination.js) against the CPU fallback and the [same rain measurements after the change](../environment/HISTORY.md#incident-light-at-the-droplets).
 
 ## 2026-12-20
 

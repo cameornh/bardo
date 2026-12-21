@@ -264,7 +264,7 @@ export class WetlandView{
    lightningFlash:{value:0}
   };
   this.clouds=new CoastalCloudVolume(view.renderer,this.skyUniforms,view.uniforms);
-  if(view.spectralOptics)this.clouds.enablePhotometeors();
+  if(view.spectralOptics)this.clouds.enablePhotometeors({spectralBeam:true});
   Object.assign(this.skyUniforms,this.clouds.uniforms);
   Object.assign(this.uniforms,this.clouds.uniforms,{marineHorizon:this.skyUniforms.skyHorizon, marineZenith:this.skyUniforms.skyZenith});
   this.sky=new T.Mesh(new T.SphereGeometry(4000,32,16),coastalSkyMaterial(this.skyUniforms));

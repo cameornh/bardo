@@ -110,7 +110,7 @@ The WebGL 2 density cross-section agreed with the CPU reference to within one 8-
 
 ## Low Sun rainbows
 
-**December 21, 2026.** The [rain observation](../../tests/asset-studio.html?test=wetland&seed=2187&photometeor=bow) illuminates the drops with a beam that grows warmer until the Sun reaches 2°. The red, green and blue proportions then remain fixed at 1, 0.30 and 0.08. The [droplet response](../../src/asset-studio/photometeors.js) already includes dispersion. It combines 48 bands under equal-energy light into a fixed RGB table before the [sky](../../src/asset-studio/coastal-clouds.js) and [sea spray](../../src/asset-studio/sea-spray-view.js) apply the beam color.
+**December 21, 2026, before the change.** The [rain observation](../../tests/asset-studio.html?test=wetland&seed=2187&photometeor=bow) illuminates the drops with a beam that grows warmer until the Sun reaches 2°. The red, green and blue proportions then remain fixed at 1, 0.30 and 0.08. The [droplet response](../../src/asset-studio/photometeors.js) already includes dispersion. It combines 48 bands under equal-energy light into a fixed RGB table before the [sky](../../src/asset-studio/coastal-clouds.js) and [sea spray](../../src/asset-studio/sea-spray-view.js) apply the beam color.
 
 I measured the production sky pass in Chrome WebGL 2 on Intel UHD 630 via ANGLE Metal at [7a651fe](https://github.com/cameornh/bardo/commit/7a651fe). I used seed 2187, the bow observation climate, 9 mm/h of rain, a 1.65 m eye and a 1024 × 144 floating-point panorama. For each angle I subtracted a second rendering with only rain optics switched off. These are peak linear red contributions before tone mapping, over 38–44° and 49–55° from the antisolar direction. Each entry measures the light added by a bow alone.
 
@@ -125,4 +125,24 @@ I measured the production sky pass in Chrome WebGL 2 on Intel UHD 630 via ANGLE 
 
 At 1° the peak primary red signal fell to 0.46% of the morning value. Green still exceeded red and blue at some angles near 41.84°. At both 2° and 1° changing volcanic aerosol optical depth from 0 to 0.28 affected the forward scattering control but left the beam and both bow peaks unchanged at the precision shown. This checks illumination of rain only. The spray path was inspected in code. Display exposure and storm frequency were outside this comparison.
 
-[Generality item 15](../generality/BACKLOG.md#incident-light-at-the-droplets) records the missing dependency. For the next comparison, hold the rain geometry fixed and vary the Sun-to-drop path and aerosol content. Integrate the transmitted spectrum with each droplet response before converting to display color. Preserve loss of total light and the reversed outer bow. See [observations and sources](SOURCES.md#2026-12-21).
+This failed control motivated [generality item 15](../generality/BACKLOG.md#incident-light-at-the-droplets). See [observations and sources](SOURCES.md#2026-12-21).
+
+### Incident light at the droplets
+
+**December 21, 2026.** The [live comparison](../../tests/studio-droplet-light.html) repeats the control with the [new incident spectrum](../../src/asset-studio/droplet-illumination.js). Choose a solar elevation and volcanic optical depth with the clock, wind and cloud drift held fixed. The [captured comparison](low-sun-rainbows.jpg) shows the 2° case. Toggle **Isolate rain scattering** to see the difference between the two renders. This display multiplies the low Sun difference by 8 at 2° and 32 below 2° across all three channels. Both full sky views keep the same exposure. The measurements below use the raw difference in the same units as the original table.
+
+| Sun | Volcanic optical depth | Primary red | Primary green | Secondary red | Secondary green | Green-dominant primary samples |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16.76° | 0 | 0.6030 | 0.4757 | 0.2208 | 0.1687 | 420 of 4,073 |
+| 2° | 0 | 0.07286 | 0.02596 | 0.02606 | 0.009201 | 0 of 4,409 |
+| 2° | 0.28 | 0.004623 | 0.0009331 | 0.001646 | 0.0003381 | 0 of 4,409 |
+| 1° | 0 | 0.01916 | 0.004850 | 0.007018 | 0.001776 | 0 of 4,448 |
+| 1° | 0.28 | 0.001023 | 0.0001385 | 0.0003731 | 0.00005168 | 0 of 4,425 |
+| 0.5° | 0 | 0.005662 | 0.001082 | 0.001976 | 0.0003743 | 0 of 4,363 |
+| 0.19° | 0 | 0 | 0 | 0 | 0 | No signal |
+
+Each channel has its own peak angle. A green-dominant sample has more green than either other channel and a maximum above 10⁻⁷. At 1° adding the aerosol layer removed about 95% of the primary red signal. The direct bow vanished under a black cloud transmission map and below the existing 0.2° direct Sun cutoff. The [optical bench](../../tests/studio-spectral-coast.js) keeps its original RGB input and still returned zero changed pixels with its light off.
+
+The CPU samples a relative 5,778 K spectrum through a curved atmosphere at 17 heights up to 8 km. Surface pressure scales molecular extinction. Marine haze comes from the weather column. The [density profiles and spectral assumptions](SOURCES.md#2026-12-21) separate near-surface haze from elevated aerosol. The orbital and weather terms determine the available sunlight before clear-air extinction. WebGL 2 integrates the transmitted beam against the two existing droplet responses at 48 wavelengths and 512 angles. Signed color weights are summed before clamping. The maximum absolute difference from the half-float CPU fallback over the seven conditions was 0.000244 on Intel UHD 630 via ANGLE Metal.
+
+Rain and mist sample their own path midpoints below cloud base. Each spray packet samples its actual height. All three use the local projected cloud transmission. The [numerical tests](../../tests/studio-droplet-light.test.js) cover the two size distributions, intermediate mixtures, pressure, altitude, shadows, darkness and reversed secondary color order. The production rain comparison measures radiance directly. At 1° a controlled mist layer and four spray sources produced red peaks of 0.00274 and 0.0135, both dropping to zero in full shade. The [storm check](../../tests/studio-sea-spray.html) also rendered 209 recent plume sources in 28 m/s wind. Visibility in any particular shower still depends on the background sky and viewing direction. This is a single-scattering approximation with representative aerosol properties, no resolved emission or absorption lines and no integration through many spatially varying rain cells.

@@ -176,3 +176,6 @@ Lightning and transient currents in the [live beach](../../tests/asset-studio.ht
 - Chat · Two supplied photographs of red rainbows, including a faint secondary arc over a beach. Used to identify the [low Sun control](HISTORY.md#low-sun-rainbows).
 - [WMO, Primary rainbow](https://cloudatlas.wmo.int/en/primary-rainbow.html) · Chat. Selective loss of shorter wavelengths in the light that reaches the drops and the geometry of a low Sun.
 - [NOAA, The Color of Clouds](https://www.noaa.gov/jetstream/clouds/color-of-clouds) · Chat. How the length of the atmospheric path affects the spectrum of direct illumination.
+
+- [Bruneton, reference atmosphere parameters](https://ebruneton.github.io/precomputed_atmospheric_scattering/atmosphere/demo/demo.cc.html) · The molecular extinction coefficient and exponential density scales of 8 km and 1.2 km used in the [incident light model](../../src/asset-studio/droplet-illumination.js).
+- [NASA Deep Blue, aerosol optical depth](https://earth.gsfc.nasa.gov/climate/data/deep-blue/science) and [Atmospheric Chemistry and Physics, aerosol size and the Ångström exponent](https://acp.copernicus.org/articles/23/1641/2023/) · Basis for relating aerosol optical depth to wavelength. The marine exponent of 0.85, volcanic exponent of 1.5, 550 nm reference and uniform 16–24 km elevated layer are modeling assumptions for this experiment.

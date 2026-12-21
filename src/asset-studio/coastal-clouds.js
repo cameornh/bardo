@@ -2,6 +2,7 @@ import {crepuscularFragment} from './crepuscular-rays.js';
 import {waveOpticsGLSL} from './lenticular-cloud.js';
 import {coastalParticleGLSL,coastalPhaseTexture,volcanicScattering} from './coastal-photometeor-optics.js';
 import {photometeorGLSL,phaseTexture} from './photometeors.js';
+import {DropletLight,dropletLightGLSL} from './droplet-illumination.js';
 import {cloudLatitudeGLSL,curvedHeightGLSL,cloudPlaybackFragment} from './cloud-panorama.js';
 import {twilightGLSL,twilightProfile} from './coastal-twilight.js';
 import * as T from 'three';
@@ -213,6 +214,9 @@ export const sunDepthGLSL=` float sunDepth(vec3 p,vec3 lightDir){
 const skyFragment=`varying vec2 coord;
  #ifdef ISLAND_PHOTOMETEORS
  ${photometeorGLSL}
+ #ifdef SPECTRAL_BEAM
+  ${dropletLightGLSL}
+ #endif
  ${coastalParticleGLSL}
  uniform vec4 moonParams;uniform vec3 moonDir;
  uniform float rainOptics;
@@ -624,6 +628,24 @@ ${sunDepthGLSL}
    if(sunMu<-.48&&sunMu>-.892&&solarDirection.y>0.&&(rainOptics>.001||marineAir.y>.01)){
     vec2 rainPath=curvedBand(eye.y,ray.y,0.,cloudLayer.x,0.,min(groundRange,4.));
     float path=max(0.,rainPath.y-rainPath.x);
+   #ifdef SPECTRAL_BEAM
+    vec2 mistPath=curvedBand(eye.y,ray.y,0.,min(marineAir.z,cloudLayer.x),0.,min(groundRange,4.));
+    vec3 mist=eye+ray*(.5*(mistPath.x+mistPath.y));
+    float fogDepth=marineAir.y*exp(-max(0.,mist.y)/max(.012,marineAir.z))*max(0.,mistPath.y-mistPath.x);
+    float rainDepth=.8*rainOptics*path;
+    vec3 bow=vec3(0.);
+    if(rainDepth>0.){
+     vec3 drop=eye+ray*(.5*(rainPath.x+rainPath.y));
+     float lit=cloudSun(drop.xz-drop.y*cloudProjection.xy);
+     bow+=(1.-exp(-rainDepth))*lit*dropletBow(sunMu,0.,drop.y);
+    }
+    if(fogDepth>0.){
+     float lit=cloudSun(mist.xz-mist.y*cloudProjection.xy);
+     bow+=.56*(1.-exp(-fogDepth))*lit*dropletBow(sunMu,1.,mist.y);
+    }
+    horizonLight+=exp(-.24*(fogDepth+rainDepth))*bow;
+   #else
+    // Fixed RGB illuminants in the original optical test.
     if(path>0.){
      vec3 drop=eye+ray*(.5*(rainPath.x+rainPath.y));drop.xz-=cloudDriftKm;
      float sunlight=exp(-sunDepth(drop,solarDirection))*smoothstep(0.,.04,solarDirection.y);
@@ -633,6 +655,7 @@ ${sunDepthGLSL}
        +.56*(1.-exp(-fogDepth))*dropletBow(sunMu,1.);
      horizonLight+=sunColor*sunlight*exp(-.24*(fogDepth+rainDepth))*bow;
     }
+   #endif
    }
   #endif
   gl_FragColor=vec4(horizonLight,trans*air.a);
@@ -662,8 +685,13 @@ export class CoastalCloudVolume {
   this.scene=new T.Scene();this.scene.add(this.mesh);this.camera=new T.Camera();
   this.lastEye=new T.Vector3(Infinity,Infinity,Infinity);
  }
- enablePhotometeors(){
+ enablePhotometeors({spectralBeam=false}={}){
   this.skyMaterial.defines.ISLAND_PHOTOMETEORS=1;
+  if(spectralBeam){
+   this.skyMaterial.defines.SPECTRAL_BEAM=1;
+   this.droplets??=new DropletLight(this.renderer);
+   this.u.incidentBow={value:this.droplets.texture};
+  }
   this.u.phaseOptics={value:phaseTexture()};this.u.rainOptics={value:0};
   this.u.coastalPhase={value:coastalPhaseTexture()};this.u.volcanicScatter={value:0};
   this.skyMaterial.needsUpdate=true;
@@ -711,6 +739,23 @@ export class CoastalCloudVolume {
   u.sheetCoverage.value=c.sheetCoverage?1:0;
   if(Number.isFinite(seaLevel))c.seaLevel=seaLevel;
   this.column=c;
+  let spectrumChanged=false;
+  if(this.droplets){
+   const input={sunY:solarY,haze:c.haze,pressure:atmosphere.pressureHpa,
+    volcanicAod:atmosphere.climate.volcanicAod??0,source:atmosphere.incidentSun};
+   // Refine near grazing incidence, where a small change in elevation
+   // changes the optical depth much more than it does at noon.
+   const elevationBin=Math.round(200*Math.log(.025+Math.max(0,solarY)));
+   const key=input.source>0?[elevationBin,Math.round(input.haze*10000),
+    Math.round(input.pressure),Math.round(input.volcanicAod*10000),Math.round(input.source*1000)].join('/'):'dark';
+   if(this.droplets.key!==key){
+    this.droplets.update(this.renderer,input);
+    this.droplets.key=key;
+    // Spray samples the table directly. Only rain or mist in the
+    // panorama needs an additional volume solve when the beam changes.
+    spectrumChanged=u.rainOptics.value>.001||c.fog>.01;
+   }
+  }
   if(changedSeed || !cycling)this.previousSolarY=solarY;
   if(this.lastSolarY!==solarY && cycling && !changedSeed)this.previousSolarY=this.lastSolarY;
   this.lastSolarY=solarY;
@@ -741,7 +786,7 @@ export class CoastalCloudVolume {
   const flying=eye.y-c.seaLevel>=1000*c.base-20;
   const waveAmount=u.waveSaturation?.value??0;
   const waveChanged=waveAmount!==(this.lastWaveAmount??0);
-  const relight=waveChanged||resized||updateShadow||key!==this.key||flying&&Math.abs(eye.y-this.lastEye.y)>1;
+  const relight=spectrumChanged||waveChanged||resized||updateShadow||key!==this.key||flying&&Math.abs(eye.y-this.lastEye.y)>1;
   if(!live&&!relight){
    const height=Math.max(.12,c.base+.35*c.depth-eye.y*.001);
    u.marineSkyShift.value.set(((eye.x-this.lastEye.x)*.001+this.bakedDrift.x-drift.x)/height,
@@ -822,6 +867,7 @@ export class CoastalCloudVolume {
   try{r.setRenderTarget(this.sky);r.render(this.scene,this.camera);}finally{r.setRenderTarget(previous);}
  }
  dispose(){
+  this.droplets?.dispose();
   this.shaftImage?.dispose();this.shaftMaterial?.dispose();
   this.playback?.dispose();for(const frame of this.frames??[])frame.dispose();
   this.mesh.geometry.dispose();this.shadowMaterial.dispose();this.skyMaterial.dispose();

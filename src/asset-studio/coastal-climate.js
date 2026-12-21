@@ -84,6 +84,7 @@ export function solarDeclination(day){
   - 0.006758 * Math.cos(2 * gamma) + 0.000907 * Math.sin(2 * gamma)
   - 0.002697 * Math.cos(3 * gamma) + 0.00148 * Math.sin(3 * gamma);
 }
+const incidentSolarWm2=day=>1361*(1+0.033*Math.cos(TAU*day/365));
 export function solarGeometry(climate = DEFAULT_COASTAL_CLIMATE, weather = null) {
  const c = normalizeClimate(climate);
  const lat = c.latitude * DEG;
@@ -109,8 +110,7 @@ export function solarGeometry(climate = DEFAULT_COASTAL_CLIMATE, weather = null)
  let diffuseWm2 = 0, clearNormalWm2 = 0, cloudDiffuseWm2 = 0;
  if (elDeg > 0.2) {
   airMass = 1 / (sinEl + 0.50572 * Math.pow(Math.max(0.1, elDeg + 6.07995), -1.6364));
-  const ecc = 1 + 0.033 * Math.cos(TAU * c.dayOfYear / 365);
-  const i0 = 1361 * ecc;
+  const i0 = incidentSolarWm2(c.dayOfYear);
   // Marine subtropical clear-sky broadband attenuation (Linke turbidity ~3.2)
   const clearBeam = i0 * Math.exp(-0.105 * 3.2 * Math.pow(airMass, 0.85));
   clearNormalWm2 = clearBeam;
@@ -389,6 +389,9 @@ export function climateAtmosphere(climate = DEFAULT_COASTAL_CLIMATE, sandMateria
  const stormAttn = (1 - 0.84 * stormDark * (1 - 0.65 * eyeClarity)) * (1 - 0.58 * fog) * (1 - 0.30 * rain);
  // Direct sun radiance warms gently at low solar elevations via Rayleigh scattering.
  const sunIntensity = solar.clearNormalWm2 / 900 * stormAttn;
+ // Scattering materials that integrate their own optical path must start
+ // before broadband clear-air attenuation and display tint.
+ const incidentSun=solar.clearNormalWm2>0?incidentSolarWm2(c.dayOfYear)/900*stormAttn:0;
  const sunTint = rgbMix([1.0, 0.30, 0.08], [1.04, 0.99, 0.94], clamp((el - 2) / 28, 0, 1));
  const sunColor = sunTint.map(v => v * sunIntensity);
  const keyLight = surfaceIlluminant(solar,sunColor,lunar,weather);
@@ -438,6 +441,7 @@ export function climateAtmosphere(climate = DEFAULT_COASTAL_CLIMATE, sandMateria
   season: seasonalRegime(c.dayOfYear, c.airTemperature),
   tide: gulfTideState(c, ecoHours, null, pressureHpa),
   sunDirection: sunDir,
+  incidentSun,pressureHpa,
   sunColor,
   skyZenith,
   skyHorizon,

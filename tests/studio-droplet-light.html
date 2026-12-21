@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Shell Island · Incident light at the droplets</title>
+<style>
+body{margin:1rem;max-width:1320px;background:#182027;color:#edf2f4;font:14px system-ui}
+section{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}canvas{width:100%;display:block}
+table{border-collapse:collapse;text-align:left;font:14px monospace}
+th,td{border-bottom:1px solid #48545d;padding:.35em .8em .35em 0}
+</style>
+<p>Shell Island sky · 9 mm/h rain · 1.65 m above sea level · same exposure</p>
+<p><label><input type="checkbox" id="isolate" disabled> Isolate rain scattering</label> <span id="gain"></span></p>
+<section>
+<div>Sun at 16.76°<canvas width="780" height="400"></canvas></div>
+<div><label>Compare <select id="condition"></select></label><canvas width="780" height="400"></canvas></div>
+</section>
+<p>Peak linear RGB by channel, before tone mapping. Each row subtracts the same sky without rain scattering.</p>
+<table><thead><tr><th>Sun</th><th>Volcanic AOD</th><th>Primary RGB</th><th>Secondary RGB</th><th>Green-dominant primary samples</th></tr></thead><tbody></tbody></table>
+<p id="result" role="status">Checking sky shader…</p>
+<script type="module" src="./studio-droplet-light.js"></script></html>
