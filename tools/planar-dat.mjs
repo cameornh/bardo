@@ -1,5 +1,5 @@
 // Run with Node from the project root. Keep timing out of pass/fail checks.
-import {foldTrial,cordTrial} from '../src/experiments/dat-trials.js';
+import {foldTrial,cordTrial,freeStrike} from '../src/experiments/dat-trials.js';
 import {sweptProject} from '../src/experiments/swept-projection.js';
 
 function time(trial){
@@ -37,3 +37,4 @@ for(const kind of ['withdraw','wrap','crossing'])for(const passes of [0,1,3,5]){
  if(passes===5)for(const friction of kind==='withdraw'?[0,.45]:[.45])
   console.log(JSON.stringify({kind,passes,friction,method:'swept',...cordTrial(kind,{passes,friction,sweeps:8,projector:sweptProject})}));
 }
+for(const spin of [0,20,-20])console.log(JSON.stringify({kind:'free',spin,...freeStrike(sweptProject,{spin})}));

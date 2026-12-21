@@ -2,6 +2,7 @@ import {MAX_CONTACTS} from './bed-pores.js';
 import {establishCrescents} from '../sketch-fauna/shingle.js';
 import {gels} from './gels.js';
 import {RockView} from './rock-view.js';
+import {restingWater} from './resting-water.js';
 import {PoolView,coupleMaterial,coupleLight} from './pool-view.js';
 import {ShoreCoupling,refreshStormRoots} from './coupling.js';
 import {SwashHistory} from './swash-history.js';
@@ -41,6 +42,7 @@ export class IslandShore{
   this.attached=new WeakSet();
   select.prepend(new Option('Swash detail','swash'),new Option('Driftwood','timber'),
    new Option('Wrack mat','wrack-mat'),new Option('Coquina shelf','coquina'),
+   new Option('High coquina ledges','coquina-high'),new Option('Low coquina pavement','coquina-flat'),
    ...Object.entries(gels).map(([id,g])=>new Option(g.label,id)));
   const label=document.createElement('label'),toggle=document.createElement('input');
   toggle.type='checkbox';toggle.checked=true;
@@ -105,7 +107,8 @@ export class IslandShore{
   this.locate(garden.land,sea.seaLevel);
   this.bands.update(oceanView.bands);
   this.rocks.update(sea.stones?.motion?.rocks);
-  this.local.update(sea.pools,this.view.camera.position);
+  sea.restingWater=restingWater(garden.land);
+  this.local.update(sea.pools,this.view.camera.position,sea.restingWater);
   this.uniforms.poreCount.value=activePhysics?.shore?.bedPores?.pack(this.uniforms.poreDraw.value)??0;
   const sun=garden.sunCaustics;
   if(sun.grid&&!this.attached.has(sun.grid.material)){

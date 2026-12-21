@@ -182,6 +182,7 @@ export function chipShelf(shore,shelf,lobe,energy,normal,local,book){
   cut={rock:true,flake,index:i,id};
  }
  const [part]=replayFracture(tile,cut),mass=part.mass;
+ shore.seat?.(key,tile,g,true);
  if(cut.remainder)stones.motion.rocks.refit(lobe,e);
  else shelf.lobes.splice(shelf.lobes.indexOf(lobe),1);
  cut.formation=g.formation;

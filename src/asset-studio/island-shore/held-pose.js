@@ -28,7 +28,7 @@ function latch(item,point){
  }
  item.local=point.clone().sub(pivot).applyQuaternion(item.rest.clone().invert());
  // Wrack already solves the hanging sections as a flexible strand.
- if(!st.g.wrackSector&&!st.g.cord)item.swing=propSwing(item,point);
+ if(!st.g.wrackSector&&!st.g.frond&&!st.g.cord)item.swing=propSwing(item,point);
  if(st.wood){
   const e=st.tile.ellipsoids[st.g.indices[0]];
   if(Math.hypot(e.ax,e.az)>.001)grip.tiltAxis??=new Vector3(-e.az,0,e.ax).normalize();
@@ -41,7 +41,7 @@ export function attachPoint(item,grip,point,radius){
  item.driveTime=0;item.pointImpulse=null;
  (st.handles??=new Set()).add(item);
  latch(item,point);
- if(st.g.wrackSector&&st.g.indices.length)pinch(st,item,point,radius);
+ if((st.g.wrackSector||st.g.frond)&&st.g.indices.length)pinch(st,item,point,radius);
  if(st.handles.size===2&&!st.g.cord){
   const [a,b]=st.handles;
   if(a.swing?.offset.lengthSq())latch(a,actual(a));

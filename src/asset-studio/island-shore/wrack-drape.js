@@ -8,6 +8,8 @@ function makeDrape(st){
  const nodes=[],links=[],pieces=[];
  const addLink=(a,b,k,bend=false)=>links.push({a,b,k,bend,length:a.p.distanceTo(b.p)});
  const wash=st.swashHeld;
+ const blades=st.g.frond||st.g.detachedAlgae;
+ let joint;
  for(const i of st.g.indices){
   const e=st.tile.ellipsoids[i],u=new Vector3(e.ax,e.ay,e.az);
   const center=new Vector3(e.cx+(wash?.dx??0),e.cy+(wash?.dy??0),e.cz+(wash?.dz??0));
@@ -15,9 +17,13 @@ function makeDrape(st){
   const part=[];
   let best=Infinity,join;
   for(let j=0;j<=4;j++){
-   const p=center.clone().addScaledVector(u,j*.5-1);
+   // A stroke extends past the two material points for a continuous
+   // silhouette. Adjacent strokes on a blade share their material node.
+   if(!j&&blades&&joint&&!e.rootStroke){part.push(joint);continue;}
+   const p=center.clone().addScaledVector(u,(j*.5-1)/(blades?1.18:1));
    const n={p,e,area,index:i,t:j*.5-1,last:p.clone(),r:Math.max(.004,Math.hypot(e.nx,e.ny,e.nz))};
-   for(const other of nodes){
+   if(!blades||e.rootStroke&&j===0)for(const other of nodes){
+    if(blades&&(!other.e.rootStroke||other.t!==-1))continue;
     const d=p.distanceToSquared(other.p);
     if(d<best){best=d;join=[n,other];}
    }
@@ -26,7 +32,8 @@ function makeDrape(st){
    part.push(n);
   }
   if(join)addLink(...join,.78);
-  nodes.push(...part);
+  if(joint&&part[0]===joint)nodes.push(...part.slice(1));else nodes.push(...part);
+  joint=part[4];
   pieces.push({e,part,u:u.normalize(),b:new Vector3(e.bx,e.by,e.bz),n:new Vector3(e.nx,e.ny,e.nz)});
  }
  return {nodes,links,pieces};
@@ -34,6 +41,14 @@ function makeDrape(st){
 
 export function pinch(st,item,point,radius){
  const drape=st.drape??=makeDrape(st);
+ if(st.g.frond&&!st.torn&&!st.holdfast){
+  const position=new Vector3(st.g.x,st.g.baseH,st.g.z);
+  const pins=[];
+  for(const {part,e} of drape.pieces)if(e.rootStroke){
+   const n=part[0];pins.push({n,offset:n.p.clone().sub(position)});
+  }
+  st.holdfast={pins,grip:{carrier:{position}}};
+ }
  let best=Infinity,nearest;
  item.pins=[];
  for(const n of drape.nodes){
@@ -59,6 +74,7 @@ export function tether(leader,other){
 }
 export function drapeWrack(st,sim,dt,handles=st.handles){
  const {nodes,links,pieces}=st.drape;
+ if(st.holdfast)handles=[...handles,st.holdfast];
  const scale=st.g.mass/(nodes.length*dt*dt);
  for(const n of nodes)n.fixed=false;
  // Loose blades buckle under compression. Use a tension-only XPBD
@@ -77,7 +93,8 @@ export function drapeWrack(st,sim,dt,handles=st.handles){
    (pin.correction??=new Vector3()).setScalar(0);
   }
  }
- const drag=Math.exp(-dt*3.8);
+ const drag=Math.exp(-dt*3.8)*dt/(st.drape.dt||dt);
+ st.drape.dt=dt;
  for(const n of nodes){
   v.subVectors(n.p,n.last).multiplyScalar(drag);
   n.last.copy(n.p);n.p.add(v).addScaledVector(sim.world.gravity,dt*dt);
@@ -86,6 +103,10 @@ export function drapeWrack(st,sim,dt,handles=st.handles){
    n.load.setScalar(0);
   }
   n.floor=sim.matter.groundHeight(sim,n.p.x,n.p.z)+n.r;
+  if(st.g.detachedAlgae||st.g.frond){
+   const top=sim.shore?.pools?.get(n.p.x,n.p.z)?.rock;
+   if(top!=null&&top<=n.last.y+n.r)n.floor=Math.max(n.floor,top+n.r);
+  }
   const level=sim.pondSea?.height(n.p.x,n.p.z);
   if(level>n.p.y){
    const flow=sim.pondSea.flow(n.p.x,n.p.z);
@@ -130,6 +151,14 @@ export function drapeWrack(st,sim,dt,handles=st.handles){
   const f=v.setScalar(0);
   for(const pin of h.pins)f.addScaledVector(pin.correction,scale);
   reaction(h,h.grip.carrier.position,f);
+  if(h===st.holdfast){
+   // Peeling starts at the most loaded edge of the common disc.
+   // Averaging over the mat would hide opposing shear from two hands.
+   const stress=modulus*.052;
+   if(h.pins.some(p=>p.correction.length()*scale>p.n.area*stress)){
+    st.torn=true;st.holdfast=null;
+   }
+  }
  }
  const wash=st.swashHeld;
  for(const {e,part,u,b,n} of pieces){
@@ -137,7 +166,9 @@ export function drapeWrack(st,sim,dt,handles=st.handles){
   axis.subVectors(c,a).multiplyScalar(.5);
   if(axis.lengthSq()<1e-10)continue;
   q.setFromUnitVectors(u,v.copy(axis).normalize());
-  v.addVectors(a,c).multiplyScalar(.5).lerp(part[2].p,.38);
+  v.addVectors(a,c).multiplyScalar(.5);
+  if(st.g.detachedAlgae||st.g.frond)axis.multiplyScalar(1.18);
+  else v.lerp(part[2].p,.38);
   e.cx=v.x-(wash?.dx??0);e.cy=v.y-(wash?.dy??0);e.cz=v.z-(wash?.dz??0);
   e.ax=axis.x;e.ay=axis.y;e.az=axis.z;
   v.copy(b).applyQuaternion(q);e.bx=v.x;e.by=v.y;e.bz=v.z;

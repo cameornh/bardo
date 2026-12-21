@@ -95,8 +95,13 @@ export class SwashHistory{
  }
  select(sea,tick,camera,pixels){
   // All components of the wet set contribute, never just the last cursor.
-  if(sea.pools?.cells.size)for(const c of sea.pools.cells.values())
+  if(sea.pools?.cells.size)for(const c of sea.pools.cells.values()){
+   // Natural shelves already carry water, motion and impact foam in
+   // their own columns. Request ambient film normally and reserve the
+   // persistent fine stencil for an actual edit or transported tracer.
+   if(c.shelf&&!c.wall&&!c.carried&&!c.du&&!c.dw)continue;
    if(c.d>.0002||c.foam>.003||c.finite||c.carried>0)this.cover(c.x,c.z,1.2,tick,true);
+  }
   for(const r of sea.ripples??[]){
    const age=sea.time-r.t;
    if(!r.scoop&&Math.abs(r.a)*Math.exp(-1.3*age)<.002)continue;

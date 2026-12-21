@@ -207,6 +207,8 @@ export function attachStoneFinish(mat,uniforms){
       float stain=smoothstep(.25,.62,cover+.41*warp.x+.19*(grit.a-.5))*(1.-fresh);
       vec3 moss=mix(vec3(.072,.042,.016),vec3(.123,.212,.018),
         smoothstep(.15,.91,cover+.61*lift+.26*warp.x));
+      float redTurf=smoothstep(.34,.65,.53+.32*sin(beach.x*3.45-beach.z*1.2)+.23*sin(beach.z*6.3)-.55*beach.y);
+      moss=mix(moss,vec3(.101,.027,.042),.84*redTurf);
       moss*=.32+.88*hashGrain.g+.72*grit.a-.49*pits;
       painted=mix(painted,mix(chalk,moss,.91*stain),shoreAmount);
       normal=normalize(normal+vec3(.0,.74*(stratum-line),.0)*shoreAmount*(1.-abs(normal.y)));

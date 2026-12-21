@@ -1,5 +1,5 @@
 // CPU reference for small, fully enumerated contact problems. SI units.
-import {Vector3,Triangle} from 'three';
+import {Vector3,Triangle,Matrix3} from 'three';
 import {Deformable} from '../deformable.js';
 import {FabricContacts} from '../fabric-contact.js';
 import {RodWorld} from '../xpbd-rod.js';
@@ -159,4 +159,45 @@ export function cordTrial(kind,{passes=0,friction=.45,iterations=5,sweeps=0,proj
   }
  }
  return {limits,overlaps,unresolved,pinError,minGap:min,angle,maxStrain,travel:cord.p[0].z+.22,height:cord.p[0].y,contacts:world.contacts};
+}
+
+// A free cylindrical body meets a crossing strand. There are no pins or
+// outside forces. Inertia is in the start-of-tick world frame.
+export function freeStrike(projector,{mass=.08,offset=.064,speed=40,spin=0,dt=1/240}={}){
+ const ps=Array.from({length:4},node),branch=ps.slice(0,2);
+ const L=.14,R=.04,clearance=R+.004;
+ ps[0].at.x=-L;ps[1].at.x=L;
+ ps[2].at.set(offset,.08,-.08);ps[3].at.set(offset,.08,.08);
+ const transverse=mass*(L*L/3+R*R/4);
+ const drive={mass,inertia:new Matrix3().set(mass*R*R/2,0,0,0,transverse,0,0,0,transverse),
+  nodes:branch,pivot:vec(),travel:vec(),axis:vec(0,0,1),angle:spin*dt};
+ for(let i=0;i<4;i++){
+  const p=ps[i];p.w=i<2?0:50;
+  p.goal.copy(p.at);
+  if(i<2)p.goal.applyAxisAngle(drive.axis,drive.angle);
+  else p.goal.y-=dt*speed;
+ }
+ const from=ps.map(p=>p.at.clone());
+ const {hits,unresolved,motion}=projector(ps,[[branch,ps.slice(2)]],5,{drive,clearance});
+ const impulse=motion.linear.divideScalar(dt),angular=motion.angular.divideScalar(dt);
+ const P=impulse.clone(),J=angular.clone(),v=vec(),q=from.map(()=>vec());
+ const axis=motion.rotation.clone().normalize(),angle=motion.rotation.length();
+ const omega=motion.rotation.clone().divideScalar(dt);
+ let energy=.5*(mass*motion.travel.lengthSq()/(dt*dt)+omega.dot(v.copy(omega).applyMatrix3(drive.inertia)));
+ for(let i=2;i<4;i++){
+  const p=ps[i];
+  energy+=.5*p.at.distanceToSquared(from[i])/(p.w*dt*dt);
+  v.subVectors(p.at,p.goal).divideScalar(p.w*dt);
+  P.add(v);J.add(vec().crossVectors(from[i],v));
+ }
+ let minGap=Infinity;
+ for(let j=0;j<=512;j++){
+  const t=j/512;
+  for(let i=0;i<2;i++)q[i].copy(from[i]).applyAxisAngle(axis,t*angle).addScaledVector(motion.travel,t);
+  for(let i=2;i<4;i++)q[i].lerpVectors(from[i],ps[i].at,t);
+  minGap=Math.min(minGap,edgeDistance(...q,v)-clearance);
+ }
+ return {hits,unresolved,minGap,momentumError:P.length(),angularError:J.length(),
+  recoil:motion.travel.y/dt,omega:omega.z,impulse:impulse.y,angularImpulse:angular.z,
+  energyBefore:.5*transverse*spin*spin+.02*speed*speed,energy};
 }

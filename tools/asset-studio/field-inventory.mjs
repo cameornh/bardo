@@ -91,7 +91,7 @@ group('Beach','Plants & algae','Seagrass & seabed',[
  ['shoal-grass','Shoal grass','Halodule wrightii','Narrow leaves with notched tips. The canopy thins after sustained shading and regrows as light returns.'],
  ['manatee-grass','Manatee grass','Syringodium filiforme','Cylindrical leaves. Shares the meadow’s response to prolonged shade and clearing.'],
  ['benthic-algae','Benthic macroalgae','','Upright segments rooted in sediment.'],
- ['algal-crust','Encrusting algae','','A thin green and brown film spreads across wet limestone. Short curtains of filamentous algae hang from sheltered coquina ledges. Fresh fractures expose bare rock.'],
+ ['algal-crust','Encrusting algae','','Olive and wine-red tufts trail from wet coquina ledges. The blades bend in the surf. Pulling hard enough peels their holdfast away, leaving a loose clump that washes up as wrack.'],
  ['epiphytes','Blade algae','','Films on seagrass blades intercept light. Nutrient enrichment can thicken them, while shrimp and pinfish graze them down.']
 ]);
 group('Beach','Animals','Water column',[

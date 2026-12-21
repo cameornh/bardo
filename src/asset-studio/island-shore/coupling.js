@@ -11,7 +11,10 @@ import {advanceEdges} from './edge-contact.js';
 import {RollingStones} from './stones.js';
 import {TimberSwash} from './timber-swash.js';
 import {StrandBed} from './strand-bed.js';
-import {perchSurface,coastalPropsForTile} from '../coastal-props.js';
+import {restingWater} from './resting-water.js';
+import {perchSurface,coastalPropsForTile,shelfRandom} from '../coastal-props.js';
+import {SHELF_REACH} from './shell-bed.js';
+import {seatShelf} from './shelf-flow.js';
 import {REED_TILE} from '../wetland.js';
 import {updateMounds} from './support.js';
 
@@ -61,16 +64,30 @@ export class ShoreCoupling{
   }
   this.tiles=new Set();this.land=land;
   this.trackShore(x,z,12);
+  this.pools.basins=restingWater(land);
+ }
+ seat(id,tile,g,refit=false){
+  if(!g.formation||!this.strandBed||!refit&&this.pools.shelves?.has(id))return;
+  seatShelf(this.pools,id,tile,g,(g.datum??0)+(this.land.barrierRunup??0));
  }
  trackShore(x,z,r){
-  for(let j=Math.floor((z-r)/REED_TILE);j<=Math.floor((z+r)/REED_TILE);j++)
-   for(let i=Math.floor((x-r)/REED_TILE);i<=Math.floor((x+r)/REED_TILE);i++){
+  // Hand and water interactions also run in scenes with no strand tiles.
+  if(!this.tiles||!this.land)return;
+  const reach=r+SHELF_REACH;
+  for(let j=Math.floor((z-reach)/REED_TILE);j<=Math.floor((z+reach)/REED_TILE);j++)
+   for(let i=Math.floor((x-reach)/REED_TILE);i<=Math.floor((x+reach)/REED_TILE);i++){
+    if(Math.max(Math.abs(x-(i+.5)*REED_TILE),Math.abs(z-(j+.5)*REED_TILE))>r+REED_TILE*.5&&
+       !shelfRandom(this.land,i,j))continue;
     const id=key(i,j);if(this.tiles.has(id))continue;
     this.tiles.add(id);
     const tile=coastalPropsForTile(this.land,i,j,this.props?.crownsForTile,this.props?.view?.spectralOptics,true,this.props?.view?.sketchWildlife);
     for(const g of tile.groups){
      if(!g.indices.length)continue;
-     if(g.outcrop)this.stones.motion.rocks?.shelf(i+','+j,tile,g);
+     if(g.outcrop){
+      const name=i+','+j;
+      this.stones.motion.rocks?.shelf(name,tile,g);
+      this.seat(name,tile,g);
+     }
      else if(g.timber||g.cord||g.shaft)this.timber?.track(i+','+j,g);
      else if(g.grain&&!g.wrackSector){
       const body=this.stones.track(g,i+','+j);
@@ -134,6 +151,7 @@ export class ShoreCoupling{
    this.props.signature=undefined;
   const st=sim.sandTerrain,version=st.version+','+st.base.version+','+(st.shoreBed?.version??0)+','+(st.base.landscape?.barrierRevision??0);
   st.base.aeolian?.shelter(sim.stand);
+  this.pools.basins=restingWater(this.land);
   this.pools.advance(this.timer,version!==this.version);
   this.advanceFilm?.();
   this.bedPores.advance(this.timer);

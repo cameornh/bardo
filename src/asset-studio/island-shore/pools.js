@@ -11,6 +11,7 @@ const faces=[[1,0],[-1,0],[0,1],[0,-1]];
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi));
 const sphere=4*Math.PI/3;
 const steps=[1,-1,stride,-stride];
+const adjacent=Symbol('permanent hydraulic neighbours');
 
 // GPU, CPU and worker all evaluate native * (1 - blend) + bias.
 // Retained puddles and the finite region beside a structure have an
@@ -35,7 +36,8 @@ export function project(c){
 
 function cell(x,z,k,bed,datum,weight,d){
  return {x,z,k,bed,original:bed,d,datum,weight,head:bed+d,surface:datum,offset:0,bias:0,blend:0,stain:0,
-  wet:d?1:0,foam:0,flow:0,age:0,carried:0,delta:0,mx:0,mz:0,vx:0,vz:0,diff:0,tracerDelta:0};
+  wet:d?1:0,foam:0,flow:0,age:0,carried:0,delta:0,mx:0,mz:0,vx:0,vz:0,diff:0,tracerDelta:0,
+  du:0,dw:0,qx:0,qz:0,incoming:0,finite:0,wall:0,lee:false,shelf:0,rock:-Infinity,[adjacent]:null};
 }
 function column(c,open){
  return c?open*(1-c.blend)+c.bias:open;
@@ -64,7 +66,13 @@ export class Pools{
  }
  get(x,z){return this.cells.get(key(Math.round(x/CELL),Math.round(z/CELL)));}
  saturation(x,z){return this.pores.get(key(Math.round(x/CELL),Math.round(z/CELL)))?.stain??0;}
- surface(x,z,open){return this.cells.size?samplePool(this.cells,x,z,open):open;}
+ surface(x,z,open){
+  if(this.basins&&!this.get(x,z)){
+   const pan=this.basins.surface(x,z,open);
+   if(pan>open)return pan;
+  }
+  return this.cells.size?samplePool(this.cells,x,z,open):open;
+ }
  // A point in a trapped layer has its own waterline, even if another
  // layer or the outdoor surface occupies the very same horizontal cell.
  surfaceAt(point){
@@ -98,12 +106,42 @@ export class Pools{
   }
   if(this.sites&&sites.size===this.sites.size&&[...sites.keys()].every(k=>this.sites.has(k)))return;
   this.sites=sites;
-  for(const c of this.cells.values())if(c.finite){c.finite=0;c.lee=false;c.age=0;c.qx=c.qz=0;}
+  for(const c of this.cells.values())if(c.finite){c.wall=0;c.finite=c.shelf??0;c.lee=false;c.age=0;c.qx=c.qz=0;}
   for(const [u,v] of sites.values()){
    const x=u*CELL+.70*ix,z=v*CELL+.70*iz;
    this.activate(x,z,1.04,{ix,iz,u,v});
   }
   this.boundary.clear();
+ }
+ // Replace solid elevation without changing the amount of water in an
+ // already active column. Removing a lip therefore drains the pool by
+ // discharge, never by reinitialising it to the new ocean level.
+ seat(patch,highWater){
+  this.nodes.clear();
+  for(const {x,z,k,bed,h,sill,weight=1} of patch.values()){
+   let c=this.cells.get(k);
+   if(!c){
+    const ocean=this.level(x,z);
+    const d=Math.max(0,ocean-bed,Math.min(sill??bed,highWater)-bed);
+    this.initial+=d*AREA;
+    c=cell(x,z,k,bed,ocean,weight,d);
+    this.cells.set(k,c);
+   }
+   c.rock=h;c.bed=bed;c.original=bed;c.shelf=weight;c.weight=Math.max(c.weight,weight);
+   c.finite=Math.max(c.wall??0,weight);c.head=bed+c.d;
+   this.boundary.delete(k);project(c);
+  }
+  // Permanent sites are dense. Cache neighbours only when both ends
+  // are permanent. A null slot must still see newly activated water.
+  for(const {k} of patch.values()){
+   const c=this.cells.get(k);
+   c[adjacent]=steps.map(s=>{const b=this.cells.get(k+s);return b?.shelf?b:null;});
+   for(let j=0;j<4;j++){
+    const b=c[adjacent][j];
+    if(b?.[adjacent])b[adjacent][j^1]=c.shelf?c:null;
+   }
+  }
+  this.revision++;
  }
  activate(x,z,radius=0,barrier=false){
   let wet=false;
@@ -119,7 +157,7 @@ export class Pools{
    // Water can still arrive around either end via transverse faces.
    const lee=barrier&&((i-barrier.u)*barrier.ix+(j-barrier.v)*barrier.iz>0)&&
     Math.abs((i-barrier.u)*barrier.iz-(j-barrier.v)*barrier.ix)<2.4;
-   if(current&&barrier){current.finite=Math.max(current.finite??0,weight);current.lee||=lee;}
+   if(current&&barrier){current.wall=Math.max(current.wall??0,weight);current.finite=Math.max(current.finite??0,weight);current.lee||=lee;}
    if(current){wet||=current.d>0;current.age=0;current.weight=Math.max(current.weight,weight);project(current);continue;}
    const x=i*CELL,z=j*CELL,bed=this.ground(x,z),ocean=this.sea.openHeight(x,z,false);
    const d=Math.max(0,ocean-bed);
@@ -127,7 +165,7 @@ export class Pools{
    this.initial+=d*AREA;
    this.boundary.delete(k);
    const c=cell(x,z,k,bed,ocean,weight,d);
-   if(barrier){c.finite=weight;c.lee=lee;}
+   if(barrier){c.wall=c.finite=weight;c.lee=lee;}
    this.cells.set(k,c);
   }
   this.focus={x,z};
@@ -296,11 +334,24 @@ export class Pools{
   const {cells}=this;if(!cells.size)return;
   this.nodes.clear();
   if(changed)this.boundary.clear();
+  // A vertical step separates the two free surfaces. Keep falling
+  // discharge in transit for its ballistic flight, including any tracer.
+  const falls=this.falls??=[];
+  let live=0;
+  for(const f of falls){
+   f.t+=dt;
+   if(f.t<f.flight){falls[live++]=f;continue;}
+   const c=f.into;
+   c.d+=f.depth;c.carried+=f.tracer;c.incoming--;
+   c.foam=Math.min(1,c.foam+f.depth*Math.sqrt(2*9.81*f.drop)*6);
+   this.transit-=f.depth*AREA;
+  }
+  falls.length=live;
   const runoff=new Map(),decay=Math.exp(-1.7*dt);
   let exchanged=0,lost=0;
   for(const c of cells.values()){
    c.age+=dt;c.delta=0;c.flow=0;c.mx=c.mz=c.tracerDelta=0;
-   if(changed)c.bed=this.ground(c.x,c.z);
+   if(changed)c.bed=Math.max(c.rock??-Infinity,this.ground(c.x,c.z));
    const level=this.level(c.x,c.z);
    // Supply the passing wave once. A falling tide can remove only its
    // own drawdown above the old lip, leaving water in excavated hollows.
@@ -313,10 +364,11 @@ export class Pools{
   }
   for(const c of cells.values()){
    for(let f=0;f<4;f++){
-    const k=c.k+steps[f],b=cells.get(k);
+    const k=c.k+steps[f],b=c[adjacent]?.[f]??cells.get(k);
+    if(b&&(k<c.k||!c.d&&!b.d&&!c.qx&&!c.qz))continue;
     const finite=!!(c.finite||b?.finite);
     const kick=c.du||c.dw||b?.du||b?.dw;
-    if(b&&k<c.k||!finite&&!c.diff&&!b?.diff&&!kick)continue;
+    if(!finite&&!c.diff&&!b?.diff&&!kick)continue;
     const [dx,dz]=faces[f],x=c.x+dx*CELL,z=c.z+dz*CELL;
     let bed,level,depth,head;
     if(b){bed=b.bed;level=b.datum;depth=b.d;head=b.head;}
@@ -355,6 +407,17 @@ export class Pools{
      next.d+=flux;next.carried+=tracer;project(next);
      runoff.set(k,next);
     }
+    const into=flux>0?b:c;
+    if(b&&finite&&donor.bed-into.head>CELL*.55&&Math.abs(flux)>.000025){
+     const drop=donor.bed-into.head,depth=Math.abs(flux);
+     const flight=Math.sqrt(2*drop/9.81);
+     falls.push({from:donor,into,top:donor.bed,drop,depth,tracer:Math.abs(tracer),flight,t:0,dt});
+     this.transit+=depth*AREA;
+     into.incoming=(into.incoming??0)+1;
+     donor.delta-=depth;donor.tracerDelta-=Math.abs(tracer);
+     donor.flow+=depth;donor.mx+=dx*flux;donor.mz+=dz*flux;
+     continue;
+    }
     c.tracerDelta-=tracer;
     c.delta-=flux;c.flow+=Math.abs(flux);c.mx+=dx*flux;c.mz+=dz*flux;
     if(b){
@@ -378,7 +441,7 @@ export class Pools{
     c.d+=replenish;exchanged+=replenish;
     c.carried=(c.carried+c.tracerDelta)*(1-mixing);c.tracerDelta=0;
    }
-   const loss=trapped?Math.min(c.d,dt*(.00018+.0008*(1-c.wet))):0;
+   const loss=trapped&&c.rock!==c.bed?Math.min(c.d,dt*(.00018+.0008*(1-c.wet))):0;
    c.carried=c.d?clamp((c.carried??0)+c.tracerDelta,0,c.d)*(1-loss/c.d):0;
    if(c.carried>.00012)c.weight=1;
    c.d-=loss;lost+=loss;
@@ -394,7 +457,7 @@ export class Pools{
    // Hand back quiet ocean and dry cells. Do not evict perched water
    // or a hole waiting for the next wave just because the camera moved.
    const retained=trapped&&(c.d>0||c.bed<c.original-.002);
-   if(!c.finite&&!retained&&c.age>1.6&&c.foam<.025&&Math.abs(c.offset)<.00065){
+   if(!c.finite&&!c.incoming&&!retained&&c.age>1.6&&c.foam<.025&&Math.abs(c.offset)<.00065){
     exchanged-=c.d;cells.delete(k);
    }
   }

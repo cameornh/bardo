@@ -18,14 +18,16 @@ export class PoolView{
   if(this.linear)this.tex.magFilter=this.tex.minFilter=LinearFilter;
   this.tex.needsUpdate=true;
  }
- update(pools,eye){
-  if(!pools?.cells.size&&!pools?.pores?.size){this.active.value=false;this.pools=null;return;}
+ update(pools,eye,basins){
+  if(!basins&&!pools?.cells.size&&!pools?.pores?.size){this.active.value=false;this.pools=null;return;}
   const i=Math.round(eye.x/CELL),j=Math.round(eye.z/CELL);
-  if(this.pools===pools&&this.revision===pools.revision&&i===this.i&&j===this.j)return;
-  this.i=i;this.j=j;this.pools=pools;this.revision=pools.revision;
+  if(this.basins===basins&&this.pools===pools&&this.revision===pools?.revision&&i===this.i&&j===this.j)return;
+  this.i=i;this.j=j;this.basins=basins;this.pools=pools;this.revision=pools?.revision;
+  const idle=basins?.visible(eye.x,eye.z,N*CELL*.5);
   let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
   const visible=this.visible??=[];visible.length=0;
-  for(const field of [pools.cells,pools.pores])if(field)for(const c of field.values()){
+  for(const field of [idle,pools?.cells,pools?.pores])if(field)for(const c of field.values()){
+   if(field===idle&&pools?.cells.has(c.k))continue;
    if(!c.bias&&!c.blend&&!c.stain&&c.foam<.001)continue;
    const x=c.x/CELL,z=c.z/CELL;
    if(Math.max(Math.abs(x-i),Math.abs(z-j))>=N/2-2)continue;
@@ -45,7 +47,7 @@ export class PoolView{
    data[k+1]=Math.max(data[k+1],c.stain*edge);
    if(c.bias===undefined)continue;
    data[k]=c.bias*edge;
-   data[k+2]=c.foam*c.weight*edge;data[k+3]=c.blend*edge;
+   data[k+2]=c.foam*c.weight*edge;data[k+3]=(idle?.get(c.k)===c?-1:c.blend)*edge;
   }
   this.tex.needsUpdate=true;
  }
@@ -70,7 +72,9 @@ export function coupleHeight(source){
  if(!source.includes('float surfaceHeight(vec2 p,float spacing)'))return source;
  return poolField+source.replace('y+=baseLevel;',`y+=baseLevel;
   vec4 pool=poolAt(p);
-  y=y*(1.-pool.a)+pool.r;`);
+  // Negative coverage describes the resting lower bound. A crest
+  // higher than the outlet can still cross an inactive tide pool.
+  y=pool.a<0.?max(y,y*(1.+pool.a)+pool.r):y*(1.-pool.a)+pool.r;`);
 }
 // Resolve the short waves inside a contact packet below the spacing of
 // the ocean mesh. Use the same derivative when tracing refracted sunlight.

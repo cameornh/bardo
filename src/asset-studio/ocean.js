@@ -194,7 +194,10 @@ export class WindSea {
   return flow;
  }
  height(x,z){
-  if(!this.pools?.cells.size)return this.openHeight(x,z);
+  if(!this.pools?.cells.size){
+   const open=this.openHeight(x,z);
+   return (this.pools?.basins??this.restingWater)?.surface(x,z,open)??open;
+  }
   // The breaker chooses its upper crossing from the ring-displaced sea.
   // A distant scoop must not change that choice. Only the underlying
   // level is blended, so contact ripples can also run across puddles.

@@ -500,7 +500,7 @@ export function strandGrip(props,sim,point,radius,sizeOf){
     }
    }
    if(st.drape){
-    if(!st.span||st.span.b===item)tearLoadedLink(props,sim,st);
+    if(!st.g.frond&&(!st.span||st.span.b===item))tearLoadedLink(props,sim,st);
    }else if(st.locked||st.span){
     // Rolling contacts integrate their blocked mode on the swash clock.
     if(!st.g.grain?.stone&&(!st.span||st.span.b===item)){

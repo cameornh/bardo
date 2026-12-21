@@ -4,6 +4,8 @@ import {Vector3} from 'three';
 import {rockTop} from './rock-shape.js';
 import {orientation} from './held-pose.js';
 import {REED_TILE} from '../wetland.js';
+import {SHELF_REACH} from './shell-bed.js';
+import {shelfRandom} from '../coastal-props.js';
 
 const center=st=>new Vector3(st.g.x+st.dx,st.g.baseH+st.dy,st.g.z+st.dz);
 const cell=(i,j)=>i+j*1048576;
@@ -104,8 +106,10 @@ export class StrandBed{
  }
  ensure(x,z){
   const {props,sim}=this;
-  for(let j=Math.floor((z-3)/REED_TILE);j<=Math.floor((z+3)/REED_TILE);j++)
-   for(let i=Math.floor((x-3)/REED_TILE);i<=Math.floor((x+3)/REED_TILE);i++){
+  for(let j=Math.floor((z-SHELF_REACH)/REED_TILE);j<=Math.floor((z+SHELF_REACH)/REED_TILE);j++)
+   for(let i=Math.floor((x-SHELF_REACH)/REED_TILE);i<=Math.floor((x+SHELF_REACH)/REED_TILE);i++){
+    if(Math.max(Math.abs(x-(i+.5)*REED_TILE),Math.abs(z-(j+.5)*REED_TILE))>3+REED_TILE*.5&&
+       !shelfRandom(sim.sandTerrain.base.landscape,i,j))continue;
     const k=cell(i,j);
     if(this.tiles.has(k))continue;
     this.tiles.add(k);

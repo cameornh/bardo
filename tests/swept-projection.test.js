@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Vector3} from 'three';
-import {foldTrial,cordTrial} from '../src/experiments/dat-trials.js';
+import {foldTrial,cordTrial,freeStrike} from '../src/experiments/dat-trials.js';
 import {sweptProject} from '../src/experiments/swept-projection.js';
 import {node,edgeDistance} from '../src/experiments/planar-dat.js';
 
@@ -64,4 +64,21 @@ test('a translating quarter turn hits between clear endpoints and reports an imp
    assert.ok(edgeDistance(...q,new Vector3())>.01-1e-7);
   }
  }
+});
+
+test('a free support recoils and spins under an eccentric impulse with no net torque or energy gain',()=>{
+ const center=freeStrike(sweptProject,{offset:0});
+ const right=freeStrike(sweptProject),left=freeStrike(sweptProject,{offset:-.064});
+ const heavy=freeStrike(sweptProject,{mass:.5});
+ for(const r of [center,right,left,heavy,...[-20,20].map(spin=>freeStrike(sweptProject,{spin}))]){
+  assert.ok(r.recoil<0&&r.hits>0&&r.minGap>=-1e-8);
+  assert.equal(r.unresolved,0);
+  assert.ok(r.momentumError<1e-9&&r.angularError<1e-9);
+  assert.ok(r.energy<r.energyBefore);
+ }
+ assert.ok(Math.abs(center.omega)<1e-9);
+ assert.ok(right.omega<0&&Math.abs(left.omega+right.omega)<1e-8);
+ assert.ok(Math.abs(heavy.recoil)<Math.abs(right.recoil));
+ const miss=freeStrike(sweptProject,{speed:3});
+ assert.ok(!miss.hits&&!miss.recoil&&!miss.omega);
 });

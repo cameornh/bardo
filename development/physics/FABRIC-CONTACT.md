@@ -196,3 +196,33 @@ The [four-way replay](../../tests/planar-dat-beach.html?swept=1) and its [revers
 | Reverse · nearshore | 14.93 / 0.985× / 8.29 | 15.07 / 0.996× / 9.40 | 19.46 / 1.000× / 20.81 | 20.00 / 1.000× / 17.82 |
 
 The p95 fabric step cost was 0.2 ms for XPBD and 0.4–0.8 ms for the new method. The swept run slowed down markedly in the last two views when run last. It reached 0.992–1.000× when run first. The magnitude of that slowdown did not reproduce, so these samples leave its cause open. In both orders the extra interval checks found zero crossings requiring projection and zero unresolved pairs (3,992 and 4,732 passes with candidates). They measure overhead in ordinary contact. The much costlier crossing trials above are the reason to reserve this for further selective testing.
+
+## Free supports and cheaper projection
+
+The CPU [swept variant](../../src/experiments/swept-projection.js) can now couple one free rigid support to the moving nodes. Give its drive a mass, centre of mass and world inertia tensor. Every feature uses the same translation and rotation. A normal correction uses the time of closest approach, the lever arm and the differential of the rotation. The solver removes common translation and rotation from the correction on free participants, including spin inertia. It rechecks the changed trajectory. The returned changes in linear and angular momentum are multiplied by the step duration, so divide by that duration when applying impulses.
+
+[Strike tests](../../tests/swept-projection.test.js) send a 40 g segment at 40 m/s across an 80 g support over 1/240 s. An offset of 64 mm produced −0.708 N·s, −0.0451 N·m·s, −8.85 m/s recoil and −81.3 rad/s spin. Reflecting the offset reversed spin. A central strike produced translation alone, a heavier support recoiled less and a miss transferred no impulse. Starting at 0 or ±20 rad/s, the largest measured linear and angular momentum errors were below 3e−15 in SI units. These impacts dissipate energy. The oracle also samples 513 times along each reconstructed path.
+
+The broad phase rejects disjoint swept bounds and the narrow phase bounds separation on each remaining interval. Corrections invalidate affected bounds. On the same machine, rerunning `node tools/planar-dat.mjs` before and after the change gave the following median CPU times in microseconds per step (21 batches of 100).
+
+| Trial | Previous | Revised | Minimum separation beyond clearance |
+|---|---:|---:|---:|
+| Double fold | 381.36 | 114.35 | 7.44 mm |
+| Edge crossing | 336.98 | 69.19 | 6.63 mm |
+| Single fold | 195.30 | 86.33 | 2.92 mm |
+| Slide | 38.54 | 30.73 | 12.53 mm |
+
+Wrap strain remained 5.37%. Each of the original scenarios completed with zero unresolved pairs. This checks one-step normal reactions, with inertia sampled at the start of the step. The beach still uses XPBD. Simultaneously moving free supports, refresh of candidate pairs after a large correction, frictional reaction over sustained contact and a fallback when the budget expires need testing before adoption.
+
+### Beach comparison after the broad phase change
+
+Same four views, running swept first and XPBD last. Each cell reports fabric CPU milliseconds per wall second, p95 milliseconds per step and beach simulation speed. The ordinary beach run exercises the checks on prescribed supports. The free support strikes above test recoil separately.
+
+| View | XPBD | Guarded | Projection | Swept |
+|---|---:|---:|---:|---:|
+| Wildlife | 8.00 / 0.2 / 0.916× | 15.96 / 2.8 / 0.504× | 21.54 / 0.7 / 0.922× | 16.20 / 0.6 / 0.879× |
+| Foredune | 7.59 / 0.2 / 0.907× | 9.01 / 0.3 / 0.702× | 21.38 / 0.7 / 0.933× | 13.18 / 0.4 / 0.902× |
+| Swale | 7.81 / 0.2 / 0.983× | 8.16 / 0.2 / 0.997× | 22.64 / 0.7 / 0.961× | 14.43 / 0.4 / 0.967× |
+| Nearshore | 8.05 / 0.2 / 1.002× | 8.53 / 0.3 / 0.999× | 22.05 / 0.8 / 0.730× | 14.81 / 0.4 / 1.000× |
+
+Swept found no crossing to tighten in 4,392 passes with candidates and no unresolved pair. Its p95 cost was 0.4–0.6 ms. The revised method still cost 1.86 times as much fabric CPU time per wall second as XPBD across the four views. Retain XPBD in the live scene. Wall times also reflect changes in shelf water and device load. The independent WebGPU check of 4,096 pair limits passed with maximum absolute error 0.0003733. The coupled solve runs on the CPU.

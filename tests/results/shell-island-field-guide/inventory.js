@@ -855,7 +855,7 @@ const inventory=[
   "id": "algal-crust",
   "name": "Encrusting algae",
   "latin": "",
-  "note": "A thin green and brown film spreads across wet limestone. Short curtains of filamentous algae hang from sheltered coquina ledges. Fresh fractures expose bare rock."
+  "note": "Olive and wine-red tufts trail from wet coquina ledges. The blades bend in the surf. Pulling hard enough peels their holdfast away, leaving a loose clump that washes up as wrack."
  },
  {
   "status": "Beach",

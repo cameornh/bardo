@@ -35,7 +35,9 @@ import {poseHeld,detachPoint,heldPropFloor} from './island-shore/held-pose.js';
 import {presentLayer} from './island-shore/gel-layers.js';
 import {gels,gelDeposits,jellyDeposit,previousStranding} from './island-shore/gels.js';
 import {jointPlanes,hitCell,rockTop} from './island-shore/rock-shape.js';
-import {exposeBed,ledgeFringe,turfRange} from './island-shore/shell-bed.js';
+import {fallingSheets} from './island-shore/shelf-flow.js';
+import {gripFronds,releaseFrond,appendFrond,selectable,washFronds,fallFree,settleBlades} from './island-shore/fronds.js';
+import {exposeBed,ledgeFringe,turfRange,SHELF_REACH} from './island-shore/shell-bed.js';
 import {replayFracture} from './island-shore/rock-fracture.js';
 import {applyCut,strandGrip,releaseLinks,pairWrack,grainSample} from './island-shore/strand-pull.js';
 import {looseGrain,bindBedload,bedloadHeight,bedloadPose,writeMovingPart,grainTravel,MAX_SWASH_TRAVEL} from './shore-bedload.js';
@@ -252,7 +254,12 @@ export function coastalPropsForTile(land, tx, tz, crownsForTile, spectralShells=
  return buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWildlife,false);
 }
 
-function shelfRandom(land,tx,tz){
+export function naturalShelf(land,i,j){
+ if(!shelfRandom(land,i,j)||Math.abs(land.shoreDistance((i+.5)*REED_TILE,(j+.5)*REED_TILE)-2)>26)return;
+ return buildProps(land,i,j,null,true,true,false,true);
+}
+
+export function shelfRandom(land,tx,tz){
  const rng=randomSequence(tileHash(tx,tz,land.seed^0x6d91a81));
  return rng()<.17?rng:null;
 }
@@ -1395,7 +1402,8 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
     }
     bank.mass=volume*2200;
     // The local coordinates of a saved fracture belong to its original bed.
-    if(!cuts?.some(c=>c.flake&&!c.formation))exposeBed(bank,ellipsoids,axis,H,sea,makeAxes);
+    if(!cuts?.some(c=>c.flake&&!c.formation))exposeBed(bank,ellipsoids,axis,H,sea,makeAxes,land,cuts?.some(c=>c.flake&&c.formation===1));
+    tileBudget=Math.max(tileBudget,ellipsoids.length+2);
     pushItem({x,y:bed+.15,z,r:L*.67,materialId:'coquina-rock',label:'Exposed coquina shelf'});
     if(shelfOnly)return;
     // Smaller detached blocks start on the apron. Weight, not a grab
@@ -1515,7 +1523,7 @@ function wrackSector(x,z,bay){
 const massPerUnit=19/(1-reserve('wrack'));
 export function wrackSize(group,ecology,manual=group?.manual){
  if(!manual&&!originPresent(group,ecology))return 0;
- if(!group?.wrackSector||!ecology)return 1;
+ if(!group?.wrackSector||group.detachedAlgae||!ecology)return 1;
  const floor=reserve('wrack');
  const available=Math.max(0,ecology.foodAt('wrack',manual?.parcel?.sector??group.wrackSector)-floor);
  // A delivered parcel stays visible even on an otherwise empty strand.
@@ -1837,7 +1845,7 @@ function uploadPropRows(mesh, rows) {
    if(last?.root===e.grassRoot&&last.end===idx)last.end++;
    else shoots.push({root:e.grassRoot,start:idx,end:idx+1});
   }
-  const mark=e.benthic??e.deposit??e.shellBend;
+  const mark=e.anchor?.frond?null:e.benthic??e.deposit??e.shellBend;
   const folded=e.polyp&&e.anchor.coral.retract>0&&e.benthic;
   g.attributes.benthicStroke.setXYZW(idx,mark?.[0]??0,mark?.[1]??0,mark?.[2]??0,folded?8:(mark?.[3]??0));
   cAttr.setXYZW(idx, e.cx, e.cy, e.cz, e.maxRange);
@@ -2249,9 +2257,10 @@ export class CoastalPropsView {
 
  strandView(land,origin,kind){
   const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
-  const rock=kind==='coquina',wood=kind==='timber',gel=gels[kind];
+  const survey=kind==='coquina-flat'||kind==='coquina-high';
+  const rock=kind==='coquina'||survey,wood=kind==='timber',gel=gels[kind];
   let best,matNormal,score=-Infinity;
-  for(let r=0;r<=(rock?18:gel?10:6)&&(!best||rock&&score<0||gel&&score<.12);r++)for(let j=tz-r;j<=tz+r;j++)for(let i=tx-r;i<=tx+r;i++){
+  for(let r=0;r<=(survey?28:rock?18:gel?10:6)&&(!best||rock&&score<0||gel&&score<.12);r++)for(let j=tz-r;j<=tz+r;j++)for(let i=tx-r;i<=tx+r;i++){
    if(Math.max(Math.abs(i-tx),Math.abs(j-tz))!==r)continue;
    if(rock&&!shelfRandom(land,i,j))continue;
    const x=(i+.5)*REED_TILE,z=(j+.5)*REED_TILE;
@@ -2261,6 +2270,12 @@ export class CoastalPropsView {
     coastalPropsForTile(land,i,j,this.crownsForTile,this.view.spectralOptics,true));
    for(const g of tile.groups){
     if(!(gel?g.grain?.gel===kind&&g.matCenter&&presentLayer(g,this.ecology,this.view.sea?.stones):rock?g.outcrop:wood?g.timber&&g.indices.length>3:g.wrackBank&&wrackSize(g,this.ecology)>.4))continue;
+    if(survey){
+     const p=g.platform;
+     if(!p||(kind==='coquina-high'?p.strength<.55:p.strength>.16||g.baseH<.025))continue;
+     const d=p.length*.89;
+     return {position:[p.x+d*(.34*INLAND_DIR_X+.96*ALONG_DIR_X),p.y+d*.47,p.z+d*(.34*INLAND_DIR_Z+.96*ALONG_DIR_Z)],target:[p.x,p.y,p.z]};
+    }
     const it=tile.items[g.itemIndices[0]];
     const s=gel?it.y-(this.view.sea?.seaLevel??0):rock?it.y-(this.view.sea?.seaLevel??land.climate?.seaLevelOffset??0)-.15:it.r+g.indices.length*.025;
     if(s>score){
@@ -2493,6 +2508,8 @@ export class CoastalPropsView {
   this._lastSandVersion = 0;
   this.mesh.geometry.instanceCount = 0;
   this.softMesh.geometry.instanceCount = 0;
+  if(this.spillMesh)this.spillMesh.visible=false;
+  this.turf=[];this.heldFronds?.clear();
   this.mesh.visible = false;
   this.softMesh.visible = false;
  }
@@ -2671,6 +2688,7 @@ export class CoastalPropsView {
    tile=buildProps(land,x,z,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore,this.view?.sketchWildlife,false,this.cuts.get(key));
    for(const cut of this.cuts.get(key)??[]){
     if(cut.sectionLog!=null)sectionLog(tile,tile.groups[cut.sectionLog]);
+    else if(cut.fringe)appendFrond(tile,cut.fringe);
     else if(cut.blade)appendBlade(tile,cut.blade);
     else if(cut.shell)appendShell(tile,land.depositionHabitat??land,cut.shell,appendProp);
     else if(cut.cordCut)refineCord(tile,cut.cordCut);
@@ -2774,6 +2792,10 @@ export class CoastalPropsView {
   this.endGrab();
   this.hand=[];
   const liveShore=this.view?.islandShore,lobe={};
+  if(liveShore&&this.view.activePhysics?.sphereGrip?.bounded){
+   this.view.activePhysics.shore?.trackShore?.(point.x,point.z,radius);
+   gripFronds(this,point,radius,overlapsLobe);
+  }
   for(const [key,tile] of this.tiles)for(const g of tile.groups??[]){
    if(g.outcrop)continue;
    // At finger scale pick one continuous piece of cord at a crossing.
@@ -2853,8 +2875,10 @@ export class CoastalPropsView {
  endGrab(){
   releaseLinks(this);
   for(const item of this.hand??[]){
-   const {st,size}=item;
+   const {st,size}=item,drape=st.drape;
    if(detachPoint(item))continue;
+   if(st.g.frond){releaseFrond(this,st,wrackSector(st.g.x,st.g.z,false),drape);continue;}
+   if(st.g.detachedAlgae&&drape)fallFree(st,drape);
    st.held=false;st.sleeping=false;
    if(st.g.coral?.attached){st.locked=false;st.sleeping=true;noteColony(this,st.g);continue;}
    if(st.wood){
@@ -2873,7 +2897,7 @@ export class CoastalPropsView {
  }
  _placeWrack(st,land,size){
   const {g}=st,eco=this.ecology;
-  if(!g.wrackSector||!eco||!land)return;
+  if(!g.wrackSector||g.detachedAlgae||!eco||!land)return;
   const x=g.x+st.dx,z=g.z+st.dz;
   const from=st.parcel?.sector??g.wrackSector,to=wrackSector(x,z,land.shoreDistance(x,z)>135);
   if(from===to)return;
@@ -2904,6 +2928,7 @@ export class CoastalPropsView {
    // Once a stone rolls off a built support, bedload owns its new
    // contact. Rechecking the abandoned seat would teleport it back.
    if(st.sleeping&&st.g.grain?.stone&&this.view.sea?.stones?.distance(st.g))continue;
+   if(st.falling){settleBlades(this,st,dt);anyMoved=true;continue;}
    const before=st.g.baseH+st.dy+(st.g.seat??0);
    const {g} = st;
    st.vy -= 9.81 * dt;
@@ -3022,6 +3047,17 @@ export class CoastalPropsView {
  }
 
  updateWash(land,sand,fullUpload=false){
+  const falls=this.view.sea?.pools?.falls;
+  if(falls?.length||this.spillMesh?.visible){
+   const sheets=fallingSheets(falls,this.view.camera.position,this.sheets??=[]);
+   if(sheets.length&&!this.spillMesh){
+    this.spillMesh=new T.Mesh(makePropsGeometry(),this.softMaterial);
+    this.spillMesh.frustumCulled=false;
+    this.spillMesh.renderOrder=this.softMesh.renderOrder;
+    this.view.scene.add(this.spillMesh);
+   }
+   if(this.spillMesh)uploadPropRows(this.spillMesh,sheets);
+  }
   if(this.gelRows.length){
    const geometry=this.softMesh.geometry,first=geometry.instanceCount-this.gelRows.length;
    const stamp=++this.poseStamp;
@@ -3042,6 +3078,7 @@ export class CoastalPropsView {
     attr.needsUpdate=true;
    }
   }
+  washFronds(this.mesh.geometry,this.turf,this.turfFirst,this.view.sea,fullUpload||this.fullWashUploadPending);
   const rows=this.movingRows;
   if(!rows.length)return;
   const stamp=++this.poseStamp,geometry=this.mesh.geometry,first=geometry.instanceCount-rows.length;
@@ -3143,7 +3180,7 @@ export class CoastalPropsView {
  // a distant physics tile, register a collider or bring a detached flake back
  // to its source. Only edited beds need the original indices for replay.
  _distantShelves(land,cx,cz,eye,keep){
-  const cache=this.distantShelves,rad=Math.ceil((SHELF_RANGE+3)/REED_TILE);
+  const cache=this.distantShelves,rad=Math.ceil((SHELF_RANGE+SHELF_REACH)/REED_TILE);
   if(this.shelfX!==cx||this.shelfZ!==cz||!cache.size){
    this.shelfX=cx;this.shelfZ=cz;
    for(const [key,t] of cache)if(Math.abs(t.x-cx)>rad||Math.abs(t.z-cz)>rad)cache.delete(key);
@@ -3157,8 +3194,8 @@ export class CoastalPropsView {
   for(const entry of cache.values()){
    const {x,z,key}=entry;
    if(near.has(key))continue;
-   this.bounds.min.set(x*REED_TILE-2,-3,z*REED_TILE-2);
-   this.bounds.max.set((x+1)*REED_TILE+2,3,(z+1)*REED_TILE+2);
+   this.bounds.min.set(x*REED_TILE-SHELF_REACH,-3,z*REED_TILE-SHELF_REACH);
+   this.bounds.max.set((x+1)*REED_TILE+SHELF_REACH,3,(z+1)*REED_TILE+SHELF_REACH);
    if(this.bounds.distanceToPoint(eye)>SHELF_RANGE||!this.frustum.intersectsBox(this.bounds))continue;
    const cuts=this.cuts.get(key);
    if(!entry.tile||entry.edits!==(cuts?.length??0)){
@@ -3177,7 +3214,7 @@ export class CoastalPropsView {
 
  update(land, camera, dt = 0, sandTerrain = null) {
   this.land=land;this.sand=sandTerrain;
-  if (!land) {this.mesh.visible = false; this.softMesh.visible = false; return;}
+  if (!land) {this.mesh.visible = false; this.softMesh.visible = false;if(this.spillMesh)this.spillMesh.visible=false;return;}
   const sea = land.climate?.seaLevelOffset ?? 0;
   const water=this.view?.sea,u=this.uniforms;
   if(u?.benthicDay){
@@ -3272,6 +3309,7 @@ export class CoastalPropsView {
   // A moved clump still owns geometry in its birth tile. Stream that tile
   // by the new position as well, including when returning from far away.
   const displaced=new Set();
+  for(const st of this.heldFronds??[])displaced.add(st.tileKey);
   water?.stones?.includeSources(displaced,ex,ez,PROP_MAX_DIST+tilePad);
   for(const [id,edit] of this.settledEdits.nearby(ex,ez,PROP_MAX_DIST+tilePad)){
    if(Math.hypot(edit.x-ex,edit.z-ez)<PROP_MAX_DIST+tilePad)displaced.add(id.split(':')[0]);
@@ -3287,8 +3325,9 @@ export class CoastalPropsView {
   if (ey < 140 && ey > -40) {
    for (let j = -rad; j <= rad; j++) for (let i = -rad; i <= rad; i++) {
     const x = cx + i, z = cz + j;
-    this.bounds.min.set(x * REED_TILE - tilePad, -7, z * REED_TILE - tilePad);
-    this.bounds.max.set((x + 1) * REED_TILE + tilePad, 8, (z + 1) * REED_TILE + tilePad);
+    const pad=this.view.islandShore&&shelfRandom(land,x,z)?Math.max(SHELF_REACH,tilePad):tilePad;
+    this.bounds.min.set(x * REED_TILE - pad, -7, z * REED_TILE - pad);
+    this.bounds.max.set((x + 1) * REED_TILE + pad, 8, (z + 1) * REED_TILE + pad);
     if (this.bounds.distanceToPoint(eye) > PROP_MAX_DIST || !this.frustum.intersectsBox(this.bounds)) continue;
     if(!displaced.has(x+','+z))includeTile(x,z);
    }
@@ -3374,7 +3413,7 @@ export class CoastalPropsView {
      n5x * e.cx + n5y * e.cy + n5z * e.cz + c5 < -pad
     )) continue;
     if(e.bedding&&e.anchor.outcrop&&d2<(turfRange+e.boundR+2)**2){
-     for(const blade of ledgeFringe(e,tile))if(d2<(blade.maxRange+e.boundR+2)**2)turf.push(blade);
+     for(const blade of ledgeFringe(e,tile))if(!blade.anchor.manual&&d2<(blade.maxRange+e.boundR+2)**2)turf.push(blade);
     }
     if(e.movingPart){
      if(e.gel){this.gelRows.push(e.movingPart);continue;}
@@ -3402,7 +3441,9 @@ export class CoastalPropsView {
    softRows=reduceProps(softRows,eye,scale,false,medium,compact);
    this.movingRows=reduceProps(this.movingRows,eye,scale,true,medium,compact);
   }
+  this.turf=turf;this.turfFirst=rows.length;
   for(const blade of turf)rows.push(blade);
+  for(const st of this.heldFronds??[])for(const e of st.g.rows)rows.push(e);
   // updateWash writes all moving poses into the contiguous tail.
   for(const part of this.movingRows)rows.push(part.source);
   uploadPropRows(this.mesh, rows);
@@ -3423,12 +3464,12 @@ export class CoastalPropsView {
   if(grab||liveShore){
    const transform=new T.Matrix4(),inverse=new T.Matrix4(),local=new T.Ray();
    const unit=new T.Sphere(new T.Vector3(),1),hit=new T.Vector3();
-   for(const tile of this.tiles.values())for(const g of tile.groups){
+   for(const tile of this.tiles.values())for(const g of liveShore?selectable(tile,ray,this.view.sea):tile.groups){
     if(g.fixed?!grab&&!(liveShore&&g.sections):!liveShore)continue;
-    const it=tile.items[g.itemIndices[0]]??(liveShore&&g.grain?.stone?stoneLabel(g.grain):null);
+    const it=g.frond?{materialId:g.materialId,label:'Intertidal algal turf'}:tile.items[g.itemIndices[0]]??(liveShore&&g.grain?.stone?stoneLabel(g.grain):null);
     if(!it||liveShore&&(!wrackSize(g,this.ecology)||!presentLayer(g,this.ecology,this.view.sea?.stones)))continue;
     for(const i of g.indices){
-     const source=tile.ellipsoids[i];
+     const source=g.frond?g.rows[i]:tile.ellipsoids[i];
      if(withdrawn(source))continue;
      const e=liveShore?displayedLobe(source,lobe):posedLobe(source,g.shift??0,lobe),y=e.cy;
      hit.set(e.cx,y,e.cz);
@@ -3464,6 +3505,8 @@ export class CoastalPropsView {
    this.mesh.removeFromParent();
    this.mesh.geometry.dispose();
    this.mesh.material.dispose();
+   this.spillMesh?.removeFromParent();
+   this.spillMesh?.geometry.dispose();
    this.softMesh.removeFromParent();
    this.softMesh.geometry.dispose();
    this.softMaterial.dispose();

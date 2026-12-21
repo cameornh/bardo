@@ -1,15 +1,21 @@
 // The existing joint intervals define the lengths of the broken plates.
 // Model one dipping bed with an irregular shore-parallel solution channel.
 // Its banks retreat separately, leaving windows, coves and a resistant cap.
-// Every interval still becomes one cuttable covariance with convex faces.
+// The remaining solid consists of cuttable convex covariance cells.
 import {Vector3} from 'three';
 import {randomSequence} from '../family.js';
-import {facePlanes,rockTop} from './rock-shape.js';
+import {facePlanes,rockTop,subtractCavity,solidVolume} from './rock-shape.js';
 
 const ramp=x=>x<0?0:x>1?1:x*x*(3-2*x);
-export function exposeBed(bank,rows,axis,H,sea,makeAxes){
+export function exposeBed(bank,rows,axis,H,sea,makeAxes,land,oldLayout){
  const {x,z,r:L,baseH:floor}=bank,u=Math.cos(axis),v=Math.sin(axis);
- const rand=randomSequence((Math.round(x*523)+Math.round(z*1931))>>>0);
+ const seed=(Math.round(x*523)+Math.round(z*1931))>>>0;
+ const bedding=randomSequence(seed^0x4534),exposure=bedding();
+ if(!oldLayout&&land&&exposure<.30){
+  platform(bank,rows,axis,sea,makeAxes,land,bedding,exposure);
+  return;
+ }
+ const rand=randomSequence(seed);
  const phi=rand()*6.28,dip=(rand()-.5)*.136;
  const notch=rand()*.56-.28,opening=.07+.22*rand(),retreat=rand()<.5?-1:1;
  const level=.42+.56*rand(),relief=.62+.65*rand();
@@ -39,7 +45,7 @@ export function exposeBed(bank,rows,axis,H,sea,makeAxes){
   const width=half*L*(cap?.88+.29*rand():1.13);
   const [ax,ay,az,bx,by,bz,cx,ny,cz]=makeAxes(normal.x,normal.y,normal.z,Math.cos(dir),Math.sin(dir),span,width,thick*.5);
   const tone=(cap?.436:.345)+rand()*.069;
-  Object.assign(e,{cx:nx,cy,cz:nz,ax,ay,az,bx,by,bz,nx:cx,ny,nz:cz,
+  Object.assign(e,{joint:k,cx:nx,cy,cz:nz,ax,ay,az,bx,by,bz,nx:cx,ny,nz:cz,
    boundR:span*.5+width+thick*.5,r:tone,g:tone*.805,b:tone*.582,
    // Project the local ray hit onto the same bedding plane across joints.
    bedding:[ay-dip*(ax*u+az*v),by-dip*(bx*u+bz*v),ny-dip*(cx*u+cz*v),cy-dip*along-floor]});
@@ -96,8 +102,8 @@ export const turfGLSL=`
  }
 `;
 
-// Sample the surviving lip directly on the cut solid. A film is a surface
-// property and contributes no new collision shapes or loose bedload.
+// Sample holdfast sites on surviving lips of the cut solid. A thin film
+// remains on the stone when the taller rooted tufts are plucked.
 const skirts=new WeakMap();
 const skins=new WeakMap();
 export const turfRange=13;
@@ -113,13 +119,21 @@ function buried(point,e,tile){
 }
 export function ledgeFringe(e,tile){
  const cached=skirts.get(e);
- if(cached?.planes===e.planes&&cached.rev===e.anchor.erosion)return cached.rows;
- const anchor={carrier:e,materialId:'algal-crust'},rows=[];
- skirts.set(e,{planes:e.planes,rev:e.anchor.erosion,rows});
+ if(cached?.planes===e.planes&&cached.rev===e.anchor.erosion){
+  if(cached.missing!==e.anchor.plucked?.size){
+   cached.rows=cached.rows.filter(r=>!e.anchor.plucked?.has(r.anchor.frond));
+   cached.missing=e.anchor.plucked?.size;
+  }
+  return cached.rows;
+ }
+ const rows=[];
+ let anchor;
+ skirts.set(e,{planes:e.planes,rev:e.anchor.erosion,missing:e.anchor.plucked?.size,rows});
  const faces=facePlanes(e),sea=e.anchor.datum;
- const rand=randomSequence(Math.floor(38163*e.cx)^Math.floor(66217*e.cz));
+ const seed=Math.floor(38163*e.cx)^Math.floor(66217*e.cz);
+ let rand=randomSequence(seed);
  const l=Math.hypot(e.ax,e.ay,e.az),w=Math.hypot(e.bx,e.by,e.bz);
- const samples=Math.ceil(2*Math.PI*Math.sqrt((l*l+w*w)*.5)/.092);
+ const samples=Math.ceil(2*Math.PI*Math.sqrt((l*l+w*w)*.5)/.070);
  const point=new Vector3(),over=new Vector3(),ray=new Vector3(),tangent=new Vector3();
  // Intersect a horizontal section of the rounded lip with a radial ray.
  // The centre may lie outside the remainder after repeated fractures.
@@ -148,40 +162,147 @@ export function ledgeFringe(e,tile){
   rows.push({anchor,cx:(a.x+b.x)*.5,cy:(a.y+b.y)*.5,cz:(a.z+b.z)*.5,
    ax:axis.x,ay:axis.y,az:axis.z,bx:side.x,by:side.y,bz:side.z,nx:n.x,ny:n.y,nz:n.z,
    r:color[0]*shade,g:color[1]*shade,b:color[2]*shade,rough:.61,boundR:m+width,maxRange:range,
-   // All three segments have one holdfast and age. The existing bed
-   // shader deforms the whole frond under surge and seasonal turnover.
+   rootStroke:a===point,
    holdfastHeight:Math.min(1.5,Math.max(0,point.y-(e.cy+2+e.deposit[3]))),
    benthic:[(a.x+b.x)*.5-point.x,(a.y+b.y)*.5-point.y,(a.z+b.z)*.5-point.z,4+age]});
  }
  const phase=rand()*6.28;
  for(let j=0;j<samples;j++){
   const a=phase+j*6.283185/samples;
+  rand=randomSequence(seed^Math.imul(j+1,0x45d9f3b));
+  const id=e.joint+'/'+j;
+  if(e.anchor.plucked?.has(id))continue;
   if(!root(a,.51))continue;
   const fit=turf(point.x,point.y-sea,point.z);
-  if(fit<.19+.49*rand()||buried(point,e,tile))continue;
+  if(fit<.22+.29*rand()||buried(point,e,tile))continue;
+  const pigment=ramp((.53+.32*Math.sin(point.x*3.45-point.z*1.2)+.23*Math.sin(point.z*6.3)-.55*(point.y-sea)-.34)/.31);
+  anchor={carrier:e,materialId:'algal-crust',frond:id,rows:[],pigment,indices:[],itemIndices:[0]};
+  const start=rows.length;
   const bright=ramp((fit-.38)*1.95+.34*Math.sin(point.x*3.7+point.z*4.6));
-  const length=(.121+.26*rand())*fit;
+  const length=(.165+.304*rand())*fit*(1+.49*pigment);
   const flow=.39*Math.cos(point.z*8+point.x*9);
   for(let k=-2;k<=2;k++){
    const n=root(a+(k+.52*rand())*.17*6.28/samples,.50+.31*rand());
    if(!n||Math.abs(n.y)>.95)continue;
    const light=bright*(.42+.68*rand());
-   const color=[.054+.064*light,.03+.157*light,.014+.004*light];
+   const red=pigment*(.78+.22*rand());
+   const color=[.028+.078*light+.079*red,(.032+.195*light)*(1-.91*red),.009+.037*red];
    const out=new Vector3(n.x,0,n.z).normalize();
    tangent.set(-out.z,0,out.x);
    const tip=point.clone().addScaledVector(out,.009+.015*rand());
    tip.y+=.005*rand();
    const end=tip.clone().addScaledVector(out,.015+.025*rand());
-   end.y-=length*(.15+1.24*rand()**1.8);
+   end.y-=length*(.34+1.02*rand()**1.6);
    end.addScaledVector(tangent,(flow+.21*(rand()-.5))*length);
    const mid=tip.clone().lerp(end,.39).addScaledVector(out,.013+.013*rand());
-   const shade=.45+.85*rand(),width=.003+.006*rand();
-   const range=turfRange*(1-.24*Math.abs(k));
+   const shade=.52+.80*rand(),width=.0065+.0065*rand();
+   const range=turfRange*(1-.19*Math.abs(k));
    const age=rand();
    streak(point,tip,width*1.5,.006,color,shade*1.24,range,age);
    streak(tip,mid,width,.004,color,shade,range,age);
    streak(mid,end,width*.42,.0018,color,shade*.67,range,age);
   }
+  for(let i=start;i<rows.length;i++){
+   const r=rows[i];anchor.indices.push(i-start);anchor.rows.push(r);
+  }
+  if(anchor.rows.length){
+   const e=anchor.rows[0],p=e.benthic;
+   anchor.x=e.cx-p[0];anchor.baseH=e.cy-p[1];anchor.z=e.cz-p[2];
+   anchor.r=length*1.65+.08;
+  }
  }
  return rows;
+}
+
+// Occasional resistant beds extend seaward from the same outcrop sites.
+// Bedding planes dip together. A sinuous fracture widens where opposing
+// edges weather away. The lowest course bridges some of the openings,
+// leaving pans with lower sills between the exposed ribs.
+export const SHELF_REACH=16;
+function platform(bank,rows,axis,sea,makeAxes,land,random,exposure){
+ const {x,z,baseH}=bank;
+ const angle=axis-Math.PI*.5+(random()-.5)*.7;
+ const u=Math.cos(angle),v=Math.sin(angle);
+ const strength=ramp((.24-exposure)/.19);
+ const length=7+random()*6,back=(.52-.28*strength)*length+random()*.9;
+ const width=1.55+random()*1.23,phase=6.28*random();
+ const dip=.017+.065*random(),tilt=(random()-.5)*(.046+.14*strength);
+ const high=Math.max(sea+.13,baseH+.03)+strength*(.59+.62*random());
+ const count=Math.ceil(length/(1.28+.44*random()));
+ const span=length/count;
+ const weather=randomSequence((Math.round(x*711)-Math.round(z*1403))>>>0);
+ const curves=t=>.44*Math.sin(4.5*t+phase)+.20*Math.cos(11*t+phase);
+ const elevation=(a,b)=>high-dip*a+tilt*b;
+ // The bank owns the tail of the emission stream until its apron is added.
+ rows.length=bank.indices[0];bank.indices.length=0;
+ let volume=0,reach=0;
+ function block(a,b,halfLength,halfWidth,bottom,top,dir,cap){
+  const cx=x+a*u-b*v,cz=z+a*v+b*u;
+  const thick=Math.max(.085,top-bottom),cy=top-thick/2;
+  const normal=new Vector3(dip*u+tilt*v+.074*(random()-.5),1,dip*v-tilt*u+.074*(random()-.5)).normalize();
+  const [ax,ay,az,bx,by,bz,nx,ny,nz]=makeAxes(normal.x,normal.y,normal.z,Math.cos(dir),Math.sin(dir),halfLength*2,halfWidth,.5*thick);
+  const band=(dx,dy,dz)=>dy+dip*(dx*u+dz*v)-tilt*(dz*u-dx*v);
+  const boundR=halfLength+halfWidth+.5*thick;
+  const shade=(cap?.42:.33)+.11*random();
+  const e={ax,ay,az,bx,by,bz,nx,ny,nz,cx,cy,cz,boundR,r:shade,g:shade*.816,b:shade*.604,
+   rough:.89,maxRange:71,ecoKind:0,
+   planes:weatheredJoint(random,cap)};
+  // Solution pans cut across the upper bed. Where a cavity intersects
+  // the weathered margin the same construction leaves an open notch.
+  let parts=[e];
+  if(cap&&halfWidth>.52&&weather()<.53){
+   const A=weather()*6.28,px=(weather()-.5)*1.45,py=(weather()-.5)*1.32;
+   const radius=.19+weather()*.31;
+   const cuts=[[0,0,-1,.12+.72*weather()]];
+   for(let k=0;k<7;k++){
+    const d=A+.8976*k+.25*(weather()-.5),dx=Math.cos(d),dy=Math.sin(d);
+    cuts.push([dx,dy,-.11,radius*(.91+.18*weather())+dx*px+dy*py]);
+   }
+   parts=subtractCavity(e,cuts);
+  }
+  for(const part of parts){
+   part.anchor=bank;part.joint=bank.indices.length;
+   part.bedding=[band(part.ax,part.ay,part.az),band(part.bx,part.by,part.bz),band(part.nx,part.ny,part.nz),
+    cy-elevation(a,b)+band(part.cx-cx,part.cy-cy,part.cz-cz)];
+   bank.indices.push(rows.length);rows.push(part);
+   volume+=solidVolume(part);
+  }
+  reach=Math.max(reach,Math.hypot(a,b)+Math.hypot(halfWidth,halfLength)*1.28);
+ }
+ for(let i=0;i<count;i++){
+  const t=(i+.5)/count,a=t*length-back,mid=curves(t);
+  const spread=width*(.63+.36*Math.sin(Math.PI*t)+random()*.23);
+  const fissure=.04+.62*(.5+.5*Math.cos(16*t+phase))**2;
+  const seat=land.height(x+u*a,z+v*a);
+  const rim=elevation(a,mid);
+  const pan=Math.min(rim-.065,Math.max(seat-.12,sea-.12+.28*(1-t))+.08*Math.sin(13*t+phase));
+  if(random()<.76)block(a,mid,span*(.5+.23*random()),spread*.8,Math.min(seat-.44,pan-.23),pan,angle,false);
+  for(const sign of [-1,1]){
+   const run=spread*(.68+.57*random()),inner=fissure*(.51+random());
+   const w=Math.max(.37,.5*(run-inner));
+   const b=mid+sign*(inner+w),offset=a+span*(random()-.5)*.4;
+   const h=land.height(x+u*offset-v*b,z+v*offset+u*b);
+   const cap=elevation(offset,b)+(.07+.36*strength)*Math.sin(t*8+sign+phase)-random()*(.1+.24*strength);
+   // Weathering along one joint may remove most of a course right down
+   // to the basal pan. The opposite rim need not recede at the same rate.
+   const groove=ramp((Math.sin(17*t+sign*1.9+phase)+.43*Math.sin(33*t-phase)-.2)*1.4);
+   const intact=h-.018+.173*random()+strength*(cap-h);
+   const surface=intact-groove*.83*Math.max(0,intact-Math.max(h-.055,pan));
+   const foot=Math.min(h-.29,pan-.18,surface-.38);
+   const yaw=angle+1.02*(random()-.5);
+   const l=span*(.57+.36*random());
+   const courses=Math.min(4,1+Math.floor(Math.max(0,surface-h)/.29+random()*.8));
+   let bottom=foot;
+   for(let j=0;j<courses;j++){
+    const top=j===courses-1?surface:surface-(surface-foot)*((courses-j-1)+.26*(random()-.5))/courses;
+    const lip=j===courses-1;
+    const step=1-(j+1)/courses;
+    block(offset+.17*step*Math.sin(phase+8*t),b+.19*sign*step,
+     l*(lip?1:.74+.25*random()),w*(lip?1.13:.87+.22*random()),bottom,top,yaw+.19*(random()-.5),lip);
+    bottom=top-.096;
+   }
+  }
+ }
+ bank.mass=2200*volume;bank.r=reach;bank.formation=2;bank.datum=sea;
+ bank.platform={x:x+u*(length*.48-back),y:.5*(high+sea),z:z+v*(length*.48-back),length,strength};
 }

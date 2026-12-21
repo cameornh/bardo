@@ -80,6 +80,25 @@ function measure(faces){
  center.divideScalar(4*volume||1);
  return {center,volume,points,planes:faces.map(f=>f.plane).filter(Boolean)};
 }
+// Retain the exterior of a convex volume subtracted from a joint.
+// Each successive half-space trims only the unclassified interior.
+// Refit each surviving fragment, preserving the common material frame.
+export function subtractCavity(e,planes){
+ const frame=axes(e),out=[],det=determinant(frame);
+ let inside=polyhedron(e.planes);
+ for(const plane of planes){
+  const part=measure(trim(inside,plane.map(x=>-x)));
+  if(part.volume*det>MIN_VOLUME){
+   const center=vec(e.cx,e.cy,e.cz);
+   for(let j=0;j<3;j++)center.addScaledVector(frame[j],part.center.getComponent(j));
+   const row=piece(e,part,frame,center);
+   out.push(row);
+  }
+  inside=trim(inside,plane);
+  if(!inside.length)break;
+ }
+ return out;
+}
 export function solidVolume(e){
  return measure(polyhedron(e.planes??jointPlanes(e))).volume*determinant(axes(e));
 }
