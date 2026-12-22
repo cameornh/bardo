@@ -2327,7 +2327,7 @@ export class CoastalPropsView {
   this.dynamicGroups = new Map();
   this.settledEdits = new SettledEdits();
   this.cuts=new Map();this.lastStranding=0;
-  this.lastCasing={shell:0,exuvia:0};
+  this.lastCasing={shell:0,exuvia:0,carapace:0};
   this._lastSandVersion = 0;
  }
 
@@ -2582,7 +2582,7 @@ export class CoastalPropsView {
  }
 
  configure() {
-  this.lastCasing={shell:0,exuvia:0};
+  this.lastCasing={shell:0,exuvia:0,carapace:0};
   this.sensoryGrains?.clear();
   this.movingRows=[];this.gelRows=[];
   this.tiles.clear();this.distantShelves.clear();
@@ -2601,7 +2601,7 @@ export class CoastalPropsView {
  }
 
  resetDisturbances() {
-  this.lastCasing={shell:0,exuvia:0};
+  this.lastCasing={shell:0,exuvia:0,carapace:0};
   if(this.cuts.size||[...this.dynamicGroups.values()].some(st=>st.g.sections||st.g.dryMass!=null)){
    this.tiles.clear();this.distantShelves?.clear();
   }
@@ -2743,7 +2743,10 @@ export class CoastalPropsView {
  // cuts and jelly deposits so a handled shell keeps its group on reload.
  syncEmptyShells(land,sandTerrain,stones){
   if(this.view?.sketchWildlife)this.syncCasings(this.ecology?.emptyHobbleshells,'shell',appendShell,land,sandTerrain,stones);
-  if(this.view?.islandShore)this.syncCasings(this.ecology?.benthicBrood?.casts,'exuvia',appendExuvia,land,sandTerrain,stones);
+  if(this.view?.islandShore){
+   this.syncCasings(this.ecology?.benthicBrood?.casts,'exuvia',appendExuvia,land,sandTerrain,stones);
+   this.syncCasings(this.ecology?.crabCuticle?.casts,'carapace',appendExuvia,land,sandTerrain,stones);
+  }
  }
 
  syncCasings(events,kind,append,land,sandTerrain,stones){
@@ -2781,7 +2784,7 @@ export class CoastalPropsView {
     else if(cut.fringe)appendFrond(tile,cut.fringe);
     else if(cut.blade)appendBlade(tile,cut.blade);
     else if(cut.shell)appendShell(tile,land.depositionHabitat??land,cut.shell,appendProp);
-    else if(cut.exuvia)appendExuvia(tile,land.depositionHabitat??land,cut.exuvia,appendProp);
+    else if(cut.exuvia||cut.carapace)appendExuvia(tile,land.depositionHabitat??land,cut.exuvia??cut.carapace,appendProp);
     else if(cut.cordCut)refineCord(tile,cut.cordCut);
     else if(cut.stockCut||cut.burnThrough)splitStock(tile,cut.stockCut??cut.burnThrough);
     else if(cut.layer||cut.jelly)appendGelDeposit(tile,land.depositionHabitat??land,cut.layer??cut.jelly);
@@ -3325,7 +3328,7 @@ export class CoastalPropsView {
    this.signature = undefined;
    this.lastSeed = land.seed;
    this.lastStranding=0;this.exportedBells=0;
-   this.lastCasing={shell:0,exuvia:0};
+   this.lastCasing={shell:0,exuvia:0,carapace:0};
   }
   if (!sandTerrain && this.dynamicGroups.size > 0) {
    this.resetDisturbances();

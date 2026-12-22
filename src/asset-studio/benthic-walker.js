@@ -1,3 +1,4 @@
+import {stepFringe} from './shield-fringe.js';
 import {solveTwoLinkIK} from './coastal-kinematics.js';
 import {floorBelow,stableSlope} from './wildlife-routes.js';
 import {barriers,blocked} from './wildlife-barriers.js';
@@ -110,7 +111,7 @@ function articulate(a,w,plan,dt,land,water,flow,grounded){
 
 // Suspended paddles reach without purchase. Keep local contacts moving
 // with the integrated hand, even when the ordinary decision tick is paused.
-export function suspendWalker(a,dt,land,water=-Infinity,flow={x:0,z:0},plan=horseshoe){
+export function suspendWalker(a,dt,land,water=-Infinity,flow={x:0,z:0},plan=horseshoe,turn){
  const w=a.walk;
  w.contacts=0;w.spin*=exp(-dt*8);w.cycle+=dt*(a.carried?2.3:.7);
  for(const [i,f] of w.feet.entries()){
@@ -122,6 +123,7 @@ export function suspendWalker(a,dt,land,water=-Infinity,flow={x:0,z:0},plan=hors
   joint(f);
  }
  articulate(a,w,plan,dt,land,water,flow,false);
+ if(plan===horseshoe)stepFringe(a,dt,land,water,flow,turn);
 }
 
 // Foot servos request a tangential ground velocity at each planted foot.
@@ -209,4 +211,5 @@ export function walkBottom(a,dt,land,water,floor,heading,speed,flow={x:0,z:0},pl
   if(f.plant&&f.reachRatio>=.994){f.plant=false;w.contacts--;}
  }
  articulate(a,w,plan,dt,land,water,flow,true);
+ if(plan===horseshoe)stepFringe(a,dt,land,water,flow);
 }

@@ -307,7 +307,7 @@ const inventory=[
   "id": "ghost-crab",
   "name": "Atlantic Ghost Crab",
   "latin": "Ocypode quadrata",
-  "note": "During nest raids, hungry crabs can take exposed eggs and small downy chicks. Watch them retreat toward cover when a parent swoops. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
+  "note": "During nest raids, hungry crabs can take exposed eggs and small downy chicks. Watch them retreat toward cover when a parent swoops. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. On Shell Island the young grow in steps. Look for pale, empty molts. Claws appear only at the final molt, when the crab reaches full size. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",
@@ -316,7 +316,7 @@ const inventory=[
   "id": "fiddler-crab",
   "name": "Sand Fiddler Crab",
   "latin": "Leptuca pugilator",
-  "note": "Intertidal Swale Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. The male’s small claw fits into narrower gaps than the large display claw."
+  "note": "Intertidal Swale Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. It can push harder with a foothold. Struggling tires it and slows its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang on exposed ground. A dry, empty hobbleshell can offer a snug hiding place. On Shell Island the young grow in steps. Look for pale, empty molts. Claws appear only at the final molt, when the crab reaches full size. The male’s small claw fits into narrower gaps than the large display claw."
  },
  {
   "status": "Beach",
@@ -325,7 +325,7 @@ const inventory=[
   "id": "blue-crab",
   "name": "Atlantic Blue Crab",
   "latin": "Callinectes sapidus",
-  "note": "Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Immersion gives it purchase. A long struggle leaves less strength for the next swim. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang underwater. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
+  "note": "Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Immersion gives it purchase. A long struggle leaves less strength for the next swim. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang underwater. On Shell Island the young grow in steps. Look for pale, empty molts. Claws appear only at the final molt, when the crab reaches full size. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",
@@ -334,7 +334,7 @@ const inventory=[
   "id": "speckled-crab",
   "name": "Speckled Swimming Crab",
   "latin": "Arenaeus cribrarius",
-  "note": "Surf Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Immersion gives it purchase. A long struggle leaves less strength for the next swim. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang underwater. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
+  "note": "Surf Swimming Crab. Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming. Immersion gives it purchase. A long struggle leaves less strength for the next swim. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang underwater. On Shell Island the young grow in steps. Look for pale, empty molts. Claws appear only at the final molt, when the crab reaches full size. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",
@@ -593,7 +593,7 @@ const inventory=[
   "id": "mudbean",
   "name": "Fork crab",
   "latin": "Imagined species",
-  "note": "Holds its long, forked arms above the sand when startled. Grazes the damp strand and takes cover beneath raised rock edges and low roofs. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground."
+  "note": "Adults hold their long, forked arms above the sand when startled. Grazes the damp strand and takes cover beneath raised rock edges and low roofs. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground. On Shell Island the young grow in steps. Look for pale, empty molts. Claws appear only at the final molt, when the crab reaches full size."
  },
  {
   "status": "Beach",
@@ -737,7 +737,7 @@ const inventory=[
   "id": "brief-squid",
   "name": "Atlantic brief squid",
   "latin": "Lolliguncula brevis",
-  "note": "Appears during brief school visits. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The mantle turns as the squid switches from swimming to jetting."
+  "note": "Watch the broad fins ripple beside the blunt mantle. Its iridescent skin shifts color as it turns. Two feeding tentacles extend beyond eight shorter arms. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The mantle turns as the squid switches from swimming to jetting."
  },
  {
   "status": "Beach",
@@ -1126,7 +1126,7 @@ const inventory=[
   "id": "horseshoe-crab",
   "name": "Atlantic horseshoe crab",
   "latin": "Limulus polyphemus",
-  "note": "Look for pairs along sheltered banks at high tide. A female buries eggs at different depths. Watch for olive eggs exposed by the wash. Shorebirds can eat them. Moisture, temperature and oxygen affect how many hatch with the tide. Hatchlings start without a long tail. Young crabs sift tiny prey and shed pale hollow shells as they grow. Larger crabs hunt worms, snails and small crustaceans. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+  "note": "Shell Island’s horseshoe crabs have a fringe of long white hair around the front shield. It fans across the sand and trails in the current. Look for pairs along sheltered banks at high tide. A female buries eggs at different depths. Watch for olive eggs exposed by the wash. Shorebirds can eat them. Moisture, temperature and oxygen affect how many hatch with the tide. Hatchlings start without a long tail. Young crabs sift tiny prey and shed pale hollow shells as they grow. Larger crabs hunt worms, snails and small crustaceans. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Planned",

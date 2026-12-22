@@ -1,3 +1,4 @@
+import {drawBriefSquid,stepArms} from './brief-squid.js';
 import {drawCoastalFish} from './fish-form.js';
 import {fishLength,youngStage} from './coastal-fish-nursery.js';
 import {advanceAlarm,exert,power,respondToCue} from './wildlife-defence.js';
@@ -310,7 +311,14 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=n
   function line(from,to,width,color,opacity=.9,soft=.2){
    span(out,...from,...to,r*width,...color,opacity*fade,soft,uw,1,.32,0,soft>=.42?.3:0);
   }
-  if(v.speciesId==='brief-squid'){
+  function squidEye(side,silver){
+    lobe(.48,.04,side*.177,.105,.10,.047,silver);
+    lobe(.51,.055,side*.212,.063,.061,.022,[.012,.017,.023]);
+  }
+  if(v.speciesId==='brief-squid'&&fishPixels!=null){
+   drawBriefSquid(v,2*r*fishPixels/max(.01,distance),point,lobe,line,oval,out,fade,uw);
+   for(const side of [-1,1])squidEye(side,[.49,.53,.53]);
+  }else if(v.speciesId==='brief-squid'){
    const contraction=.95+.05*cos(p),flesh=[.52,.34,.32],silver=[.49,.53,.53];
    lobe(-.22,0,0,.65,.20*contraction,.22*contraction,flesh,.93,.17);
    lobe(.48,0,0,.23,.17,.20,[.55,.42,.40]);
@@ -323,8 +331,7 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=n
     lobe(-.56,-.015,side*.21,.28,.036,.22,[.54,.38,.37],.78,.31,.25*side*sin(p*.6));
     const stripe=lobe(-.18,.125,side*.14,.45,.058,.071,silver,.94);
     if(stripe)stripe.squidIridophore=true;
-    lobe(.48,.04,side*.177,.105,.10,.047,silver);
-    lobe(.51,.055,side*.212,.063,.061,.022,[.012,.017,.023]);
+    squidEye(side,silver);
    }
    // Taper the eight arms around the mouth. The longer feeding tentacles
    // extend toward prey and have a distinct terminal club.
@@ -734,6 +741,7 @@ export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
    const posture=v.yaw+(escape?PI:0);
    const diff=posture-(v.bodyYaw??v.yaw);
    v.bodyYaw=(v.bodyYaw??v.yaw)+Math.atan2(sin(diff),cos(diff))*(1-Math.exp(-6*dt));
+   if(ctx.smallBedWildlife)stepArms(v,dt,ctx.sea?.flow?.(v.x,v.z));
   }
   if(prey && inWaterway(v,ctx,v.visibility>.5) && hypot(prey.x-v.x,prey.z-v.z,prey.y-v.y)<v.size+.08){
    if(prey.speciesId==='brief-squid'){

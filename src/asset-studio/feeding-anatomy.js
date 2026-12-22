@@ -1,5 +1,5 @@
 import {birdAnatomy,shorebirdForms,billProfile,neckStroke} from './shorebird-form.js';
-import {clawPose,crabForms,cheliped} from './crab-form.js';
+import {clawPose,crabForms,cheliped,hasChelae} from './crab-form.js';
 import {sketchById} from './sketch-fauna/residents.js';
 import {body} from './shelter-traits.js';
 
@@ -43,7 +43,7 @@ export function feedingChains(a,size=body(a)){
  if(a.feedingChains)return a.feedingChains;
  if(shorebirdForms[a.speciesId])return [bill(a,size)];
  const crab=a.crabForm??crabForms[a.speciesId];
- if(crab){
+ if(crab&&hasChelae(a)){
   const pair=[claw(a,size,-1)];
   if(crab.largeClaw&&a.sex==='M')pair.push(claw(a,size,1));
   return pair;

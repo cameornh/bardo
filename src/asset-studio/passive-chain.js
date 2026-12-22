@@ -32,7 +32,7 @@ function constrain(p,q,length){
 
 // A minimum chord across neighbouring links bounds the hinge angle.
 // The first chord uses a virtual link along the parent tangent.
-export function advanceChain(chain,space,root,dir,h,body,limits){
+export function advanceChain(chain,space,root,dir,h,body,limits,medium){
  const {nodes,length}=chain,parts=space.parts;
  const chord=2*length*cos(.5*limits.bend);
  const drag=exp(-h*limits.drag);
@@ -42,7 +42,16 @@ export function advanceChain(chain,space,root,dir,h,body,limits){
  for(let i=0;i<n;i++){
   const q=nodes[i];
   q.ox=q.x;q.oy=q.y;q.oz=q.z;
-  q.x+=q.vx*drag*h;q.z+=q.vz*drag*h;q.y+=(q.vy*drag-9.81*h)*h;
+  if(medium&&q.y<medium.surface){
+   // Integrate linear drag relative to orbital velocity, with buoyancy.
+   const k=medium.resistance,flow=medium.flow;
+   const blend=-Math.expm1(-k*h),down=9.81*(1-1/medium.density);
+   q.x+=(q.vx+(flow.x-q.vx)*blend)*h;
+   q.z+=(q.vz+(flow.z-q.vz)*blend)*h;
+   q.y+=(q.vy+((flow.y??0)-q.vy-down/k)*blend)*h;
+  }else{
+   q.x+=q.vx*drag*h;q.z+=q.vz*drag*h;q.y+=(q.vy*drag-9.81*h)*h;
+  }
   q.y=max(q.y,q.ground+q.r);
  }
  const smooth=1-exp(-h*limits.stiffness);
@@ -57,8 +66,8 @@ export function advanceChain(chain,space,root,dir,h,body,limits){
   r.x-=dx/r.m;r.y-=dy/r.m;r.z-=dz/r.m;
  }
  const contacts=[];
- let bx=0,by=0,bz=0;
- for(let pass=0;pass<10;pass++){
+ let bx=0,by=0,bz=0,ix=0,iy=0,iz=0;
+ for(let pass=0;pass<(limits.passes??10);pass++){
   for(let j=0;j<n;j++){
    const i=pass%2?j:n-1-j;
    const q=nodes[i],p=i?nodes[i-1]:base,r=i>1?nodes[i-2]:i?base:guide;
@@ -95,6 +104,20 @@ export function advanceChain(chain,space,root,dir,h,body,limits){
  }
  for(let i=0;i<n;i++){
   const q=nodes[i],contact=contacts[i];
+  if(medium?.floor){
+   // Small, very light sections can travel several link lengths per
+   // sample in a breaker. Limit residual stretch after the bend passes
+   // and send the tension impulse back to the carrier.
+   const p=i?nodes[i-1]:root;
+   const x=q.x-p.x,y=q.y-p.y,z=q.z-p.z,d=hypot(x,y,z);
+   if(d>length){
+    const f=1-length/d;
+    q.x-=x*f;q.y-=y*f;q.z-=z*f;
+    ix+=x*f*q.m/h;iy+=y*f*q.m/h;iz+=z*f*q.m/h;
+   }
+   q.ground=medium.floor(q.x,q.z);
+   q.y=max(q.y,q.ground+q.r);
+  }
   const friction=q.y<=q.ground+q.r+1e-6?exp(-h*limits.friction):1;
   q.vx=(q.x-q.ox)/h*friction;q.vy=(q.y-q.oy)/h;q.vz=(q.z-q.oz)/h*friction;
   if(contact)reaction(space,contact.p,q,q.m*contact.x/h,q.m*contact.y/h,q.m*contact.z/h);
@@ -102,6 +125,6 @@ export function advanceChain(chain,space,root,dir,h,body,limits){
  const x=body.mass/h*(base.x-root.x+guide.x-root.x+dir.x*length-bx);
  const y=body.mass/h*(base.y-root.y+guide.y-root.y+dir.y*length-by);
  const z=body.mass/h*(base.z-root.z+guide.z-root.z+dir.z*length-bz);
- chain.load=hypot(x,y,z)/h;
- return {x,y,z,bx,by,bz};
+ chain.load=hypot(x+ix,y+iy,z+iz)/h;
+ return {x:x+ix,y:y+iy,z:z+iz,bx,by,bz};
 }

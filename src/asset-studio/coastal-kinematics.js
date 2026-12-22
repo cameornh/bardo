@@ -1,4 +1,4 @@
-import {crabForms,clawPose} from './crab-form.js';
+import {crabForms,clawPose,hasChelae} from './crab-form.js';
 import {spineOffsets} from './wildlife-spines.js';
 import {bedRevision} from './fauna-contact.js';
 // Analytical inverse kinematics, decentralized arthropod gait coordination,
@@ -191,9 +191,10 @@ function cachedHeightAt(cache, land, x, z) {
  * Create zero-allocation 8-leg + 2-claw kinematic rig for a crab agent or placed crab link.
  */
 export function createCrabRig(agent, land = null) {
- const width = agent.width || 0.04;
- const len = agent.len || width * 0.82;
- const height = agent.height || width * 0.45;
+ const scale = agent.crabStage==null?1:agent.sizeScale;
+ const width = (agent.width || 0.04)*scale;
+ const len = agent.len?agent.len*scale:width*.82;
+ const height = agent.height?agent.height*scale:width*.45;
  const hw = width * 0.5;
  const hl = len * 0.5;
  const ht = height * 0.5;
@@ -272,7 +273,7 @@ export function createCrabRig(agent, land = null) {
  }
 
  const claws = [];
- for (const side of [-1, 1]) {
+ if(hasChelae(agent))for (const side of [-1, 1]) {
   claws.push({
    side,
    shX: agent.x, shY: agent.y, shZ: agent.z,
@@ -301,9 +302,10 @@ export function createCrabRig(agent, land = null) {
  */
 export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, alertStage = 0, time = 0) {
  const rig = agent.crabRig || createCrabRig(agent, land);
- const width = agent.width || 0.04;
- const len = agent.len || width * 0.82;
- const height = agent.height || width * 0.45;
+ const scale = agent.crabStage==null?1:agent.sizeScale;
+ const width = (agent.width || 0.04)*scale;
+ const len = agent.len?agent.len*scale:width*.82;
+ const height = agent.height?agent.height*scale:width*.45;
  const hw = width * 0.5;
  const hl = len * 0.5;
  const ht = height * 0.5;
@@ -346,7 +348,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
   rig.comHeave = 0;
   // Still animate chelipeds when stationary (e.g. fiddler-crab waving)
   const groundedClampStatic = !!(land && swimBlend <= 0.25 && alertStage !== 3 && (agent.burrowDepth || 0) <= 0.001);
-  for (let c = 0; c < 2; c++) {
+  for (let c = 0; c < rig.claws.length; c++) {
    const claw = rig.claws[c];
    const s = claw.side;
    const isMajorFiddler = isMaleFiddler && ((agent.clawRight ? 1 : -1) === s);
@@ -614,7 +616,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
  rig.comHeave = swimBlend > 0.25 ? 0 : (walkHeave + bounceHeave);
 
  // Articulated 2-segment chelipeds (claws)
- for (let c = 0; c < 2; c++) {
+ for (let c = 0; c < rig.claws.length; c++) {
   const claw = rig.claws[c];
   const s = claw.side;
   const isMajorFiddler = isMaleFiddler && ((agent.clawRight ? 1 : -1) === s);

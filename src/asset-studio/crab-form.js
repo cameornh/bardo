@@ -8,6 +8,16 @@ export const crabForms={
  'fiddler-crab':{...walking,largeClaw:major},
  'blue-crab':paddle,'speckled-crab':paddle
 };
+// Legacy rigs and hermits have no developmental transition.
+export const hasChelae=a=>a.crabStage==null||a.lifeStage==='adult';
+
+// Without chelipeds the mouth must reach the prey's near surface.
+export function strikeRadius(a,prey,sweep){
+ if(hasChelae(a))return sweep;
+ const edge=.5*(prey.width??prey.len??0)*(prey.sizeScale??1);
+ return Math.min(sweep,.5*a.len*a.sizeScale+edge);
+}
+
 export function cheliped(a,side){
  const form=a.crabForm??crabForms[a.speciesId];
  return form.largeClaw&&a.sex==='M'&&side===(a.clawRight?1:-1)?form.largeClaw:form;

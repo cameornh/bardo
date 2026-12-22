@@ -1,3 +1,4 @@
+import {armPath,armRadius,finSection} from './brief-squid.js';
 import {tailPose,horseshoe} from './benthic-walker.js';
 import {Vector3} from 'three';
 import {shorebirdForms,birdAnatomy,shorebirdWing} from './shorebird-form.js';
@@ -78,6 +79,13 @@ export function envelope(a,{l,w,h},land,mouth){
   if(a.walk.tailScale!==0){
    segment(out,p(root),p(mid),.015*l);segment(out,p(mid),p(tip),.009*l);
   }
+  for(const lock of a.walk.fringe?.locks??[]){
+   let from=new V().copy(lock.root);
+   for(const q of lock.nodes){
+    const to=new V().copy(q);
+    segment(out,from,to,q.r);from=to;
+   }
+  }
   for(const f of a.walk.feet)segment(out,p([f.kx,f.ky,f.kz]),p([f.fx,f.fy,f.fz]),.011*l);
   return out;
  }
@@ -118,6 +126,28 @@ export function envelope(a,{l,w,h},land,mouth){
  const foot=a.kind&&a.height==null&&a.perch==null&&a.refuge?.gap==null;
  out.push(oval(point(0,foot?.5*h:0,0),forward,vertical,side,.5*l,.5*h,.5*w));
  if(mouth)return out;
+ if(a.armPose){
+  const r=a.size;
+  for(let i=0;i<5;i++){
+   const f=finSection(a,(i+.5)/5,5);
+   for(const sign of [-1,1]){
+    const width=side.clone().addScaledVector(vertical,f.slope*sign);
+    const span=width.length();
+    width.normalize();
+    out.push(oval(point(f.x*r,f.y*r,sign*f.z*r),forward,width.clone().cross(forward),width,
+     f.length*r,f.height*r,f.width*r*span));
+   }
+  }
+  for(let i=0;i<10;i++){
+   let prev;
+   const path=armPath(a,i);
+   for(const [j,[x,y,z]] of path.entries()){
+    const tip=point(x*a.size,y*a.size,z*a.size);
+    if(prev)segment(out,prev,tip,r*armRadius(i,(j-.5)/(path.length-1)));
+    prev=tip;
+   }
+  }
+ }
  if(beachBirds[a.speciesId]&&a.bipedRig){
   const {eye,tip,radius}=billLandmarks(a);
   const head=new V(eye.x,eye.y,eye.z);

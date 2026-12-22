@@ -1,3 +1,4 @@
+import {hasChelae,strikeRadius} from './crab-form.js';
 import {probeSpawn} from './shore-probes.js';
 import {withinStrike} from './shelter-traits.js';
 import {stepBedAnimal} from './coastal-bed-animals.js';
@@ -550,7 +551,7 @@ export function stepCyberneticLoop(agent, dt, percepts = {}, profile = {}) {
 /**
  * Initialize behavioral ecology, homeostatic drive, and escape state fields on an agent or placed link.
  */
-export function initAgentDrives(agent, rng = null) {
+export function initAgentDrives(agent, rng = null, minGrowth = .20) {
  const r0 = rng ? rng() : detHash((agent.id || 1) * 13 + 7);
  const r1 = rng ? rng() : detHash((agent.id || 1) * 31 + 19);
  const rB = rng ? rng() : detHash((agent.id || 1) * 53 + 29);
@@ -594,7 +595,7 @@ export function initAgentDrives(agent, rng = null) {
  agent.stamina = clamp(agent.stamina ?? lerp(0.68, 1.0, r0), 0.1, 1);
  const isJuv = !isFlier(agent.guild) && (agent.lifeStage === 'juvenile' || (agent.lifeStage === undefined && rL < 0.22));
  agent.lifeStage = isJuv ? 'juvenile' : 'adult';
- agent.growth = isFlier(agent.guild)?1:clamp(agent.growth ?? (isJuv ? lerp(0.36, 0.78, rB) : 1.0), 0.20, 1.0);
+ agent.growth = isFlier(agent.guild)?1:clamp(agent.growth ?? (isJuv ? lerp(0.36, 0.78, rB) : 1.0), minGrowth, 1.0);
  agent.sizeScale = 0.60 + 0.40 * agent.growth;
  // Approximate demographic lifetimes in days, with individual variation.
  // Motion and handling stay on the interactive clock. Ages are in hours.
@@ -867,7 +868,7 @@ function shellExposure(hunter,shell,ecology,d2){
  if(hunter.speciesId!=='blue-crab'||shell.jetTimer>0||shell.state==='jet-swimming')return exposure;
  const radius=.5*shell.width*(shell.sizeScale??1);
  if(!(radius>0 && shell.y-shell.bedY<=2*radius))return exposure;
- const contact=clamp((crabReach+radius-Math.sqrt(d2))/radius,0,1);
+ const contact=clamp((strikeRadius(hunter,shell,crabReach)+radius-Math.sqrt(d2))/radius,0,1);
  return exposure+(1-exposure)*contact;
 }
 
@@ -885,7 +886,7 @@ const duneMouths={racerunners:2,tigerBeetles:5};
 // proximity alone would allow a swimming crab to catch prey above a ledge.
 function canReachFlat(a,p,ctx){
  if(a.guild==='swimmingCrabs' && (p.guild==='bayScallops'||p.guild==='seagrassShrimp') &&
-    Math.abs(a.y-p.y)>crabReach)return false;
+    Math.abs(a.y-p.y)>strikeRadius(a,p,crabReach))return false;
  if(a.guild==='ghostCrabs' && (p.guild==='kelpFlies'||p.guild==='sandGnats')){
   const bed=ctx.land?.height?.(p.x,p.z)??p.bedY??p.y;
   const water=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,p.x,p.z)??ctx.seaLevel;
@@ -957,6 +958,7 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  const {ecology,time=0,bioHours=0}=ctx;
  if (!prey || predator.isPlaced || ctx.paused || time<(predator.digestUntil??0) ||
      !canHunt(predator,prey,ecology) || !canReachFlat(predator,prey,ctx) || ((prey.visibility??1)<=.05 && !probingHopper(predator,prey))) return false;
+ if(!hasChelae(predator)&&Math.hypot(predator.x-prey.x,predator.z-prey.z,prey.y-predator.y)>strikeRadius(predator,prey,Infinity))return false;
  if(prey.refuge?.gap!=null&&!ctx.shelters?.canReach(predator,prey,true))return false;
  if(predator.guild==='racerunners'){
   if((predator.activity??1)<racerunnerActivityFloor || predator.state==='sheltered' ||
@@ -1076,7 +1078,7 @@ function stepPhysiology(a, dt, ctx, isPlaced, exposure) {
  // Once running, only the shared clock advances live and archived juveniles.
  const timedLizard=a.guild==='racerunners' && (ctx.elapsedHours>0 || ctx.ecology?.ecoHours>0);
  const nurseryResident=timedLizard||a.guild==='rays'||a.guild==='baitfish'||a.guild==='pinfish'||a.guild==='sheepsheadMinnows'||a.guild==='marshPeriwinkles'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
- if (!a.bedAnimal && !a.natalSite && !nurseryResident && a.lifeStage === 'juvenile' && a.energy > 0.50) {
+ if (a.crabStage==null && !a.bedAnimal && !a.natalSite && !nurseryResident && a.lifeStage === 'juvenile' && a.energy > 0.50) {
   a.growth = clamp((a.growth ?? 0.6) + dt * 0.022 * (a.energy - 0.35), 0.2, 1.0);
   a.sizeScale = 0.60 + 0.40 * a.growth;
   if (a.growth >= 0.995) {
@@ -1410,7 +1412,7 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
    const dT = Math.max(0.05, Math.hypot(tx, tz));
    const pathBlocked = a.fear>.25 && dB > 0.45 && dT < 1.15 && ((toBX * tx + toBZ * tz) / (dB * dT)) > 0.55;
 
-   if (pathBlocked && dT < 0.95) {
+   if (pathBlocked && hasChelae(a) && dT < 0.95) {
     a.state = 'threat-display';
     a.stateLabel = 'defensive meral claw spread';
     a.vx = -(tx / dT) * 0.25; a.vz = -(tz / dT) * 0.25;
@@ -1505,7 +1507,7 @@ function aiGhostCrab(a, dt, ctx, isPlaced, s) {
     const dx = best.x - a.x, dz = best.z - a.z;
     const d = Math.max(0.01, Math.hypot(dx, dz));
     const reachable=!(stranded||bestIsCarcass) || Math.abs(land.height(best.x,best.z)-bedRaw)<.08;
-    if (reachable && withinStrike(a,best,ctx,d < (stranded ? stranded.size+.04 : .26))) {
+    if (reachable && withinStrike(a,best,ctx,d < (stranded ? stranded.size+.04 : strikeRadius(a,best,.26)))) {
      if(stranded){
       const amount=ecology?.consumeDrifter?.(stranded,a);
       if(amount>0){
@@ -1647,7 +1649,7 @@ function aiFiddlerCrab(a, dt, ctx, isPlaced, s) {
   } else {
    a.waveTimer = (a.waveTimer ?? 2) - dt * (ecoTide?.phaseLabel === 'ebb' ? 1.25 : 1.0);
    if (a.waveTimer <= 0) {
-    if (!floodRetreat && a.sex === 'M' && a.hunger < 0.65 && localW.spd < 10) {
+    if (!floodRetreat && hasChelae(a) && a.sex === 'M' && a.hunger < 0.65 && localW.spd < 10) {
      a.state = a.state === 'waving' ? 'feeding' : 'waving';
      a.stateLabel = a.state === 'waving' ? 'waving major claw' : 'deposit-feeding on mud rim';
     } else {
@@ -1766,7 +1768,7 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
      const stock = ecology?.foodAt?.(p.guild,p.foodSector??a.foodSector)??1;
      // Scarcity shortens the search range. Within reach the crab has
      // already found this individual, though blades can still shelter it.
-     const access = d2 < crabReach**2 ? 1 : Math.min(1, availability(stock));
+     const access = d2 < strikeRadius(a,p,crabReach)**2 ? 1 : Math.min(1, availability(stock));
      if (!access) continue;
      const searchCost = d2 / (exposure * exposure * access);
      if (searchCost < bestD2) { bestD2 = searchCost; preyTarget = p; }
@@ -1778,8 +1780,8 @@ function aiSwimmingCrab(a, dt, ctx, isPlaced, s) {
     notice(a,preyTarget.id,'food',preyTarget.x,preyTarget.y??bedRaw,preyTarget.z,.6,time,.8);
     const dx = preyTarget.x - a.x, dz = preyTarget.z - a.z;
     const d = Math.max(0.04, Math.hypot(dx, dz));
-    if (crabSearchDistance2(a,preyTarget)<crabReach**2 && consumePrey(a, preyTarget, 0.30, ctx, 'crab capture')) {
-     a.state = 'feeding'; a.stateLabel = `crushing ${preyTarget.commonName || 'benthic prey'}`;
+    if (crabSearchDistance2(a,preyTarget)<strikeRadius(a,preyTarget,crabReach)**2 && consumePrey(a, preyTarget, 0.30, ctx, 'crab capture')) {
+     a.state = 'feeding'; a.stateLabel = `${hasChelae(a)?'crushing':'feeding on'} ${preyTarget.commonName || 'benthic prey'}`;
     } else {
      const castOsc = Math.sin(time * 1.4 + idNum) * 0.45;
      desVx = (dx / d) * 0.26 - fux * 0.06 + crossX * castOsc * 0.12;

@@ -1,3 +1,5 @@
+import {helmet,drawFringe} from './shield-fringe.js';
+import {crabCast} from './crab-cast.js';
 import {looseGrain} from './shore-bedload.js';
 import {createWalker,horseshoe,tailPose} from './benthic-walker.js';
 
@@ -10,16 +12,6 @@ const ridge=(x,w)=>exp(-(x*x)/(w*w));
 // Cross sections of the two shields. u runs across the animal, v along
 // each shield from the hinge. The helmet sweeps back into genal spines.
 // The median ridge, eye ridges and axial furrows are part of the surface.
-function helmet(u,v){
- const a=abs(u),t=(v-.33)/.67,r=sqrt(max(0,1-u*u)),b=max(0,-t)*2.03;
- const z=u*.25*(1-.07*b*b);
- const x=t<0?.056-b*(.109+.133*a**8):.056+.257*t*r;
- const flank=(1-u*u)*max(0,1-t*t);
- const ridgeHeight=.012*ridge(a-.54+.18*t,.072)+.009*ridge(a,.053)-.007*ridge(a-.405,.067);
- const y=-.034+(.112+ridgeHeight)*sqrt(flank)+.005*ridge(flank-.064,.042)
-  -.018*b*a+.009*ridge(b-.88,.085);
- return [x,y,z];
-}
 function abdomen(u,v){
  const a=abs(u),t=v*v;
  const x=horseshoe.hinge-horseshoe.back*v+.022*t*a;
@@ -110,8 +102,8 @@ export function drawHorseshoe(p,bed,pixels,rows,ellipsoid,visibility){
   return;
  }
  for(const body of [helmet,abdomen]){
-  const front=body===helmet,N=front?(fine?32:mid?16:8):(fine?22:mid?12:6);
-  const M=front?(fine?22:mid?12:6):(fine?14:mid?8:4);
+  const front=body===helmet,N=front?(fine?28:mid?16:8):(fine?18:mid?12:6);
+  const M=front?(fine?18:mid?12:6):(fine?11:mid?8:4);
   for(const f of plate(body,N,M)){
    const e=emit(front?f.p:rear(f.p),front?f.a:pitch(f.a),front?f.b:pitch(f.b),.21,f.color);
    if(!e)return;
@@ -161,6 +153,7 @@ export function drawHorseshoe(p,bed,pixels,rows,ellipsoid,visibility){
   }
  }
  if(p.cast)return;
+ drawFringe(p,y,bed,pixels,rows,ellipsoid,visibility);
  emit([.094,-.024,0],[.192,0,0],[0,0,.211],.14,umber);
  emit(rear([-.145,-.022,0]),pitch([.101,0,0]),[0,0,.113],.18,umber);
  if(!mid)return;
@@ -184,13 +177,14 @@ export function drawHorseshoe(p,bed,pixels,rows,ellipsoid,visibility){
 // the last hinge pose, but have only a thin wall and no living underside.
 export function appendExuvia(tile,land,cast,append){
  const {x,z,len,serial}=cast,baseH=land.height(x,z);
- const d=len*.25,sx=(land.height(x+d,z)-baseH)/d,sz=(land.height(x,z+d)-baseH)/d;
- const grain=looseGrain(len,.011*len,1.16,{nx:-sx,ny:1,nz:-sz},land.shoreDistance(x,z)>135);
+ const span=cast.width??len,d=span*.25,sx=(land.height(x+d,z)-baseH)/d,sz=(land.height(x,z+d)-baseH)/d;
+ const grain=looseGrain(span,.011*len,1.16,{nx:-sx,ny:1,nz:-sz},land.shoreDistance(x,z)>135);
  const g={x,z,baseH,id:tile.groups.length,indices:[],itemIndices:[tile.items.length],fixed:false,
-  mass:1000*.19*len*len*grain.thickness*grain.relativeDensity,r:len*.73,grain,exuvia:cast,
-  stoneId:'exuvia:'+x+','+z+':'+serial};
+  mass:1000*(cast.width?.72:.19)*span*len*grain.thickness*grain.relativeDensity,r:cast.width?span*1.22:len*.73,grain,exuvia:cast,
+  stoneId:(cast.speciesId??'exuvia')+':'+x+','+z+':'+serial};
  const rows=[];
- drawHorseshoe({...cast,cast:true,walk:cast,y:baseH,ashore:true,sizeScale:1},null,64,rows,
+ if(cast.width)crabCast(cast,baseH,rows);
+ else drawHorseshoe({...cast,cast:true,walk:cast,y:baseH,ashore:true,sizeScale:1},null,64,rows,
   (out,cx,cy,cz,ax,ay,az,bx,by,bz,ratio,r,green,b)=>{
    const row={cx,cy,cz,a:[ax,ay,az],side:[bx,by,bz],depth:ratio*hypot(bx,by,bz),r,green,b};
    out.push(row);
@@ -211,6 +205,6 @@ export function appendExuvia(tile,land,cast,append){
  for(const i of g.indices)tile.ellipsoids[i].cy+=rise;
  [g.indices[0],g.indices[first]]=[g.indices[first],g.indices[0]];
  tile.groups.push(g);
- tile.items.push({x,y:baseH+rise,z,r:g.r,anchor:g,materialId:'horseshoe-exuvia',label:'Horseshoe crab molt'});
+ tile.items.push({x,y:baseH+rise,z,r:g.r,anchor:g,materialId:cast.width?'crab-exuvia':'horseshoe-exuvia',label:cast.width?'Crab molt':'Horseshoe crab molt'});
  return g;
 }

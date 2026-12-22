@@ -85,7 +85,8 @@ import * as T from 'three';
 import {INLAND_DIR_X, INLAND_DIR_Z, ALONG_DIR_X, ALONG_DIR_Z} from './coastal-climate.js';
 import {wrackCenter, bedPatch} from './coastal-props.js';
 import {waveHeight, reflectedSurfaceClip} from './wave-surface.js';
-import {crabForms,cheliped} from './crab-form.js';
+import {development,setCrabStage,surveyCast,growCrab} from './crab-development.js';
+import {crabForms,cheliped,hasChelae} from './crab-form.js';
 import {groundSupportHeight, createCrabRig, createBipedRig, stepBipedIK, createRayRig, createFishSpine, resolveFishSpine, solveFishSpine, solveLizardSpine, computePlacedMarkSwings} from './coastal-kinematics.js';
 import {StimulusField, initAgentDrives, plantGullOnPerch, updateAgentAI} from './coastal-ai.js';
 import {wetlandSurfaceGLSL, wetlandSurfaceUniforms} from './wetland-surface.js';
@@ -497,6 +498,7 @@ export class CoastalFaunaSim {
 
  _initAgentRig(agent, land) {
   const sp = agent.speciesId;
+  if(this.smallBedWildlife)setCrabStage(agent);
   if(sp==='horseshoe-crab'){
     agent.walk??=createWalker(agent);
     agent.sex??=agent.len<.405?'M':'F';
@@ -1075,7 +1077,8 @@ export class CoastalFaunaSim {
     _gLand: null, _gSandVer: 0, _gx: 1e9, _gz: 1e9, _gRad: 0, _gMargin: 0, _gRaw: 0, _gSup: 0,
     _wLand: null, _wSandVer: 0, _wDirX: 0, _wDirZ: 0, _wx: 1e9, _wz: 1e9, _wExp: 1,
    }, spec);
-   initAgentDrives(a, rng);
+   // The first hard shell can cover less than 20% of the growth clock.
+   initAgentDrives(a, rng, this.smallBedWildlife&&development[a.speciesId]?0:undefined);
    if(a.guild==='hermitCrabs')a.shellFit??=a.len*(spec.sizeScale??a.sizeScale)*1.06;
    const sp = a.speciesId;
    if(!(sp==='racerunner' && this.ecology?.duneHunterBudgets?.racerunners) && !spec.skipNursery && (!returning || spec.lifeStage!=='juvenile' || sp==='bonnethead-shark'))registerNursery(this.sectorRecords.get(secKey),a,land,swaleWater(this));
@@ -1196,7 +1199,7 @@ export class CoastalFaunaSim {
    const fresh=!this.archive.has(secKey);
    if(land.barrierRunup)barrierResidents(land,worldAtShore,band,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+7229)),pushAgent);
    if(this.sketchWildlife)seedSketches(land,worldAtShore,aMid,sectorIdx,
-    makeRng(sectorHash(this.seed,land.seed,sectorIdx,band==='bay'?23843:23741)),pushAgent,band==='bay');
+    makeRng(sectorHash(this.seed,land.seed,sectorIdx,band==='bay'?23843:23741)),pushAgent,band==='bay',this.smallBedWildlife);
    if(this.smallBedWildlife)seedBedAnimals(land,this.sectorRecords.get(secKey),
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+28797)),pushAgent,this.ecology,secKey,fresh);
    if(this.speciesCare)seedPairs(this,secKey,land,habitat,pushAgent);
@@ -1206,6 +1209,9 @@ export class CoastalFaunaSim {
    const bedRandom=this.smallBedWildlife&&this.archive.has(secKey)?
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+90211+epoch)):null;
    openSector(this,secKey,habitat,pushAgent,exchangeRng,bedRandom);
+   if(fresh&&this.smallBedWildlife)for(const a of this.agents){
+    if(a.sectorKey===secKey&&a.crabStage>0)surveyCast(a,this.ecology?.crabCuticle,land);
+   }
    if(fresh&&this.habitatTravel&&this.sketchWildlife){
     (this._shelters??=new Shelters()).seed(this,land,seaLevel,secKey,habitatTiles);
    }
@@ -2336,6 +2342,7 @@ export class CoastalFaunaSim {
     child.satiation = 0.35;
     child.age = 0;
     child.reproEnergy = 0;
+    if(parent.crabStage!=null)child.softHours=0;
     this._initAgentRig(child, activeLand);
     newBirths.push(child);
     return child;
@@ -2353,7 +2360,7 @@ export class CoastalFaunaSim {
     return this.agents[r.index];
    };
    const ctx = {
-    habitatTravel:this.habitatTravel,resolveThreat:this.habitatTravel?resolveThreat:null,
+    smallBedWildlife:this.smallBedWildlife,habitatTravel:this.habitatTravel,resolveThreat:this.habitatTravel?resolveThreat:null,
     shelters,wildlife,bedCounts,nests,nestCare:this.nestCare,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
     marshStand:this.marshStand,stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
     seaLevel, windSpd, windX, windZ,
@@ -2415,7 +2422,11 @@ export class CoastalFaunaSim {
      a.swimFromX=a.x; a.swimFromY=a.y; a.swimFromZ=a.z;
     }
     a.age=(a.age??0)+elapsedHours;
-    if(a.walk&&elapsedHours>0&&(a.lifeStage!=='adult'||a.softHours>0)){
+    if(a.crabStage!=null){
+     if(elapsedHours>0&&(a.lifeStage==='juvenile'||a.softHours>0)&&
+      growCrab(a,elapsedHours,ecology,activeLand,waterHeightAt(sea,activeLand,a.x,a.z))&&a.crabRig)
+      createCrabRig(a,activeLand);
+    }else if(a.walk&&elapsedHours>0&&(a.lifeStage!=='adult'||a.softHours>0)){
      const floor=floorBelow(activeLand,a.x,a.z,a.y);
      growCuticle(a,ecology,elapsedHours,floor,waterHeightAt(sea,activeLand,a.x,a.z),activeLand);
     }else if(!a.bedAnimal&&a.guild!=='hermitCrabs' && a.lifeStage==='juvenile' && !a.natalSite && a.growth<1 && a.energy>.5){
@@ -2751,7 +2762,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   // Seat these small residents once. A second sand displacement in the
   // vertex shader can bury a whole cricket or separate it from its legs.
   if(groundContact?.land)for(let i=first;i<out.length;i++)out[i].bedAligned=true;
-  if(rec.squid)drawVisitors(rec.squid,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record,null,outside);
+  if(rec.squid)drawVisitors(rec.squid,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record,sim.smallBedWildlife?focalPixels||600:null,outside);
   if(rec.mackerel)drawVisitors(rec.mackerel,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record,sim.shapedFish?focalPixels:null,outside);
   if(rec.visitors)drawVisitors(rec.visitors,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,groundContact?.land?sim.land:null,record,null,outside);
  }
@@ -3029,7 +3040,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
      pushSegment(out, cl.elX, cl.elY, cl.elZ, cl.tipX, cl.tipY - openLift * 0.2, cl.tipZ, hw * shape.palm, a.clawTip[0], a.clawTip[1], a.clawTip[2], 0.97 * dens, 0.06, uw, 0.78, 0.20, 0.0, 0.0, 0.05);
      pushSegment(out, cl.elX + dx * shape.hinge, cl.elY + dy * shape.hinge + hw * 0.05, cl.elZ + dz * shape.hinge, cl.tipX + dx * shape.overhang, cl.tipY + openLift, cl.tipZ + dz * shape.overhang, hw * shape.finger, a.clawTip[0] * 0.95, a.clawTip[1] * 0.95, a.clawTip[2] * 0.95, 0.96 * dens, 0.06, uw, 0.78, 0.20, 0.0, 0.0, 0.06);
     }
-   } else {
+   } else if(hasChelae(a)){
     for (const s of [-1, 1]) {
      pushEllipsoid(out, a.x + lx * s * hw * 0.72 + fx * hl * 0.92, a.y, a.z + lz * s * hw * 0.72 + fz * hl * 0.92, fx * hl * 0.65 + lx * s * hl * 0.35, 0, fz * hl * 0.65 + lz * s * hl * 0.35, lx * hw * 0.14, 0, lz * hw * 0.14, 0.8, a.accent[0], a.accent[1], a.accent[2], 0.96 * dens, 0.07, uw, 0.24, 0.0, 0.0, 0.04);
     }
@@ -3439,7 +3450,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
   m[i4+3]=Math.round(255*b.r)+256*Math.round(255*b.g)+65536*Math.round(255*b.b);
  }
  dstMat[i4] = e.rough ?? 0.42; dstMat[i4 + 1] = e.metal ?? 0.0; // Opaque eye lenses reuse the negative half of the transmission channel.
- dstMat[i4 + 2] = e.squidIridophore ? -3 : e.beetleCuticle ? -2 : e.retroreflection ? -e.retroreflection : e.trans ?? 0.0; dstMat[i4 + 3] = e.bedClear ?? 0.05;
+ dstMat[i4 + 2] = e.squidIridophore ? -2-(e.spacing??1) : e.beetleCuticle ? -2 : e.retroreflection ? -e.retroreflection : e.trans ?? 0.0; dstMat[i4 + 3] = e.bedClear ?? 0.05;
 }
 
 function updateFaunaInstances(mesh, count) {
@@ -3802,7 +3813,7 @@ export class CoastalFaunaView {
     #endif
 
     ${view.spectralOptics?`if(vMat.z < -1.5){
-     vec2 coat=vMat.z < -2.5?vec2(7.,1.):vec2(5.,.98);
+     vec2 coat=vMat.z < -2.5?vec2(7.,-vMat.z-2.):vec2(5.,.98);
      vec3 outward=faceforward(nSurf,pSurf-cameraPosition,nSurf);
      vec3 iridescent=coatSurface(lit,coat,pSurf,pSurf,outward,vec3(1.,0.,0.),sunVis);
      lit=mix(lit,iridescent,coat.x==7.?.76:.44);

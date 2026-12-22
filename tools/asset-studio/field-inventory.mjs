@@ -1,6 +1,7 @@
 import {marshPlants} from '../../src/asset-studio/salt-marsh.js';
 import {myrtleOak} from '../../src/asset-studio/dune-scrub.js';
 import {shorebirdForms} from '../../src/asset-studio/shorebird-form.js';
+import {development} from '../../src/asset-studio/crab-development.js';
 import {crabForms} from '../../src/asset-studio/crab-form.js';
 import {profile} from '../../src/asset-studio/shelter-traits.js';
 import {readFileSync} from 'node:fs';
@@ -74,7 +75,7 @@ group('Beach','Animals','Gulf visitors',[
  ['moon-jelly','Moon jelly','Aurelia spp.','Four rings show through the bell. Alongside plankton, the short fringe can catch drifting eggs and very small fish.'],
  ['sea-nettle','Sea nettle','Chrysaora spp.','Long tentacles trail beneath a striped bell. The nettle shares its feeding time between plankton, drifting eggs and small fish. Larger fry have a better chance of swimming clear.'],
  ['portuguese-man-o-war','Portuguese man o’ war','Physalia physalis','A floating colony, shown stranded on sand. In the water its trailing strands catch small fish. A fry can still be vulnerable after it leaves the nursery.'],
- ['brief-squid','Atlantic brief squid','Lolliguncula brevis','Appears during brief school visits.'],
+ ['brief-squid','Atlantic brief squid','Lolliguncula brevis','Watch the broad fins ripple beside the blunt mantle. Its iridescent skin shifts color as it turns. Two feeding tentacles extend beyond eight shorter arms.'],
  ['spanish-mackerel','Spanish mackerel','Scomberomorus maculatus','This seasonal hunter has gold spots, a dark first dorsal fin and rows of finlets leading to a deeply forked tail.'],
  ['cownose-ray','Cownose ray','Rhinoptera bonasus','A seasonal visitor to shallow feeding grounds.']
 ]);
@@ -142,7 +143,7 @@ const bedNotes={
  grassIsopods:'This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts.',
  variegatedUrchins:'Short, pale spines part around five rows of tube feet. This slow grazer crops blades in living seagrass meadows, returning scraps to the sediment.',
  seaCucumbers:'Look for the mottled back and small feeding tentacles sweeping the sand. It digests organic particles and leaves the rest on the bottom.',
- horseshoeCrabs:'Look for pairs along sheltered banks at high tide. A female buries eggs at different depths. Watch for olive eggs exposed by the wash. Shorebirds can eat them. Moisture, temperature and oxygen affect how many hatch with the tide. Hatchlings start without a long tail. Young crabs sift tiny prey and shed pale hollow shells as they grow. Larger crabs hunt worms, snails and small crustaceans.'
+ horseshoeCrabs:'Shell Island’s horseshoe crabs have a fringe of long white hair around the front shield. It fans across the sand and trails in the current. Look for pairs along sheltered banks at high tide. A female buries eggs at different depths. Watch for olive eggs exposed by the wash. Shorebirds can eat them. Moisture, temperature and oxygen affect how many hatch with the tide. Hatchlings start without a long tail. Young crabs sift tiny prey and shed pale hollow shells as they grow. Larger crabs hunt worms, snails and small crustaceans.'
 };
 for(const s of smallBed)add(s.aggregate?'Aggregate':'Beach',s.aggregate?'Plants & algae':'Animals',
  'Seagrass & seabed',s.id,s.name,s.scientific,bedNotes[s.pool]+' Look under Microhabitats in the transect menu.');
@@ -229,6 +230,7 @@ for(const r of records){
  }
  if(shorebirdForms[r.id])
   r.note+=' A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip.';
+ if(development[r.id])r.note+=' On Shell Island the young grow in steps. Look for pale, empty molts. Claws appear only at the final molt, when the crab reaches full size.';
  if(crabForms[r.id]){
   if(crabForms[r.id].largeClaw)r.note+=' The male’s small claw fits into narrower gaps than the large display claw.';
   else r.note+=' Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside.';

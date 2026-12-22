@@ -145,6 +145,7 @@ export class CoastalEcologySim {
   if('origins' in this){
    splitBenthos(this.resources);
    this.benthicBrood=broodState();
+   this.crabCuticle={casts:[]};
   }
   this.guilds = {
    moleCrabs: 1.0,
@@ -1471,7 +1472,7 @@ export class CoastalEcologySim {
  snapshot() {
   return {
    ...(this.origins?{origins:structuredClone(this.origins)}:{}),
-   ...(this.benthicBrood?{benthicBrood:structuredClone(this.benthicBrood)}:{}),
+   ...(this.benthicBrood?{benthicBrood:structuredClone(this.benthicBrood),crabCuticle:structuredClone(this.crabCuticle)}:{}),
    ...(this.gelStock?{gelStock:structuredClone(this.gelStock),jellyStrandings:structuredClone(this.jellyStrandings)}:{}),
    ...(this.sketchWildlife?{emptyHobbleshells:structuredClone(this.emptyHobbleshells),reefEdits:structuredClone(this.reefEdits)}:{}),
    seed: this.seed, liveCalendar:this.liveCalendar,individualExchange:this.individualExchange,

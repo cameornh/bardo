@@ -6,7 +6,7 @@ export const sketches=[
  {id:'petal-mite',name:'Petal mite',guild:'petalMites',length:.029,width:.9,height:.51,pace:.048,
   food:{wrack:1},color:[.245,.083,.047],zone:'Open beach',note:'A long rust-colored snout emerges from a coat of pale bristles. Searches driftwood for scraps and darts out when a shelter is lifted.'},
  {id:'mudbean',name:'Fork crab',guild:'mudbeans',length:.056,width:1.52,height:.56,pace:.105,
-  food:{benthicAlgae:.65,wrack:.35},color:[.247,.139,.084],zone:'Open beach',note:'Holds its long, forked arms above the sand when startled. Grazes the damp strand and takes cover beneath raised rock edges and low roofs.'},
+  food:{benthicAlgae:.65,wrack:.35},color:[.247,.139,.084],zone:'Open beach',note:'Adults hold their long, forked arms above the sand when startled. Grazes the damp strand and takes cover beneath raised rock edges and low roofs.'},
  {id:'hobbleshell',name:'Hobbleshell',guild:'hobbleshells',length:.285,width:.65,height:.92,pace:.072,
   food:{benthicAlgae:.6,wrack:.4},color:[.699,.626,.49],zone:'Open beach',note:'Look for fans of chalky spines, rosy freckles and worn growth lines that curl around the knobs. Between hops it tucks its plum feet inside. An empty case often lies on its side with the opening exposed.'},
  {id:'violet-lookout',nose,name:'Shingle skipper',guild:'violetLookouts',length:.098,width:.50,height:1.33,pace:.26,
@@ -25,7 +25,7 @@ export const sketchDiets=Object.fromEntries(sketches.map(s=>[s.guild,s.food]));
 
 // Sample a narrow cross-shore section, sharing a strand between the tiny
 // scavengers and their lookout. Never create an animal without a suitable bed.
-export function seedSketches(land,point,along,index,rng,add,bay=false){
+export function seedSketches(land,point,along,index,rng,add,bay=false,stages=false){
  const sea=land.climate.seaLevelOffset;
  const strand=along+(rng()-.5)*40,water=along+(rng()-.5)*41;
  const sites=[
@@ -59,7 +59,7 @@ export function seedSketches(land,point,along,index,rng,add,bay=false){
    const y=s.swims?bed+Math.min(.57*depth,id==='checker-curl'?.14:.64):bed+height*.5;
    add({speciesId:id,guild:s.guild,commonName:s.name,scientific:'Imagined species',rank:.05+.22*rng(),
     len,width:len*s.width,height,wingSpan:0,color:[...s.color],accent:[.97,.84,.73],skipNursery:true,
-    x,y,z,bedY:bed,homeX:x,homeZ:z,homeAlong:site.along,lifeStage:'adult',maxAge:24*(s.length>.09?940:150),
+    x,y,z,bedY:bed,homeX:x,homeZ:z,homeAlong:site.along,lifeStage:stages&&id==='mudbean'?undefined:'adult',maxAge:24*(s.length>.09?940:150),
     ...(shell?{shellForm:((index%4)+4)%4,shellSeed:(land.seed+index*73)>>>0,retracted:true,stateLabel:'resting'}:{}),
     ...(s.amphibious?{shoreX:sites[1].x,shoreZ:sites[1].z}:{}),
     ...(watch||id==='pink-thread'||id==='petal-mite'?{perchX:watch?site.x:x,perchZ:watch?site.z:z,seatSide:j?1:-1}:{}),

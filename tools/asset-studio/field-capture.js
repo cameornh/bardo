@@ -1,3 +1,4 @@
+import {development,setCrabStage} from '../../src/asset-studio/crab-development.js';
 import {stepStride} from '../../src/asset-studio/ground-stride.js';
 import {notice,advanceGaze} from '../../src/asset-studio/animal-attention.js';
 import {fitSpine} from '../../src/asset-studio/serpentine.js';
@@ -82,6 +83,18 @@ export async function openField(){
  for(const a of bottom.agents)if(a.walk&&a.lifeStage==='adult')animals.set(a.speciesId,{a});
  bottom.spawnSector(-2,land,'bay');
  const youngCrab=bottom.agents.find(a=>a.walk&&a.sectorKey==='bay:-2'&&a.lifeStage==='juvenile');
+ const young=new Map();
+ bottom.sketchWildlife=true;
+ for(let i=1;i<=5;i++)for(const band of ['gulf','bay'])bottom.spawnSector(i,land,band);
+ for(const id of Object.keys(development)){
+  const residents=bottom.agents.filter(a=>a.speciesId===id);
+  // A female blue crab has contrasting red tips. A male fiddler has one enlarged claw.
+  const sex={'fiddler-crab':'M','blue-crab':'F'}[id];
+  const adult=residents.find(a=>a.lifeStage==='adult'&&(!sex||a.sex===sex));
+  const juvenile=residents.find(a=>a.lifeStage==='juvenile');
+  if(adult)animals.set(id,{a:adult});
+  if(juvenile)young.set(id,juvenile);
+ }
  const sites=new Map();
  const subjects=['crown-coral','live-sea-star','seagrass-bed','shoal-grass','manatee-grass','sea-whip','sea-sponge','pen-shell','live-sand-dollar','benthic-algae','algal-crust','pore-sponge','sea-star','sargassum-wrack','ribbed-valve','pen-nacre','shell-calc','sand-dollar'];
  const seen=new Set();
@@ -144,7 +157,7 @@ export async function openField(){
   const [sx,sz]=hammock.get(id)??worldAtShore(land,animals.get(id)?.a.walk?4:bask?17:14,3);
   const box=new Box3();
   const dir=new Vector3(.36,.46,1);
-  const margin=id==='hobbleshell'?1.36:animals.get(id)?.a.walk?1.15:wader?1.19:animals.get(id)?.a.crabRig?1.68:1.43;
+  const margin=young.has(id)?1.31:id==='hobbleshell'?1.36:animals.get(id)?.a.walk?1.15:wader?1.19:animals.get(id)?.a.crabRig?1.68:1.43;
   wildlife.agents=[];
   wildlife.sectorRecords=new Map();
   reeds.instances=[];reeds.placed=[];reeds.placedSet=new Set();reeds.signature=undefined;
@@ -225,10 +238,22 @@ export async function openField(){
    if(id==='snakes'){a.spine=null;a.phase=0;fitSpine(a);}
    if(key)wildlife.sectorRecords.set('gulf:0',{[key]:[a]});
    else {
+    if(young.has(id)&&a.crabRig)a.y=bed+.92*a.height;
     wildlife._initAgentRig(a,land);wildlife.agents=[a];
+    if(young.has(id)){
+     const p={...young.get(id)},x1=x+.45*a.width,z1=z+(id==='mudbean'?.98:1.69)*a.width,h=land.height(x1,z1);
+     Object.assign(p,{x:x1,z:z1,bedY:h,yaw:-.49,visibility:1,emerged:true,burrowDepth:0,burrowX:undefined,burrowZ:undefined});
+     setCrabStage(p);
+     p.y=h+p.height*p.sizeScale*(p.crabRig?.92:.5);
+     wildlife._initAgentRig(p,land);
+     if(p.crabRig){
+      stepCrabIK(p,1/60,land,0,0,0);
+     }
+     wildlife.agents.push(p);
+    }
     if(a.walk&&youngCrab){
      // Compare the shields at the same world scale on a common bed.
-     const p=structuredClone(youngCrab),px=x-.119,pz=z+.137,h=land.height(px,pz);
+     const p=structuredClone(youngCrab),px=x-.14,pz=z+.187,h=land.height(px,pz);
      Object.assign(p,{x:px,z:pz,y:h+.5*p.height*p.sizeScale,bedY:h,yaw:.62,visibility:1,emerged:true});
      p.walk.yaw=p.yaw;p.ashore=p.y>sea.seaLevel;
      for(let i=0;i<20;i++)walkBottom(p,1/60,land,sea.seaLevel,h,p.yaw,0);
@@ -344,8 +369,10 @@ export async function openField(){
   if(id==='cownose-ray'||id==='atlantic-stingray')dir.x=1.2;
   if(['spiders','bees','sand-field-cricket'].includes(id))dir.z=-1;
   if(id==='mice')dir.set(.78,.415,-1);
-  if(id==='ghost-crab')dir.set(1,.82,.51);
-  if(animals.get(id)?.a.walk)dir.set(.29,1.56,1);
+  if(development[id]?.aquatic)dir.set(1,1.41,-.26);
+  else if(young.has(id)&&id!=='mudbean')dir.set(1,1.05,-.35);
+  else if(id==='ghost-crab')dir.set(1,.82,.51);
+  if(animals.get(id)?.a.walk)dir.set(.29,1.39,1);
   if(id==='marsh-conehead')dir.x=-.58;
   if(id==='floating-sargassum'||id==='live-sea-star')dir.y=3;
   if(id==='coquina-clam')dir.set(.22,1.93,1);
@@ -356,7 +383,8 @@ export async function openField(){
   }
   if(['petal-mite','milk-star','pink-thread'].includes(id))dir.set(.6,1.64,1);
   if(id==='milk-star')dir.set(.95,1.46,.48);
-  if(id==='mudbean')dir.set(1,.29,.32);
+  if(id==='mudbean')dir.set(1,.37,.10);
+  if(id==='brief-squid')dir.set(.29,.61,1);
   if(id==='violet-lookout')dir.set(1,.37,.5);
   if(id==='hobbleshell')dir.set(-.038,.75,1);
   if(id==='checker-curl')dir.set(.18,.15,1);
@@ -380,7 +408,8 @@ export async function openField(){
   if(id==='algal-crust')dir.set(.40,.22,1);
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
-  const range=id==='sea-sponge'?Math.max(.35,.96*height):distance;
+  const range=id==='sea-sponge'?Math.max(.35,.96*height):
+   development[id]?.aquatic?Math.max(.3,2.15*height):distance;
   camera.position.copy(center).addScaledVector(dir.normalize(),range);
   camera.fov=2*Math.atan(height*.5/range)*180/Math.PI;
   camera.updateProjectionMatrix();
@@ -394,6 +423,7 @@ export async function openField(){
    view.applyClimate({...land.climate,solarHour:wader?10.9:10.6,cloudCover:.03},view.groundSurface);
   }
   if(fishProfiles[id])view.headlampIntensity=id==='southern-flounder'?1.24:1.13;
+  if(development[id]?.aquatic)view.headlampIntensity=.52;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
   if(id==='algal-crust')view.headlamp=false;
   if(id==='hobbleshell'){view.headlamp=true;view.headlampIntensity=.55;}

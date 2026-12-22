@@ -1,3 +1,4 @@
+import {depositCast} from './crab-development.js';
 import {changeFood} from './coastal-food.js';
 import {bedById} from './coastal-bed-stocks.js';
 import {barriers,blocked} from './wildlife-barriers.js';
@@ -112,9 +113,7 @@ function recordCast(eco,key,stage,len,x,z,yaw,{tailScale,hinge,tilt,sweep}){
   return;
  }
  life.cuticle+=paid;
- const events=life.casts;
- events.push({serial:(events.at(-1)?.serial??0)+1,x,z,yaw,len,stage,tailScale,hinge,tilt,sweep});
- if(events.length>128)events.shift();
+ depositCast(life,{x,z,yaw,len,stage,tailScale,hinge,tilt,sweep});
  return true;
 }
 

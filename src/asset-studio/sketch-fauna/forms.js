@@ -1,3 +1,4 @@
+import {hasChelae} from '../crab-form.js';
 import {skipperSkin,starSkin,proboscisSkin} from './skin.js';
 import {noseGrip} from './shingle.js';
 import {shellSurface,shellFit} from './shell.js';
@@ -159,16 +160,18 @@ export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment,close=de
   if(!mid)return;
   for(const side of [-1,1]){
    eye(.136,.114,side*.149,.044);
-   // Swing both links about the joints. The forks ride the wrist without
-   // changing size as the animal waves or raises its arms in alarm.
-   const wave=sin(t*.55+side),raised=struggling||a.state==='scurrying away';
-   const lift=.17+.056*wave+(raised?.21:0),swing=-.23+.22*wave;
-   const elbow=[.02,-.035+.64*sin(lift),side*(.223+.64*cos(lift))];
-   const h=elbow[1]+.59*cos(swing),u=elbow[2]+side*.59*sin(swing);
-   ribbon([[0,-.035,side*.223],elbow,[.113,h,u]],.061,C,.89);
-   oval(...elbow,.047,.051,.052,C);
-   line([.099,h-.063,u],[.133,h+.073,u-.081*side],.066,tint(C,1.13));
-   line([.115,h-.025,u],[.116,h+.131,u+.069*side],.035,tint(C,1.18));
+   if(hasChelae(a)){
+    // Swing both links about the joints. The forks ride the wrist without
+    // changing size as the animal waves or raises its arms in alarm.
+    const wave=sin(t*.55+side),raised=struggling||a.state==='scurrying away';
+    const lift=.17+.056*wave+(raised?.21:0),swing=-.23+.22*wave;
+    const elbow=[.02,-.035+.64*sin(lift),side*(.223+.64*cos(lift))];
+    const h=elbow[1]+.59*cos(swing),u=elbow[2]+side*.59*sin(swing);
+    ribbon([[0,-.035,side*.223],elbow,[.113,h,u]],.061,C,.89);
+    oval(...elbow,.047,.051,.052,C);
+    line([.099,h-.063,u],[.133,h+.073,u-.081*side],.066,tint(C,1.13));
+    line([.115,h-.025,u],[.116,h+.131,u+.069*side],.035,tint(C,1.18));
+   }
    for(let i=0;i<3;i++){
     const f=.13-.122*i;
     ribbon([[f,-.088,side*.162],[f,.008,side*(.319+.064*sin(i+1))],

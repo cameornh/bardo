@@ -129,12 +129,17 @@ export function turnCarried(rows,owners,hand){
   for(let i=0;i<rows.length;i++){
    if(owners[i]!==a)continue;
    const e=rows[i];
+   if(e.worldFibre)continue;
    v.set(e.cx-a.x,e.cy-a.y,e.cz-a.z).applyQuaternion(turn);
    e.cx=a.x+v.x;e.cy=a.y+v.y;e.cz=a.z+v.z;
    v.set(e.ax,e.ay,e.az).applyQuaternion(turn);
    e.ax=v.x;e.ay=v.y;e.az=v.z;
    v.set(e.sx,e.sy,e.sz).applyQuaternion(turn);
    e.sx=v.x;e.sy=v.y;e.sz=v.z;
+   if(e.nx!=null){
+    v.set(e.nx,e.ny,e.nz).applyQuaternion(turn);
+    e.nx=v.x;e.ny=v.y;e.nz=v.z;
+   }
   }
  }
 }
