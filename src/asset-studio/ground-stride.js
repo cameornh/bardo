@@ -1,0 +1,264 @@
+import {solveTwoLinkIK} from './coastal-kinematics.js';
+import {contactSpace,footing,reaction,anchor,follow} from './animal-support.js';
+import {hits} from './wildlife-barriers.js';
+import {trailingChain,advanceChain} from './passive-chain.js';
+import {animalMass} from './wildlife-anatomy.js';
+import {advanceGaze} from './animal-attention.js';
+
+const {abs,min,max,sin,cos,hypot,atan2,exp}=Math;
+const turn=x=>atan2(sin(x),cos(x));
+const clamp=(x,limit)=>max(-limit,min(limit,x));
+const at=(a,f,y,z)=>({x:a.x+f*cos(a.yaw)-z*sin(a.yaw),y:a.y+y,z:a.z+f*sin(a.yaw)+z*cos(a.yaw)});
+
+// Local coordinates in metres, centre of the footprint at rest. Limb
+// lengths are hip-to-elbow and elbow-to-wrist. Opposite pairs can take
+// turns bearing weight. Positive pole bends the joint towards the head.
+export const mouseFrame={
+ feet:[-1,1].flatMap(side=>[
+  {side,rear:true,f:-.020,z:.0115*side,hip:-.016,up:.018,l1:.013,l2:.013,pole:1,pair:side},
+  {side,rear:false,f:.017,z:.0073*side,hip:.011,up:.016,l1:.011,l2:.011,pole:-1,pair:-side,grip:.00445}
+ ]),
+ massFraction:.012,tailSpan:.057,root:-.034,lift:.015,tailRadius:.0018,links:7,
+ bend:.66,stiffness:21,drag:14,friction:15,reach:.017,bodyRadius:.015,inertia:.00062,
+ stride:.012,clearance:.005,stepTime:.056,maxTurn:9,sole:.00155
+};
+
+function start(a,frame){
+ const mass=animalMass(a);
+ const root=at(a,frame.root,frame.lift,0);
+ const tail=trailingChain(root,{x:-cos(a.yaw),z:-sin(a.yaw)},frame.tailSpan,frame.tailRadius,mass*frame.massFraction,frame.links);
+ for(let i=0;i<tail.nodes.length;i++){
+  const t=(i+1)/tail.nodes.length,q=tail.nodes[i];
+  const r=t*(9*sin(4.4*t+6*(a.rank??.5))+5*sin((a.phase||0)-3*t));
+  Object.assign(q,at(a,frame.root-.053*t,.00138+.014*(1-t)**3+.0011*sin(t*Math.PI),.001*r));
+ }
+ const feet=frame.feet.map(f=>({...at(a,f.f,frame.sole,f.z),yaw:a.yaw,plant:true,swing:0,load:0,slip:0}));
+ a.vx=a.vz=a.vy=0;
+ return a.stride={x:a.x,y:a.y,z:a.z,mass,tail,feet,rate:0,pair:1,pitch:0,contacts:0};
+}
+
+const landmarks=['x','y','z','yaw','kx','ky','kz','hx','hy','hz'];
+function remember(a,s){
+ const last=s.previous??={feet:[],nodes:[]};
+ for(const key of ['x','y','z','yaw','phase','gazeYaw','gazePitch','gazeWeight'])last[key]=a[key]??0;
+ last.pitch=s.pitch;
+ for(let i=0;i<s.feet.length;i++){
+  const f=last.feet[i]??={};
+  for(const k of landmarks)f[k]=s.feet[i][k];
+ }
+ for(let i=0;i<s.tail.nodes.length;i++){
+  const p=last.nodes[i]??={},q=s.tail.nodes[i];
+  p.x=q.x;p.y=q.y;p.z=q.z;
+ }
+}
+
+// Drawing and picking sample exactly the same interval. No render-time
+// input can move the simulated joints or change the next footfall.
+export function sampleStride(a,lag){
+ const s=a.stride,p=s?.previous;
+ if(!p||!(lag>0)||a.carried||s.held)return a;
+ const t=min(1,lag);
+ function sample(b,old,keys){
+  const r={...b};
+  for(const k of keys)if(Number.isFinite(old[k])&&Number.isFinite(b[k])){
+   const d=old[k]-b[k];
+   r[k]+=t*(k==='yaw'?turn(d):d);
+  }
+  return r;
+ }
+ const animal=sample(a,p,['x','y','z','yaw','phase','gazeYaw','gazePitch','gazeWeight']);
+ const stride=animal.stride=sample(s,p,['pitch']);
+ stride.feet=s.feet.map((f,i)=>sample(f,p.feet[i],landmarks));
+ stride.tail={nodes:s.tail.nodes.map((q,i)=>sample(q,p.nodes[i],['x','y','z']))};
+ return animal;
+}
+
+function solveLimb(a,s,f,b,ik){
+ const hip=at(a,b.hip,b.up+b.hip*sin(s.pitch),b.z*.86);
+ solveTwoLinkIK(hip.x,hip.y,hip.z,f.x,f.y,f.z,b.l1,b.l2,b.pole*cos(a.yaw),.18,b.pole*sin(a.yaw),ik);
+ f.hx=hip.x;f.hy=hip.y;f.hz=hip.z;
+ f.kx=ik.kx;f.ky=ik.ky;f.kz=ik.kz;
+ if(ik.reachRatio>.994){
+  f.plant=false;f.anchor=null;
+  f.x=ik.fx;f.y=ik.fy;f.z=ik.fz;
+ }
+}
+
+function carry(a,s){
+ const dx=a.x-s.x,dy=a.y-s.y,dz=a.z-s.z;
+ for(const q of s.tail.nodes){q.x+=dx;q.y+=dy;q.z+=dz;}
+ for(const f of s.feet){
+  f.x+=dx;f.y+=dy;f.z+=dz;
+  f.plant=false;f.anchor=null;f.swing=0;
+ }
+ a.vx=a.vy=a.vz=s.rate=0;
+ s.previous=null;
+}
+
+// Retain the old target during the swing, even when the goal reverses.
+function stepFoot(a,s,f,b,frame,space,h,speed,rate,hand,goal){
+ f.load=0;
+ const nominal=at(a,b.f,frame.sole,b.z);
+ if(hand||goal){
+  // Free a limb from stance to reach a point. The same two-link
+  // solve below limits the wrist when the goal is too far away.
+  const yaw=goal?atan2(goal.z-a.z,goal.x-a.x):a.yaw;
+  const target=goal?at({...goal,yaw},-b.grip,-.001,b.side*.0028):{...nominal,y:a.y-.005};
+  f.plant=false;f.anchor=null;f.swing=0;
+  const g=1-exp(-38*h);
+  f.x+=g*(target.x-f.x);f.z+=g*(target.z-f.z);
+  f.y+=g*(target.y-f.y);
+  f.yaw+=g*turn(yaw-f.yaw);
+  return;
+ }
+ const drift=hypot(nominal.x-f.x,nominal.z-f.z);
+ if(!f.swing&&(!f.plant||b.pair===s.pair&&drift>frame.stride*.64)){
+  f.startX=f.x;f.startY=f.y;f.startZ=f.z;f.swing=1;f.plant=false;f.anchor=null;
+  const lead=min(frame.stride*.84,speed*frame.stepTime);
+  const ahead=a.yaw+rate*frame.stepTime;
+  f.tx=a.x+(b.f+lead)*cos(ahead)-b.z*sin(ahead);
+  f.tz=a.z+(b.f+lead)*sin(ahead)+b.z*cos(ahead);
+  f.ty=footing(space,f.tx,f.tz,a.y+frame.reach).y+frame.sole;
+  f.ty=max(a.y-frame.reach,f.ty);
+  f.targetYaw=ahead;
+ }
+ if(f.swing){
+  f.swing=max(0,f.swing-h*(1+speed*1.3)/frame.stepTime);
+  const t=1-f.swing,k=t*t*(3-2*t);
+  f.x=f.startX+k*(f.tx-f.startX);f.z=f.startZ+k*(f.tz-f.startZ);
+  f.y=f.startY+k*(f.ty-f.startY)+frame.clearance*sin(Math.PI*t);
+  f.yaw+=min(1,h/(h+f.swing*frame.stepTime))*turn(f.targetYaw-f.yaw);
+  if(!f.swing){
+   const ground=footing(space,f.x,f.z,a.y+frame.reach);
+   f.plant=abs(ground.y+frame.sole-f.y)<.004;
+   if(f.plant){
+    f.y=ground.y+frame.sole;f.yaw=f.targetYaw;
+    f.anchor=anchor(ground.part,f);
+    s.pair=-b.pair;
+   }
+  }
+ }
+}
+
+function contactForces(a,s,frame,space,order,h,dt,alpha){
+ const {feet,mass}=s,hand=a.carried;
+ const error=turn(order.heading-a.yaw);
+ const walk=order.speed*max(0,cos(error));
+ const yaw=clamp(10*error,frame.maxTurn);
+ const ux=walk*cos(a.yaw),uz=walk*sin(a.yaw);
+ const contacts=[];
+ for(let i=0;i<feet.length;i++){
+  const f=feet[i],b=frame.feet[i];
+  stepFoot(a,s,f,b,frame,space,h,walk,yaw,hand,b.grip&&order.reach);
+  if(!f.plant)continue;
+  const p=follow(space.parts,f.anchor);
+  let vx=0,vz=0,y=f.y;
+  if(p){
+   vx=(p.x-f.x)/(dt*(1-alpha)+h);
+   vz=(p.z-f.z)/(dt*(1-alpha)+h);
+   f.x+=vx*h;f.z+=vz*h;y=f.y+(p.y-f.y)*h/(dt*(1-alpha)+h);
+  }
+  const contact=footing(space,f.x,f.z,a.y+frame.reach);
+  if(!p)y=contact.y+frame.sole;
+  if(abs(y-f.y)>.006||abs(y-a.y)>frame.reach){
+   f.plant=false;f.anchor=null;continue;
+  }
+  f.y=y;
+  if(!p)f.anchor=anchor(contact.part,f);
+  contacts.push({f,part:p?.part??contact.part,mu:contact.friction,vx,vz});
+ }
+ s.contacts=contacts.length;
+ if(hand)return;
+ const inertia=mass*frame.inertia;
+ let ix=0,iz=0,spin=0,support=0;
+ for(const {f,mu,part,vx,vz} of contacts){
+  const x=f.x-a.x,z=f.z-a.z;
+  const n=contacts.length;
+  const share=mass/n;
+  const normal=share*max(0,9.81+1300*(f.y-frame.sole-a.y)-46*a.vy);
+  const angular=(yaw-s.rate)*31;
+  const fx=share*((ux+vx-a.vx)*27-z*angular),fz=share*((uz+vz-a.vz)*27+x*angular);
+  const scale=min(1,mu*normal/(hypot(fx,fz)||1e-12));
+  const jx=fx*h*scale,jz=fz*h*scale;
+  ix+=jx;iz+=jz;spin+=x*jz-z*jx;support+=normal;
+  f.load=normal;
+  if(scale<1){
+   // The part of the intended stroke that failed to move the body
+   // slips at the contact instead. Keep the slipped anchor next tick.
+   const d=-(1-scale)*h/27/share;
+   f.x+=fx*d;f.z+=fz*d;f.slip+=hypot(fx,fz)*abs(d);
+   f.anchor=anchor(part,f);
+  }
+  reaction(space,part,f,-jx,-normal*h,-jz);
+ }
+ a.vx+=ix/mass;a.vz+=iz/mass;
+ s.rate+=spin/inertia;
+ a.vy+=(support/mass-9.81)*h;
+}
+
+export function carryStride(a,frame=mouseFrame){
+ const s=a.stride;
+ if(!s)return;
+ carry(a,s);
+ s.held=true;s.x=a.x;s.y=a.y;s.z=a.z;
+ const ik={};
+ for(let i=0;i<s.feet.length;i++)solveLimb(a,s,s.feet[i],frame.feet[i],ik);
+}
+
+export function stepStride(a,dt,ctx,order,frame=mouseFrame){
+ const s=a.stride??start(a,frame);
+ if(!(dt>0)){
+  const ik={};
+  for(let i=0;i<s.feet.length;i++)solveLimb(a,s,s.feet[i],frame.feet[i],ik);
+  return;
+ }
+ const head=ctx.time??0;
+ s.time=head;
+ const space=contactSpace(ctx,a,frame.tailSpan+abs(frame.root)+.08);
+ const external=hypot(a.x-s.x,a.y-s.y,a.z-s.z);
+ if(a.carried||s.held||external>.06)carry(a,s);
+ else if(s.feet[0].kx!=null)remember(a,s);
+ s.held=!!a.carried;
+ const ticks=Math.max(1,Math.ceil(dt*120)),h=dt/ticks,ik={};
+ for(const q of s.tail.nodes){
+  const floor=footing(space,q.x,q.z,q.y+.25*q.r);
+  q.ground=floor.y;q.support=floor.part?.handle??null;
+ }
+ for(let j=1;j<=ticks;j++){
+  contactForces(a,s,frame,space,order,h,dt,j/ticks);
+  if(!a.carried){
+   a.yaw=turn(a.yaw+s.rate*h);
+   const x=a.x+a.vx*h,z=a.z+a.vz*h;
+   const ground=footing(space,x,z,a.y+frame.reach);
+   const wall=ground.y>a.y+frame.reach||ground.y<=ctx.seaLevel+.08||
+    space.parts.some(p=>p!==ground.part&&hits(p,a.x,a.y+frame.reach+.003,a.z,x-a.x,0,z-a.z,frame.bodyRadius,true));
+   if(!wall){
+    a.phase=(a.phase??0)+hypot(x-a.x,z-a.z)*68;
+    a.x=x;a.z=z;a.bed=ground.y;
+   }else{
+    a.vx=a.vz=0;
+    if(j===ticks&&!order.escaping)a.visits++;
+   }
+   a.y+=a.vy*h;
+   if(a.y<a.bed){a.y=a.bed;a.vy=max(0,a.vy);}
+  }
+  advanceGaze(a,h,head-dt+j*h);
+  const root=at(a,frame.root,frame.lift+frame.root*sin(s.pitch),0);
+  const dir={x:-cos(a.yaw),y:-sin(s.pitch),z:-sin(a.yaw)};
+  const impulse=advanceChain(s.tail,space,root,dir,h,s,frame);
+  if(!a.carried){
+   a.x+=impulse.bx;a.z+=impulse.bz;
+   a.y=max(a.bed,a.y+impulse.by);
+   a.vx+=impulse.x/s.mass;a.vz+=impulse.z/s.mass;
+   a.vy+=impulse.y/s.mass;
+   s.rate+=((root.x-a.x)*impulse.z-(root.z-a.z)*impulse.x)/(s.mass*frame.inertia);
+  }
+  for(let i=0;i<s.feet.length;i++)solveLimb(a,s,s.feet[i],frame.feet[i],ik);
+ }
+ const fore=at(a,.023,0,0),rear=at(a,-.023,0,0);
+ const top=p=>footing(space,p.x,p.z,a.y+frame.reach).y;
+ const pitch=a.carried?0:atan2(clamp(top(fore)-top(rear),.0345),.046);
+ s.pitch+=(1-exp(-dt*23))*(pitch-s.pitch);
+ s.x=a.x;s.y=a.y;s.z=a.z;
+ space.finish();
+}

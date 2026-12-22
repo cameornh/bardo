@@ -1,7 +1,8 @@
 import {tailPose,horseshoe} from './benthic-walker.js';
 import {Vector3} from 'three';
 import {shorebirdForms,birdAnatomy,shorebirdWing} from './shorebird-form.js';
-import {beachBirds,beachWing} from './beach-birds.js';
+import {mouseLandmarks} from './beach-mouse.js';
+import {beachBirds,beachWing,billLandmarks} from './beach-birds.js';
 import {links,spinePose} from './serpentine.js';
 import {spinePoint} from './wildlife-anatomy.js';
 
@@ -95,9 +96,34 @@ export function envelope(a,{l,w,h},land,mouth){
   }
   return out;
  }
+ if(a.stride?.feet){
+  const rig=a.stride,{head,nose}=mouseLandmarks(a);
+  const v=q=>new V(q.x,q.y,q.z);
+  out.push(oval(point(-.009,.019,0),forward,vertical,side,.031,.017,.017));
+  out.push(oval(v(head),forward,vertical,side,.013,.011,.011));
+  segment(out,v(head),v(nose),.005);
+  let prev=point(-.034,.015-.034*Math.sin(rig.pitch),0);
+  for(const q of rig.tail.nodes){
+   const next=v(q);
+   segment(out,prev,next,q.r);
+   prev=next;
+  }
+  for(const f of rig.feet){
+   const knee=new V(f.kx,f.ky,f.kz);
+   segment(out,new V(f.hx,f.hy,f.hz),knee,.0028);
+   segment(out,knee,v(f),.002);
+  }
+  return out;
+ }
  const foot=a.kind&&a.height==null&&a.perch==null&&a.refuge?.gap==null;
  out.push(oval(point(0,foot?.5*h:0,0),forward,vertical,side,.5*l,.5*h,.5*w));
  if(mouth)return out;
+ if(beachBirds[a.speciesId]&&a.bipedRig){
+  const {eye,tip,radius}=billLandmarks(a);
+  const head=new V(eye.x,eye.y,eye.z);
+  segment(out,center,head,.08*l);
+  segment(out,head,new V(tip.x,tip.y,tip.z),radius);
+ }
  if(a.wingSpan||a.bipedRig)wings(out,a,l,forward,point);
  joints(out,a.crabRig?.claws,['sh','el','tip'],.065*w);
  joints(out,a.crabRig?.legs,['hip','knee','foot'],.028*w);

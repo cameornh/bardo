@@ -179,7 +179,7 @@ function compactSite(a,land,level){
  // vacancies, handling and food. Discard the moving body and its path.
  const {x,y,z,bed,surface,datum,vx,vy,vz,yaw,stepX,stepY,stepZ,offsetX,offsetZ,
   seekX,seekZ,releaseAlarm,escapeTime,escapeX,escapeZ,threatX,threatZ,attention,
-  confined,refuge,coverGoal,coverRun,seekingAfter,spine,...site}=a;
+  confined,refuge,coverGoal,coverRun,seekingAfter,spine,stride,...site}=a;
  if(releaseAlarm){site.alarm=site.hop=site.fear=site.alertStage=site.alertTimer=site.panicTimer=0;delete site.stateLabel;}
  const pocket=travelPocket(a,land,level);
  if(pocket)site.pocket=pocket;
@@ -235,7 +235,9 @@ export function checkReturnStep(a,x,y,z,land,level,time){
  if(a.carried||a.alive===false)return;
  const field=barriers(land);
  const alarm=a.releaseAlarm;
- const hit=field&&blocked(field,x,y,z,a.x,a.y,a.z,bodyClearance(a),!!alarm);
+ // A foot-level origin lies on the supporting solid. Sweep the torso.
+ const lift=a.stride?.feet ? .020 : 0;
+ const hit=field&&blocked(field,x,y+lift,z,a.x,a.y+lift,a.z,bodyClearance(a),!!alarm);
  if(!hit&&!a.confined)return;
  const mode=travelMode(a);
  if(hit||mode!=='air'&&(x!==a.x||z!==a.z)&&!connected(land,x,z,a.x,a.z,passage(a,mode,level),y,mode)){
@@ -244,7 +246,7 @@ export function checkReturnStep(a,x,y,z,land,level,time){
   }
   const bed=floorBelow(land,x,z,y);
   const back=x===a.x&&z===a.z?undefined:Math.atan2(z-a.z,x-a.x);
-  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.yaw+Math.PI});
+  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:lift?a.yaw:a.yaw+Math.PI});
   if(alarm&&back!=null){
    // Native gaits may discover a collision after their proposed step.
    // Turn back along that step. A roof alone needn't change the bearing.

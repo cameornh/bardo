@@ -27,11 +27,15 @@ function walk(across,dt){
  // At rank zero the first search goal is 1.9 m east of home.
  const a=mouse();
  if(across){a.homeX=-1.9;a.homeZ=1.9;}
+ const world={...ctx,ecology:new CoastalEcologySim()};
+ stepDuneSites([a],0,world);
  const before=skin(a,0);
- stepDuneSites([a],dt,{...ctx,ecology:new CoastalEcologySim()});
+ stepDuneSites([a],dt,world);
  const after=skin(a,dt);
  assert.ok(a.present&&a.state==='searching'&&Math.hypot(a.x,a.z)>0);
  return {yaw:degrees(a.yaw),travelMm:mm(a,mouse()),lastTailSegmentMm:mm(before.tail,after.tail),
+  loadN:+a.stride.feet.reduce((n,f)=>n+f.load,0).toFixed(4),
+  slipMm:+(1000*a.stride.feet.reduce((n,f)=>n+f.slip,0)).toFixed(4),
   sameHeightFeetMm:before.feet.flatMap((p,i)=>{
    const q=after.feet[i];
    return Math.abs(p.y-q.y)<1e-8?[mm(p,q)]:[];

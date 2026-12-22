@@ -1,16 +1,18 @@
 // A bounded surface inside the projected body Gaussian, in local mm.
 // The other covariances use the same head and ground frames as the coat.
 export const beachMouseGLSL=/* glsl */`
- vec3 mouseFace(vec3 p,vec4 frame){
+ vec3 mouseFace(vec3 p,vec4 frame,float yaw){
   p.xy-=frame.xy;
+  float c=cos(yaw),s=sin(yaw);
+  p.xz=vec2(c*p.x+s*p.z,c*p.z-s*p.x);
   return vec3(dot(p.xy,frame.zw),p.y*frame.z-p.x*frame.w,p.z);
  }
  float mouseUnion(float a,float b,float k){
   float w=max(0.,k-abs(a-b));
   return min(a,b)-.25*w*w/k;
  }
- float mouseField(vec3 p,vec4 frame,float lift,vec2 steps){
-  vec3 q=mouseFace(p,frame);
+ float mouseField(vec3 p,vec4 frame,float lift,vec3 steps){
+  vec3 q=mouseFace(p,frame,steps.z);
   vec3 b=p-vec3(-12.,19.+lift,0.);
   // The full hindquarters narrow and drop towards the forelimbs.
   float shoulder=smoothstep(-19.,17.,p.x);
@@ -31,8 +33,8 @@ export const beachMouseGLSL=/* glsl */`
   float pad=length((vec3(q.xy,abs(q.z))-vec3(16.13,-3.55,2.27))*vec3(.84,1.09,1.))-3.87;
   return mouseUnion(mouseUnion(rump,neck,10.),mouseUnion(head,mouseUnion(snout,pad,2.1),4.),7.4);
  }
- vec3 mouseCoat(vec3 p,vec4 frame,vec4 pose,vec3 n){
-  vec3 q=mouseFace(p,frame);
+ vec3 mouseCoat(vec3 p,vec4 frame,vec4 pose,vec3 n,float yaw){
+  vec3 q=mouseFace(p,frame,yaw);
   float seed=pose.y,head=smoothstep(9.,20.,p.x);
   vec3 b=p-vec3(-12.,19.+pose.x,0.);
   // Brush short hairs toward the rump and away from the muzzle. Use
@@ -70,7 +72,7 @@ export const beachMouseGLSL=/* glsl */`
    vec3 center=vec3(3.,20.+pose.x,0.);
    vec3 scale=size*1000.;
    vec3 dir=d*scale;
-   vec2 steps=vec2(data.y,pose.w);
+   vec3 steps=vec3(data.y,pose.w,data.z);
    float rate=.84/length(dir);
    depth=mid+sqrt(max(0.,2.58-r2));
    vec3 p=center+scale*(o+d*depth);
@@ -86,7 +88,7 @@ export const beachMouseGLSL=/* glsl */`
    vec3 e=vec3(.032,0.,0.);
    vec3 n=normalize(vec3(mouseField(p+e.xyz,frame,pose.x,steps),mouseField(p+e.yxz,frame,pose.x,steps),
                          mouseField(p+e.zyx,frame,pose.x,steps))-h);
-   color=mouseCoat(p,frame,pose,n);
+   color=mouseCoat(p,frame,pose,n,data.z);
    normal=normalize(axes*n);
    return;
   }

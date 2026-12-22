@@ -1,7 +1,9 @@
 import {crawl,fitSpine,links,rememberSpine,sampleSpine,spineLength,spinePose} from './serpentine.js';
 import {spinePoint} from './wildlife-anatomy.js';
 import {withinStrike} from './shelter-traits.js';
-import {drawBeachMouse} from './beach-mouse.js';
+import {drawBeachMouse,mouseLandmarks} from './beach-mouse.js';
+import {stepStride,sampleStride,mouseFrame} from './ground-stride.js';
+import {notice,obscured} from './animal-attention.js';
 import {watchHandler} from './island-shore/handling-memory.js';
 import {advanceAlarm,exert,power,observeDanger,respondToCue} from './wildlife-defence.js';
 import {localStock} from './coastal-food.js';
@@ -109,6 +111,24 @@ function accessible(a,land,seaLevel){
  return true;
 }
 
+// Vision originates at the posed head. Never refresh a memory from
+// the position of an animal that is now behind a ridge or wall.
+function canSee(land,eye,b){
+ const y=b.y+(b.kind==='sand-field-cricket'?.005:0);
+ if(obscured(land,eye,b.x,y,b.z))return false;
+ const n=Math.ceil(Math.hypot(b.x-eye.x,b.z-eye.z)/.065);
+ for(let i=1;i<n;i++){
+  const f=i/n;
+  if(land.height(eye.x+(b.x-eye.x)*f,eye.z+(b.z-eye.z)*f)>eye.y+(y-eye.y)*f+.001)return false;
+ }
+ return true;
+}
+
+function restStride(a,dt,ctx){
+ const reach=a.state?.startsWith('eating')?mouseLandmarks(a).nose:null;
+ stepStride(a,dt,ctx,{heading:a.yaw,speed:0,reach});
+}
+
 export function stepDuneSites(sites,dt,ctx,crickets=[]){
  const {land,ecology:eco,seaLevel,foodSector:key,stimuli,bioHours}=ctx;
  if(!eco?.dunes)return;
@@ -119,6 +139,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
  for(const a of sites){
   const bee=a.kind==='bees',mouse=a.kind==='mice',snake=a.kind==='snakes';
   if(snake&&ctx.habitatTravel&&a.carried)fitSpine(a);
+  if(mouse&&ctx.habitatTravel&&a.carried)stepStride(a,dt,ctx,{heading:a.yaw,speed:0});
   if(a.carried)continue;
   if(a.handMemory&&dt>0)watchHandler(a,stimuli,seaLevel);
   if(a.releaseAlarm){
@@ -149,10 +170,13 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   const bee=a.kind==='bees',mouse=a.kind==='mice',snake=a.kind==='snakes';
   const player=stimuli?.player;
   let threat=player&&Math.hypot(player.x-a.x,player.y-a.y,player.z-a.z)<(mouse||snake?3:.55)?player:null;
+  const walking=mouse&&ctx.habitatTravel;
+  const eyes=walking?mouseLandmarks(a):null;
+  if(walking&&threat&&!canSee(land,eyes.eye,threat))threat=null;
   if(mouse&&!threat&&activity.overlap)for(const b of sites){
    if(!b.present||b.kind!=='snakes')continue;
    const d=Math.hypot(a.x-b.x,a.z-b.z);
-   if(d<1.2&&canSpot(a,b,d,land,seaLevel,exposure)){threat=b;break;}
+   if(d<1.2&&canSpot(a,b,d,land,seaLevel,exposure)&&(!walking||canSee(land,eyes.eye,b))){threat=b;break;}
   }
   if(ctx.habitatTravel&&threat&&dt>0&&!a.hidden){
    const distance=Math.hypot(a.x-threat.x,a.z-threat.z);
@@ -177,6 +201,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   if(returning)a.coverGoal=null;
   if(returning&&dt>0&&Math.hypot(a.burrow.x-a.x,a.burrow.z-a.z)<.05){
    a.x=a.burrow.x;a.z=a.burrow.z;a.y=a.bed=land.height(a.x,a.z);
+   if(walking)delete a.stride;
    a.retreat=0;a.hidden=2;a.rest=0;a.present=false;a.state='sheltering';
    continue;
   }
@@ -186,11 +211,17 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
    fitSpine(a);
    if(dt>0)rememberSpine(a);
   }
-  if(!returning&&ctx.shelters?.step(a,dt,ctx.time,flee,false)){
+  const drive=walking&&ctx.shelters?{heading:a.yaw,speed:0,tolerance:mouseFrame.stride*.5}:null;
+  if(!returning&&ctx.shelters?.step(a,dt,ctx.time,flee,false,drive)){
+   if(drive)stepStride(a,dt,ctx,drive);
    if(snake&&ctx.habitatTravel)fitSpine(a);
    continue;
   }
-  if(a.rest>0&&!flee){a.rest-=dt;continue;}
+  if(a.rest>0&&!flee){
+   a.rest-=dt;
+   if(walking)restStride(a,dt,ctx);
+   continue;
+  }
   if(bee&&!a.releaseAlarm){
    for(let i=0;i<a.flowers.length;i++){
     const f=a.flowers[a.index];
@@ -221,15 +252,21 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   if(hunt||(spider&&spiderReady(eco,key,'cricket')))for(const b of crickets){
    if(b.kind!=='sand-field-cricket'||!b.present||!b.adult||b.carried||b.hop||b.sheltered||b.bed<=seaLevel||b.y-b.bed>.025)continue;
    const d=Math.hypot(a.x-b.x,a.z-b.z);
-   if(d>=best||d<=.022&&Math.abs(a.y-b.y)>.04||!clearRun(a,b,d,land,seaLevel))continue;
+   if(d>=best||d<=.022&&Math.abs(a.y-b.y)>.04||!clearRun(a,b,d,land,seaLevel)||
+      walking&&!canSee(land,eyes.eye,b))continue;
    if(b.refuge?.gap!=null&&!ctx.shelters?.canReach(a,b))continue;
    best=d;target=b;
   }
   const theta=a.rank*19+2.4*a.visits;
-  const dx=returning?a.burrow.x-a.x:flee?a.x-threat.x:target?target.x-a.x:a.homeX-a.x+(bee?0:Math.cos(theta)*reach);
-  const dz=returning?a.burrow.z-a.z:flee?a.z-threat.z:target?target.z-a.z:a.homeZ-a.z+(bee?0:Math.sin(theta)*reach);
+  if(walking&&target&&!flee)notice(a,target.id??'cricket','prey',target.x,target.y,target.z,.81,ctx.time,.85);
+  const memory=walking&&!target&&a.attention?.kind==='prey'&&a.attention.until>ctx.time?a.attention:null;
+  const aim=target??memory;
+  const dx=returning?a.burrow.x-a.x:flee?a.x-threat.x:aim?aim.x-a.x:a.homeX-a.x+(bee?0:Math.cos(theta)*reach);
+  const dz=returning?a.burrow.z-a.z:flee?a.z-threat.z:aim?aim.z-a.z:a.homeZ-a.z+(bee?0:Math.sin(theta)*reach);
   const dist=Math.hypot(dx,dz),speed=profiles[a.kind][3]*(flee?3*power(a):target?3:1);
-  if(dt>0&&!flee&&withinStrike(a,target,ctx,dist<(snake?.12:.022))){
+  const contact=walking&&target?Math.hypot(eyes.nose.x-target.x,eyes.nose.y-target.y,eyes.nose.z-target.z)<.014&&
+   !obscured(land,eyes.nose,target.x,target.y,target.z):dist<(snake?.12:.022);
+  if(dt>0&&!flee&&!memory&&(!walking||contact)&&withinStrike(a,target,ctx,contact)){
    a.state='resting';
    if(target||bee||mouse){
     const eaten=duneMeal(eco,key,target?.kind==='sand-field-cricket'?(mouse?'mouseCricket':'cricket'):a.kind,day,temp);
@@ -238,6 +275,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
      if(target){target.present=false;target.vacantUntil=bioHours+6;}
     }
    }
+   if(walking)restStride(a,dt,ctx);
    a.visits++;a.rest=1.6+3*a.rank;
    if(bee)a.index=(a.index+1)%a.flowers.length;
    continue;
@@ -245,6 +283,11 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   a.state=flee?'escaping':target?'stalking':bee?'visiting flowers':'searching';
   const step=Math.min(dt*speed,dist),angle=Math.atan2(dz,dx);
   if(snake&&ctx.habitatTravel){crawl(a,step,angle,land,seaLevel+.08);continue;}
+  if(walking){
+   const remaining=dist-(aim&&!flee?.041:0);
+   stepStride(a,dt,ctx,{heading:angle,speed:Math.max(-.10,Math.min(speed,remaining*9)),escaping:flee});
+   continue;
+  }
   a.yaw+=Math.atan2(Math.sin(angle-a.yaw),Math.cos(angle-a.yaw))*Math.min(1,dt*12);
   const x=a.x+step*Math.cos(a.yaw),z=a.z+step*Math.sin(a.yaw),bed=land.height(x,z);
   if(bed<=seaLevel+.08){a.visits++;if(bee)a.index=(a.index+1)%a.flowers.length;continue;}
@@ -254,7 +297,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
  }
 }
 
-export function drawDunes(sites,camera,limit,out,land,oval,span,record,mouseTime=null,focalPixels=0,outside=null,poseLag=0){
+export function drawDunes(sites,camera,limit,out,land,oval,span,record,mouseTime=null,focalPixels=0,outside=null,poseLag=0,bed=land?.land){
  for(const resident of sites){
   if(outside?.(resident)||!resident.present)continue;
   const a=resident.spine?sampleSpine(resident,poseLag):resident;
@@ -287,7 +330,14 @@ export function drawDunes(sites,camera,limit,out,land,oval,span,record,mouseTime
    for(const k of [-1,1])body(.026*scale,.026*scale,k*.016*scale,.004*scale,.004*scale,.004*scale,tan);
   }else if(a.kind==='mice'&&mouseTime!==null){
    const pixels=a.size*(focalPixels||600)/Math.max(.02,d);
-   drawBeachMouse(a,base,land,mouseTime,pixels,alpha,out,oval);
+   const pose=sampleStride(a,poseLag);
+   drawBeachMouse(pose,pose.stride?pose.y:base,land,mouseTime,pixels,alpha,out,oval);
+   // Preserve the pose in simulation space. Move the whole silhouette
+   // by the displayed triangle offset, just like grounded shorebirds.
+   if(pose.stride&&bed&&land!==bed&&!pose.carried&&!pose.refuge&&!pose.coverGoal){
+    const dy=land.height(pose.x,pose.z)-bed.height(pose.x,pose.z);
+    for(let i=first;i<out.length;i++)out[i].cy+=dy;
+   }
   }else if(a.kind==='mice'){
    body(-.009,.025,0,.045,.025,.024,tan);
    body(.004,.017,0,.038,.016,.0245,cream);

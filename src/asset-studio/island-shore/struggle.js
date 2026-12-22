@@ -1,3 +1,4 @@
+import {carryStride} from '../ground-stride.js';
 import {suspendWalker} from '../benthic-walker.js';
 import {startEscape} from './release-response.js';
 import {locomotion} from '../wildlife-locomotion.js';
@@ -10,7 +11,8 @@ import {stepCrabIK,stepBipedIK,stepRayUndulation,stepScallopValves,solveFishSpin
 function poseHeld(actor){
  const {a,elapsed:t,dt,beat,burst,length}=actor;
  const speed=length*(1.7+3*burst);
- if(a.walk){
+ if(a.stride?.feet)carryStride(a);
+ else if(a.walk){
   suspendWalker(a,dt,actor.land,actor.surface,actor.flow);
  }else if(a.fishSpine){
   const cycle=t%.62;

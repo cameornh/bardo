@@ -22,11 +22,11 @@ export function startEscape(a,angle,source,scale=1,kind='hand',time=0,id){
  }
  if(a.swimY!=null)a.swimY=a.y;
  // Contact-driven walkers have to regain purchase before accelerating.
- if(!a.walk){a.vx=r.x*r.speed;a.vz=r.z*r.speed;}
+ if(!a.walk&&!a.stride){a.vx=r.x*r.speed;a.vz=r.z*r.speed;}
  Object.assign(a,{prevSimX:a.x,prevSimY:a.y,prevSimZ:a.z,
   state:r.fly?'flushing':'escaping',stateLabel:r.fly?'taking flight':'fleeing'});
  if(r.bird)Object.assign(a,{airborne:r.fly,preening:false,tucked:false,probing:false,distraction:0});
- if(a.kind){a.rest=0;a.alarm=r.left;a.yaw=Math.atan2(r.z,r.x);if(r.motor.leap)a.hop=.32;}
+ if(a.kind){a.rest=0;a.alarm=r.left;if(!a.stride)a.yaw=Math.atan2(r.z,r.x);if(r.motor.leap)a.hop=.32;}
  return r;
 }
 

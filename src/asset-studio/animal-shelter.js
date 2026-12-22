@@ -103,7 +103,16 @@ function hide(a,p,time,pass){
  a.stateLabel=p.kind==='built'?'under cover':p.kind==='rock'?'under a rock':'beneath wood';
  a.seekingAfter=time+7+(variation(a)%17);
 }
-function walk(a,pass,target,speed,dt,running){
+function walk(a,pass,target,speed,dt,running,drive){
+ // A route is a request. A contact-driven animal can lose grip or
+ // overshoot a turn, so measure its actual progress on the next tick.
+ a.state=a.stateLabel=running?'scurrying away':'seeking cover';
+ if(drive){
+  drive.heading=direction(a,target);
+  drive.speed=running?speed:Math.min(speed,9*distance(a,target));
+  drive.escaping=running;
+  return;
+ }
  const bearing=direction(a,target),delta=bearing-a.yaw;
  const turn=Math.atan2(Math.sin(delta),Math.cos(delta));
  a.yaw+=Math.max(-18*dt,Math.min(18*dt,turn));
@@ -112,7 +121,6 @@ function walk(a,pass,target,speed,dt,running){
  a.vx=dx/dt;a.vz=dz/dt;a.speed=ds/dt;
  a.x+=dx;a.z+=dz;a.gait=(a.gait??0)+ds*3.8/pass.l;
  ground(a,pass);
- a.state=a.stateLabel=running?'scurrying away':'seeking cover';
 }
 function run(a,p,time){
  a.refuge=a.coverGoal=null;
@@ -153,7 +161,7 @@ export class Shelters extends ShelterGeometry{
    hide(a,p,sim.time,pass);
   }
  }
- step(a,dt,time,fleeing,hungry){
+ step(a,dt,time,fleeing,hungry,drive=null){
   const trait=profile(a);
   if(!trait||!(dt>0)||a.carried||a.releaseAlarm)return false;
   const searching=!inCover(a)&&!a.coverGoal&&!a.coverRun;
@@ -216,7 +224,7 @@ export class Shelters extends ShelterGeometry{
     const angle=r.angle+offset,d=Math.max(.025,dt*trait.run);
     const x=a.x+d*Math.cos(angle),z=a.z+d*Math.sin(angle);
     if(!pass.clear(a,x,z))continue;
-    walk(a,pass,{x,z},trait.run,dt,true);
+    walk(a,pass,{x,z},trait.run,dt,true,drive);
     r.angle=angle;return true;
    }
    a.speed=a.vx=a.vz=0;a.state=a.stateLabel='cornered';
@@ -245,8 +253,8 @@ export class Shelters extends ShelterGeometry{
      !pass.clear(a,a.x+(target.x-a.x)*f,a.z+(target.z-a.z)*f)){
    a.coverGoal=null;return false;
   }
-  walk(a,pass,target,speed,dt,false);
-  if(distance(a,target)<1e-6){
+  if(!drive||distance(a,target)>drive.tolerance)walk(a,pass,target,speed,dt,false,drive);
+  if(distance(a,target)<=(drive?.tolerance??1e-6)){
    if(goal.via)delete goal.via;
    else if(pass.fit(a.x,a.z,true)){goal.gap=pass.gap;hide(a,goal,time,pass);}
    else a.coverGoal=null;

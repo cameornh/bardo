@@ -72,7 +72,7 @@ export function surveyBrood(spec,plots,land,level,random,create,history){
 
 // Live animals are samples of the local biomass. A cuticle and a clutch
 // leave that stock and stay in separate accounts until deposited or hatched.
-export const broodState=()=>({clutches:[],casts:[],cuticle:0,embryos:0,hatched:0,failed:0});
+export const broodState=()=>({clutches:[],casts:[],cuticle:0,embryos:0,hatched:0,failed:0,eaten:0});
 const oxygen=(eco,key)=>sat(((eco.foodAt?.('marineOxygen',key)??1)-.055)/.34);
 const warmth=eco=>sat(((eco.waterTempC??24)-10)/15)*1.08;
 
@@ -189,40 +189,120 @@ function layClutch(a,mate,ctx,floor){
    blocked(barriers(land),x,bed+.01,z,x,bed-.11,z,.035))return;
  const mass=-changeFood(eco,species.pool,key,-1.1e-6*(a.len/species.span)**3);
  if(!(mass>0))return;
- life.clutches.push({key,x,z,y:bed-.105,heat:0,mass,exposure:0});
+ const nest={key,x,z,y:bed-.105,mass,laid:bioHours};
+ distribute(nest,eco.seed);
+ life.clutches.push(nest);
  life.embryos+=mass;
  a.energy-=.13;mate.energy-=.032;
  a.dig=0;a.spawnAfter=bioHours+6*24;mate.spawnAfter=bioHours+8;
 }
 
-// A clutch is one localized cohort. After incubation, immersion releases
-// one independently simulated survivor. It stays buried between tides.
+// A sample represents a small patch of eggs in the refilled pit, not a
+// literal wild egg count. Preserve the paid mass even for a partial clutch.
+// Draw independent tolerances once, so retries, frame rate and camera changes
+// cannot reroll survival. Legacy saves still have the centre, mass and heat.
+const sampleMass=1.5e-7;
+function distribute(nest,seed){
+ if(nest.patches)return nest.patches;
+ const {x,y,z,mass,laid=0}=nest;
+ let state=(seed^Math.round(x*1e4)^Math.imul(Math.round(z*1e4),65537)^Math.round(laid*3600))>>>0;
+ function draw(){
+  state=(Math.imul(1664525,state)+1013904223)>>>0;
+  return (state+.5)/4294967296;
+ }
+ const count=max(1,Math.floor(mass/sampleMass+draw()));
+ const patches=[];
+ for(let i=0;i<count;i++){
+  const r=.085*Math.sqrt(draw()),theta=2*PI*draw();
+  // Most eggs settle in the lower fill, a few are returned with the spoil.
+  const depth=.16*Math.sqrt(draw());
+  patches.push({x:x+r*cos(theta),y:y+.105-depth,z:z+r*sin(theta),mass:mass/count,
+   heat:nest.heat??0,required:24*(16+5*draw()),stress:(nest.exposure??0)/24,
+   tolerance:-Math.log(draw()),mix:-Math.log(draw()),age:nest.heat??0});
+ }
+ return nest.patches=patches;
+}
+
+function removeMass(life,nest,p,amount){
+ life.embryos=max(0,life.embryos-amount);
+ nest.mass=max(0,nest.mass-amount);
+ p.mass-=amount;
+}
+
+// Consumers take already sequestered nutrients. A second bird in the same
+// tick has to find a different patch. Never take a second meal from adults.
+export function takeEggs(eco,nest,p){
+ const life=eco.benthicBrood;
+ if(!life?.clutches.includes(nest)||!nest.patches.includes(p)||p.outcome||!(p.mass>0))return 0;
+ const amount=p.mass;
+ removeMass(life,nest,p,amount);
+ life.eaten=(life.eaten??0)+1;
+ eco.marineBudget.bedMeals+=amount;
+ nest.patches.splice(nest.patches.indexOf(p),1);
+ if(!nest.patches.length)life.clutches.splice(life.clutches.indexOf(nest),1);
+ return amount/sampleMass;
+}
+
+function develop(p,ctx,air,hours){
+ const {ecology:eco,land,sea,seaLevel}=ctx;
+ const bed=land.height(p.x,p.z);
+ const water=(sea?.height?.(p.x,p.z)??seaLevel)-bed;
+ const wet=water>.004;
+ const wash=eco.tide?.waveRunupM??0;
+ // Shallow oscillating wash can turn over the top layer. A deeper
+ // excavation can uncover eggs directly. Loose eggs settle onto the bed.
+ let cover=bed-p.y;
+ const stirring=max(0,wash*.48-abs(water)*.24);
+ if(cover>0&&cover<stirring&&water>-wash)
+  p.mix-=hours*(1-cover/stirring)**2*wash;
+ if(cover<-.001||p.mix<=0&&cover>0){
+  p.y=bed+.001;
+  p.mix=1;
+  cover=-.001;
+ }
+ const ventilation=air*sat((.31-cover)/.12);
+ const heat=warmth(eco);
+ // Dose is cumulative log mortality. Cool or oxygen-poor water also
+ // slows development. A transient ebb is harmless under moist sand.
+ const drying=wet?0:sat((.04-cover)/.04)**2*(.07+.11*heat);
+ const hypoxia=.012*(1-ventilation)**2;
+ const stress=.0006+drying+hypoxia+.004*max(0,(eco.waterTempC??24)-31)**2;
+ const rate=heat*ventilation;
+ const delay=rate>0?max(0,p.required-p.heat)/rate:Infinity;
+ const elapsed=wet?min(hours,delay):hours;
+ p.age+=elapsed;
+ p.heat+=elapsed*rate;
+ p.stress+=elapsed*stress;
+ if(p.stress>=p.tolerance||p.age>24*60)return 'failed';
+ if(wet&&delay<=hours&&ventilation>0)return 'hatched';
+}
+
 export function incubate(sim,ctx,hours){
  const eco=ctx.ecology,life=eco?.benthicBrood;
- if(!hours||!life?.clutches.length)return;
+ if(!(hours>0)||!life?.clutches.length)return;
  for(let i=life.clutches.length-1;i>=0;i--){
-  const clutch=life.clutches[i],{key,x,y,z}=clutch;
-  const rec=sim.sectorRecords.get(key),floor=ctx.land.height(x,z),cover=floor-y;
-  const air=oxygen(eco,key);
-  const wet=(ctx.sea?.height?.(x,z)??ctx.seaLevel)>floor+.004;
-  const viable=cover>.018&&cover<.29&&air>.12;
-  clutch.heat+=viable?hours*warmth(eco)*air:0;
-  clutch.exposure+=viable?0:hours;
-  const failed=clutch.exposure>=24||clutch.heat>24*50;
-  if(!failed&&(!viable||clutch.heat<24*19||!wet))continue;
-  const returned=changeFood(eco,failed?'sedimentFood':species.pool,key,clutch.mass);
-  life.embryos-=returned;clutch.mass-=returned;
-  if(clutch.mass>1e-14)continue;
-  life.clutches.splice(i,1);
-  if(failed){life.failed++;continue;}
-  life.hatched++;
-  if(rec?.create)recruit(rec,ctx.land,x,z);
-  else{
-   // The shell bed is outside the active simulation. Keep the emergence
-   // site and time, without freezing an animal's pose in distant water.
-   const saved=sim.archive.get(key);
-   if(saved)(saved.bedHatches??=[]).push({x,z,hour:sim.bioHours});
+  const nest=life.clutches[i],key=nest.key,air=oxygen(eco,key);
+  const patches=distribute(nest,eco.seed);
+  for(let j=patches.length-1;j>=0;j--){
+   const p=patches[j];
+   const outcome=p.outcome??develop(p,ctx,air,hours);
+   if(!outcome)continue;
+   p.outcome=outcome;
+   const failed=p.outcome==='failed';
+   const returned=changeFood(eco,failed?'sedimentFood':species.pool,key,p.mass);
+   if(returned>0)removeMass(life,nest,p,returned);
+   if(p.mass>0)continue; // Keep pending credit if the destination was full.
+   patches.splice(j,1);
+   life[p.outcome]++;
+   if(failed)continue;
+   const rec=sim.sectorRecords.get(key),{x,z}=p;
+   if(rec?.create)recruit(rec,ctx.land,x,z);
+   else{
+    const saved=sim.archive.get(key);
+    if(saved)(saved.bedHatches??=[]).push({x,z,hour:sim.bioHours});
+   }
   }
+  if(!patches.length)life.clutches.splice(i,1);
  }
 }
 

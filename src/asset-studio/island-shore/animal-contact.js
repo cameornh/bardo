@@ -1,6 +1,7 @@
 import {Vector3} from 'three';
 import {available,forEachAnimal} from '../wildlife-presence.js';
 import {dimensions,animalMass,bodyLength} from '../wildlife-anatomy.js';
+import {sampleStride} from '../ground-stride.js';
 import {sampleSpine} from '../serpentine.js';
 import {envelope,nearestPoint,rayDistance} from '../wildlife-envelope.js';
 import {ShelterGeometry,shelterChanges} from '../shelter-geometry.js';
@@ -63,7 +64,8 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample){
   }
   const mouth=containingMouth(parts,a);
   let hit,dist=ray?limit:radius+1e-9;
-  for(const e of envelope(a.spine?sampleSpine(a,sim.poseLag):a,size,land,mouth)){
+  const pose=a.spine?sampleSpine(a,sim.poseLag):a.stride?.feet?sampleStride(a,sim.poseLag):a;
+  for(const e of envelope(pose,size,land,mouth)){
    let q,d;
    if(ray){
     d=rayDistance(e,ray);

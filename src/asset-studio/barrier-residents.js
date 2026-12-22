@@ -1,3 +1,4 @@
+import {probeSpawn} from './shore-probes.js';
 import {stepBipedIK} from './coastal-kinematics.js';
 import {tending,relieving} from './shorebird-families.js';
 import {provisionChick} from './coastal-reproduction.js';
@@ -69,6 +70,7 @@ export function stepBarrierResident(a,dt,ctx,placed,consume){
  const deliver=family&&!plover&&young&&a.billMeal>0;
  const escort=family&&plover&&a.brood.phase==='young'&&a.brood.children.find(c=>c.alive!==false&&!c.carried);
  const rest=turtle?bask||visitNest:night||flooded||visitNest||(family?deliver:!plover&&!!young&&a.satiation>.4);
+ if(plover&&!placed&&!alert&&!flushing&&!rest&&!escort&&probeSpawn(a,dt,ctx))return;
  const wiggle=rest?.14:.95,phase=time*.064+(typeof a.id==='number'?a.id:0);
  let tx=(rest?bx:hx)+wiggle*Math.sin(phase),tz=(rest?bz:hz)+wiggle*Math.cos(.71*phase);
  if(family){

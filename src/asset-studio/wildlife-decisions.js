@@ -25,8 +25,8 @@ export class DecisionWorld {
   this.habitat.bindPlanting(sim,packet.props);
   this.graph.encode(this.root);
  }
- step(input){
-  return advanceDecisionTick(this.root,this.habitat,input);
+ step(input,loads){
+  return advanceDecisionTick(this.root,this.habitat,input,loads);
  }
 }
 
@@ -47,7 +47,7 @@ export function applyDisturbances({sim,eco},events){
 
 // Replaying an interrupted publication uses the same weather, bed, moving
 // bodies and player position that the worker received for that physics tick.
-export function advanceDecisionTick({sim,eco},habitat,input){
+export function advanceDecisionTick({sim,eco},habitat,input,loads){
   const dt=input.dt;
   const {land,sea,physics}=habitat.apply(input,sim,eco);
   if(input.disturbances)applyDisturbances({sim,eco},input.disturbances);
@@ -78,6 +78,7 @@ export function advanceDecisionTick({sim,eco},habitat,input){
     return ring;
    };
   }
+  if(physics&&loads)physics.animalLoads=loads;
   sim.step(dt,land,input.wind,sea,eco,physics,input.weather);
   return ripples;
 }

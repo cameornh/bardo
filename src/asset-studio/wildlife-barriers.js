@@ -39,11 +39,12 @@ function geometry(c){
  return g;
 }
 
-function pose(c,previous){
+function pose(c,previous,id){
  const p=c.translation(),q=c.rotation(),g=geometry(c);
  if(!g)return;
  const {x,y,z}=q;
- if(previous?.g===g&&p.x===previous.x&&p.y===previous.y&&p.z===previous.z&&
+ const handle=c.handle,friction=c.friction?.()??.65;
+ if(previous?.g===g&&previous.id===id&&previous.handle===handle&&previous.friction===friction&&p.x===previous.x&&p.y===previous.y&&p.z===previous.z&&
     previous.qx===x&&previous.qy===y&&previous.qz===z&&previous.qw===q.w)return previous;
  const w=q.w;
  const axes=[1-2*(y*y+z*z),2*(x*y+z*w),2*(x*z-y*w),
@@ -58,18 +59,18 @@ function pose(c,previous){
   for(let j=0;j<v.length;j+=3)max=Math.max(max,Math.abs(a*v[j]+b*v[j+1]+c*v[j+2]));
   return max;
  }
- return {x:p.x,y:p.y,z:p.z,qx:x,qy:y,qz:z,qw:w,g,axes,hx:extent(0),hy:extent(1),hz:extent(2)};
+ return {id,handle,friction,x:p.x,y:p.y,z:p.z,qx:x,qy:y,qz:z,qw:w,g,axes,hx:extent(0),hy:extent(1),hz:extent(2)};
 }
 
 export function rigidSnapshot(physics){
  if(!physics?.bodies?.size)return null;
  const prev=snapshots.get(physics);
  let next,n=0;
- for(const r of physics.bodies.values()){
+ for(const [key,r] of physics.bodies){
   if(r.isPlant||r.asset?.fauna||!r.colliders)continue;
   for(const c of r.colliders){
    if(!c.translation||!c.rotation||c.isSensor?.()||c.isEnabled?.()===false)continue;
-   const old=prev?.parts[n],part=pose(c,old);
+   const old=prev?.parts[n],part=pose(c,old,typeof key==='string'||typeof key==='number'?key:undefined);
    if(!part)continue;
    if(!next&&part!==old)next=prev?prev.parts.slice(0,n):[];
    next?.push(part);n++;
@@ -118,7 +119,7 @@ export function bindBarriers(land,physics){
 
 // Segment vs a dilated box or hull in local coordinates. A capsule uses
 // the closest distance between the sweep and the collider's central segment.
-function hits(p,x,y,z,dx,dy,dz,r,separating){
+export function hits(p,x,y,z,dx,dy,dz,r,separating){
  const a=p.axes,g=p.g;
  x-=p.x;y-=p.y;z-=p.z;
  if(!a){

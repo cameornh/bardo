@@ -1,3 +1,5 @@
+import {stepStride} from '../../src/asset-studio/ground-stride.js';
+import {notice,advanceGaze} from '../../src/asset-studio/animal-attention.js';
 import {fitSpine} from '../../src/asset-studio/serpentine.js';
 import {varyCrowns} from '../../src/asset-studio/individual-traits.js';
 import {smallWildlifeView} from '../../src/asset-studio/wildlife-camera.js';
@@ -196,14 +198,23 @@ export async function openField(){
    if(bask){a.state='basking';y=bed+.53*a.height;}
    if(id==='portuguese-man-o-war'){a.state='stranded';y=bed+.01;}
    if(key==='duneSites')y=bed+({bees:.14,spiders:.006,mice:0,snakes:0})[id];
-   if(id==='mice')a.state='resting';
+
    if(key==='callSites')y=bed+(a.perch||.007);
    if(['sand-gnat','kelp-fly','dragonlet'].includes(id))y=bed+.22;
    Object.assign(a,{x,y,z,bed,bedY:bed,homeX:x,homeZ:z,visibility:1,presence:1,present:true,adult:true,yaw:a.underTimber?a.yaw:timber?Math.PI:0,burrowX:undefined,airborne:false});
+   if(id==='mice'){
+    a.state='resting';a.stride=null;
+    notice(a,'seed','food',x+.12,y+.009,z-.067,.9,0,1.5);
+    for(let i=1;i<=24;i++)stepStride(a,1/60,{land,seaLevel:sea.seaLevel,time:i/60},{heading:0,speed:0});
+   }
    if(wader){
     a.yaw=1.38;
     a.y=bed+(id==='sanderling'?.046+a.height*.54:a.len*.18+.48*a.height);
     a.state='walking';a.pitch=0;a.tucked=false;
+    if(id!=='american-oystercatcher'){
+     notice(a,'shore','prey',x+.15,bed,z+.32,.8,0,1.5);
+     for(let i=1;i<=15;i++)advanceGaze(a,1/60,i/60);
+    }
    }
    if(a.walk){
     a.walk.yaw=a.yaw;
@@ -218,7 +229,7 @@ export async function openField(){
     if(a.walk&&youngCrab){
      // Compare the shields at the same world scale on a common bed.
      const p=structuredClone(youngCrab),px=x-.119,pz=z+.137,h=land.height(px,pz);
-     Object.assign(p,{x:px,z:pz,y:h+.5*p.height*p.sizeScale,bedY:h,yaw:.45,visibility:1,emerged:true});
+     Object.assign(p,{x:px,z:pz,y:h+.5*p.height*p.sizeScale,bedY:h,yaw:.62,visibility:1,emerged:true});
      p.walk.yaw=p.yaw;p.ashore=p.y>sea.seaLevel;
      for(let i=0;i<20;i++)walkBottom(p,1/60,land,sea.seaLevel,h,p.yaw,0);
      wildlife.agents.push(p);

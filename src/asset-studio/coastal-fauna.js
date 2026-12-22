@@ -8,6 +8,8 @@ import {drawSmallBed} from './coastal-small-bed.js';
 import {recordBedAbsence} from './coastal-bed-travel.js';
 import {floorBelow} from './wildlife-routes.js';
 import {createWalker} from './benthic-walker.js';
+import {carryStride} from './ground-stride.js';
+import {drawSpawn} from './shore-probes.js';
 import {setInstar,growCuticle,incubate} from './horseshoe-life.js';
 import {bedPrey} from './coastal-bed-stocks.js';
 import {seedBedAnimals,moveBedResident,recycleBedAnimal} from './coastal-bed-animals.js';
@@ -2168,7 +2170,7 @@ export class CoastalFaunaSim {
     shelters.begin(this,activeLand,seaLevel,physics?.shelterEdits??activeShelterChanges(this,physics?.shore?.props,activeLand,sandTerrain));
     shelters.ecology=ecology;
    }
-   const insectCtx={habitatTravel:this.habitatTravel,shelters,wildlife,windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
+   const insectCtx={physics,habitatTravel:this.habitatTravel,shelters,wildlife,windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
    const confinedSites=[];
    for(const [key,sector] of this.sectorRecords){
     if(sector.hasConfinedSites||obstacles)rememberConfined(sector,obstacles,confinedSites);
@@ -2741,9 +2743,10 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
 
  const nestBed=groundContact?.land&&sim.alignNests!==false?groundContact:null;
  drawNurseries(sim,cameraPos,maxDist,out,pushEllipsoid,nestBed);
+ if(sim.smallBedWildlife)drawSpawn(sim.ecology?.benthicBrood,sim.land??displayBed,cameraPos,maxDist,out,pushEllipsoid,displayBed);
  for(const rec of sim.sectorRecords?.values()??[]){
   const first=out.length;
-  if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag);
+  if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag,sim.land);
   if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside);
   // Seat these small residents once. A second sand displacement in the
   // vertex shader can bury a whole cricket or separate it from its legs.
@@ -4215,7 +4218,8 @@ export class CoastalFaunaView {
   for(const item of this.hand??[]){
    const {animal,offset}=item;
    animal.x=point.x+offset.x;animal.y=point.y+offset.y;animal.z=point.z+offset.z;
-   item.pose?.();
+   if(item.pose)item.pose();
+   else if(animal.stride?.feet)carryStride(animal);
   }
  }
  endGrab(){

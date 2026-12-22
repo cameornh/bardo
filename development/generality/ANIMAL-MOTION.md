@@ -6,17 +6,21 @@ A mouse can look over its shoulder, turn on its hind feet and catch its tail und
 
 ## First comparison
 
-Run `node tools/asset-studio/animal-motion-audit.mjs`. The [diagnostic](../../tools/asset-studio/animal-motion-audit.mjs) samples the CPU simulation and the anatomical landmarks sent to the renderer on a level bed. It writes no world state. The [audit baseline](https://github.com/cameornh/bardo/tree/c887efd) and [current comparison](https://github.com/cameornh/bardo/tree/e62e894) gave identical results on Intel macOS with Node 22.22.2.
+Run `node tools/asset-studio/animal-motion-audit.mjs`. The [diagnostic](../../tools/asset-studio/animal-motion-audit.mjs) samples the CPU simulation and the anatomical landmarks sent to the renderer on a level bed. It writes no world state. The [audit baseline](https://github.com/cameornh/bardo/tree/c887efd) and [pre-change comparison](https://github.com/cameornh/bardo/tree/e62e894) were identical. The repeat uses the same level sand with a zero-time pose initialization, before any displacement. Travel is measured at segment centres.
 
-| First mouse step | Body travel | Turn | Last tail segment travel | Travel of two paws at unchanged height |
-| --- | ---: | ---: | ---: | ---: |
-| Straight, 1/15 s | 16 mm | 0° | 16.38 mm | 19.75 mm each |
-| Goal 90° to the side, 1/15 s | 16 mm | 72° | 96.86 mm | 33.26 and 26.92 mm |
-| Straight, 1/60 s | 4 mm | 0° | 4.18 mm | 4.26 mm each |
+| First mouse step | Body travel before → now | Turn before → now | Last tail segment before → now | Current load | Current accumulated slip |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Straight, 1/15 s | 16 → 9.94 mm | 0° → 0° | 16.38 → 11.27 mm | 0.665 N | 0 mm |
+| Goal 90° to the side, 1/15 s | 16 → 0.77 mm | 72° → 18.79° | 96.86 → 6.43 mm | 0.665 N | 0 mm |
+| Straight, 1/60 s | 4 → 1.24 mm | 0° → 0° | 4.18 → 1.71 mm | 0.666 N | 0 mm |
 
-The [mouse model](../../src/asset-studio/beach-mouse.js) reconstructs the tail from body heading and stride phase. It has no previous tail momentum or obstacle load. The table measures segment centres. Unchanged paw height alone cannot establish whether the paw was supporting weight. Start recording stance, load and slip relative to the supporting surface before setting tolerances.
+The [walking solver](../../src/asset-studio/ground-stride.js) uses up to 1/120 s per substep. Four planted contacts apply friction-limited forces and moments, with two-link limb reach and new steps as contacts fail. The first step includes acceleration. Cover routes request movement through the same system. Each paw records load, slip and its location relative to a moving support. [Support impulses](../../src/asset-studio/animal-support.js) return to the matching rigid body at the contact point. The worker sees a snapshot of each support for the duration of a wildlife tick. Static sand takes load as a fixed boundary. The [tail](../../src/asset-studio/passive-chain.js) has seven tapering links over 57 mm, with an estimated 1.2% of body mass. Finite projection iterations and contact samples approximate bending and collision. A trapped tail can load the obstacle and slow the trunk.
 
-For the gaze control, hold the body still and give it a single food observation on either side in separate trials. After 0.5 s the [attention solver](../../src/asset-studio/animal-attention.js) gave −61.52° and +61.52°. The mouse nose positions were identical. The [sanderling](../../src/asset-studio/beach-birds.js) given the same gaze angles turned its bill to −59.66° and +59.66°. This isolates the response to a chosen target. Test actual target selection and occlusion separately.
+The two stationary food observations still turn the gaze to −61.52° and +61.52° in 0.5 s. The nose positions now separate by 35.37 mm, previously zero. The sanderling control remains at ±59.66°. The [mouse checks](../../tests/studio-ground-stride.test.js) also change the path of a hidden cricket, remove a support, rotate a branch, vary grip, restrain a tail, grab mid-turn, release, restore and publish a worker tick. The [feeding checks](../../tests/studio-tidal-spawn.test.js) compare covered, obstructed and reachable food with the shorebirds’ rendered eye and bill. These two bipeds still use their existing leg controller. Check full load transfer and perch motion separately.
+
+[Watch the fixed-camera turn](mouse-turn.mp4). The specimen starts at rest, sees a target 32 cm to one side, turns toward it, walks and stops. One second of the simulation is shown over three seconds. Targets and intended speed are inputs to this comparison. The simulation supplies the pose, trajectory and stopping distance. The [shorebird check](../../tests/studio-tidal-spawn.test.js) also exercises a 12% slope in both directions at 15 and 30 Hz. The bill has to reach food above or below the level of the feet.
+
+The [sustained beach test](../../tests/studio-sustained-beach.html) ran three passes of four views, including a pass with rigid cages, at 200% detail and 85% resolution on a Radeon Pro 560X. With the 60 FPS cap, the median was 15.0 FPS, 0.99× physics and 0.99× wildlife. The slowest window ran at 0.82× physics. These are whole-beach timings during development, before the final feeding reach adjustments. They do not isolate the cost of nocturnal mouse movement. Body and clutch updates run on the CPU. Existing spatial queries used the WebGPU worker.
 
 ## Work in order
 
@@ -27,13 +31,13 @@ For the gaze control, hold the body still and give it a single food observation 
 
 ## Existing animals
 
-These 70 animal entries occur in the field guide at both the original audit and December 21. Each appears once under its main comparison. The mouse failures above are measured. The table identifies what still needs testing across gaits and life stages, including controls that may already pass. Keep microscopic aggregates at their represented scale.
+These 70 animal entries occur in the field guide at both the original audit and December 21. Each appears once under its main comparison. The comparison above records the first mouse pass. The table identifies what still needs testing across gaits and life stages, including controls that may already pass. Keep microscopic aggregates at their represented scale.
 
 | Animals | What to exercise |
 | --- | --- |
-| Choctawhatchee beach mouse, Six-Lined Racerunner, Diamondback terrapin | Start with the mouse. Plant fore and hind feet, turn on uneven ground and catch the tail on a twig. Keep the racerunner’s trunk flexion. Test the terrapin switching from grounded push to paddle under the same shell. |
+| Choctawhatchee beach mouse, Six-Lined Racerunner, Diamondback terrapin | The mouse now plants its paws and responds to tail restraint. Check opposing grasps and steep, eroding slopes. Next transfer the planted-foot and tail checks to the other two. Keep the racerunner’s trunk flexion. Test the terrapin switching from grounded push to paddle under the same shell. |
 | Eastern coachwhip, Driftwood worm, Hunting ribbon worm, Clam worm, Swale insect larvae | Keep the [coachwhip turn](../ecology/coachwhip-turn.mp4) as a control. A bend must travel down the body. Obstruct the middle in a narrow gap, vary substrate grip and check whether the animal can advance, concertina or reverse. Use the appropriate segment drive for each form. |
-| Sanderling, Wilson’s plover, American oystercatcher, Laughing Gull, Royal Tern | Preserve planted feet, head motion and wing reach. Look aside while walking, then probe at the actual bill tip. Turn on a moving perch, remove it during weight transfer, and check takeoff, landing, swimming and age-appropriate wing use. |
+| Sanderling, Wilson’s plover, American oystercatcher, Laughing Gull, Royal Tern | Two small waders now probe exposed spawn at the visible bill tip. Extend reach checks to other foods. Preserve planted feet, head motion and wing reach. Turn on a moving perch, remove it during weight transfer, and check takeoff, landing, swimming and age-appropriate wing use. |
 | Hobbleshell, Shingle skipper | Test alternating load on short legs, stepping turns and retraction under shell weight. A perched skipper should look before jumping and bend to lift a pebble by its flexible nose. Test the same reach with a heavier pebble. |
 | Atlantic Ghost Crab, Sand Fiddler Crab, Atlantic Blue Crab, Speckled Swimming Crab, Thin-Striped Hermit Crab, Fork crab | Preserve sideways walking. Check eye or stalk tracking separately from travel. Vary claw and shell loads, pull one foot off moving wood, and compare wading with paddle thrust. Include the fork crab’s long arms. |
 | Eastern Beach Tiger Beetle, Dune wolf spider, Petal mite, Sand field cricket, Marsh conehead, Atlantic Beach Hopper | Pin stance contacts to bark or sand. Compare turning in place, liftoff and landing with and without purchase. Test losing a rear contact during a jump and striking an antenna against a stem. |

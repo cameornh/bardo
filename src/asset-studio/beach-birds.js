@@ -15,7 +15,7 @@ const unit=d=>{const l=Math.hypot(...d)||1;return d.map(x=>x/l);};
 const dark=[.013,.012,.013],pale=[.774,.766,.725],quill=[.048,.043,.041];
 const forward=[1,0,0],up=[0,1,0],across=[0,0,1];
 
-export function beachBirdPose(a,day=15){
+export function beachBirdPose(a,day=15,probeDepth){
  const p=beachBirds[a.speciesId],plover=a.speciesId==='wilsons-plover';
  const growth=Number.isFinite(a.plumageAge)?featherGrowth(a.plumageAge,a.natalSite?.plan?.young):null;
  const adult=growth?.face??1,wing=growth?.wing??1;
@@ -25,8 +25,8 @@ export function beachBirdPose(a,day=15){
  const shift=18*(seed-.5);
  const plumage=plover?(a.sex==='F'?.42:1)*ramp(42,89,day)*(1-ramp(205,266,day)):
   ramp(82,144,day+shift)*(1-ramp(184,249,day+shift));
- const probe=Math.max(0,a.bipedRig?.neckPitch??0);
- const peck=a.state==='pecking'||a.state==='probing';
+ const probe=probeDepth??Math.max(0,a.bipedRig?.neckPitch??0);
+ const peck=probeDepth!=null||a.state==='pecking'||a.state==='probing';
  const dip=peck?ramp(.04,.72,probe):0;
  const beg=a.begPose||0, look=(a.gazeWeight||0)*(1-dip)*(1-beg*.85);
  const az=mix(a.headYaw||0,a.gazeYaw||0,look);
@@ -36,13 +36,42 @@ export function beachBirdPose(a,day=15){
  const h=mix(.177,p.head[0],adult)+(a.airborne?.048:0)+dip*.095-(a.tucked?.05:0);
  const rest=mix(.197,p.head[1],adult)+beg*.06-(a.airborne?.114:0)-(a.tucked?.048:0);
  // Solve for the head height at full reach, including the rotating bill
- // and the pitch of a running bird. The sole and bill use the same bed.
+ // and the pitch of a running bird. A prey item on a slope can be above
+ // or below the feet. Bound the extra neck excursion by body length.
  const lower=plover||a.airborne||a.tucked||a.carried?0:.067;
- const contact=((a.bedY??a.y)-a.y)/(a.len*(a.sizeScale??1))+lower;
+ const length=a.len*(a.sizeScale??1),bed=a.bedY??a.y,target=a.attention;
+ const dy=peck&&target?.kind==='prey'&&Math.hypot(target.x-a.x,target.z-a.z)<length*.7?
+  Math.max(-.1,Math.min(.1,(target.y-bed)/length)):0;
+ const contact=(bed-a.y)/length+lower+dy;
  const reach=(radius+bill)*Math.sin(tilt)-.017*Math.cos(tilt);
  const y=mix(rest-probe*.047,(contact+h*Math.sin(pitch)-reach+.004)/Math.cos(pitch),dip);
  return {p,plover,lower,adult,wing,plumage,seed,az,tilt,radius,bill,pitch,roll,head:[h,y,0],
   tail:mix(.214,p.tail,growth?.tail??1),spread:a.airborne?1:a.wingPractice||0};
+}
+
+function worldFrame(a,pitch,roll){
+ const fx=Math.cos(a.yaw),fz=Math.sin(a.yaw);
+ const c=Math.cos(pitch),s=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
+ return ([x,y,z],k)=>{
+  const h=y*cr+z*sr,w=z*cr-y*sr,f=x*c+h*s;
+  return [k*(f*fx-w*fz),k*(h*c-x*s),k*(f*fz+w*fx)];
+ };
+}
+
+// Both sight and contact use the drawn upper jaw. A hypothetical full dip
+// gives a stance to aim for. Only the current pose can actually take a bite.
+export function billLandmarks(a,probeDepth){
+ const {p,head,lower,radius,bill,tilt,pitch,roll,az,adult}=beachBirdPose(a,undefined,probeDepth);
+ const world=worldFrame(a,pitch,roll),L=a.len*(a.sizeScale??1);
+ const ca=Math.cos(az),sa=Math.sin(az),ct=Math.cos(tilt+pitch),st=Math.sin(tilt+pitch);
+ const dir=[ca*ct,st,sa*ct],up=[-ca*st,ct,-sa*st];
+ const depth=p.depth*mix(.65,1,adult);
+ function point(f,h){
+  const [x,y,z]=world(add(add(head,dir,f),up,h),L);
+  return {x:a.x+x,y:a.y+y-L*lower,z:a.z+z};
+ }
+ return {eye:point(.246*radius,.127*radius),tip:point(1.01*radius+bill,-.016+depth*.16),
+  radius:depth*L,length:bill*L};
 }
 
 export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0){
@@ -51,10 +80,7 @@ export function drawBeachBird(a,out,oval,density,dist,dimensions,day,gape=0){
  const {p,plover,lower,adult,wing,plumage,seed,az,tilt,radius,bill,pitch,roll,head,tail,spread:normalSpread}=beachBirdPose(a,day);
  const L=dimensions.len,fx=Math.cos(a.yaw),fz=Math.sin(a.yaw);
  const c=Math.cos(pitch),s=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
- const world=([x,y,z],k)=>{
-  const h=y*cr+z*sr,w=z*cr-y*sr,f=x*c+h*s;
-  return [k*(f*fx-w*fz),k*(h*c-x*s),k*(f*fz+w*fx)];
- };
+ const world=worldFrame(a,pitch,roll);
  const local=([x,y,z])=>{
   const f=fx*x+fz*z,w=fx*z-fz*x,h=y*c+f*s;
   return [(f*c-y*s)/L,(h*cr-w*sr)/L,(h*sr+w*cr)/L];

@@ -1,0 +1,107 @@
+import {hits} from './wildlife-barriers.js';
+import {reaction} from './animal-support.js';
+
+const {hypot,cos,max,abs,exp}=Math;
+
+// World-space links, tapering in both mass and contact radius. The rest
+// direction is supplied only at the root. The free end has no heading goal.
+export function trailingChain(root,direction,span,radius,mass,count){
+ const nodes=[];
+ let weights=0;
+ for(let i=1;i<=count;i++){
+  const t=i/count,r=radius*(1-.61*t);
+  const x=root.x+direction.x*span*t,z=root.z+direction.z*span*t;
+  nodes.push({x,y:root.y,z,r,m:r*r,vx:0,vy:0,vz:0});
+  weights+=r*r;
+ }
+ for(const q of nodes)q.m*=mass/weights;
+ return {nodes,length:span/count,load:0};
+}
+
+// Mass-weighted distance constraints. A one-way forward pass can amplify
+// a millimetre of noise into a whip at the tip even after the animal stops.
+// Solve from both ends and apply the opposite projection to the parent.
+function constrain(p,q,length){
+ const rx=q.x-p.x,ry=q.y-p.y,rz=q.z-p.z,d=hypot(rx,ry,rz);
+ if(d<1e-10)return;
+ const error=(d-length)/d;
+ const share=q.m/(q.m+p.m);
+ p.x+=rx*error*share;p.y+=ry*error*share;p.z+=rz*error*share;
+ q.x-=rx*error*(1-share);q.y-=ry*error*(1-share);q.z-=rz*error*(1-share);
+}
+
+// A minimum chord across neighbouring links bounds the hinge angle.
+// The first chord uses a virtual link along the parent tangent.
+export function advanceChain(chain,space,root,dir,h,body,limits){
+ const {nodes,length}=chain,parts=space.parts;
+ const chord=2*length*cos(.5*limits.bend);
+ const drag=exp(-h*limits.drag);
+ const base={...root,m:body.mass};
+ const guide={x:base.x-dir.x*length,y:base.y-dir.y*length,z:base.z-dir.z*length,m:body.mass};
+ const n=nodes.length;
+ for(let i=0;i<n;i++){
+  const q=nodes[i];
+  q.ox=q.x;q.oy=q.y;q.oz=q.z;
+  q.x+=q.vx*drag*h;q.z+=q.vz*drag*h;q.y+=(q.vy*drag-9.81*h)*h;
+  q.y=max(q.y,q.ground+q.r);
+ }
+ const smooth=1-exp(-h*limits.stiffness);
+ // Straightening a bend transfers equal and opposite impulses to its
+ // neighbours. This leaves straight translation unchanged.
+ for(let i=0;i<n;i++){
+  const p=i?nodes[i-1]:base,q=nodes[i],r=i>1?nodes[i-2]:i?base:guide;
+  const k=smooth*p.m/(2+p.m/q.m+p.m/r.m);
+  const dx=k*(r.x+q.x-2*p.x),dy=k*(r.y+q.y-2*p.y),dz=k*(r.z+q.z-2*p.z);
+  p.x+=2*dx/p.m;p.y+=2*dy/p.m;p.z+=2*dz/p.m;
+  q.x-=dx/q.m;q.y-=dy/q.m;q.z-=dz/q.m;
+  r.x-=dx/r.m;r.y-=dy/r.m;r.z-=dz/r.m;
+ }
+ const contacts=[];
+ let bx=0,by=0,bz=0;
+ for(let pass=0;pass<10;pass++){
+  for(let j=0;j<n;j++){
+   const i=pass%2?j:n-1-j;
+   const q=nodes[i],p=i?nodes[i-1]:base,r=i>1?nodes[i-2]:i?base:guide;
+   if((q.x-r.x)**2+(q.y-r.y)**2+(q.z-r.z)**2<chord*chord)constrain(r,q,chord);
+   constrain(p,q,length);
+  }
+  for(let i=0;i<n;i++){
+   const q=nodes[i];
+   q.y=max(q.y,q.ground+q.r);
+   if(!parts.length)continue;
+   for(const p of parts){
+    if(q.support!=null&&p.handle===q.support)continue;
+    if(abs(p.x-q.x)>p.hx+length||abs(p.z-q.z)>p.hz+length)continue;
+    const x=q.x-q.ox,y=q.y-q.oy,z=q.z-q.oz;
+    if(!hits(p,q.ox,q.oy,q.oz,x,y,z,q.r,true))continue;
+    const c=contacts[i]??={p,x:0,y:0,z:0};
+    c.x+=x;c.y+=y;c.z+=z;
+    q.x=q.ox;q.y=q.oy;q.z=q.oz;
+    // Long-range constraint for a taut, obstructed chain. Project the
+    // base onto the reachable sphere. There is no enduring attachment.
+    const dx=base.x-q.x,dy=base.y-q.y,dz=base.z-q.z;
+    const d=hypot(dx,dy,dz),limit=(i+1)*length;
+    if(!body.held&&d>limit){
+     const f=(d-limit)/d;
+     bx-=dx*f;by-=dy*f;bz-=dz*f;
+     base.x-=dx*f;base.y-=dy*f;base.z-=dz*f;
+     guide.x-=dx*f;guide.y-=dy*f;guide.z-=dz*f;
+     const k=f*body.mass/q.m;
+     c.x+=k*dx;c.y+=k*dy;c.z+=k*dz;
+    }
+    break;
+   }
+  }
+ }
+ for(let i=0;i<n;i++){
+  const q=nodes[i],contact=contacts[i];
+  const friction=q.y<=q.ground+q.r+1e-6?exp(-h*limits.friction):1;
+  q.vx=(q.x-q.ox)/h*friction;q.vy=(q.y-q.oy)/h;q.vz=(q.z-q.oz)/h*friction;
+  if(contact)reaction(space,contact.p,q,q.m*contact.x/h,q.m*contact.y/h,q.m*contact.z/h);
+ }
+ const x=body.mass/h*(base.x-root.x+guide.x-root.x+dir.x*length-bx);
+ const y=body.mass/h*(base.y-root.y+guide.y-root.y+dir.y*length-by);
+ const z=body.mass/h*(base.z-root.z+guide.z-root.z+dir.z*length-bz);
+ chain.load=hypot(x,y,z)/h;
+ return {x,y,z,bx,by,bz};
+}

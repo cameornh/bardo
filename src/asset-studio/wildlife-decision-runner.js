@@ -1,5 +1,6 @@
 import {WildlifePacing} from './playback-pacing.js';
 import {WildlifeState} from './wildlife-state.js';
+import {applyLoads} from './animal-support.js';
 import {advanceDecisionTick,applyAnimalRipple,applyDisturbances} from './wildlife-decisions.js';
 import {resolveEffectiveLand} from './coastal-fauna.js';
 import {refreshFoodCellOrder} from './coastal-food.js';
@@ -94,6 +95,7 @@ export class DecisionRunner{
   this.publishedAt=performance.now();
   this.receivedTicks+=data.count;
   this.solvedTicks=Math.max(this.solvedTicks,this.receivedTicks);
+  applyLoads(this.physics,data.loads);
   for(const event of data.ripples)applyAnimalRipple(this.view.sea,event);
   this.recentRipples.push(...data.ripples);
   this.recentRipples=this.recentRipples.slice(-12);
@@ -195,7 +197,9 @@ export class DecisionRunner{
   try{
    habitat.bindPlanting(sim,props);
    for(const {input} of work){
-    for(const event of advanceDecisionTick(this.root,habitat,input))applyAnimalRipple(this.view.sea,event);
+    const loads=[];
+    for(const event of advanceDecisionTick(this.root,habitat,input,loads))applyAnimalRipple(this.view.sea,event);
+    applyLoads(this.physics,loads);
     this.stats.localTicks++;
    }
   }finally{

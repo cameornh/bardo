@@ -11,14 +11,14 @@ const bridge={postMessage:data=>service.onmessage({data})};
 const spatial=new WildlifeRunner(bridge,true);
 installWildlifeCompute(service);
 
-let world,preview,epoch,publishTimer,count=0,solveMs=0,ripples=[];
+let loads=[],world,preview,epoch,publishTimer,count=0,solveMs=0,ripples=[];
 function publish(){
  clearTimeout(publishTimer);publishTimer=null;
  if(!count||!world)return;
  const start=performance.now(),patch=world.graph.encode(world.root);
- self.postMessage({epoch,patch,count,ripples,solveMs,spatial:{backend:spatial.backend,validated:spatial.validation,gpuKernels:spatial.gpuKernels,reason:spatial.reason,hearingQueries:spatial.stats.hearingQueries,schools:spatial.stats.schoolTicks,poses:spatial.stats.spinePoses},packMs:performance.now()-start},
+ self.postMessage({epoch,patch,count,ripples,loads,solveMs,spatial:{backend:spatial.backend,validated:spatial.validation,gpuKernels:spatial.gpuKernels,reason:spatial.reason,hearingQueries:spatial.stats.hearingQueries,schools:spatial.stats.schoolTicks,poses:spatial.stats.spinePoses},packMs:performance.now()-start},
   [patch.fields.buffer,patch.values.buffer]);
- count=0;solveMs=0;ripples=[];
+ count=0;solveMs=0;ripples=[];loads=[];
 }
 self.onmessage=({data})=>{
  try{
@@ -44,14 +44,14 @@ self.onmessage=({data})=>{
   }
   if(data.init){
    clearTimeout(publishTimer);publishTimer=null;count=0;solveMs=0;ripples=[];
-   epoch=data.epoch;
+   loads=[];epoch=data.epoch;
    if(data.primed&&!preview)throw Error('Missing wildlife preview');
    world=new DecisionWorld(data.init,data.primed?preview:undefined);preview=null;
    world.habitat.spatial=spatial;self.postMessage({epoch,ready:true});return;
   }
   if(data.epoch!==epoch||!world)return;
   const start=performance.now();
-  for(const input of data.ticks){ripples.push(...world.step(input));count++;}
+  for(const input of data.ticks){ripples.push(...world.step(input,loads));count++;}
   solveMs+=performance.now()-start;
   // Let consecutive physics messages run while the renderer applies the
   // previous publication. Sparse inputs still get an idle-time publication.

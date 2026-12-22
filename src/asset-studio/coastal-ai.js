@@ -1,3 +1,4 @@
+import {probeSpawn} from './shore-probes.js';
 import {withinStrike} from './shelter-traits.js';
 import {stepBedAnimal} from './coastal-bed-animals.js';
 import {sketchById} from './sketch-fauna/residents.js';
@@ -2619,6 +2620,7 @@ function aiSanderling(a, dt, ctx, isPlaced, s) {
   const waterY = waterY0;
   const bedHere = bed0;
   const waterDepth = waterY - bedHere;
+  if(!isPlaced&&waterDepth<=.016&&probeSpawn(a,dt,ctx))return;
 
   if (a.airborne && ((a.flightTimer || 0) > 0 || a.fear > 0.30)) {
    const flyAng = (a.castBias || 1) > 0 ? Math.atan2(land.alongZ || 1, land.alongX || 0) : Math.atan2(-(land.alongZ || 1), -(land.alongX || 0));
