@@ -287,6 +287,9 @@ The [World Register of Marine Species overview of octocorals](https://www.marine
 
 ## 2026-12-22
 
-- [Florida Fish and Wildlife Conservation Commission, horseshoe crab facts](https://myfwc.com/research/saltwater/crustaceans/horseshoe-crabs/facts/) describes sandy bottoms and prey including worms. The simulation uses local clam worms as one prey source. Rates, density and the depth preference are provisional.
+- [Florida Fish and Wildlife Conservation Commission, horseshoe crab facts](https://myfwc.com/research/saltwater/crustaceans/horseshoe-crabs/facts/) describes sandy bottoms and prey including worms. Local prey and the relative sizes of breeding adults follow this account. Relative hunting weights, density and depth preferences are provisional.
+- [FWC Florida spawning observations](https://myfwc.com/news/all-news/horseshoe-222/) inform the spring and autumn peaks in the seasonal drive, with other times of year still possible.
+- [FWC regional assessment](https://archive.myfwc.com/archive/Research/Saltwater/Crustaceans/conservation-status-horseshoe-crab2016.pdf#page=13) informs burial, incubation, inundation and late maturation. The model uses an illustrative 19 warm-day incubation requirement and longer intervals between molts as juveniles grow.
+- [UF/IFAS on the Atlantic horseshoe crab](https://ask.ifas.ufl.edu/publication/FA254) informs the first instar, use of yolk and juvenile feeding. The model compresses a clutch into one possible survivor. Exact growth intervals, shell residence time and food transfers are simulation estimates.
 - [Virginia Institute of Marine Science, horseshoe crab](https://www.vims.edu/research/units/programs/multispecies_fisheries_research/speciesofinterest/horseshoe-crab.php) describes the shield, walking legs, rear pushers, gills, telson and coastal habitat. The model uses approximate proportions and joint dynamics.
-- The December 22 shell collection photograph in project chat informed the raised flutes, worn cream surfaces and russet growth lines of hobbleshells. The four growth families remain fictional.
+- The December 22 shell collection photograph and close-up in project chat informed the branching lips, small knobs, tapered spines, chalky surfaces, rose freckles and interrupted growth marks of hobbleshells. The four growth families remain fictional.

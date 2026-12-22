@@ -131,8 +131,11 @@ test('fine growth lines use the same mantle coordinates through changes of pose 
     const [center,frame]=new Float32Array(etch);
     assert.deepEqual([center,frame],etch);
     assert.equal(Math.floor(frame/2097152),style);
-    assert.ok(Math.abs((-center%4096)/2048-1-(x+.16*z+.064*Math.sin(phase)))<.00025);
-    assert.ok(Math.abs(Math.floor(-center/4096)/2048-1-(y+.36*z+.057*Math.cos(phase)))<.00025);
+    const decode=k=>(k-256)/320;
+    assert.ok(Math.abs(decode(-center%512)-x-.096*Math.cos(phase))<=1/640+1e-9);
+    assert.ok(Math.abs(decode(Math.floor(-center/512)%512)-y-.109)<=1/640+1e-9);
+    const depth=Math.floor(-center/262144)+64*(Math.floor(frame/8192)%8);
+    assert.ok(Math.abs(decode(depth)-z-.07*Math.sin(phase))<=1/640+1e-9);
    }
   }
   const live={id:seed,speciesId:'hobbleshell',shellForm:form,shellSeed:seed,x:0,z:0,y:0,yaw:0,phase:0,gait:0,retracted:true};

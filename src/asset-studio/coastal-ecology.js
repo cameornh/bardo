@@ -1,3 +1,4 @@
+import {broodState} from './horseshoe-life.js';
 import {splitBenthos,bedFluxes} from './coastal-bed-stocks.js';
 import {openNursery,takeYoung} from './coastal-fish-nursery.js';
 import {startDeposits,advanceDeposits,production,rebaseDeposits} from './coastal-deposits.js';
@@ -141,7 +142,10 @@ export class CoastalEcologySim {
    benthicAlgae: 1.0,
    swaleLarvae: 1.0
   };
-  if('origins' in this)splitBenthos(this.resources);
+  if('origins' in this){
+   splitBenthos(this.resources);
+   this.benthicBrood=broodState();
+  }
   this.guilds = {
    moleCrabs: 1.0,
    beachHoppers: 1.0,
@@ -1467,6 +1471,7 @@ export class CoastalEcologySim {
  snapshot() {
   return {
    ...(this.origins?{origins:structuredClone(this.origins)}:{}),
+   ...(this.benthicBrood?{benthicBrood:structuredClone(this.benthicBrood)}:{}),
    ...(this.gelStock?{gelStock:structuredClone(this.gelStock),jellyStrandings:structuredClone(this.jellyStrandings)}:{}),
    ...(this.sketchWildlife?{emptyHobbleshells:structuredClone(this.emptyHobbleshells),reefEdits:structuredClone(this.reefEdits)}:{}),
    seed: this.seed, liveCalendar:this.liveCalendar,individualExchange:this.individualExchange,

@@ -41,8 +41,8 @@ export function createWalker(a,plan=horseshoe){
 // independently. This forward transform is also used by the hand query.
 export function tailPose(w,plan=horseshoe){
  const root=[plan.hinge-plan.back*cos(w.hinge),-.013+plan.back*sin(w.hinge),0];
- const h=plan.tail*cos(w.tilt);
- return {root,tip:[root[0]-h*cos(w.sweep),root[1]+plan.tail*sin(w.tilt),-h*sin(w.sweep)]};
+ const length=plan.tail*(w.tailScale??1),h=length*cos(w.tilt);
+ return {root,tip:[root[0]-h*cos(w.sweep),root[1]+length*sin(w.tilt),-h*sin(w.sweep)]};
 }
 
 function articulate(a,w,plan,dt,land,water,flow,grounded){
@@ -58,11 +58,13 @@ function articulate(a,w,plan,dt,land,water,flow,grounded){
  // Inertia of a slender trailing shaft relative to the planted chassis.
  // rate is absolute yaw velocity. Only the elastic and viscous joint
  // torque acts equally and oppositely on the shield.
- const inertia=plan.tailMass*plan.tail*plan.tail/3;
+ const tail=plan.tail*(w.tailScale??1);
+ const inertia=plan.tailMass*tail**3/(3*plan.tail);
  const n=max(1,Math.ceil(dt*90)),h=dt/n;
  for(let i=0;i<n;i++){
   w.hingeRate+=h*(-148*w.hinge-20*w.hingeRate-.44*down/(l*plan.back));
   w.hinge=limit(w.hinge+h*w.hingeRate,.48);
+  if(!tail)continue;
   const torque=inertia*(-31*w.sweep-3.8*(w.rate-w.spin));
   if(grounded)w.spin-=h*torque/.042;
   w.rate+=h*(torque/inertia-(wet?3.2*w.rate+6*cross:0));
@@ -71,7 +73,7 @@ function articulate(a,w,plan,dt,land,water,flow,grounded){
    if(grounded)w.spin+=w.rate*inertia/.042;
    w.rate=0;
   }
-  w.tiltRate+=h*(-42*(w.tilt-w.hinge)-(wet?8:4)*w.tiltRate-.78*down/(l*plan.tail));
+  w.tiltRate+=h*(-42*(w.tilt-w.hinge)-(wet?8:4)*w.tiltRate-.78*down/(l*tail));
   w.tilt=w.hinge+limit(w.tilt+h*w.tiltRate-w.hinge,.96);
  }
  if(land){
@@ -79,6 +81,7 @@ function articulate(a,w,plan,dt,land,water,flow,grounded){
    const stop=Math.asin(limit((bed+.055)/plan.back,.46));
    if(w.hinge<stop){w.hinge=stop;w.hingeRate=max(w.hingeRate,0);}
   }
+  if(!tail)return;
   // Solve nonpenetration along the length, not just at the terminal
   // point. An obstacle above the hinge limit transmits load to the body.
   const {root,tip}=tailPose(w,plan);
@@ -87,7 +90,7 @@ function articulate(a,w,plan,dt,land,water,flow,grounded){
   for(let i=1;i<=4;i++){
    const t=i*.25,x=root[0]+t*(tip[0]-root[0]),z=t*tip[2];
    const rise=bottom(x,z)+.016-.011*t-root[1];
-   stop=max(stop,Math.asin(limit(rise/(plan.tail*t),1)));
+   stop=max(stop,Math.asin(limit(rise/(tail*t),1)));
   }
   if(w.tilt<stop){w.tilt=min(w.hinge+.96,stop);w.tiltRate=max(w.tiltRate,0);}
   const p=walkerPoint(a,...root),q=walkerPoint(a,...tailPose(w,plan).tip);

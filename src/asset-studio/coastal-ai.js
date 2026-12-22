@@ -1075,7 +1075,7 @@ function stepPhysiology(a, dt, ctx, isPlaced, exposure) {
  // Once running, only the shared clock advances live and archived juveniles.
  const timedLizard=a.guild==='racerunners' && (ctx.elapsedHours>0 || ctx.ecology?.ecoHours>0);
  const nurseryResident=timedLizard||a.guild==='rays'||a.guild==='baitfish'||a.guild==='pinfish'||a.guild==='sheepsheadMinnows'||a.guild==='marshPeriwinkles'||a.guild==='hermitCrabs'||a.guild==='fiddlerCrabs'||a.guild==='swimmingCrabs'||!!hunterProfiles[a.speciesId]||a.speciesId==='bonnethead-shark'||a.speciesId==='pompano';
- if (!a.natalSite && !nurseryResident && a.lifeStage === 'juvenile' && a.energy > 0.50) {
+ if (!a.bedAnimal && !a.natalSite && !nurseryResident && a.lifeStage === 'juvenile' && a.energy > 0.50) {
   a.growth = clamp((a.growth ?? 0.6) + dt * 0.022 * (a.energy - 0.35), 0.2, 1.0);
   a.sizeScale = 0.60 + 0.40 * a.growth;
   if (a.growth >= 0.995) {

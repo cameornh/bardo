@@ -77,7 +77,9 @@ export async function openField(){
  const bottom=new CoastalFaunaSim(2187);
  bottom.smallBedWildlife=true;
  bottom.spawnSector(0,land,'gulf');
- for(const a of bottom.agents)if(a.walk)animals.set(a.speciesId,{a});
+ for(const a of bottom.agents)if(a.walk&&a.lifeStage==='adult')animals.set(a.speciesId,{a});
+ bottom.spawnSector(-2,land,'bay');
+ const youngCrab=bottom.agents.find(a=>a.walk&&a.sectorKey==='bay:-2'&&a.lifeStage==='juvenile');
  const sites=new Map();
  const subjects=['crown-coral','live-sea-star','seagrass-bed','shoal-grass','manatee-grass','sea-whip','sea-sponge','pen-shell','live-sand-dollar','benthic-algae','algal-crust','pore-sponge','sea-star','sargassum-wrack','ribbed-valve','pen-nacre','shell-calc','sand-dollar'];
  const seen=new Set();
@@ -140,7 +142,7 @@ export async function openField(){
   const [sx,sz]=hammock.get(id)??worldAtShore(land,animals.get(id)?.a.walk?4:bask?17:14,3);
   const box=new Box3();
   const dir=new Vector3(.36,.46,1);
-  const margin=id==='hobbleshell'||animals.get(id)?.a.walk?1.15:wader?1.19:animals.get(id)?.a.crabRig?1.68:1.43;
+  const margin=id==='hobbleshell'?1.36:animals.get(id)?.a.walk?1.15:wader?1.19:animals.get(id)?.a.crabRig?1.68:1.43;
   wildlife.agents=[];
   wildlife.sectorRecords=new Map();
   reeds.instances=[];reeds.placed=[];reeds.placedSet=new Set();reeds.signature=undefined;
@@ -213,11 +215,20 @@ export async function openField(){
    if(key)wildlife.sectorRecords.set('gulf:0',{[key]:[a]});
    else {
     wildlife._initAgentRig(a,land);wildlife.agents=[a];
+    if(a.walk&&youngCrab){
+     // Compare the shields at the same world scale on a common bed.
+     const p=structuredClone(youngCrab),px=x-.119,pz=z+.137,h=land.height(px,pz);
+     Object.assign(p,{x:px,z:pz,y:h+.5*p.height*p.sizeScale,bedY:h,yaw:.45,visibility:1,emerged:true});
+     p.walk.yaw=p.yaw;p.ashore=p.y>sea.seaLevel;
+     for(let i=0;i<20;i++)walkBottom(p,1/60,land,sea.seaLevel,h,p.yaw,0);
+     wildlife.agents.push(p);
+    }
     if(id==='hobbleshell'){
      // Show the four growth forms, with a walker among resting shells.
      wildlife.agents=[0,1,2,3].map((form,j)=>{
-      const p=shellForms.get(form),px=x+.325*(j-1.5),floor=land.height(px,z);
-      const subject={...p,x:px,z,y:floor+.5*p.height,bedY:floor,yaw:j%2?.49:-.44,visibility:1,emerged:true};
+      const px=x+.365*(j%2-.5)+.05*(j<2?1:-1),pz=z+(j<2?-.188:.188);
+      const p=shellForms.get(form),floor=land.height(px,pz);
+      const subject={...p,x:px,z:pz,y:floor+.5*p.height,bedY:floor,yaw:[-.72,.32,-.37,.79][j],visibility:1,emerged:true};
       subject.burstTime=j===1?.1:2;
       stepSketch(subject,.025,{land,time:1,seaLevel:sea.seaLevel},false);
       return subject;
@@ -336,7 +347,7 @@ export async function openField(){
   if(id==='milk-star')dir.set(.95,1.46,.48);
   if(id==='mudbean')dir.set(1,.29,.32);
   if(id==='violet-lookout')dir.set(1,.37,.5);
-  if(id==='hobbleshell')dir.set(.05,.36,1);
+  if(id==='hobbleshell')dir.set(-.038,.75,1);
   if(id==='checker-curl')dir.set(.18,.15,1);
   if(id==='petal-mite')dir.set(.59,.447,1);
   if(id==='blue-veilfin')dir.set(.53,.94,1);
@@ -367,13 +378,14 @@ export async function openField(){
   view.headlamp=!['floating-sargassum','live-sea-star','pen-shell','pen-nacre','ribbed-valve','petal-mite','pink-thread','sargassum-wrack','spionid'].includes(id);
   const intensity=view.headlampIntensity;
   // Low, raking daylight picks out the ridges on a basking shell.
-  if(bask||wader){
+  if(bask||wader||id==='hobbleshell'){
    view.headlamp=false;
    view.applyClimate({...land.climate,solarHour:wader?10.9:10.6,cloudCover:.03},view.groundSurface);
   }
   if(fishProfiles[id])view.headlampIntensity=id==='southern-flounder'?1.24:1.13;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
   if(id==='algal-crust')view.headlamp=false;
+  if(id==='hobbleshell'){view.headlamp=true;view.headlampIntensity=.55;}
   if(id==='crown-coral')view.headlampIntensity=.72;
   if(id==='sea-sponge')view.headlampIntensity=.85;
   if(id==='pore-sponge')view.headlampIntensity=.49;
@@ -381,7 +393,7 @@ export async function openField(){
   if(id==='shell-calc'||id==='coquina-clam')view.headlampIntensity=1.1;
   draw.call(view);
   if(id==='sanderling')land.setClimate(light,view.groundSurface);
-  if(bask||wader)view.applyClimate(light,view.groundSurface);
+  if(bask||wader||id==='hobbleshell')view.applyClimate(light,view.groundSurface);
   // The swash can move a shell completely out of a macro frame.
   if(id==='sand-dollar'||id==='shell-calc'||id==='sea-star'||id==='ribbed-valve'||id==='sargassum-wrack'){
    const site=sites.get(id);

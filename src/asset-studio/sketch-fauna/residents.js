@@ -8,7 +8,7 @@ export const sketches=[
  {id:'mudbean',name:'Fork crab',guild:'mudbeans',length:.056,width:1.52,height:.56,pace:.105,
   food:{benthicAlgae:.65,wrack:.35},color:[.247,.139,.084],zone:'Open beach',note:'Holds its long, forked arms above the sand when startled. Grazes the damp strand and takes cover beneath raised rock edges and low roofs.'},
  {id:'hobbleshell',name:'Hobbleshell',guild:'hobbleshells',length:.285,width:.65,height:.92,pace:.072,
-  food:{benthicAlgae:.6,wrack:.4},color:[.699,.626,.49],zone:'Open beach',note:'Look for raised flutes and fine russet growth lines on the chalky folds. Between hops it tucks its plum feet inside. An empty case often lies on its side with the opening exposed.'},
+  food:{benthicAlgae:.6,wrack:.4},color:[.699,.626,.49],zone:'Open beach',note:'Look for fans of chalky spines, rosy freckles and worn growth lines that curl around the knobs. Between hops it tucks its plum feet inside. An empty case often lies on its side with the opening exposed.'},
  {id:'violet-lookout',nose,name:'Shingle skipper',guild:'violetLookouts',length:.098,width:.50,height:1.33,pace:.26,
   food:{petalMites:.4,pinkThreads:.3,bedWorms:.3},color:[.083,.078,.106],zone:'Open beach',note:'Watches from branches and rocks. Bends down and curls its nose around pebbles to tend a crescent below its perch.'},
  {id:'checker-curl',name:'Tide nautilus',guild:'checkerCurls',length:.119,width:.49,height:.77,pace:.155,swims:true,amphibious:true,

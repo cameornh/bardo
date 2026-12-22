@@ -1,3 +1,4 @@
+import {looseGrain} from './shore-bedload.js';
 import {createWalker,horseshoe,tailPose} from './benthic-walker.js';
 
 const {sin,cos,hypot,sqrt,abs,max,exp}=Math;
@@ -74,12 +75,13 @@ function plate(body,n,m){
 export function drawHorseshoe(p,bed,pixels,rows,ellipsoid,visibility){
  const w=p.walk??createWalker(p),l=p.len*p.sizeScale,s=sin(p.yaw),c=cos(p.yaw);
  const y=bed&&!p.carried&&!p.falling?bed.height(p.x,p.z)+.5*p.height*p.sizeScale:p.y;
- const hue=1+.105*sin(p.phase+2.7);
+ const hue=1+.085*sin(p.len*108+2.7);
+ const pale=p.cast?.78:Math.max(.29*(1-p.sizeScale),.62*(p.softHours??0)/18);
  const rotate=([u,v,b])=>[c*u-s*b,v,s*u+c*b];
  function emit(pos,a,b,ratio,col,rough=.53){
   const [x,h,z]=rotate(pos),[X,Y,Z]=rotate(a),[U,V,W]=rotate(b);
   const e=ellipsoid(rows,p.x+x*l,y+h*l,p.z+z*l,l*X,l*Y,l*Z,l*U,l*V,l*W,ratio,
-   col[0]*hue,col[1]*hue,col[2]*hue,visibility,.055,p.ashore?0:1,rough,0,0,.04);
+   col[0]*hue+pale*.48,col[1]*hue+pale*.385,col[2]*hue+pale*.245,visibility,.055,p.ashore?0:1,rough,0,0,.04);
   if(e)e.micro=e.bedAligned=e.skin=true;
   return e;
  }
@@ -97,7 +99,7 @@ export function drawHorseshoe(p,bed,pixels,rows,ellipsoid,visibility){
  const fine=pixels>=148,mid=pixels>=48;
  const {root,tip}=tailPose(w);
  const tailAt=t=>root.map((v,k)=>v+(tip[k]-v)*t);
- const segments=fine?20:mid?7:2;
+ const segments=w.tailScale===0?0:fine?20:mid?7:2;
  for(let i=0;i<segments;i++){
   const t=i/segments;
   bar(tailAt(t-.54/segments),tailAt((i+1)/segments),.015-.012*t,tint(horn,1-.48*t),.8);
@@ -123,7 +125,7 @@ export function drawHorseshoe(p,bed,pixels,rows,ellipsoid,visibility){
     rear(abdomen(side,t));
    const steps=front?N:M;
    for(let i=0;i<steps;i++)bar(edge(i/steps),edge((i+1)/steps),front?.008:.006,rim,.76);
-   if(!front)for(let i=0;i<6;i++){
+   if(!front&&w.tailScale!==0)for(let i=0;i<6;i++){
     const t=(i+.4)/6,[x,h,z]=abdomen(side,t);
     const r=rear([x+.006,h+.003,z*.93]);
     const q=rear([x-.021,h+.002,z+side*.018]);
@@ -158,6 +160,7 @@ export function drawHorseshoe(p,bed,pixels,rows,ellipsoid,visibility){
    }
   }
  }
+ if(p.cast)return;
  emit([.094,-.024,0],[.192,0,0],[0,0,.211],.14,umber);
  emit(rear([-.145,-.022,0]),pitch([.101,0,0]),[0,0,.113],.18,umber);
  if(!mid)return;
@@ -175,4 +178,39 @@ export function drawHorseshoe(p,bed,pixels,rows,ellipsoid,visibility){
   for(let i=0;i<5;i++)emit(rear([-.092-i*.029,-.043,0]),pitch([.039,.006,0]),[0,0,.123-.011*i],.065,tint(rim,.67+.07*i));
   for(const side of [-1,1])bar(horseshoe.mouth,[.115,-.056,side*.018],.009,rim);
  }
+}
+
+// Deposit the animal's actual pre-expansion shields and telson. They retain
+// the last hinge pose, but have only a thin wall and no living underside.
+export function appendExuvia(tile,land,cast,append){
+ const {x,z,len,serial}=cast,baseH=land.height(x,z);
+ const d=len*.25,sx=(land.height(x+d,z)-baseH)/d,sz=(land.height(x,z+d)-baseH)/d;
+ const grain=looseGrain(len,.011*len,1.16,{nx:-sx,ny:1,nz:-sz},land.shoreDistance(x,z)>135);
+ const g={x,z,baseH,id:tile.groups.length,indices:[],itemIndices:[tile.items.length],fixed:false,
+  mass:1000*.19*len*len*grain.thickness*grain.relativeDensity,r:len*.73,grain,exuvia:cast,
+  stoneId:'exuvia:'+x+','+z+':'+serial};
+ const rows=[];
+ drawHorseshoe({...cast,cast:true,walk:cast,y:baseH,ashore:true,sizeScale:1},null,64,rows,
+  (out,cx,cy,cz,ax,ay,az,bx,by,bz,ratio,r,green,b)=>{
+   const row={cx,cy,cz,a:[ax,ay,az],side:[bx,by,bz],depth:ratio*hypot(bx,by,bz),r,green,b};
+   out.push(row);
+   return row;
+  },1);
+ const relative=([u,v,w])=>v-sx*u-sz*w;
+ let bottom=Infinity,first=0,nearest=Infinity;
+ for(const row of rows){
+  const {cx,cy,cz,a,side,depth,bend,r,green,b}=row;
+  const n=(bend?[row.nx,row.ny,row.nz]:normal(a,side)).map(v=>v*depth);
+  bottom=Math.min(bottom,relative([cx-x,cy-baseH,cz-z])-hypot(relative(a),relative(side),relative(n)));
+  const dist=hypot(cx-x,cy-baseH,cz-z);
+  if(dist<nearest){nearest=dist;first=g.indices.length;}
+  append(tile.ellipsoids,g,cx,cy,cz,[...a,...side,...n],r,green,b,.69,24,0);
+  if(bend)tile.ellipsoids.at(-1).shellBend=[bend[0],bend[1],.5*(bend[2]+bend[3]),.5];
+ }
+ const rise=-bottom-.006*len;
+ for(const i of g.indices)tile.ellipsoids[i].cy+=rise;
+ [g.indices[0],g.indices[first]]=[g.indices[first],g.indices[0]];
+ tile.groups.push(g);
+ tile.items.push({x,y:baseH+rise,z,r:g.r,anchor:g,materialId:'horseshoe-exuvia',label:'Horseshoe crab molt'});
+ return g;
 }

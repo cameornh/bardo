@@ -602,7 +602,7 @@ const inventory=[
   "id": "hobbleshell",
   "name": "Hobbleshell",
   "latin": "Imagined species",
-  "note": "Look for raised flutes and fine russet growth lines on the chalky folds. Between hops it tucks its plum feet inside. An empty case often lies on its side with the opening exposed. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground. After death the hollow case can house a much smaller animal."
+  "note": "Look for fans of chalky spines, rosy freckles and worn growth lines that curl around the knobs. Between hops it tucks its plum feet inside. An empty case often lies on its side with the opening exposed. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground. After death the hollow case can house a much smaller animal."
  },
  {
   "status": "Beach",
@@ -1126,7 +1126,7 @@ const inventory=[
   "id": "horseshoe-crab",
   "name": "Atlantic horseshoe crab",
   "latin": "Limulus polyphemus",
-  "note": "Look for the bronze shield on shallow sandy bottoms. Five pairs of legs push beneath it as it searches for clam worms. The long tail, called a telson, swings behind the body as it turns. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
+  "note": "Look for pairs along sheltered banks at high tide. A female buries eggs in the sand. Hatchlings start without a long tail. Young crabs sift tiny prey and shed pale hollow shells as they grow. Larger crabs hunt worms, snails and small crustaceans. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Planned",

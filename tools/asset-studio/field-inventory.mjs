@@ -142,7 +142,7 @@ const bedNotes={
  grassIsopods:'This flattened olive grazer settles beside seagrass and browses the film on its blades. Seven pairs of legs carry it in short bursts.',
  variegatedUrchins:'Short, pale spines part around five rows of tube feet. This slow grazer crops blades in living seagrass meadows, returning scraps to the sediment.',
  seaCucumbers:'Look for the mottled back and small feeding tentacles sweeping the sand. It digests organic particles and leaves the rest on the bottom.',
- horseshoeCrabs:'Look for the bronze shield on shallow sandy bottoms. Five pairs of legs push beneath it as it searches for clam worms. The long tail, called a telson, swings behind the body as it turns.'
+ horseshoeCrabs:'Look for pairs along sheltered banks at high tide. A female buries eggs in the sand. Hatchlings start without a long tail. Young crabs sift tiny prey and shed pale hollow shells as they grow. Larger crabs hunt worms, snails and small crustaceans.'
 };
 for(const s of smallBed)add(s.aggregate?'Aggregate':'Beach',s.aggregate?'Plants & algae':'Animals',
  'Seagrass & seabed',s.id,s.name,s.scientific,bedNotes[s.pool]+' Look under Microhabitats in the transect menu.');

@@ -13,11 +13,13 @@ export const smallBed=[
  {id:'variegated-urchin',pool:'variegatedUrchins',name:'Variegated sea urchin',scientific:'Lytechinus variegatus',form:'Cropping seagrass',span:.086,bed:true,animal:true,speed:.0045,width:.98,height:.64,food:'seagrassHealth',yield:.35,flux:'urchinGrazing',meadow:true,cohort:2},
  {id:'florida-sea-cucumber',pool:'seaCucumbers',name:'Florida sea cucumber',scientific:'Holothuria floridana',form:'Sifting surface sediment',span:.174,bed:true,animal:true,speed:.0028,width:.255,height:.19,food:'sedimentFood',yield:.29,flux:'cucumberSifting',cohort:2},
  {id:'horseshoe-crab',pool:'horseshoeCrabs',name:'Atlantic horseshoe crab',scientific:'Limulus polyphemus',
-  form:'Probing sand for worms',span:.405,bed:true,animal:true,speed:.054,width:.51,height:.172,
-  food:'clamWorms',yield:.44,flux:'horseshoeFeeding',cohort:3,walker:true,maxDepth:2.6}
+  form:'Probing sand for worms, snails and crustaceans',span:.405,bed:true,animal:true,speed:.054,width:.51,height:.172,
+  food:'clamWorms',yield:.44,flux:'horseshoeFeeding',cohort:3,walker:true,maxDepth:2.6,
+  prey:{clamWorms:1,grassCeriths:.62,ghostShrimp:.74,grassIsopods:.43,sandAmphipods:.38}}
 ];
 export const bedAnimals=smallBed.filter(s=>s.animal);
-const hunted=new Set(bedAnimals.map(s=>s.food));
+const hunted=new Set(bedAnimals.flatMap(s=>s.prey?Object.keys(s.prey):[s.food]));
+const diet=bedAnimals.find(s=>s.walker).prey;
 export const bedPrey=new Set(bedAnimals.filter(s=>hunted.has(s.pool)).map(s=>s.pool));
 // Sessile colonies share the seabed species index. Each fan lives on its
 // own substrate tile and keeps its broken arms in the shore edit journal.
@@ -88,10 +90,20 @@ export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat,leaves)
  b.cucumberSifting+=share*sift;
  const deadS=loss(shrimp),deadL=loss(clam),deadI=loss(isopod);
  row[17]+=.36*sort-deadS;
- // Worms consumed here cannot also die or be eaten again this step.
+ // A single handling-time budget shared across the remaining prey.
+ // Remove prior deaths and ribbon worm kills before computing availability.
  const crab=row[22]-.02,deadH=loss(crab);
- const forage=eat(crab,clam-deadL,.081,.057);
- row[18]+=.38*probe-deadL-forage;
+ const worms=(clam-deadL)*diet.clamWorms,ceriths=(c-deadC)*diet.grassCeriths;
+ const shrimpLeft=(shrimp-deadS)*diet.ghostShrimp,bugs=(isopod-deadI)*diet.grassIsopods;
+ const pods=(a-deadA-hunt)*diet.sandAmphipods;
+ const supply=worms+ceriths+shrimpLeft+bugs+pods;
+ const forage=eat(crab,supply,.081,.057);
+ const taken=forage/(supply||1);
+ row[13]-=taken*pods;
+ row[14]-=taken*ceriths;
+ row[17]-=taken*shrimpLeft;
+ row[19]-=taken*bugs;
+ row[18]+=.38*probe-deadL-taken*worms;
  row[22]+=.44*forage-deadH;
  row[4]+=.56*forage+deadH;
  b.horseshoeFeeding+=share*forage;

@@ -17,6 +17,7 @@ import {originPresent} from './coastal-origins.js';
 import {greyStar} from './shore-sources.js';
 import {pebbleSite} from './sketch-fauna/shingle.js';
 import {shellFrameGLSL,shellGrainGLSL} from './sketch-fauna/shell-grain.js';
+import {appendExuvia} from './horseshoe-crab.js';
 import {oldShell,appendShell} from './sketch-fauna/shell-remains.js';
 import {bladeVertexGLSL,bladeFragmentGLSL} from './seagrass-blades.js';
 import {bladeCover} from './coastal-bed-life.js';
@@ -1762,7 +1763,7 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
    if(benthicStroke.w==.5){
     vSurfNorm+=shellBend(M,vEyeLocal.xy);
     vDomeNormal=shellBend(M,vRayLocal.xy);
-    if(propEco.x<0.){vFinish=.5;vBrushUV=mantlePlane(propEco,vEyeLocal.xyz,vRayLocal);}
+    if(propEco.x<0.){vFinish=.5;vBrushUV=mantleVolume(propEco,vEyeLocal.xyz,vRayLocal,vDustHeight);}
    }
    #ifdef ISLAND_AERIAL
     vHaze=gaussianAerialVeil(dist,hazeDensity);
@@ -1799,7 +1800,7 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
   vSurfNorm=normalize(nHat+.32*(uHat*clamp(sCoord.x,-1.2,1.2)*endCurve+vHat*clamp(sCoord.y,-1.2,1.2)));
   if(benthicStroke.w==.5){
    vSurfNorm=nHat+shellBend(M,sCoord.xy);
-   if(propEco.x<0.){vFinish=.5;vBrushUV=mantlePlane(propEco,sCoord,front);}
+   if(propEco.x<0.){vFinish=.5;vBrushUV=mantleVolume(propEco,sCoord,front,vDustHeight);}
   }
   // A round living axis has continuous shading across internodes.
   float living=step(1.,benthicStroke.w);
@@ -1809,7 +1810,8 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
   #else
    vHaze=1.-exp(-length(cameraPosition-worldPos)*.00028*max(1.,hazeDensity));
   #endif
-  vDustHeight=(coated||vFinish<0.)?vec2(bedGap+dot(sCoord,bedAxes),dot(front,bedAxes)):vec2(2.,0.);
+  // Uncoated shell walls use this pair for the third growth coordinate.
+  if(vFinish!=.5)vDustHeight=(coated||vFinish<0.)?vec2(bedGap+dot(sCoord,bedAxes),dot(front,bedAxes)):vec2(2.,0.);
   // Coated wood is solid. Evaluate its rounded surface at the same point used
   // for pigment, depth and illumination. Other marks keep their authored normal.
   vDomeNormal=vec3(0.);
@@ -2145,7 +2147,7 @@ export class CoastalPropsView {
     vec4 dclip=projectionMatrix*viewMatrix*vec4(surface,1.);
     if(dclip.w<=0.||abs(dclip.z)>dclip.w)discard;
     gl_FragDepth=.5+.5*dclip.z/dclip.w;
-    float gap=vDustHeight.x+hit*vDustHeight.y;
+    float gap=vFinish==.5?2.:vDustHeight.x+hit*vDustHeight.y;
     if(surface.y<benthicDatum && gap<1. && vFinish>=0.){
      mark=coastalMark(surface.xz*.83+surface.y*vec2(.47,-.42));
      brush=.70;
@@ -2198,7 +2200,7 @@ export class CoastalPropsView {
      painted*=.78+.38*mark+.36*fleck;
     }
     vec3 normal=normalize(vSurfNorm+vDomeNormal*hit);
-    if(vFinish==.5)painted=mantlePigment(vBrushUV.xy+hit*vBrushUV.zw,vBaseCol,surface,normal);
+    if(vFinish==.5)painted=mantlePigment(vec3(vBrushUV.xy+hit*vBrushUV.zw,vDustHeight.x+hit*vDustHeight.y),vBaseCol,surface,normal);
     #ifdef SHELL_SURFACES
      if(vTimber>=0)normal=shellNormal;
      else if(vFinish>4.5){if(vFinish<10.)painted=shellPigment;normal=shellNormal;}
@@ -2325,7 +2327,7 @@ export class CoastalPropsView {
   this.dynamicGroups = new Map();
   this.settledEdits = new SettledEdits();
   this.cuts=new Map();this.lastStranding=0;
-  this.lastShell=0;
+  this.lastCasing={shell:0,exuvia:0};
   this._lastSandVersion = 0;
  }
 
@@ -2580,7 +2582,7 @@ export class CoastalPropsView {
  }
 
  configure() {
-  this.lastShell=0;
+  this.lastCasing={shell:0,exuvia:0};
   this.sensoryGrains?.clear();
   this.movingRows=[];this.gelRows=[];
   this.tiles.clear();this.distantShelves.clear();
@@ -2599,7 +2601,7 @@ export class CoastalPropsView {
  }
 
  resetDisturbances() {
-  this.lastShell=0;
+  this.lastCasing={shell:0,exuvia:0};
   if(this.cuts.size||[...this.dynamicGroups.values()].some(st=>st.g.sections||st.g.dryMass!=null)){
    this.tiles.clear();this.distantShelves?.clear();
   }
@@ -2740,19 +2742,22 @@ export class CoastalPropsView {
  // Read the worker's committed deaths once. Journal shells alongside
  // cuts and jelly deposits so a handled shell keeps its group on reload.
  syncEmptyShells(land,sandTerrain,stones){
-  if(!this.view?.sketchWildlife)return;
-  const events=this.ecology?.emptyHobbleshells;
-  if(!events?.length){this.lastShell=0;return;}
-  if(events.at(-1).serial===this.lastShell)return;
+  if(this.view?.sketchWildlife)this.syncCasings(this.ecology?.emptyHobbleshells,'shell',appendShell,land,sandTerrain,stones);
+  if(this.view?.islandShore)this.syncCasings(this.ecology?.benthicBrood?.casts,'exuvia',appendExuvia,land,sandTerrain,stones);
+ }
+
+ syncCasings(events,kind,append,land,sandTerrain,stones){
+  if(!events?.length){this.lastCasing[kind]=0;return;}
+  if(events.at(-1).serial===this.lastCasing[kind])return;
   for(const shell of events){
-   if(shell.serial<=this.lastShell)continue;
-   this.lastShell=shell.serial;
+   if(shell.serial<=this.lastCasing[kind])continue;
+   this.lastCasing[kind]=shell.serial;
    const key=Math.floor(shell.x/REED_TILE)+','+Math.floor(shell.z/REED_TILE);
    const edits=this.cuts.get(key)??[];
-   if(edits.some(e=>e.shell?.serial===shell.serial))continue;
+   if(edits.some(e=>e[kind]?.serial===shell.serial))continue;
    const tile=this._loadTile(key,land,sandTerrain);
-   const g=appendShell(tile,land.depositionHabitat??land,shell,appendProp);
-   edits.push({shell});this.cuts.set(key,edits);
+   const g=append(tile,land.depositionHabitat??land,shell,appendProp);
+   edits.push({[kind]:shell});this.cuts.set(key,edits);
    trackRoof(stones.track(g,key),tile,g);
    this.sensoryGrains?.delete(key);
    this.signature=undefined;
@@ -2776,6 +2781,7 @@ export class CoastalPropsView {
     else if(cut.fringe)appendFrond(tile,cut.fringe);
     else if(cut.blade)appendBlade(tile,cut.blade);
     else if(cut.shell)appendShell(tile,land.depositionHabitat??land,cut.shell,appendProp);
+    else if(cut.exuvia)appendExuvia(tile,land.depositionHabitat??land,cut.exuvia,appendProp);
     else if(cut.cordCut)refineCord(tile,cut.cordCut);
     else if(cut.stockCut||cut.burnThrough)splitStock(tile,cut.stockCut??cut.burnThrough);
     else if(cut.layer||cut.jelly)appendGelDeposit(tile,land.depositionHabitat??land,cut.layer??cut.jelly);
@@ -3319,7 +3325,7 @@ export class CoastalPropsView {
    this.signature = undefined;
    this.lastSeed = land.seed;
    this.lastStranding=0;this.exportedBells=0;
-   this.lastShell=0;
+   this.lastCasing={shell:0,exuvia:0};
   }
   if (!sandTerrain && this.dynamicGroups.size > 0) {
    this.resetDisturbances();

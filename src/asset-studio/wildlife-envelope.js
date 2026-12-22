@@ -74,7 +74,9 @@ export function envelope(a,{l,w,h},land,mouth){
   segment(out,p([horseshoe.hinge,0,0]),p(root),.132*l,.047*l);
   for(const side of [-1,1])segment(out,p([.076,0,.18*side]),p([-.162,-.035,.236*side]),.032*l);
   const mid=root.map((v,i)=>(v+tip[i])*.5);
-  segment(out,p(root),p(mid),.015*l);segment(out,p(mid),p(tip),.009*l);
+  if(a.walk.tailScale!==0){
+   segment(out,p(root),p(mid),.015*l);segment(out,p(mid),p(tip),.009*l);
+  }
   for(const f of a.walk.feet)segment(out,p([f.kx,f.ky,f.kz]),p([f.fx,f.fy,f.fz]),.011*l);
   return out;
  }

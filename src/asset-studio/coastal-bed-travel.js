@@ -43,8 +43,8 @@ export function recordBedAbsence(saved,land,level,now){
   const anchor=extendedProbe({x,z,y,len:row[8],width:row[9],height:row[10],sizeScale:row[14]},land,'bottom',
    (a,b,d)=>bedPassable(a,b,d,level-half));
   if(anchor){row[24]={pocket:anchor};continue;}
-  // The census ends at field 16 unless a handling deadline is still live.
-  if(openBottom(land,x,z,level))row.length=row[23]?24:17;
+  // Retain development, but discard world coordinates on an open bottom.
+  if(openBottom(land,x,z,level))row.length=row[23]?24:row[17]?18:17;
   else{
    const shore=land.shoreDistance?.(x,z);
    row[24]={pocket:shore>=0&&shore<225?[x,z,y]:[x,z]};

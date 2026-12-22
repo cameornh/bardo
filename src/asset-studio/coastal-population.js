@@ -3,6 +3,7 @@ import {archiveSites,checkpointPose,placeReturn,restoreReserve,travelClock,trave
 import {canSettle} from './coastal-bed-animals.js';
 import {recordBedAbsence,returnBedPose} from './coastal-bed-travel.js';
 import {bedById} from './coastal-bed-stocks.js';
+import {advanceMolt,restoreHatches} from './horseshoe-life.js';
 import {shelterHopper} from './coastal-hoppers.js';
 import {cycleDuneBroods} from './coastal-dune-broods.js';
 import {isSeabird} from './coastal-seabirds.js';
@@ -95,11 +96,14 @@ export function rememberSector(sim, key, away=false) {
    }
   }
   if(a.bedAnimal){
+   if(a.walk&&(a.lifeStage!=='adult'||a.spawnAfter>sim.bioHours||a.softHours>0))
+    row[17]={instar:a.instar,moltProgress:a.moltProgress,spawnAfter:a.spawnAfter,softHours:a.softHours};
    const {x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,releaseAlarm}=a;
    row[24]={...(!away&&sim.habitatTravel?checkpointPose(a):{}),x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,
     releaseAlarm:releaseAlarm?{...releaseAlarm}:undefined};
    if(!away&&a.walk){
     row[24].walk=structuredClone(a.walk);
+    if(a.dig)row[24].dig=a.dig;
     if(a.attention)row[24].attention={...a.attention};
    }
   }
@@ -242,8 +246,14 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
     swaleWater(sim),.5*height*sizeScale,awaySeconds,bedRandom);
    if(!pose)continue;
    const a=create({speciesId:id,commonName:s.name,scientific:s.scientific,guild:s.pool,bedAnimal:true,
-    skipNursery:true,slot,len,width,height,wingSpan,rank,age:age+elapsed,maxAge,lifeStage,growth,...pose},true);
+    skipNursery:true,slot,len,width,height,wingSpan,rank,age:age+elapsed,maxAge,lifeStage,growth,
+    ...(s.walker?{sex,...row[17]}:{}),...pose},true);
    Object.assign(a,{energy,satiation,sizeScale,...pose});
+   if(a.walk&&elapsed>0){
+    if(a.softHours)a.softHours=Math.max(0,a.softHours-elapsed);
+    // On return the first wet, supported molt can finish at the sampled site.
+    if(a.lifeStage!=='adult'&&sim.ecology)advanceMolt(a,sim.ecology,elapsed);
+   }
    restoreReserve(a,row[27],awaySeconds??0);
    if(row[23]?.until>sim.time)a.handMemory={...row[23]};
    continue;
@@ -319,6 +329,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
  }
  for(const {a} of dependent)if((a.guild==='sheepsheadMinnows'||a.guild==='baitfish') && !a.natalSite)releaseMinnow(a,a.guild==='baitfish'?.064:undefined);
  for(const colony of returning)restoreColony(rec,colony,sim,key);
+ if(saved.bedHatches&&sim.smallBedWildlife)restoreHatches(sim,rec,saved.bedHatches,swaleWater(sim),bedRandom);
  if(elapsed>0) exchange(sim,key,rec,elapsed,true);
 }
 
@@ -865,6 +876,9 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
   if(!sites.length)continue;
   const guild=sites[0].guild;
   if(sites[0].bedAnimal){
+   // A breeding population recruits through buried clutches. An unoccupied
+   // adult survey location is no guarantee of a newly settled animal.
+   if(bedById.get(id)?.walker)continue;
    // Only fill vacancies from an extant local stock. Never retire a moved
    // or handled individual just because this patch has fewer food cells.
    if(!groups.get(id)?.length&&rec.create&&canSettle(bedById.get(id),sim.ecology,key,sites[0])

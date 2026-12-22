@@ -340,7 +340,7 @@ test('each new grazer debits its actual food patch and returns waste to the bed'
  }
 });
 
-test('a horseshoe crab takes a reachable clam worm through the live prey index, leaving amphipods alone',()=>{
+test('a horseshoe crab takes a reachable clam worm through the live prey index in preference to an equally close amphipod',()=>{
  const {sim,land,eco}=beach();
  const [crab,worm,other]=['horseshoe-crab','clam-worm','sand-amphipod'].map(id=>residents(sim).find(a=>a.speciesId===id));
  sim.agents=[crab,worm,other];

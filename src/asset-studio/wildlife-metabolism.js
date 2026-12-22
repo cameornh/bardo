@@ -5,6 +5,7 @@ export const aquaticSpecies=new Set(['checker-curl','blue-veilfin',...Object.key
 const resting=new Set(['ambushing','afloat','burrowed','buried-resting','resting','incubating','loafing','roosting','perched','alighted','hiding','burrow-watching','shell-retracted','basking']);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const reserveInputs=14,reserveOutputs=3;
+const gutRate=.055;
 export function packReserves(a,dt,ctx,exposure,row,i=0){
  const sp=a.speciesId,bird=sp==='sanderling'||sp==='royal-tern'||sp==='laughing-gull';
  const fly=sp==='kelp-fly'||sp==='sand-gnat';
@@ -15,7 +16,9 @@ export function packReserves(a,dt,ctx,exposure,row,i=0){
  const hungerOverride=a.hunger!==undefined && a._calcHunger!==undefined && Math.abs(a.hunger-a._calcHunger)>.02;
  const fastWalker=sp==='ghost-crab'||sp==='bonnethead-shark'||sp==='pompano';
  const cruise=a.airborne ? 5.2 : predators[sp]?.cruise??(fastWalker ? .65 : .25);
- row[i]=dt;
+ // A yolk sac is one finite meal. Digest it on the developmental clock
+ // so the same reserves last through the same stage at any playback speed.
+ row[i]=a.yolkHours?(ctx.elapsedHours??dt*.08)/(gutRate*a.yolkHours):dt;
  row[i+1]=a.energy??.7;
  row[i+2]=hungerOverride?clamp(1-a.hunger,0,1):a.satiation??0;
  row[i+3]=a.fatigue!==undefined&&Math.abs(a.fatigue-(1-(a.stamina??.8)))>.02?clamp(1-a.fatigue,0,1):a.stamina??.8;
@@ -50,7 +53,7 @@ export function muscleReserve(stamina,dt,work,power=1){
 }
 export function advanceReserves(row,rates,result){
  const dt=row[0],energy=row[1],gut=row[2],stamina=row[3],work=row[8];
- const digest=Math.min(gut,dt*.055*rates[0]);
+ const digest=Math.min(gut,dt*gutRate*rates[0]);
  result[0]=clamp((digest>0?Math.min(1,energy+digest*.88):energy)-rates[1]*dt,0,1);
  result[1]=digest>0?Math.max(0,gut-digest):gut;
  result[2]=muscleReserve(stamina,dt,work,rates[2]);

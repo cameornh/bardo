@@ -6,7 +6,9 @@ import {bindBarriers,barriers} from './wildlife-barriers.js';
 import {archiveSites,returnSites,checkReturnStep,rememberConfined,travelPocket} from './wildlife-travel.js';
 import {drawSmallBed} from './coastal-small-bed.js';
 import {recordBedAbsence} from './coastal-bed-travel.js';
+import {floorBelow} from './wildlife-routes.js';
 import {createWalker} from './benthic-walker.js';
+import {setInstar,growCuticle,incubate} from './horseshoe-life.js';
 import {bedPrey} from './coastal-bed-stocks.js';
 import {seedBedAnimals,moveBedResident,recycleBedAnimal} from './coastal-bed-animals.js';
 import {drawCoastalFish,fishProfiles} from './fish-form.js';
@@ -493,7 +495,11 @@ export class CoastalFaunaSim {
 
  _initAgentRig(agent, land) {
   const sp = agent.speciesId;
-  if(sp==='horseshoe-crab')agent.walk??=createWalker(agent);
+  if(sp==='horseshoe-crab'){
+    agent.walk??=createWalker(agent);
+    agent.sex??=agent.len<.405?'M':'F';
+    setInstar(agent,agent.instar);
+   }
   else if (crabForms[sp]) {
    createCrabRig(agent, land);
   } else if (sp === 'baitfish' || !!predators[sp] || sp === 'pompano' || sp === 'pinfish' || sp === 'killifish' || sp === 'bonnethead-shark') {
@@ -1185,18 +1191,18 @@ export class CoastalFaunaSim {
   const habitat = new Map();
   const exchangeRng=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1));
   const finishSector=()=>{
+   const fresh=!this.archive.has(secKey);
    if(land.barrierRunup)barrierResidents(land,worldAtShore,band,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+7229)),pushAgent);
    if(this.sketchWildlife)seedSketches(land,worldAtShore,aMid,sectorIdx,
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,band==='bay'?23843:23741)),pushAgent,band==='bay');
    if(this.smallBedWildlife)seedBedAnimals(land,this.sectorRecords.get(secKey),
-    makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+28797)),pushAgent,this.ecology,secKey);
+    makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+28797)),pushAgent,this.ecology,secKey,fresh);
    if(this.speciesCare)seedPairs(this,secKey,land,habitat,pushAgent);
    this.sectorRecords.get(secKey).creation={traits:rng.cursor,sex:crabSex.cursor,exchange:exchangeRng.cursor,seaLevel,editedBed:!!land._sandTerrainRef};
    // Sampling a return must not consume recruitment or trait randomness.
    const epoch=Math.floor(Math.max(this.time,this.bioHours/.08)/30);
    const bedRandom=this.smallBedWildlife&&this.archive.has(secKey)?
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+90211+epoch)):null;
-   const fresh=!this.archive.has(secKey);
    openSector(this,secKey,habitat,pushAgent,exchangeRng,bedRandom);
    if(fresh&&this.habitatTravel&&this.sketchWildlife){
     (this._shelters??=new Shelters()).seed(this,land,seaLevel,secKey,habitatTiles);
@@ -2008,7 +2014,7 @@ export class CoastalFaunaSim {
    // Zero-allocation sector-bucketed spatial lists for O(1) per-agent neighbor lookups across 240+ m coastlines
    const kinds = ['drifters','forageFish','hoppers', 'moleCrabs', 'ghostCrabs', 'fiddlers', 'swimmingCrabs', 'scallops', 'birds', 'raysAndSharks', 'predatorsSea', 'fishSurface', 'shrimp', 'snails', 'dunePrey', 'dunePredators'];
    if(this.sketchWildlife)kinds.push('sketchPrey');
-   if(this.smallBedWildlife)kinds.push('bedPrey');
+   if(this.smallBedWildlife)kinds.push('bedPrey','spawners');
    if (!this._buckets) {
     this._buckets = {};
     this._flat = {};
@@ -2123,6 +2129,7 @@ export class CoastalFaunaSim {
     if (!a.emerged) continue;
     const sp = a.speciesId;
     if(a.bedAnimal&&bedPrey.has(a.guild))pushBucket('bedPrey',sk,a);
+    if(a.walk&&a.lifeStage==='adult')pushBucket('spawners',sk,a);
     if(this.sketchWildlife&&sketchById.has(sp))pushBucket('sketchPrey',sk,a);
     if (sp === 'beach-hopper') { pushBucket('hoppers', sk, a); pushBucket('dunePrey', sk, a); }
     else if (sp === 'mole-crab') pushBucket('moleCrabs', sk, a);
@@ -2406,7 +2413,10 @@ export class CoastalFaunaSim {
      a.swimFromX=a.x; a.swimFromY=a.y; a.swimFromZ=a.z;
     }
     a.age=(a.age??0)+elapsedHours;
-    if(a.guild!=='hermitCrabs' && a.lifeStage==='juvenile' && !a.natalSite && a.growth<1 && a.energy>.5){
+    if(a.walk&&elapsedHours>0&&(a.lifeStage!=='adult'||a.softHours>0)){
+     const floor=floorBelow(activeLand,a.x,a.z,a.y);
+     growCuticle(a,ecology,elapsedHours,floor,waterHeightAt(sea,activeLand,a.x,a.z),activeLand);
+    }else if(!a.bedAnimal&&a.guild!=='hermitCrabs' && a.lifeStage==='juvenile' && !a.natalSite && a.growth<1 && a.energy>.5){
      growJuvenile(a,elapsedHours,ecology);
     }
     if(a.age>=a.maxAge){
@@ -2504,6 +2514,7 @@ export class CoastalFaunaSim {
    if(this._recruitClock>=.5){
     const hours=this._recruitClock;
     this._recruitClock=0;
+    if(this.smallBedWildlife)incubate(this,ctx,hours);
     const present=new Set(this.agents);
     for(const [key,rec] of this.sectorRecords){
      if(rec.nurseries){
@@ -3592,7 +3603,7 @@ export class CoastalFaunaView {
     vBrush=vec4(sNorm*cutoff*radii,instTint.a);
     vBrushFront=vec2(localFront.x*.75+localFront.z*.28,localFront.y+localFront.z*.85);
     vCore=instCore;vFrame=instFrame;vMate=instMate;
-    if(instCore.w == -3.25)vMate=mantlePlane(instMate.xy,sNorm*cutoff,front);
+    if(instCore.w == -3.25)vMate=mantleVolume(instMate.xy,sNorm*cutoff,front,vFrame.xy);
     if(instCore.w == -1.) vFlatN=instAxis/max(lA,.00001)*sNorm.x*cutoff;
     if(instCore.w < -1.5){
      vec2 uv=sNorm.xy*cutoff;
@@ -3754,7 +3765,7 @@ export class CoastalFaunaView {
      if(vCore.w< -3.5)nSurf=formNormal;
     #endif
     vec3 pigment=vCore.w == -2. ? bonnetheadPigment(dot(nSurf,vTint)) : vTint;
-    if(vCore.w == -3.25)pigment=mantlePigment(vMate.xy+vMate.zw*dome,pigment,pSurf,nSurf);
+    if(vCore.w == -3.25)pigment=mantlePigment(vec3(vMate.xy+vMate.zw*dome,vFrame.x+vFrame.y*dome),pigment,pSurf,nSurf);
     float sunVis = sampleSunShadow(pSurf, nSurf);
     if(vBrush.w<0.){
      // Two broken rows of blue-green flecks, mapped in mantle space.

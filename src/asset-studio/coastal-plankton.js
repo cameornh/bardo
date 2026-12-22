@@ -15,7 +15,9 @@ const liveColumns=[...columns,...bedPools];
 const liveStocks=[...marineStocks,...bedPools];
 export const stocksFor=eco=>eco.resources.bedDiatoms===undefined?marineStocks:liveStocks;
 const oxygenIndex=columns.indexOf('marineOxygen'),grassIndex=columns.indexOf('seagrassHealth');
-const total=eco=>stocksFor(eco).reduce((v,k)=>v+eco.resources[k],eco.cycles.seagrassHealth);
+// Incubating eggs and exported cuticle have already left edible tissue.
+const total=eco=>stocksFor(eco).reduce((v,k)=>v+eco.resources[k],eco.cycles.seagrassHealth)
+ +(eco.benthicBrood?.embryos??0)+(eco.benthicBrood?.cuticle??0);
 export function marineBudget(eco){
  return {...(eco.resources.bedDiatoms!==undefined?bedFluxes:{}),opening:total(eco),bedMeals:0,excretion:0,biodeposits:0,grassStranded:0,grassGrowth:0,
   leafFall:0,filmGrowth:0,wormFeeding:0,deposits:0,meals:0,filterFeeding:0,drifterIntake:0,

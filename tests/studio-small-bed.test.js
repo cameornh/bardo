@@ -44,11 +44,17 @@ test('light, food, oxygen and prey limit distinct transfers without same-step re
  const undisturbed=trial({seaCucumbers:.02});
  close(undisturbed.resources.sedimentFood-fed.resources.sedimentFood,
   fed.resources.seaCucumbers-live().resources.seaCucumbers);
- close(trial({clamWorms:.02}).marineBudget.horseshoeFeeding);
+ const alternate=trial({clamWorms:.02}).marineBudget.horseshoeFeeding;
+ assert.ok(alternate>0&&alternate<b.horseshoeFeeding);
+ const prey=Object.keys(smallBed.find(s=>s.walker).prey);
+ close(trial(Object.fromEntries(prey.map(k=>[k,.02]))).marineBudget.horseshoeFeeding);
  const intact=trial({horseshoeCrabs:.02});
- close(intact.resources.clamWorms-fed.resources.clamWorms,b.horseshoeFeeding);
- const safe=trial({ribbonWorms:.02});
- close(safe.resources.sandAmphipods-fed.resources.sandAmphipods,b.wormPredation);
+ const consumed=prey.map(k=>intact.resources[k]-fed.resources[k]);
+ assert.ok(consumed.every(n=>n>0));
+ close(consumed.reduce((a,b)=>a+b),b.horseshoeFeeding);
+ // Isolate the worm while the two predators compete for amphipods.
+ const safe=trial({ribbonWorms:.02,horseshoeCrabs:.02});
+ close(safe.resources.sandAmphipods-intact.resources.sandAmphipods,intact.marineBudget.wormPredation);
  const ungrazed=trial({grassCeriths:.02,grassIsopods:.02});
  close(ungrazed.resources.epiphytes-fed.resources.epiphytes,b.cerithGrazing+b.isopodBrowsing);
 });
