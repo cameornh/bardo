@@ -105,39 +105,47 @@ function clearance({cuts,n,solid}){
   else left++;
  }
  function sum(a){
-  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
-   const i=x+s*y+t*z;
-   a[i]+=(x?a[i-1]:0)+(y?a[i-s]:0)+(z?a[i-t]:0)
-    -(x&&y?a[i-s-1]:0)-(x&&z?a[i-t-1]:0)-(y&&z?a[i-s-t]:0)+(x&&y&&z?a[i-s-t-1]:0);
+  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++){
+   let row=0;
+   for(let i=s*y+t*z,end=i+nx;i<end;i++){
+    row+=a[i];
+    a[i]=row+(y?a[i-s]:0)+(z?a[i-t]:0)-(y&&z?a[i-s-t]:0);
+   }
   }
  }
  sum(integral);
  // Use the spare row/column/plane as the zero prefix before each axis.
  for(let r=0;left&&r<=40;r++){
   const d=2**(1-r/2);
-  const ranges=cuts.map(c=>{
+  const [xs,ys,zs]=cuts.map(c=>{
    // Anchor at either wall. Otherwise a thin slice at the high end of
    // an empty chamber could falsely become a throat across its full width.
    const pairs=[];
    for(let i=0;i<c.length-1;i++){
     let j=i+1;
     while(j<c.length&&c[j]-c[i]<d)j++;
-    if(j<c.length)pairs.push([i,j]);
+    if(j<c.length)pairs.push(i,j);
     j=i;
     while(j>=0&&c[i+1]-c[j]<d)j--;
-    if(j>=0&&c[i]-c[j]>=d)pairs.push([j,i+1]);
+    if(j>=0&&c[i]-c[j]>=d)pairs.push(j,i+1);
    }
    return pairs;
   });
+  if(!xs.length||!ys.length||!zs.length)continue;
   cover.fill(0);
-  for(const [z,w] of ranges[2])for(const [y,v] of ranges[1])for(const [x,u] of ranges[0]){
-   const a=x?x-1:nx,b=y?s*(y-1):s*ny,c=z?t*(z-1):t*nz;
-   const i=u-1,j=s*(v-1),k=t*(w-1);
-   if(integral[i+j+k]-integral[a+j+k]-integral[i+b+k]-integral[i+j+c]
-     +integral[a+b+k]+integral[a+j+c]+integral[i+b+c]-integral[a+b+c])continue;
-   const start=x+s*y+t*z,dx=u-x,dy=(v-y)*s,dz=(w-z)*t;
-   cover[start]++;cover[start+dx]--;cover[start+dy]--;cover[start+dz]--;
-   cover[start+dx+dy]++;cover[start+dx+dz]++;cover[start+dy+dz]++;cover[start+dx+dy+dz]--;
+  // A whole row of box queries shares four prefix rows and four
+  // difference rows. Keep the inner loop on flat numeric coordinates.
+  for(let iz=0;iz<zs.length;iz+=2)for(let iy=0;iy<ys.length;iy+=2){
+   const y=ys[iy]*s,v=ys[iy+1]*s,z=zs[iz]*t,w=zs[iz+1]*t;
+   const b=y?y-s:s*ny,c=z?z-t:t*nz,j=v-s,k=w-t;
+   const jk=j+k,bk=b+k,jc=j+c,bc=b+c;
+   for(let ix=0;ix<xs.length;ix+=2){
+    const x=xs[ix],u=xs[ix+1],a=x?x-1:nx,i=u-1;
+    if(integral[i+jk]-integral[a+jk]-integral[i+bk]-integral[i+jc]
+      +integral[a+bk]+integral[a+jc]+integral[i+bc]-integral[a+bc])continue;
+    cover[x+y+z]++;cover[u+y+z]--;cover[x+v+z]--;cover[u+v+z]++;
+    cover[x+y+w]--;cover[u+y+w]++;cover[x+v+w]++;cover[u+v+w]--;
+   }
   }
   sum(cover);
   for(let z=0,k=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++,k++){
@@ -219,9 +227,11 @@ function region(grid,id){
 }
 function surfaces(grid){
  const {label,solid,n,stride,axes,cuts,world,regions}=grid;
- for(let k=0;k<label.length;k++){
+ // Local occupancy survives rigid motion. Face accumulators and all
+ // world-space heights, normals, port rises and load points do not.
+ const contacts=new Map();
+ for(const k of grid.interior){
   const id=label[k];
-  if(id<=0)continue;
   const g=regions[id]??=region(grid,id);
   const ijk=xyz.map(i=>Math.floor(k/stride[i])%n[i]);
   const lo=xyz.map(i=>cuts[i][ijk[i]]),hi=xyz.map(i=>cuts[i][ijk[i]+1]);
@@ -243,7 +253,9 @@ function surfaces(grid){
     const {record,sites}=solid[j];
     // Integrate distributed loads once per oriented collider face. The
     // pressure resultant at the area centroid preserves its moment.
-    const patches=solid[j].patches??=new Map(),key=id*6+2*i+Number(sign>0);
+    let patches=contacts.get(solid[j]);
+    if(!patches)contacts.set(solid[j],patches=new Map());
+    const key=id*6+2*i+Number(sign>0);
     let patch=patches.get(key);
     if(!patch){
      patch={record,sites,normal,point:new Vector3(),area:0};
@@ -284,17 +296,35 @@ function surfaces(grid){
 function pose(b){
  return {p:b.translation(),q:b.rotation(),count:b.numColliders()};
 }
+// Scalar shape setters can change Rapier's dimensions without replacing
+// its JS shape object. Read those dimensions directly, in the body frame.
+function localShape(c,R){
+ const type=c.shapeType(),T=R.ShapeType;
+ const box=type===T.Cuboid;
+ const tall=type===T.Capsule||type===T.Cylinder||type===T.Cone;
+ return {geometry:c.shape,offset:c.translationWrtParent(),rotation:c.rotationWrtParent(),
+  half:box?vec(c.halfExtents()):null,radius:tall||type===T.Ball?c.radius():null,
+  height:tall?c.halfHeight():null};
+}
+
+function unchangedShape(s){
+ const {c,offset,rotation,record,slot,sites}=s;
+ if(!c.isValid()||!c.isEnabled()||c.isSensor()||c.shape!==s.geometry||
+    sites!==record.field?.mapping[slot]||s.permeability!==throughPermeability(sites))return false;
+ const p=c.translationWrtParent(),q=c.rotationWrtParent();
+ return p&&offset&&q&&rotation&&p.x===offset.x&&p.y===offset.y&&p.z===offset.z&&
+  q.x===rotation.x&&q.y===rotation.y&&q.z===rotation.z&&q.w===rotation.w&&
+  (!s.half||s.half.equals(c.halfExtents()))&&(s.radius===null||s.radius===c.radius())&&
+  (s.height===null||s.height===c.halfHeight());
+}
 export function changed(grid){
- for(const s of grid.shapes){
-  if(s.sites!==s.record.field?.mapping[s.slot]||s.permeability!==throughPermeability(s.sites))return true;
- }
  for(const [b,{p,q,count}] of grid.bodies){
   if(!b.isValid()||b.numColliders()!==count)return true;
   const a=b.translation(),r=b.rotation();
   if(Math.abs(a.x-p.x)+Math.abs(a.y-p.y)+Math.abs(a.z-p.z)
    +Math.abs(r.x-q.x)+Math.abs(r.y-q.y)+Math.abs(r.z-q.z)+Math.abs(r.w-q.w)>epsilon)return true;
  }
- return false;
+ return !grid.shapes.every(unchangedShape);
 }
 
 // The broad phase supplies a bounded set of candidate walls. Unrelated
@@ -359,8 +389,17 @@ function samePartition(a,b){
 export function voids(sim,entries,previous){
  const anchor=entries[0].c,origin=vec(anchor.translation());
  const q=new Quaternion().copy(anchor.rotation()).normalize(),axes=frame(q),inverse=q.clone().invert();
- const bodies=new Map(),shapes=[];
- for(const {c,record} of entries){
+ // A compound has just one transform. Reuse the exact local planes and
+ // component labels even for empty space. Multiple bodies (including a
+ // separately moving lid) must still be rasterized in the anchor frame.
+ const rigid=previous?.bodies.size===1&&previous.shapes.length===entries.length&&
+  previous.shapes.every((s,i)=>s.c===entries[i].c&&s.record===entries[i].record&&
+   s.record.body===entries[0].record.body&&unchangedShape(s));
+ const bodies=new Map(),shapes=rigid?previous.shapes:[];
+ if(rigid){
+  const b=entries[0].record.body;
+  bodies.set(b,pose(b));
+ }else for(const {c,record} of entries){
   const s=shape(c,sim.R,origin,inverse);
   if(!s)continue;
   const b=record.body;
@@ -368,13 +407,13 @@ export function voids(sim,entries,previous){
   let j=0;
   while(j<b.numColliders()&&b.collider(j).handle!==c.handle)j++;
   const sites=record.field?.mapping[j];
-  shapes.push({...s,c,record,slot:j,sites,permeability:throughPermeability(sites)});
+  shapes.push({...s,...localShape(c,sim.R),c,record,slot:j,sites,permeability:throughPermeability(sites)});
  }
  if(!shapes.length||shapes.some(s=>s.bounds.some(([lo,hi])=>!(hi-lo>epsilon&&Number.isFinite(hi-lo)))))return;
- const cuts=xyz.map(i=>planes(shapes,i));
+ const cuts=rigid?previous.cuts:xyz.map(i=>planes(shapes,i));
  if(!cuts.every(Boolean))return;
  const n=cuts.map(c=>c.length-1),stride=[1,n[0],n[0]*n[1]];
- const solid=new Array(stride[2]*n[2]);
+ const solid=rigid?previous.solid:new Array(stride[2]*n[2]);
  const grid={anchor,bodies,entries,axes,cuts,n,stride,solid,shapes,regions:[],
   world:p=>p.applyQuaternion(q).add(origin),
   local:p=>vec(p).sub(origin).applyQuaternion(inverse),
@@ -389,8 +428,15 @@ export function voids(sim,entries,previous){
    return k;
   },
   at(p){return this.regions[this.label[this.indexOf(p)]];}};
- raster(grid,shapes);
- grid.label=samePartition(previous,grid)?previous.label:partition(grid);
+ if(!rigid)raster(grid,shapes);
+ if(rigid||samePartition(previous,grid)){
+  grid.label=previous.label;
+  grid.interior=previous.interior;
+ }else{
+  grid.label=partition(grid);
+  grid.interior=[];
+  for(let i=0;i<grid.label.length;i++)if(grid.label[i]>0)grid.interior.push(i);
+ }
  surfaces(grid);
  return grid;
 }
@@ -399,6 +445,7 @@ export function voids(sim,entries,previous){
 // partition, in the wall frame so rigid motion contributes no swept volume.
 export function overlaps(g,grid){
  const result=new Map(),{cuts,stride,n,label,regions}=grid;
+ if(g.grid.cuts===cuts&&g.grid.label===label)return new Map([[regions[g.id],g.volume]]);
  const same=g.grid.anchor.handle===grid.anchor.handle;
  for(const cell of g.cells){
   if(!same){

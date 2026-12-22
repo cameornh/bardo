@@ -241,3 +241,25 @@ test('newly visited unmodified coast can recover a passing wave from the sea eve
  assert.equal(water,0);
  assert.equal(sea.pools.cells.size,0);
 });
+
+test('an unchanged wind layer is reused across digs and refreshed on transport or replacement',()=>{
+ const a=scene(),b=scene();
+ for(const s of [a,b])s.sea.pools.cells.set(1,{x:2,z:2,d:.02});
+ let reads=0,layer=.01;
+ const drift=(x,z)=>layer*(x+z)/4;
+ let sand={version:1,driftHeight(x,z){reads++;return drift(x,z);}};
+ const terrain={version:0,offset:(x,z)=>x>1&&z<3?-.035:0};
+ for(let t=0;t<7;t++){
+  if(t===2)terrain.version++;
+  if(t===4){layer=.025;sand.version++;}
+  if(t===5){layer=.005;sand={...sand};}
+  a.sea.time=b.sea.time=t/HZ;
+  const before=reads;
+  a.history.advance(a.sea,a.land,sand,terrain);
+  b.history.advance(b.sea,b.land,{driftHeight:drift},terrain);
+  assert.equal(reads-before,[0,4,5].includes(t)?M*M:0);
+  assert.deepEqual(a.history.film.forcing.image.data,b.history.film.forcing.image.data);
+  assert.deepEqual(a.history.texture.image.data,b.history.texture.image.data);
+ }
+ for(const s of [a,b])s.history.film.dispose();
+});

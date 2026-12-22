@@ -101,15 +101,19 @@ function carriesLoad(world,p){
  });
  return seated;
 }
+// Keep the 32 sweeps on small, consistently shaped numeric records. A live
+// packet also accumulates grip, erosion, sound, heat and sleep metadata.
+// None of those lookups belong in the per-contact iteration.
 function predict(p,ground,g,dt,world){
- const v=p.body.linvel(),m=p.mass;
- p.vx=v.x;p.vy=v.y+g*dt*(1-p.pores.immersion*waterDensity*volume(p)/m);p.vz=v.z;
- p.inv=1/m;
- const w=p.body.angvel?.();
- p.invI=w?2.5/(m*p.radius**2):0;
- p.wx=w?.x??0;p.wy=w?.y??0;p.wz=w?.z??0;
- p.rx=p.rz=0;
- p.normal=0;p.bearing=0;p.loadArea=0;p.bondArea=0;
+ const v=p.body.linvel(),m=p.mass,w=p.body.angvel?.();
+ const u=p.prediction??={vx:0,vy:0,vz:0,wx:0,wy:0,wz:0,rx:0,rz:0,normal:0,
+  inv:0,invI:0,mass:0,radius:0};
+ u.vx=v.x;u.vy=v.y+g*dt*(1-p.pores.immersion*waterDensity*volume(p)/m);u.vz=v.z;
+ u.inv=1/m;u.mass=m;u.radius=p.radius;
+ u.invI=w?2.5/(m*p.radius**2):0;
+ u.wx=w?.x??0;u.wy=w?.y??0;u.wz=w?.z??0;
+ u.rx=u.rz=0;u.normal=0;
+ p.bearing=0;p.loadArea=0;p.bondArea=0;
  const bed=ground(p.position.x,p.position.z,p);
  const gap=p.position.y-p.radius-bed;
  if(!p.held&&(gap<=.08*p.radius||carriesLoad(world,p))){
@@ -132,21 +136,24 @@ function bearing(p){
  p.rx=rx*scale;p.rz=rz*scale;
 }
 
-function prepare(l,dt){
- const {a,b}=l,dx=b.position.x-a.position.x,dy=b.position.y-a.position.y,dz=b.position.z-a.position.z;
+function prepare(link,dt){
+ const {a,b}=link,dx=b.position.x-a.position.x,dy=b.position.y-a.position.y,dz=b.position.z-a.position.z;
  const length=Math.hypot(dx,dy,dz);
  if(length<1e-8)return false;
- const x=l.x=dx/length,y=l.y=dy/length,z=l.z=dz/length;
+ const l=link.constraint??={a:null,b:null,x:0,y:0,z:0,cap:0,mu:0,arm:0,reduced:0,
+  ra:0,rb:0,tangent:0,inertia:0,bias:0,bending:false,jx:0,jy:0,jz:0,tx:0,ty:0,tz:0};
+ const u=l.a=a.prediction,v=l.b=b.prediction;
+ l.x=dx/length;l.y=dy/length;l.z=dz/length;
  const {area,tension,shear}=limits(a,b);
- l.area=area;l.cap=tension*dt;l.mu=tension?shear/tension:0;
+ l.arm=Math.sqrt(area/Math.PI);l.cap=tension*dt;l.mu=tension?shear/tension:0;
  a.bondArea+=area;b.bondArea+=area;
- l.reduced=1/(a.inv+b.inv);
+ l.reduced=1/(u.inv+v.inv);
  // Apply the force at one shared face. A shear force at a centre alone
  // would create an external couple and hold up even a leaning stack.
  l.ra=length*a.radius/(a.radius+b.radius);l.rb=length-l.ra;
- l.tangent=1/(a.inv+b.inv+l.ra*l.ra*a.invI+l.rb*l.rb*b.invI);
- l.inertia=a.invI+b.invI?1/(a.invI+b.invI):0;
- l.bias=Math.min(20,.2/dt)*Math.max(0,length-l.rest);
+ l.tangent=1/(u.inv+v.inv+l.ra*l.ra*u.invI+l.rb*l.rb*v.invI);
+ l.inertia=u.invI+v.invI?1/(u.invI+v.invI):0;
+ l.bias=Math.min(20,.2/dt)*Math.max(0,length-link.rest);
  l.bending=false;
  l.jx=l.jy=l.jz=l.tx=l.ty=l.tz=0;
  return true;
@@ -173,7 +180,7 @@ function project(l){
  b.wx+=rb*b.invI*mx;b.wy+=rb*b.invI*my;b.wz+=rb*b.invI*mz;
  // Opposing couples at the plastic moment of a circular neck.
  // Compressive contact extends the rolling resistance over the face.
- const moment=(l.cap*4/(3*Math.PI)+Math.max(0,-n))*Math.sqrt(l.area/Math.PI);
+ const moment=(l.cap*4/(3*Math.PI)+Math.max(0,-n))*l.arm;
  const tx=l.tx+(b.wx-a.wx)*l.inertia,ty=l.ty+(b.wy-a.wy)*l.inertia,tz=l.tz+(b.wz-a.wz)*l.inertia;
  const torque2=tx*tx+ty*ty+tz*tz,k=torque2>moment**2?moment/Math.sqrt(torque2):1;
  l.bending=k<1;
@@ -185,7 +192,7 @@ function project(l){
 
 export function supportLoads(capillary,ground,gravity,dt,world){
  if(!capillary.islands.some(i=>!i.cached))return;
- const links=[],feet=[];
+ const links=[],constraints=[],feet=[];
  for(const island of capillary.islands){
   if(island.cached)continue;
   island.feet=[];island.loaded=false;
@@ -196,19 +203,24 @@ export function supportLoads(capillary,ground,gravity,dt,world){
   for(const p of island.feet)feet.push(p);
  }
  for(const l of capillary.links.values()){
-  if(!l.a.island.cached&&l.a.island===l.b.island&&prepare(l,dt))links.push(l);
+  if(!l.a.island.cached&&l.a.island===l.b.island&&prepare(l,dt)){
+   links.push(l);constraints.push(l.constraint);
+  }
  }
  for(let i=0;i<32&&links.length;i++){
-  for(const p of feet)bearing(p);
-  if(i%2)for(let j=links.length-1;j>=0;j--)project(links[j]);
-  else for(const l of links)project(l);
+  for(const p of feet)bearing(p.prediction);
+  if(i%2)for(let j=constraints.length-1;j>=0;j--)project(constraints[j]);
+  else for(const l of constraints)project(l);
  }
  for(const p of feet){
-  if(!links.length)bearing(p);
-  p.loadArea+=p.normal*p.mass;
+  if(!links.length)bearing(p.prediction);
+  p.loadArea+=p.prediction.normal*p.mass;
  }
- for(const l of links){
-  const {a,b,jx:x,jy:y,jz:z}=l;
+ for(const link of links){
+  const {a,b,constraint:l}=link;
+  const {jx:x,jy:y,jz:z}=l;
+  // Expose the resultant on the physical contact for section diagnostics.
+  link.jx=x;link.jy=y;link.jz=z;link.tx=l.tx;link.ty=l.ty;link.tz=l.tz;
   const n=x*l.x+y*l.y+z*l.z,compression=Math.max(0,-n);
   a.loadArea+=compression;b.loadArea+=compression;
   const limit=l.mu*(l.cap+compression);
@@ -216,13 +228,14 @@ export function supportLoads(capillary,ground,gravity,dt,world){
  }
  // Wake a connected pile together so a change in one limit never causes
  // the result to depend on where that link appeared in the iteration.
- for(const {a,b,jx:x,jy:y,jz:z} of links){
+ for(const {a,b,constraint:{jx:x,jy:y,jz:z}} of links){
   if(!a.island.loaded)continue;
   a.body.applyImpulse({x,y,z},true);
   b.body.applyImpulse({x:-x,y:-y,z:-z},true);
  }
  for(const island of capillary.islands)if(!island.cached)for(const p of island.packets){
-  if(p.invI&&!p.body.isSleeping())p.body.setAngvel({x:p.wx,y:p.wy,z:p.wz},false);
+  const u=p.prediction;
+  if(u.invI&&!p.body.isSleeping())p.body.setAngvel({x:u.wx,y:u.wy,z:u.wz},false);
   const face=volume(p)/(2*p.radius);
   p.pores.pressure=p.loadArea/(dt*Math.max(face,p.bondArea+p.bearing*face));
  }

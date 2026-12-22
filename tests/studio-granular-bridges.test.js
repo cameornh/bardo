@@ -275,3 +275,42 @@ test('a wet beach scoop carries its pore water through the hand and the split in
  near(packets.reduce((sum,p)=>sum+p.pores.water,0),liquid);
  t.diagnostic(`Held and released ${dry.toFixed(3)} kg sand and ${(1000*liquid).toFixed(3)} kg pore water`);
 });
+
+test('a wet pile sleeps through dry surface wind, keeps exchanging water and wakes on approach and pickup',async t=>{
+ const lib=seedLibrary();lib.families=[];lib.world.instances=[];
+ Object.assign(lib.world,{groundMaterialId:'sand',wind:{speed:0,heading:0}});
+ const sim=await StudioPhysics.create(lib,'world','starter');t.after(()=>sim.dispose());
+ sim.pondSea=new WindSea(0,0,0);sim.pondSea.seaLevel=-2;sim.pondDensity=1000;
+ sim.shore=new ShoreCoupling(sim);
+ const radius=.08,volume=4*Math.PI*radius**3/3;
+ const grains=[0,1].map(i=>({radius,volume,shoreWet:1,
+  position:new Vector3(2*i*radius,sim.matter.groundHeight(sim,2*i*radius,0)+radius,0)}));
+ const group=sim.matter.addPackets(sim,'bed',sim.groundMaterial,grains,true);
+ const step=n=>{for(let i=0;i<n;i++)sim.step();};
+ step(150);
+ const p=grains[0],mass=p.mass,water=p.pores.water,place=p.position.clone();
+ assert.ok(!p.body&&p.island.cached);
+ sim.wind.speed=8;group.surfaceMoisture=0;
+ step(30);
+ assert.equal(sim.matter.activeCount,0);
+ assert.ok(!p.body&&p.pores.water<water&&p.mass<mass);
+ near(p.mass,p.pores.dry+1000*p.pores.water);
+ near(p.position.distanceTo(place),0);
+ // A moving solid with a swept path reaching the pile must get actual
+ // rigid contacts before it arrives, even though no hand touches the pile.
+ const body=sim.world.createRigidBody(sim.R.RigidBodyDesc.dynamic().setTranslation(place.x,place.y+.5,place.z));
+ body.setLinvel({x:0,y:-25,z:0},true);
+ sim.chunks.set('incoming',{body,radius:.08});
+ sim.matter.pagePiles(sim,1/120);
+ assert.ok(p.body?.isValid());
+ near(p.body.mass(),p.mass,1e-5);
+ sim.chunks.delete('incoming');sim.world.removeRigidBody(body);
+ step(70);
+ assert.ok(!p.body);
+ physicalGrip(sim,place,.09,{});
+ assert.ok(p.sphereHeld&&p.body?.isValid());
+ sim.sphereGrip.target.y+=.5;
+ step(12);
+ assert.ok(p.position.y>place.y+.02);
+ dropBodies(sim);
+});

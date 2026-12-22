@@ -3,6 +3,13 @@
 import {sandMaterial} from '../sand-lab/sand-material.js';
 
 const MAX_CONTACTS=12;
+// Exact integer keys across the active beach. Keep the full signed tuple
+// outside the 51-bit range so distant piles can never alias.
+function bucketKey(i,j,k){
+ if(i>=-65536&&i<65536&&j>=-65536&&j<65536&&k>=-65536&&k<65536)
+  return i+131072*(j+131072*k);
+ return i+','+j+','+k;
+}
 export function capillaryStrength(wet,memory){
  const {adhesion,cohesion,shapeYield,residual}=sandMaterial(wet,memory);
  return {adhesion:adhesion+.55*cohesion,yield:shapeYield+.40*(shapeYield-residual)+.18*cohesion};
@@ -129,18 +136,24 @@ export class CapillarySand{
   for(const a of grains){
    const x=Math.floor(a.position.x/cell),y=Math.floor(a.position.y/cell),z=Math.floor(a.position.z/cell);
    for(let i=x-1;i<=x+1&&a.contacts<MAX_CONTACTS;i++)for(let j=y-1;j<=y+1&&a.contacts<MAX_CONTACTS;j++)
-    for(let k=z-1;k<=z+1&&a.contacts<MAX_CONTACTS;k++)for(const b of buckets.get(i+','+j+','+k)??[]){
-     if(a.contacts>=MAX_CONTACTS||b.contacts>=MAX_CONTACTS||a.group.material.id!==b.group.material.id||a.held!==b.held)continue;
-     const adhesion=Math.min(a.adhesion,b.adhesion),span=a.radius+b.radius;
-     const capture=constitutive?Math.min(a.pores.reach,b.pores.reach):.28*adhesion;
-     if(adhesion<.001||a.position.distanceToSquared(b.position)>span**2*(1+capture)**2)continue;
-     const key=a.serial>b.serial?a.serial+','+b.serial:b.serial+','+a.serial;
-     if(this.links.has(key))continue;
-     this.links.set(key,{a,b,rest:constitutive?Math.max(span,a.position.distanceTo(b.position)):span,offset:constitutive?null:b.position.clone().sub(a.position)});a.contacts++;b.contacts++;root(b).root=root(a);
+    for(let k=z-1;k<=z+1&&a.contacts<MAX_CONTACTS;k++){
+     const bucket=buckets.get(bucketKey(i,j,k));
+     if(!bucket)continue;
+     for(const b of bucket){
+      if(a.contacts>=MAX_CONTACTS||b.contacts>=MAX_CONTACTS||a.group.material.id!==b.group.material.id||a.held!==b.held)continue;
+      const adhesion=Math.min(a.adhesion,b.adhesion),span=a.radius+b.radius;
+      const capture=constitutive?Math.min(a.pores.reach,b.pores.reach):.28*adhesion;
+      if(adhesion<.001||a.position.distanceToSquared(b.position)>span**2*(1+capture)**2)continue;
+      const key=a.serial>b.serial?a.serial+','+b.serial:b.serial+','+a.serial;
+      if(this.links.has(key))continue;
+      this.links.set(key,{a,b,rest:constitutive?Math.max(span,a.position.distanceTo(b.position)):span,offset:constitutive?null:b.position.clone().sub(a.position)});
+      a.contacts++;b.contacts++;root(b).root=root(a);
+     }
     }
-   const key=x+','+y+','+z;
-   if(!buckets.has(key))buckets.set(key,[]);
-   buckets.get(key).push(a);
+   const key=bucketKey(x,y,z);
+   const bucket=buckets.get(key);
+   if(bucket)bucket.push(a);
+   else buckets.set(key,[a]);
   }
   const islands=new Map();
   for(const p of grains){

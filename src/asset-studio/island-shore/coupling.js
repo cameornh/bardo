@@ -37,16 +37,24 @@ export class ShoreCoupling{
   const st=sim.sandTerrain,land=st.base.landscape,terrain=new Map();
   let barrier;
   this.pools=new Pools(this.sea,(x,z)=>{
-   // The barrier profile is expensive and unchanged by local digs.
-   // Cache only grid-aligned samples of that term. Drift, terrain edits
-   // and new supporting grains are sampled again on each bed revision.
+   // A local dig or moving grain changes the support, independently
+   // of the wind deposit and geological base. Keep those layers separate.
    if(!land||x%CELL||z%CELL)
     return solidBed(st,x,z,sim.matter.groundHeight(sim,x,z),CELL*.44);
    if(barrier!==land.barrierRevision){terrain.clear();barrier=land.barrierRevision;}
    const id=key(x/CELL,z/CELL);
-   let y=terrain.get(id);
-   if(y==null){y=land.height(x,z);terrain.set(id,y);}
-   let bed=y+st.base.driftHeight(x,z)+st.offset(x,z)+(sim.cuts?.offset(x,z)||0);
+   let column=terrain.get(id);
+   if(!column){
+    // Bound retained surveys when moving a long way along the beach.
+    if(terrain.size>=32768)terrain.clear();
+    column={base:land.height(x,z),wind:NaN,height:0};
+    terrain.set(id,column);
+   }
+   if(column.wind!==st.base.version||column.wind===undefined){
+    column.height=column.base+st.base.driftHeight(x,z);
+    column.wind=st.base.version;
+   }
+   let bed=column.height+st.offset(x,z)+(sim.cuts?.offset(x,z)||0);
    for(const layer of sim.matter.beds.values())if(!layer.liquid)bed+=layer.sample(x,z);
    return solidBed(st,x,z,bed,CELL*.44);
   },sim.groundMaterial);
@@ -108,9 +116,10 @@ export class ShoreCoupling{
   if(film)takeWater(p,film);
   wetMass(p);
  }
- support(dt){
+ support(dt,surface){
   const {matter,world}=this.sim;
-  supportLoads(matter.capillary,(x,z,p)=>p.strandSeat??matter.groundHeight(this.sim,x,z),world.gravity.y,dt,world);
+  const ground=surface??((x,z,p)=>p.strandSeat??matter.groundHeight(this.sim,x,z));
+  supportLoads(matter.capillary,ground,world.gravity.y,dt,world);
  }
  touch(p,speed,r=.15){
   const sea=this.sea;

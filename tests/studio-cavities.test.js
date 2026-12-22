@@ -4,7 +4,7 @@ import {Quaternion,Vector3} from 'three';
 import {vesselRig} from './studio-cavity-fixture.js';
 import {WindSea} from '../src/asset-studio/ocean.js';
 import {Pools} from '../src/asset-studio/island-shore/pools.js';
-import {filled} from '../src/asset-studio/vessel-geometry.js';
+import {changed,filled,voids} from '../src/asset-studio/vessel-geometry.js';
 import {heat,ventLiquid} from '../src/asset-studio/material-reactions.js';
 
 const close=(a,b,tol=1e-8)=>assert.ok(Math.abs(a-b)<tol,a+' vs '+b);
@@ -262,4 +262,50 @@ test('a stationary seal responds to changed permeability without moving the plug
  const remaining=p.air;
  for(const s of sites)s.material.permeability=0;
  advance();close(p.air,remaining,1e-12);
+});
+
+test('carrying a compound reuses only local cavity geometry and refreshes force points and water levels',async t=>{
+ const {sim}=await rig(t);
+ const {R,world}=sim;
+ const body=world.createRigidBody(R.RigidBodyDesc.fixed());
+ const record={body},entries=[];
+ const wall=(x,y,z,a,b,c)=>{
+  const desc=R.ColliderDesc.cuboid(a,b,c).setTranslation(x,y,z);
+  entries.push({c:world.createCollider(desc,body),record});
+ };
+ for(const sign of [-1,1]){
+  wall(sign*.09,0,0,.01,.05,.1);
+  wall(0,0,sign*.09,.08,.05,.01);
+  wall(0,sign*.06,0,.1,.01,.1);
+ }
+ world.step();
+ const old=voids(sim,entries),g=old.at(new Vector3());
+ close(g.volume,volume);
+ const pos=new Vector3(5,2,-1);
+ const q=new Quaternion().setFromAxisAngle(new Vector3(1,3,2).normalize(),.87);
+ body.setTranslation(pos,true);body.setRotation(q,true);
+ world.step();
+ assert.ok(changed(old));
+ const next=voids(sim,entries,old),moved=next.at(pos),direct=voids(sim,entries).at(pos);
+ assert.equal(next.label,old.label);
+ assert.ok(!changed(next));
+ close(moved.volume,volume);
+ close(moved.volume,direct.volume,1e-6);
+ close(moved.center.distanceTo(pos),0,1e-6);
+ close(filled(moved,2.02),filled(direct,2.02),1e-6);
+ close(g.center.length(),0);
+ assert.equal(moved.faces.length,6);
+ for(const face of moved.faces){
+  const expected=g.faces.find(f=>f.normal.clone().applyQuaternion(q).dot(face.normal)>.99999);
+  close(expected.area,face.area);
+  close(expected.point.clone().applyQuaternion(q).add(pos).distanceTo(face.point),0,1e-6);
+ }
+ entries.at(-1).c.setTranslationWrtParent(new Vector3(0,.07,0));
+ world.step();
+ assert.ok(changed(next));
+ const lifted=voids(sim,entries,next);
+ assert.notEqual(lifted.cuts,next.cuts);
+ entries[0].c.setHalfExtents(new Vector3(.015,.05,.1));
+ assert.ok(changed(lifted));
+ assert.notEqual(voids(sim,entries,lifted).cuts,lifted.cuts);
 });

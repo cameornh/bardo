@@ -2,6 +2,37 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## December 22 shoreline edits
+
+[Raw timings and settings](shoreline-edits-2026-12-22.json) · [Run seven edits](../../tests/studio-beach-edits.html?test=wetland&seed=2187) · [Large viewport](../../tests/studio-beach-edits.html?test=wetland&seed=2187&large)
+
+The old beach slowed down as each handful reached the water. A moving compound repeatedly rebuilt its internal pressure grid. Wind kept wet grains in the active collision solver because it used the surface moisture of the whole scoop. Water, terrain and support contacts also kept sampling unchanged layers.
+
+The cavity calculation now reuses the walls and empty spaces in the moving body's own coordinates. Gravity, pressure forces and the liquid surface still follow its current pose. Independently moving or changing walls invalidate the partition. The faster clearance calculation produced identical ranks on 30 irregular grids up to 36³ in a separate comparison with `955769b`.
+
+Wind now acts on each grain according to its retained pore water. Supported piles can release sleeping rigid bodies even below the old 160 parcel threshold. They retain their mass, positions, bonds and water exchange. Moving contacts, pickup, erosion, changing moisture and lost support can wake them. Contact iteration uses compact numerical records and the original 32 sweeps. The bed queries reuse unchanged geology and wind deposits separately from local cuts, piles and flow.
+
+### Measurements
+
+Headless Chrome on a Mac with Radeon Pro 560X, Metal, seed 2187, 200% LOD and 85% resolution. The 900 × 520 and 1920 × 1080 viewports rendered at 765 × 442 and 1632 × 918. The CPU ran the rigid, granular and water solves and the wildlife worker ran decisions. The worker validated WebGPU for hearing, schooling and spine poses. No wildlife ticks replayed locally. The WebGL 2 shoreline film reported a maximum error of 1.2 × 10⁻⁶.
+
+Compare `955769b` and the revised beach with the same harness. Each run used a fresh page and a fixed view. After 2.5 simulated seconds of warmup and four undisturbed seconds, the hand lifted seven 31 cm radius scoops along the waterline, 72 cm apart, then dropped each 48 cm inland from 78 cm up. Editing includes all hold and release frames. Four settling seconds and six more seconds after the edits follow. Intervals end on a rendered frame, so exact wave and parcel counts can vary. The second large comparison ran the revised build first.
+
+Each column gives the range across two runs of that build. Frame times are the 95th percentile within each run.
+
+| View | Period | FPS before | FPS after | Physics before | Physics after | Frame ms before | Frame ms after |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Compact | Undisturbed | 15.6–17.9 | 14.7–15.9 | 0.98–1.01× | 0.59–0.99× | 77 | 77–102 |
+| Compact | Editing | 5.6–7.4 | 10.5–14.1 | 0.55–0.65× | 0.50–0.95× | 275–303 | 146–202 |
+| Compact | Settling | 4.4–5.1 | 8.9–14.7 | 0.66–0.77× | 0.67–1.00× | 229–341 | 100–192 |
+| Compact | After edits | 3.6–5.2 | 7.9–15.6 | 0.55–0.79× | 0.70–0.99× | 236–489 | 108–213 |
+| Large | Undisturbed | 15.0 | 14.9 | 0.76–0.90× | 0.84–0.96× | 85–101 | 83–90 |
+| Large | Editing | 4.3–4.7 | 11.0–11.4 | 0.38–0.46× | 0.74–0.81× | 421–1151 | 174–193 |
+| Large | Settling | 3.1–3.9 | 8.6–9.8 | 0.47–0.59× | 0.55–0.70× | 343–383 | 192–273 |
+| Large | After edits | 3.8–4.3 | 8.8–9.0 | 0.57–0.64× | 0.72–0.78× | 300–344 | 206–224 |
+
+The biggest gain was avoiding long frames during pickup and after release. A second compact run started at 0.59× before the first grab and dipped to 0.50× while editing. The test does not establish a steady idle speedup or sustained 1× playback. Recheck worker tick cost and publication alongside wave, grain and rendering time on a saved beach, with storms, dense planting and a longer session. The 96-edit numerical test covers capacity and re-grabbing separately from presentation speed.
+
 ## December 18 wildlife and sponge surfaces
 
 [Raw timings and settings](sustained-beach-surfaces-2026-12-18.json) · [Repeat the six-pass check](../../tests/studio-sustained-beach.html?passes=6)

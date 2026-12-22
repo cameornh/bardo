@@ -1,0 +1,114 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Island Beach repeated sand edits</title>
+<style>
+ body{background:#172026;color:#e2eeee;font:14px system-ui}
+ #asset-studio{display:block!important;height:auto!important}
+ #asset-studio>:not(.studio-viewport),.studio-viewport>:not(canvas){display:none!important}
+ #asset-studio .studio-viewport{width:900px;height:520px}
+ html.large #asset-studio .studio-viewport{width:1920px;height:1080px}
+ pre{white-space:pre-wrap;max-height:138px;overflow:auto}
+</style>
+<button id="start">Time seven sand edits</button><pre id="results"></pre>
+<script type="module">
+import {Vector3} from 'three';
+import {startStudioApp} from '../src/asset-studio/main.js';
+import {StudioView} from '../src/asset-studio/view.js';
+import {waterline} from '../src/asset-studio/island-shore/index.js';
+import {INLAND_DIR_X as ix,INLAND_DIR_Z as iz} from '../src/asset-studio/coastal-climate.js';
+import {physicalGrip} from '../src/asset-studio/physical-hand.js';
+import {grabBulkMaterials} from '../src/asset-studio/bulk-grip.js';
+import {heldMass} from '../src/asset-studio/sound-work.js';
+import {moveChunk,releaseChunk} from '../src/asset-studio/ground-interaction.js';
+import {dropBodies} from '../src/asset-studio/sphere-grip.js';
+
+const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+document.getElementById('start').onclick=async function(){
+ const params=new URLSearchParams(location.search);
+ if(params.get('test')!=='wetland'){
+  params.set('test','wetland');
+  params.set('seed',params.get('seed')||'2187');
+  location.search=params;
+  return;
+ }
+ if(params.has('large'))document.documentElement.classList.add('large');
+ const draw=StudioView.prototype.draw,report=document.getElementById('results');
+ const write=s=>{report.textContent+=s+'\n';report.scrollTop=report.scrollHeight;};
+ let view,last=0,times=[];
+ try{
+  this.disabled=true;
+  StudioView.prototype.draw=function(...args){
+   view=this;
+   const out=draw.apply(this,args),now=performance.now();
+   times.push(now-last);
+   last=now;
+   return out;
+  };
+  await startStudioApp();document.body.prepend(report);
+  while(!view)await frame();
+  if(document.getElementById('studio-sound').checked)throw Error('Beach did not start muted');
+  const lod=document.getElementById('studio-lod');lod.value=200;lod.oninput();
+  await document.getElementById('studio-play').onclick();
+  while(!view.activePhysics)await frame();
+  const sim=view.activePhysics,sea=sim.pondSea,p=sea.pools;
+  const {x,y:z}=waterline(view.garden.land,sea.seaLevel);
+  const sand=new Vector3(x+.28*ix,0,z+.28*iz);
+  const {width,height}=view.renderer.domElement;
+  write(width+' × '+height+' · LOD '+lod.value+'% · '+view.islandShore.film.label);
+  write('Muted · '+sea.stones.local.size+' local pieces');
+  const gl=view.renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
+  if(info)write(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+  // Measure work in simulated seconds so a faster renderer doesn't leave less
+  // time for the same sand to separate and settle. Include the pickup frame.
+  async function measure(label,seconds,action){
+   const t=performance.now(),s=sim.time;
+   times=[];
+   action?.();
+   do{
+    await frame();
+    if(performance.now()-t>30000)throw Error('Timeout during '+label);
+   }while(sim.time-s<seconds-1e-6||!times.length);
+   const elapsed=(performance.now()-t)/1000;
+   times.sort((a,b)=>a-b);
+   const p95=times[Math.floor(.95*times.length)];
+   write(label+' · '+(times.length/elapsed).toFixed(1)+' FPS · '+((sim.time-s)/elapsed).toFixed(2)+'× · p95 '+p95.toFixed(0)+' ms · max '+times.at(-1).toFixed(0)+' ms · '+p.cells.size+' cells · '+sim.matter.activeCount+' active / '+sim.matter.count+' parcels · '+Math.round((performance.memory?.usedJSHeapSize||0)/1048576)+' MiB');
+   return {elapsed,frames:times.length,seconds:sim.time-s,times};
+  }
+  const start=performance.now();
+  while(sim.time<2.5){
+   if(performance.now()-start>30000)throw Error('Physics did not start');
+   await frame();
+  }
+  window.ready=true;
+  await measure('Undisturbed',4);
+  const home=sand.clone(),edits=[];
+  for(let k=0;k<7;k++){
+   edits.push(await measure('Holding '+(k+1),.45,()=>{
+    sand.copy(home).add(new Vector3((k-3)*.72*iz,0,-(k-3)*.72*ix));
+    sand.y=sim.matter.groundHeight(sim,sand.x,sand.z);
+    physicalGrip(sim,sand,.31,{});
+    grabBulkMaterials(sim,sea,sand,.31);
+    if(!sim.heldChunk)throw Error('Missed the ground');
+    const g=sim.sphereGrip;
+    g.mass+=heldMass(sim,sea,null,1000)-g.items.reduce((m,i)=>m+i.body.mass(),0);
+    g.target.copy(sand).add(new Vector3(.48*ix,.78,.48*iz));
+    moveChunk(sim,g.target);
+    if(sea.held){sea.moveLift(g.target);sea.moveLift(g.target);}
+   }));
+   edits.push(await measure('Dropped '+(k+1),.65,()=>{
+    dropBodies(sim);releaseChunk(sim);sea.release();
+   }));
+  }
+  const sum=k=>edits.reduce((a,b)=>a+b[k],0),all=edits.flatMap(e=>e.times).sort((a,b)=>a-b);
+  write('Editing · '+(sum('frames')/sum('elapsed')).toFixed(1)+' FPS · '+(sum('seconds')/sum('elapsed')).toFixed(2)+'× · p95 '+all[Math.floor(.95*all.length)].toFixed(0)+' ms');
+  await measure('Settling',4);
+  await measure('After edits',6);
+  const runner=sim.islandClock.decisions;
+  write('Decision worker '+(runner?.reason??'')+' '+JSON.stringify(runner?.stats));
+  if(runner?.reason)throw Error('Decision worker failed during shoreline interactions');
+  write('Complete');
+ }catch(e){write(e.stack);}
+ finally{document.body.prepend(report);window.dispatchEvent(new Event('pagehide'));StudioView.prototype.draw=draw;}
+};
+
+</script>

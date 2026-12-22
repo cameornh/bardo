@@ -1,0 +1,445 @@
+{
+ "test": "tests/studio-beach-edits.html?test=wetland&seed=2187",
+ "large": "&large",
+ "lodPercent": 200,
+ "resolutionPercent": 85,
+ "baseline": "955769bc2ededfcc59698288ad39845526f4aff6",
+ "platform": "Headless Chrome on macOS, Metal on Radeon Pro 560X, device scale 1, muted",
+ "phasesSeconds": {
+  "warmup": 2.5,
+  "undisturbed": 4,
+  "holding": 0.45,
+  "dropped": 0.65,
+  "settling": 4,
+  "after": 6
+ },
+ "edits": {
+  "repetitions": 7,
+  "radiusMetres": 0.31,
+  "spacingMetres": 0.72,
+  "liftMetres": 0.78,
+  "inlandMetres": 0.48
+ },
+ "notes": "Runs in time order. Each phase runs for at least the specified simulation time, then finishes on a frame. Editing aggregates the 14 hold and drop intervals within that run. Heap size estimates come from performance.memory. Run 6 includes a screenshot just after the last release. The worker solveMs and packMs are the latest batch only.",
+ "columns": [
+  "phase",
+  "fps",
+  "physicsRate",
+  "p95ms",
+  "maxMs",
+  "cells",
+  "activeParcels",
+  "totalParcels",
+  "usedHeapMiB"
+ ],
+ "runs": [
+  {
+   "build": "955769b",
+   "viewport": [
+    900,
+    520
+   ],
+   "header": "765 × 442 · LOD 200% · WebGL 2 · max error 1.2e-6",
+   "local": "Muted · 202 local pieces",
+   "renderer": "ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 560X, Unspecified Version)",
+   "rows": [
+    ["Undisturbed",17.9,1.01,77,118,398,0,0,285],
+    ["Holding 1",15,0.98,102,102,559,0,0,301],
+    ["Dropped 1",13.3,0.88,127,127,610,12,12,306],
+    ["Holding 2",14.9,0.69,102,102,682,12,12,332],
+    ["Dropped 2",11.9,0.7,193,193,1213,24,24,329],
+    ["Holding 3",4.9,0.59,275,275,1356,24,24,346],
+    ["Dropped 3",13.8,0.87,136,136,1361,36,36,362],
+    ["Holding 4",6.1,0.66,250,250,1443,36,36,384],
+    ["Dropped 4",13.3,0.93,159,159,1567,48,48,384],
+    ["Holding 5",9.6,0.91,125,125,1633,48,48,401],
+    ["Dropped 5",7.2,0.97,144,144,1641,60,60,421],
+    ["Holding 6",3.9,0.58,348,348,1712,60,60,409],
+    ["Dropped 6",5.5,0.82,206,206,1704,72,72,233],
+    ["Holding 7",1.1,0.17,1212,1212,1705,72,72,260],
+    ["Dropped 7",5.2,0.77,235,235,1703,84,84,290],
+    ["Editing",7.4,0.65,275,null,null,null,null,null],
+    ["Settling",5.1,0.77,229,235,2231,84,84,362],
+    ["After edits",5.2,0.79,236,239,2270,84,84,320]
+   ],
+   "stats": {
+    "ticks": 368,
+    "localTicks": 0,
+    "batches": 157,
+    "invalidations": 0,
+    "handoffs": {},
+    "solveMs": 80.49999994039536,
+    "packMs": 16.600000023841858,
+    "spatial": {
+     "backend": "WebGPU worker",
+     "validated": true,
+     "gpuKernels": [
+      "school",
+      "spines",
+      "hearing"
+     ],
+     "hearingQueries": 243914,
+     "schools": 233,
+     "poses": 31480
+    }
+   }
+  },
+  {
+   "build": "revised",
+   "viewport": [
+    900,
+    520
+   ],
+   "header": "765 × 442 · LOD 200% · WebGL 2 · max error 1.2e-6",
+   "local": "Muted · 202 local pieces",
+   "renderer": "ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 560X, Unspecified Version)",
+   "rows": [
+    ["Undisturbed",15.9,0.99,77,106,398,0,0,321],
+    ["Holding 1",13.8,1.08,119,119,559,0,0,324],
+    ["Dropped 1",15.5,0.86,93,93,610,12,12,333],
+    ["Holding 2",15,0.86,84,84,682,12,12,233],
+    ["Dropped 2",14.3,0.96,99,99,1213,12,24,253],
+    ["Holding 3",13.8,0.89,230,230,1278,24,24,271],
+    ["Dropped 3",14.5,0.97,146,146,1361,24,36,262],
+    ["Holding 4",10.4,0.88,234,234,1443,12,36,287],
+    ["Dropped 4",13.4,0.98,133,133,1567,24,48,283],
+    ["Holding 5",15.9,0.93,159,159,1634,12,48,308],
+    ["Dropped 5",15.4,1.02,124,124,1641,24,60,308],
+    ["Holding 6",14.4,0.92,161,161,1715,36,60,320],
+    ["Dropped 6",15.7,1.06,79,79,1735,36,72,332],
+    ["Holding 7",11.1,0.91,170,170,1737,36,72,330],
+    ["Dropped 7",13,0.97,103,103,1669,48,84,337],
+    ["Editing",14.1,0.95,146,null,null,null,null,null],
+    ["Settling",14.7,1,100,115,2204,36,84,258],
+    ["After edits",15.6,0.99,108,128,2243,58,82,360]
+   ],
+   "stats": {
+    "ticks": 364,
+    "localTicks": 0,
+    "batches": 148,
+    "invalidations": 0,
+    "handoffs": {},
+    "solveMs": 97.10000002384186,
+    "packMs": 18.399999976158142,
+    "spatial": {
+     "backend": "WebGPU worker",
+     "validated": true,
+     "gpuKernels": [
+      "school",
+      "spines",
+      "hearing"
+     ],
+     "hearingQueries": 239767,
+     "schools": 196,
+     "poses": 19870
+    }
+   }
+  },
+  {
+   "build": "955769b",
+   "viewport": [
+    1920,
+    1080
+   ],
+   "header": "1632 × 918 · LOD 200% · WebGL 2 · max error 1.2e-6",
+   "local": "Muted · 202 local pieces",
+   "renderer": "ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 560X, Unspecified Version)",
+   "rows": [
+    ["Undisturbed",15,0.9,85,147,398,0,0,242],
+    ["Holding 1",11.8,0.6,201,201,559,0,0,248],
+    ["Dropped 1",14.9,0.98,144,144,610,12,12,241],
+    ["Holding 2",16,0.97,102,102,682,12,12,272],
+    ["Dropped 2",13.4,0.93,90,90,1213,24,24,269],
+    ["Holding 3",2.6,0.35,471,471,1355,24,24,281],
+    ["Dropped 3",6.5,0.92,204,204,1361,36,36,309],
+    ["Holding 4",3.4,0.49,435,435,1593,36,36,316],
+    ["Dropped 4",5.1,0.74,242,242,1587,48,48,217],
+    ["Holding 5",6.3,0.87,183,183,1654,48,48,233],
+    ["Dropped 5",6.1,0.91,171,171,1658,60,60,258],
+    ["Holding 6",0.7,0.11,2072,2072,1719,60,60,303],
+    ["Dropped 6",4.5,0.68,286,286,1811,71,72,299],
+    ["Holding 7",0.9,0.14,1582,1582,1874,72,72,328],
+    ["Dropped 7",3.7,0.56,321,321,1897,84,84,351],
+    ["Editing",4.3,0.46,1151,null,null,null,null,null],
+    ["Settling",3.9,0.59,343,445,2136,84,84,290],
+    ["After edits",4.3,0.64,300,385,2147,68,68,259]
+   ],
+   "stats": {
+    "ticks": 372,
+    "localTicks": 0,
+    "batches": 160,
+    "invalidations": 0,
+    "handoffs": {},
+    "solveMs": 90.09999996423721,
+    "packMs": 19.5,
+    "spatial": {
+     "backend": "WebGPU worker",
+     "validated": true,
+     "gpuKernels": [
+      "school",
+      "spines",
+      "hearing"
+     ],
+     "hearingQueries": 245958,
+     "schools": 236,
+     "poses": 28457
+    }
+   }
+  },
+  {
+   "build": "revised",
+   "viewport": [
+    1920,
+    1080
+   ],
+   "header": "1632 × 918 · LOD 200% · WebGL 2 · max error 1.2e-6",
+   "local": "Muted · 202 local pieces",
+   "renderer": "ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 560X, Unspecified Version)",
+   "rows": [
+    ["Undisturbed",14.9,0.96,83,110,398,0,0,311],
+    ["Holding 1",10.2,0.59,251,251,559,0,0,317],
+    ["Dropped 1",14.9,0.88,100,100,610,12,12,331],
+    ["Holding 2",15.7,0.9,83,83,682,12,12,321],
+    ["Dropped 2",12.8,0.86,115,115,1213,12,24,253],
+    ["Holding 3",8.3,0.56,379,379,1278,12,24,239],
+    ["Dropped 3",11.6,0.82,121,121,1361,12,36,255],
+    ["Holding 4",10.4,0.86,233,233,1594,12,36,265],
+    ["Dropped 4",15,0.89,106,106,1588,24,48,288],
+    ["Holding 5",9.4,0.67,171,171,1656,12,48,296],
+    ["Dropped 5",13.5,0.91,174,174,1663,36,60,313],
+    ["Holding 6",11.3,0.94,154,154,1727,36,60,303],
+    ["Dropped 6",12.9,0.95,94,94,1741,36,72,313],
+    ["Holding 7",7,0.64,182,182,1738,36,72,326],
+    ["Dropped 7",8,0.9,165,165,1702,48,84,347],
+    ["Editing",11.4,0.81,174,null,null,null,null,null],
+    ["Settling",8.6,0.55,273,458,2213,0,83,267],
+    ["After edits",8.8,0.72,206,288,2237,46,82,381]
+   ],
+   "stats": {
+    "ticks": 366,
+    "localTicks": 0,
+    "batches": 130,
+    "invalidations": 0,
+    "handoffs": {},
+    "solveMs": 246.19999998807907,
+    "packMs": 24,
+    "spatial": {
+     "backend": "WebGPU worker",
+     "validated": true,
+     "gpuKernels": [
+      "school",
+      "spines",
+      "hearing"
+     ],
+     "hearingQueries": 241038,
+     "schools": 128,
+     "poses": 7577
+    }
+   }
+  },
+  {
+   "build": "955769b",
+   "viewport": [
+    900,
+    520
+   ],
+   "header": "765 × 442 · LOD 200% · WebGL 2 · max error 1.2e-6",
+   "local": "Muted · 202 local pieces",
+   "renderer": "ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 560X, Unspecified Version)",
+   "rows": [
+    ["Undisturbed",15.6,0.98,77,134,398,0,0,311],
+    ["Holding 1",15.6,1,106,106,559,0,0,318],
+    ["Dropped 1",14.3,0.98,111,111,610,12,12,232],
+    ["Holding 2",15.7,1.01,90,90,682,12,12,240],
+    ["Dropped 2",12,0.8,168,168,1213,24,24,248],
+    ["Holding 3",3.7,0.42,387,387,1278,24,24,274],
+    ["Dropped 3",7.5,0.82,201,201,1361,36,36,275],
+    ["Holding 4",5.4,0.45,533,533,1594,36,36,304],
+    ["Dropped 4",8.3,0.71,215,215,1588,48,48,310],
+    ["Holding 5",4.4,0.66,269,269,1656,48,48,319],
+    ["Dropped 5",6.3,0.92,177,177,1663,60,60,339],
+    ["Holding 6",3.8,0.57,265,265,1728,60,60,345],
+    ["Dropped 6",5,0.75,226,226,1748,72,72,369],
+    ["Holding 7",0.8,0.11,2176,2176,1746,72,72,375],
+    ["Dropped 7",4.7,0.7,244,244,1697,84,84,250],
+    ["Editing",5.6,0.55,303,null,null,null,null,null],
+    ["Settling",4.4,0.66,341,378,2181,84,84,319],
+    ["After edits",3.6,0.55,489,610,2234,79,79,291]
+   ],
+   "stats": {
+    "ticks": 366,
+    "localTicks": 0,
+    "batches": 162,
+    "invalidations": 0,
+    "handoffs": {},
+    "solveMs": 117.89999997615814,
+    "packMs": 18.600000023841858,
+    "spatial": {
+     "backend": "WebGPU worker",
+     "validated": true,
+     "gpuKernels": [
+      "school",
+      "spines",
+      "hearing"
+     ],
+     "hearingQueries": 241257,
+     "schools": 227,
+     "poses": 30312
+    }
+   }
+  },
+  {
+   "build": "revised",
+   "viewport": [
+    900,
+    520
+   ],
+   "header": "765 × 442 · LOD 200% · WebGL 2 · max error 1.2e-6",
+   "local": "Muted · 202 local pieces",
+   "renderer": "ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 560X, Unspecified Version)",
+   "rows": [
+    ["Undisturbed",14.7,0.59,102,158,398,0,0,224],
+    ["Holding 1",12.9,0.62,173,173,559,0,0,229],
+    ["Dropped 1",14,0.41,132,174,610,12,12,239],
+    ["Holding 2",14.2,0.46,130,130,682,12,12,241],
+    ["Dropped 2",12.1,0.47,197,197,1264,24,24,250],
+    ["Holding 3",10.5,0.53,226,226,1329,24,24,268],
+    ["Dropped 3",8.4,0.55,212,212,1412,12,36,294],
+    ["Holding 4",6.8,0.54,236,236,1494,12,36,294],
+    ["Dropped 4",10.4,0.51,179,179,1642,12,48,294],
+    ["Holding 5",12.9,0.4,140,140,1780,0,48,236],
+    ["Dropped 5",9.3,0.51,202,202,1778,12,60,239],
+    ["Holding 6",8.1,0.46,271,271,1852,12,60,256],
+    ["Dropped 6",9.3,0.57,170,170,1863,24,72,270],
+    ["Holding 7",7.6,0.49,220,220,1913,24,72,251],
+    ["Dropped 7",9,0.57,225,225,1860,36,84,276],
+    ["Editing",10.5,0.5,202,null,null,null,null,null],
+    ["Settling",8.9,0.67,192,232,2230,0,84,243],
+    ["After edits",7.9,0.7,213,241,1884,84,84,348]
+   ],
+   "stats": {
+    "ticks": 363,
+    "localTicks": 0,
+    "batches": 116,
+    "invalidations": 0,
+    "handoffs": {},
+    "solveMs": 231.5,
+    "packMs": 33.60000002384186,
+    "spatial": {
+     "backend": "WebGPU worker",
+     "validated": true,
+     "gpuKernels": [
+      "school",
+      "spines",
+      "hearing"
+     ],
+     "hearingQueries": 238006,
+     "schools": 107,
+     "poses": 4423
+    }
+   }
+  },
+  {
+   "build": "revised",
+   "viewport": [
+    1920,
+    1080
+   ],
+   "header": "1632 × 918 · LOD 200% · WebGL 2 · max error 1.2e-6",
+   "local": "Muted · 202 local pieces",
+   "renderer": "ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 560X, Unspecified Version)",
+   "rows": [
+    ["Undisturbed",14.9,0.84,90,110,398,0,0,307],
+    ["Holding 1",12,0.69,217,217,559,0,0,305],
+    ["Dropped 1",14.9,0.82,121,121,610,12,12,244],
+    ["Holding 2",15,0.84,101,101,682,12,12,238],
+    ["Dropped 2",12.7,0.84,120,120,1213,12,24,240],
+    ["Holding 3",8,0.48,367,367,1274,12,24,267],
+    ["Dropped 3",10.9,0.73,196,196,1361,12,36,265],
+    ["Holding 4",5.3,0.69,227,227,1594,24,36,275],
+    ["Dropped 4",12,0.66,161,161,1588,24,48,310],
+    ["Holding 5",14.4,0.84,101,101,1656,24,48,308],
+    ["Dropped 5",13.8,0.94,91,91,1663,36,60,327],
+    ["Holding 6",6.6,0.75,177,177,1736,36,60,323],
+    ["Dropped 6",10.4,0.69,154,154,1752,36,72,342],
+    ["Holding 7",10.3,0.77,145,145,1784,36,72,336],
+    ["Dropped 7",9.5,0.77,144,144,1694,48,84,352],
+    ["Editing",11,0.74,193,null,null,null,null,null],
+    ["Settling",9.8,0.7,192,262,2198,36,84,271],
+    ["After edits",9,0.78,224,251,2240,60,84,272]
+   ],
+   "stats": {
+    "ticks": 365,
+    "localTicks": 0,
+    "batches": 127,
+    "invalidations": 0,
+    "handoffs": {},
+    "solveMs": 245.60000002384186,
+    "packMs": 31.399999976158142,
+    "spatial": {
+     "backend": "WebGPU worker",
+     "validated": true,
+     "gpuKernels": [
+      "school",
+      "spines",
+      "hearing"
+     ],
+     "hearingQueries": 239498,
+     "schools": 126,
+     "poses": 5471
+    }
+   }
+  },
+  {
+   "build": "955769b",
+   "viewport": [
+    1920,
+    1080
+   ],
+   "header": "1632 × 918 · LOD 200% · WebGL 2 · max error 1.2e-6",
+   "local": "Muted · 202 local pieces",
+   "renderer": "ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 560X, Unspecified Version)",
+   "rows": [
+    ["Undisturbed",15,0.76,101,157,398,0,0,308],
+    ["Holding 1",12.6,0.52,185,185,559,0,0,220],
+    ["Dropped 1",12.4,0.48,190,190,610,12,12,240],
+    ["Holding 2",12.4,0.51,154,154,682,12,12,256],
+    ["Dropped 2",9.1,0.47,186,186,1213,24,24,265],
+    ["Holding 3",4,0.36,353,353,1273,24,24,280],
+    ["Dropped 3",6,0.57,279,279,1361,36,36,288],
+    ["Holding 4",3.7,0.44,409,409,1594,36,36,315],
+    ["Dropped 4",5.1,0.68,206,206,1588,48,48,312],
+    ["Holding 5",7.3,0.57,293,293,1654,48,48,343],
+    ["Dropped 5",4.3,0.59,269,269,1662,60,60,357],
+    ["Holding 6",2.1,0.33,556,556,1724,60,60,251],
+    ["Dropped 6",3.7,0.54,292,292,1740,72,72,243],
+    ["Holding 7",0.5,0.08,2317,2317,1875,71,72,308],
+    ["Dropped 7",3.6,0.54,309,309,1893,83,84,317],
+    ["Editing",4.7,0.38,421,null,null,null,null,null],
+    ["Settling",3.1,0.47,383,408,2217,83,83,230],
+    ["After edits",3.8,0.57,344,351,2100,65,65,252]
+   ],
+   "stats": {
+    "ticks": 368,
+    "localTicks": 0,
+    "batches": 152,
+    "invalidations": 0,
+    "handoffs": {},
+    "solveMs": 94.19999998807907,
+    "packMs": 22.30000001192093,
+    "spatial": {
+     "backend": "WebGPU worker",
+     "validated": true,
+     "gpuKernels": [
+      "school",
+      "spines",
+      "hearing"
+     ],
+     "hearingQueries": 242188,
+     "schools": 196,
+     "poses": 24321
+    }
+   }
+  }
+ ]
+}

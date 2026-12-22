@@ -36,6 +36,12 @@ export function seedMatter(shapes,matrix,material,count){
  }
  return out;
 }
+// The thermal skin and the grains' retained pore water are distinct.
+// Use the same wetness for entrainment as for the moving sand surface.
+function windShear(wind,g,p){
+ const m=g.material,wet=(p.pores?p.shoreWet:null)??g.surfaceMoisture??m.moisture;
+ return Math.max(0,wind.speed-entrainment(m)-32*(wet-m.moisture));
+}
 export class LooseMatter{
  constructor(){this.capillary=new CapillarySand();this.meltSerial=0;this.meltedMass=0;this.meltedParts=new Set();this.parts=new Map();this.beds=new Map();this.count=0;this.bedTime=0;}
  add(sim,key,shapes,matrix,material,budget){
@@ -88,15 +94,21 @@ export class LooseMatter{
   };
   for(const r of sim.bodies.values())probe(r.body,r.probeRadius+r.probeCenter.length());
   for(const c of sim.chunks.values())probe(c.body,c.radius??1);
+  if(sim.freeRodProps)for(const b of sim.freeRodProps)probe(b,1);
   for(const g of this.parts.values())for(const p of g.packets)if(!p.resting)probe(p.body,p.radius);
   for(const island of this.capillary.islands){
    const b=island.bounds;
-   if(!b||!island.cached||!island.support?.group.groundTool)continue;
+   // A newly equilibrated wet pile can sleep before Rapier next
+   // traverses its contacts. Waiting for a second quiet tick allows
+   // unrelated heightfield changes to keep waking the entire pile.
+   if(!b||!island.support?.group.groundTool||(!island.cached&&island.loaded!==false))continue;
    const near=probes.some(({pos:{x,y,z},r})=>{
     const d=r+island.radius;
     return x>=b.x0-d&&x<=b.x1+d&&z>=b.z0-d&&z<=b.z1+d&&y>=b.y0-d&&y<=b.y1+d;
    });
-   if(near){island.restore?.();continue;}
+   if(near||sim.shore?.grainStrength&&island.packets.some(p=>windShear(sim.wind,p.group,p)>0)){
+    island.restore?.();continue;
+   }
    if(island.restore||!island.packets.every(p=>p.group.groundTool&&p.body.isSleeping()))continue;
    for(const p of island.packets){
     sim.world.removeRigidBody(p.body);p.body=null;
@@ -140,9 +152,23 @@ export class LooseMatter{
   const {world,sea,wind}=sim;
   const countBefore=this.count;
   sim.shore?.strandBed?.settle(this.parts.values(),dt);
-  this.capillary.step(this.parts.values(),dt,(x,z,p)=>p?.strandSeat??this.groundHeight(sim,x,z),sim.shore?.grainStrength);
-  sim.shore?.support(dt);
-  if(sim.pondSea&&(this.count>160||this.capillary.islands.some(i=>i.restore)))this.pagePiles(sim,dt);
+  // A contact, its load predictor and its immersion all see the same
+  // substrate until another packet deposits. Positions can change during
+  // the sleep check, so compare the coordinates as well as the packet.
+  const samples=sim.shore?.grainStrength&&this.count?new Map():null;
+  const floorAt=(x,z,p)=>{
+   if(!samples)return this.groundHeight(sim,x,z);
+   const hit=samples.get(p);
+   if(hit&&hit.x===x&&hit.z===z)return hit.height;
+   const height=this.groundHeight(sim,x,z);
+   samples.set(p,{x,z,height});
+   return height;
+  };
+  const support=(x,z,p)=>p?.strandSeat??floorAt(x,z,p);
+  this.capillary.step(this.parts.values(),dt,support,sim.shore?.grainStrength);
+  sim.shore?.support(dt,support);
+  if(sim.pondSea&&(this.count>160||this.capillary.islands.some(i=>i.restore||
+    sim.shore?.grainStrength&&i.bounds&&i.support?.group.groundTool)))this.pagePiles(sim,dt);
   // Static friction carries steady buoyancy on the bed. Check the foot
   // and rotate a second probe through the pile for passing waves.
   if(sim.pondSea&&!sim.shore?.grainStrength)for(const island of this.capillary.islands){
@@ -167,15 +193,15 @@ export class LooseMatter{
   for(const [id,g] of this.parts){
    g.age+=dt;
    const m=g.material,liquid=g.kind===2;
-   const shear=Math.max(0,wind.speed-entrainment(m)-32*((g.surfaceMoisture??m.moisture)-m.moisture)),packets=g.packets;
+   const packets=g.packets;
    const pressure=liquid&&!g.thermal?.residue?Math.min(8,3.5/(1+m.viscosity)):0;
    for(let i=packets.length-1;i>=0;i--){
-    const p=packets[i],r=p.radius;
+    const p=packets[i],r=p.radius,shear=windShear(wind,g,p);
     if(p.resting&&!p.sphereHeld&&!g.grip&&!shear&&!sea&&!p.island.wash)continue;
     p.island?.restore?.();
     const pos=p.position.copy(p.body.translation()),v=p.body.linvel();
     if(p.leavingCut){
-     const floor=this.groundHeight(sim,pos.x,pos.z)+r;
+     const floor=floorAt(pos.x,pos.z,p)+r;
      if(!g.grip||pos.y>=floor+.01){
       if(pos.y<floor){pos.y=floor;p.body.setTranslation(pos,true);}
       p.body.collider(0).setCollisionGroups(0xffffffff);p.leavingCut=false;
@@ -197,7 +223,7 @@ export class LooseMatter{
      continue;
     }
     const level=(sea??sim.pondSea)?.height(pos.x,pos.z)??-Infinity;
-    const surface=sim.pondSea&&this.groundHeight(sim,pos.x,pos.z)>=level?-Infinity:level;
+    const surface=sim.pondSea&&floorAt(pos.x,pos.z,p)>=level?-Infinity:level;
     if(sim.shore&&pos.y<=surface+r&&v.y<-.14)sim.shore.touch(pos,-v.y,r*1.4);
     if(sim.soundContacts){
      const speed=Math.max(0,-v.y),arrival=Math.max(speed,p.fallSpeed??0);
@@ -224,7 +250,7 @@ export class LooseMatter{
     const joinsGround=sim.sandTerrain&&m.id===sim.groundMaterial.id;
     let floorContact=false;
     if(!sea&&p.strandSeat==null&&v.y<(joinsGround?.04:.45)){
-     const gap=pos.y-this.groundHeight(sim,pos.x,pos.z)-r;
+     const gap=pos.y-floorAt(pos.x,pos.z,p)-r;
      floorContact=gap<=r*.14;
      if(!floorContact&&!sim.flatFloor&&!joinsGround&&gap<.38&&Math.abs(v.y)<.2){
       world.contactPairsWith(p.body.collider(0),c=>{if(c.parent()?.handle===sim.ground.handle)floorContact=true;});
@@ -234,17 +260,19 @@ export class LooseMatter{
     // return their entire volume to the terrain when their support is too weak.
     if(floorContact&&g.capillary&&p.contacts&&(p.pores?p.bondArea>0:p.yield*26000*(p.contacts/(2+p.contacts))>m.density*9.81*r))floorContact=false;
     if(floorContact&&sim.soundContacts&&!g.capillary&&p.arrival>.12){
-     sim.soundContacts.motion({x:pos.x,y:this.groundHeight(sim,pos.x,pos.z)+.006,z:pos.z},m,sim.groundMaterial,2*r,p.volume*m.density,p.arrival,undefined,true);
+     sim.soundContacts.motion({x:pos.x,y:floorAt(pos.x,pos.z,p)+.006,z:pos.z},m,sim.groundMaterial,2*r,p.volume*m.density,p.arrival,undefined,true);
     }
     if(floorContact&&joinsGround){
      if(p.pores)sim.shore.pools.bury(pos.x,pos.z,p.pores.water,p.pores.excessHeat);
      sim.sandTerrain.deposit(pos.x,pos.z,p.volume);
+     samples?.clear();
      world.removeRigidBody(p.body);packets.splice(i,1);this.count--;continue;
     }
     if(floorContact){
      let bed=this.beds.get(m.id);
      if(!bed){bed=new MaterialBed(m,liquid,sim);this.beds.set(m.id,bed);}
      if(bed.add(pos.x,pos.z,p.volume,p.owner??(g.groundTool?'ground:'+m.id:g.key),g.thermal)){
+      samples?.clear();
       if(g.thermal){
        if(packets.length===1&&sim.materialWorld.probe===g.thermal)sim.materialWorld.probe=bed.thermalAt(pos.x,pos.z);
       }

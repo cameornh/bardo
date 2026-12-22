@@ -140,6 +140,14 @@ export class SwashHistory{
   if(!page.heights||page.revision!==this.land.barrierRevision)
    page.heights=new Float32Array(M*M).fill(NaN);
   const base=page.heights;
+  // The film, excavation and wind transport clocks are independent. A
+  // source can switch to a finer stencil while its drift is unchanged.
+  if(!page.drift||page.wind!==sand?.version||page.sand!==sand||sand?.version==null){
+   page.drift??=new Float64Array(M*M);
+   page.drift.fill(NaN);
+   page.wind=sand?.version;page.sand=sand;
+  }
+  const drift=page.drift;
   const fine=page.fine;
   const finer=side=>this.film.pages[f[d+4+side]]?.fine;
   const left=finer(0),right=finer(1),bottom=finer(2),top=finer(3);
@@ -165,7 +173,8 @@ export class SwashHistory{
    }
    const x=(page.x*(M-1)+i)*pitch,z=(page.z*(M-1)+j)*pitch;
    if(Number.isNaN(base[b]))base[b]=this.land.height(x,z);
-   const ground=base[b]+(sand?.driftHeight(x,z)??0)+(st?.version?st.offset(x,z):0);
+   if(Number.isNaN(drift[b]))drift[b]=sand?.driftHeight(x,z)??0;
+   const ground=base[b]+drift[b]+(st?.version?st.offset(x,z):0);
    const bed=solidBed(st,x,z,ground);
    f[a]=bed;f[a+1]=sea.height(x,z);
    f[a+2]=f[a+3]=0;
