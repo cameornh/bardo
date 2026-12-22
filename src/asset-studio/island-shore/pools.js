@@ -11,7 +11,43 @@ const faces=[[1,0],[-1,0],[0,1],[0,-1]];
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi));
 const sphere=4*Math.PI/3;
 const steps=[1,-1,stride,-stride];
-const adjacent=Symbol('permanent hydraulic neighbours');
+const adjacent=Symbol('hydraulic neighbours');
+
+// Resolve each interior face on insertion. A retired pool must break its
+// backlinks as well, otherwise the next wave would discharge into a ghost
+// column. Keep iteration and summation in the original map/face order.
+function connect(pool,c){
+ const {cells,blocks}=pool;
+ const links=c[adjacent]=[null,null,null,null];
+ // The four samples that drive a 4×4 block are the same for the
+ // lifetime of its columns. Share the stencil, never the water state.
+ const i=Math.floor(c.x*2),j=Math.floor(c.z*2),k=key(i,j);
+ let block=blocks.get(k);
+ if(!block){
+  block={i,j,k,count:0,revision:-1,a:0,b:0,c:0,d:0};
+  blocks.set(k,block);
+ }
+ block.count++;
+ links.wave=block;links.u=c.x*2-i;links.v=c.z*2-j;
+ cells.set(c.k,c);
+ for(let j=0;j<4;j++){
+  const other=cells.get(c.k+steps[j]);
+  if(!other)continue;
+  links[j]=other;
+  if(other[adjacent])other[adjacent][j^1]=c;
+ }
+}
+function retire(pool,c){
+ const {cells,blocks}=pool;
+ const links=c[adjacent];
+ if(links&&!--links.wave.count)blocks.delete(links.wave.k);
+ if(links)for(let j=0;j<4;j++){
+  const back=links[j]?.[adjacent];
+  if(back)back[j^1]=null;
+ }
+ c[adjacent]=null;
+ cells.delete(c.k);
+}
 
 // GPU, CPU and worker all evaluate native * (1 - blend) + bias.
 // Retained puddles and the finite region beside a structure have an
@@ -52,7 +88,7 @@ export function samplePool(map,x,z,open){
 
 export class Pools{
  constructor(sea,ground,substrate){
-  this.sea=sea;this.ground=ground;this.nodes=new Map();this.boundary=new Map();this.cells=new Map();this.revision=0;
+  this.sea=sea;this.ground=ground;this.nodes=new Map();this.blocks=new Map();this.boundary=new Map();this.cells=new Map();this.revision=0;
   this.initial=0;this.exchange=0;this.infiltration=0;this.transit=0;this.returned=0;
   this.evaporated=0;this.absorbed=0;
   this.grainUptake=0;this.recoveredFilm=0;this.grainEvaporation=0;this.buriedWater=0;
@@ -125,22 +161,13 @@ export class Pools{
     const d=Math.max(0,ocean-bed,Math.min(sill??bed,highWater)-bed);
     this.initial+=d*AREA;
     c=cell(x,z,k,bed,ocean,weight,d);
-    this.cells.set(k,c);
+    connect(this,c);
    }
    c.rock=h;c.bed=bed;c.original=bed;c.shelf=weight;c.weight=Math.max(c.weight,weight);
    c.finite=Math.max(c.wall??0,weight);c.head=bed+c.d;
    this.boundary.delete(k);project(c);
   }
-  // Permanent sites are dense. Cache neighbours only when both ends
-  // are permanent. A null slot must still see newly activated water.
-  for(const {k} of patch.values()){
-   const c=this.cells.get(k);
-   c[adjacent]=steps.map(s=>{const b=this.cells.get(k+s);return b?.shelf?b:null;});
-   for(let j=0;j<4;j++){
-    const b=c[adjacent][j];
-    if(b?.[adjacent])b[adjacent][j^1]=c.shelf?c:null;
-   }
-  }
+
   this.revision++;
  }
  activate(x,z,radius=0,barrier=false){
@@ -166,7 +193,7 @@ export class Pools{
    this.boundary.delete(k);
    const c=cell(x,z,k,bed,ocean,weight,d);
    if(barrier){c.wall=c.finite=weight;c.lee=lee;}
-   this.cells.set(k,c);
+   connect(this,c);
   }
   this.focus={x,z};
   if(wet)this.wetFocus=this.focus;
@@ -315,6 +342,19 @@ export class Pools{
   const c=this.node(k+stride,i,j+1),d=this.node(k+stride+1,i+1,j+1);
   return (a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v;
  }
+ drive(column){
+  const links=column[adjacent];
+  if(!links)return this.level(column.x,column.z);
+  const {u,v,wave}=links;
+  if(wave.revision!==this.revision){
+   const {k,i,j}=wave;
+   wave.a=this.node(k,i,j);wave.b=this.node(k+1,i+1,j);
+   wave.c=this.node(k+stride,i,j+1);wave.d=this.node(k+stride+1,i+1,j+1);
+   wave.revision=this.revision;
+  }
+  const {a,b,c,d}=wave;
+  return (a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v;
+ }
  node(k,i,j){
   let h=this.nodes.get(k);
   if(h===undefined){h=this.sea.openHeight(i*.5,j*.5,false);this.nodes.set(k,h);}
@@ -352,7 +392,7 @@ export class Pools{
   for(const c of cells.values()){
    c.age+=dt;c.delta=0;c.flow=0;c.mx=c.mz=c.tracerDelta=0;
    if(changed)c.bed=Math.max(c.rock??-Infinity,this.ground(c.x,c.z));
-   const level=this.level(c.x,c.z);
+   const level=this.drive(c);
    // Supply the passing wave once. A falling tide can remove only its
    // own drawdown above the old lip, leaving water in excavated hollows.
    const lip=Math.max(c.bed,c.original);
@@ -363,9 +403,11 @@ export class Pools{
    if(Math.abs(c.diff)<1e-10)c.diff=0;
   }
   for(const c of cells.values()){
+   const links=c[adjacent];
    for(let f=0;f<4;f++){
-    const k=c.k+steps[f],b=c[adjacent]?.[f]??cells.get(k);
-    if(b&&(k<c.k||!c.d&&!b.d&&!c.qx&&!c.qz))continue;
+    const k=c.k+steps[f],b=links?links[f]:cells.get(k);
+    // Negative interior faces belong to the neighbouring cell.
+    if(b&&(f%2||!c.d&&!b.d&&!c.qx&&!c.qz))continue;
     const finite=!!(c.finite||b?.finite);
     const kick=c.du||c.dw||b?.du||b?.dw;
     if(!finite&&!c.diff&&!b?.diff&&!kick)continue;
@@ -377,7 +419,10 @@ export class Pools{
      if(bed===undefined){bed=this.ground(x,z);this.boundary.set(k,bed);}
      level=this.level(x,z);depth=Math.max(0,level-bed);head=bed+depth;
     }
-    if(!depth&&!c.d){if(finite)c[dx?'qx':'qz']=0;continue;}
+    if(!depth&&!c.d){
+     if(finite){if(dx)c.qx=0;else c.qz=0;}
+     continue;
+    }
     // Hydrostatic reconstruction of the *difference* from native flow.
     // Even a steep breaking wave produces zero artificial face discharge.
     const sill=Math.max(bed,c.bed);
@@ -394,9 +439,8 @@ export class Pools{
     if(finite&&b){
      // Each +x/+z face owns one damped discharge. Limit by the donor's
      // available depth above the sill even when momentum reverses.
-     const field=dx?'qx':'qz';
-     flux=clamp(flux+.76*(c[field]??0),-.239*right,.239*left);
-     c[field]=flux;
+     flux=clamp(flux+.76*((dx?c.qx:c.qz)??0),-.239*right,.239*left);
+     if(dx)c.qx=flux;else c.qz=flux;
     }else flux=clamp(flux,-.239*depth,.239*c.d);
     if(!b&&c.lee&&flux<0||Math.abs(flux)<1e-12)continue;
     const donor=flux>0?c:b;
@@ -425,7 +469,8 @@ export class Pools{
     }else if(depth)exchanged-=flux;
    }
   }
-  for(const [k,c] of cells){
+  for(const c of cells.values()){
+   const k=c.k;
    c.d=Math.max(0,c.d+c.delta);
    const scale=CELL/(2*dt*Math.max(.018,c.d));
    c.du=c.dw=0;
@@ -458,11 +503,11 @@ export class Pools{
    // or a hole waiting for the next wave just because the camera moved.
    const retained=trapped&&(c.d>0||c.bed<c.original-.002);
    if(!c.finite&&!c.incoming&&!retained&&c.age>1.6&&c.foam<.025&&Math.abs(c.offset)<.00065){
-    exchanged-=c.d;cells.delete(k);
+    exchanged-=c.d;retire(this,c);
    }
   }
   this.exchange+=exchanged*AREA;this.infiltration+=lost*AREA;
-  for(const [k,c] of runoff){cells.set(k,c);this.boundary.delete(k);}
+  for(const c of runoff.values()){connect(this,c);this.boundary.delete(c.k);}
   if(!cells.size)this.boundary.clear();
   this.revision++;
  }

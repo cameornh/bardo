@@ -4,7 +4,9 @@
 
 ## Resume here
 
-[Seven shoreline edits](HISTORY.md#december-22-shoreline-edits) now sustain 11.0–11.4 FPS and 0.74–0.81× physics during the edits at 1920 × 1080 with 200% LOD and 85% resolution on the Mac. After release the same runs reached 8.8–9.0 FPS and 0.72–0.78× physics. Compare the four seconds of settling with the following six seconds. Time the wildlife worker alongside grain contacts, wave exchange and drawing, including waves that wake a resting pile. Repeat with the user's saved terrain, storms, longer sessions and RTX.
+[Fourteen shoreline edits](HISTORY.md#december-22-sustained-shoreline-load) at 1920 × 1080, 200% LOD and 85% resolution on the Mac reached 6.0–6.9 FPS and 0.81–0.86× physics in the twelve seconds after settling. The first four seconds after the last drop remain the priority at 4.2–4.5 FPS and 0.60–0.63×. After seven edits the same view reached 8.1–12.7 FPS and 0.70–0.93×. Preserve the original [shorter comparison](HISTORY.md#december-22-shoreline-edits) and use the longer test to track the slowest windows.
+
+Time active grain contacts and heightfield replacements alongside water exchange when waves reach several piles at once. Profile the cost of loading and publishing the contact graph, including motion through gaps in otherwise resting structures. Keep the full solver for moving and changing loads. Track how many completed ticks each worker is waiting to return during long draws. Repeat with the user's saved terrain, storms, longer sessions and RTX.
 
 Shell Island Beach now prepares the collision world, wind and wildlife workers, initial wildlife snapshot and held-sand shaders during load. [First-grab measurements](HISTORY.md#december-17-first-grab) cover the swash view on the Mac. Check the first rendered pickup after a long preview or a sector jump on RTX, including the cost of sending changed wildlife state.
 

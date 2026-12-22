@@ -2,6 +2,40 @@
 
 [Current priorities](BACKLOG.md) · [All tracks](../../DEVELOPMENT_BACKLOG.md) · [Sources](SOURCES.md)
 
+## December 22 sustained shoreline load
+
+[Run fourteen edits](../../tests/studio-beach-edits.html?test=wetland&seed=2187&large&edits=14&after=12) · [Run seven edits](../../tests/studio-beach-edits.html?test=wetland&seed=2187&large) · [Full timings and settings](shoreline-load-2026-12-22.json)
+
+### What changed
+
+- Resting piles retain their supports and sleeping contacts. Both approaching grains and swept rigid probes check for actual material inside the bounds of a pile. A contact at its friction limit can rest after an additional 0.32 seconds of sustained support and stable load. Displacement is cumulative against a fixed reference. Digging, a moving foot, changed pore conditions and approaching objects still invalidate rest.
+- Each volume of disturbed water shares wave samples with its neighbours and retains direct references across faces. A retiring column releases the references in both directions. Exchange, fall time, momentum, infiltration and the order of flux accumulation are unchanged.
+- Terrain, contact and wind queries reject edits outside their sampling footprints. The transport bed and fine wind deposits have separate revisions. Stationary rigid shore objects can reuse rotated axes while their bed height, travel and lift continue to change. Replay retains the independent water and stone snapshots without a second deep copy.
+- Released wet sand shares vertices along intersected grid edges. The regression compares the ordered triangle positions and normals against the previous extraction. The renderer keeps the same field, resolution, normals and wetness.
+
+### Measurements
+
+Two runs per build and edit count on the Mac with Radeon Pro 560X in headless Chrome using Metal. The comparison used fresh pages, seed 2187, 200% LOD, 1920 × 1080 at 85% resolution (1632 × 918), muted sound and a fixed camera. Both builds used the same 120 Hz physics steps, wildlife cadence, queue limits and 60 FPS presentation ceiling. The CPU ran rigid, granular and finite water physics. The wildlife worker validated WebGPU schooling, hearing and spine computation. No local replay or worker invalidations occurred. The WebGL 2 film reported a maximum error of 1.2 × 10⁻⁶.
+
+Each run warmed up for 2.5 simulated seconds, ran undisturbed for four, then picked up and dropped 31 cm radius scoops 72 cm apart, 78 cm up and 48 cm inland. The stress run extends the original seven digs outward on alternating sides. Editing includes every pickup, hold and drop. Settling covers the next four seconds. The final observation lasts six simulated seconds for seven edits and twelve for fourteen. Intervals end on a rendered frame, so wave phases and active grain counts vary. The table gives ranges across runs against `968f72c`.
+
+| Edits | Phase | FPS before | FPS now | Physics before | Physics now | p95 ms before | p95 ms now |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 7 | Undisturbed | 14.9 | 15.0 | 0.74–0.83× | 0.84× | 87–100 | 89–96 |
+| 7 | Editing | 9.9–10.3 | 11.2–13.1 | 0.50–0.63× | 0.70–0.87× | 223–227 | 139–190 |
+| 7 | Settling | 9.0–10.3 | 9.4–11.8 | 0.64–0.85× | 0.65–0.85× | 166–170 | 170–224 |
+| 7 | After edits | 7.4–8.0 | 8.1–12.7 | 0.69–0.83× | 0.70–0.93× | 218–219 | 131–218 |
+| 14 | Undisturbed | 15.0 | 15.0 | 0.79–0.94× | 0.84–0.96× | 83–91 | 85–86 |
+| 14 | Editing | 7.2–9.7 | 9.9–10.4 | 0.60–0.79× | 0.68–0.79× | 223–269 | 200–215 |
+| 14 | Settling | 3.4–4.9 | 4.2–4.5 | 0.51–0.74× | 0.60–0.63× | 284–384 | 308–322 |
+| 14 | After edits | 4.2–4.8 | 6.0–6.9 | 0.62–0.72× | 0.81–0.86× | 278–366 | 229–260 |
+
+After fourteen edits the two-run average rose from 4.5 to 6.45 FPS and from 0.67× to 0.835×. The weakest complete post-edit windows were 0.56× and 0.66×. At the end of settling, 3,600–3,723 water columns and 76–84 active sand parcels still coincided with frame intervals over 300 ms. The seven-edit settling p95 got worse in one repeat. Neither workload held 1×. The trial covers one part of the shoreline and two runs per condition. Results do not establish long-session performance or RTX throughput.
+
+A separate deterministic comparison against `968f72c` exercised a changing wave train, moving barrier footprints, lateral impulses, repeated excavations, deposition and wind over 185 updates. All four terrain tiles matched after 45,783 node changes. All 135,521 water column comparisons matched exactly for depth, velocities, discharges, bed, wave datum, surface, foam, bias, blend, stain and carried water. Exchange, infiltration and volume in transit also agreed at every update.
+
+The first seven-edit control used the original reporting without short windows. A screenshot was captured after the seventh drop in the first revised seven-edit run. Profiling and experiments are excluded from the table. Dispatching wind steps early on an empty queue failed to help the loaded case. In the instrumented run the queue was busy at every post-edit admission, so the original scheduler remains in use.
+
 ## December 22 shoreline edits
 
 [Raw timings and settings](shoreline-edits-2026-12-22.json) · [Run seven edits](../../tests/studio-beach-edits.html?test=wetland&seed=2187) · [Large viewport](../../tests/studio-beach-edits.html?test=wetland&seed=2187&large)

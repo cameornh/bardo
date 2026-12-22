@@ -4,6 +4,9 @@ export {weatherGrains} from './grain-flow.js';
 // A roof is a walking surface, but does not dam the water below its soffit.
 export function solidBed(st,x,z,bed,footprint=0){
  const islands=st?.shoreBed?.islands;if(!islands?.length)return bed;
+ const bounds=st.shoreBed.bounds;
+ if(bounds&&(x<bounds.x0-footprint||x>bounds.x1+footprint||
+   z<bounds.z0-footprint||z>bounds.z1+footprint))return bed;
  const spans=[];
  for(const i of islands){
   const b=i.bounds,r=i.radius+footprint;

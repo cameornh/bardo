@@ -172,7 +172,7 @@ const _bipedAZ = new Float32Array(2);
 const _bipedDrifts = new Float32Array(2);
 
 function cachedHeightAt(cache, land, x, z) {
- const sandVer = bedRevision(land);
+ const sandVer = bedRevision(land,x,z);
  const dx = x - (cache._hx ?? 1e9);
  const dz = z - (cache._hz ?? 1e9);
  if (cache._hLand === land && cache._hSandVer === sandVer && dx === 0 && dz === 0) {

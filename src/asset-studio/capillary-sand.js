@@ -23,7 +23,7 @@ export class CapillarySand{
   for(const g of groups)if(g.capillary)for(const p of g.packets){
    const island=p.island;
    if(island&&!candidates.has(island)){
-    candidates.add(island);island.present=0;island.cached=true;
+    candidates.add(island);island.present=0;island.cached=true;island.neighbourWake=false;
    }
    if(island)island.present++;
    const changed=p.pores&&Math.abs(p.lastBond-p.pores.suction)>Math.max(1,.02*p.lastBond);
@@ -48,6 +48,9 @@ export class CapillarySand{
     for(const grain of island.packets)moving.push(grain);
    }
   }
+  // Restore contacts in advance of approaching grains. An island's box
+  // includes empty space (e.g. under an arch). Don't keep it awake when a
+  // moving particle misses every individual contact envelope.
   for(const p of moving)p.position.copy(p.body.translation());
   const resting=[];
   for(const island of candidates)if(island.cached){
@@ -55,7 +58,9 @@ export class CapillarySand{
    for(const p of moving){
     const d=1.6*(island.radius+p.radius),{x,y,z}=p.position;
     if(x>=b.x0-d&&x<=b.x1+d&&y>=b.y0-d&&y<=b.y1+d&&z>=b.z0-d&&z<=b.z1+d){
-     island.restore?.();island.cached=false;break;
+     if(island.packets.some(q=>q.position.distanceToSquared(p.position)<=(1.6*(q.radius+p.radius))**2)){
+      island.restore?.();island.cached=false;island.neighbourWake=true;break;
+     }
     }
    }
    if(island.cached)resting.push(island);
@@ -85,7 +90,11 @@ export class CapillarySand{
     p.root=p;p.contacts=0;p.group=g;
     p.adhesion=strength.adhesion;p.yield=strength.yield;
     p.held=!!(p.sphereHeld||g.grip);
-    p.position.copy(p.body.translation());p.motion=p.body.linvel();
+    // restingIslands already read every active body's position except
+    // sleepers that a neighbour just woke. Keep the packet list in its
+    // original order for contact construction.
+    if(p.island?.neighbourWake)p.position.copy(p.body.translation());
+    p.motion=p.body.linvel();
     p.speed2=p.motion.x**2+p.motion.y**2+p.motion.z**2;
     p.mass??=p.body.mass();p.serial??=++this.serial;
     largest=Math.max(largest,p.radius);grains.push(p);
@@ -144,7 +153,8 @@ export class CapillarySand{
       const adhesion=Math.min(a.adhesion,b.adhesion),span=a.radius+b.radius;
       const capture=constitutive?Math.min(a.pores.reach,b.pores.reach):.28*adhesion;
       if(adhesion<.001||a.position.distanceToSquared(b.position)>span**2*(1+capture)**2)continue;
-      const key=a.serial>b.serial?a.serial+','+b.serial:b.serial+','+a.serial;
+      const hi=Math.max(a.serial,b.serial),lo=Math.min(a.serial,b.serial);
+      const key=hi<67108864?hi*67108864+lo:hi+','+lo;
       if(this.links.has(key))continue;
       this.links.set(key,{a,b,rest:constitutive?Math.max(span,a.position.distanceTo(b.position)):span,offset:constitutive?null:b.position.clone().sub(a.position)});
       a.contacts++;b.contacts++;root(b).root=root(a);

@@ -11,8 +11,20 @@ function offset(p,phase){
  return t*t*(3-2*t)*(5.7*Math.sin(.139*d+phase)+2.45*Math.sin(.2357*d-1.7*phase));
 }
 
-export const driftOffsetX=z=>offset(z,.8);
-export const driftOffsetZ=bedX=>offset(bedX,2.7);
+// The shears depend only on one world coordinate, even as the wind bed
+// evolves. Cache exact coordinates across surveys, contact and wave rows.
+// A collision in this fixed-size table only triggers another sine pair.
+function shear(phase){
+ const keys=new Float64Array(8192).fill(NaN),values=new Float64Array(keys.length);
+ return p=>{
+  if(p>=0&&p<=DRIFT_METRES)return 0;
+  const h=Math.imul(Math.floor(p*8192),0x9e3779b1)>>>19;
+  if(keys[h]!==p){keys[h]=p;values[h]=offset(p,phase);}
+  return values[h];
+ };
+}
+export const driftOffsetX=shear(.8);
+export const driftOffsetZ=shear(2.7);
 
 export const coastalDriftGLSL=`
  float driftOffset(float p,float phase){

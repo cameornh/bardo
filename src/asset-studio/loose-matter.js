@@ -87,24 +87,33 @@ export class LooseMatter{
  // Only remove the physics representation. Keep the exact positions, bonds,
  // material states and surface identities for rendering and picking.
  pagePiles(sim,dt){
+  const islands=this.capillary.islands;
+  const canRest=i=>i.bounds&&i.support?.group.groundTool&&(i.cached||i.loaded===false);
+  if(!islands.some(canRest))return;
   const probes=[];
-  const probe=(body,r)=>{
+  const probe=(body,r,pos)=>{
    const v=body.linvel();
-   probes.push({pos:body.translation(),r:r+.12+dt*2*Math.hypot(v.x,v.y,v.z)});
+   probes.push({pos:pos??body.translation(),r:r+.12+dt*2*Math.hypot(v.x,v.y,v.z)});
   };
   for(const r of sim.bodies.values())probe(r.body,r.probeRadius+r.probeCenter.length());
   for(const c of sim.chunks.values())probe(c.body,c.radius??1);
   if(sim.freeRodProps)for(const b of sim.freeRodProps)probe(b,1);
-  for(const g of this.parts.values())for(const p of g.packets)if(!p.resting)probe(p.body,p.radius);
-  for(const island of this.capillary.islands){
+  // Capillary contacts have just read the live centres. Impulses can
+  // change their velocities, but the world has not integrated them yet.
+  for(const g of this.parts.values())for(const p of g.packets)if(!p.resting)
+   probe(p.body,p.radius,g.capillary?p.position:null);
+  for(const island of islands){
    const b=island.bounds;
    // A newly equilibrated wet pile can sleep before Rapier next
    // traverses its contacts. Waiting for a second quiet tick allows
    // unrelated heightfield changes to keep waking the entire pile.
-   if(!b||!island.support?.group.groundTool||(!island.cached&&island.loaded!==false))continue;
-   const near=probes.some(({pos:{x,y,z},r})=>{
-    const d=r+island.radius;
-    return x>=b.x0-d&&x<=b.x1+d&&z>=b.z0-d&&z<=b.z1+d&&y>=b.y0-d&&y<=b.y1+d;
+   if(!canRest(island))continue;
+   const near=probes.some(({pos,r})=>{
+    const {x,y,z}=pos,d=r+island.radius;
+    if(x<b.x0-d||x>b.x1+d||z<b.z0-d||z>b.z1+d||y<b.y0-d||y>b.y1+d)return false;
+    // Keep the full two-step travel margin, but only rebuild colliders
+    // when the swept probe can reach actual material inside this box.
+    return !sim.shore?.grainStrength||island.packets.some(p=>p.position.distanceToSquared(pos)<=(r+p.radius)**2);
    });
    if(near||sim.shore?.grainStrength&&island.packets.some(p=>windShear(sim.wind,p.group,p)>0)){
     island.restore?.();continue;

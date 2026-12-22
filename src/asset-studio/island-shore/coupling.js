@@ -47,11 +47,19 @@ export class ShoreCoupling{
    if(!column){
     // Bound retained surveys when moving a long way along the beach.
     if(terrain.size>=32768)terrain.clear();
-    column={base:land.height(x,z),wind:NaN,height:0};
+    column={base:land.height(x,z),wind:NaN,height:0,fine:NaN,relief:0};
     terrain.set(id,column);
    }
    if(column.wind!==st.base.version||column.wind===undefined){
-    column.height=column.base+st.base.driftHeight(x,z);
+    // The mobile transport layer usually updates several times between
+    // changes in the ripple field. The column's coordinates never move.
+    const wind=st.base,fine=wind.aeolian;
+    if(fine&&fine.version!==undefined&&wind.driftLayer){
+     if(column.fine!==fine.version){
+      column.relief=fine.sample(x,z);column.fine=fine.version;
+     }
+     column.height=column.base+(column.relief+wind.driftLayer(x,z));
+    }else column.height=column.base+wind.driftHeight(x,z);
     column.wind=st.base.version;
    }
    let bed=column.height+st.offset(x,z)+(sim.cuts?.offset(x,z)||0);

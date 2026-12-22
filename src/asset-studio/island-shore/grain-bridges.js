@@ -105,7 +105,7 @@ function carriesLoad(world,p){
 // packet also accumulates grip, erosion, sound, heat and sleep metadata.
 // None of those lookups belong in the per-contact iteration.
 function predict(p,ground,g,dt,world){
- const v=p.body.linvel(),m=p.mass,w=p.body.angvel?.();
+ const v=p.motion&&!p.resting?p.motion:p.body.linvel(),m=p.mass,w=p.body.angvel?.();
  const u=p.prediction??={vx:0,vy:0,vz:0,wx:0,wy:0,wz:0,rx:0,rz:0,normal:0,
   inv:0,invI:0,mass:0,radius:0};
  u.vx=v.x;u.vy=v.y+g*dt*(1-p.pores.immersion*waterDensity*volume(p)/m);u.vz=v.z;
@@ -190,6 +190,30 @@ function project(l){
  b.wx-=b.invI*ux;b.wy-=b.invI*uy;b.wz-=b.invI*uz;
 }
 
+// A saturated bond can still be in static equilibrium. The predictor
+// includes the bed normal, but only Rapier sees the other contacts and
+// ground friction. Let the full solver demonstrate equilibrium over a
+// second quiet interval before accepting sleep at a friction limit.
+// Accumulate displacement from one reference, so steady creep is visible.
+function settledUnderLoad(island,dt){
+ let stable=true;
+ for(const p of island.packets){
+  if(!p.resting||p.held||p.scoured){stable=false;break;}
+  const {x,y,z}=p.position,s=p.pores,q=p.loadReference;
+  const slop=Math.min(.001,p.radius*.02);
+  if(!q||p.bearing!==q.bearing||p.contacts!==q.contacts||
+     p.bearing&&Math.abs(p.bedDatum-q.bed)>slop||
+     (x-q.x)**2+(y-q.y)**2+(z-q.z)**2>slop*slop||
+     Math.abs(s.suction-q.suction)>Math.max(1,.02*q.suction)||
+     Math.abs(s.immersion-q.immersion)*p.radius>slop){
+   p.loadReference={x,y,z,bed:p.bedDatum,bearing:p.bearing,contacts:p.contacts,
+    suction:s.suction,immersion:s.immersion,seconds:0};
+   stable=false;
+  }else if((q.seconds+=dt)<.32)stable=false;
+ }
+ return stable;
+}
+
 export function supportLoads(capillary,ground,gravity,dt,world){
  if(!capillary.islands.some(i=>!i.cached))return;
  const links=[],constraints=[],feet=[];
@@ -224,7 +248,17 @@ export function supportLoads(capillary,ground,gravity,dt,world){
   const n=x*l.x+y*l.y+z*l.z,compression=Math.max(0,-n);
   a.loadArea+=compression;b.loadArea+=compression;
   const limit=l.mu*(l.cap+compression);
-  if(l.bending||n>=l.cap||x*x+y*y+z*z-n*n>limit*limit)a.island.loaded=true;
+  if(l.bending||n>=l.cap||x*x+y*y+z*z-n*n>limit*limit)a.island.atLimit=true;
+ }
+ for(const island of capillary.islands){
+  if(island.cached)continue;
+  const checking=!island.loaded&&island.atLimit&&world&&island.support;
+  if(checking&&!settledUnderLoad(island,dt))island.loaded=true;
+  else{
+   if(!checking&&island.atLimit)island.loaded=true;
+   for(const p of island.packets)p.loadReference=null;
+  }
+  island.atLimit=false;
  }
  // Wake a connected pile together so a change in one limit never causes
  // the result to depend on where that link appeared in the iteration.

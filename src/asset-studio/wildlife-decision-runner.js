@@ -157,8 +157,14 @@ export class DecisionRunner{
    input.dt=dt;input.heardThrough=this.receivedTicks;input.tick=this.receivedTicks+this.pending.length+1;
    // Seal mutable wave/terrain input at its physics tick, including queued ticks.
    if(this.disturbances)input.disturbances=this.disturbances;
-   const {barriers,impacts,...mutable}=input;
-   this.pending.push({input:{...structuredClone(mutable),barriers,impacts},sent:performance.now()});
+   // Finite water and rolling stones are already independent, freshly
+   // allocated snapshots. Keep those exact copies for a possible replay.
+   // The spectrum, individual ripples and editable tiles still need sealing.
+   const {barriers,impacts,water,...mutable}=input;
+   const {pools,stones,...waves}=water??{};
+   const sealed=structuredClone({...mutable,water:water&&waves});
+   if(water){sealed.water.pools=pools;sealed.water.stones=stones;}
+   this.pending.push({input:{...sealed,barriers,impacts},sent:performance.now()});
    this.disturbances=null;
   }catch(e){this.reason=e.message;this.dispose();local();this.stats.localTicks++;return;}
   try{this.dispatch();}catch(e){this.reason=e.message;this.dispose();}

@@ -147,7 +147,13 @@ export class SwashHistory{
    page.drift.fill(NaN);
    page.wind=sand?.version;page.sand=sand;
   }
-  const drift=page.drift;
+  const drift=page.drift,relief=sand?.aeolian;
+  const split=relief?.version!=null&&sand.driftLayer;
+  if(split&&(relief!==page.relief||relief.version!==page.fineVersion)){
+   page.relief=relief;page.fineVersion=relief.version;
+   page.ridges??=new Float64Array(M*M);
+   page.ridges.fill(NaN);drift.fill(NaN);
+  }
   const fine=page.fine;
   const finer=side=>this.film.pages[f[d+4+side]]?.fine;
   const left=finer(0),right=finer(1),bottom=finer(2),top=finer(3);
@@ -173,7 +179,12 @@ export class SwashHistory{
    }
    const x=(page.x*(M-1)+i)*pitch,z=(page.z*(M-1)+j)*pitch;
    if(Number.isNaN(base[b]))base[b]=this.land.height(x,z);
-   if(Number.isNaN(drift[b]))drift[b]=sand?.driftHeight(x,z)??0;
+   if(Number.isNaN(drift[b])){
+    if(split){
+     if(Number.isNaN(page.ridges[b]))page.ridges[b]=relief.sample(x,z);
+     drift[b]=page.ridges[b]+sand.driftLayer(x,z);
+    }else drift[b]=sand?.driftHeight(x,z)??0;
+   }
    const ground=base[b]+drift[b]+(st?.version?st.offset(x,z):0);
    const bed=solidBed(st,x,z,ground);
    f[a]=bed;f[a+1]=sea.height(x,z);

@@ -1,6 +1,7 @@
 import {finishIndex} from './spectral-optics.js';
 import {studioSpectralGLSL} from './spectral-studio-light.js';
 import {mantleIslands,addMantle} from './island-shore/sand-mantle.js';
+import {ParcelSurface} from './island-shore/parcel-surface.js';
 import {joinSandBed,packetKernel,SAND_ISO} from './damp-sand-union.js';
 import {reflectedSurfaceClip,waveHeight} from './wave-surface.js';
 import {waterSurfaceHeight} from './wetland.js';
@@ -173,7 +174,7 @@ export class MatterView{
    // One extraction buffer per resolution. Persist only triangles in use.
    this.grids??=new Map();
    if(!this.grids.has(resolution)){
-    const grid=new MarchingCubes(resolution,{flatShading:false},false,false,14000);
+    const grid=this.view.islandShore?new ParcelSurface(resolution):new MarchingCubes(resolution,{flatShading:false},false,false,14000);
     grid.isolation=SAND_ISO;this.grids.set(resolution,grid);
    }
    mesh=new THREE.Mesh(new THREE.BufferGeometry(),material);mesh.size=resolution;
@@ -385,7 +386,7 @@ export class MatterView{
    mesh.scale.copy(span).multiplyScalar(.5);mesh.position.copy(center);
    const origin=center.clone().addScaledVector(span,-.5),cell=span.clone().divideScalar(size);
    const grid=damp?this.grids.get(size):mesh;
-   grid.field.fill(0);grid.normal_cache.fill(0);
+   grid.field.fill(0);grid.normal_cache?.fill(0);
    for(const p of packets){
     if(g.mantle&&p.strandFace){addMantle(grid,p,origin,cell);continue;}
     const {x,y,z}=p.position,settled=g.kind===2&&y-r<(sim.sand?.height(x,z)||0)+r*.18;
@@ -411,10 +412,12 @@ export class MatterView{
    }else if(packets[0].group?.capillary&&sim.sandTerrain&&g.material.id===sim.groundMaterial.id){
     joinSandBed(grid,g,origin,cell,bed);
    }
-   grid.update();
+   if(grid instanceof ParcelSurface)grid.upload(mesh);
+   else grid.update();
    if(damp){
     mesh.samples=packets.map(p=>({serial:p.serial,face:p.strandFace,radius:p.radius,pos:p.position.clone(),
      wet:p.shoreWet??p.group.surfaceMoisture??p.group.wet,held:!!(p.held||p.sphereHeld||p.group.grip)}));
+    if(grid instanceof ParcelSurface)continue;
     const count=Math.min(grid.geometry.drawRange.count,grid.geometry.attributes.position.count);
     if((mesh.geometry.attributes.position?.count??-1)<count){
      mesh.geometry.dispose();mesh.geometry=new THREE.BufferGeometry();

@@ -110,9 +110,10 @@ export class SpectralBand {
 }
 
 export const MAX_PARCELS=96;
+function scoopWidth2(r,time){return (r.initialWidth2??.44**2)+.8*(time-r.t)**2;}
 export function scoopProfile(r,time){
  // A spreading depression of fixed integral. Its deficit decreases as the lifted water returns.
- const width2=(r.initialWidth2??.44**2)+.8*(time-r.t)**2;
+ const width2=scoopWidth2(r,time);
  return {width2,depth:3*r.volume/(Math.PI*width2)};
 }
 export class WindSea {
@@ -216,15 +217,24 @@ export class WindSea {
   return this.ringHeight(x,z,this.bulk(x,z));
  }
  ringHeight(x,z,y=0){
-  for(const p of this.ripples){
-   const dx=x-p.x,dz=z-p.z,age=this.time-p.t;
-   // Outside this box the unscooped ring's exp(-3*q*q) is exactly zero
-   // in double precision. Distant wildlife can skip the wave evaluation.
-   const reach=2*age+16;
-   if(!p.scoop&&age>=0&&p.attenuation>=0&&(Math.abs(dx)>reach||Math.abs(dz)>reach))continue;
+  for(let i=0;i<this.ripples.length;i++){
+   const p=this.ripples[i],dx=x-p.x,dz=z-p.z,age=this.time-p.t,r2=dx*dx+dz*dz;
+   if(p.scoop){
+    const width2=scoopWidth2(p,this.time);
+    if(r2>width2*(1+1e-14))continue;
+    const dist=Math.hypot(dx,dz),depth=3*p.volume/(Math.PI*width2);
+    y-=depth*Math.max(0,1-dist*dist/width2)**2;continue;
+   }
+   if(age>=0&&p.attenuation>=0){
+    // Four metres past the ring, exp(-3*q*q) is below 1.43e-21.
+    // If that cannot change even the last bit of y, skip the transcendental
+    // functions. Near a zero crossing use the full underflow radius.
+    const extent=Math.abs(y)>5e-5*Math.abs(p.a)?4:16,outer=2*age+extent,inner=2*age-extent;
+    if(r2>outer*outer||inner>0&&r2<inner*inner)continue;
+   }
    const dist=Math.hypot(dx,dz),q=dist-2*age;
-   if(p.scoop){const {width2,depth}=scoopProfile(p,this.time);y-=depth*Math.max(0,1-dist*dist/width2)**2;continue;}
-   y+=p.a*Math.cos(6*q)*Math.exp(-3*q*q-1.3*age-dist*p.attenuation);}
+   y+=p.a*Math.cos(6*q)*Math.exp(-3*q*q-1.3*age-dist*p.attenuation);
+  }
   return y;
  }
  ripple(x,z,a,scoop=false,reach=LOCAL_IMPULSE_REACH){

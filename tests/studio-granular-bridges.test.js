@@ -314,3 +314,26 @@ test('a wet pile sleeps through dry surface wind, keeps exchanging water and wak
  assert.ok(p.position.y>place.y+.02);
  dropBodies(sim);
 });
+
+// Two feet braced against fixed contacts. Pretend the rigid-body step sees
+// no displacement, then slide one foot a small amount on every step.
+test('a saturated contact can sleep only after the loaded pose stops creeping',()=>{
+ const a=parcel(),b=parcel(.18),island={packets:[a,b],support:a};
+ const link={a,b,rest:.16};
+ const structure={islands:[island],links:new Map([[1,link]])};
+ for(const p of island.packets){
+  p.body.isSleeping=()=>true;
+  p.body.applyImpulse=()=>{};
+  p.resting=true;p.island=island;p.pores.suction=1;
+ }
+ const step=()=>supportLoads(structure,()=>0,-9.81,1/120,{});
+ for(let i=0;i<80;i++){
+  b.position.x+=.00008;step();
+  assert.ok(island.loaded);
+ }
+ for(let i=0;i<45&&island.loaded;i++)step();
+ assert.equal(island.loaded,false);
+ b.pores.suction=0;
+ step();
+ assert.ok(island.loaded);
+});

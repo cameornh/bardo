@@ -51,7 +51,7 @@ export function habitatPlanting(garden){
 export function habitatInput(view,physics,wind){
  const {garden,sea,camera,firstPerson}=view,{land,weather,fauna,props}=garden;
  const st=physics.sandTerrain;
- const sand=st&&{version:st.version,tiles:st.tiles,bed:st.base.bed,driftVersion:st.base.version,depositedBed:st.base.depositedBed};
+ const sand=st&&{version:st.version,editBounds:st.editBounds,tiles:st.tiles,bed:st.base.bed,driftVersion:st.base.version,depositedBed:st.base.depositedBed};
  if(st?.shoreBed)sand.shoreBed=st.shoreBed;
  let water=null;
  if(sea){
@@ -107,7 +107,7 @@ export class WildlifeHabitat {
   land.setClimate(input.climate);land.surfaceWetness=input.weather?.surfaceWetness??0;
   const sand=input.sand,sandTerrain=sand&&(this.sand??=Object.create(SandTerrain.prototype));
   if(sand){
-   Object.assign(sandTerrain,{tiles:sand.tiles,version:sand.version});
+   Object.assign(sandTerrain,{tiles:sand.tiles,version:sand.version,editBounds:sand.editBounds});
    if(sand.shoreBed||sandTerrain.shoreBed)sandTerrain.shoreBed=sand.shoreBed;
    const base=sandTerrain.base??=Object.create(WindSand.prototype);
    Object.assign(base,{bed:sand.bed,version:sand.driftVersion,depositedBed:sand.depositedBed,landscape:land});

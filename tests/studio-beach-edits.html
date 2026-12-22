@@ -9,7 +9,7 @@
  html.large #asset-studio .studio-viewport{width:1920px;height:1080px}
  pre{white-space:pre-wrap;max-height:138px;overflow:auto}
 </style>
-<button id="start">Time seven sand edits</button><pre id="results"></pre>
+<button id="start">Time sand edits</button><pre id="results"></pre>
 <script type="module">
 import {Vector3} from 'three';
 import {startStudioApp} from '../src/asset-studio/main.js';
@@ -32,6 +32,8 @@ document.getElementById('start').onclick=async function(){
   return;
  }
  if(params.has('large'))document.documentElement.classList.add('large');
+ const count=Math.min(32,Math.max(1,Math.trunc(+params.get('edits'))||7));
+ const after=Math.min(60,Math.max(1,+params.get('after')||6));
  const draw=StudioView.prototype.draw,report=document.getElementById('results');
  const write=s=>{report.textContent+=s+'\n';report.scrollTop=report.scrollHeight;};
  let view,last=0,times=[];
@@ -62,16 +64,25 @@ document.getElementById('start').onclick=async function(){
   // time for the same sand to separate and settle. Include the pickup frame.
   async function measure(label,seconds,action){
    const t=performance.now(),s=sim.time;
+   const windows=[];
+   let mark=t,stamp=s,frames=0;
    times=[];
    action?.();
    do{
     await frame();
-    if(performance.now()-t>30000)throw Error('Timeout during '+label);
+    const now=performance.now();
+    if(now-t>Math.max(30000,seconds*6000))throw Error('Timeout during '+label);
+    // Report the distribution too. Short stalls can hide inside a long average.
+    if(label==='After edits'&&now-mark>=1000){
+     windows.push([+((sim.time-stamp)*1000/(now-mark)).toFixed(3),+((times.length-frames)*1000/(now-mark)).toFixed(1)]);
+     mark=now;stamp=sim.time;frames=times.length;
+    }
    }while(sim.time-s<seconds-1e-6||!times.length);
    const elapsed=(performance.now()-t)/1000;
    times.sort((a,b)=>a-b);
    const p95=times[Math.floor(.95*times.length)];
    write(label+' · '+(times.length/elapsed).toFixed(1)+' FPS · '+((sim.time-s)/elapsed).toFixed(2)+'× · p95 '+p95.toFixed(0)+' ms · max '+times.at(-1).toFixed(0)+' ms · '+p.cells.size+' cells · '+sim.matter.activeCount+' active / '+sim.matter.count+' parcels · '+Math.round((performance.memory?.usedJSHeapSize||0)/1048576)+' MiB');
+   if(windows.length)write('After edits [speed, FPS] per second '+JSON.stringify(windows));
    return {elapsed,frames:times.length,seconds:sim.time-s,times};
   }
   const start=performance.now();
@@ -82,9 +93,11 @@ document.getElementById('start').onclick=async function(){
   window.ready=true;
   await measure('Undisturbed',4);
   const home=sand.clone(),edits=[];
-  for(let k=0;k<7;k++){
+  for(let k=0;k<count;k++){
+   // Keep the original first seven. Work outward to alternate sides from there.
+   const offset=k<7?k-3:(k%2?1:-1)*Math.ceil(k/2);
    edits.push(await measure('Holding '+(k+1),.45,()=>{
-    sand.copy(home).add(new Vector3((k-3)*.72*iz,0,-(k-3)*.72*ix));
+    sand.copy(home).add(new Vector3(offset*.72*iz,0,-offset*.72*ix));
     sand.y=sim.matter.groundHeight(sim,sand.x,sand.z);
     physicalGrip(sim,sand,.31,{});
     grabBulkMaterials(sim,sea,sand,.31);
@@ -102,7 +115,7 @@ document.getElementById('start').onclick=async function(){
   const sum=k=>edits.reduce((a,b)=>a+b[k],0),all=edits.flatMap(e=>e.times).sort((a,b)=>a-b);
   write('Editing · '+(sum('frames')/sum('elapsed')).toFixed(1)+' FPS · '+(sum('seconds')/sum('elapsed')).toFixed(2)+'× · p95 '+all[Math.floor(.95*all.length)].toFixed(0)+' ms');
   await measure('Settling',4);
-  await measure('After edits',6);
+  await measure('After edits',after);
   const runner=sim.islandClock.decisions;
   write('Decision worker '+(runner?.reason??'')+' '+JSON.stringify(runner?.stats));
   if(runner?.reason)throw Error('Decision worker failed during shoreline interactions');

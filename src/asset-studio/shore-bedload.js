@@ -131,29 +131,47 @@ export function bedloadPose(load,sea,land,sand,manual,stock){
  pose.lift=body?.lift??0;
  pose.skipper=body?.skipper;
  if(!q&&!travel)return pose.identity();
- const rollFraction=grain.roll??Math.min(1,2.1*(thickness/length)**1.3);
- const angle=body?.angle??travel*rollFraction/(.5*Math.sqrt(length*thickness));
- const c=Math.cos(angle),s=Math.sin(angle),pivot=parts[0].source;
- let restBottom=Infinity,rotatedBottom=Infinity;
- for(const {source:e,rotated:v} of parts){
-  const rise=g.deposit?(scale-1)*(e.elevation-pivot.elevation):0;
-  rotate(v,0,e.cx-pivot.cx,e.cy-pivot.cy+rise,e.cz-pivot.cz,ux,uz,c,s,q);
-  rotate(v,3,e.ax,e.ay,e.az,ux,uz,c,s,q);
-  rotate(v,6,e.bx,e.by,e.bz,ux,uz,c,s,q);
-  // Deposition and depletion change the thickness along the material
-  // normal, including when the piece is tilted in a hand.
-  rotate(v,9,e.nx*scale,e.ny*scale,e.nz*scale,ux,uz,c,s,q);
-  // A short-lived compression spreads laterally at fixed volume.
-  if(body?.gel&&body.squeeze>.001){
-   const h=1-body.squeeze,r=1/Math.sqrt(h);
-   for(let i=3;i<12;i+=3){v[i]*=r;v[i+1]*=h;v[i+2]*=r;}
-  }
-  const {slopeX,slopeZ}=grain;
+ const angle=body?.angle??travel*(grain.roll??Math.min(1,2.1*(thickness/length)**1.3))/(.5*Math.sqrt(length*thickness));
+ // bindBedload owns the source lobes for the lifetime of this shape.
+ // Position, bed and lift can change independently of orientation. Keep
+ // covariance axes in the pivot frame until that frame actually rotates.
+ const {slopeX,slopeZ}=grain;
+ const cache=load.projection;
+ const rigid=!body?.mat&&!body?.gel&&!g.deposit;
+ const reuse=rigid&&cache&&cache.slopeX===slopeX&&cache.slopeZ===slopeZ&&
+  (q?cache.quat&&q.x===cache.x&&q.y===cache.y&&q.z===cache.z&&q.w===cache.w:
+   !cache.quat&&angle===cache.angle&&cache.ux===ux&&cache.uz===uz);
+ let restBottom,rotatedBottom;
+ if(reuse){
+  restBottom=cache.rest;rotatedBottom=cache.bottom;
+ }else{
+  const c=q?1:Math.cos(angle),s=q?0:Math.sin(angle),pivot=parts[0].source;
   const height=(x,y,z)=>y-slopeX*x-slopeZ*z;
-  restBottom=Math.min(restBottom,height(e.cx-pivot.cx,e.cy-pivot.cy,e.cz-pivot.cz)
-    -Math.hypot(height(e.ax,e.ay,e.az),height(e.bx,e.by,e.bz),height(e.nx,e.ny,e.nz)));
-  rotatedBottom=Math.min(rotatedBottom,height(v[0],v[1],v[2])
-    -Math.hypot(height(v[3],v[4],v[5]),height(v[6],v[7],v[8]),height(v[9],v[10],v[11])));
+  restBottom=rotatedBottom=Infinity;
+  for(const {source:e,rotated:v} of parts){
+   const rise=g.deposit?(scale-1)*(e.elevation-pivot.elevation):0;
+   rotate(v,0,e.cx-pivot.cx,e.cy-pivot.cy+rise,e.cz-pivot.cz,ux,uz,c,s,q);
+   rotate(v,3,e.ax,e.ay,e.az,ux,uz,c,s,q);
+   rotate(v,6,e.bx,e.by,e.bz,ux,uz,c,s,q);
+   // Deposition and depletion change the thickness along the material
+   // normal, including when the piece is tilted in a hand.
+   rotate(v,9,e.nx*scale,e.ny*scale,e.nz*scale,ux,uz,c,s,q);
+   // A short-lived compression spreads laterally at fixed volume.
+   if(body?.gel&&body.squeeze>.001){
+    const h=1-body.squeeze,r=1/Math.sqrt(h);
+    for(let i=3;i<12;i+=3){v[i]*=r;v[i+1]*=h;v[i+2]*=r;}
+   }
+   restBottom=Math.min(restBottom,height(e.cx-pivot.cx,e.cy-pivot.cy,e.cz-pivot.cz)
+     -Math.hypot(height(e.ax,e.ay,e.az),height(e.bx,e.by,e.bz),height(e.nx,e.ny,e.nz)));
+   rotatedBottom=Math.min(rotatedBottom,height(v[0],v[1],v[2])
+     -Math.hypot(height(v[3],v[4],v[5]),height(v[6],v[7],v[8]),height(v[9],v[10],v[11])));
+  }
+  if(rigid){
+   const t=load.projection??={};
+   t.quat=!!q;t.x=q?.x;t.y=q?.y;t.z=q?.z;t.w=q?.w;
+   t.angle=angle;t.ux=ux;t.uz=uz;t.slopeX=slopeX;t.slopeZ=slopeZ;
+   t.rest=restBottom;t.bottom=rotatedBottom;
+  }else load.projection=null;
  }
  pose.travel=travel;pose.angle=angle;
  pose.dx=body?.dx??ux*travel;pose.dz=body?.dz??uz*travel;

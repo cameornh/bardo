@@ -14,6 +14,13 @@ export class SandTerrain{
   this.version=0;this.clock=0;this.maxOffset=0;
  }
  tile(x,z){return this.tiles.get(bedKey(x,z));}
+ // A modified node contributes only to adjacent triangles. One compact
+ // bound rejects the rest of the coast without querying three tile maps.
+ // Imported tiles with no bounds still take the ordinary sampling path.
+ outsideEdits(x,z){
+  const b=this.editBounds;
+  return !!b&&(x<b.x0||x>b.x1||z<b.z0||z>b.z1);
+ }
  node(i,j){
   const x=Math.floor(i/N),z=Math.floor(j/N);
   return this.tile(x,z)?.heights[(j-z*N)*N+i-x*N]||0;
@@ -21,6 +28,12 @@ export class SandTerrain{
  change(i,j,delta){
   if(!delta)return;
   const x=Math.floor(i/N),z=Math.floor(j/N),key=bedKey(x,z);
+  if(!this.tiles.size)this.editBounds={x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity};
+  const b=this.editBounds;
+  if(b){
+   b.x0=Math.min(b.x0,(i-1)*CELL);b.x1=Math.max(b.x1,(i+1)*CELL);
+   b.z0=Math.min(b.z0,(j-1)*CELL);b.z1=Math.max(b.z1,(j+1)*CELL);
+  }
   let tile=this.tiles.get(key);
   if(!tile){tile={tx:x,tz:z,heights:new Float64Array(N*N),version:0};this.tiles.set(key,tile);}
   const h=tile.heights[(j-z*N)*N+i-x*N]+=delta;this.maxOffset=Math.max(this.maxOffset,Math.abs(h));tile.version=++this.version;
@@ -43,8 +56,16 @@ export class SandTerrain{
   }
  }
  offset(x,z){
-  if(!this.tiles.size)return 0;
+  if(!this.tiles.size||this.outsideEdits(x,z))return 0;
   const u=x/CELL,v=z/CELL,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
+  const tx=Math.floor(i/N),tz=Math.floor(j/N),dx=i-tx*N,dz=j-tz*N;
+  if(dx<N-1&&dz<N-1){
+   const h=this.tile(tx,tz)?.heights;
+   if(!h)return 0;
+   const k=dz*N+dx;
+   return h[k+1]*Math.min(a,1-b)+h[k+N]*Math.min(b,1-a)
+    +(a+b<=1?h[k]*(1-a-b):h[k+N+1]*(a+b-1));
+  }
   return this.node(i+1,j)*Math.min(a,1-b)+this.node(i,j+1)*Math.min(b,1-a)
    +(a+b<=1?this.node(i,j)*(1-a-b):this.node(i+1,j+1)*(a+b-1));
  }
@@ -95,14 +116,30 @@ export class SandTerrain{
   const take=Math.min(160,this.active.size);
   const sound=reportSound?(this.surfaceWork??=new SurfaceWork()):null;
   if(!sound)this.surfaceWork=null;
+  if(!take&&!sound)return;
+  // Each pass reads up to nine overlapping stencils. The wind bed stays
+  // fixed for this pass but the offsets change after every transfer.
+  const samples=new Map();
+  const surface=(i,j)=>{
+   const k=bedKey(i,j);
+   let h=samples.get(k);
+   if(h===undefined){
+    h=this.base.height(i*CELL,j*CELL);
+    samples.set(k,h);
+   }
+   return h+this.node(i,j);
+  };
+  // Reusing the iterator also visits reactivated nodes at the tail,
+  // without repeatedly walking over the deleted entries at the front.
+  const work=this.active.entries();
   for(let k=0;k<take;k++){
-   const [key,[i,j]]=this.active.entries().next().value;this.active.delete(key);
+   const [key,[i,j]]=work.next().value;this.active.delete(key);
    if(this.holding(key))continue;
-   let h=this.height(i*CELL,j*CELL);
+   let h=surface(i,j);
    for(const [di,dj] of directions){
     const x=i+di,z=j+dj;
     if(this.holding(bedKey(x,z)))continue;
-    const diff=h-this.height(x*CELL,z*CELL);
+    const diff=h-surface(x,z);
     const over=Math.abs(diff)-this.limit*(di&&dj?Math.SQRT2:1);
     if(over<.0005)continue;
     const transfer=.27*Math.sign(diff)*over;

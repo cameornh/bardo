@@ -82,7 +82,7 @@ const reserveRow=new Float64Array(reserveInputs),localReserves=new Float64Array(
 
 function cachedLandHeight(a, land) {
  if (!land) return a.bedY ?? 0;
- const sandVer = bedRevision(land);
+ const sandVer = bedRevision(land,a.x,a.z);
  if (land._sandTerrainRef || typeof land.shoreDistance === 'function') {
   const dx = a.x - (a._chx ?? 1e9);
   const dz = a.z - (a._chz ?? 1e9);
@@ -101,7 +101,7 @@ function cachedLandHeight(a, land) {
 
 function cachedGroundSupport(a, land, radius = 0.05, margin = 0.012) {
  if (!land) return a.bedY ?? 0;
- const sandVer = bedRevision(land);
+ const sandVer = bedRevision(land,a.x,a.z,Math.max(.02,radius));
  const dx = a.x - (a._gx ?? 1e9);
  const dz = a.z - (a._gz ?? 1e9);
 
@@ -654,7 +654,7 @@ function sampleLocalWindCached(a, land, bed, ctx) {
  let exp = 1.0;
  const isAquatic = AQUATIC_SPECIES.has(a.speciesId);
  if (!isAquatic && windSpd > 0.01 && land?.windExposure) {
-  const sandVer = land._sandTerrainRef?.version ?? 0;
+  const sandVer = land.windEditRevision?.(a.x,a.z,.65) ?? land._sandTerrainRef?.version ?? 0;
   const wdx = land.windDirX ?? 0, wdz = land.windDirZ ?? 0;
   const dx = a.x - (a._wx ?? 1e9), dz = a.z - (a._wz ?? 1e9);
   if (
@@ -689,8 +689,8 @@ function sampleLocalWindCached(a, land, bed, ctx) {
 function leewardShelterGradient(land, x, z, step = 4.0, cacheAgent = null) {
  const out = _leeOut;
  if (!land?.windExposure) { out.gx = 0; out.gz = 0; out.exp = 1; return out; }
+ const sandVer=land.windEditRevision?.(x,z,step+.85) ?? land._sandTerrainRef?.version ?? 0;
  if (cacheAgent) {
-  const sandVer = land._sandTerrainRef?.version ?? 0;
   const wdx = land.windDirX ?? 0, wdz = land.windDirZ ?? 0;
   const dx = x - (cacheAgent._lx ?? 1e9), dz = z - (cacheAgent._lz ?? 1e9);
   if (
@@ -715,7 +715,7 @@ function leewardShelterGradient(land, x, z, step = 4.0, cacheAgent = null) {
  out.exp = eC;
  if (cacheAgent) {
   cacheAgent._lLand = land;
-  cacheAgent._lSandVer = land._sandTerrainRef?.version ?? 0;
+  cacheAgent._lSandVer = sandVer;
   cacheAgent._lDirX = land.windDirX ?? 0;
   cacheAgent._lDirZ = land.windDirZ ?? 0;
   cacheAgent._lx = x;

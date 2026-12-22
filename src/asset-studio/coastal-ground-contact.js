@@ -54,7 +54,7 @@ function cellAt(axis,x){
 export class CoastalGroundContact{
  constructor(){
   this.x=new Float64Array(coastalGroundAxis.length);this.z=this.x.slice();
-  this.nodes=new Map();this.substrate=new Map();
+  this.nodes=new Map();this.editNodes=new Map();this.substrate=new Map();
   this.cacheVertex=(i,j,s)=>{
    let nodes=this.levels.get(s);
    if(!nodes)this.levels.set(s,nodes=new Map());
@@ -80,11 +80,15 @@ export class CoastalGroundContact{
     this.barrier===land.barrierRevision&&this.aeolian===wind?.aeolian&&this.windVersion===wind?.version&&this.editVersion===edits?.version)return false;
   if(land!==this.land||this.barrier!==land.barrierRevision||this.aeolian!==wind?.aeolian||
     (moved&&!wind?.aeolian)||this.substrate.size>32768)this.substrate.clear();
+  // In the nested mesh the cut patch has its own samples. The underlying
+  // terrain vertices use the uncut bed, even where the patch overlaps.
+  const changed=moved||this.land!==land||this.barrier!==land.barrierRevision||
+   this.wind!==wind||this.windVersion!==wind?.version||this.aeolian!==wind?.aeolian;
   this.barrier=land.barrierRevision;this.aeolian=wind?.aeolian;
-  if(this.aeolian){for(const entries of this.levels.values())entries.clear();}
+  if(this.aeolian){if(changed)for(const entries of this.levels.values())entries.clear();}
   else if(moved){moveAxis(this.x,eye.x);moveAxis(this.z,eye.z);}
   this.land=land;this.wind=wind;this.edits=edits;this.ex=eye.x;this.ez=eye.z;
-  this.windVersion=wind?.version;this.editVersion=edits?.version;this.nodes.clear();this.cell=null;
+  this.windVersion=wind?.version;this.editVersion=edits?.version;this.nodes.clear();this.editNodes.clear();this.cell=null;
   return true;
  }
  sampleVertex(x,z,edit,bed){
@@ -113,16 +117,17 @@ export class CoastalGroundContact{
   return h;
  }
  editNode(i,j){
-  const key='edit:'+i+','+j;
-  if(this.nodes.has(key))return this.nodes.get(key);
+  const key=i+1048576*j;
+  const known=this.editNodes.get(key);
+  if(known!==undefined)return known;
   const n=PATCH_SUBDIVISIONS,u=i/n,v=j/n,a=Math.floor(u),b=Math.floor(v);
   const x=u*CELL,z=v*CELL;
   const h=this.sampleVertex(x,z,sampleSandPchip(this.edits,a,b,u-a,v-b),this.land.height(x,z));
-  this.nodes.set(key,h);return h;
+  this.editNodes.set(key,h);return h;
  }
  height(x,z){
   const edits=this.edits;
-  if(edits?.version&&edits.node){
+  if(edits?.version&&edits.node&&!edits.outsideEdits?.(x,z)){
    const sx=x/CELL,sz=z/CELL,a=Math.floor(sx),b=Math.floor(sz);
    if(Math.max(Math.abs(edits.node(a,b)),Math.abs(edits.node(a+1,b)),Math.abs(edits.node(a,b+1)),Math.abs(edits.node(a+1,b+1)))>.0003){
     const px=sx*PATCH_SUBDIVISIONS,pz=sz*PATCH_SUBDIVISIONS,i=Math.floor(px),j=Math.floor(pz),u=px-i,v=pz-j;

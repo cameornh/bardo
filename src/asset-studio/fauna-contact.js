@@ -1,6 +1,16 @@
 // Both sculpting and wind transport can move a stationary animal's foothold.
-export function bedRevision(land){
+function outside(b,x,z,r){
+ return b&&(x<b.x0-r||x>b.x1+r||z<b.z0-r||z>b.z1+r);
+}
+
+// A stationary foot still needs every change to the wind bed and the
+// geological profile. Local cuts and piles affect only overlapping probes.
+// Keep the two sets of stamps disjoint when a pile moves onto or off a foot.
+export function bedRevision(land,x,z,r=0){
  const sand=land?._sandTerrainRef;
+ if(x!==undefined&&sand&&(!sand.version||outside(sand.editBounds,x,z,r))&&
+    (!sand.shoreBed?.islands?.length||outside(sand.shoreBed.bounds,x,z,r)))
+  return -1-(sand.base?.version??0)-(land.barrierRevision??0);
  return (sand?.version??0)+(sand?.shoreBed?.version??0)+(sand?.base?.version??0)+(land?.barrierRevision??0);
 }
 

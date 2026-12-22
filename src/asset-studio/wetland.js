@@ -344,6 +344,7 @@ export function plantedCrowns(land,tx,tz,assets,placed){
  return crowns;
 }
 
+const windFetch=[0,6,16,34,58];
 export class Wetland {
  constructor(seed, climate = DEFAULT_COASTAL_CLIMATE, sandMaterial = null, coastVersion = 0, runup = 0) {
   this.coastVersion = coastVersion;
@@ -476,12 +477,30 @@ export class Wetland {
   return Math.hypot(dx, dz) / 0.4;
  }
 
+ // Cover every sample feeding a wind estimate, including the caller's
+ // gradient stencil and the radius over which it reuses the estimate.
+ windEditRevision(x,z,pad){
+  const sand=this._sandTerrainRef;
+  if(!sand)return 0;
+  const version=sand.version+(sand.shoreBed?.version??0);
+  if(!version)return 0;
+  const cut=sand.editBounds,mound=sand.shoreBed;
+  if(sand.version&&!cut||mound?.islands?.length&&!mound.bounds)return version;
+  for(const d of windFetch){
+   const u=x-this.windDirX*d,v=z-this.windDirZ*d;
+   if(cut&&u>=cut.x0-pad&&u<=cut.x1+pad&&v>=cut.z0-pad&&v<=cut.z1+pad)return version;
+   const b=mound?.bounds;
+   if(b&&u>=b.x0-pad&&u<=b.x1+pad&&v>=b.z0-pad&&v<=b.z1+pad)return version;
+  }
+  return 0;
+ }
+
  windExposure(x, z, h = this.height(x, z)) {
   const wx = this.windDirX, wz = this.windDirZ;
-  const h6 = this.height(x - wx * 6, z - wz * 6);
-  const h16 = this.height(x - wx * 16, z - wz * 16);
-  const h34 = this.height(x - wx * 34, z - wz * 34);
-  const h58 = this.height(x - wx * 58, z - wz * 58);
+  const h6 = this.height(x - wx * windFetch[1], z - wz * windFetch[1]);
+  const h16 = this.height(x - wx * windFetch[2], z - wz * windFetch[2]);
+  const h34 = this.height(x - wx * windFetch[3], z - wz * windFetch[3]);
+  const h58 = this.height(x - wx * windFetch[4], z - wz * windFetch[4]);
   const relief = (h - h6) * 0.14 + (h - h16) * 0.09 + (h - h34) * 0.055 + (h - h58) * 0.035;
   const shelter = Math.max(0, h6 - h, h16 - h * 0.95 - 0.2, h34 - h - 0.55, h58 - h - 1.05);
   return clamp(1 + relief - clamp(shelter * 0.34, 0, 0.68), 0.28, 1.58);

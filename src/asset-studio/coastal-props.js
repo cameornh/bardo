@@ -3225,7 +3225,7 @@ export class CoastalPropsView {
      // The terrain triangles omit three-dimensional piles. Keep the actual
      // support while flying or resting above the terrain on packed sand.
      // A skipper and its load share the display bed, even during the lift.
-     const supported=wash?.rotation&&!wash.skipper&&(wash.lift>0||sand?.shoreBed?.islands?.length&&reference>sand.height(wx,wz)+.01);
+     const supported=!offBed&&wash?.rotation&&!wash.skipper&&(wash.lift>0||sand?.shoreBed?.islands?.length&&reference>sand.height(wx,wz)+.01);
      root.shift=offBed||supported?0:this.contact.height(wx,wz)-reference;
      if(this.view.islandShore){
       const resting=!offBed&&!supported&&!wash?.skipper&&!root.fixed&&!root.grain?.gel;

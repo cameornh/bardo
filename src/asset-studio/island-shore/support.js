@@ -17,7 +17,15 @@ export function updateMounds(sim){
     Math.abs((p.shoreWet??p.group.surfaceMoisture??p.group.wet)-a.group.wet)<(p.shoreWet==null?.002:.025);
   });
  }))return;
- st.shoreBed={version:(known?.version??0)+1,id,islands:settled.map(i=>({
+ // Conservative envelope of all kernels, including their wet aprons.
+ // Most water samples and footfalls are well outside the edited shore.
+ const bounds={x0:Infinity,z0:Infinity,x1:-Infinity,z1:-Infinity};
+ for(const {bounds:b,radius} of settled){
+  const d=3.23*radius;
+  bounds.x0=Math.min(bounds.x0,b.x0-d);bounds.x1=Math.max(bounds.x1,b.x1+d);
+  bounds.z0=Math.min(bounds.z0,b.z0-d);bounds.z1=Math.max(bounds.z1,b.z1+d);
+ }
+ st.shoreBed={version:(known?.version??0)+1,id,bounds,islands:settled.map(i=>({
   cached:true,bounds:{...i.bounds},radius:i.radius,material:{id},
   packets:i.packets.map(p=>({radius:p.radius,position:{x:p.position.x,y:p.position.y,z:p.position.z},
    adhesion:p.adhesion,group:{wet:p.shoreWet??p.group.surfaceMoisture??p.group.wet}}))
@@ -27,6 +35,8 @@ export function updateMounds(sim){
 export function moundHeight(st,x,z,floor){
  const field=st?.shoreBed;
  if(!field?.islands.length)return floor;
+ const b=field.bounds;
+ if(b&&(x<b.x0||x>b.x1||z<b.z0||z>b.z1))return floor;
  const hit=sandSupport(field.islands,x,z,floor,(u,v)=>st.height(u,v),Infinity,field.id);
  return hit?Math.max(floor,hit.height):floor;
 }
