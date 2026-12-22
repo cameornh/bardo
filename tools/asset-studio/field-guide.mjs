@@ -10,7 +10,7 @@ import {microSurvey as microLife} from '../../src/asset-studio/coastal-microhabi
 
 const dir=new URL('../../tests/results/shell-island-field-guide/',import.meta.url);
 const ids=inventory.filter(r=>r.id).map(r=>r.id).sort();
-const closeups=[...microLife.map(s=>s.id),'phytoplankton','protozoa'];
+const closeups=[...microLife.filter(s=>!s.walker).map(s=>s.id),'phytoplankton','protozoa'];
 async function capture(base,port,micro,requested){
  const target=new URL('tools/asset-studio/field-capture.html',base);
  if(micro)target.searchParams.set('micro','1');

@@ -10,25 +10,26 @@ export function shellGrowth(form,seed){
  const tilt=.17*vary(),wide=.93+.15*random(),rise=.98+.12*vary();
  const wash=random(),phase=tau*random();
  if(form===0||form===2){
-  // Expand around a displaced umbilicus, then extend the lip into either
-  // a hanging crook or a short upturned spout.
-  const coil=[],hang=form===0,turn=hang?1.22:1.05;
-  const spread=.27+.034*vary(),end=hang?-.67:-1.24;
-  for(let i=0;i<=14;i++){
-   const t=i/14,q=end+(1-t)*tau*turn;
-   const radius=.018+spread*t**1.45;
-   const r=.033+.158*t**.84;
-   coil.push([-.11+radius*cos(q),.093+radius*sin(q),.147*(1-t)+tilt*radius,r,r*1.13]);
+  // A single broad mantle with a folded canopy or a flared prow. The
+  // growth front never circles back around an axis. Its shoulder sprouts
+  // short flutes at intervals set by the expansion of the mantle.
+  const hood=form===0;
+  const arc=hood?
+   [[-.39,.018,0,.055,.063],[-.232,.043,.023,.205,.22],[-.103,-.024,0,.218,.247],
+    [.015,.149,-.016,.167,.19],[.193,.249,.013,.121,.146],[.34,.199,0,.075,.112],
+    [.403,.082,-.035,.061,.079],[.481,.057,-.043,.079,.096]]:
+   [[-.426,.267,.014,.058,.077],[-.275,.176,.026,.145,.177],[-.194,.021,.012,.198,.21],
+    [-.055,-.038,0,.221,.246],[.14,.004,-.024,.176,.185],[.26,.018,.014,.094,.123],
+    [.375,.096,.038,.065,.071],[.461,.116+.059*vary(),.045,.045,.073]];
+  paths.push(arc);
+  const count=hood?5:7;
+  for(let i=0;i<count;i++){
+   const q=(i/(count-1)-.5)*3.55+.09*vary(),c=cos(q),s=sin(q);
+   const d=.265+.088*random(),x=(hood?-.206:-.074)+.05*vary();
+   const y=hood?.05:.023;
+   paths.push([[x,y+.115*c,.116*s,.079,.079],[x-.021,y+.197*c,.196*s,.062,.066],
+    [x-.083,y+d*c,d*s,.025,.032],[x-.101,y+(d+.012)*c,(d+.012)*s,.016,.022]]);
   }
-  if(hang){
-   // Leave an arch of daylight beneath the snout.
-   coil.splice(-3);
-   coil.push([.158,.308,0,.114,.125],[.282,.28,-.012,.085,.093],
-    [.339,.118,-.026,.064,.071],[.36,-.117,-.04,.054,.063],[.47+.044*vary(),-.17,-.036,.079,.094]);
-  }else{
-   coil.push([.233,-.127,.01,.129,.143],[.365,-.062,.015,.084,.10],[.463,.054+.056*vary(),.02,.051,.072]);
-  }
-  paths.push(coil);
  }else{
   paths.push([[-.345,-.093,0,.03,.034],[-.246,-.085,-.016,.132,.153],
    [-.039,-.044,0,.209,.236],[.194,-.071,.034,.157,.158],[.329,-.099,0,.046,.059]]);
@@ -49,7 +50,7 @@ export function shellGrowth(form,seed){
   station[0]=station[0]*wide+tilt*station[1];
   station[1]*=rise;
  }
- return {paths,wash,phase};
+ return {paths,wash,phase,style:form+(wash<.5?4:0)};
 }
 
 function spline(path,t){
@@ -84,17 +85,36 @@ export function shellFit(form,seed){
 }
 
 export function shellSurface(form,seed,lod){
- const {tubes,phase,wash}=shellFit(form,seed);
- return skin('shell:'+form+':'+seed,[.115,.079,.05][lod],(_,span)=>{
+ const {tubes,phase,wash,style}=shellFit(form,seed);
+ const step=[.115,.079,.052][lod];
+ const rows=skin('shell:'+form+':'+seed,step,(_,span)=>{
   for(const path of tubes)for(let i=1;i<path.length;i++){
    const a=path[i-1],b=path[i];
-   span(a,b,a[3],b[3],Math.min(.039,.51*Math.min(a[3],b[3])));
+   span(a,b,a[3],b[3],Math.min(.043,.55*Math.min(a[3],b[3])));
   }
  },(x,y,z)=>{
-  const arc=form%2===0?hypot(x+.11,y-.093)+.047*z:y+.46*x*x+.125*z;
-  const band=cos(34*arc+phase+.32*sin(9*x+2*z));
-  const clay=.5+.5*sin(8*x-4*z+phase+2*y);
-  const c=.794+.064*wash+.041*band-.089*Math.max(0,-band)**6;
-  return [.838*c,(.754-.081*clay)*c,(.646-.111*clay+.04*wash)*c];
+  // Older pigment comes through where wear has stripped the chalky coat.
+  const v=y+.36*z,angle=7*x+3*v+phase;
+  const clay=(.5+.5*cos(angle+sin(12*v-3*x)))*(.65+.35*sin(4*z+phase));
+  const blush=.5+.5*cos(phase+v*19-5*x);
+  const mineral=.32+.64*wash+.28*cos(2.4*form);
+  const c=.775+.065*wash-.38*clay*mineral;
+  return [c,(.93-.27*clay*mineral-.059*blush)*c,(.825-.39*clay*mineral+.056*blush-.088*mineral)*c];
  });
+ for(const row of rows){
+  if(row.etch)break;
+  row.etch=growthFrame(row,phase,step,style);
+ }
+ return rows;
+}
+
+// Encode two coordinates and their tangent frame in the two spare floats
+// shared by live and loose surface patches. Each integer fits exactly in
+// float32. The frame is in shell space, so handling cannot move the grain.
+export function growthFrame({p:[x,y,z],normal:[u,v,w]},phase,step,style,trim=1){
+ const quant=t=>Math.max(0,Math.min(4095,Math.round(2048+2048*t)));
+ const center=quant(x+.16*z+.064*sin(phase))+4096*quant(y+.36*z+.057*cos(phase));
+ const az=Math.round(256*Math.atan2(u,w)/tau)&255;
+ const el=Math.round(255*Math.acos(Math.max(-1,Math.min(v,1)))/PI);
+ return [-center,az+256*el+65536*(Math.round(250*step*trim)+32*style)];
 }

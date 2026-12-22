@@ -1,4 +1,4 @@
-import {shellFit,shellSurface} from './shell.js';
+import {shellFit,shellSurface,growthFrame} from './shell.js';
 import {sketchById} from './residents.js';
 import {looseGrain} from '../shore-bedload.js';
 
@@ -31,7 +31,7 @@ export function oldShell(land,x0,z0,width,random){
 // on its flank, with a pale lip and a recessed cavity in the exposed sole.
 export function appendShell(tile,land,shell,append){
  const {form,seed,x,z,len,yaw,serial}=shell;
- const {pivot:[px,py,pz,r],phase}=shellFit(form,seed);
+ const {pivot:[px,py,pz,r],phase,style}=shellFit(form,seed);
  const baseH=land.height(x,z);
  const sx=(land.height(x+.16,z)-baseH)/.16,sz=(land.height(x,z+.16)-baseH)/.16;
  const normal={nx:-sx,ny:1,nz:-sz};
@@ -65,9 +65,10 @@ export function appendShell(tile,land,shell,append){
   const trim=h<py+.4*r?Math.min(1,Math.max(.15,(edge-.49*r)/(1.25*reach))):1;
   const tint=serial?row.color:row.color.map((c,i)=>.69*c+[.273,.245,.214][i]);
   patch(row.p,rotate(row.a,len*trim),rotate(row.b,len*trim),rotate(row.normal,len*row.thickness),tint,row.bend);
+  tile.ellipsoids.at(-1).etch=trim===1?row.etch:growthFrame(row,phase,.079,style,trim);
  }
  // Barrel extends into the same bulb that holds the feet in a live
- // animal. The wall narrows at the lip and continues to the inner whorl.
+ // animal. The lip narrows toward the recessed inner wall.
  const rim=[];
  for(let i=0;i<14;i++){
   const a=i*Math.PI/7,X=Math.cos(a),Z=Math.sin(a);

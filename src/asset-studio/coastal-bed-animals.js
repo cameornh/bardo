@@ -1,12 +1,14 @@
 import {withinStrike} from './shelter-traits.js';
-import {bedAnimals,bedById} from './coastal-bed-stocks.js';
+import {notice} from './animal-attention.js';
+import {createWalker,horseshoe,walkerPoint,walkBottom,suspendWalker} from './benthic-walker.js';
+import {bedAnimals,bedById,bedPrey,bedPlots} from './coastal-bed-stocks.js';
 import {changeFood,FAUNA_SECTOR_M} from './coastal-food.js';
 import {floorBelow,stableSlope} from './wildlife-routes.js';
 import {bedPassable} from './coastal-bed-travel.js';
 import {advanceAlarm,power,respondToCue} from './wildlife-defence.js';
 
 const {hypot,cos,sin,atan2,min,max}=Math;
-const tau=2*Math.PI;
+const tau=2*Math.PI,stillWater={x:0,z:0};
 
 // Reuse the sector's surveyed bottom. Keep mobile settlers out of the
 // camera's microscopic sample grid, including when looking through a lens.
@@ -16,7 +18,7 @@ export function seedBedAnimals(land,rec,random,create,ecology,key){
  const blades=sand.filter(p=>p.patch>=.36);
  let amphipod;
  for(const s of bedAnimals){
-  const plots=s.meadow?blades:sand;
+  const plots=s.meadow?blades:bedPlots(s,sand,level);
   if(!plots.length)continue;
   const site=plots[Math.floor(random()*plots.length)];
   // Some patches have a hunter near an amphipod. Keep separate refuges
@@ -60,10 +62,15 @@ const mealMass=a=>1e-7+min(3e-6,a.len*a.width*a.height*.065);
 function feed(a,s,ctx,prey){
  const e=ctx.ecology,key=a.foodSector??a.sectorKey;
  if(!e?.marineBudget)return;
- // A hidden amphipod filtered out of the pursuit list must not turn
+ // Hidden prey filtered out of the pursuit list must not turn
  // into a credit against the regional stock at the end of the stride.
- if(ctx.shelters&&s.food==='sandAmphipods'&&!prey)return;
- if(prey&&!withinStrike(a,prey,ctx,hypot(a.x-prey.x,a.z-prey.z)<=.52*a.len))return;
+ if((ctx.shelters||s.walker)&&bedPrey.has(s.food)&&!prey)return;
+ if(prey){
+  const p=s.walker?walkerPoint(a,...horseshoe.mouth):a;
+  const strike=s.walker?hypot(p.x-prey.x,p.z-prey.z,p.y-prey.y)<=.092*a.len*a.sizeScale:
+   hypot(p.x-prey.x,p.z-prey.z)<=.52*a.len;
+  if((s.walker&&!strike)||!withinStrike(a,prey,ctx,strike))return;
+ }
  const bite=mealMass(prey||a);
  const intake=transfer(e,prey?.foodSector??key,s.food,s.pool,bite,s.yield);
  a.feedTimer=2.3+1.1*cos(a.phase+a.gait);
@@ -82,6 +89,8 @@ export function stepBedAnimal(a,dt,ctx){
  const floor=floorBelow(land,a.x,a.z,a.y),clearance=.5*a.height*a.sizeScale;
  const water=ctx.waterHeightAtFn?.(ctx.sea,land,a.x,a.z)??seaLevel;
  a.ashore=water<floor+clearance;
+ const flow=s.walker?ctx.sea?.flow?.(a.x,a.z)??stillWater:undefined;
+ if(s.walker)a.walk??=createWalker(a);
  let alarm=a.releaseAlarm;
  if(!alarm)a.fear=max(0,a.fear-dt*.45);
  if(a.y>floor+clearance+.0003){
@@ -91,6 +100,7 @@ export function stepBedAnimal(a,dt,ctx){
   a.y=max(floor+clearance,a.y+dt*a.vy);
   a.falling=a.y>floor+clearance;
   a.state=a.stateLabel=wet?'sinking':'falling';
+  if(a.walk)suspendWalker(a,dt,land,water,flow);
   return;
  }
  // Even a long descent leaves a short escape response on landing.
@@ -106,14 +116,20 @@ export function stepBedAnimal(a,dt,ctx){
  if(startled){
   heading=alarm?atan2(alarm.z,alarm.x):atan2(a.z-sense.threatZ,a.x-sense.threatX);
   a.fear=1;
- }else if(s.food==='sandAmphipods'&&a.satiation<.72){
-  let range=.19;
+ }else if(bedPrey.has(s.food)&&a.satiation<.72){
+  // Eyes fixed into the front shield. Closing the distance requires
+  // stepping and steering the helmet until the mouth is above the prey.
+  const eye=s.walker?walkerPoint(a,horseshoe.eye[0],horseshoe.eye[1],0):a;
+  let range=s.walker?1.6*a.len:.19;
   for(const p of ctx.nearList?.('bedPrey',a)??[]){
-   if(p.carried||p.alive===false||p.falling||p.refuge?.gap!=null&&!ctx.shelters?.canReach(a,p))continue;
-   const d=hypot(p.x-a.x,p.z-a.z,p.y-a.y);
+   if(p.guild!==s.food||p.carried||p.alive===false||p.falling||p.refuge?.gap!=null&&!ctx.shelters?.canReach(a,p))continue;
+   const d=hypot(p.x-eye.x,p.z-eye.z,p.y-eye.y);
    if(d<range){prey=p;range=d;}
   }
-  if(prey)heading=atan2(prey.z-a.z,prey.x-a.x);
+  if(prey){
+   heading=atan2(prey.z-a.z,prey.x-a.x);
+   if(s.walker)notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.7,time,.85);
+  }
  }
  // Persistent turns and a phased gait on the simulation clock. Probe
  // downhill on exposure instead of steering back to the spawn point.
@@ -131,22 +147,27 @@ export function stepBedAnimal(a,dt,ctx){
   }
  }
  if(!prey&&!startled)heading=(a.bearing??a.yaw)+.22*sin(time*2+a.phase);
- const delta=atan2(sin(heading-a.yaw),cos(heading-a.yaw));
- a.yaw+=max(-dt*5,min(dt*5,delta));
+ if(s.walker&&!prey&&!startled&&a.attention?.until>time&&a.attention.kind==='prey')
+  heading=atan2(a.attention.z-a.z,a.attention.x-a.x);
  const pulse=.5+.5*sin(time*2.7+a.phase);
  const burst=s.pool==='sandAmphipods'||s.pool==='grassIsopods';
  const pace=startled?3.6:prey?2.4:burst?.13+2.6*pulse**4:.45+.55*pulse;
  const speed=s.speed*pace*(alarm?power(a):1)*(a.ashore?.24:1)*(a.feedTimer>1.4&&!startled?.14:1);
  a.gait+=dt*(.65+speed/a.len*6);
- a.vx=speed*cos(a.yaw);a.vz=speed*sin(a.yaw);
- const x=a.x+a.vx*dt,z=a.z+a.vz*dt,next=floorBelow(land,x,z,a.y);
- if(bedPassable(floor,next,speed*dt,water-clearance)&&stableSlope(land,a.x,a.z,a.y,x,z,floor,next,speed*dt,1)){
-  a.x=x;a.z=z;a.bedY=next;
- }else{
-  a.vx=a.vz=0;a.bedY=floor;
-  a.bearing=a.yaw+Math.PI;a.stateTimer=1.2;
+ if(s.walker)walkBottom(a,dt,land,water,floor,heading,speed,flow);
+ else{
+  const delta=atan2(sin(heading-a.yaw),cos(heading-a.yaw));
+  a.yaw+=max(-dt*5,min(dt*5,delta));
+  a.vx=speed*cos(a.yaw);a.vz=speed*sin(a.yaw);
+  const x=a.x+a.vx*dt,z=a.z+a.vz*dt,next=floorBelow(land,x,z,a.y);
+  if(bedPassable(floor,next,speed*dt,water-clearance)&&stableSlope(land,a.x,a.z,a.y,x,z,floor,next,speed*dt,1)){
+   a.x=x;a.z=z;a.bedY=next;
+  }else{
+   a.vx=a.vz=0;a.bedY=floor;
+   a.bearing=a.yaw+Math.PI;a.stateTimer=1.2;
+  }
+  a.y=a.bedY+clearance;
  }
- a.y=a.bedY+clearance;
  a.state=a.stateLabel=startled?'escaping':a.ashore?'seeking water':prey?'tracking prey':'foraging';
  if(!startled&&!a.ashore&&a.feedTimer<=0&&a.satiation<=.72){
   const canopy=!s.meadow||(ecology?.canopyAt?.(a.foodSector,a.bedY,ctx.alongWorldFn(land,a.x,a.z))??1)>.15;

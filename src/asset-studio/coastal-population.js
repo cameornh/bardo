@@ -98,6 +98,10 @@ export function rememberSector(sim, key, away=false) {
    const {x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,releaseAlarm}=a;
    row[24]={...(!away&&sim.habitatTravel?checkpointPose(a):{}),x,y,z,homeX,homeZ,homeAlong,bedY,yaw,phase,gait,bearing,stateTimer,feedTimer,falling,vy,
     releaseAlarm:releaseAlarm?{...releaseAlarm}:undefined};
+   if(!away&&a.walk){
+    row[24].walk=structuredClone(a.walk);
+    if(a.attention)row[24].attention={...a.attention};
+   }
   }
   if(a.brood?.care)row[26]={nestX:a.brood.x,nestZ:a.brood.z,hasNest:true,skipNursery:false,billMeal:a.billMeal??0};
   if(a.raidFood)row[25]={food:{...a.raidFood},cooldown:Math.max(0,(a.digestUntil??0)-sim.time)};
@@ -110,7 +114,7 @@ export function rememberSector(sim, key, away=false) {
   return row;
  });
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
- return {bedResidents:sim.smallBedWildlife?2:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+ return {bedResidents:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -221,7 +225,8 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
  // settlers once, without resurrecting deaths from a recorded cohort.
  const cohort=Number(saved.bedResidents??0);
  sim.agents=sim.agents.filter(a=>a.sectorKey!==key||
-  (a.bedAnimal&&(bedById.get(a.speciesId)?.cohort??1)>cohort));
+  (a.bedAnimal&&(bedById.get(a.speciesId)?.cohort??1)>cohort&&
+   !saved.rows.some(row=>row[0]===a.speciesId)));
  rec.nurseries=[];
  // Restore parents first. A year away invalidates last year's nesting window.
  const dependent=[];
@@ -233,7 +238,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   if(saved.bedResidents&&sim.smallBedWildlife&&bedById.has(id)){
    if(age+elapsed>=maxAge)continue;
    const s=bedById.get(id);
-   const pose=awaySeconds==null?row[24]:returnBedPose(sim.land,rec.seagrass,s,row[24]?.pocket,
+   const pose=awaySeconds==null?(row[24]?.walk?structuredClone(row[24]):row[24]):returnBedPose(sim.land,rec.seagrass,s,row[24]?.pocket,
     swaleWater(sim),.5*height*sizeScale,awaySeconds,bedRandom);
    if(!pose)continue;
    const a=create({speciesId:id,commonName:s.name,scientific:s.scientific,guild:s.pool,bedAnimal:true,

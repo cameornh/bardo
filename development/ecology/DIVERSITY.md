@@ -9,11 +9,11 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | Visible natural forms | Goal | Working roster | In the beach | Remaining |
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 75 | 40 | 35 |
-| Invertebrates | 130–180 | 155 | 41 | 114 |
+| Invertebrates | 130–180 | 155 | 42 | 113 |
 | Vertebrates | 50–70 | 60 | 20 | 40 |
-| Total | 245–335 | 290 | 101 | 189 |
+| Total | 245–335 | 290 | 102 | 188 |
 
-Count a shared model once, even when it represents a guild. Exclude the nine imagined residents, six finds, microscopic effects and life stages. Track fungi separately. Nine [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins and Florida sea cucumbers. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
+Count a shared model once, even when it represents a guild. Exclude the nine imagined residents, six finds, microscopic effects and life stages. Track fungi separately. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
 
 ## Order of work
 
@@ -46,7 +46,7 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 16 | Invertebrates | Shallows | Southern quahog, Atlantic surfclam, Sunray venus clam, Cross-barred venus, Atlantic jackknife clam, Buttercup lucine, Transverse ark | Match burial, filtration or symbiosis to sediment and oxygen. |
 | 16 | Invertebrates | Shallows | Pink shrimp, Brown shrimp, White shrimp, Lesser blue crab, Lady crab, Calico box crab, Florida stone crab | Test nursery cover, molting, migration and prey size. |
 | 16 | Invertebrates | Marsh & swale | Gulf marsh fiddler crab, Marsh mud crab, Purple marsh crab, Marsh tree crab, Ribbed mussel, Coffee bean snail, Saltmarsh isopod | Connect burrows and stem refuges to tidal exposure. |
-| 16 | Invertebrates | Shallows | Atlantic horseshoe crab, Speckled purse crab, Sand-burrowing isopod, Mysid shrimp, Albuneid mole crab, Atlantic mantis shrimp, Sand-burrowing anemone | Test surf delivery, nocturnal emergence and forage access at low tide. |
+| 16 | Invertebrates | Shallows | Speckled purse crab, Sand-burrowing isopod, Mysid shrimp, Albuneid mole crab, Atlantic mantis shrimp, Sand-burrowing anemone | Test surf delivery, nocturnal emergence and forage access at low tide. |
 | 16 | Invertebrates | Seagrass & seabed | Stout sea squirt, Encrusting bryozoan, Feather hydroid, Tube anemone, Common jingle shell, Atlantic slipper snail, Calcareous tube worm | Settle colonies on existing hard surfaces and compete for food. |
 | 21 | Invertebrates | Gulf visitors | Cannonball jellyfish, Beroe comb jelly, Sea walnut, Blue button, By-the-wind sailor, Violet sea snail, Pelagic gooseneck barnacle | Distinguish active swimming, wind-driven arrivals and rafting. |
 | 19 | Invertebrates | Open beach | Rove beetle, Beach darkling beetle, Wrack isopod, Shore fly, Beach earwig, Wrack springtail, Carrion beetle | Let wrack moisture and decay sort scavengers and their predators. |

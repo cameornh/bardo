@@ -11,9 +11,14 @@ export const smallBed=[
  {id:'clam-worm',pool:'clamWorms',name:'Clam worm',scientific:'Alitta succinea',form:'Probing organic sediment',span:.067,bed:true,animal:true,speed:.014,width:.11,height:.053,food:'sedimentFood',yield:.38,flux:'clamProbing'},
  {id:'grass-isopod',pool:'grassIsopods',name:'Grass flat isopod',scientific:'Idoteidae',form:'Browsing epiphytes',span:.014,bed:true,animal:true,speed:.012,width:.26,height:.115,food:'epiphytes',yield:.39,flux:'isopodBrowsing',meadow:true},
  {id:'variegated-urchin',pool:'variegatedUrchins',name:'Variegated sea urchin',scientific:'Lytechinus variegatus',form:'Cropping seagrass',span:.086,bed:true,animal:true,speed:.0045,width:.98,height:.64,food:'seagrassHealth',yield:.35,flux:'urchinGrazing',meadow:true,cohort:2},
- {id:'florida-sea-cucumber',pool:'seaCucumbers',name:'Florida sea cucumber',scientific:'Holothuria floridana',form:'Sifting surface sediment',span:.174,bed:true,animal:true,speed:.0028,width:.255,height:.19,food:'sedimentFood',yield:.29,flux:'cucumberSifting',cohort:2}
+ {id:'florida-sea-cucumber',pool:'seaCucumbers',name:'Florida sea cucumber',scientific:'Holothuria floridana',form:'Sifting surface sediment',span:.174,bed:true,animal:true,speed:.0028,width:.255,height:.19,food:'sedimentFood',yield:.29,flux:'cucumberSifting',cohort:2},
+ {id:'horseshoe-crab',pool:'horseshoeCrabs',name:'Atlantic horseshoe crab',scientific:'Limulus polyphemus',
+  form:'Probing sand for worms',span:.405,bed:true,animal:true,speed:.054,width:.51,height:.172,
+  food:'clamWorms',yield:.44,flux:'horseshoeFeeding',cohort:3,walker:true,maxDepth:2.6}
 ];
 export const bedAnimals=smallBed.filter(s=>s.animal);
+const hunted=new Set(bedAnimals.map(s=>s.food));
+export const bedPrey=new Set(bedAnimals.filter(s=>hunted.has(s.pool)).map(s=>s.pool));
 // Sessile colonies share the seabed species index. Each fan lives on its
 // own substrate tile and keeps its broken arms in the shore edit journal.
 // They do not enter the mobile residents' patch migration or biomass pools.
@@ -25,6 +30,13 @@ export const crownCoral={
 export const bedById=new Map([...bedAnimals,crownCoral].map(s=>[s.id,s]));
 export const bedPools=smallBed.map(s=>s.pool);
 
+export function bedPlots(s,sand,level){
+ if(!s.maxDepth)return sand;
+ const shallow=sand.filter(p=>level-p.bed<s.maxDepth);
+ const open=shallow.filter(p=>p.patch<.36);
+ return open.length?open:shallow;
+}
+
 // Partition previously pooled biomass when opening an older live beach.
 // The new inedible reserve floors are booked separately.
 export function splitBenthos(r,previous,budget){
@@ -32,7 +44,8 @@ export function splitBenthos(r,previous,budget){
   ['bedDiatoms','marineNutrients',.14],['sandAmphipods','plankton',.09],
   ['grassCeriths','epiphytes',.12],['brittleStars','sedimentFood',.085],['ribbonWorms','bedWorms',.046],
   ['ghostShrimp','sedimentFood',.046],['clamWorms','bedWorms',.065],['grassIsopods','epiphytes',.074],
-  ['variegatedUrchins','epiphytes',.075],['seaCucumbers','sedimentFood',.034]
+  ['variegatedUrchins','epiphytes',.075],['seaCucumbers','sedimentFood',.034],
+  ['horseshoeCrabs','bedWorms',.027]
  ]){
   if(previous?.[to]!==undefined)continue;
   const split=share*Math.max(0,r[from]-.02);
@@ -75,7 +88,13 @@ export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat,leaves)
  b.cucumberSifting+=share*sift;
  const deadS=loss(shrimp),deadL=loss(clam),deadI=loss(isopod);
  row[17]+=.36*sort-deadS;
- row[18]+=.38*probe-deadL;
+ // Worms consumed here cannot also die or be eaten again this step.
+ const crab=row[22]-.02,deadH=loss(crab);
+ const forage=eat(crab,clam-deadL,.081,.057);
+ row[18]+=.38*probe-deadL-forage;
+ row[22]+=.44*forage-deadH;
+ row[4]+=.56*forage+deadH;
+ b.horseshoeFeeding+=share*forage;
  row[19]+=.39*browse-deadI;
  row[4]+=deadS+deadL+deadI-.36*sort-.38*probe+.61*browse;
  row[6]-=browse;
@@ -96,6 +115,6 @@ export function feedBenthos(row,h,temp,light,air,lift,share,b,n,p,s,coat,leaves)
  b.cerithGrazing+=share*scrape;
  b.starGathering+=share*(collect+graze);
  b.wormPredation+=share*hunt;
- return {use:.085*(filter+scrape+collect+graze+hunt+sort+probe+browse+cut+sift),gain:.38*fix};
+ return {use:.085*(filter+scrape+collect+graze+hunt+sort+probe+browse+cut+sift+forage),gain:.38*fix};
 }
-export const bedFluxes={diatomGrowth:0,amphipodFeeding:0,cerithGrazing:0,starGathering:0,wormPredation:0,shrimpSorting:0,clamProbing:0,isopodBrowsing:0,urchinGrazing:0,cucumberSifting:0};
+export const bedFluxes={diatomGrowth:0,amphipodFeeding:0,cerithGrazing:0,starGathering:0,wormPredation:0,shrimpSorting:0,clamProbing:0,isopodBrowsing:0,urchinGrazing:0,cucumberSifting:0,horseshoeFeeding:0};

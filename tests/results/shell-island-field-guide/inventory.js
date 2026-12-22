@@ -602,7 +602,7 @@ const inventory=[
   "id": "hobbleshell",
   "name": "Hobbleshell",
   "latin": "Imagined species",
-  "note": "Pulls its dark plum feet inside and settles onto the sand between short bursts of hops. An empty shell often lies on its side with the opening exposed. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground. After death the hollow case can house a much smaller animal."
+  "note": "Look for raised flutes and fine russet growth lines on the chalky folds. Between hops it tucks its plum feet inside. An empty case often lies on its side with the opening exposed. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground. After death the hollow case can house a much smaller animal."
  },
  {
   "status": "Beach",
@@ -1118,6 +1118,15 @@ const inventory=[
   "name": "Florida sea cucumber",
   "latin": "Holothuria floridana",
   "note": "Look for the mottled back and small feeding tentacles sweeping the sand. It digests organic particles and leaves the rest on the bottom. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "horseshoe-crab",
+  "name": "Atlantic horseshoe crab",
+  "latin": "Limulus polyphemus",
+  "note": "Look for the bronze shield on shallow sandy bottoms. Five pairs of legs push beneath it as it searches for clam worms. The long tail, called a telson, swings behind the body as it turns. Look under Microhabitats in the transect menu. After sinking back to the bottom, a tired animal makes a slower retreat. Only exposed parts can be reached from above the sand."
  },
  {
   "status": "Planned",
@@ -2062,17 +2071,6 @@ const inventory=[
   "name": "Saltmarsh isopod",
   "latin": "",
   "note": "Connect burrows and stem refuges to tidal exposure.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Atlantic horseshoe crab",
-  "latin": "",
-  "note": "Test surf delivery, nocturnal emergence and forage access at low tide.",
   "item": 16,
   "category": "Invertebrates"
  },

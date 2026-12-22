@@ -1,3 +1,4 @@
+import {drawHorseshoe} from './horseshoe-crab.js';
 import {bedById} from './coastal-bed-stocks.js';
 // Lengths in fractions of each animal's span. The camera changes only
 // tessellation. A local tangent frame keeps appendages on the edited sand.
@@ -254,6 +255,7 @@ const anatomy={variegatedUrchins:urchin,seaCucumbers:cucumber,sandAmphipods:sand
  ghostShrimp,clamWorms:clamWorm,grassIsopods:grassIsopod};
 export function drawSmallBed(p,bed,width,rows,ellipsoid,visibility){
  const species=bedById.get(p.speciesId);
+ if(species.walker)return drawHorseshoe(p,bed,width,rows,ellipsoid,visibility);
  const {x,z}=p,size=p.len*p.sizeScale,yaw=p.yaw+(species.reverse?PI:0),c=cos(yaw),s=sin(yaw);
  const grounded=bed&&!p.carried&&!p.falling&&p.refuge?.gap==null&&!p.coverGoal;
  const y=grounded?bed.height(x,z):p.y-.5*p.height*p.sizeScale;

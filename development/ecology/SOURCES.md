@@ -284,3 +284,9 @@ The [World Register of Marine Species overview of octocorals](https://www.marine
 
 - [UF/IFAS, Dune Restoration and Enhancement for the Florida Panhandle](https://ask.ifas.ufl.edu/publication/sg156) describes scrub on older dunes, including thickets of dwarf oaks interrupted by openings. The simulated stand counts are illustrative.
 - [Journal of Experimental Biology, lateral undulation and arboreal locomotion](https://webcentral.uc.edu/eProf/media/attachment/eprofmediafile_76.pdf#page=8) discusses posterior propagation of bends and sections following a common path. Applied as a kinematic approximation. The wavelength and curvature are tuning parameters.
+
+## 2026-12-22
+
+- [Florida Fish and Wildlife Conservation Commission, horseshoe crab facts](https://myfwc.com/research/saltwater/crustaceans/horseshoe-crabs/facts/) describes sandy bottoms and prey including worms. The simulation uses local clam worms as one prey source. Rates, density and the depth preference are provisional.
+- [Virginia Institute of Marine Science, horseshoe crab](https://www.vims.edu/research/units/programs/multispecies_fisheries_research/speciesofinterest/horseshoe-crab.php) describes the shield, walking legs, rear pushers, gills, telson and coastal habitat. The model uses approximate proportions and joint dynamics.
+- The December 22 shell collection photograph in project chat informed the raised flutes, worn cream surfaces and russet growth lines of hobbleshells. The four growth families remain fictional.

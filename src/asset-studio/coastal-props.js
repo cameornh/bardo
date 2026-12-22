@@ -16,6 +16,7 @@ import {dollarGLSL} from './sand-dollar.js';
 import {originPresent} from './coastal-origins.js';
 import {greyStar} from './shore-sources.js';
 import {pebbleSite} from './sketch-fauna/shingle.js';
+import {shellFrameGLSL,shellGrainGLSL} from './sketch-fauna/shell-grain.js';
 import {oldShell,appendShell} from './sketch-fauna/shell-remains.js';
 import {bladeVertexGLSL,bladeFragmentGLSL} from './seagrass-blades.js';
 import {bladeCover} from './coastal-bed-life.js';
@@ -1641,7 +1642,7 @@ const propEcoGLSL = /* glsl */`
   }
  }`;
 
-const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + /* glsl */`
+const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL + coastalCovarianceFrame + shellFrameGLSL + /* glsl */`
  attribute float bedShift;attribute vec4 propCenter,propColor;
  attribute vec3 propAxisA,propAxisB,propAxisC;
  uniform vec2 viewport;
@@ -1761,6 +1762,7 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
    if(benthicStroke.w==.5){
     vSurfNorm+=shellBend(M,vEyeLocal.xy);
     vDomeNormal=shellBend(M,vRayLocal.xy);
+    if(propEco.x<0.){vFinish=.5;vBrushUV=mantlePlane(propEco,vEyeLocal.xyz,vRayLocal);}
    }
    #ifdef ISLAND_AERIAL
     vHaze=gaussianAerialVeil(dist,hazeDensity);
@@ -1795,7 +1797,10 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
   vec3 uHat=A/max(1e-5,lA),vHat=B/max(1e-5,lB),nHat=C/max(1e-5,lC);
   float endCurve=(1.-smoothstep(1.05,1.45,lA/max(1e-5,lB)));
   vSurfNorm=normalize(nHat+.32*(uHat*clamp(sCoord.x,-1.2,1.2)*endCurve+vHat*clamp(sCoord.y,-1.2,1.2)));
-  if(benthicStroke.w==.5)vSurfNorm=nHat+shellBend(M,sCoord.xy);
+  if(benthicStroke.w==.5){
+   vSurfNorm=nHat+shellBend(M,sCoord.xy);
+   if(propEco.x<0.){vFinish=.5;vBrushUV=mantlePlane(propEco,sCoord,front);}
+  }
   // A round living axis has continuous shading across internodes.
   float living=step(1.,benthicStroke.w);
   vSurfNorm=normalize(mix(vSurfNorm,vec3(0.,1.,0.),living*.45));
@@ -1924,7 +1929,8 @@ function uploadPropRows(mesh, rows) {
   colAttr.setXYZW(idx, (e.r*albedo+fade*(.64-e.r))*(1-white)+.92*white, (e.g*albedo+fade*(.53-e.g))*(1-white)+.895*white, (e.b*albedo+fade*(.24-e.b))*(1-white)+.81*white, e.sponge?-9-e.sponge:e.dollar?-e.dollar:e.coquina?-7-e.coquina:e.jellyRing?3.75:e.gel?3.5:e.blade ?? (e.nacre ? 2+e.rough : e.porous ? -e.rough : e.rough));
   // The first channel below .5 is unused on dry stock. The second
   // belongs to joins, mineral facets, and holdfast heights.
-  ecoAttr.setXY(idx,e.anchor?.footprint?.r??e.ecoKind??0,e.scratch!=null?-2-e.scratch:e.shoreStone?-1:e.holdfastHeight??0);
+  if(e.etch)ecoAttr.setXY(idx,e.etch[0],e.etch[1]);
+  else ecoAttr.setXY(idx,e.anchor?.footprint?.r??e.ecoKind??0,e.scratch!=null?-2-e.scratch:e.shoreStone?-1:e.holdfastHeight??0);
  }
  if (rows.length > 0) {
   for(const name of movingAttributes)g.attributes[name].clearUpdateRanges();
@@ -2057,7 +2063,7 @@ export class CoastalPropsView {
   if(view.islandShore)this.uniforms.timberJoins=new TimberJoins();
   this.uniforms.rootDustAmount={value:1};
   this.uniforms.rootSandColor=view.groundMaterial?.uniforms?.color??{value:new T.Color(0xe8dec8)};
-  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + reflectedSurfaceClip + coastalBrush + coastalDustGLSL + (isOpaque&&view.islandShore?dollarGLSL+coquinaGLSL+spongeGLSL+timberSurfaceGLSL(propRadiusSquared):'') + `
+  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + coastalDustGLSL + (isOpaque&&view.islandShore?dollarGLSL+coquinaGLSL+spongeGLSL+timberSurfaceGLSL(propRadiusSquared):'') + `
    uniform vec2 viewport;
    uniform mat4 projectionMatrix;
    uniform vec3 hazeColor;
@@ -2192,6 +2198,7 @@ export class CoastalPropsView {
      painted*=.78+.38*mark+.36*fleck;
     }
     vec3 normal=normalize(vSurfNorm+vDomeNormal*hit);
+    if(vFinish==.5)painted=mantlePigment(vBrushUV.xy+hit*vBrushUV.zw,vBaseCol,surface,normal);
     #ifdef SHELL_SURFACES
      if(vTimber>=0)normal=shellNormal;
      else if(vFinish>4.5){if(vFinish<10.)painted=shellPigment;normal=shellNormal;}

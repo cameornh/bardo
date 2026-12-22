@@ -9,7 +9,9 @@ import {startEscape,stepEscape} from '../../src/asset-studio/island-shore/releas
 import {bindPair,shoreCare} from '../../src/asset-studio/shorebird-families.js';
 import {registerNursery} from '../../src/asset-studio/coastal-nurseries.js';
 import {defendNest} from '../../src/asset-studio/coastal-nest-care.js';
-import {microSurvey as microLife,sampleView} from '../../src/asset-studio/coastal-microhabitat.js';
+import {microSurvey,sampleView} from '../../src/asset-studio/coastal-microhabitat.js';
+import {walkBottom} from '../../src/asset-studio/benthic-walker.js';
+const microLife=microSurvey.filter(s=>!s.walker);
 import {CoastalEcologySim} from '../../src/asset-studio/coastal-ecology.js';
 import {advancePlankton,marineBudget} from '../../src/asset-studio/coastal-plankton.js';
 import {visitRafts} from '../../src/asset-studio/shore-sources.js';
@@ -70,6 +72,12 @@ export async function openField(){
   if(id==='hobbleshell')shellForms.set(a.shellForm,a);
   if(!animals.has(id)||animals.get(id).a.len<a.len)animals.set(id,{a});
  }
+ // Frame large benthic walkers by the bounds of the complete articulated
+ // pose like the other large crabs. Keep the historic specimen RNG intact.
+ const bottom=new CoastalFaunaSim(2187);
+ bottom.smallBedWildlife=true;
+ bottom.spawnSector(0,land,'gulf');
+ for(const a of bottom.agents)if(a.walk)animals.set(a.speciesId,{a});
  const sites=new Map();
  const subjects=['crown-coral','live-sea-star','seagrass-bed','shoal-grass','manatee-grass','sea-whip','sea-sponge','pen-shell','live-sand-dollar','benthic-algae','algal-crust','pore-sponge','sea-star','sargassum-wrack','ribbed-valve','pen-nacre','shell-calc','sand-dollar'];
  const seen=new Set();
@@ -129,10 +137,10 @@ export async function openField(){
   // Winter plumage for the sanderling, nesting season for the plover.
   if(id==='sanderling')land.setClimate({...light,dayOfYear:26},view.groundSurface);
   const bask=id==='diamondback-terrapin';
-  const [sx,sz]=hammock.get(id)??worldAtShore(land,bask?17:14,3);
+  const [sx,sz]=hammock.get(id)??worldAtShore(land,animals.get(id)?.a.walk?4:bask?17:14,3);
   const box=new Box3();
   const dir=new Vector3(.36,.46,1);
-  const margin=wader?1.19:animals.get(id)?.a.crabRig?1.68:1.43;
+  const margin=id==='hobbleshell'||animals.get(id)?.a.walk?1.15:wader?1.19:animals.get(id)?.a.crabRig?1.68:1.43;
   wildlife.agents=[];
   wildlife.sectorRecords=new Map();
   reeds.instances=[];reeds.placed=[];reeds.placedSet=new Set();reeds.signature=undefined;
@@ -158,7 +166,7 @@ export async function openField(){
    dir.y=id==='sea-oxeye'?1.05:box.max.y-base.y>1?.13:.58;
   }else if(animals.has(id)){
    const {a:subject,key}=animals.get(id);
-   let a={...subject};
+   let a=subject.walk?structuredClone(subject):{...subject};
    const timber=id==='pink-thread'||id==='petal-mite'||id==='violet-lookout';
    if(timber){
     // Photograph a real log using the same contact as a live resident.
@@ -194,6 +202,12 @@ export async function openField(){
     a.yaw=1.38;
     a.y=bed+(id==='sanderling'?.046+a.height*.54:a.len*.18+.48*a.height);
     a.state='walking';a.pitch=0;a.tucked=false;
+   }
+   if(a.walk){
+    a.walk.yaw=a.yaw;
+    a.y=bed+.5*a.height*a.sizeScale;
+    a.ashore=a.y>sea.seaLevel;
+    for(let i=0;i<20;i++)walkBottom(a,1/60,land,sea.seaLevel,bed,a.yaw,0);
    }
    if(id==='snakes'){a.spine=null;a.phase=0;fitSpine(a);}
    if(key)wildlife.sectorRecords.set('gulf:0',{[key]:[a]});
@@ -309,6 +323,7 @@ export async function openField(){
   if(['spiders','bees','sand-field-cricket'].includes(id))dir.z=-1;
   if(id==='mice')dir.set(.78,.415,-1);
   if(id==='ghost-crab')dir.set(1,.82,.51);
+  if(animals.get(id)?.a.walk)dir.set(.29,1.56,1);
   if(id==='marsh-conehead')dir.x=-.58;
   if(id==='floating-sargassum'||id==='live-sea-star')dir.y=3;
   if(id==='coquina-clam')dir.set(.22,1.93,1);
@@ -321,7 +336,7 @@ export async function openField(){
   if(id==='milk-star')dir.set(.95,1.46,.48);
   if(id==='mudbean')dir.set(1,.29,.32);
   if(id==='violet-lookout')dir.set(1,.37,.5);
-  if(id==='hobbleshell')dir.set(.05,.255,1);
+  if(id==='hobbleshell')dir.set(.05,.36,1);
   if(id==='checker-curl')dir.set(.18,.15,1);
   if(id==='petal-mite')dir.set(.59,.447,1);
   if(id==='blue-veilfin')dir.set(.53,.94,1);

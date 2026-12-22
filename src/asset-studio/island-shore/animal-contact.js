@@ -51,7 +51,7 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample){
   if(!(size.l>0&&size.w>0&&size.h>0))return;
   // A central body can fit in a much smaller bound than the broad
   // locomotor span. Skip tile generation on empty reaches near that span.
-  if(!a.kind&&!a.wingSpan&&!a.crabRig&&!a.bipedRig&&a!==sample&&
+  if(!a.kind&&!a.wingSpan&&!a.walk&&!a.crabRig&&!a.bipedRig&&a!==sample&&
      dx*dx+dy*dy+dz*dz>(radius+.5*Math.max(size.l,size.w,size.h))**2)return;
   geo??=space(sim,physics,land,p,ray?limit:radius);
   // Sweep the entire approach, including intervening supports in a

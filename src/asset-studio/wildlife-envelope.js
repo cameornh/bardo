@@ -1,3 +1,4 @@
+import {tailPose,horseshoe} from './benthic-walker.js';
 import {Vector3} from 'three';
 import {shorebirdForms,birdAnatomy,shorebirdWing} from './shorebird-form.js';
 import {beachBirds,beachWing} from './beach-birds.js';
@@ -66,6 +67,17 @@ export function envelope(a,{l,w,h},land,mouth){
  const vertical=side.clone().cross(forward);
  const point=(x,y,z)=>center.clone().addScaledVector(forward,x).addScaledVector(vertical,y).addScaledVector(side,z);
  const out=[];
+ if(a.walk){
+  const {root,tip}=tailPose(a.walk);
+  const p=([u,v,t])=>point(u*l,v*l,t*l);
+  out.push(oval(point(.102*l,.009*l,0),forward,vertical,side,.203*l,.41*h,.5*w));
+  segment(out,p([horseshoe.hinge,0,0]),p(root),.132*l,.047*l);
+  for(const side of [-1,1])segment(out,p([.076,0,.18*side]),p([-.162,-.035,.236*side]),.032*l);
+  const mid=root.map((v,i)=>(v+tip[i])*.5);
+  segment(out,p(root),p(mid),.015*l);segment(out,p(mid),p(tip),.009*l);
+  for(const f of a.walk.feet)segment(out,p([f.kx,f.ky,f.kz]),p([f.fx,f.fy,f.fz]),.011*l);
+  return out;
+ }
  // A coachwhip is anchored at its head. Trace the same tapered spine
  // along the supporting bed instead of extending half a body ahead of it.
  if(a.kind==='snakes'){

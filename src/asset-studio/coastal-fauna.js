@@ -6,8 +6,11 @@ import {bindBarriers,barriers} from './wildlife-barriers.js';
 import {archiveSites,returnSites,checkReturnStep,rememberConfined,travelPocket} from './wildlife-travel.js';
 import {drawSmallBed} from './coastal-small-bed.js';
 import {recordBedAbsence} from './coastal-bed-travel.js';
+import {createWalker} from './benthic-walker.js';
+import {bedPrey} from './coastal-bed-stocks.js';
 import {seedBedAnimals,moveBedResident,recycleBedAnimal} from './coastal-bed-animals.js';
 import {drawCoastalFish,fishProfiles} from './fish-form.js';
+import {shellFrameGLSL,shellGrainGLSL} from './sketch-fauna/shell-grain.js';
 import {fishGLSL,fishUniforms} from './fish-skin.js';
 import {beachBirds,drawBeachBird} from './beach-birds.js';
 import {beachMouseGLSL} from './beach-mouse-skin.js';
@@ -490,7 +493,8 @@ export class CoastalFaunaSim {
 
  _initAgentRig(agent, land) {
   const sp = agent.speciesId;
-  if (crabForms[sp]) {
+  if(sp==='horseshoe-crab')agent.walk??=createWalker(agent);
+  else if (crabForms[sp]) {
    createCrabRig(agent, land);
   } else if (sp === 'baitfish' || !!predators[sp] || sp === 'pompano' || sp === 'pinfish' || sp === 'killifish' || sp === 'bonnethead-shark') {
    agent.fishSpine = createFishSpine();
@@ -2118,7 +2122,7 @@ export class CoastalFaunaSim {
     a.activity = guildActivity.get(a.guild) ?? 1.0;
     if (!a.emerged) continue;
     const sp = a.speciesId;
-    if(a.bedAnimal&&sp==='sand-amphipod')pushBucket('bedPrey',sk,a);
+    if(a.bedAnimal&&bedPrey.has(a.guild))pushBucket('bedPrey',sk,a);
     if(this.sketchWildlife&&sketchById.has(sp))pushBucket('sketchPrey',sk,a);
     if (sp === 'beach-hopper') { pushBucket('hoppers', sk, a); pushBucket('dunePrey', sk, a); }
     else if (sp === 'mole-crab') pushBucket('moleCrabs', sk, a);
@@ -3404,6 +3408,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  if(e.nx !== undefined){
   core[i4]=e.nx;core[i4+1]=e.ny;core[i4+2]=e.nz;core[i4+3]=e.skin?-3:e.bend?-2:-1;
   if(e.bend)axis.set(e.bend,i4);
+  if(e.etch){core[i4+3]=-3.25;buffers.mate.set(e.etch,i4);}
  }
  if (trunk) {
   core[i4]=trunk.x;core[i4+1]=trunk.y;core[i4+2]=trunk.z;
@@ -3509,7 +3514,7 @@ export class CoastalFaunaView {
    fadeDistance: {value: this.maxDist * 2.5},
   };
 
-  const vertexShader = (view.islandShore?'#define ISLAND_GRID 1\n':'')+wetlandSurfaceGLSL + coastalCovarianceFrame + `
+  const vertexShader = (view.islandShore?'#define ISLAND_GRID 1\n':'')+wetlandSurfaceGLSL + coastalCovarianceFrame + shellFrameGLSL + `
    attribute vec3 instCenter, instAxis, instSide;
    attribute vec4 instTint,instCore,instFrame;
    attribute vec4 instProps, instMat, instMate;
@@ -3587,6 +3592,7 @@ export class CoastalFaunaView {
     vBrush=vec4(sNorm*cutoff*radii,instTint.a);
     vBrushFront=vec2(localFront.x*.75+localFront.z*.28,localFront.y+localFront.z*.85);
     vCore=instCore;vFrame=instFrame;vMate=instMate;
+    if(instCore.w == -3.25)vMate=mantlePlane(instMate.xy,sNorm*cutoff,front);
     if(instCore.w == -1.) vFlatN=instAxis/max(lA,.00001)*sNorm.x*cutoff;
     if(instCore.w < -1.5){
      vec2 uv=sNorm.xy*cutoff;
@@ -3620,7 +3626,7 @@ export class CoastalFaunaView {
    }
   `;
 
-  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL+terrapinGLSL+beachBirdGLSL+beachMouseGLSL:'') + `
+  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL+terrapinGLSL+beachBirdGLSL+beachMouseGLSL:'') + `
    float skinDistance(vec2 d,float width){
     float h=max(0.,1.-abs(d.x-d.y)/width);
     return min(d.x,d.y)-.25*width*h*h;
@@ -3747,8 +3753,9 @@ export class CoastalFaunaView {
     #ifdef ISLAND_FORMS
      if(vCore.w< -3.5)nSurf=formNormal;
     #endif
-    float sunVis = sampleSunShadow(pSurf, nSurf);
     vec3 pigment=vCore.w == -2. ? bonnetheadPigment(dot(nSurf,vTint)) : vTint;
+    if(vCore.w == -3.25)pigment=mantlePigment(vMate.xy+vMate.zw*dome,pigment,pSurf,nSurf);
+    float sunVis = sampleSunShadow(pSurf, nSurf);
     if(vBrush.w<0.){
      // Two broken rows of blue-green flecks, mapped in mantle space.
      vec3 p=normalize(vFlatN+dome*vec3(vBrushFront,vFlatBlend));

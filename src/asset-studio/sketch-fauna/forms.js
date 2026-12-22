@@ -51,7 +51,7 @@ export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment,close=de
     side[0]*L,side[1]*L,side[2]*L,row.thickness/Math.hypot(...side),...row.color,density,.062,water,rough);
    if(!e)break;
    [e.nx,e.ny,e.nz]=rot(row.normal);
-   e.bend=row.bend;e.skin=true;e.micro=true;
+   e.bend=row.bend;e.etch=row.etch;e.skin=true;e.micro=true;
   }
  }
  const shape={oval,line,eye,ribbon,C,t,move,detail,mid,surface,close,down};

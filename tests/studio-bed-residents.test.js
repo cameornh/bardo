@@ -58,6 +58,7 @@ test('seabed transects resolve mobile residents, independent of camera, detail a
  assert.deepEqual(pose(sim),before);
  for(let i=0;i<10;i++){tick();worker.step({...input,dt:.05,tick:i+1});}
  assert.deepEqual(pose(sim),pose(worker.root.sim));
+ assert.deepEqual(residents(sim).find(a=>a.walk).walk,residents(worker.root.sim).find(a=>a.walk).walk);
  for(const [id,,x,,z] of before){
   const a=residents(sim).find(a=>a.speciesId===id);
   assert.ok(a&&Math.hypot(a.x-x,a.z-z)>1e-6,id);
@@ -298,13 +299,33 @@ test('a seven-species save adds just the new cohorts and never resurrects record
  const saved=JSON.parse(JSON.stringify(sim.populationSnapshot()));
  for(const [,record] of saved.active){
   record.bedResidents=true;
-  record.rows=record.rows.filter(([id])=>bedById.get(id)?.cohort!==2&&id!=='clam-worm');
+  record.rows=record.rows.filter(([id])=>(bedById.get(id)?.cohort??1)<=1&&id!=='clam-worm');
  }
  sim.restorePopulation(saved,land,eco);
  const expected=ids.filter(id=>id!=='clam-worm');
  assert.deepEqual(residents(sim).map(a=>a.speciesId).sort(),expected);
  sim.restorePopulation(JSON.parse(JSON.stringify(sim.populationSnapshot())),land,eco);
  assert.deepEqual(residents(sim).map(a=>a.speciesId).sort(),expected);
+});
+
+test('the nine-species census admits horseshoe crabs once and respects later losses',()=>{
+ const {sim,land,eco}=beach(),snapshot=()=>JSON.parse(JSON.stringify(sim.populationSnapshot()));
+ const count=()=>residents(sim).filter(a=>a.speciesId==='horseshoe-crab').length;
+ const prior=snapshot();
+ for(const [,r] of prior.active){
+  r.bedResidents=2;
+  r.rows=r.rows.filter(([id])=>id!=='horseshoe-crab');
+ }
+ sim.restorePopulation(prior,land,eco);
+ assert.equal(count(),1);
+ const partial=snapshot();
+ for(const [,r] of partial.active)r.bedResidents=2;
+ sim.restorePopulation(partial,land,eco);
+ assert.equal(count(),1);
+ const saved=snapshot();
+ for(const [,r] of saved.active)r.rows=r.rows.filter(([id])=>id!=='horseshoe-crab');
+ sim.restorePopulation(saved,land,eco);
+ assert.equal(count(),0);
 });
 
 test('each new grazer debits its actual food patch and returns waste to the bed',()=>{
@@ -317,4 +338,21 @@ test('each new grazer debits its actual food patch and returns waste to the bed'
   assert.ok(eco.marineBudget[s.flux]>flux&&source[s.food]<food&&eco.resources[s.pool]>stock,id);
   assert.ok(Math.abs(eco.marineBalance())<1e-9);
  }
+});
+
+test('a horseshoe crab takes a reachable clam worm through the live prey index, leaving amphipods alone',()=>{
+ const {sim,land,eco}=beach();
+ const [crab,worm,other]=['horseshoe-crab','clam-worm','sand-amphipod'].map(id=>residents(sim).find(a=>a.speciesId===id));
+ sim.agents=[crab,worm,other];
+ const stock=eco.resources.clamWorms;
+ for(const prey of [worm,other]){
+  prey.x=crab.x+.074*crab.len*Math.cos(crab.yaw);
+  prey.z=crab.z+.074*crab.len*Math.sin(crab.yaw);
+  prey.bedY=land.height(prey.x,prey.z);prey.y=prey.bedY+.5*prey.height;
+ }
+ crab.satiation=.1;crab.feedTimer=0;
+ sim.step(.05,land,wind,null,eco);
+ assert.equal(worm.deathCause,'predation');
+ assert.ok(other.alive&&eco.resources.clamWorms<stock);
+ assert.ok(Math.abs(eco.marineBalance())<1e-9);
 });

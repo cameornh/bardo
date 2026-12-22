@@ -1,7 +1,7 @@
 import {extendedProbe,followRoute,floorBelow,bodyClearance} from './wildlife-routes.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 import {sampleReachable,pitch,limit} from './wildlife-paths.js';
-import {bedById} from './coastal-bed-stocks.js';
+import {bedById,bedPlots} from './coastal-bed-stocks.js';
 
 // The moving and unloaded animals both follow the edited bottom. A tide can
 // strand a crawler, but it won't climb out of the water or scale a sheer step.
@@ -62,7 +62,8 @@ function openSite(land,plots,s,level,random){
  // grazer whose former meadow has disappeared. Settlement remains separate.
  const sand=plots.filter(p=>level-p.bed>.16&&level-p.bed<4.8);
  const blades=s.meadow?sand.filter(p=>p.patch>=.36):[];
- const sites=blades.length?blades:sand;
+ const preferred=blades.length?blades:bedPlots(s,sand,level);
+ const sites=preferred.length?preferred:sand;
  const start=Math.floor(random()*sites.length);
  for(let i=0;i<sites.length;i++){
   const p=sites[(start+i)%sites.length],angle=random()*Math.PI*2,r=.43*Math.sqrt(random());

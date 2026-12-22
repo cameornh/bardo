@@ -1,3 +1,4 @@
+import {suspendWalker} from '../benthic-walker.js';
 import {startEscape} from './release-response.js';
 import {locomotion} from '../wildlife-locomotion.js';
 import {power,exert,support,observeDanger} from '../wildlife-defence.js';
@@ -9,7 +10,9 @@ import {stepCrabIK,stepBipedIK,stepRayUndulation,stepScallopValves,solveFishSpin
 function poseHeld(actor){
  const {a,elapsed:t,dt,beat,burst,length}=actor;
  const speed=length*(1.7+3*burst);
- if(a.fishSpine){
+ if(a.walk){
+  suspendWalker(a,dt,actor.land,actor.surface,actor.flow);
+ }else if(a.fishSpine){
   const cycle=t%.62;
   solveFishSpine(a,dt,speed,3*Math.sin(beat),Math.max(0,.24-cycle),Math.sin(.5*beat)>0?1:-1,t);
  }else if(a.crabRig){
@@ -61,6 +64,10 @@ function resist(actor,force,fx,fz,vertical,dt,share,shore,p=actor.a){
  const h=link.kind ? .25*length : (link.height??.25*length)*(link.sizeScale??1);
  const ground=shore?.pools?.ground?.(p.x,p.z)??-Infinity;
  const surface=shore?.sea?.height?.(p.x,p.z)??-Infinity;
+ if(link.walk){
+  actor.surface=surface;actor.land=shore?.sim?.land;
+  actor.flow=shore?.sea?.flow?.(p.x,p.z);
+ }
  const gait=support(m,p.y??0,ground,surface,Math.max(.001,h));
  const purchase=gait.speed/Math.max(.001,m.flight,m.run,m.water);
  const pulse=(.25+.75*(.5+.5*Math.sin(beat))**2)*

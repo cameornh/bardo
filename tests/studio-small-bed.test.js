@@ -44,6 +44,9 @@ test('light, food, oxygen and prey limit distinct transfers without same-step re
  const undisturbed=trial({seaCucumbers:.02});
  close(undisturbed.resources.sedimentFood-fed.resources.sedimentFood,
   fed.resources.seaCucumbers-live().resources.seaCucumbers);
+ close(trial({clamWorms:.02}).marineBudget.horseshoeFeeding);
+ const intact=trial({horseshoeCrabs:.02});
+ close(intact.resources.clamWorms-fed.resources.clamWorms,b.horseshoeFeeding);
  const safe=trial({ribbonWorms:.02});
  close(safe.resources.sandAmphipods-fed.resources.sandAmphipods,b.wormPredation);
  const ungrazed=trial({grassCeriths:.02,grassIsopods:.02});
@@ -79,7 +82,7 @@ test('the pre-expansion save funds newcomers from older pools and legacy scenes 
  close(copy.marineBalance());
 });
 
-test('all ten populations persist through startup and a month of day and night',t=>{
+test('all seabed populations persist through startup and a month of day and night',t=>{
  const e=live();e.reset(2187,land.climate);
  let peak=0;
  for(let day=0;day<30;day++){
