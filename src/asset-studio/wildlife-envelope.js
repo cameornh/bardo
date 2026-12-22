@@ -1,3 +1,5 @@
+import {housePose,whorls} from './hermit-house.js';
+import {shellFit} from './sketch-fauna/shell.js';
 import {armPath,armRadius,finSection} from './brief-squid.js';
 import {tailPose,horseshoe} from './benthic-walker.js';
 import {Vector3} from 'three';
@@ -122,6 +124,17 @@ export function envelope(a,{l,w,h},land,mouth){
    segment(out,knee,v(f),.002);
   }
   return out;
+ }
+ if(a.hermit?.home){
+  const {len:d,spiral,form,seed}=a.hermit.home,[x,y,z]=housePose(a);
+  if(spiral){
+   for(const [f,u,b,v] of whorls)out.push(oval(point(x+f*d,y,z),forward,vertical,side,d*u,d*v,d*b));
+  }else{
+   for(const tube of shellFit(form,seed).tubes){
+    for(const [u,v,b,r] of tube)out.push(oval(point(x+u*d,y+v*d,z+b*d),forward,vertical,side,d*r,d*r,d*r));
+   }
+  }
+  if(a.retracted)return out;
  }
  const foot=a.kind&&a.height==null&&a.perch==null&&a.refuge?.gap==null;
  out.push(oval(point(0,foot?.5*h:0,0),forward,vertical,side,.5*l,.5*h,.5*w));

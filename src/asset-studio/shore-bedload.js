@@ -8,6 +8,11 @@ import {DEPOSIT_REACH} from './shore-deposits.js';
 const STROKE_REACH=1.35;
 export const MAX_SWASH_TRAVEL=DEPOSIT_REACH+STROKE_REACH;
 
+// Equivalent ellipsoid for consistency between bedload and carried mass.
+export function grainMass(length,thickness,relativeDensity){
+ return Math.PI/6*length*length*.75*thickness*relativeDensity*1000;
+}
+
 export function looseGrain(length, thickness, relativeDensity, normal, bay) {
  const side=bay?-1:1;
  const slopeX=-normal.nx/normal.ny,slopeZ=-normal.nz/normal.ny;

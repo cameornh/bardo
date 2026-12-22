@@ -18,6 +18,7 @@ import {greyStar} from './shore-sources.js';
 import {pebbleSite} from './sketch-fauna/shingle.js';
 import {shellFrameGLSL,shellGrainGLSL} from './sketch-fauna/shell-grain.js';
 import {appendExuvia} from './horseshoe-crab.js';
+import {appendWhorl,spiralHouse,occupied} from './hermit-house.js';
 import {oldShell,appendShell} from './sketch-fauna/shell-remains.js';
 import {bladeVertexGLSL,bladeFragmentGLSL} from './seagrass-blades.js';
 import {bladeCover} from './coastal-bed-life.js';
@@ -207,6 +208,13 @@ function appendProp(ellipsoids,activeGroup,cx,cy,cz,axes,r,g,b,rough,maxRange,ec
    r, g, b, rough, maxRange, ecoKind, boundR, anchor:activeGroup
   });
   if (activeGroup) activeGroup.indices.push(idx);
+}
+
+function appendVacancy(tile,land,shell,append){
+ if(shell.spiral)return appendWhorl(tile,land,shell,append);
+ const g=appendShell(tile,land,shell,append);
+ g.stoneId='released:'+g.stoneId;
+ return g;
 }
 
 function appendGelDeposit({groups,items,ellipsoids},land,parts){
@@ -706,6 +714,10 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
    const tint = rng() < 0.5 ? [0.80, 0.72, 0.60] : [0.74, 0.65, 0.53];
    const ok1 = pushEllipsoid(sx, sh + size * 0.05, sz, bodyAxes, tint[0] * wet, tint[1] * wet, tint[2] * wet, rough, maxRangeOver || 26);
    if (ok1) {
+    if(liveShore&&sketchWildlife){
+     g.whorl=spiralHouse(size,tint);
+     g.mass=g.whorl.mass;
+    }
     const ox = sx - dx * size * 0.68, oz = sz - dz * size * 0.68;
     const oh = land.height(ox, oz);
     pushEllipsoid(ox, oh + size * 0.025, oz, spAxes, tint[0] * 0.94 * wet, tint[1] * 0.92 * wet, tint[2] * 0.90 * wet, rough, maxRangeOver || 24);
@@ -1589,7 +1601,7 @@ function wrackSector(x,z,bay){
 // stock. Groups are visual samples of the pool, never additional biomass.
 const massPerUnit=19/(1-reserve('wrack'));
 export function wrackSize(group,ecology,manual=group?.manual){
- if(!manual&&!originPresent(group,ecology))return 0;
+ if((!manual||group?.whorl||group?.emptyShell)&&!originPresent(group,ecology))return 0;
  if(!group?.wrackSector||group.detachedAlgae||!ecology)return 1;
  const floor=reserve('wrack');
  const available=Math.max(0,ecology.foodAt('wrack',manual?.parcel?.sector??group.wrackSector)-floor);
@@ -2745,7 +2757,23 @@ export class CoastalPropsView {
   if(this.view?.sketchWildlife)this.syncCasings(this.ecology?.emptyHobbleshells,'shell',appendShell,land,sandTerrain,stones);
   if(this.view?.islandShore){
    this.syncCasings(this.ecology?.benthicBrood?.casts,'exuvia',appendExuvia,land,sandTerrain,stones);
-   this.syncCasings(this.ecology?.crabCuticle?.casts,'carapace',appendExuvia,land,sandTerrain,stones);
+   const life=this.ecology?.crabCuticle;
+   this.syncCasings(life?.casts,'carapace',appendExuvia,land,sandTerrain,stones);
+   this.syncCasings(life?.empties,'vacancy',appendVacancy,land,sandTerrain,stones);
+   // A shell is either a carried part of an animal or a loose rigid body.
+   // Preserve terrain group indices and suppress both grabs and wave motion.
+   if(life?.claimed&&this.lastCasing.claimed!==life.changes){
+    for(const id of Object.keys(life.claimed)){
+     const body=stones.local?.get(id);
+     if(body){
+      const key=body.tile+':'+body.groupId;
+      this.dynamicGroups.delete(key);this.settledEdits.delete(key);
+      stones.local.delete(id);
+     }
+    }
+    this.lastCasing.claimed=life.changes;
+    this.signature=undefined;
+   }
   }
  }
 
@@ -2753,7 +2781,7 @@ export class CoastalPropsView {
   if(!events?.length){this.lastCasing[kind]=0;return;}
   if(events.at(-1).serial===this.lastCasing[kind])return;
   for(const shell of events){
-   if(shell.serial<=this.lastCasing[kind])continue;
+   if(shell.serial<=(this.lastCasing[kind]??0))continue;
    this.lastCasing[kind]=shell.serial;
    const key=Math.floor(shell.x/REED_TILE)+','+Math.floor(shell.z/REED_TILE);
    const edits=this.cuts.get(key)??[];
@@ -2761,7 +2789,7 @@ export class CoastalPropsView {
    const tile=this._loadTile(key,land,sandTerrain);
    const g=append(tile,land.depositionHabitat??land,shell,appendProp);
    edits.push({[kind]:shell});this.cuts.set(key,edits);
-   trackRoof(stones.track(g,key),tile,g);
+   if(!occupied(this.ecology,g))trackRoof(stones.track(g,key),tile,g);
    this.sensoryGrains?.delete(key);
    this.signature=undefined;
   }
@@ -2783,7 +2811,14 @@ export class CoastalPropsView {
     if(cut.sectionLog!=null)sectionLog(tile,tile.groups[cut.sectionLog]);
     else if(cut.fringe)appendFrond(tile,cut.fringe);
     else if(cut.blade)appendBlade(tile,cut.blade);
-    else if(cut.shell)appendShell(tile,land.depositionHabitat??land,cut.shell,appendProp);
+    else if(cut.vacancy||cut.shell){
+     const add=cut.vacancy?appendVacancy:appendShell;
+     const g=add(tile,land.depositionHabitat??land,cut.vacancy??cut.shell,appendProp);
+     // A journaled shell has no procedurally generated counterpart.
+     // Rebind its physical mouth after restoring a beach or tile.
+     const stones=this.view.sea?.stones;
+     if(stones?.track&&!occupied(this.ecology,g))trackRoof(stones.track(g,key),tile,g);
+    }
     else if(cut.exuvia||cut.carapace)appendExuvia(tile,land.depositionHabitat??land,cut.exuvia??cut.carapace,appendProp);
     else if(cut.cordCut)refineCord(tile,cut.cordCut);
     else if(cut.stockCut||cut.burnThrough)splitStock(tile,cut.stockCut??cut.burnThrough);
@@ -2796,6 +2831,7 @@ export class CoastalPropsView {
    this.tiles.set(key, tile);
    for (const g of tile.groups || []) {
     const gKey = key + ':' + g.id;
+    if(occupied(this.ecology,g))continue;
     if (this.settledEdits.has(gKey)) {
      const st = this._activateGroup(key, tile, g);
      this._applyGroupTransform(st);
@@ -3481,7 +3517,7 @@ export class CoastalPropsView {
    }
    for (const e of tile.ellipsoids) {
     if(e.wallOnly||withdrawn(e))continue;
-    if(e.anchor?.origin&&!originPresent(e.anchor,this.ecology))continue;
+    if((e.anchor?.origin||e.anchor?.emptyShell||e.anchor?.whorl)&&!originPresent(e.anchor,this.ecology))continue;
     const body=e.movingPart&&water?.stones?.body(e.movingPart.load.group);
     const dx=e.cx+(body?.dx??0)-ex,dy=(body&&!body.held?(body.floor??e.cy)+body.lift:e.cy)-ey,dz=e.cz+(body?.dz??0)-ez;
     const motionPad=e.movingPart?MAX_SWASH_TRAVEL:0;

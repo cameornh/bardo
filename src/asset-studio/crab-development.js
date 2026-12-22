@@ -14,8 +14,11 @@ export const development={
 };
 const {max,min,floor,cos,sin}=Math;
 const unit=x=>max(0,min(1,x));
-const scale=(p,i)=>p.ratio**(i-p.steps);
-const hours=(p,i)=>24*p.days*p.ratio**i;
+// In species without a terminal molt, maturity and final size are
+// independent. A shelter can limit expansion even after maturity.
+export const openGrowth={first:.72,ratio:1.23,days:14,mature:2};
+export const scale=(p,i)=>p.first!=null?p.first*p.ratio**i:p.ratio**(i-p.steps);
+export const hours=(p,i)=>24*p.days*p.ratio**i;
 
 export function setCrabStage(a,progress){
  const p=development[a.speciesId];
@@ -41,7 +44,7 @@ export function depositCast(life,cast){
 }
 
 function shell(a,i){
- const s=scale(development[a.speciesId],i);
+ const s=scale(a.hermit?openGrowth:development[a.speciesId],i);
  const {speciesId,color}=a;
  return {speciesId,stage:i,len:a.len*s,width:a.width*s,height:a.height*s,color};
 }
@@ -49,9 +52,9 @@ function shell(a,i){
 // Reconstruct a recent cast from the elapsed fraction of the current
 // interval, just as for the horseshoe nursery. No repeated survey on return.
 export function surveyCast(a,life,land){
- const i=a.crabStage;
- if(!(i>0)||!life||a.lifeStage==='adult')return;
- const p=development[a.speciesId],age=hours(p,i)*(a.growth*p.steps-i);
+ const i=a.hermit?.stage??a.crabStage;
+ if(!(i>0)||!life||!a.hermit&&a.lifeStage==='adult')return;
+ const p=a.hermit?openGrowth:development[a.speciesId],age=hours(p,i)*(a.hermit?.progress??(a.growth*p.steps-i));
  if(age>96)return;
  const yaw=a.yaw+Math.PI,dist=a.width*(1+Math.sqrt(age/12));
  const x=a.x+cos(yaw)*dist,z=a.z+sin(yaw)*dist;
@@ -62,9 +65,9 @@ export function surveyCast(a,life,land){
 // already part of the body, not a meal drawn from the plankton ledger.
 // Away cohorts accrue the same costs and stages without storing positions.
 export function growCrab(a,elapsed,eco,land,water){
- const p=development[a.speciesId];
+ const molt=a.hermit,p=molt?openGrowth:development[a.speciesId];
  if(!p||!eco?.crabCuticle)return false;
- if(a.crabStage==null)setCrabStage(a);
+ if(!molt&&a.crabStage==null)setCrabStage(a);
  if(!(elapsed>0)||a.carried||a.falling)return false;
  const oxygen=p.aquatic?unit(((eco.foodAt?.('marineOxygen',a.foodSector??a.sectorKey)??1)-.08)/.32):1;
  const temp=p.aquatic?eco.waterTempC:eco.airTempC;
@@ -75,20 +78,28 @@ export function growCrab(a,elapsed,eco,land,water){
    const rest=min(a.softHours,elapsed);
    a.softHours-=rest;elapsed-=rest;
   }
-  if(a.lifeStage==='adult'||!rate||a.energy<=.4||!elapsed)break;
-  const i=a.crabStage,next=scale(p,i+1);
+  if(!molt&&a.lifeStage==='adult'||!rate||a.energy<=.4||!elapsed)break;
+  const i=molt?.stage??a.crabStage,next=scale(p,i+1);
   const time=hours(p,i)/(rate*unit((a.energy-.4)*3));
-  const remaining=(i+1-a.growth*p.steps)*time;
+  const remaining=(molt?1-molt.progress:i+1-a.growth*p.steps)*time;
+  if(molt){
+   molt.progress=min(1,molt.progress+elapsed/time);
+   // A remote cohort can prepare but only a physically present animal
+   // can cast a skin into the world. No banking excess time in a tight house.
+   if(elapsed<remaining||!(a.shellFit>=a.len*next)||!land||a.retracted)break;
+  }
   if(elapsed<remaining){
    a.growth=min((i+1-1e-8)/p.steps,a.growth+elapsed/(time*p.steps));
    break;
   }
-  const cost=.11*next*next;
+  // Energy is a fraction of current reserves. In continually growing
+  // animals the reserve capacity also scales with body size.
+  const cost=.11*min(1,next)**2;
   if(land){
    const bed=land.height(a.x,a.z),h=a.height*next;
    if(a.releaseAlarm||a.fear>.35||a.y>bed+2*h||p.aquatic&&water<bed+h||
     blocked(barriers(land),a.x,a.y,a.z,a.x,bed+h,a.z,.5*a.width*next)){
-    a.growth=(i+1-1e-8)/p.steps;
+    if(!molt)a.growth=(i+1-1e-8)/p.steps;
     break;
    }
    depositCast(eco.crabCuticle,{...shell(a,i),x:a.x,z:a.z,yaw:a.yaw});
@@ -97,7 +108,11 @@ export function growCrab(a,elapsed,eco,land,water){
   if(a.raidFood)spendRaidFood(a,cost,'maintenance');
   a.energy-=cost;
   a.softHours=6*next;
-  setCrabStage(a,(i+1)/p.steps);
+  if(molt){
+   molt.stage++;molt.progress=0;
+   a.sizeScale=next;a.growth=min(1,molt.stage/p.mature);
+   a.lifeStage=a.growth===1?'adult':'juvenile';
+  }else setCrabStage(a,(i+1)/p.steps);
   changed=true;
   elapsed-=remaining;
  }

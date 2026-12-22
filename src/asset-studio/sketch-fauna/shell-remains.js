@@ -1,6 +1,6 @@
 import {shellFit,shellSurface,growthFrame} from './shell.js';
 import {sketchById} from './residents.js';
-import {looseGrain} from '../shore-bedload.js';
+import {grainMass,looseGrain} from '../shore-bedload.js';
 
 // The resident is retired once, after both predation and natural deaths.
 // Only the mineral shell goes to the beach. Tissue stays in the food ledger.
@@ -31,12 +31,12 @@ export function oldShell(land,x0,z0,width,random){
 // on its flank, with a pale lip and a recessed cavity in the exposed sole.
 export function appendShell(tile,land,shell,append){
  const {form,seed,x,z,len,yaw,serial}=shell;
- const {pivot:[px,py,pz,r],phase,style}=shellFit(form,seed);
+ const {pivot:[px,py,pz,r],phase,style,mouth}=shellFit(form,seed);
  const baseH=land.height(x,z);
  const sx=(land.height(x+.16,z)-baseH)/.16,sz=(land.height(x,z+.16)-baseH)/.16;
  const normal={nx:-sx,ny:1,nz:-sz};
  const grain=looseGrain(len,.095*len,1.45,normal,land.shoreDistance(x,z)>135);
- const mass=Math.PI/6*len*len*.75*grain.thickness*grain.relativeDensity*1000;
+ const mass=grainMass(len,grain.thickness,grain.relativeDensity);
  const g={x,z,baseH,id:tile.groups.length,indices:[],itemIndices:[tile.items.length],fixed:false,
   mass,r:len*.84,grain,emptyShell:shell,stoneId:'hobbleshell:'+x+','+z+':'+(serial??0)};
  const roll=(seed%2?1:-1)*(1.45+.29*Math.sin(phase));
@@ -55,14 +55,15 @@ export function appendShell(tile,land,shell,append){
   // curvature from the living skin, including the shared cross term.
   if(bend)tile.ellipsoids.at(-1).shellBend=[bend[0],bend[1],.5*(bend[2]+bend[3]),.5];
  }
- const aperture=.88*r;
+ const wall=.16*r,throat=mouth+wall,lip=throat+.1*r;
+ const aperture=lip+.19*r;
  for(const row of shellSurface(form,seed,1)){
   const [f,h,b]=row.p;
   const edge=Math.hypot(f-px,b-pz);
   if(h<py-.2*r&&edge<aperture)continue;
   // Keep broad tangent splats from spanning the mouth on small forms.
   const reach=Math.hypot(...row.a,...row.b);
-  const trim=h<py+.4*r?Math.min(1,Math.max(.15,(edge-.49*r)/(1.25*reach))):1;
+  const trim=h<py+.4*r?Math.min(1,Math.max(.15,(edge-throat+.1*r)/(1.25*reach))):1;
   const tint=serial?row.color:row.color.map((c,i)=>.69*c+[.273,.245,.214][i]);
   patch(row.p,rotate(row.a,len*trim),rotate(row.b,len*trim),rotate(row.normal,len*row.thickness),tint,row.bend);
   tile.ellipsoids.at(-1).etch=trim===1?row.etch:growthFrame(row,phase,.079,style,trim);
@@ -72,14 +73,14 @@ export function appendShell(tile,land,shell,append){
  const rim=[];
  for(let i=0;i<14;i++){
   const a=i*Math.PI/7,X=Math.cos(a),Z=Math.sin(a);
-  patch([px+.69*r*X,py-.85*r,pz+.69*r*Z],rotate([-.21*r*Z,0,.21*r*X]),
+  patch([px+lip*X,py-.85*r,pz+lip*Z],rotate([-.305*lip*Z,0,.305*lip*X]),
    rotate([.175*r*X,0,.175*r*Z]),rotate([0,-.11*r,0]),[.83,.746,.612]);
   if(i===0||i===7)rim.push(tile.ellipsoids.length-1);
-  patch([px+.59*r*X,py-.14*r,pz+.59*r*Z],rotate([-.155*r*Z,0,.155*r*X]),
-   rotate([.04*r*X,.62*r,.04*r*Z]),rotate([-.082*r*X,0,-.082*r*Z]),[.34,.246,.169]);
+  patch([px+throat*X,py-.14*r,pz+throat*Z],rotate([-.265*throat*Z,0,.265*throat*X]),
+   rotate([0,.62*r,0]),rotate([-wall*X,0,-wall*Z]),[.34,.246,.169]);
  }
  patch([px,py+.53*r,pz],rotate([.56*r,0,0]),rotate([0,0,.56*r]),rotate([0,-.075*r,0]),[.083,.056,.037]);
- g.openings=[{rim,base:tile.ellipsoids.length-1,radius:.43*r*len,kind:'shell'}];
+ g.openings=[{rim,base:tile.ellipsoids.length-1,radius:mouth*len,kind:'shell'}];
  // Seat the lowest part just into the bed. Rocking and pickup both read
  // the same axes. Put the rotation pivot near the middle of the shell.
  const rise=-bottom-.025*len;

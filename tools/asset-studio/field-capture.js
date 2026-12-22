@@ -95,6 +95,12 @@ export async function openField(){
   if(adult)animals.set(id,{a:adult});
   if(juvenile)young.set(id,juvenile);
  }
+ const hermits=bottom.agents.filter(a=>a.hermit);
+ const giant=hermits.find(a=>a.hermit.home.form===2&&a.hermit.home.len>.25);
+ const small=hermits.find(a=>a.hermit.home.spiral&&a.len*a.sizeScale>.047);
+ if(giant&&small){
+  animals.set('hermit-crab',{a:giant});young.set('hermit-crab',small);
+ }
  const sites=new Map();
  const subjects=['crown-coral','live-sea-star','seagrass-bed','shoal-grass','manatee-grass','sea-whip','sea-sponge','pen-shell','live-sand-dollar','benthic-algae','algal-crust','pore-sponge','sea-star','sargassum-wrack','ribbed-valve','pen-nacre','shell-calc','sand-dollar'];
  const seen=new Set();
@@ -238,13 +244,14 @@ export async function openField(){
    if(id==='snakes'){a.spine=null;a.phase=0;fitSpine(a);}
    if(key)wildlife.sectorRecords.set('gulf:0',{[key]:[a]});
    else {
-    if(young.has(id)&&a.crabRig)a.y=bed+.92*a.height;
+    if(young.has(id)&&a.crabRig)a.y=bed+(a.hermit?.58*a.sizeScale:.92)*a.height;
     wildlife._initAgentRig(a,land);wildlife.agents=[a];
     if(young.has(id)){
-     const p={...young.get(id)},x1=x+.45*a.width,z1=z+(id==='mudbean'?.98:1.69)*a.width,h=land.height(x1,z1);
+     const p={...young.get(id)},w=a.width*(a.hermit?a.sizeScale:1);
+     const x1=x+(a.hermit?.82:.45)*w,z1=z+(id==='mudbean'?.98:1.69)*w,h=land.height(x1,z1);
      Object.assign(p,{x:x1,z:z1,bedY:h,yaw:-.49,visibility:1,emerged:true,burrowDepth:0,burrowX:undefined,burrowZ:undefined});
      setCrabStage(p);
-     p.y=h+p.height*p.sizeScale*(p.crabRig?.92:.5);
+     p.y=h+p.height*p.sizeScale*(p.hermit?.58:p.crabRig?.92:.5);
      wildlife._initAgentRig(p,land);
      if(p.crabRig){
       stepCrabIK(p,1/60,land,0,0,0);
@@ -384,7 +391,8 @@ export async function openField(){
   if(['petal-mite','milk-star','pink-thread'].includes(id))dir.set(.6,1.64,1);
   if(id==='milk-star')dir.set(.95,1.46,.48);
   if(id==='mudbean')dir.set(1,.37,.10);
-  if(id==='brief-squid')dir.set(.29,.61,1);
+  if(id==='brief-squid')dir.set(.255,.725,1);
+  if(id==='hermit-crab')dir.set(1,.63,-.81);
   if(id==='violet-lookout')dir.set(1,.37,.5);
   if(id==='hobbleshell')dir.set(-.038,.75,1);
   if(id==='checker-curl')dir.set(.18,.15,1);
@@ -418,7 +426,8 @@ export async function openField(){
   view.headlamp=!['floating-sargassum','live-sea-star','pen-shell','pen-nacre','ribbed-valve','petal-mite','pink-thread','sargassum-wrack','spionid'].includes(id);
   const intensity=view.headlampIntensity;
   // Low, raking daylight picks out the ridges on a basking shell.
-  if(bask||wader||id==='hobbleshell'){
+  const shellCase=id==='hobbleshell'||id==='hermit-crab';
+  if(bask||wader||shellCase){
    view.headlamp=false;
    view.applyClimate({...land.climate,solarHour:wader?10.9:10.6,cloudCover:.03},view.groundSurface);
   }
@@ -426,7 +435,7 @@ export async function openField(){
   if(development[id]?.aquatic)view.headlampIntensity=.52;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
   if(id==='algal-crust')view.headlamp=false;
-  if(id==='hobbleshell'){view.headlamp=true;view.headlampIntensity=.55;}
+  if(shellCase){view.headlamp=true;view.headlampIntensity=id==='hermit-crab'?.37:.55;}
   if(id==='crown-coral')view.headlampIntensity=.72;
   if(id==='sea-sponge')view.headlampIntensity=.85;
   if(id==='pore-sponge')view.headlampIntensity=.49;
@@ -434,7 +443,7 @@ export async function openField(){
   if(id==='shell-calc'||id==='coquina-clam')view.headlampIntensity=1.1;
   draw.call(view);
   if(id==='sanderling')land.setClimate(light,view.groundSurface);
-  if(bask||wader||id==='hobbleshell')view.applyClimate(light,view.groundSurface);
+  if(bask||wader||shellCase)view.applyClimate(light,view.groundSurface);
   // The swash can move a shell completely out of a macro frame.
   if(id==='sand-dollar'||id==='shell-calc'||id==='sea-star'||id==='ribbed-valve'||id==='sargassum-wrack'){
    const site=sites.get(id);

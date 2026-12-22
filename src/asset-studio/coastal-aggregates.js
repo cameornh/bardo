@@ -179,15 +179,23 @@ export function drawAggregates(patches,bed,time,rows,ellipsoid,record){
  }
 }
 
-export const aggregateFragment=/* glsl */`
+export const suspendedLight=/* glsl */`
  uniform vec3 color;
  uniform float absorption,scattering,opacity,ior,submerged;
+ ${columnGLSL}
+ vec3 throughWater(vec3 lit,vec3 p){
+  vec3 path=p-cameraPosition;
+  return coastalSightPath(lit,cameraPosition,normalize(path),length(path),
+   env(vec3(0,1,0),1.),sunColor,sunDirection,cloudBeam(p));
+ }
+`;
+
+export const aggregateFragment=suspendedLight+/* glsl */`
  uniform mat4 projectionMatrix;
  varying vec2 vGaussian;
  varying vec4 vCore;
  varying vec3 vTint,vCenter,vRimWorld;
  varying float vDensity;
- ${columnGLSL}
  void main(){
   float r2=dot(vGaussian,vGaussian);
   if(r2>9.)discard;
@@ -199,11 +207,7 @@ export const aggregateFragment=/* glsl */`
   bool floating=dot(n,n)<.5;
   if(floating)n=normalize(vec3(0.,1.,0.)+.86*normalize(cameraPosition-p));
   vec3 lit=shadeOriented(vTint,n,p,vec4(.96,0.,1.,0.),sampleSunShadow(p,n),floating?.35:0.);
-  if(submerged>.5){
-   vec3 path=p-cameraPosition;
-   lit=coastalSightPath(lit,cameraPosition,normalize(path),length(path),
-    env(vec3(0,1,0),1.),sunColor,sunDirection,cloudBeam(p));
-  }
+  if(submerged>.5)lit=throughWater(lit,p);
   gl_FragColor=vec4(lit,alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

@@ -10,11 +10,28 @@ const links=7;
 // A compliant arm crown. Integrate the trailing bend of successive sections
 // relative to the head. A muscular strike changes the resting length of the
 // two extensible clubs. The eight arms have fixed lengths throughout.
-export function stepArms(v,dt,flow){
+export function stepArms(v,dt,flow,attention){
  const yaw=v.bodyYaw??v.yaw;
  const p=v.armPose??={yaw,extension:0,bend:Array(links).fill(0),speed:Array(links).fill(0)};
  const turn=atan2(sin(yaw-p.yaw),cos(yaw-p.yaw));
  p.yaw=yaw;
+ // Each lateral eye slews towards the bearing at its own optical centre.
+ // Limit convergence when a target passes behind the other eye.
+ const gaze=p.gaze??=[[0,0],[0,0]];
+ for(const [i,eye] of gaze.entries()){
+  const side=i*2-1;
+  let x=0,y=0;
+  if(attention){
+   const dx=attention.x-v.x,dz=attention.z-v.z;
+   const f=dx*cos(yaw)+dz*sin(yaw)-.49*v.size;
+   const b=side*(dz*cos(yaw)-dx*sin(yaw))-.18*v.size;
+   const h=(attention.y??v.y)-v.y-.028*v.size;
+   const d=hypot(f,b,h)||1;
+   x=limit(f/d,.37);y=limit(h/d,.31);
+  }
+  eye[0]+=(x-eye[0])*(1-exp(-dt*13));
+  eye[1]+=(y-eye[1])*(1-exp(-dt*13));
+ }
  const side=cos(yaw)*((flow?.z??0)-(v.vz??0))-sin(yaw)*((flow?.x??0)-(v.vx??0));
  const reach=v.state==='pursuing baitfish'?1:0;
  p.extension+=(reach-p.extension)*(1-exp(-dt*(reach?24:9)));
@@ -83,7 +100,12 @@ export function drawBriefSquid(v,pixels,point,lobe,line,oval,rows,fade,uw){
   return e;
  }
  if(detail){
-  const N=fine?22:mid?13:7,M=fine?22:mid?12:8,da=PI*2/M;
+  // The visceral mass is inset from the muscular wall, leaving the
+  // water-filled margin and posterior cap translucent. The renderer
+  // composites the thin wall samples back to front over this core.
+  lobe(-.175,-.011,0,.456,.127*squeeze,.137*squeeze,[.46,.241,.162]);
+  lobe(-.137,.089,0,.498,.047,.068,[.685,.508,.387]);
+  const N=fine?18:mid?13:7,M=fine?18:mid?12:8,da=PI*2/M;
   for(let i=0;i<N;i++){
    const u=(i+.5)/N,{x,radius:R}=mantle(u,squeeze);
    const lo=mantle(i/N,squeeze),hi=mantle((i+1)/N,squeeze);
@@ -95,6 +117,12 @@ export function drawBriefSquid(v,pixels,point,lobe,line,oval,rows,fade,uw){
     const n=[-dr,dx*c/.91,dx*b],length=hypot(...n);
     const e=panel(x,h,R*b,[dx,.91*dr*c,dr*b],[0,-da*R*b,da*R*c],.158,
      color,n.map(t=>t/length),[u<.3?PI/(.6*N):0,da*dx/d,0,0]);
+    if(e&&u<.95){
+     // Optical depth per sample accounts for overlapping tangent patches.
+     e.soft=.46;
+     e.density*=1-exp(-(.57+.15*sin(PI*u)));
+     e.trans=.32;
+    }
     if(u<.95&&c>-.72)coat(e,.979+.062*sin(5*u+2*c+shift)+.047*c);
    }
   }
@@ -114,16 +142,30 @@ export function drawBriefSquid(v,pixels,point,lobe,line,oval,rows,fade,uw){
   for(let i=0;i<count;i++){
    const t=(i+.5)/count;
    const {x,y,z,length,height,width,slope:dy}=finSection(v,t,count);
-   const e=lobe(x,y,side*z,length,height,width,
-    [.53,.374,.331],.94,.23,side*dy);
-   if(e){
-    const len=hypot(1,dy);
-    Object.assign(e,{nx:S*side*dy/len,ny:1/len,nz:-C*side*dy/len,micro:true});
-    coat(e,.91+.08*t);
+   // Resolve the span of the thin membrane so its feathered edge
+   // stays narrow even when the whole fin is translucent.
+   const strips=fine?4:mid?2:1;
+   for(let j=0;j<strips;j++){
+    const across=(2*j+1)/strips-1,offset=width*across;
+    const depth=height*(1-.42*across),len=hypot(1,dy);
+    const e=lobe(x,y+offset*dy,side*(z+offset),length,depth,width/strips,
+     [.57,.426,.371],detail?.545-.064*across:.83,detail?.43:.23,side*dy);
+    if(e){
+     Object.assign(e,{nx:S*side*dy/len,ny:1/len,nz:-C*side*dy/len,micro:true});
+     coat(e,.91+.08*t+.04*across);
+    }
    }
   }
  }
  lobe(.46,.012,0,.232,.169,.198,[.55,.386,.321]);
+ for(const side of [-1,1]){
+  lobe(.48,.026,side*.173,.128,.128,.063,[.21,.13,.107]);
+  const eye=lobe(.49,.028,side*.19,.115,.112,.068,[.56,.615,.59],1,.068);
+  if(eye){
+   const [f,h]=v.armPose?.gaze?.[side>0?1:0]??[0,0];
+   eye.iris={side,f,h};eye.rough=.105;eye.micro=true;
+  }
+ }
  if(detail){
   lobe(.389,-.137,0,.175,.059,.083,pearl);
   lobe(.544,-.145,0,.046,.035,.054,copper);

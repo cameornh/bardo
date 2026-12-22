@@ -1,3 +1,4 @@
+import {occupied} from './hermit-house.js';
 import {recordSwashMeal} from './coastal-meal-audit.js';
 
 // The plankton and mollusk ledgers track tissue. Tests, valves and dried
@@ -144,6 +145,7 @@ function updateCover(s,id,amount){
 }
 
 export function originPresent(group,eco){
+ if(occupied(eco,group))return false;
  const id=group?.origin,s=eco?.origins;
  if(!id||!s||group.manual)return true;
  return group.originRank<(s.cover[id]??32);

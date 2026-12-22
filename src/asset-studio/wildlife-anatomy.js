@@ -34,7 +34,7 @@ export function dimensions(a,folded=false){
 // Bulk density (kg/m³) applies to the equivalent ellipsoid. Extending a
 // limb, pulsing a bell or folding up to enter cover cannot change its mass.
 export function animalMass(a,size=dimensions(a)){
- return (a.densityKgM3??1000)*Math.PI/6*size.l*size.w*size.h;
+ return (a.densityKgM3??1000)*Math.PI/6*size.l*size.w*size.h+(a.hermit?.home?.mass??0);
 }
 
 export function spinePoint(a,t,length){

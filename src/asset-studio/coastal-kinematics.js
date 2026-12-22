@@ -111,7 +111,7 @@ export function solveTwoLinkIK(hx, hy, hz, tx, ty, tz, L1, L2, px, py, pz, out =
  return out;
 }
 
-function buildBodyBasis(agent, out) {
+export function buildBodyBasis(agent, out) {
  const yaw = agent.yaw || 0;
  const cosY = Math.cos(yaw);
  const sinY = Math.sin(yaw);
@@ -188,10 +188,11 @@ function cachedHeightAt(cache, land, x, z) {
 }
 
 /**
- * Create zero-allocation 8-leg + 2-claw kinematic rig for a crab agent or placed crab link.
+ * Only walking pairs supply support. In shell carriers the two rear
+ * pairs grip the case instead of taking steps.
  */
 export function createCrabRig(agent, land = null) {
- const scale = agent.crabStage==null?1:agent.sizeScale;
+ const scale = agent.crabStage==null&&!agent.hermit?1:agent.sizeScale;
  const width = (agent.width || 0.04)*scale;
  const len = agent.len?agent.len*scale:width*.82;
  const height = agent.height?agent.height*scale:width*.45;
@@ -202,18 +203,19 @@ export function createCrabRig(agent, land = null) {
  const isGhost = agent.speciesId === 'ghost-crab';
 
  const legs = [];
+ const pairs = agent.hermit ? 2 : 4;
  for (const side of [-1, 1]) {
-  for (let index = 0; index < 4; index++) {
+  for (let index = 0; index < pairs; index++) {
    const isPaddle = isSwimming && index === 3;
    const spanScale = index === 1 || index === 2 ? 1.08 : 0.94;
    const reach = (isPaddle ? width * 0.46 : (isGhost ? width * 0.68 : width * 0.58)) * spanScale;
    const L1 = reach * 0.48;
    const L2 = reach * 0.66;
    const hipSide = side * hw * (isPaddle ? 0.78 : 0.88);
-   const hipFwd = hl * (0.56 - index * 0.42);
+   const hipFwd = hl * (0.56 - index * (pairs===2?.69:.42));
    const hipUp = -ht * 0.14;
    const restSide = side * (hw * 0.88 + reach * (isPaddle ? 0.70 : 0.74));
-   const restFwd = hl * (0.80 - index * 0.54);
+   const restFwd = hl * (0.80 - index * (pairs===2?1.18:.54));
 
    const yaw = agent.yaw || 0;
    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
@@ -289,7 +291,7 @@ export function createCrabRig(agent, land = null) {
   gaitClock: (agent.phase || 0) * 0.5,
   comHeave: 0,
   pelagicSwim: 0,
-  supportCount: 8,
+  supportCount: legs.length,
  };
  agent.crabRig = rig;
  return rig;
@@ -302,7 +304,7 @@ export function createCrabRig(agent, land = null) {
  */
 export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, alertStage = 0, time = 0) {
  const rig = agent.crabRig || createCrabRig(agent, land);
- const scale = agent.crabStage==null?1:agent.sizeScale;
+ const scale = agent.crabStage==null&&!agent.hermit?1:agent.sizeScale;
  const width = (agent.width || 0.04)*scale;
  const len = agent.len?agent.len*scale:width*.82;
  const height = agent.height?agent.height*scale:width*.45;
@@ -488,7 +490,8 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
 
   // First catch emergency overstretch up to the alternating tetrapod swing budget;
   // beyond that, slide lagging stance feet softly forward without lifting all legs off sand
-  const hardSwingCap = legs.length - (runBlend < 0.65 ? 4 : 2);
+  const pairs = legs.length / 2;
+  const hardSwingCap = legs.length - (runBlend < 0.65 ? pairs : pairs / 2);
   for (let i = 0; i < legs.length; i++) {
    const leg = legs[i];
    if (!leg.inSwing && drifts[i] > (leg.L1 + leg.L2) * 0.90) {
@@ -524,11 +527,11 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
     if (excess <= 0) continue;
     // Cruse Rule 1: prevent adjacent ipsilateral legs from swinging simultaneously;
     // at slow walk also inhibit direct contralateral partner
-    const sideOffset = leg.side < 0 ? 0 : 4;
+    const sideOffset = leg.side < 0 ? 0 : pairs;
     const prevSwing = leg.index > 0 && legs[sideOffset + leg.index - 1].inSwing;
-    const nextSwing = leg.index < 3 && legs[sideOffset + leg.index + 1].inSwing;
+    const nextSwing = leg.index + 1 < pairs && legs[sideOffset + leg.index + 1].inSwing;
     if (prevSwing || nextSwing) continue;
-    const contraIdx = (leg.side < 0 ? 4 : 0) + leg.index;
+    const contraIdx = (leg.side < 0 ? pairs : 0) + leg.index;
     if (runBlend < 0.45 && legs[contraIdx].inSwing) continue;
     const groupBonus = leg.phaseGroup === prefGroup ? 1.25 : 0.92;
     const score = (excess / Math.max(1e-4, pepDist)) * groupBonus;

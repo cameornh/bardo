@@ -1,3 +1,4 @@
+import {caseClearance} from './hermit-house.js';
 import {dimensions} from './wildlife-anatomy.js';
 // Local travel speed (m/s), search radius (m), tolerated water above the
 // floor. "wet" requires immersion, "shore" accepts both sides of the tide.
@@ -38,7 +39,8 @@ export const profile=a=>profiles.get(a.speciesId??a.kind);
 export const established=new Set(['mudbean','petal-mite','pink-thread']);
 export const swimmers=new Set(['grass-shrimp','pinfish','baitfish','killifish','checker-curl','blue-veilfin','diamondback-terrapin']);
 export function body(a){
- const {l,w,h}=dimensions(a,true);
+ const size=dimensions(a,true);
+ const {l,w,h}=a.hermit?.home?caseClearance(a,size):size;
  return {l,w,h,r:.44*Math.max(l,w),cross:.5*Math.max(h,w)};
 }
 export const inCover=a=>a.refuge?.gap!=null;

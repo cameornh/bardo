@@ -317,7 +317,6 @@ export function drawVisitors(visitors,camera,limit,out,land,oval,span,physical=n
   }
   if(v.speciesId==='brief-squid'&&fishPixels!=null){
    drawBriefSquid(v,2*r*fishPixels/max(.01,distance),point,lobe,line,oval,out,fade,uw);
-   for(const side of [-1,1])squidEye(side,[.49,.53,.53]);
   }else if(v.speciesId==='brief-squid'){
    const contraction=.95+.05*cos(p),flesh=[.52,.34,.32],silver=[.49,.53,.53];
    lobe(-.22,0,0,.65,.20*contraction,.22*contraction,flesh,.93,.17);
@@ -741,7 +740,8 @@ export function stepGulfHunters(school,dt,ctx,squidNeighbors=[]){
    const posture=v.yaw+(escape?PI:0);
    const diff=posture-(v.bodyYaw??v.yaw);
    v.bodyYaw=(v.bodyYaw??v.yaw)+Math.atan2(sin(diff),cos(diff))*(1-Math.exp(-6*dt));
-   if(ctx.smallBedWildlife)stepArms(v,dt,ctx.sea?.flow?.(v.x,v.z));
+   if(ctx.smallBedWildlife)stepArms(v,dt,ctx.sea?.flow?.(v.x,v.z),
+    escape?{x:v.x-dx,z:v.z-dz}:prey);
   }
   if(prey && inWaterway(v,ctx,v.visibility>.5) && hypot(prey.x-v.x,prey.z-v.z,prey.y-v.y)<v.size+.08){
    if(prey.speciesId==='brief-squid'){

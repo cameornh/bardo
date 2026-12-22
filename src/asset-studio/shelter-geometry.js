@@ -1,3 +1,4 @@
+import {address,bulbHouse,foldedRadius} from './hermit-house.js';
 import {openings} from './refuge-interiors.js';
 import {clear} from './shelter-clearance.js';
 import {body,profile} from './shelter-traits.js';
@@ -12,7 +13,20 @@ import {barriers,blocked,nearbyBarriers} from './wildlife-barriers.js';
 import {floorBelow} from './wildlife-routes.js';
 
 function shapes(tile,g,moving=false){
- if(g.openings)return openings(tile,g,moving);
+ if(g.whorl){
+  const e=tile.ellipsoids[g.indices[0]],p=moving?posedLobe(e,0,{}):e;
+  return [{kind:'whorl',x:p.cx,y:p.cy,z:p.cz,radius:foldedRadius(g.whorl.fit),depth:g.whorl.len,
+   house:g.whorl,address:address(g),origin:g.origin,originRank:g.originRank}];
+ }
+ if(g.openings){
+  const parts=openings(tile,g,moving);
+  if(g.emptyShell){
+   const {len,form,seed}=g.emptyShell;
+   parts[0].house=bulbHouse(len,form,seed);
+   parts[0].address=address(g);
+  }
+  return parts;
+ }
  const rows=[];
  for(const i of g.indices){
   const e=tile.ellipsoids[i];
@@ -23,24 +37,24 @@ function shapes(tile,g,moving=false){
  }
  return rows;
 }
-const solid=g=>g.openings||g.timber||g.outcrop||g.grain?.stone&&g.grain.length>.056;
+const solid=g=>g.whorl||g.openings||g.timber||g.outcrop||g.grain?.stone&&g.grain.length>.056;
 // Keep a compact copy of each potentially useful wave-driven slab. The
 // physics tile can be released while the body rolls away from its origin.
 const sources=new WeakMap(),settled=new WeakMap();
 export function trackRoof(body,tile,g){
  if(!body||!solid(g))return;
- if(g.openings){
+ if(g.openings||g.whorl){
   // A remote patch of the outer whorl can become the new bottom when
   // the case rolls. Keep all support axes, without retaining the tile.
   const slots=g.indices,copy=i=>slots.indexOf(i);
-  const mouths=g.openings.map(o=>({...o,rim:o.rim.map(copy),base:copy(o.base)}));
+  const mouths=g.openings?.map(o=>({...o,rim:o.rim.map(copy),base:copy(o.base)}));
   const ellipsoids=slots.map(i=>{
    const {cx,cy,cz,ax,ay,az,bx,by,bz,nx,ny,nz}=tile.ellipsoids[i];
    return {cx,cy,cz,ax,ay,az,bx,by,bz,nx,ny,nz};
   });
   const group={x:g.x,z:g.z,baseH:g.baseH,grain:g.grain,stoneId:body.id,
-   openings:mouths,indices:slots.map((_,i)=>i),itemIndices:[]};
-  sources.set(body,{group,ellipsoids,load:bindBedload({ellipsoids},group),journal:!!g.emptyShell?.serial});
+   openings:mouths,emptyShell:g.emptyShell,whorl:g.whorl,origin:g.origin,originRank:g.originRank,indices:slots.map((_,i)=>i),itemIndices:[]};
+  sources.set(body,{group,ellipsoids,load:bindBedload({ellipsoids},group),journal:!!(g.emptyShell?.serial||g.whorl?.serial)});
   return;
  }
  if(!g.grain?.stone)return;
@@ -60,11 +74,15 @@ export function shelterChanges(props,land,sand,near=()=>true){
  }
  for(const body of sea?.stones?.local?.values()??[]){
   const s=sources.get(body);
+  if(body.held&&s&&(s.group.emptyShell||s.group.whorl)){
+   rows.set(body.tile+':'+body.groupId,[]);
+   continue;
+  }
   if(body.held||!s?.journal&&!body.revision&&!body.generation&&!body.travel)continue;
   if(!s||!near(body.px,body.pz)&&!near(body.birthX,body.birthZ))continue;
   const key=body.tile+':'+body.groupId;
   if(props.dynamicGroups?.has(key)||rows.has(key))continue;
-  if(s.revision!==body.revision||s.floor!==body.floor){
+  if(!s.cover||s.revision!==body.revision||s.floor!==body.floor){
    bedloadPose(s.load,sea,land,sand);
    s.cover=shapes(s,s.group,true);
    s.revision=body.revision;s.floor=body.floor;
@@ -82,6 +100,9 @@ export function shelterChanges(props,land,sand,near=()=>true){
   if(!relevant&&(!edit||st.held||settled.has(edit)))continue;
   if(g.grain)props.grainPose(g,tile,land,sand);
   const cover=shapes(tile,g,true);
+  // An existing tenant follows a lifted case. Another animal cannot
+  // take possession until it has been released.
+  if(st.held||body?.held)for(const p of cover)if(p.house)p.held=true;
   if(relevant)rows.set(key,cover);
   if(edit&&!st.held)settled.set(edit,{x:g.x,z:g.z,parts:cover});
  }
@@ -131,9 +152,11 @@ export class ShelterGeometry{
   if(this.tiles.size>=640)this.tiles.delete(this.tiles.keys().next().value);
   this.tiles.set(id,rows);return rows;
  }
- nearby(x,z,range,cache){
+ nearby(x,z,range,cache,includeWhorls=false){
   const parts=[];
-  const close=p=>Math.abs(p.x-x)<=range+p.r&&Math.abs(p.z-z)<=range+p.r;
+  const close=p=>Math.abs(p.x-x)<=range+p.r&&Math.abs(p.z-z)<=range+p.r&&
+   (!p.house||(!this.ecology?.crabCuticle?.claimed?.[p.address]&&
+    (p.kind!=='whorl'||includeWhorls&&(!p.origin||p.originRank<(this.ecology?.origins?.cover[p.origin]??32)))));
   for(const p of this.loose)if(close(p))parts.push(p);
   const cell=v=>Math.floor(v/REED_TILE);
   for(let i=cell(x-range-.32);i<=cell(x+range+.32);i++)

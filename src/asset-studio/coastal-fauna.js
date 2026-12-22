@@ -44,7 +44,8 @@ import {findDuneRefuge} from './coastal-dune-broods.js';
 import {swaleWater,growJuvenile} from './coastal-swales.js';
 import {youngStage} from './coastal-fish-nursery.js';
 import {anchorSnail,returnSnailShell} from './coastal-periwinkles.js';
-import {releaseShell} from './coastal-hermits.js';
+import {drawHermit} from './hermit-form.js';
+import {houseHermit,releaseShell} from './coastal-hermits.js';
 import {exposedShare,carcassPortions,addRemains,advanceRemains,prioritizeRemains} from './coastal-carrion.js';
 import {strandMouths} from './coastal-hoppers.js';
 import {shoreMouths,bedMouths,countBedGrazer} from './coastal-crab-budget.js';
@@ -59,7 +60,7 @@ import {turnCarried} from './island-shore/hand-tilt.js';
 import {WildlifeHover} from './wildlife-hover.js';
 import {drawTubeWorms} from './coastal-bed-life.js';
 import {drawRafts} from './shore-sources.js';
-import {AGGREGATE_LIMIT,aggregateFragment} from './coastal-aggregates.js';
+import {AGGREGATE_LIMIT,aggregateFragment,suspendedLight} from './coastal-aggregates.js';
 import {drawMicroLife} from './coastal-microlife.js';
 import {digging,seatPose} from './fauna-contact.js';
 import {seabirdGuild} from './coastal-seabirds.js';
@@ -1079,7 +1080,10 @@ export class CoastalFaunaSim {
    }, spec);
    // The first hard shell can cover less than 20% of the growth clock.
    initAgentDrives(a, rng, this.smallBedWildlife&&development[a.speciesId]?0:undefined);
-   if(a.guild==='hermitCrabs')a.shellFit??=a.len*(spec.sizeScale??a.sizeScale)*1.06;
+   if(a.guild==='hermitCrabs'){
+    if(this.smallBedWildlife)houseHermit(a);
+    else a.shellFit??=a.len*(spec.sizeScale??a.sizeScale)*1.06;
+   }
    const sp = a.speciesId;
    if(!(sp==='racerunner' && this.ecology?.duneHunterBudgets?.racerunners) && !spec.skipNursery && (!returning || spec.lifeStage!=='juvenile' || sp==='bonnethead-shark'))registerNursery(this.sectorRecords.get(secKey),a,land,swaleWater(this));
    if((sp==='laughing-gull'||sp==='royal-tern') && !returning && a.brood)spec.nestStart=a.nestStart=a.brood.start;
@@ -1210,7 +1214,7 @@ export class CoastalFaunaSim {
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+90211+epoch)):null;
    openSector(this,secKey,habitat,pushAgent,exchangeRng,bedRandom);
    if(fresh&&this.smallBedWildlife)for(const a of this.agents){
-    if(a.sectorKey===secKey&&a.crabStage>0)surveyCast(a,this.ecology?.crabCuticle,land);
+    if(a.sectorKey===secKey&&(a.crabStage>0||a.hermit?.stage>0))surveyCast(a,this.ecology?.crabCuticle,land);
    }
    if(fresh&&this.habitatTravel&&this.sketchWildlife){
     (this._shelters??=new Shelters()).seed(this,land,seaLevel,secKey,habitatTiles);
@@ -2343,6 +2347,12 @@ export class CoastalFaunaSim {
     child.age = 0;
     child.reproEnergy = 0;
     if(parent.crabStage!=null)child.softHours=0;
+    if(parent.guild==='hermitCrabs'){
+     // Clockless previews sample recruits from the background shore.
+     // A new juvenile cannot inherit its parent's shell or withdrawal.
+     child.shellFit=child.len*child.sizeScale*1.06;
+     child.shellWait=0;child.retracted=false;
+    }
     this._initAgentRig(child, activeLand);
     newBirths.push(child);
     return child;
@@ -2422,8 +2432,8 @@ export class CoastalFaunaSim {
      a.swimFromX=a.x; a.swimFromY=a.y; a.swimFromZ=a.z;
     }
     a.age=(a.age??0)+elapsedHours;
-    if(a.crabStage!=null){
-     if(elapsedHours>0&&(a.lifeStage==='juvenile'||a.softHours>0)&&
+    if(a.crabStage!=null||a.hermit){
+     if(elapsedHours>0&&(a.hermit||a.lifeStage==='juvenile'||a.softHours>0)&&
       growCrab(a,elapsedHours,ecology,activeLand,waterHeightAt(sea,activeLand,a.x,a.z))&&a.crabRig)
       createCrabRig(a,activeLand);
     }else if(a.walk&&elapsedHours>0&&(a.lifeStage!=='adult'||a.softHours>0)){
@@ -2517,7 +2527,7 @@ export class CoastalFaunaSim {
     if(a.alive!==false)return true;
     if(this.sketchWildlife&&a.speciesId==='hobbleshell')leaveShell(a,ecology);
     if(a.guild==='marshPeriwinkles')returnSnailShell(a,this.sectorRecords.get(a.sectorKey)?.vacantShells);
-    if(a.shellFit)releaseShell(a,this.sectorRecords.get(a.sectorKey)?.vacantShells);
+    if(a.shellFit)releaseShell(a,this.sectorRecords.get(a.sectorKey)?.vacantShells,ecology);
     return false;
    });
    if (newBirths.length) {
@@ -2853,7 +2863,11 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const size=Math.max(.01,dimensions.len||0,dimensions.width||0,dimensions.wingSpan||0,dimensions.height||0);
   const sourceDistance=focalPixels?dist*150/(focalPixels*size):dist/detailDistance;
   if(rawA.fishSpine)resolveFishSpine(rawA.fishSpine);
-  if(a.bedAnimal){
+  if(a.hermit?.home){
+   const pixels=cameraPos?dimensions.len*(focalPixels||600)/Math.max(.02,dist):200;
+   if(pixels<.46)continue;
+   drawHermit(a,out,pixels,vis*fade,a.y<(sim.swaleLevel??0)?1:0,pushEllipsoid,pushSegment);
+  }else if(a.bedAnimal){
    const pixels=cameraPos?dimensions.len*(focalPixels||600)/Math.max(.02,dist):200;
    if(pixels<.65)continue;
    drawSmallBed(a,displayBed,pixels,out,pushEllipsoid,vis*fade);
@@ -3426,6 +3440,11 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  if(e.mouse){core.set(e.mouse.tag,i4);axis.set(e.mouse.frame,i4);buffers.mate.set(e.mouse.pose,i4);}
  if(e.bird){core.set(e.bird.tag,i4);axis.set(e.bird.frame,i4);buffers.mate.set(e.bird.pose,i4);}
  if(e.terrapin)core.set(e.terrapin.tag,i4);
+ if(e.iris){
+  const l=Math.hypot(e.ax,e.az),w=Math.hypot(e.sx,e.sz);
+  core.set([e.iris.f,e.iris.h,e.iris.side,-3.375],i4);
+  axis.set([e.ax/l,e.az/l,1/l,1/w],i4);
+ }
  if(e.aggregate){
   core[i4]=e.aggregate.x;core[i4+1]=e.aggregate.y;core[i4+2]=e.aggregate.z;
  }
@@ -3651,7 +3670,7 @@ export class CoastalFaunaView {
    }
   `;
 
-  const makeFrag = (isOpaque) => lighting + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL+terrapinGLSL+beachBirdGLSL+beachMouseGLSL:'') + `
+  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL+terrapinGLSL+beachBirdGLSL+beachMouseGLSL:'') + `
    float skinDistance(vec2 d,float width){
     float h=max(0.,1.-abs(d.x-d.y)/width);
     return min(d.x,d.y)-.25*width*h*h;
@@ -3779,6 +3798,27 @@ export class CoastalFaunaView {
      if(vCore.w< -3.5)nSurf=formNormal;
     #endif
     vec3 pigment=vCore.w == -2. ? bonnetheadPigment(dot(nSurf,vTint)) : vTint;
+    if(vCore.w == -3.375){
+     // Position and normal on the curved lens in the animal's frame.
+     // A dorsal iris flap closes over the pupil in bright conditions.
+     vec3 q=pSurf-vCenter;
+     vec2 lateral=vec2(-vFrame.y,vFrame.x)*vCore.z;
+     vec3 local=normalize(vec3(dot(q.xz,vFrame.xy)*vFrame.z,q.y*vFrame.z,dot(q.xz,lateral)*vFrame.w));
+     nSurf=normalize(vRimNormal+vDomeNormal*dome);
+     vec3 pole=normalize(vec3(vCore.xy+vec2(.19,.13),1.));
+     vec3 right=normalize(vec3(pole.z,0.,-pole.x));
+     vec2 uv=vec2(dot(local,right),dot(local,cross(pole,right)));
+     float rad=length(uv),aa=clamp(fwidth(rad),.009,.14);
+     float light=smoothstep(.015,.49,sunDirection.y*dot(sunColor,vec3(.25,.6,.15)));
+     float a=atan(uv.y,uv.x);
+     float ray=.035*sin(36.*a+4.*rad)+.029*cos(61.*a-2.*rad);
+     vec3 iris=mix(vec3(.74,.462,.212),pigment,smoothstep(.54,.78,rad))+ray;
+     iris*=1.-.78*smoothstep(.78,.94,rad);
+     float disk=length(uv*vec2(1.,1.+.2*light))-.642;
+     float flap=uv.y+.12-.98*uv.x*uv.x-.93*(1.-light);
+     float aperture=max(max(disk,flap),-dot(local,pole));
+     pigment=mix(vec3(.006,.009,.012),iris,smoothstep(-aa,aa,aperture));
+    }
     if(vCore.w == -3.25)pigment=mantlePigment(vec3(vMate.xy+vMate.zw*dome,vFrame.x+vFrame.y*dome),pigment,pSurf,nSurf);
     float sunVis = sampleSunShadow(pSurf, nSurf);
     if(vBrush.w<0.){
@@ -3851,6 +3891,7 @@ export class CoastalFaunaView {
 
     float hazeV = ${view.beachDetail?'gaussianAerialVeil(length(cameraPosition-pSurf),hazeDensity)':'1.0-exp(-length(cameraPosition-pSurf)*.00028*max(1.0,hazeDensity))'};
     lit = mix(lit, hazeColor, hazeV);
+    ${inWater?'lit=throughWater(lit,pSurf);':''}
     gl_FragColor = vec4(lit, ${isOpaque ? '1.0' : 'alpha'});
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -3962,6 +4003,15 @@ export class CoastalFaunaView {
    }));
    this.aggregateMesh.frustumCulled=false;
    this.aggregateMesh.visible=false;
+   // Underwater, blending translucent tissue into the opaque capture
+   // would scatter it over the distance to the seabed behind it.
+   if(view.islandShore){
+    this.waterSkin=new T.Mesh(this.softGeometry,new T.ShaderMaterial({
+     uniforms:this.aggregateMesh.material.uniforms,transparent:true,depthWrite:false,depthTest:true,
+     side:T.DoubleSide,vertexShader,fragmentShader:makeFrag(false,true)
+    }));
+    this.waterSkin.frustumCulled=false;
+   }
   }
  }
 
@@ -4170,13 +4220,15 @@ export class CoastalFaunaView {
 
  drawAggregates(renderer,camera,water){
   const mesh=this.aggregateMesh;
-  if(!mesh?.visible)return;
+  const skin=water.submerged.value&&this.waterSkin&&this.softMesh.visible;
+  if(!mesh?.visible&&!skin)return;
   const u=mesh.material.uniforms;
   if(u.submerged!==water.submerged){
    for(const key of ['submerged','color','absorption','scattering','opacity','ior','columnState','columnOrigin',
     'columnBed','columnPigment','columnFlux','columnFluxOrigin','columnFocus'])u[key]=water[key];
   }
-  renderer.render(mesh,camera);
+  if(skin)renderer.render(this.waterSkin,camera);
+  if(mesh.visible)renderer.render(mesh,camera);
  }
 
  drawShadows(renderer, shadowCamera) {
@@ -4319,6 +4371,7 @@ export class CoastalFaunaView {
   this.softMesh.removeFromParent();
   this.softGeometry.dispose();
   this.softMaterial.dispose();
+  this.waterSkin?.material.dispose();
   this.aggregateMesh?.geometry.dispose();
   this.aggregateMesh?.material.dispose();
   this.shadowMaterial.dispose();

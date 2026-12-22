@@ -503,7 +503,7 @@ const inventory=[
   "id": "hermit-crab",
   "name": "Thin-Striped Hermit Crab",
   "latin": "Clibanarius vittatus",
-  "note": "Shell-Carrying Crab. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
+  "note": "Shell-Carrying Crab. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover. These crabs keep growing as adults. When space runs out, a crab seeks a roomier shell and leaves the old one for a neighbor. A molt leaves a pale cast with empty legs and pincers. The largest crabs carry hobbleshells. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",
@@ -602,7 +602,7 @@ const inventory=[
   "id": "hobbleshell",
   "name": "Hobbleshell",
   "latin": "Imagined species",
-  "note": "Look for fans of chalky spines, rosy freckles and worn growth lines that curl around the knobs. Between hops it tucks its plum feet inside. An empty case often lies on its side with the opening exposed. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground. After death the hollow case can house a much smaller animal."
+  "note": "Look for fans of chalky spines, rosy freckles and worn growth lines that curl around the knobs. Between hops it tucks its plum feet inside. An empty case often lies on its side with the opening exposed. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground. After death the hollow case can shelter small animals. Wide openings let large hermit crabs take the shell away."
  },
  {
   "status": "Beach",
@@ -737,7 +737,7 @@ const inventory=[
   "id": "brief-squid",
   "name": "Atlantic brief squid",
   "latin": "Lolliguncula brevis",
-  "note": "Watch the broad fins ripple beside the blunt mantle. Its iridescent skin shifts color as it turns. Two feeding tentacles extend beyond eight shorter arms. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The mantle turns as the squid switches from swimming to jetting."
+  "note": "Broad fins ripple along the blunt end of the mantle. Look for a solid core beneath the translucent, iridescent skin. The eyes track prey and the pupils narrow to crescents in bright light. Two feeding tentacles extend beyond eight shorter arms. Breaks off its route to escape a grab and stays wary of nearby reaches in the water. Immersion gives it purchase. A long struggle leaves less strength for the next swim. The mantle turns as the squid switches from swimming to jetting."
  },
  {
   "status": "Beach",

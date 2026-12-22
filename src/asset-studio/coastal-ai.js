@@ -8,7 +8,7 @@ import {observeDanger,respondToCue} from './wildlife-defence.js';
 import {stepEscape,watchLanding} from './island-shore/release-response.js';
 import {barrierTraits,stepBarrierResident} from './barrier-residents.js';
 import {aquaticSpecies as AQUATIC_SPECIES,packReserves,reserveRates,advanceReserves,reserveInputs,reserveOutputs} from './wildlife-metabolism.js';
-import {shellRefuge,withdrawHermit} from './coastal-hermits.js';
+import {shellRefuge,withdrawHermit,seekHouse} from './coastal-hermits.js';
 import {usableRefuge} from './coastal-dune-broods.js';
 import {climbStem,marshCover,stemIntact} from './coastal-periwinkles.js';
 import {takeBite} from './coastal-carrion.js';
@@ -1087,7 +1087,7 @@ function stepPhysiology(a, dt, ctx, isPlaced, exposure) {
    a.sizeScale = 1.0;
   }
  }
- if (!isPlaced && !a.bedAnimal && !isDuneHunter(a.guild) && !hunterProfiles[a.speciesId] && a.guild!=='pinfish' && a.guild!=='marshPeriwinkles' && a.guild!=='hermitCrabs' && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
+ if (!isPlaced && !a.bedAnimal && !isDuneHunter(a.guild) && !hunterProfiles[a.speciesId] && a.guild!=='pinfish' && a.guild!=='marshPeriwinkles' && (a.guild!=='hermitCrabs'||!ctx.smallBedWildlife&&!ctx.ecology) && a.guild!=='fiddlerCrabs' && a.guild!=='swimmingCrabs' && a.guild!=='moleCrabs' && a.guild!=='coquinaClams' && a.guild!=='bayScallops' && !isFlier(a.guild) && !calendarManaged(a.speciesId) && a.lifeStage === 'adult' && a.energy > 0.80 && (a.satiation ?? 0) > 0.42 && a.stamina > 0.48) {
   a.reproEnergy = (a.reproEnergy || 0) + dt * 0.065;
   if (a.reproEnergy >= 1.0 && ctx.onBirth) {
    a.reproEnergy = 0;
@@ -3579,10 +3579,19 @@ function aiHermitCrab(a, dt, ctx, isPlaced, s) {
   const cyber = stepCyberneticLoop(a, dt, {threat: a.fear, satiation: a.energy, fatigue: a.fatigue, foodAvail: 0.75}, {wSafe: 2.8, wForage: 1.15, wRest: 1.10, satiatedRest: 0.70, hysteresis: 0.16});
 
   const threatened=a.fear>.28 || cyber.activeDrive==='escape';
+  const goal=!threatened&&!(a.shellWait>0)&&a.energy>.4&&localW.saltation<=.55&&seekHouse(a,ctx);
   const wait=threatened?1.2:Math.max(0,(a.shellWait??0)-dt);
   a.shellWait=wait;
   if (wait>0) {
    withdrawHermit(a,wait);
+  } else if (goal) {
+   notice(a,goal.address,'shell',goal.x,goal.y,goal.z,.62,time,.45);
+   const dx=goal.x-a.x,dz=goal.z-a.z,d=Math.hypot(dx,dz),yaw=Math.atan2(dz,dx);
+   const speed=.095*Math.sqrt(a.sizeScale)*Math.max(0,Math.cos(yaw-a.yaw));
+   smoothSteer(a,yaw,dt,{maxYawRate:2.8,yawAccel:6,targetSpeed:Math.min(d*2,speed),speedRate:5,rollGain:.05});
+   a.vx=Math.cos(a.yaw)*a.speed;a.vz=Math.sin(a.yaw)*a.speed;
+   a.x+=a.vx*dt;a.z+=a.vz*dt;
+   a.retracted=false;a.state='inspecting-shell';a.stateLabel='approaching an empty shell';
   } else if (cyber.activeDrive === 'rest' || localW.saltation > 0.55) {
    a.retracted = false;
    a.vx = 0; a.vz = 0; a.speed = 0;

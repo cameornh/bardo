@@ -102,7 +102,19 @@ export function shellFit(form,seed){
   }
   return points;
  });
- const fit={...growth,tubes,sole,pivot};
+ // Branch roots that share the basal bulb thicken the inner lip.
+ // Estimate the extra cross section relative to the main chamber,
+ // tapering to zero for branches rooted outside the bulb. A narrow
+ // opening can lead to a deep chamber. The shell is fictional.
+ const [x,y,z,r]=pivot;
+ let loading=0;
+ for(let i=1;i<tubes.length;i++){
+  const [u,v,w,b]=tubes[i][0];
+  const distance=hypot(u-x,v-y,w-z);
+  loading+=(b/r)**2*Math.min(1,Math.max(0,(r-distance)/b));
+ }
+ const mouth=.43*r/(1+loading);
+ const fit={...growth,tubes,sole,pivot,mouth};
  if(fits.size>=96)fits.delete(fits.keys().next().value);
  fits.set(key,fit);
  return fit;

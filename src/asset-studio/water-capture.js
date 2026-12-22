@@ -237,8 +237,12 @@ export class WaterCapture{
   view.uniforms.cameraWorld.value=camera.matrixWorld;
   view.uniforms.clipFloor.value=-1e10;u.clipWaves.value=false;
   if(mirrorOnly)return;
-  view.drawObjects(camera);
-  if(!u.submerged.value)view.garden?.fauna?.drawAggregates?.(r,camera,u);
+  const fauna=view.garden?.fauna;
+  const deferred=u.submerged.value&&fauna?.waterSkin&&fauna.softMesh.visible;
+  if(deferred)fauna.softMesh.visible=false;
+  try{view.drawObjects(camera);}
+  finally{if(deferred)fauna.softMesh.visible=true;}
+  if(!u.submerged.value)fauna?.drawAggregates?.(r,camera,u);
   view.garden?.reeds.draw(r,camera,u.submerged.value?1:-1);
   const ocean=view.oceanView;
   const dryPolished=!sea&&!view.garden&&!view.nonPolishedLiquid;

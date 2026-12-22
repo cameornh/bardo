@@ -8,7 +8,7 @@ export const crabForms={
  'fiddler-crab':{...walking,largeClaw:major},
  'blue-crab':paddle,'speckled-crab':paddle
 };
-// Legacy rigs and hermits have no developmental transition.
+// Hermits retain chelipeds through every molt. Legacy rigs have no staged claws.
 export const hasChelae=a=>a.crabStage==null||a.lifeStage==='adult';
 
 // Without chelipeds the mouth must reach the prey's near surface.

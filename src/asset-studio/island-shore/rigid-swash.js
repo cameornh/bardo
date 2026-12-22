@@ -1,5 +1,6 @@
 // Loose beach finds have individual world positions and angular momentum.
 // Sparse contacts stay on the CPU, next to the authoritative water/bed samples.
+import {grainMass} from '../shore-bedload.js';
 import {contactWork} from './contact-work.js';
 import {waterPressure} from './water-entry.js';
 import {GelMats} from './gel-cohesion.js';
@@ -17,7 +18,7 @@ export function makeBody(g,travel,speed,tile){
  const {ux,uz,length:l,thickness:h,relativeDensity:rho}=g.grain;
  const radius=.45*l,rollRadius=.5*Math.sqrt(l*h);
  const dx=ux*travel,dz=uz*travel,angle=travel/rollRadius;
- const mass=Math.PI/6*l*l*.75*h*rho*1000;
+ const mass=grainMass(l,h,rho);
  return {...g.grain,tile,radius,rollRadius,invMass:1/mass,
   birthX:g.x,birthZ:g.z,x:g.x,z:g.z,dx,dz,px:g.x+dx,pz:g.z+dz,travel,speed,
   vx:speed*ux,vz:speed*uz,vy:0,lift:0,wx:0,wy:0,wz:0,

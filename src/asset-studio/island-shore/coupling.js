@@ -14,6 +14,7 @@ import {StrandBed} from './strand-bed.js';
 import {restingWater} from './resting-water.js';
 import {perchSurface,coastalPropsForTile,shelfRandom} from '../coastal-props.js';
 import {SHELF_REACH} from './shell-bed.js';
+import {occupied} from '../hermit-house.js';
 import {seatShelf} from './shelf-flow.js';
 import {REED_TILE} from '../wetland.js';
 import {updateMounds} from './support.js';
@@ -98,7 +99,7 @@ export class ShoreCoupling{
     this.tiles.add(id);
     const tile=coastalPropsForTile(this.land,i,j,this.props?.crownsForTile,this.props?.view?.spectralOptics,true,this.props?.view?.sketchWildlife);
     for(const g of tile.groups){
-     if(!g.indices.length)continue;
+     if(!g.indices.length||occupied(this.props?.ecology,g))continue;
      if(g.outcrop){
       const name=i+','+j;
       this.stones.motion.rocks?.shelf(name,tile,g);

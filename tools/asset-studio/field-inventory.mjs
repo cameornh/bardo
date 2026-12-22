@@ -75,7 +75,7 @@ group('Beach','Animals','Gulf visitors',[
  ['moon-jelly','Moon jelly','Aurelia spp.','Four rings show through the bell. Alongside plankton, the short fringe can catch drifting eggs and very small fish.'],
  ['sea-nettle','Sea nettle','Chrysaora spp.','Long tentacles trail beneath a striped bell. The nettle shares its feeding time between plankton, drifting eggs and small fish. Larger fry have a better chance of swimming clear.'],
  ['portuguese-man-o-war','Portuguese man o’ war','Physalia physalis','A floating colony, shown stranded on sand. In the water its trailing strands catch small fish. A fry can still be vulnerable after it leaves the nursery.'],
- ['brief-squid','Atlantic brief squid','Lolliguncula brevis','Watch the broad fins ripple beside the blunt mantle. Its iridescent skin shifts color as it turns. Two feeding tentacles extend beyond eight shorter arms.'],
+ ['brief-squid','Atlantic brief squid','Lolliguncula brevis','Broad fins ripple along the blunt end of the mantle. Look for a solid core beneath the translucent, iridescent skin. The eyes track prey and the pupils narrow to crescents in bright light. Two feeding tentacles extend beyond eight shorter arms.'],
  ['spanish-mackerel','Spanish mackerel','Scomberomorus maculatus','This seasonal hunter has gold spots, a dark first dorsal fin and rows of finlets leading to a deeply forked tail.'],
  ['cownose-ray','Cownose ray','Rhinoptera bonasus','A seasonal visitor to shallow feeding grounds.']
 ]);
@@ -225,11 +225,12 @@ for(const r of records){
   r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+'Can take cover beneath a low overhang '+habitat+'.';
   if(cover.interior)r.note+=typeof cover.water==='number'?' A dry, empty hobbleshell can offer a snug hiding place.':
    ' A sufficiently wide shell opening or submerged sponge canal can also provide cover.';
-  if(r.id==='hobbleshell')r.note+=' After death the hollow case can house a much smaller animal.';
+  if(r.id==='hobbleshell')r.note+=' After death the hollow case can shelter small animals. Wide openings let large hermit crabs take the shell away.';
   if(r.id==='violet-lookout')r.note+=' Its flexible nose can dip beneath an edge, provided the thick tip still fits.';
  }
  if(shorebirdForms[r.id])
   r.note+=' A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip.';
+ if(r.id==='hermit-crab')r.note+=' These crabs keep growing as adults. When space runs out, a crab seeks a roomier shell and leaves the old one for a neighbor. A molt leaves a pale cast with empty legs and pincers. The largest crabs carry hobbleshells.';
  if(development[r.id])r.note+=' On Shell Island the young grow in steps. Look for pale, empty molts. Claws appear only at the final molt, when the crab reaches full size.';
  if(crabForms[r.id]){
   if(crabForms[r.id].largeClaw)r.note+=' The male’s small claw fits into narrower gaps than the large display claw.';
