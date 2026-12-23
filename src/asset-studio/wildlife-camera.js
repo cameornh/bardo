@@ -105,6 +105,17 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
  return subject?smallWildlifeSeat(sim,land,key,subject,displayBed):null;
 }
 
+// A survey can jump far beyond the active mesh. Rebuild its local samples
+// at the proposed eye without moving the shared grid or its read-only fauna
+// view. A height provider independent of the camera can be queried directly.
+function cameraBed(land,surface,x,z){
+ if(!surface?.land)return land;
+ if(surface.height&&!(surface instanceof CoastalGroundContact))return surface;
+ const grid=new CoastalGroundContact();
+ grid.update(surface.land,{x,z},surface.wind,surface.edits);
+ return faunaContact(grid);
+}
+
 export function smallWildlifeSeat(sim,land,key,subject,displayBed){
  const beetle=key==='beetle',squid=key==='squid',drifter=key==='drifters',gnat=key==='gnats';
  const {x,y,z,yaw,size}=subject;
@@ -124,23 +135,17 @@ export function smallWildlifeSeat(sim,land,key,subject,displayBed){
   const L=subject.len*(subject.sizeScale??1);
   const d=Math.max(.026,L*1.52),az=yaw+Math.PI*.5;
   const ex=x+d*Math.cos(az),ez=z+d*Math.sin(az);
-  const grid=displayBed?.land?new CoastalGroundContact():null;
-  grid?.update(displayBed.land,{x:ex,z:ez},displayBed.wind,displayBed.edits);
-  const bed=grid?faunaContact(grid):land;
+  const bed=cameraBed(land,displayBed,ex,ez);
   const floor=bed.height(x,z),cy=floor+L*.22-(subject.burrowDepth??0);
   const eye=Math.max(cy+d*1.53,bed.height(ex,ez)+.04);
   return {sample:true,target:[x,cy,z],position:[ex,eye,ez]};
  }
  if(sketch){
-  // The live contact is a read-only view of the current camera grid.
-  // Sample the prospective camera on its own grid, including sand mounds.
-  const grid=displayBed?.land?new CoastalGroundContact():null;
-  const bed=grid?faunaContact(grid):land;
   const L=subject.len*subject.sizeScale;
   const d=Math.max(.069,L*(key==='violet-lookout'?2.56:1.91));
   const az=key==='pink-thread'&&subject.underTimber?subject.shelterYaw:yaw+(key==='violet-lookout'||key==='mudbean'?.39:1.14);
   const ex=x+d*Math.cos(az),ez=z+d*Math.sin(az);
-  grid?.update(displayBed.land,{x:ex,z:ez},displayBed.wind,displayBed.edits);
+  const bed=cameraBed(land,displayBed,ex,ez);
   const ground=(sim.land??land).height(x,z);
   const cy=subject.hermit?.home&&!subject.carried&&!subject.falling?
    bed.height(x,z)+.5*subject.hermit.home.len:
@@ -154,8 +159,7 @@ export function smallWildlifeSeat(sim,land,key,subject,displayBed){
  if(barrierTraits[key]){
   const reach=Math.max(.27,subject.len*1.8),angle=yaw+1.18;
   const ex=x+Math.cos(angle)*reach,ez=z+Math.sin(angle)*reach;
-  if(displayBed?.land)displayBed.update(displayBed.land,{x:ex,z:ez},displayBed.wind,displayBed.edits);
-  const bed=displayBed?.land?displayBed:land,ground=(sim.land??land).height(x,z);
+  const bed=cameraBed(land,displayBed,ex,ez),ground=(sim.land??land).height(x,z);
   const cy=y+displayBedOffset(bed.height(x,z),ground,y-ground,.5*subject.len);
   let eye=cy+reach*.54;
   for(let i=1;i<=6;i++){
@@ -168,11 +172,11 @@ export function smallWildlifeSeat(sim,land,key,subject,displayBed){
  const reach=beetle?Math.max(.045,subject.len*3.3):squid?size*3.6:drifter?size*4.4:gnat?.36:.79;
  const ex=x-Math.sin(yaw)*reach,ez=z+Math.cos(yaw)*reach;
  if(beetle && displayBed?.land){
-  displayBed.update(displayBed.land,{x:ex,z:ez},displayBed.wind,displayBed.edits);
-  const ground=(sim.land??land).height(x,z),floor=displayBed.height(x,z);
+  const bed=cameraBed(land,displayBed,ex,ez);
+  const ground=(sim.land??land).height(x,z),floor=bed.height(x,z);
   const radius=Math.max(.004,subject.size??0,.5*subject.len*(subject.sizeScale??1));
   const center=y+displayBedOffset(floor,ground,y-ground,radius);
-  return {target:[x,center,z],position:[ex,Math.max(center+reach*.85,displayBed.height(ex,ez)+.04),ez]};
+  return {target:[x,center,z],position:[ex,Math.max(center+reach*.85,bed.height(ex,ez)+.04),ez]};
  }
  const lift=beetle?.045:squid?.11:gnat?.045:drifter?.18*reach:.57;
  return {target:[x,y,z],position:[ex,Math.max(y+lift,land.height(ex,ez)+.06),ez]};

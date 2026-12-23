@@ -714,13 +714,13 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     }
     // A transect URL can arrive before the first frame has sampled the
     // ground. Use the same wind deposits and edits as the upcoming draw.
-    const surface=sketch&&!groundContact?.land?{land,wind:view.sand,edits:view.activePhysics?.sandTerrain}:groundContact;
+    const surface=liveBeach&&!groundContact?.land?{land,wind:view.sand,edits:view.activePhysics?.sandTerrain}:groundContact;
     vp=smallWildlifeView(sim,land,key,view.camera.position,surface,nextShellForm);
     if(!vp && ['coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key)){
      const [x,,z]=(key==='diamondback-terrapin'?land.regionalView('lagoon'):views.beach).target;
      sim.beforeWorldEdit?.('survey');
      sim.ensureSectorsAround(x,z,sim.smallBedWildlife?(sim.land??land):land);
-     vp=smallWildlifeView(sim,land,key,{x,z},groundContact,nextShellForm);
+     vp=smallWildlifeView(sim,land,key,{x,z},surface,nextShellForm);
     }
     if(vp?.shellForm!=null)nextShellForm=(vp.shellForm+1)%4;
     if(!vp)return notice(key==='squid'?briefSquidSurvey(view.garden.ecology):'None active nearby under current conditions.');
