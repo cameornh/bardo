@@ -41,7 +41,7 @@ const fieldNotes={
  sanderling:'Look for black legs and a dark shoulder patch as it follows the retreating wash. The pale winter head and breast turn rusty in spring. Watch the bill dip to pick exposed horseshoe crab eggs from the wet sand.',
  'wilsons-plover':'Shared care. The female usually incubates by day and the male at night. A threatened parent can trail one wing to draw danger away. On the flats, adults pick up horseshoe crab eggs uncovered by waves. Chicks pick up their own prey within hours of hatching.',
  'american-oystercatcher':'Shared care. Both birds incubate, warn their chicks of danger and carry shellfish back from the flats. The young depend on deliveries for about two months.',
- 'diamondback-terrapin':'Look for nested rings on each shell plate, a knobby ridge down the back and a spotted neck. Paddles through brackish shallows and climbs onto sandy banks to bask.',
+ 'diamondback-terrapin':'Look for nested rings on each shell plate, a knobby ridge down the back and a spotted neck. Watch the spotted head turn toward prey. Its feet push against the bottom, then paddle as the shell floats.',
  'coquina-clam':'The short, angular end carries two siphons. A muscular foot pulls the rounded end into wet sand. Some shells have dark rays across their growth rings, while others are almost plain.',
  'marsh-periwinkle':'Grazes algal film along the swale edge and climbs cordgrass as the tide rises.',
  'grass-shrimp':'Grazes algae from seagrass. Thinning blades leave less shelter from predators.',
@@ -180,11 +180,11 @@ const handling=[
  [['bay-scallop'],'Claps its valves and swims in bursts after handling. Repeated disturbance can trigger another escape.'],
  [['grass-shrimp'],'Flicks its tail and bursts away underwater. Further reaches can startle it from farther away.'],
  [['atlantic-stingray'],'Undulates its fins while held and swims away on release. Stays alert to more reaches in the water.'],
- [['racerunner'],'Wriggles in the grip and sprints away on release. Can dodge another reach while still wary.'],
+ [['racerunner'],'Watch the striped back bend between diagonal footfalls. The long tail trails through turns and can catch against obstacles.'],
  [['beach-hopper'],'Leaps away after release or a nearby grab and stays alert for the next approach.'],
  [['sand-gnat','kelp-fly','dragonlet'],'Flies away from a grab and becomes quicker to dodge subsequent reaches.'],
  [['tiger-beetle'],'Sprints away when released. May start running before the next grab closes.'],
- [['diamondback-terrapin'],'Scrambles on land or dives in water. A recent scare increases the distance at which it retreats.']
+ [['diamondback-terrapin'],'Scrambles for cover on land or strokes away in water. A recent scare increases the distance at which it retreats.']
 ];
 for(const r of records){
  if(marshPlants.some(s=>s.id===r.id))r.group='Salt marsh';

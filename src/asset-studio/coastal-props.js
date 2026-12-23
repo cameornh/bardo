@@ -2445,22 +2445,34 @@ export class CoastalPropsView {
   const shoal=key==='shoal',meadow=key==='meadow',nacre=key==='nacre';
   const wanted=dollar||key==='live-sea-star'?key:shoal?'shoal-grass':nacre?'pen-nacre':meadow?'seagrass-bed':'sea-whip';
   const sea=land.climate?.seaLevelOffset??0;
-  let best,score=-Infinity;
+  let best,site,score=-Infinity;
   for(let ring=0;ring<=3&&!best;ring++)for(let dz=-ring;dz<=ring;dz++)for(let dx=-ring;dx<=ring;dx++){
    if(Math.max(Math.abs(dx),Math.abs(dz))!==ring)continue;
    const tileKey=(tx+dx)+','+(tz+dz),loaded=this.tiles.get(tileKey);
-   const tile=loaded??coastalPropsForTile(land,tx+dx,tz+dz,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore);
+   const tile=loaded??coastalPropsForTile(land,tx+dx,tz+dz,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore,this.view?.sketchWildlife);
    if(!loaded&&this.view?.islandShore)this._travelBed(tile,tileKey,land,this.view.physics?.sandTerrain);
    for(const it of tile.items){
     if(it.materialId!==wanted||!originPresent(it.anchor,this.ecology)||it.stage==='recruit')continue;
     if(bleached?it.y-sea<.16:sea-it.y<.41)continue;
     if(dollar&&it.anchor.manual)continue;
     const quality=it.r-.001*Math.hypot(it.x-origin[0],it.z-origin[2]);
-    if(quality>score){score=quality;best=it;}
+    if(quality>score){score=quality;best=it;site=tileKey;}
    }
   }
   if(!best)return;
   const {x,y,z}=best,angle=best.viewAngle??.65;
+  // Survey tiles can be temporary. The live group retains its address
+  // when it is first loaded and when carried by either hand.
+  let subject=this.tiles.has(site)?best.anchor:null;
+  const track=(key==='live-sea-star'||key==='live-sand-dollar')?()=>{
+   const tile=this.tiles.get(site);
+   if(!tile)return subject?undefined:best;
+   subject??=tile.groups[best.anchor.id];
+   if(subject?.origin!==key||subject.originRank!==best.anchor.originRank||
+      tile.groups[subject.id]!==subject||!originPresent(subject,this.ecology))return;
+   const item=tile.items[subject.itemIndices[0]];
+   if(item)return {x:item.x,y:item.y+(subject.shift??0),z:item.z};
+  }:undefined;
   if(dollar){
    // Find a naturally occupied patch, including any travel since stranding.
    const g=best.anchor,water=this.view.sea,sand=this.view.activePhysics?.sandTerrain??this.view.sand;
@@ -2469,13 +2481,13 @@ export class CoastalPropsView {
    const cx=body?body.px:x+slide*(g.grain?.ux??0),cz=body?body.pz:z+slide*(g.grain?.uz??0);
    const cy=bedloadHeight(land,sand,cx,cz)+y-g.baseH+(body?.lift||0);
    const reach=best.r*1.35;
-   return {sample:true,position:[cx+reach*Math.cos(angle),cy+best.r*2.95,cz+reach*Math.sin(angle)],target:[cx,cy,cz]};
+   return {track,sample:true,position:[cx+reach*Math.cos(angle),cy+best.r*2.95,cz+reach*Math.sin(angle)],target:[cx,cy,cz]};
   }
   const distance=key==='live-sea-star'?best.r*2.72:shoal?.32:nacre?.27:meadow?(this.view?.spectralOptics?.62:.92):
    Math.max(.46,best.r*(this.view?.spectralOptics?3.45:4.5));
   const px=x+distance*Math.cos(angle),pz=z+distance*Math.sin(angle);
   const py=Math.max(land.height(px,pz)+.09,Math.min(sea-.18,y+distance*(key==='live-sea-star'?1.26:nacre?.83:.43)));
-  return {position:[px,py,pz],target:[x,y+(shoal?-.045:nacre||key==='live-sea-star'?0:meadow?.025:.04),z]};
+  return {track,position:[px,py,pz],target:[x,y+(shoal?-.045:nacre||key==='live-sea-star'?0:meadow?.025:.04),z]};
  }
 
  // Sample physical grain positions regardless of which tiles the renderer drew.

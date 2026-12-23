@@ -41,6 +41,8 @@ const lifespanDays = {
  'atlantic-stingray': 3650, 'bonnethead-shark': 4380,
 };
 
+import {driveReptile} from './ground-stride.js';
+import {mouthContact} from './reptile-anatomy.js';
 import {advanceGaze,findMeal,notice,obscured,perceivePlayer,rememberMeal} from './animal-attention.js';
 import {inspectRipple, swimDepth, fishStartle} from './fish-swimming.js';
 import {calendarManaged} from './coastal-nurseries.js';
@@ -3774,6 +3776,19 @@ function aiTigerBeetle(a, dt, ctx, isPlaced, s) {
 function aiRacerunner(a, dt, ctx, isPlaced, s) {
  const {time, land, ecology, stimuli, seaLevel, nearList, birds, worldAtShoreFn} = ctx;
  const {duneStab, rainInt} = s;
+ const order=ctx.habitatTravel?{heading:a.yaw,speed:0}:null;
+ let quarry;
+ function move(heading,options,distance=Infinity){
+  if(order){
+   order.heading=heading;
+   order.speed=Math.min(options.targetSpeed,distance/Math.max(.001,dt));
+   return;
+  }
+  smoothSteer(a,heading,dt,options);
+  a.vx=Math.cos(a.yaw)*a.speed;a.vz=Math.sin(a.yaw)*a.speed;
+  const step=Math.min(distance,a.speed*dt);
+  a.x+=Math.cos(a.yaw)*step;a.z+=Math.sin(a.yaw)*step;
+ }
  const localW = _localW;
  const localDunePrey = nearList ? nearList('dunePrey', a) : ctx.dunePrey;
   const localBirds = nearList ? nearList('birds', a) : birds;
@@ -3801,32 +3816,25 @@ function aiRacerunner(a, dt, ctx, isPlaced, s) {
    const dx=shelter?root.x-a.x:INLAND_DIR_X,dz=shelter?root.z-a.z:INLAND_DIR_Z;
    const distance=Math.hypot(dx,dz);
    if(shelter && distance<.16 && !flooded){
-    a.vx=a.vz=a.speed=0;
+    if(!order)a.vx=a.vz=a.speed=0;
     a.state=storm?'wind-sheltering':'sheltered';a.stateLabel='resting at the base of dune vegetation';
    }else{
-    smoothSteer(a,Math.atan2(dz,dx),dt,{maxYawRate:8,yawAccel:20,targetSpeed:escape||flooded?1.85:.72,speedRate:8});
-    const step=Math.min(distance,a.speed*dt);
-    a.vx=Math.cos(a.yaw)*a.speed;a.vz=Math.sin(a.yaw)*a.speed;
-    a.x+=Math.cos(a.yaw)*step;a.z+=Math.sin(a.yaw)*step;
+    move(Math.atan2(dz,dx),{maxYawRate:8,yawAccel:20,targetSpeed:escape||flooded?1.85:.72,speedRate:8},distance);
     a.state=storm&&!flooded?'wind-sheltering':'sprinting-cover';a.stateLabel=flooded?'escaping rising water':'heading for vegetation';
    }
   }else if (escape) {
    const ax = a.x - (a.threatX ?? a.x) + INLAND_DIR_X * 1.5;
    const az = a.z - (a.threatZ ?? a.z) + INLAND_DIR_Z * 1.5;
-   smoothSteer(a, Math.atan2(az, ax), dt, {maxYawRate: 5.5, yawAccel: 11.0, targetSpeed: 1.85, speedRate: 7.5, rollGain: 0.05});
-   a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
-   a.x += a.vx * dt; a.z += a.vz * dt;
+   move(Math.atan2(az, ax),{maxYawRate: 5.5, yawAccel: 11.0, targetSpeed: 1.85, speedRate: 7.5, rollGain: 0.05});
    a.state = 'sprinting-cover';
    a.stateLabel = 'sprinting inland from danger';
   } else if (localW.saltation > 0.42 || rainInt > 0.30) {
    const lee = leewardShelterGradient(land, a.x, a.z, 4.5, a);
-   smoothSteer(a, Math.atan2(lee.gz, lee.gx), dt, {maxYawRate: 4.5, yawAccel: 9.0, targetSpeed: 0.65, speedRate: 5.0});
-   a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
-   a.x += a.vx * dt; a.z += a.vz * dt;
+   move(Math.atan2(lee.gz, lee.gx),{maxYawRate: 4.5, yawAccel: 9.0, targetSpeed: 0.65, speedRate: 5.0});
    a.state = 'wind-sheltering';
    a.stateLabel = rainInt > 0.30 ? 'sheltering beneath scrub clump during rain' : 'sheltering leeward of foredune crest';
   } else if (!thermalOk || cyber.activeDrive === 'rest') {
-   a.vx = 0; a.vz = 0; a.speed = 0; a.yawVel = 0; a.smoothYawRate = 0;
+   if(!order)a.vx=a.vz=a.speed=a.yawVel=a.smoothYawRate=0;
    a.state = 'basking';
    a.stateLabel = thermalOk ? 'thermoregulating sunlit on open foredune sand' : 'resting on open sand';
   } else {
@@ -3845,17 +3853,22 @@ function aiRacerunner(a, dt, ctx, isPlaced, s) {
    if (prey) {
     notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.63,time,.7);
     tx = prey.x; tz = prey.z;
-    if (bestD2 < (.25*(a.sizeScale??1))**2) consumePrey(a, prey, 0.30, ctx, 'racerunner-strike');
+    if(order)quarry=prey;
+    else if (bestD2 < (.25*(a.sizeScale??1))**2) consumePrey(a, prey, 0.30, ctx, 'racerunner-strike');
    } else {
     const ang = time * 0.48 + (a.phase || 0);
     [tx, tz] = isPlaced ? [(a.anchorX ?? a.x) + Math.cos(ang) * 1.4, (a.anchorZ ?? a.z) + Math.sin(ang * 1.3) * 1.4] : worldAtShoreFn(land, clamp(20 + Math.cos(ang * 0.9) * 8.5, 11, 35), (a.homeAlong ?? 0) + Math.sin(ang * 0.7) * 9.0);
    }
-   smoothSteer(a, Math.atan2(tz - a.z, tx - a.x), dt, {maxYawRate: 4.5, yawAccel: 9.0, targetSpeed: (prey ? 0.88 : 0.56) * blowoutMultRace, speedRate: 5.5, rollGain: 0.06});
-   a.vx = Math.cos(a.yaw) * a.speed; a.vz = Math.sin(a.yaw) * a.speed;
-   a.x += a.vx * dt; a.z += a.vz * dt;
+   const approach=quarry?Math.max(0,Math.sqrt(bestD2)-.25*a.len*(a.sizeScale??1)):Infinity;
+   move(Math.atan2(tz - a.z, tx - a.x),{maxYawRate: 4.5, yawAccel: 9.0, targetSpeed: Math.min((prey ? 0.88 : 0.56) * blowoutMultRace,approach*13), speedRate: 5.5, rollGain: 0.06});
    a.stateLabel = prey ? `pursuing ${prey.commonName || 'dune arthropod'}` : 'wide-foraging sunlit foredune sand';
   }
 
+  if(order){
+   driveReptile(a,dt,ctx,order);
+   if(quarry&&mouthContact(a,quarry))consumePrey(a,quarry,.30,ctx,'racerunner-strike');
+   return;
+  }
   const scSz = a.sizeScale ?? 1;
   const sup = cachedGroundSupport(a, land, Math.max(0.07, (a.len || 0.17) * scSz * 0.45));
   a.bedY = sup;
@@ -4026,10 +4039,10 @@ export function updateAgentAI(a,dt,ctx,isPlaced=false){
   respondToCue(a,a.attention,ctx.time);
  }
  // Movement and smoothing can finish on the uphill side of the starting sample.
- if(!escaping&&ctx.land && a.refuge?.gap==null&&!a.coverGoal&&!a.coverRun&&a.alive!==false && !digging(a) && Number.isFinite(a.y)){
+ if(!escaping&&!a.stride?.reptile&&ctx.land && a.refuge?.gap==null&&!a.coverGoal&&!a.coverRun&&a.alive!==false && !digging(a) && Number.isFinite(a.y)){
   a.y=Math.max(a.y,cachedLandHeight(a,ctx.land)+.5*(a.height||0)*(a.sizeScale??1));
  }
- advanceGaze(a,dt,ctx.time);
+ if(!a.stride?.reptile)advanceGaze(a,dt,ctx.time);
 }
 
 function runAgentAI(a, dt, ctx, isPlaced) {
@@ -4048,8 +4061,10 @@ function runAgentAI(a, dt, ctx, isPlaced) {
  stepPhysiology(a, dt, ctx, isPlaced, localW.exp);
  if (a.alive === false) return;
 
+ const drive=a.stride?.reptile?{heading:a.yaw,speed:0,tolerance:a.stride.length*.062}:null;
  if(!sketchById.has(sp)&&ctx.shelters?.step(a,dt,ctx.time,(a.fear??0)>.27||a.alertTimer>0,
-   a.feedTimer<=0&&a.satiation<.55)){
+   a.feedTimer<=0&&a.satiation<.55,drive)){
+  if(drive)driveReptile(a,dt,ctx,drive);
   if(a.hermit){
    a.retracted=!!a.refuge&&!a.coverRun;
    stepCrabIK(a,dt,land,a.vx??0,a.vz??0,a.speed??0,false,0,ctx.time);

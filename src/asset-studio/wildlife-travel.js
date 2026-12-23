@@ -1,3 +1,4 @@
+import {rebaseStride} from './ground-stride.js';
 import {barriers,blocked} from './wildlife-barriers.js';
 import {extendedProbe,followRoute,bodyClearance,floorBelow,stableSlope} from './wildlife-routes.js';
 // Offscreen movement is a census operation. Never run a path search per
@@ -152,6 +153,7 @@ export function placeReturn(sim,key,a,index,seconds,pocket,level,land=sim.land){
  Object.assign(a,{x,y,z,yaw:random()*Math.PI*2});
  if(a.len!=null)a.bedY=bed;
  else a.bed=bed;
+ if(a.stride?.reptile)sim._initAgentRig(a,land);
  if(a.swimFromX!=null)Object.assign(a,{swimFromX:x,swimFromY:y,swimFromZ:z});
  if(pocket){
   // Prevent a school or scripted patrol from pulling a confined animal
@@ -163,6 +165,10 @@ export function placeReturn(sim,key,a,index,seconds,pocket,level,land=sim.land){
 export function checkpointPose(a){
  const {x,y,z,bedY,yaw,airborne,vx,vy,vz,confined}=a;
  const pose={x,y,z,bedY,yaw,airborne,vx,vy,vz,confined};
+ if(a.stride?.reptile){
+  const {stride,phase,attention,gazeYaw,gazePitch,gazeWeight,speed}=a;
+  Object.assign(pose,structuredClone({stride,phase,attention,gazeYaw,gazePitch,gazeWeight,speed}));
+ }
  if(a.releaseAlarm){
   const {escapeX,escapeZ,alertStage,fear,alertTimer,panicTimer,state,stateLabel}=a;
   Object.assign(pose,{releaseAlarm:{...a.releaseAlarm},escapeX,escapeZ,alertStage,fear,alertTimer,panicTimer,state,stateLabel});
@@ -236,7 +242,7 @@ export function checkReturnStep(a,x,y,z,land,level,time){
  const field=barriers(land);
  const alarm=a.releaseAlarm;
  // A foot-level origin lies on the supporting solid. Sweep the torso.
- const lift=a.stride?.feet ? .020 : 0;
+ const lift=a.stride?.feet&&!a.stride.reptile ? .020 : 0;
  const hit=field&&blocked(field,x,y+lift,z,a.x,a.y+lift,a.z,bodyClearance(a),!!alarm);
  if(!hit&&!a.confined)return;
  const mode=travelMode(a);
@@ -246,7 +252,8 @@ export function checkReturnStep(a,x,y,z,land,level,time){
   }
   const bed=floorBelow(land,x,z,y);
   const back=x===a.x&&z===a.z?undefined:Math.atan2(z-a.z,x-a.x);
-  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:lift?a.yaw:a.yaw+Math.PI});
+  Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.stride?.feet?a.yaw:a.yaw+Math.PI});
+  if(a.stride?.reptile)rebaseStride(a,false);
   if(alarm&&back!=null){
    // Native gaits may discover a collision after their proposed step.
    // Turn back along that step. A roof alone needn't change the bearing.

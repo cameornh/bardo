@@ -1,3 +1,4 @@
+import {reptileHead} from './reptile-anatomy.js';
 import {barriers,blocked} from './wildlife-barriers.js';
 
 // A solid partition cuts off a sighting. Sound and substrate motion
@@ -74,7 +75,7 @@ export function perceivePlayer(a,field,seaLevel){
  const p=field.player;
  if(!p)return 0;
  const wary=vigilance(a,field.time);
- const profile=wary||(a.bedAnimal&&field.sharedDefence!==false)?senses(a):profiles.get(a.speciesId);
+ const profile=wary||a.stride?.reptile||(a.bedAnimal&&field.sharedDefence!==false)?senses(a):profiles.get(a.speciesId);
  if(!profile)return 0;
  const range=profile.range*(1+.34*wary);
  const dx=p.x-a.x,dz=p.z-a.z,h2=dx*dx+dz*dz;
@@ -89,14 +90,15 @@ export function perceivePlayer(a,field,seaLevel){
  const footSense=profile.medium==='substrate';
  if(footSense&&(p.speed<.18||Math.abs(foot-a.y)>.48))return 0;
  const aimY=footSense?foot:aquatic?Math.min(seaLevel-.03,p.y):p.y;
- if(field.sharedDefence!==false&&!footSense&&obscured(field.land,a,p.x,aimY,p.z))return 0;
+ const source=a.stride?.reptile?reptileHead(a).head:a;
+ if(field.sharedDefence!==false&&!footSense&&obscured(field.land,source,p.x,aimY,p.z))return 0;
  if(!footSense&&field.land?.height){
   if(field.time>=(a.nextSightCheck??-Infinity)||a.sightRevision!==p.revision){
    a.nextSightCheck=field.time+.18;
    a.sightRevision=p.revision;
    a.sightBlocked=false;
    for(const fraction of [.33,.67]){
-    if(field.land.height(a.x+dx*fraction,a.z+dz*fraction)>a.y+.035+(aimY-a.y)*fraction){a.sightBlocked=true;break;}
+    if(field.land.height(source.x+(p.x-source.x)*fraction,source.z+(p.z-source.z)*fraction)>source.y+(source===a?.035:0)+(aimY-source.y)*fraction){a.sightBlocked=true;break;}
    }
   }
   if(a.sightBlocked)return 0;

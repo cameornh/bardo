@@ -1,5 +1,5 @@
 import {development,setCrabStage} from '../../src/asset-studio/crab-development.js';
-import {stepStride} from '../../src/asset-studio/ground-stride.js';
+import {stepStride,driveReptile} from '../../src/asset-studio/ground-stride.js';
 import {notice,advanceGaze} from '../../src/asset-studio/animal-attention.js';
 import {fitSpine} from '../../src/asset-studio/serpentine.js';
 import {varyCrowns} from '../../src/asset-studio/individual-traits.js';
@@ -250,6 +250,11 @@ export async function openField(){
     // Photograph the extended pose without changing the seeded resident.
     if(a.hermit){a.hermit={...a.hermit,extension:1,resting:false};a.retracted=false;}
     wildlife._initAgentRig(a,land);wildlife.agents=[a];
+    if(bask||id==='racerunner'){
+     a.stride=null;
+     notice(a,'bank','prey',x+.25,y+.034,z+.083,.75,0,1);
+     for(let i=1;i<=24;i++)driveReptile(a,1/60,{land,seaLevel:sea.seaLevel,time:i/60});
+    }
     if(young.has(id)){
      const p={...young.get(id)},w=a.width*(a.hermit?a.sizeScale:1);
      const x1=x+(a.hermit?.82:.45)*w,z1=z+(id==='mudbean'?.98:1.69)*w,h=land.height(x1,z1);

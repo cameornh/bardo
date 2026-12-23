@@ -22,6 +22,16 @@ The two stationary food observations still turn the gaze to −61.52° and +61.5
 
 The [sustained beach test](../../tests/studio-sustained-beach.html) ran three passes of four views, including a pass with rigid cages, at 200% detail and 85% resolution on a Radeon Pro 560X. With the 60 FPS cap, the median was 15.0 FPS, 0.99× physics and 0.99× wildlife. The slowest window ran at 0.82× physics. These are whole-beach timings during development, before the final feeding reach adjustments. They do not isolate the cost of nocturnal mouse movement. Body and clutch updates run on the CPU. Existing spatial queries used the WebGPU worker.
 
+## Racerunner and terrapin
+
+The [walking solver](../../src/asset-studio/ground-stride.js) now accepts [different limb proportions, tail lengths and trunk flexibility](../../src/asset-studio/reptile-anatomy.js). Both reptiles plant diagonal pairs of feet. The racerunner bends through its shoulders and hips and trails nine tail links. The terrapin has a rigid shell and three tail links. Tail mass fractions of 7.2% and 0.3% respectively are estimates. The same CPU pose supplies the head for gaze and prey reach, joints for grabbing, and the drawing at every detail setting.
+
+In the [turn and restraint checks](../../tests/studio-reptile-motion.test.js), a 90° change of intention leaves a loaded foot in place on the first tick at both 15 and 60 Hz. With zero friction, each animal travels less than 5 mm forward in a second. Catching the racerunner’s tail against a stick loads the stick and limits travel to under 3 cm in a third of a second. Moving the stick away frees the tail. A hand can catch the tail or head, but carrying still moves the whole animal. Check opposing grasps separately.
+
+[Buoyancy and web drag](../../src/asset-studio/limb-water.js) use one water column at the body centre and the velocity of each reachable foot relative to local flow. In 3.5 cm of water the 17 cm terrapin still loads its feet. In 38 cm it floats and paddles, then regains four contacts when the bed is exposed. Reversing the current reverses passive drift. Water supplies an external momentum boundary here. The strokes do not yet send a wake back into the water simulation.
+
+Select either reptile in the beach transect to inspect its movement. The [camera checks](../../tests/studio-wildlife-follow.test.js) cover a crossing, manual movement, a school departure and the handoff from survey to live seabed. The reptile tests also check a worker update, save and restore, and unchanged joints across three viewing distances.
+
 ## Work in order
 
 1. **Sight and reach.** Start with a stationary mouse. Choose a target from sensed cues, confidence, competing needs and memory. Bound eye rotation, neck bend and turning speed by anatomy. Let the trunk turn or the animal take a step when it needs more reach. Share the resulting eye and mouth positions with vision, [feeding](../../src/asset-studio/feeding-path.js) and contact. Move a target behind cover, change its hidden path and check that the observer searches the last plausible location until it senses new evidence. A blind or headless animal should use its own senses.
@@ -35,7 +45,7 @@ These 70 animal entries occur in the field guide at both the original audit and 
 
 | Animals | What to exercise |
 | --- | --- |
-| Choctawhatchee beach mouse, Six-Lined Racerunner, Diamondback terrapin | The mouse now plants its paws and responds to tail restraint. Check opposing grasps and steep, eroding slopes. Next transfer the planted-foot and tail checks to the other two. Keep the racerunner’s trunk flexion. Test the terrapin switching from grounded push to paddle under the same shell. |
+| Choctawhatchee beach mouse, Six-Lined Racerunner, Diamondback terrapin | All three now use planted contacts and trailing links. Check opposing grasps, steep eroding slopes and a terrapin straddling two ledges. Keep the racerunner’s trunk flexion and the terrapin’s walking and paddling tests as controls. |
 | Eastern coachwhip, Driftwood worm, Hunting ribbon worm, Clam worm, Swale insect larvae | Keep the [coachwhip turn](../ecology/coachwhip-turn.mp4) as a control. A bend must travel down the body. Obstruct the middle in a narrow gap, vary substrate grip and check whether the animal can advance, concertina or reverse. Use the appropriate segment drive for each form. |
 | Sanderling, Wilson’s plover, American oystercatcher, Laughing Gull, Royal Tern | Two small waders now probe exposed spawn at the visible bill tip. Extend reach checks to other foods. Preserve planted feet, head motion and wing reach. Turn on a moving perch, remove it during weight transfer, and check takeoff, landing, swimming and age-appropriate wing use. |
 | Hobbleshell, Shingle skipper | Test alternating load on short legs, stepping turns and retraction under shell weight. A perched skipper should look before jumping and bend to lift a pebble by its flexible nose. Test the same reach with a heavier pebble. |

@@ -4,7 +4,7 @@ import {sketchById} from './sketch-fauna/residents.js';
 import {beadHermit} from './coastal-hermits.js';
 import {barrierTraits} from './barrier-residents.js';
 import {isSeabird} from './coastal-seabirds.js';
-import {displayBedOffset} from './fauna-contact.js';
+import {subjectHeight} from './wildlife-follow.js';
 import {visitTubeWorms} from './coastal-bed-life.js';
 import {CoastalGroundContact} from './coastal-ground-contact.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
@@ -70,7 +70,7 @@ export function wildlifeView(agents, land, fallback, underwater = false, school 
  // The authored offset excludes the astronomical tide and wind setup.
  // Only raise the initial wildlife seat. Free movement can still cross the surface.
  if (!underwater && Number.isFinite(liveDatum)) eyeY=Math.max(eyeY,liveDatum+.58);
- return {...fallback, target:[x,underwater?y:Math.max(y,liveDatum==null?y:liveDatum+.23),z], position:[ex,eyeY,ez]};
+ return {...fallback, subject, target:[x,underwater?y:Math.max(y,liveDatum==null?y:liveDatum+.23),z], position:[ex,eyeY,ez]};
 }
 
 // The survey spans both bespoke forms and imagined species sharing the
@@ -84,7 +84,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
  const cohort=squid?sim.ecology?.migration?.['brief-squid']:null;
  if(cohort && !cohort.mass)return null;
  const candidates=squid?[...sim.sectorRecords.values()].flatMap(r=>r.squid??[]):drifter?[...sim.sectorRecords.values()].flatMap(r=>r.visitors??[]):sim.agents;
- const barrier=barrierTraits[key],sketch=imaginedById.get(key);
+ const barrier=barrierTraits[key]||key==='racerunner',sketch=imaginedById.get(key);
  if(key==='wilsons-plover' && (land.climate.dayOfYear<65 || land.climate.dayOfYear>285))return null;
  let subject,best=Infinity,formRank=Infinity;
  for(const a of candidates){
@@ -117,6 +117,13 @@ function cameraBed(land,surface,x,z){
 }
 
 export function smallWildlifeSeat(sim,land,key,subject,displayBed){
+ const shot=seat(sim,land,key,subject,displayBed);
+ shot.subject=subject;
+ shot.grounded=!!(subject.bedAnimal||key==='coquina-clam'||imaginedById.has(key)||barrierTraits[key]||key==='beetle'||key==='racerunner');
+ return shot;
+}
+
+function seat(sim,land,key,subject,displayBed){
  const beetle=key==='beetle',squid=key==='squid',drifter=key==='drifters',gnat=key==='gnats';
  const {x,y,z,yaw,size}=subject;
  const sketch=imaginedById.get(key);
@@ -127,7 +134,7 @@ export function smallWildlifeSeat(sim,land,key,subject,displayBed){
   const ex=x+d*side*Math.sin(yaw),ez=z-d*side*Math.cos(yaw);
   const grid=new CoastalGroundContact();
   grid.update(displayBed?.land??land,{x:ex,z:ez},displayBed?.wind,displayBed?.edits);
-  const cy=subject.carried||subject.falling?y:grid.height(x,z)+.5*subject.height*subject.sizeScale;
+  const cy=subjectHeight(subject,subject,land,grid);
   const eye=Math.max(cy+d*Math.sqrt(1-side*side),grid.height(ex,ez)+.034);
   return {sample:true,target:[x,cy,z],position:[ex,eye,ez]};
  }
@@ -136,7 +143,7 @@ export function smallWildlifeSeat(sim,land,key,subject,displayBed){
   const d=Math.max(.026,L*1.52),az=yaw+Math.PI*.5;
   const ex=x+d*Math.cos(az),ez=z+d*Math.sin(az);
   const bed=cameraBed(land,displayBed,ex,ez);
-  const floor=bed.height(x,z),cy=floor+L*.22-(subject.burrowDepth??0);
+  const cy=subjectHeight(subject,subject,land,bed);
   const eye=Math.max(cy+d*1.53,bed.height(ex,ez)+.04);
   return {sample:true,target:[x,cy,z],position:[ex,eye,ez]};
  }
@@ -146,21 +153,17 @@ export function smallWildlifeSeat(sim,land,key,subject,displayBed){
   const az=key==='pink-thread'&&subject.underTimber?subject.shelterYaw:yaw+(key==='violet-lookout'||key==='mudbean'?.39:1.14);
   const ex=x+d*Math.cos(az),ez=z+d*Math.sin(az);
   const bed=cameraBed(land,displayBed,ex,ez);
-  const ground=(sim.land??land).height(x,z);
-  const cy=subject.hermit?.home&&!subject.carried&&!subject.falling?
-   bed.height(x,z)+.5*subject.hermit.home.len:
-   y+(subject.onPerch?(subject.perch?.displayOffset?.()??0):
-   displayBedOffset(bed.height(x,z),ground,y-ground,.5*L));
+  const cy=subjectHeight(subject,subject,sim.land??land,bed);
   const high=subject.hermit||['milk-star','blue-veilfin'].includes(key);
   const timber=key==='pink-thread'||key==='petal-mite';
   const eye=Math.max(cy+d*(subject.underTimber?.52:timber?1.22:high?.93:sketch.swims?.16:.41),bed.height(ex,ez)+.04);
   return {sample:true,target:[x,cy,z],position:[ex,eye,ez],shellForm:subject.shellForm};
  }
- if(barrierTraits[key]){
+ if(barrierTraits[key]||key==='racerunner'){
   const reach=Math.max(.27,subject.len*1.8),angle=yaw+1.18;
   const ex=x+Math.cos(angle)*reach,ez=z+Math.sin(angle)*reach;
-  const bed=cameraBed(land,displayBed,ex,ez),ground=(sim.land??land).height(x,z);
-  const cy=y+displayBedOffset(bed.height(x,z),ground,y-ground,.5*subject.len);
+  const bed=cameraBed(land,displayBed,ex,ez);
+  const cy=subjectHeight(subject,subject,sim.land??land,bed);
   let eye=cy+reach*.54;
   for(let i=1;i<=6;i++){
    const t=i/6;
@@ -173,9 +176,7 @@ export function smallWildlifeSeat(sim,land,key,subject,displayBed){
  const ex=x-Math.sin(yaw)*reach,ez=z+Math.cos(yaw)*reach;
  if(beetle && displayBed?.land){
   const bed=cameraBed(land,displayBed,ex,ez);
-  const ground=(sim.land??land).height(x,z),floor=bed.height(x,z);
-  const radius=Math.max(.004,subject.size??0,.5*subject.len*(subject.sizeScale??1));
-  const center=y+displayBedOffset(floor,ground,y-ground,radius);
+  const center=subjectHeight(subject,subject,sim.land??land,bed);
   return {target:[x,center,z],position:[ex,Math.max(center+reach*.85,bed.height(ex,ez)+.04),ez]};
  }
  const lift=beetle?.045:squid?.11:gnat?.045:drifter?.18*reach:.57;

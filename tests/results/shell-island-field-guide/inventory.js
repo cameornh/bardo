@@ -521,7 +521,7 @@ const inventory=[
   "id": "racerunner",
   "name": "Six-Lined Racerunner",
   "latin": "Aspidoscelis sexlineata",
-  "note": "Foredune Whiptail Lizard. Wriggles in the grip and sprints away on release. Can dodge another reach while still wary. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground."
+  "note": "Foredune Whiptail Lizard. Watch the striped back bend between diagonal footfalls. The long tail trails through turns and can catch against obstacles. It can push harder with a foothold. Struggling tires it and slows its retreat. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -566,7 +566,7 @@ const inventory=[
   "id": "diamondback-terrapin",
   "name": "Diamondback terrapin",
   "latin": "Malaclemys terrapin",
-  "note": "Look for nested rings on each shell plate, a knobby ridge down the back and a spotted neck. Paddles through brackish shallows and climbs onto sandy banks to bask. Scrambles on land or dives in water. A recent scare increases the distance at which it retreats. Immersion gives it purchase. A long struggle leaves less strength for the next swim. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang at the water’s edge."
+  "note": "Look for nested rings on each shell plate, a knobby ridge down the back and a spotted neck. Watch the spotted head turn toward prey. Its feet push against the bottom, then paddle as the shell floats. Scrambles for cover on land or strokes away in water. A recent scare increases the distance at which it retreats. Immersion gives it purchase. A long struggle leaves less strength for the next swim. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang at the water’s edge."
  },
  {
   "status": "Beach",

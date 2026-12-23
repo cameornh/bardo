@@ -33,6 +33,7 @@ import {bindScreenBlend,screenBlendControls,writeScreenBlendParams} from './scre
 import {briefSquidSurvey} from './coastal-migration.js';
 import {advanceSurveyCalendar,seekSquidVisit} from './squid-visit.js';
 import {microSurvey as microLife,sampleView} from './coastal-microhabitat.js';
+import {followWildlife} from './wildlife-follow.js';
 import {imaginedById,occupiedInterior,occupiedRock,tubeWormView,wildlifeView,smallWildlifeView,smallWildlifeSeat} from './wildlife-camera.js';
 import {supportedOptic} from './polished-view.js';
 import {installEquipment,placementPose} from './studio-equipment.js';
@@ -657,7 +658,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const group=document.createElement('optgroup');
    group.label='Natural origins';
    for(const [id,label] of [['needle-palm','Needle palm'],['dwarf-palmetto','Dwarf palmetto'],
-    ['myrtle-oak','Myrtle oak'],
+    ['myrtle-oak','Myrtle oak'],['racerunner','Six-lined racerunner'],
     ['live-sea-star','Gray sea star'],['floating-sargassum','Floating Sargassum'],
     ['coquina-clam','Variable coquina clam'],['live-sand-dollar','Live sand dollar'],['sand-dollar','Bleached sand dollar']])group.append(new Option(label,id));
    $('transect').append(group);
@@ -678,12 +679,13 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   }
   if($('find-fauna'))$('find-fauna').onclick=()=>{
    const select=$('transect');
-   const selectedAnimal=['crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||imaginedById.has(select.value)||live && ['spionid','squid','beetle','drifters','gnats','minnows','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
+   const selectedAnimal=['crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||imaginedById.has(select.value)||live && ['spionid','live-sea-star','live-sand-dollar','squid','beetle','drifters','gnats','minnows','racerunner','coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
    if(!selectedAnimal && !microLife.some(s=>s.id===select.value) && select.value!=='nearshore' && select.value!=='school')select.value='wildlife';
    select.onchange();
   };
   if($('transect'))$('transect').onchange=()=>{
    const key=$('transect').value,land=sand.landscape;
+   if(liveBeach)view.followAnimal=null;
    if($('next-squid'))$('next-squid').hidden=key!=='squid';
    const views=land?.transectViewpoints();
    let vp=views?.[key==='school'?'nearshore':key];
@@ -703,7 +705,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    }
    const sketch=view.sketchWildlife&&imaginedById.has(key);
    const micro=live&&microLife.find(s=>s.id===key);
-   if(views&&(sketch||micro?.animal||['minnows','gnats','drifters','squid','beetle','coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key))){
+   if(views&&(sketch||micro?.animal||['minnows','gnats','drifters','squid','beetle','racerunner','coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key))){
     const {sim,groundContact}=view.garden.fauna;
     if(sketch||micro?.animal){
      const {x,z}=view.camera.position;
@@ -788,8 +790,13 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    frameTransect(key,vp);
   };
   function frameTransect(key,vp){
+   if(liveBeach&&walk.enabled)endWalk();
    if(live)view.controls.minDistance=(vp.sample||key==='beetle'||key==='spionid')?.045:.25;
    view.camera.position.set(...vp.position);view.controls.target.set(...vp.target);view.controls.update();
+   if(liveBeach){
+    view.followAnimal=followWildlife(view,vp);
+    if(view.followAnimal&&document.activeElement===$('transect'))$('transect').blur();
+   }
    // A cut between viewpoints has no travel velocity.
    if(view.beachDetail&&view.garden.reeds){
     view.garden.reeds.prevCamPos=null;view.garden.reeds.smoothSpeed=0;
@@ -880,6 +887,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  function switchMode(next){
   if(test.auditions)$('auditions').hidden=next!=='world';
   if(markBrush.pending)markBrush.finish(false);
+  if(next==='asset')view.followAnimal=null;
   if(mode==='world'&&next==='asset')worldCamera={position:view.camera.position.clone(),target:view.controls.target.clone()};
   if(mode==='asset'&&next==='world'&&worldCamera){
    view.camera.position.copy(worldCamera.position);view.controls.target.copy(worldCamera.target);view.controls.update();worldCamera=null;

@@ -419,6 +419,7 @@ function moveResident(sim,key,rec,sites,donors,n,occupied){
  if(site.x!=null)Object.assign(a,{x:site.x,z:site.z,bedY:site.bedY,y:site.bedY+a.height*.72,
   homeX:site.x,homeZ:site.z,homeD:site.homeD,vx:0,vy:0,vz:0,speed:0});
  if(a.guild==='racerunners' && site.x!=null)Object.assign(a,{y:site.y,refuge:site.refuge,attention:null,_cExpValid:false,lizardSpine:null});
+ if(site.x!=null&&a.stride?.reptile)sim._initAgentRig(a,sim.land);
  if(a.guild==='tigerBeetles' && site.x!=null)Object.assign(a,{y:site.y,airborne:false,flightTimer:0,attention:null,_cExpValid:false});
  if(a.guild==='dragonlets' && site.x!=null)Object.assign(a,{perch:null,perchX:site.perchX,perchY:site.perchY,
   perchZ:site.perchZ,airborne:false,digestUntil:0,y:site.perchY,cloudX:site.cloudX,cloudZ:site.cloudZ,attention:null,state:'perched',stateLabel:'perched lookout'});

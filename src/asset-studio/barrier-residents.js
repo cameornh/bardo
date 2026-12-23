@@ -1,3 +1,6 @@
+import {driveReptile} from './ground-stride.js';
+import {mouthContact} from './reptile-anatomy.js';
+import {notice,obscured} from './animal-attention.js';
 import {probeSpawn} from './shore-probes.js';
 import {stepBipedIK} from './coastal-kinematics.js';
 import {tending,relieving} from './shorebird-families.js';
@@ -87,18 +90,45 @@ export function stepBarrierResident(a,dt,ctx,placed,consume){
   tx=bx+7*Math.cos(away);tz=bz+7*Math.sin(away);
  }else if(alert){tx=turtle?hx:a.x+(a.x-sense.threatX)*3;tz=turtle?hz:a.z+(a.z-sense.threatZ)*3;}
  if(family&&plover)a.distraction=distract ? .5+.13*Math.sin(time*12) : 0;
+ const stride=turtle&&ctx.habitatTravel;
+ let prey;
+ if(stride&&!placed&&!rest&&!alert&&a.satiation<=.83&&!(a.feedTimer>0)){
+  let radius=a.len*5;
+  for(const guild of Object.keys(barrierDiets[a.guild])){
+   const bucket=preyBuckets[guild];
+   for(const p of ctx.nearList?.(bucket,a)??ctx[bucket]??[]){
+    if(p.guild!==guild||!p.emerged||p.carried||p.alive===false)continue;
+    const d=Math.hypot(a.x-p.x,a.y-p.y,a.z-p.z);
+    if(d>=radius||obscured(land,a,p.x,p.y,p.z))continue;
+    prey=p;radius=d;
+   }
+  }
+  if(prey){
+   notice(a,prey.id,'prey',prey.x,prey.y,prey.z,.72,time,.8);
+   tx=prey.x;tz=prey.z;
+  }
+ }
  const dx=tx-a.x,dz=tz-a.z,dist=Math.hypot(dx,dz);
  const commute=family&&!alert&&!escort&&dist>(a.airborne ? .7 : 5);
  const speed=Math.min(dist/Math.max(.0001,dt),turtle?(alert?.38:.12):commute?Math.min(4.2,1.7*dist):
   flushing?1.9:distract ? .57+.19*Math.sin(time*12) : alert?.96:.34);
  const moving=dist>.07 && dt>0;
- a.vx=moving?speed*dx/dist:0;a.vz=moving?speed*dz/dist:0;
- if(moving)a.yaw=Math.atan2(a.vz,a.vx);
- a.x+=a.vx*dt;a.z+=a.vz*dt;
+ if(stride){
+  const neck=.52*a.len*(a.sizeScale??1);
+  const pace=prey?Math.min(speed,Math.max(0,(dist-neck)*7)):moving?speed:0;
+  const dive=alert?seaLevel-a.len:prey?.y;
+  driveReptile(a,dt,ctx,{heading:moving||prey?Math.atan2(dz,dx):a.yaw,speed:pace,
+   depthGoal:dive,escaping:alert});
+ }else{
+  a.vx=moving?speed*dx/dist:0;a.vz=moving?speed*dz/dist:0;
+  if(moving)a.yaw=Math.atan2(a.vz,a.vx);
+  a.x+=a.vx*dt;a.z+=a.vz*dt;
+ }
  const bed=land.height(a.x,a.z),depth=seaLevel-bed;
  const lastY=a.y;
- a.bedY=bed;a.airborne=flushing;
- a.y=turtle?Math.max(bed+a.height*.53,depth>.16?seaLevel-.13:bed):bed+.48*a.height+a.len*.18;
+ if(!stride)a.bedY=bed;
+ a.airborne=flushing;
+ if(!stride)a.y=turtle?Math.max(bed+a.height*.53,depth>.16?seaLevel-.13:bed):bed+.48*a.height+a.len*.18;
  if(family&&!alert){
   const target=commute?Math.max(a.y,seaLevel)+Math.min(1.35,dist*.28):a.y;
   a.y=Math.max(a.y,lastY+limit(-dt*2.6,dt*2,target-lastY));
@@ -134,10 +164,12 @@ export function stepBarrierResident(a,dt,ctx,placed,consume){
   for(const p of (ctx.nearList?.(bucket,a)??ctx[bucket]??[])){
    if(p.guild!==guild || !p.emerged || p.alive===false || p.carried ||
     Math.hypot(a.x-p.x,a.z-p.z)>.08+a.len*.45 || Math.abs(a.y-p.y)>.14+a.len*.3)continue;
+   if(stride&&!mouthContact(a,p))continue;
    const before=a.satiation;
    if(consume(a,p,.14,ctx)){a.lastMeal=guild;reserveCatch(before);return;}
   }
  }
+ if(prey)return;
  // Exposed Gulf sand supports hoppers and coquinas. The inner bay supports
  // snails and crabs and gives the oystercatcher access to exposed bivalves.
  let source,availability=0;

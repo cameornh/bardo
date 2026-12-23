@@ -8,7 +8,8 @@ import {drawSmallBed} from './coastal-small-bed.js';
 import {recordBedAbsence} from './coastal-bed-travel.js';
 import {floorBelow} from './wildlife-routes.js';
 import {createWalker} from './benthic-walker.js';
-import {carryStride} from './ground-stride.js';
+import {carryStride,sampleStride,driveReptile} from './ground-stride.js';
+import {poseLag} from './wildlife-follow.js';
 import {drawSpawn} from './shore-probes.js';
 import {setInstar,growCuticle,incubate} from './horseshoe-life.js';
 import {bedPrey} from './coastal-bed-stocks.js';
@@ -19,6 +20,7 @@ import {fishGLSL,fishUniforms} from './fish-skin.js';
 import {beachBirds,drawBeachBird} from './beach-birds.js';
 import {beachMouseGLSL} from './beach-mouse-skin.js';
 import {beachBirdGLSL} from './beach-bird-skin.js';
+import {drawRacerunner} from './racerunner.js';
 import {drawTerrapin} from './terrapin.js';
 import {terrapinGLSL} from './terrapin-skin.js';
 import {drawCoquina,coquinaGLSL} from './coquina.js';
@@ -510,6 +512,9 @@ export class CoastalFaunaSim {
   } else if (sp === 'baitfish' || !!predators[sp] || sp === 'pompano' || sp === 'pinfish' || sp === 'killifish' || sp === 'bonnethead-shark') {
    agent.fishSpine = createFishSpine();
    solveFishSpine(agent, 0, sp === 'bonnethead-shark' ? 0.72 : 0.35, 0, 0, 1, 0);
+  } else if(this.habitatTravel&&(sp==='racerunner'||sp==='diamondback-terrapin')){
+   agent.stride=null;
+   driveReptile(agent,0,{land});
   } else if (sp === 'racerunner') {
    solveLizardSpine(agent, 0, 0.2, 0, land);
   } else if (shorebirdForms[sp]) {
@@ -768,7 +773,7 @@ export class CoastalFaunaSim {
     wingSpan:len*(p.wingSpan||0)/p.len, brood:null,natalSite:site,hasNest:false,perch:null,alive:true,emerged:true,visibility:1,
     lifeStage:'juvenile',growth:0,sizeScale:1,rank:.04+i*.015,age:0,reproEnergy:0,airborne:false,
     roostX:x,roostZ:z,onPerch:false,tucked:false,headYaw:0,pitch:0,roll:0,speed:0,preening:false,
-    state:'young',stateLabel:'juvenile in nursery',yaw:angle,phase:angle,vx:0,vy:0,vz:0,carried:false,crabRig:null,bipedRig:null,fishSpine:null,rayRig:null,lizardSpine:null});
+    state:'young',stateLabel:'juvenile in nursery',yaw:angle,phase:angle,vx:0,vy:0,vz:0,carried:false,crabRig:null,bipedRig:null,fishSpine:null,rayRig:null,lizardSpine:null,stride:null});
    // A nursery gives a hatchling a position. Cavity occupancy and
    // approaches to a refuge belong to the individual that found it.
    if(this.habitatTravel){
@@ -2322,7 +2327,7 @@ export class CoastalFaunaSim {
      phase: (parent.phase || 0) + 1.1,
      x: parent.x + Math.cos(ang) * rad,
      z: parent.z + Math.sin(ang) * rad,
-     crabRig: null, bipedRig: null, fishSpine: null, lizardSpine: null, rayRig: null, cyber: null,
+     crabRig: null, bipedRig: null, fishSpine: null, lizardSpine: null, stride:null, rayRig: null, cyber: null,
      preyTarget: null,
      rank: clamp((parent.rank ?? 0.4) * 0.85, 0.04, 0.95),
      lifeStage: 'juvenile',
@@ -2388,7 +2393,7 @@ export class CoastalFaunaSim {
    };
    const ctx = {
     smallBedWildlife:this.smallBedWildlife,habitatTravel:this.habitatTravel,resolveThreat:this.habitatTravel?resolveThreat:null,
-    shelters,wildlife,bedCounts,nests,nestCare:this.nestCare,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
+    physics,shelters,wildlife,bedCounts,nests,nestCare:this.nestCare,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
     marshStand:this.marshStand,stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
     seaLevel, windSpd, windX, windZ,
     nearList,
@@ -2860,10 +2865,8 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
 
   if (culled || vis <= 0.03 || fade <= 0.03) continue;
   const sc = rawA.sizeScale ?? 1;
-  const lag=sim.poseLag;
-  const interpolate=lag>0 && rawA.prevSimX!=null && !rawA.carried && !rawA.haulId && !rawA.probe &&
-   (rawA.x-rawA.prevSimX)**2+(rawA.y-rawA.prevSimY)**2+(rawA.z-rawA.prevSimZ)**2<1;
-  const a=rawA;
+  const lag=poseLag(rawA,sim.poseLag);
+  const a=rawA.stride?.reptile?sampleStride(rawA,lag):rawA;
   const dimensions = (sc !== 1 && rawA.speciesId !== 'sand-gnat')
    ? {
       len: rawA.len * sc,
@@ -2891,7 +2894,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   }else drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact,dimensions,calls);
   if(a.refuge?.door&&!a.carried)orientTenant(out,first,a,props);
   let position=a;
-  if(interpolate){
+  if(lag&&!rawA.stride?.reptile){
    const x=(rawA.prevSimX-a.x)*lag,y=(rawA.prevSimY-a.y)*lag,z=(rawA.prevSimZ-a.z)*lag;
    for(let j=first;j<out.length;j++){out[j].cx+=x;out[j].cy+=y;out[j].cz+=z;}
    // Contact needs only the interpolated center. Keep behavior and size
@@ -3301,6 +3304,11 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
 
   if (a.speciesId === 'racerunner') {
    const firstLobe=out.length;
+   if(a.stride?.reptile){
+    drawRacerunner(a,out,pushSegment,pushEllipsoid,dens,uw,detailMid,detailFull);
+    joinBodySkin(out,firstLobe,a,detailFull,false,dimensions);
+    return;
+   }
    // Smooth connected serpentine spine: snout -> striped trunk -> tapering whip tail
    const rawNodes = a.lizardSpine?.nodes;
    const hasValidSpine = Array.isArray(rawNodes) && rawNodes.length >= 4 && Number.isFinite(rawNodes[0]?.x) && Number.isFinite(rawNodes[rawNodes.length - 1]?.x);
@@ -4172,7 +4180,6 @@ export class CoastalFaunaView {
   const clock=physics?.islandClock;
   this.sim.poseLag=clock?.wildlifeStride?1-clock.animalSteps/clock.wildlifeStride:0;
   const focalPixels=this.view.beachDetail&&pos?pixelScale(this.view,camera):0;
-  const water=focalPixels?waterDetail(this.view,pos):null;
   const decisions=clock?.decisions;
   if(this.sim.sketchWildlife&&sea&&this.sim.sectorRecords.size){
    // A paused survey streams habitat without advancing decisions or time.
@@ -4191,11 +4198,14 @@ export class CoastalFaunaView {
   }
   const calls=this.view.birdCalls;
   calls?.sample();
-  if(decisions?.ready&&pos&&!this.sim.handSectors?.size&&!this.hand?.length){
+  const publishing=decisions?.ready&&pos&&!this.sim.handSectors?.size&&!this.hand?.length;
+  const now=publishing?performance.now():0;
+  if(publishing)this.sim.poseLag=Math.max(0,1-(now-decisions.publishedAt)/(1000*clock.wildlifeStride/120))||0;
+  if(this.view.followAnimal&&!this.view.followAnimal())this.view.followAnimal=null;
+  const water=focalPixels?waterDetail(this.view,pos):null;
+  if(publishing){
    // A worker may publish several poses together. Interpolate each new pose
    // once. Reuse the uploaded instances while waiting for the next one.
-   const now=performance.now();
-   this.sim.poseLag=Math.max(0,1-(now-decisions.publishedAt)/(1000*clock.wildlifeStride/120))||0;
    const q=camera.quaternion,bed=this.groundContact;
    const key=[this.sim.time,this.sim.poseLag,decisions.epoch,calls?.revision,pos.x,pos.y,pos.z,q?.x,q?.y,q?.z,q?.w,
     camera.aspect,camera.fov,camera.zoom,this.maxDist,focalPixels,this.view.beachDetail.compactMidrange,water?.under,water?.level,bed?.editVersion,bed?.windVersion];

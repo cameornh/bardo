@@ -4,6 +4,7 @@ import {armPath,armRadius,finSection} from './brief-squid.js';
 import {tailPose,horseshoe} from './benthic-walker.js';
 import {Vector3} from 'three';
 import {shorebirdForms,birdAnatomy,shorebirdWing} from './shorebird-form.js';
+import {axisPoint,reptileFrame,reptileHead} from './reptile-anatomy.js';
 import {mouseLandmarks} from './beach-mouse.js';
 import {beachBirds,beachWing,billLandmarks} from './beach-birds.js';
 import {links,spinePose} from './serpentine.js';
@@ -104,6 +105,32 @@ export function envelope(a,{l,w,h},land,mouth){
    if(prev)segment(out,prev,p,r);
    else out.push(oval(p,forward,vertical,side,.034*l/1.1,h*.6,w*.81));
    prev=p;
+  }
+  return out;
+ }
+ if(a.stride?.reptile){
+  const rig=a.stride,frame=reptileFrame(a);
+  const {head,nose,base}=reptileHead(a);
+  const v=q=>new V(q.x,q.y,q.z);
+  let prev=v(axisPoint(a,frame.root,frame.lift));
+  const radius=frame.webArea?.068*l:.047*l;
+  if(frame.webArea){
+   out.push(oval(point(-.076*l,.004*l,0),forward,vertical,side,.388*l,.164*l,.284*l));
+  }else{
+   segment(out,prev,center,.052*l);
+   segment(out,center,v(base),.053*l);
+  }
+  segment(out,v(base),v(head),radius);
+  segment(out,v(head),v(nose),.68*radius);
+  for(const q of rig.tail.nodes){
+   const next=v(q);
+   segment(out,prev,next,q.r);
+   prev=next;
+  }
+  for(const f of rig.feet){
+   const knee=new V(f.kx,f.ky,f.kz);
+   segment(out,new V(f.hx,f.hy,f.hz),knee,(frame.webArea?.06:.018)*l);
+   segment(out,knee,v(f),(frame.webArea?.043:.012)*l);
   }
   return out;
  }

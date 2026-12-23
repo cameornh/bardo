@@ -1,0 +1,66 @@
+import {displayBedOffset} from './fauna-contact.js';
+
+// Follow one existing individual. The worker publishes in place. A replacement
+// in the same habitat slot, including a later school visit, is a new subject.
+function resident(sim,a){
+ const visit=a.visit;
+ return ()=>{
+  if(a.alive===false||a.visit!==visit||visit!=null&&(a.consumedVisit===visit||a.presence<=0))return;
+  if(sim.agents.includes(a))return a;
+  for(const r of sim.sectorRecords?.values()??[])
+   if(r.visitors?.includes(a)||r.squid?.includes(a))return a;
+ };
+}
+
+export function poseLag(a,lag){
+ if(!(lag>0)||a.carried||a.haulId||a.probe||a.prevSimX==null)return 0;
+ const d2=(a.x-a.prevSimX)**2+(a.y-a.prevSimY)**2+(a.z-a.prevSimZ)**2;
+ return d2<1?Math.min(lag,1):0;
+}
+
+// Return the same ground correction for a new close-up and every subsequent
+// observation. The camera sees the rendered sand while the animal walks on
+// the physical bed. Never add either displacement to the simulation.
+export function subjectHeight(a,p,physical,bed){
+ if(a.carried||a.falling)return p.y;
+ if(a.onPerch)return p.y+(a.perch?.displayOffset?.()??0);
+ const floor=bed.height(p.x,p.z),scale=a.sizeScale??1;
+ if(a.hermit?.home)return floor+.5*a.hermit.home.len;
+ if(a.bedAnimal)return floor+.5*a.height*scale;
+ if(a.speciesId==='coquina-clam')return floor+.22*a.len*scale-(a.burrowDepth??0);
+ const ground=physical.height(p.x,p.z);
+ return p.y+displayBedOffset(floor,ground,p.y-ground,Math.max(.004,a.size??0,.5*a.len*scale));
+}
+
+// Translate the original view without inheriting turns, bobbing of the head
+// or changes to the model's level of detail. Observe actual camera movement
+// so a click, a hand gesture or a change of settings keeps the view attached.
+export function followWildlife(view,shot){
+ const {camera,controls,garden}=view,{sim}=garden.fauna;
+ const read=shot.track??(shot.subject&&resident(sim,shot.subject));
+ if(!read)return null;
+ const eye=camera.position.clone(),aim=controls.target.clone();
+ const offset=eye.clone().sub(aim);
+ const bias=shot.subject&&!shot.grounded?aim.clone().sub(shot.subject):null;
+ const delta=aim.clone();
+ return function follow(){
+  if(view.firstPerson||view.garden!==garden||sim!==garden.fauna.sim||
+   eye.distanceToSquared(camera.position)>1e-14||aim.distanceToSquared(controls.target)>1e-14)return false;
+  const a=read();
+  if(!a||!Number.isFinite(a.x+a.y+a.z))return false;
+  const t=poseLag(a,sim.poseLag);
+  aim.copy(a);
+  if(t)aim.lerp(delta.set(a.prevSimX,a.prevSimY,a.prevSimZ),t);
+  const bed=garden.fauna.groundContact,physical=sim.land??garden.land;
+  if(bed?.land&&shot.grounded)aim.y=subjectHeight(a,aim,physical,bed);
+  else if(bias)aim.add(bias);
+  eye.copy(aim).add(offset);
+  if(bed?.land)eye.y=Math.max(eye.y,bed.height(eye.x,eye.z)+.034);
+  if(eye.equals(camera.position)&&aim.equals(controls.target))return true;
+  controls.target.copy(aim);
+  camera.position.copy(eye);
+  controls.update();
+  eye.copy(camera.position);
+  return true;
+ };
+}
