@@ -9,6 +9,16 @@ export const crabForms={
  'fiddler-crab':{...walking,largeClaw:major},
  'blue-crab':paddle,'speckled-crab':paddle
 };
+// In the original model the length included the shell and outstretched
+// limbs. A bead's length measures the thorax alone. Match its standing
+// span (about 1.6 thorax lengths) to the old model's .78 half-width.
+const earlyForm={...crabForms['bead-hermit'],early:true,span:2,width:.78,height:.72};
+export const earlyHermit=a=>a.lifeStage==='juvenile'&&a.speciesId==='bead-hermit'&&a.hermit?.home?.spiral;
+export const crabAnatomy=a=>earlyHermit(a)?earlyForm:crabForms[a.speciesId];
+export const chelaLength=side=>side>0?.88:.74;
+export const chelaRadius=(halfWidth,side)=>halfWidth*.14*chelaLength(side);
+export const toeRadius=halfWidth=>halfWidth*.085;
+
 // Hermits retain chelipeds through every molt. Legacy rigs have no staged claws.
 export const hasChelae=a=>a.crabStage==null||a.lifeStage==='adult';
 
@@ -20,7 +30,7 @@ export function strikeRadius(a,prey,sweep){
 }
 
 export function cheliped(a,side){
- const form=a.crabForm??crabForms[a.speciesId];
+ const form=a.crabForm??crabAnatomy(a);
  return form.largeClaw&&a.sex==='M'&&side===(a.clawRight?1:-1)?form.largeClaw:form;
 }
 
@@ -28,6 +38,15 @@ export function cheliped(a,side){
 // scratch record. Feeding queries evaluate the same forward stroke at rest
 // or extension without sampling the last visible animation frame.
 export function clawPose(out,hw,hl,ht,s,isMajor,spread,sweep,lift,strike,form){
+ if(form?.early){
+  hl*=form.span;
+  const w=form.width*hl,h=form.height*hl;
+  out.shS=s*.28*w;out.shF=.42*hl;out.shU=-.12*h;
+  out.tpS=s*.48*w*spread;out.tpF=hl*(.42+.42*chelaLength(s)+strike*.38);
+  out.tpU=h*(-.59+lift);
+  out.elS=.5*(out.shS+out.tpS);out.elF=.5*(out.shF+out.tpF);out.elU=.5*(out.shU+out.tpU);
+  return out;
+ }
  out.shS=s*hw*.72;out.shF=hl*.82;out.shU=-ht*.05;
  out.elS=s*hw*(form?.elbow??1.18)*spread;out.elF=hl*(1.12+sweep);out.elU=ht*(.1+lift*.65);
  out.tpS=s*hw*(isMajor?.68*(.9+spread*.12):(form?.tip??.72)*spread);

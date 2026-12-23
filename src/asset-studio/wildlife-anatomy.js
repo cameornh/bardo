@@ -1,3 +1,9 @@
+// Joined lobes retain a cross-section at both anatomical endpoints. Limit the
+// overlap by chord width so slender toes and antennae keep their lengths.
+export function jointExtent(halfLength, radius) {
+ return 1 + Math.min(.29, .56 * radius / Math.max(.00001, halfLength));
+}
+
 // Length, width and height in metres for animals anchored to a site.
 // For a long flexible body the last entry is the span of a folded torso.
 const sites={

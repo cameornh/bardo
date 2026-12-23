@@ -1,5 +1,5 @@
 import {stepAperture} from './hermit-house.js';
-import {crabForms,clawPose,hasChelae} from './crab-form.js';
+import {crabAnatomy,clawPose,chelaRadius,toeRadius,hasChelae} from './crab-form.js';
 import {spineOffsets} from './wildlife-spines.js';
 import {bedRevision} from './fauna-contact.js';
 // Analytical inverse kinematics, decentralized arthropod gait coordination,
@@ -200,7 +200,8 @@ export function createCrabRig(agent, land = null) {
  const hw = width * 0.5;
  const hl = len * 0.5;
  const ht = height * 0.5;
- const isSwimming = !!crabForms[agent.speciesId]?.paddles;
+ const form=crabAnatomy(agent);
+ const isSwimming = !!form?.paddles;
  const isGhost = agent.speciesId === 'ghost-crab';
 
  const legs = [];
@@ -209,21 +210,22 @@ export function createCrabRig(agent, land = null) {
   for (let index = 0; index < pairs; index++) {
    const isPaddle = isSwimming && index === 3;
    const spanScale = index === 1 || index === 2 ? 1.08 : 0.94;
-   const reach = (isPaddle ? width * 0.46 : (isGhost ? width * 0.68 : width * 0.58)) * spanScale;
+   const early=form?.early,half=early?hl*form.span:hl,w=early?half*form.width:hw;
+   const reach = early?w*(.92+.10*index):(isPaddle ? width * 0.46 : (isGhost ? width * 0.68 : width * 0.58)) * spanScale;
    const L1 = reach * 0.48;
    const L2 = reach * 0.66;
-   const hipSide = side * hw * (isPaddle ? 0.78 : 0.88);
-   const hipFwd = hl * (0.56 - index * (pairs===2?.69:.42));
-   const hipUp = -ht * 0.14;
-   const restSide = side * (hw * 0.88 + reach * (isPaddle ? 0.70 : 0.74));
-   const restFwd = hl * (0.80 - index * (pairs===2?1.18:.54));
+   const hipSide = side * w * (early?.26:isPaddle?.78:.88);
+   const hipFwd = half * (early?.42-.18*index:.56-index*(pairs===2?.69:.42));
+   const hipUp = early?-.10*half*form.height:-ht*.14;
+   const restSide = side * (early?w*(.95+index*.12):hw*.88+reach*(isPaddle?.70:.74));
+   const restFwd = early?hipFwd-.12*half:hl*(.80-index*(pairs===2?1.18:.54));
 
    const yaw = agent.yaw || 0;
    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
    const fX = cosY, fZ = sinY, lX = -sinY, lZ = cosY;
    const footX = agent.x + lX * restSide + fX * restFwd;
    const footZ = agent.z + lZ * restSide + fZ * restFwd;
-   const footY = land ? land.height(footX, footZ) : (agent.bedY ?? agent.y - ht);
+   const footY = (land ? land.height(footX, footZ) : (agent.bedY ?? agent.y - ht)) + (early?toeRadius(w):0);
 
    const leg = {
     side,
@@ -333,7 +335,9 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
  const hl = len * 0.5;
  const ht = height * 0.5;
  const legs = rig.legs;
- const footClear = agent.hermit ? hw*.112 : Math.max(0.002, hw * 0.16);
+ const form=crabAnatomy(agent);
+ const earlyWidth=form?.early?hl*form.span*form.width:0;
+ const footClear = earlyWidth ? toeRadius(earlyWidth) : agent.hermit ? hw*.112 : Math.max(0.002, hw * 0.16);
 
  const runBlend = clamp((speed - 0.12) / Math.max(0.18, width * 8.5), 0, 1);
  const dutyFactor = lerp(0.72, 0.45, runBlend); // Blickhan & Full (1987)
@@ -352,7 +356,6 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
  const swimBlend = clamp(agent.pelagicSwim || 0, 0, 1);
  rig.pelagicSwim = swimBlend;
  const sandVer = land ? (bedRevision(land)) : -1;
- const form=crabForms[agent.speciesId];
  const isFiddler = !!form?.largeClaw;
  const isMaleFiddler = isFiddler && agent.sex === 'M';
  const state = agent.state || 'active';
@@ -413,7 +416,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
    claw.tipY = bodyY + b.ly * tpS + b.fy * tpF + b.uy * tpU;
    claw.tipZ = bodyZ + b.lz * tpS + b.fz * tpF + b.uz * tpU;
    if (groundedClampStatic) {
-    const cClr = Math.max(0.002, hw * 0.22);
+    const cClr = earlyWidth?chelaRadius(earlyWidth,s):Math.max(0.002, hw * 0.22);
     const elG = cachedHeightAt(claw._elCache ??= {}, land, claw.elX, claw.elZ);
     const tpG = cachedHeightAt(claw._tpCache ??= {}, land, claw.tipX, claw.tipZ);
     claw.elY = Math.max(claw.elY, elG + cClr);
@@ -682,7 +685,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
   claw.tipY = bodyY + b.ly * tpS + b.fy * tpF + b.uy * tpU;
   claw.tipZ = bodyZ + b.lz * tpS + b.fz * tpF + b.uz * tpU;
   if (groundedClamp) {
-   const cClr = Math.max(0.002, hw * 0.22);
+   const cClr = earlyWidth?chelaRadius(earlyWidth,s):Math.max(0.002, hw * 0.22);
    claw.elY = Math.max(claw.elY, cachedHeightAt(claw._elCache ??= {}, land, claw.elX, claw.elZ) + cClr);
    claw.tipY = Math.max(claw.tipY, cachedHeightAt(claw._tpCache ??= {}, land, claw.tipX, claw.tipZ) + cClr);
   }

@@ -5,17 +5,30 @@ const {hypot,cos,max,abs,exp}=Math;
 
 // World-space links, tapering in both mass and contact radius. The rest
 // direction is supplied only at the root. The free end has no heading goal.
-export function trailingChain(root,direction,span,radius,mass,count){
+export function trailingChain(root,direction,span,radius,mass,count,profile){
  const nodes=[];
- let weights=0;
  for(let i=1;i<=count;i++){
-  const t=i/count,r=radius*(1-.61*t);
-  const x=root.x+direction.x*span*t,z=root.z+direction.z*span*t;
-  nodes.push({x,y:root.y,z,r,m:r*r,vx:0,vy:0,vz:0});
-  weights+=r*r;
+  const t=i/count,x=root.x+direction.x*span*t,z=root.z+direction.z*span*t;
+  nodes.push({x,y:root.y,z,r:0,m:0,vx:0,vy:0,vz:0});
+ }
+ const chain={nodes,length:span/count,load:0};
+ resizeChain(chain,span,radius,mass,profile);
+ return chain;
+}
+
+// A growing appendage keeps its contacts and velocities. Distribute its
+// mass by cross-sectional area, using the same radii for collision.
+export function resizeChain(chain,span,radius,mass,profile){
+ const {nodes}=chain,n=nodes.length;
+ chain.length=span/n;
+ let weights=0;
+ for(let i=0;i<n;i++){
+  const q=nodes[i],taper=radius*(1-.61*((i+1)/n));
+  q.r=profile?profile((i+.5)/n,taper):taper;
+  q.m=q.r*q.r;
+  weights+=q.m;
  }
  for(const q of nodes)q.m*=mass/weights;
- return {nodes,length:span/count,load:0};
 }
 
 // Mass-weighted distance constraints. A one-way forward pass can amplify

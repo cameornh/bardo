@@ -1,5 +1,5 @@
 import {bindPair,retainPair,linkResidents} from './shorebird-families.js';
-import {archiveSites,checkpointPose,placeReturn,restoreReserve,travelClock,travelPocket} from './wildlife-travel.js';
+import {archiveSites,checkpointPose,placeReturn,restoreCheckpointPose,restoreReserve,travelClock,travelPocket} from './wildlife-travel.js';
 import {canSettle} from './coastal-bed-animals.js';
 import {recordBedAbsence,returnBedPose} from './coastal-bed-travel.js';
 import {bedById} from './coastal-bed-stocks.js';
@@ -358,7 +358,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   if(sim.habitatTravel){
    if(saved.awaySince!=null&&cycle==null)
     placeReturn(sim,key,a,slot,travelClock(sim,saved),row[24]?.pocket,swaleWater(sim));
-   else if(row[24]?.x!=null)Object.assign(a,row[24]);
+   else if(row[24]?.x!=null)restoreCheckpointPose(sim,a,row[24]);
   }
   if (cycle!=null) dependent.push({a,cycle,natalIndex,pose:sim.habitatTravel&&saved.awaySince==null&&row[24]?.x!=null});
  }

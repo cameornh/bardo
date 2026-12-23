@@ -153,7 +153,9 @@ export function placeReturn(sim,key,a,index,seconds,pocket,level,land=sim.land){
  Object.assign(a,{x,y,z,yaw:random()*Math.PI*2});
  if(a.len!=null)a.bedY=bed;
  else a.bed=bed;
- if(a.stride?.reptile)sim._initAgentRig(a,land);
+ // A new location needs new plant points, even when the initial pose
+ // was built on the same patch of beach.
+ if(a.stride?.reptile||a.crabRig)sim._initAgentRig(a,land);
  if(a.swimFromX!=null)Object.assign(a,{swimFromX:x,swimFromY:y,swimFromZ:z});
  if(pocket){
   // Prevent a school or scripted patrol from pulling a confined animal
@@ -162,9 +164,45 @@ export function placeReturn(sim,key,a,index,seconds,pocket,level,land=sim.land){
  }
 }
 
+// Active saves keep moving joints, never the terrain caches or fixed
+// limb dimensions. An unloaded patch discards these with the rest of the pose.
+const legKeys=['hipX','hipY','hipZ','kneeX','kneeY','kneeZ','footX','footY','footZ',
+ 'startX','startY','startZ','targetX','targetY','targetZ','inSwing','swingT','swingDur','swingLift','touchdownTime'];
+const clawKeys=['shX','shY','shZ','elX','elY','elZ','tipX','tipY','tipZ','waveAngle','open'];
+const saveLimbs=(limbs,keys)=>limbs.map(limb=>keys.map(k=>limb[k]));
+function restoreLimbs(limbs,keys,saved){
+ for(let i=0;i<limbs.length;i++)for(let j=0;j<keys.length;j++){
+  if(saved[i][j]!=null)limbs[i][keys[j]]=saved[i][j];
+ }
+}
+
+export function restoreCheckpointPose(sim,a,pose){
+ if(!a.crabRig)return Object.assign(a,pose);
+ const {stance,...body}=pose;
+ Object.assign(a,body);
+ const rig=a.crabRig;
+ if(!stance||stance.legs.length!==rig.legs.length||stance.claws.length!==rig.claws.length){
+  // Older saves contain only the torso. Seat limbs at the restored
+  // position and heading, not at the original survey location.
+  sim._initAgentRig(a,sim.land);
+  return a;
+ }
+ const {legs,claws,...motion}=stance;
+ Object.assign(rig,motion);
+ restoreLimbs(rig.legs,legKeys,legs);
+ restoreLimbs(rig.claws,clawKeys,claws);
+ return a;
+}
+
 export function checkpointPose(a){
  const {x,y,z,bedY,yaw,airborne,vx,vy,vz,confined}=a;
  const pose={x,y,z,bedY,yaw,airborne,vx,vy,vz,confined};
+ if(a.crabRig){
+  const {legs,claws,gaitClock,comHeave,pelagicSwim,supportCount}=a.crabRig;
+  const {pitch,roll,phase,speed}=a;
+  Object.assign(pose,{pitch,roll,phase,speed,stance:{gaitClock,comHeave,pelagicSwim,supportCount,
+   legs:saveLimbs(legs,legKeys),claws:saveLimbs(claws,clawKeys)}});
+ }
  if(a.stride?.reptile){
   const {stride,phase,attention,gazeYaw,gazePitch,gazeWeight,speed}=a;
   Object.assign(pose,structuredClone({stride,phase,attention,gazeYaw,gazePitch,gazeWeight,speed}));

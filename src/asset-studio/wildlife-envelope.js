@@ -9,7 +9,9 @@ import {axisPoint,reptileFrame,reptileHead} from './reptile-anatomy.js';
 import {mouseLandmarks} from './beach-mouse.js';
 import {beachBirds,beachWing,billLandmarks} from './beach-birds.js';
 import {links,spinePose} from './serpentine.js';
-import {spinePoint} from './wildlife-anatomy.js';
+import {earlyHermit} from './crab-form.js';
+import {firstHermit} from './hermit-form.js';
+import {jointExtent,spinePoint} from './wildlife-anatomy.js';
 
 // Each ellipsoid has three orthogonal unit axes and three half extents.
 // A ray and a spherical hand query exactly the same posed body parts.
@@ -63,6 +65,20 @@ function wings(out,a,l,forward,point){
  }
 }
 
+// Project the same tilted shell, offset spire and short limb spans into
+// the hand query. This uses the full pose regardless of viewing distance.
+function ellipsoid(out,cx,cy,cz,ax,ay,az,sx,sy,sz,ratio){
+ const axis=new V(ax,ay,az),side=new V(sx,sy,sz),w=side.length(),l=axis.length();
+ if(l>0&&w>0)out.push(oval(new V(cx,cy,cz),axis.normalize(),
+  side.clone().cross(axis).normalize(),side.normalize(),l,w*ratio,w));
+}
+function span(out,x,y,z,u,v,w,r,red,green,blue,density,soft,wet,flat){
+ const from=new V(x,y,z),to=new V(u,v,w),half=from.distanceTo(to)*.5;
+ if(half<1e-5)return;
+ segment(out,from,to,r,r*flat);
+ out.at(-1).l=half*jointExtent(half,r);
+}
+
 export function envelope(a,{l,w,h},land,mouth){
  const center=new V(a.x,a.y,a.z);
  const yaw=a.bodyYaw??a.yaw??0;
@@ -74,6 +90,10 @@ export function envelope(a,{l,w,h},land,mouth){
  const vertical=side.clone().cross(forward);
  const point=(x,y,z)=>center.clone().addScaledVector(forward,x).addScaledVector(vertical,y).addScaledVector(side,z);
  const out=[];
+ if(!mouth&&earlyHermit(a)){
+  firstHermit(a,null,out,ellipsoid,span,1,0,true);
+  return out;
+ }
  if(a.baseId!=null){
   const frame=shellFrame(a),{pos,u,n,v}=frame;
   out.push(oval(pos(0,.31,0),u,n,v,.49*l,.315*h,.49*l),

@@ -1,3 +1,4 @@
+import {jointExtent} from './wildlife-anatomy.js';
 import {pigmentAnimal} from './individual-traits.js';
 import {bindReef} from './island-shore/reef-feeding.js';
 import {orientTenant} from './refuge-interiors.js';
@@ -23,7 +24,8 @@ import {beachBirdGLSL} from './beach-bird-skin.js';
 import {seedEncrusters,stepEncrusters,liftEncruster,releaseEncruster} from './ivory-barnacle.js';
 import {shelfCuts} from './intertidal-settlement.js';
 import {drawBarnacles} from './barnacle-form.js';
-import {drawRacerunner} from './racerunner.js';
+import {drawRacerunner,drawWhiptail} from './racerunner.js';
+import {axisPoint,reptileFrame,reptileHead} from './reptile-anatomy.js';
 import {drawTerrapin} from './terrapin.js';
 import {terrapinGLSL} from './terrapin-skin.js';
 import {drawCoquina,coquinaGLSL} from './coquina.js';
@@ -49,7 +51,7 @@ import {findDuneRefuge} from './coastal-dune-broods.js';
 import {swaleWater,growJuvenile} from './coastal-swales.js';
 import {youngStage} from './coastal-fish-nursery.js';
 import {anchorSnail,returnSnailShell} from './coastal-periwinkles.js';
-import {drawHermit} from './hermit-form.js';
+import {drawHermit,firstHermit} from './hermit-form.js';
 import {hermitActivity,houseHermit,releaseShell,seedHermits} from './coastal-hermits.js';
 import {exposedShare,carcassPortions,addRemains,advanceRemains,prioritizeRemains} from './coastal-carrion.js';
 import {strandMouths} from './coastal-hoppers.js';
@@ -1101,7 +1103,12 @@ export class CoastalFaunaSim {
    const sp = a.speciesId;
    if(!(sp==='racerunner' && this.ecology?.duneHunterBudgets?.racerunners) && !spec.skipNursery && (!returning || spec.lifeStage!=='juvenile' || sp==='bonnethead-shark'))registerNursery(this.sectorRecords.get(secKey),a,land,swaleWater(this));
    if((sp==='laughing-gull'||sp==='royal-tern') && !returning && a.brood)spec.nestStart=a.nestStart=a.brood.start;
-   if(calendarManaged(sp)){
+   // The calendar assigns the founder stage. A recruit arriving from an
+   // actual dune clutch already has a growth clock. Build its feet and
+   // tail at that size before the first simulation tick.
+   const duneYoung=this.habitatTravel&&returning&&sp==='racerunner'&&spec.lifeStage==='juvenile';
+   if(duneYoung)a.y=a.bedY+reptileFrame(a).base;
+   else if(calendarManaged(sp)){
     a.lifeStage=sp==='bonnethead-shark'||sp==='pompano'?'juvenile':'adult';
     a.growth=1;a.sizeScale=1;
    }
@@ -2663,12 +2670,6 @@ function pushEllipsoid(out, cx, cy, cz, ax, ay, az, sx, sy, sz, thirdRatio, r, g
  return row;
 }
 
-// Joined lobes retain a cross-section at both anatomical endpoints. Limit the
-// overlap by chord width so slender toes and antennae keep their lengths.
-function jointExtent(halfLength, radius) {
- return 1 + Math.min(.29, .56 * radius / Math.max(.00001, halfLength));
-}
-
 function pushSpanEllipsoid(out, ax, ay, az, bx, by, bz, sideX, sideY, sideZ, thirdRatio, r, g, b, density, soft, uw, rough = 0.42, metal = 0.0, trans = 0.0, bedClear = 0.05) {
  const dx=(bx-ax)*.5, dy=(by-ay)*.5, dz=(bz-az)*.5;
  const extent=jointExtent(Math.hypot(dx,dy,dz), Math.hypot(sideX,sideY,sideZ));
@@ -3244,44 +3245,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
   }
 
   if (a.speciesId === 'hermit-crab') {
-   const ret = a.retracted ? 1 : 0;
-   const shellY = baseY + ht * 0.16;
-   // Heavy spiraled gastropod house angled back-right over thorax
-   pushEllipsoid(
-    out, a.x - fx * hl * 0.14, shellY, a.z - fz * hl * 0.14,
-    fx * hl * 0.72, ht * 0.12, fz * hl * 0.72,
-    lx * hw * 0.84, 0, lz * hw * 0.84,
-    (ht * 0.82) / Math.max(1e-4, hw * 0.84),
-    cB[0], cB[1], cB[2], 0.97 * dens, 0.07, uw, 0.46, 0.02, 0.0, 0.02
-   );
-   pushSegment(
-    out,
-    a.x - fx * hl * 0.28, shellY + ht * 0.14, a.z - fz * hl * 0.28,
-    a.x - fx * hl * 0.92 + lx * hw * 0.36, shellY + ht * 0.54, a.z - fz * hl * 0.92 + lz * hw * 0.36,
-    hw * 0.48, cA[0], cA[1], cA[2], 0.96 * dens, 0.07, uw, 0.92, 0.48, 0.02, 0.0, 0.02
-   );
-   if (ret < 0.78) {
-    const ext = 1 - ret;
-    const headX = a.x + fx * hl * (0.42 * ext);
-    const headZ = a.z + fz * hl * (0.42 * ext);
-    pushEllipsoid(out, headX, baseY - ht * 0.06, headZ, fx * hl * 0.24 * ext, 0, fz * hl * 0.24 * ext, lx * hw * 0.44, 0, lz * hw * 0.44, 0.65, 0.74, 0.38, 0.22, 0.94 * dens, 0.07, uw, 0.36, 0.04, 0.0, 0.01);
-    if (detailFull) {
-     const footY = baseY - ht * 0.84;
-     for (const side of [-1, 1]) {
-      // Major/minor striped chelipeds
-      const cOff = side > 0 ? 0.88 : 0.74;
-      pushSegment(out, headX + lx * side * hw * 0.28, baseY - ht * 0.12, headZ + lz * side * hw * 0.28, headX + fx * hl * 0.42 * cOff * ext + lx * side * hw * 0.48, footY + ht * 0.25, headZ + fz * hl * 0.42 * cOff * ext + lz * side * hw * 0.48, hw * 0.14 * cOff, 0.34, 0.36, 0.20, 0.92 * dens, 0.07, uw, 0.85, 0.34, 0.04, 0.0, 0.0);
-      // 2 pairs of striped ambulatory legs seated flush at sand level
-      for (let k = 0; k < 2; k++) {
-       const sw = Math.sin((a.phase || 0) * 10 + k * 2.1 + side * 1.4) * hl * 0.22 * ext;
-       const rx = headX - fx * hl * k * 0.18 + sw * fx;
-       const rz = headZ - fz * hl * k * 0.18 + sw * fz;
-       pushSegment(out, rx + lx * side * hw * 0.26, baseY - ht * 0.10, rz + lz * side * hw * 0.26, rx + lx * side * hw * (0.95 + k * 0.12) - fx * hl * 0.12, footY, rz + lz * side * hw * (0.95 + k * 0.12) - fz * hl * 0.12, hw * 0.085, 0.26, 0.30, 0.17, 0.90 * dens, 0.07, uw, 0.9, 0.38, 0.02, 0.0, 0.0);
-      }
-     }
-    }
-   }
-   return;
+   return firstHermit(a,{l:hl,w:hw,h:ht},out,pushEllipsoid,pushSegment,dens,uw,detailFull);
   }
 
   if (a.speciesId === 'tiger-beetle') {
@@ -3321,13 +3285,17 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
 
   if (a.speciesId === 'racerunner') {
    const firstLobe=out.length;
-   if(a.stride?.reptile){
+   const rig=a.stride?.reptile&&a.stride;
+   if(rig&&a.lifeStage!=='juvenile'){
     drawRacerunner(a,out,pushSegment,pushEllipsoid,dens,uw,detailMid,detailFull);
     joinBodySkin(out,firstLobe,a,detailFull,false,dimensions);
     return;
    }
    // Smooth connected serpentine spine: snout -> striped trunk -> tapering whip tail
-   const rawNodes = a.lizardSpine?.nodes;
+   // The original four-station skin (7160730). On the live beach the
+   // snout looks around and each tail link can move out of the sand plane.
+   const frame=rig&&reptileFrame(a),aim=rig&&reptileHead(a);
+   const rawNodes=a.lizardSpine?.nodes;
    const hasValidSpine = Array.isArray(rawNodes) && rawNodes.length >= 4 && Number.isFinite(rawNodes[0]?.x) && Number.isFinite(rawNodes[rawNodes.length - 1]?.x);
    const nCount = hasValidSpine ? rawNodes.length : 6;
    const getN = (i) => {
@@ -3340,18 +3308,32 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
     const back = (0.58 - u * 1.72) * hl;
     return { x: a.x + fx * back + lx * wave, y: baseY - ht * 0.08 * u, z: a.z + fz * back + lz * wave };
    };
-   const n0 = getN(0), n1 = getN(1), n2 = getN(2);
+   const n0=rig?aim.head:getN(0),n1=rig?axisPoint(a,(.34-.33)*.92*frame.length,0):getN(1);
+   const n2=rig?axisPoint(a,frame.root,0):getN(2);
    // Narrow pointed wedge snout
-   pushSegment(out, n0.x + fx * hl * 0.22, n0.y + ht * 0.04, n0.z + fz * hl * 0.22, n0.x, n0.y + ht * 0.08, n0.z, hw * 0.62, cB[0], cB[1], cB[2], 0.96 * dens, 0.06, uw, 0.78, 0.34, 0.02, 0.0, 0.02);
+   const tip=aim?aim.nose:{x:n0.x+fx*hl*.22,y:n0.y+ht*.04,z:n0.z+fz*hl*.22};
+   pushSegment(out, tip.x,tip.y,tip.z, n0.x, n0.y + ht * 0.08, n0.z, hw * 0.62, cB[0], cB[1], cB[2], 0.96 * dens, 0.06, uw, 0.78, 0.34, 0.02, 0.0, 0.02);
    // Dark striped trunk segments
    pushSegment(out, n0.x, n0.y + ht * 0.06, n0.z, n1.x, n1.y + ht * 0.05, n1.z, hw * 0.88, 0.24, 0.24, 0.17, 0.97 * dens, 0.06, uw, 0.72, 0.38, 0.02, 0.0, 0.02);
    pushSegment(out, n1.x, n1.y + ht * 0.05, n1.z, n2.x, n2.y, n2.z, hw * 0.78, 0.24, 0.24, 0.17, 0.96 * dens, 0.06, uw, 0.74, 0.38, 0.02, 0.0, 0.02);
-   // Crisp longitudinal yellow-cream dorsal stripes along trunk
+   // The old markings sat inside the smooth body. Keep the contrast
+   // low where a flexed trunk exposes them, developing it during growth.
+   const stripe=rig?cA.map((v,i)=>lerp(v,i===2?.17:.24,frame.juvenile)):cA;
    for (const side of [-1, 1]) {
-    pushSegment(out, n0.x + lx * side * hw * 0.42, n0.y + ht * 0.36, n0.z + lz * side * hw * 0.42, n2.x + lx * side * hw * 0.36, n2.y + ht * 0.28, n2.z + lz * side * hw * 0.36, hw * 0.22, cA[0], cA[1], cA[2], 0.92 * dens, 0.06, uw, 0.65, 0.34, 0.0, 0.0, 0.02);
+    if(rig){
+     // Keep pigment inside each trunk section as the animal flexes.
+     // A single straight chord can leave the skin entirely on a turn.
+     if(frame.juvenile===1)continue;
+     const mark=(p,q,u,v)=>{
+      const line=t=>[lerp(p.x,q.x,t)+lx*side*hw*u,lerp(p.y,q.y,t)+ht*v,lerp(p.z,q.z,t)+lz*side*hw*u];
+      pushSegment(out,...line(.14),...line(.86),hw*.22*(1-frame.juvenile),...stripe,.92*dens,.06,uw,.65,.34,0,0,.02);
+     };
+     mark(n0,n1,.42,.36);mark(n1,n2,.36,.28);
+    }else pushSegment(out, n0.x + lx * side * hw * 0.42, n0.y + ht * 0.36, n0.z + lz * side * hw * 0.42, n2.x + lx * side * hw * 0.36, n2.y + ht * 0.28, n2.z + lz * side * hw * 0.36, hw * 0.22, cA[0], cA[1], cA[2], 0.92 * dens, 0.06, uw, 0.65, 0.34, 0.0, 0.0, 0.02);
    }
    // Tapering whip tail
-   for (let i = 2; i < nCount - 1; i++) {
+   if(rig)drawWhiptail(a,out,pushSegment,dens,uw,n2,cB);
+   else for (let i = 2; i < nCount - 1; i++) {
     const p = getN(i), q = getN(i + 1);
     const tFrac = (i - 2) / Math.max(1, nCount - 3);
     const rad = hw * (0.52 * (1 - tFrac * 0.72));
@@ -3360,7 +3342,17 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
     const tb = cB[2] + 0.22 * tFrac;
     pushSegment(out, p.x, p.y, p.z, q.x, q.y, q.z, Math.max(0.0025, rad), tr, tg, tb, 0.92 * dens, 0.07, uw, 0.92, 0.40, 0.0, 0.0, 0.02);
    }
-   if (detailMid) {
+   if(detailMid&&rig){
+    // Preserve the broad simple limbs, with their ends on the actual
+    // planted contacts. A flexed knee needs a second span.
+    for(const [i,f] of rig.feet.entries()){
+     const rear=frame.feet[i].rear,k=rear?.88:.9,r=hw*(rear?.28:.22);
+     const stroke=(x,y,z,u,v,w)=>pushSegment(out,x,y,z,u,v,w,r,cB[0]*k,cB[1]*k,cB[2]*k,
+      (rear?.93:.92)*dens,.06,uw,.88,.36);
+     stroke(f.hx,f.hy,f.hz,f.kx,f.ky,f.kz);
+     stroke(f.kx,f.ky,f.kz,f.x,f.y,f.z);
+    }
+   }else if (detailMid) {
     const footY = baseY - ht * 0.82;
     const gSwing = Math.sin((a.phase || 0) * 12) * hl * 0.14;
     for (const side of [-1, 1]) {
@@ -3370,6 +3362,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
      pushSegment(out, n2.x + fx * hl * 0.08 + lx * side * hw * 0.58, n2.y - ht * 0.06, n2.z + fz * hl * 0.08 + lz * side * hw * 0.58, n2.x - fx * fFoot - fx * hl * 0.12 + lx * side * hw * 1.72, footY, n2.z - fz * fFoot - fz * hl * 0.12 + lz * side * hw * 1.72, hw * 0.28, cB[0] * 0.88, cB[1] * 0.88, cB[2] * 0.88, 0.93 * dens, 0.06, uw, 0.88, 0.36, 0.0, 0.0, 0.0);
     }
    }
+   if(rig)for(let i=firstLobe;i<out.length;i++)out[i].micro=true;
    joinBodySkin(out,firstLobe,a,detailFull,false,dimensions);
    return;
   }

@@ -58,7 +58,7 @@ for(const s of REGIONAL_FAUNA){
   s.id==='baitfish'?'Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Newly hatched fish pick at tiny plankton. Around 7 mm long, they start taking more of the larger prey. Food shortages and low oxygen slow growth.':fieldNotes[s.id]??s.group);
 }
 add('Beach','Animals','Shallows',beadHermit.id,beadHermit.commonName,beadHermit.scientific,
- 'Look for moss-green legs and an orange face beneath a speckled, almost round shell. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one.');
+ 'The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one.');
 add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined species',crownCoral.note+' A cut can divide a branch between forks. The tip carries its polyps with it. The cord on a stranded bundle can separate between twists.');
 for(const s of sketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
 function group(status,kind,place,rows){
@@ -181,7 +181,7 @@ const handling=[
  [['bay-scallop'],'Claps its valves and swims in bursts after handling. Repeated disturbance can trigger another escape.'],
  [['grass-shrimp'],'Flicks its tail and bursts away underwater. Further reaches can startle it from farther away.'],
  [['atlantic-stingray'],'Undulates its fins while held and swims away on release. Stays alert to more reaches in the water.'],
- [['racerunner'],'Watch the striped back bend between diagonal footfalls. The long tail trails through turns and can catch against obstacles.'],
+ [['racerunner'],'Hatchlings have a smooth olive-brown back and a short tail. Faint markings appear as the tail lengthens. Look for six pale stripes on the adult as its back bends between diagonal footfalls. The long tail trails through turns and can catch against obstacles.'],
  [['beach-hopper'],'Leaps away after release or a nearby grab and stays alert for the next approach.'],
  [['sand-gnat','kelp-fly','dragonlet'],'Flies away from a grab and becomes quicker to dodge subsequent reaches.'],
  [['tiger-beetle'],'Sprints away when released. May start running before the next grab closes.'],

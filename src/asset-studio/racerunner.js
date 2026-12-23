@@ -1,5 +1,21 @@
 import {axisPoint,reptileHead,reptileFrame} from './reptile-anatomy.js';
 
+function stroke(out,segment,p,q,r,color,density,wet,flat,overlap){
+ const dx=(q.x-p.x)*overlap,dy=(q.y-p.y)*overlap,dz=(q.z-p.z)*overlap;
+ segment(out,p.x-dx,p.y-dy,p.z-dz,q.x+dx,q.y+dy,q.z+dz,r,...color,density,.06,wet,flat,.42,0,0,.01);
+}
+
+// Both age classes follow the same simulated chain, including links
+// caught against obstacles. Include enough overlap for flexed joints.
+export function drawWhiptail(a,out,segment,density,wet,root,brown){
+ const overlap=.38+.62*reptileFrame(a).juvenile;
+ let last=root;
+ for(const q of a.stride.tail.nodes){
+  stroke(out,segment,last,q,q.r*1.02,brown,density,wet,.95,overlap);
+  last=q;
+ }
+}
+
 // Bind the stripes to cross sections of the bending trunk. Never rebuild
 // the tail or gait from the viewing distance, travel speed or yaw.
 export function drawRacerunner(a,out,segment,oval,density,wet,detail,fine){
@@ -7,10 +23,7 @@ export function drawRacerunner(a,out,segment,oval,density,wet,detail,fine){
  const {head,base,nose,yaw}=reptileHead(a);
  const brown=a.color??[.22,.17,.12],cream=a.accent??[.84,.78,.56];
  const back=[.185,.152,.083],leg=[.207,.157,.083];
- const join=(p,q,r,color,flat=.85,overlap=0)=>{
-  const dx=(q.x-p.x)*overlap,dy=(q.y-p.y)*overlap,dz=(q.z-p.z)*overlap;
-  segment(out,p.x-dx,p.y-dy,p.z-dz,q.x+dx,q.y+dy,q.z+dz,r*L,...color,density,.06,wet,flat,.42,0,0,.01);
- };
+ const join=(p,q,r,color,flat=.85,overlap=0)=>stroke(out,segment,p,q,r*L,color,density,wet,flat,overlap);
  const cross=(f,y=0,z=0)=>axisPoint(a,f*L,y*L,z*L);
  const sections=[[-.175,.036],[-.105,.054],[-.035,.061],[.045,.059],[.112,.045]];
  let last=cross(sections[0][0]);
@@ -31,11 +44,7 @@ export function drawRacerunner(a,out,segment,oval,density,wet,detail,fine){
   const x=head.x-Math.sin(yaw)*side*.039*L,z=head.z+Math.cos(yaw)*side*.039*L;
   oval(out,x,head.y+.012*L,z,radius,0,0,0,radius,0,.94,.013,.01,.006,density,.06,wet,.12);
  }
- last=cross(sections[0][0]);
- for(const q of a.stride.tail.nodes){
-  join(last,q,q.r/L*1.02,brown,.95,.38);
-  last=q;
- }
+ drawWhiptail(a,out,segment,density,wet,cross(sections[0][0]),brown);
  if(detail)for(const f of a.stride.feet){
   const knee={x:f.kx,y:f.ky,z:f.kz};
   join({x:f.hx,y:f.hy,z:f.hz},knee,.018,leg);

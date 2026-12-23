@@ -1,3 +1,4 @@
+import {racerunnerHatchling} from '../../src/asset-studio/coastal-dune-broods.js';
 import {development,setCrabStage} from '../../src/asset-studio/crab-development.js';
 import {stepStride,driveReptile} from '../../src/asset-studio/ground-stride.js';
 import {notice,advanceGaze} from '../../src/asset-studio/animal-attention.js';
@@ -99,6 +100,11 @@ export async function openField(){
  const hermits=bottom.agents.filter(a=>a.speciesId==='hermit-crab'&&a.hermit);
  const bead=bottom.agents.find(a=>a.speciesId==='bead-hermit'&&a.lifeStage==='adult');
  if(bead)animals.set(bead.speciesId,{a:bead});
+ const firstBead=bottom.agents.find(a=>a.speciesId==='bead-hermit'&&a.hermit.stage===0);
+ if(firstBead)young.set(firstBead.speciesId,firstBead);
+ // Use the same initial proportions as a hatchling leaving the dune nest.
+ const runner=animals.get('racerunner')?.a;
+ if(runner)young.set('racerunner',{...runner,...racerunnerHatchling,age:0});
  const giant=hermits.find(a=>a.hermit.home.form===2&&a.hermit.home.len>.25);
  const small=hermits.find(a=>a.hermit.home.spiral&&a.len*a.sizeScale>.047);
  if(giant&&small){
@@ -170,7 +176,7 @@ export async function openField(){
   const [sx,sz]=hammock.get(id)??worldAtShore(land,animals.get(id)?.a.walk?4:bask?17:14,3);
   const box=new Box3();
   const dir=new Vector3(.36,.46,1);
-  const margin=id==='bead-hermit'?1.76:young.has(id)?1.31:id==='hobbleshell'?1.36:animals.get(id)?.a.walk?1.15:wader?1.19:animals.get(id)?.a.crabRig?1.68:1.43;
+  const margin=id==='bead-hermit'?1.43:id==='racerunner'?1.36:young.has(id)?1.31:id==='hobbleshell'?1.36:animals.get(id)?.a.walk?1.15:wader?1.19:animals.get(id)?.a.crabRig?1.68:1.43;
   wildlife.agents=[];
   wildlife.sectorRecords=new Map();
   reeds.instances=[];reeds.placed=[];reeds.placedSet=new Set();reeds.signature=undefined;
@@ -272,12 +278,19 @@ export async function openField(){
     }
     if(young.has(id)){
      const p={...young.get(id)},w=a.width*(a.hermit?a.sizeScale:1);
-     const x1=x+(a.hermit?.82:.45)*w,z1=z+(id==='mudbean'?.98:1.69)*w,h=land.height(x1,z1);
-     Object.assign(p,{x:x1,z:z1,bedY:h,yaw:-.49,visibility:1,emerged:true,burrowDepth:0,burrowX:undefined,burrowZ:undefined});
+     const lizard=id==='racerunner',bead=id==='bead-hermit';
+     const x1=x+(lizard?-.20*a.len:(bead?1.33:a.hermit?.82:.45)*w);
+     const z1=z+(lizard?.32*a.len:(bead?-1.54:id==='mudbean'?.98:1.69)*w),h=land.height(x1,z1);
+     Object.assign(p,{x:x1,z:z1,bedY:h,yaw:lizard||bead?0:-.49,visibility:1,emerged:true,burrowDepth:0,burrowX:undefined,burrowZ:undefined});
      setCrabStage(p);
      p.y=h+p.height*p.sizeScale*(p.hermit?.58:p.crabRig?.92:.5);
      if(p.hermit){p.hermit={...p.hermit,extension:1,resting:false};p.retracted=false;}
      wildlife._initAgentRig(p,land);
+     if(lizard){
+      p.y=h+.068*p.len*p.sizeScale;p.stride=null;
+      notice(p,'bank','prey',x1+.25,p.y+.02,z1+.065,.75,0,1);
+      for(let i=1;i<=24;i++)driveReptile(p,1/60,{land,seaLevel:sea.seaLevel,time:i/60});
+     }
      if(p.crabRig){
       stepCrabIK(p,1/60,land,0,0,0);
      }
@@ -403,7 +416,7 @@ export async function openField(){
   if(id==='snakes')dir.set(.86,1.4,-.78);
   if(id==='mice')dir.set(.78,.415,-1);
   if(development[id]?.aquatic)dir.set(1,1.41,-.26);
-  else if(young.has(id)&&id!=='mudbean')dir.set(1,1.05,-.35);
+  else if(young.has(id)&&id!=='mudbean'&&id!=='racerunner')dir.set(1,1.05,-.35);
   else if(id==='ghost-crab')dir.set(1,.82,.51);
   if(animals.get(id)?.a.walk)dir.set(.29,1.39,1);
   if(id==='marsh-conehead')dir.x=-.58;

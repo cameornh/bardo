@@ -1,3 +1,4 @@
+import {earlyHermit} from './crab-form.js';
 import {shellFit} from './sketch-fauna/shell.js';
 import {grainMass,looseGrain} from './shore-bedload.js';
 
@@ -71,6 +72,14 @@ export function appendWhorl(tile,land,shell,append){
  return g;
 }
 
+// The first hermit model measured both the crab and its house in
+// half body lengths. Match its broad .72-radius bulb to the actual
+// occupied whorl. A molt alone cannot enlarge the borrowed house.
+export function firstHouse(d,scale=d){
+ const l=whorls(d)[0][1]*scale/.72;
+ return {l,w:.78*l,h:.72*l};
+}
+
 // Clearance of the mineral part in the same upright pose as the
 // contact envelope. Include the offset from the centre of the torso.
 export function caseClearance(a,size){
@@ -81,7 +90,11 @@ export function caseClearance(a,size){
   size.h=Math.max(size.h,.58*a.height*a.sizeScale+y+d*(v+h));
   size.w=Math.max(size.w,2*(Math.abs(z+d*w)+d*b));
  }
- if(spiral)for(const [u,l,b,h] of whorls(d))include(u,0,0,l,h,b);
+ if(earlyHermit(a)){
+  const {l,w,h}=firstHouse(d,1);
+  include(0,0,0,.72*l,.82*h,.84*w);
+  include(-.46*l,.34*h,.18*w,.42*l,.2*h+.48*w,.66*w);
+ }else if(spiral)for(const [u,l,b,h] of whorls(d))include(u,0,0,l,h,b);
  else for(const path of shellFit(form,seed).tubes)for(const [u,v,w,r] of path)include(u,v,w,r,r,r);
  return size;
 }
@@ -121,6 +134,11 @@ export function housePose(a){
  const home=a.hermit.home,L=a.len*a.sizeScale,d=home.len;
  const t=exposure(a);
  const lift=t*.032*L-(1-t)*.58*a.height*a.sizeScale;
+ if(earlyHermit(a)){
+  const {l,h}=firstHouse(d);
+  const rest=.82*h-.58*a.height*a.sizeScale;
+  return [-.14*l,rest+t*.15*L,0];
+ }
  if(home.spiral)return [-.17*L,lift+whorls(d)[0][3]*d,0];
  const {sole,pivot}=shellFit(home.form,home.seed);
  // Keep the front of the folded abdomen at the shoulder as the

@@ -1,7 +1,7 @@
 import {solveTwoLinkIK} from './coastal-kinematics.js';
 import {contactSpace,footing,reaction,anchor,follow} from './animal-support.js';
 import {hits} from './wildlife-barriers.js';
-import {trailingChain,advanceChain} from './passive-chain.js';
+import {trailingChain,resizeChain,advanceChain} from './passive-chain.js';
 import {animalMass} from './wildlife-anatomy.js';
 import {axisPoint,reptileFrame} from './reptile-anatomy.js';
 import {localWater,immerse,sweep} from './limb-water.js';
@@ -28,7 +28,7 @@ export const mouseFrame={
 function start(a,frame){
  const mass=animalMass(a),torsoMass=frame.reptile?mass*(1-frame.massFraction):mass;
  const root=at(a,frame.root,frame.lift,0);
- const tail=trailingChain(root,{x:-cos(a.yaw),z:-sin(a.yaw)},frame.tailSpan,frame.tailRadius,mass*frame.massFraction,frame.links);
+ const tail=trailingChain(root,{x:-cos(a.yaw),z:-sin(a.yaw)},frame.tailSpan,frame.tailRadius,mass*frame.massFraction,frame.links,frame.tailProfile);
  if(frame.curledTail)for(let i=0;i<tail.nodes.length;i++){
   const t=(i+1)/tail.nodes.length,q=tail.nodes[i];
   const r=t*(9*sin(4.4*t+6*(a.rank??.5))+5*sin((a.phase||0)-3*t));
@@ -223,12 +223,11 @@ export function driveReptile(a,dt,ctx,order={heading:a.yaw,speed:0}){
  const frame=reptileFrame(a);
  a.bed=a.bedY??ctx.land.height(a.x,a.z);
  const s=a.stride;
- if(s&&s.length!==frame.length){
+ if(s&&(s.length!==frame.length||s.tail.length!==frame.tailSpan/s.tail.nodes.length)){
   // Growth changes rest lengths and mass, not the world-space foot targets.
-  const ratio=frame.length/s.length;
-  s.length=frame.length;s.mass=animalMass(a)*(1-frame.massFraction);
-  s.tail.length*=ratio;
-  for(const q of s.tail.nodes){q.r*=ratio;q.m*=ratio**3;}
+  const mass=animalMass(a);
+  s.length=frame.length;s.mass=mass*(1-frame.massFraction);
+  resizeChain(s.tail,frame.tailSpan,frame.tailRadius,mass*frame.massFraction,frame.tailProfile);
  }
  stepStride(a,dt,ctx,order,frame);
  a.bedY=a.bed;

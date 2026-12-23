@@ -5,6 +5,8 @@ import {spendReserve} from './coastal-reproduction.js';
 import {REED_TILE} from './wetland.js';
 import {SPECIES_BY_ID} from './coastal-flora.js';
 
+export const racerunnerHatchling={lifeStage:'juvenile',growth:.2,sizeScale:.68};
+
 // Keep a compact root location, never a reference to a rendered plant.
 export function findDuneRefuge(land,x,z,tiles){
  if(!land.crowns)return null;
@@ -95,7 +97,7 @@ export function cycleDuneBroods(sim,coast,hours,randomFor,guild){
   const {slot,homeAlong,len,width,height}=site;
   c.residents.push({speciesId:id,guild,slot,homeAlong,len,width,height,sectorKey:b.key,
    sectorIdx:c.sectorIdx,band:c.band,age:0,maxAge:b.maxAge,sex:b.sex,rank:b.rank,
-   lifeStage:lizard?'juvenile':'adult',growth:lizard?.2:1,sizeScale:lizard?.68:1,energy:.65,satiation:.6,movedHour:sim.bioHours});
+   ...(lizard?racerunnerHatchling:{lifeStage:'adult',growth:1,sizeScale:1}),energy:.65,satiation:.6,movedHour:sim.bioHours});
   eco.recordBirth(guild,true);
   return false;
  });
