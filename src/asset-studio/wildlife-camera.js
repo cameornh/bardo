@@ -1,6 +1,7 @@
 import {bedById} from './coastal-bed-stocks.js';
 import {faunaContact} from './island-shore/support.js';
 import {sketchById} from './sketch-fauna/residents.js';
+import {beadHermit} from './coastal-hermits.js';
 import {barrierTraits} from './barrier-residents.js';
 import {isSeabird} from './coastal-seabirds.js';
 import {displayBedOffset} from './fauna-contact.js';
@@ -72,6 +73,10 @@ export function wildlifeView(agents, land, fallback, underwater = false, school 
  return {...fallback, target:[x,underwater?y:Math.max(y,liveDatum==null?y:liveDatum+.23),z], position:[ex,eyeY,ez]};
 }
 
+// The survey spans both bespoke forms and imagined species sharing the
+// locomotion and demography of a native guild.
+export const imaginedById=new Map([...sketchById,[beadHermit.id,beadHermit]]);
+
 // Only frame residents that are currently out. Selecting a view never spawns wildlife.
 export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
  const drifter=key==='drifters', gnat=key==='gnats';
@@ -79,7 +84,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
  const cohort=squid?sim.ecology?.migration?.['brief-squid']:null;
  if(cohort && !cohort.mass)return null;
  const candidates=squid?[...sim.sectorRecords.values()].flatMap(r=>r.squid??[]):drifter?[...sim.sectorRecords.values()].flatMap(r=>r.visitors??[]):sim.agents;
- const barrier=barrierTraits[key],sketch=sketchById.get(key);
+ const barrier=barrierTraits[key],sketch=imaginedById.get(key);
  if(key==='wilsons-plover' && (land.climate.dayOfYear<65 || land.climate.dayOfYear>285))return null;
  let subject,best=Infinity,formRank=Infinity;
  for(const a of candidates){
@@ -89,7 +94,11 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
   if(squid && (!(a.presence>0) || cohort && a.visit!==cohort.visits || a.consumedVisit && a.consumedVisit===a.visit))continue;
   if(key==='coquina-clam'&&(a.carried||a.burrowDepth>.0065))continue;
   if(beetle && (a.lifeStage==='juvenile'||a.state==='burrowed'||land.height(a.x,a.z)<(sim.swaleLevel??0)+.025))continue;
-  const score=Math.hypot(a.x-origin.x,a.z-origin.z)+(a.refuge?1000:0)+(beetle&&a.airborne?45:0)+(barrier&&a.natalSite?1e4:0)+((key==='violet-lookout'||key==='petal-mite'||key==='pink-thread')&&!a.onPerch&&!a.underTimber?250:0);
+  // A centimetre-scale silhouette disappears through a reflective wash.
+  // Prefer exposed feet and ground above the swash, when available.
+  const margin=a.hermit?a.bedY-(sim.swaleLevel??land.climate.seaLevelOffset):0;
+  const obscured=a.hermit?(a.retracted?24:0)+Math.max(0,Math.min(1,(.09-margin)/.06))*35:0;
+  const score=Math.hypot(a.x-origin.x,a.z-origin.z)+obscured+(a.refuge?1000:0)+(beetle&&a.airborne?45:0)+(barrier&&a.natalSite?1e4:0)+((key==='violet-lookout'||key==='petal-mite'||key==='pink-thread')&&!a.onPerch&&!a.underTimber?250:0);
   const rank=key==='hobbleshell'&&preferredForm!=null?(a.shellForm-preferredForm+4)%4:0;
   if(rank<formRank||(rank===formRank&&score<best)){formRank=rank;best=score;subject=a;}
  }
@@ -99,7 +108,7 @@ export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
 export function smallWildlifeSeat(sim,land,key,subject,displayBed){
  const beetle=key==='beetle',squid=key==='squid',drifter=key==='drifters',gnat=key==='gnats';
  const {x,y,z,yaw,size}=subject;
- const sketch=sketchById.get(key);
+ const sketch=imaginedById.get(key);
  if(subject.bedAnimal){
   const L=subject.len*subject.sizeScale;
   const side=key==='grass-cerith'?.77:key==='sand-amphipod'?.52:.34;
@@ -133,9 +142,11 @@ export function smallWildlifeSeat(sim,land,key,subject,displayBed){
   const ex=x+d*Math.cos(az),ez=z+d*Math.sin(az);
   grid?.update(displayBed.land,{x:ex,z:ez},displayBed.wind,displayBed.edits);
   const ground=(sim.land??land).height(x,z);
-  const cy=y+(subject.onPerch?(subject.perch?.displayOffset?.()??0):
+  const cy=subject.hermit?.home&&!subject.carried&&!subject.falling?
+   bed.height(x,z)+.5*subject.hermit.home.len:
+   y+(subject.onPerch?(subject.perch?.displayOffset?.()??0):
    displayBedOffset(bed.height(x,z),ground,y-ground,.5*L));
-  const high=['milk-star','blue-veilfin'].includes(key);
+  const high=subject.hermit||['milk-star','blue-veilfin'].includes(key);
   const timber=key==='pink-thread'||key==='petal-mite';
   const eye=Math.max(cy+d*(subject.underTimber?.52:timber?1.22:high?.93:sketch.swims?.16:.41),bed.height(ex,ez)+.04);
   return {sample:true,target:[x,cy,z],position:[ex,eye,ez],shellForm:subject.shellForm};

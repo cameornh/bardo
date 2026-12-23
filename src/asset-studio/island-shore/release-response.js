@@ -1,4 +1,4 @@
-import {stepCrabIK,stepBipedIK,stepRayUndulation,stepScallopValves,solveFishSpine,solveLizardSpine} from '../coastal-kinematics.js';
+import {feetExposed,stanceGrip,stepCrabIK,stepBipedIK,stepRayUndulation,stepScallopValves,solveFishSpine,solveLizardSpine} from '../coastal-kinematics.js';
 import {flightless} from '../wildlife-locomotion.js';
 import {power,advanceAlarm,prepareResponse,support,response} from '../wildlife-defence.js';
 import {barriers,blocked} from '../wildlife-barriers.js';
@@ -125,14 +125,15 @@ export function stepEscape(a,dt,ctx){
  }
 
  const retreat=m.withdraw&&r.risk>Math.min(.8,.22+1.35*m.run);
+ const grip=a.hermit?(retreat||!feetExposed(a)?0:stanceGrip(a,land)):1;
  const digging=m.dig&&gait.foot>0;
  const burst=Math.min(1,Math.sqrt(3*r.risk));
- let speed=gait.speed*effort*burst;
+ let speed=gait.speed*effort*burst*grip;
  if(retreat||digging)speed=0;
  if(m.jet)speed*=.8+.45*Math.sin(age*18);
  if(speed)speed=steer(a,r,land,surfaceHere,gait,speed,dt,ground,height,field,radius);
  const turn=Math.atan2(r.z,r.x)-(a.yaw||0);
- const change=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*13);
+ const change=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*13)*grip;
  a.yaw=(a.yaw||0)+change;
  a.vx=r.x*speed;a.vz=r.z*speed;a.speed=speed;
  a.x+=a.vx*dt;a.z+=a.vz*dt;

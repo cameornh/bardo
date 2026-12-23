@@ -1,38 +1,66 @@
-import {hours,openGrowth,scale} from './crab-development.js';
+import {hours,hermitGrowth,scale} from './crab-development.js';
 import {abandon,bulbHouse,exposure,spiralFit,spiralHouse,spiralLength} from './hermit-house.js';
 import {barriers,blocked} from './wildlife-barriers.js';
 
 const {abs,hypot,max,min,floor}=Math;
 const spiralLimit=spiralFit(.062);
-const lengthAt=(a,i)=>a.len*scale(openGrowth,i);
+const lengthAt=(a,i)=>a.len*scale(hermitGrowth(a),i);
+
+export const beadHermit={
+ id:'bead-hermit',commonName:'Bead Hermit',scientific:'Imagined species',
+ guild:'hermitCrabs',medium:'beach',scaleRangeCm:[.9,1.2]
+};
+
+// Look for moist, gently sloping margins between wrack and the water.
+// The other intertidal surveys supply candidate sites on either coast.
+export function seedHermits(land,sites,random,push){
+ if(!sites?.length)return;
+ const {id,commonName,scientific,guild,scaleRangeCm:[lo,hi]}=beadHermit;
+ const margins=[];
+ for(const p of sites){
+  const angle=random()*Math.PI*2,d=.25+.65*random();
+  const x=p.x+d*Math.cos(angle),z=p.z+d*Math.sin(angle),bedY=land.height(x,z);
+  // Suitability across a tide cycle uses the mean waterline. A passing
+  // surge must not erase residents when their patch is reopened.
+  if(bedY<-.19||bedY>.25||abs(bedY-p.bedY)>.35*d)continue;
+  margins.push({x,z,bedY,homeD:p.homeD,homeAlong:p.homeAlong});
+ }
+ for(const [i,p] of margins.entries()){
+  const len=(lo+(hi-lo)*random())*.01;
+  push({...p,speciesId:id,commonName,scientific,guild,len,width:.91*len,height:.55*len,
+   rank:(i+random())/margins.length,y:p.bedY+.32*len,color:[.29,.263,.197],accent:[.72,.68,.5],
+   state:'foraging',stateLabel:'grazing at the waterline'});
+ }
+}
 
 // A seeded animal has already lived through part of its life. Integrate
 // the same lengthening intermolt periods at an average feeding opportunity,
 // capped by the local range of aperture sizes. Never reroll an existing home.
 export function houseHermit(a,land){
+ const p=hermitGrowth(a),limit=p.steps;
  if(!a.hermit){
   const seed=(Math.imul((a.sectorIdx??0)+1,2654435761)^Math.imul((a.slot??a.id)+1,2246822519)^
    floor(1e9*a.len))>>>0;
   const form=seed%4;
-  const capacity=max(spiralLimit,bulbHouse(.33,form,seed).fit);
+  const capacity=Number.isFinite(limit)&&lengthAt(a,limit)<=spiralLimit?spiralLimit:max(spiralLimit,bulbHouse(.33,form,seed).fit);
   let stage=0,time=0;
   if(a.shellFit){
    // Old saves and new settlers already paid for this specific vacancy.
-   while(lengthAt(a,stage+1)<=min(a.shellFit,a.len*(a.sizeScale??1)*1.01))stage++;
+   while(stage<limit&&lengthAt(a,stage+1)<=min(a.shellFit,a.len*(a.sizeScale??1)*1.01))stage++;
   }else{
    time=(a.age??0)*(.09+.19*(seed/4294967296));
-   while(time>=hours(openGrowth,stage)&&lengthAt(a,stage+1)<=capacity){
-    time-=hours(openGrowth,stage++);
+   while(stage<limit&&time>=hours(p,stage)&&lengthAt(a,stage+1)<=capacity){
+    time-=hours(p,stage++);
    }
   }
   const size=lengthAt(a,stage),fit=a.shellFit??min(capacity,size*(1.035+.13*((seed>>>8)%1024)/1024));
   const home=fit<=spiralLimit?spiralHouse(spiralLength(fit)):
    bulbHouse(.33*fit/capacity,form,seed);
-  a.hermit={stage,progress:min(1,time/hours(openGrowth,stage)),home};
+  a.hermit={stage,progress:stage===limit?0:min(1,time/hours(p,stage)),home};
  }
  a.shellFit=a.hermit.home.fit;
- a.sizeScale=scale(openGrowth,a.hermit.stage);
- a.growth=min(1,a.hermit.stage/openGrowth.mature);
+ a.sizeScale=scale(p,a.hermit.stage);
+ a.growth=min(1,a.hermit.stage/p.mature);
  a.lifeStage=a.growth===1?'adult':'juvenile';
  if(Number.isFinite(a.bedY))a.y=a.bedY+.58*a.height*a.sizeScale;
  if(land){
@@ -56,7 +84,7 @@ export function releaseShell(a,pool,eco){
  if(!pool)return;
  // Away residents have no coordinates. Restore the loose house at
  // their habitat site when that sector next materializes.
- pool.push(a.hermit?{home:a.hermit.home,slot:a.slot}:a.shellFit);
+ pool.push(a.hermit?{home:a.hermit.home,slot:a.slot,speciesId:a.speciesId}:a.shellFit);
  a.shellFit=null;
 }
 
@@ -72,7 +100,7 @@ function fit(pool,length){
 export function settleHermit(sites,occupied,pool){
  for(const site of sites){
   if(occupied.has(site.slot))continue;
-  const index=fit(pool,.72*site.len);
+  const index=fit(pool,lengthAt(site,0));
   if(index>=0)return {...site,shellFit:pool.splice(index,1)[0]};
  }
 }
@@ -176,7 +204,7 @@ function accessible(a,o,ctx,next){
 }
 export function seekHouse(a,ctx){
  const {shelters:s,time,ecology:eco}=ctx,m=a.hermit;
- if(!m||!s||!eco?.crabCuticle||m.progress<.55||a.softHours>0||a.carried||a.falling||a.isPlaced)return;
+ if(!m||!s||!eco?.crabCuticle||m.stage>=hermitGrowth(a).steps||m.progress<.55||a.softHours>0||a.carried||a.falling||a.isPlaced)return;
  const next=lengthAt(a,m.stage+1);
  if(next<=a.shellFit)return;
  const contact=.55*a.len*a.sizeScale;

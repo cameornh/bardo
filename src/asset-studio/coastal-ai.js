@@ -34,7 +34,7 @@ const lifespanDays = {
  ...Object.fromEntries(Object.values(hunterProfiles).map(p=>[p.id,p.lifespan])),
  'sand-gnat': 22, 'kelp-fly': 32, dragonlet: 105, 'beach-hopper': 270,
  'tiger-beetle': 480, 'coquina-clam': 680, 'mole-crab': 650, 'marsh-periwinkle': 1200,
- 'grass-shrimp': 390, 'fiddler-crab': 780, 'hermit-crab': 1400, 'ghost-crab': 920,
+ 'grass-shrimp': 390, 'fiddler-crab': 780, 'hermit-crab': 1400, 'bead-hermit': 230, 'ghost-crab': 920,
  'blue-crab': 960, 'speckled-crab': 920, 'bay-scallop': 640, baitfish: 640,
  killifish: 720, pinfish: 1825, pompano: 1080, racerunner: 1460,
  sanderling: 2920, 'laughing-gull': 5475, 'royal-tern': 6205,
@@ -56,7 +56,7 @@ import {calendarManaged} from './coastal-nurseries.js';
 // - Domenici & Blake (1997): Mauthner-cell C-start escape trigger
 
 import {INLAND_DIR_X, INLAND_DIR_Z} from './coastal-climate.js';
-import {groundSupportHeight, stepCrabIK, stepBipedIK, stepRayUndulation, stepScallopValves, solveFishSpine, solveLizardSpine} from './coastal-kinematics.js';
+import {groundSupportHeight, feetExposed, stanceGrip, stepCrabIK, stepBipedIK, stepRayUndulation, stepScallopValves, solveFishSpine, solveLizardSpine} from './coastal-kinematics.js';
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -583,7 +583,7 @@ export function initAgentDrives(agent, rng = null, minGrowth = .20) {
   const calm = rB < 0.70;
   agent.energy = calm ? lerp(0.70, 0.94, r0) : lerp(0.35, 0.62, r0);
   initialDrive = calm ? 'rest' : 'forage';
- } else if (sp === 'ghost-crab' || sp === 'blue-crab' || sp === 'speckled-crab' || sp === 'hermit-crab' || sp === 'racerunner' || sp === 'tiger-beetle') {
+ } else if (sp === 'ghost-crab' || sp === 'blue-crab' || sp === 'speckled-crab' || sp === 'hermit-crab' || agent.guild==='hermitCrabs' || sp === 'racerunner' || sp === 'tiger-beetle') {
   const calm = rB < 0.45;
   agent.energy = calm ? lerp(0.70, 0.92, r0) : lerp(0.34, 0.64, r0);
   initialDrive = calm ? 'rest' : 'forage';
@@ -2682,7 +2682,7 @@ function aiSanderling(a, dt, ctx, isPlaced, s) {
     if (!arr?.length) continue;
     for (let i = 0; i < arr.length; i++) {
      const p = arr[i];
-     if (p.speciesId === 'marsh-periwinkle' || p.speciesId === 'hermit-crab') continue;
+     if (p.speciesId === 'marsh-periwinkle' || p.guild==='hermitCrabs') continue;
      const d2 = (p.x - a.x) ** 2 + (p.z - a.z) ** 2;
      const hopper=p.guild==='beachHoppers';
      if(waterDepth<-.095 && !hopper)continue;
@@ -3594,7 +3594,11 @@ function aiHermitCrab(a, dt, ctx, isPlaced, s) {
   const quiet=a.hermit&&!wait&&!goal&&(localW.saltation>.55||a.softHours>0||
    restBout(a,dt,land,car?1-Math.sqrt(bestC2)/4:0,rest,seaLevel));
   // The feet must clear the aperture before they can push on the bed.
-  const lifting=a.hermit&&(a.hermit.extension??1)<.74;
+  const lifting=!feetExposed(a);
+  const L=a.len*(a.sizeScale??1);
+  const grip=a.hermit&&!wait&&!quiet&&!lifting?stanceGrip(a,land):1;
+  // Limit stride frequency and yaw to what the planted legs can deliver.
+  const pace=a.hermit?Math.min(1,L/.035)*grip:1;
   a.shellWait=wait;
   if (wait>0||quiet) {
    withdrawHermit(a,wait);
@@ -3605,8 +3609,8 @@ function aiHermitCrab(a, dt, ctx, isPlaced, s) {
   } else if (goal) {
    notice(a,goal.address,'shell',goal.x,goal.y,goal.z,.62,time,.45);
    const dx=goal.x-a.x,dz=goal.z-a.z,d=Math.hypot(dx,dz),yaw=Math.atan2(dz,dx);
-   const speed=.095*Math.sqrt(a.sizeScale)*Math.max(0,Math.cos(yaw-a.yaw));
-   smoothSteer(a,yaw,dt,{maxYawRate:2.8,yawAccel:6,targetSpeed:Math.min(d*2,speed),speedRate:5,rollGain:.05});
+   const speed=.095*pace*Math.sqrt(a.sizeScale)*Math.max(0,Math.cos(yaw-a.yaw));
+   smoothSteer(a,yaw,dt,{maxYawRate:2.8*grip,yawAccel:6,targetSpeed:Math.min(d*2,speed),speedRate:5,rollGain:.05});
    a.vx=Math.cos(a.yaw)*a.speed;a.vz=Math.sin(a.yaw)*a.speed;
    a.x+=a.vx*dt;a.z+=a.vz*dt;
    a.retracted=false;a.state='inspecting-shell';a.stateLabel='approaching an empty shell';
@@ -3620,7 +3624,9 @@ function aiHermitCrab(a, dt, ctx, isPlaced, s) {
    let tx, tz;
    if (car) {
     tx = car.x; tz = car.z;
-    if (bestC2 < 0.20 * 0.20) {
+    if(a.hermit)notice(a,car.id,'food',car.x,car.y??a.bedY,car.z,.55,time,.45);
+    const reach=a.hermit?Math.min(.20,.76*L+(car.radius??.035)):.20;
+    if (bestC2 < reach*reach) {
      scavenge(ctx, a, car, dt);
     }
    } else {
@@ -3628,19 +3634,19 @@ function aiHermitCrab(a, dt, ctx, isPlaced, s) {
     const targD = a.band === 'bay' ? (a.homeD ?? 242) : lerp(-0.2, 2.6, 0.5 + 0.5 * Math.sin(ang * 0.5));
     [tx, tz] = isPlaced ? [(a.anchorX ?? a.x) + Math.cos(ang) * 0.8, (a.anchorZ ?? a.z) + Math.sin(ang) * 0.8] : worldAtShoreFn(land, targD, (a.homeAlong ?? 0) + Math.sin(ang) * 2.5);
    }
-   smoothSteer(a, Math.atan2(tz - a.z, tx - a.x), dt, {maxYawRate: 2.2, yawAccel: 4.5, targetSpeed: car ? 0.11 : 0.075, speedRate: 3.5, rollGain: 0.05});
+   smoothSteer(a, Math.atan2(tz - a.z, tx - a.x), dt, {maxYawRate: 2.2*grip, yawAccel: 4.5, targetSpeed: pace*(car ? 0.11 : 0.075), speedRate: 3.5, rollGain: 0.05});
    a.vx = Math.cos(a.yaw) * a.speed;
    a.vz = Math.sin(a.yaw) * a.speed;
    a.x += a.vx * dt; a.z += a.vz * dt;
    if (!car) grazeDiet(a, ctx, dt * 0.022,dt);
    a.state = 'foraging';
-   a.stateLabel = car ? 'scavenging carrion along foreshore' : 'crawling slowly carrying striped shell';
+   a.stateLabel = car ? 'scavenging carrion along foreshore' : 'grazing at the waterline';
   }
   const scSz = a.sizeScale ?? 1;
-  const supBed = cachedGroundSupport(a, land, Math.max(0.032, (a.len || 0.028) * scSz * 1.1));
+  const supBed = a.hermit?cachedLandHeight(a,land):cachedGroundSupport(a, land, Math.max(0.032, (a.len || 0.028) * scSz * 1.1));
   a.bedY = supBed;
   const effH = (a.height || 0.018) * scSz;
-  a.y = supBed + Math.max(0.008, effH * 0.58);
+  a.y = supBed + (a.hermit?effH*.58:Math.max(0.008, effH * 0.58));
   if (a.crabRig) stepCrabIK(a, dt, land, a.vx, a.vz, a.speed, false, a.retracted ? 1 : 0, time);
 }
 
@@ -3991,7 +3997,7 @@ const SPECIES_HANDLERS = {
  'atlantic-stingray': aiStingray,
  'bonnethead-shark': aiBonnetheadShark,
  'coquina-clam': aiCoquinaClam,
- 'hermit-crab': aiHermitCrab,
+ 'hermit-crab': aiHermitCrab, 'bead-hermit': aiHermitCrab,
  'tiger-beetle': aiTigerBeetle,
  'racerunner': aiRacerunner,
  'grass-shrimp': aiGrassShrimp,
@@ -4106,7 +4112,7 @@ function runAgentAI(a, dt, ctx, isPlaced) {
   case 'atlantic-stingray': aiStingray(a, dt, ctx, isPlaced, s); break;
   case 'bonnethead-shark': aiBonnetheadShark(a, dt, ctx, isPlaced, s); break;
   case 'coquina-clam': aiCoquinaClam(a, dt, ctx, isPlaced, s); break;
-  case 'hermit-crab': aiHermitCrab(a, dt, ctx, isPlaced, s); break;
+  case 'bead-hermit': case 'hermit-crab': aiHermitCrab(a, dt, ctx, isPlaced, s); break;
   case 'tiger-beetle': aiTigerBeetle(a, dt, ctx, isPlaced, s); break;
   case 'racerunner': aiRacerunner(a, dt, ctx, isPlaced, s); break;
   case 'grass-shrimp': aiGrassShrimp(a, dt, ctx, isPlaced, s); break;

@@ -12,6 +12,7 @@ import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 // The two main rosters come from production. The additional lists cover
 // separate dune, visitor and benthic emitters. One row per visual identity.
 import {COASTAL_SPECIES} from '../../src/asset-studio/coastal-flora.js';
+import {beadHermit} from '../../src/asset-studio/coastal-hermits.js';
 import {REGIONAL_FAUNA} from '../../src/asset-studio/coastal-fauna.js';
 
 const records=[];
@@ -56,6 +57,8 @@ for(const s of REGIONAL_FAUNA){
  add('Beach','Animals',place,s.id,s.commonName,s.scientific,
   s.id==='baitfish'?'Look for a silver stripe along the flank. Anchovy and silverside share one schooling form. The scientific name describes the anchovy. Newly hatched fish pick at tiny plankton. Around 7 mm long, they start taking more of the larger prey. Food shortages and low oxygen slow growth.':fieldNotes[s.id]??s.group);
 }
+add('Beach','Animals','Shallows',beadHermit.id,beadHermit.commonName,beadHermit.scientific,
+ 'Look for moss-green legs and an orange face beneath a speckled, almost round shell. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one.');
 add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined species',crownCoral.note+' A cut can divide a branch between forks. The tip carries its polyps with it. The cord on a stranded bundle can separate between twists.');
 for(const s of sketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
 function group(status,kind,place,rows){
@@ -166,7 +169,7 @@ const handling=[
  [['sanderling','laughing-gull','royal-tern','wilsons-plover','american-oystercatcher'],'Adults take flight on release. Flightless chicks run for cover. On dry ground they pause to watch the release site before returning to feed or tend the nest. Repeated grabs prolong this watch. Nearby birds may also flush.'],
  [['blue-crab','speckled-crab','ghost-crab','fiddler-crab'],'Legs paddle or tuck during a pull. Released crabs scuttle or swim away. Recent handling makes nearby reaches more alarming.'],
  [['pompano','pinfish','killifish','baitfish','red-drum','spotted-seatrout','southern-flounder','bonnethead-shark'],'The tail beats against the grip. The fish dives away and stays alert to further disturbance in the water. Nearby fish may scatter too.'],
- [['hermit-crab','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],
+ [['hermit-crab','bead-hermit','marsh-periwinkle'],'Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat.'],
  [['coquina-clam','mole-crab'],'Digs back into the sand after release and remains sensitive to disturbances nearby.'],
  [['sand-field-cricket'],'Falls silent and jumps away. Another reach nearby can startle it again.'],
  [['marsh-conehead'],'Falls silent and retreats down the stem when handled or startled by a nearby grab.'],

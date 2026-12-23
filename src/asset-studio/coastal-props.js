@@ -700,8 +700,10 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
   const {nx, ny, nz} = surfaceNormalAndSlope(land, sx, sz, sh);
   const yaw = rng() * Math.PI * 2;
   const dx = Math.cos(yaw), dz = Math.sin(yaw);
-  const size = 0.026 + 0.036 * rng();
-  const roll = rng();
+  const quantile=rng(),roll=rng();
+  // Small whole whorls from younger gastropods have smaller openings.
+  // Widen the lower tail of the same strandline without adding more shells.
+  const size = .026+.036*quantile-(liveShore&&sketchWildlife&&roll<.20?.015*Math.max(0,1-quantile/.30):0);
   const wet = sh < sea + 0.25 ? 0.80 : 1.0;
   const rough = sh < sea + 0.25 ? 0.26 : 0.44;
   // The empty shell presents a large area for its submerged weight.
@@ -713,7 +715,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
    const bodyAxes = makeAxes(nx, ny, nz, dx, dz, size * 2*bulb[1], size * bulb[2], size * bulb[3]);
    const spAxes = makeAxes(nx, ny, nz, dx, dz, size * 2*tip[1], size * tip[2], size * tip[3]);
    const tint = rng() < 0.5 ? [0.80, 0.72, 0.60] : [0.74, 0.65, 0.53];
-   const main= mineral?whorlTint(tint,false):tint;
+   const main= mineral?whorlTint(tint,false,size):tint;
    const ok1 = pushEllipsoid(sx, sh + size * 0.05, sz, bodyAxes, main[0] * wet, main[1] * wet, main[2] * wet, rough, maxRangeOver || 26);
    if (ok1) {
     if(liveShore&&sketchWildlife){
@@ -722,7 +724,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
     }
     const ox = sx + dx * size * tip[0], oz = sz + dz * size * tip[0];
     const oh = land.height(ox, oz);
-    const spire=mineral?whorlTint(tint,true):[tint[0]*.94,tint[1]*.92,tint[2]*.90];
+    const spire=mineral?whorlTint(tint,true,size):[tint[0]*.94,tint[1]*.92,tint[2]*.90];
     pushEllipsoid(ox, oh + size * 0.025, oz, spAxes, spire[0]*wet, spire[1]*wet, spire[2]*wet, rough, maxRangeOver || 24);
    }
    activeGroup = prevGroup;

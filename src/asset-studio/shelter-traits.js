@@ -15,6 +15,7 @@ register('fiddler-crab',.21,.72,.023,true);
 register('ghost-crab',.69,1.35,.035,true);
 register('blue-crab speckled-crab',.35,1.2,'wet');
 register('hermit-crab',.13,.65,'shore',true);
+register('bead-hermit',.044,.31,'shore',true);
 register('tiger-beetle',.24,.65,.003,true);
 register('racerunner',.83,1.45,.002);
 register('marsh-periwinkle',.012,.12,'shore',true);

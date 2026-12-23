@@ -45,9 +45,13 @@ export function whorls(d){
  return [[0,.49+.085*g,.451-.091*g,.376-.076*g],
   [-.49-.19*g,.267+.093*g,.221-.041*g,.204-.054*g]];
 }
-export function whorlTint(color,spire){
- const pigment=spire?[.98,1.02,1.03]:[.43,.46,.47];
- return color.map((v,i)=>v*pigment[i]);
+export function whorlTint(color,spire,d=.023){
+ // Retain more of the olive outer coat on the smallest whole shells.
+ // Color follows the mineral case even when it is lying empty.
+ const coat=Math.max(0,Math.min(1,(.023-d)/.006));
+ const mineral=spire?[.98,1.02,1.03]:[.43,.46,.47];
+ const organic=spire?[.73,.78,.7]:[.322,.32,.284];
+ return color.map((v,i)=>v*(mineral[i]+coat*(organic[i]-mineral[i])));
 }
 export function appendWhorl(tile,land,shell,append){
  const {x,z,len,yaw,serial,color,mass}=shell,baseH=land.height(x,z);
@@ -60,7 +64,7 @@ export function appendWhorl(tile,land,shell,append){
   const dx=c*u*len,dz=s*u*len;
   append(tile.ellipsoids,g,x+dx,baseH+sx*dx+sz*dz+h*len,z+dz,
    [c*l*len,(sx*c+sz*s)*l*len,s*l*len,-s*w*len,(sz*c-sx*s)*w*len,c*w*len,
-    -sx*h*len,h*len,-sz*h*len],...whorlTint(color,u!==0),.38,24,0);
+    -sx*h*len,h*len,-sz*h*len],...whorlTint(color,u!==0,len),.38,24,0);
  }
  tile.groups.push(g);
  tile.items.push({x,y:baseH+.3*len,z,r:g.r,anchor:g,materialId:'spiral-shell',label:'Spiral shell'});

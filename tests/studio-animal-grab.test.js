@@ -49,6 +49,12 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  }
  for(const a of sim.agents)forms.set(a.speciesId,{a});
  for(const {id} of REGIONAL_FAUNA)assert.ok(forms.has(id),id);
+ // Include live-only residents that share an existing shore guild.
+ // Keep the original survey and all of its subjects for comparison.
+ const live=new CoastalFaunaSim(2187);
+ live.smallBedWildlife=live.sketchWildlife=true;
+ live.spawnSector(0,land,'gulf');
+ for(const a of live.agents)if(a.hermit&&!forms.has(a.speciesId))forms.set(a.speciesId,{a});
  // New guide entries must participate in this pickup/release exercise or
  // the corresponding per-species tests in sketch-fauna or bed-residents.
  // Fixed inventory of older substrate and microscopic systems only.
@@ -129,6 +135,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
   assert.ok(Number.isFinite(a.y+a.z+a.yaw),id);
   if(bird)assert.ok(a.airborne&&a.y>1&&x-a.x>3,id+' takes flight');
   else if(['coquina-clam','mole-crab'].includes(id))assert.ok(a.y<0&&a.burrowDepth>0,id);
+  else if(a.hermit)assert.ok(a.retracted&&a.x===x,id+' withdraws in place');
   else if(id==='marsh-periwinkle')assert.ok(a.retracted,id);
   else assert.ok(x-a.x>.02,id+' moves away');
   if(swim)assert.ok(a.y<1.85&&a.y>0,id+' dives');

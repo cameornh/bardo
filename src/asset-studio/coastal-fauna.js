@@ -45,7 +45,7 @@ import {swaleWater,growJuvenile} from './coastal-swales.js';
 import {youngStage} from './coastal-fish-nursery.js';
 import {anchorSnail,returnSnailShell} from './coastal-periwinkles.js';
 import {drawHermit} from './hermit-form.js';
-import {hermitActivity,houseHermit,releaseShell} from './coastal-hermits.js';
+import {hermitActivity,houseHermit,releaseShell,seedHermits} from './coastal-hermits.js';
 import {exposedShare,carcassPortions,addRemains,advanceRemains,prioritizeRemains} from './coastal-carrion.js';
 import {strandMouths} from './coastal-hoppers.js';
 import {shoreMouths,bedMouths,countBedGrazer} from './coastal-crab-budget.js';
@@ -769,6 +769,12 @@ export class CoastalFaunaSim {
     lifeStage:'juvenile',growth:0,sizeScale:1,rank:.04+i*.015,age:0,reproEnergy:0,airborne:false,
     roostX:x,roostZ:z,onPerch:false,tucked:false,headYaw:0,pitch:0,roll:0,speed:0,preening:false,
     state:'young',stateLabel:'juvenile in nursery',yaw:angle,phase:angle,vx:0,vy:0,vz:0,carried:false,crabRig:null,bipedRig:null,fishSpine:null,rayRig:null,lizardSpine:null});
+   // A nursery gives a hatchling a position. Cavity occupancy and
+   // approaches to a refuge belong to the individual that found it.
+   if(this.habitatTravel){
+    a.refuge=a.coverGoal=a.coverRun=null;
+    a.seekingAfter=0;
+   }
    if(p.guild==='terrapins'){a.homeX=p.homeX;a.homeZ=p.homeZ;}
    initAgentDrives(a);this._initAgentRig(a,land);return a;
   });
@@ -1207,6 +1213,8 @@ export class CoastalFaunaSim {
    if(this.smallBedWildlife)seedBedAnimals(land,this.sectorRecords.get(secKey),
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+28797)),pushAgent,this.ecology,secKey,fresh);
    if(this.speciesCare)seedPairs(this,secKey,land,habitat,pushAgent);
+   if(this.sketchWildlife&&this.smallBedWildlife)seedHermits(land,habitat.get('hermit-crab'),
+    makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+43101)),pushAgent);
    this.sectorRecords.get(secKey).creation={traits:rng.cursor,sex:crabSex.cursor,exchange:exchangeRng.cursor,seaLevel,editedBed:!!land._sandTerrainRef};
    // Sampling a return must not consume recruitment or trait randomness.
    const epoch=Math.floor(Math.max(this.time,this.bioHours/.08)/30);
@@ -2168,7 +2176,7 @@ export class CoastalFaunaSim {
     } else if (sp === 'grass-shrimp') {
      pushBucket('shrimp', sk, a);
      if (checkFishSurface(a)) pushBucket('fishSurface', sk, a);
-    } else if (sp === 'coquina-clam' || sp === 'hermit-crab' || sp === 'marsh-periwinkle') {
+    } else if (sp === 'coquina-clam' || a.guild === 'hermitCrabs' || sp === 'marsh-periwinkle') {
      pushBucket('snails', sk, a);
     } else if (sp === 'kelp-fly' || sp === 'sand-gnat' || sp === 'tiger-beetle') {
      pushBucket('dunePrey', sk, a);
@@ -2353,8 +2361,14 @@ export class CoastalFaunaSim {
     if(parent.guild==='hermitCrabs'){
      // Clockless previews sample recruits from the background shore.
      // A new juvenile cannot inherit its parent's shell or withdrawal.
-     child.shellFit=child.len*child.sizeScale*1.06;
      child.shellWait=0;child.retracted=false;
+     if(parent.hermit){
+      child.hermit=child.houseGoal=child.attention=child.releaseAlarm=null;
+      child.softHours=child.searchAfter=0;
+      child.bedY=activeLand.height(child.x,child.z);
+      child.shellFit=null;
+      houseHermit(child,activeLand);
+     }else child.shellFit=child.len*child.sizeScale*1.06;
     }
     this._initAgentRig(child, activeLand);
     newBirths.push(child);
@@ -2497,7 +2511,7 @@ export class CoastalFaunaSim {
      const a = this.agents[i];
      if(this.habitatTravel?!occupied(a,ecology)||a.carried:!a.emerged||a.alive===false||(a.visibility??0)<=.15)continue;
      const sp = a.speciesId;
-     if (sp === 'beach-hopper' || sp === 'ghost-crab' || sp === 'fiddler-crab' || sp === 'kelp-fly' || sp === 'hermit-crab') bioCount++;
+     if (sp === 'beach-hopper' || sp === 'ghost-crab' || sp === 'fiddler-crab' || sp === 'kelp-fly' || a.guild === 'hermitCrabs') bioCount++;
     }
     const sectors = Math.max(1, this.loadedSectors.size || 5);
     ecology.setFaunaFeedback({

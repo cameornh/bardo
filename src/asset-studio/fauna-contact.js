@@ -56,7 +56,7 @@ export function seatPose(out,start,a,physical,bed,position=a,dimensions=a,incuba
   // the physical envelope includes a safety margin wider than their legs.
   // An incubating bird settles with its clutch even if the wider support
   // used for landing still rests on the rim of an excavation.
-  if(incubating||clam||(!a.carried&&!a.airborne&&(a.speciesId==='ghost-crab'||a.speciesId==='fiddler-crab'||a.speciesId==='hermit-crab')))shift=-Infinity;
+  if(incubating||clam||(!a.carried&&!a.airborne&&(a.speciesId==='ghost-crab'||a.speciesId==='fiddler-crab'||a.guild==='hermitCrabs'||a.speciesId==='hermit-crab')))shift=-Infinity;
   const d=Math.min(.05,radius);
   const gx=(bed.height(position.x+d,position.z)-bed.height(position.x-d,position.z))/(2*d);
   const gz=(bed.height(position.x,position.z+d)-bed.height(position.x,position.z-d))/(2*d);

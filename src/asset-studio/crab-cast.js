@@ -1,4 +1,4 @@
-import {clawPose} from './crab-form.js';
+import {clawPose,crabForms} from './crab-form.js';
 import {createCrabRig} from './coastal-kinematics.js';
 
 const {sin,cos,hypot,PI}=Math;
@@ -32,8 +32,9 @@ export function crabCast(c,bed,rows){
  }else{
   // Hermits keep chelipeds from settlement. Their cast contains
   // flattened palm and finger sheaths as well as walking leg sheaths.
-  if(c.speciesId==='hermit-crab')for(const s of [-1,1]){
-   const p=clawPose({},w*.5,l*.5,h*.5,s,false,1,0,0,0);
+  const hermit=!!crabForms[c.speciesId]?.housed;
+  if(hermit)for(const s of [-1,1]){
+   const p=clawPose({},w*.5,l*.5,h*.5,s,false,1,0,0,0,crabForms[c.speciesId]);
    const [x,,z]=turn(p.shF,0,p.shS),[u,,v]=turn(p.elF,0,p.elS),[f,,b]=turn(p.tpF,0,p.tpS);
    tube(x,z,u,v,.056*w);tube(u,v,f,b,.084*w);
    for(const sign of [-1,1]){
@@ -41,7 +42,7 @@ export function crabCast(c,bed,rows){
     tube(f,b,f+dx,b+dz,.034*w);
    }
   }
-  const rig=createCrabRig({...c,hermit:c.speciesId==='hermit-crab',x:0,y:h*.92,z:0,lifeStage:'juvenile',crabStage:c.stage,sizeScale:1});
+  const rig=createCrabRig({...c,hermit,x:0,y:h*.92,z:0,lifeStage:'juvenile',crabStage:c.stage,sizeScale:1});
   for(const f of rig.legs){
    tube(f.hipX,f.hipZ,f.kneeX,f.kneeZ,.054*w);
    tube(f.kneeX,f.kneeZ,f.footX,f.footZ,(f.isPaddle?.085:.033)*w);

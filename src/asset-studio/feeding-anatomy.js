@@ -21,7 +21,7 @@ function bill(a,{l,w,h}){
 
 function claw(a,{l,w,h},side){
  const c=cheliped(a,side),hw=w/2;
- const {elF,tpF}=clawPose({},hw,l/2,h/2,side,c.major,1,0,0,1);
+ const {elF,tpF}=clawPose({},hw,l/2,h/2,side,c.major,1,0,0,1,c);
  const palm=tpF-elF;
  // Project to the hinge of the moving digit. The two claws can fold
  // inwards, so lateral spread does not buy extra insertion depth.

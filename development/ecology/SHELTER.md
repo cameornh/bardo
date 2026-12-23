@@ -14,9 +14,9 @@ Bridge two supports near a forager with driftwood or a low slab. Leave a route i
 
 ## Who can use cover
 
-The [movement and size profiles](../../src/asset-studio/shelter-traits.js) cover 36 animal types. Twenty-three can consider a cavity as well as a roof. Actual entry depends on individual size, including a carried shell, depth of water, occupancy and the available passage. A large adult may never fit an opening that admits a juvenile.
+The [movement and size profiles](../../src/asset-studio/shelter-traits.js) cover 37 animal types. Twenty-four can consider a cavity as well as a roof. Actual entry depends on individual size, including a carried shell, depth of water, occupancy and the available passage. A large adult may never fit an opening that admits a juvenile.
 
-- On the strand and dunes, beach hoppers, three kinds of walking crab including the Fork crab, hermits, tiger beetles, petal mites, driftwood worms, hobbleshells, shingle skippers, racerunners, beach mice, wolf spiders, coachwhips, field crickets and coneheads can use cover.
+- On the strand and dunes, beach hoppers, three kinds of walking crab including the Fork crab, thin-striped and bead hermits, tiger beetles, petal mites, driftwood worms, hobbleshells, shingle skippers, racerunners, beach mice, wolf spiders, coachwhips, field crickets and coneheads can use cover.
 - In the shallows and estuary, periwinkles, terrapins, blue and speckled swimming crabs, grass shrimp, small schooling fish, pinfish, sheepshead minnows, flounder, milk stars, tide nautiluses and blue veilfins can use cover.
 - On the bottom, amphipods, isopods, grass ceriths, dwarf brittle stars, ribbon worms, clam worms, urchins and sea cucumbers can use cover.
 - The shared search is for animals able to approach and stay at a solid surface. Dedicated sediment dwellers retain their digging behavior. A filter feeder attached to the bottom, a passive drifter, a flying adult or a passing offshore hunter has no new instruction to crawl beneath a slab. Specialized responses such as a mouse retreating to its own burrow take priority.

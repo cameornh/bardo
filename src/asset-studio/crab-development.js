@@ -16,7 +16,11 @@ const {max,min,floor,cos,sin}=Math;
 const unit=x=>max(0,min(1,x));
 // In species without a terminal molt, maturity and final size are
 // independent. A shelter can limit expansion even after maturity.
-export const openGrowth={first:.72,ratio:1.23,days:14,mature:2};
+export const openGrowth={first:.72,ratio:1.23,days:14,mature:2,steps:Infinity};
+// A finite series of molts can still require vacant houses. Both schedules
+// start at settlement, and use individual reference length for allometry.
+const twoMolts={first:.72,ratio:1/Math.sqrt(.72),days:4,mature:2,steps:2};
+export const hermitGrowth=a=>a.speciesId==='bead-hermit'?twoMolts:openGrowth;
 export const scale=(p,i)=>p.first!=null?p.first*p.ratio**i:p.ratio**(i-p.steps);
 export const hours=(p,i)=>24*p.days*p.ratio**i;
 
@@ -44,7 +48,7 @@ export function depositCast(life,cast){
 }
 
 function shell(a,i){
- const s=scale(a.hermit?openGrowth:development[a.speciesId],i);
+ const s=scale(a.hermit?hermitGrowth(a):development[a.speciesId],i);
  const {speciesId,color}=a;
  return {speciesId,stage:i,len:a.len*s,width:a.width*s,height:a.height*s,color};
 }
@@ -54,7 +58,10 @@ function shell(a,i){
 export function surveyCast(a,life,land){
  const i=a.hermit?.stage??a.crabStage;
  if(!(i>0)||!life||!a.hermit&&a.lifeStage==='adult')return;
- const p=a.hermit?openGrowth:development[a.speciesId],age=hours(p,i)*(a.hermit?.progress??(a.growth*p.steps-i));
+ const p=a.hermit?hermitGrowth(a):development[a.speciesId];
+ // Terminal adults no longer have a running intermolt clock.
+ if(i===p.steps)return;
+ const age=hours(p,i)*(a.hermit?.progress??(a.growth*p.steps-i));
  if(age>96)return;
  const yaw=a.yaw+Math.PI,dist=a.width*(1+Math.sqrt(age/12));
  const x=a.x+cos(yaw)*dist,z=a.z+sin(yaw)*dist;
@@ -65,7 +72,7 @@ export function surveyCast(a,life,land){
 // already part of the body, not a meal drawn from the plankton ledger.
 // Away cohorts accrue the same costs and stages without storing positions.
 export function growCrab(a,elapsed,eco,land,water){
- const molt=a.hermit,p=molt?openGrowth:development[a.speciesId];
+ const molt=a.hermit,p=molt?hermitGrowth(a):development[a.speciesId];
  if(!p||!eco?.crabCuticle)return false;
  if(!molt&&a.crabStage==null)setCrabStage(a);
  if(!(elapsed>0)||a.carried||a.falling)return false;
@@ -78,7 +85,7 @@ export function growCrab(a,elapsed,eco,land,water){
    const rest=min(a.softHours,elapsed);
    a.softHours-=rest;elapsed-=rest;
   }
-  if(!molt&&a.lifeStage==='adult'||!rate||a.energy<=.4||!elapsed)break;
+  if((molt?.stage??a.crabStage)>=p.steps||!rate||a.energy<=.4||!elapsed)break;
   const i=molt?.stage??a.crabStage,next=scale(p,i+1);
   const time=hours(p,i)/(rate*unit((a.energy-.4)*3));
   const remaining=(molt?1-molt.progress:i+1-a.growth*p.steps)*time;

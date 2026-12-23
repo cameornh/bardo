@@ -298,6 +298,25 @@ export function createCrabRig(agent, land = null) {
  return rig;
 }
 
+// Estimate the available horizontal reaction from stance contacts. A limb
+// lifted clear or beyond its reach cannot propel the carapace. A diagonal
+// pair suffices on level, firm ground. Near full reach the toes slip.
+export function stanceGrip(a,land){
+ const legs=a.crabRig?.legs;
+ if(!legs||!land)return 1;
+ let load=0;
+ for(const f of legs){
+  if(f.inSwing)continue;
+  const gap=f.footY-cachedHeightAt(f._fCache??={},land,f.footX,f.footZ);
+  const extension=Math.hypot(f.footX-f.hipX,f.footY-f.hipY,f.footZ-f.hipZ)/(f.L1+f.L2);
+  load+=clamp(2-gap/(f.reach*.19),0,1)*clamp((1.04-extension)/.14,0,1);
+ }
+ return Math.min(1,2*load/legs.length);
+}
+
+// Once the foot pads clear the lip the crab can load its first stance.
+export const feetExposed=a=>!a.hermit||(a.hermit.extension??1)>=.74;
+
 /**
  * Step crab gait using Blickhan & Full (1987) walk->bounce transition,
  * Barnes (1975) alternating tetrapod phase grouping, Cruse (1990) PEP/AEP rules,
@@ -314,6 +333,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
  const hl = len * 0.5;
  const ht = height * 0.5;
  const legs = rig.legs;
+ const footClear = agent.hermit ? hw*.112 : Math.max(0.002, hw * 0.16);
 
  const runBlend = clamp((speed - 0.12) / Math.max(0.18, width * 8.5), 0, 1);
  const dutyFactor = lerp(0.72, 0.45, runBlend); // Blickhan & Full (1987)
@@ -332,7 +352,8 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
  const swimBlend = clamp(agent.pelagicSwim || 0, 0, 1);
  rig.pelagicSwim = swimBlend;
  const sandVer = land ? (bedRevision(land)) : -1;
- const isFiddler = !!crabForms[agent.speciesId]?.largeClaw;
+ const form=crabForms[agent.speciesId];
+ const isFiddler = !!form?.largeClaw;
  const isMaleFiddler = isFiddler && agent.sex === 'M';
  const state = agent.state || 'active';
 
@@ -380,7 +401,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
    }
    claw.waveAngle = lift;
    claw.open = clawOpen;
-   const {shS,shF,shU,elS,elF,elU,tpS,tpF,tpU}=clawPose(_claw,hw,hl,ht,s,isMajorFiddler,spread,sweepFwd,lift,strike);
+   const {shS,shF,shU,elS,elF,elU,tpS,tpF,tpU}=clawPose(_claw,hw,hl,ht,s,isMajorFiddler,spread,sweepFwd,lift,strike,form);
 
    claw.shX = bodyX + b.lx * shS + b.fx * shF + b.ux * shU;
    claw.shY = bodyY + b.ly * shS + b.fy * shF + b.uy * shU;
@@ -439,7 +460,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
   const az = bodyZ + b.lz * leg.restSide + b.fz * leg.restFwd + vz * velLead;
   const ay = swimBlend > 0.25
    ? bodyY - ht * 0.35
-   : (land ? cachedHeightAt(leg._tCache ??= {}, land, ax, az) + Math.max(0.002, hw * 0.16) : (agent.bedY ?? bodyY - ht));
+   : (land ? cachedHeightAt(leg._tCache ??= {}, land, ax, az) + footClear : (agent.bedY ?? bodyY - ht));
 
   targetsX[i] = ax;
   targetsY[i] = ay;
@@ -562,14 +583,14 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
  let supportCount = 0;
  let leftY = 0, leftN = 0, rightY = 0, rightN = 0;
  let fwdY = 0, fwdN = 0, backY = 0, backN = 0;
- const footClear = Math.max(0.002, hw * 0.16);
  const groundedClamp = !!(land && swimBlend <= 0.25 && alertStage !== 3 && (agent.burrowDepth || 0) <= 0.001);
 
  for (let i = 0; i < legs.length; i++) {
   const leg = legs[i];
   if (!leg.inSwing) supportCount++;
   if (groundedClamp) {
-   leg.footY = Math.max(leg.footY, cachedHeightAt(leg._fCache ??= {}, land, leg.footX, leg.footZ) + footClear);
+   const sole=cachedHeightAt(leg._fCache ??= {}, land, leg.footX, leg.footZ) + footClear;
+   leg.footY = agent.hermit&&!leg.inSwing ? sole : Math.max(leg.footY,sole);
   }
   const poleX = b.ux * 1.45 + b.lx * (leg.side * 0.45);
   const poleY = b.uy * 1.45 + b.ly * (leg.side * 0.45);
@@ -595,7 +616,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
   if (!leg.inSwing && swimBlend <= 0.25) {
    if (leg.side < 0) { leftY += leg.footY; leftN++; }
    else { rightY += leg.footY; rightN++; }
-   if (leg.index <= 1) { fwdY += leg.footY; fwdN++; }
+   if (leg.index < legs.length/4) { fwdY += leg.footY; fwdN++; }
    else { backY += leg.footY; backN++; }
   }
  }
@@ -649,7 +670,7 @@ export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, aler
   }
   claw.waveAngle = lift;
   claw.open = clawOpen;
-  const {shS,shF,shU,elS,elF,elU,tpS,tpF,tpU}=clawPose(_claw,hw,hl,ht,s,isMajorFiddler,spread,sweepFwd,lift,strike);
+  const {shS,shF,shU,elS,elF,elU,tpS,tpF,tpU}=clawPose(_claw,hw,hl,ht,s,isMajorFiddler,spread,sweepFwd,lift,strike,form);
 
   claw.shX = bodyX + b.lx * shS + b.fx * shF + b.ux * shU;
   claw.shY = bodyY + b.ly * shS + b.fy * shF + b.uy * shU;

@@ -571,6 +571,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Animals",
+  "habitat": "Shallows",
+  "id": "bead-hermit",
+  "name": "Bead Hermit",
+  "latin": "Imagined species",
+  "note": "Look for moss-green legs and an orange face beneath a speckled, almost round shell. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
   "habitat": "Nearshore",
   "id": "crown-coral",
   "name": "Salmon crown coral",

@@ -38,7 +38,7 @@ export function travelSpeed(a,mode){
 // Flight and swimming can be available together, as can walking and diving.
 const effectors={
  'mole-crab':{dig:true},'coquina-clam':{dig:true,withdraw:true},
- 'hermit-crab':{withdraw:true},'marsh-periwinkle':{withdraw:true},
+ 'hermit-crab':{withdraw:true},'bead-hermit':{withdraw:true},'marsh-periwinkle':{withdraw:true},
  'bay-scallop':{valves:true,jet:true},'grass-shrimp':{tail:true,jet:true},
  'beach-hopper':{leap:true},'sand-field-cricket':{leap:true},
  'diamondback-terrapin':{amphibious:true},

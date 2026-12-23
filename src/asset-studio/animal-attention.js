@@ -19,7 +19,7 @@ register('checker-curl blue-veilfin','water',3.8,1.05,1.6);
 register('petal-mite pink-thread milk-star mudbean','shore',1.3,.46,.82);
 register('laughing-gull royal-tern sanderling','air',10,2.7,2.4);
 register('racerunner dragonlet tiger-beetle','air',3.2,1.0,1.0);
-register('ghost-crab fiddler-crab hermit-crab','shore',2.8,.85,1.2);
+register('ghost-crab fiddler-crab hermit-crab bead-hermit','shore',2.8,.85,1.2);
 register('kelp-fly sand-gnat beach-hopper','air',.85,.35,.45);
 register('pinfish baitfish killifish pompano red-drum spotted-seatrout southern-flounder','water',2.4,.85,1.3);
 register('bonnethead-shark atlantic-stingray cownose-ray spanish-mackerel','water',3.6,1.4,1.7);

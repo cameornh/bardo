@@ -1,6 +1,5 @@
 import {prepareAeolianBed} from './island-shore/aeolian.js';
 import {standingStock} from './coastal-props.js';
-import {sketches,sketchById} from './sketch-fauna/residents.js';
 import {LiquidHeat} from './liquid-heat.js';
 import {FireDynamics} from './fire-dynamics.js';
 import {emitters} from './fire-spectrum.js';
@@ -34,7 +33,7 @@ import {bindScreenBlend,screenBlendControls,writeScreenBlendParams} from './scre
 import {briefSquidSurvey} from './coastal-migration.js';
 import {advanceSurveyCalendar,seekSquidVisit} from './squid-visit.js';
 import {microSurvey as microLife,sampleView} from './coastal-microhabitat.js';
-import {occupiedInterior,occupiedRock,tubeWormView,wildlifeView,smallWildlifeView,smallWildlifeSeat} from './wildlife-camera.js';
+import {imaginedById,occupiedInterior,occupiedRock,tubeWormView,wildlifeView,smallWildlifeView,smallWildlifeSeat} from './wildlife-camera.js';
 import {supportedOptic} from './polished-view.js';
 import {installEquipment,placementPose} from './studio-equipment.js';
 import {grabBodies,dropBodies} from './sphere-grip.js';
@@ -673,13 +672,13 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    $('transect').append(group);
    const imagined=document.createElement('optgroup');
    imagined.label='Imagined animals';
-   for(const s of sketches)imagined.append(new Option(s.name,s.id));
+   for(const s of imaginedById.values())imagined.append(new Option(s.name??s.commonName,s.id));
    imagined.append(new Option('Salmon crown coral','crown-coral'),new Option('Coral lamp','coral-lamp'),new Option('Coral lamp on inlet bank','coral-lamp-bank'));
    $('transect').append(imagined);
   }
   if($('find-fauna'))$('find-fauna').onclick=()=>{
    const select=$('transect');
-   const selectedAnimal=['crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||sketchById.has(select.value)||live && ['spionid','squid','beetle','drifters','gnats','minnows','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
+   const selectedAnimal=['crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||imaginedById.has(select.value)||live && ['spionid','squid','beetle','drifters','gnats','minnows','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
    if(!selectedAnimal && !microLife.some(s=>s.id===select.value) && select.value!=='nearshore' && select.value!=='school')select.value='wildlife';
    select.onchange();
   };
@@ -702,7 +701,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     if(!vp)return notice('No occupied '+(kind==='shell'?'hobbleshells':'sponges')+' on this stretch.');
     lastTenant[kind]=vp.key;
    }
-   const sketch=view.sketchWildlife&&sketchById.has(key);
+   const sketch=view.sketchWildlife&&imaginedById.has(key);
    const micro=live&&microLife.find(s=>s.id===key);
    if(views&&(sketch||micro?.animal||['minnows','gnats','drifters','squid','beetle','coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key))){
     const {sim,groundContact}=view.garden.fauna;
@@ -713,7 +712,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
       sim.ensureSectorsAround(x,z,sim.land??land);
      }
     }
-    vp=smallWildlifeView(sim,land,key,view.camera.position,groundContact,nextShellForm);
+    // A transect URL can arrive before the first frame has sampled the
+    // ground. Use the same wind deposits and edits as the upcoming draw.
+    const surface=sketch&&!groundContact?.land?{land,wind:view.sand,edits:view.activePhysics?.sandTerrain}:groundContact;
+    vp=smallWildlifeView(sim,land,key,view.camera.position,surface,nextShellForm);
     if(!vp && ['coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key)){
      const [x,,z]=(key==='diamondback-terrapin'?land.regionalView('lagoon'):views.beach).target;
      sim.beforeWorldEdit?.('survey');
