@@ -1,9 +1,10 @@
 import {buildBodyBasis} from './coastal-kinematics.js';
-import {housePose,whorls} from './hermit-house.js';
+import {aperturePose,housePose,whorls,whorlTint} from './hermit-house.js';
 import {shellSurface} from './sketch-fauna/shell.js';
 
-const olive=[.173,.159,.104],ochre=[.373,.205,.107],ivory=[.876,.799,.599],ink=[.025,.014,.009];
+const ivory=[.876,.799,.599],ink=[.025,.014,.009];
 const tint=(c,k)=>c.map(v=>v*k);
+const mix=(p,q,t)=>p.map((v,i)=>v+(q[i]-v)*t);
 
 export function drawHermit(a,out,pixels,density,underwater,oval,segment){
  const {len:d,form,seed,spiral,color}=a.hermit.home;
@@ -17,6 +18,7 @@ export function drawHermit(a,out,pixels,density,underwater,oval,segment){
  function body(p,l,r,w,c,rough=.51){
   const e=oval(out,...p,...axis(l,0,0),...axis(0,0,w),r/w,...c,density,.083,underwater,rough);
   if(e)e.micro=true;
+  return e;
  }
  function line(p,q,r,c){
   segment(out,...p,...q,r*L,...c,density,.09,underwater,1,.49);
@@ -24,10 +26,9 @@ export function drawHermit(a,out,pixels,density,underwater,oval,segment){
  }
  const [x,y,z]=housePose(a);
  if(spiral){
-  for(const [f,u,w,v] of whorls)body(point(x+f*d,y,z),u*d,v*d,w*d,tint(color,f?.82:1));
-  if(detail)for(let i=0;i<4;i++){
-   const f=-.14-.194*i,h=(.369-.049*i)*d;
-   body(point(x+f*d,y,z),d*.057,h*.86,h,tint(color,.49+.067*i));
+  for(const [f,u,w,v] of whorls(d)){
+   const e=body(point(x+f*d,y,z),u*d,v*d,w*d,whorlTint(color,f!==0),.68);
+   if(e)e.mottle=true;
   }
  }else if(pixels>6){
   const rotate=p=>axis(d*p[0],d*p[1],d*p[2]);
@@ -40,18 +41,30 @@ export function drawHermit(a,out,pixels,density,underwater,oval,segment){
    e.bend=row.bend;e.etch=row.etch;e.skin=e.micro=true;
   }
  }else body(point(x,y+.12*d,z),.42*d,.4*d,.36*d,[.74,.61,.51]);
- if(a.retracted)return;
- const local=(u,h,w)=>point(L*u,L*h,L*w);
- body(local(.077,-.038,0),.36*L,.194*L,.32*L,olive);
- body(local(.355,.018,0),.172*L,.161*L,.292*L,ochre);
+ const {t,target,spread}=aperturePose(a,point);
+ if(!t)return;
+ // Larger animals invest more of the reach in the chelae. Pigmentation
+ // and the width of the pale longitudinal marks develop with carapace
+ // length, independently of when the next shell becomes available.
+ const u=Math.max(0,Math.min(1,Math.log(L/.023)/Math.log(.104/.023)));
+ const adult=u*u*(3-2*u);
+ const olive=mix([.127,.209,.079],[.173,.159,.104],adult);
+ const ochre=mix([.183,.268,.096],[.373,.205,.107],adult);
+ const chest=mix([.565,.256,.092],[.373,.205,.107],adult);
+ const reach=.71+.29*adult;
+ const fold=p=>t===1?p:mix(target,p,t);
+ const local=(u,h,w)=>fold(point(L*u,L*h,L*w));
+ const span=L*spread;
+ body(local(.077,-.038,0),.36*span,.194*span,.32*span,olive);
+ body(local(.355,.018,0),.172*span,.161*span,.292*span,chest);
  if(!a.crabRig)return;
- const joint=(f,name)=>[f[name+'X'],f[name+'Y'],f[name+'Z']];
+ const joint=(f,name)=>fold([f[name+'X'],f[name+'Y'],f[name+'Z']]);
  function striped(p,q,r,c){
   line(p,q,r,c);
-  if(!detail)return;
+  if(!detail||adult<.04)return;
   const flank=axis(0,.88*r*L,0);
   const stripe=t=>p.map((v,i)=>v+(q[i]-v)*t+flank[i]);
-  line(stripe(.08),stripe(.91),r*.41,ivory);
+  line(stripe(.08),stripe(.91),r*(.06+.35*adult),mix(c,ivory,adult));
  }
  for(const f of a.crabRig.legs){
   const hip=joint(f,'hip'),knee=joint(f,'knee'),foot=joint(f,'foot');
@@ -63,19 +76,19 @@ export function drawHermit(a,out,pixels,density,underwater,oval,segment){
  for(const f of a.crabRig.claws){
   const elbow=joint(f,'el'),tip=joint(f,'tip');
   striped(joint(f,'sh'),elbow,.065,olive);
-  striped(elbow,tip,.081,ochre);
-  body(tip,.102*L,.096*L,.086*L,tint(ochre,.72));
+  striped(elbow,tip,.081*reach,ochre);
+  body(tip,.102*L*reach,.096*L*reach,.086*L*reach,tint(ochre,.81));
   if(!mid)continue;
   for(const side of [-1,1]){
-   const digit=(u,h,w)=>axis(u*L,h*L,w*L).map((v,i)=>v+tip[i]);
+   const digit=(u,h,w)=>axis(u*L*reach*t,h*L*reach*t,w*L*reach*t).map((v,i)=>v+tip[i]);
    const bend=digit(.102,side*.055,0);
-   line(digit(.02,side*.04,0),bend,.043,ochre);
-   line(bend,digit(.16,side*(.013+.06*(f.open??.12)),0),.025,ivory);
+   line(digit(.02,side*.04,0),bend,.043*reach,ochre);
+   line(bend,digit(.16,side*(.013+.06*(f.open??.12)),0),.025*reach,mix(ochre,ivory,.33+.67*adult));
   }
   const s=f.side,look=a.gazeWeight??0;
   const yaw=s*.28+.58*(a.gazeYaw??0)*look,pitch=.79+.46*(a.gazePitch??0)*look;
-  const reach=.252*Math.cos(pitch);
-  const eye=local(.395+reach*Math.cos(yaw),.069+.252*Math.sin(pitch),s*.13+reach*Math.sin(yaw));
+  const eyeReach=.252*Math.cos(pitch);
+  const eye=local(.395+eyeReach*Math.cos(yaw),.069+.252*Math.sin(pitch),s*.13+eyeReach*Math.sin(yaw));
   striped(local(.395,.069,s*.13),eye,.032,ochre);
   body(eye,.042*L,.044*L,.042*L,ink,.14);
   if(detail){

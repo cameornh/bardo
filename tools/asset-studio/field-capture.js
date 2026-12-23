@@ -245,6 +245,8 @@ export async function openField(){
    if(key)wildlife.sectorRecords.set('gulf:0',{[key]:[a]});
    else {
     if(young.has(id)&&a.crabRig)a.y=bed+(a.hermit?.58*a.sizeScale:.92)*a.height;
+    // Photograph the extended pose without changing the seeded resident.
+    if(a.hermit){a.hermit={...a.hermit,extension:1,resting:false};a.retracted=false;}
     wildlife._initAgentRig(a,land);wildlife.agents=[a];
     if(young.has(id)){
      const p={...young.get(id)},w=a.width*(a.hermit?a.sizeScale:1);
@@ -252,6 +254,7 @@ export async function openField(){
      Object.assign(p,{x:x1,z:z1,bedY:h,yaw:-.49,visibility:1,emerged:true,burrowDepth:0,burrowX:undefined,burrowZ:undefined});
      setCrabStage(p);
      p.y=h+p.height*p.sizeScale*(p.hermit?.58:p.crabRig?.92:.5);
+     if(p.hermit){p.hermit={...p.hermit,extension:1,resting:false};p.retracted=false;}
      wildlife._initAgentRig(p,land);
      if(p.crabRig){
       stepCrabIK(p,1/60,land,0,0,0);
@@ -392,12 +395,12 @@ export async function openField(){
   if(id==='milk-star')dir.set(.95,1.46,.48);
   if(id==='mudbean')dir.set(1,.37,.10);
   if(id==='brief-squid')dir.set(.255,.725,1);
-  if(id==='hermit-crab')dir.set(1,.63,-.81);
+  if(id==='hermit-crab')dir.set(1,.88,-.81);
   if(id==='violet-lookout')dir.set(1,.37,.5);
   if(id==='hobbleshell')dir.set(-.038,.75,1);
   if(id==='checker-curl')dir.set(.18,.15,1);
   if(id==='petal-mite')dir.set(.59,.447,1);
-  if(id==='blue-veilfin')dir.set(.53,.94,1);
+  if(id==='blue-veilfin')dir.set(.43,.76,1);
   if(['petal-mite','pink-thread','violet-lookout'].includes(id)){
    dir.x=-dir.x;dir.z=-dir.z;
   }
@@ -416,7 +419,7 @@ export async function openField(){
   if(id==='algal-crust')dir.set(.40,.22,1);
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
-  const range=id==='sea-sponge'?Math.max(.35,.96*height):
+  const range=id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
   camera.position.copy(center).addScaledVector(dir.normalize(),range);
   camera.fov=2*Math.atan(height*.5/range)*180/Math.PI;

@@ -503,7 +503,7 @@ const inventory=[
   "id": "hermit-crab",
   "name": "Thin-Striped Hermit Crab",
   "latin": "Clibanarius vittatus",
-  "note": "Shell-Carrying Crab. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover. These crabs keep growing as adults. When space runs out, a crab seeks a roomier shell and leaves the old one for a neighbor. A molt leaves a pale cast with empty legs and pincers. The largest crabs carry hobbleshells. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
+  "note": "Shell-Carrying Crab. Withdraws into the shell before cautiously moving away. Another nearby reach can trigger a second retreat. While tucked in, it saves effort for its retreat. An extended claw can be reached past the edge of a rock. Can take cover beneath a low overhang at the water’s edge. A sufficiently wide shell opening or submerged sponge canal can also provide cover. Look for green legs under a round, speckled shell. Pale stripes and heavier claws develop as the crab grows. Most rest inside their shells by day. At dusk, watch for short trips to feed. Adults still molt, leaving a pale cast. A growing crab needs a roomy opening and leaves its old shell behind. Giants can carry hobbleshells. Look for the thicker joint behind the tips of the claws. A tight opening can keep that joint outside."
  },
  {
   "status": "Beach",
@@ -629,7 +629,7 @@ const inventory=[
   "id": "blue-veilfin",
   "name": "Blue veilfin",
   "latin": "Imagined species",
-  "note": "A blunt snout and long feeding arms lead a blue mantle with paired markings and a fine fringe. Jets away from sudden movement. Immersion gives it purchase. A long struggle leaves less strength for the next swim. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater."
+  "note": "Look for round pupils, a blunt snout and long feeding arms. The translucent fin edges and flecks over the paired mantle markings catch a faint blue sheen as it turns. Jets away from sudden movement. Immersion gives it purchase. A long struggle leaves less strength for the next swim. A covering rock can be lifted without taking the animal underneath. Can take cover beneath a low overhang underwater."
  },
  {
   "status": "Beach",

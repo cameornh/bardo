@@ -230,7 +230,7 @@ for(const r of records){
  }
  if(shorebirdForms[r.id])
   r.note+=' A bill tip may fit a crevice that stops the wider base. A shorter juvenile bill reaches less far past the lip.';
- if(r.id==='hermit-crab')r.note+=' These crabs keep growing as adults. When space runs out, a crab seeks a roomier shell and leaves the old one for a neighbor. A molt leaves a pale cast with empty legs and pincers. The largest crabs carry hobbleshells.';
+ if(r.id==='hermit-crab')r.note+=' Look for green legs under a round, speckled shell. Pale stripes and heavier claws develop as the crab grows. Most rest inside their shells by day. At dusk, watch for short trips to feed. Adults still molt, leaving a pale cast. A growing crab needs a roomy opening and leaves its old shell behind. Giants can carry hobbleshells.';
  if(development[r.id])r.note+=' On Shell Island the young grow in steps. Look for pale, empty molts. Claws appear only at the final molt, when the crab reaches full size.';
  if(crabForms[r.id]){
   if(crabForms[r.id].largeClaw)r.note+=' The male’s small claw fits into narrower gaps than the large display claw.';

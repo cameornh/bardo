@@ -14,7 +14,7 @@ export const sketches=[
  {id:'checker-curl',name:'Tide nautilus',guild:'checkerCurls',length:.119,width:.49,height:.77,pace:.155,swims:true,amphibious:true,
   food:{milkStars:.28,seagrassShrimp:.22,bedWorms:.5},color:[.755,.666,.534],zone:'Shallows',note:'Rests and walks on the seabed between swims. Hauls itself over damp sand on its mauve arms.'},
  {id:'blue-veilfin',name:'Blue veilfin',guild:'blueVeilfins',length:.57,width:.68,height:.36,pace:.41,swims:true,
-  food:{checkerCurls:.2,baitfish:.28,seagrassShrimp:.12,bedWorms:.4},color:[.047,.101,.163],zone:'Shallows',note:'A blunt snout and long feeding arms lead a blue mantle with paired markings and a fine fringe. Jets away from sudden movement.'},
+  food:{checkerCurls:.2,baitfish:.28,seagrassShrimp:.12,bedWorms:.4},color:[.047,.101,.163],zone:'Shallows',note:'Look for round pupils, a blunt snout and long feeding arms. The translucent fin edges and flecks over the paired mantle markings catch a faint blue sheen as it turns. Jets away from sudden movement.'},
  {id:'pink-thread',name:'Driftwood worm',guild:'pinkThreads',length:.026,width:.26,height:.26,pace:.016,
   food:{wrack:1},color:[.582,.331,.246],zone:'Open beach',note:'A soft nap covers its pale clay-colored segments. Slips under driftwood and low stone rims. Stays on the sand when the roof moves.'},
  {id:'milk-star',name:'Milk star',guild:'milkStars',length:.032,width:.92,height:.42,pace:.044,

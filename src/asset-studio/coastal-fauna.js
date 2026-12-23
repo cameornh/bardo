@@ -45,7 +45,7 @@ import {swaleWater,growJuvenile} from './coastal-swales.js';
 import {youngStage} from './coastal-fish-nursery.js';
 import {anchorSnail,returnSnailShell} from './coastal-periwinkles.js';
 import {drawHermit} from './hermit-form.js';
-import {houseHermit,releaseShell} from './coastal-hermits.js';
+import {hermitActivity,houseHermit,releaseShell} from './coastal-hermits.js';
 import {exposedShare,carcassPortions,addRemains,advanceRemains,prioritizeRemains} from './coastal-carrion.js';
 import {strandMouths} from './coastal-hoppers.js';
 import {shoreMouths,bedMouths,countBedGrazer} from './coastal-crab-budget.js';
@@ -1081,7 +1081,7 @@ export class CoastalFaunaSim {
    // The first hard shell can cover less than 20% of the growth clock.
    initAgentDrives(a, rng, this.smallBedWildlife&&development[a.speciesId]?0:undefined);
    if(a.guild==='hermitCrabs'){
-    if(this.smallBedWildlife)houseHermit(a);
+    if(this.smallBedWildlife)houseHermit(a,land);
     else a.shellFit??=a.len*(spec.sizeScale??a.sizeScale)*1.06;
    }
    const sp = a.speciesId;
@@ -2015,8 +2015,11 @@ export class CoastalFaunaSim {
     for (const species of roster) {
      const guild = species.guild;
      if (!guildFraction.has(guild)) {
-      const act=activities?.[guild]??ecology.activity(guild,climate,wind,weather,activityForcing);
-      const tgt = ecology.targetCount(guild, 100, climate, wind, weather,act);
+      // An inactive housed resident is still a physical shell. Apply its
+      // daily rhythm to behaviour only, retaining population loss and gains.
+      const housed=this.smallBedWildlife&&guild==='hermitCrabs';
+      const act=housed?hermitActivity(climate):activities?.[guild]??ecology.activity(guild,climate,wind,weather,activityForcing);
+      const tgt = ecology.targetCount(guild, 100, climate, wind, weather,housed?1:act);
       guildFraction.set(guild, clamp(tgt / 100, isResidentFish(guild)||isMollusk(guild)||guild==='seagrassShrimp'||guild==='beachHoppers'||guild==='ghostCrabs'||guild==='hermitCrabs'||guild==='fiddlerCrabs'||guild==='swimmingCrabs'||guild==='moleCrabs'||guild==='baitfish'||ecology.hunterBudgets?.[guild]||ecology.seabirdBudgets?.[guild]?0:.05, 1.0));
       guildActivity.set(guild,act);
      }
@@ -2912,7 +2915,7 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
      dimensions.height/dimensions.width,...c,dens,.11,+!!sketchById.get(a.speciesId).swims);
     return;
    }
-   drawSketch(a,dimensions.len,dens,dist<3.5,dist<13,out,pushEllipsoid,pushSegment,dist<1.5);
+   drawSketch(a,dimensions.len,dens,dist<3.5,dist<13,out,pushEllipsoid,pushSegment,dist<1.5,sim.smallBedWildlife);
    // Fine setae and toes need the small-covariance path, even on adults.
    for(let i=begin;i<out.length;i++){
     if(dimensions.len<.15)out[i].micro=true;
@@ -3432,7 +3435,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  dstSide[i3] = e.sx; dstSide[i3 + 1] = e.sy; dstSide[i3 + 2] = e.sz;
  dstTint[i4] = e.r; dstTint[i4 + 1] = e.g; dstTint[i4 + 2] = e.b;
  // Zero brush marks sub-centimetre detail. Its covariance needs finer tolerances.
- dstTint[i4 + 3] = e.veil ? -.001 : e.micro ? 0 : e.plumage ? .94 : .09 + .31 * e.rough;
+ dstTint[i4 + 3] = e.mottle ? -.002 : e.veil ? -.001 : e.micro ? 0 : e.plumage ? .94 : .09 + .31 * e.rough;
  dstProps[i4] = e.thirdRatio; dstProps[i4 + 1] = e.density; dstProps[i4 + 2] = e.soft; dstProps[i4 + 3] = e.bedAligned ? -1-e.underwater : e.underwater;
  const trunk=e.trunk;
  core[i4+3]=trunk?.width ?? 0;
@@ -3443,6 +3446,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  if(e.iris){
   const l=Math.hypot(e.ax,e.az),w=Math.hypot(e.sx,e.sz);
   core.set([e.iris.f,e.iris.h,e.iris.side,-3.375],i4);
+  buffers.mate[i4]=e.iris.round?1:0;
   axis.set([e.ax/l,e.az/l,1/l,1/w],i4);
  }
  if(e.aggregate){
@@ -3469,6 +3473,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
   m[i4+3]=Math.round(255*b.r)+256*Math.round(255*b.g)+65536*Math.round(255*b.b);
  }
  dstMat[i4] = e.rough ?? 0.42; dstMat[i4 + 1] = e.metal ?? 0.0; // Opaque eye lenses reuse the negative half of the transmission channel.
+ if(e.squidIridophore)buffers.mate[i4]=e.coverage??.76;
  dstMat[i4 + 2] = e.squidIridophore ? -2-(e.spacing??1) : e.beetleCuticle ? -2 : e.retroreflection ? -e.retroreflection : e.trans ?? 0.0; dstMat[i4 + 3] = e.bedClear ?? 0.05;
 }
 
@@ -3814,16 +3819,37 @@ export class CoastalFaunaView {
      float ray=.035*sin(36.*a+4.*rad)+.029*cos(61.*a-2.*rad);
      vec3 iris=mix(vec3(.74,.462,.212),pigment,smoothstep(.54,.78,rad))+ray;
      iris*=1.-.78*smoothstep(.78,.94,rad);
+     bool roundPupil=vMate.x>.5;
+     if(roundPupil){
+      iris=mix(vec3(.489,.394,.259),pigment,smoothstep(.56,.85,rad))+ray;
+      iris*=1.-.84*smoothstep(.8,.96,rad);
+     }
      float disk=length(uv*vec2(1.,1.+.2*light))-.642;
      float flap=uv.y+.12-.98*uv.x*uv.x-.93*(1.-light);
-     float aperture=max(max(disk,flap),-dot(local,pole));
+     float aperture=max(roundPupil?rad-(.695-.104*light):max(disk,flap),-dot(local,pole));
      pigment=mix(vec3(.006,.009,.012),iris,smoothstep(-aa,aa,aperture));
     }
     if(vCore.w == -3.25)pigment=mantlePigment(vec3(vMate.xy+vMate.zw*dome,vFrame.x+vFrame.y*dome),pigment,pSurf,nSurf);
     float sunVis = sampleSunShadow(pSurf, nSurf);
-    if(vBrush.w<0.){
+    float fleck=0.;
+    if(vBrush.w<-.0015){
+     // Mineral flecks stay attached to the whorl across rotations.
+     vec3 p=normalize(vFlatN+dome*vec3(vBrushFront,vFlatBlend));
+     float grain=coastalMark((p.xy+p.z*vec2(.67,.36))*.88);
+     pigment*=1.+.25*grain;
+     pigment+=vec3(.22,.22,.185)*smoothstep(.43,.9,grain);
+    }else if(vBrush.w<0.){
      // Two broken rows of blue-green flecks, mapped in mantle space.
      vec3 p=normalize(vFlatN+dome*vec3(vBrushFront,vFlatBlend));
+     // A fixed distribution of platelet density, sampled
+     // in mantle space and filtered by the same mip chain as the skin.
+     if(vMat.z< -2.5){
+      // Blend orthogonal projections to avoid streaks at the rim.
+      vec3 weights=p*p;
+      vec3 grain=vec3(coastalMark(p.yz),coastalMark(p.zx),coastalMark(p.xy));
+      fleck=dot(smoothstep(.275,.58,grain),weights);
+      pigment+=vec3(.15,.33,.57)*fleck;
+     }
      float u=p.x+.045*sin(p.y*7.+3.*p.x);
      float v=abs(p.y)+.081*sin(5.*u+1.1)+.022*cos(14.*u);
      float lip=sin(11.*u+2.*p.y);
@@ -3856,7 +3882,7 @@ export class CoastalFaunaView {
      vec2 coat=vMat.z < -2.5?vec2(7.,-vMat.z-2.):vec2(5.,.98);
      vec3 outward=faceforward(nSurf,pSurf-cameraPosition,nSurf);
      vec3 iridescent=coatSurface(lit,coat,pSurf,pSurf,outward,vec3(1.,0.,0.),sunVis);
-     lit=mix(lit,iridescent,coat.x==7.?.76:.44);
+     lit=mix(lit,iridescent,coat.x==7.?min(1.,vMate.x+.55*fleck):.44);
     }`:''}
     if (vMat.z > 0.01) {
      vec3 sunD = normalize(sunDirection);

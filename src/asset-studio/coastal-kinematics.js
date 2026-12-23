@@ -1,3 +1,4 @@
+import {stepAperture} from './hermit-house.js';
 import {crabForms,clawPose,hasChelae} from './crab-form.js';
 import {spineOffsets} from './wildlife-spines.js';
 import {bedRevision} from './fauna-contact.js';
@@ -303,6 +304,7 @@ export function createCrabRig(agent, land = null) {
  * and analytical 2-link IK + terrain pitch/roll alignment.
  */
 export function stepCrabIK(agent, dt, land, vx, vz, speed, fleeing = false, alertStage = 0, time = 0) {
+ if(agent.hermit)stepAperture(agent,dt);
  const rig = agent.crabRig || createCrabRig(agent, land);
  const scale = agent.crabStage==null&&!agent.hermit?1:agent.sizeScale;
  const width = (agent.width || 0.04)*scale;

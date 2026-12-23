@@ -8,7 +8,7 @@ import {observeDanger,respondToCue} from './wildlife-defence.js';
 import {stepEscape,watchLanding} from './island-shore/release-response.js';
 import {barrierTraits,stepBarrierResident} from './barrier-residents.js';
 import {aquaticSpecies as AQUATIC_SPECIES,packReserves,reserveRates,advanceReserves,reserveInputs,reserveOutputs} from './wildlife-metabolism.js';
-import {shellRefuge,withdrawHermit,seekHouse} from './coastal-hermits.js';
+import {restBout,shellProtection,withdrawHermit,seekHouse} from './coastal-hermits.js';
 import {usableRefuge} from './coastal-dune-broods.js';
 import {climbStem,marshCover,stemIntact} from './coastal-periwinkles.js';
 import {takeBite} from './coastal-carrion.js';
@@ -980,7 +980,8 @@ export function consumePrey(predator, prey, energyGain, ctx) {
  if(prey.guild==='beachHoppers' && !hopperContact(predator,prey))return false;
  if(prey.guild==='hermitCrabs'){
   const reach=predator.guild==='swimmingCrabs'?.22:predator.guild==='surfFish'?.25:.55;
-  const exposed=prey.retracted?1-shellRefuge(prey):1;
+  const exposed=1-shellProtection(prey);
+  if(!exposed)return false;
   if(Math.hypot(predator.x-prey.x,predator.y-prey.y,predator.z-prey.z)>reach*Math.sqrt(exposed))return false;
  }
  if(prey.guild==='tigerBeetles' && (predator.guild==='racerunners'||predator.guild==='ghostCrabs')){
@@ -3581,9 +3582,26 @@ function aiHermitCrab(a, dt, ctx, isPlaced, s) {
   const threatened=a.fear>.28 || cyber.activeDrive==='escape';
   const goal=!threatened&&!(a.shellWait>0)&&a.energy>.4&&localW.saltation<=.55&&seekHouse(a,ctx);
   const wait=threatened?1.2:Math.max(0,(a.shellWait??0)-dt);
+  let car=null,bestC2=4*4;
+  if(!wait&&!goal&&carcasses?.length&&!isPlaced){
+   for(const c of carcasses){
+    if(!c||c.nutrition<=.02)continue;
+    const d2=(c.x-a.x)**2+(c.z-a.z)**2;
+    if(d2<bestC2){bestC2=d2;car=c;}
+   }
+  }
+  const rest=cyber.activeDrive==='rest';
+  const quiet=a.hermit&&!wait&&!goal&&(localW.saltation>.55||a.softHours>0||
+   restBout(a,dt,land,car?1-Math.sqrt(bestC2)/4:0,rest,seaLevel));
+  // The feet must clear the aperture before they can push on the bed.
+  const lifting=a.hermit&&(a.hermit.extension??1)<.74;
   a.shellWait=wait;
-  if (wait>0) {
+  if (wait>0||quiet) {
    withdrawHermit(a,wait);
+  } else if (lifting) {
+   a.retracted=false;
+   a.vx=a.vz=a.speed=0;
+   a.state='emerging';a.stateLabel='testing the ground outside the shell';
   } else if (goal) {
    notice(a,goal.address,'shell',goal.x,goal.y,goal.z,.62,time,.45);
    const dx=goal.x-a.x,dz=goal.z-a.z,d=Math.hypot(dx,dz),yaw=Math.atan2(dz,dx);
@@ -3592,22 +3610,13 @@ function aiHermitCrab(a, dt, ctx, isPlaced, s) {
    a.vx=Math.cos(a.yaw)*a.speed;a.vz=Math.sin(a.yaw)*a.speed;
    a.x+=a.vx*dt;a.z+=a.vz*dt;
    a.retracted=false;a.state='inspecting-shell';a.stateLabel='approaching an empty shell';
-  } else if (cyber.activeDrive === 'rest' || localW.saltation > 0.55) {
+  } else if (!a.hermit && (rest || localW.saltation > 0.55)) {
    a.retracted = false;
    a.vx = 0; a.vz = 0; a.speed = 0;
    a.state = 'resting';
    a.stateLabel = 'resting at waterline tide margin';
   } else {
    a.retracted = false;
-   let car = null, bestC2 = 4.0 * 4.0;
-   if (carcasses?.length && !isPlaced) {
-    for (let i = 0; i < carcasses.length; i++) {
-     const c = carcasses[i];
-     if (!c || c.nutrition <= 0.02) continue;
-     const d2 = (c.x - a.x) ** 2 + (c.z - a.z) ** 2;
-     if (d2 < bestC2) { bestC2 = d2; car = c; }
-    }
-   }
    let tx, tz;
    if (car) {
     tx = car.x; tz = car.z;
@@ -4035,6 +4044,10 @@ function runAgentAI(a, dt, ctx, isPlaced) {
 
  if(!sketchById.has(sp)&&ctx.shelters?.step(a,dt,ctx.time,(a.fear??0)>.27||a.alertTimer>0,
    a.feedTimer<=0&&a.satiation<.55)){
+  if(a.hermit){
+   a.retracted=!!a.refuge&&!a.coverRun;
+   stepCrabIK(a,dt,land,a.vx??0,a.vz??0,a.speed??0,false,0,ctx.time);
+  }
   // Normal movement handlers are paused under cover. Their startle
   // timers must still wind down or a frightened resident never feeds.
   if(a.alertTimer>0)a.alertTimer=Math.max(0,a.alertTimer-dt);

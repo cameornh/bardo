@@ -86,7 +86,8 @@ export function growCrab(a,elapsed,eco,land,water){
    molt.progress=min(1,molt.progress+elapsed/time);
    // A remote cohort can prepare but only a physically present animal
    // can cast a skin into the world. No banking excess time in a tight house.
-   if(elapsed<remaining||!(a.shellFit>=a.len*next)||!land||a.retracted)break;
+   const undisturbed=molt.resting&&!(a.shellWait>0||a.releaseAlarm);
+   if(elapsed<remaining||!(a.shellFit>=a.len*next)||!land||(a.retracted&&!undisturbed))break;
   }
   if(elapsed<remaining){
    a.growth=min((i+1-1e-8)/p.steps,a.growth+elapsed/(time*p.steps));

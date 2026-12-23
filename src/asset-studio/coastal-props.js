@@ -18,7 +18,7 @@ import {greyStar} from './shore-sources.js';
 import {pebbleSite} from './sketch-fauna/shingle.js';
 import {shellFrameGLSL,shellGrainGLSL} from './sketch-fauna/shell-grain.js';
 import {appendExuvia} from './horseshoe-crab.js';
-import {appendWhorl,spiralHouse,occupied} from './hermit-house.js';
+import {appendWhorl,spiralHouse,occupied,whorls,whorlTint} from './hermit-house.js';
 import {oldShell,appendShell} from './sketch-fauna/shell-remains.js';
 import {bladeVertexGLSL,bladeFragmentGLSL} from './seagrass-blades.js';
 import {bladeCover} from './coastal-bed-life.js';
@@ -708,19 +708,22 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
   if(liveShore)g.origin=roll<.20?'spiral-shell':'coquina-shell';
   g.grain=looseGrain(size, size*(roll<.20?.60:.28),1.53,{nx,ny,nz},land.shoreDistance(sx,sz)>135);
   if (roll < 0.20) {
-   const bodyAxes = makeAxes(nx, ny, nz, dx, dz, size * 1.15, size * 0.36, size * 0.30);
-   const spireLen = size * 0.72;
-   const spAxes = makeAxes(nx, ny, nz, dx, dz, spireLen, size * 0.18, size * 0.15);
+   const mineral=liveShore&&sketchWildlife;
+   const [bulb,tip]=mineral?whorls(size):[[0,.575,.36,.3],[-.68,.36,.18,.15]];
+   const bodyAxes = makeAxes(nx, ny, nz, dx, dz, size * 2*bulb[1], size * bulb[2], size * bulb[3]);
+   const spAxes = makeAxes(nx, ny, nz, dx, dz, size * 2*tip[1], size * tip[2], size * tip[3]);
    const tint = rng() < 0.5 ? [0.80, 0.72, 0.60] : [0.74, 0.65, 0.53];
-   const ok1 = pushEllipsoid(sx, sh + size * 0.05, sz, bodyAxes, tint[0] * wet, tint[1] * wet, tint[2] * wet, rough, maxRangeOver || 26);
+   const main= mineral?whorlTint(tint,false):tint;
+   const ok1 = pushEllipsoid(sx, sh + size * 0.05, sz, bodyAxes, main[0] * wet, main[1] * wet, main[2] * wet, rough, maxRangeOver || 26);
    if (ok1) {
     if(liveShore&&sketchWildlife){
      g.whorl=spiralHouse(size,tint);
      g.mass=g.whorl.mass;
     }
-    const ox = sx - dx * size * 0.68, oz = sz - dz * size * 0.68;
+    const ox = sx + dx * size * tip[0], oz = sz + dz * size * tip[0];
     const oh = land.height(ox, oz);
-    pushEllipsoid(ox, oh + size * 0.025, oz, spAxes, tint[0] * 0.94 * wet, tint[1] * 0.92 * wet, tint[2] * 0.90 * wet, rough, maxRangeOver || 24);
+    const spire=mineral?whorlTint(tint,true):[tint[0]*.94,tint[1]*.92,tint[2]*.90];
+    pushEllipsoid(ox, oh + size * 0.025, oz, spAxes, spire[0]*wet, spire[1]*wet, spire[2]*wet, rough, maxRangeOver || 24);
    }
    activeGroup = prevGroup;
    return {ok: ok1, sh, group: g};

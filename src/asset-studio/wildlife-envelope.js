@@ -1,4 +1,4 @@
-import {housePose,whorls} from './hermit-house.js';
+import {aperturePose,housePose,whorls} from './hermit-house.js';
 import {shellFit} from './sketch-fauna/shell.js';
 import {armPath,armRadius,finSection} from './brief-squid.js';
 import {tailPose,horseshoe} from './benthic-walker.js';
@@ -25,13 +25,14 @@ function segment(out,a,b,r,width=r,across=up){
  out.push(oval(a.clone().lerp(b,.5),x,new V().crossVectors(z,x),z,span*.5+r,width,r));
 }
 
-function joints(out,limbs,keys,r){
+function joints(out,limbs,keys,r,fold){
  for(const limb of limbs??[]){
   let prev;
   for(const k of keys){
    const x=limb[k+'X'],y=limb[k+'Y'],z=limb[k+'Z'];
    if(!Number.isFinite(x+y+z))break;
    const next=new V(x,y,z);
+   if(fold)next.lerp(fold.target,1-fold.t);
    if(prev)segment(out,prev,next,r);
    prev=next;
   }
@@ -125,19 +126,24 @@ export function envelope(a,{l,w,h},land,mouth){
   }
   return out;
  }
+ let fold;
  if(a.hermit?.home){
   const {len:d,spiral,form,seed}=a.hermit.home,[x,y,z]=housePose(a);
   if(spiral){
-   for(const [f,u,b,v] of whorls)out.push(oval(point(x+f*d,y,z),forward,vertical,side,d*u,d*v,d*b));
+   for(const [f,u,b,v] of whorls(d))out.push(oval(point(x+f*d,y,z),forward,vertical,side,d*u,d*v,d*b));
   }else{
    for(const tube of shellFit(form,seed).tubes){
     for(const [u,v,b,r] of tube)out.push(oval(point(x+u*d,y+v*d,z+b*d),forward,vertical,side,d*r,d*r,d*r));
    }
   }
-  if(a.retracted)return out;
+  fold=aperturePose(a,point);
+  if(!fold.t)return out;
  }
  const foot=a.kind&&a.height==null&&a.perch==null&&a.refuge?.gap==null;
- out.push(oval(point(0,foot?.5*h:0,0),forward,vertical,side,.5*l,.5*h,.5*w));
+ const torso=point(0,foot?.5*h:0,0);
+ if(fold)torso.lerp(fold.target,1-fold.t);
+ const radius=.5*(fold?.spread??1);
+ out.push(oval(torso,forward,vertical,side,radius*l,radius*h,radius*w));
  if(mouth)return out;
  if(a.armPose){
   const r=a.size;
@@ -168,8 +174,8 @@ export function envelope(a,{l,w,h},land,mouth){
   segment(out,head,new V(tip.x,tip.y,tip.z),radius);
  }
  if(a.wingSpan||a.bipedRig)wings(out,a,l,forward,point);
- joints(out,a.crabRig?.claws,['sh','el','tip'],.065*w);
- joints(out,a.crabRig?.legs,['hip','knee','foot'],.028*w);
+ joints(out,a.crabRig?.claws,['sh','el','tip'],.065*w,fold);
+ joints(out,a.crabRig?.legs,['hip','knee','foot'],.028*w,fold);
  if(!a.airborne)joints(out,a.bipedRig?.legs,['hip','knee','foot'],.012*l);
  return out;
 }

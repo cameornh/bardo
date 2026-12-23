@@ -1,7 +1,7 @@
 import {sketchDiets} from './sketch-fauna/residents.js';
 import {youngStage} from './coastal-fish-nursery.js';
 import {barrierDiets} from './barrier-residents.js';
-import {shellRefuge} from './coastal-hermits.js';
+import {shellProtection} from './coastal-hermits.js';
 import {ternDiet,ternPrey,ternVisibility} from './coastal-terns.js';
 import {strandDiet,gullDiet,gullCarrion} from './coastal-gulls.js';
 import {marshAccess} from './coastal-periwinkles.js';
@@ -527,7 +527,7 @@ export function canHunt(a,p,eco){
   const span=Math.max(p.len??0,p.width??0)*(p.sizeScale??1);
   if(!p.guild || span>profile.gape*a.len*(a.sizeScale??1))return false;
  }
- if(p.guild==='hermitCrabs' && p.retracted && shellRefuge(p)>=1)return false;
+ if(p.guild==='hermitCrabs' && shellProtection(p)>=1)return false;
  if(p.guild==='marshPeriwinkles' && a.speciesId==='speckled-crab')return false;
  if(p.guild==='fiddlerCrabs' && (a.speciesId==='speckled-crab'||p.alertStage===3||p.burrowDepth>0))return false;
  if((p.guild==='fiddlerCrabs' && p.state==='burrowed')||p.isPlaced||p.carried||p.alive===false)return false;

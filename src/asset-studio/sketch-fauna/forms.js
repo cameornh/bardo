@@ -12,7 +12,7 @@ const tint=(color,k)=>color.map(c=>Math.min(1,c*k));
 
 // All sculpt coordinates are in body lengths, forward/up/side. Articulate
 // around the physical centre. LOD changes only the emitted covariances.
-export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment,close=detail){
+export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment,close=detail,layered=false){
  const id=a.speciesId,spec=sketchById.get(id),water=spec.swims&&!a.ashore?1:0;
  const F=cos(a.yaw),Z=sin(a.yaw),C=spec.color;
  const struggling=a.carried||a.releaseAlarm,t=struggling?2.5*a.phase:a.gait,move=struggling?1:Math.min(1,(a.speed??0)/spec.pace);
@@ -76,7 +76,7 @@ export function drawSketch(a,L,density,detail,mid,out,ellipsoid,segment,close=de
   }
   return;
  }
- if(id==='blue-veilfin'){veil(shape);return;}
+ if(id==='blue-veilfin'){veil(shape,layered?a:null);return;}
  if(id==='checker-curl'){curl(shape,a.grounded);return;}
  if(id==='violet-lookout'){
   const jump=a.jumping||struggling;
@@ -249,12 +249,28 @@ function curl({oval,line,ribbon,eye,C,t,detail,mid,move},grounded){
  for(let j=0;j<2;j++)oval(-.237+.043*j,-.121+.05*j,0,.191,.038,.192,white,-.53);
 }
 
-function veil({oval,line,eye,C,t,detail,mid,down,close}){
+function veil({oval,line,eye,C,t,detail,mid,down,close},animal){
  // A continuous mantle. The chromatophores follow the animal's local
  // surface coordinates in the fragment shader, including when it rolls.
  const blue=[.071,.146,.206],pink=[.266,.132,.157];
+ // Shorter spacing than the brief squid shifts the reflectance peak
+ // into the blue. A sparse layer leaves the intrinsic pigment dominant.
+ const spacing=.827+.012*sin(53*(animal?.len??0));
+ function tissue(e,depth){
+  if(!e)return;
+  e.squidIridophore=true;e.spacing=spacing;e.coverage=.23;
+  e.density*=1-Math.exp(-depth);
+  e.soft=.44;
+ }
+ if(animal&&mid){
+  const core=oval(-.084,-.004,0,.366,.142,.208,tint(C,.91),.045,.41);
+  if(core)core.veil=true;
+ }
  const mantle=oval(-.105,0,0,.411,.159,.241,C,.045,.29);
- if(mantle)mantle.veil=true;
+ if(mantle){
+  mantle.veil=true;
+  if(animal&&mid)tissue(mantle,1.19);
+ }
  if(detail){
   // Distribute a translucent nap over both sides of the mantle.
   const count=close?2230:376;
@@ -272,15 +288,27 @@ function veil({oval,line,eye,C,t,detail,mid,down,close}){
  oval(.405,.059,0,.068,.047,.074,[.266,.128,.144],.18);
  oval(.462,.069,0,.024,.022,.046,[.16,.079,.09]);
  for(const side of [-1,1]){
-  oval(.321,.037,side*.149,.063,.061,.042,[.384,.268,.235]);
-  eye(.338,.044,.179*side,.035);
+  if(animal){
+   oval(.321,.037,side*.149,.063,.061,.042,[.29,.182,.17]);
+   const lens=oval(.331,.041,side*.166,.053,.052,.041,[.24,.38,.44],0,.13);
+   if(lens){
+    const gaze=animal.gazeWeight??0;
+    lens.iris={side,round:true,f:.075+.28*side*gaze*sin(animal.gazeYaw??0),
+     h:.055+.3*gaze*sin(animal.gazePitch??0)};
+    lens.micro=true;
+   }
+  }else{
+   oval(.321,.037,side*.149,.063,.061,.042,[.384,.268,.235]);
+   eye(.338,.044,.179*side,.035);
+  }
   // An overlapping skirt with a travelling wave along its free edge.
   const n=detail?30:10;
   for(let j=0;j<=n;j++){
    const u=(j+.5)/(n+1),s=sin(PI*u),f=-.496+.736*u;
    const h=.043*sin(10*u+t*1.8)*s-.013;
-   oval(f,h,side*(.029+.185*s**.72),detail?.048:.078,.017,.117*s**.57,blue,
+   const fin=oval(f,h,side*(.029+.185*s**.72),detail?.048:.078,.017,.117*s**.57,blue,
     .37*cos(10*u+t*1.8)*s,.34);
+   if(animal)tissue(fin,(detail?.56:.91)*(.75+.52*s));
    if(detail){
     const z=.029+.185*s**.72+.131*s**.57;
     for(let k=0;k<(close?7:2);k++){
