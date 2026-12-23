@@ -34,7 +34,7 @@ export class WildlifeHover {
   const u=new Vector3().set(Math.abs(d.y)<.95?0:1,Math.abs(d.y)<.95?1:0,0).cross(d).normalize();
   const v=new Vector3().crossVectors(d,u);
   const p=new Vector3(),a=new Vector3(),b=new Vector3(),c=new Vector3();
-  let animal, distance=nearest?.distance??Infinity;
+  let animal,surfaceName,distance=nearest?.distance??Infinity;
   for(let i=0;i<rows.length;i++){
    const owner=this.owners[i],e=rows[i];
    if(!owner||owner.alive===false||e.density<=.005)continue;
@@ -54,8 +54,8 @@ export class WildlifeHover {
    const xx=ax*ax+bx*bx+cx*cx+pad*pad,yy=ay*ay+by*by+cy*cy+pad*pad,xy=ax*ay+bx*by+cx*cy;
    const det=xx*yy-xy*xy;
    if(det<=0||x*x*yy+y*y*xx-2*x*y*xy>det*(1.7+e.soft))continue;
-   animal=owner;distance=t;
+   animal=owner;surfaceName=e.surfaceName;distance=t;
   }
-  return animal?{animal,distance,point:ray.at(distance,new Vector3()),propLabel:describe(animal)}:nearest;
+  return animal?{animal,distance,point:ray.at(distance,new Vector3()),propLabel:surfaceName??describe(animal)}:nearest;
  }
 }

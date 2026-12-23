@@ -28,7 +28,8 @@ export function pigmentAnimal(seed,a,out,start,end){
   p={...traits(seed,species,identity),identity,seed,species};
   known.set(a,p);
  }
- for(let i=start;i<end;i++)tint(out[i],p);
+ // A borrowed surface can already carry its own lifetime pigmentation.
+ for(let i=start;i<end;i++)if(!out[i].ownPigment)tint(out[i],p);
 }
 
 export function varyCrowns(seed,sites){

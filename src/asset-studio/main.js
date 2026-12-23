@@ -60,7 +60,8 @@ import {looseKind} from './loose-matter.js';
 import {windAt} from './wind.js';
 import {Wetland} from './wetland.js';
 import {visitRafts} from './shore-sources.js';
-import {worldAtShore} from './coastal-fauna.js';
+import {worldAtShore,findVault} from './coastal-fauna.js';
+import {vaultKinds} from './lantern-hermit.js';
 import {DEFAULT_COASTAL_CLIMATE,climateAtmosphere,gulfTideState,stationPressure,lunarGeometry,seasonalRegime} from './coastal-climate.js';
 import {WindSand} from './wind-sand.js';
 import {WindSea} from './ocean.js';
@@ -746,6 +747,14 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     // ground. Use the same wind deposits and edits as the upcoming draw.
     const surface=liveBeach&&!groundContact?.land?{land,wind:view.sand,edits:view.activePhysics?.sandTerrain}:groundContact;
     vp=smallWildlifeView(sim,land,key,view.camera.position,surface,nextShellForm);
+    if(vaultKinds.some(s=>s.id===key)&&(!vp||vp.subject.bedY<=(sim.swaleLevel??0))){
+     const site=findVault(sim,land,key,view.camera.position);
+     if(site){
+      sim.beforeWorldEdit?.('survey');
+      sim.ensureSectorsAround(site.x,site.z,sim.land??land);
+      vp=smallWildlifeView(sim,land,key,site,surface);
+     }
+    }
     if(!vp && ['coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key)){
      const [x,,z]=(key==='diamondback-terrapin'?land.regionalView('lagoon'):views.beach).target;
      sim.beforeWorldEdit?.('survey');
@@ -812,7 +821,8 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    }
    if(!vp)return;
    if(key==='squid')seenSquidVisit=view.garden.ecology.migration['brief-squid'].visits;
-   if(live)notice(key==='squid'?'Atlantic brief squid · active Gulf school':$('transect').selectedOptions[0].textContent);
+   if(live)notice(vp.subject?.vault?'Giant hobbleshell':
+    key==='squid'?'Atlantic brief squid · active Gulf school':$('transect').selectedOptions[0].textContent);
    if((key==='wildlife'||key==='nearshore'||key==='school')&&view.garden)
     vp=wildlifeView(view.garden.fauna.agents,land,vp,key!=='wildlife',key==='school',sea.seaLevel);
    frameTransect(key,vp);

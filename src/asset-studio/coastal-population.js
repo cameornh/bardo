@@ -1,4 +1,5 @@
 import {bindPair,retainPair,linkResidents} from './shorebird-families.js';
+import {houseTraits,vacate} from './lantern-hermit.js';
 import {archiveSites,checkpointPose,placeReturn,restoreCheckpointPose,restoreReserve,travelClock,travelPocket} from './wildlife-travel.js';
 import {nightById,nightCohort,nightId} from './night-life/residents.js';
 import {canSettle} from './coastal-bed-animals.js';
@@ -81,8 +82,12 @@ export function rememberSector(sim, key, away=false) {
  const rows = [];
  const rec=sim.sectorRecords.get(key),shells=rec.vacantShells?.slice();
  const hermitSpecies=shells&&[...rec.habitat].filter(([,sites])=>sites[0]?.guild==='hermitCrabs').map(([id])=>id);
- for (const a of sim.agents) {
+ for (let a of sim.agents) {
   if (a.sectorKey !== key)continue;
+  if(a.alive===false&&a.vault){
+   a={...a,vault:{...a.vault}};
+   vacate(a);
+  }
   if(a.alive===false){
    // A snapshot may fall between a strike and the live pruning pass.
    returnSnailShell(a,shells);
@@ -114,8 +119,15 @@ export function rememberSector(sim, key, away=false) {
   if(a.crabStage!=null&&a.softHours>0)row[28]=a.softHours;
   if(a.handMemory?.until>sim.time)row[23]={...a.handMemory};
   if(sim.habitatTravel&&!a.bedAnimal){
+   // Like a small hermit's home, the shell is a persistent object. On
+   // eviction keep its anchor and route but discard the occupant's pose.
+   if(a.vault){
+    const {x,z,bedY,yaw,homeAlong}=a;
+    const {empty,seed,form,major,offshore,inbound,rest,berm}=a.vault;
+    row[17]={x,z,bedY,yaw,homeAlong,vault:{empty,seed,form,major,offshore,inbound,rest,berm}};
+   }
    if(!away)row[24]=checkpointPose(a);
-   else if(!colonies[colonyKey(a)]){
+   else if(!a.vault&&!colonies[colonyKey(a)]){
     const pocket=travelPocket(a,sim.land,swaleWater(sim));
     if(pocket)row[24]={pocket};
    }
@@ -144,7 +156,7 @@ export function rememberSector(sim, key, away=false) {
  });
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
  const {bases,encrusters,biodeposits}=sim.sectorRecords.get(key);
- return {bases,encrusters,biodeposits,hermitSpecies,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?nightCohort:undefined,bedResidents:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+ return {bases,encrusters,biodeposits,hermitSpecies,vaultSurvey:sim.sketchWildlife&&sim.smallBedWildlife&&sim.habitatTravel||undefined,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?nightCohort:undefined,bedResidents:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -276,7 +288,7 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
  // Older beaches have no census for later cohorts. Preserve those new
  // settlers once, without resurrecting deaths from a recorded cohort.
  const cohort=Number(saved.bedResidents??0);
- sim.agents=sim.agents.filter(a=>a.sectorKey!==key||firstSurvey(a)||
+ sim.agents=sim.agents.filter(a=>a.sectorKey!==key||firstSurvey(a)||a.vault&&!saved.vaultSurvey||
   (a.decomposer&&(nightById.get(a.speciesId)?.cohort??1)>Number(saved.nightResidents??0))||
   (a.bedAnimal&&(bedById.get(a.speciesId)?.cohort??1)>cohort&&
    !saved.rows.some(row=>row[0]===a.speciesId)));
@@ -287,6 +299,22 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   const [savedId,slot,age,maxAge,lifeStage,growth,energy,satiation,len,width,height,wingSpan,cycle,natalIndex,sizeScale,rank,sex,clawRight,color,accent,clawTip,floodHours,sheltered]=row;
   const id=nightId(savedId);
   const sites=habitat.get(id);
+  // A household can leave its original habitat or lose its occupant.
+  // Reconstruct the actual aperture and solved limbs, even if the old
+  // beach is now flooded or the map no longer passes its slope test.
+  if(row[17]?.vault){
+   if(!sim.sketchWildlife||!sim.habitatTravel||!sim.smallBedWildlife)continue;
+   const house=structuredClone(row[17]),empty=house.vault.empty;
+   const pose=row[24]&&structuredClone(row[24]);
+   const {x,z}=house,bedY=sim.land.height(x,z);
+   const a=create({...houseTraits(empty),slot,age:age+elapsed,maxAge,len,width,height,lifeStage,growth,
+    ...house,homeX:x,homeZ:z,bedY,y:bedY+height*.5,...pose},true);
+   Object.assign(a,{energy,satiation},pose);
+   if(!empty&&a.age>=maxAge)vacate(a);
+   restoreReserve(a,row[27],awaySeconds??0);
+   if(row[23]?.until>sim.time)a.handMemory={...row[23]};
+   continue;
+  }
   // A migrant can outlive the meadow or settle on an unsurveyed shore.
   // Restore the individual without making its destination a nursery.
   if(saved.bedResidents&&sim.smallBedWildlife&&bedById.has(id)){
@@ -953,7 +981,7 @@ export function exchange(sim,key,rec,hours,skipColonies=false) {
   const guild=sites[0].guild;
   // Dormant inocula and nocturnal residents emerge in their own right.
   // The open-coast migrant quota has no population for this guild.
-  if(sites[0].decomposer)continue;
+  if(sites[0].decomposer||sites[0].vault)continue;
   if(sites[0].bedAnimal){
    // A breeding population recruits through buried clutches. An unoccupied
    // adult survey location is no guarantee of a newly settled animal.

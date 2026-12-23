@@ -78,7 +78,7 @@ function fruit(a,s,dt,ctx){
 }
 
 export function failing(a){
- return a.alive!==false&&!a.carried&&!a.isPlaced&&!a.decomposer&&!a.bedAnimal&&a.emerged&&
+ return a.alive!==false&&!a.carried&&!a.isPlaced&&!a.decomposer&&!a.sessile&&!a.bedAnimal&&a.emerged&&
   !a.airborne&&a.energy<.055&&a.energy>=0&&a.len*(a.sizeScale??1)>=.19;
 }
 

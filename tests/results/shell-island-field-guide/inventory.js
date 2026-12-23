@@ -580,6 +580,15 @@ const inventory=[
  {
   "status": "Beach",
   "kind": "Animals",
+  "habitat": "Open beach",
+  "id": "lantern-hermit",
+  "name": "Lantern hermit",
+  "latin": "Imagined species",
+  "note": "Only adult Lantern hermits come ashore. Look for a giant hobbleshell creeping across the sand. Its mouth faces down, concealing the crab even as it walks. A fox-sized animal can draw out the teal hunter and its copper claws. It backs away from people at close range."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
   "habitat": "Nearshore",
   "id": "crown-coral",
   "name": "Salmon crown coral",
@@ -1116,6 +1125,19 @@ const inventory=[
   "name": "Gray sea star",
   "latin": "Luidia clathrata",
   "note": "A five-armed predator of small clams on sandy bottoms. Strong surf can carry its remains ashore."
+ },
+ {
+  "status": "Shore finds",
+  "kind": "Remains",
+  "habitat": "Open beach",
+  "id": "giant-hobbleshell",
+  "name": "Empty giant hobbleshell",
+  "latin": "",
+  "note": "A broad, hollow shell with a fluted shoulder and a rolled lip tucked under the base. Most arrive from offshore with a Lantern hermit inside. A vacant shell looks the same at rest. Lift it clear of the sand and walk in from below.",
+  "sources": [
+   "hobbleshell",
+   "lantern-hermit"
+  ]
  },
  {
   "status": "Shore finds",

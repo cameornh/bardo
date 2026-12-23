@@ -27,7 +27,8 @@ import {visitTubeWorms} from '../../src/asset-studio/coastal-bed-life.js';
 // seeded beach residents. Never load a user's library or alter spawn rates.
 import {startStudioApp} from '../../src/asset-studio/main.js';
 import {StudioView} from '../../src/asset-studio/view.js';
-import {REGIONAL_FAUNA,CoastalFaunaSim,worldAtShore,collectFaunaEllipsoids} from '../../src/asset-studio/coastal-fauna.js';
+import {lantern,vacant,vaultKinds,stepLantern} from '../../src/asset-studio/lantern-hermit.js';
+import {REGIONAL_FAUNA,CoastalFaunaSim,findVault,worldAtShore,collectFaunaEllipsoids} from '../../src/asset-studio/coastal-fauna.js';
 import {coastalPropsForTile,wrackSize} from '../../src/asset-studio/coastal-props.js';
 import {meadowSite} from '../../src/asset-studio/submerged-cover.js';
 import {REED_TILE} from '../../src/asset-studio/wetland.js';
@@ -173,6 +174,10 @@ export async function openField(){
   bottom.spawnSector(i,land,'gulf');
   for(const a of bottom.agents)if(a.decomposer&&!animals.has(a.speciesId))animals.set(a.speciesId,{a});
  }
+ for(const {id} of vaultKinds){
+  const a=findVault(sim,land,id,{x:0,z:0});
+  if(a)animals.set(id,{a});
+ }
  const ids=[...plants.keys(),...animals.keys(),...sites.keys()];
  const info=()=>[ids,view.liveStudio,view.studioClock.paused,renderer.domElement.width,renderer.domElement.height,land.seed];
  reeds.streamCanopy=false;
@@ -254,6 +259,10 @@ export async function openField(){
    const bed=land.height(x,z);
    const flat=['blue-crab','speckled-crab','bay-scallop','southern-flounder','atlantic-stingray'].includes(id);
    let y=(a.onPerch||a.underTimber)&&timber?a.y:bed+(a.height??.02)*(sketchById.has(id)?.5:.75);
+   if(a.vault){
+    y=bed+.5*a.height;
+    Object.assign(a,{phase:0,energy:.5,emerged:true,sizeScale:1,alive:true,vault:{...a.vault}});
+   }
    if(wet&&!flat&&!bask)y=id==='portuguese-man-o-war'?0:Math.max(bed+.35,-1.42);
    if(bask){a.state='basking';y=bed+.53*a.height;}
    if(id==='portuguese-man-o-war'){a.state='stranded';y=bed+.01;}
@@ -297,6 +306,10 @@ export async function openField(){
     // Photograph the extended pose without changing the seeded resident.
     if(a.hermit){a.hermit={...a.hermit,extension:1,resting:false};a.retracted=false;}
     wildlife._initAgentRig(a,land);wildlife.agents=[a];
+    if(id===lantern.id){
+     const player={x:x+5.7,y:bed+1.62,z:z+.8};
+     for(let i=1;i<=33;i++)stepLantern(a,1/30,{land,stimuli:{player},seaLevel:sea.seaLevel,time:i/30},wildlife);
+    }
     if(nocturnal?.form==='horn'){
      // Show naturally sized crops at one magnification. Include a
      // film-grown shoot and the actual mat it was seeded through.
@@ -489,6 +502,8 @@ export async function openField(){
   if(id==='milk-star')dir.set(.95,1.46,.48);
   if(id==='mudbean')dir.set(1,.37,.10);
   if(id==='brief-squid')dir.set(.255,.725,1);
+  if(id===lantern.id)dir.set(1,.4,.84);
+  if(id===vacant.id)dir.set(1,.18,.35);
   if(id==='bead-hermit')dir.set(.72,1.44,.61);
   if(id==='hermit-crab')dir.set(1,.88,-.81);
   if(id==='violet-lookout')dir.set(1,.37,.5);
@@ -529,7 +544,7 @@ export async function openField(){
   view.headlamp=!['floating-sargassum','live-sea-star','pen-shell','pen-nacre','ribbed-valve','petal-mite','pink-thread','sargassum-wrack','spionid'].includes(id);
   const intensity=view.headlampIntensity;
   // Low, raking daylight picks out the ridges on a basking shell.
-  const shellCase=id==='hobbleshell'||id==='hermit-crab'||id==='bead-hermit';
+  const shellCase=id===lantern.id||id===vacant.id||id==='hobbleshell'||id==='hermit-crab'||id==='bead-hermit';
   if(bask||wader||shellCase){
    view.headlamp=false;
    view.applyClimate({...land.climate,solarHour:wader?10.9:10.6,cloudCover:.03},view.groundSurface);

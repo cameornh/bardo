@@ -1,4 +1,4 @@
-import {rebaseStride} from './ground-stride.js';
+import {articulatedStride,rebaseStride} from './ground-stride.js';
 import {barriers,blocked} from './wildlife-barriers.js';
 import {extendedProbe,followRoute,bodyClearance,floorBelow,stableSlope} from './wildlife-routes.js';
 // Offscreen movement is a census operation. Never run a path search per
@@ -155,7 +155,7 @@ export function placeReturn(sim,key,a,index,seconds,pocket,level,land=sim.land){
  else a.bed=bed;
  // A new location needs new plant points, even when the initial pose
  // was built on the same patch of beach.
- if(a.stride?.reptile||a.stride?.night||a.axial||a.crabRig)sim._initAgentRig(a,land);
+ if(articulatedStride(a)||a.axial||a.crabRig)sim._initAgentRig(a,land);
  if(a.swimFromX!=null)Object.assign(a,{swimFromX:x,swimFromY:y,swimFromZ:z});
  if(pocket){
   // Prevent a school or scripted patrol from pulling a confined animal
@@ -209,7 +209,11 @@ export function checkpointPose(a){
   const {nightGrowth,visibility,emerged,stoop,state,stateLabel,activity,roam,mealMass}=a;
   Object.assign(pose,{nightGrowth,visibility,emerged,stoop,state,stateLabel,activity,roam,mealMass});
  }
- if(a.stride?.reptile||a.stride?.night){
+ if(a.vault){
+  const {vault,extension,grip,state,stateLabel,bed,homeAlong,homeX,homeZ,digestUntil,captures}=a;
+  Object.assign(pose,{vault:{...vault},extension,grip,state,stateLabel,bed,homeAlong,homeX,homeZ,digestUntil,captures});
+ }
+ if(articulatedStride(a)){
   const {stride,phase,attention,gazeYaw,gazePitch,gazeWeight,speed}=a;
   Object.assign(pose,structuredClone({stride,phase,attention,gazeYaw,gazePitch,gazeWeight,speed}));
  }
@@ -288,7 +292,7 @@ export function checkReturnStep(a,x,y,z,land,level,time){
  const field=barriers(land);
  const alarm=a.releaseAlarm;
  // A foot-level origin lies on the supporting solid. Sweep the torso.
- const lift=a.stride?.feet&&!a.stride.reptile&&!a.stride.night ? .020 : 0;
+ const lift=a.stride?.feet&&!articulatedStride(a) ? .020 : 0;
  const hit=field&&blocked(field,x,y+lift,z,a.x,a.y+lift,a.z,bodyClearance(a),!!alarm);
  if(!hit&&!a.confined)return;
  const mode=travelMode(a);
@@ -299,7 +303,7 @@ export function checkReturnStep(a,x,y,z,land,level,time){
   const bed=floorBelow(land,x,z,y);
   const back=x===a.x&&z===a.z?undefined:Math.atan2(z-a.z,x-a.x);
   Object.assign(a,{x,y:Math.max(y,bed),z,vx:0,vy:0,vz:0,yaw:a.stride?.feet?a.yaw:a.yaw+Math.PI});
-  if(a.stride?.reptile||a.stride?.night)rebaseStride(a,false);
+  if(articulatedStride(a))rebaseStride(a,false);
   if(alarm&&back!=null){
    // Native gaits may discover a collision after their proposed step.
    // Turn back along that step. A roof alone needn't change the bearing.

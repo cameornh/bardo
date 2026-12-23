@@ -8,6 +8,7 @@ import {isSeabird} from './coastal-seabirds.js';
 import {subjectHeight} from './wildlife-follow.js';
 import {visitTubeWorms} from './coastal-bed-life.js';
 import {CoastalGroundContact} from './coastal-ground-contact.js';
+import {vaultKinds} from './lantern-hermit.js';
 import {ALONG_DIR_X,ALONG_DIR_Z} from './coastal-climate.js';
 
 export function tubeWormView(land,eco,[x,,z],wind,sand){
@@ -76,7 +77,7 @@ export function wildlifeView(agents, land, fallback, underwater = false, school 
 
 // The survey spans both bespoke forms and imagined species sharing the
 // locomotion and demography of a native guild.
-export const imaginedById=new Map([...sketchById,[beadHermit.id,beadHermit],...nightById]);
+export const imaginedById=new Map([...vaultKinds.map(s=>[s.id,s]),...sketchById,[beadHermit.id,beadHermit],...nightById]);
 
 // Only frame residents that are currently out. Selecting a view never spawns wildlife.
 export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
@@ -146,6 +147,10 @@ function seat(sim,land,key,subject,displayBed){
  const beetle=key==='beetle',squid=key==='squid',drifter=key==='drifters',gnat=key==='gnats';
  const {x,y,z,yaw,size}=subject;
  const sketch=imaginedById.get(key);
+ if(subject.vault){
+  const angle=yaw+.49,d=subject.len*2.1;
+  return {target:[x,y,z],position:[x+d*Math.cos(angle),y+.22*d,z+d*Math.sin(angle)]};
+ }
  if(subject.bedAnimal){
   const L=subject.len*subject.sizeScale;
   const side=key==='grass-cerith'?.77:key==='sand-amphipod'?.52:.34;

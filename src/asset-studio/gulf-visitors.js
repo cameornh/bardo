@@ -36,7 +36,10 @@ export function seedVisitors(land,atShore,mid,rng,meadow=[]){
   const outer=meadow.find(p=>seaLevel-p.bed>1);
   const edge=outer && meadow.filter(p=>p.d===outer.d && seaLevel-p.bed>1);
   const turn=edge?.[Math.floor(location*edge.length)];
-  for(let i=0;i<count;i++)add(ray,d-i*1.22,mid-1.65*i,.38+.17*rng(),route,turn,i);
+  for(let i=0;i<count;i++){
+   add(ray,d-i*1.22,mid-1.65*i,.38+.17*rng(),route,turn,i);
+   visitors.at(-1).schoolSize=count;
+  }
  }
  const cluster=mid+30*(rng()-.5);
  for(let i=0,n=1+Math.floor(rng()*4);i<n;i++)
@@ -143,6 +146,7 @@ export function syncVisitorPresence(v,eco,dt){
   v.foodSector=gulfSector(v);
   const {adult,young,supply}=stock?drifterSupply(eco,v,v.foodSector):{supply:visitorSupply(eco,v)};
   v.rank??=v.speciesId===ray?v.route/(2*PI):v.phase/(2*PI);
+  if(v.consumedVisit&&v.consumedVisit===v.visit){v.presence=0;return 0;}
   const target=supply<=0?0:clamp((supply-v.rank)*10+.5,0,1);
   v.presence??=target;
   v.presence+=(target-v.presence)*(1-Math.exp(-dt*.7));
@@ -178,6 +182,7 @@ export function stepVisitors(visitors,dt,ctx,deferFish=false){
   }
   syncVisitorPresence(v,eco,dt);
   if(v.speciesId===ray){
+   if(v.consumedVisit&&v.consumedVisit===v.visit){v.presence=0;continue;}
    const x=v.x,z=v.z,released=v.releaseAlarm,escape=evading(v,dt,ctx);
    v.route+=dt*.047;
    v.phase+=dt*4.2;
@@ -668,9 +673,10 @@ const mackerel='spanish-mackerel';
 export function seedMackerel(land,atShore,mid,rng){
  if(rng()>.34)return [];
  const route=rng()*2*PI, d=-11-6*rng();
- return Array.from({length:3+Math.floor(3*rng())},(_,i)=>{
+ const schoolSize=3+Math.floor(3*rng());
+ return Array.from({length:schoolSize},(_,i)=>{
   const [x,z]=atShore(land,d+.95*(rng()-.5),mid-.76*i+.32*(rng()-.5));
-  return {speciesId:mackerel,guild:mackerel,homeX:x,homeZ:z,x,z,y:land.height(x,z)+.3,
+  return {speciesId:mackerel,guild:mackerel,schoolSize,homeX:x,homeZ:z,x,z,y:land.height(x,z)+.3,
    rank:route/(2*PI),route,depthOffset:.6*(rng()-.5),phase:rng()*2*PI,size:.22+.1*rng(),yaw:0,visibility:0,presence:0};
  });
 }

@@ -107,6 +107,21 @@ function settleMeal(eco,id,prey,amount,sector,observed){
  if(prey==='baitfish')recordBaitMeal(eco,id,observed,amount,gain,0,recycled,overflow);
 }
 
+// A predator leaving with tissue across the open Gulf boundary removes
+// one member of the visiting school. Use the local share of the cohort
+// and the number of animals in the passage, never the camera's draw count.
+export function removeVisitor(eco,v){
+ const c=eco?.migration?.[v.speciesId];
+ if(!c?.mass||v.visit!==c.visits||v.consumedVisit===v.visit)return false;
+ const amount=c.mass*Math.min(1,schoolShare(c,v.foodSector)/PATCH_COUNT)/(v.schoolSize??1);
+ if(!(amount>0))return false;
+ c.mass-=amount;c.predation=(c.predation??0)+amount;
+ eco.energyFlow.captures++;eco.energyFlow.withdrawn+=amount;
+ eco.energyFlow.exported+=amount;
+ v.consumedVisit=v.visit;v.presence=0;
+ return true;
+}
+
 // Transfer existing visiting tissue. Observed strikes prepay regional demand
 // so keeping a school on screen does not charge the same meal twice.
 export function catchBriefSquid(eco,request,sector){

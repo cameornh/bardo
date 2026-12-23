@@ -1,3 +1,4 @@
+import {drawVault} from './lantern-form.js';
 import {nightShape} from './night-life/forms.js';
 import {shellFrame,cirri,cirrusRadius} from './barnacle-form.js';
 import {aperturePose,housePose,whorls} from './hermit-house.js';
@@ -91,6 +92,10 @@ export function envelope(a,{l,w,h},land,mouth){
  const vertical=side.clone().cross(forward);
  const point=(x,y,z)=>center.clone().addScaledVector(forward,x).addScaledVector(vertical,y).addScaledVector(side,z);
  const out=[];
+ if(a.vault){
+  drawVault(a,out,ellipsoid,span,1,0,1,true);
+  return out;
+ }
  if(a.decomposer&&(a.stride||a.spine)){
   const v=p=>new V(p.x,p.y,p.z);
   nightShape(a,(p,rx,ry,rz,c,yaw,tilt=0)=>{

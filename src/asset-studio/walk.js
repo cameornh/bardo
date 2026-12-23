@@ -1,3 +1,4 @@
+import {sweepChambers} from './sketch-fauna/vault.js';
 import {Euler,Vector3} from 'three';
 
 import {resistance,settle} from './island-shore/pore-stress.js';
@@ -70,7 +71,14 @@ export class StudioWalk {
   const p=this.view.camera.position,yaw=this.angle.y;
   const strafe=Number(keys.has('KeyD'))-Number(keys.has('KeyA')),ahead=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
   const step=2.6*travelMultiplier(keys)*(this.pace??1)*dt/Math.max(1,Math.hypot(strafe,ahead));
+  const fauna=this.view.garden?.fauna,agents=fauna?.sim?.agents;
+  const parked=this.view.activePhysics?.beachHands?.parked?.animals;
+  const from=this.previous??=new Vector3();
+  from.copy(p);
   p.x+=(Math.cos(yaw)*strafe-Math.sin(yaw)*ahead)*step;p.z+=(-Math.sin(yaw)*strafe-Math.cos(yaw)*ahead)*step;
+  const contact=sweepChambers(agents,from,p,EYE,HEIGHT,R,fauna?.hand,parked);
+  const distance=contact?Math.hypot(p.x-from.x,p.z-from.z):step*Math.hypot(strafe,ahead);
+  from.copy(p);
   const {bed,water}=this.surfaces(p),jump=keys.has('Space'),waterborne=water>bed+.30&&p.y<water+.36;
   if(waterborne&&!this.waterborne&&this.speedY<-.75)this.onContact?.({x:p.x,y:water+.006,z:p.z},-this.speedY,true,'entry');
   this.waterborne=waterborne;
@@ -79,7 +87,7 @@ export class StudioWalk {
    this.speedY+=(12*(target-p.y)-6*this.speedY)*dt;
   }else if(jump&&!this.space&&p.y<=bed+EYE+.035)this.speedY=4.8;
   else this.speedY-=9.81*dt;
-  const distance=step*Math.hypot(strafe,ahead),speed=dt>0?distance/dt:0;
+  const speed=dt>0?distance/dt:0;
   const soil=this.view.activePhysics?.shore?.soil;
   const supported=!waterborne&&footing(this,soil,p,bed,water,distance,dt);
   if(!supported){
@@ -87,6 +95,7 @@ export class StudioWalk {
    this.pace=1;
    soil?.release(this);
   }
+  if(sweepChambers(agents,from,p,EYE,HEIGHT,R,fauna?.hand,parked))this.speedY=0;
   const grounded=p.y<=bed+EYE;
   if(grounded){
    if(!this.wasGrounded&&this.speedY<-.75){

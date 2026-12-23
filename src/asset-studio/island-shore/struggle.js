@@ -1,7 +1,7 @@
 import {bond,cementHolds} from '../ivory-barnacle.js';
 import {fixedReaction,finishReaction,releaseReaction} from './grip-reaction.js';
 import {stepArms} from '../brief-squid.js';
-import {carryStride,driveWalker} from '../ground-stride.js';
+import {articulatedStride,carryStride,driveWalker} from '../ground-stride.js';
 import {suspendWalker} from '../benthic-walker.js';
 import {startEscape} from './release-response.js';
 import {locomotion} from '../wildlife-locomotion.js';
@@ -15,7 +15,7 @@ function poseHeld(actor){
  const {a,elapsed:t,dt,beat,burst,length}=actor;
  const speed=length*(1.7+3*burst);
  if(a.armPose)stepArms(a,dt,actor.flow);
- if((a.stride?.reptile||a.stride?.night)&&actor.land)driveWalker(a,dt,{land:actor.land,flow:actor.flow,seaLevel:actor.surface,time:t});
+ if(articulatedStride(a)&&actor.land)driveWalker(a,dt,{land:actor.land,flow:actor.flow,seaLevel:actor.surface,time:t});
  else if(a.stride?.feet)carryStride(a);
  else if(a.walk){
   suspendWalker(a,dt,actor.land,actor.surface,actor.flow,undefined,actor.item.turn);
@@ -71,7 +71,7 @@ function resist(actor,force,fx,fz,vertical,dt,share,shore,p=actor.a){
  const h=link.kind ? .25*length : (link.height??.25*length)*(link.sizeScale??1);
  const ground=shore?.pools?.ground?.(p.x,p.z)??-Infinity;
  const surface=shore?.sea?.height?.(p.x,p.z)??-Infinity;
- if(link.walk||link.armPose||link.stride?.reptile||link.stride?.night){
+ if(link.walk||link.armPose||articulatedStride(link)){
   actor.surface=surface;actor.land=shore?.sim?.land;
   actor.flow=shore?.sea?.flow?.(p.x,p.z);
  }

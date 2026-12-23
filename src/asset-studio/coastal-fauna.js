@@ -1,7 +1,9 @@
 import {sampleSpine} from './serpentine.js';
 import {seedNight,darkness} from './night-life/residents.js';
 import {lightResponse,localActivity,failing,stepNight} from './night-life/forage.js';
-import {driveWalker} from './ground-stride.js';
+import {surveyVault,stepLantern,vacate} from './lantern-hermit.js';
+import {drawVault} from './lantern-form.js';
+import {articulatedStride,driveWalker} from './ground-stride.js';
 import {drawNight,drawFilm} from './night-life/forms.js';
 import {meadowSite} from './submerged-cover.js';
 import {jointExtent} from './wildlife-anatomy.js';
@@ -267,6 +269,32 @@ function sectorHash(simSeed, landSeed, sIdx, salt) {
  return (h ^ (h >>> 16)) >>> 0;
 }
 
+export function vaultSite(land,index,seed=land.seed){
+ return surveyVault(land,worldAtShore,(index+.5)*FAUNA_SECTOR_M,makeRng(sectorHash(seed,land.seed,index,81023)));
+}
+
+// The survey reads the same sparse census as streaming. Searching a
+// long shoreline must not generate every sector or change its population.
+export function findVault(sim,land,id,origin){
+ const center=Math.floor(alongFromWorld(origin.x,origin.z)/FAUNA_SECTOR_M);
+ for(let i=0;i<3072;i++){
+  const index=center+(i%2?-(i+1)/2:i/2),key='gulf:'+index;
+  if(sim.loadedSectors.has(key)){
+   const a=sim.agents.find(a=>a.sectorKey===key&&a.speciesId===id&&a.alive);
+   if(a&&a.bedY>(land.climate.seaLevelOffset??0))return a;
+   continue;
+  }
+  const saved=sim.archive.get(key),threshold=(land.climate.seaLevelOffset??0)+.15;
+  if(saved?.vaultSurvey){
+   const entry=saved.rows.find(r=>r[0]===id&&r[17]?.vault&&r[17].bedY>threshold);
+   if(entry)return entry[17];
+   continue;
+  }
+  const site=vaultSite(land,index,sim.seed);
+  if(site?.speciesId===id&&site.bedY>threshold)return site;
+ }
+}
+
 function stratifiedCount(sectorIdx, rate, phaseOffset = 0) {
  const s0 = sectorIdx + 2 + phaseOffset;
  return Math.max(0, Math.floor((s0 + 1) * rate + 1e-6) - Math.floor(s0 * rate + 1e-6));
@@ -514,6 +542,11 @@ export class CoastalFaunaSim {
 
  _initAgentRig(agent, land) {
   const sp = agent.speciesId;
+  if(agent.vault){
+   agent.stride=null;
+   if(!agent.sessile)driveWalker(agent,0,{land});
+   return;
+  }
   if(agent.decomposer){
    if(!agent.sessile&&agent.emerged){agent.stride=null;if(agent.axial)agent.spine=null;driveWalker(agent,0,{land});}
    return;
@@ -1027,7 +1060,7 @@ export class CoastalFaunaSim {
 
   // A distant hand release may be followed by a stream update before the
   // next decision. Transfer the resident before archiving its old sector.
-  if(this.smallBedWildlife)for(const a of this.agents)if(a.bedAnimal)
+  if(this.smallBedWildlife)for(const a of this.agents)if(a.bedAnimal||a.vault)
    moveBedResident(a,this,Math.floor(alongFromWorld(a.x,a.z)/FAUNA_SECTOR_M),land);
 
   // Evict distant sectors cleanly while preserving all user-placed assets
@@ -1249,6 +1282,10 @@ export class CoastalFaunaSim {
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+43101)),pushAgent);
    if(this.sketchWildlife&&this.smallBedWildlife&&land.barrierRunup)
     seedNight(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+56413)),pushAgent,band==='bay',this.ecology,secKey);
+   if(band==='gulf'&&this.habitatTravel&&this.sketchWildlife&&this.smallBedWildlife&&land.barrierRunup){
+    const site=vaultSite(land,sectorIdx,this.seed);
+    if(site)pushAgent(site);
+   }
    this.sectorRecords.get(secKey).creation={traits:rng.cursor,sex:crabSex.cursor,exchange:exchangeRng.cursor,seaLevel,editedBed:!!land._sandTerrainRef};
    // Sampling a return must not consume recruitment or trait randomness.
    const epoch=Math.floor(Math.max(this.time,this.bioHours/.08)/30);
@@ -2159,11 +2196,12 @@ export class CoastalFaunaSim {
     const a = this.agents[i];
     if (a.alive === false) continue;
     const feedingIndex=Math.floor(alongFromWorld(a.x,a.z)/FAUNA_SECTOR_M);
-    if(a.bedAnimal)moveBedResident(a,this,feedingIndex,activeLand);
+    if(a.bedAnimal||a.vault)moveBedResident(a,this,feedingIndex,activeLand);
     const sk = a.sectorKey || `${a.band || 'gulf'}:${a.sectorIdx || 0}`;
     if (!a.sectorKey) a.sectorKey = sk;
     // Establish prey locations before any animal gets its turn to hunt.
     a.foodSector=feedingIndex===a.sectorIdx?sk:(a.band||'gulf')+':'+feedingIndex;
+    if(a.vault)continue;
     if(a.decomposer){
      lightResponse(a,localActivity(a,night,this),dt);
      if(a.matKey)films.set(a.matKey,a.nightGrowth);
@@ -2506,6 +2544,12 @@ export class CoastalFaunaSim {
     if(a.speciesId==='baitfish'){
      a.swimFromX=a.x; a.swimFromY=a.y; a.swimFromZ=a.z;
     }
+    if(a.vault){
+     const {x,y,z}=a;
+     stepLantern(a,dt,ctx,this);
+     if(!a.sessile&&!a.carried&&(a.confined||obstacles))checkReturnStep(a,x,y,z,activeLand,seaLevel,t);
+     continue;
+    }
     if(a.decomposer){
      const {x,y,z}=a;
      stepNight(a,dt,ctx);
@@ -2606,6 +2650,7 @@ export class CoastalFaunaSim {
    }
    if (hadDead) this.agents = this.agents.filter(a => {
     if(a.alive!==false)return true;
+    if(a.vault&&!a.vault.empty){vacate(a);return true;}
     if(this.sketchWildlife&&a.speciesId==='hobbleshell')leaveShell(a,ecology);
     if(a.guild==='marshPeriwinkles')returnSnailShell(a,this.sectorRecords.get(a.sectorKey)?.vacantShells);
     if(a.shellFit)releaseShell(a,this.sectorRecords.get(a.sectorKey)?.vacantShells,ecology);
@@ -2921,7 +2966,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if (culled || vis <= 0.03 || fade <= 0.03) continue;
   const sc = rawA.sizeScale ?? 1;
   const lag=poseLag(rawA,sim.poseLag);
-  const a=rawA.axial&&rawA.spine?sampleSpine(rawA,lag):rawA.stride?.reptile||rawA.stride?.night?sampleStride(rawA,lag):rawA;
+  const a=rawA.axial&&rawA.spine?sampleSpine(rawA,lag):articulatedStride(rawA)?sampleStride(rawA,lag):rawA;
   const dimensions = (sc !== 1 && rawA.speciesId !== 'sand-gnat')
    ? {
       len: rawA.len * sc,
@@ -2938,7 +2983,11 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   const size=Math.max(.01,dimensions.len||0,dimensions.width||0,dimensions.wingSpan||0,dimensions.height||0);
   const sourceDistance=focalPixels?dist*150/(focalPixels*size):dist/detailDistance;
   if(rawA.fishSpine)resolveFishSpine(rawA.fishSpine);
-  if(a.hermit?.home){
+  if(a.vault){
+   const pixels=cameraPos?dimensions.len*(focalPixels||600)/Math.max(.02,dist):500;
+   drawVault(a,out,pushEllipsoid,pushSegment,vis*fade,a.y<(sim.swaleLevel??0)?1:0,
+    pixels>340?3:pixels>116?2:pixels>45?1:0);
+  }else if(a.hermit?.home){
    const pixels=cameraPos?dimensions.len*(focalPixels||600)/Math.max(.02,dist):200;
    if(pixels<.46)continue;
    drawHermit(a,out,pixels,vis*fade,a.y<(sim.swaleLevel??0)?1:0,pushEllipsoid,pushSegment);
@@ -2949,7 +2998,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   }else drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact,dimensions,calls);
   if(a.refuge?.door&&!a.carried)orientTenant(out,first,a,props);
   let position=a;
-  if(lag&&!rawA.axial&&!rawA.stride?.reptile&&!rawA.stride?.night){
+  if(lag&&!rawA.axial&&!articulatedStride(rawA)){
    const x=(rawA.prevSimX-a.x)*lag,y=(rawA.prevSimY-a.y)*lag,z=(rawA.prevSimZ-a.z)*lag;
    for(let j=first;j<out.length;j++){out[j].cx+=x;out[j].cy+=y;out[j].cz+=z;}
    // Contact needs only the interpolated center. Keep behavior and size
@@ -2957,7 +3006,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    position={x:a.x+x,y:a.y+y,z:a.z+z};
   }
   record?.(rawA,first,out.length);
-  if(a.decomposer&&a.sessile&&groundContact?.land){
+  if((a.vault||a.decomposer&&a.sessile)&&groundContact?.land){
    // Rooted patches already follow the ground at each stem.
    for(let i=first;i<out.length;i++)out[i].bedAligned=true;
   }else if(!a.bedAnimal&&a.refuge?.gap==null&&!a.coverGoal&&groundContact?.land){
@@ -3533,7 +3582,11 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  if(e.nx !== undefined){
   core[i4]=e.nx;core[i4+1]=e.ny;core[i4+2]=e.nz;core[i4+3]=e.skin?-3:e.bend?-2:-1;
   if(e.bend)axis.set(e.bend,i4);
-  if(e.etch){core[i4+3]=-3.25;buffers.mate.set(e.etch,i4);}
+  if(e.etch){
+   core[i4+3]=-3.25;
+   buffers.mate.set(e.etch,i4);
+   buffers.mate[i4+3]=e.grainScale??0;
+  }
  }
  if (trunk) {
   core[i4]=trunk.x;core[i4+1]=trunk.y;core[i4+2]=trunk.z;
@@ -3685,8 +3738,16 @@ export class CoastalFaunaView {
     }
     mat3 M = mat3(instAxis, instSide, third);
     mat3 basis = mat3(viewMatrix) * M;
-    vec3 px = vec3(1.0, 0.0, v.x / z) * basis * (0.5 * projectionMatrix[0][0] * viewport.x / z);
-    vec3 py = vec3(0.0, 1.0, v.y / z) * basis * (0.5 * projectionMatrix[1][1] * viewport.y / z);
+    vec2 slope = v.xy / z;
+    #ifdef ISLAND_GRID
+     // At grazing angles a near-camera patch can be entirely offscreen
+     // while its projected covariance diverges. Linearize at the nearest
+     // visible ray, leaving the projected center and depth unchanged.
+     vec2 limit = 1. / vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
+     slope = clamp(slope,-limit,limit);
+    #endif
+    vec3 px = vec3(1.0, 0.0, slope.x) * basis * (0.5 * projectionMatrix[0][0] * viewport.x / z);
+    vec3 py = vec3(0.0, 1.0, slope.y) * basis * (0.5 * projectionMatrix[1][1] * viewport.y / z);
     float xx = dot(px, px) + 0.28, yy = dot(py, py) + 0.28, xy = dot(px, py);
     float a = sqrt(xx), b = xy / a;
     float minor = sqrt(max(0.005, yy - b * b));
@@ -3718,7 +3779,7 @@ export class CoastalFaunaView {
     vBrush=vec4(sNorm*cutoff*radii,instTint.a);
     vBrushFront=vec2(localFront.x*.75+localFront.z*.28,localFront.y+localFront.z*.85);
     vCore=instCore;vFrame=instFrame;vMate=instMate;
-    if(instCore.w == -3.25)vMate=mantleVolume(instMate.xy,sNorm*cutoff,front,vFrame.xy);
+    if(instCore.w == -3.25)vMate=mantleVolume(instMate.xy,sNorm*cutoff,front,instMate.zw,radii,vFrame.xy);
     if(instCore.w == -1.) vFlatN=instAxis/max(lA,.00001)*sNorm.x*cutoff;
     if(instCore.w < -1.5){
      vec2 uv=sNorm.xy*cutoff;
@@ -4428,8 +4489,8 @@ export class CoastalFaunaView {
     }
    }
    animal.carried=false;animal.forageX=animal.x;animal.forageZ=animal.z;
-   if(animal.bedAnimal&&this.sim.land){
-    animal.falling=true;
+   if((animal.bedAnimal||animal.vault)&&this.sim.land?.shoreDistance){
+    if(animal.bedAnimal)animal.falling=true;
     moveBedResident(animal,this.sim,Math.floor(alongFromWorld(animal.x,animal.z)/FAUNA_SECTOR_M),this.sim.land);
    }
    if(animal.kind&&this.sim.land)animal.bed=this.sim.land.height(animal.x,animal.z);
@@ -4468,7 +4529,7 @@ export class CoastalFaunaView {
     normal: closest.clone().sub(p).normalize(),
     distance,
     materialId: this.sim.materialByGuild[a.guild] ?? 'crab-chitin',
-    propLabel: `${a.commonName} (${a.scientific}) · ${a.stateLabel}${a.attention&&a.gazeWeight>.35?' · attending to '+a.attention.kind:''}${(a.fear || 0) > 0.25 ? ` · fear ${Math.round(a.fear * 100)}%` : ''}`,
+    propLabel: a.vault?'Giant hobbleshell':`${a.commonName} (${a.scientific}) · ${a.stateLabel}${a.attention&&a.gazeWeight>.35?' · attending to '+a.attention.kind:''}${(a.fear || 0) > 0.25 ? ` · fear ${Math.round(a.fear * 100)}%` : ''}`,
    };
   }
   return nearest;

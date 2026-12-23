@@ -1,5 +1,5 @@
 import {Vector3} from 'three';
-import {available,forEachAnimal} from '../wildlife-presence.js';
+import {available,occupied,forEachAnimal} from '../wildlife-presence.js';
 import {dimensions,animalMass,bodyLength} from '../wildlife-anatomy.js';
 import {sampleStride} from '../ground-stride.js';
 import {sampleSpine} from '../serpentine.js';
@@ -49,12 +49,13 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample){
   // Reject distant slots before resolving local stock or touching scenery.
   const extent=Math.max(1.5*(a.hermit?.home?.len??0),
    Math.max(bodyLength(a)*1.2,a.width??0,a.kind?0:a.height??0,a.wingSpan??0)*(a.sizeScale??1));
-  if(!(dx*dx+dy*dy+dz*dz<=(radius+extent)**2)||!available(a,sim.ecology))return;
+  if(!(dx*dx+dy*dy+dz*dz<=(radius+extent)**2)||
+     !(a.loose?!a.carried&&occupied(a,sim.ecology):available(a,sim.ecology)))return;
   const size=dimensions(a);
   if(!(size.l>0&&size.w>0&&size.h>0))return;
   // A central body can fit in a much smaller bound than the broad
   // locomotor span. Skip tile generation on empty reaches near that span.
-  if(!a.kind&&!a.wingSpan&&a.baseId==null&&!a.walk&&!a.spine&&!a.stride&&!a.crabRig&&!a.bipedRig&&a!==sample&&
+  if(!a.kind&&!a.vault&&!a.wingSpan&&a.baseId==null&&!a.walk&&!a.spine&&!a.stride&&!a.crabRig&&!a.bipedRig&&a!==sample&&
      dx*dx+dy*dy+dz*dz>(radius+.5*Math.max(size.l,size.w,size.h))**2)return;
   geo??=space(sim,physics,land,p,ray?limit:radius);
   // Sweep the entire approach, including intervening supports in a

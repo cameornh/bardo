@@ -11,7 +11,8 @@ import {stepInsects} from '../src/asset-studio/coastal-insects.js';
 import {StimulusField} from '../src/asset-studio/coastal-ai.js';
 import {alertNeighbors,watchHandler,rememberHand,alertSculpts,releasedSculpt,watchSculpts} from '../src/asset-studio/island-shore/handling-memory.js';
 import {Wetland} from '../src/asset-studio/wetland.js';
-import {REGIONAL_FAUNA,CoastalFaunaSim,CoastalFaunaView,collectFaunaEllipsoids} from '../src/asset-studio/coastal-fauna.js';
+import {vaultRows} from '../src/asset-studio/sketch-fauna/vault.js';
+import {findVault,REGIONAL_FAUNA,CoastalFaunaSim,CoastalFaunaView,collectFaunaEllipsoids} from '../src/asset-studio/coastal-fauna.js';
 import {stepVisitors,stepGulfHunters} from '../src/asset-studio/gulf-visitors.js';
 import {groups} from '../src/asset-studio/island-shore/animal-contact.js';
 import {stepEscape,startEscape,advanceSculpts,watchLanding} from '../src/asset-studio/island-shore/release-response.js';
@@ -61,6 +62,11 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  live.spawnSector(1,land,'gulf');
  const attached=new Set(live.sectorRecords.get('gulf:1').encrusters.filter(a=>a.cement).map(a=>a.speciesId));
  assert.ok(attached.has('ivory-barnacle'));
+ // A rare offshore migrant can be well outside the short survey.
+ const site=findVault(live,land,'lantern-hermit',{x:0,z:0});
+ live.ensureSectorsAround(site.x,site.z,land);
+ const resident=live.agents.find(a=>a.vault?.seed===site.vault.seed);
+ forms.set(resident.speciesId,{a:resident});
  // New guide entries must participate in this pickup/release exercise or
  // the corresponding per-species tests in sketch-fauna or bed-residents.
  // Fixed inventory of older substrate and microscopic systems only.
@@ -81,18 +87,25 @@ test('live hand carries the entire articulated pose and releases each mobile sho
   if(!group)world._initAgentRig(a,world.land);
   world.agents=group?[]:[a];
   world.sectorRecords=new Map([['gulf:0',group?{[group]:[a]}:{}]]);
-  const hand=grab(fauna,p);
+  // The center of a walk-in object is air. Grip a real patch and move
+  // the hand by the same displacement as for the smaller residents.
+  const offset=new Vector3();
+  if(a.vault){
+   offset.fromArray(vaultRows(a.vault,1).find(row=>row.p[1]>.68).p).multiplyScalar(a.len);
+   offset.y-=.5*a.height;
+  }
+  const hand=grab(fauna,p.clone().add(offset)),target=goal.clone().add(offset);
   const passive=['sea-nettle','moon-jelly','portuguese-man-o-war'].includes(id);
   let first,animated=false;
   for(let k=0;k<15;k++){
-   const force=hand.step(goal);
+   const force=hand.step(target);
    assert.ok(passive?force.x===60:force.x<60,id+' resistance');
    if(k!==0&&k!==5&&k!==14)continue;
    const rows=collectFaunaEllipsoids(world,goal,68,[]);
    assert.ok(rows.length,id);
    for(const e of rows){
     const d=Math.hypot(e.cx-a.x,e.cy-a.y,e.cz-a.z);
-    assert.ok(Number.isFinite(d)&&d<2.3,id+' detached primitive '+d);
+    assert.ok(Number.isFinite(d)&&d<(a.vault?.9*a.len:2.3),id+' detached primitive '+d);
    }
    const points=rows.map(e=>[e.cx-a.x,e.cy-a.y,e.cz-a.z]);
    if(!first)first=points;
@@ -109,6 +122,14 @@ test('live hand carries the entire articulated pose and releases each mobile sho
   if(passive){
    assert.ok(!a.releaseAlarm&&!a.handMemory,id);
    assert.equal(!!a.pulseTime,id!=='portuguese-man-o-war',id);
+   continue;
+  }
+  if(a.vault){
+   // A contact-driven gait cannot accelerate in the air.
+   assert.ok(a.alertStage===2&&a.releaseAlarm&&a.stride.feet.every(f=>!f.plant),id);
+   const {x,z}=a;
+   for(let i=1;i<=60;i++)stepEscape(a,1/30,{land:world.land,time:i/30,seaLevel:-1});
+   assert.ok(a.stride.contacts&&Math.hypot(a.x-x,a.z-z)>.02&&a.extension===0,id);
    continue;
   }
   assert.ok(a.vx<0&&a.alertStage===2&&a.releaseAlarm,id);

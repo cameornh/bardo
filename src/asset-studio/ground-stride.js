@@ -1,3 +1,4 @@
+import {lanternFrame} from './lantern-form.js';
 import {nightFrame,stanceHeight} from './night-life/anatomy.js';
 import {solveTwoLinkIK} from './coastal-kinematics.js';
 import {contactSpace,footing,reaction,anchor,follow} from './animal-support.js';
@@ -27,8 +28,10 @@ export const mouseFrame={
  stride:.012,clearance:.005,stepTime:.056,maxTurn:9,sole:.00155
 };
 
+export const articulatedStride=a=>!!(a.stride?.reptile||a.stride?.night||a.stride?.walker);
+
 function start(a,frame){
- const mass=animalMass(a),torsoMass=frame.reptile||frame.night?mass*(1-frame.massFraction):mass;
+ const mass=animalMass(a),torsoMass=frame.reptile||frame.night||frame.walker?mass*(1-frame.massFraction):mass;
  const makeChain=side=>{
   const {root,dir}=frame.socket?.(a)??frame.paired?.(a,side)??{root:at(a,frame.root,frame.lift,0),dir:{x:-cos(a.yaw),z:-sin(a.yaw)}};
   const chain=trailingChain(root,dir,frame.tailSpan,frame.tailRadius,mass*frame.massFraction/(frame.paired?2:1),frame.links,frame.tailProfile);
@@ -43,7 +46,7 @@ function start(a,frame){
  }
  const feet=frame.feet.map(f=>({...at(a,f.f,frame.sole-(frame.base??0),f.z),yaw:a.yaw,plant:true,swing:0,load:0,slip:0}));
  a.vx=a.vz=a.vy=0;
- return a.stride={...(frame.night?{night:true,other:frame.paired?makeChain(1):null}:{}),reptile:frame.reptile,length:frame.length,flex:0,tuck:0,x:a.x,y:a.y,z:a.z,mass:torsoMass,tail,feet,rate:0,pair:1,pitch:0,contacts:0};
+ return a.stride={...(frame.night||frame.walker?{night:frame.night,walker:frame.walker,other:frame.paired?makeChain(1):null}:{}),reptile:frame.reptile,length:frame.length,flex:0,tuck:0,x:a.x,y:a.y,z:a.z,mass:torsoMass,tail,feet,rate:0,pair:1,pitch:0,contacts:0};
 }
 
 const landmarks=['x','y','z','yaw','kx','ky','kz','hx','hy','hz'];
@@ -53,7 +56,7 @@ function remember(a,s){
   const p=(last.other??=[])[i]??={},q=s.other.nodes[i];
   p.x=q.x;p.y=q.y;p.z=q.z;
  }
- for(const key of ['x','y','z','yaw','phase','gazeYaw','gazePitch','gazeWeight','stoop'])last[key]=a[key]??0;
+ for(const key of ['x','y','z','yaw','phase','gazeYaw','gazePitch','gazeWeight','stoop','extension','grip'])last[key]=a[key]??0;
  last.pitch=s.pitch;last.flex=s.flex;last.tuck=s.tuck;
  for(let i=0;i<s.feet.length;i++){
   const f=last.feet[i]??={};
@@ -79,7 +82,7 @@ export function sampleStride(a,lag){
   }
   return r;
  }
- const animal=sample(a,p,['x','y','z','yaw','phase','gazeYaw','gazePitch','gazeWeight','stoop']);
+ const animal=sample(a,p,['x','y','z','yaw','phase','gazeYaw','gazePitch','gazeWeight','stoop','extension','grip']);
  const stride=animal.stride=sample(s,p,['pitch','flex','tuck']);
  stride.feet=s.feet.map((f,i)=>sample(f,p.feet[i],landmarks));
  stride.tail={nodes:s.tail.nodes.map((q,i)=>sample(q,p.nodes[i],['x','y','z']))};
@@ -265,7 +268,7 @@ function contactForces(a,s,frame,space,order,h,dt,alpha){
 }
 
 export function rebaseStride(a,held){
- const frame=a.stride?.night?nightFrame(a):a.stride?.reptile?reptileFrame(a):mouseFrame;
+ const frame=a.vault?lanternFrame(a):a.stride?.night?nightFrame(a):a.stride?.reptile?reptileFrame(a):mouseFrame;
  const s=a.stride;
  if(!s)return;
  carry(a,s);
@@ -277,6 +280,13 @@ export function rebaseStride(a,held){
 export function carryStride(a){rebaseStride(a,true);}
 
 export function driveWalker(a,dt,ctx,order={heading:a.yaw,speed:0}){
+ if(a.vault){
+  a.bed=ctx.land.height(a.x,a.z);
+  stepStride(a,dt,ctx,order,lanternFrame(a));
+  a.bedY=a.bed;
+  a.speed=hypot(a.vx,a.vz);
+  return;
+ }
  if(!a.decomposer)return driveReptile(a,dt,ctx,order);
  if(a.axial){
   if(!a.spine)a.y=a.bed=ctx.land.height(a.x,a.z);

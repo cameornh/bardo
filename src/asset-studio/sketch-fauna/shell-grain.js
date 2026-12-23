@@ -1,7 +1,7 @@
 // Reconstruct the point in the original mantle volume. Both intersections
 // (camera ray and projected footprint) use the same tangent frame.
 export const shellFrameGLSL=/* glsl */`
-vec4 mantleVolume(vec2 code,vec3 point,vec3 ray,out vec2 depth){
+vec4 mantleVolume(vec2 code,vec3 point,vec3 ray,vec2 frame,vec3 radii,out vec2 depth){
  vec3 cell=mod(floor(-code.xxx/vec3(1.,512.,262144.)),vec3(512.,512.,64.));
  cell.z+=64.*mod(floor(code.y/8192.),8.);
  vec3 origin=(cell-256.)/320.;
@@ -12,9 +12,18 @@ vec4 mantleVolume(vec2 code,vec3 point,vec3 ray,out vec2 depth){
  vec3 a=vec3(cos(az),0.,-sin(az));
  vec3 n=vec3(-a.z*sin(el),cos(el),a.x*sin(el));
  mat3 local=mat3(a*.776,cross(n,a)*.776,n*.245)*pitch;
+ // A sheared growth front needs the actual principal axes in
+ // the mantle frame. Otherwise the grain restarts at each patch.
+ if(frame.y>0.){
+  vec3 u=cos(frame.x)*a+sin(frame.x)*cross(n,a);
+  local=mat3(u*radii.x,cross(u,n)*radii.y,-n*radii.z)*frame.y;
+ }
  vec3 p=origin+local*point,d=local*ray;
  depth=vec2(p.z,d.z);
  return vec4(p.xy,d.xy);
+}
+vec4 mantleVolume(vec2 code,vec3 point,vec3 ray,out vec2 depth){
+ return mantleVolume(code,point,ray,vec2(0.),vec3(0.),depth);
 }
 `;
 

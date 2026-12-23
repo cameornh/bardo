@@ -13,6 +13,7 @@ import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 // The two main rosters come from production. The additional lists cover
 // separate dune, visitor and benthic emitters. One row per visual identity.
 import {COASTAL_SPECIES} from '../../src/asset-studio/coastal-flora.js';
+import {lantern,vacant} from '../../src/asset-studio/lantern-hermit.js';
 import {beadHermit} from '../../src/asset-studio/coastal-hermits.js';
 import {REGIONAL_FAUNA} from '../../src/asset-studio/coastal-fauna.js';
 
@@ -63,6 +64,8 @@ for(const s of REGIONAL_FAUNA){
 }
 add('Beach','Animals','Shallows',beadHermit.id,beadHermit.commonName,beadHermit.scientific,
  'The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one.');
+add('Beach','Animals','Open beach',lantern.id,lantern.name,'Imagined species',
+ 'Only adult Lantern hermits come ashore. Look for a giant hobbleshell creeping across the sand. Its mouth faces down, concealing the crab even as it walks. A fox-sized animal can draw out the teal hunter and its copper claws. It backs away from people at close range.');
 add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined species',crownCoral.note+' A cut can divide a branch between forks. The tip carries its polyps with it. The cord on a stranded bundle can separate between twists.');
 for(const s of sketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
 for(const s of decomposers){
@@ -137,6 +140,7 @@ group('Beach','Animals','Seagrass & seabed',[
  ['live-sea-star','Gray sea star','Luidia clathrata','A five-armed predator of small clams on sandy bottoms. Strong surf can carry its remains ashore.']
 ]);
 group('Shore finds','Remains','Open beach',[
+ [vacant.id,vacant.name,'','A broad, hollow shell with a fluted shoulder and a rolled lip tucked under the base. Most arrive from offshore with a Lantern hermit inside. A vacant shell looks the same at rest. Lift it clear of the sand and walk in from below.',['hobbleshell',lantern.id]],
  ['sea-star','Dried sea star','Luidia clathrata','Waves carry the remains of gray sea stars onto the strand. Exposed arms dry between tides.',['live-sea-star']],
  ['sand-dollar','Bleached sand dollar','Mellita tenuis','Surf carries the fragile skeleton, or test, ashore. Five pairs of pore rows form a flower on top. Turn it over to see the feeding grooves that lead to the mouth.',['live-sand-dollar']],
  ['shell-calc','Mollusk shell','','The surf sorts coquina valves and spiral periwinkle shells along older waterlines. Turn a coquina valve over to see the violet lining inside.',['coquina-clam','marsh-periwinkle']],
