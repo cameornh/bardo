@@ -153,17 +153,37 @@ const gather=common+field+`
  }
  void main(){
   vec2 uv=uvScreen;
+  #ifdef DIFFUSE_FOOTPRINT
+   // Reconstruct both endpoints at the centres of their depth texels.
+   uv=(floor(uv/pixel)+.5)*pixel;
+  #endif
   vec3 p=pointAt(uv);
   if(-p.z>40.||p.z>=0.){gl_FragColor=vec4(0.);return;}
   vec3 n=normalAt(uv,p),sum=vec3(0.);
   vec3 world=cameraPosition+worldRotation*p,wn=worldRotation*n;
-  vec2 arm=vec2(1.,0.);
-  // A fixed spiral avoids temporal speckle. Short segments need only a
-  // midpoint. Check both quarters as well on longer projected paths.
+  #ifdef DIFFUSE_FOOTPRINT
+   // Neighbouring receivers integrate different parts of each annulus.
+   // Fixed in time, so a paused scene never accumulates or shimmers.
+   vec2 cell=floor(gl_FragCoord.xy);
+   float angle=6.2831853*fract(52.982*fract(dot(cell,vec2(.06711056,.00583715))));
+   vec2 arm=vec2(cos(angle),sin(angle));
+   float jitter=fract(dot(cell,vec2(.24512233,.43015971)));
+   float weight=0.;
+  #else
+   vec2 arm=vec2(1.,0.);
+  #endif
   float reach=min(.39,1.45*projectionMatrix[1][1]/(-p.z));
   for(int i=0;i<16;i++){
-   float s=(float(i)+.65)/16.;
-   vec2 v=uv+arm*vec2(pixel.x/pixel.y,1.)*reach*s*s;
+   #ifdef DIFFUSE_FOOTPRINT
+    float lo=float(i)/16.,hi=lo+.0625;
+    float ring=hi*hi*hi*hi-lo*lo*lo*lo;
+    float radius=sqrt(lo*lo*lo*lo+jitter*ring);
+    vec2 v=uv+arm*vec2(pixel.x/pixel.y,1.)*reach*radius;
+    v=(floor(v/pixel)+.5)*pixel;
+   #else
+    float s=(float(i)+.65)/16.;
+    vec2 v=uv+arm*vec2(pixel.x/pixel.y,1.)*reach*s*s;
+   #endif
    arm=mat2(-.737369,.675490,-.675490,-.737369)*arm;
    if(any(lessThan(v,pixel))||any(greaterThan(v,1.-pixel)))continue;
    vec3 b=pointAt(v),d=b-p;
@@ -173,20 +193,71 @@ const gather=common+field+`
    float cosine=dot(n,l);
    if(cosine<.04)continue;
    bool blocked=false;
-   int checks=d2<.0625?1:3;
+   #ifdef DIFFUSE_FOOTPRINT
+    // Bias by a depth footprint and the separation of the surfaces.
+    // A centimetre-sized foreground object can occlude a short path.
+    float bias=2.*pixel.y*max(-p.z,-b.z)/projectionMatrix[1][1]+.04*sqrt(d2);
+    int checks=radius*reach<.055?1:3;
+   #else
+    float bias=.035+.08*sqrt(d2);
+    int checks=d2<.0625?1:3;
+   #endif
    for(int j=1;j<=checks;j++){
     float t=checks==1?.5:float(j)*.25,z=mix(p.z,b.z,t);
-    if(pointAt(mix(uv,v,t*b.z/z)).z>z+.035+.08*sqrt(d2)){blocked=true;break;}
+    if(pointAt(mix(uv,v,t*b.z/z)).z>z+bias){blocked=true;break;}
    }
    if(blocked)continue;
-   float emit=max(0.,dot(normalAt(v,b),-l));
+   vec3 donor=normalAt(v,b);
+   float emit=max(0.,dot(donor,-l));
    if(emit<.01)continue;
-   sum+=visibility(world,cameraPosition+worldRotation*b)*min(vec3(3.),texture2D(directMap,v).rgb)*cosine*emit/(1.+d2);
+   vec3 flux=visibility(world,cameraPosition+worldRotation*b)*min(vec3(3.),texture2D(directMap,v).rgb);
+   #ifdef DIFFUSE_FOOTPRINT
+    // Project the annulus onto the emitter's tangent plane. The
+    // annulus supplies the integration weight, but the emitting disk
+    // is only one resolved texel. Conflating the two loses energy as
+    // the sample budget decreases. The hemisphere bounds total flux.
+    float scale=-2.*b.z/projectionMatrix[1][1];
+    float area=scale*scale/max(.15,dot(donor,b)/b.z);
+    float disk=area*pixel.y*pixel.y/3.14159265;
+    float form=cosine*emit*ring*reach*reach*area/(d2+disk);
+    sum+=flux*form;
+    weight+=form;
+   #else
+    sum+=flux*cosine*emit/(1.+d2);
+   #endif
   }
-  vec3 lit=sum*(2.3/16.);
+  #ifdef DIFFUSE_FOOTPRINT
+   vec3 lit=sum/max(1.,weight);
+  #else
+   vec3 lit=sum*(2.3/16.);
+  #endif
   if(bounceCount>0)lit+=localDiffuse(world,wn);
   if(water)lit+=fromWater(world,wn);
   gl_FragColor=vec4(lit*(1.-smoothstep(26.,40.,-p.z)),1./(1.-p.z));
+ }`;
+// Pool the interleaved directions on the small light buffer, before
+// compositing. Reject disjoint surfaces using the projected pixel size.
+// The centre's depth stays intact for the full-resolution resolve.
+const integrate=`
+ varying vec2 uvScreen;
+ uniform sampler2D irradiance;
+ uniform mat4 projectionMatrix;
+ void main(){
+  vec4 centre=texture2D(irradiance,uvScreen);
+  if(centre.a<=0.){gl_FragColor=centre;return;}
+  vec2 texel=1./vec2(textureSize(irradiance,0));
+  float footprint=2.*texel.y*(1.-centre.a)/projectionMatrix[1][1];
+  vec3 sum=vec3(0.);
+  float weight=0.;
+  for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){
+   vec2 d=vec2(i,j);
+   vec4 b=texture2D(irradiance,uvScreen+texel*d);
+   float dz=abs(b.a-centre.a)/max(.0005,b.a);
+   float w=max(0.,1.-.115*dot(d,d))*(1.-smoothstep(2.*footprint,7.*footprint+.001,dz));
+   sum+=b.rgb*w;
+   weight+=w;
+  }
+  gl_FragColor=vec4(sum/weight,centre.a);
  }`;
 const resolve=common+waterFadeGLSL+`
  uniform vec4 columnState;
@@ -232,7 +303,14 @@ export class SurfaceBounce{
    mesh.frustumCulled=false;return mesh;
   };
   this.normalPass=pass(normals);
-  this.gather=pass(gather);
+  // Historical studio sessions keep their original sample pattern.
+  const diffuse=view.spectralOptics!==false;
+  this.gather=pass(gather,diffuse?{defines:{DIFFUSE_FOOTPRINT:1}}:{});
+  if(diffuse){
+   this.rawLight=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false});
+   u.irradiance={value:this.rawLight.texture};
+   this.integrate=pass(integrate);
+  }
   this.resolve=pass(resolve,{depthWrite:true,depthTest:true,depthFunc:T.AlwaysDepth});
   const g=new T.BufferGeometry();
   g.setDrawRange(0,4*grid*grid);
@@ -249,6 +327,7 @@ export class SurfaceBounce{
   // workshop sampling density for thin carved details in small scenes.
   const scale=island?Math.min(1/3,300/x,200/y):Math.min(1/3,420/x,300/y);
   this.light.setSize(Math.ceil(x*scale),Math.ceil(y*scale));
+  this.rawLight?.setSize(this.light.width,this.light.height);
   r.setRenderTarget(this.frame);
  }
  finish(view){
@@ -281,13 +360,15 @@ export class SurfaceBounce{
     r.getContext().clearBufferfv(r.getContext().COLOR,0,zero);
     r.render(this.rays,camera);
    }
-   r.setRenderTarget(this.light);r.render(this.gather,camera);
+   r.setRenderTarget(this.rawLight??this.light);r.render(this.gather,camera);
+   if(this.integrate){r.setRenderTarget(this.light);r.render(this.integrate,camera);}
    r.setRenderTarget(this.output);r.render(this.resolve,camera);
   }finally{r.setRenderTarget(this.output);r.autoClear=clear;}
  }
  dispose(){
   for(const target of [this.frame,this.light,this.atlas,this.waves])target.dispose();
   for(const obj of [this.normalPass,this.gather,this.resolve,this.rays])obj.material.dispose();
+  this.rawLight?.dispose();this.integrate?.material.dispose();
   this.gather.geometry.dispose();this.rays.geometry.dispose();
  }
 }

@@ -1,3 +1,4 @@
+import {capProfile} from './porcelain.js';
 import {spinePose,links} from '../serpentine.js';
 import {axisPoint} from '../reptile-anatomy.js';
 import {nightById} from './residents.js';
@@ -34,9 +35,12 @@ export function nightShape(a,oval,link,detail=true){
   const W=a.width;
   for(let i=0;i<rig.feet.length;i+=2){
    const l=rig.feet[i],r=rig.feet[i+1],p=between(l,r,.5);
-   const t=i/rig.feet.length;
-   p.y+=H*(.076-.026*t*t);
-   oval(p,a.len*.158,H*(.115+.068*sin(PI*t)-.052*t*t),W*(.403+.083*sin(PI*t)-.16*t*t),soot,a.yaw,rig.pitch);
+   // Keep the sole on the pressure samples. The pedal muscle is
+   // tallest beneath the collar and tapers towards both ends.
+   const t=i/(rig.feet.length-2);
+   const rise=H*(.145+.26*sin(PI*t)**.85+.095*(1-t));
+   p.y+=.5*rise-frame.sole;
+   oval(p,a.len*.129,.5*rise,W*(.38+.064*sin(PI*t)-.14*t*t),soot,a.yaw,rig.pitch);
   }
   let last=axisPoint(a,frame.root,frame.lift);
   for(const q of rig.tail.nodes){
@@ -44,19 +48,29 @@ export function nightShape(a,oval,link,detail=true){
    oval(q,1.37*q.r,q.r,1.42*q.r,soot,Math.atan2(last.z-q.z,last.x-q.x));
    last=q;
   }
+  // The foot wraps the base of the same arc that positions the
+  // feeding mouth. Its upper collar goes with the hood as it bends.
+  const collar=.188;
+  const neck=section(.5*collar);
+  oval(neck,.165*H,.146*H,.144*H,soot,yaw,neck.tilt);
   // Pleats wrap around the bent hood and turn with the growing arc.
   const bands=detail?11:7;
   for(let i=0;i<bands;i++){
-   const t=i/bands,p=section(t);
+   const t=i/bands,p=section(collar+(1-collar)*t);
    const r=H*(.168-.024*t+.021*sin(t*PI));
-   oval(p,H*.97/bands,r,.968*r,mix(c,silver,.057+.09*t),yaw,p.tilt);
+   oval(p,H*.81/bands,r,.968*r,mix(c,silver,.057+.09*t),yaw,p.tilt);
    if(detail)oval(p,.034*H,r*1.045,r*1.04,c,yaw,p.tilt);
   }
   const top=face(0,0);
   oval(top,.161*H,.17*H,.192*H,c,yaw,pitch);
-  for(const side of [-1,1]){
-   const eye=face(.131,.004,.1*side);
-   ball(eye,H*.048,black);
+  // Two eyes share one cheek. Both pupils sit on the same outward
+  // pole in hood coordinates, even when the head folds under to feed.
+  for(const f of [-.052,.083]){
+   // The rear socket sits over the last pleat. The cheek narrows
+   // towards the mouth.
+   const cheek=.19-.18*f;
+   ball(face(f,-.009,cheek),H*.048,black);
+   ball(face(f+.008,-.009,cheek+.043),H*.016,[.98,.98,.98]);
   }
   return;
  }
@@ -175,83 +189,46 @@ export function nightShape(a,oval,link,detail=true){
 }
 const blueGrey=[.039,.045,.07];
 
-function colony(a,oval,link,detail,bed){
+function porcelain(a,p,oval,link,H,W){
+ const profile=capProfile(a.rank),{fan,lean}=profile;
+ const w=W*(.164+.145*fan),h=H*(.303-.079*fan),depth=W*(.13+.048*fan);
+ // Scale the lean with the aspect ratio of the emerging bud.
+ const angle=Math.atan(Math.tan(lean)*Math.sqrt(a.nightGrowth));
+ const stalk=p(0,.096,0),top=p(0,.564-.04*fan,-.107*sin(angle));
+ const cap=oval(top,w,h,depth,a.color,a.yaw+PI/2,angle);
+ if(cap)cap.porcelain=profile;
+ link(p(0,-.034,0),stalk,.067*W,chalk);
+ link(stalk,top,.047*W,chalk);
+ oval(stalk,W*.099,H*.136,W*.099,chalk,a.yaw);
+}
+
+function colony(a,oval,link,detail,far){
  const s=nightById.get(a.speciesId),t=a.nightGrowth;
  const H=a.height*t,W=a.len*Math.sqrt(t),c=a.color;
  const yaw=a.yaw;
- let rootY=a.bedY;
+
  const p=(x,y,z)=>{
-  const pt={x:a.x+W*(x*cos(yaw)-z*sin(yaw)),y:rootY+H*y,z:a.z+W*(x*sin(yaw)+z*cos(yaw))};
+  const pt={x:a.x+W*(x*cos(yaw)-z*sin(yaw)),y:a.bedY+H*y,z:a.z+W*(x*sin(yaw)+z*cos(yaw))};
   if(a.substrate)pt.y+=a.substrate(x*W,z*W);
   return pt;
  };
- // Each stem grows up from its own attachment point. Translating
- // a stand as one rigid object would suspend downhill roots.
- function root(z){
-  if(!bed)return;
-  const q=p(0,0,z);
-  rootY=bed.height(q.x,q.z);
- }
  const bud=(q,r)=>oval(q,r*.84,r*1.2,r*.84,chalk,yaw);
  if(s.form==='cap'){
-  // Width, depth and tilt vary per fruit. Coordinates on the dome
-  // carry the spore pits with it, even on long leaning specimens.
-  for(const sign of [-1,0,1]){
-   const phase=(a.rank+(sign<0?-.445:sign*.264)+1)%1;
-   const broad=.5+.5*cos(2*PI*phase);
-   const size=sign?.624+.115*sin(phase*5+.4):1;
-   const w=W*size*(.139+.134*broad),h=H*size*(.294-.105*broad);
-   const depth=W*size*(.135+.043*broad);
-   const lean=(1-.83*broad)*.692*cos(phase*8+sign);
-   const rootZ=sign*.53;
-   root(rootZ);
-   const stalk=p(sign*.063,.111*size,rootZ);
-   const top=p(sign*.109,(.561-.037*broad)*size,rootZ-.097*size*sin(lean));
-   link(p(0,-.034,rootZ),stalk,.067*W*size,chalk);
-   link(stalk,top,.051*W*size,chalk);
-   oval(stalk,W*.115*size,H*.154*size,W*.115*size,chalk,yaw);
-   function onCap(u,v,d){
-    const dz=w*u*cos(lean)-h*v*sin(lean);
-    return {x:top.x+depth*d*cos(yaw)-dz*sin(yaw),y:top.y+w*u*sin(lean)+h*v*cos(lean),
-     z:top.z+depth*d*sin(yaw)+dz*cos(yaw)};
-   }
-   // The margin expands faster than the centre as a cap fans out.
-   // Its two hanging lobes flank the stalk, each carrying one pit.
-   const skirt=.11+.307*broad,span=.49+.112*broad;
-   oval(top,w*(1-.084*broad),h,depth,c,yaw+PI/2,lean);
-   for(const side of [-1,1]){
-    const v=-skirt*(1+side*.24*lean);
-    oval(onCap(side*span,v,0),w*.444,h*.624,depth*.826,c,yaw+PI/2,lean-side*.41*broad);
-    if(detail){
-     const q=onCap(side*span,v,.851);
-     const r=min(w,h)*.195;
-     oval(q,r,r,.151*depth,black,yaw+PI/2,lean);
-    }
-   }
-   if(detail)oval(onCap(0,.054,1),min(w,h)*.112,.434*h,depth*.144,black,yaw+PI/2,lean);
-  }
+  porcelain(a,p,oval,link,H,W);
  }else if(s.form==='horn'){
-  for(const side of [-1,0,1]){
-   const h=side<0?.91:side?.36+.23*a.rank:.63+.077*a.rank;
-   // A slender base turns almost horizontally, then rolls back at
-   // the swollen tip. Vary the plane and return bend within the crop.
-   const bend=.57+.19*sin(a.rank*8+side);
-   const base=side*.31-.28;
-   root(base);
-   let b=p(0,-.036,base);
-   const sections=detail?24:9;
-   for(let i=1;i<=sections;i++){
-    const u=(i/sections)**1.35;
-    const q=p(.19*sin(PI*u)+.082*side*u,h*u,base+side*.075*u+
-      h*(bend*(1-(1-u)**3)-.21*u*u));
-    const r=W*h*(.031+.11*sin(PI*u*.692));
-    // Align the long covariance axis with the local growth tangent.
-    // Overlap beyond the chord to keep the thick flank continuous.
-    const dx=q.x-b.x,dy=q.y-b.y,dz=q.z-b.z;
-    const span=Math.hypot(dx,dy,dz)*.59+r*(1.5-.66*u**6);
-    oval(between(b,q,.5),span,r,r,c,Math.atan2(dz,dx),Math.atan2(dy,Math.hypot(dx,dz)));
-    b=q;
-   }
+  // One anchored growth axis per individual. The hook sweeps out
+  // from the root and folds back into a fleshy, rounded tip.
+  const bend=.57+.19*sin(a.rank*8);
+  let b=p(0,-.036,0);
+  const sections=detail?24:far?5:9;
+  for(let i=1;i<=sections;i++){
+   const u=(i/sections)**1.35;
+   const q=p(.19*sin(PI*u),.9*u,.9*(bend*(1-(1-u)**3)-.21*u*u));
+   const r=W*.9*(.031+.11*sin(PI*u*.692));
+   const dx=q.x-b.x,dy=q.y-b.y,dz=q.z-b.z;
+   const span=Math.hypot(dx,dy,dz)*.59+r*(1.5-.66*u**6);
+   oval(between(b,q,.5),span,r,r,c,Math.atan2(dz,dx),Math.atan2(dy,Math.hypot(dx,dz)));
+   b=q;
   }
  }else if(s.form==='fan'){
   let b=p(0,-.037,0);
@@ -310,14 +287,16 @@ export function drawNight(a,out,ell,segment,density,distance,bed){
   const f=cos(roll)*x;
   ell(out,p.x,p.y,p.z,f*cos(yaw),x*sin(roll),f*sin(yaw),-sin(yaw)*z,0,cos(yaw)*z,
    y/z,...c,density*alpha,soft,0,c===tapetum?.19:.54,c===silver?.38:0);
-  if(c===tapetum&&out.length>start)out.at(-1).retroreflection=.52;
+  if(out.length===start)return;
+  if(c===tapetum)out.at(-1).retroreflection=.52;
+  return out.at(-1);
  }
  function link(p,q,r,c){
   segment(out,p.x,p.y,p.z,q.x,q.y,q.z,r,...c,density,.093,0);
  }
  // At less than nine projected pixels, retain orientation and extent.
  // Even at this scale a stain must stay optically soft.
- if(distance>17&&!s.hip){
+ if(distance>17&&!s.hip&&s.form!=='horn'&&s.form!=='cap'){
   if(a.axial&&a.spine){
    let prev;
    for(let i=0;i<=links;i+=4){
@@ -342,7 +321,7 @@ export function drawNight(a,out,ell,segment,density,distance,bed){
    const u=gx*cos(a.yaw)+gz*sin(a.yaw),v=gz*cos(a.yaw)-gx*sin(a.yaw);
    a={...a,substrate:(x,z)=>u*x+v*z};
   }
-  colony(a,oval,link,detail,bed);
+  colony(a,oval,link,detail,distance>17);
  }else if(a.stride||a.spine)nightShape(a,oval,link,detail);
  for(let i=first;i<out.length;i++)out[i].micro=true;
 }

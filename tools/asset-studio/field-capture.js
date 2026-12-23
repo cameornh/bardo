@@ -1,5 +1,6 @@
 import {racerunnerHatchling} from '../../src/asset-studio/coastal-dune-broods.js';
 import {development,setCrabStage} from '../../src/asset-studio/crab-development.js';
+import {capProfile} from '../../src/asset-studio/night-life/porcelain.js';
 import {nightById} from '../../src/asset-studio/night-life/residents.js';
 import {stepStride,driveReptile,driveWalker} from '../../src/asset-studio/ground-stride.js';
 import {notice,advanceGaze} from '../../src/asset-studio/animal-attention.js';
@@ -310,21 +311,39 @@ export async function openField(){
      const player={x:x+5.7,y:bed+1.62,z:z+.8};
      for(let i=1;i<=33;i++)stepLantern(a,1/30,{land,stimuli:{player},seaLevel:sea.seaLevel,time:i/30},wildlife);
     }
-    if(nocturnal?.form==='horn'){
-     // Show naturally sized crops at one magnification. Include a
-     // film-grown shoot and the actual mat it was seeded through.
-     const crops=bottom.agents.filter(p=>p.speciesId===id);
-     const nearest=(target,onFilm)=>crops.filter(p=>!!p.onFilm===onFilm)
-      .sort((p,q)=>Math.abs(p.height-target)-Math.abs(q.height-target))[0];
-     const shoot=nearest(.09,true);
-     const film=shoot&&bottom.agents.find(p=>p.matKey===shoot.onFilm);
+    if(nocturnal?.form==='cap'||nocturnal?.form==='horn'){
+     // Compare independent residents at their generated sizes and
+     // shapes. Only the camera, positions and growth stage are staged.
+     const specimens=bottom.agents.filter(p=>p.speciesId===id);
      const stand=(p,dx,dz,yaw)=>{
       const u=x+dx,v=z+dz,h=land.height(u,v);
       return {...p,x:u,z:v,y:h+p.height*.5,bedY:h,yaw,nightGrowth:1,visibility:1,emerged:true};
      };
-     wildlife.agents=[stand(nearest(.92,false),0,-.23,0),stand(nearest(.36,false),-.13,.203,-.32)];
-     if(film)wildlife.agents.push(stand(film,-.23,.455,0),
-      stand(shoot,-.23+shoot.x-film.x,.455+shoot.z-film.z,.16));
+     if(nocturnal.form==='cap'){
+      const caps=specimens.map(p=>({p,...capProfile(p.rank)}));
+      // Sample the range of growth habits without reusing a root or
+      // changing any phenotype to arrange the comparison.
+      const pick=score=>{
+       caps.sort((a,b)=>score(a)-score(b));
+       return caps.pop().p;
+      };
+      wildlife.agents=[
+       stand(pick(c=>c.lean),-.212,-.126,.13),
+       stand(pick(c=>c.fan),-.212,-.009,.035),
+       stand(pick(c=>-c.lean),-.212,.104,-.09),
+       stand(pick(c=>c.shape[1]-c.shape[2]+.15*c.fan),.20,-.11,.11),
+       stand(pick(c=>-c.fan-Math.abs(c.lean)),.20,.003,-.04),
+       stand(pick(c=>c.pores[1]-c.pores[3]+c.shape[2]+.12*c.fan),.20,.117,-.12)
+      ];
+     }else{
+      const nearest=(target,onFilm)=>specimens.filter(p=>!!p.onFilm===onFilm)
+       .sort((p,q)=>Math.abs(p.height-target)-Math.abs(q.height-target))[0];
+      const shoot=nearest(.128,true);
+      const film=shoot&&bottom.agents.find(p=>p.matKey===shoot.onFilm);
+      wildlife.agents=[stand(nearest(.66,false),0,-.192,0)];
+      if(film)wildlife.agents.push(stand(film,-.07,.147,0),
+       stand(shoot,-.07+shoot.x-film.x,.147+shoot.z-film.z,.16));
+     }
     }
     if(nocturnal&&!a.sessile){
      notice(a,'strand','food',x+a.len,y-.08*a.height,z+.27*a.len,.61,0,1);
@@ -483,8 +502,8 @@ export async function openField(){
   if(nocturnal){
    if(nocturnal.hip)dir.set(.49,.162,1);
    else if(nocturnal.form==='horn')dir.set(-1,.267,.11);
-   else if(nocturnal.pedal)dir.set(1,.259,.956);
-   else if(nocturnal.form==='cap')dir.set(1,.184,.071);
+   else if(nocturnal.pedal)dir.set(.07,.13,1);
+   else if(nocturnal.form==='cap')dir.set(1,.49,0);
    else if(nocturnal.form==='fork')dir.set(.13,.68,1);
    else if(!nocturnal.pace&&!nocturnal.aggregate)dir.set(1,.27,.24);
    else dir.set(nocturnal.aggregate?.52:-.086,nocturnal.aggregate?1.19:.42,1);
@@ -518,7 +537,7 @@ export async function openField(){
   if(id==='pink-thread'&&worm?.underTimber)dir.set(Math.cos(worm.shelterYaw),.96,Math.sin(worm.shelterYaw));
   if(fishProfiles[id])dir.set(.19,id==='southern-flounder'?3.8:.128,1);
   const center=box.getCenter(new Vector3()),size=box.getSize(new Vector3());
-  const height=Math.max(size.y,size.x*.75,size.z*.72)*margin*(id==='snakes'?.87:fishProfiles[id]?.849:id==='portuguese-man-o-war'?1.04:id==='spiders'?1.19:['petal-mite','milk-star'].includes(id)?1.31:1);
+  const height=nocturnal?.form==='cap'?.32:Math.max(size.y,size.x*.75,size.z*.72)*margin*(id==='snakes'?.87:fishProfiles[id]?.849:id==='portuguese-man-o-war'?1.04:id==='spiders'?1.19:['petal-mite','milk-star'].includes(id)?1.31:1);
   const distance=Math.max(allowProps&&animals.has(id)?.28:sites.has(id)?(id==='spionid'?.19:id==='epiphytes'?.82:['sand-dollar','shell-calc','sea-star'].includes(id)?1.65:Math.min(1.45,Math.max(.42,-center.y*.82))):plants.has(id)?2.25:id==='tiger-beetle'?2.52:1.72,(sites.has(id)?1.32:1.9)*height);
 
   if(id==='prickly-pear'){
@@ -553,7 +572,7 @@ export async function openField(){
   if(development[id]?.aquatic)view.headlampIntensity=.52;
   if(id===barnacle)view.headlampIntensity=.416;
   if(nocturnal){
-   view.headlampIntensity=nocturnal.hip?8.5:nocturnal.pedal?.84:nocturnal.form==='cap'?.78:1.68;
+   view.headlampIntensity=nocturnal.hip?8.5:nocturnal.pedal?.84:nocturnal.form==='cap'?1.06:1.68;
    view.applyClimate({...light,solarHour:19.04,dayOfYear:155,cloudCover:.12},view.groundSurface);
   }
   if(grasses.has(id))view.headlampIntensity=.42;

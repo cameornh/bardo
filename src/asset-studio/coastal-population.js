@@ -1,7 +1,8 @@
 import {bindPair,retainPair,linkResidents} from './shorebird-families.js';
 import {houseTraits,vacate} from './lantern-hermit.js';
 import {archiveSites,checkpointPose,placeReturn,restoreCheckpointPose,restoreReserve,travelClock,travelPocket} from './wildlife-travel.js';
-import {nightById,nightCohort,nightId} from './night-life/residents.js';
+import {lightResponse} from './night-life/forage.js';
+import {nightById,nightCohort,nightId,restingRoot,rootSite} from './night-life/residents.js';
 import {canSettle} from './coastal-bed-animals.js';
 import {recordBedAbsence,returnBedPose} from './coastal-bed-travel.js';
 import {bedById} from './coastal-bed-stocks.js';
@@ -126,6 +127,7 @@ export function rememberSector(sim, key, away=false) {
     const {empty,seed,form,major,offshore,inbound,rest,berm}=a.vault;
     row[17]={x,z,bedY,yaw,homeAlong,vault:{empty,seed,form,major,offshore,inbound,rest,berm}};
    }
+   if(a.decomposer&&a.sessile)row[17]={root:restingRoot(a)};
    if(!away)row[24]=checkpointPose(a);
    else if(!a.vault&&!colonies[colonyKey(a)]){
     const pocket=travelPocket(a,sim.land,swaleWater(sim));
@@ -341,11 +343,14 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
    if(!row[19]||!site||!abandon({...site,hermit:structuredClone(row[19])},sim.ecology?.crabCuticle))
     rec.vacantShells?.push(row[17]);
   }
-  if (!sites?.length || replace.has(sites[0].guild))continue;
+  const root=row[17]?.root&&nightById.has(id)?row[17].root:null;
+  if(root){
+   if(!sim.sketchWildlife||!sim.smallBedWildlife)continue;
+  }else if(!sites?.length||replace.has(sites[0].guild))continue;
   // The regional solver already settled mortality during the absence.
   // Expire the saved identity without charging the returning viewer again.
   if(age+elapsed>=maxAge)continue;
-  const spec=sites[(slot??0)%sites.length];
+  const spec=root?rootSite(id,root,sim.land,height):sites[(slot??0)%sites.length];
   const traits=id==='killifish'?{dryHours:row[17]??0,color:color??spec.color,accent:accent??spec.accent,
    basinX:row[20]??spec.basinX,basinZ:row[21]??spec.basinZ,skipNursery:row[22]===false}
    :id==='bonnethead-shark'?{shortageHours:row[17]??0,skipNursery:cycle!=null||growth<1}
@@ -387,7 +392,10 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
   if(a.crabStage==null&&!a.hermit)Object.assign(a,{energy,satiation});
   a.hunger=a._calcHunger=1-(.65*a.energy+.35*a.satiation);
   if(sim.habitatTravel){
-   if(saved.awaySince!=null&&cycle==null&&!a.sessile)
+   // No offscreen feeding transactions. Preserve the rooted tissue in
+   // darkness and estimate withering from exposure on return.
+   if(root&&saved.awaySince!=null)lightResponse(a,a.activity,travelClock(sim,saved));
+   else if(saved.awaySince!=null&&cycle==null&&!a.sessile)
     placeReturn(sim,key,a,slot,travelClock(sim,saved),row[24]?.pocket,swaleWater(sim));
    else if(row[24]?.x!=null)restoreCheckpointPose(sim,a,row[24]);
   }

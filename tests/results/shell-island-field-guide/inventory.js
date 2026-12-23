@@ -674,7 +674,7 @@ const inventory=[
   "id": "ink-horn",
   "name": "Ink horn",
   "latin": "Imagined species",
-  "note": "A fungus with sickle-shaped black fruiting bodies. Shoots range from tiny hooks in black mats to tall black crescents in sheltered litter. Grows and feeds only at night.",
+  "note": "A single black crescent rises from each root. Look for tiny hooks coming through black mats and much taller horns in sheltered litter. Grows and feeds only at night.",
   "group": "Night decomposers",
   "animal": false
  },
@@ -685,7 +685,7 @@ const inventory=[
   "id": "porcelain-cap",
   "name": "Porcelain cap",
   "latin": "Imagined species",
-  "note": "Three dark spore pits mark a pale cap. On the high strand, look for squat fans, round buttons and tall, leaning caps growing side by side. Grows and feeds only at night.",
+  "note": "A pale fungus with three dark spore pits. Each grows on its own stalk. Some caps spread into fans, others lean to one side or swell into uneven bells. Look for the different spacing and tilt of the pits. Grows and feeds only at night.",
   "group": "Night decomposers",
   "animal": false
  },
@@ -806,7 +806,7 @@ const inventory=[
   "id": "cowl-slug",
   "name": "Cowl slug",
   "latin": "Imagined species",
-  "note": "An ivory hood arches out of a short black foot. The pleats spread as it leans over a scrap, then close up as it lifts its head. Glides over litter at night on ripples of muscular contraction.",
+  "note": "A tall black foot carries a pleated ivory hood. Both black eyes sit on one cheek, each with a white pupil. The pleats spread as the slug leans over a scrap and close as it lifts its head. Glides over litter at night on ripples of muscular contraction.",
   "group": "Night decomposers",
   "animal": true
  },

@@ -7,9 +7,9 @@ import {wrackCenter} from '../coastal-props.js';
 const ink=[.022,.019,.032],plum=[.097,.017,.048],blue=[.017,.026,.049];
 export const decomposers=[
  {id:'ink-horn',name:'Ink horn',form:'horn',length:.145,width:.092,height:.184,color:ink,
-  note:'A fungus with sickle-shaped black fruiting bodies. Shoots range from tiny hooks in black mats to tall black crescents in sheltered litter.'},
+  note:'A single black crescent rises from each root. Look for tiny hooks coming through black mats and much taller horns in sheltered litter.'},
  {id:'porcelain-cap',name:'Porcelain cap',form:'cap',length:.145,width:.126,height:.123,color:[.875,.815,.815],
-  note:'Three dark spore pits mark a pale cap. On the high strand, look for squat fans, round buttons and tall, leaning caps growing side by side.'},
+  note:'A pale fungus with three dark spore pits. Each grows on its own stalk. Some caps spread into fans, others lean to one side or swell into uneven bells. Look for the different spacing and tilt of the pits.'},
  {id:'wine-fan',name:'Wine fan',form:'fan',length:.12,width:.083,height:.19,color:plum,
   note:'A slime mold that raises a branching wine-colored fan tipped with silver spore sacs.'},
  {id:'black-mat',name:'Black mat',form:'mat',length:.26,width:.182,height:.024,color:blue,aggregate:true,
@@ -36,7 +36,7 @@ export const decomposers=[
   note:'A silver eye nearly fills the round head. Short forked hands hang below a narrow waist.'},
  {id:'cowl-slug',name:'Cowl slug',form:'cowl',cohort:2,length:.098,width:.034,height:.095,
   color:[.87,.847,.826],pace:.026,pedal:true,
-  note:'An ivory hood arches out of a short black foot. The pleats spread as it leans over a scrap, then close up as it lifts its head.'}
+  note:'A tall black foot carries a pleated ivory hood. Both black eyes sit on one cheek, each with a white pupil. The pleats spread as the slug leans over a scrap and close as it lifts its head.'}
 ];
 export const nightById=new Map(decomposers.map(s=>[s.id,s]));
 export const nightCohort=Math.max(...decomposers.map(s=>s.cohort??1));
@@ -83,6 +83,27 @@ export function growthConditions(patch,bed,level,climate,film){
  return wet*substrate*clamp((climate?.relativeHumidity??.72)*1.48);
 }
 
+// Root identity outlasts a visit to the sector. Retain its position,
+// substrate and tissue without archiving any terrain or lighting caches.
+export function restingRoot(a){
+ const {x,z,yaw,threshold,color,homeAlong,matKey,onFilm,nightGrowth,mealMass}=a;
+ return {x,z,yaw,threshold,color,homeAlong,matKey,onFilm,nightGrowth,mealMass};
+}
+
+function body(s,x,z,bed,height,homeAlong){
+ return {speciesId:s.id,commonName:s.name,scientific:'Imagined species',guild:'decomposers',
+  decomposer:true,axial:s.axial,pace:s.pace,sessile:!s.pace,skipNursery:true,
+  lifeStage:'adult',age:0,wingSpan:0,x,y:bed+(s.axial?0:.5*height),z,bedY:bed,
+  homeX:x,homeZ:z,homeAlong,height,accent:[.61,.65,.71],densityKgM3:s.hip?185:610};
+}
+
+export function rootSite(id,root,land,height){
+ const {x,z,homeAlong}=root,bed=land.height(x,z);
+ const site={...body(nightById.get(id),x,z,bed,height,homeAlong),...root,...microhabitat(land,x,z,bed)};
+ site.activity=excitation(site,darkness(land.climate));
+ return site;
+}
+
 export function seedNight(land,point,mid,rng,add,bay,eco,key){
  const datum=land.climate.seaLevelOffset,night=darkness(land.climate);
  const litter=Math.max(0,(eco?.foodAt?.('detritusPool',key)??1)-.05);
@@ -112,24 +133,23 @@ export function seedNight(land,point,mid,rng,add,bay,eco,key){
  function seed(s,site,x,z,mat){
   const bed=land.height(x,z);
   if(bed<datum+.04)return;
-  const patch=site.habitat;
+  // The survey weights recruitment sites. A rooted individual may
+  // land on the other side of a shadow or the edge of a wet hollow.
+  const patch=s.pace?site.habitat:microhabitat(land,x,z,bed);
   const rank=rng(),tint=.92+.16*rng(),threshold=.025+.92*rng();
   const activity=excitation({...patch,threshold},night);
   const sessile=!s.pace;
   const conditions=sessile?growthConditions(patch,bed,datum,land.climate,mat?.nightGrowth):1;
   const vigor=activity*(sessile?reserve*Math.sqrt(conditions):1);
   // Log spacing gives small shoots and exceptional tall fruiting
-  // bodies in one stand. Site quality sets a ceiling, food pays
+  // bodies across the strand. Site quality sets a ceiling, food pays
   // for extension up to it. A mat supplies a narrow rooting area.
   const fertility=clamp(.2+patch.organic+.61*patch.shade+.39*reserve);
   const scale=s===horn?.105*Math.pow(31+132*fertility**2,rng())*(mat?.39:1):.87+.26*rng();
   const height=s.height*scale;
-  const a={speciesId:s.id,commonName:s.name,scientific:'Imagined species',guild:'decomposers',
-   decomposer:true,axial:s.axial,pace:s.pace,sessile,skipNursery:true,rank,threshold,...patch,
-   lifeStage:'adult',age:0,wingSpan:0,
-   x,y:bed+(s.axial?0:.5*height),z,bedY:bed,homeX:x,homeZ:z,homeAlong:site.along,
-   len:s.length*scale,width:s.width*scale,height,color:s.color.map(k=>k*tint),accent:[.61,.65,.71],
-   densityKgM3:s.hip?185:610,activity,visibility:vigor,emerged:vigor>.035,nightGrowth:vigor,
+  const a={...body(s,x,z,bed,height,site.along),rank,threshold,...patch,
+   len:s.length*scale,width:s.width*scale,color:s.color.map(k=>k*tint),
+   activity,visibility:vigor,emerged:vigor>.035,nightGrowth:vigor,
    state:vigor?'emerging':'dormant',stateLabel:vigor?'emerging from litter':'dormant'};
   if(s.aggregate)a.matKey=key+':'+x+':'+z;
   if(mat)a.onFilm=mat.matKey;
@@ -138,12 +158,16 @@ export function seedNight(land,point,mid,rng,add,bay,eco,key){
  }
  for(const s of decomposers){
   if(s.hip&&s!==visitor)continue;
+  // A sector budget of independent recruits. Resample the habitat
+  // and position for every root, including successive fruiting bodies.
   const count=s.hip||s.axial?1:s.pace?2:2+Math.floor(rng()*3);
   for(let i=0;i<count;i++){
    const site=choose(),spread=s.hip?4:s.pairs?.94:1.7;
    const x=site.x+spread*(rng()-.5),z=site.z+spread*(rng()-.5);
    const a=seed(s,site,x,z);
-   if(a?.matKey&&rng()<.32+.38*a.shade){
+   // Spore arrival uses the survey patch, then growth uses the
+   // sampled root. Keep the survey stream stable across older saves.
+   if(a?.matKey&&rng()<.32+.38*site.habitat.shade){
     seed(horn,site,x+a.width*.24*(rng()-.5),z+a.width*.24*(rng()-.5),a);
    }
   }

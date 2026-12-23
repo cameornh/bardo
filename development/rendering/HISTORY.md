@@ -4,6 +4,14 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+### Diffuse bounce
+
+In the [cowl slug feeding view](../ecology/cowl-feeding.mp4), a second copy of the eye appeared on nearby surfaces with the same camera angle as the original. Disabling indirect light removed it. Every receiver had sampled the same sixteen image offsets, so bright features could project as displaced copies. The water reflection pass was independent of this effect.
+
+The [live gather](../../src/asset-studio/surface-bounce.js) assigns neighboring receivers different directions in sixteen annuli and estimates the solid angle of visible surfaces from depth, orientation and projected area. A 5 × 5 depth-aware filter combines those samples on the indirect light buffer only, at most 300 × 200 on the beach and 420 × 300 in the studio. The direct image stays sharp. This remains a screen-space estimate. Occluded and off-screen surfaces can be missing, and the visibility check samples one or three points along a light path.
+
+The [WebGL2 comparison](../../tests/studio-diffuse-footprint.html) places two dark discs on a panel perpendicular to the receiver. At 576 × 432 the CPU integral gave 0.1800 mean irradiance. The GPU measured 0.1756 at both full and one-tenth scale. With mean energy matched, the RMS error in the pattern fell from 0.0796 to 0.0136. The [occlusion and water controls](../../tests/studio-surface-bounce.html) also passed. Historical views retain the original gather.
+
 ### Sand ridge seams
 
 December 21, Shell Island Beach, seed 2187. Compare the foreground sand [before](../../tests/results/shell-island-seams/near-before.jpg) and [after](../../tests/results/shell-island-seams/near-after.jpg), then the longer seams beside the coquina [before](../../tests/results/shell-island-seams/far-before.jpg) and [after](../../tests/results/shell-island-seams/far-after.jpg).

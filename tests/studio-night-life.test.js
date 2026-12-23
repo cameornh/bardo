@@ -4,6 +4,7 @@ import {CoastalEcologySim} from '../src/asset-studio/coastal-ecology.js';
 import {worldAtShore,CoastalFaunaSim,collectFaunaEllipsoids,CoastalFaunaView} from '../src/asset-studio/coastal-fauna.js';
 import {stepNight,lightResponse,localActivity} from '../src/asset-studio/night-life/forage.js';
 import {nightById,seedNight,darkness,excitation,microhabitat} from '../src/asset-studio/night-life/residents.js';
+import {nightShape} from '../src/asset-studio/night-life/forms.js';
 import {posture} from '../src/asset-studio/night-life/anatomy.js';
 import {driveWalker} from '../src/asset-studio/ground-stride.js';
 import {advanceRemains} from '../src/asset-studio/coastal-carrion.js';
@@ -404,19 +405,21 @@ test('colonies span exposed and sheltered ground, horn sizes span orders of magn
  assert.ok(x.nightGrowth>0&&x.mealMass>0);
 });
 
-test('large horn stems stay rooted separately on sloping sand and distant films stay finite',()=>{
+test('each ink horn has one curved axis anchored to its own root on sloping sand, distant films stay finite',()=>{
  const world=Object.assign(new CoastalFaunaSim(2187),{land:ctx.land});
  const a=make(nightById.get('ink-horn'));
  for(const k of ['height','len','width','y'])a[k]*=10;
  world.agents=[a];
  const stand=slope=>collectFaunaEllipsoids(world,{x:0,y:1,z:3},40,[],{land:ctx.land,height:(x,z)=>slope*z},null,1,800);
+ a.z=.37;
  const flat=stand(0);
- assert.equal(flat.length,72);
+ assert.equal(flat.length,24);
+ assert.ok(flat[0].cy<0&&flat.at(-1).cy>.8*a.height);
+ assert.ok(flat.every((e,i)=>!i||e.cy>flat[i-1].cy));
  for(const slope of [.41,-.28]){
   const rows=stand(slope);
   for(let i=0;i<rows.length;i++){
-   const side=Math.floor(i/24)-1;
-   near(rows[i].cy-flat[i].cy,slope*a.len*(side*.31-.28),1e-6);
+   near(rows[i].cy-flat[i].cy,slope*a.z,1e-6);
    assert.ok(rows[i].bedAligned);
   }
  }
@@ -506,22 +509,119 @@ test('porcelain caps keep their individual lean, spread and three pits through a
  const a=make(nightById.get('porcelain-cap'));
  const world=Object.assign(new CoastalFaunaSim(2187),{agents:[a],land:ctx.land});
  const render=d=>collectFaunaEllipsoids(world,{x:0,y:.05,z:d},30,[],null,null,1,800);
- const outline=rows=>rows.filter(e=>e.r>.06).map(e=>[e.cx,e.cy,e.cz,e.ax,e.ay,e.az,e.thirdRatio]);
- const ratios=[],leans=[];
- for(let i=0;i<24;i++){
-  a.rank=i/24;
+ const crowns=rows=>rows.filter(e=>e.porcelain);
+ const ratios=[],leans=[],offset=[],skew=[],pitch=[];
+ for(let i=0;i<128;i++){
+  a.rank=i/128;
   const close=render(.45);
-  const pits=close.filter(e=>e.r<.01);
-  assert.equal(pits.length,9);
-  // The two outer pits bracket the central slit. Compare their
-  // separation to the slit length in the cap's own tilted plane.
-  const [left,right,slit]=pits.slice(3,6);
-  const dy=right.cy-left.cy,dz=right.cz-left.cz;
-  ratios.push(Math.hypot(dy,dz)/(slit.thirdRatio*Math.hypot(slit.sx,slit.sy,slit.sz)));
-  leans.push(Math.atan2(dy,dz));
-  assert.deepEqual(outline(render(7)),outline(close));
+  assert.equal(crowns(close).length,1);
+  const [c]=crowns(close),{shape,pores,slit}=c.porcelain;
+  const w=Math.hypot(c.az,c.ay),h=Math.hypot(c.sx,c.sz)*c.thirdRatio;
+  ratios.push(w/h);leans.push(Math.atan2(c.ay,c.az));
+  skew.push(shape[1]);pitch.push(pores[1]-pores[3]);
+  offset.push(slit[1]-(pores[1]+pores[3])*.5);
+  for(const j of [0,2]){
+   // Both round pores are on the front and clear the centre slit.
+   assert.ok(pores[j]**2+pores[j+1]**2<.86);
+   const gap=Math.abs(pores[j]-slit[0]);
+   assert.ok(gap>.192+.099+Math.abs(slit[2]*slit[3]));
+  }
+  assert.deepEqual(crowns(render(7)),[c]);
   assert.deepEqual(render(.45),close);
+  a.nightGrowth=.32;
+  assert.deepEqual(crowns(render(.45))[0].porcelain,c.porcelain);
+  a.nightGrowth=1;
  }
+ for(const values of [skew,pitch,offset])assert.ok(Math.min(...values)<-.115&&Math.max(...values)>.115);
  assert.ok(Math.max(...ratios)>2.5*Math.min(...ratios));
  assert.ok(Math.min(...leans)<-.23&&Math.max(...leans)>.23);
+});
+
+test('paired cowl eyes stay on one cheek with white pupils and the foot rises from its loaded sole',()=>{
+ const a=make(nightById.get('cowl-slug')),H=a.height;
+ driveWalker(a,0,ctx);
+ for(const stoop of [0,.47,1.02]){
+  Object.assign(a,{stoop,gazeYaw:-.46,gazeWeight:.85});
+  const parts=[];
+  nightShape(a,(p,x,y,z,color)=>parts.push({p,x,y,z,color}),()=>{});
+  const muscles=parts.slice(0,a.stride.feet.length/2);
+  assert.ok(Math.max(...muscles.map(q=>q.p.y+q.y))>.41*H);
+  for(const q of muscles)near(q.p.y-q.y,0);
+  const {head,yaw,pitch}=posture(a);
+  const fore=p=>((p.x-head.x)*Math.cos(yaw)+(p.z-head.z)*Math.sin(yaw))*Math.cos(pitch)+(p.y-head.y)*Math.sin(pitch);
+  const lateral=p=>-(p.x-head.x)*Math.sin(yaw)+(p.z-head.z)*Math.cos(yaw);
+  const eyes=parts.filter(q=>q.color[0]<.01),pupils=parts.filter(q=>q.color[0]>.95);
+  assert.equal(eyes.length,2);assert.equal(pupils.length,2);
+  assert.ok(fore(eyes[0].p)<-.04*H&&fore(eyes[1].p)>.04*H);
+  for(const [i,eye] of eyes.entries()){
+   const pupil=pupils[i];
+   assert.ok(lateral(eye.p)>.15*H&&lateral(pupil.p)>lateral(eye.p));
+   const d=new Vector3().copy(eye.p).distanceTo(pupil.p);
+   assert.ok(d<eye.x&&d+pupil.x>eye.x&&pupil.x<.4*eye.x);
+  }
+ }
+});
+
+test('single fungal recruits use their actual rooting conditions and feed, flood and recede independently',()=>{
+ const roots=[];
+ const bank={climate:{...land.climate,seaLevelOffset:0},height:(x,z)=>z<0?-.02:.3,
+  environment:(x,z)=>({organicMatter:.7,moisture:.3+.1*Math.sin(x+z)})};
+ let seed=77;
+ const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ seedNight(bank,()=>[0,2],24,rng,a=>roots.push(a),false,null,'gulf:0');
+ for(const id of ['porcelain-cap','ink-horn']){
+  const recruits=roots.filter(a=>a.speciesId===id&&!a.onFilm);
+  assert.ok(recruits.length>=2);
+  assert.equal(new Set(recruits.map(a=>a.rank)).size,recruits.length);
+  for(const a of recruits){
+   near(a.shadeX,a.x);near(a.shadeZ,a.z);near(a.soil,bank.environment(a.x,a.z).moisture);
+   Object.assign(a,{activity:1,nightGrowth:.4});
+  }
+  const [a,b]=recruits;
+  const space={...ctx,land:bank,seaLevel:0,ecology:{decompose:(sector,amount)=>amount}};
+  stepNight(a,.2,space);
+  assert.ok(a.mealMass>0&&a.nightGrowth>.4);
+  assert.equal(b.nightGrowth,.4);
+  stepNight(b,.2,{...space,seaLevel:.51});
+  assert.ok(!b.mealMass&&b.nightGrowth<.4);
+  lightResponse(b,0,30);
+  assert.ok(!b.emerged&&a.emerged);
+ }
+});
+
+test('a return to the strand preserves individual roots, tissue and mat attachments without a new meal',()=>{
+ const e=new CoastalEcologySim({sketchWildlife:true});
+ const beach=new Wetland(2187,{...land.climate,solarHour:23},null,1,initialRunup);
+ e.reset(2187,beach.climate);
+ const world=Object.assign(new CoastalFaunaSim(2187),{land:beach,ecology:e,habitatTravel:true,smallBedWildlife:true,sketchWildlife:true});
+ const visit=along=>world.ensureSectorsAround(...worldAtShore(beach,60,along),beach);
+ const roots=()=>world.agents.filter(a=>a.sessile&&a.decomposer);
+ visit(0);
+ const initial=roots();
+ assert.ok(initial.some(a=>a.onFilm));
+ for(const species of ['ink-horn','porcelain-cap'])assert.ok(initial.filter(a=>a.speciesId===species).length>1);
+ for(const [i,a] of initial.entries()){
+  a.nightGrowth=.18+.71*i/initial.length;
+  a.mealMass=.00001*(i+1);
+  a.threshold=0;
+ }
+ visit(1400);
+ const save=JSON.parse(JSON.stringify(world.populationSnapshot()));
+ world.restorePopulation(save,beach,e);
+ world.time+=.3;
+ const before=e.energyFlow.withdrawn;
+ visit(0);
+ const back=roots();
+ assert.equal(back.length,initial.length);
+ for(const a of initial){
+  const b=back.find(p=>p.rank===a.rank&&p.speciesId===a.speciesId);
+  assert.ok(b);
+  for(const k of ['x','z','yaw','nightGrowth','mealMass','onFilm','matKey','threshold'])assert.equal(b[k],a[k],k);
+ }
+ near(e.energyFlow.withdrawn,before);
+ visit(1400);
+ beach.climate.solarHour=12;
+ world.time+=35;
+ visit(0);
+ assert.ok(roots().length&&roots().every(p=>!p.emerged&&p.nightGrowth<.001));
 });
