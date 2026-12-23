@@ -34,6 +34,8 @@ Follow up on positive leader and charge-reservoir physics, remote storm sources 
 
 ## Regional beach terrain
 
+The [tidal habitat survey](TIDAL-HABITATS.md) covers the new pond sills, forked creeks, coves, marsh platform, inlet shoals and vegetation on both coasts. Test migration, long-term sediment exchange and pond flushing separately. The seepage estimate locates candidates for future quicksand work. It changes no contact forces.
+
 The two December 13 references guide new live beach surveys. The existing profile already contained one submerged bar, a foreshore, foredune blowouts, interdune ponds, interior ridges and an open back bay. The wrack generator already stranded a fresh line and a higher line. New surveys give the berm a local crest and a broad dry terrace. Two submerged ridges, intervening troughs and finite inner lagoons now have relief on the collision bed. Low sills and marsh flats separate the lagoon ends from the open bay. The seeded profile travels with exported worlds and wildlife workers.
 
 The berm crest lies roughly 6–13 m from the mean shoreline. The dry terrace gains roughly 12–42 m depending on seed and position. Dune relief varies independently. Lagoon lengths are finite in the alongshore direction, with a designed depression footprint of roughly 115–610 m before local ridges and sea level determine which part floods. These are design ranges for this scene. For seed 2187 at the opening transect, the foredune crest moved from 33.5 to 65 m inland. Two earlier waterlines run about 24 and 46 m inland there. Sand relief and mineral/organic streaks follow them. The loose debris can be picked up, and pioneer establishment is patchiest on the exposed terrace.

@@ -1,3 +1,4 @@
+import {meadowSite} from './submerged-cover.js';
 import {jointExtent} from './wildlife-anatomy.js';
 import {pigmentAnimal} from './individual-traits.js';
 import {bindReef} from './island-shore/reef-feeding.js';
@@ -313,6 +314,7 @@ function findSectorSwaleBasins(land, aStart, aEnd) {
  return chosen;
 }
 
+
 function findSectorSeagrass(land, aStart, aEnd, dMin, dMax, seaLevel) {
  const ox = land.x || 0, oz = land.z || 0;
  const hits = [];
@@ -322,7 +324,7 @@ function findSectorSeagrass(land, aStart, aEnd, dMin, dMax, seaLevel) {
    const [x, z] = worldAtShore(land, d, a);
    const bed = land.height(x, z);
    if (seaLevel - bed < 0.22) continue;
-   const patch = bedPatch(x + ox, z + oz);
+   const patch = land.barrierRunup ? meadowSite(land,x,z,bed).cover : bedPatch(x + ox, z + oz);
    const rec = {x, z, d, a, bed, patch};
    if (patch >= 0.36) hits.push(rec);
    else fallback.push(rec);

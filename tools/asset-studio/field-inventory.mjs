@@ -21,9 +21,12 @@ const guilds={wetland:'Marsh & swale',foredune:'Foredune',woodland:'Woodland',sc
 for(const s of COASTAL_SPECIES){
  add('Beach','Plants & algae',guilds[s.guild],s.id,s.name,s.scientificName,
   s.id==='prickly-pear'?'Low chains of flattened pads bear tiny bristle clusters on both faces. Yellow flowers along the rim give way to red fruit.':
-  s.id==='coastal-reed'?'Flexible blades grow from a jointed stem. A cut between joints leaves the lower stalk rooted. A partly cut stem can still support its leaves.':
+  s.id==='smooth-cordgrass'?'Forms dense stands along low, salty creek banks. Look for gaps where long submersion leaves an open tidal flat.':
+  s.id==='coastal-reed'?'Forms tall stands in fresh and brackish swales. Flexible blades grow from a jointed stem. A cut between joints leaves the lower stalk rooted. A partly cut stem can still support its leaves.':
   s.id==='sand-pine'?'Look for woody chips below a fresh notch. A narrowing strip of wood supports the crown until it breaks under load or the cut reaches through.':
-  s.id==='sea-oats'?'The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
+  s.id==='bitter-panic'?'Spreading stems fill gaps in open foredune grassland where sand and spray reach the roots.':
+  s.id==='saw-palmetto'?'Creeping stems form an understory in sheltered, stable dune scrub. Look for gaps near flooded swales.':
+  s.id==='sea-oats'?'Clumps spread on mobile dune sand. The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores.':'');
 }
 for(const s of marshPlants)add('Beach','Plants & algae','Marsh & swale',s.id,s.name,s.scientificName,s.note);
 add('Beach','Plants & algae','Dune scrub',myrtleOak.id,myrtleOak.name,myrtleOak.scientificName,myrtleOak.note);
@@ -91,9 +94,9 @@ group('Beach','Animals','Seagrass & seabed',[
  ['spionid','Spionid worm','Spionidae','Paired palps feed at a tube opening. Shown as a sample of the local worm population.']
 ]);
 group('Beach','Plants & algae','Seagrass & seabed',[
- ['seagrass-bed','Turtle grass','Thalassia testudinum','Broad ribbon blades with rounded tips. A short bloom can feed the meadow, but prolonged shade thins the canopy.'],
- ['shoal-grass','Shoal grass','Halodule wrightii','Narrow leaves with notched tips. The canopy thins after sustained shading and regrows as light returns.'],
- ['manatee-grass','Manatee grass','Syringodium filiforme','Cylindrical leaves. Shares the meadow’s response to prolonged shade and clearing.'],
+ ['seagrass-bed','Turtle grass','Thalassia testudinum','Broad ribbons with rounded tips close over stable, sunlit bottoms. A short bloom can feed the meadow, but prolonged shade thins the canopy.'],
+ ['shoal-grass','Shoal grass','Halodule wrightii','A pioneer of disturbed shallows, with narrow, notched leaves. The canopy thins after sustained shading and regrows as light returns.'],
+ ['manatee-grass','Manatee grass','Syringodium filiforme','Cylindrical leaves rise among the ribbons of other grasses. Look for dense patches in slightly deeper, well-lit water.'],
  ['benthic-algae','Benthic macroalgae','','Upright segments rooted in sediment.'],
  ['algal-crust','Encrusting algae','','Olive and wine-red tufts trail from wet coquina ledges. The blades bend in the surf. Pulling hard enough peels their holdfast away, leaving a loose clump that washes up as wrack.'],
  ['epiphytes','Blade algae','','Films on seagrass blades intercept light. Nutrient enrichment can thicken them, while shrimp and pinfish graze them down.']

@@ -1465,6 +1465,7 @@ function growGulfLupine(id, name, seed) {
 export const COASTAL_SPECIES = [
  {
   id: 'coastal-reed',
+  spread:{fresh:1},
   name: 'Coastal wetland reed',
   scientificName: 'Phragmites / Cladium',
   guild: 'wetland',
@@ -1490,6 +1491,7 @@ export const COASTAL_SPECIES = [
  },
  {
   id: 'sea-oats',
+  spread:{dune:.84},
   name: 'Sea oats',
   scientificName: 'Uniola paniculata',
   guild: 'foredune',
@@ -1515,6 +1517,7 @@ export const COASTAL_SPECIES = [
  },
  {
   id: 'bitter-panic',
+  spread:{dune:.80},
   name: 'Bitter panicgrass',
   scientificName: 'Panicum amarum',
   guild: 'foredune',
@@ -1661,6 +1664,7 @@ export const COASTAL_SPECIES = [
  },
  {
   id: 'saw-palmetto',
+  spread:{understory:.52},
   name: 'Saw palmetto',
   scientificName: 'Serenoa repens',
   guild: 'scrub',
@@ -1908,6 +1912,7 @@ export const COASTAL_SPECIES = [
  },
  {
   id: 'smooth-cordgrass',
+  spread:{tidal:1},
   name: 'Smooth cordgrass',
   scientificName: 'Spartina alterniflora',
   guild: 'wetland',
@@ -2110,6 +2115,12 @@ export function growCoastalSpecies(speciesId, seed, overrides = {}) {
  const asset = grow('example-' + spec.id, overrides.name ?? spec.name, seed);
  asset.speciesId = spec.id;
  return asset;
+}
+
+export function clonalGrowth(spec,habitat){
+ let weight=0;
+ for(const key in spec.spread)weight+=habitat[key]*spec.spread[key];
+ return weight;
 }
 
 export function speciesSuitability(spec, env) {

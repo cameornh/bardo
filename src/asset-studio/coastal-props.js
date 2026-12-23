@@ -1,3 +1,4 @@
+import {smooth2,bedPatch} from './submerged-cover.js';
 import {applyRings,savedRings,sectionLog,timberSkin} from './island-shore/timber-sections.js';
 import {appendBlade} from './island-shore/blade-cut.js';
 import {coralRandom,noteColony} from './island-shore/reef-feeding.js';
@@ -60,6 +61,7 @@ import * as T from 'three';
 import {wrackFronds,FROND_RANGE} from './strandline-fronds.js';
 import {randomSequence} from './family.js';
 import {REED_TILE} from './wetland.js';
+import {drawRhizomes,liftRhizomes,appendRhizome} from './island-shore/rhizomes.js';
 import {ALONG_DIR_X, ALONG_DIR_Z, INLAND_DIR_X, INLAND_DIR_Z} from './coastal-climate.js';
 import {reflectedSurfaceClip} from './wave-surface.js';
 import {wetlandSurfaceUniforms} from './wetland-surface.js';
@@ -104,23 +106,7 @@ function tileHash(tx, tz, salt) {
  return (n ^ (n >>> 13)) >>> 0;
 }
 
-function hash2(ix, iz) {
- let n = (Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263)) >>> 0;
- n = Math.imul(n ^ (n >>> 13), 1274126177);
- return ((n ^ (n >>> 16)) >>> 8) / 16777216;
-}
-
-function smooth2(wx, wz) {
- const ix = Math.floor(wx), iz = Math.floor(wz);
- const fx = wx - ix, fz = wz - iz;
- const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
- return (1 - uz) * ((1 - ux) * hash2(ix, iz) + ux * hash2(ix + 1, iz))
-  + uz * ((1 - ux) * hash2(ix, iz + 1) + ux * hash2(ix + 1, iz + 1));
-}
-
-export function bedPatch(wx, wz) {
- return 0.65 * smooth2(wx / 14 + 2.3, wz / 14 - 4.1) + 0.35 * smooth2(wx / 5.5 - 3.7, wz / 5.5 + 1.9);
-}
+export {bedPatch};
 
 function surfaceNormalAndSlope(land, x, z, h) {
  const dhx = (land.height(x + 0.35, z) - h) / 0.35;
@@ -1683,13 +1669,17 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
   float maxRange=abs(propCenter.w);
   float dist=length(cameraPosition-propCenter.xyz);
   bool frond=propEco.x==1.375;
-  float fade=propFade(maxRange,dist,frond);
+  // Fade a shoot as one object at its root. Shrinking the long axis of
+  // individual sections would separate adjacent pieces of a blade.
+  bool rootedBlade=floor(benthicStroke.w)==1.&&maxRange<5.;
+  float leafDist=rootedBlade?length(cameraPosition-(propCenter.xyz-benthicStroke.xyz)):dist;
+  float fade=propFade(maxRange,leafDist,frond);
   if(fade<=.015){gl_Position=vec4(2.,2.,2.,1.);return;}
   vSoft=propCenter.w<0.?1.:0.;
   vec3 centerW=propCenter.xyz+vec3(0.,bedShift,0.);
   vec3 A=propAxisA,B=propAxisB,C=propAxisC;
   applyPropEco(centerW,A,B,C,length(propAxisC));
-  if(!frond)A*=fade;
+  if(!frond&&!rootedBlade)A*=fade;
   B*=fade;C*=fade;
   vec3 tint=propColor.rgb;
   if(propEco.x>1.2&&propEco.x<1.5)tint*=1.+.16*(1.-smoothstep(.45,1.3,ecoProps.w));
@@ -1734,6 +1724,11 @@ const propsVertex = spongeFrame + aerialVeilGLSL + benthicPoseGLSL + propEcoGLSL
    if(propColor.a<=-5.){vFinish=-propColor.a;vRough=vFinish>=10.?.84:vFinish>7.?.32:vFinish==6.?.78:.72;}
   #endif
   vFade=fade;
+  #ifdef SHELL_SURFACES
+   // Flat blades return before the ray-intersection path. Never let an
+   // uninitialised wood index override their normal and pigment.
+   vTimber=-1;
+  #endif
   #ifdef LIVE_BLADES
   ${bladeVertexGLSL}
   #endif
@@ -1863,9 +1858,11 @@ const propsShadowVertex = spongeFrame + benthicPoseGLSL + propEcoGLSL + /* glsl 
    spongeFrame(propColor.a,centerW,A,B,C);
    // Use the viewer's range, not distance to the light's shadow camera.
    bool frond=propEco.x==1.375;
-   float fade=propFade(max(.001,propCenter.w),length(propEye-propCenter.xyz),frond);
+   bool rootedBlade=floor(benthicStroke.w)==1.&&propCenter.w<5.;
+   vec3 rootOffset=rootedBlade?benthicStroke.xyz:vec3(0.);
+   float fade=propFade(max(.001,propCenter.w),length(propEye-propCenter.xyz+rootOffset),frond);
    if(propCenter.w==0.||fade<=.02){gl_Position=vec4(2.,2.,2.,1.);vG=vec2(9.);return;}
-   if(!frond)A*=fade;
+   if(!frond&&!rootedBlade)A*=fade;
    B*=fade;C*=fade;
   #endif
   vec3 tint=propColor.rgb;
@@ -2829,6 +2826,7 @@ export class CoastalPropsView {
     sandTerrain?.base?.aeolian??this.view?.sand?.aeolian);
    for(const cut of this.cuts.get(key)??[]){
     if(cut.sectionLog!=null)sectionLog(tile,tile.groups[cut.sectionLog]);
+    else if(cut.rhizome)appendRhizome(tile,cut.rhizome,land,appendProp,PROP_LABELS);
     else if(cut.fringe)appendFrond(tile,cut.fringe);
     else if(cut.blade)appendBlade(tile,cut.blade);
     else if(cut.vacancy||cut.shell){
@@ -2942,6 +2940,7 @@ export class CoastalPropsView {
   this.endGrab();
   this.hand=[];
   const liveShore=this.view?.islandShore,lobe={};
+  if(liveShore&&this.land?.barrierRunup)liftRhizomes(this,point,radius,target,appendProp,PROP_LABELS);
   if(liveShore&&this.view.activePhysics?.sphereGrip?.bounded){
    this.view.activePhysics.shore?.trackShore?.(point.x,point.z,radius);
    gripFronds(this,point,radius,overlapsLobe);
@@ -3592,6 +3591,7 @@ export class CoastalPropsView {
    softRows=reduceProps(softRows,eye,scale,false,medium,compact);
    this.movingRows=reduceProps(this.movingRows,eye,scale,true,medium,compact);
   }
+  if(this.view.islandShore&&land.barrierRunup)drawRhizomes(this.tiles,land,eye,this.frustum,rows,appendProp);
   this.turf=turf;this.turfFirst=rows.length;
   for(const blade of turf)rows.push(blade);
   for(const st of this.heldFronds??[])for(const e of st.g.rows)rows.push(e);
@@ -3617,10 +3617,14 @@ export class CoastalPropsView {
    const unit=new T.Sphere(new T.Vector3(),1),hit=new T.Vector3();
    for(const tile of this.tiles.values())for(const g of liveShore?selectable(tile,ray,this.view.sea):tile.groups){
     if(g.fixed?!grab&&!(liveShore&&g.sections):!liveShore)continue;
-    const it=g.frond?{materialId:g.materialId,label:'Intertidal algal turf'}:tile.items[g.itemIndices[0]]??(liveShore&&g.grain?.stone?stoneLabel(g.grain):null);
+    if(g.site){
+     hit.set(g.x,g.baseH+(g.shift??0),g.z);
+     if(ray.distanceSqToPoint(hit)>(g.r+.08)**2)continue;
+    }
+    const it=g.site?g.item:g.frond?{materialId:g.materialId,label:'Intertidal algal turf'}:tile.items[g.itemIndices[0]]??(liveShore&&g.grain?.stone?stoneLabel(g.grain):null);
     if(!it||liveShore&&(!wrackSize(g,this.ecology)||!presentLayer(g,this.ecology,this.view.sea?.stones)))continue;
     for(const i of g.indices){
-     const source=g.frond?g.rows[i]:tile.ellipsoids[i];
+     const source=g.frond||g.site?g.rows[i]:tile.ellipsoids[i];
      if(withdrawn(source))continue;
      const e=liveShore?displayedLobe(source,lobe):posedLobe(source,g.shift??0,lobe),y=e.cy;
      hit.set(e.cx,y,e.cz);
@@ -3631,7 +3635,7 @@ export class CoastalPropsView {
      if(!(e.planes?hitCell(local,e.planes,hit):local.intersectSphere(unit,hit)))continue;
      hit.applyMatrix4(transform);
      const distance=hit.distanceTo(ray.origin);
-     if(!nearest||distance<nearest.distance)nearest={point:hit.clone(),normal:new T.Vector3(0,1,0),distance,materialId:it.materialId,propLabel:it.label,propGroup:g,propSection:source.section};
+     if(!nearest||distance<nearest.distance)nearest={point:hit.clone(),normal:new T.Vector3(0,1,0),distance,materialId:it.materialId,propLabel:it.label??PROP_LABELS[it.materialId],propGroup:g,propSection:source.section};
     }
    }
   }

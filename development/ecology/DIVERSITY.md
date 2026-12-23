@@ -10,8 +10,8 @@ These are targets for recognizable forms across the whole simulated coast, inclu
 | --- | ---: | ---: | ---: | ---: |
 | Plants and algae | 65–85 | 75 | 40 | 35 |
 | Invertebrates | 130–180 | 155 | 43 | 112 |
-| Vertebrates | 50–70 | 60 | 20 | 40 |
-| Total | 245–335 | 290 | 103 | 187 |
+| Vertebrates | 50–70 | 63 | 20 | 43 |
+| Total | 245–335 | 293 | 103 | 190 |
 
 Count a shared model once, even when it represents a guild. Exclude the ten imagined residents, six finds, microscopic effects and life stages. Track fungi separately. Ten [mobile seabed residents](../../tests/studio-bed-residents.test.js) now cover amphipods, grass ceriths, dwarf brittle stars, ribbon worms, burrowing ghost shrimp, clam worms, grass flat isopods, variegated sea urchins, Florida sea cucumbers and Atlantic horseshoe crabs. The associated diatom film counts as an aggregate. [Food checks](../../tests/studio-small-bed.test.js) cover transfer limits and persistence.
 
@@ -63,6 +63,9 @@ The field guide reads this table directly. Move a name from a row into the live 
 | 20 | Vertebrates | Shallows | Gulf flounder, Atlantic croaker, Striped mullet, Gulf menhaden, Bluefish | Compare buried prey, algal grazing, plankton filtration and pursuit. |
 | 20 | Vertebrates | Seagrass & seabed | Gulf pipefish, Lined seahorse, Naked goby, Spot, Scaled sardine | Check grass refuge, reef shelter and schooling across age classes. |
 | 21 | Vertebrates | Shallows | Great blue heron, Snowy egret, Ruddy turnstone, Semipalmated plover, Willet | Match hunting depths and seasonal stopovers to exposed prey. |
+| 21 | Vertebrates | Seagrass & seabed | Redhead duck | Model winter rafts, diving for shoal grass rhizomes and trips to fresh water. |
+| 21 | Vertebrates | Shallows | Lesser scaup | Winter diving flocks feed on shallow benthic invertebrates in sheltered bays. |
+| 21 | Vertebrates | Marsh & swale | Blue-winged teal | Dabbling migrants use shallow ponds, flooded flats and sheltered marsh edges. |
 | 21 | Vertebrates | Gulf visitors | Bottlenose dolphin, Brown pelican, Osprey, Black skimmer, Blacktip shark, Green sea turtle, Loggerhead sea turtle | Budget feeding visits, departure and long absences. |
 | 21 | Vertebrates | Open beach | Least tern, Snowy plover | Test passage, disturbance and nesting only where appropriate. |
 | 15 | Life stages | Water column | Marine invertebrate larvae | Move larval food and recruits between plankton and benthic stocks. |

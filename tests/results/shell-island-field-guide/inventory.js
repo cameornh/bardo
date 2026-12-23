@@ -6,7 +6,7 @@ const inventory=[
   "id": "coastal-reed",
   "name": "Coastal wetland reed",
   "latin": "Phragmites / Cladium",
-  "note": "Flexible blades grow from a jointed stem. A cut between joints leaves the lower stalk rooted. A partly cut stem can still support its leaves."
+  "note": "Forms tall stands in fresh and brackish swales. Flexible blades grow from a jointed stem. A cut between joints leaves the lower stalk rooted. A partly cut stem can still support its leaves."
  },
  {
   "status": "Beach",
@@ -15,7 +15,7 @@ const inventory=[
   "id": "sea-oats",
   "name": "Sea oats",
   "latin": "Uniola paniculata",
-  "note": "The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores."
+  "note": "Clumps spread on mobile dune sand. The rooted stalk can bend or break where a cut has narrowed it. Loose blades fall into the litter. Ripening seeds enter the shared dune seed bank. Beach mice eat some and carry others to shallow stores."
  },
  {
   "status": "Beach",
@@ -24,7 +24,7 @@ const inventory=[
   "id": "bitter-panic",
   "name": "Bitter panicgrass",
   "latin": "Panicum amarum",
-  "note": ""
+  "note": "Spreading stems fill gaps in open foredune grassland where sand and spray reach the roots."
  },
  {
   "status": "Beach",
@@ -78,7 +78,7 @@ const inventory=[
   "id": "saw-palmetto",
   "name": "Saw palmetto",
   "latin": "Serenoa repens",
-  "note": ""
+  "note": "Creeping stems form an understory in sheltered, stable dune scrub. Look for gaps near flooded swales."
  },
  {
   "status": "Beach",
@@ -168,7 +168,7 @@ const inventory=[
   "id": "smooth-cordgrass",
   "name": "Smooth cordgrass",
   "latin": "Spartina alterniflora",
-  "note": ""
+  "note": "Forms dense stands along low, salty creek banks. Look for gaps where long submersion leaves an open tidal flat."
  },
  {
   "status": "Beach",
@@ -828,7 +828,7 @@ const inventory=[
   "id": "seagrass-bed",
   "name": "Turtle grass",
   "latin": "Thalassia testudinum",
-  "note": "Broad ribbon blades with rounded tips. A short bloom can feed the meadow, but prolonged shade thins the canopy."
+  "note": "Broad ribbons with rounded tips close over stable, sunlit bottoms. A short bloom can feed the meadow, but prolonged shade thins the canopy."
  },
  {
   "status": "Beach",
@@ -837,7 +837,7 @@ const inventory=[
   "id": "shoal-grass",
   "name": "Shoal grass",
   "latin": "Halodule wrightii",
-  "note": "Narrow leaves with notched tips. The canopy thins after sustained shading and regrows as light returns."
+  "note": "A pioneer of disturbed shallows, with narrow, notched leaves. The canopy thins after sustained shading and regrows as light returns."
  },
  {
   "status": "Beach",
@@ -846,7 +846,7 @@ const inventory=[
   "id": "manatee-grass",
   "name": "Manatee grass",
   "latin": "Syringodium filiforme",
-  "note": "Cylindrical leaves. Shares the meadow’s response to prolonged shade and clearing."
+  "note": "Cylindrical leaves rise among the ribbons of other grasses. Look for dense patches in slightly deeper, well-lit water."
  },
  {
   "status": "Beach",
@@ -3101,6 +3101,39 @@ const inventory=[
   "name": "Willet",
   "latin": "",
   "note": "Match hunting depths and seasonal stopovers to exposed prey.",
+  "item": 21,
+  "category": "Vertebrates"
+ },
+ {
+  "status": "Planned",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": null,
+  "name": "Redhead duck",
+  "latin": "",
+  "note": "Model winter rafts, diving for shoal grass rhizomes and trips to fresh water.",
+  "item": 21,
+  "category": "Vertebrates"
+ },
+ {
+  "status": "Planned",
+  "kind": "Animals",
+  "habitat": "Shallows",
+  "id": null,
+  "name": "Lesser scaup",
+  "latin": "",
+  "note": "Winter diving flocks feed on shallow benthic invertebrates in sheltered bays.",
+  "item": 21,
+  "category": "Vertebrates"
+ },
+ {
+  "status": "Planned",
+  "kind": "Animals",
+  "habitat": "Marsh & swale",
+  "id": null,
+  "name": "Blue-winged teal",
+  "latin": "",
+  "note": "Dabbling migrants use shallow ponds, flooded flats and sheltered marsh edges.",
   "item": 21,
   "category": "Vertebrates"
  },

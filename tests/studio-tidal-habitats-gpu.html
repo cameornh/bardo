@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Island tidal terrain and canopy agreement</title>
+<pre id="result">Comparing the live survey with GPU samples…</pre>
+<script type="module">
+import {Wetland,wetlandGLSL} from '../src/asset-studio/wetland.js';
+import {meadowSite,submergedCoverGLSL} from '../src/asset-studio/submerged-cover.js';
+import {barrierCell,initialRunup} from '../src/asset-studio/barrier-geology.js';
+import {worldAtShore} from '../src/asset-studio/coastal-fauna.js';
+
+function check(){
+ const gl=document.createElement('canvas').getContext('webgl2');
+ if(!gl)throw Error('WebGL 2 unavailable');
+ const program=gl.createProgram();
+ function stage(type,body){
+  const shader=gl.createShader(type);
+  gl.shaderSource(shader,'#version 300 es\nprecision highp float;precision highp int;\n'+body);
+  gl.compileShader(shader);
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+  gl.attachShader(program,shader);
+  gl.deleteShader(shader);
+ }
+ stage(gl.VERTEX_SHADER,wetlandGLSL+submergedCoverGLSL+`
+ layout(location=0) in vec2 p;
+ out vec2 result;
+ void main(){
+  float h=landHeight(p);
+  vec2 grad=vec2(landHeight(p+vec2(.4,0)),landHeight(p+vec2(0,.4)))-h;
+  result=vec2(h,meadowCover(p+survey,landShoreDist(p),-h,length(grad)/.4,dot(p+survey,vec2(.906308,-.422618))));
+  gl_Position=vec4(0.,0.,0.,1.);
+  gl_PointSize=1.;
+ }`);
+ stage(gl.FRAGMENT_SHADER,'out vec4 c;void main(){c=vec4(0.);}');
+ gl.transformFeedbackVaryings(program,['result'],gl.INTERLEAVED_ATTRIBS);
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);
+ const uniform=name=>gl.getUniformLocation(program,name);
+ const input=gl.createBuffer(),output=gl.createBuffer();
+ gl.bindBuffer(gl.ARRAY_BUFFER,input);
+ gl.enableVertexAttribArray(0);
+ gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+ gl.enable(gl.RASTERIZER_DISCARD);
+ let worst;
+ let count=0,vegetated=0,heightError=0,coverError=0;
+ for(const seed of [2187,3,8143]){
+  const land=new Wetland(seed,undefined,null,1,initialRunup);
+  const origin=.906308*land.x-.422618*land.z;
+  const {inlet}=barrierCell(origin,land.coastProfile[3]);
+  const samples=[];
+  for(const center of [0,inlet-origin]){
+   for(let a=-74;a<74;a+=5)for(let d=-77;d<351;d+=5){
+    samples.push(...worldAtShore(land,d,center+a));
+   }
+  }
+  const positions=new Float32Array(samples),gpu=new Float32Array(samples.length);
+  gl.bufferData(gl.ARRAY_BUFFER,positions,gl.STREAM_DRAW);
+  gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER,output);
+  gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,gpu.byteLength,gl.STREAM_READ);
+  gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,output);
+  gl.uniform2f(uniform('survey'),land.x,land.z);
+  gl.uniform4fv(uniform('coastProfile'),land.coastProfile);
+  gl.uniform1f(uniform('barrierRunup'),land.barrierRunup);
+  gl.beginTransformFeedback(gl.POINTS);
+  gl.drawArrays(gl.POINTS,0,positions.length/2);
+  gl.endTransformFeedback();
+  gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,gpu);
+  for(let i=0;i<gpu.length;i+=2){
+   const x=positions[i],z=positions[i+1],h=land.height(x,z);
+   const cover=meadowSite(land,x,z,h).cover;
+   if(Math.abs(h-gpu[i])>heightError)worst={seed,x,z,d:land.shoreDistance(x,z),h,gpu:gpu[i],grade:land.slope(x,z)};
+   heightError=Math.max(heightError,Math.abs(h-gpu[i]));
+   coverError=Math.max(coverError,Math.abs(cover-gpu[i+1]));
+   if(cover>.5)vegetated++;
+   count++;
+  }
+ }
+ gl.disable(gl.RASTERIZER_DISCARD);
+ gl.deleteBuffer(input);gl.deleteBuffer(output);gl.deleteProgram(program);
+ const glError=gl.getError();
+ return {count,vegetated,worst,heightError,coverError,glError,
+  pass:vegetated>400&&heightError<.003&&coverError<.01&&!glError};
+}
+try{document.getElementById('result').textContent=JSON.stringify(check(),null,2);}
+catch(error){document.getElementById('result').textContent=String(error);}
+</script>

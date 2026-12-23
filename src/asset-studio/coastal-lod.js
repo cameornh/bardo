@@ -7,7 +7,7 @@ import * as T from 'three';
 import {plantWindow} from './coastal-phenology.js';
 import {markProfile,ribbonWidth} from './gaussian-marks.js';
 import {reedPartMatrix} from './reed-stand.js';
-import {BITTER_PANIC_COLOR,COASTAL_SPECIES,SPECIES_BY_ID,speciesSuitability} from './coastal-flora.js';
+import {BITTER_PANIC_COLOR,COASTAL_SPECIES,SPECIES_BY_ID,clonalGrowth,speciesSuitability} from './coastal-flora.js';
 
 export const HORIZON_TILE=54;
 const LOG20=Math.log(20);
@@ -593,6 +593,20 @@ export function horizonStandsForCell(land,hx,hz,continuous=false,stride=1){
    out.push({bedY:y,x:px,y:y+halfH*0.95,z:pz,yaw,radXZ,halfH,leanX:env.windDirX*0.16,leanZ:env.windDirZ*0.16,rgb,ao:0.92,thickRatio:0.86,density:0.54,soft:0.88});
   }
   if(continuous){
+   // One distant lobe represents a cohort. Estimate its projected area
+   // from the same expansion probability as the individual rooted stand.
+   const spec=species[guild];
+   if(land.barrierRunup && spec?.spread){
+    const pressure=clonalGrowth(spec,land.clonalHabitat(env))*speciesSuitability(spec,env)*land.cloneCover(px,pz);
+    const cohort=out[first],occupied=pressure*step*step*.78;
+    // A band of suitable elevations is longer along a contour than
+    // across it. Conserve the ellipse area when narrowing the slope axis.
+    const across=step*env.slope;
+    const aspect=Math.hypot(1,Math.min(2,across/spec.spreadRadius*2));
+    if(aspect>1.01)cohort.yaw=Math.atan2(env.slopeX,-env.slopeZ);
+    cohort.radXZ=Math.sqrt((cohort.radXZ**2+occupied/Math.PI)*aspect);
+    cohort.thickRatio/=aspect;
+   }
    if(heads[guild])Object.assign(out[first],heads[guild]);
    for(let i=first;i<out.length;i++)out[i].guild=species[guild]?.guild;
   }

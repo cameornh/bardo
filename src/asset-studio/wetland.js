@@ -1,5 +1,6 @@
 import {varyCrowns} from './individual-traits.js';
-import {marshById,recruitMarsh} from './salt-marsh.js';
+import {creekCurrent,drainageAxis,seepPotential} from './tidal-landforms.js';
+import {inundation,marshById,recruitMarsh} from './salt-marsh.js';
 import {recruitPalms} from './hammock-palms.js';
 import {myrtleOak,recruitScrub} from './dune-scrub.js';
 import {barrierCell, barrierFacies, barrierHeight, barrierGLSL, inletStrength, inletOffset, sedimentCore} from './barrier-geology.js';
@@ -14,7 +15,7 @@ import {
  ALONG_DIR_X, ALONG_DIR_Z, INLAND_DIR_X, INLAND_DIR_Z,
  DEFAULT_COASTAL_CLIMATE, climateHydrology
 } from './coastal-climate.js';
-import {COASTAL_SPECIES, SPECIES_BY_ID, phenotypicPlasticity, speciesSuitability} from './coastal-flora.js';
+import {COASTAL_SPECIES, SPECIES_BY_ID, clonalGrowth, phenotypicPlasticity, speciesSuitability} from './coastal-flora.js';
 
 export const REED_TILE = 18;
 const BALD_CELL = 11;
@@ -49,9 +50,9 @@ function crossShore(x, z) {
 
 // Landward marine influence extends into a low lagoon bed; dry sills keep
 // adjacent interdune hollows fresh. The water table still uses the island lens.
-function baySalt(profile,along,d,h,sea,runup=0) {
+export function baySalt(profile,along,d,h,sea,runup=0) {
  let bay=.72*smoothstep(235,275,d);
- if(runup && d>0 && d<275 && h<sea+1.1)bay=Math.max(bay,.64*inletStrength(along,d,profile[3])*(1-smoothstep(.1,1.1,h-sea)));
+ if(runup && d>0 && d<275 && h<sea+1.1)bay=Math.max(bay,.63*smoothstep(186,232,d)*(1-smoothstep(.12,.68,h-sea)),.64*inletStrength(along,d,profile[3])*(1-smoothstep(.1,1.1,h-sea)));
  if(!profile || d<=170 || d>=260 || h>sea+1.1)return bay;
  const depression=-lagoonFloor(along,d,profile[3]);
  return Math.max(bay,.49*smoothstep(.1,1.8,depression)*(1-smoothstep(.1,1.1,h-sea)));
@@ -210,7 +211,20 @@ export const wetlandGLSL = `
    backBay+=lagoonFloor(along,shore,coastProfile.w)*smoothstep(155.,175.,shore)*(1.-smoothstep(275.,300.,shore));
   float micro=.065*(landNoise(vec2(along/5.5,crossV/5.5))-.5);
   return barrierHeight((1.-beachFactor)*surf+beachFactor*(berm+foredune+swale+backDunes+backBay+micro),along,shore,extra);
- }`;
+ }
+ float baySalt(vec2 pos,float d,float h,float sea){
+  float bay=.72*smoothstep(235.,275.,d);
+  if(barrierRunup>0. && d>0. && d<275. && h<sea+1.1){
+   float a=dot(pos+survey,vec2(.906308,-.422618));
+   bay=max(bay,.63*smoothstep(186.,232.,d)*(1.-smoothstep(.12,.68,h-sea)));
+   bay=max(bay,.64*barrierFacies(a,d,0.).x*(1.-smoothstep(.1,1.1,h-sea)));
+  }
+  if(coastProfile.x<=0. || d<=170. || d>=260. || h>sea+1.1)return bay;
+  float along=dot(pos+survey,vec2(.906308,-.422618));
+  float depression=-lagoonFloor(along,d,coastProfile.w);
+  return max(bay,.49*smoothstep(.1,1.8,depression)*(1.-smoothstep(.1,1.1,h-sea)));
+ }
+`;
 
 // Continuous coastal environmental fields matching CPU Wetland.environment(x,z).
 // coastalClimateA = vec4(seaLevel, lensHeight, capillaryFringe, saltScale)
@@ -220,17 +234,6 @@ export const coastalFieldsGLSL = `
  struct CoastalField{
   float h,d,waterTable,moisture,salinity,windExposure,saltSpray,sandMobility,organicMatter,rosemaryInhibition;
  };
- float baySalt(vec2 pos,float d,float h,float sea){
-  float bay=.72*smoothstep(235.,275.,d);
-  if(barrierRunup>0. && d>0. && d<275. && h<sea+1.1){
-   float a=dot(pos+survey,vec2(.906308,-.422618));
-   bay=max(bay,.64*barrierFacies(a,d,0.).x*(1.-smoothstep(.1,1.1,h-sea)));
-  }
-  if(coastProfile.x<=0. || d<=170. || d>=260. || h>sea+1.1)return bay;
-  float along=dot(pos+survey,vec2(.906308,-.422618));
-  float depression=-lagoonFloor(along,d,coastProfile.w);
-  return max(bay,.49*smoothstep(.1,1.8,depression)*(1.-smoothstep(.1,1.1,h-sea)));
- }
  float baldStrength(vec2 pos,float d,float h){
   float baseDatum=coastalClimateA.x,lensHeight=coastalClimateA.y,capFringe=coastalClimateA.z,saltScale=coastalClimateA.w;
   float moistIdx=coastalClimateB.x;
@@ -454,7 +457,13 @@ export class Wetland {
  addTidalCurrent(flow,x,z,rate){
   if(!this.barrierRunup || !rate)return;
   const a=ALONG_DIR_X*(x+this.x)+ALONG_DIR_Z*(z+this.z),d=this.shoreDistance(x,z);
-  const speed=clamp(5*rate,-.9,.9)*inletStrength(a,d,this.coastProfile[3]);
+  const jet=inletStrength(a,d,this.coastProfile[3]);
+  const branch=creekCurrent(a,d,this.coastProfile[3],rate);
+  if(branch){
+   flow.x+=(1-jet)*(branch.cross*INLAND_DIR_X+branch.along*ALONG_DIR_X);
+   flow.z+=(1-jet)*(branch.cross*INLAND_DIR_Z+branch.along*ALONG_DIR_Z);
+  }
+  const speed=clamp(5*rate,-.9,.9)*jet;
   const bend=9/56*Math.cos(d/56)+4/29*Math.cos(d/29+.6);
   flow.x+=speed*(INLAND_DIR_X+bend*ALONG_DIR_X);
   flow.z+=speed*(INLAND_DIR_Z+bend*ALONG_DIR_Z);
@@ -464,7 +473,7 @@ export class Wetland {
   if(!this.barrierRunup)return null;
   const along=ALONG_DIR_X*(this.x+x)+ALONG_DIR_Z*(this.z+z),d=this.shoreDistance(x,z);
   const f=barrierFacies(along,d,backshoreExtension(this.coastProfile,along),this.coastProfile[3],this.barrierRunup);
-  return sedimentCore(along,d,f.sheet,f.cut);
+  return sedimentCore(along,d,f.sheet,f.cut,f.shoal);
  }
 
  shoreDistance(x, z) {
@@ -475,6 +484,15 @@ export class Wetland {
   const dx = this.height(x + 0.4, z) - h;
   const dz = this.height(x, z + 0.4) - h;
   return Math.hypot(dx, dz) / 0.4;
+ }
+
+ // Location estimate only. The external head can vary independently
+ // of the longer-lived freshwater lens during ebb.
+ seepSite(x,z,externalHead=this.climate.seaLevelOffset){
+  if(!this.barrierRunup)return 0;
+  const e=this.environment(x,z),d=e.shoreDistance;
+  const a=ALONG_DIR_X*(x+this.x)+ALONG_DIR_Z*(z+this.z);
+  return seepPotential(e,barrierFacies(a,d,backshoreExtension(this.coastProfile,a),this.coastProfile[3],this.barrierRunup),externalHead);
  }
 
  // Cover every sample feeding a wind estimate, including the caller's
@@ -607,6 +625,25 @@ export class Wetland {
   return smoothstep(0.16, 0.80, 0.62 * macro + 0.38 * meso);
  }
 
+ // Initial vegetative spread is limited by establishment niches, annual
+ // flooding, safe rooting surface and the spatial reach of mature clones.
+ // The same occupancy drives both individual ramets and distant cohorts.
+ cloneCover(x,z){
+  const wx=x+this.x,wz=z+this.z;
+  return smoothstep(.21,.55,.72*noise(wx/15,wz/15)+.28*noise(wx/4,wz/4));
+ }
+ clonalHabitat(env){
+  const wet=inundation(env.elevation-this.climate.seaLevelOffset);
+  const saline=smoothstep(.13,.43,env.salinity);
+  const bank=1-smoothstep(.14,.44,env.slope);
+  return {
+   tidal:bank*saline*(.25+.75*smoothstep(0,.15,wet))*(1-smoothstep(.78,1,wet)),
+   fresh:bank*(1-saline)*smoothstep(-.55,-.25,env.elevation-this.climate.seaLevelOffset),
+   dune:(1-wet)*(1-smoothstep(.28,.58,env.slope)),
+   understory:(1-wet)*(1-smoothstep(.08,.36,env.sandMobility))
+  };
+ }
+
  // Deterministic, travel-order-independent clonal recruitment across all active coastal species.
  crowns(tx, tz, assetsOrCount = COASTAL_SPECIES.length) {
   const speciesPool = [];
@@ -640,30 +677,32 @@ export class Wetland {
   const out = [];
   const nearSame = (x, z, clearance) => out.some(p => (p.x-x)**2+(p.z-z)**2 < clearance*clearance);
 
-  const emitColony = (entry, cx, cz, founderIdx, patchVal = 0.5, founderEnv) => {
+  const emitColony = (entry, cx, cz, founderIdx, patchVal = 0.5, founderEnv, cloneRandom) => {
+   const draw = cloneRandom ?? r;
    const {variant, spec} = entry;
    const [rMin, rMax] = spec.ramets;
    const denseHummock = patchVal > 0.42 && (spec.guild === 'foredune' || spec.guild === 'wetland' || spec.id === 'beach-elder');
    const maxRamets = denseHummock ? rMax + 1 : rMax;
-   const count = rMin + Math.floor(r() * (maxRamets - rMin + 1));
-   const orientation = r() * Math.PI * 2;
-   const colonyScale = (denseHummock ? 0.84 : 0.78) + 0.34 * r();
+   const count = rMin + Math.floor(draw() * (maxRamets - rMin + 1));
+   const orientation = draw() * Math.PI * 2;
+   const colonyScale = (denseHummock ? 0.84 : 0.78) + 0.34 * draw();
    const isSward = typeof founderIdx === 'string' && founderIdx.startsWith('sward-');
    const clearScale = isSward ? 0.46 : (denseHummock ? 0.56 : 0.72);
    for (let j = 0; j < count; j++) {
     // A Serenoa colony follows creeping, occasionally forked rhizomes.
-    const azimuthJitter = r();
+    const azimuthJitter = draw();
     const saw = spec.id === 'saw-palmetto';
     const angle = saw ? orientation + (j === 2 ? Math.PI : 0) + .59*(azimuthJitter-.5)
                       : orientation + j * 2.39996 + .45*azimuthJitter;
-    const reach = !j ? 0 : spec.spreadRadius * (saw ? (j === 3 ? .87 : .50) + .13*r() : Math.sqrt(r()));
+    const reach = !j ? 0 : spec.spreadRadius * (saw ? (j === 3 ? .87 : .50) + .13*draw() : Math.sqrt(draw()));
     const x = cx + reach * Math.cos(angle), z = cz + reach * Math.sin(angle);
     const env = j===0 && founderEnv ? founderEnv : this.environment(x, z);
     const {elevation:y,slopeX,slopeZ}=env;
     const suit = speciesSuitability(spec, env);
     if (suit < 0.07) continue;
+    if (cloneRandom && j && suit*clonalGrowth(spec,this.clonalHabitat(env))<.035) continue;
     if (nearSame(x, z, spec.minClearance * clearScale)) continue;
-    const plast = phenotypicPlasticity(spec, env, r);
+    const plast = phenotypicPlasticity(spec, env, draw);
     const size = Math.max(0.45, Math.min(1.45, colonyScale * plast.sizeScale));
 
     const recruit=recruits.get(spec.id);
@@ -672,11 +711,11 @@ export class Wetland {
     const young=recruit!==undefined && hash(x+this.x,z+this.z)<(spec.id==='cabbage-palm'?.34:.12);
     out.push({
      id: 'stand/' + tx + '/' + tz + '/' + founderIdx + '/' + j,
-     x, y, z, terrainY:y, yaw: r() * Math.PI * 2, size, variant:young?recruit:variant, speciesId: spec.id,
-     subVariant: r() < 0.5 ? 0 : 1,
+     x, y, z, terrainY:y, yaw: draw() * Math.PI * 2, size, variant:young?recruit:variant, speciesId: spec.id,
+     subVariant: draw() < 0.5 ? 0 : 1,
      vitality: plast.vitality, leanX: plast.leanX, leanZ: plast.leanZ,
      slopeX, slopeZ,
-     hueShift: (r() - 0.5) * 0.16
+     hueShift: (draw() - 0.5) * 0.16
     });
    }
   };
@@ -778,6 +817,40 @@ export class Wetland {
     }
    }
   }
+  // The founder lottery alone leaves large gaps even where a clone can
+  // close its canopy. Sample independent rhizome fronts, then let ramets
+  // compete with established crowns for rooting space (also at stand edges).
+  if(this.barrierRunup){
+   const clones=speciesPool.filter(e=>e.spec.spread);
+   const step=REED_TILE/10,sea=this.climate.seaLevelOffset;
+   if(clones.length&&this.shoreDistance((tx+.5)*REED_TILE,(tz+.5)*REED_TILE)>0){
+    const weights=new Float64Array(clones.length);
+    for(let i=0;i<100;i++){
+     const draw=randomSequence(salt^Math.imul(i+1,0x6e39e3b5));
+     const x=tx*REED_TILE+step*(i%10+draw()),z=tz*REED_TILE+step*(Math.floor(i/10)+draw());
+     const h=this.height(x,z);
+     if(h<sea-.54||h>sea+6.2)continue;
+     const cover=this.cloneCover(x,z);
+     if(draw()>=cover||nearSame(x,z,.39))continue;
+     const env=this.environment(x,z,h),habitat=this.clonalHabitat(env);
+     let total=0;
+     for(let j=0;j<clones.length;j++){
+      const spec=clones[j].spec;
+      weights[j]=clonalGrowth(spec,habitat)*speciesSuitability(spec,env);
+      total+=weights[j];
+     }
+     if(draw()>=total)continue;
+     let pick=draw()*total;
+     for(let j=0;j<clones.length;j++){
+      pick-=weights[j];
+      if(pick<0){
+       emitColony(clones[j],x,z,'rhizome-'+i,cover,env,draw);
+       break;
+      }
+     }
+    }
+   }
+  }
   if(regional?.size)recruitPalms(this,tx,tz,REED_TILE,out,regional,randomSequence(salt^0x46e6f825));
   if(marsh)recruitMarsh(this,tx,tz,REED_TILE,out,marsh,randomSequence(salt^0x319de156));
   if(scrub!==undefined)recruitScrub(this,tx,tz,REED_TILE,out,scrub,randomSequence(salt^0x33dc853e));
@@ -845,6 +918,20 @@ export class Wetland {
    const z=ALONG_DIR_Z*along+INLAND_DIR_Z*cross-this.z;
    return [x,this.height(x,z)+lift,z];
   };
+  if(this.barrierRunup && (key==='tidal-flats'||key==='barrier-survey')){
+   const pitch=profile[3]/3.2;
+   let a=(Math.floor(along0/pitch)+.5)*pitch;
+   // Find a visible pond and avoid cutting a transect through a tidal inlet.
+   let best=-Infinity;
+   for(let i=-3;i<=3;i++){
+    const mid=(Math.floor(along0/pitch)+.5+i)*pitch;
+    const reach=Math.sin(2.37*Math.floor(mid/pitch)+.8);
+    const score=reach-.12*Math.abs(i)-3*inletStrength(mid,150,profile[3]);
+    if(score>best){a=mid;best=score;}
+   }
+   if(key==='barrier-survey')return {position:point(a+39,137,331),target:point(a,137,0)};
+   return {position:point(a+15,282,67),target:point(a+drainageAxis(231),231,0)};
+  }
   if(key==='inlet'||key==='overwash'){
    if(!this.barrierRunup)return null;
    const cell=barrierCell(along0,profile[3]);

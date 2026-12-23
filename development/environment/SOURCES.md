@@ -179,3 +179,9 @@ Lightning and transient currents in the [live beach](../../tests/asset-studio.ht
 
 - [Bruneton, reference atmosphere parameters](https://ebruneton.github.io/precomputed_atmospheric_scattering/atmosphere/demo/demo.cc.html) · The molecular extinction coefficient and exponential density scales of 8 km and 1.2 km used in the [incident light model](../../src/asset-studio/droplet-illumination.js).
 - [NASA Deep Blue, aerosol optical depth](https://earth.gsfc.nasa.gov/climate/data/deep-blue/science) and [Atmospheric Chemistry and Physics, aerosol size and the Ångström exponent](https://acp.copernicus.org/articles/23/1641/2023/) · Basis for relating aerosol optical depth to wavelength. The marine exponent of 0.85, volcanic exponent of 1.5, 550 nm reference and uniform 16–24 km elevated layer are modeling assumptions for this experiment.
+
+## 2026-12-23
+
+- [National Park Service, Gulf Islands National Seashore geologic resources inventory](https://irma.nps.gov/DataStore/FileSource/Get/2266058?filename=GUIS_GRI_Report_2019_508.pdf#page=37) · Chat · Barrier landforms and flood and ebb shoals on the two sides of an inlet. See the [tidal habitat survey](TIDAL-HABITATS.md).
+- [Encyclopedia of Geomorphology, quicksand](https://courses.ess.washington.edu/ess-306/links/Goudie_Encyclopedia_of_Geomorphology.pdf#page=868) · Chat · Upward hydraulic gradient as a possible cause of effective stress loss. The beach currently estimates potential sites only.
+- Chat · Aerial photograph with dark beds on each side of a barrier, two diagrams and an inlet photograph supplied December 23. Used to check interruptions in plant cover, pond sills, channel branching and the orientation of the tidal deltas.

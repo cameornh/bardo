@@ -28,6 +28,7 @@ import {startStudioApp} from '../../src/asset-studio/main.js';
 import {StudioView} from '../../src/asset-studio/view.js';
 import {REGIONAL_FAUNA,CoastalFaunaSim,worldAtShore,collectFaunaEllipsoids} from '../../src/asset-studio/coastal-fauna.js';
 import {coastalPropsForTile,wrackSize} from '../../src/asset-studio/coastal-props.js';
+import {meadowSite} from '../../src/asset-studio/submerged-cover.js';
 import {REED_TILE} from '../../src/asset-studio/wetland.js';
 import {plantedCrown,reedPartMatrix} from '../../src/asset-studio/reed-stand.js';
 import {Box3,Vector3} from 'three';
@@ -111,6 +112,8 @@ export async function openField(){
   animals.set('hermit-crab',{a:giant});young.set('hermit-crab',small);
  }
  const sites=new Map();
+ const grasses=new Map([['seagrass-bed','turtle'],['shoal-grass','shoal'],['manatee-grass','manatee']]);
+ const bestBed=new Map();
  const subjects=['crown-coral','live-sea-star','seagrass-bed','shoal-grass','manatee-grass','sea-whip','sea-sponge','pen-shell','live-sand-dollar','benthic-algae','algal-crust','pore-sponge','sea-star','sargassum-wrack','ribbed-valve','pen-nacre','shell-calc','sand-dollar'];
  const seen=new Set();
  for(let i=0;i<90&&sites.size<subjects.length;i++)for(const d of [-44,-21,-60,6,14,245,270]){
@@ -121,6 +124,18 @@ export async function openField(){
   const tile=coastalPropsForTile(land,tx,tz,null,true,true,true);
   for(const item of tile.items){
    const id=item.materialId;
+   // Frame a naturally occurring stand with enough water over it for a
+   // submerged camera. Prefer neighbours of the same growth form.
+   if(grasses.has(id)){
+    if(item.y>sea.seaLevel-.64)continue;
+    const bed=meadowSite(land,item.x,item.z);
+    const score=bed.cover?bed.cover*bed[grasses.get(id)]/(bed.turtle+bed.shoal+bed.manatee):0;
+    if(score>(bestBed.get(id)??-1)){
+     bestBed.set(id,score);
+     sites.set(id,item);
+    }
+    continue;
+   }
    // Pair the live exterior with a naturally cup-up shell on dry sand.
    if(id==='shell-calc'&&(item.anchor?.origin!=='coquina-shell'||!item.concave||item.y<sea.seaLevel+.15))continue;
    if(id==='sand-dollar'&&item.y<sea.seaLevel+.4)continue;
@@ -395,7 +410,7 @@ export async function openField(){
     x+=.013*Math.cos(w.yaw);z+=.013*Math.sin(w.yaw);y+=.005;
     dir.x=Math.sin(w.yaw);dir.z=-Math.cos(w.yaw);
    }
-   const size=r*({"epiphytes":.093,"spionid":.84,"live-sand-dollar":1.16,"benthic-algae":1.42,"pore-sponge":1.5,"pen-shell":1.35,"sea-sponge":1.5,"sea-whip":1.63,"sea-star":.47,"sand-dollar":1.16,"shell-calc":1.16,"seagrass-bed":.45,"shoal-grass":.45,"manatee-grass":.44}[id]??1);
+   const size=r*({"epiphytes":.093,"spionid":.84,"live-sand-dollar":1.16,"benthic-algae":1.42,"pore-sponge":1.5,"pen-shell":1.35,"sea-sponge":1.5,"sea-whip":1.63,"sea-star":.47,"sand-dollar":1.16,"shell-calc":1.16,"seagrass-bed":.45,"shoal-grass":.32,"manatee-grass":.44}[id]??1);
    box.setFromCenterAndSize(new Vector3(x,y,z),new Vector3(size*2,size*1.5,size*1.6));
    if(id==='crown-coral'){
     const {x,y,z,h,viewAngle:a}=sites.get(id).anchor.coral.colony;
@@ -452,11 +467,16 @@ export async function openField(){
    dir.set(-.85,.53,-1);
    center.y+=.018;
   }
+  if(grasses.has(id)){
+   const a=sites.get(id).viewAngle;
+   dir.set(Math.cos(a),.8,Math.sin(a));
+  }
   if(id==='epiphytes')center.y+=.088;
   if(id==='algal-crust')dir.set(.40,.22,1);
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
   const range=id===barnacle?.093:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
+   grasses.has(id)?Math.min(.59,distance):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
   camera.position.copy(center).addScaledVector(dir.normalize(),range);
   camera.fov=2*Math.atan(height*.5/range)*180/Math.PI;
@@ -474,6 +494,7 @@ export async function openField(){
   if(fishProfiles[id])view.headlampIntensity=id==='southern-flounder'?1.24:1.13;
   if(development[id]?.aquatic)view.headlampIntensity=.52;
   if(id===barnacle)view.headlampIntensity=.416;
+  if(grasses.has(id))view.headlampIntensity=.42;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
   if(id==='algal-crust')view.headlamp=false;
   if(shellCase){view.headlamp=true;view.headlampIntensity=id==='bead-hermit'?.31:id==='hermit-crab'?.37:.55;}

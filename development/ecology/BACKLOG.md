@@ -114,9 +114,9 @@ Active checkpoints preserve an ongoing escape and the fast reserve. Away populat
 
 Items 1–13 have a first pass. All eight broader sections in items 14–21 still need work. Keep the count of forms separate from progress on behavior, food accounting, reproduction and seasonal validation.
 
-The [expanded diversity backlog](DIVERSITY.md) lists 187 more visible natural forms and their first interactions. Shell Island currently covers 103 of the 290 working slots (36%). There are 40 of 75 plants and algae, 43 of 155 invertebrates and 20 of 60 vertebrates. The old 71% estimate used a smaller checklist that included population effects.
+The [expanded diversity backlog](DIVERSITY.md) lists 190 more visible natural forms and their first interactions. Shell Island currently covers 103 of the 293 working slots (35%). There are 40 of 75 plants and algae, 43 of 155 invertebrates and 20 of 63 vertebrates. The old 71% estimate used a smaller checklist that included population effects.
 
-The [field guide](../../tests/results/shell-island-field-guide/index.html) has 113 visible forms including ten imagined animals, plus five aggregate effects and six shore finds. Its 124 captures and 189 planned entries include two additional proposals outside the natural roster, marine larvae and litter fungi. Every visible addition needs a recognizable form and a refreshed screenshot. Count shared forms once and keep microscopic populations at aggregate scale.
+The [field guide](../../tests/results/shell-island-field-guide/index.html) has 113 visible forms including ten imagined animals, plus five aggregate effects and six shore finds. Its 124 captures and 192 planned entries include two additional proposals outside the natural roster, marine larvae and litter fungi. Every visible addition needs a recognizable form and a refreshed screenshot. Count shared forms once and keep microscopic populations at aggregate scale.
 
 **Animal travel.** The [return tests](../../tests/studio-wildlife-travel.test.js) exercise the mobile roster across Gulf and bay sectors, winter visitors, constrained ground and water paths, mobile bed cover and microscopic samples. Active saves keep exact poses. On unload, keep the census, durable habitat sites and any essential local anchors. [Travel checks](TRANSFERS.md#animal-travel) cover rigid parts, sand ceilings and multi-tile walls. Check changing tides and gate history, and test the cost of many simultaneous pools on a heavily edited beach.
 
@@ -145,6 +145,8 @@ The Microhabitats transects show millimetre-scale copepods, swale midge larvae a
 For every plant or animal change, update `tools/asset-studio/field-inventory.mjs` and refresh the affected screenshots with `node tools/asset-studio/field-guide.mjs --capture <preview-url> <disposable-browser-port> <ids...>`. Omit IDs for the full set. Rebuild the standalone copy with `node tools/asset-studio/field-guide.mjs --portable /private/tmp/Shell-Island-Field-Guide.html`. The guide tests check the rosters and unique image files.
 
 ### Salt marsh
+
+The [barrier survey](../environment/TIDAL-HABITATS.md) now includes annual inundation, clonal establishment and a salinity transition from freshwater reeds to low marsh cordgrass. Submerged meadow sites share depth, light, substrate and scour estimates with the aerial view. The [duck plans](DIVERSITY.md) cover diving and dabbling species.
 
 [Sea oxeye, saltgrass, perennial glasswort and saltwort](../../tests/results/shell-island-field-guide/index.html#marsh) establish in open gaps and spread vegetatively. Local salinity, moisture, slope, sand movement and the fraction of a representative year flooded by the Gulf tide affect establishment. The [recruitment check](../../tests/studio-salt-marsh.test.js) compares 121 back-barrier tiles on seed 2187 with the same tiles reconstructed in reverse order using the worker’s planting information. Prior species retain their original sites.
 

@@ -20,7 +20,7 @@ export function benthicHabitat(depth, shore, slope, patch) {
 
 const grasses = {
  'seagrass-bed': {length:.40, width:.0056, thickness:.0010, color:[.074,.23,.077]},
- 'shoal-grass': {length:.24, width:.0024, thickness:.0009, color:[.13,.28,.085]},
+ 'shoal-grass': {length:.24, internodeScale:.54, width:.0024, thickness:.0009, color:[.13,.28,.085]},
  'manatee-grass': {length:.47, width:.0025, thickness:.0025, color:[.082,.24,.12]}
 };
 
@@ -47,7 +47,12 @@ export function meadow(land, x, z, sea, habitat, random, emit, live=false) {
  const female=random()<.5,reproductive=random()<.23,bloom=random()*.999;
  const initialFan=heading+1.2;
  const finePatch=live && id==='shoal-grass';
- const shoots=(finePatch?9:5)+Math.floor(4*habitat.cover+random()*2);
+ // A similar length of runner carries more nodes on short-internode
+ // species. Preserve the old patch survey where no length was supplied.
+ const spacing=live?(form.internodeScale??1):1;
+ const shoots=habitat.runnerLength!=null
+  ?Math.max(1,Math.round(habitat.runnerLength/((.055+.095*.5)*spacing)))
+  :(finePatch?9:5)+Math.floor(4*habitat.cover+random()*2);
  const roots=[];
  for(let s=0;s<shoots;s++){
   const y=land.height(rx,rz),root=[rx,y,rz],room=sea-y-.09;
@@ -86,7 +91,7 @@ export function meadow(land, x, z, sea, habitat, random, emit, live=false) {
   }
   heading+=(random()-.5)*1.06;
   if(branch&&s===shoots-3){rx=branch.x;rz=branch.z;heading=branch.heading;}
-  const step=(.055+random()*.095)*(live && id==='shoal-grass'?.54:1);
+  const step=(.055+random()*.095)*spacing;
   rx+=step*Math.cos(heading);rz+=step*Math.sin(heading);
  }
  if(!roots.length)return;

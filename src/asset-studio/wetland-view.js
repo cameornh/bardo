@@ -1,3 +1,4 @@
+import {submergedCoverGLSL} from './submerged-cover.js';
 import {islandGrid} from './island-shore/terrain-grid.js';
 import {packedHeightGLSL,AeolianView,islandGroundVertex,islandTerrainGLSL} from './island-shore/aeolian-view.js';
 import {displacementGLSL,sandReliefShader} from './ground-surface.js';
@@ -357,7 +358,7 @@ export class WetlandView{
      }
      standCover=0.;`)
     .replace('if(granular){',isPatch?'if(false){':'if(granular){'),
-   fragmentShader:(isPatch?'#define SAND_PATCH\n':'')+wetlandGLSL+reflectedSurfaceClip+cloudShadowGLSL+cloudSkyGLSL+aerialVeilGLSL+'uniform vec3 marineHorizon,marineZenith;\n'+coastalCausticReceiver+coastalSedimentGLSL+habitat+'varying vec2 duneSlope;\nuniform vec4 coastalClimateA,coastalClimateB,ecoStateA,ecoStateB,weatherA;\nuniform int coastalOverlay;\nuniform float hazeDensity;\nuniform bool sandPatchActive;\n'+(view.beachDetail?'uniform vec4 ecoFloraA,ecoFloraB;\n'+ecoFloraGLSL:'')+bed.fragmentShader
+   fragmentShader:(isPatch?'#define SAND_PATCH\n':'')+wetlandGLSL+submergedCoverGLSL+reflectedSurfaceClip+cloudShadowGLSL+cloudSkyGLSL+aerialVeilGLSL+'uniform vec3 marineHorizon,marineZenith;\n'+coastalCausticReceiver+coastalSedimentGLSL+habitat+'varying vec2 duneSlope;\nuniform vec4 coastalClimateA,coastalClimateB,ecoStateA,ecoStateB,weatherA;\nuniform int coastalOverlay;\nuniform float hazeDensity;\nuniform bool sandPatchActive;\n'+(view.beachDetail?'uniform vec4 ecoFloraA,ecoFloraB;\n'+ecoFloraGLSL:'')+bed.fragmentShader
     .replace('pigmentFlecks(p,vec3(0,1,0),fleckAmount,base);','')
     .replace(`if(granular){\n   const float d=${sandGradD};\n   float fade=1.-smoothstep(25.,65.,length(cameraPosition.xz-p.xz));\n   vec2 sSlope=vec2(sandHeight(p.xz-vec2(d,0))-sandHeight(p.xz+vec2(d,0)),sandHeight(p.xz-vec2(0,d))-sandHeight(p.xz+vec2(0,d)))/(2.*d);\n   vec2 lSlope=localSurface(p.xz).yz;\n   n=normalize(vec3((sSlope.x+lSlope.x)*fade,1.,(sSlope.y+lSlope.y)*fade));\n  }`,`vec2 sSlope=vec2(0.);float fade=0.;
   if(granular){
@@ -446,7 +447,7 @@ export class WetlandView{
      base=mix(base,vec3(.87,.82,.71),.48*smoothstep(.015,.37,facies.w));
      #ifdef SAND_PATCH
       if(localEdited(p.xz,0)){
-       float excavated=landHeight(p.xz)-p.y-facies.w;
+       float excavated=landHeight(p.xz)-p.y-facies.w-facies.y*(1.-facies.x);
        float marsh=smoothstep(75.,232.,dShore);
        float peatTop=.30+2.5*(1.-marsh)+.18*(1.+sin(coastAlong/47.))+(facies.x>.6?.13+.06*cos(coastAlong/19.):0.);
        float mudTop=peatTop+(marsh>.12?.12+.53*marsh:0.);
@@ -461,15 +462,41 @@ export class WetlandView{
     float seepFilm=max(smoothstep(.70,.96,Se),smoothstep(.42,.95,rainWet*rainPatch)*.55);
     // Organic humus accumulation in sheltered wet swales and scrub litter
     base=mix(base,vec3(.24,.23,.16),cfOrganicMatter*.42);
+    if(barrierRunup>0. && h<-.22 && h>-3.4){
+     float occupancy=meadowCover(wSand,dShore,-h,length(slope),coastAlong);
+     float leafArea=occupancy*clamp(ecoStateB.w,0.,1.42);
+     float leafVariation=landNoise(wSand*1.43)-.5;
+     float screening=1.-exp(-(1.5+1.35*smoothstep(1.5,5.5,camDist))*leafArea*(1.+.65*leafVariation));
+     base=mix(base,vec3(.028,.083,.034)*(1.+leafVariation*.46),screening);
+    }
+    float marshCover=0.;
+    if(barrierRunup>0. && dShore>24. && h>-.40 && camDist>18.){
+     // Unresolved stems and leaf litter under a clonal stand. Near the
+     // observer individual blades supply their own shade and occlusion.
+     float spread=smoothstep(.21,.55,.72*landNoise(wSand/15.)+.28*landNoise(wSand/4.));
+     // Reconstruct the low marsh even when the vertex grid spans an
+     // entire creek. A saline bank supports cordgrass after reeds drop out.
+     float damp=smoothstep(.52,.77,max(cfMoisture,Se*.87));
+     float tidal=smoothstep(.13,.43,cfSalinity);
+     float marsh=smoothstep(-.38,mix(-.16,.015,tidal),h)*(1.-smoothstep(.31,.62,h))*damp;
+     marsh*=1.-smoothstep(.14,.44,length(slope));
+     marshCover=marsh*spread*(1.-.85*cfRosemaryInhibition);
+     float below=smoothstep(48.,74.,dShore)*smoothstep(.28,1.,h)*(1.-smoothstep(.06,.36,cfSandMobility));
+     float closed=spread*max(marsh,below*.74)*(1.-.85*cfRosemaryInhibition)*beachCover;
+     vec3 floorTint=mix(vec3(.088,.125,.042),vec3(.163,.193,.052),marsh);
+     base=mix(base,floorTint,closed*smoothstep(18.,85.,camDist)*(.64+.31*landNoise(wSand/1.8)));
+    }
     // Bleached white quartz sand in allelopathic Florida rosemary balds
     base=mix(base,vec3(.93,.90,.83),cfRosemaryInhibition*.34*(1.-Se*.8));
-    // Emergent distant guild cover beyond HorizonStands (>420 m) with nebkha patch modulation and canopy micro-normal relief
-    float remote=smoothstep(420.,980.,length(cameraPosition-p));
+    // Resolve leaf area between stand samples as clusters replace individual
+    // crowns. Earlier snapshots use the original horizon crossover.
+    float remote=barrierRunup>0.?smoothstep(72.,265.,camDist):smoothstep(420.,980.,camDist);
     if(remote>.001){
      vec2 wCoord=p.xz+survey;
      float wA=dot(wCoord,coastalClimateB.yz),wC=-wCoord.x*coastalClimateB.z+wCoord.y*coastalClimateB.y;
      float farPatch=smoothstep(.16,.80,.62*landNoise(vec2(wA/24.+3.7,wC/18.-5.1))+.38*landNoise(vec2(wA/8.5-7.3,wC/6.5+11.4)));
      float reedCover=smoothstep(-.48,-.05,h)*(1.-smoothstep(.15,.65,h))*smoothstep(.45,.82,cfMoisture)*(1.-smoothstep(.35,.65,cfSalinity))*(.55+.75*farPatch);
+     reedCover=max(reedCover,marshCover);
      float foreduneCover=smoothstep(16.,22.,zoneD)*smoothstep(.45,1.25,h)*(1.-smoothstep(4.5,6.2,h))*smoothstep(.12,.55,cfSaltSpray)*(1.-cfRosemaryInhibition*.8)*(.35+1.15*farPatch);
      float scrubCover=smoothstep(48.,64.,zoneD)*smoothstep(.65,1.55,h)*(1.-smoothstep(.18,.52,cfSandMobility))*(1.-smoothstep(.25,.52,cfSaltSpray))*(.70+.85*farPatch);
      #ifdef ISLAND_HORIZON

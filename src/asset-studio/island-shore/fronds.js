@@ -74,6 +74,7 @@ function* nearby(tile,ray,sea,point,radius=0){
 }
 export function* selectable(tile,ray,sea){
  yield* tile.groups;
+ if(tile.canopy)yield* tile.canopy;
  yield* nearby(tile,ray,sea);
 }
 
