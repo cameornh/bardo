@@ -88,6 +88,7 @@ export function sampleStride(a,lag){
 }
 
 function solveLimb(a,s,f,b,ik){
+ if(b.l1==null)return; // Distributed sole contacts have no articulated leg.
  const hip=axisPoint(a,b.hip,b.up,b.hipZ??b.z*.86);
  const side=b.outward??0,c=cos(a.yaw),sn=sin(a.yaw);
  solveTwoLinkIK(hip.x,hip.y,hip.z,f.x,f.y,f.z,b.l1,b.l2,b.pole*c-side*sn,.18,b.pole*sn+side*c,ik);
@@ -159,6 +160,43 @@ function stepFoot(a,s,f,b,frame,space,h,speed,rate,hand,goal){
  }
 }
 
+// A muscular sole has continuous contact, with a travelling pressure
+// wave instead of swinging legs. Under each quadrature point the skin
+// shears backwards while loaded and recovers under low pressure. Over a
+// cycle the prescribed skin velocity averages to zero. Pressure times
+// velocity does not. Friction and the support get the actual impulse.
+function pedalContacts(a,s,frame,space,walk,turnRate,h,contacts){
+ const c=cos(a.yaw),sn=sin(a.yaw);
+ const strain=Math.hypot(walk,frame.span*turnRate);
+ const active=Math.min(1,strain/(frame.length*.09));
+ const frequency=Math.min(4,1.4+strain*3/frame.length);
+ s.wave=((s.wave??0)+active*frequency*h*2*Math.PI)%(2*Math.PI);
+ const modulation=.93;
+ // Bound the displacement of a patch of skin by a fraction of the
+ // sole length even if a flight response requests a very fast stroke.
+ const stroke=Math.min(2/modulation,frame.length*.075*2*Math.PI*frequency/Math.max(strain,1e-6));
+ const bottom=a.y-frame.base;
+ for(let i=0;i<s.feet.length;i++){
+  const f=s.feet[i],b=frame.feet[i];
+  const previous=f.anchor;
+  const x=c*b.f-sn*b.z,z=sn*b.f+c*b.z;
+  f.x=a.x+x;f.z=a.z+z;f.yaw=a.yaw;
+  f.anchor=null;f.plant=false;f.load=0;f.y=bottom+frame.sole+b.f*sin(s.pitch);
+  if(a.carried)continue;
+  const ground=footing(space,f.x,f.z,bottom+frame.reach);
+  if(abs(ground.y-f.y+frame.sole)>frame.reach)continue;
+  f.y=ground.y+frame.sole;f.plant=true;
+  f.anchor=anchor(ground.part,f);
+  if(!previous||!f.anchor||previous.handle!==f.anchor.handle||previous.id!==f.anchor.id)f.supportVX=f.supportVZ=0;
+  const wave=cos(s.wave-b.offset);
+  const pressure=1+modulation*active*wave;
+  const shear=wave*stroke;
+  contacts.push({f,part:ground.part,mu:ground.friction,pressure,
+   vx:f.supportVX+shear*(c*walk-z*turnRate),
+   vz:f.supportVZ+shear*(sn*walk+x*turnRate)});
+ }
+}
+
 function contactForces(a,s,frame,space,order,h,dt,alpha){
  const {feet,mass}=s,hand=a.carried;
  const error=turn(order.heading-a.yaw);
@@ -169,7 +207,8 @@ function contactForces(a,s,frame,space,order,h,dt,alpha){
  if(frame.webArea)s.dive=order.depthGoal==null?0:clamp((a.y-order.depthGoal)/frame.length,1);
  const lift=frame.webArea?immerse(a,s,frame,space.water,h,walk,yaw):0;
  const contacts=[];
- for(let i=0;i<feet.length;i++){
+ if(frame.pedal)pedalContacts(a,s,frame,space,walk,yaw,h,contacts);
+ else for(let i=0;i<feet.length;i++){
   const f=feet[i],b=frame.feet[i];
   if(!hand&&s.paddling>.14){
    sweep(a,s,f,b,frame,space.water,h,walk,yaw,solveLimb);
@@ -197,12 +236,16 @@ function contactForces(a,s,frame,space,order,h,dt,alpha){
  if(hand)return;
  const inertia=mass*frame.inertia;
  let ix=0,iz=0,spin=0,support=0;
- for(const {f,mu,part,vx,vz} of contacts){
+ const loadSum=frame.pedal?contacts.reduce((n,c)=>n+c.pressure,0):contacts.length;
+ for(const {f,mu,part,vx,vz,pressure=1} of contacts){
   const x=f.x-a.x,z=f.z-a.z;
-  const share=mass/contacts.length;
+  const share=mass*pressure/loadSum;
   const normal=share*max(0,9.81-lift+1300*(f.y-frame.sole+base-a.y)-46*a.vy);
-  const angular=(yaw-s.rate)*31;
-  const fx=share*((ux+vx-a.vx)*27-z*angular),fz=share*((uz+vz-a.vz)*27+x*angular);
+  // A sole supplies the local skin speed above. Legs instead
+  // target the body velocity through independent planted strokes.
+  const angular=frame.pedal?-s.rate*27:(yaw-s.rate)*31;
+  const fx=share*(((frame.pedal?0:ux)+vx-a.vx)*27-z*angular);
+  const fz=share*(((frame.pedal?0:uz)+vz-a.vz)*27+x*angular);
   const scale=min(1,mu*normal/(hypot(fx,fz)||1e-12));
   const jx=fx*h*scale,jz=fz*h*scale;
   ix+=jx;iz+=jz;spin+=x*jz-z*jx;support+=normal;
@@ -282,9 +325,16 @@ export function stepStride(a,dt,ctx,order,frame=mouseFrame){
  space.water=localWater(ctx,a,frame);
  const external=hypot(a.x-s.x,a.y-s.y,a.z-s.z);
  if(a.carried||s.held||external>.06)carry(a,s);
- else if(s.feet[0].kx!=null)remember(a,s);
+ else if(frame.pedal||s.feet[0].kx!=null)remember(a,s);
  s.held=!!a.carried;
  const ticks=Math.max(1,Math.ceil(dt*(frame.solverHz??120))),h=dt/ticks,ik={};
+ // A sliding contact samples a new spot at every substep, but
+ // support transforms only advance once per outer simulation tick.
+ if(frame.pedal)for(const f of s.feet){
+  const p=follow(space.parts,f.anchor);
+  f.supportVX=p?(p.x-f.x)/dt:0;
+  f.supportVZ=p?(p.z-f.z)/dt:0;
+ }
  const chains=s.other?[s.tail,s.other]:null;
  for(const q of chains?[...s.tail.nodes,...s.other.nodes]:s.tail.nodes){
   const floor=footing(space,q.x,q.z,q.y+.25*q.r);
@@ -321,7 +371,7 @@ export function stepStride(a,dt,ctx,order,frame=mouseFrame){
    s.flex+=(1-exp(-h*26))*(frame.flexion*clamp(4*torque/frame.length+.035*s.rate,.88)-s.flex);
   }
   if(frame.webArea)s.tuck+=(1-exp(-h*8))*((a.carried||order.escaping?1:0)-s.tuck);
-  if(frame.hip){
+  if(frame.hip||frame.pedal){
    a.stoop=(a.stoop??0)+(1-exp(-h*4.3))*((order.stoop??0)-(a.stoop??0));
   }
   for(let k=0;k<(chains?2:1);k++){

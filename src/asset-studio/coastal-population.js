@@ -1,5 +1,6 @@
 import {bindPair,retainPair,linkResidents} from './shorebird-families.js';
 import {archiveSites,checkpointPose,placeReturn,restoreCheckpointPose,restoreReserve,travelClock,travelPocket} from './wildlife-travel.js';
+import {nightById,nightCohort,nightId} from './night-life/residents.js';
 import {canSettle} from './coastal-bed-animals.js';
 import {recordBedAbsence,returnBedPose} from './coastal-bed-travel.js';
 import {bedById} from './coastal-bed-stocks.js';
@@ -143,7 +144,7 @@ export function rememberSector(sim, key, away=false) {
  });
  const pools=sim.sectorRecords.get(key).habitat?.get('killifish')?.map(s=>[s.basinX,s.basinZ]);
  const {bases,encrusters,biodeposits}=sim.sectorRecords.get(key);
- return {bases,encrusters,biodeposits,hermitSpecies,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife||undefined,bedResidents:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
+ return {bases,encrusters,biodeposits,hermitSpecies,nightResidents:sim.sketchWildlife&&sim.smallBedWildlife?nightCohort:undefined,bedResidents:sim.smallBedWildlife?3:undefined,hour:sim.bioHours,pools,dragonlets:sim.sectorRecords.get(key).dragonlets,flies:sim.sectorRecords.get(key).flies,gnats:sim.sectorRecords.get(key).gnats,flock:sim.sectorRecords.get(key).flock,shark:sim.sectorRecords.get(key).shark,ray:sim.sectorRecords.get(key).ray,flounder:sim.sectorRecords.get(key).flounder,trout:sim.sectorRecords.get(key).trout,drum:sim.sectorRecords.get(key).drum,surf:sim.sectorRecords.get(key).surf, vacantShells:shells, rows, sites, duneSites:sim.sectorRecords.get(key).duneSites, callSites:sim.sectorRecords.get(key).callSites, mackerel:sim.sectorRecords.get(key).mackerel, squid:sim.sectorRecords.get(key).squid, visitors:sim.sectorRecords.get(key).visitors, randomState:sim.sectorRecords.get(key).random.state()};
 }
 
 export function archiveSector(sim,key) {
@@ -276,14 +277,15 @@ export function openSector(sim,key,habitat,create,random,bedRandom) {
  // settlers once, without resurrecting deaths from a recorded cohort.
  const cohort=Number(saved.bedResidents??0);
  sim.agents=sim.agents.filter(a=>a.sectorKey!==key||firstSurvey(a)||
-  (a.decomposer&&!saved.nightResidents)||
+  (a.decomposer&&(nightById.get(a.speciesId)?.cohort??1)>Number(saved.nightResidents??0))||
   (a.bedAnimal&&(bedById.get(a.speciesId)?.cohort??1)>cohort&&
    !saved.rows.some(row=>row[0]===a.speciesId)));
  rec.nurseries=[];
  // Restore parents first. A year away invalidates last year's nesting window.
  const dependent=[];
  for (const row of saved.rows) {
-  const [id,slot,age,maxAge,lifeStage,growth,energy,satiation,len,width,height,wingSpan,cycle,natalIndex,sizeScale,rank,sex,clawRight,color,accent,clawTip,floodHours,sheltered]=row;
+  const [savedId,slot,age,maxAge,lifeStage,growth,energy,satiation,len,width,height,wingSpan,cycle,natalIndex,sizeScale,rank,sex,clawRight,color,accent,clawTip,floodHours,sheltered]=row;
+  const id=nightId(savedId);
   const sites=habitat.get(id);
   // A migrant can outlive the meadow or settle on an unsurveyed shore.
   // Restore the individual without making its destination a nursery.

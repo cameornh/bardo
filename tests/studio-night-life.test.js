@@ -76,7 +76,7 @@ test('colonies require accessible litter and moisture, draw from one budget and 
  }
 });
 
-test('mouth contact and the last shared ration limit scavenging for all eight mobile forms',()=>{
+test('mouth contact and the last shared ration limit scavenging for every mobile form',()=>{
  for(const s of mobile){
   const a=make(s),car=carAt(s.hip?1.3:s.axial?.13:.27);
   ctx.carcasses=[car];
@@ -179,7 +179,7 @@ test('natural sectors supply every form, with articulated checkpoints and terrai
   sim.spawnSector(i,land,'gulf');
   for(const a of sim.agents)if(a.decomposer&&a.emerged)found.set(a.speciesId,a);
  }
- assert.equal(found.size,12);
+ assert.equal(found.size,all.length);
  for(const a of found.values())if(!a.sessile)driveWalker(a,.05,{land,seaLevel:0,time:1},{heading:a.yaw+.3,speed:.12});
  const json=p=>JSON.parse(JSON.stringify(p));
  const save=json(sim.populationSnapshot());
@@ -425,4 +425,103 @@ test('large horn stems stay rooted separately on sloping sand and distant films 
  const rows=collectFaunaEllipsoids(world,{x:0,y:1,z:20},40);
  assert.ok(rows.some(e=>e.soft>.9));
  for(const e of rows)assert.ok(Number.isFinite(e.cy+e.ax+e.sz+e.thirdRatio));
+});
+
+test('a travelling pressure wave drives a continuous sole and loads its support in return',()=>{
+ const s=nightById.get('cowl-slug'),a=make(s),surface={height:()=>-.04};
+ const slab={x:0,y:-.005,z:0,hx:.4,hy:.005,hz:.4,id:4,handle:11,friction:.75,
+  axes:[1,0,0,0,1,0,0,0,1],g:{box:[.4,.005,.4]}};
+ const loads=[],space={...ctx,land:surface,physics:{animalLoads:loads}};
+ setBarriers(surface,{version:1,parts:[slab]});
+ const peaks=new Set();
+ let low=Infinity,high=0;
+ for(let i=0;i<60;i++){
+  loads.length=0;
+  driveWalker(a,1/60,space,{speed:s.pace,heading:0});
+  const {feet,contacts}=a.stride;
+  assert.equal(contacts,feet.length);
+  assert.ok(feet.every(f=>f.load>0&&!f.swing&&f.plant&&f.ky==null));
+  const peak=feet.reduce((m,f)=>f.load>m.load?f:m);
+  peaks.add(peak.x-a.x<0?'rear':'front');
+  assert.equal(loads.length,feet.length);
+  if(!i)assert.ok(loads.reduce((n,r)=>n+r.impulse.x,0)<0);
+  if(i>=20){
+   low=Math.min(low,a.vx);
+   high=Math.max(high,a.vx);
+  }
+ }
+ assert.equal(peaks.size,2);
+ assert.ok(low>s.pace*.8&&high-low<s.pace*.07);
+ // Allow the animal to rest, then move the ground underneath it.
+ for(let i=0;i<30;i++)driveWalker(a,1/60,space,still);
+ let version=1;
+ for(const hz of [15,30,60,120]){
+  const start=a.x,base=slab.x;
+  for(let i=1;i<=hz;i++){
+   slab.x=base+.05*i/hz;
+   setBarriers(surface,{version:++version,parts:[slab]});
+   driveWalker(a,1/hz,space,still);
+  }
+  near(a.x-start,.05,.004);
+ }
+ setBarriers(surface,null);
+ const y=a.y;
+ driveWalker(a,1/60,space,still);
+ assert.equal(a.stride.contacts,0);
+ assert.ok(a.y<y);
+ for(let i=0;i<20;i++)driveWalker(a,1/60,space,still);
+ near(a.y,.5*a.height-.04,1e-5);
+ assert.ok(a.stride.contacts);
+});
+
+test('old mat records keep their growth and receive the new cohort only once',()=>{
+ const e=new CoastalEcologySim({sketchWildlife:true});
+ e.reset(2187,land.climate);
+ const world=Object.assign(new CoastalFaunaSim(2187),{land,ecology:e,habitatTravel:true,smallBedWildlife:true,sketchWildlife:true});
+ for(let i=0;i<3;i++)world.spawnSector(i,land,'gulf');
+ const count=id=>world.agents.filter(a=>a.speciesId===id).length;
+ const mats=count('black-mat'),slugs=count('cowl-slug');
+ assert.ok(mats&&slugs);
+ const old=world.populationSnapshot();
+ for(const [,entry] of old.active){
+  entry.nightResidents=true;
+  entry.rows=entry.rows.filter(row=>row[0]!=='cowl-slug');
+  for(const row of entry.rows)if(row[0]==='black-mat'){
+   row[0]='indigo-film';
+   row[24].nightGrowth=.443;
+  }
+ }
+ world.restorePopulation(old,land,e);
+ assert.equal(count('black-mat'),mats);
+ assert.equal(count('cowl-slug'),slugs);
+ assert.equal(count('indigo-film'),0);
+ for(const a of world.agents.filter(a=>a.speciesId==='black-mat'))near(a.nightGrowth,.443);
+ const one=world.agents.find(a=>a.speciesId==='cowl-slug');
+ one.alive=false;
+ world.restorePopulation(world.populationSnapshot(),land,e);
+ assert.equal(count('cowl-slug'),slugs-1);
+});
+
+test('porcelain caps keep their individual lean, spread and three pits through a change in detail',()=>{
+ const a=make(nightById.get('porcelain-cap'));
+ const world=Object.assign(new CoastalFaunaSim(2187),{agents:[a],land:ctx.land});
+ const render=d=>collectFaunaEllipsoids(world,{x:0,y:.05,z:d},30,[],null,null,1,800);
+ const outline=rows=>rows.filter(e=>e.r>.06).map(e=>[e.cx,e.cy,e.cz,e.ax,e.ay,e.az,e.thirdRatio]);
+ const ratios=[],leans=[];
+ for(let i=0;i<24;i++){
+  a.rank=i/24;
+  const close=render(.45);
+  const pits=close.filter(e=>e.r<.01);
+  assert.equal(pits.length,9);
+  // The two outer pits bracket the central slit. Compare their
+  // separation to the slit length in the cap's own tilted plane.
+  const [left,right,slit]=pits.slice(3,6);
+  const dy=right.cy-left.cy,dz=right.cz-left.cz;
+  ratios.push(Math.hypot(dy,dz)/(slit.thirdRatio*Math.hypot(slit.sx,slit.sy,slit.sz)));
+  leans.push(Math.atan2(dy,dz));
+  assert.deepEqual(outline(render(7)),outline(close));
+  assert.deepEqual(render(.45),close);
+ }
+ assert.ok(Math.max(...ratios)>2.5*Math.min(...ratios));
+ assert.ok(Math.min(...leans)<-.23&&Math.max(...leans)>.23);
 });

@@ -4,6 +4,30 @@ import {axisPoint} from '../reptile-anatomy.js';
 const {cos,sin}=Math;
 const frames=new WeakMap();
 
+// A flexible hood bends from an upright collar into the direction
+// of attention. Integrate its tangent along a constant length arc.
+// Local cross sections stay perpendicular as it lowers to graze.
+function hood(a){
+ const H=a.height,focus=a.gazeWeight??0;
+ const yaw=a.yaw+focus*(a.gazeYaw??0)*.82;
+ const origin=axisPoint(a,-a.len*.07,-.226*H);
+ const base=1.748+.31*(a.stride?.pitch??0)-Math.min(1.02,a.stoop??0);
+ const bend=1.765-.58*focus*(a.gazePitch??0);
+ const radius=H*.736/bend;
+ function section(u){
+  const tilt=base-bend*u;
+  const f=radius*(sin(base)-sin(tilt));
+  return {x:origin.x+f*cos(yaw),y:origin.y+radius*(cos(tilt)-cos(base)),z:origin.z+f*sin(yaw),tilt};
+ }
+ const head=section(1),pitch=head.tilt;
+ const face=(f,y,w=0)=>{
+  const x=H*(f*cos(pitch)-y*sin(pitch));
+  return {x:head.x+x*cos(yaw)-w*H*sin(yaw),y:head.y+H*(y*cos(pitch)+f*sin(pitch)),
+   z:head.z+x*sin(yaw)+w*H*cos(yaw)};
+ };
+ return {face,yaw,pitch,head,mouth:face(.131,-.11),section};
+}
+
 // Coordinates in standing heights. A flexing trunk carries both shoulders.
 // The head can look away from the direction of travel.
 export function posture(a,s=nightById.get(a.speciesId)){
@@ -12,6 +36,7 @@ export function posture(a,s=nightById.get(a.speciesId)){
   const head=a.spine?.body?.nodes[0]??{x:a.x,y:a.y+.5*H,z:a.z};
   return {mouth:head,head,yaw:angle};
  }
+ if(s.pedal)return hood(a);
  const hip=s.hip??.5;
  const trunk=(f,y,w=0)=>axisPoint(a,H*(cos(tilt)*f+sin(tilt)*(y-hip)),H*(hip-.5+cos(tilt)*(y-hip)-sin(tilt)*f),w*H);
  const neck=trunk(0,s.brow??.56);
@@ -78,6 +103,22 @@ export function nightFrame(a){
  const old=frames.get(a);
  if(old?.length===a.len&&old.height===a.height)return old;
  const s=nightById.get(a.speciesId),H=a.height,L=a.len,W=a.width;
+ if(s.pedal){
+  // Two rows of pressure samples on a single sole. A full wavelength
+  // fits on the foot so the impulse is independent of starting phase.
+  const feet=[];
+  for(let i=0;i<6;i++)for(const side of [-1,1]){
+   const u=(i+.5)/6;
+   feet.push({f:(u-.5)*.51*L,z:side*.226*W,offset:u*2*Math.PI});
+  }
+  const frame={feet,night:true,pedal:true,solverHz:60,length:L,height:H,base:H*.5,
+   bodyRadius:W*.45,sole:H*.044,span:L*.23,reach:H*.194,
+   inertia:(.51**2*L*L+W*W)/12,maxTurn:1.85,
+   tailSpan:L*.32,tailRadius:W*.27,massFraction:.094,links:6,
+   root:-.197*L,lift:-.39*H,bend:.54,stiffness:22,drag:8,friction:11,passes:5};
+  frames.set(a,frame);
+  return frame;
+ }
  const tall=!!s.hip,hip=(s.hip??.42)*H;
  const feet=[],pairs=s.pairs??1,sole=tall?H*s.leg:H*.058;
  for(let j=0;j<pairs;j++)for(const side of [-1,1]){

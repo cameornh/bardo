@@ -111,12 +111,13 @@ function seek(a,s,ctx){
 // Find the bend that positions the mouth at the target height, then
 // walk to its horizontal reach. A high or occluded target can be missed.
 function reach(a,s,goal){
- if(!s.hip){
+ if(!s.hip&&!s.pedal){
   const {mouth}=posture(a,s);
   return {r:hypot(mouth.x-a.x,mouth.z-a.z),bend:0};
  }
  const probe={x:a.x,y:a.y,z:a.z,height:a.height,yaw:a.yaw,gazeYaw:a.gazeYaw,gazePitch:a.gazePitch,gazeWeight:a.gazeWeight};
- let lo=0,hi=2.65;
+ if(s.pedal)Object.assign(probe,{len:a.len,stride:a.stride});
+ let lo=0,hi=s.pedal?1.02:2.65;
  for(let i=0;i<8;i++){
   probe.stoop=(lo+hi)*.5;
   probe.y=a.y-stanceHeight(a,s,a.stoop??0)+stanceHeight(a,s,probe.stoop);

@@ -77,7 +77,7 @@ import {LibraryStore} from './storage.js';
 import {Baker} from './baker.js';
 import {StudioView,partMatrix} from './view.js';
 import * as THREE from 'three';
-import {nightById,darkness} from './night-life/residents.js';
+import {nightById,nightId,darkness} from './night-life/residents.js';
 import './style.css';
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const poseInputs=()=>['position','rotation','scale'].map((key)=>`<label>${key==='rotation'?'Rotation (°)':key==='position'?'Position (m)':'Scale'}<span class="studio-vector">${['X','Y','Z'].map((axis,i)=>`<input aria-label="${key} ${axis}" data-pose="${key}" data-axis="${i}" type="number" step="${key==='rotation'?1:.05}" ${key==='scale'?'min=".01" max="100"':''}>`).join('')}</span></label>`).join('');
@@ -1520,7 +1520,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  if(view.garden&&$('transect')){
   view.garden.reeds.transparency.shareProjection=params.get('plants')==='shared';
   const transect=params.get('transect')??(liveBeach?'swash':null),select=$('transect');
-  const requested=liveBeach&&transect==='jelly-gel'?'wrack-gel':transect;
+  const requested=liveBeach?nightId(transect==='jelly-gel'?'wrack-gel':transect):transect;
   select.value=Array.from(select.options).some(o=>o.value===requested)?requested:(test.initialTransect??'wildlife');
   select.onchange();
  }else frameWorldTest();

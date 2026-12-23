@@ -25,9 +25,41 @@ export function nightShape(a,oval,link,detail=true){
   }
   return;
  }
- const {trunk,face,yaw,pitch}=posture(a,s);
+ const {trunk,face,yaw,pitch,section}=posture(a,s);
  const rig=a.stride,frame=nightFrame(a);
  const ball=(p,r,k=c)=>oval(p,r,r,r,k,0,0);
+ if(s.pedal){
+  // The sole spreads along the actual contact patch. Its black tip
+  // trails the loaded part of the foot through bends and over ledges.
+  const W=a.width;
+  for(let i=0;i<rig.feet.length;i+=2){
+   const l=rig.feet[i],r=rig.feet[i+1],p=between(l,r,.5);
+   const t=i/rig.feet.length;
+   p.y+=H*(.076-.026*t*t);
+   oval(p,a.len*.158,H*(.115+.068*sin(PI*t)-.052*t*t),W*(.403+.083*sin(PI*t)-.16*t*t),soot,a.yaw,rig.pitch);
+  }
+  let last=axisPoint(a,frame.root,frame.lift);
+  for(const q of rig.tail.nodes){
+   link(last,q,q.r,soot);
+   oval(q,1.37*q.r,q.r,1.42*q.r,soot,Math.atan2(last.z-q.z,last.x-q.x));
+   last=q;
+  }
+  // Pleats wrap around the bent hood and turn with the growing arc.
+  const bands=detail?11:7;
+  for(let i=0;i<bands;i++){
+   const t=i/bands,p=section(t);
+   const r=H*(.168-.024*t+.021*sin(t*PI));
+   oval(p,H*.97/bands,r,.968*r,mix(c,silver,.057+.09*t),yaw,p.tilt);
+   if(detail)oval(p,.034*H,r*1.045,r*1.04,c,yaw,p.tilt);
+  }
+  const top=face(0,0);
+  oval(top,.161*H,.17*H,.192*H,c,yaw,pitch);
+  for(const side of [-1,1]){
+   const eye=face(.131,.004,.1*side);
+   ball(eye,H*.048,black);
+  }
+  return;
+ }
  if(s.hip){
   const stout=s.form==='crest',slim=s.form==='hook',round=s.form==='round';
   const T=(f,h,w=0)=>trunk(f,h,w);
@@ -162,18 +194,41 @@ function colony(a,oval,link,detail,bed){
  }
  const bud=(q,r)=>oval(q,r*.84,r*1.2,r*.84,chalk,yaw);
  if(s.form==='cap'){
+  // Width, depth and tilt vary per fruit. Coordinates on the dome
+  // carry the spore pits with it, even on long leaning specimens.
   for(const sign of [-1,0,1]){
-   const size=sign?.61:1,x=sign*.096,z=sign*.404;
-   root(z*.86);
-   const top=p(x,.615*size,z);
-   link(p(0,-.034,z*.86),top,.065*W*size,chalk);
-   oval(p(x*.4,.123*size,z),W*.114*size,H*.143*size,W*.124*size,chalk,yaw);
-   oval(top,W*.17*size,H*.279*size,W*.248*size,c,yaw,sign*.21);
-   oval(p(x,.503*size,z),W*.19*size,H*.119*size,W*.251*size,chalk,yaw);
-   if(detail)for(const j of [-1,0,1]){
-    const r=W*size;
-    oval(p(x+(j?.151:.167)*size,(j?.585:.671)*size,z+j*.135*size),.029*r,(j?.048:.097)*r,(j?.045:.026)*r,black,yaw,sign*.22);
+   const phase=(a.rank+(sign<0?-.445:sign*.264)+1)%1;
+   const broad=.5+.5*cos(2*PI*phase);
+   const size=sign?.624+.115*sin(phase*5+.4):1;
+   const w=W*size*(.139+.134*broad),h=H*size*(.294-.105*broad);
+   const depth=W*size*(.135+.043*broad);
+   const lean=(1-.83*broad)*.692*cos(phase*8+sign);
+   const rootZ=sign*.53;
+   root(rootZ);
+   const stalk=p(sign*.063,.111*size,rootZ);
+   const top=p(sign*.109,(.561-.037*broad)*size,rootZ-.097*size*sin(lean));
+   link(p(0,-.034,rootZ),stalk,.067*W*size,chalk);
+   link(stalk,top,.051*W*size,chalk);
+   oval(stalk,W*.115*size,H*.154*size,W*.115*size,chalk,yaw);
+   function onCap(u,v,d){
+    const dz=w*u*cos(lean)-h*v*sin(lean);
+    return {x:top.x+depth*d*cos(yaw)-dz*sin(yaw),y:top.y+w*u*sin(lean)+h*v*cos(lean),
+     z:top.z+depth*d*sin(yaw)+dz*cos(yaw)};
    }
+   // The margin expands faster than the centre as a cap fans out.
+   // Its two hanging lobes flank the stalk, each carrying one pit.
+   const skirt=.11+.307*broad,span=.49+.112*broad;
+   oval(top,w*(1-.084*broad),h,depth,c,yaw+PI/2,lean);
+   for(const side of [-1,1]){
+    const v=-skirt*(1+side*.24*lean);
+    oval(onCap(side*span,v,0),w*.444,h*.624,depth*.826,c,yaw+PI/2,lean-side*.41*broad);
+    if(detail){
+     const q=onCap(side*span,v,.851);
+     const r=min(w,h)*.195;
+     oval(q,r,r,.151*depth,black,yaw+PI/2,lean);
+    }
+   }
+   if(detail)oval(onCap(0,.054,1),min(w,h)*.112,.434*h,depth*.144,black,yaw+PI/2,lean);
   }
  }else if(s.form==='horn'){
   for(const side of [-1,0,1]){
@@ -239,7 +294,7 @@ function colony(a,oval,link,detail,bed){
 
 // The same expanding stain follows the top of a shrinking carcass.
 export function drawFilm(car,bed,hl,hw,ht,yaw,out,ell,fade,distance){
- const s=nightById.get('indigo-film'),len=2*Math.min(hl,hw/.68);
+ const s=nightById.get('black-mat'),len=2*Math.min(hl,hw/.68);
  const a={speciesId:s.id,color:s.color,sessile:true,x:car.x,z:car.z,bedY:bed,
   yaw,rank:car.x*.83+car.z*.45,len,width:len*.68,height:len*s.height/s.length,nightGrowth:car.film,
   substrate:(x,z)=>ht*(.25+Math.sqrt(max(0,1-(x/hl)**2-(z/hw)**2)))};

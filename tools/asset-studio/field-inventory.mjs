@@ -67,6 +67,7 @@ add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined sp
 for(const s of sketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
 for(const s of decomposers){
  const role=s.hip?'Lumbers after dark and pursues failing prey. Its eyes reflect light back toward the source.':
+  s.pedal?'Glides over litter at night on ripples of muscular contraction.':
   s.pace?'Crawls over litter at night and retreats after a grab.':'Grows and feeds only at night.';
  add(s.aggregate?'Aggregate':'Beach','Decomposers','Island litter',s.id,s.name,'Imagined species',s.note+' '+role);
  Object.assign(records.at(-1),{group:'Night decomposers',animal:!!s.pace});

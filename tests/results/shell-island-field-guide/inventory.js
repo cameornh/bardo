@@ -665,7 +665,7 @@ const inventory=[
   "id": "ink-horn",
   "name": "Ink horn",
   "latin": "Imagined species",
-  "note": "A fungus with sickle-shaped black fruiting bodies. Shoots range from tiny hooks in indigo films to tall black crescents in sheltered litter. Grows and feeds only at night.",
+  "note": "A fungus with sickle-shaped black fruiting bodies. Shoots range from tiny hooks in black mats to tall black crescents in sheltered litter. Grows and feeds only at night.",
   "group": "Night decomposers",
   "animal": false
  },
@@ -676,7 +676,7 @@ const inventory=[
   "id": "porcelain-cap",
   "name": "Porcelain cap",
   "latin": "Imagined species",
-  "note": "A pale fungus with three dark spore pits under a flared cap. Look for small groups on the high strand. Grows and feeds only at night.",
+  "note": "Three dark spore pits mark a pale cap. On the high strand, look for squat fans, round buttons and tall, leaning caps growing side by side. Grows and feeds only at night.",
   "group": "Night decomposers",
   "animal": false
  },
@@ -695,8 +695,8 @@ const inventory=[
   "status": "Aggregate",
   "kind": "Decomposers",
   "habitat": "Island litter",
-  "id": "indigo-film",
-  "name": "Indigo film",
+  "id": "black-mat",
+  "name": "Black mat",
   "latin": "Imagined species",
   "note": "A bacterial mat. Rippling rings of violet and deep rose stain rotting tissue and damp litter. The visible patch represents a colony. Grows and feeds only at night.",
   "group": "Night decomposers",
@@ -787,6 +787,17 @@ const inventory=[
   "name": "Hollow cheek",
   "latin": "Imagined species",
   "note": "A silver eye nearly fills the round head. Short forked hands hang below a narrow waist. Lumbers after dark and pursues failing prey. Its eyes reflect light back toward the source.",
+  "group": "Night decomposers",
+  "animal": true
+ },
+ {
+  "status": "Beach",
+  "kind": "Decomposers",
+  "habitat": "Island litter",
+  "id": "cowl-slug",
+  "name": "Cowl slug",
+  "latin": "Imagined species",
+  "note": "An ivory hood arches out of a short black foot. The pleats spread as it leans over a scrap, then close up as it lifts its head. Glides over litter at night on ripples of muscular contraction.",
   "group": "Night decomposers",
   "animal": true
  },

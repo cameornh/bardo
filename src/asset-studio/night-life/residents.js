@@ -7,12 +7,12 @@ import {wrackCenter} from '../coastal-props.js';
 const ink=[.022,.019,.032],plum=[.097,.017,.048],blue=[.017,.026,.049];
 export const decomposers=[
  {id:'ink-horn',name:'Ink horn',form:'horn',length:.145,width:.092,height:.184,color:ink,
-  note:'A fungus with sickle-shaped black fruiting bodies. Shoots range from tiny hooks in indigo films to tall black crescents in sheltered litter.'},
+  note:'A fungus with sickle-shaped black fruiting bodies. Shoots range from tiny hooks in black mats to tall black crescents in sheltered litter.'},
  {id:'porcelain-cap',name:'Porcelain cap',form:'cap',length:.145,width:.126,height:.123,color:[.875,.815,.815],
-  note:'A pale fungus with three dark spore pits under a flared cap. Look for small groups on the high strand.'},
+  note:'Three dark spore pits mark a pale cap. On the high strand, look for squat fans, round buttons and tall, leaning caps growing side by side.'},
  {id:'wine-fan',name:'Wine fan',form:'fan',length:.12,width:.083,height:.19,color:plum,
   note:'A slime mold that raises a branching wine-colored fan tipped with silver spore sacs.'},
- {id:'indigo-film',name:'Indigo film',form:'mat',length:.26,width:.182,height:.024,color:blue,aggregate:true,
+ {id:'black-mat',name:'Black mat',form:'mat',length:.26,width:.182,height:.024,color:blue,aggregate:true,
   note:'A bacterial mat. Rippling rings of violet and deep rose stain rotting tissue and damp litter. The visible patch represents a colony.'},
  {id:'black-worm',name:'Black worm',form:'thread',length:.137,width:.012,height:.012,color:[.017,.013,.022],pace:.135,axial:true,
   note:'A plain, legless black thread. A wave of bends pushes against the ground, taking it through damp litter toward scraps.'},
@@ -33,9 +33,14 @@ export const decomposers=[
   note:'The tallest scavenger has a hooked bill, long shins and paired tines on each wrist. It folds almost double to feed.'},
  {id:'hollow-cheek',name:'Hollow cheek',form:'round',length:.63,width:.32,height:1.38,color:[.034,.019,.034],pace:.355,
   hip:.236,shoulder:.465,brow:.817,bill:[.157,-.027,.091,.057,.09,.03],crown:.18,arm:.272,leg:.014,
-  note:'A silver eye nearly fills the round head. Short forked hands hang below a narrow waist.'}
+  note:'A silver eye nearly fills the round head. Short forked hands hang below a narrow waist.'},
+ {id:'cowl-slug',name:'Cowl slug',form:'cowl',cohort:2,length:.098,width:.034,height:.095,
+  color:[.87,.847,.826],pace:.026,pedal:true,
+  note:'An ivory hood arches out of a short black foot. The pleats spread as it leans over a scrap, then close up as it lifts its head.'}
 ];
 export const nightById=new Map(decomposers.map(s=>[s.id,s]));
+export const nightCohort=Math.max(...decomposers.map(s=>s.cohort??1));
+export const nightId=id=>id==='indigo-film'?'black-mat':id;
 export const darkness=nightLight;
 
 const clamp=v=>Math.max(0,Math.min(1,v));

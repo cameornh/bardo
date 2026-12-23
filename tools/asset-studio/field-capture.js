@@ -315,7 +315,7 @@ export async function openField(){
     }
     if(nocturnal&&!a.sessile){
      notice(a,'strand','food',x+a.len,y-.08*a.height,z+.27*a.len,.61,0,1);
-     const moving=nocturnal.pairs||nocturnal.axial;
+     const moving=nocturnal.pairs||nocturnal.axial||nocturnal.pedal;
      if(moving)a.yaw=-.46;
      for(let i=1;i<=36;i++)driveWalker(a,1/60,{land,seaLevel:sea.seaLevel,time:i/60},
       {speed:moving?nocturnal.pace:0,heading:i<19?a.yaw:.04});
@@ -470,6 +470,8 @@ export async function openField(){
   if(nocturnal){
    if(nocturnal.hip)dir.set(.49,.162,1);
    else if(nocturnal.form==='horn')dir.set(-1,.267,.11);
+   else if(nocturnal.pedal)dir.set(1,.259,.956);
+   else if(nocturnal.form==='cap')dir.set(1,.184,.071);
    else if(nocturnal.form==='fork')dir.set(.13,.68,1);
    else if(!nocturnal.pace&&!nocturnal.aggregate)dir.set(1,.27,.24);
    else dir.set(nocturnal.aggregate?.52:-.086,nocturnal.aggregate?1.19:.42,1);
@@ -536,7 +538,7 @@ export async function openField(){
   if(development[id]?.aquatic)view.headlampIntensity=.52;
   if(id===barnacle)view.headlampIntensity=.416;
   if(nocturnal){
-   view.headlampIntensity=nocturnal.hip?8.5:nocturnal.form==='cap'?.64:1.68;
+   view.headlampIntensity=nocturnal.hip?8.5:nocturnal.pedal?.84:nocturnal.form==='cap'?.78:1.68;
    view.applyClimate({...light,solarHour:19.04,dayOfYear:155,cloudCover:.12},view.groundSurface);
   }
   if(grasses.has(id))view.headlampIntensity=.42;
