@@ -2530,7 +2530,7 @@ export class CoastalFaunaSim {
 
    const cuts=physics?.shelfCuts??shelfCuts(physics?.shore?.props);
    if(dt>0)for(const [key,sector] of this.sectorRecords){
-    if(sector.bases?.length||sector.encrusters?.length)stepEncrusters(sector,key,dt,ctx,cuts);
+    if(sector.bases?.length||sector.encrusters?.length||cuts?.settlement?.[key]?.length)stepEncrusters(sector,key,dt,ctx,cuts);
     if(sector.mackerel)stepGulfHunters(sector.mackerel,dt,ctx,sector.squid);
     if(sector.squid)stepGulfHunters(sector.squid,dt,ctx);
     if(sector.visitors)stepVisitors(sector.visitors,dt,ctx,true);
@@ -3572,7 +3572,6 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  if(e.barnacle)core.set(e.barnacle,i4);
  if(e.porcelain){
   core.set(e.porcelain.shape,i4);
-  axis.set(e.porcelain.pores,i4);
   buffers.mate.set(e.porcelain.slit,i4);
  }
  if(e.iris){
@@ -3908,7 +3907,7 @@ export class CoastalFaunaView {
       // this pixel so a close, foreshortened face meets both eye lenses.
       vec3 front=normalize(vec3(vBrushFront,vFlatBlend));
       vec3 ray=normalize(front*length(cameraPosition-vCenter)-vFlatN*vThick);
-      if(vCore.w == -12.)porcelainSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);
+      if(vCore.w == -12.)porcelainSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vMate,dome,formTint,formNormal);
       else if(vCore.w == -11.)barnacleSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -10.)beachMouseSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);
       else if(vCore.w == -9.)beachBirdSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);

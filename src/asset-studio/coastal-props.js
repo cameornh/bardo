@@ -1,3 +1,6 @@
+import {appendRecruit,growPatch} from './island-shore/recruits.js';
+import {antlerBed,antlerSite} from './island-shore/tidal-antlers.js';
+import {court,raiseStela} from './island-shore/offshore-stelae.js';
 import {smooth2,bedPatch} from './submerged-cover.js';
 import {applyRings,savedRings,sectionLog,timberSkin} from './island-shore/timber-sections.js';
 import {appendBlade} from './island-shore/blade-cut.js';
@@ -38,7 +41,7 @@ import {solidBed} from './island-shore/structure.js';
 import {poseHeld,detachPoint,heldPropFloor} from './island-shore/held-pose.js';
 import {presentLayer} from './island-shore/gel-layers.js';
 import {gels,gelDeposits,jellyDeposit,previousStranding} from './island-shore/gels.js';
-import {jointPlanes,hitCell,rockTop} from './island-shore/rock-shape.js';
+import {facePlanes,jointPlanes,hitCell,rockTop} from './island-shore/rock-shape.js';
 import {fallingSheets} from './island-shore/shelf-flow.js';
 import {gripFronds,releaseFrond,appendFrond,selectable,washFronds,fallFree,settleBlades} from './island-shore/fronds.js';
 import {exposeBed,ledgeFringe,turfRange,SHELF_REACH} from './island-shore/shell-bed.js';
@@ -306,6 +309,40 @@ export function shelfRandom(land,tx,tz){
  return rng()<.17||regionalBed(land,tx,tz)?rng:null;
 }
 
+function segmentEmitter(pushEllipsoid){
+ // Full 3D cylindrical spline segment helper with round volume & guaranteed sky-facing normal axis C
+ const push3DSegment = (x0s, y0s, z0s, x1s, y1s, z1s, rad, col, rough, maxR, overlap = 1.56) => {
+  const dx = x1s - x0s, dy = y1s - y0s, dz = z1s - z0s;
+  const span = Math.hypot(dx, dy, dz);
+  if (span < 1e-4) return false;
+  const tx3 = dx / span, ty3 = dy / span, tz3 = dz / span;
+  // Build horizontal side B = normalize(cross(T, UP)) so C = normalize(cross(T, B)) has C.y >= 0
+  let bx = -tz3, by = 0, bz = tx3;
+  let bLen = Math.hypot(bx, bz);
+  if (bLen < 1e-4) {
+   bx = 1; bz = 0; bLen = 1;
+  }
+  bx /= bLen; bz /= bLen;
+  let cx3 = ty3 * bz - tz3 * by;
+  let cy3 = tz3 * bx - tx3 * bz;
+  let cz3 = tx3 * by - ty3 * bx;
+  const cLen = Math.hypot(cx3, cy3, cz3) || 1;
+  cx3 /= cLen; cy3 /= cLen; cz3 /= cLen;
+  if (cy3 < 0) {cx3 = -cx3; cy3 = -cy3; cz3 = -cz3;}
+  const hl = span * 0.5 * overlap;
+  const axes = [
+   tx3 * hl, ty3 * hl, tz3 * hl,
+   bx * rad, by * rad, bz * rad,
+   cx3 * rad * 0.93, cy3 * rad * 0.93, cz3 * rad * 0.93
+  ];
+  return pushEllipsoid(
+   (x0s + x1s) * 0.5, (y0s + y1s) * 0.5, (z0s + z1s) * 0.5,
+   axes, col[0], col[1], col[2], rough, maxR
+  );
+ };
+ return push3DSegment;
+}
+
 function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWildlife,shelfOnly,cuts,windBed){
  if (!land) return {ellipsoids: [], items: [], groups: []};
  land=land.depositionHabitat??land;
@@ -329,7 +366,9 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
   if (sh < minH) minH = sh;
   if (sh > maxH) maxH = sh;
  }
- if (maxD < -125 || maxH < Math.min(0,sea) - 6.6) return {ellipsoids: [], items: [], groups: []};
+ const deep=maxD < -125 || maxH < Math.min(0,sea) - 6.6;
+ const stelae=liveShore&&sketchWildlife&&!shelfOnly&&minD< -110&&court(land,tx,tz,REED_TILE);
+ if (deep&&!stelae) return {ellipsoids: [], items: [], groups: []};
 
  const hasNearshore = minD < 2 && minH < -.14;
  const beachReach = land.coastProfile ? 30+land.coastProfile[0] : 28;
@@ -374,36 +413,37 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
   return finishProps(land,sea,liveShore,ellipsoids,groups,items);
  }
 
- // Full 3D cylindrical spline segment helper with round volume & guaranteed sky-facing normal axis C
- const push3DSegment = (x0s, y0s, z0s, x1s, y1s, z1s, rad, col, rough, maxR, overlap = 1.56) => {
-  const dx = x1s - x0s, dy = y1s - y0s, dz = z1s - z0s;
-  const span = Math.hypot(dx, dy, dz);
-  if (span < 1e-4) return false;
-  const tx3 = dx / span, ty3 = dy / span, tz3 = dz / span;
-  // Build horizontal side B = normalize(cross(T, UP)) so C = normalize(cross(T, B)) has C.y >= 0
-  let bx = -tz3, by = 0, bz = tx3;
-  let bLen = Math.hypot(bx, bz);
-  if (bLen < 1e-4) {
-   bx = 1; bz = 0; bLen = 1;
+ const push3DSegment=segmentEmitter(pushEllipsoid);
+
+ function reef(tile){
+  if(!liveShore||!sketchWildlife||!hasNearshore||land.coastVersion!==1)return tile;
+  tileBudget=Infinity;
+  if(stelae)raiseStela(stelae,beginGroup,appendProp,pushItem,ellipsoids);
+  const lot=antlerBed(land,tx,tz,REED_TILE);
+  if(lot)growCrown(lot.site,lot.rand,beginGroup,push3DSegment,pushItem,ellipsoids);
+  // Survey an exposed face of the surviving blocks. A few tall
+  // offshore supports reach the same light band as the inner reef.
+  const random=randomSequence(tileHash(tx,tz,land.seed^0xe11257));
+  for(const g of groups.slice()){
+   if(!g.outcrop||random()>(g.stela?.4:.62))continue;
+   const block=g.indices.map(i=>ellipsoids[i]).filter(e=>e.planes&&!e.spent&&e.cy<sea-.46&&e.cy>sea-3.2);
+   if(!block.length)continue;
+   const e=block[Math.floor(random()*block.length)];
+   const a=facePlanes(e);
+   const face=a.find(f=>Math.abs(f.n.y)<.25&&f.n.x>.15);
+   if(!face)continue;
+   const n=face.n,q=face.d;
+   const x=e.cx+n.x*q,y=e.cy+n.y*q,z=e.cz+n.z*q;
+   if(y<land.height(x,z)+.08||y>sea-.37||
+     a.some(f=>(x-e.cx)*f.n.x+(y-e.cy)*f.n.y+(z-e.cz)*f.n.z>f.d+.0001))continue;
+   if(g.indices.some(i=>ellipsoids[i]!==e&&ellipsoids[i].planes&&rockTop(ellipsoids[i]).height(x+.03*n.x,z+.03*n.z)>y))continue;
+   const site=antlerSite({x,y,z,nx:n.x,ny:n.y,nz:n.z},sea,random);
+   const colony=growCrown(site,random,beginGroup,push3DSegment,pushItem,ellipsoids);
+   colony.footing={group:g.id,index:g.indices.find(i=>ellipsoids[i]===e)};
   }
-  bx /= bLen; bz /= bLen;
-  let cx3 = ty3 * bz - tz3 * by;
-  let cy3 = tz3 * bx - tx3 * bz;
-  let cz3 = tx3 * by - ty3 * bx;
-  const cLen = Math.hypot(cx3, cy3, cz3) || 1;
-  cx3 /= cLen; cy3 /= cLen; cz3 /= cLen;
-  if (cy3 < 0) {cx3 = -cx3; cy3 = -cy3; cz3 = -cz3;}
-  const hl = span * 0.5 * overlap;
-  const axes = [
-   tx3 * hl, ty3 * hl, tz3 * hl,
-   bx * rad, by * rad, bz * rad,
-   cx3 * rad * 0.93, cy3 * rad * 0.93, cz3 * rad * 0.93
-  ];
-  return pushEllipsoid(
-   (x0s + x1s) * 0.5, (y0s + y1s) * 0.5, (z0s + z1s) * 0.5,
-   axes, col[0], col[1], col[2], rough, maxR
-  );
- };
+  return tile;
+ }
+ if(deep)return reef({ellipsoids,items,groups});
 
  // Soft feathered AO sand-shadow beneath heavy trunks, root wads & arched limbs (negative maxRange flags soft pass)
  const pushContactShadow = (sx, sz, yaw, len, wid, maxR = 62) => {
@@ -1537,7 +1577,7 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
    activeGroup=null;
   }
  }
- return tile;
+ return reef(tile);
 }
 
 function coatGroup(land,group,ellipsoids){
@@ -2409,6 +2449,26 @@ export class CoastalPropsView {
   return {target:[x,y+.01,z],position:[x+2.1*INLAND_DIR_X+.7*ALONG_DIR_X,y+.53,z+2.1*INLAND_DIR_Z+.7*ALONG_DIR_Z]};
  }
 
+ offshoreView(land,origin,stone){
+  const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
+  for(let r=0;r<=(stone?48:10);r++)for(let i=tx-r;i<=tx+r;i++)for(let j=tz-r;j<=tz+r;j++){
+   if(Math.max(Math.abs(i-tx),Math.abs(j-tz))!==r)continue;
+   if(stone){
+    const sites=court(land,i,j,REED_TILE);
+    if(!sites||sites.length<3&&r<30)continue;
+    const {x,z,y,h}=sites[0];
+    const dx=sites[1].x-x,dz=sites[1].z-z,t=7/Math.hypot(dx,dz);
+    // Look inward from the outside of the first pair. Avoid putting
+    // the camera on the opposite edge, inside another column.
+    const sign=sites.reduce((s,p)=>s+(p.x-x)*dz-(p.z-z)*dx,0)>0?-1:1;
+    return {target:[x+.41*dx,y+.64*h,z+.41*dz],position:[x+.18*dx+sign*t*dz,Math.min(y+.59*h,-.82),z+.18*dz-sign*t*dx]};
+   }
+   const lot=antlerBed(land,i,j,REED_TILE);
+   if(!lot||lot.site.h+lot.site.y<(r<5?.89:.26))continue;
+   const {x,y,z,h,a}=lot.site,d=Math.max(1.25,1.24*h);
+   return {target:[x,y+.78*h,z],position:[x-d*Math.sin(a),1.18,z+d*Math.cos(a)]};
+  }
+ }
  coralView(land,origin,lamp,bank=false){
   const tx=Math.floor(origin[0]/REED_TILE),tz=Math.floor(origin[2]/REED_TILE);
   const bed=land.depositionHabitat??land;
@@ -2616,7 +2676,7 @@ export class CoastalPropsView {
   this.signature = undefined;
   this.lastSeed = undefined;
   this.dynamicGroups.clear();
-  this.settledEdits.clear();this.cuts.clear();this.strandFragments?.clear();this.sensoryGrains?.clear();this.links=null;
+  this.settledEdits.clear();this.cuts.clear();this.colonies?.clear();this.settlementBases=undefined;this.strandFragments?.clear();this.sensoryGrains?.clear();this.links=null;
   this._lastSandVersion = 0;
   this.mesh.geometry.instanceCount = 0;
   this.softMesh.geometry.instanceCount = 0;
@@ -2644,7 +2704,7 @@ export class CoastalPropsView {
    }
   }
   this.dynamicGroups.clear();
-  this.settledEdits.clear();this.cuts.clear();this.strandFragments?.clear();this.sensoryGrains?.clear();this.links=null;
+  this.settledEdits.clear();this.cuts.clear();this.colonies?.clear();this.settlementBases=undefined;this.strandFragments?.clear();this.sensoryGrains?.clear();this.links=null;
   this._lastSandVersion = 0;
   this.signature = undefined;
  }
@@ -2818,6 +2878,42 @@ export class CoastalPropsView {
   travelBedGroups(tile,key,land,seconds,this.settledEdits,sandTerrain);
  }
 
+ releaseColony(key,tile,g){
+  const st=this._activateGroup(key,tile,g);
+  if(g.recruit)g.recruit.detached=true;
+  if(g.coral){noteColony(this,g,[]);g.coral.attached=false;}
+  g.fixed=false;st.locked=false;st.support=null;st.sleeping=false;
+  this._savePose(st);
+  this.signature=undefined;
+ }
+ setRecruit(land,sand,p,scale){
+  const journal=this.colonies??=new Map();
+  let desc=journal.get(p.id);
+  if(!desc&&!scale)return;
+  if(desc&&scale&&scale-desc.scale<.015)return;
+  const key=Math.floor(p.x/REED_TILE)+','+Math.floor(p.z/REED_TILE);
+  const tile=this._loadTile(key,land,sand);
+  if(!desc){
+   desc={root:{...p},datum:land.climate?.seaLevelOffset??0,shore:land.shoreDistance(p.x,p.z),scale};
+   const g=appendRecruit(tile,desc,appendProp,segmentEmitter,PROP_LABELS);
+   desc.group=g.id;
+   const edits=this.cuts.get(key)??[];
+   edits.push({recruit:desc});this.cuts.set(key,edits);
+   journal.set(p.id,desc);
+   if(g.coral)noteColony(this,g,g.sections,true);
+  }else{
+   const g=tile.groups[desc.group];
+   if(!scale)journal.delete(p.id);
+   if(g?.recruit!==desc)return;
+   if(!scale){
+    this.releaseColony(key,tile,g);
+   }else if(!desc.detached&&!g.manual&&!g.shaft?.cut&&!g.sections?.some(k=>k.spent)){
+    growPatch(tile,g,scale);desc.scale=scale;
+    if(g.coral)noteColony(this,g,g.sections,true);
+   }
+  }
+  this.signature=undefined;
+ }
  _loadTile(key,land,sandTerrain){
   let tile = this.tiles.get(key);
   if (!tile) {
@@ -2825,7 +2921,8 @@ export class CoastalPropsView {
    tile=buildProps(land,x,z,this.crownsForTile,this.view?.spectralOptics,!!this.view?.islandShore,this.view?.sketchWildlife,false,this.cuts.get(key),
     sandTerrain?.base?.aeolian??this.view?.sand?.aeolian);
    for(const cut of this.cuts.get(key)??[]){
-    if(cut.sectionLog!=null)sectionLog(tile,tile.groups[cut.sectionLog]);
+    if(cut.recruit)appendRecruit(tile,cut.recruit,appendProp,segmentEmitter,PROP_LABELS);
+    else if(cut.sectionLog!=null)sectionLog(tile,tile.groups[cut.sectionLog]);
     else if(cut.rhizome)appendRhizome(tile,cut.rhizome,land,appendProp,PROP_LABELS);
     else if(cut.fringe)appendFrond(tile,cut.fringe);
     else if(cut.blade)appendBlade(tile,cut.blade);
@@ -3292,7 +3389,7 @@ export class CoastalPropsView {
      const wx=x+(wash?.dx??0),wz=z+(wash?.dz??0);
      // The pose owns the rolling lift and the bed difference along its trip.
      const reference=root.baseH+(manual?.dy??0)+(manual?root.seat??0:0)+(wash?.bedRise??0);
-     const offBed=root.outcrop||root.timber||root.shaft?.cut||root.cord||manual?.g?.shaft||manual?.wood||manual?.onSand||manual?.held||manual&&!manual.sleeping&&!manual.supported;
+     const offBed=root.footing||root.recruit||root.outcrop||root.timber||root.shaft?.cut||root.cord||manual?.g?.shaft||manual?.wood||manual?.onSand||manual?.held||manual&&!manual.sleeping&&!manual.supported;
      // The terrain triangles omit three-dimensional piles. Keep the actual
      // support while flying or resting above the terrain on packed sand.
      // A skipper and its load share the display bed, even during the lift.
@@ -3309,7 +3406,7 @@ export class CoastalPropsView {
      }
     }
     let offset=root.seatMat||root.restDrop?displayShift(e):root.shift;
-    if(e.blade && e.grassRoot && !root.manual && !root.load){
+    if(e.blade && e.grassRoot && !root.manual && !root.load && !root.recruit){
      // Each shoot has its own rhizome node. A bed ripple can hide a whole
      // short blade if every shoot inherits the height of the patch center.
      const node=e.grassRoot;
@@ -3378,7 +3475,7 @@ export class CoastalPropsView {
    this.hand=null;
    this.tiles.clear();this.distantShelves.clear();
    this.dynamicGroups.clear();
-   this.settledEdits.clear();this.cuts.clear();this.strandFragments?.clear();this.sensoryGrains?.clear();this.links=null;
+   this.settledEdits.clear();this.cuts.clear();this.colonies?.clear();this.settlementBases=undefined;this.strandFragments?.clear();this.sensoryGrains?.clear();this.links=null;
    this._lastSandVersion = 0;
    this.signature = undefined;
    this.lastSeed = land.seed;
@@ -3476,7 +3573,7 @@ export class CoastalPropsView {
    for (let j = -rad; j <= rad; j++) for (let i = -rad; i <= rad; i++) {
     const x = cx + i, z = cz + j;
     const pad=this.view.islandShore&&shelfRandom(land,x,z)?Math.max(SHELF_REACH,tilePad):tilePad;
-    this.bounds.min.set(x * REED_TILE - pad, -7, z * REED_TILE - pad);
+    this.bounds.min.set(x * REED_TILE - pad, this.view.islandShore?-13:-7, z * REED_TILE - pad);
     this.bounds.max.set((x + 1) * REED_TILE + pad, 8, (z + 1) * REED_TILE + pad);
     if (this.bounds.distanceToPoint(eye) > PROP_MAX_DIST || !this.frustum.intersectsBox(this.bounds)) continue;
     if(!displaced.has(x+','+z))includeTile(x,z);
@@ -3545,7 +3642,7 @@ export class CoastalPropsView {
      range=Math.max(range,Math.min(PROP_MAX_DIST,(e.anchor?.r??e.boundR)*scale*.62));
      // Some long trunks had authored ranges beyond the tile they live in.
      // Complete their fade before eviction, even at a corner of the tile.
-     if(this.view.islandShore)range=e.anchor?.outcrop?SHELF_RANGE:Math.min(range,PROP_MAX_DIST);
+     if(this.view.islandShore)range=e.anchor?.outcrop&&!e.anchor.stela?SHELF_RANGE:Math.min(range,PROP_MAX_DIST);
     }
     const lim = range + 2 + motionPad;
     const d2 = dx * dx + dy * dy + dz * dz;
@@ -3562,7 +3659,7 @@ export class CoastalPropsView {
      n4x * e.cx + n4y * e.cy + n4z * e.cz + c4 < -pad ||
      n5x * e.cx + n5y * e.cy + n5z * e.cz + c5 < -pad
     )) continue;
-    if(e.bedding&&e.anchor.outcrop&&d2<(turfRange+e.boundR+2)**2){
+    if(e.bedding&&e.anchor.outcrop&&!e.anchor.stela&&d2<(turfRange+e.boundR+2)**2){
      for(const blade of ledgeFringe(e,tile))if(!blade.anchor.manual&&d2<(blade.maxRange+e.boundR+2)**2)turf.push(blade);
     }
     if(e.movingPart){

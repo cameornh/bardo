@@ -3,7 +3,7 @@
 import {filmShare} from './contact-film.js';
 import {debris} from './work-balance.js';
 import {Vector3} from 'three';
-import {axes,cutCell,determinant,piece,solidVolume,MIN_VOLUME} from './rock-shape.js';
+import {facePlanes,axes,cutCell,determinant,piece,solidVolume,MIN_VOLUME} from './rock-shape.js';
 import {separationEnergy} from './section-mechanics.js';
 import {bindBedload,looseGrain} from '../shore-bedload.js';
 import {attachPoint} from './held-pose.js';
@@ -141,6 +141,18 @@ export function splitStone(shore,s,normal,energy,glance,partition,book,cost){
  return bodies;
 }
 
+// Compare the original attachment point with the surviving physical
+// half-spaces. A chip elsewhere on the same block leaves the root intact.
+export function checkFootings(props,key,tile,parent,i){
+ for(const colony of tile.groups){
+  if(!colony.fixed||colony.footing?.group!==parent.id||colony.footing.index!==i)continue;
+  const e=tile.ellipsoids[i],p=colony.coral.colony;
+  const local=new Vector3(p.x-e.cx,p.y-e.cy,p.z-e.cz);
+  if(!parent.indices.includes(i)||facePlanes(e).some(f=>f.n.dot(local)>f.d+.0001))
+   props.releaseColony(key,tile,colony);
+ }
+}
+
 // Debit the struck block, then update collision, support and replay from
 // the same remaining solid. A second strike can only cut what is left.
 export const spallWorkPerVolume=250000;
@@ -182,6 +194,7 @@ export function chipShelf(shore,shelf,lobe,energy,normal,local,book){
   cut={rock:true,flake,index:i,id};
  }
  const [part]=replayFracture(tile,cut),mass=part.mass;
+ checkFootings(props,key,tile,g,i);
  shore.seat?.(key,tile,g,true);
  if(cut.remainder)stones.motion.rocks.refit(lobe,e);
  else shelf.lobes.splice(shelf.lobes.indexOf(lobe),1);

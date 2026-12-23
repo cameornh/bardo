@@ -29,7 +29,11 @@ export const crownCoral={
  depth:[1.48,5.25],offshore:[24,105],span:.85,
  note:'A wide trunk fans into flattened forks. Pale polyps catch zooplankton and fold their tentacles inward when touched. Drying can pull a polyp free from its tip while neighbouring polyps stay attached. Dry branches burn slowly with a blue flame. Rare waist-high bundles of seven cuttings stand on the upper beach and along tidal inlet banks. A slipped reed hitch holds them together. Windblown sand gathers around the cut ends.'
 };
-export const bedById=new Map([...bedAnimals,crownCoral].map(s=>[s.id,s]));
+export const antlerCoral={
+ id:'white-coral',name:'White antler coral',zone:'Nearshore',sessile:true,animal:true,
+ note:'A pale stem curves up from the seabed or out of a submerged wall. It forks where the water brightens. The rounded tips often stand above the waves while lower polyps feed underwater.'
+};
+export const bedById=new Map([...bedAnimals,crownCoral,antlerCoral].map(s=>[s.id,s]));
 export const bedPools=smallBed.map(s=>s.pool);
 
 export function bedPlots(s,sand,level){

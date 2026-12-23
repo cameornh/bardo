@@ -123,7 +123,7 @@ export class CoastalEcologySim {
   this.succession=initialSuccession();
   this.drifters=initialDrifters(day);
   if(this.jellyStrandings)this.jellyStrandings.length=0;
-  if(this.sketchWildlife){this.emptyHobbleshells=[];this.reefEdits={};}
+  if(this.sketchWildlife){this.emptyHobbleshells=[];this.reefEdits={};this.stableRoots={};}
   this.offshore=initialOffshore(day);
   this.foodPatches={};
   this.carrionBudget=startCarrion();
@@ -1503,7 +1503,7 @@ export class CoastalEcologySim {
    ...(this.origins?{origins:structuredClone(this.origins)}:{}),
    ...(this.benthicBrood?{benthicBrood:structuredClone(this.benthicBrood),crabCuticle:structuredClone(this.crabCuticle)}:{}),
    ...(this.gelStock?{gelStock:structuredClone(this.gelStock),jellyStrandings:structuredClone(this.jellyStrandings)}:{}),
-   ...(this.sketchWildlife?{emptyHobbleshells:structuredClone(this.emptyHobbleshells),reefEdits:structuredClone(this.reefEdits)}:{}),
+   ...(this.sketchWildlife?{emptyHobbleshells:structuredClone(this.emptyHobbleshells),reefEdits:structuredClone(this.reefEdits),stableRoots:structuredClone(this.stableRoots)}:{}),
    seed: this.seed, liveCalendar:this.liveCalendar,individualExchange:this.individualExchange,
    externalState: {...this.externalState},
    ecoHours: this.ecoHours,grazerExposure:this.grazerExposure,meadowCover:this.meadowCover,meadowShade:this.meadowShade,meadowBeds:[...this.meadowBeds],suspendedBed:[...this.suspendedBed],

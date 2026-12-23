@@ -9,7 +9,7 @@ export const decomposers=[
  {id:'ink-horn',name:'Ink horn',form:'horn',length:.145,width:.092,height:.184,color:ink,
   note:'A single black crescent rises from each root. Look for tiny hooks coming through black mats and much taller horns in sheltered litter.'},
  {id:'porcelain-cap',name:'Porcelain cap',form:'cap',length:.145,width:.126,height:.123,color:[.875,.815,.815],
-  note:'A pale fungus with three dark spore pits. Each grows on its own stalk. Some caps spread into fans, others lean to one side or swell into uneven bells. Look for the different spacing and tilt of the pits.'},
+  note:'A pale fungus with two round spore pits flanking a narrow slit. Each grows on its own stalk. Some caps spread into fans, others lean to one side or swell into uneven bells. Look for the different spacing and tilt of the pits.'},
  {id:'wine-fan',name:'Wine fan',form:'fan',length:.12,width:.083,height:.19,color:plum,
   note:'A slime mold that raises a branching wine-colored fan tipped with silver spore sacs.'},
  {id:'black-mat',name:'Black mat',form:'mat',length:.26,width:.182,height:.024,color:blue,aggregate:true,
@@ -36,7 +36,7 @@ export const decomposers=[
   note:'A silver eye nearly fills the round head. Short forked hands hang below a narrow waist.'},
  {id:'cowl-slug',name:'Cowl slug',form:'cowl',cohort:2,length:.098,width:.034,height:.095,
   color:[.87,.847,.826],pace:.026,pedal:true,
-  note:'A tall black foot carries a pleated ivory hood. Both black eyes sit on one cheek, each with a white pupil. The pleats spread as the slug leans over a scrap and close as it lifts its head.'}
+  note:'A tall black foot carries a pleated ivory hood. Both black eyes sit wide apart on one cheek, each with a white pupil. The pleats spread as the slug leans over a scrap and close as it lifts its head.'}
 ];
 export const nightById=new Map(decomposers.map(s=>[s.id,s]));
 export const nightCohort=Math.max(...decomposers.map(s=>s.cohort??1));

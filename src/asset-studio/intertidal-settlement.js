@@ -98,8 +98,8 @@ export function settlementSites(land,sector,worldAtShore){
 // Ship the surviving planes, including cuts to shelves outside the draw radius.
 // Older fracture records lack a joint number. Their chip retains it where available.
 export function shelfCuts(props){
- if(!props?.cuts?.size)return;
- let edits;
+ let edits=props?.settlementBases?{settlement:props.settlementBases}:undefined;
+ if(!props?.cuts?.size)return edits;
  for(const [tile,cuts] of props.cuts)for(const c of cuts){
   const joint=c.joint??c.row?.joint;
   if(c.flake&&joint!=null)((edits??={})[tile]??={})[joint]=c.remainder;

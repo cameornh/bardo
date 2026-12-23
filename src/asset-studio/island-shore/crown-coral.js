@@ -1,7 +1,8 @@
 // Imagined gorgonian. One rooted colony with independently breakable fans.
 // The same curved branches, without living tissue, form stranded bundles.
 import {randomSequence} from '../family.js';
-import {crownCoral} from '../coastal-bed-stocks.js';
+import {antlerGrowth} from './tidal-antlers.js';
+import {crownCoral,antlerCoral} from '../coastal-bed-stocks.js';
 import {Vector3} from 'three';
 import {crownGrowth,cutting} from './crown-growth.js';
 import {ALONG_DIR_X as ax,ALONG_DIR_Z as az} from '../coastal-climate.js';
@@ -103,6 +104,8 @@ const up=new Vector3(0,1,0);
 const across=a=>new Vector3(Math.cos(a),0,Math.sin(a));
 
 function emitSkeleton(g,tree,base,side,h,random,segment,item,rows){
+ const species=g.coral.colony.speciesId===antlerCoral.id?antlerCoral:crownCoral;
+ const white=species===antlerCoral;
  const c=g.coral,normal=side.clone().cross(up);
  const yAxis=c.shed?tree.end.clone().sub(tree.base).normalize():up;
  const xAxis=new Vector3(yAxis.y,-yAxis.x,0).normalize();
@@ -114,14 +117,14 @@ function emitSkeleton(g,tree,base,side,h,random,segment,item,rows){
  const tint=.85+.24*random(),rose=.155+.097*random();
  let patch;
  function tissue(a,b,radius,col,phase=0,mouth){
-  segment(...a.toArray(),...b.toArray(),radius,col,.53,9,1.65);
+  segment(...a.toArray(),...b.toArray(),radius,white?[.82,1,.98]:col,.53,9,1.65);
   const e=rows.at(-1);
   e.polyp=.34+.65*random();e.section=patch.id;
   if(mouth)e.benthic=[e.cx-mouth.x,e.cy-mouth.y,e.cz-mouth.z,7+phase];
  }
  function polyp(tip,dir){
   if(c.shed)return;
-  const size=(.029+random()*.015)*h,phase=random();
+  const size=(.029+random()*.015)*(white?Math.min(h,1.25):h),phase=random();
   const stem=tip.clone().addScaledVector(dir,.51*size);
   const mouth=stem.clone().addScaledVector(dir,.16*size);
   const tangent=dir.clone().cross(normal).normalize(),cross=dir.clone().cross(tangent);
@@ -138,7 +141,7 @@ function emitSkeleton(g,tree,base,side,h,random,segment,item,rows){
  }
  let far=0;
  function grow(branch,parent){
-  const steps=Math.max(3,Math.ceil(branch.length*h/.045));
+  const steps=Math.max(3,Math.ceil(branch.length*h/(white?.085:.045)));
   // The portion in contact with the winding has a straight load axis.
   // Beyond the first fork the original crown determines every bend.
   const bearing=branch===tree&&g.footprint;
@@ -155,7 +158,8 @@ function emitSkeleton(g,tree,base,side,h,random,segment,item,rows){
    const thickness=gauge||h*profile.depth;
    const dir=b.clone().sub(a),length=dir.length();
    const v=Math.min(1,.18+1.2*b.distanceTo(base)/h);
-   segment(...a.toArray(),...b.toArray(),width,[(1.15+.43*v)*tint,rose+.13*v,.11+.135*v],.68,40,sectionOverlap);
+   const shade=white?[(.43+.56*v)*tint,.55+.46*v,.46+.54*v]:[(1.15+.43*v)*tint,rose+.13*v,.11+.135*v];
+   segment(...a.toArray(),...b.toArray(),width,shade,.68,white?85:40,sectionOverlap);
    const e=rows.at(-1),w=dir.clone().cross(normal).normalize().multiplyScalar(width);
    const n=w.clone().cross(dir).normalize().multiplyScalar(thickness);
    if(bearing){
@@ -172,6 +176,11 @@ function emitSkeleton(g,tree,base,side,h,random,segment,item,rows){
    e.boundR=length*.84+width+thickness;e.section=patch.id;
    g.mass+=mass;
    far=Math.max(far,b.distanceTo(base)+width);
+   if(branch.feedingNodes?.includes(i)){
+    const outward=side.clone().multiplyScalar(i%2?1:-1);
+    polyp(b.clone().addScaledVector(outward,.88*width),outward);
+    patch.mouth=true;
+   }
    if(i===steps&&!branch.children.length){
     polyp(b,dir.normalize());
     patch.mouth=true;
@@ -183,7 +192,7 @@ function emitSkeleton(g,tree,base,side,h,random,segment,item,rows){
  grow(tree,-1);
  for(const k of c.sections){
   const e=rows[k.lobes[0]];
-  k.index=item({x:e.cx,y:e.cy,z:e.cz,r:Math.sqrt(k.area/Math.PI),materialId:crownCoral.id,label:crownCoral.name});
+  k.index=item({x:e.cx,y:e.cy,z:e.cz,r:Math.sqrt(k.area/Math.PI),materialId:species.id,label:species.name});
  }
  g.r=far;
  const end=point(tree.end),stem=end.sub(base);
@@ -192,7 +201,7 @@ function emitSkeleton(g,tree,base,side,h,random,segment,item,rows){
 
 export function growCrown(site,random,begin,segment,item,rows,bed){
  const {x,y,z,a,h,lamp}=site,root=new Vector3(x,y+(lamp?.002:-.008),z);
- const colony={id:x+','+z,speciesId:lamp?null:crownCoral.id,x,y,z,h,bank:site.bank,viewAngle:a+Math.PI/2};
+ const colony={id:x+','+z,speciesId:lamp?null:site.white?antlerCoral.id:crownCoral.id,x,y,z,h,bank:site.bank,viewAngle:a+Math.PI/2};
  function material(tree,base,side,scale,gauge=0){
   const g=begin(base.x,base.z,scale,0,!lamp);
   g.baseH=base.y;
@@ -203,10 +212,9 @@ export function growCrown(site,random,begin,segment,item,rows,bed){
   return g;
  }
  if(!lamp){
-  const tree=crownGrowth(random);
-  colony.mouths=tree.tips;
-  material(tree,root,across(a),h);
-  return;
+  const tree=site.white?antlerGrowth(site,random):crownGrowth(random);
+  colony.mouths=tree.tips+(tree.feedingNodes?.length??0);
+  return material(tree,root,across(a),h);
  }
  // Pack real cuttings about one central shaft. There is no bundle body.
  const radius=shankFraction*h,waist=.24*h;

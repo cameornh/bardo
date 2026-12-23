@@ -127,6 +127,18 @@ function grow(a){
 export function stepEncrusters(rec,key,dt,ctx,cuts){
  const {land,sea,seaLevel,ecology:e,elapsedHours}=ctx;
  if(!(dt>0))return;
+ if(cuts?.settlement){
+  const offered=new Map((cuts.settlement[key]??[]).map(p=>[p.id,p]));
+  rec.bases??=[];rec.encrusters??=[];
+  let count=0;
+  for(const b of rec.bases){
+   if(b.onSupport&&!offered.delete(b.id)){
+    for(const a of rec.encrusters)if(a.cement&&a.baseId===b.id){a.cement=false;a.falling=true;}
+   }else rec.bases[count++]=b;
+  }
+  rec.bases.length=count;
+  for(const b of offered.values())rec.bases.push({...b,empty:true,cohort:0});
+ }
  const h=elapsedHours??dt*.08;
  const food=e?.foodPatches?max(0,(localStock(e,'plankton',key)??0)-.02):0;
  const surface=p=>ctx.waterHeightAtFn?.(sea,land,p.x,p.z)??seaLevel;

@@ -18,6 +18,7 @@ import {SHELF_REACH} from './shell-bed.js';
 import {occupied} from '../hermit-house.js';
 import {seatShelf} from './shelf-flow.js';
 import {REED_TILE} from '../wetland.js';
+import {observeSettlement} from './succession.js';
 import {updateMounds} from './support.js';
 
 // A new overwash record changes planting sites, not the asset library.
@@ -87,6 +88,7 @@ export class ShoreCoupling{
   this.pools.basins=restingWater(land);
  }
  seat(id,tile,g,refit=false){
+  if(g.stela)id+=':'+g.id;
   if(!g.formation||!this.strandBed||!refit&&this.pools.shelves?.has(id))return;
   seatShelf(this.pools,id,tile,g,(g.datum??0)+(this.land.barrierRunup??0));
  }
@@ -183,6 +185,7 @@ export class ShoreCoupling{
    const focus=this.pools.focus;
    if(focus&&focus!==this.lastFocus){this.trackShore(focus.x,focus.z,3);this.lastFocus=focus;}
    this.stones.advance(this.timer,version!==this.version);
+   observeSettlement(this,this.timer);
    if(this.stones.motion.rocks)advanceEdges(this,this.timer);
   }
   this.timer=0;this.version=version;

@@ -4,6 +4,7 @@ import {ALONG_DIR_X as ax,ALONG_DIR_Z as az,INLAND_DIR_X as nx,INLAND_DIR_Z as n
 import {FAUNA_SECTOR_M as span,trackHabitat} from '../coastal-food.js';
 import {REED_TILE as size} from '../wetland.js';
 import {coralRandom,coralSite} from './crown-coral.js';
+import {antlerBed,antlerGrowth} from './tidal-antlers.js';
 import {mouths} from './crown-growth.js';
 
 export {coralRandom};
@@ -30,6 +31,18 @@ function survey(reef,key){
  for(let i=Math.floor((x-91)/size);i<=Math.floor((x+91)/size);i++){
   for(let j=Math.floor((z-91)/size);j<=Math.floor((z+91)/size);j++){
    if(Math.abs(((i+.5)*ax+(j+.5)*az)*size-along)>span/2+size*.71)continue;
+   const white=antlerBed(land,i,j,size);
+   if(white&&sector(white.site.x,white.site.z)===key){
+    const {x,z}=white.site;
+    const tips=[];
+    function visit(node){
+     for(const y of node.feedingHeights??[])tips.push(white.site.y-.008+y*white.site.h);
+     if(!node.children.length)tips.push(white.site.y-.008+node.end.y*white.site.h);
+     for(const child of node.children)visit(child);
+    }
+    visit(antlerGrowth(white.site,white.rand));
+    sites.push({id:x+','+z,tips});
+   }
    const random=coralRandom(land,i,j,false),s=coralSite(land,i*size,j*size,size,random,false);
    if(s&&sector(s.x,s.z)===key)sites.push({id:s.x+','+s.z,count:mouths(random)});
   }
@@ -39,13 +52,17 @@ function survey(reef,key){
  return sites;
 }
 
-export function noteColony(props,g,remaining=g.sections){
+export function noteColony(props,g,remaining=g.sections,growing=false){
  const eco=props.ecology;
  if(!eco?.sketchWildlife||!g.coral.attached)return;
- props.view.garden?.fauna?.sim.beforeWorldEdit?.('coral disturbance');
+ if(!growing)props.view.garden?.fauna?.sim.beforeWorldEdit?.('coral disturbance');
  const c=g.coral.colony,key=sector(c.x,c.z);
  trackHabitat(eco,'plankton',key);
- eco.reefEdits[c.id]={key,removed:c.mouths-remaining.filter(k=>k.mouth&&!k.spent&&!k.shed).length,
+ const mouths=remaining.filter(k=>k.mouth&&!k.spent&&!k.shed);
+ const planted=g.recruit||g.footing;
+ if(planted&&!mouths.length){delete eco.reefEdits[c.id];return;}
+ eco.reefEdits[c.id]={key,removed:c.mouths-mouths.length,
+  ...(planted?{tips:mouths.map(k=>k.origin[1]+(g.manual?.dy??0)),area:(g.scale??1)**2}:{}),
   closedUntil:g.manual?.held&&remaining.length?Infinity:eco.ecoHours+.08*Math.max(0,g.coral.retract??0)};
 }
 
@@ -58,9 +75,16 @@ export function feedingMouths(eco,key){
  const reef=reefs.get(eco);
  if(!reef)return 62;
  let count=0;
+ const level=(reef.land.climate?.seaLevelOffset??0)+(eco.tide?.tideHeightM??0);
+ for(const edit of Object.values(eco.reefEdits??{})){
+  if(edit.key===key&&edit.tips&&edit.closedUntil<=eco.ecoHours)
+   count+=edit.area*edit.tips.filter(y=>y<level).length;
+ }
  for(const site of survey(reef,key)){
   const edit=eco.reefEdits?.[site.id];
-  if(!edit||edit.closedUntil<=eco.ecoHours)count+=Math.max(0,site.count-(edit?.removed??0));
+  if(edit&&edit.closedUntil>eco.ecoHours)continue;
+  const wet=site.tips?site.tips.filter(y=>y<level).length:site.count;
+  count+=Math.max(0,wet-(edit?.removed??0));
  }
  return count;
 }

@@ -8,14 +8,15 @@ import {groups} from '../src/asset-studio/island-shore/animal-contact.js';
 import {archiveSites,returnSites,checkReturnStep,placeReturn,travelPocket,travelMode} from '../src/asset-studio/wildlife-travel.js';
 import {travelBedGroups} from '../src/asset-studio/wildlife-paths.js';
 import {microLife,waterSites} from '../src/asset-studio/coastal-microhabitat.js';
+import {bedById} from '../src/asset-studio/coastal-bed-stocks.js';
 import {inventory} from '../tools/asset-studio/field-inventory.mjs';
 
 const id=a=>a.kind??a.speciesId;
 const waterSamples=['zooplankton','swale-larvae'];
-const fixed=['ivory-barnacle','sea-sponge','pore-sponge','sea-whip','crown-coral','pen-shell','spionid'];
+const fixed=['ivory-barnacle','sea-sponge','pore-sponge','sea-whip','pen-shell','spionid'];
 const crawlers=['live-sand-dollar','live-sea-star'];
 const animals=inventory.filter(r=>r.kind==='Animals'&&r.status==='Beach').map(r=>r.id);
-const mobile=animals.filter(k=>![...fixed,...waterSamples,...crawlers].includes(k));
+const mobile=animals.filter(k=>!bedById.get(k)?.sessile&&![...fixed,...waterSamples,...crawlers].includes(k));
 const snapshot=s=>JSON.parse(JSON.stringify(s.populationSnapshot()));
 function beach(day){
  const land=new Wetland(2187,undefined,null,1,initialRunup);

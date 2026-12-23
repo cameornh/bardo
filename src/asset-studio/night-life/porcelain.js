@@ -27,7 +27,7 @@ export const porcelainGLSL=/* glsl */`
   return vec3(u,(-p.z+.607*brim-shape.z*u)/h,-p.y);
  }
  float capField(vec3 p,vec3 shape){return length(capBud(p,shape))-1.;}
- void porcelainSurface(vec3 o,vec3 ray,mat3 axes,vec3 size,vec3 shape,vec4 pores,vec4 slit,
+ void porcelainSurface(vec3 o,vec3 ray,mat3 axes,vec3 size,vec3 shape,vec4 slit,
                        out float depth,inout vec3 color,out vec3 normal){
   float pixel=max(length(dFdx(o)),length(dFdy(o)));
   float mid=-dot(o,ray);
@@ -53,10 +53,8 @@ export const porcelainGLSL=/* glsl */`
   // Pigment belongs to the front skin. Scale by the shorter radius
   // to leave clearance between the three pits even on a slender bud.
   vec2 scale=size.xz/min(size.x,size.z);
-  float dots=min(length((q.xy-pores.xy)*scale),length((q.xy-pores.zw)*scale))/.192;
   vec2 d=q.xy-slit.xy;
-  float seam=length(vec2((d.x+slit.w*d.y)*scale.x/.099,d.y/slit.z));
-  float aperture=min(dots,seam);
+  float aperture=length(vec2((d.x+slit.w*d.y)*scale.x/.099,d.y/slit.z));
   float aa=clamp(.5*fwidth(aperture),.04,.65);
   float ink=(1.-smoothstep(1.-aa,1.+aa,aperture))*smoothstep(.1,.4,q.z);
   color=mix(color,vec3(.004,.003,.007),ink);

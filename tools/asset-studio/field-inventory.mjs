@@ -6,7 +6,7 @@ import {crabForms} from '../../src/asset-studio/crab-form.js';
 import {profile} from '../../src/asset-studio/shelter-traits.js';
 import {readFileSync} from 'node:fs';
 import {locomotion} from '../../src/asset-studio/wildlife-locomotion.js';
-import {smallBed,bedById,crownCoral} from '../../src/asset-studio/coastal-bed-stocks.js';
+import {smallBed,bedById,crownCoral,antlerCoral} from '../../src/asset-studio/coastal-bed-stocks.js';
 import {decomposers} from '../../src/asset-studio/night-life/residents.js';
 import {sketches} from '../../src/asset-studio/sketch-fauna/residents.js';
 import {fishProfiles} from '../../src/asset-studio/fish-form.js';
@@ -66,6 +66,7 @@ add('Beach','Animals','Shallows',beadHermit.id,beadHermit.commonName,beadHermit.
  'The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one.');
 add('Beach','Animals','Open beach',lantern.id,lantern.name,'Imagined species',
  'Only adult Lantern hermits come ashore. Look for a giant hobbleshell creeping across the sand. Its mouth faces down, concealing the crab even as it walks. A fox-sized animal can draw out the teal hunter and its copper claws. It backs away from people at close range.');
+add('Beach','Animals',antlerCoral.zone,antlerCoral.id,antlerCoral.name,'Imagined species',antlerCoral.note);
 add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined species',crownCoral.note+' A cut can divide a branch between forks. The tip carries its polyps with it. The cord on a stranded bundle can separate between twists.');
 for(const s of sketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
 for(const s of decomposers){
@@ -97,18 +98,18 @@ group('Beach','Animals','Gulf visitors',[
  ['cownose-ray','Cownose ray','Rhinoptera bonasus','A seasonal visitor to shallow feeding grounds.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
- ['sea-sponge','Gulf reef sponge','','Look for a broad, porous wall with a rounded lip. Two openings can share one base, with room for a small resident in each canal.'],
+ ['sea-sponge','Gulf reef sponge','','Look for a broad, porous wall with a rounded lip on a reef or a shaded submerged support. Two openings can share one base, with room for a small resident in each canal.'],
  ['pore-sponge','Porous mound sponge','','A low, porous mound on limestone. Look past the rolled rim for a small invertebrate sheltering in the submerged passage.'],
- ['sea-whip','Sea whip','Gorgonian coral','A branching colony anchored on a ledge.'],
+ ['sea-whip','Sea whip','Gorgonian coral','A branching colony anchored on a ledge or an established submerged structure with room for its fan.'],
  ['pen-shell','Stiff pen shell','Atrina sp.','Filters phytoplankton while anchored point first in sand. Detached valves can expose nacre.'],
  ['live-sand-dollar','Live sand dollar','Mellita tenuis','A coat of short spines gives this sand dollar its velvety brown surface. It feeds on organic matter in shallow sand beds.'],
  ['spionid','Spionid worm','Spionidae','Paired palps feed at a tube opening. Shown as a sample of the local worm population.']
 ]);
 group('Beach','Plants & algae','Seagrass & seabed',[
- ['seagrass-bed','Turtle grass','Thalassia testudinum','Broad ribbons with rounded tips close over stable, sunlit bottoms. A short bloom can feed the meadow, but prolonged shade thins the canopy.'],
- ['shoal-grass','Shoal grass','Halodule wrightii','A pioneer of disturbed shallows, with narrow, notched leaves. The canopy thins after sustained shading and regrows as light returns.'],
- ['manatee-grass','Manatee grass','Syringodium filiforme','Cylindrical leaves rise among the ribbons of other grasses. Look for dense patches in slightly deeper, well-lit water.'],
- ['benthic-algae','Benthic macroalgae','','Upright segments rooted in sediment.'],
+ ['seagrass-bed','Turtle grass','Thalassia testudinum','Broad ribbons with rounded tips close over stable, sunlit bottoms and can root in newly settled sand. A short bloom can feed the meadow, but prolonged shade thins the canopy.'],
+ ['shoal-grass','Shoal grass','Halodule wrightii','A pioneer of disturbed shallows, its narrow, notched leaves can sprout on fresh sand once it settles. The canopy thins after sustained shading and regrows as light returns.'],
+ ['manatee-grass','Manatee grass','Syringodium filiforme','Cylindrical leaves rise among the ribbons of other grasses, including on new deposits of stable sand. Look for dense patches in slightly deeper, well-lit water.'],
+ ['benthic-algae','Benthic macroalgae','','Upright fronds grow from the seabed or a submerged wall that stays in place within reach of sunlight.'],
  ['algal-crust','Encrusting algae','','Olive and wine-red tufts trail from wet coquina ledges. The blades bend in the surf. Pulling hard enough peels their holdfast away, leaving a loose clump that washes up as wrack.'],
  ['epiphytes','Blade algae','','Films on seagrass blades intercept light. Nutrient enrichment can thicken them, while shrimp and pinfish graze them down.']
 ]);
@@ -136,7 +137,7 @@ group('Beach','Plants & algae','Gulf surface',[
  ['floating-sargassum','Floating Sargassum','Sargassum spp.','Gold floats buoy the branches. Sunlit offshore growth supplies drifting mats that can wash onto the beach.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
- ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','Look for clusters on intertidal coquina. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach.'],
+ ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','Clusters grow on intertidal coquina and on submerged construction after the surface has stayed still long enough to develop a film. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach.'],
  ['live-sea-star','Gray sea star','Luidia clathrata','A five-armed predator of small clams on sandy bottoms. Strong surf can carry its remains ashore.']
 ]);
 group('Shore finds','Remains','Open beach',[

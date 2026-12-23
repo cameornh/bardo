@@ -686,12 +686,13 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const night=document.createElement('optgroup');
    night.label='Night decomposers';
    for(const s of imaginedById.values())(nightById.has(s.id)?night:imagined).append(new Option(s.name??s.commonName,s.id));
-   imagined.append(new Option('Salmon crown coral','crown-coral'),new Option('Coral lamp','coral-lamp'),new Option('Coral lamp on inlet bank','coral-lamp-bank'));
+   $('transect').append(new Option('Turquoise stelae','stelae'));
+   imagined.append(new Option('White antler coral','white-coral'),new Option('Salmon crown coral','crown-coral'),new Option('Coral lamp','coral-lamp'),new Option('Coral lamp on inlet bank','coral-lamp-bank'));
    $('transect').append(imagined,night);
   }
   if($('find-fauna'))$('find-fauna').onclick=()=>{
    const select=$('transect');
-   const selectedAnimal=['crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||imaginedById.has(select.value)||live && ['spionid','ivory-barnacle','snakes','live-sea-star','live-sand-dollar','squid','beetle','drifters','gnats','minnows','racerunner','coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
+   const selectedAnimal=['white-coral','crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||imaginedById.has(select.value)||live && ['spionid','ivory-barnacle','snakes','live-sea-star','live-sand-dollar','squid','beetle','drifters','gnats','minnows','racerunner','coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
    if(!selectedAnimal && !microLife.some(s=>s.id===select.value) && select.value!=='nearshore' && select.value!=='school')select.value='wildlife';
    select.onchange();
   };
@@ -799,6 +800,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
      }
     });
     if(!vp)return notice('No drifting Sargassum nearby.');
+   }
+   if(views&&view.sketchWildlife&&(key==='white-coral'||key==='stelae')){
+    vp=view.garden?.props.offshoreView(land,views.nearshore.target,key==='stelae');
+    if(!vp)return notice('No matching site nearby.');
    }
    if(views&&view.sketchWildlife&&['crown-coral','coral-lamp','coral-lamp-bank'].includes(key)){
     const lamp=key!=='crown-coral',bank=key==='coral-lamp-bank';

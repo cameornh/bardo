@@ -61,7 +61,7 @@ export function washFronds(geometry,rows,first,sea,full){
 function* nearby(tile,ray,sea,point,radius=0){
  for(const bank of tile.groups)if(bank.outcrop)for(const i of bank.indices){
   const e=tile.ellipsoids[i];
-  if(!e.bedding)continue;
+  if(!e.bedding||e.anchor?.stela)continue;
   v.set(e.cx,e.cy,e.cz);
   if((ray?ray.distanceSqToPoint(v):point.distanceToSquared(v))>(e.boundR+1+radius)**2)continue;
   for(const r of ledgeFringe(e,tile)){

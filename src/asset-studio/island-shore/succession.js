@@ -1,0 +1,210 @@
+import {Vector3} from 'three';
+import {CELL} from '../ground-tools.js';
+import {randomSequence} from '../family.js';
+import {gulfSector} from '../wildlife-presence.js';
+import {facePlanes} from './rock-shape.js';
+import {posedLobe} from './prop-contact.js';
+import {lightAt} from './tidal-antlers.js';
+import {moundHeight} from './support.js';
+
+// Sweep two nearby rays on each aspect. A small calcareous settler
+// and a spreading holdfast cannot both occupy the same contact.
+const directions=[[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]].map(v=>new Vector3(...v));
+const normals=directions.flatMap(n=>[n,n.clone().add(new Vector3(n.z,n.x,n.y).multiplyScalar(.45)).normalize()]);
+const clamp=x=>Math.min(1,Math.max(0,x));
+function patchSeed(seed,id){
+ for(let i=0;i<id.length;i++)seed=Math.imul(seed^id.charCodeAt(i),16777619);
+ return seed>>>0;
+}
+
+// Sample actual solid surfaces. A submerged bounding sphere is insufficient
+// for a thin board, a collection of separated stones or a hollow construction.
+function rigidFaces(shore,b,add){
+ if(b.travel>.001||!b.body.isValid()||!b.body.isEnabled())return;
+ for(let i=0;i<b.parts.length;i+=Math.ceil(b.parts.length/12)){
+  const {collider:c,bound}=b.parts[i];
+  if(!c.isValid()||bound<.018)continue;
+  const center=c.translation(),reach=bound+.02;
+  if(center.y-bound>shore.sea.seaLevel+.1)continue;
+  let broad;
+  for(const [j,n] of normals.entries()){
+   if(j%2===0)broad=null;
+   const start=new Vector3().copy(center).addScaledVector(n,reach);
+   const ray=new shore.sim.R.Ray(start,n.clone().negate());
+   const hit=c.castRayAndGetNormal(ray,2*reach,true);
+   if(!hit)continue;
+   const p=start.addScaledVector(n,-(hit.timeOfImpact??hit.toi));
+   const tip=p.clone().addScaledVector(hit.normal,.012);
+   if(b.parts.some(other=>other.collider!==c&&other.collider.containsPoint(tip)))continue;
+   // The outer skin of one board can be hidden by a second board.
+   if(shore.sim.world.intersectionsWithPoint){
+    let blocked=false;
+    shore.sim.world.intersectionsWithPoint(tip,other=>{
+     if(other!==c&&!other.isSensor()){blocked=true;return false;}
+     return true;
+    });
+    if(blocked)continue;
+   }
+   if(j%2===0)broad=p;
+   else if(broad&&broad.distanceTo(p)<Math.min(.12,.19*bound))continue;
+   add('body:'+b.key+':'+i+':'+j,p,hit.normal,bound,false,undefined,j%2===1);
+  }
+ }
+}
+
+// Existing beach materials use covariance lobes and cut faces. For a
+// clipped piece cast from inside along each test axis. For an ellipsoid
+// project its covariance onto the desired surface normal.
+function propFaces(id,st,add){
+ const g=st.g;
+ if(st.held||!st.sleeping||g.recruit||!(st.wood||g.timber||g.grain?.stone||g.shaft?.cut))return;
+ for(let k=0;k<g.indices.length;k+=Math.ceil(g.indices.length/5)){
+  const e=st.tile.ellipsoids[g.indices[k]];
+  if(e.spent||e.boundR<.042)continue;
+  const l=posedLobe(e,0,{}),center=new Vector3(l.cx,l.cy,l.cz);
+  const planes=l.planes&&facePlanes(l);
+  const axes=['a','b','n'].map(c=>new Vector3(l[c+'x'],l[c+'y'],l[c+'z']));
+  let broad;
+  for(const [j,n] of normals.entries()){
+   if(j%2===0)broad=null;
+   let normal=n;
+   const d=new Vector3();
+   if(planes){
+    let span=Infinity;
+    for(const f of planes){
+     const cos=f.n.dot(n);
+     if(cos>0&&f.d/cos<span){span=f.d/cos;normal=f.n;}
+    }
+    if(!(span>.002&&span<Infinity))continue;
+    d.copy(n).multiplyScalar(span);
+   }else{
+    for(const a of axes)d.addScaledVector(a,a.dot(n));
+    if(d.dot(n)<1e-8)continue;
+    d.multiplyScalar(1/Math.sqrt(d.dot(n)));
+   }
+   if(j%2===0)broad=d.clone();
+   else if(broad&&broad.distanceTo(d)<.025)continue;
+   add('prop:'+id+':'+k+':'+j,d.add(center),normal,l.boundR*.5,false,id,j%2===1);
+  }
+ }
+}
+
+function sedimentFaces(st,add){
+ const seen=new Set();
+ // Deposits can be loose packets or consolidated into the triangle bed.
+ // Resample one node per root footprint, even on a large edited flat.
+ for(const [u,v] of st?.mobile?.values()??[]){
+  if(st.node(u,v)<.05)continue;
+  const i=Math.round(3*u*CELL),j=Math.round(3*v*CELL),id='bed:'+i+':'+j;
+  if(seen.has(id))continue;
+  const x=i/3,z=j/3;
+  if(st.offset(x,z)<.05)continue;
+  const base=st.height(x,z);
+  if(moundHeight(st,x,z,base)>base+.003)continue;
+  seen.add(id);add(id,{x,y:base,z},normals[0],.16,true);
+ }
+ for(const island of st?.shoreBed?.islands??[]){
+  for(const {position:p,radius} of island.packets){
+   const i=Math.round(p.x*3),j=Math.round(p.z*3),id='bed:'+i+':'+j;
+   if(seen.has(id))continue;
+   const x=i/3,z=j/3,base=st.height(x,z),y=moundHeight(st,x,z,base);
+   if(y<base+.05||y<p.y-radius)continue;
+   seen.add(id);add(id,{x,y,z},normals[0],.16,true);
+  }
+ }
+}
+
+// Competing settlers draw a single exponential threshold in accumulated
+// suitable hours. Light limits producers, particulate food limits filter
+// feeders, and only sediment permits a rhizome. Times are accelerated.
+export function colonists(p,depth,food){
+ const sun=lightAt(depth)*clamp(.71+.43*p.ny),space=clamp((p.span-.055)*5);
+ if(p.soft)return [['grass',depth>.25&&depth<2.95?sun:0]];
+ return [
+  ['alga',.72*sun],
+  ['sponge',.39*food*(1.12-sun)*space],
+  ['whip',.18*food*space*clamp(depth-.36)],
+  ['antler',.62*food*space*clamp((sun-.16)*3)*clamp((depth-.36)*4)*clamp((p.ny+.14)*7)]
+ ];
+}
+
+export function advancePatch(p,h,depth,flow,food,mean=depth){
+ const wet=clamp(depth/.12),quiet=1/(1+flow**2);
+ p.film=Math.max(0,p.film+h*(wet*quiet-(1-wet)*.6));
+ if(p.film<1||depth<.14||mean<.14||!h)return;
+ if(p.narrow)return;
+ const rates=colonists(p,Math.min(mean,depth),food);
+ if(!p.kind){
+  const rand=randomSequence(p.seed);
+  const total=rates.reduce((sum,[,rate])=>sum+rate,0);
+  p.dose=(p.dose??0)+h*quiet*total;
+  if(!total||p.dose<1-3.2*Math.log(1-rand()))return;
+  let u=rand()*total;
+  p.kind=rates.find(([,rate])=>(u-=rate)<0)[0];
+  p.growth=0;
+ }
+ const quality=rates.find(([kind])=>kind===p.kind)[1];
+ p.growth+=h*quiet*quality;
+ return .08+.92*(1-Math.exp(-p.growth/3));
+}
+
+const same=(a,b)=>a.soft===b.soft&&Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.008&&
+ a.nx*b.nx+a.ny*b.ny+a.nz*b.nz>.996;
+
+// An explicit wet history is kept only for altered substrates. Natural
+// features have a long prehistory at generation. A shifting or buried
+// support loses its attached residents, which enter normal loose physics.
+export function observeSettlement(shore,dt){
+ const {props,land,sea,sim}=shore,eco=props?.ecology;
+ if(!eco?.sketchWildlife||land?.coastVersion!==1||!props.setRecruit)return;
+ shore.sampleTime=(shore.sampleTime??0)+dt;
+ if(shore.sampleTime<.35)return;
+ shore.sampleTime=0;
+ const now=eco.ecoHours,h=Math.max(0,now-(shore.sampleHour??now));
+ shore.sampleHour=now;
+ const sites=eco.stableRoots??={},seen=new Set(),bases={},st=sim.sandTerrain;
+ const level=sea.seaLevel,datum=land.climate?.seaLevelOffset??0;
+ function add(id,{x,y,z},{x:nx,y:ny,z:nz},span,soft=false,owner,narrow=false){
+  if(!Number.isFinite(x+y+z+nx+ny+nz)||y>datum+.4||ny<-.25)return;
+  const bed=st?.height?.(x,z)??land.height(x,z);
+  if(y<moundHeight(st,x,z,bed)+(soft?-.003:.008))return;
+  const face={x,y,z,nx,ny,nz,span,soft};
+  let p=sites[id];
+  if(p&&!same(p,face)){
+   if(p.kind)props.setRecruit(land,st,p,0);
+   delete sites[id];p=null;
+  }
+  if(!p){
+   if(level-y<.03)return;
+   const seed=patchSeed(land.seed,id+':'+[x,y,z].map(v=>Math.round(v*100)).join(','));
+   p=sites[id]={...face,id,seed,film:0,birth:now,owner,narrow};
+  }
+  seen.add(id);
+  const flow=sea.flow?.(x,z),speed=flow?Math.hypot(flow.x,flow.z):0;
+  const food=clamp(eco.resources?.plankton??0);
+  // Intertidal faces can support barnacles. More delicate upright
+  // recruits also require clearance below the mean surface.
+  const size=advancePatch(p,p.birth===now?0:h,level-y,speed,food,datum-y);
+  if(narrow&&p.film>=1){
+   let key=gulfSector(p);
+   if(land.shoreDistance(x,z)>175)key=key.replace('gulf','bay');
+   (bases[key]??=[]).push({...face,seed:p.seed,id:id+':'+p.birth,onSupport:true,diameter:.019});
+  }
+  if(size)props.setRecruit(land,st,p,size);
+ }
+ for(const b of shore.rigidSurfaces??[])rigidFaces(shore,b,add);
+ for(const [id,st] of props.dynamicGroups??[])propFaces(id,st,add);
+ sedimentFaces(st,add);
+ for(const id in sites)if(!seen.has(id)){
+  // A render tile can be evicted while the stationary material still
+  // has a measured pose. Keep testing the archived contact under water.
+  const p=sites[id];
+  if(p.owner&&!props.dynamicGroups.has(p.owner)&&props.settledEdits.has(p.owner)){
+   add(id,p,{x:p.nx,y:p.ny,z:p.nz},p.span,p.soft,p.owner,p.narrow);
+   if(seen.has(id))continue;
+  }
+  if(p.kind)props.setRecruit(land,st,p,0);
+  delete sites[id];
+ }
+ props.settlementBases=bases;
+}

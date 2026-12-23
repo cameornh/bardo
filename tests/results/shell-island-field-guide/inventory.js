@@ -590,6 +590,15 @@ const inventory=[
   "status": "Beach",
   "kind": "Animals",
   "habitat": "Nearshore",
+  "id": "white-coral",
+  "name": "White antler coral",
+  "latin": "Imagined species",
+  "note": "A pale stem curves up from the seabed or out of a submerged wall. It forks where the water brightens. The rounded tips often stand above the waves while lower polyps feed underwater."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Nearshore",
   "id": "crown-coral",
   "name": "Salmon crown coral",
   "latin": "Imagined species",
@@ -685,7 +694,7 @@ const inventory=[
   "id": "porcelain-cap",
   "name": "Porcelain cap",
   "latin": "Imagined species",
-  "note": "A pale fungus with three dark spore pits. Each grows on its own stalk. Some caps spread into fans, others lean to one side or swell into uneven bells. Look for the different spacing and tilt of the pits. Grows and feeds only at night.",
+  "note": "A pale fungus with two round spore pits flanking a narrow slit. Each grows on its own stalk. Some caps spread into fans, others lean to one side or swell into uneven bells. Look for the different spacing and tilt of the pits. Grows and feeds only at night.",
   "group": "Night decomposers",
   "animal": false
  },
@@ -806,7 +815,7 @@ const inventory=[
   "id": "cowl-slug",
   "name": "Cowl slug",
   "latin": "Imagined species",
-  "note": "A tall black foot carries a pleated ivory hood. Both black eyes sit on one cheek, each with a white pupil. The pleats spread as the slug leans over a scrap and close as it lifts its head. Glides over litter at night on ripples of muscular contraction.",
+  "note": "A tall black foot carries a pleated ivory hood. Both black eyes sit wide apart on one cheek, each with a white pupil. The pleats spread as the slug leans over a scrap and close as it lifts its head. Glides over litter at night on ripples of muscular contraction.",
   "group": "Night decomposers",
   "animal": true
  },
@@ -926,7 +935,7 @@ const inventory=[
   "id": "sea-sponge",
   "name": "Gulf reef sponge",
   "latin": "",
-  "note": "Look for a broad, porous wall with a rounded lip. Two openings can share one base, with room for a small resident in each canal."
+  "note": "Look for a broad, porous wall with a rounded lip on a reef or a shaded submerged support. Two openings can share one base, with room for a small resident in each canal."
  },
  {
   "status": "Beach",
@@ -944,7 +953,7 @@ const inventory=[
   "id": "sea-whip",
   "name": "Sea whip",
   "latin": "Gorgonian coral",
-  "note": "A branching colony anchored on a ledge."
+  "note": "A branching colony anchored on a ledge or an established submerged structure with room for its fan."
  },
  {
   "status": "Beach",
@@ -980,7 +989,7 @@ const inventory=[
   "id": "seagrass-bed",
   "name": "Turtle grass",
   "latin": "Thalassia testudinum",
-  "note": "Broad ribbons with rounded tips close over stable, sunlit bottoms. A short bloom can feed the meadow, but prolonged shade thins the canopy."
+  "note": "Broad ribbons with rounded tips close over stable, sunlit bottoms and can root in newly settled sand. A short bloom can feed the meadow, but prolonged shade thins the canopy."
  },
  {
   "status": "Beach",
@@ -989,7 +998,7 @@ const inventory=[
   "id": "shoal-grass",
   "name": "Shoal grass",
   "latin": "Halodule wrightii",
-  "note": "A pioneer of disturbed shallows, with narrow, notched leaves. The canopy thins after sustained shading and regrows as light returns."
+  "note": "A pioneer of disturbed shallows, its narrow, notched leaves can sprout on fresh sand once it settles. The canopy thins after sustained shading and regrows as light returns."
  },
  {
   "status": "Beach",
@@ -998,7 +1007,7 @@ const inventory=[
   "id": "manatee-grass",
   "name": "Manatee grass",
   "latin": "Syringodium filiforme",
-  "note": "Cylindrical leaves rise among the ribbons of other grasses. Look for dense patches in slightly deeper, well-lit water."
+  "note": "Cylindrical leaves rise among the ribbons of other grasses, including on new deposits of stable sand. Look for dense patches in slightly deeper, well-lit water."
  },
  {
   "status": "Beach",
@@ -1007,7 +1016,7 @@ const inventory=[
   "id": "benthic-algae",
   "name": "Benthic macroalgae",
   "latin": "",
-  "note": "Upright segments rooted in sediment."
+  "note": "Upright fronds grow from the seabed or a submerged wall that stays in place within reach of sunlight."
  },
  {
   "status": "Beach",
@@ -1115,7 +1124,7 @@ const inventory=[
   "id": "ivory-barnacle",
   "name": "Ivory barnacle",
   "latin": "Amphibalanus eburneus",
-  "note": "Look for clusters on intertidal coquina. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach."
+  "note": "Clusters grow on intertidal coquina and on submerged construction after the surface has stayed still long enough to develop a film. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach."
  },
  {
   "status": "Beach",

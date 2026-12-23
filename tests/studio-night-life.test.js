@@ -505,7 +505,7 @@ test('old mat records keep their growth and receive the new cohort only once',()
  assert.equal(count('cowl-slug'),slugs-1);
 });
 
-test('porcelain caps keep their individual lean, spread and three pits through a change in detail',()=>{
+test('porcelain caps keep their individual lean, spread, round eyes and slit through a change in detail',()=>{
  const a=make(nightById.get('porcelain-cap'));
  const world=Object.assign(new CoastalFaunaSim(2187),{agents:[a],land:ctx.land});
  const render=d=>collectFaunaEllipsoids(world,{x:0,y:.05,z:d},30,[],null,null,1,800);
@@ -516,6 +516,12 @@ test('porcelain caps keep their individual lean, spread and three pits through a
   const close=render(.45);
   assert.equal(crowns(close).length,1);
   const [c]=crowns(close),{shape,pores,slit}=c.porcelain;
+  const sockets=close.filter(q=>q.r<.01);
+  assert.equal(sockets.length,2);
+  for(const q of sockets){
+   assert.equal(q.thirdRatio,1);
+   assert.ok(Math.abs(Math.hypot(q.ax,q.ay,q.az)-Math.hypot(q.sx,q.sy,q.sz))<1e-10);
+  }
   const w=Math.hypot(c.az,c.ay),h=Math.hypot(c.sx,c.sz)*c.thirdRatio;
   ratios.push(w/h);leans.push(Math.atan2(c.ay,c.az));
   skew.push(shape[1]);pitch.push(pores[1]-pores[3]);
@@ -552,7 +558,7 @@ test('paired cowl eyes stay on one cheek with white pupils and the foot rises fr
   const lateral=p=>-(p.x-head.x)*Math.sin(yaw)+(p.z-head.z)*Math.cos(yaw);
   const eyes=parts.filter(q=>q.color[0]<.01),pupils=parts.filter(q=>q.color[0]>.95);
   assert.equal(eyes.length,2);assert.equal(pupils.length,2);
-  assert.ok(fore(eyes[0].p)<-.04*H&&fore(eyes[1].p)>.04*H);
+  assert.ok(fore(eyes[0].p)<-.08*H&&fore(eyes[1].p)>.095*H);
   for(const [i,eye] of eyes.entries()){
    const pupil=pupils[i];
    assert.ok(lateral(eye.p)>.15*H&&lateral(pupil.p)>lateral(eye.p));
