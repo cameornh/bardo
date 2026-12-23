@@ -123,7 +123,9 @@ export class RollingStones{
   const s=this.settle(st.g,st);
   if(!s)return;
   const y=st.g.baseH+st.dy+(st.g.seat??0)+(st.swashHeld?.bedRise??0)+(st.swashHeld?.lift??0);
-  s.floor=this.bed(s.px,s.pz);
+  s.top=this.bed(s.px,s.pz);
+  s.embed=s.embed?Math.max(0,s.top-y):0;s.sinkSpeed=0;
+  s.floor=s.top-s.embed;
   s.lift=Math.max(0,y-s.floor);
   s.wet=0;s.dropped=true;
   faceNormal(s,st.tile.ellipsoids?.[st.g.indices?.[0]],st.g.load?.parts);

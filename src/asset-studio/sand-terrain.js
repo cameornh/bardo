@@ -110,7 +110,14 @@ export class SandTerrain{
    if(Math.abs(z)>1e-8)this.change(i,j+Math.sign(z),amount*Math.abs(z)/norm);
   }
  }
- advance(dt,wind,reportSound){
+ // A load may destabilise an old cut even when nothing was dug this tick.
+ disturb(x,z,r){
+  if(!this.tiles.size)return;
+  for(let i=Math.floor((x-r)/CELL);i<=Math.ceil((x+r)/CELL);i++)
+   for(let j=Math.floor((z-r)/CELL);j<=Math.ceil((z+r)/CELL);j++)
+    if(this.node(i,j))this.active.set(bedKey(i,j),[i,j]);
+ }
+ advance(dt,wind,reportSound,soil){
   this.clock+=dt;if(this.clock<.05)return;this.clock%=.05;
   this.blow(wind);
   const take=Math.min(160,this.active.size);
@@ -129,6 +136,12 @@ export class SandTerrain{
    }
    return h+this.node(i,j);
   };
+  const donors=soil?new Map():null;
+  const strength=(i,j,h)=>{
+   const id=bedKey(i,j);
+   if(!donors.has(id))donors.set(id,soil.slope(i*CELL,j*CELL,h));
+   return donors.get(id);
+  };
   // Reusing the iterator also visits reactivated nodes at the tail,
   // without repeatedly walking over the deleted entries at the front.
   const work=this.active.entries();
@@ -139,8 +152,21 @@ export class SandTerrain{
    for(const [di,dj] of directions){
     const x=i+di,z=j+dj;
     if(this.holding(bedKey(x,z)))continue;
-    const diff=h-surface(x,z);
-    const over=Math.abs(diff)-this.limit*(di&&dj?Math.SQRT2:1);
+    const other=surface(x,z),diff=h-other;
+    const limit=this.limit*(di&&dj?Math.SQRT2:1);
+    let over=Math.abs(diff)-limit;
+    if(donors){
+     // Only excess relief over the background grade is mobile under
+     // seepage. Do not erode unedited terrain just by waking a neighbour.
+     const sign=Math.sign(diff),extra=sign*(this.node(i,j)-this.node(x,z));
+     if(extra>Math.max(.0005,over)){
+      const source=sign>0?strength(i,j,h):strength(x,z,other);
+      if(source){
+       const available=Math.max(0,Math.max(h,other)-source.base);
+       over=Math.max(over,Math.min(extra,Math.abs(diff)-limit*source.scale,available/.27));
+      }
+     }
+    }
     if(over<.0005)continue;
     const transfer=.27*Math.sign(diff)*over;
     this.change(i,j,-transfer);this.change(x,z,transfer);h-=transfer;

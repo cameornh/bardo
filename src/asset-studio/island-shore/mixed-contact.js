@@ -200,7 +200,7 @@ export function contactIslands(props,dt,rigids){
   st.stockStep=false;
   if(st.g.spent||!(st.g.cord||st.g.shaft||st.wood))continue;
   const removed=st.validateContacts||st.restingOn?.some(s=>!current.has(s)&&(!s.g||s.g.spent||props.dynamicGroups.get(s.key)!==s));
-  if(st.held||!st.sleeping||removed){
+  if(st.held||!st.sleeping||removed||shore?.soil?.unstable(st)){
    add(st,dt*Math.hypot(st.vx,st.vy,st.vz));
    if(removed){st.sleeping=false;st.validateContacts=false;}
   }
@@ -250,7 +250,7 @@ export function contactIslands(props,dt,rigids){
  const islands=[],seen=new Set();
  for(const seed of active){
   if(seen.has(seed))continue;
-  if(!links.has(seed)&&!seed.g.rings&&!seed.g.shaft&&!seed.g.cord){
+  if(!links.has(seed)&&!seed.g.rings&&!seed.g.shaft&&!seed.g.cord&&!shore?.soil?.beneath(seed)){
    seed.bodyState=null;seed.restingOn=null;
    if(seed.reactions)seed.reactions.length=0;
    // No contact solve consumed this interval. A future collision must

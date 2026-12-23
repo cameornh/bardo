@@ -36,13 +36,16 @@ function ground(s,bed,changed){
   s.i=i;s.j=j;
  }
  const u=x-i,v=z-j,du=s.h10-s.h00,dv=s.h01-s.h00,c=s.h11-s.h10-dv;
- s.floor=s.h00+du*u+dv*v+c*u*v;
+ s.top=s.h00+du*u+dv*v+c*u*v;
+ s.floor=s.top-(s.embed||0);
  s.sx=(du+c*v)/CELL;s.sz=(dv+c*u)/CELL;
 }
 
-function accelerate(s,dt,sea,props,pores){
+function accelerate(s,dt,sea,props,pores,soil){
  const h=s.thickness,density=s.relativeDensity;
- const level=sea.height(s.px,s.pz),depth=level-s.floor-s.lift;
+ const level=sea.height(s.px,s.pz);
+ const yielding=soil&&!s.lift&&(!s.matKey||s.peeled)&&soil.support(s,level,dt);
+ const burial=s.embed||0,depth=level-s.floor-s.lift-burial;
  if(s.dropped&&s.vy<-.12&&s.wet===0&&depth>0&&level>s.floor+.01){
   entrain(sea,s.px,s.pz,Math.min(1.6,-s.vy*s.radius),.12*s.vx,.12*s.vz);
   props?.onWaterEntry?.(s.material,{x:s.px,y:level,z:s.pz},s.radius,1/s.invMass,-s.vy);
@@ -53,7 +56,7 @@ function accelerate(s,dt,sea,props,pores){
   s.speed=Math.hypot(s.vx,s.vz);
   return true;
  }
- const wet=s.wet=clamp(depth/h,0,1);
+ const wet=s.wet=clamp(depth/h,0,Math.max(0,1-burial/h));
  const gravity=9.81*(1-wet/density);
  const slope=Math.sqrt(1+s.sx*s.sx+s.sz*s.sz);
  let contact=s.lift<=0&&s.vy<=0;
@@ -69,7 +72,7 @@ function accelerate(s,dt,sea,props,pores){
   s.peeled=true;
   if(s.mat)s.mat.active=true;
  }
- if(!wet&&contact&&!s.speed&&!s.wy&&!s.wx&&!s.wz&&slope<1.04)return false;
+ if(!wet&&contact&&!s.speed&&!s.wy&&!s.wx&&!s.wz&&slope<1.04)return !!yielding;
  let ux=0,uz=0;
  if(wet){
   const v=sea.flow(s.px,s.pz);
@@ -79,7 +82,7 @@ function accelerate(s,dt,sea,props,pores){
   ux=v.x+bore*s.ux;uz=v.z+bore*s.uz;
   // An upward orbital pulse can lift a submerged piece off its seat.
   const up=(v.y||0)-s.vy;
-  if(up>0){
+  if(up>0&&!burial){
    const lift=.48*wet*up*up/(density*h);
    if(!contact||lift>gravity){s.vy+=dt*lift/(1+dt*lift/up);contact=false;}
   }
@@ -114,7 +117,7 @@ function accelerate(s,dt,sea,props,pores){
  }
  if(Math.abs(s.wx)+Math.abs(s.wz)+Math.abs(s.wy)<.015)s.wx=s.wy=s.wz=0;
  s.speed=Math.hypot(s.vx,s.vz);
- return !!(s.speed||s.wx||s.wy||s.wz||!contact);
+ return !!(s.speed||s.wx||s.wy||s.wz||!contact||yielding);
 }
 
 // Normal restitution plus a friction impulse at the contact patch. Inverse
@@ -219,7 +222,7 @@ function rotate(s,dt){
  }
 }
 
-function move(s,dt,props,pores){
+function move(s,dt,props,pores,soil){
  s.px+=dt*s.vx;s.pz+=dt*s.vz;
  if(s.held){s.floor+=dt*s.vy;return;}
  if(s.lift>0||s.vy){
@@ -237,6 +240,10 @@ function move(s,dt,props,pores){
    if(s.vy<-.12&&pores)pores.press(s.px,s.pz,s.radius,(9.81-s.vy/.035)/s.invMass);
    if(s.dropped&&s.vy<-.5)props?.onLand?.(s.material,{x:s.px,y:s.floor,z:s.pz},s.radius,1/s.invMass,-s.vy);
    if(s.gel)impactGel(s,-s.vy);
+   // Resolve the remaining part of the crossing against the bearing
+   // surface before returning any restitution impulse from a firm bed.
+   const after=s.vy<0?Math.min(dt,s.lift/s.vy):0;
+   if(soil&&after>0&&(!s.matKey||s.peeled))soil.support(s,soil.sim.pondSea.height(s.px,s.pz),after,true);
    s.dropped=false;s.lift=0;s.vy=s.vy<-.55?-s.vy*(s.gel?gelRebound(s):.12):0;
   }
  }
@@ -256,7 +263,10 @@ export class SwashBodies{
    if(s.gel)updateGel(s,dt);
    if(s.peeling&&(!s.held||Math.hypot(s.px-s.birthX,s.pz-s.birthZ,s.floor-s.peelFloor)>s.radius))s.peeling=false;
    const sweptHand=s.held&&rocks&&s.carrier;
-   if(sweptHand)rocks.prepare(s,dt);
+   if(sweptHand){
+    rocks.prepare(s,dt);
+    if(this.soil&&(s.embed||s.vy<0))this.soil.pull(s,bed(s.px,s.pz),sea.height(s.px,s.pz),dt);
+   }
    else if(s.held){
     if((this.timber||s.mat)&&s.carrier){
      const st=s.carrier,p=st.swashHeld;
@@ -280,7 +290,7 @@ export class SwashBodies{
      const travel=dt*(Math.abs(s.vy)+9.81*dt+.25*s.speed);
      s.flight=Math.min(32,Math.max(1,Math.ceil(travel/Math.max(.004,.4*s.thickness))));
      s.awake=true;
-    }else s.awake=accelerate(s,dt,sea,props,bedPores);
+    }else s.awake=accelerate(s,dt,sea,props,bedPores,this.soil);
    }
    s.paired=false;s.order=bodies.length;bodies.push(s);
   }
@@ -318,14 +328,14 @@ export class SwashBodies{
    for(const s of bodies){
     if(!s.awake||step&&!s.paired)continue;
     const interval=s.paired?sub:dt;
-    if(!s.flight){move(s,interval,props,bedPores);continue;}
+    if(!s.flight){move(s,interval,props,bedPores,this.soil);continue;}
     // Resolve the crossing locally. A thin valve can enter and leave
     // within one swash tick. Never multiply the work of unrelated pairs.
     const count=s.paired?Math.ceil(s.flight/steps):s.flight;
     const h=interval/count;
     for(let i=0;i<count;i++){
-     accelerate(s,h,sea,props,bedPores);
-     move(s,h,props,bedPores);
+     accelerate(s,h,sea,props,bedPores,this.soil);
+     move(s,h,props,bedPores,this.soil);
      rotate(s,h);
     }
    }
@@ -338,7 +348,7 @@ export class SwashBodies{
    if(s.held){rocks.project(s);continue;}
    const prev=s.floor;
    ground(s,bed,false);
-   if(s.lift>0||prev-s.floor>Math.max(.01,.45*dt*s.speed))s.lift=Math.max(0,s.lift+prev-s.floor);
+   if(s.lift>0||!s.embed&&prev-s.floor>Math.max(.01,.45*dt*s.speed))s.lift=Math.max(0,s.lift+prev-s.floor);
    if(!s.flight)rotate(s,dt);
    s.dx=s.px-s.x;s.dz=s.pz-s.z;
    s.travel=s.dx*s.ux+s.dz*s.uz;

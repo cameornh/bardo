@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {Scene,Quaternion,Vector3} from 'three';
 import R from '@dimforge/rapier3d-compat';
 import {CoastalPropsView} from '../src/asset-studio/coastal-props.js';
+import {SandBearing} from '../src/asset-studio/island-shore/sand-bearing.js';
 import {solveStock} from '../src/asset-studio/island-shore/stock-contact.js';
 import {closeSweeps} from '../src/asset-studio/island-shore/work-balance.js';
 import {pointEndpoint} from '../src/asset-studio/island-shore/contact-point.js';
@@ -235,4 +236,31 @@ test('a distant moving contact cannot prevent a separate stack sleeping',t=>{
  f.solid('other','bodies',.4,10,{fixed:true});
  for(let i=0;i<15;i++){other.dx+=.005;f.run();}
  assert.ok(line.sleeping&&!other.sleeping);
+});
+
+test('a two-ended support can yield under one end of a log while the other remains firm',t=>{
+ function settleLog(depth,ebb=false){
+  const f=beach(t),{land,sim,shore,sea}=f;
+  land.sedimentAt=x=>({d:250,sheet:depth(x),cut:0,shoal:0});
+  land.aquiferHead=()=>.41;
+  sim.groundMaterial={phase:'granular',density:1600,friction:.6,porosity:.4,permeability:2e-10};
+  sim.sandTerrain={base:{landscape:land},height:land.height};sim.pondSea=sea;
+  const soil=shore.soil=new SandBearing(sim);
+  const log=f.activate(f.add(.05,0,.34,.05,1.7));
+  if(ebb){
+   sea.height=()=>.63;
+   for(let i=0;i<24;i++){soil.advance(step);f.run();}
+   assert.ok(log.sleeping);
+   close(log.dy,0,.001);
+   sea.height=()=>0;
+  }
+  for(let i=0;i<48;i++){soil.advance(step);f.run();}
+  return log;
+ }
+ const firm=settleLog(()=>0),split=settleLog(x=>x>0?.4:0),soft=settleLog(()=>.4);
+ for(const a of [firm,split,soft])assert.ok(Number.isFinite(a.dy)&&Math.abs(a.dy)<.4);
+ close(firm.dy,0,.001);
+ assert.ok(soft.dy<split.dy&&split.dy<-.002,JSON.stringify([firm.dy,split.dy,soft.dy]));
+ assert.ok(Math.abs(split.roll)>.005&&Math.abs(soft.roll)<.004,JSON.stringify([split.roll,soft.roll]));
+ close(settleLog(()=>.4,true).dy,soft.dy,.001);
 });

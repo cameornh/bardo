@@ -1,3 +1,4 @@
+import {bearingGLSL} from './bearing-view.js';
 import {MAX_CONTACTS} from './bed-pores.js';
 import {sampleBands} from './bands.js';
 import {runupGLSL} from './film-grid.js';
@@ -24,6 +25,11 @@ const pores=`
  }
 `;
 const sediment=`
+ if(heave.x>0.){
+  float slurry=smoothstep(0.,.009,heave.x);
+  seepFilm=max(seepFilm,slurry);
+  base*=1.-slurry*.09;
+ }
  float quartz=shoreAmount*(1.-smoothstep(15.,26.,dShore))*(1.-smoothstep(15.,37.,camDist));
  if(quartz>.001){
   vec2 bedUV=p.xz;
@@ -86,7 +92,18 @@ export function attachFinish(material,uniforms,water){
   source=replace(source,'float depth=10.;','float contactDepth=10.;\n');
   source=replace(source,'depth=max(.04,surface.y-', 'contactDepth=max(0.,surface.y-cameraPosition.y-dot(viewMatrix[1].xyz,bed));\n');
   source=replace(source,'return saltWater*vec2(breakerWash',froth);
- }else source=pores+replace(source,'// Organic humus accumulation',sediment);
+ }else{
+  material.vertexShader=bearingGLSL+material.vertexShader.replace('worldPosition=islandPoint();',
+   'worldPosition=islandPoint();if(rimCount>0)worldPosition.y+=displacedBed(worldPosition.xz).x;');
+  source=bearingGLSL+pores+replace(source,'vec3 bedNormal=n;',`
+   vec3 heave=vec3(0.);
+   if(rimCount>0&&camDist<28.){
+    heave=displacedBed(p.xz);
+    n=normalize(n+n.y*vec3(heave.y,0.,heave.z));
+   }
+  `);
+  source=replace(source,'// Organic humus accumulation',sediment);
+ }
  material.vertexShader=sampleBands(material.vertexShader);
  material.fragmentShader=shared+sampleBands(source);
  material.needsUpdate=true;

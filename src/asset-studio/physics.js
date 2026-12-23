@@ -372,7 +372,7 @@ export class StudioPhysics {
   if(this.pulses.length){this.pulses=this.pulses.filter(f=>f.until>this.time);for(const pulse of this.pulses){const fraction=Math.min(1,(pulse.until-this.time)/dt);this.applyForce({...pulse,force:pulse.force.clone().multiplyScalar(fraction)});}}if(this.drag)this.applyForce(this.drag);
   const loads=prepareLoads(links,this.world.gravity,this._loadRecords??=new Map());
   if(this.sand)this.sand.advance(dt,this.wind,this.groundMaterial);
-  this.sandTerrain?.advance(dt,this.wind,this.soundContacts?.report);if(this.cuts.nodes.size)this.cuts.relax(dt);
+  this.sandTerrain?.advance(dt,this.wind,this.soundContacts?.report,this.shore?.soil);if(this.cuts.nodes.size)this.cuts.relax(dt);
   if(!this.flatFloor&&!this.sea||this.matter.beds.size&&[...this.matter.beds.values()].some(b=>!b.liquid))this.dunes.update(this);
   if(this.matter.parts.size||this.matter.beds.size)this.matter.update(this,dt);
   const edges=this.shore?.stones?.motion?.rocks&&beforeRigidEdges(this);

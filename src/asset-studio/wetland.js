@@ -1,5 +1,5 @@
 import {varyCrowns} from './individual-traits.js';
-import {creekCurrent,drainageAxis,seepPotential} from './tidal-landforms.js';
+import {creekCurrent,drainageAxis,looseDepth,flowPath,seepPotential} from './tidal-landforms.js';
 import {inundation,marshById,recruitMarsh} from './salt-marsh.js';
 import {recruitPalms} from './hammock-palms.js';
 import {myrtleOak,recruitScrub} from './dune-scrub.js';
@@ -469,11 +469,21 @@ export class Wetland {
   flow.z+=speed*(INLAND_DIR_Z+bend*ALONG_DIR_Z);
  }
 
- coreAt(x,z) {
+ sedimentAt(x,z) {
   if(!this.barrierRunup)return null;
   const along=ALONG_DIR_X*(this.x+x)+ALONG_DIR_Z*(this.z+z),d=this.shoreDistance(x,z);
-  const f=barrierFacies(along,d,backshoreExtension(this.coastProfile,along),this.coastProfile[3],this.barrierRunup);
-  return sedimentCore(along,d,f.sheet,f.cut,f.shoal);
+  const extra=d>0&&d<190?backshoreExtension(this.coastProfile,along):0;
+  return {along,d,...barrierFacies(along,d,extra,this.coastProfile[3],this.barrierRunup)};
+ }
+
+ aquiferHead(d,datum) {
+  if(datum===undefined)datum=this.climate.seaLevelOffset*Math.max(.74+.26*Math.exp(-Math.max(0,d)/24),smoothstep(225,270,d));
+  return datum+this.hydrology.lensHeight*(1-Math.exp(-Math.max(0,d)/42));
+ }
+
+ coreAt(x,z) {
+  const f=this.sedimentAt(x,z);
+  return f&&sedimentCore(f.along,f.d,f.sheet,f.cut,f.shoal);
  }
 
  shoreDistance(x, z) {
@@ -486,13 +496,11 @@ export class Wetland {
   return Math.hypot(dx, dz) / 0.4;
  }
 
- // Location estimate only. The external head can vary independently
- // of the longer-lived freshwater lens during ebb.
+ // Survey prior to loading. Storm sediment and the groundwater boundary
+ // also feed the live effective-stress solve.
  seepSite(x,z,externalHead=this.climate.seaLevelOffset){
   if(!this.barrierRunup)return 0;
-  const e=this.environment(x,z),d=e.shoreDistance;
-  const a=ALONG_DIR_X*(x+this.x)+ALONG_DIR_Z*(z+this.z);
-  return seepPotential(e,barrierFacies(a,d,backshoreExtension(this.coastProfile,a),this.coastProfile[3],this.barrierRunup),externalHead);
+  return seepPotential(this.environment(x,z),this.sedimentAt(x,z),externalHead);
  }
 
  // Cover every sample feeding a wind estimate, including the caller's
@@ -563,10 +571,10 @@ export class Wetland {
   const slopeX=(this.height(x+.4,z)-h)/.4, slopeZ=(this.height(x,z+.4)-h)/.4;
   const slope = Math.hypot(slopeX, slopeZ);
   const {seaLevelOffset} = this.climate;
-  const {lensHeight, capillaryFringe, moistureIndex, saltScale, sandScale} = this.hydrology;
+  const {capillaryFringe, moistureIndex, saltScale, sandScale} = this.hydrology;
   const tideFactor = Math.max(0.74 + 0.26 * Math.exp(-Math.max(0, d) / 24), smoothstep(225, 270, d));
   const datum = seaLevelOffset * tideFactor;
-  const waterTable = datum + lensHeight * (1 - Math.exp(-Math.max(0, d) / 42));
+  const waterTable = this.aquiferHead(d,datum);
   const depthToWater = h - waterTable;
   const psi = Math.max(0, depthToWater);
   const alphaVG = 1.65 / Math.max(0.15, capillaryFringe);
@@ -908,7 +916,7 @@ export class Wetland {
   return {target:[x,y+4*size,z],position:[eyeX,Math.max(y+2*size,this.height(eyeX,eyeZ)+1.7),eyeZ]};
  }
 
- regionalView(key) {
+ regionalView(key,water=this.climate.seaLevelOffset,plants) {
   const profile=this.coastProfile;
   if(!profile)return null;
   const along0=ALONG_DIR_X*this.x+ALONG_DIR_Z*this.z;
@@ -918,6 +926,38 @@ export class Wetland {
    const z=ALONG_DIR_Z*along+INLAND_DIR_Z*cross-this.z;
    return [x,this.height(x,z)+lift,z];
   };
+  if(key==='quicksand'&&this.barrierRunup){
+   // Survey the flood shoal. Prefer a walkable, broad patch with some
+   // head margin over isolated maxima or a deep channel under open water.
+   const {inlet}=barrierCell(along0,profile[3]);
+   const score=([x,y,z])=>{
+    const f=this.sedimentAt(x,z),depth=looseDepth(f);
+    const head=this.aquiferHead(f.d)-Math.max(water,y);
+    if(depth<.04)return 0;
+    const path=flowPath(depth);
+    const margin=smoothstep(.4,1.12,head/path);
+    // Through high slack retain a site that can still lose support on ebb.
+    const ebb=smoothstep(.35,1.05,(this.aquiferHead(f.d)-Math.max(y,this.climate.seaLevelOffset-.16))/path);
+    const access=1-smoothstep(-.13,.10,water-y);
+    return depth*(.002+.12*ebb+margin)*(.06+.94*access)*(1-smoothstep(.10,.34,this.slope(x,z,y)));
+   };
+   let best=0,site;
+   for(let a=inlet-95;a<=inlet+95;a+=2)for(let d=219;d<=315;d+=2){
+    const position=point(a,d,0),s=score(position);
+    if(s<=.5*best)continue;
+    const target=point(a+.38,d+1.72,0);
+    const clear=plants?.rootCover?
+     (1-plants.rootCover(position[0],position[2],.7))*(1-plants.rootCover(target[0],target[2],.5))*
+     (1-plants.rootCover((target[0]+position[0])/2,(target[2]+position[2])/2,.62)):1;
+    const value=clear*(s+.25*(score(point(a+1,d,0))+score(point(a-1,d,0))
+     +score(point(a,d+1,0))+score(point(a,d-1,0))));
+    if(value>best){
+     best=value;position[1]+=1.62;
+     site={position,target};
+    }
+   }
+   return site;
+  }
   if(this.barrierRunup && (key==='tidal-flats'||key==='barrier-survey')){
    const pitch=profile[3]/3.2;
    let a=(Math.floor(along0/pitch)+.5)*pitch;

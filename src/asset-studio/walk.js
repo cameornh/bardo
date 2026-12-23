@@ -1,6 +1,33 @@
 import {Euler,Vector3} from 'three';
 
+import {resistance,settle} from './island-shore/pore-stress.js';
+
 const EYE=1.62;
+// Equivalent standing footprint and displaced volume for the walk camera.
+const MASS=73, R=.118, AREA=Math.PI*R*R, HEIGHT=.074/AREA;
+function footing(walk,soil,p,bed,water,distance,dt){
+ const start=Math.max(0,bed+EYE-p.y);
+ if(!soil||p.y+dt*walk.speedY>bed+EYE&&!start)return false;
+ const gravity=soil.law.gravity;
+ const landing=walk.wasGrounded?0:Math.max(0,-walk.speedY-gravity*dt);
+ const column=soil.load(walk,p.x,p.z,bed,water,R,MASS*(gravity+landing/.12)/AREA,distance);
+ if(!column)return false;
+ // Skip the airborne part of an impact. A planted foot on a slope can
+ // penetrate at most the depth of sediment at the new horizontal site.
+ const h=walk.speedY<0?Math.min(dt,Math.max(0,(bed+EYE-p.y)/-walk.speedY+dt)):dt;
+ const result=settle(column,R,HEIGHT,start,-walk.speedY,1/MASS,AREA,h);
+ const depth=result.depth;
+ p.y=bed+EYE-depth;
+ walk.speedY=-result.speed;
+ // Walking lifts the foot out of each footprint. Add the work of
+ // refilling that void and moving both legs sideways to the gait load.
+ const f=resistance(column,R,HEIGHT,depth);
+ const stride=.72,ratio=depth/stride;
+ const drive=MASS*gravity*column.law.mu/AREA;
+ walk.pace=depth&&drive>0?drive/(drive+f.slide+2.6*(f.drag*Math.min(1,depth/R)+f.refill*ratio*ratio)):1;
+ soil.displace(walk,p.x,p.z,AREA,HEIGHT,depth);
+ return true;
+}
 export function travelMultiplier(keys){
  return keys.has('FastTravel')||keys.has('ShiftLeft')||keys.has('ShiftRight')?8:1;
 }
@@ -20,6 +47,8 @@ export class StudioWalk {
   if(!this.enabled)return;
   const {camera,controls}=this.view;
   camera.position.copy(this.saved.position);controls.target.copy(this.saved.target);
+  this.view.activePhysics?.shore?.soil?.release(this);
+  this.pace=1;
   this.view.firstPerson=false;controls.enabled=true;controls.update();this.saved=null;
  }
  surfaces(p){
@@ -40,7 +69,7 @@ export class StudioWalk {
  step(dt,keys){
   const p=this.view.camera.position,yaw=this.angle.y;
   const strafe=Number(keys.has('KeyD'))-Number(keys.has('KeyA')),ahead=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
-  const step=2.6*travelMultiplier(keys)*dt/Math.max(1,Math.hypot(strafe,ahead));
+  const step=2.6*travelMultiplier(keys)*(this.pace??1)*dt/Math.max(1,Math.hypot(strafe,ahead));
   p.x+=(Math.cos(yaw)*strafe-Math.sin(yaw)*ahead)*step;p.z+=(-Math.sin(yaw)*strafe-Math.cos(yaw)*ahead)*step;
   const {bed,water}=this.surfaces(p),jump=keys.has('Space'),waterborne=water>bed+.30&&p.y<water+.36;
   if(waterborne&&!this.waterborne&&this.speedY<-.75)this.onContact?.({x:p.x,y:water+.006,z:p.z},-this.speedY,true,'entry');
@@ -50,16 +79,22 @@ export class StudioWalk {
    this.speedY+=(12*(target-p.y)-6*this.speedY)*dt;
   }else if(jump&&!this.space&&p.y<=bed+EYE+.035)this.speedY=4.8;
   else this.speedY-=9.81*dt;
-  p.y+=this.speedY*dt;
+  const distance=step*Math.hypot(strafe,ahead),speed=dt>0?distance/dt:0;
+  const soil=this.view.activePhysics?.shore?.soil;
+  const supported=!waterborne&&footing(this,soil,p,bed,water,distance,dt);
+  if(!supported){
+   p.y+=this.speedY*dt;
+   this.pace=1;
+   soil?.release(this);
+  }
   const grounded=p.y<=bed+EYE;
   if(grounded){
    if(!this.wasGrounded&&this.speedY<-.75){
     this.onContact?.({x:p.x,y:bed+.006,z:p.z},-this.speedY,false);
     this.view.activePhysics?.shore?.bedPores?.press(p.x,p.z,.115,720-360*this.speedY);
    }
-   p.y=bed+EYE;this.speedY=Math.max(0,this.speedY);
+   if(!supported){p.y=bed+EYE;this.speedY=Math.max(0,this.speedY);}
   }
-  const distance=step*Math.hypot(strafe,ahead),speed=dt>0?distance/dt:0;
   if((grounded||waterborne)&&distance>0){
    // Fast traversal covers more world distance with the same running/swimming gait.
    const gaitSpeed=Math.min(speed,5.4);

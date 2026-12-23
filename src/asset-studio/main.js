@@ -137,6 +137,14 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
  const preparation=new PhysicsPreparation(buildPhysics);
  const begin=()=>{resetPhysics();history.push(library);};
  if(live)installIslandFinishes(installSpectralPresets(library));
+ // A repeatable astronomical starting time for any live beach survey.
+ // Currents, water level, light and weather retain their usual clocks.
+ if(liveBeach&&library.world.climate){
+  for(const [key,min,max] of [['solarHour',0,24],['dayOfYear',1,366]]){
+   const raw=params.get(key),v=Number(raw);
+   if(raw?.trim()&&v>=min&&v<=max)library.world.climate[key]=key==='dayOfYear'?Math.round(v):v;
+  }
+ }
  const observationId=live&&test.id==='wetland'&&params.get('photometeor');
  const studyId=live&&test.id==='wetland'&&!observationId&&params.get('skyStudy');
  const waveStudy=['lenticular','wave-control'].includes(studyId)?await import('./lenticular-view.js'):null;
@@ -690,6 +698,10 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const views=land?.transectViewpoints();
    let vp=views?.[key==='school'?'nearshore':key];
    if(key==='swash'&&view.islandShore)vp=view.islandShore.pose(land,sea.seaLevel);
+   if(key==='quicksand'&&view.islandShore){
+    vp=land?.regionalView(key,sea.seaLevel,view.sand?.aeolian);
+    if(!vp)return notice('No shallow seepage deposit on this shoal.');
+   }
    if(['strandlines','lagoon','inlet','overwash','tidal-flats','barrier-survey'].includes(key))vp=land?.regionalView(key);
    if(key==='occupied-rock'&&view.sketchWildlife){
     const {sim}=view.garden.fauna;
@@ -1233,7 +1245,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   endStroke({type:'pointercancel'});dropSphere();moveKeys.clear();
   walk.exit();mouse.release();$('walk').checked=false;$('crosshair').hidden=true;attach();
  }
- $('walk').onchange=()=>{if($('walk').checked){walk.enter();$('crosshair').hidden=false;canvas.focus({preventScroll:true});mouse.request();attach();}else endWalk();};
+ $('walk').onchange=()=>{if($('walk').checked){if(liveBeach&&!physics)void startPhysics();walk.enter();$('crosshair').hidden=false;canvas.focus({preventScroll:true});mouse.request();attach();}else endWalk();};
  $('grab-radius').oninput=()=>{$('grab-radius-label').value=Number($('grab-radius').value).toFixed(2);};
  $('impact').oninput=()=>{$('impact-label').value=$('impact').value;};let owner=null,activePointer=null,lastSplash=null,pendingGround=null;
  let gripCursor=null;

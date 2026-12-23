@@ -1,5 +1,6 @@
 // Short rigid stock and free cord. Only the cord's own links constrain
 // length. The contents of a winding are discovered by contact each step.
+import {settle} from './pore-stress.js';
 import {slipFactor} from '../surface-film.js';
 import {Vector3,Quaternion,Euler} from 'three';
 import {StrandContacts} from '../../experiments/construction/strand-contact.js';
@@ -265,13 +266,58 @@ function logContact(a,b){
   onSpine(a,b,point.copy(s.base).addScaledVector(s.dir,x),s.r??s.radius,mu,t,t.r??t.radius);
  }
 }
+// Resolve one stress increment per predicted sample, independent of the
+// number of constraint passes. Remaining penetration belongs to the
+// existing ground solver, including friction and bending reactions.
+function stockBearing(b,floor,soil,dt){
+ b.inSediment=false;b.wetFootprint=false;
+ if(!b.w)return;
+ let area=0;
+ for(const a of b.points){
+  a.embed=0;
+  point.copy(a.p).applyQuaternion(b.q).add(b.pos);point.y-=a.r;
+  a.depth=floor(point.x,point.z)-point.y;
+  if(a.depth>0)area+=a.area??Math.PI*b.radius*b.radius/8;
+ }
+ if(!area)return;
+ const stress=b.mass*soil.law.gravity/area;
+ for(const a of b.points){
+  if(!(a.depth>0))continue;
+  const face=a.area??Math.PI*b.radius*b.radius/8;
+  if(!(face>0))continue;
+  point.copy(a.p).applyQuaternion(b.q).add(b.pos);point.y-=a.r;
+  const {x,y,z}=point;
+  const shift=motion(b,point,tmp),speed=-shift.y/dt,slip=Math.hypot(shift.x,shift.z);
+  const r=Math.sqrt(face/Math.PI),height=2*(a.r||b.radius);
+  const c=soil.load(a,x,z,y+a.depth,soil.sim.pondSea.height(x,z),r,stress,slip);
+  if(!c)continue;
+  b.wetFootprint=true;
+  // Divide the available translational inertia by tributary footprint.
+  // A symmetric pair must share the weight without a spurious rocking couple.
+  const initial=Math.max(0,a.depth+shift.y),inv=b.w*area/face;
+  const result=settle(c,r,height,initial,speed,inv,face,dt);
+  a.embed=result.depth;
+  // A withdrawing sample meets refill resistance. Buoyancy may lift it
+  // through the mixture. Transfer these reactions at the sample, including
+  // their torque. The unilateral ground projection handles downward load.
+  const normalCorrection=speed<0||result.speed<0||b.driven?a.depth-a.embed:0;
+  if(a.embed>.0002)b.inSediment=true;
+  const gain=result.drag/(1+result.drag);
+  impulse.set(-shift.x*gain,normalCorrection,-shift.z*gain).divideScalar(Math.max(inv,mobility(b,point,Y)));
+  if(impulse.lengthSq()>0){
+   if(b.recordsLoads)bearing(b,point,impulse,1,true);
+   project(b,point,impulse);
+  }
+  soil.displace(a,x,z,face,height,a.embed);
+ }
+}
 function ground(b,floor){
  if(!b.w||b.driven)return;
  let gap=0;
  for(const a of b.points){
   point.copy(a.p).applyQuaternion(b.q).add(b.pos);point.y-=a.r;
-  const d=point.y-floor(point.x,point.z);
-  if(b.st.g.rings){
+  const d=point.y-floor(point.x,point.z)+(a.embed||0);
+  if(b.st.g.rings||b.wetFootprint){
    a.gap=d;
    (a.hit??=v()).copy(point);
   }
@@ -283,7 +329,7 @@ function ground(b,floor){
   const depth=Math.min(-gap,Math.max(0,-gap+motion(b,hit,tmp).y));
   if(depth>0){b.pos.y+=depth;b.prev.y+=depth;frame(b);hit.y+=depth;}
   if(gap+depth>=0)return;
-  if(b.st.g.rings){
+  if(b.st.g.rings||b.wetFootprint){
    // Distribute the pressure over the penetrating footprint. The area
    // times compression quadrature is one contact constraint. Apply its
    // resultant once at the centre of pressure and retain each reaction.
@@ -291,13 +337,13 @@ function ground(b,floor){
    for(const a of b.points){
     a.hit.y+=depth;
     const d=Math.max(0,-a.gap-depth);
-    a.weight=a.area*d;
+    a.weight=(a.area??Math.PI*b.radius*b.radius/8)*d;
     weight+=a.weight;compression+=a.weight*d;
     hit.addScaledVector(a.hit,a.weight);
    }
    if(weight>0){
     for(const a of b.points)a.weight/=weight;
-    contact(b,null,hit.divideScalar(weight),Y,-compression/weight,.63,b.points);
+    contact(b,null,hit.divideScalar(weight),Y,-compression/weight,.63,b.recordsLoads?b.points:null);
    }
   }else contact(b,null,hit,Y,gap+depth,.63);
  }
@@ -637,7 +683,10 @@ function solveIsland(props,dt,floor,shore,active,external,extraPasses){
  for(const b of bodies)if(b.recordsLoads){b.forceScale=1/(steps*h*h);b.steps=steps;}
  for(const {st} of cords)for(const hand of st.handles??[])reaction(hand,hand.at,tmp.setScalar(0));
  for(let step=steps;step>0;step--){
-  for(const b of bodies)begin(b,h,gravity,1/step);
+  for(const b of bodies){
+   begin(b,h,gravity,1/step);
+   if(shore?.soil)stockBearing(b,floor,shore.soil,h);
+  }
   for(const b of external)predictRigid(b,h);
   for(const c of cords){
    for(const hand of c.st.handles??[]){
@@ -673,7 +722,7 @@ function solveIsland(props,dt,floor,shore,active,external,extraPasses){
  for(const b of external)commitRigid(b);
  let calm=true;
  for(const b of bodies){
-  if(b.st.held||b.vel.lengthSq()>.001||b.omega.lengthSq()>.018)calm=false;
+  if(b.inSediment||b.st.held||b.vel.lengthSq()>.001||b.omega.lengthSq()>.018)calm=false;
   if(b.driven){
    for(const h of b.st.handles)if(h.reaction){
     const f=h.reaction.f;
@@ -701,7 +750,10 @@ function solveIsland(props,dt,floor,shore,active,external,extraPasses){
  for(const st of active){
   if(st.g.manual!==st)continue;
   st.restTime=calm?(st.restTime??0)+dt:0;
-  if(st.restTime>.36){st.sleeping=true;st.vx=st.vy=st.vz=0;st.bodyState=null;}
+  if(st.restTime>.36){
+   if(st.bodyState)shore?.soil?.watch(st.bodyState);
+   st.sleeping=true;st.vx=st.vy=st.vz=0;st.bodyState=null;
+  }
   props._savePose(st);
  }
 }

@@ -105,15 +105,18 @@ export const tidalPlatformGLSL=/* glsl */`
   return mix(shelf,cut,fade);
  }`;
 
-// Relative potential for upwards seepage through loose sand. Use the
-// thickness of the depositional layer as a drainage path proxy. Neither
-// permeability nor pore pressure transients are resolved here.
+// Cross-section shared with the cores and local pressure solver. Drain
+// from the centre of the loose bed through a short transition layer.
+export const looseDepth=f=>(f.sheet+f.shoal)*(1-f.cut);
+export const flowPath=depth=>.09+.52*depth;
+
+// Relative potential for a survey without a contact load.
 export function seepPotential(e,facies,externalHead){
  const bed=e.elevation;
- const loose=facies.sheet+facies.shoal;
+ const loose=looseDepth(facies);
  const head=e.waterTable-max(externalHead,bed);
  if(head<=0||loose<=0)return 0;
- const gradient=head/(.09+loose*.52);
+ const gradient=head/flowPath(loose);
  return smooth(.02,.16,loose)*smooth(.05,.85,gradient)
   *(1-smooth(.08,.32,e.slope))*(1-smooth(.15,.7,facies.cut))
   *(1-smooth(.08,.38,externalHead-bed));

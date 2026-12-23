@@ -101,9 +101,9 @@ export class AeolianBed{
   this.history.shelter(g,0);
   st.vacated=true;
  }
- roots(i,j){
-  const key=gridKey(i,j);
-  if(this.sources.has(key))return this.sources.get(key);
+ plantSites(i,j){
+  const key=gridKey(i,j),sites=this.plants??=new Map();
+  if(sites.has(key))return sites.get(key);
   const roots=[];
   for(const r of this.crowns(i,j,this.habitat)){
    const spec=SPECIES_BY_ID.get(r.speciesId);
@@ -113,6 +113,30 @@ export class AeolianBed{
    const obstruction=clamp((r.vitality??1)*height/(.6+height)*(1-(spec.conform??0)*.7));
    roots.push({x:r.x,z:r.z,width,obstruction});
   }
+  if(sites.size>=180)sites.delete(sites.keys().next().value);
+  sites.set(key,roots);
+  return roots;
+ }
+ // Proxy for the density of reinforcing fibres in the surface horizon.
+ // Use the same pre-existing stands and record of lost roots as wind.
+ rootCover(x,z,clearance=0){
+  let sum=0;
+  const reach=2.04+clearance,losses=this.history.state.losses;
+  for(let j=Math.floor((z-reach)/REED_TILE);j<=Math.floor((z+reach)/REED_TILE);j++)
+   for(let i=Math.floor((x-reach)/REED_TILE);i<=Math.floor((x+reach)/REED_TILE);i++)
+    for(const root of this.plantSites(i,j)){
+     const d2=(root.x-x)**2+(root.z-z)**2;
+     if(d2>(3*root.width+clearance)**2)continue;
+     const dist=Math.max(0,Math.sqrt(d2)-clearance);
+     const surviving=losses.findLast(s=>s.x===root.x&&s.z===root.z)?.remaining??1;
+     sum+=root.obstruction*surviving*Math.exp(-.75*(dist/root.width)**2);
+    }
+  return 1-Math.exp(-sum);
+ }
+ roots(i,j){
+  const key=gridKey(i,j);
+  if(this.sources.has(key))return this.sources.get(key);
+  const roots=this.plantSites(i,j).slice();
   // Integrate projected area in the mobile layer against the same
   // asymmetric Gaussian as plant wakes. Broaden narrow obstructions
   // to half a cell and dilute their drag to preserve the integral.

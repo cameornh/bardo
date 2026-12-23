@@ -1,4 +1,5 @@
 import {initPores,strength,takeWater,wetMass} from './grain-bridges.js';
+import {SandBearing} from './sand-bearing.js';
 import {BedPores} from './bed-pores.js';
 import {Pools,CELL,key} from './pools.js';
 import {weatherGrains,supportLoads,solidBed} from './structure.js';
@@ -69,11 +70,13 @@ export class ShoreCoupling{
   },sim.groundMaterial);
   this.sea.pools=this.pools;
   this.bedPores=new BedPores(sim);
+  if(land?.barrierRunup&&land.sedimentAt&&sim.groundMaterial?.phase==='granular')this.soil=new SandBearing(sim);
  }
  startStones(land,x,z){
   this.stones=this.sea.stones=new RollingStones(this.sea,this.pools.ground,x,z);
   this.stones.motion.props=this.props;
   this.stones.motion.bedPores=this.bedPores;
+  this.stones.motion.soil=this.soil;
   if(this.props?._loadTile){
    this.stones.motion.rocks=new RockContacts(this);
    this.strandBed=new StrandBed(this.sim,this.props,perchSurface);
@@ -163,6 +166,7 @@ export class ShoreCoupling{
   }
   // Integrate loose props on the same clock as swash. A slow draw or
   // a paused camera must not accelerate a drop or skip bed contact.
+  this.soil?.advance(this.timer);
   this.timber?.prepare(this.timer);
   const active=this.props?.dynamicGroups?.size||sim.bodies?.size||sim.chunks?.size||this.rigidSurfaces?.length;
   if(active&&this.props?.stepDynamic?.(this.timer,this.land,sim.sandTerrain))

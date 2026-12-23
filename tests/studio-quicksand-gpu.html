@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shell Island displaced sediment</title>
+<pre id="result">Comparing displaced sediment with GPU samples…</pre>
+<script type="module">
+import {SandBearing} from '../src/asset-studio/island-shore/sand-bearing.js';
+import {MAX_RIMS,bearingGLSL} from '../src/asset-studio/island-shore/bearing-view.js';
+
+function check(){
+ const gl=document.createElement('canvas').getContext('webgl2');
+ if(!gl)throw Error('WebGL 2 unavailable');
+ const program=gl.createProgram();
+ function stage(type,body){
+  const shader=gl.createShader(type);
+  gl.shaderSource(shader,'#version 300 es\nprecision highp float;precision highp int;\n'+body);
+  gl.compileShader(shader);
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+  gl.attachShader(program,shader);
+  gl.deleteShader(shader);
+ }
+ stage(gl.VERTEX_SHADER,bearingGLSL+`
+ layout(location=0) in vec2 p;
+ out vec3 result;
+ void main(){
+  result=displacedBed(p);
+  gl_Position=vec4(0.,0.,0.,1.);
+  gl_PointSize=1.;
+ }`);
+ stage(gl.FRAGMENT_SHADER,'out vec4 c;void main(){c=vec4(0.);}');
+ gl.transformFeedbackVaryings(program,['result'],gl.INTERLEAVED_ATTRIBS);
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);
+ const uniform=name=>gl.getUniformLocation(program,name);
+ const input=gl.createBuffer(),output=gl.createBuffer();
+ gl.bindBuffer(gl.ARRAY_BUFFER,input);
+ gl.enableVertexAttribArray(0);
+ gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+ gl.enable(gl.RASTERIZER_DISCARD);
+ const soil=new SandBearing({groundMaterial:{}});
+ soil.displace({},511.05,-43.92,.0437,1.7,.61);
+ soil.displace({},510.91,-43.79,.006,.023,.13);
+ soil.displace({},511.12,-43.91,.015,.09,.021);
+ const draw=new Float32Array(MAX_RIMS*4);
+ const n=soil.pack(draw,{x:511,z:-44});
+ gl.uniform1i(uniform('rimCount'),n);
+ gl.uniform4fv(uniform('sandRims[0]'),draw);
+ const positions=[];
+ for(let j=-40;j<=40;j++)for(let i=-40;i<=40;i++)positions.push(511+i/65,-44+j/65);
+ const p=new Float32Array(positions),count=p.length/2,gpu=new Float32Array(3*count);
+ gl.bufferData(gl.ARRAY_BUFFER,p,gl.STREAM_DRAW);
+ gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER,output);
+ gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER,gpu.byteLength,gl.STREAM_READ);
+ gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,output);
+ gl.beginTransformFeedback(gl.POINTS);
+ gl.drawArrays(gl.POINTS,0,count);
+ gl.endTransformFeedback();
+ gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER,0,gpu);
+ let heightError=0,slopeError=0,peak=0;
+ const e=1e-5;
+ for(let i=0;i<count;i++){
+  const x=p[2*i],z=p[2*i+1],h=soil.rise(x,z);
+  const dx=(soil.rise(x-e,z)-soil.rise(x+e,z))/(2*e);
+  const dz=(soil.rise(x,z-e)-soil.rise(x,z+e))/(2*e);
+  heightError=Math.max(heightError,Math.abs(h-gpu[3*i]));
+  slopeError=Math.max(slopeError,Math.abs(dx-gpu[3*i+1]),Math.abs(dz-gpu[3*i+2]));
+  peak=Math.max(peak,h);
+ }
+ gl.disable(gl.RASTERIZER_DISCARD);
+ gl.deleteBuffer(input);gl.deleteBuffer(output);gl.deleteProgram(program);
+ const glError=gl.getError();
+ return {count,peak,heightError,slopeError,glError,
+  pass:n===3&&peak>.02&&heightError<.00004&&slopeError<.001&&!glError};
+}
+try{document.getElementById('result').textContent=JSON.stringify(check(),null,2);}
+catch(error){document.getElementById('result').textContent=String(error);}
+</script>

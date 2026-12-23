@@ -1,3 +1,4 @@
+import {MAX_RIMS} from './bearing-view.js';
 import {MAX_CONTACTS} from './bed-pores.js';
 import {establishCrescents} from '../sketch-fauna/shingle.js';
 import {gels} from './gels.js';
@@ -35,12 +36,14 @@ export class IslandShore{
   this.history=new SwashHistory(this.film);
   this.bands=new SurfBands();
   this.rocks=new RockView(view);
-  this.uniforms={poreCount:{value:0},poreDraw:{value:new Float32Array(MAX_CONTACTS*4)},
+  this.uniforms={rimCount:{value:0},sandRims:{value:new Float32Array(MAX_RIMS*4)},
+   poreCount:{value:0},poreDraw:{value:new Float32Array(MAX_CONTACTS*4)},
    rockPlanes:this.rocks.facets,stoneStrokes:{value:this.rocks.texture},surfBands:{value:this.bands.texture},runupField:{value:null},
    shoreMinerals:{value:makeTexture()},shoreAmount:{value:1}};
   this.local=new PoolView(this.uniforms,view.renderer);
   this.attached=new WeakSet();
-  select.prepend(new Option('Swash detail','swash'),new Option('Driftwood','timber'),
+  this.select=select;
+  select.prepend(new Option('Swash detail','swash'),new Option('Quicksand · flood shoal','quicksand'),new Option('Driftwood','timber'),
    new Option('Wrack mat','wrack-mat'),new Option('Coquina shelf','coquina'),
    new Option('High coquina ledges','coquina-high'),new Option('Low coquina pavement','coquina-flat'),
    ...Object.entries(gels).map(([id,g])=>new Option(g.label,id)));
@@ -51,7 +54,10 @@ export class IslandShore{
   const info=document.createElement('small');
   info.textContent='Wind bed, pools, stones and gels · CPU · Swash · '+this.film.label;
   this.diagnostics=info;
+  this.seep=document.createElement('div');
+  this.seep.hidden=true;
   select.closest('label').after(label,info);
+  view.canvas.closest('.studio-viewport').querySelector('.studio-readouts').prepend(this.seep);
  }
  connect(sim){
   if(!sim.pondSea||!sim.sandTerrain)return;
@@ -102,13 +108,30 @@ export class IslandShore{
   return {position:[x+2.17*ix+2.35*ax,datum+1.55,z+2.17*iz+2.35*az],
    target:[x+.48*ix,datum+.05,z+.48*iz]};
  }
+ reportBearing(soil){
+  const {camera,firstPerson,sea}=this.view;
+  const here=this.select.value==='quicksand';
+  if(!firstPerson&&!here){this.seep.hidden=true;return;}
+  const {x,y,z}=camera.position;
+  const bed=soil?.sim.sandTerrain.height(x,z);
+  const c=soil?.column(x,z,bed,sea.height(x,z));
+  this.seep.hidden=!here&&!c;
+  const cm=v=>Math.round(100*v)+' cm';
+  const readout=!soil?'Enable First person to load the sand underfoot.':
+   !c?'No saturated loose layer underfoot.':
+   'Loose sand '+cm(c.depth)+' · Water supports '+Math.round(100*c.fraction)+'% of grain weight'+
+   (firstPerson?' · Sunk '+cm(Math.max(0,bed+1.62-y)):'');
+  if(this.seep.textContent!==readout)this.seep.textContent=readout;
+ }
  update(){
   const {garden,sea,oceanView,sand,activePhysics}=this.view;
   this.locate(garden.land,sea.seaLevel);
+  this.reportBearing(activePhysics?.shore?.soil);
   this.bands.update(oceanView.bands);
   this.rocks.update(sea.stones?.motion?.rocks);
   sea.restingWater=restingWater(garden.land);
   this.local.update(sea.pools,this.view.camera.position,sea.restingWater);
+  this.uniforms.rimCount.value=activePhysics?.shore?.soil?.pack(this.uniforms.sandRims.value,this.view.camera.position)??0;
   this.uniforms.poreCount.value=activePhysics?.shore?.bedPores?.pack(this.uniforms.poreDraw.value)??0;
   const sun=garden.sunCaustics;
   if(sun.grid&&!this.attached.has(sun.grid.material)){
@@ -133,6 +156,6 @@ export class IslandShore{
   this.uniforms.runupField.value=this.history.advance(sea,garden.land,sand,activePhysics?.sandTerrain,this.view.camera,this.view.canvas.height);
  }
  dispose(){
-  this.rocks.dispose();this.warmSand?.dispose();this.local?.tex.dispose();this.grains.update(null);this.film.dispose();this.bands.texture.dispose();this.uniforms.shoreMinerals.value.dispose();
+  this.seep.remove();this.rocks.dispose();this.warmSand?.dispose();this.local?.tex.dispose();this.grains.update(null);this.film.dispose();this.bands.texture.dispose();this.uniforms.shoreMinerals.value.dispose();
  }
 }

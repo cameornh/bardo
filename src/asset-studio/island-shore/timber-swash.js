@@ -55,7 +55,13 @@ export class TimberSwash{
     for(const t of [-.72,0,.72]){
      const x=e.cx+t*e.ax,z=e.cz+t*e.az,y=e.cy+t*e.ay;
      area+=a;
-     const w=a*clamp((sea.height(x,z)-y+r)/(2*r),0,1);
+     // Pore fluid already supports the buried part of a log. Only
+     // exposed timber sees the external wave and its displaced volume.
+     const seaY=sea.height(x,z),bottom=y-r;
+     if(seaY<=bottom)continue;
+     const base=this.shore.soil&&st.bodyState?.inSediment?
+      Math.max(bottom,this.shore.sim.sandTerrain.height(x,z)):bottom;
+     const w=a*clamp((Math.min(y+r,seaY)-base)/(2*r),0,1);
      if(!w)continue;
      const flow=sea.flow(x,z);
      wet+=w;fx+=w*flow.x;fz+=w*flow.z;

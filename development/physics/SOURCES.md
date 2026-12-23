@@ -246,3 +246,10 @@ These sources informed the chat request for general section failure and burn-rat
 - [Chen, Hsu, Ayman and Macklin, Divide and Truncate](https://ankachan.github.io/Projects/DAT/) · Chat. The layered cloth and yarn examples prompted the [moving face comparison](FABRIC-CONTACT.md#two-crossings-in-one-step).
 - [Divide and Truncate, paper](https://arxiv.org/html/2604.15513v1) · Chat. Sections 3 and 6 describe separating planes, motion limits, rigid rotation and the consequences of stopping before convergence.
 - [Newton VBD contact documentation](https://github.com/newton-physics/newton/blob/main/docs/solvers/vbd.rst#penetration-free-truncation-dat) · Chat. The implementation distinguishes separated pairs from existing intersections, full mesh features from point samples and normal motion from the limit on travel between searches.
+
+## 2026-12-23
+
+- [FEMA P-1032, Evaluation and Monitoring of Seepage and Internal Erosion](https://www.govinfo.gov/content/pkg/GOVPUB-HS5_100-PURL-gpo137829/pdf/GOVPUB-HS5_100-PURL-gpo137829.pdf#page=66) · Chat · Critical upward gradient and submerged unit weight for [quicksand](QUICKSAND.md).
+- [Khaldoun et al., Liquefaction of quicksand under stress](https://www.nature.com/articles/437635a) · Chat · Stress-induced loss of support and high withdrawal resistance in salt-lake quicksand. Used as a qualitative comparison only.
+- [USGS, Effects of soil aggregates on debris-flow mobilization](https://www.usgs.gov/publications/effects-soil-aggregates-debris-flow-mobilization-results-ring-shear-experiments) · Chat · Ring shear measurements informed the sign of pore pressure changes under contraction and dilation.
+- [Soil Strength Improvement Ability of Spartina alterniflora Established on Dredged Soils in Louisiana Coastal Area](https://www.mdpi.com/2673-7094/5/3/45) · Chat · Shallow root reinforcement. The beach uses an estimated depth profile and local plant cover.
