@@ -311,4 +311,4 @@ The [World Register of Marine Species overview of octocorals](https://www.marine
 
 - [Texas A&M Galveston, Ivory barnacle](https://txmarspecies.tamug.edu/invertdetails.cfm?scinameID=Balanus+eburneus) · Chat · Gulf occurrence, six pale plates, aperture and shell dimensions.
 - [NIMPIS, Amphibalanus eburneus](https://nimpis.marinepests.gov.au/species/species/99) · Chat · Paired feeding cirri, immersion and hard substrate. The simulated sweep rates, shell cement strength and food conversion are approximations.
-- [Smithsonian Environmental Research Center, Ivory barnacle](https://invasions.si.edu/nemesis/species_summary/89621) · Chat · Western Atlantic distribution and habitat. The beach model samples only fixed coquina.
+- [Smithsonian Environmental Research Center, Ivory barnacle](https://invasions.si.edu/nemesis/species_summary/89621) · Chat · Western Atlantic range, habitat, effects of crowding on shell shape, rough plate summits and growth ridges on the scuta. The beach model samples only fixed coquina.

@@ -8,13 +8,27 @@ const {min,max,abs,hypot,exp,sin,cos}=Math;
 const clamp=x=>max(0,min(1,x));
 export const barnacle='ivory-barnacle';
 const tissue=d=>.062*d**3; // Regional edible stock units, excluding mineral shell.
-function recruit(b,amount){
+// Estimate the fraction of the circumference facing neighbours at
+// settlement. Each occupied footprint subtends an arc, weighted down to
+// zero across one more shell diameter of clear rock. This is a growth
+// condition, so removing a neighbour cannot reshape an existing wall.
+export function settlementCrowding(b,bases){
+ let occupied=0;
+ for(const p of bases){
+  if(p===b||p.broken||p.empty)continue;
+  const d=hypot(p.x-b.x,p.y-b.y,p.z-b.z),r=.5*p.diameter;
+  const gap=d-r-.5*b.diameter;
+  if(gap<b.diameter)occupied+=Math.asin(min(1,r/d))*clamp(1-gap/b.diameter);
+ }
+ return clamp(occupied/Math.PI);
+}
+function recruit(b,amount,bases){
  const rnd=randomSequence(b.seed+Math.imul(1009,b.cohort));
  const d=b.diameter,h=d*(.57+.26*rnd()),len=min(d,Math.cbrt(amount/.062));
  const height=h*len/d;
  return {id:b.id+':'+b.cohort,wet:0,speciesId:barnacle,commonName:'Ivory barnacle',scientific:'Amphibalanus eburneus',
   x:b.x+b.nx*height*.5,y:b.y+b.ny*height*.5,z:b.z+b.nz*height*.5,
-  nx:b.nx,ny:b.ny,nz:b.nz,baseId:b.id,cement:true,capacity:d,rank:rnd(),
+  nx:b.nx,ny:b.ny,nz:b.nz,baseId:b.id,cement:true,capacity:d,rank:rnd(),crowding:settlementCrowding(b,bases),
   height,len,width:len,yaw:6.283*rnd(),densityKgM3:1640,phase:6.283*rnd(),
   massStock:amount,emerged:true,alive:true,openness:0,sweep:0,rate:0,alarm:0,
   state:'closed',stateLabel:'closed plates',plume:0,bedY:b.y,visibility:1};
@@ -27,7 +41,7 @@ export function seedEncrusters(land,index,worldAtShore,saved){
  const bases=settlementSites(land,index,worldAtShore);
  const encrusters=bases.map(b=>{
   b.cohort=0;
-  return recruit(b,tissue(b.diameter*(.66+.34*randomSequence(b.seed+131)())));
+  return recruit(b,tissue(b.diameter*(.66+.34*randomSequence(b.seed+131)())),bases);
  });
  return {bases,encrusters};
 }
@@ -129,7 +143,7 @@ export function stepEncrusters(rec,key,dt,ctx,cuts){
   const input=-changeFood(e,'plankton',key,-seed);
   if(input<seed){waste+=input;continue;}
   b.cohort++;b.arrivals=0;b.empty=false;
-  rec.encrusters.push(recruit(b,input));
+  rec.encrusters.push(recruit(b,input,rec.bases));
  }
  for(const b of sites.values())b.empty=true;
  let keep=0;

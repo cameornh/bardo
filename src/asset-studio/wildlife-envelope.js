@@ -1,4 +1,4 @@
-import {shellFrame,cirri} from './barnacle-form.js';
+import {shellFrame,cirri,cirrusRadius} from './barnacle-form.js';
 import {aperturePose,housePose,whorls} from './hermit-house.js';
 import {shellFit} from './sketch-fauna/shell.js';
 import {armPath,armRadius,finSection} from './brief-squid.js';
@@ -95,10 +95,13 @@ export function envelope(a,{l,w,h},land,mouth){
   return out;
  }
  if(a.baseId!=null){
-  const frame=shellFrame(a),{pos,u,n,v}=frame;
-  out.push(oval(pos(0,.31,0),u,n,v,.49*l,.315*h,.49*l),
-   oval(pos(.06,.66,0),u,n,v,.38*l,.32*h,.38*l));
-  for(const path of cirri(a,frame))for(let i=1;i<path.length;i++)segment(out,path[i-1],path[i],.023*l);
+  const frame=shellFrame(a),{pos,u,n,v,lean,r,shoulder}=frame;
+  // Basal skirt and narrower, offset summit approximate the continuous
+  // wall. The moving feeding fan is picked along its shafts, not each hair.
+  out.push(oval(pos(0,.27,0),u,n,v,.98*r,.275*h,.98*r),
+   oval(pos(.69*lean,.63,0),u,n,v,r*(shoulder+.12),.338*h,r*(shoulder+.025)));
+  for(const path of cirri(a,frame))for(let i=1;i<path.length;i++)
+   segment(out,path[i-1],path[i],cirrusRadius(frame,(i-1)/(path.length-2)));
   return out;
  }
  if(a.walk){

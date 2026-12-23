@@ -1,4 +1,4 @@
-import {connectActor} from './fauna-joins.js';
+import {connectActor,carriesSurface} from './fauna-joins.js';
 import {rebase,unionSilhouette} from './lod-silhouette.js';
 import {waterScale} from './coastal-water-column.js';
 import {eigenSymmetric3} from './coastal-lod.js';
@@ -306,7 +306,7 @@ export function reduceActors(rows,owners,eye,scale,out,water,compact=false,join=
   const start=out.length;
   const a=owners[i],soft=rows[i].soft>=.42;
   if(a)while(j<rows.length&&owners[j]===a&&(rows[j].soft>=.42)===soft)j++;
-  if(rows[i].skin||rows[i].coquina||rows[i].fish||rows[i].terrapin||rows[i].bird||rows[i].mouse||rows[i].aggregate){for(let k=i;k<j;k++)out.push(rows[k]);}
+  if(rows[i].skin||carriesSurface(rows[i])){for(let k=i;k<j;k++)out.push(rows[k]);}
   else if(j-i===1)out.push(rows[i]);
   else reduceGaussians(rows,budgetFor(rows,i,j,eye,scale,water),out,true,i,j,compact);
   if(join&&a&&!soft)connectActor(out,start,a,eye,scale);

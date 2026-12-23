@@ -122,7 +122,7 @@ group('Beach','Plants & algae','Gulf surface',[
  ['floating-sargassum','Floating Sargassum','Sargassum spp.','Gold floats buoy the branches. Sunlit offshore growth supplies drifting mats that can wash onto the beach.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
- ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','On intertidal coquina, six ivory plates surround a pair of folding doors. Feathery legs sweep up plankton when covered by water. A strong pull can break the cement at the base. A dislodged adult cannot cement itself again.'],
+ ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','Look for clusters on intertidal coquina. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach.'],
  ['live-sea-star','Gray sea star','Luidia clathrata','A five-armed predator of small clams on sandy bottoms. Strong surf can carry its remains ashore.']
 ]);
 group('Shore finds','Remains','Open beach',[

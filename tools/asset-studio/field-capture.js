@@ -204,8 +204,8 @@ export async function openField(){
    allowProps=true;
    wildlife.sectorRecords.set('gulf:1',patch);
    const {x,y,z}=colony;
-   dir.set(.4,.87,.57);
-   box.set(new Vector3(x-.031,y-.016,z-.026),new Vector3(x+.031,y+.026,z+.026));
+   dir.set(.39,.93,.52);
+   box.set(new Vector3(x-.027,y-.012,z-.031),new Vector3(x+.027,y+.026,z+.021));
   }else if(animals.has(id)){
    const {a:subject,key}=animals.get(id);
    let a=subject.walk?structuredClone(subject):{...subject};
@@ -473,7 +473,7 @@ export async function openField(){
   }
   if(fishProfiles[id])view.headlampIntensity=id==='southern-flounder'?1.24:1.13;
   if(development[id]?.aquatic)view.headlampIntensity=.52;
-  if(id===barnacle)view.headlampIntensity=.31;
+  if(id===barnacle)view.headlampIntensity=.416;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
   if(id==='algal-crust')view.headlamp=false;
   if(shellCase){view.headlamp=true;view.headlampIntensity=id==='bead-hermit'?.31:id==='hermit-crab'?.37:.55;}

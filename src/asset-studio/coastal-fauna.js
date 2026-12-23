@@ -24,6 +24,7 @@ import {beachBirdGLSL} from './beach-bird-skin.js';
 import {seedEncrusters,stepEncrusters,liftEncruster,releaseEncruster} from './ivory-barnacle.js';
 import {shelfCuts} from './intertidal-settlement.js';
 import {drawBarnacles} from './barnacle-form.js';
+import {barnacleGLSL} from './barnacle-skin.js';
 import {drawRacerunner,drawWhiptail} from './racerunner.js';
 import {axisPoint,reptileFrame,reptileHead} from './reptile-anatomy.js';
 import {drawTerrapin} from './terrapin.js';
@@ -3475,6 +3476,7 @@ function uploadEllipsoidInstance(buffers, idx, e) {
  if(e.mouse){core.set(e.mouse.tag,i4);axis.set(e.mouse.frame,i4);buffers.mate.set(e.mouse.pose,i4);}
  if(e.bird){core.set(e.bird.tag,i4);axis.set(e.bird.frame,i4);buffers.mate.set(e.bird.pose,i4);}
  if(e.terrapin)core.set(e.terrapin.tag,i4);
+ if(e.barnacle)core.set(e.barnacle,i4);
  if(e.iris){
   const l=Math.hypot(e.ax,e.az),w=Math.hypot(e.sx,e.sz);
   core.set([e.iris.f,e.iris.h,e.iris.side,-3.375],i4);
@@ -3707,7 +3709,7 @@ export class CoastalFaunaView {
    }
   `;
 
-  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL+terrapinGLSL+beachBirdGLSL+beachMouseGLSL:'') + `
+  const makeFrag = (isOpaque,inWater=false) => lighting + (inWater?suspendedLight:'') + (view.spectralOptics?studioSpectralGLSL:'') + aerialVeilGLSL + reflectedSurfaceClip + coastalBrush + shellGrainGLSL + bonnetheadPigment + (isOpaque&&view.islandShore?coquinaGLSL+fishGLSL+terrapinGLSL+barnacleGLSL+beachBirdGLSL+beachMouseGLSL:'') + `
    float skinDistance(vec2 d,float width){
     float h=max(0.,1.-abs(d.x-d.y)/width);
     return min(d.x,d.y)-.25*width*h*h;
@@ -3796,7 +3798,8 @@ export class CoastalFaunaView {
       // this pixel so a close, foreshortened face meets both eye lenses.
       vec3 front=normalize(vec3(vBrushFront,vFlatBlend));
       vec3 ray=normalize(front*length(cameraPosition-vCenter)-vFlatN*vThick);
-      if(vCore.w == -10.)beachMouseSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);
+      if(vCore.w == -11.)barnacleSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
+      else if(vCore.w == -10.)beachMouseSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);
       else if(vCore.w == -9.)beachBirdSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,vFrame,vMate,dome,formTint,formNormal);
       else if(vCore.w == -8.)terrapinSurface(vFlatN,ray,axes,vBrush.xyz,vCore.xyz,dome,formTint,formNormal);
       else if(vCore.w == -5.)fishBody(vFlatN,ray,axes,vBrush.xyz,vCore,vFrame,vMate,dome,formTint,formNormal);

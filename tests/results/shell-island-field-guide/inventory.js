@@ -963,7 +963,7 @@ const inventory=[
   "id": "ivory-barnacle",
   "name": "Ivory barnacle",
   "latin": "Amphibalanus eburneus",
-  "note": "On intertidal coquina, six ivory plates surround a pair of folding doors. Feathery legs sweep up plankton when covered by water. A strong pull can break the cement at the base. A dislodged adult cannot cement itself again."
+  "note": "Look for clusters on intertidal coquina. Six chalky plates form a tapered shell with a notched rim. Shells grow straighter in crowded patches. Underwater, two pairs of lids part and feathery legs sweep up plankton. Disturbance closes the lids. A strong pull can break the cement at the base, and a dislodged adult cannot reattach."
  },
  {
   "status": "Beach",

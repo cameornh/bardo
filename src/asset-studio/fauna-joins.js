@@ -1,3 +1,9 @@
+// These carriers reconstruct the visible surface inside the covariance.
+// Neither ellipsoid clustering nor limb blending can replace that surface.
+export function carriesSurface(e){
+ return e.coquina||e.bird||e.fish||e.mouse||e.terrapin||e.barnacle||e.aggregate;
+}
+
 // Apply the same skin to each resolved pose, including site animals,
 // visitors and benthos. Existing analytic bodies keep their shader tags.
 // Below ~20 pixels the transition is smaller than one pixel.
@@ -16,7 +22,7 @@ export function connectPose(rows,first,length){
  const parts=[];
  for(let i=first;i<rows.length&&parts.length<96;i++){
   const e=rows[i];
-  if(e.nx!=null||e.coquina||e.bird||e.fish||e.mouse||e.terrapin||e.aggregate||e.veil||e.mottle||e.plumage||e.trans||e.retroreflection||e.soft>.21||e.rough<.17||e.r+e.g+e.b<.055)continue;
+  if(e.nx!=null||carriesSurface(e)||e.veil||e.mottle||e.plumage||e.trans||e.retroreflection||e.soft>.21||e.rough<.17||e.r+e.g+e.b<.055)continue;
   const a=Math.hypot(e.ax,e.ay,e.az),b=Math.hypot(e.sx,e.sy,e.sz),c=b*e.thirdRatio;
   if(Math.min(a,b,c)<length*.011||Math.max(a,b,c)<length*.042)continue;
   parts.push({e,a,b,c,reach:Math.max(a,b,c),best:-Infinity});
