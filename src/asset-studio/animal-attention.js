@@ -1,3 +1,4 @@
+import {posture} from './night-life/anatomy.js';
 import {reptileHead} from './reptile-anatomy.js';
 import {barriers,blocked} from './wildlife-barriers.js';
 
@@ -17,6 +18,8 @@ function register(names,medium,range,alarmRange,retention){
 }
 register('violet-lookout hobbleshell','shore',7,2.25,2.8);
 register('checker-curl blue-veilfin','water',3.8,1.05,1.6);
+register('wedge belfry crook hollow-cheek','shore',14,3,2);
+register('shroud-worm black-worm coal-grub forktail','shore',1.7,.45,1);
 register('petal-mite pink-thread milk-star mudbean','shore',1.3,.46,.82);
 register('laughing-gull royal-tern sanderling','air',10,2.7,2.4);
 register('racerunner dragonlet tiger-beetle','air',3.2,1.0,1.0);
@@ -90,7 +93,7 @@ export function perceivePlayer(a,field,seaLevel){
  const footSense=profile.medium==='substrate';
  if(footSense&&(p.speed<.18||Math.abs(foot-a.y)>.48))return 0;
  const aimY=footSense?foot:aquatic?Math.min(seaLevel-.03,p.y):p.y;
- const source=a.stride?.reptile?reptileHead(a).head:a;
+ const source=a.stride?.reptile?reptileHead(a).head:a.stride?.night?posture(a).head:a;
  if(field.sharedDefence!==false&&!footSense&&obscured(field.land,source,p.x,aimY,p.z))return 0;
  if(!footSense&&field.land?.height){
   if(field.time>=(a.nextSightCheck??-Infinity)||a.sightRevision!==p.revision){

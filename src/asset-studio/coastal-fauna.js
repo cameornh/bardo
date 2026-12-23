@@ -1,3 +1,8 @@
+import {sampleSpine} from './serpentine.js';
+import {seedNight,darkness} from './night-life/residents.js';
+import {lightResponse,localActivity,failing,stepNight} from './night-life/forage.js';
+import {driveWalker} from './ground-stride.js';
+import {drawNight,drawFilm} from './night-life/forms.js';
 import {meadowSite} from './submerged-cover.js';
 import {jointExtent} from './wildlife-anatomy.js';
 import {pigmentAnimal} from './individual-traits.js';
@@ -509,6 +514,10 @@ export class CoastalFaunaSim {
 
  _initAgentRig(agent, land) {
   const sp = agent.speciesId;
+  if(agent.decomposer){
+   if(!agent.sessile&&agent.emerged){agent.stride=null;if(agent.axial)agent.spine=null;driveWalker(agent,0,{land});}
+   return;
+  }
   if(this.smallBedWildlife)setCrabStage(agent);
   if(sp==='horseshoe-crab'){
     agent.walk??=createWalker(agent);
@@ -1238,6 +1247,8 @@ export class CoastalFaunaSim {
    if(this.speciesCare)seedPairs(this,secKey,land,habitat,pushAgent);
    if(this.sketchWildlife&&this.smallBedWildlife)seedHermits(land,habitat.get('hermit-crab'),
     makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+43101)),pushAgent);
+   if(this.sketchWildlife&&this.smallBedWildlife&&land.barrierRunup)
+    seedNight(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+56413)),pushAgent,band==='bay',this.ecology,secKey);
    this.sectorRecords.get(secKey).creation={traits:rng.cursor,sex:crabSex.cursor,exchange:exchangeRng.cursor,seaLevel,editedBed:!!land._sandTerrainRef};
    // Sampling a return must not consume recruitment or trait randomness.
    const epoch=Math.floor(Math.max(this.time,this.bioHours/.08)/30);
@@ -2003,7 +2014,11 @@ export class CoastalFaunaSim {
    this.swaleLevel=sea?.seaLevel;
    const elapsedHours=ecology ? Math.max(0,ecology.ecoHours-this.bioHours) : dt*.08;
    const seaLevel = sea?.seaLevel ?? activeLand.climate?.seaLevelOffset ?? 0;
-   advanceRemains(this,dt,elapsedHours,seaLevel);
+   const nocturnal=this.sketchWildlife&&this.smallBedWildlife&&land.barrierRunup;
+   const night=nocturnal?darkness(activeLand.climate,weather):0;
+   const films=this._films??=new Map();
+   films.clear();
+   advanceRemains(this,dt,elapsedHours,seaLevel,nocturnal?night:undefined);
    this.bioHours+=elapsedHours;
    if(this.nestCare&&dt>0&&elapsedHours>0)for(const rec of this.sectorRecords.values()){
     for(const site of rec.nurseries??[])attendClutch(site,elapsedHours,ecology);
@@ -2132,6 +2147,8 @@ export class CoastalFaunaSim {
     else if (sp === 'grass-shrimp') pushBucket('shrimp', pKey, pl);
    }
 
+   const weak=this._weak??=[];
+   weak.length=0;
    const bedCounts=this._bedCounts??=new Map();
    bedCounts.clear();
    const secSpeciesCounts = this._secSpeciesCounts ??= new Map();
@@ -2147,6 +2164,13 @@ export class CoastalFaunaSim {
     if (!a.sectorKey) a.sectorKey = sk;
     // Establish prey locations before any animal gets its turn to hunt.
     a.foodSector=feedingIndex===a.sectorIdx?sk:(a.band||'gulf')+':'+feedingIndex;
+    if(a.decomposer){
+     lightResponse(a,localActivity(a,night,this),dt);
+     if(a.matKey)films.set(a.matKey,a.nightGrowth);
+     if(a.emerged&&!a.sessile&&!a.stride&&!a.spine)driveWalker(a,0,{land:activeLand});
+     if(night&&a.handMemory&&dt>0)watchHandler(a,this.stimuli,seaLevel);
+     continue;
+    }
     countBedGrazer(bedCounts,a);
     if(a.guild==='pinfish'||a.guild==='seagrassShrimp'||a.guild==='swimmingCrabs'||a.guild==='bayScallops'){
      const wave=ecology?.meadowCover<1 && sea?.coastal?.land ? sea.coastalAttenuation?.(a.x,a.z)?.waveFactor : undefined;
@@ -2179,6 +2203,7 @@ export class CoastalFaunaSim {
     if(a.releaseAlarm||a.handMemory?.watchUntil>t)a.emerged=true;
     a.activity = guildActivity.get(a.guild) ?? 1.0;
     if (!a.emerged) continue;
+    if(night&&failing(a))weak.push(a);
     const sp = a.speciesId;
     if(a.bedAnimal&&bedPrey.has(a.guild))pushBucket('bedPrey',sk,a);
     if(a.walk&&a.lifeStage==='adult')pushBucket('spawners',sk,a);
@@ -2417,7 +2442,7 @@ export class CoastalFaunaSim {
    };
    const ctx = {
     smallBedWildlife:this.smallBedWildlife,habitatTravel:this.habitatTravel,resolveThreat:this.habitatTravel?resolveThreat:null,
-    physics,shelters,wildlife,bedCounts,nests,nestCare:this.nestCare,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
+    films,failing:weak,hiddenRemains:this.hiddenRemains,physics,shelters,wildlife,bedCounts,nests,nestCare:this.nestCare,time: t, land: activeLand, sea, wind, ecology, weather, elapsedHours,
     marshStand:this.marshStand,stimuli: this.stimuli,movingGrainNear:this.movingGrainNear,
     seaLevel, windSpd, windX, windZ,
     nearList,
@@ -2453,6 +2478,8 @@ export class CoastalFaunaSim {
        y: supY + 0.008,
        z: dead.z,
        radius: clamp((dead.len || 0.08) * 0.55, 0.015, 0.18),
+       ...(nocturnal?{len:(dead.len??.08)*(dead.sizeScale??1),width:(dead.width??.04)*(dead.sizeScale??1),
+        height:(dead.height??.04)*(dead.sizeScale??1),yaw:dead.yaw??0}:{}),
        ...carcassPortions(request,nutrition),
        foodSector:chick?dead.natalSite.parent.sectorKey:sector,
        ttl: 120,
@@ -2478,6 +2505,12 @@ export class CoastalFaunaSim {
     if (a.alive === false) continue;
     if(a.speciesId==='baitfish'){
      a.swimFromX=a.x; a.swimFromY=a.y; a.swimFromZ=a.z;
+    }
+    if(a.decomposer){
+     const {x,y,z}=a;
+     stepNight(a,dt,ctx);
+     if(a.emerged&&!a.carried&&!a.sessile&&(a.confined||obstacles))checkReturnStep(a,x,y,z,activeLand,seaLevel,t);
+     continue;
     }
     a.age=(a.age??0)+elapsedHours;
     if(a.crabStage!=null||a.hermit){
@@ -2846,6 +2879,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    if (dist < 14) {
     pushEllipsoid(out, car.x - tb.t1x * hl * 0.25 + tb.nx * ht * 0.42, cy + tb.ny * ht * 0.42 - tb.t1y * hl * 0.25, car.z - tb.t1z * hl * 0.25 + tb.nz * ht * 0.42, tb.t1x * hl * 0.45, tb.t1y * hl * 0.45, tb.t1z * hl * 0.45, tb.t2x * hw * 0.55, tb.t2y * hw * 0.55, tb.t2z * hw * 0.55, 0.65, col[0] * 0.65, col[1] * 0.58, col[2] * 0.54, 0.68 * fade, 0.22, 0.0, 0.82, 0.0, 0.0, 0.02);
    }
+   if(car.film>.03)drawFilm(car,cy,hl,hw,ht,yaw,out,pushEllipsoid,fade,dist/(hl+hw)*.24);
    if(groundContact?.land)seatPose(out,first,{...car,y:cy},displayBed,displayBed);
   }
  }
@@ -2887,7 +2921,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   if (culled || vis <= 0.03 || fade <= 0.03) continue;
   const sc = rawA.sizeScale ?? 1;
   const lag=poseLag(rawA,sim.poseLag);
-  const a=rawA.stride?.reptile?sampleStride(rawA,lag):rawA;
+  const a=rawA.axial&&rawA.spine?sampleSpine(rawA,lag):rawA.stride?.reptile||rawA.stride?.night?sampleStride(rawA,lag):rawA;
   const dimensions = (sc !== 1 && rawA.speciesId !== 'sand-gnat')
    ? {
       len: rawA.len * sc,
@@ -2915,7 +2949,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
   }else drawAnimal(a,out,sim,sourceDistance,vis,fade,cameraPos,displayBed,groundContact,dimensions,calls);
   if(a.refuge?.door&&!a.carried)orientTenant(out,first,a,props);
   let position=a;
-  if(lag&&!rawA.stride?.reptile){
+  if(lag&&!rawA.axial&&!rawA.stride?.reptile&&!rawA.stride?.night){
    const x=(rawA.prevSimX-a.x)*lag,y=(rawA.prevSimY-a.y)*lag,z=(rawA.prevSimZ-a.z)*lag;
    for(let j=first;j<out.length;j++){out[j].cx+=x;out[j].cy+=y;out[j].cz+=z;}
    // Contact needs only the interpolated center. Keep behavior and size
@@ -2923,7 +2957,10 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
    position={x:a.x+x,y:a.y+y,z:a.z+z};
   }
   record?.(rawA,first,out.length);
-  if(!a.bedAnimal&&a.refuge?.gap==null&&!a.coverGoal&&groundContact?.land){
+  if(a.decomposer&&a.sessile&&groundContact?.land){
+   // Rooted patches already follow the ground at each stem.
+   for(let i=first;i<out.length;i++)out[i].bedAligned=true;
+  }else if(!a.bedAnimal&&a.refuge?.gap==null&&!a.coverGoal&&groundContact?.land){
    const incubating=!!nestBed&&a.state==='incubating'&&!a.onPerch&&!a.carried&&!a.airborne;
    seatPose(out,first,a,sim.land,displayBed,position,dimensions,incubating);
   }
@@ -2943,6 +2980,10 @@ function drawAnimal(a,out,sim,dist,vis,fade,cameraPos,displayBed,groundContact,d
   const featherT=clamp((18-dist)/11,0,1),featherDetail=featherT*featherT*(3-2*featherT);
   const detailMid = !cameraPos || dist < 24;
 
+  if(a.decomposer){
+   drawNight(a,out,pushEllipsoid,pushSegment,dens,dist,displayBed);
+   return;
+  }
   if(sketchById.has(a.speciesId)){
    const begin=out.length;
    // At a few pixels across the covariance of the entire animal fits

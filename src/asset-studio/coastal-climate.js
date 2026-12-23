@@ -85,6 +85,21 @@ export function solarDeclination(day){
   - 0.002697 * Math.cos(3 * gamma) + 0.00148 * Math.sin(3 * gamma);
 }
 const incidentSolarWm2=day=>1361*(1+0.033*Math.cos(TAU*day/365));
+// Fraction of civil twilight below the local horizon. Clouds cannot
+// produce a false night, and the boundary follows latitude and season.
+export const nightFraction=elevationDeg=>clamp(-elevationDeg/6,0,1);
+// Relative darkness for light-sensitive activity, from the same sky as
+// the renderer. Use the visible lunar disk and cloud extinction. The
+// solar horizon is a hard circadian gate even in a covered hollow.
+export function nightLight(c,weather,elevation=solarGeometry(c).elevationDeg){
+ const gate=nightFraction(elevation);
+ if(!gate)return 0;
+ const moon=lunarGeometry(c);
+ const disk=clamp((moon.elevationDeg-1)/24,0,1)*moon.illumination;
+ const cloud=clamp(weather?.cloudCover??c?.cloudCover??0,0,1);
+ const sky=.3*clamp((12+elevation)/6,0,1)+.43*disk;
+ return gate*(1-sky*(1-.72*cloud));
+}
 export function solarGeometry(climate = DEFAULT_COASTAL_CLIMATE, weather = null) {
  const c = normalizeClimate(climate);
  const lat = c.latitude * DEG;

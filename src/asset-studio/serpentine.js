@@ -3,7 +3,7 @@
 export const links=24;
 const wave=11,amplitude=.62;
 const wrap=t=>Math.atan2(Math.sin(t),Math.cos(t));
-export const spineLength=a=>(a.size??1.1)*(a.sizeScale??1);
+export const spineLength=a=>(a.axial?a.len:a.size??1.1)*(a.sizeScale??1);
 
 function articulate(s,length){
  const p=s.track,n=s.joints,r=length/links;
@@ -84,7 +84,7 @@ export function crawl(a,distance,bearing,land,minHeight){
 export function spinePose(a,i,land){
  const s=a.spine,t=i/links;
  const x=a.x+(s.joints[i*2]-s.x),z=a.z+(s.joints[i*2+1]-s.z);
- const radius=.018*spineLength(a)/1.1*(1-.91*t*t);
+ const radius=a.axial?.5*a.width*(1-.58*t*t):.018*spineLength(a)/1.1*(1-.91*t*t);
  if(s.elevations)return [x,s.elevations[i],z,radius];
  const ground=land?.height(x,z)??a.bed??a.y;
  const y=a.carried?Math.max(ground,a.y-.32*t*t):ground+(a.y-(a.bed??a.y));

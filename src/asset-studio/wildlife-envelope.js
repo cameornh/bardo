@@ -1,3 +1,4 @@
+import {nightShape} from './night-life/forms.js';
 import {shellFrame,cirri,cirrusRadius} from './barnacle-form.js';
 import {aperturePose,housePose,whorls} from './hermit-house.js';
 import {shellFit} from './sketch-fauna/shell.js';
@@ -90,6 +91,15 @@ export function envelope(a,{l,w,h},land,mouth){
  const vertical=side.clone().cross(forward);
  const point=(x,y,z)=>center.clone().addScaledVector(forward,x).addScaledVector(vertical,y).addScaledVector(side,z);
  const out=[];
+ if(a.decomposer&&(a.stride||a.spine)){
+  const v=p=>new V(p.x,p.y,p.z);
+  nightShape(a,(p,rx,ry,rz,c,yaw,tilt=0)=>{
+   const x=new V(Math.cos(yaw)*Math.cos(tilt),Math.sin(tilt),Math.sin(yaw)*Math.cos(tilt));
+   const z=new V(-Math.sin(yaw),0,Math.cos(yaw));
+   out.push(oval(v(p),x,z.clone().cross(x),z,rx,ry,rz));
+  },(p,q,r)=>segment(out,v(p),v(q),r));
+  return out;
+ }
  if(!mouth&&earlyHermit(a)){
   firstHermit(a,null,out,ellipsoid,span,1,0,true);
   return out;

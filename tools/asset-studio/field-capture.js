@@ -1,6 +1,7 @@
 import {racerunnerHatchling} from '../../src/asset-studio/coastal-dune-broods.js';
 import {development,setCrabStage} from '../../src/asset-studio/crab-development.js';
-import {stepStride,driveReptile} from '../../src/asset-studio/ground-stride.js';
+import {nightById} from '../../src/asset-studio/night-life/residents.js';
+import {stepStride,driveReptile,driveWalker} from '../../src/asset-studio/ground-stride.js';
 import {notice,advanceGaze} from '../../src/asset-studio/animal-attention.js';
 import {barnacle,seedEncrusters,stepEncrusters} from '../../src/asset-studio/ivory-barnacle.js';
 import {stepAxial} from '../../src/asset-studio/axial-motion.js';
@@ -167,6 +168,11 @@ export async function openField(){
  for(let i=0;i<90;i++)stepEncrusters(patch,'gulf:1',1/60,{land,ecology:g.ecology,sea,seaLevel:sea.seaLevel,waterHeightAtFn:(s,l,x,z)=>s.height(x,z)});
  const colony=patch.encrusters.filter(a=>a.plume>.6).sort((a,b)=>b.len-a.len)[0]??patch.encrusters[0];
  animals.set(barnacle,{a:colony});
+ for(const a of bottom.agents)if(a.decomposer&&!animals.has(a.speciesId))animals.set(a.speciesId,{a});
+ for(let i=-1;i>=-12&&[...nightById.keys()].some(id=>!animals.has(id));i--){
+  bottom.spawnSector(i,land,'gulf');
+  for(const a of bottom.agents)if(a.decomposer&&!animals.has(a.speciesId))animals.set(a.speciesId,{a});
+ }
  const ids=[...plants.keys(),...animals.keys(),...sites.keys()];
  const info=()=>[ids,view.liveStudio,view.studioClock.paused,renderer.domElement.width,renderer.domElement.height,land.seed];
  reeds.streamCanopy=false;
@@ -187,6 +193,7 @@ export async function openField(){
   const light=land.climate;
   // Winter plumage for the sanderling, nesting season for the plover.
   if(id==='sanderling')land.setClimate({...light,dayOfYear:26},view.groundSurface);
+  const nocturnal=nightById.get(id);
   const bask=id==='diamondback-terrapin';
   const [sx,sz]=hammock.get(id)??worldAtShore(land,animals.get(id)?.a.walk?4:bask?17:14,3);
   const box=new Box3();
@@ -252,6 +259,10 @@ export async function openField(){
    if(id==='portuguese-man-o-war'){a.state='stranded';y=bed+.01;}
    if(key==='duneSites')y=bed+({bees:.14,spiders:.006,mice:0,snakes:0})[id];
 
+   if(nocturnal){
+    y=bed+.5*a.height;
+    Object.assign(a,{emerged:true,activity:1,nightGrowth:1,stride:null,spine:null});
+   }
    if(key==='callSites')y=bed+(a.perch||.007);
    if(['sand-gnat','kelp-fly','dragonlet'].includes(id))y=bed+.22;
    Object.assign(a,{x,y,z,bed,bedY:bed,homeX:x,homeZ:z,visibility:1,presence:1,present:true,adult:true,yaw:a.underTimber?a.yaw:timber?Math.PI:0,burrowX:undefined,airborne:false});
@@ -286,6 +297,29 @@ export async function openField(){
     // Photograph the extended pose without changing the seeded resident.
     if(a.hermit){a.hermit={...a.hermit,extension:1,resting:false};a.retracted=false;}
     wildlife._initAgentRig(a,land);wildlife.agents=[a];
+    if(nocturnal?.form==='horn'){
+     // Show naturally sized crops at one magnification. Include a
+     // film-grown shoot and the actual mat it was seeded through.
+     const crops=bottom.agents.filter(p=>p.speciesId===id);
+     const nearest=(target,onFilm)=>crops.filter(p=>!!p.onFilm===onFilm)
+      .sort((p,q)=>Math.abs(p.height-target)-Math.abs(q.height-target))[0];
+     const shoot=nearest(.09,true);
+     const film=shoot&&bottom.agents.find(p=>p.matKey===shoot.onFilm);
+     const stand=(p,dx,dz,yaw)=>{
+      const u=x+dx,v=z+dz,h=land.height(u,v);
+      return {...p,x:u,z:v,y:h+p.height*.5,bedY:h,yaw,nightGrowth:1,visibility:1,emerged:true};
+     };
+     wildlife.agents=[stand(nearest(.92,false),0,-.23,0),stand(nearest(.36,false),-.13,.203,-.32)];
+     if(film)wildlife.agents.push(stand(film,-.23,.455,0),
+      stand(shoot,-.23+shoot.x-film.x,.455+shoot.z-film.z,.16));
+    }
+    if(nocturnal&&!a.sessile){
+     notice(a,'strand','food',x+a.len,y-.08*a.height,z+.27*a.len,.61,0,1);
+     const moving=nocturnal.pairs||nocturnal.axial;
+     if(moving)a.yaw=-.46;
+     for(let i=1;i<=36;i++)driveWalker(a,1/60,{land,seaLevel:sea.seaLevel,time:i/60},
+      {speed:moving?nocturnal.pace:0,heading:i<19?a.yaw:.04});
+    }
     if(bask||id==='racerunner'){
      a.stride=null;
      notice(a,'bank','prey',x+.25,y+.034,z+.083,.75,0,1);
@@ -433,6 +467,13 @@ export async function openField(){
   if(development[id]?.aquatic)dir.set(1,1.41,-.26);
   else if(young.has(id)&&id!=='mudbean'&&id!=='racerunner')dir.set(1,1.05,-.35);
   else if(id==='ghost-crab')dir.set(1,.82,.51);
+  if(nocturnal){
+   if(nocturnal.hip)dir.set(.49,.162,1);
+   else if(nocturnal.form==='horn')dir.set(-1,.267,.11);
+   else if(nocturnal.form==='fork')dir.set(.13,.68,1);
+   else if(!nocturnal.pace&&!nocturnal.aggregate)dir.set(1,.27,.24);
+   else dir.set(nocturnal.aggregate?.52:-.086,nocturnal.aggregate?1.19:.42,1);
+  }
   if(animals.get(id)?.a.walk)dir.set(.29,1.39,1);
   if(id==='marsh-conehead')dir.x=-.58;
   if(id==='floating-sargassum'||id==='live-sea-star')dir.y=3;
@@ -494,6 +535,10 @@ export async function openField(){
   if(fishProfiles[id])view.headlampIntensity=id==='southern-flounder'?1.24:1.13;
   if(development[id]?.aquatic)view.headlampIntensity=.52;
   if(id===barnacle)view.headlampIntensity=.416;
+  if(nocturnal){
+   view.headlampIntensity=nocturnal.hip?8.5:nocturnal.form==='cap'?.64:1.68;
+   view.applyClimate({...light,solarHour:19.04,dayOfYear:155,cloudCover:.12},view.groundSurface);
+  }
   if(grasses.has(id))view.headlampIntensity=.42;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
   if(id==='algal-crust')view.headlamp=false;
@@ -507,7 +552,7 @@ export async function openField(){
   wildlife._lastStreamKey=wildlife.streamKey(camera.position.x,camera.position.z,land);
   draw.call(view);
   if(id==='sanderling')land.setClimate(light,view.groundSurface);
-  if(bask||wader||shellCase)view.applyClimate(light,view.groundSurface);
+  if(nocturnal||bask||wader||shellCase)view.applyClimate(light,view.groundSurface);
   // The swash can move a shell completely out of a macro frame.
   if(id==='sand-dollar'||id==='shell-calc'||id==='sea-star'||id==='ribbed-valve'||id==='sargassum-wrack'){
    const site=sites.get(id);

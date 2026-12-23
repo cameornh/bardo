@@ -1,0 +1,200 @@
+import {driveWalker} from '../ground-stride.js';
+import {notice,obscured,perceivePlayer} from '../animal-attention.js';
+import {stepEscape} from '../island-shore/release-response.js';
+import {power,exert} from '../wildlife-defence.js';
+import {PATCH_COUNT} from '../coastal-food.js';
+import {nightById,microhabitat,excitation,growthConditions} from './residents.js';
+import {posture,stanceHeight} from './anatomy.js';
+
+const {max,min,hypot,sin,cos,atan2,exp}=Math;
+const clamp=x=>max(0,min(1,x));
+const detectionRange=s=>s.hip?18:3.5;
+const label=(a,state,description)=>{a.state=state;a.stateLabel=description;};
+
+// Accumulate time, not a bite count per rendered frame. The ledger
+// returns the actual mass, including a partial last ration.
+function meal(a,ctx,dt,rate,car){
+ if(!(rate>0)||!ctx.ecology?.decompose)return 0;
+ const mass=ctx.ecology.decompose(car?.foodSector??a.foodSector,rate*dt,car);
+ a.mealMass=(a.mealMass??0)+mass;
+ return mass;
+}
+
+// A scent changes the chance of emergence near the source. Once
+// active the actual feeding target still needs a clear path and reach.
+export function localActivity(a,night,sim){
+ if(!night)return 0;
+ const d2=(a.x-a.shadeX)**2+(a.z-a.shadeZ)**2;
+ // Stagger the more expensive soil and shelter survey. Moving
+ // animals cross into a new patch before the timeout if necessary.
+ if(!(d2<1.44)||sim.time>=(a.surveyAt??a.rank*2)){
+  Object.assign(a,microhabitat(sim.land,a.x,a.z,sim.land.height(a.x,a.z)));
+  a.surveyAt=sim.time+1.35+.65*a.rank;
+ }
+ let scent=0;
+ const range=detectionRange(nightById.get(a.speciesId));
+ for(const list of [sim.carcasses,sim.hiddenRemains])for(const car of list){
+  const d=(car.x-a.x)**2+(car.z-a.z)**2;
+  if(d<range*range&&car.nutrition>0)
+   scent+=Math.sqrt(car.nutrition)*(1-Math.sqrt(d)/range);
+ }
+ return excitation(a,night,min(1,scent));
+}
+
+export function lightResponse(a,night,dt){
+ const tissue=a.nightGrowth??0;
+ if(!night){
+  // Light shuts down feeding before the last visible tissue recedes.
+  a.nightGrowth=tissue*exp(-dt*(a.sessile?.27:.42));
+  label(a,'dormant',a.sessile?'withering':'retreating into dormancy');
+  if(!a.carried)a.vx=a.vy=a.vz=0;
+ }else if(!a.sessile){
+  a.nightGrowth=tissue+(night-tissue)*(-Math.expm1(-dt*.62));
+ }
+ a.activity=night;
+ a.visibility=a.nightGrowth;
+ a.emerged=!!(night&&a.visibility>.035);
+}
+
+function fruit(a,s,dt,ctx){
+ const {land,seaLevel}=ctx;
+ const bed=a.bedY=land.height(a.x,a.z);
+ a.y=bed+a.height*.5;
+ const film=a.onFilm?ctx.films?.get(a.onFilm)??0:undefined;
+ const exposed=growthConditions(a,bed,seaLevel,land.climate,film);
+ // Crop area controls access. A dormant inoculum can start a new
+ // flush. Saturation limits display height, depleted patches regress.
+ const area=a.len*a.width;
+ const sizeCost=Math.max(.54,a.height/s.height);
+ // The food ledger stores the regional share of a local withdrawal.
+ const rate=.00065*area*Math.pow(sizeCost,2/3)/PATCH_COUNT;
+ const feed=meal(a,ctx,dt,rate*a.activity*exposed*(.18+.82*a.nightGrowth));
+ // Larger fruiting bodies cost more per unit of rooted area.
+ const gross=feed/rate/Math.cbrt(sizeCost);
+ a.nightGrowth=clamp(a.nightGrowth+gross*.39*(1-a.nightGrowth)-dt*.053*a.nightGrowth);
+ a.visibility=a.nightGrowth;
+ a.emerged=!!(a.activity&&a.visibility>.035);
+ label(a,gross?'feeding':'dormant',gross?s.aggregate?'mineralizing litter':'fruiting on damp litter':'resting spores');
+}
+
+export function failing(a){
+ return a.alive!==false&&!a.carried&&!a.isPlaced&&!a.decomposer&&!a.bedAnimal&&a.emerged&&
+  !a.airborne&&a.energy<.055&&a.energy>=0&&a.len*(a.sizeScale??1)>=.19;
+}
+
+function seek(a,s,ctx){
+ const range=detectionRange(s);
+ let head;
+ let best=0,goal;
+ function consider(t,live){
+  if(live?!failing(t):!(t.nutrition>0))return;
+  const size=live?t.len*(t.sizeScale??1):t.len??t.radius*2;
+  if(s.hip&&size<.19)return;
+  const d=hypot(t.x-a.x,t.z-a.z);
+  if(d>range+a.len)return;
+  head??=posture(a,s).head;
+  const sensed=hypot(t.x-head.x,t.z-head.z);
+  if(sensed>range)return;
+  const bed=ctx.land.height(t.x,t.z);
+  if(bed<ctx.seaLevel-.03||live&&t.y>bed+t.height+.08)return;
+  const y=live?t.y:bed+min(.12,(t.height??.04)*.25);
+  const score=(live?1-t.energy/.055:1)*min(1,size*6)/(1+sensed);
+  if(score<=best||obscured(ctx.land,head,t.x,y,t.z))return;
+  goal={x:t.x,y,z:t.z,d,r:min(.15,size*.32),live,source:t};best=score;
+ }
+ for(const car of ctx.carcasses)consider(car,false);
+ if(ctx.hiddenRemains)for(const car of ctx.hiddenRemains)consider(car,false);
+ if(s.hip)for(const other of ctx.failing)consider(other,true);
+ return goal;
+}
+
+// Find the bend that positions the mouth at the target height, then
+// walk to its horizontal reach. A high or occluded target can be missed.
+function reach(a,s,goal){
+ if(!s.hip){
+  const {mouth}=posture(a,s);
+  return {r:hypot(mouth.x-a.x,mouth.z-a.z),bend:0};
+ }
+ const probe={x:a.x,y:a.y,z:a.z,height:a.height,yaw:a.yaw,gazeYaw:a.gazeYaw,gazePitch:a.gazePitch,gazeWeight:a.gazeWeight};
+ let lo=0,hi=2.65;
+ for(let i=0;i<8;i++){
+  probe.stoop=(lo+hi)*.5;
+  probe.y=a.y-stanceHeight(a,s,a.stoop??0)+stanceHeight(a,s,probe.stoop);
+  if(posture(probe,s).mouth.y>goal.y)lo=probe.stoop;
+  else hi=probe.stoop;
+ }
+ const p=posture(probe,s).mouth;
+ return {bend:probe.stoop,r:hypot(p.x-a.x,p.z-a.z)};
+}
+
+export function stepNight(a,dt,ctx){
+ const s=nightById.get(a.speciesId);
+ if(!dt)return;
+ if(a.carried){
+  if(a.axial)driveWalker(a,dt,ctx,{heading:a.yaw,speed:s.pace*a.activity*(a.spine?.body?.pin?.drive??0)});
+  return;
+ }
+ if(!a.activity)return;
+ if(a.sessile){fruit(a,s,dt,ctx);return;}
+ if(!a.emerged)return;
+ if(a.releaseAlarm){stepEscape(a,dt,ctx);return;}
+ if(ctx.stimuli?.player&&!a.handMemory)perceivePlayer(a,ctx.stimuli,ctx.seaLevel);
+ // Feeding effort falls off as the animal fills. Settle the acquired
+ // mass once, then convert it to a dimensionless satiety response.
+ const appetite=clamp((1-a.energy)*5);
+ const target=appetite>.05?seek(a,s,ctx):null;
+ let speed=s.pace,heading=a.yaw,stoop=0;
+ if(target){
+  const {x,y,z,d,live}=target;
+  notice(a,live?target.source.id:'carrion','food',x,y,z,1,ctx.time,1.5);
+  heading=atan2(z-a.z,x-a.x);
+  const {r,bend}=reach(a,s,target);
+  const aligned=cos(heading-a.yaw)>.88;
+  const gap=d-r;
+  if(aligned)stoop=bend*clamp(1-gap/(a.height*.46));
+  // A dying animal can still move. Walking up to remains costs less.
+  const pursuit=live&&d>r+.1;
+  speed=min(s.pace*(pursuit?4.5:1.12),max(-.55*s.pace,2.5*gap));
+  label(a,pursuit?'pursuing':'approaching',pursuit?'pursuing a failing animal':'approaching carrion');
+ }else{
+  // Alternate searching and inspecting nearby litter. Return toward
+  // the occupied strand after wandering inland or reaching the surf.
+  a.roam=(a.roam??a.rank*12)+dt;
+  const dist=hypot(a.x-a.homeX,a.z-a.homeZ);
+  const home=dist>(s.hip?8:1.3)||a.bedY<ctx.seaLevel+.06;
+  heading=home?atan2(a.homeZ-a.z,a.homeX-a.x):(a.spine?.course??a.yaw)+.54*sin(.71*a.roam)+.31*sin(1.35*a.roam);
+  if(s.form==='fork'){
+   // Footfall bursts alternate with casting the head in place.
+   const cast=posture(a,s).head;
+   const rise=ctx.land.height(cast.x,cast.z)-a.bedY;
+   if(rise>a.height*.43)heading+=sin(a.stride?.scan??0)>0?-1.1:1.1;
+   speed*=1.33*clamp(2.7*(sin(7.7*a.roam)+.37+.36*sin(3*a.roam)));
+  }else if(!home&&cos(.69*a.roam)>.57)speed=0;
+  label(a,speed?'searching':'listening',speed?'searching the strand':'inspecting litter');
+  if(!speed)notice(a,'litter','food',a.x+cos(a.yaw+.72)*a.len,a.bedY,a.z+sin(a.yaw+.72)*a.len,.46,ctx.time,.7);
+ }
+ speed*=power(a)*a.activity;
+ driveWalker(a,dt,ctx,{speed,heading,stoop});
+ exert(a,Math.abs(speed)/(4.5*s.pace),dt);
+ a.energy=max(0,a.energy-dt*(.0003+.0005*Math.abs(speed)/s.pace));
+ let fed=0;
+ if(target){
+  const mouth=posture(a,s).mouth;
+  const distance=hypot(mouth.x-target.x,mouth.y-target.y,mouth.z-target.z);
+  if(distance<target.r+.07*a.height&&!obscured(ctx.land,mouth,target.x,target.y,target.z)){
+   if(target.live){
+    const prey=target.source;
+    // Tissue enters the normal mortality ledger once, on death.
+    // A survivor can pull away or recover before another bite.
+    prey.energy=max(0,prey.energy-dt*.09*a.activity);
+    if(prey.energy<=0&&prey.alive!==false){
+     prey.alive=false;prey.deathCause='wounds';ctx.onDeath(prey,'wounds');
+    }
+   }else fed=meal(a,ctx,dt,a.activity*appetite*(s.hip?.00016:.000003),target.source);
+   label(a,'feeding',target.live?'biting weakened prey':'feeding on carrion');
+  }
+ }else if(!s.hip&&(a.stride?.contacts||a.contacts)&&a.bedY>=ctx.seaLevel){
+  fed=meal(a,ctx,dt,.00000034*a.activity*appetite);
+ }
+ if(fed)a.energy=min(1,a.energy+fed*.094/(s.hip?.00016:.000003));
+}

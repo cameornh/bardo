@@ -31,7 +31,7 @@ export function travelMode(a){
 }
 
 export function travelSpeed(a,mode){
- return pace[idOf(a)]??Math.max(.015,Math.min(1.1,bodyLength(a)*(mode==='swim'?1.45:.9)));
+ return a.pace??pace[idOf(a)]??Math.max(.015,Math.min(1.1,bodyLength(a)*(mode==='swim'?1.45:.9)));
 }
 
 // Additional effectors with no joint rig. These describe motor patterns.
@@ -54,7 +54,7 @@ export function locomotion(a){
  const length=bodyLength(a)*(a.sizeScale??1),stride=Math.sqrt(9.81*length);
  const swim=!!(aquaticSpecies.has(id)||mode==='swim'||sketch?.swims||form.amphibious);
  const foot=!swim||!!(form.amphibious||crabForms[id]||sketch?.amphibious);
- const pace=sketch?.pace??profile(a)?.run;
+ const pace=sketch?.pace??a.pace??profile(a)?.run;
  // Dynamic similarity at a comparable stride, or the animal's measured
  // travelling gait when available. All velocities are metres per second.
  const run=foot?(bed?.speed?3.6*bed.speed:bird ? .85*stride :

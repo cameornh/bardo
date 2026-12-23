@@ -77,6 +77,7 @@ import {LibraryStore} from './storage.js';
 import {Baker} from './baker.js';
 import {StudioView,partMatrix} from './view.js';
 import * as THREE from 'three';
+import {nightById,darkness} from './night-life/residents.js';
 import './style.css';
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const poseInputs=()=>['position','rotation','scale'].map((key)=>`<label>${key==='rotation'?'Rotation (°)':key==='position'?'Position (m)':'Scale'}<span class="studio-vector">${['X','Y','Z'].map((axis,i)=>`<input aria-label="${key} ${axis}" data-pose="${key}" data-axis="${i}" type="number" step="${key==='rotation'?1:.05}" ${key==='scale'?'min=".01" max="100"':''}>`).join('')}</span></label>`).join('');
@@ -681,9 +682,11 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    $('transect').append(group);
    const imagined=document.createElement('optgroup');
    imagined.label='Imagined animals';
-   for(const s of imaginedById.values())imagined.append(new Option(s.name??s.commonName,s.id));
+   const night=document.createElement('optgroup');
+   night.label='Night decomposers';
+   for(const s of imaginedById.values())(nightById.has(s.id)?night:imagined).append(new Option(s.name??s.commonName,s.id));
    imagined.append(new Option('Salmon crown coral','crown-coral'),new Option('Coral lamp','coral-lamp'),new Option('Coral lamp on inlet bank','coral-lamp-bank'));
-   $('transect').append(imagined);
+   $('transect').append(imagined,night);
   }
   if($('find-fauna'))$('find-fauna').onclick=()=>{
    const select=$('transect');
@@ -716,6 +719,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
     lastTenant[kind]=vp.key;
    }
    const sketch=view.sketchWildlife&&imaginedById.has(key);
+   if(sketch&&nightById.has(key)&&!darkness(land.climate))return notice('Night decomposers are dormant. Try setting the solar hour to 22.');
    const micro=live&&microLife.find(s=>s.id===key);
    if(views&&liveBeach&&(key==='ivory-barnacle'||key==='snakes')){
     const {sim}=view.garden.fauna;

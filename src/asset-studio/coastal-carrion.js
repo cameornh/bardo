@@ -22,15 +22,16 @@ function demand(guild,available){
  return rates[guild]*2*stock/(.98+stock);
 }
 
+const microbialLoss=.004; // portions per active second
 function portions(car,eco){
  if(car.portions)return car.portions;
  const shares={};
- let total=.004; // microbial loss in portions per second
+ let total=microbialLoss*(car.litterActivity??1);
  for(const guild of scavengers){
   shares[guild]=demand(guild,eco.foodAt(guild,car.foodSector));
   total+=shares[guild];
  }
- const scale=Math.min(1,car.nutrition/total);
+ const scale=total>0?Math.min(1,car.nutrition/total):0;
  for(const guild of scavengers)shares[guild]*=scale;
  car.portions=shares;
  return shares;
@@ -89,11 +90,13 @@ export function addRemains(sim,car){
  prioritizeRemains(sim);
 }
 
-function advancePile(car,eco,dt,hours){
+function advancePile(car,eco,dt,hours,activity){
+ if(activity!=null)car.litterActivity=activity;
  // A batched ecology tick can include time already advanced by animation.
  const oldLead=car.clockLead??0;
  car.clockLead=oldLead+dt-hours/.08;
  const elapsed=Math.max(0,dt+Math.max(0,-car.clockLead)-Math.max(0,-oldLead));
+ if(activity===0&&car.film)car.film*=Math.exp(-elapsed*.27);
  car.ttl-=elapsed;
  car.pendingTime=(car.pendingTime??0)+elapsed+Math.min(0,car.ttl);
  while(car.pendingTime>=1-1e-9 && car.nutrition>0){
@@ -103,8 +106,14 @@ function advancePile(car,eco,dt,hours){
    for(const guild of scavengers)if(shares[guild]>0)eco.consumeRemains(car,shares[guild],guild);
    delete car.portions;
   }
-  if(eco?.consumeRemains)eco.consumeRemains(car,.004);
-  else car.nutrition=Math.max(0,car.nutrition-.004);
+  const decay=microbialLoss*(car.litterActivity??1);
+  const before=car.nutrition;
+  if(eco?.consumeRemains)eco.consumeRemains(car,decay);
+  else car.nutrition=Math.max(0,car.nutrition-decay);
+  // The microbial share already went through the mass ledger. Film
+  // coverage tracks that consumption, never a second withdrawal.
+  if(activity>0&&car.nutrition<before)
+   car.film=1-(1-(car.film??0))*Math.exp(-23*(before-car.nutrition));
  }
  if(car.ttl>1e-9 && car.nutrition>1e-12)return true;
  recycle(car,eco);
@@ -121,7 +130,7 @@ export function noteShoreLevel(eco,tide){
  else if(peaks.length<242)peaks.push({time,level});
 }
 
-export function advanceRemains(sim,dt,hours,level=sim.ecology?.tide?.effectiveDatumM){
+export function advanceRemains(sim,dt,hours,level=sim.ecology?.tide?.effectiveDatumM,activity){
  const visible=sim.carcasses, reserve=sim.hiddenRemains;
  const eco=sim.ecology,peaks=eco?.carrionBudget?.peaks;
  if(!visible.length && !reserve.length && !peaks?.length)return;
@@ -134,14 +143,14 @@ export function advanceRemains(sim,dt,hours,level=sim.ecology?.tide?.effectiveDa
     // A batched tide can rise and fall before the next visit. Settle
     // only meals preceding first contact, including any earlier expiry.
     const before=peak?Math.max(0,Math.min(hours,peak.time-(eco.ecoHours-hours))):hours;
-    if(before && !advancePile(car,eco,0,before))return false;
+    if(before && !advancePile(car,eco,0,before,activity))return false;
     eco.consumeRemains(car,car.nutrition,null,true);
     car.nutrition=0;
     delete car.portions;
     return false;
    }
   }
-  return advancePile(car,eco,dt,hours);
+  return advancePile(car,eco,dt,hours,activity);
  }
  for(const list of [visible,reserve]){
   for(let i=list.length-1;i>=0;i--)if(!survives(list[i]))list.splice(i,1);
@@ -243,7 +252,7 @@ const first=carrionBins.length,litter=fields.indexOf('detritusPool'),nutrients=f
 const costs={ghostCrabs:crabFeedingCost,beachHoppers:feedingCost,hermitCrabs:shoreCost,kelpFlies:flightCost,laughingGulls:0};
 
 const floodedFields=[...fields,'sedimentFood'];
-export function advanceCarrion(eco,h,roost,tide=eco.tide){
+export function advanceCarrion(eco,h,roost,tide=eco.tide,activity=1){
  const b=eco.carrionBudget;
  b.elapsed+=h;
  // Ecology substeps are at most a quarter hour.
@@ -268,7 +277,7 @@ export function advanceCarrion(eco,h,roost,tide=eco.tide){
  advanceHabitat(eco,wet?floodedFields:fields,(row,key,share)=>{
   // Competing hazards against a representative .6-portion carcass. All
   // mouths see the same initial stock and none can draw past exhaustion.
-  const microbial=.004;
+  const microbial=microbialLoss*activity;
   let rate=microbial;
   for(let i=0;i<scavengers.length;i++)rate+=(requests[i]=demand(scavengers[i],row[first+i]));
   const fraction=-Math.expm1(-h*rate/(.08*.6));
@@ -291,7 +300,7 @@ export function advanceCarrion(eco,h,roost,tide=eco.tide){
   }
   const expired=retiring<0?0:row[retiring];
   if(retiring>=0)row[retiring]=0;
-  const decay=loss*microbial/rate;
+  const decay=rate?loss*microbial/rate:0;
   b.expired+=share*expired;
   b.decayed+=share*decay;
   b.eaten+=share*(loss-decay);
@@ -304,7 +313,7 @@ export function advanceCarrion(eco,h,roost,tide=eco.tide){
   }
   recycle(expired+decay);
   for(let i=0;i<scavengers.length;i++){
-   const guild=scavengers[i],budget=budgets[guild],meal=loss*requests[i]/rate;
+   const guild=scavengers[i],budget=budgets[guild],meal=rate?loss*requests[i]/rate:0;
    if(!(meal>0))continue;
    const gain=Math.min(.32*meal,Math.max(0,5-row[first+i]));
    row[first+i]+=gain;

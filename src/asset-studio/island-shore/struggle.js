@@ -1,7 +1,7 @@
 import {bond,cementHolds} from '../ivory-barnacle.js';
 import {fixedReaction,finishReaction,releaseReaction} from './grip-reaction.js';
 import {stepArms} from '../brief-squid.js';
-import {carryStride,driveReptile} from '../ground-stride.js';
+import {carryStride,driveWalker} from '../ground-stride.js';
 import {suspendWalker} from '../benthic-walker.js';
 import {startEscape} from './release-response.js';
 import {locomotion} from '../wildlife-locomotion.js';
@@ -15,7 +15,7 @@ function poseHeld(actor){
  const {a,elapsed:t,dt,beat,burst,length}=actor;
  const speed=length*(1.7+3*burst);
  if(a.armPose)stepArms(a,dt,actor.flow);
- if(a.stride?.reptile&&actor.land)driveReptile(a,dt,{land:actor.land,flow:actor.flow,seaLevel:actor.surface,time:t});
+ if((a.stride?.reptile||a.stride?.night)&&actor.land)driveWalker(a,dt,{land:actor.land,flow:actor.flow,seaLevel:actor.surface,time:t});
  else if(a.stride?.feet)carryStride(a);
  else if(a.walk){
   suspendWalker(a,dt,actor.land,actor.surface,actor.flow,undefined,actor.item.turn);
@@ -71,13 +71,13 @@ function resist(actor,force,fx,fz,vertical,dt,share,shore,p=actor.a){
  const h=link.kind ? .25*length : (link.height??.25*length)*(link.sizeScale??1);
  const ground=shore?.pools?.ground?.(p.x,p.z)??-Infinity;
  const surface=shore?.sea?.height?.(p.x,p.z)??-Infinity;
- if(link.walk||link.armPose||link.stride?.reptile){
+ if(link.walk||link.armPose||link.stride?.reptile||link.stride?.night){
   actor.surface=surface;actor.land=shore?.sim?.land;
   actor.flow=shore?.sea?.flow?.(p.x,p.z);
  }
  const gait=support(m,p.y??0,ground,surface,Math.max(.001,h));
  const purchase=gait.speed/Math.max(.001,m.flight,m.run,m.water);
- const pulse=(.25+.75*(.5+.5*Math.sin(beat))**2)*
+ const pulse=(link.decomposer?link.activity:1)*(.25+.75*(.5+.5*Math.sin(beat))**2)*
   (actor.withdraw ? .045+.95*Math.exp(-5*actor.elapsed) : 1);
  if(speed>.2)actor.angle=Math.atan2(-fz,-fx);
  const angle=actor.angle+.38*Math.sin(beat*.54),x=Math.cos(angle),z=Math.sin(angle);
@@ -109,7 +109,7 @@ function resist(actor,force,fx,fz,vertical,dt,share,shore,p=actor.a){
  // Turn over a finite interval so small reversals of the hand spring
  // don't flip an entire animal through 180 degrees in one step.
  const turn=angle-(a.yaw||0);
- a.yaw=(a.yaw||0)+Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-18*dt));
+ a.yaw=(a.yaw||0)+Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-18*dt*(a.decomposer?a.activity:1)));
  if(a.bodyYaw!=null)a.bodyYaw=a.yaw;
  a.phase=(a.phase||0)+dt*(6+13*burst);a.fear=1;
  a.escapeX=x;a.escapeZ=z;

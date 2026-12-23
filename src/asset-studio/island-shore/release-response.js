@@ -1,5 +1,5 @@
 import {feetExposed,stanceGrip,stepCrabIK,stepBipedIK,stepRayUndulation,stepScallopValves,solveFishSpine,solveLizardSpine} from '../coastal-kinematics.js';
-import {driveReptile} from '../ground-stride.js';
+import {driveWalker} from '../ground-stride.js';
 import {flightless} from '../wildlife-locomotion.js';
 import {power,advanceAlarm,prepareResponse,support,response} from '../wildlife-defence.js';
 import {barriers,blocked} from '../wildlife-barriers.js';
@@ -110,13 +110,13 @@ export function stepEscape(a,dt,ctx){
  const field=barriers(land),radius=bodyClearance(a);
  const ox=a.x,oz=a.z;
  const contact=m.water&&wet?surfaceHere:ground+clearance;
- if(a.stride?.reptile){
+ if(a.stride?.reptile||a.stride?.night||a.axial){
   const burst=Math.min(1,Math.sqrt(3*r.risk));
   const speed=steer(a,r,land,surfaceHere,gait,gait.speed*effort*burst,dt,ground,height,field,radius);
-  driveReptile(a,dt,ctx,{speed,heading:Math.atan2(r.z,r.x),escaping:true,depthGoal:surfaceHere-m.length});
-  const falling=!a.stride.paddling&&a.y>ground+height;
-  a.state=falling?'falling':a.stride.paddling?'evading':'fleeing';
-  a.stateLabel=falling?'falling':a.stride.paddling?'diving away':'scrambling away';
+  driveWalker(a,dt,ctx,{speed,heading:Math.atan2(r.z,r.x),escaping:true,depthGoal:surfaceHere-m.length});
+  const falling=!a.stride?.paddling&&a.y>ground+(a.stride?.night?clearance:height);
+  a.state=falling?'falling':a.stride?.paddling?'evading':'fleeing';
+  a.stateLabel=falling?'falling':a.stride?.paddling?'diving away':'scrambling away';
   if(!falling)advanceAlarm(a,dt,burst);
   return;
  }

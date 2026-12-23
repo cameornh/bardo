@@ -7,6 +7,7 @@ import {profile} from '../../src/asset-studio/shelter-traits.js';
 import {readFileSync} from 'node:fs';
 import {locomotion} from '../../src/asset-studio/wildlife-locomotion.js';
 import {smallBed,bedById,crownCoral} from '../../src/asset-studio/coastal-bed-stocks.js';
+import {decomposers} from '../../src/asset-studio/night-life/residents.js';
 import {sketches} from '../../src/asset-studio/sketch-fauna/residents.js';
 import {fishProfiles} from '../../src/asset-studio/fish-form.js';
 // The two main rosters come from production. The additional lists cover
@@ -64,6 +65,12 @@ add('Beach','Animals','Shallows',beadHermit.id,beadHermit.commonName,beadHermit.
  'The young show just a sliver of orange and tapered green legs under a round shell with a pale tip. After two molts, look for a speckled shell and jointed moss-green legs. Even adults are only 9–12 mm long without the shell. They graze at the wet margin and leave a tiny empty whorl behind when they move into a larger one.');
 add('Beach','Animals',crownCoral.zone,crownCoral.id,crownCoral.name,'Imagined species',crownCoral.note+' A cut can divide a branch between forks. The tip carries its polyps with it. The cord on a stranded bundle can separate between twists.');
 for(const s of sketches)add('Beach','Animals',s.zone,s.id,s.name,'Imagined species',s.note);
+for(const s of decomposers){
+ const role=s.hip?'Lumbers after dark and pursues failing prey. Its eyes reflect light back toward the source.':
+  s.pace?'Crawls over litter at night and retreats after a grab.':'Grows and feeds only at night.';
+ add(s.aggregate?'Aggregate':'Beach','Decomposers','Island litter',s.id,s.name,'Imagined species',s.note+' '+role);
+ Object.assign(records.at(-1),{group:'Night decomposers',animal:!!s.pace});
+}
 function group(status,kind,place,rows){
  for(const row of rows)add(status,kind,place,...row);
 }

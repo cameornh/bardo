@@ -67,6 +67,23 @@ export function advanceChain(chain,space,root,dir,h,body,limits,medium){
   }
   q.y=max(q.y,q.ground+q.r);
  }
+ // An active chain can recruit muscles to aim successive segments.
+ // A damped spring pulls each mass toward the integrated rest curve.
+ // Return its impulse and yaw moment to the mounting body. Contacts
+ // and joint limits are solved afterwards and can defeat the motion.
+ let moment=0;
+ if(dir.muscle){
+  let x=root.x,y=root.y,z=root.z;
+  const k=(h*dir.muscle/(1+h*dir.muscle))**2;
+  for(let i=0;i<n;i++){
+   const q=nodes[i],axis=dir.tangent((i+.5)/n);
+   x+=axis.x*length;y+=axis.y*length;z+=axis.z*length;
+   const dx=k*(x-q.x),dy=k*(y-q.y),dz=k*(z-q.z),r=q.m/body.mass;
+   moment+=q.m*((q.z-root.z)*dx-(q.x-root.x)*dz)/h;
+   q.x+=dx;q.y+=dy;q.z+=dz;
+   base.x-=dx*r;base.y-=dy*r;base.z-=dz*r;
+  }
+ }
  const smooth=1-exp(-h*limits.stiffness);
  // Straightening a bend transfers equal and opposite impulses to its
  // neighbours. This leaves straight translation unchanged.
@@ -139,5 +156,5 @@ export function advanceChain(chain,space,root,dir,h,body,limits,medium){
  const y=body.mass/h*(base.y-root.y+guide.y-root.y+dir.y*length-by);
  const z=body.mass/h*(base.z-root.z+guide.z-root.z+dir.z*length-bz);
  chain.load=hypot(x+ix,y+iy,z+iz)/h;
- return {x:x+ix,y:y+iy,z:z+iz,bx,by,bz};
+ return {x:x+ix,y:y+iy,z:z+iz,bx,by,bz,moment};
 }

@@ -47,7 +47,7 @@ import {
  climateHydrology,
  gulfTideState,stationPressure,
  seasonalRegime,waterActivity,
- solarGeometry
+ nightLight,solarGeometry
 } from './coastal-climate.js';
 
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
@@ -366,6 +366,7 @@ export class CoastalEcologySim {
    waterTempFactor,
    doSaturation,
    daylight,
+   litterActivity:this.sketchWildlife?nightLight(c,weather,sol.elevationDeg):1,
    humidity: c.relativeHumidity,
    moistureIndex: hyd.moistureIndex,
    saltScale: hyd.saltScale,
@@ -469,7 +470,7 @@ export class CoastalEcologySim {
    0.35, 2.3
   );
   const microbeRate = 0.34 * tf * clamp(0.45 + 0.65 * f.humidity, 0.35, 1.15) * bioturb;
-  const wrackMineralization = microbeRate * Math.max(0,C.detritusPool-.05);
+  const wrackMineralization = microbeRate * f.litterActivity * Math.max(0,C.detritusPool-.05);
   const lupineFixation = 0.08 * (0.65 + 0.70 * f.season.springFlush) * clamp(C.duneFloraVigor, 0.3, 1.5);
   const nutrientLeaching = 0.15 * f.rainRecharge * C.duneNutrients;
   const duneUptake = 0.36 * C.duneFloraVigor * h2(C.duneNutrients, 0.75);
@@ -737,7 +738,7 @@ export class CoastalEcologySim {
    if(this.gelStock)advanceDeposits(this.gelStock,h,f2,q.filtered,midR.benthicAlgae);
    mixFood(this,h,k2.fluxes);
    noteShoreLevel(this,f2.tide);
-   advanceCarrion(this,h,f2.avianRoostBoost,f2.tide);
+   advanceCarrion(this,h,f2.avianRoostBoost,f2.tide,f2.litterActivity);
    advanceInsects(this,h,f2.season.day,f2);
    // Live cycles supply the end of the elapsed interval. Manual playback
    // holds the chosen hour. Legacy callers supply midpoint weather.
@@ -1352,16 +1353,44 @@ export class CoastalEcologySim {
   return share*fraction;
  }
 
+ // A carcass has already been debited from its source population. Every
+ // eater, including decomposers, draws on this same finite reserve.
+ withdrawRemains(car,request){
+  const unit=car.unitMass??.008;
+  const bite=Math.min(car.nutrition,request,this.energyFlow.carrion/unit);
+  if(!(unit>0&&bite>0))return 0;
+  car.nutrition-=bite;
+  const amount=bite*unit;
+  this.energyFlow.carrion=Math.max(0,this.energyFlow.carrion-amount);
+  return amount;
+ }
+
+ decompose(sector,request,car){
+  if(!(request>0&&sector))return 0;
+  const amount=car?this.withdrawRemains(car,request/(car.unitMass??.008)):
+   -changeFood(this,'detritusPool',sector,-request);
+  if(!(amount>0))return 0;
+  const f=this.energyFlow;
+  if(!car){
+   this.shoreBudget.litterMeals+=amount;
+   f.withdrawn+=amount;
+  }
+  // Use the same dune/swale partition as the regional litter pathway.
+  // The remainder covers respiration and any nutrient overflow.
+  const nutrients=this._credit(this.cycles,'duneNutrients',.52*amount,sector)+
+   this._credit(this.cycles,'swaleNutrients',.22*amount,sector);
+  f.recycled+=nutrients;f.exported+=amount-nutrients;
+  f.nightMeals=(f.nightMeals??0)+amount;
+  return amount;
+ }
+
  consumeRemains(car,request,guild,washed=false){
   if(isFlier(guild) && (guild!=='kelpFlies'||this.foodAt(guild,car.foodSector)<=.02))return 0;
   if(isShoreCrab(guild) && (guild!=='hermitCrabs'||this.foodAt(guild,car.foodSector)<=.02))return 0;
   if(finiteColony(guild) && this.foodAt(guild,car.foodSector)<=.02)return 0;
-  const unit=car.unitMass??.008;
-  const bite=Math.min(car.nutrition,request,this.energyFlow.carrion/unit);
-  if(!(bite>0))return 0;
-  car.nutrition-=bite;
-  const amount=bite*unit;
-  this.energyFlow.carrion=Math.max(0,this.energyFlow.carrion-amount);
+  const amount=this.withdrawRemains(car,request);
+  if(!amount)return 0;
+  const bite=amount/(car.unitMass??.008);
   this._distribute(amount,guild,guild ? .32 : 0,car.foodSector,0,washed);
   if(washed)this.energyFlow.washedCarrion+=amount;
   return bite;

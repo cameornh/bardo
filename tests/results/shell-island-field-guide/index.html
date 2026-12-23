@@ -71,9 +71,9 @@ header p{font-size:14px}dl{gap:20px;flex-shrink:0}dd{font-size:32px}.controls{ga
 </head>
 <body><main>
 <header>
-<div><div class="kicker">Ecology field guide · 18 December 2026</div>
+<div><div class="kicker">Ecology field guide · 23 December 2026</div>
 <h1>Shell Island Beach</h1>
-<p>Browse coastal life and the traces it leaves. Compare <a href="#fish" id="fish">bony fish</a> or <a href="#families">four nesting pairs</a>. See which animals take part in <a href="#nests">nest raids</a> or explore the eight <a href="#imagined" id="imagined">imagined animals</a> from a sketch. Explore <a href="#marsh">salt marsh plants</a> and <a href="#microhabitats">seabed close-ups</a> or see <a href="#planned">planned additions</a>. Select a screenshot for the full frame. Shore finds trace back to the organisms that produced them.</p></div>
+<p>Browse coastal life and the traces it leaves. Compare <a href="#fish" id="fish">bony fish</a> or <a href="#families">four nesting pairs</a>. See which animals take part in <a href="#nests">nest raids</a> or explore the <a href="#imagined" id="imagined">imagined animals</a> and <a href="#night">night decomposers</a>. Explore <a href="#marsh">salt marsh plants</a> and <a href="#microhabitats">seabed close-ups</a> or see <a href="#planned">planned additions</a>. Select a screenshot for the full frame. Shore finds trace back to the organisms that produced them.</p></div>
 <dl id="totals"></dl>
 </header>
 <div class="controls">
@@ -104,15 +104,17 @@ const node=(parent,type,value,cls)=>{
  if(value)child.textContent=value;
  parent.append(child);return child;
 };
-const tabs=['All','Plants & algae','Animals','Aggregate','Planned','Shore finds'];
+const tabs=['All','Plants & algae','Animals','Decomposers','Aggregate','Planned','Shore finds'];
 const intros=[
  'Flowering plants, grasses, shrubs, trees and visible algal growth.',
  'Residents, seasonal visitors and bottom-dwelling colonies.',
+ 'After sunset, look for stained litter and curved black horns in sheltered hollows from the strand to the bay. Darker ground draws more scavengers. Try the camera light to catch their eyeshine.',
  'The water, organic debris and sediment show the combined effects of tiny organisms. The two marine snow views compare different grazing levels at the same site.',
  'Candidate groups by habitat and backlog item. Search for a name or filter by habitat to narrow the list.',
  'Shells, dried animals and wrack left by waves on the beach or seabed.'
 ];
-const group=r=>r.status==='Beach'?r.kind:r.status;
+const group=r=>active==='Decomposers'&&r.kind==='Decomposers'?'Decomposers':
+ active==='Animals'&&r.animal?'Animals':r.status==='Beach'?r.kind:r.status;
 const label=r=>(r.status==='Aggregate'?'Aggregate · ':'')+r.habitat+(r.item?' · Item '+r.item:'');
 const photo=r=>r.image||'./'+r.id+'.webp';
 const viewer=el('viewer'),place=el('place'),search=el('search');
@@ -205,6 +207,7 @@ const presets=new Map([
  ['#nests',['Animals','','nest raids']],
  ['#families',['Animals','','Shared care']],
  ['#mouse',['Animals','','Choctawhatchee beach mouse']],
+ ['#night',['Decomposers','','']],
  ['#imagined',['Animals','','Imagined species']],
  ['#fish',['Animals','','Bony fish']],
  ['#microhabitats',['All','Seagrass & seabed','Microhabitats']],
