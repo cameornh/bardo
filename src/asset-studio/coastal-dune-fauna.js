@@ -1,3 +1,4 @@
+import {axialBody,stepAxial} from './axial-motion.js';
 import {crawl,fitSpine,links,rememberSpine,sampleSpine,spineLength,spinePose} from './serpentine.js';
 import {spinePoint} from './wildlife-anatomy.js';
 import {withinStrike} from './shelter-traits.js';
@@ -129,6 +130,12 @@ function restStride(a,dt,ctx){
  stepStride(a,dt,ctx,{heading:a.yaw,speed:0,reach});
 }
 
+function snout(a){
+ const k=spineLength(a)/1.1,c=Math.cos(a.yaw)*k,s=Math.sin(a.yaw)*k;
+ return {eye:{x:a.x+.026*c,y:a.y+.026*k,z:a.z+.026*s},
+  nose:{x:a.x+.048*c,y:a.y+.019*k,z:a.z+.048*s}};
+}
+
 export function stepDuneSites(sites,dt,ctx,crickets=[]){
  const {land,ecology:eco,seaLevel,foodSector:key,stimuli,bioHours}=ctx;
  if(!eco?.dunes)return;
@@ -138,7 +145,10 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   localStock(eco,'duneFloraVigor',key)):1;
  for(const a of sites){
   const bee=a.kind==='bees',mouse=a.kind==='mice',snake=a.kind==='snakes';
-  if(snake&&ctx.habitatTravel&&a.carried)fitSpine(a);
+  if(snake&&ctx.drivenSpines&&a.carried){
+   const speed=.5*(a.spine?.body?.pin?.drive??1);
+   stepAxial(a,dt,ctx,{heading:Math.atan2(a.escapeZ??0,a.escapeX??1),speed});
+  }else if(snake&&ctx.habitatTravel&&a.carried)fitSpine(a);
   if(mouse&&ctx.habitatTravel&&a.carried)stepStride(a,dt,ctx,{heading:a.yaw,speed:0});
   if(a.carried)continue;
   if(a.handMemory&&dt>0)watchHandler(a,stimuli,seaLevel);
@@ -171,8 +181,10 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   const player=stimuli?.player;
   let threat=player&&Math.hypot(player.x-a.x,player.y-a.y,player.z-a.z)<(mouse||snake?3:.55)?player:null;
   const walking=mouse&&ctx.habitatTravel;
-  const eyes=walking?mouseLandmarks(a):null;
-  if(walking&&threat&&!canSee(land,eyes.eye,threat))threat=null;
+  const axial=snake&&ctx.drivenSpines;
+  if(axial)axialBody(a,land);
+  const eyes=walking?mouseLandmarks(a):axial?snout(a):null;
+  if(eyes&&threat&&!canSee(land,eyes.eye,threat))threat=null;
   if(mouse&&!threat&&activity.overlap)for(const b of sites){
    if(!b.present||b.kind!=='snakes')continue;
    const d=Math.hypot(a.x-b.x,a.z-b.z);
@@ -207,18 +219,20 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   }
   const flee=!!threat||returning;
   const reach=bee?.38:mouse?1.9:snake?4:.32;
-  if(snake&&ctx.habitatTravel){
+  if(snake&&ctx.habitatTravel&&!axial){
    fitSpine(a);
    if(dt>0)rememberSpine(a);
   }
-  const drive=walking&&ctx.shelters?{heading:a.yaw,speed:0,tolerance:mouseFrame.stride*.5}:null;
+  const drive=eyes&&ctx.shelters?{heading:a.yaw,speed:0,tolerance:axial?.05*spineLength(a):mouseFrame.stride*.5}:null;
   if(!returning&&ctx.shelters?.step(a,dt,ctx.time,flee,false,drive)){
-   if(drive)stepStride(a,dt,ctx,drive);
-   if(snake&&ctx.habitatTravel)fitSpine(a);
+   if(axial)stepAxial(a,dt,ctx,drive);
+   else if(drive)stepStride(a,dt,ctx,drive);
+   else if(snake&&ctx.habitatTravel)fitSpine(a);
    continue;
   }
   if(a.rest>0&&!flee){
    a.rest-=dt;
+   if(axial)stepAxial(a,dt,ctx);
    if(walking)restStride(a,dt,ctx);
    continue;
   }
@@ -243,7 +257,7 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
   if(prey)for(const b of sites){
    if(!b.present||b.carried||b.kind!==prey||b.y-b.bed>huntingHeight)continue;
    const d=Math.hypot(a.x-b.x,a.z-b.z);
-   if(d>=best||snake&&(d>=reach*(b.cover?.length?1:exposure)||!canSpot(b,a,d,land,seaLevel,exposure)))continue;
+   if(d>=best||snake&&(d>=reach*(b.cover?.length?1:exposure)||!canSpot(b,a,d,land,seaLevel,exposure)||axial&&!canSee(land,eyes.eye,b)))continue;
    if(b.refuge?.gap!=null&&!ctx.shelters?.canReach(a,b))continue;
    best=d;target=b;
   }
@@ -258,15 +272,15 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
    best=d;target=b;
   }
   const theta=a.rank*19+2.4*a.visits;
-  if(walking&&target&&!flee)notice(a,target.id??'cricket','prey',target.x,target.y,target.z,.81,ctx.time,.85);
-  const memory=walking&&!target&&a.attention?.kind==='prey'&&a.attention.until>ctx.time?a.attention:null;
+  if(eyes&&target&&!flee)notice(a,target.id??target.kind,'prey',target.x,target.y,target.z,.81,ctx.time,.85);
+  const memory=eyes&&!target&&a.attention?.kind==='prey'&&a.attention.until>ctx.time?a.attention:null;
   const aim=target??memory;
   const dx=returning?a.burrow.x-a.x:flee?a.x-threat.x:aim?aim.x-a.x:a.homeX-a.x+(bee?0:Math.cos(theta)*reach);
   const dz=returning?a.burrow.z-a.z:flee?a.z-threat.z:aim?aim.z-a.z:a.homeZ-a.z+(bee?0:Math.sin(theta)*reach);
   const dist=Math.hypot(dx,dz),speed=profiles[a.kind][3]*(flee?3*power(a):target?3:1);
-  const contact=walking&&target?Math.hypot(eyes.nose.x-target.x,eyes.nose.y-target.y,eyes.nose.z-target.z)<.014&&
+  const contact=eyes&&target?Math.hypot(eyes.nose.x-target.x,eyes.nose.y-target.y,eyes.nose.z-target.z)<(axial?.044:.014)&&
    !obscured(land,eyes.nose,target.x,target.y,target.z):dist<(snake?.12:.022);
-  if(dt>0&&!flee&&!memory&&(!walking||contact)&&withinStrike(a,target,ctx,contact)){
+  if(dt>0&&!flee&&!memory&&(!eyes||contact)&&withinStrike(a,target,ctx,contact)){
    a.state='resting';
    if(target||bee||mouse){
     const eaten=duneMeal(eco,key,target?.kind==='sand-field-cricket'?(mouse?'mouseCricket':'cricket'):a.kind,day,temp);
@@ -276,12 +290,20 @@ export function stepDuneSites(sites,dt,ctx,crickets=[]){
     }
    }
    if(walking)restStride(a,dt,ctx);
+   if(axial)stepAxial(a,dt,ctx);
    a.visits++;a.rest=1.6+3*a.rank;
    if(bee)a.index=(a.index+1)%a.flowers.length;
    continue;
   }
   a.state=flee?'escaping':target?'stalking':bee?'visiting flowers':'searching';
   const step=Math.min(dt*speed,dist),angle=Math.atan2(dz,dx);
+  if(axial){
+   // A wet run changes the next search bearing, never the solved pose.
+   const shore=land.height(a.x+.19*Math.cos(angle),a.z+.19*Math.sin(angle))<=seaLevel+.08;
+   if(shore&&!flee)a.visits++;
+   stepAxial(a,dt,ctx,{speed:Math.min(speed,dist*10),heading:shore?angle+Math.PI:angle});
+   continue;
+  }
   if(snake&&ctx.habitatTravel){crawl(a,step,angle,land,seaLevel+.08);continue;}
   if(walking){
    const remaining=dist-(aim&&!flee?.041:0);
@@ -305,7 +327,13 @@ export function drawDunes(sites,camera,limit,out,land,oval,span,record,mouseTime
   const range=Math.min(limit,Math.max(3,Math.min(32,a.size*170)));
   if(d>=range)continue;
   const first=out.length,c=Math.cos(a.yaw),s=Math.sin(a.yaw),alpha=Math.min(1,5*(1-d/range));
-  const base=a.carried||a.refuge?.gap!=null||a.coverGoal?a.y:(land?.height(a.x,a.z)??a.bed)+(a.y-a.bed);
+  // Apply the display mesh's interpolation residual only at grounded
+  // points. A suspended loop keeps its actual solved elevation.
+  const offset=a.spine?.elevations&&bed&&land!==bed?(x,y,z)=>{
+   const floor=bed.height(x,z);
+   return Math.abs(y-floor)<.012?land.height(x,z)-floor:0;
+  }:null;
+  const base=offset?a.y+offset(a.x,a.y,a.z):a.spine?.elevations||a.carried||a.refuge?.gap!=null||a.coverGoal?a.y:(land?.height(a.x,a.z)??a.bed)+(a.y-a.bed);
   const point=(x,y,z)=>[a.x+c*x-s*z,base+y,a.z+s*x+c*z];
   const body=(x,y,z,l,h,w,col,opacity=1)=>oval(out,...point(x,y,z),l*c,0,l*s,-s*w,0,c*w,h/w,...col,alpha*opacity,0,0);
   const line=(p,q,r,col)=>span(out,...point(...p),...point(...q),r,...col,alpha,0,0);
@@ -316,6 +344,7 @@ export function drawDunes(sites,camera,limit,out,land,oval,span,record,mouseTime
    for(let i=0;i<=links;i++){
     const t=i/links,p=a.spine?spinePose(a,i,land):point(...spinePoint(a,t,a.size));
     const r=a.spine?p.pop():.018*(1-.91*t*t);
+    if(offset)p[1]+=offset(p[0],p[1]-r,p[2]);
     if(!a.spine){
      const ground=land?.height(p[0],p[2])??a.bed;
      p[1]=r+(a.carried?Math.max(ground,a.y-.32*t*t):ground);

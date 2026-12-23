@@ -5,10 +5,10 @@ import {displayBedOffset} from './fauna-contact.js';
 function resident(sim,a){
  const visit=a.visit;
  return ()=>{
-  if(a.alive===false||a.visit!==visit||visit!=null&&(a.consumedVisit===visit||a.presence<=0))return;
+  if(a.alive===false||a.kind&&a.present===false||a.visit!==visit||visit!=null&&(a.consumedVisit===visit||a.presence<=0))return;
   if(sim.agents.includes(a))return a;
   for(const r of sim.sectorRecords?.values()??[])
-   if(r.visitors?.includes(a)||r.squid?.includes(a))return a;
+   if(r.encrusters?.includes(a)||r.duneSites?.includes(a)||r.visitors?.includes(a)||r.squid?.includes(a))return a;
  };
 }
 

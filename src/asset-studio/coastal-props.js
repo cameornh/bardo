@@ -2704,6 +2704,9 @@ export class CoastalPropsView {
  _applyGroupTransform(st) {
   if(st.g.cord)return drawCord(st);
   const {g, dx, dy, dz, pitch, roll} = st;
+  // The wash quaternion can stay constant while a hand rotates the
+  // source axes underneath it. Invalidate their cached contact pose.
+  if(g.load?.projection&&this.view?.islandShore)g.load.projection=null;
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   const cr = Math.cos(roll), sr = Math.sin(roll);
   const cy=Math.cos(st.yaw??0),sy=Math.sin(st.yaw??0);

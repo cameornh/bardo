@@ -48,6 +48,7 @@ function scoops(sim,g){
 }
 
 function animalLoad(item){
+ if(item.animal.spine?.body?.pin||item.animal.cement)return null;
  const a=item.animal,{l,w,h}=item.size??dimensions(a);
  const arm=item.offset.clone().clampLength(0,.5*Math.max(l,w,h));
  const s=gripSwing(arm,()=>arm.lengthSq()+(l*l+h*h)/20);

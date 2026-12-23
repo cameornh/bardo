@@ -692,7 +692,7 @@ const inventory=[
   "id": "snakes",
   "name": "Eastern coachwhip",
   "latin": "Masticophis flagellum",
-  "note": "Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches. A mouse can escape a strike by retreating beyond the reach of the snake’s head. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. Look for bends travelling from head to tail. Each section of the body follows the track of the head, even through a turn. Can take cover beneath a low overhang on exposed ground."
+  "note": "Hunts independent mice along the dune edge at dawn and dusk. Summer meals help fund clutches. A mouse can escape a strike by retreating beyond the reach of the snake’s head. Flees or seeks cover. After a close call it responds to a hand from farther away. It can push harder with a foothold. Struggling tires it and slows its retreat. Watch the head turn toward prey while bends travel down the body. The belly pushes sideways against the ground. Loose footing or a branch across a bend changes how far each wave carries it. Can take cover beneath a low overhang on exposed ground."
  },
  {
   "status": "Beach",
@@ -955,6 +955,15 @@ const inventory=[
   "name": "Floating Sargassum",
   "latin": "Sargassum spp.",
   "note": "Gold floats buoy the branches. Sunlit offshore growth supplies drifting mats that can wash onto the beach."
+ },
+ {
+  "status": "Beach",
+  "kind": "Animals",
+  "habitat": "Seagrass & seabed",
+  "id": "ivory-barnacle",
+  "name": "Ivory barnacle",
+  "latin": "Amphibalanus eburneus",
+  "note": "On intertidal coquina, six ivory plates surround a pair of folding doors. Feathery legs sweep up plankton when covered by water. A strong pull can break the cement at the base. A dislodged adult cannot cement itself again."
  },
  {
   "status": "Beach",
@@ -1627,17 +1636,6 @@ const inventory=[
   "habitat": "Shallows",
   "id": null,
   "name": "Crested oyster",
-  "latin": "",
-  "note": "Build reefs from recruited shellfish and test shelter, filtration and predation.",
-  "item": 16,
-  "category": "Invertebrates"
- },
- {
-  "status": "Planned",
-  "kind": "Animals",
-  "habitat": "Shallows",
-  "id": null,
-  "name": "Ivory barnacle",
   "latin": "",
   "note": "Build reefs from recruited shellfish and test shelter, filtration and predation.",
   "item": 16,

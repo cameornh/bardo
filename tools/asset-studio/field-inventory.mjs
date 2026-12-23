@@ -122,6 +122,7 @@ group('Beach','Plants & algae','Gulf surface',[
  ['floating-sargassum','Floating Sargassum','Sargassum spp.','Gold floats buoy the branches. Sunlit offshore growth supplies drifting mats that can wash onto the beach.']
 ]);
 group('Beach','Animals','Seagrass & seabed',[
+ ['ivory-barnacle','Ivory barnacle','Amphibalanus eburneus','On intertidal coquina, six ivory plates surround a pair of folding doors. Feathery legs sweep up plankton when covered by water. A strong pull can break the cement at the base. A dislodged adult cannot cement itself again.'],
  ['live-sea-star','Gray sea star','Luidia clathrata','A five-armed predator of small clams on sandy bottoms. Strong surf can carry its remains ashore.']
 ]);
 group('Shore finds','Remains','Open beach',[
@@ -205,7 +206,7 @@ for(const r of records){
   if(response)r.note=(r.note?r.note.replace(/\.?$/,'. '):'')+response;
   const reach=shorebirdForms[r.id]?'A spread wing is within reach well beyond the body. It folds against the bird on landing.':
    crabForms[r.id]?'An extended claw can be reached past the edge of a rock.':
-   r.id==='snakes'?'Look for bends travelling from head to tail. Each section of the body follows the track of the head, even through a turn.':
+   r.id==='snakes'?'Watch the head turn toward prey while bends travel down the body. The belly pushes sideways against the ground. Loose footing or a branch across a bend changes how far each wave carries it.':
    r.id==='bees'?'Look for the small body just above the flower head.':
    r.id==='mice'?'A mouse inside its burrow is out of reach.':
    r.id==='sand-field-cricket'||r.id==='marsh-conehead'?'A nymph is smaller and much lighter than an adult.':

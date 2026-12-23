@@ -167,7 +167,7 @@ export function chipShelf(shore,shelf,lobe,energy,normal,local,book){
    ...dims,stone:'coquina-rock',generation:1};
   const flake={x:c.x,z:c.z,baseH:c.y-grain.thickness/2,seat:0,shift:0,grain,mass,r:row.boundR,
    stoneId:key+':flake:'+i+':'+tile.groups.length};
-  cut={rock:true,flake,index:i,id,row,remainder:a.planes};
+  cut={rock:true,flake,index:i,id,joint:e.joint,row,remainder:a.planes};
   shelf.volume-=volume;
  }else{
   // A separate inclusion in a legacy tile already has its own envelope.

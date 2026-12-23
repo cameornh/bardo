@@ -48,8 +48,12 @@ export const available=(a,eco)=>!a.carried&&!a.sessile&&occupied(a,eco);
 
 export function forEachAnimal(sim,visit){
  for(const a of sim.agents)visit(a,a.sectorKey);
- for(const [key,rec] of sim.sectorRecords)for(const group of groups){
-  const list=rec[group];
-  if(list)for(const a of list)visit(a,key);
+ for(const [key,rec] of sim.sectorRecords){
+  // A cemented base is an exact site even in an archived census.
+  if(rec.encrusters)for(const a of rec.encrusters)visit(a,key);
+  for(const group of groups){
+   const list=rec[group];
+   if(list)for(const a of list)visit(a,key);
+  }
  }
 }

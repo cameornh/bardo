@@ -79,6 +79,24 @@ export const imaginedById=new Map([...sketchById,[beadHermit.id,beadHermit]]);
 
 // Only frame residents that are currently out. Selecting a view never spawns wildlife.
 export function smallWildlifeView(sim,land,key,origin,displayBed,preferredForm){
+ if(key==='ivory-barnacle'||key==='snakes'){
+  const fixed=key==='ivory-barnacle';
+  let subject,score=Infinity;
+  for(const rec of sim.sectorRecords.values())for(const a of (fixed?rec.encrusters:rec.duneSites)??[]){
+   if(fixed?(!a.alive||!a.cement||a.y<land.height(a.x,a.z)):(a.kind!==key||!a.present))continue;
+   const cost=Math.hypot(a.x-origin.x,a.z-origin.z)+(fixed?40*(1-a.ny)+12*(1-a.len/.024):0);
+   if(cost<score){subject=a;score=cost;}
+  }
+  if(!subject)return null;
+  const {x,y,z,yaw,size,len}=subject;
+  if(fixed){
+   const d=Math.max(.077,len*5.4);
+   return {sample:true,subject,target:[x,y+.12*len,z],
+    position:[x+d*(subject.nx+.37),y+d*.96,z+d*(subject.nz+.53)]};
+  }
+  const u=Math.cos(yaw)*size,v=Math.sin(yaw)*size;
+  return {subject,target:[x-.27*u,y,z-.27*v],position:[x-.27*u-.8*v,y+1.12*size,z-.27*v+.8*u]};
+ }
  const drifter=key==='drifters', gnat=key==='gnats';
  const squid=key==='squid',beetle=key==='beetle';
  const cohort=squid?sim.ecology?.migration?.['brief-squid']:null;

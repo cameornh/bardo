@@ -85,6 +85,7 @@ export function spinePose(a,i,land){
  const s=a.spine,t=i/links;
  const x=a.x+(s.joints[i*2]-s.x),z=a.z+(s.joints[i*2+1]-s.z);
  const radius=.018*spineLength(a)/1.1*(1-.91*t*t);
+ if(s.elevations)return [x,s.elevations[i],z,radius];
  const ground=land?.height(x,z)??a.bed??a.y;
  const y=a.carried?Math.max(ground,a.y-.32*t*t):ground+(a.y-(a.bed??a.y));
  return [x,y+radius,z,radius];
@@ -96,6 +97,7 @@ export function rememberSpine(a){
  const s=a.spine;
  const p=s.previous??={joints:[]};
  for(let i=0;i<s.joints.length;i++)p.joints[i]=s.joints[i];
+ if(s.elevations)p.elevations=s.elevations.slice();
  p.yaw=a.yaw;p.y=a.y;p.bed=a.bed;
 }
 
@@ -105,6 +107,7 @@ export function sampleSpine(a,lag){
  lag=Math.min(1,lag);
  const joints=s.joints.map((v,i)=>v+lag*(p.joints[i]-v));
  const x=joints[0],z=joints[1];
+ const elevations=s.elevations?.map((v,i)=>v+lag*((p.elevations?.[i]??v)-v));
  return {...a,x,z,y:a.y+(p.y-a.y)*lag,bed:a.bed+(p.bed-a.bed)*lag,
-  yaw:a.yaw+wrap(p.yaw-a.yaw)*lag,spine:{x,z,joints}};
+  yaw:a.yaw+wrap(p.yaw-a.yaw)*lag,spine:{x,z,joints,elevations}};
 }

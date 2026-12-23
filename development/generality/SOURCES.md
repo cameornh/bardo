@@ -2,6 +2,10 @@
 
 [Backlog](BACKLOG.md) · [All sources](../SOURCES.md)
 
+## 2026-12-23
+
+- [Hu, Nirody, Scott and Shelley, The mechanics of slithering locomotion](https://pubmed.ncbi.nlm.nih.gov/19506255/) · Chat · Item 16. The friction measurements motivate separate longitudinal and transverse slip limits and a frictionless control. Coefficients in the [axial solver](../../src/asset-studio/axial-motion.js) are tunable approximations for the beach.
+
 ## 2026-12-21
 
 ### Animal movement and attention

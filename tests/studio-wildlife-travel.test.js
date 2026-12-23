@@ -12,7 +12,7 @@ import {inventory} from '../tools/asset-studio/field-inventory.mjs';
 
 const id=a=>a.kind??a.speciesId;
 const waterSamples=['zooplankton','swale-larvae'];
-const fixed=['sea-sponge','pore-sponge','sea-whip','crown-coral','pen-shell','spionid'];
+const fixed=['ivory-barnacle','sea-sponge','pore-sponge','sea-whip','crown-coral','pen-shell','spionid'];
 const crawlers=['live-sand-dollar','live-sea-star'];
 const animals=inventory.filter(r=>r.kind==='Animals'&&r.status==='Beach').map(r=>r.id);
 const mobile=animals.filter(k=>![...fixed,...waterSamples,...crawlers].includes(k));
@@ -211,4 +211,28 @@ test('open bay water across a survey boundary does not need a reachability searc
  assert.equal(travelPocket(a,land,0),undefined);
  land.height=(x,z)=>z>.35&&z<.46?.2:-.8;
  assert.deepEqual(travelPocket(a,land,0),[0,0]);
+});
+
+test('a lifted ivory barnacle travels between sectors while its cement scar stays on the original reef',async()=>{
+ const {land,sim,eco,load}=beach();
+ load(51);
+ const find=k=>sim.sectorRecords.get('gulf:'+k).encrusters;
+ const [a,b]=find(1),{CoastalFaunaView}=await import('../src/asset-studio/coastal-fauna.js');
+ const {Vector3}=await import('three');
+ const f=Object.assign(Object.create(CoastalFaunaView.prototype),{sim,view:{islandShore:{}}});
+ assert.equal(f.beginGrab(new Vector3().copy(a),.001),1);
+ const [x,z]=worldAtShore(land,2,108);
+ f.moveGrab(new Vector3(x,1,z));f.endGrab();
+ assert.ok(find(2).includes(a)&&!find(1).includes(a));
+ sim.step(.04,land,null,null,eco);
+ const active=snapshot(sim);
+ sim.restorePopulation(active,land,eco);
+ const moved=()=>find(2).find(v=>v.id===a.id);
+ assert.equal(moved().cement,false);
+ assert.equal(moved().y,a.y);
+ assert.equal(moved().alarm,a.alarm);
+ load(1950);sim.time+=35;load(51);
+ assert.equal(moved().x,x);
+ assert.equal(find(1).some(v=>v.id===a.id),false);
+ assert.equal(find(1).find(v=>v.id===b.id).x,b.x);
 });

@@ -658,7 +658,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    const group=document.createElement('optgroup');
    group.label='Natural origins';
    for(const [id,label] of [['needle-palm','Needle palm'],['dwarf-palmetto','Dwarf palmetto'],
-    ['myrtle-oak','Myrtle oak'],['racerunner','Six-lined racerunner'],
+    ['myrtle-oak','Myrtle oak'],['racerunner','Six-lined racerunner'],['snakes','Eastern coachwhip'],['ivory-barnacle','Ivory barnacle'],
     ['live-sea-star','Gray sea star'],['floating-sargassum','Floating Sargassum'],
     ['coquina-clam','Variable coquina clam'],['live-sand-dollar','Live sand dollar'],['sand-dollar','Bleached sand dollar']])group.append(new Option(label,id));
    $('transect').append(group);
@@ -679,7 +679,7 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
   }
   if($('find-fauna'))$('find-fauna').onclick=()=>{
    const select=$('transect');
-   const selectedAnimal=['crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||imaginedById.has(select.value)||live && ['spionid','live-sea-star','live-sand-dollar','squid','beetle','drifters','gnats','minnows','racerunner','coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
+   const selectedAnimal=['crown-coral','coral-lamp','coral-lamp-bank'].includes(select.value)||select.value.startsWith('occupied-')||imaginedById.has(select.value)||live && ['spionid','ivory-barnacle','snakes','live-sea-star','live-sand-dollar','squid','beetle','drifters','gnats','minnows','racerunner','coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(select.value);
    if(!selectedAnimal && !microLife.some(s=>s.id===select.value) && select.value!=='nearshore' && select.value!=='school')select.value='wildlife';
    select.onchange();
   };
@@ -705,6 +705,18 @@ export async function startStudioApp(boot={mark(){},finish(){},fail:console.erro
    }
    const sketch=view.sketchWildlife&&imaginedById.has(key);
    const micro=live&&microLife.find(s=>s.id===key);
+   if(views&&liveBeach&&(key==='ivory-barnacle'||key==='snakes')){
+    const {sim}=view.garden.fauna;
+    const find=()=>smallWildlifeView(sim,land,key,view.camera.position);
+    vp=find();
+    if(!vp){
+     const [x,,z]=views.beach.target;
+     sim.beforeWorldEdit?.('survey');
+     sim.ensureSectorsAround(x,z,sim.land??land);
+     vp=find();
+    }
+    if(!vp)return notice(key==='snakes'?'No coachwhips active nearby.':'No exposed barnacles on this stretch.');
+   }
    if(views&&(sketch||micro?.animal||['minnows','gnats','drifters','squid','beetle','racerunner','coquina-clam','wilsons-plover','american-oystercatcher','diamondback-terrapin'].includes(key))){
     const {sim,groundContact}=view.garden.fauna;
     if(sketch||micro?.animal){

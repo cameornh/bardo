@@ -54,7 +54,7 @@ function query(sim,p,radius,physics,ray,limit,onContact,sample){
   if(!(size.l>0&&size.w>0&&size.h>0))return;
   // A central body can fit in a much smaller bound than the broad
   // locomotor span. Skip tile generation on empty reaches near that span.
-  if(!a.kind&&!a.wingSpan&&!a.walk&&!a.stride&&!a.crabRig&&!a.bipedRig&&a!==sample&&
+  if(!a.kind&&!a.wingSpan&&a.baseId==null&&!a.walk&&!a.stride&&!a.crabRig&&!a.bipedRig&&a!==sample&&
      dx*dx+dy*dy+dz*dz>(radius+.5*Math.max(size.l,size.w,size.h))**2)return;
   geo??=space(sim,physics,land,p,ray?limit:radius);
   // Sweep the entire approach, including intervening supports in a
@@ -100,9 +100,24 @@ export function pickAnimal(sim,ray,nearest,limit,physics){
 }
 
 export function collectHand(sim,point,radius,hand,sample,physics){
- query(sim,point,radius,physics,null,0,(a,sector,size)=>{
+ query(sim,point,radius,physics,null,0,(a,sector,size,hit)=>{
   const offset=new Vector3(a.x-point.x,a.y-point.y,a.z-point.z);
+  const body=a.spine?.body;
+  if(body){
+   // The hand constrains just the link it met, including a hit near the tail.
+   // Identify it on the displayed curve, then use its current solver position.
+   const s=sampleSpine(a,sim.poseLag).spine;
+   let i=0,best=Infinity;
+   for(let j=0;j<body.nodes.length;j++){
+    const d=(s.joints[2*j]-hit.x)**2+(s.joints[2*j+1]-hit.z)**2+(s.elevations[j]-hit.y)**2;
+    if(d<best){best=d;i=j;}
+   }
+   const {x,y,z}=body.nodes[i];
+   body.pin={i,x,y,z};
+   offset.set(x-point.x,y-point.y,z-point.z);
+  }
   a.carried=true;
+  if(a.baseId!=null)a.alarm=1;
   hand.push({animal:a,offset,size,mass:animalMass(a,size),sector});
  },sample);
 }

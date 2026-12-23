@@ -691,7 +691,7 @@ export class WetlandView{
   if(this._faunaSeed!==land.seed){
    this.ecology.reset(land.seed,climate);
    this.weather.reset(land.seed,this.weather.mode);
-   this.fauna.configure(land);
+   this.fauna.configure(land,this.ecology);
    this._lastSimClock=undefined;
    this._faunaSeed=land.seed;
   }

@@ -1,0 +1,165 @@
+import {randomSequence} from './family.js';
+import {changeFood,localStock} from './coastal-food.js';
+import {gulfSector} from './wildlife-presence.js';
+import {floorBelow} from './wildlife-routes.js';
+import {settlementSites,solidBelow,undercut} from './intertidal-settlement.js';
+
+const {min,max,abs,hypot,exp,sin,cos}=Math;
+const clamp=x=>max(0,min(1,x));
+export const barnacle='ivory-barnacle';
+const tissue=d=>.062*d**3; // Regional edible stock units, excluding mineral shell.
+function recruit(b,amount){
+ const rnd=randomSequence(b.seed+Math.imul(1009,b.cohort));
+ const d=b.diameter,h=d*(.57+.26*rnd()),len=min(d,Math.cbrt(amount/.062));
+ const height=h*len/d;
+ return {id:b.id+':'+b.cohort,wet:0,speciesId:barnacle,commonName:'Ivory barnacle',scientific:'Amphibalanus eburneus',
+  x:b.x+b.nx*height*.5,y:b.y+b.ny*height*.5,z:b.z+b.nz*height*.5,
+  nx:b.nx,ny:b.ny,nz:b.nz,baseId:b.id,cement:true,capacity:d,rank:rnd(),
+  height,len,width:len,yaw:6.283*rnd(),densityKgM3:1640,phase:6.283*rnd(),
+  massStock:amount,emerged:true,alive:true,openness:0,sweep:0,rate:0,alarm:0,
+  state:'closed',stateLabel:'closed plates',plume:0,bedY:b.y,visibility:1};
+}
+
+export function seedEncrusters(land,index,worldAtShore,saved){
+ if(saved?.bases){
+  return {biodeposits:saved.biodeposits??0,bases:saved.bases,encrusters:saved.encrusters.map(a=>({...a,carried:false}))};
+ }
+ const bases=settlementSites(land,index,worldAtShore);
+ const encrusters=bases.map(b=>{
+  b.cohort=0;
+  return recruit(b,tissue(b.diameter*(.66+.34*randomSequence(b.seed+131)())));
+ });
+ return {bases,encrusters};
+}
+
+// A circular cement joint resists shear and tensile opening. Compression
+// seats the shell. Return its reaction to the same compliant hand spring.
+const stiffness=2.4e6,strength=13800; // N/m³ and Pa, effective porous interface
+const area=a=>Math.PI*(.43*a.len)**2;
+export function cementHolds(a,fx,fy,fz){
+ const compression=min(0,fx*a.nx+fy*a.ny+fz*a.nz);
+ const tension=hypot(fx-compression*a.nx,fy-compression*a.ny,fz-compression*a.nz);
+ if(tension>strength*area(a))a.cement=false;
+ return a.cement;
+}
+export function bond(a,x,y,z){
+ const k=stiffness*area(a);
+ return cementHolds(a,k*(x-a.x),k*(y-a.y),k*(z-a.z))?k:0;
+}
+export function liftEncruster(a,x,y,z){
+ a.alarm=1;
+ if(a.cement&&bond(a,x,y,z))return;
+ Object.assign(a,{x,y,z,falling:true,vy:0});
+}
+export function releaseEncruster(a,sim,sector){
+ a.alarm=1;a.carried=false;
+ if(a.cement)return;
+ const key=(sim.land.shoreDistance?.(a.x,a.z)>175?'bay:':'gulf:')+gulfSector(a).slice(5);
+ if(key===sector)return;
+ const target=sim.sectorRecords.get(key);
+ if(!target)return;
+ const src=sim.sectorRecords.get(sector)?.encrusters,i=src?.indexOf(a);
+ if(i>=0){src.splice(i,1);target.bases??=[];(target.encrusters??=[]).push(a);}
+}
+
+// Each pair of cirri sweeps with a delay along the opercular slit. The
+// bend lags the stroke and responds to incident water, even at rest.
+export function feedStroke(a,dt,wet,food,flow=0,disturbance=0){
+ a.alarm=max(a.carried?1:disturbance,a.alarm*exp(-dt*.74));
+ const safe=wet*clamp(1-3.2*a.alarm);
+ const open=safe*clamp(food*21);
+ a.openness+=(open-a.openness)*(1-exp(-dt*(open>a.openness?3.6:22)));
+ const s=a.openness;
+ a.phase+=dt*s*(4.4+2.9*a.rank)/(1+abs(flow));
+ let swept=0;
+ const count=max(1,Math.ceil(dt*90)),h=dt/count;
+ for(let j=0;j<count;j++){
+  const target=.82*sin(a.phase)*s;
+  a.rate+=h*(180*(target-a.sweep)+54*s*flow-19*a.rate);
+  a.sweep+=h*a.rate;
+  swept+=h*max(0,-a.rate);
+ }
+ a.plume=s*clamp((s-.05)*2);
+ a.state=s<.08?'closed':open>.2?'feeding':'withdrawing';
+ a.stateLabel=a.state==='feeding'?'sweeping for plankton':a.state==='closed'?'closed plates':'retracting cirri';
+ // Swept volume plus passive interception by an open fan.
+ return wet*a.plume*a.len*a.len*(.29*a.len*swept+abs(flow)*dt*.084);
+}
+
+function sink(a,dt,land,wet,cuts){
+ if(a.carried)return;
+ const base=floorBelow(land,a.x,a.z,a.y),h=.5*a.height;
+ if(!a.falling&&base===a.lastBed&&!cuts)return;
+ const floor=solidBelow(land,a.x,a.z,a.y+h,base,cuts);
+ a.vy=max(wet?-.18:-7,(a.vy??0)-dt*(wet?3.8:9.81));
+ a.y=max(floor+h,a.y+dt*a.vy);
+ a.falling=a.y>floor+h;
+ if(!a.falling){a.vy=0;a.lastBed=base;}
+ a.bedY=floor;
+}
+
+function grow(a){
+ const old=a.len;
+ const next=min(a.capacity,Math.cbrt(a.massStock/.062));
+ if(!(next>old))return;
+ const delta=.5*a.height*(next/old-1);
+ a.height*=next/old;a.len=a.width=next;
+ a.x+=a.nx*delta;a.y+=a.ny*delta;a.z+=a.nz*delta;
+}
+
+// Pool the patch withdrawal once. Individual capture still requires the
+// mouth to be submerged, unburied and sweeping. Unassimilated food, upkeep
+// and dead tissue go to sediment. An empty site needs new larval supply.
+export function stepEncrusters(rec,key,dt,ctx,cuts){
+ const {land,sea,seaLevel,ecology:e,elapsedHours}=ctx;
+ if(!(dt>0))return;
+ const h=elapsedHours??dt*.08;
+ const food=e?.foodPatches?max(0,(localStock(e,'plankton',key)??0)-.02):0;
+ const surface=p=>ctx.waterHeightAtFn?.(sea,land,p.x,p.z)??seaLevel;
+ const requests=[];
+ let sum=0,waste=rec.biodeposits??0;
+ const sites=new Map();
+ for(const b of rec.bases??[]){
+  sites.set(b.id,b);
+  if(!b.broken&&undercut(land,b,cuts))b.broken=true;
+  if(b.broken||!b.empty||!food||b.y>=surface(b)||land.height(b.x,b.z)>=b.y)continue;
+  b.arrivals=(b.arrivals??0)+h*food*.002*b.diameter**2;
+  const seed=tissue(.003);
+  if(b.arrivals<seed)continue;
+  const input=-changeFood(e,'plankton',key,-seed);
+  if(input<seed){waste+=input;continue;}
+  b.cohort++;b.arrivals=0;b.empty=false;
+  rec.encrusters.push(recruit(b,input));
+ }
+ for(const b of sites.values())b.empty=true;
+ let keep=0;
+ for(const a of rec.encrusters){
+  const base=a.cement&&sites.get(a.baseId);
+  if(base?.broken){a.cement=false;a.falling=true;}
+  const level=surface(a);
+  if(!a.cement)sink(a,dt,land,a.y<level,cuts);
+  const lip=a.y+.5*a.height*a.ny;
+  const buried=land.height(a.x,a.z)>lip;
+  const wet=a.wet=buried?0:clamp((level-lip)/(.14*a.len));
+  const flow=wet&&sea?.flow?.(a.x,a.z);
+  const velocity=flow?flow.x*cos(a.yaw)+flow.z*sin(a.yaw):0;
+  const stroke=feedStroke(a,dt,wet,food,velocity,clamp((abs(velocity)-.78)*2));
+  const cost=tissue(a.len)*h*(buried?.055:!a.cement?.024:.002+.002*wet);
+  const spent=min(cost,a.massStock);
+  waste+=spent;a.massStock-=spent;
+  if(a.massStock<=0){a.alive=false;continue;}
+  const demand=min(tissue(a.capacity)*1.18-a.massStock,stroke*.018*food*h/dt);
+  if(demand>0){requests.push({a,demand});sum+=demand;}
+  if(a.cement&&base)base.empty=false;
+  rec.encrusters[keep++]=a;
+ }
+ rec.encrusters.length=keep;
+ const intake=sum>0?-changeFood(e,'plankton',key,-sum):0;
+ for(const {a,demand} of requests){
+  const share=intake*demand/sum;
+  a.massStock+=.47*share;waste+=.53*share;
+  if(a.cement)grow(a);
+ }
+ if(e?.foodPatches&&waste>0)waste-=changeFood(e,'sedimentFood',key,waste);
+ rec.biodeposits=waste;
+}

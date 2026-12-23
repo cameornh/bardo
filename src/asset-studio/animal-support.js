@@ -62,3 +62,38 @@ export function follow(parts,key){
  return {x:p.x+u*m[0]+v*m[3]+w*m[6],y:p.y+u*m[1]+v*m[4]+w*m[7],
   z:p.z+u*m[2]+v*m[5]+w*m[8],part:p};
 }
+
+// Nearest separating plane in a collider's own coordinates, with a
+// spherical margin. Use the same half spaces and capsule as hits().
+// A positive gap can close during a link solve, so keep near misses too.
+export function supportPlane(p,x,y,z,r){
+ const {axes:a,g}=p;
+ x-=p.x;y-=p.y;z-=p.z;
+ if(!a){
+  const d=hypot3(x,y,z);
+  return {nx:x/d,ny:y/d,nz:z/d,gap:d-r-g.radius};
+ }
+ let u=x*a[0]+y*a[1]+z*a[2],v=x*a[3]+y*a[4]+z*a[5],w=x*a[6]+y*a[7]+z*a[8];
+ let l,m,n,gap;
+ if(g.radius!=null){
+  v-=Math.max(-g.half,Math.min(g.half,v));
+  const d=hypot3(u,v,w);
+  gap=d-g.radius;l=u/d;m=v/d;n=w/d;
+ }else if(g.box){
+  const du=Math.abs(u)-g.box[0],dv=Math.abs(v)-g.box[1],dw=Math.abs(w)-g.box[2];
+  gap=Math.max(du,dv,dw);
+  l=m=n=0;
+  if(du===gap)l=u>=0?1:-1;
+  else if(dv===gap)m=v>=0?1:-1;
+  else n=w>=0?1:-1;
+ }else{
+  const f=g.planes;
+  gap=-Infinity;
+  for(let i=0;i<f.length;i+=4){
+   const d=f[i]*u+f[i+1]*v+f[i+2]*w-f[i+3];
+   if(d>gap){gap=d;l=f[i];m=f[i+1];n=f[i+2];}
+  }
+ }
+ return {nx:l*a[0]+m*a[3]+n*a[6],ny:l*a[1]+m*a[4]+n*a[7],nz:l*a[2]+m*a[5]+n*a[8],gap:gap-r};
+}
+const hypot3=(x,y,z)=>Math.max(1e-10,Math.hypot(x,y,z));

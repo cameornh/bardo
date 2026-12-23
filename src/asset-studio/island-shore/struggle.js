@@ -1,3 +1,5 @@
+import {bond,cementHolds} from '../ivory-barnacle.js';
+import {fixedReaction,finishReaction,releaseReaction} from './grip-reaction.js';
 import {stepArms} from '../brief-squid.js';
 import {carryStride,driveReptile} from '../ground-stride.js';
 import {suspendWalker} from '../benthic-walker.js';
@@ -82,6 +84,20 @@ function resist(actor,force,fx,fz,vertical,dt,share,shore,p=actor.a){
  const burst=actor.burst=pulse*power(link);
  // Limb momentum is intermittent in air. Sustained thrust requires a
  // surface, wings or swimming. Share the load, never the fatigue.
+ const pin=link.spine?.body?.pin;
+ if(pin){
+  link.escapeX=x;link.escapeZ=z;
+  pin.drive=burst;
+  exert(link,Math.sqrt(pulse)*power(link),dt);
+  // The hand already integrates its load under gravity. Replace that
+  // share with the measured mean impulse from the actual constraint.
+  if(pin.fy!=null){
+   force.x+=share*pin.fx/actor.mass;
+   force.y+=share*(pin.fy/actor.mass+9.81);
+   force.z+=share*pin.fz/actor.mass;
+  }
+  return;
+ }
  const effort=burst*9.81*(.45+1.15*purchase)*share;
  exert(link,Math.sqrt(pulse)*power(link),dt);
  force.x+=x*effort*lateral;force.z+=z*effort*lateral;force.y+=dy*effort*.75;
@@ -136,8 +152,34 @@ export function struggle(grip,hand,placed,handler,loose,onSculptRelease,shore){
    state:'struggling',stateLabel:actor.withdraw?'withdrawing':'struggling'});
   poseHeld(actor);
  }
- if(!actors.length&&!sculpts.length)return;
- if(actors.length)grip.struggle=(force,c,dt)=>{
+ const anchors=hand?.filter(i=>i.animal.cement).map(item=>({
+  grip,item,mass:item.mass,anchor:item.offset.clone().copy(item.animal)
+ }))??[];
+ if(!actors.length&&!sculpts.length&&!anchors.length)return;
+ if(actors.length||anchors.length)grip.struggle=(force,c,dt)=>{
+  // A blocked grip stores work even when a tiny animal has negligible
+  // inertia. Share the same point-force budget as fixed plant and wood
+  // contacts. Combine the remaining springs before integrating the palm.
+  let total=0,rx=0,ry=0,rz=0;
+  for(const mode of anchors){
+   const {animal:a,offset}=mode.item;
+   if(!a.cement)continue;
+   if(grip.carrier&&grip.target){
+    const book=fixedReaction(mode,mode,dt),f=book.force;
+    const holds=cementHolds(a,f.x,f.y,f.z);
+    finishReaction(shore??grip,book,mode,!holds);
+    if(!holds)continue;
+   }
+   const p=c.position,x=p.x+offset.x,y=p.y+offset.y,z=p.z+offset.z;
+   const k=bond(a,x,y,z);
+   total+=k;rx+=k*(x-a.x);ry+=k*(y-a.y);rz+=k*(z-a.z);
+  }
+  if(total){
+   const d=dt*dt*total+Math.max(.001,grip.mass);
+   force.x-=(rx+total*dt*(c.velocity.x+dt*force.x))/d;
+   force.y-=(ry+total*dt*(c.velocity.y+dt*(force.y-9.81)))/d;
+   force.z-=(rz+total*dt*(c.velocity.z+dt*force.z))/d;
+  }
   const fx=force.x+12*c.velocity.x,fz=force.z+12*c.velocity.z,vertical=force.y-9.81+12*c.velocity.y;
   for(const actor of actors){
    const {a,mass}=actor;
@@ -148,6 +190,7 @@ export function struggle(grip,hand,placed,handler,loose,onSculptRelease,shore){
  };
  return ()=>{
   delete grip.struggle;
+  for(const mode of anchors)releaseReaction(mode);
   for(const {actor,item,link} of sculpts){
    if(!loose||!item.body.isValid()||link.alive===false)continue;
    const p=item.body.translation();

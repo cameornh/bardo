@@ -1,0 +1,132 @@
+import {REED_TILE as tileSize} from './wetland.js';
+import {naturalShelf} from './coastal-props.js';
+import {facePlanes,rockTop} from './island-shore/rock-shape.js';
+import {FAUNA_SECTOR_M as span} from './coastal-food.js';
+import {ALONG_DIR_X as ux,ALONG_DIR_Z as uz} from './coastal-climate.js';
+import {randomSequence} from './family.js';
+
+// Probe the actual convex surfaces in the deposition habitat, independently
+// of drawn tiles, instantaneous tide and the direction of the camera.
+function survey(tile){
+ const bank=tile?.groups.find(g=>g.outcrop&&g.formation);
+ if(!bank)return;
+ const cells=[];
+ for(const index of bank.indices){
+  const e=tile.ellipsoids[index];
+  if(!e.planes)continue;
+  const planes=facePlanes(e);
+  cells.push({e,planes,roof:rockTop(e,planes)});
+ }
+ return cells;
+}
+
+function highest(cells,x,z,below=Infinity){
+ let cell,y=-Infinity;
+ for(const c of cells){
+  const e=c.e;
+  if(Math.abs(x-e.cx)>e.boundR||Math.abs(z-e.cz)>e.boundR)continue;
+  const h=c.roof.height(x,z);
+  if(h>y&&h<=below){cell=c;y=h;}
+ }
+ if(!cell)return;
+ const {e,planes}=cell;
+ let gap=Infinity,normal;
+ for(const {n,d} of planes){
+  if(n.y<1e-7)continue;
+  const depth=d-n.x*(x-e.cx)-n.y*(y-e.cy)-n.z*(z-e.cz);
+  if(depth<gap){gap=depth;normal=n;}
+ }
+ if(normal)return {x,y,z,nx:normal.x,ny:normal.y,nz:normal.z,joint:e.joint};
+}
+
+const patchCache=new WeakMap();
+function reef(land,i,j){
+ const coast=land.depositionHabitat??land._baseLandForSand??land;
+ let cache=patchCache.get(coast);
+ if(!cache||cache.seed!==coast.seed||cache.sea!==coast.climate.seaLevelOffset){
+  cache={seed:coast.seed,sea:coast.climate.seaLevelOffset,tiles:new Map()};
+  patchCache.set(coast,cache);
+ }
+ const id=i+','+j;
+ if(!cache.tiles.has(id)){
+  if(cache.tiles.size>=192)cache.tiles.delete(cache.tiles.keys().next().value);
+  cache.tiles.set(id,survey(naturalShelf(coast,i,j)));
+ }
+ return cache.tiles.get(id);
+}
+
+// One patch per suitable exposure. Neighbours share a larval plume but
+// each needs a free disc of rock. A single sector owns each source tile.
+export function settlementSites(land,sector,worldAtShore){
+ const points=[];
+ if(!land.shoreDistance||land.coastVersion!==1)return points;
+ const mid=(sector+.5)*span;
+ const [x,z]=worldAtShore(land,0,mid),level=land.climate.seaLevelOffset??0;
+ const lo=t=>Math.floor((t-60)/tileSize),hi=t=>Math.floor((t+60)/tileSize);
+ for(let i=lo(x);i<=hi(x);i++)for(let j=lo(z);j<=hi(z);j++){
+  if(Math.floor(((i+.5)*ux+(j+.5)*uz)*tileSize/span)!==sector)continue;
+  const cells=reef(land,i,j);
+  if(!cells?.length)continue;
+  const rand=randomSequence(land.seed^Math.imul(48131,i)^Math.imul(119267,j));
+  let center,score=0;
+  for(const {e} of cells)for(let k=0;k<5;k++){
+   const u=rand()*1.7-.85,v=rand()*1.7-.85;
+   const p=highest(cells,e.cx+u*e.ax+v*e.bx,e.cz+u*e.az+v*e.bz);
+   if(!p||p.ny<.62||p.y<level-.64||p.y>level+.21||land.height(p.x,p.z)>p.y-.03)continue;
+   const fit=p.ny*(.66+.34*rand())/(1+7*Math.abs(p.y-level+.12));
+   if(fit>score){score=fit;center=p;}
+  }
+  if(!center)continue;
+  const count=5+Math.floor(12*rand()),start=points.length;
+  for(let k=0;k<55&&points.length-start<count;k++){
+   const r=k?.068*Math.sqrt(rand()):0,t=6.283*rand();
+   const p=highest(cells,center.x+r*Math.cos(t),center.z+r*Math.sin(t));
+   if(!p||p.ny<.59||Math.abs(p.y-center.y)>.05||p.y>level+.22||land.height(p.x,p.z)>=p.y-.012)continue;
+   const diameter=.012+.012*rand();
+   if(points.some(b=>Math.hypot(b.x-p.x,b.z-p.z)<.53*(diameter+b.diameter)))continue;
+   const edge=diameter*.44;
+   if([[edge,0],[-edge,0],[0,edge],[0,-edge]].some(([dx,dz])=>{
+    const q=highest(cells,p.x+dx,p.z+dz);
+    return !q||Math.abs((q.y-p.y)*p.ny+p.nx*dx+p.nz*dz)>.0015;
+   }))continue;
+   points.push({...p,diameter,tile:i+','+j,id:i+','+j+'/'+k,seed:Math.floor(2147483647*rand())});
+  }
+ }
+ return points;
+}
+
+// Ship the surviving planes, including cuts to shelves outside the draw radius.
+// Older fracture records lack a joint number. Their chip retains it where available.
+export function shelfCuts(props){
+ if(!props?.cuts?.size)return;
+ let edits;
+ for(const [tile,cuts] of props.cuts)for(const c of cuts){
+  const joint=c.joint??c.row?.joint;
+  if(c.flake&&joint!=null)((edits??={})[tile]??={})[joint]=c.remainder;
+ }
+ return edits;
+}
+function surviving(cells,cuts){
+ if(!cuts||!cells)return cells;
+ return cells.filter(c=>cuts[c.e.joint]!==null).map(c=>{
+  if(!cuts[c.e.joint])return c;
+  const e={...c.e,planes:cuts[c.e.joint]},planes=facePlanes(e);
+  return {e,planes,roof:rockTop(e,planes)};
+ });
+}
+export function undercut(land,b,cuts){
+ if(cuts?.[b.tile]?.[b.joint]===undefined)return false;
+ const [i,j]=b.tile.split(',').map(Number);
+ const p=highest(surviving(reef(land,i,j),cuts[b.tile])??[],b.x,b.z);
+ return !p||Math.abs(b.y-p.y)>.001;
+}
+
+export function solidBelow(land,x,z,y,h,cuts){
+ if(!land.shoreDistance||land.coastVersion!==1)return h;
+ const i=Math.floor(x/tileSize),j=Math.floor(z/tileSize);
+ for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
+  const cells=surviving(reef(land,u,v),cuts?.[u+','+v]);
+  if(cells?.length)h=Math.max(h,highest(cells,x,z,y)?.y??-Infinity);
+ }
+ return h;
+}

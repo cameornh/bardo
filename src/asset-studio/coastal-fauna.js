@@ -20,6 +20,9 @@ import {fishGLSL,fishUniforms} from './fish-skin.js';
 import {beachBirds,drawBeachBird} from './beach-birds.js';
 import {beachMouseGLSL} from './beach-mouse-skin.js';
 import {beachBirdGLSL} from './beach-bird-skin.js';
+import {seedEncrusters,stepEncrusters,liftEncruster,releaseEncruster} from './ivory-barnacle.js';
+import {shelfCuts} from './intertidal-settlement.js';
+import {drawBarnacles} from './barnacle-form.js';
 import {drawRacerunner} from './racerunner.js';
 import {drawTerrapin} from './terrapin.js';
 import {terrapinGLSL} from './terrapin-skin.js';
@@ -1211,6 +1214,11 @@ export class CoastalFaunaSim {
   const habitat = new Map();
   const exchangeRng=makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+1));
   const finishSector=()=>{
+   if(this.habitatTravel&&this.smallBedWildlife){
+    const old=this.archive.get(secKey);
+    if(band==='gulf'||old?.encrusters?.length)Object.assign(this.sectorRecords.get(secKey),
+     seedEncrusters(land,sectorIdx,worldAtShore,old));
+   }
    const fresh=!this.archive.has(secKey);
    if(land.barrierRunup)barrierResidents(land,worldAtShore,band,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,salt+7229)),pushAgent);
    if(this.sketchWildlife)seedSketches(land,worldAtShore,aMid,sectorIdx,
@@ -1949,6 +1957,12 @@ export class CoastalFaunaSim {
    const roster=(group,seed)=>returnSites(this,land,secKey,saved,group,swaleWater(this),seed);
    sector.duneSites=roster('duneSites',()=>seedDuneSites(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,941))));
    sector.callSites=roster('callSites',()=>seedCallSites(land,worldAtShore,aMid,swales,makeRng(sectorHash(this.seed,land.seed,sectorIdx,822))));
+   // A freshly streamed survey can precede the first decision tick.
+   // Evaluate daylight and population eligibility without advancing time.
+   if(this.habitatTravel&&this.ecology?.dunes&&!saved)stepDuneSites(sector.duneSites,0,{
+    land,ecology:this.ecology,foodSector:secKey,seaLevel:land.climate?.seaLevelOffset??0,
+    habitatTravel:true,drivenSpines:true,time:this.time,bioHours:this.bioHours,windSpeed:0
+   },sector.callSites);
    sector.visitors=roster('visitors',()=>seedVisitors(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,727)),seagrass));
    sector.mackerel=roster('mackerel',()=>seedMackerel(land,worldAtShore,aMid,makeRng(sectorHash(this.seed,land.seed,sectorIdx,765))));
    if(this.spectralWildlife)sector.squid=this.squidSchoolAt(sectorIdx,land);
@@ -2196,7 +2210,7 @@ export class CoastalFaunaSim {
     shelters.begin(this,activeLand,seaLevel,physics?.shelterEdits??activeShelterChanges(this,physics?.shore?.props,activeLand,sandTerrain));
     shelters.ecology=ecology;
    }
-   const insectCtx={physics,habitatTravel:this.habitatTravel,shelters,wildlife,windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
+   const insectCtx={physics,habitatTravel:this.habitatTravel,drivenSpines:this.habitatTravel,shelters,wildlife,windSpeed:windSpd,land:activeLand,ecology,seaLevel,time:t,stimuli:this.stimuli,bioHours:this.bioHours};
    const confinedSites=[];
    for(const [key,sector] of this.sectorRecords){
     if(sector.hasConfinedSites||obstacles)rememberConfined(sector,obstacles,confinedSites);
@@ -2438,7 +2452,9 @@ export class CoastalFaunaSim {
     },
    };
 
-   if(dt>0)for(const sector of this.sectorRecords.values()){
+   const cuts=physics?.shelfCuts??shelfCuts(physics?.shore?.props);
+   if(dt>0)for(const [key,sector] of this.sectorRecords){
+    if(sector.bases?.length||sector.encrusters?.length)stepEncrusters(sector,key,dt,ctx,cuts);
     if(sector.mackerel)stepGulfHunters(sector.mackerel,dt,ctx,sector.squid);
     if(sector.squid)stepGulfHunters(sector.squid,dt,ctx);
     if(sector.visitors)stepVisitors(sector.visitors,dt,ctx,true);
@@ -2789,6 +2805,7 @@ export function collectFaunaEllipsoids(sim, cameraPos = null, maxDist = 68, out 
  if(sim.smallBedWildlife)drawSpawn(sim.ecology?.benthicBrood,sim.land??displayBed,cameraPos,maxDist,out,pushEllipsoid,displayBed);
  for(const rec of sim.sectorRecords?.values()??[]){
   const first=out.length;
+  if(rec.encrusters?.length)drawBarnacles(rec.encrusters,cameraPos,maxDist,out,pushEllipsoid,pushSegment,record,focalPixels,outside);
   if(rec.duneSites)drawDunes(rec.duneSites,cameraPos,maxDist,out,displayBed,pushEllipsoid,pushSegment,record,sim.shapedBeachMouse?sim.time??0:null,focalPixels,outside,sim.poseLag,sim.land);
   if(rec.callSites)drawInsects(rec.callSites,cameraPos,maxDist,out,pushSegment,record,groundContact?.land?groundContact:null,outside);
   // Seat these small residents once. A second sand displacement in the
@@ -4071,8 +4088,9 @@ export class CoastalFaunaView {
   return this.sim.agents;
  }
 
- configure(land) {
-  this.sim.spawn(land,this.view?.garden?.ecology);
+ configure(land,ecology) {
+  // The wetland is configured before it becomes the active garden.
+  this.sim.spawn(land,this.sim.habitatTravel?ecology:this.view?.garden?.ecology);
  }
 
  syncPlaced(library, land) {
@@ -4330,6 +4348,15 @@ export class CoastalFaunaView {
  moveGrab(point){
   for(const item of this.hand??[]){
    const {animal,offset}=item;
+   const pin=animal.spine?.body?.pin;
+   if(pin){
+    pin.x=point.x+offset.x;pin.y=point.y+offset.y;pin.z=point.z+offset.z;
+    continue;
+   }
+   if(animal.baseId!=null){
+    liftEncruster(animal,point.x+offset.x,point.y+offset.y,point.z+offset.z);
+    continue;
+   }
    animal.x=point.x+offset.x;animal.y=point.y+offset.y;animal.z=point.z+offset.z;
    if(item.pose)item.pose();
    else if(animal.stride?.feet)carryStride(animal);
@@ -4347,6 +4374,8 @@ export class CoastalFaunaView {
    }
   }
   for(const {animal,sector} of this.hand??[]){
+   if(animal.spine?.body)delete animal.spine.body.pin;
+   if(animal.baseId!=null){releaseEncruster(animal,this.sim,sector);continue;}
    if(pickup&&animal.alive!==false){
     if(!animal.releaseAlarm)releaseWildAnimal(animal,this.view.camera?.position,undefined,this.sim.time);
     if(animal.releaseAlarm)rememberHand(animal,this.sim.time??0,35,true);

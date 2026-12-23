@@ -238,7 +238,9 @@ export function returnSites(sim,land,key,saved,group,level,seed){
 // Scripted migration, retreat and schooling can propose a location on the
 // opposite side of a wall. Sweep active steps too, including vertical takeoff through a roof.
 export function checkReturnStep(a,x,y,z,land,level,time){
- if(a.carried||a.alive===false)return;
+ // Axial bodies already sweep all links, including a restrained middle.
+ // Reversing just their head here would separate it from the solved body.
+ if(a.carried||a.alive===false||a.spine?.body)return;
  const field=barriers(land);
  const alarm=a.releaseAlarm;
  // A foot-level origin lies on the supporting solid. Sweep the torso.

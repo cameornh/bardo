@@ -1,3 +1,4 @@
+import {shellFrame,cirri} from './barnacle-form.js';
 import {aperturePose,housePose,whorls} from './hermit-house.js';
 import {shellFit} from './sketch-fauna/shell.js';
 import {armPath,armRadius,finSection} from './brief-squid.js';
@@ -73,6 +74,13 @@ export function envelope(a,{l,w,h},land,mouth){
  const vertical=side.clone().cross(forward);
  const point=(x,y,z)=>center.clone().addScaledVector(forward,x).addScaledVector(vertical,y).addScaledVector(side,z);
  const out=[];
+ if(a.baseId!=null){
+  const frame=shellFrame(a),{pos,u,n,v}=frame;
+  out.push(oval(pos(0,.31,0),u,n,v,.49*l,.315*h,.49*l),
+   oval(pos(.06,.66,0),u,n,v,.38*l,.32*h,.38*l));
+  for(const path of cirri(a,frame))for(let i=1;i<path.length;i++)segment(out,path[i-1],path[i],.023*l);
+  return out;
+ }
  if(a.walk){
   const {root,tip}=tailPose(a.walk);
   const p=([u,v,t])=>point(u*l,v*l,t*l);
@@ -103,7 +111,10 @@ export function envelope(a,{l,w,h},land,mouth){
    const p=node?new V(...node):point(...spinePoint(a,t,l)),r=node?node[3]:.018*l/1.1*(1-.91*t*t);
    if(!node)p.y=(land?.height(p.x,p.z)??a.y)+lift+r;
    if(prev)segment(out,prev,p,r);
-   else out.push(oval(p,forward,vertical,side,.034*l/1.1,h*.6,w*.81));
+   else if(a.spine?.elevations){
+    const k=l/1.1;
+    out.push(oval(point(.014*k,.019*k,0),forward,vertical,side,.034*k,.017*k,.021*k));
+   }else out.push(oval(p,forward,vertical,side,.034*l/1.1,h*.6,w*.81));
    prev=p;
   }
   return out;

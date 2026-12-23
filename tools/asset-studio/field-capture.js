@@ -1,7 +1,8 @@
 import {development,setCrabStage} from '../../src/asset-studio/crab-development.js';
 import {stepStride,driveReptile} from '../../src/asset-studio/ground-stride.js';
 import {notice,advanceGaze} from '../../src/asset-studio/animal-attention.js';
-import {fitSpine} from '../../src/asset-studio/serpentine.js';
+import {barnacle,seedEncrusters,stepEncrusters} from '../../src/asset-studio/ivory-barnacle.js';
+import {stepAxial} from '../../src/asset-studio/axial-motion.js';
 import {varyCrowns} from '../../src/asset-studio/individual-traits.js';
 import {smallWildlifeView} from '../../src/asset-studio/wildlife-camera.js';
 import {stepBipedIK,stepCrabIK} from '../../src/asset-studio/coastal-kinematics.js';
@@ -141,6 +142,10 @@ export async function openField(){
   const vp=land.crownView(reeds.assets,land.transectViewpoints().scrub.target,id,reeds.placed);
   if(vp)hammock.set(id,[vp.target[0],vp.target[2]]);
  }
+ const patch=seedEncrusters(land,1,worldAtShore);
+ for(let i=0;i<90;i++)stepEncrusters(patch,'gulf:1',1/60,{land,ecology:g.ecology,sea,seaLevel:sea.seaLevel,waterHeightAtFn:(s,l,x,z)=>s.height(x,z)});
+ const colony=patch.encrusters.filter(a=>a.plume>.6).sort((a,b)=>b.len-a.len)[0]??patch.encrusters[0];
+ animals.set(barnacle,{a:colony});
  const ids=[...plants.keys(),...animals.keys(),...sites.keys()];
  const info=()=>[ids,view.liveStudio,view.studioClock.paused,renderer.domElement.width,renderer.domElement.height,land.seed];
  reeds.streamCanopy=false;
@@ -189,6 +194,12 @@ export async function openField(){
     }
    }
    dir.y=id==='sea-oxeye'?1.05:box.max.y-base.y>1?.13:.58;
+  }else if(id===barnacle){
+   allowProps=true;
+   wildlife.sectorRecords.set('gulf:1',patch);
+   const {x,y,z}=colony;
+   dir.set(.4,.87,.57);
+   box.set(new Vector3(x-.031,y-.016,z-.026),new Vector3(x+.031,y+.026,z+.026));
   }else if(animals.has(id)){
    const {a:subject,key}=animals.get(id);
    let a=subject.walk?structuredClone(subject):{...subject};
@@ -243,7 +254,11 @@ export async function openField(){
     a.ashore=a.y>sea.seaLevel;
     for(let i=0;i<20;i++)walkBottom(a,1/60,land,sea.seaLevel,bed,a.yaw,0);
    }
-   if(id==='snakes'){a.spine=null;a.phase=0;fitSpine(a);}
+   if(id==='snakes'){
+    a.spine=null;a.phase=0;
+    const heading=a.yaw+.52;
+    for(let i=1;i<=24;i++)stepAxial(a,1/60,{land,time:i/60},{heading,speed:.38});
+   }
    if(key)wildlife.sectorRecords.set('gulf:0',{[key]:[a]});
    else {
     if((a.hermit||young.has(id))&&a.crabRig)a.y=bed+(a.hermit?.58*a.sizeScale:.92)*a.height;
@@ -385,6 +400,7 @@ export async function openField(){
   if(id==='cownose-ray'){dir.y=.85;dir.z=1.5;}
   if(id==='cownose-ray'||id==='atlantic-stingray')dir.x=1.2;
   if(['spiders','bees','sand-field-cricket'].includes(id))dir.z=-1;
+  if(id==='snakes')dir.set(.86,1.4,-.78);
   if(id==='mice')dir.set(.78,.415,-1);
   if(development[id]?.aquatic)dir.set(1,1.41,-.26);
   else if(young.has(id)&&id!=='mudbean')dir.set(1,1.05,-.35);
@@ -416,7 +432,7 @@ export async function openField(){
   if(id==='pink-thread'&&worm?.underTimber)dir.set(Math.cos(worm.shelterYaw),.96,Math.sin(worm.shelterYaw));
   if(fishProfiles[id])dir.set(.19,id==='southern-flounder'?3.8:.128,1);
   const center=box.getCenter(new Vector3()),size=box.getSize(new Vector3());
-  const height=Math.max(size.y,size.x*.75,size.z*.72)*margin*(fishProfiles[id]?.849:id==='portuguese-man-o-war'?1.04:id==='spiders'?1.19:['petal-mite','milk-star'].includes(id)?1.31:1);
+  const height=Math.max(size.y,size.x*.75,size.z*.72)*margin*(id==='snakes'?.87:fishProfiles[id]?.849:id==='portuguese-man-o-war'?1.04:id==='spiders'?1.19:['petal-mite','milk-star'].includes(id)?1.31:1);
   const distance=Math.max(allowProps&&animals.has(id)?.28:sites.has(id)?(id==='spionid'?.19:id==='epiphytes'?.82:['sand-dollar','shell-calc','sea-star'].includes(id)?1.65:Math.min(1.45,Math.max(.42,-center.y*.82))):plants.has(id)?2.25:id==='tiger-beetle'?2.52:1.72,(sites.has(id)?1.32:1.9)*height);
 
   if(id==='prickly-pear'){
@@ -427,7 +443,7 @@ export async function openField(){
   if(id==='algal-crust')dir.set(.40,.22,1);
   controls.target.copy(center);
   // Keep a short optical path down into submerged openings.
-  const range=id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
+  const range=id===barnacle?.093:id==='blue-veilfin'?1.28:id==='sea-sponge'?Math.max(.35,.96*height):
    development[id]?.aquatic?Math.max(.3,2.15*height):distance;
   camera.position.copy(center).addScaledVector(dir.normalize(),range);
   camera.fov=2*Math.atan(height*.5/range)*180/Math.PI;
@@ -444,6 +460,7 @@ export async function openField(){
   }
   if(fishProfiles[id])view.headlampIntensity=id==='southern-flounder'?1.24:1.13;
   if(development[id]?.aquatic)view.headlampIntensity=.52;
+  if(id===barnacle)view.headlampIntensity=.31;
   if(id==='live-sand-dollar')view.headlampIntensity=.38;
   if(id==='algal-crust')view.headlamp=false;
   if(shellCase){view.headlamp=true;view.headlampIntensity=id==='bead-hermit'?.31:id==='hermit-crab'?.37:.55;}
@@ -452,6 +469,8 @@ export async function openField(){
   if(id==='pore-sponge')view.headlampIntensity=.49;
   if(id==='sand-dollar')view.headlampIntensity=1.35;
   if(id==='shell-calc'||id==='coquina-clam')view.headlampIntensity=1.1;
+  // The isolated specimen replaces the sector list for the whole exposure.
+  wildlife._lastStreamKey=wildlife.streamKey(camera.position.x,camera.position.z,land);
   draw.call(view);
   if(id==='sanderling')land.setClimate(light,view.groundSurface);
   if(bask||wader||shellCase)view.applyClimate(light,view.groundSurface);

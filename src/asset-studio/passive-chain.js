@@ -21,7 +21,7 @@ export function trailingChain(root,direction,span,radius,mass,count){
 // Mass-weighted distance constraints. A one-way forward pass can amplify
 // a millimetre of noise into a whip at the tip even after the animal stops.
 // Solve from both ends and apply the opposite projection to the parent.
-function constrain(p,q,length){
+export function constrain(p,q,length){
  const rx=q.x-p.x,ry=q.y-p.y,rz=q.z-p.z,d=hypot(rx,ry,rz);
  if(d<1e-10)return;
  const error=(d-length)/d;

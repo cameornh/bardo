@@ -55,6 +55,12 @@ test('live hand carries the entire articulated pose and releases each mobile sho
  live.smallBedWildlife=live.sketchWildlife=true;
  live.spawnSector(0,land,'gulf');
  for(const a of live.agents)if(a.hermit&&!forms.has(a.speciesId))forms.set(a.speciesId,{a});
+ // Fixed residents use a cement bond and withdrawal, exercised separately
+ // below. Check for a living body before counting a form as covered.
+ live.habitatTravel=true;
+ live.spawnSector(1,land,'gulf');
+ const attached=new Set(live.sectorRecords.get('gulf:1').encrusters.filter(a=>a.cement).map(a=>a.speciesId));
+ assert.ok(attached.has('ivory-barnacle'));
  // New guide entries must participate in this pickup/release exercise or
  // the corresponding per-species tests in sketch-fauna or bed-residents.
  // Fixed inventory of older substrate and microscopic systems only.
@@ -62,7 +68,7 @@ test('live hand carries the entire articulated pose and releases each mobile sho
   'spionid','zooplankton','swale-larvae','live-sea-star']);
  for(const {kind,status,id} of inventory){
   if(kind!=='Animals'||status!=='Beach'||olderSystems.has(id))continue;
-  assert.ok(forms.has(id)||sketchById.has(id)||bedById.has(id),id+' needs a resident and live hand coverage');
+  assert.ok(forms.has(id)||sketchById.has(id)||bedById.has(id)||attached.has(id),id+' needs a resident and live hand coverage');
  }
  const p=new Vector3(1,1,1),goal=new Vector3(3,4,-2);
  const world=new CoastalFaunaSim(2187),fauna=view(world);
@@ -377,4 +383,51 @@ test('a handled bird circles over deep water while a grounded chick stays flight
  assert.equal(watchLanding(a,.04,ctx),false);
  ctx.land.height=()=>0;a.y=.08;
  assert.ok(watchLanding(a,.04,ctx)&&!a.airborne);
+});
+
+test('a loaded joint resists the hand, then gives way and the individual stays closed on release',()=>{
+ const land=new Wetland(2187,undefined,null,1,initialRunup),sim=new CoastalFaunaSim(2187);
+ sim.smallBedWildlife=sim.habitatTravel=true;
+ sim.spawnSector(1,land,'gulf');
+ const rec=sim.sectorRecords.get('gulf:1'),[a,neighbor]=rec.encrusters;
+ const p=new Vector3().copy(a),f=view(sim);
+ const start=structuredClone(neighbor);
+ assert.equal(f.beginGrab(p,.001),1);
+ const grip={mass:f.hand[0].mass},drop=struggle(grip,f.hand);
+ const q=p.clone();q.y+=.001;
+ const force=new Vector3(0,9.81,0);
+ grip.struggle(force,{position:q,velocity:new Vector3()},1/120);
+ assert.ok(force.y<9.81);
+ f.moveGrab(q);
+ assert.ok(a.cement&&a.y===p.y);
+ q.y+=.06;f.moveGrab(q);
+ assert.ok(!a.cement&&a.carried&&a.y===q.y);
+ drop();f.endGrab();
+ assert.ok(a.falling&&!a.carried&&a.alarm===1);
+ assert.deepEqual(neighbor,start);
+ assert.equal(f.beginGrab(q,.002),1);
+ f.moveGrab(q.addScalar(.1));f.endGrab();
+ assert.equal(a.x,q.x);
+});
+
+test('the physical hand can peel an anchored shell, but a force-limited grip stays put',()=>{
+ const land=new Wetland(2187,undefined,null,1,initialRunup),world=new CoastalFaunaSim(2187);
+ world.smallBedWildlife=world.habitatTravel=true;
+ world.spawnSector(1,land,'gulf');
+ const rec=world.sectorRecords.get('gulf:1'),[a,b]=rec.encrusters;
+ const p=new Vector3().copy(a),f=view(world),work=[];
+ assert.equal(f.beginGrab(p,.001),1);
+ const carrier={position:p.clone(),velocity:new Vector3(),move:q=>f.moveGrab(q)};
+ const grip={items:[],soft:[],bounded:true,forceLimit:.012,mass:f.hand[0].mass,
+  target:p.clone().add(new Vector3(0,.13,0)),carrier,loads:[]};
+ const shore={onContactBalance:book=>work.push(book)};
+ const sim={sphereGrip:grip,shore,world:{gravity:new Vector3(0,-9.81,0)},beachHands:{garden:{fauna:f}}};
+ const release=struggle(grip,f.hand,null,null,null,null,shore);
+ for(let i=0;i<20;i++)advancePhysicalGrip(sim,1/120);
+ assert.ok(a.cement&&carrier.position.distanceTo(p)<.001);
+ grip.forceLimit=1650;
+ for(let i=0;i<50;i++)advancePhysicalGrip(sim,1/120);
+ release();f.endGrab();
+ assert.ok(!a.cement&&b.cement&&a.y>p.y+.1);
+ assert.ok(work.length&&work.every(book=>Math.abs(book.residual)<1e-9));
 });
