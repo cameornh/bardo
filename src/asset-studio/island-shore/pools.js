@@ -4,9 +4,9 @@ import {INLAND_DIR_X,INLAND_DIR_Z} from '../coastal-climate.js';
 // World indices are independent of map seed, camera, render origin and LOD.
 // Untouched sea is the spectral reservoir. Only edited water columns need
 // their own volume. A shared face has one signed flux, in metres per tick.
-export const CELL=.125, AREA=CELL*CELL;
-const stride=1048576;
-export const key=(i,j)=>i+stride*j;
+import {CELL,AREA,stride,key} from './hydraulic-grid.js';
+import {WakeField} from './wake.js';
+export {CELL,AREA,key};
 const faces=[[1,0],[-1,0],[0,1],[0,-1]];
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi));
 const sphere=4*Math.PI/3;
@@ -123,11 +123,17 @@ export class Pools{
     if(!c.bias&&!c.blend&&!c.vx&&!c.vz)continue;
     data[i++]=c.k;data[i++]=c.bias;data[i++]=c.blend;data[i++]=c.vx??0;data[i++]=c.vz??0;data[i++]=c.finite??0;
    }
-   if(i)return i===data.length?data:data.slice(0,i);
+   const columns=i===data.length?data:data.slice(0,i);
+   if(this.wake?.rows.size)return {columns,wake:this.wake.snapshot()};
+   if(i)return columns;
   }
  }
  static fromSnapshot(data){
   const p=Object.create(Pools.prototype);p.cells=new Map();
+  if(data.wake){
+   p.wake=new WakeField();p.wake.receive(data.wake);
+   data=data.columns;
+  }
   for(let i=0;i<data.length;i+=6)
    p.cells.set(data[i],{bias:data[i+1],blend:data[i+2],vx:data[i+3],vz:data[i+4],finite:data[i+5]});
   return p;
@@ -279,16 +285,17 @@ export class Pools{
  }
  // Horizontal reaction changes both the sampled velocity and next discharge.
  // Vertical impulse is supported by the bed in a depth-averaged column.
- fluidLoad({x,z,jx,jy,jz,dt}){
+ fluidLoad({x,z,jx,jy,jz,dt,wake}){
   // Keep a one-face halo for a local impulse, even far outside edited
   // water. This uses the ordinary pool topology, fluxes and retirement.
   const i=Math.round(x/CELL),j=Math.round(z/CELL);
   let c=this.cells.get(key(i,j));
-  if(!c||!c.fluid){
+  if(!c||!c.fluid||wake){
    for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
     if(u&&v)continue;
     const k=key(i+u,j+v),a=(i+u)*CELL,b=(j+v)*CELL;
-    if(this.cells.has(k))continue;
+    const existing=this.cells.get(k);
+    if(existing){if(wake)existing.age=0;continue;}
     const bed=this.ground(a,b),level=this.sea.openHeight(a,b,false);
     const d=Math.max(0,level-bed);
     if(!d)continue;
@@ -307,9 +314,12 @@ export class Pools{
    return;
   }
   c.age=0;
+  if(wake)(this.wake??=new WakeField()).receive(wake);
   this.react(c,jx,jz);
-  c.pressureTime=(c.pressureTime??0)+dt;
-  c.verticalLoad=(c.verticalLoad??0)+jy;
+  if(jy){
+   c.pressureTime=(c.pressureTime??0)+dt;
+   c.verticalLoad=(c.verticalLoad??0)+jy;
+  }
  }
  react(c,jx,jz){
   if(!c){
@@ -548,6 +558,7 @@ export class Pools{
   }
   this.exchange+=exchanged*AREA;this.infiltration+=lost*AREA;
   for(const c of runoff.values()){connect(this,c);this.boundary.delete(c.k);}
+  if(this.wake?.rows.size)this.wake.advance(this,dt);
   if(!cells.size)this.boundary.clear();
   this.revision++;
  }

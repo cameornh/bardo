@@ -50,7 +50,9 @@ export class Whitewater{
     const air=1-Math.exp(-dt*1.1);g.vx+=(sea.airX*.21-g.vx)*air;g.vz+=(sea.airZ*.21-g.vz)*air;
     g.vy-=9.81*dt;g.y+=g.vy*dt;
    }else{
-    const flow=sea.flow(g.x,g.z);
+    // Surface tracers follow the upper return of a submerged stroke.
+    const skin=sea.pools?.wake?.rows.size?sea.pools.get(g.x,g.z)?.surface:undefined;
+    const flow=sea.flow(g.x,g.z,skin);
     g.vx+=(flow.x+.018*sea.airX-g.vx)*Math.min(1,dt*3);
     g.vz+=(flow.z+.018*sea.airZ-g.vz)*Math.min(1,dt*3);
    }

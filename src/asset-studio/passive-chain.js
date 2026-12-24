@@ -1,5 +1,5 @@
 import {hits} from './wildlife-barriers.js';
-import {fluidImpulse} from './animal-water.js';
+import {fluidImpulse,pressure} from './animal-water.js';
 import {reaction} from './animal-support.js';
 
 const {hypot,cos,max,abs,exp}=Math;
@@ -71,13 +71,14 @@ export function advanceChain(chain,space,root,dir,h,body,limits,medium){
    // Integrate linear drag relative to orbital velocity, with buoyancy.
    const k=medium.resistance,flow=medium.flow;
    const blend=-Math.expm1(-k*h),down=9.81*(1-1/medium.density);
-   const cell=medium.exchange?.at(q.x,q.z,medium.surface,q.ground);
+   const cell=medium.exchange?.point(q.x,q.y,q.z,medium.surface,q.ground);
    if(cell){
     // Integrate the same constant gravity and buoyancy under drag.
     // Only the non-gravitational part of the impulse loads the water.
-    const dy=(cell.v-q.vy-down/k)*blend+9.81*h;
+    const dy=(cell.v-q.vy-down/k)*blend+down*h;
+    pressure(cell,q.m*(9.81-down)*h);
     fluidImpulse(q,q.m,cell,(cell.u-q.vx)*blend,dy,(cell.w-q.vz)*blend,blend);
-    q.vy-=9.81*h;
+    q.vy-=down*h;
     q.x+=q.vx*h;q.z+=q.vz*h;q.y+=q.vy*h;
    }else{
     q.x+=(q.vx+(flow.x-q.vx)*blend)*h;

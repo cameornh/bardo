@@ -1,3 +1,4 @@
+import {pressure} from './animal-water.js';
 import {nearCollars,padContact,padConstraint,padReaction,pitchJoint} from './wall-traction.js';
 import {selfPairs,projectSelf} from './chain-contact.js';
 import {wormPlans,wormSense,wormMuscle,wormResistance} from './vermiform.js';
@@ -231,10 +232,10 @@ export function stepAxial(a,dt,ctx,drive){
  let wallContact=false;
  const floors=n.map(q=>support(space,q,dt));
  if(plan){
-  const flow={x:body.flowX,z:body.flowZ};
+  const flow={x:body.flowX,y:body.flowY,z:body.flowZ};
   for(let i=0;i<n.length;i++){
    const q=n[i];
-   q.cell=water>floors[i].y?ctx.exchange?.at(q.x,q.z,water,floors[i].y,i===0?flow:undefined):null;
+   q.cell=water>floors[i].y?ctx.exchange?.point(q.x,q.y,q.z,water,floors[i].y,i===0?flow:undefined):null;
   }
  }
  const pin=a.carried&&body.pin;
@@ -264,7 +265,7 @@ export function stepAxial(a,dt,ctx,drive){
    if(plan){
     q.wet=min(1,max(0,.5+(water-q.y)/(2*q.r)));
     gravity*=1-q.wet*(1-plan.gravity);
-    if(q.cell)q.cell.jy-=(9.81-gravity)*q.m*h;
+    pressure(q.cell,(9.81-gravity)*q.m*h);
    }
    const damping=q.cell?1:drag;
    if(pads&&(q.wet||space.collars?.length)){

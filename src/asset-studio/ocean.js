@@ -173,7 +173,7 @@ export class WindSea {
   const {waveFactor,tideFactor}=this.coastalAttenuation(x,z);
   return this.seaLevel*tideFactor+h*waveFactor;
  }
- flow(x,z){
+ flow(x,z,y){
   const flow={x:0,y:0,z:0};let along=0;
   for(const band of this.bands)along+=band.sample(x,z,flow)*band.orbitalGain;
   const {waveFactor}=this.coastalAttenuation(x,z);
@@ -192,6 +192,9 @@ export class WindSea {
    const native=1-(local.finite??0);
    flow.x=flow.x*native+local.vx;flow.z=flow.z*native+local.vz;flow.y*=native;
   }
+  // Without a depth this remains the background for column transport.
+  if(Number.isFinite(y)&&this.pools?.wake?.rows.size)
+   this.pools.wake.sample(x,y,z,flow,local?.surface??this.height(x,z));
   return flow;
  }
  height(x,z){

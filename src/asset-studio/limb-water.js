@@ -1,4 +1,4 @@
-import {fluidImpulse} from './animal-water.js';
+import {fluidImpulse,pressure} from './animal-water.js';
 // A prescribed background current plus local hydraulic feedback. Integrate
 // displaced weight and drag on the torso, plus drag at each moving web.
 // SI units. Immersion uses a column through the centre of the body.
@@ -9,7 +9,8 @@ export function localWater(ctx,a,frame){
  const surface=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,a.x,a.z)??ctx.seaLevel??-Infinity;
  if(surface<a.y-frame.reach-frame.base)return;
  const flow=ctx.flow??ctx.sea?.flow?.(a.x,a.z)??{x:0,z:0};
- const c=ctx.exchange?.at(a.x,a.z,surface,a.bed,flow);
+ const y=.5*(max(a.bed,a.y-.5*frame.depth)+min(surface,a.y+.5*frame.depth));
+ const c=ctx.exchange?.point(a.x,y,a.z,surface,a.bed,flow);
  return {surface,flow,cell:c,exchange:ctx.exchange,density:1.035,resistance:15};
 }
 
@@ -21,7 +22,7 @@ export function immerse(a,s,frame,medium,h,walk,turn){
  s.paddling=min(afloat,weight);
  if(!weight||a.carried)return 0;
  const {flow,cell}=medium;
- const x=(cell?.u??flow.x)-a.vx,z=(cell?.w??flow.z)-a.vz,y=(flow.y??0)-a.vy;
+ const x=(cell?.u??flow.x)-a.vx,z=(cell?.w??flow.z)-a.vz,y=(cell?.v??flow.y??0)-a.vy;
  // Brackish water and effective bulk density, both in kg/m³.
  const density=1003;
  const k=.5*density*weight*h/s.mass;
@@ -29,8 +30,8 @@ export function immerse(a,s,frame,medium,h,walk,turn){
  const vertical=k*frame.planArea*abs(y);
  const r=drag/(1+drag);
  const buoyancy=weight*9.81*density/(frame.density??a.densityKgM3??1000);
- fluidImpulse(a,s.mass,cell,x*r,y*vertical/(1+vertical),z*r,r);
- if(cell)cell.jy-=buoyancy*s.mass*h;
+ fluidImpulse(a,s.mass,cell,x*r,y*vertical/(1+vertical),z*r,max(r,vertical/(1+vertical)));
+ pressure(cell,buoyancy*s.mass*h);
  s.rate*=Math.exp(-weight*1.7*h);
  const effort=hypot(walk,turn*L*.27,s.dive*L)/L;
  s.stroke=(s.stroke??0)+min(27,effort*20)*h;
@@ -61,7 +62,7 @@ export function sweep(a,s,f,b,frame,medium,h,walk,turn,solve){
  if(!wet)return;
  // A turn can put the two power strokes on opposite sides of a
  // hydraulic face. Resolve their reaction at the actual contact.
- const cell=medium.exchange?.at(f.x,f.z,medium.surface,a.bed)??medium.cell;
+ const cell=medium.exchange?.point(f.x,f.y,f.z,medium.surface,a.bed)??medium.cell;
  const slipX=(cell?.u??medium.flow.x)-(f.x-oldX)/h,slipZ=(cell?.w??medium.flow.z)-(f.z-oldZ)/h;
  const area=frame.webArea*wet*(.08+.92*min(1,max(0,returning)*2));
  const slipY=(cell?.v??medium.flow.y??0)-(f.y-oldY)/h;

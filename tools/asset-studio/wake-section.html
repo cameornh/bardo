@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shell Island Beach · Wake sections</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1024px;padding:24px;color:#193541;background:#fbfbf9;font:15px/1.42 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,p{margin:0}h1{font-size:24px}h2{font-size:18px}
+p{margin-top:5px;color:#435d67}
+.controls{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:20px 0;padding:13px 0;border-block:1px solid #cedadd}
+label{display:flex;align-items:center;gap:7px}input{accent-color:#086d73;margin:0}output{min-width:62px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+svg{display:block;width:100%;font:13px system-ui,sans-serif;fill:#435d67;font-variant-numeric:tabular-nums}
+b{font-size:16px;font-weight:600}
+@media(max-width:780px){main{grid-template-columns:1fr}.controls{gap:12px}body{padding:16px}}
+</style>
+<h1>Water motion by depth</h1>
+<p>Two tests in 25 cm of still water. Each arrow shows the local current in a vertical slice, in mm/s.</p>
+<div class="controls">
+<label>Time <input type="range" id="step" min="0" max="36" value="0"><output id="elapsed" for="step"></output></label>
+<label>Opposing stroke spacing <input type="range" id="apart" min="0" max="230" step="2" value="188"><output id="spacing" for="apart"></output></label>
+<label><input type="checkbox" id="mean"> Depth average only</label>
+</div>
+<main>
+<section>
+<h2>Opposing strokes</h2>
+<p>Equal pushes of 0.010 N·s in opposite directions. Set the spacing to zero to make them cancel at the same depth.</p>
+<svg id="shear" viewBox="0 0 432 328" role="img" aria-label="Horizontal water speed by depth, with the two stroke positions marked"></svg>
+<b id="shearRead"></b>
+<p>Both pushes land in the same water column. Its average horizontal velocity stays at zero.</p>
+</section>
+<section>
+<h2>Downward stroke</h2>
+<p>One downward push of 0.015 N·s. Water returns up through four neighbours. Two lie outside this slice.</p>
+<svg id="roll" viewBox="0 0 432 328" role="img" aria-label="Vertical slice of circulation around a downward stroke"></svg>
+<b id="rollRead"></b>
+<p>The bed takes the net downward impulse. Speeds are sampled at the stroke depth of 9.7 cm.</p>
+</section>
+</main>
+<script type="module">
+import {WindSea} from '../../src/asset-studio/ocean.js';
+import {Pools} from '../../src/asset-studio/island-shore/pools.js';
+import {S} from '../../src/asset-studio/island-shore/wake.js';
+import {WaterExchange,fluidImpulse} from '../../src/asset-studio/animal-water.js';
+
+const get=id=>document.getElementById(id);
+const h=.25,x=S/2,dt=1/24;
+function section(pushes,n){
+ const sea=new WindSea(0,0),land={height:()=>0};
+ sea.seaLevel=h;sea.sampleTime(0);
+ const pool=sea.pools=new Pools(sea,land.height);
+ const e=new WaterExchange({sea,land},dt),mean=get('mean').checked;
+ for(const [y,jx,jy] of pushes){
+  const water=mean?e.at(x,x,h,0):e.point(x,y,x,h,0);
+  fluidImpulse({vx:0,vy:0,vz:0},1,water,-jx,-jy,0);
+ }
+ e.finish();
+ for(let i=0;i<n;i++)pool.advance(dt);
+ return (u,y)=>{
+  const v=sea.flow(x+u,x,y);
+  return [v.x*1000,v.y*1000];
+ };
+}
+const teal='#007270',rust='#bb4c20',ink='#193541';
+const Y=y=>292-1000*y;
+const label=(x,y,text,anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="${anchor}">${text}</text>`;
+const line=(x,y,u,v,color='#cedadd',width=1)=>`<path stroke="${color}" stroke-width="${width}" d="M${x} ${y}L${u} ${v}"/>`;
+function tank(){
+ let g='<rect x="48" y="42" width="378" height="250" fill="#eef5f5"/>';
+ for(let d=0;d<=25;d+=5){
+  const t=42+10*d;
+  g+=label(38,t+4,d,'end')+line(48,t,426,t,d===0?'#6baabb':d===25?'#b59d73':undefined);
+ }
+ return g+label(38,24,'cm','end');
+}
+function arrow(x,y,u,v,c){
+ const length=Math.hypot(u,v);
+ if(length<.4)return '';
+ const a=180*Math.atan2(v,u)/Math.PI,l=Math.min(5,.48*length);
+ return `<g transform="translate(${x} ${y}) rotate(${a})">${line(0,0,length-l/2,0,c,1.7)}<path d="M${length} 0l${-l} ${-.64*l}v${1.28*l}z" fill="${c}"/></g>`;
+}
+const number=v=>Math.abs(v)<.005?'0.00':(v<0?'−':'+')+Math.abs(v).toFixed(2);
+function draw(){
+ const n=+get('step').value,d=+get('apart').value/1000;
+ get('elapsed').value=(n*dt).toFixed(2)+' s';
+ get('spacing').value=(d*100).toFixed(1)+' cm';
+ const a=(h+d)/2,b=(h-d)/2,t=.153;
+ const horizontal=section([[a,.01,0],[b,-.01,0]],n);
+ const vertical=section([[t,0,-.015]],n);
+ let g=tank()+label(142,24,'Left')+label(332,24,'Right')+line(237,42,237,292,'#748a92');
+ for(let v=-20;v<=20;v+=10)g+=label(237+v*7.4,314,v);
+ for(let i=0;i<31;i++){
+  const y=h*(i+.5)/31,u=horizontal(0,y)[0];
+  g+=arrow(237,Y(y),7.4*u,0,u<0?rust:teal);
+ }
+ for(const y of [a,b]){
+  const u=horizontal(0,y)[0];
+  g+=`<circle cx="${237+7.4*u}" cy="${Y(y)}" r="4.5" fill="${ink}" stroke="white"/>`;
+ }
+ get('shear').innerHTML=g;
+ get('shearRead').textContent='Upper '+number(horizontal(0,a)[0])+'  ·  Lower '+number(horizontal(0,b)[0])+' mm/s';
+ g=tank()+label(111,24,'Return')+label(237,24,'Stroke')+label(363,24,'Return');
+ for(const u of [-1,1])g+=line(237+u*63,42,237+u*63,292);
+ for(let i=-7;i<=7;i++){
+  const u=i*S/5;
+  for(let j=0;j<17;j++){
+   const y=h*(j+.5)/17,[vx,vy]=vertical(u,y);
+   g+=arrow(237+126*u/S,Y(y),1.55*vx,-.77*vy,vy<0?rust:teal);
+  }
+ }
+ get('roll').innerHTML=g+label(237,314,'6.25 cm per column · 2× horizontal scale');
+ get('rollRead').textContent='Centre '+number(vertical(0,t)[1])+'  ·  Right '+number(vertical(S,t)[1])+' mm/s';
+}
+document.querySelector('.controls').addEventListener('input',draw);
+draw();
+</script>
+</html>

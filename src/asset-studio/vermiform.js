@@ -72,7 +72,7 @@ export function wormSense(a,dt,ctx){
  b.look=(a.gazeWeight??0)*(a.gazeYaw??0);
  const y=ctx.waterHeightAtFn?.(ctx.sea,ctx.land,a.x,a.z)??ctx.seaLevel??-Infinity;
  const flow=y>a.y-a.len?ctx.sea?.flow?.(a.x,a.z):null;
- b.flowX=flow?.x??0;b.flowZ=flow?.z??0;
+ b.flowX=flow?.x??0;b.flowY=flow?.y??0;b.flowZ=flow?.z??0;
  return y;
 }
 

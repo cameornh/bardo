@@ -1,4 +1,4 @@
-import {fluidImpulse} from './animal-water.js';
+import {fluidImpulse,pressure} from './animal-water.js';
 import {animalMass} from './wildlife-anatomy.js';
 import {power} from './wildlife-defence.js';
 import {floorBelow,bodyClearance} from './wildlife-routes.js';
@@ -64,9 +64,10 @@ export function swimMantle(a,s,dt,ctx,level,{heading,speed,cruise,rest=false,div
  const L=a.len*a.sizeScale,r=.5*a.height*a.sizeScale;
  const bed=floorBelow(ctx.land,a.x,a.z,a.y);
  const flow=ctx.flow??ctx.sea?.flow?.(a.x,a.z);
- const c=ctx.exchange?.at(a.x,a.z,level,bed,flow);
+ const yWet=.5*(max(bed,a.y-r)+min(level,a.y+r));
  const y0=m.level??level;
  const v=flow?.y??clamp((level-y0)/dt,-1,1);
+ const c=ctx.exchange?.point(a.x,yWet,a.z,level,bed,flow?.y==null?{...flow,y:v}:flow);
  a.densityKgM3??=spec.density;
  const mass=animalMass(a),rho=a.densityKgM3/1000;
  const n=Math.ceil(dt*max(90,6*Math.sqrt(g/r))),h=dt/n;
@@ -94,15 +95,16 @@ export function swimMantle(a,s,dt,ctx,level,{heading,speed,cruise,rest=false,div
   // shell. The jet loses purchase when the intake leaves the water.
   const fast=dive?.84:land?.32:.25;
   const vy=clamp((goal-a.y)*(dive?11:6),-fast,fast);
-  const relative=a.vy-v;
+  const relative=a.vy-(c?.v??v);
   const jet=rest?0:clamp((vy-relative)*12+spec.drag*vy,-spec.jet,spec.jet)*grip*motor;
   const x=spec.drag*thrust*f*grip,w=spec.drag*thrust*z*grip;
-  a.vy-=g*h;
-  fluidImpulse(a,mass,c,x*h,(lift+jet)*h,w*h);
+  a.vy+=(lift-g)*h;
+  pressure(c,mass*lift*h);
+  fluidImpulse(a,mass,c,x*h,jet*h,w*h);
   work+=hypot(jet,x,w)*h;
   const gain=1-exp(-spec.drag*grip*h);
   const vertical=1-exp(-spec.drag*grip*(1+2*(1-wet))*h);
-  fluidImpulse(a,mass,c,((c?.u??flow?.x??0)-a.vx)*gain,(v-a.vy)*vertical,((c?.w??flow?.z??0)-a.vz)*gain,gain);
+  fluidImpulse(a,mass,c,((c?.u??flow?.x??0)-a.vx)*gain,((c?.v??v)-a.vy)*vertical,((c?.w??flow?.z??0)-a.vz)*gain,max(gain,vertical));
   a.y+=a.vy*h;
   if(a.y<bed+r){a.y=bed+r;a.vy=max(0,a.vy);}
  }
@@ -118,7 +120,7 @@ export function swimMantle(a,s,dt,ctx,level,{heading,speed,cruise,rest=false,div
  }
  m.level=level;
  m.effort=min(1,work/(dt*s.pace*spec.drag));
- trail(a,m,dt,c?.u??flow?.x??0,v,c?.w??flow?.z??0,L,a.y-a.bedY);
+ trail(a,m,dt,c?.u??flow?.x??0,c?.v??v,c?.w??flow?.z??0,L,a.y-a.bedY);
  a.ashore=level<=a.bedY;
  a.grounded=a.y<=a.bedY+r+1e-6&&(land||a.ashore);
  a.swimY=a.y;

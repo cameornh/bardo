@@ -6,6 +6,8 @@ December 16, 2026 · [Physics backlog](BACKLOG.md) · [Research index](SOURCES.m
 
 ## Shell Island Beach
 
+[Local wakes](WAKES.md) add three-dimensional circulation to the water touching swimmers and paddling animals. The underlying surface and flood model still carries the water volume. The [vertical sections](../../tools/asset-studio/wake-section.html) compare the same impulses with and without depth resolution.
+
 **[Shell Island Beach](../../?scene=asset-studio&test=wetland)** starts muted at the waterline. Use **Enable studio sound** to listen for this visit. Press **Play physics**, aim at the edge of the surf and hold left click. The hand starts at 14.6 cm radius. Right click while aiming to cycle through the five radii of 80, 34.2, 14.6, 6.2 and 2.7 cm. Release left click to lift, then click again to drop. The hand reports litres and wetness. A large wet cut may exceed the new 1,650 N limit. Drop successive small wet cuts on two supported sides, bridge the gap and let waves reach the feet. **Shoreline finish** toggles the grain, stone and foam shading only.
 
 ### Coquina pools and flexible algae
