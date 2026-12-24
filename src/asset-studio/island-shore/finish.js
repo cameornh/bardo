@@ -1,4 +1,3 @@
-import {reliefGLSL} from './offshore-stelae.js';
 import {bearingGLSL} from './bearing-view.js';
 import {MAX_CONTACTS} from './bed-pores.js';
 import {sampleBands} from './bands.js';
@@ -200,10 +199,7 @@ export function attachStoneFinish(mat,uniforms){
      vec3 relief=vec3(shell.g-grit.r,grain.g-shell.r,grit.g-.5);
      normal=normalize(mat3(vSurfNorm,vDomeNormal,vFrontOffset)*
        (facet+.115*rockP+(.27+.18*pits)*relief*shoreAmount));
-     if(bedding.z<0.){
-      carvedStone(rockP,facet,bedding,grain.rgb,edgeWear,
-       mat3(vSurfNorm,vDomeNormal,vFrontOffset),vBaseCol,painted,normal);
-     }else if(bedding.z>0.){
+     if(bedding.z>0.){
       // Erosion picks out softer strata across joint boundaries. Resolve
       // shell debris at a finer scale than the bands, in the rock frame.
       vec3 beach=surface-vec3(0.,benthicDatum,0.);
@@ -275,7 +271,6 @@ export function attachStoneFinish(mat,uniforms){
  `);
  mat.fragmentShader=varyings+`
  ${turfGLSL}
- ${reliefGLSL}
  uniform highp sampler2D stoneStrokes,rockPlanes;
  uniform sampler2D shoreMinerals;uniform float shoreAmount;
  vec4 rockPlane(int index){return texelFetch(rockPlanes,ivec2(index%256,index/256),0);}

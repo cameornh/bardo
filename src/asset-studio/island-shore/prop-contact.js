@@ -1,3 +1,5 @@
+import {radialContact} from './carved-solid.js';
+
 // Reconstruct the same world-space lobe as writeMovingPart. Reuse the
 // caller's scratch object so scanning shore finds doesn't allocate per lobe.
 export function posedLobe(e,shift,out){
@@ -12,7 +14,7 @@ export function posedLobe(e,shift,out){
   out.ax=e.ax;out.ay=e.ay;out.az=e.az;out.bx=e.bx;out.by=e.by;out.bz=e.bz;
   out.nx=e.nx;out.ny=e.ny;out.nz=e.nz;
  }
- out.boundR=Math.max(e.boundR,part?.strandReach??0);out.maxRange=e.maxRange;out.planes=e.planes;
+ out.boundR=Math.max(e.boundR,part?.strandReach??0);out.maxRange=e.maxRange;out.planes=e.planes;out.carving=e.carving;
  return out;
 }
 
@@ -94,6 +96,7 @@ export function overlapsLobe(e,p,r,size=1,nearest){
   for(const [nx,ny,nz,d] of e.planes){
    if(nx*u/a+ny*v/b+nz*w/c>d+r*Math.sqrt(nx*nx/a+ny*ny/b+nz*nz/c))return false;
   }
+  if(e.carving&&!e.carving.blank&&Math.abs(w)<c&&radialContact(e.carving,u/a,v/b,w/c,r/Math.sqrt(a),r/Math.sqrt(c))<0)return false;
   if(!nearest)return true;
  }
  const norm=t=>(u/(t+a))**2+(v/(t+b))**2+(w/(t+c))**2;

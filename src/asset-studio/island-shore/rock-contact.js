@@ -3,6 +3,7 @@ import {balance,impact as normalWork,settle} from './work-balance.js';
 import {contactWork} from './contact-work.js';
 import {Vector3,Quaternion} from 'three';
 import {facePlanes,MIN_VOLUME} from './rock-shape.js';
+import {radialContact} from './carved-solid.js';
 import {MineralSparks} from './rock-sparks.js';
 import {gels,gripFactor,impactGel} from './gels.js';
 import {settleSpin} from './rigid-swash.js';
@@ -78,6 +79,7 @@ export class RockContacts{
  }
  refit(lobe,e){
   lobe.faces=facePlanes(e);
+  lobe.carving=e.carving;
   lobe.bound=e.boundR;
  }
  shelf(key,tile,g){
@@ -273,6 +275,16 @@ export class RockContacts{
       if(depth<=best)break;
      }
      if(depth<=best)continue;
+     if(lobe.carving&&!lobe.carving.blank&&Math.abs(n.y)<.5){
+      const r=radii[0]/R,h=radii[2]/R;
+      const x=d.dot(axes[0])/r,y=d.dot(axes[1])/r,z=d.dot(axes[2])/h;
+      const penetration=r*radialContact(lobe.carving,x,y,z,s.radius/r,.5*s.thickness/h);
+      if(penetration<=best)continue;
+      if(penetration<depth){
+       depth=penetration;
+       n.copy(axes[0]).multiplyScalar(x).addScaledVector(axes[1],y).normalize();
+      }
+     }
      best=depth;
      const point=p.clone().addScaledVector(n,depth-support);
      d.subVectors(point,origin);

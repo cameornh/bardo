@@ -1,6 +1,7 @@
 // Joint planes in the local covariance frame. A plane stores n·p <= d
 // and a fresh-face bit. No mesh is needed until a physical cut is made.
-import {Vector3} from 'three';
+import {Ray,Vector3} from 'three';
+import {hitLoft,loftVolume} from './carved-solid.js';
 
 export const MIN_DIAMETER=.032;
 export const MIN_VOLUME=Math.PI/6*MIN_DIAMETER**3;
@@ -100,6 +101,7 @@ export function subtractCavity(e,planes){
  return out;
 }
 export function solidVolume(e){
+ if(e.carving)return loftVolume(e.carving,e.planes)*determinant(axes(e));
  return measure(polyhedron(e.planes??jointPlanes(e))).volume*determinant(axes(e));
 }
 // A fresh arris is the finite overlap of two surviving facets. Measure
@@ -124,6 +126,14 @@ export function cuttingEdges(e){
  return edges;
 }
 
+// Piece bounds and the candidate fracture plane are still convex. Debit
+// only the stone inside that plane which survived the original carving.
+function carvedSplit(e,whole,a,b){
+ if(!e.carving)return;
+ whole.volume=loftVolume(e.carving,e.planes);
+ b.volume=Math.min(whole.volume,loftVolume(e.carving,b.planes));
+ a.volume=whole.volume-b.volume;
+}
 export function cutCell(e,direction,point,maxVolume=Infinity,glance){
  const faces=polyhedron(e.planes??jointPlanes(e)),whole=measure(faces),frame=axes(e);
  const det=determinant(frame);
@@ -167,6 +177,8 @@ export function cutCell(e,direction,point,maxVolume=Infinity,glance){
   }
   const a=measure(trim(faces,[n.x,n.y,n.z,d,1]));
   if(a.volume*det>=MIN_VOLUME&&b.volume*det>=MIN_VOLUME){
+   carvedSplit(e,whole,a,b);
+   if(Math.min(a.volume,b.volume)*det<MIN_VOLUME)return;
    const points=trim(faces,[n.x,n.y,n.z,d,1]).at(-1).points;
    const metric=p=>vec().addScaledVector(frame[0],p.x).addScaledVector(frame[1],p.y).addScaledVector(frame[2],p.z);
    const [first,...rim]=points.map(metric);
@@ -195,6 +207,13 @@ export function piece(e,cell,frame,center){
   row.boundR+=v.length();
  }
  row.planes=cell.planes.map(p=>[p[0]*extent.x,p[1]*extent.y,p[2]*extent.z,p[3]-normal(p).dot(cell.center),p[4]??0]);
+ if(e.carving){
+  const old=e.carving;
+  const offset=cell.center.clone(),scale=extent.clone();
+  if(old.blank){offset.multiply(old.scale).add(old.offset);scale.multiply(old.scale);}
+  row.carving={blank:old.blank??old,offset,scale};
+  row.bedding=e.bedding;
+ }
  row.deposit=[row.ay,row.by,row.ny,-2.38];
  return row;
 }
@@ -223,8 +242,19 @@ export function rockTop(e,faces=facePlanes(e)){
  }};
 }
 
+// Trace an inward survey from beyond the clipping planes, even when
+// the origin of a cut stone is no longer inside the surviving material.
+export function projectSurface(e,direction,out){
+ const frame=axes(e);
+ const v=new Vector3(...frame.map(axis=>direction.dot(axis)/axis.lengthSq())).normalize();
+ const ray=new Ray(v.clone().multiplyScalar(3),v.negate());
+ const p=hitCell(ray,e.planes,new Vector3(),e.carving);
+ if(!p)return null;
+ return out.set(0,0,0).addScaledVector(frame[0],p.x).addScaledVector(frame[1],p.y).addScaledVector(frame[2],p.z);
+}
+
 // Clip a picking ray in the same material frame as the fragment shader.
-export function hitCell(ray,planes,point){
+export function hitCell(ray,planes,point,carving){
  let lo=-Infinity,hi=Infinity;
  for(const [x,y,z,d] of planes){
   const q=ray.origin,v=ray.direction,side=d-x*q.x-y*q.y-z*q.z,dir=x*v.x+y*v.y+z*v.z;
@@ -232,7 +262,7 @@ export function hitCell(ray,planes,point){
   if(dir>0)hi=Math.min(hi,side/dir);else lo=Math.max(lo,side/dir);
   if(lo>hi||hi<0)return null;
  }
- return ray.at(lo<0?hi:lo,point);
+ return carving?hitLoft(carving,ray,lo,hi,point):ray.at(lo<0?hi:lo,point);
 }
 
 // Clip in the current (possibly sheared) covariance frame. The contact
@@ -243,8 +273,9 @@ export function mineralSection(e,frame,n,d,minVolume){
  const rim=left.find(f=>f.plane===aPlane);
  if(!rim)return;
  const a=measure(left),b=measure(trim(faces,[...aPlane.slice(0,4).map(x=>-x),1]));
- const det=determinant(frame);
+ const det=determinant(frame),whole=measure(faces);
+ carvedSplit(e,whole,a,b);
  if(Math.min(a.volume,b.volume)*det<minVolume)return;
  const points=rim.points.map(p=>vec().addScaledVector(frame[0],p.x).addScaledVector(frame[1],p.y).addScaledVector(frame[2],p.z));
- return {a,b,whole:measure(faces),ratio:b.volume/(a.volume+b.volume),points};
+ return {a,b,whole,ratio:b.volume/(a.volume+b.volume),points};
 }

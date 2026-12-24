@@ -131,3 +131,9 @@ The December 12 live studio and beach pass added these material references.
 
 - [UF/IFAS, River to Sea Preserve](https://blogs.ifas.ufl.edu/flaglerco/2023/06/01/take-yourself-on-a-field-trip-to-the-rocks-at-river-to-sea-preserve/) · The appearance of exposed Florida coquina and the habitats on its ledges. This Atlantic coast reference informs the shape of the occasional exposure. It gives no local abundance estimate for Shell Island.
 - [Microscopy of algae and cyanophytes on and inside Florida beach rock](https://academic.oup.com/mam/article-abstract/6/S2/672/6940751) · Surface colonization of the porous shell substrate. The larger hanging fronds and palette follow the supplied shoreline photographs.
+
+## 2026-12-24
+
+- [INAH, Tula](https://lugares.inah.gob.mx/es/node/4360) · Warrior columns, headdresses and butterfly breastplates for the [turquoise pillars](HISTORY.md#carved-turquoise-pillars). Chat, five relief photographs.
+- [Alba Guadalupe Mastache and Robert H. Cobean, Ancient Tollan: The Sacred Precinct](https://www.latinamericanstudies.org/toltecs/Tula.pdf) · Placement of processions, animal profiles, mirrors and serpent imagery in the architecture of Tula. Chat, turquoise pillars.
+- [Digital Florentine Codex, Book 3, folio 23r](https://florentinecodex.getty.edu/book/3/folio/23r) · A later account of Quetzalcoatl’s voyage on a raft of snakes inspired the crossing scene. Chat, turquoise pillars.

@@ -1,6 +1,7 @@
 import {appendRecruit,growPatch} from './island-shore/recruits.js';
 import {antlerBed,antlerSite} from './island-shore/tidal-antlers.js';
-import {court,raiseStela} from './island-shore/offshore-stelae.js';
+import {bearing,court,raiseStela} from './island-shore/offshore-stelae.js';
+import {CarvedBoundaries} from './island-shore/carved-boundary.js';
 import {smooth2,bedPatch} from './submerged-cover.js';
 import {applyRings,savedRings,sectionLog,timberSkin} from './island-shore/timber-sections.js';
 import {appendBlade} from './island-shore/blade-cut.js';
@@ -41,7 +42,7 @@ import {solidBed} from './island-shore/structure.js';
 import {poseHeld,detachPoint,heldPropFloor} from './island-shore/held-pose.js';
 import {presentLayer} from './island-shore/gel-layers.js';
 import {gels,gelDeposits,jellyDeposit,previousStranding} from './island-shore/gels.js';
-import {facePlanes,jointPlanes,hitCell,rockTop} from './island-shore/rock-shape.js';
+import {facePlanes,jointPlanes,hitCell,rockTop,projectSurface} from './island-shore/rock-shape.js';
 import {fallingSheets} from './island-shore/shelf-flow.js';
 import {gripFronds,releaseFrond,appendFrond,selectable,washFronds,fallFree,settleBlades} from './island-shore/fronds.js';
 import {exposeBed,ledgeFringe,turfRange,SHELF_REACH} from './island-shore/shell-bed.js';
@@ -432,8 +433,10 @@ function buildProps(land,tx,tz,crownsForTile,spectralShells,liveShore,sketchWild
    const a=facePlanes(e);
    const face=a.find(f=>Math.abs(f.n.y)<.25&&f.n.x>.15);
    if(!face)continue;
-   const n=face.n,q=face.d;
-   const x=e.cx+n.x*q,y=e.cy+n.y*q,z=e.cz+n.z*q;
+   const n=face.n;
+   const offset=e.carving?projectSurface(e,n,new T.Vector3()):n.clone().multiplyScalar(face.d);
+   if(!offset)continue;
+   const x=e.cx+offset.x,y=e.cy+offset.y,z=e.cz+offset.z;
    if(y<land.height(x,z)+.08||y>sea-.37||
      a.some(f=>(x-e.cx)*f.n.x+(y-e.cy)*f.n.y+(z-e.cz)*f.n.z>f.d+.0001))continue;
    if(g.indices.some(i=>ellipsoids[i]!==e&&ellipsoids[i].planes&&rockTop(ellipsoids[i]).height(x+.03*n.x,z+.03*n.z)>y))continue;
@@ -1974,7 +1977,7 @@ function uploadPropRows(mesh, rows) {
   const mark=e.anchor?.frond?null:e.benthic??e.deposit??e.shellBend;
   const folded=e.polyp&&e.anchor.coral.retract>0&&e.benthic;
   g.attributes.benthicStroke.setXYZW(idx,mark?.[0]??0,mark?.[1]??0,mark?.[2]??0,folded?8:(mark?.[3]??0));
-  cAttr.setXYZW(idx, e.cx, e.cy, e.cz, e.maxRange);
+  cAttr.setXYZW(idx, e.cx, e.cy, e.cz, e.carving?0:e.maxRange);
   aAttr.setXYZ(idx, e.ax, e.ay, e.az);
   bAttr.setXYZ(idx, e.bx, e.by, e.bz);
   nAttr.setXYZ(idx, e.nx, e.ny, e.nz);
@@ -2361,6 +2364,7 @@ export class CoastalPropsView {
   this.mesh.frustumCulled = false;
   this.mesh.visible = false;
   view.scene.add(this.mesh);
+  if(view.islandShore)this.carvings=new CarvedBoundaries(this.mesh,this.uniforms,lighting);
   this.softMesh = new T.Mesh(softG, this.softMaterial);
   this.softMesh.frustumCulled = false;
   this.softMesh.visible = false;
@@ -2456,12 +2460,10 @@ export class CoastalPropsView {
    if(stone){
     const sites=court(land,i,j,REED_TILE);
     if(!sites||sites.length<3&&r<30)continue;
-    const {x,z,y,h}=sites[0];
-    const dx=sites[1].x-x,dz=sites[1].z-z,t=7/Math.hypot(dx,dz);
-    // Look inward from the outside of the first pair. Avoid putting
-    // the camera on the opposite edge, inside another column.
-    const sign=sites.reduce((s,p)=>s+(p.x-x)*dz-(p.z-z)*dx,0)>0?-1:1;
-    return {target:[x+.41*dx,y+.64*h,z+.41*dz],position:[x+.18*dx+sign*t*dz,Math.min(y+.59*h,-.82),z+.18*dz-sign*t*dx]};
+    const {x,z,y,h,width}=sites[0],a=bearing(sites,sites[0])+.32;
+    const distance=width*2.78;
+    return {target:[x,y+h-.78-.67*width,z],
+     position:[x+distance*Math.cos(a),Math.min(-.82,y+h-.78-1.03*width),z+distance*Math.sin(a)]};
    }
    const lot=antlerBed(land,i,j,REED_TILE);
    if(!lot||lot.site.h+lot.site.y<(r<5?.89:.26))continue;
@@ -2678,6 +2680,7 @@ export class CoastalPropsView {
   this.dynamicGroups.clear();
   this.settledEdits.clear();this.cuts.clear();this.colonies?.clear();this.settlementBases=undefined;this.strandFragments?.clear();this.sensoryGrains?.clear();this.links=null;
   this._lastSandVersion = 0;
+  this.carvings?.update([]);
   this.mesh.geometry.instanceCount = 0;
   this.softMesh.geometry.instanceCount = 0;
   if(this.spillMesh)this.spillMesh.visible=false;
@@ -3421,6 +3424,7 @@ export class CoastalPropsView {
    }
    if(dirty)shift.needsUpdate=true;
   }
+  if(this.carvings?.moving.length)this.carvings.updateMoving();
  }
 
  // The same independent seed produces a sparse draw-only ring. Never load
@@ -3541,7 +3545,7 @@ export class CoastalPropsView {
    refreshGrass(this.softMesh,this.ecology,land,water);
    this.updateWash(land,sandTerrain);
    this.updateContact(land,camera.position,sandTerrain);
-   this.mesh.visible = this.mesh.geometry.instanceCount > 0;
+   this.mesh.visible = this.mesh.geometry.instanceCount > 0||!!this.carvings?.active.size;
    this.softMesh.visible = this.softMesh.geometry.instanceCount > 0;
    return;
   }
@@ -3621,7 +3625,7 @@ export class CoastalPropsView {
 
   let rows = [];
   let softRows = [];
-  const turf=[];
+  const turf=[],carvings=[];
   const items = [];
   this.movingRows=[];this.gelRows=[];
   for (const {key,tile} of keep) {
@@ -3659,6 +3663,7 @@ export class CoastalPropsView {
      n4x * e.cx + n4y * e.cy + n4z * e.cz + c4 < -pad ||
      n5x * e.cx + n5y * e.cy + n5z * e.cz + c5 < -pad
     )) continue;
+    if(e.carving&&this.carvings){carvings.push(e);if(!e.movingPart)continue;}
     if(e.bedding&&e.anchor.outcrop&&!e.anchor.stela&&d2<(turfRange+e.boundR+2)**2){
      for(const blade of ledgeFringe(e,tile))if(!blade.anchor.manual&&d2<(blade.maxRange+e.boundR+2)**2)turf.push(blade);
     }
@@ -3695,6 +3700,10 @@ export class CoastalPropsView {
   // updateWash writes all moving poses into the contiguous tail.
   for(const part of this.movingRows)rows.push(part.source);
   uploadPropRows(this.mesh, rows);
+  if(carvings.length||this.carvings?.active.size){
+   this.carvings.update(carvings,eye);
+   if(carvings.length)this.mesh.visible=true;
+  }
   this.uniforms.timberJoins?.upload(this.mesh.geometry,rows,eye,scale);
   this.view.islandShore?.rocks?.upload(this.mesh.geometry,rows);
   for(const part of this.gelRows)softRows.push(part.source);
@@ -3713,7 +3722,7 @@ export class CoastalPropsView {
    const transform=new T.Matrix4(),inverse=new T.Matrix4(),local=new T.Ray();
    const unit=new T.Sphere(new T.Vector3(),1),hit=new T.Vector3();
    for(const tile of this.tiles.values())for(const g of liveShore?selectable(tile,ray,this.view.sea):tile.groups){
-    if(g.fixed?!grab&&!(liveShore&&g.sections):!liveShore)continue;
+    if(g.fixed?!grab&&!(liveShore&&(g.sections||g.stela)):!liveShore)continue;
     if(g.site){
      hit.set(g.x,g.baseH+(g.shift??0),g.z);
      if(ray.distanceSqToPoint(hit)>(g.r+.08)**2)continue;
@@ -3729,7 +3738,7 @@ export class CoastalPropsView {
      transform.set(e.ax,e.bx,e.nx,e.cx,e.ay,e.by,e.ny,y,e.az,e.bz,e.nz,e.cz,0,0,0,1);
      if(!transform.determinant())continue;
      local.copy(ray).applyMatrix4(inverse.copy(transform).invert());
-     if(!(e.planes?hitCell(local,e.planes,hit):local.intersectSphere(unit,hit)))continue;
+     if(!(e.planes?hitCell(local,e.planes,hit,source.carving):local.intersectSphere(unit,hit)))continue;
      hit.applyMatrix4(transform);
      const distance=hit.distanceTo(ray.origin);
      if(!nearest||distance<nearest.distance)nearest={point:hit.clone(),normal:new T.Vector3(0,1,0),distance,materialId:it.materialId,propLabel:it.label??PROP_LABELS[it.materialId],propGroup:g,propSection:source.section};
@@ -3738,7 +3747,7 @@ export class CoastalPropsView {
   }
   const p = new T.Vector3(), q = new T.Vector3();
   for (const it of this.visibleItems) {
-   if(grab&&it.anchor?.fixed||liveShore&&it.anchor&&(!it.anchor.fixed||it.anchor.sections))continue;
+   if(grab&&it.anchor?.fixed||liveShore&&it.anchor&&(!it.anchor.fixed||it.anchor.sections||it.anchor.stela))continue;
    const size=wrackSize(it.anchor,this.ecology);
    if(!size)continue;
    const wash=it.load?.pose;
@@ -3754,6 +3763,7 @@ export class CoastalPropsView {
 
   dispose() {
    this.uniforms.timberJoins?.dispose();
+   this.carvings?.dispose();
    this.mesh.removeFromParent();
    this.mesh.geometry.dispose();
    this.mesh.material.dispose();
@@ -3767,10 +3777,12 @@ export class CoastalPropsView {
   }
 
   drawShadows(renderer, shadowCamera) {
-   if (!this.mesh.visible || !this.mesh.geometry.instanceCount) return;
+   if (!this.mesh.visible || !this.mesh.geometry.instanceCount&&!this.carvings?.active.size) return;
    const orig = this.mesh.material;
    this.mesh.material = this.shadowMaterial;
+   this.carvings?.shadows(true);
    renderer.render(this.mesh, shadowCamera);
+   this.carvings?.shadows(false);
    this.mesh.material = orig;
   }
  }

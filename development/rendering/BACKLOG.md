@@ -4,6 +4,8 @@
 
 ## Resume here
 
+[Carved turquoise pillars](HISTORY.md#carved-turquoise-pillars) share one stone surface across relief, shadow, picking and mass. Profile first entry into an offshore group and compare fine feather edges across distance changes. Keep the physical sections independent of display detail.
+
 [Diffuse bounce](HISTORY.md#diffuse-bounce) spread light from the cowl slug onto the sand without repeating the face in the feeding test. Check grazing light at high gain as a source crosses the edge of the view, and compare partial occlusion to the full blocker control.
 
 [Coquina and algal turf](HISTORY.md#coquina-and-algal-turf) include nearly buried beds, taller seaward shelves and pluckable wine-red and olive tufts. Keep the sparse placement and check small pan edges at grazing angles, including the transition to distant shelves.

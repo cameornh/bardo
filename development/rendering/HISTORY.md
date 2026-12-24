@@ -4,6 +4,26 @@
 
 Historical notes in their original order. The current backlog takes precedence over earlier next steps.
 
+### Carved turquoise pillars
+
+Open [the offshore group in Shell Island](../../?scene=asset-studio&test=wetland&seed=2187&transect=stelae&solarHour=12.3&dayOfYear=155). The nearest stone shows a serpent. Circle it to find the eagle. Look around the group for a warrior wearing a butterfly breastplate and a traveler crossing the sea. Use the headlamp to see inside the grooves and switch it off to see how the sky lights the brows.
+
+| Warrior | Turned view | Daylight alone |
+| --- | --- | --- |
+| ![Warrior with a feathered headdress](stone-guardian.webp) | ![Brow, ear ornament and framing scroll](stone-profile.webp) | ![Ambient light under the brow](stone-daylight.webp) |
+| **Serpent and skull** | **Wing and talons** | **Crossing** |
+| ![Open jaws enclosing a skull](stone-serpent.webp) | ![Eagle with layered feathers](stone-eagle.webp) | ![A seated traveler on paired serpents](stone-crossing.webp) |
+
+The [compositions](../../src/asset-studio/island-shore/procession.js) are original. The five photographs supplied on December 24 informed the spacing of raised and recessed forms. [INAH’s description of Tula](https://lugares.inah.gob.mx/es/node/4360) informed the [butterfly breastplate](stone-breastplate.webp) below the headdress. [Mastache and Cobean’s study of the sacred precinct](https://www.latinamericanstudies.org/toltecs/Tula.pdf) informed the animal processions, back mirror and serpent imagery. The crossing imagines a later Nahua account of Quetzalcoatl taking a raft of snakes to sea in the [Florentine Codex, Book 3, folio 23r](https://florentinecodex.getty.edu/book/3/folio/23r). Its inclusion here is artistic license.
+
+Each group assigns distinct leading figures around a common center. The warrior continues over three drums. Some lower scenes circle the full shaft with a feathered coil or a procession, while others place attendants and a contrasting rear emblem beside the principal figure. Recurrent elements such as step frets set the rhythm of the borders. The seed controls the sequence, handedness, proportions, details and spacing. The offshore survey, joint numbering and cylindrical blanks retain their original locations and dimensions.
+
+**Geometry and checks, December 24.** The CPU carves [closed sections](../../src/asset-studio/island-shore/stone-loft.js) in each Gaussian’s local frame, with 768 angular intervals and 240 vertical intervals for each narrative drum. The GPU rasterizes the [indexed boundary](../../src/asset-studio/island-shore/carved-boundary.js) for depth, shadows and directional lighting. A mineral texture adds stone grain only. Distant views draw every second, fourth or eighth sample in each direction. Picking, volume, section cuts and contact sampling retain the full resolution.
+
+Seed 2187 gave four pillars with 14 narrative drums. Excluding the joint rims, the difference between the lowest and highest radii on individual drums ranged from 14.8 to 24.2 cm. Carving reduced the full group's stone volume from 63.07 to 46.47 m³. One local Node measurement took 0.74 s to load the tile, so first entry can still hitch. The [geometry tests](../../tests/studio-carved-stone.test.js) compare oblique rays against triangle intersections, check a grip over a recess against an uncarved control and account for volume over successive splits. All 130 tests in the 21 focused suites passed, as did the production build.
+
+**Limits.** Each ring has one outer radius at each angle. This supports deep channels and projecting shapes but excludes hooked undercuts and through-holes. Moving stone contacts on an intact course sample a finite patch. Detached fragment collisions, fracture initiation and water displacement retain coarse bounds. A cut preserves the carved exterior and uses its volume for the mass split.
+
 ### Diffuse bounce
 
 In the [cowl slug feeding view](../ecology/cowl-feeding.mp4), a second copy of the eye appeared on nearby surfaces with the same camera angle as the original. Disabling indirect light removed it. Every receiver had sampled the same sixteen image offsets, so bright features could project as displaced copies. The water reflection pass was independent of this effect.

@@ -2,7 +2,7 @@ import {Vector3} from 'three';
 import {CELL} from '../ground-tools.js';
 import {randomSequence} from '../family.js';
 import {gulfSector} from '../wildlife-presence.js';
-import {facePlanes} from './rock-shape.js';
+import {facePlanes,projectSurface} from './rock-shape.js';
 import {posedLobe} from './prop-contact.js';
 import {lightAt} from './tidal-antlers.js';
 import {moundHeight} from './support.js';
@@ -76,7 +76,8 @@ function propFaces(id,st,add){
      if(cos>0&&f.d/cos<span){span=f.d/cos;normal=f.n;}
     }
     if(!(span>.002&&span<Infinity))continue;
-    d.copy(n).multiplyScalar(span);
+    if(e.carving){if(!projectSurface(l,n,d))continue;}
+    else d.copy(n).multiplyScalar(span);
    }else{
     for(const a of axes)d.addScaledVector(a,a.dot(n));
     if(d.dot(n)<1e-8)continue;
